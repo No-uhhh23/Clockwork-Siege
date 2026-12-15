@@ -1267,6 +1267,64 @@ body.kscine .phud{opacity:0!important;transition:opacity .35s;pointer-events:non
 .ccard.rar-elite .cn{color:#ffbf5a}
 .creroll{margin-top:14px}.creroll.dis{opacity:.45}
 @media (prefers-reduced-motion:reduce){.ccard.rc,.ccard .cback,.ccard .crar,.ccard.rar-legendary::after,.ccard.rar-elite::after{animation:none}}
+/* batch 51: FIRST STEPS (Lessons) */
+.lesson{position:fixed;left:18px;top:27%;width:360px;padding:12px 16px 13px;z-index:12;color:#f3e6cc;font-size:13.5px;line-height:1.45;pointer-events:auto;
+  background:linear-gradient(160deg,rgba(38,26,14,.95),rgba(14,10,8,.92));border:1px solid rgba(255,210,122,.6);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,230,170,.14);
+  animation:gdIn .5s cubic-bezier(.2,1.4,.4,1);transition:opacity .35s,transform .35s,border-color .3s}
+.lesson.hidden{display:none}.lesson.out{opacity:0;transform:translateX(-24px)}.lesson.dim{opacity:.35}
+.lesson .lh{display:flex;align-items:center;gap:10px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(240,207,126,.85)}
+.lesson .ld{display:flex;gap:5px;flex:1}.lesson .ld i{width:16px;height:4px;border-radius:2px;background:rgba(255,230,180,.16)}
+.lesson .ld i.d{background:#9be38f}.lesson .ld i.c{background:#ffd27a;box-shadow:0 0 6px rgba(255,200,90,.7)}
+.lesson .lh a{cursor:pointer;color:rgba(239,228,204,.45);text-decoration:underline;text-underline-offset:2px;letter-spacing:.06em;text-transform:none;font-size:11px}.lesson .lh a:hover{color:#ffd27a}
+.lesson .lb{display:flex;align-items:center;gap:12px;margin:9px 0 6px}
+.lesson .li{flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#ffd27a;background:radial-gradient(circle,rgba(255,200,100,.28),rgba(0,0,0,.35));border:1px solid rgba(255,210,122,.6)}
+.lesson .li .ui-ico{width:27px;height:27px}
+.lesson .lt{font-family:var(--serif);font-size:20px;color:#ffe3a0;letter-spacing:.03em;line-height:1.2}
+.lesson .lk{font-size:14px;color:#fff3da}.lesson .lk b{color:#ffd27a}.lesson .key{margin:0 2px}
+.lesson .ls{font-size:12px;color:rgba(239,228,204,.75);margin-top:5px}.lesson .ls b{color:#ffd27a}
+.lesson .gp{display:inline-flex;align-items:center;gap:4px;margin-right:9px;color:#efe4cc}.lesson .gp .ui-ico{width:16px;height:16px}
+.lesson .lp{position:relative;height:16px;margin-top:9px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid rgba(255,210,122,.3);overflow:hidden}
+.lesson .lp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#b8862e,#ffd27a);transition:width .25s}
+.lesson .lp span{position:relative;display:block;text-align:center;font-size:11px;line-height:15px;color:#fff;text-shadow:0 1px 2px #000;font-weight:600}
+.lesson .lw{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,210,122,.18);font-family:var(--serif);font-style:italic;font-size:13px;color:rgba(243,230,203,.78)}
+.lesson.ok{border-color:#9be38f}.lesson.ok .li{color:#9be38f;border-color:#9be38f;box-shadow:0 0 18px rgba(140,230,120,.45)}
+/* batch 51: THE FORGE */
+.forge{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 60%,rgba(40,16,6,.86),rgba(6,4,3,.95));animation:fgIn .3s ease-out;--heat:1}
+@keyframes fgIn{from{opacity:0}to{opacity:1}}
+.forge .fg-in{width:min(520px,92%);padding:18px 22px 16px;text-align:center;color:#f3e6cc;cursor:pointer;user-select:none}
+.forge .fg-h small{display:block;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:rgba(255,190,110,.8)}
+.forge .fg-h b{display:block;font-family:var(--serif);font-size:28px;color:#ffe3a0;margin:3px 0}.forge .fg-h b em{font-style:normal;color:#ffb24a}
+.forge .fg-h span{font-size:12px;color:rgba(243,230,203,.65)}
+.forge .fg-scene{position:relative;height:190px;margin:10px auto 6px;width:320px}
+.forge .fg-scene.shake{animation:fgShake .22s}
+@keyframes fgShake{0%,100%{transform:none}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-1px)}75%{transform:translate(-1px,1px)}}
+.forge .fg-fire{position:absolute;left:50%;bottom:30px;width:240px;height:120px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at 50% 70%,rgba(255,120,30,calc(.55*var(--heat))),rgba(255,60,10,calc(.25*var(--heat))) 45%,rgba(0,0,0,0) 70%);transition:background .5s}
+.forge .fg-anvil{position:absolute;left:50%;bottom:0;width:230px;transform:translateX(-50%)}
+.forge .fg-anvil path{fill:#2a2624;stroke:#0e0c0b;stroke-width:2}.forge .fg-anvil path.hl{fill:none;stroke:rgba(200,200,210,.35);stroke-width:2}
+.forge .fg-piece{position:absolute;left:50%;bottom:82px;width:92px;height:92px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;
+  color:rgb(calc(150 + 105*var(--heat)),calc(140 + 70*var(--heat)),calc(140 - 60*var(--heat)));filter:drop-shadow(0 0 calc(18px*var(--heat)) rgba(255,140,40,var(--heat)));transition:color .5s,filter .5s}
+.forge .fg-piece .ui-ico{width:84px;height:84px}
+.forge .fg-piece.big{position:relative;left:auto;bottom:auto;transform:none;margin:14px auto;--heat:.25}
+.forge .fg-ham{position:absolute;right:6px;top:-4px;width:86px;height:86px;color:#bfb4a6;transform-origin:85% 85%;transform:rotate(34deg)}
+.forge .fg-ham .ui-ico{width:86px;height:86px}
+.forge .fg-ham.hit{animation:fgHam .3s cubic-bezier(.5,0,.6,1)}
+@keyframes fgHam{0%{transform:rotate(34deg)}35%{transform:rotate(58deg)}62%{transform:rotate(-22deg)}100%{transform:rotate(34deg)}}
+.forge .fg-sparks{position:absolute;left:50%;bottom:118px;width:0;height:0}
+.forge .fg-sparks i{position:absolute;width:4px;height:4px;border-radius:50%;box-shadow:0 0 6px #ffb040;animation:fgSpk .7s ease-out forwards}
+@keyframes fgSpk{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--dx),calc(var(--dy) + 70px));opacity:0}}
+.forge .fg-word{position:absolute;left:50%;top:0;transform:translateX(-50%);font-family:var(--serif);font-size:30px;opacity:0;pointer-events:none;text-shadow:0 2px 10px #000}
+.forge .fg-word.on{animation:fgWord .8s ease-out}.forge .fg-word.q2{color:#ffe08a}.forge .fg-word.q1{color:#f3e6cc}.forge .fg-word.q0{color:#9a8f82}
+@keyframes fgWord{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1.08)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
+.forge .fg-meter{position:relative;height:22px;margin:8px 0 10px;border-radius:11px;background:linear-gradient(90deg,#1a1210,#2a1a12,#1a1210);border:1px solid rgba(255,190,110,.35);overflow:hidden}
+.forge .fg-good{position:absolute;top:0;bottom:0;background:rgba(255,200,120,.18)}.forge .fg-sweet{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,#ffd27a,#c8902e);box-shadow:0 0 12px rgba(255,200,90,.7)}
+.forge .fg-needle{position:absolute;top:-3px;bottom:-3px;width:4px;margin-left:-2px;background:#fff7e0;box-shadow:0 0 10px #ffb040,0 0 3px #fff;border-radius:2px}
+.forge .fg-pips{display:flex;justify-content:center;gap:10px}.forge .fg-pips i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,210,122,.5);background:rgba(0,0,0,.4)}
+.forge .fg-pips i.q2{background:#ffd27a;box-shadow:0 0 8px #ffb040}.forge .fg-pips i.q1{background:#c8b08a}.forge .fg-pips i.q0{background:#4a4038}
+.forge .fg-msg{margin-top:10px;font-size:13px;color:rgba(243,230,203,.8)}
+.forge .fg-f{display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:12px}.forge .fg-f a{cursor:pointer;color:rgba(243,230,203,.55);text-decoration:underline;text-underline-offset:2px}.forge .fg-f a:hover{color:#ffd27a}
+.forge .fg-in.done{cursor:default;animation:fgIn .35s ease-out}.forge .fg-in.master .fg-h small{color:#ffe08a;text-shadow:0 0 12px rgba(255,200,80,.8)}
+.forge .fg-reveal{display:flex;align-items:center;gap:14px;justify-content:center;margin:14px 0}.forge .fg-reveal img{width:150px;height:150px;object-fit:contain;animation:fgIn .8s ease-out}
+.forge .fg-reveal small{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,190,110,.8)}.forge .fg-reveal b{font-family:var(--serif);font-size:22px;color:#ffe3a0}
 </style>
 </head>
 <body>
@@ -7346,7 +7404,7 @@ const R = {
     if (PF) PF.gpuBegin();
     // batch 33: on Lite/Low the shadow map is redrawn a few times a second instead of every frame (the sun never moves;
     // only the captain, towers and castle cast shadows there)
-    const shz = this.Q.shadowHz || 0;
+    const hs = typeof Perf !== 'undefined' ? HORDE_LOAD.shad[Perf.hl] || 0 : 0, shz = this.Q.shadowHz ? (hs ? Math.min(this.Q.shadowHz, hs) : this.Q.shadowHz) : hs;   // batch 51: the horde governor caps it
     if (shz > 0) { r.shadowMap.autoUpdate = false; const nw = performance.now(); if (nw - (this._shT || 0) >= 1000 / shz) { this._shT = nw; r.shadowMap.needsUpdate = true; } }
     try { FX.lightsOut(this.camera); } catch (e) { MAT.lights.N.value = 0; }   // batch 47
     r.setRenderTarget(this.rt);
@@ -10168,18 +10226,64 @@ const World = {
   inLane(x, z) { return this.lanes && this.lanes.has((Math.floor(x / 6) * 4099) ^ Math.floor(z / 6)); },
 
   // batch 18: the fire mountain on the horizon: a huge cone with lava rivers, a glowing crater and a smoke column
+  // batch 51 (Noah: "The volcano in the background of the last few levels is very unrealistic and angular. make it more organic and
+  // realistic"): a real stratovolcano. One smooth heightfield on a polar grid (72 x 44): a concave profile that steepens toward the
+  // summit, gullies carved down its flanks by angle, broad lumpy noise, a broken crater rim with a glowing lava lake sunk inside, lava
+  // rivers that meander down the gullies and cool to a dull red, ash lightening toward the top, and a plume of soft, slowly growing puffs.
+  // Smooth normals throughout; one draw call, ~7k triangles, far away (no shadow).
   _buildVolcano() {
-    const B = new MB(), a0 = -Math.PI / 2 - 0.35, D = 560, x0 = Math.cos(a0) * D, z0 = Math.sin(a0) * D, y0 = this.heightAt(x0 * 0.3, z0 * 0.3) - 6;
+    const a0 = -Math.PI / 2 - 0.35, D = 560, x0 = Math.cos(a0) * D, z0 = Math.sin(a0) * D, y0 = this.heightAt(x0 * 0.3, z0 * 0.3) - 6;
+    const H = 158, R0 = 250, RC = 30, NA = 72, NR = 44, rnd = mulberry32(9137);
+    const hsh = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return lerp(lerp(hsh(i, j), hsh(i + 1, j), u), lerp(hsh(i, j + 1), hsh(i + 1, j + 1), u), v); };
+    const fbm = (x, y) => vn(x, y) * 0.55 + vn(x * 2.1 + 7, y * 2.1 + 3) * 0.3 + vn(x * 4.3 + 1, y * 4.3 + 9) * 0.15;
+    const rivers = [0.35, 1.6, 2.7, 4.3, 5.4].map(a => ({ a, w: 0.035 + rnd() * 0.02, len: 0.45 + rnd() * 0.25, ph: rnd() * 6 }));
+    const riverK = (ang, rr) => { let best = 0; for (const Rv of rivers) { const f = rr / R0; if (f > Rv.len) continue; const c = Rv.a + 0.09 * Math.sin(f * 9 + Rv.ph) + 0.04 * Math.sin(f * 23 + Rv.ph * 2); let d = Math.abs(((ang - c) % TAU + TAU + Math.PI) % TAU - Math.PI); const w = Rv.w * (1 + f * 1.4); if (d < w) best = Math.max(best, (1 - d / w) * (1 - f / Rv.len * 0.85)); } return best; };
+    const height = (ang, rr) => {
+      const f = Math.min(1, rr / R0), nx = Math.cos(ang) * rr / 60, nz = Math.sin(ang) * rr / 60;
+      let h = rr <= RC ? H - 16 * (1 - (rr / RC) ** 2) + 4 * (rr / RC) : H * Math.pow(Math.max(0, 1 - (rr - RC) / (R0 - RC)), 1.75) + 4;   // crater bowl, then the concave flank
+      const rim = Math.exp(-(((rr - RC) / 6) ** 2)) * (6 + 6 * vn(ang * 3, 1.7));   // a broken rim
+      const gully = (0.5 + 0.5 * Math.sin(ang * 11 + vn(ang * 2, f * 3) * 4)) * 9 * f * (1 - f) * 2.4;   // gullies down the flanks
+      const lump = (fbm(nx, nz) - 0.5) * 26 * (0.25 + f), skirt = rr > R0 * 0.7 ? -(rr - R0 * 0.7) * 0.06 : 0;
+      return h + rim - gully + lump - riverK(ang, rr) * 3 + skirt;
+    };
+    const P = [], Nrm = [], K = [];   // positions, normals, a 0..1 lava weight per vertex
+    const rOf = j => j === 0 ? 0 : RC * 0.35 + (R0 * 1.12 - RC * 0.35) * Math.pow(j / NR, 1.35);
+    for (let j = 0; j <= NR; j++) for (let i = 0; i < NA; i++) {
+      const ang = i / NA * TAU, rr = rOf(j), y = height(ang, rr);
+      P.push([Math.cos(ang) * rr, y, Math.sin(ang) * rr]); K.push(rr > RC ? riverK(ang, rr) : 0);
+    }
+    const at = (i, j) => P[j * NA + ((i % NA) + NA) % NA];
+    for (let j = 0; j <= NR; j++) for (let i = 0; i < NA; i++) {
+      const pa = at(i + 1, j), pb = at(i - 1, j), pc = at(i, Math.min(NR, j + 1)), pd = at(i, Math.max(0, j - 1));
+      const ux = pa[0] - pb[0], uy = pa[1] - pb[1], uz = pa[2] - pb[2], vx = pc[0] - pd[0], vy = pc[1] - pd[1], vz = pc[2] - pd[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } const l = Math.hypot(nx, ny, nz) || 1; Nrm.push([nx / l, ny / l, nz / l]);
+    }
+    const B = new MB(), M = {
+      rock: ['#2a2220', 0.95, 0, 0], rockD: ['#221b1a', 0.95, 0, 0], ash: ['#342c29', 0.95, 0, 0], ashL: ['#433a36', 0.95, 0, 0],   // close tones: the bands blend instead of stepping
+      lava: ['#ff6a1e', 0.5, 0, 6.5], lavaD: ['#c8340e', 0.6, 0, 3.0], crust: ['#4a1a10', 0.8, 0, 0.9],
+    };
     B.push().t(x0, y0, z0);
-    B.mat(['#1e1616', 0.95, 0, 0]).push().t(0, 70, 0).cyl(190, 34, 140, 18).pop();
-    B.mat(['#2a1e1c', 0.95, 0, 0]).push().t(0, 142, 0).cyl(36, 30, 8, 18).pop();
-    B.mat(['#ff7a2a', 0.5, 0, 6]).push().t(0, 146.5, 0).cyl(27, 27, 1, 18).pop();
-    B.mat(['#ff4a10', 0.6, 0, 3.6]);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.4; B.push().ry(a).t(0, 70, 113).rx(-0.839).box(3.5 + (i % 2) * 2.5, 205, 1.2).pop(); }   // lava rivers down the flanks
-    B.mat(['#3a3434', 0.95, 0, 0.02]);
-    for (let i = 0; i < 9; i++) B.push().t(Math.sin(i * 1.7) * (8 + i * 3), 165 + i * 22, Math.cos(i * 1.3) * (6 + i * 2)).s(1, 0.7, 1).sphere(22 + i * 5, 1).pop();
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
+      const i1 = (i + 1) % NA, id = [j * NA + i, j * NA + i1, (j + 1) * NA + i1, (j + 1) * NA + i];
+      const lv = (K[id[0]] + K[id[1]] + K[id[2]] + K[id[3]]) / 4, yy = (P[id[0]][1] + P[id[2]][1]) / 2 + (vn(i * 0.16, j * 0.2) - 0.5) * 34, nn = vn(i * 0.12 + 5, j * 0.15 + 2);   // broad, soft bands (no per-quad speckle)
+      B.mat(lv > 0.45 ? M.lava : lv > 0.22 ? M.lavaD : lv > 0.08 ? M.crust : yy > H * 0.86 ? M.ashL : yy > H * 0.62 ? M.ash : yy > H * 0.3 ? M.rock : (nn > 0.62 ? M.rockD : M.rock));
+      const [a, b, c, d] = id.map(k => P[k]), [na, nb, nc, nd] = id.map(k => Nrm[k]);
+      B.triN(a, b, c, na, nb, nc); B.triN(a, c, d, na, nc, nd);
+    }
+    // the lava lake in the crater
+    B.mat(M.lava).push().t(0, H - 10.5, 0).cyl(RC * 0.72, RC * 0.72, 0.6, 28).pop();
+    B.mat(M.crust); for (let k = 0; k < 7; k++) { const a = rnd() * TAU, r = rnd() * RC * 0.55; B.push().t(Math.cos(a) * r, H - 10.1, Math.sin(a) * r).s(1, 0.12, 1).sphere(2 + rnd() * 3, 1).pop(); }
+    // the plume: a billowing column of overlapping puffs (three abreast at each height), leaning away with the wind and spreading as it climbs
+    for (let k = 0; k < 13; k++) for (let q = 0; q < 3; q++) {
+      const t = k / 12, g = 0.11 + 0.1 * (1 - t) + rnd() * 0.05, sp = 8 + t * 46, lean = t * t * 150;
+      B.mat([`#${[g, g * 0.95, g * 0.92].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, 0.98, 0, k < 2 ? 0.5 : 0]);
+      const a = q / 3 * TAU + k * 0.9, r = 12 + t * 40 + rnd() * 10;
+      B.push().t(Math.cos(a) * sp + lean, H + 4 + t * 230 + rnd() * 10, Math.sin(a) * sp - lean * 0.35).s(1.15, 0.62 + rnd() * 0.2, 1).sphere(r, 2).pop();
+    }
     B.pop();
     const mesh = new THREE.Mesh(B.geometry(), MAT.get('static'));
+    mesh.castShadow = false; mesh.receiveShadow = false;
     this.group.add(mesh);
   },
   // ---------- the edge of the field: a ring of nobori war banners ----------
@@ -13966,7 +14070,7 @@ const Enemies = {
     const list = this.list;
     const fr = Perf.frustum();   // batch 33: foes outside the view (plus a margin for their shadows) are not drawn
     // V5.2: past lodD (per tier, x the foe's length / 2 m, x the zoom of a scope) a foe draws its far version; 8% hysteresis
-    const cam = R.camera.position, lodK = ((R.Q && R.Q.lodD) || 40) * (70 / clamp(R.camera.fov, 8, 120));
+    const cam = R.camera.position, lodK = ((R.Q && R.Q.lodD) || 40) * (70 / clamp(R.camera.fov, 8, 120)) * Perf.hordeLod();   // batch 51
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.alive || e.boss) continue;
@@ -14710,28 +14814,39 @@ const FX = {
     this.ring(e.x, e.y + 0.2, e.z, e.def.rad * 2, [2.5, 2.2, 1.8], 0.3);
   },
   // batch 47: the body itself comes apart (Frac); here is what flies with it: sparks, oil, a puff of soot, the wind-up key
+  // batch 51: how many foes died in the last moment (real time). Past DEATH_CROWD.free of them, a small foe's death is a clean pop
+  // (it breaks apart only if the pieces have room, a few sparks, no oil stain, the wind-up key only now and then).
+  deathCrowd() { const now = Game.realT || 0; const D = this._dc || (this._dc = { t: now, n: 0 }); D.n = Math.max(0, D.n - (now - D.t) * DEATH_CROWD.decay); D.t = now; D.n++; return D.n; },
   ramDeath(e, src, opts) {
     const d = e.def, sc = e.scale || 1, r = d.rad * sc, cy = e.y + d.center * sc, big = r > 1.4, G = Frac.on ? Frac.fall(e) : null;
+    const crowd = this.deathCrowd(), lean = !G && !e.boss && r < 1.4 && crowd > DEATH_CROWD.free;
+    if (lean) {   // batch 51: one of many at once
+      if (crowd < DEATH_CROWD.free * 2.5 && Frac.live < (FRAC.cap[R.key] || 70) * 0.5) Frac.add(e, { dx: 0, dz: 0, pw: 0.8 });
+      if (this.spend(2)) { this.sparks(e.x, cy, e.z, 3, 4, [4, 2.5, 1.1], 0.3, 0.06); if (Math.random() < 0.35) this.smoke(e.x, cy, e.z, 1, 0.4 + r * 0.3, [0.07, 0.05, 0.045], 0.5, 0.7, 1.1); }
+      if (Math.random() < 0.15) this.keys.add(e.x, cy + r * 0.4, e.z, (Math.random() - 0.5) * 2, 5 + r, (Math.random() - 0.5) * 2, Math.max(0.3, r * 0.4), [1.0, 0.72, 0.28], 2.0, 22, 0.4);
+      return;
+    }
     let dx = 0, dz = 0; if (src && src.x !== undefined) { const ax = e.x - src.x, az = e.z - src.z, l = hyp(ax, az) || 1, k = 1.5; dx = ax / l * k; dz = az / l * k; }
     const W = Captain.blow && Captain.blow.src === src ? Captain.blow : null; if (W) { dx = W.dx; dz = W.dz; }   // his own blow: which way, how hard, and the plane a blade went through
     const shown = e.boss || Frac.add(e, { dx, dz, pw: W ? W.pw : 1, cut: W ? W.cut : null });
     if (!this._cols) this._cols = {};
     let cols = this._cols[d.id]; if (!cols) cols = this._cols[d.id] = d.col.map(lin);
     if (G && shown) {   // a great foe: oil and sparks as the spring lets go, then the fall
-      this.sparks(e.x, cy, e.z, Math.round(8 + r * 5), 6, [4, 2.5, 1.1], 0.6, 0.09); this.smoke(e.x, cy, e.z, 4, r * 0.7, [0.06, 0.04, 0.035], 0.6, 1.4, 1.2);
+      this.sparks(e.x, cy, e.z, Math.round(5 + r * 3), 6, [4, 2.5, 1.1], 0.6, 0.09); /* batch 51: fewer */ this.smoke(e.x, cy, e.z, 4, r * 0.7, [0.06, 0.04, 0.035], 0.6, 1.4, 1.2);
       if (!e.boss) Frac.fallFx({ x: e.x, z: e.z, yaw: e.yaw }, G, r, d.center * 2 * sc, (x, z) => { const y = World.groundY(x, z); this.keys.add(x, y + 0.8, z, 0, 8, 0, Math.max(0.5, r * 0.4), [1.0, 0.72, 0.28], 2.4, 18, 0.45); if (r > 2) this.explosion(x, y + 0.8, z, r * 0.9, 'fire'); }, Frac.lie(e));
       return;
     }
-    const n = shown ? 0 : Math.round(2 + r * 2);   // too many at once (or not ready yet): a few plates, as before
+    const n = shown ? 0 : Math.round(1 + r * 1.2);   // too many at once (or not ready yet): a few plates (batch 51: fewer)
     if (!this.spend(2 + n)) { if (!shown) this.sparks(e.x, cy, e.z, 4, 5, [4, 2.5, 1.1], 0.35, 0.08); return; }
     if (r > 0.6) Ground.mark('blood', e.x, e.z, 0.5 + r * 0.55, { life: 9, tint: [0.012, 0.01, 0.009] });   // a stain of oil
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = 2 + Math.random() * 3; this.chunks.add(e.x + (Math.random() - 0.5) * r, cy, e.z + (Math.random() - 0.5) * r, Math.cos(a) * sp + dx, 3 + Math.random() * 4, Math.sin(a) * sp + dz, r * (0.14 + Math.random() * 0.14), cols[i % 2], 1.6 + Math.random(), 12); }
-    this.dirSparks(e.x, cy, e.z, dx * 0.25, 1, dz * 0.25, Math.round(5 + r * 4), 5 + r * 2, [4, 1.2, 0.25], 0.4, 0.07);
-    this.sparks(e.x, cy, e.z, Math.round(5 + r * 5), 5 + r * 2, [4, 2.5, 1.1], 0.45, 0.08);
-    this.smoke(e.x, cy, e.z, Math.round(1 + r * 1.4), 0.5 + r * 0.45, [0.07, 0.05, 0.045], 0.6, 0.9, 1.3);
+    // batch 51: one tight, directional spray instead of two loose bursts (about 45% of the sparks)
+    this.dirSparks(e.x, cy, e.z, dx * 0.25, 1, dz * 0.25, Math.round(3 + r * 2.5), 5 + r * 2, [4, 1.6, 0.4], 0.38, 0.07);
+    if (r > 0.8) this.sparks(e.x, cy, e.z, Math.round(2 + r * 2), 4 + r * 2, [4, 2.5, 1.1], 0.4, 0.08);
+    this.smoke(e.x, cy, e.z, Math.round(1 + r * 0.8), 0.5 + r * 0.45, [0.07, 0.05, 0.045], 0.6, 0.9, 1.3);
     if (r > 1) this.light(e.x, cy, e.z, 3 + r * 2.4, [4, 2, 0.7], 0.14, 0.5);
     // the wind-up key pops up spinning: signature beat
-    this.keys.add(e.x, cy + r * 0.4, e.z, (Math.random() - 0.5) * 2, 6 + r * 1.2, (Math.random() - 0.5) * 2, Math.max(0.35, r * 0.45), [1.0, 0.72, 0.28], 2.0, 22, 0.45);
+    if (big || crowd <= 3 || Math.random() < 0.5) this.keys.add(e.x, cy + r * 0.4, e.z, (Math.random() - 0.5) * 2, 6 + r * 1.2, (Math.random() - 0.5) * 2, Math.max(0.35, r * 0.45), [1.0, 0.72, 0.28], 2.0, 22, 0.45);
     if (big) { this.ring(e.x, e.y + 0.15, e.z, r * 1.8, [2.4, 1.6, 0.8], 0.35); Cam.shakeAt(Math.min(0.9, r * 0.12), e.x, e.z); }
   },
 
@@ -15067,9 +15182,13 @@ const Ground = {
 // Three ways to die (row 2, x): 0 = bursts; 1 = cut clean through (two copies, each showing one side of the cut: Captain's blades);
 // 2 = a giant: sinks to its knees, topples, and breaks open where it falls (Frac.giant times: bosses, titans, warlords, the great kinds).
 // ===================================================================================================================================
+const DEATH_CROWD = { free: 6, decay: 10 };   // batch 51: 6 deaths at once get the full show; the count drains 10 a second
 const FRAC = {
-  rows: 256, cap: { lite: 22, low: 46, medium: 110, high: 200, ultra: 250 }, kind: { XS: 110, S: 110, M: 84, L: 48, XL: 18, XXL: 10 },
-  order: { lo: 0, hi: 1, boss: 2 }, pieces: { XS: 5, S: 6, M: 9, L: 12, XL: 16, XXL: 22, BOSS: 34 }, life: 3.0, fade: 0.9, grow: 1.5,
+  // batch 51 (Noah: "There are too many particles when enemies die ... especially when big groups are killed"): fewer, bigger pieces,
+  // gone sooner, a lower ceiling on bodies in pieces at once, and the clockwork guts only inside the big ones
+  rows: 256, cap: { lite: 16, low: 32, medium: 70, high: 120, ultra: 150 }, kind: { XS: 70, S: 70, M: 56, L: 36, XL: 14, XXL: 8 },
+  order: { lo: 0, hi: 1, boss: 2 }, pieces: { XS: 3, S: 4, M: 5, L: 7, XL: 10, XXL: 13, BOSS: 24 }, life: 2.1, fade: 0.7, grow: 1.5,
+  gutsAt: { L: 1, XL: 1, XXL: 1 },
   // how long a great foe takes to fall: to its knees, on the ground
   giant: { boss: [1.25, 2.2], titan: [0.95, 1.75], heart: [0.8, 1.5], war: [0.5, 1.05], big: [0.36, 0.84] },
   hue: { iron: [2.5, 0.62, 0.08], fire: [2.8, 0.8, 0.1], magic: [0.5, 1.1, 2.8], void: [1.5, 0.3, 2.9], venom: [0.5, 2.0, 0.3] },
@@ -15088,7 +15207,8 @@ const FRAC = {
     centipedlet: 'curl', scythe: 'curl', centipede: 'curl', snake: 'curl', tessotrain: 'curl',   // over onto the side, curling up
     stego: 'splay', ankylet: 'splay', pangolin: 'splay', roller: 'splay', snapper: 'splay', genbu: 'splay', pondturtle: 'splay', octo: 'splay', gianocto: 'splay', impactram: 'splay', hound: 'splay',   // legs out from under them
     minitread: 'slump', treadram: 'slump', treadbeast: 'slump', ironmace: 'slump', ramblade: 'slump', bellram: 'slump', kikkosha: 'slump', kunikuzushi: 'slump', tekkosen: 'slump',   // engines: a wheel gives
-    ape: 'toppleB', golem: 'toppleB', ozaru: 'toppleB', kagutsu: 'toppleB', karasu: 'toppleB', nio: 'toppleB',   // over backwards
+    ape: 'toppleB', golem: 'toppleB', kagutsu: 'toppleB', karasu: 'toppleB',   // over backwards
+    ozaru: 'tuck', nio: 'slump',   // batch 51: the Trebuchet Scorpion folds its legs, the Serpent Bell settles onto its rim
     carp: 'side', wanyudo: 'side', pendulum: 'side',   // over onto the side
   },
   // per style: x its class's [knees, down] times (FRAC.giant)
@@ -15331,7 +15451,7 @@ const Frac = {
   // make a kind's pieces ready: 'lo' from its far model (cheap, always), 'hi' from the full one (for deaths close by)
   *make(id, which) {
     const d = ENEMY[id], E = Enemies.meshes[id]; if (!d || !E || !this.on) return; const K = this.K[id] || (this.K[id] = {}); if (K[which]) return;
-    const geo = which === 'lo' && E.L ? E.L.mesh.geometry : E.mesh.geometry, opt = d.size === 'XS' ? {} : { guts: this.guts, gutsOwn: this.gutsOwn, gs: d.rad * 0.8, gy: d.center };
+    const geo = which === 'lo' && E.L ? E.L.mesh.geometry : E.mesh.geometry, opt = !FRAC.gutsAt[d.size] ? {} : { guts: this.guts, gutsOwn: this.gutsOwn, gs: d.rad * 0.8, gy: d.center };   // batch 51: guts in big bodies only
     const g = yield* fracGen(geo, Math.round((FRAC.pieces[d.size] || 8) * (which === 'lo' ? 0.8 : 1)), opt); if (!g || K[which]) return;
     K[which] = this.mesh(g, FRAC.kind[d.size] || 40); R.scene.add(K[which].mesh);
   },
@@ -15391,7 +15511,7 @@ const Frac = {
     const d = e.def, sc = (e.scale || 1), fr = Perf.frustum(); if (fr && !Perf.inView(fr, e.x, e.y + (d.center || 0.6) * sc, e.z, (SIZE[d.size] ? SIZE[d.size].len : 4) * sc + 6)) return true;   // nobody sees it
     const g = M.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, H = bb.max.y, Rw = d.rad * sc;
     const gy = World.groundY(e.x, e.z), gx1 = clamp((World.groundY(e.x + 1, e.z) - gy), -0.8, 0.8), gz1 = clamp((World.groundY(e.x, e.z + 1) - gy), -0.8, 0.8), drop = Math.max(0, e.y - gy), F = this.fall(e), hue = this.hue(e), t = this.now.value;
-    const pw = (o.pw || 1) * (0.75 + 0.22 * Math.sqrt(Rw)) * (e.dieType === 'blast' ? 1.35 : 1), busy = this.live > (FRAC.cap[R.key] || 110) * 0.7, life = (busy ? 1.5 : FRAC.life) + (F ? F[1] + 0.8 : 0), seed = Math.random() * 10;
+    const pw = (o.pw || 1) * (0.75 + 0.22 * Math.sqrt(Rw)) * (e.dieType === 'blast' ? 1.35 : 1), busy = this.live > (FRAC.cap[R.key] || 110) * 0.6, life = (busy ? 1.0 : FRAC.life) + (F ? F[1] + 0.8 : 0), seed = Math.random() * 10;
     const at = F ? this.lie(e) : null, side = at ? at.side : 0, piv = at ? at.piv : 1, sty = at ? at.sty : 0;   // batch 49: each kind its own way down (FRAC.styleOf; batch 48's flat crawlers are style 1)
     const put = (mode, sd, f3) => {
       const row = this.row([t, seed, pw, drop, o.dx || 0, o.dz || 0, Rw, d.center || 0.6, mode, mode === 2 ? sty : 0, life, sd, ...f3, F ? F[0] : 0, F ? F[1] : 0, side, piv, hue[0], hue[1], hue[2], 0, at ? at.W : 0, at ? at.zN : 0, at ? at.zT : 0, at ? at.cu : 0, 0, 0, 0, 0]);
@@ -15419,8 +15539,8 @@ const Frac = {
     setTimeoutGame(F[0] * 0.5, () => { FX.smoke(x, y + 0.3, z, Math.round(5 + R0 * 2), R0 * 0.9, [0.5, 0.46, 0.4], 0.5, 1.4, 0.8); FX.ring(x, y + 0.2, z, R0 * 2, [1.6, 1.4, 1.1], 0.45, 0.8); Ground.mark('crack', x, z, R0 * 1.6, { life: 12 }); Cam.shakeAt(Math.min(0.6, 0.1 * R0), x, z); Sfx.play('boom', { x, z }); });
     setTimeoutGame(F[1], () => {
       const fx = at ? at.x : x + Math.sin(yaw) * H * 0.3, fz = at ? at.z : z + Math.cos(yaw) * H * 0.3, gy = World.groundY(fx, fz);
-      for (let i = 0, n = Math.round(6 + R0 * 4); i < n; i++) { const a = i / n * TAU + Math.random() * 0.3, r = R0 * (0.6 + Math.random() * 0.5); FX.alpha.add(fx + Math.cos(a) * r, gy + 0.4, fz + Math.sin(a) * r, Math.cos(a) * (3 + R0), 0.8 + Math.random(), Math.sin(a) * (3 + R0), 1.6, R0 * 0.5, R0 * 1.4, [0.5, 0.46, 0.4], 0.42, null, -0.2, 1.6, 0, Math.random() * 6, 0.4); }
-      FX.sparks(fx, gy + R0 * 0.4, fz, Math.round(12 + R0 * 8), 6 + R0 * 1.5, [4, 2.2, 0.8], 0.8, 0.1); FX.ring(fx, gy + 0.2, fz, R0 * 2.6, [2.6, 1.6, 0.8], 0.6, 1.2); FX.light(fx, gy + 2, fz, R0 * 5, [6, 2.4, 0.7], 0.5, 1);
+      for (let i = 0, n = Math.round(4 + R0 * 2.5); i < n; i++) { /* batch 51: fewer */ const a = i / n * TAU + Math.random() * 0.3, r = R0 * (0.6 + Math.random() * 0.5); FX.alpha.add(fx + Math.cos(a) * r, gy + 0.4, fz + Math.sin(a) * r, Math.cos(a) * (3 + R0), 0.8 + Math.random(), Math.sin(a) * (3 + R0), 1.6, R0 * 0.5, R0 * 1.4, [0.5, 0.46, 0.4], 0.42, null, -0.2, 1.6, 0, Math.random() * 6, 0.4); }
+      FX.sparks(fx, gy + R0 * 0.4, fz, Math.round(7 + R0 * 4), 6 + R0 * 1.5, [4, 2.2, 0.8], 0.8, 0.1); /* batch 51: fewer */ FX.ring(fx, gy + 0.2, fz, R0 * 2.6, [2.6, 1.6, 0.8], 0.6, 1.2); FX.light(fx, gy + 2, fz, R0 * 5, [6, 2.4, 0.7], 0.5, 1);
       Ground.mark('crater', fx, fz, R0 * 1.5, { life: 20, tint: GTINT.earth }); Ground.mark('crack', fx, fz, R0 * 2.4, { life: 18 }); Ground.burn(fx, fz, R0 * 0.8, 0.45, 0.5);
       Cam.shakeAt(Math.min(1.2, 0.22 * R0), fx, fz); Sfx.play(R0 > 2.4 ? 'boomBig' : 'boom', { x: fx, z: fz }); Sfx.play('plateBreak', { x: fx, z: fz, size: 'XXL' }); if (open) open(fx, fz);
     });
@@ -16034,6 +16154,7 @@ const xpForStar = k => Math.round(14000 * Math.pow(1.45, k));
 // mean of all towers, realms 1-2 (2 seeds each): wave 8 ~25-39, wave 16 ~64-80, wave 25 ~142-168, wave 30 ~190-223. Realm 3 ~10% lower.
 // So: second form ~wave 7-8, third form ~wave 16, the vow ~wave 25 (a little later if the captain takes many kills himself).
 const KILL_LEVEL = [0, 0, 25, 70, 145];
+const NO_AIM_HELP = true;   // batch 51 (Noah): guns and blasters you fire yourself never pick, lead or chase a foe
 const KILL_K = { XS: 1, S: 1, M: 1, L: 1.5, XL: 2, XXL: 3, BOSS: 12, brute: 3, warlord: 6, boss: 12, assist: 0.5, share: 0.2, swellPow: 1.6, swellCap: 8 };
 // THE SWELL. The siege director grows the horde when you hold well (Siege.P, x1 up to x50+) and surge waves double it again; measured
 // (t/kv.js, realm 1, same bots): a wave's kills grow as (P x surge)^1.6 (P 4.4: 11.6x the kills, P 9.2: 30x), flattening past ~x8 where
@@ -19029,7 +19150,7 @@ function buildTowerModel(formId, vowId) {
   group.scale.setScalar(tsc);
   const mk = (b) => { const m = new THREE.Mesh(b.geometry(true), mat); m.castShadow = true; m.receiveShadow = true; return m; };
   const baseMesh = mk(base); group.add(baseMesh);
-  if (R.key !== 'lite' && R.key !== 'low') { const rg = TART.relief(base); if (rg) { const dm = new THREE.Mesh(rg, mat); dm.receiveShadow = true; baseMesh.add(dm); } }   // batch 47: the relief casts no shadow (and stays away on the lightest tiers)
+  if (R.key !== 'lite' && R.key !== 'low') { const rg = TART.relief(base); if (rg) { const dm = new THREE.Mesh(rg, mat); dm.receiveShadow = true; dm.userData.towerDet = true; dm.visible = !(typeof Perf !== 'undefined' && Perf.hl >= 2); baseMesh.add(dm); } }   // batch 47: the relief casts no shadow (and stays away on the lightest tiers)
   const headY = topY + (out.headLift || 0) * headK;   // batch 44: a turret drum may carry the head clear of the deck
   const headG = new THREE.Group(); headG.position.y = headY; group.add(headG);
   headG.scale.setScalar(headK);
@@ -20651,7 +20772,7 @@ class Tower {
         }
         for (let i = 0; i < targets.length; i++) {
           const tg = targets[i];
-          if (manual && i === 0) this.shoot(st.proj, pt.x, pt.y, pt.z, sp, dmg, { pierce: st.pierce, manual, target: tg || null, homing: st.homing ? st.homing * 0.6 : (tg ? 2.5 : 0), spread: st.spread, weak: !!pt.weak });
+          if (manual && i === 0) { const seek = st.proj === 'rocket'; this.shoot(st.proj, pt.x, pt.y, pt.z, sp, dmg, { pierce: st.pierce, manual, target: seek ? tg || null : null, homing: seek && st.homing ? st.homing * 0.6 : 0, spread: st.spread, weak: !!pt.weak }); }   // batch 51: a possessed gun goes where you aim (missiles still seek)
           else if (tg) {
             const a = st.homing ? Combat.aimAt(tg, _aim) : Combat.lead(tg, this.muzzleX, this.muzzleY, this.muzzleZ, sp, _aim);   // batch 36: big foes are struck all over (batch 44: down the bore, then it homes)
             this.shoot(st.proj, a.x, a.y, a.z, sp, dmg, { pierce: st.pierce, target: st.homing ? tg : null, homing: st.homing, spread: st.spread, manual });
@@ -20694,7 +20815,7 @@ class Tower {
       }
       case 'snipe': {
         if (!target && !pt) return;
-        let ap = target ? Combat.aimAt(target, _aim) : pt;   // batch 36
+        let ap = pt || Combat.aimAt(target, _aim);   // batch 36 (batch 51: possessed, the crosshair's own point)
         if (this.bore()) ap = this.barrelPt(hyp3(ap.x - this.muzzleX, ap.y - this.muzzleY, ap.z - this.muzzleZ), _aim);   // batch 44: the round runs down the bore line
         const tx = ap.x, ty = ap.y, tz = ap.z, ad = hyp(tx - this.muzzleX, tz - this.muzzleZ);
         if (fx.snipeLine || manual) {
@@ -20727,7 +20848,7 @@ class Tower {
       }
       case 'ray': {
         const dirs = [];
-        let ap = target ? Combat.aimAt(target, _aim) : pt;   // batch 36
+        let ap = pt || Combat.aimAt(target, _aim);   // batch 36 (batch 51: possessed, the crosshair's own point)
         if (this.bore()) ap = this.barrelPt(hyp3(ap.x - this.muzzleX, ap.y - this.muzzleY, ap.z - this.muzzleZ), _aim);   // batch 44: down the bore line
         const tx = ap.x, tz = ap.z, apY = ap.y;
         const base = Math.atan2(tx - this.muzzleX, tz - this.muzzleZ);
@@ -23799,7 +23920,7 @@ const Units = {
     for (const k in this.meshes) { this.meshes[k].n = 0; if (this.meshes[k].L) this.meshes[k].L.n = 0; }
     const m4 = this._m, q = this._q, e = this._e, p = this._p, s = this._s;
     const fr = Perf.frustum();
-    const cam = R.camera.position, lodK = ((R.Q && R.Q.lodD) || 40) * (70 / clamp(R.camera.fov, 8, 120)), lodQ = this._lodQ || (this._lodQ = []);
+    const cam = R.camera.position, lodK = ((R.Q && R.Q.lodD) || 40) * (70 / clamp(R.camera.fov, 8, 120)) * Perf.hordeLod(), lodQ = this._lodQ || (this._lodQ = []);
     for (const u of this.list) {
       if (u.dead && u.deathT <= 0) continue;
       // the player possesses the automaton captain: it stays visible and moves as he steers; his own body is hidden
@@ -27285,25 +27406,53 @@ const Boons = {
     return true;
   },
   // ---- the dragon: uncoils from the keep's roof, dives on the road, burns it from end to end, climbs away into the sky
+  // batch 51 (Noah: "The Dragon should look much more realistic and less like a worm without decreasing framerate"): REBUILT. A long
+  // horned head with an open jaw, brows over burning eyes, branching antlers, whiskers and a beard; one even run of bronze scales down
+  // the body (no more gold/bronze rings: those were the worm), a pale plated belly, a crest of fins along the spine, four clawed legs
+  // that paddle the air as it flies (two child meshes per leg pair, turned in fly), and a flame-tufted tail. Still one mesh per part
+  // (19 small draws only while it flies), about the same triangles as before.
   dragonBuild() {
-    const g = new THREE.Group(), parts = [], mk = f => { const B = new MB(); f(B); const m = new THREE.Mesh(B.geometry(), MAT.get('static')); m.frustumCulled = false; m.castShadow = true; g.add(m); parts.push(m); return m; };
-    const GOLD = ['#d9a441', 0.28, 1, 0], BRZ = ['#7a4524', 0.4, 0.9, 0], RED = ['#a3221a', 0.45, 0.2, 0], DARK = ['#241812', 0.6, 0.6, 0], HOT = ['#ff7a22', 0.4, 0, 2.2], IVORY = ['#efe2c2', 0.5, 0, 0];
+    const g = new THREE.Group(), parts = [], legs = [], mk = (f, parent) => { const B = new MB(); f(B); const m = new THREE.Mesh(B.geometry(), MAT.get('static')); m.frustumCulled = false; m.castShadow = !parent; (parent || g).add(m); if (!parent) parts.push(m); return m; };
+    const GOLD = ['#d9a441', 0.28, 1, 0], BRZ = ['#7a4a26', 0.38, 0.85, 0], SCL = ['#5e3a1e', 0.36, 0.85, 0], RED = ['#a3221a', 0.45, 0.2, 0], DARK = ['#241812', 0.6, 0.6, 0], HOT = ['#ff7a22', 0.4, 0, 2.2], IVORY = ['#efe2c2', 0.5, 0, 0], EYE = ['#ffd04a', 0.3, 0, 5];
+    const kit = B => mobKit({ col: ['#7a4a26', '#d9a441', '#ff7a22'] }, SIZE.M, 0, B);
     // the head, facing +z
     mk(B => {
-      B.mat(GOLD).push().t(0, 0.1, -0.1).sphere(0.62, 2).pop(); B.mat(BRZ).push().t(0, 0.12, 0.62).rx(0.06).tbox(0.62, 1.0, 0.5, 0.42, 0.34).pop();
-      B.mat(GOLD).push().t(0, 0.34, 0.6).box(0.2, 0.1, 1.0).pop(); B.push().t(0, 0.3, 1.1).box(0.46, 0.14, 0.26).pop();
-      B.mat(RED).push().t(0, -0.34, 0.46).rx(0.42).box(0.48, 0.14, 1.0).pop(); B.mat(HOT).push().t(0, -0.12, 0.3).sphere(0.3, 1).pop();   // the jaw, and the furnace in the throat
-      B.mat(IVORY); for (const sx of [-1, 1]) for (let q = 0; q < 4; q++) { B.push().t(sx * 0.26, -0.1, 0.42 + q * 0.22).rx(Math.PI).cone(0.05, 0.2, 4).pop(); B.push().t(sx * 0.2, -0.26 - q * 0.07, 0.4 + q * 0.2).cone(0.04, 0.16, 4).pop(); }
-      B.mat(GOLD); for (const sx of [-1, 1]) { B.push().t(sx * 0.26, 0.5, -0.1).rx(-0.95).rz(-sx * 0.28).cone(0.11, 1.15, 6).pop(); B.push().t(sx * 0.42, 0.42, -0.35).rx(-1.2).rz(-sx * 0.75).cone(0.07, 0.6, 5).pop(); B.mat(HOT).push().t(sx * 0.4, 0.3, 0.34).sphere(0.11, 1).pop(); B.mat(BRZ).push().t(sx * 0.36, 0.44, 0.36).rz(sx * 0.35).box(0.26, 0.08, 0.36).pop(); B.mat(GOLD); const wk = [[sx * 0.24, 0.2, 1.12], [sx * 0.6, 0.38, 1.02], [sx * 0.86, 0.2, 0.5], [sx * 1.05, 0.28, -0.1], [sx * 1.0, 0.45, -0.6]]; for (let q = 0; q < 4; q++) { const p = wk[q], r = wk[q + 1], dx = r[0] - p[0], dy = r[1] - p[1], dz = r[2] - p[2], L = hyp3(dx, dy, dz); B.push().t((p[0] + r[0]) / 2, (p[1] + r[1]) / 2, (p[2] + r[2]) / 2).ry(Math.atan2(dx, dz)).rx(-Math.asin(dy / L)).box(0.05 - q * 0.009, 0.05 - q * 0.009, L * 1.06).pop(); } }
-      B.mat(RED); for (let q = 0; q < 12; q++) { const a = q / 12 * TAU; B.push().t(Math.cos(a) * 0.5, 0.1 + Math.sin(a) * 0.5, -0.45).rz(a - Math.PI / 2).rx(-1.0).cone(0.13, 0.75, 4).pop(); }
+      B.s(1.3, 1.3, 1.3); const K = kit(B);   // a head that reads at a distance
+      B.mat(BRZ); K.ball(0, 0.16, -0.12, 0.56, 1.05, 0.82, 1.15);
+      B.mat(BRZ); K.seg([0, 0.14, 0.2], [0, 0.04, 1.36], 0.38, 0.22, 10); B.mat(GOLD); K.ball(0, 0.06, 1.4, 0.25, 1.25, 0.78, 1);
+      B.mat(DARK); for (const sx of [-1, 1]) K.ball(sx * 0.11, 0.12, 1.6, 0.06);
+      B.mat(GOLD); for (const sx of [-1, 1]) { K.seg([sx * 0.2, 0.4, 0.05], [sx * 0.16, 0.3, 0.95], 0.1, 0.05, 6); B.mat(EYE); K.ball(sx * 0.31, 0.27, 0.42, 0.1, 1.2, 0.8, 1); B.mat(GOLD); K.box(sx * 0.3, 0.4, 0.42, 0.26, 0.07, 0.3, -0.25, 0, sx * -0.3); }
+      B.mat(RED); K.seg([0, -0.16, 0.05], [0, -0.44, 1.1], 0.26, 0.13, 8); B.mat(HOT); K.ball(0, -0.18, 0.5, 0.2, 1, 0.6, 2.2);
+      B.mat(IVORY); for (const sx of [-1, 1]) for (let q = 0; q < 4; q++) { K.spk([sx * 0.22, -0.08, 0.5 + q * 0.22], [0, -1, 0.1], 0.2, 0.05); K.spk([sx * 0.16, -0.34 - q * 0.06, 0.45 + q * 0.18], [0, 1, 0.1], 0.15, 0.04); }
+      B.mat(IVORY); for (let q = 0; q < 5; q++) K.spk([(q - 2) * 0.07, -0.42, 0.65 + q * 0.05], [0, -1, -0.5], 0.45 - Math.abs(q - 2) * 0.08, 0.05);   // the beard
+      B.mat(GOLD); for (const sx of [-1, 1]) {   // branching antlers
+        const a = [sx * 0.24, 0.52, -0.16], b = [sx * 0.46, 1.05, -0.62], c = [sx * 0.6, 1.4, -1.15];
+        K.seg(a, b, 0.09, 0.07, 6); K.seg(b, c, 0.07, 0.02, 6); K.seg(b, [sx * 0.78, 1.18, -0.42], 0.05, 0.01, 5); K.seg(gLerp3(a, b, 0.5), [sx * 0.58, 0.82, -0.05], 0.05, 0.01, 5);
+      }
+      B.mat(IVORY); for (const sx of [-1, 1]) { const w0 = [sx * 0.22, 0.04, 1.3], w1 = [sx * 0.9, -0.1, 0.9], w2 = [sx * 1.6, -0.4, 0.1]; K.seg(w0, w1, 0.035, 0.03, 4); K.seg(w1, w2, 0.03, 0.008, 4); }   // whiskers
+      B.mat(RED); for (let q = 0; q < 14; q++) { const a = q / 14 * TAU; B.push().t(Math.cos(a) * 0.5, 0.12 + Math.sin(a) * 0.46, -0.5).rz(a - Math.PI / 2).rx(-1.1).cone(0.11, 0.85, 4).pop(); }   // the mane
     });
-    const N = 17, seg = [];
-    for (let i = 0; i < N; i++) { const s = (i < 3 ? 0.78 + i * 0.1 : 1.06 - (i - 3) * 0.052); seg.push(s); mk(B => { B.s(s, s, s);
-      B.mat(i % 2 ? GOLD : BRZ).push().rx(Math.PI / 2).lathe([[0.3, -0.46], [0.47, -0.4], [0.5, 0], [0.45, 0.36], [0.3, 0.42]], 12).pop(); B.mat(HOT).push().t(0, 0, -0.5).rx(Math.PI / 2).cyl(0.3, 0.3, 0.16, 10).pop();
-      B.mat(DARK).push().rx(Math.PI / 2).gearRing(0.5, 0.36, 12, 0.08, 0.1).pop(); B.mat(RED).push().t(0, 0.62, -0.1).rx(-0.5).tbox(0.07, 0.5, 0.02, 0.1, 0.62).pop();
-      B.mat(IVORY).push().t(0, -0.36, 0).box(0.46, 0.14, 0.7).pop(); if (i === 3 || i === 10) { B.mat(GOLD); for (const sx of [-1, 1]) { B.push().t(sx * 0.55, -0.35, 0).rz(sx * 0.6).rx(0.5).box(0.18, 0.7, 0.2).pop(); B.mat(IVORY); for (const q of [-1, 0, 1]) B.push().t(sx * 0.8 + q * 0.1, -0.78, 0.2).rx(2.2).cone(0.05, 0.28, 4).pop(); B.mat(GOLD); } }
-      if (i === N - 1) { B.mat(RED); for (let q = 0; q < 5; q++) B.push().t(0, 0, -0.5).rx(-Math.PI / 2 + (q - 2) * 0.42).t(0, 0.8, 0).s(0.5, 1, 1).cone(0.3, 1.5, 4).pop(); } }); }
-    R.scene.add(g); g.visible = false; return { g, parts, seg, on: false };
+    const N = 17, seg = [], LEG_AT = { 3: 1, 11: 1 };
+    for (let i = 0; i < N; i++) {
+      const s = i < 3 ? 0.8 + i * 0.09 : Math.max(0.36, 1.06 - (i - 3) * 0.05); seg.push(s);
+      const m = mk(B => { B.s(s, s, s); const K = kit(B);
+        B.mat(SCL).push().rx(Math.PI / 2).lathe([[0.4, -0.66], [0.47, -0.5], [0.5, -0.1], [0.5, 0.25], [0.47, 0.5], [0.42, 0.64]], 14).pop();   // long enough to overlap its neighbours: one unbroken body
+        B.mat(BRZ); for (const sx of [-1, 1]) for (let r = 0; r < 3; r++) { const a = -0.45 + r * 0.45, x = sx * Math.cos(a) * 0.49, y = Math.sin(a) * 0.49; B.push().t(x, y, -0.1 + (r % 2) * 0.2).rz(sx * a).rx(0.14).box(0.025, 0.16, 0.26).pop(); }   // side scales, flush with the body
+        B.mat(IVORY); B.push().t(0, -0.38, 0).box(0.5, 0.16, 0.78).pop(); B.mat(DARK); B.push().t(0, -0.47, -0.3).box(0.52, 0.04, 0.05).pop();   // the plated belly
+        B.mat(HOT).push().t(0, -0.33, -0.36).box(0.22, 0.04, 0.05).pop();   // a furnace slit between belly plates
+        B.mat(RED); B.push().t(0, 0.5, -0.06).rx(-0.55).tbox(0.05, 0.55, 0.02, 0.12, 0.7).pop(); B.mat(GOLD); K.spk([0, 0.48, 0.2], [0, 1, -0.9], 0.42, 0.06);   // the dorsal crest
+        if (i === N - 1) { B.mat(RED); for (let q = 0; q < 7; q++) B.push().t(0, 0, -0.45).rx(-Math.PI / 2 + (q - 3) * 0.33).t(0, 0.9, 0).s(0.45, 1, 1).cone(0.3, 1.8, 4).pop(); B.mat(GOLD); for (const sx of [-1, 1]) K.spk([sx * 0.2, 0.1, -0.4], [sx * 0.6, 0.3, -1], 1.2, 0.08); }
+      });
+      if (LEG_AT[i]) for (const sx of [-1, 1]) {   // a clawed leg on each side: shoulder, thigh, shin, three claws
+        const L = mk(B => { const K = kit(B), sh = [0, 0, 0], kn = [sx * 0.42, -0.5, -0.32], an = [sx * 0.5, -0.95, 0.12];
+          B.mat(BRZ); K.ball(0, 0, 0, 0.24); K.seg(sh, kn, 0.2, 0.15, 8); B.mat(GOLD); K.ball(...kn, 0.15); B.mat(BRZ); K.seg(kn, an, 0.14, 0.1, 8);
+          B.mat(RED); K.spk(kn, [sx * 0.2, 0.2, -1], 0.4, 0.06);
+          B.mat(IVORY); for (let q = -1; q <= 1; q++) { const c = [an[0] + q * 0.08, an[1] - 0.02, an[2] + 0.06]; K.seg(c, [c[0] + q * 0.1, c[1] - 0.12, c[2] + 0.22], 0.045, 0.02, 4); K.seg([c[0] + q * 0.1, c[1] - 0.12, c[2] + 0.22], [c[0] + q * 0.12, c[1] - 0.24, c[2] + 0.18], 0.02, 0.004, 4); }
+        }, m);
+        L.position.set(sx * 0.4 * s, -0.22 * s, 0); L.scale.setScalar(s); legs.push({ m: L, ph: i * 0.6 + (sx > 0 ? 0 : Math.PI) });
+      }
+    }
+    R.scene.add(g); g.visible = false; return { g, parts, seg, legs, on: false };
   },
   dragon(lv) {
     if (this.dr && this.dr.on) return 4;
@@ -27326,9 +27475,10 @@ const Boons = {
     const p = this._v || (this._v = new THREE.Vector3()), q = this._w || (this._w = new THREE.Vector3()); let d = D.d;
     for (let i = 0; i < D.parts.length; i++) {
       const m = D.parts[i], u = d / D.len; m.visible = u > 0 && u < 1;
-      if (m.visible) { D.cv.getPointAt(u, p); D.cv.getPointAt(Math.min(1, u + 0.004), q); m.position.copy(p); m.position.y += Math.sin(d * 0.3 + MAT.time.value * 6) * 0.35; m.lookAt(q); const k = Math.min(1, u * 14, (1 - u) * 8); m.scale.setScalar(Math.max(0.01, k) * 2.4); }
-      d -= (i === 0 ? 0.9 : 0.82 * (D.seg[i - 1] || 1)) * 2.4;
+      if (m.visible) { D.cv.getPointAt(u, p); D.cv.getPointAt(Math.min(1, u + 0.004), q); m.position.copy(p); m.position.y += Math.sin(d * 0.3 + MAT.time.value * 6) * 0.35; m.lookAt(q); m.rotateZ(Math.sin(d * 0.21 + MAT.time.value * 2.2) * 0.12); const k = Math.min(1, u * 14, (1 - u) * 8); m.scale.setScalar(Math.max(0.01, k) * 2.4); }   // batch 51: a slow roll down the body
+      d -= (i === 0 ? 1.15 : 0.82 * (D.seg[i - 1] || 1)) * 2.4;
     }
+    if (D.legs) { const T = MAT.time.value; for (const L of D.legs) L.m.rotation.x = Math.sin(T * 5.2 + L.ph) * 0.55 - 0.35; }   // batch 51: the legs paddle the air
     const hu = D.d / D.len; if (hu >= 1) return; D.cv.getPointAt(hu, p); const t = D.cv.getUtoTmapping(hu); FX.light(p.x, p.y, p.z, 13, [6, 2.8, 0.8], 0.1, 0.9);
     if (t < D.fa - 0.02 || t > D.fb) return;
     const gy = World.groundY(p.x, p.z), n = FX.k < 0.6 ? 2 : 5;
@@ -27504,7 +27654,7 @@ const Castle = {
   // ---------- model ----------
   // batch 46: how much of the kit is drawn: everything, or (the Lite tier, or the camera past KIT_FAR) only the shapes
   kitLod(force) {
-    const full = R.key !== 'lite' && R.key !== 'low' && R.camera.position.lengthSq() < KIT_FAR * KIT_FAR;
+    const full = R.key !== 'lite' && R.key !== 'low' && R.camera.position.lengthSq() < KIT_FAR * KIT_FAR && !(typeof Perf !== 'undefined' && Perf.hl >= 2);   // batch 51: the horde governor drops the fine relief
     if (!force && full === this._kitFull) return;
     this._kitFull = full;
     for (const G of [this.group, this.oldGroup, this.perimG]) if (G) G.traverse(o => { if (o.userData.kitDet) o.visible = full; });
@@ -30613,145 +30763,153 @@ MOB_BOSS.gasha = function () {
   return { body: B, parts: { skull: [Sk, [0, 14.9, 4.4]], jaw: [J, [0, 14.5, 6.2]], arm1: [arm(1), [S[0], S[1], S[2]]], arm2: [arm(-1), [-S[0], S[1], S[2]]], fore1: [fore(1), [S[0] + 1.5, S[1] - 6.2, S[2] + 2.0]], fore2: [fore(-1), [-S[0] - 1.5, S[1] - 6.2, S[2] + 2.0]] } };
 };
 
-// ---------------------------------------------------------------- 2 · DAIDARABOTCHI, the Mountain That Walks (realm 3)
-giantDef('daidara', { name: 'Daidarabotchi', jp: 'ダイダラボッチ', title: 'The Mountain That Walks', col: ['#4a4640', '#6a8a3a', '#ffb030'], rad: 5.6, center: 10.0, keyPos: [0, 22.5, -2.0], speed: 0.62, verb: 'WALKS',
-  hint: 'Its stone lantern sweeps the ground in front of it · stay out of the red arc',
-  lore: 'Daidarabotchi is the giant of country legend who scooped out lakes with his hands and left hills where he set down his loads. This one is a hill that stood up: pines still grow on its shoulders, a shrine gate leans on its back, and something with bronze gears grinds deep inside the rock. It carries a temple’s stone lantern as a club.' });
+// ---------------------------------------------------------------- 2 · ROKUROKUBI, the Long-Necked Dread (realm 3)
+// batch 51 (Noah: "I don't like the titan class mobs that look like humans and monkeys. They should look horrifying, not ugly. redo those
+// ones into something completely different"): Daidarabotchi (a walking hill shaped like a man) is gone. In its place (same id, same realm,
+// same sweeping blow): a black-lacquer lantern cage carried high on four stilt legs with their knees above its back, and a neck of iron
+// vertebrae a street long that ends in a white hannya mask with a burning mouth and a fall of black hair. The sweep is the head itself,
+// drawn up and back, then dragged low across the ground in front of it.
+giantDef('daidara', { name: 'Rokurokubi', jp: 'ろくろ首', title: 'The Long-Necked Dread', col: ['#141012', '#5a0f0c', '#ffcf4a'], rad: 5.0, center: 14.0, keyPos: [0, 20.6, -2.2], speed: 0.66, verb: 'STALKS',
+  hint: 'Its head swings low across the ground in front of it · stay out of the red arc',
+  lore: 'A rokurokubi looks like anyone else by day; at night its neck stretches across the room. The Shogun’s clockmakers built one with no day self at all: a lantern cage of black lacquer high on four stilts, a neck of iron vertebrae a street long, and a hannya mask for a face. It hunts by the light of its own mouth.' });
 const DAIDA_M = {
-  stone: ['#6e6a62', 0.92, 0, 0], stoneL: ['#8a857a', 0.9, 0, 0], stoneD: ['#4a4640', 0.95, 0, 0], moss: ['#4e6a30', 0.95, 0, 0], mossD: ['#33481f', 0.95, 0, 0],
-  pine: ['#24361e', 0.9, 0, 0], bark: ['#3a2a1c', 0.9, 0, 0], amber: ['#ffb030', 0.4, 0, 4.4], amberD: ['#c86a14', 0.5, 0, 1.6], bronze: ['#7a5a2a', 0.35, 1, 0.03],
-  iron: ['#2e2a26', 0.45, 0.9, 0], rope: ['#a08a5a', 0.9, 0, 0], paper: ['#e8dcc2', 0.9, 0, 0.07], torii: ['#b8291f', 0.7, 0, 0.05], hole: ['#14100c', 0.95, 0, 0],
+  lac: ['#141012', 0.35, 0.6, 0], lacL: ['#2a2224', 0.35, 0.6, 0], red: ['#5a0f0c', 0.45, 0.3, 0.02], redL: ['#8a1a12', 0.45, 0.3, 0.03],
+  mask: ['#ebe3d2', 0.5, 0, 0.03], maskD: ['#b6aa94', 0.6, 0, 0], gold: ['#c8962e', 0.3, 1, 0.04], eye: ['#ffd04a', 0.3, 0, 7.5], maw: ['#ff3a12', 0.5, 0, 4.8],
+  hole: ['#060404', 0.9, 0, 0], hair: ['#0b0a0c', 0.85, 0, 0], iron: ['#2a2624', 0.45, 0.9, 0], chain: ['#4a4440', 0.4, 1, 0],
+  paper: ['#e8dcc2', 0.9, 0, 0.07], ink: ['#7a1a12', 0.9, 0, 0.1], ember: ['#ff6a1a', 0.5, 0, 3.6], fang: ['#efe6d2', 0.35, 0.3, 0],
 };
 MOB_BOSS.daidara = function () {
-  const B = new MB(), K = bossKit('daidara', B), M = DAIDA_M, rnd = mulberry32(41);
-  const rock = (x, y, z, r, sx = 1, sy = 1, sz = 1, m) => { B.mat(m || (rnd() < 0.3 ? M.stoneL : rnd() < 0.5 ? M.stoneD : M.stone)); B.push().t(x, y, z).ry(rnd() * 3).s(sx, sy, sz).sphere(r, 0, false).pop(); };
-  // ---- legs: pillars of stacked stone
-  const om = Math.PI / 5.5;
-  for (const sx of [-1, 1]) {
-    swingD(B, sx * 3.4, 8.6, -0.3, 1, 0, 0, 0.22, om, sx > 0 ? 1 : 0);
-    rock(sx * 3.5, 7.0, -0.1, 2.1, 1, 1.15, 1); rock(sx * 3.8, 4.3, 0.5, 1.9); rock(sx * 3.8, 2.0, 0.2, 1.7, 1.1, 1, 1.1);
-    B.mat(M.moss); K.ball(sx * 3.7, 7.9, 1.0, 1.2, 1.2, 0.5, 0.9);
-    B.mat(M.stoneD); K.box(sx * 3.9, 0.6, 0.6, 3.3, 1.2, 4.6); B.mat(M.stone); for (const f of [-1, 0, 1]) K.ball(sx * 3.9 + f * 0.95, 0.6, 2.9, 0.62, 1, 0.8, 1.2);
-    B.mat(M.iron); B.push().t(sx * 3.7, 5.6, 0.3).torus(1.95, 0.16, 14, 4).pop();   // an iron shackle round the knee
+  const B = new MB(), K = bossKit('daidara', B), M = DAIDA_M, om = Math.PI / 6.2;
+  // ---- four stilt legs: the knees stand above its back, the feet are needles
+  for (const [sx, sz, ph] of [[1, 1, 0], [-1, -1, 0], [-1, 1, 1], [1, -1, 1]]) {
+    const hip = [sx * 1.7, 14.2, sz * 1.3], kn = [sx * 6.4, 20.2, sz * 5.2], ft = [sx * 8.6, 0, sz * 7.4];
+    swingD(B, ...hip, 0, 1, 0, 0.2, om, ph);
+    B.mat(M.lac); K.seg(hip, kn, 0.62, 0.42, 8); B.mat(M.gold); K.ball(...kn, 0.62);
+    B.mat(M.red); for (const f of [0.3, 0.6]) K.ball(...gLerp3(hip, kn, f), 0.58, 1, 1, 1);
+    B.mat(M.lac); K.seg(kn, ft, 0.42, 0.1, 8);
+    B.mat(M.lacL); for (const f of [0.22, 0.48, 0.74]) { const p = gLerp3(kn, ft, f); B.push().t(...p).torus(0.5 - f * 0.25, 0.08, 10, 3).pop(); }
+    B.mat(M.fang); K.spk(kn, [sx * 0.4, 1, sz * 0.4], 2.2, 0.18); K.spk(gLerp3(kn, ft, 0.35), [sx, 0.3, sz], 1.3, 0.12);
     B.nospin();
   }
-  // ---- the hill of the body: hips, belly, chest, shoulder crags, a peak on the back
-  rock(0, 9.4, -0.3, 4.0, 1.3, 0.6, 0.95); rock(0, 12.0, 0.4, 4.6, 1.15, 0.9, 0.95); rock(0, 15.2, -0.2, 5.0, 1.25, 0.85, 1.0);
-  rock(-1.6, 13.0, 2.2, 2.4); rock(2.0, 11.0, 2.6, 2.0); rock(0.6, 16.6, 2.4, 2.6);
-  for (const sx of [-1, 1]) { rock(sx * 5.3, 16.4, -0.2, 2.7, 1, 0.9, 1); rock(sx * 4.4, 17.6, -1.4, 2.0); }
-  rock(0, 18.2, -2.4, 3.7, 1.2, 1.1, 0.9); B.mat(M.stoneD); B.push().t(0.9, 20.4, -2.8).ry(0.4).cone(2.6, 4.6, 7).pop();
-  // moss and grass over the shoulders and back
-  B.mat(M.moss); for (const p of [[-4.8, 17.9, 0.2], [4.6, 18.2, -0.6], [0, 20.0, -1.6], [-2.4, 19.0, -2.6], [2.6, 19.4, -2.2]]) K.ball(p[0], p[1], p[2], 1.8, 1.3, 0.45, 1.2);
-  B.mat(M.mossD); for (const p of [[-1.8, 14.0, 4.4], [2.2, 11.6, 4.3], [-3.6, 10.2, 2.8]]) K.ball(p[0], p[1], p[2], 1.1, 1.2, 0.5, 0.6);
-  // pines on the shoulders and back, a red shrine gate on the left shoulder
-  for (const p of [[-5.6, 18.4, 0.6, 3.2], [-4.2, 18.6, -1.2, 2.6], [5.4, 18.6, -0.4, 3.6], [4.0, 19.4, -2.0, 2.8], [0.2, 21.0, -1.2, 3.0], [-1.6, 20.0, -3.4, 3.4], [2.0, 20.2, -3.6, 2.4], [-3.0, 18.0, -3.8, 2.2], [3.4, 17.4, -4.0, 2.6]]) gPine(K, B, p[0], p[1], p[2], p[3], M);
-  B.mat(M.torii); { const x = -5.0, y = 18.1, z = 1.6; for (const dx of [-0.75, 0.75]) K.seg([x + dx, y, z], [x + dx, y + 2.0, z], 0.12, 0.1, 6); K.box(x, y + 1.6, z, 1.9, 0.14, 0.22); B.mat(M.iron); K.box(x, y + 2.05, z, 2.4, 0.2, 0.3); }
-  // a shimenawa rope round the chest with paper streamers: someone once worshipped this hill
-  K.ropeBand(0, 13.6, 0.3, 5.3, 4.5, 0, 'y'); B.mat(M.rope); B.push().t(0, 13.6, 0.3).s(5.3, 1, 4.5).torus(1, 0.06, 16, 4).pop();
-  for (let i = 0; i < 6; i++) { const a = -0.9 + i * 0.36, x = Math.sin(a) * 5.2, z = 0.3 + Math.cos(a) * 4.4; swingT(B, x, 13.4, z, 1, 0, 0, 0.25, 2.1 + i * 0.3, i % 2); B.mat(M.paper); K.box(x, 12.6, z + 0.05, 0.4, 1.4, 0.05, 0, a, 0); B.nospin(); }
-  // the furnace in the rock: glowing cracks and a bronze gear grinding in a hole in its belly
-  B.mat(M.amber); for (const c of [[-1.2, 12.8, 4.6, 0.12, 2.6, 0.4], [1.4, 15.4, 4.4, 0.1, 2.0, -0.6], [0.4, 10.6, 4.2, 0.12, 1.6, 0.2], [-3.4, 15.6, 3.0, 0.1, 1.8, 0.8], [3.0, 13.0, 3.6, 0.1, 1.4, -0.3]]) K.box(c[0], c[1], c[2], c[3], c[4], 0.12, 0.15, 0, c[5]);
-  B.mat(M.hole); K.ball(0.8, 11.4, 4.3, 1.3, 1, 1, 0.5);
-  B.spin(0.8, 11.4, 4.6, 0, 0, 1, 0, 0.7); B.mat(M.bronze); B.push().t(0.8, 11.4, 4.65).rx(Math.PI / 2).gear(1.05, 0.82, 11, 0.3, 0.3).pop(); B.nospin();
-  B.mat(M.amberD); K.ball(0.8, 11.4, 4.2, 0.9);
-  // ---- the head: a crag sunk between the shoulders, one burning slit of an eye, a beard of moss
-  rock(0, 17.4, 3.4, 2.2, 1.1, 0.95, 1.0); B.mat(M.stoneD); K.box(0, 18.3, 4.9, 3.4, 0.7, 1.2, -0.2);
-  B.mat(M.hole); K.box(0, 17.7, 5.25, 2.5, 0.55, 0.3); B.mat(M.amber); K.box(0, 17.7, 5.38, 2.2, 0.26, 0.2); B.mat(M.amberD); K.ball(0, 17.7, 5.3, 0.4);
-  B.mat(M.hole); K.box(0, 16.4, 5.25, 1.6, 0.22, 0.2); B.mat(M.mossD); for (let i = 0; i < 5; i++) K.ball((i - 2) * 0.55, 15.7 - Math.abs(i - 2) * 0.15, 4.9, 0.55, 1, 1.4, 0.7);
-  // ---- the left arm swings as it walks (a hanging boulder fist); the right (a part) carries the lantern
-  swingD(B, -5.6, 16.0, 0.0, 1, 0, 0, 0.18, om, 1);
-  rock(-6.1, 13.4, 0.2, 1.8); rock(-6.4, 10.2, 0.8, 1.6); rock(-6.5, 7.0, 1.4, 1.9, 1.1, 1, 1.1); B.mat(M.iron); B.push().t(-6.3, 9.0, 0.9).torus(1.6, 0.14, 12, 4).pop();
-  B.nospin();
-  const A = new MB(), KA = bossKit('daidara', A), ar = mulberry32(7);
-  const rockA = (x, y, z, r, m) => { A.mat(m || (ar() < 0.4 ? M.stoneL : M.stone)); A.push().t(x, y, z).ry(ar() * 3).sphere(r, 0, false).pop(); };
-  rockA(0.2, -1.2, 0, 2.0); rockA(0.6, -4.4, 0.4, 1.7); rockA(0.9, -7.6, 1.0, 1.5); rockA(0.9, -9.4, 1.4, 1.7, M.stoneD);
-  A.mat(M.iron); A.push().t(0.6, -6.0, 0.7).torus(1.55, 0.14, 12, 4).pop();
-  // the stone lantern (ishidōrō) gripped by its shaft, its heavy head swinging below the fist
-  A.mat(M.stoneL); KA.seg([0.9, -8.6, 1.4], [0.9, -14.2, 1.4], 0.62, 0.7, 8);
-  A.mat(M.stone); A.push().t(0.9, -14.6, 1.4).box(2.3, 0.5, 2.3).pop();
-  A.mat(M.stoneD); A.push().t(0.9, -15.7, 1.4).box(1.7, 1.9, 1.7).pop();
-  A.mat(M.amber); for (const [dx, dz] of [[0.86, 0], [-0.86, 0], [0, 0.86], [0, -0.86]]) A.push().t(0.9 + dx, -15.7, 1.4 + dz).box(dz ? 0.9 : 0.04, 0.9, dx ? 0.9 : 0.04).pop();
-  A.mat(M.stone); A.push().t(0.9, -16.95, 1.4).tbox(3.0, 3.0, 0.6, 0.6, 0.8).pop(); A.push().t(0.9, -17.6, 1.4).rx(Math.PI).cone(0.4, 0.6, 6).pop();
-  A.mat(M.moss); KA.ball(0.9, -14.4, 1.4, 0.9, 1.4, 0.35, 1.4);
-  return { body: B, parts: { club: [A, [5.6, 16.0, 0.0]] } };
+  // ---- the lantern cage: ribs of black lacquer round a burning heart with turning gears
+  B.mat(M.lac); B.push().t(0, 11.6, 0).lathe([[0, 0], [1.4, 0.2], [2.6, 1.4], [2.9, 3.8], [2.7, 6.0], [2.0, 7.2], [0, 7.6]], 16).pop();
+  B.mat(M.hole); K.ball(0, 15.0, 0.4, 2.55, 1, 1.25, 1);
+  B.mat(M.ember); K.ball(0, 14.8, 0.6, 1.35, 1, 1.15, 1);
+  for (const [y, r, rate] of [[15.6, 1.2, 1.4], [14.0, 0.9, -2.0]]) { B.spin(0, y, 2.2, 0, 0, 1, 0, rate); B.mat(M.gold); B.push().t(0, y, 2.35).rx(Math.PI / 2).gear(r, r * 0.78, Math.round(r * 10), 0.18, r * 0.24).pop(); B.nospin(); }
+  B.mat(M.lac); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; B.push().t(Math.cos(a) * 2.78, 15.1, Math.sin(a) * 2.78).ry(-a).box(0.34, 6.6, 0.5).pop(); }
+  B.mat(M.red); for (const y of [12.4, 18.2]) B.push().t(0, y, 0).torus(y < 15 ? 2.0 : 2.3, 0.22, 16, 4).pop();
+  // a roof like a shrine lantern's, horns at its corners
+  B.mat(M.lac); B.push().t(0, 19.6, 0).ry(Math.PI / 4).cone(3.6, 1.9, 4).pop(); B.mat(M.red); B.push().t(0, 19.0, 0).ry(Math.PI / 4).tbox(4.6, 4.6, 3.8, 3.8, 0.5).pop();
+  B.mat(M.gold); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4, c = [Math.cos(a) * 3.0, 19.1, Math.sin(a) * 3.0]; K.seg(c, [c[0] * 1.25, 20.4, c[2] * 1.25], 0.16, 0.05, 5); }
+  mobKey(B, 0, 20.2, -2.2, 2.6, -Math.PI / 2 - 0.4);
+  // ---- under it: chains with temple bells and paper charms swinging
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.3, x = Math.cos(a) * 1.7, z = Math.sin(a) * 1.7, L = 2.6 + (i % 3) * 1.4;
+    swingT(B, x, 11.7, z, Math.cos(a + 1.57), 0, Math.sin(a + 1.57), 0.16, 1.1 + i * 0.13, i % 2);
+    B.mat(M.chain); for (let k = 0; k < L / 0.45; k++) B.push().t(x, 11.5 - k * 0.45, z).ry(k * 1.57).torus(0.16, 0.05, 6, 3).pop();
+    if (i % 2) { B.mat(M.gold); B.push().t(x, 11.3 - L, z).lathe([[0, 0.5], [0.3, 0.45], [0.42, 0], [0.38, -0.1], [0, -0.1]], 10).pop(); }
+    else { B.mat(M.paper); K.box(x, 11.2 - L, z, 0.5, 1.3, 0.04, 0, a, 0); B.mat(M.ink); K.box(x, 11.25 - L, z + 0.03, 0.16, 0.9, 0.02, 0, a, 0); }
+    B.nospin(); }
+  // ======== the neck (a part): iron vertebrae on a long curve, bone spines along its top, ending in the mask
+  const N = new MB(), KN = bossKit('daidara', N);
+  const crv = gCrv([[0, 0, 0], [0, 2.6, 1.6], [0, 3.9, 4.2], [0, 3.2, 7.0], [0, 1.0, 9.0], [0, -0.6, 9.9]]);
+  const VN = 18; let prev = crv(0);
+  for (let i = 1; i <= VN; i++) {
+    const p = crv(i / VN), r = 0.72 - i / VN * 0.24;
+    N.mat(i % 2 ? M.lac : M.lacL); KN.seg(prev, p, r, r * 0.92, 8);
+    N.mat(M.gold); KN.ball(...p, r * 0.78, 1, 1, 1);
+    const tx = p[0] - prev[0], ty = p[1] - prev[1], tz = p[2] - prev[2], tl = hyp3(tx, ty, tz) || 1, up = [0, tz / tl, -ty / tl];   // the curve's own "up"
+    N.mat(M.fang); KN.spk([p[0], p[1] + up[1] * r, p[2] + up[2] * r], [0, up[1] - ty / tl * 0.6, up[2] - tz / tl * 0.6], 0.9 + (i % 3) * 0.35, 0.16);
+    prev = p;
+  }
+  // the head: a hannya mask leaning out over the field
+  const h = crv(1), hx = h[0], hy = h[1] - 0.4, hz = h[2] + 0.5;
+  N.mat(M.hair); for (let i = 0; i < 22; i++) { const a = -2.4 + i / 21 * 4.8, x = Math.sin(a) * 1.5, z = -Math.abs(Math.cos(a)) * 0.6; KN.seg([hx + x, hy + 1.1, hz - 0.6 + z], [hx + x * 1.6, hy - 4.5 - (i % 4) * 0.8, hz - 1.6 + z], 0.32, 0.06, 5); }
+  N.mat(M.mask); KN.ball(hx, hy, hz, 1.45, 1, 1.28, 0.72);
+  N.mat(M.maskD); KN.ball(hx, hy - 0.95, hz + 0.32, 1.05, 1.15, 0.55, 0.62);   // the jaw, hanging open
+  N.mat(M.hole); KN.ball(hx, hy - 0.5, hz + 0.7, 0.82, 1.2, 0.62, 0.5);
+  N.mat(M.maw); KN.ball(hx, hy - 0.52, hz + 0.6, 0.6, 1.1, 0.5, 0.45);
+  N.mat(M.fang); for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.3; KN.spk([hx + x, hy - 0.05, hz + 0.98], [0, -1, 0.15], 0.5 - Math.abs(i - 2) * 0.08, 0.09); KN.spk([hx + x, hy - 0.95, hz + 0.92], [0, 1, 0.1], 0.36, 0.08); }
+  for (const sx of [-1, 1]) {
+    N.mat(M.hole); KN.ball(hx + sx * 0.55, hy + 0.42, hz + 0.86, 0.36, 1.2, 0.7, 0.5);
+    N.mat(M.eye); KN.ball(hx + sx * 0.55, hy + 0.4, hz + 0.98, 0.18, 1.3, 0.6, 0.5);
+    N.mat(M.red); KN.box(hx + sx * 0.6, hy + 0.85, hz + 0.95, 0.75, 0.14, 0.14, 0, 0, sx * -0.45);
+    N.mat(M.gold); KN.seg([hx + sx * 0.7, hy + 1.3, hz + 0.2], [hx + sx * 1.3, hy + 2.6, hz - 0.3], 0.26, 0.16, 6); KN.seg([hx + sx * 1.3, hy + 2.6, hz - 0.3], [hx + sx * 1.05, hy + 3.7, hz - 1.2], 0.16, 0.02, 6);
+  }
+  N.mat(M.red); KN.box(hx, hy + 1.45, hz + 0.25, 1.6, 0.2, 0.7);
+  return { body: B, parts: { neck: [N, [0, 18.0, 2.0]] } };
 };
 
-// ---------------------------------------------------------------- 3 · NIŌ, the Temple Guardian (realm 4)
-giantDef('nio', { name: 'Niō', jp: '仁王', title: 'The Temple Guardian', col: ['#2a4a42', '#b8291f', '#fff0c0'], rad: 4.2, center: 11.0, keyPos: [0, 23.0, -1.4], speed: 0.72, verb: 'STRIDES',
-  hint: 'It stamps the earth all around it · get out of the red ring',
-  lore: 'The two Niō stand in the outer gates of Japanese temples, muscled bronze or wooden guardians who keep evil out: one roars with an open mouth, the other glowers with lips pressed shut. This one left its gate. Its bronze has gone green, its flame halo still burns, and it brings its thunderbolt club down on anything it calls unclean.' });
+// ---------------------------------------------------------------- 3 · KANEHEBI, the Serpent Bell (realm 4)
+// batch 51: the Niō (a green muscled man) is gone. In its place: the great bronze bell of Dōjō-ji walking on six iron legs, the serpent
+// Kiyohime coiled round it with her pale horned head rearing from its crown, its open mouth a ring of iron teeth round a red glow. The
+// stamp: the front legs rise, the serpent rears back, and the bell comes down so the whole field rings.
+giantDef('nio', { name: 'Kanehebi', jp: '鐘蛇', title: 'The Serpent Bell', col: ['#24483e', '#1e3a2c', '#ffe080'], rad: 4.8, center: 11.0, keyPos: [0, 19.6, -1.6], speed: 0.7, verb: 'CRAWLS',
+  hint: 'It rears up and slams the bell down · get out of the red ring all round it',
+  lore: 'At Dōjō-ji a monk hid from Kiyohime under the temple bell. She had become a serpent for love of him; she coiled round the bell and her fury melted it with him inside. This bell walks. Six iron legs carry it, the serpent still coils round it, and when it comes down the whole valley rings.' });
 const NIO_M = {
-  bronze: ['#3f7a68', 0.5, 0.75, 0], bronzeD: ['#2a5448', 0.55, 0.75, 0], bronzeL: ['#5a9a82', 0.45, 0.7, 0], gilt: ['#d8a840', 0.3, 1, 0.05],
-  red: ['#b8291f', 0.85, 0, 0.04], redD: ['#7a1810', 0.9, 0, 0], eye: ['#fff4d0', 0.3, 0, 6], pupil: ['#140c08', 0.5, 0, 0], mouth: ['#2a0a06', 0.6, 0, 0.2],
-  fire: ['#ff8a2a', 0.5, 0, 3.8], fireY: ['#ffd27a', 0.4, 0, 5.2], black: ['#141414', 0.6, 0.3, 0], fang: ['#e8e0c8', 0.4, 0.2, 0],
+  bronze: ['#3f7a68', 0.5, 0.75, 0], bronzeD: ['#24483e', 0.55, 0.75, 0], bronzeL: ['#6aa58e', 0.45, 0.7, 0], gilt: ['#d8a840', 0.3, 1, 0.05],
+  scale: ['#152a20', 0.35, 0.5, 0], scaleL: ['#2e5a40', 0.35, 0.5, 0], belly: ['#c8b890', 0.6, 0, 0.02], face: ['#ece4d4', 0.5, 0, 0.03],
+  eye: ['#ffe080', 0.3, 0, 7], maw: ['#ff3010', 0.5, 0, 4.4], hole: ['#060404', 0.9, 0, 0], fang: ['#e8e0c8', 0.35, 0.3, 0], iron: ['#24201e', 0.45, 0.9, 0],
+  ironL: ['#3e3834', 0.45, 0.9, 0], hair: ['#0b0a0c', 0.85, 0, 0], rope: ['#b49c6a', 0.95, 0, 0], paper: ['#efe6d2', 0.9, 0, 0.06], tongue: ['#b8141a', 0.5, 0, 0.6],
 };
 MOB_BOSS.nio = function () {
-  const B = new MB(), K = bossKit('nio', B), M = NIO_M;
-  // ---- hips and the red-orange wrap, its hem flaring
-  B.mat(M.bronzeD); K.ball(0, 9.4, -0.2, 2.6, 1.25, 0.75, 0.9);
-  B.mat(M.red); B.push().t(0, 8.2, 0).tbox(7.4, 4.8, 5.4, 3.6, 3.0).pop();
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, x = Math.sin(a) * 3.3, z = Math.cos(a) * 2.2; swingT(B, x, 7.0, z, Math.cos(a), 0, -Math.sin(a), 0.08, 1.4 + i * 0.2, i % 2); B.mat(i % 2 ? M.red : M.redD); K.box(x * 1.05, 5.4, z * 1.05, 2.8, 3.4, 0.14, Math.cos(a) * 0.25, a, -Math.sin(a) * 0.25); B.nospin(); }
-  B.mat(M.gilt); B.push().t(0, 9.6, 0).s(1, 1, 0.72).torus(3.05, 0.22, 18, 4).pop();   // the belt
-  // ---- the torso: a heroic chest, a ridged belly, a thick neck
-  B.mat(M.bronze); K.ball(0, 12.2, 0.1, 2.9, 1.15, 1.1, 0.85);
-  for (const sx of [-1, 1]) { B.mat(M.bronzeL); K.ball(sx * 1.55, 14.2, 1.4, 1.75, 1.1, 0.8, 0.7); B.mat(M.bronze); K.ball(sx * 3.6, 15.4, 0.2, 1.9, 1, 1.05, 1); }
-  B.mat(M.bronzeL); for (let r = 0; r < 3; r++) for (const sx of [-1, 1]) K.ball(sx * 0.75, 12.6 - r * 1.05, 2.25 - r * 0.05, 0.72, 1, 0.75, 0.5);
-  B.mat(M.bronze); K.ball(0, 15.6, -0.6, 2.8, 1.25, 0.9, 0.95); K.seg([0, 15.8, 0.2], [0, 17.4, 0.9], 1.25, 1.1, 10);
-  B.mat(M.bronzeD); K.ball(0, 13.0, -1.6, 2.6, 1.1, 1.2, 0.7);
-  // the long scarf (tennin's stole) looping over the shoulders and streaming in the wind
-  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
-    const x = sx * (4.4 + i * 0.9), y = 15.8 - i * 2.4, z = -0.8 - i * 0.4;
-    swingT(B, sx * 4.0, 16.5, -0.6, 0, 0, 1, 0.12, 1.2 + i * 0.25, i % 2);
-    B.mat(i % 2 ? M.red : M.redD); K.box(x, y, z, 0.18, 3.0, 1.1, 0.2, 0, sx * (0.35 + i * 0.12));
+  const B = new MB(), K = bossKit('nio', B), M = NIO_M, om = Math.PI / 5.2;
+  // ---- the bell
+  B.mat(M.bronze); B.push().t(0, 7, 0).lathe([[0, 0.35], [4.1, 0.35], [4.75, 0], [4.85, 0.5], [4.4, 1.5], [4.15, 4.5], [4.05, 8.5], [3.8, 10.6], [3.1, 11.7], [0, 12.3]], 24).pop();
+  B.mat(M.bronzeL); for (const y of [8.9, 12.6, 16.9]) B.push().t(0, y, 0).torus(y < 10 ? 4.36 : y < 15 ? 4.18 : 4.02, 0.2, 24, 4).pop();
+  B.mat(M.bronzeD); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4; B.push().t(Math.cos(a) * 4.1, 14.8, Math.sin(a) * 4.1).ry(-a).box(0.3, 4.2, 0.9).pop(); }
+  B.mat(M.gilt); for (let q = 0; q < 4; q++) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const a = q / 4 * TAU + (c - 1) * 0.22, y = 13.6 + r * 0.95, rr = 4.12 - r * 0.05; K.ball(Math.cos(a) * rr, y, Math.sin(a) * rr, 0.22); }
+  B.mat(M.gilt); for (const s of [-1, 1]) { B.push().t(0, 10.8, s * 4.1).rx(Math.PI / 2).gear(0.9, 0.7, 8, 0.18, 0.2).pop(); }   // the striking lotus, both faces
+  // the mouth: dark, a red glow deep in it, a ring of iron teeth turned in
+  B.mat(M.hole); K.ball(0, 7.4, 0, 4.3, 1, 0.22, 1);
+  B.mat(M.maw); K.ball(0, 8.2, 0, 2.2, 1, 0.4, 1);
+  B.mat(M.fang); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; K.spk([Math.cos(a) * 4.4, 7.15, Math.sin(a) * 4.4], [-Math.cos(a) * 0.5, -1, -Math.sin(a) * 0.5], 1.2 + (i % 2) * 0.5, 0.18); }
+  // a sacred rope round the shoulder, paper streamers hanging
+  B.mat(M.rope); B.push().t(0, 17.6, 0).torus(3.95, 0.34, 24, 5).pop();
+  B.mat(M.paper); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.2; swingT(B, Math.cos(a) * 4.1, 17.4, Math.sin(a) * 4.1, -Math.sin(a), 0, Math.cos(a), 0.18, 1.3 + i * 0.1, i % 2); for (let k = 0; k < 3; k++) K.box(Math.cos(a) * 4.15 + (k % 2 ? 0.18 : -0.18) * Math.sin(a), 16.9 - k * 0.55, Math.sin(a) * 4.15, 0.36, 0.5, 0.04, 0, -a, 0); B.nospin(); }
+  // ---- four of its six legs (the front two are parts: they rise for the stamp)
+  for (const [ang, ph] of [[1.15, 1], [-1.15, 0], [2.3, 0], [-2.3, 1]]) {
+    const ca = Math.sin(ang), sa = Math.cos(ang), base = [ca * 4.0, 7.6, sa * 4.0], kn = [ca * 8.2, 11.2, sa * 8.2], ft = [ca * 10.4, 0, sa * 10.4];
+    swingD(B, ...base, 0, 1, 0, 0.24, om, ph);
+    B.mat(M.iron); K.seg(base, kn, 0.7, 0.55, 8); B.mat(M.ironL); K.ball(...kn, 0.75);
+    B.mat(M.iron); K.seg(kn, ft, 0.55, 0.14, 8); B.mat(M.gilt); for (const f of [0.3, 0.62]) B.push().t(...gLerp3(kn, ft, f)).torus(0.55 - f * 0.25, 0.09, 10, 3).pop();
+    B.mat(M.fang); K.spk(kn, [ca, 0.9, sa], 1.6, 0.18);
     B.nospin();
   }
-  // ---- the left arm thrust out, palm open to say "stop" (swings with the stride)
-  swingD(B, -3.9, 15.6, 0.2, 1, 0, 0, 0.12, Math.PI / 6, 0);
-  B.mat(M.bronze); K.seg([-3.9, 15.6, 0.2], [-6.2, 12.2, 2.2], 1.05, 0.9, 9); B.mat(M.bronzeL); K.ball(-6.2, 12.2, 2.2, 1.0);
-  B.mat(M.bronze); K.seg([-6.2, 12.2, 2.2], [-6.9, 12.4, 5.6], 0.85, 0.7, 9); B.mat(M.gilt); B.push().t(-6.9, 12.4, 5.0).torus(0.82, 0.14, 10, 4).pop();
-  B.mat(M.bronzeL); K.box(-6.9, 13.1, 6.4, 1.2, 1.8, 0.45, -0.2);
-  B.mat(M.bronze); for (let i = 0; i < 4; i++) K.seg([-7.35 + i * 0.3, 13.9, 6.5], [-7.4 + i * 0.32, 14.9 - Math.abs(i - 1.5) * 0.15, 6.6], 0.13, 0.11, 5);
-  K.seg([-6.35, 13.0, 6.5], [-5.8, 13.6, 6.9], 0.15, 0.12, 5);
-  B.nospin();
-  // ---- the flame halo (kaen-kōhai) behind the head: a gilt ring and licking flames
-  B.mat(M.gilt); B.push().t(0, 18.6, -2.0).rx(Math.PI / 2).torus(3.3, 0.22, 24, 4).pop();
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, x = Math.sin(a) * 3.4, y = 18.6 + Math.cos(a) * 3.4; if (y < 16.2) continue; swingT(B, x, y, -2.1, 0, 0, 1, 0.1, 3 + i * 0.4, i % 2); gFlame(K, B, [x, y, -2.1], [Math.sin(a), Math.cos(a) + 0.5, -0.1], 1.6 + (i % 3) * 0.5, 0.42, M.fire, M.fireY); B.nospin(); }
-  // ---- the head: glaring eyes, open roaring mouth, a topknot
-  const hy = 18.4, hz = 1.3;
-  B.mat(M.bronze); K.ball(0, hy, hz, 1.7, 1, 1.1, 1);
-  B.mat(M.bronzeD); K.box(0, hy + 0.55, hz + 1.45, 2.6, 0.5, 0.6, 0.35);
-  for (const sx of [-1, 1]) { B.mat(M.eye); K.ball(sx * 0.62, hy + 0.15, hz + 1.5, 0.36); B.mat(M.pupil); K.ball(sx * 0.62, hy + 0.15, hz + 1.8, 0.13); }
-  B.mat(M.bronzeL); K.ball(0, hy - 0.3, hz + 1.7, 0.45, 1, 0.8, 0.8); for (const sx of [-1, 1]) K.ball(sx * 1.15, hy - 0.5, hz + 1.2, 0.5, 1, 0.8, 0.8);
-  B.mat(M.mouth); K.ball(0, hy - 1.05, hz + 1.45, 0.62, 1.3, 0.75, 0.5); B.mat(M.fang); for (const sx of [-1, 1]) { K.spk([sx * 0.5, hy - 0.75, hz + 1.65], [0, -1, 0.1], 0.38, 0.09); K.spk([sx * 0.45, hy - 1.4, hz + 1.6], [0, 1, 0.1], 0.32, 0.08); }
-  B.mat(M.bronzeD); K.ball(0, hy - 1.45, hz + 1.0, 1.1, 1.05, 0.55, 0.9);
-  for (const sx of [-1, 1]) { B.mat(M.bronze); K.ball(sx * 1.65, hy, hz - 0.1, 0.42, 0.6, 1.2, 0.7); B.mat(M.gilt); K.ball(sx * 1.7, hy - 0.8, hz, 0.2); }
-  B.mat(M.bronzeD); for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; K.ball(Math.cos(a) * 1.1, hy + 1.35 + Math.sin(i * 1.7) * 0.1, hz - 0.3 + Math.sin(a) * 1.0, 0.42); }
-  K.ball(0, hy + 2.2, hz - 0.5, 0.75, 1, 0.9, 1); B.mat(M.gilt); B.push().t(0, hy + 2.0, hz - 0.5).torus(0.72, 0.1, 10, 4).pop();
-  // ======== parts: the vajra arm and both legs (the stamp lifts one)
-  const A = new MB(), KA = bossKit('nio', A), E = [1.3, -2.9, 2.4], H = [1.0, -0.6, 5.0];
-  A.mat(M.bronze); KA.ball(0, 0, 0, 1.6); KA.seg([0, 0, 0], E, 1.1, 0.95, 9);
-  A.mat(M.bronzeL); KA.ball(E[0], E[1], E[2], 1.0);
-  A.mat(M.bronze); KA.seg(E, H, 0.92, 0.78, 9); A.mat(M.gilt); A.push().t(H[0], H[1] - 0.2, H[2] - 0.8).rx(-1.1).torus(0.85, 0.14, 10, 4).pop();
-  A.mat(M.bronzeL); KA.ball(H[0], H[1], H[2], 1.05, 1, 1.1, 1);
-  // the vajra: a gilt double-pronged club, upright in the fist
-  A.mat(M.gilt); KA.seg([H[0], H[1] - 2.2, H[2]], [H[0], H[1] + 2.4, H[2]], 0.38, 0.38, 10);
-  for (const sy of [-1, 1]) {
-    const c = [H[0], H[1] + sy * 2.6, H[2]];
-    KA.ball(c[0], c[1], c[2], 0.65);
-    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4, p = [c[0] + Math.cos(a) * 0.55, c[1] + sy * 0.4, c[2] + Math.sin(a) * 0.55]; KA.seg(p, [c[0] + Math.cos(a) * 0.95, c[1] + sy * 1.8, c[2] + Math.sin(a) * 0.95], 0.17, 0.12, 5); KA.seg([c[0] + Math.cos(a) * 0.95, c[1] + sy * 1.8, c[2] + Math.sin(a) * 0.95], [c[0], c[1] + sy * 2.9, c[2]], 0.12, 0.08, 5); }
-    KA.spk([c[0], c[1] + sy * 0.5, c[2]], [0, sy, 0], 2.9, 0.28);
+  // ---- the serpent coiled round it, from the back of the rim up to the crown
+  const TURNS = 1.55, NS = 44; let pv = null;
+  for (let i = 0; i <= NS; i++) {
+    const f = i / NS, a = Math.PI + f * TURNS * TAU, y = 8.0 + f * 10.6, rr = 4.95 - f * 1.35, p = [Math.sin(a) * rr, y, Math.cos(a) * rr], r = 0.95 - f * 0.12;
+    if (pv) { B.mat(i % 2 ? M.scale : M.scaleL); K.seg(pv, p, r, r, 9); B.mat(M.belly); K.ball(p[0] * 0.93, p[1] - 0.2, p[2] * 0.93, r * 0.72, 1, 0.8, 1); B.mat(M.fang); if (i % 2) K.spk(p, [p[0] * 0.3, 1, p[2] * 0.3], 0.7, 0.14); }
+    pv = p;
   }
+  mobKey(B, 0, 19.0, -1.8, 2.4, -Math.PI / 2 - 0.4);
+  // ======== the serpent's neck and head (a part, rising from the crown)
+  const H = new MB(), KH = bossKit('nio', H);
+  const crv = gCrv([[0, 0, 0], [0, 2.2, -0.8], [0, 4.6, 0.2], [0, 5.8, 2.4], [0, 5.6, 4.2]]);
+  let q0 = crv(0); for (let i = 1; i <= 12; i++) { const p = crv(i / 12), r = 0.85 - i * 0.02; H.mat(i % 2 ? M.scale : M.scaleL); KH.seg(q0, p, r, r * 0.97, 9); H.mat(M.belly); KH.ball(p[0], p[1] - 0.15, p[2] + 0.25, r * 0.7, 1, 0.9, 0.9); q0 = p; }
+  const hx = 0, hy = 5.5, hz = 4.6;
+  H.mat(M.hair); for (let i = 0; i < 18; i++) { const a = -2.0 + i / 17 * 4.0, x = Math.sin(a) * 1.1; KH.seg([hx + x, hy + 0.9, hz - 0.7], [hx + x * 1.9, hy - 3.6 - (i % 3), hz - 2.6], 0.26, 0.05, 5); }
+  H.mat(M.face); KH.ball(hx, hy + 0.2, hz, 1.25, 1, 1.05, 1.25);   // a long pale head, half woman, half snake
+  H.mat(M.face); KH.ball(hx, hy - 0.2, hz + 1.15, 0.9, 1.05, 0.6, 1.1);
+  H.mat(M.hole); KH.ball(hx, hy - 0.62, hz + 1.25, 0.82, 1.0, 0.4, 1.1);
+  H.mat(M.maw); KH.ball(hx, hy - 0.66, hz + 1.1, 0.6, 0.9, 0.3, 0.9);
+  H.mat(M.face); KH.ball(hx, hy - 1.15, hz + 1.0, 0.82, 1.05, 0.32, 1.05);   // the dropped jaw
+  H.mat(M.fang); for (const sx of [-1, 1]) { KH.spk([hx + sx * 0.42, hy - 0.4, hz + 1.95], [0, -1, 0.2], 1.1, 0.13); KH.spk([hx + sx * 0.3, hy - 1.1, hz + 1.7], [0, 1, 0.15], 0.5, 0.09); }
+  H.mat(M.tongue); KH.seg([hx, hy - 0.8, hz + 1.4], [hx, hy - 1.1, hz + 3.0], 0.1, 0.06, 5); for (const sx of [-1, 1]) KH.seg([hx, hy - 1.1, hz + 3.0], [hx + sx * 0.3, hy - 1.05, hz + 3.6], 0.06, 0.02, 4);
+  for (const sx of [-1, 1]) {
+    H.mat(M.hole); KH.ball(hx + sx * 0.6, hy + 0.35, hz + 1.05, 0.32, 1.1, 0.7, 0.6); H.mat(M.eye); KH.ball(hx + sx * 0.62, hy + 0.34, hz + 1.18, 0.16, 1.2, 0.5, 0.6);
+    H.mat(M.gilt); KH.seg([hx + sx * 0.55, hy + 1.0, hz + 0.1], [hx + sx * 1.0, hy + 2.3, hz - 0.5], 0.22, 0.12, 6); KH.seg([hx + sx * 1.0, hy + 2.3, hz - 0.5], [hx + sx * 0.7, hy + 3.2, hz - 1.4], 0.12, 0.02, 6);
+  }
+  // the front legs (parts): scythe-hooked, they rise and come down with the bell
   const leg = sx => {
-    const L = new MB(), KL = bossKit('nio', L), kn = [sx * 1.0, -4.4, 0.7], an = [sx * 1.25, -8.3, 0.0];
-    L.mat(M.bronze); KL.ball(0, 0, 0, 1.6); KL.seg([0, 0, 0], kn, 1.45, 1.05, 10);
-    L.mat(M.bronzeL); KL.ball(kn[0], kn[1], kn[2], 1.1, 1, 1, 1.15);
-    L.mat(M.bronze); KL.ball(kn[0] * 1.05, kn[1] - 1.6, kn[2] - 0.6, 1.05, 1, 1.4, 0.9); KL.seg(kn, an, 1.0, 0.72, 10);
-    L.mat(M.gilt); L.push().t(an[0], an[1] + 0.6, an[2]).torus(0.78, 0.12, 10, 4).pop();
-    L.mat(M.bronzeD); KL.box(an[0], an[1] - 0.6, an[2] + 0.8, 2.0, 0.9, 3.6);
-    L.mat(M.bronze); for (let i = 0; i < 5; i++) KL.ball(an[0] + (i - 2) * 0.36, an[1] - 0.75, an[2] + 2.6, 0.28, 1, 0.8, 1.3);
+    const L = new MB(), KL = bossKit('nio', L), kn = [sx * 3.6, 4.0, 3.6], ft = [sx * 5.6, -8.0, 6.2];
+    L.mat(M.iron); KL.ball(0, 0, 0, 0.9); KL.seg([0, 0, 0], kn, 0.75, 0.6, 8); L.mat(M.ironL); KL.ball(...kn, 0.8);
+    L.mat(M.iron); KL.seg(kn, ft, 0.6, 0.22, 8); L.mat(M.gilt); for (const f of [0.3, 0.62]) L.push().t(...gLerp3(kn, ft, f)).torus(0.55 - f * 0.25, 0.09, 10, 3).pop();
+    L.mat(M.fang); KL.spk(ft, [sx * 0.2, 0.4, 1], 2.0, 0.2); KL.spk(kn, [sx * 0.5, 1, 0.3], 1.8, 0.2);
     return L;
   };
-  return { body: B, parts: { vajra: [A, [3.9, 15.6, 0.2]], legA: [leg(1), [2.2, 9.0, 0.0]], legB: [leg(-1), [-2.2, 9.0, 0.0]] } };
+  return { body: B, parts: { head: [H, [0, 18.8, 0.6]], legA: [leg(1), [3.2, 8.2, 2.6]], legB: [leg(-1), [-3.2, 8.2, 2.6]] } };
 };
 
 // ---------------------------------------------------------------- 4 · RAIJIN, the Thunder Drummer (realm 5)
@@ -31097,63 +31255,79 @@ MOB_BOSS.mukuro = function () {
   return { body: B, parts: { kabuto: [Hm, [0, 17.6, 0.6]], blade: [A, [0, 15.2, 0.4]] } };
 };
 
-// ---------------------------------------------------------------- 9 · ŌZARU, the Great Clockwork Ape (realm 10)
-giantDef('ozaru', { name: 'Ōzaru', jp: '大猿', title: 'The Great Clockwork Ape', col: ['#2a1c14', '#c4923e', '#ff6a2a'], rad: 4.8, center: 9.0, keyPos: [0, 20.0, 3.0], speed: 0.82, verb: 'KNUCKLES IN',
-  hint: 'It tears up boulders and throws them at your furthest towers · watch for the red ring where they land',
-  lore: 'Monkeys are messengers of the mountain gods, and the snow monkeys of Japan’s north are the furthest-north monkeys in the world. Clockmakers in the old castle towns built mechanical monkeys that climbed ropes and beat drums. Somebody built a far bigger one: brass and iron, a red face, a white mane, and arms that can lift a boulder the size of a house.' });
+// ---------------------------------------------------------------- 9 · ISHIBIYA, the Trebuchet Scorpion (realm 10)
+// batch 51: Ōzaru (a clockwork ape) is gone. In its place, a siege engine that grew legs: a low armoured scorpion of rust-red iron
+// plates with fire breathing between them, eight red eyes, and a tail that is a trebuchet arm with a bucket at its end. It loads a
+// boulder into the bucket, cocks the tail far back over itself and whips it over to hurl the stone at your furthest towers.
+giantDef('ozaru', { name: 'Ishibiya', jp: '石火矢', title: 'The Trebuchet Scorpion', col: ['#221c18', '#5a2a1a', '#ff2a10'], rad: 5.6, center: 6.5, keyPos: [0, 10.4, -3.0], speed: 0.8, verb: 'SCUTTLES',
+  hint: 'Its tail is a trebuchet: it hurls boulders at your furthest towers · watch for the red ring where they land',
+  lore: 'Siege engineers have always copied the scorpion; the Romans named a war machine after it. The Shogun’s engineers went the other way and gave a trebuchet legs. It loads a boulder into the bucket at the end of its tail, cocks it far back over itself and lets fly at whatever stands furthest away.' });
 const OZ_M = {
-  brass: ['#b8863a', 0.32, 1, 0.03], brassD: ['#7a5424', 0.4, 1, 0], iron: ['#2a2420', 0.45, 0.9, 0], ironL: ['#4a423a', 0.4, 0.9, 0], face: ['#c0302a', 0.5, 0.2, 0.06], faceD: ['#7a1a14', 0.55, 0.2, 0],
-  fur: ['#e0d8c8', 0.95, 0, 0.02], furD: ['#a89c88', 0.95, 0, 0], eye: ['#ffb040', 0.4, 0, 6.5], gear: ['#d0a24a', 0.3, 1, 0.08], spring: ['#8a8680', 0.3, 1, 0], hole: ['#0c0a08', 0.9, 0, 0], fang: ['#d8d0c0', 0.35, 0.6, 0],
+  iron: ['#221c18', 0.45, 0.9, 0], ironL: ['#3e342c', 0.45, 0.9, 0], plate: ['#5a2a1a', 0.5, 0.6, 0], plateL: ['#7a3a22', 0.5, 0.6, 0.02], brass: ['#b8863a', 0.32, 1, 0.03],
+  ember: ['#ff5a1a', 0.5, 0, 4.2], eye: ['#ff2a10', 0.3, 0, 7.5], eyeS: ['#ff8a30', 0.3, 0, 5.5], wood: ['#4a2e1a', 0.85, 0, 0], woodD: ['#2e1c10', 0.9, 0, 0],
+  rope: ['#a08a5a', 0.9, 0, 0], bone: ['#d8ccb2', 0.5, 0, 0], chain: ['#4a4440', 0.4, 1, 0], hole: ['#060404', 0.9, 0, 0], fang: ['#d8d0c0', 0.35, 0.6, 0],
 };
 MOB_BOSS.ozaru = function () {
-  const B = new MB(), K = bossKit('ozaru', B), M = OZ_M, om = Math.PI / 5.6;
-  // ---- short bowed legs
-  for (const sx of [-1, 1]) {
-    swingD(B, sx * 2.4, 8.2, -3.4, 1, 0, 0, 0.3, om, sx > 0 ? 1 : 0);
-    B.mat(M.iron); K.seg([sx * 2.4, 8.2, -3.4], [sx * 3.6, 4.4, -2.2], 1.35, 1.1, 9); B.mat(M.brass); K.ball(sx * 3.6, 4.4, -2.2, 1.15);
-    B.mat(M.iron); K.seg([sx * 3.6, 4.4, -2.2], [sx * 3.0, 1.0, -3.0], 1.0, 0.8, 9); B.mat(M.brassD); K.box(sx * 3.0, 0.55, -2.2, 2.2, 1.1, 3.4);
-    B.mat(M.spring); for (let i = 0; i < 5; i++) B.push().t(sx * 3.3, 2.6 + i * 0.35, -2.6).torus(0.7, 0.08, 10, 3).pop();
+  const B = new MB(), K = bossKit('ozaru', B), M = OZ_M, om = Math.PI / 4.6;
+  // ---- eight legs, the knees high over the body, feet like iron spikes
+  for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) {
+    const z = 4.2 - i * 2.6, base = [sx * 2.8, 5.4, z], kn = [sx * 7.6, 9.4 - i * 0.3, z + (1.5 - i) * 1.4], ft = [sx * 10.6, 0, z + (1.5 - i) * 2.4];
+    swingD(B, ...base, 0, 1, 0, 0.26, om, (i + (sx > 0 ? 0 : 1)) % 2);
+    B.mat(M.plate); K.seg(base, kn, 0.72, 0.55, 8); B.mat(M.iron); K.ball(...kn, 0.7);
+    B.mat(M.iron); K.seg(kn, ft, 0.55, 0.12, 8); B.mat(M.brass); B.push().t(...gLerp3(kn, ft, 0.35)).torus(0.46, 0.08, 10, 3).pop();
+    B.mat(M.fang); K.spk(kn, [sx * 0.3, 1, -0.2], 1.4, 0.16);
     B.nospin();
   }
-  // ---- the body: a barrel chest leaning forward, brass ribs over an open clockwork heart (its gears turn)
-  B.mat(M.iron); K.ball(0, 10.0, -2.2, 3.4, 1.1, 0.9, 1.1);
-  B.mat(M.brass); K.ball(0, 13.0, 0.2, 4.2, 1.15, 0.95, 1.05);
-  B.mat(M.hole); K.ball(0, 12.6, 3.0, 2.4, 1, 1.05, 0.6);
-  for (const [x, y, r, rate] of [[-0.9, 13.4, 1.3, 1.6], [1.1, 12.2, 1.0, -2.2], [-0.2, 11.4, 0.7, 3.0], [0.9, 13.9, 0.6, -3.6]]) { B.spin(x, y, 3.2, 0, 0, 1, 0, rate); B.mat(M.gear); B.push().t(x, y, 3.25).rx(Math.PI / 2).gear(r, r * 0.8, Math.round(r * 9), 0.22, r * 0.25).pop(); B.nospin(); }
-  B.mat(M.brassD); for (let i = 0; i < 5; i++) { const y = 10.8 + i * 0.85; B.push().t(0, y, 3.3 - Math.abs(i - 2) * 0.15).rz(Math.PI / 2).s(1, 1, 0.35).cyl(0.14, 0.14, 4.4, 6).pop(); }
-  B.mat(M.iron); for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) K.box(sx * 3.8, 10.6 + i * 1.1, 0.4, 0.3, 0.7, 3.4, 0, 0, sx * 0.3);
-  // massive shoulders and a great wind-up key in its back
-  for (const sx of [-1, 1]) { B.mat(M.brass); K.ball(sx * 4.6, 15.2, 0.9, 2.9); B.mat(M.iron); K.ball(sx * 4.8, 16.2, 0.6, 2.2, 1.1, 0.6, 1.1); B.mat(M.brassD); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; K.nub(sx * 4.8 + Math.cos(a) * 2.3, 16.4, 0.6 + Math.sin(a) * 2.3, 0.2); } }
-  mobKey(B, 0, 15.6, -3.2, 3.0, -Math.PI / 2 - 0.5);
-  // the white mane: thick rope tassels over the shoulders and down the back, swaying
-  for (let i = 0; i < 16; i++) { const a = -1.6 + (i / 15) * 3.2, x = Math.sin(a) * 3.4, z = -0.8 + Math.cos(a) * 1.4 - 1.2; swingT(B, x, 17.2, z, 1, 0, 0, 0.12, 1.2 + i * 0.1, i % 2); B.mat(i % 3 ? M.fur : M.furD); K.seg([x, 17.4, z], [x * 1.15, 12.6 - (i % 4) * 0.6, z - 1.0], 0.5, 0.2, 6); B.nospin(); }
-  // ---- the head: low between the shoulders, a red monkey face in a ruff of white fur
-  const hy = 15.6, hz = 4.4;
-  B.mat(M.fur); for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; K.spk([Math.cos(a) * 2.0, hy + Math.sin(a) * 2.1, hz - 0.6], [Math.cos(a), Math.sin(a), -0.3], 1.4, 0.48); }
-  B.mat(M.iron); K.ball(0, hy + 0.5, hz - 0.6, 2.1, 1, 0.95, 1);
-  B.mat(M.face); K.ball(0, hy, hz + 0.6, 1.6, 1, 1.05, 0.65); B.mat(M.faceD); K.box(0, hy + 0.75, hz + 1.55, 2.4, 0.45, 0.5, 0.35);
-  B.mat(M.hole); for (const sx of [-1, 1]) K.ball(sx * 0.62, hy + 0.3, hz + 1.5, 0.36, 1, 0.8, 0.5); B.mat(M.eye); for (const sx of [-1, 1]) K.ball(sx * 0.62, hy + 0.3, hz + 1.62, 0.2);
-  B.mat(M.face); K.ball(0, hy - 0.9, hz + 1.4, 1.05, 1.2, 0.7, 0.85); B.mat(M.hole); K.box(0, hy - 1.05, hz + 2.2, 1.4, 0.18, 0.2);
-  B.mat(M.fang); for (const sx of [-1, 1]) { K.spk([sx * 0.45, hy - 0.8, hz + 2.15], [0, -1, 0.1], 0.62, 0.12); K.spk([sx * 0.42, hy - 1.35, hz + 2.1], [0, 1, 0.1], 0.5, 0.1); }
-  B.mat(M.ironL); for (const sx of [-1, 1]) K.ball(sx * 1.85, hy + 0.2, hz - 0.2, 0.6, 0.5, 1, 0.8);
-  // ======== the arms (parts): long, knuckles on the ground; the right one tears up and throws the boulder
-  const arm = sx => {
-    const A = new MB(), KA = bossKit('ozaru', A), E = [sx * 0.8, -6.4, 1.8], W = [sx * 0.6, -12.4, 3.2];
-    A.mat(M.brass); KA.ball(0, 0, 0, 2.0); KA.seg([0, 0, 0], E, 1.5, 1.2, 10);
-    A.mat(M.brassD); KA.ball(...gLerp3([0, 0, 0], E, 0.42), 1.75, 1, 1.35, 1);
-    A.mat(M.iron); KA.seg([sx * 0.9, -0.6, -0.8], [sx * 1.2, -5.6, 0.6], 0.3, 0.3, 6); A.mat(M.ironL); KA.seg([sx * 1.2, -5.6, 0.6], [sx * 1.2, -4.0, 0.2], 0.42, 0.42, 6);   // a piston
-    A.mat(M.iron); KA.ball(E[0], E[1], E[2], 1.2);
-    A.mat(M.brass); KA.seg(E, W, 1.1, 1.55, 10); A.mat(M.ironL); KA.ball(...gLerp3(E, W, 0.62), 1.75, 1, 1.5, 1.05); A.mat(M.brassD); for (const f of [0.25, 0.88]) A.push().t(...gLerp3(E, W, f)).rx(-0.23).tube(1.2 + f * 0.5, 1.0 + f * 0.45, 0.3, 12).pop();
-    A.mat(M.fur); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, c = gLerp3(E, W, 0.9); KA.spk([c[0] + Math.cos(a) * 1.4, c[1], c[2] + Math.sin(a) * 1.4], [Math.cos(a) * 0.6, -0.8, Math.sin(a) * 0.6], 1.2, 0.32); }
-    A.mat(M.iron); KA.ball(W[0], W[1] - 1.0, W[2] + 0.3, 1.85, 1.1, 0.9, 1.15);
-    A.mat(M.ironL); for (let i = 0; i < 4; i++) KA.ball(W[0] + (i - 1.5) * 0.85, W[1] - 1.8, W[2] + 1.6, 0.6, 1, 0.9, 1.1);
-    A.mat(M.fur); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; KA.spk([E[0] + Math.cos(a) * 1.0, E[1] + 0.6, E[2] + Math.sin(a) * 1.0], [Math.cos(a), -0.6, Math.sin(a)], 1.3, 0.35); }
-    return A;
-  };
-  // the boulder it hurls (a part of the right hand: shown only while it is wound up)
-  const R = new MB(); for (let i = 0; i < 5; i++) { R.mat(i % 2 ? ['#7d776d', 0.95, 0, 0] : ['#6a645b', 0.95, 0, 0]); R.push().t(Math.sin(i * 2.1) * 0.9, Math.cos(i * 1.7) * 0.7, Math.sin(i * 1.3) * 0.8).sphere(1.4 + (i % 3) * 0.25, 0, false).pop(); }
-  R.mat(['#4e6a30', 0.95, 0, 0]); R.push().t(0, 1.5, 0).s(1.3, 0.4, 1.2).sphere(1, 0).pop();
-  return { body: B, parts: { arm1: [arm(1), [4.8, 15.2, 0.9]], arm2: [arm(-1), [-4.8, 15.2, 0.9]], rock: [R, [5.4, 0.8, 6.0]] } };
+  // ---- the body: a broad head-plate, then five raised plates of the back, fire between them
+  B.mat(M.iron); K.ball(0, 5.8, 1.0, 3.6, 1.15, 0.62, 1.55);
+  B.mat(M.plate); K.ball(0, 6.6, 4.4, 3.2, 1.2, 0.5, 0.9);
+  B.mat(M.plateL); B.push().t(0, 7.0, 5.2).rx(-0.25).tbox(5.6, 3.4, 3.6, 1.6, 0.6).pop();
+  for (let i = 0; i < 5; i++) {
+    const z = 2.0 - i * 2.2, w = 6.2 - i * 0.55, y = 7.2 - i * 0.12;
+    B.mat(M.ember); K.box(0, y - 0.7, z - 1.05, w * 0.75, 0.5, 0.3);
+    B.mat(i % 2 ? M.plate : M.plateL); B.push().t(0, y, z).rx(-0.18).tbox(w, 2.3, w * 0.82, 1.6, 1.1).pop();
+    B.mat(M.fang); K.spk([0, y + 1.0, z], [0, 1, -0.5], 1.4 - i * 0.12, 0.24); for (const sx of [-1, 1]) K.spk([sx * w * 0.45, y + 0.3, z], [sx, 0.4, -0.3], 0.9, 0.14);
+    B.mat(M.brass); for (const sx of [-1, 1]) K.nub(sx * w * 0.3, y + 0.62, z + 0.6, 0.18);
+  }
+  // the gears of its heart show through a gap behind the head
+  for (const [x, r, rate] of [[-1.2, 1.0, 1.8], [1.1, 0.8, -2.4]]) { B.spin(x, 7.4, 3.0, 0, 1, 0, 0, rate); B.mat(M.brass); B.push().t(x, 7.45, 3.0).gear(r, r * 0.78, Math.round(r * 10), 0.18, r * 0.25).pop(); B.nospin(); }
+  // ---- the face: eight red eyes in a cluster, jaws like crossed blades
+  B.mat(M.hole); K.ball(0, 6.4, 6.6, 1.8, 1.4, 0.8, 0.7);
+  for (const [x, y, r, big] of [[-0.75, 7.0, 0.42, 1], [0.75, 7.0, 0.42, 1], [-1.5, 6.6, 0.22], [1.5, 6.6, 0.22], [-0.4, 7.55, 0.2], [0.4, 7.55, 0.2], [-1.15, 7.4, 0.16], [1.15, 7.4, 0.16]]) { B.mat(big ? M.eye : M.eyeS); K.ball(x, y, 7.45, r, 1, 1, 0.7); }
+  B.mat(M.fang); for (const sx of [-1, 1]) { K.seg([sx * 0.8, 5.6, 6.9], [sx * 0.5, 4.4, 8.6], 0.32, 0.12, 6); K.seg([sx * 0.5, 4.4, 8.6], [-sx * 0.2, 4.0, 9.4], 0.12, 0.02, 5); }
+  // trophies: skulls and broken banners chained to its flanks
+  for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) { const z = 0.5 - k * 3.2; swingT(B, sx * 3.2, 6.4, z, 0, 0, 1, 0.14, 1.2 + k * 0.3, k); B.mat(M.chain); for (let j = 0; j < 4; j++) B.push().t(sx * 3.3, 6.2 - j * 0.42, z).ry(j * 1.57).torus(0.16, 0.05, 6, 3).pop(); B.mat(M.bone); K.ball(sx * 3.3, 4.2, z, 0.42, 1, 1.1, 1.1); B.mat(M.hole); for (const e of [-1, 1]) K.ball(sx * 3.3 + e * 0.15, 4.3, z + sx * 0.36, 0.1); B.nospin(); }
+  mobKey(B, 0, 9.0, -3.0, 2.4, -Math.PI / 2 - 0.3);
+  // ======== the claws (one part: both pincers snap together on a wall blow)
+  const C = new MB(), KC = bossKit('ozaru', C);
+  for (const sx of [-1, 1]) {
+    const sh = [sx * 1.6, 0, 0], el = [sx * 4.6, 1.2, 2.2], wr = [sx * 4.0, 0.2, 6.0];
+    C.mat(M.plate); KC.seg(sh, el, 0.75, 0.62, 8); C.mat(M.iron); KC.ball(...el, 0.72); C.mat(M.plateL); KC.seg(el, wr, 0.62, 0.9, 8);
+    C.mat(M.plate); KC.ball(wr[0], wr[1], wr[2] + 0.8, 1.25, 0.9, 0.8, 1.3);
+    C.mat(M.iron); KC.seg([wr[0] - sx * 0.3, wr[1] + 0.3, wr[2] + 1.6], [wr[0] - sx * 0.9, wr[1] + 0.2, wr[2] + 4.0], 0.5, 0.08, 7); KC.seg([wr[0] + sx * 0.5, wr[1] - 0.2, wr[2] + 1.6], [wr[0] - sx * 0.2, wr[1] - 0.3, wr[2] + 3.6], 0.45, 0.08, 7);
+    C.mat(M.fang); for (let k = 0; k < 3; k++) KC.spk([wr[0] - sx * (0.4 + k * 0.15), wr[1] + 0.1, wr[2] + 2.0 + k * 0.6], [-sx, 0, 0.3], 0.4, 0.08);
+  }
+  // ======== the tail (a part): segments rising up and over its back to the trebuchet bucket
+  const T = new MB(), KT = bossKit('ozaru', T);
+  const crv = gCrv([[0, 0, 0], [0, 3.6, -1.6], [0, 8.0, -1.4], [0, 11.6, 0.6], [0, 13.6, 3.4], [0, 13.9, 6.2]]);
+  let q0 = crv(0); const NT = 12;
+  for (let i = 1; i <= NT; i++) {
+    const p = crv(i / NT), r = 1.25 - i / NT * 0.55;
+    T.mat(i % 2 ? M.plate : M.plateL); KT.seg(q0, p, r, r * 0.9, 9); T.mat(M.iron); KT.ball(...p, r * 0.85, 1, 0.8, 1);
+    T.mat(M.fang); KT.spk([p[0], p[1] + r * 0.5, p[2] - r * 0.5], [0, 0.6, -1], 0.9, 0.16);
+    if (i % 3 === 0) { T.mat(M.ember); KT.ball(p[0], p[1], p[2], r * 0.55, 1.3, 0.5, 1.3); }
+    q0 = p;
+  }
+  // the bucket: a banded wooden cup on a pivot, and the stinger under it
+  const E = crv(1);
+  T.mat(M.wood); T.push().t(E[0], E[1] + 0.2, E[2] + 1.2).lathe([[0, -0.9], [1.4, -0.85], [1.9, 0.2], [2.0, 0.9], [1.8, 0.95], [1.3, 0.0], [0, -0.3]], 12).pop();
+  T.mat(M.iron); for (const y of [-0.3, 0.6]) T.push().t(E[0], E[1] + 0.2 + y, E[2] + 1.2).torus(y < 0 ? 1.62 : 1.98, 0.1, 14, 3).pop();
+  T.mat(M.rope); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; KT.seg([E[0], E[1] - 0.2, E[2]], [E[0] + Math.cos(a) * 1.5, E[1] + 0.6, E[2] + 1.2 + Math.sin(a) * 1.5], 0.07, 0.07, 4); }
+  T.mat(M.fang); KT.seg([E[0], E[1] - 0.6, E[2] + 0.4], [E[0], E[1] - 3.4, E[2] + 2.6], 0.55, 0.02, 7);
+  // the boulder (shown only once it is loaded)
+  const R = new MB(); for (let i = 0; i < 5; i++) { R.mat(i % 2 ? ['#7d776d', 0.95, 0, 0] : ['#6a645b', 0.95, 0, 0]); R.push().t(Math.sin(i * 2.1) * 0.6, Math.cos(i * 1.7) * 0.5, Math.sin(i * 1.3) * 0.55).sphere(1.0 + (i % 3) * 0.2, 0, false).pop(); }
+  R.mat(['#4e6a30', 0.95, 0, 0]); R.push().t(0, 1.1, 0).s(1.0, 0.35, 0.9).sphere(1, 0).pop();
+  return { body: B, parts: { arm1: [T, [0, 7.4, -9.0]], arm2: [C, [0, 5.6, 4.8]], rock: [R, [0, 22.0, -1.0]] } };
 };
 
 // ---------------------------------------------------------------- 10 · WANYŪDŌ, the Burning Wheel (realm 11)
@@ -31657,25 +31831,25 @@ BOSS_DEFS.gasha.g = { ownGlow: true, style: 'slam2', wall: 'slam2', reach: 10.5,
     P.skull.rotation.set(sk, s.look * 0.8, Math.sin(A.T * 0.4 + e.uid) * 0.06); P.jaw.rotation.set(jw, 0, 0);
     return lean;
   } };
-BOSS_DEFS.daidara.g = { style: 'sweep', wall: 'sweep', reach: 15, blast: 3, half: 1.15, stand: 8.0, wind: 1.5, strike: 0.42, rec: 1.2, fieldCD: 3.6, wallCD: 2.8, mul: 1.1, om: Math.PI / 5.5,
-  step: 4.8, stepW: 3.6, stepF: 0.8, tint: [4, 2.2, 0.6], hitSfx2: 'sweep',
-  pose(e, s, P, A) {   // the lantern arm: raised out and back, then swept across the front low over the ground
-    let ax = 0.12 * Math.sin(A.walk + Math.PI), ay = 0, az = 0.06, lean = 0;
+BOSS_DEFS.daidara.g = { style: 'sweep', wall: 'sweep', reach: 15, blast: 3, half: 1.15, stand: 8.0, wind: 1.5, strike: 0.42, rec: 1.2, fieldCD: 3.6, wallCD: 2.8, mul: 1.1, om: Math.PI / 6.2,
+  step: 4.8, stepW: 3.0, stepF: 0.6, tint: [4, 1.4, 0.5], hitSfx2: 'sweep',
+  pose(e, s, P, A) {   // batch 51: the neck sways, hunting; the blow draws the head up and back, then drags it low across the front
+    let ax = 0.1 * Math.sin(A.T * 0.7 + e.uid), ay = 0.28 * Math.sin(A.T * 0.42 + e.uid * 1.3) + s.look * 0.5, az = 0.05 * Math.sin(A.T * 0.33), lean = 0;
     if (A.W) {
-      if (A.ph === 1) { const q = gEase(A.p); az = lerp(0.06, 1.3, q); ay = lerp(0, 0.95, q); ax = 0; lean = -0.04 * q; }
-      else if (A.ph === 2) { const q = A.p; az = lerp(1.3, 0.62, Math.min(1, q * 2)); ay = lerp(0.95, -2.4, q * q * (3 - 2 * q)); ax = 0; lean = 0.07 * q; }
-      else { const q = gEase(A.p); az = lerp(0.62, 0.06, q); ay = lerp(-2.4, 0, q); lean = 0.07 * (1 - q); }
+      if (A.ph === 1) { const q = gEase(A.p); ay = lerp(ay, 1.15, q); ax = lerp(ax, -0.42, q); lean = -0.05 * q; }
+      else if (A.ph === 2) { const q = A.p; ay = lerp(1.15, -1.55, q * q * (3 - 2 * q)); ax = lerp(-0.42, 0.42, Math.min(1, q * 2)); lean = 0.06 * q; }
+      else { const q = gEase(A.p); ay = lerp(-1.55, 0, q); ax = lerp(0.42, 0, q); lean = 0.06 * (1 - q); }
     }
-    P.club.rotation.set(ax, ay, az);
+    P.neck.rotation.set(ax, ay, az);
     return lean;
   } };
-BOSS_DEFS.nio.g = { style: 'stomp', wall: 'stomp', blast: 9.0, stompF: 2.2, reach: 9, stand: 6.6, wind: 1.3, strike: 0.25, rec: 1.0, fieldCD: 3.6, wallCD: 2.6, mul: 1.0, om: Math.PI / 6,
+BOSS_DEFS.nio.g = { style: 'stomp', wall: 'stomp', blast: 9.0, stompF: 2.2, reach: 9, stand: 6.6, wind: 1.3, strike: 0.25, rec: 1.0, fieldCD: 3.6, wallCD: 2.6, mul: 1.0, om: Math.PI / 5.2,
   step: 4.2, stepW: 2.3, stepF: 0.6, tint: [4, 2.8, 1.0], hitSfx2: 'quake',
-  pose(e, s, P, A) {   // it strides; the stamp lifts the right leg high and the thunderbolt club over its head
+  pose(e, s, P, A) {   // batch 51: the bell crawls, the serpent sways and hunts; the stamp: front legs and serpent rear up, then all of it comes down
     const sw = Math.sin(A.walk);
-    let la = 0.3 * sw, lb = -0.3 * sw, laz = 0.12, va = 0.08 * Math.sin(A.walk + 1), lean = 0;
-    if (A.W) { const u = A.u; la = gMix(u, 0, -1.15, 0.05); laz = gMix(u, 0.12, 0.4, 0.12); lb = gMix(u, 0, 0.12, 0); va = gMix(u, 0, -2.3, 0.7); lean = gMix(u, 0, -0.12, 0.1); }
-    P.legA.rotation.set(la, 0, laz); P.legB.rotation.set(lb, 0, -0.12); P.vajra.rotation.set(va, 0, 0.08);
+    let la = 0.22 * sw, lb = -0.22 * sw, hx = 0.06 * Math.sin(A.T * 0.8 + e.uid), hy = 0.3 * Math.sin(A.T * 0.5 + e.uid) + s.look * 0.6, lean = 0;
+    if (A.W) { const u = A.u; la = lb = gMix(u, 0, -1.0, 0.18); hx = gMix(u, 0, -0.55, 0.6); hy *= 1 - Math.abs(u); lean = gMix(u, 0, -0.14, 0.08); }
+    P.legA.rotation.set(la, 0, 0); P.legB.rotation.set(lb, 0, 0); P.head.rotation.set(hx, hy, 0);
     return lean;
   } };
 BOSS_DEFS.raijin.g = { ownGlow: true, style: 'bolt', wall: 'bolt', range: 34, n: 3, blast: 2.4, reach: 9, stand: 7.0, wind: 1.25, strike: 0.2, rec: 0.9, fieldCD: 6.0, wallCD: 2.8, mulEach: 0.4, mul: 1, om: Math.PI / 6,
@@ -31728,18 +31902,17 @@ BOSS_DEFS.mukuro.g = { ownGlow: true, style: 'cleave', wall: 'cleave', reach: 16
     P.kabuto.rotation.set(A.W ? gMix(A.u, 0, -0.2, 0.15) : Math.sin(A.T * 0.5 + e.uid) * 0.04, s.look, 0);
     return lean;
   } };
-BOSS_DEFS.ozaru.g = { style: 'throw', wall: 'slam2', range: 46, minR: 10, n: 1, blast: 3.4, wallA: { reach: 9.5, blast: 4.6 }, stand: 7.0, wind: 1.4, strike: 0.28, rec: 1.0, fieldCD: 5.5, wallCD: 2.6, mulEach: 0.9, mul: 1.1, wallN: 2, wallK: 0.7, hand: [5.0, 26.0, -1.5], om: Math.PI / 5.6,
-  step: 4.6, stepW: 4.8, stepF: 6.0, tint: [4, 2.6, 1.0], hitSfx2: 'plateBreak',
-  joints: { rock: ['arm1', [0.6, -13.0, 5.4]] },
-  pose(e, s, P, A) {   // knuckle-walks; the throw: reach down, tear up the boulder, heave it overhead, hurl
-    const sw = Math.sin(A.walk), u1 = Math.max(0, sw), u2 = Math.max(0, -sw);
-    let a1 = -0.28 * u1, a2 = -0.28 * u2, lean = 0, rock = 0;
+BOSS_DEFS.ozaru.g = { style: 'throw', wall: 'slam2', range: 46, minR: 10, n: 1, blast: 3.4, wallA: { reach: 9.5, blast: 4.6 }, stand: 7.0, wind: 1.4, strike: 0.28, rec: 1.0, fieldCD: 5.5, wallCD: 2.6, mulEach: 0.9, mul: 1.1, wallN: 2, wallK: 0.7, hand: [0, 21.0, -2.0], om: Math.PI / 4.6,
+  step: 3.6, stepW: 4.8, stepF: 1.2, tint: [4, 2.0, 0.8], hitSfx2: 'plateBreak',
+  joints: { rock: ['arm1', [0, 14.9, 7.4]] },
+  pose(e, s, P, A) {   // batch 51: the tail sways over its back; the throw: load, cock it far back, whip it over; at a wall the claws snap and the tail stabs
+    let a1 = 0.05 * Math.sin(A.T * 0.9 + e.uid), a2 = 0.08 * Math.sin(A.walk), lean = 0, rock = 0;
     if (A.W && A.W.style === 'throw') {
-      if (A.ph === 1) { const p = A.p; a1 = p < 0.35 ? 0.25 * gEase(p / 0.35) : lerp(0.25, -3.0, gEase((p - 0.35) / 0.65)); rock = p > 0.3 ? 1 : 0; lean = -0.1 * gEase(p); }
-      else if (A.ph === 2) { a1 = lerp(-3.0, 0.35, gEase(A.p)); lean = 0.12 * A.p; }
-      else { a1 = lerp(0.35, 0, gEase(A.p)); lean = 0.12 * (1 - A.p); }
+      if (A.ph === 1) { const p = A.p; a1 = p < 0.3 ? 0.18 * gEase(p / 0.3) : lerp(0.18, -0.95, gEase((p - 0.3) / 0.7)); rock = p > 0.25 ? 1 : 0; lean = -0.06 * gEase(p); }
+      else if (A.ph === 2) { a1 = lerp(-0.95, 0.55, gEase(A.p)); lean = 0.08 * A.p; rock = A.p < 0.5 ? 1 : 0; }
+      else { a1 = lerp(0.55, 0, gEase(A.p)); lean = 0.08 * (1 - A.p); }
       a2 = 0;
-    } else if (A.W) { const u = A.u; a1 = a2 = gMix(u, 0, -2.4, 0.3); lean = gMix(u, 0, -0.1, 0.14); }
+    } else if (A.W) { const u = A.u; a1 = gMix(u, 0, -0.5, 0.75); a2 = gMix(u, 0, -0.45, 0.3); lean = gMix(u, 0, -0.06, 0.1); }
     P.arm1.rotation.set(a1, 0, 0); P.arm2.rotation.set(a2, 0, 0);
     if (P.rock) P.rock.scale.setScalar(rock ? 1 : 0.001);
     return lean;
@@ -32424,7 +32597,7 @@ const Possess = {
       const tt = cx * d.x + cy * d.y + cz * d.z;
       if (tt < 0 || tt > bt) continue;
       const px = cx - d.x * tt, py = cy - d.y * tt, pz = cz - d.z * tt;
-      const r = e.def.rad * (e.boss ? 0.85 : 0.9) + 0.3;   // generous: rams are moving and the player is aiming a tower, not a rifle
+      const r = e.def.rad * (e.scale || 1) * 0.92;   // batch 51 (Noah: no aimbot): the body itself, no generous margin
       const dd = px * px + py * py + pz * pz;
       // weak point (wind-up key)
       Enemies.keyWorld(e, k);
@@ -32637,7 +32810,7 @@ const Possess = {
   // aim assist for direct-fire projectiles: shoot where the ram will be, at the height the player aimed
   leadPoint(t, pt) {
     const e = this.aimTarget, st = t.st;
-    if (!pt || !e || !e.alive || st.homing || !(st.kind === 'bolt' || st.kind === 'pellets')) return pt;
+    if (NO_AIM_HELP || !pt || !e || !e.alive || st.homing || !(st.kind === 'bolt' || st.kind === 'pellets')) return pt;   // batch 51: no lead
     const o = Combat.lead(e, t.muzzleX, t.muzzleY, t.muzzleZ, st.speed || 40, {});
     return { x: o.x, y: pt.y + (o.y - (e.y + e.def.center)), z: o.z, weak: pt.weak };
   },
@@ -33507,10 +33680,10 @@ const Guide = {
   _v: null,
   S() { if (!SAVE.guide || typeof SAVE.guide !== 'object' || !SAVE.guide.done) SAVE.guide = { done: {} }; return SAVE.guide; },
   finished() { const d = this.S().done; return GUIDE_TIPS.every(t => d[t.id]); },
-  on() { return SAVE.settings.hints !== false && SAVE.settings.tips !== false && Battle.active && Battle.swordStart && !Battle.attract && !this.finished() && !(FoeIntro.cur && FoeIntro.cur.story); },   // batch 40: not over the story
+  on() { return SAVE.settings.hints !== false && SAVE.settings.tips !== false && Battle.active && Battle.swordStart && !Battle.attract && !this.finished() && !(FoeIntro.cur && FoeIntro.cur.story) && !Lessons.active; },   // batch 51: not over the first steps   // batch 40: not over the story
   reset() { this.flags = {}; this.snoozed = {}; this.shows = {}; this.cur = null; this.gapT = 0; this.startT = 0; this._pp = null; this.hide(true); },
   flag(k) { this.flags[k] = 1; },
-  replay() { SAVE.guide = { done: {} }; SAVE.settings.tips = true; SAVE.settings.hints = true; persist(); this.reset(); },
+  replay() { SAVE.guide = { done: {} }; if (SAVE.story) SAVE.story.lessons = 0; SAVE.settings.tips = true; SAVE.settings.hints = true; persist(); this.reset(); },
   off() { SAVE.settings.tips = false; persist(); this.hide(); },
   mode() {
     if (Keep.active) return 'keep';
@@ -33660,6 +33833,96 @@ Bus.on('relicPicked', () => Guide.flag('relic'));
 Bus.on('castleUp', () => Guide.flag('home'));
 Bus.on('gearFound', () => Guide.flag('gearNew'));
 Bus.on('engineer', (t, on) => { if (on) Guide.flag('engineer'); });
+// ---- batch 51 (Noah: "the tutorial is weak"): FIRST STEPS. On the first battle of realm 1, right after the opening, a short run of
+// lessons replaces the scattered tips: one card at a time, numbered (2 of 6), with the keys, ONE line of why (it carries the story on:
+// the rams pay for towers, towers fight without you, the giants' relics grow the castle), a progress bar where there is something to count
+// and the world marker / button ring the tips use. It never pauses the game and never blocks: every step finishes the moment you do the
+// thing, and "Skip" ends it. The tips it covers are marked done, so the old guide then carries on with the later ones (relics, castle,
+// keep, map view). SAVE.story.lessons = 1 once done. Settings > Replay tutorial tips replays these too.
+const LESSONS = [
+  { id: 'drum', ico: 'm_wave', title: 'Sound the war drum', why: 'The rams are already on the road. Meet them in the field.',
+    keys: () => `${gK('Enter')} or click the drum at the top`,
+    ui: () => { const el = document.querySelector('.hud-ready'); return el && !el.classList.contains('hidden') ? el : null; },
+    done: () => Battle.wave >= 1 },
+  { id: 'sword', ico: 'odachi', title: 'Break rams with your sword', why: 'Every ram you break pays the villagers to build.',
+    keys: () => `${gK('W')}${gK('A')}${gK('S')}${gK('D')} move · ${gK('LMB')} swing · ${gK('Shift')} sprint · ${gK('V')} dodge`,
+    prog: () => { const n = UNLOCK_KILLS[0]; return [Math.min(n, Battle.stats.earn || 0), n]; },
+    target: () => { const e = gNearFoe(); return e && { x: e.x, y: e.y + (e.def.center || 0.6) * (e.scale || 1) * 2 + 1.2, z: e.z, foe: true }; },
+    done: () => Battle.rights > 0 || gTowers().length > 0 },
+  { id: 'build', ico: 'yagura', title: 'Build your first tower', why: 'A tower keeps fighting while you are busy somewhere else.',
+    keys: () => Guide.mode() === 'map' ? 'Click a glowing <b>+</b> plot' : `Walk to a glowing <b>+</b> plot and press ${gK('F')}`,
+    sub: () => `<span class="gp">${uiIco('heisha', '#ff9a6a')}Soldiers</span><span class="gp">${uiIco('onmyo', '#c9a2ff')}Magic</span><span class="gp">${uiIco('yagura', '#9fd8ff')}Guns</span>`,
+    target: () => { const h = gHere(); return gPP(gNear(World.plots.filter(pl => pl.open && !pl.tower), h.x, h.z)); },
+    done: () => gTowers().length > 0 },
+  { id: 'climb', ico: 'yagura', title: 'Climb into your tower', why: 'With you inside, it hits much harder and levels twice as fast.',
+    keys: () => { const t = gNear(gTowers(), Captain.x, Captain.z); return t && t.branch === 'A' ? `Walk up to your barracks and press ${gK('F')} to lead its squad` : `Walk up to it and press ${gK('F')}`; },
+    target: () => gTP(gNear(gTowers(), Captain.x, Captain.z)),
+    done: L => L.flags.possess },
+  { id: 'fire', ico: 'm_eye', title: 'Aim and fire it yourself', why: 'No aim help: your shot goes exactly where you aim.',
+    keys: () => Captain.cmd ? `${gK('LMB')} strike · ${gK('RMB')} rally the squad · ${gK('Q')} step out` : `${gK('Mouse')} look · ${gK('LMB')} fire · ${gK('RMB')} aim · ${gK('Q')} jump down`,
+    prog: L => [Math.min(3, Math.floor(L.fireT)), 3],
+    done: L => L.fireT >= 3 },
+  { id: 'gold', ico: 'rs_coin', title: 'Reinforce a tower', why: 'Gold from broken rams makes every tower stronger.',
+    keys: () => { const m = Guide.mode(); return m === 'map' ? `Click a tower, then press ${gK('G')}` : m === 'tower' ? `Press ${gK('G')} to reinforce this tower` : `Stand at a tower and press ${gK('G')}`; },
+    sub: () => { const t = gTowers()[0]; return t && Loot.gold < t.enhanceCost() ? `Break more rams: <b>${niceNum(t.enhanceCost())}</b> gold needed` : ''; },
+    target: () => { if (Possess.active) return null; const h = gHere(); return gTP(gNear(gTowers(), h.x, h.z)); },
+    done: L => L.flags.enhance || Battle.wave >= 5 },
+];
+const LESSON_COVERS = ['move', 'build', 'drum', 'aim', 'lead', 'climb', 'gold'];   // the guide's tips these lessons teach
+const Lessons = {
+  active: false, i: 0, el: null, flags: {}, fireT: 0, okT: 0,
+  want() { return Battle.active && Battle.swordStart && !Battle.attract && Battle.mapIdx === 0 && Battle.wave === 0 && Battle.state === 'prep' && !(SAVE.story && SAVE.story.lessons) && StoryCine.done() && !(FoeIntro.cur && FoeIntro.cur.story) && SAVE.settings.tips !== false && !(typeof Bot !== 'undefined' && Bot.on) && !(typeof DevMode !== 'undefined' && DevMode.on); },
+  begin() { if (this.active || (SAVE.story && SAVE.story.lessons)) return; this.active = true; this.i = 0; this.flags = {}; this.fireT = 0; this.okT = 0; this.build(); this.show(); },
+  build() {
+    if (this.el) { if (!this.el.parentNode) document.body.appendChild(this.el); return; }
+    this.el = h('div', 'lesson hidden', '<div class="lh"><span class="ln"></span><span class="ld"></span><a data-a="skip">Skip</a></div><div class="lb"><div class="li"></div><div class="lt"></div></div><div class="lk"></div><div class="ls"></div><div class="lp"><i></i><span></span></div><div class="lw"></div>');
+    this.el.querySelector('[data-a="skip"]').onclick = () => { this.end(true); Sfx.play('ui'); };
+    document.body.appendChild(this.el);
+  },
+  show() {
+    const L = LESSONS[this.i]; if (!L || !this.el) return;
+    this.el.classList.remove('hidden', 'ok', 'out'); this.el.style.animation = 'none'; void this.el.offsetWidth; this.el.style.animation = '';
+    this.el.querySelector('.ln').textContent = `First steps · ${this.i + 1} of ${LESSONS.length}`;
+    this.el.querySelector('.ld').innerHTML = LESSONS.map((q, j) => `<i class="${j < this.i ? 'd' : j === this.i ? 'c' : ''}"></i>`).join('');
+    this.el.querySelector('.li').innerHTML = uiIco(L.ico);
+    this.el.querySelector('.lt').textContent = L.title;
+    this.el.querySelector('.lw').textContent = L.why;
+    this._k = '';
+  },
+  render() {
+    const L = LESSONS[this.i]; if (!L) return;
+    const k = L.keys(this), sb = L.sub ? L.sub(this) : '', p = L.prog ? L.prog(this) : null, key = k + '|' + sb + '|' + (p ? p[0] + '/' + p[1] : '');
+    if (key === this._k) return; this._k = key;
+    this.el.querySelector('.lk').innerHTML = k;
+    const s = this.el.querySelector('.ls'); s.innerHTML = sb; s.style.display = sb ? '' : 'none';
+    const P = this.el.querySelector('.lp'); P.style.display = p ? '' : 'none';
+    if (p) { P.querySelector('i').style.width = (100 * p[0] / Math.max(1, p[1])).toFixed(1) + '%'; P.querySelector('span').textContent = `${p[0]} / ${p[1]}`; }
+  },
+  end(skipped) {
+    this.active = false; SAVE.story = Object.assign(SAVE.story || {}, { lessons: 1 });
+    const d = Guide.S().done; for (const id of LESSON_COVERS) d[id] = 1; persist();
+    if (Guide.ptr) { Guide.ptr.classList.add('hidden'); Guide.spot(null); }
+    if (this.el) { const el = this.el; el.classList.add('out'); setTimeout(() => el.classList.add('hidden'), 400); }
+    if (!skipped && Hud.banner) Hud.banner('First steps', 'The valley is yours to hold', 'Giants drop relics: carry them home to grow the castle');
+  },
+  update(realDt) {
+    if (!this.active) { if (this.want()) this.begin(); return; }
+    if (!Battle.active || Battle.attract || Battle.mapIdx !== 0 || Battle.state === 'victory' || Battle.state === 'defeat') { this.active = false; if (this.el) this.el.classList.add('hidden'); return; }
+    if (Possess.active && Input.btn[0] && !Game.paused) this.fireT += realDt;
+    const busy = Choice.open || UI.mode !== 'none' || UI.pauseOpen || Game.paused || (FoeIntro.cur && FoeIntro.hold);
+    this.el.classList.toggle('dim', !!busy);
+    const L = LESSONS[this.i];
+    if (this.okT > 0) { this.okT -= realDt; if (this.okT <= 0) { this.i++; if (this.i >= LESSONS.length) { this.end(false); return; } this.show(); } return; }
+    // a step the player already got ahead of is passed straight through
+    if (L.done(this)) { this.el.classList.add('ok'); this.el.querySelector('.li').innerHTML = uiIco('m_check'); Guide.ptr && Guide.ptr.classList.add('hidden'); Guide.spot(null); Sfx.play('confirm'); this.okT = 0.9; return; }
+    this.render();
+    if (busy) { Guide.ptr && Guide.ptr.classList.add('hidden'); Guide.spot(null); return; }
+    Guide.build();
+    const ui = L.ui ? L.ui() : null; Guide.spot(ui); Guide.point(ui ? null : L.target ? L.target() : null, realDt);
+  },
+};
+Bus.on('possess', () => { Lessons.flags.possess = 1; });
+Bus.on('enhance', () => { Lessons.flags.enhance = 1; });
 Bus.on('possess', t => { if (Guide._pp && Guide._pp !== t && Guide.clock - Guide._ppT < 3) Guide.flag('hop'); Guide.flag('possess'); });
 
 const Hud = {
@@ -35238,6 +35501,92 @@ function gearSlotCard(sl, nm) {
 ">${uiIco('m_up')}<span>${full ? 'Next realm' : 'Upgrade'}</span><em>${S.tok}</em></button>`}
   </div>`;
 }
+// ---- batch 51 (Noah: "The armor upgrade system feels weak. going in to just click upgrade is boring. We need something more immersive and
+// fun"): THE FORGE. Spending an upgrade now means forging it: the piece glows white-hot on the anvil and you strike it three times with
+// the hammer, each time the spark on the meter crosses the gold (Space or click; the gold narrows and the spark quickens strike by
+// strike). Every strike rings, throws sparks and cools the piece. The upgrade always lands; how well you struck it TEMPERS the piece:
+// each perfect strike +1 temper, all three perfect is a Masterwork (+4). Temper adds a little to that piece's stats (TEMPER: 0.25% a
+// point, at most +15%), so a careful smith ends up a little stronger. A new armour look (every 5th upgrade) is unveiled at the end.
+// "Quick temper" still upgrades in one click (no temper) for anyone in a hurry.
+const TEMPER = { per: 0.0025, max: 0.15, keys: new Set(['dmg', 'armor', 'hp', 'regen']), strikes: 3, w0: 3.4, wStep: 1.15, z0: 0.13, zStep: 0.025, good: 2.6, master: 4 };
+const temperK = S => 1 + Math.min(TEMPER.max, TEMPER.per * ((S && S.tq) || 0));
+const Forge = {
+  el: null, raf: 0,
+  open(host, sl, nm, done) {
+    this.close(); const S = Armory.st(sl); if (!S || S.tok <= 0) return false;
+    this.sl = sl; this.nm = nm; this.done = done; this.n = 0; this.res = []; this.ph = Math.random() * 6; this.lastT = performance.now(); this.lock = false; this.look0 = Armory.lookTier(sl);
+    const el = this.el = h('div', 'forge');
+    el.innerHTML = `<div class="fg-in"><div class="fg-h"><small>The Forge</small><b>${escapeHtml(nm)} <em>+${S.u + 1}</em></b><span>${S.tok} upgrade${S.tok === 1 ? '' : 's'} in hand · tempered ${S.tq || 0} (+${((temperK(S) - 1) * 100).toFixed(1)}%)</span></div>
+      <div class="fg-scene"><div class="fg-fire"></div><div class="fg-piece">${uiIco(GEAR_ICO[sl])}</div>
+        <svg class="fg-anvil" viewBox="0 0 220 96"><path d="M8 10 H178 Q214 12 214 24 Q190 30 160 32 L150 52 Q150 60 162 64 L170 86 H54 L62 64 Q74 60 74 52 L66 32 H30 Q10 30 8 10 Z"/><path class="hl" d="M14 12 H176 Q206 14 208 22"/></svg>
+        <div class="fg-ham">${uiIco('a_maul')}</div><div class="fg-sparks"></div><div class="fg-word"></div></div>
+      <div class="fg-meter"><i class="fg-good"></i><i class="fg-sweet"></i><b class="fg-needle"></b></div>
+      <div class="fg-pips">${'<i></i>'.repeat(TEMPER.strikes)}</div>
+      <div class="fg-msg">Strike when the spark crosses the gold · <span class="key">Space</span> or click</div>
+      <div class="fg-f"><a data-a="quick" title="Upgrade at once, without tempering">Quick temper</a><a data-a="cancel">Cancel</a></div></div>`;
+    host.appendChild(el);
+    el.querySelector('.fg-in').onclick = ev => { if (ev.target.closest('a,button')) return; this.strike(); };
+    el.querySelector('[data-a="cancel"]').onclick = () => { Sfx.play('ui'); this.close(); };
+    el.querySelector('[data-a="quick"]').onclick = () => { if (!Armory.upgrade(sl)) { Sfx.play('deny'); return; } Sfx.play('enhance', { level: Armory.st(sl).u }); this.finish(true); };
+    this._key = ev => { if (!this.el) return; if (ev.code === 'Space' || ev.code === 'Enter') { ev.preventDefault(); ev.stopPropagation(); if (this.over) { const b = this.el.querySelector('[data-a="again"]') || this.el.querySelector('[data-a="ok"]'); if (b) b.click(); } else this.strike(); } else if (ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.close(); } };
+    window.addEventListener('keydown', this._key, true);
+    this.zone(); this.setHeat(1);
+    const tick = () => { if (!this.el) return; const now = performance.now(), dt = Math.min(0.05, (now - this.lastT) / 1000); this.lastT = now; if (!this.lock && !this.over) this.ph += dt * (TEMPER.w0 + this.n * TEMPER.wStep); this.p = 0.5 + 0.5 * Math.sin(this.ph); const nd = this.el.querySelector('.fg-needle'); if (nd) nd.style.left = (this.p * 100).toFixed(2) + '%'; this.raf = requestAnimationFrame(tick); };
+    this.raf = requestAnimationFrame(tick);
+    Sfx.play('chargeStart', { possessed: true });
+    return true;
+  },
+  zone() { this.c = 0.28 + Math.random() * 0.44; this.w = TEMPER.z0 - this.n * TEMPER.zStep; const sw = this.el.querySelector('.fg-sweet'), gd = this.el.querySelector('.fg-good'); sw.style.left = ((this.c - this.w / 2) * 100) + '%'; sw.style.width = (this.w * 100) + '%'; gd.style.left = ((this.c - this.w * TEMPER.good / 2) * 100) + '%'; gd.style.width = (this.w * TEMPER.good * 100) + '%'; },
+  setHeat(k) { if (this.el) this.el.style.setProperty('--heat', k.toFixed(2)); },
+  sparks(n, col) {
+    const box = this.el.querySelector('.fg-sparks'); if (!box) return;
+    for (let i = 0; i < n; i++) { const sp = document.createElement('i'), a = -Math.PI * (0.1 + Math.random() * 0.8), v = 50 + Math.random() * 110; sp.style.setProperty('--dx', (Math.cos(a) * v).toFixed(0) + 'px'); sp.style.setProperty('--dy', (Math.sin(a) * v).toFixed(0) + 'px'); sp.style.background = col; sp.style.animationDelay = (Math.random() * 0.06).toFixed(2) + 's'; box.appendChild(sp); setTimeout(() => sp.remove(), 800); }
+  },
+  strike() {
+    if (!this.el || this.lock || this.over) return;
+    this.lock = true;
+    const d = Math.abs(this.p - this.c), q = d <= this.w / 2 ? 2 : d <= this.w * TEMPER.good / 2 ? 1 : 0; this.res.push(q);
+    const ham = this.el.querySelector('.fg-ham'); ham.classList.remove('hit'); void ham.offsetWidth; ham.classList.add('hit');
+    setTimeout(() => {
+      if (!this.el) return;
+      const scene = this.el.querySelector('.fg-scene'); scene.classList.remove('shake'); void scene.offsetWidth; scene.classList.add('shake');
+      this.sparks(q === 2 ? 22 : q === 1 ? 10 : 4, q === 2 ? '#ffe7a0' : q === 1 ? '#ffb060' : '#c8b8a0');
+      const w = this.el.querySelector('.fg-word'); w.textContent = q === 2 ? 'Perfect!' : q === 1 ? 'Good' : 'Glancing'; w.className = 'fg-word q' + q; void w.offsetWidth; w.classList.add('on');
+      const pip = this.el.querySelectorAll('.fg-pips i')[this.n]; if (pip) pip.className = 'q' + q;
+      try { Sfx.play('enhance', { level: 10 + this.n * 8 + q * 6 }); if (q === 2) Sfx.play('plateBreak', { possessed: true }); else if (q === 0) Sfx.play('deny'); } catch (e) { /* ignore */ }
+      this.n++; this.setHeat(Math.max(0, 1 - this.n / TEMPER.strikes));
+      if (this.n >= TEMPER.strikes) { setTimeout(() => this.complete(), 380); return; }
+      this.zone(); this.lock = false;
+    }, 130);
+  },
+  complete() {
+    if (!this.el) return;
+    const sl = this.sl; if (!Armory.upgrade(sl)) { this.close(); return; }
+    const per = this.res.filter(q => q === 2).length, master = per === TEMPER.strikes, tq = master ? TEMPER.master : per;
+    if (tq) Armory.temper(sl, tq);
+    Sfx.play(master ? 'godMode' : 'confirm', {});
+    this.finish(false, tq, master);
+  },
+  finish(quick, tq = 0, master = false) {
+    const sl = this.sl, S = Armory.st(sl), look = Armory.lookTier(sl), newLook = look > this.look0;
+    this.over = true; this.lock = true;
+    const inn = this.el.querySelector('.fg-in');
+    let pic = ''; if (newLook) { try { const eq = {}; for (const [s0] of GEAR_SLOTS) eq[s0] = Armory.equipped(s0); eq.tiers = Armory.lookTiers(); pic = Preview.captain(Battle.active && Captain.g ? Captain.stage : 1, eq); } catch (e) { pic = ''; } }
+    inn.classList.add('done', master ? 'master' : 'plain');
+    inn.innerHTML = `<div class="fg-h"><small>${master ? 'Masterwork' : quick ? 'Upgraded' : 'Forged'}</small><b>${escapeHtml(this.nm)} <em>+${S.u}</em></b>
+      <span>${quick ? 'No tempering' : tq ? `Tempered +${tq} · this piece +${((temperK(S) - 1) * 100).toFixed(1)}% stronger` : 'Not tempered this time'}</span></div>
+      ${newLook ? `<div class="fg-reveal">${pic ? `<img src="${pic}" alt="">` : ''}<div><small>New armour look</small><b>${escapeHtml(ARMOR_SET_NAME[look] || '')}</b></div></div>` : `<div class="fg-piece big">${uiIco(GEAR_ICO[sl])}</div>`}
+      <div class="fg-f">${S.tok > 0 && S.u < Armory.cap() ? `<button class="btn" data-a="again">Forge again <span class="key">Space</span></button>` : ''}<button class="btn ghost" data-a="ok">Done</button></div>`;
+    if (newLook) Sfx.play('enshrine', {});
+    const ag = inn.querySelector('[data-a="again"]'); if (ag) ag.onclick = ev => { ev.stopPropagation(); Sfx.play('ui'); const host = this.el.parentNode, nm = this.nm, done = this.done; this.close(true); this.open(host, sl, nm, done); };
+    inn.querySelector('[data-a="ok"]').onclick = ev => { ev.stopPropagation(); Sfx.play('ui'); this.close(); };
+  },
+  close(keep) {
+    cancelAnimationFrame(this.raf); if (this._key) window.removeEventListener('keydown', this._key, true); this._key = null;
+    const el = this.el; this.el = null; this.over = false; if (el) el.remove();
+    if (!keep && this.done) { const d = this.done; this.done = null; d(); }
+  },
+};
 function gearStrip() {
   return `<div class="gstrip">${GEAR_SLOTS.map(([sl, nm]) => { const S = Armory.st(sl), g = Armory.equipped(sl), c = g ? RARITY[g.rarity].col : '#6a6458'; return `<span class="gsp${S.u >= GEAR_MAX ? ' max' : ''}" style="--c:${c}" title="${nm}: ${g ? escapeHtml(g.name) + ' (' + RARITY[g.rarity].name + ')' : 'not found yet'} · +${S.u}/${GEAR_MAX}${S.tok ? ' · ' + S.tok + ' tokens' : ''}">${uiIco(GEAR_ICO[sl])}<b>+${S.u}</b>${S.tok ? '<em></em>' : ''}</span>`; }).join('')}</div>`;
 }
@@ -35631,7 +35980,9 @@ const UI = {
   },
   invWire(m, f, redraw) {
     for (const el of m.querySelectorAll('[data-up]')) el.onclick = () => {
-      const sl = el.dataset.up;
+      const sl = el.dataset.up, S = Armory.st(sl);
+      // batch 51: THE FORGE: an upgrade is struck on the anvil (Forge, above gearStrip)
+      if (S && S.tok > 0 && S.u < Armory.cap()) { Sfx.play('ui'); Forge.open(m, sl, (GEAR_SLOTS.find(q => q[0] === sl) || [0, sl])[1], () => redraw(f)); return; }
       if (!Armory.upgrade(sl)) { Sfx.play('deny'); return; }
       Sfx.play('enhance', { level: Armory.st(sl).u });
       if (Armory.st(sl).u >= GEAR_MAX) Sfx.play('godMode', {});
@@ -35991,7 +36342,7 @@ function freshGear() { const sl = {}; for (const s of ['weapon', 'armor', 'helme
 function convertGear(gr) {
   const out = freshGear(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
   if (gr && gr.v === 2 && gr.slots) {
-    for (const s in out.slots) { const o = gr.slots[s] || {}; out.slots[s] = { r: o.r === undefined || o.r === null ? -1 : cl(o.r | 0, -1, 4), u: cl(o.u | 0, 0, 60), tok: Math.max(0, o.tok | 0) }; }
+    for (const s in out.slots) { const o = gr.slots[s] || {}; out.slots[s] = { r: o.r === undefined || o.r === null ? -1 : cl(o.r | 0, -1, 4), u: cl(o.u | 0, 0, 60), tok: Math.max(0, o.tok | 0), tq: cl(o.tq | 0, 0, 9999) }; }   // batch 51: tq = temper (the Forge)
     // batch 16: upgrade finds per realm per slot (at most ARMOR_FIND_AT.length)
     if (gr.found && typeof gr.found === 'object') for (const m in gr.found) { const f = gr.found[m]; if (!f || typeof f !== 'object' || typeof m !== 'string' || m.length > 24) continue; out.found[m] = {}; for (const s in out.slots) { const v = f[s] | 0; if (v > 0) out.found[m][s] = cl(v, 0, 9); } }
     return out;
@@ -36225,7 +36576,7 @@ const Armory = {
       const P = {};
       for (const [s] of GEAR_SLOTS) {
         const S = this.st(s); if (S.r < 0) continue;
-        const v = GEAR_LINE[s].stat(S.r, S.u); for (const k in v) P[k] = (P[k] || 0) + v[k];
+        const v = GEAR_LINE[s].stat(S.r, S.u), tk = temperK(S); for (const k in v) P[k] = (P[k] || 0) + v[k] * (TEMPER.keys.has(k) ? tk : 1);   // batch 51: well-forged pieces are a little stronger
         // batch 15: every GEAR_PER levels wakes the next ability of the slot (and its passive stats)
         const AB = GEAR_ABIL[s], n = this.abilN(s);
         for (let i = 0; i < n; i++) { const a = AB[i]; P[a[0]] = (P[a[0]] || 0) + 1; if (a[3]) for (const k in a[3]) P[k] = (P[k] || 0) + a[3][k]; }
@@ -36256,6 +36607,7 @@ const Armory = {
     S.r = g.r; this.changed(); Bus.emit('gearUnlock', g.id);
     return true;
   },
+  temper(slot, n) { const S = this.st(slot); S.tq = (S.tq || 0) + Math.max(0, n | 0); this.changed(); },   // batch 51: the Forge
   // spend a token on a slot's next upgrade level
   upgrade(slot) {
     const S = this.st(slot);
@@ -39456,7 +39808,9 @@ const PA = {
     R0.weapon.localToWorld(o.copy(PX.mz || this._v[1].set(0, 1, 0))); return o;
   },
   aimAt(C, m, speed) {
-    const A = this.A, aim = Arms.aimPoint(A.range, this.aimK > 0.5 ? 0.05 : 0.1);
+    // batch 51: the automaton's guns, rails, bows and spells go to the crosshair exactly; only its seeking rockets and thrown stars pick a foe
+    const A = this.A, seek = A.fam === 'rocket' || A.fam === 'throw', aim = Arms.aimPoint(A.range, this.aimK > 0.5 ? 0.05 : 0.1, !seek);
+    if (!seek) return { x: aim.x, y: aim.y, z: aim.z, e: aim.hit || null, hit: true };
     if (aim.e) { const lp = Arms.lead(aim.e, m, speed || 300); return { x: lp.x, y: lp.y, z: lp.z, e: aim.e }; }
     return { x: aim.x, y: aim.y, z: aim.z, e: null };
   },
@@ -39481,7 +39835,7 @@ const PA = {
         FX.glow(mx + fx * 0.5, my, mz + fz * 0.5, E.w ? 1.4 : 0.6, A.col.map(v => v * 0.32), 0.1); FX.muzzle(mx, my, mz, fx, 0, fz, E.w ? 1.0 : 0.5, [0.6, 1.0, 1.8]); FX.sparks(mx, my, mz, E.w ? 12 : 4, 7, [1.2, 2, 3.2], 0.3, 0.05);
         Sfx.play('railShot', { x: C.x, z: C.z, possessed: true, gainK: E.w ? 1.3 : 1 }); if (E.w) Sfx.play('boomBig', { x: C.x, z: C.z, possessed: true }); Cam.shake(E.w ? 0.35 : 0.12);
       } else if (A.kind === 'chain') {
-        const e0 = t.e || Arms.nearFront(C, A.range, 1)[0];
+        const e0 = t.e;   // batch 51: the lightning strikes what the crosshair is on (it no longer finds a foe for you)
         const R0 = C.parts, hp = this._v[2], hq = this._v[3];
         R0.armR.hand.localToWorld(hp.set(0, -0.08, 0.03)); R0.armL.hand.localToWorld(hq.set(0, -0.08, 0.03));
         if (e0) {
@@ -39505,7 +39859,7 @@ const PA = {
           const off = n > 1 ? (i - (n - 1) / 2) * (E.fan || 0.9) : 0, rx = Math.cos(Math.atan2(fx, fz)), rz = -Math.sin(Math.atan2(fx, fz));
           const st = Object.assign({}, A.shred ? { shred: A.shred } : {}, A.burn ? { burn: [dmg * A.burn, 3] } : {}, A.rot ? { rot: [dmg * A.rot, 3, 5] } : {}, E.st || {});
           Combat.fire({ kind: A.kind, scl: A.scl || (A.kind === 'bullet' ? 1.8 : 1), x: mx, y: my, z: mz, tx: t.x + rx * off, ty: t.y, tz: t.z + rz * off, speed: A.speed, pierce: E.pierce || A.pierce || 1, dmg, dtype: A.dtype || (A.splash ? 'blast' : 'pierce'), src,
-            range: A.range + 4, spread: A.spread ? A.spread * (1 - this.aimK * 0.6) : 0, homing: A.homing || 0, target: A.homing ? t.e : null, crit: A.crit || null,
+            range: A.range + 4, spread: A.spread ? A.spread * (1 - this.aimK * 0.6) : 0, homing: A.fam === 'rocket' ? A.homing || 0 : 0, target: A.fam === 'rocket' && A.homing ? t.e : null, crit: A.crit || null,   /* batch 51: only the rockets seek */
             splash: A.splash || (A.spin ? 0 : RANGED_BURST.r), splashFrac: A.splash ? 1 : RANGED_BURST.frac, manual: true, tracer: A.kind === 'bullet' ? (E.tracer || [3, 2.2, 1]) : null,
             trail: A.kind === 'krocket' ? 'krocket' : A.trail || null, fx: A.kind === 'krocket' ? { rocketBoom: true } : null, st });
         }
@@ -40488,8 +40842,11 @@ const Captain = {
     this.reach = 2.4 + Armory.power('reach');
     if (this.hp > 0 && oldMax > 0) this.hp = Math.min(this.hpMax, this.hp + Math.max(0, this.hpMax - oldMax));
     const key = GEAR_SLOTS.map(([s]) => Armory.lookTier(s)).join(',') + ',e' + capBladeEvo() + (capTwinKat() ? 't' : '') + ',m' + capMeleeLook().key;   // batch 16: the look is the armour's (batch 38: and the blade's form; batch 42: the hammer / axe)
-    if ((rebuild || key !== this.lookKey) && World.built && !this.pilot) {
-      this.lookKey = key;
+    // batch 51: a rebuild (40-110 ms with the AO bake) only when the look really changed: refreshStats(true) came from every gear and
+    // castle change mid-battle and rebuilt the same captain again (a hitch each time). 'force' still forces it.
+    const key2 = key + ',s' + this.stage + ',r' + GEAR_SLOTS.map(([s]) => Armory.tier(s)).join('');
+    if ((rebuild === 'force' || !this.g || !this.g.parent || key2 !== this.lookKey) && World.built && !this.pilot) {
+      this.lookKey = key2;
       const vis = this.g ? this.g.visible : true;
       if (this.g) { R.scene.remove(this.g); capDispose(this.g); }
       this.parts = buildCaptainModel(this.stage, this.equippedSet());
@@ -43098,12 +43455,29 @@ const Arms = {
     return this._src;
   },
   // ---------- aiming down the crosshair ----------
-  aimPoint(range, cone) {
+  // batch 51 (Noah: "There should be no aimbot for any of the weapons"): exact = true is the crosshair and nothing else. The view ray
+  // stops at the first foe whose body it really passes through (or the ground), and the shot goes to THAT point: no cone, no lead, no
+  // homing. The cone pick (exact false) is left only for the seeking missiles and the throwables.
+  aimPoint(range, cone, exact) {
     const cam = R.camera, d = this._d || (this._d = new THREE.Vector3());
     let o = cam.position;
     d.set(0, 0, -1).applyQuaternion(cam.quaternion).normalize();
     // the camera mid-flight (or anywhere odd): aim along his own view instead
     if (hyp(o.x - Captain.x, o.z - Captain.z) > 14) { const C = Captain, cp = Math.cos(C.camPitch || 0); o = this._o2 || (this._o2 = new THREE.Vector3()); o.set(C.x, C.y + 2.2, C.z); d.set(Math.sin(C.camYaw) * cp, Math.sin(C.camPitch || 0) * 0.6 - 0.04, Math.cos(C.camYaw) * cp).normalize(); }
+    if (exact) {
+      let tg = range;
+      for (let s = 2; s <= range; s += 1.5) { const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s; if (y < World.groundY(x, z)) { tg = s; break; } }
+      let bt = tg, hit = null;
+      Enemies.forRadius(Captain.x, Captain.z, range, e => {
+        if (!e.alive || e.untargetable || (e.smoke && e.revealT <= 0)) return;
+        const sc = e.scale || 1, cx = e.x - o.x, cy = e.y + (e.def.center || 0.6) * sc - o.y, cz = e.z - o.z;
+        const tt = cx * d.x + cy * d.y + cz * d.z;
+        if (tt < 0.5 || tt > bt) return;
+        const px = cx - d.x * tt, py = cy - d.y * tt, pz = cz - d.z * tt, r = (e.def.rad || 1) * sc * 0.92;
+        if (px * px + py * py + pz * pz < r * r) { bt = tt; hit = e; }
+      });
+      return { x: o.x + d.x * bt, y: o.y + d.y * bt, z: o.z + d.z * bt, hit };
+    }
     let best = null, bs = cone;
     Enemies.forRadius(Captain.x, Captain.z, range, e => {
       if (!e.alive || e.untargetable) return;
@@ -43259,7 +43633,7 @@ const Arms = {
     // when the sling stone comes round to the release, at the top of the chistera's whip (TPA)
     const tpDelay = this.aimK > 0.5 ? 0 : TPA.shotDelay(C), delay = fpDelay || tpDelay;
     if (tw) { this.sideN = this.sideN ? 0 : 1; this.lastShot = Game.simT; if (this.sideN || both) { this.nL = (this.nL || 0) + 1; this.tL = Game.simT; } if (!this.sideN || both) { this.nR = (this.nR || 0) + 1; this.tR = Game.simT; } }   // batch 47: left, right, left, right (batch 49: the miniguns both at once)
-    let m = this.muzzle(C, tw && this.sideN); const aim = this.aimPoint(RS.range, this.aimK > 0.5 ? (ST.scope ? 0.02 : 0.06) : 0.11);
+    let m = this.muzzle(C, tw && this.sideN); const aim = this.aimPoint(RS.range, 0, true);   // batch 51: no aimbot on the captain's guns
     let tx, ty, tz;
     if (aim.e) { const lp = this.lead(aim.e, m, RS.speed); tx = lp.x; ty = lp.y; tz = lp.z; } else { tx = aim.x; ty = aim.y; tz = aim.z; }
     if (ST.shell) ty = World.groundY(tx, tz);
@@ -45539,6 +45913,16 @@ const AUD = {
   lite: { lite: 50, skip: 80, hard: 110, budget: 4, pbudget: 6, bakeCap: 0.45, rev: false, bakeN: 1, rateK: 0.5 },
 };
 const PERF_TIERS = ['lite', 'low', 'medium', 'high', 'ultra'];
+// batch 51 (Noah: "Optimize the game again to ensure that even with all extra towers present and mobs at full force, there is ZERO LAG.
+// currently the whole game lags out when that happens"): THE HORDE GOVERNOR. The tiers above set how good the game looks; this sheds
+// load by how much is on the field, at once and before the frame rate falls (the tier governor only reacts after frames are lost).
+// load = live foes + 0.6 x troops + 4 x giants / titans. Each level (entered at its threshold, left 15% below it):
+//   sim   the fixed step drops to 45 / 40 / 30 a second (the Interp layer keeps motion smooth; the 30 Hz step is the Lite tier's)
+//   shad  the sun's shadow map is redrawn at most 30 / 20 / 15 times a second instead of every frame (the sun never moves)
+//   cast  foes and troops cast shadows: all / big foes only / none (towers, castle and captain always do)
+//   lod   foes and troops switch to their far models at this share of the tier's distance
+//   fx    the particle budget is this share of the tier's
+const HORDE_LOAD = { at: [110, 180, 260], sim: [0, 1 / 45, 1 / 40, 1 / 30], shad: [0, 30, 20, 15], cast: ['', '', 'big', 'none'], lod: [1, 0.82, 0.66, 0.52], fx: [1, 0.85, 0.7, 0.55], hyst: 0.85 };
 // ---------- V5.1 (pillar 2e): FRAME PACING ON FAST SCREENS ----------
 // The governor keeps a battle at 57+ fps, but on a 120 / 144 / 240 Hz screen a battle that runs at, say, 65-90 fps shows each
 // frame for one vsync or for two in no steady order: judder, even with the fixed step's interpolation. Pace draws on every
@@ -45618,7 +46002,25 @@ const Perf = {
     window.addEventListener('resize', () => this.grace(1500));
   },
   // batch 43: the fixed simulation step for the tier in use (60 a second, 40 on Low, 30 on Lite; at 2x / 3x the old coarser 0.04)
-  simH(speed) { const k = (typeof R !== 'undefined' && R.key) || this.tier, b = k === 'lite' ? 1 / 30 : k === 'low' ? 1 / 40 : 1 / 60; return speed > 1.5 ? Math.max(0.04, b) : b; },
+  simH(speed) { const k = (typeof R !== 'undefined' && R.key) || this.tier, b0 = k === 'lite' ? 1 / 30 : k === 'low' ? 1 / 40 : 1 / 60, b = Math.max(b0, HORDE_LOAD.sim[this.hl] || 0); return speed > 1.5 ? Math.max(0.04, b) : b; },   // batch 51: + the horde governor
+  // batch 51: THE HORDE GOVERNOR (HORDE_LOAD). hl = 0..3; checked a few times a second from tick
+  hl: 0, hlT: 0, hordeLoad() { if (typeof Enemies === 'undefined' || !Battle.active) return 0; let n = 0; for (const e of Enemies.list) if (e.alive) n += e.boss || e.titan ? 4 : 1; return n + 0.6 * ((Units.list && Units.list.length) || 0); },
+  hordeStep(realDt) {
+    this.hlT -= realDt; if (this.hlT > 0) return; this.hlT = 0.4;
+    const L = this.hordeLoad(), A = HORDE_LOAD.at; let lv = this.hl;
+    while (lv < 3 && L >= A[lv]) lv++;
+    while (lv > 0 && L < A[lv - 1] * HORDE_LOAD.hyst) lv--;
+    if (lv !== this.hl) { this.hl = lv; this.hordeApply(); }
+  },
+  hordeLod() { return HORDE_LOAD.lod[this.hl] || 1; },
+  hordeApply() {
+    const Q = R.Q || R.QUALITY.high, c = HORDE_LOAD.cast[this.hl], cast = !c ? Q.casters : c === 'none' || Q.casters === 'none' ? 'none' : 'big';
+    FX.k = Q.fx * (HORDE_LOAD.fx[this.hl] || 1);
+    if (Enemies.ready) for (const d of ENEMY_DEFS) { const M = Enemies.meshes[d.id]; if (!M) continue; const on = cast === 'all' ? d.size !== 'XS' : cast === 'big' ? (d.size === 'L' || d.size === 'XL' || d.size === 'XXL') : false; M.mesh.castShadow = on; if (M.L) M.L.mesh.castShadow = false; }
+    for (const k in Units.meshes) Units.meshes[k].mesh.castShadow = cast === 'all';
+    const det = this.hl < 2; for (const t of Towers.list) if (t.model && t.model.group) t.model.group.traverse(o => { if (o.userData.towerDet) o.visible = det; });   // the towers' fine relief
+    if (typeof Castle !== 'undefined' && Castle.group) Castle.kitLod(true);
+  },
   freshBk(t0) { return { t0, n: 0, sum: 0, sp: 0, min: 1e9 }; },
 
   // a first guess from what the browser tells about this machine (the governor corrects it within seconds)
@@ -45668,6 +46070,7 @@ const Perf = {
     if (World.sun) { const sz = R.shadowSize; if (World.sun.shadow.mapSize.x !== sz) { World.sun.shadow.mapSize.set(sz, sz); if (World.sun.shadow.map) { World.sun.shadow.map.dispose(); World.sun.shadow.map = null; } } }
     NearSun.resize();
     if (typeof Castle !== 'undefined' && Castle.group) Castle.kitLod();   // batch 46
+    if (this.hl) this.hordeApply();   // batch 51
     this.applyWorld();
   },
   applyWorld() {
@@ -45725,6 +46128,7 @@ const Perf = {
 
   // ---------- the governor ----------
   tick(realDt, nowIn) {
+    try { this.hordeStep(realDt); } catch (e) { /* ignore */ }   // batch 51
     const now = nowIn !== undefined ? nowIn : performance.now();
     const raw = this._ln ? now - this._ln : 16.7; this._ln = now;
     this.audioWatch(now);
@@ -46159,13 +46563,21 @@ const HeartBoss = {
 // under it; the shots dip through black at each cut; each has its own sound (the clock, a temple bell that tolls wrong, the war horn and
 // the beasts' roars, the drum, a blade drawn); and it ends on the title slamming in over the captain: CLOCKWORK SIEGE, a flash and a hit.
 // sfx: tick | toll | horn | drum | blade | slam. kick = a small line over the big one.
+// batch 51 (Noah: "Currently, the opening scene makes no sense ... Put a lot of time and effort into a little opening scene that gets people
+// invested that also explains why you are there defending and upgrading your little base without being too thorough"). THE OPENING,
+// RETOLD. One clear chain a player can follow: the clockwork beasts that served the valley -> the Iron Shogun stole their Heart and wound
+// them into rams -> the castles burned (a real castle burns on the horizon: StoryCine.ruin) -> what is left is a hut, the villagers and you
+// -> broken rams pay for towers, giants carry relics that grow the hut into a castle (the WHY of building and upgrading) -> hold this valley,
+// then march on to the Last Castle (the WHY of the twelve realms). Each shot has a camera (cam), a line, a quieter line and a sound.
+// Shots: cam = valley | horizon | ruin | beasts | hamlet | captain | title. fires = the far castle burns. foes = the rams on the ridge.
 const STORY_SHOTS = [
-  { d: 4.8, kick: 'The valley of Kōfu', big: 'For a thousand years, the hours were kept by clockwork.', small: 'Twelve great beasts of gear and iron turned the mills and raised the rice.', sfx: 'tick' },
-  { d: 4.8, big: 'Then someone wound the Heart of the Hours backwards.', small: 'That night the shrine bell rang thirteen times.', tint: 1, sfx: 'toll' },
-  { d: 4.8, big: 'The Twelve Hours woke as battering rams.', small: 'Now they march on every castle that still keeps time.', tint: 1, foes: 1, sfx: 'horn' },
-  { d: 4.2, big: 'Only a hamlet stands in their way.', small: 'A hut, a wall of stakes, and one captain.', sfx: 'drum' },
-  { d: 4.2, big: 'A straw hat. A plain sword. No towers yet.', small: 'Hold the wall. Break the beasts. Take back the hours.', sfx: 'blade', pos: 'low' },
-  { d: 3.8, title: 1, sfx: 'slam', pos: 'high' },
+  { d: 5.0, cam: 'valley', kick: 'The valley of Kōfu', big: 'For a thousand years, clockwork beasts served the valley.', small: 'They turned the mills, pulled the ploughs and rang the shrine bell.', sfx: 'tick' },
+  { d: 5.0, cam: 'horizon', big: 'Then the Iron Shogun stole their Heart.', small: 'Wound backwards, it turned every beast into a living battering ram.', tint: 1, fires: 1, sfx: 'toll' },
+  { d: 4.6, cam: 'ruin', big: 'One by one, the castles fell.', small: 'Our lord’s was the last. It burned before dawn.', tint: 1, fires: 1, sfx: 'boom' },
+  { d: 4.6, cam: 'beasts', big: 'Now his rams come for what is left.', small: 'A hut on a hill. The villagers who got out. And you.', tint: 1, foes: 1, sfx: 'horn' },
+  { d: 5.4, cam: 'hamlet', big: 'Every ram you break leaves iron and gold behind.', small: 'The villagers build towers with it. Giants carry relics that raise the hut into a castle.', sfx: 'drum' },
+  { d: 4.8, cam: 'captain', big: 'A straw hat. A plain sword. No towers yet.', small: 'Hold this valley. Then march on, valley by valley, to the Shogun’s Last Castle.', sfx: 'blade', pos: 'low' },
+  { d: 3.8, cam: 'title', title: 1, sfx: 'slam', pos: 'high' },
 ];
 const StoryCine = {
   el: null, tintEl: null, blackEl: null, vigEl: null, decor: [],
@@ -46195,8 +46607,16 @@ const StoryCine = {
     let t = c.t, i = 0; while (i < STORY_SHOTS.length - 1 && t > STORY_SHOTS[i].d) { t -= STORY_SHOTS[i].d; i++; }
     const k = Ease.inOutCubic(sat(t / STORY_SHOTS[i].d)), sx = this.sx, sz = this.sz, Cp = Captain;
     const L = (a, b) => lerp(a, b, k), gy = (x, z) => World.groundY(x, z);
+    // batch 51: the shots are named; the old indices are kept as the camera moves they were (0 valley, 1 horizon, 2 beasts, 3 hamlet, 4 captain)
+    const cam = STORY_SHOTS[i].cam;
+    if (cam === 'ruin') {   // closer on the burning castle, drifting sideways past it, low over the hills
+      const Rn = this.ruinP || { x: sx * 120, z: sz * 120 }, rx = -sz, rz = sx, d = L(62, 48), o = L(-22, 14);
+      P[0] = Rn.x - sx * d + rx * o; P[2] = Rn.z - sz * d + rz * o; P[1] = Math.max(gy(P[0], P[2]) + 4, (Rn.y || 0) + L(9, 6)); P[3] = Rn.x; P[4] = (Rn.y || 0) + 8; P[5] = Rn.z; P[6] = 40;
+      return P;
+    }
+    i = cam === 'valley' ? 0 : cam === 'horizon' ? 1 : cam === 'beasts' ? 2 : cam === 'hamlet' ? 3 : cam === 'captain' ? 4 : 5;
     if (i === 0) { const ang = this.a + Math.PI * 0.75 + L(0, 0.7), r = L(124, 94); P[0] = Math.sin(ang) * r; P[2] = Math.cos(ang) * r; P[1] = L(52, 34); P[3] = 0; P[4] = 4; P[5] = 0; P[6] = 46; }
-    else if (i === 1) { const fx = sx * 40, fz = sz * 40; P[0] = fx - sz * 6; P[2] = fz + sx * 6; P[1] = gy(fx, fz) + L(5, 7.5); P[3] = sx * 150; P[4] = gy(sx * 90, sz * 90) + L(8, 20); P[5] = sz * 150; P[6] = 50; }
+    else if (i === 1) { const fx = sx * 40, fz = sz * 40, Rn = this.ruinP; P[0] = fx - sz * 6; P[2] = fz + sx * 6; P[1] = gy(fx, fz) + L(5, 7.5); P[3] = Rn ? Rn.x : sx * 150; P[4] = Rn ? Rn.y + L(4, 10) : gy(sx * 90, sz * 90) + L(8, 20); P[5] = Rn ? Rn.z : sz * 150; P[6] = L(50, 40); }   // batch 51: onto the burning castle
     else if (i === 2) {   // behind the beasts, low, the hamlet small in the distance
       const D = this.dc || { x: sx * 72, z: sz * 72 }, dl = hyp(D.x, D.z) || 1, ox = D.x / dl, oz = D.z / dl, d = L(17, 10);
       const fx = D.x + ox * d - oz * 4, fz = D.z + oz * d + ox * 4; P[0] = fx; P[2] = fz; P[1] = gy(fx, fz) + L(1.8, 2.8); P[3] = 0; P[4] = 5; P[5] = 0; P[6] = L(46, 40);
@@ -46225,9 +46645,12 @@ const StoryCine = {
       if (this.tintEl) this.tintEl.classList.toggle('on', !!S.tint);
       if (this.blackEl && i > 0) this.blackEl.classList.remove('dip');
       if (S.foes && !this.decor.length) this.raise();
-      if (!S.foes && this.decor.length && i > 2) this.clearDecor();
+      if (!S.foes && this.decor.length && i > 3) this.clearDecor();
+      if (S.fires && !this.ruin) this.buildRuin();   // batch 51
+      if (!S.fires && this.ruin && i > 2) this.dropRuin();
       try {
         if (S.sfx === 'horn') { Sfx.play('horn', { possessed: true }); Sfx.play('drum', { possessed: true }); Cam.shake(0.35); this.decor.slice(0, 3).forEach((e, j) => setTimeout(() => { try { Sfx.play('ramVoice', { x: e.x, z: e.z, size: e.def.size, fam: e.def.fam, possessed: true }); } catch (er) { /* ignore */ } }, 500 + j * 650)); }
+        else if (S.sfx === 'boom') { Sfx.play('boomBig', { possessed: true, gainK: 0.6 }); setTimeout(() => { try { Sfx.play('boom', { possessed: true, gainK: 0.5 }); } catch (er) { /* ignore */ } }, 1500); setTimeout(() => { try { Sfx.play('collapse', { possessed: true, gainK: 0.6 }); } catch (er) { /* ignore */ } }, 2700); }   // batch 51: the far castle's fall
         else if (S.sfx === 'drum') { Sfx.play('drum', { possessed: true }); setTimeout(() => { try { Sfx.play('drum', { possessed: true }); } catch (er) { /* ignore */ } }, 420); }
         else if (S.sfx === 'blade') Sfx.play('storyBlade');
         else if (S.sfx === 'slam') { Sfx.play('storySlam'); setTimeout(() => { if (FoeIntro.cur && FoeIntro.cur.story) { Cam.shake(0.55); const f = h('div', 'storyflash'); document.body.appendChild(f); setTimeout(() => f.remove(), 900); } }, 560); }
@@ -46236,9 +46659,55 @@ const StoryCine = {
     // the clock under the first shot (ticks growing louder), the bell under the second (three tolls, the last one sagging out of tune)
     if (S.sfx === 'tick') { const n = Math.floor(t / 0.5); while (this.tickN <= n && this.tickN < 10) { try { Sfx.play('clockTick', { k: 0.15 + this.tickN * 0.06, tock: this.tickN % 2 === 1, possessed: true }); } catch (e) { /* ignore */ } this.tickN++; } }
     if (S.sfx === 'toll') { const at = [0.15, 1.55, 2.95]; while (this.tollN < 3 && t >= at[this.tollN]) { try { Sfx.play('storyToll', { f: 98, gain: this.tollN === 2 ? 1.25 : 1, bend: this.tollN === 2 }); } catch (e) { /* ignore */ } if (this.tollN === 2) Cam.shake(0.2); this.tollN++; } }
+    if (S.fires && this.ruin) this.burn(t, S.cam === 'ruin');   // batch 51: the castle on the horizon burns
     // each line leaves before the cut, and the cut dips through black
     if (this.el && !S.title) this.el.classList.toggle('out', rem < 0.55);
     if (this.blackEl && i < STORY_SHOTS.length - 1) this.blackEl.classList.toggle('dip', rem < 0.24);
+  },
+  // batch 51: THE LORD'S CASTLE, BURNING. A dark silhouette of a castle (stone base, three roofed storeys, a wall with gate towers) on a
+  // rise ~120 m out past the first gate, where the rams come from. Fire licks from its windows and roofs, black smoke climbs off it, and in
+  // the 'ruin' shot it is shaken by blasts and a storey caves in. One shared dark material: it reads against the sky and the flames.
+  buildRuin() {
+    try {
+      const sx = this.sx, sz = this.sz, side = -0.22, ca = Math.cos(side), sa = Math.sin(side), dx = sx * ca - sz * sa, dz = sz * ca + sx * sa;
+      let x = dx * 122, z = dz * 122; const y = World.groundY(x, z);
+      const M = new THREE.MeshLambertMaterial({ color: 0x1b1512 }), Mr = new THREE.MeshLambertMaterial({ color: 0x120e0d }), G = new THREE.Group();
+      const box = (w, h, d, px, py, pz, m = M) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(px, py, pz); G.add(q); return q; };
+      const roof = (w, h, px, py, pz) => { const q = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, h, 4, 1), Mr); q.rotation.y = Math.PI / 4; q.scale.set(1, 1, 0.82); q.position.set(px, py, pz); G.add(q); return q; };
+      box(26, 5, 22, 0, 2.5, 0);   // the stone base
+      const tiers = [];
+      let ty = 5; for (const [w, hh] of [[16, 5], [12, 4.2], [8, 3.6]]) { tiers.push(box(w, hh, w * 0.82, 0, ty + hh / 2, 0)); ty += hh; tiers.push(roof(w * 1.2, 2.6, 0, ty + 0.6, 0)); ty += 1.6; }
+      box(50, 3.2, 1.6, 0, 1.6, 15); box(1.6, 3.2, 34, -24, 1.6, -2); box(1.6, 3.2, 34, 24, 1.6, -2);   // the curtain wall
+      for (const px of [-24, 24]) { box(4.4, 6, 4.4, px, 3, 15); roof(5, 2, px, 7, 15); }
+      G.position.set(x, y - 0.5, z); G.rotation.y = Math.atan2(sx, sz) + Math.PI; G.scale.setScalar(1.15);
+      G.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      R.scene.add(G); G.updateMatrixWorld(true);
+      // where the fires are: windows and roof eaves, in the world
+      const pts = [], v = new THREE.Vector3();
+      for (const [px, py, pz] of [[-5, 7, 6.6], [4, 8, 6.6], [0, 12.5, 5], [-3, 16.5, 3.3], [3, 10, -6.6], [-6.5, 9, 0], [6.5, 11, 0], [0, 19.5, 0], [-24, 6, 15], [12, 3.5, 15]]) { v.set(px, py, pz).applyMatrix4(G.matrixWorld); pts.push({ x: v.x, y: v.y, z: v.z }); }
+      this.ruin = { G, M, Mr, pts, top: tiers[tiers.length - 2], cave: 0, t: 0 }; this.ruinP = { x, y: y + 10, z };
+    } catch (e) { console.warn('story ruin', e); }
+  },
+  burn(t, close) {
+    const Rn = this.ruin; if (!Rn || Game.paused) return;
+    const dt = Math.min(0.1, Math.max(0, (Game.realT || 0) - (Rn.last || Game.realT || 0))); Rn.last = Game.realT || 0; Rn.t += dt;
+    Rn.fT = (Rn.fT || 0) - dt;
+    if (Rn.fT <= 0) {
+      Rn.fT = close ? 0.05 : 0.09;
+      const p = Rn.pts[(Math.random() * Rn.pts.length) | 0];
+      FX.fire(p.x, p.y, p.z, close ? 3 : 2, close ? 3.2 : 4.2, 1.3);
+      if (Math.random() < 0.5) FX.smoke(p.x, p.y + 4, p.z, 1, 7 + Math.random() * 5, [0.06, 0.05, 0.05], 0.75, 6, 4.5);
+      FX.light(Rn.ruinX || p.x, p.y + 3, p.z, 16, [6, 2.4, 0.6], 0.25);
+    }
+    if (close) {   // blasts, and the top storey caves in
+      Rn.bT = (Rn.bT || 0.6) - dt;
+      if (Rn.bT <= 0) { Rn.bT = 0.9 + Math.random() * 0.8; const p = Rn.pts[(Math.random() * Rn.pts.length) | 0]; FX.explosion(p.x, p.y, p.z, 3.2, 'fire'); }
+      if (t > 2.3 && Rn.top) { Rn.cave = Math.min(1, Rn.cave + dt * 1.3); const q = Rn.top; q.position.y -= dt * 7 * Rn.cave; q.rotation.z += dt * 0.5 * Rn.cave; if (Rn.cave >= 1 && !Rn.caved) { Rn.caved = 1; const w = new THREE.Vector3(); q.getWorldPosition(w); FX.explosion(w.x, w.y, w.z, 5, 'fire'); FX.smoke(w.x, w.y, w.z, 6, 9, [0.1, 0.08, 0.07], 0.7, 4, 3); Cam.shake(0.15); } }
+    }
+  },
+  dropRuin() {
+    const Rn = this.ruin; this.ruin = null; if (!Rn) return;
+    if (Rn.G.parent) Rn.G.parent.remove(Rn.G); Rn.G.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); Rn.M.dispose(); Rn.Mr.dispose();
   },
   // the beasts on the ridge: a few of realm 1's own foes stand at the first gate, held still while time is held
   raise() {
@@ -46253,8 +46722,9 @@ const StoryCine = {
   },
   clearDecor() { if (!this.decor.length) return; if (Enemies.list.every(e => e.storyDecor)) Enemies.clear(); else for (const e of this.decor) { const i = Enemies.list.indexOf(e); if (i >= 0) Enemies.list.splice(i, 1); e.alive = false; } this.decor.length = 0; },
   finish() {
-    this.clearDecor();
+    this.clearDecor(); this.dropRuin();   // batch 51
     SAVE.story = Object.assign(SAVE.story || {}, { intro: 1 }); persist();
+    if (typeof Lessons !== 'undefined') Lessons.begin();   // batch 51: the first steps start as the title fades
     if (this.el) { const el = this.el; this.el = null; el.classList.add('gone'); setTimeout(() => el.remove(), 700); }
     for (const k of ['tintEl', 'vigEl', 'blackEl']) { const el = this[k]; this[k] = null; if (el) { el.classList.remove('on', 'dip'); el.classList.add('off'); setTimeout(() => el.remove(), 1000); } }
   },
@@ -46718,6 +47188,7 @@ const Game = {
       if (World.built) gd('plots', () => World.updatePlots(this.realT, Battle.selected && (Battle.selected.plot || Battle.selected)));
       gd('hud', () => Hud.update(realDt));
       gd('guide', () => Guide.update(realDt));
+      gd('lessons', () => Lessons.update(realDt));   // batch 51
       gd('threat', () => Threat.update(realDt));
       gd('sfx', () => Sfx.update(realDt));
       gd('roar', () => MiniRoar.update());   // batch 35
@@ -47352,7 +47823,8 @@ function boot() {
   requestAnimationFrame(loop);
 }
 
-window.__ks = { B50: { Dread, DREAD, WAVE_CHARS, WAVE_SHAPE, SIZE_HPK, SIZE_LADDER, sizeWin, HORDE, HP_BAR, PAD_TOP_R, hpTxt, FRAC, Frac, BlackSun, BLACKSUN, ENEMY, ENEMY_DEFS, TOWERS, VOWS, Waves, Siege, Foley, FOLEY_OF, WAVE_CALLS },   // batch 50 test hooks
+window.__ks = { B51: { Lessons, LESSONS, StoryCine, STORY_SHOTS, Arms, Possess, FX, Frac, FRAC, DEATH_CROWD, Guide },   // batch 51
+  B50: { Dread, DREAD, WAVE_CHARS, WAVE_SHAPE, SIZE_HPK, SIZE_LADDER, sizeWin, HORDE, HP_BAR, PAD_TOP_R, hpTxt, FRAC, Frac, BlackSun, BLACKSUN, ENEMY, ENEMY_DEFS, TOWERS, VOWS, Waves, Siege, Foley, FOLEY_OF, WAVE_CALLS },   // batch 50 test hooks
   B49: { DevMode, TowerUp, TOWER_UP, FRAC, Frac, BOON, BOON_ACT, Boons, CastleCards, CARD_RAR, SHOP, SHOP_ROWS, SHOP_PREV, SHOP_CHAIN, TWIN_MINI, Arms, Castle, Towers, Combat, Captain, Cam },
   B47: { THROW_ART, Ground, GMARK, GCELL, FX, MAT, Towers, Combat, Captain, Arms, Castle, Enemies, Bosses, World, R, Possess, Keep, DualFlurry, CastleCards, Boons, BOON, Choice, Frac, FRAC, fracGeo, Spill, Perf },
   B46: { Meadow, MEADOW, Rocks, Cracks, HAM, AXE, FEEL, MOVES_: () => MOVES, SPECIAL, KitB, CB, SPILL, Spill, PLOT_RING, AUTO_T, HeartBoss, MOVES, CP, capPose, Captain, Arms, Castle, FoeIntro, ENEMY, MB, MAT },
