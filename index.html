@@ -425,6 +425,15 @@ color:#ffe0b0;text-shadow:0 0 14px rgba(255,170,60,.6),0 2px 4px #000}
 .bossbar.warlord .bb i{background:linear-gradient(90deg,#6e3a08,#e2933a,#ffd08a)}
 .bossbar.dread .bn{color:#ff9aa8;letter-spacing:.06em}.bossbar.dread .bb i{background:linear-gradient(90deg,#1a0206,#7c0a1c 55%,#d4243e)!important}.bossbar.dread{filter:drop-shadow(0 0 3px rgba(150,10,30,.55))}/* batch 50: the dread */
 /* banners, the map's title card, rare toasts, one-time key caps */
+/* batch 53: what a castle card changed, in numbers */
+.ascfx{position:absolute;left:50%;top:36%;transform:translateX(-50%);min-width:280px;max-width:440px;padding:12px 18px 10px;background:linear-gradient(180deg,rgba(20,14,8,.94),rgba(12,9,6,.9));border:2px solid var(--rc,#ffd27a);border-radius:12px;pointer-events:none;z-index:40;animation:ascfxIn .55s cubic-bezier(.2,1.4,.4,1) backwards;font-family:inherit;color:#f4ead8;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.ascfx .ah{font-size:17px;font-weight:bold;letter-spacing:.06em;text-align:center;margin-bottom:6px;text-transform:uppercase}
+.ascfx .al{display:flex;align-items:center;gap:9px;font-size:15px;line-height:1.5;animation:ascfxL .4s ease backwards}
+.ascfx .al:nth-child(2){animation-delay:.25s}.ascfx .al:nth-child(3){animation-delay:.45s}.ascfx .al:nth-child(4){animation-delay:.65s}.ascfx .al:nth-child(5){animation-delay:.85s}
+.ascfx .al .ui-ico{width:24px;height:24px;flex:none}.ascfx .al b{color:#fff;font-size:16px}
+.ascfx.out{opacity:0;transform:translate(-50%,-14px);transition:opacity .45s,transform .45s}
+@keyframes ascfxIn{0%{opacity:0;transform:translate(-50%,18px) scale(.85)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes ascfxL{0%{opacity:0;transform:translateX(-14px)}100%{opacity:1;transform:none}}
 .banner{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;animation:bannerIn 2.1s forwards}
 .banner .bk{font-family:var(--serif);font-size:42px;letter-spacing:.12em;color:var(--paper);text-shadow:0 0 30px rgba(0,0,0,.8),0 0 40px rgba(215,176,90,.35)}
 .banner .be{font-family:var(--serif);font-size:17px;letter-spacing:.45em;color:var(--gold2);text-transform:uppercase;margin-top:4px;text-shadow:0 2px 8px #000}
@@ -3481,6 +3490,116 @@ function KSFoley() {
     for (let k = 0; k < 3; k++) { add(x, norm(thud(1.1, 160, 0.3, 26, 2.2), 0.9 - k * 0.1), 1.3 + k * 0.95); grains(x, 1.32 + k * 0.95, 1.9 + k * 0.95, 30, 800, 3000, 0.04, 1.8); }
     return far(x, { lp: 2400, rt: 3.0, wet: 0.36 });
   };
+  // batch 53 (Noah: "The next wave noise sounds like a fire extinguisher ... I'm thinking like war horns like what you'd hear before a battle
+  // starts ... a huge horn being blown and it should also change based on how big of a deal that wave is and if it's like a horde Rush or if it's
+  // actually a wave. Or ... if a boss comes in there should be a special ... boss horn noise"). WAR HORNS. The hiss was the war band (a crowd of
+  // breathy synthesized voices) and the clock's steam: both gone from the wave start. A horn here is a brass voice: a band-limited saw and pulse
+  // through two lowpasses that open with the breath (louder = brighter: brass blares as it swells), the lips' scoop up into the note, a slow
+  // vibrato that comes in late, a bell resonance and a little blat (drive) at full breath. Several players a few cents apart make a section.
+  // The horagai is the samurai's conch: a breathy, nasal, wavering call a fifth or so higher. o: att, rel, bright, pitch(u), amp(u), bellF,
+  // blareF, scoop, fall, vib, growl (rough lips: the boss), breath
+  function hornVoice(len, f0, o) {
+    o = o || {};
+    const x = buf(len), att = o.att || 0.22, rel = o.rel || 0.45, hold = len - rel, bright = o.bright || 1, P = o.pitch || (() => 1), A = o.amp || (() => 1);
+    const l1 = BQ('lp', 800, 0.9), l2 = BQ('lp', 900, 0.62), bn = BQ('bp', o.breathF || 1300, 1.2), gl = LP1(o.growlF || 32);
+    const vibF = rr(4.6, 5.6), vibD = o.vib === undefined ? 0.0045 : o.vib, drift = rr(-0.005, 0.005), growl = o.growl || 0, br = o.breath === undefined ? 0.05 : o.breath;
+    const sc = o.scoop === undefined ? 0.07 : o.scoop, fl = o.fall === undefined ? 0.05 : o.fall;
+    const blep = (t, d) => { if (t < d) { t /= d; return t + t - t * t - 1; } if (t > 1 - d) { t = (t - 1) / d; return t * t + t + t + 1; } return 0; };
+    let ph = rr(0, 1);
+    for (let i = 0; i < x.length; i++) {
+      const t = i / SR, u = t / len;
+      const env = (t < att ? Math.pow(t / att, 1.5) : 1) * (t > hold ? Math.max(0, 1 - (t - hold) / rel) : 1) * A(u);
+      const f = f0 * P(u) * (1 - sc * Math.exp(-t / 0.075)) * (t > hold ? 1 - fl * Math.pow((t - hold) / rel, 2) : 1) * (1 + vibD * Math.min(1, t / 0.7) * Math.sin(TAU * vibF * t)) * (1 + drift * u);
+      const d = Math.min(0.45, f / SR); ph += d; if (ph >= 1) ph -= 1;
+      let p2 = ph + 0.33; if (p2 >= 1) p2 -= 1;
+      let s = 0.78 * ((2 * ph - 1) - blep(ph, d)) - 0.3 * ((2 * p2 - 1) - blep(p2, d));
+      if (growl) s *= 1 + growl * gl.p(nz()) * 7;
+      if ((i & 15) === 0) { const b = Math.pow(Math.min(1, env), 1.3) * bright, fc = Math.min(7200, f * (1.3 + 15 * b)); l1.set(fc); l2.set(fc * 1.2); }
+      x[i] = l2.p(l1.p(s)) * env + bn.p(nz()) * br * env * (0.4 + 0.6 * Math.exp(-t / 0.12));
+    }
+    const bell = BQ('pk', o.bellF || 600, 1.1, 6), bl = BQ('pk', o.blareF || 1500, 1.3, 4), hp = HP1(o.hp || 32);
+    for (let i = 0; i < x.length; i++) x[i] = hp.p(bl.p(bell.p(x[i])));
+    return sat(norm(x, 1), o.drive || 1.6);
+  }
+  function hornSection(len, f0, n, o) {   // n players on one note, a few cents and a few hundredths of a second apart
+    const x = buf(len + 0.12);
+    for (let k = 0; k < n; k++) add(x, hornVoice(len * rr(0.97, 1.02), f0 * Math.pow(2, rr(-9, 9) / 1200), o), k ? rr(0.005, 0.06) : 0, rr(0.75, 1) / Math.sqrt(n));
+    return norm(x, 1);
+  }
+  const horagai = (len, f0, o) => hornVoice(len, f0, Object.assign({ att: 0.12, rel: 0.35, bright: 0.45, bellF: 950, blareF: 2100, breath: 0.34, breathF: 1500, growl: 0.04, vib: 0.009, scoop: 0.11, fall: 0.12, drive: 1.3,
+    pitch: u => 1 + 0.05 * Math.sin(Math.PI * Math.min(1, u * 1.6)) + 0.012 * Math.sin(TAU * 3.3 * u) }, o));
+  // the field: a big open valley, a hill far behind (a soft, dark return), and the blast close enough to feel
+  const field = (x, rt, wet) => { const y = verb(x, rt || 2.4, 2400, wet || 0.3, 0.03, 50); const s = BQ('ls', 120, 0.7, -3); for (let i = 0; i < y.length; i++) y[i] = s.p(y[i]); return norm(fadeOut(trim(y), 0.4), 0.95); };
+  // an ordinary wave: ONE great horn, a long blast, a deep drum under it
+  S.hornWave = () => {
+    const x = buf(4.2), f = rr(80, 92);
+    add(x, hornSection(2.3, f, 3, { att: 0.3, rel: 0.6, pitch: u => 1 + 0.012 * u }), 0.02, 0.9);
+    add(x, hornSection(2.3, f / 2, 2, { att: 0.38, rel: 0.6, bright: 0.7 }), 0.04, 0.45);   // the low bore under it
+    add(x, wdrum(rr(44, 50), 0.6, 0.5), 0);
+    return field(x, 2.3, 0.28);
+  };
+  // a bigger wave: two calls, the second long, a fifth above joining in, three drums
+  S.hornWave2 = () => {
+    const x = buf(5.4), f = rr(78, 88);
+    add(x, hornSection(0.85, f, 3, { att: 0.12, rel: 0.25, scoop: 0.09 }), 0, 0.85);
+    add(x, hornSection(2.5, f, 3, { att: 0.22, rel: 0.7 }), 1.05, 0.85);
+    add(x, hornSection(2.4, f * 1.5, 2, { att: 0.35, rel: 0.7, bright: 0.85 }), 1.2, 0.5);
+    add(x, hornSection(2.5, f / 2, 2, { att: 0.3, rel: 0.7, bright: 0.65 }), 1.08, 0.45);
+    [0, 1.05, 1.6].forEach((s, i) => add(x, wdrum(rr(44, 50) * (i === 2 ? 0.9 : 1), i === 2 ? 1.3 : 1, 0.45), s));
+    return field(x, 2.5, 0.3);
+  };
+  // a great wave (every tenth): the whole host of horns, low, root and fifth, swelling for long, the conch screaming over it, the drums rolling in
+  S.hornGreat = () => {
+    const x = buf(6.4), f = rr(76, 84);
+    add(x, hornSection(3.2, f / 2, 3, { att: 0.8, rel: 0.8, bright: 0.75, pitch: u => 1 + 0.01 * u }), 0, 0.7);
+    add(x, hornSection(3.1, f, 4, { att: 0.6, rel: 0.8 }), 0.15, 0.85);
+    add(x, hornSection(2.9, f * 1.5, 3, { att: 0.7, rel: 0.8, bright: 0.9 }), 0.4, 0.55);
+    add(x, horagai(1.9, f * 3, {}), 1.3, 0.35);
+    for (let k = 0; k < 12; k++) add(x, wdrum(rr(46, 54), 0.4 + k * 0.06, 0.2), 2.1 + k * (0.14 - k * 0.004));
+    add(x, wdrum(rr(40, 44), 1.6, 0.6), 3.55); add(x, norm(thud(0.9, 220, 0.14, 32, 2), 0.7), 3.55);
+    return field(x, 2.6, 0.3);
+  };
+  // the conch alone (an ordinary wave, the samurai's own call): bwoo-OOO, then a longer one that wavers and falls
+  S.hornConch = () => {
+    const x = buf(4.6), f = rr(210, 250);
+    add(x, horagai(1.1, f, { pitch: u => 1 + 0.08 * Math.sin(Math.PI * u) }), 0, 0.9);
+    add(x, horagai(2.0, f, { pitch: u => 1 + 0.1 * Math.sin(Math.PI * Math.min(1, u * 1.3)) - 0.06 * u * u }), 1.25, 1);
+    add(x, hornSection(2.0, f / 2.5, 2, { att: 0.4, rel: 0.6, bright: 0.6 }), 1.3, 0.4);
+    add(x, wdrum(rr(46, 52), 1.1, 0.45), 1.25);
+    return field(x, 2.4, 0.3);
+  };
+  // THE HORDE RUSHES (surge waves, the horde's charge): an alarm. Three short blasts climbing, then a long high one over drums at full pelt and
+  // the ground shaking under an army that runs (no shouting crowd: that was the hiss)
+  S.hornHorde = () => {
+    const x = buf(5.2), f = rr(92, 104);
+    [0, 0.36, 0.72].forEach((s, i) => add(x, hornSection(0.28, f * [1, 1.122, 1.26][i], 3, { att: 0.04, rel: 0.1, scoop: 0.1, fall: 0.02 }), s, 0.8));
+    add(x, hornSection(2.0, f * 1.5, 3, { att: 0.15, rel: 0.5, pitch: u => 1 + 0.06 * Math.min(1, u * 1.4) }), 1.08, 0.85);
+    add(x, hornSection(2.0, f * 0.75, 2, { att: 0.2, rel: 0.5, bright: 0.8 }), 1.1, 0.5);
+    for (let k = 0; k < 22; k++) add(x, wdrum(rr(52, 60), 0.5 + k * 0.025, 0.14), 0.9 + k * 0.155);
+    for (let k = 0; k < 24; k++) add(x, thud(0.3, rr(200, 380), 0.06, rr(40, 58), 1), 1.0 + k * rr(0.1, 0.13), rr(0.2, 0.45));
+    add(x, norm(rumble(4.0, 80, 0.8), 0.22), 0.8);
+    return field(x, 1.9, 0.24);
+  };
+  // A BOSS: the boss horn. Enormous and wrong: a monstrous low bore with rough lips, a second horn a semitone above it and a third at the
+  // tritone, swelling slowly and sagging at the end, a great drum and the ground answering
+  S.hornBoss = () => {
+    const x = buf(6.2), f = rr(39, 43);
+    add(x, hornSection(3.8, f, 3, { att: 1.0, rel: 0.9, bright: 1.15, growl: 0.13, scoop: 0.12, fall: 0.18, vib: 0.006, drive: 2.2, bellF: 420, pitch: u => 1 - 0.03 * u }), 0.05, 1);
+    add(x, hornSection(3.4, f * 1.06, 2, { att: 1.2, rel: 0.9, bright: 0.9, growl: 0.1, fall: 0.2, drive: 2 }), 0.4, 0.55);
+    add(x, hornSection(3.0, f * 1.414, 2, { att: 1.2, rel: 0.8, bright: 0.8, growl: 0.08, fall: 0.25 }), 0.8, 0.35);
+    add(x, wdrum(rr(34, 38), 1.8, 0.8), 0); add(x, norm(thud(1.2, 160, 0.3, 24, 2.4), 0.9), 0.02);
+    add(x, wdrum(rr(32, 36), 1.9, 0.9), 3.9); add(x, norm(thud(1.4, 150, 0.35, 22, 2.4), 1), 3.92); grains(x, 3.95, 4.8, 60, 500, 2600, 0.05, 1.6);
+    return field(x, 2.8, 0.32);
+  };
+  // a warlord's band: two great horns a fifth apart, the conch over them, three drums
+  S.hornWar = () => {
+    const x = buf(5.2), f = rr(56, 62);
+    add(x, hornSection(2.6, f, 3, { att: 0.45, rel: 0.7, growl: 0.05, drive: 1.9 }), 0, 0.85);
+    add(x, hornSection(2.4, f * 1.5, 3, { att: 0.5, rel: 0.7 }), 0.2, 0.6);
+    add(x, horagai(1.6, f * 4, {}), 0.9, 0.3);
+    [0, 0.42, 0.84].forEach((s, i) => add(x, wdrum(rr(44, 50) * (i === 2 ? 0.9 : 1), i === 2 ? 1.4 : 1, 0.45), 2.6 + s));
+    return field(x, 2.5, 0.3);
+  };
   // batch 52 (Noah: "The new sound effects for new round sound haunting. It should sound like someone is about to wage war on you, not haunt
   // you"): the wave calls are now close and loud, not echoes off the hills: war drums driving faster, iron beaten on shields, a war band's roar
   // and the stamp of an army. (The batch 50 calls are kept above, unused: wvWhistle, wvMarch, wvGate, wvDrums.)
@@ -3644,7 +3763,7 @@ const FOLEY_TAKES = { shot: 4, whoosh: 4, whooshH: 2, cutS: 6, cutM: 6, cutL: 4,
   v_bellow: 2, v_moan: 2, v_creak: 2, v_deep: 2,
   sniperCap: 2, slingRel: 3, slingshotRel: 3, chisteraRel: 3, spearThrow: 3, rlQuiver: 2, rlNock: 2, rlDraw: 2, rlRam: 2, rlPowder: 2, rlCock: 2, rlTurn: 2, rlPouch: 2,
   rlBand: 2, rlBall: 2, rlPot: 2, rlRocket: 2, rlBolt: 2, rlBoltIn: 2, rlSpear: 2, spellSpirit: 3, spellFire: 3, spellStorm: 3, spellVoid: 3,   // batch 37 (batch 42: the spells)
-  siege50: 4, rlVent: 2, rlCell: 2, wvWarDrums: 3, wvShields: 3, wvWarCry: 3, wvMarchWar: 3, chargeCallWar: 3, capHurtM: 3, capHurtH: 3, capBeat: 2, giantCall: 2, warlordCall: 2, standCall: 2, heartCall: 2, dreadCall: 2 };   // batch 50: the .50, the horde's calls
+  siege50: 4, rlVent: 2, rlCell: 2, wvWarDrums: 3, wvShields: 3, wvWarCry: 3, wvMarchWar: 3, chargeCallWar: 3, hornWave: 2, hornWave2: 2, hornGreat: 2, hornConch: 2, hornHorde: 2, hornBoss: 2, hornWar: 2, capHurtM: 3, capHurtH: 3, capBeat: 2, giantCall: 2, warlordCall: 2, standCall: 2, heartCall: 2, dreadCall: 2 };   // batch 50: the .50, the horde's calls
 const FOLEY_FIRST = ['shot', 'whoosh', 'cutM', 'stepM', 'killS', 'cutS', 'stepS', 'killM', 'bow', 'musket', 'sniper', 'hitBullet', 'hitArrow', 'boom', 'cannon', 'stab', 'slash', 'zap', 'railShot', 'stepL', 'v_ram'];
 // the voices: which family speaks how (every engine family has its own voice; the biggest default to the deep roar)
 const VOICE_FAM = { hitsuji: 'ram', ushi: 'ram', inoshishi: 'ram', inu: 'hound', komainu: 'hound', uma: 'horse', kirin: 'horse', tora: 'roar', tatsu: 'roar', tori: 'caw',
@@ -3667,13 +3786,13 @@ const FOLEY_OF = {
  
   spellSpirit: () => 'spellSpirit', spellFire: () => 'spellFire', spellStorm: () => 'spellStorm', spellVoid: () => 'spellVoid',   // batch 42
   siege50: () => 'siege50', waveCall: o => WAVE_CALLS[(o.v | 0) % WAVE_CALLS.length],   // batch 50
-  chargeCall: () => 'chargeCallWar', giantCall: () => 'giantCall', warlordCall: () => 'warlordCall', standCall: () => 'standCall', heartCall: () => 'heartCall', dreadCall: () => 'dreadCall',
+  chargeCall: () => 'hornHorde', giantCall: () => 'hornBoss', warlordCall: () => 'hornWar',   /* batch 53: horns */ standCall: () => 'standCall', heartCall: () => 'heartCall', dreadCall: () => 'dreadCall',
 
 };
 // batch 37: the captain's releases and reloads play under their own names
 for (const k of ['slingRel', 'slingshotRel', 'chisteraRel', 'spearThrow', 'rlQuiver', 'rlNock', 'rlDraw', 'rlRam', 'rlPowder', 'rlCock', 'rlTurn', 'rlPouch', 'rlBand', 'rlBall', 'rlPot', 'rlRocket', 'rlBolt', 'rlBoltIn', 'rlSpear', 'rlVent', 'rlCell']) FOLEY_OF[k] = () => k;
 // batch 50: an ordinary wave's call: one of these, never the same twice running (Battle.waveCallV)
-const WAVE_CALLS = ['wvWarDrums', 'wvShields', 'wvWarCry', 'wvMarchWar'];   // batch 52: war, not haunting (the batch 50 calls were 'wvWhistle', 'wvMarch', 'wvGate', 'wvDrums')
+const WAVE_CALLS = ['hornWave', 'hornConch', 'hornWave2', 'hornGreat'];   // batch 53: horns (Battle picks by how big the wave is: see waveStart). The batch 52 drums / shields / cry / march stay in KSFoley, unused   // batch 52: war, not haunting (the batch 50 calls were 'wvWhistle', 'wvMarch', 'wvGate', 'wvDrums')
 // [level, hall send, voices per window, window s, pitch spread]: levels were matched to the old sounds' loudness (punch in the first
 // 150 ms), guns a little hotter (they were thin), footsteps and voices a little under (there are many of them)
 const ZAPLV = 0.17, THLV = 0.3;   // batch 46: the bolts' loudness (a bolt, a great strike)
@@ -3681,6 +3800,7 @@ const FOLEY_LV = { _: [0.2, 0.06, 6, 0.1, 0.04],
   siege50: [0.64, 0.05, 2, 0.2, 0.025], rlVent: [0.1, 0.03, 2, 0.1, 0.04], rlCell: [0.1, 0.03, 2, 0.1, 0.03],   // batch 50
   wvWhistle: [0.36, 0.06, 1, 1.5, 0.03], wvMarch: [0.42, 0.06, 1, 1.5, 0.03], wvGate: [0.36, 0.06, 1, 1.5, 0.03], wvDrums: [0.42, 0.06, 1, 1.5, 0.03],
   wvWarDrums: [0.5, 0.04, 1, 1.5, 0.03], wvShields: [0.46, 0.04, 1, 1.5, 0.03], wvWarCry: [0.5, 0.04, 1, 1.5, 0.03], wvMarchWar: [0.48, 0.04, 1, 1.5, 0.03], chargeCallWar: [0.52, 0.04, 1, 2, 0.03],   // batch 52
+  hornWave: [0.5, 0.05, 1, 1.5, 0.02], hornWave2: [0.52, 0.05, 1, 1.5, 0.02], hornGreat: [0.56, 0.05, 1, 2, 0.02], hornConch: [0.48, 0.05, 1, 1.5, 0.02], hornHorde: [0.56, 0.05, 1, 2, 0.02], hornBoss: [0.62, 0.05, 1, 2, 0.02], hornWar: [0.56, 0.05, 1, 2, 0.02],   // batch 53
   capHurtM: [0.85, 0.05, 2, 0.2, 0.05], capHurtH: [0.95, 0.06, 1, 0.5, 0.03], capBeat: [0.5, 0.02, 1, 0.3, 0.02],
   chargeCall: [0.42, 0.06, 1, 2, 0.03], giantCall: [0.5, 0.06, 1, 2, 0.03], warlordCall: [0.44, 0.06, 1, 2, 0.03], standCall: [0.42, 0.05, 1, 2, 0.03], heartCall: [0.46, 0.06, 1, 2, 0.03], dreadCall: [0.48, 0.06, 1, 2, 0.03],
   shot: [0.13, 0.03, 6, 0.1, 0.04], musket: [0.47, 0.05, 3, 0.2, 0.03], rifle: [0.6, 0.05, 3, 0.2, 0.03], sniper: [0.55, 0.05, 3, 0.2, 0.03], sniperCap: [0.55, 0.05, 3, 0.2, 0.03],
@@ -4145,8 +4265,7 @@ const SFX = {
     metal(t, { f: 420, n: 3, dur: 0.14, gain: 0.16, dest: d }); metal(t + 0.035, { f: 300, n: 3, dur: 0.14, gain: 0.12, dest: d });   // the catch lets go
     taiko(t + 0.01, { f: 46, gain: 0.6, dur: 1.3, dest: d });
     tone(t, { f: 70, fEnd: 30, dur: 1.0, gain: 0.26, dest: d });
-    noiseHit(t + 0.02, { type: 'lowpass', freq: 900, fEnd: 90, dur: 0.9, gain: 0.2, dest: d });
-    noiseHit(t + 0.05, { type: 'bandpass', freq: 2600, fEnd: 1200, q: 0.8, a: 0.01, dur: 0.6, gain: 0.05, dest: d });   // a breath of steam
+    /* batch 53: the steam hiss under the release is gone (Noah: "sounds like a fire extinguisher") */
     for (let i = 0; i < 5; i++) noiseHit(t + 0.06 + i * 0.045, { type: 'bandpass', freq: 900 - i * 90, q: 3, a: 0.0006, dur: 0.02, gain: 0.07 - i * 0.01, dest: d });   // gears spinning free
   },
   // batch 25: the Long Shadow. Wind-up = an iron arm groaning up (no bell), slam = the earth split by a mallet
@@ -22219,7 +22338,7 @@ const BlackSun = {
 // on it for that moment (Cam.holdOn) while time runs slow. A new tower rises the same way (without the old one); a reinforcement swells it.
 // Driven in real seconds from Game.frame, so it plays the same at any game speed.
 // ===================================================================================================================================
-const TOWER_UP = { sink: 0.36, rise: 0.8, gap: 0.24, first: 0.6, pulse: 0.42, hold: 1.3, slow: 0.45 };
+const TOWER_UP = { sink: 0.36, rise: 0.8, gap: 0.24, first: 0.6, pulse: 0.42, hold: 1.1, slow: 0.45, easeIn: 0.45, easeK: 0.06 };   // batch 53: hold 1.3 -> 1.1 (frozen), then easeIn s from easeK of speed back to full
 const TowerUp = {
   list: [],
   busy(t) { return this.list.some(a => a.t === t && !a.pulse && !a.landed); },
@@ -23223,6 +23342,7 @@ function solidPush(o, rad, gx, gz) {   // batch 36: gx/gz = where a soldier is g
   if (M) { for (const g of M.rocks || []) out(g[0], g[1], g[2] + rad); for (const g of M.groves || []) out(g[0], g[1], g[2] * 0.85 + rad); }
   if (typeof Castle === 'undefined' || !Castle.wallR) return;
   const r = hyp(o.x, o.z), wr = Castle.wallR() + 0.5 + rad;
+  if (r < wr && o.capIn) return;   // batch 53: the captain in a breach or the courtyard (Captain.update keeps him off the keep and the wall)
   if (r < wr) { const k = wr / (r || 0.01); o.x = (r ? o.x : 0.01) * k; o.z *= k; return; }
   if (Castle.sec && Castle.sec.length) {
     const oR = Castle.outerR(), th = 0.7 + rad;
@@ -25438,7 +25558,7 @@ const Battle = {
     this.stats.upgrades++;
     Bus.emit('towerUpgraded', t, lvl + 1);
     if (typeof Sfx !== 'undefined') Sfx.play(t.level === 4 ? 'vow' : 'upgrade', { x: t.x, z: t.z, level: t.level });
-    if (TowerUp.busy(t) && Cam.holdOn(t, TOWER_UP.hold)) Game.slowMo(TOWER_UP.hold, TOWER_UP.slow);   // batch 49: watch it rise
+    if (TowerUp.busy(t) && Cam.holdOn(t, TOWER_UP.hold)) Game.upFreeze = { t, T: 0 };   // batch 53 (Noah: the animation "releases my character and all the mobs from the time freeze"): time stays frozen while the camera holds on the tower, then eases back in as the view returns (Game.frame)
     TowerUp.onLand(t, () => { if (!t.model) return; t.ascendFx(t.level === 4 ? 2 : 0.6 + t.level * 0.2);   // batch 49: once it stands
     FX.ring(t.x, t.y + 0.2, t.z, t.level === 4 ? 7 : 4.5, t.level === 4 ? lin(t.model.palette.glow).map(v => v * 4) : [3, 2.4, 1.2], t.level === 4 ? 1.0 : 0.6);
     if (t.level === 4) {
@@ -25607,6 +25727,7 @@ const SHOP = {
   posts:    { name: 'Tower Posts',     grp: 'towers',   ico: 'c_post',     col: '#9be37a', max: 16, cap: 16,   tip: 'One more tower plot, on this field and every field after it', gift: false },
   forge:    { name: 'Captain’s Forge', grp: 'treasury', ico: 'b_blade',    col: '#e8fbff', max: 30, tail: 1,   base: 30, track: 'blade',  pct: 4,  tip: 'The captain’s blade cuts deeper' },
   chest:    { name: 'War Chest',       grp: 'treasury', ico: 'w_treasury', col: '#e3bb55', max: 25, tail: 0.6, base: 55, track: 'gold',   pct: 4,  tip: 'More gold from every kill' },
+  racks:    { name: 'Throwing Racks',  grp: 'treasury', ico: 'cu_racks',   col: '#d8dde2', max: 15, cap: 15,   base: 48, val: 3, tip: 'Carry more throwables into every wave (they come back at the next wave)' },   // batch 53
   purse:    { name: 'Starting Purse',  grp: 'treasury', ico: 'c_purse',    col: '#ffd27a', max: 99, tail: 1,   base: 90, val: 60, tip: 'Gold in hand at the start of every battle' },
   offering: { name: 'Shrine Offering', grp: 'treasury', ico: 'c_offer',    col: '#ff9ac0', max: 0,  tip: 'The kami send this realm’s next relic home (a castle stage). With none left here, they bless the castle instead', gift: false },
 };
@@ -25620,15 +25741,15 @@ for (const G of SHOP_GROUPS) G[2] = 'cu_g_' + G[0];
 // line of a row is open from the start; each next one shows as a "?" until the line before it has SHOP_CHAIN levels (a castle card that
 // offers a line opens it too). Tower Posts and the Shrine Offering stand apart and are always open. (SHOP_OPEN / SHOP_HAS no longer decide.)
 const SHOP_ROWS = { walls: ['walls', 'masons', 'fangs', 'gatearm', 'masonry', 'outer', 'spikes'], guns: ['loops', 'cannons', 'volley', 'keep', 'reload', 'missiles'],
-  towers: ['arsenal', 'lookout', 'quarter', 'drills', 'veteran', 'posts'], treasury: ['forge', 'chest', 'purse', 'offering'] };
-const SHOP_FREE = new Set(['posts', 'offering']), SHOP_CHAIN = 3, SHOP_PREV = {};
+  towers: ['arsenal', 'lookout', 'quarter', 'drills', 'veteran', 'posts'], treasury: ['forge', 'racks', 'chest', 'purse', 'offering'] };
+const SHOP_FREE = new Set(['posts', 'offering', 'racks']), SHOP_CHAIN = 3, SHOP_PREV = {};
 for (const g in SHOP_ROWS) { let p = null; for (const k of SHOP_ROWS[g]) { if (SHOP_FREE.has(k)) continue; SHOP_PREV[k] = p; p = k; } }
 // batch 45 (Noah: "most Castle upgrades should also be hidden until you either reach a certain level or have the opportunity to upgrade them
 // through the normal pathway (every three levels ...)"). A workshop line shows in the Castle Upgrades menu (and counts on the HUD) once
 // the castle has risen far enough (SHOP_OPEN = ascensions raised, one every 3 waves, kept for good), once the castle has the thing it
 // upgrades (SHOP_HAS: cannons, archers' turrets, outer walls, stakes, a keep weapon), or once the line was offered on an ascension card
 // (SAVE.castle.seen). A line with a level bought always shows. The basics show from the start.
-const SHOP_OPEN = { walls: 0, forge: 0, chest: 0, arsenal: 0, posts: 0, offering: 0, masons: 2, lookout: 3, loops: 4, fangs: 5, drills: 6, masonry: 7,
+const SHOP_OPEN = { walls: 0, forge: 0, chest: 0, arsenal: 0, posts: 0, offering: 0, racks: 0, masons: 2, lookout: 3, loops: 4, fangs: 5, drills: 6, masonry: 7,
   quarter: 8, cannons: 9, volley: 9, veteran: 10, outer: 11, spikes: 11, gatearm: 12, keep: 14, reload: 14, purse: 15, missiles: 18 };
 const SHOP_HAS = { cannons: C => C.asc('gun') > 0, volley: C => C.asc('gun') > 0 || C.asc('turret') > 0, loops: C => C.asc('turret') > 0,
   outer: C => C.work('walls') > 0, spikes: C => C.work('stakes') > 0, keep: C => C.keepTier() >= 1, reload: C => C.keepTier() >= 1 };
@@ -25663,6 +25784,7 @@ function shopLine(k, lv) {
     case 'drills': return `troops +${shopPct(100 * F.drillD(lv))} damage, +${shopPct(100 * F.drillH(lv))} health`;
     case 'masonry': return `segments +${shopPct(100 * F.masonHp(lv))} · rebuilds −${shopPct(100 * F.masonCut(lv))}`;
     case 'purse': return `start every battle with +${fmt(F.purse(lv))} gold`;
+    case 'racks': return `carry ${POUCH.max + 3 * Math.min(lv, 15)} throwables into every wave`;   // batch 53
     case 'fangs': return lv ? `${lv} iron fang${lv === 1 ? '' : 's'} on the walls` : 'no fangs yet';
     case 'posts': return `${lv} of ${D.cap} posts on every field`;
     case 'missiles': { if (!lv) return 'no engines yet'; const S = SKY_STAGES[SkyMissiles.stage(lv)], n = SkyMissiles.salvo(lv), w = { treb: 'boulder', mortar: 'bomb', missile: 'missile' }[S.kind];
@@ -27407,12 +27529,12 @@ const CASTLE_REACH = 9;
 // ===================================================================================================================================
 const CARD_RAR = {
   common: { name: 'Common', col: '#bdb5a4', w: 52 }, rare: { name: 'Rare', col: '#5cb6ff', w: 32 }, epic: { name: 'Epic', col: '#cc8cff', w: 12.5 },
-  legendary: { name: 'Legendary', col: '#ffc845', w: 3.5 }, founding: { name: 'Foundation', col: '#e6c58c', w: 0 },
+  legendary: { name: 'Legendary', col: '#ffc845', w: 1.6, fromW: 38 },   // batch 53 (Noah: "no legendaries until maybe late game of ... map one ... it should not happen very often"): w 3.5 -> 1.6, none on realm 1 before wave 38 founding: { name: 'Foundation', col: '#e6c58c', w: 0 },
   // batch 49 (Noah: "after map 6, you should start seeing options for Elite upgrades"): from the seventh realm on, a class of its own: rarer
   // than an epic, more often than a legendary, and only the strongest cards (BOON .elite)
   elite: { name: 'Elite', col: '#ff4a5a', w: 0, from: 6, w0: 7, wPer: 0.8 },
 };
-const RAR_LUCK = { epic: 3.2, legendary: 1.5, dice: 2.6 };   // what each deal without one adds to its weight; a Loaded Dice deal multiplies both
+const RAR_LUCK = { epic: 3.2, legendary: 0.55, dice: 2.6 };   // batch 53: legendary 1.5 -> 0.55 (a dry run still ends, just later)   // what each deal without one adds to its weight; a Loaded Dice deal multiplies both
 const BOON = {
   dragon:  { name: 'The Castle Dragon', max: 5, ico: 'x_dragon', col: '#ff8a3a', tag: 'A clockwork dragon burns the busiest road', tip: 'A clockwork dragon uncoils from the keep, sweeps down the busiest road and burns all in its way. It comes back sooner with every level.' },
   storm:   { name: 'Wrath of the Storm', max: 5, ico: 'x_storm', col: '#8fd0ff', tag: 'A storm strikes the whole field', tip: 'Every so often the sky opens and lightning falls on foes all over the field. More bolts, and more often, with every level.' },
@@ -27677,7 +27799,8 @@ const CastleCards = {
     add('epic', 0.8, 'harvest', once('Harvest Moon', 'Twice the gold for 3 waves', 'x_moon', '#ffe08a', 'Every foe is worth twice as much gold for the next three waves.', () => { Battle.harvest = Math.max(Battle.harvest || 0, Battle.wave) + 3; }));
     if (Towers.list.some(t => t.form)) add('epic', 0.8, 'smiths', once('Master Smiths', 'Every tower is reinforced, free', 'w_forge', '#ff9a5a', 'Every tower on the field is reinforced once, for nothing.', () => { for (const t of Towers.list) if (t.form && !t.broken) { t.setEnhance((t.enh || 0) + 1); t.computeStats(); Units.syncTower(t, true); t.ascendFx(0.6); t.checkGod(); } Sfx.play('enhance', { x: 0, z: 0 }); Battle.snapshotTowersOnly(); }));
     // legendary
-    for (const id of ['dragon', 'storm', 'phoenix']) if (C.boon(id) < BOON[id].max) add('legendary', id === 'phoenix' ? 0.8 : 1, 'boon:' + id, boon(id));
+    // batch 53 (Noah: "The dragon should not be unlockable until maybe map three or four if you're lucky"): from realm 3 seldom, from realm 4 as before
+    for (const id of ['dragon', 'storm', 'phoenix']) { const mi = Battle.mapIdx || 0, w = id === 'dragon' ? (mi >= 3 ? 1 : mi >= 2 ? 0.3 : 0) : id === 'phoenix' ? 0.8 : 1; if (w > 0 && C.boon(id) < BOON[id].max) add('legendary', w, 'boon:' + id, boon(id)); }
     { const ks = ['turret', 'fire', 'ward', 'gold', 'rod', 'iron'].filter(k => can(k)); if (ks.length >= 3) add('legendary', 0.8, 'crown', once('Crown of the Shogun', 'One more of everything', 'rs_crown', '#ffd24a', 'A turret, braziers, the ward, gold roofs, a thunder rod and an iron bastion: all of them rise at once.', () => C.ascRaise(Object.fromEntries(ks.map(k => [k, 1])), true))); }
     add('legendary', 0.6, 'hoard', (() => { const g = this.cartGold() * 5; return once('The Dragon’s Hoard', `+${fmt(g)} gold, now`, 'c_purse', '#ffd24a', 'A mountain of gold.', () => { Loot.addGold(g, 0, 0, true); Sfx.play('coin', { n: g }); }); })());
     // batch 49: the new cards (and Elite, from the seventh realm)
@@ -27694,7 +27817,8 @@ const CastleCards = {
   cartGold() { const S = Battle.stats || {}, w = Math.max(1, S.wavesCleared || Battle.wave || 1), avg = (S.gold || 0) / w; return niceNum(Math.max(120 + 30 * (Battle.wave || 1), avg * 2.2)); },
   luck() { return Castle.P.luck || {}; },
   // the odds of one card, as weights
-  odds(dice) { const L = this.luck(), mi = Battle.mapIdx || 0, m = mi * 0.15, k = dice ? RAR_LUCK.dice : 1, E = CARD_RAR.elite; return { common: dice ? 14 : CARD_RAR.common.w, rare: CARD_RAR.rare.w, epic: (CARD_RAR.epic.w + m + RAR_LUCK.epic * (L.epic || 0)) * k, legendary: (CARD_RAR.legendary.w + m * 0.4 + RAR_LUCK.legendary * (L.legendary || 0)) * k, elite: mi >= E.from || Battle.devElite ? (E.w0 + E.wPer * Math.max(0, mi - E.from)) * (dice ? 1.6 : 1) : 0 }; },   // batch 49: + elite
+  legOpen() { return (Battle.mapIdx || 0) > 0 || (Battle.wave || 0) >= CARD_RAR.legendary.fromW || !!Battle.devElite; },   // batch 53
+  odds(dice) { const L = this.luck(), mi = Battle.mapIdx || 0, m = mi * 0.15, k = dice ? RAR_LUCK.dice : 1, E = CARD_RAR.elite; return { common: dice ? 14 : CARD_RAR.common.w, rare: CARD_RAR.rare.w, epic: (CARD_RAR.epic.w + m + RAR_LUCK.epic * (L.epic || 0)) * k, legendary: this.legOpen() ? (CARD_RAR.legendary.w + m * 0.25 + RAR_LUCK.legendary * (L.legendary || 0)) * k : 0, elite: mi >= E.from || Battle.devElite ? (E.w0 + E.wPer * Math.max(0, mi - E.from)) * (dice ? 1.6 : 1) : 0 }; },   // batch 49: + elite
   // the chance that at least one of n cards is legendary
   chance(n, dice) { const o = this.odds(dice), t = o.common + o.rare + o.epic + o.legendary + o.elite; return 1 - Math.pow(1 - o.legendary / t, n); },
   draw(list, key) { let t = 0; for (const c of list) t += c[key]; let r = Math.random() * t; for (const c of list) { r -= c[key]; if (r <= 0) return c; } return list[list.length - 1]; },
@@ -27715,7 +27839,7 @@ const CastleCards = {
       if (list.length) got.push(this.draw(list, 'w'));
     }
     const L = Castle.P.luck = Object.assign({}, Castle.P.luck);
-    for (const k of ['epic', 'legendary']) L[k] = got.some(c => c.rar === k) ? 0 : (L[k] || 0) + 1;
+    for (const k of ['epic', 'legendary']) L[k] = got.some(c => c.rar === k) || (k === 'legendary' && !this.legOpen()) ? 0 : (L[k] || 0) + 1;   // batch 53: no pity before legendaries can come
     if (dice) L.dice = 0;
     this.last = new Set(got.filter(c => c.rar !== 'founding').map(c => c.fam));
     return got.sort(() => Math.random() - 0.5);
@@ -27726,8 +27850,8 @@ const CastleCards = {
     const show = cards => {
       C.shopSeen(cards.filter(c => c.shop).map(c => c.shop));
       const ch = Math.round(100 * this.chance(n, false)), cost = this.rerollCost(rolls);
-      Choice.show('The castle ascends', (dice ? 'Loaded dice · choose one' : `Choose one · legendary chance next time ${ch}%`) + (this.odds(false).elite > 0 ? ' · Elite cards in the deck' : '') /* batch 49 */, cards.map(c => ({ id: c.id, icon: c.icon, col: CARD_RAR[c.rar].col, art: c.col, name: c.name, tag: c.tag, desc: c.desc, rar: c.rar })), id => {
-        const c = cards.find(q => q.id === id); if (!c) return; c.take(false); if (!C.simP) persist();
+      Choice.show(`The castle ascends · Rank ${toRoman(Math.max(1, Math.round((Battle.wave || 3) / ASC_EVERY)))}`, (dice ? 'Loaded dice · choose one' : `Choose one${ch > 0 ? ` · legendary chance next time ${ch}%` : ''}`) + (this.odds(false).elite > 0 ? ' · Elite cards in the deck' : '') /* batch 49 */, cards.map(c => ({ id: c.id, icon: c.icon, col: CARD_RAR[c.rar].col, art: c.col, name: c.name, tag: c.tag, desc: c.desc, rar: c.rar })), id => {
+        const c = cards.find(q => q.id === id); if (!c) return; const s0 = C.statSnap(); C._rar = c.rar; c.take(false); C._rar = null; if (!C.simP) persist(); C.statShow(s0, c);   // batch 53: what it changed, in numbers
       }, 'must', null, { label: `Deal again · ${fmt(cost)} gold`, dis: Loot.gold < cost, go: () => { if (!Loot.spend(cost)) { Sfx.play('deny'); return; } rolls++; Sfx.play('coin', { n: cost }); show(this.deal(n, dice)); } });
       if (Choice.el) { Choice.el.classList.add('focus', 'asc'); Cam.showTower({ x: 0, z: 0, y: C.y, form: true, model: C.group }); }
     };
@@ -28350,14 +28474,50 @@ const Castle = {
     return true;
   },
   // the castle's own little show when a card is taken
+  // batch 53 (Noah: "It should feel important every single time ... You should be excited to see it! And you should notice its effects"):
+  // the old rings were never drawn (FX.ring is culled). Now: flares climb from the wall and burst over the keep (more for rarer cards),
+  // real light on the castle, a heavier shake, a breath of slow motion, the TITAN fanfare on a legendary, and statShow lists what changed
   ascShow(title, tip, col, lv) {
-    const R0 = 8.4 * this._S, y = this.y + (this.wallH || 3);
-    for (let i = 0; i < 4; i++) FX.after(i * 0.14, () => FX.ring(0, y + i * 1.5, 0, R0 + 1 + i * 2.5, lin(col).map(v => v * 3), 0.7, 1.4));
-    FX.glow(0, y + 4, 0, 22, lin(col).map(v => v * 2.5), 0.6);
-    Cam.shake(0.35);
-    if (typeof Sfx !== 'undefined') Sfx.play('ascend', { level: lv });
+    const R0 = 8.4 * this._S, y = this.y + (this.wallH || 3), rar = this._rar || 'rare', big = rar === 'legendary' || rar === 'elite', N = big ? 9 : rar === 'epic' ? 7 : 5;
+    const c3 = lin(col).map(v => v * 4), gold = [5, 3.6, 1.2];
+    for (let i = 0; i < N; i++) {
+      const a = i / N * TAU + Math.random() * 0.4, x0 = Math.cos(a) * R0 * 0.9, z0 = Math.sin(a) * R0 * 0.9, d = 0.12 * i, hgt = 14 + Math.random() * 8 + (big ? 6 : 0);
+      FX.after(d, () => { for (let j = 0; j < 6; j++) FX.add.add(x0, y + 1, z0, -x0 * 0.12 + (Math.random() - 0.5) * 1.2, hgt * 1.1 + j * 0.6, -z0 * 0.12 + (Math.random() - 0.5) * 1.2, 0.75, 0.42, 0.1, j % 2 ? gold : c3, 1, null, 9, 0.5); });
+      FX.after(d + 0.72, () => { const bx = x0 * 0.4, by = y + hgt * 0.9, bz = z0 * 0.4; FX.sparks(bx, by, bz, big ? 40 : 26, big ? 12 : 9, i % 2 ? gold : c3, 1.1, 0.16, -0.25); FX.light(bx, by, bz, 26, i % 2 ? gold : c3, 0.35, 1); if (i % 3 === 0 && typeof Sfx !== 'undefined') Sfx.play('boom', { x: bx, z: bz, size: 2 }); });
+    }
+    FX.light(0, y + 6, 0, 40, c3, 0.6, 1.4);
+    FX.sparks(0, y + 2, 0, 50, 7, gold, 0.9, 0.12, 0.6);
+    Cam.shake(big ? 0.8 : 0.55);
+    if (Battle.active && !Battle.attract && Game.slowMo) Game.slowMo(big ? 0.9 : 0.5, big ? 0.35 : 0.5);
+    if (typeof Sfx !== 'undefined') { Sfx.play('ascend', { level: lv }); if (big) setTimeoutGame(0.25, () => Sfx.play('godMode', {})); }
     if (Hud.built) Hud.banner(escapeHtml(title), 'The castle ascends', escapeHtml(tip), 'asc');
     Hud.panelKey = '';
+  },
+  // batch 53: the castle in numbers, before and after a card (statShow lists what changed, so even a small card is felt)
+  statSnap() {
+    const o = { hp: Battle.active ? Battle.gateMax : this.maxHp(), gold: Loot.gold, guns: this.asc('gun') * 2, sec: this.sec && this.sec.length ? this.secMax() : 0, enh: 0, boons: 0 };
+    for (const k in CBUFF) o['m_' + k] = this.mul(k);
+    for (const t of Towers.list) o.enh += t.enh || 0;
+    for (const k in (this.P.boon || {})) o.boons += this.P.boon[k] || 0;
+    return o;
+  },
+  statShow(s0, c) {
+    if (!Hud.built || !s0) return;
+    const s1 = this.statSnap(), L = [], pct = (a, b) => `+${Math.max(1, Math.round((b / Math.max(1e-6, a) - 1) * 100))}%`;
+    if (s1.hp > s0.hp + 0.5) L.push(['w_gate', '#ff9a7a', `Castle health <b>${fmt(Math.round(s0.hp))}</b> → <b>${fmt(Math.round(s1.hp))}</b>`]);
+    if (s1.sec > s0.sec + 0.5) L.push(['w_walls', '#d9c08a', `Outer walls <b>${fmt(Math.round(s0.sec))}</b> → <b>${fmt(Math.round(s1.sec))}</b>`]);
+    if (s1.guns > s0.guns) L.push(['w_cannon', '#ffb35a', `Wall cannons <b>${s0.guns}</b> → <b>${s1.guns}</b>`]);
+    for (const k in CBUFF) if (k !== 'hp' && s1['m_' + k] > s0['m_' + k] + 1e-4) L.push([CBUFF[k].ico, CBUFF[k].col, `${CBUFF[k].name} <b>${pct(s0['m_' + k], s1['m_' + k])}</b>`]);
+    if (s1.gold > s0.gold + 0.5) L.push(['w_treasury', '#ffd24a', `<b>+${fmt(Math.round(s1.gold - s0.gold))}</b> gold`]);
+    if (s1.enh > s0.enh) L.push(['m_up', '#ff9a5a', `<b>${s1.enh - s0.enh}</b> tower upgrade${s1.enh - s0.enh > 1 ? 's' : ''}, free`]);
+    if (!L.length && c && c.tag) L.push([c.icon || 'm_up', c.col || '#ffd27a', escapeHtml(c.tag)]);
+    if (!L.length) return;
+    const rc = c && CARD_RAR[c.rar] ? CARD_RAR[c.rar].col : '#ffd27a';
+    const el = h('div', 'ascfx', `<div class="ah" style="color:${rc}">${c && c.name ? escapeHtml(c.name) : 'The castle grows'}</div>${L.slice(0, 4).map(([i, cl, t]) => `<div class="al">${uiIco(i, cl)}<span>${t}</span></div>`).join('')}`);
+    el.style.setProperty('--rc', rc);
+    if (this._fxEl && this._fxEl.parentNode) this._fxEl.remove();
+    this._fxEl = el; (Hud.root || document.body).appendChild(el);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 5200);
   },
   takeBoon(id, quiet) {
     const D = BOON[id], P = this.P; if (!D || this.boon(id) >= D.max) return false;
@@ -29096,6 +29256,7 @@ const Castle = {
     if (D.track === 'blade' && typeof Captain !== 'undefined' && Captain.g) Captain.refreshStats();
     if ((D.track === 'towers' || k === 'lookout' || k === 'drills') && typeof Towers !== 'undefined') for (const t of Towers.list) if (t.form) { t.computeStats(); if (k === 'drills' && t.branch === 'A' && typeof Units !== 'undefined') Units.syncTower(t, true); }
     if (k === 'masonry' && typeof Walls !== 'undefined') Walls.refit();   // batch 37b
+    if (k === 'racks' && typeof Arms !== 'undefined') Arms.pouch += 3;   // batch 53: the new rack is filled at once
     if (!this.simP) persist();
     if (!Battle.attract) this.syncBanners(Battle.active);
     // a little show on the castle: sparks on the wall and a ring of light
@@ -32674,7 +32835,7 @@ const Possess = {
     Hud.setField(true);
     if (t.branch === 'A' && !this.remote && PA.on(Captain)) { const A = PA.A; Hud.keys('cmd', `<span><span class="key">Space</span> jump</span><span><span class="key">LMB</span> ${escapeHtml(A.name)}</span><span><span class="key">RMB</span> aim</span><span><span class="key">V</span> charge</span><span><span class="key">X</span> overdrive</span><span><span class="key">Q</span> step out</span>`, 10); }   // batch 34
     else if (t.branch === 'A' && !this.remote) Hud.keys('cmd', `<span><span class="key">Space</span> jump</span><span><span class="key">LMB</span> ${Captain.pilot ? Captain.pilot.st.name : 'cut'}</span><span><span class="key">Hold LMB</span> steam whirl</span><span><span class="key">V</span> charge</span><span><span class="key">R</span> iron stomp</span><span><span class="key">RMB</span> rally</span><span><span class="key">X</span> overdrive</span><span><span class="key">Q</span> step out</span>`, 10);
-    else Hud.keys('tower', '<span><span class="key">LMB</span> fire</span><span><span class="key">RMB</span> aim</span><span><span class="key">Space</span> overdrive</span><span><span class="key">F</span> next tower</span><span><span class="key">U</span> upgrades</span><span><span class="key">G</span> reinforce</span><span><span class="key">H</span> leap to castle</span><span><span class="key">Q</span> hop down</span>', 8);
+    else Hud.keys('tower', '<span><span class="key">LMB</span> fire</span><span><span class="key">RMB</span> aim</span><span><span class="key">Space</span> overdrive</span><span><span class="key">F</span> next tower</span><span><span class="key">U</span> upgrades</span><span><span class="key">G</span> upgrade</span><span><span class="key">H</span> leap to castle</span><span><span class="key">Q</span> hop down</span>', 8);
   },
   destroyHud() { if (this.hud) { Picker.close(); this.hud.remove(); this.hud = null; } if (!Captain.ctl || Captain.cmd) Hud.setField(false); this.hideClickCap(); },
   fireVerb(t) {
@@ -32742,7 +32903,7 @@ const Possess = {
       for (let i = 0; i < 10; i++) if (Input.hit('Digit' + ((i + 1) % 10))) { const pl = World.plots[i]; if (pl && pl.tower && pl.tower !== t && pl.tower.form) { this.hopTo(pl.tower); return; } }
       if (Input.hit('KeyF') || (Input.hit('KeyE') && !(t.branch === 'A' && !this.remote))) { const tt = this.aimTower; if (tt) { this.hopTo(tt); return; } if (this.aimCastle && this.hopCastle()) return; Sfx.play('deny'); }   // batch 48: on foot with the squad E throws
       if (Input.hit('KeyH')) { if (this.hopCastle()) return; Sfx.play('deny'); }
-      if (Input.hit('KeyG')) { if (!t.enhance()) { Sfx.play('deny'); Hud.toast(`Reinforce costs ${fmt(t.enhanceCost())} gold`); } }
+      if (Input.hit('KeyG')) { if (!t.enhance()) { Sfx.play('deny'); Hud.toast(`Upgrade costs ${fmt(t.enhanceCost())} gold`); } }
       // batch 48 (Noah: R "can glitch out the game" in towers, "disable this in everything except the captain"): R does nothing in a tower
       // batch 39 (Noah: "when controlling an automaton I should be able to jump"): in the automaton Space jumps; X overcharges it
       if (Input.hit(t.branch === 'A' && !this.remote ? 'KeyX' : 'Space') && !this.remote && this.res >= 100 && this.odT <= 0) this.overdrive();
@@ -33298,7 +33459,7 @@ const Possess = {
     const uk = (canUp ? 'r' : 'n') + (afford ? 'g' : 'x') + ec + '|' + (t.branch === 'A' && !this.remote ? 'A' : '');
     if (up._k !== uk) {
       up._k = uk;
-      up.innerHTML = t.branch === 'A' && !this.remote ? '' : `<span class="upk${canUp ? ' ready' : ''}">${canUp ? '▲ Upgrade ready' : '▲ Upgrades'} <span class="key">U</span></span><span class="upk${afford ? '' : ' no'}">${uiIco('m_up')} Reinforce <b class="cost">${fmt(ec)}</b> <span class="key">G</span></span>`;
+      up.innerHTML = t.branch === 'A' && !this.remote ? '' : `<span class="upk${canUp ? ' ready' : ''}">${canUp ? '▲ Evolve ready' : '▲ Evolve'} <span class="key">U</span></span><span class="upk${afford ? '' : ' no'}">${uiIco('m_up')} Upgrade <b class="cost">${fmt(ec)}</b> <span class="key">G</span></span>`;
       up.classList.toggle('on', canUp); up.classList.toggle('show', !(t.branch === 'A' && !this.remote));
     }
     // what F would do with the tower under the reticle: leap (close), link (an engineer's), or run
@@ -33825,7 +33986,7 @@ const GUIDE_TIPS = [
     done: G => G.flags.hop },
   { id: 'gold', ico: 'rs_coin', title: 'Spend your gold', modes: ['foot', 'map', 'tower'],
     when: () => Battle.wave >= 1 && gTowers().some(t => Loot.gold >= t.enhanceCost()),
-    text: m => m === 'map' ? `Click a tower, then press ${gK('G')} to reinforce it` : m === 'tower' ? `Press ${gK('G')} to reinforce this tower` : `Stand at a tower and press ${gK('G')} to reinforce it`,
+    text: m => m === 'map' ? `Click a tower, then press ${gK('G')} to upgrade it` : m === 'tower' ? `Press ${gK('G')} to upgrade this tower` : `Stand at a tower and press ${gK('G')} to upgrade it`,
     sub: () => 'More damage and range every time. Gold comes from broken foes.',
     target: () => { if (Possess.active) return null; const h = gHere(); return gTP(gNear(gTowers().filter(t => Loot.gold >= t.enhanceCost()), h.x, h.z)); },
     ui: m => m === 'map' && Hud.sel && Hud.sel.form ? gUI('[data-a="enh"]') : null,
@@ -34043,11 +34204,17 @@ const LESSONS = [
     keys: () => `${gK('Enter')} or click the drum at the top`,
     ui: () => { const el = document.querySelector('.hud-ready'); return el && !el.classList.contains('hidden') ? el : null; },
     done: () => Battle.wave >= 1 },
-  { id: 'sword', ico: 'odachi', title: 'Break rams with your sword', why: 'Every ram you break pays the villagers to build.',
+  { id: 'sword', ico: 'odachi', title: 'Break rams with your staff', why: 'Every ram you break pays the villagers to build.',
     keys: () => `${gK('W')}${gK('A')}${gK('S')}${gK('D')} move · ${gK('LMB')} swing · ${gK('Shift')} sprint · ${gK('V')} dodge`,
     prog: () => { const n = UNLOCK_KILLS[0]; return [Math.min(n, Battle.stats.earn || 0), n]; },
     target: () => { const e = gNearFoe(); return e && { x: e.x, y: e.y + (e.def.center || 0.6) * (e.scale || 1) * 2 + 1.2, z: e.z, foe: true }; },
     done: () => Battle.rights > 0 || gTowers().length > 0 },
+  // batch 53 (Noah: "The tutorial should include throwing your throwables")
+  { id: 'throw', ico: 'a_shuriken', title: 'Throw your shuriken', why: 'You get a handful each wave. Spend them when a crowd gets close: they come back at the next wave.',
+    keys: () => `${gK('R')} throw · the stars find the foes near you`,
+    prog: L => [Math.min(2, L.flags.thrown || 0), 2],
+    target: () => { const e = gNearFoe(); return e && { x: e.x, y: e.y + (e.def.center || 0.6) * (e.scale || 1) * 2 + 1.2, z: e.z, foe: true }; },
+    done: L => (L.flags.thrown || 0) >= 2 || Battle.wave >= 4 },
   { id: 'build', ico: 'yagura', title: 'Build your first tower', why: 'A tower keeps fighting while you are busy somewhere else.',
     keys: () => Guide.mode() === 'map' ? 'Click a glowing <b>+</b> plot' : `Walk to a glowing <b>+</b> plot and press ${gK('F')}`,
     sub: () => `<span class="gp">${uiIco('heisha', '#ff9a6a')}Soldiers</span><span class="gp">${uiIco('onmyo', '#c9a2ff')}Magic</span><span class="gp">${uiIco('yagura', '#9fd8ff')}Guns</span>`,
@@ -34061,8 +34228,8 @@ const LESSONS = [
     keys: () => Captain.cmd ? `${gK('LMB')} strike · ${gK('RMB')} rally the squad · ${gK('Q')} step out` : `${gK('Mouse')} look · ${gK('LMB')} fire · ${gK('RMB')} aim · ${gK('Q')} jump down`,
     prog: L => [Math.min(3, Math.floor(L.fireT)), 3],
     done: L => L.fireT >= 3 },
-  { id: 'gold', ico: 'rs_coin', title: 'Reinforce a tower', why: 'Gold from broken rams makes every tower stronger.',
-    keys: () => { const m = Guide.mode(); return m === 'map' ? `Click a tower, then press ${gK('G')}` : m === 'tower' ? `Press ${gK('G')} to reinforce this tower` : `Stand at a tower and press ${gK('G')}`; },
+  { id: 'gold', ico: 'rs_coin', title: 'Upgrade a tower', why: 'Gold from broken rams makes every tower stronger.',
+    keys: () => { const m = Guide.mode(); return m === 'map' ? `Click a tower, then press ${gK('G')}` : m === 'tower' ? `Press ${gK('G')} to upgrade this tower` : `Stand at a tower and press ${gK('G')}`; },
     sub: () => { const t = gTowers()[0]; return t && Loot.gold < t.enhanceCost() ? `Break more rams: <b>${niceNum(t.enhanceCost())}</b> gold needed` : ''; },
     target: () => { if (Possess.active) return null; const h = gHere(); return gTP(gNear(gTowers(), h.x, h.z)); },
     done: L => L.flags.enhance || Battle.wave >= 5 },
@@ -34139,7 +34306,7 @@ const Hud = {
     this.goldEl = h('div', 'st st-gold', '<span class="ic">Gold</span><b class="gv">0</b><span class="gp"></span>');
     this.vilEl = h('div', 'st st-vil', '<span class="ic">Villagers</span><span class="vn"></span>');
     this.goldEl.title = 'Gold: spend it to reinforce and repair towers and on castle upgrades'; this.vilEl.title = 'Villagers free / total. They walk out to staff your towers as engineers by themselves.'; this.waveEl.title = 'Wave';
-    top.append(this.gateEl, this.waveEl, this.goldEl, this.vilEl);
+    top.append(this.gateEl, this.waveEl, this.goldEl, this.vilEl); this.vilEl.style.display = 'none';   // batch 53: no villager counter
     // the war drum: calls the next wave (it starts by itself when the ring runs out)
     this.readyEl = h('button', 'hud-ready pe hidden', `<svg viewBox="0 0 60 60"><circle class="rt" cx="30" cy="30" r="26"/><circle class="rr" cx="30" cy="30" r="26"/><circle class="rb" cx="30" cy="30" r="26"/></svg><span class="rk">▶</span><span class="rl"></span><span class="key">Enter</span>`);
     this.readyEl.onclick = () => { if (Battle.callWave()) Sfx.play('ui'); };
@@ -34363,7 +34530,7 @@ const Hud = {
       const anyTower = Towers.list.some(t => t.form);
       const up = Towers.list.find(t => t.form && t.canUpgrade());
       if (C.carrying) g = 'Carry the relic back into the castle to grow it';
-      else if (!anyTower && !World.plots.some(pl => pl.open)) { const nk = B.nextUnlockKills(); g = `Fight with your sword! Break <b>${Math.max(0, nk - (B.stats.earn || 0))}</b> more foes to earn your first tower`; }
+      else if (!anyTower && !World.plots.some(pl => pl.open)) { const nk = B.nextUnlockKills(); g = `Fight on foot! Break <b>${Math.max(0, nk - (B.stats.earn || 0))}</b> more foes to earn your first tower`; }
       else if (!anyTower) g = field ? 'Tower earned! Pick any glowing <b>+</b> plot: walk to it and press <span class="key">F</span>' : 'Tower earned! Click any glowing <b>+</b> plot to build it';
       else if (up && !T.upgrade) g = field ? 'A tower is ready to upgrade: walk to the <b class="up">▲</b> tower and press <span class="key">U</span>' : 'A tower is ready to upgrade: click the glowing <b class="up">▲</b> tower';
       else if (Loot.relics.length && !T.relic) g = 'A boss dropped a relic <b>◆</b>: walk over it, then carry it home';
@@ -34600,7 +34767,7 @@ const Hud = {
     const enhWhat = t.st.kind === 'units' ? 'more soldiers and war banners' : t.st.kind === 'traps' || t.st.kind === 'aura' ? 'war banners and braziers' : t.branch === 'B' ? 'spirit gems and crystals' : 'another barrel';
     const tile = (a, ic, label, tip, cls = '', badge = '', key = '') => `<button class="tt ${cls}" data-a="${a}" title="${escapeHtml(tip)}">${uiIco(ic)}<b>${label}</b>${badge ? `<em>${badge}</em>` : ''}${key ? `<span class="key">${key}</span>` : ''}</button>`;
     html += `<div class="ttiles">`;
-    html += tile('enh', 'm_up', `<span class="cost">${ec}</span>`, `Reinforce: +8% damage, 10% faster. Adds ${enhWhat}. Counts toward TITAN form.`, Loot.gold >= ec ? 'go' : 'dis', '', 'G');
+    html += tile('enh', 'm_up', `<span class="cost">${ec}</span>`, `Upgrade: +8% damage, 10% faster. Adds ${enhWhat}. Counts toward TITAN form.`, Loot.gold >= ec ? 'go' : 'dis', '', 'G');
     const df = t.dur / Math.max(1, t.durMax);
     if (df < 0.999) { const rc = t.repairCost(); html += tile('rep', 't_wrench', `<span class="cost">${rc}</span>`, `${t.broken ? 'Broken! ' : ''}Repair to full (${Math.round(df * 100)}% now). ${t.engineer ? 'Your engineer is mending it.' : 'Towers also mend slowly between waves.'}`, (Loot.gold >= rc ? '' : 'dis') + (t.broken ? ' red' : ''), Math.round(df * 100) + '%', 'R'); }
     const C = Captain, d = hyp(C.x - t.x, C.z - t.z);
@@ -34614,7 +34781,7 @@ const Hud = {
     html += tile('possess', t.branch === 'A' ? 't_squad' : 'm_eye', t.branch === 'A' ? 'Lead' : 'Take', tip, 'spirit', '', 'Q');
     const idle = Villagers.idle().length;
     // batch 38: villagers staff towers by themselves; this tile only keeps one away from this tower, or calls one back
-    if (t.engineer) html += tile('uneng', 't_eng', '✓', `Engineer ${t.engineer.state === 'eng' ? 'at work' : 'on the way'}: repairs, +12% speed, +8% range, gathers gold, warns of big threats. Click to keep this tower without one (he goes to another).`, 'on');
+    if (t.engineer) html += tile('uneng', 't_eng', '✓', `Tower crew at work: repairs, +12% speed, +8% range, gathers gold, warns of big threats. Click to keep this tower without one (he goes to another).`, 'on');
     else if (t.noEng) html += tile('eng', 't_eng', '✕', 'No engineer here (you sent him away). Click to let one come back.', '', '', '');
     else html += tile('eng', 't_eng', '…', idle ? 'An engineer is coming' : 'Every villager is busy at another tower. More come as the castle grows.', 'dis', '', '');
     if (t.st.kind === 'units') html += tile('rally', 'm_wave', this.rallyMode ? '…' : 'Move', this.rallyMode ? 'Click the ground where the squad should stand' : 'Move the squad: then click the ground', this.rallyMode ? 'on' : '');
@@ -35231,6 +35398,24 @@ const ICO = (() => {
     a_fuuma: `<path ${F} d="M0 -46L14 -14L46 0L14 14L0 46L-14 14L-46 0L-14 -14Z"/><circle r="12" fill="#0b0807"/><circle r="5" fill="currentColor"/>`,
     a_plus: `<path ${F} d="M-10 -40H10V-10H40V10H10V40H-10V10H-40V-10H-10Z"/>`,
     a_armorup: `<path ${F} d="M-30 -30Q0 -42 30 -30L34 10Q24 36 0 42Q-24 36 -34 10Z" opacity=".85"/><path fill="#0b0807" d="M-5 -22H5V-6H21V4H5V20H-5V4H-21V-6H-5Z"/>`,
+    // batch 53 (Noah: "each evolution ... their own unique icon"): one picture per form, every line
+    a_windedge: `<g transform="rotate(40)"><path ${F} d="M-2.6 24L-3.2 -40Q0 -49 3.6 -40L2.6 24Z"/><path ${F} d="M-13 27Q-17 22 -12 19Q-9 15 -4 18Q0 12 6 16Q12 13 14 19Q18 23 13 28Q9 32 3 30Q-3 33 -8 30Q-14 32 -13 27Z"/><path ${S} d="M0 30V45"/></g><path ${S3} d="M-46 -8Q-30 -16 -16 -9M-42 8Q-28 1 -17 7M18 34Q30 27 46 33" opacity=".65"/>`,
+    a_gale: `<g transform="rotate(36)"><path ${F} d="M-7.5 22L-8.5 -34Q0 -50 9.5 -36L7.5 22Z"/><path stroke="#0b0807" stroke-width="2.6" d="M-2 16V-32"/><path ${F} d="M-19 21Q0 31 19 21L15 29Q0 37 -15 29Z"/><path ${S} d="M0 31V46"/></g><path ${S3} d="M-42 -28Q-22 -44 -15 -28Q-11 -18 -23 -18Q-31 -20 -27 -28M28 30Q40 22 46 32" opacity=".7"/>`,
+    a_cleaver: `<g transform="rotate(28)"><path ${F} d="M-7 22V-40L16 -35L18 22Z"/><path stroke="#0b0807" stroke-width="2.4" fill="none" d="M10 -28L3 -12H10L2 6"/><path ${S} d="M-12 25H22M4 25V45"/></g>` + bolt(-32, -14, 0.42),
+    a_splitters: `<g transform="scale(1.08)">${blade(-30, -5)}${blade(30, 5)}</g><path ${S3} d="M0 -48V-39M-15 -45L-10 -37M15 -45L10 -37M-27 -36L-20 -31M27 -36L20 -31" opacity=".85"/>`,
+    a_club: `<path ${S} d="M-40 40L8 -8"/><path ${F} d="M0 -28Q-4 -44 14 -44Q32 -46 39 -31Q44 -16 30 -5Q20 3 8 -3Q-6 -12 0 -28Z"/><path ${KS} d="M-1 -12L10 -24M5 -5L17 -18"/>`,
+    a_stonemaul: `<path ${S} d="M-40 40L6 -6"/><g transform="rotate(45 14 -14)"><rect x="-10" y="-26" width="48" height="24" rx="2" ${F}/><path ${KS} d="M10 -26V-2M18 -26V-2"/><path ${HS} d="M-6 -22H8M22 -22H34"/></g>`,
+    a_mallet: `<path ${S} d="M-42 42L6 -6"/><g transform="rotate(45 14 -14)"><rect x="-8" y="-29" width="44" height="30" rx="12" ${F}/><rect x="0" y="-29" width="4" height="30" fill="#0b0807"/><rect x="24" y="-29" width="4" height="30" fill="#0b0807"/><path ${HS} d="M-2 -24V-4M32 -24V-4"/></g>`,
+    a_warmaul: `<path ${S} d="M-42 42L6 -6"/><g transform="rotate(45 14 -14)"><rect x="-4" y="-25" width="36" height="22" rx="3" ${F}/><path ${F} d="M0 -25L4 -36L8 -25ZM12 -25L16 -37L20 -25ZM24 -25L28 -36L32 -25ZM0 -3L4 8L8 -3ZM12 -3L16 9L20 -3ZM24 -3L28 8L32 -3ZM32 -18L43 -14L32 -10Z"/><path ${KS} d="M14 -22V-6"/></g>`,
+    a_warhammer: `<path ${S} d="M-42 42L6 -6"/><g transform="rotate(45 14 -14)"><path ${F} d="M-14 -30H6V2H-14ZM6 -20H26V-8H6ZM26 -24L46 -14L26 -4Z"/><circle cx="12" cy="-14" r="7" fill="#0b0807"/><circle cx="12" cy="-14" r="3.2" ${F}/><path ${HS} d="M-10 -26V-2"/></g>`,
+    a_beardaxe: `<path ${S} d="M-40 40L22 -22"/><path ${F} d="M8 -28L22 -36Q40 -22 32 4Q27 17 14 22Q21 8 16 -3L5 -15Z"/>`,
+    a_masakari: `<path ${S} d="M-42 42L16 -16"/><path ${F} d="M2 -18L12 -30Q6 -50 32 -48Q50 -40 48 -14Q46 8 30 10Q26 -4 14 -6Z"/><path ${KS} d="M18 -36Q36 -38 38 -16" opacity=".55"/>`,
+    a_twinhatchet: `<path ${S} d="M-30 32L12 -10M30 32L-12 -10"/><path ${F} d="M5 -14L15 -25Q31 -26 31 -9Q23 -3 13 -1Z"/><path ${F} d="M-5 -14L-15 -25Q-31 -26 -31 -9Q-23 -3 -13 -1Z"/>`,
+    a_twinwar: `<path ${S} d="M-40 40L28 -28M40 40L-28 -28"/><g transform="translate(25 -25) rotate(45)"><path ${F} d="M-3 -8Q-22 -22 -21 8Q-11 1 -3 4ZM3 -8Q22 -22 21 8Q11 1 3 4Z"/><path ${F} d="M-2.5 -9L0 -19L2.5 -9Z"/></g><g transform="translate(-25 -25) rotate(-45)"><path ${F} d="M-3 -8Q-22 -22 -21 8Q-11 1 -3 4ZM3 -8Q22 -22 21 8Q11 1 3 4Z"/><path ${F} d="M-2.5 -9L0 -19L2.5 -9Z"/></g>`,
+    a_hankyu: `<path ${S} d="M-4 -44Q-14 -46 -12 -37Q20 0 -12 37Q-14 46 -4 44"/><path stroke="currentColor" stroke-width="2.4" fill="none" d="M-11 -37L-34 0L-11 37"/><path ${S} d="M-34 0H34"/><path ${F} d="M44 0L31 -7V7Z"/><path ${S3} d="M-34 0l-7 -7M-34 0l-7 7M-27 0l-7 -7M-27 0l-7 7"/>`,
+    a_matchlock: `<path ${F} d="M-47 9L-23 0H42V6H-16L-28 21H-45Z"/><path stroke="currentColor" stroke-width="2" d="M-14 10H34" opacity=".6"/><path ${S3} d="M-10 3Q-6 -8 -13 -13"/><circle cx="-14" cy="-15" r="3.6" fill="#ffb060"/><path ${S3} d="M-15 -21Q-9 -28 -15 -34Q-21 -40 -13 -46" opacity=".5"/><circle cx="44" cy="3" r="3" fill="currentColor" opacity=".6"/>`,
+    a_rotary: `<rect x="-42" y="-13" width="34" height="28" rx="6" ${F}/><path ${F} d="M-8 -10H40V-5H-8ZM-8 -1H40V4H-8ZM-8 8H40V13H-8Z"/><rect x="10" y="-14" width="5" height="30" rx="2" ${F}/><rect x="33" y="-14" width="5" height="30" rx="2" ${F}/><path ${S} d="M-36 -13Q-26 -30 -14 -13"/><circle cx="-25" cy="1" r="7.5" fill="#0b0807"/><circle cx="-25" cy="1" r="3" ${F}/><path ${S3} d="M-34 15L-38 30" opacity=".8"/>`,
+    a_twinmini: `<g transform="translate(-6 -16) scale(.62)"><rect x="-42" y="-13" width="34" height="28" rx="6" ${F}/><path ${F} d="M-8 -10H44V-5H-8ZM-8 -1H44V4H-8ZM-8 8H44V13H-8Z"/><rect x="12" y="-14" width="5" height="30" rx="2" ${F}/><circle cx="-25" cy="1" r="7.5" fill="#0b0807"/></g><g transform="translate(8 18) scale(.62)"><rect x="-42" y="-13" width="34" height="28" rx="6" ${F}/><path ${F} d="M-8 -10H44V-5H-8ZM-8 -1H44V4H-8ZM-8 8H44V13H-8Z"/><rect x="12" y="-14" width="5" height="30" rx="2" ${F}/><circle cx="-25" cy="1" r="7.5" fill="#0b0807"/></g><path ${S3} d="M-38 -6Q-48 10 -36 22M-24 -8Q-40 6 -20 26" opacity=".55"/>`,
     a_maul: `<path ${S} d="M-40 40L14 -14"/><path ${F} d="M2 -40L40 -2L26 12L-12 -26Z"/><path ${S} d="M-34 30L-26 38M-28 24L-20 32" opacity=".6"/>`,   // batch 42
     a_axe: `<path ${S} d="M-40 40L22 -22"/><path ${F} d="M10 -34Q34 -40 42 -16Q30 -10 22 2L8 -12Q14 -22 10 -34Z"/>`,   // batch 42
     a_twinaxe: `<path ${S} d="M-38 38L18 -18M38 38L-18 -18"/><path ${F} d="M8 -30Q28 -36 34 -14L18 -4L6 -16Z"/><path ${F} d="M-8 -30Q-28 -36 -34 -14L-18 -4L-6 -16Z"/>`,   // batch 42
@@ -35281,6 +35466,7 @@ const ICO = (() => {
     cu_posts: `<path ${F} d="M-34 36Q0 22 34 36Q0 50 -34 36Z"/><path ${K} d="M-22 36Q0 28 22 36Q0 44 -22 36Z"/><path ${S3} d="M-6 36V-40"/><path ${F} d="M-4 -40L28 -32L-4 -22Z"/><path ${SL(6)} d="M24 4H44M34 -6V14"/>`,
     cu_forge: `<path ${F} d="M-40 -2H28Q40 -2 44 -12Q42 6 26 10H12V22H22V30H-24V22H-14V10H-34Q-40 6 -40 -2Z"/><path ${HL} d="M-40 -2H28Q36 -2 40 -8V-5Q34 2 28 2H-40Z"/><path ${F} d="M-2 -10L30 -44L35 -40L3 -6Z"/><path ${SL(5)} d="M-8 -14L4 -2"/><path ${SL(3.5)} d="M-16 -22L-24 -34M-6 -26L-6 -40M-28 -14L-40 -20"/><path ${KS} d="M-24 30H22"/>`,
     cu_chest: `<path ${F} d="M-38 -2H38V38H-38Z"/><path ${F} d="M-38 -2Q-38 -26 0 -26Q38 -26 38 -2Z"/><path ${KS} d="M-38 -2H38M-24 -24V38M24 -24V38"/><path ${K} d="M-6 4H6V16H-6Z"/><circle cx="0" cy="9" r="2" ${F}/><path ${HS} d="M-32 -8Q-26 -20 0 -21"/><ellipse cx="-14" cy="-34" rx="9" ry="5" ${F}/><ellipse cx="6" cy="-38" rx="9" ry="5" ${F}/><ellipse cx="24" cy="-32" rx="9" ry="5" ${F}/>`,
+    cu_racks: `<path ${F} d="M-40 30H40V38H-40ZM-34 -34H-26V30H-34ZM26 -34H34V30H26Z"/><path ${F} d="M-30 -22H30V-17H-30ZM-30 4H30V9H-30Z"/><path ${F} d="M-14 -40L-11 -28L0 -24L-11 -20L-14 -8L-17 -20L-28 -24L-17 -28Z"/><path ${F} d="M12 -14L15 -2L26 2L15 6L12 18L9 6L-2 2L9 -2Z"/><circle cx="-14" cy="-24" r="2.5" fill="#0b0807"/><circle cx="12" cy="2" r="2.5" fill="#0b0807"/><path ${HS} d="M-32 -30V24M28 -30V24"/>`,   // batch 53
     cu_purse: `<path ${F} d="M-14 -24Q-40 0 -32 26Q-22 42 0 42Q22 42 32 26Q40 0 14 -24Z"/><path ${F} d="M-16 -26Q0 -18 16 -26L20 -36Q8 -30 0 -40Q-8 -30 -20 -36Z"/><path ${KS} d="M-16 -24Q0 -16 16 -24"/><circle cx="0" cy="12" r="13" ${K}/><ellipse cx="0" cy="12" rx="8" ry="10" ${F}/><path ${K} d="M-2 6H2V18H-2Z"/><path ${HS} d="M-26 4Q-28 18 -20 30"/>`,
     cu_offering: `<path ${F} d="M-46 -30Q0 -42 46 -30L44 -20Q0 -30 -44 -20Z"/><path ${F} d="M-36 -14H36V-8H-36Z"/><path ${F} d="M-28 -22H-18V44H-28ZM18 -22H28V44H18Z"/><path ${HL} d="M-46 -30Q0 -42 46 -30L45.5 -27Q0 -39 -45.5 -27Z"/><path ${F} d="M-8 26H8L12 38H-12Z"/><path ${F} d="M0 8Q8 16 0 24Q-8 16 0 8Z"/>`,
     // the rows
@@ -35430,7 +35616,9 @@ Bus.on('waveStart', (w) => {
   // batch 50 (Noah: "The horn sound every time a new wave approaches is repetitive and old"): an ordinary wave calls from the field with
   // one of four sounds (steam whistles, the horde's tread, an iron gate, war drums), never the same twice running; waves with their own
   // call (a surge, a warlord, a great engine, the dread) leave it to that
-  { const wd = Battle.waveData || {}; if (!sg && !wd.warlord && !wd.boss && !wd.dread) { let v = Math.floor(Math.random() * WAVE_CALLS.length); if (v === Battle.waveCallV) v = (v + 1 + Math.floor(Math.random() * (WAVE_CALLS.length - 1))) % WAVE_CALLS.length; Battle.waveCallV = v; Sfx.play('waveCall', { v }); } }
+  // batch 53: horns by how big a deal the wave is: every tenth the great host of horns, every fifth (and a big horde) two calls, otherwise the
+  // great horn or the conch (never the same twice running). A boss wave sounds the boss horn (bossIncoming), a surge the horde's alarm
+  { const wd = Battle.waveData || {}; if (!sg && !wd.warlord && !wd.boss && !wd.dread) { const big = Siege.on && Siege.on() && Siege.P > 1.6; let v = w % 10 === 0 ? 3 : (w % 5 === 0 || big) ? 2 : (Battle.waveCallV === 0 ? 1 : Battle.waveCallV === 1 ? 0 : (Math.random() < 0.6 ? 0 : 1)); Battle.waveCallV = v; Sfx.play('waveCall', { v }); } }
 });
 Bus.on('waveStart', () => Hud.doneHint('drum', true));
 Bus.on('waveStart', () => { if (typeof Arms !== 'undefined') Arms.pouchFill(); });   // batch 43: the pouch is full again every wave
@@ -35926,7 +36114,7 @@ const UI = {
       <h3>Village · inside the castle</h3>
       ${k('LMB', 'Select a plot (build), a tower (upgrade) or the castle')}${k('RMB', 'Send the captain')}${k('Q', 'Leap out of the castle, toward the fight')}${k('U', 'Upgrades: gear, captain level and stats')}${k('O', 'Castle upgrades (from anywhere in battle)')}
       ${k('↑ ↓ ← →', 'Move the view (or right-drag, or click the minimap)')}${k('Wheel', 'Zoom')}${k('1–0', 'Towers (twice: go there)')}${k('Q', 'Take control of the selected tower')}
-      ${k('G R T', 'Reinforce (gold) · repair · change target')}${k('Enter', 'Start the next wave')}${k('Space F', 'Pause · game speed')}
+      ${k('G R T', 'Upgrade (gold) · repair · change target')}${k('Enter', 'Start the next wave')}${k('Space F', 'Pause · game speed')}
       <h3>On foot</h3>
       ${k('W A S D', 'Move')}${k('LMB', 'Attack — keep clicking to combo, hold for a charged dash strike')}${k('RMB', 'Block; tap just as a foe strikes to parry')}${k('Shift (hold)', 'Sprint')}${k('V', 'Dodge roll')}${k('Z', 'Switch weapon: katana · bow line · sling line')}${k('E', 'Throw your throwable')}${k('I', 'Weapons menu: spend Weapon Upgrades')}${k('Space', 'Jump (cut in the air to plunge)')}
       ${k('F', 'Build on a plot · climb a tower · command a barracks · enter the castle')}${k('R', 'At the castle wall: leap straight into the keep’s weapon')}${k('T', 'Repair the tower beside you')}${k('U', 'Upgrade the tower beside you')}${k('O', 'Castle upgrades')}${k('Tab', 'Map view')}${k('1–0', 'Leap to a nearby tower')}
@@ -36198,27 +36386,27 @@ const UI = {
       // batch 37: the five forms come once; levels never stop (batch 41: forms at levels 0 / 10 / 20 / 30 / 40, and from the second
       // form on any form already won can be carried at the newest form's power: click its chip)
       const P = ARMS_PATHS[k], lv = A.lv[k], top = Arms.topIdx(k), si = Arms.stageIdx(k), S0 = P.stages[si], c = armsCost(lv), on = A.main === k;
-      const nx = top < 4 ? P.stages[top + 1] : null, toNext = top < 4 ? (top + 1) * ARMS_FORM - lv : 0, canPick = top >= 1;
+      const nx = top < armsLast(k) ? P.stages[top + 1] : null, toNext = top < armsLast(k) ? (top + 1) * ARMS_FORM - lv : 0, canPick = top >= 1;
       const sl = k === 'blade' && lv > 0 ? Arms.slashOf(Arms.lvE(k)) : null;
       const dsc = sl ? `${S0.desc} Cuts +${Math.round((Arms.edgeMul() - 1) * 100)}%. Dash slash ${sl.w.toFixed(1)} m wide, ${Math.round(sl.range)} m, through ${sl.pierce >= 99 ? 'everything' : sl.pierce + ' foes'}.` : S0.m ? `${S0.desc} Each blow ×${S0.m.dmg.toFixed(2)} a katana cut at ${Math.round(S0.m.rate * 100)}% of its speed${S0.m.aoe ? `, a ${S0.m.aoe} m quake round every blow that lands` : ''}${S0.m.twin ? ', a second chop from the left hand' : ''}${S0.m.bleed ? ', foes bleed' : ''}.` : S0.desc;   // batch 42
 
       const btn = `Upgrade · ${c}`;
-      html += `<div class="apath ${on ? 'on' : ''}" style="--ac:${P.col}" title="${escapeHtml(dsc + (lv >= ARMS_TOP ? ` Past level ${ARMS_TOP} every level adds damage, fire rate, range and splash.` : ''))}"><div class="ah">${uiIco(S0.ico)}<div><div class="an">${escapeHtml(S0.name)}</div><div class="al">Level ${lv}${si !== top ? ` · at ${escapeHtml(P.stages[top].name)} power` : top >= 4 ? ' · final form' : ` · next form at ${(top + 1) * ARMS_FORM}`}${on ? ' · in hand' : ''}</div></div></div>
+      html += `<div class="apath ${on ? 'on' : ''}" style="--ac:${P.col}" title="${escapeHtml(dsc + (lv >= ARMS_TOP ? ` Past level ${ARMS_TOP} every level adds damage, fire rate, range and splash.` : ''))}"><div class="ah">${uiIco(S0.ico)}<div><div class="an">${escapeHtml(S0.name)}</div><div class="al">Level ${lv}${si !== top ? ` · at ${escapeHtml(P.stages[top].name)} power` : top >= armsLast(k) ? ' · final form' : ` · next form at ${(top + 1) * ARMS_FORM}`}${on ? ' · in hand' : ''}</div></div></div>
         <div class="astages ${canPick ? 'pick' : ''}">${P.stages.map((s, i) => { const can = canPick && i <= top; return `<span class="${i <= top ? 'got' : ''} ${can && i === si ? 'cur' : ''}" ${can ? `data-pick="${k}:${i}"` : ''} title="${escapeHtml(s.name)} · level ${i * ARMS_FORM}${can ? (i === si ? ' · carried now' : ` · click to carry it${i < top ? ` (as strong as the ${P.stages[top].name})` : ''}`) : ''}">${uiIco(s.ico)}${escapeHtml(s.name.split(' ').slice(-1)[0])}</span>`; }).join('')}</div>
         <div class="abar"><i style="width:${(100 * Math.min(1, lv / ARMS_TOP)).toFixed(1)}%"></i></div>
         <div class="arow">${on ? `<button class="btn" disabled>${uiIco('m_play')}In hand</button>` : `<button class="btn" data-eq="${k}">${uiIco('m_play')}Take it</button>`}<button class="btn ${A.tok >= c ? 'red' : ''}" data-up="${k}" ${A.tok < c ? 'disabled' : ''}>${uiIco('a_plus')}${btn}</button></div>
         ${(() => {   // batch 49 (Noah: "Completely get rid of the buy a weapon upgrade for 5000 gold option. Use that space for the weapon version selection (like axe or dual axes)")
-          if (!canPick) return `<div class="aver off" title="A second version of this weapon comes at level ${ARMS_FORM}"><span>${uiIco(S0.ico)}<b><small>Version 1</small>${escapeHtml(S0.name)}</b></span><em>${top < 4 ? `next at level ${(top + 1) * ARMS_FORM}` : ''}</em></div>`;
+          if (!canPick) return `<div class="aver off" title="A second version of this weapon comes at level ${ARMS_FORM}"><span>${uiIco(S0.ico)}<b><small>Version 1</small>${escapeHtml(S0.name)}</b></span><em>${top < armsLast(k) ? `next at level ${(top + 1) * ARMS_FORM}` : ''}</em></div>`;
           const nm = i => escapeHtml(P.stages[i].name);
           return `<div class="aver" title="Carry any version you have won: each one fights at the power of your newest (${escapeHtml(P.stages[top].name)})"><button class="vb" data-pv="${k}:${si > 0 ? si - 1 : top}" title="${nm(si > 0 ? si - 1 : top)}">‹</button><span>${uiIco(S0.ico)}<b><small>Version ${si + 1} of ${top + 1}</small>${nm(si)}</b></span><button class="vb" data-pv="${k}:${si < top ? si + 1 : 0}" title="${nm(si < top ? si + 1 : 0)}">›</button></div>`;
         })()}
         <div class="al" style="margin-top:5px">${nx ? `${toNext} more to <b>${escapeHtml(nx.name)}</b>` : 'Final form · every level keeps growing it'}</div></div>`;
     }
-    html += `</div><h3>Throwables <small class="pouchnote">pouch of ${POUCH.max} · +1 over time · full every wave · hits ${POUCH.dmg}× harder</small></h3><div class="athrows">`;
+    html += `</div><h3>Throwables <small class="pouchnote">${Arms.pouchMax()} a wave · they come back at the next wave · hits ${POUCH.dmg}× harder</small></h3><div class="athrows">`;
     for (const id of THROW_ORDER) {
       const T = THROWS[id], own = !!A.own[id], lv = A.tlv[id], c = throwCost(lv), on = A.thr === id, px = lv - THROW_MAX;   // batch 35: + levels past 15
       if (!own) { html += `<div class="athrow unk" title="Not found yet"><div class="aq">?</div><div class="al">Not found yet</div></div>`; continue; }   // batch 40: a "?" until found
-      html += `<div class="athrow ${on ? 'on' : ''} ${own ? '' : 'locked'}" style="--ac:${T.col}" title="${escapeHtml(T.desc + (px >= 0 ? ' Past level 15 every level adds damage, reach, splash and a faster pouch refill (and an extra throw every 8).' : ''))}">${uiIco(T.ico)}<div class="an">${escapeHtml(T.name)}${px > 0 ? ` <span class="pl">+${px}</span>` : ''}</div><div class="al">${own ? `Level ${lv}${px < 0 ? ` / ${THROW_MAX}` : ''} · +1 / ${Arms.pouchRefill(id).toFixed(1)} s` : `Locked`}</div><div class="aperks">${(THROW_PERKS[id] || []).map(P => `<span class="ap ${own && lv >= P.at ? 'got' : ''}" style="--pc:${P.col}" title="${escapeHtml(`Level ${P.at}: ${P.name} · ${P.desc}`)}">${uiIco(P.ico)}<i>${P.at}</i></span>`).join('')}</div>
+      html += `<div class="athrow ${on ? 'on' : ''} ${own ? '' : 'locked'}" style="--ac:${T.col}" title="${escapeHtml(T.desc + (px >= 0 ? ' Past level 15 every level adds damage, reach and splash (and an extra throw every 8).' : ''))}">${uiIco(T.ico)}<div class="an">${escapeHtml(T.name)}${px > 0 ? ` <span class="pl">+${px}</span>` : ''}</div><div class="al">${own ? `Level ${lv}${px < 0 ? ` / ${THROW_MAX}` : ''} · +1 / ${Arms.pouchRefill(id).toFixed(1)} s` : `Locked`}</div><div class="aperks">${(THROW_PERKS[id] || []).map(P => `<span class="ap ${own && lv >= P.at ? 'got' : ''}" style="--pc:${P.col}" title="${escapeHtml(`Level ${P.at}: ${P.name} · ${P.desc}`)}">${uiIco(P.ico)}<i>${P.at}</i></span>`).join('')}</div>
         ${own ? `${on ? `<button class="btn" disabled>Equipped</button>` : `<button class="btn" data-te="${id}">Equip</button>`}<button class="btn ${A.tok >= c ? 'red' : ''}" data-tu="${id}" title="Level ${lv + 1}" ${A.tok < c ? 'disabled' : ''}>${uiIco('a_plus')}Upgrade · ${c}</button>
 ` : `<button class="btn ${A.tok >= T.unlock ? 'red' : ''}" data-tl="${id}" ${A.tok < T.unlock ? 'disabled' : ''}>Unlock · ${T.unlock}</button>`}</div>`;
     }
@@ -36301,7 +36489,7 @@ const UI = {
       for (const k of row) {
         if (!Castle.shopOpen(k)) {   // batch 49: a "?": the next one says what opens it
           const pv = SHOP_PREV[k], nx = pv && Castle.shopOpen(pv), have = pv ? Castle.shop(pv) : 0; hid++;
-          html += `<div class="cup cq ${nx ? 'nx' : ''}" style="--c:${gc}" title="${escapeHtml(nx ? `A new upgrade: buy ${SHOP[pv].name} ${SHOP_CHAIN} times to reveal it` : 'A new upgrade, further along this row')}"><div class="cui"><b>?</b></div><div class="cun"><b>???</b><small>${nx ? `Buy ${escapeHtml(SHOP[pv].name)} ×${SHOP_CHAIN - have} more` : 'Further along the row'}</small>${nx ? `<div class="cqp">${Array.from({ length: SHOP_CHAIN }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div></div>`;
+          html += `<div class="cup cq ${nx ? 'nx' : ''}" style="--c:${gc}" title="?"><div class="cui"><b>?</b></div><div class="cun"><b>???</b>${nx ? `<div class="cqp">${Array.from({ length: SHOP_CHAIN }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div></div>`;
           continue;
         }
         const D = SHOP[k];
@@ -36315,7 +36503,7 @@ const UI = {
       }
       html += `</div>`;
     }
-    return html + `</div>${hid ? `<div class="clocked"><b class="cqi">?</b><b>${hid} more upgrade${hid === 1 ? '' : 's'}</b> to find · buy the one before a <b>?</b> ${SHOP_CHAIN} times to reveal it</div>` : ''}<div class="chint">${uiIco('m_up')}Gold buys permanent upgrades · they are yours in every realm · Shift-click buys 10 · hover a card for details</div>`;
+    return html + `</div>${hid ? `<div class="clocked"><b class="cqi">?</b><b>${hid} more to find</b></div>` : ''}<div class="chint">${uiIco('m_up')}Gold buys permanent upgrades · they are yours in every realm · Shift-click buys 10 · hover a card for details</div>`;
   },
   openCastle() {
     if (!Battle.active || Battle.attract || Battle.state === 'victory' || Battle.state === 'defeat' || Battle.state === 'breach') return;
@@ -41825,7 +42013,7 @@ const Captain = {
       if (!this.pilot && Input.hit('KeyR')) { const it = this.interactTarget(); if (it && it.kind === 'castle' && Castle.keepReady() && !this.air && Cam.mode !== 'fly') this.leapCastle(null, true); }   // batch 24: else R throws (Arms.update)
       if (!this.pilot && Input.hit('KeyT')) { const it = this.interactTarget(); if (it && it.t && it.t.form && it.t.dur < it.t.durMax) { if (!it.t.buyRepair()) { Sfx.play('deny'); Hud.toast('Not enough gold to repair'); } } }   // batch 24: repair moved R -> T
       // batch 11: G at a tower spends gold to reinforce it (it used to need the map view)
-      if (Input.hit('KeyG')) { const it = this.interactTarget(), tt = it && it.t; if (tt && tt.form) { if (!tt.enhance()) { Sfx.play('deny'); Hud.toast(`Reinforce costs ${fmt(tt.enhanceCost())} gold`); } } else Sfx.play('deny'); }
+      if (Input.hit('KeyG')) { const it = this.interactTarget(), tt = it && it.t; if (tt && tt.form) { if (!tt.enhance()) { Sfx.play('deny'); Hud.toast(`Upgrade costs ${fmt(tt.enhanceCost())} gold`); } } else Sfx.play('deny'); }
       if (Input.hit('KeyU')) { const tt = this.cmd || (this.interactTarget() || {}).t; if (tt && tt.canUpgrade()) pickUpgrade(tt, FootHud.el || Possess.hud); }   // batch 15: else U opens the upgrades page
     }
     // batch 12: banner maxed (+30): B calls every soldier on the field to the captain
@@ -42447,8 +42635,23 @@ const Captain = {
     const rr = hyp(this.x, this.z);
     if (rr > lim) { this.x *= lim / rr; this.z *= lim / rr; }
     // the castle wall is solid on foot (E at the wall to go in)
+    // batch 53 (Noah: "when enemies ... get behind the wall, you cannot follow them. You should be able to follow them in and defeat them"):
+    // a breach in the wall (Walls: a segment holed) is a way in on foot. Inside, the courtyard is his (the keep stays solid), the wall is
+    // solid from inside too except at a breach; with no breach left he can step out anywhere (he is never shut in)
     const wr = (Castle.wallR ? Castle.wallR() : R_WALL) + (this.pilot ? 1.4 : 0.7);
-    if (this.ctl && (!this.cmd || this.pilot) && rr < wr && Battle.active) { const k = wr / (rr || 0.01); this.x = (rr ? this.x : 0.01) * k; this.z *= k; this.mvx *= 0.3; this.mvz *= 0.3; }
+    this.capIn = false;
+    if (this.ctl && (!this.cmd || this.pilot) && rr < wr && Battle.active) {
+      const foot = !this.pilot && typeof Walls !== 'undefined' && Walls.segs && Walls.segs.length, holes = foot ? Walls.holes() : [];
+      const ang = Math.atan2(this.z, this.x), gap = holes.some(s => Math.abs(angDiff(ang, s.a)) < 0.27), Ri = foot ? Walls.wallR() - 0.9 : 0;
+      if (foot && (gap || this._inside)) {
+        this.capIn = true;
+        if (!gap && rr > Ri && holes.length) { const k = Ri / (rr || 0.01); this.x *= k; this.z *= k; this.mvx *= 0.3; this.mvz *= 0.3; }   // the wall from inside
+        const kr = Walls.keepR() + 0.8, r2 = hyp(this.x, this.z);
+        if (r2 < kr) { const k = kr / (r2 || 0.01); this.x = (r2 ? this.x : 0.01) * k; this.z *= k; }   // the keep itself
+        if (!this._inside && Hud.built && gap) Hud.note(`${uiIco('w_gate', '#ff6a4a')}<b>Through the breach</b> · drive them out of the castle`, '#ff6a4a', 2400);
+      } else { const k = wr / (rr || 0.01); this.x = (rr ? this.x : 0.01) * k; this.z *= k; this.mvx *= 0.3; this.mvz *= 0.3; }
+    }
+    this._inside = this.capIn && hyp(this.x, this.z) < (typeof Walls !== 'undefined' && Walls.wallR ? Walls.wallR() - 0.5 : 0);
     // batch 42 (#11): rocks are solid on foot and for the automaton (no running through them); a jump over a low one still clears it
     if (Battle.active && this.mode !== 'tower' && this.mode !== 'leap' && this.mode !== 'keep') {
       const s0x = this.x, s0z = this.z, gyR = World.groundY(this.x, this.z);
@@ -43426,18 +43629,19 @@ const ARMS_PATHS = {
   blade: { name: 'Katana', col: '#cfe8ff', ico: 'a_katana', melee: true,
     stages: [
       { name: 'Katana', ico: 'a_katana', desc: 'Your sword. Upgrades sharpen every cut. Hold LMB and release to dash: the dash throws a flying slash.' },
-      { name: 'Wind Edge', ico: 'a_katana', desc: 'A slender sky-steel blade with a cloud guard. Slashes fly further and cut through more foes.' },
-      { name: 'Gale Katana', ico: 'a_katana', desc: 'A broad grooved blade with a swept guard. Slashes grow to twice your height.' },
-      { name: 'Storm Cleaver', ico: 'a_katana', desc: 'A heavy dark cleaver with lightning on its edge. Huge crackling slashes that cleave whole lines.' },
-      { name: 'Heaven Splitters', ico: 'a_katana', desc: 'Two radiant great katanas, one in each hand, each nearly twice a katana’s length. Both cut in every swing; the dash rips both across at once.' },
+      { name: 'Wind Edge', ico: 'a_windedge', desc: 'A slender sky-steel blade with a cloud guard. Slashes fly further and cut through more foes.' },
+      { name: 'Gale Nodachi', ico: 'a_gale', desc: 'A broad grooved blade with a swept guard. Slashes grow to twice your height.' },
+      { name: 'Storm Cleaver', ico: 'a_cleaver', desc: 'A heavy dark cleaver with lightning on its edge. Huge crackling slashes that cleave whole lines.' },
+      { name: 'Heaven Splitters', ico: 'a_splitters', desc: 'Two radiant great katanas, one in each hand, each nearly twice a katana’s length. Both cut in every swing; the dash rips both across at once.' },
     ] },
   bow: { name: 'Bow line', col: '#ffd27a', ico: 'a_bow',
     stages: [
-      { name: 'Hankyu Bow', ico: 'a_bow', kind: 'arrow', dmg: 0.55, rate: 1.7, speed: 58, pierce: 1, range: 48, sfx: 'bow', desc: 'A short bow. Quick, light arrows.' },
-      { name: 'Yumi Longbow', ico: 'a_longbow', kind: 'arrow', dmg: 0.85, rate: 1.9, speed: 70, pierce: 2, range: 62, sfx: 'bow', desc: 'Long arrows that pass through two foes.' },
-      { name: 'Matchlock Musket', ico: 'a_musket', kind: 'bullet', dmg: 2.8, rate: 0.95, speed: 130, pierce: 3, range: 85, sfx: 'musket', smoke: true, desc: 'One heavy ball that punches through three foes.' },
-      { name: 'Volley Gun', ico: 'a_volley', kind: 'bullet', dmg: 1.25, rate: 1.4, speed: 120, pierce: 2, range: 75, n: 3, spread: 0.05, sfx: 'volleyGun', smoke: true, desc: 'Three barrels fire together.' },
-      { name: 'Twin Miniguns', ico: 'a_minigun', kind: 'bullet', dmg: 0.39, rate: 18.5, speed: 110, pierce: 3, burst: 1.3, range: 72, spread: 0.035, spin: true, sfx: 'shot', desc: 'A belt-fed minigun in each hand, fed from the drums on your back. Hold to spin up and mow the horde down: every round punches through three foes.' },
+      // batch 53 (Noah: "there should be only one bow option, it should then go to musket gun a single mini gun and then the dual miniguns"):
+      // FOUR forms now (the Yumi and the Volley Gun are gone). Every line may have its own count: armsLast(k) / armsN(k)
+      { name: 'Hankyu Bow', ico: 'a_hankyu', kind: 'arrow', dmg: 0.62, rate: 1.75, speed: 62, pierce: 1, range: 52, sfx: 'bow', desc: 'A short bow. Quick, light arrows. RMB draws and aims down the arrow.' },
+      { name: 'Matchlock Musket', ico: 'a_matchlock', kind: 'bullet', dmg: 2.8, rate: 0.95, speed: 130, pierce: 3, range: 85, sfx: 'musket', smoke: true, desc: 'One heavy ball that punches through three foes.' },
+      { name: 'Clockwork Minigun', ico: 'a_rotary', kind: 'bullet', dmg: 0.34, rate: 16, speed: 110, pierce: 2, burst: 1.0, range: 70, spread: 0.04, spin: true, sfx: 'shot', desc: 'A belt-fed rotary gun held in both hands, fed from the drum on your back. Hold to spin up and hose the crowd: every round goes through two foes.' },
+      { name: 'Twin Miniguns', ico: 'a_twinmini', kind: 'bullet', dmg: 0.39, rate: 18.5, speed: 110, pierce: 3, burst: 1.3, range: 72, spread: 0.035, spin: true, sfx: 'shot', desc: 'A belt-fed minigun in each hand, fed from the drums on your back. Hold to spin up and mow the horde down: every round punches through three foes.' },
     ] },
   sling: { name: 'Sling line', col: '#ffb07a', ico: 'a_sling',
     stages: [
@@ -43476,22 +43680,24 @@ const ARMS_PATHS = {
 Object.assign(ARMS_PATHS, {
   hammer: { name: 'Hammer line', col: '#d8b080', ico: 'a_maul', melee: true,
     stages: [   // batch 47: rate 0.62-0.7 -> about 1 (he swung too slowly)
-      { name: 'Rock Club', ico: 'a_maul', m: { dmg: 1.45, rate: 1.0, aoe: 2.2, aoeK: 0.45 }, look: 'rockclub', desc: 'A river stone lashed to a stick. Great sweeps bat foes through the air, and a foe the blow would break is knocked clean out of the field. Hold LMB to charge a leaping slam.' },
-      { name: 'Stone Maul', ico: 'a_maul', m: { dmg: 1.6, rate: 1.0, aoe: 2.8, aoeK: 0.5 }, look: 'stonemaul', desc: 'A dressed granite head on an ash haft, bound in rope. Heavier blows, a wider slam. Three levels of charge: the third splits the earth.' },
-      { name: 'Iron Mallet', ico: 'a_maul', m: { dmg: 1.75, rate: 0.98, aoe: 3.4, aoeK: 0.55 }, look: 'ironmallet', desc: 'A banded iron drum on a long haft. Click in the air for a falling slam; hold Space as it lands to bounce off the blow.' },
-      { name: 'War Maul', ico: 'a_maul', m: { dmg: 1.9, rate: 0.97, aoe: 4.0, aoeK: 0.6 }, look: 'warmaul', desc: 'A spiked iron maul. Whoever a flying foe lands on is crushed with it.' },
-      { name: 'Great Warhammer', ico: 'a_maul', m: { dmg: 2.1, rate: 0.96, aoe: 5.0, aoeK: 0.7 }, look: 'warhammer', desc: 'A clockwork warhammer with a glowing core. Every slam is a quake, and a full charge tears a line of rock out of the ground.' },
+      { name: 'Rock Club', ico: 'a_club', m: { dmg: 1.45, rate: 1.0, aoe: 2.2, aoeK: 0.45 }, look: 'rockclub', desc: 'A river stone lashed to a stick. Great sweeps bat foes through the air, and a foe the blow would break is knocked clean out of the field. Hold LMB to charge a leaping slam.' },
+      { name: 'Stone Maul', ico: 'a_stonemaul', m: { dmg: 1.6, rate: 1.0, aoe: 2.8, aoeK: 0.5 }, look: 'stonemaul', desc: 'A dressed granite head on an ash haft, bound in rope. Heavier blows, a wider slam. Three levels of charge: the third splits the earth.' },
+      { name: 'Iron Mallet', ico: 'a_mallet', m: { dmg: 1.75, rate: 0.98, aoe: 3.4, aoeK: 0.55 }, look: 'ironmallet', desc: 'A banded iron drum on a long haft. Click in the air for a falling slam; hold Space as it lands to bounce off the blow.' },
+      { name: 'War Maul', ico: 'a_warmaul', m: { dmg: 1.9, rate: 0.97, aoe: 4.0, aoeK: 0.6 }, look: 'warmaul', desc: 'A spiked iron maul. Whoever a flying foe lands on is crushed with it.' },
+      { name: 'Great Warhammer', ico: 'a_warhammer', m: { dmg: 2.1, rate: 0.96, aoe: 5.0, aoeK: 0.7 }, look: 'warhammer', desc: 'A clockwork warhammer with a glowing core. Every slam is a quake, and a full charge tears a line of rock out of the ground.' },
     ] },
   axe: { name: 'Axe line', col: '#ff9a6a', ico: 'a_axe', melee: true,
     stages: [
       { name: 'Woodcutter’s Axe', ico: 'a_axe', m: { dmg: 1.25, rate: 0.9, bleed: 0.12 }, look: 'woodaxe', desc: 'A plain felling axe. Every bite feeds your fury: the fuller the ring, the faster you swing. Right click hurls it out and back.' },
-      { name: 'Bearded Axe', ico: 'a_axe', m: { dmg: 1.32, rate: 0.9, bleed: 0.16 }, look: 'beardaxe', desc: 'A long hooked beard on the blade: deeper wounds. Worn foes are finished on the spot. Hold LMB to whirl.' },
-      { name: 'Masakari', ico: 'a_axe', m: { dmg: 1.42, rate: 0.88, bleed: 0.2 }, look: 'masakari', desc: 'A broad Japanese war axe. A full ring of fury boils into a Blood Rage: faster, harder, and every bite heals you.' },
-      { name: 'Twin Hatchets', ico: 'a_twinaxe', m: { dmg: 1.75, rate: 0.95, bleed: 0.2, twin: 0.65 }, look: 'twinhatchet', desc: 'A hatchet in each hand, in one running flurry that never comes out the same way twice. Hold for the whirl; hurl the pair.' },
-      { name: 'Twin War Axes', ico: 'a_twinaxe', m: { dmg: 1.9, rate: 0.95, bleed: 0.25, twin: 0.8 }, look: 'twinwar', desc: 'Two great war axes that never stop moving. Whirl through a pack, hurl the pair and catch them for a sure critical.' },
+      { name: 'Bearded Axe', ico: 'a_beardaxe', m: { dmg: 1.32, rate: 0.9, bleed: 0.16 }, look: 'beardaxe', desc: 'A long hooked beard on the blade: deeper wounds. Worn foes are finished on the spot. Hold LMB to whirl.' },
+      { name: 'Masakari', ico: 'a_masakari', m: { dmg: 1.42, rate: 0.88, bleed: 0.2 }, look: 'masakari', desc: 'A broad Japanese war axe. A full ring of fury boils into a Blood Rage: faster, harder, and every bite heals you.' },
+      { name: 'Twin Hatchets', ico: 'a_twinhatchet', m: { dmg: 1.75, rate: 0.95, bleed: 0.2, twin: 0.65 }, look: 'twinhatchet', desc: 'A hatchet in each hand, in one running flurry that never comes out the same way twice. Hold for the whirl; hurl the pair.' },
+      { name: 'Twin War Axes', ico: 'a_twinwar', m: { dmg: 1.9, rate: 0.95, bleed: 0.25, twin: 0.8 }, look: 'twinwar', desc: 'Two great war axes that never stop moving. Whirl through a pack, hurl the pair and catch them for a sure critical.' },
     ] },
 });
 const ARMS_ORDER = ['blade', 'hammer', 'axe', 'bow', 'sling', 'spear'];
+// batch 53: a line's own number of forms (the bow line has four)
+const armsN = k => (ARMS_PATHS[k] ? ARMS_PATHS[k].stages.length : 5), armsLast = k => armsN(k) - 1;
 const BOW_FOCUS = { max: 3.2, k: 0.28, refill: 1.2 };   // batch 48: seconds of mid-air bullet time, how slow, refill per second on the ground
 const ARMS_MELEE = k => !!(ARMS_PATHS[k] && ARMS_PATHS[k].melee);
 // batch 25: first-person viewmodel placement per weapon family: [x, y, z in camera space, roll, pitch, yaw, scale]
@@ -43504,7 +43710,7 @@ const AIM_BONUS = 1.25;   // batch 25: aimed (first-person) shots hit 25% harder
 // batch 37 (Noah: "The rocket launcher ... does a perfect amount of damage. Make it so the other firing weapons do a similar amount
 // of damage ... The minigun should be able to mow down crowds. Most all of them need to be buffed"): the rocket stays the yardstick;
 // every other form x1.4 (the long gun x1.3), the minigun x1.6 with 3-foe pierce and a small burst, the sniper through everything
-const RANGED_K = { bow: [9.5, 8.4, 6.2, 6.3, 5.4], sling: [9.5, 8.4, 6.4, 5.5, 3.4], spear: [2.9, 5.9, 7.0, 4.4, 4.4] };   // batch 35: the spear line sits on the same single-target curve (batch 50: moved up one, the .50 at the end)
+const RANGED_K = { bow: [9.5, 6.2, 5.6, 5.4], sling: [9.5, 8.4, 6.4, 5.5, 3.4], spear: [2.9, 5.9, 7.0, 4.4, 4.4] };   // batch 35: the spear line sits on the same single-target curve (batch 50: moved up one, the .50 at the end)
 // batch 25 (Noah: "the shooting weapons don't feel on the same tier as the sword"): measured single-target rates before this
 // batch were bow/sling lv 0 ~3.5x blade damage a second vs the katana combo's ~6.5x (and the katana cuts several at once).
 // Now lv 0 is ~6.4x (x1.25 aimed in first person), the later stages +30-40%, and every arrow, ball and stone bursts on impact
@@ -43548,14 +43754,14 @@ const THROW_ORDER = ['shuriken', 'kunai', 'horoku', 'chakram', 'thunder', 'fuuma
 // half-buried in the field, after the given wave of the given realm (0 = realm 1). A realm won hands over any of its finds still missing.
 // Until then the Weapons page shows a "?" card. how = the one-line tutorial shown after the find (keys + what it is for).
 const ARMS_FIND = [
-  { id: 'kunai', main: false, realm: 0, wave: 6, how: '<span class="key">E</span> throw · one heavy knife pins the toughest foe near you' },
+  { id: 'kunai', main: false, realm: 0, wave: 6, how: '<span class="key">R</span> throw · one heavy knife pins the toughest foe near you' },
   { id: 'bow', main: true, realm: 0, wave: 20, how: '<span class="key">Z</span> switch weapons · <span class="key">LMB</span> shoot · hold <span class="key">RMB</span> to aim' },
-  { id: 'horoku', main: false, realm: 1, wave: 12, how: '<span class="key">E</span> throw · a lobbed bomb that leaves the ground burning' },
+  { id: 'horoku', main: false, realm: 1, wave: 12, how: '<span class="key">R</span> throw · a lobbed bomb that leaves the ground burning' },
   { id: 'sling', main: true, realm: 2, wave: 12, how: '<span class="key">Z</span> switch weapons · <span class="key">LMB</span> whirl and loose a stone · <span class="key">RMB</span> aim' },
-  { id: 'chakram', main: false, realm: 3, wave: 10, how: '<span class="key">E</span> throw · it cuts through a whole line and flies back to you' },
+  { id: 'chakram', main: false, realm: 3, wave: 10, how: '<span class="key">R</span> throw · it cuts through a whole line and flies back to you' },
   { id: 'spear', main: true, realm: 3, wave: 30, how: '<span class="key">LMB</span> tap to stab a line · hold and let go to hurl it · <span class="key">RMB</span> aim' },
-  { id: 'thunder', main: false, realm: 4, wave: 10, how: '<span class="key">E</span> throw · lightning leaps to the six nearest foes and stuns them' },
-  { id: 'fuuma', main: false, realm: 4, wave: 30, how: '<span class="key">E</span> throw · a giant star circles you and cuts anything close' },
+  { id: 'thunder', main: false, realm: 4, wave: 10, how: '<span class="key">R</span> throw · lightning leaps to the six nearest foes and stuns them' },
+  { id: 'fuuma', main: false, realm: 4, wave: 30, how: '<span class="key">R</span> throw · a giant star circles you and cuts anything close' },
   // batch 42: the new melee lines (b42: handed over at once on a save that has already won their realm)
   { id: 'axe', main: true, realm: 1, wave: 28, b42: 1, how: '<span class="key">Z</span> switch weapons · <span class="key">LMB</span> chop · foes bleed' },
   { id: 'hammer', main: true, realm: 2, wave: 28, b42: 1, how: '<span class="key">Z</span> switch weapons · <span class="key">LMB</span> slow, heavy blows that shake the ground around them' },
@@ -43604,7 +43810,7 @@ const DROP_LAND = { arrow: 'stick', yari: 'stick', knife: 'stick', shuriken: 'st
 // throwable's levels shorten it, as they shortened the old cooldown), full again at every wave and battle start. A throw only waits for the
 // throw itself (gap), the heavy ones a little longer (rec: the Thunder Pot, and the Fuma star circles for 6 s so the next one waits).
 // Every throw hits x dmg harder; bombs, the pot's lightning and the burning ground reach x blast further.
-const POUCH = { max: 10, refill: 6, dmg: 2.5, blast: 1.25, gap: 0.45, rec: { thunder: 1.2, fuuma: 5 } };
+const POUCH = { perWave: true, max: 10, refill: 6, dmg: 2.5, blast: 1.25, gap: 0.45, rec: { thunder: 1.2, fuuma: 5 } };
 const Arms = {
   heat: 0, spinV: 0, spinA: 0, fireT: 0, throwT: 0, aimK: 0, _rig: null, _stage: -1, _sfxT: 0, waveDrops: 0,
   pouch: 10, pouchT: 0, pouchEmptyT: -9, thrBuf: 0,   // batch 43: the pouch
@@ -43629,7 +43835,8 @@ const Arms = {
     if (!ARMS_PATHS[A.main] || (A.main !== 'blade' && !A.got[A.main])) A.main = 'blade';
     A.pick = A.pick && typeof A.pick === 'object' ? A.pick : {};   // batch 37: the form carried once the final form is unlocked
     if ((A.sp50 | 0) < 1) { A.sp50 = 1; if (A.pick.spear != null) A.pick.spear = Math.max(0, (A.pick.spear | 0) - 1); }   // batch 50: the spear line moved up one (the Yari is gone): a carried form stays the same weapon
-    for (const k of ARMS_ORDER) if (A.pick[k] != null) A.pick[k] = clamp(A.pick[k] | 0, 0, 4);
+    if ((A.bw53 | 0) < 1) { A.bw53 = 1; if (A.pick.bow != null) A.pick.bow = [0, 0, 1, 2, null][A.pick.bow | 0] ?? null; }   /* batch 53: the bow line lost the Yumi and the Volley Gun */
+    for (const k of ARMS_ORDER) if (A.pick[k] != null) A.pick[k] = clamp(A.pick[k] | 0, 0, armsLast(k));
     if (!THROWS[A.thr] || !A.own[A.thr]) A.thr = 'shuriken';
     A.tok = Math.max(0, A.tok | 0);
     return A;
@@ -43639,7 +43846,7 @@ const Arms = {
   // batch 35: the + cycles. cyc = how many times round (0 = the first time), the stage is chosen by the level inside the cycle
   cyc() { return 0; },   // batch 37: no more + rounds
   // the newest form unlocked (levels 0 / 5 / 10 / 15 / 20), and the form carried (any of them once the final form is in hand)
-  topIdx(k) { return clamp(Math.floor(Math.min(this.lvE(k), ARMS_MAX) / ARMS_STAGE + 1e-9), 0, 4); },
+  topIdx(k) { return clamp(Math.floor(Math.min(this.lvE(k), ARMS_MAX) / ARMS_STAGE + 1e-9), 0, armsLast(k)); },   // batch 53: per line
   // batch 41 (Noah: "after I unlock a new version of a weapon, I should be able to switch between that version and the previous
   // version, I should not have to wait until I unlock all five"): any form up to the newest can be carried (the katana's too: its
   // look), always at the NEWEST form's power
@@ -43659,12 +43866,13 @@ const Arms = {
   },
   // a path's power at cycle 0 (single-target damage a second, counting splash and pierce): how a + cycle is scaled
   pow0(k, si, w, single) {
+    if (si > armsLast(k)) { w += (si - armsLast(k)) * ARMS_STAGE; si = armsLast(k); }   // batch 53: a line with fewer forms grows its last one
     const S = ARMS_PATHS[k].stages[si], r = si * ARMS_STAGE + w, K = RANGED_K[k] ? RANGED_K[k][si] : 1;
     const aoe = single ? 1 : 1 + 0.6 * (S.splash || (S.spin ? 0 : RANGED_BURST.r * RANGED_BURST.frac)), pc = single ? 1 : 1 + 0.12 * Math.min(8, (S.pierce || 1) - 1);
     return S.dmg * (1 + 0.07 * w + 0.04 * r) * K * S.rate * (1 + 0.03 * w) * (S.n || 1) * aoe * pc;
   },
   // (whichever is bigger: the final form's single-target damage or its power with splash and pierce, so the + first stage beats both)
-  cycK(k) { const c = this._ck || (this._ck = {}); if (!c[k]) c[k] = Math.max(1.2, this.pow0(k, 4, 4) / this.pow0(k, 0, 0), this.pow0(k, 4, 4, true) / this.pow0(k, 0, 0, true)) * ARMS_PLUS.g; return c[k]; },
+  cycK(k) { const c = this._ck || (this._ck = {}); if (!c[k]) c[k] = Math.max(1.2, this.pow0(k, armsLast(k), 4) / this.pow0(k, 0, 0), this.pow0(k, armsLast(k), 4, true) / this.pow0(k, 0, 0, true)) * ARMS_PLUS.g; return c[k]; },
   // the + multipliers at level lv (null in the first cycle)
   prestige(k, lv) {
     const x = Math.max(0, lv - ARMS_MAX), P = ARMS_PLUS, g = a => 1 + Math.min(a[1], a[0] * x);
@@ -43809,7 +44017,7 @@ const Arms = {
     const fx = Math.sin(C.yaw), fz = Math.cos(C.yaw), rx = Math.cos(C.yaw), rz = -Math.sin(C.yaw); return { x: C.x + fx * 1.1 - rx * 0.25, y: C.y + 1.55, z: C.z + fz * 1.1 - rz * 0.25 }; },
   // batch 48: a bow (the arrow forms) is aimed over the shoulder, not in first person (Captain.updateCamera)
   isBow() { return this.main() === 'bow' && this.stage('bow').kind === 'arrow'; },
-  ots() { return this.isBow() ? smoothstep(0, 1, this.aimK) : 0; },
+  ots() { return 0; },   // batch 53 (Noah: "scrap that and go back to what we had before where it was in like the first person"): the bow is aimed in first person again
   // batch 48: Breath of the Wild's bullet time: drawn in mid-air (a jump, a flip, a leap off a tower), time slows to a crawl for a few
   // seconds; the focus refills on the ground
   focus(C, realDt) {
@@ -43826,8 +44034,8 @@ const Arms = {
     this.throwT = Math.max(0, this.throwT - dt);
     this.fireT = Math.max(0, this.fireT - dt);
     if (Input.hit('KeyZ')) this.cycle();
-    // batch 24: throwables on R. batch 48 (Noah: "Make E the button for throwables"): E throws; F does what E used to (build, climb, enter)
-    if (Input.hit('KeyE') && !C.pilot && !Picker.el && !Choice.open) { const it = C.interactTarget && C.interactTarget(); if (!(it && it.kind === 'castle')) this.throwIt(C); }   // batch 48b: at the castle wall E enters instead
+    // batch 24: throwables on R. batch 48: E threw. batch 53: R throws again (E enters the castle); F builds, climbs, enters
+    if (Input.hit('KeyR') && !C.pilot && !Picker.el && !Choice.open) { const it = C.interactTarget && C.interactTarget(); if (!(it && it.kind === 'castle' && Castle.keepReady())) this.throwIt(C); }   // batch 53 (Noah: "move the throwables button back to r because e is enter the castle"): R throws (at the castle wall with the keep ready, R mans it)
     if (this.thrBuf) { if (Game.simT - this.thrBuf > 0.35) this.thrBuf = 0; else if (this.throwT <= 0 && !C.pilot) this.throwIt(C); }   // batch 43: a press during a throw goes as soon as the hand is free
     const ranged = this.ranged();
     this.aimK = damp(this.aimK, ranged && Input.btn[2] ? 1 : 0, 10, realDt);
@@ -43961,7 +44169,7 @@ const Arms = {
     const mo = m.tp ? 0.12 : 0.6;   // batch 32: from the real muzzle in third person
     if (ST.kind === 'bullet' && !ST.wave) { FX.muzzle(m.x + fx * mo, m.y, m.z + fz * mo, fx, 0, fz, (ST.spin ? 0.8 : ST.scope ? 2 : 1.5) * (m.tp ? 1 : 0.45)); if (ST.smoke) FX.smoke(m.x + fx * (mo + 0.2), m.y, m.z + fz * (mo + 0.2), 3, 0.8, [0.6, 0.58, 0.55], 0.4, 1.2, 0.6); }
     if (ST.wave) this.blast50(C, m, fx, fz, mo); else if (ST.scope) Cam.shake(0.12);
-    if (ST.spin && tw) Brass.eject(C, m, both ? sd : this.sideN);   // batch 47
+    if (ST.spin) Brass.eject(C, m, tw ? (both ? sd : this.sideN) : 0);   // batch 53: the one minigun throws its cases too   // batch 47
     }
     if (ST.rocket) { FX.smoke(m.x - fx * 2.0, m.y, m.z - fz * 2.0, 2, 0.6, [0.55, 0.52, 0.5], 0.35, 0.7, 0.8); FX.muzzle(m.x, m.y, m.z, fx, 0, fz, m.tp ? 1.7 : 0.7); if (m.tp) FX.muzzle(m.x - fx * 1.75, m.y, m.z - fz * 1.75, -fx, 0.05, -fz, 1.2); Cam.shake(0.15); }
     if (!ST.spin) { this._sfxT = Game.realT; Sfx.play(ST.sfx, { x: C.x, z: C.z, possessed: true }); }   // batch 35: the minigun is MiniRoar's
@@ -43986,8 +44194,8 @@ const Arms = {
     const A = this.S(), T = THROWS[A.thr], lv = A.tlv[A.thr] || 0;
     if (!T || C.pilot || C.cmd || C.mode === 'tower' || C.mode === 'down') return;
     if (this.throwT > 0) { this.thrBuf = Game.simT; return; }   // batch 43: kept, thrown when the hand is free (Arms.update)
-    if (this.pouch < 1) { this.thrBuf = 0; Sfx.play('deny'); this.pouchEmptyT = Game.realT; return; }   // batch 43: the pouch is empty
-    this.pouch--; this.thrBuf = 0;
+    if (this.pouch < 1) { this.thrBuf = 0; Sfx.play('deny'); if (Hud.built && Game.realT - (this._outN ?? -9) > 6) { this._outN = Game.realT; Hud.note('Out of throwables · they come back at the next wave', '#ff9a6a', 2600); } this.pouchEmptyT = Game.realT; return; }   /* batch 53 */   // batch 43: the pouch is empty
+    this.pouch--; this.thrBuf = 0; if (typeof Lessons !== 'undefined' && Lessons.active) Lessons.flags.thrown = (Lessons.flags.thrown || 0) + 1;   // batch 53: the lesson counts throws
     this.throwT = this.throwRec(A.thr);
     const PK = throwPerks(A.thr, lv);
     const TK = this.throwK(A.thr), n = (T.n || 1) + TK.n + PK.n, dmg = C.dmgBase * T.dmg * TK.dmg * POUCH.dmg, src = this.src();   /* batch 43: x2.5, they are counted now */   // batch 35: + levels past 15
@@ -44144,9 +44352,13 @@ const Arms = {
   throwCd(id) { return THROWS[id].cd * this.throwK(id).cd; },
   // batch 43: THE POUCH (see POUCH)
   throwRec(id) { return POUCH.rec[id || this.S().thr] || POUCH.gap; },
+  // batch 53 (Noah: "instead of them renewing every couple seconds, you get a certain amount per round, and if you use them all up, you
+  // have to wait until the next wave"): no refill over time. pouchMax() = POUCH.max + 3 a level of the castle's Throwing Racks
+  pouchMax() { return POUCH.max + 3 * Math.min(15, (typeof Castle !== 'undefined' && Castle.P ? Castle.shop('racks') : 0)); },
   pouchRefill(id) { return POUCH.refill * this.throwK(id || this.S().thr).cd; },
-  pouchFill() { this.pouch = POUCH.max; this.pouchT = 0; },
+  pouchFill() { this.pouch = this.pouchMax(); this.pouchT = 0; },
   pouchStep(dt) {
+    if (POUCH.perWave) { this.pouchT = 0; return; }   // batch 53
     if (!Battle.active || this.pouch >= POUCH.max) { this.pouchT = 0; return; }
     this.pouchT += dt; const rf = this.pouchRefill();
     while (this.pouchT >= rf && this.pouch < POUCH.max) { this.pouchT -= rf; this.pouch++; }
@@ -44175,10 +44387,10 @@ const Arms = {
     if (T2) this.turnTwin(T2);
   },
   // batch 47: the final forms come in pairs: twin miniguns, twin launchers
-  twin() { const k = this.main(); return (k === 'bow' || k === 'sling') && this.stageIdx(k) === 4 && this.ranged(); },
+  twin() { const k = this.main(); return (k === 'bow' || k === 'sling') && this.stageIdx(k) === armsLast(k) && this.ranged(); },
   turnTwin(T2) {
     for (const s of ['R', 'L']) {
-      const P = T2[s], left = s === 'L';
+      const P = T2[s], left = s === 'L'; if (!P) continue;   // batch 53: the one minigun has no left
       if (P.bar) P.bar.rotation.z = left ? this.spinA : -this.spinA;
       if (P.mag) { const n = left ? (this.nL || 0) : (this.nR || 0), w = -n * TAU / 5; P.mag.rotation.z = damp(P.mag.rotation.z, w, 12, 1 / 60); }
       if (P.rk) P.rk.visible = Game.simT - ((left ? this.tL : this.tR) ?? -9) > 0.32;
@@ -44190,7 +44402,7 @@ const Arms = {
     this.vm.visible = !!on;
     if (!on) return;
     const k = this.main(), si = this.stageIdx(k), cam = R.camera;
-    const P = VM_POSE[k === 'bow' ? (si <= 1 ? 'bow' : si <= 3 ? 'gun' : 'mini') : (si <= 1 ? 'sling' : si === 2 ? 'basket' : si === 3 ? 'mortar' : 'rocket')];
+    const P = VM_POSE[k === 'bow' ? (si <= 0 ? 'bow' : si <= 2 ? 'gun' : 'mini') : (si <= 1 ? 'sling' : si === 2 ? 'basket' : si === 3 ? 'mortar' : 'rocket')];
     this.kick = Math.max(0, (this.kick || 0) - rdt * 7);
     const kk = this.kick, bob = hyp(Captain.mvx || 0, Captain.mvz || 0) > 0.5 ? Math.sin(Game.realT * 9) * 0.012 : Math.sin(Game.realT * 1.6) * 0.004;
     const o = this._vo || (this._vo = new THREE.Vector3());
@@ -44213,6 +44425,7 @@ const Arms = {
     else if (key === 'rail50') { const gi = WART.inHand(g, RAIL50_S); WART.rail50(art(gi), gi); }   // batch 50
     else if (key === 'spear' || key === 'javelin') { const jav = key === 'javelin', gi = WART.inHand(g, 1); WART.spear(art(gi), gi, jav, jav ? 0.42 : 0.72, jav ? 0.86 : 1.12, 1.4); }
     else if (key === 'mortar') { const gi = WART.inHand(g, 1.3); gi.position.y = 0.2; WART.mortar(art(gi), gi); }
+    else if (key === 'mini1') { const iR = WART.inHand(g, 1.12); this.twinP = { S: 1.12, rkt: false, R: WART.mini(art(iR), iR, 1), L: null }; }   // batch 53: the one minigun (gunL stays null: his left hand holds it too)
     else if (key === 'mini' || key === 'rocket') {   // the pairs: the right one hangs in the weapon group, the left one is laid in his left hand (Captain.applyRig)
       const rkt = key === 'rocket', S = rkt ? 1.04 : 1.08, fn = rkt ? WART.rocket : WART.mini, gL = new THREE.Group(), iR = WART.inHand(g, S, rkt), iL = WART.inHand(gL, S, rkt);
       this.twinP = { S, rkt, R: fn(art(iR), iR, 1), L: fn(art(iL), iL, -1) }; this.gunL = gL;
@@ -44264,7 +44477,7 @@ const Arms = {
     }
     const k = this.main(), si = this.stageIdx(k), P = this._poses;
     if (k === 'spear') return si <= 0 ? P.spear : P.gun;   // batch 50: only the javelins are carried as a spear
-    if (k === 'bow') return si <= 1 ? P.bow0 : si <= 3 ? P.gun : P.mini;
+    if (k === 'bow') return si <= 0 ? P.bow0 : si <= 2 ? P.gun : P.mini;   // batch 53: bow, musket, the minigun (two hands), the pair
     return si <= 1 ? P.sling : si === 2 ? P.basket : si === 3 ? P.mortar : P.rocket;
   },
   // batch 31: the same weapons carried at ease (bow and sling hang at his side, guns held low across the body)
@@ -44284,11 +44497,11 @@ const Arms = {
     }
     const k = this.main(), si = this.stageIdx(k), P = this._carry;
     if (k === 'spear') return si <= 0 ? P.spear : P.gun;   // batch 50: only the javelins are carried as a spear
-    if (k === 'bow') return si <= 1 ? P.bow : si <= 3 ? P.gun : P.mini;
+    if (k === 'bow') return si <= 0 ? P.bow : si <= 2 ? P.gun : P.mini;
     return si <= 1 ? P.sling : si === 2 ? P.basket : si === 3 ? P.mortar : P.rocket;
   },
 };
-Bus.on('armsEvolve', (k, si, cy) => { if (!Hud.built) return; const S0 = ARMS_PATHS[k].stages[si]; Hud.banner(`${uiIco(S0.ico, ARMS_PATHS[k].col)} ${escapeHtml(S0.name)}`, 'Your weapon evolves', si === 4 && k !== 'blade' ? 'The final form · now you can carry any form of this line at its power (Weapons, I)' : escapeHtml(S0.desc), 'asc'); Sfx.play('ascend', { level: 3 + si }); });
+Bus.on('armsEvolve', (k, si, cy) => { if (!Hud.built) return; const S0 = ARMS_PATHS[k].stages[si]; Hud.banner(`${uiIco(S0.ico, ARMS_PATHS[k].col)} ${escapeHtml(S0.name)}`, 'Your weapon evolves', si === armsLast(k) && k !== 'blade' ? 'The final form · now you can carry any form of this line at its power (Weapons, I)' : escapeHtml(S0.desc), 'asc'); Sfx.play('ascend', { level: 3 + si }); });
 
 // ============================================================================
 // batch 32: THIRD-PERSON ARMS (TPA). Out of first person the captain WORKS his ranged weapon instead of standing in a frozen
@@ -44445,7 +44658,7 @@ const Hornets = {
 };
 const CHI_BALL = [0, 0.684, 0.204];   // batch 36: the chistera's ball, in its pocket near the tip (the basket's own space)
 const RAIL50_S = 1.16;   // batch 50: the Siegebreaker's size in his hands (WART.rail50 -> the weapon group)
-const TPA_KEYS = { bow: ['bow', 'yumi', 'musket', 'volley', 'mini'], sling: ['sling', 'slingshot', 'chistera', 'mortar', 'rocket'], spear: ['javelin', 'arquebus', 'longgun', 'sniper', 'rail50'] };   // batch 35
+const TPA_KEYS = { bow: ['bow', 'musket', 'mini1', 'mini'], sling: ['sling', 'slingshot', 'chistera', 'mortar', 'rocket'], spear: ['javelin', 'arquebus', 'longgun', 'sniper', 'rail50'] };   // batch 35
 // batch 37 (Noah: "The captain's weapons should have reload noises and firing noises"): every step of every reload makes its sound, on
 // the clock of the hands you see. [sound, at (first person / the scope: the shot clock FPV draws by), at (third person: TPA's reload
 // q), lead s]: a step's sound starts when the reload passes that point, lead seconds early so its click lands on the move (the ramrod
@@ -44599,10 +44812,11 @@ const TPA = {
     } else if (k === 'mortar') {
       M.pot = mesh(B => { B.mat(['#7a4a2e', 0.85, 0, 0]).push().s(1, 0.9, 1).sphere(0.07, 1).pop(); B.mat(DARK).push().t(0, 0.06, 0).cyl(0.025, 0.03, 0.03, 8).pop(); B.mat(['#ff9a3a', 0.4, 0, 3]).push().t(0, 0.09, 0).sphere(0.014, 0).pop(); });
       stoneBag();
-    } else if (k === 'mini' || k === 'rocket') {
-      // batch 47: the drums (and their belts) or the hornets' nest on his back, worn over the armour and the cape
+    } else if (k === 'mini' || k === 'rocket' || k === 'mini1') {
+      // batch 47: the drums (and their belts) or the hornets' nest on his back (batch 53: the one minigun wears them too, one belt), worn over the armour and the cape
       const bk = new THREE.Group(), co = (C.parts && C.parts.capeOut) || 0; bk.position.set(0, 0.27, -Math.max(0.135, co * 0.8 + 0.02)); bk.rotation.x = 0.04;
-      M.packP = (k === 'mini' ? WART.ammoPack : WART.hornetPack)((fn, par) => art(fn, par || bk), bk); R0.spine.add(bk); M.back = bk;
+      M.packP = (k !== 'rocket' ? WART.ammoPack : WART.hornetPack)((fn, par) => art(fn, par || bk), bk); R0.spine.add(bk); M.back = bk;
+      if (k === 'mini1') M.belts = [new AmmoBelt(root, 34, MAT.get('art'), 1, true)];
       if (k === 'mini') M.belts = [1, -1].map(() => new AmmoBelt(root, 34, MAT.get('art'), 1, true));
     } else if (k === 'rail50') {
       // batch 50: the Siegebreaker's harness (Noah: "some harness that attaches to the captain that would stabilize it"): a spine unit on
@@ -44804,19 +45018,19 @@ const TPA = {
       this.poleR = null;
     } else {
       // the guns, the mortar and the rocket tube stay in the right hand (the old aim pose); the shot kicks, the off hand reloads
-      const c = this.cyc(per, k === 'mini' ? 0.05 : 0.25), rk = C.readyK || 0, rammed = k === 'musket' || k === 'arquebus' || k === 'longgun';
+      const c = this.cyc(per, k === 'mini' || k === 'mini1' ? 0.05 : 0.25), rk = C.readyK || 0, rammed = k === 'musket' || k === 'arquebus' || k === 'longgun';
       const kick = c.rel >= 0 ? Math.exp(-c.rel * 3.5) * smoothstep(0, 0.12, c.rel) : 0;
       const b0 = v[0].set(0, 1, 0).applyQuaternion(tp.q);   // the weapon's axis
       const ax = v[1].copy(b0), up = v[2].set(0, 1, 0);
       const pitchUp = (amt) => { const sideA = v[3].crossVectors(ax, up).normalize(); if (sideA.lengthSq() < 1e-6) return; this._q[0].setFromAxisAngle(sideA, amt); tp.q.premultiply(this._q[0]); };
-      const kk = { musket: 1, volley: 0.8, mini: 0, mortar: 1.3, rocket: 1.1, arquebus: 1, longgun: 1.05, sniper: 0.9, rail50: 1.1 }[k] || 1;
+      const kk = { musket: 1, volley: 0.8, mini: 0, mini1: 0, mortar: 1.3, rocket: 1.1, arquebus: 1, longgun: 1.05, sniper: 0.9, rail50: 1.1 }[k] || 1;
       tp.h.addScaledVector(ax, -0.075 * kick * kk); tp.h.y += 0.02 * kick * kk; pitchUp(0.22 * kick * kk); tp.spPitch -= 0.07 * kick * kk; tp.headPitch += 0.03 * kick * kk;
       tp.h.y += breathe; tp.h.x += sway;
       { const sk = this.stabK(); if (sk) { tp.h.addScaledVector(F, 0.44 * sk); tp.spYaw += 0.22 * sk; tp.spPitch += 0.04 * sk; } }   // batch 35: the bayonet thrust
       const grip = (P, at) => v[6].set(0, at, 0).applyQuaternion(P.q).add(P.h);
-      if (k === 'mini') {
-        const firing = want && Arms.spinV > 0.55;
-        if (firing) { tp.h.x += (Math.random() - 0.5) * 0.016; tp.h.y += (Math.random() - 0.5) * 0.016; tp.spPitch += 0.06; tp.lk += 0.14; tp.rk += 0.14; tp.hipY -= 0.03; }
+      if (k === 'mini' || k === 'mini1') {
+        const firing = want && Arms.spinV > 0.55; if (k === 'mini1') tp.gl = 0.17;   /* batch 53: the left hand on the body, not the turning barrels */
+        if (firing) { tp.h.x += (Math.random() - 0.5) * 0.016; tp.h.y += (Math.random() - 0.5) * 0.016; tp.spPitch += 0.06; tp.lk += 0.14; tp.rk += 0.14; tp.hipY -= 0.03; this.beltPh = (this.beltPh + dt * 9) % 1; }   // batch 53: the belt runs
         if (want) { tp.la += 0.05; tp.ra += 0.05; }
       } else if (c.rel < 0 && !c.pend && c.q > 0.06 && c.q < 0.93 && k !== 'volley') {
         // reload: the left hand leaves the gun
@@ -44927,6 +45141,7 @@ const TPA = {
         if (dir.lengthSq() < 0.002) dir.copy(this.F); dir.normalize();
         M.arrow.visible = st.nocked && live;
         if (M.arrow.visible) { M.arrow.position.copy(nock); M.arrow.quaternion.setFromUnitVectors(v[12].set(0, 0, -1), dir); mz = v[13].copy(nock).addScaledVector(dir, M.AL + 0.06); }
+        if (!mz) mz = v[13].copy(restA).addScaledVector(dir, 0.08);   // batch 53 (Noah: "the arrows are coming from like my chest ... they should be coming from the bow")
         M.arrow2.visible = st.inHand && rk > 0.3 && !thr;
         if (M.arrow2.visible) { const d2 = v[12].copy(this.F).addScaledVector(this.U, 0.9).normalize(); M.arrow2.position.copy(gripR).addScaledVector(d2, -0.12); M.arrow2.quaternion.setFromUnitVectors(v[14].set(0, 0, -1), d2); }
       } else {
@@ -44965,6 +45180,20 @@ const TPA = {
             const c = v[5].copy(d); c.x += s * 0.2; c.y -= 0.22; c.z -= 0.1;
             M.belts[i].m.visible = gL.visible || !i; M.belts[i].lay(a, b, c, d, this.beltPh, nose);
           }
+        }
+      }
+    } else if (k === 'mini1') {
+      // batch 53: the one minigun: its muzzle, and one belt from the drum on his back to its feed
+      const T2 = Arms.twinP;
+      if (T2 && T2.R) {
+        const onGun = (wg, a, out) => { out.fromArray(a).multiplyScalar(T2.S); out.set(-out.x, -out.z, -out.y); return out.applyQuaternion(wg.quaternion).add(wg.position); };
+        mz = onGun(R0.weapon, T2.R.mz, v[13]);
+        if (M.belts && M.back && M.packP) {
+          M.back.updateMatrixWorld(true);
+          const o = M.packP.out, s = -1, a = g.worldToLocal(M.back.localToWorld(v[2].set(s * o[0], o[1], o[2]))), d = onGun(R0.weapon, T2.R.feed, v[3]);
+          const b = v[4].copy(a); b.x += s * 0.2; b.y -= 0.2; b.z += 0.02;
+          const c = v[5].copy(d); c.x += s * 0.2; c.y -= 0.22; c.z -= 0.1;
+          M.belts[0].m.visible = true; M.belts[0].lay(a, b, c, d, this.beltPh, v[11].set(0, 0, 1));
         }
       }
     } else if (k === 'chistera') {
@@ -45303,6 +45532,8 @@ const FPV = {
       const gL = new THREE.Group(), fn2 = k === 'rocket' ? WART.rocket : WART.mini; ex.add(gL); W.gL = gL;
       W.p.R = fn2((fn, p) => this.art(fn, p || g), g, 1, true); W.p.L = fn2((fn, p) => this.art(fn, p || gL), gL, -1, true); if (k === 'rocket') { g.scale.setScalar(0.74); gL.scale.setScalar(0.74); }
       if (k === 'mini') W.p.belts = [new AmmoBelt(ex, 30, this.artMat), new AmmoBelt(ex, 30, this.artMat)];
+    } else if (k === 'mini1') {   // batch 53: the one minigun, both hands on it, a belt from the drum
+      W.p.R = WART.mini((fn, p) => this.art(fn, p || g), g, 1, true); W.p.belts = [new AmmoBelt(ex, 30, this.artMat)];
     } else if (k === 'sling') {
       W.p.cA = rodM(0.0022, CORD, 4); W.p.cB = rodM(0.0022, CORD, 4);
       W.p.pouch = mk(B => { B.mat(LEATH).push().s(1, 0.55, 1.35).sphere(0.028, 1).pop(); });
@@ -45444,14 +45675,14 @@ const FPV = {
       // and to the right of the center of the screen, and the arrow should rest on top of your hand on the left side of the bow"):
       // the whole draw is mirrored. The RIGHT hand holds the bow below and right of the crosshair, the arrow lies on top of that fist
       // on the bow's left, and the LEFT hand draws the string back to the left cheek (and fetches arrows from the left)
-      const cant = 0.3, G = V(0.1, -0.1 - dip * 0.25, -0.5);
+      const cant = 0.22, G = V(0.062, -0.088 - dip * 0.25, -0.52);   // batch 53: nearer the middle, so the arrow runs out toward the crosshair
       qa.setFromEuler(this._e.set(0, -0.05, cant)); setW(G, qa);
       // the draw: release, reach to the quiver, nock, draw to the cheek, hold
       const rel = ts < 0.16 && ts >= 0, reload = c < 0.48;
       const drawK = rel ? 0 : c >= 0.88 ? 1 : c <= 0.48 ? 0 : E_IO((c - 0.48) / 0.4);
       const flex = drawK * (k === 'yumi' ? 0.2 : 0.26);
       P.limbU.pv.rotation.x = flex; P.limbL.pv.rotation.x = -flex;
-      const nockRest = wp(0, 0.025, 0.13), anchor = V(-0.05, -0.052, -0.245);
+      const nockRest = wp(0, 0.025, 0.13), anchor = V(-0.012, -0.082, -0.125);   // batch 53 (Noah: "my arm goes in my face"): anchored at the corner of the mouth like a real archer, the hand under the eye line
       const nock = nockRest.clone().lerp(anchor, drawK);
       if (rel) nock.z += Math.sin(ts * 90) * Math.exp(-ts * 22) * 0.02;
       const tipU = P.limbU.tip.clone().applyQuaternion(P.limbU.pv.quaternion).add(P.limbU.pv.position).applyMatrix4(g.matrix);
@@ -45525,6 +45756,21 @@ const FPV = {
       else { this.grip(AR, wp(0, 0, 0.0), wd(0, 0, 1), wd(0.85, 0.5, 0));   /* batch 47: overhand, the thumb to the rear, the wrist under the shaft (the arm bent over the top of it) */ this.curl(AR, held ? [curlR, curlR + 0.04, curlR + 0.06, curlR + 0.08] : curlR, held ? 0.75 : 0.4); }
       this.grip(AL, V(-0.2, -0.52, -0.14), V(0, 1, 0), V(-1, 0, 0)); this.curl(AL, 0.6, 0.4);
       this._mz.copy(wp(0, 0, -0.3));
+    } else if (k === 'mini1') {
+      // batch 53: the one minigun: carried low on the right, the right hand on its cross handle, the left hand under the body
+      const fire = want && Arms.spinV > 0.55, sh = fire ? 0.0035 : 0, kr = ts >= 0 && fire ? Math.exp(-ts * 26) * 0.35 : 0, rn = () => (Math.random() - 0.5) * sh, PP = P.R;
+      g.position.set(0.125 + rn(), -0.128 + rn() - dip * 0.25, -0.43 + rn() + kr * 0.03); g.quaternion.setFromEuler(this._e.set(0.06 + kr * 0.03 - dip * 0.5, 0.06, -0.05));
+      g.updateMatrix(); g.updateMatrixWorld(true);
+      if (PP.bar) PP.bar.rotation.z = -Arms.spinA;
+      this._mz.fromArray(PP.mz).applyMatrix4(g.matrix);
+      if (thr) this.throwHand(thr, AR, P);
+      else { const pp = V(0, 0, 0).applyMatrix4(g.matrix), dd = V(-1, 0, 0).applyQuaternion(g.quaternion), bb = V(0, 1, 0.25).applyQuaternion(g.quaternion); this.grip(AR, pp, dd, bb); this.curl(AR, [want ? 0.72 : 0.45, 0.92, 0.95, 0.97], 0.7); }
+      { const pp = V(-0.062, -0.085, -0.13).applyMatrix4(g.matrix), dd = V(0.35, -1, 0).applyQuaternion(g.quaternion), bb = V(-0.7, 0.7, 0).applyQuaternion(g.quaternion); this.grip(AL, pp, dd, bb); this.curl(AL, 0.6, 0.45); }   // the left hand clamps the body's left flank
+      if (P.belts) {
+        if (fire) this._bp = ((this._bp || 0) + dt * 9) % 1;
+        const d = V(...PP.feed).applyMatrix4(g.matrix), a = V(0.5, -0.62, -0.1), b = V(0.5, -0.42, -0.3), c = V(d.x + 0.13, d.y - 0.1, d.z - 0.02);
+        P.belts[0].lay(a, b, c, d, this._bp || 0, V(0, 0, -1));
+      }
     } else if (k === 'mini' || k === 'rocket') {
       // batch 47: one in each hand, low left and low right, their muzzles closing on the crosshair
       const rkt = k === 'rocket', fire = !rkt && want && Arms.spinV > 0.55, sh = fire ? 0.0035 : 0, at = Arms.sideN ? -1 : 1, kr = ts >= 0 ? (rkt ? kick : fire ? Math.exp(-ts * 26) * 0.35 : 0) : 0, rn = () => (Math.random() - 0.5) * sh;
@@ -45723,7 +45969,7 @@ const FootHud = {
     this.el = el; this._pr = null; this._hp = null;
     this.radarCtx = el.querySelector('.radar canvas').getContext('2d');
     Hud.setField(true);
-    Hud.keys('foot', `<span><span class="key">WASD</span> move</span><span><span class="key">LMB</span> attack</span><span><span class="key">RMB</span> ${Arms.main() === 'axe' ? 'throw the axes' : 'block'}</span>${ART_KEYS[Arms.main()] ? `<span><span class="key">LMB</span> hold: ${ART_KEYS[Arms.main()]}</span>` : ''}<span><span class="key">Shift</span> sprint</span><span><span class="key">V</span> dodge</span><span><span class="key">F</span> tower / build / castle</span><span><span class="key">U</span> upgrades</span><span><span class="key">I</span> weapons</span><span><span class="key">Z</span> switch weapon</span><span><span class="key">E</span> throw</span><span><span class="key">Tab</span> map</span>`, 9);
+    Hud.keys('foot', `<span><span class="key">WASD</span> move</span><span><span class="key">LMB</span> attack</span><span><span class="key">RMB</span> ${Arms.main() === 'axe' ? 'throw the axes' : 'block'}</span>${ART_KEYS[Arms.main()] ? `<span><span class="key">LMB</span> hold: ${ART_KEYS[Arms.main()]}</span>` : ''}<span><span class="key">Shift</span> sprint</span><span><span class="key">V</span> dodge</span><span><span class="key">F</span> tower / build / castle</span><span><span class="key">U</span> upgrades</span><span><span class="key">I</span> weapons</span><span><span class="key">Z</span> switch weapon</span><span><span class="key">R</span> throw</span><span><span class="key">Tab</span> map</span>`, 9);
   },
   destroy() { if (this.el) { Picker.close(); this.el.remove(); this.el = null; if (!Possess.active) Hud.setField(false); } },
   // batch 46: the ring round the crosshair: the axes' fury (red, blazing in a Blood Rage) or the hammer's charge (gold, in three parts)
@@ -45764,19 +46010,19 @@ const FootHud = {
       if (it) {
         if (it.kind === 'castle') pr = `<span><span class="key">E</span>Enter the castle</span>` + (Castle.keepReady() ? `<span class="upr"><span class="key">R</span>Man the ${escapeHtml(KEEP_TREES[Castle.P.keep.tree].name)}</span>` : '');
         else if (it.kind === 'build') pr = `<span><span class="key">F</span>Build a tower</span>`;
-        else { const tt = it.t, ec = tt.enhanceCost(), rc = tt.dur < tt.durMax ? tt.repairCost() : 0; pr = `<span><span class="key">F</span>${it.kind === 'cmd' ? (tt.autoDead ? 'Automaton wrecked · back next wave' : 'Lead the squad') : 'Climb in'}</span>${tt.canUpgrade() ? '<span class="upr"><span class="key">U</span>▲ Upgrade ready</span>' : ''}<span class="gpr${Loot.gold >= ec ? '' : ' no'}"><span class="key">G</span>Reinforce ${fmt(ec)}g</span>${rc > 0 ? `<span class="gpr rep${Loot.gold >= rc ? '' : ' no'}"><span class="key">T</span>Repair ${fmt(rc)}g</span>` : ''}`; }
+        else { const tt = it.t, ec = tt.enhanceCost(), rc = tt.dur < tt.durMax ? tt.repairCost() : 0; pr = `<span><span class="key">F</span>${it.kind === 'cmd' ? (tt.autoDead ? 'Automaton wrecked · back next wave' : 'Lead the squad') : 'Climb in'}</span>${tt.canUpgrade() ? '<span class="upr"><span class="key">U</span>▲ Evolve ready</span>' : ''}<span class="gpr${Loot.gold >= ec ? '' : ' no'}"><span class="key">G</span>Upgrade ${fmt(ec)}g</span>${rc > 0 ? `<span class="gpr rep${Loot.gold >= rc ? '' : ' no'}"><span class="key">T</span>Repair ${fmt(rc)}g</span>` : ''}`; }
       }
     }
     if (pr !== this._pr) { this._pr = pr; this.el.querySelector('.prompt').innerHTML = pr; }
     // batch 17: the weapon in hand, the throwable and its cooldown, Weapon Upgrades waiting to be spent
     { const A = Arms.S(), k = A.main, S0 = Arms.stage(k), T = THROWS[A.thr], key = k + Arms.lv(k) + A.thr + A.tok + !!C.pilot + !!C.cmd, ae = this.el.querySelector('.arms');
       if (ae._k !== key) { ae._k = key; ae.style.display = C.pilot || C.cmd ? 'none' : '';
-        ae.innerHTML = `${A.tok ? `<div class="aw tok">${uiIco('a_weaponup', '#7fe8ff')}<div><b>${A.tok}</b><small>upgrades · <span class="key">I</span></small></div></div>` : ''}<div class="aw">${uiIco(S0.ico, ARMS_PATHS[k].col)}<div><b>${escapeHtml(Arms.stageName(k))}</b><small>Lv ${Arms.lv(k)} · <span class="key">Z</span> switch</small></div></div><div class="aw tw" title="Throwable pouch: +1 over time, full every wave">${uiIco(T.ico, T.col)}<div class="cdm"></div><i class="rfb"></i><b class="pn">${Arms.pouch | 0}</b><span class="key">E</span></div>`; }
+        ae.innerHTML = `${A.tok ? `<div class="aw tok">${uiIco('a_weaponup', '#7fe8ff')}<div><b>${A.tok}</b><small>upgrades · <span class="key">I</span></small></div></div>` : ''}<div class="aw">${uiIco(S0.ico, ARMS_PATHS[k].col)}<div><b>${escapeHtml(Arms.stageName(k))}</b><small>Lv ${Arms.lv(k)} · <span class="key">Z</span> switch</small></div></div><div class="aw tw" title="Throwables: a supply each wave (Throwing Racks in the castle carry more)">${uiIco(T.ico, T.col)}<div class="cdm"></div><i class="rfb"></i><b class="pn">${Arms.pouch | 0}</b><span class="key">R</span></div>`; }
       const tw = ae.querySelector('.tw'); if (tw) {   // batch 43: the pouch: how many in hand, the refill bar, the throw's own recovery, a flash when empty
         const pn = Arms.pouch | 0, pe = tw.querySelector('.pn');
-        if (tw._pn !== pn && pe) { tw._pn = pn; pe.textContent = pn; tw.classList.toggle('empty', pn < 1); tw.classList.toggle('full', pn >= POUCH.max); }
+        if (tw._pn !== pn && pe) { tw._pn = pn; pe.textContent = pn; tw.classList.toggle('empty', pn < 1); tw.classList.toggle('full', pn >= Arms.pouchMax()); }
         tw.style.setProperty('--cd', (Arms.throwT / Math.max(0.01, Arms.throwRec(A.thr))).toFixed(3));
-        tw.style.setProperty('--rf', (pn >= POUCH.max ? 1 : Arms.pouchT / Math.max(0.01, Arms.pouchRefill(A.thr))).toFixed(3));
+        tw.style.setProperty('--rf', (pn / Math.max(1, Arms.pouchMax())).toFixed(3));   // batch 53: the ring shows what is left of the wave's supply
         const fl = Game.realT - (Arms.pouchEmptyT || -9) < 0.4; if (tw._fl !== fl) { tw._fl = fl; tw.classList.toggle('flash', fl); } } }
     this.artGauge(C);
     this.el.querySelector('.clickaim').classList.toggle('on', !Input.locked && !Game.paused && !UI.pauseOpen && Cam.mode !== 'fly');
@@ -45929,7 +46175,7 @@ const Villagers = {
       v.mesh = new THREE.Mesh(this.geo, MAT.get('static'));
       v.mesh.castShadow = true;
       v.mesh.scale.setScalar(1.25);
-      World.group.add(v.mesh);
+      v.mesh.visible = false;   // batch 53 (Noah: "get rid of any trace of those kinds of guys, it is just noise"): the crews are never seen; their help is the same
       this.list.push(v);
     }
   },
@@ -45947,14 +46193,14 @@ const Villagers = {
     const m = this.maxTotal(), n = m - this.total;
     if (n <= 0) return;
     this.grant(n);
-    if (loud && Battle.active && !Battle.attract) { Sfx.play('villager'); if (typeof Hud !== 'undefined' && Hud.toast) Hud.toast(n > 1 ? `${n} villagers join the castle` : 'A villager joins the castle'); }
+    void loud;   // batch 53: no villager toasts
     Bus.emit('villagerTrained', this.total);
   },
   needScore(t) { return (t.dur < t.durMax ? 100 * (1 - t.dur / Math.max(1, t.durMax)) + 40 : 0) + (t.level || 1) * 6 + (t.enh || 0) * 2 - hyp(t.x, t.z) * 0.05; },
   autoAssign() {
     if (!Battle.active || !this.idle().length) return;
     const need = Towers.list.filter(t => t.form && !t.engineer && !t.noEng).sort((a, b) => this.needScore(b) - this.needScore(a));
-    for (const t of need) if (!this.assign(t)) break;
+    for (const t of need) if (!this.assign(t, true)) break;   // batch 53: at once (no one walks out)
   },
   // send a villager out to man a tower (the free one nearest it)
   assign(t, instant) {
@@ -45968,8 +46214,7 @@ const Villagers = {
     v.state = instant ? 'eng' : 'walk';
     if (instant) { v.x = v.wx; v.z = v.wz; }
     t.computeStats();
-    Sfx.play('ui');
-    Bus.emit('engineer', t, true);
+    Bus.emit('engineer', t, true);   // batch 53: silent
     return true;
   },
   unassign(t) {
@@ -46004,7 +46249,7 @@ const Villagers = {
           const k = 1 + Armory.power('engRepair') / 100;
           t.repair(t.durMax * ENG_REPAIR * k * dt);
           v.workT -= dt;
-          if (v.workT <= 0) { v.workT = 0.45; FX.sparks(lerp(v.x, t.x, 0.35), World.groundY(v.x, v.z) + 0.9, lerp(v.z, t.z, 0.35), 3, 3, [3.4, 2.4, 1.2], 0.3, 0.05); if (Math.random() < 0.35) Sfx.play('repair', { x: v.x, z: v.z }); }
+          if (v.workT <= 0) v.workT = 0.45;   // batch 53: no sparks or hammering from a crew no one sees
         }
       } else if (v.state === 'idle') {
         // potter about the courtyard
@@ -46882,7 +47127,7 @@ const STORY_SHOTS = [
   { d: 4.6, cam: 'ruin', big: 'One by one, the castles fell.', small: 'Our lord’s was the last. It burned before dawn.', tint: 1, fires: 1, sfx: 'boom' },
   { d: 4.6, cam: 'beasts', big: 'Now his rams come for what is left.', small: 'A hut on a hill. The villagers who got out. And you.', tint: 1, foes: 1, sfx: 'horn' },
   { d: 5.4, cam: 'hamlet', big: 'Every ram you break leaves iron and gold behind.', small: 'The villagers build towers with it. Giants carry relics that raise the hut into a castle.', sfx: 'drum' },
-  { d: 4.8, cam: 'captain', big: 'A straw hat. A plain sword. No towers yet.', small: 'Hold this valley. Then march on, valley by valley, to the Shogun’s Last Castle.', sfx: 'blade', pos: 'low' },
+  { d: 4.8, cam: 'captain', big: 'A straw hat. A shepherd’s staff. No towers yet.', small: 'Hold this valley. Then march on, valley by valley, to the Shogun’s Last Castle.', sfx: 'blade', pos: 'low' },
   { d: 3.8, cam: 'title', title: 1, sfx: 'slam', pos: 'high' },
 ];
 const StoryCine = {
@@ -47417,7 +47662,7 @@ const Interp = {
 const Game = {
   acc: 0, alpha: 1, H: 1 / 60, renderT: 0, fk: 1, fdt: 1 / 60, errs: {}, errN: 0, _recovT: -99,   // batch 43: the fixed step, per-frame scale, error guards
   simA: 0, inSim: false,   // batch 36: simA = the sim's time in REAL seconds (slow-mo and 2x/3x folded in), for placing sounds
-  t: 0, realT: 0, simT: 0, last: 0, speed: 1, paused: false, hitStopT: 0, slowMoT: 0, slowMoK: 1, state: 'boot', frameN: 0, attractT: 0, orbitA: 0, lastKeyT: {},
+  t: 0, realT: 0, simT: 0, last: 0, speed: 1, paused: false, hitStopT: 0, slowMoT: 0, slowMoK: 1, upFreeze: null, state: 'boot', frameN: 0, attractT: 0, orbitA: 0, lastKeyT: {},
   stepSim(dt) {
     Game.simT += dt;
     Interp.capture();   // batch 43: where everything stood before this step
@@ -47442,7 +47687,11 @@ const Game = {
       Choice.update();
       if (!Choice.open) this.handleKeys(realDt);
     });
-    const running = Battle.active && !this.paused && Battle.state !== 'defeat' && !(Battle.state === 'victory' && !Battle.attract) && !FoeIntro.hold;   // batch 35: a new foe's close-up holds time like the upgrade cards
+    // batch 53: a tower's rebuild holds time frozen (the world, the captain, the foes) while the camera watches it; when the view starts back
+    // to him, time eases in over TOWER_UP.easeIn (a smooth, quick return). Never longer than 3 s, never while the cards are up
+    let upHold = false;
+    if (this.upFreeze) { const U = this.upFreeze, s = Cam.show; U.T += realDt; upHold = !!(s && s.t === U.t && s.dir > 0 && s.hold > 0 && U.T < 3 && Battle.active); if (!upHold && !Choice.open) { this.upFreeze = null; this.slowMoT = 0; this.slowMo(TOWER_UP.easeIn, TOWER_UP.easeK); } }
+    const running = Battle.active && !this.paused && Battle.state !== 'defeat' && !(Battle.state === 'victory' && !Battle.attract) && !FoeIntro.hold && !upHold;   // batch 35: a new foe's close-up holds time like the upgrade cards
     let speed = this.state === 'title' ? 1 : this.speed;
     if (Possess.state === 'enter') speed *= 0.35;
     // sword feel: a few hundredths of a second of hit-stop on impact, a breath of slow motion for the big moments
@@ -47467,7 +47716,7 @@ const Game = {
     }
     this.renderT = this.simT - (1 - this.alpha) * H;
     gd('cine', () => { BreachCine.update(realDt, dt); FoeIntro.update(realDt); });   // batch 35
-    gd('fx', () => FX.update(dt));
+    gd('fx', () => FX.update(upHold ? realDt : dt));   // batch 53: the rebuild's dust and sparks still fly while time is held
     gd('towerUp', () => TowerUp.update(realDt));   // batch 49
     if (DevMode.on) gd('dev', () => DevMode.update());   // batch 49
     if (Battle.active) gd('captain', () => Captain.update(realDt, dt));
@@ -47685,7 +47934,7 @@ const Game = {
     if (Input.hit('KeyQ') && !(Hud.sel instanceof Tower) && Captain.inVillage() && !Captain.ctl) { if (Captain.popOut() || Captain.leapOut()) return; }
     if (Input.hit('KeyH')) { if (Captain.goHome()) Sfx.play('ui'); }
     // the castle view: E mans the keep's weapon
-    if ((Input.hit('KeyE') || (Input.hit('KeyR') && !(Hud.sel instanceof Tower))) && (Hud.sel === Castle || Captain.inVillage())) { if (Castle.keepReady()) { Keep.enter(); return; } if (Castle.keepTier() >= 1) { Castle.offerTree(); return; } }
+    if ((Input.hit('KeyE') || (Input.hit('KeyR') && !(Hud.sel instanceof Tower) && !Captain.ctl)) && (Hud.sel === Castle || Captain.inVillage())) {   /* batch 53: on foot R throws */ if (Castle.keepReady()) { Keep.enter(); return; } if (Castle.keepTier() >= 1) { Castle.offerTree(); return; } }
     const sel = Hud.sel;
     if (Input.hit('KeyQ') && sel instanceof Tower) Captain.requestTower(sel, { player: true });
     if (Input.hit('KeyT') && sel instanceof Tower) { const i = TARGET_MODES.indexOf(sel.mode); sel.mode = TARGET_MODES[(i + 1) % 4]; sel.modeSet = true; Hud.panelKey = ''; Sfx.play('ui'); }
@@ -47996,7 +48245,7 @@ const DevMode = {
       case 'lv': { const L = +a[0]; SAVE.capXp = 10 * (L - 1) + 3 * (L - 1) * (L - 2); Captain.refreshStats(true); return; }
       case 'godcap': this.opts.god = !this.opts.god; return;
       case 'arm': { const kk = a[0], i = +a[1], A = Arms.S(); A.got[kk] = 1; A.lv[kk] = Math.max(i * ARMS_FORM, Math.min(A.lv[kk] || 0, (i + 1) * ARMS_FORM - 1)); A.main = kk; A.pick[kk] = i < Arms.topIdx(kk) ? i : null; Arms._stage = -1; Arms._em = null; Captain.refreshStats(true); return; }
-      case 'thr': { const A = Arms.S(); A.own[a[0]] = 1; A.tlv[a[0]] = Math.max(A.tlv[a[0]] || 0, THROW_MAX); Arms.equipThrow(a[0]); Arms.pouch = POUCH.max; return; }
+      case 'thr': { const A = Arms.S(); A.own[a[0]] = 1; A.tlv[a[0]] = Math.max(A.tlv[a[0]] || 0, THROW_MAX); Arms.equipThrow(a[0]); Arms.pouch = Arms.pouchMax(); return; }
       case 'stg': { const v = a[0]; const s = v[0] === '=' ? +v.slice(1) : Castle.stage() + (+v); this.stage(clamp(s, 1, STAGE_MAX)); return; }
       case 'max': { const P = Castle.P; P.relics = RELIC_DEFS.map(r => r.id); P.asc = P.asc || {}; for (const q in ASC) P.asc[q] = ASC[q].max; for (const q in WORKS) P.works[q] = WORKS[q].max; if (!P.keep.tree) P.keep.tree = 'gun'; P.shop = P.shop || {}; for (const q of SHOP_ORDER) if (SHOP[q].max > 0) P.shop[q] = Math.max(P.shop[q] || 0, Math.min(30, SHOP[q].max)); this.castle(); return; }
       case 'reset': { const P = Castle.P; P.relics = []; P.asc = {}; for (const q in P.works) P.works[q] = 0; P.boon = {}; this.castle(); return; }
@@ -48129,7 +48378,8 @@ function boot() {
   requestAnimationFrame(loop);
 }
 
-window.__ks = { B52: { flurryPose, CapIK, CapKO, CAP_KO, CP, capPoseCopy, capPose, Captain, Frac, FRAC, FX, Bosses, Sfx, SFX, Foley, KSFoley, FOLEY_OF, WAVE_CALLS, Battle, Enemies },   // batch 52
+window.__ks = { B53: { FPV, TPA, Arms, ICO, uiIco, ARMS_PATHS, armsN, armsLast, Captain, Castle, R, Cam, Walls, CastleCards, TowerUp, TOWER_UP, Lessons, LESSONS, POUCH, SHOP, WAVE_CALLS, KSFoley },   // batch 53 (more added below)
+  B52: { flurryPose, CapIK, CapKO, CAP_KO, CP, capPoseCopy, capPose, Captain, Frac, FRAC, FX, Bosses, Sfx, SFX, Foley, KSFoley, FOLEY_OF, WAVE_CALLS, Battle, Enemies },   // batch 52
   B51: { Lessons, LESSONS, StoryCine, STORY_SHOTS, Arms, Possess, FX, Frac, FRAC, DEATH_CROWD, Guide },   // batch 51
   B50: { Dread, DREAD, WAVE_CHARS, WAVE_SHAPE, SIZE_HPK, SIZE_LADDER, sizeWin, HORDE, HP_BAR, PAD_TOP_R, hpTxt, FRAC, Frac, BlackSun, BLACKSUN, ENEMY, ENEMY_DEFS, TOWERS, VOWS, Waves, Siege, Foley, FOLEY_OF, WAVE_CALLS },   // batch 50 test hooks
   B49: { DevMode, TowerUp, TOWER_UP, FRAC, Frac, BOON, BOON_ACT, Boons, CastleCards, CARD_RAR, SHOP, SHOP_ROWS, SHOP_PREV, SHOP_CHAIN, TWIN_MINI, Arms, Castle, Towers, Combat, Captain, Cam },
