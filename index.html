@@ -3220,7 +3220,7 @@ function KSFoley() {
   for (const k of Object.keys(V)) S['v_' + k] = V[k];
   S.v_deep = () => V.roar(true);
   // ---- the captain hurt, towers and gates ----
-  S.capHurt = () => { const x = buf(0.4); add(x, norm(thud(0.2, 700, 0.03, 70, 1), 0.9), 0); const c = buf(0.2); c[0] = 1; add(x, norm(modes(c, metalModes(450, 2400, 6, 0.06, 1)), 0.35), 0.002); return norm(trim(x), 0.95); };
+  // (batch 52: the captain's hurt sounds are with the war calls, below: they need voice())
   S.siegeShot = () => { const x = buf(0.7); const c = buf(0.2); c[0] = 1; add(x, norm(modes(c, [[230, 0.05, 1], [520, 0.03, 0.6], [1100, 0.015, 0.4]]), 0.7), 0); add(x, whoosh(0.4, 900, 600, 400, 0.4), 0.02); return norm(trim(x), 0.95); };
   S.siegeHit = () => { const x = buf(1.0); add(x, norm(thud(0.4, 900, 0.06, 50, 1.2), 0.9), 0); grains(x, 0.01, 0.5, 26, 600, 3000, 0.2, 1.6); const c = buf(0.3); c[0] = 1; add(x, norm(modes(c, [[180, 0.05, 1], [410, 0.03, 0.7], [890, 0.02, 0.5]]), 0.4), 0); return norm(trim(verb(x, 0.9, 2000, 0.1, 0.01, 100)), 0.95); };
   // batch 42 (Noah #18: "The sound effects from using the weapons when I'm an automaton are lackluster in a lot of cases, especially with
@@ -3375,7 +3375,7 @@ function KSFoley() {
   }
   // a heavy drum out on the field: the skin's slap, its pitch falling, the shell's second mode
   function wdrum(f, g, tau) {   // (the slap, the shell's overtones and the stick carry it on small speakers too)
-    const x = buf(0.9), l = BQ('lp', 900, 0.7), sl = BQ('bp', rr(1100, 1700), 0.9); let ph = 0;
+    const x = buf(Math.max(0.9, (tau || 0.32) * 6.5)), l = BQ('lp', 900, 0.7), sl = BQ('bp', rr(1100, 1700), 0.9); let ph = 0;   /* batch 52: long enough for its own decay (a long drum was cut off with a click) */
     for (let i = 0; i < x.length; i++) { const t = i / SR; ph += f * (1 + 0.55 * Math.exp(-t / 0.03)) / SR; x[i] = (Math.sin(TAU * ph) * Math.exp(-t / (tau || 0.32)) * 1.3 + l.p(nz()) * Math.exp(-t / 0.018) * 1.4 + Math.sin(TAU * ph * 1.59) * Math.exp(-t / 0.09) * 0.35
       + Math.sin(TAU * ph * 2.31) * Math.exp(-t / 0.07) * 0.5 + Math.sin(TAU * ph * 3.63) * Math.exp(-t / 0.045) * 0.35 + Math.sin(TAU * ph * 5.1) * Math.exp(-t / 0.03) * 0.2 + sl.p(nz()) * Math.exp(-t / 0.014) * 3.2) * g; }
     return x;
@@ -3481,6 +3481,110 @@ function KSFoley() {
     for (let k = 0; k < 3; k++) { add(x, norm(thud(1.1, 160, 0.3, 26, 2.2), 0.9 - k * 0.1), 1.3 + k * 0.95); grains(x, 1.32 + k * 0.95, 1.9 + k * 0.95, 30, 800, 3000, 0.04, 1.8); }
     return far(x, { lp: 2400, rt: 3.0, wet: 0.36 });
   };
+  // batch 52 (Noah: "The new sound effects for new round sound haunting. It should sound like someone is about to wage war on you, not haunt
+  // you"): the wave calls are now close and loud, not echoes off the hills: war drums driving faster, iron beaten on shields, a war band's roar
+  // and the stamp of an army. (The batch 50 calls are kept above, unused: wvWhistle, wvMarch, wvGate, wvDrums.)
+  // a war band shouting as one: n voices on one vowel, each its own pitch, timing and throat. o: f0 [lo, hi], pitch(u), amp(u), F, spread, att, rel
+  const VOW = { a: [[780, 4, 1], [1180, 5, 0.65], [2550, 7, 0.32], [3400, 8, 0.12]], o: [[540, 4, 1], [900, 5, 0.6], [2450, 7, 0.22]], e: [[560, 4, 1], [1800, 6, 0.55], [2600, 7, 0.3]] };
+  function warBand(len, n, o) {
+    const x = buf(len + 0.4);
+    for (let k = 0; k < n; k++) {
+      const f0 = rr(o.f0[0], o.f0[1]), d0 = rr(0, o.spread || 0.07), L = len * rr(0.86, 1.04), vf = rr(0.92, 1.08), P = o.pitch || (() => 1);
+      const v = voice({ len: L, f0: (u, t) => f0 * P(u), rough: rr(0.25, 0.5), sub: rr(0, 0.25), jit: rr(0.02, 0.05), F: (o.F || VOW.a).map(([f, q, g]) => [f * vf * rr(0.96, 1.04), q, g]), breath: rr(0.2, 0.4), breathF: 1600, buzz: rr(2, 3.2), att: o.att || 0.03, rel: o.rel || 0.12, lp: 4600, amp: o.amp });
+      add(x, norm(v, 1), d0, rr(0.6, 1) / Math.sqrt(n));
+    }
+    return x;
+  }
+  // iron beaten on iron (a blade on a shield, a club on a plate): a hard, dirty clash that dies at once
+  function clash(x, t, g) { add(x, norm(burst(0.1, rr(2200, 3200), 0.8, 0.0008, 0.022, 700), 0.8 * g), t); const c = buf(0.15); c[0] = 1; add(x, norm(modes(c, metalModes(380, 3600, 8, 0.035, 1)), 0.55 * g), t + 0.001); add(x, norm(thud(0.15, 900, 0.02, 120, 0.4), 0.35 * g), t); }
+  // an army's stamp: many feet on the ground at once
+  function stamp(x, t, g, n) { for (let j = 0; j < (n || 6); j++) { const tj = t + rr(0, 0.04); add(x, thud(0.3, rr(180, 300), rr(0.04, 0.07), rr(40, 55), 1.4), tj, g * rr(0.5, 1)); grains(x, tj, tj + 0.05, 4, 600, 2600, 0.08 * g, 1.2); } }
+  // what makes it close and big: a short room, a little drive
+  function near(x, o) { o = o || {}; if (o.tilt !== 0) { const t = o.tilt || 8, sh = BQ('ls', 170, 0.7, -t), pk = BQ('pk', 1000, 0.7, t * 0.6), pr = BQ('pk', 2800, 1, t * 0.35); for (let i = 0; i < x.length; i++) x[i] = pr.p(pk.p(sh.p(x[i]))); }   /* it carries on laptop speakers too */ sat(norm(x, 1), o.drive || 1.6); return norm(fadeOut(trim(verb(x, o.rt || 1.1, o.damp || 4200, o.wet || 0.18, 0.012, 90)), 0.15), 0.95); }
+  S.wvWarDrums = () => {   // war drums driving faster and faster: DON . DON . DON DON don-don-don-don DOKON! and the band answers HA!
+    const x = buf(3.6), f = rr(54, 62), T = [0, 0.46, 0.86, 1.16, 1.4, 1.58, 1.72, 1.84, 1.95, 2.2], K = [1, 0.9, 0.9, 0.85, 0.7, 0.72, 0.76, 0.8, 0.86, 1.5];
+    T.forEach((s, i) => { add(x, wdrum(f * (i === T.length - 1 ? 0.82 : rr(0.97, 1.03)), K[i], i === T.length - 1 ? 0.55 : 0.24), s + rr(-0.008, 0.008)); if (i > 3) add(x, wdrum(f * 1.45, 0.3 * K[i], 0.12), s + 0.01); });
+    add(x, norm(thud(0.8, 240, 0.14, 34, 2), 0.7), 2.2);
+    add(x, warBand(0.34, 14, { f0: [150, 200], pitch: u => 1.12 - 0.3 * u, F: VOW.a, att: 0.015, rel: 0.12 }), 2.22, 0.75);
+    return near(x, { rt: 1.0, wet: 0.2 });
+  };
+  S.wvShields = () => {   // iron beaten on shields, the ranks stamping with it, faster, then all at once and a roar
+    const x = buf(3.8); let t = 0, gap = 0.5;
+    for (let k = 0; k < 9; k++) { clash(x, t, 0.55 + k * 0.05); stamp(x, t + 0.005, 0.5 + k * 0.05, 5); for (let j = 0; j < 3; j++) clash(x, t + rr(0.008, 0.05), 0.25); t += gap; gap = Math.max(0.16, gap * 0.82); }
+    clash(x, t + 0.06, 1); stamp(x, t + 0.06, 1.1, 10); for (let j = 0; j < 6; j++) clash(x, t + 0.06 + rr(0, 0.05), 0.4);
+    add(x, warBand(1.1, 16, { f0: [130, 175], pitch: u => 1 + 0.22 * Math.sin(Math.PI * Math.min(1, u * 1.6)) - 0.15 * u, F: VOW.a, att: 0.05, rel: 0.35 }), t + 0.1, 0.8);
+    return near(x, { rt: 1.2, wet: 0.2, tilt: 4 });
+  };
+  S.wvWarCry = () => {   // the war band's cry: HO! . HO! . HO! then the long roar over the drum and the stamp
+    const x = buf(3.8), f = rr(56, 64);
+    for (let k = 0; k < 3; k++) { const t0 = k * 0.55; add(x, warBand(0.3, 14, { f0: [140, 185], pitch: u => 1.1 - 0.25 * u, F: VOW.o, att: 0.012, rel: 0.1 }), t0, 0.62); add(x, wdrum(f, 0.9, 0.22), t0); stamp(x, t0, 0.6, 6); }
+    add(x, warBand(1.6, 18, { f0: [125, 170], pitch: u => 1 + 0.25 * Math.sin(Math.PI * Math.min(1, u * 1.4)) - 0.2 * u, F: VOW.a, att: 0.08, rel: 0.5 }), 1.7, 0.9);
+    add(x, wdrum(f * 0.85, 1.4, 0.5), 1.7); stamp(x, 1.7, 1, 10); clash(x, 1.72, 0.6);
+    return near(x, { rt: 1.2, wet: 0.22 });
+  };
+  S.wvMarchWar = () => {   // the army's march, close and coming on: stamp, stamp, the drum, iron rattling, a shout every fourth step
+    const x = buf(3.6), per = rr(0.32, 0.36), f = rr(58, 66);
+    for (let k = 0; k < 9; k++) {
+      const t0 = k * per; stamp(x, t0, 0.55 + k * 0.06, 7); if (k % 2 === 0) add(x, wdrum(f, 0.7 + k * 0.04, 0.2), t0);
+      grains(x, t0 + 0.02, t0 + 0.14, 10, 1800, 6000, 0.05, 1.3);   // armour and kit rattling
+      if (k % 4 === 3) add(x, warBand(0.26, 12, { f0: [145, 190], pitch: u => 1.08 - 0.25 * u, F: VOW.e, att: 0.012, rel: 0.08 }), t0 + 0.02, 0.55);
+    }
+    const tE = 9 * per; add(x, wdrum(f * 0.8, 1.5, 0.5), tE); stamp(x, tE, 1.2, 12); clash(x, tE + 0.01, 0.7);
+    add(x, warBand(0.9, 16, { f0: [130, 175], pitch: u => 1 + 0.18 * Math.sin(Math.PI * Math.min(1, u * 1.5)) - 0.15 * u, F: VOW.a, att: 0.04, rel: 0.3 }), tE + 0.05, 0.8);
+    return near(x, { rt: 1.1, wet: 0.2 });
+  };
+  // THE HORDE CHARGES (and surge waves): the whole army roars and runs, drums at full pelt
+  S.chargeCallWar = () => {
+    const x = buf(4.2), f = rr(56, 64);
+    add(x, warBand(2.4, 22, { f0: [120, 180], pitch: u => 0.92 + 0.35 * Math.min(1, u * 2) - 0.12 * u, F: VOW.a, att: 0.25, rel: 0.6, amp: u => 0.6 + 0.4 * Math.min(1, u * 2.5) }), 0.1, 1);
+    for (let k = 0; k < 16; k++) add(x, wdrum(f * rr(0.97, 1.03), 0.55 + k * 0.03, 0.16), k * 0.16);
+    for (let k = 0; k < 26; k++) add(x, thud(0.3, rr(200, 400), 0.06, rr(40, 60), 1), 0.2 + k * rr(0.08, 0.11), rr(0.25, 0.55));
+    for (let k = 0; k < 6; k++) clash(x, 0.4 + k * rr(0.3, 0.45), 0.35);
+    add(x, norm(rumble(3.6, 90, 0.5), 0.25), 0);
+    return near(x, { rt: 1.3, wet: 0.2, drive: 1.8 });
+  };
+  // batch 52 (Noah: "Getting attacked sounds like little clockwork bells are going off. It should sound like you are taking damage and might
+  // die. Obviously if the damage is small it doesn't need to be dramatic, but if you lose half of your health it should make a hit noise and
+  // you should know and be alarmed"): no ringing metal at all. Three weights of blow (Captain.hurt picks by the share of his health it takes):
+  // a light one is a dull body knock and a grunt; a hard one crunches armour and knocks the breath out of him; a heavy one (a quarter of his
+  // health or more) is a sickening impact, a cracking plate, a cry of pain and the ringing in his ears after it (capBeat: his heart, when low)
+  const grunt = (len, f0, vow, g, rough) => norm(voice({ len, f0: u => f0 * (1.12 - 0.35 * u), rough: rough || 0.35, sub: 0.15, jit: 0.03, F: vow === 'a' ? [[760, 4, 1], [1180, 5, 0.6], [2500, 7, 0.25]] : [[480, 4, 1], [1250, 5, 0.45], [2400, 7, 0.2]], breath: 0.45, breathF: 1500, buzz: 2.2, att: 0.012, rel: len * 0.6, lp: 3200 }), g);
+  const knock = (len, f, tau) => { const c = buf(len); c[0] = 1; c[1] = -0.5; return modes(c, [[f, tau, 1], [f * 1.63, tau * 0.6, 0.5], [f * 2.4, tau * 0.4, 0.25]]); };   // a dull, quickly damped knock (lacquer, leather, bone): no ring
+  const crunch = (len, f, g) => { const x = buf(len), b = BQ('bp', f, 0.9); let s = 0; for (let i = 0; i < x.length; i++) { const t = i / SR; if (rnd() < 0.02) s = rr(0.4, 1); s *= 0.992; x[i] = b.p(nz() * (0.3 + s)) * Math.min(1, t / 0.002) * ex(t, len * 0.3) * g; } return x; };
+  S.capHurt = () => {   // a light blow: the body takes it
+    const x = buf(0.5);
+    add(x, norm(thud(0.25, rr(380, 520), 0.035, rr(70, 90), 1.4), 0.9), 0);
+    add(x, norm(burst(0.08, rr(900, 1300), 0.9, 0.001, 0.018, 300), 0.35), 0.002);   // cloth and leather slap
+    add(x, norm(knock(0.12, rr(190, 260), 0.018), 0.3), 0.003);
+    add(x, grunt(rr(0.13, 0.18), rr(120, 150), 'u', 0.22), rr(0.03, 0.05));
+    return norm(trim(x), 0.95);
+  };
+  S.capHurtM = () => {   // a hard blow: armour gives, the breath is knocked out of him
+    const x = buf(0.9);
+    add(x, norm(thud(0.45, rr(300, 420), 0.06, rr(48, 60), 2), 1), 0);
+    add(x, norm(crunch(0.22, rr(1400, 2000), 1), 0.45), 0.004); grains(x, 0.006, 0.18, 26, 900, 4200, 0.12, 1.8);
+    add(x, norm(knock(0.2, rr(140, 180), 0.03), 0.45), 0.003);
+    add(x, grunt(rr(0.24, 0.3), rr(130, 160), 'u', 0.42, 0.5), rr(0.04, 0.06));
+    sat(norm(x, 1), 1.6);
+    return norm(trim(verb(x, 0.5, 3000, 0.07, 0.008, 120)), 0.95);
+  };
+  S.capHurtH = () => {   // a heavy blow: a sickening impact, the plate cracks, he cries out, and his ears ring
+    const x = buf(3.5);
+    add(x, norm(thud(0.9, rr(240, 320), 0.12, rr(32, 40), 2.6), 1), 0);
+    add(x, norm(thud(0.5, 900, 0.03, 90, 0.6), 0.6), 0);
+    add(x, norm(crunch(0.4, rr(1100, 1600), 1), 0.6), 0.004); grains(x, 0.006, 0.35, 60, 700, 5200, 0.14, 2);
+    { const c = buf(0.05); for (let i = 0; i < c.length; i++) c[i] = nz() * ex(i / SR, 0.004); filt(c, BQ('bp', rr(2600, 3400), 1.2)); add(x, norm(c, 0.55), 0.012); }   // the crack
+    add(x, norm(knock(0.3, rr(110, 140), 0.05), 0.5), 0.003);
+    add(x, grunt(rr(0.42, 0.55), rr(150, 185), 'a', 0.6, 0.6), rr(0.07, 0.1));   // the cry
+    sat(norm(x, 1), 2.2);
+    { const len = 3.2, r = buf(len), f = rr(3600, 4300); for (let i = 0; i < r.length; i++) { const t = i / SR; r[i] = (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * 1.007 * t)) * Math.min(1, t / 0.25) * ex(t, 0.6); } fadeOut(r, 0.6); add(x, r, 0.12, 0.05); }   // the ringing in his ears
+    return norm(trim(verb(x, 0.8, 2600, 0.1, 0.01, 120)), 0.95);
+  };
+  S.capBeat = () => {   // his heart pounding (lub-dub), when his health is low
+    const x = buf(0.6);
+    add(x, norm(thud(0.25, 140, 0.05, 44, 2.4), 1), 0); add(x, norm(thud(0.22, 120, 0.045, 50, 2), 0.7), 0.2);
+    return norm(trim(x), 0.95);
+  };
   // ---------------- batch 50: THE SIEGEBREAKER .50 (Noah: "really put a lot of effort into the sound effect. I dont like the current one.
   // Make it futuristic and cyberpunk esque"). Built in layers, the way a film weapon is: (1) the coils dump their charge (a 50 ms whine
   // racing up), (2) the report: a heavy rifle's shock and crack over a .50's deep blast, clipped, (3) the discharge: a hard electric snap
@@ -3540,7 +3644,7 @@ const FOLEY_TAKES = { shot: 4, whoosh: 4, whooshH: 2, cutS: 6, cutM: 6, cutL: 4,
   v_bellow: 2, v_moan: 2, v_creak: 2, v_deep: 2,
   sniperCap: 2, slingRel: 3, slingshotRel: 3, chisteraRel: 3, spearThrow: 3, rlQuiver: 2, rlNock: 2, rlDraw: 2, rlRam: 2, rlPowder: 2, rlCock: 2, rlTurn: 2, rlPouch: 2,
   rlBand: 2, rlBall: 2, rlPot: 2, rlRocket: 2, rlBolt: 2, rlBoltIn: 2, rlSpear: 2, spellSpirit: 3, spellFire: 3, spellStorm: 3, spellVoid: 3,   // batch 37 (batch 42: the spells)
-  siege50: 4, rlVent: 2, rlCell: 2, wvWhistle: 3, wvMarch: 2, wvGate: 2, wvDrums: 2, chargeCall: 3, giantCall: 2, warlordCall: 2, standCall: 2, heartCall: 2, dreadCall: 2 };   // batch 50: the .50, the horde's calls
+  siege50: 4, rlVent: 2, rlCell: 2, wvWarDrums: 3, wvShields: 3, wvWarCry: 3, wvMarchWar: 3, chargeCallWar: 3, capHurtM: 3, capHurtH: 3, capBeat: 2, giantCall: 2, warlordCall: 2, standCall: 2, heartCall: 2, dreadCall: 2 };   // batch 50: the .50, the horde's calls
 const FOLEY_FIRST = ['shot', 'whoosh', 'cutM', 'stepM', 'killS', 'cutS', 'stepS', 'killM', 'bow', 'musket', 'sniper', 'hitBullet', 'hitArrow', 'boom', 'cannon', 'stab', 'slash', 'zap', 'railShot', 'stepL', 'v_ram'];
 // the voices: which family speaks how (every engine family has its own voice; the biggest default to the deep roar)
 const VOICE_FAM = { hitsuji: 'ram', ushi: 'ram', inoshishi: 'ram', inu: 'hound', komainu: 'hound', uma: 'horse', kirin: 'horse', tora: 'roar', tatsu: 'roar', tori: 'caw',
@@ -3559,23 +3663,25 @@ const FOLEY_OF = {
   stab: () => 'stab', slash: () => 'slash', bite: () => 'bite', plateBreak: () => 'plateBreak',
   ramStep: o => 'step' + szK(o.size), spiderStep: () => 'skitter',
   ramVoice: o => 'v_' + (VOICE_FAM[o.fam] || (o.size === 'XL' || o.size === 'XXL' ? 'deep' : o.size === 'L' ? 'roar' : 'ram')),
-  capHurt: () => 'capHurt', siegeShot: () => 'siegeShot', siegeHit: () => 'siegeHit', zap: () => 'zap', thunder: () => 'thunder', railShot: () => 'railShot',   // batch 45
+  capHurt: o => o.sev >= 2 ? 'capHurtH' : o.sev >= 1 ? 'capHurtM' : 'capHurt', capBeat: () => 'capBeat', siegeShot: () => 'siegeShot', siegeHit: () => 'siegeHit', zap: () => 'zap', thunder: () => 'thunder', railShot: () => 'railShot',   // batch 45
  
   spellSpirit: () => 'spellSpirit', spellFire: () => 'spellFire', spellStorm: () => 'spellStorm', spellVoid: () => 'spellVoid',   // batch 42
   siege50: () => 'siege50', waveCall: o => WAVE_CALLS[(o.v | 0) % WAVE_CALLS.length],   // batch 50
-  chargeCall: () => 'chargeCall', giantCall: () => 'giantCall', warlordCall: () => 'warlordCall', standCall: () => 'standCall', heartCall: () => 'heartCall', dreadCall: () => 'dreadCall',
+  chargeCall: () => 'chargeCallWar', giantCall: () => 'giantCall', warlordCall: () => 'warlordCall', standCall: () => 'standCall', heartCall: () => 'heartCall', dreadCall: () => 'dreadCall',
 
 };
 // batch 37: the captain's releases and reloads play under their own names
 for (const k of ['slingRel', 'slingshotRel', 'chisteraRel', 'spearThrow', 'rlQuiver', 'rlNock', 'rlDraw', 'rlRam', 'rlPowder', 'rlCock', 'rlTurn', 'rlPouch', 'rlBand', 'rlBall', 'rlPot', 'rlRocket', 'rlBolt', 'rlBoltIn', 'rlSpear', 'rlVent', 'rlCell']) FOLEY_OF[k] = () => k;
 // batch 50: an ordinary wave's call: one of these, never the same twice running (Battle.waveCallV)
-const WAVE_CALLS = ['wvWhistle', 'wvMarch', 'wvGate', 'wvDrums'];
+const WAVE_CALLS = ['wvWarDrums', 'wvShields', 'wvWarCry', 'wvMarchWar'];   // batch 52: war, not haunting (the batch 50 calls were 'wvWhistle', 'wvMarch', 'wvGate', 'wvDrums')
 // [level, hall send, voices per window, window s, pitch spread]: levels were matched to the old sounds' loudness (punch in the first
 // 150 ms), guns a little hotter (they were thin), footsteps and voices a little under (there are many of them)
 const ZAPLV = 0.17, THLV = 0.3;   // batch 46: the bolts' loudness (a bolt, a great strike)
 const FOLEY_LV = { _: [0.2, 0.06, 6, 0.1, 0.04],
   siege50: [0.64, 0.05, 2, 0.2, 0.025], rlVent: [0.1, 0.03, 2, 0.1, 0.04], rlCell: [0.1, 0.03, 2, 0.1, 0.03],   // batch 50
   wvWhistle: [0.36, 0.06, 1, 1.5, 0.03], wvMarch: [0.42, 0.06, 1, 1.5, 0.03], wvGate: [0.36, 0.06, 1, 1.5, 0.03], wvDrums: [0.42, 0.06, 1, 1.5, 0.03],
+  wvWarDrums: [0.5, 0.04, 1, 1.5, 0.03], wvShields: [0.46, 0.04, 1, 1.5, 0.03], wvWarCry: [0.5, 0.04, 1, 1.5, 0.03], wvMarchWar: [0.48, 0.04, 1, 1.5, 0.03], chargeCallWar: [0.52, 0.04, 1, 2, 0.03],   // batch 52
+  capHurtM: [0.85, 0.05, 2, 0.2, 0.05], capHurtH: [0.95, 0.06, 1, 0.5, 0.03], capBeat: [0.5, 0.02, 1, 0.3, 0.02],
   chargeCall: [0.42, 0.06, 1, 2, 0.03], giantCall: [0.5, 0.06, 1, 2, 0.03], warlordCall: [0.44, 0.06, 1, 2, 0.03], standCall: [0.42, 0.05, 1, 2, 0.03], heartCall: [0.46, 0.06, 1, 2, 0.03], dreadCall: [0.48, 0.06, 1, 2, 0.03],
   shot: [0.13, 0.03, 6, 0.1, 0.04], musket: [0.47, 0.05, 3, 0.2, 0.03], rifle: [0.6, 0.05, 3, 0.2, 0.03], sniper: [0.55, 0.05, 3, 0.2, 0.03], sniperCap: [0.55, 0.05, 3, 0.2, 0.03],
   volley: [0.18, 0.05, 3, 0.25, 0.03], scatter: [0.2, 0.04, 3, 0.15, 0.04], cannon: [0.31, 0.08, 3, 0.15, 0.04], cannonBig: [0.45, 0.1, 2, 0.25, 0.03],
@@ -3596,7 +3702,7 @@ const FOLEY_LV = { _: [0.2, 0.06, 6, 0.1, 0.04],
   v_ram: [0.105, 0.12, 2, 1.0, 0.1], v_hound: [0.19, 0.1, 2, 1.0, 0.1], v_horse: [0.086, 0.12, 2, 1.0, 0.08], v_roar: [0.26, 0.14, 2, 1.0, 0.08], v_caw: [0.035, 0.1, 2, 1.0, 0.1],
   v_hiss: [0.077, 0.1, 2, 1.0, 0.08], v_chatter: [0.066, 0.1, 2, 1.0, 0.1], v_squeak: [0.043, 0.08, 2, 1.0, 0.12], v_grunt: [0.11, 0.1, 2, 1.0, 0.08], v_bellow: [0.42, 0.14, 2, 1.0, 0.06],
   v_moan: [0.2, 0.16, 2, 1.0, 0.06], v_creak: [0.082, 0.08, 2, 1.0, 0.1], v_deep: [0.31, 0.16, 2, 1.2, 0.05],
-  capHurt: [0.8, 0.08, 2, 0.25, 0.06], spellSpirit: [0.42, 0.12, 3, 0.25, 0.06], spellFire: [0.46, 0.1, 3, 0.25, 0.06], spellStorm: [0.44, 0.1, 3, 0.25, 0.06], spellVoid: [0.48, 0.14, 3, 0.25, 0.06], siegeShot: [0.1, 0.06, 3, 0.2, 0.06], trebLaunch: [0.3, 0.08, 3, 0.2, 0.05], siegeHit: [0.17, 0.08, 3, 0.2, 0.06], zap: [ZAPLV, 0.06, 4, 0.12, 0.09], thunder: [THLV, 0.1, 3, 0.25, 0.06], railShot: [0.44, 0.08, 4, 0.2, 0.05] };   // batch 45
+  capHurt: [0.6, 0.05, 2, 0.15, 0.06], spellSpirit: [0.42, 0.12, 3, 0.25, 0.06], spellFire: [0.46, 0.1, 3, 0.25, 0.06], spellStorm: [0.44, 0.1, 3, 0.25, 0.06], spellVoid: [0.48, 0.14, 3, 0.25, 0.06], siegeShot: [0.1, 0.06, 3, 0.2, 0.06], trebLaunch: [0.3, 0.08, 3, 0.2, 0.05], siegeHit: [0.17, 0.08, 3, 0.2, 0.06], zap: [ZAPLV, 0.06, 4, 0.12, 0.09], thunder: [THLV, 0.1, 3, 0.25, 0.06], railShot: [0.44, 0.08, 4, 0.2, 0.05] };   // batch 45
 const FOLEY_DUCK = { cannonBig: [0.4, 0.7], boomBig: [0.35, 0.7], killX: [0.5, 0.65] };
 const Foley = {
   buf: {}, n: 0, total: 0, done: false, busy: false, playN: 0, ms: 0,
@@ -3771,7 +3877,8 @@ const SFX = {
   splash(t, o, sp) { if (!allow('splash', 3, 0.14)) return; const k = clamp(o.k || 1, 0.3, 2.5), d = D(o, sp, 0.08, 0.55 + 0.2 * k); noiseHit(t, { type: 'bandpass', freq: 900 * vary(0.15), fEnd: 320, q: 0.7, a: 0.004, dur: 0.12 + 0.05 * k, gain: 0.05 + 0.045 * k, dest: d }); noiseHit(t + 0.03, { type: 'highpass', freq: 2400, q: 0.5, a: 0.03, dur: 0.22 + 0.12 * k, gain: 0.012 + 0.012 * k, dest: d }); if (k > 0.7) tone(t, { f: 120, fEnd: 48, dur: 0.16, gain: 0.07 * k, dest: d }); for (let i = 0, n = 2 + Math.round(k * 2); i < n; i++) { const f0 = 420 + Math.random() * 700; tone(t + 0.06 + Math.random() * 0.25, { f: f0, fEnd: f0 * 1.7, dur: 0.05, gain: 0.012, dest: d }); } },
   gemPick(t, o, sp) { if (!allow('gem', 3, 0.08)) return; const d = D(o, CENTER, 0.35, 0.9); const f = o.gem === 'diamond' ? 660 : o.gem === 'emerald' ? 520 : o.gem === 'sapphire' ? 494 : 440; metal(t, { f: f * 2, n: 3, dur: 0.6, gain: 0.03, dest: d }); koto(t, { f, dur: 0.7, gain: 0.05, dest: d }); koto(t + 0.06, { f: f * 1.5, dur: 0.8, gain: 0.04, dest: d }); taiko(t, { f: 90, gain: 0.08, dur: 0.2, dest: d }); },
   towerHurt(t, o, sp) { if (!allow('twrHurt', 2, 0.18)) return; const d = D(o, CENTER, 0.18); taiko(t, { f: 70, gain: 0.3, dur: 0.4, dest: d }); metal(t + 0.01, { f: 380, n: 4, dur: 0.35, gain: 0.07, dest: d }); noiseHit(t, { type: 'lowpass', freq: 1600, fEnd: 300, dur: 0.22, gain: 0.14, dest: d }); },
-  capHurt(t, o, sp) { if (!allow('capHurt', 2, 0.25)) return; const d = D(o, sp, 0.12); const plate = (o.armor || 0) > 15; metal(t, { f: plate ? 520 : 300, n: 3, dur: plate ? 0.28 : 0.14, gain: plate ? 0.09 : 0.06, dest: d }); tone(t, { f: 130, fEnd: 60, dur: 0.2, gain: 0.2, dest: d }); taiko(t, { f: 62, gain: 0.32, dur: 0.35, dest: d }); noiseHit(t, { type: 'bandpass', freq: 700, fEnd: 240, q: 0.8, dur: 0.16, gain: 0.16, dest: d }); },
+  capHurt(t, o, sp) { if (!allow('capHurt', 2, 0.25)) return; const d = D(o, sp, 0.12), k = 1 + 0.6 * (o.sev || 0); tone(t, { f: 130, fEnd: 60, dur: 0.2 * k, gain: 0.2 * k, dest: d }); taiko(t, { f: 62 / k, gain: 0.32 * k, dur: 0.35 * k, dest: d }); noiseHit(t, { type: 'bandpass', freq: 700, fEnd: 240, q: 0.8, dur: 0.16 * k, gain: 0.16 * k, dest: d }); },   // batch 52: no ringing metal (Noah: "sounds like little clockwork bells")
+  capBeat(t, o, sp) { const d = D(o, sp, 0.05); taiko(t, { f: 48, gain: 0.3, dur: 0.25, dest: d }); taiko(t + 0.2, { f: 54, gain: 0.2, dur: 0.22, dest: d }); },   // batch 52: his heart, when he is low (the foley take replaces it once it is made)
   capDown(t, o, sp) { const d = D(o, { pan: sp.pan, g: 1 }, 0.4); Sfx.duck(1.2, 0.5); taiko(t, { f: 46, gain: 0.4, dur: 1, dest: d }); for (let i = 0; i < 4; i++) metal(t + 0.05 + i * 0.07, { f: 260 + i * 60, n: 3, dur: 0.4, gain: 0.04, dest: d }); flute(t + 0.3, { f: mtof(keyNote(2) - 12), fEnd: mtof(keyNote(0) - 12), dur: 1.4, gain: 0.05, dest: d }); },
   horn(t) { if (!allow('horn', 1, 2)) return; const d = D({}, CENTER, 0.6); Sfx.duck(2, 0.5); horn(t, { f: mtof(keyNote(0) - 24), dur: 1.4, gain: 0.12, dest: d }); horn(t + 1.1, { f: mtof(keyNote(1) - 24), dur: 1.8, gain: 0.11, dest: d }); taiko(t + 0.05, { f: 55, gain: 0.3, dest: d }); },
   scout(t, o, sp) { if (!allow('scout', 1, 1.5)) return; const d = D(o, { pan: sp.pan, g: 1 }, 0.3); kane(t, { f: 1500, gain: 0.07, dest: d }); kane(t + 0.16, { f: 1500, gain: 0.06, dest: d }); kane(t + 0.32, { f: 1250, gain: 0.06, dest: d }); },
@@ -9074,7 +9181,7 @@ const CASTLE_PLATEAU = 15; // flat ground around the castle (rams batter the wal
 const R_WALL = 9.6;
 const FAR_R = 2600;        // the far country reaches this far; fog and the haze ridges finish the horizon
 const APPROACH_LEN = 115;  // rams march in from this far beyond the field's edge, over the hills
-const BOSS_MIN_T = { boss: 23, brute: 6 };   // batch 19: seconds a boss / warband brute takes to bring down, at the very least
+const BOSS_MIN_T = { boss: 30, brute: 6 };   /* batch 52: 30 (was 23) */   // batch 19: seconds a boss / warband brute takes to bring down, at the very least
 const SPAWN_HIDE = 45;     // batch 19: the nearest any foe may appear, in metres outside the banner line
 
 // ---- rivers are analytic bands: centre(t) = off(t) * n + t * tn, tn = (-n.z, n.x)
@@ -13466,7 +13573,7 @@ const Enemies = {
     const def = ENEMY[id] || (typeof BOSS_DEFS !== 'undefined' && BOSS_DEFS[id]);
     if (!def) { console.error('unknown enemy', id); return null; }
     const e = this.pool.length ? this.pool.pop() : {};
-    e.uid = this.idSeq++; e._sg = 0; e.sep = 0; e.pressT = 0; e.tx = e.tz = NaN; e.cdx = e.cdz = 0; e.hmx = e.hmz = NaN;   /* V5.1 (pillar 2a): NaN, not undefined, means 'not yet': the fields stay plain doubles (no heap number per write) */ e.followV = Infinity; e.herdV = 0;   /* batch 31, 32 */   /* batch 30: Crowd */   // batch 14: Siege bits: 1 reached the walls, 2 came near
+    e.uid = this.idSeq++; e._sg = 0; e._dsty = -1; e.vxs = e.vzs = 0;   /* batch 52: its death is picked when it dies */ e.sep = 0; e.pressT = 0; e.tx = e.tz = NaN; e.cdx = e.cdz = 0; e.hmx = e.hmz = NaN;   /* V5.1 (pillar 2a): NaN, not undefined, means 'not yet': the fields stay plain doubles (no heap number per write) */ e.followV = Infinity; e.herdV = 0;   /* batch 31, 32 */   /* batch 30: Crowd */   // batch 14: Siege bits: 1 reached the walls, 2 came near
     // batch 46 (pillar 2a): ONE SHAPE. These were added to a foe the first time each came up, in whatever order that was, so every foe had its
     // own hidden class: the engine kept throwing its optimised Enemies.update away (and running it slowly, ~1.5 KB of garbage per foe per
     // step). Every field a foe can carry now gets its starting value here (which also stops a reused foe from keeping its last life's
@@ -13742,6 +13849,7 @@ const Enemies = {
         // batch 31: the heading follows the SMOOTHED motion (a crowd nudge used to flick the body and bend its spine)
         const kk = 1 - Math.exp(-6 * dt);
         { const h0x = e.hmx === e.hmx ? e.hmx : o.tx * 0.01, h0z = e.hmz === e.hmz ? e.hmz : o.tz * 0.01; e.hmx = h0x + (e.x - px - h0x) * kk; e.hmz = h0z + (e.z - pz - h0z) * kk; }
+        { const iv = 1 / Math.max(1e-3, dt); e.vxs = e.hmx * iv; e.vzs = e.hmz * iv; }   /* batch 52: its real velocity (a dying body carries it on) */
         const mvx = e.hmx, mvz = e.hmz, ml = hyp(mvx, mvz) / Math.max(1e-3, dt);
         const head = ml > 0.12 && sp > 0 ? Math.atan2(mvx * 0.6 + o.tx * ml * dt * 0.4, mvz * 0.6 + o.tz * ml * dt * 0.4) : Math.atan2(o.tx, o.tz);
         const y0 = e.yaw;
@@ -14821,7 +14929,7 @@ const FX = {
     const d = e.def, sc = e.scale || 1, r = d.rad * sc, cy = e.y + d.center * sc, big = r > 1.4, G = Frac.on ? Frac.fall(e) : null;
     const crowd = this.deathCrowd(), lean = !G && !e.boss && r < 1.4 && crowd > DEATH_CROWD.free;
     if (lean) {   // batch 51: one of many at once
-      if (crowd < DEATH_CROWD.free * 2.5 && Frac.live < (FRAC.cap[R.key] || 70) * 0.5) Frac.add(e, { dx: 0, dz: 0, pw: 0.8 });
+      { let dx = 0, dz = 0; if (src && src.x !== undefined) { const ax = e.x - src.x, az = e.z - src.z, l = hyp(ax, az) || 1; dx = ax / l * 1.5; dz = az / l * 1.5; } Frac.add(e, { dx, dz, pw: 0.85, lean: true }); }   // batch 52: it still breaks apart (fewer pieces, gone sooner) whenever there is room
       if (this.spend(2)) { this.sparks(e.x, cy, e.z, 3, 4, [4, 2.5, 1.1], 0.3, 0.06); if (Math.random() < 0.35) this.smoke(e.x, cy, e.z, 1, 0.4 + r * 0.3, [0.07, 0.05, 0.045], 0.5, 0.7, 1.1); }
       if (Math.random() < 0.15) this.keys.add(e.x, cy + r * 0.4, e.z, (Math.random() - 0.5) * 2, 5 + r, (Math.random() - 0.5) * 2, Math.max(0.3, r * 0.4), [1.0, 0.72, 0.28], 2.0, 22, 0.4);
       return;
@@ -15182,12 +15290,14 @@ const Ground = {
 // Three ways to die (row 2, x): 0 = bursts; 1 = cut clean through (two copies, each showing one side of the cut: Captain's blades);
 // 2 = a giant: sinks to its knees, topples, and breaks open where it falls (Frac.giant times: bosses, titans, warlords, the great kinds).
 // ===================================================================================================================================
-const DEATH_CROWD = { free: 6, decay: 10 };   // batch 51: 6 deaths at once get the full show; the count drains 10 a second
+const DEATH_CROWD = { free: 8, decay: 10 };   // batch 51: deaths at once that get the full show (batch 52: 8); the count drains 10 a second
 const FRAC = {
   // batch 51 (Noah: "There are too many particles when enemies die ... especially when big groups are killed"): fewer, bigger pieces,
   // gone sooner, a lower ceiling on bodies in pieces at once, and the clockwork guts only inside the big ones
-  rows: 256, cap: { lite: 16, low: 32, medium: 70, high: 120, ultra: 150 }, kind: { XS: 70, S: 70, M: 56, L: 36, XL: 14, XXL: 8 },
-  order: { lo: 0, hi: 1, boss: 2 }, pieces: { XS: 3, S: 4, M: 5, L: 7, XL: 10, XXL: 13, BOSS: 24 }, life: 2.1, fade: 0.7, grow: 1.5,
+  // batch 52 (Noah: "The last update removed the parts coming off mobs ... it was SOOOOOO satisfying ... I think there is a happy medium"): between
+  // batch 47 (5-34 pieces, 3.2 s) and batch 51 (3-13, 2.1 s, and almost nothing when a group fell at once): every death breaks apart again
+  rows: 256, cap: { lite: 26, low: 50, medium: 100, high: 150, ultra: 190 }, kind: { XS: 80, S: 80, M: 64, L: 40, XL: 16, XXL: 10 }, loK: 0.7,
+  order: { lo: 0, hi: 1, boss: 2 }, pieces: { XS: 5, S: 7, M: 9, L: 12, XL: 16, XXL: 20, BOSS: 30 }, life: 2.5, fade: 0.8, grow: 1.5, crowdLife: 1.3,
   gutsAt: { L: 1, XL: 1, XXL: 1 },
   // how long a great foe takes to fall: to its knees, on the ground
   giant: { boss: [1.25, 2.2], titan: [0.95, 1.75], heart: [0.8, 1.5], war: [0.5, 1.05], big: [0.36, 0.84] },
@@ -15214,6 +15324,25 @@ const FRAC = {
   // per style: x its class's [knees, down] times (FRAC.giant)
   styleT: { 0: [1, 1], 1: [1, 1.1], 2: [0.9, 1.45], 3: [0.6, 1.9], 4: [0.75, 1.35], 5: [0.6, 1.2], 6: [1, 1.05], 7: [1, 1] },
   curl: { centipedlet: 4.6, scythe: 4.6, centipede: 4.4, snake: 3.8, tessotrain: 1.9 },   // how far each curls up (radians end to end)
+  // batch 52 (Noah: "if there are others of the same kind by it, they share the same death mechanic. Like spiders. They both flatten ... Have
+  // different death mechanics and also maybe let them move a bit after they are killed while they are doing the death mechanic"): a kind's own
+  // way down (styleOf) is now only its likeliest of a few (pool, weights), never the same as the last one of that kind, each fall a little
+  // quicker or slower (tJit) and twisting a little (twist, radians), and every body carries its momentum on while it goes (f7: slide m/s)
+  pool: {
+    tuck: [['splay', 3], ['topple', 3], ['tuck', 1], ['side', 2]],   // spiders: legs out from under it, a face-plant, onto its side; the fold less often
+    flat: [['splay', 3], ['side', 2], ['topple', 2], ['flat', 1]],
+    curl: [['curl', 3], ['side', 2], ['splay', 2]],
+    splay: [['splay', 3], ['topple', 2], ['side', 2], ['toppleB', 1]],
+    slump: [['slump', 3], ['side', 2], ['topple', 2]],
+    toppleB: [['toppleB', 3], ['topple', 2], ['side', 2]],
+    side: [['side', 3], ['topple', 2], ['slump', 1]],
+    topple: [['topple', 3], ['side', 2], ['toppleB', 2], ['splay', 1]],
+  },
+  // a small foe (no fall) gets a last moment before it bursts: [variant, shortest, longest hold s]. 0 bursts at once, 1 staggers on and
+  // pitches forward, 2 is wrenched round and leans over, 3 sags onto folding legs, 4 is thrown up by the blow and flips
+  vars: [[0, 0.08, 0.08], [1, 0.3, 0.46], [2, 0.28, 0.42], [3, 0.26, 0.38], [4, 0.24, 0.34]],
+  varW: { norm: [3, 3, 2, 2, 0], blast: [3, 1, 2, 0, 4], heavy: [2, 2, 2, 1, 3], crowd: [5, 4, 1, 2, 0] },
+  slide: 5.5, slideK: 0.85, blowK: 0.35, twist: 0.45, tJit: 0.15,
 };
 // the GLSL, put into the shared shader (MAT.make, opts.frac)
 const FRAC_PARS = `
@@ -15256,8 +15385,8 @@ const FRAC_PARS = `
     p.y = y < hk ? y * mix(1.0, 0.36, k) : y - hk * 0.64 * k; p.z += k * 0.15 * H * sin(clamp(y / hk, 0.0, 1.0) * 3.14159); return p; }`;
 const FRAC_NORMAL = `
   int frR = int(floor(iPhase / 512.0));
-  vec4 f0 = texelFetch(uFr, ivec2(0, frR), 0), f1 = texelFetch(uFr, ivec2(1, frR), 0), f2 = texelFetch(uFr, ivec2(2, frR), 0), f3 = texelFetch(uFr, ivec2(3, frR), 0), f4 = texelFetch(uFr, ivec2(4, frR), 0), f5 = texelFetch(uFr, ivec2(5, frR), 0), f6 = texelFetch(uFr, ivec2(6, frR), 0);
-  float fGut = step(127.5, fC.w), fW = fC.w - 128.0 * fGut, fa = max(0.0, uFrT - f0.x), fEdge = step(63.5, fW), fRad = fW - 64.0 * fEdge, fTb = f2.x < 0.5 ? 0.08 : f2.x < 1.5 ? 0.62 : f4.y, ft = min(fa, fTb);
+  vec4 f0 = texelFetch(uFr, ivec2(0, frR), 0), f1 = texelFetch(uFr, ivec2(1, frR), 0), f2 = texelFetch(uFr, ivec2(2, frR), 0), f3 = texelFetch(uFr, ivec2(3, frR), 0), f4 = texelFetch(uFr, ivec2(4, frR), 0), f5 = texelFetch(uFr, ivec2(5, frR), 0), f6 = texelFetch(uFr, ivec2(6, frR), 0), f7 = texelFetch(uFr, ivec2(7, frR), 0);   // batch 52: f7 = (slide x, z m/s, variant, twist)
+  float fGut = step(127.5, fC.w), fW = fC.w - 128.0 * fGut, fa = max(0.0, uFrT - f0.x), fEdge = step(63.5, fW), fRad = fW - 64.0 * fEdge, fTb = f2.x < 0.5 ? (f4.y > 0.1 ? f4.y : 0.08) : f2.x < 1.5 ? 0.62 : f4.y, ft = min(fa, fTb);
   mat3 fI = mat3(instanceMatrix); float fs = length(fI[0]); mat3 fIi = transpose(fI) / (fs * fs);
   vec3 fc = fC.xyz; if (ksSpin) fc = ksR * (fc - spinC.xyz) + spinC.xyz + ksT;
   { float b = iFx.x * fC.z, bc = cos(b), bs = sin(b); fc.xz = vec2(bc * fc.x + bs * fc.z, -bs * fc.x + bc * fc.z); }
@@ -15287,6 +15416,13 @@ const FRAC_NORMAL = `
       fCu = e + 0.1 * sin(v * 11.0) * (1.0 - v);
       fP = ksRot(vec3(0.0, 0.0, 1.0), -sd * 0.18 * fCu) * ksRot(vec3(1.0, 0.0, 0.0), 0.14 * fCu); fPo = vec3(sd * f6.x * 0.8, 0.0, f6.y * 0.8);
     }   // (1, flat: the legs fold and that is all)
+    if (f7.w != 0.0) fP = ksRot(vec3(0.0, 1.0, 0.0), f7.w * smoothstep(0.0, f4.y, ft)) * fP;   // batch 52: it twists a little as it goes
+  } else if (f2.x < 0.5 && f4.y > 0.1) {   // batch 52: a small foe's last moment before it bursts (FRAC.vars; f4.z = which way)
+    float u = clamp(ft / f4.y, 0.0, 1.0), e2 = u * u, V = f7.z, sd = f4.z;
+    if (V < 1.5) { fKn = 0.75 * u; fP = ksRot(vec3(1.0, 0.0, 0.0), 0.6 * e2) * ksRot(vec3(0.0, 0.0, 1.0), -sd * 0.12 * u); fPo = vec3(0.0, 0.0, max(0.05, f6.y * 0.6)); }   // staggers on and pitches forward
+    else if (V < 2.5) { float q = 1.0 - (1.0 - u) * (1.0 - u); fP = ksRot(vec3(0.0, 1.0, 0.0), sd * 1.2 * q) * ksRot(vec3(0.0, 0.0, 1.0), -sd * 0.45 * e2); fPo = vec3(sd * f6.x * 0.7, 0.0, 0.0); fKn = 0.3 * u; }   // wrenched round, leaning over
+    else if (V < 3.5) { fKn = 0.4 + 0.6 * u; fPd = vec3(0.0, -0.1 * fH * e2 + 0.03 * fH * sin(u * 20.0) * (1.0 - u), 0.0); fP = ksRot(vec3(1.0, 0.0, 0.0), 0.08 * sin(u * 9.0)); }   // sags onto folding legs, shuddering
+    else { fPd = vec3(0.0, fH * 0.8 * sin(1.5708 * u), 0.0); fP = ksRot(vec3(1.0, 0.0, 0.0), -1.3 * e2 * sd) * ksRot(vec3(0.0, 0.0, 1.0), 0.4 * u * sd); }   // thrown up by the blow, flipping
   } else if (f2.x > 0.5) {   // cut through: the upper half slides off along the cut, the lower sags the other way
     vec3 n = f3.xyz, nw = normalize(fI * n); float sd = f2.w; vec3 dn = nw * nw.y - vec3(0.0, 1.0, 0.0); vec3 sl = vec3(dn.x, 0.0, dn.z) * 1.5 + vec3(f1.x, 0.0, f1.y) * 0.55; float q;
     vec3 ch = fMid + n * sd * 0.2 * f1.z / fs, vw = sd > 0.0 ? sl + vec3(0.0, 0.7, 0.0) : -sl * 0.14;
@@ -15295,6 +15431,8 @@ const FRAC_NORMAL = `
     else { fPd = fIi * (vw * ft); fP = ksRot(normalize(fIi * ax), -0.55 * ft * ft * 2.0); }
     fMid = ch;
   }
+  float fSlT = min(fa, fTb); vec3 fSlW = vec3(f7.x, 0.0, f7.y), fSl = fIi * (fSlW * (f2.x > 1.5 ? 0.5 : 0.28) * (1.0 - exp(-fSlT / (f2.x > 1.5 ? 0.5 : 0.28))));   // batch 52: it carries on the way it was going
+  fPd += fSl;
   vec3 fc1 = fP * (frBend(fc, fSt, fKn, fCu, fH, f6, fTw) - fPo) + fPo + fPd, fDo = vec3(0.0); mat3 fM = mat3(1.0);
   {
     float h1 = frH(fC.xyz + f0.y), h2 = fract(h1 * 57.31), h3 = fract(h1 * 113.7);
@@ -15302,7 +15440,7 @@ const FRAC_NORMAL = `
     if (fa < fTb) { if (f2.x < 0.5) fDo = fIi * (ou * f1.z * 0.055 * smoothstep(0.0, fTb, fa)); }
     else {
       float tb = fa - fTb, q, pw = f0.z * (f2.x > 0.5 && f2.x < 1.5 ? 0.5 : 1.0), rest = fRad * fs * 0.5;
-      vec3 v = ou * vec3(1.0, 0.55, 1.0) * (1.5 + 2.7 * h1) * pw + vec3(f1.x, 0.0, f1.y) * (0.35 + 0.9 * h2) + vec3(0.0, (1.6 + 3.4 * h3) * pw, 0.0);
+      vec3 v = ou * vec3(1.0, 0.55, 1.0) * (1.5 + 2.7 * h1) * pw + vec3(f1.x, 0.0, f1.y) * (0.35 + 0.9 * h2) + fSlW * exp(-fTb / 0.4) * (0.4 + 0.5 * h1) + vec3(0.0, (1.6 + 3.4 * h3) * pw, 0.0);   /* batch 52: the pieces keep what is left of its momentum */
       vec3 d = frFly(tb, v, cw.y + f0.w - rest, q); if (f2.x < 0.5 || f2.x > 1.5) d.y += dot(cw.xz + d.xz, f3.xy) * smoothstep(0.0, 0.5, tb);
       if (f2.x < 0.5) d += ou * f1.z * 0.055;
       fDo = fIi * d; vec3 ax = normalize(vec3(h1 - 0.5, (h2 - 0.5) * 0.5, h3 - 0.5) + 0.001);
@@ -15452,7 +15590,7 @@ const Frac = {
   *make(id, which) {
     const d = ENEMY[id], E = Enemies.meshes[id]; if (!d || !E || !this.on) return; const K = this.K[id] || (this.K[id] = {}); if (K[which]) return;
     const geo = which === 'lo' && E.L ? E.L.mesh.geometry : E.mesh.geometry, opt = !FRAC.gutsAt[d.size] ? {} : { guts: this.guts, gutsOwn: this.gutsOwn, gs: d.rad * 0.8, gy: d.center };   // batch 51: guts in big bodies only
-    const g = yield* fracGen(geo, Math.round((FRAC.pieces[d.size] || 8) * (which === 'lo' ? 0.8 : 1)), opt); if (!g || K[which]) return;
+    const g = yield* fracGen(geo, Math.max(3, Math.round((FRAC.pieces[d.size] || 8) * (which === 'lo' ? FRAC.loK : 1))), opt); if (!g || K[which]) return;
     K[which] = this.mesh(g, FRAC.kind[d.size] || 40); R.scene.add(K[which].mesh);
   },
   ready(id, which) { const it = this.make(id, which); while (!it.next().done) { /* all of it now */ } },
@@ -15480,10 +15618,28 @@ const Frac = {
   // the way this foe goes: null = it bursts, else [knees, down] seconds
   fall(e) {
     const G = FRAC.giant, s = e.def.size, F = e.kite || e.def.kite ? null : e.boss ? G.boss : e.titan ? G.titan : e.heartBoss ? G.heart : e.warlord || e.brute ? G.war : s === 'XL' || s === 'XXL' ? G.big : null;
-    if (!F) return null; const k = FRAC.styleT[this.style(e)] || FRAC.styleT[0]; return [F[0] * k[0], F[1] * k[1]];   // batch 49: each style its own time
+    if (!F) return null; const k = FRAC.styleT[this.style(e)] || FRAC.styleT[0], j = e._dtk || 1; return [F[0] * k[0] * j, F[1] * k[1] * j];   // batch 49: each style its own time (batch 52: give or take)
   },
   // batch 49: the way this kind goes down (FRAC.STY)
-  style(e) { const n = FRAC.styleOf[e.boss ? e.id : e.def.model]; return n !== undefined ? FRAC.STY[n] : !e.boss && FRAC.flat.has(e.def.model) ? 1 : 0; },
+  style(e) {
+    if (e._dsty >= 0) return e._dsty;   // batch 52: picked once, when it dies (fall, lie and add all agree)
+    const key = e.boss ? e.id : e.def.model, n0 = FRAC.styleOf[key], base = n0 !== undefined ? n0 : !e.boss && FRAC.flat.has(key) ? 'flat' : 'topple';
+    const P = FRAC.pool[base] || [[base, 1]], last = this.lastS[key]; let tot = 0; for (const [s, w] of P) if (FRAC.STY[s] !== last || P.length < 2) tot += w;
+    let r = Math.random() * tot, pick = base; for (const [s, w] of P) { if (FRAC.STY[s] === last && P.length > 1) continue; r -= w; if (r <= 0) { pick = s; break; } }
+    const s = FRAC.STY[pick]; this.lastS[key] = s; e._dsty = s; e._dsd = Math.random() < 0.5 ? 1 : -1; e._dtk = 1 + (Math.random() * 2 - 1) * FRAC.tJit; return s;
+  },
+  lastS: {}, lastV: {},
+  // batch 52: a small foe's last moment (FRAC.vars), never the same as the last of its kind
+  variant(e, kind) {
+    const W = FRAC.varW[kind] || FRAC.varW.norm, key = e.def.model, last = this.lastV[key]; let tot = 0; for (let i = 0; i < W.length; i++) if (i !== last) tot += W[i];
+    let r = Math.random() * tot, v = 0; for (let i = 0; i < W.length; i++) { if (i === last) continue; r -= W[i]; if (r <= 0 && W[i] > 0) { v = i; break; } }
+    this.lastV[key] = v; const V = FRAC.vars[v]; return [v, V[1] + Math.random() * (V[2] - V[1])];
+  },
+  // batch 52: the way it was going when it died, and the blow, as a slide (m/s, world)
+  slideOf(e, dx, dz) {
+    const mv = e.atWall || e.boss || !(e.vxs === e.vxs) ? 0 : FRAC.slideK; let vx = (e.vxs || 0) * mv + dx * FRAC.blowK, vz = (e.vzs || 0) * mv + dz * FRAC.blowK; const l = hyp(vx, vz);
+    if (l > FRAC.slide) { vx *= FRAC.slide / l; vz *= FRAC.slide / l; } return [vx, vz];
+  },
   // batch 49: where a body of this style comes to lie, in its own frame (b = its model's bounding box), and the numbers its fall needs
   pose(sty, rs, b, sc, model, boss) {
     const S = FRAC.STY, H = b.max.y, len = b.max.z - b.min.z, W = Math.max(0.1, Math.abs(b.min.x), Math.abs(b.max.x)), o = { side: 0, piv: 1, H, sty, W, zN: b.max.z, zT: b.min.z, cu: sty === S.curl ? (FRAC.curl[model] || 4) : 0, lx: 0, lz: 0 };
@@ -15499,7 +15655,7 @@ const Frac = {
   // where a great foe's body comes to lie: { x, z, side (0 = it fell on its face, +-1 = on its side) , piv, H }
   lie(e) {
     const G = e.boss ? Bosses.geos[e.id] && Bosses.geos[e.id].bodyGeo : Enemies.meshes[e.id] && Enemies.meshes[e.id].mesh.geometry, sc = e.scale || 1, yaw = e.yaw || 0, sty = this.style(e); if (!G) return { x: e.x, z: e.z, side: 0, piv: 1, H: 2, sty, W: 1, zN: 1, zT: -1, cu: 0 };
-    if (!G.boundingBox) G.computeBoundingBox(); const o = this.pose(sty, e.uid % 2 ? 1 : -1, G.boundingBox, sc, e.boss ? e.id : e.def.model, e.boss);   // batch 49: by its style
+    if (!G.boundingBox) G.computeBoundingBox(); const o = this.pose(sty, e._dsd || (e.uid % 2 ? 1 : -1), G.boundingBox, sc, e.boss ? e.id : e.def.model, e.boss);   /* batch 52: a random side */   // batch 49: by its style
     const s = Math.sin(yaw), c = Math.cos(yaw); o.x = e.x + c * o.lx + s * o.lz; o.z = e.z - s * o.lx + c * o.lz; return o;
   },
   hue(e) { return e.voidT > 0 || e.dieType === 'void' ? FRAC.hue.void : e.poisonT > 0 ? FRAC.hue.venom : e.dieType === 'magic' ? FRAC.hue.magic : e.burnT > 0 || e.dieType === 'fire' ? FRAC.hue.fire : FRAC.hue.iron; },
@@ -15507,19 +15663,23 @@ const Frac = {
   add(e, o = {}) {
     if (!this.room()) return false;
     const K = this.K[e.id]; if (!K) { if (!this.q.some(x => x[0] === e.id)) this.q.push([e.id, 'lo']); return false; }
-    const M = (!e._lod && K.hi) || K.lo; if (!M || M.n >= M.cap - 1) return false;
+    const M = (!e._lod && !o.lean && K.hi) || K.lo; if (!M || M.n >= M.cap - 1) return false;   /* batch 52: one of many at once: the cheaper cut */
     const d = e.def, sc = (e.scale || 1), fr = Perf.frustum(); if (fr && !Perf.inView(fr, e.x, e.y + (d.center || 0.6) * sc, e.z, (SIZE[d.size] ? SIZE[d.size].len : 4) * sc + 6)) return true;   // nobody sees it
     const g = M.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, H = bb.max.y, Rw = d.rad * sc;
     const gy = World.groundY(e.x, e.z), gx1 = clamp((World.groundY(e.x + 1, e.z) - gy), -0.8, 0.8), gz1 = clamp((World.groundY(e.x, e.z + 1) - gy), -0.8, 0.8), drop = Math.max(0, e.y - gy), F = this.fall(e), hue = this.hue(e), t = this.now.value;
-    const pw = (o.pw || 1) * (0.75 + 0.22 * Math.sqrt(Rw)) * (e.dieType === 'blast' ? 1.35 : 1), busy = this.live > (FRAC.cap[R.key] || 110) * 0.6, life = (busy ? 1.0 : FRAC.life) + (F ? F[1] + 0.8 : 0), seed = Math.random() * 10;
+    const pw = (o.pw || 1) * (0.75 + 0.22 * Math.sqrt(Rw)) * (e.dieType === 'blast' ? 1.35 : 1), busy = o.lean || this.live > (FRAC.cap[R.key] || 110) * 0.6, seed = Math.random() * 10;
     const at = F ? this.lie(e) : null, side = at ? at.side : 0, piv = at ? at.piv : 1, sty = at ? at.sty : 0;   // batch 49: each kind its own way down (FRAC.styleOf; batch 48's flat crawlers are style 1)
+    // batch 52: a small foe's last moment (FRAC.vars) and the momentum every body carries on (FRAC.slide); a great one twists a little as it goes
+    const isCut = !!(o.cut && !F && drop < 1.5), VH = F || isCut ? [0, 0] : this.variant(e, o.lean ? 'crowd' : e.dieType === 'blast' ? 'blast' : (o.pw || 1) > 1.3 ? 'heavy' : 'norm');
+    const sl = this.slideOf(e, o.dx || 0, o.dz || 0), slK = isCut ? 0.5 : 1, tw = F ? (Math.random() * 2 - 1) * FRAC.twist : 0, sgn = Math.random() < 0.5 ? 1 : -1;
+    const life = (busy ? FRAC.crowdLife : FRAC.life) + (F ? F[1] + 0.8 : VH[1] > 0.1 ? VH[1] : 0), W0 = Math.max(0.1, Math.abs(bb.min.x), Math.abs(bb.max.x));
     const put = (mode, sd, f3) => {
-      const row = this.row([t, seed, pw, drop, o.dx || 0, o.dz || 0, Rw, d.center || 0.6, mode, mode === 2 ? sty : 0, life, sd, ...f3, F ? F[0] : 0, F ? F[1] : 0, side, piv, hue[0], hue[1], hue[2], 0, at ? at.W : 0, at ? at.zN : 0, at ? at.zT : 0, at ? at.cu : 0, 0, 0, 0, 0]);
+      const row = this.row([t, seed, pw, drop, o.dx || 0, o.dz || 0, Rw, d.center || 0.6, mode, mode === 2 ? sty : 0, life, sd, ...f3, F ? F[0] : 0, F ? F[1] : mode === 0 && VH[1] > 0.1 ? VH[1] : 0, F ? side : sgn, piv, hue[0], hue[1], hue[2], 0, at ? at.W : W0, at ? at.zN : bb.max.z, at ? at.zT : bb.min.z, at ? at.cu : 0, sl[0] * slK, sl[1] * slK, VH[0], tw]);
       if (row < 0) return false; const j = M.n++; this.live++; this.mat(e, M.mesh.instanceMatrix.array, j * 16, sc);
       M.iDist.array[j] = e.dist || 0; const fx = M.iFx.array, q = j * 4; fx[q] = ((e.bend || 0) + (e.twY || 0) * 1.6) * (e.bendK || 0.15); fx[q + 1] = (e.burnT > 0 ? 2 : 0); fx[q + 2] = 0; fx[q + 3] = e.warlord || e.brute || e.heartBoss ? 2 : 0;
       M.iHide.array[j] = e.hide || 0; M.iPhase.array[j] = ((e.phase || 0) % 500) + row * 512; M.recs.push({ row, end: t + life + FRAC.fade + 0.1 }); M.dirty = true; return true;
     };
-    if (o.cut && !F && drop < 1.5) {   // cut clean through: the normal in the body's own frame, the cut a little above or below its middle
+    if (isCut) {   // cut clean through: the normal in the body's own frame, the cut a little above or below its middle
       const c = Math.cos(e.yaw || 0), s = Math.sin(e.yaw || 0); let nx = c * o.cut.x - s * o.cut.z, ny = o.cut.y, nz = s * o.cut.x + c * o.cut.z; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
       const at = (d.center || 0.6) * (0.9 + Math.random() * 0.35), f3 = [nx, ny, nz, at * ny]; return put(1, 1, f3) && put(1, -1, f3);
     }
@@ -24359,8 +24519,8 @@ const bigHpK = sc => Math.min(BIG_HP.max, Math.pow(Math.max(1, sc), BIG_HP.pow))
 // harder than before, just concentrated in one terrible enemy. Knobs: share, wallDmg (x a boss's wall blow), towerDmg (share of
 // a tower's durability), capDmg (share of the captain's health), reach / blast / stand in model metres x scale.
 const GIANT = { full: 0.8, risen: 1.0, shadeAt: [0.4, 0.46, 0.52, 0.58, 0.64, 0.7, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8], waves: [18, 38],
-  share: 0.12, shareFull: 0.18, hpK: 1.25, wallDmg: 1.1, towerDmg: 0.3, capDmg: 0.3, reach: 8.6, blast: 4.2, stand: 6.4, step: 3.3,
-  wind: 1.15, wallCD: 2.4, fieldCD: 3.4, spd: 1.25 };
+  share: 0.15, shareFull: 0.23, hpK: 1.55, wallDmg: 1.35, towerDmg: 0.36, capDmg: 0.42, reach: 8.6, blast: 4.2, stand: 6.4, step: 3.3,
+  wind: 1.05, wallCD: 1.7, fieldCD: 2.6, spd: 1.45 };   // batch 52: tougher, quicker, harder at the walls and on the captain (were share 0.12 / 0.18, hpK 1.25, wallDmg 1.1, towerDmg 0.3, capDmg 0.3, wind 1.15, wallCD 2.4, fieldCD 3.4, spd 1.25)
 
 // batch 50: THE DREAD (Noah: "There should be waves where like 6 big enemies appear and you are like oh no because they are notoriously hard
 // to kill and you lock in to make sure they all get defeated before they break your base. As you progress, they will get easier and come in
@@ -28971,7 +29131,7 @@ const Castle = {
   // ---------- rams at the wall ----------
   batter(e) {
     let dmg;
-    if (e.boss) dmg = Battle.gateMax * 0.04 * (e.batK || 1);   // batch 25: e.batK = the Long Shadow's mallets
+    if (e.boss) dmg = Battle.gateMax * BOSS_MENACE.wall * (e.batK || 1) * (e.bossState && e.bossState.rage ? BOSS_MENACE.wallRage : 1);   // batch 25: e.batK = the Long Shadow's mallets (batch 52: BOSS_MENACE)
     else dmg = Math.max(0.4, (e.def.weight || 1) * 0.6) * (e.warlord ? 3 : 1) * (Battle.batterK || 1) * B6_HP.batter * ngpK('batter') * (e.warlord ? 1 : e.titan ? 2.5 * TITAN.wallK : e.brute ? 2.5 : 1 / (HORDE.thin * (e.lk || 1)));   // batch 33: x1/lk   // batch 18: fewer, heavier blows; brutes hit like warlords
     dmg *= Siege.standK();   // batch 16: last stand
     if (!e.boss) dmg = Siege.takeBatter(dmg);   // batch 16: the walls buckle at a bounded rate
@@ -28979,7 +29139,7 @@ const Castle = {
     dmg *= this.gateArmK();   // batch 37b: Gate Armour
     Siege.hit(e, dmg);   // batch 14: the director measures how hard the walls are hit
     const os = e.outerSec;
-    if (os && os.hp > 0 && !e.pastOuter) { this.batterOuter(e, os, e.boss ? os.max * 0.12 : dmg * 1.4); return; }
+    if (os && os.hp > 0 && !e.pastOuter) { this.batterOuter(e, os, e.boss ? os.max * BOSS_MENACE.outer : dmg * 1.4); return; }
     // batch 37b: inside the walls the keep itself is struck (harder); at the wall the blow also wears down that segment
     if (e.inHole) dmg *= WALLSEG.inside;
     else if (Walls.segs.length) Walls.hit(this.secIdx(Math.atan2(e.z, e.x)), dmg, e);
@@ -31425,6 +31585,7 @@ const Bosses = {
     e.bossState = { t: 0, withdrawT: 0, withdrawCD: 8, broodCD: 5, bellCD: 7, rewound: 0, shotCD: 6, aimT: 0, aimTower: null, smokeCD: 10, phase: 1, bombCD: 5, spawnCD: 6, fireT: 0, intro: 2.5 };
     if (e.id === 'kagebo') this.kageSpawn(e, this.inst.get(e.uid));
     else if (e.def.g) this.gSpawn(e, this.inst.get(e.uid));   // batch 41: the other giants
+    else e.spdMul = (e.spdMul || 1) * BOSS_MENACE.spd;   // batch 52: the engines come on faster
     Bus.emit('bossSpawn', e);
     if (typeof Sfx !== 'undefined') Sfx.play('bossHorn', { x: e.x, z: e.z });
     Cam.shake(0.6);
@@ -31485,6 +31646,7 @@ const Bosses = {
     s.t += dt;
     this.seal(e, s, dt);
     const hpf = e.hp / e.maxHp;
+    this.menace(e, s, dt);   // batch 52
     if (e.def.g) this.gUpdate(e, s, dt);   // batch 41: the other giants
     switch (e.id) {
       case 'kagebo': this.kageUpdate(e, s, dt); break;
@@ -31591,6 +31753,33 @@ const Bosses = {
       }
     }
     // smoke escorts expire
+  },
+  // batch 52: what makes every boss dangerous to stand near (BOSS_MENACE): trampling, the shockwave at its feet, and its rage
+  menace(e, s, dt) {
+    const M = BOSS_MENACE, C = Captain, k = e.scale || 1, R0 = (e.def.rad || 3) * k;
+    if (!s.rage && e.alive && e.hp < e.maxHp * M.rage) {
+      s.rage = true; e.spdMul = (e.spdMul || 1) * M.rageSpd; e.barName = (e.barName || e.def.title || e.def.name) + ' · Enraged';
+      Sfx.play('bossRoar', { x: e.x, z: e.z }); Cam.shakeAt(0.9, e.x, e.z); FX.ring(e.x, e.y + 0.3, e.z, R0 * 3, GIANT_RED, 0.8, 1.6); FX.light(e.x, e.y + R0, e.z, R0 * 4, [6, 1.2, 0.4], 0.6, 1); Bus.emit('bossRage', e);
+    }
+    const on = C.alive && C.alive() && C.mode !== 'tower' && C.mode !== 'keep' && C.mode !== 'leap' && !C.inVillage() && !(e.stunT > 0);
+    const dx = C.x - e.x, dz = C.z - e.z, d = hyp(dx, dz) || 0.01, gy = World.groundY(e.x, e.z);
+    if (on && !C.air && d < R0 * M.touchR + 0.6) { C.hurt(C.hpMax * M.touch * dt, e); C.kbx = dx / d * M.push; C.kbz = dz / d * M.push; }   // trampled
+    const Q = s.qk, rr = R0 * M.r + M.pad;
+    if (Q) {
+      Q.t += dt; const p = sat(Q.t / Q.w);
+      if ((Q.ringT -= dt) <= 0) { Q.ringT = 0.18; FX.withPri(() => FX.ring(e.x, gy + 0.15, e.z, rr * (1.5 - 0.5 * p), GIANT_RED, 0.3)); if (Math.random() < 0.5) FX.steam(e.x + (Math.random() - 0.5) * R0, e.y + R0 * 0.6, e.z + (Math.random() - 0.5) * R0, 2); }
+      if (Q.t >= Q.w) {   // it throws everything off: a shockwave from its feet
+        s.qk = null; s.qCD = (M.cd[0] + Math.random() * (M.cd[1] - M.cd[0])) * (s.rage ? M.rageK : 1);
+        const A = { kind: 'c', x: e.x, z: e.z, r: rr };
+        if (on) { const f = this.gIn(A, C.x, C.z, 0); if (f > 0) { C.hurt(C.hpMax * M.dmg * f * (s.rage ? 1.15 : 1), e); C.kbx = dx / d * M.push * 1.6; C.kbz = dz / d * M.push * 1.6; Cam.shake(0.7); } }
+        for (const t of Towers.list) if (t.form && hyp(t.x - e.x, t.z - e.z) < rr + 1.5) t.jamT = Math.max(t.jamT || 0, t.possessed ? 0.6 : 1.5);
+        FX.ring(e.x, gy + 0.2, e.z, rr * 1.1, [2.4, 1.8, 1.2], 0.5, 1.4); FX.smoke(e.x, gy + 0.5, e.z, 14, rr * 0.8, [0.5, 0.46, 0.4], 0.5, 1.6, 0.9);
+        Ground.mark('crack', e.x, e.z, rr * 0.9, { life: 12 }); Cam.shakeAt(1.0, e.x, e.z); Sfx.play('kageSlam', { x: e.x, z: e.z, size: k });
+      }
+      return;
+    }
+    if ((s.qCD = (s.qCD === undefined ? 2 : s.qCD) - dt) > 0 || !on || s.sw || e.atWall && d > rr + 2) return;
+    if (d < R0 * M.r + M.near) { s.qk = { t: 0, w: M.wind * (s.rage ? 0.8 : 1), ringT: 0 }; Sfx.play('kageWind', { x: e.x, z: e.z, size: k }); if ((Battle.menaceN = (Battle.menaceN || 0) + 1) <= 3 && Hud.note) Hud.note('<b>Get clear!</b> It throws off whatever is at its feet', '#ff6a4a', 1600); }
   },
   // ================= batch 25: KAGEBŌSHI, the Long Shadow =================
   // It walks (slowly, the ground shakes), and swings: a mallet raised overhead and brought down in front of it. At the walls
@@ -31808,6 +31997,15 @@ for (const id of GIANT_NEW) BOSS_MODELS[id] = MOB_BOSS[id];
 for (const id of GIANT_NEW) Bosses.SEAL_NEED[id] = 5;
 
 const GIANT_RED = [3.6, 0.5, 0.25];
+// batch 52 (Noah: "large bosses don't feel very scary. They slowly approach and feel almost too easily defeated. I have never had a base
+// defeated by a large boss and they should be the number one reason your castle gets breached ... it feels like attacking them as the captain
+// is safe. It should feel life threatening to get near them as the captain"). Every boss (the realm engines and the giants):
+// touch: under its body he is trampled (share of his health a second) and shoved out; near: at its feet (within r x its radius + near m) it
+// winds up (wind s, a red ring round it) and throws everything off with a shockwave (dmg of his health, pad m past its body) every cd s;
+// rage: under half its health it is ENRAGED (rageSpd faster, rageK quicker blows, wallRage harder at the walls); wall: a boss blow at the walls
+// takes this share of the gate (was 0.04), outer: of an outer wall section (was 0.12); spd: the engines march this much faster
+const BOSS_MENACE = { touch: 0.16, touchR: 0.85, push: 12, near: 4.5, r: 1.1, pad: 3.4, wind: 0.8, cd: [2.4, 3.4], dmg: 0.4, foot: 0.14, footR: 2.3,
+  rage: 0.5, rageSpd: 1.3, rageK: 0.7, wall: 0.065, wallRage: 1.25, outer: 0.2, spd: 1.2 };
 const gEase = p => p * p * (3 - 2 * p);
 // the swing's pose curve: u = 0 at rest, 1 fully wound, -0.25 at the blow, back to 0; ph 1 wind / 2 strike / 3 recover
 function gCurve(W) {
@@ -31951,6 +32149,7 @@ Object.assign(Bosses, {
         FX.smoke(o.x, o.y + 0.4, o.z, 3, 1.2 * k, [0.42, 0.38, 0.34], 0.4, 1.1, 0.6);
         Cam.shakeAt(0.3 * k, o.x, o.z);
         Sfx.play('ramStep', { x: o.x, z: o.z, size: 'XXL' });
+        { const C = Captain, fd = hyp(C.x - o.x, C.z - o.z); if (fd < BOSS_MENACE.footR * k + 0.8 && C.alive && C.alive() && !C.air && C.mode !== 'tower' && C.mode !== 'keep' && C.mode !== 'leap') { C.hurt(C.hpMax * BOSS_MENACE.foot, e); C.kbx = (C.x - o.x) / (fd || 1) * 9; C.kbz = (C.z - o.z) / (fd || 1) * 9; } }   // batch 52: a foot comes down on him
       }
     }
     // the wheel leaves the road burning behind it
@@ -31976,10 +32175,10 @@ Object.assign(Bosses, {
       if (W.style === 'breath' && W.t >= tS && W.t < tE) this.gBreath(e, W, dt, k);
       if (!W.loosed && W.t >= tS && (W.style === 'throw' || W.style === 'feathers' || W.style === 'venom')) { W.loosed = true; this.gLoose(e, W, k); }
       if (!W.hit && W.t >= tE) { W.hit = true; this.gStrike(e, W, k); }
-      if (W.t >= tE + W.rec) { s.sw = null; s.atkCD = e.atWall ? (G.wallCD || GIANT.wallCD) * (0.85 + Math.random() * 0.3) : (G.fieldCD || GIANT.fieldCD) * (0.8 + Math.random() * 0.4); }
+      if (W.t >= tE + W.rec) { s.sw = null; s.atkCD = (e.atWall ? (G.wallCD || GIANT.wallCD) * (0.85 + Math.random() * 0.3) : (G.fieldCD || GIANT.fieldCD) * (0.8 + Math.random() * 0.4)) * (s.rage ? BOSS_MENACE.rageK : 1); }   // batch 52: enraged, it swings again sooner
       return;
     }
-    if ((s.atkCD -= dt) > 0 || e.stunT > 0) return;
+    if ((s.atkCD -= dt) > 0 || e.stunT > 0 || s.qk) return;   // batch 52: (not while it throws off what is at its feet)
     if (e.atWall) { this.gSwing(e, s, 'wall', null); return; }
     const L = this.gPick(e, k); if (L) { this.gSwing(e, s, 'field', L); return; }
     s.atkCD = 0.5;
@@ -32007,7 +32206,7 @@ Object.assign(Bosses, {
   },
   gSwing(e, s, kind, L) {
     const G = e.def.g, k = e.scale || 1, sp = 0.62 + 0.38 * k, style = kind === 'wall' ? (G.wall || G.style) : G.style;   // the small shades swing quicker
-    const W = s.sw = { style, kind, t: 0, wind: (G.wind || 1.15) * sp, strike: (style === 'breath' ? G.pour || 1.6 : G.strike || 0.28) * Math.sqrt(sp), rec: (G.rec || 0.95) * sp,
+    const W = s.sw = { style, kind, t: 0, wind: (G.wind || GIANT.wind) * sp * (s.rage ? 0.8 : 1),   /* batch 52: GIANT.wind, quicker enraged */ strike: (style === 'breath' ? G.pour || 1.6 : G.strike || 0.28) * Math.sqrt(sp), rec: (G.rec || 0.95) * sp,
       hit: false, loosed: false, holdS: e.s, s0: e.s, ringT: 0, tick: 0, ticks: 0, pts: [], ax: e.x, az: e.z, fx: Math.sin(e.yaw), fz: Math.cos(e.yaw), lunge: 0, area: null };
     if (L && L.length) W.pts = L.map(q => ({ x: q.x, z: q.z }));   // where the blow lands is fixed now, so it can be dodged
     if (kind === 'wall' && style === 'bolt') { const o = {}; W.pts = [-1, 0, 1].map(j => { this.gLocal(e, [j * 3.2, 0, G.reach], k, o); return { x: o.x, z: o.z }; }); }
@@ -39425,7 +39624,7 @@ function buildCaptainModel(stage, eq) {
   let skin = null; try { skin = capSkin(g, { hips, spine, neck, arms: [armR, armL], legs: [legR, legL] }, [weapon, capeM].filter(Boolean)); } catch (e) { console.warn('capSkin', e); }   // batch 46
   if (weaponL) g.add(weaponL);   // batch 46
   g.scale.setScalar(scl);
-  return { skin, hangs, skirt: skirt.length ? skirt : null, g, hips, spine, neck, armR, armL, legR, legL, weapon, weaponL, sodes, w: wInfo, look: L, stage, scl, build: M, capeOut, capeM, capeHinge };   // batch 37b: capeOut; batch 39: capeM / capeHinge
+  return { skin, hangs, skirt: skirt.length ? skirt : null, g, hips, spine, neck, armR, armL, legR, legL, weapon, weaponL, sodes, w: wInfo, look: L, stage, scl, build: M, capeOut, capeM, capeHinge, ko: true };   /* batch 52: CapKO */   // batch 37b: capeOut; batch 39: capeM / capeHinge
 }
 
 // batch 8: the automaton captain as a body you drive. Same skeleton as the captain, so every pose, the arm IK and
@@ -40074,6 +40273,53 @@ function capPoseLerp(dst, a, b, t) {
   return dst;
 }
 
+// batch 52 (Noah: "When in 3rd person, like when the sword is swinging, you can easily tell that the arms are going inside of the captain's
+// body and not where they should be ... Work on the arm placement and movement, allow it to be more realistic"): THE BODY IS SOLID TO HIS
+// OWN ARMS. The torso (its rings, as buildCaptainModel shapes it, plus the armour over them) and the head are a keep-out volume in the spine's
+// space. The hilt is pushed out of it before the arms reach for it (both hands stay on the grip), a free hand's target too, and each elbow
+// takes the place on its circle (every elbow there reaches the same hand) where the upper arm and forearm stay outside the body, nearest the
+// natural bend and where it was last frame (no pops).
+const CAP_KO = {
+  // [y (the spine's space: 0 = waist, 0.42 = shoulder line), half width, half depth, depth centre], at build M = 0 and the gain per M
+  rows: [[-0.19, 0.152, 0.098, 0], [-0.13, 0.168, 0.106, 0.012], [-0.04, 0.162, 0.112, 0.004], [0.07, 0.104, 0.078, 0.004], [0.16, 0.112, 0.083, 0.004], [0.25, 0.12, 0.087, 0.006], [0.325, 0.124, 0.085, 0.004], [0.395, 0.108, 0.072, -0.004], [0.45, 0.07, 0.055, -0.008]],
+  gain: [[0.02, 0.004], [0.022, 0.004], [0.022, 0.006], [0.026, 0.02], [0.05, 0.03], [0.058, 0.045], [0.064, 0.05], [0.056, 0.04], [0.04, 0.012]],
+  head: [0, 0.62, 0.02, 0.135],   // the head (and helmet) as a ball: x, y, z, r
+  armour: 0.018, bare: 0.008, rUp: 0.034, rFore: 0.03, rHand: 0.032, shoulderY: 0.33, n: 20, maxStep: 0.5, wPole: 0.06, wLast: 0.12,
+};
+const CapKO = {
+  _t: [], _M: -1, _pad: 0,
+  table(rig) {   // the rows at this build, padded by the armour
+    const M = rig.build || 0, pad = rig.look && rig.look.bare ? CAP_KO.bare : CAP_KO.armour; if (M === this._M && pad === this._pad) return this._t;
+    this._M = M; this._pad = pad; this._t = CAP_KO.rows.map((r, i) => [r[0], r[1] + CAP_KO.gain[i][0] * M + pad, r[2] + CAP_KO.gain[i][1] * M + pad, r[3]]); return this._t;
+  },
+  // how deep a ball of radius r at p (spine space) is inside the body; dir (optional) gets the way out (unit, in the xz plane or from the head)
+  depth(T, p, r, dir) {
+    let best = 0;
+    const H = CAP_KO.head, hx = p.x - H[0], hy = p.y - H[1], hz = p.z - H[2], hl = Math.sqrt(hx * hx + hy * hy + hz * hz), hd = H[3] + r - hl;
+    if (hd > 0) { best = hd; if (dir) { if (hl > 1e-5) dir.set(hx / hl, hy / hl, hz / hl); else dir.set(0, 0, 1); } }
+    if (p.y < T[0][0] - r || p.y > T[T.length - 1][0] + r * 0.5) return best;
+    let i = 0; while (i < T.length - 2 && p.y > T[i + 1][0]) i++;
+    const a = T[i], b = T[i + 1], t = clamp((p.y - a[0]) / (b[0] - a[0]), 0, 1), rx = lerp(a[1], b[1], t) + r, rz = lerp(a[2], b[2], t) + r, cz = lerp(a[3], b[3], t);
+    const dx = p.x, dz = p.z - cz, e = Math.sqrt((dx / rx) * (dx / rx) + (dz / rz) * (dz / rz));
+    if (e >= 1) return best;
+    const d = (1 - e) * Math.min(rx, rz) * 1.0;
+    if (d > best) { best = d; if (dir) { const l = Math.hypot(dx / (rx * rx), dz / (rz * rz)); if (l > 1e-6) dir.set(dx / (rx * rx) / l, 0, dz / (rz * rz) / l); else dir.set(0, 0, 1); } }
+    return best;
+  },
+  // push a point (spine space) out of the body to its surface: returns how far it moved
+  pushOut(T, p, r) {
+    const dir = this._d || (this._d = new THREE.Vector3());
+    let moved = 0; for (let k = 0; k < 3; k++) { const d = this.depth(T, p, r, dir); if (d < 0.002) break; p.addScaledVector(dir, d + 0.004); moved += d; }
+    return moved;
+  },
+  // how badly an arm (shoulder S, elbow E, wrist W, all in the spine's space) goes through the body
+  armPen(T, S, E, W) {
+    const v = this._v || (this._v = new THREE.Vector3()); let pen = 0;
+    for (const t of [0.45, 0.7, 1]) { v.lerpVectors(S, E, t); const r = CAP_KO.rUp * (v.y > CAP_KO.shoulderY ? 0.55 : 1); pen += this.depth(T, v, r); }   // (by the shoulder the upper arm must lie against the body)
+    for (const t of [0.25, 0.5, 0.75, 1]) { v.lerpVectors(E, W, t); pen += this.depth(T, v, CAP_KO.rFore); }
+    return pen;
+  },
+};
 // two-bone arm IK in the spine's space, with the hand closed around the weapon's grip axis
 const CapIK = {
   _q: new THREE.Quaternion(), _qi: new THREE.Quaternion(), _qs: new THREE.Quaternion(), _qu: new THREE.Quaternion(), _qf: new THREE.Quaternion(), _qh: new THREE.Quaternion(),
@@ -40083,6 +40329,7 @@ const CapIK = {
     const [S, T, W, E, d, n, tmp] = [_cv[3], _cv[4], _cv[5], _cv[6], _cv[7], new THREE.Vector3(), new THREE.Vector3()];
     S.copy(A.up.position);
     T.copy(gripW); sp.worldToLocal(T);
+    if (rig.ko && !axisW) CapKO.pushOut(CapKO.table(rig), T, CAP_KO.rHand + 0.01);   // batch 52: a free hand never reaches into the body
     sp.getWorldQuaternion(this._qs); this._qi.copy(this._qs).invert();
     let ax = null;
     if (axisW) { ax = tmp.copy(axisW).applyQuaternion(this._qi).normalize(); }
@@ -40106,6 +40353,8 @@ const CapIK = {
     if (pp.lengthSq() < 1e-6) pp.set(0, -1, 0).addScaledVector(d, -(-d.y));
     pp.normalize();
     E.copy(S).addScaledVector(d, x).addScaledVector(pp, h);
+    if (rig.ko && h > 0.01) this.keepOut(rig, A, S, E, W, d, x, h, pp);   // batch 52: the elbow goes where the arm stays outside the body
+    if (rig.ko) A._pen = CapKO.armPen(CapKO.table(rig), S, E, W);
     // bend-plane normal keeps the bones from twisting
     const u = new THREE.Vector3().subVectors(E, S), v = new THREE.Vector3().subVectors(W, E);
     n.crossVectors(u, v);
@@ -40122,6 +40371,19 @@ const CapIK = {
       A.hand.quaternion.copy(this._qf).invert().multiply(this._qh);
     } else A.hand.quaternion.set(0, 0, 0, 1);
     return short;
+  },
+  // batch 52: every elbow on the circle round S->W reaches the same wrist; take the one whose arm stays out of the body (CAP_KO)
+  keepOut(rig, A, S, E, W, d, x, h, pp) {
+    const T = CapKO.table(rig), q = this._kq || (this._kq = new THREE.Vector3()), C = this._kc || (this._kc = new THREE.Vector3()), Et = this._ke || (this._ke = new THREE.Vector3());
+    q.crossVectors(d, pp).normalize(); C.copy(S).addScaledVector(d, x);
+    const at = th => Et.copy(C).addScaledVector(pp, h * Math.cos(th)).addScaledVector(q, h * Math.sin(th));
+    const last = A._koT || 0, pen0 = CapKO.armPen(T, S, E, W);
+    if (pen0 < 0.002 && Math.abs(last) < 0.02) { A._koT = 0; return; }
+    const cost = th => CapKO.armPen(T, S, at(th), W) * 40 + CAP_KO.wPole * (1 - Math.cos(th)) + CAP_KO.wLast * (1 - Math.cos(th - last));
+    let best = 0, bc = cost(0); const cl = cost(last); if (cl < bc) { bc = cl; best = last; }
+    for (let i = 0; i < CAP_KO.n; i++) { const th = -Math.PI + (i + 0.5) * TAU / CAP_KO.n, c = cost(th); if (c < bc) { bc = c; best = th; } }
+    for (const dd of [-0.12, 0.12]) { const c = cost(best + dd); if (c < bc) { bc = c; best += dd; } }   // a finer look either side
+    const th = last + clamp(angDiff(last, best), -CAP_KO.maxStep, CAP_KO.maxStep); A._koT = th; E.copy(at(th));
   },
 };
 
@@ -40656,6 +40918,8 @@ const CAP_BLOW_I = {
 const FEROCITY = { every: 0.72, dmg: 0.31, n: [8, 7], grab: [2.9, 0.6], push: { XS: 0.04, S: 0.07, M: 0.1, L: 0.16, XL: 0.24, XXL: 0.32, BOSS: 0.32 } };
 
 const CAP_POLE_R = [-0.75, -0.5, -0.4], CAP_POLE_L = [0.75, -0.5, -0.4], CAP_IDQ = new THREE.Quaternion();
+// batch 52: how a blow sounds by the share of his health it takes (hard / heavy), heavy too when he is under `low` of it; his heart pounds under `beat`
+const CAP_HURT = { hard: 0.07, heavy: 0.22, low: 0.35, beat: 0.3 };
 const CAM_UP = 1.56;   // batch 38 (Noah): the view may look up to ~90 deg everywhere (foot, aim, towers, keep)
 const HOP_RANGE = 32, CAP_RESPAWN = 7, CAP_SCALE = 1.5, FP_EYE = 1.62;   // batch 25: FP_EYE = eye height (rig units) in first-person aim   // plots stand ~28 m apart on the open field: neighbours are one leap away
 // the castle threshold: inside it the view rises to the village (command) view, stepping out returns to the captain
@@ -41060,7 +41324,14 @@ const Captain = {
     this.lastHurtT = Game.simT; this.combatT = Game.simT;
     // a flinch, unless he is mid-cut (the sword keeps its line)
     if (!this.guard && !Armory.power('unbreakable') && d * m > this.hpMax * 0.015 && (!this.act || this.act.kind === 'pose')) this.act = { kind: 'pose', pose: CP.hurt, t: 0, dur: 0.28, inT: 0.05 };   // batch 42: flinches from smaller blows too (was 3%)
-    if (this.hurtT <= 0) { this.hurtT = 0.25; if (this.ctl) { R.uni.uHurt.value = Math.max(R.uni.uHurt.value, SAVE.settings.reduceFlash ? 0.15 : 0.35); } Sfx.play('capHurt', { x: this.x, z: this.z, armor: this.armor, possessed: !!this.ctl }); FX.sparks(this.x, this.y + 1.6, this.z, 4, 4, [3, 2.6, 2], 0.3, 0.06); }
+    // batch 52 (Noah: "if you lose half of your health it should make a hit noise and you should know and be alarmed"): the blow's weight is
+    // its share of his health (and a hard blow when he is already low counts as heavy); a heavier blow than the last one always sounds
+    const share = d * m / Math.max(1, this.hpMax), sev = share >= CAP_HURT.heavy || (share >= CAP_HURT.hard && this.hp < this.hpMax * CAP_HURT.low) ? 2 : share >= CAP_HURT.hard ? 1 : 0;
+    if (this.hurtT <= 0 || sev > (this.hurtSev || 0)) {
+      this.hurtT = 0.25; this.hurtSev = sev;
+      if (this.ctl) { R.uni.uHurt.value = Math.max(R.uni.uHurt.value, (SAVE.settings.reduceFlash ? 0.15 : 0.35) * [1, 1.5, 2.3][sev]); if (sev) { Cam.shake(sev === 2 ? 0.75 : 0.3); if (sev === 2) { Sfx.duck(1.4, 0.4); this.heavyT = Game.simT; } } }
+      Sfx.play('capHurt', { x: this.x, z: this.z, armor: this.armor, possessed: !!this.ctl, sev }); FX.sparks(this.x, this.y + 1.6, this.z, 4 + sev * 4, 4 + sev * 2, [3, 2.6, 2], 0.3, 0.06);
+    }
     if (this.hp <= 0) this.knockOut();
   },
   warCall() {
@@ -41126,8 +41397,12 @@ const Captain = {
     if (!this.g || !World.built) return;
     if (TPA.root) TPA.root.visible = false;   // batch 32: shown again by TPA.post when he poses with a ranged weapon
     if (dt > 0) { Rocks.update(dt); Cracks.update(dt); }   // batch 46
-    if (this.hurtT > 0) this.hurtT -= dt;
+    if (this.hurtT > 0) this.hurtT -= dt; else this.hurtSev = 0;
     if (!Battle.active) { this.pose(realDt, 0); return; }
+    // batch 52: low on health, on foot and in control, his heart pounds (faster the lower he is) so he knows without looking at the bar
+    if (this.ctl && !this.pilot && this.alive() && this.mode !== 'tower' && this.mode !== 'down' && !Game.paused && this.hp < this.hpMax * CAP_HURT.beat) {
+      this.beatT = (this.beatT || 0) - realDt; if (this.beatT <= 0) { const k = clamp(this.hp / (this.hpMax * CAP_HURT.beat), 0, 1); this.beatT = 0.55 + 0.5 * k; Sfx.play('capBeat', { possessed: true }); }
+    } else this.beatT = 0;
     if (this.mode !== 'idle' && this.mode !== 'move') { this.trail.clear(); this.trailL.clear(); if (this.flyAx && this.flyAx.length) this.catchAxes(true); this.act = null; }
     if (this.mode === 'down') {
       this.downT -= dt;
@@ -42840,16 +43115,30 @@ const Captain = {
       qy.setFromAxisAngle(_flY, yaw); m.compose(this._bdV || (this._bdV = new THREE.Vector3()), qy, g.scale); m.setPosition(this.x, this.y, this.z); g.updateMatrixWorld(true); m2.copy(g.matrixWorld).invert().multiply(m);
       R.weapon.position.applyMatrix4(m2); R.weapon.quaternion.premultiply(qy).premultiply((this._bdQ2 || (this._bdQ2 = new THREE.Quaternion())).copy(g.quaternion).invert());
     }
+    const koM = R.ko && !this.pilot && !Arms.ranged();   // batch 52: (melee only: a gun's stock is meant to sit against him)
+    if (koM) {   // batch 52: two hands on a hilt held off to one side: the chest turns to face it (the far shoulder comes forward, as a swordsman's does), so the far arm reaches round in front of him instead of through him
+      const two = !R.weaponL && P.L >= 0.5, hx = P.h.x, hz = P.h.z - 0.02, a = two && (hx * hx + hz * hz) > 0.0025 ? Math.atan2(hx, Math.max(-0.3, hz)) : 0, lim = 0.4;
+      const want = Math.abs(a) > lim ? clamp((a - Math.sign(a) * lim) * (0.7 + 0.15 * (R.build || 0)), -0.9, 0.9) : 0; this._koYaw = (this._koYaw || 0) + (want - (this._koYaw || 0)) * 0.35;
+      if (Math.abs(this._koYaw) > 0.002) R.spine.rotation.y += this._koYaw;
+    }
     g.updateMatrixWorld(true);
     const w = R.w;
+    if (koM) this.koPush(R, R.weapon, !R.weaponL && P.L >= 0.5 ? [w.gR, P.gl || w.gL] : [w.gR]);   // batch 52: the hilt never sits inside his body
     const ax = this._ax.set(0, 1, 0).applyQuaternion(R.weapon.getWorldQuaternion(this._q1));
     CapIK.arm(R, R.armR, R.weapon.localToWorld(this._gr.set(0, w.gR, 0)), ax, (X && X.poleR) || CAP_POLE_R);
     const gl = X && Arms.gunL && Arms.gunL.parent === g && !this.pilot ? Arms.gunL : null, gOn = gl && Arms.ranged() && !Arms.thrAnim;   // batch 47: the pairs
     if (Arms.gunL && Arms.gunL.parent === g) Arms.gunL.visible = !!gOn;
     let free = P.L < 0.5;
     if (!R.weaponL && !gOn && !free && CapIK.arm(R, R.armL, R.weapon.localToWorld(this._gl.set(0, P.gl || w.gL, 0)), ax, CAP_POLE_L)) free = true;
+    if (koM && !R.weaponL && !gOn) for (let it = 0; it < 2; it++) {   // batch 52: still through the body (the hilt too close in): bring the hilt out in front of him and reach again
+      const two = !free, pe = (R.armR._pen || 0) + (two ? R.armL._pen || 0 : 0); if (pe < 0.025) break;
+      this.koNudge(R, R.weapon, Math.min(0.14, 0.03 + pe * 0.35));
+      CapIK.arm(R, R.armR, R.weapon.localToWorld(this._gr.set(0, w.gR, 0)), ax, (X && X.poleR) || CAP_POLE_R);
+      if (two) CapIK.arm(R, R.armL, R.weapon.localToWorld(this._gl.set(0, P.gl || w.gL, 0)), ax, CAP_POLE_L);
+    }
     if (R.weaponL) {   // batch 46: the left hand closes on its own axe
       R.weaponL.position.copy(P.free); R.weaponL.quaternion.copy(P.qL); R.weaponL.updateMatrixWorld(true);
+      if (koM) this.koPush(R, R.weaponL, [0]);   // batch 52
       const axL = (this._axL || (this._axL = new THREE.Vector3())).set(0, 1, 0).applyQuaternion(R.weaponL.getWorldQuaternion(this._q1));
       CapIK.arm(R, R.armL, R.weaponL.getWorldPosition(this._gl), axL, CAP_POLE_L);
       const out = this.flyAx && this.flyAx.length > 0; R.weaponL.visible = !out; R.weapon.visible = !out;
@@ -42865,6 +43154,23 @@ const Captain = {
       sp.quaternion.slerpQuaternions(CAP_IDQ, (sp.position.x < 0 ? R.armR : R.armL).up.quaternion, 0.35);
       if (SS && !this.pilot) { se.set(SS.a, 0, (sp.position.x < 0 ? -1 : 1) * SS.b); sq.setFromEuler(se); sp.quaternion.multiply(sq); }   // batch 44: on their springs
     }
+  },
+  // batch 52: move a held thing out from his chest (away from the spine's axis, level), by m metres
+  koNudge(R, obj, m) {
+    const sp = R.spine, a = this._koA || (this._koA = new THREE.Vector3()), b = this._koB || (this._koB = new THREE.Vector3());
+    obj.getWorldPosition(a); sp.worldToLocal(a); let dx = a.x, dz = a.z - 0.02; const l = Math.hypot(dx, dz); if (l < 0.05) { dx = 0; dz = 1; } else { dx /= l; dz /= l; }
+    dz = Math.max(dz, 0.35); const l2 = Math.hypot(dx, dz); b.set(dx / l2 * m, 0, dz / l2 * m);   // out and always a little forward (in front of him, not behind)
+    sp.localToWorld(a.set(0, 0, 0)); sp.localToWorld(b); b.sub(a);
+    obj.getWorldPosition(a).add(b); this.g.worldToLocal(a); obj.position.copy(a); obj.updateMatrixWorld(true);
+  },
+  // batch 52: move a held thing (a child of the body group) so its grip points (local y on it) are outside his body (CapKO)
+  koPush(R, obj, gys) {
+    const T = CapKO.table(R), sp = R.spine, a = this._koA || (this._koA = new THREE.Vector3()), b = this._koB || (this._koB = new THREE.Vector3()), best = this._koP || (this._koP = new THREE.Vector3());
+    let bl = 0; best.set(0, 0, 0);
+    for (const gy of gys) { obj.localToWorld(a.set(0, gy, 0)); sp.worldToLocal(a); b.copy(a); if (CapKO.pushOut(T, b, CAP_KO.rHand) <= 0) continue; b.sub(a); if (b.lengthSq() > bl) { bl = b.lengthSq(); best.copy(b); } }
+    if (bl < 1e-7) return;
+    sp.localToWorld(a.set(0, 0, 0)); sp.localToWorld(b.copy(best)); b.sub(a);   // the push, in the world
+    obj.getWorldPosition(a).add(b); this.g.worldToLocal(a); obj.position.copy(a); obj.updateMatrixWorld(true);
   },
   // third-person camera (on foot and while running to a far tower)
   camEye(out) {
@@ -47823,7 +48129,8 @@ function boot() {
   requestAnimationFrame(loop);
 }
 
-window.__ks = { B51: { Lessons, LESSONS, StoryCine, STORY_SHOTS, Arms, Possess, FX, Frac, FRAC, DEATH_CROWD, Guide },   // batch 51
+window.__ks = { B52: { flurryPose, CapIK, CapKO, CAP_KO, CP, capPoseCopy, capPose, Captain, Frac, FRAC, FX, Bosses, Sfx, SFX, Foley, KSFoley, FOLEY_OF, WAVE_CALLS, Battle, Enemies },   // batch 52
+  B51: { Lessons, LESSONS, StoryCine, STORY_SHOTS, Arms, Possess, FX, Frac, FRAC, DEATH_CROWD, Guide },   // batch 51
   B50: { Dread, DREAD, WAVE_CHARS, WAVE_SHAPE, SIZE_HPK, SIZE_LADDER, sizeWin, HORDE, HP_BAR, PAD_TOP_R, hpTxt, FRAC, Frac, BlackSun, BLACKSUN, ENEMY, ENEMY_DEFS, TOWERS, VOWS, Waves, Siege, Foley, FOLEY_OF, WAVE_CALLS },   // batch 50 test hooks
   B49: { DevMode, TowerUp, TOWER_UP, FRAC, Frac, BOON, BOON_ACT, Boons, CastleCards, CARD_RAR, SHOP, SHOP_ROWS, SHOP_PREV, SHOP_CHAIN, TWIN_MINI, Arms, Castle, Towers, Combat, Captain, Cam },
   B47: { THROW_ART, Ground, GMARK, GCELL, FX, MAT, Towers, Combat, Captain, Arms, Castle, Enemies, Bosses, World, R, Possess, Keep, DualFlurry, CastleCards, Boons, BOON, Choice, Frac, FRAC, fracGeo, Spill, Perf },
