@@ -114,10 +114,12 @@ func _init() -> void:
 	# the third-person ranged weapons, worked (TPA)
 	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.inp.aim = false
 	for kv in [["bow", 0, 58, "21_bow_drawn"], ["bow", 0, 72, "22_bow_loosed"], ["sling", 0, 80, "23_sling_whirl"], ["sling", 1, 70, "24_slingshot"],
-			["sling", 2, 70, "25_chistera"], ["spear", 0, 64, "26_javelin_whip"], ["spear", 1, 70, "27_musket_ram"], ["sling", 3, 60, "28_mortar_pot"], ["spear", 4, 30, "29_rail50_harness"]]:
+			["sling", 2, 70, "25_chistera"], ["spear", 0, 64, "26_javelin_whip"], ["spear", 1, 70, "27_musket_ram"], ["sling", 3, 60, "28_mortar_pot"], ["spear", 4, 30, "29_rail50_harness"], ["bow", 2, 0, "30_minigun"], ["bow", 3, 0, "31_twin_miniguns"], ["sling", 4, 8, "32_twin_launchers"]]:
 		C.arms.set_main(C, kv[0], kv[1]); _run(40)
-		C.inp.atk = true; _run(1); C.inp.atk = false; _run(kv[2])
+		if kv[2] == 0: C.inp.atk = true; _run(90)   # the miniguns: spun up and firing
+		else: C.inp.atk = true; _run(1); C.inp.atk = false; _run(kv[2])
 		await _shot(side, kv[3], false, 1.35)
+		C.inp.atk = false
 		_run(60)
 	C.arms.set_main(C, "blade", 0)
 	print("SHOTS saved in ", out)

@@ -25,8 +25,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-7 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   minigun belts + twin guns (gunL), scope overlay, cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-8 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   scope overlay, brass ejection, hornets' nest (Hornets.trigger), cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-2 DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: TowerMenu / Picker (1-2-3 on foot, with Towers), the castle-upgrades screen (UI.openCastle, with Castle), the
    Weapons menu (with Arms), the field half of Loot (coins/gems/relics/gear on the ground, onKill drops), WeaponFind /
@@ -310,10 +310,13 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 7 (cap_arms.gd): the spear line out of first person: a tap stabs (Arms.stab / stab_foes / _stab_hit, a lane in front, 3 foes,
   knock + stagger), a hold cocks it back (sp_ready, throw_charge up to +45% dmg) and letting go hurls it on the whip; the bayonet guns
   stab what is close instead of shooting. TPA reads stab_t0 / sp_ready / throw_charge.
-- Not yet (next chunks): minigun belts + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+- Chunk 8: the pairs. CapRig.gun_l (the "gunL" part of r_bow_3 / r_sling_4) is laid in the left hand when extras.gunOn; Arms.twin(),
+  side_n alternates the launchers, the twin miniguns fire both muzzles (TWIN_MINI rate x1.3, dmg /2.6). Muzzles and feeds come from
+  assets/models/fpv/w_<key>.json (gun space, onGun as V6.2); the belts are a MultiMesh of the exported link (CapTPA._lay = AmmoBelt.lay).
+- Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
-  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Audio (thread "Port the game audio", Dec 20)
 

@@ -290,6 +290,37 @@ func _init() -> void:
 	_check(stabbed > 0.0 and thrust > 0.9 and cocked > 0.8 and charge > 0.5 and hurled >= 1,
 		"spear: stab took %.0f hp (thrust %.2f), held %.2f cocked, charge %.2f, hurled %d (dmg %.1f)" % [stabbed, thrust, cocked, charge, hurled, dmg_k])
 
+	# 13. the pairs: twin miniguns spin up and fire from both muzzles, the belts run from the drums; the launchers fire in turn
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	C.arms.set_main(C, "bow", 3)
+	for i in 30: _tick()
+	var s3: int = S.combat.shots.size()
+	C.inp.atk = true
+	for i in 150: _tick()
+	var gun_on: bool = C.rig.gun_l != null and C.rig.gun_l.visible
+	var links: int = C.tpa.belts[0].multimesh.visible_instance_count if C.tpa.belts.size() else 0
+	C.inp.atk = false
+	var xs := {}
+	for sh in S.combat.shots.slice(s3):
+		var lx: float = (sh.x - C.x) * cos(C.yaw) - (sh.z - C.z) * sin(C.yaw)
+		xs[signi(roundi(lx * 4.0))] = true
+	var nmini: int = S.combat.shots.size() - s3
+	for i in 30: _tick()
+	C.arms.set_main(C, "sling", 4)
+	for i in 30: _tick()
+	var s4: int = S.combat.shots.size()
+	C.inp.atk = true
+	for i in 330: _tick()
+	C.inp.atk = false
+	var xr := {}
+	for sh in S.combat.shots.slice(s4):
+		xr[signi(roundi(((sh.x - C.x) * cos(C.yaw) - (sh.z - C.z) * sin(C.yaw)) * 4.0))] = true
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(gun_on and links > 10 and nmini > 20 and xs.size() >= 2 and xr.size() >= 2 and C.rig.gun_l == null,
+		"twin guns: left gun %s, %d belt links, %d minigun rounds from %d sides, rockets from %d sides" % [gun_on, links, nmini, xs.size(), xr.size()])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 

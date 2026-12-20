@@ -20,6 +20,7 @@ var g: Node3D             # the model root V6.2 moved and turned (keeps its look
 var skel: Skeleton3D
 var weapon: Node3D
 var weaponL: Node3D
+var gun_l: Node3D         # batch 47: the pairs' left gun (twin miniguns / launchers), laid in his left hand by apply
 var w := {}               # wInfo: kind, pole, heavy, twin, twinKat, gR, gL, base, tip, glow
 var meta := {}
 var look := {}
@@ -72,6 +73,9 @@ func set_weapon(id: String) -> void:
 	if weaponL:
 		weaponL.queue_free()
 		weaponL = null
+	if gun_l:
+		gun_l.queue_free()
+		gun_l = null
 	var inst: Node3D = ps.instantiate()
 	var src: Node3D = inst.get_child(0)
 	for part in src.get_children():
@@ -79,6 +83,12 @@ func set_weapon(id: String) -> void:
 			for c in part.get_children():
 				c.owner = null
 				c.reparent(weapon, false)
+		elif part.name == "gunL":
+			part.owner = null
+			for c in part.get_children(): c.owner = null
+			part.reparent(g, false)
+			gun_l = part
+			gun_l.visible = false
 	inst.free()
 	if m.has("w"):
 		w = m.w.duplicate()
@@ -173,7 +183,12 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 			arm("R", weapon.transform * Vector3(0, gR, 0), ax, poleR)
 			if not free:
 				arm("L", weapon.transform * Vector3(0, P.gl if P.gl != 0.0 else gL, 0), ax, POLE_L)
-	if weaponL:   # batch 46: the left hand closes on its own weapon
+	var g_on: bool = gun_l != null and extras.get("gunOn", false)
+	if gun_l: gun_l.visible = g_on
+	if g_on:   # batch 47: the pairs: the left gun in his left hand
+		gun_l.transform = Transform3D(Basis(P.qL), P.free)
+		arm("L", P.free, P.qL * Vector3.UP, POLE_L)
+	elif weaponL:   # batch 46: the left hand closes on its own weapon
 		weaponL.transform = Transform3D(Basis(P.qL), P.free)
 		if ko_m:
 			_ko_push(weaponL, [0.0])

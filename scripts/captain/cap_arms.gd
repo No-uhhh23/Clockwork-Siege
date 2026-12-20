@@ -182,22 +182,25 @@ func aim_point(C, rng: float) -> Dictionary:
 			bt[0] = tt; bt[1] = e)
 	return { p = o + d * bt[0], hit = bt[1] }
 
-func muzzle(C) -> Vector3:
+func muzzle(C, left := false) -> Vector3:
 	if aimK > 0.5 and vm and vm.is_inside_tree() and vm.visible:
 		return vm.muzzle_world()
 	var tp = C.tpa
 	if tp and tp.root and is_instance_valid(tp.root) and tp.root.visible and C.sim_t - tp.mz_t < 0.3:   # where the weapon you see is (TPA.mzW)
 		var lag := clampf(C.sim_t - tp.mz_t, 0.0, 0.1)
-		return tp.mz_w + Vector3(C.mvx, 0, C.mvz) * lag
+		return (tp.mz_wl if left else tp.mz_w) + Vector3(C.mvx, 0, C.mvz) * lag
 	var f := Vector3(sin(C.yaw), 0, cos(C.yaw))
 	var r := Vector3(cos(C.yaw), 0, -sin(C.yaw))
 	return Vector3(C.x, C.y + 1.55, C.z) + f * 1.1 - r * 0.25
 
 func shoot(C) -> void:
 	var RS := ranged_stats()
-	fireT += 1.0 / maxf(0.05, RS.rate)
+	var tw := twin()
+	var both: bool = tw and stage().get("spin", false)   # batch 49: the twin miniguns both fire every turn of the drums
+	fireT += 1.0 / maxf(0.05, RS.rate * (TWIN_MINI.rate if both else 1.0))
 	shot_t = C.sim_t
 	shots += 1
+	if tw: side_n = 0 if side_n else 1   # batch 47: left, right, left, right
 	# batch 32: out of first person the shot leaves when he lets it go (a quick draw, the sling's last turn, the top of the whip)
 	var d: float = C.tpa.shot_delay() if aimK <= 0.5 and C.tpa else 0.0
 	if d > 0.0:
@@ -206,6 +209,8 @@ func shoot(C) -> void:
 	_go(C)
 
 var _pend := []
+var side_n := 0           # batch 47: which gun of the pair fired last (1 = the left)
+const TWIN_MINI := { rate = 1.3, dmg = 1.0 / 2.6 }
 var stabT := 0.0          # the stab's cooldown
 var stab_a := {}          # the thrust under way {t, hit, S, mul, bleed}
 var sp_press := false
@@ -271,16 +276,27 @@ func _stab_hit(C) -> void:
 		if K and K.has_method("shake"): K.shake(0.1)
 		Bus.emit("fx", "stab", { x = list[0].x, y = C.y + 1.2, z = list[0].z })
 
+## batch 47: the last form of the bow and the sling lines is a pair (a minigun / a launcher in each hand)
+func twin() -> bool: return (main == "bow" or main == "sling") and stage_idx() == paths()[main].stages.size() - 1 and not is_melee()
+
 func _go(C) -> void:
 	var ST := stage()
+	var tw := twin()
+	var both: bool = tw and ST.get("spin", false)
+	if both:
+		_go_from(C, ST, muzzle(C, false), 1.0 / 2.6)
+		_go_from(C, ST, muzzle(C, true), 1.0 / 2.6)
+	else:
+		_go_from(C, ST, muzzle(C, tw and side_n == 1), 1.0)
+
+func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 	var RS := ranged_stats()
-	var m := muzzle(C)
 	var aim := aim_point(C, RS.range)
 	var t: Vector3 = aim.p
 	if ST.get("shell", false):
 		t.y = C.ground_y(t.x, t.z)
 	var n := int(ST.get("n", 1))
-	var dmg: float = C.dmg_base * RS.dmg * (AIM_BONUS if aimK > 0.5 else 1.0) * (1.0 + 0.45 * throw_charge if ST.get("stab") and throw_charge > 0.0 else 1.0)
+	var dmg: float = dk * C.dmg_base * RS.dmg * (AIM_BONUS if aimK > 0.5 else 1.0) * (1.0 + 0.45 * throw_charge if ST.get("stab") and throw_charge > 0.0 else 1.0)
 	throw_charge = 0.0
 	if aimK > 0.5:
 		kick = minf(1.4, kick + (0.12 if ST.get("spin", false) else (0.45 if ST.get("scope", false) else 0.6)))

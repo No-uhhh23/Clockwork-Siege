@@ -53,6 +53,11 @@ var ldir := Vector3.UP
 var stab_t0 := -9.0
 var _hid_weapon := false
 var _carry := {}
+var mz_wl := Vector3.ZERO
+var belts := []
+var belt_ph := 0.0
+const BELT_N := 34
+const TWIN_S := { mini = 1.08, mini1 = 1.12, rocket = 1.04 }
 
 func _init(captain) -> void:
 	C = captain
@@ -150,9 +155,22 @@ func build(k: String) -> void:
 	if FileAccess.file_exists(js):
 		var meta = JSON.parse_string(FileAccess.get_file_as_string(js))
 		if meta is Dictionary: M.meta = meta
-	for c in root.get_children():   # the ammo belts (a later chunk) came out as bare meshes: hide them for now
+	belts = []
+	for c in root.get_children():   # the ammo belts (V6.2 AmmoBelt) came out as one link each: lay them as a MultiMesh of links
 		if c is MeshInstance3D and not String(c.name) in ["strA", "strB", "arrow", "arrow2", "cA", "cB", "pouch", "stone", "bA", "bB", "rod", "pot", "rocket", "arm1", "arm2", "armR", "elbow"]:
 			c.visible = false
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = (c as MeshInstance3D).mesh
+			mm.instance_count = BELT_N
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			root.add_child(mi)
+			belts.append(mi)
+	var fj := "res://assets/models/fpv/w_%s.json" % k   # the pairs' muzzles and feeds (gun space, from the FPV export)
+	if k in ["mini", "mini1", "rocket"] and FileAccess.file_exists(fj):
+		var tw = JSON.parse_string(FileAccess.get_file_as_string(fj))
+		if tw is Dictionary: M.twin = tw
 
 func _index(n: Node) -> void:
 	for c in n.get_children():
@@ -329,7 +347,7 @@ func update(dt: float, _real_dt: float) -> void:
 		var ts: float = T - A.shot_t
 		var kick := smoothstep(0.0, 0.025, ts) * exp(-ts * (6.5 if rkt else 22.0)) if ts >= 0.0 and ts < 0.6 else 0.0
 		var firing: bool = not rkt and want and A.spinV > 0.55
-		var at := 1.0
+		var at := -1.0 if A.side_n == 1 else 1.0
 		for s in [1.0, -1.0]:   # his right hand, his left
 			var mine: float = kick if at == s else 0.0
 			var an := ap + mine * (0.3 if rkt else 0.04)
@@ -343,7 +361,7 @@ func update(dt: float, _real_dt: float) -> void:
 			if s > 0: tp.h = p; tp.q = q
 			else: tp.free = p; tp.qL = q
 		tp.L = 0; cy.L = 0; tp.spYaw -= at * kick * (0.16 if rkt else 0.02); tp.spPitch -= kick * (0.09 if rkt else 0.0); tp.headPitch = -ap * 0.5
-		if firing: tp.spPitch += 0.07; tp.lk += 0.16; tp.rk += 0.16; tp.hipY -= 0.04; tp.la += 0.06; tp.ra += 0.06
+		if firing: tp.spPitch += 0.07; tp.lk += 0.16; tp.rk += 0.16; tp.hipY -= 0.04; tp.la += 0.06; tp.ra += 0.06; belt_ph = fmod(belt_ph + dt * 9.0, 1.0)
 	else:
 		_guns(k, T, pr, want, breathe, sway)
 
@@ -439,7 +457,7 @@ func _guns(k: String, T: float, pr: float, want: bool, breathe: float, sway: flo
 	if k == "mini1":
 		var firing: bool = want and C.arms.spinV > 0.55
 		tp.gl = 0.17   # the left hand on the body, not the turning barrels
-		if firing: tp.h.x += (randf() - 0.5) * 0.016; tp.h.y += (randf() - 0.5) * 0.016; tp.spPitch += 0.06; tp.lk += 0.14; tp.rk += 0.14; tp.hipY -= 0.03
+		if firing: tp.h.x += (randf() - 0.5) * 0.016; tp.h.y += (randf() - 0.5) * 0.016; tp.spPitch += 0.06; tp.lk += 0.14; tp.rk += 0.14; tp.hipY -= 0.03; belt_ph = fmod(belt_ph + 0.016 * 9.0, 1.0)
 		if want: tp.la += 0.05; tp.ra += 0.05
 	elif c.rel < 0.0 and not c.pend and c.q > 0.06 and c.q < 0.93:
 		var q: float = c.q
@@ -496,6 +514,7 @@ func extras() -> Dictionary:
 	var o := { headYaw = head_yaw * C.ready_k }
 	if free_ax != null: o.freeAx = free_ax
 	if pole_r != null: o.poleR = pole_r
+	o.gunOn = C.rig != null and C.rig.gun_l != null and not _thr_anim()
 	return o
 
 ## when the shot is clicked: how long until it leaves the weapon (third person only)
@@ -607,7 +626,29 @@ func post() -> void:
 	elif k == "chistera":
 		mz = R.weapon.transform * CHI_BALL
 	elif k == "mini" or k == "rocket" or k == "mini1":
-		mz = R.weapon.transform * Vector3(0, 0.9, 0)
+		var tw: Dictionary = M.get("twin", {})
+		var S: float = TWIN_S[k]
+		var rkt := k == "rocket"
+		var on_gun := func(wg: Node3D, a, d := Vector3(0, 0.9, 0)) -> Vector3:
+			if not a is Array: return wg.transform * d
+			var o := Vector3(a[0], a[1], a[2]) * S
+			o = Vector3(-o.x, o.y, -o.z) if rkt else Vector3(-o.x, -o.z, -o.y)
+			return wg.transform * o
+		mz = on_gun.call(R.weapon, tw.get("R", {}).get("mz"))
+		var gl: Node3D = R.gun_l if R.gun_l and R.gun_l.visible else R.weapon
+		mz_wl = R.to_world(on_gun.call(gl, tw.get("L", tw.get("R", {})).get("mz")))
+		if belts.size() and M.has("back"):   # a belt from each drum on his back to its gun's feed
+			var o: Array = M.get("meta", {}).get("packP", {}).get("out", [0.235, 0, -0.135])
+			for i in belts.size():
+				var sg := 1.0 if i else -1.0   # i = 0: his right (char -x)
+				var wg: Node3D = gl if i else R.weapon
+				var feed = tw.get("L" if i else "R", {}).get("feed")
+				var a := _bone_pt("spine", M.back, Vector3(sg * float(o[0]), float(o[1]), float(o[2])))
+				var d: Vector3 = on_gun.call(wg, feed, Vector3(0, 0.2, 0))
+				var b := a + Vector3(sg * 0.2, -0.2, 0.02)
+				var c := d + Vector3(sg * 0.2, -0.22, -0.1)
+				belts[i].visible = i == 0 or (R.gun_l != null and R.gun_l.visible)
+				_lay(belts[i], a, b, c, d, belt_ph, Vector3(0, 0, 1))
 	else:
 		if MZ_OFF.has(k):
 			var o: Array = MZ_OFF[k]
@@ -627,6 +668,36 @@ func post() -> void:
 			if rr.visible: rr.transform = Transform3D(Basis(_arc(Vector3.UP, ldir)), fistL)
 	if mz != null:
 		mz_w = R.to_world(mz); mz_t = C.sim_t
+	if not k in ["mini", "rocket", "mini1"]: mz_wl = mz_w
+
+## V6.2 AmmoBelt.lay: the links along a cubic from a (the drum) to d (the gun), controls b and c; ph: how far they have crept on
+func _lay(mi: MultiMeshInstance3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ph: float, nose: Vector3) -> void:
+	const K := 31
+	var p := PackedVector3Array()
+	var l := PackedFloat32Array()
+	p.resize(K + 1); l.resize(K + 1)
+	for i in K + 1:
+		var u := float(i) / K
+		var w := 1.0 - u
+		p[i] = a * (w * w * w) + b * (3.0 * w * w * u) + c * (3.0 * w * u * u) + d * (u * u * u)
+		l[i] = l[i - 1] + p[i].distance_to(p[i - 1]) if i else 0.0
+	var L := l[K]
+	var mm := mi.multimesh
+	var step := 0.0275
+	var j := K - 1
+	var cnt := 0
+	for i in BELT_N:
+		var s := L - (i + 1 - ph) * step
+		if s < 0.0: break
+		while j > 0 and l[j] > s: j -= 1
+		var u := clampf((s - l[j]) / maxf(1e-5, l[j + 1] - l[j]), 0.0, 1.0)
+		var Y := (p[j + 1] - p[j]).normalized()
+		var Z := -nose
+		Z -= Y * Z.dot(Y)
+		Z = Z.normalized() if Z.length_squared() > 1e-4 else Vector3(1, 0, 0)
+		mm.set_instance_transform(cnt, Transform3D(Basis(Y.cross(Z), Y, Z), p[j].lerp(p[j + 1], u)))
+		cnt += 1
+	mm.visible_instance_count = cnt
 
 ## batch 50: the Siegebreaker's harness arm, from the pivot at his hip to the ball mount under the gun: two links folding at an elbow
 func _harness() -> void:
