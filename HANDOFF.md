@@ -145,7 +145,9 @@ data/*.json; constants V6.2 never put on `__ks` are at the top of each script). 
   tower_recs / restore_recs / siege_tick / on_foe_killed, Loot.on_kill / add_gold / owe / lay_owed / bank_all, Castle.reset /
   gain_upgrades / repair_perim / shop_val, Captain.spawn / despawn, Meta.add_cxp / detect_all / ngp_k, Perf.lean_k.
 - **Tests**: `godot --headless --path . --script tests/battle_test.gd -- --map=0 --waves=10` (stand-in turrets on the plots;
-  prints each wave; BATTLE PASS). Dec 20 on map 0: 10 waves, ~1,500 kills, peak ~400 foes, 1.7 ms a 30 Hz step in the cloud.
+  seeded; prints each wave; BATTLE PASS). The siege director swells the horde until a fixed defence breaks, so against the
+  stand-in turrets a defeat after wave 5+ also passes. Dec 20, map 0: 8-10 waves, ~1,400 kills, peak 400-530 foes, 2-3 ms a
+  30 Hz step in the cloud (Battle + siege + Enemies).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/horde_shot.gd` -> shots/horde.png (320 foes).
   Later maps lose with the stub castle and turrets; that's expected until Castle and Towers land.
 
