@@ -73,6 +73,27 @@ func _initialize() -> void:
 		U.start_battle(0, null)
 		for i in 240: await process_frame
 		await shot("battle")
+	if only.has("towers"):   # the real Towers port: build cards, the tower panel, the possession HUD
+		U.start_battle(0, null)
+		for i in 60: await process_frame
+		var B: Node = root.get_node("Battle"); B.rights = 2
+		var pl: Variant = null
+		for p in root.get_node("World").plots:
+			if p.open and p.tower == null: pl = p; break
+		U.tw.build(pl)
+		await shot("build_cards")
+		U._choice_pick.call(2)
+		var t: Variant = pl.tower
+		U.tw.snooze[t] = 1e9   # no evolve cards popping up over the pictures
+		t.kp = 1e6; t.dur = t.dur_max * 0.6
+		root.get_node("Loot").gold = 640
+		root.get_node("Cam").focus(t.x, t.z)
+		root.get_node("Hud").select(t)
+		await shot("tower_panel")
+		root.get_node("Possess").enter(t, {"preserve_view": false})
+		root.get_node("Possess").res = 72
+		for i in 40: await process_frame
+		await shot("possess")
 	if want("hud") and root.has_node("Hud"):
 		U.clear()
 		var fake: Node = load("res://tests/hud_fake.gd").new()
