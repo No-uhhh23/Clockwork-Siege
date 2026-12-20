@@ -36,6 +36,19 @@ func _ready() -> void:
 	preview = preload("res://scripts/ui/preview.gd").new()
 	add_child(preview)
 	apply_scale()
+	sync_audio.call_deferred()
+	Bus.on("perfAud", func(_a = null, _b = null, _c = null): sync_audio())
+
+## Save.settings -> the audio port's own settings (Sfx.settings / Music.settings) and Perf.aud -> Sfx.settings.aud
+func sync_audio() -> void:
+	var S := Save.settings()
+	for n in ["Sfx", "Music"]:
+		var st: Variant = Nb.v(n, "settings")
+		if st is Dictionary:
+			for k in st:
+				if S.has(k): st[k] = S[k]
+			if n == "Sfx": st.aud = Perf.aud
+	Nb.do("Sfx", "apply_volumes"); Nb.do("Music", "apply_volumes"); Nb.do("Music", "apply_mode")
 
 # ---------------- helpers ----------------
 func ui_scale() -> float: return clampf(float(Save.settings().get("ui", 1)), 0.8, 1.6)
@@ -322,7 +335,7 @@ func campaign() -> void:
 	for i in mini(int(Save.data.unlocked), MAPS.size()):
 		if not Save.data.maps.get(MAPS[i].id, {}).get("won", false):
 			next_i = i; break
-	Nb.do("Music", "want_realm", [next_i if next_i >= 0 else mini(int(Save.data.unlocked), MAPS.size()) - 1])
+	Nb.do("Music", "want_map", [next_i if next_i >= 0 else mini(int(Save.data.unlocked), MAPS.size()) - 1])
 	for act in 4:
 		v.add_child(Kit.hbox(8, [Kit.icon("m_castle", Kit.GOLD, 20), Kit.label(ACTS[act].to_upper(), 14, Kit.GOLD2)]))
 		var g := GridContainer.new(); g.columns = 3
@@ -378,7 +391,7 @@ func _map_node(i: int, nxt: bool) -> Button:
 		var tp := PanelContainer.new(); tp.add_theme_stylebox_override("panel", Kit._box(mc, mc, 0, 6, Vector4(7, 1, 7, 1)))
 		tp.add_child(tag); tp.position = Vector2(272, -9); tp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(tp)
-	b.mouse_entered.connect(func(): if not locked: Nb.do("Music", "want_realm", [i]))
+	b.mouse_entered.connect(func(): if not locked: Nb.do("Music", "want_map", [i]))
 	b.pressed.connect(func():
 		Nb.sfx("confirm")
 		var run: Variant = Save.data.run
@@ -460,7 +473,7 @@ func settings(back: Callable = Callable()) -> void:
 	_slider(sound, "sfx", "Effects", 0, 1, 0.05)
 	_slider(sound, "music", "Music", 0, 1, 0.05)
 	_slider(sound, "ambience", "Ambience", 0, 1, 0.05)
-	_select(sound, "battleMusic", "Battle music", [["realm", "Realm scores"], ["record", "Gears of the Shogun"]], func(): Nb.do("Music", "apply_mode"))
+	_select(sound, "battleMusic", "Battle music", [["realm", "Realm scores"], ["record", "Gears of the Shogun"]])
 	_select(sound, "sound", "Sound detail", [["auto", "Auto · now " + Perf.aud_name()], ["full", "Full"], ["lean", "Balanced"], ["lite", "Light"]], Perf.apply_settings)
 	var ctl := _grp(left, "m_mouse", "Controls")
 	_slider(ctl, "sens", "Mouse sensitivity", 0.2, 3, 0.05)
@@ -519,9 +532,8 @@ func _put(g: GridContainer, label: String, c: Control, val: Control = null) -> v
 	g.add_child(val if val else Control.new())
 
 func _apply_setting(k: String) -> void:
-	if k in ["master", "sfx", "music", "ambience"]:
-		var bi := AudioServer.get_bus_index({"master": "Master", "sfx": "Sfx", "music": "Music", "ambience": "Ambience"}[k])
-		if bi >= 0: AudioServer.set_bus_volume_db(bi, linear_to_db(maxf(0.0001, float(Save.settings()[k]))))
+	if k in ["master", "sfx", "music", "ambience", "battleMusic"]:   # the audio port owns the buses: hand it the values
+		sync_audio()
 	Bus.emit("settings", k, Save.settings().get(k))
 
 func _slider(g: GridContainer, k: String, label: String, lo: float, hi: float, step: float) -> void:

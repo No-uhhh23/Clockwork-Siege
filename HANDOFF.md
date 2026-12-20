@@ -31,8 +31,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
    Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
    field half of Loot (coins/gems/relics/gear on the ground, onKill drops), foe intro cards, FootHud/radar, Vitals.
-6. **Audio** (03): music director (the H/O stems: out = H + d(O-H), see assets/music/*.json cue data), SFX + foley (bake V6.2's
-   procedural sounds to files with the pipeline: `__ks.audio.Bake`/`BAKE_LIST` + OfflineAudioContext), horns, drums.
+6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
+   `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 
@@ -100,8 +100,8 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
   itself; every other knob is read by its system: `Perf.q("flora")`, `q("casters")`, `q("lights")`, `q("fx")`,
   `q("lodD")`, `sim_hz(speed)`, `horde_lod()`, `lean_k()`, `aud` + Bus `perfTier`, `hordeLevel`, `perfAud`. No Pace.
 - `UI` (`scripts/ui/ui.gd`, layer 20): title (with a turntable model until an attract battle exists), campaign (4 acts),
-  pause, controls, confirm, settings (every V6.2 setting; audio sliders set buses Master/Sfx/Music/Ambience if present and
-  emit Bus `settings`(key, value)), save codes, `choice(title, sub, cards, on_pick)` (big picture cards, keys 1-2-3, time
+  pause, controls, confirm, settings (every V6.2 setting; volume sliders call `Sfx.apply_volumes()` / `Music.apply_volumes()`; every change
+  emits Bus `settings`(key, value)), save codes, `choice(title, sub, cards, on_pick)` (big picture cards, keys 1-2-3, time
   stops) and `vows(tower)`, codex (4 tabs, model pictures), armory (gear / charms / relics), `victory(info)`, `defeat(info)`.
   Starting a battle calls `Game.startBattle(i, run)` or emits Bus `uiStartBattle`(i, run); quitting `Game.toTitle()` or
   Bus `uiToTitle`. `UI.preview.get_tex(cat, id, cb)` renders any exported model to a texture (cached, one per frame).
@@ -218,6 +218,49 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+
+## Audio (thread "Port the game audio", Dec 20)
+
+**Rule kept: export, don't translate.** `tools/extract/bake_audio.js <root> [synth foley koto stings loops amb]` runs V6.2's own
+audio code in the headless page (a copy of V6.2 that exposes its audio module on `window.__ksA`) on OfflineAudioContexts, through
+V6.2's own hall reverb, and writes files (~8 min, needs ffmpeg):
+- `assets/sfx/<key>.<take>.ogg` + `assets/sfx/sfx.json` (per key: takes, peak level `g`, possessed boost `pk`, voice limit `lim`,
+  music duck, `center`/`nofall` flags). 115 foley keys (KSFoley: guns, blades, steps, voices, horns...), every synth sound the foley
+  doesn't cover (with variants where an option changes the sound: `thunder|big`, `clockTick|k3t`, `pwLayer|embers`...), extras
+  (`ripIn`, `casings`, `miniCasings`, `kcTaiko`), ambience events `amb_<region>_ev|rare`. The hall is baked in (no reverb bus).
+- `assets/sfx/koto/<midi>.ogg` (the engine's koto string, midi 30-100), `assets/sfx/loops/` (minigun loops; Rip roars per kind
+  on a ladder of fire rates), `assets/music/stings/<track>_<name>.ogg` + `stings.json` (every STING_SEQ slice, cut from each of
+  the 13 tracks, plus `_victory` / `_defeat`).
+Key-tied synth sounds (ray, lock, chimes) are baked in the record's key; stinger arpeggios and the kill ladder play the koto
+live in the playing track's key.
+
+**Godot side** (`scripts/audio/`): `au.gd` (KsAu: buses + audio clock), autoloads `Sfx` and `Music`.
+- Buses (made at startup): Score (low-pass, level x ducks) + Stingers -> MusicMix (own limiter) -> Master; Sfx_p<pan>_a<air> (7 pan
+  steps x 4 distance low-passes) -> Sfx, Amb -> SfxMix (V6.2's bus compressor + limiter) -> Master. Music never meets the SFX
+  compressor. All timing is on the real clock (`KsAu.now()`), so game speed and pause never touch the music.
+- `Sfx.play(name, o)` with V6.2's names and options (`x`, `z`, `size`, `possessed`, `heavy`, `k`, `fam`, `gainK`...). Queued and
+  flushed once a frame like V6.2: duplicate merge, falloff `(ref/d)^1.55` to silence at 125 m, pan + air bus, class priority, token
+  rates from data/sfx_rate.json (tier from data/aud.json), density trim, per-sound voice limits, pool of 64 players. Also
+  `Sfx.kill(x, z, size, boss)`, `duck(sec, depth)`, `set_listener(pos, right, ref)` (the captain / camera thread calls it every
+  frame; default = the active Camera3D), `ambience(region)`, `rip_feed(src, name, o)` (towers: true = the roar covers this shot),
+  `mini_drive(key, spin, firing, dt, heavy)` (captain's rotary gun), wave clock, Storm. STING_SEQ names go to `Music.sting`.
+  Bus events with a V6.2 sound are wired in Sfx (`BUS_SOUNDS`, `waveStart` with its horn call: emit `waveStart(w, wave_data)`).
+- `Music`: V6.2's Score + director 1:1. `title()`, `battle()`, `victory()`, `defeat()`, `want_map(i)` (V6.2 `RealmMusic.want`; loads
+  that realm score in the background), `boss()`, `set_possess()`, `set_overdrive()`, `surge()`, `fire(src)` (every tower shot),
+  `sting(name)`, `next_beat(t, bar, frac)`, `key_note(deg)`, `settings` (master, music, battleMusic). Voices are
+  AudioStreamSynchronized(O, H) players; cue jumps are booked on the track's phrase lines and crossfaded across the bar line.
+- **Director inputs:** `Music.feed`. While `Music.feed_auto` (default) it is read each frame from the `Battle` and `Enemies` ports
+  (V6.2 field names), and Music follows Bus `battleStart` / `victory` / `defeat`. Still missing: `castle_hit` (Castle port) and
+  `pause_open` (UI port). Fields (`active, attract, state, kills, threat` (sum
+  of Music.MUS_W[size] of foes inside the banner line), `wall, warlord, castle_hit, gate_low, between_t` (REAL seconds to the next
+  wave), `next_big, sword_start, prep_started, pause_open, boss_frac` (null, or the boss's health fraction)). That is all the
+  director and the wave clock read.
+- Tests: `tests/audio_test.gd` (headless: all 166 V6.2 sound names have sounds, every take exists, Bus events sound, rate limits,
+  13 stinger tracks, director cues). `tests/audio_mix.tscn` renders a 60 s battle mix under Movie Maker (command in the file);
+  the last render is `port/audio/audio_mix_60s.ogg` in the project files.
+- Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
+  would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
+  rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
