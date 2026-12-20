@@ -14,8 +14,10 @@ V6.2 exactly and cost no hand-porting. Only runtime logic gets rewritten in GDSc
 **Phase 2: runtime port (NEXT), in parallel threads.** Each thread owns the folders of its systems, works on its own branch off
 `godot`, merges back into `godot` when its chunk is green, and updates its own section here. Order inside each: get it
 running on the shared contracts below first (stubs where a neighbour isn't done), then fill in V6.2's detail.
-1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): terrain/water/props per map (export World.group per map
-   with the pipeline where it helps; trees/grass as MultiMesh), the 1 m nav grid + flow field to the castle, the camera rig.
+1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.
+   Still open: the Meadow (V6.2's camera-following grass tile shader, KS_MEADOW), flora wind sway (MAT 'flora'), matching
+   V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi light), bought tower
+   posts flattening the ground under them, the Perf tier hook (World.thin).
 2. **Enemies + Waves + Battle** (09-10, 18-19): pooled enemies as MultiMesh per id (shader instance data, see below),
    movement on the flow field, damage/splitting, crowd; budgeted waves, prep windows, hearts, victory/defeat.
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
@@ -73,6 +75,44 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 - Coordinates: three.js and Godot are both Y-up, right-handed, metres; V6.2 positions/angles carry over unchanged.
 - Folders: `scripts/<system>/`, `scenes/<system>/`, `assets/<kind>/`. Tests: `tests/<system>_test.gd` (headless, prints PASS/FAIL).
 - `project.godot`: only add your autoload line / input actions; merge conflicts there are expected and trivial.
+
+## World, Nav, Cam (thread "Port world, navigation and camera")
+
+Autoloads `World` (scripts/world/world.gd), `Nav` (scripts/world/nav.gd), `Cam` (scripts/world/cam.gd); helpers `KsMath`
+(scripts/world/ks_math.gd: V6.2's mulberry32 / makeNoise2D / fbm2, bit-exact). Test: `godot --headless --path . --script
+tests/world_test.gd` (all 12 maps; WORLD PASS), screenshots with `-- --shots=<dir>` under xvfb; live: scenes/world/world_test.tscn
+(keys 1-9, 0, -, = pick the map; arrows / right-drag / middle-drag / Z X / PageUp PageDown / wheel drive the camera).
+
+**Export, not translation.** `tools/extract/export_world.js <godotRoot> [mapIndex...]` runs V6.2's own World.build(MAPS[i]) and
+writes `assets/world/<map id>/`: `world.glb` (plot pads `pad_N`, the plot glyph `sigil`, bridges / banners / volcano `static_N`,
+horizon ridges `ridge_N` unlit, `water`), `terrain.bin` + `far_0..2.bin` (the ground as grids: float32 heights then RGBA8 sRGB
+colour with mud in alpha; Godot rebuilds the mesh like World._gridGeometry), `h_core.bin` (World.H, 225x225 from -112, 1 m),
+`h_far.bin` (hFar on a 4 m grid, 320x320 from -640), `world.json` (plots after plotLayout, the 16 post spots in buy order,
+bridges, rivers with their level curves, lakes, rocks + rockSolids, gates, prop instances [x,y,z,rotY,scale], and V6.2's own
+Nav routes for checking), and `assets/world/props/<region>/<kind>[@far].glb` (one geometry per prop kind, drawn as MultiMesh).
+Re-export after changing V6.2's world code; nothing here is hand-edited.
+
+**World** (V6.2 names in snake_case): `build(map_index, n_posts = 0, parent = null)`, `height(x, z)` (= `height_at`, the
+CORE grid with the mesh's triangle split, then the far grid), `ground_y`, `floor_y`, `water_at`, `wet_at`, `wet_k`, `near_water`,
+`bridge_at`, `on_bridge`, `deck_y`, `river_dist`, `lake_dist`, `rock_push`, `rock_hit`, `pad_top_at`, `in_lane`, `in_field`,
+`update_plots(t, sel)`, `raycast_ground(origin, dir)`, `thin(flora_k, far_k)`; data `plots` ([{i, x, z, y, lvl, open, post, tower,
+pad, ring, sigil}]), `bridges`, `rivers`, `lakes`, `rock_solids`, `gates`, `paths`, `gate_routes`, `gate_of`, `castle_h`,
+`water_y`, `region` (data/regions.json entry), `map` (MAPS entry + world.json), `root` (the node everything is drawn under),
+`sun`, `env`; signal `built(map_index)`. Constants PLAY, R_WALL, CASTLE_PLATEAU, PATH_HW, APPROACH_LEN, SPAWN_HIDE, PAD_TOP_R.
+Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
+water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
+
+**Nav** is V6.2's Nav hand-ported (it is runtime logic) and checked against the export: on all 12 maps the GDScript routes
+equal V6.2's to 1 mm. `Nav.routes` = [{si, pts: PackedVector2Array, ext_n}] (approach march + traced route), `Nav.dist` /
+`Nav.fields[0..2]` (the Dijkstra fields = the flow field), `Nav.flow(x, z)` (unit downhill direction), `is_blocked`, `clear_at`.
+~450 ms a map in GDScript (V6.2: 32 ms in JS); fine at load, move to C++/threads only if it matters. `Nav.make_paths(World)`
+builds `World.paths` with the Enemies thread's `GamePath` (scripts/enemies/game_path.gd, `GamePath.new(pts, idx)`), filling
+spawn, ext_s, ground, lift, cap, y, gi exactly like V6.2's makePaths; until that file exists World.paths is empty.
+
+**Cam** = V6.2's Cam: `attach(camera = null)`, `reset(x, z)`, `mode` (strategic / fly / external), `focus`, `fwd`, `right`,
+`glide_from`, `fly_to`, `show_tower`, `show_spot`, `end_show`, `hold_on`, `shake(a)`, `shake_at(a, x, z)`, `push(dx, dy, dz, a)`,
+`ground_at(sx, sy)`, `to_screen(x, y, z)`; `shake_setting` / `edge_pan` are SAVE.settings (Save thread sets them). Cam runs
+itself in _process (V6.2 Game.frame order) unless `manual = true`; set `allow_input = false` while the captain or a tower drives.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
