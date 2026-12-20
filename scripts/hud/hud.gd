@@ -504,8 +504,8 @@ func _update_panel() -> void:
 		if sel.get("hp") != null:
 			v.add_child(Kit.pbar(float(sel.hp) / maxf(1, float(Nb.gv(sel, "hpMax", 1.0))), Color("#6fd08a"), 6))
 		var row := Kit.hbox(6)
-		for a in [["Upgrade", "m_up", "upgrade", "G"], ["Repair", "m_restart", "repair", "R"], ["Target", "m_eye", "cycleTarget", "T"]]:
-			var b := Kit.btn("%s [%s]" % [a[0], a[3]], a[1], func(): Nb.do("Towers", a[2], [sel]), "", 13)
+		for a in [["Evolve", "m_up", "offer_upgrade", "U"], ["Enhance", "m_up", "enhance", "G"], ["Repair", "m_restart", "repair", "R"], ["Target", "m_eye", "cycleTarget", "T"]]:
+			var b := Kit.btn("%s [%s]" % [a[0], a[3]], a[1], func(): Nb.do("Game", a[2], [sel]), "", 13)
 			row.add_child(b)
 		v.add_child(row)
 	elif sel is String and sel == "castle":

@@ -209,8 +209,14 @@ static func seg_seg(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -> Dicti
 func alive() -> bool: return rig != null and mode != "down"
 
 ## Put him on the field (parent: the battle scene's 3D root). tier = the castle's level (CAP_TIER), stage = his look 1..10.
-func spawn(parent: Node3D, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -> void:
+func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -> void:
 	despawn()
+	if parent == null:   # Battle.start spawns him with no parent: the battle scene (Game), else the World's root
+		var G := _n("Game")
+		var p: Variant = G.scene if G and G.get("scene") else (_n("World").root.get_parent() if _n("World") and _n("World").root else get_tree().current_scene)
+		if not (p is Node3D):   # headless sims: no 3D scene, give him one
+			p = Node3D.new(); p.name = "CaptainField"; get_tree().root.add_child(p)
+		parent = p
 	_root = parent
 	tier = clampi(tier_, 1, 6)
 	stage = stage_ if stage_ > 0 else CAP_STAGE_BASE[tier]
@@ -316,7 +322,7 @@ func take_control(cam: Camera3D = null) -> void:
 	if player_input: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Bus.emit("captainControl", true)
 
-func release_control() -> void:
+func release_control(_to_map := true) -> void:
 	if not ctl: return
 	ctl = false
 	if player_input: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -505,7 +511,7 @@ func update_control(real_dt: float, dt: float) -> void:
 	if inp.interact_hit:
 		var t = interact_target()
 		if t != null: start_leap(t, true)
-		else: Bus.emit("sfx", "deny", {})
+		elif not (_n("Game") and _n("Game").foot_interact()): Bus.emit("sfx", "deny", {})
 
 func interact_target():
 	var best = null
