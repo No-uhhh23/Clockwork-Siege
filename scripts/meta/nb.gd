@@ -37,3 +37,10 @@ static func do(n: String, m: String, args: Array = [], fb: Variant = null) -> Va
 
 static func sfx(id: String) -> void:
 	do("Sfx", "play", [id])
+
+## a method on any object (a tower, a foe...) by V6.2's name or its snake_case port
+static func do_on(o: Variant, m: String, args: Array = [], fb: Variant = null) -> Variant:
+	if not (o is Object) or not is_instance_valid(o): return fb
+	if o.has_method(m): return o.callv(m, args)
+	if o.has_method(snake(m)): return o.callv(snake(m), args)
+	return fb

@@ -25,12 +25,12 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-5 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   TPA third-person reload animations, cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
-   Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
-   Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
-   field half of Loot (coins/gems/relics/gear on the ground, onKill drops), foe intro cards, FootHud/radar, Vitals.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-8 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   scope overlay, brass ejection, hornets' nest (Hornets.trigger), cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-2 DONE (Dec 20), see "UI, HUD, Meta, Save".
+   Still open: TowerMenu / Picker (1-2-3 on foot, with Towers), the castle-upgrades screen (UI.openCastle, with Castle), the
+   Weapons menu (with Arms), the field half of Loot (coins/gems/relics/gear on the ground, onKill drops), WeaponFind /
+   StoryCine / HeartBoss cinematics, BreachCine.
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
@@ -119,10 +119,29 @@ V6.2's embedded "Clockwork Serif" (Palatino metrics); Japanese falls back to the
 with modulate), the fonts (`assets/ui/fonts`), and the closure-only tables (relics, rank_titles, mastery_t, charm_ico,
 region_ui, default_settings, horde_load, quality, castle_lv, rarity, gear_*, branch, palette...). It injects a probe into
 V6.2's closure, so any other thread can add names to its NAMES list to export a table that isn't on `window.__ks`.
+**Chunk 2** (Hud children, built by `Hud.build()`):
+- The Forge (`scripts/ui/forge.gd`, `UI.forge(slot, name, refresh)`): the gear-upgrade anvil mini-game (3 strikes, temper,
+  Masterwork, Quick temper, new armour look reveal). The armory's gear cards open it.
+- Vitals (`scripts/hud/vitals.gd`): hearts + You/Automaton, Tower, Castle bars with a trailing ghost, hit shake, damage
+  vignette. On the field (Hud.field) the minimap, captain card, toasts and selection panel step aside, as in V6.2.
+- FootHud (`scripts/hud/foot_hud.gd`): crosshair + art gauge (axe fury / hammer charge, read from Captain.art), hit marker
+  (`Hud.foot_hit(head)` or Bus `captainHit`(head)), the radar (minimap.gd with `radar = true`: centred on the captain,
+  turned with `Captain.cam_yaw`, home arrow past the banners), level badge (`Armory.armor_set_name()`), the F prompt from
+  `Captain.interact_target()`, the weapon in hand. Shown while `Captain.ctl` and not in a tower; Hud.field follows it.
+- FoeIntro (`scripts/hud/foe_intro.gd`, `Hud.intro`): Bus `foeSpawn` -> cards at the right / one close-up at a time
+  (`Cam.show_spot`, letterbox, HUD fades). While it holds, Battle/Enemies/Captain/Towers stop processing unless a `Game`
+  autoload exists (then Game should skip its sim step while `Hud.intro.hold`, as V6.2 did).
+- Guide + Lessons (`scripts/hud/guide.gd`, `Hud.guide`): all 18 GUIDE_TIPS and the 7 "First steps" lessons, gold marker over
+  the world spot (edge arrow off screen) or a ring round the HUD button (`Hud.ui_el("enh")` finds panel buttons by V6.2's
+  data-a names). Flags come from V6.2's Bus events: towerBuilt, possess(t), enhance, repaired, towerUpgraded, relicPicked,
+  castleUp, gearFound, keepEnter, guardHired, villageIn; Lessons also count Bus `thrown`. Tips for systems not ported yet
+  never fit, so they simply wait. Tower reads: `form`, `dur`, `durMax`, `branch`, `canUpgrade()`, `enhanceCost()` (snake ok).
+- Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
+  calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
 (the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
 Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
-**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots:
+**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro):
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
@@ -283,10 +302,22 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (tlv), the third-person ninja throw (THROW_KEYS on the free hand, the held model on a BoneAttachment3D) and the first-person throw
   (CapFPV.throw_hand, the weapon dips away). Shots go to Combat.fire (+ Combat.stun / Combat.knock if present). Castle racks (+3 pouch
   a level) not wired yet.
-- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+- Chunk 6 (`cap_tpa.gd` CapTPA = Captain.tpa): V6.2 TPA, the ranged weapon worked in third person. Props exported by
+  `tools/extract/export_tpa.js` -> `assets/models/tpa/<key>.glb` (+ .json meta: bow limb tips, bh, AL; slingshot band tips); its `tpa`
+  node goes under rig.g, its `hips`/`spine` children on BoneAttachment3Ds. update() builds tp/cy (Captain blends them by ready_k), post()
+  lays strings, arrows, cords, pouch, bands, ramrod, pot, rocket and the rail50 harness on the solved hands and sets the muzzle
+  (tpa.mz_w, used by Arms.muzzle out of first person). Shots out of first person wait for the release (Arms._pend, TPA.shotDelay).
+  Twin guns (gunL) and AmmoBelts are not there yet: the mini packs' bare belt meshes are hidden.
+- Chunk 7 (cap_arms.gd): the spear line out of first person: a tap stabs (Arms.stab / stab_foes / _stab_hit, a lane in front, 3 foes,
+  knock + stagger), a hold cocks it back (sp_ready, throw_charge up to +45% dmg) and letting go hurls it on the whip; the bayonet guns
+  stab what is close instead of shooting. TPA reads stab_t0 / sp_ready / throw_charge.
+- Chunk 8: the pairs. CapRig.gun_l (the "gunL" part of r_bow_3 / r_sling_4) is laid in the left hand when extras.gunOn; Arms.twin(),
+  side_n alternates the launchers, the twin miniguns fire both muzzles (TWIN_MINI rate x1.3, dmg /2.6). Muzzles and feeds come from
+  assets/models/fpv/w_<key>.json (gun space, onGun as V6.2); the belts are a MultiMesh of the exported link (CapTPA._lay = AmmoBelt.lay).
+- Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
-  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Audio (thread "Port the game audio", Dec 20)
 
@@ -378,6 +409,7 @@ goes to the title. No placeholder scene is left.
     UI.openCastle / openWeapons / openInventory for O / I keys (not routed yet).
   - Captain: `onCastleUp`, `go_home`, `pop_out` / castle entry (E), keep (Keep.enter) are not routed until they exist.
   - captain_test's twin-axes check failed once in three runs (flaky, unrelated to Game).
+  - UI/FoeIntro: while `Hud.intro.hold`, Game skips its sim step (V6.2); the captain still runs his own frame (V6.2 gave him dt 0).
 - **Next chunks**: DevMode (batch 49 developer's world from the title), cinematics (StoryCine, FoeIntro close-ups, BreachCine),
   WeaponFind, Threat markers, Game.sysErr/recover guards, Interp, Spill/HeartBoss glue if Bosses doesn't take them, an icon for the
   Windows exe (needs rcedit or a Windows export), a Windows build per finished wave.

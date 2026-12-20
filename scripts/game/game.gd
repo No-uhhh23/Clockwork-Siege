@@ -107,6 +107,8 @@ func _running() -> bool:
 	var B := Nb.node("Battle")
 	if B == null or not B.active or paused: return false
 	if B.state == "defeat" or (B.state == "victory" and not B.attract): return false
+	var intro: Variant = Nb.v("Hud", "intro")   # a new foe's close-up holds time (V6.2 FoeIntro.hold)
+	if intro is Object and intro.get("hold"): return false
 	return true
 
 ## One fixed step of the whole battle (V6.2 Game.stepSim): every system guarded on its own.
