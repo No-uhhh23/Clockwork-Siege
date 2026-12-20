@@ -19,7 +19,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: matching V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi
    light), the meadow's scorch (burnt grass, FX), the Perf thread calling World.set_tier(key) / World.thin(flora, far).
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
-   Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
+   Still open: Frac (great foes
    falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
@@ -35,6 +35,9 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
+- **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
+  Guards" below. Still open: the captain's side (Captain.cmd leading a squad on foot, Possess.captain_unit / rally_override, the
+  pilot automaton PA), the King's Throne `Units.royal` (Keep thread sets it), the rally-flag UI (UI calls Units.set_rally).
 
 **Not set up yet:** export presets / Windows build.
 
@@ -329,6 +332,39 @@ live in the playing track's key.
 - Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
+
+## Units, Crowd, Villagers, Guards (thread "Port units, crowds and villagers", Dec 20)
+
+V6.2 section 17 UNITS, batch 30-32 Crowd, section 29 VILLAGERS and batch 7 Guards, ported with V6.2's names in snake_case and its
+tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class owned by Units (`Units.crowd`). Files: scripts/units/.
+- **`Unit`** (unit.gd): one warrior / automaton / hound / guard, every V6.2 field. It is the foe's `blocker` (Enemies.update calls
+  alive / holds / hurt / knock / release). **Tower** got the fields V6.2 keeps on it: `units`, `cap_unit`, `rally`, `lead_mul`,
+  `auto_dead`, `no_eng` (tower.gd), and traps towers with st.units (the spider vow) now tick Units too. **Foe** got `cdx`/`cdz`.
+- **`Units`** (units.gd): sync_tower / sync_cap / remove_tower (Tower calls them), the squad led by its automaton (`acap_<arms>[@grade]`,
+  AUTO_ARMS / FORM_ARMS / autoGrade), assign (free warriors take the unclaimed foe nearest the castle), blocking (Foe.blocker,
+  U.block, 2 for the automaton), steering with own pace, free roaming patrols, fan-out round a target, places along big foes'
+  hulls, shooters holding at range, strike (single / line / AoE / lunge / execute / dual / bleed / web / pack...), unit_shoot (bolts,
+  arrows, orbs, fireballs, rockets, rails, chains, cones, flame), the automaton's own arms, vows unitMeteor / unitSun (calls
+  `BlackSun.drop` if present), roamers (ninja sprint, hound / spider pounce, prowl), separate, unstick (lava/water rescue),
+  solid_push (towers, rocks, groves, castle wall, vaulting the outer wall: uses `Castle.wall_r / outer_r / sec / sec_idx /
+  wall_mat` once Castle exists), no_warp, trap_mesh (caltrops), set_rally, layout_posts, follow_spot (needs `Captain.cmd`).
+  Drawing: one MultiMesh per type (+ far LOD from the importer like Enemies), shaders/ks_vertex_pbr with V6.2's GPU gait (custom
+  x = stride, y = phase + walk weight, z = blow) and the batch-28 strike/twist, vow tint in the instance colour.
+  Ticking: Tower.update -> Units.update_tower; `Units.step(dt)` = separate + unstick + crowd + Villagers + Guards, run from
+  Units._process while Battle.active (`auto_tick = false` in tests); `Units.render()` every frame.
+- **`Crowd`** (crowd.gd): foes as capsules, swept along x, soft contact, mass-weighted pushes applied together and smoothed, shove
+  = path progress + corridor-clamped `sep` (the batch-32 vibration fix), car-following (`follow_v`, `herd_v`), the press
+  (`press_t`), troops stepping aside, the captain never pinned (Captain.x/z/act/mode; `pilot` if it appears). ~0.3-0.6 ms a step.
+- **`Villagers`**: invisible crews (batch 53) auto-assigned to the tower that needs one most; repairs (ENG_REPAIR), the +12% rate /
+  +8% range Tower.compute_stats already reads, scouting (Bus "scout"). Reads Castle.level / work("hall") / flag_n("villager").
+- **`Guards`**: V6.2 batch 15 set max to 0 (no hiring), kept for saves: `set_count(n)`, ring patrol, pinning. `max_n()` = V6.2 max().
+- **Tests**: `godot --headless --path . --script tests/units_test.gd -- --waves=8` (seeded; turrets vs turrets + barracks on map 0:
+  through the waves both played, 8.3% of foes reached the wall without barracks vs 0% with them; the stub castle falls in wave 1
+  without barracks, at wave 8 with them; crowd overlap 0.046 m vs 0.110 m off; villagers man towers; UNITS PASS, ~100 s).
+  Shot: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/units_shot.gd -- --out=shots` (units_scrum.png,
+  units_close.png; last ones in the project files under port/units/).
+- **V6.2 parity notes**: assign re-picks every 0.15 s and only warriors already holding a foe keep it, so targets churn as foes
+  overtake each other (V6.2 does the same). Troops spawned inside their barracks' solid circle walk out under no_warp's clamp.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
