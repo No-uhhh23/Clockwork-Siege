@@ -526,6 +526,7 @@ func victory() -> void:
 
 ## DEFEAT: the clockwork runs down: the music slows and sinks, then the climax's last chord rings out low and slow.
 func defeat() -> void:
+	if mode == "defeat": return   # the breach cinematic winds the music down first, then Bus defeat follows
 	possess = false; over = false; mode = "defeat"
 	if REC.O == null: return
 	var t := KsAu.now() + 0.02

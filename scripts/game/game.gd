@@ -19,6 +19,8 @@ var speed := 1:
 	set(v): speed = clampi(v, 1, 3); _apply_speed()
 var paused := false          # V6.2 Game.paused (the tree pause is UI's; this one only holds the sim)
 var bot := KsBot.new()
+var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/dev_mode.gd)
+var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
 var camera: Camera3D
 var scene: Node3D             # the 3D root the battle draws under (main.tscn)
 var real_t := 0.0
@@ -40,6 +42,8 @@ var _in_sim := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	dev = KsDevMode.new(); dev.name = "DevMode"; add_child(dev)
+	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
 	_actions()
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
 	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
@@ -55,7 +59,7 @@ func _ready() -> void:
 func _actions() -> void:
 	var keys := {
 		g_call_wave = [KEY_ENTER, KEY_KP_ENTER, KEY_N], g_auto = [KEY_J], g_speed = [KEY_F], g_pause = [KEY_SPACE], g_foot = [KEY_TAB, KEY_C],
-		g_possess = [KEY_Q], g_target = [KEY_T], g_enhance = [KEY_G], g_repair = [KEY_R], g_upgrade = [KEY_U], g_home = [KEY_H] }
+		g_castle = [KEY_O], g_weapons = [KEY_I], g_possess = [KEY_Q], g_target = [KEY_T], g_enhance = [KEY_G], g_repair = [KEY_R], g_upgrade = [KEY_U], g_home = [KEY_H] }
 	for a in keys:
 		if InputMap.has_action(a): continue
 		InputMap.add_action(a)
@@ -133,6 +137,8 @@ func _process(delta: float) -> void:
 	if hit_stop_t > 0.0: hit_stop_t -= real_dt
 	elif slow_mo_t > 0.0: slow_mo_t -= real_dt
 	if state == "title": _update_attract(real_dt)
+	var gdt := real_dt * Engine.time_scale * (0.04 if hit_stop_t > 0.0 else (slow_mo_k if slow_mo_t > 0.0 else 1.0)) if _running() else 0.0
+	cine.update(real_dt, gdt)
 	if state == "battle": _watchdog(real_dt)
 	var W := Nb.node("World")
 	if W and W.get("built_ok") and W.has_method("update_plots"):
@@ -158,7 +164,7 @@ func hit_stop(t: float) -> void:
 	hit_stop_t = maxf(hit_stop_t, minf(0.12, t))
 
 func slow_mo(t: float, k: float) -> void:
-	if Nb.v("Battle", "attract", false) or bot.on or Save.settings().get("reduceFlash") == "motion": return
+	if Nb.v("Battle", "attract", false) or bot.on or str(Save.settings().get("reduceFlash", "")) == "motion": return
 	if slow_mo_t <= 0.0 or k <= slow_mo_k: slow_mo_k = k; slow_mo_dur = t
 	slow_mo_t = maxf(slow_mo_t, t)
 
@@ -170,6 +176,7 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	Nb.do("UI", "clear")
 	get_tree().paused = false
 	paused = false; hit_stop_t = 0.0; slow_mo_t = 0.0
+	if cine.on or cine._bars_on: cine.on = false; cine.t = 0.0; cine.bars(false)
 	_leave_controls()
 	bot.on = false
 	var B := Nb.node("Battle")
@@ -227,8 +234,16 @@ func resume_control() -> void:
 	var K := Nb.node("Cam")
 	if K and K.mode != "fly": K.mode = "strategic"
 
+## the title's Developer's World button (V6.2 DevMode.enter)
+func dev_enter(i := 0) -> void: dev.enter(i)
+
 func toTitle(to_campaign := false) -> void: to_title(to_campaign)
 func to_title(to_campaign := false) -> void:
+	if dev.on and not dev.leaving:   # out of the sandbox: the real save back
+		dev.exit()
+		if to_campaign: Nb.do("UI", "campaign")
+		return
+	if cine.on or cine._bars_on: cine.on = false; cine.t = 0.0; cine.bars(false)
 	_leave_controls()
 	var B := Nb.node("Battle")
 	if B and B.active and not B.attract: B.quit()
@@ -306,7 +321,8 @@ func _on_end(won: bool, info: Variant) -> void:
 	if B == null or B.attract or bot.on: return
 	var d := Dictionary(info) if info is Dictionary else {}
 	if won: d.merge({"newCharms": B.get_meta("new_charms", [])})
-	get_tree().create_timer(1.6 if won else 1.4).timeout.connect(func():
+	var after_cine := not won and cine.t >= cine.dur and not cine.on   # the breach cinematic already held the moment
+	get_tree().create_timer(1.6 if won else (0.05 if after_cine else 1.4)).timeout.connect(func():
 		if state != "battle": return
 		_leave_controls()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -462,6 +478,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var t: Variant = u_tower()
 		if t != null: offer_upgrade(t)
 		return _ok()
+	# O = Castle Upgrades, I = Weapons from anywhere in battle (V6.2 batch 37b / 17), once the UI port has those screens
+	if ev.is_action_pressed("g_castle") and Nb.node("UI").has_method("openCastle"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openCastle"); return _ok()
+	if ev.is_action_pressed("g_weapons") and Nb.node("UI").has_method("openWeapons"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openWeapons"); return _ok()
 	if in_tower: return   # possession and the keep read their own keys
 	if on_foot:
 		if ev.is_action_pressed("g_foot"):
