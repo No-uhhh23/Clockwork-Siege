@@ -24,8 +24,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-4 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   TPA third-person reload animations, throwables (R), cloth/skirt/cape swing, pilot (PA).
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-5 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   TPA third-person reload animations, cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
    Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
@@ -245,8 +245,12 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   minis/rockets). Assets by `tools/extract/export_fpv.js` -> assets/models/fpv (arms.glb: fingers/thumbs are real skinned meshes on
   bones hroot/f<i>_<j>/t0/t1, curled per frame; w_<key>.glb weapons with parts named after FPV's W.p; thr_<id>.glb throwables).
   Shots: `tests/captain_fpv_shots.gd`. Not yet: ammo belts, the throw while aiming, the view guard, V6.2's separate depth pass.
-- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), throwables (R),
-  spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+- Chunk 5 (`cap_throw.gd` CapThrow = Captain.throws): the throwables on R (shuriken seek, kunai pin, horoku fire field, chakram out and
+  back, thunder pot chain via shot.onBurst, fuma guard circling him), the pouch (POUCH.max, refilled on Bus waveStart), perks/levels
+  (tlv), the third-person ninja throw (THROW_KEYS on the free hand, the held model on a BoneAttachment3D) and the first-person throw
+  (CapFPV.throw_hand, the weapon dips away). Shots go to Combat.fire (+ Combat.stun / Combat.knock if present). Castle racks (+3 pouch
+  a level) not wired yet.
+- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
