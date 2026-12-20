@@ -1,0 +1,30 @@
+{
+ "spring": {
+  "col": "#ff9fc4",
+  "ico": "r_spring"
+ },
+ "autumn": {
+  "col": "#ff8a3d",
+  "ico": "r_autumn"
+ },
+ "winter": {
+  "col": "#8fd4ff",
+  "ico": "r_winter"
+ },
+ "ash": {
+  "col": "#ff6a3a",
+  "ico": "r_ash"
+ },
+ "jungle": {
+  "col": "#6fdc7a",
+  "ico": "r_jungle"
+ },
+ "ruins": {
+  "col": "#c8bca4",
+  "ico": "r_ruins"
+ },
+ "volcano": {
+  "col": "#ff4a1a",
+  "ico": "r_volcano"
+ }
+}

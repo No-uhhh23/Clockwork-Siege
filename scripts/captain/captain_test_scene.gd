@@ -15,6 +15,14 @@ class StubEnemies extends Node:
 		if e.hp <= 0.0:
 			e.alive = false
 			if e.node: e.node.visible = false
+	var flung := 0
+	## the Enemies.fling contract: a stand-in that just slides the dummy along (dx, dz)
+	func fling(e, dx: float, dz: float, dist: float, _h: float, o := {}) -> bool:
+		flung += 1
+		e.x += dx * dist * 0.3; e.z += dz * dist * 0.3
+		if e.node: e.node.position = Vector3(e.x, e.y, e.z)
+		if o.get("kill", false): damage(e, 1e9)
+		return true
 
 class StubTowers extends Node:
 	var list := []

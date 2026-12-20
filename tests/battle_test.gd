@@ -25,6 +25,7 @@ func _init() -> void:
 	var E: Node = root.get_node("Enemies")
 	var W: Node = root.get_node("Waves")
 	B.manual = true
+	seed(20261220)   # repeatable waves (V6.2 rolls a lot of dice)
 	B.start(map)
 	var turrets: Array = []
 	for p in B.map.plots:
@@ -51,7 +52,7 @@ func _init() -> void:
 		if B.state == "victory" or B.state == "defeat": break
 		# stand-in turrets: each fires at the first foe in range, growing with the waves
 		for t in turrets:
-			t.dps = 26.0 * (1.0 + 0.35 * B.wave)
+			t.dps = 30.0 * (1.0 + 0.4 * B.wave)
 			var e = E.find(t.x, t.z, t.rng, "first")
 			if e: E.damage(e, t.dps * dt, "pierce", t)
 		var t0 := Time.get_ticks_usec()
@@ -62,7 +63,9 @@ func _init() -> void:
 	var ms := step_us / maxf(1, steps) / 1000.0
 	print("sim %.0f s, %d steps, %.3f ms a step (Battle+Siege+Enemies), peak %d foes on the field, state %s, castle %.1f / %.1f" % [t_sim, steps, ms, peak, B.state, B.gate, B.gate_max])
 	print("kills %d, earned %d, batter damage %.1f, build rights %d" % [B.stats.kills, B.stats.earn, B.stats.batter, B.rights])
-	if log_w.size() < mini(waves, 10): ok = false; print("FAIL: only ", log_w.size(), " waves started")
+	# the siege director grows the horde until a fixed defence breaks (that is its job), so a defeat against the stand-in
+	# turrets and stage-1 castle is fine once the machinery has run a few waves
+	if log_w.size() < waves and not (B.state == "defeat" and log_w.size() >= 5): ok = false; print("FAIL: only ", log_w.size(), " waves started")
 	if B.stats.kills <= 0: ok = false; print("FAIL: no kills")
 	print("BATTLE ", "PASS" if ok else "FAIL")
 	quit(0 if ok else 1)

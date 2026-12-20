@@ -42,7 +42,7 @@ func _init() -> void:
 	for i in 20: _tick()
 	cuts.clear()
 	for k in 3:
-		C.inp.atk_down = true; C.inp.atk = true
+		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
 		_tick()
 		C.inp.atk = false
 		for i in 16: _tick()
@@ -100,12 +100,126 @@ func _init() -> void:
 	_check(shots >= 1 and C.arms.aimK > 0.5 or shots >= 1, "ranged: %d shots fired (aimK %.2f)" % [shots, C.arms.aimK])
 	for i in 30: _tick()
 	C.arms.set_main(C, "blade", 0)
+	_check(max_waves > 0, "the katana's flurry throws white waves (%d at once)" % max_waves)
+
+	for e in S.enemies.list: home.append(Vector2(e.x, e.z))
+	# 7. the hammer: hold LMB -> charge to level 2+, let go -> the leap slam lands and flings foes
+	_revive()
+	C.arms.set_main(C, "hammer", 0)
+	C.x = 0; C.z = -3; C.y = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	for i in 20: _tick()
+	var fl0: int = S.enemies.flung
+	var kinds := {}
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+	var lv := 0
+	for i in 70:
+		C.inp.atk_held += DT; C.inp.atk = true
+		_tick()
+		if C.act: kinds[C.act.kind] = true
+		if C.act and C.act.kind == "hamCharge": lv = C.act.lv
+	C.inp.atk = false
+	for i in 120:
+		_tick()
+		if C.act: kinds[C.act.kind] = true
+	_check(lv >= 2 and kinds.has("hamLeap") and S.enemies.flung > fl0, "hammer: charge lv %d, leap slam, %d flung %s" % [lv, S.enemies.flung - fl0, kinds.keys()])
+	# the three-blow chain: the overhead third blow vaults into the kick
+	_revive()
+	C.x = 0; C.z = -3; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
+	kinds.clear(); cuts.clear()
+	for k in 4:
+		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+		_tick()
+		C.inp.atk = false
+		for i in 30:
+			_tick()
+			if C.act: kinds[C.act.kind] = true
+	for i in 90: _tick()
+	_check(kinds.has("hamKick"), "hammer chain %s vaults into the kick" % [cuts])
+
+	# 8. the axes: bites fill the fury, hold = the whirlwind, RMB throws them and they come back
+	_revive()
+	C.arms.set_main(C, "axe", 0)
+	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
+	for i in 10: _tick()
+	for k in 2:
+		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+		_tick()
+		C.inp.atk = false
+		for i in 25: _tick()
+	var fury: float = C.art.fury
+	kinds.clear()
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+	var spun := 0.0
+	var y_prev: float = C.yaw
+	for i in 70:
+		C.inp.atk_held += DT; C.inp.atk = true
+		_tick()
+		if C.act: kinds[C.act.kind] = true
+		spun += absf(C.yaw - y_prev); y_prev = C.yaw
+	C.inp.atk = false
+	for i in 120: _tick()
+	_check(fury > 0.0 and kinds.has("whirl") and spun > TAU, "axes: fury %.0f, whirlwind turned %.1f rad" % [fury, spun])
+	C.act = null
+	C.inp.aim_down = true
+	_tick()
+	var thrown: int = C.art.fly_ax.size()
+	for i in 90: _tick()
+	_check(thrown >= 1 and C.art.fly_ax.is_empty() and C.rig.weapon.visible, "axes thrown (%d) and caught again" % thrown)
+	# 9. the double flurry (twin axes): every click a fresh cut written on the spot, both hands at work
+	_revive()
+	C.arms.set_main(C, "axe", 4)
+	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
+	for i in 10: _tick()
+	var dk := {}
+	var h0 := 0
+	for e in S.enemies.list: h0 += e.hits
+	var qls := {}
+	for k in 6:
+		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+		_tick()
+		C.inp.atk = false
+		if C.act and C.act.kind == "cut": dk[C.act.M.get("kind", "?")] = true
+		for i in 14:
+			_tick()
+			qls[str(Vector3(snappedf(C.P.qL.x, 0.1), snappedf(C.P.qL.y, 0.1), snappedf(C.P.qL.z, 0.1)))] = true
+	for i in 40: _tick()
+	var h1 := 0
+	for e in S.enemies.list: h1 += e.hits
+	_check(C.rig.weaponL != null and dk.size() >= 2 and h1 > h0 and qls.size() > 4, "twin axes double flurry: kinds %s, %d hits, left hand moved" % [dk.keys(), h1 - h0])
+	# the twin katanas: the right blade's flurry with the left answering, both down for the finisher
+	_revive()
+	C.arms.set_main(C, "blade", 0)
+	C.rig.set_weapon("evo4t")
+	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
+	for i in 20: _tick()
+	cuts.clear()
+	dk.clear()
+	for k in 3:
+		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+		_tick()
+		C.inp.atk = false
+		if C.act and C.act.kind == "cut": dk[C.act.M.get("kind", "?")] = true
+		for i in 16: _tick()
+	for i in 90: _tick()
+	_check(cuts.size() >= 4 and cuts[0] == "twin" and C.rig.weaponL != null, "twin katanas: %s (%s)" % [cuts, dk.keys()])
+	C.arms.set_main(C, "blade", 0)
 
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 
+var max_waves := 0
 func _tick() -> void:
 	C.step(DT, DT)
+	max_waves = maxi(max_waves, C.art.waves.size())
+
+var home := []
+func _revive() -> void:
+	for i in S.enemies.list.size():
+		var e: Dictionary = S.enemies.list[i]
+		e.x = home[i].x; e.z = home[i].y
+		if e.node: e.node.position = Vector3(e.x, e.y, e.z)
+		e.alive = true; e.hp = 400.0
+		if e.node: e.node.visible = true
 
 func _check(ok: bool, what: String) -> void:
 	print(("  ok   " if ok else "  FAIL ") + what)

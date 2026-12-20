@@ -106,12 +106,14 @@ var _eye_ok := false
 var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
+var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
 var _mdx := 0.0
 var _mdy := 0.0
 var _root: Node3D
 
 func _ready() -> void:
 	CapMoves.load_all()
+	art = CapArt.new(self)
 	_actions()
 
 ## the input actions (added at run time so project.godot stays conflict-free)
@@ -214,6 +216,8 @@ func spawn(parent: Node3D, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -
 	parent.add_child(rig.root)
 	trail = CapTrail.new()
 	parent.add_child(trail)
+	art.wave_mesh = CapWaves.new()
+	parent.add_child(art.wave_mesh)
 	refresh_stats()
 	hp = hp_max
 	x = at.x; z = at.z; y = ground_y(x, z); yaw = 0.0; vy = 0.0; air = false; mode = "idle"; act = null; combo_n = 0
@@ -223,6 +227,9 @@ func spawn(parent: Node3D, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -
 func despawn() -> void:
 	if rig and rig.root: rig.root.queue_free()
 	if trail: trail.queue_free()
+	if art:
+		art.catch_axes(true); art.waves.clear(); art.fis.clear()
+		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	rig = null; trail = null
 
@@ -324,6 +331,7 @@ func _read_input() -> void:
 	inp.move = mv
 	inp.sprint = Input.is_action_pressed("cap_sprint")
 	inp.jump_hit = Input.is_action_just_pressed("cap_jump")
+	inp.jump_held = Input.is_action_pressed("cap_jump")
 	inp.dodge_hit = Input.is_action_just_pressed("cap_dodge")
 	inp.atk_down = Input.is_action_just_pressed("cap_attack")
 	if inp.atk_down: _atk_t0 = real_t
@@ -381,6 +389,7 @@ func step(dt: float, real_dt: float) -> void:
 	if ctl: update_control(real_dt, dt)
 	physics(real_dt, dt)
 	update_act(dt)
+	art.update(real_dt, dt)
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t)
 	if ctl: update_camera(real_dt)
@@ -399,15 +408,18 @@ func update_control(real_dt: float, dt: float) -> void:
 	var A = act
 	var busy: bool = A != null and not (A.kind == "pose" or A.kind == "iaiCharge" or (A.kind == "cut" and A.t >= A.M.strikeEnd))
 	var rng := not arms.is_melee()
-	guard = inp.aim and not busy and not rng
-	if inp.aim_down and not rng: parry_t = 0.22; combat_t = sim_t
+	var a_ := art.art()   # 'hammer', 'axe' or ''
+	guard = inp.aim and not busy and not rng and a_ != "axe"
+	if inp.aim_down and not rng and a_ != "axe": parry_t = 0.22; combat_t = sim_t
+	if a_ == "axe" and inp.aim_down: art.throw_axes()   # the axes don't block: they fly
 	arms.update(self, dt, real_dt)
 	# moving cancels a cut's follow-through (not the strike itself)
 	if l > 0.0 and A != null and A.kind == "cut" and A.t >= A.M.strikeEnd + 0.05 and not buf:
 		act = null; A = null; combo_t = 0.3
-	var free: bool = A == null or A.kind == "pose" or A.kind == "iaiCharge"
+	var free: bool = A == null or A.kind in ["pose", "iaiCharge", "hamCharge", "whirl"]
 	var stance := guard_k > 0.6 or guard
-	var charging: bool = A != null and A.kind == "iaiCharge"
+	var charging: bool = A != null and (A.kind == "iaiCharge" or A.kind == "hamCharge")
+	var whirl: bool = A != null and A.kind == "whirl"
 	var sprint: bool = inp.sprint and not charging and not guard
 	sprinting = sprint and free and l > 0.0
 	var tv := Vector2.ZERO
@@ -415,10 +427,10 @@ func update_control(real_dt: float, dt: float) -> void:
 	if l > 0.0 and free:
 		var vx := (fx * mz + fz * mx) / l
 		var vz := (fz * mz - fx * mx) / l
-		var k := 0.45 if guard else (0.3 if charging else (1.5 if sprint else (0.8 if stance else 1.0)))
+		var k := 0.45 if guard else (CapArt.AXE.whirl.walk if whirl else (CapArt.HAM.walk if A != null and A.kind == "hamCharge" else (0.3 if charging else (1.5 if sprint else (0.8 if stance else 1.0)))))
 		var sp := speed * k
 		tv = Vector2(vx * sp, vz * sp)
-		if (not stance or sprint) and not charging:
+		if (not stance or sprint) and not charging and not whirl:
 			yaw = ang_approach(yaw, atan2(vx, vz), dt * 12.5)
 		mk_t = minf(k, 1.25)
 	move_k = damp(move_k, mk_t, 12, dt)
@@ -440,7 +452,7 @@ func update_control(real_dt: float, dt: float) -> void:
 		yaw = ang_approach(yaw, cam_yaw, dt * 12.0)
 	# dodge (V): a quick sidestep, untouchable for its first quarter-second; pressed up to 0.15 s early it still fires
 	if inp.dodge_hit: dodge_buf = sim_t
-	if dodge_buf != null and sim_t - dodge_buf <= 0.15 and dash_cd <= 0.0 and (A == null or A.kind in ["cut", "pose", "iaiCharge"]):
+	if dodge_buf != null and sim_t - dodge_buf <= 0.15 and dash_cd <= 0.0 and (A == null or A.kind in ["cut", "pose", "iaiCharge", "hamCharge", "whirl", "hamKick"]):
 		dodge_buf = null
 		var d := Vector2((fx * mz + fz * mx) / l, (fz * mz - fx * mx) / l) if l > 0.0 else Vector2(-fx, -fz)
 		start_dodge(d.x, d.y)
@@ -468,10 +480,18 @@ func update_control(real_dt: float, dt: float) -> void:
 		elif B == null or B.kind == "pose": start_cut(true, cam_yaw)
 		elif B.kind == "cut" and B.t > B.M.a * 0.4: buf = true
 		elif B.kind == "cut" and B.t > 0.06: cut_buf_t = sim_t
+		elif B.kind == "hamKick": buf = true
 	if cut_buf_t != null:
 		var B2 = act
 		if B2 == null or B2.kind != "cut" or sim_t - cut_buf_t > 0.3: cut_buf_t = null
 		elif B2.t > B2.M.a * 0.4: buf = true; cut_buf_t = null
+	# the hold works mid-fight too: the swing in hand lands, then he winds up (the hammer) or starts to spin (the axes)
+	if a_ != "" and not rng and not air and inp.atk and inp.atk_held >= CapMoves.CAP_HOLD and (a_ == "hammer" or (sim_t >= art.whirl_cd and art.fly_ax.is_empty())):
+		var B3 = act
+		if B3 != null and B3.kind == "cut" and not B3.fresh and B3.t < B3.M.strikeEnd: buf = false
+		elif B3 == null or (B3.kind == "cut" and not B3.fresh) or B3.kind == "pose":
+			if a_ == "hammer": art.start_charge()
+			else: art.start_whirl()
 	# F: leap to the tower in front within leap range
 	if inp.interact_hit:
 		var t = interact_target()
@@ -513,12 +533,22 @@ func pick_target(fyaw: float, cone: float, r: float):
 func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	var set_ := move_set()
 	if combo_t <= 0.0 and (act == null or act.kind != "cut"): combo_n = 0
-	var flurry: bool = set_ == CapMoves.MOVES.katana and rig.weaponL == null
+	# batch 47/48: the double flurry (axes, twin axes) and the twin katanas write each cut on the spot
+	var dual: bool = rig.weaponL != null or set_ == CapMoves.MOVES.axe
+	var flurry: bool = set_ == CapMoves.MOVES.katana and not dual
+	var dmode := 2 if set_ == CapMoves.MOVES.katana else (1 if set_ == CapMoves.MOVES.twin else 0)
 	var r := cut_reach()
 	var tgt = pick_target(aim_yaw if aim_yaw != null else yaw, 1.3 if player else 3.2, r + 4.5)
 	var idx: int
 	var M: Dictionary
-	if flurry:
+	var low_t := false
+	if tgt != null and not ev(tgt, "boss", false):
+		low_t = float(ev(ev(tgt, "def"), "center", 0.6)) * float(ev(tgt, "scale", 1.0)) < 0.75
+	if dual:
+		idx = 0 if fin else combo_n
+		M = CapDual.twin_next(idx == 0 and not fin, low_t, fin, set_) if dmode == 2 else CapDual.next(idx == 0 and not fin, low_t, dmode, fin, P, air)
+		combo_n = 0 if fin else idx + 1
+	elif flurry:
 		idx = 0 if fin else combo_n
 		var low := false
 		if tgt != null and not ev(tgt, "boss", false):
@@ -536,8 +566,10 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 		var dd := Vector2(tgt.x - x, tgt.z - z).length() - float(ev(ev(tgt, "def"), "rad", 1.0)) * float(ev(tgt, "scale", 1.0)) * 0.55 - r * 0.72
 		stp = clampf(dd, 0.0, M.step * 1.8)
 	_start.copy_from(P)
-	act = { kind = "cut", M = M, idx = idx, last = fin if flurry else idx == set_.size() - 1, t = 0.0, hits = {}, first = true, player = player,
-		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin, sfx = false, flN = (idx + 1) if flurry and not fin else 0, echoed = false }
+	var bonus := 2.2 if art.riposte_t > 0.0 else 0.0
+	art.riposte_t = 0.0
+	act = { kind = "cut", M = M, idx = idx, last = fin if flurry or dual else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
+		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if (flurry or (dual and dmode == 2)) and not fin else 0, echoed = false, bonus = bonus }
 	buf = false; combat_t = sim_t
 	Bus.emit("captainCut", M.get("id", ""), idx)
 
@@ -558,13 +590,16 @@ func release_iai(A: Dictionary) -> void:
 
 func start_plunge() -> void:
 	_start.copy_from(P)
-	act = { kind = "plunge", t = 0.0, player = ctl }
+	act = { kind = "plunge", t = 0.0, player = ctl, y0 = y - ground_y(x, z) }
 	vy = minf(vy, -20.0)
 
 func plunge_land() -> void:
+	var a_ := art.art()
+	if a_ != "":
+		art.art_land(act, a_); return
 	_start.copy_from(P)
 	quake(3.6, 2.6)
-	act = { kind = "seq", M = CapMoves.MOVES.plungeLand, t = 0.0, player = true }
+	act = { kind = "seq", M = CapMoves.SPECIAL.plungeLand, t = 0.0, player = true }
 
 func start_dodge(dx: float, dz: float) -> void:
 	_start.copy_from(P)
@@ -584,7 +619,7 @@ func update_act(dt: float) -> void:
 	var A = act
 	if A == null or dt <= 0.0: return
 	var t_prev: float = A.t
-	A.t += dt
+	A.t += dt * (spd_mul() if A.kind == "cut" else 1.0)
 	var fx := sin(yaw)
 	var fz := cos(yaw)
 	match A.kind:
@@ -593,9 +628,20 @@ func update_act(dt: float) -> void:
 			# holding the button through the first cut's wind-up readies the iai draw instead (decided in real time, CAP_HOLD)
 			if A.fresh and t_prev < M.a * 0.95 and A.t >= M.a * 0.95 and inp.atk and ctl and not air:
 				if inp.atk_held >= CapMoves.CAP_HOLD:
-					start_iai(); return
+					var a_ := art.art()
+					if a_ == "hammer": art.start_charge()
+					elif a_ == "axe" and sim_t >= art.whirl_cd: art.start_whirl()
+					elif a_ == "axe": A.fresh = false; return
+					else: start_iai()
+					return
 				A.t = M.a * 0.95 - 1e-4
 				return
+			# the whole body turns through the strike (the steam whirl)
+			if M.get("turn", 0.0) and A.t > M.hitT0 and t_prev < M.hitT1:
+				var a0 := clampf(t_prev, M.hitT0, M.hitT1)
+				var a1 := clampf(A.t, M.hitT0, M.hitT1)
+				yaw += float(M.turn) * (a1 - a0) / (M.hitT1 - M.hitT0); vyaw = yaw
+				fx = sin(yaw); fz = cos(yaw)
 			if A.t <= M.strikeEnd + 0.02:
 				var k0 := CapMoves.e_io(sat(t_prev / M.strikeEnd))
 				var k1 := CapMoves.e_io(sat(A.t / M.strikeEnd))
@@ -610,11 +656,19 @@ func update_act(dt: float) -> void:
 				sweep(A, maxf(t_prev, M.hitT0 - 0.005), minf(A.t, M.hitT1))
 			if A.t > M.a * 0.5 and t_prev < M.strikeEnd + 0.05:
 				trail_samples(A, t_prev, A.t)
+			if not A.echoed and A.t >= M.hitT1 + 0.03:
+				A.echoed = true; art.echo(A)   # the katana's white slashes fly out
+			if M.get("hopUp") and not A.get("hopped", false) and A.t >= M.a * 0.6 and not air:
+				A.hopped = true; vy = float(M.hopUp); air = true
+			if M.get("slam") and not A.quaked and A.t >= M.hitT1:
+				A.quaked = true; art.ham_slam(0, 1.5)
 			if M.get("quake") and not A.quaked:
 				var qa: int = int(M.quake.at)
 				if A.t >= M.segT[qa] + M.segs[qa].d:
 					A.quaked = true
 					quake(float(M.quake.r), float(M.quake.dmg))
+			if M.get("kick") and A.t >= M.strikeEnd and not air:
+				art.start_kick(A); return
 			var chain_at: float = M.strikeEnd + M.r * 0.6 if A.last else M.strikeEnd
 			if buf and A.t >= chain_at:
 				start_cut(A.player, cam_yaw if ctl else null); return
@@ -630,7 +684,7 @@ func update_act(dt: float) -> void:
 				Bus.emit("sfx", "iaiReady", { possessed = true })
 			if not ctl or not inp.atk or A.t > 3.0: release_iai(A)
 		"iaiDash":
-			var k := CapMoves.ease(CapMoves.Ez.OUT, sat(A.t / A.dur))
+			var k := CapMoves.ease_k(CapMoves.Ez.OUT, sat(A.t / A.dur))
 			var d2: float = (k - A.last) * A.dist
 			A.last = k
 			var o := Vector2(x, z)
@@ -651,12 +705,20 @@ func update_act(dt: float) -> void:
 				for e in A.victims.keys():
 					if ev(e, "alive", true): _damage(e, dmg, null)
 			if A.t >= A.M.dur: act = null
+		"hamCharge": art.charge_step(A, dt)
+		"hamLeap": art.leap_step(A, t_prev)
+		"hamKick": art.kick_step(A, t_prev, dt)
+		"whirl": art.whirl_step(A, dt)
 		"plunge":
+			if not rig.w.get("twinKat", false) and (rig.weaponL or rig.w.get("kind", "") == "axe"):   # the axes spin him down
+				yaw += dt * 17.0; vyaw = yaw
+				var bt := blade_at(A, A.t)
+				if trail: trail.push(bt[0].lerp(bt[1], 0.4), bt[1], sim_t)
 			if not air: plunge_land()
 		"seq":
 			if A.t >= A.M.dur: act = null
 		"dodge":
-			var k2 := CapMoves.ease(CapMoves.Ez.OUT, sat(A.t / A.dur))
+			var k2 := CapMoves.ease_k(CapMoves.Ez.OUT, sat(A.t / A.dur))
 			var d3: float = (k2 - A.last) * A.dist
 			A.last = k2
 			x += A.dx * d3; z += A.dz * d3
@@ -669,11 +731,44 @@ func sample_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 	match A.kind:
 		"cut", "seq", "iaiDash", "iaiZan": return CapMoves.sample(A.M, t, _start, _base, out)
 		"iaiCharge": return out.lerp_from(_start, C.y0 if rig.w.get("pole", false) else (C.kkHold if rig.w.get("twinKat", false) and rig.weaponL else C.iaiHold), CapMoves.e_io(sat(t / 0.16)))
-		"plunge": return out.lerp_from(_start, C.kkPlunge0 if rig.w.get("twinKat", false) and rig.weaponL else (C.sp1 if rig.weaponL else C.plunge0), CapMoves.e_io(sat(t / 0.1)))
+		"plunge":
+			var k_: String = rig.w.get("kind", "")
+			return out.lerp_from(_start, C.hk1 if k_ == "hammer" else (C.kkPlunge0 if rig.w.get("twinKat", false) and rig.weaponL else (C.sp1 if rig.weaponL else (C.sw1 if k_ == "axe" else C.plunge0))), CapMoves.e_io(sat(t / 0.1)))
+		"hamCharge":
+			out.lerp_from(_start, C.hCharge, CapMoves.e_io(sat(t / 0.2)))
+			var j := 0.006 + 0.012 * float(A.get("lv", 0))
+			out.h.x += sin(t * 61.0) * j; out.h.y += sin(t * 47.0 + 1.0) * j
+			return out
+		"hamLeap":
+			if t < A.dur * 0.62: return out.lerp_from(_start, C.hLeap, CapMoves.ease_k(CapMoves.Ez.OUT, sat(t / (A.dur * 0.4))))
+			return out.lerp_from(C.hLeap, C.hk2, CapMoves.ease_k(CapMoves.Ez.IN, sat((t - A.dur * 0.62) / (A.dur * 0.36))))
+		"hamKick": return _kick_pose(A, t, out)
+		"whirl": return out.lerp_from(_start, C.sp1 if rig.weaponL else C.sw1, CapMoves.ease_k(CapMoves.Ez.OUT, sat(t / 0.12)))
 		"pose":
 			var env := minf(1.0, t / float(A.get("inT", 0.06))) * (1.0 - sat((t - (A.dur - 0.14)) / 0.14))
 			return out.lerp_from(_base, A.pose, CapMoves.e_io(env))
 	return out.copy_from(_base)
+
+## over the hammer: knees up, both feet drive out, he lands low; the hammer's head stays where it bit and the haft swings over with his hand
+func _kick_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
+	var C := CapMoves.CP
+	var k := sat(t / A.dur)
+	if k < 0.34: out.lerp_from(_start, C.hVault, CapMoves.e_io(k / 0.34))
+	elif k < 0.5: out.lerp_from(C.hVault, C.hKick, CapMoves.ease_k(CapMoves.Ez.IN, (k - 0.34) / 0.16))
+	elif k < 0.66: out.copy_from(C.hKick)
+	else: out.lerp_from(C.hKick, C.hLand, CapMoves.e_io((k - 0.66) / 0.34))
+	var Sc := S()
+	var c := cos(yaw); var s := sin(yaw)
+	var dx: float = A.hx - x; var dz: float = A.hz - z
+	var b := Vector3((dx * c - dz * s) / Sc - out.h.x, (A.hy - y) / Sc - out.h.y, (dx * s + dz * c) / Sc - out.h.z).normalized()
+	var q := CapPose.quat(b, Vector3(0.2, 0.5, 0.8 if b.z > 0.0 else -0.8))
+	out.q = (_start.q.slerp(q, CapMoves.e_io(k / 0.12)) if k < 0.12 else q)
+	if k > 0.74: out.q = out.q.slerp(C.hLand.q, CapMoves.e_io((k - 0.74) / 0.26))
+	out.bdW = 1.0
+	return out
+
+func spd_mul() -> float:
+	return (1.0 + (stage - 1) * 0.012) * float(art.melee_k().get("rate", 1.0)) * art.fury_rate()
 
 ## the blade's base and tip in the world at time t of an action (left = the left hand's weapon)
 func blade_at(A: Dictionary, t: float, left := false) -> Array:
@@ -699,8 +794,21 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 		var bt := blade_at(A, t)
 		var k := 0.62 if rig.w.get("pole", false) else 0.5
 		trail.push(bt[0].lerp(bt[1], k), bt[1], sim_t - (t1 - t))
+		if A.kind == "cut" and t >= M.hitT0 - 0.04 and t <= M.hitT1 + 0.03:   # the arc the echoes are cut from
+			if not A.has("tipP"): A.tipP = []
+			A.tipP.append(bt[1])
+			if rig.weaponL and rig.w.get("twinKat", false):
+				if not A.has("tipPL"): A.tipPL = []
+				A.tipPL.append(blade_at(A, t, true)[1])
 
 func sweep(A: Dictionary, t0: float, t1: float) -> void:
+	var M: Dictionary = A.M
+	if M.get("multi"):   # a move with several strikes in it may cut the same foe again
+		if not A.has("mult"): A.mult = {}
+		for si in M.multi:
+			if t1 >= M.segT[int(si)] and not A.mult.has(si):
+				A.mult[si] = true; A.hits.clear(); A.first = true
+				Bus.emit("sfx", "whoosh", { possessed = A.player })
 	var n := maxi(2, ceili((t1 - t0) / 0.01))
 	var sides := 2 if rig.weaponL else 1
 	for side in sides:
@@ -734,18 +842,38 @@ func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3) -> void:
 func cut_hit(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> void:
 	var M: Dictionary = A.M
 	var mv := (tp - pp).normalized()
-	var crit := 2.2 if A.get("bonus", 0) else 0.0
-	var dmg: float = dmg_base * float(M.get("dmg", 1.0))
-	_damage(e, dmg, { shred = 1.6, crit = crit, fxDir = Vector2(mv.x, mv.z).normalized(), at = h.p })
+	var crit: float = float(A.get("bonus", 0.0))
+	var mine: bool = A.player
+	var MK: Dictionary = art.melee_k() if mine else { dmg = 1.0 }
+	var ML := art.art() if mine else ""
+	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * (float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine else 1.0)
+	var px: float = h.p.x; var pz: float = h.p.z
+	# the hammer sends foes flying (out from him and along the swing); a blow that would break a small one hits it out of the field
+	var flown := false
+	var fl := []
+	if ML == "hammer" or (mine and M.get("fling")):
+		var F: Dictionary = M.get("fling", { d = 3.0, h = 1.2 })
+		var o := Vector2(e.x - x, e.z - z)
+		o = o / (o.length() if o.length() > 0.0 else 1.0)
+		var u := (o + Vector2(mv.x, mv.z).normalized() * (0.75 if M.get("wide") else 0.15)).normalized()
+		if ML == "hammer" and art._hp(e) <= dmg * maxf(1.0, crit) * 0.9 and art.home_run(e, u.x, u.y, dmg): flown = true
+		else: fl = [u.x, u.y, float(F.d), float(F.h), dmg * 0.3]
+	if not flown: _damage(e, dmg, { shred = 1.6, crit = crit, fxDir = Vector2(mv.x, mv.z).normalized(), at = h.p })
+	if fl.size() and ev(e, "alive", true) and not flown: art.fling(e, fl[0], fl[1], fl[2], fl[3], { dmg = fl[4], src = src })
+	if ML == "axe": art.axe_bite(e, dmg)
+	if mine and MK.get("aoe") and A.first and not M.get("slam"): art.hammer_ring(px, pz, dmg * float(MK.get("aoeK", 0.5)), float(MK.aoe), e)
 	if A.first:
 		A.first = false
 		var F: Dictionary = FEEL.cutH if M.get("heavy", 0) else (FEEL.crit if crit > 0.0 else FEEL.cut)
 		var K := _n("Cam")
 		if K and K.has_method("shake"): K.shake(F.shake)
 		Bus.emit("sfx", "slashBig" if M.get("heavy", 0) else "slash", { possessed = A.player })
-	if not ev(e, "alive", true):
-		kills += 1
-		Bus.emit("captainKill", e)
+	if not ev(e, "alive", true): on_cut(e)
+
+## a foe falls to his hand (blade, wave, slam or thrown axe)
+func on_cut(e) -> void:
+	kills += 1
+	Bus.emit("captainKill", e)
 
 func _damage(e, dmg: float, opts) -> void:
 	var E := _n("Enemies")

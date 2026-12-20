@@ -68,6 +68,49 @@ func _init() -> void:
 	S.cam.current = true
 	await _frames()
 	root.get_texture().get_image().save_png(out.path_join("12_game_view.png"))
+	# chunk 2: the katana's waves, the hammer and the axes
+	C.inp.move = Vector2.ZERO; _run(40)
+	C.x = 0; C.z = -2; C.yaw = 0; C.cam_yaw = 0; _run(30)
+	C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(14)
+	await _shot(side, "13_katana_waves", true)
+	_run(80)
+	C.arms.set_main(C, "hammer", 2)
+	C.x = 0; C.z = -3; C.yaw = 0; C.cam_yaw = 0; _run(30)
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+	for i in 60:
+		C.inp.atk_held += DT; C.inp.atk = true; _run(1)
+	await _shot(side, "14_hammer_charge")
+	C.inp.atk = false; _run(14)
+	await _shot(side, "15_hammer_leap", true)
+	_run(80)
+	for k in 3:
+		C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(26)
+	_run(6)
+	await _shot(side, "16_hammer_kick")
+	_run(90)
+	C.arms.set_main(C, "axe", 3)
+	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; _run(30)
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+	for i in 50:
+		C.inp.atk_held += DT; C.inp.atk = true; _run(1)
+	await _shot(side, "17_axe_whirl")
+	C.inp.atk = false; _run(60)
+	C.act = null; C.inp.aim_down = true; _run(12)
+	await _shot(side, "18_axes_thrown", true)
+	_run(90)
+	C.arms.set_main(C, "axe", 4)
+	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0; _run(30)
+	C.inp.atk_held = 0.0
+	C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(14)
+	C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(9)
+	await _shot(side, "19_twin_axes")
+	_run(60)
+	C.arms.set_main(C, "blade", 0); C.rig.set_weapon("evo4t")
+	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0; _run(30)
+	C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(13)
+	await _shot(side, "20_twin_katanas")
+	_run(60)
+	C.arms.set_main(C, "blade", 0)
 	print("SHOTS saved in ", out)
 	quit()
 
