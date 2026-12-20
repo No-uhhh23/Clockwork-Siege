@@ -192,7 +192,6 @@ func step(dt: float) -> void:
 	update(dt)
 	Waves.siege.update(dt)
 	Enemies.update(dt)
-	_sys_call("Castle", "update", [dt])
 
 func update(dt: float) -> void:
 	if not active:

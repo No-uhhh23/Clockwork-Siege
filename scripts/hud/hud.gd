@@ -35,6 +35,13 @@ var cap_n: Label
 var cap_k: Label
 var speed_btn: Button
 var minimap: Control
+var vitals: Control
+var foot: Control
+var intro: Control
+var guide: Control
+var poss: Control
+var _cine := false
+var _field_auto := false
 var tbar: HBoxContainer
 var boss_col: VBoxContainer
 var toasts: VBoxContainer
@@ -54,6 +61,7 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Bus.on("waveStart", _on_wave_start)
+	Bus.on("captainHit", func(head = false, _b = null, _c2 = null): foot_hit(bool(head)))
 	Bus.on("gearFound", func(id = null, _b = null, _c2 = null): gear_card(id))
 	Bus.on("castleUp", func(stage = null, rel = null, new_tier = null):
 		if built: banner(rel.name if rel is Dictionary else "", "Castle stage %s" % stage, "It rises" if new_tier else ""))
@@ -157,6 +165,17 @@ func build() -> void:
 	minimap.custom_minimum_size = Vector2(230, 230)
 	_anchor(minimap, 1, 1, -18, -18); minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN; minimap.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(minimap)
+	vitals = preload("res://scripts/hud/vitals.gd").new()
+	_anchor(vitals, 0, 1, 20, -20); vitals.visible = false
+	root.add_child(vitals); vitals.make_flash(root)
+	foot = preload("res://scripts/hud/foot_hud.gd").new(); foot.visible = false
+	root.add_child(foot)
+	intro = preload("res://scripts/hud/foe_intro.gd").new()
+	root.add_child(intro)
+	poss = preload("res://scripts/hud/poss_hud.gd").new(); poss.visible = false
+	root.add_child(poss)
+	guide = preload("res://scripts/hud/guide.gd").new()
+	root.add_child(guide)
 	panel = Kit.panel(330); panel.visible = false
 	_anchor(panel, 1, 0.5, -18, 0); panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN; panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	root.add_child(panel)
@@ -187,6 +206,24 @@ func setField(on: bool) -> void:
 	field = on
 	if on: select(null)
 	if tbar: tbar.visible = not on
+	# V6.2: on the field the minimap and the captain card step aside; the vitals take the bottom-left
+	if minimap: minimap.visible = not on
+	if cap_card: cap_card.visible = not on
+	if panel and on: panel.visible = false
+	if toasts: toasts.visible = not on
+
+## a visible button of the selection panel by its V6.2 data-a name (enh, rep, castup, upall...), or null
+func ui_el(a: String) -> Control:
+	if panel == null or not panel.is_visible_in_tree(): return null
+	var st: Array = [panel]
+	while st.size():
+		var n: Node = st.pop_back()
+		if n is Control and n.has_meta("a") and n.get_meta("a") == a and n.is_visible_in_tree(): return n
+		st.append_array(n.get_children())
+	return null
+
+## a cut or shot of the captain's landed (V6.2 FootHud.hit)
+func foot_hit(head := false) -> void: if foot: foot.hit(head)
 
 func cycle_speed() -> void:
 	var s := [1, 2, 3]
@@ -356,7 +393,23 @@ func update(dt: float) -> void:
 		_update_bar()
 		_update_panel()
 	_update_boss()
-	minimap.queue_redraw()
+	vitals.update(dt)
+	foot.update(dt)
+	poss.update(dt)
+	intro.update(dt)
+	guide.update(dt)
+	# V6.2 #hud.cine: during a close-up everything but the intro and the banners fades out
+	var cine: bool = intro.cur != null
+	if cine != _cine:
+		_cine = cine
+		for ch in root.get_children():
+			if ch == intro or ch == banner_l or ch == guide or not ch is CanvasItem: continue
+			ch.create_tween().tween_property(ch, "modulate:a", 0.0 if cine else 1.0, 0.35)
+	# V6.2's FootHud.build / destroy and Possess set the field view; here it follows the captain's control and possession
+	var f_on: bool = foot.visible or Nb.v("Possess", "active") != null
+	if f_on != _field_auto:
+		_field_auto = f_on; setField(f_on)
+	if minimap.visible: minimap.queue_redraw()
 	for p in pings: p.t += dt
 	pings = pings.filter(func(p): return p.t < 2.0)
 	for a in arcs: a.t += dt
@@ -399,7 +452,7 @@ func _update_ready() -> void:
 	if show:
 		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
 		_ring_gold = bon > 0.001 or (st == "prep" and not prep_started)
-		ready_btn.modulate = Color(1, 0.85, 0.8) if boss else Color.WHITE
+		ready_btn.self_modulate = Color(1, 0.85, 0.8) if boss else Color.WHITE
 		ready_ring.queue_redraw()
 
 func _draw_ring() -> void:
@@ -432,7 +485,7 @@ func _update_captain() -> void:
 	var C := Nb.node("Captain")
 	if C == null or not Nb.gv(C, "g", Nb.gv(C, "rig")):
 		cap_card.visible = false; return
-	cap_card.visible = true
+	cap_card.visible = not field
 	var down: bool = Nb.gv(C, "mode") == "down"
 	var key := "%s:%d:%d:%s" % [Nb.gv(C, "stage"), ceili(Nb.gv(C, "hp", 0.0)), int(Nb.gv(C, "hpMax", 1.0)), ceili(Nb.gv(C, "downT", 0.0)) if down else -1]
 	if _c.get("cap") == key: return
@@ -486,7 +539,8 @@ func _update_bar() -> void:
 
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
-	var key := str(sel) + str(Nb.v("Loot", "gold", 0))
+	var key := str(sel) + str(floori(float(Nb.v("Loot", "gold", 0)) / 5.0))
+	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode]
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
 	if _c.get("panel") == key: return
@@ -496,22 +550,15 @@ func _update_panel() -> void:
 	panel.add_child(v)
 	panel.visible = true
 	if sel is Object and sel.get("form"):
-		var T: Dictionary = KsData.entry("towers", sel.form)
-		var br: Dictionary = UI.BRANCH[T.br]
-		v.add_child(Kit.hbox(10, [Kit.icon(sel.form if ResourceLoader.exists("res://assets/ui/icons/%s.svg" % sel.form) else "yagura", br.color, 40),
-			Kit.vbox(0, [Kit.hbox(6, [Kit.label(T.name, 20), Kit.label(T.get("jp", ""), 15, br.color, Kit.jp)]), Kit.label("%s · Tier %s" % [br.name, ["", "I", "II", "III"][int(T.tier)]], 12, Color(br.color))])]))
-		v.add_child(Kit.rich(UI._card_desc(T.get("desc", "")), 13, Kit.DIM))
-		if sel.get("hp") != null:
-			v.add_child(Kit.pbar(float(sel.hp) / maxf(1, float(Nb.gv(sel, "hpMax", 1.0))), Color("#6fd08a"), 6))
-		var row := Kit.hbox(6)
-		for a in [["Upgrade", "m_up", "upgrade", "G"], ["Repair", "m_restart", "repair", "R"], ["Target", "m_eye", "cycleTarget", "T"]]:
-			var b := Kit.btn("%s [%s]" % [a[0], a[3]], a[1], func(): Nb.do("Towers", a[2], [sel]), "", 13)
-			row.add_child(b)
-		v.add_child(row)
+		if sel is Tower: UI.tw.render_panel(sel, v, func(): _c.erase("panel"))
+		else:   # a stand-in (tests): name and description only
+			var T: Dictionary = KsData.entry("towers", sel.form)
+			v.add_child(Kit.label(T.name, 20)); v.add_child(Kit.rich(UI._card_desc(T.get("desc", "")), 13, Kit.DIM))
 	elif sel is String and sel == "castle":
 		var st := UI.castle_stage()
 		v.add_child(Kit.chip("m_castle", UI.CASTLE_LV[UI.stage_tier(st)].name, "Castle stage %d of %d" % [st, UI.STAGE_MAX], Kit.GOLD2, Kit.pbar(float(st) / UI.STAGE_MAX)))
-		v.add_child(Kit.btn("Castle upgrades [O]", "m_castle", func(): Nb.do("UI", "openCastle"), "BtnGold", 14))
+		var cu := Kit.btn("Castle upgrades [O]", "m_castle", func(): Nb.do("UI", "openCastle"), "BtnGold", 14)
+		cu.set_meta("a", "castup"); v.add_child(cu)
 	else:
 		panel.visible = false
 

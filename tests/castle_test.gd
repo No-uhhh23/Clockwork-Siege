@@ -88,6 +88,7 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 			var e = E.find(t.x, t.z, t.rng, "first")
 			if e: E.damage(e, t.dps * dt, "pierce", t)
 		B.step(dt)
+		C.update(dt)   # Game.step_sim does this in the game (SIM_SYS)
 		t_sim += dt
 	var held: int = B.wave - (1 if B.state == "defeat" else 0)
 	# only the castle's own guns credit Battle.stats.dmg here (the stand-in turrets keep theirs)

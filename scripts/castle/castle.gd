@@ -1012,7 +1012,12 @@ func gain_upgrades(n: int, why: String) -> void:
 	_emit("castleUps", got, n, why)
 
 # ------------------------------------------------------------------------------------------------- per frame
-## Battle.step calls update() at the simulation rate while a battle is on; out of battle only the model animates
+## In battle, Game.step_sim calls update() at the simulation rate (SIM_SYS; it sets Battle.manual); a Battle stepping itself
+## (no Game) gets the castle stepped here at the physics rate; out of battle only the model animates
+func _physics_process(dt: float) -> void:
+	var B := _battle()
+	if B and B.active and not B.manual: update(dt)
+
 func _process(dt: float) -> void:
 	var B := _battle()
 	if B and B.active: return
