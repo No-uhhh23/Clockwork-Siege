@@ -1,7 +1,7 @@
 # How to work on Clockwork Siege (Godot) as a Claude agent
 
 ## Where the game lives
-- Real project on Noah's Windows PC: `C:\Users\noahm\Downloads\Clockwork\clockwork-siege` (Godot 4.8, Forward+, Jolt physics, GDScript).
+- Real project on Noah's Windows PC: `C:\Users\noahm\OneDrive\Documents\clockwork-siege` (Godot 4.8, Forward+, Jolt physics, GDScript).
 - The three.js original and its history: `C:\Users\noahm\Downloads\Clockwork` (`Clockwork_SiegeV6.2.html`, `Clockwork_Siege_HANDOFF_B54.txt`).
 - GitHub copy: `No-uhhh23/Clockwork-Siege`, branch **`godot`** (orphan branch: `main` is the three.js version and its
   playable index.html; never merge `godot` into `main`). Cloud agents clone only that branch.
@@ -11,7 +11,7 @@
 ## Option A: work on the PC directly (the agent in charge)
 1. Open the project in Godot 4.8. Ziva loads from `addons/ziva_agent`; sign in through its dock.
 2. Ziva's MCP server (`ziva-godot`) is already registered user-wide in Claude Code.
-3. Start Claude Code in the project folder (`cd C:\Users\noahm\Downloads\Clockwork\clockwork-siege` then `claude`), or reach it
+3. Start Claude Code in the project folder (`cd C:\Users\noahm\OneDrive\Documents\clockwork-siege` then `claude`), or reach it
    through Remote Control. Test: "Use ziva-godot's get_godot_errors tool to check this project for errors."
 
 ## Option B: work in the cloud (delegated chunks)
