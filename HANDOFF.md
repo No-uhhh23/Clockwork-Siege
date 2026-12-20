@@ -34,8 +34,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
-  Guards" below. Still open: the captain's side (Captain.cmd leading a squad on foot, Possess.captain_unit / rally_override, the
-  pilot automaton PA), the King's Throne `Units.royal` (Keep thread sets it), the rally-flag UI (UI calls Units.set_rally).
+  Guards" below. Chunk 2 DONE (Dec 20): the captain leads a barracks squad on foot (Units.command / end_command). Still open:
+  the pilot automaton PA (Captain thread: set `Captain.pilot`), the captain's CMD_DMG / CMD_ARMOR / strikeSrc while leading
+  (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (UI thread: Hud.rallyMode,
+  click ground -> `Units.set_rally(t, x, z)`), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
+  with Units.set_rally).
 
 **Wave 2, 11. Game loop + integration + Windows build:** chunk 1 DONE (Dec 20), see "Game loop, integration, builds" below.
 The game now boots as one game (title -> campaign -> battle -> results -> next realm) and exports for Windows.
@@ -417,6 +420,12 @@ tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class own
   without barracks, at wave 8 with them; crowd overlap 0.046 m vs 0.110 m off; villagers man towers; UNITS PASS, ~100 s).
   Shot: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/units_shot.gd -- --out=shots` (units_scrum.png,
   units_close.png; last ones in the project files under port/units/).
+- **The captain leads a squad** (chunk 2): Possess.enter on a branch-A tower (not remote) emits Bus `possessCommand`; Units.command
+  takes it: the captain stands where the automaton stood (mode idle, take_control), `Captain.cmd = t` and `Possess.captain_unit = u`
+  (metadata via KsU.s until those ports declare the vars; read them with KsU.g), his body is hidden and the automaton is drawn where
+  he walks (plays a lunge on each new Captain.act). The squad follows him (follow_spot, lead_mul 1.25); Captain.inp.aim (RMB) or an
+  overdrive sets `Possess.rally_override` on him. Bus `possessExit` -> end_command (automaton back where he stands). Possess.update
+  skips its turret camera for a commanded barracks. Bus `squadCommand`(t, on). Test: `tests/units_cmd_test.gd` (UNITS CMD PASS).
 - **V6.2 parity notes**: assign re-picks every 0.15 s and only warriors already holding a foe keep it, so targets churn as foes
   overtake each other (V6.2 does the same). Troops spawned inside their barracks' solid circle walk out under no_warp's clamp.
 

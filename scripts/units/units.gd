@@ -51,6 +51,61 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/ks_vertex_pbr.gdshader")
 	_mat.set_shader_parameter("use_instance_custom", true)
+	var bus := KsU.node("Bus")
+	if bus:
+		bus.on("possessCommand", func(t = null, _b = null, _c = null): command(t))
+		bus.on("possessExit", func(t = null, _b = null, _c = null): if t != null and _cmd() == t: end_command(t))
+
+# ------------------------------------------------------------------------------------------------------------- the captain leads
+## V6.2 Possess.enter for a barracks (batch 7/34): the captain fights on foot at the head of the squad, in its automaton's place.
+## Captain.cmd / Possess.captain_unit / Possess.rally_override are V6.2's names (set as metadata until those ports declare them).
+## Without the pilot rig (Captain thread, V6.2 PA) the automaton is drawn where he walks and his own body is hidden.
+func _cmd() -> Variant:
+	var C := _C(); return KsU.g(C, &"cmd") if C else null
+
+func command(t: Variant) -> void:
+	var C := _C(); var P := _P()
+	if C == null or P == null or t == null: return
+	if C.mode == "tower" or C.in_tower != null: C.in_tower = null
+	C.mode = "idle"; C.leap = {}
+	if t.cap_unit == null: sync_tower(t, true)
+	var u: Unit = t.cap_unit
+	if u and not u.dead:
+		C.x = u.x; C.z = u.z; C.yaw = u.yaw; u.release_all()
+	C.y = KsU.ground_y(C.x, C.z)
+	KsU.s(C, &"cmd", t)
+	KsU.s(P, &"captain_unit", u)
+	if not C.ctl and C.has_method(&"take_control"): C.take_control()
+	if C.get("rig") and C.rig.g: C.rig.g.visible = u == null or u.dead
+	KsU.fx(&"ring", [C.x, C.y + 0.2, C.z, 3.2, [1.2, 2.2, 3.4], 0.45])
+	KsU.emit("squadCommand", t, true)
+
+## V6.2 Possess.endCommand: the automaton steps back in where he stood
+func end_command(t: Variant) -> void:
+	var C := _C(); var P := _P()
+	if C: KsU.s(C, &"cmd", null)
+	if P: KsU.s(P, &"rally_override", null)
+	var u: Variant = _captain_unit()
+	if u and t and t.cap_unit == u: u.x = C.x; u.z = C.z; u.yaw = C.yaw; u.spawn_t = 0.0
+	if P: KsU.s(P, &"captain_unit", null)
+	if C and C.get("rig") and C.rig.g: C.rig.g.visible = true
+	KsU.emit("squadCommand", t, false)
+
+## per step while he leads: RMB (held) rallies the squad on him (V6.2 Captain.updateControl), overdrives too
+func _update_command() -> void:
+	var t: Variant = _cmd()
+	if t == null: return
+	var C := _C(); var P := _P()
+	if P == null or P.active != t or not t.form:
+		end_command(t); return
+	var inp: Dictionary = C.inp if C.get("inp") is Dictionary else {}
+	var rally: bool = bool(inp.get("aim", false)) or float(P.od_t) > 0
+	KsU.s(P, &"rally_override", {"x": C.x, "z": C.z} if rally else null)
+	if inp.get("aim_down", false) and not KsU.g(self, &"_rally_was", false):
+		KsU.fx(&"ring", [C.x, C.y + 0.2, C.z, 3, [2.6, 1.8, 0.8], 0.4]); KsU.sfx("rally", {"possessed": true})
+	set_meta(&"_rally_was", bool(inp.get("aim_down", false)))
+	var u: Variant = _captain_unit()
+	if u and C.get("rig") and C.rig.g: C.rig.g.visible = u.dead
 
 func _process(dt: float) -> void:
 	var B := FoeMath.sys("Battle")
@@ -60,6 +115,7 @@ func _process(dt: float) -> void:
 ## V6.2 SIM_SYS 'units' + 'crowd' (after Towers, before Combat): Units.separate + unstick, then Crowd.update. Game.step_sim calls this.
 func update(dt: float) -> void:
 	sim_t += dt
+	_update_command()
 	separate(); unstick(dt)
 	crowd.update(dt)
 	KsU.call_sys("Guards", &"update", [dt])
@@ -957,6 +1013,8 @@ func render() -> void:
 		if u.tower.possessed and P and P.active == u.tower and cu == u:
 			u.x = C.x; u.z = C.z; u.y = C.y; u.yaw = C.yaw; u.spawn_t = 1.0
 			if KsU.g(C, &"pilot", false): continue
+			var A: Variant = C.act   # the automaton plays its own strike when he attacks (a fresh lunge per swing)
+			if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
 		var K0 := _kind(u.type)
 		if K0.is_empty(): continue
 		var T := ty(u.type)
