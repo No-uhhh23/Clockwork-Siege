@@ -33,6 +33,9 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    field half of Loot (coins/gems/relics/gear on the ground, onKill drops), foe intro cards, FootHud/radar, Vitals.
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
+7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
+   Heart wardens" below. Still open: the real fracture on death (Frac, FX thread; a simple topple stands in), the heart close-up
+   (FoeIntro/Cine, Game thread), coins flying home (Loot field half), Captain routing his blows through `Bosses.cap_dmg`.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 
@@ -329,6 +332,40 @@ live in the playing track's key.
 - Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
+
+## Bosses, Giants, Spill, Heart wardens (thread "Port bosses, giants and titans")
+
+V6.2 section 21 (game.js 30336-31217) + batch 46 SPILL + batch 37b HeartBoss, V6.2 names in snake_case, every tuning number kept.
+Autoloads `Bosses` (scripts/bosses/bosses.gd), `Spill` (spill.gd), `HeartBoss` (heart_boss.gd); `BossMarks` (boss_marks.gd).
+- **Hooks filled** (Enemies/Battle already called them): `Bosses.on_spawn / update_boss / modify_damage / clear / render`,
+  `Spill.update(dt)` / `Spill.on_death(e)`, `HeartBoss.init(e, n)`. HeartBoss drops on Bus `foeDeath` (V6.2 Loot.onKill did it).
+  `Bosses.clear()` also clears Spill + HeartBoss. Bosses steps its shots / pools / sim timers in `_physics_process` while Battle
+  is active and not manual (tests: `Bosses.manual = true`, call `g_tick(dt)` + `render()`); it renders itself every frame.
+- **The four engines**: kikkosha (withdraw x0.12, brood), mannendokei (bell slows towers, haste aura, rewinds at 75/50/25%),
+  kunikuzushi (2 s aim beam -> province shot, smoke cloak), tekkosen (3 phases, bombs, escorts, fire wake).
+  **THE SEAL** (batch 8): only the captain's blows count (`Bosses.cap_dmg(e, a, dtype, src, opts)` = V6.2 capDmg; also any
+  melee/blast blow whose src is `{kind: "captain"}`, which is what Captain.src is). **BOSS_MENACE** (batch 52): trample, the
+  red-ringed shockwave at its feet, rage under 50%.
+- **Giants**: kagebo (kage_*: mallets, wall double-slam) and the ten GIANT_NEW (g_*: slam2/sweep/stomp/cleave/roll/breath/bolt/
+  feathers/venom/throw, wall styles, venom pools, boulders/feathers/venom globs as meshes). Poses are `g_pose()` (V6.2's per-def
+  pose functions, ported by id); the JSON's `g.pose` `__fn` entries are ignored. Rotations use EULER_ORDER_XYZ on part nodes.
+  Note `KsU.ang_diff(a, b) = a - b` but V6.2 `angDiff(a, b) = b - a`: swap the arguments when porting.
+- **Drawing**: each boss = Node3D (position/yaw/pitch/scale/lean) + body as a one-instance MultiMesh on `Enemies._mat` (custom data
+  like Enemies: dist, fx bits with the boss flag 1024 and own-glow 2048, hide) + part pivots from the GLB, placed from the sidecar
+  (the GLB pivots carry no translation; the parts' vertices are local to the pivot). Joints (kagebo forearms, gasha fore/jaw,
+  ozaru rock) are reparented at spawn. Titans need nothing here: Enemies draws them as scaled foes (TITAN in Waves).
+- **Telegraphs**: every V6.2 FX.ring goes through `Bosses._ring()`: FX.ring if an FX autoload has it, else BossMarks (flat
+  additive rings, ~free). FX calls use V6.2 names/arg order (`sparks, glow, smoke, steam, explosion, beam, muzzle, fire, crackle,
+  disc, chunks, light, dir_sparks`); line FX (`bolt, tracer, streak`) go through `_line()` in V6.2 order (col before width)
+  and fall back to CombatLines. FX thread: note Combat calls `bolt` with (width, col) and Bosses with (col, width) like V6.2.
+- **Castle thread**: wall blows set `e.bat_k` (meta, read with `KsU.f(e, &"bat_k", 1.0)`) before `Castle.batter(e)`; V6.2:
+  `gate_max * BOSS_MENACE.wall(0.065) * batK * (rage ? 1.25 : 1)`. The stub ignores it.
+- **Death**: `Frac.boss(b)` if a Frac autoload exists (b = {e, id, root, parts, x, y, z, col}); else the body kneels, topples and
+  sinks (4.4 s) with fire bursts. Spill.on_death uses `Frac.fall/lie` if present, else bursts at once (V6.2 without Frac).
+- **Tests**: `godot --headless --path . --script tests/bosses_test.gd [-- --only=gasha,nio --secs=60]` (all 15 bosses on map 0
+  with towers on every plot: acts, seal up + broken by captain blows, spill, telegraphs, tower/wall hits, death + topple, both heart
+  warden payouts; BOSSES PASS in ~10 s). Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/bosses_shot.gd`
+  -> shots/bosses_engines.png, bosses_giants.png, bosses_giants_close.png.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
