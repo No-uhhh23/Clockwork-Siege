@@ -18,10 +18,13 @@ func _init() -> void:
 	root.add_child(holder)
 	var fails: Array = []
 	var maps: Array = KsData.table("maps")
+	var posts := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--posts="): posts = int(a.substr(8))
 	var which := range(maps.size()) if shots == "" else [0, 3, 10]
 	for i in which:
 		var t0 := Time.get_ticks_msec()
-		World.build(i, 0, holder)
+		World.build(i, posts, holder)
 		var ms := Time.get_ticks_msec() - t0
 		var W = World
 		var id: String = maps[i].id
@@ -35,7 +38,9 @@ func _init() -> void:
 		var want: Array = W.map.routes
 		var got: Array = Nav.routes
 		var worst := 0.0
-		if want.size() != got.size():
+		if posts > 0:
+			pass   # bought posts block cells, so the routes rightly differ from the export (made with none)
+		elif want.size() != got.size():
 			fails.append("%s routes %d, V6.2 %d" % [id, got.size(), want.size()])
 		else:
 			for r in want.size():

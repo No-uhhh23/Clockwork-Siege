@@ -15,9 +15,9 @@ V6.2 exactly and cost no hand-porting. Only runtime logic gets rewritten in GDSc
 `godot`, merges back into `godot` when its chunk is green, and updates its own section here. Order inside each: get it
 running on the shared contracts below first (stubs where a neighbour isn't done), then fill in V6.2's detail.
 1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.
-   Still open: the Meadow (V6.2's camera-following grass tile shader, KS_MEADOW), flora wind sway (MAT 'flora'), matching
-   V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi light), bought tower
-   posts flattening the ground under them, the Perf tier hook (World.thin).
+   Chunk 2 DONE (Dec 20): the Meadow grass tile, flora wind + see-through, ground levelled under bought posts.
+   Still open: matching V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi
+   light), the meadow's scorch (burnt grass, FX), the Perf thread calling World.set_tier(key) / World.thin(flora, far).
 2. **Enemies + Waves + Battle** (09-10, 18-19): pooled enemies as MultiMesh per id (shader instance data, see below),
    movement on the flow field, damage/splitting, crowd; budgeted waves, prep windows, hearts, victory/defeat.
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
@@ -99,6 +99,13 @@ CORE grid with the mesh's triangle split, then the far grid), `ground_y`, `floor
 pad, ring, sigil}]), `bridges`, `rivers`, `lakes`, `rock_solids`, `gates`, `paths`, `gate_routes`, `gate_of`, `castle_h`,
 `water_y`, `region` (data/regions.json entry), `map` (MAPS entry + world.json), `root` (the node everything is drawn under),
 `sun`, `env`; signal `built(map_index)`. Constants PLAY, R_WALL, CASTLE_PLATEAU, PATH_HW, APPROACH_LEN, SPAWN_HIDE, PAD_TOP_R.
+Meadow (scripts/world/meadow.gd + shaders/world/ks_meadow.gdshader): V6.2's grass tile round the view, one MultiMesh (16k
+clumps, 10k drawn on "high"; `World.set_tier(key)`: lite/low none, medium 5k, ultra 16k), planted on the height texture, thinned
+by a density texture built at load like Meadow.build, gusts, parts round `/root/Captain` (reads its x, z, air if that autoload
+exists). Flora props (trees, shrubs, tufts) use shaders/world/ks_flora.gdshader: wind sway + screen-door see-through near the
+camera and between the camera and `flora_eye` (World sets it to the captain, else the strategic camera's target).
+Bought posts: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
+3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
 
