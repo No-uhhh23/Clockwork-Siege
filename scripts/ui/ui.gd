@@ -491,7 +491,9 @@ func settings(back: Callable = Callable()) -> void:
 	rb.pressed.connect(func():
 		Save.data.guide = {"done": {}}
 		if Save.data.get("story") is Dictionary: Save.data.story.lessons = 0
-		S.tips = true; S.hints = true; Save.persist(); Nb.sfx("confirm"); rb.text = "Tips reset ✓")
+		S.tips = true; S.hints = true; Save.persist(); Nb.sfx("confirm"); rb.text = "Tips reset ✓"
+		var H := Nb.node("Hud")
+		if H and H.get("guide"): H.guide.reset())
 	_put(game, "First-play tips", rb)
 	var disp := _grp(right, "m_eye", "Display")
 	var q := [["auto", "Auto · now " + Perf.tier_name()]]
@@ -909,13 +911,23 @@ func gear_card(slot: Array, refresh: Callable) -> PanelContainer:
 		v.add_child(Kit.rich("[color=#ffd27a][ico=x_elite]%s[/color] [color=#a89c86]%s · %d of 12 awake[/color]" % [a[1], a[2], n], 12))
 	var nh: Dictionary = Armory.next_hint(s)
 	if nh: v.add_child(Kit.rich("[color=%s]%s[/color] [color=#a89c86]from realm %d[/color]" % [RARITY[nh.rk].col, RARITY[nh.rk].name, nh.realm], 12))
-	var up := Kit.btn("Upgrade  (%d)" % int(S.tok), "m_up", func():
-		if Armory.upgrade(s): Nb.sfx("forge"); refresh.call(), "BtnGold" if int(S.tok) > 0 and int(S.u) < cap else "", 14)
+	var up := Kit.btn("Forge  (%d)" % int(S.tok), "m_up", func(): Nb.sfx("ui"); forge(s, slot[1], refresh), "BtnGold" if int(S.tok) > 0 and int(S.u) < cap else "", 14)
 	up.disabled = int(S.tok) <= 0 or int(S.u) >= cap
-	up.tooltip_text = "Quick temper: spend an upgrade (the Forge mini-game comes with the full gear port)"
+	up.tooltip_text = "Strike the upgrade on the anvil: perfect strikes temper the piece"
 	v.add_child(up)
 	p.add_child(v)
 	return p
+
+## batch 51: the Forge over whatever screen is open (dimmed); refresh runs when it closes
+func forge(slot: String, name: String, refresh: Callable = Callable()) -> Forge:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55); dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var f := Forge.open(dim, slot, name, func():
+		dim.queue_free()
+		if refresh.is_valid(): refresh.call())
+	if f == null: dim.queue_free()
+	return f
 
 func relics(tab := "gear", back: Callable = Callable()) -> void:
 	var v := overlay(1100, 900); mode = "relics"
