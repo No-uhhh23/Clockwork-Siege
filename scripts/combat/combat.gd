@@ -1,0 +1,734 @@
+extends Node
+## Autoload `Combat`: V6.2 section 15 COMBAT. Projectiles (pooled, drawn as one MultiMesh per kind from
+## assets/models/projectiles), ground zones, chains, rays, hooks and the hit logic every tower / the captain's arms use.
+## Names follow V6.2 in snake_case. Combat.fire(o) takes V6.2's option keys in snake_case:
+##   kind, x,y,z, tx,ty,tz | target, speed, dmg, dtype, src, pierce, homing, splash, splash_frac, fx, st, life, crit, manual,
+##   shell, ground, arc, tmin, grav, spread, inherit, land, trail, tracer, spin_v, radius, cluster, is_child, end_blast,
+##   line_zap, top_attack, wob, scl, hug, look, dir (Vector3: the barrel's bore), range
+## Foes come from the `Enemies` autoload (or a stub in tests: set Combat.E). Ticking: with auto_tick on (default) Combat
+## runs itself in _process; the battle loop can turn it off and call update(dt) itself.
+
+const HEADSHOT_K := 2.0
+const G_SHELL := 18.0
+
+class Proj extends RefCounted:
+	var kind := ""; var look := ""; var alive := false
+	var x := 0.0; var y := 0.0; var z := 0.0; var vx := 0.0; var vy := 0.0; var vz := 0.0
+	var tx := 0.0; var ty := 0.0; var tz := 0.0; var T := 0.0
+	var src: Object = null; var target: Variant = null
+	var dmg := 0.0; var dtype := "pierce"; var speed := 40.0; var pierce := 1; var homing := 0.0
+	var splash := 0.0; var splash_frac := 1.0; var fx: Dictionary = {}; var st: Dictionary = {}
+	var life := 3.0; var ttl := 0.0; var grav := 0.0; var hs := 1.0
+	var hit := {}   # foe -> true
+	var shell := false; var ground := false; var crit: Variant = null; var manual := false; var weak := false
+	var trail: Variant = null; var tracer: Variant = null; var spin_a := 0.0; var spin_v := 0.0
+	var radius := 0.25; var cluster: Variant = null; var is_child := false; var end_blast: Variant = null; var line_zap: Variant = null
+	var top_attack := false; var dive := 0; var wob := 0.0; var scl := 1.0; var hug := 0.0
+	var stuck_t := 0.0; var bounce := 0; var land: Variant = null; var pinned := false
+	var tumble := false; var tax := Vector3.UP
+	var ao_e: Variant = null; var ao := Vector3.ZERO   # batch 36: its own point on a big foe's hull
+	var on_burst: Callable
+
+var E: Object = null           # Enemies (autoload or test stub)
+var auto_tick := true
+var sim_t := 0.0
+var projs: Array[Proj] = []
+var pool: Array[Proj] = []
+var zones: Array = []
+var hooks: Array = []
+var bigs: Array = []           # [{e, uid}]
+var big_r := 0.0
+var _timers: Array = []        # setTimeoutGame: [t, Callable]
+var _mm := {}                  # kind -> {mmi, cap}
+var _ao := {"e": null, "a": 0.0, "l": 0.0, "h": 0.0}
+var _z_t := 0.0; var _z_n := 0
+var _layer: Node3D
+
+func _ready() -> void:
+	_layer = Node3D.new(); _layer.name = "CombatLayer"; add_child(_layer)
+	if E == null: E = KsU.node("Enemies")
+	var meta_dir := "res://assets/models/projectiles"
+	for f in DirAccess.get_files_at(meta_dir):
+		if not f.ends_with(".glb"): continue
+		var k := f.get_basename()
+		var cap := 700
+		var mt := KsData.model_meta("projectiles", k)
+		if mt.has("cap"): cap = int(mt.cap)
+		_mm[k] = {"cap": cap, "mmi": null}
+
+func _process(delta: float) -> void:
+	if auto_tick: update(delta)
+	CombatLines.update(delta, _layer)
+
+## a V6.2 setTimeoutGame: runs fn after t seconds of game time
+func after(t: float, fn: Callable) -> void: _timers.append([t, fn])
+
+func enemies() -> Object:
+	if E == null or not is_instance_valid(E): E = KsU.node("Enemies")
+	return E
+
+func near(x: float, z: float, r: float) -> Array:
+	var out: Array = []
+	var en := enemies()
+	if en: en.for_radius(x, z, r, func(e): out.append(e))
+	return out
+
+func damage(e: Variant, amt: float, dtype: String, src: Variant, opts: Dictionary = {}) -> float:
+	var en := enemies()
+	return en.damage(e, amt, dtype, src, opts) if en else 0.0
+
+func nearest_n(x: float, z: float, r: float, n: int, exclude: Variant, detect: bool) -> Array:
+	var en := enemies()
+	return en.nearest_n(x, z, r, n, exclude, detect) if en else []
+
+func find(x: float, z: float, r: float, mode: String, opts: Dictionary = {}) -> Variant:
+	var en := enemies()
+	return en.find(x, z, r, mode, opts) if en else null
+
+func clear() -> void:
+	bigs.clear(); big_r = 0.0
+	for p in projs: pool.append(p)
+	projs.clear(); zones.clear(); hooks.clear(); _timers.clear()
+	CombatLines.clear()
+	for k in _mm: if _mm[k].mmi: (_mm[k].mmi as MultiMeshInstance3D).multimesh.visible_instance_count = 0
+
+# ---------- batch 36: big foes are struck all over a hull (a capsule along their heading) ----------
+func is_big(e: Variant) -> bool:
+	var sz := KsU.size(e); var sc := KsU.f(e, &"scale", 1.0)
+	var under: Variant = KsU.dk(e, "under", null)
+	return bool(KsU.g(e, &"boss", false)) or sc > 1.25 or sz == "XL" or sz == "XXL" or sz == "BOSS" or (under is Dictionary and float(under.get("len", 0)) * sc > 3.4)
+
+func hull(e: Variant) -> Dictionary:
+	var df: Variant = KsU.g(e, &"def")
+	var H: Variant = df.get("_hull") if df is Dictionary else null
+	if H == null:
+		var r := maxf(0.3, float(KsU.dk(e, "rad", 0.8)) * 0.62)
+		var z0 := -r; var z1 := r; var y1 := maxf(0.8, float(KsU.dk(e, "center", 0.6)) * 2.0)
+		var under: Variant = KsU.dk(e, "under", null)
+		if under is Dictionary: z0 = float(under.get("z0", z0)); z1 = float(under.get("z1", z1))
+		var hl: Variant = KsU.g(e, &"hull_def")   # bosses: their thread may hand over a measured hull {z0, z1, y1, r}
+		if hl is Dictionary: r = hl.r; z0 = hl.z0; z1 = hl.z1; y1 = hl.y1
+		var k := minf(r * 0.85, (z1 - z0) * 0.45); z0 += k; z1 -= k
+		H = {"z0": z0, "z1": z1, "y1": y1, "r": r}
+		if df is Dictionary: df["_hull"] = H
+	var sc := KsU.f(e, &"scale", 1.0)
+	return {"r": H.r * sc, "z0": H.z0 * sc, "z1": H.z1 * sc, "y1": H.y1 * sc}
+
+## a point on the hull: a = 0..1 tail to nose, l = -1..1 across, h = 0..1 up
+func hull_pt(e: Variant, a: float, l: float, h: float) -> Vector3:
+	var H := hull(e); var yw := KsU.f(e, &"yaw"); var sy := sin(yw); var cy := cos(yw)
+	var al: float = H.z0 + (H.z1 - H.z0) * a; var la: float = l * H.r
+	return Vector3(e.x + sy * al + cy * la, e.y + H.y1 * h, e.z + cy * al - sy * la)
+
+func body_d(e: Variant, x: float, z: float) -> float:
+	if not KsU.g(e, &"big", false): return KsU.hyp(e.x - x, e.z - z)
+	var H := hull(e); var yw := KsU.f(e, &"yaw"); var sy := sin(yw); var cy := cos(yw)
+	var ax: float = e.x + sy * H.z0; var az: float = e.z + cy * H.z0; var vx: float = sy * (H.z1 - H.z0); var vz: float = cy * (H.z1 - H.z0)
+	var L2 := vx * vx + vz * vz
+	var t := clampf(((x - ax) * vx + (z - az) * vz) / L2, 0, 1) if L2 > 1e-6 else 0.0
+	return KsU.hyp(ax + vx * t - x, az + vz * t - z)
+
+## where a shot at this foe should go: its own fresh point on a big one (remembered for the shot's homing), the centre else
+func aim_at(e: Variant) -> Vector3:
+	if not KsU.g(e, &"big", false): return Vector3(e.x, e.y + KsU.center(e), e.z)
+	_ao.e = e; _ao.a = 0.08 + randf() * 0.84; _ao.l = (randf() - 0.5) * 1.1; _ao.h = 0.28 + randf() * 0.56
+	return hull_pt(e, _ao.a, _ao.l, _ao.h)
+
+static func seg2(ax: float, az: float, bx: float, bz: float, cx: float, cz: float, dx: float, dz: float) -> Array:
+	var p := Geometry3D.get_closest_points_between_segments(Vector3(ax, 0, az), Vector3(bx, 0, bz), Vector3(cx, 0, cz), Vector3(dx, 0, dz))
+	return [p[0].x, p[0].z, p[1].x, p[1].z]
+
+## the closest meeting of the segment with a big foe's hull: [] or [px, pz, s]
+func hull_hit(e: Variant, x0: float, z0: float, x1: float, z1: float, pad: float) -> Array:
+	var H := hull(e); var yw := KsU.f(e, &"yaw"); var sy := sin(yw); var cy := cos(yw)
+	var q := seg2(x0, z0, x1, z1, e.x + sy * H.z0, e.z + cy * H.z0, e.x + sy * H.z1, e.z + cy * H.z1)
+	var dx: float = q[0] - q[2]; var dz: float = q[1] - q[3]; var rr: float = H.r + pad
+	if dx * dx + dz * dz > rr * rr: return []
+	var sx := x1 - x0; var sz := z1 - z0; var L2 := sx * sx + sz * sz
+	var s := clampf(((q[0] - x0) * sx + (q[1] - z0) * sz) / L2, 0, 1) if L2 > 1e-8 else 0.0
+	var l := sqrt(dx * dx + dz * dz); if l == 0: l = 1
+	var k := minf(1.0, H.r / l)
+	return [q[2] + dx * k, q[3] + dz * k, s]
+
+func track_bigs() -> void:
+	var out: Array = []; var br := 0.0
+	var en := enemies()
+	if en and "list" in en:
+		for e in en.list:
+			if not KsU.alive(e): continue
+			var b := is_big(e); KsU.s(e, &"big", b)
+			if b:
+				out.append(e); var H := hull(e); br = maxf(br, maxf(-H.z0, H.z1) + H.r)
+	bigs = out; big_r = br
+
+# ---------- projectile spawn ----------
+func fire(o: Dictionary) -> Proj:
+	var p: Proj = pool.pop_back() if pool.size() else Proj.new()
+	p.kind = o.get("kind", "bullet"); p.x = o.x; p.y = o.y; p.z = o.z
+	p.src = o.get("src"); p.dmg = o.get("dmg", 0.0); p.dtype = o.get("dtype", "pierce") if o.get("dtype") else "pierce"
+	p.speed = o.get("speed", 40.0); p.pierce = int(o.get("pierce", 1) if o.get("pierce") else 1); p.homing = float(o.get("homing", 0) if o.get("homing") else 0)
+	p.target = o.get("target"); p.splash = float(o.get("splash", 0) if o.get("splash") else 0); p.splash_frac = o.get("splash_frac", 1.0)
+	p.fx = o.get("fx", {}) if o.get("fx") is Dictionary else {}; p.st = o.get("st", {}) if o.get("st") is Dictionary else {}
+	p.life = o.get("life", 3.0); p.grav = 0.0; p.hit.clear()
+	p.shell = o.get("shell", false); p.ground = o.get("ground", false); p.crit = o.get("crit"); p.manual = o.get("manual", false); p.weak = o.get("weak", false)
+	p.trail = o.get("trail"); p.tracer = o.get("tracer"); p.spin_a = 0.0; p.spin_v = o.get("spin_v", 0.0); p.alive = true
+	p.radius = o.get("radius", 0.25); p.ttl = 0.0; p.cluster = o.get("cluster"); p.is_child = o.get("is_child", false)
+	p.end_blast = o.get("end_blast"); p.line_zap = o.get("line_zap"); p.on_burst = Callable()
+	p.top_attack = o.get("top_attack", false); p.dive = 0; p.wob = o.get("wob", 0.0)
+	p.scl = o.get("scl", 1.0); p.hug = o.get("hug", 0.0); p.look = o.get("look", ""); p.pinned = false
+	p.stuck_t = 0.0; p.bounce = 0; p.land = null; p.hs = 1.0; p.T = 0.0
+	# batch 49: a stone tumbles about an axis of its own
+	p.tumble = p.kind == "stone" or p.look == "stone" or p.kind == "boulder"
+	if p.tumble:
+		var u := randf() * 2 - 1; var a := randf() * TAU; var r := sqrt(1 - u * u)
+		p.tax = Vector3(r * cos(a), u, r * sin(a)); p.spin_v = (-1.0 if randf() < 0.5 else 1.0) * (2 + randf() * 3 if p.kind == "boulder" else 16 + randf() * 20); p.spin_a = randf() * TAU
+	var tx: Variant = o.get("tx"); var ty: Variant = o.get("ty"); var tz: Variant = o.get("tz")
+	# batch 36: a shot at a big foe flies at its own point on the hull
+	p.ao_e = null
+	if p.target != null and KsU.g(p.target, &"big", false) and not p.manual:
+		var e: Variant = p.target
+		if _ao.e == e: p.ao = Vector3(_ao.a, _ao.l, _ao.h); _ao.e = null
+		else: p.ao = Vector3(0.08 + randf() * 0.84, (randf() - 0.5) * 1.1, 0.28 + randf() * 0.56)
+		p.ao_e = e
+		if tx == null: var P := hull_pt(e, p.ao.x, p.ao.y, p.ao.z); tx = P.x; ty = P.y; tz = P.z
+	if p.target != null and tx == null:
+		tx = p.target.x; ty = p.target.y + KsU.center(p.target); tz = p.target.z
+	if tx == null: tx = p.x; ty = p.y; tz = p.z + 1
+	var D: Variant = o.get("dir")   # batch 44: the barrel's direction: the shot leaves exactly along it
+	if p.shell:
+		var dx: float = tx - p.x; var dz: float = tz - p.z; var dh := KsU.hyp(dx, dz)
+		var T := maxf(o.get("tmin", 0.35), dh / p.speed) * float(o.get("arc", 1.0))
+		p.grav = G_SHELL
+		p.vx = dx / T; p.vz = dz / T; p.vy = (ty - p.y + 0.5 * G_SHELL * T * T) / T
+		if D is Vector3:
+			var hl := KsU.hyp(D.x, D.z)
+			if hl > 1e-3:
+				var d: float = dx * D.x / hl + dz * D.z / hl; var q: float = p.y + d * D.y / hl - ty
+				if d > 0.05 and q > 0:
+					T = sqrt(2 * q / G_SHELL); var hs := d / T
+					p.vx = D.x / hl * hs; p.vz = D.z / hl * hs; p.vy = D.y / hl * hs; tx = p.x + D.x / hl * d; tz = p.z + D.z / hl * d
+		p.life = T + 0.5; p.tx = tx; p.ty = ty; p.tz = tz; p.T = T
+	elif p.top_attack:
+		if D is Vector3: p.vx = D.x * p.speed * 0.9; p.vy = D.y * p.speed * 0.9; p.vz = D.z * p.speed * 0.9
+		else: p.vx = (randf() - 0.5) * 3; p.vz = (randf() - 0.5) * 3; p.vy = p.speed * 0.9
+		p.tx = tx; p.ty = ty; p.tz = tz; p.life = 6
+	elif o.get("grav"):
+		# batch 43: thrown things fly a gravity arc solved to come down on the aim point
+		var g: float = o.grav; p.grav = g
+		var dx: float = tx - p.x; var dz: float = tz - p.z; var dy: float = ty - p.y; var d := KsU.hyp(dx, dz); if d == 0: d = 1e-3
+		var v := p.speed; var v2 := v * v; var disc := v2 * v2 - g * (g * d * d + 2 * dy * v2)
+		var cth: float; var sth: float
+		if disc >= 0: var th := atan2(v2 - sqrt(disc), g * d); cth = cos(th); sth = sin(th)
+		else: var l := KsU.hyp(d, dy); cth = d / l; sth = dy / l
+		p.vx = dx / d * v * cth; p.vz = dz / d * v * cth; p.vy = v * sth
+		_spread(p, o)
+		p.hs = maxf(KsU.hyp(p.vx, p.vz), 1e-3); p.land = o.get("land"); p.life = o.get("life", 6.0)
+	else:
+		var dx: float = tx - p.x; var dy: float = ty - p.y; var dz: float = tz - p.z; var l := KsU.hyp3(dx, dy, dz); if l == 0: l = 1
+		if D is Vector3: p.vx = D.x * p.speed; p.vy = D.y * p.speed; p.vz = D.z * p.speed
+		else: p.vx = dx / l * p.speed; p.vy = dy / l * p.speed; p.vz = dz / l * p.speed
+		_spread(p, o)
+		p.life = o.get("life", minf(3.0, float(o.get("range", 30.0)) / p.speed + 0.15))
+	projs.append(p)
+	return p
+
+func _spread(p: Proj, o: Dictionary) -> void:
+	if o.get("spread"):
+		var s: float = o.spread
+		p.vx += (randf() - 0.5) * s * p.speed; p.vy += (randf() - 0.5) * s * p.speed * 0.4; p.vz += (randf() - 0.5) * s * p.speed
+	if o.get("inherit"): p.vx += o.inherit[0]; p.vz += o.inherit[1]
+
+## lead a moving foe: the aim point after the time of flight
+func lead(e: Variant, ox: float, oy: float, oz: float, speed: float) -> Vector3:
+	var d := KsU.hyp(e.x - ox, e.z - oz); var t := d / speed
+	if KsU.g(e, &"blocker", false) or KsU.f(e, &"stun_t") > 0: t = 0
+	var sp := float(KsU.dk(e, "speed", 0.0)) * KsU.f(e, &"spd_mul", 1.0) * KsU.f(e, &"slow_mul", 1.0) * (2.6 if KsU.f(e, &"burst_t") > 0 else 1.0)
+	var out := Vector3(e.x, e.y, e.z)
+	var path: Variant = KsU.g(e, &"path")
+	if path is Object and path.has_method(&"at"):
+		var o := {}; path.at(KsU.f(e, &"s") + sp * t * 0.95, KsU.f(e, &"lane"), o)
+		out = Vector3(o.get("x", e.x), o.get("y", e.y), o.get("z", e.z))
+	elif t > 0:
+		var yw := KsU.f(e, &"yaw"); out.x += sin(yw) * sp * t * 0.95; out.z += cos(yw) * sp * t * 0.95
+	var y0: float = e.y if KsU.g(e, &"kite", false) else out.y
+	out.y = y0 + KsU.center(e)
+	if KsU.g(e, &"big", false):
+		var P := aim_at(e); out.x += P.x - e.x; out.z += P.z - e.z; out.y = y0 + (P.y - e.y)
+	return out
+
+func update(dt: float) -> void:
+	sim_t += dt
+	if _timers.size():
+		var due: Array = []; var keep: Array = []
+		for tm in _timers:
+			tm[0] -= dt
+			if tm[0] <= 0: due.append(tm[1])
+			else: keep.append(tm)
+		_timers = keep
+		for fn in due: if fn.is_valid(): fn.call()
+	track_bigs()
+	var n := 0
+	for i in projs.size():
+		var p := projs[i]
+		if p.alive: step(p, dt)
+		if p.alive: projs[n] = p; n += 1
+		else: pool.append(p)
+	projs.resize(n)
+	update_zones(dt)
+	update_hooks(dt)
+	render()
+
+func step(p: Proj, dt: float) -> void:
+	if p.stuck_t > 0:
+		p.stuck_t -= dt
+		if p.stuck_t <= 0: p.alive = false
+		return
+	p.life -= dt; p.ttl += dt
+	if p.life <= 0:
+		if p.shell: detonate(p, p.x, maxf(p.y, KsU.ground_y(p.x, p.z)), p.z)
+		elif p.end_blast: end_blast(p)
+		p.alive = false; return
+	if p.homing > 0 and not p.shell:
+		var t: Variant = p.target
+		if not KsU.alive(t): t = find(p.x, p.z, 10, "close", {"detect": true, "exclude": p.hit}); p.target = t
+		if t != null and (not p.top_attack or p.dive):
+			var h := Vector3(t.x, t.y + KsU.center(t), t.z)
+			if KsU.g(t, &"big", false):
+				if p.ao_e != t: p.ao_e = t; p.ao = Vector3(0.08 + randf() * 0.84, (randf() - 0.5) * 1.1, 0.28 + randf() * 0.56)
+				h = hull_pt(t, p.ao.x, p.ao.y, p.ao.z)
+			var k := minf(1.0, p.homing * dt)
+			if p.grav > 0:
+				var ddx := h.x - p.x; var ddz := h.z - p.z; var dd := maxf(1e-3, KsU.hyp(ddx, ddz)); var T := maxf(0.06, dd / p.hs)
+				p.vx = lerpf(p.vx, ddx / dd * p.hs, k); p.vz = lerpf(p.vz, ddz / dd * p.hs, k); p.vy = lerpf(p.vy, (h.y - p.y) / T + 0.5 * p.grav * T, k)
+			else:
+				var d := Vector3(h.x - p.x, h.y - p.y, h.z - p.z).normalized() * p.speed
+				var v := Vector3(lerpf(p.vx, d.x, k), lerpf(p.vy, d.y, k), lerpf(p.vz, d.z, k)).normalized() * p.speed
+				p.vx = v.x; p.vy = v.y; p.vz = v.z
+	if p.top_attack and not p.dive:
+		p.vy -= 4 * dt
+		if p.ttl > 0.55: p.dive = 1; p.homing = maxf(p.homing, 6); p.speed *= 1.4
+	var ox := p.x; var oy := p.y; var oz := p.z
+	if p.grav > 0: p.y += p.vy * dt - 0.5 * p.grav * dt * dt; p.vy -= p.grav * dt
+	else: p.y += p.vy * dt
+	p.x += p.vx * dt; p.z += p.vz * dt
+	if p.wob:
+		var w := cos(p.ttl * 17 + p.wob) * 2.2 * maxf(0, 1 - p.ttl / (p.T if p.T > 0 else 1.0)) * dt; var l := maxf(1e-6, KsU.hyp(p.vx, p.vz))
+		p.x += -p.vz / l * w; p.z += p.vx / l * w; p.y += sin(p.ttl * 13 + p.wob) * 0.8 * dt
+	p.spin_a += p.spin_v * dt
+	if p.hug: p.y = KsU.ground_y(p.x, p.z) + p.hug
+	if p.tracer: KsU.fx(&"rib", [ox, oy, oz, p.x, p.y, p.z, p.tracer])
+	if p.shell:
+		# batch 41: a shell bursts wherever it meets the ground (after its first 0.12 s), where its path crossed the surface
+		var gy := KsU.ground_y(p.x, p.z)
+		if p.y <= gy + 0.05 and (p.vy < 0 or p.ttl > 0.12):
+			var d0 := oy - KsU.ground_y(ox, oz); var d1 := p.y - gy
+			var f := clampf(d0 / maxf(1e-6, d0 - d1), 0, 1) if d0 > 0 else 1.0
+			var hx := lerpf(ox, p.x, f); var hz := lerpf(oz, p.z, f)
+			detonate(p, hx, KsU.ground_y(hx, hz), hz); p.alive = false
+		return
+	# batch 43: a fast shot also looks at the middle of its step (a ridge between two steps)
+	if p.ttl > 0.05 and (p.x - ox) ** 2 + (p.y - oy) ** 2 + (p.z - oz) ** 2 > 2.25:
+		var mx0 := (ox + p.x) * 0.5; var my0 := (oy + p.y) * 0.5; var mz0 := (oz + p.z) * 0.5
+		if my0 < KsU.ground_y(mx0, mz0) - 0.1 and p.y >= KsU.ground_y(p.x, p.z) - 0.1: p.x = mx0; p.y = my0; p.z = mz0
+	# batch 47: the step stops where its path meets the ground, the foes on the way are tested, then the field
+	var in_earth := false
+	if p.ttl > 0.05 or p.y < oy:
+		var g1 := KsU.ground_y(p.x, p.z)
+		if p.y < g1 - 0.1 and (p.ttl > 0.05 or oy > KsU.ground_y(ox, oz) + 0.5):
+			if p.pierce >= 50: p.y = g1 + 0.6; p.vy = maxf(0, p.vy)   # batch 37: a through-everything round skims on
+			else:
+				in_earth = true
+				var d0 := oy - KsU.ground_y(ox, oz); var d1 := p.y - g1
+				var f := clampf(d0 / maxf(1e-6, d0 - d1), 0, 1) if d0 > 0 else 1.0
+				p.x = lerpf(ox, p.x, f); p.y = lerpf(oy, p.y, f); p.z = lerpf(oz, p.z, f)
+	# swept collision with foes (segment o..p)
+	var sx := p.x - ox; var sz := p.z - oz; var sy := p.y - oy; var seg_l := KsU.hyp(sx, sz)
+	for e in near((ox + p.x) / 2, (oz + p.z) / 2, seg_l / 2 + 1.2):
+		if not p.alive: break
+		if p.hit.has(e) or KsU.g(e, &"untargetable", false) or KsU.g(e, &"big", false): continue
+		var ex: float = e.x - ox; var ez: float = e.z - oz
+		var t := clampf((ex * sx + ez * sz) / (seg_l * seg_l), 0, 1) if seg_l > 1e-6 else 0.0
+		var cx := ox + sx * t; var cz := oz + sz * t; var cy := oy + sy * t
+		var r := KsU.rad(e) * 0.62 + p.radius
+		var dx: float = e.x - cx; var dz: float = e.z - cz
+		if dx * dx + dz * dz > r * r: continue
+		if cy < e.y - 0.2 or cy > e.y + float(KsU.dk(e, "center", 0.6)) * 2 + 0.6: continue
+		if KsU.g(e, &"smoke", false) and KsU.f(e, &"reveal_t") <= 0 and not p.st.get("detect", false) and not p.manual: continue
+		hit_enemy(p, e, cx, cy, cz)
+	if p.alive and bigs.size():
+		for e in bigs:
+			if not KsU.alive(e) or KsU.g(e, &"untargetable", false) or p.hit.has(e): continue
+			if KsU.g(e, &"smoke", false) and KsU.f(e, &"reveal_t") <= 0 and not p.st.get("detect", false) and not p.manual: continue
+			var q := hull_hit(e, ox, oz, p.x, p.z, p.radius)
+			if q.is_empty(): continue
+			var cy: float = oy + sy * q[2]; var H := hull(e)
+			if cy < e.y - 0.3 or cy > e.y + H.y1 + 0.5: continue
+			hit_enemy(p, e, q[0], cy, q[1])
+			if not p.alive: break
+	if in_earth and p.alive: in_ground(p, ox, oy, oz)
+
+## batch 47: a shot that met no foe meets the field (knives / arrows stick, stones skip once, the rest burst or mark it)
+func in_ground(p: Proj, ox: float, oy: float, oz: float) -> void:
+	if p.grav > 0 and not p.shell and not p.hug:
+		var d0 := oy - KsU.ground_y(ox, oz); var d1 := p.y - KsU.ground_y(p.x, p.z)
+		var f := clampf(d0 / maxf(1e-6, d0 - d1), 0, 1) if d0 > 0 else 1.0
+		var hx := lerpf(ox, p.x, f); var hz := lerpf(oz, p.z, f); var hy := KsU.ground_y(hx, hz)
+		if p.splash: splash(p, hx, hy, hz, null)
+		if p.land == "skip" and p.bounce < 1 and p.vy < -3:
+			p.bounce += 1; p.x = hx; p.z = hz; p.y = hy + 0.06; p.vy = -p.vy * 0.3; p.vx *= 0.55; p.vz *= 0.55; p.dmg *= 0.5; p.life = minf(p.life, 1.5)
+			return
+		if p.land == "stick":
+			var sp := maxf(1e-3, KsU.hyp3(p.vx, p.vy, p.vz)); var sink := 0.16 * p.scl
+			p.x = hx + p.vx / sp * sink; p.y = hy + p.vy / sp * sink; p.z = hz + p.vz / sp * sink; p.stuck_t = 1.8; p.spin_v = 0; p.tracer = null; p.trail = null
+			return
+		if not p.splash: KsU.call_sys("Ground", &"shot", [p, hx, hz])
+		p.alive = false; return
+	if p.splash: splash(p, p.x, p.y, p.z, null)
+	else: KsU.call_sys("Ground", &"shot", [p, p.x, p.z])
+	p.alive = false
+
+func crit_roll(crit: Variant) -> float:
+	return float(crit[1]) if crit is Array and randf() < float(crit[0]) else 0.0
+
+## batch 38: headshots (his own aimed shots, x2). The head sphere comes from the Enemies side (head_pos(e) -> Vector4 x,y,z,r)
+func head_hit(e: Variant, p: Proj) -> bool:
+	var en := enemies()
+	if en == null or not en.has_method(&"head_pos"): return false
+	var H: Variant = en.head_pos(e)
+	if not (H is Vector4): return false
+	var vl := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var u := Vector3(p.vx, p.vy, p.vz) / vl
+	var d := Vector3(H.x - p.x, H.y - p.y, H.z - p.z); var t := d.dot(u)
+	if t < -(vl * 0.07 + H.w + 1.5) or t > H.w + 0.6: return false
+	var r: Variant = H.w * 1.1 + p.radius * 0.5
+	return (d - u * t).length_squared() <= r * r
+
+func hit_enemy(p: Proj, e: Variant, hx: float, hy: float, hz: float) -> float:
+	p.hit[e] = true
+	var st := p.st
+	var crit := crit_roll(p.crit)
+	if p.manual and p.weak: crit = maxf(crit if crit > 0 else 1.0, float(KsU.call_sys("Meta", &"weak_mul") if KsU.node("Meta") else 2.0))
+	var pos := KsU.node("Possess")
+	if p.src and KsU.f(p.src, &"over_t") > 0 and pos and pos.active == p.src and pos.od_kind == "volley": crit = maxf(crit if crit > 0 else 1.0, 2.0)
+	var dir := Vector3(p.vx, 0, p.vz).normalized()
+	var dmg := p.dmg
+	if p.fx.get("burnBonus") and KsU.f(e, &"burn_t") > 0: dmg *= 1 + float(p.fx.burnBonus)
+	var head: Variant = not KsU.g(e, &"boss", false) and not p.is_child and not p.shell and p.kind != "bomb" and p.kind != "krocket" and p.manual and head_hit(e, p)
+	if head: dmg *= HEADSHOT_K; KsU.fx(&"hit_spark", [hx, hy, hz, [4.2, 2.4, 0.8], 12]); KsU.sfx("weakHit", {"possessed": true}); Bus.emit("headshot", e)
+	var dealt := damage(e, dmg, p.dtype, p.src, {"dir": dir, "crit": crit, "shred": st.get("shred", p.fx.get("shredHit", 0)), "at": Vector3(hx, hy, hz) if KsU.g(e, &"big", false) else null})
+	apply_effects(e, p.src, st, p.fx, p.dtype)
+	if p.kind in ["orb", "talisman", "void", "blood"] or p.kind.begins_with("shard"): KsU.fx(&"hit_spark", [hx, hy, hz, [1.8, 1.4, 3.0], 4])
+	# batch 10: star shards lodge and detonate a moment later (one burst per foe per volley, carrying every shard in it)
+	if p.fx.get("lodge"):
+		var L: Dictionary = p.fx.lodge; var src := p.src
+		KsU.s(e, &"lodge_acc", KsU.f(e, &"lodge_acc") + p.dmg * float(L.frac))
+		if not (KsU.f(e, &"lodge_t") > sim_t):
+			KsU.s(e, &"lodge_t", sim_t + float(L.delay))
+			after(float(L.delay), func():
+				var v := KsU.f(e, &"lodge_acc"); KsU.s(e, &"lodge_acc", 0.0); KsU.s(e, &"lodge_t", 0.0)
+				if v > 0: splash({"splash": float(L.r), "dmg": v, "dtype": "magic", "src": src}, e.x, e.y + float(KsU.dk(e, "center", 0.5)), e.z, null))
+	if p.splash: splash(p, hx, hy, hz, e)
+	if p.fx.get("ricochet") and not p.is_child:
+		var n2 := nearest_n(e.x, e.z, 8, 1, p.hit, true)
+		if n2.size(): fire({"kind": p.kind, "x": hx, "y": hy, "z": hz, "target": n2[0], "speed": p.speed, "dmg": p.dmg * 0.8, "dtype": p.dtype, "src": p.src, "st": p.st, "is_child": true, "range": 10.0})
+	if p.fx.get("chainOnHit"):
+		var c: Dictionary = p.fx.chainOnHit
+		chain(p.src, e, int(c.n), p.dmg * float(c.frac), float(c.r), 0.9, "magic", {}, {}, true)
+	if p.fx.get("fragment"):
+		var fr: Dictionary = p.fx.fragment
+		for t in near(hx, hz, float(fr.r)): if t != e: damage(t, p.dmg * float(fr.frac), "pierce", p.src)
+	if p.fx.get("pin") and not p.pinned and (KsU.size(e) in ["L", "XL", "XXL", "BOSS"]):
+		p.pinned = true
+		if not KsU.g(e, &"boss", false): KsU.s(e, &"stun_t", maxf(KsU.f(e, &"stun_t"), float(p.fx.pin)))
+	if st.get("knock") or p.fx.get("knockOnHit"): knock(e, float(st.get("knock", 0)) * (1.5 if p.manual else 1.0))
+	if p.pierce >= 50 and p.homing <= 0:
+		p.vy = 0; var l := maxf(1e-6, KsU.hyp(p.vx, p.vz)); p.vx = p.vx / l * p.speed; p.vz = p.vz / l * p.speed
+	p.pierce -= 1
+	if p.pierce <= 0:
+		if p.end_blast: end_blast(p)
+		p.alive = false
+	return dealt
+
+func knock(e: Variant, m: float) -> void:
+	if KsU.g(e, &"boss", false) or m <= 0: return
+	var sz := KsU.size(e)
+	var k := m * (1.4 if sz == "XS" else 1.2 if sz == "S" else 0.8 if sz == "M" else 0.45 if sz == "L" else 0.2) / (1 + KsU.f(e, &"kb_heat") * 0.6)
+	KsU.s(e, &"kb_heat", KsU.f(e, &"kb_heat") + 1)
+	KsU.s(e, &"kb_v", maxf(KsU.f(e, &"kb_v"), k * 6))
+
+func _dmg_mul(src: Variant) -> float:
+	return float(src.dmg_mul()) if src is Object and src.has_method(&"dmg_mul") else 1.0
+
+## shared effects from stats / vows (statuses live on the foe; the Enemies runtime ticks them as V6.2 did)
+func apply_effects(e: Variant, src: Variant, st: Dictionary, fx: Dictionary, _dtype: String = "") -> void:
+	if not KsU.alive(e): return
+	if st.get("burn"): burn(e, st.burn[0], st.burn[1], src)
+	if fx.get("burn"): burn(e, fx.burn[0], fx.burn[1], src)
+	if st.get("slow"): slow(e, st.slow[0], st.slow[1])
+	if st.get("bleed"): afflict(e, "bleed", st.bleed, src)
+	if st.get("rot"): afflict(e, "rot", st.rot, src)
+	if st.get("mark") is Array: mark(e, st.mark[0], st.mark[1])
+	if st.get("stun") is Array and randf() < float(st.stun[0]): stun(e, st.stun[1])
+	if st.get("zap"): zap_from(e, st.zap, src)
+	if fx.get("poison"):
+		var dsc := KsU.f(src, &"dmg_scale", 1.0) if src is Object else 1.0
+		KsU.s(e, &"poison_dps", minf(KsU.f(e, &"poison_dps") + float(fx.poison[0]), float(fx.poison[0]) * 8 * dsc)); KsU.s(e, &"poison_t", float(fx.poison[1])); KsU.s(e, &"poison_src", src)
+	if st.get("seal") and not KsU.g(e, &"boss", false):
+		var sz := KsU.size(e); stun(e, float(st.seal) * (0.3 if sz == "XXL" else 0.5 if sz == "XL" else 1.0))
+	if fx.get("exorcise") and KsU.dk(e, "traits", null): KsU.s(e, &"smoke", false); KsU.s(e, &"reveal_t", 99.0)
+	if fx.get("charm") and randf() < float(fx.charm[0]) and not KsU.g(e, &"boss", false) and KsU.size(e) != "XXL":
+		KsU.s(e, &"charm_t", float(fx.charm[1])); KsU.s(e, &"last_src", src)
+
+func burn(e: Variant, dps: float, dur: float, src: Variant) -> void:
+	var sc := KsU.f(src, &"dmg_scale", 1.0) if src is Object else 1.0
+	if dps * sc >= KsU.f(e, &"burn_dps") or KsU.f(e, &"burn_t") <= 0: KsU.s(e, &"burn_dps", dps * sc); KsU.s(e, &"burn_src", src)
+	KsU.s(e, &"burn_t", maxf(KsU.f(e, &"burn_t"), dur))
+
+func slow(e: Variant, mul: float, dur: float) -> void:
+	if KsU.g(e, &"boss", false): mul = lerpf(1, mul, 0.5)
+	var sm := KsU.f(e, &"slow_mul", 1.0)
+	if mul <= sm or KsU.f(e, &"slow_t") <= 0: KsU.s(e, &"slow_mul", minf(sm, mul))
+	KsU.s(e, &"slow_t", maxf(KsU.f(e, &"slow_t"), dur))
+
+func mark(e: Variant, amt: float, dur: float) -> void:
+	KsU.s(e, &"mark_amt", maxf(KsU.f(e, &"mark_amt"), amt)); KsU.s(e, &"mark_t", maxf(KsU.f(e, &"mark_t"), dur))
+
+func stun(e: Variant, dur: float) -> void:
+	if KsU.g(e, &"boss", false): return
+	KsU.s(e, &"stun_t", maxf(KsU.f(e, &"stun_t"), dur * (0.35 if KsU.size(e) == "XXL" else 1.0)))
+
+## batch 18: lightning leaps from a struck foe to up to z[0] others within z[2] m for z[1] damage each
+func zap_from(e: Variant, zz: Array, src: Variant) -> void:
+	if sim_t - _z_t > 0.1: _z_t = sim_t; _z_n = 0
+	_z_n += 1
+	if _z_n > 4: return
+	var ey: float = e.y + float(KsU.dk(e, "center", 0.6))
+	for o in nearest_n(e.x, e.z, zz[2], int(zz[0]), {e: true}, true):
+		if not KsU.alive(o): continue
+		KsU.fx(&"bolt", [e.x, ey, e.z, o.x, o.y + float(KsU.dk(o, "center", 0.6)), o.z, 0.12, [1.6, 2.6, 4.2]])
+		damage(o, zz[1], "magic", src)
+
+## batch 10: stacking wounds. a = [damage per second per stack, seconds, most stacks]
+func afflict(e: Variant, kind: String, a: Variant, src: Variant) -> void:
+	if not KsU.alive(e) or not (a is Array): return
+	var per := float(a[0]) * _dmg_mul(src)
+	if kind == "bleed":
+		KsU.s(e, &"bleed_n", mini(int(a[2]) if a.size() > 2 else 6, int(KsU.f(e, &"bleed_n")) + 1)); KsU.s(e, &"bleed_per", maxf(KsU.f(e, &"bleed_per"), per)); KsU.s(e, &"bleed_t", maxf(KsU.f(e, &"bleed_t"), a[1]))
+		KsU.s(e, &"bleed_src", src)
+		if src is Object and KsU.g(src, &"fx", {}).get("hemorrhage"): KsU.s(e, &"bleed_hemo", src.fx.hemorrhage)
+	elif kind == "burn": burn(e, a[0], a[1], src)
+	else:
+		KsU.s(e, &"rot_n", mini(int(a[2]) if a.size() > 2 else 5, int(KsU.f(e, &"rot_n")) + 1)); KsU.s(e, &"rot_per", maxf(KsU.f(e, &"rot_per"), per)); KsU.s(e, &"rot_t", maxf(KsU.f(e, &"rot_t"), a[1])); KsU.s(e, &"rot_src", src)
+
+## Vow of Doom: d.dur s later the foe takes a share of everything dealt to it meanwhile, again (the Enemies runtime pays it out)
+func doom(e: Variant, d: Dictionary, src: Variant) -> void:
+	if not KsU.alive(e) or KsU.f(e, &"doom_t") > 0: return
+	KsU.s(e, &"doom_t", float(d.dur)); KsU.s(e, &"doom_acc", 0.0); KsU.s(e, &"doom_frac", float(d.frac)); KsU.s(e, &"doom_src", src)
+
+## Blood Altar: a foe that dies bleeding bursts and bleeds everything around it (the Enemies side calls this on such a death)
+func bloom(e: Variant, t: Variant) -> void:
+	if t == null or not (t.st is Dictionary) or not t.st.get("bloom") or not t.form: return
+	var b: Dictionary = t.st.bloom; var r := float(b.r) + KsU.rad(e) * 0.4; var base: float = t.st.dmg * t.dmg_mul()
+	var dmg := minf(base * 6, base * float(b.k) + KsU.f(e, &"max_hp") * float(b.pct))
+	for o in near(e.x, e.z, r):
+		if o == e or not KsU.alive(o): continue
+		for k in int(b.spread): afflict(o, "bleed", t.st.get("bleed"), t)
+		damage(o, dmg, "magic", t)
+	if t.fx.get("bloomLance"):
+		var nx := nearest_n(e.x, e.z, 10, 1, {e: true}, true)
+		if nx.size(): fire({"kind": "blood", "x": e.x, "y": e.y + 1.0, "z": e.z, "target": nx[0], "speed": 26.0, "homing": 10.0, "dmg": base * 2, "dtype": "magic", "src": t, "st": {"bleed": t.st.get("bleed")}, "trail": "blood", "range": 14.0})
+	KsU.sfx("bloom", {"x": e.x, "z": e.z})
+
+## p: a Proj or a dictionary with splash, dmg, dtype, src, st, fx, splash_frac, ground, kind
+func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
+	var r := float(KsU.g(p, &"splash", 0.0)); var dmg := float(KsU.g(p, &"dmg", 0.0)) * float(KsU.g(p, &"splash_frac", 1.0))
+	var st: Dictionary = KsU.g(p, &"st", {}); var fxd: Dictionary = KsU.g(p, &"fx", {}); var src: Variant = KsU.g(p, &"src")
+	var dtype: String = KsU.g(p, &"dtype", "blast"); var gnd: bool = KsU.g(p, &"ground", false)
+	for e in near(x, z, r):
+		if e == direct or (gnd and KsU.g(e, &"kite", false)): continue
+		var f := 1 - 0.5 * (KsU.hyp(e.x - x, e.z - z) / (r + 0.01))
+		damage(e, dmg * f, dtype, src, {"shred": st.get("shred", 0)})
+		if st.size(): apply_effects(e, src, st, fxd, dtype)
+		if st.get("knock"): knock(e, float(st.knock) * f)
+	var kind := "fire" if dtype == "fire" else "void" if KsU.g(p, &"kind", "") == "void" else "magic" if dtype == "magic" else "blast"
+	KsU.fx(&"explosion", [x, y, z, r, kind]); KsU.call_sys("Ground", &"blast", [x, y, z, r, kind, src])
+	KsU.sfx("boomBig" if r > 3 else "boom", {"x": x, "z": z, "size": r})
+	Bus.emit("blast", Vector3(x, y, z), r, kind)
+
+func detonate(p: Proj, x: float, y: float, z: float) -> void:
+	splash(p, x, y, z, null)
+	if p.on_burst.is_valid(): var fb := p.on_burst; p.on_burst = Callable(); fb.call(x, y, z)
+	var fx := p.fx
+	if p.cluster is Array and p.cluster[0] > 0 and not p.is_child:
+		var n := int(p.cluster[0]); var frac: float = p.cluster[1]; var rr: float = p.cluster[2]
+		for i in n:
+			var a := (float(i) / n) * TAU + randf() * 0.5; var d := rr * (0.4 + randf() * 0.6)
+			var gx := x + cos(a) * d; var gz := z + sin(a) * d
+			fire({"kind": "shell", "x": x, "y": y + 0.4, "z": z, "tx": gx, "ty": KsU.ground_y(gx, gz), "tz": gz, "speed": 9.0, "arc": 1.2, "shell": true, "dmg": p.dmg * frac, "dtype": p.dtype, "src": p.src, "splash": maxf(1.2, p.splash * 0.55), "st": p.st, "ground": true, "is_child": true})
+	if fx.get("rocketBoom"): KsU.shake(0.75, x, z); KsU.sfx("boomBig", {"x": x, "z": z})
+	if fx.get("fireField"): zone({"x": x, "z": z, "r": fx.fireField.r, "dur": fx.fireField.dur, "dps": fx.fireField.dps, "dtype": "fire", "src": p.src, "kind": "fire"})
+	if fx.get("smokeField"): zone({"x": x, "z": z, "r": fx.smokeField.r, "dur": fx.smokeField.dur, "dps": fx.smokeField.dps, "slow": fx.smokeField.get("slow", 0), "dtype": "true", "src": p.src, "kind": "smoke"})
+	if fx.get("quake"):
+		for e in near(x, z, fx.quake.r): stun(e, fx.quake.stun)
+		KsU.shake(0.5, x, z)
+
+func end_blast(p: Proj) -> void:
+	var b: Dictionary = p.end_blast
+	splash({"splash": b.r, "dmg": p.dmg * float(b.frac), "dtype": "blast", "src": p.src}, p.x, p.y, p.z, null)
+	p.end_blast = null
+
+# ---------- instant attacks ----------
+## chain lightning: first target e0, hop n times within r
+func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: float, dtype: String, st: Dictionary, fx: Dictionary, no_first_fx := false) -> int:
+	var hit := {}
+	var cur: Variant = e0
+	var from_tower: Variant = src is Object and "muzzle_x" in src
+	var px: float = src.muzzle_x if from_tower else e0.x; var py: float = src.muzzle_y if from_tower else e0.y + 3; var pz: float = src.muzzle_z if from_tower else e0.z
+	var d := dmg
+	for k in n:
+		if cur == null: break
+		hit[cur] = true
+		var cy: float = cur.y + float(KsU.dk(cur, "center", 0.6))
+		if not (no_first_fx and k == 0): KsU.fx(&"bolt", [px, py, pz, cur.x, cy, cur.z, 0.16 if k == 0 else 0.11, [1.6, 2.6, 4.2]])
+		damage(cur, d, dtype, src, {})
+		if st.size(): apply_effects(cur, src, st, fx, dtype)
+		if st.get("stunAll"): stun(cur, st.stunAll)
+		px = cur.x; py = cy; pz = cur.z
+		d *= falloff
+		var nx := nearest_n(cur.x, cur.z, r, 1, hit, true)
+		cur = nx[0] if nx.size() else null
+	return hit.size()
+
+## straight ray from (ax,ay,az) along (dx,dz), length L, width w: hits all foes along it (aim {y, d}: the slope; rail, rings, no_fx)
+func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L: float, w: float, dmg: float, dtype: String, st: Variant, fx: Variant, colr: Variant, aim: Dictionary = {}) -> Array:
+	var l := KsU.hyp(dx, dz); if l == 0: l = 1
+	dx /= l; dz /= l
+	var slope: float = (aim.y - ay) / aim.d if aim.get("d", 0) > 0.5 else -0.08
+	var k := 1.0
+	while k <= L:
+		if ay + slope * k < KsU.ground_y(ax + dx * k, az + dz * k): L = maxf(2, k); break
+		k += 1
+	var hits: Array = []
+	for e in near(ax + dx * L / 2, az + dz * L / 2, L / 2 + 1):
+		if KsU.g(e, &"untargetable", false) or KsU.g(e, &"big", false): continue
+		var ex: float = e.x - ax; var ez: float = e.z - az; var t := ex * dx + ez * dz
+		if t < 0 or t > L: continue
+		var qx := ex - dx * t; var qz := ez - dz * t
+		if qx * qx + qz * qz > (w + KsU.rad(e) * 0.5) ** 2: continue
+		hits.append([t, e])
+	for e in bigs:
+		if not KsU.alive(e) or KsU.g(e, &"untargetable", false): continue
+		var q := hull_hit(e, ax, az, ax + dx * L, az + dz * L, w)
+		if q.size(): hits.append([q[2] * L, e])
+	hits.sort_custom(func(a, b): return a[0] < b[0])
+	var out: Array = []
+	for h in hits:
+		var e: Variant = h[1]
+		if dmg > 0: damage(e, dmg, dtype, src, {"shred": st.get("shred", 0) if st is Dictionary else 0})
+		if st is Dictionary and st.size(): apply_effects(e, src, st, fx if fx is Dictionary else {}, dtype)
+		out.append(e)
+	if not aim.get("no_fx", false):
+		var c: Array = colr if colr is Array else [3.2, 2.8, 1.8]
+		KsU.fx(&"beam", [ax, ay, az, ax + dx * L, ay + slope * L, az + dz * L, 0.18 if not aim.get("rail") else 0.1 * float(aim.rail), c])
+	return out
+
+# ---------- ground zones ----------
+func zone(o: Dictionary) -> Dictionary:
+	var z := {"t": 0.0, "dur": 2.0, "dps": 0.0, "r": 2.0, "slow": 0.0, "kind": "fire", "tick": 0.0, "delay": 0.0, "dmg_once": 0.0, "hold": 0, "moving": 0.0, "air": false, "done": false}
+	z.merge(o, true)
+	z.y = KsU.ground_y(z.x, z.z)
+	zones.append(z)
+	Bus.emit("zone", z)
+	return z
+
+func update_zones(dt: float) -> void:
+	var keep: Array = []
+	for z in zones:
+		z.t += dt
+		if z.t < z.delay: keep.append(z); continue
+		if z.dmg_once and not z.done:
+			z.done = true
+			for e in near(z.x, z.z, z.r):
+				if KsU.g(e, &"kite", false) and not z.air: continue
+				damage(e, z.dmg_once, z.get("dtype", "fire"), z.get("src"))
+				if z.get("st") is Dictionary and z.st.size(): apply_effects(e, z.get("src"), z.st, z.get("fx", {}), z.get("dtype", "fire"))
+				if z.get("burn") is Array: burn(e, z.burn[0], z.burn[1], z.get("src"))
+			if z.kind == "pillar": KsU.shake(0.25, z.x, z.z); KsU.sfx("pillar", {"x": z.x, "z": z.z})
+		var life: float = z.t - z.delay
+		if life >= z.dur:
+			if z.get("burst") and not z.get("burst_done", false):
+				z.burst_done = true
+				for e in near(z.x, z.z, z.r * 1.3): damage(e, z.burst, "magic", z.get("src"))
+			continue
+		if z.moving and z.get("path") is Object:
+			z.s = maxf(0, float(z.get("s", 0)) - z.moving * dt); var oo := {}; z.path.at(z.s, 0, oo); z.x = oo.x; z.z = oo.z; z.y = oo.y
+		z.tick -= dt
+		var tick_now: bool = z.tick <= 0
+		if tick_now: z.tick = 0.25
+		if z.dps or z.slow or z.hold or z.get("decay"):
+			for e in near(z.x, z.z, z.r):
+				if KsU.g(e, &"kite", false) and not z.air: continue
+				if z.dps and tick_now: damage(e, z.dps * 0.25, z.get("dtype", "fire"), z.get("src"), {"dot": true})
+				if z.slow: slow(e, z.slow, 0.3)
+				if z.hold and not KsU.g(e, &"boss", false): KsU.s(e, &"stun_t", maxf(KsU.f(e, &"stun_t"), 0.1))
+		keep.append(z)
+	zones = keep
+
+# ---------- hooks (the chain reaper drags a foe back along its route) ----------
+func hook_enemy(src: Variant, e: Variant, drag: float, stun_dur: float, dmg: float) -> void:
+	if KsU.g(e, &"boss", false): return
+	for h in hooks: if h.e == e: return
+	hooks.append({"src": src, "e": e, "drag": drag, "t": 0.0, "dur": 0.45 if KsU.size(e) == "XXL" else 0.9, "start_s": KsU.f(e, &"s"), "drag_dmg": src.fx.get("dragDamage", 0) if src is Object else 0})
+	KsU.s(e, &"stun_t", maxf(KsU.f(e, &"stun_t"), stun_dur + 0.9))
+
+func update_hooks(dt: float) -> void:
+	var keep: Array = []
+	for h in hooks:
+		h.t += dt
+		var e: Variant = h.e
+		if not KsU.alive(e) or h.t > h.dur:
+			if KsU.alive(e) and h.drag_dmg: damage(e, h.drag_dmg * h.drag * KsU.f(h.src, &"dmg_scale", 1.0), "melee", h.src)
+			continue
+		var k := 0.35 if KsU.size(e) == "XXL" else 1.0
+		var u: float = h.t / h.dur; var ease := 1.0 - pow(1.0 - u, 3)
+		KsU.s(e, &"s", maxf(0, h.start_s - h.drag * k * ease))
+		var s: Variant = h.src
+		if s is Object and "muzzle_x" in s: KsU.fx(&"beam", [s.muzzle_x, s.muzzle_y, s.muzzle_z, e.x, e.y + KsU.center(e), e.z, 0.06, [0.9, 0.85, 0.8]])
+		keep.append(h)
+	hooks = keep
+
+# ---------- rendering: one MultiMesh per projectile model ----------
+func _mesh_for(k: String) -> Dictionary:
+	if not _mm.has(k): return {}
+	var M: Dictionary = _mm[k]
+	if M.mmi == null:
+		var ps := KsData.model("projectiles", k)
+		var src: Node = ps.instantiate() if ps else null
+		var mi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0] if src else null
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mi.mesh if mi else SphereMesh.new()
+		mm.instance_count = M.cap; mm.visible_instance_count = 0
+		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "proj_" + k
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.extra_cull_margin = 16384
+		_layer.add_child(mmi); M.mmi = mmi; M.n = 0
+		if src: src.free()
+	return M
+
+func render() -> void:
+	if not is_inside_tree(): return
+	for k in _mm: _mm[k].n = 0
+	for p in projs:
+		var mk := p.look if p.look != "" else p.kind
+		var M := _mesh_for(mk)
+		if M.is_empty() or M.n >= M.cap: continue
+		var d := Vector3(p.vx, p.vy, p.vz)
+		d = d.normalized() if d.length_squared() > 1e-10 else Vector3.BACK
+		var b: Basis
+		if p.tumble: b = Basis(p.tax, p.spin_a)
+		else:
+			var up := Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT
+			b = Basis.looking_at(-d, up)   # +Z along the flight
+			if p.spin_v: b = b * Basis(Vector3.BACK, p.spin_a)
+		(M.mmi as MultiMeshInstance3D).multimesh.set_instance_transform(M.n, Transform3D(b.scaled_local(Vector3.ONE * p.scl), Vector3(p.x, p.y, p.z)))
+		M.n += 1
+	for k in _mm:
+		var M: Dictionary = _mm[k]
+		if M.mmi: (M.mmi as MultiMeshInstance3D).multimesh.visible_instance_count = M.n
