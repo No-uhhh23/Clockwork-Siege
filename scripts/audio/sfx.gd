@@ -1,0 +1,631 @@
+extends Node
+## Autoload `Sfx`: V6.2's sound effects (section 03: Sfx dispatcher, Foley, Bake, Storm, WaveClock, Ambience, Rip, MiniRoar).
+## Every sound V6.2 synthesized is baked to files by tools/extract/bake_audio.js (its own synths, its KSFoley engine and its
+## hall reverb, rendered offline in the original page), listed in assets/sfx/sfx.json. This node only plays them, the way
+## V6.2's dispatcher did:
+##   play(name, o) only QUEUES. Once a frame, flush() merges exact duplicates, places each sound round the listener
+##   (falloff (ref/d)^1.55 to silence at 125 m, pan, far sounds lose their highs), plays by priority (story/UI, the body you
+##   control, big blasts, weapons, kills, voices, steps) under smooth per-class rates in REAL time, evens the level when
+##   the field is dense, and plays each from a pool of players. 2x/3x game speed can never choke it.
+## Callers use V6.2's names and options:  Sfx.play("cannon", {"x": t.x, "z": t.z, "possessed": t.possessed})
+##   Sfx.kill(x, z, size, boss)   Sfx.duck(sec, depth)   Sfx.set_listener(pos, right, ref)   Sfx.ambience(kind)
+##   Sfx.rip_feed(src, name, o) -> bool (true: the rapid-fire roar covers this shot)   Sfx.mini_drive(key, spin, firing, dt, heavy)
+## Bus events with a sound in V6.2 (BUS_SOUNDS below) are wired here, so ports that emit them get their sound for free.
+
+const AUD_REF := 9.0
+const AUD_REF_MAP := 26.0
+const AUD_FALL := 1.55
+const AUD_FAR := 125.0
+const AUD_AIR := 20.0
+const AUD_KEEP_MIN := 0.3
+const POOL := 64
+const SFX_UI := ["ui", "deny", "select", "confirm"]
+const SFX_BIG := ["boomBig", "cannonBig", "thunder", "towerBreak", "gateHit", "siegeHit", "towerHurt", "rocketLaunch", "plateBreak", "collapse", "godA", "godB", "godC"]
+const SFX_KEEP := ["waveCall", "chargeCall", "giantCall", "warlordCall", "standCall", "heartCall", "dreadCall", "siege50", "defeatSting", "heartSting",
+	"storyToll", "storySlam", "storyBlade", "bossRoar", "bossDie", "horn", "upgrade", "godMode", "ascend", "victory", "defeat", "unlock", "warCall",
+	"quake", "deny", "ui", "enhance", "rocketBoom", "slashBig", "seal", "sealBreak",
+	"levelUp", "castleUp", "enshrine", "relicPick", "gearGet", "waveStart", "waveClear", "vowOpen", "vow", "timeStop", "overdrive", "possessIn",
+	"kageWind", "kageSlam", "clockTick", "waveGo"]
+const SFX_SZW := {"XS": 0.8, "S": 0.9, "M": 1.0, "L": 1.3, "XL": 1.6, "XXL": 2.0, "BOSS": 2.5}
+const VOICE_FAM := {"hitsuji": "ram", "ushi": "ram", "inoshishi": "ram", "inu": "hound", "komainu": "hound", "uma": "horse", "kirin": "horse",
+	"tora": "roar", "tatsu": "roar", "tori": "caw", "hebi": "hiss", "saru": "chatter", "ne": "squeak", "kame": "grunt", "gyuki": "bellow",
+	"lantern": "moan", "usagi": "creak"}
+const WAVE_CALLS := ["hornWave", "hornConch", "hornWave2", "hornGreat"]
+const FOLEY_DUCK := {"cannonBig": [0.4, 0.7], "boomBig": [0.35, 0.7], "killX": [0.5, 0.65]}
+const STORM := {"tau": 1.5, "start": 4.0, "dim": 10.0}
+const WAVE_CLOCK_LEAD := 3.2
+## Bus event -> the sound V6.2 played for it (its Hud/Battle listeners). waveStart also plays the wave call (see _on_wave_start).
+const BUS_SOUNDS := {"waveClear": "waveClear", "prep": "prep", "plotOpen": "unlock", "bossIncoming": "giantCall", "dreadIncoming": "dreadCall",
+	"warlordIncoming": "warlordCall", "titanIncoming": "giantCall", "giantIncoming": "giantCall"}
+
+var settings := {"sfx": 0.9, "ambience": 0.6, "aud": "full"}   # V6.2 SAVE.settings + Perf.aud (sound tier)
+var quiet := false                  # set while many towers reinforce at once (one sound for them all)
+var duck_cur := 1.0                 # the music's SFX duck (Music reads it)
+var streak := 0
+var stats := {"played": 0, "skipped": 0, "merged": 0}
+var last_played := ""
+
+var _man := {}
+var _foley_lv := {}
+var _rate := {}
+var _cls := {}
+var _aud := {}
+var _sting_seq := {}
+var _q: Array = []
+var _tok := {}
+var _dens := 0.0
+var _recent := {}
+var _pool: Array = []
+var _duck_t := 0.0
+var _duck_depth := 1.0
+var _last_duck := -9.0
+var _storm := 0.0
+var _streak_t := -9.0
+var _listener = null                # {pos: Vector3, right: Vector3, ref: float}, set each frame by the camera / captain
+var _amb := {"cur": "", "timer": 1.0, "rare": 12.0}
+var _clock := {"on": false, "next": 0.0, "n": 0, "wind_at": -99.0}
+var _rip: Array = []
+var _rip_rates: Array = []
+var _rip_src := {}
+var _mini = null
+var _now := 0.0
+var _t_last := 0.0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	KsAu.setup_buses()
+	var f := FileAccess.get_file_as_string("res://assets/sfx/sfx.json")
+	_man = JSON.parse_string(f) if f != "" else {}
+	_foley_lv = _table("foley_lv")
+	_rate = _table("sfx_rate")
+	_cls = _table("sfx_cls")
+	_aud = _table("aud")
+	_sting_seq = _table("sting_seq")
+	_rip_rates = _man.get("rip:rates", {}).get("rates", [])
+	for i in POOL:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_pool.append(p)
+	_t_last = KsAu.now()
+	apply_volumes()
+	var bus := get_node_or_null("/root/Bus")
+	if bus:
+		for ev in BUS_SOUNDS:
+			var nm: String = BUS_SOUNDS[ev]
+			bus.on(ev, func(_a = null, _b = null, _c = null): play(nm))
+		bus.on("waveStart", _on_wave_start)
+		bus.on("scout", func(t = null, _e = null, _c = null): play("scout", _xz(t)))
+
+func _table(n: String) -> Variant:
+	var kd := get_node_or_null("/root/KsData")
+	var t: Variant = kd.table(n) if kd else JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % n))
+	return t if t != null else {}
+
+static func _xz(t: Variant) -> Dictionary:
+	if t is Object and "x" in t and "z" in t: return {"x": t.x, "z": t.z}
+	if t is Dictionary and t.has("x"): return {"x": t.x, "z": t.get("z", 0.0)}
+	return {}
+
+## V6.2 Battle's waveStart listener: the clock's spring lets go, the record's strike lands on the grid, and an ordinary wave
+## calls from the field (every tenth the great host of horns, every fifth two calls, else the great horn or the conch).
+## a = wave number, b = {surge, warlord, boss, dread, big} (the wave's data, optional).
+func _on_wave_start(w = 0, wd = null, _c = null) -> void:
+	var W: Dictionary = wd if wd is Dictionary else {}
+	if W.get("surge", false):
+		play("chargeCall")
+		var mu := get_node_or_null("/root/Music")
+		if mu: mu.surge()
+	play("waveGo", {"w": w})
+	play("waveStart", {"w": w})
+	if not W.get("surge", false) and not W.get("warlord", false) and not W.get("boss", false) and not W.get("dread", false):
+		var n := int(w)
+		var last: int = get_meta("wave_call_v", -1)
+		var v := 3 if n % 10 == 0 else 2 if (n % 5 == 0 or W.get("big", false)) else (1 if last == 0 else 0 if last == 1 else (0 if randf() < 0.6 else 1))
+		set_meta("wave_call_v", v)
+		play("waveCall", {"v": v})
+
+func apply_volumes() -> void:
+	KsAu.set_bus_lin("Sfx", settings.sfx)
+	KsAu.set_bus_lin("Amb", settings.ambience * 0.6)
+
+## Where the ears are: the captain on foot, the tower you are in, the middle of the map view (V6.2 Sfx.listener).
+## right = the camera's right vector (for panning); ref = full-volume radius (9 m on foot / in a tower, 26 m on the map).
+func set_listener(pos: Vector3, right: Vector3, ref: float = AUD_REF) -> void:
+	_listener = {"pos": pos, "right": right, "ref": ref, "t": KsAu.now()}
+
+func _ears() -> Dictionary:
+	if _listener != null and KsAu.now() - _listener.t < 0.5: return _listener
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
+	if cam: return {"pos": cam.global_position, "right": cam.global_basis.x, "ref": AUD_REF}
+	return {"pos": Vector3.ZERO, "right": Vector3.RIGHT, "ref": AUD_REF}
+
+func _keep(name: String) -> bool:
+	return name in SFX_KEEP or name in SFX_UI
+
+## V6.2 Sfx.space: level and pan of a sound at o.x / o.z round the listener ({pan 0, g 1, d 0} when it has no place).
+func space(o: Dictionary, name: String = "") -> Dictionary:
+	if not o.has("x") or not o.has("z"): return {"pan": 0.0, "g": 1.0, "d": 0.0}
+	var L := _ears()
+	var dx: float = o.x - L.pos.x
+	var dz: float = o.z - L.pos.z
+	var dd := sqrt(dx * dx + dz * dz)
+	var keep := _keep(name)
+	var ref: float = L.ref * (1.35 if float(o.get("size", 0)) > 4.0 else 1.0) if o.get("size") is float or o.get("size") is int else L.ref
+	var g := 1.0
+	if dd > ref:
+		g = maxf(AUD_KEEP_MIN, ref / dd) if keep else pow(ref / dd, AUD_FALL) * (1.0 - smoothstep(AUD_FAR * 0.55, AUD_FAR, dd))
+	var r: Vector3 = L.right
+	var rl := Vector2(r.x, r.z).length()
+	var pan := 0.0
+	if dd > 0.5 and rl > 0.0: pan = clampf((dx * r.x / rl + dz * r.z / rl) / dd * 0.85, -0.85, 0.85)
+	return {"pan": pan, "g": g, "d": dd}
+
+## Big moments push the music down for a beat so they land (never deeper than 0.75, at most one duck every 3 s).
+func duck(sec: float, depth: float = 0.55) -> void:
+	var t := KsAu.now()
+	if t - _last_duck < 3.0 and _duck_t < t: return
+	_last_duck = t
+	depth = maxf(depth, 0.75)
+	sec = minf(sec, 0.8)
+	if _duck_t < t: _duck_depth = 1.0
+	_duck_t = maxf(_duck_t, t + sec)
+	_duck_depth = minf(_duck_depth, depth)
+
+## voice limiting: at most `mx` of `key` inside a sliding window of `win` real seconds
+func _allow(key: String, mx: int, win: float) -> bool:
+	var a: Array = _recent.get(key, [])
+	while a.size() and _now - a[0] > win: a.pop_front()
+	if a.size() >= mx:
+		_recent[key] = a
+		return false
+	a.append(_now)
+	_recent[key] = a
+	return true
+
+# =====================================================================================================================
+# the dispatcher
+# =====================================================================================================================
+func play(name: String, o: Dictionary = {}) -> void:
+	if quiet: return
+	if _q.size() >= 600:
+		stats.skipped += 1
+		return
+	_q.append({"name": name, "o": o})
+	if name == "zap" or name == "spellStorm": _storm += 1.0
+
+## A foe dies (V6.2 Sfx.kill: kills queue like every other sound, class 'kill').
+func kill(x: float, z: float, size: String, boss: bool = false) -> void:
+	play("__kill", {"x": x, "z": z, "size": "BOSS" if boss else size})
+
+func _cls_of(name: String, o: Dictionary) -> String:
+	if _keep(name): return "keep"
+	if o.get("possessed", false) or name == "capHurt": return "own"
+	if name == "__kill": return "kill"
+	if name == "ramVoice": return "voice"
+	if name == "ramStep" or name == "spiderStep": return "step"
+	return "big" if name in SFX_BIG else "fight"
+
+func _flush(dt: float) -> void:
+	var kA: float = _aud.get(settings.aud, _aud.get("full", {})).get("rateK", 1.0)
+	for k in _rate:
+		var r: Array = _rate[k]
+		_tok[k] = minf(r[1] * kA, float(_tok.get(k, r[1])) + r[0] * kA * dt)
+	if _q.is_empty():
+		_dens *= maxf(0.0, 1.0 - dt * 2.0)
+		return
+	var q := _q
+	_q = []
+	var seen := {}
+	var items: Array = []
+	for it in q:
+		var o: Dictionary = it.o
+		var k := "%s|%s%s%s|%d|%d,%d" % [it.name, o.get("k", ""), o.get("size", ""), o.get("fam", ""), 1 if o.get("possessed", false) else 0,
+			roundi(float(o.get("x", 0)) / 25.0), roundi(float(o.get("z", 0)) / 25.0)]
+		if seen.has(k):
+			seen[k].n += 1
+			stats.merged += 1
+			continue
+		it.n = 1
+		it.cls = _cls_of(it.name, o)
+		it.sp = space(o, it.name)
+		if it.sp.g <= 0.03: continue
+		it.w = it.sp.g * float(SFX_SZW.get(o.get("size"), 1.0)) * (2.0 if it.name in SFX_BIG else 1.0)
+		seen[k] = it
+		items.append(it)
+	items.sort_custom(func(a, b): return _cls[a.cls] < _cls[b.cls] if _cls[a.cls] != _cls[b.cls] else a.w > b.w)
+	var go: Array = []
+	for it in items:
+		if it.cls == "keep":
+			go.append(it)
+		elif _tok[it.cls] >= 1.0 and _tok.all >= 1.0:
+			_tok[it.cls] -= 1.0
+			_tok.all -= 1.0
+			go.append(it)
+		else:
+			stats.skipped += 1
+	_dens += (go.size() / maxf(0.008, dt) - _dens) * minf(1.0, dt * 3.0)
+	var dk := 1.0 / sqrt(1.0 + maxf(0.0, _dens - 20.0) / 60.0)
+	for it in go:
+		_fire(it, dk if it.cls in ["fight", "kill", "step", "voice"] else 1.0)
+
+func _storm_k() -> float:
+	return 1.0 / sqrt(1.0 + maxf(0.0, _storm - STORM.start) / STORM.dim)
+
+func _fire(it: Dictionary, dk: float) -> void:
+	var name: String = it.name
+	var o: Dictionary = it.o
+	var mul := minf(1.8, sqrt(it.n)) * dk * (_storm_k() if name == "zap" or name == "spellStorm" else 1.0)
+	# a stinger cut from the playing track (V6.2 STING_SEQ): the old synth only where it is kept on top
+	if _sting_seq.has(name):
+		var mu := get_node_or_null("/root/Music")
+		if mu and mu.sting(name):
+			stats.played += 1
+			last_played = "sting:" + name
+			var keep: Variant = _sting_seq[name].get("keep")
+			if keep is String:
+				_fire({"name": keep, "o": o, "sp": it.sp, "n": it.n}, dk)
+				return
+			if keep != true: return
+	if name == "killConfirm":
+		_kill_ladder(o)
+		return
+	var fk := foley_key(name, o)
+	if fk != "" and _man.has(fk):
+		var L: Array = _foley_lv.get(fk, _foley_lv.get("_", [0.2, 0.06, 6, 0.1, 0.04]))
+		if not _allow("fo:" + fk, (2 if o.get("possessed", false) else 1) * int(L[2]), float(L[3])): return
+		var pitch := (1.0 + randf_range(-1, 1) * float(L[4])) * (0.9 if o.get("big", false) else 1.0)
+		var g := float(it.sp.g) * (1.15 if o.get("possessed", false) else 1.0) * float(o.get("gainK", 1.0)) * mul
+		if _start(fk, g, pitch, it.sp) and FOLEY_DUCK.has(fk) and it.sp.g > 0.45: duck(FOLEY_DUCK[fk][0], FOLEY_DUCK[fk][1])
+		return
+	var key := synth_key(name, o)
+	var e: Variant = _man.get(key)
+	if e == null:
+		return
+	var lim: Variant = e.get("lim")
+	if lim != null and not _allow(String(lim[0]), int(lim[2] if o.get("possessed", false) and lim[2] != null else lim[1]), float(lim[3])):
+		return
+	var sp: Dictionary = it.sp
+	if e.get("center", false): sp = {"pan": 0.0, "g": 1.0, "d": 0.0}
+	elif e.get("nofall", false): sp = {"pan": sp.pan, "g": maxf(sp.g, 0.5) if name.begins_with("kage") else 1.0, "d": 0.0}
+	var g2 := float(sp.g) * (float(e.get("pk", 1.2)) if o.get("possessed", false) else 1.0) * float(o.get("gainK", 1.0)) * mul
+	if _start(key, g2, 1.0 + randf_range(-1, 1) * 0.035 * (0.75 if o.get("heavy", false) and name == "pwLayer" else 1.0), sp):
+		var dkk: Variant = e.get("duck")
+		if dkk != null and (e.get("center", false) or e.get("nofall", false) or sp.g > 0.45): duck(dkk[0], dkk[1])
+
+## The kill ladder: a koto note climbing the playing track's scale while the kills keep coming (V6.2 killConfirm).
+func _kill_ladder(o: Dictionary) -> void:
+	if not _allow("kc", 2, 0.07): return
+	if _now - _streak_t > 1.8: streak = 0
+	_streak_t = _now
+	var k := mini(streak, 12)
+	streak += 1
+	var big: bool = not (o.get("size") in ["XS", "S"])
+	var mu := get_node_or_null("/root/Music")
+	if mu: mu.koto(KsAu.now(), mu.key_note(k), (0.03 if big else 0.022) * 0.8, &"Sfx")
+	if big: _start("kcTaiko", 1.0, 1.0, {"pan": 0.0, "g": 1.0, "d": 0.0})
+
+## V6.2 FOLEY_OF: the game's sound name -> the foley engine's key ("" = a synth sound).
+func foley_key(name: String, o: Dictionary) -> String:
+	var sz := _szk(o.get("size"))
+	match name:
+		"shot", "sniper", "musket", "rifle", "scatter", "cannon", "cannonBig", "mortar", "salvo", "rocketLaunch", "trebLaunch", "boom", "boomBig", \
+		"bow", "ballista", "stab", "slash", "bite", "plateBreak", "capBeat", "siegeShot", "siegeHit", "zap", "thunder", "railShot", "siege50", \
+		"spellSpirit", "spellFire", "spellStorm", "spellVoid", "standCall", "heartCall", "dreadCall", "volley", \
+		"slingRel", "slingshotRel", "chisteraRel", "spearThrow", "rlQuiver", "rlNock", "rlDraw", "rlRam", "rlPowder", "rlCock", "rlTurn", "rlPouch", \
+		"rlBand", "rlBall", "rlPot", "rlRocket", "rlBolt", "rlBoltIn", "rlSpear":
+			return name
+		"sniperRifle": return "sniperCap"
+		"volleyGun": return "volley"
+		"whoosh": return "whooshH" if o.get("heavy", false) else "whoosh"
+		"cutHit": return "cut" + ("W" if o.get("wood", false) else "P" if o.get("plate", false) else "") + sz
+		"cutKill", "__kill": return "kill" + sz
+		"projHit": return {"arrow": "hitArrow", "yari": "hitArrow", "stone": "hitStone", "pelota": "hitPelota", "knife": "hitKnife", "shuriken": "hitKnife", "bullet": "hitBullet"}.get(o.get("k"), "hitSlash")
+		"ramStep": return "step" + sz
+		"spiderStep": return "skitter"
+		"ramVoice":
+			var s = o.get("size")
+			return "v_" + VOICE_FAM.get(o.get("fam"), "deep" if s in ["XL", "XXL"] else "roar" if s == "L" else "ram")
+		"capHurt": return "capHurtH" if int(o.get("sev", 0)) >= 2 else "capHurtM" if int(o.get("sev", 0)) >= 1 else "capHurt"
+		"waveCall": return WAVE_CALLS[int(o.get("v", 0)) % WAVE_CALLS.size()]
+		"chargeCall": return "hornHorde"
+		"giantCall": return "hornBoss"
+		"warlordCall": return "hornWar"
+	return ""
+
+static func _szk(s: Variant) -> String:
+	if s == "XS" or s == "S": return "S"
+	if s == "M": return "M"
+	if s == "L": return "L"
+	return "X" if s != null and s != "" else "M"
+
+## The baked synth take for a sound whose options change the sound itself (the variants bake_audio.js rendered).
+func synth_key(name: String, o: Dictionary) -> String:
+	match name:
+		"splash":
+			var k := float(o.get("k", 1.0))
+			return "splash|" + ("k05" if k < 0.75 else "k1" if k < 1.5 else "k2")
+		"gemPick": return "gemPick|" + (o.gem if o.get("gem") in ["diamond", "emerald", "sapphire"] else "other")
+		"pwLayer":
+			var a: String = String(o.get("aura", ""))
+			var grp := {"embers": "embers", "ash": "embers", "lightning": "lightning", "wind": "wind", "water": "wind", "frost": "wind",
+				"ghost": "ghost", "paper": "ghost", "ink": "ghost", "lanterns": "ghost", "petals": "ghost", "void": "ghost", "blood": "blood", "poison": "blood",
+				"gold": "gold", "shards": "gold", "sparks": "gold", "smoke": "smoke", "dust": "smoke", "steam": "smoke"}
+			return "pwLayer|" + grp.get(a, "plain")
+		"storyToll": return "storyToll|" + ("bend" if o.get("bend", false) else "plain")
+		"clockTick": return "clockTick|k%d%s" % [clampi(roundi(float(o.get("k", 0)) * 4.0), 0, 4), "t" if o.get("tock", 0) else ""]
+		"clockWind": return "clockWind|plain"
+		"kageWind", "kageSlam": return "%s|s%d" % [name, clampi(roundi(float(o.get("size", 1))), 1, 3)]
+		"thunder": return "thunder|" + ("big" if float(o.get("size", 1)) > 1.0 else "plain")
+		"collapse": return "collapse|" + ("big" if o.get("big", false) else "plain")
+		"leap": return "leap|" + ("soft" if o.get("soft", false) else "plain")
+		"lock": return "lock|n%d" % clampi(int(o.get("n", 0)), 0, 6)
+		"upgrade": return "upgrade|l%d" % clampi(int(o.get("level", 2)), 2, 4)
+		"gearDrop": return "gearDrop|" + (o.rarity if o.get("rarity") in ["epic", "legend"] else "plain")
+		"gearGet": return "gearGet|" + ("legend" if o.get("rarity") == "legend" else "plain")
+	return name
+
+## Play one take of a baked key on the bus for its place. False = no such key.
+func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName = &"") -> bool:
+	var e: Variant = _man.get(key)
+	if e == null or int(e.get("n", 0)) == 0: return false
+	var i := randi() % int(e.n)
+	var s := KsAu.stream("res://assets/sfx/%s.%d.ogg" % [key.replace("|", "__"), i])
+	if s == null: return false
+	var p := _player()
+	p.stream = s
+	p.bus = bus if bus != &"" else KsAu.sfx_bus(sp.pan, sp.d)
+	p.volume_db = KsAu.db(float(e.g[i]) * g)
+	p.pitch_scale = pitch
+	p.play()
+	stats.played += 1
+	last_played = key
+	return true
+
+func _player() -> AudioStreamPlayer:
+	var best: AudioStreamPlayer = null
+	var best_left := INF
+	for p in _pool:
+		if not p.playing: return p
+		var left: float = p.stream.get_length() - p.get_playback_position()
+		if left < best_left:
+			best_left = left
+			best = p
+	return best   # all busy: the one nearest its end gives way
+
+# =====================================================================================================================
+# the wave clock (V6.2 WaveClock): ticks on the music's grid in the last 3.2 s of a break, a mainspring winds underneath
+# =====================================================================================================================
+func _wave_clock() -> void:
+	var mu := get_node_or_null("/root/Music")
+	var F: Dictionary = mu.feed if mu else {}
+	var live: bool = F.get("active", false) and not F.get("attract", false) and not get_tree().paused and \
+		(F.get("state") == "between" or (F.get("state") == "prep" and F.get("prep_started", false))) and float(F.get("between_t", 0)) > 0.0
+	var left: float = float(F.get("between_t", 99.0)) if live else 99.0   # real seconds to the next wave
+	if not live or left > WAVE_CLOCK_LEAD:
+		_clock.on = false
+		return
+	var now := KsAu.now()
+	if not _clock.on:
+		_clock.on = true; _clock.n = 0; _clock.next = now + 0.02
+		if now - _clock.wind_at > WAVE_CLOCK_LEAD + 1.0:
+			_clock.wind_at = now
+			_start("clockWind|plain", 1.0, 1.0, {"pan": 0.0, "g": 1.0, "d": 0.0})
+	if _clock.next < now - 0.03: _clock.next = now + 0.01
+	if _clock.next > now + 0.02: return
+	var tl: float = left - (_clock.next - now)
+	if tl < 0.06:
+		_clock.next = now + 1.0
+		return
+	var k := clampf(1.0 - tl / WAVE_CLOCK_LEAD, 0.0, 1.0)
+	var at: float = _clock.next
+	_start(synth_key("clockTick", {"k": k, "tock": _clock.n % 2}), 1.0, 1.0, {"pan": 0.0, "g": 1.0, "d": 0.0})
+	_clock.n += 1
+	var frac := 1.0 if k < 0.4 else 0.5 if k < 0.75 else 0.25
+	var music: bool = mu != null and mu.cur != null and not mu.cur.dead and mu.mode != "off"
+	_clock.next = mu.next_beat(at + 0.03, false, frac) if music else at + 0.58 * frac
+	if _clock.next - at < 0.06 or _clock.next - at > 1.2: _clock.next = at + 0.58 * frac
+
+# =====================================================================================================================
+# ambience (V6.2 Ambience): the wind bed is silent since batch 46; the birds, crickets, bells and embers stay
+# =====================================================================================================================
+func ambience(kind: String) -> void:
+	_amb.cur = kind
+
+func _ambience(dt: float) -> void:
+	if _amb.cur == "": return
+	_amb.timer -= dt
+	if _amb.timer <= 0.0:
+		_amb.timer = 1.2 + randf() * 3.5
+		_start("amb_%s_ev" % _amb.cur, 1.0, 1.0, {"pan": 0.0, "d": 0.0}, &"Amb")
+	_amb.rare -= dt
+	if _amb.rare <= 0.0:
+		_amb.rare = 22.0 + randf() * 30.0
+		_start("amb_%s_rare" % _amb.cur, 1.0, 1.0, {"pan": 0.0, "d": 0.0}, &"Amb")
+
+# =====================================================================================================================
+# Rip: the rapid-fire roar. When a tower fires faster than single shots can be told apart, the shots melt into one
+# continuous roar that follows the real fire rate (V6.2 batch 8/10/36). Baked as 1 s loops per kind on a ladder of rates.
+# =====================================================================================================================
+const RIP_KIND := {"shot": ["gun", 7.0], "scatter": ["gun", 5.0], "bow": ["bow", 6.0], "ballista": ["bow", 4.5], "cast": ["arcane", 6.0],
+	"fireball": ["fire", 5.0], "cannon": ["drum", 3.2], "cannonBig": ["drum", 2.4], "mortar": ["drum", 3.0], "sniper": ["drum", 3.0],
+	"salvo": ["drum", 2.4], "zap": ["arc", 4.5], "shard": ["bow", 4.5], "voidcast": ["arcane", 5.0], "bloodcast": ["fire", 5.0]}
+const RIP_G := {"gun": 0.24, "bow": 0.17, "drum": 0.26, "arc": 0.20, "fire": 0.26, "arcane": 0.15}
+
+## Called for every shot sound of a tower (src); true = the roar covers this shot, so skip the single sound.
+func rip_feed(src: Variant, name: String, o: Dictionary) -> bool:
+	if not RIP_KIND.has(name) or _rip_rates.is_empty(): return false
+	var K: Array = RIP_KIND[name]
+	var s: Dictionary = _rip_src.get(src, {"iv": 1.0, "last": _now - 1.0, "n": 0, "on": false})
+	_rip_src[src] = s
+	var dt := clampf(_now - s.last, 0.004, 2.0)
+	s.last = _now
+	s.iv = s.iv * 0.72 + dt * 0.28
+	var rate: float = 1.0 / s.iv
+	var at: float = K[1] * (0.85 if o.get("possessed", false) else 1.0)
+	if rate < (at * 0.7 if s.on else at):
+		s.on = false; s.n = 0
+		return false
+	s.on = true
+	var key: Variant = src if o.get("possessed", false) else "k:" + K[0]
+	var v = null
+	for x in _rip:
+		if x.key == key: v = x
+	if v == null: v = _rip_open(key, K[0], o)
+	if v == null:
+		s.n += 1
+		return s.n % 3 != 0
+	v.members[src] = {"rate": rate, "last": _now, "x": o.get("x"), "z": o.get("z")}
+	if o.get("possessed", false): v.possessed = true
+	s.n += 1
+	return s.n % maxi(2, roundi(rate / 3.5)) != 1
+
+func _rip_open(key: Variant, kind: String, o: Dictionary):
+	if _rip.size() >= 9:
+		var steal = null
+		for x in _rip:
+			if not x.possessed and (steal == null or x.vol < steal.vol): steal = x
+		if steal == null: return null
+		_rip_close(steal, 0.08)
+	var v := {"key": key, "kind": kind, "possessed": o.get("possessed", false), "vol": 0.0, "born": _now, "members": {}, "p": [], "rate": 8.0, "fade": -1.0}
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = -80.0
+		add_child(p)
+		v.p.append(p)
+	_rip.append(v)
+	var sp := space(o)
+	_start("ripIn", (1.0 if o.get("possessed", false) else 0.5) * sp.g, 1.0, sp)
+	return v
+
+func _rip_close(v: Dictionary, fade: float = 0.35) -> void:
+	v.fade = fade
+	v.fade_t = _now
+	if fade > 0.2 and v.kind == "gun" and _now - v.born > 1.0:
+		_start("casings", 0.9 if v.possessed else 0.4, 1.0, {"pan": 0.0, "g": 1.0, "d": 0.0})
+
+func _rip_loop(kind: String, rate: int) -> AudioStream:
+	var s := KsAu.stream("res://assets/sfx/loops/rip_%s_%d.wav" % [kind, rate]) as AudioStreamWAV
+	if s and s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = s.data.size() / 4
+	return s
+
+func _rip_update() -> void:
+	for v in _rip.duplicate():
+		if v.fade >= 0.0:   # closing: fade out, then free
+			var k: float = clampf(1.0 - (_now - v.fade_t) / maxf(0.01, v.fade), 0.0, 1.0)
+			for p in v.p: p.volume_db = KsAu.db(v.vol * k * float(p.get_meta("w", 0.0)))
+			if k <= 0.0:
+				for p in v.p: p.queue_free()
+				_rip.erase(v)
+			continue
+		var sum := 0.0
+		var best = null
+		for src in v.members.keys():
+			var m: Dictionary = v.members[src]
+			if _now - m.last > 0.3 or (src is Object and not is_instance_valid(src)):
+				v.members.erase(src)
+				continue
+			sum += m.rate
+			var o := {} if m.x == null else {"x": m.x, "z": m.z}
+			var sp := space(o)
+			if best == null or sp.g > best.g: best = sp
+		if v.members.is_empty():
+			_rip_close(v)
+			continue
+		v.rate = minf(60.0, sum)
+		var sp: Dictionary = best if best != null else {"pan": 0.0, "g": 1.0, "d": 0.0}
+		var heat := clampf(v.rate / 18.0, 0.45, 1.0)
+		var crowd := 1.0 + 0.12 * mini(4, v.members.size() - 1)
+		v.vol = RIP_G[v.kind] * sp.g * (1.25 if v.possessed else 0.55 * crowd) * (0.6 + 0.4 * heat) * minf(1.0, (_now - v.born) / 0.12 + 0.3)
+		# the two rungs of the rate ladder round the fire rate, crossfaded on a log scale
+		var r := clampf(v.rate, 3.0, 60.0)
+		var lo := 0
+		for i in _rip_rates.size():
+			if _rip_rates[i] <= r: lo = i
+		var hi := mini(lo + 1, _rip_rates.size() - 1)
+		var w := 0.0 if hi == lo else clampf(log(r / _rip_rates[lo]) / log(float(_rip_rates[hi]) / _rip_rates[lo]), 0.0, 1.0)
+		var bus := KsAu.sfx_bus(sp.pan, sp.d)
+		for j in 2:
+			var p: AudioStreamPlayer = v.p[j]
+			var rung: int = _rip_rates[lo if j == 0 else hi]
+			var key := "rip:%s:%d" % [v.kind, rung]
+			if p.get_meta("rung", -1) != rung:
+				p.stream = _rip_loop(v.kind, rung)
+				p.set_meta("rung", rung)
+				p.play(randf() * 0.9)
+			var ww := (1.0 - w) if j == 0 else w
+			p.set_meta("w", ww * float(_man.get(key, {"g": [1.0]}).g[0]))
+			p.bus = bus
+			p.volume_db = KsAu.db(v.vol * float(p.get_meta("w")))
+
+# =====================================================================================================================
+# MiniRoar: the captain's minigun (batch 35). One continuous voice of two seamless loops: the gunfire (50 rounds a second)
+# and the motor + barrels; it spins up and winds down, brass casings tinkle when you let go. No budget can drop it.
+# =====================================================================================================================
+## Every frame while a rotary gun is in hand: spin 0..1, firing true/false.
+func mini_drive(key: String, spin: float, firing: bool, dt: float, heavy: bool = false) -> void:
+	if spin < 0.015 and not firing:
+		_mini_close(0.2)
+		return
+	if _mini == null or _mini.key != key:
+		_mini_close(0.05)
+		_mini = {"key": key, "heavy": heavy, "fireT": 0.0, "last": _now, "f": null, "m": null, "fg": 0.0, "mg": 0.0, "fr": 0.8, "mr": 0.3, "out": 0.0}
+		for nm in ["f", "m"]:
+			var p := AudioStreamPlayer.new()
+			var s := KsAu.stream("res://assets/sfx/loops/mini_%s.wav" % ("fire" if nm == "f" else "mot")) as AudioStreamWAV
+			if s and s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+				s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = s.data.size() / 4
+			p.stream = s
+			p.bus = &"Sfx"
+			p.volume_db = -80.0
+			add_child(p)
+			p.play(randf() * 0.9)
+			_mini[nm] = p
+	var v: Dictionary = _mini
+	v.last = _now
+	var hv := 0.82 if v.heavy else 1.0
+	v.mr = KsAu.approach(v.mr, (0.28 + 0.72 * spin) * hv, 0.05, dt)
+	v.mg = KsAu.approach(v.mg, (0.16 + 0.22 * spin) if spin > 0.015 else 0.0, 0.06, dt)
+	v.fr = KsAu.approach(v.fr, (0.78 + 0.22 * spin) * hv, 0.04, dt)
+	v.fg = KsAu.approach(v.fg, 0.95 if firing else 0.0, 0.012 if firing else 0.03, dt)
+	v.out = KsAu.approach(v.out, 1.0, 0.02, dt)
+	v.f.pitch_scale = maxf(0.05, v.fr); v.m.pitch_scale = maxf(0.05, v.mr)
+	v.f.volume_db = KsAu.db(v.fg * v.out); v.m.volume_db = KsAu.db(v.mg * v.out)
+	if firing: v.fireT += dt
+	elif v.fireT > 0.0:
+		if v.fireT > 0.4: _start("miniCasings", 1.0, 1.0, {"pan": 0.15, "g": 1.0, "d": 0.0})
+		v.fireT = 0.0
+
+func _mini_close(_fade: float) -> void:
+	if _mini == null: return
+	if _mini.fireT > 0.4: _start("miniCasings", 1.0, 1.0, {"pan": 0.15, "g": 1.0, "d": 0.0})
+	for nm in ["f", "m"]:
+		var p: AudioStreamPlayer = _mini[nm]
+		var tw := create_tween()
+		tw.tween_property(p, "volume_db", -80.0, maxf(0.05, _fade))
+		tw.tween_callback(p.queue_free)
+	_mini = null
+
+# =====================================================================================================================
+func _process(_delta: float) -> void:
+	_now = KsAu.now()
+	var dt := clampf(_now - _t_last, 0.001, 0.25)
+	_t_last = _now
+	_storm *= exp(-dt / STORM.tau)
+	_flush(dt)
+	var want := _duck_depth if _duck_t > _now else 1.0
+	duck_cur = KsAu.approach(duck_cur, want, 0.04 if want < duck_cur else 0.6, dt)
+	_wave_clock()
+	_ambience(dt)
+	_rip_update()
+	if _mini != null and _now - _mini.last > 0.2: _mini_close(0.25)
+
+## Is there a baked sound for this game sound name (with these options)?
+func has_sound(name: String, o: Dictionary = {}) -> bool:
+	if name == "killConfirm": return true
+	if _sting_seq.has(name): return true
+	var fk := foley_key(name, o)
+	return (fk != "" and _man.has(fk)) or _man.has(synth_key(name, o))
