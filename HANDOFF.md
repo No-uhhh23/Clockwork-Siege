@@ -25,12 +25,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-5 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   TPA third-person reload animations, cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
-   Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
-   Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
-   field half of Loot (coins/gems/relics/gear on the ground, onKill drops), foe intro cards, FootHud/radar, Vitals.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-9 DONE (Dec 20)**, see "Captain + Arms" below. Next: cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-3 DONE (Dec 20), see "UI, HUD, Meta, Save".
+   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), the field half of Loot
+   (coins/gems/relics/gear on the ground, onKill drops), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+   button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
@@ -39,7 +38,8 @@ Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Tit
   Guards" below. Still open: the captain's side (Captain.cmd leading a squad on foot, Possess.captain_unit / rally_override, the
   pilot automaton PA), the King's Throne `Units.royal` (Keep thread sets it), the rally-flag UI (UI calls Units.set_rally).
 
-**Not set up yet:** export presets / Windows build.
+**Wave 2, 11. Game loop + integration + Windows build:** chunk 1 DONE (Dec 20), see "Game loop, integration, builds" below.
+The game now boots as one game (title -> campaign -> battle -> results -> next realm) and exports for Windows.
 
 ## Port foundation (Phase 1)
 
@@ -121,10 +121,38 @@ V6.2's embedded "Clockwork Serif" (Palatino metrics); Japanese falls back to the
 with modulate), the fonts (`assets/ui/fonts`), and the closure-only tables (relics, rank_titles, mastery_t, charm_ico,
 region_ui, default_settings, horde_load, quality, castle_lv, rarity, gear_*, branch, palette...). It injects a probe into
 V6.2's closure, so any other thread can add names to its NAMES list to export a table that isn't on `window.__ks`.
+**Chunk 2** (Hud children, built by `Hud.build()`):
+- The Forge (`scripts/ui/forge.gd`, `UI.forge(slot, name, refresh)`): the gear-upgrade anvil mini-game (3 strikes, temper,
+  Masterwork, Quick temper, new armour look reveal). The armory's gear cards open it.
+- Vitals (`scripts/hud/vitals.gd`): hearts + You/Automaton, Tower, Castle bars with a trailing ghost, hit shake, damage
+  vignette. On the field (Hud.field) the minimap, captain card, toasts and selection panel step aside, as in V6.2.
+- FootHud (`scripts/hud/foot_hud.gd`): crosshair + art gauge (axe fury / hammer charge, read from Captain.art), hit marker
+  (`Hud.foot_hit(head)` or Bus `captainHit`(head)), the radar (minimap.gd with `radar = true`: centred on the captain,
+  turned with `Captain.cam_yaw`, home arrow past the banners), level badge (`Armory.armor_set_name()`), the F prompt from
+  `Captain.interact_target()`, the weapon in hand. Shown while `Captain.ctl` and not in a tower; Hud.field follows it.
+- FoeIntro (`scripts/hud/foe_intro.gd`, `Hud.intro`): Bus `foeSpawn` -> cards at the right / one close-up at a time
+  (`Cam.show_spot`, letterbox, HUD fades). While it holds, Battle/Enemies/Captain/Towers stop processing unless a `Game`
+  autoload exists (then Game should skip its sim step while `Hud.intro.hold`, as V6.2 did).
+- Guide + Lessons (`scripts/hud/guide.gd`, `Hud.guide`): all 18 GUIDE_TIPS and the 7 "First steps" lessons, gold marker over
+  the world spot (edge arrow off screen) or a ring round the HUD button (`Hud.ui_el("enh")` finds panel buttons by V6.2's
+  data-a names). Flags come from V6.2's Bus events: towerBuilt, possess(t), enhance, repaired, towerUpgraded, relicPicked,
+  castleUp, gearFound, keepEnter, guardHired, villageIn; Lessons also count Bus `thrown`. Tips for systems not ported yet
+  never fit, so they simply wait. Tower reads: `form`, `dur`, `durMax`, `branch`, `canUpgrade()`, `enhanceCost()` (snake ok).
+**Chunk 3, the tower UI** (`scripts/ui/tower_ui.gd`, `UI.tw`): V6.2 Choice.build / upgrade / vows / reset as big cards
+(`UI.tw.build(plot)`, `upgrade_choice(t)`, `vows(t)`, `reset_choice(t)`; queued while another is open; Esc / Not now snoozes a
+tower 20 s), the evolve watcher (a tower that can evolve raises its cards), Battle's tower actions that no port had
+(`UI.tw.raise_tower(plot, id)`, `reset_tower(t, id)`, `upgrade(t, id)`, `buy_repair(t)`: Battle's own are used if it grows
+raiseTower / resetTower / upgrade), the tower panel (`render_panel`, used by Hud's selection panel and by TowerMenu), and
+TowerMenu (U inside a tower: next form if ready, else the panel over a stopped game). The possession HUD is
+`scripts/hud/poss_hud.gd` (`Hud.poss`: crosshair, hit marker via Bus possessHit, overdrive bar + charges, durability,
+Evolve U / Upgrade G strip, spin-up, castle alert, streak, radar centred on the tower). Clicking plots / towers in the 3D
+view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` and `Hud.select(tower)`.
+- Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
+  calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
 (the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
 Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
-**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots:
+**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro, `--only=towers` for build_cards / tower_panel / possess):
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
@@ -285,10 +313,26 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (tlv), the third-person ninja throw (THROW_KEYS on the free hand, the held model on a BoneAttachment3D) and the first-person throw
   (CapFPV.throw_hand, the weapon dips away). Shots go to Combat.fire (+ Combat.stun / Combat.knock if present). Castle racks (+3 pouch
   a level) not wired yet.
-- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+- Chunk 6 (`cap_tpa.gd` CapTPA = Captain.tpa): V6.2 TPA, the ranged weapon worked in third person. Props exported by
+  `tools/extract/export_tpa.js` -> `assets/models/tpa/<key>.glb` (+ .json meta: bow limb tips, bh, AL; slingshot band tips); its `tpa`
+  node goes under rig.g, its `hips`/`spine` children on BoneAttachment3Ds. update() builds tp/cy (Captain blends them by ready_k), post()
+  lays strings, arrows, cords, pouch, bands, ramrod, pot, rocket and the rail50 harness on the solved hands and sets the muzzle
+  (tpa.mz_w, used by Arms.muzzle out of first person). Shots out of first person wait for the release (Arms._pend, TPA.shotDelay).
+  Twin guns (gunL) and AmmoBelts are not there yet: the mini packs' bare belt meshes are hidden.
+- Chunk 7 (cap_arms.gd): the spear line out of first person: a tap stabs (Arms.stab / stab_foes / _stab_hit, a lane in front, 3 foes,
+  knock + stagger), a hold cocks it back (sp_ready, throw_charge up to +45% dmg) and letting go hurls it on the whip; the bayonet guns
+  stab what is close instead of shooting. TPA reads stab_t0 / sp_ready / throw_charge.
+- Chunk 8: the pairs. CapRig.gun_l (the "gunL" part of r_bow_3 / r_sling_4) is laid in the left hand when extras.gunOn; Arms.twin(),
+  side_n alternates the launchers, the twin miniguns fire both muzzles (TWIN_MINI rate x1.3, dmg /2.6). Muzzles and feeds come from
+  assets/models/fpv/w_<key>.json (gun space, onGun as V6.2); the belts are a MultiMesh of the exported link (CapTPA._lay = AmmoBelt.lay).
+- Chunk 9 (`cap_gunfx.gd` CapGunFx = Captain.gunfx): the sniper / .50 scope (CanvasLayer drawn like V6.2 .kscope, cyber variant,
+  kicks), stage `zoom` narrows the camera, Brass (MultiMesh cases, skipped on Perf tier lite as V6.2), Hornets (the launchers'
+  nest: targets, salvo, corkscrew homing, splash via Enemies.damage "blast"; FX as Bus "fx" muzzle/sparks/hornetBoom). The nest's
+  cell spots weren't exported (V6.2 packP.cells): they launch from four spots on the pack.
+- Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
-  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Audio (thread "Port the game audio", Dec 20)
 
@@ -350,8 +394,9 @@ tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class own
   wall_mat` once Castle exists), no_warp, trap_mesh (caltrops), set_rally, layout_posts, follow_spot (needs `Captain.cmd`).
   Drawing: one MultiMesh per type (+ far LOD from the importer like Enemies), shaders/ks_vertex_pbr with V6.2's GPU gait (custom
   x = stride, y = phase + walk weight, z = blow) and the batch-28 strike/twist, vow tint in the instance colour.
-  Ticking: Tower.update -> Units.update_tower; `Units.step(dt)` = separate + unstick + crowd + Villagers + Guards, run from
-  Units._process while Battle.active (`auto_tick = false` in tests); `Units.render()` every frame.
+  Ticking: Tower.update -> Units.update_tower; `Units.update(dt)` = separate + unstick + Crowd + Guards, in Game.step_sim's SIM_SYS
+  right after Towers (Game turns Units.auto_tick off); without Game, Units._process runs `step(dt)` (= update + Villagers) while
+  Battle.active. `Units.render()` every frame.
 - **`Crowd`** (crowd.gd): foes as capsules, swept along x, soft contact, mass-weighted pushes applied together and smoothed, shove
   = path progress + corridor-clamped `sep` (the batch-32 vibration fix), car-following (`follow_v`, `herd_v`), the press
   (`press_t`), troops stepping aside, the captain never pinned (Captain.x/z/act/mode; `pilot` if it appears). ~0.3-0.6 ms a step.
@@ -365,6 +410,58 @@ tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class own
   units_close.png; last ones in the project files under port/units/).
 - **V6.2 parity notes**: assign re-picks every 0.15 s and only warriors already holding a foe keep it, so targets churn as foes
   overtake each other (V6.2 does the same). Troops spawned inside their barracks' solid circle walk out under no_warp's clamp.
+
+## Game loop, integration, builds (thread "Tie the game together and build for Windows")
+
+Autoload `Game` (`scripts/game/game.gd`, V6.2 section 30 GAME) + `KsBot` (`scripts/game/bot.gd`). `scenes/main.tscn` (main.gd) is only
+the 3D root + the shared Camera3D; it calls `Game.boot(root, cam)`, which hands the camera to `Cam.attach`, takes over the sim, and
+goes to the title. No placeholder scene is left.
+- **Loop**: `to_title(to_campaign)` starts an attract battle (random realm you've reached, random evolved/vowed towers on every plot,
+  camera orbiting, restarts every 150 s or at its end) under UI.title / UI.campaign. `start_battle(i, run)` (= V6.2 startBattle;
+  UI's Campaign/Continue/Restart/Next call it) resets Loot, runs Battle.start (resume from SAVE.run when given), builds the HUD,
+  puts the captain on foot outside the gate facing the first wave (`sector_point`, Castle.outer_r()+2.5) and gives him control,
+  starts the realm's music and ambience. Bus victory/defeat -> after 1.6 s / 1.4 s: control released, UI.victory / UI.defeat.
+  `resume_control()` after Keep going (endless). Watchdog: an external view nobody drives falls back to the map view.
+- **Fixed step** (V6.2 batch 43): Game owns the sim. `Battle.manual`, `Towers.auto_tick`, `Combat.auto_tick` are switched off and
+  `step_sim(dt)` runs Battle.step (Battle + Waves.siege + Enemies), then Towers, Combat, Castle, Loot, Villagers, Meta `.update(dt)`
+  if present, then the Bot, on Godot's physics tick at `Perf.sim_hz(speed)`. Speed x1/x2/x3 (`Game.speed`, Hud's button, F) =
+  Engine.time_scale with physics ticks = speed x sim_hz, so a step is always the same game time (1/60 s; 0.04 s at x2/x3).
+  Music/Sfx are on the real clock, so speed never touches the music. `hit_stop(t)`, `slow_mo(t, k)` scale the step like V6.2.
+  Not ported: V6.2's Interp (drawing foes between their last two steps); add it if motion looks steppy on 144 Hz screens.
+- **Towers (V6.2 Battle bits nobody owned)**: `raise_tower(pl, branch)` (spends a build right via Battle.use_right, Meta start
+  xp/kills, Bus towerBuilt), `upgrade(t, id)` (Bus towerUpgraded), `repair(t)` (= buyRepair), `enhance(t)`, `cycle_target(t)`.
+  Cards: `offer_build(pl)` and `offer_upgrade(t)` (UI.tw's cards; a UI.choice fallback without it).
+- **Input routing** (Game._unhandled_input, actions g_* added at run time): anywhere in battle Enter/N call the wave, J auto-skip,
+  U = UI.tw's TowerMenu. On foot: Tab/C back to the map view, 1-0 leap to that plot's tower if in reach,
+  G enhance the faced tower, F on an empty plot = build cards (Captain calls `Game.foot_interact()` when no tower is in reach).
+  Map view: Space pause, F speed, Tab/C back on foot (out of a tower too), Q leap into the selected tower, T/G/R on it, 1-0 select
+  a plot (double tap = leap in), left click picks a plot/tower via Cam.ground_at (an empty plot opens the build cards).
+  Possessed / keep: their own keys. Esc = UI's pause.
+- **Sims**: `Game.simulate({map, plan, seed, waves, max_time, wall, free, possess, force})` = V6.2 simulate(): attract battle, Bot
+  plays, fixed 1/30 s steps, returns state/wave/kills/leaks/peak foes/ms per step. Bot skips barracks while `Units` is missing.
+- **Tests**: `tests/game_test.gd` (the real main scene through title -> battle -> build -> evolve -> speed -> wave -> autosave ->
+  victory screen -> title -> Continue; GAME PASS). `tests/sim_test.gd -- [--map=0] [--plan=random] [--waves=N] [--possess]`
+  (SIM PASS). Dec 20, map 0, stub castle, no captain: defeat at wave 10/50, 268 kills, 0.61 ms a step (worst 5.6 ms).
+  `-- --realm=N` on the command line (editor or exported game) jumps straight into realm N.
+- **Builds**: `export_presets.cfg`: "Windows Desktop" (x86_64, separate .pck, console wrapper, no rcedit so no custom icon yet)
+  and "Linux (check build)" (to run the exported game in the cloud). Includes *.json / *.bin (world grids) explicitly; excludes
+  tests/, tools/, shots/. Cloud: export templates 4.8.stable into ~/.local/share/godot/export_templates/4.8.stable, then
+  `godot --headless --path . --export-release "Windows Desktop" build/windows/ClockworkSiege.exe` (~10 s; exe 105 MB + pck 219 MB;
+  build/ is git-ignored). Dec 20 build: project files port/build/ClockworkSiege-Windows.zip; the same pck on Linux under xvfb boots
+  to the title (attract battle) and into realm 1 with no script errors (shots port/build/build_title.png, build_battle.png).
+- **Hooks waiting in other systems** (TODO for their threads; Game calls them only if present):
+  - Towers: in sims, towers on 30 m plots don't shoot foes battering the wall at ~10 m (Combat.find returns them through
+    CASTLE_COVER, then aim_track's pitch limits drop them). Real castle guns + the captain cover this in play; check V6.2 parity.
+  - Castle: `Castle.update(dt)` is stepped by Game if it exists; Game reads `outer_r()`; Captain `onCastleUp` on Bus castleUp.
+  - UI: icon `c_spring.svg` missing (campaign); UI.openCastle / openWeapons / openInventory for O / I keys (not routed yet).
+    Tower cards / panel / TowerMenu are UI.tw's (UI chunk 3): Game.offer_build / offer_upgrade hand over to UI.tw.build /
+    upgrade_choice, and U is left to TowerMenu. Game.raise_tower / upgrade stay for the attract battle and the Bot.
+  - Captain: `onCastleUp`, `go_home`, `pop_out` / castle entry (E), keep (Keep.enter) are not routed until they exist.
+  - captain_test's twin-axes check failed once in three runs (flaky, unrelated to Game).
+  - UI/FoeIntro: while `Hud.intro.hold`, Game skips its sim step (V6.2); the captain still runs his own frame (V6.2 gave him dt 0).
+- **Next chunks**: DevMode (batch 49 developer's world from the title), cinematics (StoryCine, FoeIntro close-ups, BreachCine),
+  WeaponFind, Threat markers, Game.sysErr/recover guards, Interp, Spill/HeartBoss glue if Bosses doesn't take them, an icon for the
+  Windows exe (needs rcedit or a Windows export), a Windows build per finished wave.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,

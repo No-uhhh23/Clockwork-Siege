@@ -5,8 +5,8 @@ extends Node
 ## solid_push), the lava/water rescue (unstick), strikes (single / line / AoE / lunge / execute), ranged troops and the automaton's
 ## arms (unit_shoot), roamers (ninja, hounds, spiders), and the instanced drawing with V6.2's GPU gait.
 ## Models: assets/models/units/<type>.glb (+ .json: speed, scale, muzzle, arms, glow). Graded automatons are `acap_<arms>[@g]`.
-## Ticking: towers call update_tower(t, dt) from Tower.update; this node runs separate + unstick + Crowd + Villagers + Guards
-## once a frame while the battle is on (auto_tick; tests turn it off and call step(dt)), and render() every frame.
+## Ticking: towers call update_tower(t, dt) from Tower.update; Game.step_sim calls update(dt) (separate + unstick + Crowd + Guards)
+## after Towers. Without Game (auto_tick on) this node runs step(dt) (+ Villagers) a frame while the battle is on; render() every frame.
 
 const CAP_HP := 2.4
 const CAP_DMG := 1.6
@@ -57,13 +57,17 @@ func _process(dt: float) -> void:
 	if auto_tick and B and B.active and dt > 0.0: step(minf(dt, 0.1))
 	render()
 
-## the per-step systems V6.2's Game.stepSim runs after Towers: Units.separate + unstick, Crowd, Villagers, Guards
-func step(dt: float) -> void:
+## V6.2 SIM_SYS 'units' + 'crowd' (after Towers, before Combat): Units.separate + unstick, then Crowd.update. Game.step_sim calls this.
+func update(dt: float) -> void:
 	sim_t += dt
 	separate(); unstick(dt)
 	crowd.update(dt)
-	KsU.call_sys("Villagers", &"update", [dt])
 	KsU.call_sys("Guards", &"update", [dt])
+
+## on its own (tests, no Game): update + Villagers (Game's SIM_SYS ticks Villagers itself)
+func step(dt: float) -> void:
+	update(dt)
+	KsU.call_sys("Villagers", &"update", [dt])
 
 # ------------------------------------------------------------------------------------------------------------- data
 ## UNIT_TYPES[k] (data/unit_types.json) merged with the model's sidecar (acap_<arms>[@g] carry speed, scale, muzzle, arms, glow)

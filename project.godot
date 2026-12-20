@@ -34,6 +34,7 @@ Villagers="*res://scripts/units/villagers.gd"
 Guards="*res://scripts/units/guards.gd"
 UI="*res://scripts/ui/ui.gd"
 Hud="*res://scripts/hud/hud.gd"
+Game="*res://scripts/game/game.gd"
 
 [display]
 

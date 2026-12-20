@@ -53,6 +53,16 @@ func _initialize() -> void:
 		for i in 60: await process_frame
 		await shot("codex")
 	if want("armory"): U.relics("gear"); await shot("armory")
+	if want("forge"):
+		U.relics("gear")
+		var f = U.forge("weapon", "Weapon")
+		for i in 8: await process_frame
+		f.strike()
+		await shot("forge")
+		f.n = 2; f.res.assign([2, 2]); f.lock = false; f.p = f.c; f.strike()
+		await create_timer(0.8).timeout
+		await shot("forge_done")
+		f.close()
 	if want("charms"): U.relics("charms"); await shot("charms")
 	if want("vows"):
 		U.vows({"form": "nagae"})
@@ -63,6 +73,27 @@ func _initialize() -> void:
 		U.start_battle(0, null)
 		for i in 240: await process_frame
 		await shot("battle")
+	if only.has("towers"):   # the real Towers port: build cards, the tower panel, the possession HUD
+		U.start_battle(0, null)
+		for i in 60: await process_frame
+		var B: Node = root.get_node("Battle"); B.rights = 2
+		var pl: Variant = null
+		for p in root.get_node("World").plots:
+			if p.open and p.tower == null: pl = p; break
+		U.tw.build(pl)
+		await shot("build_cards")
+		U._choice_pick.call(2)
+		var t: Variant = pl.tower
+		U.tw.snooze[t] = 1e9   # no evolve cards popping up over the pictures
+		t.kp = 1e6; t.dur = t.dur_max * 0.6
+		root.get_node("Loot").gold = 640
+		root.get_node("Cam").focus(t.x, t.z)
+		root.get_node("Hud").select(t)
+		await shot("tower_panel")
+		root.get_node("Possess").enter(t, {"preserve_view": false})
+		root.get_node("Possess").res = 72
+		for i in 40: await process_frame
+		await shot("possess")
 	if want("hud") and root.has_node("Hud"):
 		U.clear()
 		var fake: Node = load("res://tests/hud_fake.gd").new()
@@ -70,4 +101,18 @@ func _initialize() -> void:
 		root.add_child(fake)
 		fake.install(root)
 		await shot("hud")
+		if want("foot"):   # on foot: vitals, radar, crosshair, level badge, prompt, weapon
+			root.get_node("Captain").ctl = true
+			root.get_node("Battle").gate = 140.0
+			await shot("foot")
+		if want("intro"):   # a newcomer's close-up (title + letterbox) and two cards at the right
+			var H: Node = root.get_node("Hud")
+			var L: Array = root.get_node("Enemies").list
+			H.intro.card(L[0]); H.intro.card(L[3])
+			var defs: Array = root.get_node("KsData").table("enemy_defs")
+			L[5].def = defs.filter(func(d): return d.has("lore"))[0] if defs.any(func(d): return d.has("lore")) else defs[20]
+			H.intro.start(L[5])
+			H.intro.cur.dur = 60.0   # hold it for the picture (software rendering is slow)
+			for i in 30: await process_frame
+			await shot("intro")
 	quit()

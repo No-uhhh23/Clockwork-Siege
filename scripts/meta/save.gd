@@ -18,7 +18,14 @@ var _ngp_k: Dictionary = {}
 func _init() -> void:
 	default_settings = _json("res://data/default_settings.json", {})
 	_ngp_k = _json("res://data/ngp.json", {"hp": 0.35, "budget": 0.25, "batter": 0.3, "gold": 2})
-	data = load_save()
+	# headless test scripts (--script) play on a fresh, memory-only save, so one test's rank-ups and charms never leak into
+	# the next (pass --real-save to a script to use the real one)
+	var args := OS.get_cmdline_args()
+	if args.has("--script") and not OS.get_cmdline_user_args().has("--real-save"):
+		dev_on = true
+		data = fresh_save()
+	else:
+		data = load_save()
 
 static func _json(p: String, fb: Variant) -> Variant:
 	if not FileAccess.file_exists(p):
