@@ -6,6 +6,9 @@ extends Control
 var EG: Dictionary = KsData.table("edge_glow")
 var MH: Dictionary = KsData.table("map_horde")
 var span := 91.0
+var radar := false          # V6.2 Radar (on foot): centred on the captain, turned with his view, 42 m across, top-right
+var centre := Vector2.ZERO
+var _rt := 0.0
 var _ev := PackedFloat32Array()
 var _raw := PackedFloat32Array()
 const SIZE_W := {"XS": 0.0, "S": 0.0, "M": 1.0, "L": 2.0, "XL": 3.0, "XXL": 4.0}
@@ -15,6 +18,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func yaw() -> float:
+	if radar: return float(Nb.v("Captain", "cam_yaw", Nb.v("Captain", "camYaw", 0.0))) + PI
 	var y: Variant = Nb.v("Cam", "yaw")
 	if y != null: return float(y)
 	var cam := get_viewport().get_camera_3d()
@@ -25,6 +29,7 @@ func to_map(x: float, z: float) -> Vector2:
 	var sc := (W / 2 - 6) / span
 	var a := yaw() + PI
 	var cs := cos(a); var sn := sin(a)
+	x -= centre.x; z -= centre.y
 	var rx := x * cs - z * sn; var rz := x * sn + z * cs
 	return Vector2(W / 2 - rx * sc, W / 2 - rz * sc)
 
@@ -34,9 +39,10 @@ func to_world(p: Vector2) -> Vector2:
 	var rx := -(p.x - W / 2) / sc; var rz := -(p.y - W / 2) / sc
 	var a := yaw() + PI
 	var cs := cos(a); var sn := sin(a)
-	return Vector2(rx * cs + rz * sn, -rx * sn + rz * cs)
+	return Vector2(rx * cs + rz * sn, -rx * sn + rz * cs) + centre
 
 func _gui_input(ev: InputEvent) -> void:
+	if radar: return
 	if ev is InputEventMouseButton and ev.pressed:
 		var w := to_world(ev.position)
 		if ev.button_index == MOUSE_BUTTON_RIGHT:
@@ -45,27 +51,48 @@ func _gui_input(ev: InputEvent) -> void:
 			Nb.do("Cam", "focus", [w.x, w.y])
 		accept_event()
 
+func _process(dt: float) -> void:
+	if not radar or not is_visible_in_tree(): return
+	_rt -= dt
+	if _rt <= 0.0: _rt = 0.066; queue_redraw()   # V6.2 redraws the radar ~15 times a second
+
 func _draw() -> void:
+	if radar:
+		span = 42.0
+		centre = Vector2(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
 	var W := size.x
 	var c := Vector2(W / 2, W / 2)
 	var R0 := W / 2 - 6
 	var sc := R0 / span
-	draw_circle(c, R0 + 3, Color(Kit.GOLD, 0.45))
-	draw_circle(c, R0, Color(0.04, 0.055, 0.05, 0.86))
+	if radar:
+		draw_circle(c, R0 + 2, Color(0.45, 0.85, 1.0, 0.4))
+		draw_circle(c, R0, Color(0.03, 0.08, 0.1, 0.62))
+		draw_arc(c, 12.0 * sc, 0, TAU, 48, Color(0.45, 0.85, 1.0, 0.35), 1.0, true)   # the leap range
+		for g in Nb.v("World", "gates", []):
+			var gp := to_map(float(Nb.gv(g, "x", 0.0)), float(Nb.gv(g, "z", 0.0)))
+			if (gp - c).length() < R0: draw_rect(Rect2(gp - Vector2(3, 3), Vector2(6, 6)), Color(0.67, 0.43, 0.35, 0.8))
+	else:
+		draw_circle(c, R0 + 3, Color(Kit.GOLD, 0.45))
+		draw_circle(c, R0, Color(0.04, 0.055, 0.05, 0.86))
 	# the banner line
 	var edge := float(KsData.table("play").get("edge", 66)) if KsData.table("play") is Dictionary else 66.0
 	var cc := to_map(0, 0)
-	draw_arc(cc, edge * sc, 0, TAU, 64, Color(0.84, 0.75, 0.59, 0.3), 1.5, true)
+	if radar: _clip_arc(c, R0, cc, edge * sc, Color(0.84, 0.75, 0.59, 0.45))
+	else: draw_arc(cc, edge * sc, 0, TAU, 64, Color(0.84, 0.75, 0.59, 0.3), 1.5, true)
 	# towers
 	for t in Nb.v("Towers", "list", []):
 		if not t.get("form"): continue
 		var p := to_map(t.x, t.z)
+		if radar and (p - c).length() > R0 - 3: continue
 		var col := Color("#74d9ff") if t.get("possessed") else Color(0.6, 0.27, 0.23, 0.7) if t.get("broken") else Color(0.78, 0.77, 0.73, 0.6)
 		draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), col)
 	# the castle
-	draw_circle(cc, 7, Color("#ff5a3a") if float(Nb.v("Castle", "hitT", 0.0)) > 0 else Color(1, 0.82, 0.48, 0.85))
+	if not radar or (cc - c).length() < R0 - 5: draw_circle(cc, 5 if radar else 7, Color("#ff5a3a") if float(Nb.v("Castle", "hitT", 0.0)) > 0 else Color(1, 0.82, 0.48, 0.85))
 	_foes(c, R0, sc)
 	_edge_glow(c, R0)
+	if radar:
+		_radar_top(c, R0, sc)
+		return
 	# the captain
 	if Nb.v("Captain", "g", Nb.v("Captain", "rig")):
 		var p := to_map(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
@@ -145,3 +172,34 @@ func _edge_glow(c: Vector2, R0: float) -> void:
 		var r := R0 - 2 - 1.5 * I
 		draw_arc(c, r, a0, a1, 4, Color(1, 0.16, 0.08, 0.18 + 0.3 * I), 6 + 9 * I)
 		draw_arc(c, r, a0, a1, 4, Color(1, (36 + 34 * I * I) / 255.0, (22 + 14 * I * I) / 255.0, 0.35 + 0.65 * I), 2 + 3.5 * I)
+
+## the radar's own marks: the view cone, the captain at the centre, and past the banners a big arrow home to the fortress
+func _radar_top(c: Vector2, R0: float, _sc: float) -> void:
+	var cone := PackedVector2Array([c])
+	for i in 9:
+		var a := -PI / 2 - 0.6 + 1.2 * i / 8.0
+		cone.append(c + Vector2(cos(a), sin(a)) * R0)
+	draw_colored_polygon(cone, Color(0.45, 0.85, 1.0, 0.12))
+	draw_circle(c, 3, Color("#e8fbff"))
+	var edge := float(KsData.table("play").get("edge", 66)) if KsData.table("play") is Dictionary else 66.0
+	if centre.length() > edge + 1:
+		var h := to_map(0, 0)
+		var d := h - c
+		var inr := d.length() <= R0 - 14
+		var e := h if inr else c + d.normalized() * (R0 - 12)
+		var pk := 1.5 * (1.0 + 0.18 * sin(Time.get_ticks_msec() / 1000.0 * 6.0))
+		var a := d.angle()
+		var pts := PackedVector2Array()
+		for q in [Vector2(10, 0), Vector2(-6, -8), Vector2(-2, 0), Vector2(-6, 8)]:
+			pts.append(e + q.rotated(a) * pk)
+		draw_colored_polygon(pts, Color("#ffd27a"))
+		draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.08, 0.05, 0.02, 0.9), 2)
+
+## an arc clipped to the radar's disc (drawn in short pieces, only those inside)
+func _clip_arc(c: Vector2, R0: float, o: Vector2, r: float, col: Color) -> void:
+	var n := 96
+	for i in n:
+		if i % 2: continue   # dashed, like V6.2's banner line
+		var a0 := TAU * i / n; var a1 := TAU * (i + 1) / n
+		var p0 := o + Vector2(cos(a0), sin(a0)) * r; var p1 := o + Vector2(cos(a1), sin(a1)) * r
+		if (p0 - c).length() < R0 and (p1 - c).length() < R0: draw_line(p0, p1, col, 1.5, true)
