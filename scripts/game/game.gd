@@ -12,7 +12,7 @@ extends Node
 
 const TARGET_MODES := ["first", "last", "strong", "close"]
 const TOWER_UP_EASE := [0.35, 0.25]   # V6.2 TOWER_UP.easeIn / easeK
-const SIM_SYS := ["Towers", "Units", "Combat", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
+const SIM_SYS := ["Towers", "Units", "Combat", "Bosses", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
 
 var state := "boot"          # boot | title | battle
 var speed := 1:
