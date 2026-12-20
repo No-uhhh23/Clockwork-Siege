@@ -533,12 +533,22 @@ func pick_target(fyaw: float, cone: float, r: float):
 func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	var set_ := move_set()
 	if combo_t <= 0.0 and (act == null or act.kind != "cut"): combo_n = 0
-	var flurry: bool = set_ == CapMoves.MOVES.katana and rig.weaponL == null
+	# batch 47/48: the double flurry (axes, twin axes) and the twin katanas write each cut on the spot
+	var dual: bool = rig.weaponL != null or set_ == CapMoves.MOVES.axe
+	var flurry: bool = set_ == CapMoves.MOVES.katana and not dual
+	var dmode := 2 if set_ == CapMoves.MOVES.katana else (1 if set_ == CapMoves.MOVES.twin else 0)
 	var r := cut_reach()
 	var tgt = pick_target(aim_yaw if aim_yaw != null else yaw, 1.3 if player else 3.2, r + 4.5)
 	var idx: int
 	var M: Dictionary
-	if flurry:
+	var low_t := false
+	if tgt != null and not ev(tgt, "boss", false):
+		low_t = float(ev(ev(tgt, "def"), "center", 0.6)) * float(ev(tgt, "scale", 1.0)) < 0.75
+	if dual:
+		idx = 0 if fin else combo_n
+		M = CapDual.twin_next(idx == 0 and not fin, low_t, fin, set_) if dmode == 2 else CapDual.next(idx == 0 and not fin, low_t, dmode, fin, P, air)
+		combo_n = 0 if fin else idx + 1
+	elif flurry:
 		idx = 0 if fin else combo_n
 		var low := false
 		if tgt != null and not ev(tgt, "boss", false):
@@ -558,8 +568,8 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	_start.copy_from(P)
 	var bonus := 2.2 if art.riposte_t > 0.0 else 0.0
 	art.riposte_t = 0.0
-	act = { kind = "cut", M = M, idx = idx, last = fin if flurry else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
-		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if flurry and not fin else 0, echoed = false, bonus = bonus }
+	act = { kind = "cut", M = M, idx = idx, last = fin if flurry or dual else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
+		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if (flurry or (dual and dmode == 2)) and not fin else 0, echoed = false, bonus = bonus }
 	buf = false; combat_t = sim_t
 	Bus.emit("captainCut", M.get("id", ""), idx)
 

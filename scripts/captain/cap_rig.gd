@@ -66,7 +66,8 @@ func set_weapon(id: String) -> void:
 		push_error("CapRig: no weapon " + id)
 		return
 	var m := KsData.model_meta("weapons", id)
-	for c in weapon.get_children():
+	for c in weapon.get_children():   # out of the tree now, so a twin's copy below doesn't take the old weapon along
+		weapon.remove_child(c)
 		c.queue_free()
 	if weaponL:
 		weaponL.queue_free()
