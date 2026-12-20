@@ -359,6 +359,26 @@ func _init() -> void:
 	_check(scoped and fov < 30.0 and unscoped and cases > 3 and flying >= 4 and C.gunfx.hornets.is_empty() and hp_after > hp_sum,
 		"gun extras: scope %s (fov %.0f), %d cases in the air, %d hornets out, %d hits" % [scoped, fov, cases, flying, hp_after - hp_sum])
 
+	# 15. cloth: on the caped look a run streams the cape back, the scabbard kicks, the tassets swing with the thighs
+	var look0: int = C.rig.stage
+	C.set_look(8)
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	for i in 20: _tick()
+	C.inp.move = Vector2(0, 1)
+	var cape := 0.0
+	var scab := 0.0
+	var tas := 0.0
+	for i in 80:
+		_tick()
+		cape = maxf(cape, C.cloth.cape.transform.basis.get_euler().x if C.cloth.cape else 0.0)
+		scab = maxf(scab, absf(C.cloth.hg.sx))
+		for P in C.cloth.sk: tas = maxf(tas, absf(P.x))
+	C.inp.move = Vector2.ZERO
+	for i in 30: _tick()
+	C.set_look(look0)
+	_tick()
+	_check(cape > 0.2 and scab > 0.05 and tas > 0.05, "cloth: cape streams back %.2f rad, scabbard %.2f, tassets %.2f" % [cape, scab, tas])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 

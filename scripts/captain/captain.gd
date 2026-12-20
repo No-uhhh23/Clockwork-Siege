@@ -107,6 +107,7 @@ var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
+var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
 var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
 var tpa: CapTPA   # the ranged weapon worked in third person (cap_tpa.gd)
 var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
@@ -120,6 +121,7 @@ func _ready() -> void:
 	throws = CapThrow.new(self)
 	tpa = CapTPA.new(self)
 	gunfx = CapGunFx.new(self)
+	cloth = CapCloth.new(self)
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
 	_actions()
 
@@ -999,6 +1001,7 @@ func physics(real_dt: float, dt: float) -> void:
 func pose(real_dt: float, dt: float) -> void:
 	var R := rig
 	if R == null: return
+	cloth.step(dt)
 	var near := sim_t - combat_t < 3.0 or nearest_foe(9.0) != null
 	guard_k = damp(guard_k, 1.0 if near or guard or act != null else 0.0, 6, real_dt)
 	block_k = damp(block_k, 1.0 if guard and (act == null or act.kind == "pose") else 0.0, 16, real_dt)
@@ -1098,6 +1101,7 @@ func pose(real_dt: float, dt: float) -> void:
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
 	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir), tpa.extras() if rng else {})
 	if rng: tpa.post()
+	cloth.apply(dt)
 
 static func _pos(v: float) -> float: return 0.5 * (v + sqrt(v * v + 0.03))
 static func _sab(v: float) -> float: return sqrt(v * v + 0.012)
