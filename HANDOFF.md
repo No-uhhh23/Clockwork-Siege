@@ -26,9 +26,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-9 DONE (Dec 20)**, see "Captain + Arms" below. Next: cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-3 DONE (Dec 20), see "UI, HUD, Meta, Save".
-   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), the field half of Loot
-   (coins/gems/relics/gear on the ground, onKill drops), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-4 DONE (Dec 20; 4 = field loot), see "UI, HUD, Meta, Save".
+   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
@@ -129,7 +128,17 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
 - `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
   GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
-- `Loot` (`scripts/meta/loot.gd`): the purse only (gold, popAmt, add_gold/addGold, spend, gold_mul, reset).
+- `Loot` (`scripts/meta/loot.gd`): the purse (gold, popAmt, add_gold/addGold, spend, gold_mul, reset) AND the field (chunk 4):
+  on_kill drops (coins, gems, relic schedule via RELIC_POOL, gear rolls, upgrade tokens, owed upgrades, treasure: gem pile /
+  battle charm / builder's scroll), coin physics + magnets (captain, his tower, engineer towers), sweep (half value home at
+  wave start), bank_all, lay_owed, nearest_item. Coins and gems are MultiMeshes; gear/relics single scenes; upgrade pickups
+  wear V6.2's inverted-hull outline (built in GDScript from the mesh). Models: `assets/models/loot/*.glb`
+  (`export_models.js <out> loot`); tables charms / gem_glow / eng_loot_r (export_ui.js). FX calls go through `KsU.fx`
+  (glow, ring, sparks, text, imm_add): they light up once the FX port exists. Test: `tests/loot_test.gd`; shot `--only=loot`.
+  **For the Captain port**: Loot does the captain's walk-over pickups (gear within 2.6, relic carry, enshrine inside
+  Castle.wall_r()+0.9, drop on captainDown) until Captain grows `pick_relic()` + `carrying`; then Loot steps aside
+  (`Loot.carried()` reads either). **For Castle**: Loot calls Castle.enshrine(id, quiet), else appends to
+  Save.data.castle.relics; also Castle.flagN("gem"), gain_upgrades(n, "scroll"), recalc, wall_r, y.
 - `Perf` (`scripts/ui/perf.gd`): auto quality. Tiers lite..ultra (data/quality.json = V6.2's R.QUALITY), GPU-class guess,
   the batch 35/44 governor (lag drops a tier only when it lasts, probes up after 6 s of headroom, remembers "home" per GPU
   in settings.perfAuto), dynamic 3D resolution, the batch 51 horde governor. Applies MSAA, shadow atlas and 3D scale
@@ -458,8 +467,20 @@ goes to the title. No placeholder scene is left.
   - Captain: `onCastleUp`, `go_home`, `pop_out` / castle entry (E), keep (Keep.enter) are not routed until they exist.
   - captain_test's twin-axes check failed once in three runs (flaky, unrelated to Game).
   - UI/FoeIntro: while `Hud.intro.hold`, Game skips its sim step (V6.2); the captain still runs his own frame (V6.2 gave him dt 0).
-- **Next chunks**: DevMode (batch 49 developer's world from the title), cinematics (StoryCine, FoeIntro close-ups, BreachCine),
-  WeaponFind, Threat markers, Game.sysErr/recover guards, Interp, Spill/HeartBoss glue if Bosses doesn't take them, an icon for the
+- **Chunk 2 (Dec 20)**: `KsDevMode` (`scripts/game/dev_mode.gd`, `Game.dev`, V6.2 batch 49): "Developer's World" on the title
+  (one line added to UI.title) -> a sandbox battle on any realm; the save is deep-copied on entry, Save.dev_on blocks writes, the
+  copy goes back on exit. Battle.dev (no waves on their own), endless gold, unbreakable castle/captain, 9 build rights. Panel on
+  ` (or the DEV chip): Towers (any form / vow on the nearest plot, +10 reinforce, +1 star, remove, clear, fill every plot, drive
+  it), Foes (x1/5/20, normal / brute / titan, every foe and great engine 22 m in front of you, freeze, kill all, send a wave),
+  Captain (looks 1-10, can't fall, next arms line), Castle (stage buttons call `Castle.stage()` / `Castle.set_stage(n)` once the
+  Castle port has them), World (switch realm in place, pause / 1-3x, rules, wave +/-5). Buttons go through `dev.act(k, args)`.
+  `KsCine` (`scripts/game/cine.gd`, `Game.cine`, V6.2 Cine + BreachCine): letterbox bars (HUD hidden), and the castle's fall:
+  Battle.defeat (no `final`) now sets state "breach" and calls `Game.cine.start` unless attract / Bot; 5.6 s of slow motion,
+  the camera glides to the breach (angle from the last Bus castleHit, `Castle.wall_r()` / `wall_h` if present) and pushes in,
+  the nearest 28 foes run in through the gap, then `Battle.defeat({final, why})` and the defeat screen at once. Out of hearts:
+  2.4 s slow-mo + bars. Music.defeat() now ignores a second call. O / I call UI.openCastle / openWeapons when those exist.
+  Tests: `tests/dev_test.gd` (DEV PASS), game_test now covers the breach. Shots: `tests/game_shots.gd -- --out=shots/game`.
+- **Next chunks**: StoryCine (the opening story), WeaponFind, Threat markers, Game.sysErr/recover guards, Interp, Spill/HeartBoss glue if Bosses doesn't take them, an icon for the
   Windows exe (needs rcedit or a Windows export), a Windows build per finished wave.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)

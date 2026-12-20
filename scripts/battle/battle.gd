@@ -481,6 +481,16 @@ func continue_free() -> void:
 
 func defeat(why: Variant = null) -> void:
 	if state == "defeat": return
+	# V6.2 batch 35: the castle falls in a short cinematic first (Game.cine = BreachCine); it calls defeat({final}) at its end.
+	# Bots and the title's attract battle end at once.
+	var fin: bool = why is Dictionary and why.get("final", false)
+	if state == "breach" and not fin: return
+	var G := FoeMath.sys("Game")
+	if not fin and state != "breach" and not attract and G and G.get("cine") and not G.bot.on:
+		state = "breach"
+		G.cine.start("hearts" if why is Dictionary and why.get("hearts", false) else "castle", why)
+		return
+	if fin: why = why.get("why")
 	state = "defeat"
 	_why = why
 	_sys_call("Captain", "release_control", [false])
