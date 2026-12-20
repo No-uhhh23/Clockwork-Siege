@@ -73,6 +73,29 @@ func _initialize() -> void:
 		U.start_battle(0, null)
 		for i in 240: await process_frame
 		await shot("battle")
+	if only.has("loot"):   # field loot: a great engine's hoard (coins, gems, a relic, gear and the outlined upgrades)
+		U.start_battle(0, null)
+		for i in 200: await process_frame
+		for n in ["Enemies", "Battle"]: root.get_node(n).process_mode = Node.PROCESS_MODE_DISABLED
+		var L: Node = root.get_node("Loot"); var B: Node = root.get_node("Battle"); B.wave = 10
+		seed(3)
+		var gx := 26.0; var gz := 14.0
+		L.on_kill({"def": {"size": "XXL", "weight": 1, "center": 1.5}, "size": "XXL", "x": gx, "y": 0.0, "z": gz, "boss": true, "lk": 1.0}, null)
+		L.drop_gear(gx - 3, gz + 2, "tok_arms"); L.drop_gear(gx + 3, gz + 2, "tok_head")
+		for i in 90: await process_frame
+		var w3 := Node3D.new(); root.add_child(w3)
+		var env := WorldEnvironment.new(); env.environment = Environment.new()
+		env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color(0.42, 0.5, 0.6)
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color(0.6, 0.62, 0.7)
+		env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.environment.glow_enabled = true; w3.add_child(env)
+		var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-50, -30, 0); sun.light_energy = 1.2; sun.shadow_enabled = true; w3.add_child(sun)
+		var cam := Camera3D.new(); w3.add_child(cam); cam.fov = 42; cam.current = true
+		var gy: float = root.get_node("World").ground_y(gx, gz)
+		cam.position = Vector3(gx, gy + 9.0, gz + 13.0); cam.look_at(Vector3(gx, gy + 0.5, gz + 1.0))
+		root.get_node("Hud").visible = false
+		for i in 30: await process_frame
+		print("loot: coins %d relics %d gears %d" % [L.coins.size(), L.relics.size(), L.gears.size()])
+		await shot("loot")
 	if only.has("towers"):   # the real Towers port: build cards, the tower panel, the possession HUD
 		U.start_battle(0, null)
 		for i in 60: await process_frame
