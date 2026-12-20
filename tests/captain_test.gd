@@ -259,6 +259,37 @@ func _init() -> void:
 	_check(tp_ok and drawn > 0.9 and arrow_seen and bow_shots >= 2 and whirl > 3.0 and rammed and C.rig.weapon.visible,
 		"third-person ranged: bow drawn %.2f, arrow %s, %d shots, sling turned %.1f rad, musket rammed %s" % [drawn, arrow_seen, bow_shots, whirl, rammed])
 
+	# 12. the spear: a tap stabs the foe in front, a hold cocks it back and letting go hurls it (harder the longer it was held)
+	_revive()
+	C.arms.set_main(C, "spear", 0)
+	var e0: Dictionary = S.enemies.list[0]
+	C.x = e0.x; C.z = e0.z - 2.2; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	for i in 60: _tick()
+	var hp0: float = e0.hp
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick(); C.inp.atk = false
+	var thrust := 0.0
+	for i in 40:
+		_tick()
+		thrust = maxf(thrust, C.tpa.stab_k())
+	var stabbed: float = hp0 - e0.hp
+	for i in 60: _tick()
+	var s2: int = S.combat.shots.size()
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick()
+	var cocked := 0.0
+	for i in 50:
+		C.inp.atk_held += DT; _tick()
+		cocked = maxf(cocked, C.tpa.sp_k)
+	var charge: float = C.arms.throw_charge
+	C.inp.atk = false
+	for i in 40: _tick()
+	var spears: Array = S.combat.shots.slice(s2).filter(func(sh): return sh.get("kind") == "yari")
+	var hurled: int = spears.size()
+	var dmg_k: float = spears[-1].dmg if hurled else 0.0
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(stabbed > 0.0 and thrust > 0.9 and cocked > 0.8 and charge > 0.5 and hurled >= 1,
+		"spear: stab took %.0f hp (thrust %.2f), held %.2f cocked, charge %.2f, hurled %d (dmg %.1f)" % [stabbed, thrust, cocked, charge, hurled, dmg_k])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 

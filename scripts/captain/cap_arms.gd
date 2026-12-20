@@ -115,9 +115,39 @@ func update(C, dt: float, real_dt: float) -> void:
 	aimK = Captain.damp(aimK, 1.0 if ranged and C.inp.aim else 0.0, 10.0, real_dt)
 	if not ranged:
 		spinV = 0.0
+		sp_press = false; sp_ready = false; stab_a = {}
 		return
 	var ST := stage()
 	var want: bool = C.inp.atk and not (C.act and C.act.kind == "dodge")
+	# batch 35: the spear line. Out of first person a TAP stabs, HOLD (CAP_HOLD) and let go hurls it (up to 0.6 s more throws
+	# harder). Aimed, every click hurls. The bayonet guns stab whatever is close in front instead of shooting it (not aiming)
+	stabT = maxf(0.0, stabT - dt)
+	if not stab_a.is_empty(): _stab_step(C, dt)
+	var aimed := aimK > 0.5
+	if ST.get("kind", "") == "yari" and not aimed:
+		if C.inp.atk_down and not (C.act and C.act.kind == "dodge"):
+			sp_press = true; sp_ready = false; throw_charge = 0.0
+		if sp_press:
+			C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, dt * 14.0); C.combat_t = C.sim_t
+			if C.inp.atk:
+				var hf: float = C.inp.atk_held
+				if hf >= CapMoves.CAP_HOLD and fireT <= 0.25:
+					sp_ready = true; throw_charge = clampf((hf - CapMoves.CAP_HOLD) / 0.6, 0.0, 1.0)
+			else:
+				sp_press = false
+				if sp_ready: sp_ready = false; throw_buf = C.sim_t
+				else: stab_buf = C.sim_t   # a tap a moment early still stabs when the spear is back in hand
+		if throw_buf > 0.0 and fireT <= 0.0: throw_buf = 0.0; shoot(C)
+		if throw_buf > 0.0 and C.sim_t - throw_buf > 0.5: throw_buf = 0.0
+		if stab_buf > 0.0 and stabT <= 0.0 and fireT <= 0.05 and not sp_press: stab_buf = 0.0; stab(C, ST)
+		if stab_buf > 0.0 and C.sim_t - stab_buf > 0.3: stab_buf = 0.0
+		return
+	if sp_press or sp_ready: throw_charge = 0.0
+	sp_press = false; sp_ready = false; throw_buf = 0.0; stab_buf = 0.0
+	if ST.get("stab") and want and not aimed and stabT <= 0.0 and stab_a.is_empty() and stab_foes(C, ST.stab, 1).size():
+		stab(C, ST)
+		return
+	if not stab_a.is_empty(): return   # the bayonet is out: no shot until it comes back
 	spinV = Captain.damp(spinV, 1.0 if want and ST.get("spin", false) else 0.0, 2.2 if want else 1.4, dt)
 	spinA = fmod(spinA + spinV * 40.0 * dt, TAU)
 	if want or aimK > 0.5:
@@ -176,6 +206,70 @@ func shoot(C) -> void:
 	_go(C)
 
 var _pend := []
+var stabT := 0.0          # the stab's cooldown
+var stab_a := {}          # the thrust under way {t, hit, S, mul, bleed}
+var sp_press := false
+var sp_ready := false     # the spear held cocked (a hold)
+var throw_charge := 0.0   # how hard the held spear goes (0..1)
+var throw_buf := 0.0
+var stab_buf := 0.0
+
+## batch 35: the spear's (and the bayonet's) thrust
+func stab(C, ST: Dictionary) -> void:
+	var S: Dictionary = ST.stab
+	var RS := ranged_stats()
+	stabT = 1.0 / (float(S.rate) * RS.rate / float(ST.rate))   # level ups quicken it as they quicken the shot
+	stab_a = { t = 0.0, hit = false, S = S, mul = RS.mul, bleed = ST.get("bleed", false) }
+	C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, 0.6); C.combat_t = C.sim_t
+	if C.tpa: C.tpa.stab_t0 = C.sim_t
+	Bus.emit("sfx", "whoosh", { possessed = true, x = C.x, z = C.z })
+
+func _stab_step(C, dt: float) -> void:
+	stab_a.t += dt
+	if not stab_a.hit and stab_a.t >= 0.095:
+		stab_a.hit = true
+		_stab_hit(C)
+	if stab_a.t > 0.3: stab_a = {}
+
+## the foes along the thrust, nearest first (a narrow lane straight ahead of him)
+func stab_foes(C, S: Dictionary, mx: int) -> Array:
+	var fx: float = sin(C.cam_yaw)
+	var fz: float = cos(C.cam_yaw)
+	var out := []
+	C.for_foes(C.x, C.z, float(S.reach) + 4.0, func(e):
+		if not C.ev(e, "alive", true) or C.ev(e, "untargetable", false): return
+		var r: float = C.ev(e.def, "rad", 1.0) * C.ev(e, "scale", 1.0)
+		var dx: float = e.x - C.x
+		var dz: float = e.z - C.z
+		var al := dx * fx + dz * fz
+		var lat := absf(dx * fz - dz * fx)
+		if al < -0.2 or al > float(S.reach) + r * 0.85 or lat > float(S.w) + r * 0.8 or float(C.ev(e, "y", 0.0)) - C.y > 3.0 + r: return
+		out.append([al, e]))
+	out.sort_custom(func(a, b): return a[0] < b[0])
+	return out.slice(0, mx).map(func(o): return o[1])
+
+func _stab_hit(C) -> void:
+	var S: Dictionary = stab_a.S
+	var list := stab_foes(C, S, int(S.get("n", 2)))
+	var base: float = C.dmg_base * float(S.dmg) * float(stab_a.mul)
+	var fx: float = sin(C.yaw)
+	var fz: float = cos(C.yaw)
+	var Cb: Node = C._n("Combat")
+	for i in list.size():
+		var e = list[i]
+		var dmg: float = base * ([1.0, 0.8, 0.65][i] if i < 3 else 0.55)
+		C._damage(e, dmg, { shred = 1.3, fxDir = Vector2(fx, fz) })
+		if stab_a.bleed and C.ev(e, "alive", true) and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * 0.12, 4, 5], C.src)
+		if Cb and Cb.has_method("knock"): Cb.knock(e, 0.7)
+		if e is Dictionary:
+			e.flinch = 1.0
+			if not e.get("boss", false) and str(C.ev(e.def, "size", "M")) in ["XS", "S", "M"]: e.staggerT = maxf(float(e.get("staggerT", 0.0)), 0.18)
+		if i == 0: Bus.emit("sfx", "cutHit", { possessed = true, x = e.x, z = e.z, size = str(C.ev(e.def, "size", "M")) })
+		if not C.ev(e, "alive", true): C.on_cut(e)
+	if list.size():
+		var K: Node = C._n("Cam")
+		if K and K.has_method("shake"): K.shake(0.1)
+		Bus.emit("fx", "stab", { x = list[0].x, y = C.y + 1.2, z = list[0].z })
 
 func _go(C) -> void:
 	var ST := stage()
@@ -186,7 +280,8 @@ func _go(C) -> void:
 	if ST.get("shell", false):
 		t.y = C.ground_y(t.x, t.z)
 	var n := int(ST.get("n", 1))
-	var dmg: float = C.dmg_base * RS.dmg * (AIM_BONUS if aimK > 0.5 else 1.0)
+	var dmg: float = C.dmg_base * RS.dmg * (AIM_BONUS if aimK > 0.5 else 1.0) * (1.0 + 0.45 * throw_charge if ST.get("stab") and throw_charge > 0.0 else 1.0)
+	throw_charge = 0.0
 	if aimK > 0.5:
 		kick = minf(1.4, kick + (0.12 if ST.get("spin", false) else (0.45 if ST.get("scope", false) else 0.6)))
 	var drop: Dictionary = KsData.table("drop")

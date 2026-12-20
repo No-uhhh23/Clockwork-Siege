@@ -36,6 +36,7 @@ var hold := 0.3
 var pw := 0.0
 var sp_k := 0.0
 var pend_sp := 1.0
+var pend_ch := 0.0
 var head_yaw := 0.0
 var free_ax = null
 var pole_r = null
@@ -351,7 +352,7 @@ func update(dt: float, _real_dt: float) -> void:
 func _spear(T: float, pr: float, ap: float, breathe: float, dt: float) -> void:
 	var c := cyc(pr, 0.3)
 	var sk := stab_k()
-	var ch := 0.0   # the held throw's charge (the hold-throw is a later chunk)
+	var ch: float = pend_ch if c.pend else C.arms.throw_charge   # (the charge is spent when the shot is called: the whip keeps the draw it had)
 	var h0: Vector3 = tp.h
 	var q0: Quaternion = tp.q
 	var cock := Vector3(-0.34, 1.66 + 0.03 * ch, -0.4 - 0.12 * ch)
@@ -389,7 +390,8 @@ func _spear(T: float, pr: float, ap: float, breathe: float, dt: float) -> void:
 		ph = 1.0; fade = 1.0 - e_io(clampf(q / 0.7, 0.0, 1.0))
 		tp.L = 0; tp.free = Vector3(0.24, 1.08 + breathe, 0.22).lerp(Vector3(0.28, 1.04, 0.1), fade)
 	else:
-		sp_k = C.damp(sp_k, 0.0, 9.0, dt)
+		var rdy: bool = C.arms.sp_ready and C.ctl
+		sp_k = C.damp(sp_k, 1.0 if rdy else 0.0, 11.0 if rdy else 9.0, dt)
 		var e := e_io(sp_k)
 		if e > 0.002: tp.h = h0.lerp(cock, e); tp.q = q0.slerp(qCock, e)
 		ph = -e
@@ -480,7 +482,7 @@ func _guns(k: String, T: float, pr: float, want: bool, breathe: float, sway: flo
 			else: st.rocket = q > 0.24 and q < 0.66
 			ldir = bdir
 
-## batch 35: the thrust's envelope (the bayonet / spear stab is a later chunk: stab_t0 stays unset until then)
+## batch 35: the thrust's envelope (Arms.stab sets stab_t0)
 func stab_k() -> float:
 	var t: float = C.sim_t - stab_t0
 	if t < 0.0 or t > 0.36: return 0.0
@@ -510,7 +512,7 @@ func shot_delay() -> float:
 			p_th0 = theta; p_dth = dth; d = clampf(dth / 26.0, 0.06, 0.2)
 		elif k == "chistera": d = 0.1
 		elif k == "spear" or k == "javelin":
-			pend_sp = sp_k; d = 0.085 if pend_sp > 0.8 else 0.17
+			pend_sp = sp_k; pend_ch = C.arms.throw_charge; d = 0.085 if pend_sp > 0.8 else 0.17
 	pend0 = T; rel_t = T + d
 	return d
 
