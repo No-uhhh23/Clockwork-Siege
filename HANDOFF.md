@@ -26,10 +26,10 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-9 DONE (Dec 20)**, see "Captain + Arms" below. Next: cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-2 DONE (Dec 20), see "UI, HUD, Meta, Save".
-   Still open: TowerMenu / Picker (1-2-3 on foot, with Towers), the castle-upgrades screen (UI.openCastle, with Castle), the
-   Weapons menu (with Arms), the field half of Loot (coins/gems/relics/gear on the ground, onKill drops), WeaponFind /
-   StoryCine / HeartBoss cinematics, BreachCine.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-3 DONE (Dec 20), see "UI, HUD, Meta, Save".
+   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), the field half of Loot
+   (coins/gems/relics/gear on the ground, onKill drops), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+   button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
@@ -134,12 +134,21 @@ V6.2's closure, so any other thread can add names to its NAMES list to export a 
   data-a names). Flags come from V6.2's Bus events: towerBuilt, possess(t), enhance, repaired, towerUpgraded, relicPicked,
   castleUp, gearFound, keepEnter, guardHired, villageIn; Lessons also count Bus `thrown`. Tips for systems not ported yet
   never fit, so they simply wait. Tower reads: `form`, `dur`, `durMax`, `branch`, `canUpgrade()`, `enhanceCost()` (snake ok).
+**Chunk 3, the tower UI** (`scripts/ui/tower_ui.gd`, `UI.tw`): V6.2 Choice.build / upgrade / vows / reset as big cards
+(`UI.tw.build(plot)`, `upgrade_choice(t)`, `vows(t)`, `reset_choice(t)`; queued while another is open; Esc / Not now snoozes a
+tower 20 s), the evolve watcher (a tower that can evolve raises its cards), Battle's tower actions that no port had
+(`UI.tw.raise_tower(plot, id)`, `reset_tower(t, id)`, `upgrade(t, id)`, `buy_repair(t)`: Battle's own are used if it grows
+raiseTower / resetTower / upgrade), the tower panel (`render_panel`, used by Hud's selection panel and by TowerMenu), and
+TowerMenu (U inside a tower: next form if ready, else the panel over a stopped game). The possession HUD is
+`scripts/hud/poss_hud.gd` (`Hud.poss`: crosshair, hit marker via Bus possessHit, overdrive bar + charges, durability,
+Evolve U / Upgrade G strip, spin-up, castle alert, streak, radar centred on the tower). Clicking plots / towers in the 3D
+view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` and `Hud.select(tower)`.
 - Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
   calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
 (the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
 Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
-**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro):
+**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro, `--only=towers` for build_cards / tower_panel / possess):
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
