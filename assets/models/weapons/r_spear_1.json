@@ -1,0 +1,1 @@
+{"path":"spear","stage":1,"name":"Bayonet Arquebus","ico":"a_arquebus","kind":"bullet","dmg":3.1,"rate":0.9,"speed":135,"pierce":3,"range":95,"smoke":true,"sfx":"musket","stab":{"dmg":7,"rate":1.6,"reach":2.9,"w":0.8,"n":2},"desc":"A matchlock with a long bayonet: it fires, and whatever gets close is stabbed."}

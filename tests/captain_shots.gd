@@ -1,0 +1,92 @@
+extends SceneTree
+## Captain screenshots: the rig in several moments (guard, run, a flurry cut, Kabuto-wari, the iai dash, a flip, a leap, the bow aimed,
+## first-person aim, the over-the-shoulder game view). Run:
+##   xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain [--stage=5]
+
+var C
+var S
+var out := "shots/captain"
+var stage := 5
+const DT := 1.0 / 60.0
+
+func _init() -> void:
+	await process_frame
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="): out = a.substr(6)
+		if a.begins_with("--stage="): stage = int(a.substr(8))
+	DirAccess.make_dir_recursive_absolute(out)
+	S = (load("res://scenes/captain/captain_test.tscn") as PackedScene).instantiate()
+	S.playable = false
+	root.add_child(S)
+	await process_frame
+	C = root.get_node("Captain")
+	C.set_process(false)
+	C.set_look(stage)
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0
+	var side := Camera3D.new()
+	S.add_child(side)
+	_run(40)
+	await _shot(side, "1_guard")
+	C.inp.move = Vector2(0, 1); C.x = 40; C.z = -30
+	_run(40)
+	await _shot(side, "2_run")
+	C.inp.move = Vector2(0, 0.0); _run(8)
+	C.inp.sprint = true; C.inp.move = Vector2(0, 1); _run(30)
+	await _shot(side, "3_sprint")
+	C.inp.sprint = false; C.inp.move = Vector2.ZERO; C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; _run(60)
+	C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(10)
+	await _shot(side, "4_flurry_cut")
+	_run(40)
+	await _shot(side, "5_kabuto")
+	_run(60)
+	C.inp.jump_hit = true; _run(12); C.inp.jump_hit = true; _run(14)
+	await _shot(side, "6_flip")
+	_run(80)
+	C.inp.atk_down = true; C.inp.atk = true
+	for i in 30:
+		C.inp.atk_held += DT; C.inp.atk = true; _run(1)
+	await _shot(side, "7_iai_hold")
+	C.inp.atk = false; _run(4)
+	await _shot(side, "8_iai_dash")
+	_run(60)
+	var t: Dictionary = S.tower_stub.list[1]
+	C.x = t.x - 14; C.z = t.z - 10; C.cam_yaw = atan2(t.x - C.x, t.z - C.z); _run(2)
+	C.inp.interact_hit = true; _run(14)
+	await _shot(side, "9_leap", true)
+	_run(60); C.inp.interact_hit = true; _run(80)
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0
+	C.arms.set_main(C, "bow", 1); C.inp.atk = true; _run(30); C.inp.atk = false
+	await _shot(side, "10_musket_ready")
+	C.inp.aim = true; _run(30)
+	S.cam.current = true
+	await _frames()
+	root.get_texture().get_image().save_png(out.path_join("11_first_person.png"))
+	C.inp.aim = false; _run(30)
+	C.arms.set_main(C, "blade", 0)
+	C.yaw = 0.6; C.cam_yaw = 0.6; C.inp.move = Vector2(0, 1); _run(50)
+	C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(9)
+	S.cam.current = true
+	await _frames()
+	root.get_texture().get_image().save_png(out.path_join("12_game_view.png"))
+	print("SHOTS saved in ", out)
+	quit()
+
+func _run(n: int) -> void:
+	for i in n:
+		C.step(DT, DT)
+
+func _frames() -> void:
+	for i in 3:
+		await process_frame
+
+## a 3/4 front view of him (follow = frame the whole leap)
+func _shot(cam: Camera3D, name: String, follow := false) -> void:
+	var c := Vector3(C.x, C.y + 1.4, C.z)
+	var a: float = C.yaw + 0.75
+	var d := 9.0 if follow else 4.6
+	cam.position = c + Vector3(sin(a) * d, 0.5 if not follow else 2.0, cos(a) * d)
+	cam.look_at(c)
+	cam.fov = 50
+	cam.current = true
+	await _frames()
+	root.get_texture().get_image().save_png(out.path_join(name + ".png"))

@@ -45,8 +45,13 @@ func clear() -> void:
 func kill_pts(e: Variant) -> float:
 	var K: Dictionary = KsData.table("kill_k")
 	var k := float(K.boss) if KsU.g(e, &"boss", false) else float(K.warlord) if KsU.g(e, &"warlord", false) else float(K.brute) if KsU.g(e, &"brute", false) else float(K.get(KsU.size(e), 1))
-	var swell: Variant = KsU.call_sys("Siege", &"kill_swell")
-	return k / KsU.f(e, &"lk", 1.0) / (1.0 if KsU.g(e, &"boss", false) or KsU.g(e, &"warlord", false) or swell == null else float(swell))
+	return k / KsU.f(e, &"lk", 1.0) / (1.0 if KsU.g(e, &"boss", false) or KsU.g(e, &"warlord", false) else kill_swell())
+
+## V6.2 killSwell: when the siege director grows the horde a kill counts for less (Waves.siege.kill_swell, Enemies thread)
+func kill_swell() -> float:
+	var W := KsU.node("Waves")
+	var S: Variant = W.get("siege") if W else null
+	return float(S.kill_swell()) if S != null and S.has_method(&"kill_swell") else 1.0
 
 ## batch 40: the killer gets the foe's worth (x2 while you're in it), up to two helpers an assist share, a slice goes to the climbers
 func kill_credit(t: Tower, e: Variant) -> void:

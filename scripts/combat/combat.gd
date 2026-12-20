@@ -75,7 +75,11 @@ func near(x: float, z: float, r: float) -> Array:
 
 func damage(e: Variant, amt: float, dtype: String, src: Variant, opts: Dictionary = {}) -> float:
 	var en := enemies()
-	return en.damage(e, amt, dtype, src, opts) if en else 0.0
+	if en == null: return 0.0
+	# V6.2 tested opts.crit / opts.at for truth: a 0 crit or a null point means none (the Enemies port tests has())
+	if opts.has("crit") and not (float(opts.crit) > 0): opts.erase("crit")
+	if opts.has("at") and opts.at == null: opts.erase("at")
+	return en.damage(e, amt, dtype, src, opts)
 
 func nearest_n(x: float, z: float, r: float, n: int, exclude: Variant, detect: bool) -> Array:
 	var en := enemies()
@@ -156,7 +160,7 @@ func track_bigs() -> void:
 	if en and "list" in en:
 		for e in en.list:
 			if not KsU.alive(e): continue
-			var b := is_big(e); KsU.s(e, &"big", b)
+			var b := is_big(e); KsU.s(e, &"big", 1 if b else 0)
 			if b:
 				out.append(e); var H := hull(e); br = maxf(br, maxf(-H.z0, H.z1) + H.r)
 	bigs = out; big_r = br
@@ -246,8 +250,9 @@ func lead(e: Variant, ox: float, oy: float, oz: float, speed: float) -> Vector3:
 	var out := Vector3(e.x, e.y, e.z)
 	var path: Variant = KsU.g(e, &"path")
 	if path is Object and path.has_method(&"at"):
-		var o := {}; path.at(KsU.f(e, &"s") + sp * t * 0.95, KsU.f(e, &"lane"), o)
-		out = Vector3(o.get("x", e.x), o.get("y", e.y), o.get("z", e.z))
+		var o: Variant = _path_out()
+		path.at(KsU.f(e, &"s") + sp * t * 0.95, KsU.f(e, &"lane"), o)
+		out = Vector3(KsU.f(o, &"x", e.x), KsU.f(o, &"y", e.y), KsU.f(o, &"z", e.z))
 	elif t > 0:
 		var yw := KsU.f(e, &"yaw"); out.x += sin(yw) * sp * t * 0.95; out.z += cos(yw) * sp * t * 0.95
 	var y0: float = e.y if KsU.g(e, &"kite", false) else out.y
@@ -255,6 +260,14 @@ func lead(e: Variant, ox: float, oy: float, oz: float, speed: float) -> Vector3:
 	if KsU.g(e, &"big", false):
 		var P := aim_at(e); out.x += P.x - e.x; out.z += P.z - e.z; out.y = y0 + (P.y - e.y)
 	return out
+
+var _po: Variant = null
+## GamePath.at writes into a GamePath.Out (Enemies thread); a dictionary for anything else
+func _path_out() -> Variant:
+	if _po == null:
+		var gp: Variant = load("res://scripts/enemies/game_path.gd") if ResourceLoader.exists("res://scripts/enemies/game_path.gd") else null
+		_po = gp.Out.new() if gp != null else {}
+	return _po
 
 func update(dt: float) -> void:
 	sim_t += dt
@@ -660,7 +673,7 @@ func update_zones(dt: float) -> void:
 				for e in near(z.x, z.z, z.r * 1.3): damage(e, z.burst, "magic", z.get("src"))
 			continue
 		if z.moving and z.get("path") is Object:
-			z.s = maxf(0, float(z.get("s", 0)) - z.moving * dt); var oo := {}; z.path.at(z.s, 0, oo); z.x = oo.x; z.z = oo.z; z.y = oo.y
+			z.s = maxf(0, float(z.get("s", 0)) - z.moving * dt); var oo: Variant = _path_out(); z.path.at(z.s, 0, oo); z.x = KsU.f(oo, &"x"); z.z = KsU.f(oo, &"z"); z.y = KsU.f(oo, &"y")
 		z.tick -= dt
 		var tick_now: bool = z.tick <= 0
 		if tick_now: z.tick = 0.25

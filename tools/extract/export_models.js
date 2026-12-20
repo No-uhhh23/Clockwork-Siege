@@ -13,6 +13,24 @@ const JOBS = {
   units: { list: `Object.keys(K.B18.UNIT_TYPES).filter(k => K.B18.UNIT_TYPES[k].geo)`, build: `(id) => { const B = new K.MB(); K.B18.UNIT_TYPES[id].geo(B); const u = K.B18.UNIT_TYPES[id]; return { obj: X.fromGeo(B.geometry(true), id), meta: X.meta(u) }; }` },
   captain: { list: `K.Cap.CAP_STAGES.map((s, i) => i).filter(i => K.Cap.CAP_STAGES[i])`, build: `(i) => { const p = K.Cap.buildCaptainModel(+i, {}); X.nameKeys(p); return { obj: p.g, meta: X.meta(p) }; }` },
   projectiles: { list: `Object.keys(K.Combat.meshes)`, build: `(id) => ({ obj: X.fromGeo(K.Combat.meshes[id].mesh.geometry, id), meta: { cap: K.Combat.meshes[id].cap } })` },
+  // the captain's weapons on their own (weapon space: +Y up the haft from the right hand's grip), so Godot swaps them onto any look:
+  // wN = the katana line's look at gear tier N (stick, bokken, katanas), evoN / evo4t = the blade evolutions (Heaven Splitters pair),
+  // hammerN / axeN = the hammer and axe lines (twin axes carry weaponL), r_<path>_<stage> = the ranged arms in hand (Arms.build; bows and
+  // slings are TPA's rig, exported as built). Sidecar: w = the builder's wInfo (grip points, blade base/tip, kind, pole, heavy, twin).
+  weapons: { list: `[...Array(13).keys()].map(i => 'w' + i).concat([1, 2, 3, 4].map(i => 'evo' + i), ['evo4t'], [0, 1, 2, 3, 4].map(i => 'hammer' + i), [0, 1, 2, 3, 4].map(i => 'axe' + i),
+      ...['bow', 'sling', 'spear'].map(k => K.B53.ARMS_PATHS[k].stages.map((st, i) => 'r_' + k + '_' + i)))`,
+    build: `(id) => {
+      const AP = K.B53.ARMS_PATHS, root = new X.T.Object3D(); root.name = id; let meta = {};
+      if (id.startsWith('r_')) { const [, k, si] = id.split('_'); const A = K.B53.Arms, g = A.build(k, +si); g.name = 'weapon'; root.add(g); if (A.gunL) { A.gunL.name = 'gunL'; root.add(A.gunL); }
+        if (!g.children.length) { const p = K.Cap.buildCaptainModel(5, {}); try { K.B53.TPA.build({ parts: p, g: p.g, x: 0, y: 0, z: 0 }, (K.B53.TPA_KEYS || {})[k] ? K.B53.TPA_KEYS[k][+si] : k); const tr = K.B53.TPA.root; if (tr) { tr.parent && tr.parent.remove(tr); tr.name = 'tpa'; root.add(tr); } } catch (e) {} }
+        meta = Object.assign({ path: k, stage: +si }, X.meta(AP[k].stages[+si])); return { obj: root, meta }; }
+      const T = {}; let m;
+      if ((m = /^w([0-9]+)$/.exec(id))) { T.weapon = +m[1]; T.evo = 0; T.melee = { key: '' }; }
+      else if ((m = /^evo([0-9])(t?)$/.exec(id))) { T.evo = +m[1]; T.melee = { key: '' }; }
+      else if ((m = /^(hammer|axe)([0-9])$/.exec(id))) { const si = +m[2]; T.evo = 0; T.melee = { key: m[1] + si, line: m[1], look: AP[m[1]].stages[si].look, si }; }
+      const p = K.Cap.buildCaptainModel(5, { tiers: T });
+      for (const [nm, w] of [['weapon', p.weapon], ['weaponL', p.weaponL]]) if (w && w.isObject3D) { w.parent && w.parent.remove(w); w.name = nm; w.position.set(0, 0, 0); w.quaternion.set(0, 0, 0, 1); root.add(w); }
+      return { obj: root, meta: { w: X.meta({ w: p.w }).w, look: { weapon: p.look.weapon, blade: p.look.blade } } }; }` },
   relics: { list: `K.RELIC_DEFS.map(r => r.id)`, build: `(id) => ({ obj: X.fromGeo(K.Castle.relicGeo(id), id), meta: {} })` },
 };
 (async () => {

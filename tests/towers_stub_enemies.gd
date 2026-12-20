@@ -2,7 +2,7 @@ extends Node
 ## Test stand-in for the Enemies autoload (thread 2), with the same snake_case API Combat / Towers call:
 ## damage, kill, for_radius, find, nearest_n, list, key_world, at_castle_n. Dummies walk a straight line (or stand) and never hurt.
 
-class Foe extends RefCounted:
+class DummyFoe extends RefCounted:
 	var x := 0.0; var y := 0.0; var z := 0.0; var yaw := 0.0; var hp := 1e9; var max_hp := 1e9; var plates := 0.0
 	var def := {"center": 0.6, "rad": 0.8, "size": "M", "speed": 0.0}
 	var alive := true; var uid := 0; var scale := 1.0; var s := 0.0; var smoke := false; var reveal_t := 0.0
@@ -17,8 +17,8 @@ var kills := 0
 var _uid := 0
 var use_crit := true   # the DPS test turns crits off (they are a plain multiplier; luck made it flaky)
 
-func spawn(p: Vector3, d: Dictionary = {}, vel := Vector3.ZERO, hp := 1e9) -> Foe:
-	var e := Foe.new(); e.x = p.x; e.y = p.y; e.z = p.z; e.hp = hp; e.max_hp = hp; _uid += 1; e.uid = _uid
+func spawn(p: Vector3, d: Dictionary = {}, vel := Vector3.ZERO, hp := 1e9) -> DummyFoe:
+	var e := DummyFoe.new(); e.x = p.x; e.y = p.y; e.z = p.z; e.hp = hp; e.max_hp = hp; _uid += 1; e.uid = _uid
 	e.def = e.def.duplicate(); e.def.merge(d, true)
 	e.vx = vel.x; e.vz = vel.z; e.def.speed = vel.length(); e.yaw = atan2(vel.x, vel.z)
 	list.append(e)
