@@ -78,6 +78,16 @@ func _init() -> void:
 	G.start_battle(0, run)
 	await frames(3)
 	check(B.wave == 3 and B.hearts == 2 and B.state == "between", "Continue resumes at wave 4 (wave %d, hearts %d, %s)" % [B.wave, B.hearts, B.state])
+	# ---- the castle falls: the breach cinematic, then the defeat screen
+	var cam0: Vector3 = G.camera.global_position
+	B.gate = 0.0
+	B.defeat()
+	check(B.state == "breach" and G.cine.on, "the castle's fall plays (Battle %s)" % B.state)
+	await create_timer(1.0).timeout
+	check(G.camera.global_position.distance_to(cam0) > 0.5, "the camera flies to the breach")
+	await create_timer(6.0).timeout
+	check(B.state == "defeat" and not G.cine.on, "then the defeat (Battle %s)" % B.state)
+	check(UI.mode == "result", "the defeat screen shows (UI mode %s)" % UI.mode)
 	G.to_title()
 	await frames(2)
 	print("GAME ", "PASS" if fails.is_empty() else "FAIL: " + ", ".join(fails))
