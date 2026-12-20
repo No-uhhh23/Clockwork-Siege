@@ -448,7 +448,7 @@ func update_control(real_dt: float, dt: float) -> void:
 	var spd := Vector2(mvx, mvz).length()
 	if spd > 0.4: step_t += dt * (6.5 + spd * 0.42)
 	else: step_t = damp(step_t, round(step_t / PI) * PI, 10, dt)
-	if (stance and not sprinting or charging) and free:
+	if (stance and not sprinting or charging) and free and not whirl:
 		yaw = ang_approach(yaw, cam_yaw, dt * 12.0)
 	# dodge (V): a quick sidestep, untouchable for its first quarter-second; pressed up to 0.15 s early it still fires
 	if inp.dodge_hit: dodge_buf = sim_t

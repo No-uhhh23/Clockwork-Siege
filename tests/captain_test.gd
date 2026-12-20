@@ -147,6 +147,8 @@ func _init() -> void:
 		C.inp.atk = false
 		for i in 25: _tick()
 	var fury: float = C.art.fury
+	for i in 60: _tick()   # a rising cut may have hopped him up: let him land and the chain lapse
+	C.act = null; C.combo_n = 0
 	kinds.clear()
 	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
 	var spun := 0.0
