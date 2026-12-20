@@ -24,7 +24,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-3 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-4 DONE (Dec 20)**, see "Captain + Arms" below. Next:
    TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
@@ -233,7 +233,12 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
   copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
   in V6.2 too (its fore-end grip at gl 0.42 is out of CapIK reach from the left shoulder), so that is faithful, not a bug.
-- Not yet (next chunks): TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
+- Chunk 4 (`cap_fpv.gd` CapFPV = Captain.arms.vm, under the camera while aiming): V6.2's first-person arms for every ranged weapon
+  (bow/yumi draw and nock, long guns rammed, javelin, sling whirl + thrust, slingshot, chistera, mortar fire-pot, mini1, the twin
+  minis/rockets). Assets by `tools/extract/export_fpv.js` -> assets/models/fpv (arms.glb: fingers/thumbs are real skinned meshes on
+  bones hroot/f<i>_<j>/t0/t1, curled per frame; w_<key>.glb weapons with parts named after FPV's W.p; thr_<id>.glb throwables).
+  Shots: `tests/captain_fpv_shots.gd`. Not yet: ammo belts, the throw while aiming, the view guard, V6.2's separate depth pass.
+- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), throwables (R),
   spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
