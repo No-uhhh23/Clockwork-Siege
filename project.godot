@@ -19,6 +19,8 @@ Enemies="*res://scripts/enemies/enemies.gd"
 Waves="*res://scripts/waves/waves.gd"
 Battle="*res://scripts/battle/battle.gd"
 Captain="*res://scripts/captain/captain.gd"
+Sfx="*res://scripts/audio/sfx.gd"
+Music="*res://scripts/audio/music.gd"
 
 [display]
 
