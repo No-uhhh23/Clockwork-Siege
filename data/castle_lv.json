@@ -1,0 +1,45 @@
+[
+ null,
+ {
+  "id": "hamlet",
+  "name": "Hamlet",
+  "jp": "村",
+  "hp": 100,
+  "desc": "A farmhouse, a well and a bamboo fence."
+ },
+ {
+  "id": "stockade",
+  "name": "Stockade",
+  "jp": "砦",
+  "hp": 140,
+  "desc": "A palisade of sharpened logs and two watchtowers."
+ },
+ {
+  "id": "manor",
+  "name": "Stone Manor",
+  "jp": "館",
+  "hp": 190,
+  "desc": "Ishigaki stone walls and a two-tier keep."
+ },
+ {
+  "id": "castle",
+  "name": "Castle",
+  "jp": "城",
+  "hp": 250,
+  "desc": "White walls, corner turrets and a three-tier keep."
+ },
+ {
+  "id": "great",
+  "name": "Great Castle",
+  "jp": "大城",
+  "hp": 320,
+  "desc": "A four-tier keep trimmed in gold."
+ },
+ {
+  "id": "fortress",
+  "name": "Clockwork Fortress",
+  "jp": "絡繰城",
+  "hp": 400,
+  "desc": "Five tiers, brass gears and golden shachihoko."
+ }
+]

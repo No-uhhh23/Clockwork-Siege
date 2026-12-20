@@ -1,0 +1,114 @@
+[
+ {
+  "id": "horai",
+  "rank": 2,
+  "name": "Hōrai Mainspring",
+  "jp": "発条",
+  "desc": "Newly raised towers start with 60% of the kills needed for Tier II."
+ },
+ {
+  "id": "shimenawa",
+  "rank": 3,
+  "name": "Shimenawa of the Gate",
+  "jp": "注連",
+  "desc": "The castle gate gains +40 integrity."
+ },
+ {
+  "id": "tengu",
+  "rank": 4,
+  "name": "Tengu Feather",
+  "jp": "天狗",
+  "desc": "Possessed towers deal +30% damage and fill Resonance 25% faster."
+ },
+ {
+  "id": "kitsune",
+  "rank": 5,
+  "name": "Kitsune Mask",
+  "jp": "狐面",
+  "desc": "Every tower gains spirit sight: smoke-veiled foes can be targeted."
+ },
+ {
+  "id": "gear",
+  "rank": 6,
+  "name": "Myriad Gear",
+  "jp": "歯車",
+  "desc": "All towers earn +20% XP."
+ },
+ {
+  "id": "gunbai",
+  "rank": 8,
+  "name": "Takeda War Fan",
+  "jp": "軍配",
+  "desc": "Barracks soldiers have +35% health and damage."
+ },
+ {
+  "id": "flint",
+  "rank": 10,
+  "name": "Tanegashima Flint",
+  "jp": "火打",
+  "desc": "Arsenal towers fire 15% faster."
+ },
+ {
+  "id": "magatama",
+  "rank": 12,
+  "name": "Jade Magatama",
+  "jp": "勾玉",
+  "desc": "Onmyō towers deal +20% damage."
+ },
+ {
+  "id": "hachiman",
+  "rank": 14,
+  "name": "Arrow of Hachiman",
+  "jp": "八幡",
+  "desc": "All towers gain +10% range."
+ },
+ {
+  "id": "ishigaki",
+  "rank": 16,
+  "name": "Ishigaki Stone",
+  "jp": "石垣",
+  "desc": "Engines that reach the gate deal 25% less damage."
+ },
+ {
+  "id": "gokuin",
+  "rank": 18,
+  "name": "Seal of Overdrive",
+  "jp": "極印",
+  "desc": "Overdrive lasts 40% longer."
+ },
+ {
+  "id": "key",
+  "rank": 21,
+  "name": "Golden Key",
+  "jp": "金鍵",
+  "desc": "Weak-point hits while possessed deal ×3 instead of ×2."
+ },
+ {
+  "id": "powder",
+  "rank": 24,
+  "name": "Ōtomo Powder",
+  "jp": "火薬",
+  "desc": "Blast damage +20%."
+ },
+ {
+  "id": "raijin",
+  "rank": 27,
+  "name": "Raijin’s Drum",
+  "jp": "雷鼓",
+  "desc": "Every 15 s a thunderbolt strikes the strongest foe on the field."
+ },
+ {
+  "id": "tesshin",
+  "rank": 30,
+  "name": "Iron Will",
+  "jp": "鉄心",
+  "desc": "Vowed towers deal +25% damage."
+ },
+ {
+  "id": "mannenin",
+  "rank": 35,
+  "name": "Myriad-Year Seal",
+  "jp": "万年",
+  "desc": "Endless waves award +50% Commander XP."
+ }
+]

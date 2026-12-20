@@ -1,0 +1,112 @@
+{
+ "lite": {
+  "lodD": 24,
+  "budget": 520000,
+  "samples": 0,
+  "bloom": false,
+  "lights": 0,
+  "shadow": 1024,
+  "dyn": [
+   0.6,
+   1
+  ],
+  "ink": false,
+  "detail": 0,
+  "casters": "none",
+  "shadowHz": 12,
+  "flora": 0.35,
+  "far": 0.45,
+  "fx": 0.4,
+  "ovDpr": 1,
+  "ovHz": 15,
+  "step": 0.04
+ },
+ "low": {
+  "lodD": 30,
+  "budget": 1000000,
+  "samples": 0,
+  "bloom": false,
+  "lights": 0,
+  "shadow": 1024,
+  "dyn": [
+   0.7,
+   1
+  ],
+  "ink": false,
+  "detail": 1,
+  "casters": "big",
+  "shadowHz": 30,
+  "flora": 0.6,
+  "far": 0.7,
+  "fx": 0.65,
+  "ovDpr": 1,
+  "ovHz": 20,
+  "step": 0.033
+ },
+ "medium": {
+  "lodD": 40,
+  "budget": 2100000,
+  "samples": 2,
+  "bloom": false,
+  "lights": 4,
+  "shadow": 2048,
+  "dyn": [
+   0.65,
+   1
+  ],
+  "ink": true,
+  "detail": 2,
+  "casters": "all",
+  "shadowHz": 0,
+  "flora": 0.85,
+  "far": 1,
+  "fx": 0.85,
+  "ovDpr": 1.5,
+  "ovHz": 30,
+  "step": 0.025
+ },
+ "high": {
+  "lodD": 55,
+  "budget": 3700000,
+  "samples": 4,
+  "bloom": false,
+  "lights": 6,
+  "shadow": 2048,
+  "dyn": [
+   0.6,
+   1
+  ],
+  "ink": true,
+  "detail": 2,
+  "casters": "all",
+  "shadowHz": 0,
+  "flora": 1,
+  "far": 1,
+  "fx": 1,
+  "ovDpr": 2,
+  "ovHz": 30,
+  "step": 0.025
+ },
+ "ultra": {
+  "lodD": 75,
+  "budget": 8400000,
+  "samples": 4,
+  "bloom": false,
+  "lights": 8,
+  "shadow": 4096,
+  "dyn": [
+   0.75,
+   1
+  ],
+  "ink": true,
+  "detail": 2,
+  "casters": "all",
+  "shadowHz": 0,
+  "flora": 1,
+  "far": 1,
+  "fx": 1,
+  "ovDpr": 2,
+  "ovHz": 30,
+  "step": 0.025
+ }
+}

@@ -1,0 +1,554 @@
+extends CanvasLayer
+## Autoload `Hud` (V6.2 section 24 HUD, Mark 3): the battle overlay. Icons first, words only where a choice is made.
+## In the village the full command view; out on the field (setField(true)) only the top strip, the drum, the captain and
+## the minimap. Everything is read each frame from the battle systems through Nb, so missing systems just show nothing:
+##   Battle: active attract state wave map mapIdx free gate gateMax ascDue betweenT betweenMax bonusT bonusMax prepStarted
+##           nextWave swordStart callWave() setAuto(on)
+##   Castle: stage() level      Loot: gold popAmt      Game: speed      Captain: g hp hpMax mode downT x z stageName() carrying
+##   Enemies: list (x z alive hp maxHp plates boss warlord def.size def.name)   Towers: list (x z form tier possessed broken)
+##   Cam / viewport Camera3D: yaw for the minimap; Cam.focus(x, z) on a minimap click
+## API kept from V6.2: build() show(on) setField(on) select(obj) toast(t) banner(jp, en, extra, cls) note(t, col, ms)
+## gearCard(id) keys(id, t, dur) doneHint(k) flashCastle() update(dt). Text takes Kit.markup ([b], [key]Q[/key], [ico=id]).
+
+const BOSS_BARS := 3
+var root: Control
+var built := false
+var field := false
+var sel: Variant = null
+var t := 0.0
+var top: PanelContainer
+var castle_bar: ProgressBar
+var castle_lv: Label
+var asc_pips: HBoxContainer
+var wave_l: RichTextLabel
+var gold_l: Label
+var gold_pop: Label
+var ready_btn: Button
+var ready_ring: Control
+var ready_l: RichTextLabel
+var auto_btn: CheckButton
+var goal_l: RichTextLabel
+var exit_l: RichTextLabel
+var cap_card: PanelContainer
+var cap_bar: ProgressBar
+var cap_n: Label
+var cap_k: Label
+var speed_btn: Button
+var minimap: Control
+var tbar: HBoxContainer
+var boss_col: VBoxContainer
+var toasts: VBoxContainer
+var cards: VBoxContainer
+var key_l: RichTextLabel
+var fps_l: Label
+var banner_l: Control
+var panel: PanelContainer
+var hp_ov: Control
+var pings: Array = []
+var arcs: Array = []
+var _ring_p := 0.0
+var _ring_gold := false
+var _c := {}   # last values written (V6.2 keyed its DOM writes the same way)
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Bus.on("waveStart", _on_wave_start)
+	Bus.on("gearFound", func(id = null, _b = null, _c2 = null): gear_card(id))
+	Bus.on("castleUp", func(stage = null, rel = null, new_tier = null):
+		if built: banner(rel.name if rel is Dictionary else "", "Castle stage %s" % stage, "It rises" if new_tier else ""))
+	Bus.on("rankUp", func(r = null, _b = null, _c2 = null): if built: toast("[ico=m_rank][b]Rank %s[/b] · %s" % [r, Meta.rank_info().title]))
+	Bus.on("relic", func(c = null, _b = null, _c2 = null): if built: note("[ico=%s][b]New charm[/b] · %s" % [UI.charm_ico(c.id)[0], c.name], "#74d9ff", 3600))
+	Bus.on("castleHit", func(_e = null, _d = null, a = null): if built and a != null: arcs.append({"a": float(a), "t": 0.0}); if arcs.size() > 8: arcs.pop_front())
+	Bus.on("plotEarned", func(_pl = null, n = null, _c2 = null): if built: note("[ico=m_up][b]%s[/b] · build it on any glowing plot" % ("Your first tower" if n == 1 else "Tower earned"), "#ffd27a", 3200))
+	Bus.on("captainLevel", func(L = null, _b = null, _c2 = null): if built: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% blade, +5 health" % L))
+	Bus.on("relicDrop", func(r = null, _b = null, _c2 = null): if built: toast("◆ Relic dropped: %s — carry it to the castle" % str(r.get("name", "") if r is Dictionary else "")))
+
+func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
+	if not built: return
+	var wd: Variant = Nb.v("Battle", "waveData")
+	if wd is Dictionary and wd.get("surge"):
+		banner("", "Wave %s · SURGE" % w, "The horde floods in", "charge")
+	elif not Nb.v("Possess", "active"):
+		banner("", ("Endless wave %s" if Nb.v("Battle", "free", false) else "Wave %s") % w, "")
+	done_hint("drum", true)
+
+# ---------------- build ----------------
+func build() -> void:
+	if root: root.queue_free()
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = Kit.make_theme()
+	add_child(root)
+	field = false; sel = null; _c = {}; pings = []; arcs = []
+	hp_ov = Control.new(); hp_ov.set_anchors_preset(Control.PRESET_FULL_RECT); hp_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_ov.draw.connect(_draw_overlay)
+	root.add_child(hp_ov)
+	# --- the top strip: castle, wave, gold
+	top = Kit.panel(0, "Strip")
+	_anchor(top, 0.5, 0, 0, 12, true)
+	var row := Kit.hbox(22)
+	var c1 := Kit.hbox(7, [Kit.icon("m_castle", Kit.GOLD2, 24), Kit.label("CASTLE", 11, Kit.GOLD2)])
+	castle_lv = Kit.label("1", 18); c1.add_child(castle_lv)
+	castle_bar = Kit.pbar(1.0, Color("#6fd08a"), 9, 150); castle_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c1.add_child(castle_bar)
+	asc_pips = Kit.hbox(3); c1.add_child(asc_pips)
+	c1.tooltip_text = "The castle"
+	row.add_child(c1)
+	wave_l = Kit.rich("", 18); wave_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(Kit.hbox(7, [Kit.icon("m_wave", Kit.GOLD2, 22), Kit.label("WAVE", 11, Kit.GOLD2), wave_l]))
+	gold_l = Kit.label("0", 19, Color("#ffd27a")); gold_pop = Kit.label("", 13, Color("#9be37a"))
+	row.add_child(Kit.hbox(7, [Kit.icon("c_purse", Color("#ffd27a"), 22), Kit.label("GOLD", 11, Kit.GOLD2), gold_l, gold_pop]))
+	top.add_child(row)
+	root.add_child(top)
+	# --- controls, top right
+	var ctrl := Kit.hbox(6)
+	_anchor(ctrl, 1, 0, -16, 14)
+	var bp := _ib("❚❚", "Pause (Space)", func(): UI.toggle_pause())
+	speed_btn = _ib("1×", "Game speed (F)", cycle_speed)
+	ctrl.add_child(bp); ctrl.add_child(speed_btn); ctrl.add_child(_ib("☰", "Menu (Esc)", func(): UI.open_pause()))
+	root.add_child(ctrl)
+	fps_l = Kit.label("", 12, Kit.DIM); _anchor(fps_l, 0, 0, 12, 8); root.add_child(fps_l)
+	# --- under the strip: boss bars, the goal line, toasts, banners
+	var stack := Kit.vbox(10); stack.custom_minimum_size.x = 640   # boss bars, then the goal line, then toasts: never on top of each other
+	_anchor(stack, 0.5, 0, 0, 72, true); root.add_child(stack)
+	boss_col = Kit.vbox(6); boss_col.custom_minimum_size.x = 520; boss_col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stack.add_child(boss_col)
+	goal_l = Kit.rich("", 16, Kit.PAPER); goal_l.visible = false
+	stack.add_child(goal_l)
+	toasts = Kit.vbox(6)
+	stack.add_child(toasts)
+	banner_l = Control.new(); banner_l.set_anchors_preset(Control.PRESET_FULL_RECT); banner_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(banner_l)
+	cards = Kit.vbox(6); _anchor(cards, 0, 0, 16, 64); cards.custom_minimum_size.x = 300; root.add_child(cards)
+	key_l = Kit.rich("", 15); key_l.visible = false; key_l.custom_minimum_size.x = 520
+	_anchor(key_l, 0.5, 1, 0, -210, true); root.add_child(key_l)
+	# --- the war drum: calls the next wave (it starts by itself when the ring runs out)
+	ready_btn = Button.new()
+	ready_btn.custom_minimum_size = Vector2(300, 64)
+	ready_btn.add_theme_stylebox_override("normal", Kit._box(Color(0.06, 0.04, 0.03, 0.86), Color(Kit.GOLD, 0.5), 1, 32, Vector4(70, 8, 18, 8)))
+	ready_btn.add_theme_stylebox_override("hover", Kit._box(Color(0.16, 0.1, 0.06, 0.92), Kit.GOLD2, 1, 32, Vector4(70, 8, 18, 8)))
+	ready_btn.pressed.connect(func(): if Nb.do("Battle", "callWave", [], false): Nb.sfx("ui"))
+	ready_ring = Control.new(); ready_ring.custom_minimum_size = Vector2(56, 56); ready_ring.position = Vector2(5, 4)
+	ready_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ready_ring.draw.connect(_draw_ring)
+	ready_btn.add_child(ready_ring)
+	ready_l = Kit.rich("", 15); ready_l.position = Vector2(70, 10); ready_l.custom_minimum_size = Vector2(220, 0)
+	ready_btn.add_child(ready_l)
+	_anchor(ready_btn, 0.5, 1, 0, -150, true); root.add_child(ready_btn)
+	auto_btn = CheckButton.new(); auto_btn.text = "Auto-skip break  [J]"
+	auto_btn.add_theme_font_size_override("font_size", 13)
+	auto_btn.toggled.connect(func(on): if Nb.node("Battle") and Nb.node("Battle").has_method("setAuto"): Nb.do("Battle", "setAuto", [on]) else: Save.settings().autoWave = on)
+	_anchor(auto_btn, 0.5, 1, 0, -112, true); root.add_child(auto_btn)
+	# --- left: the way out, the captain
+	exit_l = Kit.rich("", 15); exit_l.custom_minimum_size.x = 300; exit_l.visible = false
+	_anchor(exit_l, 0, 1, 18, -170); root.add_child(exit_l)
+	cap_card = Kit.panel(0, "Strip"); cap_card.custom_minimum_size.x = 290
+	cap_k = Kit.label("⚔", 22, Kit.GOLD2); cap_n = Kit.label("You", 14)
+	cap_bar = Kit.pbar(1.0, Color("#6fd08a"), 8)
+	var cb := Kit.vbox(3, [cap_n, cap_bar]); cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cap_card.add_child(Kit.hbox(10, [cap_k, cb]))
+	cap_card.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: Nb.do("Cam", "focus", [Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0)]))
+	_anchor(cap_card, 0, 1, 18, -76); root.add_child(cap_card)
+	# --- bottom: the tower bar; right: the minimap and the selection panel
+	tbar = Kit.hbox(6); _anchor(tbar, 0.5, 1, 0, -20, true); tbar.grow_vertical = Control.GROW_DIRECTION_BEGIN; root.add_child(tbar)
+	minimap = preload("res://scripts/hud/minimap.gd").new()
+	minimap.custom_minimum_size = Vector2(230, 230)
+	_anchor(minimap, 1, 1, -18, -18); minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN; minimap.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(minimap)
+	panel = Kit.panel(330); panel.visible = false
+	_anchor(panel, 1, 0.5, -18, 0); panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN; panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	root.add_child(panel)
+	built = true
+	title_card()
+
+## pin a control to an anchor point (ax, ay in 0..1) at an offset; centred = grow both ways horizontally
+func _anchor(c: Control, ax: float, ay: float, ox: float, oy: float, centred := false) -> void:
+	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay
+	c.offset_left = ox; c.offset_right = ox; c.offset_top = oy; c.offset_bottom = oy
+	if centred: c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	elif ax >= 1: c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	if ay >= 1: c.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+func _ib(txt: String, tip: String, cb: Callable) -> Button:
+	var b := Button.new(); b.text = txt; b.tooltip_text = tip
+	b.custom_minimum_size = Vector2(44, 36)
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_stylebox_override("normal", Kit._box(Color(0.06, 0.04, 0.03, 0.8), Color(Kit.GOLD, 0.4), 1, 18, Vector4(8, 4, 8, 4)))
+	b.add_theme_stylebox_override("hover", Kit._box(Color(0.16, 0.1, 0.06, 0.9), Kit.GOLD2, 1, 18, Vector4(8, 4, 8, 4)))
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	return b
+
+func show_hud(on: bool) -> void: if root: root.visible = on
+## out on the field (on foot or in a tower) only the top strip, the drum, the captain and the minimap stay
+func setField(on: bool) -> void:
+	field = on
+	if on: select(null)
+	if tbar: tbar.visible = not on
+
+func cycle_speed() -> void:
+	var s := [1, 2, 3]
+	var g := Nb.node("Game")
+	var cur := int(g.get("speed")) if g and g.get("speed") != null else roundi(Engine.time_scale)
+	var nx: int = s[(s.find(cur) + 1) % 3]
+	if g and g.get("speed") != null: g.set("speed", nx)
+	else: Engine.time_scale = nx
+	Nb.sfx("ui")
+
+func title_card() -> void:
+	var m: Variant = Nb.v("Battle", "map")
+	if not (m is Dictionary): return
+	var reg: Dictionary = KsData.table("regions").get(m.region, {})
+	var v := Kit.vbox(4)
+	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var b := Kit.label(reg.get("name", "").to_upper(), 16, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(a); v.add_child(b)
+	_anchor(v, 0.5, 0.3, 0, 0, true)
+	banner_l.add_child(v)
+	_fade_out(v, 3.4, 0.8)
+
+func _fade_out(c: CanvasItem, hold: float, fade: float) -> void:
+	c.modulate.a = 0
+	var tw := c.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(c, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(hold)
+	tw.tween_property(c, "modulate:a", 0.0, fade)
+	tw.tween_callback(c.queue_free)
+
+func select(obj: Variant) -> void:
+	if obj != null and field: obj = null
+	sel = obj
+	var B := Nb.node("Battle")
+	if B and "selected" in B: B.set("selected", obj)
+	_c.erase("panel")
+	if obj != null: Nb.sfx("select")
+
+# ---------------- messages ----------------
+func toast(txt: String, cls := "") -> void:
+	if not toasts: return
+	var p := Kit.panel(0, "Strip")
+	var col: Color = {"good": Color("#9be37a"), "warn": Kit.BAD}.get(cls, Color(Kit.GOLD, 0.5))
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = col; p.add_theme_stylebox_override("panel", sb)
+	var r := Kit.rich("[center]%s[/center]" % txt, 15); r.custom_minimum_size.x = 420
+	p.add_child(r)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	toasts.add_child(p)
+	while toasts.get_child_count() > 3:
+		var f := toasts.get_child(0); toasts.remove_child(f); f.queue_free()
+	_fade_out(p, 1.9, 0.3)
+
+func banner(jp: String, en: String, extra := "", cls := "") -> void:
+	if not banner_l: return
+	for c in banner_l.get_children():
+		if c.has_meta("banner"): c.queue_free()
+	var col: Color = {"boss": Color("#ffcfc0"), "charge": Color("#ffd27a"), "asc": Color("#ffe7a0")}.get(cls, Kit.PAPER)
+	var v := Kit.vbox(2); v.set_meta("banner", true)
+	var a := Kit.label(en.to_upper(), 46, col); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	a.add_theme_constant_override("outline_size", 8); a.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+	v.add_child(a)
+	if jp != "":
+		var b := Kit.label(jp, 20, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(b)
+	if extra != "":
+		var x := Kit.rich("[center]%s[/center]" % extra, 16, Kit.PAPER); x.custom_minimum_size.x = 700; v.add_child(x)
+	_anchor(v, 0.5, 0.24, 0, 0, true)
+	banner_l.add_child(v)
+	_fade_out(v, 1.6, 0.4)
+
+## a small corner card that also shows on foot; a repeat replaces the old one; at most 3
+func note(txt: String, col: Variant = "#ffd27a", ms := 2400) -> void:
+	if not cards: return
+	for c in cards.get_children():
+		if c.get_meta("txt", "") == txt: c.queue_free()
+	var p := Kit.panel(0, "Strip"); p.set_meta("txt", txt)
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col) if col is String else col
+	sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
+	var r := Kit.rich(txt, 13); r.custom_minimum_size.x = 280
+	p.add_child(r)
+	cards.add_child(p)
+	while cards.get_child_count() > 3:
+		var f := cards.get_child(0); cards.remove_child(f); f.queue_free()
+	_fade_out(p, ms / 1000.0 - 0.6, 0.45)
+
+## gear found: "Rare Boots unlocked!" (worn at once) or "Helmet Upgrade +1"
+func gear_card(id: Variant) -> void:
+	var g: Dictionary = Armory.gear(str(id))
+	if g.is_empty() or g.get("arms"): return
+	var S: Dictionary = Armory.st(g.slot)
+	var worn: Dictionary = Armory.equipped(g.slot)
+	var unlock: bool = not g.token and worn.get("id") == g.id
+	var R: Dictionary = KsData.table("rarity")[g.rarity if unlock else "token"]
+	var nm: String = Armory.slot_name(g.slot)
+	var head := "%s %s unlocked!" % [R.name, nm] if unlock else "%s Upgrade +1" % nm
+	var sub := "%s · worn now, keeps its +%d upgrades" % [g.name, int(S.u)] if unlock else "%d in hand · press [key]U[/key] to upgrade (+%d/%d)" % [int(S.tok), int(S.u), Armory.GEAR_MAX]
+	note("[ico=%s][color=%s][b]%s[/b][/color]\n%s" % [Armory.ICO[g.slot] if unlock else "m_up", R.col, head, sub], R.col, 3600)
+
+## small key caps, shown once per save for a moment
+func keys(id: String, txt: String, dur := 7.0) -> void:
+	var S := Save.settings()
+	if not S.get("hints", true) or Save.data.tutorial.get(id) or not key_l: return
+	Save.data.tutorial[id] = 1; Save.persist()
+	key_l.text = "[center]%s[/center]" % Kit.markup(txt, 15)
+	key_l.visible = true; key_l.modulate.a = 1
+	var tw := key_l.create_tween()
+	tw.tween_interval(dur); tw.tween_property(key_l, "modulate:a", 0.0, 0.7)
+	tw.tween_callback(func(): key_l.visible = false)
+
+func done_hint(k: String, quiet := false) -> void:
+	if not Save.data.tutorial.get(k):
+		Save.data.tutorial[k] = 1
+		if not quiet: Save.persist()
+func doneHint(k: String, quiet := false) -> void: done_hint(k, quiet)
+
+func flash_castle() -> void: pings.append({"x": 0.0, "z": 0.0, "t": 0.0, "col": Color("#9fe8c8")})
+
+# ---------------- per frame ----------------
+func _process(dt: float) -> void:
+	if built and Nb.v("Battle", "active", false): update(dt)
+
+func update(dt: float) -> void:
+	if not built: return
+	t += dt
+	var B := Nb.node("Battle")
+	var S := Save.settings()
+	fps_l.text = "%d fps · %s · %d foes" % [Engine.get_frames_per_second(), Perf.label(), Nb.v("Enemies", "list", []).size()] if S.get("showFps") else ""
+	# castle integrity
+	var gate := float(Nb.v("Battle", "gate", 100.0)); var gmax := maxf(1.0, float(Nb.v("Battle", "gateMax", 100.0)))
+	var stage: int = int(Nb.do("Castle", "stage", [], UI.castle_stage()))
+	var gk := "%d:%d:%d:%d" % [ceili(gate), int(gmax), stage, int(Nb.v("Battle", "ascDue", 0))]
+	if _c.get("gate") != gk:
+		if _c.has("gate") and ceili(gate) < int(str(_c.gate).split(":")[0]): _shake(top)
+		_c.gate = gk
+		castle_bar.value = gate / gmax
+		castle_lv.text = str(stage)
+		var low := gate < gmax * 0.35
+		castle_bar.add_theme_stylebox_override("fill", Kit._box(Kit.BAD if low else Color("#6fd08a"), Color(0, 0, 0, 0), 0, 3, Vector4.ZERO))
+		var every: int = int(Nb.do("Castle", "ascEvery", [], 10))
+		var n := int(Nb.v("Battle", "ascDue", 0))
+		Kit.clear(asc_pips)
+		for i in every:
+			var d := ColorRect.new(); d.custom_minimum_size = Vector2(5, 5); d.rotation = PI / 4
+			d.color = Color("#ffd24a") if i < n else Color(0, 0, 0, 0.35)
+			d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			asc_pips.add_child(d)
+		top.tooltip_text = "%s · stage %d of %d · %d / %d" % [UI.CASTLE_LV[UI.stage_tier(stage)].name, stage, UI.STAGE_MAX, ceili(gate), int(gmax)]
+	# wave
+	var m: Variant = Nb.v("Battle", "map")
+	var W: int = int(m.waves) if m is Dictionary else 50
+	var w := int(Nb.v("Battle", "wave", 0))
+	var wn := "%d[color=#a89c86][font_size=12]∞[/font_size][/color]" % w if Nb.v("Battle", "free", false) else "%d[color=#a89c86][font_size=12]/%d[/font_size][/color]" % [maxi(w, 0), W]
+	if _c.get("wave") != wn: _c.wave = wn; wave_l.text = wn
+	# gold
+	var gv := floori(float(Nb.v("Loot", "gold", 0.0)))
+	var pop := float(Nb.v("Loot", "popAmt", Nb.v("Loot", "pop_amt", 0.0)))
+	var gkey := "%d:%d" % [gv, roundi(pop)]
+	if _c.get("gold") != gkey:
+		_c.gold = gkey; gold_l.text = Kit.fmt(gv); gold_pop.text = "+%d" % roundi(pop) if pop >= 1 else ""
+	var g := Nb.node("Game")
+	var sp := int(g.get("speed")) if g and g.get("speed") != null else roundi(Engine.time_scale)
+	speed_btn.text = "%d×" % sp
+	_update_ready()
+	_update_goal()
+	_update_captain()
+	_update_exit()
+	if not field:
+		_update_bar()
+		_update_panel()
+	_update_boss()
+	minimap.queue_redraw()
+	for p in pings: p.t += dt
+	pings = pings.filter(func(p): return p.t < 2.0)
+	for a in arcs: a.t += dt
+	arcs = arcs.filter(func(a): return a.t < 1.2)
+	hp_ov.queue_redraw()
+
+func _shake(c: Control) -> void:
+	var tw := c.create_tween()
+	var x := c.position.x
+	for i in 4: tw.tween_property(c, "position:x", x + (6 if i % 2 == 0 else -6), 0.04)
+	tw.tween_property(c, "position:x", x, 0.04)
+
+## the drum: a ring that runs down to the wave; gold while calling early still pays
+func _update_ready() -> void:
+	var st: String = str(Nb.v("Battle", "state", ""))
+	var show := false; var label := ""; var tot := 1.0; var bon := 0.0; var boss := false
+	var bt := float(Nb.v("Battle", "betweenT", 0.0)); var bm := maxf(1.0, float(Nb.v("Battle", "betweenMax", 1.0)))
+	var prep_started: bool = Nb.v("Battle", "prepStarted", false)
+	if st == "prep":
+		show = Nb.v("Towers", "list", []).any(func(x): return x.get("form")) or Nb.v("Battle", "swordStart", false)
+		label = "Start wave 1"
+		if prep_started: tot = bt / bm; bon = float(Nb.v("Battle", "bonusT", 0.0)) / maxf(1, float(Nb.v("Battle", "bonusMax", 1.0)))
+		else: bon = 1
+	elif st == "between":
+		show = true
+		var nw: Variant = Nb.v("Battle", "nextWave")
+		var w := int(Nb.v("Battle", "wave", 0))
+		boss = nw is Dictionary and (nw.get("boss") or nw.get("warlord") or nw.get("surge"))
+		label = "Start boss wave" if nw is Dictionary and nw.get("boss") else "Start warlord wave" if nw is Dictionary and nw.get("warlord") else ("Start SURGE wave %d" if nw is Dictionary and nw.get("surge") else "Start wave %d") % (w + 1)
+		tot = bt / bm; bon = float(Nb.v("Battle", "bonusT", 0.0)) / maxf(1, float(Nb.v("Battle", "bonusMax", 1.0)))
+	if UI.choice_open: show = false
+	var secs := "" if st == "prep" and not prep_started else Kit.fmt_time(bt)
+	var key := "%s|%s|%s|%s" % [show, label, secs, boss]
+	auto_btn.set_pressed_no_signal(bool(Save.settings().get("autoWave")))
+	if _c.get("ready") != key:
+		_c.ready = key
+		ready_btn.visible = show; auto_btn.visible = show
+		ready_l.text = "[b]%s[/b]  [key]Enter[/key]%s" % [label, "\n[color=#a89c86][font_size=12]starts by itself in %s[/font_size][/color]" % secs if secs != "" else ""]
+		ready_l.text = Kit.markup(ready_l.text, 15)
+	if show:
+		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
+		_ring_gold = bon > 0.001 or (st == "prep" and not prep_started)
+		ready_btn.modulate = Color(1, 0.85, 0.8) if boss else Color.WHITE
+		ready_ring.queue_redraw()
+
+func _draw_ring() -> void:
+	var c := Vector2(28, 28)
+	ready_ring.draw_arc(c, 24, 0, TAU, 48, Color(0, 0, 0, 0.5), 5, true)
+	if _ring_p > 0.004:
+		ready_ring.draw_arc(c, 24, -PI / 2, -PI / 2 + TAU * _ring_p, 48, Color("#ffd27a") if _ring_gold else Color("#d8c9ad"), 5, true)
+	var pulse := 0.85 + 0.15 * sin(t * 4.0) if _ring_gold else 1.0
+	ready_ring.draw_texture_rect(Kit.tex("m_play"), Rect2(c - Vector2(12, 12), Vector2(24, 24)), false, Color(Kit.GOLD2, pulse))
+
+## one plain-English line saying what to do next, only while the player hasn't done it yet
+func _update_goal() -> void:
+	var g := ""
+	var T: Dictionary = Save.data.tutorial
+	var fld: bool = field or Nb.v("Captain", "ctl", false)
+	if Save.settings().get("hints", true) and not Nb.v("Possess", "active") and not Nb.v("Battle", "attract", false) and Nb.node("Battle"):
+		var towers: Array = Nb.v("Towers", "list", [])
+		var any := towers.any(func(x): return x.get("form"))
+		var st: String = str(Nb.v("Battle", "state", ""))
+		if Nb.v("Captain", "carrying"): g = "Carry the relic back into the castle to grow it"
+		elif not any: g = "Tower earned! Pick any glowing [b]+[/b] plot: walk to it and press [key]F[/key]" if fld else "Fight on foot, or click a glowing [b]+[/b] plot to build"
+		elif st == "prep" and not T.get("drum"): g = "Press [key]Enter[/key] to start the first wave"
+		elif st == "between" and not T.get("walkout") and not fld: g = "Walk out with [key]W A S D[/key] to fight beside your towers"
+	if _c.get("goal") != g:
+		_c.goal = g
+		goal_l.visible = g != ""
+		goal_l.text = "[center]%s[/center]" % Kit.markup(g, 16)
+
+func _update_captain() -> void:
+	var C := Nb.node("Captain")
+	if C == null or not C.get("g"):
+		cap_card.visible = false; return
+	cap_card.visible = true
+	var down: bool = C.get("mode") == "down"
+	var key := "%s:%d:%d:%s" % [C.get("stage"), ceili(C.get("hp")), int(C.get("hpMax")), ceili(C.get("downT")) if down else -1]
+	if _c.get("cap") == key: return
+	_c.cap = key
+	cap_k.text = str(ceili(C.get("downT"))) if down else "⚔"
+	cap_n.text = "Knocked down" if down else "You · " + str(C.call("stageName") if C.has_method("stageName") else "Captain")
+	cap_bar.value = clampf(float(C.get("hp")) / maxf(1, float(C.get("hpMax"))), 0, 1)
+
+func _update_exit() -> void:
+	var ek := ""
+	if Nb.v("Possess", "active"): ek = "[ico=m_play][key]Q[/key] Leave the tower"
+	elif Nb.v("Keep", "active", false): ek = "[key]Q[/key] Leap out of the keep"
+	elif Nb.v("Captain", "g") and not field and Nb.do("Captain", "inVillage", [], false): ek = "[key]Q[/key] Leap out of the castle"
+	if _c.get("exit") != ek:
+		_c.exit = ek
+		exit_l.visible = ek != ""
+		exit_l.text = Kit.markup(ek + "\n[color=#a89c86][key]Esc[/key] pause[/color]", 15)
+
+## tower slots: number key, form icon, tier pips
+func _update_bar() -> void:
+	var towers: Array = Nb.v("Towers", "list", [])
+	var key := ""
+	for tw in towers: key += "%s%s%s%s|" % [tw.get("form"), tw.get("tier"), tw.get("broken"), tw == sel]
+	if _c.get("bar") == key: return
+	_c.bar = key
+	Kit.clear(tbar)
+	var i := 0
+	for tw in towers:
+		if not tw.get("form"): continue
+		i += 1
+		var T: Variant = KsData.entry("towers", tw.form)
+		var br: Dictionary = UI.BRANCH.get(T.br if T else "A", UI.BRANCH.A)
+		var col := Color(br.color)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(58, 62)
+		b.tooltip_text = T.name if T else tw.form
+		var on: bool = tw == sel
+		b.add_theme_stylebox_override("normal", Kit._box(Color(col.darkened(0.8), 0.85), Color(col, 0.9 if on else 0.45), 2 if on else 1, 8, Vector4(4, 4, 4, 4)))
+		b.add_theme_stylebox_override("hover", Kit._box(Color(col.darkened(0.65), 0.9), col, 1, 8, Vector4(4, 4, 4, 4)))
+		var v := Kit.vbox(1); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		var ic := Kit.icon(tw.form if ResourceLoader.exists("res://assets/ui/icons/%s.svg" % tw.form) else "yagura", Color(0.55, 0.5, 0.45) if tw.get("broken") else col, 28)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ic)
+		var pips := Kit.label("◆".repeat(int(T.tier) if T else 1), 9, Kit.GOLD2); pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(pips)
+		b.add_child(v)
+		var k := Kit.label(str(i % 10), 11, Kit.DIM); k.position = Vector2(5, 2); b.add_child(k)
+		b.pressed.connect(func(): select(tw))
+		tbar.add_child(b)
+
+## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
+func _update_panel() -> void:
+	var key := str(sel) + str(Nb.v("Loot", "gold", 0))
+	if sel == null:
+		panel.visible = false; _c.erase("panel"); return
+	if _c.get("panel") == key: return
+	_c.panel = key
+	Kit.clear(panel)
+	var v := Kit.vbox(8)
+	panel.add_child(v)
+	panel.visible = true
+	if sel is Object and sel.get("form"):
+		var T: Dictionary = KsData.entry("towers", sel.form)
+		var br: Dictionary = UI.BRANCH[T.br]
+		v.add_child(Kit.hbox(10, [Kit.icon(sel.form if ResourceLoader.exists("res://assets/ui/icons/%s.svg" % sel.form) else "yagura", br.color, 40),
+			Kit.vbox(0, [Kit.hbox(6, [Kit.label(T.name, 20), Kit.label(T.get("jp", ""), 15, br.color, Kit.jp)]), Kit.label("%s · Tier %s" % [br.name, ["", "I", "II", "III"][int(T.tier)]], 12, Color(br.color))])]))
+		v.add_child(Kit.rich(UI._card_desc(T.get("desc", "")), 13, Kit.DIM))
+		if sel.get("hp") != null:
+			v.add_child(Kit.pbar(float(sel.hp) / maxf(1, float(sel.get("hpMax") if sel.get("hpMax") else 1)), Color("#6fd08a"), 6))
+		var row := Kit.hbox(6)
+		for a in [["Upgrade", "m_up", "upgrade", "G"], ["Repair", "m_restart", "repair", "R"], ["Target", "m_eye", "cycleTarget", "T"]]:
+			var b := Kit.btn("%s [%s]" % [a[0], a[3]], a[1], func(): Nb.do("Towers", a[2], [sel]), "", 13)
+			row.add_child(b)
+		v.add_child(row)
+	elif sel is String and sel == "castle":
+		var st := UI.castle_stage()
+		v.add_child(Kit.chip("m_castle", UI.CASTLE_LV[UI.stage_tier(st)].name, "Castle stage %d of %d" % [st, UI.STAGE_MAX], Kit.GOLD2, Kit.pbar(float(st) / UI.STAGE_MAX)))
+		v.add_child(Kit.btn("Castle upgrades [O]", "m_castle", func(): Nb.do("UI", "openCastle"), "BtnGold", 14))
+	else:
+		panel.visible = false
+
+## boss bars: life, armour plates, up to BOSS_BARS stacked
+func _update_boss() -> void:
+	var bosses := []
+	for e in Nb.v("Enemies", "list", []):
+		if e.alive and (e.get("boss") or e.get("warlord")): bosses.append(e)
+	bosses = bosses.slice(0, BOSS_BARS)
+	var key := ""
+	for e in bosses: key += "%d:%d:%d|" % [e.get_instance_id() if e is Object else 0, ceili(e.hp), ceili(e.get("plates") if e.get("plates") else 0)]
+	if _c.get("boss") == key: return
+	_c.boss = key
+	Kit.clear(boss_col)
+	for i in bosses.size():
+		var e: Variant = bosses[i]
+		var v := Kit.vbox(3)
+		var nm := Kit.label(str(e.get("name") if e.get("name") else e.def.get("name", "Great Engine")).to_upper(), 16 if i == 0 else 12, Color("#ffdccb"))
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(nm)
+		var pl := float(e.get("plates") if e.get("plates") else 0); var plm := float(e.get("platesMax") if e.get("platesMax") else 0)
+		if plm > 0: v.add_child(Kit.pbar(pl / plm, Color("#c9d3dc"), 6))
+		v.add_child(Kit.pbar(float(e.hp) / maxf(1, float(e.maxHp)), Kit.SHU2, 14 if i == 0 else 8))
+		boss_col.add_child(v)
+
+# ---------------- overlay: HP bars over hurt foes, castle-hit arcs ----------------
+func _draw_overlay() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var n := 0
+	for e in Nb.v("Enemies", "list", []):
+		if not e.alive or e.hp >= e.maxHp or e.get("boss") or e.get("warlord") or (e.get("def") and e.def.get("size") in ["XS", "S"]): continue
+		var p3 := Vector3(e.x, float(e.get("y") if e.get("y") != null else 0.0) + 2.2 * float(e.get("scale") if e.get("scale") else 1.0), e.z)
+		if cam.is_position_behind(p3): continue
+		var p := cam.unproject_position(p3)
+		var w := 26.0
+		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w, 4)), Color(0, 0, 0, 0.6))
+		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w * clampf(e.hp / e.maxHp, 0, 1), 4)), Color("#ff5a3a"))
+		n += 1
+		if n > 120: break
