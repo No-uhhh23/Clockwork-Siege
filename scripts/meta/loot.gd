@@ -1,7 +1,13 @@
 extends Node
-## Autoload `Loot` (V6.2 section 27 LOOT, the purse half): the battle's gold, the +N pop on the HUD, the gold multiplier.
-## Not ported yet (needs Enemies/World/FX in the tree): coins, gems, relics and gear lying on the field (onKill drops,
-## magnet pickup, relic schedule). Those belong in this file; V6.2 Loot.onKill/dropCoins/dropGems/bossLoot are the reference.
+## Autoload `Loot` (V6.2 section 27 LOOT, game.js 35713-36121): the battle's purse AND what lies on the field.
+##  purse   gold, the +N pop on the HUD, the gold multiplier (realm, treasury, gear, charms, NG+, Harvest Moon)
+##  field   coins and gems flung from kills (bounce, magnet to the captain / his tower / engineer towers, swept home at half
+##          value at wave start), relics (boss schedule, RELIC_POOL), gear finds and the glowing upgrade pickups (cuirass /
+##          planted katana with an inverted-hull outline), treasure (gem pile, battle charm, builder's scroll), owed upgrades.
+##  carry   the captain's walk-over pickups and the relic carried home (V6.2 Captain.pickRelic / enshrineCarried, 40249-40300):
+##          kept here until the Captain port grows its own (if Captain has pick_relic(), Loot hands the relic to it instead).
+## Models: assets/models/loot/{coin,gear,tok,arms,ruby,sapphire,emerald,diamond}.glb (export_models.js loot), relics/<id>.glb.
+## Coins and gems are MultiMeshes; gear and relics are single meshes. FX calls go through KsU.fx (no-ops until FX lands).
 
 var gold := 0.0
 var popAmt := 0.0
@@ -9,11 +15,61 @@ var pop_t := 0.0
 var gear_rolls := 0
 var START_GOLD := float(KsData.table("start_gold"))
 var REALM_GOLD: Array = KsData.table("realm_gold")
+var COIN_CAP := int(KsData.table("coin_cap"))
+var ENG_LOOT_R := float(KsData.table("eng_loot_r"))
+var GEM_VALUE: Dictionary = KsData.table("gem_value")
+var GEM_GLOW: Dictionary = KsData.table("gem_glow")
+var CHARMS: Dictionary = KsData.table("charms")
+var RELIC_POOL: Array = KsData.table("relic_pool")
+var RELIC_DEFS: Array = KsData.table("relic_defs")
+var RELIC_BY := {}
+const GEM_CAP := 160
+const GEMS := ["ruby", "sapphire", "emerald", "diamond"]
 
+## field state: coins/gems {x,y,z,vx,vy,vz,v,st(0 flying,1 resting,2 homing),t,ph,tgt,half,gem}; relics {x,y,z,rel,t,node};
+## gears {x,y,z,id,t,tok,node,line,line_col}
+var coins: Array = []
+var relics: Array = []
+var gears: Array = []
+var carrying: Variant = null          # the relic on the captain's back (until Captain owns it)
+var owed := {"gear": 0, "arms": 0}
+var _owed_old := {"gear": 0, "arms": 0}
+var arms_wave := 0
+var coin_sfx_t := 0.0
+var real_t := 0.0
+var auto_tick := true
+
+var _layer: Node3D
+var _coin_mm: MultiMesh
+var _gem_mm := {}
+var _mesh := {}                       # loot model meshes by key
+var _outline := {}                    # inverted hulls for tok / arms
+var _carry_node: Node3D
+var _offs: Array = []
+
+func _ready() -> void:
+	for r in RELIC_DEFS: RELIC_BY[r.id] = r
+	_layer = Node3D.new(); _layer.name = "LootLayer"; add_child(_layer)
+	_offs.append(Bus.on("captainDown", func(_a = null, _b = null, _c = null): drop_carried()))
+
+func _exit_tree() -> void:
+	for f in _offs: if f is Callable: f.call()
+
+# ------------------------------------------------------------------------------------------------- purse
 func reset() -> void:
+	clear()
 	gold = START_GOLD + 50.0 * float(Nb.do("Castle", "flagN", ["startGold"], 0)) + (float(Nb.do("Castle", "purse", [], 0)) if Nb.v("Battle", "swordStart", false) else 0.0)
 	gear_rolls = 0
 	popAmt = 0.0
+
+func clear() -> void:
+	coins.clear()
+	for r in relics: if r.node: r.node.queue_free()
+	for g in gears: if g.node: g.node.queue_free()
+	relics.clear(); gears.clear()
+	owed = {"gear": 0, "arms": 0}; _owed_old = {"gear": 0, "arms": 0}; arms_wave = 0
+	_set_carry(null)
+	render()
 
 func realm_gold(mi: int) -> float: return float(REALM_GOLD[clampi(mi, 0, REALM_GOLD.size() - 1)])
 
@@ -30,7 +86,10 @@ func add_gold(v: float, x := 0.0, z := 0.0, silent := false) -> void:
 	if st is Dictionary: st.gold = float(st.get("gold", 0)) + v
 	popAmt += v; pop_t = 0.6
 	if not silent and not Nb.v("Battle", "attract", false):
-		Nb.do("Sfx", "play", ["coin", {"x": x, "z": z, "n": v}])
+		coin_sfx_t -= 1
+		if coin_sfx_t <= 0:
+			coin_sfx_t = 1
+			Nb.do("Sfx", "play", ["coin", {"x": x, "z": z, "n": v}])
 func addGold(v: float, x := 0.0, z := 0.0, silent := false) -> void: add_gold(v, x, z, silent)
 
 func spend(v: float) -> bool:
@@ -38,7 +97,536 @@ func spend(v: float) -> bool:
 	gold -= v
 	return true
 
+# ------------------------------------------------------------------------------------------------- drops
+static func _g(o: Variant, k: StringName, d: Variant = null) -> Variant: return KsU.g(o, k, d)
+static func _b(o: Variant, k: StringName) -> bool:
+	var v: Variant = KsU.g(o, k, false)
+	if v is bool: return v
+	if v is int or v is float: return v != 0
+	if v is String: return v != ""
+	return v != null
+
+func _mi() -> int: return int(Nb.v("Battle", "mapIdx", 0))
+func _wave() -> int: return int(Nb.v("Battle", "wave", 0))
+func _waves_total(mi: int) -> int:
+	var m: Variant = Nb.v("Battle", "map")
+	if m is Dictionary and m.has("waves"): return int(m.waves)
+	var W := FoeMath.sys("Waves")
+	return W.waves_of(mi) if W and W.has_method("waves_of") else 50
+func _reward(kind := "") -> float:
+	var W := FoeMath.sys("Waves")
+	return W.siege.reward(kind) if W and W.get("siege") else 1.0
+func _horde(k: String, d: float) -> float:
+	var W := FoeMath.sys("Waves")
+	return float(W.HORDE.get(k, d)) if W and W.get("HORDE") is Dictionary else d
+func _gold_at(mi: int, w: int) -> float:
+	var W := FoeMath.sys("Waves")
+	return W.gold_at(mi, w) if W else 1.0
+func _late_gold(mi: int, w: int) -> float:
+	var W := FoeMath.sys("Waves")
+	return W.late_gold(mi, w) if W else 1.0
+func _attract() -> bool: return bool(Nb.v("Battle", "attract", false))
+func _gy(x: float, z: float) -> float: return KsU.ground_y(x, z)
+func _in_field(x: float, z: float) -> Vector2:
+	var w := FoeMath.sys("World")
+	return w.in_field(x, z) if w and w.has_method("in_field") else Vector2(x, z)
+func _fx(m: StringName, a: Array) -> void: KsU.fx(m, a)
+static func _mulc(c: Variant, k: float) -> Array:
+	var o := []
+	for v in c: o.append(float(v) * k)
+	return o
+
+func on_kill(e: Variant, _src: Variant = null) -> void:
+	var d: Dictionary = _g(e, &"def", {})
+	var boss := _b(e, &"boss"); var warlord := _b(e, &"warlord"); var big := boss or warlord
+	var sz := str(_g(e, &"size", d.get("size", "M")))
+	var lk := float(_g(e, &"lk", 1.0)); if lk <= 0: lk = 1.0
+	var mi := _mi(); var wv := maxi(1, _wave())
+	var BAND: Dictionary = KsData.table("band"); var TITAN: Dictionary = KsData.table("titan")
+	var w := 60.0 if boss else float(d.get("weight", 1)) * (8.0 if warlord else float(BAND.gold) * float(TITAN.gold) if _b(e, &"titan") else float(BAND.gold) if _b(e, &"brute") else 1.0)
+	var free := bool(Nb.v("Battle", "free", false))
+	var gk := float(Nb.v("Battle", "goldK", 1.0)) if free and int(_g(e, &"wave_idx", 0)) > _waves_total(mi) else 1.0
+	var value := _late_gold(mi, wv) * w * 1.6 * gold_mul() * gk
+	if not (boss or warlord or _b(e, &"brute")):
+		value *= _gold_at(mi, wv) * _reward("gold") * (float(KsData.table("charge").gold) if _b(e, &"rush") else 1.0) * (float(KsData.table("spill").gold) if _b(e, &"spilt") else 1.0) / lk
+	var n := 16 if boss else 12 if warlord else 1 if sz in ["XS", "S"] else 2 if sz == "M" else 3 if sz == "L" else 5 if sz == "XL" else 8
+	var ex := float(_g(e, &"x", 0.0)); var ey := float(_g(e, &"y", 0.0)); var ez := float(_g(e, &"z", 0.0))
+	drop_coins(ex, ey + float(d.get("center", 0.5)), ez, value, n)
+	drop_gems(e)
+	if int(_g(e, &"heart_boss", 0)) > 0: Nb.do("HeartBoss", "drop", [e])
+	elif big: boss_loot(e)
+	if _attract(): return
+	var drop := _horde("drop", 0.4)
+	var p := 1.0 if boss else ((1.0 if _owned_n() == 0 else 0.4) if warlord else float({"XS": 0.0005, "S": 0.001, "M": 0.0025, "L": 0.008, "XL": 0.02, "XXL": 0.04}.get(sz, 0.0)) * drop / lk * _reward())
+	if not big and gear_rolls >= 3: p = 0.0
+	if p > 0 and randf() < p:
+		drop_gear(ex, ez, Armory.roll(big, mi))
+		if not big: gear_rolls += 1
+	var hard := big or sz in ["M", "L", "XL", "XXL"]
+	if hard and int(owed.gear) > 0 and not big:
+		var t0 := Armory.token_for()
+		if t0 != "": drop_gear(ex, ez, t0); owed.gear -= 1
+	if hard and int(owed.arms) > 0: drop_gear(ex - 0.8, ez + 0.8, "tok_arms"); owed.arms -= 1
+	var pa := 3.0 if boss else 2.0 if warlord else (float({"M": 0.003, "L": 0.018, "XL": 0.05, "XXL": 0.1}.get(sz, 0.0)) * drop / lk * _reward() if arms_wave < 2 else 0.0)
+	if pa >= 1:
+		for i in int(pa): drop_gear(ex + cos(i * 2.1) * 1.6, ez + sin(i * 2.1) * 1.6, "tok_arms")
+	elif pa > 0 and randf() < pa:
+		arms_wave += 1; drop_gear(ex, ez - 1, "tok_arms")
+	var pt := 1.0 if big else float({"M": 0.003, "L": 0.012, "XL": 0.035, "XXL": 0.07}.get(sz, 0.0)) * drop / lk * _reward()
+	if pt > 0 and randf() < pt:
+		var t1 := Armory.token_for()
+		if t1 != "": drop_gear(ex + 1, ez + 1, t1)
+		if big:
+			var t2 := Armory.token_for()
+			if t2 != "" and t2 != t1: drop_gear(ex - 1, ez - 1, t2)
+func onKill(e: Variant, src: Variant = null) -> void: on_kill(e, src)
+
+func _owned_n() -> int:
+	var n := 0
+	for s in Armory.SLOTS: if Armory.tier(s[0]) >= 0: n += 1
+	return n
+
+func _coin(x: float, y: float, z: float, v: float, vy0: float, vyr: float, spr := 2.5, gem := "") -> void:
+	var a := randf() * TAU; var sp := 1.5 + randf() * spr
+	coins.append({"x": x, "y": y, "z": z, "vx": cos(a) * sp, "vy": vy0 + randf() * vyr, "vz": sin(a) * sp, "v": v, "st": 0, "t": 0.0, "ph": randf() * TAU, "tgt": null, "half": false, "gem": gem})
+
+func drop_coins(x: float, y: float, z: float, value: float, n: int) -> void:
+	# batch 42 (Noah #20): never more coins than whole gold pieces
+	n = clampi(int(floor(minf(n, value))), 1, maxi(1, n))
+	var per := maxf(1.0, value / n)
+	for i in n:
+		if coins.size() >= COIN_CAP - 2:
+			var best: Variant = null; var bd := 1e9
+			var k := 0
+			while k < coins.size():
+				var c: Dictionary = coins[k]
+				var dd: float = (c.x - x) ** 2 + (c.z - z) ** 2
+				if dd < bd and c.st != 2: bd = dd; best = c
+				k += 3
+			if best: best.v += per
+			else: add_gold(per, x, z, true)
+			continue
+		_coin(x, y, z, per, 4.0, 3.0)
+func dropCoins(x: float, y: float, z: float, value: float, n: int) -> void: drop_coins(x, y, z, value, n)
+
+func _gem_v(k: String, gm: float) -> float: return float(GEM_VALUE[k]) * gm * (1.0 + 0.25 * float(Nb.do("Castle", "flagN", ["gem"], 0)))
+
+func drop_gems(e: Variant) -> void:
+	var d: Dictionary = _g(e, &"def", {})
+	var gm := gold_mul(); var y := float(_g(e, &"y", 0.0)) + float(d.get("center", 0.5))
+	var ex := float(_g(e, &"x", 0.0)); var ez := float(_g(e, &"z", 0.0))
+	var boss := _b(e, &"boss"); var warlord := _b(e, &"warlord")
+	var out: Array[String] = []
+	var glk := 1.0 if boss or warlord else maxf(1e-6, float(_g(e, &"lk", 1.0)))
+	var gk0 := 1.0 if boss or warlord else _gold_at(_mi(), maxi(1, _wave())) * _reward("gold")
+	var gk := gk0 / glk; var gr := sqrt(gk0) / glk
+	var roll := func(p: float, k: String) -> void:
+		if randf() < p * (gk if k == "ruby" else gr): out.append(k)
+	if boss: out.assign(["diamond", "diamond", "diamond", "diamond", "emerald", "emerald", "emerald", "sapphire", "sapphire", "sapphire", "ruby", "ruby"])
+	elif warlord: out.assign(["diamond", "emerald", "emerald", "sapphire", "ruby"])
+	else:
+		match str(_g(e, &"size", d.get("size", "M"))):
+			"M": roll.call(0.05, "ruby"); roll.call(0.015, "sapphire")
+			"L": roll.call(0.15, "ruby"); roll.call(0.08, "sapphire"); roll.call(0.04, "emerald"); roll.call(0.01, "diamond")
+			"XL": roll.call(0.15, "ruby"); roll.call(0.2, "sapphire"); roll.call(0.16, "emerald"); roll.call(0.06, "diamond")
+			"XXL": roll.call(0.25, "ruby"); roll.call(0.3, "sapphire"); roll.call(0.28, "emerald"); roll.call(0.14, "diamond")
+	for k in out:
+		_coin(ex, y, ez, _gem_v(k, gm), 5.0, 3.0, 2.5, k)
+		if k != "ruby": _fx(&"glow", [ex, y + 1, ez, 5.0 if k == "diamond" else 3.5, _mulc(GEM_GLOW[k], 1.5), 0.5])
+
+func spawn_gem(x: float, y: float, z: float, k: String) -> void: _coin(x, y, z, _gem_v(k, gold_mul()), 5.0, 4.0, 3.0, k)
+
+## warlords and great engines: the realm's relics on a schedule (batch 32), treasure when the roll misses
+func boss_loot(e: Variant) -> void:
+	var mi := _mi(); var W := _waves_total(mi); var w := _wave()
+	var behind := relics_behind(mi, w); var major := _b(e, &"boss") and not _b(e, &"shade")
+	var n := maxi(1 + (1 if w >= W and not Nb.v("Battle", "free", false) else 0), mini(2, behind)) if major else clampi(behind, 0, 2)
+	var got := 0
+	var ex := float(_g(e, &"x", 0.0)); var ez := float(_g(e, &"z", 0.0))
+	for i in n:
+		var id := roll_relic()
+		if id == "": break
+		drop_relic(ex + (i - (n - 1) / 2.0) * 2.4, ez, id); got += 1
+	if not got or (_b(e, &"boss") and randf() < 0.5): drop_treasure(e)
+
+func _castle_relics() -> Array:
+	var P: Variant = Nb.v("Castle", "P")
+	if P is Dictionary and P.get("relics") is Array: return P.relics
+	return Save.data.castle.relics
+
+func _taken() -> Dictionary:
+	var t := {}
+	for id in _castle_relics(): t[id] = true
+	for r in relics: t[r.rel.id] = true
+	var c: Variant = carried()
+	if c is Dictionary: t[c.rel.id] = true
+	return t
+
+func relics_behind(mi: int, w: int) -> int:
+	var pool := int(RELIC_POOL[mi]) if mi < RELIC_POOL.size() else 5
+	var W := _waves_total(mi)
+	return int(floor(mini(w, W) * pool / float(W))) - (pool - relics_left(mi))
+
+func relics_left(mi: int) -> int:
+	var t := _taken(); var n := 0
+	for r in RELIC_DEFS: if int(r.realm) == mi and not t.has(r.id): n += 1
+	return n
+
+func roll_relic() -> String:
+	var mi := _mi(); var t := _taken()
+	var pool := RELIC_DEFS.filter(func(r): return int(r.realm) == mi and not t.has(r.id))
+	if pool.is_empty() and Nb.v("Battle", "free", false): pool = RELIC_DEFS.filter(func(r): return int(r.realm) <= mi and not t.has(r.id))
+	return str(pool.pick_random().id) if not pool.is_empty() else ""
+
+func drop_treasure(e: Variant) -> void:
+	var r := randf(); var d: Dictionary = _g(e, &"def", {})
+	var ex := float(_g(e, &"x", 0.0)); var ez := float(_g(e, &"z", 0.0)); var y := float(_g(e, &"y", 0.0)) + float(d.get("center", 1))
+	if r < 0.5:
+		var n := 14 if _b(e, &"boss") else 7; var dp := 0.15 + 0.35 * _mi() / 11.0
+		for i in n: spawn_gem(ex, y, ez, "diamond" if randf() < dp else "emerald" if randf() < 0.45 else "sapphire" if randf() < 0.5 else "ruby")
+		_fx(&"glow", [ex, y + 1, ez, 7.0, [3, 4.4, 5], 0.6])
+		Bus.emit("treasure", "gems", e)
+	elif r < 0.82:
+		var id: String = CHARMS.keys().pick_random()
+		var ch: Variant = Nb.v("Battle", "charms")
+		if ch is Dictionary: ch[id] = int(ch.get(id, 0)) + 1
+		if id == "mend":
+			var B := FoeMath.sys("Battle")
+			if B and B.get("gate_max") != null: B.gate = minf(B.gate_max, B.gate + B.gate_max * 0.3)
+		Nb.do("Castle", "recalc", [])
+		if id == "blade": Nb.do("Captain", "refreshStats", [])
+		var col := _mulc(KsU.lin(CHARMS[id].col), 3.0)
+		_fx(&"glow", [ex, y + 1.5, ez, 6.0, col, 0.6]); _fx(&"ring", [ex, _gy(ex, ez) + 0.2, ez, 5.0, col, 0.8])
+		Bus.emit("treasure", "charm", e, id)
+	else:
+		Nb.do("Castle", "gain_upgrades", [8 if _b(e, &"boss") else 4, "scroll"])
+		_fx(&"glow", [ex, y + 1.5, ez, 6.0, [3.4, 2.8, 1.6], 0.6])
+		Bus.emit("treasure", "scroll", e)
+
+func drop_relic(x: float, z: float, id: String) -> void:
+	var f := _in_field(x, z); x = f.x; z = f.y
+	var y := _gy(x, z)
+	if not RELIC_BY.has(id): return
+	var rel: Dictionary = RELIC_BY[id]
+	if _attract() or Nb.v("Bot", "on", false): enshrine(id); return
+	var r := {"x": x, "z": z, "y": y, "rel": rel, "t": 0.0, "node": _model("relics", id)}
+	if r.node: (r.node as Node3D).position = Vector3(x, y + 1.4, z)
+	relics.append(r)
+	_fx(&"glow", [x, y + 2, z, 8.0, rel.glow, 0.6]); _fx(&"ring", [x, y + 0.2, z, 6.0, rel.glow, 0.9])
+	KsU.sfx("relicDrop", {"x": x, "z": z})
+	Bus.emit("relicDrop", r)
+
+func drop_gear(x: float, z: float, id: String) -> void:
+	var f := _in_field(x, z); x = f.x; z = f.y
+	var y := _gy(x, z)
+	var GB := Armory.gear(id)
+	if GB.is_empty(): return
+	var key := "arms" if GB.get("arms", false) else "tok" if GB.token else "gear"
+	var g := {"x": x, "z": z, "y": y, "id": id, "t": 0.0, "tok": bool(GB.token), "node": _model("loot", key), "line": null, "line_col": Color.WHITE}
+	var R0: Dictionary = Armory.RARITY[GB.rarity]
+	if g.node:
+		(g.node as Node3D).position = Vector3(x, y, z)
+		if GB.token:   # batch 21: a thin glowing outline in the pickup's colour, breathing in update()
+			var gl: Array = R0.glow; var mx := maxf(gl[0], maxf(gl[1], gl[2]))
+			g.line_col = Color(gl[0] / mx, gl[1] / mx, gl[2] / mx) * 1.6
+			g.line = _outline_for(key, 0.02 if key == "arms" else 0.022)
+			if g.line: g.node.add_child(g.line)
+	gears.append(g)
+	_fx(&"glow", [x, y + 1, z, 2.5 if GB.token else 6.0, R0.glow, 0.5])
+	KsU.sfx("gearDrop", {"x": x, "z": z, "rarity": GB.rarity})
+	Bus.emit("gearDrop", g)
+
+func take_relic(r: Dictionary) -> void:
+	var i := relics.find(r)
+	if i < 0: return
+	relics.remove_at(i)
+	if r.node: r.node.queue_free(); r.node = null
+
+func take_gear(g: Dictionary, who: String) -> void:
+	var i := gears.find(g)
+	if i < 0: return
+	gears.remove_at(i)
+	if g.node: g.node.queue_free(); g.node = null
+	var GB := Armory.gear(g.id)
+	var R0: Dictionary = Armory.RARITY[GB.rarity]
+	var st: Variant = Nb.v("Battle", "stats")
+	if Armory.grant(g.id) and st is Dictionary and not GB.get("arms", false): st.gear = int(st.get("gear", 0)) + 1
+	_fx(&"glow", [g.x, g.y + 1, g.z, 4.0, R0.glow, 0.4])
+	KsU.sfx("gearGet", {"rarity": GB.rarity})
+	if GB.token and who == "captain" and Nb.v("Hud", "built", false):
+		var C := FoeMath.sys("Captain")
+		var cx: float = float(C.x) if C else g.x; var cy: float = float(C.y) if C else g.y; var cz: float = float(C.z) if C else g.z
+		var col: Array = R0.glow
+		_fx(&"glow", [cx, cy + 1.6, cz, 7.0, _mulc(col, 1.3), 0.6]); _fx(&"ring", [cx, cy + 0.2, cz, 4.0, col, 0.6]); _fx(&"sparks", [cx, cy + 1.5, cz, 30, 7.0, col, 0.6, 0.1])
+		if GB.get("arms", false):
+			Nb.do("Hud", "note", ["[b]+1 Weapon Upgrade[/b] · %d in hand · [key]I[/key]" % int(Nb.do("Arms", "tok_n", [], Nb.v("Arms", "tok", 1))), "#7fe8ff", 3000])
+		else:
+			Nb.do("Hud", "note", ["[b]+1 %s Upgrade[/b] · %d in hand · [key]U[/key]" % [Armory.slot_name(GB.slot), int(Armory.st(GB.slot).tok)], "#ffe08a", 3000])
+	if GB.get("arms", false): Bus.emit("armsFound", who)
+	else: Bus.emit("gearFound", g.id, who)
+
+# owed upgrades (batch 17): a wave mark owes one; the next tough foe drops it, or it is laid on the field at the next mark
+func owe(k: String) -> void: owed[k] = int(owed.get(k, 0)) + 1
+
+func lay_owed() -> void:
+	for k in ["gear", "arms"]:
+		var n := mini(int(_owed_old.get(k, 0)), int(owed.get(k, 0)))
+		for i in n:
+			var id := "tok_arms" if k == "arms" else Armory.token_for()
+			if id == "": continue
+			var a := randf() * TAU; var r := 24.0 + randf() * 30.0; var x := cos(a) * r; var z := sin(a) * r
+			drop_gear(x, z, id); owed[k] -= 1
+			if Nb.v("Hud", "built", false):
+				Nb.do("Hud", "note", ["An upgrade glows on the field · look for the [b]+[/b] on your map"])
+				var pings: Variant = Nb.v("Hud", "pings")
+				if pings is Array: pings.append({"x": x, "z": z, "t": 0.0, "col": Color("#7fe8ff" if k == "arms" else "#ffe08a")})
+		_owed_old[k] = int(owed.get(k, 0))
+func layOwed() -> void: lay_owed()
+
+## wave start: villagers sweep up what was left lying, at half value
+func sweep() -> int:
+	var n := 0
+	for c in coins:
+		if c.st != 2: c.st = 2; c.tgt = "castle"; c.half = true; c.t = 0.0; n += 1
+	return n
+
+## battle over: nothing permanent is lost
+func bank_all() -> void:
+	for g in gears.duplicate(): take_gear(g, "bank")
+func bankAll() -> void: bank_all()
+
+func nearest_item(x: float, z: float, r: float) -> Variant:
+	var best: Variant = null; var bd := r * r
+	for it in relics + gears:
+		var d: float = (it.x - x) ** 2 + (it.z - z) ** 2
+		if d < bd: bd = d; best = it
+	return best
+
+# ------------------------------------------------------------------------------------------------- the captain's pickups
+func carried() -> Variant:
+	var C := FoeMath.sys("Captain")
+	if C and C.has_method("pick_relic"): return C.get("carrying")
+	return carrying
+
+func enshrine(id: String, quiet := false) -> void:
+	var C := FoeMath.sys("Castle")
+	if C and C.has_method("enshrine"): C.enshrine(id, quiet); return
+	var L := _castle_relics()
+	if not L.has(id): L.append(id)
+	Bus.emit("relicEnshrined", id)
+
+func pick_relic(r: Dictionary) -> void:
+	take_relic(r)
+	_set_carry(r)
+	KsU.sfx("relicPick", {"x": r.x, "z": r.z})
+	_fx(&"glow", [r.x, r.y + 1.5, r.z, 5.0, r.rel.glow, 0.4])
+	Bus.emit("relicPicked", r)
+
+func enshrine_carried() -> void:
+	var r: Dictionary = carrying
+	_set_carry(null)
+	var st: Variant = Nb.v("Battle", "stats")
+	if st is Dictionary: st.relics = int(st.get("relics", 0)) + 1
+	enshrine(r.rel.id)
+
+## the captain went down: the relic falls where he stood
+func drop_carried() -> void:
+	if not (carrying is Dictionary): return
+	var C := FoeMath.sys("Captain")
+	var r: Dictionary = carrying
+	_set_carry(null)
+	var f := _in_field(float(C.x) if C else 0.0, float(C.z) if C else 0.0)
+	r.x = f.x; r.z = f.y; r.y = _gy(f.x, f.y); r.t = 0.0
+	r.node = _model("relics", r.rel.id)
+	relics.append(r)
+
+func _set_carry(r: Variant) -> void:
+	carrying = r
+	if _carry_node: _carry_node.queue_free(); _carry_node = null
+	if r is Dictionary:
+		_carry_node = _model("relics", r.rel.id)
+		if _carry_node: _carry_node.scale = Vector3.ONE * 0.7
+
+func _captain_pickups(dt: float) -> void:
+	var C := FoeMath.sys("Captain")
+	if C == null or not C.has_method("alive") or not C.alive(): return
+	if C.has_method("pick_relic"): return          # the Captain port does it itself
+	var cx := float(C.x); var cz := float(C.z)
+	if C.get("ctl") and C.get("mode") != "tower" and C.get("mode") != "leap":
+		if carrying is Dictionary and KsU.hyp(cx, cz) < float(Nb.do("Castle", "wall_r", [], 9.6 * 0.875)) + 0.9: enshrine_carried()
+		for r in relics.duplicate():
+			if not (carrying is Dictionary) and KsU.hyp(r.x - cx, r.z - cz) < 2.6: pick_relic(r)
+		for g in gears.duplicate():
+			if KsU.hyp(g.x - cx, g.z - cz) < 2.6: take_gear(g, "captain")
+	if _carry_node:
+		var yaw := float(C.get("yaw") if C.get("yaw") != null else 0.0)
+		_carry_node.position = Vector3(cx - sin(yaw) * 0.5, float(C.y) + 3.9 + sin(real_t * 3) * 0.12, cz - cos(yaw) * 0.5)
+		_carry_node.rotation.y += dt * 1.5
+		var p := _carry_node.position
+		_fx(&"imm_add", [p.x, p.y, p.z, 2.2, _mulc(carrying.rel.glow, 0.5), 0.8])
+
+# ------------------------------------------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
+	if auto_tick: update(dt)
+
+func update(dt: float) -> void:
+	real_t += dt
 	if pop_t > 0:
 		pop_t -= dt
 		if pop_t <= 0: popAmt = 0.0
+	coin_sfx_t = maxf(0.0, coin_sfx_t - dt * 14)
+	if coins.is_empty() and relics.is_empty() and gears.is_empty() and carrying == null:
+		if _coin_mm and _coin_mm.visible_instance_count: render()
+		return
+	# magnets: the captain on foot, the tower he occupies, engineer towers
+	var mags := []
+	var C := FoeMath.sys("Captain")
+	if C and C.has_method("alive") and C.alive():
+		var it: Variant = C.get("in_tower")
+		if C.get("mode") == "tower" and it:
+			mags.append({"x": float(it.x), "y": float(it.y) + 3, "z": float(it.z), "r": 8.0, "o": it})
+		elif C.get("mode") != "leap":
+			mags.append({"x": float(C.x), "y": float(C.y) + 1.4, "z": float(C.z), "r": float(C.get("magnet_r") if C.get("magnet_r") != null else 5.0 + Armory.power("magnet")), "o": C})
+	var T := FoeMath.sys("Towers")
+	var tl: Array = T.list if T and T.get("list") is Array else []
+	for t in tl:
+		if t.engineer != null and t.form and not (t.dur <= 0): mags.append({"x": t.x, "y": t.y + 2, "z": t.z, "r": ENG_LOOT_R, "o": t})
+	var n := 0
+	for i in coins.size():
+		var c: Dictionary = coins[i]
+		c.t += dt
+		if c.st == 0:
+			c.vy -= 20 * dt
+			c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt
+			var gy := _gy(c.x, c.z) + 0.28
+			if c.y <= gy:
+				c.y = gy
+				if c.vy < -2: c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6
+				else: c.st = 1; c.vx = 0.0; c.vz = 0.0; c.vy = 0.0
+		if c.st != 2 and c.t > 0.35:
+			for m in mags:
+				var dx: float = m.x - c.x; var dz: float = m.z - c.z
+				if dx * dx + dz * dz < m.r * m.r: c.st = 2; c.tgt = m.o; c.t = 0.0; break
+		if c.st == 2:
+			var tg: Variant = c.tgt
+			var tx := 0.0; var ty := 3.0; var tz := 0.0
+			if tg is String:   # the castle
+				ty = float(Nb.v("Castle", "y", 0.0)) + 3.0
+			elif is_instance_valid(tg):
+				tx = float(tg.x); tz = float(tg.z)
+				ty = float(tg.y) + (1.4 if tg == C else 2.5)
+			var dx: float = tx - c.x; var dy: float = ty - c.y; var dz: float = tz - c.z
+			var l := KsU.hyp3(dx, dy, dz); if l == 0: l = 1.0
+			var sp: float = 6.0 + c.t * 30.0
+			if l < 0.7 or c.t > 3:
+				add_gold(maxf(1.0, c.v * 0.5 if c.half else c.v), c.x, c.z, c.half)
+				if c.gem != "" and not c.half:
+					_fx(&"text", [c.x, c.y + 1.2, c.z, "+%d" % roundi(c.v), "gold", 1.0])
+					KsU.sfx("gemPick", {"x": c.x, "z": c.z, "gem": c.gem})
+				continue
+			var k := minf(1.0, sp * dt / l)
+			c.x += dx * k; c.y += dy * k + sin(c.t * 9) * 0.02; c.z += dz * k
+		coins[n] = c; n += 1
+	coins.resize(n)
+	# relics: bob, spin, a pillar of light
+	for r in relics:
+		r.t += dt
+		if r.node:
+			r.node.position.y = r.y + 1.3 + sin(r.t * 2) * 0.25
+			r.node.rotation.y += dt * 1.2
+		for k in 6: _fx(&"imm_add", [r.x, r.y + 0.6 + k * 2.2, r.z, 1.6 - k * 0.15, _mulc(r.rel.glow, 0.5 - k * 0.06), 0.7])
+	# gear: bob (the planted sword stays planted), breathing outline, engineers sweep it up
+	for g in gears.duplicate():
+		g.t += dt
+		var GB := Armory.gear(g.id)
+		if g.node:
+			g.node.rotation.y += dt * 0.8
+			g.node.position.y = g.y if GB.get("arms", false) else g.y + 0.05 + absf(sin(g.t * 2.4)) * 0.08
+		if g.line: ((g.line as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = g.line_col * (0.8 + 0.25 * sin(g.t * 3))
+		elif not g.tok:
+			for k in 5: _fx(&"imm_add", [g.x, g.y + 0.5 + k * 1.8, g.z, 1.1 - k * 0.12, _mulc(Armory.RARITY[GB.rarity].glow, 0.45 - k * 0.06), 0.7])
+		for t in tl:
+			if t.engineer != null and t.form and KsU.hyp(t.x - g.x, t.z - g.z) < ENG_LOOT_R: take_gear(g, "engineer"); break
+	_captain_pickups(dt)
+	render()
+
+# ------------------------------------------------------------------------------------------------- rendering
+func _src_mesh(cat: String, key: String) -> Mesh:
+	var k := cat + "/" + key
+	if not _mesh.has(k):
+		var ps := KsData.model(cat, key)
+		var src: Node = ps.instantiate() if ps else null
+		var mis := src.find_children("*", "MeshInstance3D", true, false) if src else []
+		_mesh[k] = (mis[0] as MeshInstance3D).mesh if not mis.is_empty() else null
+		if src: src.free()
+	return _mesh[k]
+
+func _model(cat: String, key: String) -> Node3D:
+	var ps := KsData.model(cat, key)
+	if ps == null: return null
+	var n: Node3D = ps.instantiate()
+	_layer.add_child(n)
+	return n
+
+func _mm(key: String, cap: int) -> MultiMesh:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _src_mesh("loot", key); mm.instance_count = cap; mm.visible_instance_count = 0
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "loot_" + key
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.extra_cull_margin = 16384
+	_layer.add_child(mmi)
+	return mm
+
+## batch 21: an inverted hull: each vertex pushed out along the AVERAGE normal of every face meeting at its position
+## (flat-shaded boxes stay closed), drawn back faces only = a thin rim round the silhouette
+func _outline_for(key: String, w: float) -> MeshInstance3D:
+	if not _outline.has(key):
+		var src := _src_mesh("loot", key)
+		var am := ArrayMesh.new()
+		if src:
+			for si in src.get_surface_count():
+				var a := src.surface_get_arrays(si)
+				var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var acc := {}
+				for i in P.size():
+					var kk := Vector3i((P[i] * 2000.0).round())
+					acc[kk] = acc.get(kk, Vector3.ZERO) + (N[i] if i < N.size() else Vector3.ZERO)
+				var out := PackedVector3Array(); out.resize(P.size())
+				for i in P.size():
+					var nn: Vector3 = acc[Vector3i((P[i] * 2000.0).round())]
+					out[i] = P[i] + (nn.normalized() if nn.length() > 0 else Vector3.ZERO) * w
+				var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = out
+				if a[Mesh.ARRAY_INDEX] != null: arr[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		_outline[key] = am
+	var mi := MeshInstance3D.new(); mi.mesh = _outline[key]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_FRONT
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(1, 1, 1, 0.95); m.disable_fog = true
+	mi.material_override = m
+	return mi
+
+func render() -> void:
+	if _coin_mm == null:
+		if coins.is_empty(): return
+		_coin_mm = _mm("coin", COIN_CAP)
+		for k in GEMS: _gem_mm[k] = _mm(k, GEM_CAP)
+	var gc := {"ruby": 0, "sapphire": 0, "emerald": 0, "diamond": 0}
+	var n := 0
+	var T := real_t
+	for c in coins:
+		if c.gem != "":
+			var j: int = gc[c.gem]
+			if j >= GEM_CAP: continue
+			gc[c.gem] = j + 1
+			var s: float = maxf(0.4, 1 - c.t * 0.5) * 1.3 if c.st == 2 else 1.5
+			var by: float = c.y + 0.25 + (sin(T * 2.6 + c.ph) * 0.12 if c.st == 1 else 0.0)
+			(_gem_mm[c.gem] as MultiMesh).set_instance_transform(j, Transform3D(Basis(Vector3.UP, T * 2.2 + c.ph).scaled(Vector3.ONE * s), Vector3(c.x, by, c.z)))
+			if c.st == 1 and randf() < 0.2: _fx(&"imm_add", [c.x, c.y + 0.4, c.z, 0.9, GEM_GLOW.get(c.gem, GEM_GLOW.diamond), 0.6])
+			continue
+		if n >= COIN_CAP: continue
+		var s2: float = maxf(0.4, 1 - c.t * 0.5) * 1.2 if c.st == 2 else 1.35
+		var y2: float = c.y + (sin(T * 2 + c.ph) * 0.06 if c.st == 1 else 0.0)
+		_coin_mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, T * 3 + c.ph).scaled(Vector3.ONE * s2), Vector3(c.x, y2, c.z)))
+		n += 1
+	_coin_mm.visible_instance_count = n
+	for k in GEMS: (_gem_mm[k] as MultiMesh).visible_instance_count = gc[k]

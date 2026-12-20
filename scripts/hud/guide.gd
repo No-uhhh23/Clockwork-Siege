@@ -99,7 +99,7 @@ func gold() -> float: return float(Nb.v("Loot", "gold", 0.0))
 func can_up(t) -> bool: return bool(Nb.do_on(t, "canUpgrade", [], false))
 func enh_cost(t) -> float: return float(Nb.do_on(t, "enhanceCost", [], 1e12))
 func carrying() -> bool:
-	var c: Variant = Nb.v("Captain", "carrying")
+	var c: Variant = Nb.do("Loot", "carried", [], Nb.v("Captain", "carrying"))
 	return c != null and not (c is bool and c == false)
 func wave() -> int: return int(Nb.v("Battle", "wave", 0))
 func hop_t() -> Variant:
