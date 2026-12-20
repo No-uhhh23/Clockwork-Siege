@@ -1,0 +1,58 @@
+{
+ "dmg": [
+  "Weapon",
+  "%"
+ ],
+ "reach": [
+  "Reach",
+  " m"
+ ],
+ "armor": [
+  "Armour",
+  ""
+ ],
+ "hp": [
+  "Health",
+  ""
+ ],
+ "speed": [
+  "Run speed",
+  "%"
+ ],
+ "regen": [
+  "Regen",
+  "/s"
+ ],
+ "leap": [
+  "Leap",
+  " m"
+ ],
+ "odRate": [
+  "Overdrive fill",
+  "%"
+ ],
+ "odDur": [
+  "Overdrive length",
+  "%"
+ ],
+ "gold": [
+  "Gold",
+  "%"
+ ],
+ "auraDmg": [
+  "Nearby towers",
+  "%"
+ ],
+ "weak": [
+  "Weak points",
+  "×"
+ ],
+ "links": [
+  "Volley links",
+  ""
+ ],
+ "burn": [
+  "Burning strikes",
+  ""
+ ]
+}

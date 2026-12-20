@@ -1,0 +1,66 @@
+{
+ "horai": [
+  "c_spring",
+  "#f3d68e"
+ ],
+ "shimenawa": [
+  "w_gate",
+  "#e8dfcc"
+ ],
+ "tengu": [
+  "rs_feather",
+  "#ff7a5a"
+ ],
+ "kitsune": [
+  "rs_mask",
+  "#ffb04a"
+ ],
+ "gear": [
+  "kobo",
+  "#d7b05a"
+ ],
+ "gunbai": [
+  "rs_fan",
+  "#ff5a4a"
+ ],
+ "flint": [
+  "tane",
+  "#ffcf6a"
+ ],
+ "magatama": [
+  "c_magatama",
+  "#53dcb8"
+ ],
+ "hachiman": [
+  "yagura",
+  "#9be37a"
+ ],
+ "ishigaki": [
+  "w_walls",
+  "#c8bca8"
+ ],
+ "gokuin": [
+  "rs_seal",
+  "#74d9ff"
+ ],
+ "key": [
+  "rs_key",
+  "#ffe27a"
+ ],
+ "powder": [
+  "ozutsu",
+  "#ff8a3d"
+ ],
+ "raijin": [
+  "rs_drum",
+  "#8fb8ff"
+ ],
+ "tesshin": [
+  "rs_heart",
+  "#ff6a8a"
+ ],
+ "mannenin": [
+  "rs_hourglass",
+  "#c9a0ff"
+ ]
+}

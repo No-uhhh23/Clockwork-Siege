@@ -1,0 +1,17 @@
+{
+ "per": 0.0025,
+ "max": 0.15,
+ "keys": [
+  "dmg",
+  "armor",
+  "hp",
+  "regen"
+ ],
+ "strikes": 3,
+ "w0": 3.4,
+ "wStep": 1.15,
+ "z0": 0.13,
+ "zStep": 0.025,
+ "good": 2.6,
+ "master": 4
+}

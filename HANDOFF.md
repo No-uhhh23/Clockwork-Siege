@@ -26,8 +26,10 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    possession (aim from inside a tower).
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-2 DONE (Dec 20)**, see "Captain + Arms" below. Next:
    DualFlurry/twin cuts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): title, campaign, pause, settings, codex, results; HUD;
-   save format (V6.2 SAVE shape); adaptive performance.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
+   Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
+   Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
+   field half of Loot (coins/gems/relics/gear on the ground, onKill drops), foe intro cards, FootHud/radar, Vitals.
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
@@ -77,6 +79,50 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 - Coordinates: three.js and Godot are both Y-up, right-handed, metres; V6.2 positions/angles carry over unchanged.
 - Folders: `scripts/<system>/`, `scenes/<system>/`, `assets/<kind>/`. Tests: `tests/<system>_test.gd` (headless, prints PASS/FAIL).
 - `project.godot`: only add your autoload line / input actions; merge conflicts there are expected and trivial.
+
+## UI, HUD, Meta, Save (thread 5)
+
+**Autoloads** (all safe without the battle systems: neighbours are reached through `Nb`, `scripts/meta/nb.gd`:
+`Nb.v("Battle", "wave", 0)`, `Nb.do("Game", "toTitle")`; a missing node or method just returns the fallback).
+- `Save` (`scripts/meta/save.gd`): V6.2's SAVE, same shape and rules (`sanitize` = sanitizeSave, `convert_gear`, New Game+).
+  `Save.data` is the object; `Save.settings()`; `persist()` writes `user://karakuri.save.v1.json` (atomic). `export_code()` /
+  `import_code()` use V6.2's `KRKR1:` format, so Noah's browser save imports as is. Bus `saveSwapped` after reset/import/NG+.
+  One deliberate fix: gear upgrade levels are clamped to GEAR_MAX (300) on load, not 60 (V6.2 lost NG+ levels past +60).
+- `Meta` (`scripts/meta/meta.gd`): rank, charms (`RELICS` in data/relics.json), mastery, `tower_mul(t)`, the charm hooks
+  (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
+- `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
+  GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
+- `Loot` (`scripts/meta/loot.gd`): the purse only (gold, popAmt, add_gold/addGold, spend, gold_mul, reset).
+- `Perf` (`scripts/ui/perf.gd`): auto quality. Tiers lite..ultra (data/quality.json = V6.2's R.QUALITY), GPU-class guess,
+  the batch 35/44 governor (lag drops a tier only when it lasts, probes up after 6 s of headroom, remembers "home" per GPU
+  in settings.perfAuto), dynamic 3D resolution, the batch 51 horde governor. Applies MSAA, shadow atlas and 3D scale
+  itself; every other knob is read by its system: `Perf.q("flora")`, `q("casters")`, `q("lights")`, `q("fx")`,
+  `q("lodD")`, `sim_hz(speed)`, `horde_lod()`, `lean_k()`, `aud` + Bus `perfTier`, `hordeLevel`, `perfAud`. No Pace.
+- `UI` (`scripts/ui/ui.gd`, layer 20): title (with a turntable model until an attract battle exists), campaign (4 acts),
+  pause, controls, confirm, settings (every V6.2 setting; volume sliders call `Sfx.apply_volumes()` / `Music.apply_volumes()`; every change
+  emits Bus `settings`(key, value)), save codes, `choice(title, sub, cards, on_pick)` (big picture cards, keys 1-2-3, time
+  stops) and `vows(tower)`, codex (4 tabs, model pictures), armory (gear / charms / relics), `victory(info)`, `defeat(info)`.
+  Starting a battle calls `Game.startBattle(i, run)` or emits Bus `uiStartBattle`(i, run); quitting `Game.toTitle()` or
+  Bus `uiToTitle`. `UI.preview.get_tex(cat, id, cb)` renders any exported model to a texture (cached, one per frame).
+- `Hud` (`scripts/hud/hud.gd` + `minimap.gd`, layer 10): top strip (castle stage/integrity/ascension pips, wave, gold +pop),
+  pause/speed/menu, the war drum (ring on the break's clock, gold while early-call pays) + auto-skip, goal line, toasts,
+  banners, corner notes, gear cards, key hints, captain card, exit hint, tower bar, selection panel, boss bars, HP bars over
+  hurt foes, the minimap (hordes merged with counts, big foes as marks, red edge glow by direction, click = Cam.focus,
+  right-click = Captain.moveTo). `Hud.build()` when a battle starts; it updates itself while `Battle.active`.
+  What it reads from each system is listed at the top of hud.gd: Battle/Towers/Enemies threads, expose those names.
+**Look**: `Kit` (`scripts/ui/kit.gd`) holds the one Theme and the builders (icon, label, rich with `[key]Q[/key]` and
+`[ico=id]`, btn with variants BtnRed/BtnGold/BtnSpirit, chip, pbar, panel). Colours are V6.2's CSS variables; the font is
+V6.2's embedded "Clockwork Serif" (Palatino metrics); Japanese falls back to the system Mincho / Noto CJK.
+**Exported for this** (`tools/extract/export_ui.js`, no hand-copying): 216 V6.2 icons as white SVG (`assets/ui/icons`, tint
+with modulate), the fonts (`assets/ui/fonts`), and the closure-only tables (relics, rank_titles, mastery_t, charm_ico,
+region_ui, default_settings, horde_load, quality, castle_lv, rarity, gear_*, branch, palette...). It injects a probe into
+V6.2's closure, so any other thread can add names to its NAMES list to export a table that isn't on `window.__ks`.
+**Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
+(the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
+Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
+**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots:
+`xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
+(`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
 ## World, Nav, Cam (thread "Port world, navigation and camera")
 
@@ -140,7 +186,7 @@ data/*.json; constants V6.2 never put on `__ks` are at the top of each script). 
   titans, heart wardens, spider cap), `siege_director.gd` (`Waves.siege`, V6.2 Siege), `dread_keeper.gd` (`Waves.dread`).
 - **scripts/battle/**: `battle.gd` (session; steps Battle + siege + Enemies at the physics rate, `Enemies.render()` per frame;
   `manual = true` for tests), `castle_stub.gd` (stage-1 castle used until a `Castle` autoload with batter/outer_r/stop_off/
-  max_hp exists). Hearts: Captain calls `Battle.lose_heart()`; heart wardens `Battle.regain_heart()`. Autosave: SAVE.run v4 via
+  max_hp exists). Kill points: `Waves.siege.kill_swell()` (V6.2 killSwell). Hearts: Captain calls `Battle.lose_heart()`; heart wardens `Battle.regain_heart()`. Autosave: SAVE.run v4 via
   `Save.data.run` + `Save.persist()` when Save exists, and Bus `snapshot`. Optional hooks it calls if present: Towers.list /
   tower_recs / restore_recs / siege_tick / on_foe_killed, Loot.on_kill / add_gold / owe / lay_owed / bank_all, Castle.reset /
   gain_upgrades / repair_perim / shop_val, Captain.spawn / despawn, Meta.add_cxp / detect_all / ngp_k, Perf.lean_k.

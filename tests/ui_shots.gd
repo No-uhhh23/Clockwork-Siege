@@ -1,0 +1,73 @@
+extends SceneTree
+## Screenshots of the menus and the HUD with a fake mid-campaign save.
+## xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud]
+var out := "shots/ui"
+var only := []
+
+func fake_save(S: Node) -> void:
+	S.dev_on = true
+	S.data = S.fresh_save()
+	var d: Dictionary = S.data
+	d.unlocked = 5; d.capXp = 900; d.ngReady = false
+	for id in ["kofu", "ford", "jinju", "pass"]:
+		d.maps[id] = {"won": true, "best": 50}
+	d.maps["kofu"].free = 64
+	d.castle.relics = ["mirror", "jewel", "sword"].filter(func(x): return true)
+	var rd: Array = root.get_node("KsData").table("relic_defs")
+	d.castle.relics = rd.slice(0, 9).map(func(r): return r.id)
+	d.castle.rlv = 14
+	d.castle.keep.tree = "tesla"
+	d.run = {"v": 4, "map": 4, "wave": 17}
+	d.codex.enemies = root.get_node("KsData").table("enemy_defs").slice(0, 22).map(func(e): return e.id)
+	d.codex.vows = ["tetsugaki", "benkei"]
+	d.codex.forms = ["nagae"]
+	d.gear.slots.weapon = {"r": 2, "u": 17, "tok": 2, "tq": 12}
+	d.gear.slots.armor = {"r": 3, "u": 22, "tok": 0, "tq": 0}
+	d.gear.slots.helmet = {"r": 1, "u": 9, "tok": 1, "tq": 0}
+	d.gear.slots.banner = {"r": 0, "u": 4, "tok": 0, "tq": 0}
+	root.get_node("Meta").add_cxp(9000)
+	root.get_node("Armory")._pw = null
+
+func shot(name: String) -> void:
+	for i in 12: await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, name])
+	print("shot ", name)
+
+func want(n: String) -> bool: return only.is_empty() or only.has(n)
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="): out = a.substr(6)
+		if a.begins_with("--only="): only = a.substr(7).split(",")
+	DirAccess.make_dir_recursive_absolute(out)
+	root.size = Vector2i(1920, 1080)
+	await process_frame
+	fake_save(root.get_node("Save"))
+	var U: Node = root.get_node("UI")
+	if want("title"): U.title(); await shot("title")
+	if want("campaign"): U.campaign(); await shot("campaign")
+	if want("settings"): U.settings(); await shot("settings")
+	if want("codex"):
+		U.codex("enemies")
+		for i in 60: await process_frame
+		await shot("codex")
+	if want("armory"): U.relics("gear"); await shot("armory")
+	if want("charms"): U.relics("charms"); await shot("charms")
+	if want("vows"):
+		U.vows({"form": "nagae"})
+		for i in 20: await process_frame
+		await shot("vows"); U.close_choice()
+	if want("victory"): U.victory({"first": true, "cxp": 1240}); await shot("victory")
+	if only.has("battle"):   # the real thing: UI starts realm 1 through Battle, World builds it, the HUD reads it
+		U.start_battle(0, null)
+		for i in 240: await process_frame
+		await shot("battle")
+	if want("hud") and root.has_node("Hud"):
+		U.clear()
+		var fake: Node = load("res://tests/hud_fake.gd").new()
+		fake.name = "FakeWorld"
+		root.add_child(fake)
+		fake.install(root)
+		await shot("hud")
+	quit()
