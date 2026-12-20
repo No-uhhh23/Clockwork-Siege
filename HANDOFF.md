@@ -20,8 +20,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    movement on the flow field, damage/splitting, crowd; budgeted waves, prep windows, hearts, victory/defeat.
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): captain rig (assets/models/captain), keyframed moves
-   (data/moves.json, data/cp.json), movement, sword combat, leaps between towers, ranged arms, FPV/TPA.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunk 1 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   the hammer/axe arts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): title, campaign, pause, settings, codex, results; HUD;
    save format (V6.2 SAVE shape); adaptive performance.
 6. **Audio** (03): music director (the H/O stems: out = H + d(O-H), see assets/music/*.json cue data), SFX + foley (bake V6.2's
@@ -73,6 +73,37 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 - Coordinates: three.js and Godot are both Y-up, right-handed, metres; V6.2 positions/angles carry over unchanged.
 - Folders: `scripts/<system>/`, `scenes/<system>/`, `assets/<kind>/`. Tests: `tests/<system>_test.gd` (headless, prints PASS/FAIL).
 - `project.godot`: only add your autoload line / input actions; merge conflicts there are expected and trivial.
+
+## Captain + Arms (Phase 2, thread 4)
+
+Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
+`cap_moves.gd` (CapMoves: CP/MOVES/SPECIAL loaded from data/cp, moves, special.json; capSample; the katana flurry), `cap_rig.gd`
+(CapRig: the model, applyRig, CapIK two-bone arms onto the grip, CapKO keep-out so arms never pass through the body), `cap_arms.gd`
+(CapArms = V6.2 `Arms`, reached as `Captain.arms`), `cap_trail.gd` (sword ribbon). Test ground: `scenes/captain/captain_test.tscn`
+(playable: WASD, Shift, Space x2 flip, V dodge, LMB cut / hold = iai, RMB guard / aim, F leap / hop out, Z next arms line).
+- **Rig export fix.** The foundation's captain GLBs lost the skin weights (capSkin's SkinnedMesh exported as a plain mesh, so the body
+  could not bend). `tools/extract/conv.js` now keeps a SkinnedMesh's skeleton (JOINTS_0/WEIGHTS_0) and writes the hero AO bake into
+  COLOR.a; the shader reads `AO = COLOR.a` (1 on every other model). In Godot each captain look is `g` (scaled) > `Skeleton3D`
+  (bones `hips`, `spine`, `neck`, `armR.up/fore/hand`, `legL.thigh/shin/foot`, `sodes.N`, `skirt.0.piv`, `hangs.scab`) + `weapon`.
+- **Weapons** (`assets/models/weapons/`, new export category `weapons`): `w0..w12` (katana-line looks by gear tier), `evo1..4`
+  (+`evo4t`), `hammer0..4`, `axe0..4`, `r_<bow|sling|spear>_<form>` (ranged in hand; bows/slings are TPA's rig as built). Sidecar
+  `.json` `w` = grip points / blade base+tip / kind / pole / heavy / twin. `CapRig.set_weapon(id)`; twins get a left copy.
+- **Contracts used** (stub them if absent; the test scene adds stubs under /root): `World.height(x,z)`/`groundY`, `Enemies.forRadius`
+  + `Enemies.damage(e, amt, 'melee', src, opts)`, `Towers.list` (x, y, z, form, topY or model.topY), `Combat.fire(shot)` (V6.2 fields),
+  `Possess.enter(t, opts)`, `Cam.shake(k)`. Bus: captainControl, captainCut, captainLeap, captainTower, captainHurt, captainDown/Up,
+  captainKill, armsMain, sfx (name, opts) for the Audio thread. Tests can drive him: `Captain.player_input = false`, fill `Captain.inp`,
+  call `Captain.step(dt, real_dt)`.
+- Ported: smooth exact-integrated running/sprint/turns, coyote + buffered jump, front/back/side flips, dodge, landing dip, idle life,
+  smoothBody, the katana flurry + Kabuto-wari, four-cut chains of the other sets, iai hold/dash/zan, plunge + quake, blade sweeps with
+  segSegDist, leaps between towers in leap range (arc leap; seamless entry when Possess exists), hop out, hurt / down / respawn, the
+  third-person camera (collision with towers, look-up tilt, exact lag), ranged arms (rates, RANGED_K, drop, aim ray without aim assist),
+  first-person aim with the weapon in view (V6.2's VM_POSE).
+- Not yet (next chunks): hammer charge/leap/kick/slam and axe fury/whirl/throw (MOVES.hammer/axe/twin run as plain cuts for now), katana
+  echo waves (KWAVE), TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
+  spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+  more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
+- Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
+  shots). Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,

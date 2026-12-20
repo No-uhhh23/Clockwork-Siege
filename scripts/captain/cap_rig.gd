@@ -1,0 +1,381 @@
+class_name CapRig
+extends RefCounted
+## The captain's body (V6.2 28a/28: buildCaptainModel's rig, applyRig, CapIK, CapKO; game.js 39069-39216, 41917-42010).
+## Loads assets/models/captain/<stage>.glb (one skinned mesh on bones hips, spine, neck, armR.up/fore/hand, legL.thigh/shin/foot...)
+## and a weapon from assets/models/weapons/<id>.glb, then poses it from a CapPose every frame: the body by angles, the weapon where
+## the pose puts it, and both arms by two-bone IK onto the grip (the body is solid to its own arms: CapKO, batch 52).
+## All the math runs in the model's own space ("g space": the skeleton's space, before g's scale), as V6.2 did.
+
+const CR := { HIP = 0.96, SPINE = 0.06, SHO_Y = 0.42, SHO_X = 0.19, UP = 0.28, FORE = 0.26, NECK = 0.49, THIGH = 0.43, SHIN = 0.43, LEG_X = 0.095 }
+const POLE_R := Vector3(-0.75, -0.5, -0.4)
+const POLE_L := Vector3(0.75, -0.5, -0.4)
+## batch 52: the keep-out volume, rows [y in spine space, half width, half depth, depth centre] at build 0 + gain per build
+const KO := {
+	rows = [[-0.19, 0.152, 0.098, 0], [-0.13, 0.168, 0.106, 0.012], [-0.04, 0.162, 0.112, 0.004], [0.07, 0.104, 0.078, 0.004], [0.16, 0.112, 0.083, 0.004], [0.25, 0.12, 0.087, 0.006], [0.325, 0.124, 0.085, 0.004], [0.395, 0.108, 0.072, -0.004], [0.45, 0.07, 0.055, -0.008]],
+	gain = [[0.02, 0.004], [0.022, 0.004], [0.022, 0.006], [0.026, 0.02], [0.05, 0.03], [0.058, 0.045], [0.064, 0.05], [0.056, 0.04], [0.04, 0.012]],
+	head = [0, 0.62, 0.02, 0.135], armour = 0.018, bare = 0.008, rUp = 0.034, rFore = 0.03, rHand = 0.032, shoulderY = 0.33, n = 20, maxStep = 0.5, wPole = 0.06, wLast = 0.12 }
+
+var root: Node3D          # the imported scene (holds g)
+var g: Node3D             # the model root V6.2 moved and turned (keeps its look's scale)
+var skel: Skeleton3D
+var weapon: Node3D
+var weaponL: Node3D
+var w := {}               # wInfo: kind, pole, heavy, twin, twinKat, gR, gL, base, tip, glow
+var meta := {}
+var look := {}
+var stage := 1
+var weapon_id := ""
+var scl := 1.5
+var build := 0.0
+var bi := {}              # bone name -> index
+var rest := {}            # bone name -> rest position (parent space)
+var ko := true
+var _ko_t := []
+var arms := {}            # "R"/"L" -> { up, fore, hand (bone idx), S (shoulder in spine space), koT, pen }
+var spine_t := Transform3D()   # the spine's transform in g space, this frame
+var _ko_yaw := 0.0
+
+func load_look(stage_: int, weapon_id_: String = "") -> void:
+	stage = clampi(stage_, 1, 10)
+	if root:
+		root.queue_free()
+	root = (KsData.model("captain", str(stage))).instantiate()
+	meta = KsData.model_meta("captain", str(stage))
+	look = meta.get("look", {})
+	build = float(meta.get("build", 0.0))
+	g = root.get_node("g")
+	scl = g.scale.x
+	skel = g.get_node("Skeleton3D")
+	for i in skel.get_bone_count():
+		bi[skel.get_bone_name(i)] = i
+		rest[skel.get_bone_name(i)] = skel.get_bone_rest(i).origin
+	for s in ["R", "L"]:
+		arms[s] = { up = bi["arm%s.up" % s], fore = bi["arm%s.fore" % s], hand = bi["arm%s.hand" % s], S = rest["arm%s.up" % s], koT = 0.0, pen = 0.0 }
+	weapon = g.get_node("weapon")
+	w = meta.get("w", {}).duplicate()
+	_ko_t = _ko_table()
+	if weapon_id_ != "":
+		set_weapon(weapon_id_)
+
+## Swap the weapon in his hand for one from assets/models/weapons (w<N>, evo<N>, hammer<N>, axe<N>, r_<path>_<stage>).
+## A twin (twin axes, the Heaven Splitters) gets a second copy in the left hand (weaponL).
+func set_weapon(id: String) -> void:
+	weapon_id = id
+	var ps := KsData.model("weapons", id)
+	if ps == null:
+		push_error("CapRig: no weapon " + id)
+		return
+	var m := KsData.model_meta("weapons", id)
+	for c in weapon.get_children():
+		c.queue_free()
+	if weaponL:
+		weaponL.queue_free()
+		weaponL = null
+	var inst: Node3D = ps.instantiate()
+	var src: Node3D = inst.get_child(0)
+	for part in src.get_children():
+		if part.name == "weapon" or part.name == "tpa":
+			for c in part.get_children():
+				c.owner = null
+				c.reparent(weapon, false)
+	inst.free()
+	if m.has("w"):
+		w = m.w.duplicate()
+	elif m.has("path"):   # a ranged arm: held like a long gun (grip at the origin)
+		w = { kind = "ranged", pole = false, gR = 0.0, gL = 0.34, base = 0.0, tip = 0.9, ranged = true, path = m.path }
+	if w.get("twin", false) or w.get("twinKat", false):
+		weaponL = weapon.duplicate()
+		weaponL.name = "weaponL"
+		g.add_child(weaponL)
+
+# ---------------------------------------------------------------- posing (applyRig)
+static func _eul(x: float, y: float, z: float, order := EULER_ORDER_XYZ) -> Basis:
+	return Basis.from_euler(Vector3(x, y, z), order)
+
+func _bone(bone: String, rot: Basis, pos = null) -> void:
+	var i: int = bi[bone]
+	skel.set_bone_pose_rotation(i, rot.get_rotation_quaternion())
+	if pos != null:
+		skel.set_bone_pose_position(i, pos)
+
+## Place and pose the body. pos / yaw: where he stands; tilt: a lean about X (the leap); flip: {k, kind, yaw} for the air flips;
+## extras (TPA): {headYaw, poleR}; hit_jolt / hit_rel: a blow rocking him (batch 42).
+func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee := true, hit_jolt := 0.0, hit_rel := 0.0, extras := {}) -> void:
+	var gb := _eul(tilt, yaw, 0)
+	var gp := pos
+	var fk: float = flip.get("k", 0.0)
+	if fk > 0.0:   # batch 23/42: the front, back and side flips, all about the hips
+		var a := TAU * (fk * fk * (3.0 - 2.0 * fk))
+		var hh := (CR.HIP + P.hipY) * scl
+		var kind: String = flip.get("kind", "front")
+		var fy: float = flip.get("yaw", yaw)
+		if kind == "back": gb = _eul(-a, fy, 0, EULER_ORDER_YXZ)
+		elif kind == "left" or kind == "right": gb = _eul(0, fy, -a if kind == "left" else a, EULER_ORDER_YXZ)
+		else: gb = _eul(a, fy, 0, EULER_ORDER_YXZ)
+		var v := gb * Vector3(0, hh, 0)
+		gp += Vector3(-v.x, hh - v.y, -v.z)
+	var bd := absf(P.bdP) + absf(P.bdR) + absf(P.bdUp) > 0.001   # batch 47: thrown off his feet about the hips
+	if bd:
+		var hh2 := (CR.HIP + P.hipY) * scl
+		gb = _eul(P.bdP, yaw, P.bdR, EULER_ORDER_YXZ)
+		var v2 := gb * Vector3(0, hh2, 0)
+		gp += Vector3(-v2.x, hh2 - v2.y + P.bdUp, -v2.z)
+	g.transform = Transform3D(gb * Basis.from_scale(Vector3.ONE * scl), gp)
+
+	var hips_pos := Vector3(rest.hips.x, CR.HIP + P.hipY, rest.hips.z)
+	var hips_b := _eul(P.hipPitch, P.hipYaw, 0)
+	_bone("hips", hips_b, hips_pos)
+	var sp := Vector3(P.spPitch, P.spYaw - P.hipYaw, P.spRoll)
+	if hit_jolt > 0.0:
+		var j := hit_jolt * hit_jolt
+		sp.x -= j * 0.32 * cos(hit_rel)
+		sp.z += j * 0.22 * sin(hit_rel)
+	# batch 52: two hands on a hilt held off to one side: the chest turns to face it
+	var ko_m := ko and melee
+	if ko_m:
+		var two := weaponL == null and P.L >= 0.5
+		var hx := P.h.x
+		var hz := P.h.z - 0.02
+		var a2 := atan2(hx, maxf(-0.3, hz)) if two and hx * hx + hz * hz > 0.0025 else 0.0
+		var lim := 0.4
+		var want := clampf((a2 - signf(a2) * lim) * (0.7 + 0.15 * build), -0.9, 0.9) if absf(a2) > lim else 0.0
+		_ko_yaw += (want - _ko_yaw) * 0.35
+		if absf(_ko_yaw) > 0.002:
+			sp.y += _ko_yaw
+	var spine_b := _eul(sp.x, sp.y, sp.z)
+	_bone("spine", spine_b)
+	spine_t = Transform3D(hips_b, hips_pos) * Transform3D(spine_b, rest.spine)
+	_bone("neck", _eul(P.headPitch - P.spPitch * 0.6, -P.spYaw * 0.55 + float(extras.get("headYaw", 0.0)), -P.spRoll * 0.6))
+	_bone("legL.thigh", _eul(-P.lt - P.hipPitch, 0, P.la)); _bone("legL.shin", _eul(P.lk, 0, 0)); _bone("legL.foot", _eul(P.lt - P.lk + P.lf, 0, 0))
+	_bone("legR.thigh", _eul(-P.rt - P.hipPitch, 0, -P.ra)); _bone("legR.shin", _eul(P.rk, 0, 0)); _bone("legR.foot", _eul(P.rt - P.rk + P.rf, 0, 0))
+
+	weapon.transform = Transform3D(Basis(P.q), P.h)
+	if bd and P.bdW > 0.5:   # the weapon stays where it would be if he stood upright (its head in the ground)
+		var up := Transform3D(Basis.from_euler(Vector3(0, yaw, 0)) * Basis.from_scale(Vector3.ONE * scl), pos)
+		weapon.transform = g.transform.affine_inverse() * up * weapon.transform
+	var gR: float = w.get("gR", 0.0)
+	var gL: float = w.get("gL", -0.15)
+	if ko_m:
+		_ko_push(weapon, [gR, P.gl if P.gl != 0.0 else gL] if weaponL == null and P.L >= 0.5 else [gR])
+	var ax := weapon.basis.get_rotation_quaternion() * Vector3.UP
+	var poleR: Vector3 = extras.get("poleR", POLE_R)
+	arm("R", weapon.transform * Vector3(0, gR, 0), ax, poleR)
+	var free := P.L < 0.5
+	if weaponL == null and not free and arm("L", weapon.transform * Vector3(0, P.gl if P.gl != 0.0 else gL, 0), ax, POLE_L):
+		free = true
+	if ko_m and weaponL == null:   # still through the body: bring the hilt out in front of him and reach again
+		for it in 2:
+			var pe: float = arms.R.pen + (arms.L.pen if not free else 0.0)
+			if pe < 0.025:
+				break
+			_ko_nudge(weapon, minf(0.14, 0.03 + pe * 0.35))
+			arm("R", weapon.transform * Vector3(0, gR, 0), ax, poleR)
+			if not free:
+				arm("L", weapon.transform * Vector3(0, P.gl if P.gl != 0.0 else gL, 0), ax, POLE_L)
+	if weaponL:   # batch 46: the left hand closes on its own weapon
+		weaponL.transform = Transform3D(Basis(P.qL), P.free)
+		if ko_m:
+			_ko_push(weaponL, [0.0])
+		arm("L", weaponL.position, weaponL.basis.get_rotation_quaternion() * Vector3.UP, POLE_L)
+	elif free:
+		arm("L", P.free, extras.get("freeAx", null), POLE_L)
+	for s in ["sodes.0", "sodes.1"]:   # the shoulder plates follow their arm a third of the way
+		if bi.has(s):
+			var side: int = arms.R.up if rest[s].x < 0 else arms.L.up
+			skel.set_bone_pose_rotation(bi[s], Quaternion.IDENTITY.slerp(skel.get_bone_pose_rotation(side), 0.35))
+
+## World transform of a point in g space (for blade sweeps, trails, muzzles)
+func to_world(p: Vector3) -> Vector3:
+	return g.global_transform * p if g.is_inside_tree() else g.transform * p
+
+func hand_pos(side: String) -> Vector3:
+	return g.transform * skel.get_bone_global_pose(arms[side].hand).origin
+
+# ---------------------------------------------------------------- CapIK.arm: two bones, the hand closed round the grip axis
+## grip / axis in g space (axis null = a free hand reaching for grip). Returns true when the grip is out of reach.
+func arm(side: String, grip: Vector3, axis, pole: Vector3) -> bool:
+	var A: Dictionary = arms[side]
+	var sp_inv := spine_t.affine_inverse()
+	var S: Vector3 = A.S
+	var T := sp_inv * grip
+	if ko and axis == null and _push_out(T, KO.rHand + 0.01) > 0.0:
+		T = _last_pushed
+	var qs := spine_t.basis.get_rotation_quaternion()
+	var ax = null
+	if axis != null:
+		ax = (qs.inverse() * (axis as Vector3)).normalized()
+	var W := T
+	var wv := Vector3.ZERO
+	if ax != null:
+		wv = S - T
+		wv -= ax * wv.dot(ax)
+		if wv.length_squared() < 1e-6:
+			wv = Vector3(0, 1, 0)
+		wv = wv.normalized()
+		W += wv * 0.05   # the wrist sits a fist-width off the grip, toward the shoulder
+	var a: float = CR.UP
+	var b: float = CR.FORE
+	var d := W - S
+	var dl := d.length()
+	var reach := a + b - 0.002
+	var short := dl > reach
+	if dl < 0.06:
+		d = Vector3(0, -1, 0); dl = 0.06
+	d /= dl
+	dl = minf(dl, reach)
+	W = S + d * dl
+	var x := (a * a - b * b + dl * dl) / (2.0 * dl)
+	var h := sqrt(maxf(0.0, a * a - x * x))
+	var pp := pole - d * pole.dot(d)
+	if pp.length_squared() < 1e-6:
+		pp = Vector3(0, -1, 0) + d * d.y
+	pp = pp.normalized()
+	var E := S + d * x + pp * h
+	if ko and h > 0.01:
+		E = _keep_out(A, S, E, W, d, x, h, pp)
+	if ko:
+		A.pen = _arm_pen(S, E, W)
+	var u := E - S
+	var v := W - E
+	var n := u.cross(v)
+	if n.length_squared() < 1e-8:
+		n = u.cross(pp)
+	n = n.normalized()
+	var qu := _basis_q(S - E, n)
+	var qf := _basis_q(E - W, n)
+	skel.set_bone_pose_rotation(A.up, qu)
+	skel.set_bone_pose_rotation(A.fore, qu.inverse() * qf)
+	if ax != null:
+		var Zh := (ax as Vector3).cross(wv).normalized()
+		var qh := Basis(ax, wv, Zh).get_rotation_quaternion()
+		skel.set_bone_pose_rotation(A.hand, qf.inverse() * qh)
+	else:
+		skel.set_bone_pose_rotation(A.hand, Quaternion.IDENTITY)
+	return short
+
+static func _basis_q(Y: Vector3, n: Vector3) -> Quaternion:
+	var Yn := Y.normalized()
+	var Z := n.cross(Yn).normalized()
+	var X := Yn.cross(Z)
+	return Basis(X, Yn, Z).get_rotation_quaternion()
+
+# ---------------------------------------------------------------- CapKO (batch 52): the body is solid to his own arms
+func _ko_table() -> Array:
+	var pad: float = KO.bare if look.get("bare", 0) else KO.armour
+	var t := []
+	for i in KO.rows.size():
+		var r: Array = KO.rows[i]
+		t.append([r[0], r[1] + KO.gain[i][0] * build + pad, r[2] + KO.gain[i][1] * build + pad, r[3]])
+	return t
+
+## how deep a ball of radius r at p (spine space) is inside the body; out[0] gets the way out
+func _depth(p: Vector3, r: float, out: Array = []) -> float:
+	var best := 0.0
+	var H: Array = KO.head
+	var hv := p - Vector3(H[0], H[1], H[2])
+	var hl := hv.length()
+	var hd: float = H[3] + r - hl
+	if hd > 0.0:
+		best = hd
+		if out.size(): out[0] = hv / hl if hl > 1e-5 else Vector3(0, 0, 1)
+	var T := _ko_t
+	if p.y < T[0][0] - r or p.y > T[T.size() - 1][0] + r * 0.5:
+		return best
+	var i := 0
+	while i < T.size() - 2 and p.y > T[i + 1][0]:
+		i += 1
+	var a: Array = T[i]
+	var b: Array = T[i + 1]
+	var t := clampf((p.y - a[0]) / (b[0] - a[0]), 0.0, 1.0)
+	var rx: float = lerpf(a[1], b[1], t) + r
+	var rz: float = lerpf(a[2], b[2], t) + r
+	var cz: float = lerpf(a[3], b[3], t)
+	var dx := p.x
+	var dz := p.z - cz
+	var e := sqrt((dx / rx) * (dx / rx) + (dz / rz) * (dz / rz))
+	if e >= 1.0:
+		return best
+	var dd := (1.0 - e) * minf(rx, rz)
+	if dd > best:
+		best = dd
+		if out.size():
+			var l := Vector2(dx / (rx * rx), dz / (rz * rz)).length()
+			out[0] = Vector3(dx / (rx * rx) / l, 0, dz / (rz * rz) / l) if l > 1e-6 else Vector3(0, 0, 1)
+	return best
+
+## push p (spine space, modified in place through the returned value) out to the body's surface; returns how far it moved
+func _push_out(p: Vector3, r: float) -> float:
+	var moved := 0.0
+	var dir := [Vector3.ZERO]
+	for k in 3:
+		var d := _depth(p, r, dir)
+		if d < 0.002:
+			break
+		p += dir[0] * (d + 0.004)
+		moved += d
+	_last_pushed = p
+	return moved
+var _last_pushed := Vector3.ZERO
+
+func _arm_pen(S: Vector3, E: Vector3, W: Vector3) -> float:
+	var pen := 0.0
+	for t in [0.45, 0.7, 1.0]:
+		var v := S.lerp(E, t)
+		pen += _depth(v, KO.rUp * (0.55 if v.y > KO.shoulderY else 1.0))
+	for t in [0.25, 0.5, 0.75, 1.0]:
+		pen += _depth(E.lerp(W, t), KO.rFore)
+	return pen
+
+## every elbow on the circle round S->W reaches the same wrist: take the one that keeps the arm out of the body
+func _keep_out(A: Dictionary, S: Vector3, E: Vector3, W: Vector3, d: Vector3, x: float, h: float, pp: Vector3) -> Vector3:
+	var q := d.cross(pp).normalized()
+	var C := S + d * x
+	var last: float = A.koT
+	var pen0 := _arm_pen(S, E, W)
+	if pen0 < 0.002 and absf(last) < 0.02:
+		A.koT = 0.0
+		return E
+	var at := func(th: float) -> Vector3: return C + pp * (h * cos(th)) + q * (h * sin(th))
+	var cost := func(th: float) -> float: return _arm_pen(S, at.call(th), W) * 40.0 + KO.wPole * (1.0 - cos(th)) + KO.wLast * (1.0 - cos(th - last))
+	var best := 0.0
+	var bc: float = cost.call(0.0)
+	var cl: float = cost.call(last)
+	if cl < bc: bc = cl; best = last
+	for i in KO.n:
+		var th := -PI + (i + 0.5) * TAU / KO.n
+		var c: float = cost.call(th)
+		if c < bc: bc = c; best = th
+	for dd in [-0.12, 0.12]:
+		var c2: float = cost.call(best + dd)
+		if c2 < bc: bc = c2; best += dd
+	var th2 := last + clampf(angle_difference(last, best), -KO.maxStep, KO.maxStep)
+	A.koT = th2
+	return at.call(th2)
+
+## move a held thing so its grip points (local y on it) sit outside the body
+func _ko_push(obj: Node3D, gys: Array) -> void:
+	var sp_inv := spine_t.affine_inverse()
+	var best := Vector3.ZERO
+	var bl := 0.0
+	for gy in gys:
+		var a := sp_inv * (obj.transform * Vector3(0, gy, 0))
+		if _push_out(a, KO.rHand) <= 0.0:
+			continue
+		var mv := _last_pushed - a
+		if mv.length_squared() > bl:
+			bl = mv.length_squared(); best = mv
+	if bl < 1e-7:
+		return
+	obj.position += spine_t.basis * best
+
+## move a held thing out from his chest (away from the spine's axis, level, always a little forward) by m metres
+func _ko_nudge(obj: Node3D, m: float) -> void:
+	var a := spine_t.affine_inverse() * obj.position
+	var dx := a.x
+	var dz := a.z - 0.02
+	var l := Vector2(dx, dz).length()
+	if l < 0.05: dx = 0.0; dz = 1.0
+	else: dx /= l; dz /= l
+	dz = maxf(dz, 0.35)
+	var l2 := Vector2(dx, dz).length()
+	obj.position += spine_t.basis * Vector3(dx / l2 * m, 0, dz / l2 * m)

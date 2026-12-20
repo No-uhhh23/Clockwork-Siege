@@ -12,6 +12,7 @@ config/icon="res://icon.svg"
 
 KsData="*res://scripts/core/ks_data.gd"
 Bus="*res://scripts/core/bus.gd"
+Captain="*res://scripts/captain/captain.gd"
 
 [display]
 

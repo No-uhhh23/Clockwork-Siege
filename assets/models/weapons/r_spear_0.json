@@ -1,0 +1,1 @@
+{"path":"spear","stage":0,"name":"Barbed Javelins","ico":"a_javelin","kind":"yari","scl":0.66,"dmg":1.5,"rate":1.35,"speed":56,"pierce":4,"range":56,"n":2,"arc":0.05,"bleed":true,"sfx":"spearThrow","stab":{"dmg":4.6,"rate":1.9,"reach":3.6,"w":1,"n":3},"desc":"Two barbed javelins at a throw: they leave foes bleeding. Still a spear up close."}

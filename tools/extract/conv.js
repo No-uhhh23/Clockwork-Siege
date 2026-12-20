@@ -16,13 +16,14 @@ window.KX = (() => {
     const u3 = new Float32Array(m * 2), u4 = new Float32Array(m * 2), u5 = new Float32Array(m * 2), u6 = new Float32Array(m * 2);
     const pb = B.pbr || B.pbrP, ps = pb ? pb.itemSize : 0;
     for (let i = 0; i < m; i++) {
-      const c = B.color; col[i*4] = c ? sr(c.getX(i)) : 0.5; col[i*4+1] = c ? sr(c.getY(i)) : 0.5; col[i*4+2] = c ? sr(c.getZ(i)) : 0.5; col[i*4+3] = 1;
+      const c = B.color; col[i*4] = c ? sr(c.getX(i)) : 0.5; col[i*4+1] = c ? sr(c.getY(i)) : 0.5; col[i*4+2] = c ? sr(c.getZ(i)) : 0.5; col[i*4+3] = B.ao ? Math.max(0, Math.min(1, B.ao.getX(i))) : 1;   // alpha = the hero's baked AO (capBakeAO)
       uv[i*2] = pb ? pb.array[i*ps] : 0.6; uv[i*2+1] = pb ? pb.array[i*ps+1] : 0;
       uv2[i*2] = pb ? pb.array[i*ps+2] : 0; uv2[i*2+1] = B.part ? B.part.getX(i) : (ps === 4 ? pb.array[i*4+3] : -1);
       if (B.spinC) { u3[i*2] = B.spinC.getX(i); u3[i*2+1] = B.spinC.getY(i); u4[i*2] = B.spinC.getZ(i); u4[i*2+1] = B.spinC.getW(i); }
       if (B.spinA) { u5[i*2] = B.spinA.getX(i); u5[i*2+1] = B.spinA.getY(i); u6[i*2] = B.spinA.getZ(i); u6[i*2+1] = B.spinA.getW(i); } else u5[i*2+1] = 1;
     }
     out.setAttribute('color', new T.BufferAttribute(col, 4)); out.setAttribute('uv', new T.BufferAttribute(uv, 2)); out.setAttribute('uv2', new T.BufferAttribute(uv2, 2));
+    if (B.skinIndex && B.skinWeight) { out.setAttribute('skinIndex', new T.BufferAttribute(Float32Array.from(B.skinIndex.array), 4)); out.setAttribute('skinWeight', new T.BufferAttribute(Float32Array.from(B.skinWeight.array), 4)); }
     if (spinUsed(B)) { out.setAttribute('uv3', new T.BufferAttribute(u3, 2)); out.setAttribute('uv4', new T.BufferAttribute(u4, 2)); out.setAttribute('uv5', new T.BufferAttribute(u5, 2)); out.setAttribute('uv6', new T.BufferAttribute(u6, 2)); }
     return weld(out);
   };
@@ -43,13 +44,24 @@ window.KX = (() => {
     return mats.get(key);
   };
   // Deep copy of the visible hierarchy as plain Object3D/Mesh with converted geometry; userData carries anything JSON-able.
-  const conv = (o) => {
+  // A SkinnedMesh (the captain's one skin, capSkin) keeps its skeleton: the bones are re-bound to their copies after the walk.
+  let skinned = null;
+  const conv = (o, top = true) => {
+    if (top) skinned = { map: new Map(), list: [] };
     let c;
-    if ((o.isMesh || o.isInstancedMesh) && o.geometry && o.geometry.attributes.position && o.geometry.attributes.position.count > 0) {
+    if (o.isSkinnedMesh && o.geometry && o.skeleton) {
+      c = new T.SkinnedMesh(convGeo(o.geometry), matFor(Array.isArray(o.material) ? o.material[0] : o.material));
+      skinned.list.push([c, o]);
+    } else if ((o.isMesh || o.isInstancedMesh) && o.geometry && o.geometry.attributes.position && o.geometry.attributes.position.count > 0) {
       c = new T.Mesh(convGeo(o.geometry), matFor(Array.isArray(o.material) ? o.material[0] : o.material));
     } else c = new T.Object3D();
     c.name = o.name || ''; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.visible = o.visible;
-    for (const ch of o.children) if (!ch.isLight && !ch.isCamera && !ch.isPoints && !ch.isLine && !ch.isSprite) c.add(conv(ch));
+    skinned.map.set(o, c);
+    for (const ch of o.children) if (!ch.isLight && !ch.isCamera && !ch.isPoints && !ch.isLine && !ch.isSprite) c.add(conv(ch, false));
+    if (top) for (const [cm, om] of skinned.list) {
+      const bones = om.skeleton.bones.map(b => skinned.map.get(b)); if (bones.some(b => !b)) continue;
+      cm.bind(new T.Skeleton(bones, om.skeleton.boneInverses.map(m => m.clone())), om.bindMatrix.clone());
+    }
     return c;
   };
   const glb = (obj) => new Promise((res, rej) => new window.GLTFExporter().parse(obj, r => {
