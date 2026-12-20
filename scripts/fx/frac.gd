@@ -1,0 +1,367 @@
+extends Node
+## Frac: V6.2 batch 47-52 BREAKING APART (game.js 14314-14500), V6.2's names in snake_case, FRAC's numbers from data/fx_consts.json.
+## A foe that dies doesn't vanish in a puff of plates: its OWN body comes apart. Each kind gets a second copy of its model cut into
+## pieces (FracGen, made on a worker thread in quiet moments: Bus "waveStart" queues the kinds a wave brings), drawn as one MultiMesh
+## per kind with shaders/fx/ks_frac.gdshader, which flies every piece in closed form from the moment of death. The CPU writes one row
+## of numbers per death (add) and nothing per frame. Three ways to die: bursts (with a last moment: staggers, wrenched round, sags,
+## thrown up), cut clean through (the captain's blades: Captain.blow.cut), or a giant (warlords, brutes, titans, XL/XXL kinds) sinks to
+## its knees and goes down its own way (topple, flat, tuck, curl, splay, slump, over backwards, onto its side) and breaks open there.
+## FX.ram_death calls add / fall / fall_fx / lie. Bosses: not yet (the Bosses port can call add() for its own engines later; see HANDOFF).
+
+const SH := preload("res://shaders/fx/ks_frac.gdshader")
+const STRIDE := 20
+
+var F := {}                     # V6.2 FRAC
+var on := false
+var now := 0.0                  # Frac.now (FX's clock)
+var live := 0
+var K := {}                     # id -> {hi: M, lo: M}
+var q: Array = []               # [[id, which], ...] kinds to cut, cheapest first
+var D := PackedFloat32Array()   # the rows: 8 texels x RGBA per death
+var img: Image
+var tex: ImageTexture
+var free: Array = []
+var dirty := false
+var mat: ShaderMaterial
+var root: Node3D
+var guts: Dictionary = {}
+var last_s := {}
+var last_v := {}
+var _job := -1
+var _job_res := {}
+var _job_key: Array = []
+
+func _ready() -> void:
+	var f := FileAccess.open("res://data/fx_consts.json", FileAccess.READ)
+	if f: F = JSON.parse_string(f.get_as_text()).get("FRAC", {})
+	init()
+	var bus := get_node_or_null("/root/Bus")
+	if bus and bus.has_method("on"):
+		bus.on("waveStart", func(_w = null, wd = null, _c = null): want(wd))
+
+func init() -> void:
+	if on or F.is_empty(): return
+	var rows := int(F.rows)
+	D.resize(8 * rows * 4)
+	img = Image.create_from_data(8, rows, false, Image.FORMAT_RGBAF, D.to_byte_array())
+	tex = ImageTexture.create_from_image(img)
+	for i in range(rows - 1, -1, -1): free.append(i)
+	mat = ShaderMaterial.new(); mat.shader = SH; mat.set_shader_parameter("fr_tex", tex)
+	var gf := FileAccess.open("res://assets/fx/geo.json", FileAccess.READ)
+	if gf: guts = FracGen.guts_tris(JSON.parse_string(gf.get_as_text()).guts)
+	root = Node3D.new(); root.name = "Frac"; add_child(root)
+	on = true
+
+func _tier() -> String:
+	var p := get_node_or_null("/root/Perf")
+	return str(p.key()) if p and p.has_method("key") else "high"
+func _fx() -> Node: return get_node_or_null("/root/FX")
+func _gy(x: float, z: float) -> float: return KsU.ground_y(x, z)
+static func _g(o: Object, k: String, d: Variant = 0.0) -> Variant:
+	var v = o.get(k); return d if v == null else v
+
+# ---------------------------------------------------------------------------------------------------------- making the pieces
+## every kind this wave can bring (and what spills out of them), queued: cut one at a time on a worker thread
+func want(wd: Variant, all: Array = []) -> void:
+	if not on: return
+	var ids := {}
+	var KD := get_node_or_null("/root/KsData")
+	var add_id := func(fn: Callable, id: String) -> void:
+		if id == "" or ids.has(id) or KD == null: return
+		var d = KD.entry("enemy", id)
+		if not (d is Dictionary) or d.get("boss", false): return
+		ids[id] = true
+		for s in d.get("split", []): fn.call(fn, str(s[0]))
+	if wd is Dictionary:
+		for key in ["groups", "titans", "brutes"]:
+			for g in wd.get(key, []): if g is Dictionary: add_id.call(add_id, str(g.get("id", "")))
+		for key in ["heart", "warlord"]:
+			var g = wd.get(key)
+			if g is Dictionary: add_id.call(add_id, str(g.get("id", "")))
+	for id in all: add_id.call(add_id, str(id))
+	var tier := _tier()
+	for id in ids:
+		for w in (["lo"] if tier == "lite" or tier == "low" else ["lo", "hi"]):
+			if not (K.has(id) and K[id].has(w)) and not q.has([id, w]): q.append([id, w])
+	q.sort_custom(func(a, b): return (0 if a[1] == "lo" else 1) < (0 if b[1] == "lo" else 1))
+
+## cut a kind now (tests; V6.2 Frac.ready)
+func ready_now(id: String, which := "lo") -> void:
+	var r := _cut_input(id, which)
+	if r.is_empty(): return
+	_finish(id, which, FracGen.gen(r.A, r.N, r.opt))
+
+func _cut_input(id: String, which: String) -> Dictionary:
+	var KD := get_node_or_null("/root/KsData"); var E := get_node_or_null("/root/Enemies")
+	var d = KD.entry("enemy", id) if KD else null
+	if not (d is Dictionary) or E == null or not E.has_method("_load_mesh"): return {}
+	var mesh: Mesh = E._load_mesh("enemies", id)   # Enemies draws a kind by its id
+	if mesh == null: return {}
+	var sz := str(d.get("size", "M"))
+	var N := maxi(3, roundi(float(F.pieces.get(sz, 8)) * (float(F.loK) if which == "lo" else 1.0)))
+	var opt := {}
+	if F.gutsAt.has(sz) and not guts.is_empty(): opt = {"guts": guts, "gs": float(d.get("rad", 1.0)) * 0.8, "gy": float(d.get("center", 0.6))}
+	return {"A": FracGen.mesh_tris(mesh), "N": N, "opt": opt, "d": d}
+
+func _finish(id: String, which: String, R: Dictionary) -> void:
+	if R.is_empty(): return
+	if not K.has(id): K[id] = {}
+	if K[id].has(which): return
+	var d = get_node("/root/KsData").entry("enemy", id)
+	K[id][which] = _mesh(FracGen.to_mesh(R), int(F.kind.get(str(d.get("size", "M")), 40)), R.aabb)
+
+func _mesh(m: ArrayMesh, cap: int, bb: AABB) -> Dictionary:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
+	mm.mesh = m; mm.instance_count = cap; mm.visible_instance_count = 0
+	mm.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat; mmi.custom_aabb = mm.custom_aabb; mmi.visible = false
+	root.add_child(mmi)
+	var buf := PackedFloat32Array(); buf.resize(cap * STRIDE)
+	return {"mm": mm, "mmi": mmi, "cap": cap, "n": 0, "recs": [], "buf": buf, "dirty": false, "bb": bb}
+
+## one job at a time on a worker thread (V6.2 Frac.step: in quiet moments)
+func _jobs() -> void:
+	if _job >= 0:
+		if not WorkerThreadPool.is_task_completed(_job): return
+		WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+		_finish(_job_key[0], _job_key[1], _job_res.get("r", {}))
+	if q.is_empty(): return
+	var j: Array = q.pop_front()
+	if K.has(j[0]) and K[j[0]].has(j[1]): return
+	var r := _cut_input(j[0], j[1])
+	if r.is_empty(): return
+	_job_key = j; _job_res = {}
+	var res := _job_res
+	_job = WorkerThreadPool.add_task(func(): res["r"] = FracGen.gen(r.A, r.N, r.opt), false, "frac " + str(j[0]))
+
+# ---------------------------------------------------------------------------------------------------------- a death
+func row(v: Array) -> int:
+	if free.is_empty(): return -1
+	var i: int = free.pop_back()
+	for k in 32: D[i * 32 + k] = float(v[k]) if k < v.size() else 0.0
+	dirty = true
+	return i
+
+func room() -> bool:
+	return on and live < int(F.cap.get(_tier(), 110)) and free.size() > 2
+
+## the way this foe goes: null = it bursts, else [knees, down] seconds
+func fall(e: Object) -> Variant:
+	var G: Dictionary = F.giant; var d: Dictionary = e.def; var s := str(d.get("size", "M"))
+	var Fv = null
+	if _g(e, "kite", false) or d.get("kite", false): Fv = null
+	elif e.boss: Fv = G.boss
+	elif _g(e, "titan", false): Fv = G.titan
+	elif _g(e, "heart_boss", false): Fv = G.heart
+	elif _g(e, "warlord", false) or _g(e, "brute", false): Fv = G.war
+	elif s == "XL" or s == "XXL": Fv = G.big
+	if Fv == null: return null
+	var kk: Array = F.styleT.get(str(style(e)), F.styleT["0"]); var j: float = e.get_meta("fr_tk", 1.0)
+	return [float(Fv[0]) * kk[0] * j, float(Fv[1]) * kk[1] * j]
+
+## the way this kind goes down (FRAC.STY), picked once when it dies, never the same as the last of its kind
+func style(e: Object) -> int:
+	if e.has_meta("fr_sty"): return e.get_meta("fr_sty")
+	var key := str(e.id) if e.boss else str(e.def.get("model", e.id))
+	var base := str(F.styleOf.get(key, "flat" if not e.boss and key in F.flat else "topple"))
+	var P: Array = F.pool.get(base, [[base, 1]]); var last = last_s.get(key, -1); var tot := 0.0
+	for p in P: if int(F.STY[p[0]]) != last or P.size() < 2: tot += float(p[1])
+	var r := randf() * tot; var pick := base
+	for p in P:
+		if int(F.STY[p[0]]) == last and P.size() > 1: continue
+		r -= float(p[1])
+		if r <= 0: pick = p[0]; break
+	var s := int(F.STY[pick]); last_s[key] = s
+	e.set_meta("fr_sty", s); e.set_meta("fr_sd", 1 if randf() < 0.5 else -1); e.set_meta("fr_tk", 1 + (randf() * 2 - 1) * float(F.tJit))
+	return s
+
+## a small foe's last moment (FRAC.vars), never the same as the last of its kind
+func variant(e: Object, kind: String) -> Array:
+	var W: Array = F.varW.get(kind, F.varW.norm); var key := str(e.def.get("model", e.id)); var last = last_v.get(key, -1); var tot := 0.0
+	for i in W.size(): if i != last: tot += float(W[i])
+	var r := randf() * tot; var v := 0
+	for i in W.size():
+		if i == last: continue
+		r -= float(W[i])
+		if r <= 0 and W[i] > 0: v = i; break
+	last_v[key] = v
+	var V: Array = F.vars[v]
+	return [v, float(V[1]) + randf() * (float(V[2]) - float(V[1]))]
+
+## the way it was going when it died, and the blow, as a slide (m/s, world)
+func slide_of(e: Object, dx: float, dz: float) -> Array:
+	var mv := 0.0 if (_g(e, "at_wall", false) or e.boss) else float(F.slideK)
+	var vx := float(_g(e, "vxs", 0.0)) * mv + dx * float(F.blowK); var vz := float(_g(e, "vzs", 0.0)) * mv + dz * float(F.blowK); var l := Vector2(vx, vz).length()
+	if l > float(F.slide): vx *= float(F.slide) / l; vz *= float(F.slide) / l
+	return [vx, vz]
+
+## where a body of this style comes to lie, in its own frame (b = its model's bounding box), and the numbers its fall needs
+func pose(sty: int, rs: float, b: AABB, sc: float, model: String, boss: bool) -> Dictionary:
+	var S: Dictionary = F.STY; var H := b.end.y; var len := b.size.z; var W := maxf(0.1, maxf(absf(b.position.x), absf(b.end.x)))
+	var o := {"side": 0.0, "piv": 1.0, "H": H, "sty": sty, "W": W, "zN": b.end.z, "zT": b.position.z, "cu": float(F.curl.get(model, 4)) if sty == int(S.curl) else 0.0, "lx": 0.0, "lz": 0.0}
+	if sty == int(S.topple):
+		o.side = 0.0 if (boss or H > len * 1.15) else rs
+		o.piv = maxf(0.1, b.end.x * 0.8) if o.side else maxf(0.1, minf(b.end.z * 0.7, H * 0.3))
+		var d: float = (o.piv + H * 0.34) * sc
+		if o.side: o.lx = d * o.side
+		else: o.lz = d
+	elif sty == int(S.side): o.side = rs; o.piv = maxf(0.1, W * 0.8); o.lx = rs * (o.piv + H * 0.34) * sc
+	elif sty == int(S.toppleB): o.piv = maxf(0.1, minf(-b.position.z * 0.7, H * 0.3)); o.lz = -(o.piv + H * 0.34) * sc
+	elif sty == int(S.tuck): o.side = rs
+	elif sty == int(S.curl): o.side = rs; o.piv = maxf(0.1, W * 0.8); o.lx = rs * (o.piv + 0.45 * H) * 0.8 * sc
+	elif sty == int(S.splay): o.side = rs
+	elif sty == int(S.slump): o.side = rs; o.lz = b.end.z * 0.15 * sc
+	return o
+
+func _bb(e: Object) -> Variant:
+	var k: Dictionary = K.get(e.id, {})
+	var M = k.get("hi", k.get("lo"))
+	return M.bb if M is Dictionary else null
+
+## where a great foe's body comes to lie: {x, z, side, piv, H, sty, W, zN, zT, cu}
+func lie(e: Object) -> Dictionary:
+	var bb = _bb(e); var sc := float(e.scale); var yaw := float(e.yaw); var sty := style(e)
+	if bb == null: return {"x": e.x, "z": e.z, "side": 0.0, "piv": 1.0, "H": 2.0, "sty": sty, "W": 1.0, "zN": 1.0, "zT": -1.0, "cu": 0.0}
+	var o := pose(sty, float(e.get_meta("fr_sd", 1 if int(e.uid) % 2 else -1)), bb, sc, str(e.id) if e.boss else str(e.def.get("model", e.id)), e.boss)
+	var s := sin(yaw); var c := cos(yaw)
+	o.x = e.x + c * o.lx + s * o.lz; o.z = e.z - s * o.lx + c * o.lz
+	return o
+
+func hue(e: Object) -> Array:
+	var H: Dictionary = F.hue; var dt := str(_g(e, "die_type", ""))
+	if float(_g(e, "void_t", 0.0)) > 0 or dt == "void": return H.void
+	if float(_g(e, "poison_t", 0.0)) > 0: return H.venom
+	if dt == "magic": return H.magic
+	if float(_g(e, "burn_t", 0.0)) > 0 or dt == "fire": return H.fire
+	return H.iron
+
+## a foe dies: true if its body is now in pieces on the field. o = {dx, dz (m/s: the way it was struck), pw, cut: Vector3/{x,y,z}, lean}
+func add(e: Object, o := {}) -> bool:
+	if not room(): return false
+	var KK: Dictionary = K.get(e.id, {})
+	if KK.is_empty():
+		if not q.has([e.id, "lo"]): q.push_front([e.id, "lo"])
+		return false
+	var M = KK.get("lo") if (_g(e, "lod", false) or o.get("lean", false) or not KK.has("hi")) else KK.hi
+	if M == null: M = KK.get("hi")
+	if M == null or M.n >= M.cap - 1: return false
+	var d: Dictionary = e.def; var sc := float(e.scale)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam and not cam.is_position_in_frustum(Vector3(e.x, e.y + float(d.get("center", 0.6)) * sc, e.z)) \
+			and Vector3(e.x, e.y, e.z).distance_to(cam.global_position) > 8.0 * sc: return true   # nobody sees it
+	var bb: AABB = M.bb; var H := bb.end.y; var Rw := float(d.get("rad", 1.0)) * sc
+	var gy := _gy(e.x, e.z); var gx1 := clampf(_gy(e.x + 1, e.z) - gy, -0.8, 0.8); var gz1 := clampf(_gy(e.x, e.z + 1) - gy, -0.8, 0.8)
+	var drop := maxf(0.0, e.y - gy); var Fv = fall(e); var hu := hue(e); var t := now
+	var dtp := str(_g(e, "die_type", ""))
+	var pw := float(o.get("pw", 1.0)) * (0.75 + 0.22 * sqrt(Rw)) * (1.35 if dtp == "blast" else 1.0)
+	var busy: bool = o.get("lean", false) or live > int(F.cap.get(_tier(), 110)) * 0.6
+	var seed := randf() * 10
+	var at = lie(e) if Fv != null else null
+	var side: float = at.side if at else 0.0; var piv: float = at.piv if at else 1.0; var sty: int = at.sty if at else 0
+	var cutv = o.get("cut")
+	var is_cut: bool = cutv != null and Fv == null and drop < 1.5
+	var VH: Array = [0, 0.0] if (Fv != null or is_cut) else variant(e, "crowd" if o.get("lean", false) else "blast" if dtp == "blast" else "heavy" if float(o.get("pw", 1.0)) > 1.3 else "norm")
+	var sl := slide_of(e, float(o.get("dx", 0.0)), float(o.get("dz", 0.0))); var slK := 0.5 if is_cut else 1.0
+	var tw := (randf() * 2 - 1) * float(F.twist) if Fv != null else 0.0; var sgn := 1.0 if randf() < 0.5 else -1.0
+	var life: float = (float(F.crowdLife) if busy else float(F.life)) + (float(Fv[1]) + 0.8 if Fv != null else (VH[1] if VH[1] > 0.1 else 0.0))
+	var W0 := maxf(0.1, maxf(absf(bb.position.x), absf(bb.end.x)))
+	var put := func(mode: int, sd: float, f3: Array) -> bool:
+		var rw := row([t, seed, pw, drop, o.get("dx", 0.0), o.get("dz", 0.0), Rw, d.get("center", 0.6), mode, sty if mode == 2 else 0, life, sd,
+			f3[0], f3[1], f3[2], f3[3], Fv[0] if Fv != null else 0.0, Fv[1] if Fv != null else (VH[1] if mode == 0 and VH[1] > 0.1 else 0.0),
+			side if Fv != null else sgn, piv, hu[0], hu[1], hu[2], 0, at.W if at else W0, at.zN if at else bb.end.z, at.zT if at else bb.position.z,
+			at.cu if at else 0.0, sl[0] * slK, sl[1] * slK, VH[0], tw])
+		if rw < 0: return false
+		var j: int = M.n; M.n += 1; live += 1
+		_write(M, j, e, sc, rw)
+		M.recs.append({"row": rw, "end": t + life + float(F.fade) + 0.1}); M.dirty = true
+		return true
+	if is_cut:   # cut clean through: the normal in the body's own frame, the cut a little above or below its middle
+		var cv: Vector3 = cutv if cutv is Vector3 else Vector3(float(cutv.x), float(cutv.y), float(cutv.z))
+		var c := cos(float(e.yaw)); var s := sin(float(e.yaw))
+		var nx := c * cv.x - s * cv.z; var ny := cv.y; var nz := s * cv.x + c * cv.z
+		if ny < 0: nx = -nx; ny = -ny; nz = -nz
+		var a := float(d.get("center", 0.6)) * (0.9 + randf() * 0.35); var f3 := [nx, ny, nz, a * ny]
+		return put.call(1, 1.0, f3) and put.call(1, -1.0, f3)
+	return put.call(2 if Fv != null else 0, 0.0, [gx1, gz1, H, 0.0])
+
+## the body's pose at death (V6.2 Frac.mat) + its animation state, into instance j
+func _write(M: Dictionary, j: int, e: Object, sc: float, rw: int) -> void:
+	var yw := float(e.yaw) + float(_g(e, "tw_y", 0.0)) * 0.5 + float(_g(e, "atk_y", 0.0))
+	var cy := cos(yw); var sy := sin(yw); var cp := cos(float(_g(e, "pitch", 0.0))); var sp := sin(float(_g(e, "pitch", 0.0))); var cr := cos(float(_g(e, "roll", 0.0))); var sr := sin(float(_g(e, "roll", 0.0)))
+	var b := Basis(Vector3(cy * cr + sy * sp * sr, cp * sr, -sy * cr + cy * sp * sr), Vector3(-cy * sr + sy * sp * cr, cp * cr, sy * sr + cy * sp * cr), Vector3(sy * cp, -sp, cy * cp)) * sc
+	var buf: PackedFloat32Array = M.buf; var o := j * STRIDE
+	buf[o] = b.x.x; buf[o + 1] = b.y.x; buf[o + 2] = b.z.x; buf[o + 3] = e.x
+	buf[o + 4] = b.x.y; buf[o + 5] = b.y.y; buf[o + 6] = b.z.y; buf[o + 7] = e.y
+	buf[o + 8] = b.x.z; buf[o + 9] = b.y.z; buf[o + 10] = b.z.z; buf[o + 11] = e.z
+	buf[o + 12] = 1.0; buf[o + 13] = 1.0; buf[o + 14] = 1.0; buf[o + 15] = (rw + 0.25) / 256.0
+	var full := 1.0 if (_g(e, "warlord", false) or _g(e, "brute", false) or _g(e, "heart_boss", false)) else 0.0
+	buf[o + 16] = float(_g(e, "dist", 0.0)); buf[o + 17] = floorf(fposmod(float(_g(e, "phase", 0.0)), 500.0)) + 1024.0 * full
+	buf[o + 18] = float(_g(e, "hide", 0)); buf[o + 19] = (float(_g(e, "bend", 0.0)) + float(_g(e, "tw_y", 0.0)) * 1.6) * float(_g(e, "bend_k", 0.15))
+	M.buf = buf
+
+## what a fall looks and sounds like on the ground: at the knees, when it lands, and (open) when it breaks open
+func fall_fx(e: Dictionary, Fv: Array, R0: float, H: float, open: Callable, at: Variant) -> void:
+	var FXn := _fx(); if not FXn: return
+	var x: float = e.x; var z: float = e.z; var y := _gy(x, z); var yaw: float = e.get("yaw", 0.0)
+	var S: Dictionary = F.STY; var st: int = at.sty if at is Dictionary else -1
+	var land: float = Fv[0] * 0.95 if st == int(S.tuck) else Fv[1] * 0.62 if st == int(S.curl) else Fv[0] if st == int(S.splay) else Fv[1] * 0.5 if st == int(S.slump) else -1.0
+	var G := get_node_or_null("/root/Ground")
+	if land > 0 and land < Fv[1] - 0.15:   # a body that comes to rest before it breaks open thuds down then
+		FXn.after(land, func() -> void:
+			var lx: float = at.x; var lz: float = at.z; var ly := _gy(lx, lz)
+			FXn.smoke(lx, ly + 0.3, lz, roundi(6 + R0 * 2), R0 * 1.1, [0.5, 0.46, 0.4], 0.5, 1.4, 0.8); FXn.ring(lx, ly + 0.2, lz, R0 * 2.2, [1.6, 1.4, 1.1], 0.45, 0.8)
+			if G: G.mark("crack", lx, lz, R0 * 1.4, {"life": 12})
+			FXn._shake_at(minf(0.8, 0.14 * R0), lx, lz); KsU.sfx("boomBig" if R0 > 2.4 else "boom", {"x": lx, "z": lz}))
+	FXn.after(Fv[0] * 0.5, func() -> void:
+		FXn.smoke(x, y + 0.3, z, roundi(5 + R0 * 2), R0 * 0.9, [0.5, 0.46, 0.4], 0.5, 1.4, 0.8); FXn.ring(x, y + 0.2, z, R0 * 2, [1.6, 1.4, 1.1], 0.45, 0.8)
+		if G: G.mark("crack", x, z, R0 * 1.6, {"life": 12})
+		FXn._shake_at(minf(0.6, 0.1 * R0), x, z); KsU.sfx("boom", {"x": x, "z": z}))
+	FXn.after(Fv[1], func() -> void:
+		var fx: float = at.x if at is Dictionary else x + sin(yaw) * H * 0.3; var fz: float = at.z if at is Dictionary else z + cos(yaw) * H * 0.3; var gy := _gy(fx, fz)
+		var n := roundi(4 + R0 * 2.5)
+		for i in n:
+			var a := float(i) / n * TAU + randf() * 0.3; var r := R0 * (0.6 + randf() * 0.5)
+			FXn.alpha.add(fx + cos(a) * r, gy + 0.4, fz + sin(a) * r, cos(a) * (3 + R0), 0.8 + randf(), sin(a) * (3 + R0), 1.6, R0 * 0.5, R0 * 1.4, [0.5, 0.46, 0.4], 0.42, null, -0.2, 1.6, 0, randf() * 6, 0.4)
+		FXn.sparks(fx, gy + R0 * 0.4, fz, roundi(7 + R0 * 4), 6 + R0 * 1.5, [4, 2.2, 0.8], 0.8, 0.1); FXn.ring(fx, gy + 0.2, fz, R0 * 2.6, [2.6, 1.6, 0.8], 0.6, 1.2); FXn.light(fx, gy + 2, fz, R0 * 5, [6, 2.4, 0.7], 0.5, 1)
+		if G:
+			G.mark("crater", fx, fz, R0 * 1.5, {"life": 20, "tint": G.GTINT.earth}); G.mark("crack", fx, fz, R0 * 2.4, {"life": 18}); G.burn(fx, fz, R0 * 0.8, 0.45, 0.5)
+		FXn._shake_at(minf(1.2, 0.22 * R0), fx, fz); KsU.sfx("boomBig" if R0 > 2.4 else "boom", {"x": fx, "z": fz}); KsU.sfx("plateBreak", {"x": fx, "z": fz, "size": "XXL"})
+		if open.is_valid(): open.call(fx, fz))
+
+func clear() -> void:
+	for k in K:
+		for w in K[k]:
+			var M: Dictionary = K[k][w]
+			for r in M.recs: free.append(r.row)
+			M.recs.clear(); M.n = 0; M.mm.visible_instance_count = 0; M.mmi.visible = false
+	live = 0
+
+## stepped by FX.update (V6.2 FX.update -> Frac.update)
+func update(dt: float) -> void:
+	if not on: return
+	now += dt
+	_jobs()
+	mat.set_shader_parameter("fr_t", now)
+	var E := get_node_or_null("/root/Enemies")
+	if E and E.get("menace") != null: mat.set_shader_parameter("menace", float(E.menace))
+	if dirty:
+		dirty = false
+		img.set_data(8, int(F.rows), false, Image.FORMAT_RGBAF, D.to_byte_array()); tex.update(img)
+	for k in K:
+		for w in K[k]:
+			var M: Dictionary = K[k][w]
+			if M.n == 0 and not M.dirty: continue
+			var j: int = M.n - 1
+			while j >= 0:
+				if now > M.recs[j].end:
+					free.append(M.recs[j].row); var l: int = M.n - 1; M.n -= 1; live -= 1; M.dirty = true
+					if j != l:
+						var buf: PackedFloat32Array = M.buf
+						for c in STRIDE: buf[j * STRIDE + c] = buf[l * STRIDE + c]
+						M.buf = buf; M.recs[j] = M.recs[l]
+					M.recs.pop_back()
+				j -= 1
+			if M.dirty:
+				M.dirty = false
+				RenderingServer.multimesh_set_buffer(M.mm.get_rid(), M.buf)
+				M.mm.visible_instance_count = M.n; M.mmi.visible = M.n > 0
