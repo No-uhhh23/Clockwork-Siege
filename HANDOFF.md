@@ -20,8 +20,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    posts flattening the ground under them, the Perf tier hook (World.thin).
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
    Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
-   falling before they split; FX thread), the far-LOD meshes (V6.2 lodGeo, or Godot mesh LOD per instance), V6.2's hit flash /
-   burn / slow / mark tints and menace (needs the shader's FX part), FX/Sfx calls (hooks in place), Spill (batch 46),
+   falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
@@ -129,6 +128,14 @@ data/*.json; constants V6.2 never put on `__ks` are at the top of each script). 
   12 transform + 4 colour (white) + 4 custom (x dist, y phase, z hide + tuck, w spine bend) for shaders/ks_vertex_pbr with
   `use_instance_custom`. Colours must stay on: without them the Compatibility renderer reads the custom data as COLOR.
   Bosses draw here too until a `Bosses` autoload with `render()` exists.
+- **Foe material** `shaders/ks_mob.gdshader` (V6.2 MAT 'mob' + KS_INST): menace paint (`Enemies.set_menace(mi, w)`, Battle sets
+  it per wave), battle-worn iron detail (`Enemies.set_detail(false)` on low tiers), worn edges, status rims (hit flash, burning,
+  slowed, marked; full-menace flag for warlords/brutes/wardens). Custom y packs floor(phase*64) + 1024 * fx bits (see the
+  shader header). The animation code both shaders share now lives in `shaders/ks_vertex_pbr.gdshaderinc` (`ks_deform`); edit
+  it there, not in ks_vertex_pbr.gdshader.
+- **Far meshes** (V5.2 pillar 2c): each kind gets a second MultiMesh from the importer's own LOD (first LOD with <= 60% of the
+  triangles; same vertices, so legs still walk). Switch distance = `Enemies.lod_d` (40) x 70/fov x clamp(length*scale/2,
+  0.6, 3), 8% hysteresis; `Perf.lod_d()` / `Perf.horde_lod()` override when Perf exists.
 - **scripts/waves/**: `waves.gd` (class FoeWaves: make / compose / opener, FOE_INTRO, size windows, warlords, brutes, giants,
   titans, heart wardens, spider cap), `siege_director.gd` (`Waves.siege`, V6.2 Siege), `dread_keeper.gd` (`Waves.dread`).
 - **scripts/battle/**: `battle.gd` (session; steps Battle + siege + Enemies at the physics rate, `Enemies.render()` per frame;

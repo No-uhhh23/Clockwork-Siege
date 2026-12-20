@@ -68,6 +68,8 @@ var _rng := RandomNumberGenerator.new()
 var root3d: Node3D
 var _kinds: Dictionary = {}        # id -> {mmi, mm, buf, n, cap}
 var _mat: ShaderMaterial
+var lod_d := 40.0                  # far-mesh distance at 70 deg fov for a 2 m foe (V6.2 R.Q.lodD; Perf.lod_d() overrides)
+var menace := 0.5
 var _heights: Dictionary = {}
 
 func _ready() -> void:
@@ -89,8 +91,9 @@ func init() -> void:
 		_cells[i] = []
 	_cell_n.resize(GRID_W * GRID_H)
 	_used.resize(GRID_W * GRID_H)
-	_mat = (load("res://shaders/ks_vertex_pbr.tres") as ShaderMaterial).duplicate()
-	_mat.set_shader_parameter("use_instance_custom", true)
+	_mat = ShaderMaterial.new()
+	_mat.shader = load("res://shaders/ks_mob.gdshader")
+	_mat.set_shader_parameter("menace", menace)
 	root3d = Node3D.new()
 	root3d.name = "Foes"
 	add_child(root3d)
@@ -108,11 +111,28 @@ func clear() -> void:
 	list.clear()
 	for k in _kinds:
 		var K: Dictionary = _kinds[k]
+		if K.is_empty(): continue
 		K.n = 0
 		K.mm.visible_instance_count = 0
+		if not K.L.is_empty(): K.L.n = 0; K.L.mm.visible_instance_count = 0
 	var b := FoeMath.sys("Bosses")
 	if b and b.has_method("clear"):
 		b.clear()
+
+## How menacing the rank and file look this wave (V6.2 setMenace): realm 1 painted tin toys -> realm 12 soot-black iron.
+func set_menace(mi: int, w: int) -> void:
+	var maps: Array = KsData.table("maps")
+	var W := int(maps[mi].waves) if mi < maps.size() else 50
+	var f := clampf((maxi(w, 1) - 1) / float(maxi(1, W - 1)), 0.0, 1.0)
+	var ngp := 0.0
+	var m := FoeMath.sys("Meta")
+	if m and m.has_method("ngp_on") and m.ngp_on(): ngp = 0.35
+	menace = clampf(mi / 11.0 * 0.9 + f * 0.1 + ngp, 0.0, 1.0)
+	_mat.set_shader_parameter("menace", menace)
+
+## Low-detail look on the lowest perf tiers (V6.2 uDetail).
+func set_detail(on: bool) -> void:
+	_mat.set_shader_parameter("detail", on)
 
 func def_of(id: String) -> Dictionary:
 	return defs.get(id, {})
@@ -855,10 +875,52 @@ func _kind(id: String) -> Dictionary:
 	mmi.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800))
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if d.get("size", "M") == "XS" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root3d.add_child(mmi)
-	var K := {"mmi": mmi, "mm": mm, "buf": PackedFloat32Array(), "n": 0, "top": mesh.get_aabb().end.y}
+	var K := {"mmi": mmi, "mm": mm, "buf": PackedFloat32Array(), "n": 0, "top": mesh.get_aabb().end.y, "L": {}}
 	K.buf.resize(16 * STRIDE)
+	# the far version (V5.2 pillar 2c): a lower LOD of the same mesh in its own MultiMesh
+	var far := _far_mesh(mesh)
+	if far:
+		var fm := MultiMesh.new()
+		fm.transform_format = MultiMesh.TRANSFORM_3D
+		fm.use_custom_data = true; fm.use_colors = true
+		fm.mesh = far; fm.instance_count = 16; fm.visible_instance_count = 0
+		var fmi := MultiMeshInstance3D.new()
+		fmi.name = id + "_far"; fmi.multimesh = fm; fmi.material_override = _mat
+		fmi.custom_aabb = mmi.custom_aabb; fmi.cast_shadow = mmi.cast_shadow
+		root3d.add_child(fmi)
+		var fb := PackedFloat32Array(); fb.resize(16 * STRIDE)
+		K.L = {"mmi": fmi, "mm": fm, "buf": fb, "n": 0}
 	_kinds[id] = K
 	return K
+
+## A far mesh from the importer's LODs: the first LOD with at most 60% of the triangles (V6.2 dropped a far mesh above that).
+## Godot's LOD keeps every vertex (with its spin / part data), so legs still walk and wheels still turn far away.
+func _far_mesh(mesh: Mesh) -> Mesh:
+	if mesh.get_surface_count() != 1:
+		return null
+	var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+	var lods: Array = sd.get("lods", [])
+	var full := int(sd.get("index_count", 0))
+	if lods.is_empty() or full == 0:
+		return null
+	var isz := 2 if int(sd.vertex_count) <= 65535 else 4
+	var pick: Variant = null
+	for l in lods:
+		if l.index_data.size() / isz <= full * 0.6:
+			pick = l; break
+	if pick == null or pick.index_data.size() / isz < full * 0.12:
+		return null
+	var raw: PackedByteArray = pick.index_data
+	var idx := PackedInt32Array()
+	if isz == 4: idx = raw.to_int32_array()
+	else:
+		idx.resize(raw.size() / 2)
+		for i in idx.size(): idx[i] = raw.decode_u16(i * 2)
+	var arr := mesh.surface_get_arrays(0)
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mesh.surface_get_format(0) & ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	return am
 
 ## One Mesh for an exported model (merges the glb's MeshInstances, baking their transforms, if there are several).
 func _load_mesh(cat: String, id: String) -> Mesh:
@@ -913,13 +975,25 @@ func _global_xf(n: Node3D, root: Node) -> Transform3D:
 func render() -> void:
 	for k in _kinds:
 		var K: Dictionary = _kinds[k]
-		if not K.is_empty(): K.n = 0
+		if not K.is_empty():
+			K.n = 0
+			if not K.L.is_empty(): K.L.n = 0
 	var bosses := FoeMath.sys("Bosses")
 	var bosses_draw := bosses != null and bosses.has_method("render")
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var cp0 := cam.global_position if cam else Vector3.ZERO
+	var perf := FoeMath.sys("Perf")
+	var lod_k: float = (perf.lod_d() if perf and perf.has_method("lod_d") else lod_d) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
+	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
 	for e in list:
 		if not e.alive or (e.boss and bosses_draw): continue
-		var K: Dictionary = _kinds.get(e.id, {})
-		if K.is_empty(): continue
+		var K0: Dictionary = _kinds.get(e.id, {})
+		if K0.is_empty(): continue
+		var K := K0
+		if cam and not K0.L.is_empty():
+			var dd: float = lod_k * clampf(size_len(e.size) * e.scale * 0.5, 0.6, 3.0) * (0.92 if e.lod else 1.08)
+			e.lod = Vector3(e.x, e.y, e.z).distance_squared_to(cp0) > dd * dd
+			if e.lod: K = K0.L
 		var j: int = K.n
 		var mm: MultiMesh = K.mm
 		if j >= mm.instance_count:
@@ -939,17 +1013,24 @@ func render() -> void:
 		buf[o + 8] = (-sy * cr + cy * sp * sr) * sc; buf[o + 9] = (sy * sr + cy * sp * cr) * sc; buf[o + 10] = cy * cp * sc; buf[o + 11] = e.z
 		buf[o + 12] = 1.0; buf[o + 13] = 1.0; buf[o + 14] = 1.0; buf[o + 15] = 1.0
 		buf[o + 16] = e.dist
-		buf[o + 17] = e.phase
+		var fx := int(round(clampf(e.flash, 0.0, 1.0) * 15.0)) | (16 if e.burn_t > 0.0 else 0) | (32 if (e.slow_mul < 1.0 or e.stun_t > 0.0 or e.unwind > 0.2) else 0)
+		fx |= int(round((1.0 if e.mark_amt > 0.0 else (0.6 if e.charm_t > 0.0 else 0.0)) * 15.0)) << 6
+		if e.warlord or e.brute or e.heart_boss or e.boss: fx |= 1024
+		buf[o + 17] = floorf(fmod(e.phase, 10.0) * 64.0) + 1024.0 * fx
 		buf[o + 18] = float(e.hide) + (minf(0.98, e.tuck) if e.tuck > 0.01 else 0.0)
 		buf[o + 19] = (e.bend + e.tw_y * 1.6) * e.bend_k
 	for k in _kinds:
 		var K: Dictionary = _kinds[k]
 		if K.is_empty(): continue
-		var mm: MultiMesh = K.mm
-		mm.visible_instance_count = K.n
-		K.mmi.visible = K.n > 0
-		if K.n > 0:
-			RenderingServer.multimesh_set_buffer(mm.get_rid(), K.buf)
+		_flush(K)
+		if not K.L.is_empty(): _flush(K.L)
+
+func _flush(K: Dictionary) -> void:
+	var mm: MultiMesh = K.mm
+	mm.visible_instance_count = K.n
+	K.mmi.visible = K.n > 0
+	if K.n > 0:
+		RenderingServer.multimesh_set_buffer(mm.get_rid(), K.buf)
 
 # ---------------------------------------------------------------------------------------------------------------- hooks
 func _fx(what: String, args: Array) -> void:

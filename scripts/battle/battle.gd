@@ -92,6 +92,7 @@ func start(mi: int, resume: Variant = null) -> void:
 	cleanup()
 	map_idx = mi
 	map = Waves.MAPS[mi]
+	Enemies.set_menace(mi, 1)
 	var world := FoeMath.sys("World")
 	if world and world.has_method("build"): world.build(mi)
 	_build_paths()
@@ -347,6 +348,7 @@ func start_wave() -> void:
 	if state == "victory" or state == "defeat": return
 	wave += 1
 	od_left = od_charges(wave)
+	Enemies.set_menace(map_idx, wave)
 	var W := waves_total()
 	if wave > W: free = true
 	var wd: Dictionary = next_wave if next_wave.get("w") == wave else Waves.make(map_idx, wave)
