@@ -53,6 +53,16 @@ func _initialize() -> void:
 		for i in 60: await process_frame
 		await shot("codex")
 	if want("armory"): U.relics("gear"); await shot("armory")
+	if want("forge"):
+		U.relics("gear")
+		var f = U.forge("weapon", "Weapon")
+		for i in 8: await process_frame
+		f.strike()
+		await shot("forge")
+		f.n = 2; f.res.assign([2, 2]); f.lock = false; f.p = f.c; f.strike()
+		await create_timer(0.8).timeout
+		await shot("forge_done")
+		f.close()
 	if want("charms"): U.relics("charms"); await shot("charms")
 	if want("vows"):
 		U.vows({"form": "nagae"})
@@ -63,6 +73,50 @@ func _initialize() -> void:
 		U.start_battle(0, null)
 		for i in 240: await process_frame
 		await shot("battle")
+	if only.has("loot"):   # field loot: a great engine's hoard (coins, gems, a relic, gear and the outlined upgrades)
+		U.start_battle(0, null)
+		for i in 200: await process_frame
+		for n in ["Enemies", "Battle"]: root.get_node(n).process_mode = Node.PROCESS_MODE_DISABLED
+		var L: Node = root.get_node("Loot"); var B: Node = root.get_node("Battle"); B.wave = 10
+		seed(3)
+		var gx := 26.0; var gz := 14.0
+		L.on_kill({"def": {"size": "XXL", "weight": 1, "center": 1.5}, "size": "XXL", "x": gx, "y": 0.0, "z": gz, "boss": true, "lk": 1.0}, null)
+		L.drop_gear(gx - 3, gz + 2, "tok_arms"); L.drop_gear(gx + 3, gz + 2, "tok_head")
+		for i in 90: await process_frame
+		var w3 := Node3D.new(); root.add_child(w3)
+		var env := WorldEnvironment.new(); env.environment = Environment.new()
+		env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color(0.42, 0.5, 0.6)
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color(0.6, 0.62, 0.7)
+		env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.environment.glow_enabled = true; w3.add_child(env)
+		var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-50, -30, 0); sun.light_energy = 1.2; sun.shadow_enabled = true; w3.add_child(sun)
+		var cam := Camera3D.new(); w3.add_child(cam); cam.fov = 42; cam.current = true
+		var gy: float = root.get_node("World").ground_y(gx, gz)
+		cam.position = Vector3(gx, gy + 9.0, gz + 13.0); cam.look_at(Vector3(gx, gy + 0.5, gz + 1.0))
+		root.get_node("Hud").visible = false
+		for i in 30: await process_frame
+		print("loot: coins %d relics %d gears %d" % [L.coins.size(), L.relics.size(), L.gears.size()])
+		await shot("loot")
+	if only.has("towers"):   # the real Towers port: build cards, the tower panel, the possession HUD
+		U.start_battle(0, null)
+		for i in 60: await process_frame
+		var B: Node = root.get_node("Battle"); B.rights = 2
+		var pl: Variant = null
+		for p in root.get_node("World").plots:
+			if p.open and p.tower == null: pl = p; break
+		U.tw.build(pl)
+		await shot("build_cards")
+		U._choice_pick.call(2)
+		var t: Variant = pl.tower
+		U.tw.snooze[t] = 1e9   # no evolve cards popping up over the pictures
+		t.kp = 1e6; t.dur = t.dur_max * 0.6
+		root.get_node("Loot").gold = 640
+		root.get_node("Cam").focus(t.x, t.z)
+		root.get_node("Hud").select(t)
+		await shot("tower_panel")
+		root.get_node("Possess").enter(t, {"preserve_view": false})
+		root.get_node("Possess").res = 72
+		for i in 40: await process_frame
+		await shot("possess")
 	if want("hud") and root.has_node("Hud"):
 		U.clear()
 		var fake: Node = load("res://tests/hud_fake.gd").new()
@@ -70,4 +124,18 @@ func _initialize() -> void:
 		root.add_child(fake)
 		fake.install(root)
 		await shot("hud")
+		if want("foot"):   # on foot: vitals, radar, crosshair, level badge, prompt, weapon
+			root.get_node("Captain").ctl = true
+			root.get_node("Battle").gate = 140.0
+			await shot("foot")
+		if want("intro"):   # a newcomer's close-up (title + letterbox) and two cards at the right
+			var H: Node = root.get_node("Hud")
+			var L: Array = root.get_node("Enemies").list
+			H.intro.card(L[0]); H.intro.card(L[3])
+			var defs: Array = root.get_node("KsData").table("enemy_defs")
+			L[5].def = defs.filter(func(d): return d.has("lore"))[0] if defs.any(func(d): return d.has("lore")) else defs[20]
+			H.intro.start(L[5])
+			H.intro.cur.dur = 60.0   # hold it for the picture (software rendering is slow)
+			for i in 30: await process_frame
+			await shot("intro")
 	quit()

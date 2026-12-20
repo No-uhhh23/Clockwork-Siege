@@ -52,6 +52,9 @@ func _physics_process(dt: float) -> void:
 	var B := FoeMath.sys("Battle")
 	if B and B.active and not B.manual: g_tick(dt)
 
+## Game.step_sim calls this (SIM_SYS 'Bosses' = V6.2's 'giants' entry): the shots, pools and sim-time timers.
+func update(dt: float) -> void: g_tick(dt)
+
 func _process(dt: float) -> void:
 	if inst.size() or falls.size(): render()
 	if falls.size(): _fall_step(dt)

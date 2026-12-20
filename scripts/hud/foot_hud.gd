@@ -1,0 +1,159 @@
+extends Control
+## V6.2 FootHud (batch 7/17/43/46): on foot, the crosshair with its art gauge (the axes' fury, red, blazing in a Blood Rage; the
+## hammer's charge, gold, in three parts), the hit marker (Hud.foot_hit() / Bus "captainHit"), the radar top-right, the captain's
+## level badge with his XP and next armour look, the context prompt under the crosshair, the weapon in hand, and "Click to take
+## control" while the mouse is free. Shown while Captain.ctl and not inside a tower.
+
+var radar: Control
+var badge: PanelContainer
+var lv_l: Label
+var lv_name: RichTextLabel
+var lv_bar: ProgressBar
+var prompt: RichTextLabel
+var arms: HBoxContainer
+var clickaim: Label
+var _hit := 0.0
+var _hs := false
+var _gauge := 0.0
+var _gcol := Color.TRANSPARENT
+var _gparts := false
+var _k := {}
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar = preload("res://scripts/hud/minimap.gd").new()
+	radar.radar = true
+	radar.custom_minimum_size = Vector2(150, 150); radar.size = radar.custom_minimum_size
+	radar.anchor_left = 1; radar.anchor_right = 1; radar.offset_left = -170; radar.offset_right = -20; radar.offset_top = 70; radar.offset_bottom = 220
+	radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(radar)
+	# level badge (bottom-left, above the vitals)
+	badge = PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", Kit._box(Color(0.04, 0.03, 0.02, 0.55), Color(1, 0.82, 0.48, 0.4), 1, 22, Vector4(5, 5, 12, 5)))
+	var h := Kit.hbox(8)
+	lv_l = Kit.label("1", 15, Color("#1b1205"), Kit.serif_b); lv_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lv_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var coin := PanelContainer.new(); coin.custom_minimum_size = Vector2(30, 30); coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin.add_theme_stylebox_override("panel", Kit._box(Color("#d8a33c"), Color("#ffe7a8"), 1, 15, Vector4.ZERO))
+	coin.add_child(lv_l)
+	var v := Kit.vbox(4)
+	lv_name = Kit.rich("", 12, Color("#ffe7c2")); lv_name.custom_minimum_size.x = 260
+	lv_bar = Kit.pbar(0.0, Kit.GOLD2, 4)
+	v.add_child(lv_name); v.add_child(lv_bar)
+	h.add_child(coin); h.add_child(v)
+	badge.add_child(h)
+	badge.anchor_top = 1; badge.anchor_bottom = 1; badge.offset_left = 22; badge.offset_top = -150; badge.offset_bottom = -150; badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(badge)
+	prompt = Kit.rich("", 15, Color("#ffe7c2"))
+	prompt.custom_minimum_size.x = 600
+	prompt.anchor_left = 0.5; prompt.anchor_right = 0.5; prompt.anchor_top = 0.5; prompt.anchor_bottom = 0.5
+	prompt.offset_left = -300; prompt.offset_right = 300; prompt.offset_top = 150
+	add_child(prompt)
+	arms = Kit.hbox(8)
+	arms.anchor_left = 1; arms.anchor_right = 1; arms.anchor_top = 1; arms.anchor_bottom = 1
+	arms.offset_right = -22; arms.offset_bottom = -96; arms.grow_horizontal = Control.GROW_DIRECTION_BEGIN; arms.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(arms)
+	clickaim = Kit.label("Click to take control", 15, Color("#ffe7c2"))
+	clickaim.anchor_left = 0.5; clickaim.anchor_right = 0.5; clickaim.anchor_top = 0.5; clickaim.anchor_bottom = 0.5
+	clickaim.offset_left = -120; clickaim.offset_right = 120; clickaim.offset_top = 40; clickaim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(clickaim)
+
+func hit(head := false) -> void:
+	_hit = 0.22; _hs = head
+
+func _draw() -> void:
+	var c := size / 2
+	# crosshair
+	var ch := Color(1, 0.906, 0.76, 0.85)
+	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		draw_line(c + d * 8, c + d * 14, ch, 1.6, true)
+	draw_circle(c, 1.5, ch)
+	# art gauge round the crosshair
+	if _gauge > 0.005 or _gcol.a > 0:
+		var r := 31.0 * 46.0 / 80.0 * 1.4
+		draw_arc(c, r, 0, TAU, 48, Color(0, 0, 0, 0.35), 3, true)
+		if _gparts:
+			for i in 3: draw_arc(c, r, -PI / 2 + TAU * i / 3 + 0.04, -PI / 2 + TAU * (i + 1) / 3 - 0.04, 16, Color(1, 1, 1, 0.08), 3, true)
+		if _gauge > 0.005: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * _gauge, 48, _gcol, 3, true)
+	# hit marker
+	if _hit > 0:
+		var a := _hit / 0.22
+		var col := Color("#ff4a24") if _hs else Color("#ffd27a")
+		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			draw_line(c + d * 6, c + d * 12, Color(col, a), 2.4, true)
+		if _hs: draw_string(Kit.serif_b if Kit.serif_b else get_theme_default_font(), c + Vector2(-60, -36), "HEADSHOT", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(col, a))
+
+func update(dt: float) -> void:
+	var C := Nb.node("Captain")
+	var on: bool = C != null and bool(Nb.gv(C, "ctl", false)) and str(Nb.gv(C, "mode", "")) != "tower" and Nb.v("Battle", "active", false)
+	visible = on
+	if not on: return
+	_hit = maxf(0.0, _hit - dt)
+	var down := str(Nb.gv(C, "mode", "")) == "down"
+	# art gauge
+	var A: Variant = Nb.gv(C, "act", null)
+	var art_o: Variant = Nb.gv(C, "art", null)
+	var art := ""
+	if art_o is Object and art_o.has_method("art") and not down: art = art_o.art()
+	_gauge = 0.0; _gparts = false
+	if art == "axe":
+		_gauge = float(art_o.fury) / 100.0
+		_gcol = Color("#ff3a1a") if float(art_o.rage_t) > 0 else Color("#e05a3a")
+	elif art == "hammer" and A is Dictionary and A.get("kind") == "hamCharge":
+		var T: Array = art_o.HAM.t
+		var i := int(A.lv)
+		_gauge = 1.0 if i >= 3 else (i + clampf((float(A.t) - (float(T[i - 1]) if i else 0.0)) / (float(T[i]) - (float(T[i - 1]) if i else 0.0)), 0, 1)) / 3.0
+		_gcol = Color("#e8c98a"); _gparts = true
+	else: _gcol = Color.TRANSPARENT
+	queue_redraw()
+	# level badge
+	var xp := float(Save.data.get("capXp", 0))
+	var hk := "%d:%s" % [roundi(xp), str(Save.data.gear.slots.values().map(func(q): return q.get("u", 0)))]
+	if _k.get("lv") != hk:
+		_k.lv = hk
+		var LI: Dictionary = UI.cap_level(xp)
+		lv_l.text = str(LI.lv)
+		lv_bar.value = LI.pct
+		var nx := _next_look()
+		var nm: String = Armory.armor_set_name()
+		lv_name.text = nm + ("  [color=#a89c86][i]new %s look in %d upgrade%s[/i][/color]" % [nx.name, nx.n, "s" if nx.n > 1 else ""] if nx else "")
+		badge.tooltip_text = "Captain level %d · %d / %d XP · cut foes with your own blade to level up" % [LI.lv, int(LI.into), int(LI.need)]
+	# the prompt under the crosshair
+	var pr := ""
+	if not down and C.has_method("interact_target"):
+		var t: Variant = C.interact_target()
+		if t != null:
+			if Nb.gv(t, "form", null) == null: pr = "[key]F[/key] Build a tower"
+			elif str(Nb.gv(t, "branch", "")) == "A": pr = "[key]F[/key] Lead the squad"
+			else: pr = "[key]F[/key] Climb in"
+	if _k.get("pr") != pr: _k.pr = pr; prompt.text = "[center]%s[/center]" % Kit.markup(pr, 15) if pr != "" else ""
+	# the weapon in hand
+	var ar: Variant = Nb.gv(C, "arms", null)
+	if ar is Object:
+		var k: String = ar.main
+		var ak := k + str(ar.stage_idx(k)) + str(Nb.gv(C, "pilot", null) != null)
+		if _k.get("arms") != ak:
+			_k.arms = ak
+			Kit.clear(arms)
+			var P: Dictionary = ar.paths()[k]
+			var S0: Dictionary = ar.stage(k)
+			var box := PanelContainer.new()
+			box.add_theme_stylebox_override("panel", Kit._box(Color(0.055, 0.04, 0.03, 0.72), Color(Kit.GOLD, 0.35), 1, 12, Vector4(8, 6, 12, 6)))
+			var hb := Kit.hbox(8)
+			hb.add_child(Kit.icon(str(S0.get("ico", P.ico)), Color(P.col), 30))
+			var vb := Kit.vbox(0)
+			vb.add_child(Kit.label(str(S0.get("name", P.name)), 13, Kit.PAPER, Kit.serif_b))
+			var sub := Kit.rich("[color=#a89c86]%s · [key]Z[/key] switch[/color]" % P.name, 11); sub.custom_minimum_size.x = 130
+			vb.add_child(sub)
+			hb.add_child(vb); box.add_child(hb)
+			arms.add_child(box)
+	clickaim.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused
+
+func _next_look() -> Dictionary:
+	var best := {}
+	for sl in KsData.table("gear_slots"):
+		var S: Dictionary = Armory.st(sl[0])
+		if Armory.look_tier(sl[0]) >= 12: continue
+		var n: int = Armory.GEAR_PER - (int(S.get("u", 0)) % Armory.GEAR_PER)
+		if best.is_empty() or n < best.n: best = {"name": str(sl[1]).to_lower(), "n": n}
+	return best

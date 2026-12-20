@@ -8,3 +8,6 @@ addons/ziva_agent/
 # Test output
 shots/
 tools/extract/node_modules/
+
+# Export output
+build/

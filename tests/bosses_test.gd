@@ -84,11 +84,12 @@ func _init() -> void:
 		var w: Foe = E.spawn("kohitsuji", B.path_for(0), 30.0, 0.0, {"heart": 1, "scale": 2.0})
 		HB.init(w, 1)
 		check(HB.list.size() == 1, "heart warden wears a heart")
-		var g0: float = root.get_node("Loot").gold if root.get_node("Loot").get("gold") != null else 0.0
+		var LT: Node = root.get_node("Loot")
+		var g0: float = LT.gold + (LT.coins.size() if LT.get("coins") != null else 0)
 		E.kill(w, null)
 		for i in 90: HB._process(1.0 / 30.0)
-		var g1: float = root.get_node("Loot").gold if root.get_node("Loot").get("gold") != null else 0.0
-		if hearts == 3: check(g1 > g0, "a full-hearted warden's heart shatters into gold (%d -> %d)" % [g0, g1])
+		var g1: float = LT.gold + (LT.coins.size() if LT.get("coins") != null else 0)
+		if hearts == 3: check(g1 > g0, "a full-hearted warden's heart shatters into gold (gold + coins %d -> %d)" % [g0, g1])
 		else: check(B.hearts == 3, "a warden's heart is regained (%d)" % B.hearts)
 	print("BOSSES PASS" if fails.is_empty() else "BOSSES FAIL %d: %s" % [fails.size(), ", ".join(fails)])
 	quit(0 if fails.is_empty() else 1)

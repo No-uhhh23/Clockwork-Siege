@@ -2,9 +2,8 @@ extends Node
 ## Autoload `HeartBoss`: V6.2 batch 37b THE HEART A WARDEN WEARS (game.js 45612-45740). A faceted ruby heart floats over a heart
 ## warden's back, beating. When the warden falls the heart rises; at 2 s it pays out: a lost heart comes back (Battle.regain_heart),
 ## or with all three full it SHATTERS into ruby and diamond shards and rains gold (HEART_GOLD x decade x realm gold x 1.4).
-## Battle calls HeartBoss.init(e, n) when a warden spawns; the drop listens to Bus 'foeDeath' (V6.2 Loot.onKill called drop).
-## Not here yet: the close-up (FoeIntro / Cine, Game thread) and the coins flying home (Loot's field half): the gold goes
-## straight into the purse with Loot.add_gold.
+## Battle calls HeartBoss.init(e, n) when a warden spawns; the drop listens to Bus 'foeDeath' (V6.2 Loot.onKill called drop; Loot.on_kill does too, drop() runs once).
+## Not here yet: the close-up (FoeIntro / Cine, Game thread). The gold is Loot coins flying home (or the purse without field loot).
 
 const HEART_GOLD := 1000
 const CAP_HEARTS := 3
@@ -91,6 +90,8 @@ func heart_y(e: Variant) -> float:
 	return e.y + (float(d.get("center", 0.8)) + float(d.get("rad", 1.0)) * 1.15) * k + 2.0
 
 func drop(e: Foe) -> void:
+	if e.has_meta("heart_dropped"): return   # Loot.on_kill and Bus 'foeDeath' both ask
+	e.set_meta("heart_dropped", true)
 	var m: MeshInstance3D = null
 	for i in list.size():
 		if list[i].e == e: m = list[i].m; list.remove_at(i); break
@@ -129,7 +130,13 @@ func resolve(D: Dictionary) -> void:
 			var a := randf() * TAU; var sp := 4.0 + randf() * 6.0
 			shards.append({"m": s, "vx": cos(a) * sp, "vy": 4.0 + randf() * 7.0, "vz": sin(a) * sp, "t": 0.0, "r": randf() * TAU})
 		var L: Node = FoeMath.sys("Loot")
-		if L and L.has_method("drop_coins"): L.drop_coins(D.x, y, D.z, D.gold, 26)
+		if L and L.has_method("drop_coins"):   # the coins fly home on their own (to the captain on foot, else the castle)
+			var c0: int = L.coins.size()
+			L.drop_coins(D.x, y, D.z, D.gold, 26)
+			var C: Node = FoeMath.sys("Captain")
+			var tgt: Variant = C if C and C.get("rig") and C.mode != "tower" and C.mode != "down" else "castle"
+			for i in range(c0, L.coins.size()):
+				var c: Dictionary = L.coins[i]; c.st = 2; c.tgt = tgt; c.half = false; c.t = 0.0
 		elif L and L.has_method("add_gold"): L.add_gold(D.gold, D.x, D.z)
 		if hud_on: Hud.toast("The heart shatters · +%d gold" % D.gold)
 		_announce(D)

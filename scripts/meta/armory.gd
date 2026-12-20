@@ -82,6 +82,13 @@ func abil_n(slot: String) -> int:
 	return mini(12, int(S.u) / GEAR_PER) if int(S.r) >= 0 else 0
 
 func look_tier(slot: String) -> int: return clampi(int(st(slot).get("u", 0)) / GEAR_PER, 0, 12)
+## V6.2 armorSetName(): the captain's armour set, from the summed look tiers of his gear
+func armor_set_name() -> String:
+	var n := 0
+	for s in SLOTS: n += look_tier(s[0])
+	var N: Array = KsData.table("armor_set_name")
+	return str(N[clampi(roundi(n / 5.0), 0, N.size() - 1)])
+
 func look_tiers() -> Dictionary:
 	var o := {}
 	for s in SLOTS: o[s[0]] = look_tier(s[0])
@@ -112,7 +119,7 @@ func power(key: String) -> float:
 func changed() -> void:
 	_pw = null
 	Save.persist()
-	Nb.do("Captain", "refreshStats", [true])
+	Nb.do("Captain", "refreshStats", [])
 
 func _melt(msg: String) -> void:
 	var gold := 40 + 8 * maxi(1, int(Nb.v("Battle", "wave", 1)))

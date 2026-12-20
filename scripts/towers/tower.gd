@@ -47,6 +47,8 @@ var hit_flash_t := 0.0; var face_yaw := 0.0
 var aim_err := 0.0; var aim_ok := true; var aimed_at: Variant = null; var aim_wait := 0.0; var aim_for: Variant = null; var aim_mi := 0
 var col_t := -1.0; var moon := 0
 var no_anim := false
+# barracks troops (the Units port owns these: V6.2 t.units / t.capUnit / t.rally / t.leadMul / t.autoDead / t.noEng)
+var units: Array = []; var cap_unit: Variant = null; var rally: Variant = null; var lead_mul := 1.0; var auto_dead := false; var no_eng := false
 var _charge := 0.0; var _heat := 0.0
 
 func _init(p: Variant) -> void:
@@ -329,7 +331,10 @@ func update(dt: float) -> void:
 		jam_t -= dt
 		if kind != "units": animate(dt); return
 	if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt]); animate(dt); return
-	if kind == "traps": update_traps(dt); animate(dt); return
+	if kind == "traps":
+		update_traps(dt)
+		if st.get("units") is Dictionary: KsU.call_sys("Units", &"update_tower", [self, dt])   # the spider vow's brood
+		animate(dt); return
 	var P := KsU.node("Possess")
 	var manual: bool = possessed and P != null and P.active == self
 	if not manual and volley_t > 0 and P and P.aim_point != null and volley_fire(dt): animate(dt); return

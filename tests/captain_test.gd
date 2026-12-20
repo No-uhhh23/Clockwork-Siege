@@ -226,6 +226,139 @@ func _init() -> void:
 	for i in 60: _tick()
 	_check(stars == 3 and S.combat.shots.size() - s0 == 4 and g0 == 1 and posed and C.throws.pouch == C.throws.pouch_max() - 3, "throws: %d stars, kunai, fuma guard %d, held in hand %s, pouch %d" % [stars, g0, posed, C.throws.pouch])
 
+	# 11. third-person ranged (TPA): the bow is drawn and the arrow leaves on release, the sling whirls, the musket is rammed
+	_revive()
+	C.x = 0; C.z = 0; C.act = null; C.inp.aim = false
+	C.arms.set_main(C, "bow", 0)
+	for i in 40: _tick()
+	var s1: int = S.combat.shots.size()
+	var tp_ok: bool = C.tpa.key == "bow" and C.tpa.root != null and C.ready_k > 0.5 and not C.rig.weapon.visible
+	var drawn := 0.0
+	var arrow_seen := false
+	C.inp.atk = true
+	for i in 120:
+		_tick()
+		drawn = maxf(drawn, C.tpa.draw_k)
+		if C.tpa.M.arrow.visible: arrow_seen = true
+	C.inp.atk = false
+	var bow_shots: int = S.combat.shots.size() - s1
+	C.arms.set_main(C, "sling", 0)
+	for i in 60: _tick()
+	var th0: float = C.tpa.theta
+	for i in 30: _tick()
+	var whirl: float = absf(C.tpa.theta - th0)
+	C.arms.set_main(C, "spear", 1)
+	for i in 120: _tick()
+	C.inp.atk = true; _tick(); C.inp.atk = false
+	var rammed := false
+	for i in 200:
+		_tick()
+		if C.tpa.M.has("rod") and C.tpa.M.rod.visible: rammed = true
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(tp_ok and drawn > 0.9 and arrow_seen and bow_shots >= 2 and whirl > 3.0 and rammed and C.rig.weapon.visible,
+		"third-person ranged: bow drawn %.2f, arrow %s, %d shots, sling turned %.1f rad, musket rammed %s" % [drawn, arrow_seen, bow_shots, whirl, rammed])
+
+	# 12. the spear: a tap stabs the foe in front, a hold cocks it back and letting go hurls it (harder the longer it was held)
+	_revive()
+	C.arms.set_main(C, "spear", 0)
+	var e0: Dictionary = S.enemies.list[0]
+	C.x = e0.x; C.z = e0.z - 2.2; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	for i in 60: _tick()
+	var hp0: float = e0.hp
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick(); C.inp.atk = false
+	var thrust := 0.0
+	for i in 40:
+		_tick()
+		thrust = maxf(thrust, C.tpa.stab_k())
+	var stabbed: float = hp0 - e0.hp
+	for i in 60: _tick()
+	var s2: int = S.combat.shots.size()
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick()
+	var cocked := 0.0
+	for i in 50:
+		C.inp.atk_held += DT; _tick()
+		cocked = maxf(cocked, C.tpa.sp_k)
+	var charge: float = C.arms.throw_charge
+	C.inp.atk = false
+	for i in 40: _tick()
+	var spears: Array = S.combat.shots.slice(s2).filter(func(sh): return sh.get("kind") == "yari")
+	var hurled: int = spears.size()
+	var dmg_k: float = spears[-1].dmg if hurled else 0.0
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(stabbed > 0.0 and thrust > 0.9 and cocked > 0.8 and charge > 0.5 and hurled >= 1,
+		"spear: stab took %.0f hp (thrust %.2f), held %.2f cocked, charge %.2f, hurled %d (dmg %.1f)" % [stabbed, thrust, cocked, charge, hurled, dmg_k])
+
+	# 13. the pairs: twin miniguns spin up and fire from both muzzles, the belts run from the drums; the launchers fire in turn
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	C.arms.set_main(C, "bow", 3)
+	for i in 30: _tick()
+	var s3: int = S.combat.shots.size()
+	C.inp.atk = true
+	for i in 150: _tick()
+	var gun_on: bool = C.rig.gun_l != null and C.rig.gun_l.visible
+	var links: int = C.tpa.belts[0].multimesh.visible_instance_count if C.tpa.belts.size() else 0
+	C.inp.atk = false
+	var xs := {}
+	for sh in S.combat.shots.slice(s3):
+		var lx: float = (sh.x - C.x) * cos(C.yaw) - (sh.z - C.z) * sin(C.yaw)
+		xs[signi(roundi(lx * 4.0))] = true
+	var nmini: int = S.combat.shots.size() - s3
+	for i in 30: _tick()
+	C.arms.set_main(C, "sling", 4)
+	for i in 30: _tick()
+	var s4: int = S.combat.shots.size()
+	C.inp.atk = true
+	for i in 330: _tick()
+	C.inp.atk = false
+	var xr := {}
+	for sh in S.combat.shots.slice(s4):
+		xr[signi(roundi(((sh.x - C.x) * cos(C.yaw) - (sh.z - C.z) * sin(C.yaw)) * 4.0))] = true
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(gun_on and links > 10 and nmini > 20 and xs.size() >= 2 and xr.size() >= 2 and C.rig.gun_l == null,
+		"twin guns: left gun %s, %d belt links, %d minigun rounds from %d sides, rockets from %d sides" % [gun_on, links, nmini, xs.size(), xr.size()])
+
+	# 14. the guns' extras: the sniper's scope and zoom, the minigun's brass, the hornets' nest hunting the foes
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	C.arms.set_main(C, "spear", 3)
+	C.inp.aim = true
+	for i in 60: _tick()
+	var scoped: bool = C.gunfx.scope_layer != null and C.gunfx.scope_layer.visible
+	var fov: float = C.camera.fov if C.camera else 0.0
+	C.inp.aim = false
+	for i in 30: _tick()
+	var unscoped: bool = not C.gunfx.scope_layer.visible
+	C.arms.set_main(C, "bow", 2)
+	var perf: Node = root.get_node_or_null("Perf")
+	var tier0 = perf.tier if perf else null
+	if perf: perf.tier = "high"
+	C.inp.atk = true
+	for i in 90: _tick()
+	if perf: perf.tier = tier0
+	C.inp.atk = false
+	var cases: int = C.gunfx.brass.multimesh.visible_instance_count if C.gunfx.brass else 0
+	C.arms.set_main(C, "sling", 4)
+	_revive()
+	var hp_sum := 0.0
+	for e in S.enemies.list: hp_sum += e.hits
+	C.inp.atk = true
+	var flying := 0
+	for i in 40:
+		_tick()
+		flying = maxi(flying, C.gunfx.hornets.size())
+	C.inp.atk = false
+	for i in 200: _tick()
+	var hp_after := 0.0
+	for e in S.enemies.list: hp_after += e.hits
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(scoped and fov < 30.0 and unscoped and cases > 3 and flying >= 4 and C.gunfx.hornets.is_empty() and hp_after > hp_sum,
+		"gun extras: scope %s (fov %.0f), %d cases in the air, %d hornets out, %d hits" % [scoped, fov, cases, flying, hp_after - hp_sum])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 
