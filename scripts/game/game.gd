@@ -12,7 +12,7 @@ extends Node
 
 const TARGET_MODES := ["first", "last", "strong", "close"]
 const TOWER_UP_EASE := [0.35, 0.25]   # V6.2 TOWER_UP.easeIn / easeK
-const SIM_SYS := ["Towers", "Combat", "Castle", "Loot", "Villagers", "Meta"]
+const SIM_SYS := ["Towers", "Units", "Combat", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
 
 var state := "boot"          # boot | title | battle
 var speed := 1:
@@ -87,7 +87,7 @@ func boot(root3d: Node3D, cam: Camera3D = null) -> void:
 func _take_sim() -> void:
 	var B := Nb.node("Battle")
 	if B: B.manual = true
-	for n in ["Towers", "Combat"]:
+	for n in ["Towers", "Combat", "Units"]:
 		var s := Nb.node(n)
 		if s and s.get("auto_tick") != null: s.auto_tick = false
 	_apply_speed()

@@ -19,21 +19,26 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: matching V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi
    light), the meadow's scorch (burnt grass, FX), the Perf thread calling World.set_tier(key) / World.thin(flora, far).
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
-   Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
+   Still open: Frac (great foes
    falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-9 DONE (Dec 20)**, see "Captain + Arms" below. Next: cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-3 DONE (Dec 20), see "UI, HUD, Meta, Save".
-   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), the field half of Loot
-   (coins/gems/relics/gear on the ground, onKill drops), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-10 DONE (Dec 20)**, see "Captain + Arms" below. Next: pilot (PA), castle racks for the pouch.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-4 DONE (Dec 20; 4 = field loot), see "UI, HUD, Meta, Save".
+   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
+- **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
+  Guards" below. Chunk 2 DONE (Dec 20): the captain leads a barracks squad on foot (Units.command / end_command). Still open:
+  the pilot automaton PA (Captain thread: set `Captain.pilot`), the captain's CMD_DMG / CMD_ARMOR / strikeSrc while leading
+  (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (UI thread: Hud.rallyMode,
+  click ground -> `Units.set_rally(t, x, z)`), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
+  with Units.set_rally).
 
 **Wave 2, 11. Game loop + integration + Windows build:** chunk 1 DONE (Dec 20), see "Game loop, integration, builds" below.
 The game now boots as one game (title -> campaign -> battle -> results -> next realm) and exports for Windows.
@@ -93,7 +98,17 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
   (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
 - `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
   GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
-- `Loot` (`scripts/meta/loot.gd`): the purse only (gold, popAmt, add_gold/addGold, spend, gold_mul, reset).
+- `Loot` (`scripts/meta/loot.gd`): the purse (gold, popAmt, add_gold/addGold, spend, gold_mul, reset) AND the field (chunk 4):
+  on_kill drops (coins, gems, relic schedule via RELIC_POOL, gear rolls, upgrade tokens, owed upgrades, treasure: gem pile /
+  battle charm / builder's scroll), coin physics + magnets (captain, his tower, engineer towers), sweep (half value home at
+  wave start), bank_all, lay_owed, nearest_item. Coins and gems are MultiMeshes; gear/relics single scenes; upgrade pickups
+  wear V6.2's inverted-hull outline (built in GDScript from the mesh). Models: `assets/models/loot/*.glb`
+  (`export_models.js <out> loot`); tables charms / gem_glow / eng_loot_r (export_ui.js). FX calls go through `KsU.fx`
+  (glow, ring, sparks, text, imm_add): they light up once the FX port exists. Test: `tests/loot_test.gd`; shot `--only=loot`.
+  **For the Captain port**: Loot does the captain's walk-over pickups (gear within 2.6, relic carry, enshrine inside
+  Castle.wall_r()+0.9, drop on captainDown) until Captain grows `pick_relic()` + `carrying`; then Loot steps aside
+  (`Loot.carried()` reads either). **For Castle**: Loot calls Castle.enshrine(id, quiet), else appends to
+  Save.data.castle.relics; also Castle.flagN("gem"), gain_upgrades(n, "scroll"), recalc, wall_r, y.
 - `Perf` (`scripts/ui/perf.gd`): auto quality. Tiers lite..ultra (data/quality.json = V6.2's R.QUALITY), GPU-class guess,
   the batch 35/44 governor (lag drops a tier only when it lasts, probes up after 6 s of headroom, remembers "home" per GPU
   in settings.perfAuto), dynamic 3D resolution, the batch 51 horde governor. Applies MSAA, shadow atlas and 3D scale
@@ -326,10 +341,13 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   kicks), stage `zoom` narrows the camera, Brass (MultiMesh cases, skipped on Perf tier lite as V6.2), Hornets (the launchers'
   nest: targets, salvo, corkscrew homing, splash via Enemies.damage "blast"; FX as Bus "fx" muzzle/sparks/hornetBoom). The nest's
   cell spots weren't exported (V6.2 packP.cells): they launch from four spots on the pack.
+- Chunk 10 (`cap_cloth.gd` CapCloth = Captain.cloth): V6.2 clothStep / sodeStep / hangStep / skirtStep. The cape is a MeshInstance3D
+  "capeM" on the spine's BoneAttachment3D (turned about meta.capeHinge); sodes, hangs.scab / hangs.ban and skirt.N.piv are bones.
+  CapRig.load_look swaps the model under the same rig object: key per-look caches on rig.root, not on the rig.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
-  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Audio (thread "Port the game audio", Dec 20)
 
@@ -373,6 +391,46 @@ live in the playing track's key.
 - Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
+
+## Units, Crowd, Villagers, Guards (thread "Port units, crowds and villagers", Dec 20)
+
+V6.2 section 17 UNITS, batch 30-32 Crowd, section 29 VILLAGERS and batch 7 Guards, ported with V6.2's names in snake_case and its
+tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class owned by Units (`Units.crowd`). Files: scripts/units/.
+- **`Unit`** (unit.gd): one warrior / automaton / hound / guard, every V6.2 field. It is the foe's `blocker` (Enemies.update calls
+  alive / holds / hurt / knock / release). **Tower** got the fields V6.2 keeps on it: `units`, `cap_unit`, `rally`, `lead_mul`,
+  `auto_dead`, `no_eng` (tower.gd), and traps towers with st.units (the spider vow) now tick Units too. **Foe** got `cdx`/`cdz`.
+- **`Units`** (units.gd): sync_tower / sync_cap / remove_tower (Tower calls them), the squad led by its automaton (`acap_<arms>[@grade]`,
+  AUTO_ARMS / FORM_ARMS / autoGrade), assign (free warriors take the unclaimed foe nearest the castle), blocking (Foe.blocker,
+  U.block, 2 for the automaton), steering with own pace, free roaming patrols, fan-out round a target, places along big foes'
+  hulls, shooters holding at range, strike (single / line / AoE / lunge / execute / dual / bleed / web / pack...), unit_shoot (bolts,
+  arrows, orbs, fireballs, rockets, rails, chains, cones, flame), the automaton's own arms, vows unitMeteor / unitSun (calls
+  `BlackSun.drop` if present), roamers (ninja sprint, hound / spider pounce, prowl), separate, unstick (lava/water rescue),
+  solid_push (towers, rocks, groves, castle wall, vaulting the outer wall: uses `Castle.wall_r / outer_r / sec / sec_idx /
+  wall_mat` once Castle exists), no_warp, trap_mesh (caltrops), set_rally, layout_posts, follow_spot (needs `Captain.cmd`).
+  Drawing: one MultiMesh per type (+ far LOD from the importer like Enemies), shaders/ks_vertex_pbr with V6.2's GPU gait (custom
+  x = stride, y = phase + walk weight, z = blow) and the batch-28 strike/twist, vow tint in the instance colour.
+  Ticking: Tower.update -> Units.update_tower; `Units.update(dt)` = separate + unstick + Crowd + Guards, in Game.step_sim's SIM_SYS
+  right after Towers (Game turns Units.auto_tick off); without Game, Units._process runs `step(dt)` (= update + Villagers) while
+  Battle.active. `Units.render()` every frame.
+- **`Crowd`** (crowd.gd): foes as capsules, swept along x, soft contact, mass-weighted pushes applied together and smoothed, shove
+  = path progress + corridor-clamped `sep` (the batch-32 vibration fix), car-following (`follow_v`, `herd_v`), the press
+  (`press_t`), troops stepping aside, the captain never pinned (Captain.x/z/act/mode; `pilot` if it appears). ~0.3-0.6 ms a step.
+- **`Villagers`**: invisible crews (batch 53) auto-assigned to the tower that needs one most; repairs (ENG_REPAIR), the +12% rate /
+  +8% range Tower.compute_stats already reads, scouting (Bus "scout"). Reads Castle.level / work("hall") / flag_n("villager").
+- **`Guards`**: V6.2 batch 15 set max to 0 (no hiring), kept for saves: `set_count(n)`, ring patrol, pinning. `max_n()` = V6.2 max().
+- **Tests**: `godot --headless --path . --script tests/units_test.gd -- --waves=8` (seeded; turrets vs turrets + barracks on map 0:
+  through the waves both played, 8.3% of foes reached the wall without barracks vs 0% with them; the stub castle falls in wave 1
+  without barracks, at wave 8 with them; crowd overlap 0.046 m vs 0.110 m off; villagers man towers; UNITS PASS, ~100 s).
+  Shot: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/units_shot.gd -- --out=shots` (units_scrum.png,
+  units_close.png; last ones in the project files under port/units/).
+- **The captain leads a squad** (chunk 2): Possess.enter on a branch-A tower (not remote) emits Bus `possessCommand`; Units.command
+  takes it: the captain stands where the automaton stood (mode idle, take_control), `Captain.cmd = t` and `Possess.captain_unit = u`
+  (metadata via KsU.s until those ports declare the vars; read them with KsU.g), his body is hidden and the automaton is drawn where
+  he walks (plays a lunge on each new Captain.act). The squad follows him (follow_spot, lead_mul 1.25); Captain.inp.aim (RMB) or an
+  overdrive sets `Possess.rally_override` on him. Bus `possessExit` -> end_command (automaton back where he stands). Possess.update
+  skips its turret camera for a commanded barracks. Bus `squadCommand`(t, on). Test: `tests/units_cmd_test.gd` (UNITS CMD PASS).
+- **V6.2 parity notes**: assign re-picks every 0.15 s and only warriors already holding a foe keep it, so targets churn as foes
+  overtake each other (V6.2 does the same). Troops spawned inside their barracks' solid circle walk out under no_warp's clamp.
 
 ## Game loop, integration, builds (thread "Tie the game together and build for Windows")
 
