@@ -203,7 +203,9 @@ live in the playing track's key.
   that realm score in the background), `boss()`, `set_possess()`, `set_overdrive()`, `surge()`, `fire(src)` (every tower shot),
   `sting(name)`, `next_beat(t, bar, frac)`, `key_note(deg)`, `settings` (master, music, battleMusic). Voices are
   AudioStreamSynchronized(O, H) players; cue jumps are booked on the track's phrase lines and crossfaded across the bar line.
-- **Contract for Battle/Enemies/Castle ports:** keep `Music.feed` current each frame (`active, attract, state, kills, threat` (sum
+- **Director inputs:** `Music.feed`. While `Music.feed_auto` (default) it is read each frame from the `Battle` and `Enemies` ports
+  (V6.2 field names), and Music follows Bus `battleStart` / `victory` / `defeat`. Still missing: `castle_hit` (Castle port) and
+  `pause_open` (UI port). Fields (`active, attract, state, kills, threat` (sum
   of Music.MUS_W[size] of foes inside the banner line), `wall, warlord, castle_hit, gate_low, between_t` (REAL seconds to the next
   wave), `next_big, sword_start, prep_started, pause_open, boss_frac` (null, or the boss's health fraction)). That is all the
   director and the wave clock read.
