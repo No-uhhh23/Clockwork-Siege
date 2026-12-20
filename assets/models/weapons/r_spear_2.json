@@ -1,0 +1,1 @@
+{"path":"spear","stage":2,"name":"Rifled Long Gun","ico":"a_rifle","kind":"bullet","dmg":4.4,"rate":0.85,"speed":175,"pierce":4,"range":140,"smoke":true,"sfx":"rifle","zoom":32,"stab":{"dmg":8,"rate":1.6,"reach":3,"w":0.8,"n":2},"desc":"A long rifled gun: far, true and hard-hitting. RMB looks down its sights. Bayonet up close."}

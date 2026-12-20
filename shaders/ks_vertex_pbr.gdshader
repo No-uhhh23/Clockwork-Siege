@@ -87,6 +87,8 @@ void fragment() {
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	float e = UV.x >= 0.0 ? UV2.x : 0.0;
 	ALBEDO = base * (1.0 - 0.6 * min(1.0, e));
+	AO = COLOR.a;   // the hero's baked AO (capBakeAO; 1 on every other model)
+	AO_LIGHT_AFFECT = 0.4;
 	ROUGHNESS = clamp(UV.x, 0.04, 1.0);
 	METALLIC = UV.y;
 	EMISSION = base * e * emit_gain + charge_col * charge * (0.1 + min(e, 2.0) * 0.32) + vec3(1.0, 0.35, 0.08) * heat * smoothstep(0.0, 1.0, UV.y) * 0.6;
