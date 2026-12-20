@@ -25,8 +25,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-5 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   TPA third-person reload animations, cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-6 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   spear stab + hold-throw, minigun belts + twin guns (gunL), cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-2 DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: TowerMenu / Picker (1-2-3 on foot, with Towers), the castle-upgrades screen (UI.openCastle, with Castle), the
    Weapons menu (with Arms), the field half of Loot (coins/gems/relics/gear on the ground, onKill drops), WeaponFind /
@@ -301,10 +301,16 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (tlv), the third-person ninja throw (THROW_KEYS on the free hand, the held model on a BoneAttachment3D) and the first-person throw
   (CapFPV.throw_hand, the weapon dips away). Shots go to Combat.fire (+ Combat.stun / Combat.knock if present). Castle racks (+3 pouch
   a level) not wired yet.
-- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+- Chunk 6 (`cap_tpa.gd` CapTPA = Captain.tpa): V6.2 TPA, the ranged weapon worked in third person. Props exported by
+  `tools/extract/export_tpa.js` -> `assets/models/tpa/<key>.glb` (+ .json meta: bow limb tips, bh, AL; slingshot band tips); its `tpa`
+  node goes under rig.g, its `hips`/`spine` children on BoneAttachment3Ds. update() builds tp/cy (Captain blends them by ready_k), post()
+  lays strings, arrows, cords, pouch, bands, ramrod, pot, rocket and the rail50 harness on the solved hands and sets the muzzle
+  (tpa.mz_w, used by Arms.muzzle out of first person). Shots out of first person wait for the release (Arms._pend, TPA.shotDelay).
+  Twin guns (gunL) and AmmoBelts are not there yet: the mini packs' bare belt meshes are hidden.
+- Not yet (next chunks): spear stab + held throw (stab_t0 / throwCharge are stubs in CapTPA), minigun belts + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
-  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Audio (thread "Port the game audio", Dec 20)
 

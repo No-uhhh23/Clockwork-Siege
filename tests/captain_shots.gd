@@ -111,6 +111,15 @@ func _init() -> void:
 	await _shot(side, "20_twin_katanas")
 	_run(60)
 	C.arms.set_main(C, "blade", 0)
+	# the third-person ranged weapons, worked (TPA)
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.inp.aim = false
+	for kv in [["bow", 0, 58, "21_bow_drawn"], ["bow", 0, 72, "22_bow_loosed"], ["sling", 0, 80, "23_sling_whirl"], ["sling", 1, 70, "24_slingshot"],
+			["sling", 2, 70, "25_chistera"], ["spear", 0, 64, "26_javelin_whip"], ["spear", 1, 70, "27_musket_ram"], ["sling", 3, 60, "28_mortar_pot"], ["spear", 4, 30, "29_rail50_harness"]]:
+		C.arms.set_main(C, kv[0], kv[1]); _run(40)
+		C.inp.atk = true; _run(1); C.inp.atk = false; _run(kv[2])
+		await _shot(side, kv[3], false, 1.35)
+		_run(60)
+	C.arms.set_main(C, "blade", 0)
 	print("SHOTS saved in ", out)
 	quit()
 
@@ -123,9 +132,9 @@ func _frames() -> void:
 		await process_frame
 
 ## a 3/4 front view of him (follow = frame the whole leap)
-func _shot(cam: Camera3D, name: String, follow := false) -> void:
+func _shot(cam: Camera3D, name: String, follow := false, side_a := 0.75) -> void:
 	var c := Vector3(C.x, C.y + 1.4, C.z)
-	var a: float = C.yaw + 0.75
+	var a: float = C.yaw + side_a
 	var d := 9.0 if follow else 4.6
 	cam.position = c + Vector3(sin(a) * d, 0.5 if not follow else 2.0, cos(a) * d)
 	cam.look_at(c)
