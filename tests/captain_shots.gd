@@ -121,6 +121,16 @@ func _init() -> void:
 		await _shot(side, kv[3], false, 1.35)
 		C.inp.atk = false
 		_run(60)
+	# the sniper's scope (first person) and the hornets' nest
+	C.arms.set_main(C, "spear", 3); C.yaw = PI; C.cam_yaw = PI; C.inp.aim = true; _run(60)
+	S.cam.current = true
+	await _frames()
+	root.get_texture().get_image().save_png(out.path_join("33_scope.png"))
+	C.inp.aim = false; _run(30)
+	C.arms.set_main(C, "sling", 4); C.yaw = PI; C.cam_yaw = PI; _run(30)
+	C.inp.atk = true; _run(30); C.inp.atk = false
+	await _shot(side, "34_hornets", true, 1.35)
+	_run(200)
 	C.arms.set_main(C, "blade", 0)
 	print("SHOTS saved in ", out)
 	quit()
