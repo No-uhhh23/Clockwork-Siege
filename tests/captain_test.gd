@@ -206,6 +206,26 @@ func _init() -> void:
 	_check(cuts.size() >= 4 and cuts[0] == "twin" and C.rig.weaponL != null, "twin katanas: %s (%s)" % [cuts, dk.keys()])
 	C.arms.set_main(C, "blade", 0)
 
+	# 10. throwables (R): shuriken stars leave one after another along the swing, kunai at the toughest, the fuma star circles him
+	_revive()
+	C.x = 0; C.z = 0; C.act = null; C.throws.pouch_fill()
+	for i in 10: _tick()
+	var s0: int = S.combat.shots.size()
+	C.throws.thr = "shuriken"; C.inp.throw_hit = true
+	_tick()
+	var posed := false
+	for i in 40:
+		_tick()
+		if C.throws.held and C.throws.held.visible: posed = true
+	var stars: int = S.combat.shots.size() - s0
+	C.throws.thr = "kunai"; C.inp.throw_hit = true
+	for i in 40: _tick()
+	C.throws.thr = "fuuma"; C.inp.throw_hit = true
+	_tick()
+	var g0: int = C.throws.guards.size()
+	for i in 60: _tick()
+	_check(stars == 3 and S.combat.shots.size() - s0 == 4 and g0 == 1 and posed and C.throws.pouch == C.throws.pouch_max() - 3, "throws: %d stars, kunai, fuma guard %d, held in hand %s, pouch %d" % [stars, g0, posed, C.throws.pouch])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 

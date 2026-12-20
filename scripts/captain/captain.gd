@@ -106,6 +106,7 @@ var _eye_ok := false
 var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
+var throws: CapThrow   # R: the throwables (cap_throw.gd)
 var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
 var _mdx := 0.0
 var _mdy := 0.0
@@ -114,12 +115,14 @@ var _root: Node3D
 func _ready() -> void:
 	CapMoves.load_all()
 	art = CapArt.new(self)
+	throws = CapThrow.new(self)
+	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
 	_actions()
 
 ## the input actions (added at run time so project.godot stays conflict-free)
 func _actions() -> void:
 	var keys := { cap_forward = KEY_W, cap_back = KEY_S, cap_left = KEY_A, cap_right = KEY_D, cap_sprint = KEY_SHIFT, cap_jump = KEY_SPACE,
-		cap_dodge = KEY_V, cap_interact = KEY_F, cap_cycle_arms = KEY_Z }
+		cap_dodge = KEY_V, cap_interact = KEY_F, cap_cycle_arms = KEY_Z, cap_throw = KEY_R }
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -227,6 +230,8 @@ func spawn(parent: Node3D, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -
 func despawn() -> void:
 	if rig and rig.root: rig.root.queue_free()
 	if trail: trail.queue_free()
+	if throws and throws.held and is_instance_valid(throws.held): throws.held.queue_free()
+	if throws: throws.held = null
 	if art:
 		art.catch_axes(true); art.waves.clear(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
@@ -341,13 +346,14 @@ func _read_input() -> void:
 	inp.aim = Input.is_action_pressed("cap_aim")
 	inp.interact_hit = Input.is_action_just_pressed("cap_interact")
 	inp.cycle_hit = Input.is_action_just_pressed("cap_cycle_arms")
+	inp.throw_hit = Input.is_action_just_pressed("cap_throw")
 	inp.look = Vector2(_mdx, _mdy)
 	_mdx = 0.0; _mdy = 0.0
 
 ## a test or bot drives him: press(name) for one frame, or set inp fields directly
 func press(name: String) -> void: inp[name] = true
 func _clear_hits() -> void:
-	for k in ["jump_hit", "dodge_hit", "atk_down", "aim_down", "interact_hit", "cycle_hit"]: inp[k] = false
+	for k in ["jump_hit", "dodge_hit", "atk_down", "aim_down", "interact_hit", "cycle_hit", "throw_hit"]: inp[k] = false
 	inp.look = Vector2.ZERO
 
 # ================================================================= per frame
@@ -390,6 +396,7 @@ func step(dt: float, real_dt: float) -> void:
 	physics(real_dt, dt)
 	update_act(dt)
 	art.update(real_dt, dt)
+	throws.update(dt)
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t)
 	if ctl: update_camera(real_dt)
@@ -492,6 +499,8 @@ func update_control(real_dt: float, dt: float) -> void:
 		elif B3 == null or (B3.kind == "cut" and not B3.fresh) or B3.kind == "pose":
 			if a_ == "hammer": art.start_charge()
 			else: art.start_whirl()
+	# R: throw (no aiming: each throwable picks its own foes)
+	if inp.get("throw_hit", false): throws.throw_it()
 	# F: leap to the tower in front within leap range
 	if inp.interact_hit:
 		var t = interact_target()
@@ -1065,6 +1074,7 @@ func pose(real_dt: float, dt: float) -> void:
 		var lz: float = A.dx * sin(yaw) + A.dz * cos(yaw)
 		var lx: float = A.dx * cos(yaw) - A.dz * sin(yaw)
 		P.spPitch += lz * 0.35 * env; P.spRoll -= lx * 0.3 * env; P.hipY -= 0.16 * env; P.lk += 0.4 * env; P.rk += 0.4 * env
+	throws.throw_pose(P)   # the ninja throw: the free hand throws, the chest winds into it
 	smooth_body(P, dt)
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
 	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir))

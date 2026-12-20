@@ -187,7 +187,16 @@ func animate(C, k: String, rdt: float) -> void:
 	var want: bool = C.inp.get("atk", false) and not arms.is_melee()
 	var kick := ts / 0.035 if ts < 0.035 else exp(-(ts - 0.035) * 11.0)
 	var AR: Dictionary = A.R; var AL: Dictionary = A.L
+	# the throw (R) while aiming: the weapon dips away, the right hand throws, then the weapon comes back
 	var dip := 0.0
+	var thr = null
+	var TA = C.throws.anim if C.throws else null
+	if TA != null and TA.fp:
+		var tt: float = C.sim_t - TA.t0
+		if tt >= 0.0 and tt <= 0.62:
+			thr = { kind = TA.kind, id = TA.id, tt = tt }
+			dip = sst(0.0, 0.1, tt) * (1.0 - sst(0.42, 0.62, tt))
+	_thr_vis(false)
 	match k:
 		"bow", "yumi":
 			var G := Vector3(0.062, -0.088 - dip * 0.25, -0.52)
@@ -446,6 +455,52 @@ func animate(C, k: String, rdt: float) -> void:
 			grip(AR, wp(0, 0, 0), wd(0, 1, 0), wd(1, 0, 0)); curl(AR, 0.9, 0.7)
 			place(AL, Vector3(-0.2, -0.5, -0.2), q_look(Vector3(0, 0, -1), Vector3.UP)); curl(AL, 0.4, 0.4)
 			mz = wp(0, 0, -0.5)
+
+	if thr != null: throw_hand(thr, AR)
+
+## the right hand throws (bombs lobbed overhand, stars fanned out flat, kunai flicked twice, rings hurled side-arm)
+func throw_hand(T: Dictionary, AR: Dictionary) -> void:
+	var tt: float = T.tt
+	var at: Vector3; var fw: Vector3; var upv: Vector3; var cl := 0.45
+	match T.kind:
+		"lob":
+			var s := clampf((tt - 0.04) / 0.3, 0.0, 1.0); var e := e_io(s)
+			at = Vector3(0.2, 0.0, 0.02).lerp(Vector3(0.18, 0.06, -0.12), sst(0, 0.4, s)).lerp(Vector3(0.04, -0.12, -0.6), sst(0.35, 1.0, s))
+			fw = Vector3(0.1, 1, 0.6).lerp(Vector3(0, -0.2, -1), e); upv = Vector3(-0.6, 0.3, 0.6).lerp(Vector3(-0.5, 0.8, 0.2), e); cl = 0.7 if s < 0.6 else 0.15
+		"hurl":
+			var s := clampf((tt - 0.03) / 0.32, 0.0, 1.0); var e := e_io(s)
+			at = Vector3(0.28, -0.18, 0.05).lerp(Vector3(0.05, -0.12, -0.5), e).lerp(Vector3(-0.22, -0.2, -0.42), sst(0.75, 1.0, s))
+			fw = Vector3(-0.3, 0.1, -1).lerp(Vector3(-1, 0, -0.3), e); upv = Vector3(0, 1, 0.3); cl = 0.6 if s < 0.65 else 0.1
+		"flick":
+			var s := clampf((tt - 0.02) / 0.4, 0.0, 1.0); var f := fmod(s * 2.0, 1.0); var e := e_out(f)
+			at = Vector3(0.12, -0.08, -0.18).lerp(Vector3(0.08, -0.06, -0.6), e); fw = Vector3(-0.1, 0.4, -1).lerp(Vector3(0, -0.2, -1), e); upv = Vector3(-1, 0.4, 0); cl = 0.6 if f < 0.5 else 0.1
+		_:
+			var s := clampf((tt - 0.03) / 0.3, 0.0, 1.0); var e := e_io(s)
+			at = Vector3(-0.1, -0.16, -0.24).lerp(Vector3(0.14, -0.11, -0.55), e).lerp(Vector3(0.26, -0.16, -0.42), sst(0.8, 1.0, s))
+			fw = Vector3(-1, 0.05, -0.3).lerp(Vector3(0.6, 0, -1), e); upv = Vector3(0, 1, 0.1).lerp(Vector3(0, 0.6, 0.6), e); cl = 0.25 + 0.4 * (1.0 - sst(0.4, 0.9, s))
+	var q := q_look(fw.normalized(), upv)
+	place(AR, at, q); curl(AR, [cl, cl, cl + 0.2, cl + 0.25], 0.5)
+	var rel := { lob = 0.26, hurl = 0.22, flick = 0.13, fan = 0.16 }
+	if float(tt) < float(rel.get(T.kind, 0.16)):
+		_thr_model(T.id)
+		_thr_vis(true)
+		_thr.transform = Transform3D(Basis(q), AR.wrist + q * Vector3(-0.02 * AR.hk, 0.005, -0.08 * AR.hk))
+
+var _thr: Node3D
+var _thr_id := ""
+func _thr_model(id: String) -> void:
+	if _thr and _thr_id == id: return
+	if _thr: _thr.queue_free()
+	var path := "res://assets/models/fpv/thr_%s.glb" % id
+	_thr = (load(path) as PackedScene).instantiate() if ResourceLoader.exists(path) else Node3D.new()
+	add_child(_thr); _thr_id = id
+func _thr_vis(on: bool) -> void:
+	if _thr: _thr.visible = on
+
+## where the right hand is in the world right now (the throws leave from it)
+func right_hand_world() -> Vector3:
+	var a: Dictionary = A.R
+	return global_transform * (a.wrist + a.q * Vector3(-0.02 * a.hk, 0, -0.09 * a.hk))
 
 func _spin_bar(o: Node3D, arms, s: float) -> void:
 	var bar: Node3D = o.find_child("R_bar" if s > 0.0 else "L_bar", true, false)
