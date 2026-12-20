@@ -1,0 +1,52 @@
+// Clockwork Siege: the meadow (V6.2 KS_MEADOW, game.js ~6958-6980). Each MultiMesh instance is one grass clump; INSTANCE_CUSTOM =
+// its offset on the tile (x, z), its turn, a random. The tile wraps round u_mc.xy (the point ahead of the camera); clumps stand on
+// the field's heights (mh), take the ground's colour and density (ma: rgb = sqrt(linear colour), a = how much grows), bend in
+// gusts that cross the field and part round u_mp (the captain). COLOR = (height along the blade, tint, 1 = flower).
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 u_mc = vec4(0.0, 0.0, 58.0, 0.5);   // tile centre xz, tile side, blade height
+uniform vec4 u_mp = vec4(0.0);                   // what parts the grass: xz, how much
+uniform vec4 u_mf = vec4(1.0, 1.0, 1.0, 0.95);   // flower colour, rarity
+uniform vec4 u_mt = vec4(1.0, 1.0, 1.0, 0.0);    // dry tint, share
+uniform sampler2D mh : filter_nearest;
+uniform sampler2D ma : filter_linear;
+varying vec3 v_col;
+
+float m_ht(vec2 g) {
+	ivec2 i = ivec2(floor(g)); vec2 f = g - vec2(i);
+	float a = texelFetch(mh, i, 0).r, b = texelFetch(mh, i + ivec2(1, 0), 0).r, c = texelFetch(mh, i + ivec2(0, 1), 0).r, d = texelFetch(mh, i + ivec2(1, 1), 0).r;
+	return f.x >= f.y ? a + (b - a) * f.x + (d - b) * f.y : a + (d - c) * f.x + (c - a) * f.y;
+}
+
+void vertex() {
+	vec4 o = INSTANCE_CUSTOM;
+	vec2 mW = o.xy + floor((u_mc.xy - o.xy) / u_mc.z + 0.5) * u_mc.z, mG = mW + vec2(112.0);
+	vec2 mE = step(vec2(1.0), mG) * step(mG, vec2(222.0));
+	vec4 mA = texture(ma, (mG + 0.5) / 225.0);
+	float mD = distance(mW, CAMERA_POSITION_WORLD.xz), mR = distance(mW, u_mc.xy), mP2 = sin(mW.x * 0.13 + 1.0) * sin(mW.y * 0.17);
+	bool mFl = fract(o.w * 91.7) > u_mf.w + (mP2 > 0.2 ? 0.0 : 0.055);
+	float mK = step(o.w, mA.a) * mE.x * mE.y * (1.0 - smoothstep(u_mc.z * 0.34, u_mc.z * 0.49, mR)) * smoothstep(1.0, 2.6, mD);
+	if (mK <= 0.02 || (COLOR.b > 0.5 && !mFl)) {
+		VERTEX = vec3(0.0, -9999.0, 0.0);
+		v_col = vec3(0.0);
+	} else {
+		float mS = u_mc.w * (0.6 + 0.75 * fract(o.w * 37.0)) * mK * mix(0.62, 1.0, mA.a), mc = cos(o.z), ms = sin(o.z), y2 = VERTEX.y * VERTEX.y;
+		vec3 mp = vec3(VERTEX.x * mc - VERTEX.z * ms, VERTEX.y, VERTEX.x * ms + VERTEX.z * mc);
+		float gust = sin(dot(mW, vec2(0.16, 0.11)) - TIME * 1.5) * 0.5 + 0.5;
+		mp.xz += vec2(0.83, 0.55) * (0.08 + 0.34 * gust * gust + 0.06 * sin(TIME * 3.4 + o.z * 5.0 + mW.x)) * y2;
+		vec2 pd = mW - u_mp.xy; float pl = length(pd), pk = (1.0 - smoothstep(0.25, 1.1, pl)) * u_mp.z;
+		mp.xz += (pl > 0.01 ? pd / pl : vec2(1.0, 0.0)) * pk * 0.9 * VERTEX.y; mp.y *= 1.0 - 0.55 * pk;
+		VERTEX = vec3(mW.x, m_ht(mG) - 0.03, mW.y) + mp * mS;
+		vec3 gcol = mA.rgb * mA.rgb, tip = mix(gcol * mix(0.78, 1.5, COLOR.g) + vec3(0.03, 0.04, 0.0), u_mt.rgb, u_mt.w);
+		tip *= 0.88 + 0.24 * gust;
+		v_col = COLOR.b > 0.5 ? u_mf.rgb : mix(gcol * 0.42, tip, COLOR.r);
+	}
+	NORMAL = vec3(0.0, 1.0, 0.0);   // both sides of a blade are lit like the ground it stands on
+}
+
+void fragment() {
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // both faces lit like the ground
+	ALBEDO = v_col;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.2;
+}

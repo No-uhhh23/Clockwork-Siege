@@ -18,10 +18,13 @@ func _init() -> void:
 	root.add_child(holder)
 	var fails: Array = []
 	var maps: Array = KsData.table("maps")
+	var posts := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--posts="): posts = int(a.substr(8))
 	var which := range(maps.size()) if shots == "" else [0, 3, 10]
 	for i in which:
 		var t0 := Time.get_ticks_msec()
-		World.build(i, 0, holder)
+		World.build(i, posts, holder)
 		var ms := Time.get_ticks_msec() - t0
 		var W = World
 		var id: String = maps[i].id
@@ -35,7 +38,9 @@ func _init() -> void:
 		var want: Array = W.map.routes
 		var got: Array = Nav.routes
 		var worst := 0.0
-		if want.size() != got.size():
+		if posts > 0:
+			pass   # bought posts block cells, so the routes rightly differ from the export (made with none)
+		elif want.size() != got.size():
 			fails.append("%s routes %d, V6.2 %d" % [id, got.size(), want.size()])
 		else:
 			for r in want.size():
@@ -47,6 +52,7 @@ func _init() -> void:
 			if worst > 0.25: fails.append("%s routes differ from V6.2 by %.2f m" % [id, worst])
 		var fl: Vector2 = Nav.flow(maps[i].spawns[0][0] * 0.8, maps[i].spawns[0][1] * 0.8)
 		if fl == Vector2.ZERO: fails.append("%s no flow at spawn 0" % id)
+		if W.paths.size() != got.size(): fails.append("%s World.paths %d vs routes %d" % [id, W.paths.size(), got.size()])
 		print("%-8s build %4d ms (nav %4d ms)  plots %2d  routes %2d (V6.2 %2d, worst %.3f m)  props %2d  water %.2f" % [id, ms, Nav.ms, W.plots.size(), got.size(), want.size(), worst, W.props.size(), W.water_y])
 		if shots != "":
 			DirAccess.make_dir_recursive_absolute(shots)

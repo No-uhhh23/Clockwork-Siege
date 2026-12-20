@@ -27,6 +27,9 @@ const GROUND_SHADER := preload("res://shaders/world/ks_ground.gdshader")
 const WATER_SHADER := preload("res://shaders/world/ks_water.gdshader")
 const SKY_SHADER := preload("res://shaders/world/ks_sky.gdshader")
 const KS_MAT := preload("res://shaders/ks_vertex_pbr.tres")
+const MEADOW := preload("res://scripts/world/meadow.gd")
+const FLORA_SHADER := preload("res://shaders/world/ks_flora.gdshader")
+const FLORA_KINDS := ["pine", "snowpine", "sakura", "maple", "ginkgo", "bamboo", "grass", "shrub", "deadtree", "burnt", "jtree", "palm", "fern"]
 
 var map_index := -1
 var map: Dictionary = {}          # MAPS[i] (data/maps.json) merged with the exported world.json
@@ -50,6 +53,9 @@ var props: Array = []             # [{type, far, mm: MultiMeshInstance3D, pts}]
 var sun: DirectionalLight3D
 var env: WorldEnvironment
 var water_mat: ShaderMaterial
+var flora_mat: ShaderMaterial    # shared by every flora MultiMesh (wind + see-through)
+var meadow                         # Meadow (scripts/world/meadow.gd): the grass round the view; null on tiers without it
+var meadow_tier := "high"
 
 var _H := PackedFloat32Array()    # CORE heights (World.H)
 var _HF := PackedFloat32Array()   # far heights, 4 m grid
@@ -93,11 +99,19 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	root.name = "World"
 	(parent if parent else _scene_root()).add_child(root)
 	_build_env()
+	var tgrid := {}
 	for g in meta.grids:
-		_build_grid(dir, g)
+		var r := _build_grid(dir, g)
+		if g.name == "terrain":
+			tgrid = r
 	_build_glb(dir + "world.glb")
 	_build_plot_markers()
 	_build_props()
+	meadow = null
+	if not tgrid.is_empty():
+		meadow = MEADOW.new()
+		meadow.build(self, tgrid, root)
+		meadow.tier(meadow_tier)
 	gates = []
 	var g_of := {}
 	for gi in md.gates.size():
@@ -435,13 +449,16 @@ func _build_env() -> void:
 	sun.look_at_from_position(d * 160.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
 
 ## a ground grid (World._gridGeometry): one vertex per grid point, smooth normals from the neighbours, colour + mud.
-func _build_grid(dir: String, g: Dictionary) -> void:
+func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes(dir + g.name + ".bin")
 	var n: int = g.nC
 	var HH := bytes.slice(0, n * n * 4).to_float32_array()
 	var C := bytes.slice(n * n * 4)
 	var x0: float = g.x0; var S: float = g.S
 	var ein: float = RING_INNER[g.name]
+	var terrain: bool = g.name == "terrain"
+	if terrain:
+		_level_posts(HH, n)
 	var vid := PackedInt32Array(); vid.resize(n * n); vid.fill(-1)
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var col := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array()
 	var I := PackedInt32Array()
@@ -492,6 +509,32 @@ func _build_grid(dir: String, g: Dictionary) -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(mi)
+	if not terrain:
+		return {}
+	var ny := PackedFloat32Array(); ny.resize(n * n)
+	for k in n * n:
+		var ii := k % n; var jj := k / n
+		var v := Vector3(h_at.call(ii - 1, jj) - h_at.call(ii + 1, jj), 2.0 * S, h_at.call(ii, jj - 1) - h_at.call(ii, jj + 1))
+		ny[k] = v.y / v.length()
+	return {"n": n, "h": HH, "c": C, "ny": ny}
+
+## bought tower posts: the ground under each is levelled like V6.2's _flatten(H, x, z, 3.2, 6.5, H at the centre)
+## (the export holds the field as built with no posts; V6.2 rebuilt it with them)
+func _level_posts(HH: PackedFloat32Array, n: int) -> void:
+	for pl in plots:
+		if not pl.post:
+			continue
+		var cx: float = pl.x; var cz: float = pl.z
+		var th := HH[roundi(cz + 112.0) * n + roundi(cx + 112.0)]
+		for j in range(maxi(0, floori(cz - 6.5 + 112.0)), mini(n - 1, ceili(cz + 6.5 + 112.0)) + 1):
+			for i in range(maxi(0, floori(cx - 6.5 + 112.0)), mini(n - 1, ceili(cx + 6.5 + 112.0)) + 1):
+				var w := 1.0 - KsMath.sstep(3.2, 6.5, Vector2(i - 112.0 - cx, j - 112.0 - cz).length())
+				if w > 0.0:
+					HH[j * n + i] = lerpf(HH[j * n + i], th, w)
+	_H = HH
+	for pl in plots:
+		if pl.post:
+			pl.y = height(pl.x, pl.z) + 0.32
 
 func _build_glb(path: String) -> void:
 	var ps := load(path) as PackedScene
@@ -585,6 +628,9 @@ func _ring_mesh(r0: float, r1: float, seg: int) -> ArrayMesh:
 ## props: one MultiMesh per kind (V6.2 drew one InstancedMesh per kind; '@far' kinds are the light trees, no shadow)
 func _build_props() -> void:
 	props = []
+	flora_mat = ShaderMaterial.new()
+	flora_mat.shader = FLORA_SHADER
+	var posts := plots.filter(func(p): return p.post)
 	for q in map.props:
 		var path := "res://assets/world/props/%s/%s.glb" % [region_key, q.key]
 		var ps := load(path) as PackedScene
@@ -595,22 +641,51 @@ func _build_props() -> void:
 		if src == null:
 			inst.free()
 			continue
+		var pts: Array = q.pts
+		if q.kind == "grass" and posts.size():   # no tufts on a bought post's pad
+			pts = pts.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = src.mesh
-		mm.instance_count = q.pts.size()
-		for i in q.pts.size():
-			var t: Array = q.pts[i]
+		mm.instance_count = pts.size()
+		for i in pts.size():
+			var t: Array = pts[i]
 			var b := Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * t[4])
 			mm.set_instance_transform(i, Transform3D(b, Vector3(t[0], t[1], t[2])))
 		inst.free()
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "props_" + q.key
 		mmi.multimesh = mm
-		mmi.material_override = KS_MAT
+		mmi.material_override = flora_mat if q.kind in FLORA_KINDS else KS_MAT
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mmi)
-		props.append({"type": q.kind, "far": q.far, "mm": mmi, "pts": q.pts})
+		props.append({"type": q.kind, "far": q.far, "mm": mmi, "pts": pts})
+
+## per frame: the meadow tile follows the view; foliage thins between the camera and what it looks at
+func _process(_dt: float) -> void:
+	if not built_ok or root == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var part := Vector3.ZERO
+	var cap := get_node_or_null("/root/Captain")
+	if cap and "x" in cap and "z" in cap:
+		part = Vector3(cap.x, cap.z, 0.0 if cap.get("air") else 1.0)
+	if meadow and cam:
+		meadow.frame(self, cam, part)
+	if flora_mat:
+		var eye := Vector3(0, -9999, 0)
+		var C := get_node_or_null("/root/Cam")
+		if cap and part.z > 0.0:
+			eye = Vector3(part.x, ground_y(part.x, part.y) + 1.0, part.y)
+		elif C and C.mode == "strategic":
+			eye = Vector3(C.tx, height(C.tx, C.tz) + 1.0, C.tz)
+		flora_mat.set_shader_parameter("flora_eye", eye)
+
+## quality tier key (lite / low / medium / high / ultra): how much meadow grows
+func set_tier(key: String) -> void:
+	meadow_tier = key
+	if meadow:
+		meadow.tier(key)
 
 ## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier)
 func thin(flora_k: float, far_k: float) -> void:
