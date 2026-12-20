@@ -924,7 +924,7 @@ func enter_tower(t, player := false) -> void:
 	elif t is Object and "captainIn" in t: t.captainIn = true
 	rig.g.visible = false
 	var Pz := _n("Possess")
-	if player and Pz and Pz.has_method("enter"):
+	if player and Pz and Pz.has_method("enter") and t is Object:   # (the test ground's stand-in towers are plain dictionaries)
 		Pz.enter(t, { preserveView = true })
 	Bus.emit("captainTower", t)
 

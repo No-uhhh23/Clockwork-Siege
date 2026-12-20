@@ -22,8 +22,9 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
    falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
-3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
-   possession (aim from inside a tower).
+3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
+   Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
+   dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-6 DONE (Dec 20)**, see "Captain + Arms" below. Next:
    spear stab + hold-throw, minigun belts + twin guns (gunL), cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
@@ -203,6 +204,37 @@ data/*.json; constants V6.2 never put on `__ks` are at the top of each script). 
   30 Hz step in the cloud (Battle + siege + Enemies).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/horde_shot.gd` -> shots/horde.png (320 foes).
   Later maps lose with the stub castle and turrets; that's expected until Castle and Towers land.
+
+## Towers, Combat, Possession (thread "Port towers, combat and possession")
+
+V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names in snake_case and every tuning number kept
+(data/towers.json, data/vows.json, other tables via KsData). Autoloads `Combat`, `Towers`, `Possess`.
+- **scripts/combat/**: `combat.gd` (`Combat.fire(o)` with V6.2's option keys in snake_case: straight, grav, shell, top_attack;
+  `lead()` uses `GamePath.at`; hit logic, crits, head hits, knock, statuses burn/slow/mark/stun/zap/afflict/doom/bloom,
+  splash/detonate, `chain`, `ray`, ground `zone`s, hooks, big-foe hulls; projectiles drawn as one MultiMesh per kind from
+  assets/models/projectiles, exported by `tools/extract/export_models.js projectiles`). `ks.gd` (class KsU: helpers that also
+  work from class_name scripts compiled in --script tests: `KsU.data()`, `KsU.combat()`, `KsU.emit()`, `KsU.fx/sfx/shake`
+  call FX/Sfx/Cam only if present). `combat_lines.gd`: additive line stand-in for FX beams/bolts until the FX thread lands.
+- **scripts/towers/**: `tower.gd` (class Tower: one tower; forms by kills, `options()` / `choose(id)`, vows, `branch` is a
+  property (Meta.tower_mul reads it), stats + mods, mount aim (aim_sol/bore/gate/bank, muzzles from the model sidecars),
+  firing kinds bolt/pellets/shell/salvo/chain/snipe/zone/ray/sky/hook, orbits, auras, void, streams, traps, volleys,
+  damage/repair, possession). `towers.gd` (`Towers.build(plot, path, vow)`, list, kill_pts/kill_credit (Waves.siege.kill_swell),
+  siege_tick/tower_recs/restore_recs/on_foe_killed for Battle, TowerUp rebuild animation).
+  Damage source contract: `src.credit(dealt, e, dot)`, `src.on_kill(e)`.
+- **scripts/possess/possess.gd**: enter/exit, camera rig, aim by camera ray (World.raycast_ground or flat), per-kind manual
+  fire (x1.6 dmg x1.3 rate), overdrives charge/meteor/storm/parade/barrage/arrows/volley/senjin. `Possess.fake_input` for tests.
+  Bus: possessEnter/Exit/Hit/Kill, overdrive, possessCommand. The possession HUD belongs to the UI thread.
+- **Tests**: `godot --headless --path . --script tests/towers_test.gd -- --vows` (stub Enemies `tests/towers_stub_enemies.gd`;
+  DPS of every non-units form and vow vs V6.2's numbers, 0.8-1.2 band, crits off, 60 Hz frame quantisation modelled; checks
+  possession x2.08; ~7 s; TOWERS PASS 84/84 on Dec 20). `tests/towers_battle_test.gd` (real Battle on map 0, towers on every
+  plot, a bot evolves them; TOWERS BATTLE PASS, ~2.2 ms a step; with no captain the bot's towers lose around wave 8, like
+  battle_test). `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/towers_shot.gd` -> shots/towers_firing.png.
+- **V6.2 parity quirks (not bugs)**: kokuen's mount can't reach (pitch -0.2..0.3) and shouten's top-attack rockets overshoot a
+  standing target; both are excluded from the strict DPS check.
+- **Still open**: ChainSaw hook visuals (hook kind is simplified), hunter beams, moonLance, BlackSun/sunFall, TITAN god form,
+  gust/tornado cone, thunderBeast, reflect, buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding,
+  charge/parade overdrives are simplified. Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
+  (Units), real FX/Ground calls (FX).
 
 ## Captain + Arms (Phase 2, thread 4)
 

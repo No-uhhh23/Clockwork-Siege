@@ -1,0 +1,928 @@
+class_name Tower
+extends RefCounted
+## One tower on a plot: V6.2 section 16 `class Tower` (build / forms by kills / vow / stars, stats, targeting, the batch-44 mount
+## aim, every attack kind but troops). Model = the exported V6.2 model (assets/models/towers/<form>.glb or vows/<vow>.glb) with its
+## `group` / `headG` / `gunG` pivots and the builder metadata sidecar (out.muzzles, out.aim, pitchMin/Max, topY, gunYW, tsc...).
+## Barracks troops (kind 'units') and trap meshes are the Units thread's: this calls Units.update_tower / sync_tower if present.
+
+const POSSESS_DMG := 1.6
+const POSSESS_RATE := 1.3
+const POSSESS_XP := 2.0
+const RANGE_PER_G := 0.02
+const RANGE_GOLD_CAP := 0.6
+const SNIPER_VOW_K := 1.8
+const SHELL_HAND := 1.25
+const UNIT_GOLD_MAX := 12
+const CASTLE_COVER := 1.6
+const XP_LEVEL := [0, 0, 260, 1500, 6200]
+const RESET_BACK := 0.5
+const ENH_GROW := 1.2
+const GOD_AT := 25
+const TOWER_SCALE := 1.22
+const ENG_RATE := 0.12
+const ENG_RANGE := 0.08
+const RANGE_MUL := {"default": 1.5, "snipe": 1.25, "sky": 1.3, "units": 1.9, "aura": 1.35, "pellets": 1.4}
+const FORM_K := {"yagura": 1.85, "tane": 1.85, "ozutsu": 1.4, "oyumi": 1.55, "kikanju": 1.5, "hiyatai": 1.25, "rensha": 3.1, "odeppo": 1.25, "sanpatsu": 5, "kunikuzushi": 1.8, "tetsuhau": 3.5, "bohiya": 1.35, "renki": 1.15, "oishiyumi": 2.1, "kusarigama": 5}
+const ELEM_K := {"fire": 1.2, "dark": 1.15, "magiFire": 1.65, "magiDark": 2.2}
+const FORM_BAL := {"onmyo": 1.31, "kaen": 1.35, "raiden": 1.25, "ozutsu": 1.44, "oyumi": 1.08, "hiyatai": 1.4, "raijin": 1.28, "fujin": 1.22, "ikazuchi": 1.11, "ofuda": 1.24, "kagami": 1.87, "odeppo": 1.09, "bohiya": 1.18, "oishiyumi": 1.33}
+const ELEM_OF := {"kaen": "fire", "kagutsuchi": "fire", "kitsunebi": "fire", "hoo": "fire", "enjutsu": "magiFire", "shiki": "dark", "ofuda": "dark", "tokiyomi": "dark", "kagami": "dark", "anjutsu": "magiDark"}
+const AIM_BORE := {"bolt": 1, "pellets": 1, "shell": 1, "salvo": 1, "snipe": 1, "ray": 1, "cone": 1, "chain": 1, "beam": 1, "hook": 1}
+
+var plot: Variant; var x := 0.0; var y := 0.0; var z := 0.0
+var form: Variant = null; var level := 0; var vow: Variant = null; var xp := 0.0; var stars := 0; var kp := 0.0; var xp_v := 0.0
+var god_on := false; var mode := "first"; var mode_set := false; var cd := 0.4
+var model: Dictionary = {}   # {root, group, headG, gunG, out, topY, gunYW, palette, tsc, headK, mat}
+var st: Dictionary = {}; var fx: Dictionary = {}
+var possessed := false; var remote := false; var res := 0.0; var res_per_hit := 1.0; var dmg_total := 0.0; var kills := 0; var wave_kills := 0
+var haste := 0.0; var aura_dmg := 0.0; var aura_range := 0.0; var cap_aura_rate := 0.0; var cap_aura_dmg := 0.0
+var spin_up := 0.0; var yaw := 0.0; var pitch := 0.0; var recoil := 0.0; var target: Variant = null; var retarget := 0.0
+var beam_t := 0.0; var beam_targets: Array = []; var orbit: Array = []; var trap_list: Array = []; var salvo_q: Array = []
+var stream_cd := [0.0, 0.0, 0.0, 0.0, 0.0]; var stream_t: Array = []
+var thirst := 0.0; var tempo := 0.0; var flash_t := 0.0; var over_t := 0.0; var volley_t := 0.0; var time_slow_t := 0.0; var jam_t := 0.0
+var dmg_scale := 1.0; var hp_scale := 1.0; var rate_scale := 1.0; var base_range := 10.0; var range_gold := 0.0
+var muzzle_idx := 0; var muzzle_x := 0.0; var muzzle_y := 0.0; var muzzle_z := 0.0
+var manual_fire := false; var alive_t := 0.0
+var enh := 0; var spent := 0.0; var dur := 0.0; var dur_max := 0.0; var broken := false; var engineer: Variant = null; var captain_in := false
+var hit_flash_t := 0.0; var face_yaw := 0.0
+var aim_err := 0.0; var aim_ok := true; var aimed_at: Variant = null; var aim_wait := 0.0; var aim_for: Variant = null; var aim_mi := 0
+var col_t := -1.0; var moon := 0
+var no_anim := false
+var _charge := 0.0; var _heat := 0.0
+
+func _init(p: Variant) -> void:
+	plot = p; x = float(KsU.g(p, &"x", 0.0)); y = float(KsU.g(p, &"y", KsU.ground_y(x, float(KsU.g(p, &"z", 0.0))))); z = float(KsU.g(p, &"z", 0.0))
+	muzzle_x = x; muzzle_y = y + 5; muzzle_z = z
+
+static func towers_t() -> Dictionary: return KsU.data().table("towers")
+static func vows_t() -> Dictionary: return KsU.data().table("vows")
+func def() -> Dictionary: return towers_t().get(form, {}) if form else {}
+var branch: Variant:
+	get: return def().get("br") if form else null
+func range_() -> float: return base_range * (1 + aura_range) * (1.15 if possessed and not remote else 1.0)
+func poss() -> bool: return possessed and not remote
+
+# ---------- forms by kills (batch 40), XP stars after the vow ----------
+static func xp_for_star(k: int) -> float: return round(14000 * pow(1.45, k))
+static func kill_level() -> Array: return KsU.data().table("kill_level")
+func next_xp() -> float:
+	if level <= 0: return 0
+	if level < 4: return XP_LEVEL[level + 1]
+	var need: float = XP_LEVEL[4] + xp_v
+	for k in stars + 1: need += xp_for_star(k)
+	return need
+func prev_xp() -> float:
+	if level < 4: return XP_LEVEL[level]
+	var need: float = XP_LEVEL[4] + xp_v
+	for k in stars: need += xp_for_star(k)
+	return need
+func can_upgrade() -> bool: return level >= 1 and level < 4 and kp >= float(kill_level()[level + 1])
+func kills_left() -> int: return maxi(0, ceili(float(kill_level()[level + 1]) - kp)) if level >= 1 and level < 4 else 0
+func prog_pct() -> float:
+	if level >= 4: return clampf((xp - prev_xp()) / maxf(1, next_xp() - prev_xp()), 0, 1)
+	if level < 1: return 0.0
+	var a := float(kill_level()[level]); var b := float(kill_level()[level + 1])
+	return clampf((kp - a) / maxf(1, b - a), 0, 1)
+func add_kills(n: float) -> void: if n > 0 and form: kp += n
+func options() -> Array:
+	if level == 0: return ["heisha", "onmyo", "yagura"]
+	if level < 3: return def().get("next", [])
+	if level == 3: return def().get("vows", [])
+	return []
+
+## apply an upgrade choice: a form id (levels 1-3) or a vow id (level 4). anim: the batch-49 rebuild animation (TowerUp)
+func choose(id: String, anim := true) -> bool:
+	if level == 0: form = id; level = 1
+	elif level < 3:
+		if not (id in def().get("next", [])): return false
+		form = id; level += 1
+	elif level == 3:
+		if not (id in def().get("vows", [])): return false
+		vow = id; level = 4; xp_v = maxf(0, xp - XP_LEVEL[4])
+	else: return false
+	var old: Dictionary = model if anim and not no_anim and model.size() else {}
+	if old.size(): model = {}
+	rebuild()
+	var tw := KsU.node("Towers")
+	if anim and not no_anim and tw: tw.tower_up_start(self, old)
+	elif old.size(): free_model(old)
+	KsU.emit("towerBuilt" if level == 1 else "towerUpgrade", self, id)
+	return true
+
+## the model for a form (+vow): the exported V6.2 model with its pivots and builder metadata
+static func load_model(f: String, v: Variant) -> Dictionary:
+	var cat := "vows" if v else "towers"; var id: String = v if v else f
+	var ps: Variant = KsU.data().model(cat, id)
+	if ps == null: return {}
+	var root := ps.instantiate() as Node3D
+	var meta: Variant = KsU.data().model_meta(cat, id)
+	var grp: Node3D = root.find_child("group", true, false); if grp == null: grp = root
+	var m := {"root": root, "group": grp, "headG": root.find_child("headG", true, false), "gunG": root.find_child("gunG", true, false), "out": meta.get("out", {}),
+		"topY": float(meta.get("topY", 6.0)), "gunYW": float(meta.get("gunYW", 1.0)), "palette": meta.get("palette", {}), "tsc": float(meta.get("tsc", TOWER_SCALE)), "headK": float(meta.get("headK", 1.0))}
+	if m.headG == null: m.headG = grp
+	if m.gunG == null: m.gunG = m.headG
+	if not m.out.has("muzzles") or m.out.muzzles.is_empty(): m.out.muzzles = [[0, 0, 1]]
+	m.base_gun_pos = (m.gunG as Node3D).position
+	# one material per tower, so its charge / heat glow is its own
+	var mat := (load("res://shaders/ks_vertex_pbr.tres") as Material).duplicate() as ShaderMaterial
+	if mat and m.palette.get("glow"): mat.set_shader_parameter("charge_col", Color(m.palette.glow))
+	for mi in root.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).material_override = mat
+	m.mat = mat
+	return m
+
+static func free_model(m: Dictionary) -> void:
+	if m.size() and is_instance_valid(m.root): m.root.queue_free()
+
+func rebuild() -> void:
+	if model.size(): free_model(model)
+	model = load_model(form, vow)
+	if model.is_empty(): push_error("Tower: no model for %s/%s" % [form, vow]); return
+	var tw := KsU.node("Towers")
+	var layer: Node = tw.layer if tw else (Engine.get_main_loop() as SceneTree).root
+	layer.add_child(model.root)
+	model.group.position = Vector3(x, y - 0.32, z)
+	face_yaw = atan2(x, z)
+	if branch == "A": model.group.rotation.y = face_yaw
+	yaw = face_yaw
+	compute_stats()
+	orbit = []; beam_targets = []; salvo_q = []
+	if st.get("kind") == "orbit": make_orbit()
+	KsU.call_sys("Units", &"sync_tower", [self])
+	flash_t = 1.0
+	if model.mat: model.mat.set_shader_parameter("charge", 1.0 if possessed else 0.0)
+	update_matrices()
+
+# ---------- gold enhancement, durability ----------
+static func nice_num(n: float) -> float:
+	n = round(n)
+	if n < 20: return n
+	if n < 100: return round(n / 5) * 5
+	var m := pow(10, floor(log(n) / log(10)) - 1)
+	return round(n / m) * m
+func enhance_cost() -> float: return nice_num(30 * pow(ENH_GROW, enh) * (1 + 0.15 * maxi(0, level - 1)))
+func enhance() -> bool:
+	if not form: return false
+	var c := enhance_cost()
+	var loot := KsU.node("Loot")
+	if loot and loot.has_method(&"spend") and not loot.spend(c): return false
+	spent += c; enh += 1
+	compute_stats()
+	KsU.call_sys("Units", &"sync_tower", [self, true])
+	KsU.sfx("enhance", {"x": x, "z": z, "level": enh})
+	var tw := KsU.node("Towers"); if tw: tw.tower_up_pulse(self)
+	KsU.emit("enhance", self)
+	return true
+func ups() -> int: return maxi(0, level - 1) + enh + stars
+func vpw() -> int: return enh + stars
+
+func damage_tower(amt: float, _src: Variant = null) -> void:
+	if not form or not (amt > 0): return
+	dur = maxf(0, dur - amt); hit_flash_t = 0.3
+	if dur <= 0 and not broken:
+		broken = true
+		KsU.fx(&"explosion", [x, y + model.get("topY", 4.0) * 0.5, z, 3, "fire"]); KsU.sfx("towerBreak", {"x": x, "z": z})
+		KsU.emit("towerBroken", self)
+		var P := KsU.node("Possess")
+		if P and P.active == self: P.exit("map" if remote else "foot")
+func repair(amt: float) -> void:
+	if not form or dur >= dur_max: return
+	dur = minf(dur_max, dur + amt)
+	if broken and dur >= dur_max * 0.35: broken = false; KsU.emit("towerFixed", self)
+func repair_cost() -> float:
+	var c := ceilf((dur_max - dur) * 0.35)
+	return 0.0 if c <= 0 else maxf(5, ceilf(c / 5) * 5)
+func reset_value() -> Dictionary: return {"gold": maxf(0, floor(spent * RESET_BACK) - (repair_cost() if dur < dur_max else 0.0)), "xp": floor(xp * RESET_BACK), "kp": kp * RESET_BACK}
+
+# deep copy + V6.2's vow mods ('x1.5' multiply, '=v' set, '+v' add on dotted paths)
+static func apply_mods(s: Dictionary, mods: Dictionary) -> Dictionary:
+	var o := s.duplicate(true)
+	for key in mods:
+		var path: PackedStringArray = key.split(".")
+		var obj: Dictionary = o
+		for i in path.size() - 1:
+			if not (obj.get(path[i]) is Dictionary): obj[path[i]] = {}
+			obj = obj[path[i]]
+		var k := path[path.size() - 1]; var v: String = str(mods[key])
+		if v.begins_with("x"): obj[k] = float(obj.get(k, 0)) * float(v.substr(1))
+		elif v.begins_with("="): obj[k] = JSON.parse_string(v.substr(1)) if v.substr(1).begins_with("[") else float(v.substr(1))
+		elif v.begins_with("+"): obj[k] = float(obj.get(k, 0)) + float(v.substr(1))
+	return o
+
+static func _meta_mul(t: Tower) -> Dictionary:
+	var m: Variant = KsU.call_sys("Meta", &"tower_mul", [t])
+	return m if m is Dictionary else {"dmg": 1.0, "range": 1.0, "rate": 1.0, "hp": 1.0}
+
+func compute_stats() -> void:
+	var T := def()
+	var s: Dictionary = T.get("st", {}).duplicate(true)
+	var f := {}
+	if vow:
+		var V: Dictionary = vows_t().get(vow, {})
+		s = apply_mods(s, V.get("mods", {}))
+		f = V.get("fx", {}).duplicate(true)
+		if V.get("detect"): s.detect = true
+	st = s; fx = f
+	if st.has("mark") and not (st.mark is Array): st.mark = null
+	# Mark 2: towers hit harder (you can't cover every side of a centre castle)
+	if st.get("dmg"): st.dmg = float(st.dmg) * 1.3
+	if st.get("units") is Dictionary: st.units.dmg = float(st.units.get("dmg", 0)) * 1.25
+	if st.get("traps") is Dictionary: st.traps.dmg = float(st.traps.dmg) * 1.3
+	if fx.get("spiders"): var u := {"type": "spider", "roam": true, "block": 0}; u.merge(fx.spiders, true); st.units = u
+	if st.get("sweep") is Dictionary: st.sweep.dmg = float(st.sweep.dmg) * 1.3
+	if st.get("kind") == "units" and st.get("units") is Dictionary:
+		var one := int(st.units.get("n", 1)) <= 1
+		st.units.n = int(st.units.get("n", 1)) + (mini(4, enh / 4) if one else mini(UNIT_GOLD_MAX, enh / 2)) + mini(2, stars / 3) + (1 if god_on else 0)
+		st.units.respawn = float(st.units.get("respawn", 7)) * maxf(0.4, pow(0.92, enh))
+	var meta := _meta_mul(self)
+	dmg_scale = float(meta.dmg) * pow(1.12, stars) * (1 + 0.08 * enh) * float(ELEM_K.get(ELEM_OF.get(form, ""), 1.0)) * float(FORM_K.get(form, 1.0)) * float(FORM_BAL.get(form, 1.0))
+	hp_scale = float(meta.hp) * (1 + 0.1 * stars) * (1 + 0.05 * enh)
+	rate_scale = float(meta.rate) * (1 + 0.03 * stars)
+	base_range = float(st.get("range", 10)) * float(meta.range) * float(RANGE_MUL.get(st.get("kind"), RANGE_MUL.default))
+	range_gold = minf(RANGE_GOLD_CAP, RANGE_PER_G * enh)
+	base_range *= 1 + range_gold
+	if form == "odeppo" and vow: base_range *= SNIPER_VOW_K
+	if engineer != null and KsU.g(engineer, &"state") == "eng":
+		rate_scale *= 1 + ENG_RATE; base_range *= 1 + ENG_RANGE
+		if st.get("spread"): st.spread = float(st.spread) * 0.5
+	var dm := roundf((110 + 40 * level + 15 * stars + 12 * enh) * (1.2 if vow else 1.0))
+	if dur_max <= 0: dur_max = dm; dur = dm
+	elif dm != dur_max: dur = minf(dm, dur / dur_max * dm + maxf(0, dm - dur_max) * 0.5); dur_max = dm
+	var k: String = st.get("kind", "")
+	var hits_per_shot := minf(float(st.chain), 4) if k == "chain" else 4.0 if k == "pellets" else minf(float(st.multi), 4) if st.get("multi") else float(st.streams) if st.get("streams") else float(st.units.get("n", 1)) if k == "units" else 1.5
+	var rate := float(st.units.get("rate", 1)) if k == "units" else 4.0 if k == "beam" else float(st.orbit.n) / float(st.orbit.cd) if k == "orbit" else float(st.get("rate", 1))
+	res_per_hit = 100.0 / maxf(1, 22 * rate * hits_per_shot)
+
+func dmg_mul() -> float:
+	var P := KsU.node("Possess")
+	var pm := POSSESS_DMG * (float(P.streak_mul) if P and P.active == self else 1.0) if poss() else 1.0
+	return dmg_scale * (1 + aura_dmg + cap_aura_dmg) * pm * (1.25 if captain_in and not possessed else 1.0) * (1 + thirst) * (1.5 if over_t > 0 else 1.0)
+
+## every upgrade (each gold reinforcement and each evolution) fires 10% faster
+func rate_mul() -> float:
+	return rate_scale * pow(1.1, enh + maxi(0, level - 1)) * (1 + haste + cap_aura_rate) * (POSSESS_RATE if poss() else 1.0) * (1 + tempo * 0.02) * (1.6 if over_t > 0 else 1.0) * (0.5 if time_slow_t > 0 else 1.0)
+
+## called by Enemies.damage for every point dealt by this tower
+func credit(dmg: float, e: Variant = null, dot := false) -> void:
+	if not (dmg > 0): return
+	var xpm := POSSESS_XP if possessed else 1.0
+	var tw := KsU.node("Towers")
+	var behind := maxf(0, (tw.max_level if tw else 1) - level)
+	xp += dmg * xpm * 0.75 * (1 + behind * 0.6)
+	if KsU.alive(e):
+		var A: Array = KsU.g(e, &"t_ast", [])
+		if A.is_empty() or A[0] != self:
+			A.erase(self); A.push_front(self); if A.size() > 3: A.resize(3)
+			KsU.s(e, &"t_ast", A)
+	if tw: tw.share_pool += dmg * xpm * 0.3
+	dmg_total += dmg
+	var P := KsU.node("Possess")
+	if possessed and P and P.active == self: P.on_hit(dmg, e, dot)
+	else: res = minf(100, res + res_per_hit * 0.35)
+	check_stars()
+
+func check_stars() -> void:
+	if level < 4: return
+	var gained := 0
+	while xp >= next_xp() and gained < 5: stars += 1; gained += 1
+	if gained: compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); KsU.emit("star", self)
+
+## called by Enemies when this tower lands the killing blow
+func on_kill(e: Variant) -> void:
+	kills += 1; wave_kills += 1
+	var tw := KsU.node("Towers"); if tw: tw.kill_credit(self, e)
+	var P := KsU.node("Possess")
+	if possessed and P and P.active == self: P.on_kill(e)
+	var C := KsU.combat()
+	if fx.get("explodeOnKill") and (not fx.explodeOnKill.get("needBurn") or KsU.f(e, &"burn_t") > 0 or vow == "kaijin"):
+		var b: Dictionary = fx.explodeOnKill
+		C.splash({"splash": float(b.r) + KsU.rad(e) * 0.5, "dmg": maxf(30, KsU.f(e, &"max_hp") * float(b.frac)), "dtype": "fire", "src": self, "st": {"burn": [12, 2]}}, e.x, e.y + 0.5, e.z, e)
+	if fx.get("killSparks"):
+		var near: Variant = C.nearest_n(e.x, e.z, 9, int(fx.killSparks), null, true)
+		for t in near: C.fire({"kind": "fireball", "x": e.x, "y": e.y + 1, "z": e.z, "target": t, "speed": 16.0, "homing": 9.0, "dmg": float(st.get("dmg", 10)) * dmg_mul() * 2.5, "dtype": "fire", "src": self, "st": {"burn": [16, 2]}, "trail": "fire", "range": 14.0})
+	if fx.get("bloodMoon") and KsU.f(e, &"bleed_n") > 0:
+		moon += 1
+		if moon >= int(fx.bloodMoon.need): moon = 0   # TODO(port): moonLance (V6.2 Tower.moonLance)
+	if fx.get("abyssRift") and C.zones.size() < 60:
+		var A: Dictionary = fx.abyssRift
+		C.zone({"kind": "void", "x": e.x, "z": e.z, "r": A.r, "dur": A.life, "dps": float(A.dps) * dmg_mul(), "dtype": "magic", "src": self, "burst": float(st.dmg) * dmg_mul() * float(A.burst)})
+	if fx.get("curseSpread") and KsU.f(e, &"mark_amt") > 0:
+		for t in C.nearest_n(e.x, e.z, fx.curseSpread, 3, null, true): C.mark(t, st.mark[0] if st.get("mark") is Array else 0.6, 5)
+
+# ---------- per frame ----------
+func update(dt: float) -> void:
+	if not form or model.is_empty(): return
+	alive_t += dt
+	if flash_t > 0: flash_t = maxf(0, flash_t - dt * 1.5)
+	if hit_flash_t > 0: hit_flash_t -= dt
+	if over_t > 0: over_t -= dt
+	if volley_t > 0: volley_t -= dt; over_t = maxf(over_t, 0.1)
+	var battle := KsU.node("Battle")
+	if battle and battle.has_method(&"is_prep") and battle.is_prep() and dur < dur_max: repair(dur_max * 0.015 * dt)
+	var kind: String = st.get("kind", "")
+	if broken:
+		if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt])
+		pitch = KsU.damp(pitch, 0.5, 3, dt)
+		if branch != "A": update_matrices()
+		animate(dt); return
+	if thirst > 0 and fx.get("thirst"): thirst = maxf(0, thirst - float(fx.thirst.decay) * dt)
+	if time_slow_t > 0: time_slow_t -= dt
+	if jam_t > 0:
+		jam_t -= dt
+		if kind != "units": animate(dt); return
+	if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt]); animate(dt); return
+	if kind == "traps": update_traps(dt); animate(dt); return
+	var P := KsU.node("Possess")
+	var manual: bool = possessed and P != null and P.active == self
+	if not manual and volley_t > 0 and P and P.aim_point != null and volley_fire(dt): animate(dt); return
+	if not manual:
+		retarget -= dt
+		if not KsU.alive(target) or retarget <= 0 or not in_range(target):
+			retarget = 0.15; target = acquire()
+	var t: Variant = target
+	if not manual and t != null:
+		if model.out.get("aim"):
+			var af: Variant = aim_for if KsU.alive(aim_for) else t
+			if not aim_track(af, null, dt) and af == t: target = null; retarget = 0
+		else:
+			var tx: float = t.x - x; var tz: float = t.z - z
+			yaw = KsU.ang_approach(yaw, atan2(tx, tz), dt * 6)
+			var dy: float = (t.y + KsU.center(t)) - (y + model.topY + model.gunYW)
+			pitch = KsU.damp(pitch, clampf(-atan2(dy, KsU.hyp(tx, tz)), -0.9, 0.6), 8, dt)
+	update_matrices()
+	cd -= dt * rate_mul()
+	match kind:
+		"beam": update_beam(dt, manual)
+		"orbit": update_orbit(dt, manual)
+		"aura": update_aura(dt)
+		_:
+			if st.get("streams"): update_streams(dt, manual)
+			elif kind == "bolt" and st.get("spin"):
+				var firing := manual_fire if manual else target != null
+				var sp := float(st.spin)
+				spin_up = clampf(spin_up + (dt / (sp * (0.45 if manual else 1.0)) if firing else -dt / (sp * (3.0 if manual else 0.7))), 0, 1)
+				if not manual and target != null and cd <= 0 and aim_gate(dt): cd = 1 / (float(st.rate) * (0.25 + 0.75 * spin_up)) - aim_bank(); fire(target)
+			elif not manual and target != null and cd <= 0 and aim_gate(dt): cd = 1 / float(st.get("rate", 1)) - aim_bank(); fire(target)
+	if salvo_q.size(): _salvo_step(dt)
+	animate(dt)
+
+func _salvo_step(dt: float) -> void:
+	for q in salvo_q: q.t -= dt
+	while salvo_q.size() and salvo_q[0].t <= 0:
+		var q: Dictionary = salvo_q.pop_front(); launch_rocket(q.target, q.manual_pt)
+
+static func at_castle(e: Variant) -> bool:
+	return not KsU.g(e, &"kite", false) and (KsU.g(e, &"past_outer", false) or (KsU.g(e, &"at_wall", false) and not KsU.g(e, &"outer_sec", false)))
+
+func in_range(e: Variant) -> bool:
+	if not KsU.alive(e): return false
+	var k: String = st.get("kind", "")
+	var r := (range_() + KsU.rad(e) * 0.5) * (CASTLE_COVER if at_castle(e) and k != "aura" and k != "orbit" else 1.0)
+	var dx: float = e.x - x; var dz: float = e.z - z
+	if dx * dx + dz * dz > r * r: return false
+	if st.get("minR") and dx * dx + dz * dz < float(st.minR) ** 2: return false
+	if not can_see(e): return false
+	return can_aim(e)
+
+# ---------- batch 44: THE AIM. A mounted barrel points along the very shot it fires, and the tower waits until it does ----------
+func _mount() -> Dictionary: return KsU.data().table("mount")
+
+static func shell_tmin(s: Dictionary) -> float: return 0.7 if float(s.get("arc", 1)) >= 1.4 else 0.35
+static func shell_t(s: Dictionary, u: float, dy: float, pm: Variant) -> float:
+	var T := maxf(shell_tmin(s), u / float(s.get("speed", 30))) * float(s.get("arc", 1))
+	if pm != null and float(pm) < 0.5:
+		var q := (u * tan(0.03 - float(pm)) - dy) / 9
+		if q > T * T: T = sqrt(q)
+	return T
+
+## where the barrel must point (yaw; pitch + = down) for this tower's shot to reach e (led) or the point pt; ok: the mount can lay it
+func aim_sol(e: Variant, pt: Variant, lead := true, mi := -1) -> Dictionary:
+	var o: Dictionary = model.out; var M := _mount()
+	var k: float = model.tsc * model.headK; var pz := float(o.get("pivotZ", 0)) * k; var Py: float = y - 0.32 + model.topY + model.gunYW
+	var a: Vector3
+	var kind: String = st.get("kind", "")
+	if pt != null: a = Vector3(pt.x, pt.y, pt.z)
+	elif lead and (kind == "bolt" or kind == "pellets" or kind == "shell") and not st.get("homing"): a = KsU.combat().lead(e, muzzle_x, muzzle_y, muzzle_z, float(st.get("speed", 40)) * (0.8 if kind == "shell" else 1.0))
+	else: a = Vector3(e.x, e.y + KsU.center(e), e.z)
+	var S := {"x": a.x, "y": a.y, "z": a.z}
+	var dx := a.x - x; var dz := a.z - z; var Dh := maxf(0.01, KsU.hyp(dx, dz)); var b := atan2(dx, dz)
+	var mz: Variant = o.muzzles[mi % o.muzzles.size()] if mi >= 0 else null
+	var ex: float = mz[0] * k if mz else 0.0; var ey: float = mz[1] * k if mz else 0.0
+	S.yaw = b - asin(ex / Dh) if Dh > absf(ex) + 0.05 else b
+	var u := Dh * cos(S.yaw - b) - pz
+	var pmin := float(o.get("pitchMin", -0.6)); var pmax := float(o.get("pitchMax", M.dn))
+	if kind == "shell":
+		var uu := maxf(0.05, u); var gy := KsU.ground_y(a.x, a.z); var T := shell_t(st, uu, gy - Py, o.get("pitchMax"))
+		S.pitch = -atan2((gy - Py + 9 * T * T) / T, uu / T)
+	elif kind == "salvo" and fx.get("topAttack"): S.pitch = float(o.get("pitchMin", -0.3))
+	else:
+		var w := a.y - Py; var R := KsU.hyp(u, w)
+		S.pitch = (asin(ey / R) if R > absf(ey) + 0.05 else 0.0) - atan2(w, u)
+	S.ok = u > 0.05 and S.pitch >= pmin - 0.02 and S.pitch <= pmax + 0.02
+	return S
+
+func bore() -> bool: return model.size() > 0 and bool(model.out.get("aim", false)) and AIM_BORE.has(st.get("kind", ""))
+func bore_dir() -> Variant:
+	if not bore(): return null
+	return ((model.gunG as Node3D).global_transform.basis.z).normalized()
+func can_aim(e: Variant) -> bool: return not bore() or aim_sol(e, null, false, fire_mi()).ok
+func can_aim_pt(pt: Variant) -> bool: return not bore() or aim_sol(null, pt, false, fire_mi()).ok
+func fire_mi() -> int:
+	var n: int = model.out.muzzles.size(); var k: String = st.get("kind", "")
+	if n < 2: return 0
+	if st.get("streams"): return aim_mi % n
+	return muzzle_idx % n if k == "bolt" or k == "pellets" else -1 if k == "salvo" else (muzzle_idx + 1) % n
+func aim_track(e: Variant, pt: Variant, dt: float) -> bool:
+	var S := aim_sol(e, pt, true, fire_mi()); var o: Dictionary = model.out; var M := _mount()
+	yaw = KsU.ang_approach(yaw, S.yaw, dt * float(M.yaw))
+	var want := clampf(S.pitch, float(o.get("pitchMin", -0.6)), float(o.get("pitchMax", M.dn)))
+	pitch = KsU.damp(pitch, want, float(M.damp), dt)
+	if absf(pitch - want) < 0.004: pitch = want
+	aim_err = KsU.hyp(absf(KsU.ang_diff(yaw, S.yaw)) * cos(want), absf(pitch - want)); aim_ok = S.ok; aimed_at = e
+	return S.ok or not bore()
+func aimed(e: Variant) -> bool: return not bore() or (aimed_at == e and aim_ok and aim_err < float(_mount().tol))
+## may it fire? time spent waiting for the barrel is banked (up to MOUNT.wait) so the swing costs no rate of fire
+func aim_gate(dt: float) -> bool:
+	if not bore() or (aim_ok and aim_err < float(_mount().tol)): return true
+	aim_wait += dt; return false
+func aim_bank() -> float:
+	var w := minf(aim_wait, float(_mount().wait)); aim_wait = 0
+	return w * rate_mul()
+func snap_aim(e: Variant, pt: Variant) -> bool:
+	if not bore(): return true
+	var o: Dictionary = model.out; var lo := float(o.get("pitchMin", -0.6)); var hi := float(o.get("pitchMax", _mount().dn))
+	var S := aim_sol(e, pt, true, -1 if st.get("kind") == "salvo" else muzzle_idx)
+	yaw = S.yaw; pitch = clampf(S.pitch, lo, hi); update_matrices()
+	if st.get("kind") == "shell" and S.ok:
+		for it in 3:
+			var dh := maxf(0.05, KsU.hyp(S.x - muzzle_x, S.z - muzzle_z)); var gy := KsU.ground_y(S.x, S.z); var T := shell_t(st, dh, gy - muzzle_y, hi)
+			pitch = clampf(-atan2((gy - muzzle_y + 9 * T * T) / T, dh / T), lo, hi); update_matrices()
+	aim_err = 0; aim_ok = S.ok
+	return S.ok
+func barrel_pt(d: float) -> Vector3: return Vector3(muzzle_x, muzzle_y, muzzle_z) + aim_dir() * d
+func aim_dir() -> Vector3: return (model.gunG as Node3D).global_transform.basis.z.normalized()
+func can_see(e: Variant) -> bool:
+	var b := KsU.node("Battle")
+	return not KsU.g(e, &"smoke", false) or KsU.f(e, &"reveal_t") > 0 or st.get("detect", false) or (b != null and KsU.g(b, &"global_detect", false))
+
+func acquire() -> Variant:
+	var md: String = st.target if st.get("target") and mode == "first" and not mode_set else mode
+	var k: String = st.get("kind", "")
+	var en: Variant = KsU.combat().enemies()
+	if en and KsU.f(en, &"at_castle_n") > 0 and k != "aura" and k != "orbit":
+		var c: Variant = KsU.combat().find(x, z, range_() * CASTLE_COVER, "first", {"detect": true, "ground": st.get("ground", false), "min_r": st.get("minR", 0), "inner": true, "aim": self})
+		if c != null: return c
+	var t: Variant = KsU.combat().find(x, z, range_(), md, {"detect": st.get("detect", false), "ground": st.get("ground", false), "min_r": st.get("minR", 0), "aim": self})
+	# the aim filter lives on the Enemies side (find opts.aim); if it doesn't apply it, re-check here
+	if t != null and not can_aim(t): return null
+	return t
+
+func update_matrices() -> void:
+	if model.is_empty(): return
+	var o: Dictionary = model.out
+	if branch != "A": (model.headG as Node3D).rotation.y = yaw - (model.group as Node3D).rotation.y
+	if not o.get("float") and not o.get("noAim"): (model.gunG as Node3D).rotation.x = clampf(pitch, float(o.get("pitchMin", -0.6)), float(o.get("pitchMax", _mount().dn)))
+	elif o.get("float"): (model.gunG as Node3D).rotation.x = pitch * 0.5
+	_set_muzzle()
+
+func _set_muzzle() -> void:
+	var mz: Array = model.out.muzzles[muzzle_idx % model.out.muzzles.size()]
+	var g: Node3D = model.gunG
+	var p := g.global_transform * Vector3(mz[0], mz[1], mz[2]) if g.is_inside_tree() else Vector3(x, y + 5, z)
+	muzzle_x = p.x; muzzle_y = p.y; muzzle_z = p.z
+
+func next_muzzle() -> void:
+	muzzle_idx = (muzzle_idx + 1) % model.out.muzzles.size(); _set_muzzle()
+
+# ---------- fire ----------
+## pt: an optional manual aim point (Vector3 or {x,y,z,weak}); target: a foe (may be null when manual)
+func fire(t: Variant, pt: Variant = null) -> bool:
+	var mu_on := false
+	if bore():
+		var k: String = st.get("kind", ""); var n: int = model.out.muzzles.size()
+		if k != "bolt" and k != "pellets" and k != "salvo" and n > 1: muzzle_idx = (muzzle_idx + 1) % n; mu_on = true
+		if not snap_aim(null if pt != null else t, pt): return false
+	return fire_core(t, pt, mu_on)
+
+func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
+	var C := KsU.combat()
+	var dmg := float(st.get("dmg", 0)) * dmg_mul()
+	var manual := pt != null
+	var kind: String = st.get("kind", "")
+	recoil = 1.0
+	if kind != "bolt" and kind != "pellets" and model.out.muzzles.size() > 1 and not mu_on: next_muzzle()
+	var weak: bool = manual and bool(KsU.g(pt, &"weak", false))
+	match kind:
+		"bolt", "pellets":
+			var n := int(st.get("multi", 1)); var sp := float(st.get("speed", 40))
+			if kind == "pellets" or (n > 1 and not st.get("homing")):
+				var a: Variant = _v(pt) if pt != null else (C.lead(t, muzzle_x, muzzle_y, muzzle_z, sp) if t != null else null)
+				if a == null: return false
+				for i in n: shoot(fx.get("proj", st.get("proj", "pellet")), a, sp, dmg, {"spread": st.get("spread", 0.15), "pierce": st.get("pierce", 1), "manual": manual, "range": range_() + 2, "weak": weak})
+				if fx.get("stunSmall"):
+					for e in C.near(a.x, a.z, 3): if KsU.size(e) in ["XS", "S"]: C.stun(e, fx.stunSmall)
+				_sfx("scatter" if not st.get("proj") or st.proj == "pellet" else "shard" if st.proj == "shard" else "shot")
+				return true
+			var targets := [t]
+			if n > 1:
+				var ex := {t: true}
+				for e in C.nearest_n(t.x if t != null else x, t.z if t != null else z, range_(), n - 1, ex, st.get("detect", false)): if in_range(e): targets.append(e)
+				while targets.size() < n: targets.append(t)
+			for i in targets.size():
+				var tg: Variant = targets[i]
+				if manual and i == 0:
+					var seek: bool = st.get("proj") == "rocket"
+					shoot(st.get("proj", "bullet"), _v(pt), sp, dmg, {"pierce": st.get("pierce", 1), "manual": true, "target": tg if seek else null, "homing": float(st.get("homing", 0)) * 0.6 if seek else 0.0, "spread": st.get("spread", 0), "weak": weak})
+				elif tg != null:
+					var a: Vector3 = C.aim_at(tg) if st.get("homing") else C.lead(tg, muzzle_x, muzzle_y, muzzle_z, sp)
+					shoot(st.get("proj", "bullet"), a, sp, dmg, {"pierce": st.get("pierce", 1), "target": tg if st.get("homing") else null, "homing": st.get("homing", 0), "spread": st.get("spread", 0), "manual": manual})
+				if model.out.muzzles.size() > 1: next_muzzle()
+			var pr: String = st.get("proj", "")
+			_sfx("shot" if pr == "bullet" else "bow" if pr == "arrow" or pr == "bolt" else "ballista" if pr == "spear" else "fireball" if pr == "fireball" else "voidcast" if pr == "void" else "bloodcast" if pr == "blood" else "cast")
+		"shell":
+			var shots := 2 if fx.get("twin") else 1
+			for k in shots:
+				var a: Variant = _v(pt) if pt != null else null
+				if a == null:
+					if t == null: return false
+					a = C.lead(t, muzzle_x, muzzle_y, muzzle_z, float(st.speed) * 0.8); a.y -= KsU.center(t)
+				var off := 1.6 if k and bore_dir() == null else 0.0
+				if k and not off and model.out.muzzles.size() > 1: next_muzzle()
+				var gx: float = a.x + ((randf() - 0.5) * 2 * off if k else 0.0); var gz: float = a.z + ((randf() - 0.5) * 2 * off if k else 0.0)
+				C.fire({"kind": st.proj, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": gx, "ty": KsU.ground_y(gx, gz), "tz": gz, "speed": float(st.speed), "arc": float(st.get("arc", 1)), "tmin": shell_tmin(st), "shell": true, "ground": st.get("ground", false), "dir": bore_dir(),
+					"dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": float(st.splash) * (1.15 if manual else 1.0), "st": st, "fx": fx, "cluster": st.get("cluster"), "trail": "smoke" if st.proj == "bomb" else null, "spin_v": 6.0 if st.proj == "bomb" else 0.0})
+			if possessed: KsU.shake(0.35)
+			_sfx("cannonBig" if st.proj == "bigshell" else "mortar" if st.proj == "bomb" else "cannon")
+		"salvo":
+			var n := int(st.get("multi", 6))
+			var pool: Array = []
+			if t != null: pool = [t] + C.nearest_n(t.x, t.z, 8, n - 1, {t: true}, st.get("detect", false))
+			for i in n:
+				var mp: Variant = null
+				if pt != null: var v := _v(pt); mp = Vector3(v.x + (randf() - 0.5) * 3, v.y, v.z + (randf() - 0.5) * 3)
+				salvo_q.append({"t": i * minf(0.09, 0.9 / n), "target": pool[i % pool.size()] if pool.size() else null, "manual_pt": mp})
+			_sfx("salvo")
+		"chain":
+			if t == null: return false
+			C.chain(self, t, int(st.chain) + (2 if possessed else 0), dmg, float(st.chainR) * (1.2 if possessed else 1.0), float(st.falloff), st.get("dtype", "magic"), st, fx)
+			_sfx("zap")
+		"snipe":
+			if t == null and pt == null: return false
+			var ap: Vector3 = _v(pt) if pt != null else C.aim_at(t)
+			if bore(): ap = barrel_pt(Vector3(muzzle_x, muzzle_y, muzzle_z).distance_to(ap))
+			var ad := KsU.hyp(ap.x - muzzle_x, ap.z - muzzle_z)
+			if fx.get("snipeLine") or manual:
+				var hits: Variant = C.ray(self, muzzle_x, muzzle_y, muzzle_z, ap.x - muzzle_x, ap.z - muzzle_z, range_() + 6, 0.35, 0, st.get("dtype", "pierce"), null, null, [3, 2.4, 1.4], {"y": ap.y, "d": ad, "no_fx": true})
+				var lst: Array = hits if fx.get("snipeLine") else hits.slice(0, 1)
+				for e in lst: snipe_hit(e, dmg, weak and KsU.g(pt, &"weak") == e)
+				var last: Variant = lst[lst.size() - 1] if lst.size() else null
+				var ep: Vector3 = Vector3(last.x, last.y + KsU.center(last), last.z) if last != null else ap
+				KsU.fx(&"streak", [muzzle_x, muzzle_y, muzzle_z, ep.x, ep.y, ep.z, 0.09, [6, 4.4, 2]])
+			else:
+				snipe_hit(t, dmg, false)
+				KsU.fx(&"streak", [muzzle_x, muzzle_y, muzzle_z, ap.x, ap.y, ap.z, 0.06, [4, 3, 1.6]])
+			if possessed: KsU.shake(0.25)
+			_sfx("sniper")
+		"zone":
+			var a: Variant = _v(pt) if pt != null else (C.lead(t, x, y + 6, z, 22) if t != null else null)
+			if a == null: return false
+			var zz: Dictionary = st.zone
+			var zn: Variant = C.zone({"kind": "lava" if vow == "kazan" else "pillar", "x": a.x, "z": a.z, "r": float(zz.r) * (1.1 if manual else 1.0), "delay": zz.get("delay", 0), "dmg_once": dmg, "burn": zz.get("burn"), "dur": zz.get("dur", 2), "dps": float(zz.get("dps", 0)) * dmg_mul(), "dtype": "fire", "src": self, "st": {}, "fx": fx})
+			_sfx("cast")
+		"ray":
+			var ap: Vector3 = _v(pt) if pt != null else C.aim_at(t)
+			if bore(): ap = barrel_pt(Vector3(muzzle_x, muzzle_y, muzzle_z).distance_to(ap))
+			var base := atan2(ap.x - muzzle_x, ap.z - muzzle_z)
+			var n := int(fx.get("multiRay", 1)); var aim_d := KsU.hyp(ap.x - muzzle_x, ap.z - muzzle_z)
+			for i in n:
+				var a := base + (i - (n - 1) / 2.0) * 0.32
+				var hits: Variant = C.ray(self, muzzle_x, muzzle_y, muzzle_z, sin(a), cos(a), range_() + 4, 0.7, dmg, st.get("dtype", "magic"), st, fx, st.get("rayCol", [3.4, 3, 2]), {"y": ap.y, "d": aim_d, "rings": 0.45 + 0.2 * (level - 3) if level >= 3 else 0.0})
+				for e in hits:
+					KsU.s(e, &"reveal_t", maxf(KsU.f(e, &"reveal_t"), 4))
+					if fx.get("rayStun"): C.stun(e, fx.rayStun)
+					if fx.get("doom"): C.doom(e, fx.doom, self)
+			_sfx("ray")
+		"sky":
+			var p: Vector3 = Vector3(t.x, t.y, t.z) if t != null else _v(pt)
+			sky_strike(p.x, p.z, dmg, t, manual)
+			if fx.get("crossStrike"):
+				var cs: Dictionary = fx.crossStrike
+				for i in int(cs.n):
+					var a: Variant = (float(i) / cs.n) * TAU + PI / 4
+					var sx := p.x + cos(a) * float(cs.dist); var sz := p.z + sin(a) * float(cs.dist)
+					C.after(0.18 + i * 0.05, func(): sky_strike(sx, sz, dmg * float(cs.frac), null, false, true))
+		"hook":
+			# TODO(port): V6.2's ChainSaw (a whirling chain sickle drawn link by link, batch 19/32). Here: strike + drag back
+			if t == null: return false
+			var hk: Dictionary = st.get("hook", {"n": int(st.get("chain", {}).get("n", 1)), "drag": 3.0, "stun": 0.4})
+			var tgts := [t]
+			if int(hk.n) > 1: for e in C.nearest_n(x, z, range_(), int(hk.n) - 1, {t: true}, st.get("detect", false)): if in_range(e): tgts.append(e)
+			for e in tgts:
+				C.damage(e, dmg, "melee", self, {})
+				C.hook_enemy(self, e, float(hk.get("drag", 3)), float(hk.get("stun", 0.4)), dmg)
+				KsU.fx(&"beam", [muzzle_x, muzzle_y, muzzle_z, e.x, e.y + KsU.center(e), e.z, 0.08, [0.9, 0.85, 0.8]])
+			_sfx("hook")
+		_: return false
+	return true
+
+static func _v(p: Variant) -> Vector3: return p if p is Vector3 else Vector3(KsU.f(p, &"x"), KsU.f(p, &"y"), KsU.f(p, &"z"))
+
+func shoot(kind: String, a: Vector3, speed: float, dmg: float, o: Dictionary = {}) -> Object:
+	var trail: Variant = {"fireball": "fire", "orb": "spirit", "void": "void", "blood": "blood", "talisman": "paper", "rocket": "rocket"}.get(kind)
+	var d := dmg
+	var tg: Variant = o.get("target")
+	if fx.get("eliteBonus") and tg != null and KsU.size(tg) in ["L", "XL", "XXL", "BOSS"]: d *= 1 + float(fx.eliteBonus)
+	var tracer: Variant = null
+	if (possessed or volley_t > 0) and trail == null:
+		tracer = [5, 3.4, 1.2] if kind == "bullet" or kind == "pellet" else [3.4, 2.8, 1.8]
+	var p: Object = KsU.combat().fire({"kind": kind, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x, "ty": a.y, "tz": a.z, "target": tg, "speed": speed, "dmg": d, "dtype": st.get("dtype", "pierce"), "src": self,
+		"pierce": o.get("pierce", 1), "homing": o.get("homing", 0), "splash": st.get("splash", 0), "st": st, "fx": fx, "crit": st.get("crit"), "spread": o.get("spread", 0), "manual": o.get("manual", false), "range": o.get("range", range_() + 3),
+		"trail": trail, "spin_v": 14.0 if kind == "talisman" or kind == "shuriken" else 0.0, "end_blast": fx.get("endBlast"), "line_zap": fx.get("lineZap"), "tracer": tracer, "dir": bore_dir(), "weak": o.get("weak", false)})
+	return p
+
+func launch_rocket(t: Variant, pt: Variant) -> void:
+	var dmg := float(st.dmg) * dmg_mul()
+	if t == null and pt == null: t = acquire(); if t == null: return
+	if t != null and not KsU.alive(t): t = acquire()
+	if t == null and pt == null: return
+	var a: Vector3 = _v(pt) if pt != null else KsU.combat().aim_at(t)
+	var p: Object = KsU.combat().fire({"kind": "rocket", "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x + (randf() - 0.5) * 2, "ty": a.y + 2 + randf() * 2, "tz": a.z + (randf() - 0.5) * 2, "target": t,
+		"speed": float(st.speed), "homing": float(st.get("homing", 0)), "dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": st.get("splash", 0), "st": st, "fx": fx, "trail": "rocket", "top_attack": bool(fx.get("topAttack", false)), "range": range_() + 8, "life": 4.0, "dir": bore_dir()})
+	p.splash_frac = 0.7
+	next_muzzle()
+
+func snipe_hit(e: Variant, dmg: float, weak: bool) -> void:
+	if not KsU.alive(e): return
+	var crit: Variant = KsU.combat().crit_roll(st.get("crit"))
+	if weak: crit = maxf(crit, 2.5)
+	if fx.get("execute") and not KsU.g(e, &"boss", false) and KsU.f(e, &"hp") / maxf(1, KsU.f(e, &"max_hp")) < float(fx.execute):
+		KsU.combat().damage(e, KsU.f(e, &"hp") + KsU.f(e, &"plates") + 1, "true", self); return
+	var d := dmg
+	if fx.get("eliteBonus") and KsU.size(e) in ["L", "XL", "XXL", "BOSS"]: d *= 1 + float(fx.eliteBonus)
+	KsU.combat().damage(e, d, "pierce", self, {"crit": crit, "shred": st.get("shred", 0)})
+	if fx.get("chainOnHit"): var c: Dictionary = fx.chainOnHit; KsU.combat().chain(self, e, int(c.n), d * float(c.frac), float(c.r), 0.9, "magic", {}, {}, true)
+
+func _sfx(name: String) -> void:
+	KsU.call_sys("Music", &"fire", [self])
+	var tw := KsU.node("Towers")
+	if not possessed and tw and not tw.hears(self): return
+	KsU.sfx(name, {"x": x, "z": z, "tower": self, "possessed": possessed})
+	KsU.emit("towerFire", self, name)
+
+func sky_strike(sx: float, sz: float, dmg: float, tg: Variant, manual: bool, small := false) -> void:
+	var gy := KsU.ground_y(sx, sz)
+	KsU.combat().after(0.1 if small else 0.28, func():
+		KsU.fx(&"bolt", [sx + (randf() - 0.5) * 4, gy + 34, sz + (randf() - 0.5) * 4, sx, gy + 0.5, sz, 0.25 if small else 0.45, [2.4, 3.2, 5.5]])
+		var t: Variant = tg if KsU.alive(tg) else null
+		if t != null:
+			var d := dmg
+			if fx.get("pctMaxHp"): d += KsU.f(t, &"max_hp") * float(fx.pctMaxHp) * (0.35 if KsU.g(t, &"boss", false) else 1.0)
+			KsU.combat().damage(t, d, "magic", self, {"crit": 1.25 if manual else 0.0})
+		var r := float(st.get("splash", 2)) * (0.8 if small else 1.0)
+		for e in KsU.combat().near(sx, sz, r): if e != t: KsU.combat().damage(e, dmg * float(st.get("splashFrac", 0.3)), "magic", self)
+		if possessed: KsU.shake(0.15 if small else 0.45)
+		else: KsU.shake(0.1 if small else 0.3, sx, sz)
+		KsU.sfx("thunder", {"x": sx, "z": sz, "r": 1 if small else 2}))
+
+# ---------- beam (Phoenix Ray line) ----------
+func update_beam(dt: float, manual: bool) -> void:
+	# TODO(port): batch-50 hunter beams of a multi-beam vow (V6.2 Tower.hunterBeams); extra beams take the next foes here
+	var n := int(fx.get("multiBeam", 1))
+	var P := KsU.node("Possess")
+	if manual: beam_targets = (P.beam_hits as Array).slice(0, 1) if P else []
+	else:
+		var prim: Variant = target if target != null and in_range(target) else null
+		if prim == null: beam_targets = []; beam_t = 0; return
+		if beam_targets.is_empty() or beam_targets[0] != prim: beam_t = 0
+		beam_targets = [prim]
+		if n > 1: for e in KsU.combat().nearest_n(prim.x, prim.z, range_(), n - 1, {prim: true}, true): if in_range(e): beam_targets.append(e)
+	if beam_targets.is_empty(): beam_t = 0; return
+	if bore() and not manual and not aimed(beam_targets[0]): return
+	var bm: Dictionary = st.beam
+	beam_t = minf(float(bm.ramp), beam_t + dt)
+	var k := 1 + (float(bm.max) - 1) * (beam_t / float(bm.ramp))
+	var dps := float(st.dmg) * dmg_mul() * k * rate_mul() / rate_scale
+	for e in beam_targets:
+		if not KsU.alive(e): continue
+		var ep := Vector3(e.x, e.y + KsU.center(e), e.z)
+		if fx.get("lineBeam"):
+			KsU.combat().ray(self, muzzle_x, muzzle_y, muzzle_z, ep.x - muzzle_x, ep.z - muzzle_z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - muzzle_x, ep.z - muzzle_z)})
+		else:
+			KsU.combat().damage(e, dps * dt, "fire", self, {"dot": true, "shred": st.get("shred", 0)})
+			var w := (0.12 + 0.18 * (k / float(bm.max))) * (1 + 0.22 * sin(KsU.combat().sim_t * 31))
+			KsU.fx(&"beam", [muzzle_x, muzzle_y, muzzle_z, ep.x, ep.y, ep.z, w, [4, 1.8 + k * 0.2, 0.4]])
+		if fx.get("beamTrail") and randf() < dt * 4: KsU.combat().zone({"kind": "fire", "x": e.x, "z": e.z, "r": 1.6, "dur": fx.beamTrail.life, "dps": float(fx.beamTrail.dps) * dmg_mul(), "dtype": "fire", "src": self})
+	if fmod(KsU.combat().sim_t, 0.5) < dt: _sfx("beam")
+
+# ---------- orbit (Fox-Fire wisps) ----------
+func make_orbit() -> void:
+	orbit = []
+	var n := int(st.orbit.n)
+	for i in n: orbit.append({"a": (float(i) / n) * TAU, "state": "orbit", "cd": i * 0.12, "x": x, "y": y + 6, "z": z, "t": null, "life": 0.0})
+
+func update_orbit(dt: float, manual: bool) -> void:
+	var o: Dictionary = st.orbit
+	if orbit.size() != int(o.n): make_orbit()
+	var cy: float = y + model.topY + model.gunYW; var R0: float = float(model.out.get("orbitR", 1.6)) * model.tsc
+	var dmg := float(st.dmg) * dmg_mul()
+	var P := KsU.node("Possess")
+	for w in orbit:
+		if w.state == "orbit":
+			w.a += dt * 1.6
+			w.x = KsU.damp(w.x, x + cos(w.a) * R0, 10, dt); w.y = KsU.damp(w.y, cy + sin(w.a * 2) * 0.3, 10, dt); w.z = KsU.damp(w.z, z + sin(w.a) * R0, 10, dt)
+			w.cd -= dt * rate_mul()
+			if w.cd <= 0:
+				var tg: Variant = P.wisp_target if manual and P else KsU.combat().find(x, z, range_(), mode if randf() < 0.5 else "close", {"detect": st.get("detect", false)})
+				if tg != null: w.state = "go"; w.t = tg; w.life = 2.5
+		elif w.state == "go":
+			var t: Variant = w.t
+			w.life -= dt
+			if not KsU.alive(t) or w.life <= 0: w.state = "back"; continue
+			var d := Vector3(t.x - w.x, t.y + KsU.center(t) - w.y, t.z - w.z); var l := maxf(1e-3, d.length())
+			var sp := float(o.speed) * (1.3 if manual else 1.0)
+			w.x += d.x / l * sp * dt; w.y += d.y / l * sp * dt; w.z += d.z / l * sp * dt
+			if l < KsU.rad(t) * 0.7 + 0.3:
+				KsU.combat().damage(t, dmg, st.get("dtype", "fire"), self, {})
+				KsU.combat().apply_effects(t, self, st, fx, st.get("dtype", "fire"))
+				if o.get("burst"):
+					for e2 in KsU.combat().near(t.x, t.z, float(o.burst)):
+						if e2 == t or not KsU.alive(e2): continue
+						KsU.combat().damage(e2, dmg * 0.5, st.get("dtype", "fire"), self, {})
+						if st.get("burn"): KsU.combat().burn(e2, st.burn[0], st.burn[1], self)
+				if fx.get("wispMines"): KsU.combat().zone({"kind": "wisp", "x": t.x, "z": t.z, "r": 1.4, "dur": fx.wispMines.life, "dps": float(fx.wispMines.dmg) * dmg_mul(), "dtype": "fire", "src": self})
+				w.state = "back"
+				KsU.sfx("wisp", {"x": t.x, "z": t.z})
+		else:
+			var d := Vector3(x + cos(w.a) * R0 - w.x, cy - w.y, z + sin(w.a) * R0 - w.z); var l0 := d.length()
+			if l0 < 0.5: w.state = "orbit"; w.cd = float(o.cd)   # batch 37: the Fox-Fire bug (check the real distance)
+			else:
+				var stp := minf(l0, float(o.speed) * 0.9 * dt)
+				w.x += d.x / l0 * stp; w.y += d.y / l0 * stp; w.z += d.z / l0 * stp
+		KsU.fx(&"glow", [w.x, w.y, w.z, 0.5, [0.8, 2, 4], 0.05])
+
+# ---------- aura (batch 10: the void rift) ----------
+func update_aura(dt: float) -> void:
+	var a: Dictionary = st.aura; var r: Variant = range_(); var now: Variant = KsU.combat().sim_t; var mul := dmg_mul()
+	var inside: Variant = KsU.combat().near(x, z, r)
+	for e in inside:
+		if now - KsU.f(e, &"void_at") > 0.5: KsU.s(e, &"void_t", 0.0)
+		KsU.s(e, &"void_t", KsU.f(e, &"void_t") + dt); KsU.s(e, &"void_at", now)
+		if a.get("ramp"): KsU.combat().damage(e, float(a.ramp) * mul * (1 + minf(4, KsU.f(e, &"void_t") * 0.6)) * dt, "magic", self, {"dot": true})
+		if fx.get("decay"):
+			KsU.s(e, &"decay_t", KsU.f(e, &"decay_t") + dt)
+			KsU.combat().damage(e, KsU.f(e, &"max_hp") * float(fx.decay) * dt * minf(3, KsU.f(e, &"decay_t") * 0.3) * (0.15 if KsU.g(e, &"boss", false) else 1.0), "true", self, {"dot": true})
+	if a.get("collapse") and inside.size():
+		var c: Dictionary = a.collapse
+		if col_t < 0: col_t = float(c.every)
+		col_t -= dt * rate_mul() / rate_scale
+		if col_t <= 0:
+			col_t = float(c.every)
+			var cc: Variant = crowd_in(r, float(c.r))
+			if cc != null: collapse(cc.x, cc.z, float(c.r), float(st.dmg) * mul * float(c.mult))
+	var P := KsU.node("Possess")
+	var manual: bool = possessed and P != null and P.active == self
+	if cd <= 0 and not manual:
+		cd = (0.5 if fx.get("blackSun") else 1.0) / float(st.get("rate", 1))
+		if not KsU.alive(target) or not in_range(target): target = acquire()
+		if target != null: void_bolt(target, null, float(st.dmg) * mul * (0.38 if fx.get("blackSun") else 1.0)); _sfx("voidcast")
+
+func void_bolt(e: Variant, pt: Variant, dmg: float) -> void:
+	var a: Vector3 = _v(pt) if pt != null else KsU.combat().aim_at(e)
+	KsU.combat().fire({"kind": "void", "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x, "ty": a.y, "tz": a.z, "target": e, "homing": 7.0 if e != null else 0.0, "speed": 26.0,
+		"dmg": dmg, "dtype": "magic", "src": self, "splash": 1.4, "splash_frac": 0.7, "st": {}, "fx": {}, "trail": "void", "manual": pt != null, "range": range_() + 8, "life": 3.0, "scl": 1.8, "spin_v": 7.0, "radius": 0.4})
+	recoil = 1
+
+func crowd_in(R: float, rr: float) -> Variant:
+	var lst: Variant = KsU.combat().near(x, z, R).slice(0, 24)
+	var best: Variant = null; var bn := 0
+	for e in lst:
+		var k := 0
+		for o in lst: if (o.x - e.x) ** 2 + (o.z - e.z) ** 2 < rr * rr: k += 1
+		if k > bn: bn = k; best = e
+	return best
+
+func collapse(cx: float, cz: float, r: float, dmg: float, big := false) -> void:
+	for e in KsU.combat().near(cx, cz, r): KsU.combat().damage(e, dmg * (1 - 0.4 * KsU.hyp(e.x - cx, e.z - cz) / (r + 0.01)), "magic", self)
+	KsU.fx(&"glow", [cx, KsU.ground_y(cx, cz) + 1, cz, r * (2.2 if big else 1.5), [1.6, 0.3, 3.4], 0.3])
+	if possessed: KsU.shake(0.3 if big else 0.12)
+	KsU.sfx("collapse", {"x": cx, "z": cz, "big": big, "possessed": possessed})
+
+# ---------- streams (the Repeating Crossbow's three streams) ----------
+func update_streams(dt: float, manual: bool) -> void:
+	var n := int(st.streams); var dmg := float(st.dmg) * dmg_mul(); var sp := float(st.speed)
+	var P := KsU.node("Possess")
+	if stream_t.size() < n: stream_t.resize(n)
+	for i in n:
+		stream_cd[i] -= dt * rate_mul()
+		if stream_cd[i] > 0: continue
+		var tg: Variant = null
+		if manual:
+			if not manual_fire: continue
+		else:
+			tg = target if i == 0 else (stream_t[i] if KsU.alive(stream_t[i]) and in_range(stream_t[i]) else null)
+			if tg == null:
+				var ex := {}
+				for s in stream_t: if s != null: ex[s] = true
+				tg = KsU.combat().find(x, z, range_(), "close" if i % 2 else mode, {"detect": st.get("detect", false), "exclude": ex, "aim": self})
+				if tg == null: tg = target
+			if tg == null: continue
+			stream_t[i] = tg
+		stream_cd[i] = 1 / float(st.rate)
+		muzzle_idx = i % model.out.muzzles.size(); _set_muzzle()
+		if manual:
+			if P and P.aim_point != null: var a := _v(P.aim_point); shoot(st.proj, Vector3(a.x + (randf() - 0.5) * 0.6, a.y, a.z + (randf() - 0.5) * 0.6), sp, dmg, {"pierce": st.get("pierce", 1), "manual": true, "spread": 0.02})
+		else:
+			if bore() and not snap_aim(tg, null): continue
+			shoot(st.proj, KsU.combat().lead(tg, muzzle_x, muzzle_y, muzzle_z, sp), sp, dmg, {"pierce": st.get("pierce", 1)})
+		if i == 0: _sfx("bow")
+		recoil = 1
+
+# ---------- traps (the Caltrop Engineers) ----------
+func update_traps(dt: float) -> void:
+	var tr: Dictionary = st.traps
+	trap_list = trap_list.filter(func(q): return q.charges > 0 and q.alive)
+	cd -= dt * rate_mul()
+	if cd <= 0 and trap_list.size() < int(tr.max):
+		var tg: Variant = acquire()
+		var pt: Variant = null
+		if tg != null: var a: Variant = KsU.combat().lead(tg, x, y, z, 6); pt = Vector3(a.x, 0, a.z)
+		else:
+			var a := randf() * TAU; var rr := range_() * (0.4 + randf() * 0.45)   # TODO(port): V6.2 seeds the foes' likely lanes (nearestPathPoint)
+			pt = Vector3(x + cos(a) * rr, 0, z + sin(a) * rr)
+		cd = 1 / float(st.rate); throw_trap(pt)
+	for q in trap_list:
+		q.tick -= dt
+		if q.tick > 0: continue
+		q.tick = 0.3
+		for e in KsU.combat().near(q.x, q.z, q.r):
+			if KsU.g(e, &"kite", false) or q.charges <= 0: continue
+			if fx.get("mines"):
+				q.charges -= 1
+				KsU.combat().splash({"splash": fx.mines.r, "dmg": float(tr.dmg) * dmg_mul(), "dtype": "blast", "src": self, "ground": true}, q.x, q.y, q.z, null)
+				continue
+			KsU.combat().damage(e, float(tr.dmg) * dmg_mul() * 0.3, tr.get("dtype", "pierce"), self, {"shred": fx.get("trapShred", 0)})
+			if tr.get("slow"): KsU.combat().slow(e, tr.slow[0], tr.slow[1])
+			if fx.get("web") and not KsU.g(e, &"boss", false) and not KsU.g(e, &"webbed", false): KsU.s(e, &"webbed", true); KsU.combat().stun(e, fx.web)
+			q.charges -= 0.3
+		if q.charges <= 0:
+			q.alive = false
+			if q.get("mesh") and is_instance_valid(q.mesh): q.mesh.queue_free()
+
+func throw_trap(pt: Vector3) -> void:
+	var tr: Dictionary = st.traps
+	var q := {"x": pt.x, "z": pt.z, "y": KsU.ground_y(pt.x, pt.z), "r": float(tr.r), "charges": float(tr.charges) * (1.3 if possessed else 1.0), "tick": 0.6, "alive": true}
+	q.mesh = KsU.call_sys("Units", &"trap_mesh", [self, q])
+	trap_list.append(q)
+	_sfx("trap")
+
+# ---------- linked volley (the possessed tower's overdrive turns this one's barrels toward the reticle) ----------
+func volley_fire(dt: float) -> bool:
+	var kind: String = st.get("kind", "")
+	if kind in ["units", "traps", "aura", "orbit", "hook", "beam"]: return false
+	var P := KsU.node("Possess")
+	var pt := _v(P.aim_point)
+	var tgt: Variant = P.aim_target if KsU.alive(P.aim_target) else KsU.combat().find(pt.x, pt.z, 5, "close", {"detect": true})
+	var ax: float = (tgt.x if tgt != null else pt.x) - x; var az: float = (tgt.z if tgt != null else pt.z) - z
+	var dist := KsU.hyp(ax, az)
+	var laid := true
+	if model.out.get("aim"): laid = aim_track(tgt, null if tgt != null else pt, dt * 1.4) and aim_err < float(_mount().tol)
+	else:
+		yaw = KsU.ang_approach(yaw, atan2(ax, az), dt * 10)
+		var dy: float = (tgt.y + KsU.center(tgt) if tgt != null else pt.y) - (y + model.topY + model.gunYW)
+		pitch = KsU.damp(pitch, clampf(-atan2(dy, dist), -0.9, 0.6), 10, dt)
+	update_matrices()
+	if dist > range_() * 1.6 + 8: return true
+	cd -= dt * rate_mul()
+	if cd <= 0 and (laid or not bore()):
+		cd = 1 / float(st.get("rate", 1))
+		if kind == "chain" and tgt == null: return true
+		target = tgt
+		fire(tgt, pt)
+	if salvo_q.size(): _salvo_step(dt)
+	return true
+
+func set_possessed(on: bool) -> void:
+	possessed = on
+	compute_stats()
+	KsU.call_sys("Units", &"sync_tower", [self, true])
+
+func animate(dt: float) -> void:
+	if model.is_empty(): return
+	var o: Dictionary = model.out; var g: Node3D = model.gunG
+	if recoil > 0:
+		recoil = maxf(0, recoil - dt * 4.5)
+		var r := recoil * recoil * float(o.get("recoil", 0.22))
+		var gp := g.rotation.x
+		g.position.z = float(o.get("pivotZ", model.base_gun_pos.z)) - r * cos(gp)
+		g.position.y = float(o.get("gunY", model.base_gun_pos.y)) + r * sin(gp) * 0.3
+	if o.get("float"): g.position.y = float(o.get("gunY", 1.0)) + sin(KsU.combat().sim_t * 1.6 + x) * 0.12
+	if model.mat:
+		var want := (0.8 + 0.2 * sin(KsU.combat().sim_t * 6)) * (1.6 if over_t > 0 else 1.0) if possessed else flash_t * 1.5
+		var m: ShaderMaterial = model.mat
+		_charge = KsU.damp(_charge, want, 8, dt); _heat = KsU.damp(_heat, spin_up * 0.8 if st.get("spin") else 0.0, 4, dt)
+		m.set_shader_parameter("charge", _charge); m.set_shader_parameter("heat", _heat)
+
+func destroy() -> void:
+	KsU.call_sys("Villagers", &"on_tower_gone", [self])
+	KsU.call_sys("Units", &"remove_tower", [self])
+	for q in trap_list: if q.get("mesh") and is_instance_valid(q.mesh): q.mesh.queue_free()
+	if model.size(): free_model(model)
+	model = {}
