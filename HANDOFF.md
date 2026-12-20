@@ -18,8 +18,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: the Meadow (V6.2's camera-following grass tile shader, KS_MEADOW), flora wind sway (MAT 'flora'), matching
    V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi light), bought tower
    posts flattening the ground under them, the Perf tier hook (World.thin).
-2. **Enemies + Waves + Battle** (09-10, 18-19): pooled enemies as MultiMesh per id (shader instance data, see below),
-   movement on the flow field, damage/splitting, crowd; budgeted waves, prep windows, hearts, victory/defeat.
+2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
+   Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
+   falling before they split; FX thread), the far-LOD meshes (V6.2 lodGeo, or Godot mesh LOD per instance), V6.2's hit flash /
+   burn / slow / mark tints and menace (needs the shader's FX part), FX/Sfx calls (hooks in place), Spill (batch 46),
+   HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): captain rig (assets/models/captain), keyframed moves
@@ -113,6 +116,31 @@ spawn, ext_s, ground, lift, cap, y, gi exactly like V6.2's makePaths; until that
 `glide_from`, `fly_to`, `show_tower`, `show_spot`, `end_show`, `hold_on`, `shake(a)`, `shake_at(a, x, z)`, `push(dx, dy, dz, a)`,
 `ground_at(sx, sy)`, `to_screen(x, y, z)`; `shake_setting` / `edge_pan` are SAVE.settings (Save thread sets them). Cam runs
 itself in _process (V6.2 Game.frame order) unless `manual = true`; set `allow_input = false` while the captain or a tower drives.
+
+## Enemies, Waves, Battle (thread "Port enemies, waves and battle")
+
+V6.2 sections 10, 18, 19 ported to GDScript with V6.2's names in snake_case and every tuning number kept (tables from
+data/*.json; constants V6.2 never put on `__ks` are at the top of each script). Autoloads `Enemies`, `Waves`, `Battle`.
+- **scripts/enemies/**: `GamePath` (V6.2 GamePath; World/Nav build them, `at(s, lane, GamePath.Out)`), `Foe` (one foe, every
+  V6.2 field declared: statuses Combat writes, blocker, castle state, gait), `FoeMath` (helpers + `FoeMath.sys("Name")`, the
+  optional-neighbour lookup every cross-system call goes through), `enemies.gd` (spawn, update, damage/plates/shells/boss
+  pacing, kill + split pop, grid queries `in_radius` / `for_radius` / `find` / `nearest_n` / `key_world`, `render()`).
+- **Rendering**: one MultiMeshInstance3D per foe kind (made on first spawn, grows by doubling), buffer written in one call:
+  12 transform + 4 colour (white) + 4 custom (x dist, y phase, z hide + tuck, w spine bend) for shaders/ks_vertex_pbr with
+  `use_instance_custom`. Colours must stay on: without them the Compatibility renderer reads the custom data as COLOR.
+  Bosses draw here too until a `Bosses` autoload with `render()` exists.
+- **scripts/waves/**: `waves.gd` (class FoeWaves: make / compose / opener, FOE_INTRO, size windows, warlords, brutes, giants,
+  titans, heart wardens, spider cap), `siege_director.gd` (`Waves.siege`, V6.2 Siege), `dread_keeper.gd` (`Waves.dread`).
+- **scripts/battle/**: `battle.gd` (session; steps Battle + siege + Enemies at the physics rate, `Enemies.render()` per frame;
+  `manual = true` for tests), `castle_stub.gd` (stage-1 castle used until a `Castle` autoload with batter/outer_r/stop_off/
+  max_hp exists). Hearts: Captain calls `Battle.lose_heart()`; heart wardens `Battle.regain_heart()`. Autosave: SAVE.run v4 via
+  `Save.data.run` + `Save.persist()` when Save exists, and Bus `snapshot`. Optional hooks it calls if present: Towers.list /
+  tower_recs / restore_recs / siege_tick / on_foe_killed, Loot.on_kill / add_gold / owe / lay_owed / bank_all, Castle.reset /
+  gain_upgrades / repair_perim / shop_val, Captain.spawn / despawn, Meta.add_cxp / detect_all / ngp_k, Perf.lean_k.
+- **Tests**: `godot --headless --path . --script tests/battle_test.gd -- --map=0 --waves=10` (stand-in turrets on the plots;
+  prints each wave; BATTLE PASS). Dec 20 on map 0: 10 waves, ~1,500 kills, peak ~400 foes, 1.7 ms a 30 Hz step in the cloud.
+  `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/horde_shot.gd` -> shots/horde.png (320 foes).
+  Later maps lose with the stub castle and turrets; that's expected until Castle and Towers land.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,

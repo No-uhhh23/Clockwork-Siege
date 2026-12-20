@@ -10,22 +10,23 @@ func _init() -> void:
 		if kv.size() == 2 and kv[0] == "n": n = int(kv[1])
 		if kv.size() == 2 and kv[0] == "out": out = kv[1]
 	var w := Node3D.new(); root.add_child(w)
-	var env := WorldEnvironment.new(); env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_SKY
-	env.environment.sky = Sky.new(); env.environment.sky.sky_material = ProceduralSkyMaterial.new()
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.environment.ambient_light_energy = 0.8
-	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.environment.glow_enabled = true
-	env.environment.tonemap_exposure = 0.9
-	w.add_child(env)
-	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, -150, 0); sun.light_energy = 1.3; sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0; w.add_child(sun)
-	var ground := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(500, 500); ground.mesh = pm
-	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.33, 0.45, 0.24); ground.material_override = gm; w.add_child(ground)
-	var keep := MeshInstance3D.new(); var cyl := CylinderMesh.new(); cyl.top_radius = 9.6; cyl.bottom_radius = 9.6; cyl.height = 4.0; keep.mesh = cyl; keep.position.y = 2.0
-	var km := StandardMaterial3D.new(); km.albedo_color = Color(0.55, 0.5, 0.45); keep.material_override = km; w.add_child(keep)
 	var B: Node = root.get_node("Battle"); var E: Node = root.get_node("Enemies")
 	B.manual = true
 	B.start(0)
+	if root.get_node_or_null("World") == null or not root.get_node("World").get("built_ok"):
+		var env := WorldEnvironment.new(); env.environment = Environment.new()
+		env.environment.background_mode = Environment.BG_SKY
+		env.environment.sky = Sky.new(); env.environment.sky.sky_material = ProceduralSkyMaterial.new()
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.environment.ambient_light_energy = 0.8
+		env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.environment.glow_enabled = true
+		env.environment.tonemap_exposure = 0.9
+		w.add_child(env)
+		var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-38, -150, 0); sun.light_energy = 1.3; sun.shadow_enabled = true
+		sun.directional_shadow_max_distance = 120.0; w.add_child(sun)
+		var ground := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(500, 500); ground.mesh = pm
+		var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.33, 0.45, 0.24); ground.material_override = gm; w.add_child(ground)
+		var keep := MeshInstance3D.new(); var cyl := CylinderMesh.new(); cyl.top_radius = 9.6; cyl.bottom_radius = 9.6; cyl.height = 4.0; keep.mesh = cyl; keep.position.y = 2.0
+		var km := StandardMaterial3D.new(); km.albedo_color = Color(0.55, 0.5, 0.45); keep.material_override = km; w.add_child(keep)
 	E.attach(w)
 	var kinds := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi", "kirin", "kenryu"]
 	for i in n:
