@@ -540,7 +540,13 @@ goes to the title. No placeholder scene is left.
   the nearest 28 foes run in through the gap, then `Battle.defeat({final, why})` and the defeat screen at once. Out of hearts:
   2.4 s slow-mo + bars. Music.defeat() now ignores a second call. O / I call UI.openCastle / openWeapons when those exist.
   Tests: `tests/dev_test.gd` (DEV PASS), game_test now covers the breach. Shots: `tests/game_shots.gd -- --out=shots/game`.
-- **Next chunks**: StoryCine (the opening story), WeaponFind, Threat markers, Game.sysErr/recover guards, Interp, an icon for the
+- **Chunk 3 (Dec 20)**: `KsStory` (`scripts/game/story.gd`, `Game.story`, V6.2 StoryCine batch 35/51): the opening story, once, on
+  realm 1's first battle (SAVE.story.intro), from data/story_shots.json: seven shots with V6.2's camera moves, words in and out,
+  dips through black, red tint, the lord's castle burning on the horizon (V6.2's dark box-and-roof silhouette, flickering fire
+  lights; the top storey caves in), realm 1's foes on the ridge, clock ticks / tolls / horn / drums / blade / slam. Time is held
+  (Game skips its sim); no skip (V6.2). The First Steps lessons start on their own afterwards. Cinematics need `Game.camera`:
+  with no main scene (headless tests) the breach is skipped and the story never starts.
+- **Next chunks**: WeaponFind (needs Arms ownership: grant/has/set_main on Captain.arms), Threat markers, Game.sysErr/recover guards, Interp, an icon for the
   Windows exe (needs rcedit or a Windows export), a Windows build per finished wave.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)

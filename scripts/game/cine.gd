@@ -88,6 +88,7 @@ func start(mode_: String, why_: Variant) -> void:
 	var K := Nb.node("Cam")
 	if K: K.mode = "cine"
 	var cam: Camera3D = G.camera
+	if cam == null: return
 	c0 = cam.global_position
 	l0 = cam.global_position - cam.global_transform.basis.z * 20.0
 	G.slow_mo(1.8, 0.35)
@@ -131,6 +132,7 @@ func update(real_dt: float, dt: float) -> void:
 		p1 = p1.lerp(p2, e2)
 		var look := Vector3(B.x - ox * 3, B.y + 1.4, B.z - oz * 3)
 		var cam: Camera3D = get_parent().camera
+		if cam == null: return
 		cam.global_position = c0.lerp(p1, e1)
 		var lk := l0.lerp(look, e1)
 		if cam.global_position.distance_to(lk) > 0.01: cam.look_at(lk)
