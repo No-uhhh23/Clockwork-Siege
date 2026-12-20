@@ -107,6 +107,7 @@ var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
+var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
 var tpa: CapTPA   # the ranged weapon worked in third person (cap_tpa.gd)
 var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
 var _mdx := 0.0
@@ -118,6 +119,7 @@ func _ready() -> void:
 	art = CapArt.new(self)
 	throws = CapThrow.new(self)
 	tpa = CapTPA.new(self)
+	gunfx = CapGunFx.new(self)
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
 	_actions()
 
@@ -244,6 +246,7 @@ func despawn() -> void:
 		art.catch_axes(true); art.waves.clear(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
+	if gunfx: gunfx.clear()
 	rig = null; trail = null
 
 ## Change his look (1..10) or weapon; keeps where he stands
@@ -405,6 +408,7 @@ func step(dt: float, real_dt: float) -> void:
 	update_act(dt)
 	art.update(real_dt, dt)
 	throws.update(dt)
+	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t)
 	if ctl: update_camera(real_dt)
@@ -892,6 +896,12 @@ func on_cut(e) -> void:
 	kills += 1
 	Bus.emit("captainKill", e)
 
+func _damage_kind(e, dmg: float, kind: String) -> void:
+	var E := _n("Enemies")
+	if E and E.has_method("damage"): E.damage(e, dmg, kind, src, {})
+	else: Bus.emit("captainStrike", e, dmg, {})
+	if not ev(e, "alive", true): on_cut(e)
+
 func _damage(e, dmg: float, opts) -> void:
 	var E := _n("Enemies")
 	if E and E.has_method("damage"): E.damage(e, dmg, "melee", src, opts if opts else {})
@@ -1187,4 +1197,6 @@ func update_camera(real_dt: float) -> void:
 	rig.g.visible = not hide
 	arms.view_model(self, hide, real_dt)
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
-	camera.fov = damp(camera.fov, 71.0 + 6.0 * sprk * (1.0 - arms.aimK) - arms.aimK * 16.0, 6, real_dt)
+	var f0 := 71.0 + 6.0 * sprk * (1.0 - arms.aimK)
+	var zst = arms.stage() if not arms.is_melee() else {}
+	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0, 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further

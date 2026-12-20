@@ -321,6 +321,44 @@ func _init() -> void:
 	_check(gun_on and links > 10 and nmini > 20 and xs.size() >= 2 and xr.size() >= 2 and C.rig.gun_l == null,
 		"twin guns: left gun %s, %d belt links, %d minigun rounds from %d sides, rockets from %d sides" % [gun_on, links, nmini, xs.size(), xr.size()])
 
+	# 14. the guns' extras: the sniper's scope and zoom, the minigun's brass, the hornets' nest hunting the foes
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	C.arms.set_main(C, "spear", 3)
+	C.inp.aim = true
+	for i in 60: _tick()
+	var scoped: bool = C.gunfx.scope_layer != null and C.gunfx.scope_layer.visible
+	var fov: float = C.camera.fov if C.camera else 0.0
+	C.inp.aim = false
+	for i in 30: _tick()
+	var unscoped: bool = not C.gunfx.scope_layer.visible
+	C.arms.set_main(C, "bow", 2)
+	var perf: Node = root.get_node_or_null("Perf")
+	var tier0 = perf.tier if perf else null
+	if perf: perf.tier = "high"
+	C.inp.atk = true
+	for i in 90: _tick()
+	if perf: perf.tier = tier0
+	C.inp.atk = false
+	var cases: int = C.gunfx.brass.multimesh.visible_instance_count if C.gunfx.brass else 0
+	C.arms.set_main(C, "sling", 4)
+	_revive()
+	var hp_sum := 0.0
+	for e in S.enemies.list: hp_sum += e.hits
+	C.inp.atk = true
+	var flying := 0
+	for i in 40:
+		_tick()
+		flying = maxi(flying, C.gunfx.hornets.size())
+	C.inp.atk = false
+	for i in 200: _tick()
+	var hp_after := 0.0
+	for e in S.enemies.list: hp_after += e.hits
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(scoped and fov < 30.0 and unscoped and cases > 3 and flying >= 4 and C.gunfx.hornets.is_empty() and hp_after > hp_sum,
+		"gun extras: scope %s (fov %.0f), %d cases in the air, %d hornets out, %d hits" % [scoped, fov, cases, flying, hp_after - hp_sum])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 
