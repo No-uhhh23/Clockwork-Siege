@@ -1,0 +1,86 @@
+[
+ [
+  "battle",
+  {
+   "__fn": "dt => Battle.update(dt)"
+  }
+ ],
+ [
+  "enemies",
+  {
+   "__fn": "dt => Enemies.update(dt)"
+  }
+ ],
+ [
+  "towers",
+  {
+   "__fn": "dt => Towers.update(dt)"
+  }
+ ],
+ [
+  "units",
+  {
+   "__fn": "dt => { Units.separate(); Units.unstick(dt); }"
+  }
+ ],
+ [
+  "crowd",
+  {
+   "__fn": "dt => Crowd.update(dt)"
+  }
+ ],
+ [
+  "combat",
+  {
+   "__fn": "dt => Combat.update(dt)"
+  }
+ ],
+ [
+  "giants",
+  {
+   "__fn": "dt => Bosses.gTick(dt)"
+  }
+ ],
+ [
+  "castle",
+  {
+   "__fn": "dt => Castle.update(dt)"
+  }
+ ],
+ [
+  "loot",
+  {
+   "__fn": "dt => Loot.update(dt)"
+  }
+ ],
+ [
+  "villagers",
+  {
+   "__fn": "dt => Villagers.update(dt)"
+  }
+ ],
+ [
+  "timers",
+  {
+   "__fn": "dt => updateGameTimers(dt)"
+  }
+ ],
+ [
+  "meta",
+  {
+   "__fn": "dt => Meta.update(dt)"
+  }
+ ],
+ [
+  "pouch",
+  {
+   "__fn": "dt => Arms.pouchStep(dt)"
+  }
+ ],
+ [
+  "bot",
+  {
+   "__fn": "dt => { if (Bot.on) Bot.update(dt); }"
+  }
+ ]
+]

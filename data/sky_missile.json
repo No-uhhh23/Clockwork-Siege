@@ -1,0 +1,16 @@
+{
+ "every": 9,
+ "rateK": 0.055,
+ "pct": 0.12,
+ "pctLv": 0.012,
+ "pctMax": 0.6,
+ "warlordK": 0.3,
+ "bossK": 0.08,
+ "splash": 4,
+ "splashK": 0.4,
+ "apex": 34,
+ "speed": 72,
+ "mast": 2.2,
+ "rackS": 1.45,
+ "body": 0.8
+}

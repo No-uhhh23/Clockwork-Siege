@@ -1,0 +1,34 @@
+{
+ "walls": [
+  "walls",
+  "masons",
+  "fangs",
+  "gatearm",
+  "masonry",
+  "outer",
+  "spikes"
+ ],
+ "guns": [
+  "loops",
+  "cannons",
+  "volley",
+  "keep",
+  "reload",
+  "missiles"
+ ],
+ "towers": [
+  "arsenal",
+  "lookout",
+  "quarter",
+  "drills",
+  "veteran",
+  "posts"
+ ],
+ "treasury": [
+  "forge",
+  "racks",
+  "chest",
+  "purse",
+  "offering"
+ ]
+}

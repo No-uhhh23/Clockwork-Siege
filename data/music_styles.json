@@ -1,0 +1,292 @@
+{
+ "title": {
+  "vol": 1.15,
+  "root": 50,
+  "scale": [
+   0,
+   2,
+   3,
+   7,
+   8
+  ],
+  "bpm": 68,
+  "bar": 8,
+  "drums": null,
+  "flute": 0.6,
+  "didge": 38,
+  "prog": [
+   0,
+   -2,
+   -4,
+   -5
+  ],
+  "epic": true
+ },
+ "spring": {
+  "vol": 1.2,
+  "root": 50,
+  "scale": [
+   0,
+   2,
+   3,
+   7,
+   8
+  ],
+  "bpm": 84,
+  "bar": 8,
+  "drums": "battle",
+  "flute": 0.5,
+  "didge": 38,
+  "prog": [
+   0,
+   -4,
+   -2,
+   -5
+  ],
+  "war": true,
+  "epic": true
+ },
+ "autumn": {
+  "vol": 1.15,
+  "root": 45,
+  "scale": [
+   0,
+   1,
+   5,
+   7,
+   8
+  ],
+  "bpm": 88,
+  "bar": 8,
+  "drums": "battle",
+  "flute": 0.5,
+  "didge": 45,
+  "prog": [
+   0,
+   -7,
+   -4,
+   -5
+  ],
+  "war": true,
+  "epic": true
+ },
+ "winter": {
+  "vol": 1.15,
+  "root": 52,
+  "scale": [
+   0,
+   2,
+   3,
+   7,
+   9
+  ],
+  "bpm": 74,
+  "bar": 8,
+  "drums": "battle",
+  "flute": 0.65,
+  "didge": 40,
+  "prog": [
+   0,
+   -4,
+   0,
+   -5
+  ],
+  "war": true,
+  "epic": true
+ },
+ "ash": {
+  "vol": 1,
+  "root": 48,
+  "scale": [
+   0,
+   1,
+   5,
+   7,
+   8
+  ],
+  "bpm": 96,
+  "bar": 8,
+  "drums": "war",
+  "flute": 0.35,
+  "didge": 36,
+  "prog": [
+   0,
+   1,
+   -4,
+   -5
+  ],
+  "war": true,
+  "epic": true
+ },
+ "jungle": {
+  "vol": 1.15,
+  "root": 47,
+  "scale": [
+   0,
+   2,
+   5,
+   7,
+   9
+  ],
+  "bpm": 92,
+  "bar": 8,
+  "drums": "battle",
+  "flute": 0.75,
+  "didge": 35,
+  "prog": [
+   0,
+   -2,
+   -5,
+   -3
+  ],
+  "war": true,
+  "epic": true
+ },
+ "ruins": {
+  "vol": 1.1,
+  "root": 44,
+  "scale": [
+   0,
+   1,
+   5,
+   7,
+   8
+  ],
+  "bpm": 76,
+  "bar": 8,
+  "drums": "march",
+  "flute": 0.5,
+  "didge": 41,
+  "prog": [
+   0,
+   -4,
+   -1,
+   -5
+  ],
+  "war": true,
+  "epic": true
+ },
+ "volcano": {
+  "vol": 0.95,
+  "root": 41,
+  "scale": [
+   0,
+   1,
+   5,
+   6,
+   10
+  ],
+  "bpm": 104,
+  "bar": 8,
+  "drums": "war",
+  "flute": 0.25,
+  "didge": 33,
+  "prog": [
+   0,
+   1,
+   -5,
+   -6
+  ],
+  "horn": true,
+  "war": true,
+  "epic": true
+ },
+ "boss1": {
+  "vol": 0.9,
+  "root": 45,
+  "scale": [
+   0,
+   1,
+   5,
+   7,
+   8
+  ],
+  "bpm": 92,
+  "bar": 8,
+  "drums": "march",
+  "flute": 0,
+  "didge": 33,
+  "prog": [
+   0,
+   0,
+   -4,
+   -5
+  ],
+  "horn": true,
+  "epic": true,
+  "war": true
+ },
+ "boss2": {
+  "vol": 1.1,
+  "root": 50,
+  "scale": [
+   0,
+   2,
+   3,
+   7,
+   8
+  ],
+  "bpm": 112,
+  "bar": 7,
+  "drums": "clock",
+  "flute": 0.2,
+  "didge": 38,
+  "prog": [
+   0,
+   -4,
+   -7,
+   -5
+  ],
+  "epic": true,
+  "war": true
+ },
+ "boss3": {
+  "vol": 0.8,
+  "root": 40,
+  "scale": [
+   0,
+   1,
+   6,
+   7,
+   10
+  ],
+  "bpm": 120,
+  "bar": 8,
+  "drums": "iron",
+  "flute": 0,
+  "didge": 40,
+  "prog": [
+   0,
+   1,
+   0,
+   -2
+  ],
+  "epic": true,
+  "war": true
+ },
+ "boss4": {
+  "vol": 0.78,
+  "root": 45,
+  "scale": [
+   0,
+   1,
+   5,
+   7,
+   8
+  ],
+  "bpm": 136,
+  "bar": 8,
+  "drums": "frenzy",
+  "flute": 0.3,
+  "didge": 33,
+  "prog": [
+   0,
+   -4,
+   -7,
+   -5
+  ],
+  "choir": true,
+  "epic": true,
+  "war": true
+ }
+}

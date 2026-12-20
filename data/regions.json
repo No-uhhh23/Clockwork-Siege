@@ -1,0 +1,487 @@
+{
+ "spring": {
+  "name": "Sakura Plains",
+  "jp": "桜野",
+  "season": "Haru · Spring",
+  "sky": {
+   "zenith": "#2a6fd0",
+   "horizon": "#bcdcf2",
+   "ground": "#5d7a52",
+   "sun": "#fff4dc",
+   "sunDir": [
+    0.45,
+    0.62,
+    0.35
+   ]
+  },
+  "fog": {
+   "color": "#a9cbe6",
+   "near": 240,
+   "far": 1900
+  },
+  "light": {
+   "sun": "#fff3dc",
+   "sunI": 1.8,
+   "hemiSky": "#a8ccff",
+   "hemiGround": "#4a5a34",
+   "hemiI": 0.74,
+   "env": 0.75
+  },
+  "ground": {
+   "grass": [
+    "#4c8636",
+    "#5a943e",
+    "#3f7432",
+    "#6f9c44"
+   ],
+   "dirt": "#8e7250",
+   "path": "#a8865c",
+   "pathEdge": "#6e5a42",
+   "rock": "#8c8a86",
+   "high": "#86a650",
+   "far": "#46704a"
+  },
+  "grade": {
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "lift": [
+    0.002,
+    0.004,
+    0.014
+   ],
+   "sat": 1.06,
+   "contrast": 1.12,
+   "exposure": 0.82,
+   "bloom": 0.5
+  },
+  "props": {
+   "pine": 10,
+   "sakura": 14,
+   "bamboo": 4,
+   "rock": 8,
+   "lantern": 3,
+   "house": 3,
+   "grass": 40,
+   "shrub": 10
+  },
+  "particle": "petals",
+  "ambience": "spring",
+  "water": "#4a88a2",
+  "base": "spring"
+ },
+ "autumn": {
+  "name": "Maple Mountains",
+  "jp": "紅葉山",
+  "season": "Aki · Autumn",
+  "sky": {
+   "zenith": "#3e5d8a",
+   "horizon": "#f0b780",
+   "ground": "#5e4a33",
+   "sun": "#ffcf8f",
+   "sunDir": [
+    -0.6,
+    0.38,
+    0.3
+   ]
+  },
+  "fog": {
+   "color": "#d8aa80",
+   "near": 220,
+   "far": 1600
+  },
+  "light": {
+   "sun": "#ffd6a4",
+   "sunI": 2.15,
+   "hemiSky": "#c8d0e8",
+   "hemiGround": "#4e3420",
+   "hemiI": 0.75,
+   "env": 0.8
+  },
+  "ground": {
+   "grass": [
+    "#6f8a34",
+    "#8a9038",
+    "#5c7a30",
+    "#a88a3a"
+   ],
+   "dirt": "#9a6640",
+   "path": "#a87c50",
+   "pathEdge": "#6a4f36",
+   "rock": "#8a8074",
+   "high": "#c09a42",
+   "far": "#5a6e3a"
+  },
+  "grade": {
+   "tint": [
+    1.02,
+    0.99,
+    0.97
+   ],
+   "lift": [
+    0.004,
+    0.003,
+    0.012
+   ],
+   "sat": 1.08,
+   "contrast": 1.1,
+   "exposure": 0.88,
+   "bloom": 0.55
+  },
+  "props": {
+   "maple": 16,
+   "pine": 8,
+   "rock": 9,
+   "lantern": 3,
+   "house": 2,
+   "grass": 36,
+   "shrub": 8,
+   "ginkgo": 6
+  },
+  "particle": "leaves",
+  "ambience": "autumn",
+  "water": "#3d5f6a",
+  "base": "autumn"
+ },
+ "winter": {
+  "name": "Frost Citadel",
+  "jp": "霜城",
+  "season": "Fuyu · Winter",
+  "sky": {
+   "zenith": "#2f66b8",
+   "horizon": "#a9c8e8",
+   "ground": "#9aa3ad",
+   "sun": "#e8f0ff",
+   "sunDir": [
+    0.3,
+    0.42,
+    -0.5
+   ]
+  },
+  "fog": {
+   "color": "#b4d0ec",
+   "near": 1600,
+   "far": 6500
+  },
+  "light": {
+   "sun": "#fff6ea",
+   "sunI": 2.2,
+   "hemiSky": "#9cc0ff",
+   "hemiGround": "#5a6472",
+   "hemiI": 0.62,
+   "env": 0.7
+  },
+  "ground": {
+   "grass": [
+    "#b4c4d6",
+    "#a2b5ca",
+    "#c2d0de",
+    "#96abc2"
+   ],
+   "dirt": "#6f665e",
+   "path": "#7a6f66",
+   "pathEdge": "#4f4844",
+   "rock": "#5c636b",
+   "high": "#cad6e3",
+   "far": "#93a8bf"
+  },
+  "grade": {
+   "tint": [
+    0.98,
+    0.99,
+    1.02
+   ],
+   "lift": [
+    0,
+    0,
+    0.004
+   ],
+   "sat": 1.12,
+   "contrast": 1.2,
+   "exposure": 0.7,
+   "bloom": 0.32
+  },
+  "props": {
+   "snowpine": 22,
+   "rock": 9,
+   "lantern": 4,
+   "house": 2,
+   "deadtree": 5
+  },
+  "particle": "snow",
+  "ambience": "winter",
+  "water": "#8fb4c8",
+  "ice": true,
+  "base": "winter"
+ },
+ "ash": {
+  "name": "Ashen Capital",
+  "jp": "灰都",
+  "season": "Kaen · Hellfire Night",
+  "sky": {
+   "zenith": "#0b0a14",
+   "horizon": "#6a2414",
+   "ground": "#1a0d0a",
+   "sun": "#ff8a4a",
+   "sunDir": [
+    -0.35,
+    0.6,
+    -0.45
+   ]
+  },
+  "fog": {
+   "color": "#3a1a12",
+   "near": 180,
+   "far": 1100
+  },
+  "light": {
+   "sun": "#c4ccec",
+   "sunI": 0.95,
+   "hemiSky": "#3e383c",
+   "hemiGround": "#ff6a30",
+   "hemiI": 0.95,
+   "env": 0.7
+  },
+  "ground": {
+   "grass": [
+    "#3e3834",
+    "#36302c",
+    "#46403a",
+    "#302a26"
+   ],
+   "dirt": "#4a3a2e",
+   "path": "#8a6c52",
+   "pathEdge": "#33241a",
+   "rock": "#3e3a3a",
+   "high": "#2e2622",
+   "far": "#201814"
+  },
+  "grade": {
+   "tint": [
+    1.04,
+    0.97,
+    0.95
+   ],
+   "lift": [
+    0.012,
+    0.004,
+    0.014
+   ],
+   "sat": 1.08,
+   "contrast": 1.12,
+   "exposure": 1.1,
+   "bloom": 0.8
+  },
+  "props": {
+   "burnt": 14,
+   "rock": 12,
+   "lantern": 5,
+   "ruin": 6,
+   "ember": 10
+  },
+  "particle": "embers",
+  "ambience": "ash",
+  "water": "#ff5a1a",
+  "lava": true,
+  "base": "ash"
+ },
+ "jungle": {
+  "name": "Rainforest",
+  "jp": "密林",
+  "season": "Tsuyu · Monsoon",
+  "sky": {
+   "zenith": "#3a7aa8",
+   "horizon": "#c8dcc0",
+   "ground": "#3a5a2a",
+   "sun": "#fff0c8",
+   "sunDir": [
+    0.5,
+    0.7,
+    0.2
+   ]
+  },
+  "fog": {
+   "color": "#8fae96",
+   "near": 120,
+   "far": 1000
+  },
+  "light": {
+   "sun": "#ffeccc",
+   "sunI": 1.55,
+   "hemiSky": "#a8ccb4",
+   "hemiGround": "#1e3014",
+   "hemiI": 0.55,
+   "env": 0.65
+  },
+  "ground": {
+   "grass": [
+    "#2c6420",
+    "#255a1c",
+    "#357228",
+    "#28601e"
+   ],
+   "dirt": "#3e2e1e",
+   "path": "#5e4830",
+   "pathEdge": "#2e2418",
+   "rock": "#4a504a",
+   "high": "#24461c",
+   "far": "#142a12"
+  },
+  "grade": {
+   "tint": [
+    0.97,
+    1,
+    0.96
+   ],
+   "lift": [
+    0.004,
+    0.008,
+    0.006
+   ],
+   "sat": 0.98,
+   "contrast": 1.14,
+   "exposure": 0.76,
+   "bloom": 0.45
+  },
+  "props": {},
+  "particle": "drips",
+  "ambience": "spring",
+  "music": "jungle",
+  "water": "#3f6f5a",
+  "base": "jungle"
+ },
+ "ruins": {
+  "name": "Abandoned City",
+  "jp": "廃都",
+  "season": "Haikyo · Desolation",
+  "sky": {
+   "zenith": "#4a5a6e",
+   "horizon": "#b8b4a8",
+   "ground": "#5a5446",
+   "sun": "#f0e4cc",
+   "sunDir": [
+    -0.4,
+    0.5,
+    0.45
+   ]
+  },
+  "fog": {
+   "color": "#a8a69c",
+   "near": 260,
+   "far": 1800
+  },
+  "light": {
+   "sun": "#f2e6d0",
+   "sunI": 1.6,
+   "hemiSky": "#b0b8c4",
+   "hemiGround": "#4a4436",
+   "hemiI": 0.78,
+   "env": 0.7
+  },
+  "ground": {
+   "grass": [
+    "#6a7a44",
+    "#5a6a3c",
+    "#7a8048",
+    "#4e5e36"
+   ],
+   "dirt": "#7a6a52",
+   "path": "#9a8a70",
+   "pathEdge": "#5e5242",
+   "rock": "#7e7a72",
+   "high": "#8a8a5a",
+   "far": "#4e5a3c"
+  },
+  "grade": {
+   "tint": [
+    1,
+    0.99,
+    0.97
+   ],
+   "lift": [
+    0.006,
+    0.006,
+    0.008
+   ],
+   "sat": 0.86,
+   "contrast": 1.14,
+   "exposure": 0.84,
+   "bloom": 0.4
+  },
+  "props": {},
+  "particle": "dust",
+  "ambience": "autumn",
+  "music": "ruins",
+  "water": "#4a5e66",
+  "base": "ruins"
+ },
+ "volcano": {
+  "name": "Fire Mountain",
+  "jp": "火山",
+  "season": "Funka · Eruption",
+  "sky": {
+   "zenith": "#16141a",
+   "horizon": "#6e3420",
+   "ground": "#1a1614",
+   "sun": "#ffc490",
+   "sunDir": [
+    0.4,
+    0.5,
+    -0.5
+   ]
+  },
+  "fog": {
+   "color": "#3a2a26",
+   "near": 260,
+   "far": 1700
+  },
+  "light": {
+   "sun": "#ffd8b8",
+   "sunI": 1.7,
+   "hemiSky": "#5a5258",
+   "hemiGround": "#8a3a1a",
+   "hemiI": 0.6,
+   "env": 0.7
+  },
+  "ground": {
+   "grass": [
+    "#3a3634",
+    "#302c2c",
+    "#44403c",
+    "#2a2626"
+   ],
+   "dirt": "#3a2e28",
+   "path": "#6e5a4a",
+   "pathEdge": "#26201c",
+   "rock": "#2a2828",
+   "high": "#3e3836",
+   "far": "#1c1818"
+  },
+  "grade": {
+   "tint": [
+    1.03,
+    0.99,
+    0.97
+   ],
+   "lift": [
+    0.008,
+    0.004,
+    0.006
+   ],
+   "sat": 0.98,
+   "contrast": 1.16,
+   "exposure": 0.95,
+   "bloom": 0.7
+  },
+  "props": {},
+  "particle": "embers",
+  "ambience": "ash",
+  "music": "volcano",
+  "water": "#ff6a1a",
+  "lava": true,
+  "base": "ash",
+  "volcano": true
+ }
+}

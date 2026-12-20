@@ -1,0 +1,119 @@
+[
+ {
+  "id": "drum",
+  "ico": "m_wave",
+  "title": "Sound the war drum",
+  "why": "The rams are already on the road. Meet them in the field.",
+  "keys": {
+   "__fn": "() => `${gK('Enter')} or click the drum at the top`"
+  },
+  "ui": {
+   "__fn": "() => { const el = document.querySelector('.hud-ready'); return el && !el.classList.contains('hidden') ? el : null; }"
+  },
+  "done": {
+   "__fn": "() => Battle.wave >= 1"
+  }
+ },
+ {
+  "id": "sword",
+  "ico": "odachi",
+  "title": "Break rams with your staff",
+  "why": "Every ram you break pays the villagers to build.",
+  "keys": {
+   "__fn": "() => `${gK('W')}${gK('A')}${gK('S')}${gK('D')} move · ${gK('LMB')} swing · ${gK('Shift')} sprint · ${gK('V')} dodge`"
+  },
+  "prog": {
+   "__fn": "() => { const n = UNLOCK_KILLS[0]; return [Math.min(n, Battle.stats.earn || 0), n]; }"
+  },
+  "target": {
+   "__fn": "() => { const e = gNearFoe(); return e && { x: e.x, y: e.y + (e.def.center || 0.6) * (e.scale || 1) * 2 + 1.2, z: e.z, foe: true }; }"
+  },
+  "done": {
+   "__fn": "() => Battle.rights > 0 || gTowers().length > 0"
+  }
+ },
+ {
+  "id": "throw",
+  "ico": "a_shuriken",
+  "title": "Throw your shuriken",
+  "why": "You get a handful each wave. Spend them when a crowd gets close: they come back at the next wave.",
+  "keys": {
+   "__fn": "() => `${gK('R')} throw · the stars find the foes near you`"
+  },
+  "prog": {
+   "__fn": "L => [Math.min(2, L.flags.thrown || 0), 2]"
+  },
+  "target": {
+   "__fn": "() => { const e = gNearFoe(); return e && { x: e.x, y: e.y + (e.def.center || 0.6) * (e.scale || 1) * 2 + 1.2, z: e.z, foe: true }; }"
+  },
+  "done": {
+   "__fn": "L => (L.flags.thrown || 0) >= 2 || Battle.wave >= 4"
+  }
+ },
+ {
+  "id": "build",
+  "ico": "yagura",
+  "title": "Build your first tower",
+  "why": "A tower keeps fighting while you are busy somewhere else.",
+  "keys": {
+   "__fn": "() => Guide.mode() === 'map' ? 'Click a glowing <b>+</b> plot' : `Walk to a glowing <b>+</b> plot and press ${gK('F')}`"
+  },
+  "sub": {
+   "__fn": "() => `<span class=\"gp\">${uiIco('heisha', '#ff9a6a')}Soldiers</span><span class=\"gp\">${uiIco('onmyo', '#c9a2ff')}Magic</span><span class=\"gp\">${uiIco('yagura', '#9fd8ff')}Guns</span>`"
+  },
+  "target": {
+   "__fn": "() => { const h = gHere(); return gPP(gNear(World.plots.filter(pl => pl.open && !pl.tower), h.x, h.z)); }"
+  },
+  "done": {
+   "__fn": "() => gTowers().length > 0"
+  }
+ },
+ {
+  "id": "climb",
+  "ico": "yagura",
+  "title": "Climb into your tower",
+  "why": "With you inside, it hits much harder and levels twice as fast.",
+  "keys": {
+   "__fn": "() => { const t = gNear(gTowers(), Captain.x, Captain.z); return t && t.branch === 'A' ? `Walk up to your barracks and press ${gK('F')} to lead its squad` : `Walk up to it and press ${gK('F')}`; }"
+  },
+  "target": {
+   "__fn": "() => gTP(gNear(gTowers(), Captain.x, Captain.z))"
+  },
+  "done": {
+   "__fn": "L => L.flags.possess"
+  }
+ },
+ {
+  "id": "fire",
+  "ico": "m_eye",
+  "title": "Aim and fire it yourself",
+  "why": "No aim help: your shot goes exactly where you aim.",
+  "keys": {
+   "__fn": "() => Captain.cmd ? `${gK('LMB')} strike · ${gK('RMB')} rally the squad · ${gK('Q')} step out` : `${gK('Mouse')} look · ${gK('LMB')} fire · ${gK('RMB')} aim · ${gK('Q')} jump down`"
+  },
+  "prog": {
+   "__fn": "L => [Math.min(3, Math.floor(L.fireT)), 3]"
+  },
+  "done": {
+   "__fn": "L => L.fireT >= 3"
+  }
+ },
+ {
+  "id": "gold",
+  "ico": "rs_coin",
+  "title": "Upgrade a tower",
+  "why": "Gold from broken rams makes every tower stronger.",
+  "keys": {
+   "__fn": "() => { const m = Guide.mode(); return m === 'map' ? `Click a tower, then press ${gK('G')}` : m === 'tower' ? `Press ${gK('G')} to upgrade this tower` : `Stand at a tower and press ${gK('G')}`; }"
+  },
+  "sub": {
+   "__fn": "() => { const t = gTowers()[0]; return t && Loot.gold < t.enhanceCost() ? `Break more rams: <b>${niceNum(t.enhanceCost())}</b> gold needed` : ''; }"
+  },
+  "target": {
+   "__fn": "() => { if (Possess.active) return null; const h = gHere(); return gTP(gNear(gTowers(), h.x, h.z)); }"
+  },
+  "done": {
+   "__fn": "L => L.flags.enhance || Battle.wave >= 5"
+  }
+ }
+]

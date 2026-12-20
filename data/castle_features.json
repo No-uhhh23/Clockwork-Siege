@@ -1,0 +1,353 @@
+[
+ {
+  "at": 2,
+  "t0": 1,
+  "t1": 2,
+  "fn": {
+   "__fn": "(B, o) => { for (const sx of [-1, 1]) CB.lantern(B, sx * 1.6, 6.6 * o.rk, true); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 3,
+  "t0": 1,
+  "t1": 1,
+  "fn": {
+   "__fn": "(B, o) => { CB.banner(B, 2.6, -5.6, 7.6, '#e3bb55'); CB.banner(B, -2.8, -5.4, 7.6); B.mat('woodDark'); for (const x of [-1.2, 0.4]) B.push().t(x + 3.5, 0.9, 5.6).cyl(0.07, 0.08, 1.8, 4).pop(); B.mat(['#c8a85a', 0.95, 0, 0]).push().t(4.3, 1.3, 5.6).box(2.2, 0.6, 0.35).pop(); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 4,
+  "t0": 1,
+  "t1": 1,
+  "fn": {
+   "__fn": "(B, o) => CB.kura(B, 5.4, -3.4, -0.4, 0.7)"
+  },
+  "pre": false
+ },
+ {
+  "at": 6,
+  "t0": 2,
+  "t1": 2,
+  "fn": {
+   "__fn": "(B, o) => { const z = 8.4 * o.rk; CB.yagura(B, 0, z, 3.2, 0.95); B.mat(['#2a1a10', 0.7, 0, 0]).push().t(0, 1.3, z + 0.3).box(2.0, 2.6, 0.2).pop(); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 7,
+  "t0": 2,
+  "t1": 2,
+  "fn": {
+   "__fn": "(B, o) => CB.yagura(B, -6.0 * o.rk, -6.0 * o.rk, 3.6, 1)"
+  },
+  "pre": false
+ },
+ {
+  "at": 8,
+  "t0": 2,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (const [a, r] of [[250, 6.9], [128, 6.6]]) { const [x, z] = at(a, r * o.rk); CB.tree(B, x, z, o.tier >= 3 ? 0.9 : 1, false); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 9,
+  "t0": 2,
+  "t1": 2,
+  "fn": {
+   "__fn": "(B, o) => { CB.yagura(B, 6.0 * o.rk, 6.0 * o.rk, 3.6, 1); for (let i = 0; i < 8; i++) { const [x, z] = at(i * 45 + 22, 7.6 * o.rk); CB.banner(B, x, z, 6.5, i % 2 ? '#e3bb55' : '#b8291f'); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 10,
+  "t0": 2,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (let i = 0; i < 6; i++) { const [x, z] = at(i * 60 + 75, 7.4 * o.rk); CB.lantern(B, x, z, true); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 12,
+  "t0": 3,
+  "t1": 3,
+  "fn": {
+   "__fn": "(B, o) => { const [x, z] = at(147.4, 8.54 * o.rk); CB.turret(B, x, z, 1.6, -147.4 * D, 0.75, o.wall, o.roof); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 13,
+  "t0": 3,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => gate(B, o, 90)"
+  },
+  "pre": false
+ },
+ {
+  "at": 14,
+  "t0": 3,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (const [a, r] of [[18, 6.6], [214, 6.3], [57, 6.0]]) { const [x, z] = at(a, r * o.rk); CB.tree(B, x, z, 0.95, true); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 15,
+  "t0": 3,
+  "t1": 3,
+  "fn": {
+   "__fn": "(B, o) => { const [x, z] = at(212.6, 8.54 * o.rk); CB.turret(B, x, z, 1.6, -212.6 * D, 0.75, o.wall, o.roof); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 16,
+  "t0": 3,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { const [x, z] = at(335, 6.1 * o.rk); CB.shoro(B, x, z, -335 * D, 0.85); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 17,
+  "t0": 3,
+  "t1": 3,
+  "fn": {
+   "__fn": "(B, o) => { const [x, z] = at(32.6, 8.54 * o.rk); CB.turret(B, x, z, 1.6, -32.6 * D, 0.75, o.wall, o.roof); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 18,
+  "t0": 3,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => gate(B, o, 270)"
+  },
+  "pre": false
+ },
+ {
+  "at": 19,
+  "t0": 3,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { o.trim = FIN.gold; }"
+  },
+  "pre": true
+ },
+ {
+  "at": 21,
+  "t0": 4,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => wallTurrets(B, o, o.stage >= 29 ? 8 : o.stage >= 26 ? 6 : o.stage >= 23 ? 4 : 2)"
+  },
+  "pre": false
+ },
+ {
+  "at": 22,
+  "t0": 4,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { const [x, z] = at(188, 6.2 * o.rk); CB.pagoda(B, x, z, 0.95, o.roof); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 24,
+  "t0": 4,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) CB.lantern(B, sx * 1.5, (5.3 + i * 1.0) * o.rk, true); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 25,
+  "t0": 4,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { gate(B, o, 0); gate(B, o, 180); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 27,
+  "t0": 4,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { o.kot = o.stage >= 37 ? 4 : o.stage >= 34 ? 3 : o.stage >= 31 ? 2 : 1; }"
+  },
+  "pre": true
+ },
+ {
+  "at": 27,
+  "t0": 4,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => {\n    for (let i = 0; i < o.kot; i++) {\n      const a = 45 + i * 90, [x, z] = at(a, 7.5 * o.rk);\n      const top = CB.kotenshu(B, x, z, o.wallH + 0.8, o.wall, o.roof, o.trim);\n      if (o.stage >= 50) { B.push().t(x, 0, z); CB.spire(B, top + 0.1, 0.45); B.pop(); }\n    }\n  }"
+  },
+  "pre": false
+ },
+ {
+  "at": 28,
+  "t0": 4,
+  "t1": 4,
+  "fn": {
+   "__fn": "(B, o) => { for (let i = 0; i < 12; i++) { const [x, z] = at(i * 30 + 15, 7.0 * o.rk); CB.banner(B, x, z, 9, i % 2 ? '#e3bb55' : '#b8291f'); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 33,
+  "t0": 5,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => CB.torii2(B, 0, 6.7 * o.rk, 0, 1.35)"
+  },
+  "pre": false
+ },
+ {
+  "at": 35,
+  "t0": 5,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (let i = 0; i < 12; i++) { const [x, z] = at(i * 30, 7.7 * o.rk); CB.lantern(B, x, z, true); B.mat('gold').push().t(x, 1.62, z).cone(0.2, 0.3, 6).pop(); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 36,
+  "t0": 5,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { const [x, z] = at(65, 6.4 * o.rk); CB.yagura(B, x, z, 3.6, 0.8); B.mat(['#8a2a1a', 0.7, 0, 0]).push().t(x, 3.6 * 0.8 + 0.9, z).rx(Math.PI / 2).cyl(0.7, 0.7, 0.9, 12).pop(); B.mat(['#efe4cc', 0.8, 0, 0]).push().t(x, 3.6 * 0.8 + 0.9, z + 0.47).rx(Math.PI / 2).cyl(0.62, 0.62, 0.04, 12).pop(); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 38,
+  "t0": 5,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => {\n    for (const a of o.gates) {\n      const [x, z] = at(a, 8.4 * o.rk), h = o.wallH + 0.5 + 3.2;\n      B.spin(x, h, z, Math.cos(a * D), 0, Math.sin(a * D), 0, 0.5);\n      B.mat('brass').push().t(x, h, z).ry(-a * D + Math.PI / 2).gear(1.0, 0.82, 12, 0.22, 0.25).pop();\n      B.nospin();\n    }\n  }"
+  },
+  "pre": false
+ },
+ {
+  "at": 39,
+  "t0": 5,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { B.mat('stone').push().t(0, 0.45, 0).tbox(11.6, 11.6, 11.0, 11.0, 0.9).pop(); B.mat('stoneDark').push().t(0, 0.92, 0).box(11.1, 0.06, 11.1).pop(); }"
+  },
+  "pre": false
+ },
+ {
+  "at": 41,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => {\n    for (let i = 0; i < 12; i++) {\n      const a = i * 30 + 7.5, [x, z] = at(a, 8.3 * o.rk), y = o.wallH + 0.75;\n      B.spin(x, y, z, Math.cos(a * D), 0, Math.sin(a * D), 0, (i % 2 ? 0.7 : -0.7));\n      B.mat(i % 2 ? 'brass' : 'gold').push().t(x, y, z).ry(-a * D + Math.PI / 2).gear(0.62, 0.5, 10, 0.16, 0.18).pop();\n      B.nospin();\n    }\n  }"
+  },
+  "pre": false
+ },
+ {
+  "at": 42,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (let i = 0; i < 4; i++) { const a = 45 + i * 90, [x, z] = at(a, 5.3); B.mat('copper').push().t(x, 3.0, z).cyl(0.22, 0.26, 6.0, 8).pop(); B.mat('brass').push().t(x, 6.1, z).cyl(0.34, 0.26, 0.4, 8).pop(); o.vents.push([x, 6.4, z]); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 43,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => {\n    for (const a of o.gates) {\n      const R = 8.4 * o.rk + 1.53, [x, z] = at(a, R), y = o.wallH + 0.5 + 1.0;\n      B.push().t(x, y, z).ry(-a * D + Math.PI / 2);\n      B.mat(['#efe4cc', 0.5, 0, 0.8]).push().rx(Math.PI / 2).cyl(0.85, 0.85, 0.06, 16).pop();\n      B.mat('gold').push().t(0, 0, 0.02).rx(Math.PI / 2).tube(0.95, 0.82, 0.06, 16).pop();\n      B.mat('urushi').push().t(0, 0.3, 0.06).box(0.06, 0.6, 0.03).pop().push().t(0.2, 0, 0.06).rz(-1.2).box(0.05, 0.45, 0.03).pop();\n      B.pop();\n    }\n  }"
+  },
+  "pre": false
+ },
+ {
+  "at": 44,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (const a of [90, 270]) { const [x, z] = at(a, 8.4 * o.rk); B.push().t(x, 0, z).ry(-a * D + Math.PI / 2); CB.phoenix(B, o.wallH + 0.5 + 2.65, 1.25); B.pop(); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 45,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => CB.halo(B, o.top - 4.5, 6.2, 18, '#9fe8ff')"
+  },
+  "pre": false
+ },
+ {
+  "at": 46,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => {\n    B.spin(0, 0, 0, 0, 1, 0, 0, -0.08);\n    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = 9.5 + (i % 3) * 1.2, y = o.top + 1 + (i % 4) * 1.4; B.mat(['#ffb85a', 0.8, 0, 2.6]).push().t(Math.cos(a) * r, y, Math.sin(a) * r).box(0.45, 0.6, 0.45).pop(); }\n    B.nospin();\n  }"
+  },
+  "pre": false
+ },
+ {
+  "at": 47,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { o.keepRoof = '#c89a3c'; }"
+  },
+  "pre": true
+ },
+ {
+  "at": 48,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => CB.orrery(B, o.top + 7.2, 1)"
+  },
+  "pre": false
+ },
+ {
+  "at": 49,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { for (const a of o.gates) { const [x, z] = at(a, 8.4 * o.rk); o.pillars.push([x, o.wallH + 4.2, z]); B.mat(['#ffe9a0', 0.4, 0, 3.5]).push().t(x, o.wallH + 4.0, z).sphere(0.35, 1).pop(); } }"
+  },
+  "pre": false
+ },
+ {
+  "at": 50,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { o.wallCap = FIN.gold; }"
+  },
+  "pre": true
+ },
+ {
+  "at": 50,
+  "t0": 6,
+  "t1": 6,
+  "fn": {
+   "__fn": "(B, o) => { CB.pinnacle(B, o.top); o.pillars.push([0, o.top + 10.4, 0]); }"
+  },
+  "pre": false
+ }
+]

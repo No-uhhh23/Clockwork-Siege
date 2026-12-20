@@ -1,0 +1,753 @@
+{
+ "armor": [
+  {
+   "gi": "#6f6a5c",
+   "sleeves": 0,
+   "open": 1,
+   "torn": 1
+  },
+  {
+   "gi": "#6c6450",
+   "sleeves": 1,
+   "open": 1,
+   "wraps": "#e8dfcc"
+  },
+  {
+   "gi": "#4e5888",
+   "sleeves": 0,
+   "vest": "#25485a",
+   "torn": 1,
+   "bracer": "#6b4a30",
+   "open": 1
+  },
+  {
+   "gi": "#36447a",
+   "sleeves": 0,
+   "torn": 1,
+   "bracer": "#6b4a30",
+   "do": {
+    "col": "#7a5a3c",
+    "trim": "#4a3424",
+    "lam": 0,
+    "front": 1
+   }
+  },
+  {
+   "gi": "#2e3c6a",
+   "sleeves": 1,
+   "do": {
+    "col": "#5e5a56",
+    "trim": "#3b3936",
+    "lam": 2,
+    "front": 1
+   },
+   "sode": {
+    "col": "#5e5a56",
+    "trim": "#3b3936",
+    "size": 0.6,
+    "n": 2
+   },
+   "kote": {
+    "col": "#8a9096",
+    "trim": "#5b5a56"
+   }
+  },
+  {
+   "gi": "#2a3560",
+   "sleeves": 1,
+   "do": {
+    "col": "#6a6460",
+    "trim": "#c4923e",
+    "lam": 3
+   },
+   "sode": {
+    "col": "#6a6460",
+    "trim": "#c4923e",
+    "size": 0.72,
+    "n": 3
+   },
+   "kote": {
+    "col": "#26305a",
+    "trim": "#c4923e"
+   },
+   "kusazuri": {
+    "col": "#6a6460",
+    "trim": "#3b3936"
+   }
+  },
+  {
+   "gi": "#28345e",
+   "sleeves": 0,
+   "do": {
+    "col": "#8a4a2a",
+    "trim": "#c4923e",
+    "lam": 4,
+    "gear": 1
+   },
+   "sode": {
+    "col": "#8a4a2a",
+    "trim": "#c4923e",
+    "size": 0.82,
+    "n": 4
+   },
+   "kote": {
+    "col": "#26305a",
+    "trim": "#c4923e"
+   },
+   "kusazuri": {
+    "col": "#8a4a2a",
+    "trim": "#c4923e"
+   }
+  },
+  {
+   "gi": "#222a4c",
+   "sleeves": 0,
+   "do": {
+    "col": "#a3241b",
+    "trim": "#e3bb55",
+    "lam": 3,
+    "top": "#16110f",
+    "emblem": "#e3bb55",
+    "two": "#16110f"
+   },
+   "sode": {
+    "col": "#a3241b",
+    "trim": "#16110f",
+    "size": 0.95,
+    "n": 5,
+    "lace": "#e3bb55"
+   },
+   "kote": {
+    "col": "#16110f",
+    "trim": "#a3241b"
+   },
+   "kusazuri": {
+    "col": "#a3241b",
+    "trim": "#e3bb55"
+   }
+  },
+  {
+   "gi": "#222a4c",
+   "sleeves": 0,
+   "do": {
+    "col": "#1d1c1f",
+    "trim": "#c4923e",
+    "lam": 6,
+    "gear": 1
+   },
+   "sode": {
+    "col": "#1d1c1f",
+    "trim": "#c4923e",
+    "size": 1,
+    "n": 6
+   },
+   "kote": {
+    "col": "#1d1c1f",
+    "trim": "#c4923e"
+   },
+   "kusazuri": {
+    "col": "#1d1c1f",
+    "trim": "#c4923e"
+   },
+   "cape": "#6e5a40"
+  },
+  {
+   "gi": "#222a4c",
+   "sleeves": 0,
+   "do": {
+    "col": "#a3241b",
+    "trim": "#e3bb55",
+    "lam": 7,
+    "top": "#16110f"
+   },
+   "sode": {
+    "col": "#a3241b",
+    "trim": "#e3bb55",
+    "size": 1.1,
+    "n": 6
+   },
+   "kote": {
+    "col": "#a3241b",
+    "trim": "#16110f"
+   },
+   "kusazuri": {
+    "col": "#a3241b",
+    "trim": "#e3bb55"
+   },
+   "cape": "#5e1410"
+  },
+  {
+   "gi": "#1c2242",
+   "bare": 1,
+   "sash": "#2a1a14",
+   "haori": "#2a1a14",
+   "haoriTrim": "#ff8a2a",
+   "sode": {
+    "col": "#2a1a14",
+    "trim": "#ff8a2a",
+    "size": 1.12,
+    "n": 7
+   },
+   "kote": {
+    "col": "#2a1a14",
+    "trim": "#ff8a2a"
+   },
+   "kusazuri": {
+    "col": "#2a1a14",
+    "trim": "#ff8a2a"
+   }
+  },
+  {
+   "gi": "#1c2242",
+   "bare": 1,
+   "haori": "#16110f",
+   "haoriTrim": "#ffd27a",
+   "sode": {
+    "col": "#16110f",
+    "trim": "#ffd27a",
+    "size": 1.2,
+    "n": 7,
+    "lace": "#a3241b"
+   },
+   "kote": {
+    "col": "#16110f",
+    "trim": "#ffd27a"
+   },
+   "kusazuri": {
+    "col": "#16110f",
+    "trim": "#ffd27a"
+   }
+  },
+  {
+   "gi": "#1c2242",
+   "bare": 1,
+   "kote": {
+    "col": "#a3241b",
+    "trim": "#ffd27a"
+   },
+   "kusazuri": {
+    "col": "#a3241b",
+    "trim": "#ffd27a"
+   },
+   "belt": "#a3241b"
+  }
+ ],
+ "boots": [
+  {
+   "pants": "#3c4054",
+   "len": "calf",
+   "feet": "bare"
+  },
+  {
+   "pants": "#363a52",
+   "len": "ankle",
+   "feet": "sandal"
+  },
+  {
+   "pants": "#242e4e",
+   "len": "short",
+   "feet": "sandal",
+   "shin": {
+    "kind": "wrap",
+    "wrap": "#8a7a62"
+   }
+  },
+  {
+   "pants": "#20294a",
+   "len": "ankle",
+   "feet": "tabi",
+   "tabi": "#2e3448",
+   "shin": {
+    "kind": "wrap",
+    "wrap": "#7a6a52"
+   }
+  },
+  {
+   "pants": "#1c2442",
+   "len": "ankle",
+   "feet": "boot",
+   "boot": "#4a3426",
+   "shin": {
+    "kind": "splint",
+    "col": "#8a9096",
+    "trim": "#5b5a56",
+    "n": 3
+   }
+  },
+  {
+   "pants": "#1c2442",
+   "len": "ankle",
+   "feet": "boot",
+   "boot": "#3a2a20",
+   "shin": {
+    "kind": "splint",
+    "col": "#6a6460",
+    "trim": "#c4923e",
+    "n": 5,
+    "knee": 1
+   }
+  },
+  {
+   "pants": "#1a2140",
+   "len": "ankle",
+   "feet": "sabaton",
+   "boot": "#3a2a20",
+   "shin": {
+    "kind": "greave",
+    "col": "#8a4a2a",
+    "trim": "#c4923e",
+    "knee": 1
+   }
+  },
+  {
+   "pants": "#181e3a",
+   "len": "ankle",
+   "feet": "sabaton",
+   "boot": "#2a1f18",
+   "shin": {
+    "kind": "greave",
+    "col": "#a3241b",
+    "trim": "#16110f",
+    "knee": 1,
+    "gold": 1
+   }
+  },
+  {
+   "pants": "#181e3a",
+   "len": "ankle",
+   "feet": "sabaton",
+   "boot": "#1e1814",
+   "shin": {
+    "kind": "greave",
+    "col": "#1d1c1f",
+    "trim": "#c4923e",
+    "knee": 1
+   },
+   "haidate": {
+    "col": "#1d1c1f",
+    "trim": "#c4923e"
+   }
+  },
+  {
+   "pants": "#181e3a",
+   "len": "ankle",
+   "feet": "sabaton",
+   "boot": "#1e1814",
+   "shin": {
+    "kind": "greave",
+    "col": "#a3241b",
+    "trim": "#e3bb55",
+    "knee": 1,
+    "gold": 1
+   },
+   "haidate": {
+    "col": "#a3241b",
+    "trim": "#e3bb55",
+    "gold": 1
+   }
+  },
+  {
+   "pants": "#161b34",
+   "len": "ankle",
+   "feet": "sabaton",
+   "boot": "#1a1210",
+   "shin": {
+    "kind": "greave",
+    "col": "#2a1a14",
+    "trim": "#ff8a2a",
+    "knee": 1,
+    "glow": "#ff8a2a",
+    "spikes": 1
+   },
+   "haidate": {
+    "col": "#2a1a14",
+    "trim": "#ff8a2a"
+   }
+  },
+  {
+   "pants": "#161b34",
+   "len": "ankle",
+   "feet": "sabaton",
+   "boot": "#1a1210",
+   "shin": {
+    "kind": "greave",
+    "col": "#16110f",
+    "trim": "#ffd27a",
+    "knee": 1,
+    "gold": 1,
+    "claws": 1,
+    "crest": 1
+   },
+   "haidate": {
+    "col": "#16110f",
+    "trim": "#ffd27a",
+    "gold": 1
+   }
+  },
+  {
+   "pants": "#161b34",
+   "len": "ankle",
+   "feet": "sabaton",
+   "boot": "#1a1210",
+   "shin": {
+    "kind": "greave",
+    "col": "#a3241b",
+    "trim": "#ffd27a",
+    "knee": 1,
+    "gold": 1,
+    "claws": 1,
+    "crest": 1,
+    "glow": "#ffd27a",
+    "spikes": 1
+   },
+   "haidate": {
+    "col": "#a3241b",
+    "trim": "#ffd27a",
+    "gold": 1
+   }
+  }
+ ],
+ "helmet": [
+  {
+   "head": "kasa"
+  },
+  {
+   "head": "band",
+   "band": "#a8a294",
+   "topknot": 1
+  },
+  {
+   "head": "band",
+   "band": "#b8291f",
+   "topknot": 1
+  },
+  {
+   "head": "band",
+   "band": "#26305a",
+   "topknot": 1,
+   "plate": 1
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#4a4644",
+    "shikoro": "#4a4644",
+    "crest": "none",
+    "size": 0.6
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#5e4630",
+    "shikoro": "#5e4630",
+    "crest": "crescent",
+    "crestCol": "#c9ced3",
+    "size": 0.7
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#8a4a2a",
+    "shikoro": "#5e4630",
+    "crest": "kuwagata",
+    "crestCol": "#c9ced3",
+    "size": 0.75
+   },
+   "mask": {
+    "kind": "menpo",
+    "col": "#3a2c20"
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#16110f",
+    "shikoro": "#a3241b",
+    "crest": "kuwagata",
+    "crestCol": "#e3bb55",
+    "size": 0.85
+   },
+   "mask": {
+    "kind": "menpo",
+    "col": "#3a2c20"
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#1d1c1f",
+    "shikoro": "#1d1c1f",
+    "crest": "horns",
+    "crestCol": "#c9ced3",
+    "size": 0.95
+   },
+   "mask": {
+    "kind": "menpo",
+    "col": "#16110f"
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#16110f",
+    "shikoro": "#a3241b",
+    "crest": "kuwagata",
+    "crestCol": "#e3bb55",
+    "size": 1
+   },
+   "mask": {
+    "kind": "menpo",
+    "col": "#8a1d15"
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#2a1a14",
+    "shikoro": "#16110f",
+    "crest": "shachi",
+    "crestCol": "#ffb84a",
+    "size": 1.05
+   },
+   "mask": {
+    "kind": "tengu",
+    "col": "#8a1d15"
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#16110f",
+    "shikoro": "#a3241b",
+    "crest": "kuwagata",
+    "crestCol": "#ffd27a",
+    "size": 1.15,
+    "disc": 1
+   },
+   "mask": {
+    "kind": "menpo",
+    "col": "#a3241b"
+   }
+  },
+  {
+   "head": "kabuto",
+   "kabuto": {
+    "bowl": "#16110f",
+    "shikoro": "#a3241b",
+    "crest": "kuwagata",
+    "crestCol": "#ffd27a",
+    "size": 1.3,
+    "disc": 1
+   },
+   "mask": {
+    "kind": "oni",
+    "col": "#b8291f"
+   }
+  }
+ ],
+ "weapon": [
+  {
+   "weapon": "stick"
+  },
+  {
+   "weapon": "plain"
+  },
+  {
+   "weapon": "bokken",
+   "sheath": "#6a4a2c"
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 0.95,
+    "blade": "#c9d0d6",
+    "hilt": "#3b3936",
+    "tsuba": "#3b3936",
+    "curve": 0.045
+   },
+   "sheath": "#2a1d18"
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 0.96,
+    "blade": "#c9d0d6",
+    "hilt": "#16110f",
+    "tsuba": "#c4923e",
+    "curve": 0.045
+   },
+   "sheath": "#2a1d18"
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.04,
+    "blade": "#d4dade",
+    "hilt": "#16110f",
+    "tsuba": "#c4923e",
+    "curve": 0.07
+   },
+   "sheath": "#16110f"
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.04,
+    "blade": "#d4dade",
+    "hilt": "#8a4a2a",
+    "tsuba": "#e3bb55",
+    "wrap": "#c4923e",
+    "curve": 0.07
+   },
+   "sheath": "#16110f"
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.08,
+    "blade": "#d4dade",
+    "hilt": "#16110f",
+    "tsuba": "#e3bb55",
+    "wrap": "#e3bb55",
+    "curve": 0.06
+   },
+   "sheath": "#16110f",
+   "swords": 1
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.24,
+    "blade": "#d8dee2",
+    "hilt": "#16110f",
+    "tsuba": "#e3bb55",
+    "wrap": "#a3241b",
+    "curve": 0.06
+   },
+   "sheath": "#16110f",
+   "swords": 1
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.26,
+    "blade": "#e2e6ea",
+    "hilt": "#16110f",
+    "tsuba": "#ffd27a",
+    "wrap": "#e3bb55",
+    "curve": 0.06,
+    "glow": "#9fd0ff"
+   },
+   "sheath": "#16110f",
+   "swords": 1
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.36,
+    "blade": "#e8c8a0",
+    "hilt": "#16110f",
+    "tsuba": "#ffb84a",
+    "wrap": "#a3241b",
+    "curve": 0.06,
+    "glow": "#ff8a2a"
+   },
+   "sheath": "#16110f",
+   "swords": 2
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.38,
+    "blade": "#ffe0a0",
+    "hilt": "#16110f",
+    "tsuba": "#ffd27a",
+    "wrap": "#e3bb55",
+    "curve": 0.055,
+    "glow": "#ffb84a"
+   },
+   "sheath": "#16110f",
+   "swords": 2
+  },
+  {
+   "blade": {
+    "kind": "katana",
+    "len": 1.42,
+    "blade": "#ffd27a",
+    "hilt": "#16110f",
+    "tsuba": "#ffd27a",
+    "wrap": "#e3bb55",
+    "curve": 0.05,
+    "glow": "#ff6a2a"
+   },
+   "sheath": "#16110f",
+   "swords": 2
+  }
+ ],
+ "banner": [
+  null,
+  null,
+  {
+   "col": "#efe4cc",
+   "mon": "dot",
+   "k": 0.7
+  },
+  {
+   "col": "#26305a",
+   "mon": "coin",
+   "k": 0.78
+  },
+  {
+   "col": "#a3241b",
+   "mon": "dot",
+   "k": 0.85
+  },
+  {
+   "col": "#16110f",
+   "mon": "coin",
+   "k": 0.9
+  },
+  {
+   "col": "#8a4a2a",
+   "mon": "gear",
+   "k": 0.95
+  },
+  {
+   "col": "#a3241b",
+   "mon": "gear",
+   "k": 1
+  },
+  {
+   "col": "#1d1c1f",
+   "mon": "gear",
+   "k": 1.08
+  },
+  {
+   "col": "#a3241b",
+   "mon": "gear",
+   "k": 1.14,
+   "finial": 1
+  },
+  {
+   "col": "#2a1a14",
+   "mon": "gear",
+   "k": 1.2,
+   "finial": 1
+  },
+  {
+   "col": "#16110f",
+   "mon": "gear",
+   "k": 1.28,
+   "finial": 1
+  },
+  {
+   "col": "#a3241b",
+   "mon": "gear",
+   "k": 1.36,
+   "finial": 1,
+   "two": 1
+  }
+ ]
+}

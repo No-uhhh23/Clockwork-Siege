@@ -1,0 +1,68 @@
+{
+ "gun": {
+  "name": "Great Cannon",
+  "br": "C",
+  "col": "#ffb35a",
+  "ico": "k_gun",
+  "charge": 3.6,
+  "sync": "Every Arrow Turret fires with it",
+  "tiers": [
+   "Keep Cannon",
+   "Twin-Bore Cannon",
+   "Siege Breaker",
+   "Thunder of Heaven",
+   "Sun-Splitter"
+  ],
+  "perks": [
+   "A war rocket. While you fire, every Arrow Turret fires at your aim",
+   "Two rockets per shot",
+   "Rockets burst into bomblets",
+   "Double the launch tubes; the blast leaves the ground burning",
+   "A stunning shockwave, +30% damage"
+  ]
+ },
+ "tesla": {
+  "name": "Thunder Spire",
+  "br": "B",
+  "col": "#74d9ff",
+  "ico": "k_tesla",
+  "charge": 2.8,
+  "sync": "Every Spirit Shrine discharges with it",
+  "tiers": [
+   "Lightning Rod",
+   "Coil Spire",
+   "Storm Crown",
+   "Raijin’s Spire",
+   "Heaven’s Coil"
+  ],
+  "perks": [
+   "Chain lightning. Every Spirit Shrine arcs with it",
+   "Longer chains",
+   "Zaps foes by itself when nobody mans it",
+   "Lightning stuns",
+   "Three extra bolts rain around the strike"
+  ]
+ },
+ "throne": {
+  "name": "War Ballista",
+  "br": "A",
+  "col": "#e8cf9a",
+  "ico": "k_throne",
+  "charge": 2.2,
+  "sync": "Every Barracks hurls spears with it",
+  "tiers": [
+   "Keep Ballista",
+   "Twin Ballista",
+   "Dragon Ballista",
+   "Thunder Ballista",
+   "Heaven-Piercer"
+  ],
+  "perks": [
+   "A giant bolt that skewers every foe in its line. Every Barracks hurls spears where it lands",
+   "Two bolts side by side",
+   "Bolts pin big foes in place",
+   "Lightning leaps from every foe a bolt runs through",
+   "Bolts burst against every foe they pass through"
+  ]
+ }
+}

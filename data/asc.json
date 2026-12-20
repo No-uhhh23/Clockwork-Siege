@@ -1,0 +1,85 @@
+{
+ "gun": {
+  "name": "Gap Cannons",
+  "max": 40,
+  "ico": "w_cannon",
+  "col": "#ffb35a",
+  "tag": "+2 wall cannons · hatches · long guns · snipers",
+  "tip": "Two more cannons in the gaps of the wall. They fire at every engine that comes close. At the end there is a cannon in every gap."
+ },
+ "turret": {
+  "name": "Wall Turret",
+  "max": 8,
+  "ico": "w_archers",
+  "col": "#ffe07a",
+  "tag": "A turret: arrow bursts",
+  "tip": "A two-storey turret on the wall. Its archers loose bursts of three arrows."
+ },
+ "fire": {
+  "name": "Beacon Fires",
+  "max": 6,
+  "ico": "kaen",
+  "col": "#ff7a3a",
+  "tag": "+4 braziers · foes burn",
+  "tip": "Four more braziers blaze on the walls. Engines near the walls burn."
+ },
+ "ward": {
+  "name": "Spirit Ward",
+  "max": 10,
+  "ico": "w_shrine",
+  "col": "#6ff0d0",
+  "tag": "An aura ring that sears",
+  "tip": "A ring of spirit light around the castle. Foes inside are seared. Wider and stronger every level."
+ },
+ "gold": {
+  "name": "Golden Roofs",
+  "max": 8,
+  "ico": "w_treasury",
+  "col": "#ffd24a",
+  "tag": "+6% gold · +4% walls",
+  "tip": "Gold on the roofs, walls and gates: +6% gold and +4% castle health every level."
+ },
+ "rod": {
+  "name": "Thunder Rods",
+  "max": 6,
+  "ico": "raiden",
+  "col": "#8fd0ff",
+  "tag": "Lightning strikes foes",
+  "tip": "A lightning rod on the wall. Every few seconds the rods strike engines near the castle."
+ },
+ "iron": {
+  "name": "Iron Bastion",
+  "max": 8,
+  "ico": "w_walls",
+  "col": "#c8ccd2",
+  "tag": "+8% walls · cut batterers",
+  "tip": "Iron plates and spikes on one side of the wall: +8% castle health, and engines that batter the walls are cut."
+ },
+ "gunR": {
+  "name": "Long Barrels",
+  "max": 10,
+  "after": "gun",
+  "ico": "w_cannon",
+  "col": "#9fd8ff",
+  "tag": "Wall cannons +15% reach",
+  "tip": "Longer, rifled barrels: every wall cannon and window sniper reaches 15% further."
+ },
+ "gunF": {
+  "name": "Quick Loaders",
+  "max": 10,
+  "after": "gun",
+  "ico": "w_cannon",
+  "col": "#ffe07a",
+  "tag": "Wall cannons fire 12% faster",
+  "tip": "Drilled gun crews: every wall cannon and window sniper fires 12% faster."
+ },
+ "gunD": {
+  "name": "Heavy Shot",
+  "max": 10,
+  "after": "gun",
+  "ico": "w_cannon",
+  "col": "#ff8a5a",
+  "tag": "Wall cannons +15% damage",
+  "tip": "Heavier iron shot: every wall cannon and window sniper hits 15% harder."
+ }
+}

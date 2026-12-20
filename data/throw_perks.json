@@ -1,0 +1,170 @@
+{
+ "shuriken": [
+  {
+   "at": 5,
+   "name": "Fourth Star",
+   "ico": "a_multi",
+   "col": "#ffd27a",
+   "desc": "One more star, one more foe hunted",
+   "n": 1
+  },
+  {
+   "at": 10,
+   "name": "Deep Cuts",
+   "ico": "a_bleed",
+   "col": "#ff4a4a",
+   "desc": "Stars open far deeper wounds",
+   "bleed": [
+    0.55,
+    4,
+    8
+   ]
+  },
+  {
+   "at": 15,
+   "name": "Thousand Cuts",
+   "ico": "a_multi",
+   "col": "#ffd27a",
+   "desc": "+2 stars",
+   "n": 2
+  }
+ ],
+ "kunai": [
+  {
+   "at": 5,
+   "name": "Long Pin",
+   "ico": "a_kunai",
+   "col": "#c4c8cc",
+   "desc": "Pinned foes stay down 50% longer",
+   "pinK": 1.5
+  },
+  {
+   "at": 10,
+   "name": "Venom Tip",
+   "ico": "a_venom",
+   "col": "#9cff6a",
+   "desc": "Poison rots the pinned foe",
+   "venom": [
+    0.5,
+    5,
+    5
+   ]
+  },
+  {
+   "at": 15,
+   "name": "Twin Kunai",
+   "ico": "a_multi",
+   "col": "#ffd27a",
+   "desc": "Pin the two toughest foes at once",
+   "n": 1
+  }
+ ],
+ "horoku": [
+  {
+   "at": 5,
+   "name": "Napalm",
+   "ico": "a_fire",
+   "col": "#ff8a3d",
+   "desc": "The burning ground burns 60% hotter",
+   "fieldK": 1.6
+  },
+  {
+   "at": 10,
+   "name": "Wide Blaze",
+   "ico": "a_blast",
+   "col": "#ff8a3d",
+   "desc": "The fire spreads 30% wider",
+   "splash": 1.3
+  },
+  {
+   "at": 15,
+   "name": "Inferno",
+   "ico": "a_fire",
+   "col": "#ffd27a",
+   "desc": "The ground burns twice as long",
+   "fieldDur": 2
+  }
+ ],
+ "chakram": [
+  {
+   "at": 5,
+   "name": "Razor Ring",
+   "ico": "a_bleed",
+   "col": "#ff4a4a",
+   "desc": "Every foe it passes bleeds",
+   "bleed": [
+    0.35,
+    4,
+    6
+   ]
+  },
+  {
+   "at": 10,
+   "name": "Long Flight",
+   "ico": "a_chakram",
+   "col": "#ffd27a",
+   "desc": "Flies 40% further before it turns home",
+   "rangeK": 1.4
+  },
+  {
+   "at": 15,
+   "name": "Twin Rings",
+   "ico": "a_multi",
+   "col": "#ffd27a",
+   "desc": "Throw two rings at once",
+   "n": 1
+  }
+ ],
+ "thunder": [
+  {
+   "at": 5,
+   "name": "Wide Storm",
+   "ico": "a_blast",
+   "col": "#8fd0ff",
+   "desc": "Lightning reaches 40% further",
+   "splash": 1.4
+  },
+  {
+   "at": 10,
+   "name": "Chain Storm",
+   "ico": "a_shock",
+   "col": "#8fd0ff",
+   "desc": "Lightning leaps to 4 more foes",
+   "chainN": 4
+  },
+  {
+   "at": 15,
+   "name": "Thunderclap",
+   "ico": "a_shock",
+   "col": "#ffd27a",
+   "desc": "Stuns last a second longer",
+   "stun": 2.6
+  }
+ ],
+ "fuuma": [
+  {
+   "at": 5,
+   "name": "Wide Circle",
+   "ico": "a_blast",
+   "col": "#e8fbff",
+   "desc": "Circles 30% wider",
+   "splash": 1.3
+  },
+  {
+   "at": 10,
+   "name": "Twin Stars",
+   "ico": "a_multi",
+   "col": "#ffd27a",
+   "desc": "Two great stars circle you",
+   "n": 1
+  },
+  {
+   "at": 15,
+   "name": "Long Guard",
+   "ico": "a_fuuma",
+   "col": "#8fd0ff",
+   "desc": "The stars circle 50% longer",
+   "lifeK": 1.5
+  }
+ ]
+}

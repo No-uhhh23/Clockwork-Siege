@@ -1,0 +1,9 @@
+{
+ "keep": 0,
+ "own": 1,
+ "big": 2,
+ "fight": 3,
+ "kill": 4,
+ "voice": 5,
+ "step": 6
+}

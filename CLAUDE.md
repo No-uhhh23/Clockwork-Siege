@@ -14,7 +14,8 @@ Read `HANDOFF.md` first. It is the shared map of the project and the OPEN WORK l
 ## Tools
 - **Ziva (MCP server `ziva-godot`)**: the live Godot editor on Noah's PC. Use it to run the game, send input, take screenshots and read
   Godot errors. Godot must be open on this project with Ziva signed in. Start with `get_godot_errors` after any change.
-- Headless checks: `godot --headless --path . --script tests/smoke_test.gd`. Screenshots: `tests/shots.gd -- --out=shots`.
+- Headless checks: `godot --headless --path . --script tests/smoke_test.gd`. Screenshots: `tests/shots.gd -- --out=shots`; model gallery: `tests/gallery.gd -- --cat=towers`.
+- Asset/data export from V6.2: `tools/extract/` (see HANDOFF.md, Port foundation). Export, don't hand-translate, anything V6.2 builds.
 
 ## How Noah works
 - Noah talks to the agent in charge (Claude Code in this folder). That agent plans, splits work into chunks from OPEN WORK, and

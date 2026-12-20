@@ -1,0 +1,12 @@
+{
+ "perWave": true,
+ "max": 10,
+ "refill": 6,
+ "dmg": 2.5,
+ "blast": 1.25,
+ "gap": 0.45,
+ "rec": {
+  "thunder": 1.2,
+  "fuuma": 5
+ }
+}

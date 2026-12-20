@@ -1,0 +1,40 @@
+extends Node
+## Autoload `KsData`: the V6.2 data tables, exported verbatim from the three.js game into res://data/*.json
+## (tools/extract/export_data.js). Table names are the original constants in lower case: TOWERS -> "towers",
+## ENEMY_DEFS -> "enemy_defs", MAPS -> "maps". Entries that were functions in V6.2 are {"__fn": "<js source>"}:
+## port that behaviour by hand where it is used (the source tells you exactly what it did).
+## Never edit the JSON to tune the game: tuning overrides belong in the system that reads them, so a re-export stays safe.
+
+var _cache := {}
+
+func table(name: String) -> Variant:
+	if not _cache.has(name):
+		var path := "res://data/%s.json" % name
+		if not FileAccess.file_exists(path):
+			push_error("KsData: no table " + path)
+			return null
+		_cache[name] = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return _cache[name]
+
+## One entry of a table keyed by id (works for dict tables and for arrays of {id: ...}).
+func entry(name: String, id: String) -> Variant:
+	var t: Variant = table(name)
+	if t is Dictionary:
+		return t.get(id)
+	if t is Array:
+		for e in t:
+			if e is Dictionary and e.get("id") == id:
+				return e
+	return null
+
+## Model scene for an exported V6.2 model: category is towers, vows, enemies, bosses, units, captain, relics.
+func model(category: String, id: String) -> PackedScene:
+	return load("res://assets/models/%s/%s.glb" % [category, id]) as PackedScene
+
+## Builder metadata saved next to a model (muzzles, eye, gunY, keyPos, part pivots...), or {}.
+func model_meta(category: String, id: String) -> Dictionary:
+	var path := "res://assets/models/%s/%s.json" % [category, id]
+	if not FileAccess.file_exists(path):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d if d is Dictionary else {}

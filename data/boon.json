@@ -1,0 +1,160 @@
+{
+ "dragon": {
+  "name": "The Castle Dragon",
+  "max": 5,
+  "ico": "x_dragon",
+  "col": "#ff8a3a",
+  "tag": "A clockwork dragon burns the busiest road",
+  "tip": "A clockwork dragon uncoils from the keep, sweeps down the busiest road and burns all in its way. It comes back sooner with every level."
+ },
+ "storm": {
+  "name": "Wrath of the Storm",
+  "max": 5,
+  "ico": "x_storm",
+  "col": "#8fd0ff",
+  "tag": "A storm strikes the whole field",
+  "tip": "Every so often the sky opens and lightning falls on foes all over the field. More bolts, and more often, with every level."
+ },
+ "phoenix": {
+  "name": "Phoenix Banner",
+  "max": 3,
+  "ico": "x_phoenix",
+  "col": "#ffb03a",
+  "tag": "The castle rises again",
+  "tip": "When the castle would fall it rises from the ashes instead, and fire sweeps away everything at the walls. Once a battle for every level."
+ },
+ "comet": {
+  "name": "Falling Stars",
+  "max": 6,
+  "ico": "x_comet",
+  "col": "#b9a0ff",
+  "tag": "A star falls on the thickest crowd",
+  "tip": "A burning star falls on the thickest crowd of foes. Bigger, and more often, with every level."
+ },
+ "drums": {
+  "name": "War Drums",
+  "max": 8,
+  "ico": "rs_drum",
+  "col": "#ff9a6a",
+  "tag": "Every tower fires 5% faster",
+  "tip": "The drums on the wall never stop: every tower attacks 5% faster, for good."
+ },
+ "edge": {
+  "name": "The Captain’s Oath",
+  "max": 8,
+  "ico": "b_blade",
+  "col": "#e8fbff",
+  "tag": "You hit 12% harder, +12 health",
+  "tip": "You hit 12% harder and have 12 more health, for good."
+ },
+ "grit": {
+  "name": "Stone Grit",
+  "max": 10,
+  "ico": "x_grit",
+  "col": "#d0c6b2",
+  "tag": "+4% castle health",
+  "tip": "Every stone is set deeper: the castle has 4% more health, for good."
+ },
+ "tithe": {
+  "name": "Village Tithe",
+  "max": 10,
+  "ico": "x_tithe",
+  "col": "#ffcf6a",
+  "tag": "+3% gold from every foe",
+  "tip": "The villages send their rice tithe to the castle: 3% more gold from every foe, for good."
+ },
+ "oil": {
+  "name": "Boiling Oil",
+  "max": 5,
+  "ico": "x_oil",
+  "col": "#ff9a3a",
+  "tag": "Burning oil pours on foes at the walls",
+  "tip": "Cauldrons on the parapet tip burning oil onto the thickest crowd at the walls. More of it, and more often, with every level."
+ },
+ "volley": {
+  "name": "Hail of Arrows",
+  "max": 6,
+  "ico": "x_volley",
+  "col": "#ffe9a0",
+  "tag": "Arrows rain on the thickest crowd",
+  "tip": "The garrison looses a cloud of arrows over the walls and it falls on the thickest crowd. More arrows, and more often, with every level."
+ },
+ "bell": {
+  "name": "The Great Bell",
+  "max": 4,
+  "ico": "x_bell",
+  "col": "#ffd27a",
+  "tag": "Its toll cracks every foe around the castle",
+  "tip": "The great bell of the keep tolls: a wave of sound rolls out across the field and cracks every foe it passes. Wider, harder and more often with every level."
+ },
+ "banners": {
+  "name": "Banners of the Clans",
+  "max": 6,
+  "ico": "x_banners",
+  "col": "#ff8a7a",
+  "tag": "Every tower hits 6% harder",
+  "tip": "The banners of the allied clans fly over every tower: 6% more damage, for good."
+ },
+ "kami": {
+  "name": "Wind of the Kami",
+  "max": 3,
+  "ico": "x_kami",
+  "col": "#bfe8ff",
+  "tag": "A divine gale cuts every foe on the field",
+  "tip": "The kami send a gale across the whole field, and every foe it passes is cut. Harder, and more often, with every level."
+ },
+ "e_wrath": {
+  "name": "Wrath of the Shogun",
+  "elite": 1,
+  "max": 3,
+  "ico": "x_wrath",
+  "col": "#ff6a7a",
+  "tag": "Every castle boon strikes 30% more often",
+  "tip": "The dragon, the storm, the stars, the bell, the oil, the arrows and the wind all come 30% more often, for every level."
+ },
+ "e_mountain": {
+  "name": "Iron Mountain",
+  "elite": 1,
+  "max": 3,
+  "ico": "x_mountain",
+  "col": "#d0dce8",
+  "tag": "+25% castle health, blows on it −10%",
+  "tip": "The castle becomes a mountain of iron and stone: 25% more health and every blow on the walls 10% weaker, for every level."
+ },
+ "e_mint": {
+  "name": "The Imperial Mint",
+  "elite": 1,
+  "max": 3,
+  "ico": "x_mint",
+  "col": "#ffd24a",
+  "tag": "+20% gold from every foe",
+  "tip": "The castle strikes its own gold koban: 20% more gold from every foe, for every level."
+ },
+ "e_standard": {
+  "name": "The Shogun’s Standard",
+  "elite": 1,
+  "max": 3,
+  "ico": "x_standard",
+  "col": "#ffb35a",
+  "tag": "Towers hit 15% harder and 6% faster",
+  "tip": "The shogun’s own standard flies over the field: every tower hits 15% harder and attacks 6% faster, for every level."
+ },
+ "e_blade": {
+  "name": "Blade of the Shogun",
+  "elite": 1,
+  "max": 3,
+  "ico": "x_shogun",
+  "col": "#e8fbff",
+  "tag": "You hit 25% harder, +30 health",
+  "tip": "The shogun’s own sword in your hand: you hit 25% harder and have 30 more health, for every level."
+ },
+ "e_stars": {
+  "name": "Starfall",
+  "elite": 1,
+  "max": 3,
+  "ico": "x_starfall",
+  "col": "#d6b8ff",
+  "tag": "Five stars fall at once",
+  "tip": "The sky breaks and five burning stars fall at once on the thickest crowds. More often, and harder, with every level."
+ }
+}

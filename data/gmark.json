@@ -1,0 +1,18 @@
+{
+ "cap": {
+  "lite": 70,
+  "low": 130,
+  "medium": 240,
+  "high": 380,
+  "ultra": 460
+ },
+ "n": 448,
+ "half": 112,
+ "seg": {
+  "lite": 3,
+  "low": 4,
+  "medium": 6,
+  "high": 8,
+  "ultra": 8
+ }
+}

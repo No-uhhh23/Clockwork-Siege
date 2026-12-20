@@ -1,0 +1,2260 @@
+{
+ "gouen": {
+  "form": "enjutsu",
+  "name": "Vow of the Inferno",
+  "jp": "業炎",
+  "desc": "Fireballs hit harder, burst wider and leave the ground burning.",
+  "mods": {
+   "units.ranged.dmg": "x1.5",
+   "units.ranged.splash": "x1.5"
+  },
+  "fx": {
+   "unitFireField": {
+    "r": 2.4,
+    "dur": 3,
+    "dps": 22
+   }
+  },
+  "fin": "obsidianLava",
+  "aura": "embers",
+  "parts": [
+   "volcanoCone",
+   "lavaCracks",
+   "obsidianShards"
+  ],
+  "id": "gouen"
+ },
+ "hiryu": {
+  "form": "enjutsu",
+  "name": "Vow of the Fire Dragon",
+  "jp": "火龍",
+  "desc": "The magi pour rivers of flame from their palms: a roaring cone that burns every foe before them.",
+  "mods": {
+   "units.ranged.rate": "x2.6",
+   "units.ranged.dmg": "x0.75"
+  },
+  "fx": {
+   "unitFlame": 0.5
+  },
+  "fin": "dragonRed",
+  "aura": "embers",
+  "parts": [
+   "dragonShroud",
+   "fireGlow",
+   "scales"
+  ],
+  "id": "hiryu"
+ },
+ "tenka": {
+  "form": "enjutsu",
+  "name": "Vow of Falling Stars",
+  "jp": "天火",
+  "desc": "Every 4 s the magi call a burning star down on the strongest foe in range.",
+  "mods": {
+   "units.ranged.dmg": "x1.3"
+  },
+  "fx": {
+   "unitMeteor": {
+    "every": 4,
+    "mult": 9,
+    "r": 3.4
+   }
+  },
+  "fin": "vermilionGod",
+  "aura": "embers",
+  "parts": [
+   "fireGodFace",
+   "flameHair",
+   "goldRays"
+  ],
+  "id": "tenka"
+ },
+ "shiden": {
+  "form": "raijutsu",
+  "name": "Vow of Purple Lightning",
+  "jp": "紫電",
+  "desc": "Lightning leaps through eight foes, hits harder and may stun.",
+  "mods": {
+   "units.ranged.chain": "=8",
+   "units.ranged.dmg": "x1.3",
+   "units.ranged.stun": "=[0.2,0.5]"
+  },
+  "fin": "blackStorm",
+  "aura": "lightning",
+  "parts": [
+   "darkCloud",
+   "blackSpire",
+   "purpleArcs"
+  ],
+  "id": "shiden"
+ },
+ "kyurai": {
+  "form": "raijutsu",
+  "name": "Vow of Ball Lightning",
+  "jp": "球雷",
+  "desc": "The magi loose crackling orbs that home in and burst, throwing lightning at four foes nearby.",
+  "mods": {
+   "units.ranged.dmg": "x1.6"
+  },
+  "fx": {
+   "unitBall": [
+    4,
+    0.5,
+    5.5
+   ]
+  },
+  "fin": "copperCoil",
+  "aura": "lightning",
+  "parts": [
+   "teslaSpires",
+   "copperCoils",
+   "purpleSparks"
+  ],
+  "id": "kyurai"
+ },
+ "tenrai": {
+  "form": "raijutsu",
+  "name": "Vow of the Tempest",
+  "jp": "天雷",
+  "desc": "More stormcallers join the squad, casting a third faster.",
+  "mods": {
+   "units.n": "=5",
+   "units.ranged.rate": "x1.3"
+  },
+  "fin": "thunderGold",
+  "aura": "lightning",
+  "parts": [
+   "tsurugiRod",
+   "goldRings",
+   "arcs"
+  ],
+  "id": "tenrai"
+ },
+ "chishio": {
+  "form": "anjutsu",
+  "name": "Vow of the Blood Pact",
+  "jp": "血潮",
+  "desc": "Crimson lances make foes bleed. A foe that dies bleeding bursts and wounds the foes around it.",
+  "mods": {
+   "units.ranged.dmg": "x1.3",
+   "dmg": "=20",
+   "bloom.r": "=3.2",
+   "bloom.k": "=1.6",
+   "bloom.pct": "=0.08",
+   "bloom.spread": "=2"
+  },
+  "fx": {
+   "unitBlood": [
+    5,
+    4,
+    8
+   ]
+  },
+  "fin": "bloodPact",
+  "aura": "blood",
+  "parts": [
+   "pactCandles",
+   "boneNails",
+   "bloodSeal"
+  ],
+  "id": "chishio"
+ },
+ "kokuu": {
+  "form": "anjutsu",
+  "name": "Vow of the Black Sun",
+  "jp": "黒日",
+  "desc": "Every few seconds the weavers hurl a black sun that drags foes in and crushes them. Their orbs implode where they strike.",
+  "mods": {
+   "units.ranged.dmg": "x1.5"
+  },
+  "fx": {
+   "unitShotExplode": {
+    "r": 2.6,
+    "frac": 0.7
+   },
+   "unitSun": {
+    "every": 5,
+    "mult": 6,
+    "r": 4
+   }
+  },
+  "fin": "blackSun",
+  "aura": "void",
+  "parts": [
+   "blackSunDisc",
+   "coronaSpikes",
+   "voidRing"
+  ],
+  "id": "kokuu"
+ },
+ "tamakui": {
+  "form": "anjutsu",
+  "name": "Vow of the Soul Eater",
+  "jp": "魂喰",
+  "desc": "Every kill feeds the weavers: +8% damage per kill (up to +200%), fading when idle.",
+  "mods": {
+   "units.ranged.dmg": "x1.2"
+  },
+  "fx": {
+   "thirst": {
+    "per": 0.08,
+    "max": 2,
+    "decay": 0.12
+   }
+  },
+  "fin": "oblivion",
+  "aura": "void",
+  "parts": [
+   "brokenHalo",
+   "ashVeins",
+   "voidShards"
+  ],
+  "id": "tamakui"
+ },
+ "namari": {
+  "form": "kikanju",
+  "name": "Vow of the Lead Storm",
+  "jp": "鉛嵐",
+  "desc": "More gunners join the squad, and the barrels spin half again as fast.",
+  "mods": {
+   "units.n": "=4",
+   "units.ranged.rate": "x1.5"
+  },
+  "fin": "gunmetalBrass",
+  "aura": "sparks",
+  "parts": [
+   "doubleDrum",
+   "ammoBelts",
+   "shellChute"
+  ],
+  "id": "namari"
+ },
+ "shakunetsu": {
+  "form": "kikanju",
+  "name": "Vow of the Red-Hot Barrels",
+  "jp": "灼熱",
+  "desc": "Glowing rounds pierce two foes and set them burning.",
+  "mods": {
+   "units.ranged.pierce": "=2",
+   "units.ranged.dmg": "x1.2"
+  },
+  "fx": {
+   "unitShotBurn": [
+    14,
+    2
+   ]
+  },
+  "fin": "oniBlackGold",
+  "aura": "embers",
+  "parts": [
+   "oniMuzzle",
+   "hangingChains",
+   "goldCrack"
+  ],
+  "id": "shakunetsu"
+ },
+ "tekko": {
+  "form": "kikanju",
+  "name": "Vow of the Armour-Piercer",
+  "jp": "徹甲",
+  "desc": "Hardened rounds: +60% damage, and they strip iron plates.",
+  "mods": {
+   "units.ranged.dmg": "x1.6",
+   "units.ranged.shred": "=2.2"
+  },
+  "fin": "oniIron",
+  "aura": "sparks",
+  "parts": [
+   "spikedMantlet",
+   "oniPlate",
+   "rivets"
+  ],
+  "id": "tekko"
+ },
+ "renka": {
+  "form": "hiyatai",
+  "name": "Vow of the Chain Blasts",
+  "jp": "連火",
+  "desc": "Each trooper fires three rockets at once.",
+  "mods": {
+   "units.ranged.multi": "=3",
+   "units.ranged.dmg": "x0.85"
+  },
+  "fin": "emberIron",
+  "aura": "embers",
+  "parts": [
+   "siloTubes",
+   "emberSmoke",
+   "skyVanes"
+  ],
+  "id": "renka"
+ },
+ "ryuga": {
+  "form": "hiyatai",
+  "name": "Vow of the Dragon Fang",
+  "jp": "龍牙",
+  "desc": "Great warheads: double damage and much wider blasts.",
+  "mods": {
+   "units.ranged.dmg": "x2",
+   "units.ranged.splash": "x1.6",
+   "units.ranged.rate": "x0.8"
+  },
+  "fx": {
+   "unitBigBoom": true
+  },
+  "fin": "dragonRed",
+  "aura": "embers",
+  "parts": [
+   "dragonLauncher",
+   "finCrest",
+   "sparkTrail"
+  ],
+  "id": "ryuga"
+ },
+ "hinoumi": {
+  "form": "hiyatai",
+  "name": "Vow of the Sea of Fire",
+  "jp": "火海",
+  "desc": "Every blast leaves a pool of fire that burns whatever crosses it.",
+  "mods": {
+   "units.ranged.dmg": "x1.2"
+  },
+  "fx": {
+   "unitFireField": {
+    "r": 2.6,
+    "dur": 4,
+    "dps": 26
+   },
+   "unitShotBurn": [
+    12,
+    2
+   ]
+  },
+  "fin": "hellLacquer",
+  "aura": "embers",
+  "parts": [
+   "jawGate",
+   "brazierPair",
+   "chains"
+  ],
+  "id": "hinoumi"
+ },
+ "ichigeki": {
+  "form": "sogeki",
+  "name": "Vow of the One Shot",
+  "jp": "一撃",
+  "desc": "Any non-boss foe below 20% health dies to a single shot.",
+  "mods": {
+   "units.ranged.dmg": "x1.3"
+  },
+  "fx": {
+   "unitExecute": 0.2
+  },
+  "fin": "assassinMatte",
+  "aura": "smoke",
+  "parts": [
+   "hoodShroud",
+   "matteBarrel",
+   "redMatch"
+  ],
+  "id": "ichigeki"
+ },
+ "kantsu": {
+  "form": "sogeki",
+  "name": "Vow of the Through-Shot",
+  "jp": "貫通",
+  "desc": "Rounds punch through every foe in a line.",
+  "mods": {
+   "units.ranged.pierce": "=99",
+   "units.ranged.dmg": "x1.2"
+  },
+  "fin": "precisionBrass",
+  "aura": "sparks",
+  "parts": [
+   "extraLongBarrel",
+   "brassScope",
+   "rangefinder"
+  ],
+  "id": "kantsu"
+ },
+ "takanome": {
+  "form": "sogeki",
+  "name": "Vow of the Hawk’s Eye",
+  "jp": "鷹目",
+  "desc": "Longer sight, faster aim, and crits for 3x damage almost half the time.",
+  "mods": {
+   "units.ranged.range": "x1.35",
+   "units.ranged.rate": "x1.4",
+   "units.ranged.crit": "=[0.45,3]"
+  },
+  "fin": "whiteGold",
+  "aura": "gold",
+  "parts": [
+   "greatBow",
+   "warFan",
+   "whiteBanner"
+  ],
+  "id": "takanome"
+ },
+ "kaminari": {
+  "form": "denjiho",
+  "name": "Vow of the Thunder Rail",
+  "jp": "神鳴",
+  "desc": "Every foe the rail pierces throws lightning at three more.",
+  "mods": {
+   "units.ranged.dmg": "x1.2"
+  },
+  "fx": {
+   "railZap": [
+    3,
+    0.4,
+    5
+   ]
+  },
+  "fin": "electricBlue",
+  "aura": "lightning",
+  "parts": [
+   "dragonSpear",
+   "blueArcs",
+   "coilRing"
+  ],
+  "id": "kaminari"
+ },
+ "ougon": {
+  "form": "denjiho",
+  "name": "Vow of the Golden Lance",
+  "jp": "黄金",
+  "desc": "A beam three times as wide that hits 60% harder.",
+  "mods": {
+   "units.ranged.w": "x3",
+   "units.ranged.dmg": "x1.6"
+  },
+  "fin": "solarWhite",
+  "aura": "gold",
+  "parts": [
+   "sunDisc",
+   "mirrorShards",
+   "rayCrown"
+  ],
+  "id": "ougon"
+ },
+ "choden": {
+  "form": "denjiho",
+  "name": "Vow of Overcharge",
+  "jp": "超電",
+  "desc": "Every third shot is overcharged: triple damage, and it stuns.",
+  "mods": {
+   "units.ranged.dmg": "x1.2"
+  },
+  "fx": {
+   "railCharge": {
+    "every": 3,
+    "mult": 3,
+    "stun": 0.8
+   }
+  },
+  "fin": "bronzeShock",
+  "aura": "lightning",
+  "parts": [
+   "recoilSprings",
+   "shockPlates",
+   "bellMouth"
+  ],
+  "id": "choden"
+ },
+ "tetsugaki": {
+  "form": "nagae",
+  "name": "Vow of the Iron Hedge",
+  "jp": "鉄垣",
+  "desc": "More pikemen join the wall, each blocking three. Pikes impale: struck foes bleed.",
+  "mods": {
+   "units.n": "=6",
+   "units.block": "=3",
+   "units.hp": "x1.4",
+   "units.dmg": "x1.5",
+   "units.bleed": "=[18,3]"
+  },
+  "fin": "ironBlood",
+  "aura": "sparks",
+  "parts": [
+   "pikeForest",
+   "blackNobori",
+   "ironGate"
+  ],
+  "id": "tetsugaki"
+ },
+ "benkei": {
+  "form": "nagae",
+  "name": "Vow of Benkei",
+  "jp": "弁慶",
+  "desc": "Like the warrior-monk who died standing on the bridge (1189), soldiers refuse to fall: at 0 HP they fight on for 5 s, then rise instantly.",
+  "mods": {
+   "units.hp": "x2",
+   "units.dmg": "x1.6",
+   "units.respawn": "=0.5"
+  },
+  "fx": {
+   "standingDeath": 5
+  },
+  "fin": "stoneMonk",
+  "aura": "petals",
+  "parts": [
+   "sevenWeapons",
+   "monkHood",
+   "bridgeRail"
+  ],
+  "id": "benkei"
+ },
+ "kushizashi": {
+  "form": "nagae",
+  "name": "Vow of the Skewering Tide",
+  "jp": "串刺",
+  "desc": "Every third thrust, the whole wall lunges as one: a 7 m skewer through ten foes.",
+  "mods": {
+   "units.dmg": "x1.6",
+   "units.line": "=4"
+  },
+  "fx": {
+   "lunge": {
+    "every": 3,
+    "reach": 7,
+    "line": 10,
+    "mult": 3.4,
+    "knock": 0
+   }
+  },
+  "fin": "crimsonRazor",
+  "aura": "blood",
+  "parts": [
+   "spikeWheel",
+   "crossedPikes",
+   "redTassels"
+  ],
+  "id": "kushizashi"
+ },
+ "nagashino": {
+  "form": "teppo",
+  "name": "Vow of Nagashino",
+  "jp": "長篠",
+  "desc": "Three ranks fire in rotation behind a palisade: volleys three times as often, bullets pierce three.",
+  "mods": {
+   "units.ranged.rate": "x3",
+   "units.ranged.pierce": "=3",
+   "units.ranged.dmg": "x1.4",
+   "units.n": "=4"
+  },
+  "fin": "odaBlackGold",
+  "aura": "smoke",
+  "parts": [
+   "palisade",
+   "gunRacks",
+   "mokkoBanner"
+  ],
+  "id": "nagashino"
+ },
+ "maou": {
+  "form": "teppo",
+  "name": "Vow of the Demon King",
+  "jp": "魔王",
+  "desc": "Nobunaga’s boast: \"Demon King of the Sixth Heaven\". Rounds explode and ignite.",
+  "mods": {
+   "units.ranged.dmg": "x1.9"
+  },
+  "fx": {
+   "unitShotExplode": {
+    "r": 2.2,
+    "frac": 0.6
+   },
+   "unitShotBurn": [
+    16,
+    2
+   ]
+  },
+  "fin": "hellLacquer",
+  "aura": "embers",
+  "parts": [
+   "demonHorns",
+   "braziers",
+   "redEyeLanterns"
+  ],
+  "id": "maou"
+ },
+ "senhinawa": {
+  "form": "teppo",
+  "name": "Vow of a Thousand Matches",
+  "jp": "千火縄",
+  "desc": "Twice the gunners, whose volleys fan into cones of fire, striking every foe before them.",
+  "mods": {
+   "units.n": "=6",
+   "units.ranged.dmg": "x1.3"
+  },
+  "fx": {
+   "unitShotCone": 0.6
+  },
+  "fin": "emberIron",
+  "aura": "embers",
+  "parts": [
+   "matchCords",
+   "barrelCrown",
+   "fuseRing"
+  ],
+  "id": "senhinawa"
+ },
+ "raiko": {
+  "form": "jindaiko",
+  "name": "Vow of the Thunder Skin",
+  "jp": "雷鼓",
+  "desc": "Raijin’s eight drums. Every beat is a thunderclap: heavy damage and a stun in a wide ring.",
+  "mods": {
+   "pulse.dmg": "x4",
+   "pulse.r": "x1.4",
+   "pulse.stun": "=0.8",
+   "pulse.every": "x0.75"
+  },
+  "fx": {
+   "pulseLightning": true
+  },
+  "fin": "stormIron",
+  "aura": "lightning",
+  "parts": [
+   "drumRing",
+   "stormCloud",
+   "tomoeDisc"
+  ],
+  "id": "raiko"
+ },
+ "gunzei": {
+  "form": "jindaiko",
+  "name": "Vow of the War Host",
+  "jp": "軍勢",
+  "desc": "Towers in range also deal +35% damage and gain +12% range.",
+  "mods": {
+   "aura.haste": "=0.35",
+   "aura.dmg": "=0.35",
+   "aura.rangeUp": "=0.12",
+   "aura.range": "x1.25"
+  },
+  "fin": "indigoGold",
+  "aura": "gold",
+  "parts": [
+   "sashimonoForest",
+   "conchShell",
+   "warFan"
+  ],
+  "id": "gunzei"
+ },
+ "chibyoshi": {
+  "form": "jindaiko",
+  "name": "Vow of Blood Tempo",
+  "jp": "血拍",
+  "desc": "The tempo builds with every kill nearby. At full tempo, haste and soldier fury double.",
+  "mods": {
+   "units.dmg": "x1.6"
+  },
+  "fx": {
+   "tempo": {
+    "max": 30,
+    "decay": 1.5
+   }
+  },
+  "fin": "bloodLacquer",
+  "aura": "blood",
+  "parts": [
+   "spikedDrum",
+   "bloodTomoe",
+   "skullBraziers"
+  ],
+  "id": "chibyoshi"
+ },
+ "senpu": {
+  "form": "odachi",
+  "name": "Vow of the Whirlwind",
+  "jp": "旋風",
+  "desc": "The blades never stop: a continuous cutting storm around each warrior.",
+  "mods": {
+   "units.rate": "x2.2",
+   "units.aoe": "x1.35"
+  },
+  "fx": {
+   "whirl": true
+  },
+  "fin": "steelGale",
+  "aura": "wind",
+  "parts": [
+   "bladeSaw",
+   "windRibbons",
+   "steelFins"
+  ],
+  "id": "senpu"
+ },
+ "onikiri": {
+  "form": "odachi",
+  "name": "Vow of the Oni-Slayer",
+  "jp": "鬼斬",
+  "desc": "Named for the demon-cutting sword. Triple damage to large foes and bosses; cuts strip all plates.",
+  "mods": {
+   "units.dmg": "x1.4"
+  },
+  "fx": {
+   "bigMult": 3,
+   "stripPlates": true
+  },
+  "fin": "boneBlood",
+  "aura": "blood",
+  "parts": [
+   "oniMask",
+   "giantBlade",
+   "horns"
+  ],
+  "id": "onikiri"
+ },
+ "muramasa": {
+  "form": "odachi",
+  "name": "Vow of Muramasa",
+  "jp": "村正",
+  "desc": "Cursed blades thirst: every kill adds 8% damage (up to +240%), fading when idle.",
+  "mods": {
+   "units.dmg": "x1.3"
+  },
+  "fx": {
+   "thirst": {
+    "per": 0.08,
+    "max": 2.4,
+    "decay": 0.12
+   }
+  },
+  "fin": "cursedViolet",
+  "aura": "ghost",
+  "parts": [
+   "cursedBlades",
+   "chainedOfuda",
+   "violetMist"
+  ],
+  "id": "muramasa"
+ },
+ "iga": {
+  "form": "shinobi",
+  "name": "Vow of Iga",
+  "jp": "伊賀",
+  "desc": "More ninja join the clan. Shuriken pierce four and mark foes to take +30% damage from everything.",
+  "mods": {
+   "units.n": "=5",
+   "units.ranged.pierce": "=4",
+   "units.ranged.dmg": "x1.3"
+  },
+  "fx": {
+   "unitMark": [
+    0.3,
+    4
+   ]
+  },
+  "fin": "nightCloth",
+  "aura": "smoke",
+  "parts": [
+   "blackShroud",
+   "kunaiRing",
+   "eyeLantern"
+  ],
+  "id": "iga"
+ },
+ "koga": {
+  "form": "shinobi",
+  "name": "Vow of Kōga",
+  "jp": "甲賀",
+  "desc": "Kōga bomb-craft: thrown bombs blast crowds apart.",
+  "mods": {
+   "units.ranged.dmg": "x1.9"
+  },
+  "fx": {
+   "unitShotExplode": {
+    "r": 2.8,
+    "frac": 0.9
+   }
+  },
+  "fin": "poisonGreen",
+  "aura": "smoke",
+  "parts": [
+   "bombRacks",
+   "powderKegs",
+   "bambooTubes"
+  ],
+  "id": "koga"
+ },
+ "hanzo": {
+  "form": "shinobi",
+  "name": "Vow of Hattori Hanzō",
+  "jp": "半蔵",
+  "desc": "A master assassin joins the clan: every 3.5 s he appears beside the strongest foe for a devastating strike. All towers gain spirit sight.",
+  "mods": {},
+  "fx": {
+   "assassin": {
+    "every": 3.5,
+    "mult": 14
+   },
+   "globalDetect": true
+  },
+  "fin": "moonShadow",
+  "aura": "ghost",
+  "parts": [
+   "hoodedStatue",
+   "crescentCrest",
+   "kamaPair"
+  ],
+  "id": "hanzo"
+ },
+ "issen": {
+  "form": "iai",
+  "name": "Vow of the Single Breath",
+  "jp": "一閃",
+  "desc": "Execute threshold rises to 25%. Each draw-cut is a dash through every foe in a line.",
+  "mods": {
+   "units.execute": "=0.25",
+   "units.dmg": "x1.4"
+  },
+  "fx": {
+   "dashLine": 8
+  },
+  "fin": "whiteGold",
+  "aura": "petals",
+  "parts": [
+   "piercingKatana",
+   "petalStorm",
+   "goldHalo"
+  ],
+  "id": "issen"
+ },
+ "niten": {
+  "form": "iai",
+  "name": "Vow of Niten Ichi-ryū",
+  "jp": "二天",
+  "desc": "Musashi’s two-sword school: every strike cuts twice and hits two foes.",
+  "mods": {
+   "units.rate": "x1.5",
+   "units.dmg": "x1.3"
+  },
+  "fx": {
+   "dual": true
+  },
+  "fin": "inkBrush",
+  "aura": "ink",
+  "parts": [
+   "twinSwords",
+   "inkEnso",
+   "brushBanner"
+  ],
+  "id": "niten"
+ },
+ "kougetsu": {
+  "form": "iai",
+  "name": "Vow of the Crimson Moon",
+  "jp": "紅月",
+  "desc": "Executions burst into crimson spirit, damaging and executing nearby foes in a chain.",
+  "mods": {
+   "units.dmg": "x1.5"
+  },
+  "fx": {
+   "execBurst": {
+    "r": 3.5,
+    "frac": 0.5
+   }
+  },
+  "fin": "crimsonMoon",
+  "aura": "blood",
+  "parts": [
+   "moonDisc",
+   "radiantBlades",
+   "redLanterns"
+  ],
+  "id": "kougetsu"
+ },
+ "fudo": {
+  "form": "okarakuri",
+  "name": "Vow of Fudō Myōō",
+  "jp": "不動",
+  "desc": "The Immovable One: blocks twelve, triple health, and its slam stuns twice as long, wreathed in a flame halo.",
+  "mods": {
+   "units.block": "=12",
+   "units.hp": "x3",
+   "units.dmg": "x1.8",
+   "units.stun": "x2"
+  },
+  "fx": {
+   "flameAura": {
+    "r": 3.5,
+    "dps": 40
+   }
+  },
+  "fin": "fudoFire",
+  "aura": "embers",
+  "parts": [
+   "flameHalo",
+   "kenSword",
+   "ropeCoil"
+  ],
+  "id": "fudo"
+ },
+ "jouki": {
+  "form": "okarakuri",
+  "name": "Vow of the Steam Titan",
+  "jp": "蒸気",
+  "desc": "The colossus breathes scalding steam in a cone and attacks twice as fast.",
+  "mods": {
+   "units.rate": "x2",
+   "units.dmg": "x1.3"
+  },
+  "fx": {
+   "steamCone": {
+    "r": 6,
+    "dps": 90
+   }
+  },
+  "fin": "brassFurnace",
+  "aura": "steam",
+  "parts": [
+   "smokestacks",
+   "furnaceChest",
+   "pistons"
+  ],
+  "id": "jouki"
+ },
+ "nio": {
+  "form": "okarakuri",
+  "name": "Vow of the Niō",
+  "jp": "仁王",
+  "desc": "Twin guardians, Agyō and Ungyō: two colossi, one stunning, one cleaving.",
+  "mods": {
+   "units.n": "=2",
+   "units.hp": "x1.4",
+   "units.dmg": "x1.4"
+  },
+  "fx": {
+   "twinGuard": true
+  },
+  "fin": "temple",
+  "aura": "gold",
+  "parts": [
+   "sanmonGate",
+   "guardianFaces",
+   "templeBell"
+  ],
+  "id": "nio"
+ },
+ "tetsugen": {
+  "form": "tetsubishi",
+  "name": "Vow of the Iron Field",
+  "jp": "鉄原",
+  "desc": "Huge caltrop fields with double charges that shred plates.",
+  "mods": {
+   "traps.r": "x1.5",
+   "traps.charges": "x2",
+   "traps.dmg": "x1.5",
+   "traps.max": "=9"
+  },
+  "fx": {
+   "trapShred": 3
+  },
+  "fin": "rustIron",
+  "aura": "sparks",
+  "parts": [
+   "spikeHedgehog",
+   "caltropHopper",
+   "ironTeeth"
+  ],
+  "id": "tetsugen"
+ },
+ "jirai": {
+  "form": "tetsubishi",
+  "name": "Vow of the Landmine",
+  "jp": "地雷",
+  "desc": "Traps become buried powder mines that detonate under foes.",
+  "mods": {
+   "traps.dmg": "x5",
+   "traps.charges": "=4"
+  },
+  "fx": {
+   "mines": {
+    "r": 3.2
+   }
+  },
+  "fin": "hazardBlack",
+  "aura": "embers",
+  "parts": [
+   "powderKegs",
+   "fuseSparks",
+   "hazardBands"
+  ],
+  "id": "jirai"
+ },
+ "tsuchigumo": {
+  "form": "tetsubishi",
+  "name": "Vow of the Tsuchigumo",
+  "jp": "土蜘蛛",
+  "desc": "The earth-spider’s steel webs root foes in place for 2 s and cut them, and a brood of spider automatons hunts its ground, leaping on foes to bind and bite them.",
+  "mods": {
+   "traps.dmg": "x2"
+  },
+  "fx": {
+   "web": 2,
+   "spiders": {
+    "n": 3,
+    "hp": 150,
+    "dmg": 22,
+    "rate": 1.5,
+    "reach": 1.3,
+    "respawn": 6,
+    "speed": 9,
+    "web": 0.6,
+    "bigBonus": 1.3
+   }
+  },
+  "fin": "spiderBlack",
+  "aura": "ghost",
+  "parts": [
+   "spiderLegs",
+   "webCables",
+   "redEyes"
+  ],
+  "id": "tsuchigumo"
+ },
+ "gunrou": {
+  "form": "inugami",
+  "name": "Vow of the Pack",
+  "jp": "群狼",
+  "desc": "Twice the pack; each hound attacking the same foe adds 25% damage.",
+  "mods": {
+   "units.n": "=8",
+   "units.dmg": "x1.4"
+  },
+  "fx": {
+   "packBonus": 0.25
+  },
+  "fin": "wolfSteel",
+  "aura": "sparks",
+  "parts": [
+   "wolfHeads",
+   "howlingStatue",
+   "fangGate"
+  ],
+  "id": "gunrou"
+ },
+ "okuriinu": {
+  "form": "inugami",
+  "name": "Vow of the Okuri-inu",
+  "jp": "送り犬",
+  "desc": "Ghost-wolves that stalk from the dark: they see smoke, and crit for 3x on stunned, bleeding or rotting foes.",
+  "mods": {
+   "units.dmg": "x1.5",
+   "units.speed": "x1.3"
+  },
+  "fx": {
+   "ghostHounds": true,
+   "critOnSlow": 3
+  },
+  "fin": "ghostBlue",
+  "aura": "ghost",
+  "parts": [
+   "spiritLanterns",
+   "ghostFlames",
+   "stoneFoxes"
+  ],
+  "id": "okuriinu"
+ },
+ "jigokuken": {
+  "form": "inugami",
+  "name": "Vow of the Hellhounds",
+  "jp": "地獄犬",
+  "desc": "Iron hounds with furnace jaws: bites burn and they leave a trail of fire.",
+  "mods": {
+   "units.dmg": "x1.5"
+  },
+  "fx": {
+   "biteBurn": [
+    30,
+    3
+   ],
+   "fireTrail": 18
+  },
+  "fin": "hellLacquer",
+  "aura": "embers",
+  "parts": [
+   "jawGate",
+   "brazierPair",
+   "chains"
+  ],
+  "id": "jigokuken"
+ },
+ "kazan": {
+  "form": "kagutsuchi",
+  "name": "Vow of the Volcano",
+  "jp": "火山",
+  "desc": "Pillars become eruptions that leave pools of lava.",
+  "mods": {
+   "dmg": "x1.6",
+   "zone.r": "x1.3",
+   "zone.dur": "=6",
+   "zone.dps": "x2.5"
+  },
+  "fin": "obsidianLava",
+  "aura": "embers",
+  "parts": [
+   "volcanoCone",
+   "lavaCracks",
+   "obsidianShards"
+  ],
+  "id": "kazan"
+ },
+ "gouka": {
+  "form": "kagutsuchi",
+  "name": "Vow of Hellfire",
+  "jp": "業火",
+  "desc": "Kagutsuchi’s wrath: burning foes spread their fire to others.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "burnSpread": {
+    "r": 3,
+    "every": 0.6
+   }
+  },
+  "fin": "vermilionGod",
+  "aura": "embers",
+  "parts": [
+   "fireGodFace",
+   "flameHair",
+   "goldRays"
+  ],
+  "id": "gouka"
+ },
+ "dabi": {
+  "form": "kagutsuchi",
+  "name": "Vow of the Funeral Pyre",
+  "jp": "荼毘",
+  "desc": "Foes slain while burning explode in pyre-fire. +50% damage to burning foes.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "explodeOnKill": {
+    "r": 2.8,
+    "frac": 0.35,
+    "needBurn": true
+   },
+   "burnBonus": 0.5
+  },
+  "fin": "ashWhite",
+  "aura": "ash",
+  "parts": [
+   "pyreLogs",
+   "funeralShide",
+   "boneWhite"
+  ],
+  "id": "dabi"
+ },
+ "tamamo": {
+  "form": "kitsunebi",
+  "name": "Vow of Tamamo-no-Mae",
+  "jp": "玉藻前",
+  "desc": "The nine-tailed fox: nine wisps with double damage.",
+  "mods": {
+   "orbit.n": "=9",
+   "dmg": "x2"
+  },
+  "fin": "foxWhite",
+  "aura": "ghost",
+  "parts": [
+   "nineTails",
+   "foxMask",
+   "goldBells"
+  ],
+  "id": "tamamo"
+ },
+ "yomeiri": {
+  "form": "kitsunebi",
+  "name": "Vow of the Fox Wedding",
+  "jp": "狐の嫁入り",
+  "desc": "A procession of foxfire: each pounce leaves a lingering will-o’-wisp that burns foes passing over it.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "wispMines": {
+    "dmg": 40,
+    "life": 6
+   }
+  },
+  "fin": "lanternRed",
+  "aura": "lanterns",
+  "parts": [
+   "lanternOrbit",
+   "toriiRing",
+   "paperUmbrella"
+  ],
+  "id": "yomeiri"
+ },
+ "kitsunetsuki": {
+  "form": "kitsunebi",
+  "name": "Vow of Fox Possession",
+  "jp": "狐憑き",
+  "desc": "Wisps possess the foes they strike: for 3 s the foe rolls backward, ramming its own allies.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "charm": [
+    0.35,
+    3
+   ]
+  },
+  "fin": "possessedViolet",
+  "aura": "ghost",
+  "parts": [
+   "shimenawaWrap",
+   "redEyes",
+   "violetFlames"
+  ],
+  "id": "kitsunetsuki"
+ },
+ "tensei": {
+  "form": "hoo",
+  "name": "Vow of Rebirth",
+  "jp": "転生",
+  "desc": "The ray splits to three targets; kills release phoenix sparks that seek more prey.",
+  "mods": {
+   "beam.max": "x1.2"
+  },
+  "fx": {
+   "multiBeam": 3,
+   "killSparks": 3
+  },
+  "fin": "phoenixGold",
+  "aura": "gold",
+  "parts": [
+   "phoenixWings",
+   "tailPlumes",
+   "sunCrest"
+  ],
+  "id": "tensei"
+ },
+ "amaterasu": {
+  "form": "hoo",
+  "name": "Vow of Amaterasu",
+  "jp": "天照",
+  "desc": "A solar lance: the ray pierces every foe in a line and strips plates instantly.",
+  "mods": {
+   "dmg": "x1.5"
+  },
+  "fx": {
+   "lineBeam": true,
+   "stripPlates": true
+  },
+  "fin": "solarWhite",
+  "aura": "gold",
+  "parts": [
+   "sunDisc",
+   "mirrorShards",
+   "rayCrown"
+  ],
+  "id": "amaterasu"
+ },
+ "kaijin": {
+  "form": "hoo",
+  "name": "Vow of Ash",
+  "jp": "灰燼",
+  "desc": "The ray scorches the road; foes that die on burning ground explode.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "beamTrail": {
+    "dps": 40,
+    "life": 4
+   },
+   "explodeOnKill": {
+    "r": 2.4,
+    "frac": 0.3
+   }
+  },
+  "fin": "charred",
+  "aura": "ash",
+  "parts": [
+   "charredSpire",
+   "emberVeins",
+   "crimsonEye"
+  ],
+  "id": "kaijin"
+ },
+ "arashi": {
+  "form": "raijin",
+  "name": "Vow of the Storm King",
+  "jp": "嵐王",
+  "desc": "Chains through twenty foes; every hop stuns.",
+  "mods": {
+   "chain": "=20",
+   "stun": "=[1,0.4]",
+   "chainR": "x1.2"
+  },
+  "fin": "stormIron",
+  "aura": "lightning",
+  "parts": [
+   "bigDrumRing",
+   "stormCloud",
+   "arcs"
+  ],
+  "id": "arashi"
+ },
+ "raijuu": {
+  "form": "raijin",
+  "name": "Vow of the Raijū",
+  "jp": "雷獣",
+  "desc": "A thunder-beast leaps from foe to foe, each pounce a lightning strike.",
+  "mods": {
+   "dmg": "x1.5"
+  },
+  "fx": {
+   "thunderBeast": {
+    "hops": 10,
+    "mult": 2.5
+   }
+  },
+  "fin": "electricBlue",
+  "aura": "lightning",
+  "parts": [
+   "thunderWolf",
+   "coilSpikes",
+   "blueFlames"
+  ],
+  "id": "raijuu"
+ },
+ "kaden": {
+  "form": "raijin",
+  "name": "Vow of Overcharge",
+  "jp": "過電",
+  "desc": "Each hop adds 30% damage instead of losing it.",
+  "mods": {
+   "falloff": "=1.3",
+   "chain": "=10"
+  },
+  "fin": "copperCoil",
+  "aura": "lightning",
+  "parts": [
+   "teslaSpires",
+   "copperCoils",
+   "purpleSparks"
+  ],
+  "id": "kaden"
+ },
+ "kamikaze": {
+  "form": "fujin",
+  "name": "Vow of Frostglass",
+  "jp": "霜硝",
+  "desc": "Glacial shards that shatter on impact into a spray of splinters, with frequent critical hits.",
+  "mods": {
+   "dmg": "x1.8",
+   "multi": "=8",
+   "crit": "=[0.25,2.5]"
+  },
+  "fx": {
+   "proj": "shardFrost",
+   "fragment": {
+    "n": 4,
+    "frac": 0.45,
+    "r": 2.4
+   }
+  },
+  "fin": "frostglass",
+  "aura": "frost",
+  "parts": [
+   "iceSpire",
+   "shardOrbit",
+   "frostRing"
+  ],
+  "id": "kamikaze"
+ },
+ "tatsumaki": {
+  "form": "fujin",
+  "name": "Vow of Obsidian",
+  "jp": "黒曜",
+  "desc": "Black volcanic glass: shards cut three times deeper (bleed stacks to 14) and shear iron plates.",
+  "mods": {
+   "dmg": "x1.5",
+   "multi": "=8",
+   "bleed": "=[12,4,14]"
+  },
+  "fx": {
+   "proj": "shardObs",
+   "shredHit": 2.5
+  },
+  "fin": "obsidianShard",
+  "aura": "blood",
+  "parts": [
+   "obsidianSpire",
+   "blackShards",
+   "redVeins"
+  ],
+  "id": "tatsumaki"
+ },
+ "kamaitachi": {
+  "form": "fujin",
+  "name": "Vow of the Star Shards",
+  "jp": "星片",
+  "desc": "Shards of fallen stars lodge in foes and detonate a moment later in bursts of starlight.",
+  "mods": {
+   "dmg": "x1.6",
+   "rate": "x1.3"
+  },
+  "fx": {
+   "proj": "shardStar",
+   "lodge": {
+    "delay": 0.7,
+    "r": 2.4,
+    "frac": 0.7
+   }
+  },
+  "fin": "starShard",
+  "aura": "gold",
+  "parts": [
+   "starSpire",
+   "goldHalo",
+   "starOrbit"
+  ],
+  "id": "kamaitachi"
+ },
+ "takemikazuchi": {
+  "form": "ikazuchi",
+  "name": "Vow of Takemikazuchi",
+  "jp": "建御雷",
+  "desc": "The thunder-and-sword kami: each bolt also calls a cross of blade-lightning.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "crossStrike": {
+    "n": 4,
+    "dist": 3.5,
+    "frac": 0.5
+   }
+  },
+  "fin": "thunderGold",
+  "aura": "lightning",
+  "parts": [
+   "tsurugiRod",
+   "goldRings",
+   "arcs"
+  ],
+  "id": "takemikazuchi"
+ },
+ "kokurai": {
+  "form": "ikazuchi",
+  "name": "Vow of the Black Sky",
+  "jp": "黒雷",
+  "desc": "A permanent storm: bolts fall four times as often.",
+  "mods": {
+   "rate": "x4",
+   "dmg": "x0.55"
+  },
+  "fin": "blackStorm",
+  "aura": "lightning",
+  "parts": [
+   "darkCloud",
+   "blackSpire",
+   "purpleArcs"
+  ],
+  "id": "kokurai"
+ },
+ "tenbatsu": {
+  "form": "ikazuchi",
+  "name": "Vow of Divine Judgment",
+  "jp": "天罰",
+  "desc": "Each bolt also deals 8% of the target’s maximum health — the bane of giants.",
+  "mods": {
+   "dmg": "x1.2"
+  },
+  "fx": {
+   "pctMaxHp": 0.08
+  },
+  "fin": "judgmentWhite",
+  "aura": "gold",
+  "parts": [
+   "vajraCrown",
+   "haloRings",
+   "allSeeingEye"
+  ],
+  "id": "tenbatsu"
+ },
+ "daifuin": {
+  "form": "ofuda",
+  "name": "Vow of the Crimson Tide",
+  "jp": "紅潮",
+  "desc": "Blood blooms are huge, pass on five bleed stacks, and each one hurls a blood lance at the next foe.",
+  "mods": {
+   "dmg": "x1.5",
+   "bloom.r": "x1.6",
+   "bloom.spread": "=5",
+   "bloom.k": "x1.4"
+  },
+  "fx": {
+   "bloomLance": true
+  },
+  "fin": "crimsonTide",
+  "aura": "blood",
+  "parts": [
+   "bloodPool",
+   "crimsonSpikes",
+   "bloodChains"
+  ],
+  "id": "daifuin"
+ },
+ "juso": {
+  "form": "ofuda",
+  "name": "Vow of the Blood Pact",
+  "jp": "血盟",
+  "desc": "Every bleed stack makes a foe take +4% damage from everything. Bleed stacks to 15.",
+  "mods": {
+   "dmg": "x1.3",
+   "bleed": "=[6,5,15]"
+  },
+  "fx": {
+   "hemorrhage": 0.04
+  },
+  "fin": "bloodPact",
+  "aura": "blood",
+  "parts": [
+   "pactCandles",
+   "boneNails",
+   "bloodSeal"
+  ],
+  "id": "juso"
+ },
+ "taima": {
+  "form": "ofuda",
+  "name": "Vow of the Blood Moon",
+  "jp": "血月",
+  "desc": "Bleeding kills fill a blood moon. When it is full, a crimson moon-lance tears through every foe in a line for enormous damage.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "bloodMoon": {
+    "need": 16,
+    "mult": 14
+   }
+  },
+  "fin": "bloodMoon",
+  "aura": "blood",
+  "parts": [
+   "moonDisc",
+   "redHalo",
+   "fangRing"
+  ],
+  "id": "taima"
+ },
+ "mannen": {
+  "form": "tokiyomi",
+  "name": "Vow of the Black Sun",
+  "jp": "黒日",
+  "desc": "A black sun hangs over the rift and spits dark flares. Every 5 s it falls on the foes, drags them in and crushes them.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "blackSun": {
+    "every": 5,
+    "r": 5,
+    "mult": 14
+   }
+  },
+  "fin": "blackSun",
+  "aura": "void",
+  "parts": [
+   "blackSunDisc",
+   "coronaSpikes",
+   "voidRing"
+  ],
+  "id": "mannen"
+ },
+ "makimodoshi": {
+  "form": "tokiyomi",
+  "name": "Vow of the Abyss",
+  "jp": "深淵",
+  "desc": "Foes the rift destroys tear open smaller rifts that burn everything near them, then burst.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "abyssRift": {
+    "r": 2.6,
+    "dps": 45,
+    "life": 2.5,
+    "burst": 3
+   }
+  },
+  "fin": "abyss",
+  "aura": "void",
+  "parts": [
+   "abyssMaw",
+   "riftShards",
+   "darkChains"
+  ],
+  "id": "makimodoshi"
+ },
+ "shuuen": {
+  "form": "tokiyomi",
+  "name": "Vow of Oblivion",
+  "jp": "忘却",
+  "desc": "The rift unmakes foes: inside it they lose a share of their whole health every second, more the longer they stay.",
+  "mods": {},
+  "fx": {
+   "decay": 0.05
+  },
+  "fin": "oblivion",
+  "aura": "void",
+  "parts": [
+   "brokenHalo",
+   "ashVeins",
+   "voidShards"
+  ],
+  "id": "shuuen"
+ },
+ "sanshu": {
+  "form": "kagami",
+  "name": "Vow of the Three Shadows",
+  "jp": "三影",
+  "desc": "Two more eyes open: the ray splits into three.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "multiRay": 3
+  },
+  "fin": "threeShadows",
+  "aura": "void",
+  "parts": [
+   "tripleEye",
+   "shadowWings",
+   "voidCrown"
+  ],
+  "id": "sanshu"
+ },
+ "shokou": {
+  "form": "kagami",
+  "name": "Vow of Doom",
+  "jp": "破滅",
+  "desc": "The ray brands foes with Doom: 3 s later they take 60% of all damage dealt to them meanwhile again. A doomed foe that dies passes its doom on.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "doom": {
+    "dur": 3,
+    "frac": 0.6
+   },
+   "globalReveal": true
+  },
+  "fin": "doomGaze",
+  "aura": "void",
+  "parts": [
+   "doomEye",
+   "skullHalo",
+   "redRays"
+  ],
+  "id": "shokou"
+ },
+ "kokukyou": {
+  "form": "kagami",
+  "name": "Vow of the Void Mirror",
+  "jp": "虚鏡",
+  "desc": "The ray reflects from foe to foe six times, growing 20% stronger with each bounce.",
+  "mods": {
+   "dmg": "x1.2"
+  },
+  "fx": {
+   "reflect": {
+    "n": 6,
+    "mult": 1.2,
+    "r": 8
+   }
+  },
+  "fin": "obsidianRed",
+  "aura": "shards",
+  "parts": [
+   "blackMirror",
+   "shardOrbit",
+   "redRim"
+  ],
+  "id": "kokukyou"
+ },
+ "hyakutou": {
+  "form": "rensha",
+  "name": "Vow of a Hundred Barrels",
+  "jp": "百筒",
+  "desc": "A double drum of barrels: twice the fire rate.",
+  "mods": {
+   "rate": "x2",
+   "dmg": "x1.2"
+  },
+  "fin": "gunmetalBrass",
+  "aura": "sparks",
+  "parts": [
+   "doubleDrum",
+   "ammoBelts",
+   "shellChute"
+  ],
+  "id": "hyakutou"
+ },
+ "ryusoku": {
+  "form": "rensha",
+  "name": "Vow of Dragon’s Breath",
+  "jp": "竜息",
+  "desc": "Incendiary rounds set everything burning.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "burn": [
+    24,
+    2.5
+   ]
+  },
+  "fin": "dragonBronze",
+  "aura": "embers",
+  "parts": [
+   "dragonShroud",
+   "fireGlow",
+   "scales"
+  ],
+  "id": "ryusoku"
+ },
+ "tetsuu": {
+  "form": "rensha",
+  "name": "Vow of Iron Rain",
+  "jp": "鉄雨",
+  "desc": "Bullets pierce three and ricochet to another foe.",
+  "mods": {
+   "pierce": "=3",
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "ricochet": 1
+  },
+  "fin": "oniIron",
+  "aura": "sparks",
+  "parts": [
+   "spikedMantlet",
+   "oniPlate",
+   "rivets"
+  ],
+  "id": "tetsuu"
+ },
+ "ippatsu": {
+  "form": "odeppo",
+  "name": "Vow of One Shot",
+  "jp": "一発必中",
+  "desc": "Every shot pierces the whole line; crits are certain against wounded foes.",
+  "mods": {
+   "dmg": "x1.5",
+   "crit": "=[0.4,3]"
+  },
+  "fx": {
+   "snipeLine": true
+  },
+  "fin": "precisionBrass",
+  "aura": "sparks",
+  "parts": [
+   "extraLongBarrel",
+   "brassScope",
+   "rangefinder"
+  ],
+  "id": "ippatsu"
+ },
+ "zenjubo": {
+  "form": "odeppo",
+  "name": "Vow of Zenjubō",
+  "jp": "善住坊",
+  "desc": "Named for the sniper who shot at Nobunaga in 1570: executes non-boss foes below 25% and deals +100% to elites.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "execute": 0.25,
+   "eliteBonus": 1
+  },
+  "fin": "assassinMatte",
+  "aura": "smoke",
+  "parts": [
+   "hoodShroud",
+   "matteBarrel",
+   "redMatch"
+  ],
+  "id": "zenjubo"
+ },
+ "raihou": {
+  "form": "odeppo",
+  "name": "Vow of the Thunder Shot",
+  "jp": "雷砲",
+  "desc": "Shots explode in chain lightning through six foes.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "chainOnHit": {
+    "n": 6,
+    "frac": 0.5,
+    "r": 6
+   }
+  },
+  "fin": "copperCoil",
+  "aura": "lightning",
+  "parts": [
+   "barrelCoils",
+   "capacitors",
+   "arcs"
+  ],
+  "id": "raihou"
+ },
+ "arare": {
+  "form": "sanpatsu",
+  "name": "Vow of the Hailstorm",
+  "jp": "霰",
+  "desc": "Sixteen pellets in a wider, longer cone.",
+  "mods": {
+   "multi": "=16",
+   "range": "x1.25",
+   "spread": "x1.3",
+   "dmg": "x1.3"
+  },
+  "fin": "dragonMaw",
+  "aura": "sparks",
+  "parts": [
+   "flaredMuzzle",
+   "ironStuds",
+   "shotHopper"
+  ],
+  "id": "arare"
+ },
+ "raimei": {
+  "form": "sanpatsu",
+  "name": "Vow of the Thunderclap",
+  "jp": "雷鳴",
+  "desc": "Each blast cracks like thunder: heavier shot that stuns the small ones.",
+  "mods": {
+   "dmg": "x1.8"
+  },
+  "fx": {
+   "stunSmall": 0.8
+  },
+  "fin": "bronzeShock",
+  "aura": "lightning",
+  "parts": [
+   "recoilSprings",
+   "shockPlates",
+   "bellMouth"
+  ],
+  "id": "raimei"
+ },
+ "sange": {
+  "form": "sanpatsu",
+  "name": "Vow of Scattering Petals",
+  "jp": "散華",
+  "desc": "Pellets burst into razor petals on impact, shredding foes around the target.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "fragment": {
+    "n": 4,
+    "frac": 0.4,
+    "r": 2.2
+   }
+  },
+  "fin": "sakuraSteel",
+  "aura": "petals",
+  "parts": [
+   "bladePetals",
+   "cherryCrest",
+   "pinkSteel"
+  ],
+  "id": "sange"
+ },
+ "boukoku": {
+  "form": "kunikuzushi",
+  "name": "Vow of the Ruined Province",
+  "jp": "亡国",
+  "desc": "Shells with twice the blast radius that leave the ground burning.",
+  "mods": {
+   "splash": "x1.6",
+   "dmg": "x1.5"
+  },
+  "fx": {
+   "fireField": {
+    "r": 3.5,
+    "dps": 45,
+    "dur": 4
+   }
+  },
+  "fin": "oniBlackGold",
+  "aura": "embers",
+  "parts": [
+   "oniMuzzle",
+   "hangingChains",
+   "goldCrack"
+  ],
+  "id": "boukoku"
+ },
+ "otomo": {
+  "form": "kunikuzushi",
+  "name": "Vow of Ōtomo",
+  "jp": "大友",
+  "desc": "Ōtomo Sōrin’s twin breech-loaders: two shells per shot, reloading faster.",
+  "mods": {
+   "rate": "x1.4",
+   "dmg": "x1.2"
+  },
+  "fx": {
+   "twin": true
+  },
+  "fin": "portBronze",
+  "aura": "smoke",
+  "parts": [
+   "twinBarrels",
+   "gyoyoCrest",
+   "chamberPieces"
+  ],
+  "id": "otomo"
+ },
+ "namazu": {
+  "form": "kunikuzushi",
+  "name": "Vow of the Namazu",
+  "jp": "鯰",
+  "desc": "The earthquake-catfish: impacts send shockwaves that stun everything around them.",
+  "mods": {
+   "dmg": "x1.6"
+  },
+  "fx": {
+   "quake": {
+    "r": 7,
+    "stun": 1
+   }
+  },
+  "fin": "stoneBronze",
+  "aura": "dust",
+  "parts": [
+   "catfishBarrel",
+   "whiskers",
+   "crackedBase"
+  ],
+  "id": "namazu"
+ },
+ "kouan": {
+  "form": "tetsuhau",
+  "name": "Vow of Kōan",
+  "jp": "弘安",
+  "desc": "Captured from the Kōan-era (1281) fleet: triple cluster bomblets.",
+  "mods": {
+   "cluster.0": "=18",
+   "dmg": "x1.3"
+  },
+  "fin": "shipTimber",
+  "aura": "smoke",
+  "parts": [
+   "bombRacks",
+   "sailBanner",
+   "anchor"
+  ],
+  "id": "kouan"
+ },
+ "kokuen": {
+  "form": "tetsuhau",
+  "name": "Vow of Black Powder",
+  "jp": "黒煙",
+  "desc": "Bombs leave choking black clouds that eat at every foe inside.",
+  "mods": {
+   "dmg": "x1.3"
+  },
+  "fx": {
+   "smokeField": {
+    "r": 4,
+    "dps": 48,
+    "dur": 5,
+    "slow": 0
+   }
+  },
+  "fin": "sootIron",
+  "aura": "smoke",
+  "parts": [
+   "smokestacks",
+   "sootClouds",
+   "ironBands"
+  ],
+  "id": "kokuen"
+ },
+ "tentsui": {
+  "form": "tetsuhau",
+  "name": "Vow of Heaven’s Fall",
+  "jp": "天墜",
+  "desc": "One colossal meteor-bomb: enormous blast, slower.",
+  "mods": {
+   "dmg": "x5",
+   "splash": "x2.4",
+   "rate": "x0.55",
+   "cluster.0": "=0"
+  },
+  "fin": "redHot",
+  "aura": "embers",
+  "parts": [
+   "skywardBore",
+   "heatGlow",
+   "meteorCradle"
+  ],
+  "id": "tentsui"
+ },
+ "karyu": {
+  "form": "bohiya",
+  "name": "Vow of the Fire Dragon",
+  "jp": "火竜",
+  "desc": "Like the Ming \"fire dragon\" rocket: salvos of twelve with bigger blasts.",
+  "mods": {
+   "multi": "=12",
+   "splash": "x1.5"
+  },
+  "fin": "dragonRed",
+  "aura": "embers",
+  "parts": [
+   "dragonLauncher",
+   "finCrest",
+   "sparkTrail"
+  ],
+  "id": "karyu"
+ },
+ "hachinosu": {
+  "form": "bohiya",
+  "name": "Vow of the Hornet Nest",
+  "jp": "蜂の巣",
+  "desc": "A hive launcher of thirty-two tiny seeking rockets.",
+  "mods": {
+   "multi": "=32",
+   "dmg": "x0.6",
+   "rate": "x1.2"
+  },
+  "fin": "hiveBrass",
+  "aura": "sparks",
+  "parts": [
+   "honeycomb",
+   "hornetStripes",
+   "stingers"
+  ],
+  "id": "hachinosu"
+ },
+ "shouten": {
+  "form": "bohiya",
+  "name": "Vow of the Burning Sky",
+  "jp": "焦天",
+  "desc": "Rockets climb high and dive, ignoring shields, and leave fire where they fall.",
+  "mods": {
+   "dmg": "x1.5"
+  },
+  "fx": {
+   "topAttack": true,
+   "fireField": {
+    "r": 2,
+    "dps": 25,
+    "dur": 3
+   }
+  },
+  "fin": "emberIron",
+  "aura": "embers",
+  "parts": [
+   "siloTubes",
+   "emberSmoke",
+   "skyVanes"
+  ],
+  "id": "shouten"
+ },
+ "yaarashi": {
+  "form": "renki",
+  "name": "Vow of the Arrow Storm",
+  "jp": "矢嵐",
+  "desc": "Five crossbows on a spinning wheel.",
+  "mods": {
+   "streams": "=5",
+   "dmg": "x1.3"
+  },
+  "fin": "lacquerWheel",
+  "aura": "wind",
+  "parts": [
+   "crossbowWheel",
+   "quivers",
+   "feathers"
+  ],
+  "id": "yaarashi"
+ },
+ "dokuya": {
+  "form": "renki",
+  "name": "Vow of Poisoned Bolts",
+  "jp": "毒矢",
+  "desc": "Bolts carry stacking poison (Jiraiya’s toad-venom).",
+  "mods": {
+   "dmg": "x1.2"
+  },
+  "fx": {
+   "poison": [
+    14,
+    4
+   ]
+  },
+  "fin": "toadGreen",
+  "aura": "poison",
+  "parts": [
+   "toadIdol",
+   "venomVials",
+   "greenGlass"
+  ],
+  "id": "dokuya"
+ },
+ "tetsuya": {
+  "form": "renki",
+  "name": "Vow of Iron Bolts",
+  "jp": "鉄矢",
+  "desc": "Iron bolts pierce four and shred plates.",
+  "mods": {
+   "pierce": "=4",
+   "dmg": "x1.6"
+  },
+  "fx": {
+   "shredHit": 3
+  },
+  "fin": "blackIron",
+  "aura": "sparks",
+  "parts": [
+   "ironQuivers",
+   "spikes",
+   "boltRack"
+  ],
+  "id": "tetsuya"
+ },
+ "ryusou": {
+  "form": "oishiyumi",
+  "name": "Vow of the Dragon Spear",
+  "jp": "竜槍",
+  "desc": "Lightning-charged spears leave a crackling line that keeps cutting.",
+  "mods": {
+   "dmg": "x1.4"
+  },
+  "fx": {
+   "lineZap": {
+    "dps": 60,
+    "dur": 2.5
+   }
+  },
+  "fin": "electricBlue",
+  "aura": "lightning",
+  "parts": [
+   "dragonSpear",
+   "blueArcs",
+   "coilRing"
+  ],
+  "id": "ryusou"
+ },
+ "haritsuke": {
+  "form": "oishiyumi",
+  "name": "Vow of the Impaler",
+  "jp": "磔",
+  "desc": "Spears pin the first large foe (stun 2.5 s) and carry smaller ones along.",
+  "mods": {
+   "dmg": "x1.5"
+  },
+  "fx": {
+   "pin": 2.5
+  },
+  "fin": "ironBlood",
+  "aura": "blood",
+  "parts": [
+   "chainedHarpoons",
+   "ironHooks",
+   "pillory"
+  ],
+  "id": "haritsuke"
+ },
+ "tametomo": {
+  "form": "oishiyumi",
+  "name": "Vow of Tametomo",
+  "jp": "為朝",
+  "desc": "Minamoto no Tametomo, the archer said to sink a ship with one arrow: bolts end in a massive explosion.",
+  "mods": {
+   "dmg": "x1.6"
+  },
+  "fx": {
+   "endBlast": {
+    "r": 4,
+    "frac": 1.2
+   }
+  },
+  "fin": "whiteGold",
+  "aura": "gold",
+  "parts": [
+   "greatBow",
+   "warFan",
+   "whiteBanner"
+  ],
+  "id": "tametomo"
+ },
+ "shinigami": {
+  "form": "kusarigama",
+  "name": "Vow of the Shinigami",
+  "jp": "死神",
+  "desc": "Bone scythe-blades on every link: the chain cuts down any foe it tears below 20% (not bosses).",
+  "mods": {
+   "dmg": "x1.5"
+  },
+  "fx": {
+   "reap": 0.2
+  },
+  "fin": "boneBlack",
+  "aura": "ghost",
+  "parts": [
+   "scytheBlade",
+   "ghostFire",
+   "boneChimes"
+  ],
+  "id": "shinigami"
+ },
+ "kraken": {
+  "form": "kusarigama",
+  "name": "Vow of the Iron Kraken",
+  "jp": "鉄蛸",
+  "desc": "Four looped chains, barbed like kraken hooks, lash four foes at once.",
+  "mods": {
+   "chain.n": "=4",
+   "dmg": "x1.2"
+  },
+  "fin": "deepSea",
+  "aura": "water",
+  "parts": [
+   "chainNest",
+   "windlass",
+   "hooks"
+  ],
+  "id": "kraken"
+ },
+ "hikishio": {
+  "form": "kusarigama",
+  "name": "Vow of the Undertow",
+  "jp": "引潮",
+  "desc": "The chain runs twice as fast, and its bronze hooks tear the armour plates off whatever they touch.",
+  "mods": {
+   "chain.speed": "x2",
+   "dmg": "x1.5"
+  },
+  "fx": {
+   "shred": 3
+  },
+  "fin": "seaBronze",
+  "aura": "water",
+  "parts": [
+   "whirlpool",
+   "anchorCrest",
+   "waveCrests"
+  ],
+  "id": "hikishio"
+ }
+}

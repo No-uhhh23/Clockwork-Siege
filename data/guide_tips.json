@@ -1,0 +1,456 @@
+[
+ {
+  "id": "move",
+  "ico": "odachi",
+  "title": "Fight on foot",
+  "modes": [
+   "foot"
+  ],
+  "when": {
+   "__fn": "() => !(Battle.rights > 0) && !gTowers().length"
+  },
+  "text": {
+   "__fn": "() => `${gK('W')}${gK('A')}${gK('S')}${gK('D')} move · ${gK('LMB')} swing · ${gK('Shift')} sprint · ${gK('V')} dodge`"
+  },
+  "sub": {
+   "__fn": "() => { const nk = Battle.nextUnlockKills(); return nk ? `Break <b>${Math.max(0, nk - (Battle.stats.earn || 0))}</b> more foes to earn your first tower` : ''; }"
+  },
+  "target": {
+   "__fn": "() => { const e = gNearFoe(); return e && { x: e.x, y: e.y + (e.def.center || 0.6) * (e.scale || 1) * 2 + 1.2, z: e.z, foe: true }; }"
+  },
+  "done": {
+   "__fn": "G => (Battle.stats.earn || 0) >= 4 || G.flags.built"
+  }
+ },
+ {
+  "id": "build",
+  "ico": "yagura",
+  "title": "Build a tower",
+  "modes": [
+   "foot",
+   "map"
+  ],
+  "when": {
+   "__fn": "() => Battle.rights > 0 && World.plots.some(pl => pl.open && !pl.tower)"
+  },
+  "text": {
+   "__fn": "m => m === 'map' ? 'Click any glowing <b>+</b> plot to build your tower' : `Walk to any glowing <b>+</b> plot and press ${gK('F')}`"
+  },
+  "sub": {
+   "__fn": "() => `<span class=\"gp\">${uiIco('heisha', '#ff9a6a')}Soldiers</span><span class=\"gp\">${uiIco('onmyo', '#c9a2ff')}Magic</span><span class=\"gp\">${uiIco('yagura', '#9fd8ff')}Guns</span><br>Any path can be reset later`"
+  },
+  "target": {
+   "__fn": "() => { const h = gHere(); return gPP(gNear(World.plots.filter(pl => pl.open && !pl.tower), h.x, h.z)); }"
+  },
+  "ui": {
+   "__fn": "m => m === 'map' ? document.querySelector('#hud .tcard.b6build') : null"
+  },
+  "done": {
+   "__fn": "G => G.flags.built"
+  }
+ },
+ {
+  "id": "drum",
+  "ico": "m_wave",
+  "title": "Start the wave",
+  "modes": [
+   "foot",
+   "map",
+   "castle",
+   "tower"
+  ],
+  "when": {
+   "__fn": "() => Battle.state === 'prep' && gTowers().length > 0 && !(Battle.rights > 0)"
+  },
+  "text": {
+   "__fn": "() => `When you are ready, press ${gK('Enter')} or click the drum at the top`"
+  },
+  "sub": {
+   "__fn": "() => 'It also starts by itself when its ring runs out. Calling early pays bonus gold.'"
+  },
+  "ui": {
+   "__fn": "() => { const el = document.querySelector('.hud-ready'); return el && !el.classList.contains('hidden') ? el : null; }"
+  },
+  "done": {
+   "__fn": "() => Battle.wave >= 1"
+  }
+ },
+ {
+  "id": "aim",
+  "ico": "m_eye",
+  "title": "You are in the tower",
+  "modes": [
+   "tower"
+  ],
+  "life": 14,
+  "once": true,
+  "text": {
+   "__fn": "() => `${gK('Mouse')} look · ${gK('LMB')} fire · ${gK('RMB')} aim · ${gK('Q')} jump down`"
+  },
+  "sub": {
+   "__fn": "() => `Fill the bar, then press ${gK('Space')} for overdrive`"
+  }
+ },
+ {
+  "id": "lead",
+  "ico": "t_squad",
+  "title": "Leading the squad",
+  "modes": [
+   "lead"
+  ],
+  "life": 14,
+  "once": true,
+  "text": {
+   "__fn": "() => `Your soldiers follow you. ${gK('RMB')} rally them to a spot`"
+  },
+  "sub": {
+   "__fn": "() => `${gK('LMB')} strike · ${gK('Q')} step out of the automaton`"
+  }
+ },
+ {
+  "id": "repair",
+  "ico": "t_wrench",
+  "title": "A tower is damaged",
+  "modes": [
+   "foot",
+   "map",
+   "tower"
+  ],
+  "when": {
+   "__fn": "() => gTowers().some(t => t.dur < t.durMax * 0.6)"
+  },
+  "text": {
+   "__fn": "m => m === 'map' ? `Click it, then press ${gK('R')} to repair it` : m === 'tower' ? `Jump down with ${gK('Q')}, then press ${gK('T')} next to it` : `Stand next to it and press ${gK('T')} to repair it`"
+  },
+  "sub": {
+   "__fn": "() => 'Repairs cost gold. A broken tower stops fighting.'"
+  },
+  "target": {
+   "__fn": "() => { const h = gHere(); return gTP(gNear(gTowers().filter(t => t.dur < t.durMax * 0.6), h.x, h.z)); }"
+  },
+  "ui": {
+   "__fn": "m => m === 'map' && Hud.sel && Hud.sel.form ? gUI('[data-a=\"rep\"]') : null"
+  },
+  "done": {
+   "__fn": "G => G.flags.repair"
+  }
+ },
+ {
+  "id": "evolve",
+  "ico": "m_up",
+  "title": "Upgrade ready",
+  "modes": [
+   "foot",
+   "map",
+   "tower"
+  ],
+  "when": {
+   "__fn": "() => gTowers().some(t => t.canUpgrade())"
+  },
+  "text": {
+   "__fn": "m => m === 'map' ? 'Click the glowing <b class=\"up\">▲</b> tower and pick its next form' : m === 'tower' && Possess.active && Possess.active.canUpgrade() ? `Press ${gK('U')} to pick this tower's next form` : `Walk up to the glowing <b class=\"up\">▲</b> tower and press ${gK('U')}`"
+  },
+  "sub": {
+   "__fn": "() => 'Towers earn upgrades from the foes they break'"
+  },
+  "target": {
+   "__fn": "() => { if (Possess.active && Possess.active.canUpgrade()) return null; const h = gHere(); return gTP(gNear(gTowers().filter(t => t.canUpgrade()), h.x, h.z)); }"
+  },
+  "ui": {
+   "__fn": "m => m === 'map' && Hud.sel && Hud.sel.form && Hud.sel.canUpgrade() ? gUI('.ucards.up') : null"
+  },
+  "done": {
+   "__fn": "G => G.flags.upgraded"
+  }
+ },
+ {
+  "id": "relic",
+  "ico": "m_relic",
+  "title": "A relic dropped",
+  "modes": [
+   "foot",
+   "map",
+   "tower",
+   "castle"
+  ],
+  "when": {
+   "__fn": "() => Loot.relics.length > 0 && !Captain.carrying"
+  },
+  "text": {
+   "__fn": "m => m === 'foot' ? 'Walk over the glowing relic to pick it up' : m === 'map' ? `Press ${gK('Tab')} to go on foot, then walk over it` : m === 'castle' ? `Leap out with ${gK('Q')}, then walk over it` : `Jump down with ${gK('Q')}, then walk over it`"
+  },
+  "sub": {
+   "__fn": "() => 'Relics make your castle grow'"
+  },
+  "target": {
+   "__fn": "() => { const h = gHere(), r = gNear(Loot.relics, h.x, h.z); return r && { x: r.x, y: World.groundY(r.x, r.z) + 1.8, z: r.z }; }"
+  },
+  "done": {
+   "__fn": "G => G.flags.relic || !!Captain.carrying"
+  }
+ },
+ {
+  "id": "carry",
+  "ico": "m_castle",
+  "title": "Carry it home",
+  "modes": [
+   "foot"
+  ],
+  "when": {
+   "__fn": "() => !!Captain.carrying"
+  },
+  "text": {
+   "__fn": "() => 'Bring the relic back into the castle'"
+  },
+  "target": {
+   "__fn": "() => gWallP()"
+  },
+  "done": {
+   "__fn": "G => G.flags.home && !Captain.carrying"
+  }
+ },
+ {
+  "id": "climb",
+  "ico": "yagura",
+  "title": "Take over a tower",
+  "modes": [
+   "foot"
+  ],
+  "when": {
+   "__fn": "() => Battle.wave >= 1 && gTowers().length > 0"
+  },
+  "text": {
+   "__fn": "() => { const t = gNear(gTowers(), Captain.x, Captain.z); return t && t.branch === 'A' ? `Walk up to your barracks and press ${gK('F')} to lead its squad` : `Walk up to a tower and press ${gK('F')} to climb in`; }"
+  },
+  "sub": {
+   "__fn": "() => 'You aim and fire it yourself. With you inside it hits much harder and levels twice as fast.'"
+  },
+  "target": {
+   "__fn": "() => gTP(gNear(gTowers(), Captain.x, Captain.z))"
+  },
+  "done": {
+   "__fn": "G => G.flags.possess"
+  }
+ },
+ {
+  "id": "hop",
+  "ico": "b_towers",
+  "title": "Leap between towers",
+  "modes": [
+   "tower"
+  ],
+  "when": {
+   "__fn": "() => !!Guide.hopT()"
+  },
+  "text": {
+   "__fn": "() => `Look at the other tower and press ${gK('F')} to leap to it`"
+  },
+  "sub": {
+   "__fn": "() => 'Its number key works too. Only towers within a leap.'"
+  },
+  "target": {
+   "__fn": "() => gTP(Guide.hopT())"
+  },
+  "done": {
+   "__fn": "G => G.flags.hop"
+  }
+ },
+ {
+  "id": "gold",
+  "ico": "rs_coin",
+  "title": "Spend your gold",
+  "modes": [
+   "foot",
+   "map",
+   "tower"
+  ],
+  "when": {
+   "__fn": "() => Battle.wave >= 1 && gTowers().some(t => Loot.gold >= t.enhanceCost())"
+  },
+  "text": {
+   "__fn": "m => m === 'map' ? `Click a tower, then press ${gK('G')} to upgrade it` : m === 'tower' ? `Press ${gK('G')} to upgrade this tower` : `Stand at a tower and press ${gK('G')} to upgrade it`"
+  },
+  "sub": {
+   "__fn": "() => 'More damage and range every time. Gold comes from broken foes.'"
+  },
+  "target": {
+   "__fn": "() => { if (Possess.active) return null; const h = gHere(); return gTP(gNear(gTowers().filter(t => Loot.gold >= t.enhanceCost()), h.x, h.z)); }"
+  },
+  "ui": {
+   "__fn": "m => m === 'map' && Hud.sel && Hud.sel.form ? gUI('[data-a=\"enh\"]') : null"
+  },
+  "done": {
+   "__fn": "G => G.flags.enhance"
+  }
+ },
+ {
+  "id": "castle",
+  "ico": "m_castle",
+  "title": "Hop into the castle",
+  "modes": [
+   "foot",
+   "tower",
+   "map"
+  ],
+  "when": {
+   "__fn": "() => Battle.wave >= 1 && gTowers().length >= 2 && Loot.gold >= Towers.bulk('all').cost && !gCastleOpen()"
+  },
+  "text": {
+   "__fn": "m => m === 'map' ? 'Click the castle to open its panel' : m === 'tower' ? `Look at the castle and press ${gK('F')} to leap in` : `Run to the castle wall and press ${gK('F')} to hop in`"
+  },
+  "sub": {
+   "__fn": "() => `You have the gold to upgrade <b>all ${gTowers().length} towers</b> at once in there`"
+  },
+  "target": {
+   "__fn": "m => m === 'foot' ? gWallP() : gCastleP()"
+  },
+  "done": {
+   "__fn": "G => G.flags.castleIn"
+  }
+ },
+ {
+  "id": "upall",
+  "ico": "m_up",
+  "title": "Upgrade all your towers",
+  "modes": [
+   "castle",
+   "map",
+   "foot"
+  ],
+  "when": {
+   "__fn": "() => gCastleOpen() && gTowers().length >= 2 && Loot.gold >= Towers.bulk('all').cost"
+  },
+  "text": {
+   "__fn": "() => 'Click <b>Upgrade all</b>: every tower +1 at once'"
+  },
+  "sub": {
+   "__fn": "() => 'More damage and faster for each. <b>Catch up</b> raises only the weakest.'"
+  },
+  "ui": {
+   "__fn": "() => gUI('[data-a=\"upall\"]')"
+  },
+  "done": {
+   "__fn": "G => G.flags.upall"
+  }
+ },
+ {
+  "id": "guard",
+  "ico": "w_gate",
+  "title": "Upgrade the castle",
+  "modes": [
+   "foot",
+   "castle",
+   "map"
+  ],
+  "when": {
+   "__fn": "() => Battle.wave >= 2 && Loot.gold >= shopCost('walls', Castle.shop('walls'))"
+  },
+  "text": {
+   "__fn": "m => `Press ${gK('O')} to open <b>Castle Upgrades</b>`"
+  },
+  "sub": {
+   "__fn": "() => 'Gold buys walls, guns, tower and treasury upgrades · they never run out'"
+  },
+  "target": {
+   "__fn": "() => null"
+  },
+  "ui": {
+   "__fn": "() => gCastleOpen() ? Hud.panel.querySelector('[data-a=\"castup\"]') : null"
+  },
+  "done": {
+   "__fn": "G => G.flags.guard || Castle.shopTotal() > 0"
+  }
+ },
+ {
+  "id": "gear",
+  "ico": "m_armor",
+  "title": "Gear found",
+  "modes": [
+   "foot",
+   "map",
+   "tower",
+   "castle",
+   "lead"
+  ],
+  "when": {
+   "__fn": "G => !!G.flags.gearNew"
+  },
+  "text": {
+   "__fn": "() => `Press ${gK('U')}: new gear is worn at once, and upgrade tokens are spent there`"
+  },
+  "done": {
+   "__fn": "G => G.flags.inv"
+  }
+ },
+ {
+  "id": "keep",
+  "ico": "k_gun",
+  "title": "Man the keep",
+  "modes": [
+   "foot",
+   "castle",
+   "tower"
+  ],
+  "when": {
+   "__fn": "() => Castle.keepReady()"
+  },
+  "text": {
+   "__fn": "m => { const n = escapeHtml(KEEP_TREES[Castle.P.keep.tree].name); return m === 'castle' ? `Press ${gK('E')} to man the ${n}` : m === 'tower' ? `Leap into the castle with ${gK('F')}, then press ${gK('E')} to man the ${n}` : `At the castle wall press ${gK('R')} to man the ${n}`; }"
+  },
+  "sub": {
+   "__fn": "() => 'The castle\\'s own great weapon. It grows with the castle.'"
+  },
+  "target": {
+   "__fn": "() => Captain.inVillage() ? null : gWallP()"
+  },
+  "ui": {
+   "__fn": "() => gCastleOpen() ? gUI('[data-a=\"man\"]') : null"
+  },
+  "done": {
+   "__fn": "G => G.flags.keep"
+  }
+ },
+ {
+  "id": "mapview",
+  "ico": "m_camp",
+  "title": "The map view",
+  "modes": [
+   "foot"
+  ],
+  "when": {
+   "__fn": "() => Battle.wave >= 3"
+  },
+  "text": {
+   "__fn": "() => `Press ${gK('Tab')} to see the whole field from above`"
+  },
+  "sub": {
+   "__fn": "() => `Click towers there for all their options. ${gK('Tab')} again to come back.`"
+  },
+  "done": {
+   "__fn": "G => G.flags.map"
+  }
+ },
+ {
+  "id": "engineer",
+  "ico": "t_eng",
+  "title": "Put villagers to work",
+  "modes": [
+   "map"
+  ],
+  "when": {
+   "__fn": "() => false"
+  },
+  "text": {
+   "__fn": "() => `Click a tower and press its ${uiIco('t_eng')} engineer tile`"
+  },
+  "sub": {
+   "__fn": "() => 'An engineer repairs the tower and makes it stronger'"
+  },
+  "ui": {
+   "__fn": "() => Hud.sel && Hud.sel.form ? gUI('[data-a=\"eng\"]') : null"
+  },
+  "done": {
+   "__fn": "G => G.flags.engineer || Towers.list.some(t => t.engineer)"
+  }
+ }
+]

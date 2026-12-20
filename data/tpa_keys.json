@@ -1,0 +1,22 @@
+{
+ "bow": [
+  "bow",
+  "musket",
+  "mini1",
+  "mini"
+ ],
+ "sling": [
+  "sling",
+  "slingshot",
+  "chistera",
+  "mortar",
+  "rocket"
+ ],
+ "spear": [
+  "javelin",
+  "arquebus",
+  "longgun",
+  "sniper",
+  "rail50"
+ ]
+}

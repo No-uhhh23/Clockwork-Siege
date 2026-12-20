@@ -1,0 +1,31 @@
+{
+ "numCap": 7,
+ "hpCap": 60,
+ "promote": 2.2,
+ "budget": 5.3,
+ "hp": 0.65,
+ "hpLate": 0.06,
+ "hpAt": {
+  "__fn": "hpAt(mi) { return this.hp / (1 + this.hpLate * (mi || 0)); }"
+ },
+ "small": 2.5,
+ "smallRealm": 0.35,
+ "smallWave": 2,
+ "smallAt": {
+  "__fn": "smallAt(mi, w) { const W = (MAPS[mi] || MAPS[0]).waves; return this.small + this.smallRealm * (mi || 0) + this.smallWave * Math.min(1, (w - 1) / Math.max(1, W - 1)); }"
+ },
+ "capK": 3,
+ "max": 700,
+ "gold": 1.8918918918918919,
+ "goldAt": {
+  "__fn": "goldAt(mi, w) { return this.gold / this.smallAt(mi, w); }"
+ },
+ "xp": 0.47297297297297297,
+ "drop": 0.4054054054054054,
+ "txp": 2.6,
+ "sides": 0.35,
+ "open": 2.6,
+ "window": 22,
+ "speed": 1,
+ "thin": 0.74
+}

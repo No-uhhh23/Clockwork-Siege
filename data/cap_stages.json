@@ -1,0 +1,342 @@
+[
+ null,
+ {
+  "name": "Peasant",
+  "jp": "百姓",
+  "gi": "#454a7e",
+  "sleeves": 0,
+  "pants": "#3c4054",
+  "len": "calf",
+  "feet": "bare",
+  "head": "kasa",
+  "belt": "#1a1716",
+  "weapon": "stick"
+ },
+ {
+  "name": "Village Guard",
+  "jp": "村守",
+  "gi": "#454a7e",
+  "sleeves": 1,
+  "pants": "#363a52",
+  "len": "ankle",
+  "feet": "sandal",
+  "head": "kasa",
+  "belt": "#1a1716",
+  "wraps": "#e8dfcc",
+  "weapon": "plain"
+ },
+ {
+  "name": "Wandering Swordsman",
+  "jp": "浪人",
+  "gi": "#4e5888",
+  "sleeves": 0,
+  "vest": "#25485a",
+  "torn": 1,
+  "pants": "#242e4e",
+  "len": "short",
+  "feet": "sandal",
+  "head": "band",
+  "band": "#a8a294",
+  "topknot": 1,
+  "belt": "#b59a6a",
+  "sheath": "#6a4a2c",
+  "weapon": "bokken"
+ },
+ {
+  "name": "Sword Hand",
+  "jp": "剣士",
+  "gi": "#36447a",
+  "sleeves": 1,
+  "torn": 1,
+  "pants": "#20294a",
+  "len": "ankle",
+  "feet": "wrap",
+  "head": "band",
+  "band": "#a8a294",
+  "topknot": 1,
+  "belt": "#b59a6a",
+  "bracer": "#6b4a30",
+  "shin": {
+   "wrap": "#8a7a62"
+  },
+  "sheath": "#2a1d18",
+  "weapon": "katana"
+ },
+ {
+  "name": "Foot Captain",
+  "jp": "足軽頭",
+  "gi": "#2e3c6a",
+  "sleeves": 1,
+  "pants": "#1c2442",
+  "len": "ankle",
+  "feet": "tabi",
+  "tabi": "#2a2f45",
+  "head": "band",
+  "band": "#26305a",
+  "plate": 1,
+  "topknot": 1,
+  "belt": "#2a3560",
+  "do": {
+   "col": "#7a5a3c",
+   "trim": "#4a3424",
+   "lam": 0,
+   "front": 1
+  },
+  "sode": {
+   "col": "#6b4a30",
+   "trim": "#3a2a1c",
+   "size": 0.6,
+   "n": 2
+  },
+  "kote": {
+   "col": "#8a9096",
+   "trim": "#5b5a56"
+  },
+  "shin": {
+   "col": "#8a9096",
+   "trim": "#5b5a56"
+  },
+  "sheath": "#2a1d18",
+  "weapon": "katana"
+ },
+ {
+  "name": "Warrior",
+  "jp": "武士",
+  "gi": "#28345e",
+  "sleeves": 1,
+  "pants": "#1a2140",
+  "len": "ankle",
+  "feet": "tabi",
+  "tabi": "#26305a",
+  "head": "band",
+  "band": "#b8291f",
+  "topknot": 1,
+  "belt": "#2a3560",
+  "do": {
+   "col": "#86b0a8",
+   "trim": "#c4923e",
+   "lam": 4,
+   "top": "#a3241b"
+  },
+  "sode": {
+   "col": "#7a5236",
+   "trim": "#c4923e",
+   "size": 0.72,
+   "n": 3
+  },
+  "kote": {
+   "col": "#26305a",
+   "trim": "#c4923e"
+  },
+  "kusazuri": {
+   "col": "#7a5236",
+   "trim": "#3a2a1c"
+  },
+  "shin": {
+   "col": "#26305a",
+   "trim": "#c4923e"
+  },
+  "sheath": "#16110f",
+  "weapon": "katana"
+ },
+ {
+  "name": "Lacquered Samurai",
+  "jp": "漆武者",
+  "gi": "#222a4c",
+  "sleeves": 1,
+  "pants": "#181e3a",
+  "len": "ankle",
+  "feet": "tabi",
+  "tabi": "#16110f",
+  "head": "band",
+  "band": "#b8291f",
+  "topknot": 1,
+  "belt": "#2a3560",
+  "do": {
+   "col": "#a3241b",
+   "trim": "#e3bb55",
+   "lam": 3,
+   "top": "#16110f",
+   "emblem": "#e3bb55",
+   "two": "#16110f"
+  },
+  "sode": {
+   "col": "#a3241b",
+   "trim": "#16110f",
+   "size": 0.95,
+   "n": 5,
+   "lace": "#e3bb55"
+  },
+  "kote": {
+   "col": "#16110f",
+   "trim": "#a3241b"
+  },
+  "kusazuri": {
+   "col": "#a3241b",
+   "trim": "#16110f"
+  },
+  "shin": {
+   "col": "#a3241b",
+   "trim": "#16110f",
+   "gold": 1
+  },
+  "sheath": "#16110f",
+  "weapon": "katana"
+ },
+ {
+  "name": "Bannerman",
+  "jp": "旗本",
+  "gi": "#222a4c",
+  "sleeves": 1,
+  "pants": "#181e3a",
+  "len": "ankle",
+  "feet": "tabi",
+  "tabi": "#16110f",
+  "head": "kabuto",
+  "topknot": 0,
+  "belt": "#2a3560",
+  "kabuto": {
+   "bowl": "#5e4630",
+   "shikoro": "#5e4630",
+   "crest": "kuwagata",
+   "crestCol": "#c9ced3",
+   "size": 0.75
+  },
+  "mask": {
+   "kind": "menpo",
+   "col": "#3a2c20"
+  },
+  "do": {
+   "col": "#6a5038",
+   "trim": "#3a2a1c",
+   "lam": 6
+  },
+  "sode": {
+   "col": "#6a5038",
+   "trim": "#3a2a1c",
+   "size": 1,
+   "n": 6
+  },
+  "kote": {
+   "col": "#4a3626",
+   "trim": "#26305a"
+  },
+  "kusazuri": {
+   "col": "#6a5038",
+   "trim": "#3a2a1c"
+  },
+  "shin": {
+   "col": "#5e4630",
+   "trim": "#26305a"
+  },
+  "cape": "#6e5a40",
+  "sheath": "#16110f",
+  "weapon": "katana"
+ },
+ {
+  "name": "Crimson General",
+  "jp": "赤備え",
+  "gi": "#222a4c",
+  "sleeves": 1,
+  "pants": "#181e3a",
+  "len": "ankle",
+  "feet": "tabi",
+  "tabi": "#16110f",
+  "head": "kabuto",
+  "belt": "#8a7346",
+  "kabuto": {
+   "bowl": "#16110f",
+   "shikoro": "#a3241b",
+   "crest": "kuwagata",
+   "crestCol": "#e3bb55",
+   "size": 1
+  },
+  "mask": {
+   "kind": "menpo",
+   "col": "#8a1d15"
+  },
+  "do": {
+   "col": "#a3241b",
+   "trim": "#e3bb55",
+   "lam": 7,
+   "top": "#16110f"
+  },
+  "sode": {
+   "col": "#a3241b",
+   "trim": "#e3bb55",
+   "size": 1.1,
+   "n": 6
+  },
+  "kote": {
+   "col": "#a3241b",
+   "trim": "#16110f"
+  },
+  "kusazuri": {
+   "col": "#a3241b",
+   "trim": "#e3bb55"
+  },
+  "shin": {
+   "col": "#a3241b",
+   "trim": "#e3bb55",
+   "gold": 1
+  },
+  "sheath": "#16110f",
+  "weapon": "goldKatana"
+ },
+ {
+  "name": "Demon Shogun",
+  "jp": "鬼将軍",
+  "gi": "#1c2242",
+  "sleeves": 1,
+  "pants": "#161b34",
+  "len": "ankle",
+  "feet": "tabi",
+  "tabi": "#16110f",
+  "head": "kabuto",
+  "belt": "#8a7346",
+  "kabuto": {
+   "bowl": "#16110f",
+   "shikoro": "#a3241b",
+   "crest": "kuwagata",
+   "crestCol": "#ffd27a",
+   "size": 1.3,
+   "disc": 1
+  },
+  "mask": {
+   "kind": "oni",
+   "col": "#b8291f"
+  },
+  "do": {
+   "col": "#a3241b",
+   "trim": "#ffd27a",
+   "lam": 8,
+   "top": "#16110f"
+  },
+  "sode": {
+   "col": "#a3241b",
+   "trim": "#ffd27a",
+   "size": 1.2,
+   "n": 7
+  },
+  "kote": {
+   "col": "#a3241b",
+   "trim": "#16110f"
+  },
+  "kusazuri": {
+   "col": "#a3241b",
+   "trim": "#ffd27a"
+  },
+  "shin": {
+   "col": "#a3241b",
+   "trim": "#ffd27a",
+   "gold": 1
+  },
+  "banner": {
+   "col": "#16110f",
+   "mon": "gear"
+  },
+  "swords": 2,
+  "sheath": "#16110f",
+  "weapon": "radiant"
+ }
+]

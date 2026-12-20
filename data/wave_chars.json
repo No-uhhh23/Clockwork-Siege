@@ -1,0 +1,32 @@
+{
+ "swarm": {
+  "mu": 0,
+  "sd": 0.7,
+  "gapK": 0.6,
+  "wave": 0.5,
+  "surround": true,
+  "n": 1.25
+ },
+ "army": {
+  "mu": 0.5,
+  "sd": 1.05,
+  "gapK": 1,
+  "wave": 1.6
+ },
+ "invasion": {
+  "mu": 1,
+  "sd": 0.6,
+  "gapK": 1.3,
+  "wave": 0,
+  "escort": 0.12,
+  "reach": true
+ },
+ "heavy": {
+  "mu": 0.9,
+  "sd": 0.5,
+  "gapK": 1.1,
+  "wave": 0.8,
+  "tough": 5,
+  "escort": 0.15
+ }
+}

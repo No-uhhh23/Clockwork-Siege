@@ -1,0 +1,212 @@
+{
+ "shot": {
+  "__fn": "() => 'shot'"
+ },
+ "sniper": {
+  "__fn": "() => 'sniper'"
+ },
+ "musket": {
+  "__fn": "() => 'musket'"
+ },
+ "rifle": {
+  "__fn": "() => 'rifle'"
+ },
+ "sniperRifle": {
+  "__fn": "() => 'sniperCap'"
+ },
+ "volleyGun": {
+  "__fn": "() => 'volley'"
+ },
+ "volley": {
+  "__fn": "() => 'volley'"
+ },
+ "scatter": {
+  "__fn": "() => 'scatter'"
+ },
+ "cannon": {
+  "__fn": "() => 'cannon'"
+ },
+ "cannonBig": {
+  "__fn": "() => 'cannonBig'"
+ },
+ "mortar": {
+  "__fn": "() => 'mortar'"
+ },
+ "salvo": {
+  "__fn": "() => 'salvo'"
+ },
+ "rocketLaunch": {
+  "__fn": "() => 'rocketLaunch'"
+ },
+ "trebLaunch": {
+  "__fn": "() => 'trebLaunch'"
+ },
+ "boom": {
+  "__fn": "() => 'boom'"
+ },
+ "boomBig": {
+  "__fn": "() => 'boomBig'"
+ },
+ "bow": {
+  "__fn": "() => 'bow'"
+ },
+ "ballista": {
+  "__fn": "() => 'ballista'"
+ },
+ "whoosh": {
+  "__fn": "o => o.heavy ? 'whooshH' : 'whoosh'"
+ },
+ "cutHit": {
+  "__fn": "o => 'cut' + (o.wood ? 'W' : o.plate ? 'P' : '') + szK(o.size)"
+ },
+ "cutKill": {
+  "__fn": "o => 'kill' + szK(o.size)"
+ },
+ "__kill": {
+  "__fn": "o => 'kill' + szK(o.size)"
+ },
+ "projHit": {
+  "__fn": "o => ({ arrow: 'hitArrow', yari: 'hitArrow', stone: 'hitStone', pelota: 'hitPelota', knife: 'hitKnife', shuriken: 'hitKnife', bullet: 'hitBullet' })[o.k] || 'hitSlash'"
+ },
+ "stab": {
+  "__fn": "() => 'stab'"
+ },
+ "slash": {
+  "__fn": "() => 'slash'"
+ },
+ "bite": {
+  "__fn": "() => 'bite'"
+ },
+ "plateBreak": {
+  "__fn": "() => 'plateBreak'"
+ },
+ "ramStep": {
+  "__fn": "o => 'step' + szK(o.size)"
+ },
+ "spiderStep": {
+  "__fn": "() => 'skitter'"
+ },
+ "ramVoice": {
+  "__fn": "o => 'v_' + (VOICE_FAM[o.fam] || (o.size === 'XL' || o.size === 'XXL' ? 'deep' : o.size === 'L' ? 'roar' : 'ram'))"
+ },
+ "capHurt": {
+  "__fn": "o => o.sev >= 2 ? 'capHurtH' : o.sev >= 1 ? 'capHurtM' : 'capHurt'"
+ },
+ "capBeat": {
+  "__fn": "() => 'capBeat'"
+ },
+ "siegeShot": {
+  "__fn": "() => 'siegeShot'"
+ },
+ "siegeHit": {
+  "__fn": "() => 'siegeHit'"
+ },
+ "zap": {
+  "__fn": "() => 'zap'"
+ },
+ "thunder": {
+  "__fn": "() => 'thunder'"
+ },
+ "railShot": {
+  "__fn": "() => 'railShot'"
+ },
+ "spellSpirit": {
+  "__fn": "() => 'spellSpirit'"
+ },
+ "spellFire": {
+  "__fn": "() => 'spellFire'"
+ },
+ "spellStorm": {
+  "__fn": "() => 'spellStorm'"
+ },
+ "spellVoid": {
+  "__fn": "() => 'spellVoid'"
+ },
+ "siege50": {
+  "__fn": "() => 'siege50'"
+ },
+ "waveCall": {
+  "__fn": "o => WAVE_CALLS[(o.v | 0) % WAVE_CALLS.length]"
+ },
+ "chargeCall": {
+  "__fn": "() => 'hornHorde'"
+ },
+ "giantCall": {
+  "__fn": "() => 'hornBoss'"
+ },
+ "warlordCall": {
+  "__fn": "() => 'hornWar'"
+ },
+ "standCall": {
+  "__fn": "() => 'standCall'"
+ },
+ "heartCall": {
+  "__fn": "() => 'heartCall'"
+ },
+ "dreadCall": {
+  "__fn": "() => 'dreadCall'"
+ },
+ "slingRel": {
+  "__fn": "() => k"
+ },
+ "slingshotRel": {
+  "__fn": "() => k"
+ },
+ "chisteraRel": {
+  "__fn": "() => k"
+ },
+ "spearThrow": {
+  "__fn": "() => k"
+ },
+ "rlQuiver": {
+  "__fn": "() => k"
+ },
+ "rlNock": {
+  "__fn": "() => k"
+ },
+ "rlDraw": {
+  "__fn": "() => k"
+ },
+ "rlRam": {
+  "__fn": "() => k"
+ },
+ "rlPowder": {
+  "__fn": "() => k"
+ },
+ "rlCock": {
+  "__fn": "() => k"
+ },
+ "rlTurn": {
+  "__fn": "() => k"
+ },
+ "rlPouch": {
+  "__fn": "() => k"
+ },
+ "rlBand": {
+  "__fn": "() => k"
+ },
+ "rlBall": {
+  "__fn": "() => k"
+ },
+ "rlPot": {
+  "__fn": "() => k"
+ },
+ "rlRocket": {
+  "__fn": "() => k"
+ },
+ "rlBolt": {
+  "__fn": "() => k"
+ },
+ "rlBoltIn": {
+  "__fn": "() => k"
+ },
+ "rlSpear": {
+  "__fn": "() => k"
+ },
+ "rlVent": {
+  "__fn": "() => k"
+ },
+ "rlCell": {
+  "__fn": "() => k"
+ }
+}

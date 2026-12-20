@@ -1,0 +1,14 @@
+{
+ "hole": 0,
+ "scorch": 1,
+ "crater": 2,
+ "zap": 3,
+ "void": 4,
+ "blood": 5,
+ "frost": 6,
+ "crack": 7,
+ "line": 8,
+ "lava": 9,
+ "slash": 10,
+ "ring": 11
+}

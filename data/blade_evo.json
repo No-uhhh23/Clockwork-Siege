@@ -1,0 +1,105 @@
+[
+ null,
+ {
+  "kind": "katana",
+  "evo": 1,
+  "len": 1.06,
+  "w": 0.027,
+  "curve": 0.06,
+  "blade": "#dfe9f0",
+  "edge": "#f6fcff",
+  "hilt": "#e6eef3",
+  "wrap": "#7fc8e8",
+  "tsuba": "#d6e8f0",
+  "guard": "cloud",
+  "tassel": "#8fd8ff",
+  "glow": "#bfeaff",
+  "glowK": 0.22,
+  "trail": [
+   0.85,
+   1,
+   1.1
+  ]
+ },
+ {
+  "kind": "katana",
+  "evo": 2,
+  "len": 1.2,
+  "w": 0.038,
+  "curve": 0.085,
+  "blade": "#d2e4dc",
+  "edge": "#effff8",
+  "hilt": "#123a34",
+  "wrap": "#3fd0a8",
+  "tsuba": "#2f9a80",
+  "guard": "swept",
+  "fuller": "#3e5a54",
+  "chased": [
+   "#3fd0a8",
+   0.25,
+   1,
+   0.35
+  ],
+  "tassel": "#5fe0b8",
+  "glow": "#7affd0",
+  "glowK": 0.38,
+  "trail": [
+   0.7,
+   1.1,
+   0.95
+  ]
+ },
+ {
+  "kind": "katana",
+  "evo": 3,
+  "len": 1.3,
+  "w": 0.072,
+  "curve": 0.07,
+  "blade": "#566074",
+  "edge": "#d2e0ff",
+  "hilt": "#1a1530",
+  "wrap": "#8a80a8",
+  "tsuba": "#d4cee0",
+  "guard": "gear",
+  "bolts": 1,
+  "th": 0.0115,
+  "wheels": 4,
+  "glow": "#9ab8ff",
+  "glowK": 0.85,
+  "trail": [
+   0.8,
+   0.85,
+   1.25
+  ]
+ },
+ {
+  "kind": "katana",
+  "evo": 4,
+  "len": 1.95,
+  "w": 0.07,
+  "th": 0.0125,
+  "curve": 0.21,
+  "blade": "#f1e8cc",
+  "edge": "#fffbe8",
+  "chased": [
+   "#e9b956",
+   0.2,
+   1,
+   0.25
+  ],
+  "hilt": "#16110f",
+  "wrap": "#e3bb55",
+  "tsuba": "#ffd27a",
+  "guard": "sun",
+  "tassel": "#fff2c8",
+  "longHilt": 1,
+  "fuller": "#b89a5a",
+  "glow": "#ffe6a0",
+  "glowK": 0.5,
+  "trail": [
+   1.15,
+   1,
+   0.75
+  ]
+ }
+]

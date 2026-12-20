@@ -1,0 +1,395 @@
+{
+ "rows": 256,
+ "cap": {
+  "lite": 26,
+  "low": 50,
+  "medium": 100,
+  "high": 150,
+  "ultra": 190
+ },
+ "kind": {
+  "XS": 80,
+  "S": 80,
+  "M": 64,
+  "L": 40,
+  "XL": 16,
+  "XXL": 10
+ },
+ "loK": 0.7,
+ "order": {
+  "lo": 0,
+  "hi": 1,
+  "boss": 2
+ },
+ "pieces": {
+  "XS": 5,
+  "S": 7,
+  "M": 9,
+  "L": 12,
+  "XL": 16,
+  "XXL": 20,
+  "BOSS": 30
+ },
+ "life": 2.5,
+ "fade": 0.8,
+ "grow": 1.5,
+ "crowdLife": 1.3,
+ "gutsAt": {
+  "L": 1,
+  "XL": 1,
+  "XXL": 1
+ },
+ "giant": {
+  "boss": [
+   1.25,
+   2.2
+  ],
+  "titan": [
+   0.95,
+   1.75
+  ],
+  "heart": [
+   0.8,
+   1.5
+  ],
+  "war": [
+   0.5,
+   1.05
+  ],
+  "big": [
+   0.36,
+   0.84
+  ]
+ },
+ "hue": {
+  "iron": [
+   2.5,
+   0.62,
+   0.08
+  ],
+  "fire": [
+   2.8,
+   0.8,
+   0.1
+  ],
+  "magic": [
+   0.5,
+   1.1,
+   2.8
+  ],
+  "void": [
+   1.5,
+   0.3,
+   2.9
+  ],
+  "venom": [
+   0.5,
+   2,
+   0.3
+  ]
+ },
+ "flat": [
+  "scuttler",
+  "scrapbeetle",
+  "crawler",
+  "grinder",
+  "siegebeetle",
+  "dollspider",
+  "jorogumo",
+  "scuttlegrinder",
+  "scorpion"
+ ],
+ "STY": {
+  "topple": 0,
+  "flat": 1,
+  "back": 2,
+  "tuck": 2,
+  "curl": 3,
+  "splay": 4,
+  "slump": 5,
+  "toppleB": 6,
+  "side": 7
+ },
+ "styleOf": {
+  "scuttler": "tuck",
+  "dollspider": "tuck",
+  "jorogumo": "tuck",
+  "scuttlegrinder": "tuck",
+  "spikedcrawler": "tuck",
+  "ushioni": "tuck",
+  "scrapbeetle": "flat",
+  "crawler": "flat",
+  "grinder": "flat",
+  "siegebeetle": "flat",
+  "scorpion": "flat",
+  "tinder": "flat",
+  "mukuro": "flat",
+  "centipedlet": "curl",
+  "scythe": "curl",
+  "centipede": "curl",
+  "snake": "curl",
+  "tessotrain": "curl",
+  "stego": "splay",
+  "ankylet": "splay",
+  "pangolin": "splay",
+  "roller": "splay",
+  "snapper": "splay",
+  "genbu": "splay",
+  "pondturtle": "splay",
+  "octo": "splay",
+  "gianocto": "splay",
+  "impactram": "splay",
+  "hound": "splay",
+  "minitread": "slump",
+  "treadram": "slump",
+  "treadbeast": "slump",
+  "ironmace": "slump",
+  "ramblade": "slump",
+  "bellram": "slump",
+  "kikkosha": "slump",
+  "kunikuzushi": "slump",
+  "tekkosen": "slump",
+  "ape": "toppleB",
+  "golem": "toppleB",
+  "kagutsu": "toppleB",
+  "karasu": "toppleB",
+  "ozaru": "tuck",
+  "nio": "slump",
+  "carp": "side",
+  "wanyudo": "side",
+  "pendulum": "side"
+ },
+ "styleT": {
+  "0": [
+   1,
+   1
+  ],
+  "1": [
+   1,
+   1.1
+  ],
+  "2": [
+   0.9,
+   1.45
+  ],
+  "3": [
+   0.6,
+   1.9
+  ],
+  "4": [
+   0.75,
+   1.35
+  ],
+  "5": [
+   0.6,
+   1.2
+  ],
+  "6": [
+   1,
+   1.05
+  ],
+  "7": [
+   1,
+   1
+  ]
+ },
+ "curl": {
+  "centipedlet": 4.6,
+  "scythe": 4.6,
+  "centipede": 4.4,
+  "snake": 3.8,
+  "tessotrain": 1.9
+ },
+ "pool": {
+  "tuck": [
+   [
+    "splay",
+    3
+   ],
+   [
+    "topple",
+    3
+   ],
+   [
+    "tuck",
+    1
+   ],
+   [
+    "side",
+    2
+   ]
+  ],
+  "flat": [
+   [
+    "splay",
+    3
+   ],
+   [
+    "side",
+    2
+   ],
+   [
+    "topple",
+    2
+   ],
+   [
+    "flat",
+    1
+   ]
+  ],
+  "curl": [
+   [
+    "curl",
+    3
+   ],
+   [
+    "side",
+    2
+   ],
+   [
+    "splay",
+    2
+   ]
+  ],
+  "splay": [
+   [
+    "splay",
+    3
+   ],
+   [
+    "topple",
+    2
+   ],
+   [
+    "side",
+    2
+   ],
+   [
+    "toppleB",
+    1
+   ]
+  ],
+  "slump": [
+   [
+    "slump",
+    3
+   ],
+   [
+    "side",
+    2
+   ],
+   [
+    "topple",
+    2
+   ]
+  ],
+  "toppleB": [
+   [
+    "toppleB",
+    3
+   ],
+   [
+    "topple",
+    2
+   ],
+   [
+    "side",
+    2
+   ]
+  ],
+  "side": [
+   [
+    "side",
+    3
+   ],
+   [
+    "topple",
+    2
+   ],
+   [
+    "slump",
+    1
+   ]
+  ],
+  "topple": [
+   [
+    "topple",
+    3
+   ],
+   [
+    "side",
+    2
+   ],
+   [
+    "toppleB",
+    2
+   ],
+   [
+    "splay",
+    1
+   ]
+  ]
+ },
+ "vars": [
+  [
+   0,
+   0.08,
+   0.08
+  ],
+  [
+   1,
+   0.3,
+   0.46
+  ],
+  [
+   2,
+   0.28,
+   0.42
+  ],
+  [
+   3,
+   0.26,
+   0.38
+  ],
+  [
+   4,
+   0.24,
+   0.34
+  ]
+ ],
+ "varW": {
+  "norm": [
+   3,
+   3,
+   2,
+   2,
+   0
+  ],
+  "blast": [
+   3,
+   1,
+   2,
+   0,
+   4
+  ],
+  "heavy": [
+   2,
+   2,
+   2,
+   1,
+   3
+  ],
+  "crowd": [
+   5,
+   4,
+   1,
+   2,
+   0
+  ]
+ },
+ "slide": 5.5,
+ "slideK": 0.85,
+ "blowK": 0.35,
+ "twist": 0.45,
+ "tJit": 0.15
+}

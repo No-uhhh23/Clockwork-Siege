@@ -1,0 +1,15 @@
+{
+ "every": 6,
+ "n0": 5,
+ "nMax": 8,
+ "firstT": 45,
+ "easyT": 12,
+ "scale": 1.3,
+ "escort": 0.65,
+ "spd": 1.12,
+ "back": 46,
+ "joinFrom": 2,
+ "joinP": 0.35,
+ "joinEvery": 12,
+ "joinMax": 2
+}

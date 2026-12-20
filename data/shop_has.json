@@ -1,0 +1,23 @@
+{
+ "cannons": {
+  "__fn": "C => C.asc('gun') > 0"
+ },
+ "volley": {
+  "__fn": "C => C.asc('gun') > 0 || C.asc('turret') > 0"
+ },
+ "loops": {
+  "__fn": "C => C.asc('turret') > 0"
+ },
+ "outer": {
+  "__fn": "C => C.work('walls') > 0"
+ },
+ "spikes": {
+  "__fn": "C => C.work('stakes') > 0"
+ },
+ "keep": {
+  "__fn": "C => C.keepTier() >= 1"
+ },
+ "reload": {
+  "__fn": "C => C.keepTier() >= 1"
+ }
+}

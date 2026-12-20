@@ -1,0 +1,37 @@
+[
+ {
+  "id": "byakko",
+  "name": "The Crimson Ape",
+  "jp": "紅猿",
+  "scale": 2.1,
+  "hp": 0.3
+ },
+ {
+  "id": "kirin",
+  "name": "The Ember Kirin",
+  "jp": "炎麒麟",
+  "scale": 2,
+  "hp": 0.3
+ },
+ {
+  "id": "kenryu",
+  "name": "The Heart-Blade Stegosaur",
+  "jp": "心剣竜",
+  "scale": 1.55,
+  "hp": 0.32
+ },
+ {
+  "id": "tatsu",
+  "name": "The Blood Carp",
+  "jp": "血鯉",
+  "scale": 2.2,
+  "hp": 0.32
+ },
+ {
+  "id": "genbu",
+  "name": "Genbu of the Last Heart",
+  "jp": "玄武",
+  "scale": 1.1,
+  "hp": 0.35
+ }
+]

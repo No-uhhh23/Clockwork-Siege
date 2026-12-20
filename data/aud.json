@@ -1,0 +1,35 @@
+{
+ "full": {
+  "lite": 150,
+  "skip": 240,
+  "hard": 320,
+  "budget": 9,
+  "pbudget": 99,
+  "bakeCap": 1,
+  "rev": true,
+  "bakeN": 3,
+  "rateK": 1
+ },
+ "lean": {
+  "lite": 90,
+  "skip": 140,
+  "hard": 190,
+  "budget": 6,
+  "pbudget": 12,
+  "bakeCap": 0.7,
+  "rev": true,
+  "bakeN": 2,
+  "rateK": 0.75
+ },
+ "lite": {
+  "lite": 50,
+  "skip": 80,
+  "hard": 110,
+  "budget": 4,
+  "pbudget": 6,
+  "bakeCap": 0.45,
+  "rev": false,
+  "bakeN": 1,
+  "rateK": 0.5
+ }
+}

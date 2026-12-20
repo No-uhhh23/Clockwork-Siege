@@ -1,0 +1,350 @@
+{
+ "weapon": [
+  [
+   "emberEdge",
+   "Ember Edge",
+   "Your cuts set foes burning"
+  ],
+  [
+   "bloodletter",
+   "Bloodletter",
+   "Cuts heal you for 4% of the damage they deal"
+  ],
+  [
+   "cleave",
+   "Cleave",
+   "Cuts also strike the foes beside your target (45%)"
+  ],
+  [
+   "execute",
+   "Executioner",
+   "Foes under 18% health fall to one cut (warlords take +50%)"
+  ],
+  [
+   "spark",
+   "Riposte Spark",
+   "Weak-point and counter cuts explode"
+  ],
+  [
+   "fireWave",
+   "Flame Wave",
+   "Every swing throws a wave of fire"
+  ],
+  [
+   "twinWave",
+   "Twin Waves",
+   "Flame Wave throws two more waves in a fan"
+  ],
+  [
+   "soulReap",
+   "Soul Reap",
+   "Each kill: +3% blade for 8 s (up to +30%)"
+  ],
+  [
+   "shockcut",
+   "Shockcut",
+   "Every 4th swing bursts into a stunning shockwave"
+  ],
+  [
+   "dragonBreath",
+   "Dragon’s Breath",
+   "Flame waves leave the ground burning"
+  ],
+  [
+   "phantom",
+   "Phantom Blade",
+   "A ghost blade repeats every cut (50%)"
+  ],
+  [
+   "wrath",
+   "Kagutsuchi’s Wrath",
+   "Every 10th kill erupts in a pillar of fire"
+  ]
+ ],
+ "armor": [
+  [
+   "thorns",
+   "Thorns",
+   "Foes that strike you take the blow back"
+  ],
+  [
+   "secondWind",
+   "Second Wind",
+   "Out of the fight for 3 s: heal 3% a second"
+  ],
+  [
+   "ironGuard",
+   "Iron Guard",
+   "Blocking stops 80% of a blow (was 65%)"
+  ],
+  [
+   "bulwark",
+   "Bulwark",
+   "+15% health",
+   {
+    "hpPct": 15
+   }
+  ],
+  [
+   "spikes",
+   "Spiked Plates",
+   "When hit, spikes burst out at the foes around you"
+  ],
+  [
+   "lastStand",
+   "Iron Will",
+   "Near death: 3 s untouchable (once a minute)"
+  ],
+  [
+   "unbreakable",
+   "Unbreakable",
+   "Blows never make you flinch, and hurt 10% less"
+  ],
+  [
+   "mending",
+   "Mending Steel",
+   "Every kill heals 2% health"
+  ],
+  [
+   "bastion",
+   "Last Bastion",
+   "Iron Will every 35 s, and it heals you to 40%"
+  ],
+  [
+   "aegis",
+   "Aegis",
+   "A barrier soaks 25% of your health in damage (refills after 12 s)"
+  ],
+  [
+   "juggernaut",
+   "Juggernaut",
+   "Sprinting into foes bowls them over and hurts them"
+  ],
+  [
+   "dragonScale",
+   "Dragon Scale",
+   "Blows hurt 25% less; thorns strike twice as hard"
+  ]
+ ],
+ "helmet": [
+  [
+   "retort",
+   "Retort Blast",
+   "When hit, a blast bursts out around you (6 s cooldown)"
+  ],
+  [
+   "keenEyes",
+   "Keen Eyes",
+   "Weak-point cuts hit 30% harder",
+   {
+    "weak": 0.3
+   }
+  ],
+  [
+   "focus",
+   "Focus",
+   "Overdrive lasts 15% longer",
+   {
+    "odDur": 15
+   }
+  ],
+  [
+   "thunderCall",
+   "Thunder Call",
+   "Every 6th hit calls lightning down on the foe"
+  ],
+  [
+   "bigBlast",
+   "Great Retort",
+   "Retort Blast: wider, stuns, every 4 s"
+  ],
+  [
+   "chain",
+   "Storm Crown",
+   "Sword hits call chain lightning"
+  ],
+  [
+   "static",
+   "Static Field",
+   "Foes close to you are shocked every second"
+  ],
+  [
+   "glare",
+   "Oni Glare",
+   "Foes that rush at you freeze in fear for a moment"
+  ],
+  [
+   "crown2",
+   "Storm Crown II",
+   "Chain lightning jumps to 8 foes and hits 50% harder"
+  ],
+  [
+   "retortBolt",
+   "Retort Thunder",
+   "Retort Blast also calls 3 bolts on foes nearby"
+  ],
+  [
+   "eye",
+   "Eye of the Storm",
+   "Under half health the Static Field doubles and widens"
+  ],
+  [
+   "raijin",
+   "Raijin’s Crown",
+   "Every 8 s a thunderbolt strikes the toughest foe near you"
+  ]
+ ],
+ "banner": [
+  [
+   "gilded",
+   "Gilded Standard",
+   "+10% gold",
+   {
+    "gold": 10
+   }
+  ],
+  [
+   "wideBanner",
+   "Wide Banner",
+   "Your banner inspires towers 60% farther away"
+  ],
+  [
+   "pace",
+   "Drummer’s Pace",
+   "Towers near you fire 10% faster",
+   {
+    "auraRate": 10
+   }
+  ],
+  [
+   "hymn",
+   "Battle Hymn",
+   "Soldiers near you hit 30% harder"
+  ],
+  [
+   "secondStd",
+   "Second Standard",
+   "Overdrive fills 20% faster",
+   {
+    "odRate": 20
+   }
+  ],
+  [
+   "warCall",
+   "War Call",
+   "B: every soldier on the field rushes to you (15 s, 75 s cooldown)"
+  ],
+  [
+   "ranks",
+   "Endless Ranks",
+   "War Call every 45 s, and it lasts 22 s"
+  ],
+  [
+   "fury",
+   "Banner of Fury",
+   "Towers near you hit 15% harder",
+   {
+    "auraDmg": 15
+   }
+  ],
+  [
+   "medic",
+   "Field Medic",
+   "Soldiers near you heal 3x as fast"
+  ],
+  [
+   "golden",
+   "Golden Age",
+   "+15% gold, and pickups reach 4 m farther",
+   {
+    "gold": 15,
+    "magnet": 4
+   }
+  ],
+  [
+   "blessing",
+   "Hachiman’s Blessing",
+   "Overdrive lasts 20% longer and fills 10% faster",
+   {
+    "odDur": 20,
+    "odRate": 10
+   }
+  ],
+  [
+   "warGod",
+   "Banner of the War God",
+   "Soldiers called by War Call hit 2.5x as hard"
+  ]
+ ],
+ "boots": [
+  [
+   "surge",
+   "Sprint Surge",
+   "Breaking into a sprint gives a 2 s burst of +35% speed (6 s cooldown)"
+  ],
+  [
+   "tenguHop",
+   "Tengu Hop",
+   "Jump again in mid-air"
+  ],
+  [
+   "fleet",
+   "Fleet",
+   "+8% run speed",
+   {
+    "speed": 8
+   }
+  ],
+  [
+   "powderMines",
+   "Powder Trail",
+   "Sprinting near foes drops powder mines that burst under them"
+  ],
+  [
+   "longLeap",
+   "Long Leap",
+   "+6 m leap range",
+   {
+    "leap": 6
+   }
+  ],
+  [
+   "windStep",
+   "Wind Step",
+   "Sprint 15% faster with a wind trail; dodge twice as often"
+  ],
+  [
+   "stormTrail",
+   "Storm Trail",
+   "Sprinting leaves a carpet of crackling lightning that shocks foes"
+  ],
+  [
+   "charged",
+   "Charged Trail",
+   "The Storm Trail lasts longer and hits twice as hard"
+  ],
+  [
+   "thunderDash",
+   "Thunder Dash",
+   "Dodging bursts lightning where you leave and where you land"
+  ],
+  [
+   "featherfall",
+   "Featherfall",
+   "Landing from a leap sends out a stunning shockwave"
+  ],
+  [
+   "chainTrail",
+   "Chain Trail",
+   "Storm Trail shocks jump on to a second foe"
+  ],
+  [
+   "fujin",
+   "Fujin’s Greaves",
+   "The Storm Trail stuns, and +15% run speed",
+   {
+    "speed": 15
+   }
+  ]
+ ]
+}

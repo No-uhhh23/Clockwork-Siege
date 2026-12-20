@@ -1,0 +1,365 @@
+{
+ "weapon_common": {
+  "id": "weapon_common",
+  "slot": "weapon",
+  "rarity": "common",
+  "r": 0,
+  "name": "Iron Tachi",
+  "look": {
+   "kind": "tachi",
+   "blade": "#9aa1a6",
+   "hilt": "#3a2a1a",
+   "glow": null
+  },
+  "desc": "Common sword"
+ },
+ "weapon_uncommon": {
+  "id": "weapon_uncommon",
+  "slot": "weapon",
+  "rarity": "uncommon",
+  "r": 1,
+  "name": "Steel Katana",
+  "look": {
+   "kind": "katana",
+   "blade": "#d8dde2",
+   "hilt": "#1e2a52",
+   "glow": null
+  },
+  "desc": "Uncommon sword"
+ },
+ "weapon_rare": {
+  "id": "weapon_rare",
+  "slot": "weapon",
+  "rarity": "rare",
+  "r": 2,
+  "name": "Kurogane Tachi",
+  "look": {
+   "kind": "tachi",
+   "blade": "#3a3c42",
+   "hilt": "#16110f",
+   "glow": null
+  },
+  "desc": "Rare sword"
+ },
+ "weapon_epic": {
+  "id": "weapon_epic",
+  "slot": "weapon",
+  "rarity": "epic",
+  "r": 3,
+  "name": "Thunderbolt Nodachi",
+  "look": {
+   "kind": "nodachi",
+   "blade": "#cfe6ff",
+   "hilt": "#1e2a52",
+   "glow": "#7fd0ff"
+  },
+  "desc": "Epic sword"
+ },
+ "weapon_legend": {
+  "id": "weapon_legend",
+  "slot": "weapon",
+  "rarity": "legend",
+  "r": 4,
+  "name": "Kagutsuchi Ōdachi",
+  "look": {
+   "kind": "odachi",
+   "blade": "#ff9a5a",
+   "hilt": "#16110f",
+   "glow": "#ff7a2a"
+  },
+  "desc": "Legendary sword"
+ },
+ "tok_weapon": {
+  "id": "tok_weapon",
+  "slot": "weapon",
+  "rarity": "token",
+  "r": -1,
+  "token": true,
+  "name": "Sword Upgrade",
+  "look": null,
+  "desc": "+1 sword upgrade"
+ },
+ "armor_common": {
+  "id": "armor_common",
+  "slot": "armor",
+  "rarity": "common",
+  "r": 0,
+  "name": "Padded Dō",
+  "look": {
+   "body": "#5a4a3a",
+   "trim": "#8a7a5a",
+   "plates": 0
+  },
+  "desc": "Common armour"
+ },
+ "armor_uncommon": {
+  "id": "armor_uncommon",
+  "slot": "armor",
+  "rarity": "uncommon",
+  "r": 1,
+  "name": "Lacquered Haramaki",
+  "look": {
+   "body": "#8a1d15",
+   "trim": "#e3bb55",
+   "plates": 1
+  },
+  "desc": "Uncommon armour"
+ },
+ "armor_rare": {
+  "id": "armor_rare",
+  "slot": "armor",
+  "rarity": "rare",
+  "r": 2,
+  "name": "Iron Scale Armour",
+  "look": {
+   "body": "#3b3936",
+   "trim": "#9aa1a6",
+   "plates": 2
+  },
+  "desc": "Rare armour"
+ },
+ "armor_epic": {
+  "id": "armor_epic",
+  "slot": "armor",
+  "rarity": "epic",
+  "r": 3,
+  "name": "Clockwork Dō",
+  "look": {
+   "body": "#6b4a24",
+   "trim": "#c4923e",
+   "plates": 2,
+   "gear": 1
+  },
+  "desc": "Epic armour"
+ },
+ "armor_legend": {
+  "id": "armor_legend",
+  "slot": "armor",
+  "rarity": "legend",
+  "r": 4,
+  "name": "Dragon-Scale Ō-yoroi",
+  "look": {
+   "body": "#1e3a6a",
+   "trim": "#e3bb55",
+   "plates": 3,
+   "cape": "#1e3a6a"
+  },
+  "desc": "Legendary armour"
+ },
+ "tok_armor": {
+  "id": "tok_armor",
+  "slot": "armor",
+  "rarity": "token",
+  "r": -1,
+  "token": true,
+  "name": "Armour Upgrade",
+  "look": null,
+  "desc": "+1 armour upgrade"
+ },
+ "helmet_common": {
+  "id": "helmet_common",
+  "slot": "helmet",
+  "rarity": "common",
+  "r": 0,
+  "name": "Iron Jingasa",
+  "look": {
+   "crest": "horns",
+   "col": "#7a6a5a"
+  },
+  "desc": "Common helmet"
+ },
+ "helmet_uncommon": {
+  "id": "helmet_uncommon",
+  "slot": "helmet",
+  "rarity": "uncommon",
+  "r": 1,
+  "name": "Lacquered Kabuto",
+  "look": {
+   "crest": "horns",
+   "col": "#c4923e"
+  },
+  "desc": "Uncommon helmet"
+ },
+ "helmet_rare": {
+  "id": "helmet_rare",
+  "slot": "helmet",
+  "rarity": "rare",
+  "r": 2,
+  "name": "Crescent Kabuto",
+  "look": {
+   "crest": "crescent",
+   "col": "#e3bb55"
+  },
+  "desc": "Rare helmet"
+ },
+ "helmet_epic": {
+  "id": "helmet_epic",
+  "slot": "helmet",
+  "rarity": "epic",
+  "r": 3,
+  "name": "Oni Menpō",
+  "look": {
+   "crest": "oni",
+   "col": "#b8291f"
+  },
+  "desc": "Epic helmet"
+ },
+ "helmet_legend": {
+  "id": "helmet_legend",
+  "slot": "helmet",
+  "rarity": "legend",
+  "r": 4,
+  "name": "Golden Shachi Helm",
+  "look": {
+   "crest": "shachi",
+   "col": "#ffd27a"
+  },
+  "desc": "Legendary helmet"
+ },
+ "tok_helmet": {
+  "id": "tok_helmet",
+  "slot": "helmet",
+  "rarity": "token",
+  "r": -1,
+  "token": true,
+  "name": "Helmet Upgrade",
+  "look": null,
+  "desc": "+1 helmet upgrade"
+ },
+ "banner_common": {
+  "id": "banner_common",
+  "slot": "banner",
+  "rarity": "common",
+  "r": 0,
+  "name": "Clan Sashimono",
+  "look": {
+   "col": "#8a7a5a",
+   "mon": "gear"
+  },
+  "desc": "Common banner"
+ },
+ "banner_uncommon": {
+  "id": "banner_uncommon",
+  "slot": "banner",
+  "rarity": "uncommon",
+  "r": 1,
+  "name": "War Nobori",
+  "look": {
+   "col": "#b8291f",
+   "mon": "coin"
+  },
+  "desc": "Uncommon banner"
+ },
+ "banner_rare": {
+  "id": "banner_rare",
+  "slot": "banner",
+  "rarity": "rare",
+  "r": 2,
+  "name": "Banner of a Thousand Gears",
+  "look": {
+   "col": "#c4923e",
+   "mon": "gear"
+  },
+  "desc": "Rare banner"
+ },
+ "banner_epic": {
+  "id": "banner_epic",
+  "slot": "banner",
+  "rarity": "epic",
+  "r": 3,
+  "name": "Fūrinkazan Banner",
+  "look": {
+   "col": "#1e3a6a",
+   "mon": "text"
+  },
+  "desc": "Epic banner"
+ },
+ "banner_legend": {
+  "id": "banner_legend",
+  "slot": "banner",
+  "rarity": "legend",
+  "r": 4,
+  "name": "Hachiman War Banner",
+  "look": {
+   "col": "#efe4cc",
+   "mon": "dove"
+  },
+  "desc": "Legendary banner"
+ },
+ "tok_banner": {
+  "id": "tok_banner",
+  "slot": "banner",
+  "rarity": "token",
+  "r": -1,
+  "token": true,
+  "name": "Banner Upgrade",
+  "look": null,
+  "desc": "+1 banner upgrade"
+ },
+ "boots_common": {
+  "id": "boots_common",
+  "slot": "boots",
+  "rarity": "common",
+  "r": 0,
+  "name": "Straw Waraji",
+  "look": {},
+  "desc": "Common boots"
+ },
+ "boots_uncommon": {
+  "id": "boots_uncommon",
+  "slot": "boots",
+  "rarity": "uncommon",
+  "r": 1,
+  "name": "Leather Tabi",
+  "look": {},
+  "desc": "Uncommon boots"
+ },
+ "boots_rare": {
+  "id": "boots_rare",
+  "slot": "boots",
+  "rarity": "rare",
+  "r": 2,
+  "name": "Iron Suneate",
+  "look": {},
+  "desc": "Rare boots"
+ },
+ "boots_epic": {
+  "id": "boots_epic",
+  "slot": "boots",
+  "rarity": "epic",
+  "r": 3,
+  "name": "Tengu Geta",
+  "look": {},
+  "desc": "Epic boots"
+ },
+ "boots_legend": {
+  "id": "boots_legend",
+  "slot": "boots",
+  "rarity": "legend",
+  "r": 4,
+  "name": "Wind-God Greaves",
+  "look": {},
+  "desc": "Legendary boots"
+ },
+ "tok_boots": {
+  "id": "tok_boots",
+  "slot": "boots",
+  "rarity": "token",
+  "r": -1,
+  "token": true,
+  "name": "Boots Upgrade",
+  "look": null,
+  "desc": "+1 boots upgrade"
+ },
+ "tok_arms": {
+  "id": "tok_arms",
+  "slot": "arms",
+  "rarity": "arms",
+  "r": -1,
+  "token": true,
+  "arms": true,
+  "name": "Weapon Upgrade",
+  "look": null,
+  "desc": "+1 Weapon Upgrade"
+ }
+}

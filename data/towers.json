@@ -1,0 +1,1529 @@
+{
+ "heisha": {
+  "tier": 1,
+  "br": "A",
+  "name": "Barracks",
+  "jp": "兵舎",
+  "next": [
+   "bushi",
+   "mahou",
+   "kyuba"
+  ],
+  "desc": "A squad of clockwork spearmen who block the foes and stab at them. Reinforcements and stars add more.",
+  "st": {
+   "kind": "units",
+   "range": 10,
+   "units": {
+    "n": 2,
+    "type": "spear",
+    "hp": 80,
+    "dmg": 8,
+    "rate": 1.1,
+    "reach": 1.7,
+    "block": 1,
+    "respawn": 7
+   }
+  },
+  "id": "heisha"
+ },
+ "onmyo": {
+  "tier": 1,
+  "br": "B",
+  "name": "Spirit Shrine",
+  "jp": "陰陽堂",
+  "next": [
+   "kaen",
+   "raiden",
+   "shiki"
+  ],
+  "desc": "A shrine-engine that looses homing spirit orbs. Magic ignores iron plates.",
+  "st": {
+   "kind": "bolt",
+   "proj": "orb",
+   "range": 11.5,
+   "rate": 0.95,
+   "dmg": 14,
+   "dtype": "magic",
+   "speed": 20,
+   "homing": 7
+  },
+  "id": "onmyo"
+ },
+ "yagura": {
+  "tier": 1,
+  "br": "C",
+  "name": "Arrow Turret",
+  "jp": "櫓",
+  "next": [
+   "tane",
+   "ozutsu",
+   "oyumi"
+  ],
+  "desc": "A wind-up repeating bow on a turning watchtower. Fast and reliable.",
+  "st": {
+   "kind": "bolt",
+   "proj": "arrow",
+   "range": 12.5,
+   "rate": 2.2,
+   "dmg": 6,
+   "dtype": "pierce",
+   "speed": 46,
+   "pierce": 1
+  },
+  "id": "yagura"
+ },
+ "yari": {
+  "tier": 2,
+  "br": "A",
+  "parent": "heisha",
+  "name": "Spear Corps",
+  "jp": "槍組",
+  "next": [
+   "nagae",
+   "teppo",
+   "jindaiko"
+  ],
+  "desc": "A squad of long-spear soldiers. Their reach strikes two foes in a line.",
+  "st": {
+   "kind": "units",
+   "range": 11,
+   "units": {
+    "n": 3,
+    "type": "spear",
+    "hp": 130,
+    "dmg": 13,
+    "rate": 1.1,
+    "reach": 2.4,
+    "line": 2,
+    "block": 1,
+    "respawn": 6
+   }
+  },
+  "id": "yari"
+ },
+ "bushi": {
+  "tier": 2,
+  "br": "A",
+  "parent": "heisha",
+  "name": "Troops",
+  "jp": "兵団",
+  "next": [
+   "nagae",
+   "odachi",
+   "shinobi"
+  ],
+  "desc": "Spearmen and samurai fight side by side: long spears that reach two foes and katana that crack iron plates.",
+  "st": {
+   "kind": "units",
+   "range": 11,
+   "units": {
+    "n": 3,
+    "type": "sword",
+    "mix": [
+     "spear",
+     "sword",
+     "spear"
+    ],
+    "hp": 150,
+    "dmg": 22,
+    "rate": 1,
+    "reach": 2.2,
+    "line": 2,
+    "block": 1,
+    "respawn": 6,
+    "shred": 1.3,
+    "crit": [
+     0.1,
+     2
+    ]
+   }
+  },
+  "id": "bushi"
+ },
+ "mahou": {
+  "tier": 2,
+  "br": "A",
+  "parent": "heisha",
+  "name": "Magi",
+  "jp": "魔導",
+  "next": [
+   "enjutsu",
+   "raijutsu",
+   "anjutsu"
+  ],
+  "desc": "Battle-magi hurl homing spirit bolts from their bare hands. Magic ignores iron plates. They keep their distance.",
+  "st": {
+   "kind": "units",
+   "range": 11,
+   "units": {
+    "n": 2,
+    "type": "mage",
+    "hp": 110,
+    "dmg": 8,
+    "rate": 0.9,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 6.5,
+    "ranged": {
+     "range": 10.5,
+     "dmg": 24,
+     "rate": 1.1,
+     "proj": "orb",
+     "dtype": "magic",
+     "homing": 7,
+     "hands": true
+    }
+   }
+  },
+  "id": "mahou"
+ },
+ "kyuba": {
+  "tier": 2,
+  "br": "A",
+  "parent": "heisha",
+  "name": "Archers",
+  "jp": "弓隊",
+  "next": [
+   "kikanju",
+   "hiyatai",
+   "denjiho"
+  ],
+  "desc": "Archers loose arrows from behind the line. Later they man miniguns, rocket launchers or rail guns.",
+  "st": {
+   "kind": "units",
+   "range": 11.5,
+   "units": {
+    "n": 3,
+    "type": "archer",
+    "hp": 120,
+    "dmg": 8,
+    "rate": 1,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 7,
+    "ranged": {
+     "range": 11.5,
+     "dmg": 16,
+     "rate": 1.1,
+     "proj": "arrow",
+     "speed": 55
+    }
+   }
+  },
+  "id": "kyuba"
+ },
+ "kobo": {
+  "tier": 2,
+  "br": "A",
+  "parent": "heisha",
+  "name": "Clockwork Workshop",
+  "jp": "絡繰房",
+  "next": [
+   "okarakuri",
+   "tetsubishi",
+   "inugami"
+  ],
+  "desc": "Builds a heavy construct that blocks three foes and smashes in an arc.",
+  "st": {
+   "kind": "units",
+   "range": 11,
+   "units": {
+    "n": 1,
+    "type": "construct",
+    "hp": 480,
+    "dmg": 30,
+    "rate": 0.7,
+    "reach": 2.4,
+    "aoe": 1.7,
+    "block": 3,
+    "respawn": 9,
+    "scale": 1.4
+   }
+  },
+  "id": "kobo"
+ },
+ "kaen": {
+  "tier": 2,
+  "br": "B",
+  "parent": "onmyo",
+  "name": "Flame Sanctum",
+  "jp": "火焔",
+  "next": [
+   "kagutsuchi",
+   "kitsunebi",
+   "hoo"
+  ],
+  "desc": "Fireballs that splash and set foes burning.",
+  "st": {
+   "kind": "bolt",
+   "proj": "fireball",
+   "range": 12,
+   "rate": 0.9,
+   "dmg": 20,
+   "dtype": "fire",
+   "speed": 19,
+   "homing": 5,
+   "splash": 1.9,
+   "burn": [
+    9,
+    2.5
+   ]
+  },
+  "id": "kaen"
+ },
+ "raiden": {
+  "tier": 2,
+  "br": "B",
+  "parent": "onmyo",
+  "name": "Storm Spire",
+  "jp": "雷電",
+  "next": [
+   "raijin",
+   "fujin",
+   "ikazuchi"
+  ],
+  "desc": "Lightning that leaps between three foes.",
+  "st": {
+   "kind": "chain",
+   "range": 12.5,
+   "rate": 0.85,
+   "dmg": 24,
+   "dtype": "magic",
+   "chain": 3,
+   "chainR": 5.5,
+   "falloff": 0.85
+  },
+  "id": "raiden"
+ },
+ "shiki": {
+  "tier": 2,
+  "br": "B",
+  "parent": "onmyo",
+  "name": "Dark Sanctum",
+  "jp": "闇",
+  "pal": "voidB",
+  "next": [
+   "ofuda",
+   "tokiyomi",
+   "kagami"
+  ],
+  "desc": "A black star that looses orbs of dark energy. They rot what they touch: rot stacks and eats foes from inside.",
+  "st": {
+   "kind": "bolt",
+   "proj": "void",
+   "range": 13,
+   "rate": 1.25,
+   "dmg": 15,
+   "dtype": "magic",
+   "speed": 19,
+   "homing": 8,
+   "multi": 2,
+   "rot": [
+    5,
+    3,
+    5
+   ]
+  },
+  "id": "shiki"
+ },
+ "tane": {
+  "tier": 2,
+  "br": "C",
+  "parent": "yagura",
+  "name": "Gunworks",
+  "jp": "種子島",
+  "next": [
+   "rensha",
+   "odeppo",
+   "sanpatsu"
+  ],
+  "desc": "Tanegashima matchlocks (copied from Portuguese guns, 1543): hard-hitting and fast.",
+  "st": {
+   "kind": "bolt",
+   "proj": "bullet",
+   "range": 13,
+   "rate": 2.3,
+   "dmg": 15,
+   "dtype": "pierce",
+   "speed": 95,
+   "pierce": 1,
+   "crit": [
+    0.1,
+    2
+   ]
+  },
+  "id": "tane"
+ },
+ "ozutsu": {
+  "tier": 2,
+  "br": "C",
+  "parent": "yagura",
+  "name": "Great Cannon",
+  "jp": "大筒",
+  "next": [
+   "kunikuzushi",
+   "tetsuhau",
+   "bohiya"
+  ],
+  "desc": "Ōzutsu hand-cannon battery. Explosive shells shatter plates and crowds.",
+  "st": {
+   "kind": "shell",
+   "proj": "shell",
+   "range": 13.5,
+   "rate": 0.7,
+   "dmg": 26,
+   "dtype": "blast",
+   "speed": 26,
+   "splash": 2.6,
+   "ground": true
+  },
+  "id": "ozutsu"
+ },
+ "oyumi": {
+  "tier": 2,
+  "br": "C",
+  "parent": "yagura",
+  "name": "Bow-Engine",
+  "jp": "大弓",
+  "next": [
+   "renki",
+   "oishiyumi",
+   "kusarigama"
+  ],
+  "desc": "A great mechanical bow. Heavy bolts punch through three foes.",
+  "st": {
+   "kind": "bolt",
+   "proj": "bolt",
+   "range": 15,
+   "rate": 1,
+   "dmg": 28,
+   "dtype": "pierce",
+   "speed": 58,
+   "pierce": 3
+  },
+  "id": "oyumi"
+ },
+ "nagae": {
+  "tier": 3,
+  "br": "A",
+  "parent": "bushi",
+  "name": "Pike Wall",
+  "jp": "長柄",
+  "role": "Hold the line",
+  "desc": "Pikemen with 6 m nagae-yari. Each blocks two foes and skewers three at once.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 4,
+    "type": "pike",
+    "hp": 200,
+    "dmg": 24,
+    "rate": 1,
+    "reach": 3.3,
+    "line": 3,
+    "block": 2,
+    "respawn": 6
+   }
+  },
+  "vows": [
+   "tetsugaki",
+   "benkei",
+   "kushizashi"
+  ],
+  "id": "nagae"
+ },
+ "teppo": {
+  "tier": 3,
+  "br": "A",
+  "parent": "bushi",
+  "name": "Volley Line",
+  "jp": "鉄砲隊",
+  "role": "Ranged soldiers",
+  "desc": "Arquebusiers firing synchronized volleys, as at Nagashino (1575). They still block with bayonets.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 3,
+    "type": "gunner",
+    "hp": 150,
+    "dmg": 12,
+    "rate": 1,
+    "reach": 1.6,
+    "block": 1,
+    "respawn": 6,
+    "ranged": {
+     "range": 9.5,
+     "dmg": 46,
+     "rate": 0.5,
+     "pierce": 2,
+     "volley": true
+    }
+   }
+  },
+  "vows": [
+   "nagashino",
+   "maou",
+   "senhinawa"
+  ],
+  "id": "teppo"
+ },
+ "jindaiko": {
+  "tier": 3,
+  "br": "A",
+  "parent": "bushi",
+  "name": "War Drums",
+  "jp": "陣太鼓",
+  "role": "Support",
+  "desc": "Spearmen and a great war drum. Towers in range attack 25% faster; each beat staggers nearby foes.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "aura": {
+    "haste": 0.25,
+    "range": 13
+   },
+   "pulse": {
+    "every": 2,
+    "r": 6.5,
+    "dmg": 22,
+    "stun": 0.25
+   },
+   "units": {
+    "n": 2,
+    "type": "spear",
+    "hp": 170,
+    "dmg": 18,
+    "rate": 1.1,
+    "reach": 2.4,
+    "line": 2,
+    "block": 1,
+    "respawn": 6
+   }
+  },
+  "vows": [
+   "raiko",
+   "gunzei",
+   "chibyoshi"
+  ],
+  "id": "jindaiko"
+ },
+ "odachi": {
+  "tier": 3,
+  "br": "A",
+  "parent": "bushi",
+  "name": "Great Blades",
+  "jp": "大太刀",
+  "role": "Cleave",
+  "desc": "Nodachi warriors whose spinning cuts strike everything around them.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 2,
+    "type": "nodachi",
+    "hp": 280,
+    "dmg": 58,
+    "rate": 0.7,
+    "reach": 2.6,
+    "aoe": 2.6,
+    "block": 2,
+    "respawn": 7,
+    "shred": 1.4
+   }
+  },
+  "vows": [
+   "senpu",
+   "onikiri",
+   "muramasa"
+  ],
+  "id": "odachi"
+ },
+ "shinobi": {
+  "tier": 3,
+  "br": "A",
+  "parent": "bushi",
+  "name": "Shadow Clan",
+  "jp": "忍",
+  "role": "Hunters · spirit sight",
+  "desc": "Ninja who roam the road, teleport and throw shuriken. They see smoke-veiled foes and hit big ones harder.",
+  "st": {
+   "kind": "units",
+   "range": 15,
+   "detect": true,
+   "units": {
+    "n": 3,
+    "type": "ninja",
+    "hp": 130,
+    "dmg": 18,
+    "rate": 1.4,
+    "reach": 1.6,
+    "block": 0,
+    "respawn": 5,
+    "roam": true,
+    "bigBonus": 1.5,
+    "ranged": {
+     "range": 7.5,
+     "dmg": 26,
+     "rate": 1.4,
+     "pierce": 2,
+     "proj": "shuriken"
+    }
+   }
+  },
+  "vows": [
+   "iga",
+   "koga",
+   "hanzo"
+  ],
+  "id": "shinobi"
+ },
+ "iai": {
+  "tier": 3,
+  "br": "A",
+  "parent": "bushi",
+  "name": "Iai Masters",
+  "jp": "居合",
+  "role": "Execute",
+  "desc": "Swordmasters. A single draw-cut destroys any non-boss foe below 12% health; dashes to targets.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 2,
+    "type": "iai",
+    "hp": 230,
+    "dmg": 95,
+    "rate": 0.55,
+    "reach": 2,
+    "block": 1,
+    "respawn": 6,
+    "execute": 0.12,
+    "crit": [
+     0.3,
+     3
+    ],
+    "dash": 6.5
+   }
+  },
+  "vows": [
+   "issen",
+   "niten",
+   "kougetsu"
+  ],
+  "id": "iai"
+ },
+ "okarakuri": {
+  "tier": 3,
+  "br": "A",
+  "parent": "kobo",
+  "name": "Iron Colossus",
+  "jp": "大絡繰",
+  "role": "Wall",
+  "desc": "A four-meter clockwork warrior. Blocks six foes; its slam stuns.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 1,
+    "type": "colossus",
+    "hp": 1700,
+    "dmg": 75,
+    "rate": 0.5,
+    "reach": 3.2,
+    "aoe": 3.4,
+    "stun": 0.45,
+    "block": 6,
+    "respawn": 10,
+    "scale": 2.4
+   }
+  },
+  "vows": [
+   "fudo",
+   "jouki",
+   "nio"
+  ],
+  "id": "okarakuri"
+ },
+ "tetsubishi": {
+  "tier": 3,
+  "br": "A",
+  "parent": "kobo",
+  "name": "Caltrop Engine",
+  "jp": "鉄菱",
+  "role": "Traps",
+  "desc": "Flings fields of iron caltrops onto the field. Every foe that rolls through is cut to pieces.",
+  "st": {
+   "kind": "traps",
+   "range": 13,
+   "rate": 0.42,
+   "traps": {
+    "r": 2.4,
+    "charges": 45,
+    "dmg": 28,
+    "max": 6,
+    "dtype": "pierce"
+   }
+  },
+  "vows": [
+   "tetsugen",
+   "jirai",
+   "tsuchigumo"
+  ],
+  "id": "tetsubishi"
+ },
+ "inugami": {
+  "tier": 3,
+  "br": "A",
+  "parent": "kobo",
+  "name": "War Hounds",
+  "jp": "犬神",
+  "role": "Hunters",
+  "desc": "A pack of clockwork wolfhounds hunts along the road. Bites make foes bleed.",
+  "st": {
+   "kind": "units",
+   "range": 15,
+   "units": {
+    "n": 4,
+    "type": "hound",
+    "hp": 160,
+    "dmg": 22,
+    "rate": 1.3,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 5,
+    "roam": true,
+    "speed": 9,
+    "bleed": [
+     7,
+     3
+    ]
+   }
+  },
+  "vows": [
+   "gunrou",
+   "okuriinu",
+   "jigokuken"
+  ],
+  "id": "inugami"
+ },
+ "enjutsu": {
+  "tier": 3,
+  "br": "A",
+  "parent": "mahou",
+  "name": "Pyromancers",
+  "jp": "炎術",
+  "role": "Fire · splash and burn",
+  "desc": "Fire-magi hurl fireballs from their palms. They burst over crowds and leave foes burning.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 3,
+    "type": "pyro",
+    "hp": 160,
+    "dmg": 12,
+    "rate": 0.9,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 7,
+    "ranged": {
+     "range": 11.5,
+     "dmg": 30,
+     "rate": 1,
+     "proj": "fireball",
+     "dtype": "fire",
+     "homing": 5,
+     "splash": 1.9,
+     "burn": [
+      10,
+      2.5
+     ],
+     "hands": true
+    }
+   }
+  },
+  "vows": [
+   "gouen",
+   "hiryu",
+   "tenka"
+  ],
+  "id": "enjutsu"
+ },
+ "raijutsu": {
+  "tier": 3,
+  "br": "A",
+  "parent": "mahou",
+  "name": "Stormcallers",
+  "jp": "雷術",
+  "role": "Chain lightning",
+  "desc": "Storm-magi throw lightning from their fingertips. Each bolt leaps through four foes.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 3,
+    "type": "storm",
+    "hp": 160,
+    "dmg": 12,
+    "rate": 0.9,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 7,
+    "ranged": {
+     "kind": "chain",
+     "range": 11.5,
+     "dmg": 34,
+     "rate": 0.9,
+     "chain": 4,
+     "chainR": 5.5,
+     "falloff": 0.85,
+     "dtype": "magic",
+     "hands": true
+    }
+   }
+  },
+  "vows": [
+   "shiden",
+   "kyurai",
+   "tenrai"
+  ],
+  "id": "raijutsu"
+ },
+ "anjutsu": {
+  "tier": 3,
+  "br": "A",
+  "parent": "mahou",
+  "name": "Void Weavers",
+  "jp": "闇術",
+  "role": "Dark energy · rot",
+  "desc": "Dark-magi weave orbs of void between their hands. Rot stacks and eats foes from inside.",
+  "st": {
+   "kind": "units",
+   "range": 12.5,
+   "units": {
+    "n": 3,
+    "type": "voidm",
+    "hp": 160,
+    "dmg": 12,
+    "rate": 0.9,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 7,
+    "ranged": {
+     "range": 12,
+     "dmg": 19,
+     "rate": 1.3,
+     "proj": "void",
+     "dtype": "magic",
+     "homing": 8,
+     "rot": [
+      5,
+      3,
+      5
+     ],
+     "hands": true
+    }
+   }
+  },
+  "vows": [
+   "chishio",
+   "kokuu",
+   "tamakui"
+  ],
+  "id": "anjutsu"
+ },
+ "kikanju": {
+  "tier": 3,
+  "br": "A",
+  "parent": "kyuba",
+  "name": "Minigunners",
+  "jp": "機関銃",
+  "role": "Rapid fire",
+  "desc": "Gunners with hand-cranked rotary guns. The barrels spin up into a storm of lead.",
+  "st": {
+   "kind": "units",
+   "range": 12,
+   "units": {
+    "n": 3,
+    "type": "minigun",
+    "hp": 170,
+    "dmg": 10,
+    "rate": 1,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 6.5,
+    "ranged": {
+     "range": 11.5,
+     "dmg": 4.2,
+     "rate": 9,
+     "spin": 1.4,
+     "proj": "bullet",
+     "speed": 110,
+     "spread": 0.05
+    }
+   }
+  },
+  "vows": [
+   "namari",
+   "shakunetsu",
+   "tekko"
+  ],
+  "id": "kikanju"
+ },
+ "hiyatai": {
+  "tier": 3,
+  "br": "A",
+  "parent": "kyuba",
+  "name": "Rocket Troopers",
+  "jp": "火箭隊",
+  "role": "Explosive splash",
+  "desc": "Troopers with shoulder rocket launchers. Seeking rockets blast crowds apart.",
+  "st": {
+   "kind": "units",
+   "range": 13.5,
+   "units": {
+    "n": 3,
+    "type": "rocket",
+    "hp": 160,
+    "dmg": 10,
+    "rate": 1,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 8,
+    "ranged": {
+     "range": 13.5,
+     "dmg": 34,
+     "rate": 0.55,
+     "proj": "rocket",
+     "speed": 26,
+     "homing": 3,
+     "splash": 2.2,
+     "splashFrac": 0.8,
+     "dtype": "blast"
+    }
+   }
+  },
+  "vows": [
+   "renka",
+   "ryuga",
+   "hinoumi"
+  ],
+  "id": "hiyatai"
+ },
+ "sogeki": {
+  "tier": 3,
+  "br": "A",
+  "parent": "kyuba",
+  "name": "Snipers",
+  "jp": "狙撃",
+  "role": "Sniper · spirit sight",
+  "desc": "Marksmen with long scoped rifles. Huge reach, they pick off the strongest foe and crit often.",
+  "st": {
+   "kind": "units",
+   "range": 16,
+   "detect": true,
+   "units": {
+    "n": 2,
+    "type": "sniper",
+    "hp": 140,
+    "dmg": 10,
+    "rate": 1,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 12,
+    "ranged": {
+     "range": 26,
+     "dmg": 150,
+     "rate": 0.4,
+     "proj": "bullet",
+     "speed": 160,
+     "target": "strong",
+     "crit": [
+      0.3,
+      2.5
+     ],
+     "shred": 2
+    }
+   }
+  },
+  "vows": [
+   "ichigeki",
+   "kantsu",
+   "takanome"
+  ],
+  "id": "sogeki"
+ },
+ "denjiho": {
+  "tier": 3,
+  "br": "A",
+  "parent": "kyuba",
+  "name": "Railgunners",
+  "jp": "電磁砲",
+  "role": "Line pierce",
+  "desc": "Gunners with clockwork rail guns. A blue-white beam punches through every foe in a line.",
+  "st": {
+   "kind": "units",
+   "range": 14,
+   "units": {
+    "n": 2,
+    "type": "rail",
+    "hp": 150,
+    "dmg": 10,
+    "rate": 1,
+    "reach": 1.4,
+    "block": 0,
+    "respawn": 6,
+    "standoff": 8,
+    "ranged": {
+     "kind": "rail",
+     "range": 20,
+     "dmg": 95,
+     "rate": 0.45,
+     "w": 0.55,
+     "shred": 2.4
+    }
+   }
+  },
+  "vows": [
+   "kaminari",
+   "ougon",
+   "choden"
+  ],
+  "id": "denjiho"
+ },
+ "kagutsuchi": {
+  "tier": 3,
+  "br": "B",
+  "parent": "kaen",
+  "name": "Fire God’s Brazier",
+  "jp": "迦具土",
+  "role": "Area burn",
+  "desc": "Calls pillars of fire under crowds, leaving the road burning. Named for the fire kami Kagutsuchi.",
+  "st": {
+   "kind": "zone",
+   "range": 14,
+   "rate": 0.55,
+   "dmg": 72,
+   "dtype": "fire",
+   "zone": {
+    "r": 3.1,
+    "delay": 0.45,
+    "dur": 3,
+    "dps": 16,
+    "burn": [
+     12,
+     2
+    ]
+   }
+  },
+  "vows": [
+   "kazan",
+   "gouka",
+   "dabi"
+  ],
+  "id": "kagutsuchi"
+ },
+ "kitsunebi": {
+  "tier": 3,
+  "br": "B",
+  "parent": "kaen",
+  "name": "Fox-Fire",
+  "jp": "狐火",
+  "role": "Multi-target",
+  "desc": "Six fox-fire wisps orbit the shrine and pounce on foes, then return.",
+  "st": {
+   "kind": "orbit",
+   "range": 12.5,
+   "dmg": 30,
+   "dtype": "fire",
+   "orbit": {
+    "n": 6,
+    "cd": 0.55,
+    "speed": 40,
+    "burst": 2.2
+   },
+   "burn": [
+    12,
+    2
+   ]
+  },
+  "vows": [
+   "tamamo",
+   "yomeiri",
+   "kitsunetsuki"
+  ],
+  "id": "kitsunebi"
+ },
+ "hoo": {
+  "tier": 3,
+  "br": "B",
+  "parent": "kaen",
+  "name": "Phoenix Ray",
+  "jp": "鳳凰",
+  "role": "Melter",
+  "desc": "A continuous beam of phoenix fire that grows hotter the longer it holds a target. Melts plates.",
+  "st": {
+   "kind": "beam",
+   "range": 12.5,
+   "dmg": 36,
+   "dtype": "fire",
+   "beam": {
+    "ramp": 2,
+    "max": 6
+   },
+   "shred": 2
+  },
+  "vows": [
+   "tensei",
+   "amaterasu",
+   "kaijin"
+  ],
+  "id": "hoo"
+ },
+ "raijin": {
+  "tier": 3,
+  "br": "B",
+  "parent": "raiden",
+  "name": "Thunder Drums",
+  "jp": "雷神",
+  "role": "Chain",
+  "desc": "Raijin’s ring of drums. Lightning chains through eight foes and may stun.",
+  "st": {
+   "kind": "chain",
+   "range": 14,
+   "rate": 0.78,
+   "dmg": 42,
+   "dtype": "magic",
+   "chain": 8,
+   "chainR": 6.5,
+   "falloff": 0.92,
+   "stun": [
+    0.15,
+    0.6
+   ]
+  },
+  "vows": [
+   "arashi",
+   "raijuu",
+   "kaden"
+  ],
+  "id": "raijin"
+ },
+ "fujin": {
+  "tier": 3,
+  "br": "B",
+  "parent": "raiden",
+  "name": "Shard Spire",
+  "jp": "晶",
+  "role": "Shard storm",
+  "pal": "shardB",
+  "desc": "The storm freezes into crystal: a floating spire that blasts fans of razor shards. Shards pierce two foes and leave them bleeding.",
+  "st": {
+   "kind": "pellets",
+   "proj": "shard",
+   "range": 13,
+   "rate": 1.05,
+   "dmg": 15,
+   "dtype": "magic",
+   "multi": 6,
+   "spread": 0.2,
+   "speed": 58,
+   "pierce": 2,
+   "bleed": [
+    4,
+    3,
+    6
+   ]
+  },
+  "vows": [
+   "kamikaze",
+   "tatsumaki",
+   "kamaitachi"
+  ],
+  "id": "fujin"
+ },
+ "ikazuchi": {
+  "tier": 3,
+  "br": "B",
+  "parent": "raiden",
+  "name": "Heaven’s Hammer",
+  "jp": "雷",
+  "role": "Single target · spirit sight",
+  "desc": "Drops a colossal sky-bolt on the strongest foe in range.",
+  "st": {
+   "kind": "sky",
+   "range": 19,
+   "rate": 0.32,
+   "dmg": 270,
+   "dtype": "magic",
+   "splash": 2.2,
+   "splashFrac": 0.25,
+   "detect": true,
+   "target": "strong"
+  },
+  "vows": [
+   "takemikazuchi",
+   "kokurai",
+   "tenbatsu"
+  ],
+  "id": "ikazuchi"
+ },
+ "ofuda": {
+  "tier": 3,
+  "br": "B",
+  "parent": "shiki",
+  "name": "Blood Altar",
+  "jp": "血",
+  "role": "Blood magic · bleed",
+  "pal": "bloodB",
+  "desc": "Blood magic. Crimson lances make foes bleed (stacks up to 8). A foe that dies bleeding bursts in a blood bloom that wounds and bleeds the foes around it.",
+  "st": {
+   "kind": "bolt",
+   "proj": "blood",
+   "range": 13.5,
+   "rate": 1,
+   "dmg": 18,
+   "dtype": "magic",
+   "speed": 24,
+   "homing": 9,
+   "multi": 3,
+   "bleed": [
+    5,
+    4,
+    8
+   ],
+   "bloom": {
+    "r": 3.2,
+    "k": 1.6,
+    "pct": 0.08,
+    "spread": 2
+   }
+  },
+  "vows": [
+   "daifuin",
+   "juso",
+   "taima"
+  ],
+  "id": "ofuda"
+ },
+ "tokiyomi": {
+  "tier": 3,
+  "br": "B",
+  "parent": "shiki",
+  "name": "Void Rift",
+  "jp": "虚",
+  "role": "Field · implosions",
+  "pal": "riftB",
+  "desc": "Tears a hole into the dark. Every foe inside burns with void (it grows the longer they stay) and every 3 s the rift collapses on the thickest crowd.",
+  "st": {
+   "kind": "aura",
+   "range": 10.5,
+   "rate": 1,
+   "dmg": 30,
+   "dtype": "magic",
+   "aura": {
+    "ramp": 9,
+    "collapse": {
+     "every": 3,
+     "r": 3.2,
+     "mult": 3.2
+    }
+   }
+  },
+  "vows": [
+   "mannen",
+   "makimodoshi",
+   "shuuen"
+  ],
+  "id": "tokiyomi"
+ },
+ "kagami": {
+  "tier": 3,
+  "br": "B",
+  "parent": "shiki",
+  "name": "Abyssal Eye",
+  "jp": "冥眼",
+  "role": "Line · spirit sight",
+  "pal": "gazeB",
+  "desc": "A great eye opens in the dark and fires a ray of black light that pierces every foe in a line and reveals smoke-veiled ones.",
+  "st": {
+   "kind": "ray",
+   "range": 16,
+   "rate": 1.05,
+   "dmg": 52,
+   "dtype": "magic",
+   "detect": true,
+   "reveal": true,
+   "rayCol": [
+    2.6,
+    0.7,
+    4.2
+   ]
+  },
+  "vows": [
+   "sanshu",
+   "shokou",
+   "kokukyou"
+  ],
+  "id": "kagami"
+ },
+ "rensha": {
+  "tier": 3,
+  "br": "C",
+  "parent": "tane",
+  "name": "Rotary Gun",
+  "jp": "連射筒",
+  "role": "Rapid fire",
+  "desc": "Six matchlock barrels on a clockwork drum. Spins up to a storm of lead.",
+  "st": {
+   "kind": "bolt",
+   "proj": "bullet",
+   "range": 13,
+   "rate": 12,
+   "spin": 2,
+   "dmg": 9,
+   "dtype": "pierce",
+   "speed": 100,
+   "pierce": 1,
+   "crit": [
+    0.05,
+    2
+   ],
+   "spread": 0.05
+  },
+  "vows": [
+   "hyakutou",
+   "ryusoku",
+   "tetsuu"
+  ],
+  "id": "rensha"
+ },
+ "odeppo": {
+  "tier": 3,
+  "br": "C",
+  "parent": "tane",
+  "name": "Long Gun",
+  "jp": "大鉄砲",
+  "role": "Sniper · spirit sight",
+  "desc": "A heavy long-barrelled musket with enormous reach. Pierces plates; frequent critical hits.",
+  "st": {
+   "kind": "snipe",
+   "range": 32,
+   "rate": 0.55,
+   "dmg": 125,
+   "dtype": "pierce",
+   "shred": 2.6,
+   "crit": [
+    0.25,
+    2.5
+   ],
+   "detect": true,
+   "target": "strong"
+  },
+  "vows": [
+   "ippatsu",
+   "zenjubo",
+   "raihou"
+  ],
+  "id": "odeppo"
+ },
+ "sanpatsu": {
+  "tier": 3,
+  "br": "C",
+  "parent": "tane",
+  "name": "Scatter Bombard",
+  "jp": "散発筒",
+  "role": "Close crowd",
+  "desc": "A bell-mouthed gun spraying iron shot in a cone. Devastating at close range.",
+  "st": {
+   "kind": "pellets",
+   "range": 9.5,
+   "rate": 1.15,
+   "dmg": 11,
+   "dtype": "pierce",
+   "multi": 8,
+   "spread": 0.5,
+   "speed": 70
+  },
+  "vows": [
+   "arare",
+   "raimei",
+   "sange"
+  ],
+  "id": "sanpatsu"
+ },
+ "kunikuzushi": {
+  "tier": 3,
+  "br": "C",
+  "parent": "ozutsu",
+  "name": "Province-Breaker",
+  "jp": "国崩",
+  "role": "Heavy blast",
+  "desc": "A breech-loading siege gun like those Ōtomo Sōrin bought from Portuguese traders in the 1550s and called \"destroyers of provinces\".",
+  "st": {
+   "kind": "shell",
+   "proj": "bigshell",
+   "range": 16,
+   "rate": 0.33,
+   "dmg": 120,
+   "dtype": "blast",
+   "speed": 30,
+   "splash": 4.6,
+   "ground": true
+  },
+  "vows": [
+   "boukoku",
+   "otomo",
+   "namazu"
+  ],
+  "id": "kunikuzushi"
+ },
+ "tetsuhau": {
+  "tier": 3,
+  "br": "C",
+  "parent": "ozutsu",
+  "name": "Bomb Mortar",
+  "jp": "てつはう",
+  "role": "Long-range cluster",
+  "desc": "Lobs ceramic tetsuhau bombs packed with iron shrapnel, the kind found in the 1281 Mongol wreck at Takashima.",
+  "st": {
+   "kind": "shell",
+   "proj": "bomb",
+   "range": 22,
+   "minR": 5,
+   "rate": 0.5,
+   "dmg": 42,
+   "dtype": "blast",
+   "speed": 20,
+   "arc": 1.6,
+   "splash": 2.5,
+   "cluster": [
+    6,
+    0.5,
+    3.6
+   ],
+   "ground": true
+  },
+  "vows": [
+   "kouan",
+   "kokuen",
+   "tentsui"
+  ],
+  "id": "tetsuhau"
+ },
+ "bohiya": {
+  "tier": 3,
+  "br": "C",
+  "parent": "ozutsu",
+  "name": "Rocket Rack",
+  "jp": "棒火矢",
+  "role": "Salvo",
+  "desc": "Racks of bō-hiya rocket arrows fired in seeking salvos of six.",
+  "st": {
+   "kind": "salvo",
+   "proj": "rocket",
+   "range": 16,
+   "rate": 0.5,
+   "dmg": 24,
+   "dtype": "blast",
+   "speed": 24,
+   "homing": 4,
+   "multi": 6,
+   "splash": 1.7
+  },
+  "vows": [
+   "karyu",
+   "hachinosu",
+   "shouten"
+  ],
+  "id": "bohiya"
+ },
+ "renki": {
+  "tier": 3,
+  "br": "C",
+  "parent": "oyumi",
+  "name": "Repeater Battery",
+  "jp": "連弩",
+  "role": "Multi-target",
+  "desc": "Three repeating crossbows, each tracking its own target.",
+  "st": {
+   "kind": "bolt",
+   "proj": "bolt",
+   "range": 14,
+   "rate": 3,
+   "dmg": 14,
+   "dtype": "pierce",
+   "speed": 60,
+   "pierce": 2,
+   "streams": 3
+  },
+  "vows": [
+   "yaarashi",
+   "dokuya",
+   "tetsuya"
+  ],
+  "id": "renki"
+ },
+ "oishiyumi": {
+  "tier": 3,
+  "br": "C",
+  "parent": "oyumi",
+  "name": "Skewer Ballista",
+  "jp": "大石弓",
+  "role": "Line pierce",
+  "desc": "Fires iron spear-bolts that skewer every foe along their path.",
+  "st": {
+   "kind": "bolt",
+   "proj": "spear",
+   "range": 20,
+   "rate": 0.45,
+   "dmg": 95,
+   "dtype": "pierce",
+   "speed": 72,
+   "pierce": 99,
+   "line": true
+  },
+  "vows": [
+   "ryusou",
+   "haritsuke",
+   "tametomo"
+  ],
+  "id": "oishiyumi"
+ },
+ "kusarigama": {
+  "tier": 3,
+  "br": "C",
+  "parent": "oyumi",
+  "name": "Chain Reaper",
+  "jp": "鎖鎌",
+  "role": "Spiked chain saw",
+  "desc": "Flings a looped, spiked chain at a foe. The loop whirls through the machine like a chainsaw belt and rips up everything it crosses.",
+  "st": {
+   "kind": "hook",
+   "range": 14,
+   "rate": 1.6,
+   "dmg": 60,
+   "dtype": "melee",
+   "chain": {
+    "n": 1,
+    "speed": 1
+   }
+  },
+  "vows": [
+   "shinigami",
+   "kraken",
+   "hikishio"
+  ],
+  "id": "kusarigama"
+ }
+}

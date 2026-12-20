@@ -1,0 +1,11 @@
+{
+ "fromWave": 3,
+ "share": 0.55,
+ "min": 24,
+ "max": 420,
+ "window": 7,
+ "speed": 1.3,
+ "twoAt": 3,
+ "aliveMax": 700,
+ "gold": 0.5
+}

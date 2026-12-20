@@ -1,0 +1,59 @@
+[
+ {
+  "d": 5,
+  "cam": "valley",
+  "kick": "The valley of Kōfu",
+  "big": "For a thousand years, clockwork beasts served the valley.",
+  "small": "They turned the mills, pulled the ploughs and rang the shrine bell.",
+  "sfx": "tick"
+ },
+ {
+  "d": 5,
+  "cam": "horizon",
+  "big": "Then the Iron Shogun stole their Heart.",
+  "small": "Wound backwards, it turned every beast into a living battering ram.",
+  "tint": 1,
+  "fires": 1,
+  "sfx": "toll"
+ },
+ {
+  "d": 4.6,
+  "cam": "ruin",
+  "big": "One by one, the castles fell.",
+  "small": "Our lord’s was the last. It burned before dawn.",
+  "tint": 1,
+  "fires": 1,
+  "sfx": "boom"
+ },
+ {
+  "d": 4.6,
+  "cam": "beasts",
+  "big": "Now his rams come for what is left.",
+  "small": "A hut on a hill. The villagers who got out. And you.",
+  "tint": 1,
+  "foes": 1,
+  "sfx": "horn"
+ },
+ {
+  "d": 5.4,
+  "cam": "hamlet",
+  "big": "Every ram you break leaves iron and gold behind.",
+  "small": "The villagers build towers with it. Giants carry relics that raise the hut into a castle.",
+  "sfx": "drum"
+ },
+ {
+  "d": 4.8,
+  "cam": "captain",
+  "big": "A straw hat. A shepherd’s staff. No towers yet.",
+  "small": "Hold this valley. Then march on, valley by valley, to the Shogun’s Last Castle.",
+  "sfx": "blade",
+  "pos": "low"
+ },
+ {
+  "d": 3.8,
+  "cam": "title",
+  "title": 1,
+  "sfx": "slam",
+  "pos": "high"
+ }
+]

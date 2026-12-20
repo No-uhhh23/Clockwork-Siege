@@ -1,0 +1,23 @@
+{
+ "walls": null,
+ "masons": "walls",
+ "fangs": "masons",
+ "gatearm": "fangs",
+ "masonry": "gatearm",
+ "outer": "masonry",
+ "spikes": "outer",
+ "loops": null,
+ "cannons": "loops",
+ "volley": "cannons",
+ "keep": "volley",
+ "reload": "keep",
+ "missiles": "reload",
+ "arsenal": null,
+ "lookout": "arsenal",
+ "quarter": "lookout",
+ "drills": "quarter",
+ "veteran": "drills",
+ "forge": null,
+ "chest": "forge",
+ "purse": "chest"
+}

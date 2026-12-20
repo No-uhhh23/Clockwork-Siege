@@ -1,0 +1,31 @@
+{
+ "common": {
+  "name": "Common",
+  "col": "#bdb5a4",
+  "w": 52
+ },
+ "rare": {
+  "name": "Rare",
+  "col": "#5cb6ff",
+  "w": 32
+ },
+ "epic": {
+  "name": "Epic",
+  "col": "#cc8cff",
+  "w": 12.5
+ },
+ "legendary": {
+  "name": "Legendary",
+  "col": "#ffc845",
+  "w": 1.6,
+  "fromW": 38
+ },
+ "elite": {
+  "name": "Elite",
+  "col": "#ff4a5a",
+  "w": 0,
+  "from": 6,
+  "w0": 7,
+  "wPer": 0.8
+ }
+}

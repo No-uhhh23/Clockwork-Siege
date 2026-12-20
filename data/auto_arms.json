@@ -1,0 +1,338 @@
+{
+ "spear": {
+  "name": "War Spear",
+  "look": "spear",
+  "melee": 1,
+  "ico": "yari",
+  "id": "spear"
+ },
+ "pike": {
+  "name": "Great Pike",
+  "look": "spear",
+  "melee": 1,
+  "ico": "nagae",
+  "id": "pike"
+ },
+ "odachi": {
+  "name": "Ōdachi",
+  "look": "sword",
+  "melee": 1,
+  "ico": "bushi",
+  "id": "odachi"
+ },
+ "nodachi": {
+  "name": "Nodachi",
+  "look": "sword",
+  "melee": 1,
+  "ico": "odachi",
+  "id": "nodachi"
+ },
+ "katana": {
+  "name": "Iai Katana",
+  "look": "sword",
+  "melee": 1,
+  "ico": "iai",
+  "id": "katana"
+ },
+ "mallet": {
+  "name": "War Mallet",
+  "look": "club",
+  "melee": 1,
+  "ico": "jindaiko",
+  "id": "mallet"
+ },
+ "musket": {
+  "name": "Great Musket",
+  "look": "spear",
+  "fam": "gun",
+  "kind": "bullet",
+  "dmg": 5,
+  "rate": 0.95,
+  "speed": 140,
+  "pierce": 4,
+  "range": 85,
+  "smoke": 1,
+  "sfx": "musket",
+  "reload": "ram",
+  "mz": [
+   0,
+   1.26,
+   -0.045
+  ],
+  "ico": "teppo",
+  "sp": {
+   "name": "Volley",
+   "cd": 9,
+   "desc": "five balls at once, and your gunners fire with you"
+  },
+  "id": "musket"
+ },
+ "sniper": {
+  "name": "Long Rifle",
+  "look": "gun",
+  "fam": "gun",
+  "kind": "bullet",
+  "dmg": 12,
+  "rate": 0.55,
+  "speed": 230,
+  "pierce": 6,
+  "range": 150,
+  "shred": 2,
+  "crit": [
+   0.3,
+   2.5
+  ],
+  "sfx": "rifle",
+  "reload": "bolt",
+  "zoom": 30,
+  "mz": [
+   0,
+   1.58,
+   -0.045
+  ],
+  "ico": "sogeki",
+  "sp": {
+   "name": "Deadeye",
+   "cd": 8,
+   "desc": "one shot, four times as hard, through everything"
+  },
+  "id": "sniper"
+ },
+ "rail": {
+  "name": "Rail Cannon",
+  "look": "gun",
+  "fam": "gun",
+  "kind": "rail",
+  "dmg": 8,
+  "rate": 0.6,
+  "range": 75,
+  "w": 0.8,
+  "shred": 2.4,
+  "sfx": "ray",
+  "reload": "cell",
+  "col": [
+   1.8,
+   3,
+   5.5
+  ],
+  "mz": [
+   0,
+   1.36,
+   -0.05
+  ],
+  "ico": "denjiho",
+  "sp": {
+   "name": "Overcharge",
+   "cd": 9,
+   "desc": "a beam three times as wide that stuns"
+  },
+  "id": "rail"
+ },
+ "minigun": {
+  "name": "Rotary Gun",
+  "look": "gun",
+  "fam": "mini",
+  "kind": "bullet",
+  "dmg": 0.4,
+  "rate": 14,
+  "speed": 120,
+  "pierce": 1,
+  "range": 72,
+  "spread": 0.04,
+  "spin": 0.7,
+  "sfx": "shot",
+  "mz": [
+   0,
+   1.06,
+   -0.045
+  ],
+  "ico": "kikanju",
+  "sp": {
+   "name": "Lead Storm",
+   "cd": 10,
+   "desc": "three seconds at double fire rate"
+  },
+  "id": "minigun"
+ },
+ "rocket": {
+  "name": "Rocket Tube",
+  "look": "gun",
+  "fam": "rocket",
+  "kind": "krocket",
+  "scl": 0.75,
+  "dmg": 5,
+  "rate": 0.75,
+  "speed": 52,
+  "splash": 4.6,
+  "range": 95,
+  "homing": 2,
+  "sfx": "rocketLaunch",
+  "mz": [
+   0,
+   0.84,
+   -0.17
+  ],
+  "ico": "hiyatai",
+  "sp": {
+   "name": "Salvo",
+   "cd": 10,
+   "desc": "seven seeking rockets"
+  },
+  "id": "rocket"
+ },
+ "bow": {
+  "name": "War Bow",
+  "look": "gun",
+  "fam": "bow",
+  "kind": "arrow",
+  "scl": 2.2,
+  "dmg": 3.4,
+  "rate": 1.4,
+  "speed": 80,
+  "pierce": 3,
+  "range": 80,
+  "sfx": "bow",
+  "ico": "kyuba",
+  "sp": {
+   "name": "Arrow Rain",
+   "cd": 9,
+   "desc": "eighteen arrows over where you aim"
+  },
+  "id": "bow"
+ },
+ "shuriken": {
+  "name": "Throwing Stars",
+  "look": "sword",
+  "fam": "throw",
+  "kind": "shuriken",
+  "scl": 2.6,
+  "n": 3,
+  "dmg": 1.3,
+  "rate": 1.5,
+  "speed": 50,
+  "pierce": 2,
+  "homing": 4,
+  "range": 48,
+  "sfx": "whoosh",
+  "ico": "shinobi",
+  "sp": {
+   "name": "Fuma Star",
+   "cd": 8,
+   "desc": "a giant star through every foe in its path"
+  },
+  "id": "shuriken"
+ },
+ "spirit": {
+  "name": "Spirit Bolts",
+  "look": "mage",
+  "fam": "cast",
+  "kind": "orb",
+  "scl": 1.8,
+  "dmg": 2,
+  "rate": 2.4,
+  "speed": 30,
+  "homing": 7,
+  "range": 55,
+  "dtype": "magic",
+  "glow": [
+   1.2,
+   4,
+   3.2
+  ],
+  "hand": "#53dcb8",
+  "trail": "spirit",
+  "sfx": "spellSpirit",
+  "ico": "mahou",
+  "sp": {
+   "name": "Spirit Nova",
+   "cd": 9,
+   "desc": "a ring of spirit fire all round you"
+  },
+  "id": "spirit"
+ },
+ "fire": {
+  "name": "Fireballs",
+  "look": "mage",
+  "fam": "cast",
+  "kind": "fireball",
+  "scl": 1.6,
+  "dmg": 2.6,
+  "rate": 1.7,
+  "speed": 32,
+  "homing": 4,
+  "splash": 2.8,
+  "burn": 0.3,
+  "range": 55,
+  "dtype": "fire",
+  "glow": [
+   4.4,
+   1.8,
+   0.4
+  ],
+  "hand": "#ff7a2a",
+  "trail": "fire",
+  "sfx": "spellFire",
+  "ico": "enjutsu",
+  "sp": {
+   "name": "Meteor",
+   "cd": 10,
+   "desc": "a burning star falls where you aim"
+  },
+  "id": "fire"
+ },
+ "storm": {
+  "name": "Chain Lightning",
+  "look": "mage",
+  "fam": "chain",
+  "kind": "chain",
+  "dmg": 3,
+  "rate": 1.3,
+  "chain": 6,
+  "chainR": 6.5,
+  "range": 42,
+  "dtype": "magic",
+  "glow": [
+   1.6,
+   2.6,
+   4.2
+  ],
+  "hand": "#8fd0ff",
+  "sfx": "spellStorm",
+  "ico": "raijutsu",
+  "sp": {
+   "name": "Thunderstorm",
+   "cd": 10,
+   "desc": "seven bolts from the sky round where you aim"
+  },
+  "id": "storm"
+ },
+ "void": {
+  "name": "Void Orbs",
+  "look": "mage",
+  "fam": "cast",
+  "kind": "void",
+  "scl": 1.7,
+  "dmg": 2,
+  "rate": 2.2,
+  "speed": 26,
+  "homing": 8,
+  "rot": 0.35,
+  "range": 55,
+  "dtype": "magic",
+  "glow": [
+   2.8,
+   0.8,
+   4.4
+  ],
+  "hand": "#b05aff",
+  "trail": "void",
+  "sfx": "spellVoid",
+  "ico": "anjutsu",
+  "sp": {
+   "name": "Collapse",
+   "cd": 10,
+   "desc": "the void swallows everything where you aim"
+  },
+  "id": "void"
+ }
+}

@@ -1,0 +1,74 @@
+[
+ {
+  "id": "kunai",
+  "main": false,
+  "realm": 0,
+  "wave": 6,
+  "how": "<span class=\"key\">R</span> throw · one heavy knife pins the toughest foe near you"
+ },
+ {
+  "id": "bow",
+  "main": true,
+  "realm": 0,
+  "wave": 20,
+  "how": "<span class=\"key\">Z</span> switch weapons · <span class=\"key\">LMB</span> shoot · hold <span class=\"key\">RMB</span> to aim"
+ },
+ {
+  "id": "horoku",
+  "main": false,
+  "realm": 1,
+  "wave": 12,
+  "how": "<span class=\"key\">R</span> throw · a lobbed bomb that leaves the ground burning"
+ },
+ {
+  "id": "sling",
+  "main": true,
+  "realm": 2,
+  "wave": 12,
+  "how": "<span class=\"key\">Z</span> switch weapons · <span class=\"key\">LMB</span> whirl and loose a stone · <span class=\"key\">RMB</span> aim"
+ },
+ {
+  "id": "chakram",
+  "main": false,
+  "realm": 3,
+  "wave": 10,
+  "how": "<span class=\"key\">R</span> throw · it cuts through a whole line and flies back to you"
+ },
+ {
+  "id": "spear",
+  "main": true,
+  "realm": 3,
+  "wave": 30,
+  "how": "<span class=\"key\">LMB</span> tap to stab a line · hold and let go to hurl it · <span class=\"key\">RMB</span> aim"
+ },
+ {
+  "id": "thunder",
+  "main": false,
+  "realm": 4,
+  "wave": 10,
+  "how": "<span class=\"key\">R</span> throw · lightning leaps to the six nearest foes and stuns them"
+ },
+ {
+  "id": "fuuma",
+  "main": false,
+  "realm": 4,
+  "wave": 30,
+  "how": "<span class=\"key\">R</span> throw · a giant star circles you and cuts anything close"
+ },
+ {
+  "id": "axe",
+  "main": true,
+  "realm": 1,
+  "wave": 28,
+  "b42": 1,
+  "how": "<span class=\"key\">Z</span> switch weapons · <span class=\"key\">LMB</span> chop · foes bleed"
+ },
+ {
+  "id": "hammer",
+  "main": true,
+  "realm": 2,
+  "wave": 28,
+  "b42": 1,
+  "how": "<span class=\"key\">Z</span> switch weapons · <span class=\"key\">LMB</span> slow, heavy blows that shake the ground around them"
+ }
+]

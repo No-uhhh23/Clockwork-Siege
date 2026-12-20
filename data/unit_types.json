@@ -1,0 +1,1157 @@
+{
+ "spear": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'spear')"
+  },
+  "speed": 4.5,
+  "scale": 1.12
+ },
+ "pike": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'pike')"
+  },
+  "speed": 4.2,
+  "scale": 1.16
+ },
+ "gunner": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'gun')"
+  },
+  "speed": 4.2,
+  "scale": 1.12
+ },
+ "sword": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'sword')"
+  },
+  "speed": 5,
+  "scale": 1.16
+ },
+ "nodachi": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'nodachi')"
+  },
+  "speed": 4.6,
+  "scale": 1.3
+ },
+ "iai": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'iai')"
+  },
+  "speed": 5.5,
+  "scale": 1.16
+ },
+ "ninja": {
+  "geo": {
+   "__fn": "ninja(B) {\n    const CL = ['#0e0e12', 0.7, 0.1, 0], IRON = ['#1d1b1e', 0.4, 0.9, 0], BR = ['#5a4a30', 0.35, 1, 0];\n    for (const sx of [-1, 1]) {\n      legSwing(B, 0.72, 0.37, 0.55, sx > 0);   // batch 34\n      B.mat(CL).push().t(sx * 0.12, 0.52, 0).tbox(0.13, 0.15, 0.16, 0.18, 0.4).pop();\n      B.mat(IRON).push().t(sx * 0.12, 0.19, 0.02).tbox(0.12, 0.14, 0.15, 0.16, 0.38).pop();\n      B.push().t(sx * 0.12, 0.03, 0.06).box(0.14, 0.06, 0.26).pop();\n      B.nospin();\n    }\n    B.mat(CL).push().t(0, 0.8, 0.02).tbox(0.36, 0.26, 0.4, 0.28, 0.2).pop();\n    B.mat(IRON).push().t(0, 0.95, 0.05).rx(0.25).tbox(0.38, 0.26, 0.5, 0.32, 0.42).pop();\n    B.mat(['#2a2428', 0.5, 0.9, 0]);\n    for (let k = 0; k < 3; k++) B.push().t(0, 0.92 + k * 0.11, 0.18 + k * 0.035).rx(0.25).box(0.4 + k * 0.03, 0.025, 0.02).pop();\n    B.mat(['#5a0e0c', 0.6, 0, 0]).push().t(0, 0.84, 0).tbox(0.42, 0.3, 0.42, 0.3, 0.06).pop();\n    for (const sx of [-1, 1]) {\n      armSwing(B, 1.16, 0.1, 0.38, sx < 0);   // batch 34\n      B.mat(CL).push().t(sx * 0.29, 0.96, 0.2).rx(-0.9).tbox(0.1, 0.1, 0.12, 0.12, 0.44).pop();\n      B.mat(IRON).push().t(sx * 0.3, 0.9, 0.3).rx(-0.9).box(0.13, 0.2, 0.13).pop();\n      for (let k = 0; k < 3; k++) B.push().t(sx * 0.37, 0.88 + k * 0.05, 0.28 + k * 0.04).rz(-sx * Math.PI / 2).cone(0.025, 0.11, 4).pop();\n      B.nospin();\n    }\n    B.mat(IRON);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.27, 1.17, 0.1).rz(sx * 0.5).box(0.18, 0.05, 0.24).pop();\n    // hood and the iron oni mask\n    B.mat(CL).push().t(0, 1.3, 0.1).sphere(0.15, 0).pop().push().t(0, 1.22, 0.02).cyl(0.13, 0.2, 0.14, 8).pop();\n    B.push().t(0, 1.3, -0.12).rx(0.9).box(0.06, 0.04, 0.42).pop();\n    B.mat(IRON).push().t(0, 1.27, 0.235).box(0.2, 0.13, 0.04).pop();\n    B.mat(['#e8dcc4', 0.4, 0.1, 0]);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.05, 1.21, 0.26).rx(Math.PI).cone(0.018, 0.07, 4).pop();\n    B.mat(['#ff2a2a', 0.5, 0, 5.5]);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.05, 1.33, 0.255).rz(sx * 0.35).box(0.06, 0.022, 0.01).pop();\n    // twin blades crossed on the back\n    B.mat(['#c8ccd2', 0.2, 1, 0.05]);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.08, 1.1, -0.2).rz(sx * 0.6).box(0.03, 0.85, 0.05).pop();\n    B.mat(BR);\n    for (const sx of [-1, 1]) B.push().t(sx * -0.18, 1.42, -0.2).rz(sx * 0.6).box(0.035, 0.18, 0.04).pop();\n    // kusarigama: sickle in the right hand, a chain looping down to the weight (batch 42: it swings with the blow)\n    { const SK = UNIT_STRIKE.kusarigama; strikeSwing(B, 0.3, 1.15, 0.05, SK[0], SK[1], SK[2], SK[3]); }\n    B.mat(['#2a1810', 0.7, 0, 0]).push().t(0.31, 0.88, 0.48).rx(-0.3).box(0.035, 0.32, 0.035).pop();\n    B.mat(['#c8ccd2', 0.2, 1, 0.08]).push().t(0.31, 1.02, 0.58).rx(1.1).box(0.025, 0.3, 0.07).pop();\n    B.nospin();\n\n    B.mat(IRON);\n    for (let k = 0; k < 6; k++) B.push().t(0.31 - k * 0.04, 0.78 - Math.sin(k * 0.6) * 0.18, 0.44 - k * 0.05).sphere(0.025, 0).pop();\n    B.push().t(0.08, 0.6, 0.2).sphere(0.06, 0).pop();\n    B.mat(BR);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.12, 0.36, 0.06).sphere(0.055, 0).pop();\n    B.spin(0, 1.0, -0.24, 0, 0, 1, 0, 2.4);\n    B.push().t(0, 1.0, -0.26).box(0.18, 0.07, 0.02).pop();\n    B.nospin();\n  }"
+  },
+  "speed": 7.5,
+  "scale": 1.12
+ },
+ "construct": {
+  "geo": {
+   "__fn": "construct(B) {\n    B.mat(['#3a2a22', 0.6, 0.2, 0]);\n    for (const sx of [-1, 1]) { legSwing(B, 0.92, 0.46, 0.4, sx > 0); B.push().t(sx * 0.3, 0.68, 0).box(0.32, 0.48, 0.36).pop(); B.push().t(sx * 0.3, 0.24, 0.01).box(0.28, 0.48, 0.32).pop(); B.push().t(sx * 0.3, 0.05, 0.07).box(0.32, 0.1, 0.46).pop(); B.mat(['#c4923e', 0.3, 1, 0]).push().t(sx * 0.3, 0.46, 0.17).sphere(0.09, 0).pop(); B.mat(['#3a2a22', 0.6, 0.2, 0]); B.nospin(); }   // batch 34: knees\n    B.mat(['#5e1a12', 0.3, 0.1, 0]).push().t(0, 1.35, 0).tbox(1.0, 0.7, 1.15, 0.8, 1.0).pop();\n    B.mat(['#c4923e', 0.3, 1, 0]);\n    B.spin(0, 1.4, 0.42, 0, 0, 1, 0, 2);\n    B.push().t(0, 1.4, 0.42).rx(Math.PI / 2).gear(0.3, 0.24, 10, 0.05, 0.08).pop();\n    B.nospin();\n    B.mat(['#2a2624', 0.5, 0.9, 0]);\n    for (const sx of [-1, 1]) { armSwing(B, 1.72, 0.1, 0.24, sx < 0); B.push().t(sx * 0.7, 1.35, 0.1).box(0.32, 0.8, 0.32).pop(); B.push().t(sx * 0.72, 0.85, 0.3).box(0.42, 0.42, 0.42).pop(); B.mat(['#1b1715', 0.45, 0.85, 0]); for (let k = 0; k < 3; k++) B.push().t(sx * 0.72 + (k - 1) * 0.12, 0.85, 0.53).rx(Math.PI / 2).cone(0.04, 0.16, 4).pop(); B.mat(['#2a2624', 0.5, 0.9, 0]); B.nospin(); }   // batch 34: the arms (and their spiked fists) swing\n    B.mat(['#241e1c', 0.45, 0.85, 0]).push().t(0, 2.0, 0.05).box(0.38, 0.32, 0.36).pop();\n    B.mat(['#ff7a2a', 0.5, 0, 3]).push().t(0, 2.02, 0.24).box(0.26, 0.05, 0.01).pop();\n    B.mat(['#16110f', 0.3, 0.2, 0]).push().t(0, 2.22, -0.02).sphere(0.22, 0).pop();\n    // batch 18: a war-golem, not a crate: iron oni brow and horns, a fanged furnace maw, spiked pauldrons and knuckles,\n    // riveted belly plates, chains hanging from the shoulders\n    const IRON = ['#1b1715', 0.45, 0.85, 0];\n    B.mat(IRON).push().t(0, 2.12, 0.2).rx(0.3).box(0.44, 0.07, 0.1).pop();\n    for (const sx of [-1, 1]) { B.push().t(sx * 0.2, 2.3, 0.05).rz(-sx * 0.55).cone(0.06, 0.38, 5).pop(); B.push().t(sx * 0.32, 2.52, 0.05).rz(-sx * 1.1).cone(0.035, 0.2, 4).pop(); }\n    B.mat(['#2a0806', 0.4, 0.2, 0]).push().t(0, 1.9, 0.2).box(0.3, 0.12, 0.04).pop();\n    B.mat(['#ff5a1a', 0.5, 0, 4]).push().t(0, 1.9, 0.215).box(0.24, 0.06, 0.01).pop();\n    B.mat(['#e8dcc4', 0.4, 0.1, 0]);\n    for (let k = 0; k < 4; k++) B.push().t(-0.09 + k * 0.06, 1.94, 0.225).rx(Math.PI).cone(0.02, 0.07, 4).pop();\n    B.mat(IRON);\n    for (const sx of [-1, 1]) {\n      B.push().t(sx * 0.72, 1.8, 0.1).rz(sx * 0.35).box(0.5, 0.12, 0.5).pop();\n      for (let k = 0; k < 3; k++) B.push().t(sx * (0.6 + k * 0.13), 1.9 + (k === 1 ? 0.06 : 0), 0.1).rz(-sx * 0.25).cone(0.06, 0.32, 4).pop();\n      for (let k = 0; k < 5; k++) B.push().t(sx * 0.5, 1.68 - k * 0.12, 0.42).sphere(0.04, 0).pop();\n    }\n    B.mat(['#c4923e', 0.3, 1, 0]);\n    for (let r = 0; r < 2; r++) for (const sx of [-1, 1]) B.push().t(sx * 0.4, 1.15 + r * 0.35, 0.58).sphere(0.035, 0).pop();\n  }"
+  },
+  "speed": 3.2,
+  "scale": 1
+ },
+ "colossus": {
+  "geo": {
+   "__fn": "colossus(B) {\n    UNIT_GEO.construct(B);\n    B.mat(['#e8dfcc', 0.4, 0.1, 0]);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.22, 2.35, 0.05).rz(-sx * 0.5).cone(0.06, 0.4, 5).pop();\n    B.mat(['#e3bb55', 0.25, 1, 0]);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.75, 1.8, 0).rz(sx * 0.3).box(0.5, 0.08, 0.6).pop();\n    B.mat(['#ff7a2a', 0.5, 0, 2.5]).push().t(0, 1.35, 0.6).box(0.4, 0.4, 0.02).pop();\n  }"
+  },
+  "speed": 2.8,
+  "scale": 2.1
+ },
+ "hound": {
+  "geo": {
+   "__fn": "hound(B) {\n    const K = mobKit({ col: ['#34363b', '#8a1d15', '#ff7a1a'], traits: {} }, { h: 0.9 }, 0.6, B);\n    const IRON = ['#30333a', 0.42, 0.85, 0], DARK = ['#17181c', 0.5, 0.8, 0], BR = ['#c4923e', 0.3, 1, 0], RED = ['#7a1610', 0.45, 0.3, 0],\n      BONE = ['#ddd0b4', 0.45, 0, 0], HOT = ['#ff5a1a', 0.5, 0, 4.2], EYE = ['#ffb03a', 0.4, 0, 6], STEEL = ['#b4ac9e', 0.28, 1, 0.03];\n    // legs: each swings from its hip with the distance run (diagonal pairs together = a gallop)\n    for (const [sx, sz, ph] of [[-1, 1, 0], [1, 1, 1], [-1, -1, 1], [1, -1, 0]]) {\n      const fr = sz > 0, hx = sx * 0.17, hz = fr ? 0.28 : -0.32, hy = fr ? 0.66 : 0.62;\n      swingD(B, hx, hy, hz, 1, 0, 0, 0.6, 5.2, ph);\n      const kn = fr ? [hx * 1.1, 0.36, hz + 0.07] : [hx * 1.1, 0.4, hz - 0.16], ft = [hx * 1.12, 0.06, hz + (fr ? 0.05 : 0.0)];\n      B.mat(IRON); K.seg([hx, hy, hz], kn, 0.09, 0.062, 7); B.mat(BR); K.ball(...kn, 0.062); B.mat(DARK); K.seg(kn, ft, 0.052, 0.04, 6);\n      K.ball(ft[0], 0.045, ft[2] + 0.04, 0.068, 1, 0.55, 1.35);\n      B.mat(BONE); for (const cx of [-1, 0, 1]) K.spk([ft[0] + cx * 0.032, 0.035, ft[2] + 0.11], [0, -0.35, 1], 0.09, 0.016);\n      B.nospin();\n    }\n    // body: a deep chest, a starved waist, heavy haunches\n    B.mat(IRON); K.ball(0, 0.68, 0.22, 0.25, 0.86, 1.0, 1.15); K.ball(0, 0.62, -0.13, 0.17, 0.8, 0.85, 1.3); K.ball(0, 0.64, -0.34, 0.2, 0.95, 0.9, 0.9);\n    B.mat(BR); for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) K.box(sx * 0.16, 0.6, 0.12 - k * 0.1, 0.025, 0.26, 0.03, 0, 0, sx * 0.22);\n    B.mat(RED); K.box(0, 0.88, 0.14, 0.3, 0.05, 0.36, 0.1);\n    B.mat(HOT); K.box(0, 0.8, -0.14, 0.05, 0.02, 0.22);\n    // hackles: a ridge of spikes from the shoulders down the back, the biggest standing up behind the head\n    B.mat(DARK); for (let i = 0; i < 7; i++) { const z = 0.36 - i * 0.12; K.spk([0, (i < 3 ? 0.92 : 0.8 - (i - 3) * 0.02), z], [0, 1, -0.7], 0.27 - i * 0.026, 0.038); }\n    for (const sx of [-1, 1]) { K.spk([sx * 0.2, 0.8, 0.3], [sx, 0.7, 0.15], 0.16, 0.032); K.spk([sx * 0.19, 0.74, -0.36], [sx, 0.6, -0.4], 0.13, 0.03); }\n    // spiked collar\n    B.mat(BR); B.push().t(0, 0.72, 0.44).rx(1.25).torus(0.15, 0.03, 12, 5).pop();\n    B.mat(STEEL); for (let i = 0; i < 7; i++) { const a = -0.25 + (i / 6) * (Math.PI + 0.5); K.spk([Math.cos(a) * 0.16, 0.72 + Math.sin(a) * 0.16, 0.45], [Math.cos(a), Math.sin(a), 0.15], 0.1, 0.022); }\n    // head thrust forward and low: skull, brow plate, snout, slit eyes, swept-back blade ears, brow horns\n    B.mat(IRON); K.seg([0, 0.74, 0.36], [0, 0.67, 0.58], 0.14, 0.11, 8); K.ball(0, 0.67, 0.66, 0.135, 1, 0.85, 1.2);\n    B.mat(DARK); K.box(0, 0.75, 0.71, 0.25, 0.05, 0.17, -0.25); K.box(0, 0.65, 0.87, 0.15, 0.08, 0.27, 0.1);\n    B.mat(HOT); K.box(0, 0.6, 0.83, 0.1, 0.035, 0.2);\n    B.mat(EYE); for (const sx of [-1, 1]) K.box(sx * 0.078, 0.712, 0.765, 0.055, 0.022, 0.03, 0, sx * 0.35, -sx * 0.35);\n    B.mat(DARK); for (const sx of [-1, 1]) { K.spk([sx * 0.08, 0.77, 0.62], [sx * 0.3, 0.6, -1], 0.22, 0.036); K.spk([sx * 0.06, 0.78, 0.72], [sx * 0.25, 1, 0.35], 0.1, 0.02); }\n    B.mat(BONE); for (const sx of [-1, 1]) { K.spk([sx * 0.055, 0.62, 0.97], [0, -1, 0.15], 0.1, 0.017); K.spk([sx * 0.035, 0.615, 0.93], [0, -1, 0.1], 0.06, 0.012); K.spk([sx * 0.065, 0.615, 0.86], [0, -1, 0], 0.05, 0.011); }\n    // the lower jaw hangs open and chatters (hinged under the skull)\n    swingT(B, 0, 0.6, 0.7, 1, 0, 0, 0.16, 8.5, 0);\n    B.mat(DARK); K.box(0, 0.54, 0.86, 0.13, 0.045, 0.25, 0.38);\n    B.mat(BONE); for (const sx of [-1, 1]) { K.spk([sx * 0.05, 0.5, 0.95], [0, 1, 0.35], 0.085, 0.016); K.spk([sx * 0.04, 0.52, 0.88], [0, 1, 0.3], 0.05, 0.011); }\n    B.nospin();\n    // a lashing whip tail ending in a blade\n    swingT(B, 0, 0.7, -0.5, 0, 1, 0.3, 0.38, 3.4, 0);\n    B.mat(DARK); K.seg([0, 0.7, -0.5], [0, 0.82, -0.72], 0.045, 0.032, 6); K.seg([0, 0.82, -0.72], [0, 0.86, -0.94], 0.032, 0.02, 5);\n    B.mat(STEEL); K.spk([0, 0.86, -0.94], [0, 0.25, -1], 0.17, 0.035);\n    B.nospin();\n    // the wind-up key still turns on its back\n    B.spin(0, 0.9, -0.2, 0, 0, 1, 0, 2.2);\n    B.mat(BR); B.push().t(0, 0.93, -0.2).box(0.03, 0.12, 0.03).pop().push().t(0, 1.0, -0.2).box(0.18, 0.07, 0.025).pop();\n    B.nospin();\n  }"
+  },
+  "speed": 10,
+  "scale": 1.55
+ },
+ "spider": {
+  "geo": {
+   "__fn": "spider(B) {\n    // tsuchigumo automaton: iron carapace, brass leg joints, a cluster of red eyes, a spinning gear-spinneret\n    B.mat(['#1a1a1e', 0.35, 0.85, 0]).push().t(0, 0.5, -0.32).s(1, 0.75, 1.25).sphere(0.36, 1).pop();\n    B.mat(['#2a2a30', 0.3, 0.9, 0]).push().t(0, 0.5, 0.12).s(1, 0.7, 1).sphere(0.24, 1).pop();\n    B.mat(['#ff2a2a', 0.4, 0, 4]);\n    for (const [ex, ey] of [[-0.08, 0.6], [0.08, 0.6], [-0.14, 0.55], [0.14, 0.55], [-0.04, 0.66], [0.04, 0.66]]) B.push().t(ex, ey, 0.33).sphere(0.035, 0).pop();\n    for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {\n      const a = (k - 1.5) * 0.42;\n      B.push().t(sx * 0.18, 0.5, 0.05 - k * 0.12).ry(sx * (Math.PI / 2 - a));\n      B.mat(['#2a2a30', 0.35, 0.9, 0]).push().t(0, 0.18, 0.28).rx(-0.75).box(0.05, 0.05, 0.62).pop();\n      B.mat(['#c4923e', 0.3, 1, 0]).push().t(0, 0.38, 0.52).sphere(0.05, 0).pop();\n      B.mat(['#1a1a1e', 0.35, 0.9, 0]).push().t(0, 0.08, 0.78).rx(0.95).box(0.04, 0.04, 0.68).pop();\n      B.pop();\n    }\n    B.spin(0, 0.72, -0.4, 0, 1, 0, 0, 5);\n    B.mat(['#c4923e', 0.3, 1, 0]).push().t(0, 0.74, -0.4).gear(0.16, 0.12, 8, 0.04).pop();\n    B.nospin();\n    B.mat(['#d8dde2', 0.2, 1, 0.2]);\n    for (const sx of [-1, 1]) B.push().t(sx * 0.07, 0.4, 0.34).rx(0.6).cone(0.03, 0.16, 4).pop();\n  }"
+  },
+  "speed": 9,
+  "scale": 1.15
+ },
+ "mage": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'mage')"
+  },
+  "speed": 4.6,
+  "scale": 1.12,
+  "glow": [
+   1.2,
+   4,
+   3.2
+  ]
+ },
+ "pyro": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'pyro')"
+  },
+  "speed": 4.6,
+  "scale": 1.14,
+  "glow": [
+   4.4,
+   1.8,
+   0.4
+  ]
+ },
+ "storm": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'storm')"
+  },
+  "speed": 4.8,
+  "scale": 1.14,
+  "glow": [
+   1.6,
+   2.6,
+   4.2
+  ]
+ },
+ "voidm": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'voidm')"
+  },
+  "speed": 4.6,
+  "scale": 1.14,
+  "glow": [
+   2.8,
+   0.8,
+   4.4
+  ]
+ },
+ "archer": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'bow')"
+  },
+  "speed": 5,
+  "scale": 1.12,
+  "muzzle": [
+   -0.3,
+   1,
+   0.95
+  ]
+ },
+ "minigun": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'minigun')"
+  },
+  "speed": 4,
+  "scale": 1.18,
+  "muzzle": [
+   0.22,
+   1,
+   1.1
+  ]
+ },
+ "rocket": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'rocket')"
+  },
+  "speed": 4.4,
+  "scale": 1.14,
+  "muzzle": [
+   0.3,
+   1.46,
+   0.9
+  ]
+ },
+ "sniper": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'sniper')"
+  },
+  "speed": 4.6,
+  "scale": 1.12,
+  "muzzle": [
+   0.14,
+   1.14,
+   1.56
+  ]
+ },
+ "rail": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.soldier(B, 'rail')"
+  },
+  "speed": 4.4,
+  "scale": 1.14,
+  "muzzle": [
+   0.14,
+   1.12,
+   1.4
+  ]
+ },
+ "acapMage": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.acap(B, 'mage')"
+  },
+  "speed": 4.8,
+  "scale": 1.25,
+  "cap": true
+ },
+ "acapGun": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.acap(B, 'gun')"
+  },
+  "speed": 5,
+  "scale": 1.2,
+  "cap": true
+ },
+ "acapSpear": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.acap(B, 'spear')"
+  },
+  "speed": 5,
+  "scale": 1.2,
+  "cap": true
+ },
+ "acapSword": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.acap(B, 'sword')"
+  },
+  "speed": 5.2,
+  "scale": 1.25,
+  "cap": true
+ },
+ "acapClub": {
+  "geo": {
+   "__fn": "B => UNIT_GEO.acap(B, 'club')"
+  },
+  "speed": 4.4,
+  "scale": 1.35,
+  "cap": true
+ },
+ "acap_spear@0": {
+  "lazy": true,
+  "akey": "spear@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spear",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_spear@1": {
+  "lazy": true,
+  "akey": "spear@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spear",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_spear@2": {
+  "lazy": true,
+  "akey": "spear@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spear",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_pike@0": {
+  "lazy": true,
+  "akey": "pike@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "pike",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_pike@1": {
+  "lazy": true,
+  "akey": "pike@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "pike",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_pike@2": {
+  "lazy": true,
+  "akey": "pike@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "pike",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_odachi@0": {
+  "lazy": true,
+  "akey": "odachi@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "odachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_odachi@1": {
+  "lazy": true,
+  "akey": "odachi@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "odachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_odachi@2": {
+  "lazy": true,
+  "akey": "odachi@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "odachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_nodachi@0": {
+  "lazy": true,
+  "akey": "nodachi@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "nodachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_nodachi@1": {
+  "lazy": true,
+  "akey": "nodachi@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "nodachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_nodachi@2": {
+  "lazy": true,
+  "akey": "nodachi@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "nodachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_katana@0": {
+  "lazy": true,
+  "akey": "katana@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "katana",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_katana@1": {
+  "lazy": true,
+  "akey": "katana@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "katana",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_katana@2": {
+  "lazy": true,
+  "akey": "katana@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "katana",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_mallet@0": {
+  "lazy": true,
+  "akey": "mallet@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 4.4,
+  "scale": 1.35,
+  "cap": true,
+  "arms": "mallet",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_mallet@1": {
+  "lazy": true,
+  "akey": "mallet@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 4.4,
+  "scale": 1.35,
+  "cap": true,
+  "arms": "mallet",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_mallet@2": {
+  "lazy": true,
+  "akey": "mallet@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 4.4,
+  "scale": 1.35,
+  "cap": true,
+  "arms": "mallet",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_musket@0": {
+  "lazy": true,
+  "akey": "musket@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "musket",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_musket@1": {
+  "lazy": true,
+  "akey": "musket@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "musket",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_musket@2": {
+  "lazy": true,
+  "akey": "musket@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "musket",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_sniper@0": {
+  "lazy": true,
+  "akey": "sniper@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "sniper",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_sniper@1": {
+  "lazy": true,
+  "akey": "sniper@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "sniper",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_sniper@2": {
+  "lazy": true,
+  "akey": "sniper@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "sniper",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_rail@0": {
+  "lazy": true,
+  "akey": "rail@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rail",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_rail@1": {
+  "lazy": true,
+  "akey": "rail@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rail",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_rail@2": {
+  "lazy": true,
+  "akey": "rail@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rail",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_minigun@0": {
+  "lazy": true,
+  "akey": "minigun@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "minigun",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_minigun@1": {
+  "lazy": true,
+  "akey": "minigun@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "minigun",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_minigun@2": {
+  "lazy": true,
+  "akey": "minigun@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "minigun",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_rocket@0": {
+  "lazy": true,
+  "akey": "rocket@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rocket",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_rocket@1": {
+  "lazy": true,
+  "akey": "rocket@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rocket",
+  "muzzle": [
+   -0.16841839723874602,
+   1.1365641330480911,
+   0.7213215173730444
+  ],
+  "glow": null
+ },
+ "acap_rocket@2": {
+  "lazy": true,
+  "akey": "rocket@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rocket",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_bow@0": {
+  "lazy": true,
+  "akey": "bow@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "bow",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_bow@1": {
+  "lazy": true,
+  "akey": "bow@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "bow",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_bow@2": {
+  "lazy": true,
+  "akey": "bow@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "bow",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_shuriken@0": {
+  "lazy": true,
+  "akey": "shuriken@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "shuriken",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_shuriken@1": {
+  "lazy": true,
+  "akey": "shuriken@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "shuriken",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_shuriken@2": {
+  "lazy": true,
+  "akey": "shuriken@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "shuriken",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_spirit@0": {
+  "lazy": true,
+  "akey": "spirit@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spirit",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_spirit@1": {
+  "lazy": true,
+  "akey": "spirit@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spirit",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_spirit@2": {
+  "lazy": true,
+  "akey": "spirit@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spirit",
+  "muzzle": null,
+  "glow": [
+   1.2,
+   4,
+   3.2
+  ]
+ },
+ "acap_fire@0": {
+  "lazy": true,
+  "akey": "fire@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "fire",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_fire@1": {
+  "lazy": true,
+  "akey": "fire@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "fire",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_fire@2": {
+  "lazy": true,
+  "akey": "fire@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "fire",
+  "muzzle": null,
+  "glow": [
+   4.4,
+   1.8,
+   0.4
+  ]
+ },
+ "acap_storm@0": {
+  "lazy": true,
+  "akey": "storm@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "storm",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_storm@1": {
+  "lazy": true,
+  "akey": "storm@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "storm",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_storm@2": {
+  "lazy": true,
+  "akey": "storm@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "storm",
+  "muzzle": null,
+  "glow": [
+   1.6,
+   2.6,
+   4.2
+  ]
+ },
+ "acap_void@0": {
+  "lazy": true,
+  "akey": "void@0",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "void",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_void@1": {
+  "lazy": true,
+  "akey": "void@1",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "void",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_void@2": {
+  "lazy": true,
+  "akey": "void@2",
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k, gr)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "void",
+  "muzzle": null,
+  "glow": [
+   2.8,
+   0.8,
+   4.4
+  ]
+ },
+ "acap_spear": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spear",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_pike": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "pike",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_odachi": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "odachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_nodachi": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "nodachi",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_katana": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "katana",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_mallet": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 4.4,
+  "scale": 1.35,
+  "cap": true,
+  "arms": "mallet",
+  "muzzle": null,
+  "glow": null
+ },
+ "acap_musket": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "musket",
+  "muzzle": [
+   -0.07419813990245634,
+   1.4303176806252638,
+   1.3857826600495968
+  ],
+  "glow": null
+ },
+ "acap_sniper": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "sniper",
+  "muzzle": [
+   -0.06785743243749717,
+   1.4398287418227027,
+   1.7028180332975553
+  ],
+  "glow": null
+ },
+ "acap_rail": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rail",
+  "muzzle": [
+   -0.07221964043201774,
+   1.4382445555929504,
+   1.4847076335715264
+  ],
+  "glow": null
+ },
+ "acap_minigun": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "minigun",
+  "muzzle": [
+   -0.10698162694858782,
+   1.1592393945421007,
+   1.3008903607680635
+  ],
+  "glow": null
+ },
+ "acap_rocket": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "rocket",
+  "muzzle": [
+   -0.22134989351378045,
+   1.493770003434634,
+   0.9480225656902869
+  ],
+  "glow": null
+ },
+ "acap_bow": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "bow",
+  "muzzle": [
+   -0.010854246725979315,
+   2.421042196823736,
+   0.5350313430453632
+  ],
+  "glow": null
+ },
+ "acap_shuriken": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "shuriken",
+  "muzzle": [
+   -0.2478448275862069,
+   2.1617825664177226,
+   0.4521840994904411
+  ],
+  "glow": null
+ },
+ "acap_spirit": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "spirit",
+  "muzzle": [
+   -0.1685344827586207,
+   2.1848595774318276,
+   0.624916369342519
+  ],
+  "glow": [
+   1.2,
+   4,
+   3.2
+  ]
+ },
+ "acap_fire": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "fire",
+  "muzzle": [
+   -0.1685344827586207,
+   2.1848595774318276,
+   0.624916369342519
+  ],
+  "glow": [
+   4.4,
+   1.8,
+   0.4
+  ]
+ },
+ "acap_storm": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "storm",
+  "muzzle": [
+   -0.1685344827586207,
+   2.1848595774318276,
+   0.624916369342519
+  ],
+  "glow": [
+   1.6,
+   2.6,
+   4.2
+  ]
+ },
+ "acap_void": {
+  "geo": {
+   "__fn": "B => acapBake(B, A.look, k)"
+  },
+  "speed": 5,
+  "scale": 1.25,
+  "cap": true,
+  "arms": "void",
+  "muzzle": [
+   -0.1685344827586207,
+   2.1848595774318276,
+   0.624916369342519
+  ],
+  "glow": [
+   2.8,
+   0.8,
+   4.4
+  ]
+ }
+}

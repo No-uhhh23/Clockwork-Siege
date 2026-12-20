@@ -1,0 +1,75 @@
+{
+ "hp": {
+  "name": "Walls",
+  "per": 0.6,
+  "ico": "w_gate",
+  "col": "#ff9a7a"
+ },
+ "cannon": {
+  "name": "Cannons",
+  "per": 1,
+  "ico": "w_cannon",
+  "col": "#ffb35a"
+ },
+ "arrows": {
+  "name": "Arrow loops",
+  "per": 0.8,
+  "ico": "w_archers",
+  "col": "#ffe07a"
+ },
+ "volley": {
+  "name": "Volley speed",
+  "per": 0.4,
+  "ico": "b_volley",
+  "col": "#fff0b0"
+ },
+ "mend": {
+  "name": "Mending",
+  "per": 1,
+  "ico": "w_shrine",
+  "col": "#8af0b0"
+ },
+ "spikes": {
+  "name": "Spikes",
+  "per": 1.5,
+  "ico": "w_stakes",
+  "col": "#d0d6dc"
+ },
+ "ward": {
+  "name": "Outer walls",
+  "per": 2,
+  "ico": "w_walls",
+  "col": "#d9c08a"
+ },
+ "keep": {
+  "name": "Keep weapon",
+  "per": 1.5,
+  "ico": "b_keep",
+  "col": "#9fdcff"
+ },
+ "charge": {
+  "name": "Keep reload",
+  "per": 0.8,
+  "ico": "b_charge",
+  "col": "#74d9ff",
+  "cap": 150
+ },
+ "gold": {
+  "name": "Gold",
+  "per": 0.6,
+  "ico": "w_treasury",
+  "col": "#e3bb55"
+ },
+ "blade": {
+  "name": "Captain",
+  "per": 0.6,
+  "ico": "b_blade",
+  "col": "#e8fbff"
+ },
+ "towers": {
+  "name": "Towers",
+  "per": 0.3,
+  "ico": "b_towers",
+  "col": "#c8b4ff"
+ }
+}

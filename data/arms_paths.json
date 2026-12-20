@@ -1,0 +1,424 @@
+{
+ "blade": {
+  "name": "Katana",
+  "col": "#cfe8ff",
+  "ico": "a_katana",
+  "melee": true,
+  "stages": [
+   {
+    "name": "Katana",
+    "ico": "a_katana",
+    "desc": "Your sword. Upgrades sharpen every cut. Hold LMB and release to dash: the dash throws a flying slash."
+   },
+   {
+    "name": "Wind Edge",
+    "ico": "a_windedge",
+    "desc": "A slender sky-steel blade with a cloud guard. Slashes fly further and cut through more foes."
+   },
+   {
+    "name": "Gale Nodachi",
+    "ico": "a_gale",
+    "desc": "A broad grooved blade with a swept guard. Slashes grow to twice your height."
+   },
+   {
+    "name": "Storm Cleaver",
+    "ico": "a_cleaver",
+    "desc": "A heavy dark cleaver with lightning on its edge. Huge crackling slashes that cleave whole lines."
+   },
+   {
+    "name": "Heaven Splitters",
+    "ico": "a_splitters",
+    "desc": "Two radiant great katanas, one in each hand, each nearly twice a katana’s length. Both cut in every swing; the dash rips both across at once."
+   }
+  ]
+ },
+ "bow": {
+  "name": "Bow line",
+  "col": "#ffd27a",
+  "ico": "a_bow",
+  "stages": [
+   {
+    "name": "Hankyu Bow",
+    "ico": "a_hankyu",
+    "kind": "arrow",
+    "dmg": 0.62,
+    "rate": 1.75,
+    "speed": 62,
+    "pierce": 1,
+    "range": 52,
+    "sfx": "bow",
+    "desc": "A short bow. Quick, light arrows. RMB draws and aims down the arrow."
+   },
+   {
+    "name": "Matchlock Musket",
+    "ico": "a_matchlock",
+    "kind": "bullet",
+    "dmg": 2.8,
+    "rate": 0.95,
+    "speed": 130,
+    "pierce": 3,
+    "range": 85,
+    "sfx": "musket",
+    "smoke": true,
+    "desc": "One heavy ball that punches through three foes."
+   },
+   {
+    "name": "Clockwork Minigun",
+    "ico": "a_rotary",
+    "kind": "bullet",
+    "dmg": 0.34,
+    "rate": 16,
+    "speed": 110,
+    "pierce": 2,
+    "burst": 1,
+    "range": 70,
+    "spread": 0.04,
+    "spin": true,
+    "sfx": "shot",
+    "desc": "A belt-fed rotary gun held in both hands, fed from the drum on your back. Hold to spin up and hose the crowd: every round goes through two foes."
+   },
+   {
+    "name": "Twin Miniguns",
+    "ico": "a_twinmini",
+    "kind": "bullet",
+    "dmg": 0.39,
+    "rate": 18.5,
+    "speed": 110,
+    "pierce": 3,
+    "burst": 1.3,
+    "range": 72,
+    "spread": 0.035,
+    "spin": true,
+    "sfx": "shot",
+    "desc": "A belt-fed minigun in each hand, fed from the drums on your back. Hold to spin up and mow the horde down: every round punches through three foes."
+   }
+  ]
+ },
+ "sling": {
+  "name": "Sling line",
+  "col": "#ffb07a",
+  "ico": "a_sling",
+  "stages": [
+   {
+    "name": "Rock Sling",
+    "ico": "a_sling",
+    "kind": "stone",
+    "dmg": 0.8,
+    "rate": 1.1,
+    "speed": 42,
+    "pierce": 1,
+    "range": 42,
+    "knock": 0.6,
+    "sfx": "slingRel",
+    "desc": "A whirling sling of river stones."
+   },
+   {
+    "name": "Slingshot",
+    "ico": "a_slingshot",
+    "kind": "stone",
+    "dmg": 1,
+    "rate": 1.7,
+    "speed": 55,
+    "pierce": 1,
+    "range": 50,
+    "splash": 1.4,
+    "sfx": "slingshotRel",
+    "desc": "Faster stones that crack on impact."
+   },
+   {
+    "name": "Chistera",
+    "ico": "a_chistera",
+    "kind": "pelota",
+    "dmg": 1.5,
+    "rate": 1.4,
+    "speed": 78,
+    "pierce": 5,
+    "range": 60,
+    "knock": 1.2,
+    "sfx": "chisteraRel",
+    "desc": "A wicker basket flings an iron ball through five foes."
+   },
+   {
+    "name": "Fire-Pot Mortar",
+    "ico": "a_mortar",
+    "kind": "bomb",
+    "dmg": 2.4,
+    "rate": 0.85,
+    "speed": 30,
+    "shell": true,
+    "arc": 1.1,
+    "splash": 3.6,
+    "dtype": "fire",
+    "range": 60,
+    "sfx": "mortar",
+    "burn": true,
+    "desc": "Lobbed fire-pots burst in flames."
+   },
+   {
+    "name": "Dragon Launchers",
+    "ico": "a_rocket",
+    "kind": "krocket",
+    "scl": 0.42,
+    "dmg": 3.9,
+    "rate": 1.05,
+    "speed": 58,
+    "shell": true,
+    "arc": 0.3,
+    "splash": 5.6,
+    "range": 90,
+    "rocket": true,
+    "sfx": "rocketLaunch",
+    "desc": "A rocket launcher on each shoulder, firing in turn, and a hornets’ nest on your back: while you fire it looses little missiles that hunt down the foes around you."
+   }
+  ]
+ },
+ "spear": {
+  "name": "Spear line",
+  "col": "#9fe8c8",
+  "ico": "a_javelin",
+  "stages": [
+   {
+    "name": "Barbed Javelins",
+    "ico": "a_javelin",
+    "kind": "yari",
+    "scl": 0.66,
+    "dmg": 1.5,
+    "rate": 1.35,
+    "speed": 56,
+    "pierce": 4,
+    "range": 56,
+    "n": 2,
+    "arc": 0.05,
+    "bleed": true,
+    "sfx": "spearThrow",
+    "stab": {
+     "dmg": 4.6,
+     "rate": 1.9,
+     "reach": 3.6,
+     "w": 1,
+     "n": 3
+    },
+    "desc": "Two barbed javelins at a throw: they leave foes bleeding. Still a spear up close."
+   },
+   {
+    "name": "Bayonet Arquebus",
+    "ico": "a_arquebus",
+    "kind": "bullet",
+    "dmg": 3.1,
+    "rate": 0.9,
+    "speed": 135,
+    "pierce": 3,
+    "range": 95,
+    "smoke": true,
+    "sfx": "musket",
+    "stab": {
+     "dmg": 7,
+     "rate": 1.6,
+     "reach": 2.9,
+     "w": 0.8,
+     "n": 2
+    },
+    "desc": "A matchlock with a long bayonet: it fires, and whatever gets close is stabbed."
+   },
+   {
+    "name": "Rifled Long Gun",
+    "ico": "a_rifle",
+    "kind": "bullet",
+    "dmg": 4.4,
+    "rate": 0.85,
+    "speed": 175,
+    "pierce": 4,
+    "range": 140,
+    "smoke": true,
+    "sfx": "rifle",
+    "zoom": 32,
+    "stab": {
+     "dmg": 8,
+     "rate": 1.6,
+     "reach": 3,
+     "w": 0.8,
+     "n": 2
+    },
+    "desc": "A long rifled gun: far, true and hard-hitting. RMB looks down its sights. Bayonet up close."
+   },
+   {
+    "name": "Clockwork Sniper",
+    "ico": "a_sniper",
+    "kind": "bullet",
+    "dmg": 9.5,
+    "rate": 0.6,
+    "speed": 280,
+    "pierce": 999,
+    "range": 230,
+    "scope": true,
+    "zoom": 11,
+    "crit": [
+     0.25,
+     2.5
+    ],
+    "sfx": "sniperRifle",
+    "desc": "A scoped clockwork rifle. RMB = the scope. Every shot goes through every foe in its line."
+   },
+   {
+    "name": "Siegebreaker .50",
+    "ico": "a_rail50",
+    "kind": "bullet",
+    "dmg": 15,
+    "rate": 0.5,
+    "speed": 340,
+    "pierce": 999,
+    "range": 260,
+    "scope": true,
+    "cyber": true,
+    "zoom": 10,
+    "crit": [
+     0.3,
+     2.5
+    ],
+    "sfx": "siege50",
+    "wave": {
+     "r": 2.6,
+     "core": 1,
+     "k": 0.6,
+     "fl": 4.5,
+     "max": 40,
+     "hr": 12
+    },
+    "desc": "A .50 rail rifle on a harness. RMB = the scope. The round tears through every foe in its line, and the air it drags rips apart and throws aside whatever stands near it."
+   }
+  ]
+ },
+ "hammer": {
+  "name": "Hammer line",
+  "col": "#d8b080",
+  "ico": "a_maul",
+  "melee": true,
+  "stages": [
+   {
+    "name": "Rock Club",
+    "ico": "a_club",
+    "m": {
+     "dmg": 1.45,
+     "rate": 1,
+     "aoe": 2.2,
+     "aoeK": 0.45
+    },
+    "look": "rockclub",
+    "desc": "A river stone lashed to a stick. Great sweeps bat foes through the air, and a foe the blow would break is knocked clean out of the field. Hold LMB to charge a leaping slam."
+   },
+   {
+    "name": "Stone Maul",
+    "ico": "a_stonemaul",
+    "m": {
+     "dmg": 1.6,
+     "rate": 1,
+     "aoe": 2.8,
+     "aoeK": 0.5
+    },
+    "look": "stonemaul",
+    "desc": "A dressed granite head on an ash haft, bound in rope. Heavier blows, a wider slam. Three levels of charge: the third splits the earth."
+   },
+   {
+    "name": "Iron Mallet",
+    "ico": "a_mallet",
+    "m": {
+     "dmg": 1.75,
+     "rate": 0.98,
+     "aoe": 3.4,
+     "aoeK": 0.55
+    },
+    "look": "ironmallet",
+    "desc": "A banded iron drum on a long haft. Click in the air for a falling slam; hold Space as it lands to bounce off the blow."
+   },
+   {
+    "name": "War Maul",
+    "ico": "a_warmaul",
+    "m": {
+     "dmg": 1.9,
+     "rate": 0.97,
+     "aoe": 4,
+     "aoeK": 0.6
+    },
+    "look": "warmaul",
+    "desc": "A spiked iron maul. Whoever a flying foe lands on is crushed with it."
+   },
+   {
+    "name": "Great Warhammer",
+    "ico": "a_warhammer",
+    "m": {
+     "dmg": 2.1,
+     "rate": 0.96,
+     "aoe": 5,
+     "aoeK": 0.7
+    },
+    "look": "warhammer",
+    "desc": "A clockwork warhammer with a glowing core. Every slam is a quake, and a full charge tears a line of rock out of the ground."
+   }
+  ]
+ },
+ "axe": {
+  "name": "Axe line",
+  "col": "#ff9a6a",
+  "ico": "a_axe",
+  "melee": true,
+  "stages": [
+   {
+    "name": "Woodcutter’s Axe",
+    "ico": "a_axe",
+    "m": {
+     "dmg": 1.25,
+     "rate": 0.9,
+     "bleed": 0.12
+    },
+    "look": "woodaxe",
+    "desc": "A plain felling axe. Every bite feeds your fury: the fuller the ring, the faster you swing. Right click hurls it out and back."
+   },
+   {
+    "name": "Bearded Axe",
+    "ico": "a_beardaxe",
+    "m": {
+     "dmg": 1.32,
+     "rate": 0.9,
+     "bleed": 0.16
+    },
+    "look": "beardaxe",
+    "desc": "A long hooked beard on the blade: deeper wounds. Worn foes are finished on the spot. Hold LMB to whirl."
+   },
+   {
+    "name": "Masakari",
+    "ico": "a_masakari",
+    "m": {
+     "dmg": 1.42,
+     "rate": 0.88,
+     "bleed": 0.2
+    },
+    "look": "masakari",
+    "desc": "A broad Japanese war axe. A full ring of fury boils into a Blood Rage: faster, harder, and every bite heals you."
+   },
+   {
+    "name": "Twin Hatchets",
+    "ico": "a_twinhatchet",
+    "m": {
+     "dmg": 1.75,
+     "rate": 0.95,
+     "bleed": 0.2,
+     "twin": 0.65
+    },
+    "look": "twinhatchet",
+    "desc": "A hatchet in each hand, in one running flurry that never comes out the same way twice. Hold for the whirl; hurl the pair."
+   },
+   {
+    "name": "Twin War Axes",
+    "ico": "a_twinwar",
+    "m": {
+     "dmg": 1.9,
+     "rate": 0.95,
+     "bleed": 0.25,
+     "twin": 0.8
+    },
+    "look": "twinwar",
+    "desc": "Two great war axes that never stop moving. Whirl through a pack, hurl the pair and catch them for a sure critical."
+   }
+  ]
+ }
+}

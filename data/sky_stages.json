@@ -1,0 +1,42 @@
+[
+ {
+  "at": 1,
+  "kind": "treb",
+  "name": "Trebuchets",
+  "shot": "boulder",
+  "T": [
+   1.9,
+   3.1
+  ],
+  "H": [
+   16,
+   0.22
+  ],
+  "splash": 3.2,
+  "splashK": 0.4,
+  "stun": 0.45
+ },
+ {
+  "at": 10,
+  "kind": "mortar",
+  "name": "Mortars",
+  "shot": "bomb",
+  "T": [
+   1.6,
+   2.6
+  ],
+  "H": [
+   20,
+   0.28
+  ],
+  "splash": 4.5,
+  "splashK": 0.45,
+  "stun": 0
+ },
+ {
+  "at": 20,
+  "kind": "missile",
+  "name": "Sky Missiles",
+  "shot": "missile"
+ }
+]

@@ -1,0 +1,792 @@
+{
+ "kikkosha": {
+  "id": "kikkosha",
+  "boss": true,
+  "name": "Iron Ankylosaur",
+  "jp": "亀甲車",
+  "title": "The Shell That Walks",
+  "size": "BOSS",
+  "hp": 7500,
+  "speed": 0.6,
+  "weight": 999,
+  "traits": {
+   "plated": 0.3
+  },
+  "music": "boss1",
+  "col": [
+   "#4a3e34",
+   "#c8641e",
+   "#ff6a1a"
+  ],
+  "rad": 4.8,
+  "center": 3,
+  "lore": "A headless beast of riveted plate and spikes on four pillar legs, a mace for a tail. Struck hard, it hauls its boulder brow back into the shell, and its flanks open to loose a brood.",
+  "totalHp": 7500,
+  "totalWeight": 999,
+  "keyPos": [
+   0,
+   6.7,
+   -0.6
+  ]
+ },
+ "mannendokei": {
+  "id": "mannendokei",
+  "boss": true,
+  "name": "The Hour Bell",
+  "jp": "万年時計",
+  "title": "Golem of the Belfry",
+  "size": "BOSS",
+  "hp": 22000,
+  "speed": 0.6,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "col": [
+   "#4a4440",
+   "#d8a84a",
+   "#ffb04a"
+  ],
+  "rad": 4.4,
+  "center": 4.6,
+  "lore": "A boulder-shouldered golem carrying a temple belfry on its back and a battering log in its arms. Each swing of its great bell tolls an hour, and the hours obey it.",
+  "totalHp": 22000,
+  "totalWeight": 999,
+  "keyPos": [
+   0,
+   7.7,
+   -2.6
+  ]
+ },
+ "kunikuzushi": {
+  "id": "kunikuzushi",
+  "boss": true,
+  "name": "Tesso-Breaker",
+  "jp": "国崩",
+  "title": "The Iron Rat Engine",
+  "size": "BOSS",
+  "hp": 36000,
+  "speed": 0.5,
+  "weight": 999,
+  "traits": {
+   "plated": 0.2
+  },
+  "music": "boss3",
+  "col": [
+   "#4a3a30",
+   "#b3261e",
+   "#ff7a1a"
+  ],
+  "rad": 5,
+  "center": 3.2,
+  "lore": "Named for Tesso, the iron-toothed rat of the old tales: a furnace on treads with a spiked plow, maces swinging from its cranes, and a cannon that turns to find your towers.",
+  "totalHp": 36000,
+  "totalWeight": 999,
+  "keyPos": [
+   0,
+   5.5,
+   -1.9
+  ]
+ },
+ "tekkosen": {
+  "id": "tekkosen",
+  "boss": true,
+  "name": "The Walking Keep",
+  "jp": "鉄甲船",
+  "title": "The Castle That Marches",
+  "size": "BOSS",
+  "hp": 60000,
+  "speed": 0.45,
+  "weight": 999,
+  "traits": {
+   "plated": 0.25
+  },
+  "music": "boss4",
+  "col": [
+   "#3a3634",
+   "#b3261e",
+   "#ff6a1a"
+  ],
+  "rad": 8,
+  "center": 9,
+  "lore": "The enemy brought its own castle: three black tiers on a stone base, carried on four great piston legs. Its windows burn, its cannons smoke, and the gun on its crown turns toward you.",
+  "totalHp": 60000,
+  "totalWeight": 999,
+  "keyPos": [
+   0,
+   18.9,
+   -3.4
+  ]
+ },
+ "kagebo": {
+  "id": "kagebo",
+  "boss": true,
+  "name": "Kagebōshi",
+  "jp": "影法師",
+  "title": "The Long Shadow",
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.75,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "col": [
+   "#141216",
+   "#8a1c18",
+   "#ff4a1a"
+  ],
+  "rad": 2.6,
+  "center": 12.5,
+  "keyPos": [
+   0,
+   23,
+   0.6
+  ],
+  "lore": "Children who stay out after dusk are told the Long Shadow walks the ridges: a starved iron giant taller than any keep, its arms hanging to its knees, a war-mallet where each hand should be. It does not hurry. It does not need to. Smaller shades of it come first, and each time it returns it stands taller.",
+  "totalHp": 10000,
+  "totalWeight": 999
+ },
+ "gasha": {
+  "id": "gasha",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.72,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Gashadokuro",
+  "jp": "餓者髑髏",
+  "title": "The Starving Bones",
+  "col": [
+   "#2a2620",
+   "#d6caa8",
+   "#7dffb0"
+  ],
+  "rad": 4.2,
+  "center": 9,
+  "keyPos": [
+   0,
+   19.6,
+   5.6
+  ],
+  "verb": "CRAWLS",
+  "hint": "Both bony hands come down at once · keep clear of the red ring",
+  "lore": "In the old tales a gashadokuro is built from the bones of soldiers who starved or were left unburied, a skeleton fifteen times a man’s height that walks at night with its teeth chattering. This one was pinned together with iron bands and a clockwork spine. It drags itself on its hands, and it is still hungry.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "ownGlow": true,
+   "style": "slam2",
+   "wall": "slam2",
+   "reach": 10.5,
+   "blast": 5,
+   "stand": 7.2,
+   "wind": 1.35,
+   "strike": 0.3,
+   "rec": 1.1,
+   "fieldCD": 3.8,
+   "wallCD": 2.6,
+   "mul": 1.15,
+   "wallN": 2,
+   "wallK": 0.75,
+   "step": 4.4,
+   "stepW": 4.8,
+   "stepF": 8.5,
+   "tint": [
+    1.2,
+    4.2,
+    2.2
+   ],
+   "hitSfx2": "plateBreak",
+   "joints": {
+    "fore1": [
+     "arm1",
+     [
+      1.5,
+      -6.2,
+      2
+     ]
+    ],
+    "fore2": [
+     "arm2",
+     [
+      -1.5,
+      -6.2,
+      2
+     ]
+    ],
+    "jaw": [
+     "skull",
+     [
+      0,
+      -0.4,
+      1.8
+     ]
+    ]
+   },
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // it crawls on its hands; on a swing both rise over the skull and come down together\n    const sw = Math.sin(A.walk), u1 = Math.max(0, sw), u2 = Math.max(0, -sw);\n    let a1 = -0.3 * u1, a2 = -0.3 * u2, f1 = -0.16 * u1, f2 = -0.16 * u2, lean = 0, sk = 0.08 + Math.sin(A.T * 0.6 + e.uid) * 0.05, jw = 0.22 + Math.sin(A.T * 1.3 + e.uid) * 0.06;\n    if (A.W) { const u = A.u; a1 = a2 = gMix(u, 0, -2.0, 0.32); f1 = f2 = gMix(u, 0, -1.1, 0.2); lean = gMix(u, 0, -0.1, 0.16); sk = gMix(u, 0.05, -0.5, 0.3); jw = gMix(u, 0.22, 0.75, 0.05); }\n    P.arm1.rotation.set(a1, 0, 0); P.arm2.rotation.set(a2, 0, 0); P.fore1.rotation.set(f1, 0, 0); P.fore2.rotation.set(f2, 0, 0);\n    P.skull.rotation.set(sk, s.look * 0.8, Math.sin(A.T * 0.4 + e.uid) * 0.06); P.jaw.rotation.set(jw, 0, 0);\n    return lean;\n  }"
+   }
+  }
+ },
+ "daidara": {
+  "id": "daidara",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.66,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Rokurokubi",
+  "jp": "ろくろ首",
+  "title": "The Long-Necked Dread",
+  "col": [
+   "#141012",
+   "#5a0f0c",
+   "#ffcf4a"
+  ],
+  "rad": 5,
+  "center": 14,
+  "keyPos": [
+   0,
+   20.6,
+   -2.2
+  ],
+  "verb": "STALKS",
+  "hint": "Its head swings low across the ground in front of it · stay out of the red arc",
+  "lore": "A rokurokubi looks like anyone else by day; at night its neck stretches across the room. The Shogun’s clockmakers built one with no day self at all: a lantern cage of black lacquer high on four stilts, a neck of iron vertebrae a street long, and a hannya mask for a face. It hunts by the light of its own mouth.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "style": "sweep",
+   "wall": "sweep",
+   "reach": 15,
+   "blast": 3,
+   "half": 1.15,
+   "stand": 8,
+   "wind": 1.5,
+   "strike": 0.42,
+   "rec": 1.2,
+   "fieldCD": 3.6,
+   "wallCD": 2.8,
+   "mul": 1.1,
+   "om": 0.5067084925144828,
+   "step": 4.8,
+   "stepW": 3,
+   "stepF": 0.6,
+   "tint": [
+    4,
+    1.4,
+    0.5
+   ],
+   "hitSfx2": "sweep",
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // batch 51: the neck sways, hunting; the blow draws the head up and back, then drags it low across the front\n    let ax = 0.1 * Math.sin(A.T * 0.7 + e.uid), ay = 0.28 * Math.sin(A.T * 0.42 + e.uid * 1.3) + s.look * 0.5, az = 0.05 * Math.sin(A.T * 0.33), lean = 0;\n    if (A.W) {\n      if (A.ph === 1) { const q = gEase(A.p); ay = lerp(ay, 1.15, q); ax = lerp(ax, -0.42, q); lean = -0.05 * q; }\n      else if (A.ph === 2) { const q = A.p; ay = lerp(1.15, -1.55, q * q * (3 - 2 * q)); ax = lerp(-0.42, 0.42, Math.min(1, q * 2)); lean = 0.06 * q; }\n      else { const q = gEase(A.p); ay = lerp(-1.55, 0, q); ax = lerp(0.42, 0, q); lean = 0.06 * (1 - q); }\n    }\n    P.neck.rotation.set(ax, ay, az);\n    return lean;\n  }"
+   }
+  }
+ },
+ "nio": {
+  "id": "nio",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.7,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Kanehebi",
+  "jp": "鐘蛇",
+  "title": "The Serpent Bell",
+  "col": [
+   "#24483e",
+   "#1e3a2c",
+   "#ffe080"
+  ],
+  "rad": 4.8,
+  "center": 11,
+  "keyPos": [
+   0,
+   19.6,
+   -1.6
+  ],
+  "verb": "CRAWLS",
+  "hint": "It rears up and slams the bell down · get out of the red ring all round it",
+  "lore": "At Dōjō-ji a monk hid from Kiyohime under the temple bell. She had become a serpent for love of him; she coiled round the bell and her fury melted it with him inside. This bell walks. Six iron legs carry it, the serpent still coils round it, and when it comes down the whole valley rings.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "style": "stomp",
+   "wall": "stomp",
+   "blast": 9,
+   "stompF": 2.2,
+   "reach": 9,
+   "stand": 6.6,
+   "wind": 1.3,
+   "strike": 0.25,
+   "rec": 1,
+   "fieldCD": 3.6,
+   "wallCD": 2.6,
+   "mul": 1,
+   "om": 0.6041524333826525,
+   "step": 4.2,
+   "stepW": 2.3,
+   "stepF": 0.6,
+   "tint": [
+    4,
+    2.8,
+    1
+   ],
+   "hitSfx2": "quake",
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // batch 51: the bell crawls, the serpent sways and hunts; the stamp: front legs and serpent rear up, then all of it comes down\n    const sw = Math.sin(A.walk);\n    let la = 0.22 * sw, lb = -0.22 * sw, hx = 0.06 * Math.sin(A.T * 0.8 + e.uid), hy = 0.3 * Math.sin(A.T * 0.5 + e.uid) + s.look * 0.6, lean = 0;\n    if (A.W) { const u = A.u; la = lb = gMix(u, 0, -1.0, 0.18); hx = gMix(u, 0, -0.55, 0.6); hy *= 1 - Math.abs(u); lean = gMix(u, 0, -0.14, 0.08); }\n    P.legA.rotation.set(la, 0, 0); P.legB.rotation.set(lb, 0, 0); P.head.rotation.set(hx, hy, 0);\n    return lean;\n  }"
+   }
+  }
+ },
+ "raijin": {
+  "id": "raijin",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.8,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Raijin",
+  "jp": "雷神",
+  "title": "The Thunder Drummer",
+  "col": [
+   "#22283a",
+   "#c8a040",
+   "#9adfff"
+  ],
+  "rad": 4,
+  "center": 10,
+  "keyPos": [
+   0,
+   22.4,
+   -3.4
+  ],
+  "verb": "DRUMS",
+  "hint": "It calls lightning down on your towers and on you · step out of the red rings",
+  "lore": "Raijin, the god of thunder, is painted as a grinning demon with a ring of taiko drums at his back; when he beats them the sky splits. Parents in Japan still tell children to cover their navels in a storm, or Raijin will take them. This one rides a black cloud of its own smoke, and its drums are steel.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "ownGlow": true,
+   "style": "bolt",
+   "wall": "bolt",
+   "range": 34,
+   "n": 3,
+   "blast": 2.4,
+   "reach": 9,
+   "stand": 7,
+   "wind": 1.25,
+   "strike": 0.2,
+   "rec": 0.9,
+   "fieldCD": 6,
+   "wallCD": 2.8,
+   "mulEach": 0.4,
+   "mul": 1,
+   "om": 0.5235987755982988,
+   "step": 4.4,
+   "stepW": 3.6,
+   "stepF": 0.6,
+   "tint": [
+    2.2,
+    3.2,
+    6
+   ],
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // the sticks beat a rhythm; on a swing both rise and come down, the drum ring spins up\n    const beat = Math.sin(A.T * 2.4 + e.uid);\n    let a1 = 0.15 * beat, a2 = -0.15 * beat, z1 = 0, lean = 0, spin = 0.25;\n    if (A.W) { const u = A.u; a1 = a2 = gMix(u, 0, -2.4, 0.5); z1 = gMix(u, 0, 0.35, 0); lean = gMix(u, 0, -0.1, 0.12); spin = A.ph === 1 ? 0.25 + 2.5 * A.p : A.ph === 2 ? 3 : 0.25 + 2.75 * (1 - A.p); }\n    P.arm1.rotation.set(a1, 0, z1); P.arm2.rotation.set(a2, 0, -z1);\n    s.drumA = (s.drumA || 0) + spin / 60; P.drums.rotation.set(0, 0, s.drumA);\n    return lean;\n  }"
+   }
+  }
+ },
+ "kagutsu": {
+  "id": "kagutsu",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.64,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Hinokagutsuchi",
+  "jp": "火之迦具土",
+  "title": "The Furnace Titan",
+  "col": [
+   "#1a1614",
+   "#ff8a2a",
+   "#ffd060"
+  ],
+  "rad": 5.2,
+  "center": 10,
+  "keyPos": [
+   0,
+   22.6,
+   -1.4
+  ],
+  "verb": "MARCHES",
+  "hint": "Its furnace door opens and pours fire ahead of it · stay out of the red cone",
+  "lore": "Kagutsuchi was the fire god whose birth burned his mother, the goddess Izanami; his father cut him to pieces, and more gods sprang from his blood. The engineers who built this one named it for him: a walking kiln as tall as a keep, chimneys smoking on its shoulders, a furnace door in its chest that it opens to breathe.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "style": "breath",
+   "wall": "breath",
+   "reach": 15,
+   "half": 0.42,
+   "pour": 1.7,
+   "blast": 3,
+   "stand": 7.6,
+   "wind": 1.3,
+   "rec": 1,
+   "fieldCD": 4.2,
+   "wallCD": 2.6,
+   "mul": 1.3,
+   "wallK": 0.6,
+   "mouth": [
+    0,
+    12,
+    6.6
+   ],
+   "om": 0.6283185307179586,
+   "step": 4,
+   "stepW": 3.2,
+   "stepF": 0.8,
+   "tint": [
+    5,
+    2.4,
+    0.6
+   ],
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // the furnace door swings open for the whole pour\n    let d = 0, lean = 0;\n    if (A.W) { if (A.ph === 1) { d = gEase(A.p); lean = -0.08 * d; } else if (A.ph === 2) { d = 1; lean = 0.06; } else { d = 1 - gEase(A.p); lean = 0.06 * (1 - A.p); } }\n    P.door.rotation.set(0, -1.9 * d, 0);\n    return lean;\n  }"
+   }
+  }
+ },
+ "karasu": {
+  "id": "karasu",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.8,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Karasu-Ō",
+  "jp": "烏王",
+  "title": "The Crow King",
+  "col": [
+   "#121216",
+   "#c8a040",
+   "#ff3a2a"
+  ],
+  "rad": 4,
+  "center": 11,
+  "keyPos": [
+   0,
+   23,
+   1
+  ],
+  "verb": "DESCENDS",
+  "hint": "It spreads its wings and hurls iron feathers · step out of the red rings",
+  "lore": "Karasu-tengu are the crow-headed goblins of the mountains, warrior-hermits who were said to have taught swordsmanship to the young Minamoto no Yoshitsune. Their king wears lacquered armour, carries a naginata, and sheds feathers of black iron sharp enough to split a tower’s beams.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "style": "feathers",
+   "wall": "sweep",
+   "range": 32,
+   "n": 4,
+   "blast": 1.8,
+   "reach": 14,
+   "half": 1,
+   "stand": 7,
+   "wind": 1.2,
+   "strike": 0.25,
+   "rec": 0.9,
+   "fieldCD": 6,
+   "wallCD": 2.6,
+   "mulEach": 0.32,
+   "mul": 1,
+   "hand": [
+    0,
+    17.5,
+    -1
+   ],
+   "om": 0.5067084925144828,
+   "step": 4.2,
+   "stepW": 2.4,
+   "stepF": 1,
+   "tint": [
+    3,
+    2.6,
+    2.2
+   ],
+   "hitSfx2": "slashBig",
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // wings: folded down and back; spread wide on the wind-up; beaten forward to throw the feathers\n    const fold = [-1.2, 0.38], open = [0.15, -0.1], beat = [-0.25, -0.85];\n    let k1 = 0, kb = 0, ax = 0.1 * Math.sin(A.walk), ay = 0, az = 0.05, lean = 0;\n    if (A.W && A.W.style === 'feathers') { if (A.ph === 1) k1 = gEase(Math.min(1, A.p * 1.4)); else if (A.ph === 2) { k1 = 1; kb = gEase(A.p); } else { k1 = 1 - gEase(A.p); kb = 1 - gEase(A.p); } lean = -0.06 * k1 + 0.1 * kb; }\n    else if (A.W) {   // the naginata at the wall: a sweep like the mountain's\n      if (A.ph === 1) { const q = gEase(A.p); az = lerp(0.05, 1.2, q); ay = lerp(0, 0.9, q); ax = 0; }\n      else if (A.ph === 2) { const q = A.p; az = lerp(1.2, 0.7, q); ay = lerp(0.9, -2.3, q * q); ax = 0; lean = 0.06 * q; }\n      else { const q = gEase(A.p); az = lerp(0.7, 0.05, q); ay = lerp(-2.3, 0, q); }\n    }\n    for (const [n, sx] of [['wing1', 1], ['wing2', -1]]) { const zr = lerp(lerp(fold[0], open[0], k1), beat[0], kb), yr = lerp(lerp(fold[1], open[1], k1), beat[1], kb); P[n].rotation.set(0, sx * yr, sx * zr); }\n    P.arm1.rotation.set(ax, ay, az);\n    return lean;\n  }"
+   }
+  }
+ },
+ "ushioni": {
+  "id": "ushioni",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.78,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Ushi-oni",
+  "jp": "牛鬼",
+  "title": "The Bull-Demon",
+  "col": [
+   "#2a1410",
+   "#8a1c18",
+   "#e8f040"
+  ],
+  "rad": 6.4,
+  "center": 8,
+  "keyPos": [
+   0,
+   16.5,
+   7
+  ],
+  "verb": "SKITTERS",
+  "hint": "It spits venom that eats your towers · keep out of the red rings and the green pools",
+  "lore": "The ushi-oni of the western coasts has the head of an ox and the body of a spider or a crab, and it lies in wait on beaches and at river mouths. It spits a poison that rots whatever it touches. Shrines in Ehime still carry its likeness through the streets in festival, to keep the real one away.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "ownGlow": true,
+   "style": "venom",
+   "wall": "stomp",
+   "range": 28,
+   "n": 3,
+   "blast": 2.2,
+   "wallA": {
+    "blast": 9.5,
+    "stompF": 3
+   },
+   "stand": 8.2,
+   "wind": 1.1,
+   "strike": 0.25,
+   "rec": 0.9,
+   "fieldCD": 6,
+   "wallCD": 2.6,
+   "mulEach": 0.25,
+   "mul": 1,
+   "hand": [
+    0,
+    9.4,
+    12.6
+   ],
+   "om": 0.6829549246934333,
+   "step": 3,
+   "stepW": 8.5,
+   "stepF": 2,
+   "tint": [
+    1.2,
+    3.4,
+    0.6
+   ],
+   "hitSfx2": "quake",
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // the ox head rears back to spit; at the wall the whole body rears and crashes down\n    let ox = Math.sin(A.T * 0.8 + e.uid) * 0.05, lean = 0;\n    if (A.W) { const u = A.u; if (A.W.style === 'venom') ox = gMix(u, 0, -0.55, 0.3); else { lean = gMix(u, 0, -0.28, 0.12); ox = gMix(u, 0, -0.3, 0.2); } }\n    P.ox.rotation.set(ox, s.look * 0.6, 0);\n    return lean;\n  }"
+   }
+  }
+ },
+ "mukuro": {
+  "id": "mukuro",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.74,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Mukuro-Shōgun",
+  "jp": "骸将軍",
+  "title": "The Hollow Shōgun",
+  "col": [
+   "#1a1414",
+   "#8a1a14",
+   "#6ad0ff"
+  ],
+  "rad": 4.2,
+  "center": 11.5,
+  "keyPos": [
+   0,
+   24,
+   0.8
+  ],
+  "verb": "MARCHES",
+  "hint": "Its great sword cuts a long line in front of it · step out of the red path",
+  "lore": "Great lords were sometimes buried with their armour, and the tales say some armour got up again without them. This ō-yoroi stands four storeys tall: red lacquer, a gilt crest like stag horns, a mask with nothing behind it but cold blue fire. It still keeps its banners, and it still draws its nodachi in the old style.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "ownGlow": true,
+   "style": "cleave",
+   "wall": "cleave",
+   "reach": 16,
+   "blast": 2.6,
+   "stand": 7,
+   "wind": 1.45,
+   "strike": 0.22,
+   "rec": 1.1,
+   "fieldCD": 3.6,
+   "wallCD": 2.6,
+   "mul": 1.3,
+   "om": 0.5235987755982988,
+   "step": 4.4,
+   "stepW": 2.4,
+   "stepF": 0.8,
+   "tint": [
+    1.4,
+    3.4,
+    6
+   ],
+   "hitSfx2": "slashBig",
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // the nodachi: raised overhead, brought straight down along a line\n    let b = 0.06 * Math.sin(A.walk), lean = 0;\n    if (A.W) { const u = A.u; b = gMix(u, 0, -2.75, 0.12); lean = gMix(u, 0, -0.08, 0.14); }\n    P.blade.rotation.set(b, 0, 0);\n    P.kabuto.rotation.set(A.W ? gMix(A.u, 0, -0.2, 0.15) : Math.sin(A.T * 0.5 + e.uid) * 0.04, s.look, 0);\n    return lean;\n  }"
+   }
+  }
+ },
+ "ozaru": {
+  "id": "ozaru",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.8,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Ishibiya",
+  "jp": "石火矢",
+  "title": "The Trebuchet Scorpion",
+  "col": [
+   "#221c18",
+   "#5a2a1a",
+   "#ff2a10"
+  ],
+  "rad": 5.6,
+  "center": 6.5,
+  "keyPos": [
+   0,
+   10.4,
+   -3
+  ],
+  "verb": "SCUTTLES",
+  "hint": "Its tail is a trebuchet: it hurls boulders at your furthest towers · watch for the red ring where they land",
+  "lore": "Siege engineers have always copied the scorpion; the Romans named a war machine after it. The Shogun’s engineers went the other way and gave a trebuchet legs. It loads a boulder into the bucket at the end of its tail, cocks it far back over itself and lets fly at whatever stands furthest away.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "style": "throw",
+   "wall": "slam2",
+   "range": 46,
+   "minR": 10,
+   "n": 1,
+   "blast": 3.4,
+   "wallA": {
+    "reach": 9.5,
+    "blast": 4.6
+   },
+   "stand": 7,
+   "wind": 1.4,
+   "strike": 0.28,
+   "rec": 1,
+   "fieldCD": 5.5,
+   "wallCD": 2.6,
+   "mulEach": 0.9,
+   "mul": 1.1,
+   "wallN": 2,
+   "wallK": 0.7,
+   "hand": [
+    0,
+    21,
+    -2
+   ],
+   "om": 0.6829549246934333,
+   "step": 3.6,
+   "stepW": 4.8,
+   "stepF": 1.2,
+   "tint": [
+    4,
+    2,
+    0.8
+   ],
+   "hitSfx2": "plateBreak",
+   "joints": {
+    "rock": [
+     "arm1",
+     [
+      0,
+      14.9,
+      7.4
+     ]
+    ]
+   },
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // batch 51: the tail sways over its back; the throw: load, cock it far back, whip it over; at a wall the claws snap and the tail stabs\n    let a1 = 0.05 * Math.sin(A.T * 0.9 + e.uid), a2 = 0.08 * Math.sin(A.walk), lean = 0, rock = 0;\n    if (A.W && A.W.style === 'throw') {\n      if (A.ph === 1) { const p = A.p; a1 = p < 0.3 ? 0.18 * gEase(p / 0.3) : lerp(0.18, -0.95, gEase((p - 0.3) / 0.7)); rock = p > 0.25 ? 1 : 0; lean = -0.06 * gEase(p); }\n      else if (A.ph === 2) { a1 = lerp(-0.95, 0.55, gEase(A.p)); lean = 0.08 * A.p; rock = A.p < 0.5 ? 1 : 0; }\n      else { a1 = lerp(0.55, 0, gEase(A.p)); lean = 0.08 * (1 - A.p); }\n      a2 = 0;\n    } else if (A.W) { const u = A.u; a1 = gMix(u, 0, -0.5, 0.75); a2 = gMix(u, 0, -0.45, 0.3); lean = gMix(u, 0, -0.06, 0.1); }\n    P.arm1.rotation.set(a1, 0, 0); P.arm2.rotation.set(a2, 0, 0);\n    if (P.rock) P.rock.scale.setScalar(rock ? 1 : 0.001);\n    return lean;\n  }"
+   }
+  }
+ },
+ "wanyudo": {
+  "id": "wanyudo",
+  "boss": true,
+  "size": "BOSS",
+  "hp": 10000,
+  "speed": 0.9,
+  "weight": 999,
+  "traits": {},
+  "music": "boss2",
+  "name": "Wanyūdō",
+  "jp": "輪入道",
+  "title": "The Burning Wheel",
+  "col": [
+   "#1e140e",
+   "#ff6a1a",
+   "#ffd27a"
+  ],
+  "rad": 3.2,
+  "center": 9,
+  "keyPos": [
+   0,
+   19.5,
+   0
+  ],
+  "verb": "ROLLS",
+  "hint": "It rears and bursts forward, crushing everything on its road · get off the red path",
+  "lore": "Wanyūdō is an ox-cart wheel wreathed in flame with the tormented face of a monk at its hub. In the stories it rolls through Kyoto at night and steals the soul of anyone who looks at it; a charm with \"this is the place of Shōkōkū\" written on it keeps it from the door. This one is wide as a gatehouse is tall, and it leaves the road burning behind it.",
+  "totalHp": 10000,
+  "totalWeight": 999,
+  "g": {
+   "style": "roll",
+   "wall": "roll",
+   "lunge": 12,
+   "blast": 3.2,
+   "reach": 12,
+   "stand": 9.4,
+   "wind": 1.3,
+   "strike": 0.5,
+   "rec": 0.9,
+   "fieldCD": 3.4,
+   "wallCD": 2.4,
+   "mul": 1.2,
+   "step": 0,
+   "burn": true,
+   "tint": [
+    5,
+    2.2,
+    0.6
+   ],
+   "hitSfx2": "fireball",
+   "pose": {
+    "__fn": "pose(e, s, P, A) {   // the wheel rolls with the ground; on the wind-up it rears back and spins up in place, then bursts forward\n    let lean = 0;\n    if (A.W) { if (A.ph === 1) { lean = -0.18 * gEase(A.p); s.spinX = (s.spinX || 0) + A.p * 0.22; } else if (A.ph === 2) { lean = 0.1; if (e.atWall) s.spinX = (s.spinX || 0) + 0.3; } else lean = 0.1 * (1 - A.p); }\n    P.rim.rotation.set(e.dist / (e.scale || 1) / WAN_R + (s.spinX || 0), 0, 0);\n    return lean;\n  }"
+   }
+  }
+ }
+}

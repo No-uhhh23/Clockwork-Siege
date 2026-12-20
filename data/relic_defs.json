@@ -1,0 +1,1586 @@
+[
+ {
+  "id": "mirror",
+  "name": "Sacred Mirror",
+  "shape": "mirror",
+  "col": "#f0cf72",
+  "glow": [
+   3.288374781436151,
+   2.4966732533602434,
+   1.0384620806070104
+  ],
+  "fx": {
+   "hp": 4,
+   "arrows": 3
+  },
+  "flag": null,
+  "realm": 0,
+  "n": 0
+ },
+ {
+  "id": "bell",
+  "name": "Temple Bell",
+  "shape": "bell",
+  "col": "#c88c48",
+  "glow": [
+   2.348257409374882,
+   1.339202104095028,
+   0.7073704534172984
+  ],
+  "fx": {
+   "volley": 3,
+   "mend": 3
+  },
+  "flag": null,
+  "realm": 0,
+  "n": 1
+ },
+ {
+  "id": "gourd",
+  "name": "Rice-Spirit Gourd",
+  "shape": "gourd",
+  "col": "#d8b060",
+  "glow": [
+   2.6973929997930033,
+   1.8892916357591967,
+   0.8743061368272347
+  ],
+  "fx": {
+   "gold": 4,
+   "hp": 2
+  },
+  "flag": "startGold",
+  "realm": 0,
+  "n": 2
+ },
+ {
+  "id": "willowfan",
+  "name": "Willow-Wind Fan",
+  "shape": "fan",
+  "col": "#9fd88a",
+  "glow": [
+   1.6094529803360949,
+   2.6973929997930033,
+   1.3132867018586456
+  ],
+  "fx": {
+   "volley": 3,
+   "blade": 3
+  },
+  "flag": null,
+  "realm": 0,
+  "n": 3
+ },
+ {
+  "id": "ferrylamp",
+  "name": "Ferryman’s Lantern",
+  "shape": "lantern",
+  "col": "#ffb85a",
+  "glow": [
+   3.7,
+   2.0338245859226456,
+   0.8271735458819243
+  ],
+  "fx": {
+   "mend": 4,
+   "hp": 3
+  },
+  "flag": null,
+  "realm": 0,
+  "n": 4
+ },
+ {
+  "id": "sword",
+  "name": "Spirit Sword",
+  "shape": "sword",
+  "col": "#d6e8ff",
+  "glow": [
+   2.6518181022646004,
+   3.0822472245416055,
+   3.7
+  ],
+  "fx": {
+   "blade": 5,
+   "towers": 3
+  },
+  "flag": null,
+  "realm": 1,
+  "n": 5
+ },
+ {
+  "id": "riverkoi",
+  "name": "River Koi Scale",
+  "shape": "coin",
+  "col": "#ff8a4a",
+  "glow": [
+   3.7,
+   1.3132867018586456,
+   0.7191301435020805
+  ],
+  "fx": {
+   "gold": 4,
+   "arrows": 3
+  },
+  "flag": null,
+  "realm": 1,
+  "n": 6
+ },
+ {
+  "id": "tortoise",
+  "name": "Tortoise-Shell Ward",
+  "shape": "shell",
+  "col": "#7aa860",
+  "glow": [
+   1.1227770574130425,
+   1.7530319287991145,
+   0.8743061368272347
+  ],
+  "fx": {
+   "hp": 5,
+   "ward": 4
+  },
+  "flag": null,
+  "realm": 1,
+  "n": 7
+ },
+ {
+  "id": "jewel",
+  "name": "Wish Jewel",
+  "shape": "jewel",
+  "col": "#ff9a5a",
+  "glow": [
+   3.7,
+   1.5340582691614424,
+   0.8271735458819243
+  ],
+  "fx": {
+   "cannon": 5,
+   "gold": 2
+  },
+  "flag": null,
+  "realm": 1,
+  "n": 8
+ },
+ {
+  "id": "jinjudrum",
+  "name": "Jinju War Drum",
+  "shape": "drum",
+  "col": "#d8452f",
+  "glow": [
+   2.6973929997930033,
+   0.6904359621215399,
+   0.5909633264141465
+  ],
+  "fx": {
+   "towers": 3,
+   "volley": 2
+  },
+  "flag": null,
+  "realm": 1,
+  "n": 9
+ },
+ {
+  "id": "gateseal",
+  "name": "Turtle Gate Seal",
+  "shape": "seal",
+  "col": "#e3bb55",
+  "glow": [
+   2.9580836711920226,
+   2.0901855841947854,
+   0.7906934757869046
+  ],
+  "fx": {
+   "spikes": 5,
+   "hp": 2
+  },
+  "flag": null,
+  "realm": 2,
+  "n": 10
+ },
+ {
+  "id": "mapleleaf",
+  "name": "Crimson Maple Leaf",
+  "shape": "feather",
+  "col": "#e2493a",
+  "glow": [
+   2.933678414960936,
+   0.7132030036600733,
+   0.6353965139865909
+  ],
+  "fx": {
+   "arrows": 5,
+   "blade": 2
+  },
+  "flag": null,
+  "realm": 2,
+  "n": 11
+ },
+ {
+  "id": "tengumask",
+  "name": "Tengu Mask",
+  "shape": "mask",
+  "col": "#d42a1f",
+  "glow": [
+   2.606799415294235,
+   0.5740907717699533,
+   0.543846665751327
+  ],
+  "fx": {
+   "blade": 4,
+   "towers": 2
+  },
+  "flag": "leap",
+  "realm": 2,
+  "n": 12
+ },
+ {
+  "id": "hunterbow",
+  "name": "Mountain Hunter’s Bow",
+  "shape": "bow",
+  "col": "#c58a4a",
+  "glow": [
+   2.286689246829657,
+   1.3132867018586456,
+   0.7191301435020805
+  ],
+  "fx": {
+   "arrows": 4,
+   "volley": 3
+  },
+  "flag": "loops2",
+  "realm": 2,
+  "n": 13
+ },
+ {
+  "id": "moonsake",
+  "name": "Moon-Viewing Sake Cup",
+  "shape": "cup",
+  "col": "#e8d8b0",
+  "glow": [
+   3.0822472245416055,
+   2.6973929997930033,
+   1.8892916357591967
+  ],
+  "fx": {
+   "mend": 5,
+   "gold": 2
+  },
+  "flag": null,
+  "realm": 2,
+  "n": 14
+ },
+ {
+  "id": "pathscroll",
+  "name": "Scroll of Hidden Paths",
+  "shape": "scroll",
+  "col": "#efe4cc",
+  "glow": [
+   3.2621030830531277,
+   2.9826310986157556,
+   2.432247484337081
+  ],
+  "fx": {
+   "ward": 4,
+   "spikes": 3
+  },
+  "flag": null,
+  "realm": 3,
+  "n": 15
+ },
+ {
+  "id": "windkey",
+  "name": "Twin-Roads Winding Key",
+  "shape": "key",
+  "col": "#d4a24e",
+  "glow": [
+   2.606799415294235,
+   1.6561816953072304,
+   0.7437932207401852
+  ],
+  "fx": {
+   "keep": 5,
+   "charge": 3
+  },
+  "flag": null,
+  "realm": 3,
+  "n": 16
+ },
+ {
+  "id": "ashigaru",
+  "name": "Ashigaru Captain’s Helm",
+  "shape": "helm",
+  "col": "#7a7a86",
+  "glow": [
+   1.1227770574130425,
+   1.1227770574130425,
+   1.2628722361992673
+  ],
+  "fx": {
+   "hp": 5,
+   "blade": 3
+  },
+  "flag": "capHp",
+  "realm": 3,
+  "n": 17
+ },
+ {
+  "id": "compass",
+  "name": "Wayfinder’s Compass",
+  "shape": "compass",
+  "col": "#d8a84a",
+  "glow": [
+   2.6973929997930033,
+   1.7530319287991145,
+   0.7191301435020805
+  ],
+  "fx": {
+   "towers": 3,
+   "gold": 3
+  },
+  "flag": "magnet",
+  "realm": 3,
+  "n": 18
+ },
+ {
+  "id": "yarihead",
+  "name": "Notched Yari Head",
+  "shape": "spear",
+  "col": "#b4bcc2",
+  "glow": [
+   1.960515274177295,
+   2.10923666570422,
+   2.226334364838743
+  ],
+  "fx": {
+   "spikes": 5,
+   "cannon": 3
+  },
+  "flag": null,
+  "realm": 3,
+  "n": 19
+ },
+ {
+  "id": "roadlamp",
+  "name": "Crossroads Lantern",
+  "shape": "lantern",
+  "col": "#ffd27a",
+  "glow": [
+   3.7,
+   2.5623349823058628,
+   1.1227770574130425
+  ],
+  "fx": {
+   "volley": 4,
+   "hp": 3
+  },
+  "flag": null,
+  "realm": 4,
+  "n": 20
+ },
+ {
+  "id": "heart",
+  "name": "Heart of the Hours",
+  "shape": "heart",
+  "col": "#ffd27a",
+  "glow": [
+   3.7,
+   2.5623349823058628,
+   1.1227770574130425
+  ],
+  "fx": {
+   "keep": 6,
+   "charge": 4
+  },
+  "flag": null,
+  "realm": 4,
+  "n": 21
+ },
+ {
+  "id": "hourglass",
+  "name": "Sand of the Seventh Hour",
+  "shape": "hourglass",
+  "col": "#f0d090",
+  "glow": [
+   3.288374781436151,
+   2.51842283630767,
+   1.3924616431257935
+  ],
+  "fx": {
+   "volley": 4,
+   "mend": 4
+  },
+  "flag": null,
+  "realm": 4,
+  "n": 22
+ },
+ {
+  "id": "kanebell",
+  "name": "Valley Kane Bell",
+  "shape": "bell",
+  "col": "#d8a84a",
+  "glow": [
+   2.6973929997930033,
+   1.7530319287991145,
+   0.7191301435020805
+  ],
+  "fx": {
+   "cannon": 5,
+   "hp": 3
+  },
+  "flag": null,
+  "realm": 4,
+  "n": 23
+ },
+ {
+  "id": "hourcoin",
+  "name": "Coin of the Twelve Hours",
+  "shape": "coin",
+  "col": "#e3bb55",
+  "glow": [
+   2.9580836711920226,
+   2.0901855841947854,
+   0.7906934757869046
+  ],
+  "fx": {
+   "gold": 5,
+   "towers": 2
+  },
+  "flag": null,
+  "realm": 4,
+  "n": 24
+ },
+ {
+  "id": "clockface",
+  "name": "Myriad-Year Dial",
+  "shape": "mirror",
+  "col": "#efe4cc",
+  "glow": [
+   3.2621030830531277,
+   2.9826310986157556,
+   2.432247484337081
+  ],
+  "fx": {
+   "arrows": 5,
+   "keep": 3
+  },
+  "flag": "link",
+  "realm": 5,
+  "n": 25
+ },
+ {
+  "id": "icemirror",
+  "name": "Frozen Lake Mirror",
+  "shape": "mirror",
+  "col": "#bfe8ff",
+  "glow": [
+   2.167185834253934,
+   3.0822472245416055,
+   3.7
+  ],
+  "fx": {
+   "hp": 6,
+   "ward": 4
+  },
+  "flag": null,
+  "realm": 5,
+  "n": 26
+ },
+ {
+  "id": "snowpearl",
+  "name": "Snow Pearl",
+  "shape": "jewel",
+  "col": "#e8f4ff",
+  "glow": [
+   3.0822472245416055,
+   3.394915758051679,
+   3.7
+  ],
+  "fx": {
+   "mend": 6,
+   "hp": 2
+  },
+  "flag": null,
+  "realm": 5,
+  "n": 27
+ },
+ {
+  "id": "frostcrown",
+  "name": "Frost Crown",
+  "shape": "crown",
+  "col": "#9fd8ff",
+  "glow": [
+   1.6094529803360949,
+   2.6973929997930033,
+   3.7
+  ],
+  "fx": {
+   "towers": 4,
+   "blade": 3
+  },
+  "flag": null,
+  "realm": 5,
+  "n": 28
+ },
+ {
+  "id": "icelotus",
+  "name": "Ice Lotus",
+  "shape": "lotus",
+  "col": "#c8f0ff",
+  "glow": [
+   2.348257409374882,
+   3.288374781436151,
+   3.7
+  ],
+  "fx": {
+   "keep": 5,
+   "charge": 3
+  },
+  "flag": null,
+  "realm": 5,
+  "n": 29
+ },
+ {
+  "id": "yukifan",
+  "name": "Snow-Fall Fan",
+  "shape": "fan",
+  "col": "#dfeeff",
+  "glow": [
+   2.861313308072739,
+   3.2359763459975484,
+   3.7
+  ],
+  "fx": {
+   "volley": 5,
+   "arrows": 3
+  },
+  "flag": null,
+  "realm": 6,
+  "n": 30
+ },
+ {
+  "id": "cranefeather",
+  "name": "White Crane Feather",
+  "shape": "feather",
+  "col": "#f4f8ff",
+  "glow": [
+   3.394915758051679,
+   3.503794331065242,
+   3.7
+  ],
+  "fx": {
+   "blade": 5,
+   "gold": 2
+  },
+  "flag": "leap",
+  "realm": 6,
+  "n": 31
+ },
+ {
+  "id": "gorgedrum",
+  "name": "Gorge Echo Drum",
+  "shape": "drum",
+  "col": "#a0643a",
+  "glow": [
+   1.624904318401406,
+   0.9078005773940718,
+   0.6353965139865909
+  ],
+  "fx": {
+   "towers": 4,
+   "volley": 3
+  },
+  "flag": null,
+  "realm": 6,
+  "n": 32
+ },
+ {
+  "id": "kabuto",
+  "name": "Horned Kabuto",
+  "shape": "helm",
+  "col": "#4a4a56",
+  "glow": [
+   0.7191301435020805,
+   0.7191301435020805,
+   0.7977886811093999
+  ],
+  "fx": {
+   "hp": 7,
+   "blade": 3
+  },
+  "flag": "capHp",
+  "realm": 6,
+  "n": 33
+ },
+ {
+  "id": "yumi",
+  "name": "Great Yumi of the Pass",
+  "shape": "bow",
+  "col": "#b07a42",
+  "glow": [
+   1.8892916357591967,
+   1.1227770574130425,
+   0.6743368846158155
+  ],
+  "fx": {
+   "arrows": 6,
+   "volley": 3
+  },
+  "flag": null,
+  "realm": 6,
+  "n": 34
+ },
+ {
+  "id": "avalanche",
+  "name": "Avalanche Scroll",
+  "shape": "scroll",
+  "col": "#e0e8f0",
+  "glow": [
+   2.88529347052924,
+   3.0822472245416055,
+   3.288374781436151
+  ],
+  "fx": {
+   "spikes": 6,
+   "ward": 3
+  },
+  "flag": "spikeSlow",
+  "realm": 7,
+  "n": 35
+ },
+ {
+  "id": "hotspring",
+  "name": "Hot-Spring Cup",
+  "shape": "cup",
+  "col": "#ff9a6a",
+  "glow": [
+   3.7,
+   1.5340582691614424,
+   0.9612111067457849
+  ],
+  "fx": {
+   "mend": 6,
+   "gold": 3
+  },
+  "flag": null,
+  "realm": 7,
+  "n": 36
+ },
+ {
+  "id": "pineseal",
+  "name": "Pine-Bark Seal",
+  "shape": "seal",
+  "col": "#6aa85a",
+  "glow": [
+   0.9612111067457849,
+   1.7530319287991145,
+   0.8271735458819243
+  ],
+  "fx": {
+   "ward": 6,
+   "hp": 3
+  },
+  "flag": "wallThorns",
+  "realm": 7,
+  "n": 37
+ },
+ {
+  "id": "ironspear",
+  "name": "Iron-Winter Spear",
+  "shape": "spear",
+  "col": "#a0a0aa",
+  "glow": [
+   1.624904318401406,
+   1.624904318401406,
+   1.7863288954630265
+  ],
+  "fx": {
+   "spikes": 6,
+   "blade": 3
+  },
+  "flag": null,
+  "realm": 7,
+  "n": 38
+ },
+ {
+  "id": "kunisword",
+  "name": "Province-Breaker Blade",
+  "shape": "sword",
+  "col": "#ffd0a0",
+  "glow": [
+   3.7,
+   2.51842283630767,
+   1.624904318401406
+  ],
+  "fx": {
+   "blade": 6,
+   "towers": 2
+  },
+  "flag": null,
+  "realm": 7,
+  "n": 39
+ },
+ {
+  "id": "ironshell",
+  "name": "Iron Tortoise Plate",
+  "shape": "shell",
+  "col": "#8a8a94",
+  "glow": [
+   1.3132867018586456,
+   1.3132867018586456,
+   1.4476424665546275
+  ],
+  "fx": {
+   "hp": 8,
+   "ward": 4
+  },
+  "flag": null,
+  "realm": 7,
+  "n": 40
+ },
+ {
+  "id": "gunkey",
+  "name": "Swivel-Gun Key",
+  "shape": "key",
+  "col": "#d89a52",
+  "glow": [
+   2.6973929997930033,
+   1.5340582691614424,
+   0.7700038769412763
+  ],
+  "fx": {
+   "cannon": 7,
+   "keep": 3
+  },
+  "flag": "twinCannon",
+  "realm": 8,
+  "n": 41
+ },
+ {
+  "id": "stormcompass",
+  "name": "Storm Compass",
+  "shape": "compass",
+  "col": "#9fb8ff",
+  "glow": [
+   1.6094529803360949,
+   2.0338245859226456,
+   3.7
+  ],
+  "fx": {
+   "charge": 5,
+   "keep": 4
+  },
+  "flag": null,
+  "realm": 8,
+  "n": 42
+ },
+ {
+  "id": "wintercrown",
+  "name": "Crown of Iron Winter",
+  "shape": "crown",
+  "col": "#c0c8d0",
+  "glow": [
+   2.1867684022586023,
+   2.348257409374882,
+   2.51842283630767
+  ],
+  "fx": {
+   "towers": 4,
+   "hp": 4
+  },
+  "flag": "villager",
+  "realm": 8,
+  "n": 43
+ },
+ {
+  "id": "emberfan",
+  "name": "Ember Fan",
+  "shape": "fan",
+  "col": "#ff7a2a",
+  "glow": [
+   3.7,
+   1.1227770574130425,
+   0.5740907717699533
+  ],
+  "fx": {
+   "volley": 6,
+   "arrows": 4
+  },
+  "flag": null,
+  "realm": 8,
+  "n": 44
+ },
+ {
+  "id": "bridgelamp",
+  "name": "Burning-Bridge Lantern",
+  "shape": "lantern",
+  "col": "#ff9a3a",
+  "glow": [
+   3.7,
+   1.5340582691614424,
+   0.6353965139865909
+  ],
+  "fx": {
+   "mend": 6,
+   "hp": 4
+  },
+  "flag": null,
+  "realm": 8,
+  "n": 45
+ },
+ {
+  "id": "cinderjewel",
+  "name": "Cinder Jewel",
+  "shape": "jewel",
+  "col": "#ff5a2a",
+  "glow": [
+   3.7,
+   0.8271735458819243,
+   0.5740907717699533
+  ],
+  "fx": {
+   "cannon": 7,
+   "keep": 3
+  },
+  "flag": null,
+  "realm": 8,
+  "n": 46
+ },
+ {
+  "id": "ashmask",
+  "name": "Ash Oni Mask",
+  "shape": "mask",
+  "col": "#b8291f",
+  "glow": [
+   2.0338245859226456,
+   0.5709564313388397,
+   0.543846665751327
+  ],
+  "fx": {
+   "blade": 7,
+   "towers": 2
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 47
+ },
+ {
+  "id": "flamebow",
+  "name": "Flame-Lacquer Bow",
+  "shape": "bow",
+  "col": "#e85a2a",
+  "glow": [
+   3.0822472245416055,
+   0.8271735458819243,
+   0.5740907717699533
+  ],
+  "fx": {
+   "arrows": 7,
+   "volley": 3
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 48
+ },
+ {
+  "id": "charcup",
+  "name": "Charred Sake Cup",
+  "shape": "cup",
+  "col": "#8a5a3a",
+  "glow": [
+   1.3132867018586456,
+   0.8271735458819243,
+   0.6353965139865909
+  ],
+  "fx": {
+   "gold": 6,
+   "mend": 3
+  },
+  "flag": "gem",
+  "realm": 9,
+  "n": 49
+ },
+ {
+  "id": "smokescroll",
+  "name": "Smoke-Signal Scroll",
+  "shape": "scroll",
+  "col": "#c8b8a8",
+  "glow": [
+   2.348257409374882,
+   2.0338245859226456,
+   1.7530319287991145
+  ],
+  "fx": {
+   "ward": 7,
+   "spikes": 3
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 50
+ },
+ {
+  "id": "bridgekey",
+  "name": "Bridge-Keeper’s Key",
+  "shape": "key",
+  "col": "#d4a24e",
+  "glow": [
+   2.606799415294235,
+   1.6561816953072304,
+   0.7437932207401852
+  ],
+  "fx": {
+   "keep": 7,
+   "charge": 4
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 51
+ },
+ {
+  "id": "firehelm",
+  "name": "Fire-Warden Helm",
+  "shape": "helm",
+  "col": "#c42a1f",
+  "glow": [
+   2.2664364848384,
+   0.5740907717699533,
+   0.543846665751327
+  ],
+  "fx": {
+   "hp": 8,
+   "blade": 3
+  },
+  "flag": "capHp",
+  "realm": 9,
+  "n": 52
+ },
+ {
+  "id": "emberseal",
+  "name": "Ember Seal",
+  "shape": "seal",
+  "col": "#ff8a4a",
+  "glow": [
+   3.7,
+   1.3132867018586456,
+   0.7191301435020805
+  ],
+  "fx": {
+   "spikes": 7,
+   "ward": 3
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 53
+ },
+ {
+  "id": "phoenixfeather",
+  "name": "Phoenix Tail Feather",
+  "shape": "feather",
+  "col": "#ffb84a",
+  "glow": [
+   3.7,
+   2.0338245859226456,
+   0.7191301435020805
+  ],
+  "fx": {
+   "mend": 7,
+   "towers": 2
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 54
+ },
+ {
+  "id": "ashcoin",
+  "name": "Ash-Silver Mon",
+  "shape": "coin",
+  "col": "#d0d0d8",
+  "glow": [
+   2.51842283630767,
+   2.51842283630767,
+   2.6973929997930033
+  ],
+  "fx": {
+   "gold": 7,
+   "hp": 3
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 55
+ },
+ {
+  "id": "ashmirror",
+  "name": "Mirror of Ashes",
+  "shape": "mirror",
+  "col": "#e0d0c0",
+  "glow": [
+   2.88529347052924,
+   2.51842283630767,
+   2.1867684022586023
+  ],
+  "fx": {
+   "hp": 9,
+   "arrows": 4
+  },
+  "flag": null,
+  "realm": 9,
+  "n": 56
+ },
+ {
+  "id": "greybell",
+  "name": "Ash-Grey Bell",
+  "shape": "bell",
+  "col": "#b0a8a0",
+  "glow": [
+   1.8892916357591967,
+   1.7530319287991145,
+   1.624904318401406
+  ],
+  "fx": {
+   "volley": 7,
+   "mend": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 57
+ },
+ {
+  "id": "warfan",
+  "name": "Gunbai War Fan",
+  "shape": "fan",
+  "col": "#e3bb55",
+  "glow": [
+   2.9580836711920226,
+   2.0901855841947854,
+   0.7906934757869046
+  ],
+  "fx": {
+   "towers": 5,
+   "blade": 4
+  },
+  "flag": "link",
+  "realm": 10,
+  "n": 58
+ },
+ {
+  "id": "onicrown",
+  "name": "Oni Crown",
+  "shape": "crown",
+  "col": "#e2342a",
+  "glow": [
+   2.933678414960936,
+   0.609887381787783,
+   0.5740907717699533
+  ],
+  "fx": {
+   "blade": 8,
+   "cannon": 3
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 59
+ },
+ {
+  "id": "ashlotus",
+  "name": "Ash Lotus",
+  "shape": "lotus",
+  "col": "#e8e0d8",
+  "glow": [
+   3.0822472245416055,
+   2.88529347052924,
+   2.6973929997930033
+  ],
+  "fx": {
+   "mend": 8,
+   "hp": 3
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 60
+ },
+ {
+  "id": "warhorn",
+  "name": "Conch War Horn",
+  "shape": "shell",
+  "col": "#f0e0c8",
+  "glow": [
+   3.288374781436151,
+   2.88529347052924,
+   2.348257409374882
+  ],
+  "fx": {
+   "towers": 5,
+   "volley": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 61
+ },
+ {
+  "id": "ashdrum",
+  "name": "Thunder Drum of the Fields",
+  "shape": "drum",
+  "col": "#6a3a22",
+  "glow": [
+   0.9612111067457849,
+   0.6353965139865909,
+   0.5511881387696308
+  ],
+  "fx": {
+   "keep": 8,
+   "charge": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 62
+ },
+ {
+  "id": "ironhelm",
+  "name": "Iron Mask Helm",
+  "shape": "helm",
+  "col": "#5a5a66",
+  "glow": [
+   0.8271735458819243,
+   0.8271735458819243,
+   0.9251786289722175
+  ],
+  "fx": {
+   "hp": 10,
+   "ward": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 63
+ },
+ {
+  "id": "bonebow",
+  "name": "Bone-Strung Bow",
+  "shape": "bow",
+  "col": "#f0e8d8",
+  "glow": [
+   3.288374781436151,
+   3.0822472245416055,
+   2.6973929997930033
+  ],
+  "fx": {
+   "arrows": 8,
+   "volley": 4
+  },
+  "flag": "loops2",
+  "realm": 10,
+  "n": 64
+ },
+ {
+  "id": "fieldscroll",
+  "name": "Field Marshal’s Scroll",
+  "shape": "scroll",
+  "col": "#efe4cc",
+  "glow": [
+   3.2621030830531277,
+   2.9826310986157556,
+   2.432247484337081
+  ],
+  "fx": {
+   "ward": 8,
+   "spikes": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 65
+ },
+ {
+  "id": "greycup",
+  "name": "Cup of Grey Rain",
+  "shape": "cup",
+  "col": "#c0c8d0",
+  "glow": [
+   2.1867684022586023,
+   2.348257409374882,
+   2.51842283630767
+  ],
+  "fx": {
+   "gold": 7,
+   "mend": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 66
+ },
+ {
+  "id": "emberglass",
+  "name": "Ember Hourglass",
+  "shape": "hourglass",
+  "col": "#ff9a5a",
+  "glow": [
+   3.7,
+   1.5340582691614424,
+   0.8271735458819243
+  ],
+  "fx": {
+   "charge": 6,
+   "keep": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 67
+ },
+ {
+  "id": "ashkey",
+  "name": "Ash-Iron Key",
+  "shape": "key",
+  "col": "#a0a0a0",
+  "glow": [
+   1.624904318401406,
+   1.624904318401406,
+   1.624904318401406
+  ],
+  "fx": {
+   "cannon": 8,
+   "keep": 4
+  },
+  "flag": null,
+  "realm": 10,
+  "n": 68
+ },
+ {
+  "id": "ashseal",
+  "name": "Seal of the Ashen Lord",
+  "shape": "seal",
+  "col": "#d8352a",
+  "glow": [
+   2.6973929997930033,
+   0.613924207600065,
+   0.5740907717699533
+  ],
+  "fx": {
+   "spikes": 8,
+   "hp": 4
+  },
+  "flag": "wallThorns",
+  "realm": 10,
+  "n": 69
+ },
+ {
+  "id": "dawnmirror",
+  "name": "Mirror of the Last Dawn",
+  "shape": "mirror",
+  "col": "#ffe9a0",
+  "glow": [
+   3.7,
+   3.1075090310915243,
+   1.624904318401406
+  ],
+  "fx": {
+   "hp": 10,
+   "arrows": 5
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 70
+ },
+ {
+  "id": "lastbell",
+  "name": "Bell of the Last Hour",
+  "shape": "bell",
+  "col": "#ffd27a",
+  "glow": [
+   3.7,
+   2.5623349823058628,
+   1.1227770574130425
+  ],
+  "fx": {
+   "volley": 8,
+   "mend": 5
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 71
+ },
+ {
+  "id": "kusanagi",
+  "name": "Kusanagi Shard",
+  "shape": "sword",
+  "col": "#c8f0ff",
+  "glow": [
+   2.348257409374882,
+   3.288374781436151,
+   3.7
+  ],
+  "fx": {
+   "blade": 10,
+   "towers": 3
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 72
+ },
+ {
+  "id": "tidejewel",
+  "name": "Tide Jewel",
+  "shape": "jewel",
+  "col": "#5ad8ff",
+  "glow": [
+   0.8271735458819243,
+   2.6973929997930033,
+   3.7
+  ],
+  "fx": {
+   "keep": 9,
+   "charge": 5
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 73
+ },
+ {
+  "id": "hourscrown",
+  "name": "Crown of the Twelve Hours",
+  "shape": "crown",
+  "col": "#e3bb55",
+  "glow": [
+   2.9580836711920226,
+   2.0901855841947854,
+   0.7906934757869046
+  ],
+  "fx": {
+   "towers": 6,
+   "hp": 5
+  },
+  "flag": "villager",
+  "realm": 11,
+  "n": 74
+ },
+ {
+  "id": "goldlotus",
+  "name": "Golden Lotus",
+  "shape": "lotus",
+  "col": "#ffd27a",
+  "glow": [
+   3.7,
+   2.5623349823058628,
+   1.1227770574130425
+  ],
+  "fx": {
+   "mend": 9,
+   "gold": 5
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 75
+ },
+ {
+  "id": "divinefan",
+  "name": "Fan of the Divine Wind",
+  "shape": "fan",
+  "col": "#e8fbff",
+  "glow": [
+   3.0822472245416055,
+   3.5869959932622884,
+   3.7
+  ],
+  "fx": {
+   "volley": 9,
+   "arrows": 5
+  },
+  "flag": "link",
+  "realm": 11,
+  "n": 76
+ },
+ {
+  "id": "myriaddrum",
+  "name": "Drum of the Ten Thousand",
+  "shape": "drum",
+  "col": "#d8352a",
+  "glow": [
+   2.6973929997930033,
+   0.613924207600065,
+   0.5740907717699533
+  ],
+  "fx": {
+   "towers": 6,
+   "blade": 5
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 77
+ },
+ {
+  "id": "hachiman",
+  "name": "Bow of Hachiman",
+  "shape": "bow",
+  "col": "#ffd0a0",
+  "glow": [
+   3.7,
+   2.51842283630767,
+   1.624904318401406
+  ],
+  "fx": {
+   "arrows": 10,
+   "volley": 4
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 78
+ },
+ {
+  "id": "springcup",
+  "name": "Cup of Eternal Spring",
+  "shape": "cup",
+  "col": "#9fe8c8",
+  "glow": [
+   1.6094529803360949,
+   3.0822472245416055,
+   2.348257409374882
+  ],
+  "fx": {
+   "mend": 9,
+   "hp": 5
+  },
+  "flag": "mendTower",
+  "realm": 11,
+  "n": 79
+ },
+ {
+  "id": "heavenscroll",
+  "name": "Scroll of Heaven’s Gate",
+  "shape": "scroll",
+  "col": "#fff2d0",
+  "glow": [
+   3.7,
+   3.341353977222292,
+   2.51842283630767
+  ],
+  "fx": {
+   "ward": 10,
+   "spikes": 5
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 80
+ },
+ {
+  "id": "mainspring",
+  "name": "Mainspring of Tekkosen",
+  "shape": "key",
+  "col": "#d4a24e",
+  "glow": [
+   2.606799415294235,
+   1.6561816953072304,
+   0.7437932207401852
+  ],
+  "fx": {
+   "cannon": 10,
+   "keep": 5
+  },
+  "flag": "twinCannon",
+  "realm": 11,
+  "n": 81
+ },
+ {
+  "id": "dragonhelm",
+  "name": "Shogun’s Dragon Helm",
+  "shape": "helm",
+  "col": "#e3bb55",
+  "glow": [
+   2.9580836711920226,
+   2.0901855841947854,
+   0.7906934757869046
+  ],
+  "fx": {
+   "hp": 12,
+   "blade": 5
+  },
+  "flag": "capHp",
+  "realm": 11,
+  "n": 82
+ },
+ {
+  "id": "imperialseal",
+  "name": "Imperial Seal",
+  "shape": "seal",
+  "col": "#ffcf72",
+  "glow": [
+   3.7,
+   2.4966732533602434,
+   1.0384620806070104
+  ],
+  "fx": {
+   "spikes": 10,
+   "ward": 5
+  },
+  "flag": "spikeSlow",
+  "realm": 11,
+  "n": 83
+ },
+ {
+  "id": "hoofeather",
+  "name": "Ho-o Feather",
+  "shape": "feather",
+  "col": "#ff9a3a",
+  "glow": [
+   3.7,
+   1.5340582691614424,
+   0.6353965139865909
+  ],
+  "fx": {
+   "keep": 9,
+   "mend": 5
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 84
+ },
+ {
+  "id": "hiddenmint",
+  "name": "Coin of the Hidden Mint",
+  "shape": "coin",
+  "col": "#e3bb55",
+  "glow": [
+   2.9580836711920226,
+   2.0901855841947854,
+   0.7906934757869046
+  ],
+  "fx": {
+   "gold": 10,
+   "towers": 3
+  },
+  "flag": "gem",
+  "realm": 11,
+  "n": 85
+ },
+ {
+  "id": "fourgates",
+  "name": "Compass of the Four Gates",
+  "shape": "compass",
+  "col": "#9fdcff",
+  "glow": [
+   1.6094529803360949,
+   2.7902192016207383,
+   3.7
+  ],
+  "fx": {
+   "charge": 8,
+   "towers": 3
+  },
+  "flag": "magnet",
+  "realm": 11,
+  "n": 86
+ },
+ {
+  "id": "castleheart",
+  "name": "Heart of the Castle",
+  "shape": "heart",
+  "col": "#ff7a5a",
+  "glow": [
+   3.7,
+   1.1227770574130425,
+   0.8271735458819243
+  ],
+  "fx": {
+   "hp": 12,
+   "keep": 6
+  },
+  "flag": null,
+  "realm": 11,
+  "n": 87
+ }
+]

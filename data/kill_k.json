@@ -1,0 +1,16 @@
+{
+ "XS": 1,
+ "S": 1,
+ "M": 1,
+ "L": 1.5,
+ "XL": 2,
+ "XXL": 3,
+ "BOSS": 12,
+ "brute": 3,
+ "warlord": 6,
+ "boss": 12,
+ "assist": 0.5,
+ "share": 0.2,
+ "swellPow": 1.6,
+ "swellCap": 8
+}

@@ -1,0 +1,95 @@
+{
+ "gun": {
+  "2": {
+   "name": "Long Gun",
+   "tag": "One heavy shell: +80% damage and a wider blast",
+   "ico": "w_cannon"
+  },
+  "3": {
+   "name": "Quick Breech",
+   "tag": "Reloads 35% faster",
+   "ico": "b_charge"
+  },
+  "4": {
+   "name": "Shrapnel Shell",
+   "tag": "Double the launch tubes; the blast reaches 80% further",
+   "ico": "odeppo"
+  },
+  "5": {
+   "name": "Grand Battery",
+   "tag": "+60% damage",
+   "ico": "ozutsu"
+  },
+  "aIco": [
+   0,
+   0,
+   "k_gun",
+   "tetsuhau",
+   "kaen",
+   "kunikuzushi"
+  ],
+  "col": "#ff7a5a"
+ },
+ "tesla": {
+  "2": {
+   "name": "Heavy Bolt",
+   "tag": "+35% damage",
+   "ico": "raiden"
+  },
+  "3": {
+   "name": "Quick Coil",
+   "tag": "Charges 35% faster",
+   "ico": "b_charge"
+  },
+  "4": {
+   "name": "Wide Arc",
+   "tag": "Chains leap 50% further and strike 4 more foes",
+   "ico": "raijin"
+  },
+  "5": {
+   "name": "Grand Storm",
+   "tag": "+60% damage",
+   "ico": "odeppo"
+  },
+  "aIco": [
+   0,
+   0,
+   "raijin",
+   "k_tesla",
+   "ikazuchi",
+   "kunikuzushi"
+  ],
+  "col": "#b49cff"
+ },
+ "throne": {
+  "2": {
+   "name": "Heavy Bolt",
+   "tag": "One longer, heavier bolt: +80% damage",
+   "ico": "nagae"
+  },
+  "3": {
+   "name": "Quick Winch",
+   "tag": "Reloads 35% faster",
+   "ico": "b_charge"
+  },
+  "4": {
+   "name": "Long Flight",
+   "tag": "Bolts fly twice as far past the aim and hit wider",
+   "ico": "b_volley"
+  },
+  "5": {
+   "name": "Grand Ballista",
+   "tag": "+60% damage",
+   "ico": "odachi"
+  },
+  "aIco": [
+   0,
+   0,
+   "k_throne",
+   "tetsuhau",
+   "raiden",
+   "kunikuzushi"
+  ],
+  "col": "#9fe8c8"
+ }
+}

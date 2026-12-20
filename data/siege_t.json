@@ -1,0 +1,20 @@
+{
+ "gentle": {
+  "near": 0.3,
+  "reach": 0.03,
+  "close": 0.45,
+  "depth": 0.4
+ },
+ "siege": {
+  "near": 0.45,
+  "reach": 0.07,
+  "close": 0.62,
+  "depth": 0.5
+ },
+ "overwhelm": {
+  "near": 0.6,
+  "reach": 0.12,
+  "close": 0.75,
+  "depth": 0.6
+ }
+}
