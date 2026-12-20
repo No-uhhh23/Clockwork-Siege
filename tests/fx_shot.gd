@@ -28,6 +28,11 @@ func _init() -> void:
 		FX.explosion(xs[3], gy.call(xs[3], cz) + 0.3, cz, 2.0, "void")
 		FX.explosion(xs[4], gy.call(xs[4], cz) + 0.3, cz, 2.0, "frost")
 		FX.bolt(xs[5] + 2, gy.call(xs[5], cz) + 30, cz, xs[5], gy.call(xs[5], cz) + 0.5, cz, [2.4, 3.2, 5.5], 0.45, 0.6, 4)
+		var GR = root.get_node("Ground")
+		for i in 5: GR.blast(xs[i], gy.call(xs[i], cz) + 0.3, cz, [2.2, 3.4, 2.0, 2.0, 2.0][i], ["fire", "blast", "magic", "void", "frost"][i], null)
+		GR.zap(xs[5], cz, 1.2, 2.0)
+		GR.miss(-6, cz - 10, 2.0, null); GR.ray(null, 6, cz - 10, 1, 0, [4, 1.8, 0.4], 2.0)
+		GR.burn(16, cz - 10, 3.0, 0.9, 0.9)
 		FX.fire(xs[6], gy.call(xs[6], cz), cz, 12, 1.4, 1.2)
 		var by: float = gy.call(-20, cz - 8) + 6
 		FX.beam(-20, by, cz - 8, 20, gy.call(20, cz - 8) + 1, cz - 8, 0.35, [4, 1.8, 0.4], 0.8, 0.3, 0.1)
@@ -44,11 +49,14 @@ func _init() -> void:
 	for i in 30: FX.update(1.0 / 60.0)
 	fire.call()
 	var dt := 1.0 / 60.0
+	var GRn = root.get_node("Ground")
 	for i in 8:
+		GRn.beam(null, -14 + i * 0.4, cz - 14, dt * 4, [4, 1.8, 0.4], 2.0)
 		FX.update(dt); await process_frame
 	root.get_texture().get_image().save_png(out.path_join("fx_a.png"))
 	for i in 24:
 		FX.update(dt); await process_frame
 	root.get_texture().get_image().save_png(out.path_join("fx_b.png"))
+	print("ground marks ", root.get_node("Ground").n, " has_h ", root.get_node("Ground")._has_h, " vis ", root.get_node("Ground").mm.visible_instance_count if root.get_node("Ground").mm else -1)
 	print("FX SHOT saved ", out, " live: add ", FX.add.live(), " spk ", FX.spk.live(), " alpha ", FX.alpha.live(), " flame ", FX.flame.live(), " rib ", FX.rib.n, " keys ", FX.keys.n)
 	quit()

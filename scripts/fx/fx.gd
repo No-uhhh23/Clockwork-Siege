@@ -161,6 +161,9 @@ func update(dt: float) -> void:
 	flame_b = minf(260.0, flame_b + dt * 700.0 * k)   # batch 24: flames per second for burning foes (shared)
 	if b_rings.size(): update_beam_rings(dt)
 	_lights_step(dt)
+	for n in ["Ground", "Frac"]:
+		var sy := _sys(n)
+		if sy: sy.call("step" if n == "Ground" else "update", dt)
 	update_texts(dt)
 	update_ambient(dt)
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst]: o.flush(now)

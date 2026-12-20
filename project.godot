@@ -32,6 +32,7 @@ Possess="*res://scripts/possess/possess.gd"
 UI="*res://scripts/ui/ui.gd"
 Hud="*res://scripts/hud/hud.gd"
 FX="*res://scripts/fx/fx.gd"
+Ground="*res://scripts/fx/ground.gd"
 
 [display]
 
@@ -63,4 +64,15 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 scene={
 "import_script/path": "res://scripts/render/ks_post_import.gd",
 "meshes/ensure_tangents": false
+}
+
+[shader_globals]
+
+ks_height={
+"type": "sampler2D",
+"value": ""
+}
+ks_scorch={
+"type": "sampler2D",
+"value": ""
 }
