@@ -448,7 +448,7 @@ func _update_ready() -> void:
 	if show:
 		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
 		_ring_gold = bon > 0.001 or (st == "prep" and not prep_started)
-		ready_btn.modulate = Color(1, 0.85, 0.8) if boss else Color.WHITE
+		ready_btn.self_modulate = Color(1, 0.85, 0.8) if boss else Color.WHITE
 		ready_ring.queue_redraw()
 
 func _draw_ring() -> void:

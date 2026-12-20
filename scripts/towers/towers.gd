@@ -1,0 +1,227 @@
+extends Node
+## Autoload `Towers`: V6.2 section 16 `Towers` + `TowerUp`. The tower list, kill credit (forms are earned by kills, batch 40),
+## the spirit share, war-drum auras, siege bolts that heavy foes lob at towers, and the batch-49 rebuild animation (the old body
+## shudders and sinks, the new form rises out of the ground with a twist). Plots: create(plot) takes any object / dictionary with
+## x, y, z (World's plots); plot.tower is set. Ticks itself unless auto_tick is off (then the battle loop calls update(dt)).
+
+const TOWER_UP := {"sink": 0.36, "rise": 0.8, "gap": 0.24, "first": 0.6, "pulse": 0.42}
+const SIEGE := {"L": [6, 14], "XL": [12, 15], "XXL": [22, 16], "BOSS": [40, 18]}
+const TOWER_HEAR_N := 4
+
+var list: Array[Tower] = []
+var share_pool := 0.0; var share_t := 0.0; var max_level := 1; var k_share := 0.0
+var bolts: Array = []
+var up_list: Array = []
+var auto_tick := true
+var layer: Node3D
+var _hear := {}; var _hear_at := -9.0
+
+func _ready() -> void:
+	layer = Node3D.new(); layer.name = "TowerLayer"; add_child(layer)
+
+func _process(delta: float) -> void:
+	if auto_tick: update(delta)
+
+func create(plot: Variant) -> Tower:
+	var t := Tower.new(plot)
+	KsU.s(plot, &"tower", t)
+	list.append(t)
+	return t
+
+## build a tower on a plot straight to a form path (+vow), no animation: for tests, sims and restored saves
+func build(plot: Variant, path: Array, v: Variant = null) -> Tower:
+	var t := create(plot); t.no_anim = true
+	for id in path: t.choose(id, false)
+	if v: t.choose(v, false)
+	t.no_anim = false
+	return t
+
+func clear() -> void:
+	for a in up_list: _up_finish(a)
+	up_list.clear()
+	for t in list: t.destroy()
+	list.clear(); share_pool = 0; k_share = 0; max_level = 1; bolts.clear()
+
+func kill_pts(e: Variant) -> float:
+	var K: Dictionary = KsData.table("kill_k")
+	var k := float(K.boss) if KsU.g(e, &"boss", false) else float(K.warlord) if KsU.g(e, &"warlord", false) else float(K.brute) if KsU.g(e, &"brute", false) else float(K.get(KsU.size(e), 1))
+	return k / KsU.f(e, &"lk", 1.0) / (1.0 if KsU.g(e, &"boss", false) or KsU.g(e, &"warlord", false) else kill_swell())
+
+## V6.2 killSwell: when the siege director grows the horde a kill counts for less (Waves.siege.kill_swell, Enemies thread)
+func kill_swell() -> float:
+	var W := KsU.node("Waves")
+	var S: Variant = W.get("siege") if W else null
+	return float(S.kill_swell()) if S != null and S.has_method(&"kill_swell") else 1.0
+
+## batch 40: the killer gets the foe's worth (x2 while you're in it), up to two helpers an assist share, a slice goes to the climbers
+func kill_credit(t: Tower, e: Variant) -> void:
+	if t == null or not t.form: return
+	var v := kill_pts(e); var K: Dictionary = KsData.table("kill_k")
+	t.add_kills(v * (Tower.POSSESS_XP if t.possessed else 1.0))
+	for o in KsU.g(e, &"t_ast", []): if o != t and o is Tower and o.form and list.has(o): o.add_kills(v * float(K.assist))
+	k_share += v * float(K.share)
+
+## batch 37: only the few towers nearest the listener are heard (inside a tower: only that one)
+func hears(t: Tower) -> bool:
+	var P := KsU.node("Possess")
+	if P and P.active != null and P.active.branch != "A" and not P.remote: return t == P.active
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _hear_at > 0.25:
+		_hear_at = now
+		var L: Variant = KsU.call_sys("Sfx", &"listener")
+		var lx := KsU.f(L, &"x"); var lz := KsU.f(L, &"z")
+		var arr: Array = []
+		for o in list: if o.form and not o.broken: arr.append([(o.x - lx) ** 2 + (o.z - lz) ** 2, o])
+		arr.sort_custom(func(a, b): return a[0] < b[0])
+		_hear = {}
+		for i in mini(TOWER_HEAR_N, arr.size()): _hear[arr[i][1]] = true
+	return _hear.has(t)
+
+# ---------- siege fire: heavy foes lob bolts at towers (and at the captain). The Enemies runtime calls siege_tick(e, dt) ----------
+func siege_tick(e: Variant, dt: float) -> void:
+	if KsU.g(e, &"kite", false):
+		var bombed: Dictionary = KsU.g(e, &"bombed", {})
+		for t in list:
+			if not t.form or t.broken or bombed.has(t): continue
+			if (t.x - e.x) ** 2 + (t.z - e.z) ** 2 < 16: bombed[t] = true; launch(e, t, 4 if KsU.size(e) == "S" else 9, true)
+		KsU.s(e, &"bombed", bombed)
+		return
+	var S: Variant = SIEGE.get(KsU.size(e))
+	if S == null and not KsU.g(e, &"warlord", false): return
+	if S == null: S = [8, 14]
+	KsU.s(e, &"siege_t", KsU.f(e, &"siege_t") - dt)
+	if KsU.f(e, &"siege_t") > 0 or KsU.f(e, &"stun_t") > 0: return
+	KsU.s(e, &"siege_t", (4.5 if KsU.g(e, &"boss", false) else 5.5) + randf() * 2)
+	var best: Variant = null; var bd: float = S[1] * S[1]
+	for t in list:
+		if not t.form or t.broken: continue
+		var dd: float = (t.x - e.x) ** 2 + (t.z - e.z) ** 2
+		if dd < bd: bd = dd; best = t
+	var C := KsU.node("Captain")
+	if C and C.has_method(&"alive") and C.alive() and (C.x - e.x) ** 2 + (C.z - e.z) ** 2 < S[1] * S[1] and (best == null or randf() < 0.35): best = C
+	if best != null: launch(e, best, S[0] * (2.0 if KsU.g(e, &"warlord", false) else 1.0), false)
+
+func launch(e: Variant, t: Variant, dmg: float, bomb: bool) -> void:
+	var sx: float = e.x; var sy: float = e.y + float(KsU.dk(e, "center", 1.0)) * (1.0 if bomb else 2.0) + (0.0 if bomb else 0.8); var sz: float = e.z
+	var ty: float = t.y + 1.2 if not (t is Tower) else t.y + minf(5, t.model.get("topY", 4.0) * 0.55)
+	var dh := KsU.hyp(t.x - sx, t.z - sz); var T := 0.7 if bomb else maxf(0.5, dh / 16)
+	bolts.append({"x": sx, "y": sy, "z": sz, "vx": (t.x - sx) / T, "vz": (t.z - sz) / T, "vy": (ty - sy + 0.5 * 18 * T * T) / T, "t": 0.0, "T": T, "tgt": t, "dmg": dmg, "bomb": bomb})
+	if not bomb: KsU.sfx("siegeShot", {"x": sx, "z": sz})
+
+func update_bolts(dt: float) -> void:
+	var keep: Array = []
+	for b in bolts:
+		b.t += dt; b.vy -= 18 * dt
+		b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
+		KsU.fx(&"glow", [b.x, b.y, b.z, 0.9 if b.bomb else 0.7, [4, 1.8, 0.5], 0.03])
+		if b.t >= b.T:
+			var t: Variant = b.tgt
+			KsU.fx(&"explosion", [b.x, b.y, b.z, 1.2 if b.bomb else 1.0, "fire"])
+			if t is Tower: if t.form: t.damage_tower(b.dmg)
+			elif t != null and t.has_method(&"hurt") and KsU.hyp(t.x - b.x, t.z - b.z) < 2.5: t.hurt(b.dmg * 1.5)
+			KsU.sfx("siegeHit", {"x": b.x, "z": b.z})
+			continue
+		keep.append(b)
+	bolts = keep
+
+func update(dt: float) -> void:
+	update_bolts(dt)
+	for t in list: t.haste = 0; t.aura_dmg = 0; t.aura_range = 0; t.cap_aura_rate = 0; t.cap_aura_dmg = 0
+	# war drums: haste / damage / range to the towers in reach
+	for s in list:
+		if not (s.st.get("aura") is Dictionary) or not s.st.aura.get("haste"): continue
+		var a: Dictionary = s.st.aura; var r := float(a.get("range", 10)) * (1.3 if s.possessed else 1.0)
+		var tk := 1 + minf(1, s.tempo / float(s.fx.tempo.max)) if s.fx.get("tempo") else 1.0
+		for t in list:
+			if t == s or not t.form or KsU.hyp(t.x - s.x, t.z - s.z) > r: continue
+			t.haste = maxf(t.haste, float(a.haste) * tk * (1.5 if s.possessed else 1.0))
+			if a.get("dmg"): t.aura_dmg = maxf(t.aura_dmg, float(a.dmg) * tk)
+			if a.get("rangeUp"): t.aura_range = maxf(t.aura_range, float(a.rangeUp))
+	for t in list: t.update(dt)
+	tower_up_update(dt)
+	# spirit share: a slice of all damage XP flows to every tower, weighted toward the ones behind
+	share_t -= dt
+	if share_t <= 0:
+		share_t = 0.5
+		var ml := 1; var wsum := 0.0
+		for t in list: if t.form: ml = maxi(ml, t.level + (1 if t.level >= 4 else 0))
+		max_level = ml
+		for t in list: if t.form: wsum += 1 + (ml - t.level) * 1.5
+		if wsum > 0 and share_pool > 0:
+			for t in list: if t.form: t.xp += share_pool * (1 + (ml - t.level) * 1.5) / wsum; t.check_stars()
+		share_pool = 0
+		if k_share > 0:
+			var ks := 0.0
+			for t in list: if t.form and t.level < 4: ks += 1 + (ml - t.level) * 1.5
+			if ks > 0: for t in list: if t.form and t.level < 4: t.add_kills(k_share * (1 + (ml - t.level) * 1.5) / ks)
+			k_share = 0
+
+# ---------- TowerUp (batch 49/53): an evolution is built before your eyes ----------
+func tower_up_busy(t: Tower) -> bool:
+	for a in up_list: if a.t == t and not a.pulse and not a.landed: return true
+	return false
+
+func tower_up_start(t: Tower, old: Dictionary) -> void:
+	if t.model.is_empty(): if old.size(): Tower.free_model(old); return
+	for a in up_list: if a.t == t: _up_finish(a); a.done = true
+	up_list = up_list.filter(func(a): return not a.get("done", false))
+	var m := t.model; var g: Node3D = m.group
+	var a := {"t": t, "m": m, "old": old, "k": 0.0, "s0": TOWER_UP.gap if old.size() else 0.0, "rise": TOWER_UP.rise if old.size() else TOWER_UP.first, "landed": false, "pulse": false, "y0": g.position.y, "sc": g.scale.x, "ry": g.rotation.y, "fx": []}
+	if old.size(): a.oy = old.group.position.y; a.osc = old.group.scale.x; a.H = old.topY
+	_up_pose(a, 0); up_list.append(a)
+
+func tower_up_pulse(t: Tower) -> void:
+	if t.model.is_empty() or tower_up_busy(t): return
+	for a in up_list: if a.t == t and a.pulse: return
+	up_list.append({"t": t, "m": t.model, "pulse": true, "k": 0.0, "sc": (t.model.group as Node3D).scale.x})
+
+## run f when the tower being built stands (or now)
+func tower_up_on_land(t: Tower, f: Callable) -> void:
+	for a in up_list: if a.t == t and not a.pulse and not a.landed: a.fx.append(f); return
+	f.call()
+
+func _up_pose(a: Dictionary, k: float) -> void:
+	var m: Dictionary = a.m; var g: Node3D = m.group; var sc: float = a.sc
+	if a.pulse:
+		var u := clampf(k / TOWER_UP.pulse, 0, 1); var s := 0.075 * sin(PI * minf(1, u * 1.6)) * (1 - u)
+		g.scale = Vector3(sc * (1 + s), sc * (1 + s * 1.5), sc * (1 + s)); return
+	var old: Dictionary = a.old
+	if old.size():   # the old body: a shudder, then down into the ground
+		var u := clampf(k / TOWER_UP.sink, 0, 1); var e := u * u * (3 - 2 * u); var j := (1 - e) * 0.07 * sin(k * 74)
+		var og: Node3D = old.group
+		og.position = Vector3(a.t.x + j, a.oy - a.H * 0.6 * e, a.t.z - j * 0.7)
+		og.scale = Vector3(a.osc * (1 + 0.12 * e), a.osc * maxf(0.03, 1 - 0.92 * e), a.osc * (1 + 0.12 * e))
+		if u >= 1: Tower.free_model(old); a.old = {}
+	# the new form: up out of the ground with a twist, a little too far, and back (a back-out curve)
+	var v := clampf((k - a.s0) / a.rise, 0, 1); var q := v - 1
+	var up := 0.0 if v <= 0 else 1 + 2.70158 * q * q * q + 1.70158 * q * q
+	var u1 := minf(1, up); var w := 0.86 + 0.14 * u1 + 0.05 * maxf(0, up - 1)
+	g.visible = v > 0
+	g.position.y = a.y0 - (1 - u1) * m.topY * 0.35
+	g.scale = Vector3(sc * w, sc * maxf(0.02, up), sc * w)
+	g.rotation.y = a.ry + (1 - u1) * 0.9
+
+func tower_up_update(dt: float) -> void:
+	if up_list.is_empty(): return
+	for a in up_list:
+		if a.t.model != a.m or not a.t.form: _up_finish(a); a.done = true; continue
+		a.k += dt; _up_pose(a, a.k)
+		if not a.pulse and not a.landed and a.k >= a.s0 + a.rise * 0.6:
+			a.landed = true
+			KsU.shake(0.18, a.t.x, a.t.z); KsU.sfx("cannonBig", {"x": a.t.x, "z": a.t.z, "r": 2}); Bus.emit("towerLanded", a.t)
+			for f in a.fx: f.call()
+			a.fx.clear()
+		if a.k >= (TOWER_UP.pulse if a.pulse else a.s0 + a.rise): _up_finish(a); a.done = true
+	up_list = up_list.filter(func(a): return not a.get("done", false))
+
+func _up_finish(a: Dictionary) -> void:
+	if a.get("old", {}).size(): Tower.free_model(a.old); a.old = {}
+	var m: Dictionary = a.m
+	if m.size() and is_instance_valid(m.group):
+		var g: Node3D = m.group
+		g.visible = true; g.scale = Vector3.ONE * a.sc
+		if not a.pulse: g.position.y = a.y0; g.rotation.y = a.ry
+	if not a.pulse and not a.landed:
+		a.landed = true
+		for f in a.fx: f.call()
+		a.fx.clear()

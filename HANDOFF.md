@@ -15,17 +15,18 @@ V6.2 exactly and cost no hand-porting. Only runtime logic gets rewritten in GDSc
 `godot`, merges back into `godot` when its chunk is green, and updates its own section here. Order inside each: get it
 running on the shared contracts below first (stubs where a neighbour isn't done), then fill in V6.2's detail.
 1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.
-   Still open: the Meadow (V6.2's camera-following grass tile shader, KS_MEADOW), flora wind sway (MAT 'flora'), matching
-   V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi light), bought tower
-   posts flattening the ground under them, the Perf tier hook (World.thin).
+   Chunk 2 DONE (Dec 20): the Meadow grass tile, flora wind + see-through, ground levelled under bought posts.
+   Still open: matching V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi
+   light), the meadow's scorch (burnt grass, FX), the Perf thread calling World.set_tier(key) / World.thin(flora, far).
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
    Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
    falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
-3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
-   possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-2 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   DualFlurry/twin cuts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
+3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
+   Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
+   dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-5 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   TPA third-person reload animations, cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-2 DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: TowerMenu / Picker (1-2-3 on foot, with Towers), the castle-upgrades screen (UI.openCastle, with Castle), the
    Weapons menu (with Arms), the field half of Loot (coins/gems/relics/gear on the ground, onKill drops), WeaponFind /
@@ -166,6 +167,13 @@ CORE grid with the mesh's triangle split, then the far grid), `ground_y`, `floor
 pad, ring, sigil}]), `bridges`, `rivers`, `lakes`, `rock_solids`, `gates`, `paths`, `gate_routes`, `gate_of`, `castle_h`,
 `water_y`, `region` (data/regions.json entry), `map` (MAPS entry + world.json), `root` (the node everything is drawn under),
 `sun`, `env`; signal `built(map_index)`. Constants PLAY, R_WALL, CASTLE_PLATEAU, PATH_HW, APPROACH_LEN, SPAWN_HIDE, PAD_TOP_R.
+Meadow (scripts/world/meadow.gd + shaders/world/ks_meadow.gdshader): V6.2's grass tile round the view, one MultiMesh (16k
+clumps, 10k drawn on "high"; `World.set_tier(key)`: lite/low none, medium 5k, ultra 16k), planted on the height texture, thinned
+by a density texture built at load like Meadow.build, gusts, parts round `/root/Captain` (reads its x, z, air if that autoload
+exists). Flora props (trees, shrubs, tufts) use shaders/world/ks_flora.gdshader: wind sway + screen-door see-through near the
+camera and between the camera and `flora_eye` (World sets it to the captain, else the strategic camera's target).
+Bought posts: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
+3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
 
@@ -205,7 +213,7 @@ data/*.json; constants V6.2 never put on `__ks` are at the top of each script). 
   titans, heart wardens, spider cap), `siege_director.gd` (`Waves.siege`, V6.2 Siege), `dread_keeper.gd` (`Waves.dread`).
 - **scripts/battle/**: `battle.gd` (session; steps Battle + siege + Enemies at the physics rate, `Enemies.render()` per frame;
   `manual = true` for tests), `castle_stub.gd` (stage-1 castle used until a `Castle` autoload with batter/outer_r/stop_off/
-  max_hp exists). Hearts: Captain calls `Battle.lose_heart()`; heart wardens `Battle.regain_heart()`. Autosave: SAVE.run v4 via
+  max_hp exists). Kill points: `Waves.siege.kill_swell()` (V6.2 killSwell). Hearts: Captain calls `Battle.lose_heart()`; heart wardens `Battle.regain_heart()`. Autosave: SAVE.run v4 via
   `Save.data.run` + `Save.persist()` when Save exists, and Bus `snapshot`. Optional hooks it calls if present: Towers.list /
   tower_recs / restore_recs / siege_tick / on_foe_killed, Loot.on_kill / add_gold / owe / lay_owed / bank_all, Castle.reset /
   gain_upgrades / repair_perim / shop_val, Captain.spawn / despawn, Meta.add_cxp / detect_all / ngp_k, Perf.lean_k.
@@ -215,6 +223,37 @@ data/*.json; constants V6.2 never put on `__ks` are at the top of each script). 
   30 Hz step in the cloud (Battle + siege + Enemies).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/horde_shot.gd` -> shots/horde.png (320 foes).
   Later maps lose with the stub castle and turrets; that's expected until Castle and Towers land.
+
+## Towers, Combat, Possession (thread "Port towers, combat and possession")
+
+V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names in snake_case and every tuning number kept
+(data/towers.json, data/vows.json, other tables via KsData). Autoloads `Combat`, `Towers`, `Possess`.
+- **scripts/combat/**: `combat.gd` (`Combat.fire(o)` with V6.2's option keys in snake_case: straight, grav, shell, top_attack;
+  `lead()` uses `GamePath.at`; hit logic, crits, head hits, knock, statuses burn/slow/mark/stun/zap/afflict/doom/bloom,
+  splash/detonate, `chain`, `ray`, ground `zone`s, hooks, big-foe hulls; projectiles drawn as one MultiMesh per kind from
+  assets/models/projectiles, exported by `tools/extract/export_models.js projectiles`). `ks.gd` (class KsU: helpers that also
+  work from class_name scripts compiled in --script tests: `KsU.data()`, `KsU.combat()`, `KsU.emit()`, `KsU.fx/sfx/shake`
+  call FX/Sfx/Cam only if present). `combat_lines.gd`: additive line stand-in for FX beams/bolts until the FX thread lands.
+- **scripts/towers/**: `tower.gd` (class Tower: one tower; forms by kills, `options()` / `choose(id)`, vows, `branch` is a
+  property (Meta.tower_mul reads it), stats + mods, mount aim (aim_sol/bore/gate/bank, muzzles from the model sidecars),
+  firing kinds bolt/pellets/shell/salvo/chain/snipe/zone/ray/sky/hook, orbits, auras, void, streams, traps, volleys,
+  damage/repair, possession). `towers.gd` (`Towers.build(plot, path, vow)`, list, kill_pts/kill_credit (Waves.siege.kill_swell),
+  siege_tick/tower_recs/restore_recs/on_foe_killed for Battle, TowerUp rebuild animation).
+  Damage source contract: `src.credit(dealt, e, dot)`, `src.on_kill(e)`.
+- **scripts/possess/possess.gd**: enter/exit, camera rig, aim by camera ray (World.raycast_ground or flat), per-kind manual
+  fire (x1.6 dmg x1.3 rate), overdrives charge/meteor/storm/parade/barrage/arrows/volley/senjin. `Possess.fake_input` for tests.
+  Bus: possessEnter/Exit/Hit/Kill, overdrive, possessCommand. The possession HUD belongs to the UI thread.
+- **Tests**: `godot --headless --path . --script tests/towers_test.gd -- --vows` (stub Enemies `tests/towers_stub_enemies.gd`;
+  DPS of every non-units form and vow vs V6.2's numbers, 0.8-1.2 band, crits off, 60 Hz frame quantisation modelled; checks
+  possession x2.08; ~7 s; TOWERS PASS 84/84 on Dec 20). `tests/towers_battle_test.gd` (real Battle on map 0, towers on every
+  plot, a bot evolves them; TOWERS BATTLE PASS, ~2.2 ms a step; with no captain the bot's towers lose around wave 8, like
+  battle_test). `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/towers_shot.gd` -> shots/towers_firing.png.
+- **V6.2 parity quirks (not bugs)**: kokuen's mount can't reach (pitch -0.2..0.3) and shouten's top-attack rockets overshoot a
+  standing target; both are excluded from the strict DPS check.
+- **Still open**: ChainSaw hook visuals (hook kind is simplified), hunter beams, moonLance, BlackSun/sunFall, TITAN god form,
+  gust/tornado cone, thunderBeast, reflect, buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding,
+  charge/parade overdrives are simplified. Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
+  (Units), real FX/Ground calls (FX).
 
 ## Captain + Arms (Phase 2, thread 4)
 
@@ -247,8 +286,22 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
   BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
   (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
-- Not yet (next chunks): DualFlurry/TwinCuts for twin katanas/axes, TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
-  spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+- Chunk 3 (`cap_dual.gd` CapDual): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
+  weave, cross, hack, spin, low, rise) and the twin katanas' TwinCuts (cross / chase / guard, both down for Kabuto-wari). The twin
+  katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
+  copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
+  in V6.2 too (its fore-end grip at gl 0.42 is out of CapIK reach from the left shoulder), so that is faithful, not a bug.
+- Chunk 4 (`cap_fpv.gd` CapFPV = Captain.arms.vm, under the camera while aiming): V6.2's first-person arms for every ranged weapon
+  (bow/yumi draw and nock, long guns rammed, javelin, sling whirl + thrust, slingshot, chistera, mortar fire-pot, mini1, the twin
+  minis/rockets). Assets by `tools/extract/export_fpv.js` -> assets/models/fpv (arms.glb: fingers/thumbs are real skinned meshes on
+  bones hroot/f<i>_<j>/t0/t1, curled per frame; w_<key>.glb weapons with parts named after FPV's W.p; thr_<id>.glb throwables).
+  Shots: `tests/captain_fpv_shots.gd`. Not yet: ammo belts, the throw while aiming, the view guard, V6.2's separate depth pass.
+- Chunk 5 (`cap_throw.gd` CapThrow = Captain.throws): the throwables on R (shuriken seek, kunai pin, horoku fire field, chakram out and
+  back, thunder pot chain via shot.onBurst, fuma guard circling him), the pouch (POUCH.max, refilled on Bus waveStart), perks/levels
+  (tlv), the third-person ninja throw (THROW_KEYS on the free hand, the held model on a BoneAttachment3D) and the first-person throw
+  (CapFPV.throw_hand, the weapon dips away). Shots go to Combat.fire (+ Combat.stun / Combat.knock if present). Castle racks (+3 pouch
+  a level) not wired yet.
+- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.

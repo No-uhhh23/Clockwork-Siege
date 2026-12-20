@@ -98,6 +98,9 @@ func earn() -> int: return int(Nb.v("Battle", "stats", {}).get("earn", 0))
 func gold() -> float: return float(Nb.v("Loot", "gold", 0.0))
 func can_up(t) -> bool: return bool(Nb.do_on(t, "canUpgrade", [], false))
 func enh_cost(t) -> float: return float(Nb.do_on(t, "enhanceCost", [], 1e12))
+func carrying() -> bool:
+	var c: Variant = Nb.v("Captain", "carrying")
+	return c != null and not (c is bool and c == false)
 func wave() -> int: return int(Nb.v("Battle", "wave", 0))
 func hop_t() -> Variant:
 	var a: Variant = Nb.v("Possess", "active")
@@ -167,18 +170,18 @@ func _defs() -> void:
 				var h := here(); return tp(near(towers().filter(can_up), h.x, h.y)),
 			"done": func(): return flags.has("upgraded")},
 		{"id": "relic", "ico": "m_relic", "title": "A relic dropped", "modes": ["foot", "map", "tower", "castle"],
-			"when": func(): return not Nb.v("Loot", "relics", []).is_empty() and not Nb.v("Captain", "carrying"),
+			"when": func(): return not Nb.v("Loot", "relics", []).is_empty() and not carrying(),
 			"text": func(m): return "Walk over the glowing relic to pick it up" if m == "foot" else "Press %s to go on foot, then walk over it" % K("Tab") if m == "map" else "Leap out with %s, then walk over it" % K("Q") if m == "castle" else "Jump down with %s, then walk over it" % K("Q"),
 			"sub": func(_m): return "Relics make your castle grow",
 			"target": func(_m):
 				var h := here(); var r: Variant = near(Nb.v("Loot", "relics", []), h.x, h.y)
 				return {"x": r.x, "y": gy(r.x, r.z) + 1.8, "z": r.z} if r != null else null,
-			"done": func(): return flags.has("relic") or Nb.v("Captain", "carrying")},
+			"done": func(): return flags.has("relic") or carrying()},
 		{"id": "carry", "ico": "m_castle", "title": "Carry it home", "modes": ["foot"],
-			"when": func(): return bool(Nb.v("Captain", "carrying")),
+			"when": func(): return carrying(),
 			"text": func(_m): return "Bring the relic back into the castle",
 			"target": func(_m): return wall_p(),
-			"done": func(): return flags.has("home") and not Nb.v("Captain", "carrying")},
+			"done": func(): return flags.has("home") and not carrying()},
 		{"id": "climb", "ico": "yagura", "title": "Take over a tower", "modes": ["foot"],
 			"when": func(): return wave() >= 1 and towers().size() > 0,
 			"text": func(_m):

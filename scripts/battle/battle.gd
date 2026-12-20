@@ -543,7 +543,7 @@ func on_kill(e: Foe, src: Variant) -> void:
 		Bus.emit("bossDown", e)
 		plot_tier += 1
 		if c.has_method("gain_upgrades"): c.gain_upgrades(3 if e.boss else 1, "warlord")
-	_sys_call("Sfx", "kill", [e])
+	_sys_call("Sfx", "kill", [e.x, e.z, e.size, e.boss])
 	_sys_call("Loot", "on_kill", [e, src])
 	# tempo / thirst feedback (war drums, muramasa)
 	var t := FoeMath.sys("Towers")

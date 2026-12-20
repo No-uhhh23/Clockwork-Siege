@@ -1,5 +1,5 @@
 // Exports every model the V6.2 game builds into GLB files for Godot (+ a sidecar .json of builder metadata).
-// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain relics
+// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain relics projectiles
 const fs = require('fs'); const { open } = require('./lib');
 const OUT = process.argv[2], CATS = process.argv.slice(3);
 const JOBS = {
@@ -12,6 +12,7 @@ const JOBS = {
       return { obj: root, meta: { parts: pivots } }; }` },
   units: { list: `Object.keys(K.B18.UNIT_TYPES).filter(k => K.B18.UNIT_TYPES[k].geo)`, build: `(id) => { const B = new K.MB(); K.B18.UNIT_TYPES[id].geo(B); const u = K.B18.UNIT_TYPES[id]; return { obj: X.fromGeo(B.geometry(true), id), meta: X.meta(u) }; }` },
   captain: { list: `K.Cap.CAP_STAGES.map((s, i) => i).filter(i => K.Cap.CAP_STAGES[i])`, build: `(i) => { const p = K.Cap.buildCaptainModel(+i, {}); X.nameKeys(p); return { obj: p.g, meta: X.meta(p) }; }` },
+  projectiles: { list: `Object.keys(K.Combat.meshes)`, build: `(id) => ({ obj: X.fromGeo(K.Combat.meshes[id].mesh.geometry, id), meta: { cap: K.Combat.meshes[id].cap } })` },
   // the captain's weapons on their own (weapon space: +Y up the haft from the right hand's grip), so Godot swaps them onto any look:
   // wN = the katana line's look at gear tier N (stick, bokken, katanas), evoN / evo4t = the blade evolutions (Heaven Splitters pair),
   // hammerN / axeN = the hammer and axe lines (twin axes carry weaponL), r_<path>_<stage> = the ranged arms in hand (Arms.build; bows and

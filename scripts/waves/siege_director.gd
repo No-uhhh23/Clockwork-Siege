@@ -93,6 +93,14 @@ func reset(p: float = 1.0, _c: Variant = null) -> void:
 	P = clampf(p if p else 1.0, SIEGE_MIN, SIEGE_MAX); ceil_ = SIEGE_MAX; calm = 0; hurt = 0.0
 	reached = 0; near = 0; close = 0; sent = 0; hold = 0; lvl = level()
 
+## V6.2 killSwell: how much the director's swell divides each foe's kill points (Towers / Captain killPts).
+func kill_swell() -> float:
+	var b := _b()
+	if not on() or b == null: return 1.0
+	var K: Dictionary = KsData.table("kill_k")
+	var p := mul() * wave_k(b.map_idx, maxi(1, b.wave))
+	return pow(clampf(p, 1.0, K.swellCap), K.swellPow)
+
 func level() -> int: return roundi(log(P) / log(1.5))
 
 func start_wave(d: Dictionary) -> void:

@@ -1,0 +1,139 @@
+class_name Meadow
+extends RefCounted
+## V6.2's Meadow (batch 46, game.js ~8182-8235): real grass round the view. ONE MultiMesh of small clumps (curved blades, dark at
+## the root, the ground's own colour at the tip, here and there a flower) on a tile that wraps round the camera, so there is grass
+## wherever you look and none is spent where you aren't. The shader (shaders/world/ks_meadow.gdshader) plants each clump on the
+## heightfield, thins it on mud, pads, water and steep ground, bends it in gusts and parts it round the captain.
+## World makes one per map (World.meadow) and calls frame() every frame; tier(key) sets how much grows.
+
+const TILE := 58.0
+const H := 0.5
+const N := {"lite": 0, "low": 0, "medium": 5000, "high": 10000, "ultra": 16000}
+## per region base: how much grows (k), flowers (colour, how rare: 0.94 = 6 clumps in 100), a dry tint and its share
+const LOOK := {
+	"spring": {"k": 1.0, "fl": "#ffe3ee", "fr": 0.93, "tint": "#d8d878", "tk": 0.12},
+	"autumn": {"k": 0.95, "fl": "#e0402a", "fr": 0.93, "tint": "#c8a850", "tk": 0.35},
+	"winter": {"k": 0.4, "fl": "#e8f0ff", "fr": 2.0, "tint": "#a89c7a", "tk": 0.45},
+	"jungle": {"k": 1.0, "fl": "#ff9a4a", "fr": 0.96, "tint": "#4a9030", "tk": 0.15},
+	"ruins": {"k": 0.85, "fl": "#d8d0ff", "fr": 0.95, "tint": "#b0a860", "tk": 0.3},
+	"ash": {"k": 0.35, "fl": "#ff6a30", "fr": 0.985, "tint": "#5a4a3c", "tk": 0.5},
+}
+const SHADER := preload("res://shaders/world/ks_meadow.gdshader")
+
+var mmi: MultiMeshInstance3D
+var mat: ShaderMaterial
+var on := true
+
+## the clump mesh and the instance scatter, exactly V6.2's Meadow.geo() (mulberry32(77), the R2 sequence)
+static func _mesh_and_offsets() -> Array:
+	var r := KsMath.mulberry32(77)
+	var P := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array()
+	var v := func(x: float, y: float, z: float, c: Color) -> void:
+		P.append(Vector3(x, y, z)); C.append(c)
+	for b in 8:
+		var a: float = b * 2.4 + r.call() * 0.7
+		var d: float = 0.05 + 0.75 * sqrt(r.call())
+		var h: float = 0.5 + r.call() * 0.7
+		var w: float = 0.042 + r.call() * 0.02
+		var lean: float = 0.08 + r.call() * 0.36
+		var ca := cos(a); var sa := sin(a); var o := P.size(); var tint: float = r.call()
+		for q in [[0.0, -w, 0.0], [0.0, w, 0.0], [0.55, -w * 0.8, lean * 0.32], [0.55, w * 0.8, lean * 0.32], [1.0, 0.0, lean]]:
+			v.call(ca * (d + q[2]) - sa * q[1], q[0] * h, sa * (d + q[2]) + ca * q[1], Color(q[0], tint, 0.0))
+		I.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3])
+		if b == 0:   # a flower on the first blade (only where the shader wants one)
+			var q0 := P.size()
+			for k in 5:
+				var t := k / 5.0 * TAU
+				v.call(ca * (d + lean) + cos(t) * 0.13, h + (k % 2) * 0.03, sa * (d + lean) + sin(t) * 0.13, Color(1, 1, 1))
+			I.append_array([q0, q0 + 2, q0 + 1, q0, q0 + 3, q0 + 2, q0, q0 + 4, q0 + 3])
+	var n: int = N.ultra
+	var off := PackedColorArray(); off.resize(n)
+	for i in n:
+		off[i] = Color(fmod(i * 0.7548776662466927, 1.0) * TILE, fmod(i * 0.5698402909980532, 1.0) * TILE, r.call() * TAU, r.call())
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	var nor := PackedVector3Array(); nor.resize(P.size()); nor.fill(Vector3.UP)
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return [m, off]
+
+## what the shader knows of the field: heights, the ground's colours and where grass grows (V6.2 Meadow.build)
+## g = the terrain grid {n, h: PackedFloat32Array, c: PackedByteArray (sRGB rgb + mud), ny: PackedFloat32Array (normal.y)}
+func build(W, g: Dictionary, parent: Node3D) -> void:
+	var L: Dictionary = LOOK.get(W.region.base, LOOK.spring)
+	var n: int = g.n
+	var A := PackedByteArray(); A.resize(n * n * 4)
+	var noise := KsMath.Noise2D.new(W.map_seed * 7919)
+	var c: PackedByteArray = g.c
+	for j in n:
+		for i in n:
+			var k := j * n + i
+			var x := -112.0 + i; var z := -112.0 + j
+			var r := sqrt(x * x + z * z)
+			var d: float = L.k * (1.0 - KsMath.sstep(0.1, 0.42, c[k * 4 + 3] / 255.0)) * KsMath.sstep(0.8, 0.92, g.ny[k]) \
+				* (0.35 + 0.65 * KsMath.sstep(0.36, 0.6, KsMath.fbm2(noise, x * 0.06 + 9, z * 0.06 - 4, 2)))
+			if r < W.CASTLE_PLATEAU + 3.5 or W.wet_at(x, z, 1.2):
+				d = 0.0
+			if d > 0.0:
+				for p in W.plots:
+					var q := Vector2(p.x - x, p.z - z).length()
+					if q < 5.0:
+						d *= KsMath.sstep(3.3, 5.0, q)
+			for ch in 3:   # 255 * sqrt(linear colour)
+				var s := c[k * 4 + ch] / 255.0
+				var lin := s / 12.92 if s <= 0.04045 else pow((s + 0.055) / 1.055, 2.4)
+				A[k * 4 + ch] = int(255.0 * sqrt(lin))
+			A[k * 4 + 3] = int(255.0 * clampf(d, 0.0, 1.0))
+	var img_h := Image.create_from_data(n, n, false, Image.FORMAT_RF, g.h.to_byte_array())
+	var img_a := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, A)
+	var res := _mesh_and_offsets()
+	mat = ShaderMaterial.new()
+	mat.shader = SHADER
+	mat.set_shader_parameter("mh", ImageTexture.create_from_image(img_h))
+	mat.set_shader_parameter("ma", ImageTexture.create_from_image(img_a))
+	var fl := KsMath.lin(L.fl); var tc := KsMath.lin(L.tint)
+	mat.set_shader_parameter("u_mf", Vector4(fl.r, fl.g, fl.b, L.fr))
+	mat.set_shader_parameter("u_mt", Vector4(tc.r, tc.g, tc.b, L.tk))
+	mat.set_shader_parameter("u_mc", Vector4(0, 0, TILE, H))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = res[0]
+	var off: PackedColorArray = res[1]
+	mm.instance_count = off.size()
+	for i in off.size():
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, off[i])
+	mm.custom_aabb = AABB(Vector3(-1e4, -500, -1e4), Vector3(2e4, 1000, 2e4))
+	mmi = MultiMeshInstance3D.new()
+	mmi.name = "meadow"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.extra_cull_margin = 16384.0
+	parent.add_child(mmi)
+	tier("high")
+
+## how much grows on this quality tier (none on lite and low)
+func tier(key: String) -> void:
+	var n: int = N.get(key, 0)
+	on = n > 0
+	mmi.multimesh.visible_instance_count = maxi(1, n)
+	mmi.visible = on
+
+## each frame: the tile sits ahead of the camera (round what a bird's-eye camera looks at); none from high up.
+## part = where the grass parts (the captain): Vector3(x, z, 1 if he stands in it).
+func frame(W, cam: Camera3D, part := Vector3.ZERO) -> void:
+	if not on or cam == null:
+		return
+	var p := cam.global_position
+	var up: float = p.y - W.ground_y(p.x, p.z)
+	mmi.visible = up < 46.0
+	if not mmi.visible:
+		return
+	var f := -cam.global_basis.z
+	var l := Vector2(f.x, f.z).length()
+	if l == 0.0: l = 1.0
+	var ah := minf(TILE * 0.42, up * l / -f.y) if f.y < -0.15 else TILE * 0.36
+	mat.set_shader_parameter("u_mc", Vector4(p.x + f.x / l * ah, p.z + f.z / l * ah, TILE, H))
+	mat.set_shader_parameter("u_mp", Vector4(part.x, part.y, part.z, 0.0))

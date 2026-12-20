@@ -91,6 +91,7 @@ func _initialize() -> void:
 			var defs: Array = root.get_node("KsData").table("enemy_defs")
 			L[5].def = defs.filter(func(d): return d.has("lore"))[0] if defs.any(func(d): return d.has("lore")) else defs[20]
 			H.intro.start(L[5])
+			H.intro.cur.dur = 60.0   # hold it for the picture (software rendering is slow)
 			for i in 30: await process_frame
 			await shot("intro")
 	quit()
