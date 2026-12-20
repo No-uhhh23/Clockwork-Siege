@@ -644,7 +644,7 @@ func damage(e: Foe, amt: float, dtype: String, src: Variant = null, opts: Dictio
 	if tr.get("mantlet", false) and opts.has("dir") and dtype != "magic" and dtype != "true" and dtype != "fire":
 		var dir: Vector3 = opts.dir
 		if dir.x * sin(e.yaw) + dir.z * cos(e.yaw) < -0.35: m *= 0.25
-	if opts.has("crit"): m *= float(opts.crit)
+	if float(opts.get("crit", 0.0)) > 0.0: m *= float(opts.crit)   # V6.2 tested truthiness: a 0 crit means none
 	# shell-backs: tucked in, blows glance off; out, the blow lands and the head snaps back in
 	if d.get("shell", false) and dtype != "true":
 		if e.tuck_t > 0.0: m *= SHELL.k
