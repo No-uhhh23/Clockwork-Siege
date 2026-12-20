@@ -989,7 +989,7 @@ func pose(real_dt: float, dt: float) -> void:
 	_base.lerp_from(carry_pose(), stance_pose(), guard_k)
 	var rng := not arms.is_melee()
 	if rng:
-		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or nearest_foe(12.0) != null
+		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or arms.stabT > 0.02 or arms.sp_ready or nearest_foe(12.0) != null
 		ready_k = damp(ready_k, 1.0 if ready else 0.0, 12.0 if ready else 3.0, real_dt)
 		tpa.update(dt, real_dt)   # batch 32: the weapon is WORKED, not held still (draw, whirl, recoil, reload)
 		_base.lerp_from(tpa.cy, tpa.tp, ready_k)
