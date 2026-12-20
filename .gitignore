@@ -1,0 +1,9 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Ziva (AI plugin): installed per machine, never committed
+addons/ziva_agent/
+
+# Test output
+shots/
