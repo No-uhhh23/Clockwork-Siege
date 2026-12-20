@@ -27,10 +27,10 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-8 DONE (Dec 20)**, see "Captain + Arms" below. Next:
    scope overlay, brass ejection, hornets' nest (Hornets.trigger), cloth/skirt/cape swing, pilot (PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-2 DONE (Dec 20), see "UI, HUD, Meta, Save".
-   Still open: TowerMenu / Picker (1-2-3 on foot, with Towers), the castle-upgrades screen (UI.openCastle, with Castle), the
-   Weapons menu (with Arms), the field half of Loot (coins/gems/relics/gear on the ground, onKill drops), WeaponFind /
-   StoryCine / HeartBoss cinematics, BreachCine.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-3 DONE (Dec 20), see "UI, HUD, Meta, Save".
+   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), the field half of Loot
+   (coins/gems/relics/gear on the ground, onKill drops), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+   button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
@@ -136,12 +136,21 @@ V6.2's closure, so any other thread can add names to its NAMES list to export a 
   data-a names). Flags come from V6.2's Bus events: towerBuilt, possess(t), enhance, repaired, towerUpgraded, relicPicked,
   castleUp, gearFound, keepEnter, guardHired, villageIn; Lessons also count Bus `thrown`. Tips for systems not ported yet
   never fit, so they simply wait. Tower reads: `form`, `dur`, `durMax`, `branch`, `canUpgrade()`, `enhanceCost()` (snake ok).
+**Chunk 3, the tower UI** (`scripts/ui/tower_ui.gd`, `UI.tw`): V6.2 Choice.build / upgrade / vows / reset as big cards
+(`UI.tw.build(plot)`, `upgrade_choice(t)`, `vows(t)`, `reset_choice(t)`; queued while another is open; Esc / Not now snoozes a
+tower 20 s), the evolve watcher (a tower that can evolve raises its cards), Battle's tower actions that no port had
+(`UI.tw.raise_tower(plot, id)`, `reset_tower(t, id)`, `upgrade(t, id)`, `buy_repair(t)`: Battle's own are used if it grows
+raiseTower / resetTower / upgrade), the tower panel (`render_panel`, used by Hud's selection panel and by TowerMenu), and
+TowerMenu (U inside a tower: next form if ready, else the panel over a stopped game). The possession HUD is
+`scripts/hud/poss_hud.gd` (`Hud.poss`: crosshair, hit marker via Bus possessHit, overdrive bar + charges, durability,
+Evolve U / Upgrade G strip, spin-up, castle alert, streak, radar centred on the tower). Clicking plots / towers in the 3D
+view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` and `Hud.select(tower)`.
 - Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
   calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
 (the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
 Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
-**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro):
+**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro, `--only=towers` for build_cards / tower_panel / possess):
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
@@ -381,10 +390,9 @@ goes to the title. No placeholder scene is left.
   Not ported: V6.2's Interp (drawing foes between their last two steps); add it if motion looks steppy on 144 Hz screens.
 - **Towers (V6.2 Battle bits nobody owned)**: `raise_tower(pl, branch)` (spends a build right via Battle.use_right, Meta start
   xp/kills, Bus towerBuilt), `upgrade(t, id)` (Bus towerUpgraded), `repair(t)` (= buyRepair), `enhance(t)`, `cycle_target(t)`.
-  Cards: `offer_build(pl)` (the three branches on UI.choice) and `offer_upgrade(t)` (next forms, or UI.vows at Tier III).
-  Hud's tower panel buttons now call Game (Evolve U, Enhance G, Repair R, Target T).
+  Cards: `offer_build(pl)` and `offer_upgrade(t)` (UI.tw's cards; a UI.choice fallback without it).
 - **Input routing** (Game._unhandled_input, actions g_* added at run time): anywhere in battle Enter/N call the wave, J auto-skip,
-  U evolve (possessed / selected / faced tower). On foot: Tab/C back to the map view, 1-0 leap to that plot's tower if in reach,
+  U = UI.tw's TowerMenu. On foot: Tab/C back to the map view, 1-0 leap to that plot's tower if in reach,
   G enhance the faced tower, F on an empty plot = build cards (Captain calls `Game.foot_interact()` when no tower is in reach).
   Map view: Space pause, F speed, Tab/C back on foot (out of a tower too), Q leap into the selected tower, T/G/R on it, 1-0 select
   a plot (double tap = leap in), left click picks a plot/tower via Cam.ground_at (an empty plot opens the build cards).
@@ -405,8 +413,9 @@ goes to the title. No placeholder scene is left.
   - Towers: in sims, towers on 30 m plots don't shoot foes battering the wall at ~10 m (Combat.find returns them through
     CASTLE_COVER, then aim_track's pitch limits drop them). Real castle guns + the captain cover this in play; check V6.2 parity.
   - Castle: `Castle.update(dt)` is stepped by Game if it exists; Game reads `outer_r()`; Captain `onCastleUp` on Bus castleUp.
-  - UI: icon `c_spring.svg` missing (campaign); the plot panel / Picker / TowerMenu (Game.offer_build stands in with UI.choice);
-    UI.openCastle / openWeapons / openInventory for O / I keys (not routed yet).
+  - UI: icon `c_spring.svg` missing (campaign); UI.openCastle / openWeapons / openInventory for O / I keys (not routed yet).
+    Tower cards / panel / TowerMenu are UI.tw's (UI chunk 3): Game.offer_build / offer_upgrade hand over to UI.tw.build /
+    upgrade_choice, and U is left to TowerMenu. Game.raise_tower / upgrade stay for the attract battle and the Bot.
   - Captain: `onCastleUp`, `go_home`, `pop_out` / castle entry (E), keep (Keep.enter) are not routed until they exist.
   - captain_test's twin-axes check failed once in three runs (flaky, unrelated to Game).
   - UI/FoeIntro: while `Hud.intro.hold`, Game skips its sim step (V6.2); the captain still runs his own frame (V6.2 gave him dt 0).

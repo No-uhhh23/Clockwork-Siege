@@ -52,6 +52,7 @@ func _init() -> void:
 	check(UI.mode == "choice", "the upgrade cards open")
 	UI._choice_pick.call(0)
 	check(t.level == 2, "the tower evolved (level %d, %s)" % [t.level, t.form])
+	t.kp = 0.0   # else UI's evolve watcher raises the next cards at once (and time stops)
 	# ---- speed and the fixed step
 	G.speed = 3
 	check(Engine.time_scale == 3.0 and Engine.physics_ticks_per_second >= 60, "x3 speed (time_scale %.0f, %d ticks/s)" % [Engine.time_scale, Engine.physics_ticks_per_second])

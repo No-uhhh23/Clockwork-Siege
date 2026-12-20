@@ -375,6 +375,7 @@ func _real_opts(t: Variant) -> Array:
 ## the build cards for an empty plot (V6.2 Hud.renderPlotPanel / pickBuild): free, keys 1-2-3
 func offer_build(pl: Variant) -> void:
 	var B := Nb.node("Battle")
+	var tw: Variant = Nb.v("UI", "tw")   # the UI port's tower cards (scripts/ui/tower_ui.gd) when present
 	if B == null or pl == null: return
 	if not bool(KsU.g(pl, &"open", false)):
 		Nb.do("Hud", "toast", ["Locked plot · opens when you break the next warlord"]); return
@@ -382,6 +383,7 @@ func offer_build(pl: Variant) -> void:
 		var nk: int = B.next_unlock_kills()
 		Nb.do("Hud", "toast", ["Break %d more foes to earn a tower" % maxi(0, nk - int(B.stats.get("earn", 0))) if nk else "Hold this wave to earn the next tower"])
 		Nb.do("Sfx", "play", ["deny"]); return
+	if tw is Object and tw.has_method("build"): tw.build(pl); return
 	var cards := []
 	var ids := ["heisha", "onmyo", "yagura"]
 	for id in ids:
@@ -398,6 +400,8 @@ func offer_upgrade(t: Variant) -> void:
 	if t == null or not t.form: return
 	if not t.can_upgrade():
 		Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "toast", ["Not ready · this tower earns its next form by breaking foes"]); return
+	var tw: Variant = Nb.v("UI", "tw")
+	if tw is Object and tw.has_method("upgrade_choice"): tw.upgrade_choice(t); return
 	var opts := _real_opts(t)
 	if opts.is_empty(): return
 	if t.level == 3:
@@ -454,7 +458,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return _ok()
 	if ev.is_action_pressed("g_auto"):
 		B.set_auto(not bool(Save.settings().get("autoWave", false))); Nb.do("Sfx", "play", ["ui"]); return _ok()
-	if ev.is_action_pressed("g_upgrade"):
+	if ev.is_action_pressed("g_upgrade") and Nb.v("UI", "tw") == null:   # else the UI port's TowerMenu answers U
 		var t: Variant = u_tower()
 		if t != null: offer_upgrade(t)
 		return _ok()

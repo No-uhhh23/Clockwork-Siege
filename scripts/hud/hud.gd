@@ -39,6 +39,7 @@ var vitals: Control
 var foot: Control
 var intro: Control
 var guide: Control
+var poss: Control
 var _cine := false
 var _field_auto := false
 var tbar: HBoxContainer
@@ -171,6 +172,8 @@ func build() -> void:
 	root.add_child(foot)
 	intro = preload("res://scripts/hud/foe_intro.gd").new()
 	root.add_child(intro)
+	poss = preload("res://scripts/hud/poss_hud.gd").new(); poss.visible = false
+	root.add_child(poss)
 	guide = preload("res://scripts/hud/guide.gd").new()
 	root.add_child(guide)
 	panel = Kit.panel(330); panel.visible = false
@@ -392,6 +395,7 @@ func update(dt: float) -> void:
 	_update_boss()
 	vitals.update(dt)
 	foot.update(dt)
+	poss.update(dt)
 	intro.update(dt)
 	guide.update(dt)
 	# V6.2 #hud.cine: during a close-up everything but the intro and the banners fades out
@@ -535,7 +539,8 @@ func _update_bar() -> void:
 
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
-	var key := str(sel) + str(Nb.v("Loot", "gold", 0))
+	var key := str(sel) + str(floori(float(Nb.v("Loot", "gold", 0)) / 5.0))
+	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode]
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
 	if _c.get("panel") == key: return
@@ -545,19 +550,10 @@ func _update_panel() -> void:
 	panel.add_child(v)
 	panel.visible = true
 	if sel is Object and sel.get("form"):
-		var T: Dictionary = KsData.entry("towers", sel.form)
-		var br: Dictionary = UI.BRANCH[T.br]
-		v.add_child(Kit.hbox(10, [Kit.icon(sel.form if ResourceLoader.exists("res://assets/ui/icons/%s.svg" % sel.form) else "yagura", br.color, 40),
-			Kit.vbox(0, [Kit.hbox(6, [Kit.label(T.name, 20), Kit.label(T.get("jp", ""), 15, br.color, Kit.jp)]), Kit.label("%s · Tier %s" % [br.name, ["", "I", "II", "III"][int(T.tier)]], 12, Color(br.color))])]))
-		v.add_child(Kit.rich(UI._card_desc(T.get("desc", "")), 13, Kit.DIM))
-		if sel.get("hp") != null:
-			v.add_child(Kit.pbar(float(sel.hp) / maxf(1, float(Nb.gv(sel, "hpMax", 1.0))), Color("#6fd08a"), 6))
-		var row := Kit.hbox(6)
-		for a in [["Evolve", "m_up", "offer_upgrade", "U"], ["Enhance", "m_up", "enhance", "G"], ["Repair", "m_restart", "repair", "R"], ["Target", "m_eye", "cycleTarget", "T"]]:
-			var b := Kit.btn("%s [%s]" % [a[0], a[3]], a[1], func(): Nb.do("Game", a[2], [sel]), "", 13)
-			b.set_meta("a", {"offer_upgrade": "up", "enhance": "enh", "repair": "rep", "cycleTarget": "tgt"}[a[2]])   # V6.2 data-a, for the guide's ring
-			row.add_child(b)
-		v.add_child(row)
+		if sel is Tower: UI.tw.render_panel(sel, v, func(): _c.erase("panel"))
+		else:   # a stand-in (tests): name and description only
+			var T: Dictionary = KsData.entry("towers", sel.form)
+			v.add_child(Kit.label(T.name, 20)); v.add_child(Kit.rich(UI._card_desc(T.get("desc", "")), 13, Kit.DIM))
 	elif sel is String and sel == "castle":
 		var st := UI.castle_stage()
 		v.add_child(Kit.chip("m_castle", UI.CASTLE_LV[UI.stage_tier(st)].name, "Castle stage %d of %d" % [st, UI.STAGE_MAX], Kit.GOLD2, Kit.pbar(float(st) / UI.STAGE_MAX)))

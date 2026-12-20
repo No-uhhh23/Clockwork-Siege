@@ -9,6 +9,7 @@ var root: Control
 var mode := "none"
 var pause_open := false
 var preview: Node
+var tw: Node   # the tower cards, panel and TowerMenu (tower_ui.gd)
 var choice_open := false
 var _choice_pick: Callable
 var _choice_n := 0
@@ -33,6 +34,8 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = Kit.make_theme()
 	add_child(root)
+	tw = preload("res://scripts/ui/tower_ui.gd").new()
+	add_child(tw)
 	preview = preload("res://scripts/ui/preview.gd").new()
 	add_child(preview)
 	apply_scale()
@@ -153,8 +156,8 @@ func toast_msg(t: String) -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("ui_cancel"):
-		if choice_open: return
-		if pause_open: close_pause()
+		if choice_open: close_choice(); Bus.emit("choiceCancel")   # V6.2: Esc = decide later
+		elif pause_open: close_pause()
 		elif Nb.v("Battle", "active", false) and mode == "none": open_pause()
 		else: return
 		get_viewport().set_input_as_handled()

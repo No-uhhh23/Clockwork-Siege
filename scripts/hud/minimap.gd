@@ -8,6 +8,7 @@ var MH: Dictionary = KsData.table("map_horde")
 var span := 91.0
 var radar := false          # V6.2 Radar (on foot): centred on the captain, turned with his view, 42 m across, top-right
 var centre := Vector2.ZERO
+var follow := "Captain"     # the radar's centre: "Captain" (on foot) or "Possess" (inside a tower)
 var _rt := 0.0
 var _ev := PackedFloat32Array()
 var _raw := PackedFloat32Array()
@@ -18,6 +19,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func yaw() -> float:
+	if radar and follow == "Possess": return float(Nb.v("Possess", "yaw", 0.0)) + PI
 	if radar: return float(Nb.v("Captain", "cam_yaw", Nb.v("Captain", "camYaw", 0.0))) + PI
 	var y: Variant = Nb.v("Cam", "yaw")
 	if y != null: return float(y)
@@ -59,7 +61,9 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if radar:
 		span = 42.0
-		centre = Vector2(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
+		var a: Variant = Nb.v("Possess", "active") if follow == "Possess" else null
+		if a != null: centre = Vector2(float(a.x), float(a.z))
+		else: centre = Vector2(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
 	var W := size.x
 	var c := Vector2(W / 2, W / 2)
 	var R0 := W / 2 - 6
