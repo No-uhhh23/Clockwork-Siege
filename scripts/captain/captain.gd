@@ -107,6 +107,7 @@ var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
+var tpa: CapTPA   # the ranged weapon worked in third person (cap_tpa.gd)
 var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
 var _mdx := 0.0
 var _mdy := 0.0
@@ -116,6 +117,7 @@ func _ready() -> void:
 	CapMoves.load_all()
 	art = CapArt.new(self)
 	throws = CapThrow.new(self)
+	tpa = CapTPA.new(self)
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
 	_actions()
 
@@ -989,10 +991,11 @@ func pose(real_dt: float, dt: float) -> void:
 	if rng:
 		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or nearest_foe(12.0) != null
 		ready_k = damp(ready_k, 1.0 if ready else 0.0, 12.0 if ready else 3.0, real_dt)
-		var aimP := arms.aim_pose()
-		_base.lerp_from(arms._poses.carry, aimP, ready_k)
+		tpa.update(dt, real_dt)   # batch 32: the weapon is WORKED, not held still (draw, whirl, recoil, reload)
+		_base.lerp_from(tpa.cy, tpa.tp, ready_k)
 	else:
 		ready_k = 0.0
+		tpa.hide()
 	if block_k > 0.01 and not R.w.get("pole", false) and not rng:
 		_base.lerp_from(_base, CapMoves.CP.axBlock if R.weaponL else CapMoves.CP.block, block_k)
 	var A = act
@@ -1036,7 +1039,7 @@ func pose(real_dt: float, dt: float) -> void:
 		P.hipY -= (_sab(c) - 0.1) * (0.05 + 0.025 * spr) * mk; P.hipYaw += s * 0.07 * mk
 		P.spYaw -= s * 0.06 * mk; P.spRoll += c * 0.01 * mk; P.spPitch += (0.1 + 0.16 * spr) * mk; P.headPitch -= (0.05 + 0.1 * spr) * mk
 		P.spRoll += clampf(-_yaw_rate * 0.035, -0.16, 0.16) * minf(1.0, mk)
-		var fkk := 1.0 - ready_k if rng else 1.0
+		var fkk := 1.0 - ready_k if rng and tpa.left_held else 1.0
 		P.free += Vector3(0, _sab(s) * 0.07 * mk * fkk, -s * (0.26 + 0.1 * spr) * mk * fkk)
 		if not rng:
 			var tw: bool = R.w.get("twinKat", false)
@@ -1077,7 +1080,8 @@ func pose(real_dt: float, dt: float) -> void:
 	throws.throw_pose(P)   # the ninja throw: the free hand throws, the chest winds into it
 	smooth_body(P, dt)
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
-	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir))
+	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir), tpa.extras() if rng else {})
+	if rng: tpa.post()
 
 static func _pos(v: float) -> float: return 0.5 * (v + sqrt(v * v + 0.03))
 static func _sab(v: float) -> float: return sqrt(v * v + 0.012)

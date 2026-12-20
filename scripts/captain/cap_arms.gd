@@ -105,6 +105,9 @@ func vm_family() -> String:
 ## per frame from Captain.update_control (ranged lines only do anything here)
 func update(C, dt: float, real_dt: float) -> void:
 	fireT = maxf(0.0, fireT - dt)
+	while not _pend.is_empty() and C.sim_t >= _pend[0][0]:
+		_pend.pop_front()
+		_go(C)
 	kick = maxf(0.0, kick - real_dt * 7.0)
 	if C.inp.cycle_hit:
 		cycle(C)
@@ -152,16 +155,31 @@ func aim_point(C, rng: float) -> Dictionary:
 func muzzle(C) -> Vector3:
 	if aimK > 0.5 and vm and vm.is_inside_tree() and vm.visible:
 		return vm.muzzle_world()
+	var tp = C.tpa
+	if tp and tp.root and is_instance_valid(tp.root) and tp.root.visible and C.sim_t - tp.mz_t < 0.3:   # where the weapon you see is (TPA.mzW)
+		var lag := clampf(C.sim_t - tp.mz_t, 0.0, 0.1)
+		return tp.mz_w + Vector3(C.mvx, 0, C.mvz) * lag
 	var f := Vector3(sin(C.yaw), 0, cos(C.yaw))
 	var r := Vector3(cos(C.yaw), 0, -sin(C.yaw))
 	return Vector3(C.x, C.y + 1.55, C.z) + f * 1.1 - r * 0.25
 
 func shoot(C) -> void:
-	var ST := stage()
 	var RS := ranged_stats()
 	fireT += 1.0 / maxf(0.05, RS.rate)
 	shot_t = C.sim_t
 	shots += 1
+	# batch 32: out of first person the shot leaves when he lets it go (a quick draw, the sling's last turn, the top of the whip)
+	var d: float = C.tpa.shot_delay() if aimK <= 0.5 and C.tpa else 0.0
+	if d > 0.0:
+		_pend.append([C.sim_t + d, C])
+		return
+	_go(C)
+
+var _pend := []
+
+func _go(C) -> void:
+	var ST := stage()
+	var RS := ranged_stats()
 	var m := muzzle(C)
 	var aim := aim_point(C, RS.range)
 	var t: Vector3 = aim.p

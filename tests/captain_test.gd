@@ -226,6 +226,39 @@ func _init() -> void:
 	for i in 60: _tick()
 	_check(stars == 3 and S.combat.shots.size() - s0 == 4 and g0 == 1 and posed and C.throws.pouch == C.throws.pouch_max() - 3, "throws: %d stars, kunai, fuma guard %d, held in hand %s, pouch %d" % [stars, g0, posed, C.throws.pouch])
 
+	# 11. third-person ranged (TPA): the bow is drawn and the arrow leaves on release, the sling whirls, the musket is rammed
+	_revive()
+	C.x = 0; C.z = 0; C.act = null; C.inp.aim = false
+	C.arms.set_main(C, "bow", 0)
+	for i in 40: _tick()
+	var s1: int = S.combat.shots.size()
+	var tp_ok: bool = C.tpa.key == "bow" and C.tpa.root != null and C.ready_k > 0.5 and not C.rig.weapon.visible
+	var drawn := 0.0
+	var arrow_seen := false
+	C.inp.atk = true
+	for i in 120:
+		_tick()
+		drawn = maxf(drawn, C.tpa.draw_k)
+		if C.tpa.M.arrow.visible: arrow_seen = true
+	C.inp.atk = false
+	var bow_shots: int = S.combat.shots.size() - s1
+	C.arms.set_main(C, "sling", 0)
+	for i in 60: _tick()
+	var th0: float = C.tpa.theta
+	for i in 30: _tick()
+	var whirl: float = absf(C.tpa.theta - th0)
+	C.arms.set_main(C, "spear", 1)
+	for i in 120: _tick()
+	C.inp.atk = true; _tick(); C.inp.atk = false
+	var rammed := false
+	for i in 200:
+		_tick()
+		if C.tpa.M.has("rod") and C.tpa.M.rod.visible: rammed = true
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	_check(tp_ok and drawn > 0.9 and arrow_seen and bow_shots >= 2 and whirl > 3.0 and rammed and C.rig.weapon.visible,
+		"third-person ranged: bow drawn %.2f, arrow %s, %d shots, sling turned %.1f rad, musket rammed %s" % [drawn, arrow_seen, bow_shots, whirl, rammed])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 
