@@ -30,9 +30,21 @@ func _init() -> void:
 	await frames(30)
 	check(G.camera.position.distance_to(cam_a) > 0.01, "the title camera orbits")
 	# ---- campaign -> battle
+	S.data.story = {"intro": 0}
 	UI.start_battle(0, null)
 	await frames(3)
 	check(G.state == "battle" and B.active and not B.attract, "realm 1 starts (Battle %s)" % B.state)
+	# ---- the opening story, once
+	check(G.story.on, "the opening story plays on the first battle")
+	var hold0: float = G.sim_t
+	await create_timer(6.5).timeout
+	check(G.story.shot == 1 and not G.story.ruin.is_empty(), "the lord's castle burns on the horizon (shot %d)" % G.story.shot)
+	check(G.sim_t == hold0, "time is held during the story")
+	await create_timer(9.0).timeout
+	check(G.story.decor.size() > 0, "the beasts stand on the ridge (%d)" % G.story.decor.size())
+	G.story.finish()
+	await frames(2)
+	check(not G.story.on and S.data.story.intro == 1 and root.get_node("Enemies").count == 0, "the story ends, is remembered, and its beasts are gone")
 	check(C.rig != null and C.ctl, "the captain is on foot and in control")
 	check(Vector2(C.x, C.z).length() > 5, "he stands outside the gate (r %.1f)" % Vector2(C.x, C.z).length())
 	check(root.get_node("Hud").built, "the HUD is built")
