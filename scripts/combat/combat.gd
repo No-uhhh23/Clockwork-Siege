@@ -564,7 +564,7 @@ func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
 		if st.get("knock"): knock(e, float(st.knock) * f)
 	var kind := "fire" if dtype == "fire" else "void" if KsU.g(p, &"kind", "") == "void" else "magic" if dtype == "magic" else "blast"
 	KsU.fx(&"explosion", [x, y, z, r, kind]); KsU.call_sys("Ground", &"blast", [x, y, z, r, kind, src])
-	KsU.sfx("boomBig" if r > 3 else "boom", {"x": x, "z": z, "size": r})
+	KsU.sfx("boomBig" if r > 3 else "boom", {"x": x, "z": z, "r": r})
 	Bus.emit("blast", Vector3(x, y, z), r, kind)
 
 func detonate(p: Proj, x: float, y: float, z: float) -> void:

@@ -66,7 +66,7 @@ func enter(t: Tower, opts := {}) -> void:
 		var f := -cam.global_transform.basis.z
 		yaw = atan2(f.x, f.z); pitch = clampf(asin(clampf(f.y, -1, 1)), -0.5, 0.25)
 	else: yaw = t.yaw; pitch = -0.12
-	if t.branch() == "A" and not rem:
+	if t.branch == "A" and not rem:
 		Bus.emit("possessCommand", t)   # the Captain thread takes the automaton (V6.2: Captain.cmd / setPilot)
 	if not Engine.is_editor_hint() and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	KsU.sfx("possessIn", {"possessed": true})
@@ -355,7 +355,7 @@ func update_links(_dt: float) -> void:
 	var tw := KsU.node("Towers")
 	if tw == null or od_t > 0: return
 	var arr: Array = []
-	for o in tw.list: if o != active and o.form and not o.broken and o.branch() != "A": arr.append([KsU.hyp(o.x - active.x, o.z - active.z), o])
+	for o in tw.list: if o != active and o.form and not o.broken and o.branch != "A": arr.append([KsU.hyp(o.x - active.x, o.z - active.z), o])
 	arr.sort_custom(func(a, b): return a[0] < b[0])
 	links = []
 	for i in mini(link_count(), arr.size()): if arr[i][0] < 40: links.append(arr[i][1])
@@ -416,7 +416,7 @@ func update_overdrive(dt: float) -> void:
 					var e: Variant = near[randi() % near.size()]; var y: float = e.y + KsU.center(e)
 					KsU.fx(&"bolt", [e.x + (randf() - 0.5) * 6, y + 30, e.z + (randf() - 0.5) * 6, e.x, y, e.z, 0.3, [2.4, 3.2, 5.5]])
 					Combat.damage(e, dm * 2.2, "magic", t); Combat.stun(e, 0.3)
-					if randf() < 0.3: KsU.sfx("thunder", {"x": e.x, "z": e.z, "size": 1})
+					if randf() < 0.3: KsU.sfx("thunder", {"x": e.x, "z": e.z, "r": 1})
 		"parade":
 			# batch 10: a night parade of dark spirits sweeps out over the field, rotting what it passes
 			var R := t.range_() * 2.2 * minf(1, d.t / 6)

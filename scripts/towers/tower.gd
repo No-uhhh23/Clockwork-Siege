@@ -56,7 +56,8 @@ func _init(p: Variant) -> void:
 static func towers_t() -> Dictionary: return KsU.data().table("towers")
 static func vows_t() -> Dictionary: return KsU.data().table("vows")
 func def() -> Dictionary: return towers_t().get(form, {}) if form else {}
-func branch() -> Variant: return def().get("br") if form else null
+var branch: Variant:
+	get: return def().get("br") if form else null
 func range_() -> float: return base_range * (1 + aura_range) * (1.15 if possessed and not remote else 1.0)
 func poss() -> bool: return possessed and not remote
 
@@ -140,7 +141,7 @@ func rebuild() -> void:
 	layer.add_child(model.root)
 	model.group.position = Vector3(x, y - 0.32, z)
 	face_yaw = atan2(x, z)
-	if branch() == "A": model.group.rotation.y = face_yaw
+	if branch == "A": model.group.rotation.y = face_yaw
 	yaw = face_yaw
 	compute_stats()
 	orbit = []; beam_targets = []; salvo_q = []
@@ -320,7 +321,7 @@ func update(dt: float) -> void:
 	if broken:
 		if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt])
 		pitch = KsU.damp(pitch, 0.5, 3, dt)
-		if branch() != "A": update_matrices()
+		if branch != "A": update_matrices()
 		animate(dt); return
 	if thirst > 0 and fx.get("thirst"): thirst = maxf(0, thirst - float(fx.thirst.decay) * dt)
 	if time_slow_t > 0: time_slow_t -= dt
@@ -477,7 +478,7 @@ func acquire() -> Variant:
 func update_matrices() -> void:
 	if model.is_empty(): return
 	var o: Dictionary = model.out
-	if branch() != "A": (model.headG as Node3D).rotation.y = yaw - (model.group as Node3D).rotation.y
+	if branch != "A": (model.headG as Node3D).rotation.y = yaw - (model.group as Node3D).rotation.y
 	if not o.get("float") and not o.get("noAim"): (model.gunG as Node3D).rotation.x = clampf(pitch, float(o.get("pitchMin", -0.6)), float(o.get("pitchMax", _mount().dn)))
 	elif o.get("float"): (model.gunG as Node3D).rotation.x = pitch * 0.5
 	_set_muzzle()
@@ -679,7 +680,7 @@ func sky_strike(sx: float, sz: float, dmg: float, tg: Variant, manual: bool, sma
 		for e in KsU.combat().near(sx, sz, r): if e != t: KsU.combat().damage(e, dmg * float(st.get("splashFrac", 0.3)), "magic", self)
 		if possessed: KsU.shake(0.15 if small else 0.45)
 		else: KsU.shake(0.1 if small else 0.3, sx, sz)
-		KsU.sfx("thunder", {"x": sx, "z": sz, "size": 1 if small else 2}))
+		KsU.sfx("thunder", {"x": sx, "z": sz, "r": 1 if small else 2}))
 
 # ---------- beam (Phoenix Ray line) ----------
 func update_beam(dt: float, manual: bool) -> void:

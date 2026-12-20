@@ -64,7 +64,7 @@ func kill_credit(t: Tower, e: Variant) -> void:
 ## batch 37: only the few towers nearest the listener are heard (inside a tower: only that one)
 func hears(t: Tower) -> bool:
 	var P := KsU.node("Possess")
-	if P and P.active != null and P.active.branch() != "A" and not P.remote: return t == P.active
+	if P and P.active != null and P.active.branch != "A" and not P.remote: return t == P.active
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _hear_at > 0.25:
 		_hear_at = now
@@ -208,7 +208,7 @@ func tower_up_update(dt: float) -> void:
 		a.k += dt; _up_pose(a, a.k)
 		if not a.pulse and not a.landed and a.k >= a.s0 + a.rise * 0.6:
 			a.landed = true
-			KsU.shake(0.18, a.t.x, a.t.z); KsU.sfx("cannonBig", {"x": a.t.x, "z": a.t.z, "size": 2}); Bus.emit("towerLanded", a.t)
+			KsU.shake(0.18, a.t.x, a.t.z); KsU.sfx("cannonBig", {"x": a.t.x, "z": a.t.z, "r": 2}); Bus.emit("towerLanded", a.t)
 			for f in a.fx: f.call()
 			a.fx.clear()
 		if a.k >= (TOWER_UP.pulse if a.pulse else a.s0 + a.rise): _up_finish(a); a.done = true

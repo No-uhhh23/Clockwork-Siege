@@ -3,7 +3,7 @@ extends SceneTree
 ## models, beams / lightning / tracers from the stand-in line drawer, the upgrade animation on the last tower.
 ## Run: xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/towers_shot.gd [-- --out=shots]
 
-const FORMS := [["rensha", null], ["kunikuzushi", null], ["raijin", null], ["hoo", null], ["kagami", null], ["odeppo", "raihou"], ["bohiya", null], ["kitsunebi", null], ["fujin", null], ["oishiyumi", null]]
+const FORMS := [["rensha", null], ["raijin", null], ["hoo", null], ["kunikuzushi", null], ["kagami", null], ["bohiya", null]]
 
 func _init() -> void:
 	var out := "shots"
@@ -23,19 +23,19 @@ func _init() -> void:
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); g.mesh = pm
 	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.33, 0.45, 0.25); g.material_override = gm; w.add_child(g)
 	var foe_ps: PackedScene = load("res://assets/models/enemies/" + Array(DirAccess.get_files_at("res://assets/models/enemies")).filter(func(f): return f.ends_with(".glb"))[0])
-	var cols := 5; var sp := 30.0
+	var cols := 3; var sp := 26.0
 	for i in FORMS.size():
 		var x := (i % cols - (cols - 1) / 2.0) * sp; var z := floorf(i / float(cols)) * sp * 1.1
 		var t: Tower = TW.build({"x": x, "y": 0.0, "z": z}, P.form_path(FORMS[i][0]), FORMS[i][1])
 		t.yaw = PI; t.update_matrices()
 		for k in 6:   # a file of dummies crossing in front (toward the camera)
-			var e = stub.spawn(Vector3(x - 14 + k * 3.2, 0, z + 11 + (k % 2) * 2.5), {}, Vector3(1.6, 0, 0))
-			var n := foe_ps.instantiate() as Node3D; w.add_child(n); e.node = n
+			var e = stub.spawn(Vector3(x - 9 + k * 3.2, 0, z + 9 + (k % 2) * 2.5), {}, Vector3(1.6, 0, 0))
+			var n := foe_ps.instantiate() as Node3D; n.scale = Vector3.ONE * 1.6; w.add_child(n); e.node = n
 	var cam := Camera3D.new(); w.add_child(cam); cam.fov = 42; cam.current = true
-	cam.look_at_from_position(Vector3(0, 52, 112), Vector3(0, 2, 22))
+	cam.look_at_from_position(Vector3(0, 30, 62), Vector3(0, 3, 16))
 	root.size = Vector2i(1920, 1080)
 	var dt := 1.0 / 60.0
-	for i in 150:
+	for i in 100:
 		stub.step(dt); C.update(dt); TW.update(dt)
 		await process_frame
 	DirAccess.make_dir_recursive_absolute(out)
