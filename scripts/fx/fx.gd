@@ -1,0 +1,712 @@
+extends Node
+## FX: V6.2 section 11 (game.js 12985-13790) ported with V6.2's names in snake_case and every number kept.
+## GPU billboards (FxPool), camera-facing ribbons (FxRibbons) and debris (FxDebris) are written once when born and flown by their
+## shaders (shaders/fx/), so a live particle costs the CPU nothing. Flashes of light are a small pool of OmniLight3D (Perf.q("lights")
+## of them, none on Lite / Low). Floating text is a pool of Label3D. Weather (petals, leaves, snow, embers, drips, dust) by region.
+## Sprites, debris shapes and tables come from V6.2 itself (tools/extract/export_fx.js -> assets/fx/, data/fx_consts.json).
+## Every system reaches it through KsU.fx(&"name", [args]) / FoeMath.sys("FX"), so a missing FX never breaks a test.
+## Pools keep V6.2's names: add (motes), star, burst, spk (sparks), alpha (smoke puffs), petal, flat, flat_soft, flame, imm, ink,
+## ink_flat, rib (ribbons), chunks, gears, keys, plates; call them like V6.2 (FX.spk.add(...), FX.rib.add(...)).
+
+var now := 0.0                 # FX clock (game time: pauses and speeds with the game)
+var manual := false            # tests call update(dt) themselves
+var k := 1.0                   # particle share (Perf.q("fx"))
+var pri := 0                   # batch 44: effects made while pri is set always show
+var budget := 0.0
+var flame_b := 0.0
+var root: Node3D
+
+var add: FxPool; var star: FxPool; var burst: FxPool; var spk: FxPool; var alpha: FxPool; var petal: FxPool
+var flat: FxPool; var flat_soft: FxPool; var flame: FxPool; var imm: FxPool; var ink: FxPool; var ink_flat: FxPool
+var rib: FxRibbons
+var chunks: FxDebris; var gears: FxDebris; var keys: FxDebris; var plates: FxDebris
+
+var streaks: Array = []
+var later: Array = []
+var b_rings: Array = []
+var lights: Array = []
+var texts: Array = []
+var _imm_n := 0
+var _amb_t := 0.0
+var _smk: Array = []
+var _dc := {"t": 0.0, "n": 0.0}
+var _cols := {}
+var _light_nodes: Array[OmniLight3D] = []
+var _text_nodes: Array[Label3D] = []
+var C := {}                    # data/fx_consts.json (GTINT, GHOT, GCELL, GMARK, FRAC, DEATH_CROWD, STORM)
+
+const TEXD := "res://assets/fx/"
+const BLOW_FX := {"def": "slam", "hitsuji": "slam", "ushi": "slam", "gyuki": "slam", "inu": "bite", "komainu": "bite", "tora": "bite",
+	"ne": "bite", "usagi": "stomp", "uma": "stomp", "kirin": "stomp", "saru": "claw", "kame": "slam", "tatsu": "steam", "hebi": "steam", "inoshishi": "slam"}
+const TEXT_COL := {"": Color(1, 1, 1), "crit": Color("#ffd27a"), "gold": Color("#ffd27a"), "warn": Color("#ff8a6a")}
+
+func _ready() -> void:
+	var f := FileAccess.open("res://data/fx_consts.json", FileAccess.READ)
+	if f: C = JSON.parse_string(f.get_as_text())
+	init()
+	var bus := get_node_or_null("/root/Bus")
+	if bus and bus.has_method("on"):
+		bus.on("fx", _on_bus_fx)
+		bus.on("perfTier", func(_a = null, _b = null, _c = null): _read_tier())
+
+func _tex(n: String) -> Texture2D:
+	return load(TEXD + n + ".png")
+
+func init() -> void:
+	if root: return
+	root = Node3D.new(); root.name = "FX"; add_child(root)
+	add = FxPool.new(self, root, 9000, _tex("mote"), true)   # batch 47: crisp motes, stars and bursts instead of soft round glows
+	star = FxPool.new(self, root, 900, _tex("glint"), true)
+	burst = FxPool.new(self, root, 700, _tex("burst"), true)
+	spk = FxPool.new(self, root, 5000, _tex("spark"), true)
+	alpha = FxPool.new(self, root, 4000, _tex("puff"), false, FxPool.SMOKE)
+	petal = FxPool.new(self, root, 1400, _tex("petal"), false)
+	flat = FxPool.new(self, root, 600, _tex("ring"), true, FxPool.FLAT)
+	flat_soft = FxPool.new(self, root, 600, _tex("soft"), true, FxPool.FLAT)
+	rib = FxRibbons.new(self, root, 9000)
+	flame = FxPool.new(self, root, 3500, _tex("flame"), true, FxPool.ATLAS)
+	imm = FxPool.new(self, root, 4000, _tex("glint"), true)
+	ink = FxPool.new(self, root, 1600, _tex("ink"), false)
+	ink_flat = FxPool.new(self, root, 300, _tex("ink"), false, FxPool.FLAT)
+	for o in [add, spk, alpha, petal, flame, ink]: o.thin = true   # batch 33: decorative pools
+	var geo := _geo()
+	chunks = FxDebris.new(self, root, 2400, geo.get("chunks"))
+	gears = FxDebris.new(self, root, 1200, geo.get("gears"))
+	keys = FxDebris.new(self, root, 400, geo.get("keys"))
+	plates = FxDebris.new(self, root, 600, geo.get("plates"))
+	for i in 8:
+		var l := OmniLight3D.new(); l.visible = false; l.shadow_enabled = false; l.omni_attenuation = 2.0; l.light_specular = 0.6
+		root.add_child(l); _light_nodes.append(l)
+	_read_tier()
+
+## the debris shapes as V6.2 builds them (assets/fx/geo.json from export_fx.js)
+func _geo() -> Dictionary:
+	var out := {}
+	var f := FileAccess.open(TEXD + "geo.json", FileAccess.READ)
+	if not f: return out
+	var G: Dictionary = JSON.parse_string(f.get_as_text())
+	for key in ["chunks", "gears", "keys", "plates"]:
+		var g: Dictionary = G[key]
+		var P: Array = g.position.a; var N: Array = g.normal.a
+		var pv := PackedVector3Array(); var nv := PackedVector3Array()
+		for i in P.size() / 3:
+			pv.append(Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); nv.append(Vector3(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]))
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = pv; a[Mesh.ARRAY_NORMAL] = nv
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))
+		out[key] = m
+	return out
+
+func _read_tier() -> void:
+	var p := get_node_or_null("/root/Perf")
+	if p and p.has_method("q"):
+		var v = p.q("fx"); if v != null: k = float(v)
+
+func _lights_cap() -> int:
+	var p := get_node_or_null("/root/Perf")
+	if p and p.has_method("q"):
+		var v = p.q("lights"); return int(v) if v != null else 6
+	return 6
+
+# ------------------------------------------------------------------------------------------------------------- neighbours
+func _sys(n: String) -> Node: return get_node_or_null("/root/" + n)
+func ground_y(x: float, z: float) -> float: return KsU.ground_y(x, z)
+func world_built() -> bool:
+	var w := _sys("World"); return w != null and bool(w.get("built_ok"))
+func _shake_at(a: float, x: float, z: float) -> void:
+	var c := _sys("Cam")
+	if c and c.get("camera") != null: KsU.shake(a, x, z)
+func _cam_pos() -> Vector3:
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return c.global_position if c else Vector3(0, 30, 40)
+static func _c3(c: Variant) -> Array:
+	if c is Array: return c
+	if c is String:
+		var v := KsU.lin(c); return [v.x, v.y, v.z]
+	if c is Color: return [c.r, c.g, c.b]
+	if c is Vector3: return [c.x, c.y, c.z]
+	return [1.0, 1.0, 1.0]
+static func _mul(c: Array, m: float) -> Array: return [c[0] * m, c[1] * m, c[2] * m]
+static func _gv(o: Variant, k_: String, d: Variant = null) -> Variant:
+	if o is Dictionary: return o.get(k_, d)
+	if o is Object:
+		var v = o.get(k_); return d if v == null else v
+	return d
+
+# ------------------------------------------------------------------------------------------------------------- the frame
+func _process(delta: float) -> void:
+	if not manual: update(delta)
+
+func clear() -> void:
+	streaks.clear(); later.clear(); b_rings.clear(); lights.clear(); _smk.clear()
+	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst, imm]: o.clear()
+	rib.clear()
+	for o in [chunks, gears, keys, plates]: o.clear()
+	for n in ["Ground", "BlackSun", "Frac"]:
+		var s := _sys(n); if s and s.has_method("clear") and n != "Frac": s.clear()
+	for t in texts: t.node.visible = false
+	texts.clear()
+
+func update(dt: float) -> void:
+	now += dt
+	budget = minf(900.0, budget + dt * 900.0 * k)   # batch 33
+	if later.size():
+		for l in later: l.t -= dt
+		var i := later.size() - 1
+		while i >= 0:
+			if i < later.size() and later[i].t <= 0:
+				var l = later[i]; later.remove_at(i); l.fn.call()
+			i -= 1
+	if streaks.size(): update_streaks(dt)
+	flame_b = minf(260.0, flame_b + dt * 700.0 * k)   # batch 24: flames per second for burning foes (shared)
+	if b_rings.size(): update_beam_rings(dt)
+	_lights_step(dt)
+	update_texts(dt)
+	update_ambient(dt)
+	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst]: o.flush(now)
+	rib.flush(now)
+	for o in [chunks, gears, keys, plates]: o.flush(now)
+	imm_end()
+	imm_start()
+	lights_out()
+
+## run fn with its effects at priority (they always show)
+func with_pri(fn: Callable) -> Variant:
+	var p := pri; pri = 1
+	var r = fn.call()
+	pri = p
+	return r
+
+func spend(n: float) -> bool:
+	if pri: return true
+	if budget < n: return false
+	budget -= n; return true
+
+func after(t: float, fn: Callable) -> void: later.append({"t": t, "fn": fn})
+
+# immediate-mode glow sprites (rebuilt every frame)
+func imm_start() -> void: _imm_n = 0
+func imm_add(x: float, y: float, z: float, size: float, col: Array, a := 1.0) -> void:
+	if _imm_n >= imm.cap: return
+	imm.imm_put(_imm_n, x, y, z, size * 0.62, col, a, now * 0.9 + _imm_n * 1.7)
+	_imm_n += 1
+func imm_end() -> void:
+	imm.mat.set_shader_parameter("now", now)
+	imm.mm.visible_instance_count = _imm_n; imm.mmi.visible = _imm_n > 0
+	if _imm_n: RenderingServer.multimesh_set_buffer(imm.mm.get_rid(), imm.buf)
+
+# ------------------------------------------------------------------------------------------------------------- building blocks
+func sparks(x: float, y: float, z: float, n: int, speed: float, col: Array, life := 0.45, size := 0.12, up := 0.4) -> void:
+	for i in n:
+		var a := randf() * TAU; var e := (randf() - 0.2) * 1.4
+		var sp := speed * (0.4 + randf() * 0.8)
+		spk.add(x, y, z, cos(a) * cos(e) * sp, sin(e) * sp + up * speed, sin(a) * cos(e) * sp, life * (0.6 + randf() * 0.6), size, size * 0.4, col, 1, col, 14, 1.2, 0.06)
+
+## batch 47: a flash LIGHTS what is round it for a moment and leaves a small crisp star at its heart (no hazy ball)
+func glow(x: float, y: float, z: float, size: float, col: Variant, life := 0.2, a := 1.0) -> void:
+	var c := _c3(col)
+	light(x, y, z, 1.8 + size * 1.25, c, maxf(0.1, minf(0.6, life)), a)
+	var s := minf(3.2, 0.35 + size * 0.34)
+	if size > 0.3: star.add(x, y, z, 0, 0, 0, minf(0.26, life), s, s * 0.25, c, minf(1.0, a), c, 0, 0, 0, randf() * 1.57, (randf() - 0.5) * 3)
+
+## a flash of light at (x, y, z) reaching r metres, fading over life seconds (Perf.q("lights") at once, the strongest first)
+func light(x: float, y: float, z: float, r: float, col: Variant, life := 0.12, a := 1.0) -> void:
+	if _lights_cap() <= 0 or not (r > 0): return
+	var c := _c3(col)
+	var mx := maxf(maxf(c[0], c[1]), maxf(c[2], 0.001)); var kk := minf(1.5, 0.35 + mx * 0.22) * a
+	var o = null
+	for qq in lights:
+		if Vector3(qq.x - x, qq.y - y, qq.z - z).length_squared() < 2.2: o = qq; break   # a rapid gun keeps ONE light going
+	if o != null:
+		if kk * life < o.k * o.life * 0.5: return
+	elif lights.size() < 28:
+		o = {}; lights.append(o)
+	else:
+		var lo := 1e9
+		for qq in lights:
+			var w: float = qq.k * qq.life / qq.max
+			if w < lo: lo = w; o = qq
+		if lo > kk: return
+	o.x = x; o.y = y; o.z = z; o.r = minf(16.0, r); o.cr = c[0] / mx; o.cg = c[1] / mx; o.cb = c[2] / mx; o.k = kk; o.life = life; o.max = life
+
+func _lights_step(dt: float) -> void:
+	var L: Array = []
+	for qq in lights:
+		qq.life -= dt
+		if qq.life > 0: L.append(qq)
+	lights = L
+
+## just before a frame is drawn: the strongest of them into OmniLight3Ds
+func lights_out() -> void:
+	var cap := mini(_lights_cap(), _light_nodes.size())
+	var O: Array = []
+	if cap > 0 and lights.size():
+		var P := _cam_pos()
+		for qq in lights:
+			var d := Vector3(qq.x, qq.y, qq.z).distance_to(P)
+			if d > 90.0 + qq.r: continue
+			qq.w = qq.k * qq.life / qq.max * qq.r / (6.0 + d); O.append(qq)
+		if O.size() > cap: O.sort_custom(func(p, q2): return p.w > q2.w)
+	for i in _light_nodes.size():
+		var L := _light_nodes[i]
+		if i >= cap or i >= O.size(): L.visible = false; continue
+		var qq: Dictionary = O[i]; var f: float = qq.life / qq.max
+		var kk: float = qq.k * (f / 0.75 if f < 0.75 else 1.0) * 2.1
+		L.visible = true; L.position = Vector3(qq.x, qq.y, qq.z); L.omni_range = qq.r
+		L.light_color = Color(qq.cr, qq.cg, qq.cb); L.light_energy = kk * 1.4
+
+func smoke(x: float, y: float, z: float, n: int, size: float, col: Array = [0.35, 0.33, 0.32], a := 0.5, life := 1.6, rise := 1.2) -> void:
+	a *= 0.72
+	for i in n:
+		alpha.add(x + (randf() - 0.5) * size * 0.6, y + randf() * size * 0.3, z + (randf() - 0.5) * size * 0.6,
+			(randf() - 0.5) * 1.2, rise * (0.5 + randf()), (randf() - 0.5) * 1.2, life * (0.7 + randf() * 0.6), size * 0.6, size * (1.4 + randf()), col, a, col, -0.3, 1.2, 0, randf() * 6, (randf() - 0.5) * 1.5, 0.12)
+
+## batch 24: FIRE IS FLAMES: tongues that lick upward, a few embers, a curl of dark smoke
+func fire(x: float, y: float, z: float, n: int, size: float, life := 0.6) -> void:
+	if flame.cap - flame.live() < 40: n = mini(n, 1)
+	for i in n: lick(x + (randf() - 0.5) * size * 0.9, y + randf() * size * 0.2, z + (randf() - 0.5) * size * 0.9, size * (0.8 + randf() * 0.55), life * (0.6 + randf() * 0.55), 1)
+	var ne := ceili(n / 5.0) if n >= 3 else (1 if randf() < 0.25 else 0)
+	for i in ne: spk.add(x + (randf() - 0.5) * size, y + size * 0.3, z + (randf() - 0.5) * size, (randf() - 0.5) * 1.6, 1.6 + randf() * 2.4, (randf() - 0.5) * 1.6, 0.7 + randf() * 0.7, 0.07, 0.03, [2.4, 1.0, 0.25], 1, [1.2, 0.2, 0.03], -0.4, 0.9, 0.03)
+	var ns := ceili(n / 6.0) if n >= 3 else (1 if randf() < 0.2 else 0)
+	for i in ns: alpha.add(x + (randf() - 0.5) * size * 0.6, y + size * (0.7 + randf() * 0.4), z + (randf() - 0.5) * size * 0.6, (randf() - 0.5) * 0.6, 0.9 + randf() * 0.8, (randf() - 0.5) * 0.6, life * 2.4 + 0.4, size * 0.45, size * 1.5, [0.13, 0.115, 0.105], 0.32, [0.2, 0.19, 0.18], -0.3, 0.9, 0, randf() * 6, (randf() - 0.5) * 0.8, 0.35)
+
+## one flame tongue: rises, sways, shrinks and goes from gold to deep red (kk = brightness)
+func lick(x: float, y: float, z: float, s: float, life: float, kk := 1.0, vx := 0.0, vy := 0.0, vz := 0.0) -> void:
+	flame.add(x, y, z, vx + (randf() - 0.5) * 0.7, vy + 0.7 + randf() * 1.1 * maxf(0.7, s), vz + (randf() - 0.5) * 0.7,
+		life, s * 1.05, s * 0.35, [1.25 * kk, 0.92 * kk, 0.62 * kk], 0.72, [0.85 * kk, 0.26 * kk, 0.07 * kk], -2.4, 1.3, 0, (randf() - 0.5) * 0.3, (randf() - 0.5) * 0.7, 0.14, randi() % 4)
+
+## batch 47: the same flame in another colour
+func lick_c(x: float, y: float, z: float, s: float, life: float, c: Array, kk := 1.0) -> void:
+	flame.add(x, y, z, (randf() - 0.5) * 0.5, 0.6 + randf() * 0.9 * maxf(0.6, s), (randf() - 0.5) * 0.5, life, s * 1.05, s * 0.35, _mul(c, kk), 0.8, [c[0] * 0.5 * kk, c[1] * 0.3 * kk, c[2] * 0.6 * kk], -2.2, 1.3, 0, (randf() - 0.5) * 0.3, (randf() - 0.5) * 0.7, 0.14, randi() % 4)
+
+## a burning foe: flames lick up its body (call every frame while e.burn_t > 0; budgeted by flame_b)
+func burn_lick(e: Object, dt: float) -> void:
+	var d: Dictionary = e.def
+	var sc: float = float(e.scale) * float(d.get("rad", 1.0)); var rate := 7.0 + sc * 5.0
+	var fl: float = e.get_meta("fx_fl", 0.0) + dt * rate
+	if fl < 1.0: e.set_meta("fx_fl", fl); return
+	e.set_meta("fx_fl", fl - 1.0)
+	if flame_b < 1 or flame.live() > flame.cap - 200: return
+	flame_b -= 1
+	var h: float = float(d.get("center", 0.8)) * float(e.scale); var r := sc * 0.55
+	lick(e.x + (randf() - 0.5) * r * 2, e.y + h * (0.4 + randf() * 1.1), e.z + (randf() - 0.5) * r * 2, 0.45 + sc * 0.35, 0.35 + randf() * 0.25, 1, float(_gv(e, "vxs", 0.0)) * 0.5, 0, float(_gv(e, "vzs", 0.0)) * 0.5)
+	if randf() < 0.12: alpha.add(e.x, e.y + h * 1.9, e.z, 0, 1.1, 0, 1.4, 0.3 + sc * 0.2, 0.9 + sc * 0.5, [0.12, 0.11, 0.1], 0.28, null, -0.3, 0.9, 0, randf() * 6, 0.5, 0.3)
+
+func ring(x: float, y: float, z: float, r: float, col: Variant, life := 0.5, width := 1.0) -> void:
+	var c: Array = _mul(_c3(col), 2.2) if col is String else _c3(col)
+	flat.add(x, y, z, 0, 0, 0, life, r * 0.3, r * 2.0, c, 0.9 * width)
+
+## batch 47: a pool on the ground (lava, venom): a stained, glowing mark
+func disc(x: float, y: float, z: float, r: float, col: Variant, life := 0.4, _a := 0.6) -> void:
+	var c := _c3(col); var m := maxf(maxf(c[0], c[1]), maxf(c[2], 0.01))
+	var g := _sys("Ground")
+	if g: g.mark("blood", x, z, r * 2.1, {"life": life * 2 + 0.8, "tint": [c[0] / m * 0.09, c[1] / m * 0.09, c[2] / m * 0.09], "glow": c, "hot": life * 2 + 0.4})
+
+func steam(x: float, y: float, z: float, kk := 1.0) -> void:
+	for i in int(ceil(3 * kk)): alpha.add(x, y, z, (randf() - 0.5) * 2, 1 + randf() * 2, (randf() - 0.5) * 2, 0.7 + randf() * 0.5, 0.3, 1.4, [0.9, 0.9, 0.92], 0.35, null, -0.5, 1.5, 0, randf() * 6, 1, 0.1)
+
+func lightning(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Array = [1.6, 2.4, 4.0], width := 0.12, life := 0.16, segs := 0) -> void:
+	var d := Vector3(bx - ax, by - ay, bz - az).length()
+	if d > 3 and not segs: bolt(ax, ay, az, bx, by, bz, col, width, life, 3 if d > 12 else 1); return
+	var n := segs if segs else clampi(roundi(d / 1.4), 3, 16)
+	var pts: Array = []
+	for i in n + 1:
+		var t := float(i) / n; var j := 0.0 if (i == 0 or i == n) else d * 0.08
+		pts.append_array([lerpf(ax, bx, t) + (randf() - 0.5) * j, lerpf(ay, by, t) + (randf() - 0.5) * j, lerpf(az, bz, t) + (randf() - 0.5) * j])
+	rib.add(pts, width * 1.25, col, life, false, d * 0.03)
+	light((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, 3 + d * 0.5, col, life, 0.7)
+
+## batch 30: one continuous fractal channel (midpoint displacement)
+func frac_path(pts: Array, rough: float, depth: int) -> Array:
+	var P := pts
+	for dd in depth:
+		var Q: Array = [P[0], P[1], P[2]]; var amp := rough * pow(0.52, dd)
+		var i := 0
+		while i + 3 < P.size():
+			var ax: float = P[i]; var ay: float = P[i + 1]; var az: float = P[i + 2]; var bx: float = P[i + 3]; var by: float = P[i + 4]; var bz: float = P[i + 5]
+			var L := maxf(1e-3, Vector2(bx - ax, bz - az).length()); var nx := -(bz - az) / L; var nz := (bx - ax) / L
+			var o := (randf() - 0.5) * 2 * amp * L; var t := 0.35 + randf() * 0.3
+			Q.append_array([ax + (bx - ax) * t + nx * o, ay + (by - ay) * t + randf() * amp * L * 0.25, az + (bz - az) * t + nz * o, bx, by, bz])
+			i += 3
+		P = Q
+	return P
+
+func ground_arc(pts: Array, col: Array, life := 0.09, width := 0.016, branch := 0.55, gen := 0) -> void:
+	var P := frac_path(pts, 0.42, 3 if gen else 4)
+	rib.add(P, width, col, life, gen > 0, 0)
+	if gen > 1: return
+	var m := P.size() / 3
+	for i in range(2, m - 2):
+		if randf() > branch * (0.35 if gen else 1.0) / (m / 6.0): continue
+		var ax: float = P[i * 3]; var ay: float = P[i * 3 + 1]; var az: float = P[i * 3 + 2]
+		var tx: float = P[i * 3 + 3] - P[i * 3 - 3]; var tz: float = P[i * 3 + 5] - P[i * 3 - 1]; var tl := maxf(1e-6, Vector2(tx, tz).length())
+		var a := atan2(tz / tl, tx / tl) + (-1.0 if randf() < 0.5 else 1.0) * (0.35 + randf() * 0.8); var L := (0.35 + randf() * 0.9) * (0.55 if gen else 1.0)
+		var mx := ax + cos(a) * L * 0.5; var mz := az + sin(a) * L * 0.5; var a2 := a + (randf() - 0.5) * 0.7
+		ground_arc([ax, ay, az, mx, ay + 0.02, mz, mx + cos(a2) * L * 0.5, ay - 0.04, mz + sin(a2) * L * 0.5], _mul(col, 0.7), life * 0.85, width * 0.62, branch, gen + 1)
+
+## batch 45: fade > 0 = the end narrows to a point and dims away; fin > 0 = the first share swells in from the muzzle
+func beam(ax: float, ay: float, az: float, bx: float, by: float, bz: float, width: float, col: Variant, life := 0.03, fade := 0.0, fin := 0.0) -> void:
+	var c := _c3(col)
+	if not (fade > 0) and not (fin > 0): rib.add([ax, ay, az, bx, by, bz], width, c, life, false, 0); return
+	var S: Array = [0.0]
+	if fin > 0: S.append_array([fin * 0.5, fin])
+	if fade > 0:
+		var s0 := maxf(fin, 1.0 - fade)
+		for i in 5: S.append(s0 + (1.0 - s0) * i / 4.0)
+	else: S.append(1.0)
+	var P: Array = []
+	for u in S: P.append_array([ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u])
+	rib.add(P, width, c, life, false, 0, null, {"S": S, "fade": fade, "fin": fin})
+
+## batch 38: rings riding a powerful beam from the muzzle to its end, swelling as they go
+func beam_ring(ax: float, ay: float, az: float, bx: float, by: float, bz: float, r: float, col: Array, o := {}) -> void:
+	if b_rings.size() >= (60 if k < 0.7 else 180): return
+	var L := Vector3(bx - ax, by - ay, bz - az).length()
+	if L < 1: return
+	b_rings.append({"ax": ax, "ay": ay, "az": az, "bx": bx, "by": by, "bz": bz, "L": L, "r": r, "col": col, "t": -float(o.get("delay", 0.0)),
+		"speed": float(o.get("speed", 40.0)), "grow": float(o.get("grow", 0.6)), "w": float(o.get("w", 0.05))})
+
+func ring_train(ax: float, ay: float, az: float, bx: float, by: float, bz: float, p: float, col: Array, life := 0.3) -> void:
+	var L := Vector3(bx - ax, by - ay, bz - az).length(); var n := roundi(clampf(2 + 4 * p, 2, 8)); var sp := L / maxf(0.14, life * 0.6)
+	for i in n: beam_ring(ax, ay, az, bx, by, bz, (0.16 + 0.07 * i) * (0.55 + 0.6 * p), _mul(col, 0.55 + 0.25 * p), {"delay": i * life * 0.11, "speed": sp, "grow": 0.5 + 0.3 * p, "w": 0.022 + 0.022 * p})
+
+func update_beam_rings(dt: float) -> void:
+	var keep: Array = []; var life := maxf(0.035, dt * 1.5); var N := 10 if k < 0.7 else 16
+	for g in b_rings:
+		g.t += dt
+		if g.t < 0: keep.append(g); continue
+		var s: float = g.t * g.speed / g.L
+		if s >= 1: continue
+		keep.append(g)
+		var dx: float = (g.bx - g.ax) / g.L; var dy: float = (g.by - g.ay) / g.L; var dz: float = (g.bz - g.az) / g.L
+		var ux := dz; var uz := -dx; var ul := Vector2(ux, uz).length()
+		if ul < 1e-3: ux = 1; uz = 0; ul = 1
+		ux /= ul; uz /= ul
+		var vx := dy * uz; var vy := dz * ux - dx * uz; var vz := -dy * ux
+		var cx: float = g.ax + (g.bx - g.ax) * s; var cy: float = g.ay + (g.by - g.ay) * s; var cz: float = g.az + (g.bz - g.az) * s
+		var r: float = g.r * (1 + g.grow * s); var fade := minf(1.0, s * 10) * minf(1.0, (1 - s) * 4); var P: Array = []
+		for i in N + 1:
+			var a := float(i) / N * TAU; var ca := cos(a) * r; var sa := sin(a) * r
+			P.append_array([cx + ux * ca + vx * sa, cy + vy * sa, cz + uz * ca + vz * sa])
+		rib.add(P, g.w * (1 + 0.6 * s), _mul(g.col, fade), life, false, 0)
+	b_rings = keep
+
+## a bright slug that visibly travels from the muzzle to (bx, by, bz), leaving a fading trail
+func streak(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Variant = [5, 3.6, 1.6], speed: Variant = 180.0, width := 0.07, trail := 0.35) -> void:
+	if not (col is Array) and speed is Array: var t = col; col = speed; speed = 180.0; width = float(t)   # (width, col) as the Towers port passes them
+	var L := Vector3(bx - ax, by - ay, bz - az).length()
+	if L < 0.1: return
+	streaks.append({"ax": ax, "ay": ay, "az": az, "bx": bx, "by": by, "bz": bz, "L": L, "d": 0.0, "col": _c3(col), "speed": float(speed), "width": width, "trail": trail})
+
+func update_streaks(dt: float) -> void:
+	var keep: Array = []
+	for s in streaks:
+		var d0: float = s.d; s.d = minf(s.L, s.d + s.speed * dt)
+		var k0: float = maxf(0.0, s.d - maxf(1.5, s.speed * 0.03)) / s.L; var k1: float = s.d / s.L; var kc: float = d0 / s.L
+		var a := Vector3(lerpf(s.ax, s.bx, k0), lerpf(s.ay, s.by, k0), lerpf(s.az, s.bz, k0))
+		var b := Vector3(lerpf(s.ax, s.bx, k1), lerpf(s.ay, s.by, k1), lerpf(s.az, s.bz, k1))
+		var c := Vector3(lerpf(s.ax, s.bx, kc), lerpf(s.ay, s.by, kc), lerpf(s.az, s.bz, kc))
+		rib.add([a.x, a.y, a.z, b.x, b.y, b.z], s.width, s.col, 0.03, true, 0)
+		rib.add([c.x, c.y, c.z, b.x, b.y, b.z], s.width * 0.6, _mul(s.col, 0.35), s.trail, true, 0)
+		imm_add(b.x, b.y, b.z, s.width * 6, s.col, 0.9)
+		if s.d < s.L: keep.append(s)
+	streaks = keep
+
+## jagged bolt with forks (every lightning attack)
+func bolt(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Variant = [1.6, 2.4, 4.0], width: Variant = 0.12, life := 0.16, forks := 2) -> void:
+	if not (col is Array) and width is Array: var t = col; col = width; width = t   # (width, col) as the Combat / Towers ports pass them
+	var c := _c3(col); var wd := float(width)
+	var d := Vector3(bx - ax, by - ay, bz - az).length()
+	var n := clampi(roundi(d / 1.1), 4, 18)
+	var pts: Array = []
+	var dd := maxf(d, 1e-6); var jx := (bz - az) / dd; var jz := -(bx - ax) / dd
+	for i in n + 1:
+		var t := float(i) / n; var j := 0.0 if (i == 0 or i == n) else d * 0.07 * sin(t * PI)
+		var o := (randf() - 0.5) * 2 * j
+		pts.append_array([lerpf(ax, bx, t) + jx * o + (randf() - 0.5) * j * 0.6, lerpf(ay, by, t) + (randf() - 0.5) * j, lerpf(az, bz, t) + jz * o + (randf() - 0.5) * j * 0.6])
+	var w := wd * 0.6
+	rib.add(pts, w, _mul(c, 1.3), life, false, d * 0.025)
+	light(bx, by, bz, 4 + minf(6.0, d * 0.2), c, life, 0.9); light(ax, ay, az, 2.5, c, life, 0.6)   # batch 47: it lights what it strikes
+	for f in forks:
+		var i := 1 + randi() % (n - 1)
+		var sx: float = pts[i * 3]; var sy: float = pts[i * 3 + 1]; var sz: float = pts[i * 3 + 2]
+		var fl := d * (0.15 + randf() * 0.25)
+		var ex := sx + ((bx - ax) / dd + (randf() - 0.5) * 1.6) * fl * 0.7; var ey := sy + (randf() - 0.6) * fl * 0.8; var ez := sz + ((bz - az) / dd + (randf() - 0.5) * 1.6) * fl * 0.7
+		var fp: Array = []
+		for kq in 5:
+			var t := kq / 4.0; var j := 0.0 if kq == 0 else fl * 0.12
+			fp.append_array([lerpf(sx, ex, t) + (randf() - 0.5) * j, lerpf(sy, ey, t) + (randf() - 0.5) * j, lerpf(sz, ez, t) + (randf() - 0.5) * j])
+		rib.add(fp, w * 0.55, _mul(c, 0.9), life * 0.7, true, fl * 0.04)
+
+## arcs crackling out of an emitter before the strike
+func crackle(x: float, y: float, z: float, col: Array = [1.6, 2.4, 4.0], n := 5, r := 2.2, life := 0.12) -> void:
+	for i in n:
+		var a := randf() * TAU; var e := (randf() - 0.3) * 1.2; var rr := r * (0.5 + randf() * 0.6)
+		var ex := x + cos(a) * cos(e) * rr; var ey := y + sin(e) * rr; var ez := z + sin(a) * cos(e) * rr
+		var pts: Array = []
+		for kq in 5:
+			var t := kq / 4.0; var j := 0.0 if kq == 0 else rr * 0.18
+			pts.append_array([lerpf(x, ex, t) + (randf() - 0.5) * j, lerpf(y, ey, t) + (randf() - 0.5) * j, lerpf(z, ez, t) + (randf() - 0.5) * j])
+		rib.add(pts, 0.05, col, life * (0.6 + randf() * 0.6), true, rr * 0.08)
+	light(x, y, z, 2 + r, col, life, 0.7)
+
+func tracer(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Array = [3, 2.2, 1.2], width := 0.05, life := 0.07) -> void:
+	rib.add([ax, ay, az, bx, by, bz], width, col, life, true, 0)
+
+# ------------------------------------------------------------------------------------------------------------- composite effects
+func explosion(x: float, y: float, z: float, r: float, kind := "fire") -> void:
+	var big := r > 3
+	if kind == "fire" or kind == "blast":
+		glow(x, y + 0.3, z, r * 1.3, [2.6, 1.5, 0.6], 0.09)   # batch 24: a short flash, the fire itself is flames
+		fire(x, y + 0.2, z, int(minf(26, 6 + r * 4)), r * 0.55, 0.55)
+		sparks(x, y + 0.3, z, int(minf(40, 8 + r * 6)), 6 + r * 2, [4, 2.2, 0.8], 0.6, 0.09)
+		var n := 0   # batch 47: a barrage on one spot doesn't pile its smoke into a wall
+		var i := _smk.size() - 1
+		while i >= 0:
+			var L: Array = _smk[i]
+			if now - L[2] > 1.3 or L[2] > now: _smk.remove_at(i)
+			elif Vector2(L[0] - x, L[1] - z).length() < 5 + r: n += 1
+			i -= 1
+		_smk.append([x, z, now])
+		smoke(x, y + 0.4, z, maxi(1, roundi(minf(11, 3 + r * 1.6) / (1 + n * 0.8))), r * 0.52, [0.27, 0.25, 0.24], 0.46 / (1 + 0.35 * n), (1.25 + r * 0.1) / (1 + 0.1 * n))
+		ring(x, y + 0.15, z, r, [3, 1.6, 0.6], 0.38)
+	elif kind == "magic":
+		glow(x, y + 0.3, z, r * 2, [1.0, 2.4, 3.6], 0.18)
+		sparks(x, y + 0.3, z, int(minf(30, 8 + r * 5)), 5 + r * 2, [1.2, 2.6, 4], 0.5, 0.08)
+		ring(x, y + 0.15, z, r, [0.8, 2.0, 3.2], 0.4)
+	elif kind == "void":   # batch 47: an implosion: everything rushes in, then a dark ring
+		for i in int(minf(16, 5 + r * 4)):
+			var a := randf() * TAU; var rr := r * (0.7 + randf() * 0.5); var h := 0.2 + randf() * 1.2
+			spk.add(x + cos(a) * rr, y + h, z + sin(a) * rr, -cos(a) * rr * 5, -h * 3, -sin(a) * rr * 5, 0.19, 0.13, 0.04, [1.7, 0.4, 3.2], 1, [0.8, 0.1, 1.6], 0, 0, 0.06)
+		light(x, y + 0.6, z, r * 2 + 1, [1.6, 0.4, 3], 0.16); star.add(x, y + 0.6, z, 0, 0, 0, 0.14, 0.5 + r * 0.5, 0.1, [1.7, 0.6, 3.2], 1); ring(x, y + 0.12, z, r * 0.9, [1.2, 0.25, 2.5], 0.28)
+	elif kind == "frost":
+		glow(x, y + 0.3, z, r * 2, [1.6, 2.4, 3.4], 0.2)
+		sparks(x, y + 0.3, z, 14, 4, [1.6, 2.6, 3.6], 0.6, 0.1)
+		ring(x, y + 0.1, z, r, [1.2, 2.2, 3.2], 0.5)
+	if big: _shake_at(minf(1.0, r * 0.1), x, z)
+
+## batch 47: a burst of sharp tongues, a spike of flame down the barrel's line, and its light on everything near
+func muzzle(x: float, y: float, z: float, dx: float, dy: float, dz: float, size := 1.0, col: Array = [5, 3, 1.2]) -> void:
+	light(x, y, z, 2.2 + 1.5 * size, col, 0.08, 0.9)
+	burst.add(x + dx * 0.22 * size, y + dy * 0.22 * size, z + dz * 0.22 * size, dx * 2, dy * 2, dz * 2, 0.055, 0.75 * size, 1.05 * size, col, 1, col, 0, 0, 0, randf() * TAU, 0)
+	rib.add([x, y, z, x + dx * 0.95 * size, y + dy * 0.95 * size, z + dz * 0.95 * size], 0.13 * size, col, 0.05, true, 0)
+	for i in 5:
+		var sp := 10 + randf() * 12
+		spk.add(x, y, z, dx * sp + (randf() - 0.5) * 3, dy * sp + (randf() - 0.5) * 3, dz * sp + (randf() - 0.5) * 3, 0.12, 0.12 * size, 0.04, col, 1, col, 0, 2, 0.04)
+	alpha.add(x + dx * 0.4, y + dy * 0.4, z + dz * 0.4, dx * 2, dy * 2 + 0.5, dz * 2, 0.6, 0.3 * size, 1.4 * size, [0.7, 0.68, 0.65], 0.3, null, -0.4, 2, 0, randf() * 6, 0.5)
+
+func hit_spark(x: float, y: float, z: float, col: Array = [4, 2.6, 1.2], n := 5) -> void: sparks(x, y, z, n, 5, col, 0.3, 0.07)
+
+## metal hits: a tight fan of streaking sparks thrown back off the struck plate
+func dir_sparks(x: float, y: float, z: float, nx: float, ny: float, nz: float, n: int, speed: float, col: Array, life := 0.3, size := 0.13) -> void:
+	var c2 := [col[0] * 0.8, col[1] * 0.35, col[2] * 0.1]
+	for i in n:
+		var rx := nx + (randf() - 0.5) * 1.0; var ry := ny + randf() * 0.7; var rz := nz + (randf() - 0.5) * 1.0
+		var l := maxf(1e-6, Vector3(rx, ry, rz).length()); var sp := speed * (0.55 + randf() * 0.8)
+		spk.add(x, y, z, rx / l * sp, ry / l * sp, rz / l * sp, life * (0.6 + randf() * 0.6), size, size * 0.3, col, 1, c2, 16, 2.4, 0.09)
+	star.add(x, y, z, 0, 0, 0, 0.07, size * 3.4, size * 1.2, col, 0.8, col, 0, 0, 0, randf() * 1.57)
+
+## heavy blows: a compact sumi-ink splatter (a quick blot, flung droplets, a brief stain on the ground)
+func ink_splat(x: float, y: float, z: float, dx: float, dz: float, size: float) -> void:
+	var c := [0.03, 0.022, 0.04]
+	var v := _cam_pos() - Vector3(x, y, z); var vl := maxf(1e-6, v.length())   # lift the blot a little toward the eye
+	x += v.x / vl * size * 0.45; y += v.y / vl * size * 0.45; z += v.z / vl * size * 0.45
+	ink.add(x, y, z, dx * 0.6, 0.3, dz * 0.6, 0.32, size * 0.6, size * 1.2, c, 0.92, c, 0, 5, 0, randf() * TAU, (randf() - 0.5) * 2)
+	for kq in 4 + roundi(size * 2):
+		var sp := 3 + randf() * 4 + size
+		ink.add(x, y, z, (dx * 0.8 + (randf() - 0.5) * 1.1) * sp, (0.3 + randf() * 0.9) * sp * 0.6, (dz * 0.8 + (randf() - 0.5) * 1.1) * sp, 0.42 + randf() * 0.2, size * (0.1 + randf() * 0.08), size * 0.05, c, 0.95, c, 16, 0.8, 0.04, randf() * TAU)
+	var gx := x + dx * size * 0.7; var gz := z + dz * size * 0.7
+	if world_built(): ink_flat.add(gx, ground_y(gx, gz) + 0.05, gz, 0, 0, 0, 1.4, size * 0.45, size * 0.75, c, 0.45, c, 0, 0, 0, randf() * TAU, 0, 0)
+
+## one entry point for every direct hit on a foe (replaces the old full-body white flash)
+func impact(e: Object, dtype: String, dealt: float, dir: Variant = null, src: Variant = null, opts: Variant = null) -> void:
+	var real := Time.get_ticks_msec() / 1000.0
+	if real - float(e.get_meta("fx_t", -9.0)) < 0.07 or dtype == "fire": return
+	e.set_meta("fx_t", real)
+	var d: Dictionary = e.def; var sc: float = e.scale; var r: float = float(d.get("rad", 1.0)) * sc
+	var dx: float; var dz: float
+	if dir is Vector3 or dir is Vector2: dx = -dir.x; dz = -(dir.z if dir is Vector3 else dir.y)
+	elif dir is Dictionary: dx = -float(dir.get("x", 0.0)); dz = -float(dir.get("z", 0.0))
+	elif src is Object and _gv(src, "x") != null: dx = float(src.x) - e.x; dz = float(src.z) - e.z
+	else: dx = randf() - 0.5; dz = randf() - 0.5
+	var l := maxf(1e-6, Vector2(dx, dz).length()); dx /= l; dz /= l
+	var hx: float = e.x + dx * r * 0.78; var hz: float = e.z + dz * r * 0.78; var hy: float = e.y + float(d.get("center", 0.6)) * sc + (randf() - 0.3) * r * 0.3
+	var o: Dictionary = opts if opts is Dictionary else {}
+	if o.get("at") is Array: hx = o.at[0]; hy = o.at[1]; hz = o.at[2]
+	var crit := bool(o.get("crit", false))
+	var heavy := (dtype in ["blast", "melee", "pierce", "true"]) and (dealt >= maxf(36.0, e.max_hp * 0.12) or crit or dtype == "blast")
+	if dtype == "pierce" or dtype == "melee" or e.plates > 0:
+		var n := mini(9, 3 + roundi(sqrt(dealt) * 0.35))
+		if spend(n * 0.5): dir_sparks(hx, hy, hz, dx, 0.35, dz, n, 7 + minf(6.0, dealt * 0.04), [4.4, 3.4, 2.0] if e.plates > 0 else [4.0, 2.6, 1.2])
+	if heavy and spend(4): ink_splat(hx, hy, hz, dx, dz, clampf(0.5 + r * 0.35 + sqrt(dealt) * 0.01, 0.5, 1.9 if e.boss else 1.15))
+
+func plate_chip(e: Object) -> void:
+	if not spend(2): return
+	var d: Dictionary = e.def; var c := [0.24, 0.23, 0.22]
+	plates.add(e.x, e.y + float(d.get("center", 0.6)), e.z, (randf() - 0.5) * 6, 4 + randf() * 3, (randf() - 0.5) * 6, float(d.get("rad", 1.0)) * 0.35, c, 1.6, 12)
+	sparks(e.x, e.y + float(d.get("center", 0.6)), e.z, 6, 6, [4, 3, 1.6], 0.35, 0.07)
+
+func plate_break(e: Object) -> void:
+	var d: Dictionary = e.def; var rad := float(d.get("rad", 1.0)); var cy: float = e.y + float(d.get("center", 0.6))
+	for i in mini(8, 3 + roundi(rad * 2)):
+		var a := randf() * TAU
+		plates.add(e.x, cy, e.z, cos(a) * 6, 5 + randf() * 4, sin(a) * 6, rad * 0.4, [0.24, 0.23, 0.22], 2.0, 14)
+	sparks(e.x, cy, e.z, 18, 8, [4, 3, 1.6], 0.5, 0.09)
+	ring(e.x, e.y + 0.2, e.z, rad * 2, [2.5, 2.2, 1.8], 0.3)
+
+## batch 7: every family lands its blow differently (V6.2 Enemies.blowFx)
+func blow(e: Object) -> void:
+	if not spend(3): return
+	var d: Dictionary = e.def; var rad := float(d.get("rad", 1.0))
+	var hx: float = e.x + sin(e.yaw) * rad; var hz: float = e.z + cos(e.yaw) * rad; var gy := ground_y(hx, hz); var hy: float = e.y + float(d.get("center", 1.0))
+	var big: bool = str(d.get("size", "M")) in ["L", "XL", "XXL"]
+	match BLOW_FX.get(str(d.get("fam", "")), "slam"):
+		"slam": ring(hx, gy + 0.15, hz, 1.4 + rad * 1.2, [2.2, 1.6, 1.1], 0.4); smoke(hx, gy + 0.3, hz, 6 if big else 3, 0.8 + rad * 0.4, [0.55, 0.48, 0.4], 0.5, 0.7, 0.6)
+		"bite": dir_sparks(hx, hy, hz, sin(e.yaw), 0.4, cos(e.yaw), 10 if big else 6, 6, [4, 1.2, 0.4], 0.3, 0.06)
+		"steam": smoke(hx, hy, hz, 7 if big else 4, 1 + rad * 0.5, [0.85, 0.85, 0.9], 0.45, 0.6, 0.5)
+		"claw":
+			for i in 2: dir_sparks(hx, hy + i * 0.3, hz, sin(e.yaw + (0.6 if i else -0.6)), 0.3, cos(e.yaw + (0.6 if i else -0.6)), 5, 5, [3.6, 2.2, 1], 0.25, 0.05)
+		"stomp": ring(hx, gy + 0.15, hz, 2 + rad * 1.4, [2.6, 2, 1.2], 0.45)
+
+## V6.2's doom burst (Enemies.update, doomT runs out)
+func doom(e: Object) -> void:
+	var d: Dictionary = e.def; var cy: float = e.y + float(d.get("center", 0.6))
+	glow(e.x, cy, e.z, 3 + float(d.get("rad", 1.0)), [4, 0.4, 1.6], 0.25)
+	sparks(e.x, cy, e.z, 14, 8, [3.4, 0.3, 1.2], 0.45, 0.09)
+
+## Raijin's Drum (Meta): the sky splits onto the strongest foe
+func lightning_strike(e: Object) -> void:
+	var y := ground_y(e.x, e.z)
+	lightning(e.x + 2, y + 34, e.z + 1, e.x, y + 0.5, e.z, [2.4, 3.2, 5.5], 0.5, 0.3, 12)
+	glow(e.x, y + 1, e.z, 8, [2, 3, 6], 0.25)
+
+## batch 51: how many foes died in the last moment (real time)
+func death_crowd() -> float:
+	var t := Time.get_ticks_msec() / 1000.0; var D: Dictionary = C.get("DEATH_CROWD", {"free": 8, "decay": 10})
+	_dc.n = maxf(0.0, _dc.n - (t - _dc.t) * float(D.decay)); _dc.t = t; _dc.n += 1
+	return _dc.n
+
+## batch 47: the body itself comes apart (Frac); here is what flies with it: sparks, oil, a puff of soot, the wind-up key
+func ram_death(e: Object, src: Variant = null, _opts: Variant = null) -> void:
+	var d: Dictionary = e.def; var sc: float = e.scale; var r: float = float(d.get("rad", 1.0)) * sc; var cy: float = e.y + float(d.get("center", 0.6)) * sc; var big := r > 1.4
+	var Fr := _sys("Frac"); var fr_on: bool = Fr != null and bool(Fr.get("on"))
+	var G: Variant = Fr.fall(e) if fr_on else null
+	var crowd := death_crowd(); var lean: bool = G == null and not e.boss and r < 1.4 and crowd > float(C.get("DEATH_CROWD", {}).get("free", 8))
+	var dx := 0.0; var dz := 0.0
+	if src is Object and _gv(src, "x") != null:
+		var ax: float = e.x - float(src.x); var az: float = e.z - float(src.z); var l := maxf(1e-6, Vector2(ax, az).length()); dx = ax / l * 1.5; dz = az / l * 1.5
+	if lean:   # batch 51: one of many at once
+		if fr_on: Fr.add(e, {"dx": dx, "dz": dz, "pw": 0.85, "lean": true})
+		if spend(2):
+			sparks(e.x, cy, e.z, 3, 4, [4, 2.5, 1.1], 0.3, 0.06)
+			if randf() < 0.35: smoke(e.x, cy, e.z, 1, 0.4 + r * 0.3, [0.07, 0.05, 0.045], 0.5, 0.7, 1.1)
+		if randf() < 0.15: keys.add(e.x, cy + r * 0.4, e.z, (randf() - 0.5) * 2, 5 + r, (randf() - 0.5) * 2, maxf(0.3, r * 0.4), [1.0, 0.72, 0.28], 2.0, 22, 0.4)
+		return
+	var cap := _sys("Captain"); var W = _gv(cap, "blow") if cap else null
+	if W is Dictionary and W.get("src") == src: dx = W.get("dx", dx); dz = W.get("dz", dz)
+	else: W = null
+	var shown: bool = e.boss or (fr_on and Fr.add(e, {"dx": dx, "dz": dz, "pw": W.get("pw", 1.0) if W else 1.0, "cut": W.get("cut") if W else null}))
+	var cols: Array = _cols.get(e.id, [])
+	if cols.is_empty():
+		for h in d.get("col", ["#555555", "#333333"]): cols.append(_c3(str(h)))
+		if cols.size() < 2: cols.append(cols[0] if cols.size() else [0.1, 0.1, 0.1])
+		_cols[e.id] = cols
+	if G != null and shown:   # a great foe: oil and sparks as the spring lets go, then the fall
+		sparks(e.x, cy, e.z, roundi(5 + r * 3), 6, [4, 2.5, 1.1], 0.6, 0.09); smoke(e.x, cy, e.z, 4, r * 0.7, [0.06, 0.04, 0.035], 0.6, 1.4, 1.2)
+		if not e.boss and Fr.has_method("fall_fx"):
+			var open_fn := func(x: float, z: float) -> void:
+				var y := ground_y(x, z)
+				keys.add(x, y + 0.8, z, 0, 8, 0, maxf(0.5, r * 0.4), [1.0, 0.72, 0.28], 2.4, 18, 0.45)
+				if r > 2: explosion(x, y + 0.8, z, r * 0.9, "fire")
+			Fr.fall_fx({"x": e.x, "z": e.z, "yaw": e.yaw}, G, r, float(d.get("center", 0.6)) * 2 * sc, open_fn, Fr.lie(e))
+		return
+	var n := 0 if shown else roundi(1 + r * 1.2)   # too many at once (or not ready yet): a few plates
+	if not spend(2 + n):
+		if not shown: sparks(e.x, cy, e.z, 4, 5, [4, 2.5, 1.1], 0.35, 0.08)
+		return
+	var g := _sys("Ground")
+	if r > 0.6 and g: g.mark("blood", e.x, e.z, 0.5 + r * 0.55, {"life": 9, "tint": [0.012, 0.01, 0.009]})   # a stain of oil
+	for i in n:
+		var a := randf() * TAU; var sp := 2 + randf() * 3
+		chunks.add(e.x + (randf() - 0.5) * r, cy, e.z + (randf() - 0.5) * r, cos(a) * sp + dx, 3 + randf() * 4, sin(a) * sp + dz, r * (0.14 + randf() * 0.14), cols[i % 2], 1.6 + randf(), 12)
+	dir_sparks(e.x, cy, e.z, dx * 0.25, 1, dz * 0.25, roundi(3 + r * 2.5), 5 + r * 2, [4, 1.6, 0.4], 0.38, 0.07)   # batch 51: one tight, directional spray
+	if r > 0.8: sparks(e.x, cy, e.z, roundi(2 + r * 2), 4 + r * 2, [4, 2.5, 1.1], 0.4, 0.08)
+	smoke(e.x, cy, e.z, roundi(1 + r * 0.8), 0.5 + r * 0.45, [0.07, 0.05, 0.045], 0.6, 0.9, 1.3)
+	if r > 1: light(e.x, cy, e.z, 3 + r * 2.4, [4, 2, 0.7], 0.14, 0.5)
+	if big or crowd <= 3 or randf() < 0.5: keys.add(e.x, cy + r * 0.4, e.z, (randf() - 0.5) * 2, 6 + r * 1.2, (randf() - 0.5) * 2, maxf(0.35, r * 0.45), [1.0, 0.72, 0.28], 2.0, 22, 0.45)   # the wind-up key: signature beat
+	if big: ring(e.x, e.y + 0.15, e.z, r * 1.8, [2.4, 1.6, 0.8], 0.35); _shake_at(minf(0.9, r * 0.12), e.x, e.z)
+
+# ------------------------------------------------------------------------------------------------------------- floating text
+func text(x: float, y: float, z: float, s: String, cls := "", life := 0.9) -> void:
+	if texts.size() > 40: return
+	var L: Label3D = null
+	for n in _text_nodes:
+		if not n.visible: L = n; break
+	if L == null:
+		L = Label3D.new(); L.billboard = BaseMaterial3D.BILLBOARD_ENABLED; L.no_depth_test = true; L.fixed_size = true
+		L.pixel_size = 0.0011; L.outline_size = 10; L.outline_modulate = Color(0, 0, 0, 0.75); L.render_priority = 20; L.outline_render_priority = 19
+		L.shaded = false; L.double_sided = true
+		var ff = load("res://assets/ui/fonts/clockwork_serif_normal_700.woff")
+		if ff is Font: L.font = ff
+		root.add_child(L); _text_nodes.append(L)
+	L.text = s; L.font_size = 34 if cls.begins_with("crit") else 30
+	L.modulate = TEXT_COL.get(cls.split(" ")[0], TEXT_COL[""]); L.position = Vector3(x, y, z); L.visible = true
+	texts.append({"node": L, "x": x, "y": y, "z": z, "life": life, "max": life})
+
+func update_texts(dt: float) -> void:
+	var keep: Array = []
+	for t in texts:
+		t.life -= dt
+		var L: Label3D = t.node
+		if t.life <= 0: L.visible = false; continue
+		keep.append(t)
+		t.y += dt * 1.6
+		var kq: float = t.life / t.max; var u := minf(1.0, (1 - kq) * 4)
+		var ob := 1.0 + 2.70158 * pow(u - 1.0, 3) + 1.70158 * pow(u - 1.0, 2)   # Ease.outBack
+		L.position = Vector3(t.x, t.y, t.z); L.scale = Vector3.ONE * (0.8 + 0.4 * ob); L.modulate.a = minf(1.0, kq * 2.5)
+	texts = keep
+
+# ------------------------------------------------------------------------------------------------------------- ambient weather
+func update_ambient(dt: float) -> void:
+	if not world_built(): return
+	var w := _sys("World"); var reg: Dictionary = w.get("region") if w.get("region") is Dictionary else {}
+	var kind := str(reg.get("particle", ""))
+	if kind == "": return
+	_amb_t += dt
+	var rate := 70.0 if kind == "snow" else 45.0 if kind == "embers" else 22.0
+	var n := floori(_amb_t * rate)
+	if n <= 0: return
+	_amb_t -= n / rate
+	var cp := _cam_pos()
+	for i in mini(n, 40):
+		var x := cp.x + (randf() - 0.5) * 90; var z := cp.z - 20 + (randf() - 0.5) * 90
+		match kind:
+			"petals": petal.add(x, 14 + randf() * 8, z, 1.4 + randf(), -1.2, 0.4, 9, 0.16, 0.14, [1.0, 0.62, 0.72], 0.95, null, 0, 0, 0, randf() * 6, 2.5, 0.08)
+			"leaves": petal.add(x, 14 + randf() * 8, z, 1.8 + randf(), -1.6, 0.6, 8, 0.22, 0.2, [0.85, 0.22, 0.05] if randf() < 0.5 else [0.95, 0.55, 0.08], 0.95, null, 0, 0, 0, randf() * 6, 3, 0.08)
+			"drips": petal.add(x, 12 + randf() * 6, z, 0.4, -5.5, 0.2, 3, 0.05, 0.16, [0.75, 0.9, 0.85], 0.7, null, 0, 0, 0, 0, 0.2, 0.02)
+			"dust": petal.add(x, 2 + randf() * 8, z, 1.0 + randf(), -0.3, 0.3, 9, 0.1, 0.1, [0.72, 0.68, 0.6], 0.6, null, 0, 0, 0, randf() * 6, 1.2, 0.05)
+			"snow": petal.add(x, 16 + randf() * 8, z, 0.6, -2.0, 0.2, 9, 0.12, 0.12, [1, 1, 1], 0.9, null, 0, 0, 0, 0, 0.5, 0.1)
+			"embers": add.add(x, randf() * 3, z, (randf() - 0.5), 1.6 + randf() * 1.5, (randf() - 0.5), 4.5, 0.12, 0.05, [4, 1.3, 0.2], 0.9, [2, 0.3, 0.05], -0.1, 0.2)
+
+# ------------------------------------------------------------------------------------------------------------- Bus "fx" (Captain's arts)
+## The Captain port sends its visual extras as Bus "fx"(kind, {x, y, z, r, lv, ...}): drawn here with V6.2's own calls for them.
+func _on_bus_fx(kind = null, o = null, _c = null) -> void:
+	if not (o is Dictionary): o = {}
+	var x := float(o.get("x", 0.0)); var y := float(o.get("y", 0.0)); var z := float(o.get("z", 0.0)); var r := float(o.get("r", 1.0)); var lv := int(o.get("lv", 1))
+	match str(kind):
+		"ring":
+			pri += 1; ring(x, y, z, r, [2.6, 2.0, 1.2], 0.4 + 0.05 * lv); smoke(x, y + 0.2, z, 2 + lv, 0.6 + r * 0.25, [0.55, 0.48, 0.4], 0.45, 0.7, 0.6); pri -= 1
+		"slam":
+			pri += 1; explosion(x, y, z, r, "blast"); ring(x, y + 0.15, z, r * 1.4, [2.6, 1.8, 0.9], 0.5); pri -= 1
+			var g := _sys("Ground")
+			if g: g.blast(x, y, z, r, "blast", null)
+		"spike":
+			pri += 1; dir_sparks(x, y + 0.2, z, 0, 1, 0, 6, 7, [4, 2.2, 0.8], 0.35, 0.08); smoke(x, y + 0.2, z, 2, 0.8, [0.5, 0.45, 0.4], 0.45, 0.8, 1.0); pri -= 1
+			var g := _sys("Ground")
+			if g: g.mark("crack", x, z, 1.4, {"life": 8})
+		"beam":
+			var a = o.get("a"); var b = o.get("b")
+			if a is Vector3 and b is Vector3: beam(a.x, a.y, a.z, b.x, b.y, b.z, float(o.get("w", 0.08)), o.get("col", [3, 2.2, 1.2]), float(o.get("life", 0.06)))
+		"sparks": sparks(x, y, z, int(o.get("n", 8)), float(o.get("speed", 5.0)), o.get("col", [4, 2.6, 1.2]), 0.4, 0.08)
+		_:
+			if has_method(str(kind)) and o.has("args"): callv(str(kind), o.args)
