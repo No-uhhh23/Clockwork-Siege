@@ -15,9 +15,9 @@ V6.2 exactly and cost no hand-porting. Only runtime logic gets rewritten in GDSc
 `godot`, merges back into `godot` when its chunk is green, and updates its own section here. Order inside each: get it
 running on the shared contracts below first (stubs where a neighbour isn't done), then fill in V6.2's detail.
 1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.
-   Still open: the Meadow (V6.2's camera-following grass tile shader, KS_MEADOW), flora wind sway (MAT 'flora'), matching
-   V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi light), bought tower
-   posts flattening the ground under them, the Perf tier hook (World.thin).
+   Chunk 2 DONE (Dec 20): the Meadow grass tile, flora wind + see-through, ground levelled under bought posts.
+   Still open: matching V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi
+   light), the meadow's scorch (burnt grass, FX), the Perf thread calling World.set_tier(key) / World.thin(flora, far).
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
    Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
    falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
@@ -25,8 +25,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-3 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-4 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   TPA third-person reload animations, throwables (R), cloth/skirt/cape swing, pilot (PA).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
    Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
@@ -148,6 +148,13 @@ CORE grid with the mesh's triangle split, then the far grid), `ground_y`, `floor
 pad, ring, sigil}]), `bridges`, `rivers`, `lakes`, `rock_solids`, `gates`, `paths`, `gate_routes`, `gate_of`, `castle_h`,
 `water_y`, `region` (data/regions.json entry), `map` (MAPS entry + world.json), `root` (the node everything is drawn under),
 `sun`, `env`; signal `built(map_index)`. Constants PLAY, R_WALL, CASTLE_PLATEAU, PATH_HW, APPROACH_LEN, SPAWN_HIDE, PAD_TOP_R.
+Meadow (scripts/world/meadow.gd + shaders/world/ks_meadow.gdshader): V6.2's grass tile round the view, one MultiMesh (16k
+clumps, 10k drawn on "high"; `World.set_tier(key)`: lite/low none, medium 5k, ultra 16k), planted on the height texture, thinned
+by a density texture built at load like Meadow.build, gusts, parts round `/root/Captain` (reads its x, z, air if that autoload
+exists). Flora props (trees, shrubs, tufts) use shaders/world/ks_flora.gdshader: wind sway + screen-door see-through near the
+camera and between the camera and `flora_eye` (World sets it to the captain, else the strategic camera's target).
+Bought posts: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
+3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
 
@@ -265,7 +272,12 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
   copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
   in V6.2 too (its fore-end grip at gl 0.42 is out of CapIK reach from the left shoulder), so that is faithful, not a bug.
-- Not yet (next chunks): TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
+- Chunk 4 (`cap_fpv.gd` CapFPV = Captain.arms.vm, under the camera while aiming): V6.2's first-person arms for every ranged weapon
+  (bow/yumi draw and nock, long guns rammed, javelin, sling whirl + thrust, slingshot, chistera, mortar fire-pot, mini1, the twin
+  minis/rockets). Assets by `tools/extract/export_fpv.js` -> assets/models/fpv (arms.glb: fingers/thumbs are real skinned meshes on
+  bones hroot/f<i>_<j>/t0/t1, curled per frame; w_<key>.glb weapons with parts named after FPV's W.p; thr_<id>.glb throwables).
+  Shots: `tests/captain_fpv_shots.gd`. Not yet: ammo belts, the throw while aiming, the view guard, V6.2's separate depth pass.
+- Not yet (next chunks): TPA worked third-person ranged anims (reload choreography, bow string, sling cords), throwables (R),
   spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,

@@ -21,6 +21,8 @@ var blade_tier := 3   # the katana line's look at evo 0 (ARMOR_SETS.weapon tier:
 var aimK := 0.0
 var fireT := 0.0
 var spinV := 0.0
+var spinA := 0.0        # the rotary barrels' angle
+var shot_t := -99.0      # sim time of the last shot (first-person arms)
 var kick := 0.0
 var shots := 0
 var vm: Node3D        # the first-person weapon (a copy of the one in his hand)
@@ -114,6 +116,7 @@ func update(C, dt: float, real_dt: float) -> void:
 	var ST := stage()
 	var want: bool = C.inp.atk and not (C.act and C.act.kind == "dodge")
 	spinV = Captain.damp(spinV, 1.0 if want and ST.get("spin", false) else 0.0, 2.2 if want else 1.4, dt)
+	spinA = fmod(spinA + spinV * 40.0 * dt, TAU)
 	if want or aimK > 0.5:
 		C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, dt * (30.0 if aimK > 0.5 else 14.0))
 		if want:
@@ -147,8 +150,8 @@ func aim_point(C, rng: float) -> Dictionary:
 	return { p = o + d * bt[0], hit = bt[1] }
 
 func muzzle(C) -> Vector3:
-	if aimK > 0.5 and vm and vm.is_inside_tree():
-		return vm.global_transform * Vector3(0, 0.6, 0)
+	if aimK > 0.5 and vm and vm.is_inside_tree() and vm.visible:
+		return vm.muzzle_world()
 	var f := Vector3(sin(C.yaw), 0, cos(C.yaw))
 	var r := Vector3(cos(C.yaw), 0, -sin(C.yaw))
 	return Vector3(C.x, C.y + 1.55, C.z) + f * 1.1 - r * 0.25
@@ -157,6 +160,7 @@ func shoot(C) -> void:
 	var ST := stage()
 	var RS := ranged_stats()
 	fireT += 1.0 / maxf(0.05, RS.rate)
+	shot_t = C.sim_t
 	shots += 1
 	var m := muzzle(C)
 	var aim := aim_point(C, RS.range)
@@ -191,14 +195,7 @@ func view_model(C, on: bool, real_dt: float) -> void:
 		if vm: vm.visible = false
 		return
 	if vm == null:
-		vm = C.rig.weapon.duplicate()
-		vm.name = "ViewModel"
+		vm = CapFPV.new()   # V6.2 FPV: his own forearms and hands working the weapon
 		cam.add_child(vm)
-		for mi in vm.find_children("*", "MeshInstance3D", true, false):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vm.visible = true
-	var P: Array = VM_POSE[vm_family()]
-	var mv := Vector2(C.mvx, C.mvz).length() > 0.5
-	var bob := sin(C.real_t * 9.0) * 0.012 if mv else sin(C.real_t * 1.6) * 0.004
-	vm.position = Vector3(P[0], P[1] + bob - kick * 0.02, P[2] + kick * 0.09)
-	vm.basis = Basis.from_euler(Vector3(-PI / 2 + P[4] + kick * 0.12, P[5], P[3]), EULER_ORDER_XYZ).scaled(Vector3.ONE * P[6])
+	vm.update(C, real_dt)
