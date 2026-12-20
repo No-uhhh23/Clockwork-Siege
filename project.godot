@@ -31,6 +31,7 @@ Towers="*res://scripts/towers/towers.gd"
 Possess="*res://scripts/possess/possess.gd"
 UI="*res://scripts/ui/ui.gd"
 Hud="*res://scripts/hud/hud.gd"
+Game="*res://scripts/game/game.gd"
 
 [display]
 

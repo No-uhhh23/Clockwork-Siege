@@ -27,6 +27,7 @@ func _initialize() -> void:
 		var H: Node = root.get_node("Hud")
 		U.start_battle(0, null)
 		for i in 3: await process_frame
+		if root.has_node("Game") and root.get_node("Captain").ctl: root.get_node("Captain").release_control()   # Game puts him on foot: the map view shows the panel
 		B.rights = 1
 		var pl: Variant = null
 		for p in root.get_node("World").plots:

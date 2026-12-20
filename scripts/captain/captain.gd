@@ -107,6 +107,7 @@ var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
+var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
 var tpa: CapTPA   # the ranged weapon worked in third person (cap_tpa.gd)
 var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
 var _mdx := 0.0
@@ -118,6 +119,7 @@ func _ready() -> void:
 	art = CapArt.new(self)
 	throws = CapThrow.new(self)
 	tpa = CapTPA.new(self)
+	gunfx = CapGunFx.new(self)
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
 	_actions()
 
@@ -211,8 +213,14 @@ static func seg_seg(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -> Dicti
 func alive() -> bool: return rig != null and mode != "down"
 
 ## Put him on the field (parent: the battle scene's 3D root). tier = the castle's level (CAP_TIER), stage = his look 1..10.
-func spawn(parent: Node3D, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -> void:
+func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -> void:
 	despawn()
+	if parent == null:   # Battle.start spawns him with no parent: the battle scene (Game), else the World's root
+		var G := _n("Game")
+		var p: Variant = G.scene if G and G.get("scene") else (_n("World").root.get_parent() if _n("World") and _n("World").root else get_tree().current_scene)
+		if not (p is Node3D):   # headless sims: no 3D scene, give him one
+			p = Node3D.new(); p.name = "CaptainField"; get_tree().root.add_child(p)
+		parent = p
 	_root = parent
 	tier = clampi(tier_, 1, 6)
 	stage = stage_ if stage_ > 0 else CAP_STAGE_BASE[tier]
@@ -238,6 +246,7 @@ func despawn() -> void:
 		art.catch_axes(true); art.waves.clear(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
+	if gunfx: gunfx.clear()
 	rig = null; trail = null
 
 ## Change his look (1..10) or weapon; keeps where he stands
@@ -318,7 +327,7 @@ func take_control(cam: Camera3D = null) -> void:
 	if player_input: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Bus.emit("captainControl", true)
 
-func release_control() -> void:
+func release_control(_to_map := true) -> void:
 	if not ctl: return
 	ctl = false
 	if player_input: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -399,6 +408,7 @@ func step(dt: float, real_dt: float) -> void:
 	update_act(dt)
 	art.update(real_dt, dt)
 	throws.update(dt)
+	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t)
 	if ctl: update_camera(real_dt)
@@ -507,7 +517,7 @@ func update_control(real_dt: float, dt: float) -> void:
 	if inp.interact_hit:
 		var t = interact_target()
 		if t != null: start_leap(t, true)
-		else: Bus.emit("sfx", "deny", {})
+		elif not (_n("Game") and _n("Game").foot_interact()): Bus.emit("sfx", "deny", {})
 
 func interact_target():
 	var best = null
@@ -886,6 +896,12 @@ func on_cut(e) -> void:
 	kills += 1
 	Bus.emit("captainKill", e)
 
+func _damage_kind(e, dmg: float, kind: String) -> void:
+	var E := _n("Enemies")
+	if E and E.has_method("damage"): E.damage(e, dmg, kind, src, {})
+	else: Bus.emit("captainStrike", e, dmg, {})
+	if not ev(e, "alive", true): on_cut(e)
+
 func _damage(e, dmg: float, opts) -> void:
 	var E := _n("Enemies")
 	if E and E.has_method("damage"): E.damage(e, dmg, "melee", src, opts if opts else {})
@@ -1181,4 +1197,6 @@ func update_camera(real_dt: float) -> void:
 	rig.g.visible = not hide
 	arms.view_model(self, hide, real_dt)
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
-	camera.fov = damp(camera.fov, 71.0 + 6.0 * sprk * (1.0 - arms.aimK) - arms.aimK * 16.0, 6, real_dt)
+	var f0 := 71.0 + 6.0 * sprk * (1.0 - arms.aimK)
+	var zst = arms.stage() if not arms.is_melee() else {}
+	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0, 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further

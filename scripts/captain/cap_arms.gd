@@ -156,6 +156,7 @@ func update(C, dt: float, real_dt: float) -> void:
 			C.combat_t = C.sim_t
 	if want and fireT <= 0.0 and (not ST.get("spin", false) or spinV > 0.55):
 		shoot(C)
+	if ST.get("rocket", false) and want and twin() and C.gunfx: C.gunfx.trigger()   # batch 47: the nest on his back
 
 ## Arms.aimPoint(range, 0, exact): the view ray stops at the first foe it passes through (or the ground) - no aim assist (batch 51)
 func aim_point(C, rng: float) -> Dictionary:
@@ -284,10 +285,14 @@ func _go(C) -> void:
 	var tw := twin()
 	var both: bool = tw and ST.get("spin", false)
 	if both:
-		_go_from(C, ST, muzzle(C, false), 1.0 / 2.6)
-		_go_from(C, ST, muzzle(C, true), 1.0 / 2.6)
+		for sd in [false, true]:
+			var m := muzzle(C, sd)
+			_go_from(C, ST, m, 1.0 / 2.6)
+			if C.gunfx: C.gunfx.eject(m, sd)
 	else:
-		_go_from(C, ST, muzzle(C, tw and side_n == 1), 1.0)
+		var m := muzzle(C, tw and side_n == 1)
+		_go_from(C, ST, m, 1.0)
+		if ST.get("spin", false) and C.gunfx: C.gunfx.eject(m, false)   # batch 53: the one minigun throws its cases too
 
 func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 	var RS := ranged_stats()
