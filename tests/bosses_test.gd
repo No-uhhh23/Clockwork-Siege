@@ -91,5 +91,19 @@ func _init() -> void:
 		var g1: float = LT.gold + (LT.coins.size() if LT.get("coins") != null else 0)
 		if hearts == 3: check(g1 > g0, "a full-hearted warden's heart shatters into gold (gold + coins %d -> %d)" % [g0, g1])
 		else: check(B.hearts == 3, "a warden's heart is regained (%d)" % B.hearts)
+	# the close-up: FoeIntro circles the heart; a skip pays out at once
+	var Hd: Node = root.get_node("Hud")
+	Hd.build()
+	E.clear(); B.state = "wave"; B.hearts = 2
+	var w2: Foe = E.spawn("kohitsuji", B.path_for(0), 30.0, 0.0, {"heart": 1, "scale": 2.0})
+	HB.init(w2, 1); E.kill(w2, null)
+	var I: Control = Hd.intro
+	check(I.cur is Dictionary and I.cur.get("heart") is Dictionary, "the heart close-up starts")
+	for i in 20: HB._process(1.0 / 30.0); Hd.update(1.0 / 30.0)
+	if I.cur is Dictionary: I.finish()
+	HB._process(1.0 / 30.0)
+	check(B.hearts == 3, "a skipped close-up pays out at once (%d)" % B.hearts)
+	for i in 120: HB._process(1.0 / 30.0)
+	check(HB.drops.is_empty(), "the heart and its tag are cleared")
 	print("BOSSES PASS" if fails.is_empty() else "BOSSES FAIL %d: %s" % [fails.size(), ", ".join(fails)])
 	quit(0 if fails.is_empty() else 1)

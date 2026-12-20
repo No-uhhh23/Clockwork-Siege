@@ -3,7 +3,8 @@ extends Node
 ## warden's back, beating. When the warden falls the heart rises; at 2 s it pays out: a lost heart comes back (Battle.regain_heart),
 ## or with all three full it SHATTERS into ruby and diamond shards and rains gold (HEART_GOLD x decade x realm gold x 1.4).
 ## Battle calls HeartBoss.init(e, n) when a warden spawns; the drop listens to Bus 'foeDeath' (V6.2 Loot.onKill called drop; Loot.on_kill does too, drop() runs once).
-## Not here yet: the close-up (FoeIntro / Cine, Game thread). The gold is Loot coins flying home (or the purse without field loot).
+## The close-up: Hud's FoeIntro holds the fight while the camera circles the rising heart (letterbox, "The warden falls" card);
+## a skip pays out at once. Over it a "+gold" (or "+1" heart) tag counts up (batch 46). The gold is Loot coins flying home.
 
 const HEART_GOLD := 1000
 const CAP_HEARTS := 3
@@ -104,6 +105,7 @@ func drop(e: Foe) -> void:
 		"gold": roundi(HEART_GOLD * maxi(1, e.heart_boss) * rg * 1.4), "ft": 0.0, "hold": 2.6, "orb": null, "g_t": 0.0}
 	m.position = Vector3(D.x, y0, D.z)
 	drops.append(D)
+	_closeup(D)
 	KsU.sfx("relicDrop", {"possessed": true})
 	Bus.emit("heartDrop", D)
 
@@ -116,6 +118,7 @@ func resolve(D: Dictionary) -> void:
 	if D.regain and B and B.active:
 		B.regain_heart()
 		if hud_on: Hud.toast("A heart regained · %d of %d" % [B.hearts, CAP_HEARTS])
+		_tag(D)
 		KsU.sfx("levelUp", {"possessed": true})
 		KsU.fx(&"glow", [D.x, y, D.z, 9, [4, 0.6, 0.9], 0.7])
 		var Bo: Node = FoeMath.sys("Bosses")
@@ -139,12 +142,84 @@ func resolve(D: Dictionary) -> void:
 				var c: Dictionary = L.coins[i]; c.st = 2; c.tgt = tgt; c.half = false; c.t = 0.0
 		elif L and L.has_method("add_gold"): L.add_gold(D.gold, D.x, D.z)
 		if hud_on: Hud.toast("The heart shatters · +%d gold" % D.gold)
-		_announce(D)
+		_announce(D); _tag(D)
 		KsU.sfx("boomBig", {"x": D.x, "z": D.z, "possessed": true}); KsU.sfx("gearGet", {"possessed": true})
 		KsU.fx(&"glow", [D.x, y, D.z, 10, [4, 1.2, 1.4], 0.6])
 	Bus.emit("heartResolved", D)
 
-## batch 46: the heart breaks open on a golden orb (the "+gold" tag over it is the HUD's: Bus 'heartResolved' carries D.gold)
+## V6.2 drop's FoeIntro branch: the close-up circles the heart (FoeIntro.cur.heart = D; its update() times it and finish() ends it)
+func _intro() -> Control:
+	var H: Node = FoeMath.sys("Hud")
+	var I: Variant = H.get("intro") if H else null
+	return I if I is Control and is_instance_valid(I) else null
+
+func _closeup(D: Dictionary) -> void:
+	var I := _intro()
+	if I == null or not I.has_method("on") or not I.on() or I.cur != null: return
+	if Nb.v("Cine", "on", false): return   # (a breach cinematic owns the camera)
+	I.cur = {"id": "heart", "e": null, "heart": D, "t": 0.0, "dur": 3.8 if D.regain else 4.7}   # long enough to read the +gold
+	I._hold(true)
+	D.cine = true
+	if Nb.v("Cam", "camera") != null:
+		Nb.do("Cam", "show_spot", [{"x": D.x, "y": D.y0, "z": D.z, "r": 6.2, "cy": D.y0 + 2.6, "ly": D.y0 + 1.8, "fov": 42.0, "spin": 0.95, "center": true, "in_s": 0.5}])
+	if I.big: I.big.queue_free()
+	var B: Node = FoeMath.sys("Battle")
+	var big := Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85
+	big.grow_horizontal = Control.GROW_DIRECTION_BOTH; big.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var rows := [["THE WARDEN FALLS", 13, Color("#ff9f80"), null], ["A heart regained" if D.regain else "The heart shatters", 48, Color("#fff3da"), Kit.serif],
+		[("+1 heart · %d of %d" % [(B.hearts if B else 0) + 1, CAP_HEARTS]) if D.regain else ("Every heart is whole · it breaks into %d gold" % D.gold), 15, Color("#efe1ca"), null],
+		["Click to skip", 11, Kit.DIM, null]]
+	for r in rows:
+		var l := Kit.label(r[0], r[1], r[2], r[3]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if r[1] == 48: l.add_theme_color_override("font_outline_color", Color("#ff4a5e", 0.55)); l.add_theme_constant_override("outline_size", 10)
+		big.add_child(l)
+	I.add_child(big); I.big = big
+	big.modulate.a = 0.0
+	big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
+
+## is D's close-up still on (FoeIntro still showing it)?
+func _in_closeup(D: Dictionary) -> bool:
+	if not D.get("cine", false): return false
+	var I := _intro()
+	return I != null and I.cur is Dictionary and I.cur.get("heart") == D
+
+## batch 46: the heart breaks open on a golden orb, and over it a great "+700" counts up in gold (a regained heart: "+1" in red)
+func _tag(D: Dictionary) -> void:
+	var H: Node = FoeMath.sys("Hud"); var B: Node = FoeMath.sys("Battle")
+	if H == null or H.get("root") == null or (B and B.attract): return
+	var l := Kit.label("+1" if D.regain else "+0", 64, Color("#ff4a5e") if D.regain else Color("#ffcf4a"), Kit.serif)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); l.add_theme_constant_override("outline_size", 12)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	H.root.add_child(l)
+	D.tag = l
+
+func _tag_step(D: Dictionary) -> void:
+	var l: Variant = D.get("tag")
+	if not (l is Label) or not is_instance_valid(l): return
+	var f: float = D.ft; var T: float = D.hold
+	var cam := get_viewport().get_camera_3d()
+	var vs := get_viewport().get_visible_rect().size
+	var p := Vector2(vs.x / 2, vs.y * 0.3)
+	var wp := Vector3(D.x, (D.m as Node3D).position.y + 1.25 + 0.35 * minf(1.0, f), D.z)
+	if cam and not cam.is_position_behind(wp):
+		var q := cam.unproject_position(wp)
+		if q.x > 80 and q.x < vs.x - 80 and q.y > vs.y * 0.14 and q.y < vs.y * 0.9: p = q
+	var sc := (0.4 + 0.75 * (1.0 - pow(1.0 - f / 0.22, 3.0))) if f < 0.22 else (1.15 - 0.15 * (f - 0.22) / 0.14 if f < 0.36 else 1.0)
+	l.pivot_offset = l.size / 2; l.scale = Vector2.ONE * sc
+	l.position = p - Vector2(l.size.x / 2, l.size.y)
+	l.modulate.a = maxf(0.0, (T - f) / 0.45) if f > T - 0.45 else 1.0
+	if not D.regain:
+		var n := roundi(D.gold * (1.0 - pow(1.0 - clampf(f / 0.9, 0.0, 1.0), 3.0)))
+		if n != D.get("_n", -1):
+			D._n = n; l.text = "+%d" % n
+			if f - D.get("_ct", -1.0) > 0.07: D._ct = f; KsU.sfx("coin", {"n": D.gold / 12.0, "possessed": true})
+
+func _untag(D: Dictionary) -> void:
+	var l: Variant = D.get("tag")
+	if l is Label and is_instance_valid(l): l.queue_free()
+	D.tag = null
+
 func _announce(D: Dictionary) -> void:
 	if _orb.is_empty():
 		var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 16; sm.rings = 8
@@ -186,15 +261,15 @@ func _process(dt: float) -> void:
 		var r := minf(1.0, D.t / 1.2); var y: float = D.y0 + 2.2 * (1.0 - (1.0 - r) * (1.0 - r))
 		var k := 1.05 * (1.0 + 0.22 * beat(D.t * 1.4))
 		if D.done:
-			D.ft += dt; _orb_step(D, dt)
+			D.ft += dt; _orb_step(D, dt); _tag_step(D)
 			k *= (1.0 + D.ft * 2.5) if D.regain else maxf(0.0, 1.0 - D.ft * 6.0)
 		var m: Node3D = D.m
 		m.position = Vector3(D.x, y, D.z); m.rotation.y += dt * (1.2 + 3.0 * r)
 		m.scale = Vector3.ONE * maxf(0.001, k * maxf(0.0, 1.0 - D.ft * 1.6) if (D.regain and D.done) else k)
 		if D.orb: (D.orb as Node3D).position = Vector3(D.x, y, D.z)
-		if D.t >= 2.0 and not D.done: resolve(D)
+		if not D.done and (D.t >= 2.0 and not (_in_closeup(D) and _intro().cur.t < 2.0) or D.get("cine", false) and not _in_closeup(D)): resolve(D)   # a skipped close-up pays out at once
 		if D.done and D.ft > D.hold:
-			m.queue_free()
+			m.queue_free(); _untag(D)
 			if D.orb: (D.orb as Node).queue_free()
 			continue
 		keep.append(D)
@@ -213,6 +288,7 @@ func clear() -> void:
 	var B: Node = FoeMath.sys("Battle")
 	for D in drops:
 		if not D.done and B and B.active and B.state != "defeat" and B.state != "breach": resolve(D)
+	for D in drops: _untag(D)
 	for o in list + drops + shards:
 		if is_instance_valid(o.m): (o.m as Node).queue_free()
 		if o.get("orb") and is_instance_valid(o.orb): (o.orb as Node).queue_free()

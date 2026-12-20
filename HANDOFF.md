@@ -32,8 +32,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
-   Heart wardens" below. Still open: the real fracture on death (Frac, FX thread; a simple topple stands in), the heart close-up
-   (FoeIntro/Cine, Game thread), Captain routing his blows through `Bosses.cap_dmg`.
+   Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
+   Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
+   - **FX thread**: `Frac.boss(b)` (the real break-apart of a dead boss) and `Frac.on / fall(e) / lie(e)` for Spill's delayed burst.
+   - **Captain thread**: route every blade / slam blow through `Bosses.cap_dmg(e, a, dtype, src, opts)` (V6.2 capDmg, 15 call
+     sites in V6.2's section 28: grep `Bosses.capDmg`), so the seal and Hud.cap_struck see them.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
@@ -424,6 +427,14 @@ Autoloads `Bosses` (scripts/bosses/bosses.gd), `Spill` (spill.gd), `HeartBoss` (
   `gate_max * BOSS_MENACE.wall(0.065) * batK * (rage ? 1.25 : 1)`. The stub ignores it.
 - **Death**: `Frac.boss(b)` if a Frac autoload exists (b = {e, id, root, parts, x, y, z, col}); else the body kneels, topples and
   sinks (4.4 s) with fire bursts. Spill.on_death uses `Frac.fall/lie` if present, else bursts at once (V6.2 without Frac).
+- **Heart close-up**: HeartBoss.drop sets `Hud.intro.cur = {id: "heart", heart: D, t, dur}` and calls `_hold(true)` (FoeIntro times
+  and ends it; the sim holds via Game._running), Cam.show_spot circles the heart, the card is FoeIntro's `big`. A skip (cur no
+  longer D) pays out at once. The "+gold" / "+1" tag is a Label on Hud.root that tracks the heart on screen and counts up.
+- **Handoffs**: (FX) `Frac.boss(b) -> bool`: b = {e, uid, id, root (Node3D with the body MultiMesh + part pivots, in its death
+  pose), parts, x, y, z, col}; return true to take the body (Bosses then frees the root), V6.2 Frac.boss + fallFx (knees, over,
+  crack open, gears and keys fly, fire bursts along the fallen body). Spill.on_death calls `Frac.fall(e) -> [?, delay]` and
+  `Frac.lie(e) -> {x, z}` when `Frac.on`. (Captain) `Bosses.cap_dmg` as above; until then modify_damage counts melee/blast blows
+  whose src is `{kind: "captain"}` (Captain.src), which already makes the seal work.
 - **Tests**: `godot --headless --path . --script tests/bosses_test.gd [-- --only=gasha,nio --secs=60]` (all 15 bosses on map 0
   with towers on every plot: acts, seal up + broken by captain blows, spill, telegraphs, tower/wall hits, death + topple, both heart
   warden payouts; BOSSES PASS in ~10 s). Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/bosses_shot.gd`
