@@ -1,0 +1,607 @@
+extends Node
+## Autoload `Battle` (V6.2 section 19, game.js 23709-24297): one map's session. Prep window and intermissions (call the next
+## wave early for a bonus, auto-skip), spawners for every group / boss / warlord / brute / giant / titan / heart warden / dread
+## of a wave, the anti-stall frenzy, wave cleared -> build rights, castle growth, the siege director, mending; victory, endless
+## freeplay, defeat, hearts, campaign XP, and the autosave snapshot (SAVE.run shape v4). Steps itself (with Waves.siege and
+## Enemies) at the physics rate while a battle is on; tests set `manual = true` and call step(dt).
+## Neighbours not ported yet are optional (Castle -> CastleStub, Towers, Loot, Captain, Save, Meta, Hud...): see FoeMath.sys.
+
+const PREP_T := 20.0
+const PREP_BOSS_T := 35.0
+const PREP_FREE_T := 15.0
+const PREP_MAX := 120.0
+const AUTO_T := 5.0
+const AUTO_BOSS_T := 5.0
+const FIRST_PREP_T := 6.0
+const CAP_HEARTS := 3
+const SPAWN_HIDE := 45.0
+const APPROACH_LEN := 115.0
+const PATH_HW := 2.6
+
+var active := false
+var attract := false            # the title screen's battle / bots (no siege director, no saves)
+var manual := false             # tests drive step(dt) themselves
+var dev := false
+var auto_wave := false          # SAVE.settings.autoWave (Save overrides when present)
+var map_idx := 0
+var map: Dictionary = {}
+var wave := 0
+var free := false
+var state := "idle"             # idle | prep | wave | between | breach | victory | defeat
+var spawners: Array = []
+var gate := 100.0
+var gate_max := 100.0
+var between_t := 0.0
+var between_max := 0.0
+var bonus_t := 0.0
+var bonus_max := 1.0
+var wave_data: Dictionary = {}
+var next_wave: Dictionary = {}
+var wave_time := 0.0
+var wave_start_t := 0.0
+var total_time := 0.0
+var leak_flash := 0.0
+var stats: Dictionary = {}
+var hearts := CAP_HEARTS
+var hearts_out := false
+var sword_start := true
+var prep_started := false
+var started_first := false
+var unlock_idx := 0
+var rights := 0
+var plot_tier := 1
+var relic_due := 0
+var asc_due := 0
+var up_frac := 0.0
+var od_left := 1
+var won_at := 0
+var wave_hp := 0.0
+var gold_k := 1.0
+var batter_k := 1.0
+var global_detect := false
+var paths: Array = []           # stub paths (until World.paths exists)
+var gate_routes: Array = []
+var _stub_castle := CastleStub.new()
+var _why: Variant = null
+
+func castle() -> Object:
+	var c := FoeMath.sys("Castle")
+	if c and c.has_method("batter") and c.has_method("outer_r"):
+		return c
+	return _stub_castle
+
+func is_prep() -> bool:
+	return state == "prep" or state == "between"
+
+func waves_total() -> int:
+	return int(map.get("waves", 0))
+
+func _settings() -> Dictionary:
+	var sv := FoeMath.sys("Save")
+	if sv and sv.get("data") is Dictionary and sv.data.get("settings") is Dictionary:
+		return sv.data.settings
+	return {"autoWave": auto_wave}
+
+func _sys_call(name: String, method: String, args: Array = []) -> Variant:
+	var s := FoeMath.sys(name)
+	if s and s.has_method(method): return s.callv(method, args)
+	return null
+
+# ------------------------------------------------------------------------------------------------- start / cleanup
+func start(mi: int, resume: Variant = null) -> void:
+	cleanup()
+	map_idx = mi
+	map = Waves.MAPS[mi]
+	var world := FoeMath.sys("World")
+	if world and world.has_method("build"): world.build(mi)
+	_build_paths()
+	Enemies.clear()
+	for s in ["Combat", "FX", "Units"]: _sys_call(s, "clear")
+	wave = 0; free = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
+	Waves.dread.reset()
+	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
+	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0}
+	started_first = false; won_at = 0
+	hearts = CAP_HEARTS; hearts_out = false
+	active = true
+	plot_tier = 1
+	var c := castle()
+	if c.has_method("reset"): c.reset()
+	batter_k = c.batter_k if c.get("batter_k") != null else 1.0
+	gate_max = c.max_hp()
+	gate = gate_max
+	sword_start = not attract
+	unlock_idx = 0; rights = 0; relic_due = 0; asc_due = 0; up_frac = 0.0
+	for s in ["Loot", "Villagers", "Guards"]: _sys_call(s, "reset")
+	_sys_call("Captain", "spawn")
+	Waves.siege.reset(1.2)
+	if resume is Dictionary: restore(resume)
+	od_left = od_charges(maxi(1, wave))
+	next_wave = Waves.make(map_idx, wave + 1)
+	Bus.emit("battleStart", self)
+
+func cleanup() -> void:
+	for s in ["Towers", "Combat", "Units", "FX", "Loot", "Villagers"]: _sys_call(s, "clear")
+	Enemies.clear()
+	_sys_call("Captain", "despawn")
+	active = false
+
+static func od_charges(w: int) -> int:
+	return clampi(int(w / 5), 1, 5)
+
+# ------------------------------------------------------------------------------------------------- paths
+## Foe routes: World.paths / World.gate_routes once World is ported; else built from Nav.routes; else straight stub routes
+## (a march in from APPROACH_LEN m beyond each camp, then straight to the castle wall).
+func _build_paths() -> void:
+	paths = []; gate_routes = []
+	var world := FoeMath.sys("World")
+	if world and world.get("paths") is Array and world.paths.size():
+		paths = world.paths; gate_routes = world.gate_routes
+		return
+	var spawns: Array = map.spawns
+	var g_of := {}
+	for gi in map.gates.size():
+		for si in map.gates[gi].spawns: g_of[int(si)] = gi
+	var nav := FoeMath.sys("Nav")
+	var routes: Array = []
+	if nav and nav.get("routes") is Array and nav.routes.size():
+		routes = nav.routes
+	else:
+		for si in spawns.size():
+			var sp := Vector2(spawns[si][0], spawns[si][1])
+			var dir := sp.normalized()
+			var pts := PackedVector2Array()
+			var ext := 0
+			for k in range(int(APPROACH_LEN / 8.0), 0, -1):
+				pts.append(sp + dir * (k * 8.0)); ext += 1
+			pts.append(sp)
+			pts.append(sp * 0.5)
+			pts.append(dir * CastleStub.R_WALL)
+			routes.append({"si": si, "pts": pts, "ext_n": ext})
+	for ri in routes.size():
+		var r: Dictionary = routes[ri]
+		var p := GamePath.new(r.pts, ri)
+		p.spawn = int(r.si)
+		var sp: Array = spawns[p.spawn]
+		p.ext_s = p.nearest(sp[0], sp[1]).s if int(r.get("ext_n", 0)) > 0 else 0.0
+		p.ground = true
+		p.gi = g_of.get(p.spawn, 0)
+		paths.append(p)
+	gate_routes = []
+	for gi in map.gates.size(): gate_routes.append([])
+	for p in paths: gate_routes[p.gi].append(p.idx)
+	for gi in gate_routes.size():
+		if gate_routes[gi].is_empty(): gate_routes[gi].append(0)
+
+func path_for(gi: int) -> GamePath:
+	var ids: Array = gate_routes[gi % gate_routes.size()] if gate_routes.size() else [0]
+	return paths[int(ids[randi() % ids.size()]) % paths.size()]
+
+# ------------------------------------------------------------------------------------------------- the step
+func _physics_process(dt: float) -> void:
+	if manual or not active:
+		return
+	step(dt)
+
+func _process(_dt: float) -> void:
+	if active: Enemies.render()
+
+## One fixed simulation step of the battle: spawners and state, the siege director, the foes.
+func step(dt: float) -> void:
+	update(dt)
+	Waves.siege.update(dt)
+	Enemies.update(dt)
+
+func update(dt: float) -> void:
+	if not active:
+		return
+	total_time += dt
+	stats.time += dt
+	if leak_flash > 0.0: leak_flash = maxf(0.0, leak_flash - dt)
+	var meta := FoeMath.sys("Meta")
+	global_detect = meta.detect_all() if meta and meta.has_method("detect_all") else false
+	# spawners: every foe picks one of its sector's camps and one of that camp's routes
+	if spawners.size():
+		for sp in spawners:
+			if sp.left <= 0: continue
+			sp.t -= dt
+			while sp.t <= 0.0 and sp.left > 0:
+				var path := path_for(int(sp.gate))
+				var opts := {"hp_mul": sp.hp_mul, "spd_mul": sp.spd_mul, "lk": sp.get("lk", 1.0)}
+				if sp.get("warlord"): opts.warlord = true; opts.relic = sp.get("relic", false); opts.scale = 1.4
+				if sp.get("brute"):
+					opts.brute = true; opts.scale = sp.scale
+					if sp.get("titan"): opts.titan = true
+					if sp.get("dread"): opts.dread = true
+				if sp.get("boss") and sp.get("scale"): opts.scale = sp.scale
+				if sp.get("heart"): opts.warlord = true; opts.relic = false; opts.scale = sp.scale; opts.heart = sp.heart
+				var back := 1e9
+				if sp.get("dread"): back = Waves.DREAD.back
+				elif sp.get("boss") or sp.get("warlord") or sp.get("brute") or sp.get("heart"): back = 70.0
+				elif sp.get("charge"): back = 50.0
+				elif sword_start and sp.wave <= 2: back = SPAWN_HIDE
+				var s0 := maxf(0.0, path.ext_s - back)
+				var lane := 0.0 if (sp.get("boss") or sp.get("warlord") or sp.get("heart")) else (randf() * 2.0 - 1.0) * PATH_HW
+				var e := Enemies.spawn(sp.id, path, s0, lane, opts)
+				if e:
+					e.wave_idx = sp.wave
+					if sp.get("charge"): e.rush = true
+					if sp.get("boss"): e.relic = false
+					if sp.get("warlord"): Bus.emit("warlordSpawn", e)
+					if sp.get("heart"): _sys_call("HeartBoss", "init", [e, sp.heart])
+				sp.left -= 1
+				sp.t += sp.gap
+		spawners = spawners.filter(func(s): return s.left > 0)
+	check_unlocks()
+	if state == "wave":
+		_sys_call("Spill", "update", [dt])
+		wave_time += dt
+		if spawners.is_empty() and wave_time > 110.0:
+			for e in Enemies.list: e.frenzy = true
+		if spawners.is_empty() and Enemies.list.is_empty():
+			wave_cleared()
+	elif dev and (state == "between" or state == "prep"):
+		between_t = maxf(between_t, 3.0); bonus_t = 0.0
+	elif state == "between" or (state == "prep" and prep_armed()):
+		between_t -= dt; bonus_t = maxf(0.0, bonus_t - dt)
+		if between_t <= 0.0:
+			if _settings().get("autoWave", false) and not attract and state == "between": call_wave()
+			else: start_wave()
+
+func _has_tower() -> bool:
+	var t := FoeMath.sys("Towers")
+	if t == null or not (t.get("list") is Array): return false
+	return t.list.any(func(x): return x.get("form"))
+
+func prep_armed() -> bool:
+	if attract: return false
+	if not sword_start and not _has_tower(): return false
+	if not prep_started:
+		prep_started = true
+		open_intermission(1)
+		if sword_start:
+			between_t = FIRST_PREP_T; between_max = FIRST_PREP_T; bonus_t = FIRST_PREP_T; bonus_max = FIRST_PREP_T
+	return true
+
+# ------------------------------------------------------------------------------------------------- build rights
+func check_unlocks() -> void:
+	if not sword_start: return
+	var uk: Array = KsData.table("unlock_kills")
+	if unlock_idx < 1 and stats.get("earn", 0) >= uk[0]:
+		unlock_idx = 1; grant_rights(1)
+
+func _plots() -> Array:
+	var w := FoeMath.sys("World")
+	return w.plots if w and w.get("plots") is Array else map.get("plots", [])
+
+func earned_total() -> int:
+	var n := rights
+	var t := FoeMath.sys("Towers")
+	if t and t.get("list") is Array:
+		n += t.list.filter(func(x): return x.get("form")).size()
+	return n
+
+func grant_rights(n: int) -> int:
+	n = mini(n, _plots().size() - earned_total())
+	if n <= 0: return 0
+	rights += n
+	Bus.emit("plotOpen", null, false)
+	Bus.emit("plotEarned", null, earned_total())
+	return n
+
+## Spend one build right (Towers calls this when a tower is raised on an earned plot). False when none is left.
+func use_right() -> bool:
+	if not sword_start: return true
+	if rights <= 0: return false
+	rights -= 1
+	return true
+
+func next_unlock_kills() -> int:
+	return int(KsData.table("unlock_kills")[0]) if sword_start and unlock_idx < 1 else 0
+
+# ------------------------------------------------------------------------------------------------- waves
+func open_intermission(w: int) -> void:
+	var nw: Dictionary = next_wave if next_wave.get("w") == w else {}
+	var bossy := nw.get("boss") != null or nw.get("warlord") != null
+	var win := PREP_BOSS_T if bossy else PREP_T
+	bonus_t = win; bonus_max = win
+	var auto: bool = _settings().get("autoWave", false)
+	between_t = (PREP_FREE_T if free else win) if attract else ((AUTO_BOSS_T if bossy else AUTO_T) if auto else PREP_MAX)
+	between_max = between_t
+
+func set_auto(on: bool) -> void:
+	_settings().autoWave = on
+	auto_wave = on
+	if state == "between" and not attract:
+		var bossy := next_wave.get("boss") != null or next_wave.get("warlord") != null
+		var t := AUTO_BOSS_T if bossy else AUTO_T
+		if on:
+			between_t = minf(between_t, t); between_max = minf(between_max, maxf(t, between_t))
+		else:
+			between_t = PREP_MAX; between_max = PREP_MAX
+
+## The player presses Begin / Ready. Calling early pays tower XP and a little gold for the seconds left.
+func call_wave() -> bool:
+	if state == "prep":
+		if not sword_start and not _has_tower(): return false
+		start_wave(); return true
+	if state == "between":
+		var left := maxf(0.0, bonus_t)
+		if left > 3.0:
+			var k := left / maxf(1.0, bonus_max if bonus_max else PREP_T)
+			var bonus := roundi((30 + wave * 12) * k)
+			var t := FoeMath.sys("Towers")
+			if t and t.get("list") is Array:
+				for tw in t.list:
+					if tw.get("form"):
+						tw.xp += bonus
+						if tw.has_method("add_kills"): tw.add_kills(k * (0.5 + wave * 0.03))
+						if tw.has_method("check_stars"): tw.check_stars()
+			var g := roundi(left * (1.0 + wave * 0.15) * Waves.realm_gold(map_idx))
+			_sys_call("Loot", "add_gold", [g, 0, 0, true])
+			Bus.emit("earlyCall", bonus, g)
+		start_wave(); return true
+	return false
+
+func start_wave() -> void:
+	if state == "victory" or state == "defeat": return
+	wave += 1
+	od_left = od_charges(wave)
+	var W := waves_total()
+	if wave > W: free = true
+	var wd: Dictionary = next_wave if next_wave.get("w") == wave else Waves.make(map_idx, wave)
+	# lean hordes switched during the break: compose again with the current setting
+	if wd.groups.size() and wd.groups.any(func(g): return g.get("lk", 1.0) < 1.0) != (Waves.lean_k() < 1.0):
+		wd = Waves.make(map_idx, wave)
+	next_wave = {}
+	wave_data = wd
+	Waves.siege.start_wave(wd)
+	wave_hp = 0.0
+	for g in wd.groups:
+		wave_hp += g.count * Waves.total_hp(g.id) * wd.hp_mul * g.get("hp_k", 1.0)
+		spawners.append({"id": g.id, "left": g.count, "gap": g.gap, "t": g.delay, "gate": g.gate, "hp_mul": wd.hp_mul * g.get("hp_k", 1.0), "spd_mul": wd.spd_mul, "wave": wave, "lk": g.get("lk", 1.0)})
+	var gs: Array = wd.gates if wd.gates.size() else [wd.boss_gate]
+	var DR: Dictionary = Waves.DREAD
+	if wd.dread != null:
+		var Q: Dictionary = wd.dread
+		for i in Q.n:
+			spawners.append({"id": Q.id, "left": 1, "gap": 1.0, "t": 4.0 + i * 2.6, "gate": gs[(i * 2 + 1) % gs.size()], "hp_mul": Q.hp_mul, "spd_mul": wd.spd_mul * DR.spd, "wave": wave, "brute": true, "dread": true, "scale": Q.scale})
+		Bus.emit("dreadIncoming", Q)
+	if wd.dread_join != null:
+		for J in wd.dread_join:
+			for i in J.n:
+				spawners.append({"id": J.id, "left": 1, "gap": 1.0, "t": 8.0 + i * 3.0 + randf() * 6.0, "gate": gs[(i + 2) % gs.size()], "hp_mul": J.hp_mul, "spd_mul": wd.spd_mul * DR.spd, "wave": wave, "brute": true, "dread": true, "scale": J.scale})
+	var trim: Dictionary = KsData.table("boss_hp_trim")
+	if wd.boss != null:
+		spawners.append({"id": wd.boss, "left": 1, "gap": 1.0, "t": 6.0, "gate": wd.boss_gate, "hp_mul": wd.boss_hp * trim.get(wd.boss, 1.0) * wd.boss_k, "spd_mul": 1.0, "wave": wave, "boss": true})
+		Bus.emit("bossIncoming", wd.boss, wd.boss_gate)
+	elif wd.warlord != null:
+		var wl: Dictionary = wd.warlord
+		spawners.append({"id": wl.id, "left": 1, "gap": 1.0, "t": 5.0, "gate": wl.gate, "hp_mul": wl.hp_mul, "spd_mul": 1.0, "wave": wave, "warlord": true, "relic": wl.relic})
+		Bus.emit("warlordIncoming", wl, wl.gate, wd.brutes)
+	var G: Dictionary = Waves.GIANT
+	if wd.giants != null:
+		var i := 0
+		for g in wd.giants:
+			var gid: String = g.get("id", "kagebo")
+			spawners.append({"id": gid, "left": 1, "gap": 1.0, "t": 8.0 + i * 6.0, "gate": gs[(i * 2 + 1 + (1 if (wd.boss != null or wd.warlord != null) else 0)) % gs.size()],
+				"hp_mul": g.hp / float(Waves.BOSS_DEFS[gid].hp), "spd_mul": G.spd * (1.15 if g.scale < G.full else 1.0), "wave": wave, "boss": true, "scale": g.scale})
+			i += 1
+		Bus.emit("giantIncoming", wd.giants)
+	if wd.brutes != null:
+		var g0: int = wd.boss_gate if wd.boss != null else wd.warlord.gate
+		var i := 0
+		for b in wd.brutes:
+			var gate_i: int = g0 if i == 0 else gs[(maxi(0, gs.find(g0)) + i) % gs.size()]
+			spawners.append({"id": b.id, "left": 1, "gap": 1.0, "t": 3.0 + i * 2.2, "gate": gate_i, "hp_mul": b.hp_mul, "spd_mul": wd.spd_mul * Waves.BAND.spd, "wave": wave, "brute": true, "scale": b.scale})
+			i += 1
+	if wd.titans != null:
+		var i := 0
+		for t in wd.titans:
+			spawners.append({"id": t.id, "left": 1, "gap": 1.0, "t": 6.0 + i * 5.0, "gate": gs[(i * 2 + 2) % gs.size()], "hp_mul": t.hp_mul, "spd_mul": wd.spd_mul * Waves.TITAN.spd, "wave": wave, "brute": true, "titan": true, "scale": t.scale})
+			i += 1
+		Bus.emit("titanIncoming", wd.titans)
+	if wd.heart != null and sword_start and not attract:
+		var H: Dictionary = wd.heart
+		spawners.append({"id": H.id, "left": 1, "gap": 1.0, "t": 10.0, "gate": H.gate, "hp_mul": H.hp_mul, "spd_mul": 1.0, "wave": wave, "heart": H.n, "scale": H.scale})
+	_sys_call("Loot", "sweep")
+	state = "wave"; wave_time = 0.0; wave_start_t = total_time
+	gold_k = pow(Waves.vol(map_idx, wave), -Waves.ENDLESS_GOLD) if wave > W else 1.0
+	started_first = true
+	Bus.emit("waveStart", wave, wd)
+	snapshot()
+
+func wave_cleared() -> void:
+	stats.wavesCleared = maxi(stats.wavesCleared, wave)
+	var loot := FoeMath.sys("Loot")
+	if not attract and loot:
+		if wave % 10 == 0 and loot.has_method("owe"): loot.owe("gear")
+		if wave % 5 == 0 and loot.has_method("owe"): loot.owe("arms")
+		if loot.has_method("lay_owed"): loot.lay_owed()
+	var W := waves_total()
+	# one tower per wave held
+	if sword_start and not attract: grant_rights(mini(_plots().size(), wave + 1) - earned_total())
+	Bus.emit("waveClear", wave)
+	Waves.siege.end_wave(wave_data.get("boss") != null or wave_data.get("warlord") != null)
+	# every wave won makes the castle a little stronger, for good
+	var k := float(map.get("oldWaves", W)) / W
+	up_frac += (3 + int(map_idx / 3)) * k
+	var n := int(up_frac)
+	up_frac -= n
+	var c := castle()
+	if n > 0 and c.has_method("gain_upgrades"): c.gain_upgrades(n, "wave")
+	if c.has_method("repair_perim"): c.repair_perim()
+	# masons patch the walls after every wave
+	if gate_max > 0 and not attract:
+		var m: float = Waves.siege.SURGE.mend + (c.shop_val("masons") if c.has_method("shop_val") else 0.0)
+		gate = minf(gate_max, gate + gate_max * m)
+	if not free and wave >= W:
+		victory(); return
+	state = "between"
+	var nxt := wave + 1
+	next_wave = Waves.make(map_idx, nxt)
+	open_intermission(nxt)
+	Bus.emit("prep", nxt, next_wave, between_t)
+
+func victory() -> void:
+	state = "victory"
+	if attract:
+		Bus.emit("attractEnd"); return
+	won_at = wave
+	_sys_call("Loot", "bank_all")
+	var first := true
+	var sv := FoeMath.sys("Save")
+	if sv and sv.get("data") is Dictionary:
+		var S: Dictionary = sv.data
+		var maps: Dictionary = S.get_or_add("maps", {})
+		var rec: Dictionary = maps.get_or_add(map.id, {"won": false, "best": 0, "free": 0})
+		first = not rec.won
+		rec.won = true; rec.best = maxi(rec.get("best", 0), wave)
+		S.unlocked = maxi(S.get("unlocked", 1), mini(12, map_idx + 2))
+		S.run = null
+	var cxp := compute_cxp(true, first)
+	stats.cxp = cxp
+	_sys_call("Meta", "add_cxp", [cxp])
+	_persist()
+	Bus.emit("victory", {"first": first, "cxp": cxp})
+
+## Continue after victory into endless freeplay.
+func continue_free() -> void:
+	if state != "victory": return
+	free = true
+	state = "between"
+	between_t = AUTO_T if _settings().get("autoWave", false) else 6.0
+	between_max = between_t; bonus_t = 0.0; bonus_max = 1.0
+	next_wave = Waves.make(map_idx, wave + 1)
+	stats.cxpBanked = stats.cxp; stats.cxp = 0
+	Bus.emit("freeplay")
+
+func defeat(why: Variant = null) -> void:
+	if state == "defeat": return
+	state = "defeat"
+	_why = why
+	_sys_call("Captain", "release_control", [false])
+	if attract:
+		Bus.emit("attractEnd"); return
+	var sv := FoeMath.sys("Save")
+	if sv and sv.get("data") is Dictionary:
+		var S: Dictionary = sv.data
+		var maps: Dictionary = S.get_or_add("maps", {})
+		var rec: Dictionary = maps.get_or_add(map.id, {"won": false, "best": 0, "free": 0})
+		rec.best = maxi(rec.get("best", 0), wave)
+		if free: rec.free = maxi(rec.get("free", 0), wave)
+		S.run = null
+	_sys_call("Loot", "bank_all")
+	var cxp := compute_cxp(false, false)
+	stats.cxp = cxp
+	_sys_call("Meta", "add_cxp", [cxp])
+	_persist()
+	var p := FoeMath.sys("Possess")
+	if p and p.get("active") and p.has_method("exit"): p.exit(true)
+	Bus.emit("defeat", {"free": free, "wave": wave, "cxp": cxp, "hearts": why is Dictionary and why.get("hearts", false)})
+
+## The captain fell: one heart lost; none left and the map starts over (V6.2 Captain.knockOut's part).
+func lose_heart() -> void:
+	if not active or attract or state == "victory" or state == "defeat": return
+	hearts = maxi(0, hearts - 1)
+	Bus.emit("heartLost", hearts)
+	if hearts <= 0 and not hearts_out:
+		hearts_out = true
+		get_tree().create_timer(1.6).timeout.connect(func():
+			if active and state != "victory": defeat({"hearts": true}))
+
+## A heart warden broken: a lost heart comes back (Bus 'heartRegained'); with all three full it is gold (Loot's part).
+func regain_heart() -> bool:
+	if hearts >= CAP_HEARTS: return false
+	hearts = mini(CAP_HEARTS, hearts + 1)
+	Bus.emit("heartRegained", hearts)
+	return true
+
+func compute_cxp(won: bool, first: bool) -> int:
+	var W := waves_total()
+	var map_k := 1.0 + map_idx * 0.25
+	var c := 0.0
+	c += mini(stats.wavesCleared, W) * 16 * map_k
+	if won: c += (250 if first else 80) * map_k
+	if free:
+		var fw := maxi(0, stats.wavesCleared - W)
+		c += fw * 22 * map_k + fw * fw * 0.6
+	c += stats.bossKills * 120 * map_k
+	return roundi(c)
+
+func on_kill(e: Foe, src: Variant) -> void:
+	stats.kills += 1
+	_sys_call("Spill", "on_death", [e])
+	Waves.siege.on_death(e)
+	var c := castle()
+	if c.get("src") == null or src != c.src:
+		stats.earn = stats.get("earn", 0) + (1 if (e.boss or e.warlord or e.brute) else roundi(1.0 / e.lk))
+	if e.boss or e.warlord:
+		stats.bossKills += 1
+		Bus.emit("bossDown", e)
+		plot_tier += 1
+		if c.has_method("gain_upgrades"): c.gain_upgrades(3 if e.boss else 1, "warlord")
+	_sys_call("Sfx", "kill", [e])
+	_sys_call("Loot", "on_kill", [e, src])
+	# tempo / thirst feedback (war drums, muramasa)
+	var t := FoeMath.sys("Towers")
+	if t and t.has_method("on_foe_killed"): t.on_foe_killed(e, src)
+
+func on_leak(e: Foe) -> void:
+	castle().batter(e)
+
+# ------------------------------------------------------------------------------------------------- save / restore
+## SAVE.run (v4) for resuming the map at the start of the current wave.
+func snapshot() -> void:
+	if state == "victory" or state == "defeat" or attract: return
+	var t := FoeMath.sys("Towers")
+	var loot := FoeMath.sys("Loot")
+	var vil := FoeMath.sys("Villagers")
+	var c := castle()
+	var run := {"v": 4, "map": map_idx, "wave": maxi(0, wave - 1), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
+		"castle": {"plotTier": plot_tier, "charms": {}, "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
+		"siege": Waves.siege.P, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
+		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
+		"villagers": vil.total if vil and vil.get("total") != null else 1,
+		"guards": 0, "hearts": hearts,
+		"towers": t.tower_recs() if t and t.has_method("tower_recs") else [],
+		"stats": stats.duplicate()}
+	var sv := FoeMath.sys("Save")
+	if sv and sv.get("data") is Dictionary: sv.data.run = run
+	Bus.emit("snapshot", run)
+	_persist()
+
+func _persist() -> void:
+	var sv := FoeMath.sys("Save")
+	if sv and sv.has_method("persist"): sv.persist()
+
+func restore(run: Dictionary) -> void:
+	if int(run.get("v", 0)) != 4: return
+	wave = int(run.get("wave", 0)); free = bool(run.get("free", false))
+	Waves.siege.reset(float(run.get("siege", 1.0)))
+	Waves.dread.restore(run.get("dread"))
+	if run.get("stats") is Dictionary: stats.merge(run.stats, true)
+	var c: Dictionary = run.get("castle", {}) if run.get("castle") is Dictionary else {}
+	plot_tier = clampi(int(c.get("plotTier", 1)), 1, 9)
+	var cs := castle()
+	if cs.has_method("recalc"): cs.recalc()
+	gate_max = cs.max_hp()
+	gate = clampf(float(run.get("gate", gate_max)), 1.0, gate_max)
+	if cs.has_method("walls_restore") and c.get("walls") != null: cs.walls_restore(c.walls)
+	relic_due = int(c.get("relicDue", 0)); asc_due = int(c.get("ascDue", 0))
+	rights = int(c.get("rights", 0)); unlock_idx = int(c.get("earnIdx", 0))
+	var loot := FoeMath.sys("Loot")
+	if loot and loot.get("gold") != null: loot.gold = run.get("gold", 0)
+	hearts = mini(CAP_HEARTS, int(run.hearts)) if int(run.get("hearts", 0)) > 0 else CAP_HEARTS
+	var t := FoeMath.sys("Towers")
+	if t and t.has_method("restore_recs"): t.restore_recs(run.get("towers", []))
+	state = "between" if wave > 0 else "prep"
+	started_first = wave > 0
+	if wave > 0:
+		next_wave = Waves.make(map_idx, wave + 1); open_intermission(wave + 1)
+	else:
+		between_t = 0.0; between_max = 0.0; bonus_t = 0.0; bonus_max = 1.0
+
+func quit() -> void:
+	cleanup()
+	_persist()
