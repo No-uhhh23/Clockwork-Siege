@@ -1,0 +1,608 @@
+extends Node
+## Autoload `Game`: V6.2 section 30 GAME (game.js ~44917-47085), the glue that ties every ported system into one game.
+## - Boot -> title (an attract battle behind the menus, camera orbiting) -> campaign -> battle -> results -> next realm.
+## - The FIXED SIMULATION STEP (V6.2 batch 43): Battle (+ siege + Enemies), Towers, Combat, Castle, Loot, Villagers, Meta and the
+##   Bot step here at Perf.sim_hz (60 a second; 40 Low; 30 Lite; 0.04 s steps at x2/x3), on Godot's physics tick. Game speed
+##   x1/x2/x3 is Engine.time_scale with the tick rate raised to match, so a step is always the same length of game time.
+##   Music and Sfx run on the real clock (KsAu.now), so speed never touches the music.
+## - Input routing between strategic view / on foot / possessed / menus (V6.2 Game.handleKeys); clicking plots and towers.
+## - The tower-side bits of Battle V6.2 kept on Battle (raiseTower / upgrade / buyRepair) and the build / upgrade cards.
+## - Victory / defeat screens, Save & Quit, resume (SAVE.run), hit-stop and slow-mo, and `simulate()` for headless sims.
+## Systems are reached through Nb so a missing port is skipped, never an error.
+
+const TARGET_MODES := ["first", "last", "strong", "close"]
+const TOWER_UP_EASE := [0.35, 0.25]   # V6.2 TOWER_UP.easeIn / easeK
+const SIM_SYS := ["Towers", "Units", "Combat", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
+
+var state := "boot"          # boot | title | battle
+var speed := 1:
+	set(v): speed = clampi(v, 1, 3); _apply_speed()
+var paused := false          # V6.2 Game.paused (the tree pause is UI's; this one only holds the sim)
+var bot := KsBot.new()
+var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/dev_mode.gd)
+var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
+var camera: Camera3D
+var scene: Node3D             # the 3D root the battle draws under (main.tscn)
+var real_t := 0.0
+var sim_t := 0.0
+var frame_n := 0
+var hit_stop_t := 0.0
+var slow_mo_t := 0.0
+var slow_mo_k := 1.0
+var slow_mo_dur := 0.0
+var attract_t := 0.0
+var attract_wave := 6.0
+var orbit_a := 0.0
+var last_key_t := {}
+var errs := {}
+var _ext_idle_t := 0.0
+var _down_at := Vector2.ZERO
+var _sim_rate := 60.0
+var _in_sim := false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	dev = KsDevMode.new(); dev.name = "DevMode"; add_child(dev)
+	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
+	_actions()
+	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
+	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
+	Bus.on("captainControl", func(on = null, _b = null, _c = null): Nb.do("Hud", "setField", [bool(on)]))
+	Bus.on("relic", func(rel = null, _b = null, _c = null):
+		var B := Nb.node("Battle")
+		if B and B.active and not B.attract:
+			if B.get_meta("new_charms", null) == null: B.set_meta("new_charms", [])
+			B.get_meta("new_charms").append(rel))
+	Bus.on("castleUp", func(_a = null, _b = null, _c = null): if Nb.v("Battle", "active", false): Nb.do("Captain", "onCastleUp"))
+
+## Key actions owned by the game loop (added at run time so project.godot stays conflict-free, like Captain's)
+func _actions() -> void:
+	var keys := {
+		g_call_wave = [KEY_ENTER, KEY_KP_ENTER, KEY_N], g_auto = [KEY_J], g_speed = [KEY_F], g_pause = [KEY_SPACE], g_foot = [KEY_TAB, KEY_C],
+		g_castle = [KEY_O], g_weapons = [KEY_I], g_possess = [KEY_Q], g_target = [KEY_T], g_enhance = [KEY_G], g_repair = [KEY_R], g_upgrade = [KEY_U], g_home = [KEY_H] }
+	for a in keys:
+		if InputMap.has_action(a): continue
+		InputMap.add_action(a)
+		for k in keys[a]:
+			var ev := InputEventKey.new(); ev.physical_keycode = k
+			InputMap.action_add_event(a, ev)
+
+# ================================================================================================= boot
+## main.tscn calls this once: the 3D root and the camera every system draws through.
+func boot(root3d: Node3D, cam: Camera3D = null) -> void:
+	scene = root3d
+	camera = Nb.do("Cam", "attach", [cam]) if Nb.node("Cam") else cam
+	if camera == null:
+		camera = Camera3D.new(); scene.add_child(camera); camera.current = true
+	_take_sim()
+	Nb.do("Enemies", "attach", [scene])
+	to_title()
+	# `-- --realm=N` (1-12) jumps straight into that realm's battle: handy for checks and screenshots
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--realm="): start_battle(clampi(int(a.substr(8)) - 1, 0, 11), null)
+
+## Every system that ticks itself in tests is stepped here instead (V6.2 SIM_SYS order).
+func _take_sim() -> void:
+	var B := Nb.node("Battle")
+	if B: B.manual = true
+	for n in ["Towers", "Combat", "Units"]:
+		var s := Nb.node(n)
+		if s and s.get("auto_tick") != null: s.auto_tick = false
+	_apply_speed()
+
+func _apply_speed() -> void:
+	var sp := 1 if state == "title" else speed
+	Engine.time_scale = float(sp)
+	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
+	_sim_rate = hz
+	Engine.physics_ticks_per_second = clampi(roundi(hz * sp), 20, 240)
+	Engine.max_physics_steps_per_frame = 8
+
+# ================================================================================================= the fixed step
+func _physics_process(dt: float) -> void:
+	if not _running(): return
+	var k := 1.0
+	if hit_stop_t > 0.0: k = 0.04
+	elif slow_mo_t > 0.0: k = slow_mo_k + (1.0 - slow_mo_k) * pow(1.0 - clampf(slow_mo_t / maxf(0.01, slow_mo_dur), 0, 1), 3)
+	if Nb.v("Possess", "state", "") == "enter": k *= 0.35
+	step_sim(dt * k)
+
+func _running() -> bool:
+	var B := Nb.node("Battle")
+	if B == null or not B.active or paused: return false
+	if B.state == "defeat" or (B.state == "victory" and not B.attract): return false
+	var intro: Variant = Nb.v("Hud", "intro")   # a new foe's close-up holds time (V6.2 FoeIntro.hold)
+	if intro is Object and intro.get("hold"): return false
+	return true
+
+## One fixed step of the whole battle (V6.2 Game.stepSim): every system guarded on its own.
+func step_sim(dt: float) -> void:
+	sim_t += dt
+	_in_sim = true
+	_guard("battle", func(): Nb.do("Battle", "step", [dt]))   # Battle.update + Waves.siege + Enemies.update
+	for n in SIM_SYS:
+		var s := Nb.node(n)
+		if s and s.has_method("update"): _guard(n, func(): s.update(dt))
+	if bot.on: _guard("bot", func(): bot.update(dt, self))
+	_in_sim = false
+
+func _guard(name: String, f: Callable) -> void:
+	# GDScript has no try/catch: a failing call logs and returns null. Count calls so a test can spot a dead system.
+	f.call()
+
+# ================================================================================================= per frame
+func _process(delta: float) -> void:
+	var real_dt := minf(0.1, delta / maxf(Engine.time_scale, 1e-3))
+	real_t += real_dt; frame_n += 1
+	if hit_stop_t > 0.0: hit_stop_t -= real_dt
+	elif slow_mo_t > 0.0: slow_mo_t -= real_dt
+	if state == "title": _update_attract(real_dt)
+	var gdt := real_dt * Engine.time_scale * (0.04 if hit_stop_t > 0.0 else (slow_mo_k if slow_mo_t > 0.0 else 1.0)) if _running() else 0.0
+	cine.update(real_dt, gdt)
+	if state == "battle": _watchdog(real_dt)
+	var W := Nb.node("World")
+	if W and W.get("built_ok") and W.has_method("update_plots"):
+		var sel: Variant = Nb.v("Hud", "sel")
+		W.update_plots(real_t, KsU.g(sel, &"plot", sel) if sel is Object else sel)
+
+## an external view with nobody driving it falls back to the map view (V6.2 batch 7 watchdog)
+func _watchdog(real_dt: float) -> void:
+	var C := Nb.node("Captain"); var K := Nb.node("Cam")
+	if K == null: return
+	var st: String = str(Nb.v("Battle", "state", ""))
+	if K.mode == "external" and not (C and C.ctl) and not Nb.v("Possess", "active") and not Nb.v("Keep", "active", false) \
+			and str(Nb.v("UI", "mode", "none")) == "none" and not (st in ["victory", "defeat", "breach"]):
+		_ext_idle_t += real_dt
+		if _ext_idle_t > 0.4:
+			_ext_idle_t = 0.0
+			resume_control()
+			if not (C and C.ctl) and K.mode == "external": K.mode = "strategic"
+	else: _ext_idle_t = 0.0
+
+func hit_stop(t: float) -> void:
+	if Nb.v("Battle", "attract", false) or bot.on: return
+	hit_stop_t = maxf(hit_stop_t, minf(0.12, t))
+
+func slow_mo(t: float, k: float) -> void:
+	if Nb.v("Battle", "attract", false) or bot.on or str(Save.settings().get("reduceFlash", "")) == "motion": return
+	if slow_mo_t <= 0.0 or k <= slow_mo_k: slow_mo_k = k; slow_mo_dur = t
+	slow_mo_t = maxf(slow_mo_t, t)
+
+# ================================================================================================= state transitions
+## V6.2 Game.startBattle (UI calls it from the campaign map, Continue, Restart and the results' Next realm).
+func startBattle(i: int, run: Variant = null) -> void: start_battle(i, run)
+func start_battle(mi: int, run: Variant = null) -> void:
+	Nb.do("Perf", "on_battle")
+	Nb.do("UI", "clear")
+	get_tree().paused = false
+	paused = false; hit_stop_t = 0.0; slow_mo_t = 0.0
+	if cine.on or cine._bars_on: cine.on = false; cine.t = 0.0; cine.bars(false)
+	_leave_controls()
+	bot.on = false
+	var B := Nb.node("Battle")
+	if B == null: return
+	B.attract = false
+	Save.data.stats.battles = float(Save.data.stats.get("battles", 0)) + 1
+	Nb.do("Loot", "reset")
+	B.set_meta("new_charms", [])
+	B.set("rank0", Save.data.get("rank", 0))
+	B.start(mi, run)
+	state = "battle"
+	speed = 1
+	Nb.do("Hud", "build"); Nb.do("Hud", "show_hud", [true])
+	var K := Nb.node("Cam")
+	if K: K.mode = "strategic"; K.reset(0.0, 2.0)
+	if B.sword_start: _captain_to_gate(mi, run)
+	Nb.do("Music", "want_map", [mi]); Nb.do("Music", "battle")
+	var reg: Variant = Nb.v("World", "region")
+	if reg is Dictionary and reg.get("ambience"): Nb.do("Sfx", "ambience", [str(reg.ambience)])
+	Bus.emit("gameState", "battle")
+
+## the captain stands outside the gate, facing the side the first wave comes from, and takes control (V6.2 swordStart)
+func _captain_to_gate(mi: int, run: Variant) -> void:
+	var C := Nb.node("Captain"); var B := Nb.node("Battle")
+	if C == null or C.rig == null: return
+	var gates: Array = Nb.do("Waves", "active_gates", [mi, B.wave + 1 if run else 1], [0])
+	var sp := sector_point(int(gates[0]) if gates.size() else 0)
+	var a := atan2(sp.x, sp.y)
+	var cs: Object = B.castle()
+	var r0: float = (cs.outer_r() if cs.has_method("outer_r") else 12.0) + 2.5
+	C.x = sin(a) * r0; C.z = cos(a) * r0; C.y = C.ground_y(C.x, C.z); C.yaw = a
+	C.take_control(camera)
+	C.cam_yaw = a
+
+## V6.2 sectorPoint: 60 m out towards a gate's camps
+func sector_point(gi: int) -> Vector2:
+	var m: Variant = Nb.v("World", "map")
+	if not (m is Dictionary) or not m.has("gates") or m.gates.is_empty(): return Vector2(0, 60)
+	var g: Dictionary = m.gates[gi % m.gates.size()]
+	var s := Vector2.ZERO
+	for si in g.spawns: s += Vector2(m.spawns[int(si)][0], m.spawns[int(si)][1])
+	return s.normalized() * 60.0 if s.length() > 0.001 else Vector2(0, 60)
+
+## after a results screen (endless mode) hand control straight back (V6.2 resumeControl)
+func resumeControl() -> void: resume_control()
+func resume_control() -> void:
+	var B := Nb.node("Battle")
+	if B == null or not B.active or B.attract: return
+	Nb.do("Hud", "show_hud", [true])
+	var C := Nb.node("Captain")
+	if Nb.v("Possess", "active") or Nb.v("Keep", "active", false) or (C and C.ctl): return
+	if C and C.alive() and C.mode != "leap" and C.mode != "tower":
+		C.take_control(camera)
+		if C.ctl: return
+	var K := Nb.node("Cam")
+	if K and K.mode != "fly": K.mode = "strategic"
+
+## the title's Developer's World button (V6.2 DevMode.enter)
+func dev_enter(i := 0) -> void: dev.enter(i)
+
+func toTitle(to_campaign := false) -> void: to_title(to_campaign)
+func to_title(to_campaign := false) -> void:
+	if dev.on and not dev.leaving:   # out of the sandbox: the real save back
+		dev.exit()
+		if to_campaign: Nb.do("UI", "campaign")
+		return
+	if cine.on or cine._bars_on: cine.on = false; cine.t = 0.0; cine.bars(false)
+	_leave_controls()
+	var B := Nb.node("Battle")
+	if B and B.active and not B.attract: B.quit()
+	get_tree().paused = false
+	paused = false; speed = 1
+	Nb.do("Hud", "show_hud", [false])
+	var U := Nb.node("UI")
+	if U: U.pause_open = false
+	start_attract()
+	if U:
+		if to_campaign: U.campaign()
+		else: U.title()
+	Nb.do("Music", "title")
+
+func _leave_controls() -> void:
+	var P := Nb.node("Possess")
+	if P and P.active: P.exit(true)
+	Nb.do("Keep", "exit", [true])
+	var C := Nb.node("Captain")
+	if C and C.ctl: C.release_control()
+
+## the title screen's battle: random vowed towers on every plot of a realm you have reached, the camera circling the castle
+func start_attract() -> void:
+	state = "title"
+	_apply_speed()
+	var B := Nb.node("Battle")
+	if B == null: return
+	var n := clampi(int(Save.data.get("unlocked", 1)), 1, 12)
+	var mi := randi() % n
+	B.attract = true
+	B.start(mi, null)
+	B.attract = true
+	Nb.do("Captain", "despawn")
+	var W := Nb.node("World")
+	for pl in (W.plots if W else []):
+		pl.open = true
+		var brs := ["heisha", "onmyo", "yagura"] if Nb.node("Units") else ["onmyo", "yagura"]   # barracks need the Units port
+		var t: Variant = raise_tower(pl, brs[randi() % brs.size()], true)
+		if t == null: continue
+		for k in 3:
+			if k == 2 and randf() > 0.7: break
+			var o: Array = _real_opts(t)
+			if o.is_empty(): break
+			t.no_anim = true; t.choose(o[randi() % o.size()], false); t.no_anim = false
+		t.stars = randi() % 3; t.compute_stats()
+	B.wave = int(attract_wave)
+	B.state = "between"; B.between_t = 1.0
+	bot.on = false
+	Nb.do("Hud", "show_hud", [false])
+	orbit_a = randf() * TAU
+	var K := Nb.node("Cam")
+	if K: K.mode = "external"
+	attract_t = 0.0
+
+func _update_attract(real_dt: float) -> void:
+	attract_t += real_dt
+	orbit_a += real_dt * 0.05
+	var W := Nb.node("World")
+	if camera == null or W == null or not W.get("built_ok"): return
+	var r := 52.0
+	var tx := cos(orbit_a) * r; var tz := sin(orbit_a) * r
+	var ch := float(W.castle_h)
+	var ty := maxf(W.height(tx, tz), ch) + 22.0 + sin(attract_t * 0.2) * 4.0
+	camera.position = Vector3(tx, ty, tz)
+	camera.look_at(Vector3(cos(orbit_a + 2.5) * 10.0, ch + 2.0, sin(orbit_a + 2.5) * 10.0))
+	camera.fov = 46.0
+	var st: String = str(Nb.v("Battle", "state", ""))
+	if st == "victory" or st == "defeat" or attract_t > 150.0:
+		attract_wave += 3.0
+		start_attract()
+
+## results: the victory / defeat screens after V6.2's pause, with the mouse freed
+func _on_end(won: bool, info: Variant) -> void:
+	var B := Nb.node("Battle")
+	if B == null or B.attract or bot.on: return
+	var d := Dictionary(info) if info is Dictionary else {}
+	if won: d.merge({"newCharms": B.get_meta("new_charms", [])})
+	var after_cine := not won and cine.t >= cine.dur and not cine.on   # the breach cinematic already held the moment
+	get_tree().create_timer(1.6 if won else (0.05 if after_cine else 1.4)).timeout.connect(func():
+		if state != "battle": return
+		_leave_controls()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if won: Nb.do("UI", "victory", [d])
+		else: Nb.do("UI", "defeat", [d]))
+
+# ================================================================================================= towers (V6.2 Battle bits)
+## raise a tower on an open plot (V6.2 Battle.raiseTower). free = attract/sim: no build right spent.
+func raise_tower(pl: Variant, branch_id: String, free := false) -> Variant:
+	var B := Nb.node("Battle"); var TW := Nb.node("Towers")
+	if B == null or TW == null or not bool(KsU.g(pl, &"open", false)) or KsU.g(pl, &"tower", null) != null: return null
+	if not free and not B.attract and not B.use_right(): return null
+	var t: Tower = TW.create(pl)
+	t.choose(branch_id, not (free or B.attract))
+	t.xp += float(Nb.do("Meta", "start_xp", [], 0.0))
+	t.add_kills(float(Nb.do("Meta", "start_kills", [], 0.0)))
+	B.stats.upgrades = int(B.stats.get("upgrades", 0)) + 1
+	Bus.emit("towerBuilt", t)
+	if not B.attract:
+		Nb.do("Sfx", "play", ["build", {"x": t.x, "z": t.z}])
+		KsU.fx(&"smoke", [t.x, t.y + 0.5, t.z, 12, 2.5, [0.55, 0.5, 0.45], 0.6, 1.4, 1.2])
+	return t
+
+## evolve or vow a tower (V6.2 Battle.upgrade)
+func upgrade(t: Variant, id: String) -> bool:
+	if t == null or not t.can_upgrade(): return false
+	var lvl: int = t.level
+	if not t.choose(id): return false
+	var B := Nb.node("Battle")
+	if B: B.stats.upgrades = int(B.stats.get("upgrades", 0)) + 1
+	Bus.emit("towerUpgraded", t, lvl + 1)
+	Nb.do("Sfx", "play", ["vow" if t.level == 4 else "upgrade", {"x": t.x, "z": t.z, "level": t.level}])
+	if t.has_method("check_god"): t.check_god()
+	return true
+
+## V6.2 Tower.buyRepair
+func repair(t: Variant) -> bool:
+	if t == null or not t.form: return false
+	var c: float = t.repair_cost()
+	if c <= 0 or not Nb.do("Loot", "spend", [c], false): return false
+	t.repair(1e9)
+	Nb.do("Sfx", "play", ["repair", {"x": t.x, "z": t.z}])
+	Bus.emit("repaired", t)
+	return true
+
+func cycleTarget(t: Variant) -> void: cycle_target(t)
+func cycle_target(t: Variant) -> void:
+	if t == null or not t.form: return
+	t.mode = TARGET_MODES[(TARGET_MODES.find(t.mode) + 1) % TARGET_MODES.size()]
+	t.mode_set = true
+	Nb.do("Sfx", "play", ["ui"])
+
+func enhance(t: Variant) -> bool:
+	if t == null or not t.form: return false
+	if t.enhance(): return true
+	Nb.do("Sfx", "play", ["deny"])
+	Nb.do("Hud", "toast", ["Upgrade costs %d gold" % int(t.enhance_cost())])
+	return false
+
+func _real_opts(t: Variant) -> Array:
+	var T: Dictionary = KsData.table("towers")
+	var o: Array = t.options()
+	if Nb.node("Units") == null: o = o.filter(func(id): return not (T.has(id) and T[id].st.get("kind") == "units"))
+	return o
+
+## the build cards for an empty plot (V6.2 Hud.renderPlotPanel / pickBuild): free, keys 1-2-3
+func offer_build(pl: Variant) -> void:
+	var B := Nb.node("Battle")
+	var tw: Variant = Nb.v("UI", "tw")   # the UI port's tower cards (scripts/ui/tower_ui.gd) when present
+	if B == null or pl == null: return
+	if not bool(KsU.g(pl, &"open", false)):
+		Nb.do("Hud", "toast", ["Locked plot · opens when you break the next warlord"]); return
+	if B.sword_start and B.rights <= 0:
+		var nk: int = B.next_unlock_kills()
+		Nb.do("Hud", "toast", ["Break %d more foes to earn a tower" % maxi(0, nk - int(B.stats.get("earn", 0))) if nk else "Hold this wave to earn the next tower"])
+		Nb.do("Sfx", "play", ["deny"]); return
+	if tw is Object and tw.has_method("build"): tw.build(pl); return
+	var cards := []
+	var ids := ["heisha", "onmyo", "yagura"]
+	for id in ids:
+		var T: Dictionary = KsData.entry("towers", id)
+		var br: Dictionary = Nb.v("UI", "BRANCH", {}).get(T.get("br", "A"), {})
+		cards.append({"name": T.get("name", id), "jp": T.get("jp", ""), "desc": str(T.get("desc", "")).split("\n")[0], "col": br.get("color", "#d7b05a"), "pic": ["towers", id], "tag": br.get("name", "")})
+	Nb.do("UI", "choice", ["Build a tower", "Free · pick one", cards, func(i):
+		var t: Variant = raise_tower(pl, ids[i])
+		if t != null: Nb.do("Hud", "done_hint", ["build"])
+		_relock()])
+
+## the upgrade cards (V6.2 pickUpgrade): the next forms, or at Tier III the vows
+func offer_upgrade(t: Variant) -> void:
+	if t == null or not t.form: return
+	if not t.can_upgrade():
+		Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "toast", ["Not ready · this tower earns its next form by breaking foes"]); return
+	var tw: Variant = Nb.v("UI", "tw")
+	if tw is Object and tw.has_method("upgrade_choice"): tw.upgrade_choice(t); return
+	var opts := _real_opts(t)
+	if opts.is_empty(): return
+	if t.level == 3:
+		Nb.do("UI", "vows", [t, func(vid): upgrade(t, vid); _relock()]); return
+	var cards := []
+	for id in opts:
+		var T: Dictionary = KsData.entry("towers", id)
+		var br: Dictionary = Nb.v("UI", "BRANCH", {}).get(T.get("br", "A"), {})
+		cards.append({"name": T.get("name", id), "jp": T.get("jp", ""), "desc": str(T.get("desc", "")).split("\n")[0], "col": br.get("color", "#d7b05a"), "pic": ["towers", id], "tag": "Tier %s" % ["", "I", "II", "III"][clampi(int(T.get("tier", 1)), 0, 3)]})
+	Nb.do("UI", "choice", ["Evolve the tower", str(KsData.entry("towers", t.form).get("name", t.form)), cards, func(i): upgrade(t, opts[i]); _relock()])
+
+## a menu closed: the mouse goes back to whoever drives (captain, possessed tower)
+func _relock() -> void:
+	if Nb.v("Captain", "ctl", false) or Nb.v("Possess", "active"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+## F on foot with no tower in reach: build on the open plot in front of him (V6.2 Captain interactTarget kind 'build')
+func foot_interact() -> bool:
+	var C := Nb.node("Captain"); var W := Nb.node("World")
+	if C == null or W == null: return false
+	var best: Variant = null; var bs := 1e9
+	var f := Vector2(sin(C.cam_yaw), cos(C.cam_yaw))
+	for pl in W.plots:
+		if not pl.open or pl.tower != null: continue
+		var d := Vector2(pl.x - C.x, pl.z - C.z)
+		var dl := d.length()
+		if dl > 7.5: continue
+		var s := dl - d.dot(f) / maxf(dl, 1.0) * 3.0
+		if s < bs: bs = s; best = pl
+	if best == null: return false
+	offer_build(best)
+	return true
+
+## the tower the upgrade keys act on: the possessed one, the selected one, or the one the captain faces
+func u_tower() -> Variant:
+	var P: Variant = Nb.v("Possess", "active")
+	if P: return P
+	var sel: Variant = Nb.v("Hud", "sel")
+	if sel is Tower: return sel
+	var C := Nb.node("Captain")
+	if C and C.ctl and C.rig: return C.interact_target()
+	return null
+
+# ================================================================================================= input (V6.2 Game.handleKeys)
+func _unhandled_input(ev: InputEvent) -> void:
+	if state != "battle" or get_tree().paused: return
+	var B := Nb.node("Battle")
+	if B == null or not B.active or B.state == "breach": return
+	if str(Nb.v("UI", "mode", "none")) != "none": return
+	var C := Nb.node("Captain")
+	var on_foot: bool = C != null and C.ctl
+	var in_tower: bool = Nb.v("Possess", "active") != null or Nb.v("Keep", "active", false)
+	if ev.is_action_pressed("g_call_wave"):
+		if B.call_wave(): Nb.do("Sfx", "play", ["ui"])
+		return _ok()
+	if ev.is_action_pressed("g_auto"):
+		B.set_auto(not bool(Save.settings().get("autoWave", false))); Nb.do("Sfx", "play", ["ui"]); return _ok()
+	if ev.is_action_pressed("g_upgrade") and Nb.v("UI", "tw") == null:   # else the UI port's TowerMenu answers U
+		var t: Variant = u_tower()
+		if t != null: offer_upgrade(t)
+		return _ok()
+	# O = Castle Upgrades, I = Weapons from anywhere in battle (V6.2 batch 37b / 17), once the UI port has those screens
+	if ev.is_action_pressed("g_castle") and Nb.node("UI").has_method("openCastle"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openCastle"); return _ok()
+	if ev.is_action_pressed("g_weapons") and Nb.node("UI").has_method("openWeapons"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openWeapons"); return _ok()
+	if in_tower: return   # possession and the keep read their own keys
+	if on_foot:
+		if ev.is_action_pressed("g_foot"):
+			C.release_control(); return _ok()
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
+			var pl: Variant = _plot_by_key(ev.physical_keycode)
+			if pl != null and pl.tower != null and pl.tower.form:
+				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: C.start_leap(pl.tower, true)
+				else: Nb.do("Sfx", "play", ["deny"])
+			return _ok()
+		if ev.is_action_pressed("g_enhance"):
+			var t2: Variant = C.interact_target()
+			if t2 != null: enhance(t2)
+			return _ok()
+		return
+	# the strategic (map) view
+	var sel: Variant = Nb.v("Hud", "sel")
+	if ev.is_action_pressed("g_pause"): Nb.do("UI", "toggle_pause"); return _ok()
+	if ev.is_action_pressed("g_speed"): Nb.do("Hud", "cycle_speed"); return _ok()
+	if ev.is_action_pressed("g_foot"):
+		if C and C.alive():
+			if C.mode == "tower": C.leave_tower(true)
+			else: C.take_control(camera)
+		return _ok()
+	if ev.is_action_pressed("g_possess") and sel is Tower and C: C.start_leap(sel, true); return _ok()
+	if ev.is_action_pressed("g_target") and sel is Tower: cycle_target(sel); return _ok()
+	if ev.is_action_pressed("g_enhance") and sel is Tower: enhance(sel); return _ok()
+	if ev.is_action_pressed("g_repair") and sel is Tower and sel.dur < sel.dur_max:
+		if not repair(sel): Nb.do("Sfx", "play", ["deny"])
+		return _ok()
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
+		var pl: Variant = _plot_by_key(ev.physical_keycode)
+		if pl == null or not pl.open: return
+		var code := int(ev.physical_keycode)
+		if pl.tower != null and last_key_t.get(code, -9.0) > real_t - 0.35 and C:
+			C.start_leap(pl.tower, true); last_key_t[code] = -9.0
+		else:
+			last_key_t[code] = real_t
+			_select_plot(pl)
+			Nb.do("Cam", "focus", [pl.x, pl.z])
+		return _ok()
+	# clicks on the field: a plot or tower is picked on release (a drag pans the camera instead)
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed: _down_at = ev.position
+		elif ev.position.distance_to(_down_at) < 6.0:
+			var pl2: Variant = pick_plot(ev.position)
+			if pl2 != null: _select_plot(pl2, ev.double_click); _ok()
+			elif sel != null: Nb.do("Hud", "select", [null])
+
+func _ok() -> void: get_viewport().set_input_as_handled()
+
+func _plot_by_key(code: int) -> Variant:
+	var i := (code - KEY_0 + 9) % 10   # 1..9, 0 -> plots 0..9
+	var W := Nb.node("World")
+	return W.plots[i] if W and i < W.plots.size() else null
+
+func _select_plot(pl: Variant, dbl := false) -> void:
+	if pl.tower != null and pl.tower.form:
+		if dbl and Nb.node("Captain"): Nb.node("Captain").start_leap(pl.tower, true)
+		else: Nb.do("Hud", "select", [pl.tower])
+	else:
+		Nb.do("Hud", "select", [null])
+		offer_build(pl)
+
+## the plot under a screen point (towers count by their footprint)
+func pick_plot(sp: Vector2) -> Variant:
+	var g: Variant = Nb.do("Cam", "ground_at", [sp.x, sp.y])
+	if not (g is Vector3): return null
+	var W := Nb.node("World")
+	var best: Variant = null; var bd := 4.5
+	for pl in (W.plots if W else []):
+		var d := Vector2(pl.x - g.x, pl.z - g.z).length()
+		if d < bd: bd = d; best = pl
+	return best
+
+# ================================================================================================= headless sims
+## V6.2 simulate(o): a whole realm played by the Bot at a fixed 1/30 s step, no saves touched.
+## o: map, plan, seed, waves, max_time (sim seconds), wall (ms), free, possess, force. Returns a report Dictionary.
+func simulate(o: Dictionary = {}) -> Dictionary:
+	var S := Save.settings()
+	var prev_auto: Variant = S.get("autoWave", false)
+	S.autoWave = true
+	var t0 := Time.get_ticks_msec()
+	var B := Nb.node("Battle")
+	_take_sim()
+	B.attract = true
+	B.start(int(o.get("map", 0)))
+	B.attract = true
+	bot.enable(str(o.get("plan", "random")), int(o.get("seed", 1)))
+	bot.continue_free = bool(o.get("free", false)); bot.force_opt = o.get("force"); bot.possess_sim = bool(o.get("possess", false))
+	var dt := 1.0 / 30.0
+	var steps := 0; var max_en := 0; var min_g := 1.0
+	var max_steps := int(float(o.get("max_time", 3600.0)) / dt)
+	var log := []
+	var end := {"s": ""}
+	var un1: Callable = Bus.on("waveStart", func(w = null, _b = null, _c = null): log.append({"w": w, "gate": B.gate, "t": roundi(B.stats.time), "en": Nb.v("Enemies", "count", 0), "ms": 0.0}))
+	var un2: Callable = Bus.on("attractEnd", func(_a = null, _b = null, _c = null): end.s = B.state)
+	var step_us := 0; var worst_us := 0
+	while steps < max_steps:
+		var a := Time.get_ticks_usec()
+		step_sim(dt)
+		var us := Time.get_ticks_usec() - a
+		step_us += us; worst_us = maxi(worst_us, us)
+		steps += 1
+		max_en = maxi(max_en, int(Nb.v("Enemies", "count", 0)))
+		if not B.get("free") and B.gate_max > 0: min_g = minf(min_g, B.gate / B.gate_max)
+		if end.s == "defeat": break
+		if end.s == "victory":
+			if not bot.continue_free: break
+			B.state = "victory"; B.continue_free(); end.s = ""
+		if o.has("waves") and B.wave >= int(o.waves) and B.state == "between": break
+		if Time.get_ticks_msec() - t0 > int(o.get("wall", 600000)): break
+	un1.call(); un2.call()
+	bot.on = false; bot.possess_sim = false
+	S.autoWave = prev_auto
+	var towers := []
+	for t in Nb.v("Towers", "list", []):
+		if t.form: towers.append("%s%s*%d" % [t.form, "/" + str(t.vow) if t.vow else "", t.stars])
+	var res := {"map": int(o.get("map", 0)), "plan": str(o.get("plan", "random")), "state": end.s if end.s != "" else B.state, "wave": B.wave, "waves_total": B.waves_total(),
+		"gate": B.gate, "gate_max": B.gate_max, "min_gate": snappedf(min_g, 0.01), "sim_time": roundi(B.stats.time), "wall_ms": Time.get_ticks_msec() - t0,
+		"steps": steps, "step_ms": float(step_us) / maxf(1, steps) / 1000.0, "worst_step_ms": worst_us / 1000.0, "max_enemies": max_en,
+		"kills": B.stats.kills, "leaks": B.stats.leaks, "towers": towers, "log": log}
+	B.cleanup()
+	B.attract = false
+	return res

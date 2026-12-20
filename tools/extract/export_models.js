@@ -1,5 +1,5 @@
 // Exports every model the V6.2 game builds into GLB files for Godot (+ a sidecar .json of builder metadata).
-// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain relics projectiles
+// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain relics projectiles weapons loot
 const fs = require('fs'); const { open } = require('./lib');
 const OUT = process.argv[2], CATS = process.argv.slice(3);
 const JOBS = {
@@ -31,6 +31,9 @@ const JOBS = {
       const p = K.Cap.buildCaptainModel(5, { tiers: T });
       for (const [nm, w] of [['weapon', p.weapon], ['weaponL', p.weaponL]]) if (w && w.isObject3D) { w.parent && w.parent.remove(w); w.name = nm; w.position.set(0, 0, 0); w.quaternion.set(0, 0, 0, 1); root.add(w); }
       return { obj: root, meta: { w: X.meta({ w: p.w }).w, look: { weapon: p.look.weapon, blade: p.look.blade } } }; }` },
+  // field loot (Loot.init): coin, gem cuts, gear bundle, armour-upgrade cuirass (tok), weapon-upgrade planted katana (arms)
+  loot: { list: `['coin', 'gear', 'tok', 'arms', 'ruby', 'sapphire', 'emerald', 'diamond']`,
+    build: `(id) => { const L = K.Loot, g = id === 'coin' ? L.mesh.geometry : id === 'gear' ? L.gearGeo : id === 'tok' ? L.tokGeo : id === 'arms' ? L.armsGeo : L.gemMesh[id].geometry; return { obj: X.fromGeo(g, id), meta: {} }; }` },
   relics: { list: `K.RELIC_DEFS.map(r => r.id)`, build: `(id) => ({ obj: X.fromGeo(K.Castle.relicGeo(id), id), meta: {} })` },
 };
 (async () => {

@@ -1,0 +1,32 @@
+{
+ "fury": {
+  "name": "War-Drum Charm",
+  "ico": "b_towers",
+  "col": "#c8b4ff",
+  "txt": "Towers +10% damage this battle"
+ },
+ "haste": {
+  "name": "Swift-Wind Charm",
+  "ico": "b_volley",
+  "col": "#fff0b0",
+  "txt": "Towers +8% fire rate this battle"
+ },
+ "blade": {
+  "name": "Blade Charm",
+  "ico": "b_blade",
+  "col": "#e8fbff",
+  "txt": "Captain +15% damage this battle"
+ },
+ "luck": {
+  "name": "Lucky-Cat Charm",
+  "ico": "w_treasury",
+  "col": "#e3bb55",
+  "txt": "Gold +15% this battle"
+ },
+ "mend": {
+  "name": "Mending Charm",
+  "ico": "w_shrine",
+  "col": "#8af0b0",
+  "txt": "The castle mends 30% at once"
+ }
+}
