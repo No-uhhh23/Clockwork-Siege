@@ -24,8 +24,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-2 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   DualFlurry/twin cuts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-3 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
    Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
@@ -228,7 +228,12 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
   BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
   (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
-- Not yet (next chunks): DualFlurry/TwinCuts for twin katanas/axes, TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
+- Chunk 3 (`cap_dual.gd` CapDual): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
+  weave, cross, hack, spin, low, rise) and the twin katanas' TwinCuts (cross / chase / guard, both down for Kabuto-wari). The twin
+  katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
+  copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
+  in V6.2 too (its fore-end grip at gl 0.42 is out of CapIK reach from the left shoulder), so that is faithful, not a bug.
+- Not yet (next chunks): TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
   spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
