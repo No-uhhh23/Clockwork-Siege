@@ -52,6 +52,7 @@ func _init() -> void:
 			if worst > 0.25: fails.append("%s routes differ from V6.2 by %.2f m" % [id, worst])
 		var fl: Vector2 = Nav.flow(maps[i].spawns[0][0] * 0.8, maps[i].spawns[0][1] * 0.8)
 		if fl == Vector2.ZERO: fails.append("%s no flow at spawn 0" % id)
+		if W.paths.size() != got.size(): fails.append("%s World.paths %d vs routes %d" % [id, W.paths.size(), got.size()])
 		print("%-8s build %4d ms (nav %4d ms)  plots %2d  routes %2d (V6.2 %2d, worst %.3f m)  props %2d  water %.2f" % [id, ms, Nav.ms, W.plots.size(), got.size(), want.size(), worst, W.props.size(), W.water_y])
 		if shots != "":
 			DirAccess.make_dir_recursive_absolute(shots)
