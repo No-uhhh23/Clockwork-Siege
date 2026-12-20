@@ -206,6 +206,8 @@ func title() -> void:
 	m.add_child(_tbtn("m_armory", "Armory & Relics", "", relics))
 	m.add_child(_tbtn("m_codex", "Codex", "", codex, "", "%d/%d" % [seen, KsData.table("enemy_defs").size()]))
 	m.add_child(_tbtn("kobo", "Settings", "", func(): settings(title)))
+	if Nb.node("Game") and Nb.node("Game").has_method("dev_enter"):   # V6.2 batch 49: the developer's world (Game.dev)
+		m.add_child(_tbtn("x_dev", "Developer's World", "", func(): Nb.do("Game", "dev_enter")))
 	root.add_child(m)
 	# what you have built: castle, relics, rank, gear, captain
 	var st := castle_stage()
