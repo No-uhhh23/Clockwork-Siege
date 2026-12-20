@@ -1,0 +1,620 @@
+extends Node
+## Autoload `World`: the battlefield of one campaign map (V6.2 sections 06 MAP DATA + 07 WORLD, game.js 7535-9642).
+## Export, don't translate: tools/extract/export_world.js dumps what V6.2's World.build(MAPS[i]) makes into
+## res://assets/world/<map id>/ (meshes, height grids, plots, bridges, water, prop instances). This script loads that,
+## draws it (ground grids, far rings, sky, water, props as MultiMesh, lights, fog) and ports the runtime queries
+## (heightAt, groundY, bridges, water, rocks, plots, raycastGround) under V6.2's names in snake_case.
+##   World.build(map_index, n_posts = 0)    World.height(x, z) / height_at    World.ground_y(x, z)
+## Coordinates are V6.2's (metres, Y up, castle at 0,0).
+
+signal built(map_index: int)
+
+# ---- V6.2 constants (07 WORLD) ----
+const PATH_HW := 2.6
+const PLAY := {"r": 70.0, "edge": 86.0, "roam": 160.0}
+const CORE := {"x0": -112.0, "z0": -112.0, "step": 1.0, "n": 225}
+const CASTLE_PLATEAU := 15.0
+const R_WALL := 9.6
+const FAR_R := 2600.0
+const APPROACH_LEN := 115.0
+const SPAWN_HIDE := 45.0
+const PAD_TOP_R := 2.82
+const FAR_PROP_R := 135.0
+const FAR_GRID := {"x0": -640.0, "step": 4.0, "n": 320}   # World.hFarC's cache, exported filled
+const RING_INNER := {"terrain": 0.0, "far_0": 112.0, "far_1": 220.0, "far_2": 760.0}   # _buildFarTerrain's Ein per ring
+
+const GROUND_SHADER := preload("res://shaders/world/ks_ground.gdshader")
+const WATER_SHADER := preload("res://shaders/world/ks_water.gdshader")
+const SKY_SHADER := preload("res://shaders/world/ks_sky.gdshader")
+const KS_MAT := preload("res://shaders/ks_vertex_pbr.tres")
+
+var map_index := -1
+var map: Dictionary = {}          # MAPS[i] (data/maps.json) merged with the exported world.json
+var region: Dictionary = {}       # REGIONS[map.region] (data/regions.json)
+var region_key := ""
+var map_seed := 1
+var root: Node3D                  # everything World draws lives under this node
+var built_ok := false
+var castle_h := 0.0
+var water_y := -99.0
+var plots: Array = []             # [{i, x, z, y, lvl, open, post, tower, pad, ring, sigil}]
+var bridges: Array = []           # [{x, z, ax, az, half, hw, y, river}]
+var rivers: Array = []            # [{n, d, a1, f1, p1, a2, f2, p2, w, t0, dt, wl}]
+var lakes: Array = []             # [[x, z, r]]
+var rock_solids: Array = []       # [[x, z, radius, top]]
+var gates: Array = []             # [{x, z, si, gi, a}]
+var paths: Array = []             # GamePath per route (built when scripts/enemies/game_path.gd exists; see Nav)
+var gate_routes: Array = []       # per gate: route indices
+var gate_of := PackedInt32Array() # route index -> gate
+var props: Array = []             # [{type, far, mm: MultiMeshInstance3D, pts}]
+var sun: DirectionalLight3D
+var env: WorldEnvironment
+var water_mat: ShaderMaterial
+
+var _H := PackedFloat32Array()    # CORE heights (World.H)
+var _HF := PackedFloat32Array()   # far heights, 4 m grid
+var _lanes := {}
+
+# ---------------------------------------------------------------- build
+
+## V6.2 World.build(MAPS[map_index]). n_posts = tower posts bought in the castle (SAVE.castle.posts).
+func build(index: int, n_posts := 0, parent: Node = null) -> void:
+	dispose()
+	var maps: Array = KsData.table("maps")
+	var md: Dictionary = maps[index]
+	var dir := "res://assets/world/%s/" % md.id
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "world.json"))
+	map = md.duplicate(true)
+	map.merge(meta, true)
+	map_index = index
+	region_key = md.region
+	region = KsData.table("regions")[region_key]
+	map_seed = int(md.seed)
+	castle_h = meta.castleH
+	water_y = meta.waterY
+	_H = _read_f32(dir + "h_core.bin")
+	_HF = _read_f32(dir + "h_far.bin")
+	rivers = meta.rivers
+	for rv in rivers:
+		rv.wl = PackedFloat32Array(rv.wl)
+	lakes = meta.lakes
+	rock_solids = meta.rockSolids
+	bridges = meta.bridges
+	plots = []
+	for i in meta.plots.size():
+		var p: Dictionary = meta.plots[i]
+		plots.append({"i": i, "x": p.x, "z": p.z, "y": p.y, "lvl": int(p.lvl), "open": bool(p.open), "post": false, "tower": null})
+	for k in mini(n_posts, meta.posts.size()):
+		var q: Array = meta.posts[k]
+		plots.append({"i": plots.size(), "x": q[0], "z": q[1], "y": height(q[0], q[1]) + 0.32, "lvl": 1, "open": true, "post": true, "tower": null})
+	map.plots = plots.map(func(p): return [p.x, p.z, p.lvl])
+
+	root = Node3D.new()
+	root.name = "World"
+	(parent if parent else _scene_root()).add_child(root)
+	_build_env()
+	for g in meta.grids:
+		_build_grid(dir, g)
+	_build_glb(dir + "world.glb")
+	_build_plot_markers()
+	_build_props()
+	gates = []
+	var g_of := {}
+	for gi in md.gates.size():
+		for si in md.gates[gi].spawns:
+			g_of[int(si)] = gi
+	for si in md.spawns.size():
+		var s: Array = md.spawns[si]
+		gates.append({"x": s[0], "z": s[1], "si": si, "gi": g_of.get(si, 0), "a": atan2(s[1], s[0])})
+	built_ok = true
+	# the hidden navigation grid and every camp's routes (V6.2: Nav.build + Nav.makePaths inside World.build)
+	Nav.build(self)
+	paths = Nav.make_paths(self)
+	gate_routes = []
+	for _g in md.gates:
+		gate_routes.append([])
+	gate_of.resize(Nav.routes.size())
+	for ri in Nav.routes.size():
+		var gi: int = g_of.get(int(Nav.routes[ri].si), 0)
+		gate_of[ri] = gi
+		gate_routes[gi].append(ri)
+		if ri < paths.size():
+			paths[ri].set("gi", gi)
+	for gi in gate_routes.size():
+		if gate_routes[gi].is_empty():
+			gate_routes[gi].append(0)
+	_lanes = {}
+	for rt in Nav.routes:
+		for k in range(0, rt.pts.size(), 2):
+			var p: Vector2 = rt.pts[k]
+			if Vector2(p.x, p.y).length() < PLAY.r - 2:
+				continue
+			for dz in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					_lanes[Vector2i(floori(p.x / 6) + dx, floori(p.y / 6) + dz)] = true
+	built.emit(index)
+
+func dispose() -> void:
+	if root and is_instance_valid(root):
+		root.queue_free()
+	root = null
+	built_ok = false
+	plots = []; paths = []; gates = []; bridges = []; props = []; gate_routes = []
+	sun = null; env = null
+
+func _scene_root() -> Node:
+	var t := get_tree()
+	return t.current_scene if t.current_scene else t.root
+
+static func _read_f32(path: String) -> PackedFloat32Array:
+	return FileAccess.get_file_as_bytes(path).to_float32_array()
+
+# ---------------------------------------------------------------- heights
+
+## World.heightAt: the battlefield heightfield (CORE grid, triangle split like the mesh), the far country beyond it.
+func height(x: float, z: float) -> float:
+	var fx := x - CORE.x0
+	var fz := z - CORE.z0
+	var n: int = CORE.n
+	if fx < 0.0 or fz < 0.0 or fx >= n - 1 or fz >= n - 1 or _H.is_empty():
+		return _height_far(x, z)
+	var i := int(fx); var j := int(fz)
+	var u := fx - i; var v := fz - j
+	var a := _H[j * n + i]; var b := _H[j * n + i + 1]; var c := _H[(j + 1) * n + i]; var d := _H[(j + 1) * n + i + 1]
+	if u >= v:
+		return a + (b - a) * u + (d - b) * v
+	return a + (d - c) * u + (c - a) * v
+
+func height_at(x: float, z: float) -> float:
+	return height(x, z)
+
+## World.hFarC: the far country (rolling hills to the horizon), bilinear on the 4 m grid; clamped past +-640 m.
+func _height_far(x: float, z: float) -> float:
+	if _HF.is_empty():
+		return 0.0
+	var n: int = FAR_GRID.n
+	var fx := clampf((x - FAR_GRID.x0) / FAR_GRID.step, 0.0, n - 1.001)
+	var fz := clampf((z - FAR_GRID.x0) / FAR_GRID.step, 0.0, n - 1.001)
+	var i := int(fx); var j := int(fz); var u := fx - i; var v := fz - j; var k := j * n + i
+	var a := _HF[k]; var b := _HF[k + 1]; var d := _HF[k + n]; var e := _HF[k + n + 1]
+	return (a + (b - a) * u) * (1.0 - v) + (d + (e - d) * u) * v
+
+## World.groundY: what stands under (x, z): land, the water's surface, or a bridge deck.
+func ground_y(x: float, z: float) -> float:
+	var g := height(x, z)
+	if water_y > -50.0 and g < water_y:
+		g = maxf(g, water_at(x, z))
+	if not bridges.is_empty():
+		var b = bridge_at(x, z, 0.4)
+		if b:
+			return maxf(g, deck_y(b, x, z))
+	return g
+
+## World.floorY: where feet find the bottom (river beds no deeper than `deep`; under a bridge if you are below it).
+func floor_y(x: float, z: float, deep: float, y: float = NAN) -> float:
+	var g := height(x, z)
+	var w := -99.0
+	if water_y > -50.0 and g < water_y:
+		w = water_at(x, z)
+		if w > g:
+			g = w if region.get("ice", false) else maxf(g, w - deep)
+	var b = bridge_at(x, z, 0.4) if not bridges.is_empty() else null
+	if b:
+		var d := deck_y(b, x, z)
+		if w < -50.0 or is_nan(y) or y > d - 1.2 or g > d - 1.0:
+			return maxf(g, d)
+	return g
+
+# ---------------------------------------------------------------- water
+
+func river_off(rv: Dictionary, t: float) -> float:
+	return rv.d + rv.a1 * sin(rv.f1 * t + rv.p1) + rv.a2 * sin(rv.f2 * t + rv.p2)
+
+func river_dist(rv: Dictionary, x: float, z: float) -> float:
+	var nx: float = rv.n[0]; var nz: float = rv.n[1]
+	return absf(nx * x + nz * z - river_off(rv, -nz * x + nx * z))
+
+func river_pt(rv: Dictionary, t: float) -> Vector2:
+	var o := river_off(rv, t)
+	return Vector2(o * rv.n[0] - t * rv.n[1], o * rv.n[1] + t * rv.n[0])
+
+func lake_r(lk: Array, a: float) -> float:
+	return lk[2] * (1.0 + 0.1 * sin(a * 3.0 + lk[0]) + 0.06 * sin(a * 5.0 - lk[1]))
+
+func lake_dist(lk: Array, x: float, z: float) -> float:
+	var dx: float = x - lk[0]; var dz: float = z - lk[1]
+	return sqrt(dx * dx + dz * dz) - lake_r(lk, atan2(dz, dx))
+
+func river_level(rv: Dictionary, t: float) -> float:
+	var wl: PackedFloat32Array = rv.wl
+	if wl.is_empty():
+		return water_y
+	var f := clampf((t - rv.t0) / rv.dt, 0.0, wl.size() - 1.001)
+	var i := int(f)
+	return lerpf(wl[i], wl[i + 1], f - i)
+
+## World.waterAt: the water surface here, or -99 where there is none.
+func water_at(x: float, z: float) -> float:
+	for rv in rivers:
+		if river_dist(rv, x, z) < rv.w + 1.0:
+			return river_level(rv, -rv.n[1] * x + rv.n[0] * z)
+	for lk in lakes:
+		if lake_dist(lk, x, z) < 1.5:
+			return water_y
+	return -99.0
+
+func wet_at(x: float, z: float, m := 0.0) -> bool:
+	for rv in rivers:
+		if river_dist(rv, x, z) < rv.w + m:
+			return true
+	for lk in lakes:
+		if lake_dist(lk, x, z) < m:
+			return true
+	return false
+
+## 0 solid, 1 water, 2 lava, 3 ice (World.wetK)
+func wet_k(x: float, z: float) -> int:
+	if water_y < -50.0:
+		return 0
+	var w := water_at(x, z)
+	if w > -50.0 and height(x, z) < w - 0.1 and not bridge_at(x, z, 0.4):
+		return 2 if region.get("lava", false) else (3 if region.get("ice", false) else 1)
+	return 0
+
+func near_water(x: float, z: float) -> float:
+	var d := 99.0
+	for rv in rivers:
+		d = minf(d, river_dist(rv, x, z) - rv.w)
+	for lk in lakes:
+		d = minf(d, lake_dist(lk, x, z))
+	return 1.0 - KsMath.sstep(1.0, 6.0, d)
+
+# ---------------------------------------------------------------- bridges, rocks, plots, lanes
+
+func bridge_at(x: float, z: float, m := 0.0) -> Variant:
+	for b in bridges:
+		var dx: float = x - b.x; var dz: float = z - b.z
+		var u: float = dx * b.ax + dz * b.az
+		var v: float = -dx * b.az + dz * b.ax
+		if absf(u) <= b.half + m and absf(v) <= b.hw + minf(m, 1.5):
+			return b
+	return null
+
+func on_bridge(x: float, z: float) -> bool:
+	return bridge_at(x, z, 0.6) != null
+
+func deck_y(b: Dictionary, x: float, z: float) -> float:
+	var u := clampf(((x - b.x) * b.ax + (z - b.z) * b.az) / (b.half * 2.0) + 0.5, 0.0, 1.0)
+	return b.y + sin(u * PI) * 0.55
+
+## World.rockPush: moves o (anything with x/z, e.g. a Dictionary) out of any rock; true if it moved.
+func rock_push(o, rad := 0.5) -> bool:
+	var moved := false
+	for s in rock_solids:
+		var dx: float = o.x - s[0]; var dz: float = o.z - s[1]
+		var r: float = s[2] + rad
+		var d2 := dx * dx + dz * dz
+		if d2 >= r * r:
+			continue
+		var d := maxf(sqrt(d2), 1e-3)
+		var k := (r - d) / d
+		o.x += dx * k; o.z += dz * k
+		moved = true
+	return moved
+
+func rock_hit(x: float, y: float, z: float) -> Variant:
+	for s in rock_solids:
+		var dx: float = x - s[0]; var dz: float = z - s[1]
+		if dx * dx + dz * dz > s[2] * s[2] * 0.9:
+			continue
+		if y < ground_y(s[0], s[1]) + s[3]:
+			return s
+	return null
+
+func pad_top_at(x: float, z: float) -> float:
+	var top := -1e9
+	for pl in plots:
+		if pl.tower:
+			continue
+		var dx: float = x - pl.x; var dz: float = z - pl.z
+		if dx * dx + dz * dz < PAD_TOP_R * PAD_TOP_R and pl.y > top:
+			top = pl.y
+	return top
+
+func in_lane(x: float, z: float) -> bool:
+	return _lanes.has(Vector2i(floori(x / 6), floori(z / 6)))
+
+## loot lands inside the banner ring, m metres in (V6.2 inField)
+func in_field(x: float, z: float, m := 5.0) -> Vector2:
+	var r := sqrt(x * x + z * z)
+	var l: float = PLAY.edge - m
+	return Vector2(x * l / r, z * l / r) if r > l else Vector2(x, z)
+
+## World.updatePlots(t, sel): the build rings pulse on empty, open plots; the gear sigil turns.
+func update_plots(t: float, sel = null, dt := 1.0 / 60.0) -> void:
+	for pl in plots:
+		var ring: MeshInstance3D = pl.get("ring")
+		if ring == null:
+			continue
+		var empty: bool = pl.tower == null
+		var target := 0.0
+		if empty:
+			target = (0.75 + 0.25 * sin(t * 3.0 + pl.i)) if pl.open else 0.12
+		elif sel == pl:
+			target = 0.5
+		var rm: StandardMaterial3D = ring.material_override
+		var a := lerpf(rm.albedo_color.a, target, 1.0 - exp(-8.0 * dt))
+		if not pl.open and empty:
+			a = minf(a, 0.18)
+		var c := Color(1.0, 0.824, 0.478) if pl.open else Color(0.533, 0.6, 0.667)
+		rm.albedo_color = Color(c, a)
+		ring.visible = a > 0.01
+		var sig: MeshInstance3D = pl.sigil
+		var sm: StandardMaterial3D = sig.material_override
+		var sa := (0.45 + 0.2 * sin(t * 2.0 + pl.i)) if (empty and pl.open) else 0.0
+		sm.albedo_color = Color(1.0, 0.784, 0.376, sa)
+		sig.rotation.y = t * 0.4
+		sig.visible = sa > 0.01
+
+## World.raycastGround: march along the ray and bisect; returns the hit point or null.
+func raycast_ground(origin: Vector3, dir: Vector3, max_d := 400.0) -> Variant:
+	var prev_t := 0.0
+	if origin.y - ground_y(origin.x, origin.z) < 0.0:
+		return null
+	var t := 0.0
+	var step := 0.6
+	while t < max_d:
+		t += step
+		var p := origin + dir * t
+		if p.y - ground_y(p.x, p.z) < 0.0:
+			var a := prev_t; var b := t
+			for _k in 18:
+				var m := (a + b) * 0.5
+				var q := origin + dir * m
+				if q.y - ground_y(q.x, q.z) < 0.0:
+					b = m
+				else:
+					a = m
+			return origin + dir * b
+		prev_t = t
+		step = minf(step * 1.04, 4.0)
+	return null
+
+# ---------------------------------------------------------------- drawing
+
+func _build_env() -> void:
+	var sky: Dictionary = region.sky
+	var fog: Dictionary = region.fog
+	var L: Dictionary = region.light
+	var gr: Dictionary = region.grade
+	var e := Environment.new()
+	var skm := ShaderMaterial.new()
+	skm.shader = SKY_SHADER
+	skm.set_shader_parameter("c_top", KsMath.lin(sky.zenith))
+	skm.set_shader_parameter("c_hor", KsMath.lin(fog.color))
+	skm.set_shader_parameter("c_sun", KsMath.lin(sky.sun))
+	skm.set_shader_parameter("sun_dir", Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized())
+	skm.set_shader_parameter("night", 1.0 if region.base == "ash" else 0.0)
+	var sk := Sky.new()
+	sk.sky_material = skm
+	e.background_mode = Environment.BG_SKY
+	e.sky = sk
+	# V6.2's hemisphere light: sky colour above, ground colour below (ambient from the sky, tinted)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_color = Color.html(L.hemiSky).lerp(Color.html(L.hemiGround), 0.35)
+	e.ambient_light_energy = L.hemiI * 0.9
+	e.ambient_light_sky_contribution = 0.55
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = gr.exposure * 1.1
+	e.fog_enabled = true
+	e.fog_mode = Environment.FOG_MODE_DEPTH
+	e.fog_light_color = Color.html(fog.color)
+	e.fog_depth_begin = fog.near
+	e.fog_depth_end = fog.far
+	e.fog_density = 1.0
+	e.fog_sky_affect = 0.0
+	e.adjustment_enabled = true
+	e.adjustment_contrast = gr.contrast
+	e.adjustment_saturation = gr.sat
+	e.glow_enabled = gr.bloom > 0.0
+	e.glow_intensity = gr.bloom
+	e.glow_hdr_threshold = 1.2
+	e.ssao_enabled = true
+	env = WorldEnvironment.new()
+	env.environment = e
+	root.add_child(env)
+	sun = DirectionalLight3D.new()
+	sun.light_color = Color.html(L.sun)
+	sun.light_energy = L.sunI * 0.55
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 220.0
+	sun.shadow_normal_bias = 1.0
+	root.add_child(sun)
+	var d := Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized()
+	sun.look_at_from_position(d * 160.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
+
+## a ground grid (World._gridGeometry): one vertex per grid point, smooth normals from the neighbours, colour + mud.
+func _build_grid(dir: String, g: Dictionary) -> void:
+	var bytes := FileAccess.get_file_as_bytes(dir + g.name + ".bin")
+	var n: int = g.nC
+	var HH := bytes.slice(0, n * n * 4).to_float32_array()
+	var C := bytes.slice(n * n * 4)
+	var x0: float = g.x0; var S: float = g.S
+	var ein: float = RING_INNER[g.name]
+	var vid := PackedInt32Array(); vid.resize(n * n); vid.fill(-1)
+	var P := PackedVector3Array(); var N := PackedVector3Array(); var col := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array()
+	var I := PackedInt32Array()
+	var h_at := func(i: int, j: int) -> float:
+		return HH[clampi(j, 0, n - 1) * n + clampi(i, 0, n - 1)]
+	for j in n - 1:
+		for i in n - 1:
+			# keepQuad: the ring's hole (where the finer ground is) and, for the last ring, the circle of FAR_R
+			var x := x0 + i * S; var z := x0 + j * S
+			if ein > 0.0 and x >= -ein + S and x + S <= ein - S and z >= -ein + S and z + S <= ein - S:
+				continue
+			if g.name == "far_2" and Vector2(x + S / 2, z + S / 2).length() > FAR_R:
+				continue
+			var q := [j * n + i, j * n + i + 1, (j + 1) * n + i, (j + 1) * n + i + 1]
+			var ok := true
+			for k in q:
+				if HH[k] < -1e8:
+					ok = false
+			if not ok:
+				continue
+			var ids := []
+			for k in q:
+				if vid[k] < 0:
+					var ii: int = k % n; var jj: int = k / n
+					var nx: float = h_at.call(ii - 1, jj) - h_at.call(ii + 1, jj)
+					var nz: float = h_at.call(ii, jj - 1) - h_at.call(ii, jj + 1)
+					vid[k] = P.size()
+					P.append(Vector3(x0 + ii * S, HH[k], x0 + jj * S))
+					N.append(Vector3(nx, 2.0 * S, nz).normalized())
+					col.append(Color(C[k * 4] / 255.0, C[k * 4 + 1] / 255.0, C[k * 4 + 2] / 255.0, 1.0))
+					uv.append(Vector2(g.rough, 0.0))
+					uv2.append(Vector2(C[k * 4 + 3] / 255.0, -1.0))
+				ids.append(vid[k])
+			# diagonal (i,j)-(i+1,j+1), like heightAt; Godot faces are clockwise
+			I.append_array([ids[0], ids[1], ids[3], ids[0], ids[3], ids[2]])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_COLOR] = col
+	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_INDEX] = I
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.name = g.name
+	mi.mesh = m
+	var mat := ShaderMaterial.new()
+	mat.shader = GROUND_SHADER
+	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(mi)
+
+func _build_glb(path: String) -> void:
+	var ps := load(path) as PackedScene
+	if ps == null:
+		push_error("World: no " + path)
+		return
+	var w := ps.instantiate()
+	root.add_child(w)
+	for mi in w.find_children("*", "MeshInstance3D", true, false):
+		var nm: String = mi.name
+		if nm.begins_with("ridge_"):
+			var um := StandardMaterial3D.new()
+			um.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			um.vertex_color_use_as_albedo = true
+			um.vertex_color_is_srgb = true
+			um.disable_fog = true
+			um.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mi.material_override = um
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif nm == "water":
+			water_mat = ShaderMaterial.new()
+			water_mat.shader = WATER_SHADER
+			water_mat.set_shader_parameter("water_col", KsMath.lin(region.water))
+			water_mat.set_shader_parameter("mode", 2 if region.get("lava", false) else (1 if region.get("ice", false) else 0))
+			mi.material_override = water_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif nm == "sigil":
+			mi.visible = false   # the template; _build_plot_markers copies it
+		else:
+			mi.material_override = KS_MAT   # vertex PBR (also when the import script did not run)
+			if nm.begins_with("pad_"):
+				var k := int(nm.substr(4))
+				if k < plots.size():
+					plots[k].pad = mi
+
+func _build_plot_markers() -> void:
+	var tmpl: MeshInstance3D = root.find_child("sigil", true, false)
+	var ring_mesh := _ring_mesh(2.0, 2.45, 48)
+	var pad_tmpl: MeshInstance3D = root.find_child("pad_0", true, false)
+	for pl in plots:
+		if pl.post and pad_tmpl:   # a bought post gets the map's pad model
+			var pad := MeshInstance3D.new()
+			pad.mesh = pad_tmpl.mesh
+			pad.position = Vector3(pl.x, pl.y - 0.32, pl.z)
+			root.add_child(pad)
+			pl.pad = pad
+		var ring := MeshInstance3D.new()
+		ring.mesh = ring_mesh
+		ring.material_override = _glow_mat(Color(1.0, 0.824, 0.478, 0.0))
+		ring.position = Vector3(pl.x, pl.y + 0.03, pl.z)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.visible = false
+		root.add_child(ring)
+		pl.ring = ring
+		var sig := MeshInstance3D.new()
+		if tmpl:
+			sig.mesh = tmpl.mesh
+		sig.material_override = _glow_mat(Color(1.0, 0.784, 0.376, 0.0))
+		sig.position = Vector3(pl.x, pl.y + 0.04, pl.z)
+		sig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sig.visible = false
+		root.add_child(sig)
+		pl.sigil = sig
+
+func _glow_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.no_depth_test = false
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = c
+	m.render_priority = 3
+	return m
+
+func _ring_mesh(r0: float, r1: float, seg: int) -> ArrayMesh:
+	var P := PackedVector3Array(); var I := PackedInt32Array()
+	for k in seg + 1:
+		var a := TAU * k / seg
+		P.append(Vector3(cos(a) * r0, 0, sin(a) * r0)); P.append(Vector3(cos(a) * r1, 0, sin(a) * r1))
+		if k < seg:
+			var b := k * 2
+			I.append_array([b, b + 1, b + 3, b, b + 3, b + 2])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_INDEX] = I
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+## props: one MultiMesh per kind (V6.2 drew one InstancedMesh per kind; '@far' kinds are the light trees, no shadow)
+func _build_props() -> void:
+	props = []
+	for q in map.props:
+		var path := "res://assets/world/props/%s/%s.glb" % [region_key, q.key]
+		var ps := load(path) as PackedScene
+		if ps == null:
+			continue
+		var inst := ps.instantiate()
+		var src: MeshInstance3D = inst.find_children("*", "MeshInstance3D", true, false)[0] if inst.find_children("*", "MeshInstance3D", true, false).size() else null
+		if src == null:
+			inst.free()
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = src.mesh
+		mm.instance_count = q.pts.size()
+		for i in q.pts.size():
+			var t: Array = q.pts[i]
+			var b := Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * t[4])
+			mm.set_instance_transform(i, Transform3D(b, Vector3(t[0], t[1], t[2])))
+		inst.free()
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "props_" + q.key
+		mmi.multimesh = mm
+		mmi.material_override = KS_MAT
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mmi)
+		props.append({"type": q.kind, "far": q.far, "mm": mmi, "pts": q.pts})
+
+## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier)
+func thin(flora_k: float, far_k: float) -> void:
+	for p in props:
+		var mm: MultiMesh = p.mm.multimesh
+		var k := far_k if p.far else (flora_k if p.type in ["grass", "fern"] else 1.0)
+		mm.visible_instance_count = int(round(mm.instance_count * k)) if k < 1.0 else -1

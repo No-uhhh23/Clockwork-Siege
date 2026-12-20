@@ -183,6 +183,7 @@ func running() -> bool:
 	return game_state == "title" or (Nb.v("Battle", "active", false) and not get_tree().paused and Nb.v("UI", "mode", "none") == "none")
 
 func _process(delta: float) -> void:
+	if DisplayServer.get_name() == "headless": return   # nothing is drawn: frame times say nothing (and tests run sims in one frame)
 	tick(delta * 1000.0 / maxf(Engine.time_scale, 0.001))
 
 func tick(raw: float, now_in: float = -1.0) -> void:

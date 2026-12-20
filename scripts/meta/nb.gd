@@ -6,18 +6,34 @@ static func node(n: String) -> Node:
 	var ml := Engine.get_main_loop() as SceneTree
 	return ml.root.get_node_or_null(n) if ml else null
 
-static func v(n: String, prop: String, fb: Variant = null) -> Variant:
-	var o := node(n)
-	if o == null:
+static var _snake := {}
+## V6.2's camelCase name in the GDScript ports' snake_case (gateMax -> gate_max, callWave -> call_wave)
+static func snake(s: String) -> String:
+	if not _snake.has(s):
+		_snake[s] = RegEx.create_from_string("([a-z0-9])([A-Z])").sub(s, "$1_$2", true).to_lower()
+	return _snake[s]
+
+## a property of any object or dictionary, by V6.2's name or its snake_case port
+static func gv(o: Variant, prop: String, fb: Variant = null) -> Variant:
+	if o == null or not (o is Object or o is Dictionary):
 		return fb
 	var x: Variant = o.get(prop)
+	if x == null:
+		x = o.get(snake(prop))
 	return fb if x == null else x
+
+static func v(n: String, prop: String, fb: Variant = null) -> Variant:
+	return gv(node(n), prop, fb)
 
 static func do(n: String, m: String, args: Array = [], fb: Variant = null) -> Variant:
 	var o := node(n)
-	if o == null or not o.has_method(m):
+	if o == null:
 		return fb
-	return o.callv(m, args)
+	if o.has_method(m):
+		return o.callv(m, args)
+	if o.has_method(snake(m)):
+		return o.callv(snake(m), args)
+	return fb
 
 static func sfx(id: String) -> void:
 	do("Sfx", "play", [id])

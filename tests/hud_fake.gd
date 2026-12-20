@@ -35,7 +35,10 @@ func install(root: Window) -> void:
 		var t := FakeT.new(); t.form = f if root.get_node("KsData").entry("towers", f) else "heisha"
 		t.tier = int(root.get_node("KsData").entry("towers", t.form).tier); var a := randf() * TAU
 		t.x = cos(a) * 22; t.z = sin(a) * 22; T.list.append(t)
-	for n in [B, L, C, E, T]: root.add_child(n)
+	for n in [B, L, C, E, T]:
+		var old := root.get_node_or_null(NodePath(n.name))
+		if old: root.remove_child(old); old.queue_free()   # the real systems step aside for the fakes
+		root.add_child(n)
 	var cam := Camera3D.new(); cam.position = Vector3(0, 60, 60); add_child(cam); cam.look_at(Vector3.ZERO); cam.current = true
 	var env := WorldEnvironment.new(); env.environment = Environment.new(); env.environment.background_mode = Environment.BG_COLOR
 	env.environment.background_color = Color("#2d3b26"); add_child(env)

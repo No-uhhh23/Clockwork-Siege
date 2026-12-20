@@ -63,6 +63,11 @@ func charm_ico(id: String) -> Array: return CHARM_ICO.get(id, ["ofuda", "#d7b05a
 func won_count() -> int:
 	return MAPS.filter(func(mp): return Save.data.maps.get(mp.id, {}).get("won", false)).size()
 
+## the battle's map (or realm 1 when no battle has started)
+func bmap() -> Dictionary:
+	var m: Variant = Nb.v("Battle", "map")
+	return m if m is Dictionary and m.has("waves") else MAPS[clampi(int(Nb.v("Battle", "mapIdx", 0)), 0, MAPS.size() - 1)]
+
 func clear() -> void:
 	Kit.clear(root)
 	mode = "none"
@@ -108,7 +113,16 @@ func _game(m: String, args: Array = [], bus_ev := "") -> void:
 
 func start_battle(i: int, run: Variant) -> void:
 	clear()
-	_game("startBattle", [i, run], "uiStartBattle")
+	if Nb.node("Game") and Nb.node("Game").has_method("startBattle"):
+		Nb.do("Game", "startBattle", [i, run])
+		return
+	Bus.emit("uiStartBattle", i, run)
+	if Nb.node("Battle") and Nb.node("Battle").has_method("start"):   # until Game lands: start the battle and its HUD here
+		Save.data.stats.battles = float(Save.data.stats.get("battles", 0)) + 1
+		Nb.do("Loot", "reset")
+		Nb.do("Battle", "start", [i, run])
+		Perf.on_battle()
+		Hud.build()
 
 func to_title() -> void:
 	if Nb.node("Game") and Nb.node("Game").has_method("toTitle"):
@@ -641,7 +655,7 @@ static func _card_desc(d: String) -> String:
 
 # ---------------- results ----------------
 func _res_head(win: bool, big: String, sub: String) -> Control:
-	var mp: Dictionary = Nb.v("Battle", "map", MAPS[0])
+	var mp: Dictionary = bmap()
 	var RU: Dictionary = REGION_UI.get(mp.get("region", "spring"), REGION_UI.spring)
 	var c := Color(RU.col) if win else Color("#a89a8a")
 	var v := Kit.vbox(2); v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -692,7 +706,7 @@ func victory(info: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := overlay(820); mode = "result"
 	var mi: int = int(Nb.v("Battle", "mapIdx", 0))
-	var M: Dictionary = Nb.v("Battle", "map", MAPS[mi])
+	var M: Dictionary = bmap()
 	var st: Dictionary = Nb.v("Battle", "stats", {})
 	var B: Variant = KsData.entry("boss_defs", M.boss) if M.get("boss") else null
 	var nx: Variant = MAPS[mi + 1] if info.get("first") and mi < MAPS.size() - 1 else null
@@ -725,7 +739,7 @@ func defeat(info: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := overlay(820); mode = "result"
 	var mi: int = int(Nb.v("Battle", "mapIdx", 0))
-	var M: Dictionary = Nb.v("Battle", "map", MAPS[mi])
+	var M: Dictionary = bmap()
 	var st: Dictionary = Nb.v("Battle", "stats", {})
 	var W: int = int(M.waves)
 	var wave: int = int(Nb.v("Battle", "wave", 0))

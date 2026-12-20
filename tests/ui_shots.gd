@@ -59,6 +59,10 @@ func _initialize() -> void:
 		for i in 20: await process_frame
 		await shot("vows"); U.close_choice()
 	if want("victory"): U.victory({"first": true, "cxp": 1240}); await shot("victory")
+	if only.has("battle"):   # the real thing: UI starts realm 1 through Battle, World builds it, the HUD reads it
+		U.start_battle(0, null)
+		for i in 240: await process_frame
+		await shot("battle")
 	if want("hud") and root.has_node("Hud"):
 		U.clear()
 		var fake: Node = load("res://tests/hud_fake.gd").new()

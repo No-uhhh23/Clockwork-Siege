@@ -102,6 +102,9 @@ func tower_mul(t: Variant) -> Dictionary:
 	if has("tengu") and g.call("possessed", false): dmg *= 1.3
 	return {"dmg": dmg, "range": rng, "rate": rate, "hp": hp}
 
+## New Game+ multipliers (Waves asks Meta): see Save.ngp_k
+func ngp_k(k: String) -> float: return Save.ngp_k(k)
+
 func gate_bonus() -> int: return 40 if has("shimenawa") else 0
 func leak_mul(d: float) -> float: return maxf(1.0, round(d * 0.75)) if has("ishigaki") else d
 func start_xp() -> float: return float(KsData.table("xp_level")[2]) * 0.6 if has("horai") else 0.0
@@ -125,5 +128,5 @@ func update(dt: float) -> void:
 	if best == null:
 		return
 	Nb.do("FX", "lightning_strike", [best])
-	Nb.do("Enemies", "damage", [best, best.maxHp * (0.04 if best.boss else 0.35) + 200.0 * rank_dmg(), "magic", null])
+	Nb.do("Enemies", "damage", [best, Nb.gv(best, "maxHp", 1.0) * (0.04 if best.boss else 0.35) + 200.0 * rank_dmg(), "magic", null])
 	Nb.do("Sfx", "play", ["thunder", {"x": best.x, "z": best.z, "size": 2}])

@@ -67,7 +67,7 @@ func _draw() -> void:
 	_foes(c, R0, sc)
 	_edge_glow(c, R0)
 	# the captain
-	if Nb.v("Captain", "g"):
+	if Nb.v("Captain", "g", Nb.v("Captain", "rig")):
 		var p := to_map(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
 		draw_circle(p, 5, Color("#ffd27a")); draw_arc(p, 5, 0, TAU, 16, Color(0.08, 0.05, 0.02), 1.5)
 	# pings (scouts, earned plots)

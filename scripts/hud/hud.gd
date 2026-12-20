@@ -199,7 +199,7 @@ func cycle_speed() -> void:
 
 func title_card() -> void:
 	var m: Variant = Nb.v("Battle", "map")
-	if not (m is Dictionary): return
+	if not (m is Dictionary and m.has("region")): return
 	var reg: Dictionary = KsData.table("regions").get(m.region, {})
 	var v := Kit.vbox(4)
 	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -335,7 +335,7 @@ func update(dt: float) -> void:
 		top.tooltip_text = "%s · stage %d of %d · %d / %d" % [UI.CASTLE_LV[UI.stage_tier(stage)].name, stage, UI.STAGE_MAX, ceili(gate), int(gmax)]
 	# wave
 	var m: Variant = Nb.v("Battle", "map")
-	var W: int = int(m.waves) if m is Dictionary else 50
+	var W: int = int(m.waves) if m is Dictionary and m.has("waves") else 50
 	var w := int(Nb.v("Battle", "wave", 0))
 	var wn := "%d[color=#a89c86][font_size=12]∞[/font_size][/color]" % w if Nb.v("Battle", "free", false) else "%d[color=#a89c86][font_size=12]/%d[/font_size][/color]" % [maxi(w, 0), W]
 	if _c.get("wave") != wn: _c.wave = wn; wave_l.text = wn
@@ -430,22 +430,22 @@ func _update_goal() -> void:
 
 func _update_captain() -> void:
 	var C := Nb.node("Captain")
-	if C == null or not C.get("g"):
+	if C == null or not Nb.gv(C, "g", Nb.gv(C, "rig")):
 		cap_card.visible = false; return
 	cap_card.visible = true
-	var down: bool = C.get("mode") == "down"
-	var key := "%s:%d:%d:%s" % [C.get("stage"), ceili(C.get("hp")), int(C.get("hpMax")), ceili(C.get("downT")) if down else -1]
+	var down: bool = Nb.gv(C, "mode") == "down"
+	var key := "%s:%d:%d:%s" % [Nb.gv(C, "stage"), ceili(Nb.gv(C, "hp", 0.0)), int(Nb.gv(C, "hpMax", 1.0)), ceili(Nb.gv(C, "downT", 0.0)) if down else -1]
 	if _c.get("cap") == key: return
 	_c.cap = key
-	cap_k.text = str(ceili(C.get("downT"))) if down else "⚔"
-	cap_n.text = "Knocked down" if down else "You · " + str(C.call("stageName") if C.has_method("stageName") else "Captain")
-	cap_bar.value = clampf(float(C.get("hp")) / maxf(1, float(C.get("hpMax"))), 0, 1)
+	cap_k.text = str(ceili(Nb.gv(C, "downT", 0.0))) if down else "⚔"
+	cap_n.text = "Knocked down" if down else "You · " + str(Nb.do("Captain", "stageName", [], "Captain"))
+	cap_bar.value = clampf(float(Nb.gv(C, "hp", 0.0)) / maxf(1, float(Nb.gv(C, "hpMax", 1.0))), 0, 1)
 
 func _update_exit() -> void:
 	var ek := ""
 	if Nb.v("Possess", "active"): ek = "[ico=m_play][key]Q[/key] Leave the tower"
 	elif Nb.v("Keep", "active", false): ek = "[key]Q[/key] Leap out of the keep"
-	elif Nb.v("Captain", "g") and not field and Nb.do("Captain", "inVillage", [], false): ek = "[key]Q[/key] Leap out of the castle"
+	elif Nb.v("Captain", "g", Nb.v("Captain", "rig")) and not field and Nb.do("Captain", "inVillage", [], false): ek = "[key]Q[/key] Leap out of the castle"
 	if _c.get("exit") != ek:
 		_c.exit = ek
 		exit_l.visible = ek != ""
@@ -502,7 +502,7 @@ func _update_panel() -> void:
 			Kit.vbox(0, [Kit.hbox(6, [Kit.label(T.name, 20), Kit.label(T.get("jp", ""), 15, br.color, Kit.jp)]), Kit.label("%s · Tier %s" % [br.name, ["", "I", "II", "III"][int(T.tier)]], 12, Color(br.color))])]))
 		v.add_child(Kit.rich(UI._card_desc(T.get("desc", "")), 13, Kit.DIM))
 		if sel.get("hp") != null:
-			v.add_child(Kit.pbar(float(sel.hp) / maxf(1, float(sel.get("hpMax") if sel.get("hpMax") else 1)), Color("#6fd08a"), 6))
+			v.add_child(Kit.pbar(float(sel.hp) / maxf(1, float(Nb.gv(sel, "hpMax", 1.0))), Color("#6fd08a"), 6))
 		var row := Kit.hbox(6)
 		for a in [["Upgrade", "m_up", "upgrade", "G"], ["Repair", "m_restart", "repair", "R"], ["Target", "m_eye", "cycleTarget", "T"]]:
 			var b := Kit.btn("%s [%s]" % [a[0], a[3]], a[1], func(): Nb.do("Towers", a[2], [sel]), "", 13)
@@ -532,9 +532,9 @@ func _update_boss() -> void:
 		var nm := Kit.label(str(e.get("name") if e.get("name") else e.def.get("name", "Great Engine")).to_upper(), 16 if i == 0 else 12, Color("#ffdccb"))
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(nm)
-		var pl := float(e.get("plates") if e.get("plates") else 0); var plm := float(e.get("platesMax") if e.get("platesMax") else 0)
+		var pl := float(e.get("plates") if e.get("plates") else 0); var plm := float(Nb.gv(e, "platesMax", 0.0))
 		if plm > 0: v.add_child(Kit.pbar(pl / plm, Color("#c9d3dc"), 6))
-		v.add_child(Kit.pbar(float(e.hp) / maxf(1, float(e.maxHp)), Kit.SHU2, 14 if i == 0 else 8))
+		v.add_child(Kit.pbar(float(e.hp) / maxf(1, float(Nb.gv(e, "maxHp", 1.0))), Kit.SHU2, 14 if i == 0 else 8))
 		boss_col.add_child(v)
 
 # ---------------- overlay: HP bars over hurt foes, castle-hit arcs ----------------
@@ -543,12 +543,12 @@ func _draw_overlay() -> void:
 	if cam == null: return
 	var n := 0
 	for e in Nb.v("Enemies", "list", []):
-		if not e.alive or e.hp >= e.maxHp or e.get("boss") or e.get("warlord") or (e.get("def") and e.def.get("size") in ["XS", "S"]): continue
+		if not e.alive or e.hp >= Nb.gv(e, "maxHp", 1.0) or e.get("boss") or e.get("warlord") or (e.get("def") and e.def.get("size") in ["XS", "S"]): continue
 		var p3 := Vector3(e.x, float(e.get("y") if e.get("y") != null else 0.0) + 2.2 * float(e.get("scale") if e.get("scale") else 1.0), e.z)
 		if cam.is_position_behind(p3): continue
 		var p := cam.unproject_position(p3)
 		var w := 26.0
 		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w, 4)), Color(0, 0, 0, 0.6))
-		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w * clampf(e.hp / e.maxHp, 0, 1), 4)), Color("#ff5a3a"))
+		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w * clampf(e.hp / Nb.gv(e, "maxHp", 1.0), 0, 1), 4)), Color("#ff5a3a"))
 		n += 1
 		if n > 120: break

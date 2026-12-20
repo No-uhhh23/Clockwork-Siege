@@ -14,14 +14,19 @@ V6.2 exactly and cost no hand-porting. Only runtime logic gets rewritten in GDSc
 **Phase 2: runtime port (NEXT), in parallel threads.** Each thread owns the folders of its systems, works on its own branch off
 `godot`, merges back into `godot` when its chunk is green, and updates its own section here. Order inside each: get it
 running on the shared contracts below first (stubs where a neighbour isn't done), then fill in V6.2's detail.
-1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): terrain/water/props per map (export World.group per map
-   with the pipeline where it helps; trees/grass as MultiMesh), the 1 m nav grid + flow field to the castle, the camera rig.
-2. **Enemies + Waves + Battle** (09-10, 18-19): pooled enemies as MultiMesh per id (shader instance data, see below),
-   movement on the flow field, damage/splitting, crowd; budgeted waves, prep windows, hearts, victory/defeat.
+1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.
+   Still open: the Meadow (V6.2's camera-following grass tile shader, KS_MEADOW), flora wind sway (MAT 'flora'), matching
+   V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi light), bought tower
+   posts flattening the ground under them, the Perf tier hook (World.thin).
+2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
+   Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
+   falling before they split; FX thread), the far-LOD meshes (V6.2 lodGeo, or Godot mesh LOD per instance), V6.2's hit flash /
+   burn / slow / mark tints and menace (needs the shader's FX part), FX/Sfx calls (hooks in place), Spill (batch 46),
+   HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): captain rig (assets/models/captain), keyframed moves
-   (data/moves.json, data/cp.json), movement, sword combat, leaps between towers, ranged arms, FPV/TPA.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunk 1 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   the hammer/axe arts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
    Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
    Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
@@ -113,9 +118,106 @@ V6.2's embedded "Clockwork Serif" (Palatino metrics); Japanese falls back to the
 with modulate), the fonts (`assets/ui/fonts`), and the closure-only tables (relics, rank_titles, mastery_t, charm_ico,
 region_ui, default_settings, horde_load, quality, castle_lv, rarity, gear_*, branch, palette...). It injects a probe into
 V6.2's closure, so any other thread can add names to its NAMES list to export a table that isn't on `window.__ks`.
+**Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
+(the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
+Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
 **Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots:
-`xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud]`
+`xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
+
+## World, Nav, Cam (thread "Port world, navigation and camera")
+
+Autoloads `World` (scripts/world/world.gd), `Nav` (scripts/world/nav.gd), `Cam` (scripts/world/cam.gd); helpers `KsMath`
+(scripts/world/ks_math.gd: V6.2's mulberry32 / makeNoise2D / fbm2, bit-exact). Test: `godot --headless --path . --script
+tests/world_test.gd` (all 12 maps; WORLD PASS), screenshots with `-- --shots=<dir>` under xvfb; live: scenes/world/world_test.tscn
+(keys 1-9, 0, -, = pick the map; arrows / right-drag / middle-drag / Z X / PageUp PageDown / wheel drive the camera).
+
+**Export, not translation.** `tools/extract/export_world.js <godotRoot> [mapIndex...]` runs V6.2's own World.build(MAPS[i]) and
+writes `assets/world/<map id>/`: `world.glb` (plot pads `pad_N`, the plot glyph `sigil`, bridges / banners / volcano `static_N`,
+horizon ridges `ridge_N` unlit, `water`), `terrain.bin` + `far_0..2.bin` (the ground as grids: float32 heights then RGBA8 sRGB
+colour with mud in alpha; Godot rebuilds the mesh like World._gridGeometry), `h_core.bin` (World.H, 225x225 from -112, 1 m),
+`h_far.bin` (hFar on a 4 m grid, 320x320 from -640), `world.json` (plots after plotLayout, the 16 post spots in buy order,
+bridges, rivers with their level curves, lakes, rocks + rockSolids, gates, prop instances [x,y,z,rotY,scale], and V6.2's own
+Nav routes for checking), and `assets/world/props/<region>/<kind>[@far].glb` (one geometry per prop kind, drawn as MultiMesh).
+Re-export after changing V6.2's world code; nothing here is hand-edited.
+
+**World** (V6.2 names in snake_case): `build(map_index, n_posts = 0, parent = null)`, `height(x, z)` (= `height_at`, the
+CORE grid with the mesh's triangle split, then the far grid), `ground_y`, `floor_y`, `water_at`, `wet_at`, `wet_k`, `near_water`,
+`bridge_at`, `on_bridge`, `deck_y`, `river_dist`, `lake_dist`, `rock_push`, `rock_hit`, `pad_top_at`, `in_lane`, `in_field`,
+`update_plots(t, sel)`, `raycast_ground(origin, dir)`, `thin(flora_k, far_k)`; data `plots` ([{i, x, z, y, lvl, open, post, tower,
+pad, ring, sigil}]), `bridges`, `rivers`, `lakes`, `rock_solids`, `gates`, `paths`, `gate_routes`, `gate_of`, `castle_h`,
+`water_y`, `region` (data/regions.json entry), `map` (MAPS entry + world.json), `root` (the node everything is drawn under),
+`sun`, `env`; signal `built(map_index)`. Constants PLAY, R_WALL, CASTLE_PLATEAU, PATH_HW, APPROACH_LEN, SPAWN_HIDE, PAD_TOP_R.
+Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
+water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
+
+**Nav** is V6.2's Nav hand-ported (it is runtime logic) and checked against the export: on all 12 maps the GDScript routes
+equal V6.2's to 1 mm. `Nav.routes` = [{si, pts: PackedVector2Array, ext_n}] (approach march + traced route), `Nav.dist` /
+`Nav.fields[0..2]` (the Dijkstra fields = the flow field), `Nav.flow(x, z)` (unit downhill direction), `is_blocked`, `clear_at`.
+~450 ms a map in GDScript (V6.2: 32 ms in JS); fine at load, move to C++/threads only if it matters. `Nav.make_paths(World)`
+builds `World.paths` with the Enemies thread's `GamePath` (scripts/enemies/game_path.gd, `GamePath.new(pts, idx)`), filling
+spawn, ext_s, ground, lift, cap, y, gi exactly like V6.2's makePaths; until that file exists World.paths is empty.
+
+**Cam** = V6.2's Cam: `attach(camera = null)`, `reset(x, z)`, `mode` (strategic / fly / external), `focus`, `fwd`, `right`,
+`glide_from`, `fly_to`, `show_tower`, `show_spot`, `end_show`, `hold_on`, `shake(a)`, `shake_at(a, x, z)`, `push(dx, dy, dz, a)`,
+`ground_at(sx, sy)`, `to_screen(x, y, z)`; `shake_setting` / `edge_pan` are SAVE.settings (Save thread sets them). Cam runs
+itself in _process (V6.2 Game.frame order) unless `manual = true`; set `allow_input = false` while the captain or a tower drives.
+
+## Enemies, Waves, Battle (thread "Port enemies, waves and battle")
+
+V6.2 sections 10, 18, 19 ported to GDScript with V6.2's names in snake_case and every tuning number kept (tables from
+data/*.json; constants V6.2 never put on `__ks` are at the top of each script). Autoloads `Enemies`, `Waves`, `Battle`.
+- **scripts/enemies/**: `GamePath` (V6.2 GamePath; World/Nav build them, `at(s, lane, GamePath.Out)`), `Foe` (one foe, every
+  V6.2 field declared: statuses Combat writes, blocker, castle state, gait), `FoeMath` (helpers + `FoeMath.sys("Name")`, the
+  optional-neighbour lookup every cross-system call goes through), `enemies.gd` (spawn, update, damage/plates/shells/boss
+  pacing, kill + split pop, grid queries `in_radius` / `for_radius` / `find` / `nearest_n` / `key_world`, `render()`).
+- **Rendering**: one MultiMeshInstance3D per foe kind (made on first spawn, grows by doubling), buffer written in one call:
+  12 transform + 4 colour (white) + 4 custom (x dist, y phase, z hide + tuck, w spine bend) for shaders/ks_vertex_pbr with
+  `use_instance_custom`. Colours must stay on: without them the Compatibility renderer reads the custom data as COLOR.
+  Bosses draw here too until a `Bosses` autoload with `render()` exists.
+- **scripts/waves/**: `waves.gd` (class FoeWaves: make / compose / opener, FOE_INTRO, size windows, warlords, brutes, giants,
+  titans, heart wardens, spider cap), `siege_director.gd` (`Waves.siege`, V6.2 Siege), `dread_keeper.gd` (`Waves.dread`).
+- **scripts/battle/**: `battle.gd` (session; steps Battle + siege + Enemies at the physics rate, `Enemies.render()` per frame;
+  `manual = true` for tests), `castle_stub.gd` (stage-1 castle used until a `Castle` autoload with batter/outer_r/stop_off/
+  max_hp exists). Hearts: Captain calls `Battle.lose_heart()`; heart wardens `Battle.regain_heart()`. Autosave: SAVE.run v4 via
+  `Save.data.run` + `Save.persist()` when Save exists, and Bus `snapshot`. Optional hooks it calls if present: Towers.list /
+  tower_recs / restore_recs / siege_tick / on_foe_killed, Loot.on_kill / add_gold / owe / lay_owed / bank_all, Castle.reset /
+  gain_upgrades / repair_perim / shop_val, Captain.spawn / despawn, Meta.add_cxp / detect_all / ngp_k, Perf.lean_k.
+- **Tests**: `godot --headless --path . --script tests/battle_test.gd -- --map=0 --waves=10` (stand-in turrets on the plots;
+  prints each wave; BATTLE PASS). Dec 20 on map 0: 10 waves, ~1,500 kills, peak ~400 foes, 1.7 ms a 30 Hz step in the cloud.
+  `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/horde_shot.gd` -> shots/horde.png (320 foes).
+  Later maps lose with the stub castle and turrets; that's expected until Castle and Towers land.
+
+## Captain + Arms (Phase 2, thread 4)
+
+Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
+`cap_moves.gd` (CapMoves: CP/MOVES/SPECIAL loaded from data/cp, moves, special.json; capSample; the katana flurry), `cap_rig.gd`
+(CapRig: the model, applyRig, CapIK two-bone arms onto the grip, CapKO keep-out so arms never pass through the body), `cap_arms.gd`
+(CapArms = V6.2 `Arms`, reached as `Captain.arms`), `cap_trail.gd` (sword ribbon). Test ground: `scenes/captain/captain_test.tscn`
+(playable: WASD, Shift, Space x2 flip, V dodge, LMB cut / hold = iai, RMB guard / aim, F leap / hop out, Z next arms line).
+- **Rig export fix.** The foundation's captain GLBs lost the skin weights (capSkin's SkinnedMesh exported as a plain mesh, so the body
+  could not bend). `tools/extract/conv.js` now keeps a SkinnedMesh's skeleton (JOINTS_0/WEIGHTS_0) and writes the hero AO bake into
+  COLOR.a; the shader reads `AO = COLOR.a` (1 on every other model). In Godot each captain look is `g` (scaled) > `Skeleton3D`
+  (bones `hips`, `spine`, `neck`, `armR.up/fore/hand`, `legL.thigh/shin/foot`, `sodes.N`, `skirt.0.piv`, `hangs.scab`) + `weapon`.
+- **Weapons** (`assets/models/weapons/`, new export category `weapons`): `w0..w12` (katana-line looks by gear tier), `evo1..4`
+  (+`evo4t`), `hammer0..4`, `axe0..4`, `r_<bow|sling|spear>_<form>` (ranged in hand; bows/slings are TPA's rig as built). Sidecar
+  `.json` `w` = grip points / blade base+tip / kind / pole / heavy / twin. `CapRig.set_weapon(id)`; twins get a left copy.
+- **Contracts used** (stub them if absent; the test scene stands its own in via `Captain.overrides`): `World.height(x,z)`/`groundY`, `Enemies.for_radius` (or forRadius)
+  + `Enemies.damage(e, amt, 'melee', src, opts)`, `Towers.list` (x, y, z, form, topY or model.topY), `Combat.fire(shot)` (V6.2 fields),
+  `Possess.enter(t, opts)`, `Cam.shake(k)`. Bus: captainControl, captainCut, captainLeap, captainTower, captainHurt, captainDown/Up,
+  captainKill, armsMain, sfx (name, opts) for the Audio thread. Tests can drive him: `Captain.player_input = false`, fill `Captain.inp`,
+  call `Captain.step(dt, real_dt)`.
+- Ported: smooth exact-integrated running/sprint/turns, coyote + buffered jump, front/back/side flips, dodge, landing dip, idle life,
+  smoothBody, the katana flurry + Kabuto-wari, four-cut chains of the other sets, iai hold/dash/zan, plunge + quake, blade sweeps with
+  segSegDist, leaps between towers in leap range (arc leap; seamless entry when Possess exists), hop out, hurt / down / respawn, the
+  third-person camera (collision with towers, look-up tilt, exact lag), ranged arms (rates, RANGED_K, drop, aim ray without aim assist),
+  first-person aim with the weapon in view (V6.2's VM_POSE).
+- Not yet (next chunks): hammer charge/leap/kick/slam and axe fury/whirl/throw (MOVES.hammer/axe/twin run as plain cuts for now), katana
+  echo waves (KWAVE), TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
+  spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+  more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
+- Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
+  shots). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
