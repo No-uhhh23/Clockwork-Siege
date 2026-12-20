@@ -18,16 +18,20 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Chunk 2 DONE (Dec 20): the Meadow grass tile, flora wind + see-through, ground levelled under bought posts.
    Still open: matching V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi
    light), the meadow's scorch (burnt grass, FX), the Perf thread calling World.set_tier(key) / World.thin(flora, far).
-2. **Enemies + Waves + Battle** (09-10, 18-19): pooled enemies as MultiMesh per id (shader instance data, see below),
-   movement on the flow field, damage/splitting, crowd; budgeted waves, prep windows, hearts, victory/defeat.
+2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
+   Still open: Crowd (batch 30: foes as solids, car-following, the press; Units thread, fields already on Foe), Frac (great foes
+   falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
+   HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): captain rig (assets/models/captain), keyframed moves
-   (data/moves.json, data/cp.json), movement, sword combat, leaps between towers, ranged arms, FPV/TPA.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): title, campaign, pause, settings, codex, results; HUD;
-   save format (V6.2 SAVE shape); adaptive performance.
-6. **Audio** (03): music director (the H/O stems: out = H + d(O-H), see assets/music/*.json cue data), SFX + foley (bake V6.2's
-   procedural sounds to files with the pipeline: `__ks.audio.Bake`/`BAKE_LIST` + OfflineAudioContext), horns, drums.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-2 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   DualFlurry/twin cuts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): first chunk DONE (Dec 20), see "UI, HUD, Meta, Save".
+   Still open: the Forge mini-game (gear upgrades are "quick temper" for now), Guide tips + First Steps lessons, TowerMenu /
+   Picker (1-2-3 on foot), the castle-upgrades screen (UI.openCastle, with the Castle thread), Weapons menu (with Arms), the
+   field half of Loot (coins/gems/relics/gear on the ground, onKill drops), foe intro cards, FootHud/radar, Vitals.
+6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
+   `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 
@@ -76,6 +80,50 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 - Folders: `scripts/<system>/`, `scenes/<system>/`, `assets/<kind>/`. Tests: `tests/<system>_test.gd` (headless, prints PASS/FAIL).
 - `project.godot`: only add your autoload line / input actions; merge conflicts there are expected and trivial.
 
+## UI, HUD, Meta, Save (thread 5)
+
+**Autoloads** (all safe without the battle systems: neighbours are reached through `Nb`, `scripts/meta/nb.gd`:
+`Nb.v("Battle", "wave", 0)`, `Nb.do("Game", "toTitle")`; a missing node or method just returns the fallback).
+- `Save` (`scripts/meta/save.gd`): V6.2's SAVE, same shape and rules (`sanitize` = sanitizeSave, `convert_gear`, New Game+).
+  `Save.data` is the object; `Save.settings()`; `persist()` writes `user://karakuri.save.v1.json` (atomic). `export_code()` /
+  `import_code()` use V6.2's `KRKR1:` format, so Noah's browser save imports as is. Bus `saveSwapped` after reset/import/NG+.
+  One deliberate fix: gear upgrade levels are clamped to GEAR_MAX (300) on load, not 60 (V6.2 lost NG+ levels past +60).
+- `Meta` (`scripts/meta/meta.gd`): rank, charms (`RELICS` in data/relics.json), mastery, `tower_mul(t)`, the charm hooks
+  (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
+- `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
+  GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
+- `Loot` (`scripts/meta/loot.gd`): the purse only (gold, popAmt, add_gold/addGold, spend, gold_mul, reset).
+- `Perf` (`scripts/ui/perf.gd`): auto quality. Tiers lite..ultra (data/quality.json = V6.2's R.QUALITY), GPU-class guess,
+  the batch 35/44 governor (lag drops a tier only when it lasts, probes up after 6 s of headroom, remembers "home" per GPU
+  in settings.perfAuto), dynamic 3D resolution, the batch 51 horde governor. Applies MSAA, shadow atlas and 3D scale
+  itself; every other knob is read by its system: `Perf.q("flora")`, `q("casters")`, `q("lights")`, `q("fx")`,
+  `q("lodD")`, `sim_hz(speed)`, `horde_lod()`, `lean_k()`, `aud` + Bus `perfTier`, `hordeLevel`, `perfAud`. No Pace.
+- `UI` (`scripts/ui/ui.gd`, layer 20): title (with a turntable model until an attract battle exists), campaign (4 acts),
+  pause, controls, confirm, settings (every V6.2 setting; volume sliders call `Sfx.apply_volumes()` / `Music.apply_volumes()`; every change
+  emits Bus `settings`(key, value)), save codes, `choice(title, sub, cards, on_pick)` (big picture cards, keys 1-2-3, time
+  stops) and `vows(tower)`, codex (4 tabs, model pictures), armory (gear / charms / relics), `victory(info)`, `defeat(info)`.
+  Starting a battle calls `Game.startBattle(i, run)` or emits Bus `uiStartBattle`(i, run); quitting `Game.toTitle()` or
+  Bus `uiToTitle`. `UI.preview.get_tex(cat, id, cb)` renders any exported model to a texture (cached, one per frame).
+- `Hud` (`scripts/hud/hud.gd` + `minimap.gd`, layer 10): top strip (castle stage/integrity/ascension pips, wave, gold +pop),
+  pause/speed/menu, the war drum (ring on the break's clock, gold while early-call pays) + auto-skip, goal line, toasts,
+  banners, corner notes, gear cards, key hints, captain card, exit hint, tower bar, selection panel, boss bars, HP bars over
+  hurt foes, the minimap (hordes merged with counts, big foes as marks, red edge glow by direction, click = Cam.focus,
+  right-click = Captain.moveTo). `Hud.build()` when a battle starts; it updates itself while `Battle.active`.
+  What it reads from each system is listed at the top of hud.gd: Battle/Towers/Enemies threads, expose those names.
+**Look**: `Kit` (`scripts/ui/kit.gd`) holds the one Theme and the builders (icon, label, rich with `[key]Q[/key]` and
+`[ico=id]`, btn with variants BtnRed/BtnGold/BtnSpirit, chip, pbar, panel). Colours are V6.2's CSS variables; the font is
+V6.2's embedded "Clockwork Serif" (Palatino metrics); Japanese falls back to the system Mincho / Noto CJK.
+**Exported for this** (`tools/extract/export_ui.js`, no hand-copying): 216 V6.2 icons as white SVG (`assets/ui/icons`, tint
+with modulate), the fonts (`assets/ui/fonts`), and the closure-only tables (relics, rank_titles, mastery_t, charm_ico,
+region_ui, default_settings, horde_load, quality, castle_lv, rarity, gear_*, branch, palette...). It injects a probe into
+V6.2's closure, so any other thread can add names to its NAMES list to export a table that isn't on `window.__ks`.
+**Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
+(the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
+Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
+**Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots:
+`xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
+(`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
+
 ## World, Nav, Cam (thread "Port world, navigation and camera")
 
 Autoloads `World` (scripts/world/world.gd), `Nav` (scripts/world/nav.gd), `Cam` (scripts/world/cam.gd); helpers `KsMath`
@@ -120,6 +168,121 @@ spawn, ext_s, ground, lift, cap, y, gi exactly like V6.2's makePaths; until that
 `glide_from`, `fly_to`, `show_tower`, `show_spot`, `end_show`, `hold_on`, `shake(a)`, `shake_at(a, x, z)`, `push(dx, dy, dz, a)`,
 `ground_at(sx, sy)`, `to_screen(x, y, z)`; `shake_setting` / `edge_pan` are SAVE.settings (Save thread sets them). Cam runs
 itself in _process (V6.2 Game.frame order) unless `manual = true`; set `allow_input = false` while the captain or a tower drives.
+
+## Enemies, Waves, Battle (thread "Port enemies, waves and battle")
+
+V6.2 sections 10, 18, 19 ported to GDScript with V6.2's names in snake_case and every tuning number kept (tables from
+data/*.json; constants V6.2 never put on `__ks` are at the top of each script). Autoloads `Enemies`, `Waves`, `Battle`.
+- **scripts/enemies/**: `GamePath` (V6.2 GamePath; World/Nav build them, `at(s, lane, GamePath.Out)`), `Foe` (one foe, every
+  V6.2 field declared: statuses Combat writes, blocker, castle state, gait), `FoeMath` (helpers + `FoeMath.sys("Name")`, the
+  optional-neighbour lookup every cross-system call goes through), `enemies.gd` (spawn, update, damage/plates/shells/boss
+  pacing, kill + split pop, grid queries `in_radius` / `for_radius` / `find` / `nearest_n` / `key_world`, `render()`).
+- **Rendering**: one MultiMeshInstance3D per foe kind (made on first spawn, grows by doubling), buffer written in one call:
+  12 transform + 4 colour (white) + 4 custom (x dist, y phase, z hide + tuck, w spine bend) for shaders/ks_vertex_pbr with
+  `use_instance_custom`. Colours must stay on: without them the Compatibility renderer reads the custom data as COLOR.
+  Bosses draw here too until a `Bosses` autoload with `render()` exists.
+- **Foe material** `shaders/ks_mob.gdshader` (V6.2 MAT 'mob' + KS_INST): menace paint (`Enemies.set_menace(mi, w)`, Battle sets
+  it per wave), battle-worn iron detail (`Enemies.set_detail(false)` on low tiers), worn edges, status rims (hit flash, burning,
+  slowed, marked; full-menace flag for warlords/brutes/wardens). Custom y packs floor(phase*64) + 1024 * fx bits (see the
+  shader header). The animation code both shaders share now lives in `shaders/ks_vertex_pbr.gdshaderinc` (`ks_deform`); edit
+  it there, not in ks_vertex_pbr.gdshader.
+- **Far meshes** (V5.2 pillar 2c): each kind gets a second MultiMesh from the importer's own LOD (first LOD with <= 60% of the
+  triangles; same vertices, so legs still walk). Switch distance = `Enemies.lod_d` (40) x 70/fov x clamp(length*scale/2,
+  0.6, 3), 8% hysteresis; `Perf.lod_d()` / `Perf.horde_lod()` override when Perf exists.
+- **scripts/waves/**: `waves.gd` (class FoeWaves: make / compose / opener, FOE_INTRO, size windows, warlords, brutes, giants,
+  titans, heart wardens, spider cap), `siege_director.gd` (`Waves.siege`, V6.2 Siege), `dread_keeper.gd` (`Waves.dread`).
+- **scripts/battle/**: `battle.gd` (session; steps Battle + siege + Enemies at the physics rate, `Enemies.render()` per frame;
+  `manual = true` for tests), `castle_stub.gd` (stage-1 castle used until a `Castle` autoload with batter/outer_r/stop_off/
+  max_hp exists). Kill points: `Waves.siege.kill_swell()` (V6.2 killSwell). Hearts: Captain calls `Battle.lose_heart()`; heart wardens `Battle.regain_heart()`. Autosave: SAVE.run v4 via
+  `Save.data.run` + `Save.persist()` when Save exists, and Bus `snapshot`. Optional hooks it calls if present: Towers.list /
+  tower_recs / restore_recs / siege_tick / on_foe_killed, Loot.on_kill / add_gold / owe / lay_owed / bank_all, Castle.reset /
+  gain_upgrades / repair_perim / shop_val, Captain.spawn / despawn, Meta.add_cxp / detect_all / ngp_k, Perf.lean_k.
+- **Tests**: `godot --headless --path . --script tests/battle_test.gd -- --map=0 --waves=10` (stand-in turrets on the plots;
+  seeded; prints each wave; BATTLE PASS). The siege director swells the horde until a fixed defence breaks, so against the
+  stand-in turrets a defeat after wave 5+ also passes. Dec 20, map 0: 8-10 waves, ~1,400 kills, peak 400-530 foes, 2-3 ms a
+  30 Hz step in the cloud (Battle + siege + Enemies).
+  `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/horde_shot.gd` -> shots/horde.png (320 foes).
+  Later maps lose with the stub castle and turrets; that's expected until Castle and Towers land.
+
+## Captain + Arms (Phase 2, thread 4)
+
+Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
+`cap_moves.gd` (CapMoves: CP/MOVES/SPECIAL loaded from data/cp, moves, special.json; capSample; the katana flurry), `cap_rig.gd`
+(CapRig: the model, applyRig, CapIK two-bone arms onto the grip, CapKO keep-out so arms never pass through the body), `cap_arms.gd`
+(CapArms = V6.2 `Arms`, reached as `Captain.arms`), `cap_trail.gd` (sword ribbon). Test ground: `scenes/captain/captain_test.tscn`
+(playable: WASD, Shift, Space x2 flip, V dodge, LMB cut / hold = iai, RMB guard / aim, F leap / hop out, Z next arms line).
+- **Rig export fix.** The foundation's captain GLBs lost the skin weights (capSkin's SkinnedMesh exported as a plain mesh, so the body
+  could not bend). `tools/extract/conv.js` now keeps a SkinnedMesh's skeleton (JOINTS_0/WEIGHTS_0) and writes the hero AO bake into
+  COLOR.a; the shader reads `AO = COLOR.a` (1 on every other model). In Godot each captain look is `g` (scaled) > `Skeleton3D`
+  (bones `hips`, `spine`, `neck`, `armR.up/fore/hand`, `legL.thigh/shin/foot`, `sodes.N`, `skirt.0.piv`, `hangs.scab`) + `weapon`.
+- **Weapons** (`assets/models/weapons/`, new export category `weapons`): `w0..w12` (katana-line looks by gear tier), `evo1..4`
+  (+`evo4t`), `hammer0..4`, `axe0..4`, `r_<bow|sling|spear>_<form>` (ranged in hand; bows/slings are TPA's rig as built). Sidecar
+  `.json` `w` = grip points / blade base+tip / kind / pole / heavy / twin. `CapRig.set_weapon(id)`; twins get a left copy.
+- **Contracts used** (stub them if absent; the test scene stands its own in via `Captain.overrides`): `World.height(x,z)`/`groundY`, `Enemies.for_radius` (or forRadius)
+  + `Enemies.damage(e, amt, 'melee', src, opts)`, `Towers.list` (x, y, z, form, topY or model.topY), `Combat.fire(shot)` (V6.2 fields),
+  `Possess.enter(t, opts)`, `Cam.shake(k)`. Bus: captainControl, captainCut, captainLeap, captainTower, captainHurt, captainDown/Up,
+  captainKill, armsMain, sfx (name, opts) for the Audio thread. Tests can drive him: `Captain.player_input = false`, fill `Captain.inp`,
+  call `Captain.step(dt, real_dt)`.
+- Ported: smooth exact-integrated running/sprint/turns, coyote + buffered jump, front/back/side flips, dodge, landing dip, idle life,
+  smoothBody, the katana flurry + Kabuto-wari, four-cut chains of the other sets, iai hold/dash/zan, plunge + quake, blade sweeps with
+  segSegDist, leaps between towers in leap range (arc leap; seamless entry when Possess exists), hop out, hurt / down / respawn, the
+  third-person camera (collision with towers, look-up tilt, exact lag), ranged arms (rates, RANGED_K, drop, aim ray without aim assist),
+  first-person aim with the weapon in view (V6.2's VM_POSE).
+- Chunk 2 (`cap_art.gd` CapArt = Captain.art, `cap_waves.gd`): katana echo waves (KWAVE), the hammer (sweeps fling foes, home runs,
+  3-level hold charge -> leap slam, lv3 fissure, overhead blow -> vaulting kick -> hrip, falling slam + bounce while Space held, aoe ring),
+  the axes (fury gauge + Blood Rage, execute, hold = whirlwind, RMB = throw, they wheel back and are caught -> riposte), M.turn/hopUp/
+  multi/fling/slam/kick, spdMul. New contract: `Enemies.fling(e, dx, dz, dist, h, opts{kill,dmg,src}) -> bool` (no fling if absent).
+  Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
+  BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
+  (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
+- Not yet (next chunks): DualFlurry/TwinCuts for twin katanas/axes, TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
+  spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
+  more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
+- Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+
+## Audio (thread "Port the game audio", Dec 20)
+
+**Rule kept: export, don't translate.** `tools/extract/bake_audio.js <root> [synth foley koto stings loops amb]` runs V6.2's own
+audio code in the headless page (a copy of V6.2 that exposes its audio module on `window.__ksA`) on OfflineAudioContexts, through
+V6.2's own hall reverb, and writes files (~8 min, needs ffmpeg):
+- `assets/sfx/<key>.<take>.ogg` + `assets/sfx/sfx.json` (per key: takes, peak level `g`, possessed boost `pk`, voice limit `lim`,
+  music duck, `center`/`nofall` flags). 115 foley keys (KSFoley: guns, blades, steps, voices, horns...), every synth sound the foley
+  doesn't cover (with variants where an option changes the sound: `thunder|big`, `clockTick|k3t`, `pwLayer|embers`...), extras
+  (`ripIn`, `casings`, `miniCasings`, `kcTaiko`), ambience events `amb_<region>_ev|rare`. The hall is baked in (no reverb bus).
+- `assets/sfx/koto/<midi>.ogg` (the engine's koto string, midi 30-100), `assets/sfx/loops/` (minigun loops; Rip roars per kind
+  on a ladder of fire rates), `assets/music/stings/<track>_<name>.ogg` + `stings.json` (every STING_SEQ slice, cut from each of
+  the 13 tracks, plus `_victory` / `_defeat`).
+Key-tied synth sounds (ray, lock, chimes) are baked in the record's key; stinger arpeggios and the kill ladder play the koto
+live in the playing track's key.
+
+**Godot side** (`scripts/audio/`): `au.gd` (KsAu: buses + audio clock), autoloads `Sfx` and `Music`.
+- Buses (made at startup): Score (low-pass, level x ducks) + Stingers -> MusicMix (own limiter) -> Master; Sfx_p<pan>_a<air> (7 pan
+  steps x 4 distance low-passes) -> Sfx, Amb -> SfxMix (V6.2's bus compressor + limiter) -> Master. Music never meets the SFX
+  compressor. All timing is on the real clock (`KsAu.now()`), so game speed and pause never touch the music.
+- `Sfx.play(name, o)` with V6.2's names and options (`x`, `z`, `size`, `possessed`, `heavy`, `k`, `fam`, `gainK`...). Queued and
+  flushed once a frame like V6.2: duplicate merge, falloff `(ref/d)^1.55` to silence at 125 m, pan + air bus, class priority, token
+  rates from data/sfx_rate.json (tier from data/aud.json), density trim, per-sound voice limits, pool of 64 players. Also
+  `Sfx.kill(x, z, size, boss)`, `duck(sec, depth)`, `set_listener(pos, right, ref)` (the captain / camera thread calls it every
+  frame; default = the active Camera3D), `ambience(region)`, `rip_feed(src, name, o)` (towers: true = the roar covers this shot),
+  `mini_drive(key, spin, firing, dt, heavy)` (captain's rotary gun), wave clock, Storm. STING_SEQ names go to `Music.sting`.
+  Bus events with a V6.2 sound are wired in Sfx (`BUS_SOUNDS`, `waveStart` with its horn call: emit `waveStart(w, wave_data)`).
+- `Music`: V6.2's Score + director 1:1. `title()`, `battle()`, `victory()`, `defeat()`, `want_map(i)` (V6.2 `RealmMusic.want`; loads
+  that realm score in the background), `boss()`, `set_possess()`, `set_overdrive()`, `surge()`, `fire(src)` (every tower shot),
+  `sting(name)`, `next_beat(t, bar, frac)`, `key_note(deg)`, `settings` (master, music, battleMusic). Voices are
+  AudioStreamSynchronized(O, H) players; cue jumps are booked on the track's phrase lines and crossfaded across the bar line.
+- **Director inputs:** `Music.feed`. While `Music.feed_auto` (default) it is read each frame from the `Battle` and `Enemies` ports
+  (V6.2 field names), and Music follows Bus `battleStart` / `victory` / `defeat`. Still missing: `castle_hit` (Castle port) and
+  `pause_open` (UI port). Fields (`active, attract, state, kills, threat` (sum
+  of Music.MUS_W[size] of foes inside the banner line), `wall, warlord, castle_hit, gate_low, between_t` (REAL seconds to the next
+  wave), `next_big, sword_start, prep_started, pause_open, boss_frac` (null, or the boss's health fraction)). That is all the
+  director and the wave clock read.
+- Tests: `tests/audio_test.gd` (headless: all 166 V6.2 sound names have sounds, every take exists, Bus events sound, rate limits,
+  13 stinger tracks, director cues). `tests/audio_mix.tscn` renders a 60 s battle mix under Movie Maker (command in the file);
+  the last render is `port/audio/audio_mix_60s.ogg` in the project files.
+- Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
+  would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
+  rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,

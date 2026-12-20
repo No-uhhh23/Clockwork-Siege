@@ -48,8 +48,6 @@ func _ready() -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, 2, 0))
 
-	var label := Label.new()
-	label.text = "Clockwork Siege: Godot port (skeleton)"
-	label.position = Vector2(24, 20)
-	label.add_theme_font_size_override("font_size", 28)
-	add_child(label)
+	# the title screen (UI thread): menus over the scene
+	var ui := get_node_or_null("/root/UI")
+	if ui: ui.title.call_deferred()

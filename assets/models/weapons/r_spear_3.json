@@ -1,0 +1,1 @@
+{"path":"spear","stage":3,"name":"Clockwork Sniper","ico":"a_sniper","kind":"bullet","dmg":9.5,"rate":0.6,"speed":280,"pierce":999,"range":230,"scope":true,"zoom":11,"crit":[0.25,2.5],"sfx":"sniperRifle","desc":"A scoped clockwork rifle. RMB = the scope. Every shot goes through every foe in its line."}
