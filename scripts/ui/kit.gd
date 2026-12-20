@@ -1,0 +1,219 @@
+class_name Kit
+## Small builders for the Clockwork Siege UI (Godot Controls) and the one Theme. V6.2's look: dark lacquer panels, gold
+## edges, paper text, the "Clockwork Serif" (Palatino metrics) for names, icons over words. Every icon is V6.2's own SVG
+## (assets/ui/icons/<id>.svg, white: tint with col).
+
+const INK := Color("#0c0a09"); const LAC := Color("#16110f"); const LAC2 := Color("#221915")
+const PANEL := Color(17 / 255.0, 12 / 255.0, 10 / 255.0, 0.92)
+const GOLD := Color("#d7b05a"); const GOLD2 := Color("#f3d68e"); const GOLD3 := Color("#8a6a2c")
+const SHU := Color("#b8291f"); const SHU2 := Color("#e2493a"); const PAPER := Color("#efe4cc"); const DIM := Color("#a89c86")
+const JADE := Color("#53dcb8"); const SPIRIT := Color("#74d9ff"); const BAD := Color("#ff5a4a")
+
+static var theme: Theme
+static var serif: Font
+static var serif_b: Font
+static var jp: Font
+static var _ico := {}
+
+static func _font(path: String) -> Font:
+	var f: FontFile = load(path)
+	var sys := SystemFont.new()   # Japanese flourishes come from the system's Mincho / Noto CJK
+	sys.font_names = PackedStringArray(["Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Sans CJK JP", "MS Mincho", "Droid Sans Fallback"])
+	f.fallbacks = [sys]
+	return f
+
+static func _box(bg: Color, border: Color, bw := 1, r := 6, pad := Vector4(14, 8, 14, 8)) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg; s.border_color = border
+	s.set_border_width_all(bw); s.set_corner_radius_all(r)
+	s.content_margin_left = pad.x; s.content_margin_top = pad.y; s.content_margin_right = pad.z; s.content_margin_bottom = pad.w
+	s.anti_aliasing = true
+	return s
+
+static func make_theme() -> Theme:
+	if theme: return theme
+	serif = _font("res://assets/ui/fonts/clockwork_serif_normal_400.woff")
+	serif_b = _font("res://assets/ui/fonts/clockwork_serif_normal_700.woff")
+	jp = SystemFont.new()
+	jp.font_names = PackedStringArray(["Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Sans CJK JP", "MS Mincho", "Droid Sans Fallback"])
+	var t := Theme.new()
+	t.default_font = serif
+	t.default_font_size = 17
+	t.set_color("font_color", "Label", PAPER)
+	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
+	t.set_constant("shadow_offset_y", "Label", 2)
+	t.set_color("default_color", "RichTextLabel", PAPER)
+	t.set_font("bold_font", "RichTextLabel", serif_b)
+	# buttons: lacquer, gold edge; hover warms; .red / .gold variations
+	var n := _box(Color("#2a1d17"), Color(GOLD, 0.45), 1, 8, Vector4(16, 9, 16, 9))
+	n.bg_color = Color("#241913")
+	var h := _box(Color("#3d2a20"), GOLD2, 1, 8, Vector4(16, 9, 16, 9)); h.shadow_color = Color(GOLD, 0.22); h.shadow_size = 8
+	var p := _box(Color("#1c130f"), GOLD2, 1, 8, Vector4(16, 9, 16, 9))
+	var d := _box(Color("#1a1310"), Color(GOLD, 0.2), 1, 8, Vector4(16, 9, 16, 9))
+	for st in [["normal", n], ["hover", h], ["pressed", p], ["disabled", d], ["focus", _box(Color(0, 0, 0, 0), Color(GOLD2, 0.6), 1, 8)]]:
+		t.set_stylebox(st[0], "Button", st[1])
+	t.set_color("font_color", "Button", Color("#e8dcc2")); t.set_color("font_hover_color", "Button", Color.WHITE)
+	t.set_color("font_disabled_color", "Button", Color(DIM, 0.6)); t.set_color("icon_normal_color", "Button", GOLD2)
+	t.set_constant("h_separation", "Button", 10)
+	_variant(t, "BtnRed", Color("#7a1a13"), Color("#e0705f"), Color("#b82a1f"), Color("#fff1e6"))
+	_variant(t, "BtnGold", Color("#d8a43a"), Color("#fff1c0"), Color("#ffe7a0"), Color("#2a1a06"))
+	_variant(t, "BtnSpirit", Color("#0f2a39"), SPIRIT, Color("#123447"), Color("#dff6ff"))
+	t.set_stylebox("panel", "PanelContainer", _box(PANEL, Color(GOLD, 0.35), 1, 10, Vector4(24, 20, 24, 20)))
+	t.set_type_variation("Chip", "PanelContainer")
+	t.set_stylebox("panel", "Chip", _box(Color(1, 1, 1, 0.035), Color(GOLD, 0.25), 1, 8, Vector4(10, 7, 12, 7)))
+	t.set_type_variation("Strip", "PanelContainer")
+	t.set_stylebox("panel", "Strip", _box(Color(10 / 255.0, 7 / 255.0, 6 / 255.0, 0.78), Color(GOLD, 0.3), 1, 18, Vector4(14, 6, 14, 6)))
+	# progress bar: dark track, gold fill
+	t.set_stylebox("background", "ProgressBar", _box(Color(0, 0, 0, 0.5), Color(GOLD, 0.3), 1, 3, Vector4.ZERO))
+	t.set_stylebox("fill", "ProgressBar", _box(GOLD, Color(0, 0, 0, 0), 0, 3, Vector4.ZERO))
+	t.set_constant("separation", "VBoxContainer", 10); t.set_constant("separation", "HBoxContainer", 10)
+	# sliders / checks / option buttons
+	t.set_stylebox("slider", "HSlider", _box(Color(0, 0, 0, 0.5), Color(GOLD, 0.35), 1, 3, Vector4(0, 3, 0, 3)))
+	t.set_stylebox("grabber_area", "HSlider", _box(Color(GOLD, 0.8), Color(0, 0, 0, 0), 0, 3, Vector4(0, 3, 0, 3)))
+	t.set_stylebox("grabber_area_highlight", "HSlider", _box(GOLD2, Color(0, 0, 0, 0), 0, 3, Vector4(0, 3, 0, 3)))
+	t.set_stylebox("normal", "OptionButton", n.duplicate()); t.set_stylebox("hover", "OptionButton", h.duplicate())
+	t.set_stylebox("pressed", "OptionButton", p.duplicate()); t.set_stylebox("focus", "OptionButton", _box(Color(0, 0, 0, 0), Color(GOLD2, 0.6), 1, 8))
+	t.set_font_size("font_size", "OptionButton", 15)
+	t.set_stylebox("panel", "PopupMenu", _box(Color("#16110f"), Color(GOLD, 0.5), 1, 6, Vector4(6, 6, 6, 6)))
+	t.set_color("font_color", "PopupMenu", PAPER); t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	t.set_stylebox("hover", "PopupMenu", _box(Color("#3d2a20"), Color(0, 0, 0, 0), 0, 4))
+	t.set_color("font_color", "CheckButton", PAPER)
+	t.set_stylebox("normal", "TextEdit", _box(Color("#120c0a"), Color(GOLD, 0.4), 1, 6))
+	t.set_color("font_color", "TextEdit", PAPER); t.set_font("font", "TextEdit", serif)
+	t.set_stylebox("panel", "TooltipPanel", _box(Color("#16110f"), Color(GOLD, 0.6), 1, 6, Vector4(10, 6, 10, 6)))
+	t.set_color("font_color", "TooltipLabel", PAPER)
+	var sb := _box(Color(GOLD, 0.35), Color(0, 0, 0, 0), 0, 4, Vector4.ZERO)
+	t.set_stylebox("grabber", "VScrollBar", sb); t.set_stylebox("grabber_highlight", "VScrollBar", sb)
+	t.set_stylebox("scroll", "VScrollBar", _box(Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0, 4, Vector4(4, 0, 4, 0)))
+	theme = t
+	return t
+
+static func _variant(t: Theme, name: String, bg: Color, edge: Color, hov: Color, fc: Color) -> void:
+	t.set_type_variation(name, "Button")
+	t.set_stylebox("normal", name, _box(bg, edge, 1, 8, Vector4(16, 9, 16, 9)))
+	var h := _box(hov, edge, 1, 8, Vector4(16, 9, 16, 9)); h.shadow_color = Color(edge, 0.35); h.shadow_size = 10
+	t.set_stylebox("hover", name, h)
+	t.set_stylebox("pressed", name, _box(bg.darkened(0.2), edge, 1, 8, Vector4(16, 9, 16, 9)))
+	t.set_color("font_color", name, fc); t.set_color("font_hover_color", name, fc); t.set_color("icon_normal_color", name, fc)
+
+# ---------------- builders ----------------
+static func tex(id: String) -> Texture2D:
+	if not _ico.has(id):
+		var p := "res://assets/ui/icons/%s.svg" % id
+		_ico[id] = load(p) if ResourceLoader.exists(p) else load("res://assets/ui/icons/kobo.svg")
+	return _ico[id]
+
+static func icon(id: String, col: Variant = GOLD2, px := 26) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex(id)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(px, px)
+	r.modulate = Color(col) if col is String else col
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+static func label(text: String, size := 17, col: Variant = PAPER, font: Font = null) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color(col) if col is String else col)
+	if font: l.add_theme_font_override("font", font)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+## BBCode text with V6.2's markup helpers: [key]Q[/key] draws a key cap, [ico=id] an inline icon
+static func rich(bb: String, size := 15, col: Variant = PAPER, fit := true) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = fit
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size)
+	r.add_theme_color_override("default_color", Color(col) if col is String else col)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.text = markup(bb, size)
+	return r
+
+static func markup(bb: String, size := 15) -> String:
+	var re := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
+	bb = re.sub(bb, "[bgcolor=#3a2a1e][color=#ffe7a8] $1 [/color][/bgcolor]", true)
+	var ri := RegEx.create_from_string("\\[ico=([a-z_0-9]+)\\]")
+	for m in ri.search_all(bb):
+		bb = bb.replace(m.get_string(), "[img=%dx%d]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, m.get_string(1)])
+	return bb
+
+static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "", size := 17) -> Button:
+	var b := Button.new()
+	b.text = text
+	if ico != "": b.icon = tex(ico); b.expand_icon = false; b.add_theme_constant_override("icon_max_width", size + 7)
+	if variant != "": b.theme_type_variation = variant
+	b.add_theme_font_size_override("font_size", size)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_ALL
+	if cb.is_valid(): b.pressed.connect(func(): Nb.sfx("ui"); cb.call())
+	return b
+
+static func vbox(sep := 10, kids: Array = []) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", sep)
+	for k in kids: if k: v.add_child(k)
+	return v
+
+static func hbox(sep := 10, kids: Array = []) -> HBoxContainer:
+	var v := HBoxContainer.new()
+	v.add_theme_constant_override("separation", sep)
+	for k in kids: if k: v.add_child(k)
+	return v
+
+static func pbar(pct: float, col: Color = GOLD, h := 6, w := 0) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0; b.step = 0.0; b.value = clampf(pct, 0, 1)
+	b.custom_minimum_size = Vector2(w, h)
+	var f := _box(col, Color(0, 0, 0, 0), 0, 3, Vector4.ZERO)
+	b.add_theme_stylebox_override("fill", f)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+static func panel(min_w := 0, variant := "") -> PanelContainer:
+	var p := PanelContainer.new()
+	if variant != "": p.theme_type_variation = variant
+	p.custom_minimum_size.x = min_w
+	return p
+
+## V6.2's chip: an icon, a big value and a small caption (result screens, campaign head)
+static func chip(ico: String, big: String, small: String, col: Variant = GOLD2, extra: Control = null) -> PanelContainer:
+	var p := panel(0, "Chip")
+	var c: Color = Color(col) if col is String else col
+	var bl := rich("[b]%s[/b]" % big, 18, PAPER)
+	bl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var t := vbox(0, [bl, label(small, 12, DIM)])
+	if extra: t.add_child(extra)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_child(hbox(10, [icon(ico, c, 30), t]))
+	return p
+
+static func h2(text: String) -> Label:
+	var l := label(text.to_upper(), 26, PAPER)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+static func fmt(v: float) -> String:
+	var n := int(floor(v))
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+
+static func fmt_time(s: float) -> String:
+	s = maxf(0, ceil(s))
+	return "%d:%02d" % [int(s) / 60, int(s) % 60]
+
+static func clear(n: Node) -> void:
+	for c in n.get_children():
+		n.remove_child(c)
+		c.queue_free()

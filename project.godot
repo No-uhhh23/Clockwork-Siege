@@ -12,6 +12,11 @@ config/icon="res://icon.svg"
 
 KsData="*res://scripts/core/ks_data.gd"
 Bus="*res://scripts/core/bus.gd"
+Save="*res://scripts/meta/save.gd"
+Meta="*res://scripts/meta/meta.gd"
+Armory="*res://scripts/meta/armory.gd"
+Perf="*res://scripts/ui/perf.gd"
+Loot="*res://scripts/meta/loot.gd"
 Nav="*res://scripts/world/nav.gd"
 World="*res://scripts/world/world.gd"
 Cam="*res://scripts/world/cam.gd"
@@ -21,6 +26,8 @@ Battle="*res://scripts/battle/battle.gd"
 Captain="*res://scripts/captain/captain.gd"
 Sfx="*res://scripts/audio/sfx.gd"
 Music="*res://scripts/audio/music.gd"
+UI="*res://scripts/ui/ui.gd"
+Hud="*res://scripts/hud/hud.gd"
 
 [display]
 

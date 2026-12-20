@@ -1,0 +1,23 @@
+{
+ "A": {
+  "name": "Barracks",
+  "jp": "兵",
+  "title": "Heisha",
+  "color": "#d0563a",
+  "desc": "Clockwork soldiers hold the road and fight in melee."
+ },
+ "B": {
+  "name": "Magic",
+  "jp": "陰陽",
+  "title": "Mage",
+  "color": "#53dcb8",
+  "desc": "Spirit-engines that hurl magic: fire, storm, dark energy and blood."
+ },
+ "C": {
+  "name": "Arsenal",
+  "jp": "砲",
+  "title": "Weapons",
+  "color": "#e3a54a",
+  "desc": "Mechanical weapon towers: bows, guns and cannons."
+ }
+}

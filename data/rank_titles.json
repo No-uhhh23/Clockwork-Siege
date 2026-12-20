@@ -1,0 +1,47 @@
+[
+ [
+  1,
+  "Foot Soldier",
+  "足軽"
+ ],
+ [
+  3,
+  "Squad Leader",
+  "組頭"
+ ],
+ [
+  6,
+  "Samurai",
+  "侍"
+ ],
+ [
+  10,
+  "Bannerman",
+  "旗本"
+ ],
+ [
+  15,
+  "Magistrate",
+  "奉行"
+ ],
+ [
+  20,
+  "Elder",
+  "家老"
+ ],
+ [
+  26,
+  "Lord",
+  "大名"
+ ],
+ [
+  33,
+  "Shogun",
+  "将軍"
+ ],
+ [
+  40,
+  "Ruler of the Realm",
+  "天下人"
+ ]
+]
