@@ -69,7 +69,7 @@ static func _timing(o: Dictionary) -> void:
 		o.hitT0 = segT[int(o.hit[0])]
 		o.hitT1 = segT[int(o.hit[1])] + o.segs[int(o.hit[1])].d
 
-static func ease(kind: int, t: float) -> float:
+static func ease_k(kind: int, t: float) -> float:
 	match kind:
 		Ez.IN: return t * t * t
 		Ez.OUT: return 1.0 - pow(1.0 - t, 3.0)
@@ -91,7 +91,7 @@ static func sample(M: Dictionary, t: float, start: CapPose, rest: CapPose, out: 
 		var s: Dictionary = segs[i]
 		var t0: float = M.segT[i]
 		if t < t0 + s.d:
-			return out.lerp_from(prev, s.to, ease(s.ez, (t - t0) / s.d))
+			return out.lerp_from(prev, s.to, ease_k(s.ez, (t - t0) / s.d))
 		prev = s.to
 	var k := clampf((t - float(M.strikeEnd)) / maxf(0.01, float(M.r)), 0.0, 1.0)
 	return out.lerp_from(prev, rest, e_io(clampf((k - 0.3) / 0.7, 0.0, 1.0)))

@@ -25,8 +25,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): plots, build/upgrade/vows, targeting, projectiles/zones/chains/rays,
    possession (aim from inside a tower).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunk 1 DONE (Dec 20)**, see "Captain + Arms" below. Next:
-   the hammer/axe arts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-2 DONE (Dec 20)**, see "Captain + Arms" below. Next:
+   DualFlurry/twin cuts, TPA worked ranged animations, FPV skinned first-person arms, throwables, cloth/skirt/cape swing, pilot (PA).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): title, campaign, pause, settings, codex, results; HUD;
    save format (V6.2 SAVE shape); adaptive performance.
 6. **Audio** (03): music director (the H/O stems: out = H + d(O-H), see assets/music/*.json cue data), SFX + foley (bake V6.2's
@@ -166,12 +166,18 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   segSegDist, leaps between towers in leap range (arc leap; seamless entry when Possess exists), hop out, hurt / down / respawn, the
   third-person camera (collision with towers, look-up tilt, exact lag), ranged arms (rates, RANGED_K, drop, aim ray without aim assist),
   first-person aim with the weapon in view (V6.2's VM_POSE).
-- Not yet (next chunks): hammer charge/leap/kick/slam and axe fury/whirl/throw (MOVES.hammer/axe/twin run as plain cuts for now), katana
-  echo waves (KWAVE), TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
+- Chunk 2 (`cap_art.gd` CapArt = Captain.art, `cap_waves.gd`): katana echo waves (KWAVE), the hammer (sweeps fling foes, home runs,
+  3-level hold charge -> leap slam, lv3 fissure, overhead blow -> vaulting kick -> hrip, falling slam + bounce while Space held, aoe ring),
+  the axes (fury gauge + Blood Rage, execute, hold = whirlwind, RMB = throw, they wheel back and are caught -> riposte), M.turn/hopUp/
+  multi/fling/slam/kick, spdMul. New contract: `Enemies.fling(e, dx, dz, dist, h, opts{kill,dmg,src}) -> bool` (no fling if absent).
+  Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
+  BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
+  (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
+- Not yet (next chunks): DualFlurry/TwinCuts for twin katanas/axes, TPA worked third-person ranged anims (the musket's left hand), FPV skinned first-person arms, throwables (R),
   spear stab, minigun spin + twin fire, scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
-  shots). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
