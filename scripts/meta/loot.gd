@@ -467,9 +467,14 @@ func _captain_pickups(dt: float) -> void:
 
 # ------------------------------------------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
-	if auto_tick: update(dt)
+	if auto_tick: _tick(dt)
 
+## stepped by Game's fixed sim step (SIM_SYS): from then on Loot stops ticking itself
 func update(dt: float) -> void:
+	auto_tick = false
+	_tick(dt)
+
+func _tick(dt: float) -> void:
 	real_t += dt
 	if pop_t > 0:
 		pop_t -= dt
