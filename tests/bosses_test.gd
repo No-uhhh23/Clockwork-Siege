@@ -75,7 +75,7 @@ func _init() -> void:
 			E.kill(e, null)
 			Bo.render()
 			check(not Bo.inst.has(e.uid), id + ": removed on death")
-			check(Bo.falls.size() > 0, id + ": topples")
+			check(Bo.falls.size() > 0 or (root.has_node("Frac") and root.get_node("Frac").big.size() > 0), id + ": topples (or Frac broke it open)")
 			check(E.list.size() > n1 - 1, id + ": the dying spill")
 		for i in 160: Bo._fall_step(1.0 / 30.0)
 	# a heart warden: full hearts -> gold; two hearts -> one back

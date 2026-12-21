@@ -42,10 +42,14 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    - **FX thread**: `Frac.boss(b)` (the real break-apart of a dead boss) and `Frac.on / fall(e) / lie(e)` for Spill's delayed burst.
    - **Captain thread**: route every blade / slam blow through `Bosses.cap_dmg(e, a, dtype, src, opts)` (V6.2 capDmg, 15 call
      sites in V6.2's section 28: grep `Bosses.capDmg`), so the seal and Hud.cap_struck see them.
-10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-4 DONE (Dec 21)**, see "FX, fracture, render look".
-   Next (chunk 5): `Frac.boss(b)` for the Bosses port (contract in the Bosses section), the systems still missing V6.2's own FX
-   calls (towers' muzzle/smoke/ring at fire time, castle, keep: each port adds them with V6.2's names, snake_case), V6.2's
-   ground detail normal (gBump) and the castle's KS_CASTLE surfaces, volcano maps' red cast (V6.2 shot is much redder).
+10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-5a DONE (Dec 21)**, see "FX, fracture, render look".
+   5a: `Frac.boss(b)` (a dead boss breaks open, pieces cut on a worker when it spawns), no SSAO, far scenery casts no sun shadow.
+   Still open: the systems missing V6.2's own FX calls (towers' muzzle/smoke/ring at fire time, castle, keep: each port adds them
+   with V6.2's names, snake_case), V6.2's ground detail normal (gBump), the castle's KS_CASTLE surfaces, and the volcano (map 10)
+   ground: V6.2 renders the flat field dark red, Godot near black although the same grey albedo gets full sun there (checked with
+   a debug light()); slopes match. V6.2's post crushes darks (contrast 1.16 around 0.5 after ACES), so Godot's field is lit about
+   3x less than V6.2's somewhere in the ground's lighting; next look: V6.2's lit ground radiance (debug its fragment) vs ks_cel.
+   Realm 4's "very dark ground" from the Windows build test does not reproduce in Forward+ here (map 3/4 match V6.2): rebuild.
 Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
@@ -760,6 +764,11 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - **Tests / shots**: `tests/fx_shot.gd`, `tests/frac_shot.gd` (shots/fx), `tests/look_shot.gd -- --out=... --map=N --cam=cx,cy,cz,lx,ly,lz`
   vs `node tools/extract/shot_v62.js out.png N cx,cy,cz,lx,ly,lz` (V6.2 at the same camera, quality high). Results in project
   files port/fx/.
+
+- Gotcha: never read Mesh.surface_get_arrays (or anything that touches the RenderingServer) on a WorkerThreadPool task while the
+  main thread waits on it: it deadlocks. Frac reads boss/foe meshes on the main thread and only cuts on workers.
+- tests/look_shot.gd takes `--nograss` (hides the meadow) for look comparisons. castle_test's stub-vs-real castle check is random
+  (rerun before blaming).
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
