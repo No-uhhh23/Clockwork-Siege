@@ -1030,9 +1030,9 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
   kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
-  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade).
 - **Done, shell-backs**: kamekozo (pondturtle), snapper, genbu, ankylet, kenryu (stego), maruroller (roller), senzanko (pangolin), 13-46k triangles;
   heads still tuck. Kit parts for any stout beast: `K.stump` (leg), `K.tortoise` (shell of scutes), `K.petal` (scale / back plate), `K.tuck`.
+  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace).
 - **Done, flyers and lanterns**: tori, scrapkite, aerosentinel, lantern, menlantern, tengudako (13-22k triangles). New kit parts for anything
   that flies: `K.batWing`, `K.prop` (rotor), `K.leaf` (feather / blade), `K.talon`, `K.lanternSkin`. In `B.sculpt`, once one part has a
   material `m`, give every part one: the parts without it take the nearest painted part's colour.
