@@ -32,7 +32,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
    tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
    **Brief 15 DONE (Dec 21)**: range rings, Move rally tile, minimap marks, castle panel + buff chips, HUD event listeners, UI sound
-   parity (see "Brief 15" in the UI section). (The keep "Switch build" button works: Castle.offer_switch / switch_cost are ported.) Still open: tower ids used as icons (ASC rows) have no SVG yet (Kit.markup falls back to yagura).
+   parity (see "Brief 15" in the UI section). (The keep "Switch build" button works: Castle.offer_switch / switch_cost are ported.) Tower ids used as icons (ASC rows: kaen, raiden...) have no picture in V6.2 either: its ICO(id) draws an orb, so
+   Kit.tex / Kit.markup now fall back to assets/ui/icons/orb.svg (export_ui.js writes it) instead of yagura (Dec 21).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
@@ -787,6 +788,8 @@ goes to the title. No placeholder scene is left.
 - **Hooks waiting in other systems** (TODO for their threads; Game calls them only if present):
   - Towers: in sims, towers on 30 m plots don't shoot foes battering the wall at ~10 m (Combat.find returns them through
     CASTLE_COVER, then aim_track's pitch limits drop them). Real castle guns + the captain cover this in play; check V6.2 parity.
+    Checked Dec 21: acquire / Enemies.find(aim) / can_aim / aim_sol / aim_track match V6.2 line for line (V6.2 has the same
+    pitch limits), and full-realm sims now match V6.2's wave pace, so this is V6.2 behaviour, not a port gap.
   - Castle: real castle wired (Game steps `Castle.update`, reads `outer_r()` / `wall_r()`; Bus castleUp -> `Captain.on_castle_up`).
     Sims and the title borrow V6.2's stand-in: `Battle.sim_castle` (Game.simulate: o.castle / o.stage / `expected_castle(map, false)`),
     else `expected_castle(map, true)` or the player's own when bigger. A `Castle.sim_p` that a caller already set is kept (tests).

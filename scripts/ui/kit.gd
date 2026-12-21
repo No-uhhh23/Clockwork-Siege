@@ -100,7 +100,7 @@ static func _variant(t: Theme, name: String, bg: Color, edge: Color, hov: Color,
 static func tex(id: String) -> Texture2D:
 	if not _ico.has(id):
 		var p := "res://assets/ui/icons/%s.svg" % id
-		_ico[id] = load(p) if ResourceLoader.exists(p) else load("res://assets/ui/icons/kobo.svg")
+		_ico[id] = load(p) if ResourceLoader.exists(p) else load("res://assets/ui/icons/orb.svg")   # V6.2 ICO: an unknown id draws its orb
 	return _ico[id]
 
 static func icon(id: String, col: Variant = GOLD2, px := 26) -> TextureRect:
@@ -143,7 +143,7 @@ static func markup(bb: String, size := 15) -> String:
 	for m in ri.search_all(bb):
 		var col := m.get_string(2)
 		var id := m.get_string(1)
-		if not ResourceLoader.exists("res://assets/ui/icons/%s.svg" % id): id = "m_castle" if id.begins_with("w_") or id.begins_with("c_") else "yagura"   # tower ids have no SVG of their own
+		if not ResourceLoader.exists("res://assets/ui/icons/%s.svg" % id): id = "orb"   # V6.2 ICO(id): an id with no picture (most tower forms) draws the orb
 		bb = bb.replace(m.get_string(), ("[img width=%d height=%d color=%s]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, col, id]) if col != "" else "[img=%dx%d]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, id])
 	return bb
 

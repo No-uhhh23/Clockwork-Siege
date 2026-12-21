@@ -42,6 +42,7 @@ const NAMES = ['RELICS', 'RANK_TITLES', 'MASTERY_T', 'CHARM_ICO', 'REGION_UI', '
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100" color="#ffffff">${inner.replace(/currentColor/g, '#ffffff')}</svg>`;
     fs.writeFileSync(path.join(idir, id + '.svg'), svg); n++;
   }
+  fs.writeFileSync(path.join(idir, 'orb.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100" color="#ffffff">${X.orb.replace(/currentColor/g, '#ffffff')}</svg>`);   // ICO's own fallback (Kit uses it for ids with no picture)
   console.log('tables', Object.keys(X.T).filter(k => X.T[k] != null).length, '/', NAMES.length, 'missing:', NAMES.filter(k => X.T[k] == null).join(' '));
   console.log('icons', n, 'fallback-only:', miss.join(' '), '| fonts', fi);
 })();
