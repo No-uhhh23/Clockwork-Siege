@@ -3,6 +3,7 @@ extends SceneTree
 ## Run: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/mob_shot.gd -- --ids=kohitsuji,ne,inu [--from=/dir/of/glb] [--out=shots/mobs]
 ##   [--map=0] [--menace=0.3] [--yaw=35] [--views=3 (turns of the model)] [--walk=0.4] [--lod=0|1|2 (distance mesh)] [--size=1600x900] [--name=x]
 ##   --from: GLB files not imported yet (tools/models/build.js output); without it the game's own models (assets/models/enemies).
+##   Bosses and giants work too (--ids=gasha,nio): body and moving parts at their pivots, always at full menace.
 ## One picture per run: a row per id, a column per view, every model fitted to its cell.
 
 func _init() -> void:
@@ -35,7 +36,11 @@ func _init() -> void:
 			var fm := KsHordeMesh._far_meshes(mesh)
 			if fm.size(): mesh = fm[mini(fm.size(), int(o.lod)) - 1]; tris = mesh.surface_get_array_index_len(0) / 3
 		var bb := mesh.get_aabb(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = 1
-		mm.set_instance_transform(0, Transform3D.IDENTITY); mm.set_instance_color(0, Color.WHITE); mm.set_instance_custom_data(0, Color(float(o.walk), 0.0, 0.0, 0.0))
+		var big := FileAccess.file_exists("res://assets/models/bosses/%s.json" % ids[r])
+		var fx := 0.0
+		if big: fx = 1024.0 + (2048.0 if root.get_node("Enemies").defs[ids[r]].get("g", {}).get("ownGlow", false) else 0.0)
+		pm.size = Vector2.ONE * maxf(60.0, bb.size.length() * 6.0)
+		mm.set_instance_transform(0, Transform3D.IDENTITY); mm.set_instance_color(0, Color.WHITE); mm.set_instance_custom_data(0, Color(float(o.walk), fx * 1024.0, 0.0, 0.0))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.position = Vector3(0, 60.0 - minf(0.0, bb.position.y), 0); holder.add_child(mi)
 		var c := mi.position + bb.get_center(); var R := bb.size.length() * 0.5
 		for v in views:
@@ -50,9 +55,39 @@ func _init() -> void:
 	sheet.save_png(p); print("MOB SHOT saved ", p); quit()
 
 func _mesh(id: String, from: String) -> Mesh:
+	var bdir := "res://assets/models/bosses/"
+	if FileAccess.file_exists(bdir + id + ".json"): return _boss(id, from)
 	if from == "": return root.get_node("Enemies")._load_mesh("enemies", id)
 	var doc := GLTFDocument.new(); var st := GLTFState.new()
 	if doc.append_from_file(from + "/" + id + ".glb", st) != OK: return null
 	for g: GLTFMesh in st.get_meshes():
 		g.mesh.generate_lods(60.0, 25.0, []); return g.mesh.get_mesh()
 	return null
+
+## a boss: its body and parts, resting on their pivots, as one mesh (a surface each)
+func _boss(id: String, from: String) -> Mesh:
+	var sc: Node
+	if from == "": sc = root.get_node("Bosses")._model(id)
+	else:
+		var doc := GLTFDocument.new(); var st := GLTFState.new()
+		if doc.append_from_file(from + "/" + id + ".glb", st) != OK: return null
+		sc = doc.generate_scene(st)
+	var out := ArrayMesh.new()
+	for mi in sc.find_children("*", "", true, false):
+		var m: Mesh = mi.mesh if mi is MeshInstance3D else (mi.mesh.get_mesh() if mi is ImporterMeshInstance3D else null)
+		if m == null: continue
+		var xf: Transform3D = mi.transform; var q: Node = mi.get_parent()
+		while q is Node3D: xf = q.transform * xf; q = q.get_parent()
+		for s in m.get_surface_count():
+			var a := m.surface_get_arrays(s); var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in P.size(): P[i] = xf * P[i]
+			a[Mesh.ARRAY_VERTEX] = P
+			var C0: Variant = a[Mesh.ARRAY_CUSTOM0]   # spin centres move with the part
+			if C0 != null and C0.size() == P.size() * 4:
+				for i in P.size(): C0[i * 4] += xf.origin.x; C0[i * 4 + 1] += xf.origin.y; C0[i * 4 + 2] += xf.origin.z
+				a[Mesh.ARRAY_CUSTOM0] = C0
+			var fl := 0
+			for c in 4: if a[Mesh.ARRAY_CUSTOM0 + c] != null: fl |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl)
+	sc.free()
+	return out
