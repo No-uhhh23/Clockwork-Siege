@@ -357,6 +357,7 @@ func clear() -> void:
 		if is_instance_valid(g.mmi): g.mmi.queue_free()
 	big.clear()
 	live = 0
+	owed = 0; owed_t = 0.0   # V6.2 Frac.clear: a new battle never waits on the last one's giants
 
 ## stepped by FX.update (V6.2 FX.update -> Frac.update)
 func update(dt: float) -> void:

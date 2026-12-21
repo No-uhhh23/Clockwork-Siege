@@ -234,7 +234,7 @@ func drop_gems(e: Variant) -> void:
 			"XXL": roll.call(0.25, "ruby"); roll.call(0.3, "sapphire"); roll.call(0.28, "emerald"); roll.call(0.14, "diamond")
 	for k in out:
 		_coin(ex, y, ez, _gem_v(k, gm), 5.0, 3.0, 2.5, k)
-		if k != "ruby": _fx(&"glow", [ex, y + 1, ez, 5.0 if k == "diamond" else 3.5, _mulc(GEM_GLOW[k], 1.5), 0.5])
+		if k != "ruby" and KsU.spend(2): _fx(&"glow", [ex, y + 1, ez, 5.0 if k == "diamond" else 3.5, _mulc(GEM_GLOW[k], 1.5), 0.5])
 
 func spawn_gem(x: float, y: float, z: float, k: String) -> void: _coin(x, y, z, _gem_v(k, gold_mul()), 5.0, 4.0, 3.0, k)
 
@@ -530,6 +530,7 @@ func _tick(dt: float) -> void:
 				if c.gem != "" and not c.half:
 					_fx(&"text", [c.x, c.y + 1.2, c.z, "+%d" % roundi(c.v), "gold", 1.0])
 					KsU.sfx("gemPick", {"x": c.x, "z": c.z, "gem": c.gem})
+				if not c.half and KsU.spend(1): _fx(&"spk", [c.x, c.y, c.z, 0, 2, 0, 0.25, 0.25, 0.05, [4, 3, 1], 1])
 				continue
 			var k := minf(1.0, sp * dt / l)
 			c.x += dx * k; c.y += dy * k + sin(c.t * 9) * 0.02; c.z += dz * k
@@ -628,7 +629,7 @@ func render() -> void:
 			var s: float = maxf(0.4, 1 - c.t * 0.5) * 1.3 if c.st == 2 else 1.5
 			var by: float = c.y + 0.25 + (sin(T * 2.6 + c.ph) * 0.12 if c.st == 1 else 0.0)
 			(_gem_mm[c.gem] as MultiMesh).set_instance_transform(j, Transform3D(Basis(Vector3.UP, T * 2.2 + c.ph).scaled(Vector3.ONE * s), Vector3(c.x, by, c.z)))
-			if c.st == 1 and randf() < 0.2: _fx(&"imm_add", [c.x, c.y + 0.4, c.z, 0.9, GEM_GLOW.get(c.gem, GEM_GLOW.diamond), 0.6])
+			if c.st == 1 and KsU.spend(0.2): _fx(&"imm_add", [c.x, c.y + 0.4, c.z, 0.9, GEM_GLOW.get(c.gem, GEM_GLOW.diamond), 0.6])
 			continue
 		if n >= COIN_CAP: continue
 		var s2: float = maxf(0.4, 1 - c.t * 0.5) * 1.2 if c.st == 2 else 1.35

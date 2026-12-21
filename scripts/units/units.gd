@@ -528,7 +528,8 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	if u.dead:
 		if u.death_t > 0: u.death_t -= dt; return
 		if u.cap and t.auto_dead:
-			if randf() < dt * 2.5: KsU.fx(&"smoke", [t.x, t.y + 3, t.z, 1, 1.2, [0.22, 0.2, 0.2], 0.5, 1.8, 1.4])
+			var tm: Variant = KsU.g(t, &"model")
+			if randf() < dt * 2.5 and tm != null: KsU.fx(&"smoke", [t.x, t.y + float(KsU.g(tm, &"topY", 4.0)) * 0.7, t.z, 1, 1.2, [0.22, 0.2, 0.2], 0.5, 1.8, 1.4])
 			return
 		u.respawn_t -= dt
 		if u.respawn_t <= 0:
@@ -655,6 +656,7 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 		KsU.fx(&"fire", [u.x + (randf() - 0.5) * 3, u.y + 0.2, u.z + (randf() - 0.5) * 3, 1, 0.6, 0.5])
 	if fx.get("steamCone") and tgt and randf() < dt * 10:
 		for e: Foe in E.in_radius(u.x + sin(u.yaw) * 3, u.z + cos(u.yaw) * 3, float(fx.steamCone.r) * 0.5): E.damage(e, float(fx.steamCone.dps) * t.dmg_mul() * 0.1, "fire", t, {"dot": true})
+		KsU.fx(&"alpha", [u.x, u.y + 3.5, u.z, sin(u.yaw) * 8, 0.5, cos(u.yaw) * 8, 0.6, 0.6, 2.2, [0.95, 0.95, 0.97], 0.4, null, -0.4, 1.2, 0, randf() * 6, 1])
 
 func die2(u: Unit, _t: Variant) -> void:
 	u.stand_t = 0.0; u.die(); u.respawn_t = 0.5
@@ -680,7 +682,7 @@ func strike(u: Unit, t: Variant, e: Foe, dmg_base: float) -> void:
 			for o: Foe in E.in_radius(e.x, e.z, float(b.r)):
 				if o.alive and not o.boss and o.hp / o.max_hp < float(U.execute): E.damage(o, o.hp + o.plates + 1, "true", t)
 				else: E.damage(o, dmg_base * float(b.frac), "magic", t)
-			KsU.fx(&"ring", [e.x, e.y + 0.3, e.z, float(b.r), [3.5, 0.3, 0.4], 0.4])
+			KsU.fx(&"ring", [e.x, e.y + 0.3, e.z, float(b.r), [3.5, 0.3, 0.4], 0.4]); KsU.fx(&"glow", [e.x, e.y + 1, e.z, float(b.r) * 1.5, [4, 0.4, 0.5], 0.15])
 		KsU.sfx("slashBig", {"x": e.x, "z": e.z, "tower": t, "possessed": t.possessed})
 		return
 	var d := dmg_base * mult
@@ -738,7 +740,7 @@ func strike(u: Unit, t: Variant, e: Foe, dmg_base: float) -> void:
 func slash_fx(u: Unit, e: Foe, big: bool) -> void:
 	var y := e.y + float(e.def.get("center", 0.6))
 	var a := u.yaw + PI / 2; var L := 2.2 if big else 1.1
-	KsU.fx(&"slash", [Vector3(e.x - sin(a) * L, y + 0.5, e.z - cos(a) * L), Vector3(e.x, y, e.z), Vector3(e.x + sin(a) * L, y - 0.5, e.z + cos(a) * L), 0.14 if big else 0.07, [4, 0.8, 0.8] if big else [2.6, 2.6, 2.8], 0.12])
+	KsU.fx(&"rib", [[e.x - sin(a) * L, y + 0.5, e.z - cos(a) * L, e.x, y, e.z, e.x + sin(a) * L, y - 0.5, e.z + cos(a) * L], 0.14 if big else 0.07, [4, 0.8, 0.8] if big else [2.6, 2.6, 2.8], 0.12, true])
 	KsU.fx(&"hit_spark", [e.x, y, e.z, [3, 2.6, 2], 12 if big else 4])
 
 func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
@@ -777,10 +779,20 @@ func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 			for i in 2:
 				var s := (randf() - 0.5) * cone * 1.4; var v := rr * (0.45 + randf() * 0.5)
 				KsU.call_sys("Ground", &"burn", [u.x + sin(u.yaw + s) * v, u.z + cos(u.yaw + s) * v, 1.1, 0.16, 0.8])
-		KsU.fx(&"cone", [mx, my, mz, u.yaw, cone, rr, fl])
+			if KsU.spend(0.3):
+				for i in 5:
+					var s := (randf() - 0.5) * cone * 1.6; var v := 9 + randf() * 6
+					KsU.fx(&"fire", [mx + sin(u.yaw + s) * v * 0.25, my - 0.2, mz + cos(u.yaw + s) * v * 0.25, 1, 0.5 + randf() * 0.5, 0.35])
+					KsU.fx(&"add", [mx, my, mz, sin(u.yaw + s) * v, 0.6, cos(u.yaw + s) * v, 0.45, 0.6, 0.3, [4, 1.5, 0.3], 0.9])
+		else:
+			for i in 10:
+				var s := (randf() - 0.5) * cone * 2
+				KsU.fx(&"add", [mx, my, mz, sin(u.yaw + s) * 16, 0, cos(u.yaw + s) * 16, 0.35, 0.5, 0.2, [4, 1.6, 0.4], 0.8])
 	elif kind == "chain" and not fx.get("unitBall"):
 		KsU.fx(&"bolt", [mx, my, mz, ap.x, ap.y, ap.z, [1.6, 2.6, 4.2], 0.11, 0.16, 2])
+		KsU.fx(&"glow", [mx, my, mz, 0.9, [1.6, 2.6, 4.2], 0.12])
 		CB.chain(t, tg, int(R0.get("chain", 3)), d, float(R0.get("chainR", 5)), float(R0.get("falloff", 0.85)), str(R0.get("dtype", "magic")), {"stun": R0.stun} if R0.get("stun") else {}, fx, true)
+		KsU.fx(&"bolt", [mx, my, mz, ap.x, ap.y, ap.z, [1.6, 2.6, 4.2], 0.08, 0.12, 1])
 	elif kind == "rail":
 		u.shot_n += 1
 		var RC: Variant = fx.get("railCharge")
@@ -791,6 +803,7 @@ func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 		CB.ray(t, mx, my, mz, ap.x - mx, ap.z - mz, float(R0.range) + 2, float(R0.get("w", 0.5)) * (1.8 if ch else 1.0), d * (float(RC.mult) if ch else 1.0), "pierce", stR, null,
 			[5, 4.2, 6] if ch else [1.8, 3, 5.5], {"y": ap.y, "d": dist, "rail": (1.6 if ch else 1.2) if u.cap else 0.0, "rings": 0.0 if u.cap else (0.55 if ch else 0.35)})
 		KsU.fx(&"glow", [mx, my, mz, 2.2 if ch else 1.2, [1.8, 3, 5.5], 0.15])
+		if KsU.spend(0.2): KsU.fx(&"sparks", [mx, my, mz, 12 if ch else 5, 6, [2, 3.2, 5], 0.3, 0.05])
 		if ch: KsU.shake(0.25, u.x, u.z)
 	else:
 		var ball: bool = fx.get("unitBall") != null and kind == "chain"
@@ -890,6 +903,7 @@ func update_roamer(u: Unit, t: Variant, dt: float, dmg_base: float) -> void:
 		if u.trail_t <= 0:
 			u.trail_t = 0.35
 			KsU.combat().zone({"kind": "fire", "x": u.x, "z": u.z, "r": 1.0, "dur": 2.5, "dps": float(fx.fireTrail) * t.dmg_mul(), "dtype": "fire", "src": t})
+	if fx.get("ghostHounds") and randf() < dt * 6: KsU.fx(&"add", [u.x, u.y + 0.7, u.z, 0, 0.5, 0, 0.5, 0.4, 0.1, [0.5, 1.6, 3], 0.6])
 
 # ------------------------------------------------------------------------------------------------------------- solids
 ## batch 19/36: soldiers, automatons and the captain step round towers, rocks, groves and the castle walls; gx/gz = the goal

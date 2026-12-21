@@ -131,4 +131,5 @@ func die() -> void:
 	var rs: float = float(U.get("respawn", 7.0)) if U is Dictionary else 7.0
 	respawn_t = rs * (0.5 if KsU.g(T, &"possessed", false) else 1.0) * (1.6 if cap else (0.85 if KsU.f(T, &"lead_mul", 1.0) > 1.0 else 1.0))
 	KsU.fx(&"sparks", [x, y + 1, z, 10, 5, [3, 2, 1], 0.4, 0.07])
+	KsU.fx(&"chunks", [x, y + 1, z, (randf() - 0.5) * 4, 4, (randf() - 0.5) * 4, 0.25, [0.5, 0.12, 0.08], 1.6, 10])
 	KsU.sfx("unitDie", {"x": x, "z": z})

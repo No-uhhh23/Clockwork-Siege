@@ -144,5 +144,5 @@ func update(dt: float) -> void:
 			if v:
 				u.atk_cd = 1.0; u.lunge_t = 1.0
 				E.damage(v, dmg, "melee", src, {"dir": Vector3(sin(u.yaw), 0, cos(u.yaw))})
-				KsU.fx(&"sparks", [v.x, v.y + 0.8, v.z, 3, 3, [3, 2.6, 2], 0.25, 0.05])
+				if KsU.spend(2): KsU.fx(&"sparks", [v.x, v.y + 0.8, v.z, 3, 3, [3, 2.6, 2], 0.25, 0.05])
 			else: u.atk_cd = 0.1
