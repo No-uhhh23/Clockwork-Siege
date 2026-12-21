@@ -1107,6 +1107,17 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 - **FX pools / ribbons / debris**: a birth writes only its own MultiMesh row (RenderingServer.multimesh_instance_set_*), never the buffer.
 - **Loot** coins are a typed `Coin`; `gold_mul()` is worked out once a step. **Minimap**: one transform a draw, 30 draws a second
   (V6.2: 12). **Threat**: stops counting foes at HUNT_AT.
+- **Per-frame scripts** (thread "Remove stutters when waves start", Dec 21). 400 foes + 10 maxed towers, cloud vCPU, old and new run in turn,
+  3 runs each, mean / worst ms: Sfx 0.49 / 3.6 -> 0.37 / 1.9, Captain 0.80 / 2.8 -> 0.63 / 1.7, Loot 1.07 / 4.2 -> 0.87 / 2.4. Hud.update did not
+  get faster (0.6). Minimap / radar draw (function profiler, one run each): worst 5.2 -> 3.6.
+  - Sfx starts at most `STARTS` (3) sounds a frame, or a third of what waits; the rest follow within two frames. "keep" and "own" never wait.
+    A take whose decoders are all busy gives way to another take of the same sound; `KsAu.spare_step()` builds spares in frames without sounds.
+  - Minimap: `_scan()` reads the horde once for cells, big foes and the rim glow. CapRig: the elbow search skips angles that cannot win
+    (same elbow as before on 20,000 random arms).
+  - Pass `--warm` to surge_fx_profile for sound timings: headless otherwise reads each sound from disk at its first play (false 5 ms spikes).
+  - parity.sh is no longer repeatable past ~150 steps: the code before this work gives 4 different checksums over 9 runs (so does this work, the
+    same 4). Cause not found; run each side several times and compare the sets.
+  - Left: a realm track starting mid-song costs ~6 ms once (two Ogg seeks on the main thread).
 - `towers_battle_test` fails now and then on "charge dealt 0" (its battle is random; the code before this work does it too): run it again.
 - **Chain kills** (one blast or Blood Altar bloom killing 15-30 foes in one step): ~610 -> ~330 us a kill on the cloud vCPU. Damage, deaths
   and tower credit still happen at once. In an overloaded step only (`KsU.spread`): sparks, smoke, glows and rings past FX.BIRTHS, drops past
