@@ -102,7 +102,12 @@ static func sfx_bus(pan: float, d: float) -> StringName:
 	return StringName(bus_name(pi, ai))
 
 ## Load an audio file by res path (imported resource), or null.
+## Kept once loaded (~32 MB in all): a freed take is read from disk again, on the main thread, the next time it plays.
+static var _streams := {}
 static func stream(path: String) -> AudioStream:
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as AudioStream
+	if not _streams.has(path):
+		_streams[path] = load(path) as AudioStream if ResourceLoader.exists(path) else null
+	return _streams[path]
+
+static func put_stream(path: String, s: AudioStream) -> void:
+	if s and not _streams.has(path): _streams[path] = s

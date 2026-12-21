@@ -1165,8 +1165,7 @@ func _die(b: Dictionary) -> void:
 	var x: float = b.x; var y: float = b.y; var z: float = b.z; var root: Node3D = b.root
 	_sfx("bossDie", {"x": x, "z": z})
 	var F := FoeMath.sys("Frac")
-	if F and F.has_method("boss") and F.boss(b):
-		root.queue_free(); return
+	if F and F.has_method("boss") and F.boss(b): return   # Frac frees the root a few frames later, when its pieces are ready
 	var yaw := root.rotation.y
 	falls.append({"root": root, "t": 0.0, "x": x, "y": y, "z": z, "yaw": yaw, "pitch0": root.rotation.x, "s": root.scale.x, "boom": false, "col": b.col})
 	for i in 5:

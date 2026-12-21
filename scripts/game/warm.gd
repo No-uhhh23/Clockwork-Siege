@@ -1,0 +1,163 @@
+class_name KsWarm
+extends Node
+## Everything a battle will need, ready before it is needed, so no frame of the fight waits for a disk, a mesh build or a GPU
+## read-back. Child of Game.
+##   battle(mi)      behind the battle's load: the realm's foe kinds, shots, troops and pickups built at once
+##   on its own      sounds from boot on, then the models a tower / the castle / the next wave can turn into (Bus towerBuilt,
+##                   towerUpgrade, castleUp, prep), read by Godot's loader threads; whatever is loaded is kept by its owner's cache
+##   _draw_new()     draws one tiny copy of everything not yet seen, so its shaders are compiled then and not on the frame the first
+##                   foe, shot or coin shows (a cold shader cache froze the first foe's frame for 1.8 s on an RTX 3060 Ti)
+## Foe break-apart pieces warm themselves the same way (Frac, Bus prep).
+
+const IN_FLIGHT := 2        # loader threads kept busy: the frame needs the other cores
+
+var _q: Array = []          # [path, Callable(Resource)] waiting
+var _busy: Array = []       # the ones being read
+var _seen := {}
+var _drawn := {}            # shader + vertex format + shadow already drawn once
+var _shown: Array = []      # the tiny copies on screen now
+var _shown_n := 0
+var _draw_t := 0.0          # seconds until the next look for undrawn things
+var _castle := {}           # the next castle stage's scenes, held until the castle gets there
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Bus.on("towerBuilt", func(t = null, _b = null, _c = null): tower(t))
+	Bus.on("towerUpgrade", func(t = null, _b = null, _c = null): tower(t))
+	Bus.on("castleUp", func(_a = null, _b = null, _c = null): castle())
+	Bus.on("prep", func(_w = null, wd = null, _c = null): wave(wd))
+	if DisplayServer.get_name() != "headless" or OS.get_cmdline_user_args().has("--warm"): _sounds()   # (nobody hears a headless sim)
+
+func want(path: String, then: Callable, first := false) -> void:
+	if _seen.has(path): return
+	_seen[path] = true
+	if first: _q.push_front([path, then])
+	else: _q.append([path, then])
+
+func _process(dt: float) -> void:
+	if _shown.size():
+		_shown_n -= 1
+		if _shown_n <= 0:
+			for n in _shown: if is_instance_valid(n): n.queue_free()
+			_shown.clear()
+	elif _draw_t > 0.0:
+		_draw_t -= dt
+		if _draw_t <= 0.0: _draw_new()
+	var i := 0
+	while i < _busy.size():
+		var j: Array = _busy[i]
+		var st := ResourceLoader.load_threaded_get_status(j[0])
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: i += 1; continue
+		_busy.remove_at(i)
+		if st == ResourceLoader.THREAD_LOAD_LOADED: j[1].call(ResourceLoader.load_threaded_get(j[0]))
+	while _busy.size() < IN_FLIGHT and _q.size():
+		var j: Array = _q.pop_front()
+		if ResourceLoader.exists(j[0]) and ResourceLoader.load_threaded_request(j[0]) == OK: _busy.append(j)
+
+const DRAW_FROM := ["Enemies", "Units", "Combat", "Loot", "Frac", "FX", "Ground", "Bosses"]
+const DRAW_FRAMES := 4
+
+func _draw_new() -> void:
+	if DisplayServer.get_name() == "headless": return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var from: Array = [Enemies.root3d, Units.root3d]   # (both live under the battle scene, not under their autoload)
+	for nm in DRAW_FROM: from.append(Nb.node(nm))
+	for r: Variant in from:
+		if not (r is Node): continue
+		for mmi: MultiMeshInstance3D in r.find_children("*", "MultiMeshInstance3D", true, false):
+			var src := mmi.multimesh
+			if src == null or src.mesh == null or src.mesh.get_surface_count() == 0: continue
+			var mat: Material = mmi.material_override if mmi.material_override else src.mesh.surface_get_material(0)
+			var fmt: int = src.mesh.surface_get_format(0) if src.mesh is ArrayMesh else 0
+			var sh: Variant = (mat as ShaderMaterial).shader.get_rid() if mat is ShaderMaterial and mat.shader else mat
+			var key := [sh, fmt, mmi.cast_shadow, src.use_colors, src.use_custom_data]
+			if _drawn.has(key): continue
+			_drawn[key] = true
+			var mm := MultiMesh.new()
+			mm.transform_format = src.transform_format; mm.use_colors = src.use_colors; mm.use_custom_data = src.use_custom_data
+			mm.mesh = src.mesh; mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3.ZERO))
+			var c := MultiMeshInstance3D.new()
+			c.multimesh = mm; c.material_override = mat; c.cast_shadow = mmi.cast_shadow; c.layers = mmi.layers
+			c.custom_aabb = AABB(Vector3.ONE * -2.0, Vector3.ONE * 4.0)
+			cam.add_child(c)
+			c.position = Vector3(0, -0.4, -4.0)
+			_shown.append(c)
+	_shown_n = DRAW_FRAMES
+
+func idle() -> bool: return _q.is_empty() and _busy.is_empty()
+
+func _sounds() -> void:
+	for d: String in ["res://assets/sfx/", "res://assets/sfx/loops/", "res://assets/sfx/koto/", "res://assets/music/stings/"]:
+		for f in ResourceLoader.list_directory(d):
+			if f.ends_with(".ogg") or f.ends_with(".wav"):
+				var p: String = d + f
+				want(p, func(s): KsAu.put_stream(p, s))
+
+func model(cat: String, id: String, then := Callable()) -> void:
+	var p := KsU.mpath("res://assets/models/%s/%s.glb" % [cat, id])
+	want(p, func(ps):
+		KsData.put_model(p, ps)
+		KsData.model_meta(cat, id)
+		if then.is_valid(): then.call(), true)
+
+## what this tower can become next: its next forms, or its vows
+func tower(t: Variant) -> void:
+	if not (t is Object) or not t.has_method("def"): return
+	var d: Variant = t.def()
+	if not (d is Dictionary): return
+	if int(t.level) < 3: for id in d.get("next", []): _form(str(id))
+	elif int(t.level) == 3: for id in d.get("vows", []): model("vows", str(id))
+
+func _form(id: String) -> void:
+	model("towers", id)
+	var d: Variant = KsData.entry("towers", id)
+	var u: Variant = d.get("st", {}).get("units") if d is Dictionary else null
+	if u is Dictionary and u.get("type") is String: _troop(u.type)
+
+func _troop(k: String) -> void:
+	model("units", k, func(): if Units._kind(k): Units.ty(k))
+
+## the look the castle rises to with its next relic
+func castle() -> void:
+	var c := Nb.node("Castle")
+	if c == null or not c.has_method("stage"): return
+	var s: int = c.stage() + 1
+	for p in _castle.keys(): _castle.erase(p); _seen.erase(p)
+	for f in ["stage_%d", "works_%d"]:
+		var p: String = "res://assets/castle/" + f % s + ".scn"
+		want(p, func(ps): _castle[p] = ps, true)
+
+## the next wave's foes and engines, at the start of the break before it
+func wave(wd: Variant) -> void:
+	if not (wd is Dictionary): return
+	var ids := {}
+	for k in ["groups", "titans", "brutes", "dread_join"]:
+		if wd.get(k) is Array: for g in wd[k]: if g is Dictionary: ids[str(g.get("id", ""))] = true
+	for k in ["heart", "warlord", "dread"]:
+		if wd.get(k) is Dictionary: ids[str(wd[k].get("id", ""))] = true
+	for id: String in ids: if Enemies.defs.has(id): model("enemies", id, func(): Enemies._kind(id))
+	var big := {}
+	if wd.get("boss") is String: big[wd.boss] = true
+	if wd.get("giants") is Array: for g in wd.giants: if g is Dictionary: big[str(g.get("id", "kagebo"))] = true
+	for id: String in big: model("bosses", id, func(): Enemies._kind(id))
+	_draw_t = 1.5
+
+## behind the battle's load (Game.start_battle)
+func battle(mi: int) -> void:
+	var ids: Dictionary = Waves.foe_allowed(mi, Waves.waves_of(mi)).duplicate()
+	for id in ids.keys():
+		var sp: Variant = Enemies.def_of(id).get("split")
+		if sp is Array: for s in sp: ids[str(s[0])] = true
+	for id in ids: Enemies._kind(str(id))
+	for k in Combat._mm: Combat._mesh_for(k)
+	Nb.do("Loot", "warm")
+	HeartBoss.geo(); HeartBoss.mat()
+	for f in ["heisha", "onmyo", "yagura"]: _form(f)
+	for t in Towers.list: tower(t)
+	castle()
+	wave(Battle.next_wave)
+	Frac.want(Battle.next_wave)
+	if Frac.K.is_empty() and ids.size(): Frac.ready_now(str(ids.keys()[0]))   # one kind at once: its shader joins the first _draw_new
+	_draw_t = 0.01; _drawn.clear()   # at once, while the screen is still changing; a new realm's look can need new variants

@@ -23,6 +23,7 @@ var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/de
 var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
 var story: KsStory               # V6.2 StoryCine: the opening story, once (scripts/game/story.gd)
 var threat: KsThreat             # V6.2 Threat: red edge glow toward off-screen hordes, boss pips, the hunt list (scripts/game/threat.gd)
+var warm: KsWarm                 # loads what the battle will need before it needs it (scripts/game/warm.gd)
 var camera: Camera3D
 var scene: Node3D             # the 3D root the battle draws under (main.tscn)
 var real_t := 0.0
@@ -56,6 +57,7 @@ func _ready() -> void:
 	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
 	story = KsStory.new(); story.name = "Story"; add_child(story)
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
+	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
 	for h in [["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
 	_actions()
@@ -225,6 +227,7 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	B.set_meta("new_charms", [])
 	B.set("rank0", Save.data.get("rank", 0))
 	B.start(mi, run)
+	warm.battle(mi)
 	state = "battle"
 	speed = 1
 	Nb.do("Hud", "build"); Nb.do("Hud", "show_hud", [true])

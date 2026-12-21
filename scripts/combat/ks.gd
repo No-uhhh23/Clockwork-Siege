@@ -5,10 +5,12 @@ class_name KsU
 
 ## a model path: the packed .scn (scripts/render/models_pack.gd) when it is there, else the exported .glb
 static func mpath(p: String) -> String:
-	if p.ends_with(".glb"):
+	if not p.ends_with(".glb"): return p
+	if not _mpaths.has(p):
 		var scn := p.get_basename() + ".scn"
-		if ResourceLoader.exists(scn): return scn
-	return p
+		_mpaths[p] = scn if ResourceLoader.exists(scn) else p
+	return _mpaths[p]
+static var _mpaths := {}
 
 static func g(o: Variant, k: StringName, d: Variant = null) -> Variant:
 	if o == null: return d
