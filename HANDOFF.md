@@ -1030,7 +1030,19 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
   kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
+  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace), tora (treadbeast),
+  tessotrain (tessotrain): 22-56k triangles, all seven done. Armour that chips off is modelled by the mob itself (`setPart(0..3)`, return
+  `plates: true`) as bent plates over glowing seams. `K.bigLeg` = a heavy leg whose hoof swings with it (V6.2 left the boots standing).
+- **Done, shell-backs**: kamekozo (pondturtle), snapper, genbu, ankylet, kenryu (stego), maruroller (roller), senzanko (pangolin), 13-46k triangles;
+  heads still tuck. Kit parts for any stout beast: `K.stump` (leg), `K.tortoise` (shell of scutes), `K.petal` (scale / back plate), `K.tuck`.
   Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace).
+- **Done, bugs and spiders**: scrapbeetle, saru (crawler), inoshishi (siegebeetle), tsukiusagi (dollspider), hihi (jorogumo), kuroushi
+  (spikedcrawler), scuttlegrinder, gyuki (scorpion): S/M 19-24k triangles, L 30k, XL/XXL 42-44k. The three plated ones carry their own
+  chip-off plates (`plates: 1`, `B.setPart(0..3)`). gyuki's tail is held high over its back now (V6.2 curled it into itself, hiding the
+  mace). New kit parts: `K.spiderLeg`, `HD.at` / `HD.out` (a point on an ellipsoid and its outward direction, in `B.shell`'s degrees).
+- **Done, walkers and hulks**: usagi (umbrella), uma (faceless), tinder, byakko (ape), stalker, marauder, golem, kirin (pendulum), ushi (bellram),
+  16-45k triangles. Boots now swing with the legs; plates of the plated ones (`plates: 1`, parts 0-3) follow the body. New kit part `B.wrap`:
+  riveted plates on a turned body (bell, boiler). An open `B.sweep` (`caps: 'none'`) needs `flat: [-1, 1]` or it faces inward.
 - **Done, flyers and lanterns**: tori, scrapkite, aerosentinel, lantern, menlantern, tengudako (13-22k triangles),
   bellglider (25k), skybreaker (38k), wyrm (33k). A plated foe can shape its own plates: `B.setPart(0..3)` and return `plates: true`. New kit parts for anything
   that flies: `K.batWing`, `K.prop` (rotor), `K.leaf` (feather / blade), `K.talon`, `K.lanternSkin`. In `B.sculpt`, once one part has a
@@ -1042,8 +1054,7 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **Bosses and giants**: all 15 smoothed (23-66k triangles, 16 MB), same pivots; their turning parts now wear the body's own iron
   (`Bosses._part_mat`) instead of the plain model material. Their break-apart cut starts from a distance mesh (16,000 triangles).
 - **Open**: hand redesigns of the other 47 foes (six threads, one per group, Dec 21) and of the 15 bosses / giants (this thread); troops.
-  Seen: tinder's head floats over its body; claws sit apart from the feet on snapper, pangolin and roller; golem, bellram, marauder and
-  ape look like stacked balls. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before this work too);
+  `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before this work too);
   use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed 4 of 4 (as did the code before it).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
   dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.

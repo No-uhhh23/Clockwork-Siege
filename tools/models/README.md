@@ -41,13 +41,19 @@ Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status
 
 | Use | For |
 |---|---|
-| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part |
+| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part (once one part has `m`, give every part one: each vertex takes the nearest part that has it) |
 | `B.shell(c, r, az0, az1, el0, el1, t, o)` | bent armour plates lying on an ellipsoid, with a lip and rivets |
-| `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards) |
+| `B.wrap(rad, a0, a1, y0, y1, t, o)` | the same plates on a turned body (bell, barrel, pot): `rad(y)` gives its radius |
+| `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards; with `caps: 'none'` add `flat: [-1, 1]` or it faces inward) |
 | `B.thorn(r, h)`, `K.horn(p, dir, len, r, hook)`, `K.spikes(...)` | thorns, curved horns, a bed of raked spikes |
 | `B.revolve(profile, n, o)`, `HD.fillet(profile, r)` | anything turned on a lathe, with rounded corners |
 | `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |
-| `K.leg`, `K.bugLeg`, `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
+| `K.stump`, `K.tortoise`, `K.petal`, `K.tuck` | armoured beasts: stout clawed leg, shell of scutes, scale or back plate, a head that pulls in when struck |
+| `HD.at(c, r, az, el, h)`, `HD.out(r, az, el)` | placing horns, ribs and rivets on a `B.shell` ellipsoid |
+| `K.leg`, `K.bugLeg`, `K.spiderLeg` (slender), `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
+
+Traps: `B.shell` needs az0 < az1 and el0 < el1 (swap them for the mirrored side, or the plate turns inside out); an open `revolve` needs its
+profile running from -y to +y; `K.lens` with `lid: -0.45` looks angry, a positive lid looks sleepy.
 
 What makes a mob look good: one big smooth main body instead of stacked balls; armour as separate bent plates that overlap, with a gap or a
 glow between; limbs that go into the body; a few large details and small ones only near the head; dark iron and rust with a little brass;
