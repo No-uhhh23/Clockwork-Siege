@@ -105,8 +105,13 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 
 **Looks are exported, not rebuilt.** `tools/extract/export_castle.js <tmpOut> [stages works perim guns] [--ash]` runs V6.2's own
 `__ks.castleStage(s)` / `Castle.addWorks` / `rebuildPerim` / `ensureCannonMeshes` and writes GLBs (~770 MB, NOT in the repo);
-`godot --headless --path . --script scripts/castle/castle_pack.gd -- --src=<tmpOut>/castle` packs them into `assets/castle/*.scn`
-(Godot-compressed vertices + zstd: 89 MB for everything). Files: `stage_<1..50>.scn` (nodes `body`, `kit`, `kit_det` = the castle
+`xvfb-run -a godot --rendering-driver opengl3 --path . --script scripts/castle/castle_pack.gd -- --src=<tmpOut>/castle --only=kitp`, then
+the same with `--only=stage_1,...` (and the rest), packs them into `assets/castle/*.scn` (Godot-compressed vertices + zstd: 40 MB for
+everything, was 95 MB). Pack under xvfb, NOT --headless: the headless dummy RenderingServer drops MultiMesh instance transforms.
+**Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
+once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 138 pieces, 3.5 MB); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
+and the stage .scn draws them as MultiMeshInstance3D `kitp_<id>` / `kit_det_p_<id>` (stages 79 MB -> 17.5 MB). Pack kitp first. CastleView
+treats them like `kit` / `kit_det` (GeometryInstance3D). Files: `stage_<1..50>.scn` (nodes `body`, `kit`, `kit_det` = the castle
 kit's fine relief, hidden on lite/low / past 150 m / horde governor) + `stage_<s>.json` (wallH, top, weaponAt, shrine, gates in
 radians, keepSpec, cannon slots, sniper windows, vents, pillars), `works_<s>.scn` at 16 stages (pieces `<work>_<n>_body/kit/kit_det`;
 CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 7 radius
