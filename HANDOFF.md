@@ -71,8 +71,8 @@ Later wave (needs 2 and 3): **Units + Villagers**
   Castle ticks it, Units.reset clears it), the Move rally tile (brief 15), tower rally saved and restored in SAVE.run tower recs.
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
-**Surge lag:** chunks 1-2 DONE (Dec 21), see "Surge performance". Open: a rare 59 ms Battle step (wave start?), an optional
-C++ GDExtension for the foe step + Crowd (waits on Noah's yes), a Lite check on a real low-end PC.
+**Surge lag:** chunks 1-3 DONE (Dec 21), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
+Open: a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
 Black Sun spark; then (Dec 21) the castle's sniper nests' shots never landed (late-realm wave pace now matches V6.2). Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
 
@@ -967,6 +967,28 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - Balance: realm 1 sims to wave 12, 6 seeds each: 2 early losses (first dread wave, waves 5-6) with these changes vs 1 without;
   same failure mode both ways, within the known variance (HANDOFF QA: Godot and V6.2 both lose some seeds there).
 
+### Native extension (C++ GDExtension `ksnative`, Dec 21)
+
+- Noah's choice: the hottest surge loops in C++. `native/src/`: **KsCrowd.step_foes** (Crowd's foe half: bodies, sort, pair push,
+  follow, shove; troops and the captain stay in GDScript) and **KsFoeStep.pass1 / pass2** (Enemies.update passes 1 and 2, line by line;
+  pass 1 calls back into GDScript for damage, FX, sounds, bosses, blockers, castle.batter; pass 2 has its own World height grid and
+  Path.at), plus **KsFoeStep.render** (Enemies.render's per-foe loop into the KsHordeMesh slots; begin/flush stay in GDScript;
+  `Enemies.native_draw`). Castle.stop_off runs natively from `Castle.stop_snap()` (re-read after every batter). Loaded via `ksnative.gdextension`,
+  binaries in `bin/` (Linux .so + Windows .dll, debug + release; Godot exports the right one by itself).
+- **GDScript stays the reference and the fallback**: `Crowd.native_on`, `Enemies.native_on` / `native_p1`; with no extension
+  (`ClassDB.class_exists` false) the GDScript passes run unchanged. Any change to `Enemies._pass1/_pass2`, `Crowd._foes/body`,
+  `Castle.stop_off` or Foe fields they use MUST be mirrored in native/src and rebuilt, then checked with
+  `godot --headless --path . --script tests/native_test.gd` (same state + same RNG seed through both, every written field compared;
+  PASS = max diff <= 1e-4). Same RNG call order, so sims/balance are unchanged.
+- Gains (cloud vCPU, 400 foes): crowd 5.5 -> 1.8 ms, pass 2 7.4-9.5 -> 2.3-2.6 ms, pass 1 6.1-6.9 -> 4.1-4.6 ms a step (pass 1 is
+  bound by Object get/set on GDScript fields, ~60 ns each, and callbacks); Enemies.render 1.8 -> 1.1 ms a frame. Not worth it
+  (same get/set bound): Interp capture/apply/restore. Frame costs that grow with the horde and belong to the effects thread: Sfx,
+  Music, Hud, Threat (~0.4-0.7 ms each at 400 foes), Combat.update ~2.2 ms a step.
+- Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
+  `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
+  use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
+  two builds sharing one corrupt each other). Noah's editor must be restarted once to load a new DLL (reloadable = false).
+
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
 
 - `scripts/render/horde_mesh.gd` (KsHordeMesh) owns a kind's MultiMeshes: 3 distance meshes for the picture, and separate
@@ -988,6 +1010,24 @@ mark / death when it is born and nothing per frame (Chromebook first).
   200k / 0.74M. Enemies.render on the cloud vCPU (headless): 1.4 -> 1.1 ms field and foot, 1.3 -> 1.3 ms high (all in view).
   What is left there is the per-foe GDScript loop (~3 us a foe; flush is 0.04 ms): a candidate for the C++ extension.
 - Open: real-card figures with this version (the PC thread measured the version before it).
+
+## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
+
+- `tests/hitch_test.gd -- [--realm] [--waves=1,5,10] [--secs] [--ms=4] [--draw=N] [--warm]`: one-off spikes (surge_profile = steady cost). Plays the
+  break, start, spawns, deaths of chosen waves and lists every single call over `--ms`. Under xvfb + vulkan (`--draw=4 --hz=10`, a fresh
+  XDG_DATA_HOME = cold shader cache) it also says in which frame pipelines were compiled.
+- **Frac pieces are baked**: `assets/fx/frac/` (115 files, 11 MB) by `scripts/render/frac_bake.gd`. Cutting a kind at wave start cost 15-53 ms
+  of main thread each (vertex loops + a GPU read-back). **Re-run the bake after re-exporting an enemy / boss model or changing FRAC.pieces /
+  loK / gutsAt**; a missing file is cut live as before. A dead boss's pieces are merged on a worker; Frac frees the boss's root a few frames later.
+- **KsWarm** (`scripts/game/warm.gd`, Game.warm): behind the battle's load it builds the realm's foe kinds, shots and pickups and draws one tiny
+  copy per shader + vertex format (`_draw_new`), so shaders compile there: before, 12 pipelines compiled on the wave-start and
+  first-foe frames (the 1.8 s freeze on Noah's RTX 3060 Ti fits this; not yet re-measured there). Then on loader threads: all sounds, a tower's next forms / vows, the next castle
+  stage, the next wave's kinds. A new MultiMesh system: add its node to `DRAW_FROM`.
+- Caches: KsData.model / model_meta, KsU.mpath and KsAu.stream keep what they loaded (freed scenes and sounds were re-read from disk mid-battle).
+- Save.persist writes on a worker (newest text wins; flushed on exit). Preview reads its picture back asynchronously. Hud lays out the
+  next wave's banner 1 s into the break (kanji shaping: 3-9 ms).
+- Worst script call at a wave start, realms 1 / 9 / 12, cloud CPU: 36 ms -> ~7 ms. Left: Music starting a track mid-song (ogg seek, ~7 ms), a heart
+  warden's banner (~5 ms).
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).

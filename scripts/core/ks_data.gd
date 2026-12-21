@@ -6,6 +6,8 @@ extends Node
 ## Never edit the JSON to tune the game: tuning overrides belong in the system that reads them, so a re-export stays safe.
 
 var _cache := {}
+var _models := {}   # path -> PackedScene, kept for the session: a freed scene is read from disk again on its next use, mid-battle
+var _metas := {}
 
 func table(name: String) -> Variant:
 	if not _cache.has(name):
@@ -29,12 +31,20 @@ func entry(name: String, id: String) -> Variant:
 
 ## Model scene for an exported V6.2 model: category is towers, vows, enemies, bosses, units, captain, relics.
 func model(category: String, id: String) -> PackedScene:
-	return load(KsU.mpath("res://assets/models/%s/%s.glb" % [category, id])) as PackedScene
+	var path := KsU.mpath("res://assets/models/%s/%s.glb" % [category, id])
+	if not _models.has(path):
+		var ps := load(path) as PackedScene
+		if ps == null: return null
+		_models[path] = ps
+	return _models[path]
+
+func put_model(path: String, ps: Variant) -> void:
+	if ps is PackedScene and not _models.has(path): _models[path] = ps
 
 ## Builder metadata saved next to a model (muzzles, eye, gunY, keyPos, part pivots...), or {}.
 func model_meta(category: String, id: String) -> Dictionary:
 	var path := "res://assets/models/%s/%s.json" % [category, id]
-	if not FileAccess.file_exists(path):
-		return {}
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return d if d is Dictionary else {}
+	if not _metas.has(path):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_metas[path] = d if d is Dictionary else {}
+	return _metas[path].duplicate(true)   # callers may write into theirs

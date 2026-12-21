@@ -631,11 +631,17 @@ func _outline_for(key: String, w: float) -> MeshInstance3D:
 	mi.material_override = m
 	return mi
 
+## the coins, gems and pickup outlines, built behind the battle's load (KsWarm), not at the first kill
+func warm() -> void:
+	if _coin_mm == null:
+		_coin_mm = _mm("coin", COIN_CAP)
+		for k in GEMS: _gem_mm[k] = _mm(k, GEM_CAP)
+	for k in ["arms", "tok"]: _outline_for(k, 0.02 if k == "arms" else 0.022).free()
+
 func render() -> void:
 	if _coin_mm == null:
 		if coins.is_empty(): return
-		_coin_mm = _mm("coin", COIN_CAP)
-		for k in GEMS: _gem_mm[k] = _mm(k, GEM_CAP)
+		warm()
 	var gc := {"ruby": 0, "sapphire": 0, "emerald": 0, "diamond": 0}
 	var n := 0
 	var T := real_t

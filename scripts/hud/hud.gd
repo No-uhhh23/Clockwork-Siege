@@ -91,14 +91,38 @@ func _ready() -> void:
 func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
 	if not built: return
 	var wd: Variant = Nb.v("Battle", "waveData")
+	if (wd is Dictionary and wd.get("surge")) or not Nb.v("Possess", "active"): banner.callv(_wave_words(int(w), wd))
+	done_hint("drum", true)
+
+## the banner a wave starts with: [jp, en, extra, cls]
+func _wave_words(w: int, wd: Variant) -> Array:
 	var Sg: Variant = Nb.v("Waves", "siege")
 	var P := float(Sg.P) if Sg != null else 1.0
-	var jp := "第%s波" % Kit.jp_num(int(w)) if int(w) < 100 else ""   # V6.2 jpNum: the wave in kanji, a small flourish
+	var jp := "第%s波" % Kit.jp_num(w) if w < 100 else ""   # V6.2 jpNum: the wave in kanji, a small flourish
 	if wd is Dictionary and wd.get("surge"):
-		banner(jp, "Wave %s · SURGE" % w, "The horde floods in · x%.1f" % (P * float(Sg.surge_k() if Sg != null else 1.0)), "charge")
-	elif not Nb.v("Possess", "active"):
-		banner(jp, ("Endless wave %s" if Nb.v("Battle", "free", false) else "Wave %s") % w, "Horde x%.1f" % P if Sg != null and Sg.on() and P > 1.15 else "")
-	done_hint("drum", true)
+		return [jp, "Wave %s · SURGE" % w, "The horde floods in · x%.1f" % (P * float(Sg.surge_k() if Sg != null else 1.0)), "charge"]
+	return [jp, ("Endless wave %s" if Nb.v("Battle", "free", false) else "Wave %s") % w, "Horde x%.1f" % P if Sg != null and Sg.on() and P > 1.15 else "", ""]
+
+## Lays out the coming wave's banner a second into the break: shaping its text (the kanji come from a system font) takes 3-9 ms,
+## which would otherwise land on the frame the wave starts. It stands in the tree unseen until banner() is asked for those words.
+var _pre: Control = null
+var _pre_words: Array = []
+var _pre_w := -1
+var _pre_t := 0.0
+func _pre_banner(dt: float) -> void:
+	if not (Nb.v("Battle", "state", "") in ["prep", "between"]): return
+	var w := int(Nb.v("Battle", "wave", 0)) + 1
+	if w != _pre_w: _pre_w = w; _pre_t = 1.0; return
+	if _pre_t <= 0.0:
+		if _pre and is_instance_valid(_pre) and _pre.visible: _pre.visible = false   # one all but unseen frame drew its glyphs
+		return
+	_pre_t -= dt
+	if _pre_t > 0.0: return
+	if _pre and is_instance_valid(_pre): _pre.queue_free()
+	_pre_words = _wave_words(w, Nb.v("Battle", "next_wave"))
+	_pre = _banner_node.callv(_pre_words)
+	_pre.modulate.a = 0.012
+	banner_l.add_child(_pre)
 
 # ---------------- build ----------------
 func build() -> void:
@@ -108,6 +132,7 @@ func build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = Kit.make_theme()
 	add_child(root)
+	_pre = null; _pre_w = -1
 	field = false; sel = null; _c = {}; pings = []; arcs = []; rally_mode = false
 	if ring == null:
 		ring = preload("res://scripts/hud/range_ring.gd").new(); add_child(ring)
@@ -303,7 +328,16 @@ func toast(txt: String, cls := "") -> void:
 func banner(jp: String, en: String, extra := "", cls := "") -> void:
 	if not banner_l: return
 	for c in banner_l.get_children():
-		if c.has_meta("banner"): c.queue_free()
+		if c.has_meta("banner") and c != _pre: c.queue_free()
+	var v: Control
+	if _pre and is_instance_valid(_pre) and _pre_words == [jp, en, extra, cls]:
+		v = _pre; _pre = null; v.visible = true
+	else:
+		v = _banner_node(jp, en, extra, cls)
+		banner_l.add_child(v)
+	_fade_out(v, 1.6, 0.4)
+
+func _banner_node(jp: String, en: String, extra: String, cls: String) -> Control:
 	var col: Color = {"boss": Color("#ffcfc0"), "charge": Color("#ffd27a"), "asc": Color("#ffe7a0")}.get(cls, Kit.PAPER)
 	var v := Kit.vbox(2); v.set_meta("banner", true)
 	var a := Kit.label(en.to_upper(), 46, col); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -314,8 +348,7 @@ func banner(jp: String, en: String, extra := "", cls := "") -> void:
 	if extra != "":
 		var x := Kit.rich("[center]%s[/center]" % extra, 16, Kit.PAPER); x.custom_minimum_size.x = 700; v.add_child(x)
 	_anchor(v, 0.5, 0.24, 0, 0, true)
-	banner_l.add_child(v)
-	_fade_out(v, 1.6, 0.4)
+	return v
 
 ## a small corner card that also shows on foot; a repeat replaces the old one; at most 3
 func note(txt: String, col: Variant = "#ffd27a", ms := 2400) -> void:
@@ -372,6 +405,7 @@ func _process(dt: float) -> void:
 func update(dt: float) -> void:
 	if not built: return
 	t += dt
+	_pre_banner(dt)
 	var B := Nb.node("Battle")
 	var S := Save.settings()
 	fps_l.text = "%d fps · %s · %d foes" % [Engine.get_frames_per_second(), Perf.label(), Nb.v("Enemies", "list", []).size()] if S.get("showFps") else ""

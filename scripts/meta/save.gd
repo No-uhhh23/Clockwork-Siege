@@ -198,12 +198,45 @@ func load_save() -> Dictionary:
 func persist() -> bool:
 	if dev_on:
 		return true
-	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(data))
-	f.close()
-	return DirAccess.rename_absolute(SAVE_PATH + ".tmp", SAVE_PATH) == OK   # never a half-written save
+	var s := JSON.stringify(data)
+	_mx.lock()
+	_pending = s
+	var idle := not _writing
+	_writing = true
+	_mx.unlock()
+	if idle:
+		if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)   # (the last one has already finished: this only lets go of it)
+		_task = WorkerThreadPool.add_task(_write_loop, true, "save")
+	return true
+
+## The disk part runs on a worker: the game saves as every wave starts, and a slow disk, OneDrive or a virus scanner would hold
+## up that frame. Only the newest text is written; saves made meanwhile replace the waiting one.
+var _mx := Mutex.new()
+var _pending := ""
+var _writing := false
+var _task := -1
+func _write_loop() -> void:
+	while true:
+		_mx.lock()
+		var s := _pending
+		_pending = ""
+		if s == "": _writing = false
+		_mx.unlock()
+		if s == "": return
+		var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
+		if f == null:
+			push_warning("Save: can't write " + SAVE_PATH); continue
+		f.store_string(s)
+		var ok := f.get_error() == OK
+		f.close()
+		if not ok or DirAccess.rename_absolute(SAVE_PATH + ".tmp", SAVE_PATH) != OK:   # never a half-written save
+			push_warning("Save: write failed")
+
+## wait until the last save is on disk (quitting)
+func flush() -> void:
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+
+func _exit_tree() -> void: flush()
 
 ## Same code as V6.2's exportSave(): "KRKR1:" + base64(UTF-8 JSON).
 func export_code() -> String:

@@ -1,0 +1,832 @@
+#include "ks_foe_step.h"
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/string_name.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <cmath>
+#include <unordered_map>
+#include <vector>
+
+using namespace godot;
+
+namespace {
+const double PI_ = 3.14159265358979323846, TAU_ = 6.28318530717958647692, CROWD_RELAX = 0.35;
+const int UNDER_SLICES[4] = { 0, 2, 5, 7 };
+const int UNDER_ALL[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+
+inline double clampd(double v, double a, double c) { return v < a ? a : (v > c ? c : v); }
+inline double damp(double a, double b, double k, double dt) { return b + (a - b) * std::exp(-k * dt); }
+inline double smooth(double e0, double e1, double x) { double t = clampd((x - e0) / (e1 - e0), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+inline double lerpd(double a, double b, double t) { return a + (b - a) * t; }
+inline bool approx(double a, double b) {   // Math::is_equal_approx
+	if (a == b) return true;
+	double tol = 0.00001 * std::abs(a);
+	if (tol < 0.00001) tol = 0.00001;
+	return std::abs(a - b) < tol;
+}
+inline double wrapd(double v, double mn, double mx) {   // Math::wrapf
+	double range = mx - mn;
+	if (std::abs(range) < 0.00001) return mn;
+	double r = v - (range * std::floor((v - mn) / range));
+	if (approx(r, mx)) return mn;
+	return r;
+}
+inline double ang_diff(double a, double b) { return wrapd(b - a, -PI_, PI_); }
+inline double ang_approach(double a, double b, double step) { double d = ang_diff(a, b); return std::abs(d) <= step ? b : a + (d > 0 ? 1.0 : (d < 0 ? -1.0 : 0.0)) * step; }
+
+#define SNL(X) X{ #X }
+struct SN {
+	StringName SNL(_rad), SNL(gait), SNL(_sp), SNL(train), SNL(lane), SNL(lane0), SNL(boss), SNL(kite), SNL(path), SNL(L), SNL(s),
+			SNL(cap_on), SNL(blocker), SNL(cx), SNL(cz), SNL(x), SNL(z), SNL(heat), SNL(heart_boss), SNL(yaw), SNL(hunt_r), SNL(flanker),
+			SNL(full), SNL(lunge_cd), SNL(lunge_t), SNL(size), SNL(flank), SNL(weave), SNL(age), SNL(w_hz), SNL(w_ph), SNL(hole_k), SNL(sep),
+			SNL(thrust_t), SNL(tx), SNL(tz), SNL(n), SNL(STEP), SNL(y), SNL(at_wall), SNL(hmx), SNL(hmz), SNL(vxs), SNL(vzs), SNL(turn),
+			SNL(bend), SNL(v), SNL(lean), SNL(v_prev), SNL(pitch_a), SNL(crowd_v), SNL(pitch), SNL(recoil), SNL(dive_t), SNL(dive_cd),
+			SNL(kites), SNL(bombed), SNL(phase), SNL(roll), SNL(hop_t), SNL(burst_t), SNL(stun_t), SNL(rear_t), SNL(flinch), SNL(flinch_dir),
+			SNL(tw_t), SNL(tw), SNL(tw_dir), SNL(tw_y), SNL(wall_t), SNL(_atk_style), SNL(tele_w), SNL(atk_m), SNL(atk_t), SNL(atk_dir),
+			SNL(atk_y), SNL(dist), SNL(_under), SNL(_under_len), SNL(scale), SNL(_lx), SNL(_lz), SNL(_lyaw), SNL(_lsc), SNL(_lg),
+			SNL(em_t), SNL(em_d), SNL(fl_t), SNL(em_x), SNL(em_y), SNL(em_z), SNL(em_h), SNL(ground), SNL(cap), SNL(lift), SNL(world),
+			SNL(water_y), SNL(bridges), SNL(_H), SNL(_HF), SNL(ground_y),
+			SNL(alive), SNL(past_outer), SNL(outer_sec), SNL(_cdef), SNL(def), SNL(_cache_def), SNL(_tr), SNL(spawn_t), SNL(flash), SNL(_shell),
+			SNL(tuck_t), SNL(tuck_cd), SNL(tuck), SNL(_center), SNL(_fx), SNL(slow_t), SNL(slow_mul), SNL(mark_t), SNL(mark_amt), SNL(reveal_t),
+			SNL(haste_t), SNL(smoke_until), SNL(smoke), SNL(burn_t), SNL(burn_dps), SNL(burn_src), SNL(damage), SNL(poison_t), SNL(poison_dps),
+			SNL(poison_src), SNL(bleed_t), SNL(bleed_n), SNL(bleed_per), SNL(bleed_src), SNL(bleed_hemo), SNL(rot_t), SNL(rot_n), SNL(rot_per),
+			SNL(rot_src), SNL(doom_t), SNL(doom_acc), SNL(doom_frac), SNL(doom_src), SNL(_regen), SNL(last_hit_t), SNL(hp), SNL(max_hp), SNL(_mech),
+			SNL(mech_t), SNL(in_radius), SNL(update_boss), SNL(_spd), SNL(spd_mul), SNL(unwind), SNL(kb_heat), SNL(frenzy), SNL(kb_v), SNL(ext_s),
+			SNL(_burst), SNL(burst_cd), SNL(_hopper), SNL(hop_cd), SNL(release), SNL(holds), SNL(stagger_t), SNL(block_t), SNL(hurt), SNL(hp_mul),
+			SNL(block), SNL(u_atk_t), SNL(attack_move), SNL(_charger), SNL(knock), SNL(charm_t), SNL(charm_tick), SNL(last_src), SNL(surge), SNL(hz),
+			SNL(acc), SNL(g_ph), SNL(herd_v), SNL(follow_v), SNL(v_want), SNL(step_acc), SNL(_fam), SNL(_sfx), SNL(voice_t), SNL(wall_off),
+			SNL(stop_off), SNL(stop_snap), SNL(press_t), SNL(batter), SNL(in_hole), SNL(brute), SNL(rad);
+};
+SN *sn = nullptr;
+inline double f(Object *o, const StringName &k) { return double(o->get(k)); }
+inline bool b(Object *o, const StringName &k) { return o->get(k).booleanize(); }
+inline void setd(Object *o, const StringName &k, double old, double now) { if (!(old == now)) o->set(k, now); }
+
+// World.height / ground_y (scripts/world/world.gd), from its grids
+struct World {
+	Object *w = nullptr;
+	PackedFloat32Array H, HF;
+	double water_y = -99.0;
+	bool bridges = false;
+	void load(Object *p) {
+		w = p;
+		if (!w) return;
+		H = w->get(sn->_H); HF = w->get(sn->_HF);
+		water_y = f(w, sn->water_y);
+		Array br = w->get(sn->bridges); bridges = !br.is_empty();
+	}
+	double far(double x, double z) const {
+		if (HF.is_empty()) return 0.0;
+		const int n = 320;
+		double fx = clampd((x - -640.0) / 4.0, 0.0, n - 1.001), fz = clampd((z - -640.0) / 4.0, 0.0, n - 1.001);
+		int i = int(fx), j = int(fz); double u = fx - i, v = fz - j; int k = j * n + i;
+		double a = HF[k], bb = HF[k + 1], d = HF[k + n], e = HF[k + n + 1];
+		return (a + (bb - a) * u) * (1.0 - v) + (d + (e - d) * u) * v;
+	}
+	double height(double x, double z) const {
+		if (!w) return 0.0;
+		double fx = x - -112.0, fz = z - -112.0; const int n = 225;
+		if (fx < 0.0 || fz < 0.0 || fx >= n - 1 || fz >= n - 1 || H.is_empty()) return far(x, z);
+		int i = int(fx), j = int(fz); double u = fx - i, v = fz - j;
+		double a = H[j * n + i], bb = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1];
+		if (u >= v) return a + (bb - a) * u + (d - bb) * v;
+		return a + (d - c) * u + (c - a) * v;
+	}
+	double ground_y(double x, double z) const {
+		if (!w) return 0.0;
+		double g = height(x, z);
+		if ((water_y > -50.0 && g < water_y) || bridges) return double(w->call(sn->ground_y, x, z));   // water / decks: World's own
+		return g;
+	}
+};
+
+// GamePath (scripts/enemies/game_path.gd) arrays, read once a step per path
+struct Path {
+	double L = 0, STEP = 0.25; int n = 2; bool ground = false;
+	PackedFloat32Array x, z, y, tx, tz, cap; PackedByteArray lift;
+	void load(Object *p) {
+		L = f(p, sn->L); STEP = f(p, sn->STEP); n = int(p->get(sn->n)); ground = b(p, sn->ground);
+		x = p->get(sn->x); z = p->get(sn->z); y = p->get(sn->y); tx = p->get(sn->tx); tz = p->get(sn->tz); cap = p->get(sn->cap); lift = p->get(sn->lift);
+	}
+	struct Out { double x = 0, y = 0, z = 0, tx = 0, tz = 1; int lift = 0; };
+	void at(double s, double lat, Out &o, const World &W) const {
+		if (s > L) {
+			at(L, lat, o, W);
+			double d = s - L;
+			o.x += o.tx * d; o.z += o.tz * d;
+			o.y = W.height(o.x, o.z); o.lift = 0;
+			return;
+		}
+		double ff = clampd(s, 0.0, L) / STEP;
+		int i = std::min(n - 2, int(ff)); double t = ff - i;
+		if (cap.size() == n) { double c = cap[i] + (double(cap[i + 1]) - cap[i]) * t; lat = clampd(lat, -c, c); }
+		double ttx = lerpd(tx[i], tx[i + 1], t), ttz = lerpd(tz[i], tz[i + 1], t);
+		o.x = lerpd(x[i], x[i + 1], t) - ttz * lat;
+		o.z = lerpd(z[i], z[i + 1], t) + ttx * lat;
+		int lifted = 0;
+		if (lift.size() == n) lifted = lift[t < 0.5 ? i : i + 1];
+		o.y = (ground && lifted == 0) ? W.height(o.x, o.z) : lerpd(y[i], y[i + 1], t);
+		o.tx = ttx; o.tz = ttz; o.lift = lifted;
+	}
+};
+
+double atk_dur(const String &m) {
+	if (m == "slam") return 0.5; if (m == "gore") return 0.42; if (m == "buck") return 0.55; if (m == "pounce") return 0.45;
+	if (m == "shake") return 0.5; if (m == "whirl") return 0.6; if (m == "ram") return 0.5; if (m == "grind") return 0.8;
+	return 0.5;
+}
+} // namespace
+
+void KsFoeStep::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("pass1", "list", "dt", "sim_t", "freeze", "enemies", "castle", "csnap", "bosses", "cap", "mv"), &KsFoeStep::pass1);
+	ClassDB::bind_method(D_METHOD("render", "list", "kinds", "view", "lod_k", "cam_on", "bosses_draw", "enemies"), &KsFoeStep::render);
+	ClassDB::bind_method(D_METHOD("pass2", "mv", "dt", "ctx", "world"), &KsFoeStep::pass2);
+}
+
+void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
+	if (!sn) sn = new SN();
+	World W; W.load(world);
+	std::unordered_map<Object *, Path> paths;
+	bool cap_on = b(C, sn->cap_on);
+	double Ccx = f(C, sn->cx), Ccz = f(C, sn->cz), Cheat = f(C, sn->heat); bool Cfull = b(C, sn->full);
+	Array kites = C->get(sn->kites);
+	static const String XS("XS"), S_("S"), WEAVE("weave"), TURN("turn"), ZB("zb"), YB("yb"), Z0("z0"), Z1("z1");
+	for (int ei = 0; ei < mv.size(); ei++) {
+		Object *e = mv[ei];
+		double rad = f(e, sn->_rad);
+		Dictionary G = e->get(sn->gait);
+		double sp = f(e, sn->_sp);
+		bool train = b(e, sn->train), boss = b(e, sn->boss), kite = b(e, sn->kite);
+		Object *Po = e->get(sn->path);
+		auto pit = paths.find(Po);
+		if (pit == paths.end()) { pit = paths.emplace(Po, Path()).first; pit->second.load(Po); }
+		const Path &P = pit->second;
+		double ex = f(e, sn->x), ez = f(e, sn->z), eyaw = f(e, sn->yaw), es = f(e, sn->s), age = f(e, sn->age);
+		String size = e->get(sn->size);
+		// the lane breathes: a slow weave, and a swerve to hunt the captain; both fade near the wall
+		double lane0v = f(e, sn->lane0);
+		double lane_old = f(e, sn->lane), lane = lane_old;
+		if (train) lane = lane0v;
+		else if (!boss && !kite) {
+			double wall_k = smooth(0.0, 8.0, P.L - es);
+			double want = 0.0;
+			double lunge_cd0 = f(e, sn->lunge_cd), lunge_cd = lunge_cd0;
+			double lunge_t0 = f(e, sn->lunge_t), lunge_t = lunge_t0;
+			Variant blk = e->get(sn->blocker);
+			if (cap_on && (blk.get_type() == Variant::NIL || (blk.get_type() == Variant::OBJECT && (Object *)blk == nullptr))) {
+				double dx = Ccx - ex, dz = Ccz - ez, d2 = dx * dx + dz * dz, H = Cheat;
+				bool hb = int64_t(e->get(sn->heart_boss)) != 0;
+				double AR = hb ? 34.0 : 11.0 + 8.0 * H;
+				if (d2 < AR * AR) {
+					double fx = std::sin(eyaw), fz = std::cos(eyaw), ahead = dx * fx + dz * fz, dd = std::sqrt(d2);
+					if (hb || ahead > -1.0 - 3.0 * H) {
+						double side = -(dx * fz - dz * fx);
+						bool hunter = f(e, sn->hunt_r) < 0.62 + 0.38 * H;
+						double LW = hb ? 9.0 : 3.0 + 3.0 * H;
+						if (b(e, sn->flanker) && !hunter && Cfull)
+							want = dd < 8.0 ? ((side > 0 ? -1.0 : 1.0) * (1.5 + rad * 0.5) * (1.0 - dd / 8.0) * 1.5) : 0.0;
+						else
+							want = clampd(side, -LW, LW) * (hunter ? 1.0 : 0.85) * (1.0 - 0.6 * dd / AR);
+						if (ahead > 1.5 && ahead < 6.0 && std::abs(side) < 2.0 && lunge_cd <= 0.0 && lunge_t <= 0.0 && size != XS) {
+							lunge_t = 0.32; lunge_cd = 2.5 + UtilityFunctions::randf() * 2.5;
+						}
+					}
+				}
+			}
+			lunge_cd -= dt;
+			setd(e, sn->lunge_cd, lunge_cd0, lunge_cd); setd(e, sn->lunge_t, lunge_t0, lunge_t);
+			double flank0 = f(e, sn->flank), flank = damp(flank0, want, 3.2, dt);
+			setd(e, sn->flank, flank0, flank);
+			lane = lane0v + (double(G[WEAVE]) * std::sin(age * f(e, sn->w_hz) * TAU_ + f(e, sn->w_ph)) + flank) * wall_k;
+			double hk = f(e, sn->hole_k);
+			if (hk != 0.0) lane *= 1.0 - 0.75 * hk;
+		}
+		setd(e, sn->lane, lane_old, lane);
+		// position (a battering lunge pushes toward the wall)
+		double px = ex, pz = ez;
+		double sep0 = f(e, sn->sep), sep = sep0;
+		if (sep != 0.0) {
+			sep *= std::exp(-CROWD_RELAX * dt);
+			if (std::abs(sep) < 1e-3) sep = 0.0;
+			setd(e, sn->sep, sep0, sep);
+		}
+		double thrust0 = f(e, sn->thrust_t), thrust = thrust0;
+		Path::Out o;
+		P.at(es - (thrust > 0.0 ? std::sin(thrust * PI_) * 0.6 : 0.0), lane + sep, o, W);
+		ex = o.x; ez = o.z;
+		double y = o.y;
+		int fi = std::min(P.n - 2, int(es / P.STEP));
+		double slope = 0.0;
+		if (P.y.size() == P.n) slope = (double(P.y[std::min(P.n - 1, fi + 2)]) - double(P.y[std::max(0, fi - 2)])) / (4.0 * P.STEP);
+		bool at_wall = b(e, sn->at_wall);
+		double yaw0 = eyaw;
+		double v = f(e, sn->v);
+		double bend0 = f(e, sn->bend), bend = bend0, lean0 = f(e, sn->lean), lean = lean0;
+		if (boss || kite || at_wall || age < 0.05) eyaw = std::atan2(o.tx, o.tz);
+		else {
+			double kk = 1.0 - std::exp(-6.0 * dt);
+			double hmx = f(e, sn->hmx), hmz = f(e, sn->hmz);
+			double h0x = !std::isnan(hmx) ? hmx : o.tx * 0.01, h0z = !std::isnan(hmz) ? hmz : o.tz * 0.01;
+			hmx = h0x + (ex - px - h0x) * kk; hmz = h0z + (ez - pz - h0z) * kk;
+			e->set(sn->hmx, hmx); e->set(sn->hmz, hmz);
+			double iv = 1.0 / std::max(1e-3, dt);
+			e->set(sn->vxs, hmx * iv); e->set(sn->vzs, hmz * iv);
+			double ml = std::sqrt(hmx * hmx + hmz * hmz) / std::max(1e-3, dt);
+			double head = (ml > 0.12 && sp > 0.0) ? std::atan2(hmx * 0.6 + o.tx * ml * dt * 0.4, hmz * 0.6 + o.tz * ml * dt * 0.4) : std::atan2(o.tx, o.tz);
+			double y0 = eyaw, turn = double(G[TURN]);
+			if (train) {
+				double tw_ = ang_diff(eyaw, std::atan2(o.tx, o.tz)) * (1.0 - std::exp(-2.5 * dt));
+				eyaw += clampd(tw_, -turn * dt, turn * dt);
+				double yr = dt > 0.0 ? ang_diff(y0, eyaw) / dt : 0.0;
+				bend = damp(bend, clampd(0.5 * yr / std::max(0.6, std::abs(v)), -0.12, 0.12), 3.0, dt);
+				lean = damp(lean, clampd(-yr * std::abs(v) * 0.015, -0.06, 0.06), 4.0, dt);
+			} else {
+				eyaw = ang_approach(eyaw, head, turn * dt);
+				double yr = dt > 0.0 ? ang_diff(y0, eyaw) / dt : 0.0;
+				bend = damp(bend, clampd(yr * 0.45, -0.8, 0.8), 5.0, dt);
+				lean = damp(lean, clampd(-yr * std::abs(v) * 0.05, -0.28, 0.28), 4.0, dt);
+			}
+		}
+		e->set(sn->x, ex); e->set(sn->z, ez); e->set(sn->tx, o.tx); e->set(sn->tz, o.tz);
+		setd(e, sn->yaw, yaw0, eyaw); setd(e, sn->bend, bend0, bend); setd(e, sn->lean, lean0, lean);
+		// weight: the nose dips as it surges and lifts as it pulls up
+		double vp = f(e, sn->v_prev);
+		double va = dt > 0.0 ? (v - vp) / dt : 0.0;
+		setd(e, sn->v_prev, vp, v);
+		double pa0 = f(e, sn->pitch_a);
+		double pa = damp(pa0, clampd(va * 0.018 * (b(e, sn->crowd_v) ? 0.3 : 1.0), -0.1, 0.1), 6.0, dt);
+		setd(e, sn->pitch_a, pa0, pa);
+		double recoil0 = f(e, sn->recoil), recoil = recoil0;
+		double pitch = -std::atan(slope) * 0.9 + pa - (recoil > 0.0 ? recoil * 0.16 : 0.0);
+		if (recoil > 0.0) recoil = std::max(0.0, recoil - dt * 4.0);
+		setd(e, sn->recoil, recoil0, recoil);
+		double roll0 = f(e, sn->roll), roll = roll0;
+		double phase = f(e, sn->phase);
+		double stun_t = f(e, sn->stun_t);
+		if (kite) {
+			double dive_t0 = f(e, sn->dive_t), dive_t = dive_t0, dive_cd0 = f(e, sn->dive_cd), dive_cd = dive_cd0;
+			if (dive_t > 0.0) dive_t = std::max(0.0, dive_t - dt);
+			else {
+				dive_cd -= dt;
+				if (dive_cd <= 0.0) {
+					Dictionary bombed = e->get(sn->bombed);
+					for (int k = 0; k < kites.size(); k++) {
+						Array kt = kites[k];
+						if (bombed.has(kt[2])) continue;
+						double ddx = double(kt[0]) - ex, ddz = double(kt[1]) - ez, tdd = ddx * ddx + ddz * ddz;
+						if (tdd < 56.0 && tdd > 12.0) { dive_t = 0.85; dive_cd = 2.5; break; }
+					}
+				}
+			}
+			setd(e, sn->dive_t, dive_t0, dive_t); setd(e, sn->dive_cd, dive_cd0, dive_cd);
+			double dk = dive_t > 0.0 ? std::sin((1.0 - dive_t / 0.85) * PI_) : 0.0;
+			y += 3.2 + std::sin(age * 2.2 + phase) * 0.3 + std::sin(age * (size == S_ ? 8.5 : 5.5) + phase) * 0.14 - dk * 2.3;
+			roll = std::sin(age * 1.7 + phase) * 0.25; pitch = -0.15 + dk * 0.6;
+		} else {
+			double hop_t = f(e, sn->hop_t);
+			if (hop_t > 0.0) {
+				y += std::sin((1.0 - hop_t / 0.5) * PI_) * (1.2 + rad * 0.4);
+				pitch -= 0.35 * std::cos((1.0 - hop_t / 0.5) * PI_);
+			} else if (f(e, sn->burst_t) > 0.0) pitch -= 0.08;
+		}
+		if (stun_t > 0.0 && !boss) roll = std::sin(age * 40.0) * 0.05;
+		else if (!kite) roll = lean;
+		double rear0 = f(e, sn->rear_t);
+		if (rear0 > 0.0) { pitch -= rear0 * 0.3; e->set(sn->rear_t, std::max(0.0, rear0 - dt * 4.0)); }
+		double fl0 = f(e, sn->flinch);
+		if (fl0 > 0.0) {
+			double fl = std::max(0.0, fl0 - dt * 5.0); e->set(sn->flinch, fl);
+			roll += f(e, sn->flinch_dir) * fl * 0.22; pitch += fl * 0.1;
+		}
+		// twitches, head-snaps, a shudder down the spine; the readable wind-up before each blow at the wall
+		if (dt > 0.0) {
+			double tw_t0 = f(e, sn->tw_t), tw_t = tw_t0 - dt;
+			double tw0 = f(e, sn->tw), tw = tw0, twd0 = f(e, sn->tw_dir), twd = twd0;
+			if (tw_t <= 0.0) {
+				tw_t = 2.5 + UtilityFunctions::randf() * 4.0; tw = train ? 0.0 : 1.0; twd = UtilityFunctions::randf() < 0.5 ? -1.0 : 1.0;
+			}
+			if (train && v > 0.1) pitch += std::sin(age * 23.0 + phase) * 0.004;
+			if (tw > 0.0) {
+				tw = std::max(0.0, tw - dt * 6.5);
+				double k2 = tw * tw;
+				roll += twd * k2 * 0.12; pitch += std::sin(age * 71.0) * k2 * 0.03 - k2 * 0.04;
+			}
+			e->set(sn->tw_t, tw_t); setd(e, sn->tw, tw0, tw); setd(e, sn->tw_dir, twd0, twd);
+			setd(e, sn->tw_y, f(e, sn->tw_y), 0.0);
+			if (at_wall && stun_t <= 0.0 && !kite && !train) {
+				double w = 1.0 - clampd(f(e, sn->wall_t) / 0.5, 0.0, 1.0);
+				bool tele = b(e, sn->tele_w);
+				if (w > 0.0) {
+					Array st = e->get(sn->_atk_style);
+					pitch -= w * w * double(st[0]); y += w * w * double(st[1]); roll += std::sin(age * 34.0) * w * double(st[2]);
+					if (!tele && w > 0.15) e->set(sn->tele_w, true);
+				} else if (tele) e->set(sn->tele_w, false);
+			}
+		}
+		// the attack move in progress
+		String atk_m = e->get(sn->atk_m);
+		double atk_t0 = f(e, sn->atk_t), atk_y0 = f(e, sn->atk_y), atk_y = atk_y0;
+		if (!atk_m.is_empty() && atk_t0 < 1.0) {
+			double t = std::min(1.0, atk_t0 + dt / atk_dur(atk_m));
+			e->set(sn->atk_t, t);
+			double s1 = std::sin(t * PI_), dr = f(e, sn->atk_dir);
+			if (atk_m == "slam") pitch -= t < 0.55 ? (std::sin(t / 0.55 * PI_ * 0.5) * 0.5) : ((1.0 - (t - 0.55) / 0.45) * 0.5 - std::sin((t - 0.55) / 0.45 * PI_) * 0.6);
+			else if (atk_m == "gore") { atk_y = dr * std::sin(t * PI_ * 2.0) * 0.5 * (1.0 - t * 0.5); roll += dr * s1 * 0.3; pitch += s1 * 0.12; }
+			else if (atk_m == "buck") { y += s1 * (0.25 + rad * 0.25); pitch += std::sin(t * PI_ * 2.0) * 0.35; }
+			else if (atk_m == "pounce") { y += s1 * (0.35 + rad * 0.3); pitch -= std::sin(t * PI_ * 2.0) * 0.25; thrust = std::max(thrust, s1); }
+			else if (atk_m == "shake") { atk_y = std::sin(t * 34.0) * 0.22 * (1.0 - t); roll += std::sin(t * 34.0 + 1.0) * 0.12 * (1.0 - t); pitch += s1 * 0.1; }
+			else if (atk_m == "whirl") { double k3 = t * t * (3.0 - 2.0 * t); atk_y = dr * k3 * TAU_; roll -= dr * s1 * 0.2; }
+			else if (atk_m == "ram") { thrust = std::max(thrust, s1); pitch += s1 * 0.04; }
+			else if (atk_m == "grind") {
+				double on = std::min(1.0, t * 6.0) * std::min(1.0, (1.0 - t) * 5.0);
+				e->set(sn->dist, f(e, sn->dist) + dt * 16.0 * on); thrust = std::max(thrust, 0.75 * on); atk_y = std::sin(t * 90.0) * 0.04 * on;
+				roll += std::sin(t * 77.0) * 0.06 * on; pitch -= 0.08 * on;
+			}
+			if (t >= 1.0) atk_y = 0.0;
+		} else atk_y = 0.0;
+		setd(e, sn->atk_y, atk_y0, atk_y); setd(e, sn->thrust_t, thrust0, thrust);
+		// a long body never sinks into the ground: lift it until no slice of its underside is below the terrain
+		Variant Uv = e->get(sn->_under);
+		double sc = f(e, sn->scale);
+		if (Uv.get_type() == Variant::DICTIONARY && !kite && !boss && f(e, sn->_under_len) * sc > 1.2) {
+			Dictionary U = Uv;
+			double ulen = f(e, sn->_under_len);
+			double sy = std::sin(eyaw), cy = std::cos(eyaw);
+			Array zb = U[ZB], yb = U[YB];
+			if (train) {
+				double zt = double(U[Z0]) * sc, zn = double(U[Z1]) * sc;
+				double gT = W.ground_y(ex + sy * zt, ez + cy * zt), gN = W.ground_y(ex + sy * zn, ez + cy * zn);
+				pitch = -std::atan2(gN - gT, zn - zt) + (v > 0.1 ? std::sin(age * 23.0 + phase) * 0.004 : 0.0);
+				roll = clampd(roll, -0.05, 0.05);
+			}
+			double spp = std::sin(pitch), cpp = std::cos(pitch), cr = std::cos(roll), lift = 0.0;
+			double lmx = ex - f(e, sn->_lx), lmz = ez - f(e, sn->_lz);
+			bool fresh = train || lmx * lmx + lmz * lmz > 0.04 || std::abs(eyaw - f(e, sn->_lyaw)) > 0.04 || !approx(sc, f(e, sn->_lsc));
+			if (fresh) { e->set(sn->_lx, ex); e->set(sn->_lz, ez); e->set(sn->_lyaw, eyaw); e->set(sn->_lsc, sc); }
+			PackedFloat32Array lg = e->get(sn->_lg);
+			const int *bs = (ulen * sc > 6.0 || train) ? UNDER_ALL : UNDER_SLICES;
+			int nb = (ulen * sc > 6.0 || train) ? 8 : 4;
+			for (int bi = 0; bi < nb; bi++) {
+				int bb = bs[bi];
+				double zz = double(zb[bb]) * sc;
+				if (fresh) lg.set(bi, float(W.ground_y(ex + sy * zz * cpp, ez + cy * zz * cpp)));
+				double wy = y - zz * spp + double(yb[bb]) * sc * cpp * cr;
+				double g = lg[bi];
+				if (g - wy > lift) lift = g - wy;
+			}
+			if (fresh) e->set(sn->_lg, lg);
+			if (lift > 0.0) y += lift;
+		}
+		e->set(sn->pitch, pitch); setd(e, sn->roll, roll0, roll);
+		e->set(sn->y, y);
+		// a split child bursts out of its parent and hops to its own place on the road
+		double em_t = f(e, sn->em_t), em_d = f(e, sn->em_d);
+		if (em_t < em_d) {
+			em_t += dt; e->set(sn->em_t, em_t);
+			double k4 = f(e, sn->fl_t) > 0.0 ? clampd(em_t / em_d, 0.0, 1.0) : smooth(0.0, 1.0, em_t / em_d);
+			e->set(sn->x, lerpd(f(e, sn->em_x), ex, k4)); e->set(sn->z, lerpd(f(e, sn->em_z), ez, k4));
+			e->set(sn->y, lerpd(f(e, sn->em_y), y, k4) + std::sin(k4 * PI_) * f(e, sn->em_h));
+		}
+	}
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------- pass 1
+namespace {
+inline Variant V(Object *o, const StringName &k) { return o->get(k); }
+inline bool valid_obj(const Variant &v) { return v.get_type() == Variant::OBJECT && (Object *)v != nullptr; }
+inline int sec_idx(double a) { int64_t r = (int64_t)std::round(a / (TAU_ / 8.0)); int64_t m = r % 8; if (m < 0) m += 8; return int(m); }
+double size_dps(const String &s) {
+	if (s == "XS") return 5.0; if (s == "S") return 8.0; if (s == "M") return 16.0; if (s == "L") return 34.0;
+	if (s == "XL") return 70.0; if (s == "XXL") return 160.0; if (s == "BOSS") return 600.0; return 16.0;
+}
+// Castle._thru / stop_off (scripts/castle/castle.gd) from Castle.stop_snap()
+struct CastleSnap {
+	bool on = false, walls = false; double base = 0, keep_off = 0, off = 0, big = 1.7; int segs_n = 0; PackedByteArray holes; Array sec;
+	void load(const Dictionary &d) {
+		on = !d.is_empty(); if (!on) return;
+		base = d["base"]; walls = d["walls"]; keep_off = d["keep_off"]; segs_n = int(d["segs_n"]); holes = d["holes"]; sec = d["sec"];
+		off = d["off"]; big = d["big"];
+	}
+	double thru(Object *e, double base_) const {
+		Object *P = e->get(sn->path);
+		double s = f(e, sn->s);
+		double sw = f(P, sn->L) - f(e, sn->wall_off) - base_;
+		e->set(sn->hole_k, clampd(1.0 - (sw - s) / 10.0, 0.0, 1.0));
+		if (s >= sw - 0.3) e->set(sn->in_hole, true);
+		return keep_off;
+	}
+	double stop_off(Object *e) const {
+		if (b(e, sn->in_hole) && walls) return keep_off;
+		bool hole = false; int si = -1;
+		bool kite = b(e, sn->kite);
+		if (walls && !kite && !b(e, sn->boss) && !b(e, sn->brute) && !b(e, sn->train)) {
+			Dictionary d = e->get(sn->def);
+			if (double(d.get(String("rad"), 1)) * f(e, sn->scale) <= big && segs_n > 0) {
+				si = sec_idx(std::atan2(f(e, sn->z), f(e, sn->x)));
+				hole = holes[si] != 0;
+			}
+		}
+		if (!hole) e->set(sn->hole_k, 0.0);
+		if (kite || b(e, sn->past_outer) || sec.is_empty()) return hole ? thru(e, base) : base;
+		if (si < 0) si = sec_idx(std::atan2(f(e, sn->z), f(e, sn->x)));
+		Dictionary s = sec[si];
+		if (!bool(s["on"]) || bool(s["broken"])) {
+			e->set(sn->outer_sec, Variant());
+			return hole ? thru(e, base) : base;
+		}
+		Object *P = e->get(sn->path);
+		if (f(e, sn->s) > f(P, sn->L) - f(e, sn->wall_off) - off + 0.8) {
+			e->set(sn->past_outer, true); e->set(sn->outer_sec, Variant());
+			return base;
+		}
+		e->set(sn->outer_sec, s);
+		return off;
+	}
+};
+} // namespace
+
+PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, bool freeze, Object *EN, Object *castle, const Dictionary &csnap,
+		Object *bosses, Object *cap, Array mv) {
+	if (!sn) sn = new SN();
+	Array list = list_c;   // the same Array (shared): compacted in place like the GDScript loop
+	CastleSnap CS; CS.load(csnap);
+	bool boss_hook = bosses && bosses->has_method(sn->update_boss);
+	static const String FIRE("fire"), TRUE_("true"), MELEE("melee"), SMOKE("smoke"), SIZE("size"), M("M"), S_("S"), L_("L"), XL("XL"), XXL("XXL"),
+			GYUKI("gyuki"), STEAM("steam"), BURN_LICK("burn_lick"), BLEED_MOTE("bleed_mote"), ROT_MOTE("rot_mote"), DOOM("doom"), BLOW("blow"),
+			SPIDER("spiderStep"), RAMSTEP("ramStep"), RAMVOICE("ramVoice");
+	Dictionary DOT; DOT["dot"] = true;
+	Dictionary DOOMO; DOOMO["doom"] = true;
+	int n = 0, n_in = 0;
+	int count = list.size();
+	for (int li = 0; li < count; li++) {
+		Object *e = list[li];
+		if (!b(e, sn->alive)) continue;
+		list[n] = e; n++;
+		bool kite = b(e, sn->kite);
+		if (!kite && (b(e, sn->past_outer) || (b(e, sn->at_wall) && V(e, sn->outer_sec).get_type() == Variant::NIL))) n_in++;
+		// ---- pass 1 proper (Enemies._pass1)
+		if (!UtilityFunctions::is_same(V(e, sn->_cdef), V(e, sn->def))) EN->call(sn->_cache_def, e);
+		Dictionary d = e->get(sn->def);
+		Dictionary tr = e->get(sn->_tr);
+		double rad = f(e, sn->_rad);
+		double age = f(e, sn->age) + dt; e->set(sn->age, age);
+		double t;
+		if ((t = f(e, sn->spawn_t)) < 1.0) e->set(sn->spawn_t, std::min(1.0, t + dt * 3.5));
+		if ((t = f(e, sn->flash)) > 0.0) e->set(sn->flash, std::max(0.0, t - dt * 9.0));
+		if (b(e, sn->_shell)) {
+			double tt = f(e, sn->tuck_t);
+			if (tt > 0.0) {
+				tt -= dt; e->set(sn->tuck_t, tt);
+				if (tt <= 0.0 && (String(d.get(SIZE, M)) != S_ || UtilityFunctions::randf() < 0.3)) {
+					double sc = f(e, sn->scale);
+					Array a; a.append(f(e, sn->x)); a.append(f(e, sn->y) + f(e, sn->_center) * sc); a.append(f(e, sn->z)); a.append(0.4 + sc * 0.25);
+					EN->call(sn->_fx, STEAM, a);
+				}
+			}
+			if ((t = f(e, sn->tuck_cd)) > 0.0) e->set(sn->tuck_cd, t - dt);
+			tt = f(e, sn->tuck_t);
+			e->set(sn->tuck, damp(f(e, sn->tuck), tt > 0.0 ? 1.0 : 0.0, tt > 0.0 ? 16.0 : 5.0, dt));
+		} else if (f(e, sn->tuck) != 0.0) e->set(sn->tuck, 0.0);
+		// statuses
+		if ((t = f(e, sn->slow_t)) > 0.0) { t -= dt; e->set(sn->slow_t, t); if (t <= 0.0) e->set(sn->slow_mul, 1.0); }
+		if ((t = f(e, sn->mark_t)) > 0.0) { t -= dt; e->set(sn->mark_t, t); if (t <= 0.0) e->set(sn->mark_amt, 0.0); }
+		if ((t = f(e, sn->reveal_t)) > 0.0) e->set(sn->reveal_t, t - dt);
+		if ((t = f(e, sn->haste_t)) > 0.0) e->set(sn->haste_t, t - dt);
+		if ((t = f(e, sn->smoke_until)) > 0.0 && sim_t > t) { e->set(sn->smoke, tr.get(SMOKE, false).booleanize()); e->set(sn->smoke_until, 0.0); }
+		if ((t = f(e, sn->burn_t)) > 0.0) {
+			e->set(sn->burn_t, t - dt);
+			EN->call(sn->damage, e, f(e, sn->burn_dps) * dt, FIRE, V(e, sn->burn_src), DOT.duplicate());
+			if (!b(e, sn->alive)) continue;
+			Array a; a.append(e); a.append(dt); EN->call(sn->_fx, BURN_LICK, a);
+		}
+		if ((t = f(e, sn->poison_t)) > 0.0) {
+			t -= dt; e->set(sn->poison_t, t);
+			EN->call(sn->damage, e, f(e, sn->poison_dps) * dt, TRUE_, V(e, sn->poison_src), DOT.duplicate());
+			if (f(e, sn->poison_t) <= 0.0) e->set(sn->poison_dps, 0.0);
+			if (!b(e, sn->alive)) continue;
+		}
+		if ((t = f(e, sn->bleed_t)) > 0.0) {
+			e->set(sn->bleed_t, t - dt);
+			EN->call(sn->damage, e, f(e, sn->bleed_n) * f(e, sn->bleed_per) * dt, TRUE_, V(e, sn->bleed_src), DOT.duplicate());
+			if (!b(e, sn->alive)) continue;
+			if (f(e, sn->bleed_t) <= 0.0) { e->set(sn->bleed_n, 0.0); e->set(sn->bleed_hemo, 0.0); }
+			else { Array a; a.append(e); a.append(dt); EN->call(sn->_fx, BLEED_MOTE, a); }
+		}
+		if ((t = f(e, sn->rot_t)) > 0.0) {
+			e->set(sn->rot_t, t - dt);
+			EN->call(sn->damage, e, f(e, sn->rot_n) * f(e, sn->rot_per) * dt, TRUE_, V(e, sn->rot_src), DOT.duplicate());
+			if (!b(e, sn->alive)) continue;
+			if (f(e, sn->rot_t) <= 0.0) e->set(sn->rot_n, 0.0);
+			else { Array a; a.append(e); a.append(dt); EN->call(sn->_fx, ROT_MOTE, a); }
+		}
+		if ((t = f(e, sn->doom_t)) > 0.0) {
+			t -= dt; e->set(sn->doom_t, t);
+			if (t <= 0.0) {
+				double dv = f(e, sn->doom_acc) * f(e, sn->doom_frac);
+				e->set(sn->doom_acc, 0.0);
+				if (dv > 0.0) {
+					EN->call(sn->damage, e, dv, TRUE_, V(e, sn->doom_src), DOOMO.duplicate());
+					Array a; a.append(e); EN->call(sn->_fx, DOOM, a);
+				}
+				if (!b(e, sn->alive)) continue;
+			}
+		}
+		// self-winding springs
+		if (b(e, sn->_regen)) {
+			double hp = f(e, sn->hp), mhp = f(e, sn->max_hp);
+			if (age - f(e, sn->last_hit_t) > 2.0 && hp < mhp) e->set(sn->hp, std::min(mhp, hp + mhp * 0.025 * dt));
+		}
+		// mechanic: re-winds nearby rams
+		int64_t mech = int64_t(e->get(sn->_mech));
+		if (mech) {
+			t = f(e, sn->mech_t) - dt; e->set(sn->mech_t, t);
+			if (t <= 0.0) {
+				e->set(sn->mech_t, 2.2);
+				double amt = mech == 2 ? 0.08 : 0.05;
+				Array near = EN->call(sn->in_radius, f(e, sn->x), f(e, sn->z), 5.5);
+				for (int k = 0; k < near.size(); k++) {
+					Object *o2 = near[k];
+					if (o2 == e) continue;
+					double hp = f(o2, sn->hp), mhp = f(o2, sn->max_hp);
+					if (hp < mhp && !b(o2, sn->boss)) o2->set(sn->hp, std::min(mhp, hp + mhp * amt));
+				}
+			}
+		}
+		bool boss = b(e, sn->boss);
+		if (boss && boss_hook) bosses->call(sn->update_boss, e, dt);
+		if (!b(e, sn->alive)) continue;
+		// ---- movement
+		double spd = f(e, sn->_spd);
+		double sp = spd * f(e, sn->spd_mul) * f(e, sn->slow_mul) * (f(e, sn->haste_t) > 0.0 ? 1.4 : 1.0);
+		if ((t = f(e, sn->unwind)) > 0.0) { sp *= std::max(0.05, 1.0 - t); e->set(sn->unwind, std::max(0.0, t - dt * 0.12)); }
+		if ((t = f(e, sn->kb_heat)) > 0.0) e->set(sn->kb_heat, std::max(0.0, t - dt * 0.8));
+		bool frenzy = b(e, sn->frenzy);
+		if (frenzy) { sp = std::max(sp, spd * 1.6); e->set(sn->kb_v, 0.0); e->set(sn->unwind, 0.0); e->set(sn->stun_t, 0.0); }
+		Object *P = e->get(sn->path);
+		double ext_s = f(P, sn->ext_s), es = f(e, sn->s);
+		if (ext_s > 0.0 && es < ext_s) {
+			double k = std::max(2.2, 6.5 / std::max(0.3, spd));
+			sp *= 1.0 + (k - 1.0) * smooth(0.0, 28.0, ext_s - es) * (boss ? 0.3 : 1.0);
+		}
+		if (b(e, sn->_burst)) {
+			double cd = f(e, sn->burst_cd) - dt, bt = f(e, sn->burst_t);
+			if (cd <= 0.0 && bt <= 0.0) { bt = 0.9; cd = 3.5 + UtilityFunctions::randf() * 2.5; e->set(sn->burst_t, bt); }
+			e->set(sn->burst_cd, cd);
+			if (bt > 0.0) { e->set(sn->burst_t, bt - dt); sp *= 2.6; }
+		}
+		if (b(e, sn->_hopper)) {
+			double cd = f(e, sn->hop_cd) - dt; e->set(sn->hop_cd, cd);
+			double ht = f(e, sn->hop_t);
+			if (ht > 0.0) { e->set(sn->hop_t, ht - dt); sp *= 1.5; }
+			else if (cd <= 0.0) {
+				e->set(sn->hop_t, 0.5); e->set(sn->hop_cd, 1.4 + UtilityFunctions::randf() * 0.6);
+				Variant bl = e->get(sn->blocker);
+				if (bl.booleanize()) { ((Object *)bl)->call(sn->release, e); e->set(sn->blocker, Variant()); }
+			}
+		}
+		if ((t = f(e, sn->stun_t)) > 0.0) { e->set(sn->stun_t, t - dt); sp = 0.0; }
+		if (freeze) sp = 0.0;
+		if ((t = f(e, sn->stagger_t)) > 0.0) { e->set(sn->stagger_t, t - dt); sp = 0.0; }
+		{
+			Variant bl = e->get(sn->blocker);
+			if (bl.booleanize()) {
+				Object *B = bl;
+				if (!b(B, sn->alive) || !B->call(sn->holds, e).booleanize()) e->set(sn->blocker, Variant());
+				else {
+					sp = 0.0;
+					double bt = f(e, sn->block_t) + dt; e->set(sn->block_t, bt);
+					double hpm = f(e, sn->hp_mul);
+					B->call(sn->hurt, size_dps(String(e->get(sn->size))) * (hpm > 1.0 ? std::sqrt(hpm) : 1.0) * dt, e);
+					Variant cblock = cap ? cap->get(sn->block) : Variant();
+					Variant cur = e->get(sn->blocker);
+					if (!(valid_obj(cur) && valid_obj(cblock) && (Object *)cur == (Object *)cblock) && !(!valid_obj(cur) && !valid_obj(cblock))) {
+						double ua = f(e, sn->u_atk_t);
+						ua = (ua != 0.0 ? ua : UtilityFunctions::randf()) - dt;
+						e->set(sn->u_atk_t, ua);
+						if (ua <= 0.0) { e->set(sn->u_atk_t, 1.0 + UtilityFunctions::randf() * 0.7); EN->call(sn->attack_move, e); }
+					}
+					cur = e->get(sn->blocker);
+					if (cur.booleanize() && b(e, sn->_charger) && f(e, sn->block_t) > 1.2) { ((Object *)cur)->call(sn->knock, e); e->set(sn->blocker, Variant()); }
+					cur = e->get(sn->blocker);
+					if (cur.booleanize() && frenzy && f(e, sn->block_t) > 12.0) { ((Object *)cur)->call(sn->release, e); e->set(sn->blocker, Variant()); e->set(sn->block_t, 0.0); }
+				}
+			}
+		}
+		double charm = f(e, sn->charm_t);
+		if (charm > 0.0) {
+			charm -= dt; e->set(sn->charm_t, charm); sp = -std::abs(sp) * 0.6;
+			double ct = f(e, sn->charm_tick) - dt; e->set(sn->charm_tick, ct);
+			if (ct <= 0.0) {
+				e->set(sn->charm_tick, 0.4);
+				Array near = EN->call(sn->in_radius, f(e, sn->x), f(e, sn->z), 1.6 + rad);
+				for (int k = 0; k < near.size(); k++) {
+					Object *o2 = near[k];
+					if (o2 != e && f(o2, sn->charm_t) <= 0.0)
+						EN->call(sn->damage, o2, f(e, sn->max_hp) * 0.08 + 6.0, MELEE, V(e, sn->last_src), Dictionary());
+				}
+			}
+		}
+		// momentum, a gait surge, a lunge; car-following / the herd (Crowd)
+		Dictionary G = e->get(sn->gait);
+		double fwd = sp;
+		if (!boss && !kite) {
+			if (sp > 0.0) {
+				fwd = sp * (1.0 + double(G["surge"]) * std::sin(age * double(G["hz"]) * TAU_ + f(e, sn->g_ph)));
+				if ((t = f(e, sn->lunge_t)) > 0.0) { e->set(sn->lunge_t, t - dt); fwd *= 2.2; }
+			}
+			bool charmed = f(e, sn->charm_t) > 0.0;
+			bool held = sp <= 0.0 && !charmed;
+			e->set(sn->v_want, sp > 0.0 ? fwd : 0.0);
+			double herd = f(e, sn->herd_v), fol_v = f(e, sn->follow_v);
+			bool herded = herd > fwd && sp > 0.0 && !charmed;
+			if (herded) fwd = std::min(herd, sp * 1.6);
+			bool fol = fol_v < fwd && sp > 0.0 && !charmed;
+			if (fol) fwd = std::max(0.0, fol_v);
+			e->set(sn->crowd_v, fol || herded);
+			double v = f(e, sn->v), acc = G["acc"];
+			if (held) v = damp(v, 0.0, 16.0, dt);
+			else if (fwd > v) v = std::min(fwd, v + acc * dt);
+			else v = std::max(fwd, v - acc * 2.2 * dt);
+			e->set(sn->v, v);
+			if (!charmed) sp = v;
+		} else e->set(sn->v, sp);
+		if ((t = f(e, sn->kb_v)) > 0.0) { sp -= t; e->set(sn->kb_v, std::max(0.0, t - dt * 18.0)); }
+		es = std::max(0.0, f(e, sn->s) + sp * dt); e->set(sn->s, es);
+		e->set(sn->dist, f(e, sn->dist) + std::abs(sp) * dt);
+		e->set(sn->_sp, sp);
+		// sounds: heavy footfalls and growls
+		if (!boss) {
+			String size = e->get(sn->size);
+			bool bigf = size == L_ || size == XL || size == XXL;
+			String fam = e->get(sn->_fam);
+			if (bigf && std::abs(sp) > 0.05) {
+				double sa = f(e, sn->step_acc) + std::abs(sp) * dt;
+				double step_len = fam == GYUKI ? 0.9 : (size == L_ ? 1.6 : 2.2);
+				if (sa > step_len) { e->set(sn->step_acc, 0.0); EN->call(sn->_sfx, fam == GYUKI ? SPIDER : RAMSTEP, e); }
+				else e->set(sn->step_acc, sa);
+			}
+			double vt = f(e, sn->voice_t) - dt;
+			if (vt <= 0.0) { e->set(sn->voice_t, (bigf ? 4.0 : 7.0) + UtilityFunctions::randf() * 7.0); EN->call(sn->_sfx, RAMVOICE, e); }
+			else e->set(sn->voice_t, vt);
+		}
+		// at the castle wall: stop and batter it
+		double so = castle ? (CS.on ? CS.stop_off(e) : double(castle->call(sn->stop_off, e))) : 0.0;
+		double s_end = f(P, sn->L) - f(e, sn->wall_off) - so;
+		double press = f(e, sn->press_t);
+		if (press > 0.0) { press -= dt; e->set(sn->press_t, press); }
+		es = f(e, sn->s);
+		bool pressing = press > 0.0 && es >= s_end - 9.0;
+		if (es >= s_end || pressing) {
+			if (es >= s_end) e->set(sn->s, s_end);
+			if (!b(e, sn->at_wall)) { e->set(sn->at_wall, true); e->set(sn->wall_t, 0.5 + UtilityFunctions::randf() * 0.5); }
+			e->set(sn->reveal_t, std::max(f(e, sn->reveal_t), 0.5));
+			if (f(e, sn->stun_t) <= 0.0) {
+				double wt = f(e, sn->wall_t) - dt; e->set(sn->wall_t, wt);
+				if (wt <= 0.0) {
+					e->set(sn->wall_t, (boss ? 1.6 : 1.3) * (0.85 + UtilityFunctions::randf() * 0.3)); e->set(sn->thrust_t, 1.0);
+					if (castle) { castle->call(sn->batter, e); if (CS.on) CS.load(castle->call(sn->stop_snap)); }   // a breach changes holes / keep_off
+					if (!b(e, sn->alive)) continue;
+					if (!boss) { Array a; a.append(e); EN->call(sn->_fx, BLOW, a); EN->call(sn->attack_move, e); }
+				}
+			}
+		} else if (b(e, sn->at_wall)) e->set(sn->at_wall, false);
+		if ((t = f(e, sn->thrust_t)) > 0.0) e->set(sn->thrust_t, std::max(0.0, t - dt * 3.2));
+		mv.append(e);
+	}
+	PackedInt32Array out; out.append(n); out.append(n_in);
+	return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- render
+// Enemies.render's loop (scripts/enemies/enemies.gd): each living foe written once into its kind's KsHordeMesh slot
+// (distance tier x in/out of view), 20 floats: transform rows, (colour left as the slot's white), dist, fx bits, hide, bend.
+// H.begin() / H.flush() stay in GDScript. Slot buffers are taken once, written here, and handed back at the end.
+namespace {
+struct RN {
+	StringName alive{ "alive" }, boss{ "boss" }, id{ "id" }, H{ "H" }, rad{ "rad" }, tiers{ "tiers" }, k2{ "k2" }, slots{ "slots" },
+			x{ "x" }, y{ "y" }, z{ "z" }, scale{ "scale" }, size{ "size" }, _len_sz{ "_len_sz" }, _len{ "_len" }, lod{ "lod" },
+			n{ "n" }, cap{ "cap" }, buf{ "buf" }, grow{ "grow" }, spawn_t{ "spawn_t" }, yaw{ "yaw" }, tw_y{ "tw_y" }, atk_y{ "atk_y" },
+			pitch{ "pitch" }, roll{ "roll" }, dist{ "dist" }, flash{ "flash" }, burn_t{ "burn_t" }, slow_mul{ "slow_mul" },
+			stun_t{ "stun_t" }, unwind{ "unwind" }, mark_amt{ "mark_amt" }, charm_t{ "charm_t" }, warlord{ "warlord" },
+			brute{ "brute" }, heart_boss{ "heart_boss" }, phase{ "phase" }, hide{ "hide" }, tuck{ "tuck" }, bend{ "bend" },
+			bend_k{ "bend_k" }, size_len{ "size_len" }, cp{ "cp" }, fw{ "fw" }, rt{ "rt" }, up{ "up" }, cx{ "cx" }, sx{ "sx" },
+			cy{ "cy" }, sy{ "sy" }, on{ "on" };
+};
+RN *rn = nullptr;
+struct SlotW {
+	Object *S = nullptr; PackedFloat32Array buf; float *w = nullptr; int n = 0, cap = 0;
+	void take(Object *s) { S = s; buf = s->get(rn->buf); w = buf.ptrw(); n = int(s->get(rn->n)); cap = int(s->get(rn->cap)); }
+	void give() { S->set(rn->buf, buf); S->set(rn->n, n); }
+	void grow() { give(); S->call(rn->grow); take(S); }
+};
+const double VIEW_PAD = 1.0, SHADOW_PAD = 24.0;   // KsHordeMesh.VIEW_PAD / SHADOW_PAD
+const int STRIDE = 20;
+inline double out_back(double t) { const double c1 = 1.70158, c3 = c1 + 1.0; return 1.0 + c3 * std::pow(t - 1.0, 3) + c1 * std::pow(t - 1.0, 2); }
+} // namespace
+
+void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool bosses_draw, Object *EN) {
+	if (!rn) rn = new RN();
+	const RN &R = *rn;
+	bool cull = view->get(R.on).booleanize();
+	Vector3 cp0 = view->get(R.cp), fw = view->get(R.fw), rt = view->get(R.rt), up = view->get(R.up);
+	double cx = view->get(R.cx), sx = view->get(R.sx), cyy = view->get(R.cy), syy = view->get(R.sy);
+	std::vector<SlotW> sw;                         // every slot taken this frame
+	std::unordered_map<uint64_t, int> sw_at;      // Slot instance id -> sw index
+	String last_id; bool first = true;
+	Array slots; int tiers = 1; double reach = 1.0, k2 = 2.0; bool have = false;
+	int sidx[6] = { -1, -1, -1, -1, -1, -1 };     // this kind's slots in sw
+	int count = list.size();
+	for (int li = 0; li < count; li++) {
+		Object *e = list[li];
+		if (!e->get(R.alive).booleanize() || (bosses_draw && e->get(R.boss).booleanize())) continue;
+		String id = e->get(R.id);
+		if (first || id != last_id) {
+			first = false; last_id = id; have = false;
+			Variant k0 = kinds.get(id, Variant());
+			if (k0.get_type() == Variant::DICTIONARY && !Dictionary(k0).is_empty()) {
+				Object *H = Dictionary(k0).get(String("H"), Variant());   // k0.H (String keys)
+				if (H) {
+					have = true; reach = H->get(R.rad); tiers = H->get(R.tiers); k2 = H->get(R.k2); slots = H->get(R.slots);
+					for (int i = 0; i < 6; i++) sidx[i] = -1;
+				}
+			}
+		}
+		if (!have) continue;
+		double ex = e->get(R.x), ey = e->get(R.y), ez = e->get(R.z), esc = e->get(R.scale);
+		int off = 0;
+		Vector3 rel = Vector3(ex, ey, ez) - cp0;
+		if (cull) {
+			double dep = rel.dot(fw);
+			double past = std::max(std::abs(double(rel.dot(rt))) * cx - dep * sx, std::abs(double(rel.dot(up))) * cyy - dep * syy) - reach * esc;
+			if (past > VIEW_PAD) {
+				if (past > SHADOW_PAD) continue;
+				off = 1;
+			}
+		}
+		int lod = 0;
+		if (cam_on && tiers > 1) {
+			String sz = e->get(R.size);
+			double len;
+			if (String(e->get(R._len_sz)) != sz) { e->set(R._len_sz, sz); len = EN->call(R.size_len, sz); e->set(R._len, len); }
+			else len = e->get(R._len);
+			double dd = lod_k * clampd(len * esc * 0.5, 0.6, 3.0);
+			double d2 = rel.length_squared();
+			int el = e->get(R.lod);
+			double d1 = dd * (el > 0 ? 0.92 : 1.08);
+			if (d2 > d1 * d1) {
+				lod = 1;
+				if (tiers > 2) {
+					d1 = dd * k2 * (el > 1 ? 0.92 : 1.08);
+					if (d2 > d1 * d1) lod = 2;
+				}
+			}
+			e->set(R.lod, lod);
+		}
+		int si = lod * 2 + off;
+		if (sidx[si] < 0) {
+			Object *S = slots[si];
+			uint64_t iid = S->get_instance_id();
+			auto it = sw_at.find(iid);
+			if (it == sw_at.end()) { sw.emplace_back(); sw.back().take(S); it = sw_at.emplace(iid, int(sw.size()) - 1).first; }
+			sidx[si] = it->second;
+		}
+		SlotW &W = sw[sidx[si]];
+		int j = W.n;
+		if (j >= W.cap) W.grow();
+		W.n = j + 1;
+		float *buf = W.w;
+		double st = e->get(R.spawn_t);
+		double sc = (st < 1.0 ? out_back(st) : 1.0) * esc;
+		double yw = double(e->get(R.yaw)) + double(e->get(R.tw_y)) * 0.5 + double(e->get(R.atk_y));
+		double cy = std::cos(yw) * sc, sy = std::sin(yw) * sc;
+		int o = j * STRIDE;
+		double pit = e->get(R.pitch), rol = e->get(R.roll);
+		if (rol == 0.0 && pit == 0.0) {
+			buf[o] = cy; buf[o + 1] = 0.0f; buf[o + 2] = sy;
+			buf[o + 4] = 0.0f; buf[o + 5] = sc; buf[o + 6] = 0.0f;
+			buf[o + 8] = -sy; buf[o + 9] = 0.0f; buf[o + 10] = cy;
+		} else {
+			double cpp = std::cos(pit), spp = std::sin(pit), cr = std::cos(rol), sr = std::sin(rol);
+			double ysp = sy * spp, csp = cy * spp;
+			buf[o] = cy * cr + ysp * sr; buf[o + 1] = ysp * cr - cy * sr; buf[o + 2] = sy * cpp;
+			buf[o + 4] = cpp * sr * sc; buf[o + 5] = cpp * cr * sc; buf[o + 6] = -spp * sc;
+			buf[o + 8] = csp * sr - sy * cr; buf[o + 9] = sy * sr + csp * cr; buf[o + 10] = cy * cpp;
+		}
+		buf[o + 3] = ex; buf[o + 7] = ey; buf[o + 11] = ez;
+		buf[o + 16] = double(e->get(R.dist));
+		int64_t fx = 0;
+		double fl = e->get(R.flash);
+		if (fl > 0.0) fx = int64_t(std::round(std::min(fl, 1.0) * 15.0));
+		if (double(e->get(R.burn_t)) > 0.0) fx |= 16;
+		if (double(e->get(R.slow_mul)) < 1.0 || double(e->get(R.stun_t)) > 0.0 || double(e->get(R.unwind)) > 0.2) fx |= 32;
+		if (double(e->get(R.mark_amt)) > 0.0) fx |= 15 << 6;
+		else if (double(e->get(R.charm_t)) > 0.0) fx |= 9 << 6;
+		if (e->get(R.warlord).booleanize() || e->get(R.brute).booleanize() || e->get(R.heart_boss).booleanize() || e->get(R.boss).booleanize()) fx |= 1024;
+		buf[o + 17] = std::floor(std::fmod(double(e->get(R.phase)), 10.0) * 64.0) + 1024.0 * double(fx);
+		double tk = e->get(R.tuck);
+		buf[o + 18] = double(int64_t(e->get(R.hide))) + (tk > 0.01 ? std::min(0.98, tk) : 0.0);
+		buf[o + 19] = (double(e->get(R.bend)) + double(e->get(R.tw_y)) * 1.6) * double(e->get(R.bend_k));
+	}
+	for (SlotW &W : sw) W.give();
+}

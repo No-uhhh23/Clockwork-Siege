@@ -218,7 +218,7 @@ static func gen(A: Dictionary, N: int, opt := {}) -> Dictionary:
 	for v in oP: lo = lo.min(v); hi = hi.max(v)
 	return {"P": oP, "N": oN, "C": oC, "U": oU, "U2": oU2, "C0": o0, "C1": o1, "F": fC, "aabb": AABB(lo, hi - lo), "tris": M}
 
-## The arrays as an ArrayMesh (main thread)
+## The arrays as an ArrayMesh (main thread, or a worker task the main thread never waits on)
 static func to_mesh(R: Dictionary) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = R.P; a[Mesh.ARRAY_NORMAL] = R.N; a[Mesh.ARRAY_COLOR] = R.C; a[Mesh.ARRAY_TEX_UV] = R.U; a[Mesh.ARRAY_TEX_UV2] = R.U2

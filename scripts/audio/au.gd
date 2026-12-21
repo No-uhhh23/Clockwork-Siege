@@ -102,10 +102,16 @@ static func sfx_bus(pan: float, d: float) -> StringName:
 	return StringName(bus_name(pi, ai))
 
 ## Load an audio file by res path (imported resource), or null.
+## Kept once loaded (~32 MB in all): a freed take is read from disk again, on the main thread, the next time it plays.
+static var _streams := {}
 static func stream(path: String) -> AudioStream:
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as AudioStream
+	if not _streams.has(path):
+		_streams[path] = load(path) as AudioStream if ResourceLoader.exists(path) else null
+	return _streams[path]
+
+static func put_stream(path: String, s: AudioStream) -> void:
+	if s and not _streams.has(path): _streams[path] = s
+	if _warm_set.has(path): _warm_todo.append(path)
 
 ## A sound take (Ogg) whose decoders are reused, or null (see KsTake). Kept once loaded.
 static var _takes := {}
@@ -117,27 +123,14 @@ static func take(path: String) -> AudioStream:
 		_takes[path] = t
 	return t
 
-## Load takes ahead, so the first shots of a battle don't wait for the disk: Godot's own loader threads read the files, and
-## warm_step() (Sfx, once a frame) wraps at most one finished file a frame with a decoder ready. (Doing the whole job in a
-## GDScript worker task crashed now and then.)
-static var _warm_todo: Array = []
-static var _warm_busy: Array = []
-static func warm_takes(paths: Array) -> void: _warm_todo = paths.duplicate(); _warm_todo.reverse()
+## The takes a battle uses most (Sfx.WARM): once KsWarm has read one from disk, warm_step() (Sfx, each frame) gives it a
+## decoder ahead of its first play, one take a frame. On the main thread on purpose: a GDScript worker doing this crashed.
+static var _warm_set := {}
+static var _warm_todo: Array[String] = []
+static func warm_takes(paths: Array) -> void:
+	for p in paths: _warm_set[p] = true
 
 static func warm_step() -> void:
-	if _warm_todo.is_empty() and _warm_busy.is_empty(): return
-	while _warm_busy.size() < 6 and not _warm_todo.is_empty():
-		var p: String = _warm_todo.pop_back()
-		if _takes.has(p) or not ResourceLoader.exists(p): continue
-		if ResourceLoader.load_threaded_request(p) == OK: _warm_busy.append(p)
-	for i in _warm_busy.size():
-		var p: String = _warm_busy[i]
-		var st := ResourceLoader.load_threaded_get_status(p)
-		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
-		_warm_busy.remove_at(i)
-		var s := ResourceLoader.load_threaded_get(p) as AudioStream if st == ResourceLoader.THREAD_LOAD_LOADED else null
-		if s is AudioStreamOggVorbis and not _takes.has(p):
-			var t := KsTake.new(s)
-			t.warm(1)
-			_takes[p] = t
-		return
+	if _warm_todo.is_empty(): return
+	var t := take(_warm_todo.pop_back()) as KsTake
+	if t: t.warm(1)

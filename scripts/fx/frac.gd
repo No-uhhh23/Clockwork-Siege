@@ -1,7 +1,8 @@
 extends Node
 ## Frac: V6.2 batch 47-52 BREAKING APART (game.js 14314-14500), V6.2's names in snake_case, FRAC's numbers from data/fx_consts.json.
 ## A foe that dies doesn't vanish in a puff of plates: its OWN body comes apart. Each kind gets a second copy of its model cut into
-## pieces (FracGen, made on a worker thread in quiet moments: Bus "waveStart" queues the kinds a wave brings), drawn as one MultiMesh
+## pieces (FracGen; baked into assets/fx/frac by scripts/render/frac_bake.gd and loaded on a thread during the break before the wave
+## that brings the kind: Bus "prep" / "waveStart"; a kind with no baked file is cut on a worker thread), drawn as one MultiMesh
 ## per kind with shaders/fx/ks_frac.gdshader, which flies every piece in closed form from the moment of death. The CPU writes one row
 ## of numbers per death (add) and nothing per frame. Three ways to die: bursts (with a last moment: staggers, wrenched round, sags,
 ## thrown up), cut clean through (the captain's blades: Captain.blow.cut), or a giant (warlords, brutes, titans, XL/XXL kinds) sinks to
@@ -10,6 +11,7 @@ extends Node
 
 const SH := preload("res://shaders/fx/ks_frac.gdshader")
 const STRIDE := 20
+const BAKED := "res://assets/fx/frac/"
 
 var F := {}                     # V6.2 FRAC
 var on := false
@@ -34,6 +36,9 @@ var big: Array = []             # dead bosses in pieces: {mmi, row, end}
 var _job := -1
 var _job_res := {}
 var _job_key: Array = []
+var _load := ""                 # the baked mesh the loader thread is reading (its key is _job_key)
+var _merges: Array = []        # dead bosses whose pieces a worker is putting together: {task, res, mm, mmi, root}
+var use_baked := true           # frac_bake.gd turns it off: cut everything afresh
 
 func _ready() -> void:
 	var f := FileAccess.open("res://data/fx_consts.json", FileAccess.READ)
@@ -41,6 +46,7 @@ func _ready() -> void:
 	init()
 	var bus := get_node_or_null("/root/Bus")
 	if bus and bus.has_method("on"):
+		bus.on("prep", func(_w = null, wd = null, _c = null): want(wd))   # the whole break to get ready in
 		bus.on("waveStart", func(_w = null, wd = null, _c = null): want(wd))
 		bus.on("bossSpawn", func(e = null, _b = null, _c = null): if e is Object and not BK.has(str(e.id)) and not q.has([str(e.id), "boss"]): q.push_front([str(e.id), "boss"]))
 
@@ -85,6 +91,9 @@ func want(wd: Variant, all: Array = []) -> void:
 		for key in ["heart", "warlord"]:
 			var g = wd.get(key)
 			if g is Dictionary: add_id.call(add_id, str(g.get("id", "")))
+		if wd.get("boss") is String: _want_boss(wd.boss)
+		var gi = wd.get("giants")
+		if gi is Array: for g in gi: if g is Dictionary: _want_boss(str(g.get("id", "kagebo")))
 	for id in all: add_id.call(add_id, str(id))
 	var tier := _tier()
 	for id in ids:
@@ -92,8 +101,13 @@ func want(wd: Variant, all: Array = []) -> void:
 			if not (K.has(id) and K[id].has(w)) and not q.has([id, w]): q.append([id, w])
 	q.sort_custom(func(a, b): return (0 if a[1] == "lo" else 1) < (0 if b[1] == "lo" else 1))
 
-## cut a kind now (tests; V6.2 Frac.ready)
+## a kind ready now (tests, KsWarm; V6.2 Frac.ready)
 func ready_now(id: String, which := "lo") -> void:
+	if K.has(id) and K[id].has(which): return
+	var mp := BAKED + "%s_%s.res" % [id, which]
+	if use_baked and ResourceLoader.exists(mp):
+		var m := load(mp) as ArrayMesh
+		if m: _finish_mesh(id, which, m, m.get_meta("bb")); return
 	var r := _cut_input(id, which)
 	if r.is_empty(): return
 	_finish(id, which, FracGen.gen(r.A, r.N, r.opt))
@@ -110,12 +124,25 @@ func _cut_input(id: String, which: String) -> Dictionary:
 	if F.gutsAt.has(sz) and not guts.is_empty(): opt = {"guts": guts, "gs": float(d.get("rad", 1.0)) * 0.8, "gy": float(d.get("center", 0.6))}
 	return {"A": FracGen.mesh_tris(mesh), "N": N, "opt": opt, "d": d}
 
+func _want_boss(id: String) -> void:
+	if use_baked and not BK.has(id) and not q.has([id, "boss"]) and _job_key != [id, "boss"] and FileAccess.file_exists(BAKED + "boss_%s.bin" % id): q.append([id, "boss"])
+
+static func _read_boss(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null: return {}
+	var n := f.get_64()
+	var v: Variant = bytes_to_var(f.get_buffer(f.get_length() - 8).decompress(n, FileAccess.COMPRESSION_ZSTD))
+	return v if v is Dictionary else {}
+
 func _finish(id: String, which: String, R: Dictionary) -> void:
 	if R.is_empty(): return
+	_finish_mesh(id, which, FracGen.to_mesh(R), R.aabb)
+
+func _finish_mesh(id: String, which: String, m: ArrayMesh, bb: AABB) -> void:
 	if not K.has(id): K[id] = {}
 	if K[id].has(which): return
 	var d = get_node("/root/KsData").entry("enemy", id)
-	K[id][which] = _mesh(FracGen.to_mesh(R), int(F.kind.get(str(d.get("size", "M")), 40)), R.aabb)
+	K[id][which] = _mesh(m, int(F.kind.get(str(d.get("size", "M")), 40)), bb)
 
 func _mesh(m: ArrayMesh, cap: int, bb: AABB) -> Dictionary:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
@@ -128,6 +155,13 @@ func _mesh(m: ArrayMesh, cap: int, bb: AABB) -> Dictionary:
 
 ## one job at a time on a worker thread (V6.2 Frac.step: in quiet moments)
 func _jobs() -> void:
+	if _load != "":
+		var st := ResourceLoader.load_threaded_get_status(_load)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+		var m := ResourceLoader.load_threaded_get(_load) as ArrayMesh if st == ResourceLoader.THREAD_LOAD_LOADED else null
+		_load = ""
+		if m: _finish_mesh(_job_key[0], _job_key[1], m, m.get_meta("bb"))
+		return   # one mesh a frame
 	if _job >= 0:
 		if not WorkerThreadPool.is_task_completed(_job): return
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1
@@ -138,13 +172,22 @@ func _jobs() -> void:
 	var j: Array = q.pop_front()
 	if j[1] == "boss":
 		if BK.has(j[0]): return
-		var bi := _boss_input(j[0])
-		if bi.is_empty(): return
+		var bp := BAKED + "boss_%s.bin" % j[0]
+		var baked := use_baked and FileAccess.file_exists(bp)
+		var bi := {} if baked else _boss_input(j[0])
+		if bi.is_empty() and not baked: return
 		_job_key = j; _job_res = {}
 		var bres := _job_res
+		if baked:
+			_job = WorkerThreadPool.add_task(func(): bres["r"] = _read_boss(bp), false, "frac load " + str(j[0]))
+			return
 		_job = WorkerThreadPool.add_task(func(): bres["r"] = _boss_cut(bi), false, "frac boss " + str(j[0]))
 		return
 	if K.has(j[0]) and K[j[0]].has(j[1]): return
+	var mp := BAKED + "%s_%s.res" % j
+	if use_baked and ResourceLoader.exists(mp) and ResourceLoader.load_threaded_request(mp) == OK:
+		_job_key = j; _load = mp
+		return
 	var r := _cut_input(j[0], j[1])
 	if r.is_empty(): return
 	_job_key = j; _job_res = {}
@@ -356,6 +399,7 @@ func clear() -> void:
 		free.append(g.row)
 		if is_instance_valid(g.mmi): g.mmi.queue_free()
 	big.clear()
+	for g in _merges: if is_instance_valid(g.root): g.root.queue_free()
 	live = 0
 	owed = 0; owed_t = 0.0   # V6.2 Frac.clear: a new battle never waits on the last one's giants
 
@@ -367,6 +411,7 @@ func update(dt: float) -> void:
 	if not on: return
 	now += dt
 	_jobs()
+	if _merges.size(): _merge_step()
 	mat.set_shader_parameter("fr_t", now)
 	var E := get_node_or_null("/root/Enemies")
 	if E and E.get("menace") != null: mat.set_shader_parameter("menace", float(E.menace))
@@ -438,7 +483,7 @@ static func _boss_cut(bi: Dictionary) -> Dictionary:
 
 ## V6.2 Frac.boss(b): a dead boss's own body, in the very pose it died in (parts where they were), falls to its knees, goes down
 ## its own way and breaks open; gears, keys and fire fly. b = Bosses' instance {e, uid, id, root, parts, x, y, z, col}.
-## Returns true when it took the body (Bosses frees the root).
+## Returns true when it took the body: Frac frees the root itself once the pieces are ready to stand in for it.
 func boss(b: Dictionary) -> bool:
 	if not on or free.size() < 3: return false
 	var id := str(b.id)
@@ -447,9 +492,11 @@ func boss(b: Dictionary) -> bool:
 			WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 			if not _job_res.get("r", {}).is_empty(): BK[id] = _job_res.r
 		else:
-			var bi := _boss_input(id)
-			if bi.is_empty(): return false
-			var r := _boss_cut(bi)
+			var r := _read_boss(BAKED + "boss_%s.bin" % id) if use_baked else {}
+			if r.is_empty():
+				var bi := _boss_input(id)
+				if bi.is_empty(): return false
+				r = _boss_cut(bi)
 			if r.is_empty(): return false
 			BK[id] = r
 	var G: Dictionary = BK[id]
@@ -469,28 +516,16 @@ func boss(b: Dictionary) -> bool:
 		clampf(_gy(x + 1, z) - gy, -0.5, 0.5), clampf(_gy(x, z + 1) - gy, -0.5, 0.5), H, 0, Fv[0], Fv[1], po.side, po.piv,
 		hu[0], hu[1], hu[2], 0, po.W, po.zN, po.zT, po.cu, 0, 0, 0, 0])
 	if rw < 0: return false
-	# the body's pieces + its parts' pieces where the parts were when it died (rigid with the body: part -1, no spin)
-	var M := {}
-	for key in ["P", "N", "C", "U", "U2", "C0", "C1", "F"]: M[key] = G.body[key].duplicate()
+	# the body's pieces + its parts' pieces where the parts were when it died (rigid with the body: part -1, no spin). A worker
+	# puts them together (tens of ms of vertex work); the body stands in its last pose for those few frames (_merge_step)
 	var inv := root.global_transform.affine_inverse()
+	var parts := []
 	for k in b.parts:
 		if not G.parts.has(k): continue
 		var pn: Node3D = b.parts[k]
-		if not pn.is_visible_in_tree(): continue
-		var xf := inv * pn.global_transform
-		var Rp: Dictionary = G.parts[k]
-		var P: PackedVector3Array = Rp.P.duplicate(); var N: PackedVector3Array = Rp.N.duplicate(); var Fc: PackedFloat32Array = Rp.F.duplicate()
-		var U2: PackedVector2Array = Rp.U2.duplicate(); var C0 := PackedFloat32Array(); var C1 := PackedFloat32Array()
-		C0.resize(P.size() * 4); C1.resize(P.size() * 4)
-		for i in P.size():
-			P[i] = xf * P[i]; N[i] = (xf.basis * N[i]).normalized()
-			var c := xf * Vector3(Fc[i * 4], Fc[i * 4 + 1], Fc[i * 4 + 2]); Fc[i * 4] = c.x; Fc[i * 4 + 1] = c.y; Fc[i * 4 + 2] = c.z
-			U2[i].y = -1.0; C1[i * 4 + 1] = 1.0
-		M.P.append_array(P); M.N.append_array(N); M.C.append_array(Rp.C); M.U.append_array(Rp.U); M.U2.append_array(U2)
-		M.C0.append_array(C0); M.C1.append_array(C1); M.F.append_array(Fc)
-	M.aabb = bb.grow(maxf(bb.size.length(), 4.0) * 2.0)
+		if pn.is_visible_in_tree(): parts.append([G.parts[k], inv * pn.global_transform])
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
-	mm.mesh = FracGen.to_mesh(M); mm.instance_count = 1
+	mm.instance_count = 1
 	var xf0 := root.global_transform; var bs := xf0.basis
 	var buf := PackedFloat32Array([bs.x.x, bs.y.x, bs.z.x, xf0.origin.x, bs.x.y, bs.y.y, bs.z.y, xf0.origin.y, bs.x.z, bs.y.z, bs.z.z, xf0.origin.z,
 		1, 1, 1, (rw + 0.25) / 256.0, float(_g(e, "dist", 0.0)) / maxf(0.01, sc), 1024.0, float(_g(e, "hide", 0)), 0.0])
@@ -498,6 +533,8 @@ func boss(b: Dictionary) -> bool:
 	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat
 	mmi.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))
 	root_add(mmi)
+	var res := {}; var body: Dictionary = G.body
+	_merges.append({"task": WorkerThreadPool.add_task(func(): res["m"] = _boss_merge(body, parts, bb), false, "frac fall " + id), "res": res, "mm": mm, "root": root})
 	big.append({"mmi": mmi, "row": rw, "end": t + life + float(F.fade)})
 	# where it comes to lie, and what its fall looks like (V6.2 Bosses.render's Frac.boss branch)
 	var yw := root.rotation.y; var ys := sin(yw); var yc := cos(yw)
@@ -524,5 +561,32 @@ func boss(b: Dictionary) -> bool:
 				FXn.sparks(x + (randf() - 0.5) * Rw, y + Hs * (0.3 + randf() * 0.4), z + (randf() - 0.5) * Rw, 16, 8, [4, 2.2, 0.8], 0.7, 0.1)
 				FXn.fire(x + (randf() - 0.5) * Rw, y + Hs * 0.4, z + (randf() - 0.5) * Rw, 3, 1.6, 0.8))
 	return true
+
+## a dead boss's mesh from its body's pieces and its parts' ([pieces, where the part was]); runs on a worker thread
+static func _boss_merge(body: Dictionary, parts: Array, bb: AABB) -> Array:
+	var M := {}
+	for key in ["P", "N", "C", "U", "U2", "C0", "C1", "F"]: M[key] = body[key].duplicate()
+	for pt in parts:
+		var Rp: Dictionary = pt[0]; var xf: Transform3D = pt[1]
+		var P: PackedVector3Array = xf * (Rp.P as PackedVector3Array); var N: PackedVector3Array = Rp.N.duplicate(); var Fc: PackedFloat32Array = Rp.F.duplicate()
+		var U2: PackedVector2Array = Rp.U2.duplicate(); var C0 := PackedFloat32Array(); var C1 := PackedFloat32Array()
+		C0.resize(P.size() * 4); C1.resize(P.size() * 4)
+		for i in P.size():
+			N[i] = (xf.basis * N[i]).normalized()
+			var c := xf * Vector3(Fc[i * 4], Fc[i * 4 + 1], Fc[i * 4 + 2]); Fc[i * 4] = c.x; Fc[i * 4 + 1] = c.y; Fc[i * 4 + 2] = c.z
+			U2[i].y = -1.0; C1[i * 4 + 1] = 1.0
+		M.P.append_array(P); M.N.append_array(N); M.C.append_array(Rp.C); M.U.append_array(Rp.U); M.U2.append_array(U2)
+		M.C0.append_array(C0); M.C1.append_array(C1); M.F.append_array(Fc)
+	M.aabb = bb.grow(maxf(bb.size.length(), 4.0) * 2.0)
+	return [FracGen.to_mesh(M)]   # (made here too: nothing on the main thread waits for this task, it only polls)
+
+func _merge_step() -> void:
+	var keep := []
+	for g in _merges:
+		if not WorkerThreadPool.is_task_completed(g.task): keep.append(g); continue
+		WorkerThreadPool.wait_for_task_completion(g.task)
+		if is_instance_valid(g.root): g.root.queue_free()
+		g.mm.mesh = g.res.m[0]
+	_merges = keep
 
 func root_add(n: Node) -> void: root.add_child(n)
