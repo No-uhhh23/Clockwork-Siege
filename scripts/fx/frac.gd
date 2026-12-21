@@ -29,6 +29,8 @@ var root: Node3D
 var guts: Dictionary = {}
 var last_s := {}
 var last_v := {}
+var BK := {}                    # boss id -> {body: R, parts: {name: R}, bb} (FracGen results, cut once a boss is met)
+var big: Array = []             # dead bosses in pieces: {mmi, row, end}
 var _job := -1
 var _job_res := {}
 var _job_key: Array = []
@@ -40,6 +42,7 @@ func _ready() -> void:
 	var bus := get_node_or_null("/root/Bus")
 	if bus and bus.has_method("on"):
 		bus.on("waveStart", func(_w = null, wd = null, _c = null): want(wd))
+		bus.on("bossSpawn", func(e = null, _b = null, _c = null): if e is Object and not BK.has(str(e.id)) and not q.has([str(e.id), "boss"]): q.push_front([str(e.id), "boss"]))
 
 func init() -> void:
 	if on or F.is_empty(): return
@@ -128,9 +131,19 @@ func _jobs() -> void:
 	if _job >= 0:
 		if not WorkerThreadPool.is_task_completed(_job): return
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-		_finish(_job_key[0], _job_key[1], _job_res.get("r", {}))
+		if _job_key[1] == "boss":
+			if not _job_res.get("r", {}).is_empty(): BK[_job_key[0]] = _job_res.r
+		else: _finish(_job_key[0], _job_key[1], _job_res.get("r", {}))
 	if q.is_empty(): return
 	var j: Array = q.pop_front()
+	if j[1] == "boss":
+		if BK.has(j[0]): return
+		var bi := _boss_input(j[0])
+		if bi.is_empty(): return
+		_job_key = j; _job_res = {}
+		var bres := _job_res
+		_job = WorkerThreadPool.add_task(func(): bres["r"] = _boss_cut(bi), false, "frac boss " + str(j[0]))
+		return
 	if K.has(j[0]) and K[j[0]].has(j[1]): return
 	var r := _cut_input(j[0], j[1])
 	if r.is_empty(): return
@@ -218,6 +231,7 @@ func pose(sty: int, rs: float, b: AABB, sc: float, model: String, boss: bool) ->
 	return o
 
 func _bb(e: Object) -> Variant:
+	if e.boss and BK.has(str(e.id)): return BK[str(e.id)].bb
 	var k: Dictionary = K.get(e.id, {})
 	var M = k.get("hi", k.get("lo"))
 	return M.bb if M is Dictionary else null
@@ -338,6 +352,10 @@ func clear() -> void:
 			var M: Dictionary = K[k][w]
 			for r in M.recs: free.append(r.row)
 			M.recs.clear(); M.n = 0; M.mm.visible_instance_count = 0; M.mmi.visible = false
+	for g in big:
+		free.append(g.row)
+		if is_instance_valid(g.mmi): g.mmi.queue_free()
+	big.clear()
 	live = 0
 
 ## stepped by FX.update (V6.2 FX.update -> Frac.update)
@@ -354,6 +372,14 @@ func update(dt: float) -> void:
 	if dirty:
 		dirty = false
 		img.set_data(8, int(F.rows), false, Image.FORMAT_RGBAF, D.to_byte_array()); tex.update(img)
+	if big.size():
+		var keep := []
+		for g in big:
+			if now > g.end:
+				free.append(g.row)
+				if is_instance_valid(g.mmi): g.mmi.queue_free()
+			else: keep.append(g)
+		big = keep
 	for k in K:
 		for w in K[k]:
 			var M: Dictionary = K[k][w]
@@ -372,3 +398,130 @@ func update(dt: float) -> void:
 				M.dirty = false
 				RenderingServer.multimesh_set_buffer(M.mm.get_rid(), M.buf)
 				M.mm.visible_instance_count = M.n; M.mmi.visible = M.n > 0
+
+# ---------------------------------------------------------------------------------------------------------- a great engine
+## what a boss is made of, read off a live one on the main thread: the body mesh and each posed part's meshes in the part's space
+func _boss_input(id: String) -> Dictionary:
+	var B := get_node_or_null("/root/Bosses")
+	if B == null: return {}
+	var body: Mesh = B._body.get(id) if B.get("_body") is Dictionary else null
+	if body == null: return {}
+	var parts := {}
+	for b in B.inst.values():
+		if str(b.id) != id: continue
+		for k in b.parts:
+			var pn: Node3D = b.parts[k]
+			var A := {}   # (mesh data is read here, on the main thread: a worker reading it from the RenderingServer can deadlock)
+			for mi in ([pn] if pn is MeshInstance3D else []) + pn.find_children("*", "MeshInstance3D", true, false):
+				if (mi as MeshInstance3D).mesh == null: continue
+				var T := FracGen.mesh_tris((mi as MeshInstance3D).mesh); var xf: Transform3D = pn.global_transform.affine_inverse() * (mi as Node3D).global_transform
+				var P: PackedVector3Array = T.P; var N: PackedVector3Array = T.N
+				for i in P.size(): P[i] = xf * P[i]; N[i] = (xf.basis * N[i]).normalized()
+				T.P = P; T.N = N
+				if A.is_empty(): A = T
+				else:
+					for key in ["P", "N", "C", "U", "U2", "C0", "C1"]: A[key].append_array(T[key])
+			if not A.is_empty(): parts[k] = A
+		break
+	return {"body": FracGen.mesh_tris(body), "parts": parts}
+
+## V6.2 Frac.makeBoss: the body cut in FRAC.pieces.BOSS pieces, every part in 6 (a worker thread)
+static func _boss_cut(bi: Dictionary) -> Dictionary:
+	var R := FracGen.gen(bi.body, 30, {"dep": 1})
+	if R.is_empty(): return {}
+	var parts := {}
+	for k in bi.parts:
+		var Rp := FracGen.gen(bi.parts[k], 6, {"dep": 0})
+		if not Rp.is_empty(): parts[k] = Rp
+	return {"body": R, "parts": parts, "bb": R.aabb}
+
+## V6.2 Frac.boss(b): a dead boss's own body, in the very pose it died in (parts where they were), falls to its knees, goes down
+## its own way and breaks open; gears, keys and fire fly. b = Bosses' instance {e, uid, id, root, parts, x, y, z, col}.
+## Returns true when it took the body (Bosses frees the root).
+func boss(b: Dictionary) -> bool:
+	if not on or free.size() < 3: return false
+	var id := str(b.id)
+	if not BK.has(id):
+		if _job >= 0 and _job_key == [id, "boss"]:
+			WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+			if not _job_res.get("r", {}).is_empty(): BK[id] = _job_res.r
+		else:
+			var bi := _boss_input(id)
+			if bi.is_empty(): return false
+			var r := _boss_cut(bi)
+			if r.is_empty(): return false
+			BK[id] = r
+	var G: Dictionary = BK[id]
+	var root: Node3D = b.root; var e: Object = b.e
+	var sc := root.scale.x
+	var S: Dictionary = F.STY
+	var sty: int = int(S[F.styleOf[id]]) if F.styleOf.has(id) else 0
+	var sk: Array = F.styleT.get(str(sty), F.styleT["0"])
+	var Fv := [float(F.giant.boss[0]) * sk[0], float(F.giant.boss[1]) * sk[1]]
+	var bb: AABB = G.bb; var H := bb.end.y
+	var d: Dictionary = e.def
+	var x: float = b.x; var z: float = b.z; var gy := _gy(x, z); var Rw := float(d.get("rad", 4.0)) * sc; var t := now; var life: float = Fv[1] + 4.2
+	var po := pose(sty, 1.0 if int(b.uid) % 2 else -1.0, bb, sc, id, true)
+	if sty == int(S.topple): po.piv = maxf(0.5, po.piv)
+	var hu: Array = F.hue.iron
+	var rw := row([t, randf() * 10, 1.5 + 0.2 * sqrt(Rw), maxf(0.0, float(b.y) - gy), 0, 0, Rw, H * 0.45, 2, sty, life, 0,
+		clampf(_gy(x + 1, z) - gy, -0.5, 0.5), clampf(_gy(x, z + 1) - gy, -0.5, 0.5), H, 0, Fv[0], Fv[1], po.side, po.piv,
+		hu[0], hu[1], hu[2], 0, po.W, po.zN, po.zT, po.cu, 0, 0, 0, 0])
+	if rw < 0: return false
+	# the body's pieces + its parts' pieces where the parts were when it died (rigid with the body: part -1, no spin)
+	var M := {}
+	for key in ["P", "N", "C", "U", "U2", "C0", "C1", "F"]: M[key] = G.body[key].duplicate()
+	var inv := root.global_transform.affine_inverse()
+	for k in b.parts:
+		if not G.parts.has(k): continue
+		var pn: Node3D = b.parts[k]
+		if not pn.is_visible_in_tree(): continue
+		var xf := inv * pn.global_transform
+		var Rp: Dictionary = G.parts[k]
+		var P: PackedVector3Array = Rp.P.duplicate(); var N: PackedVector3Array = Rp.N.duplicate(); var Fc: PackedFloat32Array = Rp.F.duplicate()
+		var U2: PackedVector2Array = Rp.U2.duplicate(); var C0 := PackedFloat32Array(); var C1 := PackedFloat32Array()
+		C0.resize(P.size() * 4); C1.resize(P.size() * 4)
+		for i in P.size():
+			P[i] = xf * P[i]; N[i] = (xf.basis * N[i]).normalized()
+			var c := xf * Vector3(Fc[i * 4], Fc[i * 4 + 1], Fc[i * 4 + 2]); Fc[i * 4] = c.x; Fc[i * 4 + 1] = c.y; Fc[i * 4 + 2] = c.z
+			U2[i].y = -1.0; C1[i * 4 + 1] = 1.0
+		M.P.append_array(P); M.N.append_array(N); M.C.append_array(Rp.C); M.U.append_array(Rp.U); M.U2.append_array(U2)
+		M.C0.append_array(C0); M.C1.append_array(C1); M.F.append_array(Fc)
+	M.aabb = bb.grow(maxf(bb.size.length(), 4.0) * 2.0)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
+	mm.mesh = FracGen.to_mesh(M); mm.instance_count = 1
+	var xf0 := root.global_transform; var bs := xf0.basis
+	var buf := PackedFloat32Array([bs.x.x, bs.y.x, bs.z.x, xf0.origin.x, bs.x.y, bs.y.y, bs.z.y, xf0.origin.y, bs.x.z, bs.y.z, bs.z.z, xf0.origin.z,
+		1, 1, 1, (rw + 0.25) / 256.0, float(_g(e, "dist", 0.0)) / maxf(0.01, sc), 1024.0, float(_g(e, "hide", 0)), 0.0])
+	RenderingServer.multimesh_set_buffer(mm.get_rid(), buf)
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat
+	mmi.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))
+	root_add(mmi)
+	big.append({"mmi": mmi, "row": rw, "end": t + life + float(F.fade)})
+	# where it comes to lie, and what its fall looks like (V6.2 Bosses.render's Frac.boss branch)
+	var yw := root.rotation.y; var ys := sin(yw); var yc := cos(yw)
+	po.x = x + yc * po.lx + ys * po.lz; po.z = z - ys * po.lx + yc * po.lz
+	var Hs := H * sc; var y: float = b.y
+	var col1 = (b.col[1] if b.get("col") is Array and b.col.size() > 1 else "#c08040")
+	var FXn := _fx()
+	if FXn:
+		var open_fn := func(fx: float, fz: float) -> void:
+			var g2 := _gy(fx, fz); var GR := get_node_or_null("/root/Ground")
+			for i in 7:
+				var qq := (i / 6.0 - 0.5) * Hs * 0.75
+				FXn.after(i * 0.07, func() -> void:
+					var px := fx + ys * qq; var pz := fz + yc * qq
+					FXn.explosion(px, g2 + 1.2, pz, 3.2, "fire")
+					if GR: GR.burn(px, pz, 2.2, 0.8, 1))
+			var gc: Array = FXn._c3(col1)
+			for i in 12: FXn.gears.add(fx, g2 + 1.5, fz, (randf() - 0.5) * 10, 6 + randf() * 7, (randf() - 0.5) * 10, 0.5 + randf() * 0.6, gc, 3, 6)
+			FXn.keys.add(fx, g2 + 2, fz, 0, 14, 0, 2.0, [1, 0.72, 0.28], 4, 6, 0.4)
+			FXn._shake_at(1.2, fx, fz); KsU.sfx("boomBig", {"x": fx, "z": fz, "size": "XL"})
+		fall_fx({"x": x, "z": z, "yaw": yw}, Fv, Rw, Hs, open_fn, po)
+		for i in 5:
+			FXn.after(0.2 + i * 0.32, func() -> void:
+				FXn.sparks(x + (randf() - 0.5) * Rw, y + Hs * (0.3 + randf() * 0.4), z + (randf() - 0.5) * Rw, 16, 8, [4, 2.2, 0.8], 0.7, 0.1)
+				FXn.fire(x + (randf() - 0.5) * Rw, y + Hs * 0.4, z + (randf() - 0.5) * Rw, 3, 1.6, 0.8))
+	return true
+
+func root_add(n: Node) -> void: root.add_child(n)
