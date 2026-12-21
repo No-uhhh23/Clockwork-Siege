@@ -5,12 +5,12 @@
   for (const [sx, z, ph] of [[1, bl * 0.25, 0], [-1, bl * 0.25, 1], [1, -bl * 0.3, 1], [-1, -bl * 0.3, 0]]) { K.bigLeg([sx * u * 0.55, by - u * 0.1, z], [sx * u * 0.62, by * 0.5, z - u * 0.12], [sx * u * 0.61, 0, z + u * 0.05], u * 0.17, om, ph); }
   const c = [0, by + u * 0.1, -u * 0.15], R = [u * 0.74, u * 0.64, u * 1.0];
   B.mat(K.iron); B.sculpt([
-    { b: [c, R] },
-    { b: [[0, by + u * 0.42, u * 0.05], [u * 0.46, u * 0.4, u * 0.62]], k: u * 0.22 },
+    { b: [c, R], m: K.iron },
+    { b: [[0, by + u * 0.42, u * 0.05], [u * 0.46, u * 0.4, u * 0.62]], k: u * 0.22, m: K.iron },
     { b: [[0, by + u * 0.32, bl * 0.28], [u * 0.45, u * 0.42, u * 0.42]], k: u * 0.12, m: K.dark },
     { s: [[0, by + u * 0.1, bl * 0.3], [0, by - u * 0.02, bl * 0.46], u * 0.4, u * 0.36], k: u * 0.12, m: K.dark },
-    { b: [[u * 0.2, by + u * 0.58, bl * 0.4], [u * 0.24, u * 0.09, u * 0.17], [0.35, 0, -0.35]], mir: true, k: u * 0.08 },
-    { b: [[u * 0.36, by + u * 0.06, bl * 0.34], [u * 0.17, u * 0.22, u * 0.24]], mir: true, k: u * 0.1 },
+    { b: [[u * 0.2, by + u * 0.58, bl * 0.4], [u * 0.24, u * 0.09, u * 0.17], [0.35, 0, -0.35]], mir: true, k: u * 0.08, m: K.iron },
+    { b: [[u * 0.36, by + u * 0.06, bl * 0.34], [u * 0.17, u * 0.22, u * 0.24]], mir: true, k: u * 0.1, m: K.iron },
   ], { cell: u * 0.088 });
   const on = (az, el, h) => { const n = [Math.sin(az * D) * Math.cos(el * D), Math.cos(az * D) * Math.cos(el * D), Math.sin(el * D)]; return n.map((v, i) => c[i] + v * (R[i] + h)); };
   B.mat(K.fire); for (const sx of [-1, 1]) { B.sweep([-48, -24, 0, 26].map(e => on(sx * 46, e, u * 0.012)), u * 0.034, { sub: 2, n: 5, wear: 0 }); B.sweep([50, 66, 84, 100].map(a => on(sx * a, 0, u * 0.012)), u * 0.032, { sub: 2, n: 5, wear: 0 }); }

@@ -9,7 +9,7 @@
     for (let f = 0; f < 4; f++) {
       D.push().ry(f * PI / 2); D.mat(tile);
       const n = 10, m = 4, rows = []; for (let j = 0; j <= m; j++) { const r = []; for (let i = 0; i <= n; i++) r.push(at(i / n * 2 - 1, j / m, 0.04)); for (let i = n; i >= 0; i--) r.push(at(i / n * 2 - 1, j / m, -0.14)); rows.push(r); } D.surf(rows, { close: true, open: true, angle: 50 });
-      for (let i = 0; i <= ribs; i++) { const s = (i / ribs * 2 - 1) * 0.94; D.sweep([0.0, 0.3, 0.65, 1].map(v => at(s, v, 0.07)), 0.085, { sub: 1, n: 5, caps: 'none' }); }
+      for (let i = 0; i <= ribs; i++) { const s = (i / ribs * 2 - 1) * 0.94; D.sweep([0.0, 0.3, 0.65, 1].map(v => at(s, v, 0.07)), 0.085, { sub: 1, n: 5, caps: 'none', flat: [-1, 1] }); }
       D.mat(KD.iron); D.sweep([-1, -0.6, 0, 0.6, 1].map(s => at(s, 0, -0.06)), 0.13, { sub: 3, n: 8 }); D.sweep([0, 0.33, 0.66, 1].map(v => at(1, v, 0.1)), 0.15, { sub: 2, n: 8 });
       const c = at(1, 0, 0.12); D.mat(gold); KD.horn(c, [0.7, 0.75, 0.7], w * 0.13, 0.13, 0.5, [0, 1, 0]); D.pop();
     }
@@ -21,7 +21,7 @@
     for (let f = 0; f < 4; f++) { D.push().ry(f * PI / 2);
       D.mat(KD.woodD); D.sweep([[w / 2, y, w / 2], [w / 2, y + h, w / 2]], 0.17, { sub: 1, n: 10 });
       for (let i = 0; i < nWin; i++) { const x = (i - (nWin - 1) / 2) * w / nWin, ww = w / nWin * 0.5, hh = h * 0.36, yy = y + h * 0.56, z = w / 2;
-        D.mat(KD.fire); D.push().t(x, yy, z + 0.02).box(ww, hh, 0.05).pop(); D.mat(KD.dark); const bar = (a, b, r) => D.sweep([a, b], r, { sub: 1, n: 5, caps: 'none' });
+        D.mat(KD.fire); D.push().t(x, yy, z + 0.02).box(ww, hh, 0.05).pop(); D.mat(KD.dark); const bar = (a, b, r) => D.sweep([a, b], r, { sub: 1, n: 5, caps: 'none', flat: [-1, 1] });
         for (const s of [-1, 1]) { bar([x + s * ww * 0.54, yy - hh * 0.62, z + 0.05], [x + s * ww * 0.54, yy + hh * 0.62, z + 0.05], 0.1); bar([x - ww * 0.64, yy + s * hh * 0.56, z + 0.06], [x + ww * 0.64, yy + s * hh * 0.56, z + 0.06], 0.1); bar([x + s * 0.2 * ww, yy - hh / 2, z + 0.08], [x + s * 0.2 * ww, yy + hh / 2, z + 0.08], 0.045); } bar([x - ww / 2, yy, z + 0.08], [x + ww / 2, yy, z + 0.08], 0.045); }
       D.pop(); }
   };
