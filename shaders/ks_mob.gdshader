@@ -12,6 +12,8 @@ uniform float emit_gain = 1.0;
 uniform float menace : hint_range(0.0, 1.0) = 0.5;   // MAT.menace (Enemies.set_menace)
 uniform bool detail = true;                           // uDetail (off on the lowest perf tiers)
 
+uniform bool own_glow = false;                        // fx bit 11 for meshes without instance data (a boss's turning parts)
+
 varying vec4 v_fx;      // hit, burn, slow, mark
 varying vec2 v_flag;    // full menace, own glow
 varying vec3 v_obj;     // model-space position (the detail rides with the body)
@@ -29,7 +31,7 @@ void vertex() {
 	float b0 = mod(code, 16.0), b4 = mod(floor(code / 16.0), 2.0), b5 = mod(floor(code / 32.0), 2.0);
 	float b6 = mod(floor(code / 64.0), 16.0), b10 = mod(floor(code / 1024.0), 2.0), b11 = mod(floor(code / 2048.0), 2.0);
 	v_fx = vec4(b0 / 15.0, b4, b5, b6 / 15.0);
-	v_flag = vec2(b10, b11);
+	v_flag = vec2(b10, own_glow ? 1.0 : b11);
 	v_obj = VERTEX;
 	v_ax = normalize(MODELVIEW_MATRIX[0].xyz); v_ay = normalize(MODELVIEW_MATRIX[1].xyz);
 	vec3 p = VERTEX, n = NORMAL;
