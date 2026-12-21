@@ -71,7 +71,8 @@ static func aabb_of(n: Node) -> AABB:
 func _shoot(job: Array) -> void:
 	_busy = true
 	var k: String = job[0] + "|" + job[1]
-	var ps := KsData.model(job[0], job[1]) if ResourceLoader.exists(KsU.mpath("res://assets/models/%s/%s.glb" % [job[0], job[1]])) else null
+	var path := KsU.mpath("res://assets/models/%s/%s.glb" % [job[0], job[1]])
+	var ps := load(path) as PackedScene if ResourceLoader.exists(path) else null   # (not KsData.model: the codex would keep every model in memory)
 	var tex: Texture2D = null
 	if ps:
 		var m := ps.instantiate() as Node3D
@@ -86,7 +87,7 @@ func _shoot(job: Array) -> void:
 		cam.look_at(c)
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
-		var img := vp.get_texture().get_image()
+		var img := await _read_back()
 		tex = ImageTexture.create_from_image(img)
 		holder.remove_child(m)
 		m.queue_free()
@@ -95,3 +96,18 @@ func _shoot(job: Array) -> void:
 		if cb.is_valid(): cb.call(tex)
 	waiting.erase(k)
 	_busy = false
+
+## The picture just drawn, without stalling the frame: get_image() makes the CPU wait for every frame the GPU still has in hand
+## (a visible hitch when a wave's cards show new foes), so the pixels come back a few frames later instead.
+func _read_back() -> Image:
+	var rd := RenderingServer.get_rendering_device()
+	var rid := RenderingServer.texture_get_rd_texture(vp.get_texture().get_rid()) if rd else RID()
+	if rid.is_valid() and rd.texture_get_format(rid).format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM:
+		var got := []
+		if rd.texture_get_data_async(rid, 0, func(d: PackedByteArray): got.append(d)) == OK:
+			for i in 30:
+				await get_tree().process_frame
+				if got.size(): break
+			if got.size() and got[0].size() == SIZE * SIZE * 4:
+				return Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, got[0])
+	return vp.get_texture().get_image()
