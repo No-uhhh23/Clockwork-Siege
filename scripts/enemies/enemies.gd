@@ -109,6 +109,7 @@ func clear() -> void:
 	for e in list:
 		e.alive = false
 	list.clear()
+	_spill_q.clear()
 	for k in _kinds:
 		var K: Dictionary = _kinds[k]
 		if K.is_empty(): continue
@@ -209,6 +210,7 @@ func spawn(id: String, path: GamePath, s: float, lane: float, opts: Dictionary =
 # ---------------------------------------------------------------------------------------------------------------- update
 func update(dt: float) -> void:
 	sim_t += dt
+	if _spill_q.size(): _spill_step()
 	for i in _used_n:
 		_cell_n[_used[i]] = 0
 	_used_n = 0
@@ -745,11 +747,21 @@ func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 			var L: Dictionary = fr.lie(e)
 			var S := Foe.new(); S.def = e.def; S.id = e.id; S.x = L.x; S.y = e.y; S.z = L.z; S.path = e.path; S.s = e.s; S.lane = e.lane
 			S.hp_mul = e.hp_mul; S.spd_mul = e.spd_mul; S.scale = e.scale
-			fr.owed += 1; fr.owed_t = 0.0
-			get_tree().create_timer(float(G[1]), false).timeout.connect(func() -> void:
-				fr.owed = maxi(0, fr.owed - 1)
-				if bt.active and str(bt.get("state")) == "wave": spill_kids(S, d))
+			_spill_q.append({"t": sim_t + float(G[1]), "S": S, "d": d}); fr.owed = _spill_q.size(); fr.owed_t = 0.0
 	Bus.emit("foeDeath", e, src)
+
+## giants lying in pieces with foes inside: they spill when the fall is done (sim time, V6.2 setTimeoutGame)
+var _spill_q: Array = []
+func _spill_step() -> void:
+	var bt := FoeMath.sys("Battle"); var fr := FoeMath.sys("Frac")
+	var i := _spill_q.size() - 1
+	while i >= 0:
+		var q: Dictionary = _spill_q[i]
+		if sim_t >= q.t:
+			_spill_q.remove_at(i)
+			if bt and bt.active and str(bt.get("state")) == "wave": spill_kids(q.S, q.d)
+		i -= 1
+	if fr: fr.owed = _spill_q.size()
 
 ## The engines packed inside one that split open (they burst out of its body: SPLIT_POP).
 func spill_kids(e: Foe, d: Dictionary) -> void:

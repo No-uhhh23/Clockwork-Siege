@@ -63,6 +63,8 @@ static func ground_y(x: float, z: float) -> float:
 static func fx(method: StringName, args: Array = []) -> void:
 	var n := node("FX")
 	if n and n.has_method(method): n.callv(method, args)
+	elif n and (n.get(method if method != &"spark" else &"spk") is FxPool):   # V6.2 FX.add.add(...), FX.spk.add(...): a pool by name
+		n.get(method if method != &"spark" else &"spk").callv("add", args)
 	elif method in [&"beam", &"bolt", &"streak"]:
 		CombatLines.add(Vector3(args[0], args[1], args[2]), Vector3(args[3], args[4], args[5]), args[7] if args.size() > 7 else [3, 2.6, 1.6], args[6] if args.size() > 6 else 0.1, 0.12 if method != &"beam" else 0.04)
 

@@ -78,6 +78,17 @@ func _init() -> void:
 		if not tok: fails += 1
 		print("%s titan %-10s +%.0f dmg in 15 s (power budget %.0f, x%.2f)" % ["ok  " if tok else "FAIL", path[2], extra, gk, extra / maxf(1, gk)])
 	B.state = st0; L.gold = 0
+	# batch 50: the .50's torn air hurts foes beside the round's line (wave), not only those it passes through
+	for k in 5: stub.spawn(Vector3(1.5 if k % 2 else -1.5, 0, 10.0 + k * 4), {}, Vector3.ZERO)
+	C.fire({"kind": "bullet", "x": 0.0, "y": 1.0, "z": 0.0, "tx": 0.0, "ty": 1.0, "tz": 60.0, "speed": 340.0, "dmg": 100.0, "pierce": 999, "range": 260.0, "manual": true,
+		"wave": {"r": 2.6, "core": 1.0, "k": 0.6, "fl": 4.5, "max": 40, "hr": 12}})
+	for i in 30: stub.step(1.0 / 60.0); C.update(1.0 / 60.0)
+	var wn := 0
+	for e in stub.list: if e.dealt > 0: wn += 1
+	var wok := wn == 5
+	if not wok: fails += 1
+	print("%s wave .50: %d of 5 foes beside the line torn" % ["ok  " if wok else "FAIL", wn])
+	C.clear(); stub.list.clear(); stub.total = 0
 	# possession: in a tower the same gun hits x1.6 harder and fires x1.3 faster
 	var t2: Tower = TW.build({"x": 0.0, "y": 0.0, "z": 0.0}, ["yagura", "tane"])
 	var before := t2.dmg_mul() * t2.rate_mul()

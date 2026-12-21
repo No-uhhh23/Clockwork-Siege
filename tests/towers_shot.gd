@@ -5,15 +5,17 @@ extends SceneTree
 
 const FORMS := [["rensha", null], ["raijin", null], ["hoo", null], ["kunikuzushi", null], ["kagami", null], ["bohiya", null]]
 ## --set=specials: the vow specials (chain reaper, black sun, hunter beams, void mirror, thunder beast) and a TITAN tower
+const DRESS := [["heisha", null], ["onmyo", null], ["tane", null], ["kaen", null], ["ozutsu", null], ["raijin", null]]
 const SPECIALS := [["kusarigama", "shinigami"], ["tokiyomi", "mannen"], ["hoo", "tensei"], ["kagami", "kokukyou"], ["raijin", "raijuu"], ["rensha", null, "titan"]]
 
 func _init() -> void:
 	var out := "shots"
-	var forms := FORMS; var name := "towers_firing.png"; var steps := 100
+	var dress := false; var forms := FORMS; var name := "towers_firing.png"; var steps := 100
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6)
 		if a == "--set=specials": forms = SPECIALS; name = "towers_specials.png"
 		if a.begins_with("--steps="): steps = int(a.substr(8))
+		if a == "--set=dress": forms = DRESS; name = "towers_dress.png"; dress = true
 	await process_frame
 	var stub: Node = load("res://tests/towers_stub_enemies.gd").new(); root.add_child(stub)
 	var C: Node = root.get_node("Combat"); var TW: Node = root.get_node("Towers"); var P: Node = root.get_node("Possess")
@@ -35,6 +37,7 @@ func _init() -> void:
 		var t: Tower = TW.build({"x": x, "y": 0.0, "z": z}, P.form_path(forms[i][0]), forms[i][1])
 		t.yaw = PI; t.update_matrices()
 		if forms[i].size() > 2: t.enh = Tower.GOD_AT; t.compute_stats(); root.get_node("Loot").gold = 1e9; TW.ascend_god(t)
+		elif dress: t.enh = 4 + i * 4; t.compute_stats(); t.build_modules()   # --dress: reinforcement dressing at +4..+24
 		for k in 6:   # a file of dummies crossing in front (toward the camera)
 			var e = stub.spawn(Vector3(x - 9 + k * 3.2, 0, z + 9 + (k % 2) * 2.5), {}, Vector3(1.6, 0, 0))
 			var n := foe_ps.instantiate() as Node3D; n.scale = Vector3.ONE * 1.6; w.add_child(n); e.node = n

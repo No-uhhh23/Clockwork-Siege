@@ -342,9 +342,9 @@ func clear() -> void:
 
 ## stepped by FX.update (V6.2 FX.update -> Frac.update)
 func update(dt: float) -> void:
-	if owed > 0:
+	if owed > 0:   # (Enemies keeps the count in sim time; this only makes sure a wave is never held up for good)
 		owed_t += dt
-		if owed_t > 6.0: owed = 0   # (never hold a wave up for good)
+		if owed_t > 6.0: owed = 0
 	if not on: return
 	now += dt
 	_jobs()

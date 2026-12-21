@@ -86,6 +86,16 @@ var kbx := 0.0
 var kbz := 0.0
 var kills := 0
 var _xp_frac := 0.0
+var order = null            # V6.2 order {x, z, kind: move/home/fetch/tower, target, player}: where he runs when not driven
+var chase := false          # running for a far tower the player picked: the view follows him
+var castle_from = null      # batch 42: the side he went into the castle from (pop_out puts him back there)
+var carry = null            # village walk: the keys held across a change of view keep him walking the same way
+var it_castle := false      # interact_target found the castle wall nearer than any tower (F: in, R: the keep)
+var cap_in := false         # inside the wall through a breach (batch 53)
+var _inside := false
+## V6.2 Captain.g: his model root (Keep hides him by it)
+var g: Node3D:
+	get: return rig.g if rig else null
 var wind_step := false      # boots maxed (Armory windStep)
 var magnet_r := 5.0         # loot pickup reach (Loot reads it)
 var look_from_gear := true  # batch 16: his look is his armour's (gear_look); the captain test scene turns it off
@@ -172,6 +182,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mdx += e.relative.x
 		_mdy += e.relative.y
+	_village_key(e)
 
 # ================================================================= neighbours (shared contracts, with safe fallbacks)
 ## a test ground can stand its own stubs in for neighbours: Captain.overrides = { Enemies = stub, Towers = stub, World = stub, ... }
@@ -537,10 +548,13 @@ func respawn() -> void:
 func take_control(cam: Camera3D = null) -> void:
 	if not alive(): return
 	if mode == "tower": leave_tower(true); return
+	if not ctl and _inside_wall() and _battle_on() and (mode == "idle" or mode == "move") and pop_out(): return   # batch 42: out beside the wall
 	var K := _n("Cam")
 	camera = cam if cam else (camera if camera else (K.camera if K and K.camera else get_viewport().get_camera_3d()))
 	if K and "mode" in K: K.mode = "external"   # the captain drives the view (V6.2 Cam.mode = 'external')
-	ctl = true
+	ctl = true; chase = false; order = null
+	if mode == "move": mode = "idle"
+	mvx = 0.0; mvz = 0.0
 	cam_yaw = yaw; cam_pitch = -0.25; _eye_ok = false
 	if player_input: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Bus.emit("captainControl", true)
@@ -579,6 +593,13 @@ func _read_input() -> void:
 	inp.look = Vector2(_mdx, _mdy)
 	_mdx = 0.0; _mdy = 0.0
 
+## Q in the village (map view, no tower selected): out over the wall (V6.2 popOut, else leapOut)
+func _village_key(ev_: InputEvent) -> void:
+	if not player_input or ctl or not (ev_ is InputEventKey) or not ev_.pressed or ev_.echo or ev_.physical_keycode != KEY_Q: return
+	var H := _n("Hud")
+	if H and H.get("sel") is Object and H.get("sel").get("form") != null: return   # a selected tower: Game's Q possesses it
+	if in_village() and (pop_out() or leap_out()): get_viewport().set_input_as_handled()
+
 ## a test or bot drives him: press(name) for one frame, or set inp fields directly
 func press(name: String) -> void: inp[name] = true
 func _clear_hits() -> void:
@@ -614,6 +635,10 @@ func step(dt: float, real_dt: float) -> void:
 		if ctl: update_camera(real_dt)
 		_clear_hits()
 		return
+	if mode == "keep":   # manning the keep's weapon (Keep drives the view; he waits hidden)
+		_clear_hits()
+		return
+	if not ctl and not village_walk(dt): update_ai(real_dt, dt)
 	hp = minf(hp_max, hp + (hp_max * 0.01 if sim_t - last_hurt_t > 4.0 else 0.0) * dt)
 	dash_cd -= dt
 	if stomp_cd > 0.0: stomp_cd -= dt
@@ -630,7 +655,7 @@ func step(dt: float, real_dt: float) -> void:
 	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t)
-	if ctl: update_camera(real_dt)
+	if ctl or chase: update_camera(real_dt)
 	_clear_hits()
 
 func update_control(real_dt: float, dt: float) -> void:
@@ -732,6 +757,8 @@ func update_control(real_dt: float, dt: float) -> void:
 			if a_ == "hammer": art.start_charge()
 			else: art.start_whirl()
 	# R: throw (no aiming: each throwable picks its own foes)
+	if inp.get("throw_hit", false) and pilot == null and not air and interact_target() == null and it_castle and _castle_ok("keep_ready"):
+		leap_castle(null, true); inp.throw_hit = false   # batch 24: R at the castle wall: straight into the keep's weapon
 	if inp.get("throw_hit", false):
 		if pilot != null and pa.on(): pa.special()   # R with a ranged automaton: its weapon's special
 		elif pilot != null:   # R while piloting: the Iron Stomp, a leaping ground-pound (cooldown)
@@ -743,6 +770,7 @@ func update_control(real_dt: float, dt: float) -> void:
 	if inp.interact_hit:
 		var t = interact_target()
 		if t != null: start_leap(t, true)
+		elif it_castle: (leap_castle(null, false) if not air else false)   # batch 7/48b: over the wall into the courtyard
 		elif not (_n("Game") and _n("Game").foot_interact()): Bus.emit("sfx", "deny", {})
 
 func interact_target():
@@ -760,6 +788,15 @@ func interact_target():
 		if facing < 0.5 and d > 7.5: continue
 		var s := d - facing * 3.0 - (facing * 20.0 if d > 7.5 else 0.0)
 		if s < bs: bs = s; best = t
+	# the castle is entered like a tower: walk up to the wall and press F (R: the keep's weapon)
+	it_castle = false
+	var Ca := _n("Castle")
+	if cmd == null and Ca and _battle_on():
+		var r := Vector2(x, z).length()
+		var wr0: float = Ca.wall_r()
+		if r < wr0 + 3.6:
+			var s2 := (r - wr0) - (-x * fx - z * fz) / maxf(r, 1.0) * 3.0 - 1.0
+			if s2 < bs: it_castle = true; return null
 	return best
 
 # ================================================================= the sword
@@ -1210,7 +1247,11 @@ func update_leap(real_dt: float, dt: float) -> void:
 	y = lerpf(L.ay, L.by, k) + sin(L.k * PI) * L.h
 	P.copy_from(CapMoves.CP.axLeap if rig.weaponL else CapMoves.CP.leap)
 	rig.apply(P, Vector3(x, y, z), yaw, sin(L.k * PI) * -0.5)
-	if L.k >= 1.0: enter_tower(L.t, L.player)
+	if L.k >= 1.0:
+		rig.g.rotation.x = 0.0
+		if L.get("castle", false): land_castle(L)
+		elif L.get("out", false): land_out(L)
+		else: enter_tower(L.t, L.player)
 
 func enter_tower(t, player := false) -> void:
 	mode = "tower"; in_tower = t; leap = {}
@@ -1221,6 +1262,293 @@ func enter_tower(t, player := false) -> void:
 	if player and Pz and Pz.has_method("enter") and t is Object:   # (the test ground's stand-in towers are plain dictionaries)
 		Pz.enter(t, { preserveView = true })
 	Bus.emit("captainTower", t)
+
+## the castle wall is solid on foot (F at the wall to go in). Batch 53: a breach (Walls: a segment holed) is a way in on foot;
+## inside, the courtyard is his (the keep stays solid) and the wall is solid from inside too except at a breach; with no breach
+## left he can step out anywhere (he is never shut in).
+func _wall_solid() -> void:
+	cap_in = false
+	var Ca := _n("Castle")
+	var B := _n("Battle")
+	if Ca == null or B == null or not B.get("active") or not ctl or (cmd != null and pilot == null): _inside = false; return
+	var rr := Vector2(x, z).length()
+	var wr: float = float(Ca.wall_r()) + (1.4 if pilot != null else 0.7)
+	if rr < wr:
+		var Wl := _n("Walls")
+		var foot: bool = pilot == null and Wl != null and Wl.get("segs") != null and not Wl.segs.is_empty()
+		var holes: Array = Wl.holes() if foot else []
+		var ang := atan2(z, x)
+		var gap := false
+		for sg in holes:
+			if absf(angle_difference(ang, float(sg.a))) < 0.27: gap = true
+		var Ri: float = float(Wl.wall_r()) - 0.9 if foot else 0.0
+		if foot and (gap or _inside):
+			cap_in = true
+			if not gap and rr > Ri and holes.size():
+				var k := Ri / maxf(rr, 0.01); x *= k; z *= k; mvx *= 0.3; mvz *= 0.3
+			var kr: float = float(Wl.keep_r()) + 0.8
+			var r2 := Vector2(x, z).length()
+			if r2 < kr:
+				var k2 := kr / maxf(r2, 0.01)
+				x = (x if r2 > 0.0 else 0.01) * k2; z *= k2
+			if not _inside and gap: Bus.emit("note", "[b]Through the breach[/b] · drive them out of the castle")
+		else:
+			var k3 := wr / maxf(rr, 0.01)
+			x = (x if rr > 0.0 else 0.01) * k3; z *= k3; mvx *= 0.3; mvz *= 0.3
+	var Wl2 := _n("Walls")
+	_inside = cap_in and Vector2(x, z).length() < (float(Wl2.wall_r()) - 0.5 if Wl2 else 0.0)
+
+# ================================================================= orders (strategic right-click, hotkeys) and his own wits (V6.2 updateAI)
+func move_to(px: float, pz: float, kind := "move", target = null) -> bool:
+	if not alive(): return false
+	if mode == "tower": leave_tower(false)
+	if mode == "leap": return false
+	order = { x = px, z = pz, kind = kind, target = target, player = false }
+	mode = "move"
+	return true
+func go_home() -> bool: return move_to(0.0, 5.2, "home")
+func fetch(item) -> bool: return move_to(float(ev(item, "x")), float(ev(item, "z")), "fetch", item)
+
+## the heart of hopping: close towers by a quick leap, far ones by running (the view follows when the player asked)
+func request_tower(t, opts := {}) -> bool:
+	if t == null or not ev(t, "form", true) or rig == null: return false
+	if mode == "down": Bus.emit("sfx", "deny", {}); return false
+	var Pz := _n("Possess")
+	if in_tower == t and mode == "tower":
+		if opts.get("player", false) and Pz and t is Object: Pz.enter(t, { preserveView = true })
+		return true
+	if cmd == t: return true
+	var fx_: float = float(ev(in_tower, "x")) if mode == "tower" and in_tower != null else x
+	var fz_: float = float(ev(in_tower, "z")) if mode == "tower" and in_tower != null else z
+	if Vector2(float(ev(t, "x")) - fx_, float(ev(t, "z")) - fz_).length() <= hop_range:
+		start_leap(t, opts.get("player", false)); return true
+	if Pz and Pz.get("active") and not Pz.get("remote"): Pz.exit(true, true)
+	if mode == "tower": leave_tower(false)
+	order = { x = float(ev(t, "x")), z = float(ev(t, "z")), kind = "tower", target = t, player = opts.get("player", false) }
+	mode = "move"
+	if opts.get("player", false):
+		if ctl: release_control(false)
+		set_chase(true)
+	return true
+func set_chase(on: bool) -> void:
+	chase = on
+	if on:
+		cam_yaw = atan2(order.x - x, order.z - z) if order != null else 0.0
+		cam_pitch = -0.3
+		var K := _n("Cam")
+		if K and "mode" in K: K.mode = "external"
+		var H := _n("Hud")
+		if H and H.has_method("select"): H.select(null)
+
+## not driven: run his order (leap for the tower once near), else self-defence only out on the field
+func update_ai(_real_dt: float, dt: float) -> void:
+	if dt <= 0.0 or (mode != "idle" and mode != "move"): return
+	var o = order
+	var busy: bool = act != null and act.kind != "pose"
+	var mx := 0.0; var mz := 0.0; var run := false
+	if o != null:
+		if o.kind == "tower" and (o.target == null or not ev(o.target, "form", true)):
+			order = null; mode = "idle"
+			if chase: chase = false; release_control(true)
+			return
+		var Lt := _n("Loot")
+		if o.kind == "fetch" and Lt and not (o.target in Lt.relics or o.target in Lt.gears): order = null; mode = "idle"; return
+		var tx: float = float(ev(o.target, "x")) if o.kind == "tower" else o.x
+		var tz: float = float(ev(o.target, "z")) if o.kind == "tower" else o.z
+		var dv := Vector2(tx - x, tz - z)
+		var d := dv.length()
+		if o.kind == "tower" and d < 7.0 and not busy:
+			var pl: bool = o.player or chase
+			chase = false; order = null
+			start_leap(o.target, pl); return
+		if d < 0.8: order = null; mode = "idle"
+		else: mx = dv.x / d; mz = dv.y / d; run = true
+	elif Vector2(x, z).length() > 8.6:
+		var e = nearest_foe(cut_reach() + 0.8)   # self-defence: turn and cut at a ram already on him
+		if e != null:
+			combat_t = sim_t
+			if not busy: yaw = ang_approach(yaw, atan2(e.x - x, e.z - z), dt * 10.0)
+			var A = act
+			if A == null or A.kind == "pose": start_cut(false)
+			elif A.kind == "cut" and A.t > A.M.a: buf = true
+	if (mx != 0.0 or mz != 0.0) and not busy:
+		var sp := speed * (1.15 if run else 0.7)
+		x += mx * sp * dt; z += mz * sp * dt
+		yaw = ang_approach(yaw, atan2(mx, mz), dt * 12.0)
+		step_t += dt * (11.0 if run else 8.0)
+		move_k = 1.0 if run else 0.7
+		if chase: cam_yaw = ang_approach(cam_yaw, yaw, dt * 3.0)
+	else:
+		move_k = 0.0
+		step_t = damp(step_t, roundf(step_t / PI) * PI, 10, dt)
+
+# ================================================================= the castle and the village (V6.2 batch 7/9/37/42/53)
+func _battle_on() -> bool:
+	var B := _n("Battle")
+	return B != null and bool(B.get("active")) and not bool(B.get("attract"))
+func _castle_ok(m: String) -> bool:
+	var Ca := _n("Castle")
+	return Ca != null and Ca.has_method(m) and bool(Ca.call(m))
+func in_village() -> bool:
+	var Ca := _n("Castle")
+	return Ca != null and mode != "keep" and Vector2(x, z).length() < float(Ca.village_out())
+func _inside_wall() -> bool:
+	var Ca := _n("Castle")
+	return Ca != null and mode != "keep" and Vector2(x, z).length() < float(Ca.wall_r())
+func _out_r() -> float:
+	var Ca := _n("Castle")
+	if Ca == null: return 12.0
+	return (float(Ca.outer_r()) + 2.4) if int(Ca.work("walls")) > 0 else float(Ca.wall_r()) + 2.6
+
+## F at the wall: over it into the courtyard (the castle panel opens); R (want_keep): straight into the keep's weapon.
+## Works on foot or from a tower in leap range. Seamless (batch 37): he is over at once, a streak of light marks the leap.
+func leap_castle(from_t = null, want_keep := false) -> bool:
+	var B := _n("Battle")
+	var Ca := _n("Castle")
+	if B == null or not B.get("active") or rig == null or mode == "leap" or mode == "down" or cmd != null or Ca == null: return false
+	if B.get("state") in ["victory", "defeat"]: return false
+	if want_keep and not Ca.keep_ready():
+		Bus.emit("sfx", "deny", {})
+		Bus.emit("toast", "Choose the keep’s weapon first (F, then the castle panel)" if Ca.keep_tier() >= 1 else "The keep has no weapon yet")
+		return false
+	var K := _n("Keep")
+	if want_keep and K and K.pending().size() and not Ca.bot():
+		K.offer_picks(); return false
+	var keep := want_keep
+	var ax := x; var ay := y; var az := z
+	var t = from_t if from_t != null else (in_tower if mode == "tower" else null)
+	if t != null:
+		ax = float(ev(t, "x")); az = float(ev(t, "z")); ay = float(ev(t, "y", 0.0)) + minf(9.0, tower_top(t) * 0.6)
+		if in_tower == t: leave_tower(false, true)
+	if Vector2(ax, az).length() > 1.0: castle_from = atan2(ax, az)
+	var S: float = float(Ca._S)
+	var bx := 0.0 if keep else 0.0
+	var bz := 0.0 if keep else 5.2 * S
+	var by: float = (float(Ca.y) + float(Ca.top) * 0.7) if keep else ground_y(0.0, 5.2 * S)
+	KsU.call_sys("FX", &"streak", [ax, ay + 1.2, az, bx, by + 1.2, bz, [3, 2.4, 1.2]])   # V6.2 capStreak
+	Bus.emit("sfx", "leap", { x = ax, z = az })
+	if ctl: release_control(false)
+	act = null; x = bx; y = by; z = bz
+	land_castle({ castle = true, keep = keep, bx = bx, by = by, bz = bz, seamless = true })
+	Bus.emit("castleLeap", keep)
+	return true
+
+func land_castle(L: Dictionary) -> void:
+	leap = {}; mode = "idle"; vy = 0.0; air = false; in_tower = null
+	Bus.emit("fx", "ring", { x = L.bx, y = L.by + 0.2, z = L.bz, r = 3.4, col = [3, 2.4, 1.2] })
+	KsU.shake(0.12 if L.get("seamless", false) else 0.25)
+	var K := _n("Keep")
+	if L.get("keep", false) and K and K.enter(): return
+	# the courtyard: the village view, with an obvious way back out (Q, or Tab / C)
+	var Ca := _n("Castle")
+	x = 0.0; z = 5.2 * (float(Ca._S) if Ca else 1.0); y = ground_y(x, z)
+	rig.g.visible = true
+	if ctl: release_control(true)
+	var Cm := _n("Cam")
+	if Cm and Cm.has_method("focus"): Cm.focus(x, z)
+	Bus.emit("sfx", "select", {})
+	var H := _n("Hud")
+	if H and H.has_method("select") and Ca: H.select(Ca)
+	Bus.emit("villageIn")
+
+## batch 42 (Noah #13): out of the castle at once, just outside the wall on the side he came in from, facing out, in control
+func pop_out() -> bool:
+	var Pz := _n("Possess"); var K := _n("Keep")
+	if not _battle_on() or not alive() or ctl or (Pz and Pz.get("active")) or (K and K.get("active")) or cmd != null: return false
+	if mode == "leap" or mode == "down" or mode == "tower": return false
+	if _n("Battle").get("state") in ["victory", "defeat"]: return false
+	var a = castle_from
+	if a == null: a = cam_yaw
+	var r := _out_r()
+	var bx := sin(a) * r; var bz := cos(a) * r
+	var W := _n("World")
+	for i in 9:   # clear ground near that side (a tower may stand right there)
+		var aa: float = a + (0.0 if i == 0 else (1.0 if i % 2 else -1.0) * ceili(i / 2.0) * 0.12)
+		var px := sin(aa) * r; var pz := cos(aa) * r
+		var ok := true
+		for t in towers():
+			if Vector2(float(ev(t, "x")) - px, float(ev(t, "z")) - pz).length() < 3.2: ok = false; break
+		if ok: bx = px; bz = pz; break
+	x = bx; z = bz; y = ground_y(bx, bz); vy = 0.0; air = false
+	mode = "idle"; leap = {}; in_tower = null; act = null
+	yaw = a; vyaw = a
+	rig.g.visible = true
+	var H := _n("Hud")
+	if H and H.has_method("select"): H.select(null)
+	ctl = false
+	_take(); cam_yaw = a
+	Bus.emit("villageOut")
+	return true
+func _take() -> void:   # take_control without the village pop-out
+	var K := _n("Cam")
+	camera = camera if camera else (K.camera if K and K.get("camera") else get_viewport().get_camera_3d())
+	if K and "mode" in K: K.mode = "external"
+	ctl = true; cam_yaw = yaw; cam_pitch = -0.25; _eye_ok = false
+	if player_input: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Bus.emit("captainControl", true)
+
+## out of the courtyard over the wall toward the fight (the ram nearest the castle), else the way the view faces
+func leap_out() -> bool:
+	var Pz := _n("Possess"); var K := _n("Keep")
+	if not _battle_on() or not alive() or (mode != "idle" and mode != "move") or ctl or (Pz and Pz.get("active")) or (K and K.get("active")): return false
+	var a = null
+	var bd := 1e9
+	var E := _n("Enemies")
+	for e in (E.list if E and E.get("list") != null else []):
+		if not ev(e, "alive", true): continue
+		var d := Vector2(e.x, e.z).length()
+		if d < bd: bd = d; a = atan2(e.x, e.z)
+	if a == null: a = cam_yaw
+	var r := _out_r()
+	var bx := sin(a) * r; var bz := cos(a) * r; var by := ground_y(bx, bz)
+	var Ca := _n("Castle")
+	var wall_top: float = (float(Ca.y) + float(Ca.wall_h) * float(Ca._k) + 2.5) if Ca else 4.0
+	leap = { out = true, t = null, player = true, ax = x, ay = y, az = z, bx = bx, by = by, bz = bz, k = 0.0, dur = 0.75, h = maxf(4.0, wall_top - by + 2.0) }
+	mode = "leap"; act = null; yaw = atan2(bx - x, bz - z)
+	rig.g.visible = true
+	Bus.emit("sfx", "leap", { x = x, z = z })
+	var H := _n("Hud")
+	if H and H.has_method("select"): H.select(null)
+	return true
+func land_out(L: Dictionary) -> void:
+	leap = {}; mode = "idle"; y = L.by; vy = 0.0; air = false
+	Bus.emit("fx", "ring", { x = x, y = y + 0.2, z = z, r = 3.0, col = [3, 2.4, 1.2] })
+	_take()
+	Bus.emit("villageOut")
+
+## the village: WASD walks him about the castle in the map view; past the wall the view follows him out
+func village_walk(dt: float) -> bool:
+	if dt <= 0.0 or not _battle_on() or (mode != "idle" and mode != "move"): return false
+	var Pz := _n("Possess"); var K := _n("Keep")
+	if (Pz and Pz.get("active")) or (K and K.get("active")): return false
+	var Cm := _n("Cam")
+	if Cm and Cm.get("mode") != null and Cm.mode != "strategic": return false
+	var mv: Vector2 = inp.move
+	var mask := (1 if mv.y > 0 else 0) | (2 if mv.y < 0 else 0) | (4 if mv.x > 0 else 0) | (8 if mv.x < 0 else 0)
+	if carry != null and carry.mask != mask: carry = null
+	if mask == 0: return false
+	if not in_village(): take_control(); return true   # out on the field: the keys hand him straight back
+	var vx: float; var vz: float
+	if carry != null: vx = carry.x; vz = carry.z
+	else:
+		var cy: float = Cm.get("yaw") if Cm and Cm.get("yaw") != null else cam_yaw
+		var f := Vector2(sin(cy), cos(cy)); var rt := Vector2(-cos(cy), sin(cy))
+		var d := (f * mv.y + rt * mv.x).normalized()
+		vx = d.x; vz = d.y
+	x += vx * speed * dt; z += vz * speed * dt
+	y = ground_y(x, z)
+	yaw = ang_approach(yaw, atan2(vx, vz), dt * 14.0)
+	step_t += dt * 10.5; move_k = 1.0
+	var Ca := _n("Castle")
+	if Vector2(x, z).length() > float(Ca.village_out()):
+		var k0: float = (float(Ca.wall_r()) + 0.8) / Vector2(x, z).length()
+		x *= k0; z *= k0; y = ground_y(x, z)
+		carry = { mask = mask, x = vx, z = vz }
+		yaw = atan2(vx, vz); vyaw = yaw
+		_take()
+		Bus.emit("villageOut")
+	pose(dt, dt)
+	return true
 
 ## hop down beside the tower (toward the castle), straight into running when control is true
 func leave_tower(control: bool, quiet := false) -> void:
@@ -1256,6 +1584,7 @@ func physics(real_dt: float, dt: float) -> void:
 		var d := dv.length()
 		if d < 3.0 and d > 0.01:
 			x = float(ev(t, "x")) + dv.x / d * 3.0; z = float(ev(t, "z")) + dv.y / d * 3.0
+	_wall_solid()
 	if kbx != 0.0 or kbz != 0.0:
 		var k := exp(-9.0 * dt)
 		x += kbx * dt; z += kbz * dt; kbx *= k; kbz *= k

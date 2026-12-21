@@ -19,7 +19,7 @@ func _init() -> void:
 	var plots: Array = B.map.plots
 	var T: Dictionary = D.table("towers")
 	var dt := 1.0 / 30.0; var t_sim := 0.0; var built := 0; var evolved := 0; var tk := {"n": 0}
-	var step_us := 0.0; var steps := 0
+	var step_us := 0.0; var steps := 0; var od := {"ph": 0, "k": "", "d0": 0.0, "parade": -1.0, "charge": -1.0}
 	var WP: Variant = root.get_node("World").get("plots")
 	if WP is Array and WP.size(): plots = WP
 	for p in plots:   # a tower on every plot from the start (like battle_test's stand-in turrets)
@@ -40,6 +40,17 @@ func _init() -> void:
 				var opts: Array = t.options().filter(func(id): return T.has(id) and T[id].st.kind != "units")
 				if opts.size(): t.choose(opts[0]); evolved += 1
 			elif t.level == 3 and t.kp >= 145 and t.options().size(): t.choose(t.options()[0]); evolved += 1
+		if not OS.has_environment("NO_OD") and B.wave >= 3 and B.state == "wave" and (od.ph == 1 or od.ph == 2 or (od.ph == 0 and E.count > 30)):
+			# overdrives that run along the foes' routes (V6.2 spiritCharge / Night Parade): count the foes they reach
+			var P: Node = root.get_node("Possess"); var ot: Tower = TW.list[0]
+			if od.ph == 0 or P.od_t <= 0:
+				od.k = ["charge", "parade"][od.ph]; P.active = ot; P.od_kind = od.k; P.od_t = 6.0; P.od_data = {"t": 0.0, "n": 0, "s": 0.0}
+				if od.k == "charge": P.spirit_charge(ot)
+				od.d0 = ot.dmg_total; od.ph += 1; print("od %s at t=%.0f foes=%d charge=%d" % [od.k, t_sim, E.count, P.od_data.get("charge", []).size()])
+			P.update_overdrive(dt); P.od_t -= dt
+			if P.od_t <= 0:
+				od[od.k] = ot.dmg_total - od.d0; P.active = null
+				if od.ph == 2: od.ph = 3
 		var t0 := Time.get_ticks_usec()
 		B.step(dt); C.update(dt); TW.update(dt)
 		step_us += Time.get_ticks_usec() - t0; steps += 1
@@ -58,6 +69,7 @@ func _init() -> void:
 	var rt := back.size() == recs.size() and back.size() > 0
 	for i in mini(back.size(), recs.size()): rt = rt and back[i].path == recs[i].path and back[i].enh == recs[i].enh and back[i].plot == recs[i].plot
 	print("save round trip %d towers %s" % [back.size(), "ok" if rt else "FAIL"])
-	var ok: bool = tk.n > 0 and B.stats.kills > 0 and rt
+	print("overdrives: parade dealt %.0f, charge dealt %.0f" % [od.parade, od.charge])
+	var ok: bool = tk.n > 0 and B.stats.kills > 0 and rt and od.parade > 0 and od.charge > 0
 	print("TOWERS BATTLE ", "PASS" if ok else "FAIL")
 	quit(0 if ok else 1)

@@ -390,10 +390,26 @@ func overdrive() -> void:
 	Bus.emit("overdrive", t, od_kind)
 
 func spirit_charge(t: Tower) -> void:
-	# phantom soldiers rush out from the squad's ground toward the foes' camps (V6.2 runs them back along the routes)
+	# phantom soldiers rush out from the squad's ground, back along the rams' routes toward their camps
+	var c: Variant = KsU.call_sys("Units", &"area_center", [t])
+	var cx: float = KsU.f(c, &"x", t.x) if c != null else t.x; var cz: float = KsU.f(c, &"z", t.z) if c != null else t.z
+	var cand: Array = []
+	for p in _paths():
+		var nr: Dictionary = p.nearest(cx, cz)
+		if nr.d < t.range_(): cand.append({"p": p, "s": float(nr.s), "d": float(nr.d)})
+	cand.sort_custom(func(a, b): return a.d < b.d); cand = cand.slice(0, 4)
+	if cand.is_empty():
+		var pp: Variant = t.nearest_path_point()
+		if pp != null: cand.append({"p": pp.path, "s": pp.s})
 	var ch: Array = []
-	for i in 14: ch.append({"a": t.face_yaw + (i % 5 - 2) * 0.18, "d": 2.0 + (i % 4), "hit": {}, "delay": floorf(i / 4.0) * 0.25})
+	if cand.size(): for i in 14:
+		var q: Dictionary = cand[i % cand.size()]
+		ch.append({"path": q.p, "s": q.s + 2 + (i % 4), "lat": ((i % 5) - 2) * 0.9, "hit": {}, "delay": floorf(i / 4.0) * 0.25})
 	od_data.charge = ch
+
+func _paths() -> Array:
+	var W := KsU.node("World")
+	return W.paths if W and W.get("paths") is Array else []
 
 func update_overdrive(dt: float) -> void:
 	var t := active; var d := od_data; var kind := od_kind
@@ -402,14 +418,17 @@ func update_overdrive(dt: float) -> void:
 	var dm: float = float(t.st.dmg) * t.dmg_mul() if t.st.get("dmg") else (float(t.st.units.dmg) * t.dmg_mul() if t.st.get("units") is Dictionary else 30.0)
 	match kind:
 		"charge":
+			var o: Variant = Combat._path_out()
 			for s in d.get("charge", []):
 				if s.delay > 0: s.delay -= dt; continue
-				s.d += 14 * dt
-				if s.d > t.range_() * 2: continue
-				var ox: float = t.x + sin(s.a) * s.d; var oz: float = t.z + cos(s.a) * s.d
-				for e in Combat.near(ox, oz, 1.6):
+				s.s -= 14 * dt
+				if s.s < 0: continue
+				s.path.at(s.s, s.lat, o)
+				KsU.fx(&"glow", [o.x, o.y + 1.2, o.z, 2.2, [0.8, 1.8, 3.2], 0.05])
+				for e in Combat.near(o.x, o.z, 1.6):
 					if s.hit.has(e): continue
 					s.hit[e] = true; Combat.damage(e, dm * 3, "melee", t); Combat.knock(e, 3)
+					KsU.fx(&"hit_spark", [e.x, e.y + 1, e.z, [1.5, 2.5, 4], 6])
 		"meteor":
 			d.s -= dt
 			if d.s <= 0 and d.n < 26:
@@ -427,13 +446,16 @@ func update_overdrive(dt: float) -> void:
 					Combat.damage(e, dm * 2.2, "magic", t); Combat.stun(e, 0.3)
 					if randf() < 0.3: KsU.sfx("thunder", {"x": e.x, "z": e.z, "r": 1})
 		"parade":
-			# batch 10: a night parade of dark spirits sweeps out over the field, rotting what it passes
-			var R := t.range_() * 2.2 * minf(1, d.t / 6)
-			for e in Combat.near(t.x, t.z, R):
-				if KsU.g(e, &"parade_t") == d: continue
-				KsU.s(e, &"parade_t", d); Combat.mark(e, 0.5, 8)
-				for k in 3: Combat.afflict(e, "rot", [10, 5, 8], t)
-				Combat.damage(e, dm * 2.2, "magic", t)
+			# batch 10: a night parade of dark spirits sweeps back along every route, rotting what it passes
+			var prog: float = d.t / 6.0; var o: Variant = Combat._path_out()
+			for p in _paths():
+				p.at(maxf(0, p.L * (1 - prog)), 0, o)
+				KsU.fx(&"glow", [o.x, o.y + 1.5, o.z, 6, [1.4, 0.3, 2.8], 0.05])
+				for e in Combat.near(o.x, o.z, 4.5):
+					if is_same(KsU.g(e, &"parade_t"), d): continue
+					KsU.s(e, &"parade_t", d); Combat.mark(e, 0.5, 8)
+					for k in 3: Combat.afflict(e, "rot", [10, 5, 8], t)
+					Combat.damage(e, dm * 2.2, "magic", t)
 		"barrage":
 			d.s -= dt
 			if d.s <= 0 and d.n < 16:
