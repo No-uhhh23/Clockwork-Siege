@@ -25,7 +25,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-11 DONE (Dec 20)**, see "Captain + Arms" below. Next: pilot specials (R stomp, hold whirl, pilotSpecial) and the ranged automata (V6.2 PA), castle racks for the pouch.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-12 DONE (Dec 21)**, see "Captain + Arms" below. Next: PA reload choreography + props (PX: arrow, pot...), PA zoom, castle racks for the pouch.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-6 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O),
    see "UI, HUD, Meta, Save". Still open: the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
@@ -403,6 +403,11 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (Units.command / end_command) calls _pilot_for(t) -> set_pilot(arms, auto_grade(t)), which swaps rig for a CapRig of the automaton
   (the captain's rig is kept hidden). Its own HP (AUTO_HP x, kept on t.autoHp), wreck_auto, the ram dash, MOVES.pilot<Set>, S() from
   meta.S, CMD_DMG / CMD_ARMOR (armor_mul, dmg_mul), strike_src (the barracks while leading), guard off while leading, Arms is melee.
+- Chunk 12: pilot specials (R = Iron Stomp, 6 s cooldown; hold = Steam Whirl; MOVES.pilotSpecial via start_pilot_move) and the
+  ranged automata (`cap_pa.gd` CapPA = Captain.pa, V6.2 PA: data/auto_arms.json + data/pa_pose.json; fire at the barracks' rate_mul,
+  aimK, spin, every special: Volley, sniper stun, rail beam via Combat.ray, minigun storm, rocket Salvo, arrow rain, giant star,
+  spirit burst, meteor, storm bolts, void). Pose = pa_pose + view pitch + kick; the reload choreography and PX props are not ported.
+  Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,

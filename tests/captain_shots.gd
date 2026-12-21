@@ -139,7 +139,7 @@ func _init() -> void:
 	C.set_pilot("odachi", 3); C.yaw = 0; C.cam_yaw = 0; _run(30)
 	C.inp.atk_down = true; C.inp.atk = true; _run(1); C.inp.atk = false; _run(10)
 	await _shot(side, "36_pilot_odachi", true, 0.9)
-	C.set_pilot("musket", 1); _run(30)
+	C.set_pilot("musket", 1); C.inp.atk = true; _run(30); C.inp.atk = false; _run(5)
 	await _shot(side, "37_pilot_musket", true, 0.9)
 	C.set_pilot(""); _run(10)
 	C.arms.set_main(C, "blade", 0)
