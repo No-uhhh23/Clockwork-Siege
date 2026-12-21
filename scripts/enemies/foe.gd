@@ -210,6 +210,7 @@ var _hbig := false
 var _cdef: Variant = null
 var _tr: Dictionary = {}
 var _rad := 1.0
+var _siege := false   # attacks towers / the captain in pass 3 (Enemies._cache_def)
 var _center := 0.6
 var _crad := 0.8
 var _len := 2.0             # Enemies.render: size_len(size), cached while size is _len_sz

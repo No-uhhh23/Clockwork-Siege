@@ -219,6 +219,34 @@ func _init() -> void:
 	E.quiet = false; root.get_node("Sfx").quiet = false
 	KsU.spread = true
 	print("NATIVE foe pass 1: GDScript %.2f ms, C++ %.2f ms a step" % [t1g / 1000.0 / steps, t1c / 1000.0 / steps])
+	# the grid + queries: GDScript grid from a real step, the C++ grid built from the same foes; many random queries compared
+	E.native_grid = false
+	var nq := 0; var bad := 0; var tqg := 0; var tqc := 0
+	var modes := ["first", "last", "strong", "close"]
+	for st in 40:
+		horde(n)
+		E.update(dt)
+		E._native().grid_build(E._mv)
+		for q in 60:
+			var x := randf_range(-60, 60); var z := randf_range(-60, 60); var r := randf_range(2, 30)
+			var t0 := Time.get_ticks_usec(); var a: Array = E.in_radius(x, z, r); tqg += Time.get_ticks_usec() - t0
+			t0 = Time.get_ticks_usec(); var b: Array = E._native().in_radius(x, z, r); tqc += Time.get_ticks_usec() - t0
+			nq += 1
+			if a.size() != b.size(): bad += 1
+			else:
+				for i in a.size(): if not is_same(a[i], b[i]): bad += 1; break
+			var ex: Array = a.slice(0, 3) if q % 3 == 0 else []
+			var o := {"detect": q % 2 == 0, "exclude": ex, "inner": q % 7 == 0, "min_r": 3.0 if q % 5 == 0 else 0.0, "ground": q % 4 == 0}
+			var m: String = modes[q % 4]
+			t0 = Time.get_ticks_usec(); var fa: Variant = E.find(x, z, r, m, o); tqg += Time.get_ticks_usec() - t0
+			t0 = Time.get_ticks_usec(); var fb: Variant = E._native().find(x, z, r, m, o); tqc += Time.get_ticks_usec() - t0
+			nq += 1
+			if not is_same(fa, fb): bad += 1
+		root.get_node("Units").update(dt)
+		await process_frame
+	E.native_grid = true
+	worst["queries"] = float(bad)
+	print("NATIVE queries: %d compared, %d differ; GDScript %.1f us, C++ %.1f us a query" % [nq, bad, tqg / float(nq), tqc / float(nq)])
 	# Enemies.render: the per-foe loop both ways from the same foes; every slot's rows compared
 	var trg := 0; var trc := 0
 	for st in 60:

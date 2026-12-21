@@ -5,7 +5,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
-**Now (Dec 21): HD mob models.** Every foe is smoothed, 3 of 50 are redesigned by hand; the rest, the bosses and the giants are open. See "HD mob models".
+**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. Open: troops. See "HD mob models".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
@@ -1001,6 +1001,15 @@ mark / death when it is born and nothing per frame (Chromebook first).
   kept down to 20 fps, below that the battle slows for a moment instead of a hitch feeding the next. `tests/surge_frames.gd`
   measures real-loop frames (CPU per frame, frames over 16.7 ms) with `--split=0/1`.
 - Combat.step: the big-foe loop rejects bigs farther than reach + `big_r` before hull() (1,569 hull calls a frame): 4.4 -> 2.2 ms.
+- **Foe grid + queries in C++** (`Enemies.native_grid`, `_gnat`): pass 3 hands its foes to `KsFoeStep.grid_build` (same cells, same
+  insert order), and `Enemies.in_radius` / `find` run natively (`nearest_n` stays GDScript). native_test compares 2,400 random
+  queries of each with every option: identical. ~58 -> ~16 us a query; surge Towers 2.0 -> 1.4, Combat 4.1 -> 2.6 ms.
+  With the native grid, pass 3 sends only flung or sieging foes (`Foe._siege`, set in `_cache_def`) through GDScript.
+- **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
+  stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
+  a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.
+- Real loop (tests/surge_frames.gd, cloud vCPU, 400 foes, 10 towers, 30 Hz, 60 fps cap): frames over 16.7 ms 439 -> 141 of 900
+  with the split; step+frame work 19.6 -> ~16 ms. The cloud vCPU can't hold 60 fps here, so judge on Noah's PC.
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
@@ -1035,8 +1044,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
 Noah: the mobs "still look very angular"; the move to Godot was for curves and high-quality models at full speed. **How to make one:
 `tools/models/README.md`.** One builder file per mob (`tools/models/mobs/<model>.js`), so threads can work side by side.
 
-- **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
-  kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
+- **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look, each redesigned by hand
+  (kohitsuji = minitread, ne = scuttler, inu = hound came first).
   Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace), tora (treadbeast),
   tessotrain (tessotrain): 22-56k triangles, all seven done. Armour that chips off is modelled by the mob itself (`setPart(0..3)`, return
   `plates: true`) as bent plates over glowing seams. `K.bigLeg` = a heavy leg whose hoof swings with it (V6.2 left the boots standing).
@@ -1059,14 +1068,16 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
   that flies: `K.batWing`, `K.prop` (rotor), `K.leaf` (feather / blade), `K.talon`, `K.lanternSkin`. In `B.sculpt`, once one part has a
   material `m`, give every part one: the parts without it take the nearest painted part's colour.
 - **Far meshes lost whole heads and bodies** on foes made of separate pieces, and so did their shadows (the coarsest mesh casts them).
-  `KsHordeMesh._keep_parts` now gives a big lost piece the finer mesh's triangles back when `models_pack.gd` bakes. Only the nine flyers
-  and lanterns are baked with it; other foes get it at their next pack. Check with `mob_shot --lod=2`. Cost: 0-1,600 triangles more on the
+  `KsHordeMesh._keep_parts` now gives a big lost piece the finer mesh's triangles back when `models_pack.gd` bakes. All 50 foes are baked with it. Check with `mob_shot --lod=2`. Cost: 0-1,600 triangles more on the
   far mesh of those nine; the frame cost was not measured.
-- **Bosses and giants**: all 15 smoothed (23-66k triangles, 16 MB), same pivots; their turning parts now wear the body's own iron
-  (`Bosses._part_mat`) instead of the plain model material. Their break-apart cut starts from a distance mesh (16,000 triangles).
-- **Open**: hand redesigns of the other 47 foes (six threads, one per group, Dec 21) and of the 15 bosses / giants (this thread); troops.
-  `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before this work too);
-  use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed 4 of 4 (as did the code before it).
+- **Done, bosses and giants**: all 15 redesigned by hand (`mobs/<boss id>.js`), 55-94k triangles (one or two on screen at a time), V6.2's pivots, so
+  every attack pose still fits. Their turning parts wear the body's own iron (`Bosses._part_mat`). Their break-apart cut starts from a
+  distance mesh (16,000 triangles). `B.sculpt(..., { base: true })`: only parts with an `m` change colour. `K.flame`, `K.strip` = fire, torn cloth.
+- **Shadow shapes**: `models_pack.gd` also bakes a light shape for each foe's shadow alone (mesh meta `shadow`, `KsHordeMesh.bake_shadow`:
+  welds the vertices that move together, then thins until 72% of the surface is left). See one with `mob_shot --lod=3`. `models_pack.gd --
+  --cats=enemies --again` bakes it anew into models that are already packed.
+- **Open**: troops. Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
+  this work too); use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed every run since (chance).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
   dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.
 - `ks_mob.gdshader` / `ks_frac.gdshader` share `ks_mob_iron.gdshaderinc` (scratches, pitting, rust from `assets/fx/mob_detail.png`,
@@ -1074,9 +1085,9 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - Distance meshes are baked into the packed model (mesh meta `far`, by `models_pack.gd`) and keep eyes, fire and the key's heart
   (`KsHordeMesh._keep_glow`). Shadows of HD foes use the coarsest mesh. Lite and Low start on the first distance mesh (`KsHordeMesh.light`).
   The break-apart cut starts from a distance mesh too (4,500 / 9,000 triangles).
-- Cost, 400 foes, High (`draw_profile`), foes and field, before -> after: field picture 767k -> 1,074k triangles, shadows 1,578k -> 2,499k;
-  foot 677k -> 940k, shadows 1,292k -> 1,810k. Software renderer: +33% / +22% a frame. **Not measured on the RTX 3060 Ti** (no runs on
-  Noah's PC); there 400 foes took 2-4 ms before. No per-foe script work was added. Sizes: enemies 6 -> 26 MB, frac 12 -> 20 MB.
+- Cost, 400 foes, High (`draw_profile`, field view, foes and field), V6.2 shapes -> all redesigned: picture 767k -> 1,394k triangles, shadows
+  1,578k -> 1,640k (they were 3,231k before the shadow shapes). **Not measured on the RTX 3060 Ti** (no runs on Noah's PC); there 400 foes
+  took 2-4 ms before. No per-foe script work was added. Low and Lite draw the first distance mesh even up close.
 - `tests/mob_shot.gd` takes close-up sheets. `frac_bake.gd -- --ids=a,b` bakes only those foes.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)

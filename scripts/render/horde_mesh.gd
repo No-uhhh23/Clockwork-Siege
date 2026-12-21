@@ -51,7 +51,8 @@ func _init(parent: Node3D, nm: String, mesh: Mesh, mat: Material) -> void:
 		# culled body by body in render(): no bounds to work out
 		p.multimesh.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800))
 		pics.append(p)
-		var s := _mmi(parent, nm + "_shadow%d" % t, meshes[tiers - 1 if hd else mini(t + 1, tiers - 1)], mat)   # an HD kind's coarsest mesh is still a good shadow
+		# an HD kind has a light shape made for its shadow (else its coarsest mesh is still a good one)
+		var s := _mmi(parent, nm + "_shadow%d" % t, mesh.get_meta(&"shadow") if mesh.has_meta(&"shadow") else meshes[tiers - 1 if hd else mini(t + 1, tiers - 1)], mat)
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		s.extra_cull_margin = rad   # moving parts and leaning bodies
 		shads.append(s)
@@ -146,7 +147,12 @@ static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false, finer 
 	if not bake: fmt &= ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 	if bake and finer > 0: idx = _keep_parts(mesh, arr, idx, _lod_idx(sd, finer))
 	if bake: idx = _keep_glow(mesh, arr, idx)
-	# renumber to the vertices in use
+	var am := _subset(arr, idx, fmt)
+	am.set_meta(&"err", float(l.edge_length))
+	return am
+
+## A mesh of the triangles `idx`, holding only the vertices they use.
+static func _subset(arr: Array, idx: PackedInt32Array, fmt: int) -> ArrayMesh:
 	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var to := PackedInt32Array(); to.resize(nv); to.fill(-1)
 	var used := PackedInt32Array()
@@ -164,7 +170,6 @@ static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false, finer 
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
-	am.set_meta(&"err", float(l.edge_length))
 	return am
 
 static func _lod_idx(sd: Dictionary, i: int) -> PackedInt32Array:
@@ -241,6 +246,49 @@ static func bake_far(mesh: Mesh) -> void:
 	var far: Array = []
 	for m in _far_meshes(mesh, true): far.append(m)
 	if far.size(): mesh.set_meta(&"far", far)
+
+## For models_pack.gd: a very light shape for the shadow alone (meta "shadow"). Colours, glow and hard edges don't show in a shadow, so
+## vertices at one place that move together count as one here and the shape can go far below what the importer's LODs reach.
+static func bake_shadow(mesh: Mesh) -> void:
+	if not mesh.has_meta(&"far"): return
+	mesh.remove_meta(&"shadow")
+	var src: Mesh = (mesh.get_meta(&"far") as Array)[0]
+	var arr := src.surface_get_arrays(0)
+	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var U: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+	var C: Variant = arr[Mesh.ARRAY_CUSTOM0]
+	var st: int = C.size() / P.size() if C else 0
+	var at := {}
+	var rep := PackedInt32Array()
+	var to := PackedInt32Array(); to.resize(P.size())
+	var tool := SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in P.size():
+		var k: Array = [(P[v] * 1000.0).round(), U[v].y, C.slice(v * st, v * st + st) if st else 0]
+		if not at.has(k): at[k] = rep.size(); rep.append(v); tool.add_vertex(P[v])
+		to[v] = at[k]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for t in range(0, ix.size(), 3):
+		var a := to[ix[t]]; var b := to[ix[t + 1]]; var c := to[ix[t + 2]]
+		if a != b and b != c and a != c: tool.add_index(a); tool.add_index(b); tool.add_index(c)
+	var far: Array = mesh.get_meta(&"far")
+	var most: int = (far.back() as Mesh).surface_get_array_index_len(0)
+	var area := func(tr: PackedInt32Array, own: bool) -> float:
+		var sum := 0.0
+		for t in range(0, tr.size(), 3):
+			var p := P[rep[tr[t]] if own else tr[t]]
+			sum += (P[rep[tr[t + 1]] if own else tr[t + 1]] - p).cross(P[rep[tr[t + 2]] if own else tr[t + 2]] - p).length()
+		return sum
+	# many thin pieces (scales, plates) shrink to slivers: keep more triangles until most of the surface is still there
+	var need: float = area.call(ix, false) * 0.72
+	var want := clampi(mesh.surface_get_array_index_len(0) / 25, 900 * 3, 1800 * 3)
+	var low := PackedInt32Array()
+	while true:
+		low = tool.generate_lod(0.2, want)
+		if low.is_empty() or low.size() >= most: return
+		if area.call(low, true) >= need: break
+		want = int(want * 1.3) / 3 * 3
+	for i in low.size(): low[i] = rep[low[i]]
+	mesh.set_meta(&"shadow", _subset(arr, low, src.surface_get_format(0)))
 
 ## Lower quality tiers (Enemies._on_tier) draw HD models with their first distance mesh even up close.
 static var light := false
