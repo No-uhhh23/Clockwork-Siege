@@ -143,6 +143,8 @@ func _init() -> void:
 	# Enemies pass 1: same state, same seed, GDScript loop vs KsFoeStep.pass1 (damage, FX and sounds are called back twice: test only)
 	var t1g := 0; var t1c := 0; var W: Object = B.castle()
 	E.clear(); horde(n); E.quiet = true; root.get_node("Sfx").quiet = true
+	# KsU.spread postpones a step's extra sparks and splits, so the second run of a step would roll fewer dice than the first
+	KsU.spread = false
 	for st in steps:
 		horde(n)
 		if st % 20 == 0: stir()
@@ -215,6 +217,7 @@ func _init() -> void:
 		E.update(dt); root.get_node("Units").update(dt)
 		await process_frame
 	E.quiet = false; root.get_node("Sfx").quiet = false
+	KsU.spread = true
 	print("NATIVE foe pass 1: GDScript %.2f ms, C++ %.2f ms a step" % [t1g / 1000.0 / steps, t1c / 1000.0 / steps])
 	# Enemies.render: the per-foe loop both ways from the same foes; every slot's rows compared
 	var trg := 0; var trc := 0

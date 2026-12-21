@@ -983,6 +983,7 @@ mark / death when it is born and nothing per frame (Chromebook first).
   PASS = max diff <= 1e-4). Same RNG call order, so sims/balance are unchanged.
   The test rewinds every state pass 1 touches between the two runs (foe fields, castle sections, wall segments, gate, the siege
   director's batter bucket/stand/relief); a rare wall_t mismatch on Noah's PC was the bucket not being rewound (test-only).
+  It also turns `KsU.spread` off for pass 1: postponed sparks/splits made the second run roll fewer dice (wall_t, voice_t mismatch).
 - Gains (cloud vCPU, 400 foes): crowd 5.5 -> 1.8 ms, pass 2 7.4-9.5 -> 2.3-2.6 ms, pass 1 6.1-6.9 -> 4.1-4.6 ms a step (pass 1 is
   bound by Object get/set on GDScript fields, ~60 ns each, and callbacks); Enemies.render 1.8 -> 1.1 ms a frame. Not worth it
   (same get/set bound): Interp capture/apply/restore. Frame costs that grow with the horde and belong to the effects thread: Sfx,
