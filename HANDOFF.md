@@ -22,7 +22,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: Spill (batch 46) (Frac + Enemies' inline FX landed with the FX thread),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
-   Still open: buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding, charge/parade overdrives.
+   Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
+   Still open: buildModules enhancement dressing + the batch-39 rotor (procedural geometry; best exported from V6.2).
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
@@ -368,8 +369,12 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   The battle test also round-trips the towers through tower_recs / restore_recs.
 - **V6.2 parity quirks (not bugs)**: kokuen's mount can't reach (pitch -0.2..0.3) and shouten's top-attack rockets overshoot a
   standing target; both are excluded from the strict DPS check.
-- **Still open**: buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding, charge/parade overdrives
-  are simplified. Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
+  Chunk 3 (Dec 21): traps seed the foes' lanes when idle (`Tower.nearest_path_point`), `Combat.wave_step` (batch 50: a shot with
+  `wave` {r, core, k, fl, max, hr}, the captain's .50, tears foes beside its line: Captain.art.home_run / Enemies.fling),
+  Spirit Charge and Night Parade run along World.paths like V6.2. towers_battle_test checks both overdrives.
+- **Still open**: buildModules enhancement dressing (banners / braziers / extra plating per reinforcement) and the batch-39
+  rotor (extra barrels that turn up per shot). Both are procedural geometry in V6.2: export them, e.g. per form at a few
+  vpw() steps, rather than hand-port. Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
   (Units), real FX/Ground calls (FX).
 
 ## Captain + Arms (Phase 2, thread 4)

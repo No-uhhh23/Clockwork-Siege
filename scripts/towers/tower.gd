@@ -1122,10 +1122,13 @@ func update_traps(dt: float) -> void:
 		var tg: Variant = acquire()
 		var pt: Variant = null
 		if tg != null: var a: Variant = KsU.combat().lead(tg, x, y, z, 6); pt = Vector3(a.x, 0, a.z)
-		else:
-			var a := randf() * TAU; var rr := range_() * (0.4 + randf() * 0.45)   # TODO(port): V6.2 seeds the foes' likely lanes (nearestPathPoint)
-			pt = Vector3(x + cos(a) * rr, 0, z + sin(a) * rr)
-		cd = 1 / float(st.rate); throw_trap(pt)
+		else:   # seed the road even when idle
+			var pp: Variant = nearest_path_point(range_() * 0.85)
+			if pp != null:
+				var o: Variant = KsU.combat()._path_out()
+				pp.path.at(clampf(pp.s + (randf() - 0.5) * range_() * 0.8, 0, pp.path.L), (randf() - 0.5) * 2.6 * 1.6, o)   # World.PATH_HW
+				if KsU.hyp(o.x - x, o.z - z) < range_(): pt = Vector3(o.x, 0, o.z)
+		if pt != null: cd = 1 / float(st.rate); throw_trap(pt)
 	for q in trap_list:
 		q.tick -= dt
 		if q.tick > 0: continue
@@ -1143,6 +1146,17 @@ func update_traps(dt: float) -> void:
 		if q.charges <= 0:
 			q.alive = false
 			if q.get("mesh") and is_instance_valid(q.mesh): q.mesh.queue_free()
+
+## the nearest point of the foes' routes (World.paths); with within > 0 a random one of the routes that pass that close
+func nearest_path_point(within := 0.0) -> Variant:
+	var W := KsU.node("World"); var paths: Array = W.paths if W and W.get("paths") is Array else []
+	var best: Variant = null; var bd := 1e9; var cands: Array = []
+	for p in paths:
+		var nr: Dictionary = p.nearest(x, z)
+		var rec := {"path": p, "s": float(nr.s), "x": p.x[nr.i], "z": p.z[nr.i], "y": p.y[nr.i], "d": float(nr.d)}
+		if nr.d < bd: bd = nr.d; best = rec
+		if within > 0 and nr.d < within: cands.append(rec)
+	return cands.pick_random() if cands.size() else best
 
 func throw_trap(pt: Vector3) -> void:
 	var tr: Dictionary = st.traps
