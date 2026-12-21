@@ -1,5 +1,5 @@
 // Exports every model the V6.2 game builds into GLB files for Godot (+ a sidecar .json of builder metadata).
-// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain pilot relics projectiles weapons loot finds
+// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain looks pilot relics projectiles weapons loot finds
 const fs = require('fs'); const { open } = require('./lib');
 const OUT = process.argv[2], CATS = process.argv.slice(3);
 const JOBS = {
@@ -12,6 +12,10 @@ const JOBS = {
       return { obj: root, meta: { parts: pivots } }; }` },
   units: { list: `Object.keys(K.B18.UNIT_TYPES).filter(k => K.B18.UNIT_TYPES[k].geo)`, build: `(id) => { const B = new K.MB(); K.B18.UNIT_TYPES[id].geo(B); const u = K.B18.UNIT_TYPES[id]; return { obj: X.fromGeo(B.geometry(true), id), meta: X.meta(u) }; }` },
   captain: { list: `K.Cap.CAP_STAGES.map((s, i) => i).filter(i => K.Cap.CAP_STAGES[i])`, build: `(i) => { const p = K.Cap.buildCaptainModel(+i, {}); X.nameKeys(p); return { obj: p.g, meta: X.meta(p) }; }` },
+  // batch 16: in a battle his look comes from the armour (capLookSets: each gear slot's look tier 0-12, his build from their sum).
+  // Exported at every tier with all five slots alike (t0..t12); Captain picks the one nearest his armour-weighted average.
+  looks: { list: `[...Array(13).keys()].map(i => 't' + i)`, build: `(id) => { const i = +id.slice(1), T = { weapon: i, armor: i, helmet: i, banner: i, boots: i, evo: 0, melee: { key: '' } };
+      const p = K.Cap.buildCaptainModel(5, { tiers: T }); X.nameKeys(p); return { obj: p.g, meta: Object.assign(X.meta(p), { tiers: i }) }; }` },
   projectiles: { list: `Object.keys(K.Combat.meshes)`, build: `(id) => ({ obj: X.fromGeo(K.Combat.meshes[id].mesh.geometry, id), meta: { cap: K.Combat.meshes[id].cap } })` },
   // the captain's weapons on their own (weapon space: +Y up the haft from the right hand's grip), so Godot swaps them onto any look:
   // wN = the katana line's look at gear tier N (stick, bokken, katanas), evoN / evo4t = the blade evolutions (Heaven Splitters pair),

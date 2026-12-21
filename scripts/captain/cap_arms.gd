@@ -319,7 +319,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 		var shot := { kind = kind, scl = ST.get("scl", 1.0), grav = 0.0 if ST.get("shell", false) or RS.pierce >= 50 else float(drop.get(kind, drop.get("g", 18))),
 			land = land.get(kind), x = m.x + rx.x * sp * 0.12, y = m.y, z = m.z + rx.z * sp * 0.12, tx = t.x + rx.x * sp, ty = t.y, tz = t.z + rx.z * sp,
 			speed = RS.speed, dmg = dmg, pierce = RS.pierce, range = RS.range, splash = RS.splash, shell = ST.get("shell", false), arc = ST.get("arc", 0.0),
-			spread = float(ST.get("spread", 0.0)) * (1.0 - aimK * 0.6), inherit = [C.mvx, C.mvz], manual = true, crit = ST.get("crit"), src = C.src, from = "captain" }
+			spread = float(ST.get("spread", 0.0)) * (1.0 - aimK * 0.6), inherit = [C.mvx, C.mvz], manual = true, crit = ST.get("crit"), wave = ST.get("wave"), src = C.src, from = "captain" }   # wave: the .50's torn air (Combat waveStep)
 		var combat: Node = C._n("Combat")
 		if combat and combat.has_method("fire"):
 			combat.fire(shot)

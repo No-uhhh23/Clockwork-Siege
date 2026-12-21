@@ -24,11 +24,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Still open: buildModules enhancement dressing + the batch-39 rotor (procedural geometry; best exported from V6.2).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-15 DONE (Dec 21)**, see "Captain + Arms" below. Next: village walk, castle leap, FPV view guard, blocking AI.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
-   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) Still open: TITAN
-   button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
+   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
+   tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
@@ -460,9 +460,17 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 14: CapShadow (`cap_shadow.gd`, Captain.shadow): a Decal blob under him (x1.9 piloting, grows with stride, fades by 2.5 m up,
   on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
   Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
+- Chunk 15: armour looks + stats + level. `export_models.js <out> looks` -> assets/models/looks/t0..t12 (capLookSets with all five
+  slots at tier N; meta.tiers). Captain.gear_look() picks t<round((2*armor+boots+helmet+weapon+banner)/6)> from Armory.look_tier
+  (V6.2 builds every mix; this is the nearest uniform set). `look_from_gear` (on; the captain test scene turns it off) and
+  refresh_stats(rebuild) swaps the look when it changes (Armory.changed passes true; "force" from on_castle_up). refresh_stats is
+  V6.2's whole: Armory.power (hp, hpPct, armor, dmg, speed, windStep, magnet, leap, reach), forge, Castle flag_n capHp/magnet/leap,
+  boons edge/e_blade, charm blade, mul blade, Meta.rank_dmg, level steps. New: wind_step, magnet_r (Loot reads it). Level: lv(),
+  cap_level(xp), look_stage() (castle floor + 1 per 3 levels, up to 3 past it), on_cut XP (boss 60 / warlord 25 / brute 12 / CAP_XP
+  by size x horde.xp / lk x Waves.siege.reward("xp")) into Save.data.capXp + Battle.stats.capXp, Bus captainLevel / captainPromoted.
+  spawn() with tier 0 (Battle.start) takes Castle.level. on_castle_up() for Game's castleUp.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
-- Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
-  more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
+- Not yet (next chunks): village walk, castle leap, blocking AI, FPV view guard / depth pass, E on a barracks while leading.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 

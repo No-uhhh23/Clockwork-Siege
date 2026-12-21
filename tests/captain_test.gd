@@ -499,6 +499,33 @@ func _init() -> void:
 		racks_ok = Ca.buy_shop("racks", true) and C.throws.pouch_max() == pm0 + 3 and C.throws.pouch == p0 + 3
 	_check(sh_on and a_up < a_low and racks_ok, "shadow under him %s (alpha %.2f, %.2f in the air), racks pouch %d -> %d %s" % [sh_on, a_low, a_up, pm0, C.throws.pouch_max(), racks_ok])
 
+	# 18. his level (XP from his own cuts) and the look his armour gives him; gear power reaches his stats
+	_revive()
+	var Sv := root.get_node("Save")
+	Sv.data.capXp = 0
+	C.refresh_stats()
+	var hp_l1: float = C.hp_max
+	var lvls := []
+	root.get_node("Bus").on("captainLevel", func(L = null, _b = null, _c = null): lvls.append(L))
+	C.on_cut({ alive = false, boss = true })
+	var lv_now: int = C.lv()
+	var hp_l4: float = C.hp_max
+	var Ar := root.get_node("Armory")
+	for sl in ["weapon", "armor", "helmet", "banner", "boots"]:
+		Sv.data.gear.slots[sl].u = 30
+		if int(Sv.data.gear.slots[sl].r) < 0: Sv.data.gear.slots[sl].r = 0
+	C.look_from_gear = true
+	Ar.changed()
+	var look_id: String = C._look_key
+	var tiers_ok: bool = int(C.rig.meta.get("tiers", -1)) == 6 and C.rig.g.is_inside_tree()
+	var armored: bool = C.armor > hp_l1 * 0.0 + 8.0 and C.hp_max > hp_l4
+	for i in 10: _tick()
+	C.look_from_gear = false
+	for sl in ["weapon", "armor", "helmet", "banner", "boots"]: Sv.data.gear.slots[sl].u = 0
+	Ar.changed(); C.set_look(3); Sv.data.capXp = 0; C.refresh_stats()
+	_check(lv_now == 4 and lvls.has(4) and absf(hp_l4 - hp_l1 - 15.0) < 0.01 and look_id == "t6" and tiers_ok and armored,
+		"level: a boss cut takes him to Lv %d (hp %.0f -> %.0f); gear at +30 dresses him in look %s (%s), armour %.0f" % [lv_now, hp_l1, hp_l4, look_id, tiers_ok, C.armor])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 
