@@ -84,6 +84,8 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 	var B: Node = root.get_node("Battle")
 	var E: Node = root.get_node("Enemies")
 	var G: Node = root.get_node_or_null("Game")
+	var fr: Node = root.get_node_or_null("Frac")
+	if fr: fr.owed = 0
 	C.sim_p = C.fresh_castle() if profile == "fresh" else C.expected_castle(map, false)
 	if stub: C.name = "CastleOff"
 	B.manual = true
@@ -103,6 +105,7 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 			t.dps = 30.0 * (1.0 + 0.4 * B.wave)
 			var e = E.find(t.x, t.z, t.rng, "first")
 			if e: E.damage(e, t.dps * dt, "pierce", t)
+		if fr: fr.update(dt)   # FX steps Frac on frames, and this loop draws none: a giant's spill would hold the wave for good
 		if G: G.step_sim(dt)   # Battle.step + Towers, Combat, Castle... (SIM_SYS), as in the game
 		else:
 			B.step(dt); C.update(dt)

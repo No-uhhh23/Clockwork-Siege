@@ -33,7 +33,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
    ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. Still open: the ash-region castle colours (`--ash`),
    the batch 53 card stat readout (statSnap/statShow), the breach's flying chunks / smoke and the boons' particle FX (FX thread: they
-   are KsU.fx calls already), banner sway (V6.2 swingT), Towers reading Castle.tower_dmg/tower_rate.
+   are KsU.fx calls already), banner sway (V6.2 swingT). For the FX thread: `Frac.clear()` doesn't reset `owed` (a new battle can wait up to 6 s), and headless sim
+   loops that draw no frames never decay it (castle_test calls Frac.update itself); Loot's `glow` call trips FxPool.add (castle_test log).
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
