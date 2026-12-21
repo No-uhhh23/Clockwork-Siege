@@ -48,6 +48,17 @@ func left() -> int:
 	for e in Nb.v("Enemies", "list", []): if e.alive: n += 1
 	return n
 
+## left() <= HUNT_AT, without counting a whole horde
+func _last_few() -> bool:
+	var n := 0
+	for s in Nb.v("Battle", "spawners", []): n += int(s.left) if s is Object or s is Dictionary else 0
+	if n > HUNT_AT: return false
+	for e in Nb.v("Enemies", "list", []):
+		if e.alive:
+			n += 1
+			if n > HUNT_AT: return false
+	return true
+
 func _on() -> bool:
 	var G := get_parent()
 	var B := Nb.node("Battle")
@@ -83,22 +94,21 @@ func _scan(step: float) -> void:
 	var mine: bool = C != null and (C.get("ctl") or C.get("pilot"))
 	var px: float = C.x if mine else cp.x
 	var pz: float = C.z if mine else cp.z
-	hunting = str(Nb.v("Battle", "state", "")) == "wave" and left() <= HUNT_AT
+	hunting = str(Nb.v("Battle", "state", "")) == "wave" and _last_few()
 	hunt.clear(); pips.clear()
 	for S in sec: S.w = 0.0; S.boss = 0; S.wall = 0
-	for e in Nb.v("Enemies", "list", []):
+	var fwd := -cam.get_camera_transform().basis.z.normalized()
+	for e: Foe in Nb.v("Enemies", "list", []):
 		if not e.alive or (e.smoke and e.reveal_t <= 0.0 and not hunting): continue
 		var big: bool = e.boss or e.warlord or e.brute
 		if hunting:
 			hunt.append({"e": e, "d": Vector2(e.x - px, e.z - pz).length(), "big": big}); continue
-		var sz: float = 16.0 if big else float(THREAT_SZ.get(str(e.def.get("size", "M")), 7))
 		var p := Vector3(e.x, e.y + float(e.def.get("center", 1.0)) * 2.0 * e.scale + 0.8, e.z)
-		var dist := p.distance_to(cp)
-		var behind := cam.is_position_behind(p)
+		var behind := fwd.dot(p - cp) < cam.near
 		var s := cam.unproject_position(p)
 		var on_scr := not behind and s.x > 14 and s.x < W - 14 and s.y > 40 and s.y < H - 14
 		if on_scr:
-			if big and dist >= 14.0: pips.append(s)   # batch 12: on screen only bosses and warlords keep a marker
+			if big and p.distance_to(cp) >= 14.0: pips.append(s)   # batch 12: on screen only bosses and warlords keep a marker
 			continue
 		var d := s - ctr
 		if behind:
@@ -106,8 +116,10 @@ func _scan(step: float) -> void:
 			if absf(d.x) + absf(d.y) < 1.0: d.y = 1.0
 		var i := posmod(roundi(atan2(d.y, d.x) / TAU * THREAT_N), THREAT_N)
 		var S: Dictionary = sec[i]
-		S.w += 0.0 if big else pow(sz / 7.0, 2) * (1.3 if dist < 60 else 0.6 if dist > 140 else 1.0)
 		if big: S.boss = 1
+		else:
+			var dist := p.distance_to(cp)
+			S.w += pow(float(THREAT_SZ.get(e.def.get("size", "M"), 7)) / 7.0, 2) * (1.3 if dist < 60 else 0.6 if dist > 140 else 1.0)
 		if e.at_wall: S.wall = 1
 	# the edge glow, smoothed so it breathes instead of flickering
 	var k_up := 1.0 - exp(-step * 4.0)

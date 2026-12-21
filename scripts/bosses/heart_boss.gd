@@ -139,7 +139,7 @@ func resolve(D: Dictionary) -> void:
 			var C: Node = FoeMath.sys("Captain")
 			var tgt: Variant = C if C and C.get("rig") and C.mode != "tower" and C.mode != "down" else "castle"
 			for i in range(c0, L.coins.size()):
-				var c: Dictionary = L.coins[i]; c.st = 2; c.tgt = tgt; c.half = false; c.t = 0.0
+				var c: Variant = L.coins[i]; c.st = 2; c.tgt = tgt; c.half = false; c.t = 0.0
 		elif L and L.has_method("add_gold"): L.add_gold(D.gold, D.x, D.z)
 		if hud_on: Hud.toast("The heart shatters · +%d gold" % D.gold)
 		_announce(D); _tag(D)

@@ -27,13 +27,21 @@ func yaw() -> float:
 	return cam.global_rotation.y if cam else 0.0
 
 func to_map(x: float, z: float) -> Vector2:
-	var W := size.x
-	var sc := (W / 2 - 6) / span
+	_aim_map()
+	return _at(x, z)
+
+# the map's turn and scale, worked out once a draw (hundreds of foes are placed with it)
+var _hw := 0.0; var _sc := 1.0; var _cs := 1.0; var _sn := 0.0
+var _detect := false        # Battle.global_detect: veiled foes show
+func _aim_map() -> void:
 	var a := yaw() + PI
-	var cs := cos(a); var sn := sin(a)
+	_hw = size.x / 2; _sc = (_hw - 6) / span
+	_cs = cos(a); _sn = sin(a)
+	_detect = bool(Nb.v("Battle", "global_detect", false))
+
+func _at(x: float, z: float) -> Vector2:
 	x -= centre.x; z -= centre.y
-	var rx := x * cs - z * sn; var rz := x * sn + z * cs
-	return Vector2(W / 2 - rx * sc, W / 2 - rz * sc)
+	return Vector2(_hw - (x * _cs - z * _sn) * _sc, _hw - (x * _sn + z * _cs) * _sc)
 
 func to_world(p: Vector2) -> Vector2:
 	var W := size.x
@@ -55,9 +63,17 @@ func _gui_input(ev: InputEvent) -> void:
 			Nb.do("Cam", "focus", [w.x, w.y])
 		accept_event()
 
+## the strategic map: Hud asks every frame, it is drawn HZ times a second (V6.2 drew it 12 times a second)
+const HZ := 30.0
+var _mt := 0.0
+var _glow_dt := 0.0
+func tick(dt: float) -> void:
+	_mt -= dt; _glow_dt += dt
+	if _mt <= 0.0: _mt = maxf(_mt + 1.0 / HZ, 0.0); queue_redraw()
+
 func _process(dt: float) -> void:
 	if not radar or not is_visible_in_tree(): return
-	_rt -= dt
+	_rt -= dt; _glow_dt += dt
 	if _rt <= 0.0: _rt = 0.066; queue_redraw()   # V6.2 redraws the radar ~15 times a second
 
 func _draw() -> void:
@@ -66,6 +82,7 @@ func _draw() -> void:
 		var a: Variant = Nb.v("Possess", "active") if follow == "Possess" else null
 		if a != null: centre = Vector2(float(a.x), float(a.z))
 		else: centre = Vector2(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
+	_aim_map()
 	var W := size.x
 	var c := Vector2(W / 2, W / 2)
 	var R0 := W / 2 - 6
@@ -75,20 +92,20 @@ func _draw() -> void:
 		draw_circle(c, R0, Color(0.03, 0.08, 0.1, 0.62))
 		draw_arc(c, 12.0 * sc, 0, TAU, 48, Color(0.45, 0.85, 1.0, 0.35), 1.0, true)   # the leap range
 		for g in Nb.v("World", "gates", []):
-			var gp := to_map(float(Nb.gv(g, "x", 0.0)), float(Nb.gv(g, "z", 0.0)))
+			var gp := _at(float(Nb.gv(g, "x", 0.0)), float(Nb.gv(g, "z", 0.0)))
 			if (gp - c).length() < R0: draw_rect(Rect2(gp - Vector2(3, 3), Vector2(6, 6)), Color(0.67, 0.43, 0.35, 0.8))
 	else:
 		draw_circle(c, R0 + 3, Color(Kit.GOLD, 0.45))
 		draw_circle(c, R0, Color(0.04, 0.055, 0.05, 0.86))
 	# the banner line
 	var edge := float(KsData.table("play").get("edge", 66)) if KsData.table("play") is Dictionary else 66.0
-	var cc := to_map(0, 0)
+	var cc := _at(0, 0)
 	if radar: _clip_arc(c, R0, cc, edge * sc, Color(0.84, 0.75, 0.59, 0.45))
 	else: draw_arc(cc, edge * sc, 0, TAU, 64, Color(0.84, 0.75, 0.59, 0.3), 1.5, true)
 	# towers
 	for t in Nb.v("Towers", "list", []):
 		if not t.get("form"): continue
-		var p := to_map(t.x, t.z)
+		var p := _at(t.x, t.z)
 		if radar and (p - c).length() > R0 - 3: continue
 		var col := Color("#74d9ff") if t.get("possessed") else Color(0.6, 0.27, 0.23, 0.7) if t.get("broken") else Color(0.78, 0.77, 0.73, 0.6)
 		draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), col)
@@ -102,25 +119,32 @@ func _draw() -> void:
 		return
 	# the captain
 	if Nb.v("Captain", "g", Nb.v("Captain", "rig")):
-		var p := to_map(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
+		var p := _at(float(Nb.v("Captain", "x", 0.0)), float(Nb.v("Captain", "z", 0.0)))
 		draw_circle(p, 5, Color("#ffd27a")); draw_arc(p, 5, 0, TAU, 16, Color(0.08, 0.05, 0.02), 1.5)
 	# pings (scouts, earned plots)
 	var H := Nb.node("Hud")
 	if H:
 		for pg in H.pings:
-			draw_arc(to_map(pg.x, pg.z), 4 + pg.t * 10, 0, TAU, 24, Color(pg.col, 1.0 - pg.t / 2.0), 2)
+			draw_arc(_at(pg.x, pg.z), 4 + pg.t * 10, 0, TAU, 24, Color(pg.col, 1.0 - pg.t / 2.0), 2)
 	# north
-	var n := to_map(0, -span * 0.92)
+	var n := _at(0, -span * 0.92)
 	draw_string(Kit.serif if Kit.serif else get_theme_default_font(), n - Vector2(4, -4), "N", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, Color(Kit.GOLD2, 0.7))
 
 ## V6.2 Radar.threat: 0 small fry .. 4 XXL, 5 warlord, 6 boss
 static func threat(e: Variant) -> int:
+	if e is Foe:
+		var f: Foe = e
+		return 6 if f.boss else 5 if f.warlord else int(SIZE_W.get(f.def.get("size", "S"), 0))
 	if e.get("boss"): return 6
 	if e.get("warlord"): return 5
 	return int(SIZE_W.get(e.def.size if e.get("def") else "S", 0))
 
-static func _hidden(e: Variant) -> bool:
-	return bool(e.get("smoke")) and float(Nb.gv(e, "reveal_t", 0.0)) <= 0.0 and not Nb.v("Battle", "global_detect", false)
+func _hidden(e: Variant) -> bool:
+	if e is Foe: return (e as Foe).smoke and (e as Foe).reveal_t <= 0.0 and not _detect
+	return bool(e.get("smoke")) and float(Nb.gv(e, "reveal_t", 0.0)) <= 0.0 and not _detect
+
+class Cell:
+	var n := 0; var x := 0.0; var z := 0.0; var l: Array = []
 
 ## V6.2 mapFoes (batch 39): hordes merge into a red patch with a count, lone foes are dots, L and bigger keep their shapes,
 ## the last few foes of a wave (Threat.left() <= HUNT_AT) are ringed in gold, and those off the map sit as pips on its rim
@@ -134,15 +158,16 @@ func _foes(c: Vector2, R0: float, sc: float) -> void:
 	for e in Nb.v("Enemies", "list", []):
 		if not e.alive: continue
 		if hunting or threat(e) >= 2: big.append(e); continue
-		var k := Vector2i(floori(e.x / cz), floori(e.z / cz))
-		if not cells.has(k): cells[k] = {"n": 0, "x": 0.0, "z": 0.0, "l": []}
-		var cl: Dictionary = cells[k]
-		cl.n += 1; cl.x += e.x; cl.z += e.z; cl.l.append(e)
+		var ex: float = e.x; var ez: float = e.z
+		var k := Vector2i(floori(ex / cz), floori(ez / cz))
+		var cl: Cell = cells.get(k)
+		if cl == null: cl = Cell.new(); cells[k] = cl
+		cl.n += 1; cl.x += ex; cl.z += ez; cl.l.append(e)
 	var f := Kit.serif_b if Kit.serif_b else get_theme_default_font()
-	for cl in cells.values():
+	for cl: Cell in cells.values():
 		if cl.n < int(MH.min):
 			lone.append_array(cl.l); continue
-		var p := to_map(cl.x / cl.n, cl.z / cl.n)
+		var p := _at(cl.x / cl.n, cl.z / cl.n)
 		if _rim(c, R0, p, Color(1, 0.27, 0.16, 0.95), 4): continue
 		var r := 4.5 + sqrt(cl.n) * 1.6
 		draw_circle(p, r, Color(0.78, 0.12, 0.04, 0.3))
@@ -151,11 +176,11 @@ func _foes(c: Vector2, R0: float, sc: float) -> void:
 		draw_string_outline(f, p + Vector2(-r, 4), str(cl.n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, 3, Color(0.12, 0.02, 0.01, 0.9))
 		draw_string(f, p + Vector2(-r, 4), str(cl.n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, Color("#fff4e8"))
 	for e in lone:
-		var p := to_map(e.x, e.z)
+		var p := _at(e.x, e.z)
 		if (p - c).length() > R0: continue
 		glyph(p, e)
 	for e in big:
-		var p := to_map(e.x, e.z)
+		var p := _at(e.x, e.z)
 		var col := Color("#ff2a1a") if e.get("boss") else Color("#ffc23a") if hunting else Color("#ff7a4a")
 		if _rim(c, R0, p, col, 5 if (e.get("boss") or e.get("warlord")) else 3.5): continue
 		if hunting: draw_arc(p, 7, 0, TAU, 20, Color("#ffc23a"), 2.2, true)
@@ -196,16 +221,23 @@ func _edge_glow(c: Vector2, R0: float) -> void:
 	var N := int(EG.n)
 	_raw.fill(0)
 	var WT: Dictionary = EG.w
+	var wb := float(EG.boss); var ww := float(EG.warlord)
 	for e in Nb.v("Enemies", "list", []):
-		if not e.alive or e.get("untargetable") or _hidden(e): continue   # smoke-veiled foes don't show
-		var p := to_map(e.x, e.z) - c
-		var a := atan2(p.y, p.x)
-		var i := mini(N - 1, int(fposmod(a / TAU, 1.0) * N))
-		var sk := float(e.get("scale")) if e.get("scale") != null and float(e.get("scale")) > 1.3 else 1.0
-		_raw[i] += float(EG.boss) if e.get("boss") else float(EG.warlord) if (e.get("warlord") or e.get("brute") or e.get("heart_boss")) else float(WT.get(e.def.size, 1.0)) * sk
+		if not e.alive or _hidden(e): continue   # smoke-veiled foes don't show
+		var w := 0.0
+		if e is Foe:
+			var f: Foe = e
+			if f.untargetable: continue
+			w = wb if f.boss else ww if (f.warlord or f.brute or f.heart_boss) else float(WT.get(f.def.get("size", "S"), 1.0)) * (f.scale if f.scale > 1.3 else 1.0)
+		else:
+			if e.get("untargetable"): continue
+			var sk := float(e.get("scale")) if e.get("scale") != null and float(e.get("scale")) > 1.3 else 1.0
+			w = wb if e.get("boss") else ww if (e.get("warlord") or e.get("brute") or e.get("heart_boss")) else float(WT.get(e.def.size, 1.0)) * sk
+		var p := _at(e.x, e.z) - c
+		_raw[mini(N - 1, int(fposmod(atan2(p.y, p.x) / TAU, 1.0) * N))] += w
 	var K: Array = EG.blur
 	var h := (K.size() - 1) / 2
-	var dt := get_process_delta_time()
+	var dt := _glow_dt; _glow_dt = 0.0
 	for i in N:
 		var w := 0.0
 		for j in K.size(): w += K[j] * _raw[(i + j - h + N) % N]
@@ -228,7 +260,7 @@ func _radar_top(c: Vector2, R0: float, _sc: float) -> void:
 	draw_circle(c, 3, Color("#e8fbff"))
 	var edge := float(KsData.table("play").get("edge", 66)) if KsData.table("play") is Dictionary else 66.0
 	if centre.length() > edge + 1:
-		var h := to_map(0, 0)
+		var h := _at(0, 0)
 		var d := h - c
 		var inr := d.length() <= R0 - 14
 		var e := h if inr else c + d.normalized() * (R0 - 12)
@@ -247,14 +279,14 @@ func _loot(c: Vector2, R0: float) -> void:
 	if L == null: return
 	var T := Time.get_ticks_msec() / 1000.0
 	for r in L.relics:
-		var p := to_map(r.x, r.z)
+		var p := _at(r.x, r.z)
 		if radar and (p - c).length() > R0 - 4: continue
 		draw_circle(p, 4 + sin(T * 5), Color("#ffe9a0"))
 	var RAR: Dictionary = KsData.table("rarity")
 	for g in L.gears:
 		if not g.tok: continue
 		var col := Color(RAR.get(Nb.do("Armory", "gear", [g.id], {}).get("rarity", "token"), RAR.token).col)
-		var p := to_map(g.x, g.z)
+		var p := _at(g.x, g.z)
 		var sz := 4 + sin(T * 6)
 		if radar and (p - c).length() > R0 - 5:
 			p = c + (p - c).normalized() * (R0 - 5); sz = 4

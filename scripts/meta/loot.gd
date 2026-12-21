@@ -26,9 +26,16 @@ var RELIC_BY := {}
 const GEM_CAP := 160
 const GEMS := ["ruby", "sapphire", "emerald", "diamond"]
 
-## field state: coins/gems {x,y,z,vx,vy,vz,v,st(0 flying,1 resting,2 homing),t,ph,tgt,half,gem}; relics {x,y,z,rel,t,node};
+## a coin or gem on the field; st: 0 flying, 1 resting, 2 homing to tgt
+class Coin:
+	var x := 0.0; var y := 0.0; var z := 0.0
+	var vx := 0.0; var vy := 0.0; var vz := 0.0
+	var v := 0.0; var st := 0; var t := 0.0; var ph := 0.0
+	var tgt: Variant = null; var half := false; var gem := ""
+
+## field state: coins/gems (Coin); relics {x,y,z,rel,t,node};
 ## gears {x,y,z,id,t,tok,node,line,line_col}
-var coins: Array = []
+var coins: Array[Coin] = []
 var relics: Array = []
 var gears: Array = []
 var carrying: Variant = null          # the relic on the captain's back (until Captain owns it)
@@ -73,9 +80,16 @@ func clear() -> void:
 
 func realm_gold(mi: int) -> float: return float(REALM_GOLD[clampi(mi, 0, REALM_GOLD.size() - 1)])
 
+## remembered for the sim step it was asked in (a chain of kills asks it twice a foe)
+var _gm := 0.0; var _gm_key := Vector4i(-1, 0, 0, 0); var _ticks := 0
 func gold_mul() -> float:
-	var w := int(Nb.v("Battle", "wave", 0))
-	return realm_gold(int(Nb.v("Battle", "mapIdx", 0))) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
+	var w := int(Nb.v("Battle", "wave", 0)); var mi := int(Nb.v("Battle", "mapIdx", 0))
+	var key := Vector4i(Engine.get_process_frames(), _ticks, w, mi)
+	if key != _gm_key: _gm = _gold_mul(w, mi); _gm_key = key
+	return _gm
+
+func _gold_mul(w: int, mi: int) -> float:
+	return realm_gold(mi) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
 		* float(Nb.do("Castle", "mul", ["gold"], 1.0)) * (1.0 + 0.15 * float(Nb.do("Castle", "charm", ["luck"], 0))) \
 		* (Save.ngp_k("gold") if Save.ngp_on() else 1.0) * (2.0 if w and int(Nb.v("Battle", "harvest", 0)) >= w else 1.0)
 
@@ -190,7 +204,11 @@ func _owned_n() -> int:
 
 func _coin(x: float, y: float, z: float, v: float, vy0: float, vyr: float, spr := 2.5, gem := "") -> void:
 	var a := randf() * TAU; var sp := 1.5 + randf() * spr
-	coins.append({"x": x, "y": y, "z": z, "vx": cos(a) * sp, "vy": vy0 + randf() * vyr, "vz": sin(a) * sp, "v": v, "st": 0, "t": 0.0, "ph": randf() * TAU, "tgt": null, "half": false, "gem": gem})
+	var c := Coin.new()
+	c.x = x; c.y = y; c.z = z
+	c.vx = cos(a) * sp; c.vy = vy0 + randf() * vyr; c.vz = sin(a) * sp
+	c.v = v; c.ph = randf() * TAU; c.gem = gem
+	coins.append(c)
 
 func drop_coins(x: float, y: float, z: float, value: float, n: int) -> void:
 	# batch 42 (Noah #20): never more coins than whole gold pieces
@@ -198,10 +216,10 @@ func drop_coins(x: float, y: float, z: float, value: float, n: int) -> void:
 	var per := maxf(1.0, value / n)
 	for i in n:
 		if coins.size() >= COIN_CAP - 2:
-			var best: Variant = null; var bd := 1e9
+			var best: Coin = null; var bd := 1e9
 			var k := 0
 			while k < coins.size():
-				var c: Dictionary = coins[k]
+				var c := coins[k]
 				var dd: float = (c.x - x) ** 2 + (c.z - z) ** 2
 				if dd < bd and c.st != 2: bd = dd; best = c
 				k += 3
@@ -477,7 +495,7 @@ func update(dt: float) -> void:
 	_tick(dt)
 
 func _tick(dt: float) -> void:
-	real_t += dt
+	real_t += dt; _ticks += 1
 	if pop_t > 0:
 		pop_t -= dt
 		if pop_t <= 0: popAmt = 0.0
@@ -500,7 +518,7 @@ func _tick(dt: float) -> void:
 		if t.engineer != null and t.form and not (t.dur <= 0): mags.append({"x": t.x, "y": t.y + 2, "z": t.z, "r": ENG_LOOT_R, "o": t})
 	var n := 0
 	for i in coins.size():
-		var c: Dictionary = coins[i]
+		var c := coins[i]
 		c.t += dt
 		if c.st == 0:
 			c.vy -= 20 * dt
