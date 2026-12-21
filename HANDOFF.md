@@ -16,30 +16,34 @@ V6.2 exactly and cost no hand-porting. Only runtime logic gets rewritten in GDSc
 running on the shared contracts below first (stubs where a neighbour isn't done), then fill in V6.2's detail.
 1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.
    Chunk 2 DONE (Dec 20): the Meadow grass tile, flora wind + see-through, ground levelled under bought posts.
-   Still open: matching V6.2's look more closely (pads read too dark, snow too blue: needs the FX thread's cel ramp / hemi
-   light), the meadow's scorch (burnt grass, FX), the Perf thread calling World.set_tier(key) / World.thin(flora, far).
+   Look gaps (pads too dark, snow too blue) and the meadow's scorch: fixed by FX chunks 2 + 4 (see "FX, fracture, render look").
+   Still open: the Perf thread calling World.set_tier(key) / World.thin(flora, far).
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
-   Still open: Frac (great foes
-   falling before they split; FX thread), FX/Sfx calls (hooks in place), Spill (batch 46),
+   Still open: Spill (batch 46) (Frac + Enemies' inline FX landed with the FX thread),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-13 DONE (Dec 21)**, see "Captain + Arms" below. Next: castle racks for the pouch, CapShadow, armour-tier looks.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) Still open: TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
-7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-2 DONE (Dec 21: castle, walls, keep)**, see "Castle, Walls, Keep" below.
-   Next (chunk 3): CastleCards + Boons (dragon, storm, comet...), SkyMissiles, the ascension parts' models.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
+   Still open: SkyMissiles (workshop "missiles", V6.2 ~28120), the ascension parts' models, banners, breach gap + rubble, ash variant,
+   the batch 53 card stat readout (statSnap/statShow), Towers reading Castle.tower_dmg/tower_rate.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
    - **FX thread**: `Frac.boss(b)` (the real break-apart of a dead boss) and `Frac.on / fall(e) / lie(e)` for Spill's delayed burst.
    - **Captain thread**: route every blade / slam blow through `Bosses.cap_dmg(e, a, dtype, src, opts)` (V6.2 capDmg, 15 call
      sites in V6.2's section 28: grep `Bosses.capDmg`), so the seal and Hud.cap_struck see them.
+10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-4 DONE (Dec 21)**, see "FX, fracture, render look".
+   Next (chunk 5): `Frac.boss(b)` for the Bosses port (contract in the Bosses section), the systems still missing V6.2's own FX
+   calls (towers' muzzle/smoke/ring at fire time, castle, keep: each port adds them with V6.2's names, snake_case), V6.2's
+   ground detail normal (gBump) and the castle's KS_CASTLE surfaces, volcano maps' red cast (V6.2 shot is much redder).
 Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
@@ -75,7 +79,7 @@ script `scripts/render/ks_post_import.gd` (project importer default) puts `shade
 **Shader** `shaders/ks_vertex_pbr.gdshader`: V6.2's vertex PBR + every spin/gait/writhe mode + hidden parts + spine bend.
 Per-instance data via MultiMesh INSTANCE_CUSTOM (set `use_instance_custom`) or the `ks_inst` instance uniform:
 x = distance walked, y = phase + floor(walk*64)*512, z = hidden-part bits + blow (fraction), w = spine bend.
-Not ported yet (FX thread): V6.2's cel ramp, rim light, detail noise, mud/blood tints, fracture (FRAC).
+Cel ramp, rim light and fracture: ported by the FX thread (see "FX, fracture, render look").
 Check by eye: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/gallery.gd -- --cat=vows --cols=8`.
 
 **Data** (`data/*.json`, 148 tables, via autoload `KsData.table("towers")`, `KsData.entry("towers", "heisha")`,
@@ -130,8 +134,13 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
   gun (rockets), tesla (chain + strikes) and throne (piercing spears), `auto_zap()` (Thunder Spire III+ on its own), tier picks
   (`offer_picks`, `set_pick`), synced towers (Q) volley with it. Plain HUD (crosshair, charge bar); the Z rifle mode is not ported.
+- `CastleCards` (`castle_cards.gd`): V6.2 pool/odds/deal/founding/offer with pity (P.luck), Loaded Dice, paid re-deal; `take(card, quiet)`.
+  The screen is `UI.choice` (rarity shown in the tag line). `Battle.harvest` added for the Harvest Moon card (Loot already reads it).
+- `Boons` (`boons.gd`): dragon (model exported by `export_castle.js <out> boons` -> `assets/castle/dragon.scn` + `dragon.json`,
+  flies a centripetal Catmull-Rom over the busiest road), storm, comet (a stand-in emissive sphere), oil, volley, bell, kami,
+  starfall, phoenix `rise()`. Stepped by Castle.update, reset by Castle.reset. Their FX are KsU.fx calls (bolt/ring/explosion/fire).
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
-  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
+  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
@@ -431,6 +440,9 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   caster hand swaps + PX.glow pulses, the special's flourish; PA zoom (RMB narrows fov by auto_arms zoom, default 14). The pilot
   export writes meta.px (bow tips LU/LL/bh, arrowL). Hand props are reparented to g and placed from the solved hand bone each
   frame (their BoneAttachment3D lagged the IK pose).
+- Chunk 14: CapShadow (`cap_shadow.gd`, Captain.shadow): a Decal blob under him (x1.9 piloting, grows with stride, fades by 2.5 m up,
+  on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
+  Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
@@ -631,6 +643,40 @@ goes to the title. No placeholder scene is left.
 - **Next chunks**: WeaponFind (needs Arms ownership: grant/has/set_main on Captain.arms), Threat markers, Game.sysErr/recover guards, Interp, an icon for the
   Windows exe (needs rcedit or a Windows export), a Windows build per finished wave.
 
+## FX, fracture, render look (thread "Port effects, fracture and render look", Dec 20-21)
+V6.2 section 11 FX (game.js 12985-14509), batch 47 BREAKING APART (Frac), MAT's lighting (6698-7400) and 04 RENDER's composite.
+Autoloads `FX`, `Ground`, `Frac` (scripts/fx/). Everything runs on the GPU in closed form: the CPU writes one row per particle /
+mark / death when it is born and nothing per frame (Chromebook first).
+- **API = V6.2's names in snake_case**, V6.2 arg order (`FX.sparks / glow / smoke / fire / ring / explosion / beam / bolt / streak /
+  muzzle / hit_spark / dir_sparks / impact / ram_death / text / light / after / spend / with_pri ...`, `Ground.mark / burn / blast /
+  zap / miss / ray / beam / kick / dirt / splash / ripple`, `Frac.add / fall / lie / ready_now / want`). Callers use `KsU.fx(&"name",
+  args)` or Bus "fx"(kind, {x,y,z,r,lv}) (ring, slam, spike, beam, sparks). V6.2 `Ground.pow` is `Ground.pow_of` (builtin name).
+  `bolt` / `streak` take (width, col) or (col, width) (Combat vs Bosses order). Combat's tracer now calls `FX.tracer`.
+- **Pools** (scripts/fx/fx_pool.gd etc.): one MultiMesh each; data packed in the 12 transform floats (fp32 in every renderer),
+  decoded by shaders/fx/fx_rows.gdshaderinc. Billboards (add/star/burst/spark/alpha/petal/flat/flame/imm/ink), ribbons (beams, bolts,
+  lightning, tracers), debris (chunks, gears, keys, plates from assets/fx/geo.json), 8 pooled OmniLights (Perf "lights"),
+  Label3D float text. Textures + debris geometry + consts exported by `tools/extract/export_fx.js` (assets/fx, data/fx_consts.json).
+- **Ground**: decals on the heightfield (global shader uniform `ks_height`), the burn map (global `ks_scorch`, 448^2, heals over
+  time; ks_ground chars/embers, ks_meadow shrivels), water ripples.
+- **Frac**: each kind's own model cut into pieces at runtime (FracGen = V6.2 fracGen on a WorkerThreadPool task; Bus "waveStart"
+  queues the wave's kinds; ~40-80 ms a kind), one MultiMesh per kind with shaders/fx/ks_frac.gdshader, one 8-texel row per death
+  in a float texture. Bursts, clean cuts (Captain blow.cut), giants' falls (topple/flat/tuck/curl/splay/slump/over/side) with
+  fall_fx. Enemies.die: a split giant falls first, spills after (`Frac.owed`; Battle waits for it, 6 s cap). Not done: Frac.boss.
+- **Render look** (scripts/fx/look.gd, `FX.look`): World._build_env calls `KsLook.env(e, region)`: LINEAR tonemap at exposure 1/12
+  + a 33^3 colour-correction LUT that holds V6.2's whole composite (exposure, ACES Narkowicz, sat, vibrance, split tone, contrast,
+  tint, lift); bloom off (Noah, batch 47). Ink outlines (shaders/fx/ink.gdshader, depth 2nd difference, medium+ tiers, setting
+  `outlines`), screen overlays (shaders/fx/screen.gdshader: vignette, grain; `FX.look.possess / over / hurt / flash / fade / desat`
+  like V6.2's R.uni). Lights: V6.2 used three r149 LEGACY units, so sun energy = sunI and ambient = hemi + env exactly (the old
+  sunI*0.55 / hemiI*0.9 fudge is gone); the sky's cubemap pass is V6.2's studio env (R.buildEnv) for reflections + sky light.
+  Every lit V6.2 shader has `light()` from shaders/ks_cel.gdshaderinc (cel ramp, cool fill, rolled-off GGX, warm rim); the captain
+  uses `hero` (CapRig sets a hero material: softer ramp, warm terminator band, stronger rim, heroGrade).
+- **Compatibility renderer**: its 8-bit buffer can't carry the /12 LUT range, so there the LUT spans 0..1 (KsLook.range_()).
+  Look checks belong in Forward+: in the cloud `sudo apt-get install -y mesa-vulkan-drivers` then
+  `xvfb-run -a godot --rendering-driver vulkan ...` renders Forward+ on llvmpipe (~30 s a shot).
+- **Tests / shots**: `tests/fx_shot.gd`, `tests/frac_shot.gd` (shots/fx), `tests/look_shot.gd -- --out=... --map=N --cam=cx,cy,cz,lx,ly,lz`
+  vs `node tools/extract/shot_v62.js out.png N cx,cy,cz,lx,ly,lz` (V6.2 at the same camera, quality high). Results in project
+  files port/fx/.
+
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
   brighter and scarier as they toughen. Don't call every enemy a ram.
@@ -646,6 +692,7 @@ goes to the title. No placeholder scene is left.
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
-- Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`).
+- Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+
+  with `--rendering-driver vulkan` after `sudo apt-get install -y mesa-vulkan-drivers`: the real look, see FX section).
 - Live (Noah's PC): Ziva's MCP tools run the game, send input, screenshot it and read errors.
 - Run tests one at a time.

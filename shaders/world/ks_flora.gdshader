@@ -19,6 +19,8 @@ void vertex() {
 	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	vec3 fc = CAMERA_POSITION_WORLD, fd = flora_eye - fc; float fl2 = max(dot(fd, fd), 1e-3);
 	float ft = clamp(dot(v_w - fc, fd) / fl2, 0.0, 1.0), fr = length(v_w - (fc + fd * ft));
@@ -33,3 +35,5 @@ void fragment() {
 	METALLIC = UV.y;
 	EMISSION = base * e;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

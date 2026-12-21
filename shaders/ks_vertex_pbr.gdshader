@@ -16,6 +16,7 @@ uniform vec3 charge_col : source_color = vec3(1.0, 0.8, 0.3);
 uniform float charge = 0.0;             // uCharge (possession / tower charge glow)
 uniform float heat = 0.0;               // uHeat (hot barrels)
 uniform bool use_instance_custom = false;
+uniform bool hero = false;              // KS_HERO: the captain's own cel light (CapRig sets it)
 instance uniform vec4 ks_inst = vec4(0.0);   // same layout as INSTANCE_CUSTOM, for plain MeshInstance3D
 
 varying float v_hide;
@@ -30,9 +31,12 @@ void vertex() {
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	if (v_hide > 0.5) discard;
 	vec3 base = srgb_to_linear(COLOR.rgb);
+	if (hero) { float hl = dot(base, vec3(0.2126, 0.7152, 0.0722)); base = mix(vec3(hl), base, 0.8) * 0.9; }   // MAT.heroGrade: the muted palette eased back before it is lit
 	float e = UV.x >= 0.0 ? UV2.x : 0.0;
 	ALBEDO = base * (1.0 - 0.6 * min(1.0, e));
 	AO = COLOR.a;   // the hero's baked AO (capBakeAO; 1 on every other model)
@@ -41,3 +45,5 @@ void fragment() {
 	METALLIC = UV.y;
 	EMISSION = base * e * emit_gain + charge_col * charge * (0.1 + min(e, 2.0) * 0.32) + vec3(1.0, 0.35, 0.08) * heat * smoothstep(0.0, 1.0, UV.y) * 0.6;
 }
+
+void light() { KS_CEL_LIGHT(hero) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

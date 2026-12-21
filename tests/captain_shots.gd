@@ -21,6 +21,7 @@ func _init() -> void:
 	await process_frame
 	C = root.get_node("Captain")
 	C.set_process(false)
+	C.shadow.always = true   # CapShadow shows only in a battle otherwise
 	C.set_look(stage)
 	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0
 	var side := Camera3D.new()

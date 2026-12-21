@@ -24,6 +24,7 @@ var manual := false             # tests drive step(dt) themselves
 var dev := false
 var auto_wave := false          # SAVE.settings.autoWave (Save overrides when present)
 var map_idx := 0
+var harvest := 0                 # batch 47 Harvest Moon card: twice the gold up to this wave (Castle cards)
 var map: Dictionary = {}
 var wave := 0
 var free := false
@@ -98,7 +99,7 @@ func start(mi: int, resume: Variant = null) -> void:
 	_build_paths()
 	Enemies.clear()
 	for s in ["Combat", "FX", "Units"]: _sys_call(s, "clear")
-	wave = 0; free = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
+	wave = 0; harvest = 0; free = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
 	Waves.dread.reset()
 	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
 	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0}
@@ -239,7 +240,8 @@ func update(dt: float) -> void:
 		wave_time += dt
 		if spawners.is_empty() and wave_time > 110.0:
 			for e in Enemies.list: e.frenzy = true
-		if spawners.is_empty() and Enemies.list.is_empty():
+		var fr := get_node_or_null("/root/Frac")
+		if spawners.is_empty() and Enemies.list.is_empty() and not (fr and fr.owed > 0):   # batch 47: a fallen giant may still spill its horde
 			wave_cleared()
 	elif dev and (state == "between" or state == "prep"):
 		between_t = maxf(between_t, 3.0); bonus_t = 0.0
