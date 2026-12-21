@@ -140,6 +140,8 @@ func _init() -> void:
 	_revive()
 	C.arms.set_main(C, "axe", 0)
 	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
+	var fe = S.enemies.list[0]   # a ram right in front, so the bites land whatever the field looks like
+	fe.alive = true; fe.hp = 400.0; fe.x = 0.0; fe.z = 3.2
 	for i in 10: _tick()
 	var fury := 0.0
 	for k in 3:   # the peak: a bite fills it, and it ebbs (or a Blood Rage spends it) between swings
