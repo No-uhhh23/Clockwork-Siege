@@ -779,7 +779,7 @@ func interact_target():
 	var fx := sin(cam_yaw)
 	var fz := cos(cam_yaw)
 	for t in towers():
-		if not ev(t, "form", true): continue
+		if not ev(t, "form", true) or (cmd != null and t == cmd): continue   # leading a barracks: F looks past it to the next tower
 		var dx: float = ev(t, "x") - x
 		var dz: float = ev(t, "z") - z
 		var d := Vector2(dx, dz).length()
@@ -1225,6 +1225,30 @@ func _damage(e, dmg: float, opts) -> void:
 # ================================================================= towers: hop in, hop out
 func start_leap(t, player := false) -> void:
 	if t == null or not ev(t, "form", true): return
+	var br: String = str(ev(t, "branch", ""))
+	if br == "A" and ev(t, "auto_dead", false):
+		Bus.emit("sfx", "deny", {}); Bus.emit("toast", "The automaton is wrecked · back next wave"); return
+	var Pz := _n("Possess")
+	if player and _battle_on() and t is Object and Pz and Pz.has_method("enter"):
+		# batch 34/37 (Noah): taking a tower is seamless: no leap to wait through. A barracks: the view glides into its automaton's
+		# shoes (Possess.enter); any other tower: a streak of light and he is in the gunner's seat at once.
+		var cu = ev(t, "cap_unit", null)
+		if br == "A" and cu != null and not ev(cu, "dead", false):
+			order = null; chase = false; leap = {}
+			if mode == "tower" and in_tower != t: leave_tower(false, true)
+			mode = "idle"
+			var pa_ = Pz.get("active")
+			if pa_ != null and pa_ != t: Pz.exit(true)
+			Pz.enter(t, { preserveView = true })
+			return
+		if br != "A" and not ev(t, "broken", false):
+			if mode == "tower" and in_tower != t: leave_tower(false, true)
+			order = null; chase = false; leap = {}
+			KsU.call_sys("FX", &"streak", [x, y + 1.2, z, float(ev(t, "x")), float(ev(t, "y", 0.0)) + tower_top(t) * 0.75, float(ev(t, "z")), [1, 1, 1]])
+			Bus.emit("sfx", "leap", { x = x, z = z })
+			x = float(ev(t, "x")); z = float(ev(t, "z")); y = float(ev(t, "y", 0.0))
+			enter_tower(t, true)
+			return
 	var from_tower = in_tower if mode == "tower" else null
 	var ay := y + (tower_top(from_tower) * 0.6 if from_tower != null else 0.0)
 	if from_tower != null: leave_tower(false, true)
@@ -1322,7 +1346,7 @@ func request_tower(t, opts := {}) -> bool:
 	var fz_: float = float(ev(in_tower, "z")) if mode == "tower" and in_tower != null else z
 	if Vector2(float(ev(t, "x")) - fx_, float(ev(t, "z")) - fz_).length() <= hop_range:
 		start_leap(t, opts.get("player", false)); return true
-	if Pz and Pz.get("active") and not Pz.get("remote"): Pz.exit(true, true)
+	if Pz and Pz.get("active") and not Pz.get("remote"): Pz.exit(true)
 	if mode == "tower": leave_tower(false)
 	order = { x = float(ev(t, "x")), z = float(ev(t, "z")), kind = "tower", target = t, player = opts.get("player", false) }
 	mode = "move"

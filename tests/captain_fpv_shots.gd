@@ -30,6 +30,19 @@ func _init() -> void:
 		_run(int(0.35 / rate * 60.0))
 		await _snap("%s%d_reload" % [it[0], it[1]])
 		C.inp.aim = false; _run(20)
+	# the depth pass: up against a wall the rig stays whole (V6.2 drew it in its own depth pass)
+	C.arms.set_main(C, "spear", 2)
+	C.inp.aim = true; _run(50)
+	var cam: Camera3D = C.camera
+	var wall := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(4, 4, 0.2)
+	wall.mesh = bm
+	root.add_child(wall)
+	wall.global_transform = Transform3D(cam.global_basis, cam.global_position - cam.global_basis.z * 0.45)
+	_run(2)
+	await _snap("wall_close")
+	wall.queue_free()
+	C.inp.aim = false; _run(20)
 	print("FPV SHOTS saved in ", out)
 	quit()
 

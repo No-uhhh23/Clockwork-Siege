@@ -24,7 +24,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-17 DONE (Dec 21)**, see "Captain + Arms" below. Next: FPV view guard / depth pass, E on a barracks while leading.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-18 DONE (Dec 21)**, see "Captain + Arms" below. Brief 4 has nothing big left (see the Captain section's last lines).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
@@ -486,8 +486,15 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   if in hop range, else run for it; player = chase: the view follows him, leap in at 7 m), and out past 8.6 m from the castle he
   turns and cuts at a ram already on him. take_control clears order/chase. For the integration thread: V6.2's strategic
   right-click on the ground = Captain.moveTo (Nb maps it to move_to); picking a far tower = requestTower(t, {player: true}).
+- Chunk 18: FPV view guard (CapFPV.guard: ~48 probes a mesh, thin rods skipped; the rig eases off the crosshair) and V6.2's FPV
+  depth pass as the shader's `ks_fpv` instance flag (shaders/ks_vertex_pbr.gdshader: POSITION.z squeezed into the nearest tenth,
+  reversed Z; CapFPV._fpv_mark sets it on every rig mesh), so the arms never clip into a wall (shot `wall_close` in
+  tests/captain_fpv_shots.gd). Seamless player leaps in battle (batch 34/37): a barracks with a live automaton = Possess.enter at
+  once, any other tower = FX.streak + straight into the seat; a wrecked automaton is denied. interact_target skips the barracks he
+  leads, so F there reaches the next tower.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
-- Not yet (next chunks): FPV view guard / depth pass, E on a barracks while leading.
+- Small leftovers: Esc in the village (Game owns Esc), enshrining a carried relic at the wall, Castle.hideFoot in the courtyard,
+  the guard's probes ignore finger skinning, tuning everything by hand on Noah's PC.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
