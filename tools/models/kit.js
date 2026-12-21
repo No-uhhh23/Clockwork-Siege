@@ -69,6 +69,9 @@ window.HD = (() => {
     return out;
   };
   HD.fillet = fillet;
+  // the point of an ellipsoid at (az, el) in B.shell's degrees, h above it; the outward direction there
+  HD.at = (c, r, az, el, h = 0) => { const a = az * Math.PI / 180, e = el * Math.PI / 180, n = [Math.cos(e) * Math.sin(a), Math.cos(e) * Math.cos(a), Math.sin(e)], g = n.map((v, i) => v / r[i]), l = Math.hypot(...g) || 1; return n.map((v, i) => c[i] + v * r[i] + g[i] / l * h); };
+  HD.out = (r, az, el) => { const a = HD.at([0, 0, 0], r, az, el), g = a.map((v, i) => v / (r[i] * r[i])), l = Math.hypot(...g) || 1; return g.map(v => v / l); };
   MB.prototype.revolve = function (prof, n, o = {}) { const rows = prof.map(([r, y]) => { const a = []; for (let i = 0; i < n; i++) { const t = (o.rot || 0) + i / n * TAU; a.push([Math.cos(t) * r, y, Math.sin(t) * r]); } return a; }); return this.surf(rows, Object.assign({ close: true }, o)); };
 
   // ------------------------------------------------------------------------------------------------ V6.2's primitives, smooth
@@ -301,6 +304,20 @@ window.HD = (() => {
       const L = foot[0] - knee[0], H = knee[1]; B.mat(K.dark); B.sweep([knee, [knee[0] + L * 0.62, H * 0.66, at(knee, foot, 0.34)[2]], [knee[0] + L * 0.95, H * 0.3, at(knee, foot, 0.7)[2]], [foot[0], r * 0.9, foot[2]]], [r * 0.82, r * 0.95, r * 0.66, r * 0.42], { sub: 3 });
       B.mat(K.iron); B.sweep([[knee[0] + L * 0.5, H * 0.74, at(knee, foot, 0.26)[2]], [knee[0] + L * 0.72, H * 0.55, at(knee, foot, 0.45)[2]], [knee[0] + L * 0.86, H * 0.42, at(knee, foot, 0.58)[2]]], [r * 0.98, r * 1.2, r * 0.85], { sub: 2, wear: 1 });
       B.mat(K.spike); K.seg([foot[0], r * 1.3, foot[2]], [foot[0] + sx * r * 0.2, 0, foot[2] + r * 0.2], r * 0.5, 0); B.nospin(); return K;
+    };
+    // a slender spider leg (same hip, reach and swing as bugLeg): one tapering limb, pinched at its joints, lapped cuffs, a row of thorns, a hooked toe
+    K.spiderLeg = (sx, hip, reach, kneeH, z, r, om, ph, amp = 0.45, o = {}) => {
+      const knee = [hip[0] + sx * reach * 0.5, hip[1] + kneeH, hip[2] + z * 0.4], foot = [hip[0] + sx * reach, 0, hip[2] + z], L = foot[0] - knee[0], H = knee[1], mz = (f) => lerp(knee[2], foot[2], f);
+      const F = [hip, [lerp(hip[0], knee[0], 0.42), lerp(hip[1], knee[1], 0.42) + r * 0.9, lerp(hip[2], knee[2], 0.42)], knee], T = [knee, [knee[0] + L * 0.42, H * 0.86, mz(0.2)], [knee[0] + L * 0.78, H * 0.52, mz(0.5)], [knee[0] + L * 0.96, H * 0.2, mz(0.8)], [foot[0], r * 0.5, foot[2]]];
+      const at = (P, t) => { const x = t * (P.length - 1), i = Math.min(P.length - 2, Math.floor(x)), q = (k) => P[clamp(i + k, 0, P.length - 1)]; return [0, 1, 2].map(c => cat(q(-1)[c], q(0)[c], q(1)[c], q(2)[c], x - i)); }, cut = (P, a, b, n = 4) => Array.from({ length: n }, (_, i) => at(P, lerp(a, b, i / (n - 1))));
+      sw.swingD(B, hip[0], hip[1], hip[2], 0, 1, -sx * 0.55, amp, om, ph);
+      B.mat(K.dark); K.ball(...hip, r * 1.5); B.sweep(F, (t) => r * (0.8 + 0.45 * Math.sin(t * Math.PI)), { sub: 3 }); B.sweep(T, (t) => r * (0.4 + 0.5 * (1 - t) + 0.12 * Math.sin(t * Math.PI * 3)), { sub: 3 });
+      B.mat(o.m || K.rust); B.sweep(cut(F, 0.12, 0.52), [r * 1.2, r * 1.7, r * 1.36], { sub: 2, wear: 1 }); B.mat(o.m2 || K.iron); B.sweep(cut(F, 0.46, 0.92), [r * 1.24, r * 1.48, r * 1.0], { sub: 2, wear: 1 });
+      B.mat(o.m || K.rust); B.sweep(cut(T, 0.05, 0.4), [r * 0.95, r * 1.32, r * 0.92], { sub: 2, wear: 1 }); B.mat(o.m2 || K.iron); B.sweep(cut(T, 0.46, 0.74), [r * 0.82, r * 1.0, r * 0.66], { sub: 2, wear: 1 });
+      B.mat(K.brass); B.push().t(...knee).rx(Math.PI / 2); B.revolve(fillet([[0, -r * 1.15], [r * 0.6, -r * 1.1], [r * 0.98, -r * 0.7], [r * 0.98, r * 0.7], [r * 0.6, r * 1.1], [0, r * 1.15]], r * 0.2, 1), HD.sides(r, 8, 16)); B.pop();
+      B.mat(o.spur || K.spike); K.horn([knee[0], knee[1] + r * 0.6, knee[2]], [sx * 0.5, 1, 0], r * 2.6, r * 0.44, 0.35, [sx, 0, 0]);
+      for (const t of o.thorns || [0.24, 0.42, 0.6]) { const p = at(T, t); K.horn([p[0] + sx * r * 0.7, p[1], p[2]], [sx, 0.55, 0], r * 1.7 * (1.2 - t), r * 0.24, 0.3, [0, -1, 0]); }
+      B.sweep([at(T, 0.93), [foot[0], r * 0.55, foot[2]], [foot[0] + sx * r * 0.35, 0, foot[2] + r * 0.45]], [r * 0.5, r * 0.36, r * 0.05], { sub: 2 }); B.nospin(); return K;
     };
     // a round head of iron with thorns all over it
     K.mace = (x, y, z, r, n = 10) => { B.mat(K.dark); K.ball(x, y, z, r); B.mat(K.iron); for (const a of [0, 1]) { B.push().t(x, y, z); if (a) B.rx(Math.PI / 2); hd.torus.call(B, r * 0.985, r * 0.09); B.pop(); } K.spikes(x, y, z, r, r, r, n, r * 0.72, r * 0.2, 7, -0.95); return K; };
