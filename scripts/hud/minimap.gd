@@ -92,6 +92,7 @@ func _draw() -> void:
 		draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), col)
 	# the castle
 	if not radar or (cc - c).length() < R0 - 5: draw_circle(cc, 5 if radar else 7, Color("#ff5a3a") if float(Nb.v("Castle", "hitT", 0.0)) > 0 else Color(1, 0.82, 0.48, 0.85))
+	_loot(c, R0)
 	_foes(c, R0, sc)
 	_edge_glow(c, R0)
 	if radar:
@@ -198,6 +199,27 @@ func _radar_top(c: Vector2, R0: float, _sc: float) -> void:
 			pts.append(e + q.rotated(a) * pk)
 		draw_colored_polygon(pts, Color("#ffd27a"))
 		draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.08, 0.05, 0.02, 0.9), 2)
+
+## relics (pulsing gold dots) and upgrade pickups (a pulsing plus in their rarity's colour; on the radar, off-disc ones sit on
+## the rim, batch 17)
+func _loot(c: Vector2, R0: float) -> void:
+	var L := Nb.node("Loot")
+	if L == null: return
+	var T := Time.get_ticks_msec() / 1000.0
+	for r in L.relics:
+		var p := to_map(r.x, r.z)
+		if radar and (p - c).length() > R0 - 4: continue
+		draw_circle(p, 4 + sin(T * 5), Color("#ffe9a0"))
+	var RAR: Dictionary = KsData.table("rarity")
+	for g in L.gears:
+		if not g.tok: continue
+		var col := Color(RAR.get(Nb.do("Armory", "gear", [g.id], {}).get("rarity", "token"), RAR.token).col)
+		var p := to_map(g.x, g.z)
+		var sz := 4 + sin(T * 6)
+		if radar and (p - c).length() > R0 - 5:
+			p = c + (p - c).normalized() * (R0 - 5); sz = 4
+		draw_rect(Rect2(p - Vector2(sz, 1.5), Vector2(sz * 2, 3)), col)
+		draw_rect(Rect2(p - Vector2(1.5, sz), Vector2(3, sz * 2)), col)
 
 ## an arc clipped to the radar's disc (drawn in short pieces, only those inside)
 func _clip_arc(c: Vector2, R0: float, o: Vector2, r: float, col: Color) -> void:
