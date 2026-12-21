@@ -18,6 +18,8 @@ uniform vec4 holes_a = vec4(0.0);
 uniform vec4 holes_b = vec4(0.0);
 uniform vec3 hole_r = vec3(0.0, 0.0, -1.0);
 uniform vec3 hole_o = vec3(0.0);
+uniform float ash = 0.0;                // 1 on ash-region maps (V6.2 castleStage: wall #3a3330, roof #1d1c1f); CastleView.build sets it
+uniform float detail = 2.0;             // uDetail: 2 full (with bump), 1 no bump (low), 0 none (lite); CastleView.kit_lod sets it
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
 
@@ -28,7 +30,19 @@ void vertex() {
 	v_cp = (MODEL_MATRIX * vec4(p, 1.0)).xyz - hole_o;
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
+	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);   // written on every path (see ks_vertex_pbr.gdshader)
 }
+
+#include "res://shaders/ks_cel.gdshaderinc"
+
+// KS_CASTLE (V6.2 batch 45/46, game.js 7029-7033 / 7206-7268 / 7283): each castle surface is told apart by its finish
+// (roughness / metal / colour) and gets its own procedural weathering, laid on the face's own plane: stone (mottling, grain,
+// damp, grime low down), lime plaster (mottling, trowel, rain streaks, yellowed patches), wood (fibres, rings, boards, knots),
+// fired tiles (smoke mottling, lichen) and thatch (straws in bundles). Height feeds a bump. Fades out 45-150 m, off on lite.
+float cH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cN(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(cH(i), cH(i + vec2(1.0, 0.0)), u.x), mix(cH(i + vec2(0.0, 1.0)), cH(i + vec2(1.0, 1.0)), u.x), u.y); }
+float cF(vec2 p){ return cN(p) * 0.55 + cN(p * 2.13 + 7.3) * 0.3 + cN(p * 4.37 - 3.1) * 0.15; }
 
 void fragment() {
 	if (v_hide > 0.5) discard;
@@ -45,10 +59,82 @@ void fragment() {
 	}
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	float e = UV.x >= 0.0 ? UV2.x : 0.0;
-	ALBEDO = base * (1.0 - 0.6 * min(1.0, e));
+	float rgh = UV.x, mtl = UV.y;
+	if (ash > 0.5) {   // the plaster (FIN.plaster #ebe6dc) and roof tiles (FIN.tile #2f3740) the stage was built with, at any shade
+		vec3 cs = COLOR.rgb, Ps = vec3(0.9216, 0.902, 0.8627), Ts = vec3(0.1843, 0.2157, 0.251);
+		float kp = dot(cs, Ps) / dot(Ps, Ps), kt = dot(cs, Ts) / dot(Ts, Ts);
+		if (mtl < 0.05 && rgh > 0.8 && length(cs - kp * Ps) < 0.012) base = srgb_to_linear(clamp(kp * vec3(0.2275, 0.2, 0.1882), 0.0, 1.0));
+		else if (abs(mtl - 0.15) < 0.04 && abs(rgh - 0.6) < 0.05 && length(cs - kt * Ts) < 0.012) { base = srgb_to_linear(clamp(kt * vec3(0.1137, 0.1098, 0.1216), 0.0, 1.0)); rgh = 0.5; mtl = 0.2; }
+	}
+	float ksCH = 0.0, ksCR = -1.0;
+	vec3 alb = base;
+	{
+		vec3 cP = v_cp, cNo = cross(dFdx(v_cp), dFdy(v_cp));
+		cNo = cNo / max(length(cNo), 1e-8); if (cNo.y < 0.0) cNo = -cNo;
+		bool cFlat = cNo.y > 0.92, cRoof = cNo.y > 0.28 && !cFlat;
+		vec2 cUV = cFlat ? cP.xz : (abs(cNo.x) > abs(cNo.z) ? vec2(cP.z, cP.y) : vec2(cP.x, cP.y));
+		vec3 cTD = cRoof ? normalize(vec3(0.0, -1.0, 0.0) + cNo * cNo.y) : vec3(0.0, -1.0, 0.0), cTA = cRoof ? cross(cNo, cTD) : vec3(1.0, 0.0, 0.0);
+		vec2 cSL = vec2(dot(cP, cTA), dot(cP, cTD));
+		float cFw = max(max(fwidth(cUV.x), fwidth(cUV.y)), 1e-4);
+		vec3 cc = alb;
+		float cL = dot(cc, vec3(0.2126, 0.7152, 0.0722)), cMx = max(cc.r, max(cc.g, cc.b)), cMn = min(cc.r, min(cc.g, cc.b)), cS = (cMx - cMn) / max(cMx, 1e-4);
+		float cRo = rgh, cMe = mtl, cFd = (1.0 - smoothstep(45.0, 150.0, length(VERTEX))) * step(0.5, detail);
+		int cK = 0;   // 1 stone, 2 plaster, 3 wood, 4 tile, 5 thatch
+		if (cMe > 0.5 || e > 0.2 || cFd <= 0.0) cK = 0;
+		else if (cMe > 0.1 && cMe < 0.35 && cRo > 0.4 && cRo < 0.72) cK = 4;
+		else if (cMe < 0.1 && cRo > 0.94 && cS > 0.4) cK = 5;
+		else if (cMe < 0.1 && cRo > 0.64 && cRo < 0.89 && cS > 0.4 && cc.r >= cc.g && cc.g >= cc.b) cK = 3;
+		else if (cMe < 0.1 && cRo > 0.84 && cL > 0.4 && cS < 0.3) cK = 2;
+		else if (cMe < 0.1 && cRo > 0.84 && cS < 0.36) cK = 1;
+		if (cK == 1) {
+			float sm = cF(cUV * 1.3 + cP.zx * 0.4), sg = cN(cUV * 17.0);
+			cc *= (0.84 + 0.3 * sm) * (0.94 + 0.12 * sg);
+			cc = mix(cc, cc * vec3(0.84, 0.94, 0.78), smoothstep(0.6, 0.86, cF(cUV * 0.5 + 4.0)) * 0.5);
+			cc *= mix(0.78, 1.0, smoothstep(0.0, 1.6, cP.y));
+			ksCH = (sm - 0.5) * 0.02 + sg * 0.003;
+		} else if (cK == 2) {
+			float mot = cF(cUV * 0.45 + 2.0), grain = cN(cUV * 31.0), trow = cN(vec2(cUV.x * 1.3 + cN(cUV * 0.7) * 2.0, cUV.y * 8.0));
+			float streak = smoothstep(0.56, 0.9, cN(vec2(cUV.x * 3.1, cUV.y * 0.22 + cUV.x * 0.1)));
+			cc *= (0.9 + 0.13 * mot) * (0.975 + 0.05 * grain) * (0.97 + 0.05 * trow);
+			cc *= 1.0 - (cFlat ? 0.0 : 0.22 * streak + 0.14 * smoothstep(0.58, 0.88, cN(vec2(cUV.x * 8.0, cUV.y * 0.4))));
+			cc = mix(cc, cc * vec3(0.87, 0.85, 0.79), smoothstep(0.52, 0.86, cF(cUV * 0.75 + 9.0)) * 0.55);
+			cc = mix(cc, cc * vec3(0.82, 0.8, 0.75), (1.0 - smoothstep(0.0, 1.4, cP.y)) * 0.65);
+			ksCH = grain * 0.0018 + trow * 0.003 + mot * 0.002;
+		} else if (cK == 3) {
+			vec2 w = cUV;
+			float fk = clamp(1.0 - cFw * 28.0, 0.0, 1.0);
+			float fib = mix(0.5, cN(vec2(w.x * 42.0 + cN(w * vec2(1.7, 0.5)) * 5.0, w.y * 1.4)), fk);
+			float ring = 0.5 + 0.5 * sin((w.x * 16.0 + cF(w * vec2(1.2, 0.25)) * 7.0) * 3.14159);
+			float board = cH(vec2(floor(w.x / 0.26), 4.4)), knot = smoothstep(0.08, 0.0, length(vec2(fract(w.x / 0.26) - 0.5, fract(w.y / 1.7 + board) - 0.5) * vec2(0.26, 1.7))) * step(0.7, board);
+			cc *= (0.78 + 0.28 * fib) * (0.9 + 0.16 * ring) * (0.9 + 0.18 * board);
+			cc *= 1.0 - 0.45 * knot;
+			ksCH = fib * 0.003 * fk + ring * 0.002 - knot * 0.004;
+			ksCR = clamp(cRo + (fib - 0.5) * 0.14, 0.35, 1.0);
+		} else if (cK == 4) {
+			cc *= 0.88 + 0.22 * cF(cUV * 1.9);
+			cc = mix(cc, cc * vec3(0.95, 1.05, 0.88) + vec3(0.008, 0.01, 0.004), smoothstep(0.62, 0.88, cF(cP.xz * 0.5)) * 0.4);
+		} else if (cK == 5) {
+			vec2 sl = cRoof ? cSL : cUV.yx;
+			float stl = cN(vec2(sl.x * 55.0, sl.y * 2.5)), bund = cF(vec2(sl.x * 3.0, sl.y * 0.8));
+			cc *= (0.68 + 0.46 * stl) * (0.84 + 0.3 * bund);
+			ksCH = stl * 0.01 + bund * 0.006;
+		}
+		if (cK > 0) alb = mix(alb, cc, cFd);
+		ksCH *= cFd;
+	}
+	if (detail > 1.5) {   // the stones, tiles and grain stand out of the surface (V6.2 normal_fragment_maps, KS_CASTLE)
+		vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX), nn = NORMAL;
+		vec3 r1 = cross(dpy, nn), r2 = cross(nn, dpx);
+		float det = dot(dpx, r1);
+		vec3 grad = sign(det) * (dFdx(ksCH) * r1 + dFdy(ksCH) * r2);
+		NORMAL = normalize(abs(det) * nn - grad);
+	}
+	ALBEDO = alb * (1.0 - 0.6 * min(1.0, e));
 	AO = COLOR.a;   // the hero's baked AO (capBakeAO; 1 on every other model)
 	AO_LIGHT_AFFECT = 0.4;
-	ROUGHNESS = clamp(UV.x, 0.04, 1.0);
-	METALLIC = UV.y;
+	ROUGHNESS = ksCR >= 0.0 ? ksCR : clamp(rgh, 0.04, 1.0);
+	METALLIC = mtl;
 	EMISSION = base * e * emit_gain + charge_col * charge * (0.1 + min(e, 2.0) * 0.32) + vec3(1.0, 0.35, 0.08) * heat * smoothstep(0.0, 1.0, UV.y) * 0.6;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)
