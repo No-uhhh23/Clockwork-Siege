@@ -385,18 +385,18 @@ data/*.json; constants V6.2 never put on `__ks` are at the top of each script). 
   V6.2 field declared: statuses Combat writes, blocker, castle state, gait), `FoeMath` (helpers + `FoeMath.sys("Name")`, the
   optional-neighbour lookup every cross-system call goes through), `enemies.gd` (spawn, update, damage/plates/shells/boss
   pacing, kill + split pop, grid queries `in_radius` / `for_radius` / `find` / `nearest_n` / `key_world`, `render()`).
-- **Rendering**: one MultiMeshInstance3D per foe kind (made on first spawn, grows by doubling), buffer written in one call:
-  12 transform + 4 colour (white) + 4 custom (x dist, y phase, z hide + tuck, w spine bend) for shaders/ks_vertex_pbr with
-  `use_instance_custom`. Colours must stay on: without them the Compatibility renderer reads the custom data as COLOR.
-  Bosses draw here too until a `Bosses` autoload with `render()` exists.
+- **Rendering**: one `KsHordeMesh` per foe kind (scripts/render/horde_mesh.gd, made on first spawn; Units uses it too), see "Drawing
+  a horde" below. Each body is 20 floats: 12 transform + 4 colour (white) + 4 custom (x dist, y phase, z hide + tuck, w spine
+  bend), written in one call per list. Colours must stay on: without them the Compatibility renderer reads the custom data as COLOR.
+  Bosses draw themselves (`Bosses.render()`).
 - **Foe material** `shaders/ks_mob.gdshader` (V6.2 MAT 'mob' + KS_INST): menace paint (`Enemies.set_menace(mi, w)`, Battle sets
   it per wave), battle-worn iron detail (`Enemies.set_detail(false)` on low tiers), worn edges, status rims (hit flash, burning,
   slowed, marked; full-menace flag for warlords/brutes/wardens). Custom y packs floor(phase*64) + 1024 * fx bits (see the
   shader header). The animation code both shaders share now lives in `shaders/ks_vertex_pbr.gdshaderinc` (`ks_deform`); edit
   it there, not in ks_vertex_pbr.gdshader.
-- **Far meshes** (V5.2 pillar 2c): each kind gets a second MultiMesh from the importer's own LOD (first LOD with <= 60% of the
-  triangles; same vertices, so legs still walk). Switch distance = `Enemies.lod_d` (40) x 70/fov x clamp(length*scale/2,
-  0.6, 3), 8% hysteresis; `Perf.lod_d()` / `Perf.horde_lod()` override when Perf exists.
+- **Far meshes** (V5.2 pillar 2c): up to two per kind, from the importer's own LODs (same vertices, so legs still walk). First
+  switch = `Enemies.lod_d` (the tier's lodD, at most 40) x `Perf.horde_lod()` x 70/fov x clamp(length*scale/2, 0.6, 3), 8%
+  hysteresis; the second at `k2` x that, where its error looks no larger on screen.
 - **scripts/waves/**: `waves.gd` (class FoeWaves: make / compose / opener, FOE_INTRO, size windows, warlords, brutes, giants,
   titans, heart wardens, spider cap), `siege_director.gd` (`Waves.siege`, V6.2 Siege), `dread_keeper.gd` (`Waves.dread`).
 - **scripts/battle/**: `battle.gd` (session; steps Battle + siege + Enemies at the physics rate, `Enemies.render()` per frame;
@@ -721,7 +721,7 @@ tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class own
   `BlackSun.drop` if present), roamers (ninja sprint, hound / spider pounce, prowl), separate, unstick (lava/water rescue),
   solid_push (towers, rocks, groves, castle wall, vaulting the outer wall: uses `Castle.wall_r / outer_r / sec / sec_idx /
   wall_mat` once Castle exists), no_warp, trap_mesh (caltrops), set_rally, layout_posts, follow_spot (needs `Captain.cmd`).
-  Drawing: one MultiMesh per type (+ far LOD from the importer like Enemies), shaders/ks_vertex_pbr with V6.2's GPU gait (custom
+  Drawing: one KsHordeMesh per type (like Enemies), shaders/ks_vertex_pbr with V6.2's GPU gait (custom
   x = stride, y = phase + walk weight, z = blow) and the batch-28 strike/twist, vow tint in the instance colour.
   Ticking: Tower.update -> Units.update_tower; `Units.update(dt)` = separate + unstick + Crowd + Guards, in Game.step_sim's SIM_SYS
   right after Towers (Game turns Units.auto_tick off); without Game, Units._process runs `step(dt)` (= update + Villagers) while
@@ -966,6 +966,28 @@ mark / death when it is born and nothing per frame (Chromebook first).
   the field) did not reproduce in a second run; new foe kinds cost only 1-3 ms on first spawn.
 - Balance: realm 1 sims to wave 12, 6 seeds each: 2 early losses (first dread wave, waves 5-6) with these changes vs 1 without;
   same failure mode both ways, within the known variance (HANDOFF QA: Godot and V6.2 both lose some seeds there).
+
+## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
+
+- `scripts/render/horde_mesh.gd` (KsHordeMesh) owns a kind's MultiMeshes: 3 distance meshes for the picture, and separate
+  shadows-only MultiMeshes (one per distance, a mesh step lower). `Enemies.render` / `Units.render` write each body once, into
+  `slots[distance * 2 + (0 in view, 1 out of view)]`; `flush()` joins the lists for the shadows. Bodies out of view are left out of
+  the picture, and past `SHADOW_PAD` (24 m off screen) are not written at all. The shadow lists have true bounds (computed by the
+  renderer from the buffer, spare rows filled with copies), so each of the sun's 4 cascades draws only the lists it touches; before,
+  an 800 m box put every foe's full mesh in all four.
+- **When**: `KsHordeMesh.LateDraw` (process_priority 90000: after Captain / Possess / Keep moved the camera, before Interp's restore).
+  Battle._process no longer renders. While paused or after a battle it draws again only if the camera moved. Anything that moves
+  the camera later than 90000 would see foes missing at the screen's edge.
+- Hidden parts fold into one point in the vertex stage (ks_mob, ks_vertex_pbr): no `discard`, so the depth and shadow passes run no
+  fragment shader. ks_mob works out its rust and oil-run noise only where they show (same picture).
+- Tier knobs that were never wired now are (V6.2 Q.casters / detail / lodD): Low = only big foes and automatons cast shadows, Lite =
+  no foe or troop shadows and no iron detail. Medium and up keep every shadow (V6.2's governor dropped them at 180+ foes; we don't).
+- `tests/draw_profile.gd -- [--n=400] [--realm] [--tier] [--view=field|high|foot|all] [--frames] [--out]`: triangles, draws, GPU time
+  with the sim held, with / without the foes and their shadows, plus a picture for before / after. 400 foes, High, foes only
+  (picture / shadow triangles): field 600k / 2.20M -> 300k / 1.03M, high 744k / 2.78M -> 457k / 0.86M, foot 516k / 1.92M ->
+  200k / 0.74M. Enemies.render on the cloud vCPU (headless): 1.4 -> 1.1 ms field and foot, 1.3 -> 1.3 ms high (all in view).
+  What is left there is the per-foe GDScript loop (~3 us a foe; flush is 0.04 ms): a candidate for the C++ extension.
+- Open: real-card figures with this version (the PC thread measured the version before it).
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).

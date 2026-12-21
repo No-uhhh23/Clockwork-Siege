@@ -30,9 +30,10 @@ var sim_t := 0.0
 var root3d: Node3D
 
 var _types := {}                  # type -> merged UNIT_TYPES entry + model sidecar
-var _kinds := {}                  # type -> {mmi, mm, buf, n, L}
+var _kinds := {}                  # type -> KsHordeMesh, or null (no model)
 var _sq := {}                     # tower -> per-squad timers (assign_t, volley_cd, meteor_t, sun_t, fy)
 var _mat: ShaderMaterial
+var _casters := "all"             # V6.2 Q.casters
 var _trap_mesh: Mesh
 var auto_arms := {}
 var form_arms := {}
@@ -51,8 +52,12 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/ks_vertex_pbr.gdshader")
 	_mat.set_shader_parameter("use_instance_custom", true)
+	add_child(KsHordeMesh.LateDraw.new(render, func() -> bool: return true))
+	var perf := FoeMath.sys("Perf")
+	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {}))
 	var bus := KsU.node("Bus")
 	if bus:
+		bus.on("perfTier", func(k = null, q = null, _c = null): _on_tier(k, q))
 		bus.on("possessCommand", func(t = null, _b = null, _c = null): command(t))
 		bus.on("possessExit", func(t = null, _b = null, _c = null): if t != null and _cmd() == t: end_command(t))
 
@@ -110,7 +115,6 @@ func _update_command() -> void:
 func _process(dt: float) -> void:
 	var B := FoeMath.sys("Battle")
 	if auto_tick and B and B.active and dt > 0.0: step(minf(dt, 0.1))
-	render()
 
 ## V6.2 SIM_SYS 'units' + 'crowd' (after Towers, before Combat): Units.separate + unstick, then Crowd.update. Game.step_sim calls this.
 func update(dt: float) -> void:
@@ -191,8 +195,7 @@ func clear() -> void:
 	for u: Unit in list: u.release_all()
 	list.clear(); _sq.clear(); royal = null
 	for k in _kinds:
-		var K: Dictionary = _kinds[k]; K.n = 0; _flush(K)
-		if not K.L.is_empty(): K.L.n = 0; _flush(K.L)
+		if _kinds[k]: _kinds[k].clear()
 
 func remove_tower(t: Variant) -> void:
 	for u: Unit in t.units: u.release_all()
@@ -974,51 +977,35 @@ func _build_trap_mesh() -> Mesh:
 	return st.commit()
 
 # ------------------------------------------------------------------------------------------------------------- drawing
-func _kind(k: String) -> Dictionary:
+func _kind(k: String) -> KsHordeMesh:
 	if _kinds.has(k): return _kinds[k]
 	var E := _E()
 	var mesh: Mesh = E._load_mesh("units", k) if E else null
-	if mesh == null: _kinds[k] = {}; return {}
-	var K := {"mmi": null, "mm": null, "buf": PackedFloat32Array(), "n": 0, "L": {}}
-	_mk(K, mesh, k)
-	var far: Mesh = E._far_mesh(mesh)
-	if far: var L := {"mmi": null, "mm": null, "buf": PackedFloat32Array(), "n": 0}; _mk(L, far, k + "_far"); K.L = L
-	_kinds[k] = K
-	return K
+	var H: KsHordeMesh = KsHordeMesh.new(root3d, k, mesh, _mat) if mesh else null
+	if H: H.casts = _casts(k)
+	_kinds[k] = H
+	return H
 
-func _mk(K: Dictionary, mesh: Mesh, nm: String) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true
-	mm.mesh = mesh; mm.instance_count = 16; mm.visible_instance_count = 0
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = nm; mmi.multimesh = mm; mmi.material_override = _mat
-	mmi.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800))
-	root3d.add_child(mmi)
-	K.mm = mm; K.mmi = mmi; K.buf.resize(16 * STRIDE)
+## V6.2 `casters`: every warrior, on Low only the automatons, on Lite none
+func _casts(k: String) -> bool: return _casters == "all" or (_casters == "big" and k.begins_with("acap"))
 
-func _flush(K: Dictionary) -> void:
-	if K.is_empty() or K.mm == null: return
-	var mm: MultiMesh = K.mm
-	mm.visible_instance_count = K.n
-	K.mmi.visible = K.n > 0
-	if K.n > 0: RenderingServer.multimesh_set_buffer(mm.get_rid(), K.buf)
+func _on_tier(_key: Variant, q: Dictionary) -> void:
+	_casters = str(q.get("casters", "all"))
+	for k in _kinds: if _kinds[k]: _kinds[k].casts = _casts(k)
 
 static func _e_out(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
 static func _e_io(t: float) -> float: t = clampf(t, 0, 1); return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
 
 ## every live warrior into its type's MultiMesh (V6.2 Units.render, batch 28 blow, batch 34 gait, batch 44 far meshes)
 func render() -> void:
-	for k in _kinds:
-		var K: Dictionary = _kinds[k]
-		if K.is_empty(): continue
-		K.n = 0
-		if not K.L.is_empty(): K.L.n = 0
+	for k in _kinds: if _kinds[k]: _kinds[k].begin()
 	if list.is_empty() and _kinds.is_empty(): return
 	var cam := get_viewport().get_camera_3d() if get_viewport() else null
-	var cp0 := cam.global_position if cam else Vector3.ZERO
+	var V := KsHordeMesh.View.new(cam)
 	var perf := FoeMath.sys("Perf"); var E := _E()
-	var lod_k: float = (perf.lod_d() if perf and perf.has_method("lod_d") else (E.lod_d if E else 40.0)) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
+	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
+	var held := get_tree().paused   # a paused battle seen from a moving camera: no steps to read a gait from
 	var now := Time.get_ticks_msec() / 1000.0
 	var C := _C(); var P := _P(); var cu: Variant = _captain_unit()
 	var sword_sc := float(ty("sword").scale) * 2.0
@@ -1029,14 +1016,9 @@ func render() -> void:
 			if KsU.g(C, &"pilot", null) != null: continue
 			var A: Variant = C.act   # the automaton plays its own strike when he attacks (a fresh lunge per swing)
 			if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
-		var K0 := _kind(u.type)
-		if K0.is_empty(): continue
+		var H := _kind(u.type)
+		if H == null: continue
 		var T := ty(u.type)
-		var K := K0
-		if cam and not K0.L.is_empty():
-			var dd := lod_k * clampf((2.0 if u.cap else float(T.scale)) * 0.6, 0.6, 2.5) * (0.92 if u.lod else 1.08)
-			u.lod = Vector3(u.x, u.y, u.z).distance_squared_to(cp0) > dd * dd and cu != u
-			if u.lod: K = K0.L
 		var sc: float = (sword_sc if u.cap else float(T.scale)) * (FoeMath.out_back(u.spawn_t) if u.spawn_t < 1 else 1.0)
 		if u.dead: sc *= maxf(0.0, u.death_t / 0.6)
 		# batch 28: a blow is a fast thrust and a slower recovery, the body twisting into it
@@ -1048,7 +1030,7 @@ func render() -> void:
 		var bob := 0.0; var g_pitch := 0.0; var g_roll := 0.0
 		if u.ph < 0: u.ph = randf() * 20
 		if GT is Array:
-			var gdt := 0.0 if is_nan(u._gt) else minf(0.25, maxf(0.0, now - u._gt))
+			var gdt := 0.0 if is_nan(u._gt) or held else minf(0.25, maxf(0.0, now - u._gt))
 			var mv := 0.0 if is_nan(u._gx) else KsU.hyp(u.x - u._gx, u.z - u._gz)
 			u._gx = u.x; u._gz = u.z; u._gt = now
 			if gdt > 0:
@@ -1068,13 +1050,27 @@ func render() -> void:
 			u._lx = u.x; u._lz = u.z
 		var pitch := g_pitch - lunge * 0.42 + ((1 - u.death_t / 0.6) * 1.2 if u.dead else 0.0)
 		var yw := u.yaw + twist; var roll := (0.15 if u.hurt_t > 0 else 0.0) + twist * 0.25 + g_roll
-		var j: int = K.n
-		var mm: MultiMesh = K.mm
-		if j >= mm.instance_count:
-			mm.instance_count = mm.instance_count * 2
-			K.buf.resize(mm.instance_count * STRIDE)
-		K.n = j + 1
-		var buf: PackedFloat32Array = K.buf
+		# which list: in view or only its shadow, and which distance mesh (batch 44; see KsHordeMesh)
+		var off := 0
+		var rel := Vector3(u.x, u.y, u.z) - V.cp
+		if V.on:
+			var dep := rel.dot(V.fw)
+			var past := maxf(absf(rel.dot(V.rt)) * V.cx - dep * V.sx, absf(rel.dot(V.up)) * V.cy - dep * V.sy) - H.rad * sc - 1.5   # (leaps)
+			if past > KsHordeMesh.VIEW_PAD:
+				if past > KsHordeMesh.SHADOW_PAD: continue
+				off = 1
+		var lod := 0
+		if cam and H.tiers > 1 and cu != u:
+			var dd := lod_k * clampf((2.0 if u.cap else float(T.scale)) * 0.6, 0.6, 2.5)
+			var ds := rel.length()
+			if ds > dd * (0.92 if u.lod > 0 else 1.08):
+				lod = 2 if H.tiers > 2 and ds > dd * H.k2 * (0.92 if u.lod > 1 else 1.08) else 1
+		u.lod = lod
+		var S := H.slots[lod * 2 + off]
+		var j := S.n
+		if j >= S.cap: S.grow()
+		S.n = j + 1
+		var buf := S.buf
 		var cy := cos(yw); var sy := sin(yw); var cpp := cos(pitch); var spp := sin(pitch); var cr := cos(roll); var sr := sin(roll)
 		var px := u.x + sin(u.yaw) * lunge
 		var py := u.y + bob + (sin((1 - u.leap_t / 0.42) * PI) * 1.3 if u.leap_t > 0 else 0.0)
@@ -1092,11 +1088,7 @@ func render() -> void:
 			buf[o + 16] = u.gd + u.lunge_t * 0.6; buf[o + 17] = u.ph
 		buf[o + 18] = minf(0.999, maxf(0.0, strike))
 		buf[o + 19] = 0.0
-	for k in _kinds:
-		var K: Dictionary = _kinds[k]
-		if K.is_empty(): continue
-		_flush(K)
-		if not K.L.is_empty(): _flush(K.L)
+	for k in _kinds: if _kinds[k]: _kinds[k].flush()
 
 ## counts for HUDs and tests
 func alive_n(t: Variant = null) -> int:

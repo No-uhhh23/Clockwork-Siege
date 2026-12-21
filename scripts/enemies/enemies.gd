@@ -66,9 +66,10 @@ var _rng := RandomNumberGenerator.new()
 
 # rendering: one MultiMesh per kind
 var root3d: Node3D
-var _kinds: Dictionary = {}        # id -> {mmi, mm, buf, n, cap}
+var _kinds: Dictionary = {}        # id -> {H: KsHordeMesh, top} ({} = no model)
 var _mat: ShaderMaterial
-var lod_d := 40.0                  # far-mesh distance at 70 deg fov for a 2 m foe (V6.2 R.Q.lodD; Perf.lod_d() overrides)
+var _casters := "all"               # V6.2 Q.casters
+var lod_d := 40.0                  # far-mesh distance at 70 deg fov for a 2 m foe (V6.2 R.Q.lodD of the quality tier, at most 40)
 var menace := 0.5
 var _heights: Dictionary = {}
 
@@ -97,6 +98,10 @@ func init() -> void:
 	root3d = Node3D.new()
 	root3d.name = "Foes"
 	add_child(root3d)
+	add_child(KsHordeMesh.LateDraw.new(render, func() -> bool: return bool(KsU.g(FoeMath.sys("Battle"), &"active", false))))
+	Bus.on("perfTier", func(k = null, q = null, _c = null): _on_tier(k, q))
+	var perf := FoeMath.sys("Perf")
+	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {}))
 	ready_ = true
 
 ## Move the foes' meshes under a battle scene (V6.2 attach).
@@ -113,9 +118,7 @@ func clear() -> void:
 	for k in _kinds:
 		var K: Dictionary = _kinds[k]
 		if K.is_empty(): continue
-		K.n = 0
-		K.mm.visible_instance_count = 0
-		if not K.L.is_empty(): K.L.n = 0; K.L.mm.visible_instance_count = 0
+		K.H.clear()
 	var b := FoeMath.sys("Bosses")
 	if b and b.has_method("clear"):
 		b.clear()
@@ -985,66 +988,24 @@ func _kind(id: String) -> Dictionary:
 	if mesh == null:
 		_kinds[id] = {}
 		return {}
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.use_colors = true   # white; without it the Compatibility renderer feeds the custom data in as COLOR
-	mm.mesh = mesh
-	mm.instance_count = 16
-	mm.visible_instance_count = 0
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = id
-	mmi.multimesh = mm
-	mmi.material_override = _mat
-	mmi.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800))
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if d.get("size", "M") == "XS" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root3d.add_child(mmi)
-	var K := {"mmi": mmi, "mm": mm, "buf": PackedFloat32Array(), "n": 0, "top": mesh.get_aabb().end.y, "L": {}}
-	K.buf.resize(16 * STRIDE)
-	# the far version (V5.2 pillar 2c): a lower LOD of the same mesh in its own MultiMesh
-	var far := _far_mesh(mesh)
-	if far:
-		var fm := MultiMesh.new()
-		fm.transform_format = MultiMesh.TRANSFORM_3D
-		fm.use_custom_data = true; fm.use_colors = true
-		fm.mesh = far; fm.instance_count = 16; fm.visible_instance_count = 0
-		var fmi := MultiMeshInstance3D.new()
-		fmi.name = id + "_far"; fmi.multimesh = fm; fmi.material_override = _mat
-		fmi.custom_aabb = mmi.custom_aabb; fmi.cast_shadow = mmi.cast_shadow
-		root3d.add_child(fmi)
-		var fb := PackedFloat32Array(); fb.resize(16 * STRIDE)
-		K.L = {"mmi": fmi, "mm": fm, "buf": fb, "n": 0}
+	var H := KsHordeMesh.new(root3d, id, mesh, _mat)
+	var K := {"H": H, "top": H.top}
+	H.casts = _casts(d)
 	_kinds[id] = K
 	return K
 
-## A far mesh from the importer's LODs: the first LOD with at most 60% of the triangles (V6.2 dropped a far mesh above that).
-## Godot's LOD keeps every vertex (with its spin / part data), so legs still walk and wheels still turn far away.
-func _far_mesh(mesh: Mesh) -> Mesh:
-	if mesh.get_surface_count() != 1:
-		return null
-	var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
-	var lods: Array = sd.get("lods", [])
-	var full := int(sd.get("index_count", 0))
-	if lods.is_empty() or full == 0:
-		return null
-	var isz := 2 if int(sd.vertex_count) <= 65535 else 4
-	var pick: Variant = null
-	for l in lods:
-		if l.index_data.size() / isz <= full * 0.6:
-			pick = l; break
-	if pick == null or pick.index_data.size() / isz < full * 0.12:
-		return null
-	var raw: PackedByteArray = pick.index_data
-	var idx := PackedInt32Array()
-	if isz == 4: idx = raw.to_int32_array()
-	else:
-		idx.resize(raw.size() / 2)
-		for i in idx.size(): idx[i] = raw.decode_u16(i * 2)
-	var arr := mesh.surface_get_arrays(0)
-	arr[Mesh.ARRAY_INDEX] = idx
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mesh.surface_get_format(0) & ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
-	return am
+## Does this kind cast a shadow at the current quality? (V6.2 `casters`: all, only big foes on Low, no foes on Lite; never the smallest)
+func _casts(d: Dictionary) -> bool:
+	var sz: String = d.get("size", "M")
+	return sz != "XS" and (_casters == "all" or (_casters == "big" and sz in ["L", "XL", "XXL"]))
+
+## Quality tier changed (Bus "perfTier"): shadow casters, iron detail and how far the full meshes reach (V6.2 casters / detail / lodD).
+func _on_tier(_key: Variant, q: Dictionary) -> void:
+	_casters = str(q.get("casters", "all"))
+	set_detail(int(q.get("detail", 2)) > 0)
+	lod_d = minf(40.0, float(q.get("lodD", 40)))
+	for k in _kinds:
+		if not _kinds[k].is_empty(): _kinds[k].H.casts = _casts(defs.get(k, {}))
 
 ## One Mesh for an exported model (merges the glb's MeshInstances, baking their transforms, if there are several).
 func _load_mesh(cat: String, id: String) -> Mesh:
@@ -1095,74 +1056,89 @@ func _global_xf(n: Node3D, root: Node) -> Transform3D:
 	if root is Node3D: t = (root as Node3D).transform * t
 	return t
 
-## Writes every live foe into its kind's MultiMesh (call once a frame, after update).
+## Writes every live foe in or near the view into its kind's lists (KsHordeMesh). Once a frame, after the camera has moved.
 func render() -> void:
 	for k in _kinds:
-		var K: Dictionary = _kinds[k]
-		if not K.is_empty():
-			K.n = 0
-			if not K.L.is_empty(): K.L.n = 0
+		if not _kinds[k].is_empty(): _kinds[k].H.begin()
 	var bosses := FoeMath.sys("Bosses")
 	var bosses_draw := bosses != null and bosses.has_method("render")
 	var cam := get_viewport().get_camera_3d() if get_viewport() else null
-	var cp0 := cam.global_position if cam else Vector3.ZERO
+	var V := KsHordeMesh.View.new(cam)
+	var cp0 := V.cp; var fw := V.fw; var rt := V.rt; var up := V.up
+	var cx := V.cx; var sx := V.sx; var cyy := V.cy; var syy := V.sy
+	var cull := V.on
 	var perf := FoeMath.sys("Perf")
-	var lod_k: float = (perf.lod_d() if perf and perf.has_method("lod_d") else lod_d) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
+	var lod_k: float = lod_d * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
 	var last_id := ""
-	var K0: Dictionary = {}
-	var has_l := false
+	var H: KsHordeMesh = null
+	var reach := 1.0
+	var tiers := 1
+	var k2 := 2.0
 	for e in list:
 		if not e.alive or (e.boss and bosses_draw): continue
 		if e.id != last_id:   # hordes come in runs of one kind: look the kind up only when it changes
 			last_id = e.id
 			var k0: Variant = _kinds.get(e.id)
-			K0 = k0 if k0 is Dictionary else {}
-			has_l = not K0.is_empty() and not K0.L.is_empty()
-		if K0.is_empty(): continue
-		var K := K0
-		if cam and has_l:
+			H = k0.H if k0 is Dictionary and not k0.is_empty() else null
+			if H: reach = H.rad; tiers = H.tiers; k2 = H.k2
+		if H == null: continue
+		var off := 0
+		var rel := Vector3(e.x, e.y, e.z) - cp0
+		if cull:
+			var dep := rel.dot(fw)
+			var past := maxf(absf(rel.dot(rt)) * cx - dep * sx, absf(rel.dot(up)) * cyy - dep * syy) - reach * e.scale
+			if past > KsHordeMesh.VIEW_PAD:
+				if past > KsHordeMesh.SHADOW_PAD: continue
+				off = 1
+		var lod := 0
+		if cam and tiers > 1:
 			if e._len_sz != e.size: e._len_sz = e.size; e._len = size_len(e.size)
-			var dd: float = lod_k * clampf(e._len * e.scale * 0.5, 0.6, 3.0) * (0.92 if e.lod else 1.08)
-			e.lod = Vector3(e.x, e.y, e.z).distance_squared_to(cp0) > dd * dd
-			if e.lod: K = K0.L
-		var j: int = K.n
-		var mm: MultiMesh = K.mm
-		if j >= mm.instance_count:
-			mm.instance_count = mm.instance_count * 2
-			K.buf.resize(mm.instance_count * STRIDE)
-		K.n = j + 1
-		var buf: PackedFloat32Array = K.buf
+			var dd: float = lod_k * clampf(e._len * e.scale * 0.5, 0.6, 3.0)
+			var d2 := rel.length_squared()
+			var d1 := dd * (0.92 if e.lod > 0 else 1.08)
+			if d2 > d1 * d1:
+				lod = 1
+				if tiers > 2:
+					d1 = dd * k2 * (0.92 if e.lod > 1 else 1.08)
+					if d2 > d1 * d1: lod = 2
+			e.lod = lod
+		var S := H.slots[lod * 2 + off]
+		var j := S.n
+		if j >= S.cap: S.grow()
+		S.n = j + 1
+		var buf := S.buf
 		var sc := (FoeMath.out_back(e.spawn_t) if e.spawn_t < 1.0 else 1.0) * e.scale
 		var yw := e.yaw + e.tw_y * 0.5 + e.atk_y
-		var cy := cos(yw); var sy := sin(yw)
-		var cp := cos(e.pitch); var sp := sin(e.pitch)
-		var cr := cos(e.roll); var sr := sin(e.roll)
-		# rows of R = Ry(yaw) Rx(pitch) Rz(roll), scaled (V6.2's instance matrix), then origin
+		var cy := cos(yw) * sc; var sy := sin(yw) * sc
+		# rows of R = Ry(yaw) Rx(pitch) Rz(roll), scaled (V6.2's instance matrix), then origin; the colour stays white (Slot)
 		var o := j * STRIDE
-		buf[o] = (cy * cr + sy * sp * sr) * sc; buf[o + 1] = (-cy * sr + sy * sp * cr) * sc; buf[o + 2] = sy * cp * sc; buf[o + 3] = e.x
-		buf[o + 4] = cp * sr * sc; buf[o + 5] = cp * cr * sc; buf[o + 6] = -sp * sc; buf[o + 7] = e.y
-		buf[o + 8] = (-sy * cr + cy * sp * sr) * sc; buf[o + 9] = (sy * sr + cy * sp * cr) * sc; buf[o + 10] = cy * cp * sc; buf[o + 11] = e.z
-		buf[o + 12] = 1.0; buf[o + 13] = 1.0; buf[o + 14] = 1.0; buf[o + 15] = 1.0
+		var pit := e.pitch; var rol := e.roll
+		if rol == 0.0 and pit == 0.0:
+			buf[o] = cy; buf[o + 1] = 0.0; buf[o + 2] = sy
+			buf[o + 4] = 0.0; buf[o + 5] = sc; buf[o + 6] = 0.0
+			buf[o + 8] = -sy; buf[o + 9] = 0.0; buf[o + 10] = cy
+		else:
+			var cp := cos(pit); var sp := sin(pit)
+			var cr := cos(rol); var sr := sin(rol)
+			var ysp := sy * sp; var csp := cy * sp
+			buf[o] = cy * cr + ysp * sr; buf[o + 1] = ysp * cr - cy * sr; buf[o + 2] = sy * cp
+			buf[o + 4] = cp * sr * sc; buf[o + 5] = cp * cr * sc; buf[o + 6] = -sp * sc
+			buf[o + 8] = csp * sr - sy * cr; buf[o + 9] = sy * sr + csp * cr; buf[o + 10] = cy * cp
+		buf[o + 3] = e.x; buf[o + 7] = e.y; buf[o + 11] = e.z
 		buf[o + 16] = e.dist
-		var fx := int(round(clampf(e.flash, 0.0, 1.0) * 15.0)) | (16 if e.burn_t > 0.0 else 0) | (32 if (e.slow_mul < 1.0 or e.stun_t > 0.0 or e.unwind > 0.2) else 0)
-		fx |= int(round((1.0 if e.mark_amt > 0.0 else (0.6 if e.charm_t > 0.0 else 0.0)) * 15.0)) << 6
+		var fx := 0
+		if e.flash > 0.0: fx = int(round(minf(e.flash, 1.0) * 15.0))
+		if e.burn_t > 0.0: fx |= 16
+		if e.slow_mul < 1.0 or e.stun_t > 0.0 or e.unwind > 0.2: fx |= 32
+		if e.mark_amt > 0.0: fx |= 15 << 6
+		elif e.charm_t > 0.0: fx |= 9 << 6
 		if e.warlord or e.brute or e.heart_boss or e.boss: fx |= 1024
 		buf[o + 17] = floorf(fmod(e.phase, 10.0) * 64.0) + 1024.0 * fx
 		buf[o + 18] = float(e.hide) + (minf(0.98, e.tuck) if e.tuck > 0.01 else 0.0)
 		buf[o + 19] = (e.bend + e.tw_y * 1.6) * e.bend_k
 	for k in _kinds:
-		var K: Dictionary = _kinds[k]
-		if K.is_empty(): continue
-		_flush(K)
-		if not K.L.is_empty(): _flush(K.L)
-
-func _flush(K: Dictionary) -> void:
-	var mm: MultiMesh = K.mm
-	mm.visible_instance_count = K.n
-	K.mmi.visible = K.n > 0
-	if K.n > 0:
-		RenderingServer.multimesh_set_buffer(mm.get_rid(), K.buf)
+		if not _kinds[k].is_empty(): _kinds[k].H.flush()
 
 # ---------------------------------------------------------------------------------------------------------------- hooks
 func _fx(what: String, args: Array) -> void:
