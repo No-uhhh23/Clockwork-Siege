@@ -1499,7 +1499,7 @@ func asc_update(dt: float) -> void:
 				var mz: float = best.mz if best.get("win") else sin(best.a) * (best.R + 1.5 * k)
 				var my: float = best.my + y - 0.05 if best.get("win") else best.wy + 0.42 * k
 				var ty := t.y + float(t.def.get("center", 0.6)) * t.scale
-				C.fire({"kind": "bullet", "x": mx, "y": my, "z": mz, "tx": t.x, "ty": ty, "tz": t.z, "target": t, "homing": 6.0, "speed": 140.0, "dmg": (34.0 + 2.6 * st) * mul("cannon") * (1.0 + 0.03 * gun_l()) * 1.4 * (1.0 + 0.15 * asc("gunD")) * (1.8 if t.kite else 1.0), "dtype": "pierce", "src": src, "pierce": 2, "st": {}, "tracer": [3.6, 3.0, 2.0]})
+				C.fire({"kind": "bullet", "x": mx, "y": my, "z": mz, "tx": t.x, "ty": ty, "tz": t.z, "target": t, "homing": 6.0, "speed": 140.0, "dmg": (34.0 + 2.6 * st) * mul("cannon") * (1.0 + 0.03 * gun_l()) * 1.4 * (1.0 + 0.15 * asc("gunD")) * (1.8 if t.kite else 1.0), "dtype": "pierce", "src": src, "pierce": 2, "st": {}, "tracer": [3.0, 2.4, 1.2], "range": outer_r() + CASTLE_REACH * 4.0 + 12.0})
 				_fxc(&"muzzle", [mx, my, mz, cos(best.a), 0, sin(best.a), 1.2])
 				_sfx("sniper", {"x": mx, "z": mz})
 	# wall turrets: three-arrow bursts
