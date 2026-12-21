@@ -203,11 +203,12 @@ func keep_tier() -> int:
 	return t
 func keep_ready() -> bool: return keep_tier() >= 1 and P.keep.get("tree") != null
 func tower_dmg(t: Variant) -> float:
-	var br: Variant = KsU.g(t, &"branch", "")
+	var br: Variant = t.branch if t is Tower else KsU.g(t, &"branch", "")
+	if br != "A": return float(_tm.get(br, 1.0))
 	var u := _sys("Units")
 	var ro: Variant = u.get("royal") if u else null
-	return float(_tm.get(br, 1.0)) * (float(ro.get("mul", 1.0)) if br == "A" and ro is Dictionary else 1.0)
-func tower_rate(t: Variant) -> float: return float(_tr.get(KsU.g(t, &"branch", ""), 1.0))
+	return float(_tm.get(br, 1.0)) * (float(ro.get("mul", 1.0)) if ro is Dictionary else 1.0)
+func tower_rate(t: Variant) -> float: return float(_tr.get(t.branch if t is Tower else KsU.g(t, &"branch", ""), 1.0))
 func charm(id: String) -> int:
 	var c: Variant = _b("charms")
 	return int(c.get(id, 0)) if c is Dictionary else 0
