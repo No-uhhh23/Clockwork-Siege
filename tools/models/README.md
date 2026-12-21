@@ -56,3 +56,10 @@ eyes and fire as the only bright things.
 ## The look
 `shaders/ks_mob_iron.gdshaderinc` adds the fine wear (scratches, pitting, rust) from `assets/fx/mob_detail.png` (made by `detail_tex.py`), so
 do not model dents or scratches. Vertex layout: COLOR = sRGB colour, alpha = baked occlusion; UV = roughness, metal; UV2 = glow, part.
+
+## Bosses and giants
+`node tools/models/build.js /tmp/hd bosses` (or ids: kikkosha, gasha, ...) builds a body plus the parts that turn on their own pivots (head,
+arms, drums...). A redesign is `mobs/<boss id>.js`: `(MB, kitFor, HD, X) => { const B = new MB(), K = kitFor(B); ... return { body: B, parts: { name:
+[builder, [pivot x, y, z]] } }; }`. Keep V6.2's part names and pivots exactly: `scripts/bosses/bosses.gd` poses them. `X` holds V6.2's helpers
+(swingD, swingT, gCrv, the boss palettes). Sizes are metres, roughness of shape `--tol=0.012`. In the game: copy to `assets/models/bosses/`, import,
+`models_pack.gd -- --cats=bosses`, `frac_bake.gd -- --ids=<ids>`, then `tests/bosses_test.gd` and `tests/frac_boss_shot.gd`. Budget about 60k triangles.
