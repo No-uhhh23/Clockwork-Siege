@@ -485,7 +485,7 @@ func defeat(why: Variant = null) -> void:
 	var fin: bool = why is Dictionary and why.get("final", false)
 	if state == "breach" and not fin: return
 	var G := FoeMath.sys("Game")
-	if not fin and state != "breach" and not attract and G and G.get("cine") and not G.bot.on:
+	if not fin and state != "breach" and not attract and G and G.get("cine") and not G.bot.on and G.get("camera") != null:   # no camera (headless sims): end at once
 		state = "breach"
 		G.cine.start("hearts" if why is Dictionary and why.get("hearts", false) else "castle", why)
 		return
