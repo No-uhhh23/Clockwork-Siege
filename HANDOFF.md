@@ -152,6 +152,9 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   still refuses posts/offering; UI uses Castle.make_offering()/buy_post() if they appear. Without buy_post a bought post is
   placed at once through World.add_post() (+1 build right in sword-start battles), as V6.2.
   The missiles card says "sky engines · level n" until SkyMissiles is ported. Shot `--only=castle`.
+- Upgrades & Gear (U, `UI.openInventory()`, V6.2 invBody): captain portrait (Preview "captain" <stage>), level, Health /
+  Armour / Weapon / Leap with gear's share, the five gear cards + Forge; I / O hop to Weapons / Castle. U opens it when no
+  tower answers U (TowerMenu target or Game.u_tower()). The pause menu's Upgrades button opens it too.
 - Loot on the HUD: minimap/radar draw relics (gold dots) and upgrade pickups (rarity plus; on the radar's rim when off it);
   Hud._loot_arrows puts screen-edge arrows on off-screen relics / gear, and on the castle while a relic is carried.
 - WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro

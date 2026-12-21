@@ -87,6 +87,13 @@ func _initialize() -> void:
 		U.openWeapons()
 		await shot("weapons")
 		U.close_pause()
+	if only.has("inventory"):   # Upgrades & Gear (U)
+		U.start_battle(0, null)
+		for i in 60: await process_frame
+		U.openInventory()
+		for i in 30: await process_frame
+		await shot("inventory")
+		U.close_pause()
 	if only.has("castle"):   # Castle Upgrades (O)
 		U.start_battle(0, null)
 		for i in 30: await process_frame
