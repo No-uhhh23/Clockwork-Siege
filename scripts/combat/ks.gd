@@ -74,7 +74,7 @@ static func sfx(name: String, o: Dictionary = {}) -> void:
 
 static func shake(k: float, x: float = INF, z: float = 0.0) -> void:
 	var n := node("Cam")
-	if n == null or n.get_viewport().get_camera_3d() == null: return
+	if n == null or n.get_viewport().get_camera_3d() == null or ("camera" in n and n.get("camera") == null): return
 	if x == INF:
 		if n.has_method(&"shake"): n.shake(k)
 	elif n.has_method(&"shake_at"): n.shake_at(k, x, z)

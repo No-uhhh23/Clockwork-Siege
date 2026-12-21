@@ -44,6 +44,15 @@ func _init() -> void:
 		check(tris > 1000, "stage %d has a model" % s)
 		check(C.view.perim != null, "stage %d has its outer wall" % s)
 	check(C.castle_stage(50) == 50 and C.level == 6 and C.keep_tier() == 5, "stage 50 is tier 6 with keep tier V")
+	# the ascension parts and the banners are drawn
+	C.castle_stage(40, {"walls": 8}, "gun")
+	for k in C.ASC: C.P.asc[k] = int(C.ASC[k].max)
+	C.P.rlv = 200
+	C.recalc(); C.rebuild(true); C.reset_perim()
+	var parts: int = C.view.asc.get_child_count() if C.view.asc else 0
+	print("stage 40, every ascension at max: %d parts, %d banners" % [parts, C.view.ban_shown])
+	check(parts > 100, "the ascension parts are drawn")
+	check(C.view.ban_shown >= 50, "the banners are raised")
 	# 2. logic
 	C.castle_stage(12, {"walls": 4, "stakes": 2}, null)
 	check(C.sec.filter(func(s): return s.on).size() == 4, "4 outer wall sections stand")
@@ -58,6 +67,8 @@ func _init() -> void:
 	_keep_check(map)
 	# 2c. castle cards + boons
 	_cards_check(map)
+	# 2d. the workshop's sky artillery: trebuchets, mortars, sky missiles
+	_sky_check()
 	# 3. battle: stub castle, then the real one
 	var stub := _battle(map, waves, true, profile)
 	var real := _battle(map, waves, false, profile)
@@ -73,6 +84,8 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 	var B: Node = root.get_node("Battle")
 	var E: Node = root.get_node("Enemies")
 	var G: Node = root.get_node_or_null("Game")
+	var fr: Node = root.get_node_or_null("Frac")
+	if fr: fr.owed = 0
 	C.sim_p = C.fresh_castle() if profile == "fresh" else C.expected_castle(map, false)
 	if stub: C.name = "CastleOff"
 	B.manual = true
@@ -92,6 +105,7 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 			t.dps = 30.0 * (1.0 + 0.4 * B.wave)
 			var e = E.find(t.x, t.z, t.rng, "first")
 			if e: E.damage(e, t.dps * dt, "pierce", t)
+		if fr: fr.update(dt)   # FX steps Frac on frames, and this loop draws none: a giant's spill would hold the wave for good
 		if G: G.step_sim(dt)   # Battle.step + Towers, Combat, Castle... (SIM_SYS), as in the game
 		else:
 			B.step(dt); C.update(dt)
@@ -186,3 +200,29 @@ func _cards_check(map: int) -> void:
 	var rose: bool = Bn.rise()
 	check(rose and B.gate > 0, "the phoenix lifts the castle")
 	B.cleanup()
+
+func _sky_check() -> void:
+	var C: Node = root.get_node("Castle")
+	var B: Node = root.get_node("Battle")
+	var SM: Node = root.get_node_or_null("SkyMissiles")
+	var G: Node = root.get_node_or_null("Game")
+	if SM == null: return
+	for L in [1, 12, 25]:
+		C.castle_stage(10, {}, null)
+		C.P.shop["missiles"] = L
+		B.manual = true
+		seed(13)
+		B.start(3)
+		B.wave = 4
+		B.call_wave()
+		var f0: int = SM.fired
+		var h0: float = SM.hits
+		var dt := 1.0 / 30.0
+		for i in 30 * 40:
+			if G: G.step_sim(dt)
+			else: B.step(dt)
+			if B.state != "wave": break
+		print("sky artillery level %d (%s): %d shots, %.0f damage, %d racks" % [L, SM.SKY_STAGES[SM.stage(L)].kind, SM.fired - f0, SM.hits - h0, SM.racks.size()])
+		check(SM.fired > f0 and SM.hits > h0, "the %s hit foes" % SM.SKY_STAGES[SM.stage(L)].kind)
+		check(SM.racks.size() == 4, "four pads on the wall")
+		B.cleanup()
