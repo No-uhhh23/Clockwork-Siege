@@ -4,7 +4,7 @@
 // usage: node tools/models/build.js <outDir> [enemy / boss ids, or model names, comma separated; default all foes; `bosses` = all bosses] [--tol=0.0045] [--stats: triangles by shape]
 const fs = require('fs'), path = require('path'); const { open } = require('../extract/lib');
 const SRC = process.env.V62 || path.join(process.env.HOME, 'v62.html'), OUT = process.argv[2], IDS = (process.argv[3] || '').startsWith('--') ? [] : (process.argv[3] || '').split(',').filter(Boolean);
-const NAMES = ['MB', 'THREE', 'MOBS', 'ENEMY_DEFS', 'SIZE', 'mulberry32', 'lerp', 'clamp', 'TAU', 'mixHex', 'vividHex', 'swingD', 'swingT', 'swingW', 'mobRing', 'buildRam', 'FIN', 'glow', 'BOSS_MODELS', 'BOSS_DEFS', 'mobKit', 'mobKey', 'shrineRoof', 'gCrv', 'gLerp3', 'gAdd', 'gFlame', 'gPine', 'KAGE_MAT', 'KAGE_ARM', 'GASHA_M', 'DAIDA_M', 'NIO_M', 'RAI_M', 'KAG_M', 'KAR_M', 'USH_M', 'MUK_M'];
+const NAMES = ['MB', 'THREE', 'MOBS', 'ENEMY_DEFS', 'SIZE', 'mulberry32', 'lerp', 'clamp', 'TAU', 'mixHex', 'vividHex', 'swingD', 'swingT', 'swingW', 'mobRing', 'buildRam', 'FIN', 'glow', 'BOSS_MODELS', 'BOSS_DEFS', 'mobKit', 'mobKey', 'shrineRoof', 'gCrv', 'gLerp3', 'gAdd', 'gFlame', 'gPine', 'KAGE_MAT', 'KAGE_ARM', 'GASHA_M', 'DAIDA_M', 'NIO_M', 'RAI_M', 'KAG_M', 'KAR_M', 'USH_M', 'MUK_M', 'OZ_M', 'WAN_M'];
 (async () => {
   let html = fs.readFileSync(SRC, 'utf8'); html = html.replace('window.__ks = {', `window.__ksx = { ${NAMES.join(', ')} };\nwindow.__ks = {`);
   html = html.replace('function bossKit(id, B) { const d = BOSS_DEFS[id]; return mobKit(d, SIZE.BOSS, 1, B); }', 'function bossKit(id, B) { const d = BOSS_DEFS[id], K = mobKit(d, SIZE.BOSS, 1, B); return window.HD && HD.on ? HD.kit(B, K) : K; }\nwindow.bossKit = bossKit;');
