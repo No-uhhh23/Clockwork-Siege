@@ -12,7 +12,7 @@
     { s: [[0, 2.8, 3.6], [0, 2.8, 5.0], 1.12, 1.12], cut: true, k: 0.1, m: K.dark },
     { s: [[0, 3.0, -3.8], [0, 3.0, -5.0], 1.25, 0.86], k: 0.5 },
     { b: [[0, 1.75, -0.4], [1.5, 0.5, 3.2]], k: 0.4, m: K.dark },
-  ], { cell: 0.27 });
+  ], { cell: 0.27, base: true });
   // ---- the furnace burns in the gaps of the carapace
   B.mat(K.fire); B.push().t(...C).s(R[0] * 0.965, R[1] * 0.96, R[2] * 0.965).sphere(1).pop();
   // six hoops of plate, each lapping the one behind it; four plates a hoop, chipped away one by one (parts 0-3)
@@ -70,7 +70,7 @@
     { b: [[0.95, -0.35, 0.95], [0.4, 0.5, 0.55]], mir: true, k: 0.2 },
     { b: [[0.62, 0.1, 1.72], [0.3, 0.2, 0.3]], mir: true, cut: true, k: 0.08, m: stD },
     { q: [[0, -0.72, 1.7], [0.75, 0.035, 0.5], 0.03], cut: true, k: 0.04, m: stD },
-  ], { cell: 0.13 });
+  ], { cell: 0.13, base: true });
   const ember = ['#ff4a1a', 0.4, 0, 3];
   A.mat(ember); for (const s of [-1, 1]) { A.push().t(s * 0.6, 0.1, 1.56).s(1.1, 0.6, 0.7).sphere(0.17).pop(); A.sweep([[s * 0.2, 0.95, 1.05], [s * 0.42, 1.02, 0.7], [s * 0.34, 1.16, 0.35], [s * 0.62, 1.1, 0.0]], 0.045, { sub: 2, n: 5 }); A.sweep([[s * 1.3, 0.12, 0.9], [s * 1.4, -0.1, 0.55], [s * 1.36, 0.15, 0.2]], 0.045, { sub: 2, n: 5 }); }
   for (const s of [-1, 1]) { A.mat(H.spike); H.horn([s * 0.85, 0.75, 0.85], [s * 0.8, 0.75, 0.1], 0.95, 0.24, 0.4); H.horn([s * 1.22, -0.3, 0.75], [s, -0.2, 0.2], 0.7, 0.2, 0.4); }

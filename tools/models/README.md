@@ -41,13 +41,14 @@ Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status
 
 | Use | For |
 |---|---|
-| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part (once one part has `m`, give every part one: each vertex takes the nearest part that has it) |
+| `B.sculpt(parts, { cell, base: true })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part. Without `base: true`, once one part has `m`, parts without one take the nearest painted part's colour |
 | `B.shell(c, r, az0, az1, el0, el1, t, o)` | bent armour plates lying on an ellipsoid, with a lip and rivets |
 | `B.wrap(rad, a0, a1, y0, y1, t, o)` | the same plates on a turned body (bell, barrel, pot): `rad(y)` gives its radius |
 | `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards; with `caps: 'none'` add `flat: [-1, 1]` or it faces inward) |
 | `B.thorn(r, h)`, `K.horn(p, dir, len, r, hook)`, `K.spikes(...)` | thorns, curved horns, a bed of raked spikes |
 | `B.revolve(profile, n, o)`, `HD.fillet(profile, r)` | anything turned on a lathe, with rounded corners |
 | `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |
+| `K.flame(p, dir, len, r, outer, core)`, `K.strip(x, y, z, w, L, cloth, { out, ry })` | curling fire, hanging torn cloth |
 | `K.stump`, `K.tortoise`, `K.petal`, `K.tuck` | armoured beasts: stout clawed leg, shell of scutes, scale or back plate, a head that pulls in when struck |
 | `HD.at(c, r, az, el, h)`, `HD.out(r, az, el)` | placing horns, ribs and rivets on a `B.shell` ellipsoid |
 | `K.leg`, `K.bugLeg`, `K.spiderLeg` (slender), `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |

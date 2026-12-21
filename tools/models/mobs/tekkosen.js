@@ -9,7 +9,7 @@
     for (let f = 0; f < 4; f++) {
       D.push().ry(f * PI / 2); D.mat(tile);
       const n = 10, m = 4, rows = []; for (let j = 0; j <= m; j++) { const r = []; for (let i = 0; i <= n; i++) r.push(at(i / n * 2 - 1, j / m, 0.04)); for (let i = n; i >= 0; i--) r.push(at(i / n * 2 - 1, j / m, -0.14)); rows.push(r); } D.surf(rows, { close: true, open: true, angle: 50 });
-      for (let i = 0; i <= ribs; i++) { const s = (i / ribs * 2 - 1) * 0.94; D.sweep([0.0, 0.3, 0.65, 1].map(v => at(s, v, 0.07)), 0.085, { sub: 1, n: 5, caps: 'none' }); }
+      for (let i = 0; i <= ribs; i++) { const s = (i / ribs * 2 - 1) * 0.94; D.sweep([0.0, 0.3, 0.65, 1].map(v => at(s, v, 0.07)), 0.085, { sub: 1, n: 5, caps: 'none', flat: [-1, 1] }); }
       D.mat(KD.iron); D.sweep([-1, -0.6, 0, 0.6, 1].map(s => at(s, 0, -0.06)), 0.13, { sub: 3, n: 8 }); D.sweep([0, 0.33, 0.66, 1].map(v => at(1, v, 0.1)), 0.15, { sub: 2, n: 8 });
       const c = at(1, 0, 0.12); D.mat(gold); KD.horn(c, [0.7, 0.75, 0.7], w * 0.13, 0.13, 0.5, [0, 1, 0]); D.pop();
     }
@@ -21,7 +21,7 @@
     for (let f = 0; f < 4; f++) { D.push().ry(f * PI / 2);
       D.mat(KD.woodD); D.sweep([[w / 2, y, w / 2], [w / 2, y + h, w / 2]], 0.17, { sub: 1, n: 10 });
       for (let i = 0; i < nWin; i++) { const x = (i - (nWin - 1) / 2) * w / nWin, ww = w / nWin * 0.5, hh = h * 0.36, yy = y + h * 0.56, z = w / 2;
-        D.mat(KD.fire); D.push().t(x, yy, z + 0.02).box(ww, hh, 0.05).pop(); D.mat(KD.dark); const bar = (a, b, r) => D.sweep([a, b], r, { sub: 1, n: 5, caps: 'none' });
+        D.mat(KD.fire); D.push().t(x, yy, z + 0.02).box(ww, hh, 0.05).pop(); D.mat(KD.dark); const bar = (a, b, r) => D.sweep([a, b], r, { sub: 1, n: 5, caps: 'none', flat: [-1, 1] });
         for (const s of [-1, 1]) { bar([x + s * ww * 0.54, yy - hh * 0.62, z + 0.05], [x + s * ww * 0.54, yy + hh * 0.62, z + 0.05], 0.1); bar([x - ww * 0.64, yy + s * hh * 0.56, z + 0.06], [x + ww * 0.64, yy + s * hh * 0.56, z + 0.06], 0.1); bar([x + s * 0.2 * ww, yy - hh / 2, z + 0.08], [x + s * 0.2 * ww, yy + hh / 2, z + 0.08], 0.045); } bar([x - ww / 2, yy, z + 0.08], [x + ww / 2, yy, z + 0.08], 0.045); }
       D.pop(); }
   };
@@ -36,7 +36,7 @@
     B.revolve(HD.fillet([[0.78, -1.5], [1.06, -1.55], [1.2, -1.2], [1.02, 0.2], [1.24, 1.2], [1.12, 1.45], [0.8, 1.4]], 0.1, 2), 28, { angle: 45 }); B.mat(K.dark); for (const y of [-0.7, 0.45]) B.push().t(0, y, 0).torus(1.12 + (y < 0 ? 0.02 : 0), 0.12).pop(); B.mat(K.brass); for (const y of [-1.3, 1.28]) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; B.rivet([Math.cos(a) * 1.18, y, Math.sin(a) * 1.18], [Math.cos(a) * 3, y, Math.sin(a) * 3], 0.09); } B.pop();
     B.mat(K.steel); K.seg([knee[0] - sx * 0.2, knee[1] - 0.6, knee[2] - sz * 1.25], [foot[0], foot[1] + 0.9, foot[2] - sz * 0.95], 0.17); B.mat(K.brass); K.seg([lerp(knee[0], foot[0], 0.35), 3.6, lerp(knee[2], foot[2], 0.35) - sz * 1.15], [foot[0], 1.4, foot[2] - sz * 1.0], 0.27);
     B.mat(K.spike); K.horn([knee[0], knee[1] + 0.95, knee[2]], [sx * 0.5, 1, sz * 0.4], 1.3, 0.28, 0.25, [sx, 0, 0]);
-    B.mat(K.dark); B.sculpt([{ q: [[foot[0], 0.34, foot[2] + sz * 0.1], [1.05, 0.34, 1.15], 0.3] }, { b: [[foot[0], 0.75, foot[2]], [0.95, 0.65, 0.95]], k: 0.3 }], { cell: 0.2 });
+    B.mat(K.dark); B.sculpt([{ q: [[foot[0], 0.34, foot[2] + sz * 0.1], [1.05, 0.34, 1.15], 0.3] }, { b: [[foot[0], 0.75, foot[2]], [0.95, 0.65, 0.95]], k: 0.3 }], { cell: 0.2, base: true });
     B.mat(K.spike); for (const f of [-1, 0, 1]) K.horn([foot[0] + f * 0.68, 0.36, foot[2] + sz * 1.15], [f * 0.3, 0.1, sz], 0.95, 0.27, 0.4, [0, -1, 0]);
     B.nospin();
   }
