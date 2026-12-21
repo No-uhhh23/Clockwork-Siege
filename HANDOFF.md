@@ -55,7 +55,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
   click ground -> `Units.set_rally(t, x, z)`), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
   with Units.set_rally).
 
-**Wave 2, 11. Game loop + integration + Windows build:** chunk 1 DONE (Dec 20), see "Game loop, integration, builds" below.
+**Wave 2, 11. Game loop + integration + Windows build:** chunks 1-4 DONE (Dec 20-21), see "Game loop, integration, builds" below.
 The game now boots as one game (title -> campaign -> battle -> results -> next realm) and exports for Windows.
 
 ## Port foundation (Phase 1)
@@ -678,11 +678,17 @@ goes to the title. No placeholder scene is left.
 - **Hooks waiting in other systems** (TODO for their threads; Game calls them only if present):
   - Towers: in sims, towers on 30 m plots don't shoot foes battering the wall at ~10 m (Combat.find returns them through
     CASTLE_COVER, then aim_track's pitch limits drop them). Real castle guns + the captain cover this in play; check V6.2 parity.
-  - Castle: `Castle.update(dt)` is stepped by Game if it exists; Game reads `outer_r()`; Captain `onCastleUp` on Bus castleUp.
-  - UI: icon `c_spring.svg` missing (campaign); UI.openCastle / openWeapons / openInventory for O / I keys (not routed yet).
-    Tower cards / panel / TowerMenu are UI.tw's (UI chunk 3): Game.offer_build / offer_upgrade hand over to UI.tw.build /
-    upgrade_choice, and U is left to TowerMenu. Game.raise_tower / upgrade stay for the attract battle and the Bot.
-  - Captain: `onCastleUp`, `go_home`, `pop_out` / castle entry (E), keep (Keep.enter) are not routed until they exist.
+  - Castle: real castle wired (Game steps `Castle.update`, reads `outer_r()` / `wall_r()`; Bus castleUp -> `Captain.on_castle_up`).
+    Sims and the title borrow V6.2's stand-in: `Battle.sim_castle` (Game.simulate: o.castle / o.stage / `expected_castle(map, false)`),
+    else `expected_castle(map, true)` or the player's own when bigger. A `Castle.sim_p` that a caller already set is kept (tests).
+  - UI: icon `c_spring.svg` missing (campaign). O calls `UI.openCastle` once it exists; until then O toggles the castle panel
+    (`Hud.select("castle")`). I calls `UI.openWeapons` once it exists. Tower cards / panel / TowerMenu are UI.tw's.
+  - Captain (chunk 4): strategic right-click = V6.2 orders (tower -> `request_tower`, loot -> `fetch`, near the castle -> `go_home`,
+    else `move_to` + a ring); H = `go_home`; Q / double-click / double-tap digit / on-foot digit = `request_tower(t, {player})`.
+    Castle entry (E) and the keep (R) are the Captain's own keys.
+  - Minimap: `Game.threat.hunt` holds the last HUNT_AT foes of a wave (`{e, d, big}`); V6.2 batch 39 rings them gold on the
+    minimap (and pips on its rim when off the map). Not drawn yet (scripts/hud/minimap.gd is UI's).
+  - Sims: one run of eight lost the castle in wave 2 with no leaks (couldn't reproduce); watch for it.
   - captain_test's twin-axes check failed once in three runs (flaky, unrelated to Game).
   - UI/FoeIntro: while `Hud.intro.hold`, Game skips its sim step (V6.2); the captain still runs his own frame (V6.2 gave him dt 0).
 - **Chunk 2 (Dec 20)**: `KsDevMode` (`scripts/game/dev_mode.gd`, `Game.dev`, V6.2 batch 49): "Developer's World" on the title
@@ -704,8 +710,17 @@ goes to the title. No placeholder scene is left.
   lights; the top storey caves in), realm 1's foes on the ridge, clock ticks / tolls / horn / drums / blade / slam. Time is held
   (Game skips its sim); no skip (V6.2). The First Steps lessons start on their own afterwards. Cinematics need `Game.camera`:
   with no main scene (headless tests) the breach is skipped and the story never starts.
-- **Next chunks**: WeaponFind (needs Arms ownership: grant/has/set_main on Captain.arms), Threat markers, Game.sysErr/recover guards, Interp, an icon for the
-  Windows exe (needs rcedit or a Windows export), a Windows build per finished wave.
+- **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge
+  glow red (embers drifting in) toward off-screen hordes, faster when they batter the wall; bosses / warlords / brutes glow gold
+  off screen and get a gold pip on screen past 14 m. Settings "threat" = false turns it off; redrawn at 30 Hz. Battle fixes found
+  by comparing sims with V6.2's own `simulate()` on realm 1 (V6.2: waves 19-29+; the port fell at 5-25, now 7 of 8 runs win):
+  build rights open plots like V6.2 (`Battle.sync_plots`: a real battle starts with every plot shut, any right opens every empty
+  plot), warlords / great engines open the next ring for bots and the title (`Battle.raise_plot_tier`), sims get the realm's
+  castle (above), `KsU.fx` line fallback takes bolt colour/width in either order (a units bolt was throwing mid Towers.update).
+  Windows exe icon: `icon.svg` (castle before a gear on a red sun) -> `icon.ico` (16-256), embedded by Godot's own PE editing
+  (`application/modify_resources=true`, no rcedit needed), version 0.4.0.0. Zip: project files port/build/.
+- **Next chunks**: Game.sysErr/recover guards, Interp (render interpolation between fixed steps), the minimap hunt rings if UI
+  doesn't, a GPU look at realm 4's very dark ground (xvfb shot), a Windows build per finished wave.
 
 ## FX, fracture, render look (thread "Port effects, fracture and render look", Dec 20-21)
 V6.2 section 11 FX (game.js 12985-14509), batch 47 BREAKING APART (Frac), MAT's lighting (6698-7400) and 04 RENDER's composite.

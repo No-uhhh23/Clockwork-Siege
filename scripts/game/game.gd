@@ -502,7 +502,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
 			var pl: Variant = _plot_by_key(ev.physical_keycode)
 			if pl != null and pl.tower != null and pl.tower.form:
-				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: C.start_leap(pl.tower, true)
+				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: _req(pl.tower)
 				else: Nb.do("Sfx", "play", ["deny"])
 			return _ok()
 		if ev.is_action_pressed("g_enhance"):
@@ -519,7 +519,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if C.mode == "tower": C.leave_tower(true)
 			else: C.take_control(camera)
 		return _ok()
-	if ev.is_action_pressed("g_possess") and sel is Tower and C: C.start_leap(sel, true); return _ok()
+	if ev.is_action_pressed("g_possess") and sel is Tower and C: _req(sel); return _ok()
+	if ev.is_action_pressed("g_home") and C and C.has_method("go_home"):   # V6.2: H sends the captain home
+		if C.go_home(): Nb.do("Sfx", "play", ["ui"])
+		return _ok()
 	if ev.is_action_pressed("g_target") and sel is Tower: cycle_target(sel); return _ok()
 	if ev.is_action_pressed("g_enhance") and sel is Tower: enhance(sel); return _ok()
 	if ev.is_action_pressed("g_repair") and sel is Tower and sel.dur < sel.dur_max:
@@ -530,7 +533,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if pl == null or not pl.open: return
 		var code := int(ev.physical_keycode)
 		if pl.tower != null and last_key_t.get(code, -9.0) > real_t - 0.35 and C:
-			C.start_leap(pl.tower, true); last_key_t[code] = -9.0
+			_req(pl.tower); last_key_t[code] = -9.0
 		else:
 			last_key_t[code] = real_t
 			_select_plot(pl)
@@ -543,8 +546,30 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var pl2: Variant = pick_plot(ev.position)
 			if pl2 != null: _select_plot(pl2, ev.double_click); _ok()
 			elif sel != null: Nb.do("Hud", "select", [null])
+	# right-click: orders for the captain (V6.2 Hud.onCanvasClick button 2): a tower -> go to it; loot -> fetch; near the castle ->
+	# home; else walk there
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed and C and C.has_method("move_to"):
+		if Nb.v("Possess", "active") != null or C.ctl: return
+		var pl3: Variant = pick_plot(ev.position)
+		if pl3 != null and pl3.tower != null and pl3.tower.form:
+			C.request_tower(pl3.tower); Nb.do("Sfx", "play", ["ui"]); return _ok()
+		var g: Variant = Nb.do("Cam", "ground_at", [ev.position.x, ev.position.y])
+		if not (g is Vector3): return
+		var it: Variant = Nb.do("Loot", "nearest_item", [g.x, g.z, 4.0])
+		if it != null and C.has_method("fetch"): C.fetch(it); Nb.do("Sfx", "play", ["ui"]); return _ok()
+		if Vector2(g.x, g.z).length() < 9.5: C.go_home(); Nb.do("Sfx", "play", ["ui"])
+		elif C.move_to(g.x, g.z): Nb.do("Sfx", "play", ["ui"])
+		KsU.fx(&"ring", [g.x, g.y + 0.2, g.z, 1.8, [3, 2.4, 1], 0.45])
+		return _ok()
 
 func _ok() -> void: get_viewport().set_input_as_handled()
+
+## the player asks for a tower: the captain leaps to a near one or runs to a far one, and the view follows (V6.2 requestTower)
+func _req(t: Variant) -> void:
+	var C := Nb.node("Captain")
+	if C == null: return
+	if C.has_method("request_tower"): C.request_tower(t, {"player": true})
+	else: C.start_leap(t, true)
 
 func _plot_by_key(code: int) -> Variant:
 	var i := (code - KEY_0 + 9) % 10   # 1..9, 0 -> plots 0..9
@@ -553,7 +578,7 @@ func _plot_by_key(code: int) -> Variant:
 
 func _select_plot(pl: Variant, dbl := false) -> void:
 	if pl.tower != null and pl.tower.form:
-		if dbl and Nb.node("Captain"): Nb.node("Captain").start_leap(pl.tower, true)
+		if dbl: _req(pl.tower)
 		else: Nb.do("Hud", "select", [pl.tower])
 	else:
 		Nb.do("Hud", "select", [null])
