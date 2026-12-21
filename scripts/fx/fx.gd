@@ -122,7 +122,7 @@ func _cam_pos() -> Vector3:
 	var c := get_viewport().get_camera_3d() if is_inside_tree() else null
 	return c.global_position if c else Vector3(0, 30, 40)
 static func _c3(c: Variant) -> Array:
-	if c is Array: return c
+	if c is Array: return c if c.size() >= 3 else [1.0, 1.0, 1.0]
 	if c is String:
 		var v := KsU.lin(c); return [v.x, v.y, v.z]
 	if c is Color: return [c.r, c.g, c.b]
