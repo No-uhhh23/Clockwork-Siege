@@ -52,13 +52,13 @@ func _ready() -> void:
 	scorch_img = Image.create_from_data(N, N, false, Image.FORMAT_RG8, scorch_a)
 	scorch_tex = ImageTexture.create_from_image(scorch_img)
 	RenderingServer.global_shader_parameter_set("ks_scorch", scorch_tex)
-	var w := get_node_or_null("/root/World")
+	var w := KsU.node("World")
 	if w and w.has_signal("built"): w.built.connect(func(_i): _height_from_world())
 	if w and w.get("built_ok"): _height_from_world()
 
 ## World.H (225 x 225 from -112) as a float texture for the marks (and anyone else: global `ks_height`)
 func _height_from_world() -> void:
-	var w := get_node_or_null("/root/World")
+	var w := KsU.node("World")
 	var H: PackedFloat32Array = w.get("_H") if w else PackedFloat32Array()
 	if H.size() != 225 * 225: _has_h = false; return
 	var img := Image.create_from_data(225, 225, false, Image.FORMAT_RF, H.to_byte_array())
@@ -66,15 +66,16 @@ func _height_from_world() -> void:
 	else: _h_tex = ImageTexture.create_from_image(img)
 	RenderingServer.global_shader_parameter_set("ks_height", _h_tex)
 	_has_h = true
+	if mm == null or cap != int(C.GMARK.cap.get(_tier(), 240)): build()   # now, not at the first mark of a fight (~3 ms)
 	if mat: mat.set_shader_parameter("has_h", 1.0)
 	if mmi and not mmi.is_inside_tree(): _attach()
 
 func _tier() -> String:
-	var p := get_node_or_null("/root/Perf")
+	var p := KsU.node("Perf")
 	return str(p.key()) if p and p.has_method("key") else "high"
 
-func _fx() -> Node: return get_node_or_null("/root/FX")
-func _world() -> Node: return get_node_or_null("/root/World")
+func _fx() -> Node: return KsU.node("FX")
+func _world() -> Node: return KsU.node("World")
 func _now() -> float:
 	var f := _fx(); return float(f.now) if f else 0.0
 func _gy(x: float, z: float) -> float: return KsU.ground_y(x, z)
@@ -113,7 +114,7 @@ func clear() -> void:
 ## a mark on the ground. o: rot, life (s), tint, glow ([r,g,b] while hot), hot (s it glows), asp (stretch along its own x), y
 func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
 	if not _built(): return
-	var B := get_node_or_null("/root/Battle")
+	var B := KsU.node("Battle")
 	if B and B.get("attract") and randf() < 0.5: return
 	if _wet(x, z, 0.1): return   # nothing burns on water
 	var key := _tier()

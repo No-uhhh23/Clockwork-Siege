@@ -96,6 +96,10 @@ func clear() -> void:
 
 func kill_pts(e: Variant) -> float:
 	var K: Dictionary = KsData.table("kill_k")
+	if e is Foe:
+		var f: Foe = e
+		var kf := float(K.boss) if f.boss else float(K.warlord) if f.warlord else float(K.brute) if f.brute else float(K.get(KsU.size(f), 1))
+		return kf / f.lk / (1.0 if f.boss or f.warlord else kill_swell())
 	var k := float(K.boss) if KsU.g(e, &"boss", false) else float(K.warlord) if KsU.g(e, &"warlord", false) else float(K.brute) if KsU.g(e, &"brute", false) else float(K.get(KsU.size(e), 1))
 	return k / KsU.f(e, &"lk", 1.0) / (1.0 if KsU.g(e, &"boss", false) or KsU.g(e, &"warlord", false) else kill_swell())
 
@@ -178,7 +182,7 @@ func kill_credit(t: Tower, e: Variant) -> void:
 	if C and C.has_method(&"vet_k"): v *= float(C.vet_k())   # batch 37b: Veteran Crews
 	if M and M.get("xp_mul") != null: v *= float(M.xp_mul)
 	t.add_kills(v * (Tower.POSSESS_XP if t.possessed else 1.0))
-	for o in KsU.g(e, &"t_ast", []): if o != t and o is Tower and o.form and list.has(o): o.add_kills(v * float(K.assist))
+	for o in (e.t_ast if e is Foe else KsU.g(e, &"t_ast", [])): if o != t and o is Tower and o.form and list.has(o): o.add_kills(v * float(K.assist))
 	k_share += v * float(K.share)
 
 ## batch 37: only the few towers nearest the listener are heard (inside a tower: only that one)

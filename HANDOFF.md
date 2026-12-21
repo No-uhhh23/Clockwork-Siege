@@ -1030,7 +1030,13 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 - **Loot** coins are a typed `Coin`; `gold_mul()` is worked out once a step. **Minimap**: one transform a draw, 30 draws a second
   (V6.2: 12). **Threat**: stops counting foes at HUNT_AT.
 - `towers_battle_test` fails now and then on "charge dealt 0" (its battle is random; the code before this work does it too): run it again.
-- Open: chain kills in one step (a Blood Altar bloom killing ~24 foes) still cost one ~20 ms step; a music sting starting costs up to ~10 ms once.
+- **Chain kills** (one blast or Blood Altar bloom killing 15-30 foes in one step): ~610 -> ~330 us a kill on the cloud vCPU. Damage, deaths
+  and tower credit still happen at once. In an overloaded step only (`KsU.spread`): sparks, smoke, glows and rings past FX.BIRTHS, drops past
+  Loot.KILLS and the small foes out of the 3rd+ split follow over the next one to three steps; sweep() / bank_all() lay all waiting drops
+  first, and a wave waits for waiting splits. Measure: `surge_fx_profile -- --chain=30 --every=5` ("~chain"). parity_copy.sh turns
+  `spread` off (it shifts the dice), starts on a fixed frame and reseeds every step, so chain runs repeat; pass EXTRA="--chain=30 --every=5".
+- Open: a 25-kill chain is still ~8 ms in that step on the cloud vCPU (measure on the PC before doing more); a music sting starting
+  costs up to ~10 ms once.
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 

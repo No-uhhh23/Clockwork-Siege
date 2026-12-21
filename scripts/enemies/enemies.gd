@@ -246,6 +246,7 @@ var _ctx := _Ctx.new()
 
 func update(dt: float) -> void:
 	sim_t += dt
+	_kids_n = 0
 	if _spill_q.size(): _spill_step()
 	var n := 0
 	var n_in := 0
@@ -837,7 +838,9 @@ func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 		return
 	e.alive = false
 	var d := e.def
-	_fx("ram_death", [e, src, opts])
+	if not quiet:
+		var fxn := FoeMath.sys("FX")
+		if fxn and fxn.has_method("ram_death"): fxn.ram_death(e, src, opts)
 	var b := FoeMath.sys("Battle")
 	if b: b.on_kill(e, src)
 	if src is Object and src.has_method("on_kill"): src.on_kill(e)
@@ -855,7 +858,12 @@ func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 		# batch 47: a great foe sinks to its knees and falls first; what is inside spills out when it breaks open (Frac.owed: the wave waits)
 		var fr := FoeMath.sys("Frac"); var bt := FoeMath.sys("Battle")
 		var G = fr.fall(e) if fr and fr.on and bt and bt.active else null
-		if G == null: spill_kids(e, d)
+		if G == null:
+			# many split in one step (a chain of blasts): the later ones break open over the next few steps
+			_kids_n += 1
+			if _kids_n > 2 and KsU.spread and bt and bt.active and str(bt.get("state")) == "wave":
+				_spill_q.append({"t": sim_t + 0.016 * ceilf((_kids_n - 2) / 3.0), "S": e, "d": d})
+			else: spill_kids(e, d)
 		else:
 			var L: Dictionary = fr.lie(e)
 			var S := Foe.new(); S.def = e.def; S.id = e.id; S.x = L.x; S.y = e.y; S.z = L.z; S.path = e.path; S.s = e.s; S.lane = e.lane
@@ -865,6 +873,7 @@ func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 
 ## giants lying in pieces with foes inside: they spill when the fall is done (sim time, V6.2 setTimeoutGame)
 var _spill_q: Array = []
+var _kids_n := 0            # splits this step
 func _spill_step() -> void:
 	var bt := FoeMath.sys("Battle"); var fr := FoeMath.sys("Frac")
 	var i := _spill_q.size() - 1

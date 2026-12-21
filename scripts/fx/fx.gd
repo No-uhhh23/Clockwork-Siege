@@ -111,7 +111,7 @@ func _lights_cap() -> int:
 	return 6
 
 # ------------------------------------------------------------------------------------------------------------- neighbours
-func _sys(n: String) -> Node: return get_node_or_null("/root/" + n)
+func _sys(n: String) -> Node: return KsU.node(n)
 func ground_y(x: float, z: float) -> float: return KsU.ground_y(x, z)
 func world_built() -> bool:
 	var w := _sys("World"); return w != null and bool(w.get("built_ok"))
@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 	update(delta)
 
 func clear() -> void:
-	streaks.clear(); later.clear(); b_rings.clear(); lights.clear(); _smk.clear()
+	streaks.clear(); later.clear(); _late.clear(); b_rings.clear(); lights.clear(); _smk.clear()
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst, imm]: o.clear()
 	rib.clear()
 	for o in [chunks, gears, keys, plates]: o.clear()
@@ -155,6 +155,7 @@ func clear() -> void:
 
 func update(dt: float) -> void:
 	now += dt
+	_run_late()
 	budget = minf(900.0, budget + dt * 900.0 * k)   # batch 33
 	if later.size():
 		for l in later: l.t -= dt
@@ -192,6 +193,29 @@ func spend(n: float) -> bool:
 	if budget < n: return false
 	budget -= n; return true
 
+## Sparks and smoke are born at most BIRTHS (or so) a frame: when a chain of kills asks for a thousand at once, the rest follow
+## over the next two or three frames (never later: a third of the queue goes each frame) instead of stalling this one.
+const BIRTHS := 100
+var _held := false             # the queue is running: births go straight through
+var _born := 0
+var _late: Array = []
+func _full(n: int) -> bool:
+	if _born >= BIRTHS and KsU.spread and not _held and not pri: return true
+	_born += n
+	return false
+
+func _run_late() -> void:
+	_born = 0
+	if _late.is_empty(): return
+	var q := _late; _late = []
+	var least := ceili(q.size() / 3.0)
+	_held = true
+	var i := 0
+	while i < q.size() and (i < least or _born < BIRTHS):
+		(q[i][0] as Callable).callv(q[i][1]); i += 1
+	_held = false
+	_late = q.slice(i)
+
 func after(t: float, fn: Callable) -> void: later.append({"t": t, "fn": fn})
 
 # immediate-mode glow sprites (rebuilt every frame)
@@ -206,6 +230,7 @@ func imm_end() -> void:
 
 # ------------------------------------------------------------------------------------------------------------- building blocks
 func sparks(x: float, y: float, z: float, n: int, speed: float, col: Array, life := 0.45, size := 0.12, up := 0.4) -> void:
+	if _full(n): _late.append([sparks, [x, y, z, n, speed, col, life, size, up]]); return
 	for i in n:
 		var a := randf() * TAU; var e := (randf() - 0.2) * 1.4
 		var sp := speed * (0.4 + randf() * 0.8)
@@ -213,6 +238,7 @@ func sparks(x: float, y: float, z: float, n: int, speed: float, col: Array, life
 
 ## batch 47: a flash LIGHTS what is round it for a moment and leaves a small crisp star at its heart (no hazy ball)
 func glow(x: float, y: float, z: float, size: float, col: Variant, life := 0.2, a := 1.0) -> void:
+	if _full(4): _late.append([glow, [x, y, z, size, col, life, a]]); return
 	var c := _c3(col)
 	light(x, y, z, 1.8 + size * 1.25, c, maxf(0.1, minf(0.6, life)), a)
 	var s := minf(3.2, 0.35 + size * 0.34)
@@ -265,6 +291,7 @@ func lights_out() -> void:
 		L.light_color = Color(qq.cr, qq.cg, qq.cb); L.light_energy = kk * 1.4
 
 func smoke(x: float, y: float, z: float, n: int, size: float, col: Array = [0.35, 0.33, 0.32], a := 0.5, life := 1.6, rise := 1.2) -> void:
+	if _full(n): _late.append([smoke, [x, y, z, n, size, col, a, life, rise]]); return
 	a *= 0.72
 	for i in n:
 		alpha.add(x + (randf() - 0.5) * size * 0.6, y + randf() * size * 0.3, z + (randf() - 0.5) * size * 0.6,
@@ -315,6 +342,7 @@ func burn_lick(e: Object, dt: float) -> void:
 	if randf() < 0.12: alpha.add(e.x, e.y + h * 1.9, e.z, 0, 1.1, 0, 1.4, 0.3 + sc * 0.2, 0.9 + sc * 0.5, [0.12, 0.11, 0.1], 0.28, null, -0.3, 0.9, 0, randf() * 6, 0.5, 0.3)
 
 func ring(x: float, y: float, z: float, r: float, col: Variant, life := 0.5, width := 1.0) -> void:
+	if _full(2): _late.append([ring, [x, y, z, r, col, life, width]]); return
 	var c: Array = _mul(_c3(col), 2.2) if col is String else _c3(col)
 	flat.add(x, y, z, 0, 0, 0, life, r * 0.3, r * 2.0, c, 0.9 * width)
 
@@ -522,6 +550,7 @@ func hit_spark(x: float, y: float, z: float, col: Array = [4, 2.6, 1.2], n := 5)
 
 ## metal hits: a tight fan of streaking sparks thrown back off the struck plate
 func dir_sparks(x: float, y: float, z: float, nx: float, ny: float, nz: float, n: int, speed: float, col: Array, life := 0.3, size := 0.13) -> void:
+	if _full(n): _late.append([dir_sparks, [x, y, z, nx, ny, nz, n, speed, col, life, size]]); return
 	var c2 := [col[0] * 0.8, col[1] * 0.35, col[2] * 0.1]
 	for i in n:
 		var rx := nx + (randf() - 0.5) * 1.0; var ry := ny + randf() * 0.7; var rz := nz + (randf() - 0.5) * 1.0
