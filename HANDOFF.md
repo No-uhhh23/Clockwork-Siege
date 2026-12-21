@@ -592,6 +592,10 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   the FPV shot clock or TPA's cyR/cyQ/cySpan), stab sparks, throwables' beam/sparks/ribbons, hornet trails and bursts, PA FX.
   Captain sets `Sfx.set_listener` while on foot. Unplayed ids: iaiCut, capDown, tele now play; breechLoad is only Keep/castle in V6.2.
   Clip: `tests/captain_combo.gd` (Movie Maker, command in the file; render in project files port/captain/captain_combo.mp4).
+- **Trailer** (Dec 21): `tests/trailer.gd -- --shot=1..7` renders one cinematic shot of real play on Crimson Bridges (scripted camera rails,
+  HUD hidden, 4x MSAA + 1.5x supersampling + soft glow) under Movie Maker (command in the file; Forward+ on llvmpipe ~2-4 s a frame).
+  Prints TRAILER_START/END frame numbers to trim setup frames. The 20 s cut (music: Gears of the Shogun 140.63-160.63 s, cuts on its
+  bars) is in project files port/trailer/.
   Not ported: MK.twin's left-hand share in cut_hit.
 - Chunk 20 (Dec 21): the katana's edge `CapArms.edge_mul()` (V6.2 Arms.edgeMul: SWORD_BEAT x the best ranged line's single-target
   pow0 at the same level / HP_BAR.capDps, x prestige; on V6.2's current tables x2.71 at level 0, x29.6 at 24: V6.2's own "x2.1 / x12"
