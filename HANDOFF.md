@@ -24,7 +24,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-18 DONE (Dec 21)**, see "Captain + Arms" below. Brief 4 has nothing big left (see the Captain section's last lines).
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-19 DONE (Dec 21)**, see "Captain + Arms" below. Chunk 19 = brief 12 (sound, FX, foes' blows, capDmg). Left: GearFX, edgeMul/swingSlash.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
@@ -40,8 +40,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
    - **FX thread**: `Frac.boss(b)` (the real break-apart of a dead boss) and `Frac.on / fall(e) / lie(e)` for Spill's delayed burst.
-   - **Captain thread**: route every blade / slam blow through `Bosses.cap_dmg(e, a, dtype, src, opts)` (V6.2 capDmg, 15 call
-     sites in V6.2's section 28: grep `Bosses.capDmg`), so the seal and Hud.cap_struck see them.
+   - ~~Captain thread: route blade / slam blows through `Bosses.cap_dmg`~~ DONE (Captain chunk 19).
 10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-5a DONE (Dec 21)**, see "FX, fracture, render look".
    5a: `Frac.boss(b)` (a dead boss breaks open, pieces cut on a worker when it spawns), no SSAO, far scenery casts no sun shadow.
    Still open: the systems missing V6.2's own FX calls (towers' muzzle/smoke/ring at fire time, castle, keep: each port adds them
@@ -443,7 +442,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (bow/yumi draw and nock, long guns rammed, javelin, sling whirl + thrust, slingshot, chistera, mortar fire-pot, mini1, the twin
   minis/rockets). Assets by `tools/extract/export_fpv.js` -> assets/models/fpv (arms.glb: fingers/thumbs are real skinned meshes on
   bones hroot/f<i>_<j>/t0/t1, curled per frame; w_<key>.glb weapons with parts named after FPV's W.p; thr_<id>.glb throwables).
-  Shots: `tests/captain_fpv_shots.gd`. Not yet: ammo belts, the throw while aiming, the view guard, V6.2's separate depth pass.
+  Shots: `tests/captain_fpv_shots.gd`. (Belts: chunk 4b/CapTPA._lay; throw while aiming: chunk 5; view guard + depth pass: chunk 18.)
 - Chunk 5 (`cap_throw.gd` CapThrow = Captain.throws): the throwables on R (shuriken seek, kunai pin, horoku fire field, chakram out and
   back, thunder pot chain via shot.onBurst, fuma guard circling him), the pouch (POUCH.max, refilled on Bus waveStart), perks/levels
   (tlv), the third-person ninja throw (THROW_KEYS on the free hand, the held model on a BoneAttachment3D) and the first-person throw
@@ -519,6 +518,22 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Esc in the village pops him out (UI's ui_cancel asks Captain.esc_village() before opening the pause menu). The carried relic is
   enshrined by Loot (fine as is); V6.2's Castle.hideFoot was never set (dead code). Left: the guard's probes ignore finger skinning,
   tuning everything by hand on Noah's PC.
+- Chunk 19 (brief 12, Dec 21): sound, FX and blows at V6.2 parity. Before it the captain was silent in the real game (his
+  `Bus.emit("sfx")` / `"toast"` had no listener), foes never struck him (no `Captain.block`), hearts were never lost, Enemies'
+  `cap.flung_land` was missing, and every captain shot / throw failed in Combat.fire (his src was a Dictionary; Proj.src is an
+  Object): now `Captain.src` is a `CapSrc` (scripts/captain/cap_src.gd, kind "captain", credit/on_kill), Bosses._is_cap_blow
+  reads it with KsU.g. Helpers on Captain: `snd/toast/note/fx/fxa/fx_after/fx_spend/cam_shake(_at)/cam_push/cut_snd/_foot_hit`
+  call Sfx / Hud / FX (V6.2 names, snake_case) directly. Blade and slam blows go through `cap_dmg` -> `Bosses.cap_dmg` (opts.dtype
+  melee/blast; others to Enemies.damage with fx_dir/at converted). New: `CapBlock` (cap_block.gd: V6.2's blocker contract, the
+  foes' telegraphed blows with feints, grind triples, parry/riposte, perfect dodge), `CapRocks` (cap_rocks.gd: slam rocks +
+  cracks), `CapTipLine` (cap_tipline.gd: the katana tip trail and katanaEcho crescents), full FEEL table, hurt (sev 0-2, iron will,
+  god mode), knock_out/respawn/hearts, war call (B), quake, iai pop, wading/lava, landings, footsteps, pilot steps, ram charge,
+  hammer/axe arts FX, ranged muzzle/smoke/rocket/.50 blast50, MiniRoar (`Sfx.mini_drive` cap + auto), ReloadSfx (RELOAD_SFX on
+  the FPV shot clock or TPA's cyR/cyQ/cySpan), stab sparks, throwables' beam/sparks/ribbons, hornet trails and bursts, PA FX.
+  Captain sets `Sfx.set_listener` while on foot. Unplayed ids: iaiCut, capDown, tele now play; breechLoad is only Keep/castle in V6.2.
+  Clip: `tests/captain_combo.gd` (Movie Maker, command in the file; render in project files port/captain/captain_combo.mp4).
+  Not ported: GearFX (V6.2 35383-35573, the 60 gear abilities: nobody owns it yet), Arms.edgeMul + swingSlash (katana edge
+  scaling, the iai's flying slash), MK.twin's left-hand share in cut_hit; double jump needs tenguHop in V6.2 (Godot always allows).
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 

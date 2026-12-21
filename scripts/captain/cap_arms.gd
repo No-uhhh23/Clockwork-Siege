@@ -154,6 +154,15 @@ func update(C, dt: float, real_dt: float) -> void:
 		return
 	if not stab_a.is_empty(): return   # the bayonet is out: no shot until it comes back
 	spinV = Captain.damp(spinV, 1.0 if want and ST.get("spin", false) else 0.0, 2.2 if want else 1.4, dt)
+	if ST.get("spin", false):   # batch 35: the real minigun voice
+		var S: Node = C._n("Sfx")
+		if S and S.has_method("mini_drive"): S.mini_drive("cap", spinV, want and spinV > 0.55, real_dt)
+	else:   # batch 37: the reload's sounds, on the clock of the hands you see
+		var tp = C.tpa
+		var rate: float = maxf(0.3, ranged_stats().rate)
+		var k: String = tp.wkey() if tp else main
+		if aimK > 0.5: reload_tick(C, k, shots, clampf(1.0 - fireT * rate, 0.0, 1.0), 1.0 / rate, true)
+		elif tp and tp.cy_r >= shot_t - 1e-6: reload_tick(C, k, shots, tp.cy_q, tp.cy_span, false)
 	spinA = fmod(spinA + spinV * 40.0 * dt, TAU)
 	if want or aimK > 0.5:
 		C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, dt * (30.0 if aimK > 0.5 else 14.0))
@@ -162,6 +171,31 @@ func update(C, dt: float, real_dt: float) -> void:
 	if want and fireT <= 0.0 and (not ST.get("spin", false) or spinV > 0.55):
 		shoot(C)
 	if ST.get("rocket", false) and want and twin() and C.gunfx: C.gunfx.trigger()   # batch 47: the nest on his back
+
+## batch 37 RELOAD_SFX: [sound, at (first person: the shot clock), at (third person: TPA's reload q), lead s]
+const RELOAD_SFX := {
+	bow = [["rlQuiver", 0.16, 0.26], ["rlNock", 0.4, 0.66], ["rlDraw", 0.48, 0.7]],
+	musket = [["rlPowder", 0.12, 0.1], ["rlRam", 0.38, 0.365, 0.17], ["rlRam", 0.58, 0.615, 0.17], ["rlCock", 0.88, 0.88]],
+	volley = [["rlTurn", 0.08, 0.05]],
+	sling = [["rlPouch", 0.28, 0.2]], slingshot = [["rlPouch", 0.2, 0.26], ["rlBand", 0.45, 0.7]], chistera = [["rlBall", 0.62, 0.4]],
+	mortar = [["rlPouch", 0.385, 0.26], ["rlPot", 0.6, 0.6]], rocket = [["rlTurn", 0.3, 0.3]],
+	spear = [["rlSpear", 0.4, 0.42]], sniper = [["rlBolt", 0.3, 0.3], ["rlBoltIn", 0.56, 0.56]], rail50 = [["rlVent", 0.12, 0.12], ["rlCell", 0.52, 0.52]],
+}
+const RELOAD_ALIAS := { yumi = "bow", arquebus = "musket", longgun = "musket", javelin = "spear" }
+var _rl := { n = -1, k = "", done = 0 }
+
+## ReloadSfx.tick: each step of the reload plays once per shot, lead seconds before its move
+func reload_tick(C, k: String, n: int, p: float, span: float, fp: bool) -> void:
+	var L: Array = RELOAD_SFX.get(RELOAD_ALIAS.get(k, k), [])
+	if L.is_empty() or not (p >= 0.0) or p >= 1.0: return
+	if n != _rl.n or k != _rl.k: _rl = { n = n, k = k, done = 0 }
+	for i in L.size():
+		if _rl.done & (1 << i): continue
+		var e: Array = L[i]
+		var lead: float = e[3] if e.size() > 3 else 0.0
+		if p >= float(e[1] if fp else e[2]) - lead / maxf(0.05, span):
+			_rl.done |= 1 << i
+			C.snd(e[0], { possessed = true })
 
 ## Arms.aimPoint(range, 0, exact): the view ray stops at the first foe it passes through (or the ground) - no aim assist (batch 51)
 func aim_point(C, rng: float) -> Dictionary:
@@ -216,6 +250,7 @@ func shoot(C) -> void:
 
 var _pend := []
 var side_n := 0           # batch 47: which gun of the pair fired last (1 = the left)
+const RANGED_BURST := { r = 1.6, frac = 0.5 }   # V6.2: half damage within 1.6 m so a shot thins a crowd
 const TWIN_MINI := { rate = 1.3, dmg = 1.0 / 2.6 }
 var stabT := 0.0          # the stab's cooldown
 var stab_a := {}          # the thrust under way {t, hit, S, mul, bleed}
@@ -269,18 +304,26 @@ func _stab_hit(C) -> void:
 	for i in list.size():
 		var e = list[i]
 		var dmg: float = base * ([1.0, 0.8, 0.65][i] if i < 3 else 0.55)
-		C._damage(e, dmg, { shred = 1.3, fxDir = Vector2(fx, fz) })
+		var sc: float = C.ev(e, "scale", 1.0)
+		var r: float = C.ev(e.def, "rad", 1.0) * sc
+		var hy: float = C.ev(e, "y", C.y) + C.ev(e.def, "center", 0.6) * sc
+		C._damage(e, dmg, { dtype = "melee", shred = 1.3, fxDir = Vector2(fx, fz) })
 		if stab_a.bleed and C.ev(e, "alive", true) and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * 0.12, 4, 5], C.src)
 		if Cb and Cb.has_method("knock"): Cb.knock(e, 0.7)
-		if e is Dictionary:
+		var small: bool = not C.ev(e, "boss", false) and str(C.ev(e.def, "size", "M")) in ["XS", "S", "M"]
+		if e is Foe:
 			e.flinch = 1.0
-			if not e.get("boss", false) and str(C.ev(e.def, "size", "M")) in ["XS", "S", "M"]: e.staggerT = maxf(float(e.get("staggerT", 0.0)), 0.18)
-		if i == 0: C.snd("cutHit", { possessed = true, x = e.x, z = e.z, size = str(C.ev(e.def, "size", "M")) })
+			if small: e.stagger_t = maxf(e.stagger_t, 0.18)
+		elif e is Dictionary:
+			e.flinch = 1.0
+			if small: e.staggerT = maxf(float(e.get("staggerT", 0.0)), 0.18)
+		C.fx("dir_sparks", [e.x - fx * r * 0.7, hy, e.z - fz * r * 0.7, -fx, 0.3, -fz, 7, 5.0, [2.8, 2.3, 1.6], 0.25, 0.08])
+		if i == 0: C.cut_snd(e, {})
 		if not C.ev(e, "alive", true): C.on_cut(e)
 	if list.size():
-		var K: Node = C._n("Cam")
-		if K and K.has_method("shake"): K.shake(0.1)
-		Bus.emit("fx", "stab", { x = list[0].x, y = C.y + 1.2, z = list[0].z })
+		C._game("hit_stop", [0.04])
+		C.cam_shake(0.1)
+		C._foot_hit()
 
 ## batch 47: the last form of the bow and the sling lines is a pair (a minigun / a launcher in each hand)
 func twin() -> bool: return (main == "bow" or main == "sling") and stage_idx() == paths()[main].stages.size() - 1 and not is_melee()
@@ -314,18 +357,67 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 	var land: Dictionary = KsData.table("drop_land")
 	var kind: String = ST.get("kind", "arrow")
 	var rx := Vector3(cos(C.yaw), 0, -sin(C.yaw))
+	var st := {}
+	if ST.get("knock"): st.knock = ST.knock
+	if ST.get("burn"): st.burn = [dmg * 0.25, 3]
+	if ST.get("bleed"): st.bleed = [dmg * 0.12, 4, 5]
 	for i in n:
 		var sp := (i - (n - 1) / 2.0) * 0.9
 		var shot := { kind = kind, scl = ST.get("scl", 1.0), grav = 0.0 if ST.get("shell", false) or RS.pierce >= 50 else float(drop.get(kind, drop.get("g", 18))),
 			land = land.get(kind), x = m.x + rx.x * sp * 0.12, y = m.y, z = m.z + rx.z * sp * 0.12, tx = t.x + rx.x * sp, ty = t.y, tz = t.z + rx.z * sp,
 			speed = RS.speed, dmg = dmg, pierce = RS.pierce, range = RS.range, splash = RS.splash, shell = ST.get("shell", false), arc = ST.get("arc", 0.0),
-			spread = float(ST.get("spread", 0.0)) * (1.0 - aimK * 0.6), inherit = [C.mvx, C.mvz], manual = true, crit = ST.get("crit"), wave = ST.get("wave"), src = C.src, from = "captain" }   # wave: the .50's torn air (Combat waveStep)
+			spread = float(ST.get("spread", 0.0)) * (1.0 - aimK * 0.6), inherit = null if ST.get("shell", false) else [C.mvx, C.mvz], manual = true, crit = ST.get("crit"), wave = ST.get("wave"), src = C.src, from = "captain",   # wave: the .50's torn air (Combat waveStep)
+			dtype = ST.get("dtype", "blast" if ST.get("splash") else "pierce"), splash_frac = 1.0 if ST.get("splash") else (0.35 if ST.get("spin") else RANGED_BURST.frac),
+			tracer = ([0.5, 2.4, 3.2] if ST.get("cyber") else [4, 3, 1.6] if ST.get("scope") else [3, 2.2, 1]) if kind == "bullet" else null,
+			trail = "krocket" if ST.get("rocket") else ("fire" if kind == "bomb" else null), fx = { rocketBoom = true } if ST.get("rocket") else {}, st = st }
+		if not RS.splash: shot.splash = float(ST.get("burst", 0.0)) if ST.get("spin") else RANGED_BURST.r
+		shot.range = float(RS.range) + 6.0
 		var combat: Node = C._n("Combat")
 		if combat and combat.has_method("fire"):
 			combat.fire(shot)
 		else:
 			Bus.emit("captainShot", shot)
-	C.snd(ST.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })
+	# the muzzle's flash, smoke and kick (V6.2 Arms.shoot's go)
+	var tp: bool = aimK <= 0.5   # out of first person the flash is at the real muzzle
+	var fx: float = sin(C.yaw)
+	var fz: float = cos(C.yaw)
+	var mo := 0.12 if tp else 0.6
+	if kind == "bullet" and not ST.get("wave"):
+		C.fx("muzzle", [m.x + fx * mo, m.y, m.z + fz * mo, fx, 0.0, fz, (0.8 if ST.get("spin") else 2.0 if ST.get("scope") else 1.5) * (1.0 if tp else 0.45)])
+		if ST.get("smoke"): C.fx("smoke", [m.x + fx * (mo + 0.2), m.y, m.z + fz * (mo + 0.2), 3, 0.8, [0.6, 0.58, 0.55], 0.4, 1.2, 0.6])
+	if ST.get("wave"): blast50(C, m, fx, fz, mo, tp)
+	elif ST.get("scope"): C.cam_shake(0.12)
+	if ST.get("rocket"):
+		C.fx("smoke", [m.x - fx * 2.0, m.y, m.z - fz * 2.0, 2, 0.6, [0.55, 0.52, 0.5], 0.35, 0.7, 0.8])
+		C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.7 if tp else 0.7])
+		if tp: C.fx("muzzle", [m.x - fx * 1.75, m.y, m.z - fz * 1.75, -fx, 0.05, -fz, 1.2])
+		C.cam_shake(0.15)
+	if not ST.get("spin"): C.snd(ST.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })   # batch 35: the minigun is MiniRoar's
+
+## batch 50: the Siegebreaker's report: white-cyan flash, the brake's side blasts, a shock ring, dust round him, a hard kick, then steam
+func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool) -> void:
+	var x := m.x + fx * mo
+	var z := m.z + fz * mo
+	var y := m.y
+	var gy: float = C.ground_y(x, z)
+	if not tp:
+		C.fx("muzzle", [x, y, z, fx, 0.0, fz, 0.7, [1.2, 3.2, 4.4]])
+	else:
+		C.fx("muzzle", [x, y, z, fx, 0.0, fz, 1.5, [1.2, 3.2, 4.4]])
+		for s in [-1.0, 1.0]:
+			C.fx("muzzle", [x - fx * 0.1, y, z - fz * 0.1, fz * s * 0.92 + fx * 0.38, 0.04, -fx * s * 0.92 + fz * 0.38, 0.9, [1.0, 2.6, 3.4]])
+		C.fx("beam_ring", [x, y, z, x + fx * 3.0, y, z + fz * 3.0, 0.2, [0.35, 1.7, 2.3], { speed = 16.0, grow = 3.5, w = 0.032 }])
+	if y - gy < 3.0 and C.fx_spend(3):
+		C.fx("ring", [C.x, C.ground_y(C.x, C.z) + 0.1, C.z, 2.4, [1.0, 0.95, 0.85], 0.32, 1.1])
+		C.fx("smoke", [x, gy + 0.25, z, 5, 1.1, [0.6, 0.56, 0.5], 0.4, 1.0, 0.5])
+	C.cam_shake(0.3 if tp else 0.24)
+	kick = minf(1.6, kick + 0.35)
+	C.fx_after(0.34, func():
+		if aimK > 0.5 or C.tpa == null: return
+		var v := muzzle(C)
+		var vx := v.x - fx * 1.05
+		var vz := v.z - fz * 1.05
+		for s in [-1.0, 1.0]: C.fx("steam", [vx + fz * s * 0.06, v.y + 0.02, vz - fx * s * 0.06, 0.32]))
 
 ## the first-person weapon in front of the eye (V6.2's view model, VM_POSE) while aiming a ranged weapon
 func view_model(C, on: bool, real_dt: float) -> void:

@@ -185,9 +185,11 @@ func _launch(e, dmg: float, sk: float, i: int) -> void:
 	d.x += (randf() - 0.5) * 0.35; d.z += (randf() - 0.5) * 0.35
 	d = d.normalized()
 	var h := { p = v, vel = d * HORNET.pop + Vector3(C.mvx, 0, C.mvz), t = 0.0, e = e, tp = Vector3(e.x, C.ev(e, "y", 0.0), e.z), dmg = dmg, sk = sk,
-		w = randf() * TAU, ws = (1.0 if i % 2 else -1.0) * (7.0 + randf() * 5.0), lit = false }
+		w = randf() * TAU, pp = v, sm = 0.0, sn = 0, ws = (1.0 if i % 2 else -1.0) * (7.0 + randf() * 5.0), lit = false }
 	hornets.append(h)
-	if C.arms.aimK <= 0.5: Bus.emit("fx", "muzzle", { x = v.x, y = v.y, z = v.z, dx = d.x, dy = d.y, dz = d.z, k = 0.9 })
+	if C.arms.aimK <= 0.5:
+		C.fx("muzzle", [v.x, v.y, v.z, d.x, d.y, d.z, 0.9])
+		if C.fx_spend(1): C.fx("smoke", [v.x, v.y, v.z, 2, 0.5, [0.6, 0.58, 0.55], 0.35, 0.8, 0.7])
 
 func _fly(h: Dictionary, dt: float) -> bool:
 	h.t += dt
@@ -207,7 +209,8 @@ func _fly(h: Dictionary, dt: float) -> bool:
 	else:
 		if not h.lit:
 			h.lit = true
-			Bus.emit("fx", "sparks", { x = h.p.x, y = h.p.y, z = h.p.z, n = 4 })
+			h.pp = h.p
+			if C.fx_spend(0.5): C.fx("sparks", [h.p.x, h.p.y, h.p.z, 4, 5.0, [4, 2.2, 0.8], 0.25, 0.05])
 		var dv: Vector3 = h.tp - h.p
 		var dl := maxf(dv.length(), 1e-3)
 		# a corkscrew that tightens as it closes
@@ -234,15 +237,35 @@ func _fly(h: Dictionary, dt: float) -> bool:
 	if h.t > HORNET.life:
 		_boom(h)
 		return false
+	h.sm -= dt
+	if h.sm <= 0.0 and h.lit:   # its trail: a hot thread and puffs of smoke
+		h.sm = 0.016
+		var b: Vector3 = h.p - h.vel.normalized() * 0.3
+		C.fxa("rib", [[h.pp.x, h.pp.y, h.pp.z, b.x, b.y, b.z], 0.06, [1.9, 0.8, 0.22], 0.2, true, 0.0])
+		h.pp = b
+		h.sn += 1
+		if h.sn % 3 == 0 and C.fx_spend(0.4):
+			C.fxa("alpha", [b.x, b.y, b.z, (randf() - 0.5) * 0.4, 0.3, (randf() - 0.5) * 0.4, 0.75, 0.14, 0.62, [0.7, 0.68, 0.65], 0.3, null, 0.0, 1.0, 0.0, randf() * 6.0, 1.0])
+	elif not h.lit: h.pp = h.p
 	return true
 
+var _boom_t := -9.0
 func _boom(h: Dictionary) -> void:
 	var r: float = HORNET.splash * h.sk
 	var p: Vector3 = h.p
 	C.for_foes(p.x, p.z, r, func(e):
 		if C.ev(e, "alive", true): C._damage_kind(e, h.dmg * (1.0 - 0.5 * Vector2(e.x - p.x, e.z - p.z).length() / (r + 0.01)), "blast"))
-	Bus.emit("fx", "hornetBoom", { x = p.x, y = p.y, z = p.z, r = 1.5 })
-	C.snd("boom", { x = p.x, z = p.z, size = "S" })
+	C.fx("light", [p.x, p.y + 0.3, p.z, 6.0, [3, 1.6, 0.6], 0.14])
+	if C.fx_spend(3):
+		C.fx("fire", [p.x, p.y + 0.1, p.z, 5, 0.8, 0.38])
+		C.fx("smoke", [p.x, p.y + 0.3, p.z, 2, 0.9, [0.24, 0.22, 0.21], 0.45, 1.1, 1.0])
+		C.fx("ring", [p.x, p.y + 0.1, p.z, 1.5, [3, 1.6, 0.6], 0.22])
+	C.fx("sparks", [p.x, p.y + 0.2, p.z, 9, 8.0, [4, 2.2, 0.8], 0.4, 0.08])
+	var G: Node = C._n("Ground")
+	if G and G.has_method("blast"): G.blast(p.x, p.y, p.z, 1.5, "blast", C.src)
+	if not (_boom_t > C.real_t - 0.09):
+		_boom_t = C.real_t
+		C.snd("boom", { x = p.x, z = p.z, size = "S" })
 
 func _draw_hornets() -> void:
 	if hornets.is_empty():

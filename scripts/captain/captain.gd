@@ -106,7 +106,7 @@ var look_from_gear := true  # batch 16: his look is his armour's (gear_look); th
 var _look_key := ""
 var sim_t := 0.0
 var real_t := 0.0
-var src := { dmgScale = 1.0, possessed = false, kind = "captain" }
+var src := CapSrc.new()   # (an Object: Combat.Proj.src is typed)
 var cmd = null      # the barracks whose squad he leads (Units.command sets it; V6.2 Captain.cmd)
 var stomp_cd := 0.0
 var pilot = null    # the automaton he drives while leading (V6.2 Captain.pilot): {grade, style, arms, st, rig, saved, t, hp, hp_max}
@@ -868,6 +868,9 @@ func step(dt: float, real_dt: float) -> void:
 	if tip_line: tip_line.update(sim_t, cam_p); tip_line_l.update(sim_t, cam_p)
 	if rocks: rocks.update(dt)
 	if ctl or chase: update_camera(real_dt)
+	if ctl or chase or mode == "leap":   # V6.2 Sfx.listener: on foot the ears are his
+		var Sx := _n("Sfx")
+		if Sx and Sx.has_method("set_listener"): Sx.set_listener(Vector3(x, y, z), Vector3(-cos(cam_yaw), 0, sin(cam_yaw)))   # the camera looks along (sin, cos)
 	_clear_hits()
 
 func update_control(real_dt: float, dt: float) -> void:

@@ -5,7 +5,7 @@ extends RefCounted
 ## slam and its bounce) and THE AXES (fury: every bite fills the gauge and speeds him up, full = Blood Rage; the whirlwind; the thrown axes
 ## that wheel back to his hands). Owned by Captain (Captain.art). Foes are flung through the contract Enemies.fling(e, dx, dz, dist, h, opts)
 ## when the Enemies system offers it (else they only stagger). Visual-only extras (rocks, cracks, dust, rings) are announced on the Bus as
-## "fx" events for the FX thread: Bus.emit("fx", kind, {x, y, z, r, lv ...}).
+## FX go straight to the FX autoload (C.fx / C.fxa: V6.2 FX.* in snake_case).
 
 const KWAVE := { v = 24.0, life = 0.36, gap = 0.035, sub = 6, dmg = 0.5, k0 = 0.3 }
 const HAM := { t = [0.3, 0.85, 1.5], r = [3.2, 4.8, 6.6, 8.6], dmg = [0.9, 2.6, 4.6, 7.6], leap = [0, 4, 8, 12], vy = [0, 7.5, 9.5, 11.5],

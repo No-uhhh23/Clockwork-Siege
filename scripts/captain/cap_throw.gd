@@ -89,6 +89,7 @@ func near_front(R0: float, n: int) -> Array:
 	return L.slice(0, maxi(1, n))
 
 # ================================================================= the throw
+var _out_n := -9.0
 func throw_it() -> void:
 	var D: Dictionary = T.get(thr, {})
 	if D.is_empty() or C.mode == "tower" or C.mode == "down" or C.mode == "leap": return
@@ -97,6 +98,9 @@ func throw_it() -> void:
 	if pouch < 1:
 		thr_buf = 0.0
 		C.snd("deny", {})
+		if C.real_t - _out_n > 6.0:   # batch 53
+			_out_n = C.real_t
+			C.note("Out of throwables · they come back at the next wave", "#ff9a6a")
 		Bus.emit("captainPouchEmpty")
 		return
 	pouch -= 1; thr_buf = 0.0
@@ -200,7 +204,8 @@ func pot_chain(x: float, y: float, z: float, dmg: float, ch: Dictionary, PK: Dic
 	var p := Vector3(x, y + 0.6, z)
 	for e in L.slice(0, int(ch.n) + int(PK.get("chainN", 0))):
 		var ey: float = float(e.y) + float(C.ev(C.ev(e, "def"), "center", 0.6)) * float(C.ev(e, "scale", 1.0))
-		Bus.emit("fx", "beam", { a = p, b = Vector3(e.x, ey, e.z) })
+		C.fx("beam", [p.x, p.y, p.z, e.x, ey, e.z, 0.12, [1.4, 2.6, 4.4], 0.18])
+		C.fx("glow", [e.x, ey, e.z, 2.2, [1.4, 2.4, 4], 0.25])
 		C._damage(e, dmg, { dtype = "magic" })
 		var K: Node = C._n("Combat")
 		if K and K.has_method("stun"): K.stun(e, PK.get("stun", ch.stun))
@@ -226,7 +231,7 @@ func _guard_update(dt: float) -> void:
 		var g: Dictionary = guards[j]
 		g.t += dt
 		if g.t >= g.life or C.mode == "down":
-			Bus.emit("fx", "sparks", { x = g.x, y = g.y, z = g.z, n = 10 })
+			C.fx("sparks", [g.x, g.y, g.z, 10, 6.0, [2.6, 2.8, 3.2], 0.4, 0.08])
 			guards.remove_at(j); continue
 		var r: float = g.r * smoothstep(0.0, 0.35, g.t)
 		g.a += dt * 4.2
@@ -245,7 +250,9 @@ func _guard_update(dt: float) -> void:
 				var u := d / maxf(d.length(), 1.0)
 				var K: Node = C._n("Combat")
 				if K and K.has_method("knock"): K.knock(e, D.knock)
-				e.x += u.x * 0.4; e.z += u.y * 0.4)
+				e.x += u.x * 0.4; e.z += u.y * 0.4
+			C.fx("dir_sparks", [g.x, g.y, g.z, e.x - g.x, 0.2, e.z - g.z, 6, 6.0, [2.8, 2.8, 3.2], 0.25, 0.07]))
+		C.fxa("rib", [[C.x + cos(g.a - 0.5) * r, g.y, C.z + sin(g.a - 0.5) * r, C.x + cos(g.a - 0.25) * r, g.y, C.z + sin(g.a - 0.25) * r, g.x, g.y, g.z], 0.18, [1.6, 1.7, 2.0], maxf(0.035, dt * 1.6), 2, 0.0])
 	Bus.emit("captainGuards", guards)
 
 ## third person: the free (left) hand throws, the chest winds up and unwinds into it
