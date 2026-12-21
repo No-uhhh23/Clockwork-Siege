@@ -41,9 +41,10 @@ Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status
 
 | Use | For |
 |---|---|
-| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part |
+| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part (once one part has `m`, give every part one: each vertex takes the nearest part that has it) |
 | `B.shell(c, r, az0, az1, el0, el1, t, o)` | bent armour plates lying on an ellipsoid, with a lip and rivets |
-| `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards) |
+| `B.wrap(rad, a0, a1, y0, y1, t, o)` | the same plates on a turned body (bell, barrel, pot): `rad(y)` gives its radius |
+| `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards; with `caps: 'none'` add `flat: [-1, 1]` or it faces inward) |
 | `B.thorn(r, h)`, `K.horn(p, dir, len, r, hook)`, `K.spikes(...)` | thorns, curved horns, a bed of raked spikes |
 | `B.revolve(profile, n, o)`, `HD.fillet(profile, r)` | anything turned on a lathe, with rounded corners |
 | `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |

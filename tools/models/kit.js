@@ -196,6 +196,17 @@ window.HD = (() => {
       for (let i = 0; i < ru; i++) { const f = ru === 1 ? 0.5 : lerp(iu, 1 - iu, i / (ru - 1)); put(f, iv); put(f, 1 - iv); } for (let i = 1; i < rv - 1; i++) { const f = lerp(iv, 1 - iv, i / (rv - 1)); put(iu, f); put(1 - iu, f); } this.cur = c0; }
     return this;
   };
+  // a bent plate on a body of revolution (y axis): rad(y) -> radius; a0..a1 degrees from +z toward +x, y0..y1, thick t. o: out, rim, rivets [across, up], riv, rr
+  MB.prototype.wrap = function (rad, a0, a1, y0, y1, t, o = {}) {
+    const S = scaleOf(this), D = Math.PI / 180, R = rad((y0 + y1) / 2), nu = Math.max(3, Math.ceil(0.8 * HD.sides(R * S, 12, 44) * (a1 - a0) / 360)), nv = o.nv || 4, lip = o.rim ?? 0.5, lu = (a1 - a0) * D * R, lv = y1 - y0, w = Math.min(t * 1.5, lu * 0.12, lv * 0.12);
+    const at = (u, v, h) => { const a = lerp(a0, a1, u) * D, y = lerp(y0, y1, v), r = rad(y) + (o.out || 0) + h; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
+    const axis = (n, e) => [[0, -1], [0, 0.7 + lip * 0.5], [e * 0.6, 1 + lip], [e * 1.3, 1], ...Array.from({ length: n - 1 }, (_, i) => [lerp(e * 1.3, 1 - e * 1.3, (i + 1) / n), 1]), [1 - e * 1.3, 1], [1 - e * 0.6, 1 + lip], [1, 0.7 + lip * 0.5], [1, -1]];
+    const U = axis(nu, w / lu), W = axis(nv, w / lv), rows = W.map(([v, hv]) => U.map(([u, hu]) => { const e = Math.min(hv, hu); return at(u, v, (e < 1 ? e : Math.max(hv, hu)) * t); }));
+    this.surf(rows.reverse(), { open: true, angle: 50 });
+    if (o.rivets) { const c0 = this.cur, [ru, rv] = o.rivets, rr = o.rr || t * 0.8, iu = Math.min(0.2, w / lu * 2.4), iv = Math.min(0.2, w / lv * 2.4), put = (u, v) => this.rivet(at(u, v, t * 0.9), at(u, v, t * 2), rr); if (o.riv) this.mat(o.riv);
+      for (let i = 0; i < ru; i++) { const f = lerp(iu, 1 - iu, ru === 1 ? 0.5 : i / (ru - 1)); put(f, iv); put(f, 1 - iv); } for (let i = 1; i < rv - 1; i++) { const f = lerp(iv, 1 - iv, i / (rv - 1)); put(iu, f); put(1 - iu, f); } this.cur = c0; }
+    return this;
+  };
   // a domed rivet at p, facing q
   MB.prototype.rivet = function (p, q, r) {
     const d = V(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize(); this.push().t(p[0], p[1], p[2]); this.m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)));
@@ -239,7 +250,7 @@ window.HD = (() => {
   };
 
   for (const k in hd) hd[k] = HD.count(k, hd[k]);
-  for (const k of ['thorn', 'sweep', 'shell', 'rivet', 'sheet', 'sculpt', 'revolve', 'surf']) MB.prototype[k] = HD.count(k, MB.prototype[k]);
+  for (const k of ['thorn', 'sweep', 'shell', 'wrap', 'rivet', 'sheet', 'sculpt', 'revolve', 'surf']) MB.prototype[k] = HD.count(k, MB.prototype[k]);
 
   // ------------------------------------------------------------------------------------------------ the mob kit, HD versions
   HD.kit = (B, K) => {
