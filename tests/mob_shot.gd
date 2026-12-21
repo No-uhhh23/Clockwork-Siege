@@ -1,7 +1,7 @@
 extends SceneTree
 ## Close pictures of foe models in a realm's real light, with the foes' own material (ks_mob): for modelling and before / after sheets.
 ## Run: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/mob_shot.gd -- --ids=kohitsuji,ne,inu [--from=/dir/of/glb] [--out=shots/mobs]
-##   [--map=0] [--menace=0.3] [--yaw=35] [--views=3 (turns of the model)] [--walk=0.4] [--lod=0|1|2 (distance mesh)] [--size=1600x900] [--name=x]
+##   [--map=0] [--menace=0.3] [--yaw=35] [--views=3 (turns of the model)] [--walk=0.4] [--lod=0|1|2 (distance mesh)|3 (shadow shape)] [--size=1600x900] [--name=x]
 ##   --from: GLB files not imported yet (tools/models/build.js output); without it the game's own models (assets/models/enemies).
 ##   Bosses and giants work too (--ids=gasha,nio): body and moving parts at their pivots, always at full menace.
 ## One picture per run: a row per id, a column per view, every model fitted to its cell.
@@ -34,6 +34,7 @@ func _init() -> void:
 		for s in mesh.get_surface_count(): tris += mesh.surface_get_array_index_len(s) / 3
 		if int(o.lod) > 0:
 			var fm := KsHordeMesh._far_meshes(mesh)
+			if int(o.lod) == 3 and mesh.has_meta(&"shadow"): fm = [mesh.get_meta(&"shadow")]
 			if fm.size(): mesh = fm[mini(fm.size(), int(o.lod)) - 1]; tris = mesh.surface_get_array_index_len(0) / 3
 		var bb := mesh.get_aabb(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = 1
 		var big := FileAccess.file_exists("res://assets/models/bosses/%s.json" % ids[r])
