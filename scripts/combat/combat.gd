@@ -72,7 +72,7 @@ func _sp(n: float) -> bool:
 	return F != null and F.spend(n)
 func _pool(n: StringName, a: Array) -> void:
 	var F := KsU.node("FX")
-	if F and F.get(n) is FxPool: F.get(n).callv("add", a)
+	if F and F.get(n) is RefCounted: F.get(n).callv("add", a)
 
 func enemies() -> Object:
 	if E == null or not is_instance_valid(E): E = KsU.node("Enemies")

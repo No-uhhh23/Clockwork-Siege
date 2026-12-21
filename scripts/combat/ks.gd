@@ -70,7 +70,7 @@ static func ground_y(x: float, z: float) -> float:
 static func fx(method: StringName, args: Array = []) -> void:
 	var n := node("FX")
 	if n and n.has_method(method): n.callv(method, args)
-	elif n and (n.get(method if method != &"spark" else &"spk") is FxPool):   # V6.2 FX.add.add(...), FX.spk.add(...): a pool by name
+	elif n and (n.get(method if method != &"spark" else &"spk") is RefCounted):   # V6.2 FX.add.add(...), FX.spk.add(...), FX.chunks.add(...): a pool by name
 		n.get(method if method != &"spark" else &"spk").callv("add", args)
 	elif method in [&"beam", &"bolt", &"streak"]:
 		# two callers' orders: port (.., width, col) and V6.2 FX.bolt/streak (.., col, width): take whichever is the colour

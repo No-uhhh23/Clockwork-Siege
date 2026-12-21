@@ -365,12 +365,14 @@ func upgrade(t: Variant, id: String) -> bool:
 	if B: B.stats.upgrades = int(B.stats.get("upgrades", 0)) + 1
 	Bus.emit("towerUpgraded", t, lvl + 1)
 	Nb.do("Sfx", "play", ["vow" if t.level == 4 else "upgrade", {"x": t.x, "z": t.z, "level": t.level}])
+	if t.has_method("upgrade_fx"): t.upgrade_fx()
 	if t.has_method("check_god"): t.check_god()
 	return true
 
 ## V6.2 Tower.buyRepair
 func repair(t: Variant) -> bool:
 	if t == null or not t.form: return false
+	if t.has_method("buy_repair"): return t.buy_repair()
 	var c: float = t.repair_cost()
 	if c <= 0 or not Nb.do("Loot", "spend", [c], false): return false
 	t.repair(1e9)
