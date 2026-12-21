@@ -127,6 +127,7 @@ func _b(k: String, d: Variant = null) -> Variant:
 	var b := _battle()
 	return b.get(k) if b and b.get(k) != null else d
 func _fxc(m: StringName, a: Array) -> void: KsU.fx(m, a)
+func _lina(hex: String, m := 1.0) -> Array: var c := Color(hex).srgb_to_linear(); return [c.r * m, c.g * m, c.b * m]
 func _sfx(n: String, o: Dictionary = {}) -> void: KsU.sfx(n, o)
 func _emit(ev: String, a: Variant = null, b: Variant = null, c: Variant = null) -> void: KsU.emit(ev, a, b, c)
 func _persist() -> void:
@@ -604,7 +605,7 @@ func batter_outer(e: Foe, s: Dictionary, dmg: float) -> void:
 	var hz := sin(a) * r
 	var hy := ground_y(hx, hz) + 0.8 + randf() * 0.6
 	var col := [0.55, 0.52, 0.48] if wall_mat() else [0.42, 0.28, 0.16]
-	_emit("fx", "chunks", {"x": hx, "y": hy, "z": hz, "n": 3, "col": col})
+	for i in 3: _fxc(&"chunks", [hx, hy, hz, (randf() - 0.5) * 4 + cos(a) * 2, 2 + randf() * 3, (randf() - 0.5) * 4 + sin(a) * 2, 0.12 + randf() * 0.15, col, 1.2, 10])
 	if flag_n("wallThorns"):
 		Enemies.damage(e, (10.0 + 4.0 * stage()) * flag_n("wallThorns"), "melee", src)
 		_fxc(&"sparks", [hx, hy, hz, 3, 3, [3, 2.6, 2], 0.3, 0.06])
@@ -612,6 +613,9 @@ func batter_outer(e: Foe, s: Dictionary, dmg: float) -> void:
 	if s.hp <= 0.0:
 		s.hp = 0.0; s.broken = true; e.outer_sec = null
 		view.sync_perim()
+		for i in 24:
+			var aa := a + (randf() - 0.5) * 0.7
+			_fxc(&"chunks", [cos(aa) * r, hy, sin(aa) * r, (randf() - 0.5) * 6, 3 + randf() * 4, (randf() - 0.5) * 6, 0.18 + randf() * 0.25, col, 1.6, 12])
 		_fxc(&"smoke", [hx, hy, hz, 10, 2.4, [0.55, 0.5, 0.45], 0.55, 1.6, 0.8])
 		_sfx("gateBreak", {"x": hx, "z": hz})
 		KsU.shake(0.35)
@@ -651,14 +655,18 @@ func batter(e: Foe) -> void:
 	var hz := sin(a) * wr
 	var hy := y + 0.8 + randf() * 0.6
 	var woody := level <= 2
-	_emit("fx", "chunks", {"x": hx, "y": hy, "z": hz, "n": mini(6, 2 + roundi(dmg)), "col": [0.36, 0.24, 0.14] if woody else [0.5, 0.48, 0.45]})
+	var ccol := [0.36, 0.24, 0.14] if woody else [0.5, 0.48, 0.45]
+	for i in mini(6, 2 + roundi(dmg)): _fxc(&"chunks", [hx, hy, hz, (randf() - 0.5) * 4 - cos(a) * 2, 2 + randf() * 3, (randf() - 0.5) * 4 - sin(a) * 2, 0.12 + randf() * 0.18, ccol, 1.2, 10])
+	_fxc(&"alpha", [hx, hy, hz, cos(a) * 1.5, 0.6, sin(a) * 1.5, 0.9, 0.6, 1.8, [0.5, 0.42, 0.32] if woody else [0.6, 0.58, 0.55], 0.45, null, -0.2, 1.5, 0, randf() * 6, 0.4])
 	if work("gate"):
 		Enemies.damage(e, (8.0 + 2.2 * stage()) * work("gate"), "melee", src)
 		_fxc(&"sparks", [hx, hy, hz, 4, 4, [3, 2.6, 2], 0.3, 0.06])
 	if asc("iron"):
 		Enemies.damage(e, (10.0 + 1.5 * stage()) * asc("iron"), "pierce", src)
+		_fxc(&"sparks", [hx, hy, hz, 5, 5, [3.4, 3, 2.6], 0.3, 0.06])
 	if shop("fangs") and e.alive:
 		Enemies.damage(e, (7.0 + 1.1 * stage()) * shop("fangs") * (0.25 if e.boss else 1.0), "true", fang_src)
+		_fxc(&"sparks", [hx, hy, hz, 6, 5, [4, 1.4, 0.8], 0.3, 0.06])
 	hit_t = 0.4; last_hit_a = a
 	hit_log.append({"t": _sim_t, "a": a})
 	if hit_log.size() > 30: hit_log.pop_front()
@@ -729,6 +737,13 @@ func enshrine(relic_id: String, quiet := false) -> void:
 	if _regrow != null: regrow()
 	var p := P
 	var rel: Variant = RELIC_BY.get(relic_id)
+	var sh: Array = info.get("shrine", [0, 0, 0]); var sx: float = float(sh[0]) * _k; var sz: float = float(sh[2]) * _k
+	var gc: Array = rel.glow if rel is Dictionary and rel.get("glow") is Array else [2.0, 3.2, 4.0]
+	_fxc(&"glow", [sx, y + 3, sz, 10, [gc[0] * 1.5, gc[1] * 1.5, gc[2] * 1.5], 0.6])
+	for i in 70:
+		var a := randf() * TAU
+		_fxc(&"add", [sx + cos(a) * 0.5, y + 1 + randf() * 2, sz + sin(a) * 0.5, cos(a) * 3, 6 + randf() * 8, sin(a) * 3, 1.4, 0.4, 0.05, gc, 1, null, 2, 0.6])
+	_fxc(&"ring", [0, y + 0.3, 0, 14, gc, 1.1])
 	_sfx("enshrine", {"x": 0, "z": 0})
 	var B := _battle()
 	if rel == null or p.relics.has(relic_id):
@@ -852,6 +867,9 @@ func regrow() -> void:
 	apply_hp(G.old_max, 0.4)
 	if G.get("perim") or level != G.old_tier or _wr != wr0: rebuild_perim()
 	_emit("castleUp", stage(), G.rel, level != G.old_tier)
+	for i in 40:
+		var a := randf() * TAU; var rr := 6 + randf() * 4 * _S
+		_fxc(&"alpha", [cos(a) * rr, y + 0.4, sin(a) * rr, cos(a) * 3, 1 + randf() * 2, sin(a) * 3, 2.2, 1.4, 4.2, [0.62, 0.58, 0.52], 0.5, null, -0.2, 1.2, 0, randf() * 6, 0.4])
 	KsU.shake(0.5)
 	_sfx("castleUp", {"x": 0, "z": 0, "level": level})
 	if keep_tier() > G.old_keep: _emit("keepTier", keep_tier())
@@ -894,9 +912,29 @@ func asc_raise(M: Dictionary, quiet := false) -> bool:
 		var A: Dictionary = ASC[ids[0]]
 		_hud(&"banner", [A.name, "The castle ascends", str(A.tip).split(". ")[0], "asc"])
 		_sfx("ascend", {"level": asc(ids[0])})
-		KsU.shake(0.55)
+		asc_show(str(A.get("col", "#ffcc66")), str(A.get("rar", "rare")))
 	for k in ids: _emit("castleAscend", k)
 	return true
+
+## batch 53: the castle's own show when a card is taken: flares climb from the wall and burst over the keep (more for rarer cards),
+## real light on the castle, a heavier shake and a breath of slow motion
+func asc_show(col: String, rar := "rare") -> void:
+	var R0 := 8.4 * _S; var yy := y + (wall_h if wall_h > 0 else 3.0); var big := rar == "legendary" or rar == "elite"; var N := 9 if big else 7 if rar == "epic" else 5
+	var c3 := _lina(col, 4); var gold := [5, 3.6, 1.2]; var F := KsU.node("FX")
+	if F == null: return
+	for i in N:
+		var a := float(i) / N * TAU + randf() * 0.4; var x0 := cos(a) * R0 * 0.9; var z0 := sin(a) * R0 * 0.9; var d := 0.12 * i; var hgt := 14 + randf() * 8 + (6.0 if big else 0.0)
+		var cc: Array = gold if i % 2 else c3
+		F.after(d, func():
+			for j in 6: _fxc(&"add", [x0, yy + 1, z0, -x0 * 0.12 + (randf() - 0.5) * 1.2, hgt * 1.1 + j * 0.6, -z0 * 0.12 + (randf() - 0.5) * 1.2, 0.75, 0.42, 0.1, gold if j % 2 else c3, 1, null, 9, 0.5]))
+		F.after(d + 0.72, func():
+			var bx := x0 * 0.4; var by := yy + hgt * 0.9; var bz := z0 * 0.4
+			_fxc(&"sparks", [bx, by, bz, 40 if big else 26, 12 if big else 9, cc, 1.1, 0.16, -0.25]); _fxc(&"light", [bx, by, bz, 26, cc, 0.35, 1])
+			if i % 3 == 0: _sfx("boom", {"x": bx, "z": bz, "size": "M"}))
+	_fxc(&"light", [0, yy + 6, 0, 40, c3, 0.6, 1.4]); _fxc(&"sparks", [0, yy + 2, 0, 50, 7, gold, 0.9, 0.12, 0.6])
+	KsU.shake(0.8 if big else 0.55)
+	var G := _sys("Game"); var B := _battle()
+	if G and G.has_method("slow_mo") and B and B.active: G.slow_mo(0.9 if big else 0.5, 0.35 if big else 0.5)
 
 func take_boon(id: String, _quiet := false) -> bool:
 	var D: Variant = KsData.table("boon").get(id)
@@ -999,6 +1037,9 @@ func buy_shop(k: String, free := false) -> bool:
 	if k == "masonry": KsU.call_sys("Walls", &"refit")
 	_persist()
 	_sync_banners()
+	if view:
+		var a := randf() * TAU; var yy: float = y + wall_h + 1
+		_fxc(&"ring", [0, y + 0.3, 0, _wr + 1.5, _lina(str(D.get("col", "#ffcc66"))), 0.45]); _fxc(&"sparks", [cos(a) * _wr, yy, sin(a) * _wr, 14, 6, [4, 3, 1.4], 0.5, 0.08]); _fxc(&"glow", [cos(a) * _wr, yy, sin(a) * _wr, 3, [3, 2.4, 1], 0.4])
 	_sfx("enhance")
 	_emit("castleShop", k, lv + 1)
 	return true
@@ -1067,6 +1108,7 @@ func update(dt: float) -> void:
 	if wl and wl.has_method("update"): wl.update(dt)
 	for s in sec:
 		if s.rise_t < 1.0: s.rise_t = minf(1.0, s.rise_t + dt / 1.2)
+	_breathe(dt)
 	var B := _battle()
 	if not B or not B.active or B.state == "victory" or B.state == "defeat": return
 	if not (B.get("map") is Dictionary) or B.map.is_empty(): return
@@ -1123,6 +1165,7 @@ func update(dt: float) -> void:
 				if e.kite or not e.alive: continue
 				if KsU.hyp(e.x, e.z) < r0 or not spike_on[sec_idx(atan2(e.z, e.x))]: continue
 				E.damage(e, dps * 0.2, "pierce", src)
+				if randf() < 0.15: _fxc(&"sparks", [e.x, e.y + 0.3, e.z, 2, 2, [1.6, 0.4, 0.3], 0.3, 0.05])
 	# the mending shrine
 	if work("shrine"):
 		var k := work("shrine")
@@ -1142,7 +1185,25 @@ func update(dt: float) -> void:
 		zap_t -= dt
 		if zap_t <= 0.0:
 			zap_t = 2.5; kp.auto_zap()
+	if forge_pos is Array and randf() < dt * 6:
+		var p: Array = forge_pos
+		_fxc(&"smoke", [p[0], y0 + p[1], p[2], 1, 0.8, [0.25, 0.24, 0.24], 0.4, 2, 1.6])
+		if randf() < 0.4: _fxc(&"sparks", [p[0], y0 + p[1], p[2], 2, 2, [4, 2, 0.6], 0.6, 0.06, 1])
 	asc_update(dt)
+
+## the castle rising (dust round its foot) and breathing: steam from the clockwork vents, light up the gate pillars (late stages)
+func _breathe(dt: float) -> void:
+	if view == null or meta.is_empty(): return
+	if view.rise_t < 1.0 and randf() < dt * 30:
+		var a := randf() * TAU; var r := randf() * 9 * _S
+		_fxc(&"alpha", [cos(a) * r, y + 0.5, sin(a) * r, 0, 1.5, 0, 1.4, 1, 3, [0.62, 0.58, 0.52], 0.4, null, -0.2, 1, 0, randf() * 6, 0.4])
+	var vents: Array = meta.get("vents", []) if meta.get("vents") is Array else []
+	if vents.size() and randf() < dt * 4:
+		var p: Array = vents[randi() % vents.size()]; _fxc(&"smoke", [p[0], y + p[1], p[2], 1, 0.9, [0.85, 0.85, 0.85], 0.35, 1.8, 2.2])
+	var pil: Array = meta.get("pillars", []) if meta.get("pillars") is Array else []
+	if pil.size() and randf() < dt * 6:
+		var p: Array = pil[randi() % pil.size()]
+		_fxc(&"add", [p[0] + randf() - 0.5, y + p[1], p[2] + randf() - 0.5, 0, 6 + randf() * 4, 0, 1.4, 0.5, 0.05, [3.2, 2.6, 1.2], 0.8, null, 0, 0.6])
 
 func asc_update(dt: float) -> void:
 	var B := _battle()
@@ -1156,6 +1217,19 @@ func asc_update(dt: float) -> void:
 	if skm and skm.has_method("update"): skm.update(dt)
 	var R0 := 8.4 * _S
 	var now := _sim_t
+	# ambient life: flames on the braziers, the ward shimmering, sparks on the rods
+	var fires: Array = asc_fires
+	if fires.size() and randf() < dt * fires.size() * 1.5:
+		var f: Dictionary = fires[randi() % fires.size()]
+		if asc_live(f): _fxc(&"fire", [f.x * 0.985, f.wy + 1.2 * k, f.z * 0.985, 1, 0.45 * k, 0.5])
+	var wl0 := asc("ward")
+	if wl0:
+		var rw0 := outer_r() + 2.4
+		if randf() < dt * (6 + wl0 * 3): var a0 := randf() * TAU; var ax := cos(a0) * rw0; var az := sin(a0) * rw0; _fxc(&"add", [ax, ground_y(ax, az) + 0.2, az, 0, 1.5 + wl0 * 0.3, 0, 1.6, 0.18 + wl0 * 0.02, 0.03, [1.2, 3.6, 3.0], 0.8])
+		if wl0 >= 6 and randf() < dt * 2: _fxc(&"add", [(randf() - 0.5) * 3, y + top + 2, (randf() - 0.5) * 3, 0, 3, 0, 1.4, 0.4, 0.06, [1.6, 4, 3.4], 0.7])
+	if asc_rods.size() and randf() < dt * 2:
+		var r0: Dictionary = asc_rods[randi() % asc_rods.size()]
+		if asc_live(r0): _fxc(&"crackle", [cos(r0.a) * (r0.R - 0.2), r0.wy + 4.45 * k, sin(r0.a) * (r0.R - 0.2), [1.6, 2.6, 4], 3, 0.6, 0.1])
 	# the battery: every gun that faces a foe in reach takes its turn (batch 37/39)
 	if asc_guns.size():
 		var L := gun_l()
@@ -1211,6 +1285,7 @@ func asc_update(dt: float) -> void:
 				var lz := mz + sin(ga) * dl
 				C.fire({"kind": "shell", "x": mx, "y": my, "z": mz, "tx": lx, "ty": ground_y(lx, lz), "tz": lz, "speed": 26.0, "arc": 0.5, "shell": true, "dmg": dmg, "dtype": "blast", "src": src, "splash": 2.0 + float(WALL_GUN.splashUp), "st": {}, "ground": true})
 			_fxc(&"muzzle", [mx, my, mz, cos(best.a), 0.1, sin(best.a), 1.8])
+			_fxc(&"smoke", [mx + cos(best.a) * 0.6, my, mz + sin(best.a) * 0.6, 2, 1.1, [0.62, 0.6, 0.57], 0.5, 1.3, 1.1])
 			_sfx("cannon", {"x": mx, "z": mz, "castleGun": true})
 	# sniper nests (batch 18)
 	if asc_guns.size() > GUN_ROWS[0] + GUN_ROWS[1]:
@@ -1260,8 +1335,12 @@ func asc_update(dt: float) -> void:
 		for e: Foe in E.in_radius(0, 0, maxf(rf, rw)):
 			if not e.alive: continue
 			var r := KsU.hyp(e.x, e.z)
-			if fl and r < rf: E.damage(e, fdps * 0.25, "fire", src)
-			if wl and r < rw and e.alive: E.damage(e, wdps * 0.25, "magic", src)
+			if fl and r < rf:
+				E.damage(e, fdps * 0.25, "fire", src)
+				if randf() < 0.06: _fxc(&"fire", [e.x, e.y + 0.6, e.z, 1, 0.5, 0.4])
+			if wl and r < rw and e.alive:
+				E.damage(e, wdps * 0.25, "magic", src)
+				if randf() < 0.08: _fxc(&"sparks", [e.x, e.y + 0.8, e.z, 3, 3, [1.2, 3.6, 3], 0.4, 0.07])
 	# thunder rods
 	if asc_rods.size():
 		asc_rod_t -= dt
@@ -1272,7 +1351,8 @@ func asc_update(dt: float) -> void:
 			for i in tg.size():
 				var e: Foe = tg[i]
 				var r: Dictionary = live[i % live.size()]
-				_fxc(&"bolt", [cos(r.a) * (r.R - 0.2), r.wy + 4.45 * k, sin(r.a) * (r.R - 0.2), e.x, e.y + float(e.def.get("center", 1)), e.z, 0.16, [1.8, 2.8, 4.4]])
+				_fxc(&"bolt", [cos(r.a) * (r.R - 0.2), r.wy + 4.45 * k, sin(r.a) * (r.R - 0.2), e.x, e.y + float(e.def.get("center", 1)), e.z, [1.8, 2.8, 4.4], 0.16, 0.18, 3])
+				_fxc(&"glow", [e.x, e.y + 1, e.z, 2.5, [1.8, 2.8, 4.4], 0.2])
 				E.damage(e, (40.0 + 3.0 * st) * mul("keep"), "magic", src)
 				if C.has_method("stun"): C.stun(e, 0.3)
 			if tg.size(): _sfx("zap", {"x": tg[0].x, "z": tg[0].z})
