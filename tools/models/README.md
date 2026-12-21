@@ -41,13 +41,16 @@ Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status
 
 | Use | For |
 |---|---|
-| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part |
+| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part (once one part has `m`, give every part one: each vertex takes the nearest part that has it) |
 | `B.shell(c, r, az0, az1, el0, el1, t, o)` | bent armour plates lying on an ellipsoid, with a lip and rivets |
-| `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards) |
+| `B.wrap(rad, a0, a1, y0, y1, t, o)` | the same plates on a turned body (bell, barrel, pot): `rad(y)` gives its radius |
+| `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards; with `caps: 'none'` add `flat: [-1, 1]` or it faces inward) |
 | `B.thorn(r, h)`, `K.horn(p, dir, len, r, hook)`, `K.spikes(...)` | thorns, curved horns, a bed of raked spikes |
 | `B.revolve(profile, n, o)`, `HD.fillet(profile, r)` | anything turned on a lathe, with rounded corners |
 | `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |
-| `K.leg`, `K.bugLeg`, `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
+| `K.stump`, `K.tortoise`, `K.petal`, `K.tuck` | armoured beasts: stout clawed leg, shell of scutes, scale or back plate, a head that pulls in when struck |
+| `HD.at(c, r, az, el, h)`, `HD.out(r, az, el)` | placing horns, ribs and rivets on a `B.shell` ellipsoid |
+| `K.leg`, `K.bugLeg`, `K.spiderLeg` (slender), `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
 
 What makes a mob look good: one big smooth main body instead of stacked balls; armour as separate bent plates that overlap, with a gap or a
 glow between; limbs that go into the body; a few large details and small ones only near the head; dark iron and rust with a little brass;
@@ -56,3 +59,10 @@ eyes and fire as the only bright things.
 ## The look
 `shaders/ks_mob_iron.gdshaderinc` adds the fine wear (scratches, pitting, rust) from `assets/fx/mob_detail.png` (made by `detail_tex.py`), so
 do not model dents or scratches. Vertex layout: COLOR = sRGB colour, alpha = baked occlusion; UV = roughness, metal; UV2 = glow, part.
+
+## Bosses and giants
+`node tools/models/build.js /tmp/hd bosses` (or ids: kikkosha, gasha, ...) builds a body plus the parts that turn on their own pivots (head,
+arms, drums...). A redesign is `mobs/<boss id>.js`: `(MB, kitFor, HD, X) => { const B = new MB(), K = kitFor(B); ... return { body: B, parts: { name:
+[builder, [pivot x, y, z]] } }; }`. Keep V6.2's part names and pivots exactly: `scripts/bosses/bosses.gd` poses them. `X` holds V6.2's helpers
+(swingD, swingT, gCrv, the boss palettes). Sizes are metres, roughness of shape `--tol=0.012`. In the game: copy to `assets/models/bosses/`, import,
+`models_pack.gd -- --cats=bosses`, `frac_bake.gd -- --ids=<ids>`, then `tests/bosses_test.gd` and `tests/frac_boss_shot.gd`. Budget about 60k triangles.
