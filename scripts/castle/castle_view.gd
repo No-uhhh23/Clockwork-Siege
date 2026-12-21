@@ -216,7 +216,15 @@ func sync_banners(pop: bool) -> void:
 		b.scale = Vector3(k, 0.01 * k if pop else k, k)
 		group.add_child(b)
 		if pop and asc: asc.pops.append([b, 0.0, k])
-	if pop: KsU.sfx("enhance", {"x": 0, "z": 0, "level": mini(5, 1 + int(n / 16))})
+	if pop:
+		KsU.sfx("enhance", {"x": 0, "z": 0, "level": mini(5, 1 + int(n / 16))})
+		# V6.2 banPop's end: each new banner flashes once it has risen
+		var i0 := ban_shown
+		c._later.append([0.8, func():
+			var yy2: float = c.y + c.wall_h + 2.6 * c._k
+			for i in range(i0, n):
+				var a: float = c.banner_at(i)
+				KsU.fx(&"sparks", [cos(a) * R0, yy2, sin(a) * R0, 10, 5, [4, 3, 1.4], 0.5, 0.08]); KsU.fx(&"glow", [cos(a) * R0, yy2, sin(a) * R0, 2.2, [3, 2.4, 1], 0.4])])
 	ban_shown = n
 
 var asc: CastleAsc

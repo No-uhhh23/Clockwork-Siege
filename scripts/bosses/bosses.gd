@@ -252,7 +252,7 @@ func seal_hit(e: Foe, s: Dictionary) -> void:
 	Bus.emit("bossSeal", e, "broken")
 
 func _is_cap_blow(src: Variant, dtype: String) -> bool:
-	return cap_hit or (src is Dictionary and src.get("kind") == "captain" and (dtype == "melee" or dtype == "blast"))
+	return cap_hit or (KsU.g(src, &"kind") == "captain" and (dtype == "melee" or dtype == "blast"))
 
 func modify_damage(e: Foe, a: float, dtype: String, src: Variant) -> float:
 	var s: Variant = e.boss_state

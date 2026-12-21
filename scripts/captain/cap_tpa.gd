@@ -76,9 +76,14 @@ func per() -> float: return 1.0 / maxf(0.3, C.arms.ranged_stats().rate)
 func cyc(per_: float, rel_dur: float) -> Dictionary:
 	var tr: float = C.sim_t - rel_t
 	var rl := minf(rel_dur, per_ * 0.35)
+	cy_r = rel_t; cy_span = maxf(0.05, per_ - rl); cy_q = 0.0   # batch 37: ReloadSfx reads the reload off this clock
 	if tr < 0.0: return { pend = true, rel = -1.0, q = 0.0 }
 	if tr < rl: return { pend = false, rel = tr / rl, q = 0.0 }
-	return { pend = false, rel = -1.0, q = clampf((tr - rl) / maxf(0.05, per_ - rl), 0.0, 1.0) }
+	cy_q = clampf((tr - rl) / maxf(0.05, per_ - rl), 0.0, 1.0)
+	return { pend = false, rel = -1.0, q = cy_q }
+var cy_r := -1e9
+var cy_q := 0.0
+var cy_span := 1.0
 
 func aim_pitch() -> float: return clampf(C.cam_pitch, -0.45, 0.6) * 0.7
 

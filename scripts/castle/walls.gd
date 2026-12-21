@@ -62,7 +62,14 @@ func open(s: Dictionary) -> void:
 	var x := cos(s.a) * r
 	var z := sin(s.a) * r
 	if not KsU.g(_b(), &"attract", false):
-		KsU.fx(&"smoke", [x, _c().y + _c().wall_h * 0.6, z, 22, 4, [0.55, 0.5, 0.45], 0.6, 2.2, 1.6])
+		var y: float = _c().y
+		var H: float = _c().wall_h if _c().wall_h else 3.0
+		KsU.fx(&"smoke", [x, y + H * 0.6, z, 22, 4, [0.55, 0.5, 0.45], 0.6, 2.2, 1.6])
+		var col := [0.4, 0.27, 0.15] if int(_c().level) <= 2 else [0.56, 0.53, 0.49]
+		for i in 30:   # the wall bursts: flying chunks
+			var aa: float = s.a + (randf() - 0.5) * 0.5
+			var rr := r + (randf() - 0.3) * 2
+			KsU.fx(&"chunks", [cos(aa) * rr, y + randf() * H, sin(aa) * rr, (randf() - 0.5) * 7 + cos(s.a) * 3, 3 + randf() * 5, (randf() - 0.5) * 7 + sin(s.a) * 3, 0.2 + randf() * 0.3, col, 1.6, 12])
 		KsU.shake(0.7, x, z)
 		KsU.sfx("gateBreak", {"x": x, "z": z}); KsU.sfx("boomBig", {"x": x, "z": z})
 		KsU.call_sys("Hud", &"banner", ["Foes pour into the courtyard", "The wall is breached", "Rebuild it: [key]O[/key] Castle upgrades"])
@@ -71,7 +78,12 @@ func open(s: Dictionary) -> void:
 func close(s: Dictionary, paid: bool) -> void:
 	s.hole = false
 	s.hp = maxf(s.hp, s.max * (1.0 if paid else WALLSEG.closeAt))
-	if not KsU.g(_b(), &"attract", false): KsU.sfx("build", {"x": cos(s.a) * wall_r(), "z": sin(s.a) * wall_r()})
+	if not KsU.g(_b(), &"attract", false):
+		var x := cos(s.a) * wall_r()
+		var z := sin(s.a) * wall_r()
+		var y: float = _c().y
+		KsU.fx(&"ring", [x, y + 0.3, z, 4, [3.2, 2.8, 2.2], 0.7]); KsU.fx(&"smoke", [x, y + 1, z, 10, 2.5, [0.62, 0.58, 0.52], 0.5, 1.4, 1.0])
+		KsU.sfx("build", {"x": x, "z": z})
 	KsU.emit("wallMended", s)
 
 func rebuild_all() -> bool:

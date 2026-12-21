@@ -24,6 +24,10 @@ func _toast(txt: String) -> void:
 	var b := B()
 	if b and not b.attract: KsU.call_sys("Hud", &"toast", [txt])
 func _after(d: float, f: Callable) -> void: _later.append([d, f])
+## Ground's tint / glow tables (V6.2 GTINT / GHOT)
+func _gt(tab: String, k: String) -> Variant:
+	var g := KsU.node("Ground")
+	return (g.get(tab) as Dictionary).get(k) if g and g.get(tab) is Dictionary else null
 
 func reset() -> void:
 	t = {"dragon": 8.0, "storm": 10.0, "comet": 6.0, "oil": 4.0, "volley": 7.0, "bell": 12.0, "kami": 20.0, "e_stars": 16.0}
@@ -88,21 +92,24 @@ func oil(l: int) -> float:
 	var a := atan2(bz, bx)
 	var wx := cos(a) * R0
 	var wz := sin(a) * R0
+	var wy: float = c.y + (c.wall_h if c.wall_h else 3.0) + 1.5
 	var r := 4.5 + 0.5 * l
-	var wy: float = c.y + (c.wall_h if c.wall_h > 0 else 3.0) + 1.5
-	KsU.sfx("fireball", {"x": wx, "z": wz})
 	for i in 12:
 		_after(i * 0.035, func():
-			var t := i / 11.0; var x := lerpf(wx, bx, t * 0.8); var z := lerpf(wz, bz, t * 0.8); var yy := lerpf(wy, KsU.ground_y(x, z) + 0.6, t * t)
-			KsU.fx(&"fire", [x + (randf() - 0.5) * 1.2, yy, z + (randf() - 0.5) * 1.2, 2, 1.5, 0.45]))
+			var t_ := i / 11.0
+			var x := lerpf(wx, bx, t_ * 0.8)
+			var z := lerpf(wz, bz, t_ * 0.8)
+			KsU.fx(&"fire", [x + (randf() - 0.5) * 1.2, lerpf(wy, KsU.ground_y(x, z) + 0.6, t_ * t_), z + (randf() - 0.5) * 1.2, 2, 1.5, 0.45]))
+	KsU.sfx("fireball", {"x": wx, "z": wz})
 	_after(0.42, func():
 		if not _alive(): return
 		var gy := KsU.ground_y(bx, bz)
-		KsU.fx(&"explosion", [bx, gy + 0.5, bz, r * 0.6, "fire"])
-		for i in 9: var q := randf() * TAU; var rr := sqrt(randf()) * r; KsU.fx(&"fire", [bx + cos(q) * rr, gy + 0.5, bz + sin(q) * rr, 1, 2.4, 1.0])
+		for i in 9:
+			var q := randf() * TAU
+			var rr := sqrt(randf()) * r
+			KsU.fx(&"fire", [bx + cos(q) * rr, gy + 0.5, bz + sin(q) * rr, 1, 2.4, 1.0])
 		KsU.fx(&"smoke", [bx, gy + 1.2, bz, 6, r * 0.6, [0.12, 0.1, 0.09], 0.5, 1.8, 1.6]); KsU.fx(&"light", [bx, gy + 2, bz, 10, [6, 2.6, 0.6], 0.3, 1])
-		var G := KsU.node("Ground")
-		if G: G.burn(bx, bz, r * 0.75, 0.8, 0.9); G.mark("scorch", bx, bz, r * 1.1, {"life": 14})
+		KsU.gnd(&"burn", [bx, bz, r * 0.75, 0.8, 0.9]); KsU.gnd(&"mark", ["scorch", bx, bz, r * 1.1, {"life": 14}])
 		for e in Enemies.in_radius(bx, bz, r):
 			hit(e, 0.12 + 0.04 * l, 25, "fire")
 			if e.alive: KsU.combat().burn(e, 14 + 5 * l, 3, null)
@@ -152,10 +159,11 @@ func bell(l: int) -> float:
 			if not _alive(): return
 			var rad := R0 + (R1 - R0) * s / N
 			var r0 := R0 + (R1 - R0) * (s - 1) / N
-			KsU.fx(&"ring", [0.0, c.y + 0.4, 0.0, rad, [0.6, 0.53, 0.42], 0.5, 0.4])
-			var m := roundi(minf(72, 18 + rad * 0.8))
+			var m := roundi(minf(72, 18 + rad * 0.8) * (0.5 if KsU.fxk() < 0.6 else 1.0))
 			for i in m:
-				var a := (i + randf() * 0.6) / m * TAU; var x := cos(a) * rad; var z := sin(a) * rad
+				var a := (i + randf() * 0.6) / m * TAU
+				var x := cos(a) * rad
+				var z := sin(a) * rad
 				KsU.fx(&"alpha", [x, KsU.ground_y(x, z) + 0.4, z, cos(a) * 7, 2.2 + randf() * 1.5, sin(a) * 7, 1.0, 1.3, 3.8, [0.6, 0.53, 0.42], 0.55, null, -0.5, 1.4, 0, randf() * 6, 0.4])
 			for e in Enemies.in_radius(0, 0, rad + 1):
 				if seen.has(e) or KsU.hyp(e.x, e.z) < r0 - 1.5: continue
@@ -170,6 +178,8 @@ func kami(l: int) -> float:
 	var a := randf() * TAU
 	var dx := cos(a)
 	var dz := sin(a)
+	var px := -dz
+	var pz := dx
 	var F := 150.0
 	var dur := 2.4
 	var N := 24
@@ -182,9 +192,13 @@ func kami(l: int) -> float:
 			if not _alive(): return
 			var d := -F + 2 * F * s / N
 			var d0 := d - 2 * F / N
-			for i in 18:
-				var w := (randf() - 0.5) * 2 * F * 0.92; var x := dx * d - dz * w; var z := dz * d + dx * w; var yy := KsU.ground_y(x, z) + 0.5 + randf() * 3.5; var L := 5 + randf() * 6
-				KsU.fx(&"rib", [[x - dx * L, yy, z - dz * L, x, yy + 0.25, z], 0.1 + randf() * 0.08, [0.9, 0.94, 1.0], 0.45, true])
+			for i in (8 if KsU.fxk() < 0.6 else 18):
+				var w := (randf() - 0.5) * 2 * F * 0.92
+				var x := dx * d + px * w
+				var z := dz * d + pz * w
+				var y := KsU.ground_y(x, z) + 0.5 + randf() * 3.5
+				var L := 5 + randf() * 6
+				KsU.fx(&"rib", [[x - dx * L, y, z - dz * L, x, y + 0.25, z], 0.1 + randf() * 0.08, [0.9, 0.94, 1.0], 0.45, true])
 			for e in Enemies.list:
 				if not e.alive or seen.has(e): continue
 				var p := e.x * dx + e.z * dz
@@ -217,9 +231,8 @@ func bolt(e: Foe, l: int, i: int) -> void:
 	if not e.alive or not _alive(): return
 	var y := KsU.ground_y(e.x, e.z)
 	KsU.fx(&"bolt", [e.x + (randf() - 0.5) * 9, y + 38, e.z + (randf() - 0.5) * 9, e.x, e.y + float(e.def.get("center", 0.6)), e.z, [2.4, 3.2, 5.2], 0.34, 0.24, 3])
-	var G := KsU.node("Ground")
-	if G: G.zap(e.x, e.z, 1.5, 2.5); G.burn(e.x, e.z, 1.1, 0.4, 0.5)
-	KsU.fx(&"light", [e.x, y + 2, e.z, 12, [2, 3, 6], 0.16, 1]); KsU.fx(&"sparks", [e.x, e.y + 0.6, e.z, 12, 9, [2.4, 3.2, 5], 0.4, 0.08])
+	KsU.gnd(&"zap", [e.x, e.z, 1.5, 2.5]); KsU.gnd(&"burn", [e.x, e.z, 1.1, 0.4, 0.5]); KsU.fx(&"light", [e.x, y + 2, e.z, 12, [2, 3, 6], 0.16, 1])
+	KsU.fx(&"sparks", [e.x, e.y + 0.6, e.z, 12, 9, [2.4, 3.2, 5], 0.4, 0.08])
 	hit(e, 0.4 + 0.08 * l, 40, "magic")
 	for o in Enemies.in_radius(e.x, e.z, 2.2):
 		if o != e: hit(o, 0.15, 15, "magic")
@@ -270,22 +283,25 @@ func fall(dt: float) -> void:
 		var u := minf(1.0, s.t / 0.95)
 		var k := 1.0 - u * u * 0.35 - u * 0.65
 		var m: MeshInstance3D = s.m
-		m.position = Vector3(s.x + s.dx * k, s.y + 0.4 + 62 * k, s.z + s.dz * k)
+		var x: float = s.x + s.dx * k
+		var y: float = s.y + 0.4 + 62 * k
+		var z: float = s.z + s.dz * k
 		var sz: float = 1.1 + 0.16 * s.lv
+		m.position = Vector3(x, y, z)
 		m.scale = Vector3.ONE * sz
-		if u < 1.0:   # the falling star's fiery tail
-			for q in 6:
-				var b := randf() * dt * 1.6; var px: float = m.position.x + s.dx * b; var py: float = m.position.y + 62 * b; var pz: float = m.position.z + s.dz * b
-				KsU.fx(&"fire", [px + (randf() - 0.5) * sz, py + (randf() - 0.5) * sz, pz + (randf() - 0.5) * sz, 1, 2 * sz, 0.5])
-				KsU.fx(&"spark", [px, py, pz, (randf() - 0.5) * 4, 2, (randf() - 0.5) * 4, 0.5, 0.2, 0.04, [4, 2.6, 4.4], 1])
-			KsU.fx(&"light", [m.position.x, m.position.y, m.position.z, 14, [5, 3, 5], 0.1, 0.8])
 		m.rotation = Vector3(s.t * 5, s.t * 7, 0)
+		for q in (2 if KsU.fxk() < 0.6 else 6):
+			var b_ := randf() * dt * 1.6
+			var px: float = x + s.dx * b_
+			var py: float = y + 62 * b_
+			var pz: float = z + s.dz * b_
+			KsU.fx(&"fire", [px + (randf() - 0.5) * sz, py + (randf() - 0.5) * sz, pz + (randf() - 0.5) * sz, 1, 2 * sz, 0.5])
+			KsU.fx(&"spk", [px, py, pz, (randf() - 0.5) * 4, 2, (randf() - 0.5) * 4, 0.5, 0.2, 0.04, [4, 2.6, 4.4], 1])
+		KsU.fx(&"light", [x, y, z, 14, [5, 3, 5], 0.1, 0.8])
 		if u >= 1.0:
 			m.queue_free(); stars.remove_at(i)
-			KsU.fx(&"explosion", [s.x, s.y + 0.5, s.z, s.r, "fire"])
-			var G := KsU.node("Ground")
-			if G:
-				G.blast(s.x, s.y, s.z, s.r, "blast", null); G.mark("crater", s.x, s.z, s.r * 1.3, {"life": 26, "tint": G.GTINT.get("earth"), "glow": G.GHOT.get("fire"), "hot": 2.5}); G.burn(s.x, s.z, s.r * 0.75, 0.9, 1)
+			KsU.fx(&"explosion", [s.x, s.y + 0.5, s.z, s.r, "fire"]); KsU.gnd(&"blast", [s.x, s.y, s.z, s.r, "blast", null])
+			KsU.gnd(&"mark", ["crater", s.x, s.z, s.r * 1.3, {"life": 26, "tint": _gt("GTINT", "earth"), "glow": _gt("GHOT", "fire"), "hot": 2.5}]); KsU.gnd(&"burn", [s.x, s.z, s.r * 0.75, 0.9, 1])
 			for e in Enemies.in_radius(s.x, s.z, s.r):
 				hit(e, (0.55 + 0.07 * s.lv) * (1.0 - 0.5 * KsU.hyp(e.x - s.x, e.z - s.z) / s.r), 60, "blast")
 				if e.alive: KsU.combat().burn(e, 20, 3, null)
@@ -301,26 +317,37 @@ func rise() -> bool:
 	b.gate = b.gate_max * 0.6
 	var c := C()
 	var R0: float = c.outer_r() + 3
+	var y: float = c.y
 	for w in 5:
 		_after(w * 0.16, func():
 			var r := R0 + w * 5
-			KsU.fx(&"ring", [0.0, c.y + 0.4, 0.0, r, [6, 2.6, 0.6], 0.7, 1.4])
-			var G := KsU.node("Ground")
-			var n := roundi(r * 1.9)
+			KsU.fx(&"ring", [0.0, y + 0.4, 0.0, r, [6, 2.6, 0.6], 0.7, 1.4])
+			var n := roundi(r * (1.0 if KsU.fxk() < 0.6 else 1.9))
 			for i in n:
-				var a := (i + randf() * 0.6) / n * TAU; var x := cos(a) * r; var z := sin(a) * r
+				var a := (i + randf() * 0.6) / n * TAU
+				var x := cos(a) * r
+				var z := sin(a) * r
 				KsU.fx(&"fire", [x, KsU.ground_y(x, z) + 0.8, z, 1, 2.8, 0.9])
-				if G and randf() < 0.45: var rb := r + (randf() - 0.5) * 6; G.burn(cos(a) * rb, sin(a) * rb, 1.4 + randf() * 1.6, 0.4 + randf() * 0.4, 0.9)
+				if randf() < 0.45:
+					var b_ := r + (randf() - 0.5) * 6
+					KsU.gnd(&"burn", [cos(a) * b_, sin(a) * b_, 1.4 + randf() * 1.6, 0.4 + randf() * 0.4, 0.9])
 			for e in Enemies.in_radius(0, 0, r + 2.5):
 				if KsU.hyp(e.x, e.z) > r - 5:
 					hit(e, 1.05, 200, "fire")
 					if e.alive: KsU.combat().burn(e, 60, 4, null))
-	# the phoenix's wings of fire over the keep, spread to face the camera
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var ry := cam.global_rotation.y if cam else 0.0; var cc := cos(ry); var qq := sin(ry); var top: float = float(c.get("top")) if c.get("top") else 8.0
+	# the bird itself: two wings of flame over the keep
+	var cam := KsU.node("Cam")
+	var ry: float = float(cam.yaw) if cam and "yaw" in cam else 0.0
+	var cc := cos(ry)
+	var qq := sin(ry)
+	var top: float = c.top if c.top else 8.0
 	for i in 190:
-		var u := float(i >> 1) / 95.0; var side := 1.0 if i % 2 else -1.0; var w := u * 15; var up := sin(u * 2.5) * 8 - u * 1.5; var sw := randf() * 2.2 * (1 - u * 0.4)
-		_after(0.1 + u * 0.45, func(): KsU.fx(&"fire", [side * w * cc, c.y + top + 4 + up - sw, -side * w * qq, 1, 3.4 - u * 1.6, 1.3]))
+		var u := (i >> 1) / 95.0
+		var side := 1.0 if i % 2 else -1.0
+		var w := u * 15
+		var up := sin(u * 2.5) * 8 - u * 1.5
+		var sw := randf() * 2.2 * (1 - u * 0.4)
+		_after(0.1 + u * 0.45, func(): KsU.fx(&"fire", [side * w * cc, y + top + 4 + up - sw, -side * w * qq, 1, 3.4 - u * 1.6, 1.3]))
 	KsU.shake(0.7); KsU.sfx("enshrine", {"x": 0, "z": 0}); KsU.sfx("boomBig", {"x": 0, "z": 0})
 	var left := l - rose
 	KsU.call_sys("Hud", &"banner", ["The castle rises from its ashes", "Phoenix Banner", ("It can rise %d more time%s" % [left, "s" if left > 1 else ""]) if left > 0 else "It can rise no more this battle", "asc"])
@@ -466,15 +493,14 @@ func fly(dt: float) -> void:
 	KsU.fx(&"light", [p.x, p.y, p.z, 13, [6, 2.8, 0.8], 0.1, 0.9])
 	if tt < dr.fa - 0.02 or tt > dr.fb: return
 	var gy := KsU.ground_y(p.x, p.z)
-	for i in 5:
-		var a := randf() * TAU; var r := randf() * 2.4
+	for i in (2 if KsU.fxk() < 0.6 else 5):
+		var a := randf() * TAU
+		var r := randf() * 2.4
 		KsU.fx(&"fire", [p.x + cos(a) * r, gy + 0.6 + randf(), p.z + sin(a) * r, 1, 2.2, 0.8])
-		KsU.fx(&"spark", [p.x, p.y, p.z, cos(a) * 6, -3 + randf() * 5, sin(a) * 6, 0.6, 0.14, 0.03, [5, 2.6, 0.8], 1, [3, 0.8, 0.1], 6])
+		KsU.fx(&"spk", [p.x, p.y, p.z, cos(a) * 6, -3 + randf() * 5, sin(a) * 6, 0.6, 0.14, 0.03, [5, 2.6, 0.8], 1, [3, 0.8, 0.1], 6])
 	if dr.d - dr.last > 1.7:
 		dr.last = dr.d
-		var G := KsU.node("Ground")
-		if G: G.burn(p.x, p.z, 2.3, 0.9, 1)
-		KsU.fx(&"lick", [p.x, gy + 0.5, p.z, 2, 0.9])
+		KsU.gnd(&"burn", [p.x, p.z, 2.3, 0.9, 1]); KsU.fx(&"lick", [p.x, gy + 0.5, p.z, 2, 0.9])
 	for e in Enemies.in_radius(p.x, p.z, 5.2):
 		if dr.hit.has(e): continue
 		dr.hit[e] = true
