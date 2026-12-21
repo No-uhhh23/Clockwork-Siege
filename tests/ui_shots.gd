@@ -87,6 +87,13 @@ func _initialize() -> void:
 		U.openWeapons()
 		await shot("weapons")
 		U.close_pause()
+	if only.has("inventory"):   # Upgrades & Gear (U)
+		U.start_battle(0, null)
+		for i in 60: await process_frame
+		U.openInventory()
+		for i in 30: await process_frame
+		await shot("inventory")
+		U.close_pause()
 	if only.has("castle"):   # Castle Upgrades (O)
 		U.start_battle(0, null)
 		for i in 30: await process_frame
@@ -141,7 +148,8 @@ func _initialize() -> void:
 		var cam := Camera3D.new(); w3.add_child(cam); cam.fov = 42; cam.current = true
 		var gy: float = root.get_node("World").ground_y(gx, gz)
 		cam.position = Vector3(gx, gy + 9.0, gz + 13.0); cam.look_at(Vector3(gx, gy + 0.5, gz + 1.0))
-		root.get_node("Hud").visible = false
+		root.get_node("Hud").guide.visible = false
+		L.drop_relic(gx - 60, gz - 30, L.RELIC_DEFS[0].id); L.drop_gear(gx + 50, gz - 40, "tok_head")
 		for i in 30: await process_frame
 		print("loot: coins %d relics %d gears %d" % [L.coins.size(), L.relics.size(), L.gears.size()])
 		await shot("loot")

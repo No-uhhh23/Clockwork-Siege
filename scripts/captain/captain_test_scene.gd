@@ -70,6 +70,7 @@ func _ready() -> void:
 	_stubs()
 	Captain.player_input = playable
 	Captain.spawn(self, Vector3(0, 0, 0), 3)
+	Captain.shadow.always = true   # no battle here: keep his contact shadow
 	Captain.take_control(cam)
 
 ## this ground's own stand-ins (always used here, even once the real autoloads exist, so the test stays the same)

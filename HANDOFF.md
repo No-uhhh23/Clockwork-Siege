@@ -24,14 +24,16 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-12 DONE (Dec 21)**, see "Captain + Arms" below. Next: PA reload choreography + props (PX: arrow, pot...), PA zoom, castle racks for the pouch.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
-   7 = WeaponFind cinematic + mid-battle posts), see "UI, HUD, Meta, Save". Still open: StoryCine / HeartBoss cinematics, BreachCine, TITAN
+   7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
+   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) Still open: TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
-7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-2 DONE (Dec 21: castle, walls, keep)**, see "Castle, Walls, Keep" below.
-   Next (chunk 3): CastleCards + Boons (dragon, storm, comet...), SkyMissiles, the ascension parts' models.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
+   Still open: SkyMissiles (workshop "missiles", V6.2 ~28120), the ascension parts' models, banners, breach gap + rubble, ash variant,
+   the batch 53 card stat readout (statSnap/statShow), Towers reading Castle.tower_dmg/tower_rate.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -132,8 +134,13 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
   gun (rockets), tesla (chain + strikes) and throne (piercing spears), `auto_zap()` (Thunder Spire III+ on its own), tier picks
   (`offer_picks`, `set_pick`), synced towers (Q) volley with it. Plain HUD (crosshair, charge bar); the Z rifle mode is not ported.
+- `CastleCards` (`castle_cards.gd`): V6.2 pool/odds/deal/founding/offer with pity (P.luck), Loaded Dice, paid re-deal; `take(card, quiet)`.
+  The screen is `UI.choice` (rarity shown in the tag line). `Battle.harvest` added for the Harvest Moon card (Loot already reads it).
+- `Boons` (`boons.gd`): dragon (model exported by `export_castle.js <out> boons` -> `assets/castle/dragon.scn` + `dragon.json`,
+  flies a centripetal Catmull-Rom over the busiest road), storm, comet (a stand-in emissive sphere), oil, volley, bell, kami,
+  starfall, phoenix `rise()`. Stepped by Castle.update, reset by Castle.reset. Their FX are KsU.fx calls (bolt/ring/explosion/fire).
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
-  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
+  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
@@ -154,6 +161,11 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   still refuses posts/offering; UI uses Castle.make_offering()/buy_post() if they appear. Without buy_post a bought post is
   placed at once through World.add_post() (+1 build right in sword-start battles), as V6.2.
   The missiles card says "sky engines · level n" until SkyMissiles is ported. Shot `--only=castle`.
+- Upgrades & Gear (U, `UI.openInventory()`, V6.2 invBody): captain portrait (Preview "captain" <stage>), level, Health /
+  Armour / Weapon / Leap with gear's share, the five gear cards + Forge; I / O hop to Weapons / Castle. U opens it when no
+  tower answers U (TowerMenu target or Game.u_tower()). The pause menu's Upgrades button opens it too.
+- Loot on the HUD: minimap/radar draw relics (gold dots) and upgrade pickups (rarity plus; on the radar's rim when off it);
+  Hud._loot_arrows puts screen-edge arrows on off-screen relics / gear, and on the castle while a relic is carried.
 - WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro
   plays it (start_find / _find_step / _find_done: the weapon rises from cracked ground, shines, flies to his hand; 3.4 s, holds
   like a close-up, skippable), then the corner tip card. Settings intros off = granted at once with the tip. Without a HUD
@@ -421,7 +433,16 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 12: pilot specials (R = Iron Stomp, 6 s cooldown; hold = Steam Whirl; MOVES.pilotSpecial via start_pilot_move) and the
   ranged automata (`cap_pa.gd` CapPA = Captain.pa, V6.2 PA: data/auto_arms.json + data/pa_pose.json; fire at the barracks' rate_mul,
   aimK, spin, every special: Volley, sniper stun, rail beam via Combat.ray, minigun storm, rocket Salvo, arrow rain, giant star,
-  spirit burst, meteor, storm bolts, void). Pose = pa_pose + view pitch + kick; the reload choreography and PX props are not ported.
+  spirit burst, meteor, storm bolts, void).
+- Chunk 13: PA.pose / PA.post ported whole: V6.2 kick, musket ram (ramrod PX.rod), sniper bolt, rail cell, minigun shake + spinning
+  barrels, rocket feed (left hand fetches PX.rocketL from over the shoulder; PX.loaded shows the round in the tube), bow re-nock
+  (hand to the quiver, nock, draw; live string PX.strA/strB + PX.arrow follow the drawing hand), star thrower keys (PX.held),
+  caster hand swaps + PX.glow pulses, the special's flourish; PA zoom (RMB narrows fov by auto_arms zoom, default 14). The pilot
+  export writes meta.px (bow tips LU/LL/bh, arrowL). Hand props are reparented to g and placed from the solved hand bone each
+  frame (their BoneAttachment3D lagged the IK pose).
+- Chunk 14: CapShadow (`cap_shadow.gd`, Captain.shadow): a Decal blob under him (x1.9 piloting, grows with stride, fades by 2.5 m up,
+  on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
+  Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.

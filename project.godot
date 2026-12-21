@@ -44,6 +44,8 @@ Frac="*res://scripts/fx/frac.gd"
 Castle="*res://scripts/castle/castle.gd"
 Walls="*res://scripts/castle/walls.gd"
 Keep="*res://scripts/castle/keep.gd"
+Boons="*res://scripts/castle/boons.gd"
+CastleCards="*res://scripts/castle/castle_cards.gd"
 Game="*res://scripts/game/game.gd"
 
 [display]
