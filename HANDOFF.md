@@ -31,8 +31,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
-7. **Castle + Keep** (20, 20c, batch 47 cards): **chunk 1 DONE (Dec 20)**, see "Castle, Walls, Keep" below. Next (chunk 2): Keep
-   (manned Great Cannon / Thunder Spire / War Ballista + their models), CastleCards + Boons, SkyMissiles, the ascension parts' models.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-2 DONE (Dec 21: castle, walls, keep)**, see "Castle, Walls, Keep" below.
+   Next (chunk 3): CastleCards + Boons (dragon, storm, comet...), SkyMissiles, the ascension parts' models.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -124,8 +124,13 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
 - **Not drawn yet**: the ascension parts (gap cannons, turrets, braziers, ward ring, gold, rods, iron), banners, the breach gap
   in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers don't call
   `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` yet (Towers thread: one line each in tower.gd's stats).
+- `Keep` (`scripts/castle/keep.gd`, V6.2 section 20c): the manned keep weapon. Models exported by `export_castle.js <out> keep`
+  (`assets/castle/keep_<tree>_<stage>_<a|b>.scn` for stages 6/16/20/26/36/46, hierarchy weapon > base, head > cradle kept, + `keep.json`
+  with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
+  gun (rockets), tesla (chain + strikes) and throne (piercing spears), `auto_zap()` (Thunder Spire III+ on its own), tier picks
+  (`offer_picks`, `set_pick`), synced towers (Q) volley with it. Plain HUD (crosshair, charge bar); the Z rifle mode is not ported.
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
-  seeded battle vs CastleStub; Dec 20 map 0, 12 waves: stub held 9, real castle 12; CASTLE PASS).
+  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
