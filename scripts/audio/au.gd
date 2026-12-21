@@ -117,12 +117,27 @@ static func take(path: String) -> AudioStream:
 		_takes[path] = t
 	return t
 
-## Load takes on a worker thread, with one decoder ready in each, so the first shots of a battle don't wait for the disk.
-static func warm_takes(paths: Array) -> void:
-	WorkerThreadPool.add_task(func() -> void:
-		for p in paths:
-			var s := stream(p)
-			if not (s is AudioStreamOggVorbis): continue
+## Load takes ahead, so the first shots of a battle don't wait for the disk: Godot's own loader threads read the files, and
+## warm_step() (Sfx, once a frame) wraps at most one finished file a frame with a decoder ready. (Doing the whole job in a
+## GDScript worker task crashed now and then.)
+static var _warm_todo: Array = []
+static var _warm_busy: Array = []
+static func warm_takes(paths: Array) -> void: _warm_todo = paths.duplicate(); _warm_todo.reverse()
+
+static func warm_step() -> void:
+	if _warm_todo.is_empty() and _warm_busy.is_empty(): return
+	while _warm_busy.size() < 6 and not _warm_todo.is_empty():
+		var p: String = _warm_todo.pop_back()
+		if _takes.has(p) or not ResourceLoader.exists(p): continue
+		if ResourceLoader.load_threaded_request(p) == OK: _warm_busy.append(p)
+	for i in _warm_busy.size():
+		var p: String = _warm_busy[i]
+		var st := ResourceLoader.load_threaded_get_status(p)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+		_warm_busy.remove_at(i)
+		var s := ResourceLoader.load_threaded_get(p) as AudioStream if st == ResourceLoader.THREAD_LOAD_LOADED else null
+		if s is AudioStreamOggVorbis and not _takes.has(p):
 			var t := KsTake.new(s)
 			t.warm(1)
-			(func() -> void: if not _takes.has(p): _takes[p] = t).call_deferred(), false, "warm sounds")
+			_takes[p] = t
+		return

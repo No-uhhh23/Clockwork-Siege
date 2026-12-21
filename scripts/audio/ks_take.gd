@@ -10,7 +10,7 @@ var _pb: Array[AudioStreamPlayback] = []
 
 func _init(s: AudioStream = null) -> void: src = s
 
-## make n decoders ahead of time (Sfx warms the common battle sounds on a worker thread, before the take is shared)
+## make n decoders ahead of time (KsAu.warm_step does the common battle sounds while the menus are up)
 func warm(n: int) -> void:
 	while _pb.size() < n: _pb.append(src.instantiate_playback())
 

@@ -634,6 +634,7 @@ func _process(_delta: float) -> void:
 	var dt := clampf(_now - _t_last, 0.001, 0.25)
 	_t_last = _now
 	_storm *= exp(-dt / STORM.tau)
+	KsAu.warm_step()
 	_flush(dt)
 	var want := _duck_depth if _duck_t > _now else 1.0
 	duck_cur = KsAu.approach(duck_cur, want, 0.04 if want < duck_cur else 0.6, dt)
