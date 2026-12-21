@@ -565,6 +565,35 @@ func _init() -> void:
 	_check(in_court and popped and solid and walked_out and leapt_out and no_keep,
 		"castle: in over the wall %s, popped out %s, wall solid %s, walked out of the village %s, leapt out %s, keep denied %s" % [in_court, popped, solid, walked_out, leapt_out, no_keep])
 
+	# 20. orders when he isn't driven: run to a spot, run for a far tower the player picked (the view follows) and leap in at 7 m,
+	# and out on the field cut at a ram that is already on him
+	_revive()
+	C.release_control()
+	C.x = 30.0; C.z = 30.0; C.y = C.ground_y(C.x, C.z); C.act = null; C.mode = "idle"
+	C.move_to(36.0, 30.0)
+	for i in 120: _tick()
+	var arrived: bool = C.order == null and absf(C.x - 36.0) < 1.0 and C.mode == "idle"
+	var tw = C.towers()[0]
+	C.x = float(tw.x) + C.hop_range + 6.0; C.z = float(tw.z); C.y = C.ground_y(C.x, C.z)
+	var asked: bool = C.request_tower(tw, { player = true })
+	var chasing: bool = C.chase and C.mode == "move"
+	var reached := false
+	for i in 240:
+		_tick()
+		if C.mode == "tower" and C.in_tower == tw: reached = true; break
+	C.leave_tower(false, true)
+	C.release_control()
+	var foe = S.enemies.list[0]
+	var fpos := Vector2(foe.x, foe.z)
+	foe.x = 20.0; foe.z = 20.0   # out on the field (inside 8.6 m he leaves them to the castle)
+	C.x = foe.x; C.z = foe.z - 1.5; C.y = C.ground_y(C.x, C.z); C.act = null; C.mode = "idle"; C.order = null
+	var fh0: int = foe.hits
+	for i in 60: _tick()
+	var defended: bool = foe.hits > fh0
+	foe.x = fpos.x; foe.z = fpos.y
+	_check(arrived and asked and chasing and reached and defended,
+		"orders: ran to the spot %s, ran for the far tower %s (chase %s) and leapt in %s, defended himself %s" % [arrived, asked, chasing, reached, defended])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 
