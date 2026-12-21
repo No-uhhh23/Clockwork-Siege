@@ -324,7 +324,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 		"zone", "sky", "chain", "ray", "cone", "snipe":
 			if lmb and ready:
 				if st.kind == "chain" and aim_target == null: aim_target = Combat.find(pt.x, pt.z, 4, "close", {"detect": true})
-				if st.kind == "chain" and aim_target == null: t.cd = 1 / float(st.get("rate", 1)); recoil_kick = 1
+				if st.kind == "chain" and aim_target == null: t.cd = 1 / float(st.get("rate", 1)); recoil_kick = 1; t.chain_ground(Vector3(pt.x, pt.y, pt.z))   # batch 47: it struck nothing at all
 				else:
 					_fire_now(t, P)
 					if st.kind == "snipe": KsU.shake(0.2)

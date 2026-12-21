@@ -43,7 +43,7 @@ var dmg_scale := 1.0; var hp_scale := 1.0; var rate_scale := 1.0; var base_range
 var muzzle_idx := 0; var muzzle_x := 0.0; var muzzle_y := 0.0; var muzzle_z := 0.0
 var manual_fire := false; var alive_t := 0.0
 var enh := 0; var spent := 0.0; var dur := 0.0; var dur_max := 0.0; var broken := false; var engineer: Variant = null; var captain_in := false
-var hit_flash_t := 0.0; var face_yaw := 0.0; var smoke_t := 0.0; var flair_t := 0.0; var _shot := false
+var hit_flash_t := 0.0; var face_yaw := 0.0; var aura_fx_t := 0.0; var aura_fx2 := 0.0; var pulse_t := 0.0; var assassin_t := 2.0; var smoke_t := 0.0; var flair_t := 0.0; var _shot := false
 var aim_err := 0.0; var aim_ok := true; var aimed_at: Variant = null; var aim_wait := 0.0; var aim_for: Variant = null; var aim_mi := 0
 var col_t := -1.0; var moon := 0
 var chains: Array = []; var chain_fury := -1.0; var c_idle := 0.0   # batch 19/32 ChainSaw (KsChainSaw)
@@ -508,7 +508,7 @@ func update(dt: float) -> void:
 		jam_t -= dt
 		if kind == "hook": _chain_saw().step(self, null, 0.0, true)   # batch 32: a jammed chain engine still shows its chain (stopped)
 		if kind != "units": animate(dt); return
-	if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt]); animate(dt); return
+	if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt]); update_aura_pulse(dt); animate(dt); return
 	if kind == "traps":
 		update_traps(dt)
 		if st.get("units") is Dictionary: KsU.call_sys("Units", &"update_tower", [self, dt])   # the spider vow's brood
@@ -940,8 +940,15 @@ func _sfx(name: String) -> void:
 
 func sky_strike(sx: float, sz: float, dmg: float, tg: Variant, manual: bool, small := false) -> void:
 	var gy := KsU.ground_y(sx, sz)
+	KsU.fx(&"ring", [sx, gy + 0.1, sz, 1.6 if small else 2.6, [1.2, 2.2, 4], 0.35])
 	KsU.combat().after(0.1 if small else 0.28, func():
-		KsU.fx(&"bolt", [sx + (randf() - 0.5) * 4, gy + 34, sz + (randf() - 0.5) * 4, sx, gy + 0.5, sz, 0.25 if small else 0.45, [2.4, 3.2, 5.5]])
+		KsU.fx(&"bolt", [sx + (randf() - 0.5) * 4, gy + 34, sz + (randf() - 0.5) * 4, sx, gy + 0.5, sz, [2.4, 3.2, 5.5], 0.25 if small else 0.45, 0.25, 2 if small else 4])
+		KsU.fx(&"glow", [sx, gy + 1, sz, 4 if small else 8, [2, 3, 6], 0.2]); KsU.fx(&"ring", [sx, gy + 0.1, sz, 2.2 if small else 3.6, [2, 2.6, 4], 0.4])
+		KsU.fx(&"sparks", [sx, gy + 0.5, sz, 24, 10, [2.4, 3, 5], 0.5, 0.09])
+		var G := KsU.node("Ground")
+		if G:   # batch 47
+			var T: float = G.pow_of(self); G.zap(sx, sz, 1.2 if small else 2.0, T)
+			if not small: G.mark("crater", sx, sz, 2.6 + T * 0.3, {"life": 14, "tint": G.GTINT.get("earth"), "glow": G.GHOT.get("zap"), "hot": 1.4}); G.burn(sx, sz, 1.4, 0.5, 0.5); G.kick(sx, gy, sz, 2, null)
 		var t: Variant = tg if KsU.alive(tg) else null
 		if t != null:
 			var d := dmg
@@ -974,19 +981,29 @@ func update_beam(dt: float, manual: bool) -> void:
 	beam_t = minf(float(bm.ramp), beam_t + dt)
 	var k := 1 + (float(bm.max) - 1) * (beam_t / float(bm.ramp))
 	var dps := float(st.dmg) * dmg_mul() * k * rate_mul() / rate_scale
-	for e in beam_targets:
+	for bi in beam_targets.size():
+		var e: Variant = beam_targets[bi]
 		if not KsU.alive(e): continue
 		var ep := Vector3(e.x, e.y + KsU.center(e), e.z)
 		var a := Vector3(muzzle_x, muzzle_y, muzzle_z)
 		if bore(): ep = barrel_pt(a.distance_to(ep))   # batch 44: a mounted emitter burns down its bore
 		if fx.get("lineBeam"):
 			KsU.combat().ray(self, a.x, a.y, a.z, ep.x - a.x, ep.z - a.z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - a.x, ep.z - a.z)})
+			beam_fx(bi, a, ep, 0.25, (k - 1) / maxf(0.01, float(bm.max) - 1), dt)   # batch 41: the line beam wears rings too
 		else:
 			KsU.combat().damage(e, dps * dt, "fire", self, {"dot": true, "shred": st.get("shred", 0)})
 			var w := (0.12 + 0.18 * (k / float(bm.max))) * (1 + 0.22 * sin(KsU.combat().sim_t * 31))
 			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w, [4, 1.8 + k * 0.2, 0.4], 0.03])
+			beam_fx(bi, a, ep, w, (k - 1) / maxf(0.01, float(bm.max) - 1), dt)
 			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w * 1.9, [1.3, 0.42, 0.06], 0.03])
 		if randf() < dt * 30: KsU.fx(&"fire", [e.x, ep.y, e.z, 1, 0.5, 0.35])
+		# batch 47: the beam goes on through its foe and plays on the ground behind it
+		var dh := maxf(1e-6, KsU.hyp(ep.x - a.x, ep.z - a.z)); var sl := (ep.y - a.y) / dh
+		var k2 := minf(5, (ep.y - KsU.ground_y(ep.x, ep.z)) / -sl) if sl < -0.05 else 1.2
+		var gx := ep.x + (ep.x - a.x) / dh * k2; var gz := ep.z + (ep.z - a.z) / dh * k2
+		if sl < -0.05: KsU.fx(&"beam", [ep.x, ep.y, ep.z, gx, KsU.ground_y(gx, gz) + 0.05, gz, 0.09 + 0.1 * (k / float(bm.max)), [3.2, 1.4, 0.3], 0.03])
+		var G := KsU.node("Ground")
+		if G: G.beam(self, gx, gz, dt, [4, 1.9, 0.45], G.pow_of(self), {"dps": dps * 0.2})
 		if fx.get("beamTrail") and randf() < dt * 4: KsU.combat().zone({"kind": "fire", "x": e.x, "z": e.z, "r": 1.6, "dur": fx.beamTrail.life, "dps": float(fx.beamTrail.dps) * dmg_mul(), "dtype": "fire", "src": self})
 	if fmod(KsU.combat().sim_t, 0.5) < dt: _sfx("beam")
 
@@ -1037,6 +1054,23 @@ func hunter_beams(dt: float, n: int, prim: Variant, manual: bool) -> void:
 		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw, [4, 1.8 + k * 0.2, 0.4], 0.03])
 		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw * 1.9, [1.3, 0.42, 0.06], 0.03])
 		KsU.fx(&"glow", [o.x, o.y, o.z, 0.35, [4, 1.8, 0.4], 0.05])
+		beam_fx(i, o, h.p, bw, (k - 1) / maxf(0.01, float(bm.max) - 1), dt)
+		var G := KsU.node("Ground")
+		if G and absf(h.p.y - KsU.ground_y(h.p.x, h.p.z)) < 1.6: G.beam(self, h.p.x, h.p.z, dt, [4, 1.9, 0.45], G.pow_of(self), {"dps": dps * 0.15})
+
+## batch 41: every beam wears a steady TRAIN of burning rings racing down it, hotter, wider and faster the longer it has burned
+## (heat 0..1); the air along the beam catches in licks of flame
+var _bfx: Array = []; var _bph := 0
+func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float) -> void:
+	heat = clampf(heat, 0, 1)
+	while _bfx.size() <= i: _bfx.append(0.0)
+	_bfx[i] -= dt
+	if _bfx[i] > 0: return
+	_bfx[i] = maxf(0.0, _bfx[i] + 0.055 - 0.018 * heat)
+	_bph += 1; var pulse := 0.78 + 0.44 * absf(sin(_bph * 0.83 + i))
+	var r := (0.32 + w * 2.0) * pulse * (1 + 0.45 * heat); var br := (0.8 + 0.35 * pulse) * (1 + 0.25 * heat)
+	KsU.fx(&"beam_ring", [a.x, a.y, a.z, b.x, b.y, b.z, r, [2.4 * br, (0.75 + 0.55 * heat) * br, (0.12 + 0.25 * heat) * br], {"speed": 36 + 14 * heat, "grow": 0.3 + 0.45 * heat, "w": 0.045 + 0.04 * heat}])
+	if randf() < 0.3 + 0.3 * heat: var sp := 0.15 + randf() * 0.8; var q := a.lerp(b, sp); KsU.fx(&"fire", [q.x, q.y, q.z, 1, 0.3 + 0.35 * heat, 0.22])
 
 func _chain_saw() -> KsChainSaw: return KsU.node("Towers").chain_saw
 
@@ -1056,7 +1090,7 @@ func thunder_beast(start: Variant, dmg: float) -> void:
 			KsU.fx(&"glow", [c.x, cy, c.z, 2.4, [1.5, 2.5, 5], 0.15]); KsU.fx(&"sparks", [c.x, cy, c.z, 10, 7, [1.5, 2.5, 5], 0.35, 0.08]))
 		var nx: Array = C.nearest_n(cur.x, cur.z, 7, 1, hit, true)
 		var nxt: Variant = nx[0] if nx.size() else null
-		if nxt != null: KsU.fx(&"bolt", [cur.x, cur.y + KsU.center(cur) + 0.5, cur.z, nxt.x, nxt.y + KsU.center(nxt), nxt.z, [2, 3, 6], 0.16, 0.22])
+		if nxt != null: KsU.fx(&"lightning", [cur.x, cur.y + KsU.center(cur) + 0.5, cur.z, nxt.x, nxt.y + KsU.center(nxt), nxt.z, [2, 3, 6], 0.16, 0.22])
 		cur = nxt
 
 ## Vow of the Void Mirror: the ray reflects from foe to foe n times, mult stronger each bounce
@@ -1120,6 +1154,10 @@ func update_orbit(dt: float, manual: bool) -> void:
 						if e2 == t or not KsU.alive(e2): continue
 						KsU.combat().damage(e2, dmg * 0.5, st.get("dtype", "fire"), self, {})
 						if st.get("burn"): KsU.combat().burn(e2, st.burn[0], st.burn[1], self)
+				var Gr := KsU.node("Ground"); var tcy: float = t.y + KsU.center(t)
+				KsU.fx(&"glow", [t.x, tcy, t.z, 1.6, [0.8, 2, 4], 0.15])
+				if Gr and KsU.node("FX") and KsU.node("FX").spend(0.6): Gr.mark("scorch", t.x, t.z, 1.4 + Gr.pow_of(self) * 0.3, {"life": 8, "glow": Gr.GHOT.get("zap"), "hot": 1.4})   # batch 47
+				KsU.fx(&"sparks", [t.x, tcy, t.z, 8, 5, [0.8, 2, 4], 0.4, 0.08])
 				if fx.get("wispMines"): KsU.combat().zone({"kind": "wisp", "x": t.x, "z": t.z, "r": 1.4, "dur": fx.wispMines.life, "dps": float(fx.wispMines.dmg) * dmg_mul(), "dtype": "fire", "src": self})
 				w.state = "back"
 				KsU.sfx("wisp", {"x": t.x, "z": t.z})
@@ -1129,7 +1167,17 @@ func update_orbit(dt: float, manual: bool) -> void:
 			else:
 				var stp := minf(l0, float(o.speed) * 0.9 * dt)
 				w.x += d.x / l0 * stp; w.y += d.y / l0 * stp; w.z += d.z / l0 * stp
-		KsU.fx(&"glow", [w.x, w.y, w.z, 0.5, [0.8, 2, 4], 0.05])
+		wisp_draw(w, dt)   # batch 47
+
+## batch 47: a fox-fire is a little living flame (it was a ball of haze)
+func wisp_draw(w: Dictionary, dt: float) -> void:
+	var c: Array = [1.5, 0.85, 0.5] if vow == "tamamo" else [1.3, 0.35, 6] if vow == "kitsunetsuki" else [0.35, 1.5, 7]
+	w.col = c
+	KsU.fx(&"imm_add", [w.x, w.y, w.z, 0.5 if w.state == "orbit" else 0.8, [c[0] * 1.6, c[1] * 1.4, minf(4, c[2])], 1])
+	w.fl = float(w.get("fl", 0.0)) + dt * 34
+	while w.fl > 1:
+		w.fl -= 1
+		KsU.fx(&"lick_c", [w.x + (randf() - 0.5) * 0.14, w.y - 0.16, w.z + (randf() - 0.5) * 0.14, 0.46 + randf() * 0.16, 0.26 + randf() * 0.12, c])
 
 # ---------- aura (batch 10: the void rift) ----------
 func update_aura(dt: float) -> void:
@@ -1142,6 +1190,7 @@ func update_aura(dt: float) -> void:
 		if fx.get("decay"):
 			KsU.s(e, &"decay_t", KsU.f(e, &"decay_t") + dt)
 			KsU.combat().damage(e, KsU.f(e, &"max_hp") * float(fx.decay) * dt * minf(3, KsU.f(e, &"decay_t") * 0.3) * (0.15 if KsU.g(e, &"boss", false) else 1.0), "true", self, {"dot": true})
+		if randf() < dt * 2 and KsU.node("FX") and KsU.node("FX").spend(0.2): KsU.fx(&"add", [e.x, e.y + KsU.center(e), e.z, (x - e.x) * 0.4, 0.6, (z - e.z) * 0.4, 0.5, 0.25, 0.04, [1.4, 0.3, 2.8], 0.7])
 	if a.get("collapse") and inside.size():
 		var c: Dictionary = a.collapse
 		if col_t < 0: col_t = float(c.every)
@@ -1167,6 +1216,8 @@ func update_aura(dt: float) -> void:
 		cd = (0.5 if fx.get("blackSun") else 1.0) / float(st.get("rate", 1))
 		if not KsU.alive(target) or not in_range(target): target = acquire()
 		if target != null: void_bolt(target, null, float(st.dmg) * mul * (0.38 if fx.get("blackSun") else 1.0)); _sfx("voidcast")
+	aura_fx_t -= dt
+	if aura_fx_t <= 0: aura_fx_t = 1.0; KsU.fx(&"ring", [x, y + 0.2, z, r * 0.95, [1.2, 0.3, 2.4], 1.0, 0.5])
 
 ## batch 47: a bolt out of the rift (or two dark flares out of the black sun) at a foe, or at the point pt
 func void_bolt(e: Variant, pt: Variant, dmg: float) -> void:
@@ -1181,7 +1232,23 @@ func void_bolt(e: Variant, pt: Variant, dmg: float) -> void:
 			"target": e, "homing": 7.0 if e != null else 0.0, "speed": 30.0 if sun else 26.0, "dmg": dmg / (1.4 if n > 1 else 1.0), "dtype": "magic", "src": self, "splash": 2.1 if sun else 1.4, "splash_frac": 0.7,
 			"st": {}, "fx": {}, "trail": "void", "manual": pt != null, "range": range_() + 8, "life": 3.0, "scl": 2.4 if sun else 1.8, "spin_v": 7.0, "radius": 0.4})
 	KsU.fx(&"light", [P.x, P.y, P.z, 4, [1.6, 0.4, 3], 0.12])
+	KsU.fx(&"star", [P.x, P.y, P.z, 0, 0, 0, 0.1, 2.6 if sun else 1.4, 0.5, [1.8, 0.5, 3.2], 0.9, null, 0, 0, 0, randf() * 1.5])
 	recoil = 1
+
+## lightning called down on bare ground (a hand-aimed chain tower with nobody under the reticle, batch 47)
+func chain_ground(pt: Vector3) -> void:
+	var gx := pt.x; var gz := pt.z; var gy := KsU.ground_y(gx, gz); var G := KsU.node("Ground"); var T: float = G.pow_of(self) if G else 1.0
+	var dmg := float(st.dmg) * dmg_mul(); recoil = 1
+	if model.out.muzzles.size() > 1: next_muzzle()
+	KsU.fx(&"crackle", [muzzle_x, muzzle_y, muzzle_z, [1.6, 2.6, 4.2], 5, 2.2, 0.12]); KsU.fx(&"bolt", [muzzle_x, muzzle_y, muzzle_z, gx, gy + 0.1, gz, [1.6, 2.6, 4.2], 0.17, 0.18, 3])
+	for i in 3:
+		var a := randf() * TAU; var L := 1.6 + T * 0.5 + randf(); var mx := gx + cos(a) * L * 0.5; var mz := gz + sin(a) * L * 0.5; var ex := gx + cos(a) * L; var ez := gz + sin(a) * L
+		KsU.fx(&"ground_arc", [[gx, gy + 0.08, gz, mx, KsU.ground_y(mx, mz) + 0.08, mz, ex, KsU.ground_y(ex, ez) + 0.08, ez], [1.4, 2.4, 4.2], 0.16, 0.03])
+	if G: G.zap(gx, gz, 1.5 + T * 0.2, T)
+	KsU.fx(&"ring", [gx, gy + 0.1, gz, 2, [1.2, 2, 4], 0.25])
+	for e in KsU.combat().near(gx, gz, 2.4 + T * 0.2): KsU.combat().damage(e, dmg * 0.7, "magic", self)
+	_shot = false; _sfx("zap")
+	if _shot: flair()
 
 ## the black sun itself comes down at (sx, sz) (Possess: right click throws it)
 func sun_fall(sx: float, sz: float, k := 1.0) -> void:
@@ -1203,7 +1270,18 @@ func crowd_in(R: float, rr: float) -> Variant:
 
 func collapse(cx: float, cz: float, r: float, dmg: float, big := false) -> void:
 	for e in KsU.combat().near(cx, cz, r): KsU.combat().damage(e, dmg * (1 - 0.4 * KsU.hyp(e.x - cx, e.z - cz) / (r + 0.01)), "magic", self)
-	KsU.fx(&"glow", [cx, KsU.ground_y(cx, cz) + 1, cz, r * (2.2 if big else 1.5), [1.6, 0.3, 3.4], 0.3])
+	var cy := KsU.ground_y(cx, cz); var G := KsU.node("Ground")
+	if G:   # batch 47
+		G.mark("void", cx, cz, r * 2, {"life": 12, "tint": G.GTINT.get("void"), "glow": G.GHOT.get("void"), "hot": 3.5 if big else 2.2})
+		if big: G.mark("crack", cx, cz, r * 1.9, {"life": 12, "tint": G.GTINT.get("void"), "glow": G.GHOT.get("void"), "hot": 3})
+	var F := KsU.node("FX")
+	if F and F.spend(1):
+		for k in (30 if big else 16):
+			var a := randf() * TAU; var rr := r * (0.8 + randf() * 0.5)
+			KsU.fx(&"add", [cx + cos(a) * rr, cy + 0.4 + randf() * 1.5, cz + sin(a) * rr, -cos(a) * rr * 3.5, 0.5, -sin(a) * rr * 3.5, 0.28, 0.32, 0.05, [1.8, 0.35, 3.6], 0.9])
+		KsU.fx(&"glow", [cx, cy + 1, cz, r * (2.2 if big else 1.5), [1.6, 0.3, 3.4], 0.35 if big else 0.22])
+		KsU.fx(&"ring", [cx, cy + 0.15, cz, r, [1.4, 0.3, 3], 0.4])
+		if big: F.after(0.18, func(): KsU.fx(&"glow", [cx, cy + 1, cz, r * 1.8, [3, 1.2, 4.4], 0.25]); KsU.fx(&"ring", [cx, cy + 0.2, cz, r * 1.25, [2.4, 0.8, 4], 0.5, 1.4]))
 	if possessed: KsU.shake(0.3 if big else 0.12)
 	KsU.sfx("collapse", {"x": cx, "z": cz, "big": big, "possessed": possessed})
 
@@ -1320,8 +1398,59 @@ func set_possessed(on: bool) -> void:
 	compute_stats()
 	KsU.call_sys("Units", &"sync_tower", [self, true])
 
+## War Drums' beat (a stunning shock ring every few seconds) and the barracks vows' tempo decay and assassin strike
+func update_aura_pulse(dt: float) -> void:
+	var C := KsU.combat()
+	if st.get("pulse") is Dictionary:
+		var pu: Dictionary = st.pulse
+		pulse_t -= dt * rate_mul()
+		if pulse_t <= 0:
+			pulse_t = float(pu.every)
+			var r := float(pu.r) * (1.25 if possessed else 1.0); var d := float(pu.dmg) * dmg_mul() * (1 + tempo * 0.03)
+			for e in C.near(x, z, r):
+				C.damage(e, d, "blast", self); C.stun(e, float(pu.get("stun", 0)))
+				if fx.get("pulseLightning") and randf() < 0.5: KsU.fx(&"lightning", [x, y + 4, z, e.x, e.y + KsU.center(e), e.z, [1.6, 2.6, 4.2], 0.08, 0.14])
+			KsU.fx(&"ring", [x, y + 0.4, z, r, [1.6, 2.4, 4] if fx.get("pulseLightning") else [3, 1.6, 0.8], 0.45])
+			recoil = 1.0
+			KsU.sfx("drum", {"x": x, "z": z, "tower": self, "possessed": possessed})
+	if fx.get("tempo"): tempo = maxf(0, tempo - float(fx.tempo.decay) * dt)
+	if fx.get("assassin"):
+		assassin_t -= dt
+		if assassin_t <= 0:
+			var t: Variant = C.find(x, z, range_() * 1.2, "strong", {"detect": true})
+			if t != null:
+				assassin_t = float(fx.assassin.every)
+				var d := (float(st.units.dmg) if st.get("units") is Dictionary else 30.0) * float(fx.assassin.mult) * dmg_mul()
+				KsU.fx(&"smoke", [t.x, t.y + 0.5, t.z, 6, 1.4, [0.08, 0.08, 0.1], 0.7, 0.8, 0.5])
+				C.after(0.15, func():
+					if not KsU.alive(t): return
+					C.damage(t, d, "melee", self, {"shred": 2}); var ty: float = t.y + KsU.center(t)
+					KsU.fx(&"sparks", [t.x, ty, t.z, 20, 9, [3, 3, 3.5], 0.4, 0.09]); KsU.fx(&"ink_splat", [t.x, ty, t.z, 0, 1, 1.4])
+					KsU.sfx("slashBig", {"x": t.x, "z": t.z}))
+			else: assassin_t = 0.5
+
+## every vowed tower breathes its vow's aura (embers, sparks, smoke, lightning, ghosts, gold, blood, petals, wind, steam)
+func vow_aura(dt: float) -> void:
+	aura_fx2 -= dt
+	if aura_fx2 > 0: return
+	aura_fx2 = 0.08
+	var g: Array = _glow_col(1); var hy := y + _top() + 1.5
+	var rx := (randf() - 0.5) * 3.5; var rz := (randf() - 0.5) * 3.5
+	match str(KsU.data().table("vows").get(vow, {}).get("aura", "")):
+		"embers": KsU.fx(&"add", [x + rx, hy - 1 + randf() * 2, z + rz, (randf() - 0.5) * 0.6, 1.5 + randf() * 1.5, (randf() - 0.5) * 0.6, 1.4, 0.14, 0.04, [4, 1.4, 0.3], 0.9, [2, 0.3, 0.05], -0.2, 0.3])
+		"sparks": if randf() < 0.5: KsU.fx(&"spark", [x + rx * 0.6, hy, z + rz * 0.6, (randf() - 0.5) * 4, 3, (randf() - 0.5) * 4, 0.4, 0.08, 0.03, [4, 2.6, 1.2], 1, null, 12, 0.5, 0.05])
+		"smoke": KsU.fx(&"alpha", [x + rx * 0.5, hy + 0.5, z + rz * 0.5, 0, 0.8, 0, 2.2, 0.6, 2.2, [0.18, 0.17, 0.17], 0.35, null, -0.1, 0.4, 0, randf() * 6, 0.3])
+		"lightning": if randf() < 0.25: KsU.fx(&"lightning", [x + rx * 0.5, hy + 1.5, z + rz * 0.5, x + rx, hy - 1.5, z + rz, [g[0] * 3, g[1] * 3, g[2] * 3], 0.05, 0.1, 4])
+		"ghost": KsU.fx(&"add", [x + rx, hy - 1.5 + randf(), z + rz, 0, 0.8, 0, 1.6, 0.4, 0.1, [g[0] * 2, g[1] * 2, g[2] * 2], 0.6])
+		"gold": KsU.fx(&"add", [x + rx, hy - 1 + randf() * 2, z + rz, 0, 0.5, 0, 1.4, 0.18, 0.05, [3, 2.4, 0.9], 0.8])
+		"blood": KsU.fx(&"add", [x + rx * 0.7, hy, z + rz * 0.7, 0, -0.5, 0, 1.2, 0.18, 0.05, [3, 0.2, 0.15], 0.8, null, 1.5])
+		"petals": KsU.fx(&"petal", [x + rx, hy + 1, z + rz, 0.5, -0.8, 0.2, 3, 0.16, 0.14, [1.0, 0.62, 0.72], 0.95, null, 0, 0, 0, randf() * 6, 2.5])
+		"wind": KsU.fx(&"alpha", [x + rx, hy - 1, z + rz, (randf() - 0.5) * 6, 0.5, (randf() - 0.5) * 6, 0.8, 0.3, 1.0, [0.85, 0.92, 0.9], 0.25, null, 0, 1, 0, randf() * 6, 4])
+		"steam": KsU.fx(&"steam", [x + rx * 0.4, hy + 1.5, z + rz * 0.4, 0.4])
+
 func animate(dt: float) -> void:
 	if model.is_empty(): return
+	if vow: vow_aura(dt)
 	if mods_spin and mods != null and is_instance_valid(mods): mods.rotation.y += dt * 0.9
 	var o: Dictionary = model.out; var g: Node3D = model.gunG
 	if recoil > 0:
