@@ -10,11 +10,21 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <vector>
 
 namespace godot {
 
 class KsFoeStep : public RefCounted {
 	GDCLASS(KsFoeStep, RefCounted)
+	// the grid (Enemies.GRID_*): entries in insert order, each cell a list of entry indices
+	static constexpr double GCS = 4.0, GX0 = -172.0, GZ0 = -172.0;
+	static constexpr int GW = 86, GH = 86;
+	Array g_keep;                         // the foes inserted (kept referenced while in the grid)
+	std::vector<Object *> g_obj;
+	std::vector<double> g_rad;
+	std::vector<std::vector<int>> g_cell;
+	std::vector<int> g_used;
+	void cand(double x, double z, double r, std::vector<int> &out);
 protected:
 	static void _bind_methods();
 
@@ -23,6 +33,10 @@ public:
 			Object *bosses, Object *cap, Array mv);
 	void pass2(const Array &mv, double dt, Object *ctx, Object *world);
 	Array pt();
+	// Enemies' spatial grid and its queries (Enemies.in_radius / find): same cells, same insert order, same tests.
+	void grid_build(const Array &mv);
+	Array in_radius(double x, double z, double r);
+	Variant find(double x, double z, double rng, const String &mode, const Dictionary &opts);
 	void render(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool bosses_draw, Object *enemies);
 };
 

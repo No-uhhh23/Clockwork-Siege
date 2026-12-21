@@ -1001,6 +1001,9 @@ mark / death when it is born and nothing per frame (Chromebook first).
   kept down to 20 fps, below that the battle slows for a moment instead of a hitch feeding the next. `tests/surge_frames.gd`
   measures real-loop frames (CPU per frame, frames over 16.7 ms) with `--split=0/1`.
 - Combat.step: the big-foe loop rejects bigs farther than reach + `big_r` before hull() (1,569 hull calls a frame): 4.4 -> 2.2 ms.
+- **Foe grid + queries in C++** (`Enemies.native_grid`, `_gnat`): pass 3 hands its foes to `KsFoeStep.grid_build` (same cells, same
+  insert order), and `Enemies.in_radius` / `find` run natively (`nearest_n` stays GDScript). native_test compares 2,400 random
+  queries of each with every option: identical. ~58 -> ~16 us a query; surge Towers 2.0 -> 1.4, Combat 4.1 -> 2.6 ms.
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;

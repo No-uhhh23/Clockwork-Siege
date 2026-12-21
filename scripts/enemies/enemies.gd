@@ -222,6 +222,8 @@ func spawn(id: String, path: GamePath, s: float, lane: float, opts: Dictionary =
 ## Pass 2 was tried on WorkerThreadPool (Dec 21): GDScript property access on shared objects contends on atomic refcounts,
 ## so 4 threads ran it ~2x SLOWER than one. Keep it serial; speed comes from fewer lookups per foe.
 var native_on := true        # passes 1 and 2 in C++ (KsFoeStep) when the extension is loaded; tests flip it to compare
+var native_grid := true      # the spatial grid and its queries (in_radius, find)
+var _gnat := false           # this step's grid was built in C++
 var native_draw := true      # render's per-foe loop
 var native_p1 := true        # pass 1 alone (tests/native_test.gd compares each pass separately)
 var _nat: Object = null
@@ -299,8 +301,10 @@ func update(dt: float) -> void:
 	for i in _used_n:
 		_cell_n[_used[i]] = 0
 	_used_n = 0
+	_gnat = native_on and native_grid and _native() != null   # the grid in C++ (KsFoeStep.grid_build / in_radius / find)
 	for e in _mv:
 		if e.alive: _pass3(e, dt, towers, cap)
+	if _gnat: _nat.grid_build(_mv)
 	prof_us[0] += t1 - t0; prof_us[1] += t2 - t1; prof_us[2] += Time.get_ticks_usec() - t2
 
 ## Pass 1; false when the foe died (it then skips passes 2 and 3).
@@ -704,6 +708,7 @@ func _pass3(e: Foe, dt: float, towers: Node, cap: Node) -> void:
 	if (e.kite or e.boss or e.warlord or e.size == "L" or e.size == "XL" or e.size == "XXL") and towers and towers.has_method("siege_tick"):
 		towers.siege_tick(e, dt)
 	# grid insert
+	if _gnat: return
 	var cx := int((e.x - GRID_X0) / GRID_CS)
 	var cz := int((e.z - GRID_Z0) / GRID_CS)
 	if cx >= 0 and cz >= 0 and cx < GRID_W and cz < GRID_H:
@@ -931,6 +936,7 @@ func for_radius(x: float, z: float, r: float, fn: Callable) -> void:
 
 ## The live foes within r (+ half their radius) of (x, z), as an Array (no callable overhead).
 func in_radius(x: float, z: float, r: float) -> Array:
+	if _gnat: return _nat.in_radius(x, z, r)
 	var out: Array = []
 	var ca := maxi(0, int((x - r - GRID_X0) / GRID_CS))
 	var cb := mini(GRID_W - 1, int((x + r - GRID_X0) / GRID_CS))
@@ -951,6 +957,7 @@ func in_radius(x: float, z: float, r: float) -> Array:
 
 ## Target selection. mode: first | last | strong | close. opts: detect, ground, exclude (Dictionary/Array), min_r, inner, aim.
 func find(x: float, z: float, rng: float, mode: String = "first", opts: Dictionary = {}) -> Foe:
+	if _gnat: return _nat.find(x, z, rng, mode, opts)
 	var best: Foe = null
 	var bv := -INF
 	var detect: bool = opts.get("detect", false)
