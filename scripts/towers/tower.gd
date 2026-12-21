@@ -46,6 +46,8 @@ var enh := 0; var spent := 0.0; var dur := 0.0; var dur_max := 0.0; var broken :
 var hit_flash_t := 0.0; var face_yaw := 0.0
 var aim_err := 0.0; var aim_ok := true; var aimed_at: Variant = null; var aim_wait := 0.0; var aim_for: Variant = null; var aim_mi := 0
 var col_t := -1.0; var moon := 0
+var chains: Array = []; var chain_fury := -1.0; var c_idle := 0.0   # batch 19/32 ChainSaw (KsChainSaw)
+var sun_g: Node3D = null; var sun_k := 0.0; var sun_away := 0.0; var sun_t := -1.0   # batch 47 Black Sun (KsBlackSun)
 var no_anim := false
 # barracks troops (the Units port owns these: V6.2 t.units / t.capUnit / t.rally / t.leadMul / t.autoDead / t.noEng)
 var units: Array = []; var cap_unit: Variant = null; var rally: Variant = null; var lead_mul := 1.0; var auto_dead := false; var no_eng := false
@@ -445,7 +447,7 @@ func on_kill(e: Variant) -> void:
 		for t in near: C.fire({"kind": "fireball", "x": e.x, "y": e.y + 1, "z": e.z, "target": t, "speed": 16.0, "homing": 9.0, "dmg": float(st.get("dmg", 10)) * dmg_mul() * 2.5, "dtype": "fire", "src": self, "st": {"burn": [16, 2]}, "trail": "fire", "range": 14.0})
 	if fx.get("bloodMoon") and KsU.f(e, &"bleed_n") > 0:
 		moon += 1
-		if moon >= int(fx.bloodMoon.need): moon = 0   # TODO(port): moonLance (V6.2 Tower.moonLance)
+		if moon >= int(fx.bloodMoon.need): moon_lance()
 	if fx.get("abyssRift") and C.zones.size() < 60:
 		var A: Dictionary = fx.abyssRift
 		C.zone({"kind": "void", "x": e.x, "z": e.z, "r": A.r, "dur": A.life, "dps": float(A.dps) * dmg_mul(), "dtype": "magic", "src": self, "burst": float(st.dmg) * dmg_mul() * float(A.burst)})
@@ -473,6 +475,7 @@ func update(dt: float) -> void:
 	if time_slow_t > 0: time_slow_t -= dt
 	if jam_t > 0:
 		jam_t -= dt
+		if kind == "hook": _chain_saw().step(self, null, 0.0, true)   # batch 32: a jammed chain engine still shows its chain (stopped)
 		if kind != "units": animate(dt); return
 	if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt]); animate(dt); return
 	if kind == "traps":
@@ -502,6 +505,7 @@ func update(dt: float) -> void:
 		"beam": update_beam(dt, manual)
 		"orbit": update_orbit(dt, manual)
 		"aura": update_aura(dt)
+		"hook": _chain_saw().step(self, t, dt, manual)   # batch 19
 		_:
 			if st.get("streams"): update_streams(dt, manual)
 			elif kind == "bolt" and st.get("spin"):
@@ -712,6 +716,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 		"chain":
 			if t == null: return false
 			C.chain(self, t, int(st.chain) + (2 if possessed else 0), dmg, float(st.chainR) * (1.2 if possessed else 1.0), float(st.falloff), st.get("dtype", "magic"), st, fx)
+			if fx.get("thunderBeast"): thunder_beast(t, dmg)
 			_sfx("zap")
 		"snipe":
 			if t == null and pt == null: return false
@@ -748,6 +753,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 					KsU.s(e, &"reveal_t", maxf(KsU.f(e, &"reveal_t"), 4))
 					if fx.get("rayStun"): C.stun(e, fx.rayStun)
 					if fx.get("doom"): C.doom(e, fx.doom, self)
+				if fx.get("reflect") and hits.size(): reflect(hits[hits.size() - 1], dmg)
 			_sfx("ray")
 		"sky":
 			var p: Vector3 = Vector3(t.x, t.y, t.z) if t != null else _v(pt)
@@ -759,16 +765,8 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 					var sx := p.x + cos(a) * float(cs.dist); var sz := p.z + sin(a) * float(cs.dist)
 					C.after(0.18 + i * 0.05, func(): sky_strike(sx, sz, dmg * float(cs.frac), null, false, true))
 		"hook":
-			# TODO(port): V6.2's ChainSaw (a whirling chain sickle drawn link by link, batch 19/32). Here: strike + drag back
 			if t == null: return false
-			var hk: Dictionary = st.get("hook", {"n": int(st.get("chain", {}).get("n", 1)), "drag": 3.0, "stun": 0.4})
-			var tgts := [t]
-			if int(hk.n) > 1: for e in C.nearest_n(x, z, range_(), int(hk.n) - 1, {t: true}, st.get("detect", false)): if in_range(e): tgts.append(e)
-			for e in tgts:
-				C.damage(e, dmg, "melee", self, {})
-				C.hook_enemy(self, e, float(hk.get("drag", 3)), float(hk.get("stun", 0.4)), dmg)
-				KsU.fx(&"beam", [muzzle_x, muzzle_y, muzzle_z, e.x, e.y + KsU.center(e), e.z, 0.08, [0.9, 0.85, 0.8]])
-			_sfx("hook")
+			return _chain_saw().launch(self, t)
 		_: return false
 	return true
 
@@ -833,16 +831,19 @@ func sky_strike(sx: float, sz: float, dmg: float, tg: Variant, manual: bool, sma
 
 # ---------- beam (Phoenix Ray line) ----------
 func update_beam(dt: float, manual: bool) -> void:
-	# TODO(port): batch-50 hunter beams of a multi-beam vow (V6.2 Tower.hunterBeams); extra beams take the next foes here
+	# batch 50: the first beam is the one you aim (or the tower's target); every other beam is a HUNTER (hunter_beams)
 	var n := int(fx.get("multiBeam", 1))
 	var P := KsU.node("Possess")
 	if manual: beam_targets = (P.beam_hits as Array).slice(0, 1) if P else []
 	else:
 		var prim: Variant = target if target != null and in_range(target) else null
-		if prim == null: beam_targets = []; beam_t = 0; return
+		if prim == null:
+			beam_targets = []; beam_t = 0
+			if n > 1: hunter_beams(dt, n, null, false)
+			return
 		if beam_targets.is_empty() or beam_targets[0] != prim: beam_t = 0
 		beam_targets = [prim]
-		if n > 1: for e in KsU.combat().nearest_n(prim.x, prim.z, range_(), n - 1, {prim: true}, true): if in_range(e): beam_targets.append(e)
+	if n > 1: hunter_beams(dt, n, beam_targets[0] if beam_targets.size() else null, manual)
 	if beam_targets.is_empty(): beam_t = 0; return
 	if bore() and not manual and not aimed(beam_targets[0]): return
 	var bm: Dictionary = st.beam
@@ -852,14 +853,113 @@ func update_beam(dt: float, manual: bool) -> void:
 	for e in beam_targets:
 		if not KsU.alive(e): continue
 		var ep := Vector3(e.x, e.y + KsU.center(e), e.z)
+		var a := Vector3(muzzle_x, muzzle_y, muzzle_z)
+		if bore(): ep = barrel_pt(a.distance_to(ep))   # batch 44: a mounted emitter burns down its bore
 		if fx.get("lineBeam"):
-			KsU.combat().ray(self, muzzle_x, muzzle_y, muzzle_z, ep.x - muzzle_x, ep.z - muzzle_z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - muzzle_x, ep.z - muzzle_z)})
+			KsU.combat().ray(self, a.x, a.y, a.z, ep.x - a.x, ep.z - a.z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - a.x, ep.z - a.z)})
 		else:
 			KsU.combat().damage(e, dps * dt, "fire", self, {"dot": true, "shred": st.get("shred", 0)})
 			var w := (0.12 + 0.18 * (k / float(bm.max))) * (1 + 0.22 * sin(KsU.combat().sim_t * 31))
-			KsU.fx(&"beam", [muzzle_x, muzzle_y, muzzle_z, ep.x, ep.y, ep.z, w, [4, 1.8 + k * 0.2, 0.4]])
+			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w, [4, 1.8 + k * 0.2, 0.4], 0.03])
+			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w * 1.9, [1.3, 0.42, 0.06], 0.03])
+		if randf() < dt * 30: KsU.fx(&"fire", [e.x, ep.y, e.z, 1, 0.5, 0.35])
 		if fx.get("beamTrail") and randf() < dt * 4: KsU.combat().zone({"kind": "fire", "x": e.x, "z": e.z, "r": 1.6, "dur": fx.beamTrail.life, "dps": float(fx.beamTrail.dps) * dmg_mul(), "dtype": "fire", "src": self})
 	if fmod(KsU.combat().sim_t, 0.5) < dt: _sfx("beam")
+
+## batch 50: the HUNTER beams of a multi-beam tower (Vow of Rebirth). Each has its own emitter (a wing beside the gun, bobbing), its
+## own foe (the nearest free one to where its beam burns now), and a burning point SPRUNG toward that foe with a living wobble: it
+## sweeps, burns what it crosses a little and its own foe in full. With nobody in reach it falls back to the emitter and goes out.
+var hunters: Array = []
+func hunter_beams(dt: float, n: int, prim: Variant, manual: bool) -> void:
+	var P := KsU.node("Possess"); var C := KsU.combat(); var T: float = C.sim_t
+	var on: bool = bool(P.get("beam_lmb")) if manual and P else true
+	var bm: Dictionary = st.beam
+	var k := 1 + (float(bm.max) - 1) * (beam_t / float(bm.ramp)); var dps := float(st.dmg) * dmg_mul() * k * rate_mul() / rate_scale
+	var F := barrel_pt(2.2) if bore() else Vector3(muzzle_x, muzzle_y, muzzle_z)
+	var hd := Vector2(F.x - x, F.z - z); hd = hd.normalized() if hd.length() > 1e-4 else Vector2(0, 1)
+	var taken := {}
+	if prim != null: taken[prim] = true
+	while hunters.size() < n: hunters.append({"p": F, "v": Vector3.ZERO, "e": null, "ph": randf() * 6, "on": 0.0, "seek": 0.0})
+	for i in range(1, n):
+		var h: Dictionary = hunters[i]
+		var sd := 1.0 if i % 2 else -1.0; var wing := 0.75 + 0.2 * floorf((i - 1) / 2.0)
+		var o := Vector3(F.x + hd.y * sd * wing, F.y + 0.3 + 0.14 * sin(T * 2.3 + h.ph), F.z - hd.x * sd * wing)
+		var e: Variant = h.e
+		if not on or not KsU.alive(e) or KsU.g(e, &"untargetable", false) or taken.has(e) or not in_range(e):
+			e = null; h.seek -= dt
+			if on and h.seek <= 0:
+				h.seek = 0.12
+				for c in C.nearest_n(h.p.x, h.p.z, range_() * 1.6, 6, taken, bool(st.get("detect", false))):
+					if in_range(c): e = c; break
+			h.e = e
+		if e != null: taken[e] = true
+		var tp := o + Vector3(hd.x, 0, hd.y) * 1.5
+		if e != null:
+			var sc := KsU.f(e, &"scale", 1.0); var w := 0.35 + 0.25 * sc
+			tp = Vector3(e.x + sin(T * 3.1 + h.ph) * w, e.y + KsU.center(e) + sin(T * 2.4 + h.ph * 1.7) * 0.25, e.z + cos(T * 2.7 + h.ph * 0.6) * w)
+		var om := 7.5 if e != null else 5.0
+		var acc: Vector3 = om * om * (tp - h.p) - 2 * om * h.v
+		h.v += acc * dt; h.p += h.v * dt
+		var gy := KsU.ground_y(h.p.x, h.p.z)
+		if h.p.y < gy + 0.05: h.p.y = gy + 0.05; h.v.y = maxf(h.v.y, 0)
+		h.on = clampf(h.on + (dt * 5 if e != null else -dt * 4), 0, 1)
+		if h.on <= 0.02: h.p = o; h.v = Vector3.ZERO; continue
+		if e != null and h.p.distance_to(Vector3(e.x, e.y + KsU.center(e), e.z)) < 1.3 + KsU.rad(e):
+			C.damage(e, dps * dt * 0.9, "fire", self, {"dot": true, "shred": st.get("shred", 0)})
+			if randf() < dt * 20: KsU.fx(&"fire", [e.x, h.p.y, e.z, 1, 0.45, 0.3])
+		for c in C.near(h.p.x, h.p.z, 1.1):
+			if c != e and KsU.alive(c) and not KsU.g(c, &"kite", false): C.damage(c, dps * dt * 0.3, "fire", self, {"dot": true})
+		var bw: float = (0.1 + 0.15 * (k / float(bm.max))) * (1 + 0.25 * sin(T * 29 + i * 2.3)) * (0.4 + 0.6 * h.on)
+		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw, [4, 1.8 + k * 0.2, 0.4], 0.03])
+		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw * 1.9, [1.3, 0.42, 0.06], 0.03])
+		KsU.fx(&"glow", [o.x, o.y, o.z, 0.35, [4, 1.8, 0.4], 0.05])
+
+func _chain_saw() -> KsChainSaw: return KsU.node("Towers").chain_saw
+
+# ---------- vow specials ----------
+## Vow of the Thunder Beast: a thunder-wolf leaps from foe to foe (hops), each bite mult x half the hit
+func thunder_beast(start: Variant, dmg: float) -> void:
+	var tb: Dictionary = fx.thunderBeast; var C := KsU.combat()
+	var cur: Variant = start; var hit := {}
+	for k in int(tb.hops):
+		if cur == null: break
+		hit[cur] = true
+		var c: Variant = cur
+		C.after(k * 0.09, func():
+			if not KsU.alive(c): return
+			C.damage(c, dmg * float(tb.mult) * 0.5, "magic", self)
+			var cy: float = c.y + KsU.center(c)
+			KsU.fx(&"glow", [c.x, cy, c.z, 2.4, [1.5, 2.5, 5], 0.15]); KsU.fx(&"sparks", [c.x, cy, c.z, 10, 7, [1.5, 2.5, 5], 0.35, 0.08]))
+		var nx: Array = C.nearest_n(cur.x, cur.z, 7, 1, hit, true)
+		var nxt: Variant = nx[0] if nx.size() else null
+		if nxt != null: KsU.fx(&"bolt", [cur.x, cur.y + KsU.center(cur) + 0.5, cur.z, nxt.x, nxt.y + KsU.center(nxt), nxt.z, [2, 3, 6], 0.16, 0.22])
+		cur = nxt
+
+## Vow of the Void Mirror: the ray reflects from foe to foe n times, mult stronger each bounce
+func reflect(from: Variant, dmg: float) -> void:
+	var R0: Dictionary = fx.reflect; var C := KsU.combat()
+	var cur: Variant = from; var d := dmg; var hit := {from: true}
+	for k in int(R0.n):
+		var nx: Array = C.nearest_n(cur.x, cur.z, float(R0.r), 1, hit, true)
+		if nx.is_empty(): break
+		var e: Variant = nx[0]
+		d *= float(R0.mult)
+		KsU.fx(&"beam", [cur.x, cur.y + KsU.center(cur), cur.z, e.x, e.y + KsU.center(e), e.z, 0.14, [2.6, 0.5, 3.6], 0.14])
+		C.damage(e, d, "magic", self)
+		hit[e] = true; cur = e
+
+## Vow of the Blood Moon: the crimson moon-lance through every ram in a line, and fresh bleeding all around
+func moon_lance() -> void:
+	var C := KsU.combat()
+	var t: Variant = C.find(x, z, range_() + 6, "strong", {"detect": true})
+	if t == null: return
+	moon = 0
+	var dmg := float(st.dmg) * dmg_mul() * float(fx.bloodMoon.mult); var ty: float = t.y + KsU.center(t)
+	C.ray(self, muzzle_x, muzzle_y, muzzle_z, t.x - muzzle_x, t.z - muzzle_z, range_() + 10, 1.3, dmg, "magic", null, null, [5, 0.3, 0.45], {"y": ty, "d": KsU.hyp(t.x - muzzle_x, t.z - muzzle_z), "rings": 1.3})
+	KsU.fx(&"glow", [muzzle_x, muzzle_y, muzzle_z, 5, [5, 0.3, 0.4], 0.35])
+	for e in C.near(x, z, range_()): for k in 3: C.afflict(e, "bleed", st.get("bleed"), self)
+	KsU.shake(0.3, x, z)
+	KsU.sfx("moonLance", {"x": x, "z": z, "possessed": possessed})
 
 # ---------- orbit (Fox-Fire wisps) ----------
 func make_orbit() -> void:
@@ -928,16 +1028,45 @@ func update_aura(dt: float) -> void:
 			if cc != null: collapse(cc.x, cc.z, float(c.r), float(st.dmg) * mul * float(c.mult))
 	var P := KsU.node("Possess")
 	var manual: bool = possessed and P != null and P.active == self
+	# batch 47: every few seconds the black sun itself comes down on the thickest, toughest knot of foes
+	if fx.get("blackSun") and not manual:
+		if sun_t < 0: sun_t = float(fx.blackSun.every) * 0.5
+		sun_t -= dt
+		if sun_t <= 0:
+			var t: Variant = KsU.combat().find(x, z, r, "strong", {"detect": true})
+			var c: Variant = t
+			if t != null and not KsU.g(t, &"boss", false) and not KsU.g(t, &"warlord", false) and not KsU.g(t, &"brute", false):
+				var ci: Variant = crowd_in(r, float(fx.blackSun.r)); if ci != null: c = ci
+			if c != null: sun_fall(c.x, c.z)
+			else: sun_t = 0.5
 	if cd <= 0 and not manual:
 		cd = (0.5 if fx.get("blackSun") else 1.0) / float(st.get("rate", 1))
 		if not KsU.alive(target) or not in_range(target): target = acquire()
 		if target != null: void_bolt(target, null, float(st.dmg) * mul * (0.38 if fx.get("blackSun") else 1.0)); _sfx("voidcast")
 
+## batch 47: a bolt out of the rift (or two dark flares out of the black sun) at a foe, or at the point pt
 func void_bolt(e: Variant, pt: Variant, dmg: float) -> void:
+	var sun := KsBlackSun.has(self); var tw := KsU.node("Towers")
+	var P := Vector3(muzzle_x, muzzle_y, muzzle_z)
+	if sun and sun_g != null and not (sun_away > 0) and tw: P = tw.black_sun.home(self)
 	var a: Vector3 = _v(pt) if pt != null else KsU.combat().aim_at(e)
-	KsU.combat().fire({"kind": "void", "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x, "ty": a.y, "tz": a.z, "target": e, "homing": 7.0 if e != null else 0.0, "speed": 26.0,
-		"dmg": dmg, "dtype": "magic", "src": self, "splash": 1.4, "splash_frac": 0.7, "st": {}, "fx": {}, "trail": "void", "manual": pt != null, "range": range_() + 8, "life": 3.0, "scl": 1.8, "spin_v": 7.0, "radius": 0.4})
+	var n := 2 if sun else 1
+	for i in n:
+		var dx := a.x - P.x; var dz := a.z - P.z; var l := maxf(KsU.hyp(dx, dz), 1e-3); var sd := (1.0 if i else -1.0) * 1.1 if n > 1 else 0.0
+		KsU.combat().fire({"kind": "void", "x": P.x + dz / l * sd, "y": P.y, "z": P.z - dx / l * sd, "tx": a.x + ((randf() - 0.5) * 0.8 if pt != null else 0.0), "ty": a.y, "tz": a.z + ((randf() - 0.5) * 0.8 if pt != null else 0.0),
+			"target": e, "homing": 7.0 if e != null else 0.0, "speed": 30.0 if sun else 26.0, "dmg": dmg / (1.4 if n > 1 else 1.0), "dtype": "magic", "src": self, "splash": 2.1 if sun else 1.4, "splash_frac": 0.7,
+			"st": {}, "fx": {}, "trail": "void", "manual": pt != null, "range": range_() + 8, "life": 3.0, "scl": 2.4 if sun else 1.8, "spin_v": 7.0, "radius": 0.4})
+	KsU.fx(&"light", [P.x, P.y, P.z, 4, [1.6, 0.4, 3], 0.12])
 	recoil = 1
+
+## the black sun itself comes down at (sx, sz) (Possess: right click throws it)
+func sun_fall(sx: float, sz: float, k := 1.0) -> void:
+	var S: Variant = fx.get("blackSun"); var tw := KsU.node("Towers")
+	if S == null or tw == null: return
+	sun_t = float(S.every)
+	var B: KsBlackSun = tw.black_sun
+	if B.drop({"src": self, "from": B.home(self), "x": sx, "z": sz, "r": float(S.r), "dmg": float(st.dmg) * dmg_mul() * float(S.mult) * k, "k": 1.15}) != null:
+		sun_away = KsBlackSun.BLACKSUN.fly + KsBlackSun.BLACKSUN.hang + 0.3
 
 func crowd_in(R: float, rr: float) -> Variant:
 	var lst: Variant = KsU.combat().near(x, z, R).slice(0, 24)

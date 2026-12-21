@@ -16,8 +16,14 @@ var auto_tick := true
 var layer: Node3D
 var _hear := {}; var _hear_at := -9.0
 
+var black_sun: KsBlackSun
+var chain_saw: KsChainSaw
+
 func _ready() -> void:
 	layer = Node3D.new(); layer.name = "TowerLayer"; add_child(layer)
+	var fxl := Node3D.new(); fxl.name = "TowerFx"; add_child(fxl)   # chain links and black suns (kept apart from the tower models)
+	black_sun = KsBlackSun.new(fxl)
+	chain_saw = KsChainSaw.new(fxl)
 
 func _process(delta: float) -> void:
 	if auto_tick: update(delta)
@@ -39,6 +45,7 @@ func build(plot: Variant, path: Array, v: Variant = null) -> Tower:
 func clear() -> void:
 	for a in up_list: _up_finish(a)
 	up_list.clear()
+	black_sun.clear(list); chain_saw.clear()
 	for t in list: t.destroy()
 	list.clear(); share_pool = 0; k_share = 0; max_level = 1; bolts.clear()
 
@@ -205,7 +212,10 @@ func update(dt: float) -> void:
 			t.haste = maxf(t.haste, float(a.haste) * tk * (1.5 if s.possessed else 1.0))
 			if a.get("dmg"): t.aura_dmg = maxf(t.aura_dmg, float(a.dmg) * tk)
 			if a.get("rangeUp"): t.aura_range = maxf(t.aura_range, float(a.rangeUp))
+	chain_saw.begin()
 	for t in list: t.update(dt)
+	chain_saw.end()
+	black_sun.update(dt, list)
 	tower_up_update(dt)
 	# spirit share: a slice of all damage XP flows to every tower, weighted toward the ones behind
 	share_t -= dt

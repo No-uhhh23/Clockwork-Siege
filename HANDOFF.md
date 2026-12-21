@@ -21,9 +21,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
    Still open: Spill (batch 46) (Frac + Enemies' inline FX landed with the FX thread),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
-3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
-   Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
-   dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
+3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
+   Still open: buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding, charge/parade overdrives.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
@@ -127,8 +126,9 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   the Shrine Offering wait for Loot's field half / World posts), `set_tree`. Headless or Bot: cards are picked automatically.
 - `Walls`: 8 segments, `hit`, `open` (breach), `close`, `rebuild_all`, `wave_end`, mending by engineers, `keep_off`, save/restore.
 - **Not drawn yet**: the ascension parts (gap cannons, turrets, braziers, ward ring, gold, rods, iron), banners, the breach gap
-  in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers don't call
-  `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` yet (Towers thread: one line each in tower.gd's stats).
+  in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers call
+  `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` (Dec 21). Castle thread: V6.2's towerDmg also multiplies branch A
+  by `Units.royal.mul` (the King's Throne); add it inside Castle.tower_dmg.
 - `Keep` (`scripts/castle/keep.gd`, V6.2 section 20c): the manned keep weapon. Models exported by `export_castle.js <out> keep`
   (`assets/castle/keep_<tree>_<stage>_<a|b>.scn` for stages 6/16/20/26/36/46, hierarchy weapon > base, head > cradle kept, + `keep.json`
   with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
@@ -345,19 +345,31 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   damage/repair, possession). `towers.gd` (`Towers.build(plot, path, vow)`, list, kill_pts/kill_credit (Waves.siege.kill_swell),
   siege_tick/tower_recs/restore_recs/on_foe_killed for Battle, TowerUp rebuild animation).
   Damage source contract: `src.credit(dealt, e, dot)`, `src.on_kill(e)`.
+  Chunk 2 (Dec 21): **TITAN form** (batch 9/12: `Tower.god` eligible at GOD_AT 25 upgrades, `god_on`, `god_cost()`, `god_name()`;
+  `Towers.ascend_god(t)` is the tower panel's "godyes"; Bus godReady / godForm; halo at out.godY; god_update fires the branch
+  power every GOD_EVERY s), **castle buffs** (Castle.tower_dmg / tower_rate / lookout / vet_k, Meta.xp_mul, batch 6/14 xp damping),
+  **save records** (`tower_recs` / `restore_recs` / `snapshot`, V6.2 keys), `chain_saw.gd` (class KsChainSaw, V6.2 ChainSaw:
+  the reaper's chain loop round the bar's sprockets and flung round foes, MultiMesh links per vow look; Possess LMB lash /
+  RMB Chain Fury), `black_sun.gd` (class KsBlackSun + shaders/towers/black_sun_*.gdshader: the sun over a Black Sun tower,
+  hurled at crowds, drags foes along their paths; `Towers.black_sun.drop(o)` is open to Units' unitSun), hunter beams of the
+  3-beam vow, Thunder Beast, Void Mirror reflect, Blood Moon lance. V6.2's gust/tornado ("cone" kind) is dead code there: no
+  tower uses it, so it isn't ported.
+  **FX thread**: towers call `KsU.fx(name, args)` with V6.2's FX argument order for glow, ring, beam, bolt, sparks, smoke,
+  light, spark, add, fire, ink_splat, streak, explosion, hit_spark, tracer; and `Ground.mark(kind, x, z, r, opts)` (void / crack / crater / slash).
 - **scripts/possess/possess.gd**: enter/exit, camera rig, aim by camera ray (World.raycast_ground or flat), per-kind manual
   fire (x1.6 dmg x1.3 rate), overdrives charge/meteor/storm/parade/barrage/arrows/volley/senjin. `Possess.fake_input` for tests.
   Bus: possessEnter/Exit/Hit/Kill, overdrive, possessCommand. The possession HUD belongs to the UI thread.
 - **Tests**: `godot --headless --path . --script tests/towers_test.gd -- --vows` (stub Enemies `tests/towers_stub_enemies.gd`;
   DPS of every non-units form and vow vs V6.2's numbers, 0.8-1.2 band, crits off, 60 Hz frame quantisation modelled; checks
-  possession x2.08; ~7 s; TOWERS PASS 84/84 on Dec 20). `tests/towers_battle_test.gd` (real Battle on map 0, towers on every
+  possession x2.08 and TITAN power per branch; hook towers vs V6.2's ChainSaw tick maths; ~8 s; TOWERS PASS 84/84 on Dec 21). `tests/towers_battle_test.gd` (real Battle on map 0, towers on every
   plot, a bot evolves them; TOWERS BATTLE PASS, ~2.2 ms a step; with no captain the bot's towers lose around wave 8, like
-  battle_test). `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/towers_shot.gd` -> shots/towers_firing.png.
+  battle_test). `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/towers_shot.gd` -> shots/towers_firing.png;
+  `-- --set=specials` -> shots/towers_specials.png (reaper chain, black sun, hunter beams, void mirror, thunder beast, TITAN).
+  The battle test also round-trips the towers through tower_recs / restore_recs.
 - **V6.2 parity quirks (not bugs)**: kokuen's mount can't reach (pitch -0.2..0.3) and shouten's top-attack rockets overshoot a
   standing target; both are excluded from the strict DPS check.
-- **Still open**: ChainSaw hook visuals (hook kind is simplified), hunter beams, moonLance, BlackSun/sunFall, TITAN god form,
-  gust/tornado cone, thunderBeast, reflect, buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding,
-  charge/parade overdrives are simplified. Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
+- **Still open**: buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding, charge/parade overdrives
+  are simplified. Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
   (Units), real FX/Ground calls (FX).
 
 ## Captain + Arms (Phase 2, thread 4)

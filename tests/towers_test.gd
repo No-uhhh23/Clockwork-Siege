@@ -41,7 +41,11 @@ func _init() -> void:
 		var rate := 1.0 / (ceilf((1.0 / float(st.get("rate", 1))) / (dt * t.rate_mul()) - 1e-6) * dt)
 		if st.get("streams"): rate *= float(st.streams)
 		var want := per * rate * shots * crit
-		var direct: bool = k in DIRECT and not t.fx.get("snipeLine") and not t.fx.get("multiRay") and not t.fx.get("twin") and not t.fx.get("crossStrike") and not t.fx.get("pctMaxHp") and not t.fx.get("eliteBonus") and not t.fx.get("execute") and not t.fx.get("chainOnHit") and not t.fx.get("fireField") and not t.fx.get("smokeField") and not t.fx.get("topAttack") and not t.model.out.get("mount", {}).get("failed", false)
+		if k == "hook":   # V6.2 ChainSaw: a tick every CHAIN_K.tick through the rip, x tipK on the foe at the tip; one lash a cycle
+			var CK: Dictionary = KsChainSaw.CHAIN_K
+			var cyc := maxf((0.5 / float(st.rate) + CK.out + CK.rip + CK.back) / t.rate_mul(), CK.out + CK.rip + CK.back)
+			want = float(st.dmg) * t.dmg_mul() * CK.tickK * CK.tipK * ceilf(CK.rip / CK.tick) / cyc   # one dummy: the other loops of a many-chain vow stay idle
+		var direct: bool = (k in DIRECT or (k == "hook" and not t.fx.get("reap"))) and not t.fx.get("thunderBeast") and not t.fx.get("snipeLine") and not t.fx.get("multiRay") and not t.fx.get("twin") and not t.fx.get("crossStrike") and not t.fx.get("pctMaxHp") and not t.fx.get("eliteBonus") and not t.fx.get("execute") and not t.fx.get("chainOnHit") and not t.fx.get("fireField") and not t.fx.get("smokeField") and not t.fx.get("topAttack") and not t.model.out.get("mount", {}).get("failed", false)
 		var ratio := dps / want if want > 0 else 0.0
 		var ok: bool = not direct or (ratio > 0.8 and ratio < 1.2)
 		if not ok: fails += 1

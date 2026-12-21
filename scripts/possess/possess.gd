@@ -18,7 +18,7 @@ var active: Tower = null
 var state := "idle"; var remote := false
 var yaw := 0.0; var pitch := 0.0
 var aim_point: Variant = null; var aim_target: Variant = null; var weak := false; var far := false
-var beam_hits: Array = []; var wisp_target: Variant = null
+var beam_hits: Array = []; var beam_lmb := false; var wisp_target: Variant = null
 var links: Array = []; var fade := 0.0
 var res := 0.0; var od_t := 0.0; var od_kind := ""; var od_data := {}
 var locks: Array = []; var lock_t := 0.0; var zoom := 0.0; var heat := 0.0; var alt_cd := 0.0; var pending_salvo := false; var salvo_hold_t := 0.0
@@ -291,7 +291,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 					else: t.salvo_q.append({"t": i * 0.05, "target": null, "manual_pt": Vector3(pt.x + (randf() - 0.5) * 4, pt.y, pt.z + (randf() - 0.5) * 4)})
 				t.cd = 1 / float(st.rate); locks = []; recoil_kick = 1; KsU.sfx("salvo", {"possessed": true})
 		"beam":
-			beam_hits = []
+			beam_hits = []; beam_lmb = lmb   # batch 50: the hunter beams burn while you hold the trigger
 			if lmb:
 				var reach := t.range_() * 1.3 + 2
 				var prim: Variant = aim_target if KsU.alive(aim_target) and KsU.hyp(aim_target.x - t.muzzle_x, aim_target.z - t.muzzle_z) < reach + 2 else null
@@ -304,15 +304,23 @@ func update_turret(real_dt: float, dt: float) -> void:
 				alt_cd = 0.5
 				for w in t.orbit: if w.state == "go": w.state = "back"
 		"aura":
+			# batch 47: held, bolts of void (the Black Sun: pairs of dark flares) at the reticle; right click opens the rift there, or hurls the sun
 			bolt_cd -= dt
+			var sun: bool = t.fx.get("blackSun") != null
 			if lmb and bolt_cd <= 0:
-				bolt_cd = 0.34 / maxf(0.5, float(st.get("rate", 1)) * t.rate_mul() / t.rate_scale)
+				bolt_cd = (0.26 if sun else 0.34) / maxf(0.5, float(st.get("rate", 1)) * t.rate_mul() / t.rate_scale)
 				var e: Variant = aim_target if KsU.alive(aim_target) else null
-				t.void_bolt(e, null if e != null else pt, float(st.dmg) * t.dmg_mul() * 1.1 * (2.0 if weak else 1.0)); KsU.sfx("voidcast", {"possessed": true}); recoil_kick = 0.5
-			if rmb and alt_cd <= 0: alt_cd = 6; t.collapse(pt.x, pt.z, 4.5, float(st.dmg) * t.dmg_mul() * 8, true)
+				t.void_bolt(e, null if e != null else pt, float(st.dmg) * t.dmg_mul() * (0.75 if sun else 1.1) * (2.0 if weak else 1.0)); KsU.sfx("voidcast", {"possessed": true}); recoil_kick = 0.5
+			if rmb and alt_cd <= 0:
+				alt_cd = 4.5 if sun else 6.0
+				if sun: t.sun_fall(pt.x, pt.z, 1.1); KsU.shake(0.2)
+				else: t.collapse(pt.x, pt.z, 4.5, float(st.dmg) * t.dmg_mul() * 8, true)
 		"hook":
 			var he: Variant = aim_target if aim_target != null else Combat.find(pt.x, pt.z, 3.5, "close", {"detect": st.get("detect", false)})
-			if lmb and ready and he != null: t.cd = 1 / float(st.get("rate", 1)); t.fire(he); recoil_kick = 1
+			# batch 19: LMB flings the chain at the foe under the reticle (batch 47: with nobody there it lashes the ground); RMB = Chain Fury
+			var cs: KsChainSaw = Towers.chain_saw
+			if lmb and (cs.launch(t, he) if he != null else cs.lash(t, Vector3(pt.x, pt.y, pt.z))): recoil_kick = 1; KsU.sfx("hook", {"possessed": true})
+			if rmb and alt_cd <= 0: alt_cd = 5; t.chain_fury = Combat.sim_t + 2.5; KsU.sfx("hook", {"possessed": true})
 		"zone", "sky", "chain", "ray", "cone", "snipe":
 			if lmb and ready:
 				if st.kind == "chain" and aim_target == null: aim_target = Combat.find(pt.x, pt.z, 4, "close", {"detect": true})
