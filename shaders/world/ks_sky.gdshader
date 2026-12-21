@@ -4,6 +4,7 @@ shader_type sky;
 uniform vec3 c_top;
 uniform vec3 c_hor;
 uniform vec3 c_sun;
+uniform vec3 c_bot = vec3(0.11, 0.19, 0.09);   // sky.ground (linear): the lower half of V6.2's reflection map
 uniform vec3 sun_dir = vec3(0.45, 0.62, 0.35);
 uniform float night = 0.0;
 uniform float detail = 2.0;
@@ -22,6 +23,13 @@ float fbm(vec2 p, float oct) { float s = 0.0, a = 0.5, n = 0.0; mat2 RT = mat2(v
 
 void sky() {
 	vec3 d = EYEDIR; float y = d.y, yp = max(y, 0.0);
+	if (AT_CUBEMAP_PASS) {	// what metal and lacquer reflect (and the sky light): V6.2's procedural studio sky (R.buildEnv, game.js 6318)
+		vec3 e = y > 0.0 ? mix(c_hor, c_top, pow(y, 0.6)) : mix(c_hor, c_bot, pow(-y, 0.4));
+		float se = max(dot(d, normalize(sun_dir)), 0.0);
+		e += c_sun * (pow(se, 64.0) * 6.0 + pow(se, 6.0) * 0.6);
+		e += vec3(0.8) * smoothstep(0.92, 0.99, 1.0 - abs(d.x)) * smoothstep(0.1, 0.4, y);
+		COLOR = e * (1.0 - night * 0.5);
+	} else {
 	vec3 c = mix(c_hor, c_top, 1.0 - exp(-yp * 3.6));
 	c += c_hor * 0.10 * exp(-yp * 16.0);
 	if (y < 0.0) c = mix(c, c_hor, smoothstep(0.0, -0.06, y));
@@ -51,4 +59,5 @@ void sky() {
 		c = mix(c, cc, cov * 0.9);
 	}
 	COLOR = max(c, vec3(0.0));
+}
 }

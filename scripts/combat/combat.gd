@@ -329,7 +329,7 @@ func step(p: Proj, dt: float) -> void:
 		p.x += -p.vz / l * w; p.z += p.vx / l * w; p.y += sin(p.ttl * 13 + p.wob) * 0.8 * dt
 	p.spin_a += p.spin_v * dt
 	if p.hug: p.y = KsU.ground_y(p.x, p.z) + p.hug
-	if p.tracer: KsU.fx(&"rib", [ox, oy, oz, p.x, p.y, p.z, p.tracer])
+	if p.tracer: KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09])
 	if p.shell:
 		# batch 41: a shell bursts wherever it meets the ground (after its first 0.12 s), where its path crossed the surface
 		var gy := KsU.ground_y(p.x, p.z)

@@ -1,0 +1,256 @@
+extends Node
+## V6.2 CastleCards (section 20, batch 47/49/53): every few waves the castle ascends and deals cards by rarity (common, rare, epic,
+## legendary, elite from the seventh realm), with a pity counter (Castle.P.luck), Loaded Dice, a paid re-deal, and the founding
+## cards it must have (the outer wall's sections, the first works cannon). Castle.offer_ascend calls deal/take (bots) or offer.
+## The screen is UI.choice. Every weight is V6.2's.
+
+const RAR_LUCK := {"epic": 3.2, "legendary": 0.55, "dice": 2.6}
+const FOUNDING := {"name": "Foundation", "col": "#e6c58c", "w": 0}
+
+var last := {}          # families dealt last time (a set)
+var _work: Callable
+
+func C() -> Node: return KsU.node("Castle")
+func B() -> Node: return KsU.node("Battle")
+func _bv(k: String, d: Variant = 0) -> Variant:
+	var b := B()
+	var v: Variant = b.get(k) if b else null
+	return d if v == null else v
+func rar_def(r: String) -> Dictionary:
+	return FOUNDING if r == "founding" else KsData.table("card_rar").get(r, FOUNDING)
+func roman(n: int) -> String: return C().ROMAN_N[clampi(n, 0, 13)]
+func fmt(v: float) -> String: return Kit.fmt(v)
+func _banner(a: String, b: String, c: String) -> void: KsU.call_sys("Hud", &"banner", [a, b, c, "asc"])
+
+## every card that could come up now: {id, rar, w, fam, ico, col, name, tag, desc, take: Callable(quiet)}
+func pool() -> Array:
+	var c := C()
+	var b := B()
+	var out: Array = []
+	var ASC: Dictionary = c.ASC
+	var SHOP: Dictionary = c.SHOP
+	var BOON: Dictionary = KsData.table("boon")
+	var add := func(rar: String, w: float, id: String, o: Dictionary) -> void:
+		var d := {"id": id, "rar": rar, "w": w, "fam": id}
+		d.merge(o, true); out.append(d)
+	var can := func(id: String, n := 1) -> bool: return c.asc(id) + n <= int(ASC[id].max)
+	var asc := func(id: String, n: int, over := {}) -> Dictionary:
+		var A: Dictionary = ASC[id]
+		var d := {"ico": A.ico, "col": A.col, "name": "%s %s" % [A.name, roman(c.asc(id) + n)], "tag": A.get("tag", ""), "desc": A.get("tip", ""), "fam": id, "take": func(q): return c.ascend(id, q, n)}
+		d.merge(over, true); return d
+	var shop := func(k: String) -> Dictionary:
+		var D: Dictionary = SHOP[k]
+		var n: int = c.shop(k) + 2
+		var ui := KsU.node("UI")
+		var line: String = ui.shop_line(c, k, n) if ui and ui.has_method("shop_line") else ""
+		return {"ico": D.get("ico", ""), "col": D.get("col", "#d7b05a"), "name": "%s %s" % [D.name, roman(n)], "tag": line, "desc": D.get("tip", ""), "shop": k,
+			"take": func(q):
+				for i in 2: c.buy_shop(k, true)
+				if not q: _banner("%s %s" % [D.name, roman(n)], "The castle grows", D.get("tip", ""))}
+	var work := func(id: String) -> Dictionary:
+		var W: Dictionary = c.WORKS[id]
+		var n: int = c.work(id)
+		return {"ico": W.ico, "col": W.col, "name": W.name + (" " + roman(n + 1) if n and id != "walls" else ""), "tag": c.work_tag(id), "desc": W.desc,
+			"take": func(q):
+				c.choose_work(id)
+				if not q: _banner(W.name, "The castle grows", c.work_tag(id))}
+	var boon := func(id: String) -> Dictionary:
+		var D: Dictionary = BOON[id]
+		var l: int = c.boon(id) + 1
+		return {"ico": D.ico, "col": D.col, "name": "%s %s" % [D.name, roman(l)] if int(D.max) > 1 and l > 1 else D.name, "tag": D.tag, "desc": D.tip, "take": func(q): return c.take_boon(id, q)}
+	var once := func(name: String, tag: String, ico: String, col: String, desc: String, take: Callable) -> Dictionary:
+		return {"ico": ico, "col": col, "name": name, "tag": tag, "desc": desc, "take": func(q):
+			take.call(q)
+			if not q: _banner(name, "The castle’s fortune", tag)}
+	var lines: Array = KsData.table("shop_order").filter(func(k): return SHOP.has(k) and SHOP[k].get("gift") != false and not (k in ["cannons", "volley", "missiles"]))
+	lines.shuffle()
+	var mi := int(_bv("map_idx", 0))
+	# common
+	for id in ["iron", "gold", "fire"]:
+		if can.call(id): add.call("common", 1.0, id, asc.call(id, 1))
+	if can.call("gun"):
+		var n := mini(2, int(ASC.gun.max) - c.asc("gun"))
+		add.call("common", 0.4, "gun", asc.call("gun", n, {"tag": "%d more wall cannons" % (n * 2), "fam": "cannon"}))
+	for k in lines.slice(0, 4): add.call("common", 0.8, "shop:" + k, shop.call(k))
+	# rare
+	for id in ["turret", "ward", "rod"]:
+		if can.call(id): add.call("rare", 1.0, id, asc.call(id, 1))
+	for id in c.WORKS:
+		if id != "walls" and c.work(id) < int(c.WORKS[id].max): add.call("rare", 0.5 if id == "stakes" else 0.45, "work:" + id, work.call(id))
+	var g := cart_gold()
+	add.call("rare", 0.8, "cart", once.call("Treasure Cart", "+%s gold, now" % fmt(g), "w_treasury", "#ffd24a", "A cart of gold rolls in at the gate.", func(_q): _gold(g)))
+	add.call("rare", 0.5, "dice", once.call("Loaded Dice", "Next time: four cards, and better ones", "x_dice", "#9be37a", "The next deal shows four cards, with far better odds of epics and legendaries.", func(_q):
+		var L: Dictionary = c.P.get("luck", {}) if c.P.get("luck") is Dictionary else {}
+		L.dice = 1; c.P.luck = L; c._persist()))
+	if SHOP.has("missiles"):
+		var ms: Dictionary = shop.call("missiles"); ms.fam = "artillery"
+		add.call("rare", 0.4, "shop:missiles", ms)
+	if c.asc("gun") >= 8 and ["gunR", "gunF", "gunD"].any(func(k): return can.call(k)):
+		add.call("rare", 0.3, "gunX", asc.call("gunR", 1, {"ico": "w_cannon", "col": "#ffc88a", "name": "Master Gunners %s" % roman(maxi(c.asc("gunR"), maxi(c.asc("gunF"), c.asc("gunD"))) + 1),
+			"tag": "Wall cannons: +15% reach and damage, 12% faster", "desc": "Every wall cannon reaches further, fires faster and hits harder.", "fam": "cannon",
+			"take": func(q): return c.asc_raise({"gunR": 1, "gunF": 1, "gunD": 1}, q)}))
+	# epic
+	for id in ["turret", "ward", "rod"]:
+		if can.call(id, 2):
+			add.call("epic", 0.5, id + "2", asc.call(id, 2, {"name": {"turret": "Twin Turrets", "ward": "Great Spirit Ward", "rod": "Storm Spires"}[id], "tag": {"turret": "Two turrets at once", "ward": "Two levels of the Spirit Ward", "rod": "Two thunder rods at once"}[id]}))
+	if can.call("gun", 3):
+		var n := mini(5, int(ASC.gun.max) - c.asc("gun"))
+		add.call("epic", 0.35, "gun5", asc.call("gun", n, {"name": "Broadside", "tag": "%d wall cannons at once" % (n * 2), "fam": "cannon"}))
+	for id in ["comet", "drums", "edge"]:
+		if c.boon(id) < int(BOON[id].max): add.call("epic", 1.0, "boon:" + id, boon.call(id))
+	add.call("epic", 0.8, "harvest", once.call("Harvest Moon", "Twice the gold for 3 waves", "x_moon", "#ffe08a", "Every foe is worth twice as much gold for the next three waves.", func(_q):
+		if b: b.set("harvest", maxi(int(_bv("harvest", 0)), int(_bv("wave", 0))) + 3)))
+	var T := KsU.node("Towers")
+	if T and T.list.any(func(t): return t.form):
+		add.call("epic", 0.8, "smiths", once.call("Master Smiths", "Every tower is reinforced, free", "w_forge", "#ff9a5a", "Every tower on the field is reinforced once, for nothing.", func(_q):
+			for t in T.list:
+				if t.form and not t.broken:
+					t.enh += 1; t.compute_stats()
+					KsU.call_sys("Units", &"sync_tower", [t, true])
+			KsU.sfx("enhance", {"x": 0, "z": 0})))
+	# legendary (batch 53: the dragon from realm 3 seldom, from realm 4 as before)
+	for id in ["dragon", "storm", "phoenix"]:
+		var w := (1.0 if mi >= 3 else 0.3 if mi >= 2 else 0.0) if id == "dragon" else 0.8 if id == "phoenix" else 1.0
+		if w > 0 and c.boon(id) < int(BOON[id].max): add.call("legendary", w, "boon:" + id, boon.call(id))
+	var ks: Array = ["turret", "fire", "ward", "gold", "rod", "iron"].filter(func(k): return can.call(k))
+	if ks.size() >= 3:
+		var M := {}
+		for k in ks: M[k] = 1
+		add.call("legendary", 0.8, "crown", once.call("Crown of the Shogun", "One more of everything", "rs_crown", "#ffd24a", "A turret, braziers, the ward, gold roofs, a thunder rod and an iron bastion: all of them rise at once.", func(_q): c.asc_raise(M, true)))
+	var hg := cart_gold() * 5
+	add.call("legendary", 0.6, "hoard", once.call("The Dragon’s Hoard", "+%s gold, now" % fmt(hg), "c_purse", "#ffd24a", "A mountain of gold.", func(_q): _gold(hg)))
+	# batch 49: the new cards (and Elite, from the seventh realm)
+	for id in ["grit", "tithe"]:
+		if c.boon(id) < int(BOON[id].max): add.call("common", 0.9, "boon:" + id, boon.call(id))
+	var Wl := KsU.node("Walls")
+	if b and b.active and float(b.gate_max) > 0 and (float(b.gate) < float(b.gate_max) * 0.85 or (Wl and Wl.holes().size())):
+		add.call("common", 0.7, "mend", once.call("Masons’ Night", "The walls are made whole", "x_mend", "#c8e0b8", "Through the night the masons mend everything: the castle back to full health and every breach closed.", func(_q):
+			b.gate = b.gate_max
+			if Wl:
+				for sg in Wl.holes(): Wl.close(sg, true)
+			KsU.sfx("enhance", {"x": 0, "z": 0})))
+	for id in ["oil", "volley"]:
+		if c.boon(id) < int(BOON[id].max): add.call("rare", 0.9, "boon:" + id, boon.call(id))
+	for id in ["bell", "banners"]:
+		if c.boon(id) < int(BOON[id].max): add.call("epic", 0.9, "boon:" + id, boon.call(id))
+	if c.boon("kami") < int(BOON.kami.max): add.call("legendary", 0.9, "boon:kami", boon.call("kami"))
+	if mi >= int(rar_def("elite").from) or _bv("dev_elite", false):
+		for id in BOON:
+			if BOON[id].get("elite") and c.boon(id) < int(BOON[id].max): add.call("elite", 1.0, "boon:" + id, boon.call(id))
+	_work = work
+	return out
+
+func _gold(g: float) -> void:
+	KsU.call_sys("Loot", &"add_gold", [g, 0.0, 0.0, true])
+	KsU.sfx("coin", {"n": g})
+
+## about what three waves here pay (measured over this battle; a floor for the first deals)
+func cart_gold() -> float:
+	var S: Dictionary = _bv("stats", {})
+	var w := maxi(1, int(S.get("waves_cleared", S.get("wavesCleared", _bv("wave", 1)))))
+	var avg := float(S.get("gold", 0)) / w
+	return C().nice_num(maxf(120.0 + 30.0 * int(_bv("wave", 1)), avg * 2.2))
+
+func luck() -> Dictionary:
+	var L: Variant = C().P.get("luck")
+	return L if L is Dictionary else {}
+
+func leg_open() -> bool:
+	return int(_bv("map_idx", 0)) > 0 or int(_bv("wave", 0)) >= int(rar_def("legendary").fromW) or bool(_bv("dev_elite", false))
+
+## the odds of one card, as weights
+func odds(dice: bool) -> Dictionary:
+	var L := luck()
+	var mi := int(_bv("map_idx", 0))
+	var m := mi * 0.15
+	var k: float = RAR_LUCK.dice if dice else 1.0
+	var E := rar_def("elite")
+	return {"common": 14.0 if dice else float(rar_def("common").w), "rare": float(rar_def("rare").w),
+		"epic": (float(rar_def("epic").w) + m + RAR_LUCK.epic * float(L.get("epic", 0))) * k,
+		"legendary": (float(rar_def("legendary").w) + m * 0.25 + RAR_LUCK.legendary * float(L.get("legendary", 0))) * k if leg_open() else 0.0,
+		"elite": (float(E.w0) + float(E.wPer) * maxi(0, mi - int(E.from))) * (1.6 if dice else 1.0) if mi >= int(E.from) or _bv("dev_elite", false) else 0.0}
+
+## the chance that at least one of n cards is legendary
+func chance(n: int, dice: bool) -> float:
+	var o := odds(dice)
+	var t: float = o.common + o.rare + o.epic + o.legendary + o.elite
+	return 1.0 - pow(1.0 - o.legendary / t, n)
+
+func draw(list: Array, key: String) -> Variant:
+	var t := 0.0
+	for c in list: t += float(c[key])
+	var r := randf() * t
+	for c in list:
+		r -= float(c[key])
+		if r <= 0: return c
+	return list[list.size() - 1]
+
+## what the castle must have: the outer wall's sections (waves 3, 12, 21 ...) and the first works cannon
+func founding() -> Variant:
+	var c := C()
+	var d := maxi(1, roundi(float(_bv("wave", 3)) / c.ASC_EVERY))
+	var W: int = c.work("walls")
+	if (d % 3 == 1) if W < 8 else (W < int(c.WORKS.walls.max) and d % 5 == 0): return "walls"
+	return "cannon" if not c.work("cannon") else null
+
+func deal(n: int, dice := false) -> Array:
+	var pl := pool()
+	var got: Array = []
+	var F: Variant = founding()
+	if F:
+		var f: Dictionary = _work.call(F)
+		f.merge({"id": "work:" + F, "rar": "founding", "fam": "work:" + F}, true)
+		got.append(f)
+	var guard := 0
+	while got.size() < n and guard < 80:
+		guard += 1
+		var o := odds(dice)
+		for k in o:
+			if not pl.any(func(c): return c.rar == k): o[k] = 0.0
+		var rar: String = draw(o.keys().map(func(k): return {"k": k, "w": o[k]}), "w").k
+		var list := pl.filter(func(c): return (c.rar == rar or guard > 50) and not got.any(func(g): return g.fam == c.fam or g.id == c.id) and not (last.has(c.fam) and randf() < 0.6))
+		if list.size(): got.append(draw(list, "w"))
+	var L := luck().duplicate()
+	for k in ["epic", "legendary"]:
+		L[k] = 0 if got.any(func(c): return c.rar == k) or (k == "legendary" and not leg_open()) else int(L.get(k, 0)) + 1
+	if dice: L.dice = 0
+	C().P.luck = L
+	last = {}
+	for c in got:
+		if c.rar != "founding": last[c.fam] = true
+	got.shuffle()
+	return got
+
+func take(card: Dictionary, quiet := false) -> void:
+	var c := C()
+	c.set("_rar", card.rar)
+	card.take.call(quiet)
+	c.set("_rar", null)
+	c._persist()
+
+func reroll_cost(n: int) -> float: return C().nice_num(maxf(20.0, cart_gold() * 0.22) * pow(1.8, n))
+
+## the screen: UI.choice with the cards, a paid re-deal
+func offer() -> void:
+	var dice := bool(luck().get("dice", 0))
+	var n := 4 if dice else 3
+	_show(deal(n, dice), n, dice, 0)
+
+func _show(cards: Array, n: int, dice: bool, rolls: int) -> void:
+	var c := C()
+	var ui := KsU.node("UI")
+	if not ui or not ui.has_method("choice"):
+		if cards.size(): take(cards[0], false)
+		return
+	var ch := roundi(100 * chance(n, false))
+	var cost := reroll_cost(rolls)
+	var gold := float(Nb.v("Loot", "gold", 0))
+	var sub := ("Loaded dice · choose one" if dice else "Choose one" + (" · legendary chance next time %d%%" % ch if ch > 0 else "")) + (" · Elite cards in the deck" if odds(false).elite > 0 else "")
+	var view: Array = cards.map(func(q): return {"name": q.name, "ico": q.get("ico", ""), "col": rar_def(q.rar).col, "tag": "%s · %s" % [rar_def(q.rar).name, q.get("tag", "")], "desc": q.get("desc", "")})
+	var rank := roman(maxi(1, roundi(float(_bv("wave", 3)) / c.ASC_EVERY)))
+	ui.choice("The castle ascends · Rank %s" % rank, sub, view, func(i: int): take(cards[i], false),
+		{"label": "Deal again · %s gold" % fmt(cost), "dis": gold < cost, "go": func():
+			if not KsU.call_sys("Loot", &"spend", [cost]):
+				KsU.sfx("deny"); _show(cards, n, dice, rolls); return
+			KsU.sfx("coin", {"n": cost})
+			_show(deal(n, dice), n, dice, rolls + 1)})
