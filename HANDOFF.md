@@ -71,8 +71,8 @@ Later wave (needs 2 and 3): **Units + Villagers**
   Castle ticks it, Units.reset clears it), the Move rally tile (brief 15), tower rally saved and restored in SAVE.run tower recs.
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
-**Surge lag:** chunks 1-2 DONE (Dec 21), see "Surge performance". Open: a rare 59 ms Battle step (wave start?), an optional
-C++ GDExtension for the foe step + Crowd (waits on Noah's yes), a Lite check on a real low-end PC.
+**Surge lag:** chunks 1-3 DONE (Dec 21), see "Surge performance" and "Native extension". Open: a rare 59 ms Battle step (wave start?),
+Enemies.render / Units.render loops to C++ (~1 ms a frame), a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
 Black Sun spark; then (Dec 21) the castle's sniper nests' shots never landed (late-realm wave pace now matches V6.2). Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
 
@@ -966,6 +966,25 @@ mark / death when it is born and nothing per frame (Chromebook first).
   the field) did not reproduce in a second run; new foe kinds cost only 1-3 ms on first spawn.
 - Balance: realm 1 sims to wave 12, 6 seeds each: 2 early losses (first dread wave, waves 5-6) with these changes vs 1 without;
   same failure mode both ways, within the known variance (HANDOFF QA: Godot and V6.2 both lose some seeds there).
+
+### Native extension (C++ GDExtension `ksnative`, Dec 21)
+
+- Noah's choice: the hottest surge loops in C++. `native/src/`: **KsCrowd.step_foes** (Crowd's foe half: bodies, sort, pair push,
+  follow, shove; troops and the captain stay in GDScript) and **KsFoeStep.pass1 / pass2** (Enemies.update passes 1 and 2, line by line;
+  pass 1 calls back into GDScript for damage, FX, sounds, bosses, blockers, castle.batter; pass 2 has its own World height grid and
+  Path.at). Castle.stop_off runs natively from `Castle.stop_snap()` (re-read after every batter). Loaded via `ksnative.gdextension`,
+  binaries in `bin/` (Linux .so + Windows .dll, debug + release; Godot exports the right one by itself).
+- **GDScript stays the reference and the fallback**: `Crowd.native_on`, `Enemies.native_on` / `native_p1`; with no extension
+  (`ClassDB.class_exists` false) the GDScript passes run unchanged. Any change to `Enemies._pass1/_pass2`, `Crowd._foes/body`,
+  `Castle.stop_off` or Foe fields they use MUST be mirrored in native/src and rebuilt, then checked with
+  `godot --headless --path . --script tests/native_test.gd` (same state + same RNG seed through both, every written field compared;
+  PASS = max diff <= 1e-4). Same RNG call order, so sims/balance are unchanged.
+- Gains (cloud vCPU, 400 foes): crowd 5.5 -> 1.8 ms, pass 2 7.4-9.5 -> 2.3-2.6 ms, pass 1 6.1-6.9 -> 4.1-4.6 ms a step (pass 1 is
+  bound by Object get/set on GDScript fields, ~60 ns each, and callbacks).
+- Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
+  `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
+  use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
+  two builds sharing one corrupt each other). Noah's editor must be restarted once to load a new DLL (reloadable = false).
 
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
 

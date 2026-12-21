@@ -16,6 +16,9 @@ const HELD_MASS := 3.0; const WALL_MASS := 4.0; const SEP_MAX := 3.2; const FOLL
 const SOFT := 0.06; const HERD := 1.5
 
 var on := true
+var native_on := true                     # use KsCrowd (the C++ extension) when it is loaded; tests flip it to compare
+var _nat: Object = null
+var _nat_tried := false
 var n := 0
 var E: Array = []                         # the foe of each body
 var ax := PackedFloat32Array(); var az := PackedFloat32Array(); var bx := PackedFloat32Array(); var bz := PackedFloat32Array()
@@ -33,6 +36,12 @@ func _grow(c: int) -> void:
 	ax.resize(c); az.resize(c); bx.resize(c); bz.resize(c); r.resize(c); m.resize(c); top.resize(c)
 	x0.resize(c); x1.resize(c); z0.resize(c); z1.resize(c); pdx.resize(c); pdz.resize(c)
 	E.resize(c); by.resize(c)
+
+func _native() -> Object:
+	if not _nat_tried:
+		_nat_tried = true
+		if ClassDB.class_exists(&"KsCrowd"): _nat = ClassDB.instantiate(&"KsCrowd")
+	return _nat
 
 static func _tan(e: Foe) -> Vector2:
 	return Vector2(sin(e.yaw), cos(e.yaw)) if is_nan(e.tx) else Vector2(e.tx, e.tz)
@@ -119,6 +128,65 @@ func update(dt: float) -> void:
 	var EN := FoeMath.sys("Enemies")
 	if not on or EN == null: return
 	var list: Array = EN.list
+	var o := _o
+	if native_on and _native():
+		# the foe-against-foe half in C++ (native/src/ks_crowd.cpp, the same maths); troops and the captain below use its arrays
+		n = _nat.step_foes(list, dt, EN)
+		pairs = _nat.get_pairs()
+		var S: Array = _nat.state()
+		E = S[0]; ax = S[1]; az = S[2]; bx = S[3]; bz = S[4]; r = S[5]; m = S[6]; top = S[7]
+		x0 = S[8]; x1 = S[9]; z0 = S[10]; z1 = S[11]; order = S[12]
+	else:
+		_foes(list, dt)
+	# barracks troops and automatons against foes: they mostly step aside
+	var UN := FoeMath.sys("Units")
+	var P := FoeMath.sys("Possess")
+	var cu: Variant = KsU.g(P, &"captain_unit") if P else null
+	if UN:
+		for u: Unit in UN.list:
+			if u.dead or u.leap_t > 0 or (u.cap and cu == u): continue
+			var ur := u.r if u.r > 0 else 0.4
+			for B in near(u.x - ur, u.x + ur, u.z - ur, u.z + ur):
+				seg2(u.x, u.z, u.x, u.z, ax[B], az[B], bx[B], bz[B], o)
+				var nx := o[2] - o[0]; var nz := o[3] - o[1]; var mm := ur + r[B]; var d2 := nx * nx + nz * nz
+				if d2 >= mm * mm: continue
+				var e: Foe = E[B]
+				var dd := sqrt(d2)
+				if dd < 1e-4: nx = sin(e.yaw + 1.57); nz = cos(e.yaw + 1.57); dd = 0.0
+				else: nx /= dd; nz /= dd
+				var pen := (mm - dd) * K
+				var gu := 1.0 if e.boss else (0.45 if u.held.size() else UNIT_GIVE)
+				u.x -= nx * pen * gu; u.z -= nz * pen * gu
+				shove(e, nx * pen * (1.0 - gu), nz * pen * (1.0 - gu), null, B)
+	# the captain (on foot or piloting an automaton)
+	var C := FoeMath.sys("Captain")
+	if C and C.get("rig") != null and C.alive() and (C.mode == "idle" or C.mode == "move"):
+		var pilot: bool = KsU.g(C, &"pilot", null) != null   # (Captain.pilot is a Dictionary while he drives an automaton)
+		var cr := PILOT_R if pilot else CAP_R
+		var act: Variant = C.act
+		var ak: String = str(act.get("kind", "")) if act is Dictionary else ""
+		var slip := ak == "dodge" or ak.to_lower().contains("dash") or ak.to_lower().contains("charge") or ak.to_lower().contains("leap")
+		var px := 0.0; var pz := 0.0
+		for B in near(C.x - cr, C.x + cr, C.z - cr, C.z + cr):
+			var e: Foe = E[B]
+			if e.boss or C.y > top[B] + 0.2: continue
+			seg2(C.x, C.z, C.x, C.z, ax[B], az[B], bx[B], bz[B], o)
+			var nx := o[2] - o[0]; var nz := o[3] - o[1]; var mm := cr + r[B]; var d2 := nx * nx + nz * nz
+			if d2 >= mm * mm: continue
+			var dd := sqrt(d2)
+			if dd < 1e-4: nx = sin(C.yaw); nz = cos(C.yaw); dd = 0.0
+			else: nx /= dd; nz /= dd
+			var pen := mm - dd; var cm := CAP_MASS * (6.0 if pilot else 1.0); var gc := 0.0 if slip else m[B] / (m[B] + cm)
+			shove(e, nx * pen * (1.0 - gc), nz * pen * (1.0 - gc), null, B)   # foes are moved out of him in full
+			px -= nx * pen * gc * K; pz -= nz * pen * gc * K
+		var pl := sqrt(px * px + pz * pz); var mx := CAP_MAX * (1.5 if pilot else 1.0) * dt
+		if pl > 1e-5:
+			var k := minf(1.0, mx / pl)
+			C.x += px * k; C.z += pz * k
+			if UN: UN.solid_push(C, cr)
+
+## The foe-against-foe half in GDScript (the reference for KsCrowd.step_foes, and the fallback without the extension).
+func _foes(list: Array, dt: float) -> void:
 	_grow(list.size() + 1)
 	n = 0
 	order.resize(list.size())
@@ -169,52 +237,6 @@ func update(dt: float) -> void:
 		e.cdx = dx - qx if l > 1e-5 else 0.0; e.cdz = dz - qz if l > 1e-5 else 0.0
 		if absf(e.cdx) + absf(e.cdz) < 1e-4: e.cdx = 0.0; e.cdz = 0.0
 		if al > 1e-6: shove(e, qx, qz, by[i], i)
-	# barracks troops and automatons against foes: they mostly step aside
-	var UN := FoeMath.sys("Units")
-	var P := FoeMath.sys("Possess")
-	var cu: Variant = KsU.g(P, &"captain_unit") if P else null
-	if UN:
-		for u: Unit in UN.list:
-			if u.dead or u.leap_t > 0 or (u.cap and cu == u): continue
-			var ur := u.r if u.r > 0 else 0.4
-			for B in near(u.x - ur, u.x + ur, u.z - ur, u.z + ur):
-				seg2(u.x, u.z, u.x, u.z, ax[B], az[B], bx[B], bz[B], o)
-				var nx := o[2] - o[0]; var nz := o[3] - o[1]; var mm := ur + r[B]; var d2 := nx * nx + nz * nz
-				if d2 >= mm * mm: continue
-				var e: Foe = E[B]
-				var dd := sqrt(d2)
-				if dd < 1e-4: nx = sin(e.yaw + 1.57); nz = cos(e.yaw + 1.57); dd = 0.0
-				else: nx /= dd; nz /= dd
-				var pen := (mm - dd) * K
-				var gu := 1.0 if e.boss else (0.45 if u.held.size() else UNIT_GIVE)
-				u.x -= nx * pen * gu; u.z -= nz * pen * gu
-				shove(e, nx * pen * (1.0 - gu), nz * pen * (1.0 - gu), null, B)
-	# the captain (on foot or piloting an automaton)
-	var C := FoeMath.sys("Captain")
-	if C and C.get("rig") != null and C.alive() and (C.mode == "idle" or C.mode == "move"):
-		var pilot: bool = KsU.g(C, &"pilot", null) != null   # (Captain.pilot is a Dictionary while he drives an automaton)
-		var cr := PILOT_R if pilot else CAP_R
-		var act: Variant = C.act
-		var ak: String = str(act.get("kind", "")) if act is Dictionary else ""
-		var slip := ak == "dodge" or ak.to_lower().contains("dash") or ak.to_lower().contains("charge") or ak.to_lower().contains("leap")
-		var px := 0.0; var pz := 0.0
-		for B in near(C.x - cr, C.x + cr, C.z - cr, C.z + cr):
-			var e: Foe = E[B]
-			if e.boss or C.y > top[B] + 0.2: continue
-			seg2(C.x, C.z, C.x, C.z, ax[B], az[B], bx[B], bz[B], o)
-			var nx := o[2] - o[0]; var nz := o[3] - o[1]; var mm := cr + r[B]; var d2 := nx * nx + nz * nz
-			if d2 >= mm * mm: continue
-			var dd := sqrt(d2)
-			if dd < 1e-4: nx = sin(C.yaw); nz = cos(C.yaw); dd = 0.0
-			else: nx /= dd; nz /= dd
-			var pen := mm - dd; var cm := CAP_MASS * (6.0 if pilot else 1.0); var gc := 0.0 if slip else m[B] / (m[B] + cm)
-			shove(e, nx * pen * (1.0 - gc), nz * pen * (1.0 - gc), null, B)   # foes are moved out of him in full
-			px -= nx * pen * gc * K; pz -= nz * pen * gc * K
-		var pl := sqrt(px * px + pz * pz); var mx := CAP_MAX * (1.5 if pilot else 1.0) * dt
-		if pl > 1e-5:
-			var k := minf(1.0, mx / pl)
-			C.x += px * k; C.z += pz * k
-			if UN: UN.solid_push(C, cr)
 
 ## bodies whose box overlaps [qx0,qx1]x[qz0,qz1] (binary search on the sorted list)
 func near(qx0: float, qx1: float, qz0: float, qz1: float) -> PackedInt32Array:

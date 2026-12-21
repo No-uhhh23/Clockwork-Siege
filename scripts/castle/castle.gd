@@ -606,6 +606,18 @@ func stop_off(e: Foe) -> float:
 	e.outer_sec = s
 	return off
 
+## What stop_off reads, once a step: Enemies' C++ pass 1 (native/src/ks_foe_step.cpp KsFoeStep::stop_off) applies the same rules
+## to every foe from this instead of calling stop_off per foe. Keep the two in step.
+func stop_snap() -> Dictionary:
+	var wl := _sys("Walls")
+	var holes := PackedByteArray(); holes.resize(8)
+	var segs_n := 0
+	if wl:
+		segs_n = wl.segs.size()
+		for j in 8: holes[j] = 1 if wl.hole(j) else 0
+	return {"base": _wr - R_WALL, "walls": wl != null, "keep_off": wl.keep_off() if wl else 0.0, "segs_n": segs_n, "holes": holes,
+		"sec": sec, "off": outer_r() - R_WALL, "big": float(WALLSEG.big)}
+
 func batter_outer(e: Foe, s: Dictionary, dmg: float) -> void:
 	s.hp -= dmg
 	var a := atan2(e.z, e.x)

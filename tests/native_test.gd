@@ -1,0 +1,190 @@
+extends SceneTree
+## The C++ extension (native/, KsCrowd + KsFoeStep) against the GDScript reference, on a real 400-foe horde: each step the
+## same foe state is run through both and every written field compared; then both are timed.
+##   godot --headless --path . --script tests/native_test.gd -- [--n=400] [--steps=200]
+## PASS = the extension is loaded and the largest difference stays under 1e-4 (float32 storage rounding only).
+
+const P2_F := ["lane", "lunge_cd", "lunge_t", "flank", "sep", "x", "z", "tx", "tz", "yaw", "hmx", "hmz", "vxs", "vzs", "bend", "lean", "v_prev",
+	"pitch_a", "recoil", "pitch", "roll", "dive_t", "dive_cd", "rear_t", "flinch", "tw_t", "tw", "tw_dir", "tw_y", "tele_w", "atk_t", "atk_y",
+	"thrust_t", "dist", "y", "em_t", "_lx", "_lz", "_lyaw", "_lsc"]
+const P1_F := ["_sp", "age", "at_wall", "bleed_hemo", "bleed_n", "bleed_t", "block_t", "blocker", "burn_t", "burst_cd", "burst_t", "charm_t",
+	"charm_tick", "crowd_v", "dist", "doom_acc", "doom_t", "flash", "haste_t", "hop_cd", "hop_t", "hp", "kb_heat", "kb_v", "lunge_t", "mark_amt",
+	"mark_t", "mech_t", "poison_dps", "poison_t", "press_t", "reveal_t", "rot_n", "rot_t", "s", "slow_mul", "slow_t", "smoke", "smoke_until",
+	"spawn_t", "stagger_t", "step_acc", "stun_t", "thrust_t", "tuck", "tuck_cd", "tuck_t", "u_atk_t", "unwind", "v", "v_want", "voice_t",
+	"wall_t", "hole_k", "in_hole", "past_outer", "outer_sec", "alive"]
+const CROWD_F := ["x", "z", "s", "sep", "cdx", "cdz", "follow_v", "herd_v", "press_t"]
+var G: Node; var B: Node; var E: Node
+
+func horde(n: int) -> void:
+	var kinds := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi", "hebi", "uwabami", "kuroushi", "senzanko", "tori"]
+	var i := 0
+	while E.list.size() < n and i < n * 2:
+		var p: GamePath = B.paths[i % B.paths.size()]
+		E.spawn(kinds[i % kinds.size()], p, p.ext_s + randf_range(-4.0, 60.0), randf_range(-2.6, 2.6), {"grown": true})
+		i += 1
+
+func snap(fields: Array) -> Array:
+	var out := []
+	for e in E.list:
+		var row := []
+		for f in fields: row.append(e.get(f))
+		out.append(row)
+	return out
+
+## Comparable number for any field value (objects / dictionaries by identity).
+static func num(v: Variant) -> float:
+	match typeof(v):
+		TYPE_NIL: return -1.0
+		TYPE_BOOL, TYPE_INT, TYPE_FLOAT: return float(v)
+		TYPE_OBJECT: return float(v.get_instance_id() % 1000003) if v else -1.0
+		_: return float(hash(v) % 1000003)
+
+## Pass 1 needs statuses and foes at the wall to cover its branches: sprinkle them over the horde.
+func stir() -> void:
+	var L: float
+	for e in E.list:
+		var r := randf()
+		if r < 0.04: e.burn_t = 2.0; e.burn_dps = 3.0
+		elif r < 0.08: e.poison_t = 2.0; e.poison_dps = 2.0
+		elif r < 0.12: e.bleed_t = 2.0; e.bleed_n = 2; e.bleed_per = 1.5
+		elif r < 0.16: e.rot_t = 2.0; e.rot_n = 1; e.rot_per = 2.0
+		elif r < 0.20: e.slow_t = 1.0; e.slow_mul = 0.6
+		elif r < 0.24: e.mark_t = 1.0; e.mark_amt = 0.2
+		elif r < 0.30: e.stun_t = 0.5
+		elif r < 0.50:
+			L = e.path.L - e.wall_off
+			e.s = L - randf() * 12.0
+
+func put(s: Array, fields: Array) -> void:
+	for i in s.size():
+		var e: Foe = E.list[i]
+		for j in fields.size(): e.set(fields[j], s[i][j])
+
+func diff(a: Array, b: Array, fields: Array, worst: Dictionary) -> void:
+	for i in a.size():
+		for j in fields.size():
+			var x: float = float(a[i][j]); var y: float = float(b[i][j])
+			if (is_inf(x) and is_inf(y)) or (is_nan(x) and is_nan(y)): continue
+			var d := absf(x - y)
+			if d > worst.get(fields[j], 0.0): worst[fields[j]] = d
+
+func _init() -> void:
+	await process_frame
+	var n := 400; var steps := 200
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		if kv.size() < 2: continue
+		if kv[0] == "n": n = int(kv[1])
+		elif kv[0] == "steps": steps = int(kv[1])
+	if not ClassDB.class_exists(&"KsCrowd"):
+		print("NATIVE FAIL: extension not loaded"); quit(1); return
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main); current_scene = main
+	for i in 5: await process_frame
+	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies")
+	var S := root.get_node("Save")
+	S.data.story = {"intro": 1}; S.settings().intros = false; S.settings().tips = false
+	G.start_battle(0, null)
+	for i in 10: await process_frame
+	E.clear(); horde(n)
+	for i in 20: await process_frame
+	G.paused = true
+	var C: Crowd = root.get_node("Units").crowd
+	var dt := 1.0 / 30.0
+	var worst := {}; var t_gd := 0; var t_c := 0; var pairs := 0
+	for st in steps:
+		horde(n)
+		B.update(dt); root.get_node("Waves").siege.update(dt); E.update(dt)
+		var s0 := snap(CROWD_F)
+		var UL: Array = root.get_node("Units").list
+		var u0 := UL.map(func(u): return [u.x, u.z])   # troops and the captain are pushed too: restore them as well
+		var CP := root.get_node("Captain"); var c0 := [CP.x, CP.z]
+		C.native_on = false
+		var t0 := Time.get_ticks_usec(); (C._foes(E.list, dt) if OS.get_environment("NFOES") != "" else C.update(dt)); t_gd += Time.get_ticks_usec() - t0
+		var a := snap(CROWD_F); var pa := C.pairs
+		put(s0, CROWD_F)
+		for i in UL.size(): UL[i].x = u0[i][0]; UL[i].z = u0[i][1]
+		CP.x = c0[0]; CP.z = c0[1]
+		C.native_on = true
+		t0 = Time.get_ticks_usec(); (C._native().step_foes(E.list, dt, E) if OS.get_environment("NFOES") != "" else C.update(dt)); t_c += Time.get_ticks_usec() - t0
+		var b := snap(CROWD_F); pairs += C.pairs
+		if pa != C.pairs: worst["pairs"] = maxf(worst.get("pairs", 0.0), absf(pa - C.pairs))
+		diff(a, b, CROWD_F, worst)
+		await process_frame
+	print("NATIVE crowd: GDScript %.2f ms, C++ %.2f ms a step (%d foes, %d pairs a step)" % [t_gd / 1000.0 / steps, t_c / 1000.0 / steps, E.count, pairs / steps])
+	# Enemies pass 2: after each real step, run pass 2 again from the same state both ways (same RNG seed) and compare
+	var t2g := 0; var t2c := 0
+	for st in steps:
+		horde(n)
+		B.update(dt); root.get_node("Waves").siege.update(dt); E.update(dt)
+		var s0 := snap(P2_F)
+		seed(st + 1)
+		var t0 := Time.get_ticks_usec()
+		for e in E._mv: E._pass2(e, dt, E._o)
+		t2g += Time.get_ticks_usec() - t0
+		var a := snap(P2_F)
+		put(s0, P2_F)
+		seed(st + 1)
+		t0 = Time.get_ticks_usec(); E._native().pass2(E._mv, dt, E._ctx, E._ctx.world); t2c += Time.get_ticks_usec() - t0
+		diff(a, snap(P2_F), P2_F, worst)
+		root.get_node("Units").update(dt)
+		await process_frame
+	print("NATIVE foe pass 2: GDScript %.2f ms, C++ %.2f ms a step" % [t2g / 1000.0 / steps, t2c / 1000.0 / steps])
+	# Enemies pass 1: same state, same seed, GDScript loop vs KsFoeStep.pass1 (damage, FX and sounds are called back twice: test only)
+	var t1g := 0; var t1c := 0; var W: Object = B.castle()
+	E.clear(); horde(n); E.quiet = true; root.get_node("Sfx").quiet = true
+	for st in steps:
+		horde(n)
+		if st % 20 == 0: stir()
+		B.update(dt); root.get_node("Waves").siege.update(dt)
+		var s0 := snap(P1_F); var L0: Array = E.list.duplicate()
+		var sec0 := []
+		if W: for sc in W.sec: sec0.append(sc.duplicate())
+		var WL: Node = root.get_node_or_null("Walls"); var seg0 := []
+		if WL: for sg in WL.segs: seg0.append(sg.duplicate())
+		var gate0: float = B.gate
+		seed(st + 7)
+		var L1 := L0.duplicate(); var mv1: Array[Foe] = []
+		var cap: Node = root.get_node("Captain"); var bo: Node = root.get_node("Bosses")
+		var t0 := Time.get_ticks_usec()
+		var n1 := 0; var in1 := 0
+		for e in L1:
+			if not e.alive: continue
+			n1 += 1
+			if E.at_castle(e): in1 += 1
+			if E._pass1(e, dt, W, bo, cap): mv1.append(e)
+		t1g += Time.get_ticks_usec() - t0
+		var a := snap(P1_F)
+		put(s0, P1_F)
+		if W: for i in sec0.size(): W.sec[i].merge(sec0[i], true)
+		if WL: for i in seg0.size(): WL.segs[i].merge(seg0[i], true)
+		B.gate = gate0
+		seed(st + 7)
+		var L2 := L0.duplicate(); var mv2: Array[Foe] = []
+		t0 = Time.get_ticks_usec()
+		var cs: Dictionary = W.stop_snap() if W else {}
+		var r: PackedInt32Array = E._native().pass1(L2, dt, E.sim_t, E.freeze, E, W, cs, bo, cap, mv2)
+		t1c += Time.get_ticks_usec() - t0
+		var b := snap(P1_F)
+		if r[0] != n1 or r[1] != in1 or mv1.size() != mv2.size(): worst["p1_counts"] = maxf(worst.get("p1_counts", 0.0), absf(r[0] - n1) + absf(r[1] - in1) + absf(mv1.size() - mv2.size()))
+		for i in s0.size():
+			for j in P1_F.size():
+				a[i][j] = num(a[i][j]); b[i][j] = num(b[i][j])
+		if OS.get_environment("DBG") != "":
+			var wj := P1_F.find("wall_t"); var nd := 0
+			for i in s0.size():
+				if absf(a[i][wj] - b[i][wj]) > 1e-4:
+					nd += 1
+					if nd <= 3: print("DBG st=%d i=%d %s gd=%s c=%s before=%s at_wall=%s stun=%s" % [st, i, L0[i].id, a[i][wj], b[i][wj], s0[i][wj], s0[i][P1_F.find("at_wall")], s0[i][P1_F.find("stun_t")]])
+			if nd: print("DBG st=%d n=%d" % [st, nd])
+		diff(a, b, P1_F, worst)
+		E.update(dt); root.get_node("Units").update(dt)
+		await process_frame
+	E.quiet = false; root.get_node("Sfx").quiet = false
+	print("NATIVE foe pass 1: GDScript %.2f ms, C++ %.2f ms a step" % [t1g / 1000.0 / steps, t1c / 1000.0 / steps])
+	var ok := true
+	for k in worst:
+		print("NATIVE   max diff %-9s %s" % [k, str(worst[k])])
+		if worst[k] > 1e-4: ok = false
+	print("NATIVE ", "PASS" if ok else "FAIL")
+	quit(0 if ok else 1)

@@ -1,0 +1,15 @@
+#!/usr/bin/env python
+# Clockwork Siege native extension (GDExtension, godot-cpp). Build (see HANDOFF.md "Native extension"):
+#   git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp   (master = 4.8-stable)
+#   (build Windows from a second godot-cpp copy: its objects are not per platform)
+#   cd native && scons platform=linux target=template_debug api_version=4.8      (and template_release, platform=windows)
+import os
+GODOT_CPP = os.environ.get("GODOT_CPP", "godot-cpp")
+env = SConscript(os.path.join(GODOT_CPP, "SConstruct"))
+env.Append(CPPPATH=["src/"])
+suffix = env["suffix"].replace(".dev", "")
+# objects per platform/target, so Linux and Windows builds never share them
+VariantDir("obj/" + suffix.strip("."), "src", duplicate=0)
+sources = Glob("obj/" + suffix.strip(".") + "/*.cpp")
+lib = env.SharedLibrary("../bin/libksnative{}{}".format(suffix, env["SHLIBSUFFIX"]), source=sources)
+Default(lib)

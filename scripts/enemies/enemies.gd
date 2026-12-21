@@ -220,6 +220,15 @@ func spawn(id: String, path: GamePath, s: float, lane: float, opts: Dictionary =
 ## The grid is rebuilt in pass 3, so pass 1's area queries (mechanic, charm) see every foe at last step's place.
 ## Pass 2 was tried on WorkerThreadPool (Dec 21): GDScript property access on shared objects contends on atomic refcounts,
 ## so 4 threads ran it ~2x SLOWER than one. Keep it serial; speed comes from fewer lookups per foe.
+var native_on := true        # passes 1 and 2 in C++ (KsFoeStep) when the extension is loaded; tests flip it to compare
+var native_p1 := true        # pass 1 alone (tests/native_test.gd compares each pass separately)
+var _nat: Object = null
+var _nat_tried := false
+func _native() -> Object:
+	if not _nat_tried:
+		_nat_tried = true
+		if ClassDB.class_exists(&"KsFoeStep"): _nat = ClassDB.instantiate(&"KsFoeStep")
+	return _nat
 var prof_us := PackedInt64Array([0, 0, 0])   # usec spent in passes 1, 2, 3 (tests/surge_profile.gd reads and resets it)
 var _mv: Array[Foe] = []
 
@@ -247,13 +256,18 @@ func update(dt: float) -> void:
 	_mv.clear()
 	var t0 := Time.get_ticks_usec()
 	# ---- pass 1
-	for i in list.size():
-		var e: Foe = list[i]
-		if not e.alive:
-			continue
-		list[n] = e; n += 1
-		if at_castle(e): n_in += 1
-		if _pass1(e, dt, castle, bosses, cap): _mv.append(e)
+	if native_on and native_p1 and _native():   # the same pass in C++ (KsFoeStep.pass1); it calls back here for damage, FX, sounds
+		var csnap: Dictionary = castle.stop_snap() if castle and castle.has_method("stop_snap") else {}
+		var r: PackedInt32Array = _nat.pass1(list, dt, sim_t, freeze, self, castle, csnap, bosses, cap, _mv)
+		n = r[0]; n_in = r[1]
+	else:
+		for i in list.size():
+			var e: Foe = list[i]
+			if not e.alive:
+				continue
+			list[n] = e; n += 1
+			if at_castle(e): n_in += 1
+			if _pass1(e, dt, castle, bosses, cap): _mv.append(e)
 	list.resize(n)
 	count = n; at_castle_n = n_in
 	if n > max_count: max_count = n
@@ -273,8 +287,10 @@ func update(dt: float) -> void:
 		for t in towers.list:
 			if not t.get("form") or t.get("broken"): continue
 			C.kites.append([float(t.x), float(t.z), t])
-	var o := _o
-	for e in _mv: _pass2(e, dt, o)
+	if native_on and _native(): _nat.pass2(_mv, dt, C, C.world)   # the same pass in C++ (native/src/ks_foe_step.cpp)
+	else:
+		var o := _o
+		for e in _mv: _pass2(e, dt, o)
 	var t2 := Time.get_ticks_usec()
 	# ---- pass 3
 	for i in _used_n:
@@ -1141,11 +1157,14 @@ func render() -> void:
 		if not _kinds[k].is_empty(): _kinds[k].H.flush()
 
 # ---------------------------------------------------------------------------------------------------------------- hooks
+var quiet := false   # tests/native_test.gd: no FX / sounds (their throttles and RNG use would differ between two runs of a step)
 func _fx(what: String, args: Array) -> void:
+	if quiet: return
 	var fx := FoeMath.sys("FX")
 	if fx and fx.has_method(what): fx.callv(what, args)
 
 func _sfx(name: String, e: Foe) -> void:
+	if quiet: return
 	var s := FoeMath.sys("Sfx")
 	if s and s.has_method("play"):
 		s.play(name, {"x": e.x, "z": e.z, "size": e.size, "fam": e.def.get("fam", "")})
