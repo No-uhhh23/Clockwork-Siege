@@ -543,6 +543,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 		if ev.pressed: _down_at = ev.position
 		elif ev.position.distance_to(_down_at) < 6.0:
+			# V6.2 Hud.rallyMode: the click puts the selected barracks' squad there (or is refused)
+			if Nb.v("Hud", "rally_mode", false) and sel is Tower:
+				var gr: Variant = Nb.do("Cam", "ground_at", [ev.position.x, ev.position.y])
+				if gr is Vector3 and Nb.do("Units", "set_rally", [sel, gr.x, gr.z], false):
+					Nb.node("Hud").rally_mode = false; Nb.do("Sfx", "play", ["ui"])
+				else: Nb.do("Sfx", "play", ["deny"])
+				return _ok()
 			var pl2: Variant = pick_plot(ev.position)
 			if pl2 != null: _select_plot(pl2, ev.double_click); _ok()
 			elif sel != null: Nb.do("Hud", "select", [null])

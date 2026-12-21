@@ -42,6 +42,33 @@ func build(plot: Variant, path: Array, v: Variant = null) -> Tower:
 	t.no_anim = false
 	return t
 
+## batch 26: reinforce many towers with one click from the castle panel. "all" = every standing tower +1; "low" = only the
+## towers at the lowest reinforcement, so they catch up with the rest. All-or-nothing on gold. (V6.2 Towers.bulk / bulkUp)
+func bulk(which: String) -> Dictionary:
+	var live := list.filter(func(t): return t.form)
+	if live.is_empty(): return {"list": [], "cost": 0.0, "lo": 0, "hi": 0}
+	var lo := 1 << 30; var hi := 0
+	for t in live: lo = mini(lo, t.enh); hi = maxi(hi, t.enh)
+	var L: Array = (live.filter(func(t): return t.enh == lo) if lo < hi else []) if which == "low" else live
+	var c := 0.0
+	for t in L: c += t.enhance_cost()
+	return {"list": L, "cost": c, "lo": lo, "hi": hi}
+
+func bulk_up(which: String) -> int:
+	var B := bulk(which)
+	var loot := KsU.node("Loot")
+	if B.list.is_empty() or (loot and float(loot.gold) < float(B.cost)): return 0
+	var n := 0
+	var S := KsU.node("Sfx")
+	if S: S.quiet = true   # one sound for the lot, not a dozen at once
+	for t in B.list: if t.enhance(): n += 1
+	if S: S.quiet = false
+	if n:
+		KsU.sfx("enhance", {"level": int(B.lo) + 1})
+		KsU.call_sys("Hud", &"toast", ["%d tower%s caught up to +%d" % [n, "s" if n > 1 else "", int(B.lo) + 1] if which == "low" else "%d tower%s reinforced" % [n, "s" if n > 1 else ""]])
+	return n
+func bulkUp(which: String) -> int: return bulk_up(which)
+
 func clear() -> void:
 	for a in up_list: _up_finish(a)
 	up_list.clear()

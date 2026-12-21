@@ -29,6 +29,9 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
    tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
+   **Brief 15 DONE (Dec 21)**: range rings, Move rally tile, minimap marks, castle panel + buff chips, HUD event listeners, UI sound
+   parity (see "Brief 15" in the UI section). Still open there: the keep "Switch build" button waits on Castle.offer_switch /
+   switch_cost (not ported); tower ids used as icons (ASC rows) have no SVG yet (Kit.markup falls back to yagura).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
@@ -55,8 +58,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
   Guards" below. Chunk 2 DONE (Dec 20): the captain leads a barracks squad on foot (Units.command / end_command). Still open:
   the pilot automaton PA (Captain thread: set `Captain.pilot`), the captain's CMD_DMG / CMD_ARMOR / strikeSrc while leading
-  (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (UI thread: Hud.rallyMode,
-  click ground -> `Units.set_rally(t, x, z)`), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
+  (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (DONE, brief 15), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
   with Units.set_rally).
 
 **Wave 2, 11. Game loop + integration + Windows build:** chunks 1-4 DONE (Dec 20-21), see "Game loop, integration, builds" below.
@@ -266,6 +268,28 @@ view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` a
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
 (the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
 Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
+**Brief 15** (Dec 21, HUD + UI leftovers):
+- RangeRing (`scripts/hud/range_ring.gd`, `Hud.ring`, a Node3D child of the Hud autoload): the selected tower's reach in the map
+  view, or the reach of the tower you are in; band + fill depth-tested, a 0.1 ghost drawn through towers/hills (batch 42), dashed
+  inner band for minR, barracks use Units.area_center/area_r. `RangeRing.in_reach(t, pt)` now drives Possess.far (the crosshair
+  turns red with "OUT OF RANGE", V6.2 batch 40/44).
+- Move tile (barracks) -> `Hud.rally_mode`; Game's left click sends the ground point to `Units.set_rally` (deny if refused).
+  The engineer tile (keep this tower without one / call one back: Villagers.unassign / assign) is in the panel too.
+- Minimap: V6.2 Radar.glyph marks by threat (dots, triangles, diamonds, crowns), gold hunt rings once `Game.threat.hunting`,
+  smoke-veiled foes greyed and left out of the edge glow, brutes/heart wardens/scale count in the glow (mapEdgeGlow/mapFoes).
+- Castle panel (`Hud.castle_panel`, V6.2 renderCastlePanel): integrity, auto-skip, **Upgrade all / Catch up**
+  (`Towers.bulk(which)` / `bulk_up(which)`, new in towers.gd), Castle upgrades (affordable count), Rebuild the wall, progress to the
+  next tier, the keep row (Man it / Choose the keep's weapon), ascension + boon levels, the CBUFF buff chips (`Hud.b_chip(k, v)`),
+  villagers, works. `Kit.markup` takes `[ico=id col=#hex]` for coloured icons.
+- `scripts/hud/hud_events.gd` (HudEvents.wire): V6.2's ~27 HUD Bus listeners (godReady, castleUps chips toast, keepTier/keepTree,
+  outerBreach, plotsOpen, treasure, relicPicked, blessing, gearAbility, scout pings, dread/warband/giant/titan/boss/warlord banners,
+  bossSeal, bossDown, bossPhase, vow sworn, towerReset, star) + `relic_desc` (data/relic_flags.json = V6.2 RELIC_FLAGS).
+  Wave banners carry the kanji wave number (`Kit.jp_num`, V6.2 jpNum) and the horde multiplier; plotEarned flares every free plot.
+- Sound parity: `Kit.btn` runs its action, then clicks "ui" only if the action played nothing (`Sfx.n_played`), so refused buttons
+  play only "deny" and no button doubles its click. UI.choice plays vowOpen and the dealt cards' rarity sounds (batch 47);
+  TowerMenu's U/Esc close clicks; minimap right-click rings the spot. The Bus-driven calls (waveGo/waveCall/giantCall...) are Sfx's.
+- `assets/ui/icons/c_spring.svg` (V6.2's spiral, generated with its own formula).
+- Tests: ui_test `_brief15`; ui_shots `--only=towers` adds tower_panel with the ring and castle_panel.
 **Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro, `--only=towers` for build_cards / tower_panel / possess):
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).

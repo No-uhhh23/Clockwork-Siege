@@ -251,7 +251,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 	var rng := t.range_() * 1.6 + 6
 	var pt := aim(rng)
 	_last_pt = pt
-	far = st.get("kind") not in ["aura", "orbit", "units"] and (KsU.hyp(pt.x - t.x, pt.z - t.z) > t.range_() * 1.6 + 6 or not t.can_aim_pt(lead_point(t, pt)))
+	far = st.get("kind") not in ["aura", "orbit", "units"] and (not preload("res://scripts/hud/range_ring.gd").in_reach(t, pt) or not t.can_aim_pt(lead_point(t, pt)))   # V6.2 RangeRing.inReach
 	var fi: Variant = fake_input
 	var lmb: bool = fi.get("lmb", false) if fi is Dictionary else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var rmb: bool = fi.get("rmb", false) if fi is Dictionary else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)

@@ -11,6 +11,7 @@ extends CanvasLayer
 ## gearCard(id) keys(id, t, dur) doneHint(k) flashCastle() update(dt). Text takes Kit.markup ([b], [key]Q[/key], [ico=id]).
 
 const BOSS_BARS := 3
+const HudEvents := preload("res://scripts/hud/hud_events.gd")
 var root: Control
 var built := false
 var field := false
@@ -55,6 +56,8 @@ var pings: Array = []
 var arcs: Array = []
 var _ring_p := 0.0
 var _ring_gold := false
+var ring: Node3D             # V6.2 RangeRing (scripts/hud/range_ring.gd)
+var rally_mode := false      # V6.2 Hud.rallyMode: the next click on the ground moves the selected barracks' squad
 var _c := {}   # last values written (V6.2 keyed its DOM writes the same way)
 
 func _ready() -> void:
@@ -64,21 +67,37 @@ func _ready() -> void:
 	Bus.on("captainHit", func(head = false, _b = null, _c2 = null): foot_hit(bool(head)))
 	Bus.on("gearFound", func(id = null, _b = null, _c2 = null): gear_card(id))
 	Bus.on("castleUp", func(stage = null, rel = null, new_tier = null):
-		if built: banner(rel.name if rel is Dictionary else "", "Castle stage %s" % stage, "It rises" if new_tier else ""))
+		if not built: return
+		_c.erase("panel")
+		var sub := "It rises into a %s" % UI.CASTLE_LV[UI.stage_tier(int(stage))].name if new_tier else HudEvents.relic_desc(rel)
+		banner(rel.name if rel is Dictionary else "", "Castle stage %s" % stage, sub))
 	Bus.on("rankUp", func(r = null, _b = null, _c2 = null): if built: toast("[ico=m_rank][b]Rank %s[/b] · %s" % [r, Meta.rank_info().title]))
 	Bus.on("relic", func(c = null, _b = null, _c2 = null): if built: note("[ico=%s][b]New charm[/b] · %s" % [UI.charm_ico(c.id)[0], c.name], "#74d9ff", 3600))
 	Bus.on("castleHit", func(_e = null, _d = null, a = null): if built and a != null: arcs.append({"a": float(a), "t": 0.0}); if arcs.size() > 8: arcs.pop_front())
-	Bus.on("plotEarned", func(_pl = null, n = null, _c2 = null): if built: note("[ico=m_up][b]%s[/b] · build it on any glowing plot" % ("Your first tower" if n == 1 else "Tower earned"), "#ffd27a", 3200))
+	Bus.on("plotEarned", func(_pl = null, n = null, _c2 = null):
+		if not built: return
+		note("[ico=m_up][b]%s[/b] · build it on any glowing plot" % ("Your first tower" if n == 1 else "Tower earned"), "#ffd27a", 3200)
+		# batch 6: every empty plot flares up, and pings on the minimap
+		for p in Nb.v("World", "plots", []):
+			if p.get("tower") != null: continue
+			var y := float(KsU.ground_y(p.x, p.z))
+			KsU.fx(&"ring", [p.x, y + 0.3, p.z, 6, [3.2, 2.6, 1.2], 1.0])
+			KsU.fx(&"sparks", [p.x, y + 0.6, p.z, 14, 6, [3.6, 2.8, 1.2], 0.8, 0.1, 1.0])
+			pings.append({"x": float(p.x), "z": float(p.z), "t": 0.0, "col": Color("#ffd27a")}))
+	HudEvents.wire(self)
 	Bus.on("captainLevel", func(L = null, _b = null, _c2 = null): if built: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% blade, +5 health" % L))
 	Bus.on("relicDrop", func(r = null, _b = null, _c2 = null): if built: toast("◆ Relic dropped: %s · carry it to the castle" % str(r.rel.get("name", "") if r is Dictionary and r.get("rel") is Dictionary else "")))
 
 func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
 	if not built: return
 	var wd: Variant = Nb.v("Battle", "waveData")
+	var Sg: Variant = Nb.v("Waves", "siege")
+	var P := float(Sg.P) if Sg != null else 1.0
+	var jp := "第%s波" % Kit.jp_num(int(w)) if int(w) < 100 else ""   # V6.2 jpNum: the wave in kanji, a small flourish
 	if wd is Dictionary and wd.get("surge"):
-		banner("", "Wave %s · SURGE" % w, "The horde floods in", "charge")
+		banner(jp, "Wave %s · SURGE" % w, "The horde floods in · x%.1f" % (P * float(Sg.surge_k() if Sg != null else 1.0)), "charge")
 	elif not Nb.v("Possess", "active"):
-		banner("", ("Endless wave %s" if Nb.v("Battle", "free", false) else "Wave %s") % w, "")
+		banner(jp, ("Endless wave %s" if Nb.v("Battle", "free", false) else "Wave %s") % w, "Horde x%.1f" % P if Sg != null and Sg.on() and P > 1.15 else "")
 	done_hint("drum", true)
 
 # ---------------- build ----------------
@@ -89,7 +108,9 @@ func build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = Kit.make_theme()
 	add_child(root)
-	field = false; sel = null; _c = {}; pings = []; arcs = []
+	field = false; sel = null; _c = {}; pings = []; arcs = []; rally_mode = false
+	if ring == null:
+		ring = preload("res://scripts/hud/range_ring.gd").new(); add_child(ring)
 	hp_ov = Control.new(); hp_ov.set_anchors_preset(Control.PRESET_FULL_RECT); hp_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_ov.draw.connect(_draw_overlay)
 	root.add_child(hp_ov)
@@ -256,8 +277,9 @@ func _fade_out(c: CanvasItem, hold: float, fade: float) -> void:
 
 func select(obj: Variant) -> void:
 	if obj != null and field: obj = null
-	if obj != sel: UI.tw.reset_ask = null; UI.tw.god_ask = null
+	if typeof(obj) != typeof(sel) or obj != sel: UI.tw.reset_ask = null; UI.tw.god_ask = null
 	sel = obj
+	rally_mode = false
 	var B := Nb.node("Battle")
 	if B and "selected" in B: B.set("selected", obj)
 	_c.erase("panel")
@@ -344,6 +366,7 @@ func flash_castle() -> void: pings.append({"x": 0.0, "z": 0.0, "t": 0.0, "col": 
 # ---------------- per frame ----------------
 func _process(dt: float) -> void:
 	if built and Nb.v("Battle", "active", false): update(dt)
+	elif ring and ring.visible: ring.visible = false
 
 func update(dt: float) -> void:
 	if not built: return
@@ -416,6 +439,9 @@ func update(dt: float) -> void:
 	for a in arcs: a.t += dt
 	arcs = arcs.filter(func(a): return a.t < 1.2)
 	hp_ov.queue_redraw()
+	var st := str(Nb.v("Battle", "state", ""))
+	if st == "victory" or st == "defeat": ring.visible = false
+	else: ring.update(t)
 
 func _shake(c: Control) -> void:
 	var tw := c.create_tween()
@@ -509,7 +535,7 @@ func _update_exit() -> void:
 func _update_bar() -> void:
 	var towers: Array = Nb.v("Towers", "list", [])
 	var key := ""
-	for tw in towers: key += "%s%s%s%s|" % [tw.get("form"), tw.get("tier"), tw.get("broken"), tw == sel]
+	for tw in towers: key += "%s%s%s%s|" % [tw.get("form"), tw.get("tier"), tw.get("broken"), is_same(tw, sel)]
 	if _c.get("bar") == key: return
 	_c.bar = key
 	Kit.clear(tbar)
@@ -523,7 +549,7 @@ func _update_bar() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(58, 62)
 		b.tooltip_text = T.name if T else tw.form
-		var on: bool = tw == sel
+		var on: bool = is_same(tw, sel)
 		b.add_theme_stylebox_override("normal", Kit._box(Color(col.darkened(0.8), 0.85), Color(col, 0.9 if on else 0.45), 2 if on else 1, 8, Vector4(4, 4, 4, 4)))
 		b.add_theme_stylebox_override("hover", Kit._box(Color(col.darkened(0.65), 0.9), col, 1, 8, Vector4(4, 4, 4, 4)))
 		var v := Kit.vbox(1); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -541,7 +567,8 @@ func _update_bar() -> void:
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
 	var key := str(sel) + str(floori(float(Nb.v("Loot", "gold", 0)) / 5.0))
-	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode] + ":%s:%s:%s:%s" % [sel.stars, sel.get("god_on"), UI.tw.god_ask == sel, UI.tw.god_holder(sel) != null]
+	if sel is String and sel == "castle": key += _castle_key()
+	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode] + ":%s:%s:%s:%s" % [sel.stars, sel.get("god_on"), UI.tw.god_ask == sel, UI.tw.god_holder(sel) != null] + ":%s:%s:%s:%d" % [rally_mode, sel.engineer != null, sel.no_eng, Nb.do("Villagers", "idle", [], []).size()]
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
 	if _c.get("panel") == key: return
@@ -556,12 +583,145 @@ func _update_panel() -> void:
 			var T: Dictionary = KsData.entry("towers", sel.form)
 			v.add_child(Kit.label(T.name, 20)); v.add_child(Kit.rich(UI._card_desc(T.get("desc", "")), 13, Kit.DIM))
 	elif sel is String and sel == "castle":
-		var st := UI.castle_stage()
-		v.add_child(Kit.chip("m_castle", UI.CASTLE_LV[UI.stage_tier(st)].name, "Castle stage %d of %d" % [st, UI.STAGE_MAX], Kit.GOLD2, Kit.pbar(float(st) / UI.STAGE_MAX)))
-		var cu := Kit.btn("Castle upgrades [O]", "m_castle", func(): Nb.do("UI", "openCastle"), "BtnGold", 14)
-		cu.set_meta("a", "castup"); v.add_child(cu)
+		castle_panel(v)
 	else:
 		panel.visible = false
+
+## V6.2 bChip: a castle buff as a coloured icon and its percent (CBUFF colours), as Kit.markup text
+static func b_chip(k: String, v: float) -> String:
+	var B: Dictionary = KsData.table("cbuff").get(k, {})
+	return "[ico=%s col=%s][color=%s]+%d%%[/color]" % [B.get("ico", "m_up"), B.get("col", "#ffd27a"), B.get("col", "#ffd27a"), roundi(v)]
+
+func _castle_key() -> String:
+	var C := Nb.node("Castle")
+	if C == null: return ""
+	var W := Nb.node("Walls")
+	return "|%d:%d:%s:%d:%d:%s:%d:%s" % [ceili(float(Nb.v("Battle", "gate", 0.0))), C.stage(), Save.settings().get("autoWave"), W.holes().size() if W else 0,
+		C.keep_tier(), C.P.keep.get("tree"), Nb.do("Towers", "bulk", ["all"], {}).get("list", []).size(), JSON.stringify(C.P.get("asc", {})) + str(C.P.get("buffs", {}))]
+
+## V6.2 Hud.renderCastlePanel: the castle's stage and integrity, auto-skip, reinforce all towers, the upgrades menu, the wall's
+## breaches, progress to the next tier, the keep's weapon, what has been raised, the permanent buffs, villagers, works
+func castle_panel(v: VBoxContainer) -> void:
+	var C := Nb.node("Castle")
+	var st := UI.castle_stage()
+	var L: Dictionary = UI.CASTLE_LV[UI.stage_tier(st)]
+	v.add_child(Kit.hbox(8, [Kit.icon("m_castle", Kit.GOLD2, 30), Kit.vbox(0, [Kit.label(L.name, 20), Kit.label("Castle stage %d of %d" % [st, UI.STAGE_MAX], 12, Kit.DIM)])]))
+	var gate := float(Nb.v("Battle", "gate", 100.0)); var gmax := maxf(1.0, float(Nb.v("Battle", "gateMax", 100.0)))
+	var gb := Kit.pbar(gate / gmax, Color("#6fd08a"), 8); gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.add_child(Kit.hbox(8, [gb, Kit.label(str(ceili(gate)), 14)]))
+	var live: bool = Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false)
+	var gold := float(Nb.v("Loot", "gold", 0.0))
+	if live:   # batch 16: auto-skip the break, right here where you spend the break
+		var on := bool(Save.settings().get("autoWave"))
+		var ab := CheckButton.new(); ab.text = "Auto-skip the break  J"; ab.button_pressed = on; ab.focus_mode = Control.FOCUS_NONE
+		ab.add_theme_font_size_override("font_size", 13)
+		ab.tooltip_text = "The next wave starts by itself after a short breath (you still get the early-call bonus)"
+		ab.toggled.connect(func(x): Nb.do("Battle", "setAuto", [x]); Nb.sfx("ui"); _c.erase("panel"))
+		ab.set_meta("a", "auto"); v.add_child(ab)
+		# batch 26: reinforce every tower at once, or just the weakest so they catch up
+		var A: Dictionary = Nb.do("Towers", "bulk", ["all"], {})
+		if A.get("list", []).size():
+			var Lo: Dictionary = Nb.do("Towers", "bulk", ["low"], {})
+			var row := Kit.hbox(6)
+			var ua := Kit.btn("Upgrade all  %s" % Kit.fmt(A.cost), "m_up", func():
+				if Nb.do("Towers", "bulk_up", ["all"], 0):
+					_c.erase("panel")
+					if guide: guide.flag("upall")
+				else: Nb.sfx("deny"); toast("Needs %s gold" % Kit.fmt(A.cost)), "BtnGold" if gold >= A.cost else "", 13)
+			ua.tooltip_text = "Reinforce every tower once (+1 each): +8% damage and 10% faster per step"
+			ua.set_meta("a", "upall"); row.add_child(ua)
+			if Lo.get("list", []).size():
+				var ul := Kit.btn("Catch up  %s" % Kit.fmt(Lo.cost), "m_up", func():
+					if Nb.do("Towers", "bulk_up", ["low"], 0): _c.erase("panel")
+					else: Nb.sfx("deny"); toast("Needs %s gold" % Kit.fmt(Lo.cost)), "BtnGold" if gold >= Lo.cost else "", 13)
+				ul.tooltip_text = "Reinforce only the towers at the lowest level (+%d) so they catch up with the rest" % A.lo
+				ul.set_meta("a", "uplow"); row.add_child(ul)
+			v.add_child(Kit.label("TOWERS · %d standing · %s" % [A.list.size(), "levels +%d to +%d" % [A.lo, A.hi] if A.hi > A.lo else "all at +%d" % A.lo], 11, Kit.DIM))
+			v.add_child(row)
+	# batch 37b: the workshop lives in the Castle Upgrades menu (O)
+	var aff := 0
+	if C and C.has_method("shop_open"):
+		for k in KsData.table("shop_order"):
+			if C.SHOP.has(k) and C.shop_open(k) and gold >= C.shop_cost(k): aff += 1
+	var cu := Kit.btn("Castle upgrades  [O]", "m_castle", func(): Nb.do("UI", "openCastle"), "BtnGold" if aff else "", 14)
+	cu.tooltip_text = "%s · walls, guns, towers and treasury: permanent upgrades that never run out" % ("%d you can afford now" % aff if aff else "%d bought" % int(Nb.do("Castle", "shop_total", [], 0)))
+	cu.set_meta("a", "castup"); v.add_child(cu)
+	var W := Nb.node("Walls")
+	if W and live and W.holes().size():   # batch 37b
+		var H: Array = W.holes(); var c := float(W.cost()) * H.size()
+		var rb := Kit.btn("Rebuild the wall  %s" % Kit.fmt(c), "c_masonry", func():
+			if W.rebuild_all(): _c.erase("panel")
+			else: Nb.sfx("deny"), "BtnRed" if gold >= c else "", 13)
+		rb.tooltip_text = "%d breach%s · foes pour through. Wall up every breach at once. Engineers also mend breaches slowly during a wave." % [H.size(), "es" if H.size() > 1 else ""]
+		rb.set_meta("a", "rebuild"); v.add_child(rb)
+	if C == null: return
+	# progress to the next tier
+	var nt := -1
+	for a in C.TIER_AT: if a > st: nt = a; break
+	var pr := Kit.pbar(float(st - 1) / (UI.STAGE_MAX - 1), Kit.GOLD2, 5); pr.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.add_child(Kit.hbox(8, [pr, Kit.label("◆ %d relics%s" % [C.P.relics.size(), " · %d more to a %s" % [nt - st, UI.CASTLE_LV[UI.stage_tier(nt)].name] if nt > 0 else " · the castle is complete"], 11, Kit.DIM)]))
+	# the keep's weapon
+	var T: int = C.keep_tier()
+	var tree: Variant = C.P.keep.get("tree")
+	if T >= 1 and tree != null and C.KEEP_TREES.has(tree):
+		var D: Dictionary = C.KEEP_TREES[tree]
+		var mb := Kit.btn("Man it  [E]", "", func(): Nb.do("Keep", "enter"), "BtnSpirit", 13)
+		mb.tooltip_text = str(D.get("sync", "")); mb.set_meta("a", "man")
+		var kv := Kit.vbox(0, [Kit.label(str(Nb.do("Keep", "tier_name", [], D.get("name", ""))), 15), Kit.label("◆".repeat(T) + "◇".repeat(5 - T), 11, Color(D.get("col", "#9fdcff")))])
+		kv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(Kit.hbox(8, [Kit.icon(D.get("ico", "b_keep"), Color(D.get("col", "#9fdcff")), 26), kv, mb]))
+		if C.has_method("offer_switch"):
+			var sc := float(Nb.do("Castle", "switch_cost", [], 0))
+			var sw := Kit.btn("Switch build  %s" % (Kit.fmt(sc) if sc > 0 else "· free before wave 1"), "m_restart", func():
+				if not Nb.do("Castle", "offer_switch", [], false): Nb.sfx("deny"); toast("Switching the keep’s build costs %s gold" % Kit.fmt(sc)), "", 12)
+			sw.set_meta("a", "tree"); v.add_child(sw)
+	elif T >= 1:
+		var tb := Kit.btn("Choose the keep’s weapon", "", func(): Nb.do("Castle", "offer_tree"), "BtnSpirit", 13)
+		tb.set_meta("a", "tree"); v.add_child(tb)
+	else:
+		v.add_child(Kit.label("Stage %d: the keep becomes a weapon you can man." % C.KEEP_AT[1], 12, Kit.DIM))
+	# batch 9: what the castle has raised (ascensions + boons), as icons with their level
+	var asc := Kit.hbox(6)
+	for k in C.ASC:
+		var lv: int = C.asc(k)
+		if not lv and not C.asc_open(k): continue
+		var A: Dictionary = C.ASC[k]
+		var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [A.ico, A.col, lv], 12, Kit.PAPER if lv else Kit.DIM)
+		r.tooltip_text = "%s %d/%d\n%s" % [A.name, lv, A.max, A.get("tip", "")]
+		if not lv: r.modulate.a = 0.45
+		asc.add_child(r)
+	if C.has_method("boon"):
+		var BO: Dictionary = KsData.table("boon")
+		for k in BO:
+			var n: int = int(C.boon(k))
+			if not n: continue
+			var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [BO[k].get("ico", "m_up"), BO[k].get("col", "#ffd27a"), n], 12)
+			r.tooltip_text = "%s %d/%s\n%s" % [BO[k].get("name", k), n, BO[k].get("max", "?"), BO[k].get("tip", "")]
+			asc.add_child(r)
+	var due := int(Nb.v("Battle", "ascDue", 0)); var ev: int = C.asc_every()
+	asc.add_child(Kit.label("◆".repeat(mini(due, ev)) + "◇".repeat(maxi(0, ev - due)), 11, Color("#ffd24a")))
+	asc.tooltip_text = "The castle ascends every %d waves: you choose what to raise" % ev
+	v.add_child(asc)
+	# the permanent upgrades, biggest first (V6.2 .bchips)
+	var chips := []
+	for k in C.CBUFF:
+		var b := float(C.bonus(k))
+		if b >= 0.5: chips.append([k, b])
+	chips.sort_custom(func(a, b): return a[1] > b[1])
+	if chips.size():
+		var cr := Kit.rich("  ".join(chips.slice(0, 8).map(func(x): return b_chip(x[0], x[1]))), 12)
+		cr.tooltip_text = "%d castle upgrades · %s" % [int(C.P.get("rlv", 0)), ", ".join(chips.slice(0, 8).map(func(x): return C.CBUFF[x[0]].name))]
+		v.add_child(cr)
+	var vl := Kit.rich("[ico=t_eng] %d villagers staff your towers by themselves. More come as the castle grows." % int(Nb.v("Villagers", "total", 1)), 12, Kit.DIM)
+	vl.tooltip_text = "Engineers repair their tower, speed it up 12%, add 8% range, gather gold and warn of big threats"
+	v.add_child(vl)
+	var wk := []
+	for k in C.WORKS:
+		var n: int = C.work(k)
+		if n <= 0: continue
+		var Wd: Dictionary = C.WORKS[k]
+		wk.append("[ico=%s col=%s] %s%s" % [Wd.ico, Wd.col, Wd.name, (" %d/8" % mini(8, n)) if k in ["walls", "stakes"] else (" ×%d" % n if n > 1 else "")])
+	if wk.size(): v.add_child(Kit.rich("   ".join(wk), 12))
 
 ## boss bars: life, armour plates, up to BOSS_BARS stacked
 func _update_boss() -> void:

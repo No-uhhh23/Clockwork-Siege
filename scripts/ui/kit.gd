@@ -139,9 +139,12 @@ static func rich(bb: String, size := 15, col: Variant = PAPER, fit := true) -> R
 static func markup(bb: String, size := 15) -> String:
 	var re := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
 	bb = re.sub(bb, "[bgcolor=#3a2a1e][color=#ffe7a8] $1 [/color][/bgcolor]", true)
-	var ri := RegEx.create_from_string("\\[ico=([a-z_0-9]+)\\]")
+	var ri := RegEx.create_from_string("\\[ico=([a-z_0-9]+)(?: col=(#[0-9a-fA-F]+))?\\]")   # [ico=id] or [ico=id col=#ffb35a]
 	for m in ri.search_all(bb):
-		bb = bb.replace(m.get_string(), "[img=%dx%d]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, m.get_string(1)])
+		var col := m.get_string(2)
+		var id := m.get_string(1)
+		if not ResourceLoader.exists("res://assets/ui/icons/%s.svg" % id): id = "m_castle" if id.begins_with("w_") or id.begins_with("c_") else "yagura"   # tower ids have no SVG of their own
+		bb = bb.replace(m.get_string(), ("[img width=%d height=%d color=%s]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, col, id]) if col != "" else "[img=%dx%d]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, id])
 	return bb
 
 static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "", size := 17) -> Button:
@@ -152,8 +155,24 @@ static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "
 	b.add_theme_font_size_override("font_size", size)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
-	if cb.is_valid(): b.pressed.connect(func(): Nb.sfx("ui"); cb.call())
+	if cb.is_valid(): b.pressed.connect(func(): click(cb))
 	return b
+
+## V6.2's buttons each chose their own sound: "ui" for a plain click, "deny" when refused, "confirm" / "vowOpen"... for the big
+## ones. A Kit button runs its action first and only clicks "ui" when the action made no sound of its own (no double sounds).
+static func click(cb: Callable) -> void:
+	var S := Nb.node("Sfx")
+	var n0: int = int(S.get("n_played")) if S and S.get("n_played") != null else -1
+	cb.call()
+	if n0 < 0 or int(S.get("n_played")) == n0: Nb.sfx("ui")
+
+## V6.2 jpNum: 1..99 in kanji numerals (十二, 三十五), for small Japanese flourishes; 100+ stays Arabic
+static func jp_num(n: int) -> String:
+	var d := "〇一二三四五六七八九"
+	if n <= 10: return "十" if n == 10 else d[maxi(0, n)]
+	if n < 20: return "十" + d[n - 10]
+	if n < 100: return d[n / 10] + "十" + (d[n % 10] if n % 10 else "")
+	return str(n)
 
 static func vbox(sep := 10, kids: Array = []) -> VBoxContainer:
 	var v := VBoxContainer.new()
