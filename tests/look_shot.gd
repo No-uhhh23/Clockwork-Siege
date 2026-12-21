@@ -23,6 +23,7 @@ func _init() -> void:
 	FX.manual = true
 	if not grass and W.meadow: W.meadow.mmi.visible = false
 	if "--sunonly" in OS.get_cmdline_user_args():   # light terms one by one (with --neutral; compare V6.2 with its hemi/env or sun zeroed)
+		RenderingServer.global_shader_parameter_set("ks_amb_on", 0.0)
 		W.env.environment.ambient_light_energy = 0.0; W.env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; W.env.environment.ambient_light_color = Color.BLACK; W.env.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	if "--nosun" in OS.get_cmdline_user_args(): W.sun.visible = false
 	for a in OS.get_cmdline_user_args():

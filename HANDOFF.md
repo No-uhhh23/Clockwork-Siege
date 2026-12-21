@@ -55,7 +55,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Godot's own sky ambient read ~0.3x of that, so KsLook.ambient(region) bakes the env into L2 SH globals (ks_sh0..8, ks_hemi_*)
    and every lit shader ends fragment() with KS_AMBIENT (IRRADIANCE, alpha ks_amb_on). A new lit shader must do the same.
    Checked with look_shot `--neutral --nosun` vs V6.2 with the sun off: map 0 and 10 match within a few levels, full look too.
-   Still open (small): the sun's highlight on the ground measured ~0.7x V6.2's before 5b/5c (not rechecked).
+   Sun highlight rechecked after 5b/5c (look_shot --neutral --sunonly, which now also zeroes ks_amb_on): ground specular and
+   sun-only totals are within ~5% of V6.2 on map 10; the earlier 0.7x was the LUT offset. Nothing open for brief 10.
    Realm 4's "very dark ground" from the Windows build test does not reproduce in Forward+ here (map 3/4 match V6.2): rebuild.
 Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
