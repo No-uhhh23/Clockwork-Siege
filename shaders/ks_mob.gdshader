@@ -42,6 +42,8 @@ void vertex() {
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	if (v_hide > 0.5) discard;
 	vec3 c = srgb_to_linear(COLOR.rgb);
@@ -90,3 +92,5 @@ void fragment() {
 	METALLIC = metal;
 	EMISSION = em;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

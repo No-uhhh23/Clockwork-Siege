@@ -1,0 +1,30 @@
+extends SceneTree
+## The render look vs V6.2: map + camera as tools/extract/shot_v62.js takes them (heights above the ground), same 50 deg fov.
+## Run: xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/look_shot.gd -- --out=shots/look/godot_map0.png [--map=0] [--cam=0,10,-64,0,1.5,-40]
+##   (--rendering-driver opengl3 is the Compatibility look the cloud can render; Forward+ on a real GPU adds SSAO and real glow.)
+
+func _init() -> void:
+	var out := "shots/look/godot.png"; var map := 0; var cam_s := "0,10,-64,0,1.5,-40"; var foes := true; var ink := true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="): out = a.substr(6)
+		elif a.begins_with("--map="): map = int(a.substr(6))
+		elif a.begins_with("--cam="): cam_s = a.substr(6)
+		elif a == "--nofoes": foes = false
+		elif a == "--noink": ink = false
+	await process_frame
+	var W = root.get_node("World"); var FX = root.get_node("FX")
+	FX.look.ink_on = ink
+	for n in ["Battle", "Waves", "Captain", "Towers", "Combat", "Possess", "Enemies"]: if root.has_node(n): root.get_node(n).process_mode = Node.PROCESS_MODE_DISABLED
+	var holder := Node3D.new(); root.add_child(holder)
+	W.build(map, 0, holder)
+	FX.manual = true
+	var c := cam_s.split(",")
+	var cam := Camera3D.new(); holder.add_child(cam); cam.fov = 50; cam.current = true
+	var cx := float(c[0]); var cz := float(c[2]); var lx := float(c[3]); var lz := float(c[5])
+	cam.look_at_from_position(Vector3(cx, W.height(cx, cz) + float(c[1]), cz), Vector3(lx, W.height(lx, lz) + float(c[4]), lz))
+	root.size = Vector2i(1280, 720)
+	for i in 6: await process_frame
+	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+	root.get_texture().get_image().save_png(out)
+	print("LOOK SHOT saved ", out)
+	quit()

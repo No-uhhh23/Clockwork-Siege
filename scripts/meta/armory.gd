@@ -119,7 +119,7 @@ func power(key: String) -> float:
 func changed() -> void:
 	_pw = null
 	Save.persist()
-	Nb.do("Captain", "refreshStats", [])
+	Nb.do("Captain", "refreshStats", [true])   # true: his look follows the armour (V6.2 changed())
 
 func _melt(msg: String) -> void:
 	var gold := 40 + 8 * maxi(1, int(Nb.v("Battle", "wave", 1)))

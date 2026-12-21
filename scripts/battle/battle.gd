@@ -240,7 +240,8 @@ func update(dt: float) -> void:
 		wave_time += dt
 		if spawners.is_empty() and wave_time > 110.0:
 			for e in Enemies.list: e.frenzy = true
-		if spawners.is_empty() and Enemies.list.is_empty():
+		var fr := get_node_or_null("/root/Frac")
+		if spawners.is_empty() and Enemies.list.is_empty() and not (fr and fr.owed > 0):   # batch 47: a fallen giant may still spill its horde
 			wave_cleared()
 	elif dev and (state == "between" or state == "prep"):
 		between_t = maxf(between_t, 3.0); bonus_t = 0.0

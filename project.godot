@@ -38,6 +38,9 @@ Villagers="*res://scripts/units/villagers.gd"
 Guards="*res://scripts/units/guards.gd"
 UI="*res://scripts/ui/ui.gd"
 Hud="*res://scripts/hud/hud.gd"
+FX="*res://scripts/fx/fx.gd"
+Ground="*res://scripts/fx/ground.gd"
+Frac="*res://scripts/fx/frac.gd"
 Castle="*res://scripts/castle/castle.gd"
 Walls="*res://scripts/castle/walls.gd"
 Keep="*res://scripts/castle/keep.gd"
@@ -76,4 +79,15 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 scene={
 "import_script/path": "res://scripts/render/ks_post_import.gd",
 "meshes/ensure_tangents": false
+}
+
+[shader_globals]
+
+ks_height={
+"type": "sampler2D",
+"value": ""
+}
+ks_scorch={
+"type": "sampler2D",
+"value": ""
 }
