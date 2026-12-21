@@ -28,7 +28,7 @@ void sky() {
 		float se = max(dot(d, normalize(sun_dir)), 0.0);
 		e += c_sun * (pow(se, 64.0) * 6.0 + pow(se, 6.0) * 0.6);
 		e += vec3(0.8) * smoothstep(0.92, 0.99, 1.0 - abs(d.x)) * smoothstep(0.1, 0.4, y);
-		COLOR = e * (1.0 - night * 0.5);
+		COLOR = e;   // (no night dimming: V6.2's env map has none)
 	} else {
 	vec3 c = mix(c_hor, c_top, 1.0 - exp(-yp * 3.6));
 	c += c_hor * 0.10 * exp(-yp * 16.0);

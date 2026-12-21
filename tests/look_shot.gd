@@ -4,13 +4,14 @@ extends SceneTree
 ##   (--rendering-driver opengl3 is the Compatibility look the cloud can render; Forward+ on a real GPU adds SSAO and real glow.)
 
 func _init() -> void:
-	var out := "shots/look/godot.png"; var map := 0; var cam_s := "0,10,-64,0,1.5,-40"; var foes := true; var ink := true
+	var out := "shots/look/godot.png"; var map := 0; var cam_s := "0,10,-64,0,1.5,-40"; var foes := true; var ink := true; var grass := true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6)
 		elif a.begins_with("--map="): map = int(a.substr(6))
 		elif a.begins_with("--cam="): cam_s = a.substr(6)
 		elif a == "--nofoes": foes = false
 		elif a == "--noink": ink = false
+		elif a == "--nograss": grass = false
 	await process_frame
 	var W = root.get_node("World"); var FX = root.get_node("FX")
 	FX.look.ink_on = ink
@@ -18,6 +19,7 @@ func _init() -> void:
 	var holder := Node3D.new(); root.add_child(holder)
 	W.build(map, 0, holder)
 	FX.manual = true
+	if not grass and W.meadow: W.meadow.mmi.visible = false
 	var c := cam_s.split(",")
 	var cam := Camera3D.new(); holder.add_child(cam); cam.fov = 50; cam.current = true
 	var cx := float(c[0]); var cz := float(c[2]); var lx := float(c[3]); var lz := float(c[5])

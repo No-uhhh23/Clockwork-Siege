@@ -486,7 +486,7 @@ func _build_env() -> void:
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
 	KsLook.env(e, region)   # V6.2's composite: ACES + grade baked into a LUT, bloom off (scripts/fx/look.gd)
-	e.ssao_enabled = true
+	e.ssao_enabled = false   # V6.2 had no SSAO (its shade is the cel fill + hemi + env); on it darkened every realm
 	env = WorldEnvironment.new()
 	env.environment = e
 	root.add_child(env)
@@ -599,6 +599,11 @@ func _build_glb(path: String) -> void:
 	root.add_child(w)
 	for mi in w.find_children("*", "MeshInstance3D", true, false):
 		var nm: String = mi.name
+		# V6.2's sun shadow covers only the field (a +-95 m box): far scenery (the fire mountain, ridges) casts none, or the
+		# volcano's cone would put the whole battlefield in shade
+		var wb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		if wb.position.x > 110.0 or wb.end.x < -110.0 or wb.position.z > 110.0 or wb.end.z < -110.0:
+			(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm.begins_with("ridge_"):
 			var um := StandardMaterial3D.new()
 			um.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
