@@ -20,8 +20,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Perf now calls World.set_tier(key) / World.thin(flora, far) (Dec 21, `Perf.apply_world`, V6.2 applyWorld: on every tier change and
    after each World.build; grass tufts x0.3 where the meadow grows). Nothing open for brief 1.
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
-   Still open: Spill (batch 46) (Frac + Enemies' inline FX landed with the FX thread),
-   HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
+   Spill and HeartBoss landed with the Bosses thread (autoloads Spill / HeartBoss); tower-side bits of Battle live with Towers
+   (use Battle.use_right()). Nothing open for brief 2.
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
@@ -611,7 +611,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   HUD hidden, 4x MSAA + 1.5x supersampling + soft glow) under Movie Maker (command in the file; Forward+ on llvmpipe ~2-4 s a frame).
   Prints TRAILER_START/END frame numbers to trim setup frames. The 20 s cut (music: Gears of the Shogun 140.63-160.63 s, cuts on its
   bars) is in project files port/trailer/.
-  Not ported: MK.twin's left-hand share in cut_hit.
+  MK.twin's left-hand share in cut_hit: ported Dec 21 (the left axe keeps its own hit set A.hitsL, cuts at x MK.twin, no second
+  weapon side for the pilot automaton), as V6.2 cutTest / cutHit.
 - Chunk 20 (Dec 21): the katana's edge `CapArms.edge_mul()` (V6.2 Arms.edgeMul: SWORD_BEAT x the best ranged line's single-target
   pow0 at the same level / HP_BAR.capDps, x prestige; on V6.2's current tables x2.71 at level 0, x29.6 at 24: V6.2's own "x2.1 / x12"
   comment is stale) on every cut of his own, the katana waves and art_dmg; the charged iai throws `swing_slash` (V6.2 swingSlash,

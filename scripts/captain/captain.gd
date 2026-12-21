@@ -1524,20 +1524,24 @@ func sweep(A: Dictionary, t0: float, t1: float) -> void:
 		for si in M.multi:
 			if t1 >= M.segT[int(si)] and not A.mult.has(si):
 				A.mult[si] = true; A.hits.clear(); A.first = true
+				if A.has("hitsL"): A.hitsL.clear()
 				snd("whoosh", { possessed = A.player, x = x, z = z })
 	var n := maxi(2, ceili((t1 - t0) / 0.01))
-	var sides := 2 if rig.weaponL else 1
+	var sides := 2 if rig.weaponL and pilot == null else 1
 	for side in sides:
 		var pt = null
 		for i in n + 1:
 			var bt := blade_at(A, t0 + (t1 - t0) * i / n, side == 1)
-			if pt != null: cut_test(A, bt[0], bt[1], pt)
+			if pt != null: cut_test(A, bt[0], bt[1], pt, side == 1)
 			pt = bt[1]
 
-func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3) -> void:
+var _hit_l := false   # this cut is the left weapon's (the twin axe's share, V6.2 _hitL)
+func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3, left := false) -> void:
 	var c := (b + tp) / 2
+	if left and not A.has("hitsL"): A.hitsL = {}
+	var hits: Dictionary = A.hitsL if left else A.hits   # batch 46: each axe cuts a foe once
 	for_foes(c.x, c.z, Vector2(tp.x - b.x, tp.z - b.z).length() / 2 + 3.0, func(e):
-		if not ev(e, "alive", true) or A.hits.has(e): return
+		if not ev(e, "alive", true) or hits.has(e): return
 		var def = ev(e, "def", {})
 		var sc: float = ev(e, "scale", 1.0)
 		var ctr: float = float(ev(def, "center", 0.6)) * sc
@@ -1552,8 +1556,8 @@ func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3) -> void:
 			var h2 := seg_seg(pt_prev, tp, a0, a1)
 			if h2.d > rr: return
 			h = h2
-		A.hits[e] = true
-		cut_hit(A, e, h, tp, pt_prev))
+		hits[e] = true; _hit_l = left
+		cut_hit(A, e, h, tp, pt_prev); _hit_l = false)
 
 func cut_hit(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> void:
 	if A.player: with_pri(func(): _cut_hit0(A, e, h, tp, pp))   # batch 44: his own blows always read
@@ -1590,7 +1594,7 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 	if ML == "": ML = "blade"
 	# batch 15: Soul Reap; batch 20/39: the katana's edge (Arms.edgeMul) sharpens every cut of his own
 	var GF := _n("GearFX")
-	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * dmg_mul() * (GF.dmg_mul() if GF and pilot == null else 1.0) * (arms.edge_mul() * float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine else 1.0)
+	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * dmg_mul() * (GF.dmg_mul() if GF and pilot == null else 1.0) * (arms.edge_mul() * float(MK.get("dmg", 1.0)) * (float(MK.get("twin", 1.0)) if _hit_l and MK.get("twin") else 1.0) * art.fury_dmg() if mine else 1.0)
 	var s_ = strike_src()
 	# the hammer sends foes flying (out from him and along the swing); a blow that would break a small one hits it out of the field
 	var flown := false
