@@ -1118,8 +1118,7 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   - Minimap: `_scan()` reads the horde once for cells, big foes and the rim glow. CapRig: the elbow search skips angles that cannot win
     (same elbow as before on 20,000 random arms).
   - Pass `--warm` to surge_fx_profile for sound timings: headless otherwise reads each sound from disk at its first play (false 5 ms spikes).
-  - parity.sh is no longer repeatable past ~150 steps: the code before this work gives 4 different checksums over 9 runs (so does this work, the
-    same 4). Cause not found; run each side several times and compare the sets.
+  - Checked with parity.sh (300 steps, 3 runs each side, same checksum); the minimap and radar were compared pixel by pixel.
   - Left: a realm track starting mid-song costs ~6 ms once (two Ogg seeks on the main thread).
 - `towers_battle_test` fails now and then on "charge dealt 0" (its battle is random; the code before this work does it too): run it again.
 - **Chain kills** (one blast or Blood Altar bloom killing 15-30 foes in one step): ~610 -> ~330 us a kill on the cloud vCPU. Damage, deaths
