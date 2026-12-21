@@ -52,6 +52,9 @@ func build(s: int, instant: bool) -> void:
 	var g := Node3D.new()
 	g.name = "Stage%d" % s
 	var body := _inst(DIR + "stage_%d.scn" % s)
+	var wd := KsU.node("World")
+	var reg = wd.get("region") if wd else null
+	HOLES_MAT.set_shader_parameter(&"ash", 1.0 if reg is Dictionary and reg.get("base", "") == "ash" else 0.0)   # V6.2 castleStage's ash colours
 	if body:
 		g.add_child(body)
 		# the castle's own material with V6.2's KS_HOLES: a breached wall sector is cut away (Walls.push drives it)
@@ -250,6 +253,7 @@ func kit_lod(force := false) -> void:
 	var far := cam != null and cam.global_position.length_squared() > KIT_FAR * KIT_FAR
 	var hl: int = int(perf.get("hl")) if perf and perf.get("hl") != null else 0
 	var full := key != "lite" and key != "low" and not far and hl < 2
+	HOLES_MAT.set_shader_parameter(&"detail", {"lite": 0.0, "low": 1.0}.get(key, 2.0))   # V6.2 Q.detail (KS_CASTLE surfaces)
 	if not force and full == _kit_full: return
 	_kit_full = full
 	for G in [group, old_group, perim]:

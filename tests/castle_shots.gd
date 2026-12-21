@@ -8,16 +8,18 @@ func _init() -> void:
 	var out := "shots/castle"
 	var stages := [1, 10, 25, 50]
 	var breach := false  # --breach: two wall sectors broken open (the cut-away gap + rubble), banners from 200 upgrade points
+	var map := 0         # --map=N: the world to stand it in (10 = an ash map: the castle's dark ash colours)
 	var ascf := 0.0      # --asc=0..1: every ascension grown to that share of its max (the ascension parts' models)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() == 2 and kv[0] == "out": out = kv[1]
 		if kv.size() == 2 and kv[0] == "asc": ascf = float(kv[1])
 		if a == "--breach": breach = true
+		if kv.size() == 2 and kv[0] == "map": map = int(kv[1])
 		if kv.size() == 2 and kv[0] == "stages": stages = Array(kv[1].split(",")).map(func(s): return int(s))
 	DirAccess.make_dir_recursive_absolute(out)
 	var Wd: Node = root.get_node("World")
-	Wd.build(0)
+	Wd.build(map)
 	var C: Node = root.get_node("Castle")
 	var cam := Camera3D.new(); root.add_child(cam); cam.fov = 45; cam.far = 2000
 	cam.current = true

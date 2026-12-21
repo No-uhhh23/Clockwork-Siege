@@ -33,10 +33,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
-   ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. Still open: the ash-region castle colours (`--ash`),
-   the batch 53 card stat readout (statSnap/statShow), the breach's flying chunks / smoke and the boons' particle FX (FX thread: they
-   are KsU.fx calls already), banner sway (V6.2 swingT). For the FX thread: `Frac.clear()` doesn't reset `owed` (a new battle can wait up to 6 s), and headless sim
-   loops that draw no frames never decay it (castle_test calls Frac.update itself); Loot's `glow` call trips FxPool.add (castle_test log).
+   ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. **Brief 14 DONE (Dec 21)**: every V6.2 FX/sound
+   call site in castle, keep, boons, walls, sky artillery, units, villagers, guards, loot (see "Brief 14" below); card stat readout,
+   RoyalMark, GearFX, KS_CASTLE surfaces + cel light on the castle shader, ash colours (shader swap, no re-export), Frac.clear owed.
+   Still open: Captain.warCall (V6.2 40159, sets Units.royal) and the flame-wave GearFX hooks (twinWave/dragonBreath, V6.2 40746) are
+   the Captain thread's; Loot's old `glow` / FxPool.add error no longer reproduces (15-wave castle_test, loot_test clean).
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -125,7 +126,8 @@ kit's fine relief, hidden on lite/low / past 150 m / horde governor) + `stage_<s
 radians, keepSpec, cannon slots, sniper windows, vents, pillars), `works_<s>.scn` at 16 stages (pieces `<work>_<n>_body/kit/kit_det`;
 CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 7 radius
 buckets x material 0..4; CastleView turns 7 copies and scales to the stage's radius), `gun_farm_<1..3>` / `gun_epic` (works cannons).
-The ash-region colour variant (`--ash`) is not exported yet (ash maps show the normal plaster).
+Ash-region colours are not exported: `ks_castle_holes.gdshader` swaps FIN.plaster -> #3a3330 and FIN.tile -> #1d1c1f at any shade
+when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6.2 castleStage did. `castle_shots.gd --map=10` shows it.
 
 **Autoloads**: `Castle` (`scripts/castle/castle.gd`), `Walls` (`walls.gd`). V6.2 names in snake_case, every number kept.
 - Profile = `Save.data.castle` (V6.2 SAVE.castle; `sim_p` overrides it for previews/sims: `castle_stage(s, works, tree)`,
@@ -163,6 +165,19 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
 - `Boons` (`boons.gd`): dragon (model exported by `export_castle.js <out> boons` -> `assets/castle/dragon.scn` + `dragon.json`,
   flies a centripetal Catmull-Rom over the busiest road), storm, comet (a stand-in emissive sphere), oil, volley, bell, kami,
   starfall, phoenix `rise()`. Stepped by Castle.update, reset by Castle.reset. Their FX are KsU.fx calls (bolt/ring/explosion/fire).
+- **Brief 14 (Dec 21, FX + sound parity)**: each ported function makes V6.2's own FX/sound calls (KsU.fx / KsU.sfx, V6.2 names):
+  batter / breach chunks + dust, enshrine / regrow dust, shop + ascension pops, `asc_show` (V6.2 ascShow: flares, slow-mo, banner,
+  godMode for big cards), `stat_snap` / `stat_show` (batch 53 card readout, CastleCards.take), `ambient_fx` (vents, pillars, braziers,
+  ward, rods), battery / aura / rod FX, keep muzzles + back-blast + `draw_links` ribbons + breechLoad, sky artillery launch / flight /
+  booms, every boon's particles (oil pour, bell dust ring, kami gusts, starfall crater, phoenix wings), walls open/close.
+  `royal_mark.gd` (RoyalMark, V6.2 ~28494) shows Units.royal; Castle.update ticks Units.royal. Castle shader: KS_CASTLE surfaces
+  (stone / plaster / wood / tile / thatch weathering + bump, fades 45-150 m, `detail` uniform from Perf tier in kit_lod) and the
+  cel `light()`. Banner sway needs nothing: banners.scn keeps V6.2's swingT spin data (CUSTOM0) and ks_vertex_pbr sways it.
+  Units (autoDead smoke, steam cone, exec glow, slash ribbons, flame / shot cones, chain, rail), villagers, guards, loot gems.
+  `GearFX` autoload (`scripts/meta/gear_fx.gd`, V6.2 GearFX 35383-35574): gear specials, hooked from captain.gd (update/land/hurt/
+  hit/kill/swing/dodge, dmg_mul). Shots: `xvfb-run -a godot --rendering-driver vulkan --path . --script tests/castle_fx_shot.gd`
+  (breach, keep fire, asc_show, boons, phoenix). Under llvmpipe set `FX.manual = true` and step `FX.update(1/30)` per frame, or the
+  particles age out between slow frames.
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
   seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix; sky artillery at levels 1/12/25; 149 ascension parts + 56 banners at stage 40. `castle_shots.gd -- --asc=0.6 --breach` shows the parts, banners and two breaches. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
