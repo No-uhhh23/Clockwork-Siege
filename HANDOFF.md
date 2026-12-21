@@ -1035,6 +1035,7 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   Loot.KILLS and the small foes out of the 3rd+ split follow over the next one to three steps; sweep() / bank_all() lay all waiting drops
   first, and a wave waits for waiting splits. Measure: `surge_fx_profile -- --chain=30 --every=5` ("~chain"). parity_copy.sh turns
   `spread` off (it shifts the dice), starts on a fixed frame and reseeds every step, so chain runs repeat; pass EXTRA="--chain=30 --every=5".
+- `perf_tiers_test` in the headless cloud can fail on "medium is slower than high" (no GPU; the code before this work does it too).
 - Open: a 25-kill chain is still ~8 ms in that step on the cloud vCPU (measure on the PC before doing more); a music sting starting
   costs up to ~10 ms once.
 

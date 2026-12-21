@@ -169,11 +169,11 @@ func _keep_check(map: int) -> void:
 				if e:
 					var d2 := float(B.stats.get("dmg", 0)); var hp2: float = e.hp
 					var shot := false
-					for i in 60:   # hold the trigger: the breech loads (0.25 s), then it fires
-						if not shot and KsU.alive(e):
+					for i in 120:   # hold the trigger: the breech loads (0.25 s), then it fires (up to 3 shots: the foe weaves ~55 m off, one can miss by a hair)
+						if float(B.stats.get("dmg", 0)) <= d2 and KsU.alive(e):
 							K.aim_target = e
 							K.rifle_update(dt, Vector3(e.x, e.y, e.z), true)
-							shot = K.rifle_cd > 0.5
+							shot = shot or K.rifle_cd > 0.5
 						if G: G.step_sim(dt)
 						else: B.step(dt)
 					var d3 := float(B.stats.get("dmg", 0))
