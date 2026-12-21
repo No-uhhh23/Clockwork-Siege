@@ -223,11 +223,31 @@ static func gen(A: Dictionary, N: int, opt := {}) -> Dictionary:
 	for v in oP: lo = lo.min(v); hi = hi.max(v)
 	return {"P": oP, "N": oN, "C": oC, "U": oU, "U2": oU2, "C0": o0, "C1": o1, "F": fC, "aabb": AABB(lo, hi - lo), "tris": M}
 
+## The same cut with every corner stored once and an index list "I" (frac_bake: about a third smaller files, the picture is the same).
+static func weld(R: Dictionary) -> Dictionary:
+	var at := {}
+	var keep := PackedInt32Array()
+	var I := PackedInt32Array(); I.resize(R.P.size())
+	for v in I.size():
+		var k := [R.P[v], R.N[v], R.C[v], R.U[v], R.U2[v], R.C0.slice(v * 4, v * 4 + 4), R.C1.slice(v * 4, v * 4 + 4), R.F.slice(v * 4, v * 4 + 4)]
+		if not at.has(k): at[k] = keep.size(); keep.append(v)
+		I[v] = at[k]
+	var o := R.duplicate()
+	for n in ["P", "N", "C", "U", "U2", "C0", "C1", "F"]:
+		var st: int = R[n].size() / I.size()
+		var a: Variant = R[n].duplicate(); a.resize(keep.size() * st)
+		for j in keep.size():
+			for c in st: a[j * st + c] = R[n][keep[j] * st + c]
+		o[n] = a
+	o["I"] = I
+	return o
+
 ## The arrays as an ArrayMesh (main thread, or a worker task the main thread never waits on)
 static func to_mesh(R: Dictionary) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = R.P; a[Mesh.ARRAY_NORMAL] = R.N; a[Mesh.ARRAY_COLOR] = R.C; a[Mesh.ARRAY_TEX_UV] = R.U; a[Mesh.ARRAY_TEX_UV2] = R.U2
 	a[Mesh.ARRAY_CUSTOM0] = R.C0; a[Mesh.ARRAY_CUSTOM1] = R.C1; a[Mesh.ARRAY_CUSTOM2] = R.F
+	if R.has("I"): a[Mesh.ARRAY_INDEX] = R.I
 	var fmt := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fmt)
 	m.custom_aabb = R.aabb.grow(maxf(4.0, R.aabb.size.length() * 2.0))

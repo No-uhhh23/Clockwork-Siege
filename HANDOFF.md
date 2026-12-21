@@ -1076,6 +1076,9 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **Shadow shapes**: `models_pack.gd` also bakes a light shape for each foe's shadow alone (mesh meta `shadow`, `KsHordeMesh.bake_shadow`:
   welds the vertices that move together, then thins until 72% of the surface is left). See one with `mob_shot --lod=3`. `models_pack.gd --
   --cats=enemies --again` bakes it anew into models that are already packed.
+- **File sizes** (all identical data, loads faster): `models_pack.gd` drops the importer's position-only shadow copy of every mesh (Godot uses it
+  only for shaders that don't move vertices; ours all do), models 172 -> 118 MB; break-apart files store shared corners once
+  (`FracGen.weld`), 30 -> 23 MB. Mobs + bosses + pieces are 78 MB now.
 - **Open**: troops. Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
   this work too); use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed every run since (chance).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
@@ -1127,6 +1130,11 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 - `perf_tiers_test` in the headless cloud can fail on "medium is slower than high" (no GPU; the code before this work does it too).
 - Open: a 25-kill chain is still ~8 ms in that step on the cloud vCPU (measure on the PC before doing more); a music sting starting
   costs up to ~10 ms once.
+- Towers.update (Dec 21): aim check without a dictionary (`Tower._lays`, keep it alike with `aim_sol`), `Combat.lead` / `at_castle` / `can_see`
+  read a real Foe directly, branch and castle factors cached. About 0.1 ms a step on top of the C++ queries (400 foes, 10 towers, cloud:
+  1.6 -> 1.45 ms, near the noise); the C++ queries gave the big cut (2.0 -> 1.4 in the lead's profile). What is left is spread thin
+  (credit() is the largest single piece).
+- Parity runs: surge_fx_profile now seeds before start_battle. The first wave used to be drawn unseeded and gave 1 of 4 checksums at random.
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 

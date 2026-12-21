@@ -570,8 +570,13 @@ func boss(b: Dictionary) -> bool:
 static func _boss_merge(body: Dictionary, parts: Array, bb: AABB) -> Array:
 	var M := {}
 	for key in ["P", "N", "C", "U", "U2", "C0", "C1", "F"]: M[key] = body[key].duplicate()
+	var idx := func(R: Dictionary) -> PackedInt32Array: return R.I if R.has("I") else PackedInt32Array(range(R.P.size()))   # (baked cuts share corners)
+	M.I = idx.call(body)
 	for pt in parts:
 		var Rp: Dictionary = pt[0]; var xf: Transform3D = pt[1]
+		var Ix: PackedInt32Array = idx.call(Rp).duplicate(); var v0: int = M.P.size()
+		for i in Ix.size(): Ix[i] += v0
+		M.I.append_array(Ix)
 		var P: PackedVector3Array = xf * (Rp.P as PackedVector3Array); var N: PackedVector3Array = Rp.N.duplicate(); var Fc: PackedFloat32Array = Rp.F.duplicate()
 		var U2: PackedVector2Array = Rp.U2.duplicate(); var C0 := PackedFloat32Array(); var C1 := PackedFloat32Array()
 		C0.resize(P.size() * 4); C1.resize(P.size() * 4)

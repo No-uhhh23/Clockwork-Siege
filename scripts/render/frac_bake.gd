@@ -22,7 +22,7 @@ func _init() -> void:
 			var i: Dictionary = F._cut_input(id, w)
 			var R := FracGen.gen(i.A, i.N, i.opt) if not i.is_empty() else {}
 			if R.is_empty(): bad.append(id + " " + w); continue
-			var m := FracGen.to_mesh(R); m.set_meta("bb", R.aabb)
+			var m := FracGen.to_mesh(FracGen.weld(R)); m.set_meta("bb", R.aabb)
 			var p := OUT + "%s_%s.res" % [id, w]
 			if ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS) != OK: bad.append(p); continue
 			n += 1; bytes += FileAccess.get_file_as_bytes(p).size()
@@ -33,6 +33,8 @@ func _init() -> void:
 		var bi: Dictionary = F._boss_input(id)
 		var R: Dictionary = F._boss_cut(bi) if not bi.is_empty() else {}
 		if R.is_empty(): bad.append("boss " + id); continue
+		R.body = FracGen.weld(R.body)
+		for k in R.parts: R.parts[k] = FracGen.weld(R.parts[k])
 		var buf := var_to_bytes(R)
 		var f := FileAccess.open(OUT + "boss_%s.bin" % id, FileAccess.WRITE)
 		f.store_64(buf.size()); f.store_buffer(buf.compress(FileAccess.COMPRESSION_ZSTD)); bytes += f.get_length(); f.close()
