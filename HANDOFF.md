@@ -31,13 +31,15 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunk 1 DONE (Dec 20)**, see "Castle, Walls, Keep" below. Next (chunk 2): Keep
+   (manned Great Cannon / Thunder Spire / War Ballista + their models), CastleCards + Boons, SkyMissiles, the ascension parts' models.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
    - **FX thread**: `Frac.boss(b)` (the real break-apart of a dead boss) and `Frac.on / fall(e) / lie(e)` for Spill's delayed burst.
    - **Captain thread**: route every blade / slam blow through `Bosses.cap_dmg(e, a, dtype, src, opts)` (V6.2 capDmg, 15 call
      sites in V6.2's section 28: grep `Bosses.capDmg`), so the seal and Hud.cap_struck see them.
-Later wave (needs 2 and 3): **Castle + Keep** (20, 20c), **Bosses + Giants + Titans** (21, batch 41), **Units + Villagers**
+Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
   Guards" below. Chunk 2 DONE (Dec 20): the captain leads a barracks squad on foot (Units.command / end_command). Still open:
@@ -91,6 +93,40 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 - Coordinates: three.js and Godot are both Y-up, right-handed, metres; V6.2 positions/angles carry over unchanged.
 - Folders: `scripts/<system>/`, `scenes/<system>/`, `assets/<kind>/`. Tests: `tests/<system>_test.gd` (headless, prints PASS/FAIL).
 - `project.godot`: only add your autoload line / input actions; merge conflicts there are expected and trivial.
+
+## Castle, Walls, Keep (thread "Port the castle and keep")
+
+**Looks are exported, not rebuilt.** `tools/extract/export_castle.js <tmpOut> [stages works perim guns] [--ash]` runs V6.2's own
+`__ks.castleStage(s)` / `Castle.addWorks` / `rebuildPerim` / `ensureCannonMeshes` and writes GLBs (~770 MB, NOT in the repo);
+`godot --headless --path . --script scripts/castle/castle_pack.gd -- --src=<tmpOut>/castle` packs them into `assets/castle/*.scn`
+(Godot-compressed vertices + zstd: 89 MB for everything). Files: `stage_<1..50>.scn` (nodes `body`, `kit`, `kit_det` = the castle
+kit's fine relief, hidden on lite/low / past 150 m / horde governor) + `stage_<s>.json` (wallH, top, weaponAt, shrine, gates in
+radians, keepSpec, cannon slots, sniper windows, vents, pillars), `works_<s>.scn` at 16 stages (pieces `<work>_<n>_body/kit/kit_det`;
+CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 7 radius
+buckets x material 0..4; CastleView turns 7 copies and scales to the stage's radius), `gun_farm_<1..3>` / `gun_epic` (works cannons).
+The ash-region colour variant (`--ash`) is not exported yet (ash maps show the normal plaster).
+
+**Autoloads**: `Castle` (`scripts/castle/castle.gd`), `Walls` (`walls.gd`). V6.2 names in snake_case, every number kept.
+- Profile = `Save.data.castle` (V6.2 SAVE.castle; `sim_p` overrides it for previews/sims: `castle_stage(s, works, tree)`,
+  `expected_castle(mi, showcase)`). `stage()`, `level` (tier 1-6), `keep_tier()`, `work(id)`, `asc(k)`, `boon(k)`, `shop(k)`,
+  `bonus/mul(track)` (CBUFF), `flag_n`, `max_hp()` (castleHpOf + Meta.gate_bonus), `batter_k` (V6.2 batterK), `auto_k`,
+  `auto_mul(e)` (Enemies scales damage from `Castle.src` by it), `tower_dmg(t)` / `tower_rate(t)` (branch buffs + keep sync),
+  `shop_val`, `vet_k`, `quarter_k`, `drill_hp_k`, `purse`, `gate_arm_k`.
+- Battle hooks: `reset`, `batter` (outer section first, then the wall segment / keep inside a breach; gate spikes, iron bastion,
+  fangs; Boons.rise if present), `stop_off` (outer wall / breaches), `outer_r`, `gain_upgrades`, `repair_perim`, `walls_save/restore`,
+  `on_wave_clear(battle)` (new: Walls.wave_end, a relic every castle_every waves when the realm's are overdue, ascension every 3
+  waves), `update(dt)` (Game.step_sim calls it, SIM_SYS: works cannons, wall guards + arrow loops, spike ring, mending shrine, the battery of
+  gap cannons with V6.2's muzzle cone, sniper nests, wall turrets, beacon fires + spirit ward, thunder rods).
+- Growth: `enshrine(relic)` (stage up, rise animation, works cards via `UI.choice`, keep tree card), `choose_work`, `regrow`,
+  `ascend` / `asc_raise` / `asc_choices` (cards fall back to these until CastleCards exists), `buy_shop` (workshop; posts and
+  the Shrine Offering wait for Loot's field half / World posts), `set_tree`. Headless or Bot: cards are picked automatically.
+- `Walls`: 8 segments, `hit`, `open` (breach), `close`, `rebuild_all`, `wave_end`, mending by engineers, `keep_off`, save/restore.
+- **Not drawn yet**: the ascension parts (gap cannons, turrets, braziers, ward ring, gold, rods, iron), banners, the breach gap
+  in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers don't call
+  `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` yet (Towers thread: one line each in tower.gd's stats).
+- Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
+  seeded battle vs CastleStub; Dec 20 map 0, 12 waves: stub held 9, real castle 12; CASTLE PASS).
+  `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
 
