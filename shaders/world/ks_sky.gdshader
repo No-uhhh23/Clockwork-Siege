@@ -3,6 +3,7 @@
 shader_type sky;
 uniform vec3 c_top;
 uniform vec3 c_hor;
+uniform vec3 c_env_hor = vec3(0.5);   // sky.horizon (linear): R.buildEnv's horizon; the visible dome uses the fog colour (c_hor)
 uniform vec3 c_sun;
 uniform vec3 c_bot = vec3(0.11, 0.19, 0.09);   // sky.ground (linear): the lower half of V6.2's reflection map
 uniform vec3 sun_dir = vec3(0.45, 0.62, 0.35);
@@ -24,7 +25,7 @@ float fbm(vec2 p, float oct) { float s = 0.0, a = 0.5, n = 0.0; mat2 RT = mat2(v
 void sky() {
 	vec3 d = EYEDIR; float y = d.y, yp = max(y, 0.0);
 	if (AT_CUBEMAP_PASS) {	// what metal and lacquer reflect (and the sky light): V6.2's procedural studio sky (R.buildEnv, game.js 6318)
-		vec3 e = y > 0.0 ? mix(c_hor, c_top, pow(y, 0.6)) : mix(c_hor, c_bot, pow(-y, 0.4));
+		vec3 e = y > 0.0 ? mix(c_env_hor, c_top, pow(y, 0.6)) : mix(c_env_hor, c_bot, pow(-y, 0.4));
 		float se = max(dot(d, normalize(sun_dir)), 0.0);
 		e += c_sun * (pow(se, 64.0) * 6.0 + pow(se, 6.0) * 0.6);
 		e += vec3(0.8) * smoothstep(0.92, 0.99, 1.0 - abs(d.x)) * smoothstep(0.1, 0.4, y);

@@ -46,3 +46,16 @@ void ks_cel(bool hr, vec3 N, vec3 V, vec3 L, vec3 c, vec3 alb, float rough, floa
 }
 
 #define KS_CEL_LIGHT(HERO) { vec3 ksD, ksS; ks_cel(HERO, NORMAL, VIEW, LIGHT, LIGHT_COLOR * ATTENUATION, ALBEDO, ROUGHNESS, METALLIC, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, ksD, ksS); DIFFUSE_LIGHT += ksD; SPECULAR_LIGHT += ksS; }
+
+// V6.2's ambient (hemi light + env map diffuse), from KsLook.ambient's globals. wN = world normal. Use at the end of fragment():
+//   KS_AMBIENT   (writes IRRADIANCE; its alpha ks_amb_on mixes it over Godot's ambient)
+global uniform vec3 ks_sh0; global uniform vec3 ks_sh1; global uniform vec3 ks_sh2; global uniform vec3 ks_sh3; global uniform vec3 ks_sh4;
+global uniform vec3 ks_sh5; global uniform vec3 ks_sh6; global uniform vec3 ks_sh7; global uniform vec3 ks_sh8;
+global uniform vec3 ks_hemi_sky; global uniform vec3 ks_hemi_gnd; global uniform float ks_amb_on;
+vec3 ks_ambient(vec3 n) {
+	vec3 e = ks_sh0 * 0.282095 + ks_sh1 * (0.488603 * n.y) + ks_sh2 * (0.488603 * n.z) + ks_sh3 * (0.488603 * n.x)
+		+ ks_sh4 * (1.092548 * n.x * n.y) + ks_sh5 * (1.092548 * n.y * n.z) + ks_sh6 * (0.315392 * (3.0 * n.z * n.z - 1.0))
+		+ ks_sh7 * (1.092548 * n.x * n.z) + ks_sh8 * (0.546274 * (n.x * n.x - n.y * n.y));
+	return max(e, vec3(0.0)) + mix(ks_hemi_gnd, ks_hemi_sky, n.y * 0.5 + 0.5);
+}
+#define KS_AMBIENT { IRRADIANCE = vec4(ks_ambient(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)), ks_amb_on); }

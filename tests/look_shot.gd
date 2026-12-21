@@ -1,7 +1,7 @@
 extends SceneTree
 ## The render look vs V6.2: map + camera as tools/extract/shot_v62.js takes them (heights above the ground), same 50 deg fov.
 ## Run: xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/look_shot.gd -- --out=shots/look/godot_map0.png [--map=0] [--cam=0,10,-64,0,1.5,-40]
-##   [--nofoes --noink --nograss --neutral --sunonly --nosun]
+##   [--nofoes --noink --nograss --neutral --sunonly --nosun --skyc=0..1 --amb=E]
 ##   (--rendering-driver opengl3 is the Compatibility look the cloud can render; Forward+ on a real GPU adds SSAO and real glow.)
 
 func _init() -> void:
@@ -25,6 +25,9 @@ func _init() -> void:
 	if "--sunonly" in OS.get_cmdline_user_args():   # light terms one by one (with --neutral; compare V6.2 with its hemi/env or sun zeroed)
 		W.env.environment.ambient_light_energy = 0.0; W.env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; W.env.environment.ambient_light_color = Color.BLACK; W.env.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	if "--nosun" in OS.get_cmdline_user_args(): W.sun.visible = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--amb="): W.env.environment.ambient_light_energy = float(a.substr(6))
+		if a.begins_with("--skyc="): W.env.environment.ambient_light_sky_contribution = float(a.substr(7))
 	if neutral:
 		W.env.environment.adjustment_color_correction = KsLook.lut({})
 		FX.look.vignette = 0.0; FX.look.grain = 0.0; FX.look.update(0.0)

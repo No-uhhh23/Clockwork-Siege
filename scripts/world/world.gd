@@ -459,6 +459,7 @@ func _build_env() -> void:
 	skm.shader = SKY_SHADER
 	skm.set_shader_parameter("c_top", KsMath.lin(sky.zenith))
 	skm.set_shader_parameter("c_hor", KsMath.lin(fog.color))
+	skm.set_shader_parameter("c_env_hor", KsMath.lin(sky.horizon))
 	skm.set_shader_parameter("c_sun", KsMath.lin(sky.sun))
 	skm.set_shader_parameter("c_bot", KsMath.lin(sky.get("ground", "#5d7a52")))
 	skm.set_shader_parameter("sun_dir", Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized())
@@ -485,6 +486,7 @@ func _build_env() -> void:
 	e.fog_depth_end = fog.far
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
+	KsLook.ambient(region)   # V6.2 hemi + env-map ambient, written by the lit shaders as IRRADIANCE
 	KsLook.env(e, region)   # V6.2's composite: ACES + grade baked into a LUT, bloom off (scripts/fx/look.gd)
 	e.ssao_enabled = false   # V6.2 had no SSAO (its shade is the cel fill + hemi + env); on it darkened every realm
 	env = WorldEnvironment.new()

@@ -48,6 +48,41 @@ static func env(e: Environment, region: Dictionary) -> void:
 	e.adjustment_saturation = 1.0
 	e.adjustment_color_correction = lut(gr)
 
+## V6.2's ambient on every MAT surface: its hemisphere light (legacy units: mix(ground, sky, n.y * 0.5 + 0.5) * I) plus its studio
+## env map's diffuse term (R.buildEnv's sphere, read at roughness 1: the mean radiance around the normal). Godot's own sky ambient
+## (a GGX-filtered radiance lobe) came out ~0.3x of that and the env's horizon is sky.horizon, not the fog colour, so the lit
+## shaders write IRRADIANCE from these globals instead (ks_cel.gdshaderinc ks_ambient): hemi colours + the env as L2 spherical
+## harmonics, pre-convolved with the cosine lobe and divided by PI. ks_amb_on = 1 once a map is built (else Godot's ambient).
+static func ambient(region: Dictionary) -> void:
+	var sky: Dictionary = region.sky; var L: Dictionary = region.light
+	var top := KsU.lin(sky.zenith); var hor := KsU.lin(sky.horizon); var bot := KsU.lin(sky.get("ground", "#5d7a52"))
+	var sun := KsU.lin(sky.sun); var sd := Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized()
+	var sh: Array[Vector3] = []; sh.resize(9); sh.fill(Vector3.ZERO)
+	var NT := 48; var NP := 96
+	for i in NT:
+		var th := (i + 0.5) / NT * PI
+		for j in NP:
+			var ph := (j + 0.5) / NP * TAU
+			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
+			var dw := sin(th) * (PI / NT) * (TAU / NP)
+			var y := d.y
+			var e: Vector3 = hor.lerp(top, pow(y, 0.6)) if y > 0.0 else hor.lerp(bot, pow(-y, 0.4))
+			var se := maxf(d.dot(sd), 0.0)
+			e += sun * (pow(se, 64.0) * 6.0 + pow(se, 6.0) * 0.6)
+			e += Vector3.ONE * 0.8 * smoothstep(0.92, 0.99, 1.0 - absf(d.x)) * smoothstep(0.1, 0.4, y)
+			var b := _sh9(d)
+			for k in 9: sh[k] += e * b[k] * dw
+	var A := [1.0, 2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 0.25, 0.25, 0.25, 0.25, 0.25]   # cosine lobe A_l / PI
+	for k in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % k, sh[k] * A[k])
+	var hk: float = L.hemiI
+	RenderingServer.global_shader_parameter_set("ks_hemi_sky", KsU.lin(L.hemiSky) * hk)
+	RenderingServer.global_shader_parameter_set("ks_hemi_gnd", KsU.lin(L.hemiGround) * hk)
+	RenderingServer.global_shader_parameter_set("ks_amb_on", 1.0)
+
+static func _sh9(d: Vector3) -> PackedFloat32Array:
+	return PackedFloat32Array([0.282095, 0.488603 * d.y, 0.488603 * d.z, 0.488603 * d.x, 1.092548 * d.x * d.y, 1.092548 * d.y * d.z,
+		0.315392 * (3.0 * d.z * d.z - 1.0), 1.092548 * d.x * d.z, 0.546274 * (d.x * d.x - d.y * d.y)])
+
 ## exposure -> ACES -> grade -> sRGB, as V6.2's composite fragment shader, baked over sRGB(x / HDR_RANGE)
 static func lut(gr: Dictionary) -> ImageTexture3D:
 	var rg := range_()

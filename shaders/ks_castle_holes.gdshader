@@ -135,6 +135,7 @@ void fragment() {
 	ROUGHNESS = ksCR >= 0.0 ? ksCR : clamp(rgh, 0.04, 1.0);
 	METALLIC = mtl;
 	EMISSION = base * e * emit_gain + charge_col * charge * (0.1 + min(e, 2.0) * 0.32) + vec3(1.0, 0.35, 0.08) * heat * smoothstep(0.0, 1.0, UV.y) * 0.6;
+	KS_AMBIENT   // V6.2 hemi + env-map ambient (KsLook.ambient)
 }
 
 void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

@@ -43,6 +43,7 @@ void fragment() {
 	ALBEDO = v_col;
 	METALLIC = 0.75;
 	ROUGHNESS = 0.4;
+	KS_AMBIENT   // V6.2 hemi + env-map ambient (KsLook.ambient)
 }
 
 void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

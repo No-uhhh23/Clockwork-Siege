@@ -76,6 +76,7 @@ void fragment() {
 	ROUGHNESS = mix(clamp(rough, 0.04, 1.0), 0.38, wet);
 	METALLIC = 0.0;
 	SPECULAR = 0.5;
+	KS_AMBIENT   // V6.2 hemi + env-map ambient (KsLook.ambient)
 }
 
 void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

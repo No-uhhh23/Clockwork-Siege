@@ -84,6 +84,54 @@ scene={
 
 [shader_globals]
 
+ks_sh0={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh1={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh2={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh3={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh4={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh5={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh6={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh7={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_sh8={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_hemi_sky={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_hemi_gnd={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ks_amb_on={
+"type": "float",
+"value": 0.0
+}
 ks_height={
 "type": "sampler2D",
 "value": ""

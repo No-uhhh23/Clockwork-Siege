@@ -45,15 +45,17 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
    - **FX thread**: `Frac.boss(b)` (the real break-apart of a dead boss) and `Frac.on / fall(e) / lie(e)` for Spill's delayed burst.
    - ~~Captain thread: route blade / slam blows through `Bosses.cap_dmg`~~ DONE (Captain chunk 19).
-10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-5b DONE (Dec 21)**, see "FX, fracture, render look".
+10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-5c DONE (Dec 21)**, see "FX, fracture, render look".
    5a: `Frac.boss(b)` (a dead boss breaks open, pieces cut on a worker when it spawns), no SSAO, far scenery casts no sun shadow.
    5b: the grade LUT was sampled half a texel off (Godot reads a colour-correction 3D LUT at the raw colour, texel i at (i+0.5)/N),
    which crushed every dark tone; fixed and now 65^3. This was the volcano's black field (V6.2's ash grade, contrast 1.16, turns
    anything slightly too dark to black). Ground shader = V6.2's KS_GROUND colour + gBump bump (shaders/world/ks_ground.gdshader).
    Tower/castle/keep FX parity: briefs 13/14. KS_CASTLE surfaces: brief 14 (e04317e).
-   Still open: ambient light. Measured term by term (look_shot `--neutral --sunonly/--nosun` vs V6.2 with sun/hemi/env zeroed):
-   sun diffuse matches, but ambient (V6.2 hemi + studio env map) is ~0.57x V6.2's on map 0 and the sun's highlight ~0.7x, so
-   bright maps read a little dark and less blue. Volcano field is now ~25 vs V6.2 ~34 (red channel).
+   5c: ambient = V6.2's hemi light + its studio env map's diffuse (R.buildEnv; its horizon is sky.horizon, not the fog colour).
+   Godot's own sky ambient read ~0.3x of that, so KsLook.ambient(region) bakes the env into L2 SH globals (ks_sh0..8, ks_hemi_*)
+   and every lit shader ends fragment() with KS_AMBIENT (IRRADIANCE, alpha ks_amb_on). A new lit shader must do the same.
+   Checked with look_shot `--neutral --nosun` vs V6.2 with the sun off: map 0 and 10 match within a few levels, full look too.
+   Still open (small): the sun's highlight on the ground measured ~0.7x V6.2's before 5b/5c (not rechecked).
    Realm 4's "very dark ground" from the Windows build test does not reproduce in Forward+ here (map 3/4 match V6.2): rebuild.
 Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
