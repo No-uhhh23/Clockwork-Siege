@@ -49,6 +49,31 @@ func _init() -> void:
 		print("%s %-12s %-14s %-8s dps %8.1f  v6.2 %8.1f  x%.2f" % ["ok  " if ok else "FAIL", j[0], j[1] if j[1] else "-", k, dps, want, ratio] if direct else "info %-12s %-14s %-8s dps %8.1f" % [j[0], j[1] if j[1] else "-", k, dps])
 		TW.clear(); C.clear(); stub.list.clear(); stub.total = 0
 		for c in TW.layer.get_children(): c.free()
+	# TITAN form (V6.2 batch 9/12): 25 upgrades make a tower eligible; ascended, every GOD_EVERY s its branch power deals
+	# ~GOD_DPS s of its own fire. One tower per branch, 6 dummies, 15 s with vs without; the extra must be at least half of that.
+	var B: Node = root.get_node("Battle"); var L: Node = root.get_node("Loot")
+	var st0: String = B.state; B.state = "wave"
+	for path in [["yagura", "tane", "rensha"], ["onmyo", "raiden", "raijin"], ["heisha", "bushi", "tetsubishi"]]:
+		var dealt := [0.0, 0.0]; var gk := 0.0
+		for g in 2:
+			var t: Tower = TW.build({"x": 0.0, "y": 0.0, "z": 0.0}, path)
+			t.enh = Tower.GOD_AT; t.compute_stats()
+			if g == 1:
+				L.gold = 1e9
+				if not t.god or not TW.ascend_god(t) or not t.god_on or t.god_g == null: fails += 1; print("FAIL titan %s did not ascend" % path[2])
+				t.god_t = 0.0
+			for k in 6: stub.spawn(Vector3(-3.0 + k * 1.2, 0, t.range_() * 0.5), {}, Vector3.ZERO)
+			var dt := 1.0 / 60.0
+			for i in int(15.0 / dt): stub.step(dt); C.update(dt); TW.update(dt)
+			dealt[g] = stub.total
+			if g == 1: gk = t.god_dps() * Tower.GOD_DPS * ceilf(15.0 / Tower.GOD_EVERY[t.branch])
+			TW.clear(); C.clear(); stub.list.clear(); stub.total = 0
+			for c in TW.layer.get_children(): c.free()
+		var extra: float = dealt[1] - dealt[0]
+		var tok := extra > gk * 0.5
+		if not tok: fails += 1
+		print("%s titan %-10s +%.0f dmg in 15 s (power budget %.0f, x%.2f)" % ["ok  " if tok else "FAIL", path[2], extra, gk, extra / maxf(1, gk)])
+	B.state = st0; L.gold = 0
 	# possession: in a tower the same gun hits x1.6 harder and fires x1.3 faster
 	var t2: Tower = TW.build({"x": 0.0, "y": 0.0, "z": 0.0}, ["yagura", "tane"])
 	var before := t2.dmg_mul() * t2.rate_mul()

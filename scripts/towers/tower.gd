@@ -172,9 +172,140 @@ func enhance() -> bool:
 	KsU.sfx("enhance", {"x": x, "z": z, "level": enh})
 	var tw := KsU.node("Towers"); if tw: tw.tower_up_pulse(self)
 	KsU.emit("enhance", self)
+	check_god()
 	return true
 func ups() -> int: return maxi(0, level - 1) + enh + stars
 func vpw() -> int: return enh + stars
+
+# ---------- TITAN form (V6.2 batch 9/12) ----------
+## after GOD_AT upgrades a tower may ascend (the player pays god_cost in the tower panel: Towers.ascend_god(t)); one at a time.
+## Every GOD_EVERY s it unleashes its branch's power, worth GOD_DPS seconds of its own fire.
+const GOD_COST_K := 3.0; const GOD_EVERY := {"A": 7.0, "B": 5.0, "C": 6.0}; const GOD_DPS := 4.0
+const GOD_NAME := {"A": "Titan's Roar", "B": "Divine Judgment", "C": "Heaven's Barrage"}
+const GOLD := [5.0, 3.8, 1.4]
+var god_t := 0.0; var god_saved := false; var god_told := false; var god_g: Node3D = null
+## eligible (god_on is the chosen form)
+var god: bool:
+	get: return form != null and ups() >= GOD_AT
+func god_cost() -> float: return nice_num(GOD_COST_K * enhance_cost())
+func god_name() -> String: return GOD_NAME.get(branch, "")
+
+## bots, attract battles and restored saves ascend on their own; a player gets a "godReady" (Hud toast) and chooses
+func check_god(silent := false) -> void:
+	if not god or god_on: return
+	var B := KsU.node("Battle"); var G := KsU.node("Game")
+	var auto: bool = (B != null and bool(B.get("attract"))) or (G != null and G.get("bot") != null and bool(G.bot.get("on")))
+	var tw := KsU.node("Towers"); var others: bool = tw != null and tw.list.any(func(o): return o != self and o.god_on)
+	if silent and god_saved:
+		god_saved = false
+		if others: return
+	elif auto:
+		if others: return
+	else:
+		if not god_told and not silent: god_told = true; KsU.emit("godReady", self)
+		return
+	god_on = true; god_t = 2.0
+	compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_god()
+	if silent or auto: return
+	ascend_fx()
+
+## the burst of light when it ascends (also Towers.ascend_god)
+func ascend_fx() -> void:
+	var top: float = model.get("topY", 6.0)
+	KsU.fx(&"glow", [x, y + top, z, 18, GOLD, 0.6])
+	for i in 4: KsU.combat().after(0.15 * i, func(): KsU.fx(&"ring", [x, y + 0.3, z, 6 + i * 4, [5, 3.6, 1.2], 0.8, 1.4]))
+	KsU.shake(0.5); KsU.sfx("godMode", {"x": x, "z": z})
+	KsU.call_sys("Hud", &"banner", [str(def().get("name", form)) if not vow else str(KsU.data().table("vows")[vow].get("name", vow)), "TITAN FORM", "New power · " + god_name(), "god"])
+	KsU.emit("godForm", self)
+
+func lose_god() -> void:
+	if not god_on: return
+	god_on = false
+	compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_god()
+	if model.size():
+		KsU.fx(&"ring", [x, y + 0.3, z, 6, [1.6, 1.3, 0.8], 0.6])
+		KsU.fx(&"smoke", [x, y + float(model.get("topY", 6.0)), z, 6, 1.6, [0.6, 0.55, 0.45], 0.5, 1.4, 1])
+
+## a turning golden halo crowns a TITAN tower (V6.2 buildModules godG; over an aiming tower it rings the deck at out.godY)
+func build_god() -> void:
+	if god_g and is_instance_valid(god_g): god_g.queue_free()
+	god_g = null
+	if not god_on or model.is_empty(): return
+	var gold := StandardMaterial3D.new(); gold.albedo_color = Color(1.0, 0.78, 0.3); gold.metallic = 1.0; gold.roughness = 0.25
+	gold.emission_enabled = true; gold.emission = Color(1.0, 0.72, 0.25); gold.emission_energy_multiplier = 2.2
+	var g := Node3D.new(); g.name = "godG"
+	var tor := TorusMesh.new(); tor.inner_radius = 1.51; tor.outer_radius = 1.69; tor.rings = 32; tor.ring_segments = 6; tor.material = gold
+	var mi := MeshInstance3D.new(); mi.mesh = tor; g.add_child(mi)
+	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.1; cone.height = 0.5; cone.radial_segments = 4; cone.material = gold
+	for i in 12:
+		var a := i / 12.0 * TAU; var c := MeshInstance3D.new(); c.mesh = cone
+		c.position = Vector3(cos(a) * 1.6, 0, sin(a) * 1.6); c.rotation = Vector3(sin(a) * PI / 2, 0, -cos(a) * PI / 2); g.add_child(c)
+	var inner := TorusMesh.new(); inner.inner_radius = 1.21; inner.outer_radius = 1.29; inner.rings = 28; inner.ring_segments = 4
+	var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color(str(model.palette.get("glow", "#ffcc66"))) * 3.0; inner.material = gm
+	var im := MeshInstance3D.new(); im.mesh = inner; g.add_child(im)
+	model.group.add_child(g)
+	var out: Dictionary = model.out
+	if out.has("godY"): g.position.y = float(out.godY); var k := float(out.get("godR", 1.6)) / 1.6; g.scale = Vector3(k, 1, k)
+	else: g.position.y = float(model.get("topY", 6.0)) / float(model.get("tsc", 1.0)) + 1.2
+	god_g = g
+
+## V6.2 godDps: the tower's own damage a second, the base of its power
+func god_dps() -> float:
+	var m := dmg_mul(); var r := rate_mul() / (POSSESS_RATE if poss() else 1.0)
+	var kind: String = st.get("kind", "")
+	if kind == "units": var u: Dictionary = st.units; return float(u.dmg) * m * maxf(1, float(u.get("n", 1))) * float(u.get("rate", 1.0)) * 0.7
+	if kind == "traps": return float(st.traps.dmg) * m * 1.6
+	if kind == "aura": return 45.0 * m
+	return float(st.get("dmg", 10.0)) * m * float(st.get("rate", 1.0)) * r * minf(4, float(st.get("multi", st.get("streams", 1)) if st.get("multi", st.get("streams")) else 1))
+
+func god_update(dt: float) -> void:
+	god_t -= dt
+	if god_g and is_instance_valid(god_g): god_g.rotation.y += dt * 0.8
+	if randf() < dt * 6:
+		var a := randf() * TAU
+		KsU.fx(&"add", [x + cos(a) * 2.2, y + 0.3, z + sin(a) * 2.2, 0, 2 + randf() * 2, 0, 1.2, 0.16, 0.03, [4, 3, 1.2], 0.8])
+	var B := KsU.node("Battle")
+	if god_t > 0 or (B and B.has_method(&"is_prep") and B.is_prep()): return
+	var reach := range_() * 1.25
+	var near: Array = KsU.combat().nearest_n(x, z, reach, 12, null, true)
+	if near.is_empty(): god_t = 0.5; return
+	god_t = GOD_EVERY.get(branch, 6.0)
+	var total := god_dps() * GOD_DPS; var top: float = model.get("topY", 6.0); var C := KsU.combat()
+	if branch == "C" and st.get("kind") != "units":
+		# Heaven's Barrage: a fan of golden rockets, one per ram
+		var n := mini(10, near.size() + 4); var per := total / n
+		for i in n:
+			var e: Variant = near[i % near.size()]
+			C.after(i * 0.06, func():
+				if not KsU.alive(e) or model.is_empty(): return
+				C.fire({"kind": "rocket", "x": x, "y": y + top + 1, "z": z, "tx": e.x, "ty": e.y + 4, "tz": e.z, "target": e, "speed": 26.0, "homing": 12.0, "dmg": per, "dtype": "fire", "src": self, "splash": 1.8, "splash_frac": 0.6, "st": {}, "fx": {}, "trail": "rocket", "range": reach + 10, "life": 4.0})
+				KsU.fx(&"glow", [x, y + top + 1, z, 2, GOLD, 0.15]))
+		KsU.sfx("godC", {"x": x, "z": z})
+	elif branch == "B":
+		# Divine Judgment: pillars of light strike the three toughest rams
+		var tg := near.duplicate(); tg.sort_custom(func(a, b): return KsU.f(a, &"hp", 0.0) > KsU.f(b, &"hp", 0.0)); tg = tg.slice(0, 3)
+		var col := Color(str(model.palette.get("glow", "#ffcc66")))
+		for i in tg.size():
+			var e: Variant = tg[i]; var nt := tg.size()
+			C.after(i * 0.18, func():
+				if not KsU.alive(e): return
+				KsU.fx(&"beam", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 1.6, GOLD, 0.4]); KsU.fx(&"beam", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 0.6, [col.r * 4, col.g * 4, col.b * 4], 0.5])
+				KsU.fx(&"ring", [e.x, e.y + 0.2, e.z, 4.5, GOLD, 0.6, 1.4]); KsU.fx(&"glow", [e.x, e.y + 1, e.z, 6, GOLD, 0.3])
+				KsU.fx(&"sparks", [e.x, e.y + 1, e.z, 24, 9, GOLD, 0.6, 0.12])
+				C.splash({"splash": 3.2, "dmg": total / nt, "dtype": "magic", "src": self, "st": {}, "splash_frac": 0.45, "ground": false}, e.x, e.y + 0.5, e.z, null)
+				for o in C.near(e.x, e.z, 3.2): C.stun(o, 1)
+				KsU.shake(0.12, e.x, e.z))
+		KsU.sfx("godB", {"x": x, "z": z})
+	else:
+		# War God's Roar: a golden shockwave where the rams are thickest near the squad
+		var c: Variant = near[0]
+		KsU.fx(&"ring", [c.x, c.y + 0.2, c.z, 8, GOLD, 0.7, 2]); KsU.fx(&"ring", [c.x, c.y + 0.4, c.z, 5, [5, 2.4, 1], 0.5, 1.4])
+		KsU.fx(&"glow", [c.x, c.y + 1, c.z, 8, GOLD, 0.3]); KsU.fx(&"smoke", [c.x, c.y, c.z, 8, 2.2, [0.55, 0.48, 0.38], 0.5, 1.2, 1.4])
+		C.splash({"splash": 7.0, "dmg": total, "dtype": "melee", "src": self, "st": {}, "splash_frac": 0.55, "ground": true}, c.x, c.y + 0.5, c.z, null)
+		for o in C.near(c.x, c.z, 7): C.stun(o, 1.3)
+		KsU.shake(0.2, c.x, c.z); KsU.sfx("godA", {"x": c.x, "z": c.z})
+	KsU.fx(&"glow", [x, y + top + 1.2, z, 5, GOLD, 0.25])
 
 func damage_tower(amt: float, _src: Variant = null) -> void:
 	if not form or not (amt > 0): return
@@ -241,6 +372,8 @@ func compute_stats() -> void:
 	base_range = float(st.get("range", 10)) * float(meta.range) * float(RANGE_MUL.get(st.get("kind"), RANGE_MUL.default))
 	range_gold = minf(RANGE_GOLD_CAP, RANGE_PER_G * enh)
 	base_range *= 1 + range_gold
+	var C := KsU.node("Castle")
+	if C: base_range *= 1 + float(C.shop_val("lookout"))   # batch 16: Watchtowers
 	if form == "odeppo" and vow: base_range *= SNIPER_VOW_K
 	if engineer != null and KsU.g(engineer, &"state") == "eng":
 		rate_scale *= 1 + ENG_RATE; base_range *= 1 + ENG_RANGE
@@ -256,19 +389,29 @@ func compute_stats() -> void:
 func dmg_mul() -> float:
 	var P := KsU.node("Possess")
 	var pm := POSSESS_DMG * (float(P.streak_mul) if P and P.active == self else 1.0) if poss() else 1.0
-	return dmg_scale * (1 + aura_dmg + cap_aura_dmg) * pm * (1.25 if captain_in and not possessed else 1.0) * (1 + thirst) * (1.5 if over_t > 0 else 1.0)
+	return dmg_scale * (1 + aura_dmg + cap_aura_dmg) * pm * (1.25 if captain_in and not possessed else 1.0) * (1 + thirst) * (1.5 if over_t > 0 else 1.0) * _castle_k(&"tower_dmg")
 
 ## every upgrade (each gold reinforcement and each evolution) fires 10% faster
 func rate_mul() -> float:
-	return rate_scale * pow(1.1, enh + maxi(0, level - 1)) * (1 + haste + cap_aura_rate) * (POSSESS_RATE if poss() else 1.0) * (1 + tempo * 0.02) * (1.6 if over_t > 0 else 1.0) * (0.5 if time_slow_t > 0 else 1.0)
+	return rate_scale * pow(1.1, enh + maxi(0, level - 1)) * (1 + haste + cap_aura_rate) * (POSSESS_RATE if poss() else 1.0) * (1 + tempo * 0.02) * (1.6 if over_t > 0 else 1.0) * (0.5 if time_slow_t > 0 else 1.0) * _castle_k(&"tower_rate")
+
+## the castle's branch buffs (V6.2 Castle.towerDmg / towerRate: CBUFF tracks + keep sync); 1 without a castle
+func _castle_k(fn: StringName) -> float:
+	var C := KsU.node("Castle")
+	return float(C.call(fn, self)) if C and C.has_method(fn) else 1.0
 
 ## called by Enemies.damage for every point dealt by this tower
 func credit(dmg: float, e: Variant = null, dot := false) -> void:
 	if not (dmg > 0): return
-	var xpm := POSSESS_XP if possessed else 1.0
+	var M := KsU.node("Meta")
+	var xpm := (POSSESS_XP if possessed else 1.0) * (float(M.xp_mul) if M else 1.0)
 	var tw := KsU.node("Towers")
 	var behind := maxf(0, (tw.max_level if tw else 1) - level)
-	xp += dmg * xpm * 0.75 * (1 + behind * 0.6)
+	# batch 6/14: tougher rams and swollen hordes don't speed up tower growth
+	var W := KsU.node("Waves"); var S: Variant = W.get("siege") if W else null
+	var xk := 1.0 / (float(KsU.data().table("b6_hp").ram) * float(KsU.data().table("horde").txp) * (float(S.mul()) if S != null and S.has_method(&"mul") else 1.0))
+	var C := KsU.node("Castle")
+	xp += dmg * xpm * 0.75 * (1 + behind * 0.6) * xk * (float(C.vet_k()) if C and C.has_method(&"vet_k") else 1.0)   # batch 37b: Veteran Crews
 	if KsU.alive(e):
 		var A: Array = KsU.g(e, &"t_ast", [])
 		if A.is_empty() or A[0] != self:
@@ -285,7 +428,7 @@ func check_stars() -> void:
 	if level < 4: return
 	var gained := 0
 	while xp >= next_xp() and gained < 5: stars += 1; gained += 1
-	if gained: compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); KsU.emit("star", self)
+	if gained: compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); KsU.emit("star", self); check_god()
 
 ## called by Enemies when this tower lands the killing blow
 func on_kill(e: Variant) -> void:
@@ -313,6 +456,7 @@ func on_kill(e: Variant) -> void:
 func update(dt: float) -> void:
 	if not form or model.is_empty(): return
 	alive_t += dt
+	if god_on and not broken: god_update(dt)
 	if flash_t > 0: flash_t = maxf(0, flash_t - dt * 1.5)
 	if hit_flash_t > 0: hit_flash_t -= dt
 	if over_t > 0: over_t -= dt
