@@ -4,7 +4,7 @@ extends Node
 ##   * Tone + grade: V6.2 renders linear HDR and its composite does exposure -> ACES (Narkowicz fit) -> saturation -> vibrance ->
 ##     split tone (cool shade, warm light) -> contrast -> tint + lift -> sRGB. Godot's tonemappers differ (Filmic/ACES are darker,
 ##     Godot's ACES is the Hill fit), so the Environment runs the LINEAR tonemapper at exposure 1/HDR_RANGE and the whole V6.2 curve
-##     is baked into the colour-correction 3D LUT (one per realm grade, 33^3, built when a map is built). Same numbers, no extra pass.
+##     is baked into the colour-correction 3D LUT (one per realm grade, 65^3, built when a map is built). Same numbers, no extra pass.
 ##   * Bloom: off on every tier, as in V6.2 since batch 47 (Noah: "I dont really like this kind of glow anywhere").
 ##   * Ink silhouettes (medium and up): V6.2's second difference of reciprocal depth, as a full-screen quad that multiplies the
 ##     scene with a warm brush-brown line before the effects draw (shaders/fx/ink.gdshader).
@@ -13,7 +13,7 @@ extends Node
 ## World._build_env calls KsLook.env(e, region) and FX.look.attach(world_root) once a map's environment exists.
 
 const HDR_RANGE := 12.0
-const LUT_N := 33
+const LUT_N := 65
 const INK_SH := preload("res://shaders/fx/ink.gdshader")
 const SCREEN_SH := preload("res://shaders/fx/screen.gdshader")
 
@@ -59,7 +59,7 @@ static func lut(gr: Dictionary) -> ImageTexture3D:
 	var N := LUT_N
 	var lin := PackedFloat32Array(); lin.resize(N)
 	for i in N:
-		var u := float(i) / (N - 1)
+		var u := (float(i) + 0.5) / N   # Godot samples the LUT at the raw colour (no half-texel remap): texel i sits at (i + 0.5) / N
 		lin[i] = (u / 12.92 if u <= 0.04045 else pow((u + 0.055) / 1.055, 2.4)) * rg * ex
 	var imgs: Array[Image] = []
 	for bz in N:
