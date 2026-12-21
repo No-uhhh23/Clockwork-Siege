@@ -256,6 +256,7 @@ func _fade_out(c: CanvasItem, hold: float, fade: float) -> void:
 
 func select(obj: Variant) -> void:
 	if obj != null and field: obj = null
+	if obj != sel: UI.tw.reset_ask = null; UI.tw.god_ask = null
 	sel = obj
 	var B := Nb.node("Battle")
 	if B and "selected" in B: B.set("selected", obj)
@@ -540,7 +541,7 @@ func _update_bar() -> void:
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
 	var key := str(sel) + str(floori(float(Nb.v("Loot", "gold", 0)) / 5.0))
-	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode]
+	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode] + ":%s:%s:%s:%s" % [sel.stars, sel.get("god_on"), UI.tw.god_ask == sel, UI.tw.god_holder(sel) != null]
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
 	if _c.get("panel") == key: return
