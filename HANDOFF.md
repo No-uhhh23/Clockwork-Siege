@@ -1012,7 +1012,9 @@ mark / death when it is born and nothing per frame (Chromebook first).
   (picture / shadow triangles): field 600k / 2.20M -> 300k / 1.03M, high 744k / 2.78M -> 457k / 0.86M, foot 516k / 1.92M ->
   200k / 0.74M. Enemies.render on the cloud vCPU (headless): 1.4 -> 1.1 ms field and foot, 1.3 -> 1.3 ms high (all in view).
   What is left there is the per-foe GDScript loop (~3 us a foe; flush is 0.04 ms): a candidate for the C++ extension.
-- Open: real-card figures with this version (the PC thread measured the version before it).
+- RTX 3060 Ti, 1080p, sim held, 400 foes, GPU ms before -> after (two runs each): High field 3.6/4.1 -> 3.1/3.6, high 3.8/3.5 ->
+  3.0/3.1, foot 2.5/2.5 -> 2.0/2.0; Lite field 2.9/2.8 -> 2.1/2.1. Clocks swung between runs: trust the triangle counts more. The
+  earlier 14-17.5 ms GPU figures in a live surge were inflated: the card was 18-35% busy and clocked down, waiting on the CPU.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
