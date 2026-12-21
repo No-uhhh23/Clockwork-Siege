@@ -48,10 +48,22 @@ func _init() -> void:
 		var is_perim := base.begins_with("perim_")
 		if base.begins_with("works_") and not WORKS_AT.has(int(base.split("_")[1])):
 			scene.free(); root.free(); continue
+		if base.begins_with("kitp"):
+			# the kit's prototypes: one shared mesh resource each (assets/castle/kitp/<id>.res, <id>_det.res)
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + "kitp"))
+			for pn in scene.find_children("p_*", "", true, false):
+				var id := String(pn.name).substr(2)
+				for mi in pn.find_children("*", "MeshInstance3D", true, false):
+					var path := OUT + "kitp/%s%s.res" % [id, "_det" if String(mi.name).begins_with("kit_det") else ""]
+					ResourceSaver.save(_compress(mi.mesh), path, ResourceSaver.FLAG_COMPRESS)
+					bytes += FileAccess.get_file_as_bytes(path).size(); n += 1
+			scene.free(); root.free(); continue
+		var kit_xf := Transform3D.IDENTITY
 		for mi in scene.find_children("*", "MeshInstance3D", true, false):
 			# the outer wall: only section 0 is kept (CastleView turns copies of it to the other 7 sectors)
 			if is_perim and String(mi.name).begins_with("wall_") and not String(mi.name).begins_with("wall_0_"): continue
 			var xf: Transform3D = (mi as Node3D).global_transform if mi.is_inside_tree() else _world_xf(mi, scene)
+			if String(mi.name) == "kit": kit_xf = xf
 			if String(mi.name) == "spikes":
 				var parts := _split_sectors(mi.mesh)
 				for j in parts.size():
@@ -60,6 +72,7 @@ func _init() -> void:
 			else:
 				_add(root, String(mi.name), _compress(mi.mesh), xf)
 		scene.free()
+		if base.begins_with("stage_"): _add_protos(root, src + "/" + base + ".json", kit_xf)
 		bytes += _save(root, base); n += 1
 	print("CASTLE PACK %d files, %.1f MB" % [n, bytes / 1e6])
 	quit()
@@ -74,6 +87,32 @@ func _save(root: Node3D, base: String) -> int:
 	var sz := FileAccess.get_file_as_bytes(path).size()
 	print("%s  %.2f MB" % [base, sz / 1e6])
 	return sz
+
+## the kit prototypes a stage copies: a MultiMesh per prototype (and one for its fine relief) over the shared kitp/ meshes
+func _add_protos(root: Node3D, json_path: String, kit_xf: Transform3D) -> void:
+	var f := FileAccess.open(json_path, FileAccess.READ)
+	if f == null: return
+	var meta: Dictionary = JSON.parse_string(f.get_as_text())
+	var P: Variant = meta.get("protos")
+	if not (P is Dictionary): return
+	for id in P:
+		for det in [false, true]:
+			var path := OUT + "kitp/%s%s.res" % [id, "_det" if det else ""]
+			if not ResourceLoader.exists(path): continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = load(path)
+			var L: Array = P[id]
+			mm.instance_count = L.size()
+			for i in L.size():
+				var M: Array = L[i]
+				var b := Basis(Vector3(M[0], M[3], M[6]), Vector3(M[1], M[4], M[7]), Vector3(M[2], M[5], M[8]))
+				mm.set_instance_transform(i, kit_xf * Transform3D(b, Vector3(M[9], M[10], M[11])))
+			var mi := MultiMeshInstance3D.new()
+			mi.name = ("kit_det_p_" if det else "kitp_") + String(id)
+			mi.multimesh = mm
+			if det: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi); mi.owner = root
 
 func _world_xf(n: Node, top: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY

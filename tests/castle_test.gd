@@ -75,11 +75,16 @@ func _init() -> void:
 	print("map %d: stub castle held %d waves (%s, %d kills); real castle held %d waves (%s, %d kills, stage %d, works %s)" % [map, stub.waves, stub.state, stub.kills, real.waves, real.state, real.kills, real.stage, real.works])
 	print("castle guns dealt %.0f damage" % real.castle_dmg)
 	check(real.waves >= stub.waves, "the real castle holds at least as long as the stub")
-	check(real.castle_dmg > 0, "the castle's own guns hit foes")
+	# the castle's guns on their own short run (a short --waves battle can end before the castle has any works to shoot with)
+	var gp: Dictionary = C.expected_castle(4, false)
+	gp.works = {"cannon": 2, "walls": 4}
+	var guns := _battle(map, 2, false, profile, gp)
+	print("castle guns dealt %.0f damage in 2 waves (stage %d, works %s)" % [guns.castle_dmg, guns.stage, guns.works])
+	check(guns.castle_dmg > 0, "the castle's own guns hit foes")
 	print("CASTLE ", "PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
 
-func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
+func _battle(map: int, waves: int, stub: bool, profile: String, over: Dictionary = {}) -> Dictionary:
 	var C: Node = root.get_node("Castle")
 	var B: Node = root.get_node("Battle")
 	var E: Node = root.get_node("Enemies")
@@ -87,6 +92,7 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 	var fr: Node = root.get_node_or_null("Frac")
 	if fr: fr.owed = 0
 	C.sim_p = C.fresh_castle() if profile == "fresh" else C.expected_castle(map, false)
+	if not over.is_empty(): C.sim_p = over
 	if stub: C.name = "CastleOff"
 	B.manual = true
 	seed(20261220)
