@@ -20,6 +20,7 @@ func max_hp() -> float:
 
 func reset() -> void:
 	var m := max_hp()
+	clear_rubble()
 	segs = []
 	for j in 8: segs.append({"j": j, "a": j * TAU / 8.0, "hp": m, "max": m, "hole": false, "open": 0.0, "gate": false, "blocked": false})
 	sync_gates()
@@ -56,6 +57,7 @@ func hit(j: int, dmg: float, e: Variant) -> void:
 
 func open(s: Dictionary) -> void:
 	s.hp = 0.0; s.hole = true
+	rubble(s)
 	var r := wall_r()
 	var x := cos(s.a) * r
 	var z := sin(s.a) * r
@@ -116,6 +118,110 @@ func update(dt: float) -> void:
 	for s in segs:
 		var want: float = 1.0 - 0.45 * clampf(s.hp / (s.max * WALLSEG.closeAt), 0.0, 1.0) if s.hole else 0.0
 		s.open = minf(want, s.open + dt * 4.0) if want > s.open else maxf(want, s.open - dt * 0.8)
+		var rb: Variant = s.get("rub")
+		if rb and is_instance_valid(rb):
+			s.rub_k = minf(1.0, s.rub_k + dt * 3.0) if s.hole else maxf(0.0, s.rub_k - dt * 0.8)
+			(rb as Node3D).scale = Vector3.ONE * maxf(0.01, s.rub_k)
+			if not s.hole and s.rub_k <= 0.0: drop_rubble(s)
+	push()
+
+# ------------------------------------------------------------------------------------------------- the gap and the rubble
+const HOLES_MAT := preload("res://shaders/ks_castle_holes.tres")
+const FIN := {"wood": ["#4a2f1c", 0.78, 0.0], "woodDark": ["#2a1a10", 0.8, 0.0], "paper": ["#efe4cc", 0.92, 0.0], "stone": ["#8c8a83", 0.95, 0.0], "stoneDark": ["#5b5a56", 0.95, 0.0]}
+
+## V6.2 Walls.push: each sector's openness (+10 where a gatehouse stands) and the wall band, into the castle's holes material
+func push() -> void:
+	var v: Array = []
+	var any := false
+	for j in 8:
+		var s: Variant = segs[j] if j < segs.size() else null
+		var o: float = s.open + (10.0 if s.gate else 0.0) if s and s.open > 0.001 else 0.0
+		if o > 0: any = true
+		v.append(o)
+	var c := _c()
+	var S: float = c._S if c else 1.0
+	var wr := wall_r()
+	HOLES_MAT.set_shader_parameter("holes_a", Vector4(v[0], v[1], v[2], v[3]))
+	HOLES_MAT.set_shader_parameter("holes_b", Vector4(v[4], v[5], v[6], v[7]))
+	HOLES_MAT.set_shader_parameter("hole_r", Vector3(wr - 0.55 * S, wr + 1.05 * S, (c.wall_h + 0.45) if any else -1.0))
+	var view: Node3D = c.get("view") if c else null
+	HOLES_MAT.set_shader_parameter("hole_o", view.global_position if view and view.is_inside_tree() else Vector3(0, c.castle_h() - 0.05 if c else 0.0, 0))
+
+## a heap of broken wall spilling both ways out of the gap (one mesh, scaled in from the gap's middle; V6.2 Walls.rubble)
+func rubble(s: Dictionary) -> void:
+	drop_rubble(s)
+	var c := _c()
+	var view: Node3D = c.get("view")
+	if view == null: return
+	var S: float = c._S
+	var H: float = c.wall_h if c.wall_h else 3.0
+	var r := wall_r()
+	var woody: bool = c.level <= 2
+	var rnd := KsMath.mulberry32(int(s.j) * 977 + c.stage() * 31 + 7)
+	var ca := cos(s.a)
+	var sa := sin(s.a)
+	var half := 0.3 * 0.785 * r
+	var at := func(u: float, v: float) -> Vector2: return Vector2(-sa * u + ca * v, ca * u + sa * v)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 46:
+		var big := i < 6
+		var u: float = (rnd.call() * 2 - 1) * half * 1.1
+		var v: float = (rnd.call() * 2 - 0.85) * 2.6 * S
+		var mound := maxf(0.0, 1.0 - absf(v) / (2.8 * S)) * (1.0 - 0.5 * absf(u) / half)
+		var p: Vector2 = at.call(u, v)
+		var w: float = ((0.55 + rnd.call() * 0.35) if big else (0.16 + rnd.call() * 0.34)) * S
+		var hgt: float = mound * H * 0.3 * (0.4 + 0.6 * rnd.call())
+		var mt: String = ("wood" if rnd.call() < 0.55 else "woodDark") if woody else (("stone" if rnd.call() < 0.55 else "stoneDark") if rnd.call() < 0.86 else "paper")
+		var ry: float = rnd.call() * TAU
+		var rx: float = (rnd.call() - 0.5) * (1.1 if big else 0.8)
+		var rz: float = (rnd.call() - 0.5) * (1.1 if big else 0.8)
+		var sy: float = w * (0.45 + rnd.call() * 0.45)
+		var sz: float = w * (0.6 + rnd.call() * 0.7)
+		_box(st, Transform3D(Basis.from_euler(Vector3(rx, ry, rz), EULER_ORDER_YXZ), Vector3(p.x, hgt + w * 0.25, p.y)), Vector3(w, sy, sz), mt)
+	for i in 3:
+		var u: float = (rnd.call() * 2 - 1) * half * 0.8
+		var p: Vector2 = at.call(u, (rnd.call() - 0.2) * 1.2 * S)
+		var w: float = (0.9 + rnd.call() * 0.6) * S
+		var ry: float = -s.a + (rnd.call() - 0.5) * 0.6
+		var rz: float = (-1.0 if rnd.call() < 0.5 else 1.0) * (0.5 + rnd.call() * 0.5)
+		_box(st, Transform3D(Basis.from_euler(Vector3(0, ry, rz), EULER_ORDER_YXZ), Vector3(p.x, 0.45 * S, p.y)), Vector3(w, 0.22 * S, w * 0.7), "wood" if woody else "stoneDark")
+	for i in 4:
+		var u: float = (rnd.call() * 2 - 1) * half
+		var v: float = (rnd.call() - 0.4) * 2 * S
+		var p: Vector2 = at.call(u, v)
+		var L: float = (1.4 + rnd.call() * 1.6) * S
+		var ry: float = rnd.call() * TAU
+		var rz: float = 1.25 + (rnd.call() - 0.5) * 0.6
+		_box(st, Transform3D(Basis.from_euler(Vector3(0, ry, rz), EULER_ORDER_YXZ), Vector3(p.x, 0.35 * S, p.y)), Vector3(0.19 * S, L, 0.19 * S), "woodDark")
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = preload("res://shaders/ks_vertex_pbr.tres")
+	mi.position = Vector3(ca * r, 0.05, sa * r)
+	mi.scale = Vector3.ONE * 0.01
+	view.add_child(mi)
+	s.rub = mi; s.rub_k = 0.01
+
+func drop_rubble(s: Dictionary) -> void:
+	var rb: Variant = s.get("rub")
+	if rb and is_instance_valid(rb): (rb as Node).queue_free()
+	s.rub = null; s.rub_k = 0.0
+
+func clear_rubble() -> void:
+	for s in segs: drop_rubble(s)
+
+## a box (V6.2 MB.box: the xyz order three.js uses for .rx/.ry/.rz pushes is applied by the caller's basis), flat-shaded
+static func _box(st: SurfaceTool, xf: Transform3D, sz: Vector3, mt: String) -> void:
+	var f: Array = FIN[mt]
+	var col := Color(f[0])
+	var h := sz * 0.5
+	var c := [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]
+	for q in [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]]:
+		for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+			for k in t:
+				st.set_smooth_group(-1)
+				st.set_color(col); st.set_uv(Vector2(f[1], f[2])); st.set_uv2(Vector2(0, -1)); st.add_vertex(xf * c[k])
 
 func save() -> Array:
 	return segs.map(func(s): return -1 if s.hole else roundf(100.0 * clampf(s.hp / s.max, 0.0, 1.0)) / 100.0)
@@ -128,4 +234,6 @@ func restore(a: Variant) -> void:
 		if v is float or v is int:
 			if v == -1:
 				s.hole = true; s.hp = 0.0; s.open = 1.0
+				rubble(s); s.rub_k = 1.0
+				if s.rub: s.rub.scale = Vector3.ONE
 			else: s.hp = clampf(float(v), 0.0, 1.0) * s.max

@@ -335,6 +335,8 @@ func reset() -> void:
 	if kp and kp.has_method("reset"): kp.reset()
 	var bn := _sys("Boons")
 	if bn and bn.has_method("reset"): bn.reset()
+	var skm := _sys("SkyMissiles")
+	if skm and skm.has_method("clear"): skm.clear()
 
 ## the castle's model + the numbers its exported stage carries (wall height, keep top, weapon seat, gates, cannon slots...)
 func rebuild(instant: bool) -> void:
@@ -372,6 +374,24 @@ func port_y() -> float:
 	var m := wall_mat()
 	return 1.45 if m == 0 else 1.2 + m * 0.2 + 0.62
 func wall_base(px: float, pz: float) -> float: return ground_y(px, pz) - castle_h() + 0.05
+## nobori banners along the wall (batch 8): one more for every upgrade point; white, then red, indigo, gold (golden-angle spread)
+func banner_n() -> int: return mini(64, int(floor(sqrt(float(P.get("rlv", 0)) + 2.0 * shop_total()) * 4.0)))
+func banner_at(i: int) -> float:
+	var a := i * 2.39996 + 0.35
+	for g in gate_angles:
+		var d := KsU.ang_diff(a, float(g))
+		if absf(d) < 0.2: a = float(g) + (signf(d) if d != 0.0 else 1.0) * 0.2
+	for n in 16:
+		var g := sniper_a(n)
+		var d := KsU.ang_diff(a, g)
+		if absf(d) < 0.09:
+			a = g + (signf(d) if d != 0.0 else 1.0) * 0.09; break
+	return a
+func _sync_banners() -> void:
+	var B := _battle()
+	if B and B.get("attract"): return
+	view.sync_banners(B != null and B.active)
+
 func sniper_a(n: int) -> float: return (n % 4) * TAU / 4.0 + [36, 54, 18, 72][int(n / 4) % 4] * PI / 180.0
 func sniper_win(n: int) -> Variant:
 	var sn: Array = meta.get("snipers", [])
@@ -974,6 +994,7 @@ func buy_shop(k: String, free := false) -> bool:
 	if D.get("track") == "blade": KsU.call_sys("Captain", &"refresh_stats")
 	if k == "masonry": KsU.call_sys("Walls", &"refit")
 	_persist()
+	_sync_banners()
 	_sfx("enhance")
 	_emit("castleShop", k, lv + 1)
 	return true
@@ -1011,6 +1032,7 @@ func gain_upgrades(n: int, why: String) -> void:
 			if s.on: s.hp = s.max * f
 	if got.has("blade"): KsU.call_sys("Captain", &"refresh_stats")
 	_persist()
+	_sync_banners()
 	_emit("castleUps", got, n, why)
 
 # ------------------------------------------------------------------------------------------------- per frame
@@ -1126,6 +1148,8 @@ func asc_update(dt: float) -> void:
 	var C: Node = KsU.combat()
 	var bn := _sys("Boons")
 	if bn and bn.has_method("update"): bn.update(dt)
+	var skm := _sys("SkyMissiles")
+	if skm and skm.has_method("update"): skm.update(dt)
 	var R0 := 8.4 * _S
 	var now := _sim_t
 	# the battery: every gun that faces a foe in reach takes its turn (batch 37/39)

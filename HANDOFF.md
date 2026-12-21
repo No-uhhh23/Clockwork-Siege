@@ -32,9 +32,10 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
-7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
-   Still open: SkyMissiles (workshop "missiles", V6.2 ~28120), the ascension parts' models, banners, breach gap + rubble, ash variant,
-   the batch 53 card stat readout (statSnap/statShow), Towers reading Castle.tower_dmg/tower_rate.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
+   ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. Still open: the ash-region castle colours (`--ash`),
+   the batch 53 card stat readout (statSnap/statShow), the breach's flying chunks / smoke and the boons' particle FX (FX thread: they
+   are KsU.fx calls already), banner sway (V6.2 swingT), Towers reading Castle.tower_dmg/tower_rate.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -123,8 +124,16 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   `ascend` / `asc_raise` / `asc_choices` (cards fall back to these until CastleCards exists), `buy_shop` (workshop; posts and
   the Shrine Offering wait for Loot's field half / World posts), `set_tree`. Headless or Bot: cards are picked automatically.
 - `Walls`: 8 segments, `hit`, `open` (breach), `close`, `rebuild_all`, `wave_end`, mending by engineers, `keep_off`, save/restore.
-- **Not drawn yet**: the ascension parts (gap cannons, turrets, braziers, ward ring, gold, rods, iron), banners, the breach gap
-  in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers don't call
+- **Ascension parts** (`castle_asc.gd`, CastleView.asc): exported by `export_castle.js <out> asc` in their own frame (`asc.scn`: gun
+  rows / ports / nests / keep windows by farm level or epic gunL, turret, braziers, rods, iron plates, 24 ward crystals, the sky
+  engines) + `gold_<stage>.scn` (golden roofs in the castle's frame; gold_4 = one gate's lanterns, turned to each gate). Placed at
+  `asc_slot()`; outer-wall parts hide with a broken section, castle-wall parts sink into a breach, the sun crest hides while the
+  keep is manned, new ones pop. The ward's channel + strands are built in Godot. **Banners**: `banners.scn` (4 colours), Castle
+  `banner_n/banner_at`, CastleView `sync_banners`. **Breach**: `shaders/ks_castle_holes.gdshader` (V6.2 KS_HOLES, a copy of the
+  vertex-PBR shader with the sector cut-away) on the stage meshes, driven by `Walls.push()`; `Walls.rubble()` ports V6.2's heap.
+  FX calls go through KsU.fx / Bus "fx" and show once the FX thread lands.
+- `SkyMissiles` (`sky_missiles.gd`, workshop "missiles"): trebuchets (1-9), mortars (10-19), sky missiles (20+) on four pads; racks
+  from asc.scn, shots drawn as MultiMeshes of the boulder / mbomb / krocket projectile models. Stepped by Castle.update. Towers don't call
   `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` yet (Towers thread: one line each in tower.gd's stats).
 - `Keep` (`scripts/castle/keep.gd`, V6.2 section 20c): the manned keep weapon. Models exported by `export_castle.js <out> keep`
   (`assets/castle/keep_<tree>_<stage>_<a|b>.scn` for stages 6/16/20/26/36/46, hierarchy weapon > base, head > cradle kept, + `keep.json`
@@ -137,7 +146,7 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   flies a centripetal Catmull-Rom over the busiest road), storm, comet (a stand-in emissive sphere), oil, volley, bell, kami,
   starfall, phoenix `rise()`. Stepped by Castle.update, reset by Castle.reset. Their FX are KsU.fx calls (bolt/ring/explosion/fire).
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
-  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
+  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix; sky artillery at levels 1/12/25; 149 ascension parts + 56 banners at stage 40. `castle_shots.gd -- --asc=0.6 --breach` shows the parts, banners and two breaches. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
