@@ -120,7 +120,7 @@ static func _far_meshes(mesh: Mesh, bake := false) -> Array[Mesh]:
 		if picks.size() == 2: break
 		want = c * 0.6
 	var arr := mesh.surface_get_arrays(0)
-	for i in picks: out.append(_lod_mesh(mesh, i, arr, bake))
+	for n in picks.size(): out.append(_lod_mesh(mesh, picks[n], arr, bake, picks[n - 1] if n else 0))
 	return out
 
 const HD_IDX := 7000 * 3     # more indices than this = an HD model
@@ -137,18 +137,14 @@ static func _lods(mesh: Mesh) -> Array:
 	return out
 
 ## The model with LOD i's triangles, holding only the vertices they use.
-static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false) -> ArrayMesh:
+static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false, finer := 0) -> ArrayMesh:
 	var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 	var l: Dictionary = sd.lods[i - 1]
-	var raw: PackedByteArray = l.index_data
-	var idx := PackedInt32Array()
-	if int(sd.vertex_count) > 65535: idx = raw.to_int32_array()
-	else:
-		idx.resize(raw.size() / 2)
-		for k in idx.size(): idx[k] = raw.decode_u16(k * 2)
+	var idx := _lod_idx(sd, i)
 	var arr: Array = (src if src.size() else mesh.surface_get_arrays(0)).duplicate()
 	var fmt: int = mesh.surface_get_format(0)
 	if not bake: fmt &= ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+	if bake and finer > 0: idx = _keep_parts(mesh, arr, idx, _lod_idx(sd, finer))
 	if bake: idx = _keep_glow(mesh, arr, idx)
 	# renumber to the vertices in use
 	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -170,6 +166,51 @@ static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false) -> Arr
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
 	am.set_meta(&"err", float(l.edge_length))
 	return am
+
+static func _lod_idx(sd: Dictionary, i: int) -> PackedInt32Array:
+	var raw: PackedByteArray = sd.lods[i - 1].index_data
+	if int(sd.vertex_count) > 65535: return raw.to_int32_array()
+	var idx := PackedInt32Array(); idx.resize(raw.size() / 2)
+	for k in idx.size(): idx[k] = raw.decode_u16(k * 2)
+	return idx
+
+## The coarsest LOD can lose whole limbs or a head of a foe made of separate pieces (its shadow too). A piece worth seeing that lost most
+## of its surface gets the finer distance mesh's triangles back.
+static func _keep_parts(mesh: Mesh, arr: Array, idx: PackedInt32Array, fine: PackedInt32Array) -> PackedInt32Array:
+	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var up := PackedInt32Array(); up.resize(P.size())   # union-find: vertices at one place or in one triangle are one piece
+	var at := {}
+	for v in P.size():
+		var k := (P[v] * 2000.0).round()
+		up[v] = at.get_or_add(k, v)
+	var root := func(v: int) -> int:
+		while up[v] != v: up[v] = up[up[v]]; v = up[v]
+		return v
+	var full: PackedInt32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	for t in range(0, full.size(), 3):
+		var a: int = root.call(full[t])
+		for c in [1, 2]:
+			var b: int = root.call(full[t + c])
+			if b != a: up[b] = a
+	var areas := func(ix: PackedInt32Array) -> Dictionary:
+		var d := {}
+		for t in range(0, ix.size(), 3):
+			var r: int = root.call(ix[t]); d[r] = d.get(r, 0.0) + (P[ix[t + 1]] - P[ix[t]]).cross(P[ix[t + 2]] - P[ix[t]]).length()
+		return d
+	var af: Dictionary = areas.call(fine)
+	var ac: Dictionary = areas.call(idx)
+	var sum := 0.0
+	for r in af: sum += af[r]
+	var back := {}
+	for r in af:
+		if af[r] > sum * 0.015 and ac.get(r, 0.0) < af[r] * 0.5: back[r] = true
+	if back.is_empty(): return idx
+	var out := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		if not back.has(root.call(idx[t])): out.append_array(idx.slice(t, t + 3))
+	for t in range(0, fine.size(), 3):
+		if back.has(root.call(fine[t])): out.append_array(fine.slice(t, t + 3))
+	return out
 
 ## The importer drops small round things first: eyes, furnace mouths and the wind-up key's red heart (the weak spot). Put them back.
 static func _keep_glow(mesh: Mesh, arr: Array, idx: PackedInt32Array) -> PackedInt32Array:
