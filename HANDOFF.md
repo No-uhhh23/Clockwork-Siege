@@ -1029,10 +1029,14 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 `tools/models/README.md`.** One builder file per mob (`tools/models/mobs/<model>.js`), so threads can work side by side.
 
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
-  kohitsuji (minitread), ne (scuttler), inu (hound), hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade). The other 44 keep V6.2's shapes, smoothed.
-- **Open**: hand redesigns of the other 44; the 15 bosses / giants (built by V6.2's `Bosses.ensureGeo` as body + pivot parts, which
-  `build.js` does not cover yet); troops. Seen: tinder's head floats over its body; claws sit apart from the feet on snapper, pangolin and
-  roller; golem, bellram, marauder and ape look like stacked balls.
+  kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
+  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade).
+- **Bosses and giants**: all 15 smoothed (23-66k triangles, 16 MB), same pivots; their turning parts now wear the body's own iron
+  (`Bosses._part_mat`) instead of the plain model material. Their break-apart cut starts from a distance mesh (16,000 triangles).
+- **Open**: hand redesigns of the other 47 foes (six threads, one per group, Dec 21) and of the 15 bosses / giants (this thread); troops.
+  Seen: tinder's head floats over its body; claws sit apart from the feet on snapper, pangolin and roller; golem, bellram, marauder and
+  ape look like stacked balls. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before this work too);
+  use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed 4 of 4 (as did the code before it).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
   dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.
 - `ks_mob.gdshader` / `ks_frac.gdshader` share `ks_mob_iron.gdshaderinc` (scratches, pitting, rust from `assets/fx/mob_detail.png`,

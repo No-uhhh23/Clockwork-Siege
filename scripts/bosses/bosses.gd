@@ -161,6 +161,19 @@ func on_spawn(e: Foe) -> void:
 	_sfx("bossHorn", {"x": e.x, "z": e.z})
 	_shake(0.6)
 
+## the turning parts wear the body's own iron (they are plain meshes, without the body's per-instance data): full menace, like the body
+var _pmat := {}
+func _part_mat(own: bool) -> ShaderMaterial:
+	if not _pmat.has(own):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/ks_mob.gdshader")
+		m.set_shader_parameter("menace", 1.0); m.set_shader_parameter("own_glow", own)
+		load("res://scripts/enemies/enemies.gd").setup_mat(m); _pmat[own] = m
+	var E := _E()
+	if E and E.get("_mat"):
+		var d: Variant = E._mat.get_shader_parameter("detail")
+		_pmat[own].set_shader_parameter("detail", d if d != null else true)
+	return _pmat[own]
+
 func _make_inst(e: Foe) -> Dictionary:
 	var root := Node3D.new(); root.name = "%s_%d" % [e.id, e.uid]
 	root.rotation_order = EULER_ORDER_YXZ
@@ -182,6 +195,8 @@ func _make_inst(e: Foe) -> Dictionary:
 				(c as Node3D).position = Vector3(p[0], p[1], p[2])
 				(c as Node3D).rotation_order = EULER_ORDER_XYZ   # three.js Euler 'XYZ'
 				parts[String(c.name)] = c
+				var pm := _part_mat(e.def.has("g") and e.def.g.get("ownGlow", false))
+				for mi: MeshInstance3D in ([c] if c is MeshInstance3D else []) + c.find_children("*", "MeshInstance3D", true, false): mi.material_override = pm
 		model.free()
 	mm.mesh = _body.get(e.id)
 	mm.instance_count = 1
