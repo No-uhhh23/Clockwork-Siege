@@ -416,8 +416,31 @@ func _init() -> void:
 	var chp: float = C.hp
 	C.hurt(1e6)
 	var out_ok: bool = C.pilot == null and C.rig == cap_rig and cap_rig.root.visible and C.hp == chp
+	# a ranged automaton: LMB fires its musket at the barracks' rate, R the Volley, the rocket tube's Salvo
+	C.cmd = bar
+	C.set_pilot("musket", 3)
+	for i in 10: _tick()
+	var sm: int = S.combat.shots.size()
+	C.inp.atk = true
+	for i in 130: _tick()
+	C.inp.atk = false
+	var balls: int = S.combat.shots.size() - sm
+	for i in 20: _tick()
+	sm = S.combat.shots.size()
+	C.inp.throw_hit = true; _tick()
+	for i in 10: _tick()
+	var volley: int = S.combat.shots.size() - sm
+	C.set_pilot("rocket", 3)
+	for i in 10: _tick()
+	sm = S.combat.shots.size()
+	C.inp.throw_hit = true; _tick()
+	for i in 60: _tick()
+	var salvo: int = S.combat.shots.size() - sm
+	var pa_ready: bool = C.ready_k > 0.5
+	C.set_pilot("")
 	C.cmd = null
 	for i in 60: _tick()
+	_check(balls >= 2 and volley == 5 and salvo == 7 and pa_ready, "ranged automata: musket %d balls, Volley %d, Salvo %d rockets" % [balls, volley, salvo])
 	_check(piloting and big > 1.5 and hits1 > hits0 and rammed2 and out_ok and stomped and whirled,
 		"pilot: drives the automaton %s (scale %.2f), its blows hit %d, ram %s, a wreck puts him back on foot %s, stomp %s, whirl %s" % [piloting, big, hits1 - hits0, rammed2, out_ok, stomped, whirled])
 

@@ -121,6 +121,7 @@ var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
 var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
+var pa: CapPA   # the ranged automata, worked (cap_pa.gd)
 var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
 var tpa: CapTPA   # the ranged weapon worked in third person (cap_tpa.gd)
 var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
@@ -134,6 +135,7 @@ func _ready() -> void:
 	throws = CapThrow.new(self)
 	tpa = CapTPA.new(self)
 	gunfx = CapGunFx.new(self)
+	pa = CapPA.new(self)
 	cloth = CapCloth.new(self)
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
 	Bus.on("squadCommand", func(t = null, on = null, _c = null):   # Units.command / end_command: he drives the barracks' automaton while he leads
@@ -320,6 +322,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		var hp0 = ev(bt, "autoHp", null) if bt != null else null
 		pilot = { id = id, grade = grade, style = R.meta.get("style", ""), arms = arms, A = A, st = st, rig = R, saved = saved, t = bt, hp_max = hm, hp = minf(hm, float(hp0)) if hp0 != null else hm }
 		rig = R
+		pa.reset()
 		saved.g.visible = true   # (Units hid his own body while no automaton rig existed; the saved rig is hidden by its root)
 		act = null; combo_n = 0; _ps_on = false
 		if trail: trail.clear()
@@ -329,6 +332,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		if P.t != null and P.t is Object and "autoHp" in P.t: P.t.autoHp = P.hp
 		P.rig.root.queue_free()
 		rig = P.saved
+		pa.reset()
 		rig.root.visible = true; rig.g.visible = true
 		act = null; _ps_on = false
 		if trail: trail.clear()
@@ -565,7 +569,8 @@ func update_control(real_dt: float, dt: float) -> void:
 	guard = inp.aim and not busy and not rng and a_ != "axe" and cmd == null   # leading a squad, RMB rallies it instead (Units)
 	if inp.aim_down and not rng and a_ != "axe": parry_t = 0.22; combat_t = sim_t
 	if a_ == "axe" and inp.aim_down: art.throw_axes()   # the axes don't block: they fly
-	arms.update(self, dt, real_dt)
+	if pilot != null and pa.on(): pa.update(dt, real_dt)
+	else: arms.update(self, dt, real_dt)
 	# moving cancels a cut's follow-through (not the strike itself)
 	if l > 0.0 and A != null and A.kind == "cut" and A.t >= A.M.strikeEnd + 0.05 and not buf:
 		act = null; A = null; combo_t = 0.3
@@ -647,7 +652,8 @@ func update_control(real_dt: float, dt: float) -> void:
 			else: art.start_whirl()
 	# R: throw (no aiming: each throwable picks its own foes)
 	if inp.get("throw_hit", false):
-		if pilot != null:   # R while piloting: the Iron Stomp, a leaping ground-pound (cooldown)
+		if pilot != null and pa.on(): pa.special()   # R with a ranged automaton: its weapon's special
+		elif pilot != null:   # R while piloting: the Iron Stomp, a leaping ground-pound (cooldown)
 			var B = act
 			if stomp_cd > 0.0: Bus.emit("sfx", "deny", {}); Bus.emit("toast", "Iron Stomp ready in %d s" % ceili(stomp_cd))
 			elif B == null or B.kind == "pose" or (B.kind == "cut" and B.t >= B.M.strikeEnd): stomp_cd = 6.0; start_pilot_move(pilot.st.stomp, cam_yaw)
@@ -1165,7 +1171,13 @@ func pose(real_dt: float, dt: float) -> void:
 	block_k = damp(block_k, 1.0 if guard and (act == null or act.kind == "pose") else 0.0, 16, real_dt)
 	_base.lerp_from(carry_pose(), stance_pose(), guard_k)
 	var rng := not arms.is_melee()
-	if rng:
+	if rng and pilot != null:   # batch 34: the automaton WORKS its gun, bow, stars or spells (PA)
+		var rdy: bool = pa.aimK > 0.05 or (ctl and inp.atk) or sim_t - pa.relT < 0.6 or nearest_foe(12.0) != null
+		ready_k = damp(ready_k, 1.0 if rdy else 0.0, 12.0 if rdy else 3.0, real_dt)
+		pa.pose()
+		_base.lerp_from(pa.cy, pa.tp, ready_k)
+		tpa.hide()
+	elif rng:
 		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or arms.stabT > 0.02 or arms.sp_ready or nearest_foe(12.0) != null
 		ready_k = damp(ready_k, 1.0 if ready else 0.0, 12.0 if ready else 3.0, real_dt)
 		tpa.update(dt, real_dt)   # batch 32: the weapon is WORKED, not held still (draw, whirl, recoil, reload)
@@ -1258,7 +1270,7 @@ func pose(real_dt: float, dt: float) -> void:
 	smooth_body(P, dt)
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
 	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir), tpa.extras() if rng else {})
-	if rng: tpa.post()
+	if rng and pilot == null: tpa.post()
 	cloth.apply(dt)
 
 static func _pos(v: float) -> float: return 0.5 * (v + sqrt(v * v + 0.03))
