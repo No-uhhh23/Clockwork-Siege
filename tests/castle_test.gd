@@ -68,6 +68,7 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 	var C: Node = root.get_node("Castle")
 	var B: Node = root.get_node("Battle")
 	var E: Node = root.get_node("Enemies")
+	var G: Node = root.get_node_or_null("Game")
 	C.sim_p = C.fresh_castle() if profile == "fresh" else C.expected_castle(map, false)
 	if stub: C.name = "CastleOff"
 	B.manual = true
@@ -82,15 +83,16 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 		if B.state == "between":
 			if B.wave >= waves: break
 			B.call_wave()
-		if B.state == "victory" or B.state == "defeat": break
+		if B.state in ["victory", "defeat", "breach"]: break
 		for t in turrets:
 			t.dps = 30.0 * (1.0 + 0.4 * B.wave)
 			var e = E.find(t.x, t.z, t.rng, "first")
 			if e: E.damage(e, t.dps * dt, "pierce", t)
-		B.step(dt)
-		C.update(dt)   # Game.step_sim does this in the game (SIM_SYS)
+		if G: G.step_sim(dt)   # Battle.step + Towers, Combat, Castle... (SIM_SYS), as in the game
+		else:
+			B.step(dt); C.update(dt)
 		t_sim += dt
-	var held: int = B.wave - (1 if B.state == "defeat" else 0)
+	var held: int = B.wave - (1 if B.state in ["defeat", "breach"] else 0)
 	# only the castle's own guns credit Battle.stats.dmg here (the stand-in turrets keep theirs)
 	var out := {"waves": held, "state": B.state, "kills": B.stats.kills, "stage": C.stage(), "works": C.P.works.duplicate(), "castle_dmg": float(B.stats.get("dmg", 0))}
 	B.cleanup()

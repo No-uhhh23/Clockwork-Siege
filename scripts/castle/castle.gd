@@ -582,7 +582,7 @@ func batter_outer(e: Foe, s: Dictionary, dmg: float) -> void:
 	if flag_n("wallThorns"):
 		Enemies.damage(e, (10.0 + 4.0 * stage()) * flag_n("wallThorns"), "melee", src)
 		_fxc(&"sparks", [hx, hy, hz, 3, 3, [3, 2.6, 2], 0.3, 0.06])
-	_sfx("gateHit", {"x": hx, "z": hz, "size": dmg * 0.5})
+	_sfx("gateHit", {"x": hx, "z": hz})
 	if s.hp <= 0.0:
 		s.hp = 0.0; s.broken = true; e.outer_sec = null
 		view.sync_perim()
@@ -636,7 +636,7 @@ func batter(e: Foe) -> void:
 	hit_t = 0.4; last_hit_a = a
 	hit_log.append({"t": _sim_t, "a": a})
 	if hit_log.size() > 30: hit_log.pop_front()
-	_sfx("gateBreak" if e.boss else "gateHit", {"x": hx, "z": hz, "size": dmg})
+	_sfx("gateBreak" if e.boss else "gateHit", {"x": hx, "z": hz, "size": "L" if dmg >= 4.0 else "M"})
 	if e.boss or dmg >= 4.0: KsU.shake(minf(0.6 if e.boss else 0.35, 0.12 + dmg * 0.02), hx, hz)
 	_emit("castleHit", e, dmg, a)
 	if B.gate <= 0.0:
