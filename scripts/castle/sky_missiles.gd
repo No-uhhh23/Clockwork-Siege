@@ -95,7 +95,7 @@ func build_racks() -> void:
 	_lvk = k; _stg = st
 
 func _proj(nm: String) -> Node3D:
-	var path := "res://assets/models/projectiles/%s.glb" % nm
+	var path := KsU.mpath("res://assets/models/projectiles/%s.glb" % nm)
 	if not ResourceLoader.exists(path): return null
 	return (load(path) as PackedScene).instantiate()
 

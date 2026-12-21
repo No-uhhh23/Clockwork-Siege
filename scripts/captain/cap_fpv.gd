@@ -36,7 +36,7 @@ var _samp := {}     # MeshInstance3D -> PackedVector3Array: up to ~48 of its ver
 
 func _init() -> void:
 	name = "FPV"
-	var s: Node3D = (load("res://assets/models/fpv/arms.glb") as PackedScene).instantiate()
+	var s: Node3D = (load(KsU.mpath("res://assets/models/fpv/arms.glb")) as PackedScene).instantiate()
 	var root: Node3D = s.get_child(0)
 	for side in ["R", "L"]:
 		var n: Node3D = root.get_node(side)
@@ -58,7 +58,7 @@ static func key_for(k: String, si: int) -> String:
 func build_weapon(k: String) -> void:
 	if W: W.queue_free()
 	W = null; g = null; ex = null; p = {}; meta = {}
-	var path := "res://assets/models/fpv/w_%s.glb" % k
+	var path := KsU.mpath("res://assets/models/fpv/w_%s.glb" % k)
 	if not ResourceLoader.exists(path): return
 	var s: Node3D = (load(path) as PackedScene).instantiate()
 	W = s
@@ -69,7 +69,7 @@ func build_weapon(k: String) -> void:
 		if not p.has(n.name): p[n.name] = n
 	_fpv_mark(s)
 	_samp.clear()
-	var mp := path.replace(".glb", ".json")
+	var mp := path.get_basename() + ".json"
 	if FileAccess.file_exists(mp): meta = JSON.parse_string(FileAccess.get_file_as_string(mp))
 	if ex: ex.transform = Transform3D.IDENTITY
 
@@ -550,7 +550,7 @@ var _thr_id := ""
 func _thr_model(id: String) -> void:
 	if _thr and _thr_id == id: return
 	if _thr: _thr.queue_free()
-	var path := "res://assets/models/fpv/thr_%s.glb" % id
+	var path := KsU.mpath("res://assets/models/fpv/thr_%s.glb" % id)
 	_thr = (load(path) as PackedScene).instantiate() if ResourceLoader.exists(path) else Node3D.new()
 	add_child(_thr); _thr_id = id
 	_fpv_mark(_thr)

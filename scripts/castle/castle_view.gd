@@ -74,7 +74,7 @@ func build(s: int, instant: bool) -> void:
 	var sh: Array = m.get("shrineLocal", [0, 0, 0])
 	var k: float = c._k
 	for i in rels.size():
-		var path := "res://assets/models/relics/%s.glb" % rels[i]
+		var path := KsU.mpath("res://assets/models/relics/%s.glb" % rels[i])
 		var rm := _inst(path)
 		if rm == null: continue
 		var a := float(i) / maxf(1, rels.size()) * TAU

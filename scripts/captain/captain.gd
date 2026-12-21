@@ -377,7 +377,7 @@ func gear_look() -> String:
 	if not look_from_gear or Ar == null or not Ar.has_method("look_tier"): return ""
 	var n: float = 2.0 * Ar.look_tier("armor") + Ar.look_tier("boots") + Ar.look_tier("helmet") + Ar.look_tier("weapon") + Ar.look_tier("banner")
 	var t := clampi(roundi(n / 6.0), 0, 12)
-	return "t%d" % t if ResourceLoader.exists("res://assets/models/looks/t%d.glb" % t) else ""
+	return "t%d" % t if ResourceLoader.exists(KsU.mpath("res://assets/models/looks/t%d.glb" % t)) else ""
 
 func armor_mul() -> float: return 100.0 / (100.0 + armor + (CMD_ARMOR if cmd != null else 0.0)) * (0.5 if cmd != null else 1.0)
 func S() -> float: return float(pilot.rig.meta.get("S", 2.0)) if pilot != null else CAP_SCALE

@@ -30,7 +30,7 @@ func _init() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-45, -30, 0); sun.light_energy = 1.3; sun.shadow_enabled = true; w.add_child(sun)
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); g.mesh = pm
 	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.33, 0.45, 0.25); g.material_override = gm; w.add_child(g)
-	var foe_ps: PackedScene = load("res://assets/models/enemies/" + Array(DirAccess.get_files_at("res://assets/models/enemies")).filter(func(f): return f.ends_with(".glb"))[0])
+	var foe_ps: PackedScene = load("res://assets/models/enemies/" + Array(DirAccess.get_files_at("res://assets/models/enemies")).filter(func(f): return f.ends_with(".glb") or f.ends_with(".scn"))[0])
 	var cols := 3; var sp := 26.0
 	for i in forms.size():
 		var x := (i % cols - (cols - 1) / 2.0) * sp; var z := floorf(i / float(cols)) * sp * 1.1

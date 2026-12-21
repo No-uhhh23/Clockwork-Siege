@@ -83,7 +83,9 @@ func _shake(k: float, x: float = INF, z: float = 0.0) -> void: KsU.shake(k, x, z
 func _hyp(x: float, z: float) -> float: return sqrt(x * x + z * z)
 func _sat(v: float) -> float: return clampf(v, 0.0, 1.0)
 func _ease(p: float) -> float: return p * p * (3.0 - 2.0 * p)   # V6.2 gEase
+var rings_drawn := 0   # telegraph rings sent to FX (or drawn as marks): bosses_test counts them
 func _ring(x: float, y: float, z: float, r: float, col: Array, life := 0.5, width := 1.0) -> void:
+	rings_drawn += 1
 	var F := FoeMath.sys("FX")
 	if F and F.has_method("ring"): F.ring(x, y, z, r, col, life, width)
 	else: marks.add(x, y, z, r, col, life)

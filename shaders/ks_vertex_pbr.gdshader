@@ -30,10 +30,9 @@ void vertex() {
 	v_hide = ks_deform(I, p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
-	if (ks_fpv > 0.5) {   // V6.2 drew the FPV rig in its own depth pass: here its depth is squeezed into the nearest tenth (reversed Z)
-		POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
-		POSITION.z = mix(POSITION.w, POSITION.z, 0.1);
-	}
+	// POSITION must be written on every path: once a shader writes it anywhere, Godot skips its own projection for all vertices
+	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
+	if (ks_fpv > 0.5) POSITION.z = mix(POSITION.w, POSITION.z, 0.1);   // V6.2 drew the FPV rig in its own depth pass: squeezed into the nearest tenth (reversed Z)
 }
 
 #include "res://shaders/ks_cel.gdshaderinc"

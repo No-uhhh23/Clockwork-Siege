@@ -29,7 +29,7 @@ func entry(name: String, id: String) -> Variant:
 
 ## Model scene for an exported V6.2 model: category is towers, vows, enemies, bosses, units, captain, relics.
 func model(category: String, id: String) -> PackedScene:
-	return load("res://assets/models/%s/%s.glb" % [category, id]) as PackedScene
+	return load(KsU.mpath("res://assets/models/%s/%s.glb" % [category, id])) as PackedScene
 
 ## Builder metadata saved next to a model (muzzles, eye, gunY, keyPos, part pivots...), or {}.
 func model_meta(category: String, id: String) -> Dictionary:
