@@ -164,7 +164,7 @@ window.HD = (() => {
     const n = HD.sides(r * scaleOf(this), 6, 14), pr = n > 7 ? [[0, -0.5], [1.12, -0.5], [0.95, -0.42], [0.74, -0.2], [0.48, 0.12], [0.2, 0.38], [0, 0.5]] : [[0, -0.5], [1.08, -0.5], [0.8, -0.28], [0.42, 0.16], [0, 0.5]];
     return this.revolve(pr.map(([a, b]) => [a * r, (down ? -b : b) * h]), n, { angle: 75, wear: 0.4 });
   };
-  // a tube through points (curved), radius r or [r0, r1, ...] or t => r. o: n sides, sub steps a span, flat [kx, ky] section, caps 'dome'|'none', twist
+  // a tube through points (curved), radius r or [r0, r1, ...] or t => r. o: n sides, sub steps a span, flat [kx, ky] section, caps 'dome'|'none' (an open tube: flip turns its outside out), twist
   MB.prototype.sweep = function (pts, r, o = {}) {
     const K = pts.length, loop = !!o.loop, sub = o.sub ?? (K === 2 ? 1 : 4), path = [], T = [];
     const g = (i) => loop ? pts[(i + K) % K] : (i < 0 ? pts[0].map((v, c) => 2 * v - pts[1][c]) : i >= K ? pts[K - 1].map((v, c) => 2 * v - pts[K - 2][c]) : pts[i]);
@@ -178,7 +178,7 @@ window.HD = (() => {
     for (let i = 0; i < N; i++) { const x = V().crossVectors(up, tan[i]).normalize(); up = V().crossVectors(tan[i], x).normalize(); sec.push([x, up.clone()]); }
     for (let i = 0; i < N; i++) { const rr = rad(T[i]), a = [], tw = (o.twist || 0) * T[i], [x, y] = sec[i]; for (let j = 0; j < n; j++) { const t = j / n * TAU + tw, c = Math.cos(t) * rr * kx, s = Math.sin(t) * rr * ky; a.push([path[i].x + x.x * c + y.x * s, path[i].y + x.y * c + y.y * s, path[i].z + x.z * c + y.z * s]); } rows.push(a); }
     if (!loop && o.caps !== 'none') { const dome = (i, s) => { const rr = rad(T[i]) * Math.min(kx, ky), row = rows[i], p = path[i], d = tan[i]; return (rr * S > HD.tol * 9 ? [[0.8, 0.35], [0.4, 0.6], [0, 0.68]] : rr * S > HD.tol * 2 ? [[0.66, 0.42], [0, 0.6]] : [[0, 0.5]]).map(([k, q]) => row.map(v => [0, 1, 2].map(c => p.getComponent(c) + (v[c] - p.getComponent(c)) * k + d.getComponent(c) * s * q * rr))); }; const a = dome(0, -1).reverse(), b = dome(N - 1, 1); rows.unshift(...a); rows.push(...b); }
-    return this.surf(rows, { close: true, loop, open: !loop && o.caps === 'none', angle: o.angle ?? 65, wear: o.wear ?? 0.5 });
+    return this.surf(o.flip ? rows.reverse() : rows, { close: true, loop, open: !loop && o.caps === 'none', angle: o.angle ?? 65, wear: o.wear ?? 0.5 });
   };
   // a bent armour plate lying on an ellipsoid (centre c, radii r): az0..az1 round the z axis (0 = up, + = +x), el0..el1 along z (-90..90,
   // degrees), thick t. o: rim (raised lip, x t), out (lift off the ellipsoid), rivets [count along, count across], riv (material), rr (size),
@@ -238,8 +238,18 @@ window.HD = (() => {
     return this.mesh(vs, fs, { nrm: this.warp ? null : N, col: o.col || pm, angle: 80, wear: o.wear ?? 0.6 });
   };
 
+  // a thick bent plate over any curved patch: f(u, v) -> point, u and v 0..1. o.c: a point behind the plate (its outside faces away from it),
+  // rim (raised lip, x t), thin (no lip, fewer triangles: scales)
+  MB.prototype.bent = function (f, nu, nv, t, o = {}) {
+    const e = 1e-3, g = (u, v) => V(...f(u, v)), nr = (u, v) => V().crossVectors(V().subVectors(g(u, Math.min(1, v + e)), g(u, Math.max(0, v - e))), V().subVectors(g(Math.min(1, u + e), v), g(Math.max(0, u - e), v))).normalize();
+    const s = o.c && nr(0.5, 0.5).dot(g(0.5, 0.5).sub(V(...o.c))) < 0 ? -1 : 1, lip = o.rim ?? 0.5, lu = g(0, 0.5).distanceTo(g(0.5, 0.5)) + g(0.5, 0.5).distanceTo(g(1, 0.5)), lv = g(0.5, 0).distanceTo(g(0.5, 1)), w = Math.min(t * 1.5, lu * 0.12, lv * 0.12);
+    const axis = (n, l) => { const q = w / l, m = Array.from({ length: n - 1 }, (_, i) => [lerp(q * 1.3, 1 - q * 1.3, (i + 1) / n), 1]); return o.thin ? [[0, -0.6], [0, 1], ...m, [1, 1], [1, -0.6]] : [[0, -1], [0, 0.7 + lip * 0.5], [q * 0.6, 1 + lip], [q * 1.3, 1], ...m, [1 - q * 1.3, 1], [1 - q * 0.6, 1 + lip], [1, 0.7 + lip * 0.5], [1, -1]]; };
+    const U = axis(nu, lu), W = axis(nv, lv), rows = W.map(([v, hv]) => U.map(([u, hu]) => { const m = Math.min(hv, hu), h = m < 1 ? m : Math.max(hv, hu), p = g(u, v), n = nr(u, v); return [p.x + n.x * s * h * t, p.y + n.y * s * h * t, p.z + n.z * s * h * t]; }));
+    return this.surf(s < 0 ? rows.reverse() : rows, { open: true, angle: o.angle ?? 50 });
+  };
+
   for (const k in hd) hd[k] = HD.count(k, hd[k]);
-  for (const k of ['thorn', 'sweep', 'shell', 'rivet', 'sheet', 'sculpt', 'revolve', 'surf']) MB.prototype[k] = HD.count(k, MB.prototype[k]);
+  for (const k of ['thorn', 'sweep', 'shell', 'rivet', 'sheet', 'sculpt', 'revolve', 'surf', 'bent']) MB.prototype[k] = HD.count(k, MB.prototype[k]);
 
   // ------------------------------------------------------------------------------------------------ the mob kit, HD versions
   HD.kit = (B, K) => {
@@ -302,6 +312,26 @@ window.HD = (() => {
       B.mat(K.iron); B.sweep([[knee[0] + L * 0.5, H * 0.74, at(knee, foot, 0.26)[2]], [knee[0] + L * 0.72, H * 0.55, at(knee, foot, 0.45)[2]], [knee[0] + L * 0.86, H * 0.42, at(knee, foot, 0.58)[2]]], [r * 0.98, r * 1.2, r * 0.85], { sub: 2, wear: 1 });
       B.mat(K.spike); K.seg([foot[0], r * 1.3, foot[2]], [foot[0] + sx * r * 0.2, 0, foot[2] + r * 0.2], r * 0.5, 0); B.nospin(); return K;
     };
+    // a back plate of the serpents: bent over a body of radius r at z, its rear edge flared over the next one. o: az [from, to] degrees (0 = up,
+    // + = +x), wx / wy (width, height x r), flare, peak / lobe (how far the rear edge reaches back at the middle / the ends, x len), rivets
+    K.tergite = (z, y, r, len, o = {}) => { const [a0, a1] = o.az || [-108, 108], D = Math.PI / 180, wx = o.wx || 1, wy = o.wy || 1, fl = o.flare ?? 0.14, t = o.t || r * 0.09, S = HD.sides(r, 14, 40);
+      const f = (q, v) => { const a = lerp(a0, a1, q) * D, k = 1 + (o.out || 0) + fl * v * v, e = Math.abs(q * 2 - 1), back = (o.peak || 0) * Math.max(0, 1 - e * 2.6) + (o.lobe || 0) * Math.max(0, e * 1.7 - 0.7); return [Math.sin(a) * r * wx * k, y + Math.cos(a) * r * wy * k, z + len * (0.5 - v * (1 + back))]; };
+      B.bent(f, Math.max(4, Math.ceil(S * (a1 - a0) / 360)), o.nv || 3, t, { c: [0, y, z], rim: o.rim ?? 0.6 });
+      if (o.rivets) { const c = B.cur; B.mat(o.riv || K.brass); for (let i = 0; i < o.rivets; i++) { const p = f(lerp(0.09, 0.91, i / (o.rivets - 1)), 0.68); B.rivet([p[0], p[1] + (p[1] - y) / r * t, p[2]], [p[0] * 2, p[1] * 2 - y, p[2]], o.rr || r * 0.055); } B.cur = c; } return K; };
+    // V6.2's trainWheels, turned on a lathe: a tyre with raked thorns, a dished disc, a steel hub
+    K.wheels = (n, segL, r0, taper, wr, xk, o = {}) => { const N = HD.sides(wr, 12, 26), w = wr * 0.42; for (let i = 0; i < n; i++) { const z = -i * segL, x = r0 * (1 - i / (n + taper)) * xk + wr * 0.3; B.mat(K.dark); K.seg([-x, wr, z], [x, wr, z], wr * 0.16);
+      for (const sx of [-1, 1]) { B.spin(sx * x, wr, z, 1, 0, 0, 1 / Math.max(0.05, wr), 0); B.push().t(sx * x, wr, z).rz(-sx * Math.PI / 2);
+        B.mat(K.iron); B.revolve([[0, -w * 0.4], [wr * 0.86, -w * 0.48], [wr, -w * 0.3], [wr, w * 0.3], [wr * 0.9, w * 0.52], [wr * 0.76, w * 0.46]], N, { open: true, angle: 40 }); B.mat(K.rust); B.revolve([[wr * 0.76, w * 0.46], [wr * 0.7, w * 0.12], [wr * 0.36, w * 0.24]], N, { open: true, angle: 40 }); B.mat(K.steel); B.revolve([[wr * 0.36, w * 0.24], [wr * 0.33, w * 0.62], [wr * 0.18, w * 0.78], [0, w * 0.82]], 10, { open: true, angle: 45 });
+        B.mat(K.steel); const m = o.bolts ?? 5; for (let k = 0; k < m; k++) { const a = (k + 0.5) / m * TAU, c = Math.cos(a) * wr * 0.54, d = Math.sin(a) * wr * 0.54; B.rivet([c, w * 0.18, d], [c, w * 2, d], wr * 0.075); } B.pop();
+        B.mat(K.spike); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; K.spk([sx * x, wr + Math.cos(a) * wr * 0.95, z + Math.sin(a) * wr * 0.95], [0, Math.cos(a), Math.sin(a)], wr * 0.3, wr * 0.1); } B.nospin(); } } return K; };
+    // an armoured tentacle through pts, radius r0 -> r1: a smooth core under n lapped cuffs, thorns on its back, suckers below
+    K.tentacle = (pts, r0, r1, o = {}) => { const m = pts.length - 1, n = o.n || 5, to = o.to || 0.8, rad = (t) => lerp(r0, r1, Math.pow(t, 0.85)), at = (t) => { const x = clamp(t, 0, 1) * m, i = Math.min(m - 1, Math.floor(x)), g = (k) => pts[clamp(k, 0, m)]; return [0, 1, 2].map(c => cat(g(i - 1)[c], g(i)[c], g(i + 1)[c], g(i + 2)[c], x - i)); };
+      B.mat(K.dark); B.sweep(pts, rad, { sub: 2, n: HD.sides(r0, 8, 12) });
+      for (let i = 0; i < n; i++) { const a = i / n * to, b = (i + 1.06) / n * to, R = rad((a + b) / 2); B.mat(i % 2 ? K.iron : K.rust); B.sweep([at(a), at(lerp(a, b, 0.5)), at(b)], (t) => rad(lerp(a, b, t)) * (1.07 + 0.24 * t * t), { sub: 2, n: HD.sides(R * 1.2, 10, 16), caps: 'none', flip: true, wear: 1 });
+        const p = at(lerp(a, b, 0.62)), q = at(lerp(a, b, 0.72)), l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) || 1, d = [0, 1, 2].map(c => (q[c] - p[c]) / l), up = V(0, 1, 0).addScaledVector(V(...d), -d[1]).normalize(); B.mat(K.spike); K.horn([p[0] + up.x * R, p[1] + up.y * R, p[2] + up.z * R], [up.x - d[0] * 0.3, up.y - d[1] * 0.3, up.z - d[2] * 0.3], R * 1.7, R * 0.3, 0.3, d); }
+      B.mat(K.bone); const k = o.suckers ?? 8; for (let i = 0; i < k; i++) { const t = lerp(0.3, 0.96, i / (k - 1)), p = at(t), q = at(t + 0.02), d = V(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize(), up = V(0, 1, 0).addScaledVector(d, -d.y).normalize(), sd = V().crossVectors(up, d), R = rad(t) * (t < to ? 1.2 : 0.95); for (const s of [-1, 1]) { const v = sd.clone().multiplyScalar(s * 0.8).addScaledVector(up, -0.6); B.rivet([p[0] + v.x * R, p[1] + v.y * R, p[2] + v.z * R], [p[0] + v.x * R * 2, p[1] + v.y * R * 2, p[2] + v.z * R * 2], R * 0.3); } } return K; };
+    // the self-winding spring's green gear (V6.2 mobTraits' regen, facing z) with a light glowing part, so the distance meshes can keep it: return regen: 1
+    K.regen = (x, y, z, r) => { B.spin(x, y, z, 0, 0, 1, 0, -3); B.push().t(x, y, z).rx(Math.PI / 2); B.mat(['#4fe08c', 0.3, 0.2, 1.6]); B.revolve([[r * 0.78, r * 0.16], [r * 0.9, 0], [r * 0.78, -r * 0.16], [r * 0.62, 0], [r * 0.78, r * 0.16]], 14, { open: true, wear: 0 }); B.mat(K.brass); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; B.push().ry(a).t(r * 0.94, 0, 0).box(r * 0.2, r * 0.2, r * 0.24).pop(); } B.pop(); B.nospin(); return K; };
     // a round head of iron with thorns all over it
     K.mace = (x, y, z, r, n = 10) => { B.mat(K.dark); K.ball(x, y, z, r); B.mat(K.iron); for (const a of [0, 1]) { B.push().t(x, y, z); if (a) B.rx(Math.PI / 2); hd.torus.call(B, r * 0.985, r * 0.09); B.pop(); } K.spikes(x, y, z, r, r, r, n, r * 0.72, r * 0.2, 7, -0.95); return K; };
     // spikes on an ellipsoid, as horns raked back
