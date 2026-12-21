@@ -171,6 +171,9 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
   godMode for big cards), `stat_snap` / `stat_show` (batch 53 card readout, CastleCards.take), `ambient_fx` (vents, pillars, braziers,
   ward, rods), battery / aura / rod FX, keep muzzles + back-blast + `draw_links` ribbons + breechLoad, sky artillery launch / flight /
   booms, every boon's particles (oil pour, bell dust ring, kami gusts, starfall crater, phoenix wings), walls open/close.
+  **Keep build switch** (V6.2 batch 5, for the Hud's "Switch build" button): `Castle.switch_free()`, `switch_cost()` (100 x keep
+  tier, free in prep), `offer_switch()` (the card screen; false when gold is short or no keep yet), `switch_build(id)` (same id = ask
+  its tier cards again); emits Bus "keepSwitch".
   `royal_mark.gd` (RoyalMark, V6.2 ~28494) shows Units.royal; Castle.update ticks Units.royal. Castle shader: KS_CASTLE surfaces
   (stone / plaster / wood / tile / thatch weathering + bump, fades 45-150 m, `detail` uniform from Perf tier in kit_lod) and the
   cel `light()`. Banner sway needs nothing: banners.scn keeps V6.2's swingT spin data (CUSTOM0) and ks_vertex_pbr sways it.
