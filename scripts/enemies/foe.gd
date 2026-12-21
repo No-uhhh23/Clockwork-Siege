@@ -200,6 +200,12 @@ var fl_r := 0.0
 # a boss's own state (Bosses)
 var boss_state: Variant = null
 var lod := false
+# Combat's hull cache (Combat.hull / is_big): good while def, scale and boss are what they were
+var _hull: Dictionary = {}
+var _hdef: Variant = null
+var _hsc := -1.0
+var _hboss := false
+var _hbig := false
 # Enemies' per-def cache (Enemies._cache_def) and the step's speed handed from pass 1 to pass 2
 var _cdef: Variant = null
 var _tr: Dictionary = {}

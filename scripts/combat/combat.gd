@@ -36,6 +36,8 @@ class Proj extends RefCounted:
 	var wave: Variant = null; var wave_hit := {}   # batch 50: the .50's torn air (wave_step)
 
 var E: Object = null           # Enemies (autoload or test stub)
+var _near_of: Object = null
+var _near_fast := false      # E hands over the foes in a radius itself (the real Enemies; test stubs only have for_radius)
 var auto_tick := true
 var sim_t := 0.0
 var projs: Array[Proj] = []
@@ -74,8 +76,10 @@ func enemies() -> Object:
 	return E
 
 func near(x: float, z: float, r: float) -> Array:
-	var out: Array = []
 	var en := enemies()
+	if en != _near_of: _near_of = en; _near_fast = en != null and en.has_method(&"in_radius")
+	if _near_fast: return en.in_radius(x, z, r)
+	var out: Array = []
 	if en: en.for_radius(x, z, r, func(e): out.append(e))
 	return out
 
@@ -104,11 +108,25 @@ func clear() -> void:
 
 # ---------- batch 36: big foes are struck all over a hull (a capsule along their heading) ----------
 func is_big(e: Variant) -> bool:
+	if e is Foe: _hull_foe(e); return (e as Foe)._hbig
+	return _is_big(e)
+
+func _is_big(e: Variant) -> bool:
 	var sz := KsU.size(e); var sc := KsU.f(e, &"scale", 1.0)
 	var under: Variant = KsU.dk(e, "under", null)
 	return bool(KsU.g(e, &"boss", false)) or sc > 1.25 or sz == "XL" or sz == "XXL" or sz == "BOSS" or (under is Dictionary and float(under.get("len", 0)) * sc > 3.4)
 
+## {r, z0, z1, y1, ext}: ext = how far it reaches from the foe's middle. Kept on the Foe while nothing it depends on changes
 func hull(e: Variant) -> Dictionary:
+	if e is Foe: _hull_foe(e); return (e as Foe)._hull
+	return _hull_of(e)
+
+func _hull_foe(e: Foe) -> void:
+	if e._hsc == e.scale and e._hboss == e.boss and is_same(e._hdef, e.def): return
+	e._hsc = e.scale; e._hboss = e.boss; e._hdef = e.def
+	e._hull = _hull_of(e); e._hbig = _is_big(e)
+
+func _hull_of(e: Variant) -> Dictionary:
 	var df: Variant = KsU.g(e, &"def")
 	var H: Variant = df.get("_hull") if df is Dictionary else null
 	if H == null:
@@ -122,7 +140,7 @@ func hull(e: Variant) -> Dictionary:
 		H = {"z0": z0, "z1": z1, "y1": y1, "r": r}
 		if df is Dictionary: df["_hull"] = H
 	var sc := KsU.f(e, &"scale", 1.0)
-	return {"r": H.r * sc, "z0": H.z0 * sc, "z1": H.z1 * sc, "y1": H.y1 * sc}
+	return {"r": H.r * sc, "z0": H.z0 * sc, "z1": H.z1 * sc, "y1": H.y1 * sc, "ext": (maxf(absf(H.z0), absf(H.z1)) + H.r) * sc}
 
 ## a point on the hull: a = 0..1 tail to nose, l = -1..1 across, h = 0..1 up
 func hull_pt(e: Variant, a: float, l: float, h: float) -> Vector3:
@@ -165,8 +183,14 @@ func track_bigs() -> void:
 	var en := enemies()
 	if en and "list" in en:
 		for e in en.list:
-			if not KsU.alive(e): continue
-			var b := is_big(e); KsU.s(e, &"big", 1 if b else 0)
+			var b: bool
+			if e is Foe:
+				var fe: Foe = e
+				if not fe.alive: continue
+				_hull_foe(fe); b = fe._hbig; fe.big = 1 if b else 0
+			else:
+				if not KsU.alive(e): continue
+				b = is_big(e); KsU.s(e, &"big", 1 if b else 0)
 			if b:
 				out.append(e); var H := hull(e); br = maxf(br, maxf(-H.z0, H.z1) + H.r)
 	bigs = out; big_r = br
@@ -377,7 +401,7 @@ func step(p: Proj, dt: float) -> void:
 	var sx := p.x - ox; var sz := p.z - oz; var sy := p.y - oy; var seg_l := KsU.hyp(sx, sz)
 	for e in near((ox + p.x) / 2, (oz + p.z) / 2, seg_l / 2 + 1.2):
 		if not p.alive: break
-		if p.hit.has(e) or KsU.g(e, &"untargetable", false) or KsU.g(e, &"big", false): continue
+		if e.untargetable or e.big or p.hit.has(e): continue
 		var ex: float = e.x - ox; var ez: float = e.z - oz
 		var t := clampf((ex * sx + ez * sz) / (seg_l * seg_l), 0, 1) if seg_l > 1e-6 else 0.0
 		var cx := ox + sx * t; var cz := oz + sz * t; var cy := oy + sy * t
@@ -388,12 +412,16 @@ func step(p: Proj, dt: float) -> void:
 		if KsU.g(e, &"smoke", false) and KsU.f(e, &"reveal_t") <= 0 and not p.st.get("detect", false) and not p.manual: continue
 		hit_enemy(p, e, cx, cy, cz)
 	if p.alive and bigs.size():
+		var mx := (ox + p.x) / 2; var mz := (oz + p.z) / 2; var reach := KsU.hyp(p.x - ox, p.z - oz) / 2 + p.radius + 0.01
 		for e in bigs:
-			if not KsU.alive(e) or KsU.g(e, &"untargetable", false) or p.hit.has(e): continue
-			if KsU.g(e, &"smoke", false) and KsU.f(e, &"reveal_t") <= 0 and not p.st.get("detect", false) and not p.manual: continue
+			if not e.alive or e.untargetable: continue
+			var H := hull(e); var bx: float = e.x - mx; var bz: float = e.z - mz; var lim: float = reach + H.ext
+			if bx * bx + bz * bz > lim * lim: continue   # too far to touch any part of its hull
+			if p.hit.has(e): continue
+			if e.smoke and e.reveal_t <= 0 and not p.st.get("detect", false) and not p.manual: continue
 			var q := hull_hit(e, ox, oz, p.x, p.z, p.radius)
 			if q.is_empty(): continue
-			var cy: float = oy + sy * q[2]; var H := hull(e)
+			var cy: float = oy + sy * q[2]
 			if cy < e.y - 0.3 or cy > e.y + H.y1 + 0.5: continue
 			hit_enemy(p, e, q[0], cy, q[1])
 			if not p.alive: break
@@ -862,7 +890,7 @@ func update_zones(dt: float) -> void:
 		z.tick -= dt
 		var tick_now: bool = z.tick <= 0
 		if tick_now: z.tick = 0.25
-		if z.dps or z.slow or z.hold or z.get("decay"):
+		if (z.dps and tick_now) or z.slow or z.hold:
 			for e in near(z.x, z.z, z.r):
 				if KsU.g(e, &"kite", false) and not z.air: continue
 				if z.dps and tick_now: damage(e, z.dps * 0.25, z.get("dtype", "fire"), z.get("src"), {"dot": true})

@@ -936,14 +936,13 @@ func find(x: float, z: float, rng: float, mode: String = "first", opts: Dictiona
 		if ground_only and e.kite: continue
 		if exclude != null and exclude.has(e): continue
 		if min_r > 0.0 and (e.x - x) ** 2 + (e.z - z) ** 2 < min_r * min_r: continue
-		if aim and not aim.can_aim(e): continue
 		var val := 0.0
 		match mode:
 			"first": val = -(e.path.L - e.s)
 			"last": val = e.path.L - e.s
 			"strong": val = e.hp + e.plates + (1e12 if e.boss else 0.0) + float(e.def.get("totalHp", e.def.hp)) * 0.001
 			_: val = -((e.x - x) ** 2 + (e.z - z) ** 2)
-		if val > bv:
+		if val > bv and (aim == null or aim.can_aim(e)):   # the aim is the dear part: only asked of a foe that would win
 			bv = val; best = e
 	return best
 

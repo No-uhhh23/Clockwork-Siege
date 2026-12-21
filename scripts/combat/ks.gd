@@ -28,13 +28,23 @@ static func f(o: Variant, k: StringName, d: float = 0.0) -> float:
 
 ## e.def.<k> (enemy defs are dictionaries from data/enemy_defs.json)
 static func dk(e: Variant, k: String, d: Variant = 0.0) -> Variant:
+	if e is Foe: return (e as Foe).def.get(k, d)
 	var df: Variant = g(e, &"def")
 	return df.get(k, d) if df is Dictionary else (g(df, k, d) if df != null else d)
 
-static func center(e: Variant) -> float: return float(dk(e, "center", 0.6)) * f(e, &"scale", 1.0)
-static func rad(e: Variant) -> float: return float(dk(e, "rad", 0.8))
-static func size(e: Variant) -> String: return "BOSS" if g(e, &"boss", false) else str(dk(e, "size", "M"))
-static func alive(e: Variant) -> bool: return e != null and bool(g(e, &"alive", false))
+# (a real Foe answers directly: these run thousands of times a step in a surge; the reflective way is for tests' stand-ins)
+static func center(e: Variant) -> float:
+	if e is Foe: return float((e as Foe).def.get("center", 0.6)) * (e as Foe).scale
+	return float(dk(e, "center", 0.6)) * f(e, &"scale", 1.0)
+static func rad(e: Variant) -> float:
+	if e is Foe: return float((e as Foe).def.get("rad", 0.8))
+	return float(dk(e, "rad", 0.8))
+static func size(e: Variant) -> String:
+	if e is Foe: return "BOSS" if (e as Foe).boss else str((e as Foe).def.get("size", "M"))
+	return "BOSS" if g(e, &"boss", false) else str(dk(e, "size", "M"))
+static func alive(e: Variant) -> bool:
+	if e is Foe: return (e as Foe).alive
+	return e != null and bool(g(e, &"alive", false))
 
 static func hyp(x: float, z: float) -> float: return sqrt(x * x + z * z)
 static func hyp3(x: float, y: float, z: float) -> float: return sqrt(x * x + y * y + z * z)
@@ -72,12 +82,17 @@ static func ground_y(x: float, z: float) -> float:
 		if w.has_method(&"height"): return w.height(x, z)
 	return 0.0
 
+static var _fx_pool := {}   # pool name -> its object, for the FX node _fx_of
+static var _fx_of: Node = null
 static func fx(method: StringName, args: Array = []) -> void:
 	var n := node("FX")
+	if n != null and n == _fx_of and _fx_pool.has(method): _fx_pool[method].callv(&"add", args); return
 	if n and n.has_method(method): n.callv(method, args)
 	elif n and (n.get(method if method != &"spark" else &"spk") is Object) and n.get(method if method != &"spark" else &"spk").has_method(&"add"):
 		# V6.2 FX.add.add(...), FX.spk.add(...), FX.chunks.add(...), FX.rib.add(...): a pool by name
-		n.get(method if method != &"spark" else &"spk").callv("add", args)
+		if n != _fx_of: _fx_of = n; _fx_pool.clear()
+		_fx_pool[method] = n.get(method if method != &"spark" else &"spk")
+		_fx_pool[method].callv(&"add", args)
 	elif method in [&"beam", &"bolt", &"streak"]:
 		# two callers' orders: port (.., width, col) and V6.2 FX.bolt/streak (.., col, width): take whichever is the colour
 		var a6: Variant = args[6] if args.size() > 6 else 0.1
