@@ -97,9 +97,12 @@ func reset(p: float = 1.0, _c: Variant = null) -> void:
 func kill_swell() -> float:
 	var b := _b()
 	if not on() or b == null: return 1.0
-	var K: Dictionary = KsData.table("kill_k")
-	var p := mul() * wave_k(b.map_idx, maxi(1, b.wave))
-	return pow(clampf(p, 1.0, K.swellCap), K.swellPow)
+	var key := Vector3(P, b.map_idx, b.wave)
+	if key != _ks_key:   # (asked for every kill; the same all through a step)
+		var K: Dictionary = KsData.table("kill_k")
+		_ks = pow(clampf(P * wave_k(b.map_idx, maxi(1, b.wave)), 1.0, K.swellCap), K.swellPow); _ks_key = key
+	return _ks
+var _ks := 1.0; var _ks_key := Vector3(-1, -1, -1)
 
 func level() -> int: return roundi(log(P) / log(1.5))
 

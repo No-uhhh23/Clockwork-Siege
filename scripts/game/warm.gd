@@ -17,6 +17,7 @@ var _seen := {}
 var _drawn := {}            # shader + vertex format + shadow already drawn once
 var _shown: Array = []      # the tiny copies on screen now
 var _shown_n := 0
+var _msaa: Array = []       # MSAA settings still to be drawn once
 var _draw_t := 0.0          # seconds until the next look for undrawn things
 var _castle := {}           # the next castle stage's scenes, held until the castle gets there
 
@@ -35,6 +36,9 @@ func want(path: String, then: Callable, first := false) -> void:
 	else: _q.append([path, then])
 
 func _process(dt: float) -> void:
+	if _msaa.size():
+		var ms: int = _msaa.pop_front()
+		get_viewport().msaa_3d = ms if ms >= 0 else Perf.msaa_of(Perf.key())   # -1, the last one: back to the tier's own
 	if _shown.size():
 		_shown_n -= 1
 		if _shown_n <= 0:
@@ -84,7 +88,24 @@ func _draw_new() -> void:
 			cam.add_child(c)
 			c.position = Vector3(0, -0.4, -4.0)
 			_shown.append(c)
-	_shown_n = DRAW_FRAMES
+	_shown_n = DRAW_FRAMES + _msaa.size()
+
+## Auto quality moves the MSAA setting mid-battle, and every surface on screen then needs its shaders compiled again for it (17-30
+## at once, on the frame it changes): draw one frame with each setting it may pick while the battle's first frames load
+func _draw_msaa() -> void:
+	if DisplayServer.get_name() == "headless": return
+	_msaa = Perf.msaa_reach().slice(1)
+	if _msaa.size(): _msaa.append(-1)
+
+## a tower's shader and vertex layout, before the first one is raised
+func _draw_tower() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or DisplayServer.get_name() == "headless" or not Towers.list.is_empty(): return
+	var m := Tower.load_model("yagura", null)
+	if m.is_empty(): return
+	var h := Node3D.new(); h.add_child(m.root); h.scale = Vector3.ONE * 0.004
+	cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
+	_shown.append(h)
 
 func idle() -> bool: return _q.is_empty() and _busy.is_empty()
 
@@ -160,4 +181,8 @@ func battle(mi: int) -> void:
 	wave(Battle.next_wave)
 	Frac.want(Battle.next_wave)
 	if Frac.K.is_empty() and ids.size(): Frac.ready_now(str(ids.keys()[0]))   # one kind at once: its shader joins the first _draw_new
-	_draw_t = 0.01; _drawn.clear()   # at once, while the screen is still changing; a new realm's look can need new variants
+	# at once, while the screen is still changing; a new realm's look can need new variants
+	_draw_t = 0.0; _drawn.clear()
+	for n in _shown: if is_instance_valid(n): n.queue_free()
+	_shown.clear()
+	_draw_msaa(); _draw_new(); _draw_tower()

@@ -256,7 +256,7 @@ func update(dt: float) -> void:
 		if spawners.is_empty() and wave_time > 110.0:
 			for e in Enemies.list: e.frenzy = true
 		var fr := get_node_or_null("/root/Frac")
-		if spawners.is_empty() and Enemies.list.is_empty() and not (fr and fr.owed > 0):   # batch 47: a fallen giant may still spill its horde
+		if spawners.is_empty() and Enemies.list.is_empty() and Enemies._spill_q.is_empty() and not (fr and fr.owed > 0):   # batch 47: a fallen giant may still spill its horde
 			wave_cleared()
 	elif dev and (state == "between" or state == "prep"):
 		between_t = maxf(between_t, 3.0); bonus_t = 0.0
@@ -580,7 +580,7 @@ func compute_cxp(won: bool, first: bool) -> int:
 
 func on_kill(e: Foe, src: Variant) -> void:
 	stats.kills += 1
-	_sys_call("Spill", "on_death", [e])
+	if e.boss or e.heart_boss or e.titan: _sys_call("Spill", "on_death", [e])   # (only these spill)
 	Waves.siege.on_death(e)
 	var c := castle()
 	if c.get("src") == null or src != c.src:
@@ -590,8 +590,10 @@ func on_kill(e: Foe, src: Variant) -> void:
 		Bus.emit("bossDown", e)
 		raise_plot_tier()
 		if c.has_method("gain_upgrades"): c.gain_upgrades(3 if e.boss else 1, "warlord")
-	_sys_call("Sfx", "kill", [e.x, e.z, e.size, e.boss])
-	_sys_call("Loot", "on_kill", [e, src])
+	var sf := FoeMath.sys("Sfx")
+	if sf and sf.has_method("kill"): sf.kill(e.x, e.z, e.size, e.boss)
+	var lo := FoeMath.sys("Loot")
+	if lo and lo.has_method("on_kill"): lo.on_kill(e, src)
 	# tempo / thirst feedback (war drums, muramasa)
 	var t := FoeMath.sys("Towers")
 	if t and t.has_method("on_foe_killed"): t.on_foe_killed(e, src)

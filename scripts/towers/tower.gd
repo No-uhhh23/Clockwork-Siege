@@ -72,9 +72,12 @@ static func kill_level() -> Array: return KsU.data().table("kill_level")
 func next_xp() -> float:
 	if level <= 0: return 0
 	if level < 4: return XP_LEVEL[level + 1]
+	if _nx_stars == stars and _nx_v == xp_v: return _nx   # (asked for every blow the tower deals)
 	var need: float = XP_LEVEL[4] + xp_v
 	for k in stars + 1: need += xp_for_star(k)
+	_nx = need; _nx_stars = stars; _nx_v = xp_v
 	return need
+var _nx := 0.0; var _nx_stars := -1; var _nx_v := 0.0
 func prev_xp() -> float:
 	if level < 4: return XP_LEVEL[level]
 	var need: float = XP_LEVEL[4] + xp_v
@@ -431,6 +434,7 @@ func _castle_k(fn: StringName) -> float:
 	var C := KsU.node("Castle")
 	return float(C.call(fn, self)) if C and C.has_method(fn) else 1.0
 
+static var _xk0 := 0.0   # the two table factors of credit()'s XP share
 ## called by Enemies.damage for every point dealt by this tower
 func credit(dmg: float, e: Variant = null, dot := false) -> void:
 	if not (dmg > 0): return
@@ -440,14 +444,15 @@ func credit(dmg: float, e: Variant = null, dot := false) -> void:
 	var behind := maxf(0, (tw.max_level if tw else 1) - level)
 	# batch 6/14: tougher rams and swollen hordes don't speed up tower growth
 	var W := KsU.node("Waves"); var S: Variant = W.get("siege") if W else null
-	var xk := 1.0 / (float(KsU.data().table("b6_hp").ram) * float(KsU.data().table("horde").txp) * (float(S.mul()) if S != null and S.has_method(&"mul") else 1.0))
+	if _xk0 == 0.0: _xk0 = float(KsU.data().table("b6_hp").ram) * float(KsU.data().table("horde").txp)
+	var xk := 1.0 / (_xk0 * (float(S.mul()) if S != null and S.has_method(&"mul") else 1.0))
 	var C := KsU.node("Castle")
 	xp += dmg * xpm * 0.75 * (1 + behind * 0.6) * xk * (float(C.vet_k()) if C and C.has_method(&"vet_k") else 1.0)   # batch 37b: Veteran Crews
 	if KsU.alive(e):
-		var A: Array = KsU.g(e, &"t_ast", [])
+		var A: Array = e.t_ast if e is Foe else KsU.g(e, &"t_ast", [])
 		if A.is_empty() or A[0] != self:
 			A.erase(self); A.push_front(self); if A.size() > 3: A.resize(3)
-			KsU.s(e, &"t_ast", A)
+			if not e is Foe: KsU.s(e, &"t_ast", A)
 	if tw: tw.share_pool += dmg * xpm * 0.3
 	dmg_total += dmg
 	var P := KsU.node("Possess")

@@ -11,7 +11,7 @@ const P1_F := ["_sp", "age", "at_wall", "bleed_hemo", "bleed_n", "bleed_t", "blo
 	"charm_tick", "crowd_v", "dist", "doom_acc", "doom_t", "flash", "haste_t", "hop_cd", "hop_t", "hp", "kb_heat", "kb_v", "lunge_t", "mark_amt",
 	"mark_t", "mech_t", "poison_dps", "poison_t", "press_t", "reveal_t", "rot_n", "rot_t", "s", "slow_mul", "slow_t", "smoke", "smoke_until",
 	"spawn_t", "stagger_t", "step_acc", "stun_t", "thrust_t", "tuck", "tuck_cd", "tuck_t", "u_atk_t", "unwind", "v", "v_want", "voice_t",
-	"wall_t", "hole_k", "in_hole", "past_outer", "outer_sec", "alive"]
+	"wall_t", "hole_k", "in_hole", "past_outer", "outer_sec", "alive", "sg"]
 const CROWD_F := ["x", "z", "s", "sep", "cdx", "cdz", "follow_v", "herd_v", "press_t"]
 var G: Node; var B: Node; var E: Node
 
@@ -143,6 +143,8 @@ func _init() -> void:
 	# Enemies pass 1: same state, same seed, GDScript loop vs KsFoeStep.pass1 (damage, FX and sounds are called back twice: test only)
 	var t1g := 0; var t1c := 0; var W: Object = B.castle()
 	E.clear(); horde(n); E.quiet = true; root.get_node("Sfx").quiet = true
+	# KsU.spread postpones a step's extra sparks and splits, so the second run of a step would roll fewer dice than the first
+	KsU.spread = false
 	for st in steps:
 		horde(n)
 		if st % 20 == 0: stir()
@@ -153,6 +155,16 @@ func _init() -> void:
 		var WL: Node = root.get_node_or_null("Walls"); var seg0 := []
 		if WL: for sg in WL.segs: seg0.append(sg.duplicate())
 		var gate0: float = B.gate
+		var SG: Object = root.get_node("Waves").siege   # its batter bucket / stand / relief: spent by the first run, so rewind it too
+		var SGF := ["bucket", "bucket_t", "hurt", "stood", "stand", "relief", "reached"]
+		var sg0 := SGF.map(func(k): return SG.get(k))
+		var side := func() -> String:
+			var UL: Array = root.get_node("Units").list
+			var hp := 0.0; var al := 0
+			for u in UL:
+				hp += float(u.get("hp")); al += 1 if u.get("alive") else 0
+			return "units %d alive %d hp %.2f foes %d gate %.2f" % [UL.size(), al, hp, E.list.size(), B.gate]
+		var side0: String = side.call()
 		seed(st + 7)
 		var L1 := L0.duplicate(); var mv1: Array[Foe] = []
 		var cap: Node = root.get_node("Captain"); var bo: Node = root.get_node("Bosses")
@@ -165,10 +177,12 @@ func _init() -> void:
 			if E._pass1(e, dt, W, bo, cap): mv1.append(e)
 		t1g += Time.get_ticks_usec() - t0
 		var a := snap(P1_F)
+		var side1: String = side.call()
 		put(s0, P1_F)
 		if W: for i in sec0.size(): W.sec[i].merge(sec0[i], true)
 		if WL: for i in seg0.size(): WL.segs[i].merge(seg0[i], true)
 		B.gate = gate0
+		for k in SGF.size(): SG.set(SGF[k], sg0[k])
 		seed(st + 7)
 		var L2 := L0.duplicate(); var mv2: Array[Foe] = []
 		t0 = Time.get_ticks_usec()
@@ -176,11 +190,23 @@ func _init() -> void:
 		var r: PackedInt32Array = E._native().pass1(L2, dt, E.sim_t, E.freeze, E, W, cs, bo, cap, mv2)
 		t1c += Time.get_ticks_usec() - t0
 		var b := snap(P1_F)
+		if OS.get_environment("DBG") != "": print("DBGS st=%d | %s | %s | %s" % [st, side0, side1, side.call()])
 		if r[0] != n1 or r[1] != in1 or mv1.size() != mv2.size(): worst["p1_counts"] = maxf(worst.get("p1_counts", 0.0), absf(r[0] - n1) + absf(r[1] - in1) + absf(mv1.size() - mv2.size()))
 		for i in s0.size():
 			for j in P1_F.size():
 				a[i][j] = num(a[i][j]); b[i][j] = num(b[i][j])
 		if OS.get_environment("DBG") != "":
+			for i in s0.size():
+				var fs := []
+				for j in P1_F.size():
+					if absf(num(a[i][j]) - num(b[i][j])) > 1e-4: fs.append("%s %s->%s/%s" % [P1_F[j], s0[i][j], a[i][j], b[i][j]])
+				if fs.size():
+					var e: Foe = L0[i]
+					print("DBG1 st=%d i=%d %s boss=%s blk=%s hop=%s burst=%s alive0=%s burn=%s poi=%s bl=%s rot=%s doom=%s mech=%s charm=%s at_wall=%s s=%s L=%s | %s" % [st, i, e.id, e.boss, s0[i][P1_F.find("blocker")], e._hopper, e._burst, s0[i][P1_F.find("alive")], s0[i][P1_F.find("burn_t")], s0[i][P1_F.find("poison_t")], s0[i][P1_F.find("bleed_t")], s0[i][P1_F.find("rot_t")], s0[i][P1_F.find("doom_t")], e._mech, s0[i][P1_F.find("charm_t")], s0[i][P1_F.find("at_wall")], s0[i][P1_F.find("s")], e.path.L - e.wall_off, ", ".join(fs)])
+					if i > 0:
+						var p: Foe = L0[i - 1]
+						print("DBG1   prev %s at_wall=%s stun=%s wall_t=%s alive=%s->%s/%s hp=%s->%s/%s" % [p.id, s0[i-1][P1_F.find("at_wall")], s0[i-1][P1_F.find("stun_t")], s0[i-1][P1_F.find("wall_t")], s0[i-1][P1_F.find("alive")], a[i-1][P1_F.find("alive")], b[i-1][P1_F.find("alive")], s0[i-1][P1_F.find("hp")], a[i-1][P1_F.find("hp")], b[i-1][P1_F.find("hp")]])
+					break
 			var wj := P1_F.find("wall_t"); var nd := 0
 			for i in s0.size():
 				if absf(a[i][wj] - b[i][wj]) > 1e-4:
@@ -191,6 +217,7 @@ func _init() -> void:
 		E.update(dt); root.get_node("Units").update(dt)
 		await process_frame
 	E.quiet = false; root.get_node("Sfx").quiet = false
+	KsU.spread = true
 	print("NATIVE foe pass 1: GDScript %.2f ms, C++ %.2f ms a step" % [t1g / 1000.0 / steps, t1c / 1000.0 / steps])
 	# Enemies.render: the per-foe loop both ways from the same foes; every slot's rows compared
 	var trg := 0; var trc := 0

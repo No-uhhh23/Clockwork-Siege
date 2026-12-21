@@ -65,7 +65,7 @@ func init() -> void:
 	on = true
 
 func _tier() -> String:
-	var p := get_node_or_null("/root/Perf")
+	var p := KsU.node("Perf")
 	return str(p.key()) if p and p.has_method("key") else "high"
 func _fx() -> Node: return get_node_or_null("/root/FX")
 func _gy(x: float, z: float) -> float: return KsU.ground_y(x, z)
@@ -354,6 +354,7 @@ func _write(M: Dictionary, j: int, e: Object, sc: float, rw: int) -> void:
 	var cy := cos(yw); var sy := sin(yw); var cp := cos(float(_g(e, "pitch", 0.0))); var sp := sin(float(_g(e, "pitch", 0.0))); var cr := cos(float(_g(e, "roll", 0.0))); var sr := sin(float(_g(e, "roll", 0.0)))
 	var b := Basis(Vector3(cy * cr + sy * sp * sr, cp * sr, -sy * cr + cy * sp * sr), Vector3(-cy * sr + sy * sp * cr, cp * cr, sy * sr + cy * sp * cr), Vector3(sy * cp, -sp, cy * cp)) * sc
 	var buf: PackedFloat32Array = M.buf; var o := j * STRIDE
+	M.buf = null   # the only holder now: a write to a shared packed array copies all of it
 	buf[o] = b.x.x; buf[o + 1] = b.y.x; buf[o + 2] = b.z.x; buf[o + 3] = e.x
 	buf[o + 4] = b.x.y; buf[o + 5] = b.y.y; buf[o + 6] = b.z.y; buf[o + 7] = e.y
 	buf[o + 8] = b.x.z; buf[o + 9] = b.y.z; buf[o + 10] = b.z.z; buf[o + 11] = e.z

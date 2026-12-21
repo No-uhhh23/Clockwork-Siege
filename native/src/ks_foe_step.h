@@ -22,6 +22,7 @@ public:
 	PackedInt32Array pass1(const Array &list, double dt, double sim_t, bool freeze, Object *enemies, Object *castle, const Dictionary &csnap,
 			Object *bosses, Object *cap, Array mv);
 	void pass2(const Array &mv, double dt, Object *ctx, Object *world);
+	Array pt();
 	void render(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool bosses_draw, Object *enemies);
 };
 

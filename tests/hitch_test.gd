@@ -1,7 +1,7 @@
 extends SceneTree
 ## One-off hitches: plays the real battle through chosen waves (start, spawn burst, every foe killed, the clear) and lists every
 ## single call that took too long, by system, with what was happening. surge_profile.gd is the steady cost; this is the spikes.
-##   godot --headless --path . --script tests/hitch_test.gd -- [--realm=9] [--waves=1,5,10,20] [--ms=4] [--secs=20] [--draw=1] [--towers=4] [--hz=30] [--seed=1]
+##   godot --headless --path . --script tests/hitch_test.gd -- [--realm=9] [--waves=1,5,10,20] [--ms=4] [--secs=20] [--draw=1] [--quality=high] [--towers=4] [--hz=30] [--seed=1]
 ## With a renderer (xvfb-run -a godot --rendering-driver vulkan ...) it also counts pipelines compiled while drawing
 ## (RenderingServer PIPELINE_COMPILATIONS_DRAW: the kind that stalls a frame) per wave.
 ## Prints HITCH lines; HITCH PASS when no call inside a wave went over --max ms (default 0 = only report).
@@ -31,7 +31,7 @@ func _pipes() -> PackedInt64Array:
 
 func _init() -> void:
 	await process_frame
-	var realm := 9; var waves: Array = [1, 5, 10, 20]; var secs := 20.0; var towers := 4; var hz := 30.0; var mx := 0.0; var sd := 1; var draw := 1
+	var realm := 9; var waves: Array = [1, 5, 10, 20]; var secs := 20.0; var towers := 4; var hz := 30.0; var mx := 0.0; var sd := 1; var draw := 1; var quality := ""
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -43,6 +43,7 @@ func _init() -> void:
 			"towers": towers = int(kv[1])
 			"hz": hz = float(kv[1])
 			"max": mx = float(kv[1])
+			"quality": quality = kv[1]   # lite .. ultra: each has its own shader variants (MSAA, shadows)
 			"seed": sd = int(kv[1])
 			"draw": draw = int(kv[1])   # draw every n-th step only (software Vulkan is slow)
 	seed(sd)
@@ -54,6 +55,7 @@ func _init() -> void:
 	var S := root.get_node("Save")
 	S.data.story = {"intro": 1}
 	S.settings().intros = false; S.settings().tips = false
+	if quality != "": S.settings().quality = quality; root.get_node("Perf").apply_settings()
 	var t0 := Time.get_ticks_msec()
 	G.start_battle(realm - 1, null)
 	print("HITCH start_battle realm %d: %d ms" % [realm, Time.get_ticks_msec() - t0])

@@ -983,10 +983,17 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `Castle.stop_off` or Foe fields they use MUST be mirrored in native/src and rebuilt, then checked with
   `godot --headless --path . --script tests/native_test.gd` (same state + same RNG seed through both, every written field compared;
   PASS = max diff <= 1e-4). Same RNG call order, so sims/balance are unchanged.
+  The test rewinds every state pass 1 touches between the two runs (foe fields, castle sections, wall segments, gate, the siege
+  director's batter bucket/stand/relief); a rare wall_t mismatch on Noah's PC was the bucket not being rewound (test-only).
+  It also turns `KsU.spread` off for pass 1: postponed sparks/splits made the second run roll fewer dice (wall_t, voice_t mismatch).
 - Gains (cloud vCPU, 400 foes): crowd 5.5 -> 1.8 ms, pass 2 7.4-9.5 -> 2.3-2.6 ms, pass 1 6.1-6.9 -> 4.1-4.6 ms a step (pass 1 is
   bound by Object get/set on GDScript fields, ~60 ns each, and callbacks); Enemies.render 1.8 -> 1.1 ms a frame. Not worth it
   (same get/set bound): Interp capture/apply/restore. Frame costs that grow with the horde and belong to the effects thread: Sfx,
   Music, Hud, Threat (~0.4-0.7 ms each at 400 foes), Combat.update ~2.2 ms a step.
+- Pass 1 speed-ups (Dec 21, later): a native per-foe cache (`FoeC`, keyed by instance id, refreshed when `e.def` changes) of
+  everything fixed at spawn or by `_cache_def` (traits, rad, speed, size, fam, kite/boss/brute/train, gait surge/hz/acc), and field
+  reads through `Variant::get_named` on the current foe (~28 vs ~39 ns). If a port ever changes a foe's size, scale, gait, boss,
+  kite, brute or train after spawn, drop it from FoeC. Surge (cloud): pass 1 2.65 -> 1.67 ms, pass 2 2.5 -> 2.1, sim step 8.6 -> 7.3.
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
@@ -1056,7 +1063,14 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 - **Loot** coins are a typed `Coin`; `gold_mul()` is worked out once a step. **Minimap**: one transform a draw, 30 draws a second
   (V6.2: 12). **Threat**: stops counting foes at HUNT_AT.
 - `towers_battle_test` fails now and then on "charge dealt 0" (its battle is random; the code before this work does it too): run it again.
-- Open: chain kills in one step (a Blood Altar bloom killing ~24 foes) still cost one ~20 ms step; a music sting starting costs up to ~10 ms once.
+- **Chain kills** (one blast or Blood Altar bloom killing 15-30 foes in one step): ~610 -> ~330 us a kill on the cloud vCPU. Damage, deaths
+  and tower credit still happen at once. In an overloaded step only (`KsU.spread`): sparks, smoke, glows and rings past FX.BIRTHS, drops past
+  Loot.KILLS and the small foes out of the 3rd+ split follow over the next one to three steps; sweep() / bank_all() lay all waiting drops
+  first, and a wave waits for waiting splits. Measure: `surge_fx_profile -- --chain=30 --every=5` ("~chain"). parity_copy.sh turns
+  `spread` off (it shifts the dice), starts on a fixed frame and reseeds every step, so chain runs repeat; pass EXTRA="--chain=30 --every=5".
+- `perf_tiers_test` in the headless cloud can fail on "medium is slower than high" (no GPU; the code before this work does it too).
+- Open: a 25-kill chain is still ~8 ms in that step on the cloud vCPU (measure on the PC before doing more); a music sting starting
+  costs up to ~10 ms once.
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 
@@ -1070,6 +1084,10 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   copy per shader + vertex format (`_draw_new`), so shaders compile there: before, 12 pipelines compiled on the wave-start and
   first-foe frames (the 1.8 s freeze on Noah's RTX 3060 Ti fits this; not yet re-measured there). Then on loader threads: all sounds, a tower's next forms / vows, the next castle
   stage, the next wave's kinds. A new MultiMesh system: add its node to `DRAW_FROM`.
+  `_draw_msaa`: on Auto, the battle's first frames are drawn once with each MSAA setting Auto may pick (`Perf.msaa_reach`): a mid-battle step up
+  to High compiled 17 draw pipelines on one frame, now 3 (cloud Vulkan, cold). `_draw_tower`: the tower shader before the first tower.
+  Noah's PC (coordinator, 1caf675 vs 3d9d771): first-foe frame 36.7 ms -> under 20 cold. The one-off 1.8 s freeze never came back on either
+  version, so its cause is unproven. The first frame after the load got longer (65 -> 81 ms there, before `_draw_msaa`, which adds more).
 - Caches: KsData.model / model_meta, KsU.mpath and KsAu.stream keep what they loaded (freed scenes and sounds were re-read from disk mid-battle).
 - Save.persist writes on a worker (newest text wins; flushed on exit). Preview reads its picture back asynchronously. Hud lays out the
   next wave's banner 1 s into the break (kanji shaping: 3-9 ms).

@@ -12,6 +12,10 @@ static func mpath(p: String) -> String:
 	return _mpaths[p]
 static var _mpaths := {}
 
+## Overloaded steps (a chain of kills) may show their sparks, coins and spilled small foes one to three steps later instead of
+## stalling. tools/perf/parity_copy.sh turns it off: every one of them rolls dice, so spreading shifts the random stream.
+static var spread := true
+
 static func g(o: Variant, k: StringName, d: Variant = null) -> Variant:
 	if o == null: return d
 	if o is Dictionary: return o.get(k, d)

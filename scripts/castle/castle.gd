@@ -1188,7 +1188,11 @@ func shop_open(k: String) -> bool:
 	return pv == null or shop(pv) >= 3
 func gate_arm_k() -> float: return (1.0 - shop_fx("gatearm", shop("gatearm"))) * pow(0.9, boon("e_mountain"))
 func quarter_k() -> float: return 1.0 - shop_fx("quarter", shop("quarter"))
-func vet_k() -> float: return 1.0 + shop_fx("veteran", shop("veteran"))
+var _vet := 1.0; var _vet_lv := -1
+func vet_k() -> float:   # (every blow of every tower asks)
+	var lv := shop("veteran")
+	if lv != _vet_lv: _vet_lv = lv; _vet = 1.0 + shop_fx("veteran", lv)
+	return _vet
 func drill_hp_k() -> float: return 1.0 + shop_fx("drillH", shop("drills"))
 func purse() -> float: return shop_fx("purse", shop("purse"))
 func posts_n() -> int: return clampi(int(P.get("posts", 0)), 0, POSTS_MAX)
