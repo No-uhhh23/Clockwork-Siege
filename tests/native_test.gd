@@ -55,6 +55,16 @@ func stir() -> void:
 			L = e.path.L - e.wall_off
 			e.s = L - randf() * 12.0
 
+## Every horde slot's live rows (n first), kind by kind.
+func _slots() -> Array:
+	var out := []
+	for k in E._kinds:
+		if E._kinds[k].is_empty(): continue
+		for S in E._kinds[k].H.slots:
+			var r := PackedFloat32Array([S.n]); r.append_array(S.buf.slice(0, S.n * 20))
+			out.append(r)
+	return out
+
 func put(s: Array, fields: Array) -> void:
 	for i in s.size():
 		var e: Foe = E.list[i]
@@ -182,6 +192,28 @@ func _init() -> void:
 		await process_frame
 	E.quiet = false; root.get_node("Sfx").quiet = false
 	print("NATIVE foe pass 1: GDScript %.2f ms, C++ %.2f ms a step" % [t1g / 1000.0 / steps, t1c / 1000.0 / steps])
+	# Enemies.render: the per-foe loop both ways from the same foes; every slot's rows compared
+	var trg := 0; var trc := 0
+	for st in 60:
+		horde(n)
+		E.update(dt)
+		var l0: Array = E.list.map(func(e): return e.lod)
+		E.native_draw = false
+		var t0 := Time.get_ticks_usec(); E.render(); trg += Time.get_ticks_usec() - t0
+		var a := _slots()
+		for i in l0.size(): E.list[i].lod = l0[i]
+		E.native_draw = true
+		t0 = Time.get_ticks_usec(); E.render(); trc += Time.get_ticks_usec() - t0
+		var b := _slots()
+		var dm := 0.0
+		if a.size() != b.size(): dm = 1e9
+		else:
+			for i in a.size():
+				if a[i].size() != b[i].size(): dm = 1e9; break
+				for j in a[i].size(): dm = maxf(dm, absf(a[i][j] - b[i][j]))
+		worst["render"] = maxf(worst.get("render", 0.0), dm)
+		await process_frame
+	print("NATIVE render: GDScript %.2f ms, C++ %.2f ms a frame (incl. flush)" % [trg / 1000.0 / 60, trc / 1000.0 / 60])
 	var ok := true
 	for k in worst:
 		print("NATIVE   max diff %-9s %s" % [k, str(worst[k])])

@@ -5,6 +5,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <cmath>
 #include <unordered_map>
+#include <vector>
 
 using namespace godot;
 
@@ -138,6 +139,7 @@ double atk_dur(const String &m) {
 
 void KsFoeStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pass1", "list", "dt", "sim_t", "freeze", "enemies", "castle", "csnap", "bosses", "cap", "mv"), &KsFoeStep::pass1);
+	ClassDB::bind_method(D_METHOD("render", "list", "kinds", "view", "lod_k", "cam_on", "bosses_draw", "enemies"), &KsFoeStep::render);
 	ClassDB::bind_method(D_METHOD("pass2", "mv", "dt", "ctx", "world"), &KsFoeStep::pass2);
 }
 
@@ -694,4 +696,137 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 	}
 	PackedInt32Array out; out.append(n); out.append(n_in);
 	return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- render
+// Enemies.render's loop (scripts/enemies/enemies.gd): each living foe written once into its kind's KsHordeMesh slot
+// (distance tier x in/out of view), 20 floats: transform rows, (colour left as the slot's white), dist, fx bits, hide, bend.
+// H.begin() / H.flush() stay in GDScript. Slot buffers are taken once, written here, and handed back at the end.
+namespace {
+struct RN {
+	StringName alive{ "alive" }, boss{ "boss" }, id{ "id" }, H{ "H" }, rad{ "rad" }, tiers{ "tiers" }, k2{ "k2" }, slots{ "slots" },
+			x{ "x" }, y{ "y" }, z{ "z" }, scale{ "scale" }, size{ "size" }, _len_sz{ "_len_sz" }, _len{ "_len" }, lod{ "lod" },
+			n{ "n" }, cap{ "cap" }, buf{ "buf" }, grow{ "grow" }, spawn_t{ "spawn_t" }, yaw{ "yaw" }, tw_y{ "tw_y" }, atk_y{ "atk_y" },
+			pitch{ "pitch" }, roll{ "roll" }, dist{ "dist" }, flash{ "flash" }, burn_t{ "burn_t" }, slow_mul{ "slow_mul" },
+			stun_t{ "stun_t" }, unwind{ "unwind" }, mark_amt{ "mark_amt" }, charm_t{ "charm_t" }, warlord{ "warlord" },
+			brute{ "brute" }, heart_boss{ "heart_boss" }, phase{ "phase" }, hide{ "hide" }, tuck{ "tuck" }, bend{ "bend" },
+			bend_k{ "bend_k" }, size_len{ "size_len" }, cp{ "cp" }, fw{ "fw" }, rt{ "rt" }, up{ "up" }, cx{ "cx" }, sx{ "sx" },
+			cy{ "cy" }, sy{ "sy" }, on{ "on" };
+};
+RN *rn = nullptr;
+struct SlotW {
+	Object *S = nullptr; PackedFloat32Array buf; float *w = nullptr; int n = 0, cap = 0;
+	void take(Object *s) { S = s; buf = s->get(rn->buf); w = buf.ptrw(); n = int(s->get(rn->n)); cap = int(s->get(rn->cap)); }
+	void give() { S->set(rn->buf, buf); S->set(rn->n, n); }
+	void grow() { give(); S->call(rn->grow); take(S); }
+};
+const double VIEW_PAD = 1.0, SHADOW_PAD = 24.0;   // KsHordeMesh.VIEW_PAD / SHADOW_PAD
+const int STRIDE = 20;
+inline double out_back(double t) { const double c1 = 1.70158, c3 = c1 + 1.0; return 1.0 + c3 * std::pow(t - 1.0, 3) + c1 * std::pow(t - 1.0, 2); }
+} // namespace
+
+void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool bosses_draw, Object *EN) {
+	if (!rn) rn = new RN();
+	const RN &R = *rn;
+	bool cull = view->get(R.on).booleanize();
+	Vector3 cp0 = view->get(R.cp), fw = view->get(R.fw), rt = view->get(R.rt), up = view->get(R.up);
+	double cx = view->get(R.cx), sx = view->get(R.sx), cyy = view->get(R.cy), syy = view->get(R.sy);
+	std::vector<SlotW> sw;                         // every slot taken this frame
+	std::unordered_map<uint64_t, int> sw_at;      // Slot instance id -> sw index
+	String last_id; bool first = true;
+	Array slots; int tiers = 1; double reach = 1.0, k2 = 2.0; bool have = false;
+	int sidx[6] = { -1, -1, -1, -1, -1, -1 };     // this kind's slots in sw
+	int count = list.size();
+	for (int li = 0; li < count; li++) {
+		Object *e = list[li];
+		if (!e->get(R.alive).booleanize() || (bosses_draw && e->get(R.boss).booleanize())) continue;
+		String id = e->get(R.id);
+		if (first || id != last_id) {
+			first = false; last_id = id; have = false;
+			Variant k0 = kinds.get(id, Variant());
+			if (k0.get_type() == Variant::DICTIONARY && !Dictionary(k0).is_empty()) {
+				Object *H = Dictionary(k0).get(String("H"), Variant());   // k0.H (String keys)
+				if (H) {
+					have = true; reach = H->get(R.rad); tiers = H->get(R.tiers); k2 = H->get(R.k2); slots = H->get(R.slots);
+					for (int i = 0; i < 6; i++) sidx[i] = -1;
+				}
+			}
+		}
+		if (!have) continue;
+		double ex = e->get(R.x), ey = e->get(R.y), ez = e->get(R.z), esc = e->get(R.scale);
+		int off = 0;
+		Vector3 rel = Vector3(ex, ey, ez) - cp0;
+		if (cull) {
+			double dep = rel.dot(fw);
+			double past = std::max(std::abs(double(rel.dot(rt))) * cx - dep * sx, std::abs(double(rel.dot(up))) * cyy - dep * syy) - reach * esc;
+			if (past > VIEW_PAD) {
+				if (past > SHADOW_PAD) continue;
+				off = 1;
+			}
+		}
+		int lod = 0;
+		if (cam_on && tiers > 1) {
+			String sz = e->get(R.size);
+			double len;
+			if (String(e->get(R._len_sz)) != sz) { e->set(R._len_sz, sz); len = EN->call(R.size_len, sz); e->set(R._len, len); }
+			else len = e->get(R._len);
+			double dd = lod_k * clampd(len * esc * 0.5, 0.6, 3.0);
+			double d2 = rel.length_squared();
+			int el = e->get(R.lod);
+			double d1 = dd * (el > 0 ? 0.92 : 1.08);
+			if (d2 > d1 * d1) {
+				lod = 1;
+				if (tiers > 2) {
+					d1 = dd * k2 * (el > 1 ? 0.92 : 1.08);
+					if (d2 > d1 * d1) lod = 2;
+				}
+			}
+			e->set(R.lod, lod);
+		}
+		int si = lod * 2 + off;
+		if (sidx[si] < 0) {
+			Object *S = slots[si];
+			uint64_t iid = S->get_instance_id();
+			auto it = sw_at.find(iid);
+			if (it == sw_at.end()) { sw.emplace_back(); sw.back().take(S); it = sw_at.emplace(iid, int(sw.size()) - 1).first; }
+			sidx[si] = it->second;
+		}
+		SlotW &W = sw[sidx[si]];
+		int j = W.n;
+		if (j >= W.cap) W.grow();
+		W.n = j + 1;
+		float *buf = W.w;
+		double st = e->get(R.spawn_t);
+		double sc = (st < 1.0 ? out_back(st) : 1.0) * esc;
+		double yw = double(e->get(R.yaw)) + double(e->get(R.tw_y)) * 0.5 + double(e->get(R.atk_y));
+		double cy = std::cos(yw) * sc, sy = std::sin(yw) * sc;
+		int o = j * STRIDE;
+		double pit = e->get(R.pitch), rol = e->get(R.roll);
+		if (rol == 0.0 && pit == 0.0) {
+			buf[o] = cy; buf[o + 1] = 0.0f; buf[o + 2] = sy;
+			buf[o + 4] = 0.0f; buf[o + 5] = sc; buf[o + 6] = 0.0f;
+			buf[o + 8] = -sy; buf[o + 9] = 0.0f; buf[o + 10] = cy;
+		} else {
+			double cpp = std::cos(pit), spp = std::sin(pit), cr = std::cos(rol), sr = std::sin(rol);
+			double ysp = sy * spp, csp = cy * spp;
+			buf[o] = cy * cr + ysp * sr; buf[o + 1] = ysp * cr - cy * sr; buf[o + 2] = sy * cpp;
+			buf[o + 4] = cpp * sr * sc; buf[o + 5] = cpp * cr * sc; buf[o + 6] = -spp * sc;
+			buf[o + 8] = csp * sr - sy * cr; buf[o + 9] = sy * sr + csp * cr; buf[o + 10] = cy * cpp;
+		}
+		buf[o + 3] = ex; buf[o + 7] = ey; buf[o + 11] = ez;
+		buf[o + 16] = double(e->get(R.dist));
+		int64_t fx = 0;
+		double fl = e->get(R.flash);
+		if (fl > 0.0) fx = int64_t(std::round(std::min(fl, 1.0) * 15.0));
+		if (double(e->get(R.burn_t)) > 0.0) fx |= 16;
+		if (double(e->get(R.slow_mul)) < 1.0 || double(e->get(R.stun_t)) > 0.0 || double(e->get(R.unwind)) > 0.2) fx |= 32;
+		if (double(e->get(R.mark_amt)) > 0.0) fx |= 15 << 6;
+		else if (double(e->get(R.charm_t)) > 0.0) fx |= 9 << 6;
+		if (e->get(R.warlord).booleanize() || e->get(R.brute).booleanize() || e->get(R.heart_boss).booleanize() || e->get(R.boss).booleanize()) fx |= 1024;
+		buf[o + 17] = std::floor(std::fmod(double(e->get(R.phase)), 10.0) * 64.0) + 1024.0 * double(fx);
+		double tk = e->get(R.tuck);
+		buf[o + 18] = double(int64_t(e->get(R.hide))) + (tk > 0.01 ? std::min(0.98, tk) : 0.0);
+		buf[o + 19] = (double(e->get(R.bend)) + double(e->get(R.tw_y)) * 1.6) * double(e->get(R.bend_k));
+	}
+	for (SlotW &W : sw) W.give();
 }

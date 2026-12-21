@@ -221,6 +221,7 @@ func spawn(id: String, path: GamePath, s: float, lane: float, opts: Dictionary =
 ## Pass 2 was tried on WorkerThreadPool (Dec 21): GDScript property access on shared objects contends on atomic refcounts,
 ## so 4 threads ran it ~2x SLOWER than one. Keep it serial; speed comes from fewer lookups per foe.
 var native_on := true        # passes 1 and 2 in C++ (KsFoeStep) when the extension is loaded; tests flip it to compare
+var native_draw := true      # render's per-foe loop
 var native_p1 := true        # pass 1 alone (tests/native_test.gd compares each pass separately)
 var _nat: Object = null
 var _nat_tried := false
@@ -1086,6 +1087,11 @@ func render() -> void:
 	var perf := FoeMath.sys("Perf")
 	var lod_k: float = lod_d * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
+	if native_on and native_draw and _native():   # the same loop in C++ (KsFoeStep.render)
+		_nat.render(list, _kinds, V, lod_k, cam != null, bosses_draw, self)
+		for k in _kinds:
+			if not _kinds[k].is_empty(): _kinds[k].H.flush()
+		return
 	var last_id := ""
 	var H: KsHordeMesh = null
 	var reach := 1.0
