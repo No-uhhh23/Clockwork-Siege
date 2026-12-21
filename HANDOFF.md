@@ -43,8 +43,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Captain.warCall (B, sets Units.royal) and the flame-wave gear hooks are done (Captain chunks 19-20); Loot's old `glow` / FxPool.add error no longer reproduces (15-wave castle_test, loot_test clean).
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
-   Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
-   - **FX thread**: `Frac.boss(b)` (the real break-apart of a dead boss) and `Frac.on / fall(e) / lie(e)` for Spill's delayed burst.
+   Handoffs to other threads, all done: `Frac.boss(b)` landed with the FX thread (82ac914) along with Frac.on / fall / lie.
    - ~~Captain thread: route blade / slam blows through `Bosses.cap_dmg`~~ DONE (Captain chunk 19).
 10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-5c DONE (Dec 21)**, see "FX, fracture, render look".
    5a: `Frac.boss(b)` (a dead boss breaks open, pieces cut on a worker when it spawns), no SSAO, far scenery casts no sun shadow.
@@ -67,10 +66,9 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
-  Guards" below. Chunk 2 DONE (Dec 20): the captain leads a barracks squad on foot (Units.command / end_command). Still open:
-  the pilot automaton PA (Captain thread: set `Captain.pilot`), the captain's CMD_DMG / CMD_ARMOR / strikeSrc while leading
-  (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (DONE, brief 15), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
-  with Units.set_rally).
+  Guards" below. Chunk 2 DONE (Dec 20): the captain leads a barracks squad on foot (Units.command / end_command). The follow-ups are
+  done elsewhere: pilot automaton PA (Captain), CMD_DMG / strike_src while leading (Captain), Units.royal (Captain's War Call;
+  Castle ticks it, Units.reset clears it), the Move rally tile (brief 15), tower rally saved and restored in SAVE.run tower recs.
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
 **Surge lag:** chunks 1-2 DONE (Dec 21), see "Surge performance". Open: a rare 59 ms Battle step (wave start?), an optional
