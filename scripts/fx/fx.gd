@@ -201,9 +201,8 @@ func imm_add(x: float, y: float, z: float, size: float, col: Array, a := 1.0) ->
 	imm.imm_put(_imm_n, x, y, z, size * 0.62, col, a, now * 0.9 + _imm_n * 1.7)
 	_imm_n += 1
 func imm_end() -> void:
-	imm.mat.set_shader_parameter("now", now)
-	imm.mm.visible_instance_count = _imm_n; imm.mmi.visible = _imm_n > 0
-	if _imm_n: RenderingServer.multimesh_set_buffer(imm.mm.get_rid(), imm.buf)
+	if _imm_n: imm.mat.set_shader_parameter("now", now)
+	if imm.shown != _imm_n: imm.shown = _imm_n; imm.mm.visible_instance_count = _imm_n; imm.mmi.visible = _imm_n > 0
 
 # ------------------------------------------------------------------------------------------------------------- building blocks
 func sparks(x: float, y: float, z: float, n: int, speed: float, col: Array, life := 0.45, size := 0.12, up := 0.4) -> void:

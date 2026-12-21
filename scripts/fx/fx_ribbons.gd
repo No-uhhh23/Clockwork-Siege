@@ -4,7 +4,6 @@ extends RefCounted
 ## segment, written once when the ribbon is made; the shader faces it to the camera, narrows and dims it over its life and makes
 ## lightning crackle. Same arguments as V6.2's rib.add (taper true = narrows toward the end, 2 = a crescent; bm = a beam's {S, fade, fin}).
 
-const STRIDE := 20
 const SH := preload("res://shaders/fx/fx_ribbon.gdshader")
 
 var fx: Node
@@ -14,7 +13,8 @@ var q := 0
 var mm: MultiMesh
 var mmi: MultiMeshInstance3D
 var mat: ShaderMaterial
-var buf := PackedFloat32Array()
+var rid: RID                 # the MultiMesh on the RenderingServer: a birth writes its own row there
+var shown := 0               # instances drawn now
 var ends := PackedFloat32Array()
 var last_end := 0.0
 var dirty := false
@@ -37,7 +37,8 @@ func _init(owner: Node, parent: Node, cap_: int) -> void:
 	mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.custom_aabb = mm.custom_aabb; mmi.visible = false
 	parent.add_child(mmi)
-	buf.resize(cap * STRIDE); ends.resize(cap)
+	ends.resize(cap); rid = mm.get_rid()
+	RenderingServer.multimesh_instance_set_transform(rid, 0, Transform3D())   # the server sets up its row cache now, not at the first birth
 
 static func beam_w(s: float, B: Dictionary) -> float:
 	var fin: float = B.get("fin", 0.0); var fade: float = B.get("fade", 0.0)
@@ -77,27 +78,23 @@ func seg(ax: float, ay: float, az: float, bx: float, by: float, bz: float, w0: f
 	if ends[i] > now and not fx.pri: return
 	q = (q + 1) % cap
 	if i + 1 > n: n = i + 1
-	var o := i * STRIDE
-	var t0 := now + delay
-	buf[o] = ax; buf[o + 1] = ay; buf[o + 2] = az; buf[o + 3] = t0
-	buf[o + 4] = bx; buf[o + 5] = by; buf[o + 6] = bz; buf[o + 7] = maxf(0.001, life)
-	buf[o + 8] = w0; buf[o + 9] = w1; buf[o + 10] = k0; buf[o + 11] = k1
-	buf[o + 12] = float(col[0]); buf[o + 13] = float(col[1]); buf[o + 14] = float(col[2]); buf[o + 15] = jitter
-	buf[o + 16] = seed; buf[o + 17] = float(j); buf[o + 18] = flags; buf[o + 19] = 0.0
+	var t0 := now + delay   # rows: (a, born), (b, life), (width 0, width 1, brightness 0, brightness 1)
+	RenderingServer.multimesh_instance_set_transform(rid, i, Transform3D(Vector3(ax, bx, w0), Vector3(ay, by, w1), Vector3(az, bz, k0), Vector3(t0, maxf(0.001, life), k1)))
+	RenderingServer.multimesh_instance_set_color(rid, i, Color(col[0], col[1], col[2], jitter))
+	RenderingServer.multimesh_instance_set_custom_data(rid, i, Color(seed, j, flags, 0.0))
 	ends[i] = t0 + life
 	if t0 + life > last_end: last_end = t0 + life
 	dirty = true
 
 func flush(now: float) -> void:
+	if n == 0: return   # nothing alive, nothing drawn
 	mat.set_shader_parameter("now", now)
-	if n > 0 and now >= last_end and not dirty:
-		n = 0; q = 0; mm.visible_instance_count = 0; mmi.visible = false
+	if now >= last_end and not dirty:
+		n = 0; q = 0; shown = 0; mm.visible_instance_count = 0; mmi.visible = false
 		return
-	if dirty:
-		dirty = false
-		RenderingServer.multimesh_set_buffer(mm.get_rid(), buf)
-		mm.visible_instance_count = n; mmi.visible = n > 0
+	dirty = false
+	if shown != n: shown = n; mm.visible_instance_count = n; mmi.visible = true
 
 func clear() -> void:
-	n = 0; q = 0; last_end = 0.0; dirty = false; ends.fill(0.0)
+	n = 0; q = 0; shown = 0; last_end = 0.0; dirty = false; ends.fill(0.0)
 	mm.visible_instance_count = 0; mmi.visible = false

@@ -4,7 +4,6 @@ extends RefCounted
 ## flown on the GPU (gravity 22, bounces while the hit is >= 2.2 m/s, spin, shrink over the last 0.45 s), as V6.2's CPU loop did.
 ## The floor is the ground under where it was thrown (V6.2 tested the ground under it every frame).
 
-const STRIDE := 20
 const SH := preload("res://shaders/fx/fx_debris.gdshader")
 
 var fx: Node
@@ -14,7 +13,8 @@ var q := 0
 var mm: MultiMesh
 var mmi: MultiMeshInstance3D
 var mat: ShaderMaterial
-var buf := PackedFloat32Array()
+var rid: RID                 # the MultiMesh on the RenderingServer: a birth writes its own row there
+var shown := 0               # instances drawn now
 var ends := PackedFloat32Array()
 var last_end := 0.0
 var dirty := false
@@ -28,7 +28,8 @@ func _init(owner: Node, parent: Node, cap_: int, mesh: Mesh) -> void:
 	mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.custom_aabb = mm.custom_aabb; mmi.visible = false
 	parent.add_child(mmi)
-	buf.resize(cap * STRIDE); ends.resize(cap)
+	ends.resize(cap); rid = mm.get_rid()
+	RenderingServer.multimesh_instance_set_transform(rid, 0, Transform3D())   # the server sets up its row cache now, not at the first birth
 
 ## V6.2 Debris.add(x, y, z, vx, vy, vz, s, col, life, spin, bounce); false when the pool is full or thinned
 func add(x: float, y: float, z: float, vx: float, vy: float, vz: float, s: float, col: Array, life := 2.2, spin := 10.0, bounce := 0.35) -> bool:
@@ -39,28 +40,26 @@ func add(x: float, y: float, z: float, vx: float, vy: float, vz: float, s: float
 	if i + 1 > n: n = i + 1
 	var gy: float = fx.ground_y(x, z) + s * 0.3
 	if y < gy: y = gy
-	var o := i * STRIDE
 	var ax := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized()
-	buf[o] = x; buf[o + 1] = y; buf[o + 2] = z; buf[o + 3] = now
-	buf[o + 4] = vx; buf[o + 5] = vy; buf[o + 6] = vz; buf[o + 7] = life
-	buf[o + 8] = s; buf[o + 9] = y - gy; buf[o + 10] = (randf() * 0.6 + 0.7) * spin; buf[o + 11] = randf() * 100.0
-	buf[o + 12] = float(col[0]); buf[o + 13] = float(col[1]); buf[o + 14] = float(col[2]); buf[o + 15] = bounce
-	buf[o + 16] = ax.x; buf[o + 17] = ax.y; buf[o + 18] = ax.z; buf[o + 19] = 0.0
+	# rows: (x, y, z, born), (vx, vy, vz, life), (size, height over the floor, spin, phase)
+	var w := (randf() * 0.6 + 0.7) * spin
+	RenderingServer.multimesh_instance_set_transform(rid, i, Transform3D(Vector3(x, vx, s), Vector3(y, vy, y - gy), Vector3(z, vz, w), Vector3(now, life, randf() * 100.0)))
+	RenderingServer.multimesh_instance_set_color(rid, i, Color(col[0], col[1], col[2], bounce))
+	RenderingServer.multimesh_instance_set_custom_data(rid, i, Color(ax.x, ax.y, ax.z, 0.0))
 	ends[i] = now + life
 	if now + life > last_end: last_end = now + life
 	dirty = true
 	return true
 
 func flush(now: float) -> void:
+	if n == 0: return   # nothing alive, nothing drawn
 	mat.set_shader_parameter("now", now)
-	if n > 0 and now >= last_end and not dirty:
-		n = 0; q = 0; mm.visible_instance_count = 0; mmi.visible = false
+	if now >= last_end and not dirty:
+		n = 0; q = 0; shown = 0; mm.visible_instance_count = 0; mmi.visible = false
 		return
-	if dirty:
-		dirty = false
-		RenderingServer.multimesh_set_buffer(mm.get_rid(), buf)
-		mm.visible_instance_count = n; mmi.visible = n > 0
+	dirty = false
+	if shown != n: shown = n; mm.visible_instance_count = n; mmi.visible = true
 
 func clear() -> void:
-	n = 0; q = 0; last_end = 0.0; dirty = false; ends.fill(0.0)
+	n = 0; q = 0; shown = 0; last_end = 0.0; dirty = false; ends.fill(0.0)
 	mm.visible_instance_count = 0; mmi.visible = false
