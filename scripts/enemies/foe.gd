@@ -199,7 +199,7 @@ var fl_d := 1.0
 var fl_r := 0.0
 # a boss's own state (Bosses)
 var boss_state: Variant = null
-var lod := false
+var lod := 0                 # distance mesh drawn last frame (0 full, 1, 2)
 # Enemies' per-def cache (Enemies._cache_def) and the step's speed handed from pass 1 to pass 2
 var _cdef: Variant = null
 var _tr: Dictionary = {}

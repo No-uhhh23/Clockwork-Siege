@@ -12,7 +12,6 @@ uniform float emit_gain = 1.0;
 uniform float menace : hint_range(0.0, 1.0) = 0.5;   // MAT.menace (Enemies.set_menace)
 uniform bool detail = true;                           // uDetail (off on the lowest perf tiers)
 
-varying float v_hide;
 varying vec4 v_fx;      // hit, burn, slow, mark
 varying vec2 v_flag;    // full menace, own glow
 varying vec3 v_obj;     // model-space position (the detail rides with the body)
@@ -37,15 +36,15 @@ void vertex() {
 	v_flag = vec2(b10, b11);
 	v_obj = VERTEX;
 	vec3 p = VERTEX, n = NORMAL;
-	v_hide = ks_deform(vec4(I.x, phase, I.z, I.w), p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
+	float hide = ks_deform(vec4(I.x, phase, I.z, I.w), p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
+	if (hide > 0.5) VERTEX = vec3(0.0, 0.0, 1.0);   // a hidden part folds into one point (no discard: the depth and shadow passes need no fragment work)
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 
 #include "res://shaders/ks_cel.gdshaderinc"
 
 void fragment() {
-	if (v_hide > 0.5) discard;
 	vec3 c = srgb_to_linear(COLOR.rgb);
 	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y;
 	float men = max(menace, v_flag.x), ms = smoothstep(0.0, 1.0, men);
@@ -56,13 +55,16 @@ void fragment() {
 		float met = smoothstep(0.3, 0.7, metal) * (1.0 - step(0.25, glow));
 		float seam = smoothstep(0.462, 0.492, max(max(fq.x, fq.y), fq.z));
 		float riv = smoothstep(0.15, 0.07, length(fract(q * 2.0) - 0.5)) * smoothstep(0.4, 0.47, max(max(fq.x, fq.y), fq.z));
-		float rust = smoothstep(0.5, 0.78, mF(P * 2.1 + 1.3)) * mix(0.2, 1.0, ms);
-		float gr = mF(P * 1.2 + 4.0), run = smoothstep(0.58, 0.86, mN(vec3(P.x * 10.0, P.y * 0.9, P.z * 10.0))) * ms;
+		// the noise is the dear part of this shader: each layer is worked out only where it shows (same picture)
+		float gr = mF(P * 1.2 + 4.0);
 		vec3 k = c * mix(0.94 + 0.12 * gr, 0.74 + 0.4 * gr, ms);
-		k = mix(k, k * vec3(1.35, 0.72, 0.42) + vec3(0.06, 0.02, 0.004), rust * met * 0.7);
+		if (met > 0.0) {
+			float rust = smoothstep(0.5, 0.78, mF(P * 2.1 + 1.3)) * mix(0.2, 1.0, ms);
+			k = mix(k, k * vec3(1.35, 0.72, 0.42) + vec3(0.06, 0.02, 0.004), rust * met * 0.7);
+		}
 		k *= 1.0 - seam * 0.6 * met;
 		k = mix(k, k * 1.7 + vec3(0.035, 0.03, 0.025), riv * met);
-		k *= 1.0 - 0.3 * run;
+		if (ms > 0.0) k *= 1.0 - 0.3 * smoothstep(0.58, 0.86, mN(vec3(P.x * 10.0, P.y * 0.9, P.z * 10.0))) * ms;
 		k *= mix(mix(0.9, 0.58, ms), 1.0, smoothstep(-0.1, 0.9, P.y));
 		c = k;
 	}
