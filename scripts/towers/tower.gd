@@ -153,6 +153,7 @@ func rebuild() -> void:
 	KsU.call_sys("Units", &"sync_tower", [self])
 	flash_t = 1.0
 	if model.mat: model.mat.set_shader_parameter("charge", 1.0 if possessed else 0.0)
+	build_modules()
 	update_matrices()
 
 # ---------- gold enhancement, durability ----------
@@ -169,7 +170,7 @@ func enhance() -> bool:
 	var loot := KsU.node("Loot")
 	if loot and loot.has_method(&"spend") and not loot.spend(c): return false
 	spent += c; enh += 1
-	compute_stats()
+	compute_stats(); build_modules()
 	KsU.call_sys("Units", &"sync_tower", [self, true])
 	KsU.sfx("enhance", {"x": x, "z": z, "level": enh})
 	var tw := KsU.node("Towers"); if tw: tw.tower_up_pulse(self)
@@ -179,12 +180,22 @@ func enhance() -> bool:
 func ups() -> int: return maxi(0, level - 1) + enh + stars
 func vpw() -> int: return enh + stars
 
+## V6.2 buildModules: the reinforcement / star dressing (KsDress) and the TITAN halo
+func build_modules() -> void:
+	for n in [mods, mods2]: if n != null and is_instance_valid(n): n.queue_free()
+	mods = null; mods2 = null
+	if model.is_empty(): return
+	var d := KsDress.build(self)
+	mods = d.mods; mods2 = d.mods2; mods_spin = d.spin
+	build_god()
+
 # ---------- TITAN form (V6.2 batch 9/12) ----------
 ## after GOD_AT upgrades a tower may ascend (the player pays god_cost in the tower panel: Towers.ascend_god(t)); one at a time.
 ## Every GOD_EVERY s it unleashes its branch's power, worth GOD_DPS seconds of its own fire.
 const GOD_COST_K := 3.0; const GOD_EVERY := {"A": 7.0, "B": 5.0, "C": 6.0}; const GOD_DPS := 4.0
 const GOD_NAME := {"A": "Titan's Roar", "B": "Divine Judgment", "C": "Heaven's Barrage"}
 const GOLD := [5.0, 3.8, 1.4]
+var mods: Node3D = null; var mods2: Node3D = null; var mods_spin := false   # KsDress (V6.2 buildModules)
 var god_t := 0.0; var god_saved := false; var god_told := false; var god_g: Node3D = null
 ## eligible (god_on is the chosen form)
 var god: bool:
@@ -207,7 +218,7 @@ func check_god(silent := false) -> void:
 		if not god_told and not silent: god_told = true; KsU.emit("godReady", self)
 		return
 	god_on = true; god_t = 2.0
-	compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_god()
+	compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_modules()
 	if silent or auto: return
 	ascend_fx()
 
@@ -223,7 +234,7 @@ func ascend_fx() -> void:
 func lose_god() -> void:
 	if not god_on: return
 	god_on = false
-	compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_god()
+	compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_modules()
 	if model.size():
 		KsU.fx(&"ring", [x, y + 0.3, z, 6, [1.6, 1.3, 0.8], 0.6])
 		KsU.fx(&"smoke", [x, y + float(model.get("topY", 6.0)), z, 6, 1.6, [0.6, 0.55, 0.45], 0.5, 1.4, 1])
@@ -430,7 +441,7 @@ func check_stars() -> void:
 	if level < 4: return
 	var gained := 0
 	while xp >= next_xp() and gained < 5: stars += 1; gained += 1
-	if gained: compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); KsU.emit("star", self); check_god()
+	if gained: compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_modules(); KsU.emit("star", self); check_god()
 
 ## called by Enemies when this tower lands the killing blow
 func on_kill(e: Variant) -> void:
@@ -1122,10 +1133,13 @@ func update_traps(dt: float) -> void:
 		var tg: Variant = acquire()
 		var pt: Variant = null
 		if tg != null: var a: Variant = KsU.combat().lead(tg, x, y, z, 6); pt = Vector3(a.x, 0, a.z)
-		else:
-			var a := randf() * TAU; var rr := range_() * (0.4 + randf() * 0.45)   # TODO(port): V6.2 seeds the foes' likely lanes (nearestPathPoint)
-			pt = Vector3(x + cos(a) * rr, 0, z + sin(a) * rr)
-		cd = 1 / float(st.rate); throw_trap(pt)
+		else:   # seed the road even when idle
+			var pp: Variant = nearest_path_point(range_() * 0.85)
+			if pp != null:
+				var o: Variant = KsU.combat()._path_out()
+				pp.path.at(clampf(pp.s + (randf() - 0.5) * range_() * 0.8, 0, pp.path.L), (randf() - 0.5) * 2.6 * 1.6, o)   # World.PATH_HW
+				if KsU.hyp(o.x - x, o.z - z) < range_(): pt = Vector3(o.x, 0, o.z)
+		if pt != null: cd = 1 / float(st.rate); throw_trap(pt)
 	for q in trap_list:
 		q.tick -= dt
 		if q.tick > 0: continue
@@ -1143,6 +1157,17 @@ func update_traps(dt: float) -> void:
 		if q.charges <= 0:
 			q.alive = false
 			if q.get("mesh") and is_instance_valid(q.mesh): q.mesh.queue_free()
+
+## the nearest point of the foes' routes (World.paths); with within > 0 a random one of the routes that pass that close
+func nearest_path_point(within := 0.0) -> Variant:
+	var W := KsU.node("World"); var paths: Array = W.paths if W and W.get("paths") is Array else []
+	var best: Variant = null; var bd := 1e9; var cands: Array = []
+	for p in paths:
+		var nr: Dictionary = p.nearest(x, z)
+		var rec := {"path": p, "s": float(nr.s), "x": p.x[nr.i], "z": p.z[nr.i], "y": p.y[nr.i], "d": float(nr.d)}
+		if nr.d < bd: bd = nr.d; best = rec
+		if within > 0 and nr.d < within: cands.append(rec)
+	return cands.pick_random() if cands.size() else best
 
 func throw_trap(pt: Vector3) -> void:
 	var tr: Dictionary = st.traps
@@ -1184,6 +1209,7 @@ func set_possessed(on: bool) -> void:
 
 func animate(dt: float) -> void:
 	if model.is_empty(): return
+	if mods_spin and mods != null and is_instance_valid(mods): mods.rotation.y += dt * 0.9
 	var o: Dictionary = model.out; var g: Node3D = model.gunG
 	if recoil > 0:
 		recoil = maxf(0, recoil - dt * 4.5)
