@@ -50,7 +50,9 @@ func _init() -> void:
 	check(root.get_node("Hud").built, "the HUD is built")
 	check(TW.list.is_empty(), "no towers carried over from the title")
 	# ---- build: a right earned, the build cards, pick the Spirit Shrine
-	B.rights = 1
+	check(W.plots.all(func(p): return not p.open), "a real battle starts with every plot shut (V6.2)")
+	B.grant_rights(1)
+	check(W.plots.all(func(p): return p.open), "a build right opens every empty plot")
 	var pl: Dictionary = W.plots.filter(func(p): return p.open)[0]
 	G.offer_build(pl)
 	check(UI.mode == "choice", "the build cards open on an empty plot")
@@ -73,6 +75,21 @@ func _init() -> void:
 	B.call_wave()
 	await frames(60)
 	check(G.sim_t > st0 and B.wave >= 1, "the sim steps on its own (wave %d, sim %.2fs)" % [B.wave, G.sim_t - st0])
+	# ---- threat: a foe behind the camera lights the screen's edge
+	await frames(90)
+	check(G.threat.cv.visible and G.threat.left() >= 1, "threat markers run in battle (%d foes left)" % G.threat.left())
+	var EL: Array = root.get_node("Enemies").list
+	if not EL.is_empty():
+		var fe: Foe = EL[0]
+		var keep := Vector3(fe.x, fe.y, fe.z)
+		var bk: Vector3 = G.camera.global_position + G.camera.global_transform.basis.z * 30.0
+		fe.x = bk.x; fe.z = bk.z
+		fe.alive = true; fe.smoke = false
+		G.threat._scan(0.5)
+		var gsum := 0.0
+		for sc in G.threat.sec: gsum += sc.g + sc.gb
+		check(gsum > 0.05, "a foe behind the camera glows at the edge (%.2f)" % gsum)
+		fe.x = keep.x; fe.z = keep.z
 	# ---- autosave + continue
 	B.snapshot()
 	check(S.data.run is Dictionary and int(S.data.run.map) == 0, "the run is saved for Continue")

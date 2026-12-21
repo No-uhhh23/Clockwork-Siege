@@ -22,6 +22,7 @@ var bot := KsBot.new()
 var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/dev_mode.gd)
 var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
 var story: KsStory               # V6.2 StoryCine: the opening story, once (scripts/game/story.gd)
+var threat: KsThreat             # V6.2 Threat: red edge glow toward off-screen hordes, boss pips, the hunt list (scripts/game/threat.gd)
 var camera: Camera3D
 var scene: Node3D             # the 3D root the battle draws under (main.tscn)
 var real_t := 0.0
@@ -46,6 +47,7 @@ func _ready() -> void:
 	dev = KsDevMode.new(); dev.name = "DevMode"; add_child(dev)
 	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
 	story = KsStory.new(); story.name = "Story"; add_child(story)
+	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
 	_actions()
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
 	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
@@ -485,7 +487,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if t != null: offer_upgrade(t)
 		return _ok()
 	# O = Castle Upgrades, I = Weapons from anywhere in battle (V6.2 batch 37b / 17), once the UI port has those screens
-	if ev.is_action_pressed("g_castle") and Nb.node("UI").has_method("openCastle"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openCastle"); return _ok()
+	if ev.is_action_pressed("g_castle"):
+		if Nb.node("UI").has_method("openCastle"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openCastle"); return _ok()
+		if not on_foot and not in_tower and Nb.node("Hud"):   # until then: the castle panel (stage + the upgrades button)
+			var cur: Variant = Nb.v("Hud", "sel")
+			Nb.do("Hud", "select", [null if (cur is String and cur == "castle") else "castle"]); return _ok()
 	if ev.is_action_pressed("g_weapons") and Nb.node("UI").has_method("openWeapons"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openWeapons"); return _ok()
 	if in_tower: return   # possession and the keep read their own keys
 	if on_foot:
@@ -573,7 +579,14 @@ func simulate(o: Dictionary = {}) -> Dictionary:
 	var B := Nb.node("Battle")
 	_take_sim()
 	B.attract = true
+	var Cs := Nb.node("Castle")   # V6.2: the castle a player would have on reaching this realm (o.castle, o.stage)
+	var sc: Variant = o.get("castle")
+	if sc == null and Cs and Cs.has_method("expected_castle"): sc = Cs.expected_castle(int(o.get("map", 0)), false)
+	if sc is Dictionary and o.has("stage") and "RELIC_DEFS" in Cs:
+		sc.relics = Cs.RELIC_DEFS.slice(0, clampi(int(o.stage) - 1, 0, 87)).map(func(r): return r.id)
+	B.sim_castle = sc
 	B.start(int(o.get("map", 0)))
+	B.sim_castle = null
 	B.attract = true
 	bot.enable(str(o.get("plan", "random")), int(o.get("seed", 1)))
 	bot.continue_free = bool(o.get("free", false)); bot.force_opt = o.get("force"); bot.possess_sim = bool(o.get("possess", false))

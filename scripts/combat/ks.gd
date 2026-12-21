@@ -64,7 +64,11 @@ static func fx(method: StringName, args: Array = []) -> void:
 	var n := node("FX")
 	if n and n.has_method(method): n.callv(method, args)
 	elif method in [&"beam", &"bolt", &"streak"]:
-		CombatLines.add(Vector3(args[0], args[1], args[2]), Vector3(args[3], args[4], args[5]), args[7] if args.size() > 7 else [3, 2.6, 1.6], args[6] if args.size() > 6 else 0.1, 0.12 if method != &"beam" else 0.04)
+		# two callers' orders: port (.., width, col) and V6.2 FX.bolt/streak (.., col, width): take whichever is the colour
+		var a6: Variant = args[6] if args.size() > 6 else 0.1
+		var a7: Variant = args[7] if args.size() > 7 else [3, 2.6, 1.6]
+		if a6 is Array: var sw: Variant = a6; a6 = a7 if not (a7 is Array) else 0.1; a7 = sw
+		CombatLines.add(Vector3(args[0], args[1], args[2]), Vector3(args[3], args[4], args[5]), a7, float(a6), 0.12 if method != &"beam" else 0.04)
 
 static func sfx(name: String, o: Dictionary = {}) -> void:
 	var n := node("Sfx")
