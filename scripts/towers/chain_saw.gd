@@ -142,7 +142,9 @@ func step(t: Tower, target: Variant, dt: float, manual: bool) -> void:
 			c.grind -= dt
 			if c.grind <= 0:
 				c.grind = 0.45; t._sfx("hook")
-				if c.tp.y - KsU.ground_y(c.tp.x, c.tp.z) < 2.2: KsU.call_sys("Ground", &"mark", ["slash", c.tp.x, c.tp.z, 1.7, {"life": 9}])   # batch 47: it chews the earth
+				if c.tp.y - KsU.ground_y(c.tp.x, c.tp.z) < 2.2:   # batch 47: it chews the earth
+					KsU.gnd(&"mark", ["slash", c.tp.x, c.tp.z, 1.7 + KsU.gpow(t) * 0.3, {"life": 9, "tint": KsU.gtint("earth")}])
+					KsU.gnd(&"kick", [c.tp.x, KsU.ground_y(c.tp.x, c.tp.z), c.tp.z, 0.9, null])
 		elif c.ph == "back":
 			c.k = 1 - minf(1.0, c.t / CHAIN_K.back)
 			if c.t >= CHAIN_K.back: c.ph = "idle"; c.e = null; continue

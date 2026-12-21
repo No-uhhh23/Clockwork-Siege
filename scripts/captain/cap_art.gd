@@ -5,7 +5,7 @@ extends RefCounted
 ## slam and its bounce) and THE AXES (fury: every bite fills the gauge and speeds him up, full = Blood Rage; the whirlwind; the thrown axes
 ## that wheel back to his hands). Owned by Captain (Captain.art). Foes are flung through the contract Enemies.fling(e, dx, dz, dist, h, opts)
 ## when the Enemies system offers it (else they only stagger). Visual-only extras (rocks, cracks, dust, rings) are announced on the Bus as
-## "fx" events for the FX thread: Bus.emit("fx", kind, {x, y, z, r, lv ...}).
+## FX go straight to the FX autoload (C.fx / C.fxa: V6.2 FX.* in snake_case).
 
 const KWAVE := { v = 24.0, life = 0.36, gap = 0.035, sub = 6, dmg = 0.5, k0 = 0.3 }
 const HAM := { t = [0.3, 0.85, 1.5], r = [3.2, 4.8, 6.6, 8.6], dmg = [0.9, 2.6, 4.6, 7.6], leap = [0, 4, 8, 12], vy = [0, 7.5, 9.5, 11.5],
@@ -48,7 +48,6 @@ func fury_rate() -> float:
 func fury_dmg() -> float: return AXE.rageDmg if rage_t > 0.0 and art() == "axe" else 1.0
 func art_dmg(k: float) -> float: return C.dmg_base * k * float(melee_k().get("dmg", 1.0)) * fury_dmg()
 
-func _fx(kind: String, o: Dictionary) -> void: Bus.emit("fx", kind, o)
 func _shake(k: float) -> void:
 	var K: Node = C._n("Cam")
 	if K and K.has_method("shake"): K.shake(k)
@@ -58,19 +57,69 @@ func _rad(e) -> float: return float(_ev(_ev(e, "def"), "rad", 1.0)) * float(_ev(
 func _hp(e) -> float: return float(_ev(e, "hp", 1e9)) + float(_ev(e, "plates", 0.0))
 
 # ================================================================= flinging foes
-## sends a small or middling foe flying dist m along (dx, dz), h high (the Enemies system owns the path maths)
+## sends a small or middling foe flying dist m along (dx, dz), h high (V6.2 Captain.fling; Enemies.update flies it and calls
+## Captain.flung_land when it comes down)
 func fling(e, dx: float, dz: float, dist: float, h: float, o := {}) -> bool:
 	var sz := str(_ev(_ev(e, "def"), "size", "M"))
-	if not FLING_K.has(sz) or _ev(e, "boss", false) or _ev(e, "kite", false): return false
-	var E: Node = C._n("Enemies")
-	if E and E.has_method("fling"): return E.fling(e, dx, dz, dist * FLING_K[sz], maxf(0.35, h * sqrt(FLING_K[sz])), o)
-	return false
+	if not (e is Foe):   # a test ground's stand-in foe: its own Enemies stub flies it
+		if not FLING_K.has(sz) or _ev(e, "boss", false) or _ev(e, "kite", false): return false
+		var E: Node = C._n("Enemies")
+		if E and E.has_method("fling"): return E.fling(e, dx, dz, dist * FLING_K[sz], maxf(0.35, h * sqrt(FLING_K[sz])), o)
+		return false
+	var k: float = FLING_K.get(sz, 0.0)
+	if k <= 0.0 or e.boss or e.warlord or e.brute or e.titan or e.heart_boss or e.kite or e.train or e.in_hole or e.fl_t > 0.0 or is_nan(e.tx) or e.path == null: return false
+	if e.blocker: e.blocker.release(e); e.blocker = null
+	var D := dist * k
+	var hh := maxf(0.35, h * sqrt(k))
+	var T := 2.0 * sqrt(2.0 * hh / 24.0) + 0.06
+	e.em_x = e.x; e.em_y = e.y; e.em_z = e.z; e.em_t = 0.0; e.em_d = T; e.em_h = hh
+	e.s = clampf(e.s + (dx * e.tx + dz * e.tz) * D, 0.0, maxf(0.5, e.path.L - e.wall_off - 3.0))
+	e.lane0 = clampf(e.lane0 + (-dx * e.tz + dz * e.tx) * D, -2.6 - 6.0, 2.6 + 6.0)
+	e.fl_t = T; e.fl_d = T
+	e.fl_r = (-1.0 if randf() < 0.5 else 1.0) * ((1.0 + floorf(randf() * 2.0)) if k >= 1.0 else (1.0 if k > 0.5 else 0.12))
+	if k > 0.5 and k < 1.0 and h < 1.3: e.fl_r *= 0.3
+	e.set_meta("fl_dmg", float(o.get("dmg", 0.0))); e.set_meta("fl_src", o.get("src")); e.set_meta("fl_kill", bool(o.get("kill", false)))
+	e.v = 0.0; e.kb_v = 0.0; e.at_wall = false; e.stagger_t = maxf(e.stagger_t, T + 0.3)
+	if o.get("kill", false): e.untargetable = true
+	return true
 
 ## the blow that would break it: out of the park, bursting where it lands
 func home_run(e, dx: float, dz: float, dmg: float) -> bool:
-	if not fling(e, dx, dz, 9.0 + randf() * 5.0, 2.6 + randf() * 1.4, { kill = true, dmg = dmg * 0.55, src = C.src }): return false
-	Bus.emit("sfx", "slam", { x = e.x, z = e.z, possessed = true })
+	if not fling(e, dx, dz, 9.0 + randf() * 5.0, 2.6 + randf() * 1.4, { kill = true, dmg = dmg * 0.55, src = C.strike_src() }): return false
+	var y: float = e.y + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0))
+	C.fx(&"sparks", [e.x, y, e.z, 5, 8, [4, 3, 1.4], 0.4, 0.08])
+	if not (C.sim_t - _hr_t < 0.12):
+		_hr_t = C.sim_t; C.fx(&"glow", [e.x, y, e.z, 1.7, [2.2, 1.8, 1], 0.12]); C.snd("slam", { x = e.x, z = e.z, possessed = true })
 	return true
+var _hr_t := -9.0
+var _hl_t := -9.0
+
+## a flung foe comes down: dust, its weight on whoever is under it, and a home run bursts
+func flung_land(e) -> void:
+	var gy: float = C.ground_y(e.x, e.z)
+	var r: float = 1.2 + float(_ev(_ev(e, "def"), "rad", 0.6)) * float(_ev(e, "scale", 1.0))
+	var src_ = e.get_meta("fl_src", null) if e is Object and e.has_meta("fl_src") else null
+	if src_ == null: src_ = C.strike_src()
+	if not C.ground_splash(e.x, e.z, 0.5 + r * 0.3) and C.fx_spend(3):
+		C.fx(&"ring", [e.x, gy + 0.12, e.z, r * 0.8, [1.6, 1.3, 0.9], 0.3]); C.fx(&"smoke", [e.x, gy + 0.2, e.z, 4, r * 0.6, [0.58, 0.52, 0.44], 0.45, 0.8, 0.7])
+	var dm: float = float(e.get_meta("fl_dmg", 0.0)) if e is Object else 0.0
+	if dm > 0.0:
+		e.set_meta("fl_dmg", 0.0)
+		var n := [0]
+		C.for_foes(e.x, e.z, r + 0.8, func(o):
+			if o == e or not _ev(o, "alive", true) or _ev(o, "kite", false) or float(_ev(o, "fl_t", 0.0)) > 0.0 or n[0] >= 6: return
+			n[0] += 1
+			C.cap_dmg(o, dm, "blast", src_, { fxDir = Vector2(0, 1) })
+			if _ev(o, "alive", true) and not _ev(o, "boss", false) and FLING_K.has(str(_ev(_ev(o, "def"), "size", "M"))) and o is Object: o.stagger_t = maxf(o.stagger_t, 0.4)
+			if not _ev(o, "alive", true): C.on_cut(o))
+		if n[0]: C.snd("slam", { x = e.x, z = e.z })
+	if e is Object and e.get_meta("fl_kill", false):
+		e.set_meta("fl_kill", false); e.untargetable = false
+		if not (C.sim_t - _hl_t < 0.1): _hl_t = C.sim_t; C.fx(&"explosion", [e.x, e.y + 0.6, e.z, 1.2 + r * 0.4, "blast"])
+		var E: Node = C._n("Enemies")
+		if E and E.has_method("damage"): E.damage(e, 1e12, "true", src_, { noSplit = false })
+		if not _ev(e, "alive", true):
+			C.on_cut(e); C.snd("cutKill", { x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")), possessed = true })
 
 # ================================================================= the katana's waves (batch 36/39/47)
 ## how fine a katana he holds: -1 = no katana; 0 (the first katana, look 3) .. 1 (look 12)
@@ -96,7 +145,7 @@ func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
 	var M: Dictionary = A.get("M", {})
 	var n := maxi(1, (1 if k < 0.5 else (2 if k < 0.85 else 3)) + (1 if M.get("heavy", 0) else 0) - twin)
 	var br := 0.95 + 0.75 * k
-	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * KWAVE.dmg * (0.7 + 0.3 * k)
+	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * KWAVE.dmg * (0.7 + 0.3 * k)
 	var hits: Dictionary = A.get("hits", {}).duplicate()
 	for i in n:
 		waves.append({ cx = C.x, cz = C.z, pts = pts, t = -KWAVE.gap * i, life = KWAVE.life + 0.1 * k + 0.04 * i, v = KWAVE.v * (1 + 0.3 * k) * (1 - 0.1 * i),
@@ -144,7 +193,10 @@ func update_waves(dt: float) -> void:
 				if (q.x - e.x) * (q.x - e.x) + (q.z - e.z) * (q.z - e.z) > rr * rr: continue
 				if q.y < e.y - 1.2 or q.y > top: continue
 				w.hits[e] = true
-				C._damage(e, w.dmg, { shred = 1.2 })
+				C.set_blow(C.strike_src(), (q.x - w.cx) * 0.25, (q.z - w.cz) * 0.25, 1.0, { x = (randf() - 0.5) * 0.7, y = 1.0, z = (randf() - 0.5) * 0.7 })
+				C._damage(e, w.dmg, { shred = 1.2 }); C.blow = null
+				C.fx(&"sparks", [q.x, q.y, q.z, 5, 5, [2.6, 2.7, 3], 0.25, 0.06])
+				if w.player and randf() < 0.5: C.cut_snd(e, { heavy = false, crit = false })
 				if not _ev(e, "alive", true): C.on_cut(e)
 				return)
 	if wave_mesh: wave_mesh.draw(draw)
@@ -154,17 +206,26 @@ func start_charge() -> void:
 	C._start.copy_from(C.P)
 	C.act = { kind = "hamCharge", t = 0.0, lv = 0, player = true }
 	C.combo_n = 0; C.buf = false
-	Bus.emit("sfx", "chargeStart", { possessed = true })
+	C.snd("chargeStart", { possessed = true })
 
 func charge_step(A: Dictionary, _dt: float) -> void:
 	var lv := 0
 	for i in 3:
 		if A.t >= HAM.t[i]: lv = i + 1
+	var p := ham_head()
+	C.fx(&"imm_add", [p.x, p.y, p.z, 0.5 + 0.5 * lv + 0.3 * sin(A.t * 20.0), [[0.4, 0.3, 0.15], [1, 0.75, 0.3], [1.6, 0.9, 0.25], [2.6, 0.9, 0.3]][lv], 0.6])
+	if lv > 0 and randf() < _dt * (8.0 + lv * 14.0):
+		var a := randf() * TAU
+		var r := 1.2 + randf() * 1.6
+		C.fxa(&"add", [C.x + cos(a) * r, C.y + 0.2, C.z + sin(a) * r, -cos(a) * 1.4, 2.0 + randf() * 2.0, -sin(a) * 1.4, 0.5, 0.16, 0.03, [4, 1.4, 0.5] if lv > 2 else [3, 2.2, 0.9], 1.0])
 	if lv > A.lv:
 		A.lv = lv
-		Bus.emit("sfx", "iaiReady", { possessed = true })
+		C.snd("iaiReady", { possessed = true })
 		_shake(0.06 + 0.06 * lv)
-		_fx("ring", { x = C.x, y = C.y + 0.15, z = C.z, r = 1.2 + 0.7 * lv, lv = lv })
+		C.fx(&"ring", [C.x, C.y + 0.15, C.z, 1.2 + 0.7 * lv, [4, 1.6, 0.6] if lv > 2 else [3, 2.4, 1.2], 0.35, 1.2])
+		C.fx(&"glow", [p.x, p.y, p.z, 1.2 + 0.7 * lv, [4, 1.5, 0.5] if lv > 2 else [3, 2.2, 1], 0.25])
+		C.fx(&"sparks", [p.x, p.y, p.z, 6 + 4 * lv, 5, [4, 2.8, 1.2], 0.35, 0.07])
+		if lv == 3: C.snd("reload", { possessed = true })
 	if not C.ctl or not C.inp.atk: release_charge(A)
 
 func release_charge(A: Dictionary) -> void:
@@ -186,7 +247,13 @@ func release_charge(A: Dictionary) -> void:
 	C._start.copy_from(C.P)
 	C.vy = HAM.vy[lv]; C.air = true; C.iframe_t = maxf(C.iframe_t, 0.35 + 0.1 * lv)
 	C.act = { kind = "hamLeap", t = 0.0, lv = lv, dur = 2.0 * HAM.vy[lv] / 24.0, dist = dist, last = 0.0, player = true }
-	Bus.emit("sfx", "jump", { soft = false })
+	C.snd("jump", { soft = false }); C.snd("whoosh", { possessed = true, heavy = true, x = C.x, z = C.z })
+	C.fx(&"ring", [C.x, C.y + 0.15, C.z, 2.2, [2.4, 2, 1.4], 0.35]); C.fx(&"smoke", [C.x, C.y + 0.2, C.z, 6, 1.2, [0.6, 0.55, 0.46], 0.5, 1.2, 1])
+
+## the hammer's head in the world (V6.2 hamHead)
+func ham_head() -> Vector3:
+	if C.rig == null or C.rig.weapon == null: return Vector3(C.x, C.y + 1.5, C.z)
+	return C.rig.to_world(C.rig.weapon.transform * Vector3(0, float(C.rig.w.get("tip", 1.0)) - 0.2, 0))
 
 func leap_step(A: Dictionary, t_prev: float) -> void:
 	var k := clampf(A.t / A.dur, 0.0, 1.0)
@@ -210,8 +277,10 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 	var R0: float = HAM.r[lv] * (0.8 + 0.09 * float(MK.get("aoe", 2.0))) * float(o.get("rk", 1.0))
 	var dmg := art_dmg(HAM.dmg[lv] * float(o.get("dk", 1.0)))
 	var n := [0]
-	C.for_foes(cx, cz, R0 + 3.0, func(e):
-		if not _ev(e, "alive", true) or _ev(e, "kite", false): return
+	var gy: float = C.ground_y(cx, cz)
+	var s_ = C.strike_src()
+	C.with_pri(func(): C.for_foes(cx, cz, R0 + 3.0, func(e):
+		if not _ev(e, "alive", true) or _ev(e, "kite", false) or float(_ev(e, "fl_t", 0.0)) > 0.0: return
 		var ex: float = e.x - cx; var ez: float = e.z - cz
 		var d := Vector2(ex, ez).length()
 		if d - _rad(e) * 0.6 > R0: return
@@ -221,16 +290,47 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 		var ux := ex / l if d > 0.2 else fx
 		var uz := ez / l if d > 0.2 else fz
 		if _hp(e) <= dm and n[0] < 24 and home_run(e, ux, uz, dm): return
-		C._damage(e, dm, { shred = 1.7, fxDir = Vector2(ux, uz), dtype = "blast" })
+		C.set_blow(s_, ux * 3.5, uz * 3.5, 1.8)
+		C._damage(e, dm, { shred = 1.7, fxDir = Vector2(ux, uz), dtype = "blast" }); C.blow = null
 		if not _ev(e, "alive", true): C.on_cut(e); return
-		fling(e, ux, uz, HAM.fd[lv], HAM.fh[lv] * (0.8 + 0.4 * randf()), { dmg = dm * 0.2, src = C.src }))
-	_fx("slam", { x = cx, y = C.ground_y(cx, cz), z = cz, r = R0, lv = lv })
-	Bus.emit("sfx", "quake", { x = cx, z = cz, possessed = true })
-	Bus.emit("sfx", "slam", { x = cx, z = cz, possessed = true })
+		if not fling(e, ux, uz, HAM.fd[lv], HAM.fh[lv] * (0.8 + 0.4 * randf()), { dmg = dm * 0.2, src = s_ }) and not _ev(e, "boss", false) and e is Object: e.stagger_t = maxf(e.stagger_t, 0.5 + 0.25 * lv)
+		if e is Object: e.flinch = 1.0))
+	C.fx(&"ring", [cx, gy + 0.15, cz, R0, [3, 2.3, 1.3], 0.45, 1.6]); C.fx(&"ring", [cx, gy + 0.2, cz, R0 * 0.5, [3.4, 2.8, 1.8], 0.28])
+	if lv >= 2: C.fx(&"ring", [cx, gy + 0.25, cz, R0 * 1.25, [2, 1.5, 0.9], 0.6, 1.2])
+	var wet: bool = C.ground_splash(cx, cz, 1.5 + 0.45 * lv)
+	if wet:   # into the river: a great crown of spray
+		var m := 4 + 2 * lv
+		for i in m:
+			var a := float(i) / m * TAU
+			var sx := cx + cos(a) * R0 * 0.5
+			var sz := cz + sin(a) * R0 * 0.5
+			C.fx_after(0.08, func(): C.ground_splash(sx, sz, 0.8))
+	else:
+		var m := 8 + 5 * lv
+		for i in m:
+			var a := float(i) / m * TAU
+			C.fxa(&"alpha", [cx + cos(a) * R0 * 0.4, gy + 0.3, cz + sin(a) * R0 * 0.4, cos(a) * (4.0 + lv * 1.6), 1.0 + 0.3 * lv, sin(a) * (4.0 + lv * 1.6), 0.9, 0.6, 2.0 + 0.4 * lv, [0.62, 0.56, 0.48], 0.45, null, -0.3, 2.5, 0.0, randf() * 6.0, 0.4])
+		for i in 6 + 6 * lv:
+			C.fxa(&"chunks", [cx + (randf() - 0.5) * 2.0, gy + 0.2, cz + (randf() - 0.5) * 2.0, (randf() - 0.5) * (6.0 + 2.0 * lv), 5.0 + randf() * (4.0 + 2.0 * lv), (randf() - 0.5) * (6.0 + 2.0 * lv), 0.1 + randf() * 0.15, [0.4, 0.33, 0.25], 1.3, 12])
+		if C.world_built(): C.fxa(&"ink_flat", [cx, gy + 0.06, cz, 0, 0, 0, 2, R0 * 0.45, R0 * 0.75, [0.03, 0.022, 0.02], 0.4, [0.03, 0.022, 0.02], 0, 0, 0, randf() * TAU, 0, 0])
+	if C.rocks:
+		C.rocks.add_crack(cx, cz, R0 * (0.75 + 0.05 * lv), 1.0 if lv >= 3 else (0.5 if lv == 2 else 0.0))
+		if lv >= 1:
+			var m := 4 + 3 * lv
+			for i in m:
+				var a := (i + randf() * 0.6) / m * TAU
+				var r := R0 * (0.5 + 0.16 * randf())
+				C.rocks.add_rock(cx + cos(a) * r, cz + sin(a) * r, 0.55 + 0.16 * lv, 0.02 + randf() * 0.06)
+	C.snd("quake", { x = cx, z = cz, possessed = true }); C.snd("slam", { x = cx, z = cz, possessed = true })
+	if lv >= 2: C.snd("boomBig", { x = cx, z = cz, possessed = true })
 	_shake(0.3 + 0.18 * lv)
+	if C.ctl: C.cam_push(fx * 0.3, -1, fz * 0.3, 0.12 + 0.06 * lv)
+	C._game(&"hit_stop", [0.06 + 0.02 * lv])
+	if lv >= 2 and n[0]: C._game(&"slow_mo", [0.16 + 0.08 * (lv - 1), 0.4])
+	if n[0]: C._foot_hit()
 	if lv >= 3:
 		fis.append({ x = cx, z = cz, fx = fx, fz = fz, i = 0, t = 0.0, hits = {}, dmg = art_dmg(HAM.fis.dmg) })
-		Bus.emit("sfx", "thunder", { x = cx, z = cz, possessed = true })
+		C.snd("thunder", { x = cx, z = cz, possessed = true })
 	return n[0]
 
 ## the third level's fissure: a line of rock spikes tears out from the crater
@@ -244,8 +344,16 @@ func fis_step(dt: float) -> void:
 			var w := randf_range(-0.45, 0.45)
 			var x: float = f.x + f.fx * L - f.fz * w
 			var z: float = f.z + f.fz * L + f.fx * w
+			var y: float = C.ground_y(x, z)
 			f.i += 1
-			_fx("spike", { x = x, y = C.ground_y(x, z), z = z, r = 0.85 + 0.35 * randf() + 0.03 * f.i, i = f.i })
+			if C.rocks:
+				if f.i % 3 == 1: C.rocks.add_crack(x, z, 2.6, 1.0)
+				C.rocks.add_rock(x, z, 0.85 + 0.35 * randf() + 0.03 * f.i, 0.0); C.rocks.add_rock(x + (randf() - 0.5) * 2.0, z + (randf() - 0.5) * 2.0, 0.5, 0.03)
+			if not C.ground_splash(x, z, 1.1): C.fx(&"smoke", [x, y + 0.3, z, 4, 1.2, [0.58, 0.52, 0.44], 0.5, 1.4, 1.2])
+			if C.world_wet(x, z) <= 0.0:
+				for i in 4: C.fxa(&"chunks", [x, y + 0.2, z, (randf() - 0.5) * 5.0, 5.0 + randf() * 5.0, (randf() - 0.5) * 5.0, 0.12 + randf() * 0.14, [0.4, 0.33, 0.25], 1.2, 11])
+			C.cam_shake_at(0.22, x, z)
+			if f.i % 2: C.snd("slam", { x = x, z = z })
 			C.for_foes(x, z, F.r + 1.0, func(e):
 				if not _ev(e, "alive", true) or _ev(e, "kite", false) or f.hits.has(e) or Vector2(e.x - x, e.z - z).length() > F.r + _rad(e) * 0.5: return
 				f.hits[e] = true
@@ -263,19 +371,37 @@ func art_land(A: Dictionary, a: String) -> void:
 		var n := ham_slam(2 if hgt > 0.55 else 1, 0.7, { dk = 0.8 + 0.5 * hgt })
 		if n > 0 and C.ctl and C.inp.get("jump_held", false):   # the bounce: he rides the blow back up
 			C.vy = HAM.bounce; C.air = true; C.hop2 = false; C.act = null; C.jump_buf = null; C.iframe_t = maxf(C.iframe_t, 0.3)
+			C.snd("jump", { soft = false }); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 2.4, [3, 2.6, 1.6], 0.35])
 			return
 		C.act = { kind = "seq", M = CapMoves.SPECIAL.hamLand, t = 0.0, player = true }
 		return
 	if C.ctl: C.yaw = C.cam_yaw
 	var dmg := art_dmg(2.2)
+	var MK := melee_k()
+	var s_ = C.strike_src()
+	var n := [0]
 	C.for_foes(C.x, C.z, 5.5, func(e):
 		var d := Vector2(e.x - C.x, e.z - C.z).length()
 		if not _ev(e, "alive", true) or d > 3.6 + _rad(e) * 0.6: return
-		C._damage(e, dmg * (1.0 - 0.3 * clampf(d / 4.0, 0.0, 1.0)), { shred = 1.6 })
-		if not _ev(e, "alive", true): C.on_cut(e))
-	_fx("ring", { x = C.x, y = C.y + 0.15, z = C.z, r = 3.6, lv = 1 })
-	Bus.emit("sfx", "slashBig", { possessed = true }); Bus.emit("sfx", "slam", { possessed = true })
+		n[0] += 1
+		var dl := d if d > 0.0 else 1.0
+		C._damage(e, dmg * (1.0 - 0.3 * clampf(d / 4.0, 0.0, 1.0)), { shred = 1.6, fxDir = Vector2((e.x - C.x) / dl, (e.z - C.z) / dl) })
+		if not _ev(e, "alive", true): C.on_cut(e)
+		else:
+			var Cb: Node = C._n("Combat")
+			if MK.get("bleed") and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * float(MK.bleed), 3.5, 6], s_)
+			fling(e, (e.x - C.x) / dl, (e.z - C.z) / dl, 1.6, 1.1, { src = s_ })
+		axe_bite(e, dmg))
+	var gy: float = C.ground_y(C.x, C.z)
+	C.fx(&"ring", [C.x, gy + 0.15, C.z, 3.6, [3, 1.4, 0.8], 0.4, 1.4])
+	if not C.ground_splash(C.x, C.z, 1.3): C.fx(&"smoke", [C.x, gy + 0.2, C.z, 8, 1.6, [0.58, 0.5, 0.44], 0.5, 1.2, 1])
+	for sd in [-1.0, 1.0]:
+		var c := cos(C.yaw + sd * 0.8)
+		var q := sin(C.yaw + sd * 0.8)
+		C.fxa(&"rib", [[C.x - q * 2.6, gy + 0.2, C.z - c * 2.6, C.x, gy + 0.25, C.z, C.x + q * 3.4, gy + 0.2, C.z + c * 3.4], 0.12, [1.6, 0.4, 0.25], 0.22, true])
+	C.snd("slashBig", { x = C.x, z = C.z, possessed = true }); C.snd("slam", { x = C.x, z = C.z, possessed = true })
 	_shake(0.45)
+	if n[0]: C._game(&"hit_stop", [0.09]); C._foot_hit()
 	var SP := CapMoves.SPECIAL
 	C.act = { kind = "seq", M = SP.kkLand if C.rig.w.get("twinKat", false) and C.rig.weaponL else (SP.axLand if C.rig.weaponL else SP.plungeLand), t = 0.0, player = true }
 
@@ -288,7 +414,7 @@ func start_kick(A0: Dictionary) -> void:
 	if t != null: C.yaw = C.ang_approach(C.yaw, atan2(t.x - C.x, t.z - C.z), 0.8)
 	var dist := clampf(Vector2(t.x - C.x, t.z - C.z).length() - _rad(t) * 0.5 - 0.9, 1.4, 3.6) if t != null else 2.4
 	C.act = { kind = "hamKick", t = 0.0, dur = 0.42, dist = dist, last = 0.0, hx = p.x, hy = maxf(C.ground_y(p.x, p.z) + 0.1, p.y), hz = p.z, hits = {}, kicked = false, player = A0.get("player", true) }
-	C.iframe_t = maxf(C.iframe_t, 0.3); C.combat_t = C.sim_t
+	C.iframe_t = maxf(C.iframe_t, 0.3); C.combat_t = C.sim_t; C.snd("jump", { soft = true })
 
 func kick_step(A: Dictionary, t_prev: float, _dt: float) -> void:
 	var k := clampf(A.t / A.dur, 0.0, 1.0)
@@ -299,24 +425,38 @@ func kick_step(A: Dictionary, t_prev: float, _dt: float) -> void:
 	C.x += fx * d; C.z += fz * d
 	if k > 0.4 and k < 0.72:
 		var dmg := art_dmg(1.9)
-		C.for_foes(C.x + fx * 1.5, C.z + fz * 1.5, 4.0, func(e):
-			if not _ev(e, "alive", true) or A.hits.has(e): return
+		var s_ = C.strike_src()
+		var cx: float = C.x + fx * 1.5
+		var cz: float = C.z + fz * 1.5
+		var nk := [0]
+		C.with_pri(func(): C.for_foes(cx, cz, 4.0, func(e):
+			if not _ev(e, "alive", true) or A.hits.has(e) or float(_ev(e, "fl_t", 0.0)) > 0.0: return
 			var ex: float = e.x - C.x; var ez: float = e.z - C.z
 			var al := ex * fx + ez * fz
 			var off := absf(ex * fz - ez * fx)
 			var r := _rad(e) * 0.7
 			if al < -0.6 or al > 2.7 + r or off > 1.25 + r: return
-			A.hits[e] = true
+			A.hits[e] = true; nk[0] += 1
 			var side := 1.0 if ex * fz - ez * fx > 0.0 else -1.0
 			var ux := fx * 0.94 + fz * side * 0.3; var uz := fz * 0.94 - fx * side * 0.3
-			if not A.kicked:
-				A.kicked = true
-				Bus.emit("sfx", "slam", { possessed = true }); _shake(0.3)
+			var ey: float = e.y + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0))
+			C.fx(&"sparks", [e.x - fx * r, ey, e.z - fz * r, 12, 8, [4, 3.2, 1.8], 0.35, 0.08]); C.fx(&"ring", [e.x - fx * r, e.y + 0.15, e.z - fz * r, 1.4 + r, [2.6, 2.2, 1.5], 0.3, 1.1])
 			if _hp(e) <= dmg and home_run(e, ux, uz, dmg): return
-			C._damage(e, dmg, { shred = 1.5, fxDir = Vector2(fx, fz) })
+			C.set_blow(s_, ux * 4.5, uz * 4.5, 1.6)
+			C._damage(e, dmg, { shred = 1.5, fxDir = Vector2(fx, fz) }); C.blow = null
 			if not _ev(e, "alive", true): C.on_cut(e); return
-			fling(e, ux, uz, 6.5, 1.9, { dmg = dmg * 0.4, src = C.src }))
-	if t_prev / A.dur < 0.7 and k >= 0.7: C.land_k = maxf(C.land_k, 0.5)
+			fling(e, ux, uz, 6.5, 1.9, { dmg = dmg * 0.4, src = s_ })
+			if e is Object:
+				e.flinch = 1.0
+				if not e.boss: e.stagger_t = maxf(e.stagger_t, 0.6)))
+		if nk[0] and not A.kicked:
+			A.kicked = true
+			C.snd("slam", { possessed = true, x = cx, z = cz }); C.snd("cutHit", { possessed = true, x = cx, z = cz, size = "M", heavy = true })
+			C._game(&"hit_stop", [0.05]); _shake(0.3)
+			if C.ctl: C.cam_push(fx, 0.1, fz, 0.16)
+			C._foot_hit()
+	if t_prev / A.dur < 0.7 and k >= 0.7:
+		C.fx(&"smoke", [C.x, C.y + 0.2, C.z, 5, 1, [0.58, 0.52, 0.44], 0.45, 1, 0.8]); C.land_k = maxf(C.land_k, 0.5); C.snd("jump", { soft = true })
 	if k >= 1.0:   # the hammer rips free and the next sweep is already coming
 		var go: bool = C.buf or (C.ctl and C.inp.atk) or C.nearest_foe(6.0) != null
 		C.act = null; C.combo_t = 0.4
@@ -337,12 +477,19 @@ func hammer_ring(x: float, z: float, dmg: float, r: float, hit_e) -> void:
 		var u := (Vector2(o.x - x, o.z - z) / maxf(d, 0.01) + Vector2(sin(C.yaw), cos(C.yaw)) * 0.7).normalized()
 		if _hp(o) <= dmg * k * 0.9 and hn[0] < 8 and home_run(o, u.x, u.y, dmg * k):
 			hn[0] += 1; return
-		C._damage(o, dmg * k, { dtype = "blast" })
-		if _ev(o, "alive", true): fling(o, u.x, u.y, 2.2 * k, 0.9, { src = C.src })
-		else: C.on_cut(o))
-	_fx("ring", { x = x, y = C.ground_y(x, z) + 0.12, z = z, r = r, lv = 0 })
-	_shake(0.18 + 0.04 * r)
-	Bus.emit("sfx", "slam", { x = x, z = z, possessed = true })
+		var dl := maxf(d, 0.01)
+		C._damage(o, dmg * k, { dtype = "blast", fxDir = Vector2((o.x - x) / dl, (o.z - z) / dl) })
+		var sz := str(_ev(_ev(o, "def"), "size", "M"))
+		if _ev(o, "alive", true) and not _ev(o, "boss", false) and sz != "XL" and sz != "XXL":
+			if o is Object: o.stagger_t = maxf(o.stagger_t, 0.35)
+			fling(o, u.x, u.y, 2.2 * k, 0.9, { src = C.strike_src() })
+		if not _ev(o, "alive", true): C.on_cut(o))
+	var y: float = C.ground_y(x, z)
+	C.fx(&"ring", [x, y + 0.12, z, r, [2.6, 2.0, 1.3], 0.45, 1.5])
+	if not C.ground_splash(x, z, 1.0 + r * 0.15): C.fx(&"smoke", [x, y + 0.3, z, 8 + roundi(r * 2.0), r * 0.55, [0.58, 0.52, 0.44], 0.55, 1.4, 1.0])
+	if C.rocks: C.rocks.add_crack(x, z, r * 0.7, 0.0)
+	C.cam_shake_at(0.18 + 0.04 * r, x, z)
+	C.snd("slam", { x = x, z = z, possessed = true }); C.snd("boom", { x = x, z = z, possessed = true })
 
 # ================================================================= the axes
 func add_fury(v: float) -> void:
@@ -352,25 +499,32 @@ func add_fury(v: float) -> void:
 	if fury >= 100.0:
 		rage_t = AXE.rageT; fury = 100.0
 		if C.trail: C.trail.col = Color(2.2, 0.35, 0.2)
-		Bus.emit("sfx", "bossRoar", {}); _shake(0.4)
+		C.fx(&"glow", [C.x, C.y + 1.8, C.z, 6, [5, 0.6, 0.3], 0.5]); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 5, [4.5, 0.6, 0.3], 0.6, 1.5])
+		C.fx(&"sparks", [C.x, C.y + 1.6, C.z, 26, 9, [5, 1, 0.4], 0.7, 0.1])
+		C.snd("bossRoar", {}); _shake(0.4); C._game(&"slow_mo", [0.25, 0.4])
+		C.note("[b]BLOOD RAGE[/b] · faster, harder, every bite heals", "#ff5a3a")
 		Bus.emit("captainRage", true)
 
 ## an axe bites: the fury grows, a worn foe is finished on the spot
 func axe_bite(e, _dmg: float) -> void:
 	add_fury(AXE.gain if _ev(e, "alive", true) else AXE.kill)
 	if rage_t > 0.0: C.hp = minf(C.hp_max, C.hp + C.hp_max * AXE.heal * (0.4 if _ev(e, "alive", true) else 1.0))
-	if _ev(e, "alive", true) and not _ev(e, "boss", false) and not _ev(e, "warlord", false) and not _ev(e, "brute", false) and not _ev(e, "titan", false):
+	var y: float = e.y + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0))
+	if C.fx_spend(2): C.fx(&"dir_sparks", [e.x, y, e.z, randf() - 0.5, 0.8, randf() - 0.5, 6, 6, [3.6, 0.5, 0.25], 0.35, 0.07])
+	if _ev(e, "alive", true) and not _ev(e, "boss", false) and not _ev(e, "warlord", false) and not _ev(e, "brute", false) and not _ev(e, "titan", false) and not _ev(e, "heart_boss", 0):
 		var mx: float = float(_ev(e, "max_hp", _ev(e, "maxHp", 1e12)))
 		if _hp(e) < mx * AXE.exec:
 			C._damage(e, 1e12, { dtype = "true" })
 			if not _ev(e, "alive", true):
+				C.fx(&"dir_sparks", [e.x, y, e.z, 0, 1, 0, 16, 9, [4, 0.5, 0.25], 0.5, 0.09]); C.fx(&"glow", [e.x, y, e.z, 2.0 + float(_ev(_ev(e, "def"), "rad", 1.0)), [4, 0.7, 0.4], 0.18])
+				C.snd("cutKill", { possessed = true, x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")) })
 				C.on_cut(e); add_fury(AXE.kill)
 
 func start_whirl() -> void:
 	C._start.copy_from(C.P)
 	C.act = { kind = "whirl", t = 0.0, left = AXE.whirl.t, total = 0.0, tick = 0.0, wt = 0.0, player = true }
 	C.combo_n = 0; C.buf = false; C.combat_t = C.sim_t
-	Bus.emit("sfx", "whoosh", { possessed = true, heavy = true })
+	C.snd("whoosh", { possessed = true, heavy = true, x = C.x, z = C.z })
 
 func whirl_step(A: Dictionary, dt: float) -> void:
 	var W: Dictionary = AXE.whirl
@@ -386,7 +540,10 @@ func whirl_step(A: Dictionary, dt: float) -> void:
 	A.wt -= dt * sp
 	if A.wt <= 0.0:
 		A.wt = PI * 1.1
-		Bus.emit("sfx", "whoosh", { possessed = true })
+		C.snd("whoosh", { possessed = true, x = C.x, z = C.z })
+		if C.fx_spend(2):
+			var a := randf() * TAU
+			C.fx(&"smoke", [C.x + cos(a), C.y + 0.2, C.z + sin(a), 2, 1, [0.6, 0.55, 0.47], 0.35, 1, 0.5])
 	A.tick -= dt * fury_rate()
 	if A.tick <= 0.0:
 		A.tick = W.tick
@@ -394,15 +551,23 @@ func whirl_step(A: Dictionary, dt: float) -> void:
 		var r: float = W.r + C.reach_extra()
 		var dmg := art_dmg(W.dmg) * (1.0 + float(MK.get("twin", 0.0)) * 0.7)
 		var nk := [0, 0]
-		C.for_foes(C.x, C.z, r + 3.0, func(e):
-			if not _ev(e, "alive", true): return
-			var d := maxf(Vector2(e.x - C.x, e.z - C.z).length(), 0.01)
+		var s_ = C.strike_src()
+		C.with_pri(func(): C.for_foes(C.x, C.z, r + 3.0, func(e):
+			if not _ev(e, "alive", true) or float(_ev(e, "fl_t", 0.0)) > 0.0: return
+			var dx: float = e.x - C.x
+			var dz: float = e.z - C.z
+			var d := maxf(Vector2(dx, dz).length(), 0.01)
 			if d - _rad(e) * 0.6 > r: return
 			nk[0] += 1
-			C._damage(e, dmg, { shred = 1.4 })
+			C.set_blow(s_, (dz * 0.8 + dx * 0.5) / d * 3.0, (-dx * 0.8 + dz * 0.5) / d * 3.0, 1.3, { x = (randf() - 0.5) * 0.5, y = 1.0, z = (randf() - 0.5) * 0.5 } if randf() < 0.6 else null)
+			C._damage(e, dmg, { shred = 1.4, fxDir = Vector2(-dz / d, dx / d) }); C.blow = null
+			if nk[0] <= 3: C.cut_snd(e, { wood = false })
+			var Cb: Node = C._n("Combat")
+			if _ev(e, "alive", true) and MK.get("bleed") and randf() < 0.4 and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * float(MK.bleed), 3.5, 6], s_)
 			axe_bite(e, dmg)
-			if not _ev(e, "alive", true): nk[1] += 1)
-		if nk[0] > 0: _shake(0.1)
+			if not _ev(e, "alive", true): nk[1] += 1
+			elif e is Object: e.flinch = 1.0))
+		if nk[0] > 0: _shake(0.1); C._foot_hit()
 		if nk[1] > 0: A.left = minf(A.left + nk[1] * W.perKill, W.max - A.total)
 	if not C.ctl or A.left <= 0.0 or (not C.inp.atk and A.t > 0.25):   # out of it: both axes rip outward
 		whirl_cd = C.sim_t + W.cd
@@ -435,7 +600,7 @@ func throw_axes() -> void:
 		fly_ax.append({ g = g, s = s, t = 0.0, yaw = aim, rr = rr, x0 = C.x, z0 = C.z, y0 = C.y + 1.5, hitO = {}, hitI = {}, px = C.x, pz = C.z, ax = C.x, az = C.z })
 	C.rig.weapon.visible = false
 	if C.rig.weaponL: C.rig.weaponL.visible = false
-	Bus.emit("sfx", "whoosh", { possessed = true, heavy = true }); _shake(0.14)
+	C.snd("whoosh", { possessed = true, heavy = true, x = C.x, z = C.z }); C.snd("slash", { possessed = true, x = C.x, z = C.z }); _shake(0.14)
 
 func fly_step(dt: float) -> void:
 	var W: Dictionary = AXE.fly
@@ -463,17 +628,22 @@ func fly_step(dt: float) -> void:
 		f.hd = hd if not f.has("hd") else C.ang_approach(f.hd, hd, dt * 16.0)
 		f.g.position = Vector3(x, y, z)
 		f.g.basis = Basis.from_euler(Vector3(f.t * 21.0, f.hd, f.s * 0.28), EULER_ORDER_YZX).scaled(Vector3.ONE * C.rig.scl)
+		C.fxa(&"rib", [[f.px, f.get("py", y), f.pz, x, y, z], 0.14, [1.6, 0.35, 0.2] if rage_t > 0.0 else [0.7, 0.68, 0.64], 0.16, true])
 		var H: Dictionary = f.hitO if q < 1.0 else f.hitI
 		var dmg := art_dmg(W.dmg) * (1.0 if f.s < 0 else float(MK.get("twin", 1.0)))
 		var a := Vector3(f.px, 0, f.pz); var b := Vector3(x, 0, z)
 		C.for_foes((x + f.px) / 2.0, (z + f.pz) / 2.0, Vector2(x - f.px, z - f.pz).length() / 2.0 + 3.0, func(e):
-			if not _ev(e, "alive", true) or H.has(e): return
+			if not _ev(e, "alive", true) or H.has(e) or float(_ev(e, "fl_t", 0.0)) > 0.0: return
 			var h: Dictionary = C.seg_seg(a, b, Vector3(e.x, 0, e.z), Vector3(e.x, 0, e.z))
-			if h.d > W.w + _rad(e) * 0.7: return
+			if h.d > W.w + _rad(e) * 0.7 or (_ev(e, "kite", false) and e.y - y > 3.5): return
 			H[e] = true
 			C._damage(e, dmg, { shred = 1.5, fxDir = Vector2(fx, fz) })
+			var Cb: Node = C._n("Combat")
+			if _ev(e, "alive", true) and MK.get("bleed") and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * float(MK.bleed), 3.5, 6], C.strike_src())
+			C.cut_snd(e, { wood = false, plate = false })
+			C.fx(&"sparks", [e.x, y, e.z, 6, 6, [3.6, 2, 1], 0.3, 0.07])
 			axe_bite(e, dmg))
-		f.px = x; f.pz = z
+		f.px = x; f.pz = z; f.py = y
 	if back:
 		for f in fly_ax.duplicate():
 			if f.get("done", false):
@@ -489,7 +659,7 @@ func catch_axes(quiet: bool) -> void:
 	if quiet: return
 	riposte_t = maxf(riposte_t, 1.1)   # the next cut after the catch is a sure one
 	add_fury(6.0)
-	Bus.emit("sfx", "parry", { possessed = true }); _shake(0.12)
+	C.snd("parry", { possessed = true, x = C.x, z = C.z }); C.fx(&"sparks", [C.x, C.y + 1.8, C.z, 10, 5, [3.6, 3, 1.6], 0.3, 0.07]); _shake(0.12)
 
 ## every frame: the fury cools, the rage runs out, the axes fly, the ground breaks, the waves cut
 func update(_real_dt: float, dt: float) -> void:
@@ -497,6 +667,9 @@ func update(_real_dt: float, dt: float) -> void:
 	if rage_t > 0.0:
 		rage_t -= dt
 		fury = 100.0 * clampf(rage_t / AXE.rageT, 0.0, 1.0)
+		if randf() < dt * 40.0:
+			var a := randf() * TAU
+			C.fxa(&"add", [C.x + cos(a) * 0.6, C.y + randf() * 2.0, C.z + sin(a) * 0.6, 0, 1.8 + randf() * 2.0, 0, 0.5, 0.2, 0.03, [3.4, 0.4, 0.2], 0.9])
 		if rage_t <= 0.0:
 			rage_t = 0.0; fury = 0.0
 			if C.trail: C.trail.col = Color(1.0, 0.97, 0.9)

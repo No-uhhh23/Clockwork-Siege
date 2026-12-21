@@ -91,7 +91,7 @@ func update(dt: float, towers: Array) -> void:
 		(t.sun_g.get_node("ring") as Node3D).rotation.z = time * 0.5
 		if dt > 0 and t.sun_k > 0.7 and randf() < dt * 5:
 			var a := randf() * TAU
-			KsU.fx(&"spark", [P.x + cos(a) * 3, P.y + (randf() - 0.5) * 2.4, P.z + sin(a) * 3, -cos(a) * 5, 0, -sin(a) * 5, 0.5, [1.6, 0.4, 3]])
+			KsU.fx(&"spk", [P.x + cos(a) * 3, P.y + (randf() - 0.5) * 2.4, P.z + sin(a) * 3, -cos(a) * 5, 0, -sin(a) * 5, 0.5, 0.11, 0.03, [1.6, 0.4, 3], 1, [0.6, 0.1, 1.4], 0, 0, 0.05])
 	if not (dt > 0): return
 	var C := KsU.combat(); var keep: Array = []
 	for d in drops:
@@ -101,13 +101,21 @@ func update(dt: float, towers: Array) -> void:
 			var u := minf(1.0, d.t / d.fly); var e := u * u * (3 - 2 * u)
 			var p := Vector3(lerpf(d.p0.x, d.x, e), lerpf(d.p0.y, hy, e) + sin(u * PI) * d.arc, lerpf(d.p0.z, d.z, e))
 			d.g.position = p; d.g.scale = Vector3.ONE * BLACKSUN.r * (0.5 + 0.5 * u) * d.k
+			KsU.fx(&"spk", [p.x + randf() - 0.5, p.y + randf() - 0.5, p.z + randf() - 0.5, 0, 0, 0, 0.35, 0.3, 0.05, [1.3, 0.3, 2.6], 1]); KsU.fx(&"add", [p.x, p.y, p.z, 0, 0, 0, 0.3, 0.5, 0.1, [1.1, 0.2, 2.2], 0.8])
 			if u >= 1: d.ph = "hang"; d.t = 0.0; KsU.sfx("chargeStart", {"x": d.x, "z": d.z})
 		else:
 			var u := minf(1.0, d.t / d.hang)
 			var k: float = d.k * (1 + (0.25 if d.small else 0.55) * u) * (1 + 0.05 * sin(d.t * 40) * u)
 			var sh := 1 - (u - 0.86) / 0.14 * 0.75 if u > 0.86 else 1.0
 			d.g.position = Vector3(d.x, hy, d.z); d.g.scale = Vector3.ONE * BLACKSUN.r * 1.25 * k * sh
-			KsU.fx(&"light", [d.x, hy, d.z, d.r * 0.8 + 1.5 if d.small else d.r + 5, [1.6, 0.5, 3], 0.06 if d.small else 0.1])
+			KsU.fx(&"light", [d.x, hy, d.z, d.r * 0.8 + 1.5 if d.small else d.r + 5, [1.6, 0.5, 3], 0.06 if d.small else 0.1, 0.55 if d.small else 0.9])
+			# matter is dragged in
+			var F: Variant = KsU.node("FX")
+			if F:
+				for i in (1 if F.k < 0.6 else 3):
+					var a := randf() * TAU; var rr: float = d.r * (0.7 + randf() * 0.7); var yy: float = d.gy + 0.2 + randf() * 1.6
+					F.spk.add(d.x + cos(a) * rr, yy, d.z + sin(a) * rr, -cos(a) * rr * 2.4 - sin(a) * 5, (hy - yy) * 1.6, -sin(a) * rr * 2.4 + cos(a) * 5, 0.4, 0.13, 0.04, [1.5, 0.35, 3], 1, [0.5, 0.1, 1.2], 0, 0, 0.06)
+					if randf() < 0.4: F.ink.add(d.x + cos(a) * rr, d.gy + 0.1, d.z + sin(a) * rr, -cos(a) * rr * 1.9, 3 + randf() * 2, -sin(a) * rr * 1.9, 0.5, 0.16, 0.05, _dirt(), 0.95, null, 0, 0, 0, randf() * 6)
 			# foes are dragged in and ground
 			d.tick -= dt; var bite: bool = d.tick <= 0
 			if bite: d.tick = BLACKSUN.tick
@@ -125,22 +133,42 @@ func update(dt: float, towers: Array) -> void:
 		keep.append(d)
 	drops = keep
 
+## V6.2 Ground.dirt(): the local soil colour for flung clods
+func _dirt() -> Array:
+	var d: Variant = KsU.gnd(&"dirt")
+	return d if d is Array else [0.2, 0.16, 0.12]
+
 func burst(d: Dictionary) -> void:
 	var x: float = d.x; var z: float = d.z; var gy: float = d.gy; var r: float = d.r; var C := KsU.combat()
 	for e in C.near(x, z, r): C.damage(e, d.dmg * (1 - 0.35 * KsU.hyp(e.x - x, e.z - z) / (r + 0.01)), "magic", d.get("src"))
 	if d.small:
-		KsU.fx(&"light", [x, gy + 1.2, z, 6, [1.6, 0.6, 2.8], 0.18]); KsU.fx(&"ring", [x, gy + 0.15, z, r * 0.8, [1.2, 0.3, 2.4], 0.3, 0.9])
-		KsU.call_sys("Ground", &"mark", ["void", x, z, r * 1.3, {"life": 8, "hot": 1.5}])
+		KsU.fx(&"light", [x, gy + 1.2, z, 6, [1.6, 0.6, 2.8], 0.18, 0.9]); KsU.fx(&"ring", [x, gy + 0.15, z, r * 0.8, [1.2, 0.3, 2.4], 0.3, 0.9])
+		var F0: Variant = KsU.node("FX")
+		if F0:
+			for i in (6 if F0.k < 0.6 else 12):
+				var a := randf() * TAU; var sp := 4 + randf() * 5
+				F0.spk.add(x, gy + 0.8, z, cos(a) * sp, 1 + randf() * 4, sin(a) * sp, 0.45, 0.12, 0.03, [1.6, 0.45, 3], 1)
+		KsU.gnd(&"mark", ["void", x, z, r * 1.3, {"life": 8, "tint": KsU.gtint("void"), "glow": KsU.ghot("void"), "hot": 1.5}])
 		KsU.sfx("voidcast", {"x": x, "z": z})
 		return
-	KsU.fx(&"light", [x, gy + 2, z, 14, [2, 0.8, 3.4], 0.35]); KsU.fx(&"glow", [x, gy + 2.2, z, r * 1.5, [2.4, 1.4, 3.6], 0.22])
+	KsU.fx(&"light", [x, gy + 2, z, 14, [2, 0.8, 3.4], 0.35, 1.4])
+	KsU.fx(&"star", [x, gy + 2.2, z, 0, 0, 0, 0.22, r * 1.5, r * 0.4, [2.4, 1.4, 3.6], 1, [1, 0.2, 2], 0, 0, 0, randf() * 1.5, 2])
 	for i in 3:
 		var rc: Array = [1.2, 0.25, 2.6] if i else [2.6, 1.8, 3]
 		C.after(i * 0.07, func(): KsU.fx(&"ring", [x, gy + 0.2, z, r * (0.75 + i * 0.35), rc, 0.45, 1.3]))
-	KsU.fx(&"sparks", [x, gy + 1.2, z, 34, 12, [1.8, 0.5, 3.4], 0.7, 0.16])
-	KsU.call_sys("Ground", &"mark", ["void", x, z, r * 2.3, {"life": 16, "hot": 4}])
-	KsU.call_sys("Ground", &"mark", ["crack", x, z, r * 2.2, {"life": 14, "hot": 3}])
-	KsU.call_sys("Ground", &"mark", ["crater", x, z, r * 1.5, {"life": 14}])
+	var F: Variant = KsU.node("FX")
+	if F:
+		for i in (14 if F.k < 0.6 else 34):
+			var a := randf() * TAU; var sp := 7 + randf() * 11
+			F.spk.add(x, gy + 1.2, z, cos(a) * sp, 2 + randf() * 9, sin(a) * sp, 0.7, 0.16, 0.04, [1.8, 0.5, 3.4], 1, [0.5, 0.05, 1.2], 12, 1, 0.06)
+		for i in 10:
+			var a := randf() * TAU
+			F.ink.add(x, gy + 0.5, z, cos(a) * 7, 4 + randf() * 6, sin(a) * 7, 0.9, 0.3, 0.1, _dirt(), 0.95, null, 14, 0.5, 0, randf() * 6)
+	var tv: Variant = KsU.gtint("void"); var hv: Variant = KsU.ghot("void")
+	KsU.gnd(&"mark", ["void", x, z, r * 2.3, {"life": 16, "tint": tv, "glow": hv, "hot": 4}])
+	KsU.gnd(&"mark", ["crack", x, z, r * 2.2, {"life": 14, "tint": tv, "glow": hv, "hot": 3}])
+	KsU.gnd(&"mark", ["crater", x, z, r * 1.5, {"life": 14, "tint": tv}])
+	KsU.gnd(&"burn", [x, z, r * 0.6, 0.8, 0])
 	if bool(KsU.g(d.get("src"), &"possessed", false)): KsU.shake(0.4)
 	else: KsU.shake(0.45, x, z)
 	KsU.sfx("collapse", {"x": x, "z": z, "big": true, "possessed": bool(KsU.g(d.get("src"), &"possessed", false))})
