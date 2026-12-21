@@ -491,6 +491,7 @@ func explosion(x: float, y: float, z: float, r: float, kind := "fire") -> void:
 			elif Vector2(L[0] - x, L[1] - z).length() < 5 + r: n += 1
 			i -= 1
 		_smk.append([x, z, now])
+		if _smk.size() > 48: _smk.remove_at(0)   # bounded: with the FX clock held (sims step no FX) it grew forever, ~1 ms an explosion
 		smoke(x, y + 0.4, z, maxi(1, roundi(minf(11, 3 + r * 1.6) / (1 + n * 0.8))), r * 0.52, [0.27, 0.25, 0.24], 0.46 / (1 + 0.35 * n), (1.25 + r * 0.1) / (1 + 0.1 * n))
 		ring(x, y + 0.15, z, r, [3, 1.6, 0.6], 0.38)
 	elif kind == "magic":

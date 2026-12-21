@@ -71,7 +71,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
   with Units.set_rally).
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
-**Surge lag:** chunk 1 DONE (Dec 21), see "Surge performance". Open: late-realm Towers/Combat step spikes (66-70 ms), an optional
+**Surge lag:** chunks 1-2 DONE (Dec 21), see "Surge performance". Open: a rare 59 ms Battle step (wave start?), an optional
 C++ GDExtension for the foe step + Crowd (waits on Noah's yes), a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
 Black Sun spark; then (Dec 21) the castle's sniper nests' shots never landed (late-realm wave pace now matches V6.2). Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
@@ -956,8 +956,11 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - Cached node lookups: `FoeMath.sys`, `KsU.node`, `Nb.node` keep the node (dropped when freed / out of tree); `FoeMath.world()`
   (never looks nodes up off the main thread). Castle.stop_off computes the facing section once. KsInterp keeps flat packed arrays
   instead of a Dictionary of per-object arrays. Enemies.render looks the kind up once per run of one kind; Crowd.body reads the cache.
-- Late realms (sim_test --prof, realm 9, peak ~40 foes): Towers 2.6 + Combat 2.6 ms a step avg with single steps of 66-70 ms: the
-  next hitch to chase (not foe count).
+- Late realms (sim_test --prof, realm 9): Towers 2.6 + Combat 2.6 ms a step avg, steps of 66-70 ms. Cause: FX.explosion's
+  smoke de-pile list `_smk` is pruned by FX.now, which never advances inside simulate() (FX.update isn't a SIM_SYS), so it grew
+  forever (~1 ms an explosion by mid-game). Capped at 48: Combat 2.6 -> 0.33, Towers 2.6 -> 1.2 ms a step. Mostly a sim-only cost
+  (in play FX.now advances), so late-realm sims were over-reporting lag. One unexplained 59 ms "battle" step at wave 10 (1 foe on
+  the field) did not reproduce in a second run; new foe kinds cost only 1-3 ms on first spawn.
 - Balance: realm 1 sims to wave 12, 6 seeds each: 2 early losses (first dread wave, waves 5-6) with these changes vs 1 without;
   same failure mode both ways, within the known variance (HANDOFF QA: Godot and V6.2 both lose some seeds there).
 
