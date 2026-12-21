@@ -6,13 +6,13 @@
   // the body in one skin: chest, shoulder hump, waist, rump, and a neck that swallows the drum's collar
   const c = [0, by + u * 0.08, u * 0.02], R = [u * 0.66, u * 0.62, u * 1.12];
   B.mat(K.iron); B.sculpt([
-    { b: [[0, by + u * 0.12, bl * 0.2], [u * 0.64, u * 0.64, u * 0.62]] },
-    { b: [[0, by + u * 0.04, -bl * 0.08], [u * 0.54, u * 0.5, u * 0.7]], k: u * 0.24 },
-    { b: [[0, by + u * 0.08, -bl * 0.3], [u * 0.58, u * 0.54, u * 0.52]], k: u * 0.24 },
-    { b: [[0, by + u * 0.5, bl * 0.17], [u * 0.42, u * 0.32, u * 0.5]], k: u * 0.24 },
+    { b: [[0, by + u * 0.12, bl * 0.2], [u * 0.64, u * 0.64, u * 0.62]], m: K.iron },
+    { b: [[0, by + u * 0.04, -bl * 0.08], [u * 0.54, u * 0.5, u * 0.7]], k: u * 0.24, m: K.iron },
+    { b: [[0, by + u * 0.08, -bl * 0.3], [u * 0.58, u * 0.54, u * 0.52]], k: u * 0.24, m: K.iron },
+    { b: [[0, by + u * 0.5, bl * 0.17], [u * 0.42, u * 0.32, u * 0.5]], k: u * 0.24, m: K.iron },
     { b: [[0, by - u * 0.26, 0], [u * 0.36, u * 0.26, u * 0.8]], k: u * 0.16, m: K.dark },
     { s: [[0, by + u * 0.14, bl * 0.36], [0, by + u * 0.15, bl * 0.47], u * 0.5, u * 0.47], k: u * 0.14, m: K.dark },
-    { b: [[u * 0.3, by + u * 0.52, bl * 0.41], [u * 0.2, u * 0.13, u * 0.2], [0.2, 0, -0.35]], mir: true, k: u * 0.12 },
+    { b: [[u * 0.3, by + u * 0.52, bl * 0.41], [u * 0.2, u * 0.13, u * 0.2], [0.2, 0, -0.35]], mir: true, k: u * 0.12, m: K.iron },
   ], { cell: u * 0.088 });
   // embers in the seams between the plates
   const D = Math.PI / 180, on = (az, el, h) => { const n = [Math.sin(az * D) * Math.cos(el * D), Math.cos(az * D) * Math.cos(el * D), Math.sin(el * D)]; return n.map((v, i) => c[i] + v * (R[i] + h)); };

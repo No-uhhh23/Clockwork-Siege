@@ -13,12 +13,12 @@
   // the hull: boiler, a heavy brow, and a throat for the beam; the cupola grows out of its back
   const c = [0, hy, -u * 0.15], R = [u * 0.6, u * 0.48, u * 0.86];
   B.mat(K.iron); B.sculpt([
-    { b: [c, R] },
-    { b: [[0, hy + u * 0.04, u * 0.46], [u * 0.47, u * 0.39, u * 0.34]], k: u * 0.16 },
-    { b: [[0, hy + u * 0.46, -u * 0.42], [u * 0.34, u * 0.32, u * 0.4]], k: u * 0.14 },
+    { b: [c, R], m: K.iron },
+    { b: [[0, hy + u * 0.04, u * 0.46], [u * 0.47, u * 0.39, u * 0.34]], k: u * 0.16, m: K.iron },
+    { b: [[0, hy + u * 0.46, -u * 0.42], [u * 0.34, u * 0.32, u * 0.4]], k: u * 0.14, m: K.iron },
     { s: [[0, hy - u * 0.02, u * 0.5], [0, hy - u * 0.04, u * 0.92], u * 0.36, u * 0.32], k: u * 0.12, m: K.dark },
     { s: [[0, hy - u * 0.02, u * 0.75], [0, hy - u * 0.04, u * 1.1], u * 0.255, u * 0.255], cut: true, k: u * 0.03, m: K.dark },
-    { b: [[u * 0.25, hy + u * 0.27, u * 0.58], [u * 0.19, u * 0.11, u * 0.2], [0.1, 0, -0.25]], mir: true, k: u * 0.09 },
+    { b: [[u * 0.25, hy + u * 0.27, u * 0.58], [u * 0.19, u * 0.11, u * 0.2], [0.1, 0, -0.25]], mir: true, k: u * 0.09, m: K.iron },
   ], { cell: u * 0.09 });
   // hoops of bent plate with the furnace glowing between them
   const on = (az, el, h) => { const D = Math.PI / 180, n = [Math.sin(az * D) * Math.cos(el * D), Math.cos(az * D) * Math.cos(el * D), Math.sin(el * D)]; return n.map((v, i) => c[i] + v * (R[i] + h)); };

@@ -1030,14 +1030,16 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
   kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
-  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade).
+- **Done, shell-backs**: kamekozo (pondturtle), snapper, genbu, ankylet, kenryu (stego), maruroller (roller), senzanko (pangolin), 13-46k triangles;
+  heads still tuck. Kit parts for any stout beast: `K.stump` (leg), `K.tortoise` (shell of scutes), `K.petal` (scale / back plate), `K.tuck`.
+  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace).
 - **Done, flyers and lanterns**: tori, scrapkite, aerosentinel, lantern, menlantern, tengudako (13-22k triangles). New kit parts for anything
   that flies: `K.batWing`, `K.prop` (rotor), `K.leaf` (feather / blade), `K.talon`, `K.lanternSkin`. In `B.sculpt`, once one part has a
   material `m`, give every part one: the parts without it take the nearest painted part's colour.
 - **Bosses and giants**: all 15 smoothed (23-66k triangles, 16 MB), same pivots; their turning parts now wear the body's own iron
   (`Bosses._part_mat`) instead of the plain model material. Their break-apart cut starts from a distance mesh (16,000 triangles).
 - **Open**: hand redesigns of the other 47 foes (six threads, one per group, Dec 21) and of the 15 bosses / giants (this thread); troops.
-  Seen: tinder's head floats over its body; claws sit apart from the feet on snapper, pangolin and roller; golem, bellram, marauder and
+  Seen: tinder's head floats over its body; golem, bellram, marauder and
   ape look like stacked balls. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before this work too);
   use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed 4 of 4 (as did the code before it).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
