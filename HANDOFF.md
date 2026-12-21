@@ -1030,7 +1030,9 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
   kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
-  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace).
+  Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace), tora (treadbeast),
+  tessotrain (tessotrain): 22-56k triangles, all seven done. Armour that chips off is modelled by the mob itself (`setPart(0..3)`, return
+  `plates: true`) as bent plates over glowing seams. `K.bigLeg` = a heavy leg whose hoof swings with it (V6.2 left the boots standing).
 - **Done, flyers and lanterns**: tori, scrapkite, aerosentinel, lantern, menlantern, tengudako (13-22k triangles). New kit parts for anything
   that flies: `K.batWing`, `K.prop` (rotor), `K.leaf` (feather / blade), `K.talon`, `K.lanternSkin`. In `B.sculpt`, once one part has a
   material `m`, give every part one: the parts without it take the nearest painted part's colour.

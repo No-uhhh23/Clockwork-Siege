@@ -49,6 +49,9 @@ Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status
 | `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |
 | `K.leg`, `K.bugLeg`, `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
 
+Traps: `B.shell` needs az0 < az1 and el0 < el1 (swap them for the mirrored side, or the plate turns inside out); an open `revolve` needs its
+profile running from -y to +y; `K.lens` with `lid: -0.45` looks angry, a positive lid looks sleepy.
+
 What makes a mob look good: one big smooth main body instead of stacked balls; armour as separate bent plates that overlap, with a gap or a
 glow between; limbs that go into the body; a few large details and small ones only near the head; dark iron and rust with a little brass;
 eyes and fire as the only bright things.
