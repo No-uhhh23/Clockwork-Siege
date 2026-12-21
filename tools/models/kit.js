@@ -383,6 +383,59 @@ window.HD = (() => {
       B.mat(K.spike); for (const [a, b] of [[-0.55, 0.8], [0, 1], [0.55, 0.8], [0, -0.8]]) K.horn(foot, [a, -0.35, b], len * (b < 0 ? 0.75 : 1), r * 0.62, 0.55, [0, -1, 0]); return K; };
     // a furnace mouth: a dished iron frame with rounded bars over the fire
     const g0 = K.grille; K.grille = (x, y, z, w, h, n = 4, d = 0.04) => { B.mat(K.fire); hd.box.call(B.push().t(x, y, z - d * 0.2), w * 1.02, h * 1.02, d * 0.5); B.pop(); B.mat(K.dark); for (let i = 0; i <= n; i++) { const X = x + (i / n - 0.5) * w; B.sweep([[X, y - h * 0.55, z], [X, y, z + d * 1.4], [X, y + h * 0.55, z]], w / n * 0.17, { sub: 2, n: 6 }); } for (const s of [-1, 1]) B.sweep([[x - w * 0.56, y + s * h * 0.55, z], [x, y + s * h * 0.58, z + d * 0.6], [x + w * 0.56, y + s * h * 0.55, z]], Math.min(w, h) * 0.08, { sub: 2 }); return K; };
+    // ---------------------------------------------------------------- armoured beasts (shell-backs)
+    // what follows pulls back into the body when the beast is struck (V6.2 SHELL_PART); end it with B.setPart(-1)
+    K.tuck = (d) => { B.setPart(40 + clamp(Math.round(d * 10), 1, 60)); return K; };
+    // a stout beast's leg in one skin from hip to sole, a round plate on the shoulder, a cuff, claws set into the toes.
+    // o: skin, plate (material or false), claws, clawL, clawM, knee (how far the knee stands out, x r), back (+ = knee forward), n (segments)
+    K.stump = (hip, foot, r, om, ph, amp, o = {}) => {
+      sw.swingD(B, hip[0], hip[1], hip[2], 1, 0, 0, amp, om, ph);
+      const out = Math.sign(hip[0]) || 1, h = hip[1], kn = [lerp(hip[0], foot[0], 0.65) + out * r * (o.knee ?? 0.3), h * 0.5, lerp(hip[2], foot[2], 0.5) + r * (o.back ?? 0.3)];
+      B.mat(o.skin || K.iron); B.sweep([hip, [lerp(hip[0], kn[0], 0.6), h * 0.74, lerp(hip[2], kn[2], 0.6)], kn, [foot[0], r * 0.85, foot[2] - r * 0.08], [foot[0], r * 0.3, foot[2]]], [r * 1.3, r * 1.42, r * 1.02, r * 0.86, r * 1.06], { sub: 3 });
+      K.ball(foot[0], r * 0.36, foot[2] + r * 0.26, r, 1.14, 0.36, 1.26);
+      const n = o.claws ?? 4, cl = o.clawL ?? 0.75; B.mat(o.clawM || K.bone);
+      for (let i = 0; i < n; i++) { const a = lerp(-0.62, 0.62, n === 1 ? 0.5 : i / (n - 1)), dx = Math.sin(a), dz = Math.cos(a); K.horn([foot[0] + dx * r * 1.02, r * 0.36, foot[2] + r * 0.26 + dz * r * 1.05], [dx * 0.7, 0.18, dz], r * cl, r * 0.23, 0.42, [0, -1, 0]); }
+      B.mat(K.brass); B.push().t(foot[0], r * 1.02, foot[2] - r * 0.06).rx(0.08); hd.torus.call(B, r * 0.9, r * 0.13); B.pop();
+      if (o.plate !== false) { B.mat(o.plate || K.rust); const c = [lerp(hip[0], kn[0], 0.42), h * 0.8, lerp(hip[2], kn[2], 0.42)]; B.push().t(...c).rz(out * 0.16); B.shell([0, 0, 0], [r * 1.5, r * 1.75, r * 1.62], out > 0 ? 12 : -148, out > 0 ? 148 : -12, -58, 58, r * 0.17, { rim: 0.6, rivets: [4, 2], riv: K.brass, rr: r * 0.12 }); B.pop(); }
+      B.nospin(); return K;
+    };
+    // a leaf of metal (scale, back plate, fin): from p along d, its face toward n; length L, width w, thickness t.
+    // o: prof(v) half-width 0..1, bend (tip rises along n, x L), ridge, cup (sides fall away), nv, edge (material of the rim), xs
+    K.petal = (p, d, n, L, w, t, o = {}) => {
+      const D = V(...d).normalize(), X = V().crossVectors(V(...n), D).normalize(), N = V().crossVectors(D, X).normalize(), xs = o.xs || [-1, -0.55, 0, 0.55, 1], m = xs.length, nv = o.nv || 6, rows = [];
+      const prof = o.prof || ((v) => Math.pow(Math.max(0, Math.sin(Math.PI * (0.2 + 0.8 * v))), 0.75)), rg = o.ridge ?? 0.6;
+      for (let j = 0; j <= nv; j++) { const v = j / nv, hw = w / 2 * Math.max(0.012, prof(v)), lf = (o.bend || 0) * L * v * v, th = t * (1 - 0.6 * v * v), row = [];
+        const put = (x, h) => { const q = h + lf - (o.cup || 0) * x * x * hw; row.push([p[0] + D.x * v * L + X.x * x * hw + N.x * q, p[1] + D.y * v * L + X.y * x * hw + N.y * q, p[2] + D.z * v * L + X.z * x * hw + N.z * q]); };
+        for (const x of xs) put(x, th * (0.6 * (1 - x * x) + rg * (1 - Math.abs(x)))); for (let i = m - 2; i > 0; i--) put(xs[i], (o.two ? -1 : -0.45) * th * (0.6 * (1 - xs[i] * xs[i]) + (o.two ? rg * (1 - Math.abs(xs[i])) : 0))); rows.push(row); }
+      const k = rows[0].length, c = rows[0].reduce((a, q) => a.map((z, i) => z + q[i] / k), [0, 0, 0]); rows.unshift(rows[0].map(() => c));
+      B.surf(rows, { close: true, angle: 72, wear: 0.7, col: o.edge ? (i) => { const q = i % k; return i >= k && (q === 0 || q === m - 1 || i >= k * (nv + 1)) ? o.edge : null; } : null }); return K;
+    };
+    // a tortoise's shell on an ellipsoid (centre c, radii r): 5 scutes down the back, 4 a side, a flared rim of o.rim plates.
+    // The scutes are cut in a flat map (0 = the crown, 1 = the shell's edge). o: mat(kind 'v'|'c'|'m', i), horn(kind, i) -> [length, r] | null,
+    // t (thickness), peak (height of a scute's crown), flare, base (what shows in the seams), parts (scutes break off with the plate HP), gap
+    K.tortoise = (c, r, o = {}) => {
+      const t = o.t || r[1] * 0.075, pk = o.peak ?? 2.2, gap = o.gap ?? 0.018, S = scaleOf(B); let part = 0;
+      const nrm = (s, q) => { const rho = Math.hypot(s, q), el = (1 - rho) * Math.PI / 2, az = Math.atan2(s, q), ce = Math.cos(el); return [ce * Math.sin(az), Math.sin(el), ce * Math.cos(az)]; };
+      const out = (n) => { const g = n.map((x, i) => x / r[i]), l = Math.hypot(...g); return g.map(x => x / l); };
+      const at = (s, q, h) => { const n = nrm(s, q), g = out(n), f = sm(0.76, 1.06, Math.hypot(s, q)) * (o.flare ?? 0.1) * r[0], l = Math.hypot(n[0], n[2]) || 1; return [c[0] + n[0] * r[0] + g[0] * h + n[0] / l * f, c[1] + n[1] * r[1] + g[1] * h, c[2] + n[2] * r[2] + g[2] * h + n[2] / l * f]; };
+      B.mat(o.base || K.dark); { const n = HD.sides(r[0] * S, 16, 36), rows = []; for (let j = 0; j <= 8; j++) { const a = []; for (let i = 0; i < n; i++) { const z = i / n * TAU, q = 0.02 + j / 8 * 1.03; a.push(at(Math.sin(z) * q, Math.cos(z) * q, 0)); } rows.push(a); } B.surf(rows, { close: true, wear: 0 }); }
+      const scute = (poly, kind, i) => {
+        const g = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0]), sh = poly.map(p => { const l = Math.hypot(p[0] - g[0], p[1] - g[1]); return [p[0] - (p[0] - g[0]) / l * gap * 1.3, p[1] - (p[1] - g[1]) / l * gap * 1.3]; });
+        const f = fillet(sh, 0.05, 2, true), L = [0]; f.forEach((p, k) => { const b = f[(k + 1) % f.length]; L.push(L[k] + Math.hypot(b[0] - p[0], b[1] - p[1])); }); const tot = L[f.length], N = kind === 'm' ? 12 : clamp(Math.round(tot * r[0] * S / (HD.tol * 14)), 14, 26), ring = [];
+        for (let k = 0, j = 0; k < N; k++) { const d = k / N * tot; while (L[j + 1] < d) j++; const w = (d - L[j]) / Math.max(1e-6, L[j + 1] - L[j]), a = f[j], b = f[(j + 1) % f.length]; ring.push([lerp(a[0], b[0], w), lerp(a[1], b[1], w)]); }
+        const hk = kind === 'm' ? 0 : (o.hook ?? 0.03), P = kind === 'm' ? [[1, -0.8], [1, 0.55], [0.86, 1], [0.5, 1.15], [0, 1.2]] : [[1, -0.8], [1, 0.6], [0.94, 0.98], [0.8, 1.08], [0.77, 0.86], [0.7, 1.2], [0.52, lerp(1.2, pk, 0.3)], [0.49, lerp(1.0, pk, 0.24)], [0.4, lerp(1.2, pk, 0.5)], [0.18, lerp(1.2, pk, 0.88)], [0, pk]];
+        if (o.parts) B.setPart(part++ % 4); B.mat(o.mat ? o.mat(kind, i) : i % 2 ? K.rust : K.plate);
+        B.surf(P.map(([k, h]) => ring.map(p => at(g[0] + (p[0] - g[0]) * k, g[1] + (p[1] - g[1]) * k - hk * (1 - k), h * t))), { close: true, angle: 48, wear: 0.9 });
+        const H = o.horn && o.horn(kind, i); if (H) { const s = g[0], q = g[1] - hk, n = out(nrm(s, q)); B.mat(K.spike); K.horn(at(s, q, t * (kind === 'm' ? 0.9 : pk * 0.9)), [n[0], n[1], n[2] - 0.15], H[0], H[1], 0.28); }
+        if (o.parts) B.setPart(-1); };
+      const w = 0.19, wb = 0.27, J = [0.5, 0.17, -0.17, -0.5], M = [0.62, 0.335, 0, -0.335, -0.62], A = [27, 60, 90, 120, 153], Ro = 0.79, arc = (a0, a1) => [0, 0.25, 0.5, 0.75, 1].map(f => { const a = lerp(a0, a1, f) * Math.PI / 180; return [Math.sin(a) * Ro, Math.cos(a) * Ro]; });
+      scute([[-w, J[0]], [-wb, M[0]], ...arc(-A[0], A[0]), [wb, M[0]], [w, J[0]]], 'v', 0);
+      for (let i = 1; i < 4; i++) scute([[-w, J[i]], [-wb, M[i]], [-w, J[i - 1]], [w, J[i - 1]], [wb, M[i]], [w, J[i]]], 'v', i);
+      scute([[w, J[3]], [wb, M[4]], ...arc(A[4], 360 - A[4]), [-wb, M[4]], [-w, J[3]]], 'v', 4);
+      for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const p = [[wb, M[i]], ...arc(A[i], A[i + 1]), [wb, M[i + 1]], [w, J[i]]].map(q => [q[0] * s, q[1]]); scute(s > 0 ? p : p.reverse(), 'c', i + (s > 0 ? 0 : 4)); }
+      const nm = o.rim || 22; for (let i = 0; i < nm; i++) { const a0 = (i - 0.5) / nm * TAU, a1 = (i + 0.5) / nm * TAU, q = (a, R) => [Math.sin(a) * R, Math.cos(a) * R]; scute([q(a0, 0.8), q((a0 + a1) / 2, 0.8), q(a1, 0.8), q(a1, 1.05), q((a0 + a1) / 2, 1.09), q(a0, 1.05)], 'm', i); }
+      return K;
+    };
     return K;
   };
 
