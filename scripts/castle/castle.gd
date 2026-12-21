@@ -849,6 +849,47 @@ func set_tree(id: String) -> void:
 	var kp := _sys("Keep")
 	if kp and kp.has_method("offer_picks") and _b("active", false) and not _b("attract", false): kp.offer_picks()
 
+## V6.2 batch 5: switch the keep's build for a flat fee (KEEP_SWITCH x keep tier), free while the realm is still in prep.
+## Pick any weapon (or the same one again: its tier cards are asked again from tier II up). Stages, relics, works and upgrades stay.
+const KEEP_SWITCH := 100.0
+func switch_free() -> bool:
+	return bool(_b("active", false)) and not bool(_b("attract", false)) and str(_b("state", "")) == "prep"
+
+func switch_cost() -> float:
+	return 0.0 if switch_free() else KEEP_SWITCH * maxi(1, keep_tier())
+
+## the Hud's "Switch build" button: false when the keep isn't a weapon yet or the gold is short
+func offer_switch() -> bool:
+	var T := keep_tier()
+	var cur: Variant = P.keep.get("tree")
+	if T < 1: return false
+	if cur == null: offer_tree(); return true
+	var cost := switch_cost()
+	if float(Nb.v("Loot", "gold", 0.0)) + 1e-6 < cost: return false
+	var ids: Array = ["gun", "tesla", "throne"].filter(func(id): return id != cur or T >= 2)
+	if bot(): switch_build(ids[0]); return true
+	var cards: Array = []
+	for id in ids:
+		var D: Dictionary = KEEP_TREES[id]
+		cards.append({"name": D.name, "ico": D.ico, "col": D.col, "tag": "Same weapon · choose its tier cards again" if id == cur else D.sync})
+	_sys("UI").choice("Switch the keep’s build", ("%s gold" % Kit.fmt(cost) if cost > 0 else "Free before wave 1") + " · the castle keeps every stage, relic and upgrade", cards, func(i): switch_build(ids[i]))
+	return true
+
+func switch_build(id: String) -> bool:
+	if not KEEP_TREES.has(id) or P.keep.get("tree") == null: return false
+	var sc := switch_cost()
+	if sc > 0 and not Nb.do("Loot", "spend", [sc], false): _sfx("deny"); return false
+	var K: Dictionary = P.keep
+	if K.get("picks") is Dictionary: K.picks.erase(id)
+	if id == K.tree:
+		_persist()
+		view.rebuild_weapon()
+		var kp := _sys("Keep")
+		if kp and kp.has_method("offer_picks") and _b("active", false) and not _b("attract", false): kp.offer_picks()
+	else: set_tree(id)
+	_emit("keepSwitch", id)
+	return true
+
 func choose_work(id: String) -> bool:
 	if not WORKS.has(id) or work(id) >= int(WORKS[id].max): return false
 	var B := _battle()

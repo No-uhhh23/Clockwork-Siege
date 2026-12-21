@@ -89,7 +89,7 @@ func update(C: Node, dt: float) -> void:
 			var f: Callable = _later[i][1]; _later.remove_at(i); f.call()
 		else: i += 1
 	if C.get("pilot") != null or not C.alive(): return
-	var T := _t()
+	var T: float = float(C.sim_t) if "sim_t" in C else _t()   # his own clock: last_hurt_t / combat_t are on it
 	var E := _E()
 	# Soul Reap stacks fade
 	soul = soul.filter(func(s): return s >= T)
@@ -283,7 +283,7 @@ func hit(C: Node, e: Variant, dmg: float, crit: bool, A0: Variant = null) -> voi
 
 func kill(C: Node, e: Variant) -> void:
 	if C.get("pilot") != null: return
-	var T := _t()
+	var T: float = float(C.sim_t) if "sim_t" in C else _t()
 	if A("soulReap"):
 		soul.append(T + 8)
 		if soul.size() > 10: soul.pop_front()

@@ -25,19 +25,21 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
    Brief 13 DONE (Dec 21): FX + sound parity, call site by call site over V6.2 sections 15, 16, 22 (see the Towers section's last item).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-19 DONE (Dec 21)**, see "Captain + Arms" below. Chunk 19 = brief 12 (sound, FX, foes' blows, capDmg). Left: GearFX, edgeMul/swingSlash.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-19 DONE (Dec 21)**, see "Captain + Arms" below. Chunk 19 = brief 12 (sound, FX, foes' blows, capDmg); chunk 20 = edgeMul, iai flying slash, Tengu Hop gate, fire wave, GearFX hooks.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
    tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
+   **Brief 15 DONE (Dec 21)**: range rings, Move rally tile, minimap marks, castle panel + buff chips, HUD event listeners, UI sound
+   parity (see "Brief 15" in the UI section). Still open there: the keep "Switch build" button waits on Castle.offer_switch /
+   switch_cost (not ported); tower ids used as icons (ASC rows) have no SVG yet (Kit.markup falls back to yagura).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
    ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. **Brief 14 DONE (Dec 21)**: every V6.2 FX/sound
    call site in castle, keep, boons, walls, sky artillery, units, villagers, guards, loot (see "Brief 14" below); card stat readout,
    RoyalMark, GearFX, KS_CASTLE surfaces + cel light on the castle shader, ash colours (shader swap, no re-export), Frac.clear owed.
-   Still open: Captain.warCall (V6.2 40159, sets Units.royal) and the flame-wave GearFX hooks (twinWave/dragonBreath, V6.2 40746) are
-   the Captain thread's; Loot's old `glow` / FxPool.add error no longer reproduces (15-wave castle_test, loot_test clean).
+   Captain.warCall (B, sets Units.royal) and the flame-wave gear hooks are done (Captain chunks 19-20); Loot's old `glow` / FxPool.add error no longer reproduces (15-wave castle_test, loot_test clean).
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -58,8 +60,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
 - **Units + Crowd + Villagers + Guards** (17, batch 30-32, 29, batch 7): **chunk 1 DONE (Dec 20)**, see "Units, Crowd, Villagers,
   Guards" below. Chunk 2 DONE (Dec 20): the captain leads a barracks squad on foot (Units.command / end_command). Still open:
   the pilot automaton PA (Captain thread: set `Captain.pilot`), the captain's CMD_DMG / CMD_ARMOR / strikeSrc while leading
-  (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (UI thread: Hud.rallyMode,
-  click ground -> `Units.set_rally(t, x, z)`), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
+  (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (DONE, brief 15), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
   with Units.set_rally).
 
 **Wave 2, 11. Game loop + integration + Windows build:** chunks 1-4 DONE (Dec 20-21), see "Game loop, integration, builds" below.
@@ -172,6 +173,9 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
   godMode for big cards), `stat_snap` / `stat_show` (batch 53 card readout, CastleCards.take), `ambient_fx` (vents, pillars, braziers,
   ward, rods), battery / aura / rod FX, keep muzzles + back-blast + `draw_links` ribbons + breechLoad, sky artillery launch / flight /
   booms, every boon's particles (oil pour, bell dust ring, kami gusts, starfall crater, phoenix wings), walls open/close.
+  **Keep build switch** (V6.2 batch 5, for the Hud's "Switch build" button): `Castle.switch_free()`, `switch_cost()` (100 x keep
+  tier, free in prep), `offer_switch()` (the card screen; false when gold is short or no keep yet), `switch_build(id)` (same id = ask
+  its tier cards again); emits Bus "keepSwitch".
   `royal_mark.gd` (RoyalMark, V6.2 ~28494) shows Units.royal; Castle.update ticks Units.royal. Castle shader: KS_CASTLE surfaces
   (stone / plaster / wood / tile / thatch weathering + bump, fades 45-150 m, `detail` uniform from Perf tier in kit_lod) and the
   cel `light()`. Banner sway needs nothing: banners.scn keeps V6.2's swingT spin data (CUSTOM0) and ks_vertex_pbr sways it.
@@ -283,6 +287,28 @@ view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` a
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
 (the HUD then runs on the real Battle; the 3D view needs Game/World wiring: section 30 GAME is not owned by any thread yet).
 Perf's governor is off under `--headless` (no frames to measure; sims in one frame would trip it).
+**Brief 15** (Dec 21, HUD + UI leftovers):
+- RangeRing (`scripts/hud/range_ring.gd`, `Hud.ring`, a Node3D child of the Hud autoload): the selected tower's reach in the map
+  view, or the reach of the tower you are in; band + fill depth-tested, a 0.1 ghost drawn through towers/hills (batch 42), dashed
+  inner band for minR, barracks use Units.area_center/area_r. `RangeRing.in_reach(t, pt)` now drives Possess.far (the crosshair
+  turns red with "OUT OF RANGE", V6.2 batch 40/44).
+- Move tile (barracks) -> `Hud.rally_mode`; Game's left click sends the ground point to `Units.set_rally` (deny if refused).
+  The engineer tile (keep this tower without one / call one back: Villagers.unassign / assign) is in the panel too.
+- Minimap: V6.2 Radar.glyph marks by threat (dots, triangles, diamonds, crowns), gold hunt rings once `Game.threat.hunting`,
+  smoke-veiled foes greyed and left out of the edge glow, brutes/heart wardens/scale count in the glow (mapEdgeGlow/mapFoes).
+- Castle panel (`Hud.castle_panel`, V6.2 renderCastlePanel): integrity, auto-skip, **Upgrade all / Catch up**
+  (`Towers.bulk(which)` / `bulk_up(which)`, new in towers.gd), Castle upgrades (affordable count), Rebuild the wall, progress to the
+  next tier, the keep row (Man it / Choose the keep's weapon), ascension + boon levels, the CBUFF buff chips (`Hud.b_chip(k, v)`),
+  villagers, works. `Kit.markup` takes `[ico=id col=#hex]` for coloured icons.
+- `scripts/hud/hud_events.gd` (HudEvents.wire): V6.2's ~27 HUD Bus listeners (godReady, castleUps chips toast, keepTier/keepTree,
+  outerBreach, plotsOpen, treasure, relicPicked, blessing, gearAbility, scout pings, dread/warband/giant/titan/boss/warlord banners,
+  bossSeal, bossDown, bossPhase, vow sworn, towerReset, star) + `relic_desc` (data/relic_flags.json = V6.2 RELIC_FLAGS).
+  Wave banners carry the kanji wave number (`Kit.jp_num`, V6.2 jpNum) and the horde multiplier; plotEarned flares every free plot.
+- Sound parity: `Kit.btn` runs its action, then clicks "ui" only if the action played nothing (`Sfx.n_played`), so refused buttons
+  play only "deny" and no button doubles its click. UI.choice plays vowOpen and the dealt cards' rarity sounds (batch 47);
+  TowerMenu's U/Esc close clicks; minimap right-click rings the spot. The Bus-driven calls (waveGo/waveCall/giantCall...) are Sfx's.
+- `assets/ui/icons/c_spring.svg` (V6.2's spiral, generated with its own formula).
+- Tests: ui_test `_brief15`; ui_shots `--only=towers` adds tower_panel with the ring and castle_panel.
 **Tests**: `tests/meta_test.gd` (META PASS), `tests/ui_test.gd` (builds every screen + HUD, UI PASS), screenshots (also forge, foot, intro, `--only=towers` for build_cards / tower_panel / possess):
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
@@ -563,8 +589,15 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   the FPV shot clock or TPA's cyR/cyQ/cySpan), stab sparks, throwables' beam/sparks/ribbons, hornet trails and bursts, PA FX.
   Captain sets `Sfx.set_listener` while on foot. Unplayed ids: iaiCut, capDown, tele now play; breechLoad is only Keep/castle in V6.2.
   Clip: `tests/captain_combo.gd` (Movie Maker, command in the file; render in project files port/captain/captain_combo.mp4).
-  Not ported: GearFX (V6.2 35383-35573, the 60 gear abilities: nobody owns it yet), Arms.edgeMul + swingSlash (katana edge
-  scaling, the iai's flying slash), MK.twin's left-hand share in cut_hit; double jump needs tenguHop in V6.2 (Godot always allows).
+  Not ported: MK.twin's left-hand share in cut_hit.
+- Chunk 20 (Dec 21): the katana's edge `CapArms.edge_mul()` (V6.2 Arms.edgeMul: SWORD_BEAT x the best ranged line's single-target
+  pow0 at the same level / HP_BAR.capDps, x prestige; on V6.2's current tables x2.71 at level 0, x29.6 at 24: V6.2's own "x2.1 / x12"
+  comment is stale) on every cut of his own, the katana waves and art_dmg; the charged iai throws `swing_slash` (V6.2 swingSlash,
+  the "slash" projectile hugging the ground). The double jump needs the gear's Tengu Hop (or the automaton), as V6.2. Fire Wave
+  gear (twinWave / dragonBreath) in `_fire_wave` on every 2nd swing. GearFX (autoload by brief 14) now also gets kill() from cuts and
+  arts (`Captain.art_kill`) and dmg_mul in art_dmg; GearFX.update / kill now use the captain's own clock (C.sim_t: last_hurt_t and
+  combat_t are on it; Game.sim_t is not). The run-smoothness flake: the stance walk speed (0.8) snapped when guard_k crossed 0.6
+  (a 2 m/s step in the stride, faithful to V6.2 but felt); `stance_mk` now eases it, so the check reads 0.99 every run.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 

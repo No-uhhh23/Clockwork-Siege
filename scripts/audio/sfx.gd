@@ -39,6 +39,7 @@ const BUS_SOUNDS := {"waveClear": "waveClear", "prep": "prep", "plotOpen": "unlo
 	"warlordIncoming": "warlordCall", "titanIncoming": "giantCall", "giantIncoming": "giantCall"}
 
 var settings := {"sfx": 0.9, "ambience": 0.6, "aud": "full"}   # V6.2 SAVE.settings + Perf.aud (sound tier)
+var n_played := 0                   # every play() call so far (Kit.btn reads it)
 var quiet := false                  # set while many towers reinforce at once (one sound for them all)
 var duck_cur := 1.0                 # the music's SFX duck (Music reads it)
 var streak := 0
@@ -187,6 +188,7 @@ func _allow(key: String, mx: int, win: float) -> bool:
 # the dispatcher
 # =====================================================================================================================
 func play(name: String, o: Dictionary = {}) -> void:
+	n_played += 1   # counted even while quiet: a UI button that already made (or hushed) its own sound adds no click (Kit.btn)
 	if quiet: return
 	if _q.size() >= 600:
 		stats.skipped += 1

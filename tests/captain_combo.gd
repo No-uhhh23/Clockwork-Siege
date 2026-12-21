@@ -71,6 +71,9 @@ func _drive() -> void:
 	if at(4.4, "iai"): _click()
 	if t > 4.4 and t < 5.5: I.atk = true; I.atk_held += 1.0 / FPS
 	if at(5.5, "iai_go"): I.atk = false
+	if at(6.4, "tengu"):   # the double jump is the gear's Tengu Hop (V6.2): lend it for the clip
+		var Ar: Node = root.get_node("Armory")
+		Ar.power("tenguHop"); Ar._pw["tenguHop"] = 1.0
 	if at(6.5, "jump"): I.jump_hit = true
 	if at(6.85, "jump2"): I.jump_hit = true
 	if at(8.0, "dodge"): I.dodge_hit = true; I.move = Vector2(1, 0)

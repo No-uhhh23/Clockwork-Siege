@@ -48,7 +48,9 @@ func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed:
 		var w := to_world(ev.position)
 		if ev.button_index == MOUSE_BUTTON_RIGHT:
-			if Nb.do("Captain", "moveTo", [w.x, w.y], false): Nb.sfx("ui")
+			if Nb.do("Captain", "moveTo", [w.x, w.y], false):
+				Nb.sfx("ui")
+				KsU.fx(&"ring", [w.x, float(KsU.ground_y(w.x, w.y)) + 0.2, w.y, 1.8, [3, 2.4, 1], 0.45])
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
 			Nb.do("Cam", "focus", [w.x, w.y])
 		accept_event()
@@ -111,15 +113,27 @@ func _draw() -> void:
 	var n := to_map(0, -span * 0.92)
 	draw_string(Kit.serif if Kit.serif else get_theme_default_font(), n - Vector2(4, -4), "N", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, Color(Kit.GOLD2, 0.7))
 
+## V6.2 Radar.threat: 0 small fry .. 4 XXL, 5 warlord, 6 boss
+static func threat(e: Variant) -> int:
+	if e.get("boss"): return 6
+	if e.get("warlord"): return 5
+	return int(SIZE_W.get(e.def.size if e.get("def") else "S", 0))
+
+static func _hidden(e: Variant) -> bool:
+	return bool(e.get("smoke")) and float(Nb.gv(e, "reveal_t", 0.0)) <= 0.0 and not Nb.v("Battle", "global_detect", false)
+
+## V6.2 mapFoes (batch 39): hordes merge into a red patch with a count, lone foes are dots, L and bigger keep their shapes,
+## the last few foes of a wave (Threat.left() <= HUNT_AT) are ringed in gold, and those off the map sit as pips on its rim
 func _foes(c: Vector2, R0: float, sc: float) -> void:
 	var cells := {}
 	var big := []
 	var lone := []
+	var Th: Variant = Nb.v("Game", "threat")
+	var hunting: bool = Th != null and bool(Th.get("hunting"))
 	var cz := maxf(float(MH.cell), 7.0 / maxf(0.05, sc))
 	for e in Nb.v("Enemies", "list", []):
 		if not e.alive: continue
-		var thr := 6 if e.get("boss") else 5 if e.get("warlord") else int(SIZE_W.get(e.def.size if e.get("def") else "S", 0))
-		if thr >= 2: big.append(e); continue
+		if hunting or threat(e) >= 2: big.append(e); continue
 		var k := Vector2i(floori(e.x / cz), floori(e.z / cz))
 		if not cells.has(k): cells[k] = {"n": 0, "x": 0.0, "z": 0.0, "l": []}
 		var cl: Dictionary = cells[k]
@@ -131,20 +145,45 @@ func _foes(c: Vector2, R0: float, sc: float) -> void:
 		var p := to_map(cl.x / cl.n, cl.z / cl.n)
 		if _rim(c, R0, p, Color(1, 0.27, 0.16, 0.95), 4): continue
 		var r := 4.5 + sqrt(cl.n) * 1.6
-		draw_circle(p, r, Color(0.86, 0.16, 0.08, 0.35))
-		draw_circle(p, r * 0.7, Color(1, 0.27, 0.16, 0.8))
+		draw_circle(p, r, Color(0.78, 0.12, 0.04, 0.3))
+		draw_circle(p, r * 0.65, Color(0.86, 0.16, 0.08, 0.7))
+		draw_circle(p, r * 0.35, Color(1, 0.27, 0.16, 0.95))
 		draw_string_outline(f, p + Vector2(-r, 4), str(cl.n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, 3, Color(0.12, 0.02, 0.01, 0.9))
 		draw_string(f, p + Vector2(-r, 4), str(cl.n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, Color("#fff4e8"))
 	for e in lone:
 		var p := to_map(e.x, e.z)
 		if (p - c).length() > R0: continue
-		draw_circle(p, 1.6 if e.def.size in ["XS", "S"] else 2.4, Color("#ff7a5a"))
+		glyph(p, e)
 	for e in big:
 		var p := to_map(e.x, e.z)
-		var col := Color("#ff2a1a") if e.get("boss") else Color("#ff7a4a")
+		var col := Color("#ff2a1a") if e.get("boss") else Color("#ffc23a") if hunting else Color("#ff7a4a")
 		if _rim(c, R0, p, col, 5 if (e.get("boss") or e.get("warlord")) else 3.5): continue
-		var s := 7.0 if e.get("boss") else 5.0 if e.get("warlord") else 3.5
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s), p + Vector2(s, 0), p + Vector2(0, s), p + Vector2(-s, 0)]), col)
+		if hunting: draw_arc(p, 7, 0, TAU, 20, Color("#ffc23a"), 2.2, true)
+		glyph(p, e)
+
+## V6.2 Radar.glyph: a foe's mark by its threat (dot, triangle, diamond, ringed diamond, crown)
+func glyph(p: Vector2, e: Variant) -> void:
+	if _hidden(e): draw_circle(p, 1.5, Color(0.67, 0.67, 0.75, 0.45)); return
+	var th := threat(e)
+	var sz: String = e.def.size if e.get("def") else "S"
+	var dark := Color("#2a0805")
+	if th == 0: draw_circle(p, 1.2 if sz == "XS" else 1.6, Color("#e8d3c2") if sz == "XS" else Color("#ffd6b8")); return
+	if th == 1: draw_circle(p, 2.4, Color("#ffa070")); return
+	if th == 2:
+		var s := 3.6
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s), p + Vector2(s * 0.9, s * 0.7), p + Vector2(-s * 0.9, s * 0.7)]), Color("#ff7a4a")); return
+	if th <= 4:
+		var s := 4.4 if th == 3 else 5.6
+		var pts := PackedVector2Array([p + Vector2(0, -s), p + Vector2(s, 0), p + Vector2(0, s), p + Vector2(-s, 0)])
+		draw_colored_polygon(pts, Color("#ff5a3a") if th == 3 else Color("#ff3a2a"))
+		draw_polyline(pts + PackedVector2Array([pts[0]]), dark, 1.0)
+		if th == 4: draw_arc(p, s + 2.5, 0, TAU, 20, Color(1, 0.31, 0.2, 0.7), 1.0, true)
+		return
+	var s := 6.0 if th == 5 else 7.5
+	var cr := PackedVector2Array([p + Vector2(-s, s * 0.6), p + Vector2(-s, -s * 0.3), p + Vector2(-s * 0.5, s * 0.1), p + Vector2(0, -s * 0.8),
+		p + Vector2(s * 0.5, s * 0.1), p + Vector2(s, -s * 0.3), p + Vector2(s, s * 0.6)])
+	draw_colored_polygon(cr, Color("#ffb43a") if th == 5 else Color("#ff2a1a"))
+	draw_polyline(cr + PackedVector2Array([cr[0]]), dark, 1.0)
 
 func _rim(c: Vector2, R0: float, p: Vector2, col: Color, r: float) -> bool:
 	var d := p - c
@@ -158,11 +197,12 @@ func _edge_glow(c: Vector2, R0: float) -> void:
 	_raw.fill(0)
 	var WT: Dictionary = EG.w
 	for e in Nb.v("Enemies", "list", []):
-		if not e.alive or e.get("untargetable"): continue
+		if not e.alive or e.get("untargetable") or _hidden(e): continue   # smoke-veiled foes don't show
 		var p := to_map(e.x, e.z) - c
 		var a := atan2(p.y, p.x)
 		var i := mini(N - 1, int(fposmod(a / TAU, 1.0) * N))
-		_raw[i] += float(EG.boss) if e.get("boss") else float(EG.warlord) if e.get("warlord") else float(WT.get(e.def.size, 1.0))
+		var sk := float(e.get("scale")) if e.get("scale") != null and float(e.get("scale")) > 1.3 else 1.0
+		_raw[i] += float(EG.boss) if e.get("boss") else float(EG.warlord) if (e.get("warlord") or e.get("brute") or e.get("heart_boss")) else float(WT.get(e.def.size, 1.0)) * sk
 	var K: Array = EG.blur
 	var h := (K.size() - 1) / 2
 	var dt := get_process_delta_time()
