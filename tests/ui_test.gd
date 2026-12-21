@@ -119,5 +119,83 @@ func _initialize() -> void:
 		U.openCastle()
 		ok(U.mode == "none" and not root.get_tree().paused, "O again closes it")
 		root.get_tree().paused = false
+		await _brief15(H, B, t)
 	print("UI ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
 	quit(0 if fails.is_empty() else 1)
+
+## brief 15: range ring, rally tile, castle panel (chips, upgrade all), HUD event listeners, button sounds, jpNum
+func _brief15(H: Node, B: Node, t: Variant) -> void:
+	var Kit_ := load("res://scripts/ui/kit.gd")
+	ok(Kit_.jp_num(12) == "十二" and Kit_.jp_num(35) == "三十五" and Kit_.jp_num(10) == "十" and Kit_.jp_num(7) == "七", "jpNum")
+	ok(ResourceLoader.exists("res://assets/ui/icons/c_spring.svg"), "c_spring icon")
+	var Sf: Node = root.get_node("Sfx")
+	var n0: int = Sf.n_played
+	Kit_.click(func(): Sf.play("deny"))
+	ok(Sf.n_played == n0 + 1, "a refused button plays only deny (no extra ui click)")
+	n0 = Sf.n_played
+	Kit_.click(func(): pass)
+	ok(Sf.n_played == n0 + 1, "a plain button clicks ui")
+	t = null
+	for x in root.get_node("Towers").list: if x.form: t = x; break
+	if t == null: fails.append("no live tower"); return
+	var Cm: Node = root.get_node("Cam"); Cm.mode = "strategic"
+	H.select(t)
+	H.update(0.05); await process_frame
+	ok(H.ring.visible and H.ring.shown == t, "the selected tower shows its range ring")
+	var RR := load("res://scripts/hud/range_ring.gd")
+	var R: Dictionary = RR.reach(t)
+	ok(absf(R.r - t.range_()) < 0.01, "ring radius = tower range")
+	ok(RR.in_reach(t, {"x": t.x + R.r * 0.5, "z": t.z}) and not RR.in_reach(t, {"x": t.x + R.r + 9, "z": t.z}), "inReach")
+	H.select(null); H.update(0.05)
+	ok(not H.ring.visible, "no selection, no ring")
+	# a barracks: the Move tile arms rally mode, Units.set_rally takes a spot in reach
+	var bp: Variant = null
+	for p in root.get_node("World").plots:
+		if p.open and p.tower == null: bp = p; break
+	B.grant_rights(1)
+	var bt: Variant = U().tw.raise_tower(bp, "heisha") if bp else null
+	if bt != null:
+		H.select(bt); H._c.erase("panel"); H.update(0.05); await process_frame
+		var tile: Control = H.ui_el("rally")
+		ok(tile != null, "barracks panel has the Move tile")
+		if tile: tile.emit_signal("pressed")
+		ok(H.rally_mode, "Move arms rally mode")
+		ok(root.get_node("Units").set_rally(bt, bt.x + 3, bt.z + 2) and bt.rally != null, "set_rally in reach")
+		ok(H.ui_el("eng") != null or H.ui_el("uneng") != null, "engineer tile")
+	# the castle panel: chips, upgrade all
+	var L: Node = root.get_node("Loot"); L.gold = 1e6
+	var e0: int = t.enh
+	H.select("castle"); H.update(0.05); await process_frame
+	ok(H.ui_el("castup") != null and H.ui_el("upall") != null, "castle panel: upgrades + upgrade all")
+	var ua: Control = H.ui_el("upall")
+	if ua: ua.emit_signal("pressed")
+	ok(t.enh == e0 + 1, "upgrade all reinforces every tower")
+	ok(H.b_chip("hp", 3.6).contains("+4%"), "buff chip")
+	var CS: Node = root.get_node("Castle")
+	CS.P.buffs["cannon"] = 5; CS.recalc() if CS.has_method("recalc") else null
+	H._c.erase("panel"); H.update(0.05); await process_frame
+	var txt := ""
+	var st: Array = [H.panel]
+	while st.size():
+		var n: Node = st.pop_back()
+		if n is RichTextLabel: txt += n.text
+		st.append_array(n.get_children())
+	ok(txt.contains("w_cannon.svg"), "castle panel shows the buff chips")
+	# HUD event listeners: they toast/banner without errors
+	var Bus: Node = root.get_node("Bus")
+	var KsData: Node = root.get_node("KsData")
+	var c0: int = H.toasts.get_child_count()
+	Bus.emit("castleUps", {"hp": 2, "cannon": 1}, 3, "wave")
+	ok(H.toasts.get_child_count() == c0 + 1 or H.toasts.get_child_count() == 3, "castleUps toast")
+	Bus.emit("giantIncoming", [{"id": "kagebo", "scale": 0.5}])
+	Bus.emit("dreadIncoming", {"fresh": true, "n": 2, "name": "Dread"})
+	Bus.emit("titanIncoming", [{"id": "ashigaru"}])
+	Bus.emit("bossSeal", null, "up"); Bus.emit("outerBreach"); Bus.emit("plotsOpen", 2); Bus.emit("blessing")
+	Bus.emit("treasure", "charm", null, KsData.table("charms").keys()[0])
+	Bus.emit("towerReset", t, {"gold": 40}); Bus.emit("godReady", t); Bus.emit("star", t)
+	Bus.emit("waveStart", 12)
+	await process_frame
+	ok(H.banner_l.get_child_count() > 0, "banners shown")
+	H.select(null)
+
+func U() -> Node: return root.get_node("UI")

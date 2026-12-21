@@ -303,6 +303,25 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 		var pos := _tile("t_squad" if str(t.branch) == "A" else "m_eye", "Lead" if str(t.branch) == "A" else "Take", tip, func():
 			if not Nb.do("Captain", "requestTower", [t, {"player": true}], false) and C and C.has_method("start_leap"): C.start_leap(t, true), "spirit", "Q")
 		pos.set_meta("a", "possess"); tiles.add_child(pos)
+	# batch 38: villagers staff towers by themselves; this tile only keeps one away from this tower, or calls one back
+	if Nb.node("Villagers") and not in_menu:
+		var et: Button
+		if t.engineer != null:
+			et = _tile("t_eng", "✓", "Tower crew at work: repairs, +12% speed, +8% range, gathers gold, warns of big threats. Click to keep this tower without one (he goes to another).", func():
+				t.no_eng = true; Nb.do("Villagers", "unassign", [t]); Nb.sfx("ui"); redraw.call(), "go")
+		elif t.no_eng:
+			et = _tile("t_eng", "✕", "No engineer here (you sent him away). Click to let one come back.", func():
+				t.no_eng = false; Nb.do("Villagers", "assign", [t]); Nb.sfx("ui"); redraw.call())
+		else:
+			var idle: int = Nb.do("Villagers", "idle", [], []).size()
+			et = _tile("t_eng", "…", "An engineer is coming" if idle else "Every villager is busy at another tower. More come as the castle grows.", func(): Nb.sfx("deny"), "dis")
+		et.set_meta("a", "uneng" if t.engineer != null else "eng"); tiles.add_child(et)
+	# the squad's post: Move, then click the ground (Hud.rally_mode; Game sends the click to Units.set_rally)
+	if kind == "units" and not in_menu:
+		var on: bool = Hud.rally_mode
+		var rt := _tile("m_wave", "…" if on else "Move", "Click the ground where the squad should stand" if on else "Move the squad: then click the ground", func():
+			Hud.rally_mode = not Hud.rally_mode; Nb.sfx("ui"); redraw.call(), "go" if on else "")
+		rt.set_meta("a", "rally"); tiles.add_child(rt)
 	v.add_child(tiles)
 	# target modes
 	if not kind in ["aura", "traps"]:
@@ -426,7 +445,7 @@ func close_menu(for_choice := false) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
 	if menu_t != null:
-		if ev.keycode in [KEY_U, KEY_ESCAPE, KEY_Q]: close_menu(); get_viewport().set_input_as_handled()
+		if ev.keycode in [KEY_U, KEY_ESCAPE, KEY_Q]: close_menu(); Nb.sfx("ui"); get_viewport().set_input_as_handled()
 		return
 	if ev.keycode == KEY_U and not UI.choice_open and UI.mode == "none" and menu_target() != null:
 		var t: Variant = menu_target()

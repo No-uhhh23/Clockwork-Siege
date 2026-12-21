@@ -96,12 +96,15 @@ func _draw_od() -> void:
 	for i in range(1, 10): od_bar.draw_rect(Rect2(W * i / 10.0 - 1, 0, 2, H), Color(0, 0, 0, 0.45))
 	od_bar.draw_rect(Rect2(0, 0, W, H), Color(SPIRIT, 0.9 if _full else 0.6), false, 2)
 
+var _far := false
 func _draw() -> void:
 	var c := size / 2
 	draw_arc(c, 9, 0, TAU, 24, Color(_ch, 0.9), 1.6, true)
 	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 		draw_line(c + d * 13, c + d * 20, Color(_ch, 0.9), 1.6, true)
 	draw_circle(c, 1.6, _ch)
+	if _far:   # V6.2 .far .ch::after: past the tower's reach, shots die in the air
+		draw_string(Kit.serif_b if Kit.serif_b else get_theme_default_font(), c + Vector2(-70, 38), "OUT OF RANGE", HORIZONTAL_ALIGNMENT_CENTER, 140, 11, Color("#ff8a7a"))
 	if _hit > 0:
 		var a := _hit / 0.22
 		var col := Color("#ff4a24") if _hs else Color("#ffd27a")
@@ -156,7 +159,8 @@ func update(dt: float) -> void:
 	heat_bar.visible = spin
 	if spin: heat_bar.value = float(t.spin_up)
 	# crosshair tint
-	_ch = Color("#ffd27a") if P.weak else Color("#ff9a7a") if P.aim_target != null else Color("#e8fbff")
+	_far = bool(P.get("far"))
+	_ch = Color("#ff5a4a") if _far else Color("#ffd27a") if P.weak else Color("#ff9a7a") if P.aim_target != null else Color("#e8fbff")
 	queue_redraw()
 	# the castle is being battered
 	_warn -= dt

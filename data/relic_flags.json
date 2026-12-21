@@ -1,0 +1,14 @@
+{
+ "startGold": "+50 gold at the start of every battle",
+ "leap": "+4 m leap range",
+ "loops2": "Arrow loops loose an extra arrow",
+ "link": "+1 Overdrive link",
+ "capHp": "Captain +20 health",
+ "magnet": "+2 m pickup reach",
+ "twinCannon": "Cannons fire a second shell",
+ "spikeSlow": "Spikes cut deeper",
+ "wallThorns": "Outer walls cut the engines that batter them",
+ "villager": "+1 villager",
+ "gem": "Gems are worth 25% more",
+ "mendTower": "Mending repairs towers twice as fast"
+}

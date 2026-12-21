@@ -407,7 +407,7 @@ func update_plots(t: float, sel = null, dt := 1.0 / 60.0) -> void:
 		var target := 0.0
 		if empty:
 			target = (0.75 + 0.25 * sin(t * 3.0 + pl.i)) if pl.open else 0.12
-		elif sel == pl:
+		elif is_same(sel, pl):
 			target = 0.5
 		var rm: StandardMaterial3D = ring.material_override
 		var a := lerpf(rm.albedo_color.a, target, 1.0 - exp(-8.0 * dt))
