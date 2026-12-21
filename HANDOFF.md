@@ -45,11 +45,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
      sites in V6.2's section 28: grep `Bosses.capDmg`), so the seal and Hud.cap_struck see them.
 10. **FX + fracture + render look** (11, batch 47, MAT, 04 RENDER): **chunks 1-5b DONE (Dec 21)**, see "FX, fracture, render look".
    5a: `Frac.boss(b)` (a dead boss breaks open, pieces cut on a worker when it spawns), no SSAO, far scenery casts no sun shadow.
-   5b (Dec 21): V6.2's own FX calls added across Combat (shot trails, beam fades/rails/ring trains, chain crackle, zone motes,
-   projectile glows), Tower (muzzle_fx, flair, up_fx/upgrade_fx, snipe_miss/through, beam_fx, wisp_draw, vow_aura, chain_ground),
-   Castle (batter chunks, enshrine, asc_show, vents/pillars, ward/braziers), Keep, SkyMissiles and Boons. Found missing and ported
-   with it: War Drums' pulse + the assassin/tempo vows (Tower.update_aura_pulse). KsU.fx now reaches any FX pool/debris by name.
-   Still open: smaller V6.2 FX left in Tower.god_update and castle banner pops, V6.2's ground detail normal (gBump), the castle's KS_CASTLE surfaces, and the volcano (map 10)
+   5b (Dec 21): V6.2's own FX calls in Castle (batter chunks/dust, outer breach rubble, enshrine column, regrow dust, shop/post
+   rings, vents/pillars, forge, asc_show flares, ward/braziers/rods), Keep (entry ring, links, back-blast), SkyMissiles (launch,
+   exhaust, impacts) and Boons (oil, bell, wind, storm, stars, phoenix wings, dragon breath). Towers/Combat/Possess FX: brief 13.
+   KsU.fx reaches any FX pool or debris by name (FX.chunks too).
+   Still open: castle banner pops, V6.2's ground detail normal (gBump), the castle's KS_CASTLE surfaces, and the volcano (map 10)
    ground: V6.2 renders the flat field dark red, Godot near black although the same grey albedo gets full sun there (checked with
    a debug light()); slopes match. V6.2's post crushes darks (contrast 1.16 around 0.5 after ACES), so Godot's field is lit about
    3x less than V6.2's somewhere in the ground's lighting; next look: V6.2's lit ground radiance (debug its fragment) vs ks_cel.
