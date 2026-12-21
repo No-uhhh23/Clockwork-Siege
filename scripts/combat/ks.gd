@@ -79,6 +79,24 @@ static func fx(method: StringName, args: Array = []) -> void:
 		if a6 is Array: var sw: Variant = a6; a6 = a7 if not (a7 is Array) else 0.1; a7 = sw
 		CombatLines.add(Vector3(args[0], args[1], args[2]), Vector3(args[3], args[4], args[5]), a7, float(a6), 0.12 if method != &"beam" else 0.04)
 
+## V6.2 FX.spend(n): the frame's effect budget (false when FX isn't there: nothing would draw anyway)
+static func spend(n: float) -> bool:
+	var F := node("FX")
+	return F != null and F.spend(n)
+
+## Ground.<method>(args) if Ground is there (V6.2 Ground.mark / burn / zap / kick / dirt / beam ...)
+static func gnd(method: StringName, args: Array = []) -> Variant: return call_sys("Ground", method, args)
+## V6.2 Ground.pow(src) (1.0 without Ground), GHOT[k] / GTINT[k] (null without Ground)
+static func gpow(src: Variant) -> float:
+	var G := node("Ground")
+	return float(G.pow_of(src)) if G and G.has_method(&"pow_of") else 1.0
+static func ghot(k: String) -> Variant:
+	var G := node("Ground")
+	return G.GHOT.get(k) if G and G.get("GHOT") is Dictionary else null
+static func gtint(k: String) -> Variant:
+	var G := node("Ground")
+	return G.GTINT.get(k) if G and G.get("GTINT") is Dictionary else null
+
 static func sfx(name: String, o: Dictionary = {}) -> void:
 	var n := node("Sfx")
 	if n and n.has_method(&"play"): n.play(name, o)
