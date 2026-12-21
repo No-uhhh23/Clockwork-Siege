@@ -26,13 +26,13 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-13 DONE (Dec 21)**, see "Captain + Arms" below. Next: castle racks for the pouch, CapShadow, armour-tier looks.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-5 DONE (Dec 20; 4 = field loot, 5 = Weapons menu + Arms save), see "UI, HUD, Meta, Save".
-   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
+   7 = WeaponFind cinematic + mid-battle posts), see "UI, HUD, Meta, Save". Still open: StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
-7. **Castle + Keep** (20, 20c, batch 47 cards): **chunk 1 DONE (Dec 20)**, see "Castle, Walls, Keep" below. Next (chunk 2): Keep
-   (manned Great Cannon / Thunder Spire / War Ballista + their models), CastleCards + Boons, SkyMissiles, the ascension parts' models.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-2 DONE (Dec 21: castle, walls, keep)**, see "Castle, Walls, Keep" below.
+   Next (chunk 3): CastleCards + Boons (dragon, storm, comet...), SkyMissiles, the ascension parts' models.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -124,8 +124,13 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
 - **Not drawn yet**: the ascension parts (gap cannons, turrets, braziers, ward ring, gold, rods, iron), banners, the breach gap
   in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers don't call
   `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` yet (Towers thread: one line each in tower.gd's stats).
+- `Keep` (`scripts/castle/keep.gd`, V6.2 section 20c): the manned keep weapon. Models exported by `export_castle.js <out> keep`
+  (`assets/castle/keep_<tree>_<stage>_<a|b>.scn` for stages 6/16/20/26/36/46, hierarchy weapon > base, head > cradle kept, + `keep.json`
+  with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
+  gun (rockets), tesla (chain + strikes) and throne (piercing spears), `auto_zap()` (Thunder Spire III+ on its own), tier picks
+  (`offer_picks`, `set_pick`), synced towers (Q) volley with it. Plain HUD (crosshair, charge bar); the Z rifle mode is not ported.
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
-  seeded battle vs CastleStub; Dec 20 map 0, 12 waves: stub held 9, real castle 12; CASTLE PASS).
+  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
@@ -140,6 +145,16 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
 - `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
   GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
+- Castle Upgrades (chunk 6): `UI.openCastle()` (O; U gear, I weapons): four rows of SHOP lines with "?" chains (SHOP_CHAIN 3),
+  Shift-click buys 10, breach rebuild strip (Walls.holes/cost/rebuild_all), Shrine Offering (UI.make_offering: relic of the
+  realm via Loot.roll_relic or a blessing, V6.2 prices) and Tower Posts (UI.buy_post). **For Castle/World**: Castle.buy_shop
+  still refuses posts/offering; UI uses Castle.make_offering()/buy_post() if they appear. Without buy_post a bought post is
+  placed at once through World.add_post() (+1 build right in sword-start battles), as V6.2.
+  The missiles card says "sky engines · level n" until SkyMissiles is ported. Shot `--only=castle`.
+- WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro
+  plays it (start_find / _find_step / _find_done: the weapon rises from cracked ground, shines, flies to his hand; 3.4 s, holds
+  like a close-up, skippable), then the corner tip card. Settings intros off = granted at once with the tip. Without a HUD
+  (sims) Arms grants at once. Models `assets/models/finds/<id>.glb` (`export_models.js <out> finds`). Shot `--only=find`.
 - `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
   line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
   on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
@@ -244,7 +259,10 @@ clumps, 10k drawn on "high"; `World.set_tier(key)`: lite/low none, medium 5k, ul
 by a density texture built at load like Meadow.build, gusts, parts round `/root/Captain` (reads its x, z, air if that autoload
 exists). Flora props (trees, shrubs, tufts) use shaders/world/ks_flora.gdshader: wind sway + screen-door see-through near the
 camera and between the camera and `flora_eye` (World sets it to the captain, else the strategic camera's target).
-Bought posts: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
+Posts bought mid-battle: `World.add_post()` places the next post at once (levelled ground, pad + ring + glyph, grass cleared,
+Nav + World.paths + gate_routes rebuilt; foes already marching keep their old GamePath), returns the plot (null when all 16 are
+out), emits `World.plot_added(plot)` and Bus "plotAdded". About 1 s of work: call it while the shop holds time.
+Bought posts at load: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
 3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.

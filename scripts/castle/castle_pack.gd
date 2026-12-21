@@ -34,6 +34,17 @@ func _init() -> void:
 		var scene := doc.generate_scene(st)
 		var root := Node3D.new()
 		root.name = base
+		if base.begins_with("keep_"):
+			# the keep's weapon keeps its hierarchy (weapon > head > cradle turn with the aim)
+			var wpn: Node3D = scene.find_child("weapon", true, false)
+			for mi in wpn.find_children("*", "MeshInstance3D", true, false): mi.mesh = _compress(mi.mesh)
+			wpn.get_parent().remove_child(wpn)
+			scene.free(); root.free()
+			root = wpn; root.name = base
+			for q in root.find_children("*", "", true, false): q.owner = root
+			bytes += _save(root, base)
+			n += 1
+			continue
 		var is_perim := base.begins_with("perim_")
 		if base.begins_with("works_") and not WORKS_AT.has(int(base.split("_")[1])):
 			scene.free(); root.free(); continue
@@ -49,17 +60,20 @@ func _init() -> void:
 			else:
 				_add(root, String(mi.name), _compress(mi.mesh), xf)
 		scene.free()
-		var ps := PackedScene.new()
-		ps.pack(root)
-		var path := OUT + base + ".scn"
-		var err := ResourceSaver.save(ps, path, ResourceSaver.FLAG_COMPRESS)
-		root.free()
-		if err != OK: push_error("castle_pack: save failed " + path); continue
-		var sz := FileAccess.get_file_as_bytes(path).size()
-		bytes += sz; n += 1
-		print("%s  %.2f MB" % [base, sz / 1e6])
+		bytes += _save(root, base); n += 1
 	print("CASTLE PACK %d files, %.1f MB" % [n, bytes / 1e6])
 	quit()
+
+func _save(root: Node3D, base: String) -> int:
+	var ps := PackedScene.new()
+	ps.pack(root)
+	var path := OUT + base + ".scn"
+	var err := ResourceSaver.save(ps, path, ResourceSaver.FLAG_COMPRESS)
+	root.free()
+	if err != OK: push_error("castle_pack: save failed " + path); return 0
+	var sz := FileAccess.get_file_as_bytes(path).size()
+	print("%s  %.2f MB" % [base, sz / 1e6])
+	return sz
 
 func _world_xf(n: Node, top: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY

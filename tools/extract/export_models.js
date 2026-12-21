@@ -1,5 +1,5 @@
 // Exports every model the V6.2 game builds into GLB files for Godot (+ a sidecar .json of builder metadata).
-// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain pilot relics projectiles weapons loot
+// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain pilot relics projectiles weapons loot finds
 const fs = require('fs'); const { open } = require('./lib');
 const OUT = process.argv[2], CATS = process.argv.slice(3);
 const JOBS = {
@@ -48,6 +48,8 @@ const JOBS = {
       const PX = p.PX || {}, px = { mz: PX.mz ? [PX.mz.x, PX.mz.y, PX.mz.z] : null, parts: Object.keys(PX).filter(k => PX[k] && PX[k].isObject3D) };
       if (PX.bow) px.bow = { LU: PX.bow.LU, LL: PX.bow.LL, bh: PX.bow.bh, arrowL: PX.arrowL };   // PA.post strings the bow between its tips
       return { obj: p.g, meta: Object.assign({ style, arms: a, melee: !!AR.melee }, X.meta(p), { px }) }; }` },
+  // WeaponFind.geo: what rises out of the ground when a weapon line or throwable is found (ARMS_FIND)
+  finds: { list: `K.B40.ARMS_FIND ? K.B40.ARMS_FIND.map(f => f.id) : []`, build: `(id) => ({ obj: X.fromGeo(K.B40.WeaponFind.geo(id), id), meta: {} })` },
   relics: { list: `K.RELIC_DEFS.map(r => r.id)`, build: `(id) => ({ obj: X.fromGeo(K.Castle.relicGeo(id), id), meta: {} })` },
 };
 (async () => {

@@ -61,10 +61,15 @@ func _initialize() -> void:
 		root.get_tree().paused = false
 		A.add_tok(6, true)
 		ok(not A.has("bow"), "the bow is not found yet")
+		var FI: Node = root.get_node("Hud").intro
 		A.check(0, 20)
-		ok(A.has("kunai") and not A.has("bow"), "one find a break: the kunai first")
+		ok(A.due != null and A.due.id == "kunai" and not A.has("kunai"), "one find a break: the kunai is due")
+		ok(FI.start_find() and FI.cur.id == "find" and FI.find_node != null, "the find cinematic starts with its model")
+		for i in 40: FI.update(0.1)
+		ok(FI.cur == null and A.has("kunai") and FI.tip_el != null, "it rises, flies to his hand, and the tip card shows")
 		A.check(0, 20)
-		ok(A.has("bow") and A.main() == "bow", "then the bow (realm 1 wave 20), taken in hand")
+		FI.start_find(); FI.finish()
+		ok(A.has("bow") and A.main() == "bow", "then the bow (realm 1 wave 20), skipped: still taken in hand")
 		var C: Node = root.get_node("Captain")
 		ok(C.arms.main == "bow", "synced to the captain's arms")
 		U.openWeapons()
@@ -78,6 +83,24 @@ func _initialize() -> void:
 		ok(U.mode == "weapons", "menu redraws")
 		U.openWeapons()
 		ok(U.mode == "none" and not root.get_tree().paused, "I again closes it")
+		# castle upgrades (O)
+		var CS: Node = root.get_node("Castle")
+		var L: Node = root.get_node("Loot")
+		L.gold = 5000
+		U.openCastle()
+		ok(U.mode == "castle" and root.get_tree().paused, "castle upgrades open, time stops")
+		var w0: int = CS.shop("walls"); var g0: float = L.gold
+		ok(U.shop_buy(CS, "walls") and CS.shop("walls") == w0 + 1 and L.gold < g0, "Thick Walls +1 for gold")
+		ok(not CS.shop_open("fangs") or CS.shop("masons") >= 3, "the next line in the row is a ? until the one before has 3 levels")
+		var gp: float = L.gold
+		ok(U.offer_left() >= 0 and U.offer_cost(CS) > 0, "the shrine offering has a price (%s)" % str(U.offer_cost(CS)))
+		L.gold = 1e6
+		var np: int = root.get_node("World").plots.size(); var r0: int = root.get_node("Battle").rights
+		ok(U.buy_post(CS) and root.get_node("World").plots.size() == np + 1 and CS.posts_n() >= 1 and root.get_node("Battle").rights == r0 + 1, "a tower post stands on the field at once, with a build right")
+		U._credraw("walls")
+		ok(U.mode == "castle", "castle menu redraws")
+		U.openCastle()
+		ok(U.mode == "none" and not root.get_tree().paused, "O again closes it")
 		root.get_tree().paused = false
 	print("UI ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
 	quit(0 if fails.is_empty() else 1)
