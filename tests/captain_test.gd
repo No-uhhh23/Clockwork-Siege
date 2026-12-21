@@ -499,6 +499,72 @@ func _init() -> void:
 		racks_ok = Ca.buy_shop("racks", true) and C.throws.pouch_max() == pm0 + 3 and C.throws.pouch == p0 + 3
 	_check(sh_on and a_up < a_low and racks_ok, "shadow under him %s (alpha %.2f, %.2f in the air), racks pouch %d -> %d %s" % [sh_on, a_low, a_up, pm0, C.throws.pouch_max(), racks_ok])
 
+	# 18. his level (XP from his own cuts) and the look his armour gives him; gear power reaches his stats
+	_revive()
+	var Sv := root.get_node("Save")
+	Sv.data.capXp = 0
+	C.refresh_stats()
+	var hp_l1: float = C.hp_max
+	var lvls := []
+	root.get_node("Bus").on("captainLevel", func(L = null, _b = null, _c = null): lvls.append(L))
+	C.on_cut({ alive = false, boss = true })
+	var lv_now: int = C.lv()
+	var hp_l4: float = C.hp_max
+	var Ar := root.get_node("Armory")
+	for sl in ["weapon", "armor", "helmet", "banner", "boots"]:
+		Sv.data.gear.slots[sl].u = 30
+		if int(Sv.data.gear.slots[sl].r) < 0: Sv.data.gear.slots[sl].r = 0
+	C.look_from_gear = true
+	Ar.changed()
+	var look_id: String = C._look_key
+	var tiers_ok: bool = int(C.rig.meta.get("tiers", -1)) == 6 and C.rig.g.is_inside_tree()
+	var armored: bool = C.armor > hp_l1 * 0.0 + 8.0 and C.hp_max > hp_l4
+	for i in 10: _tick()
+	C.look_from_gear = false
+	for sl in ["weapon", "armor", "helmet", "banner", "boots"]: Sv.data.gear.slots[sl].u = 0
+	Ar.changed(); C.set_look(3); Sv.data.capXp = 0; C.refresh_stats()
+	_check(lv_now == 4 and lvls.has(4) and absf(hp_l4 - hp_l1 - 15.0) < 0.01 and look_id == "t6" and tiers_ok and armored,
+		"level: a boss cut takes him to Lv %d (hp %.0f -> %.0f); gear at +30 dresses him in look %s (%s), armour %.0f" % [lv_now, hp_l1, hp_l4, look_id, tiers_ok, C.armor])
+
+	# 19. the castle: F at the wall leaps him into the courtyard (village view), Tab pops him out where he came in, the wall is
+	# solid on foot, WASD in the village walks him and past the wall hands him back, Q leaps him out toward the fight
+	_revive()
+	var Bt := root.get_node("Battle")
+	var Cs := root.get_node("Castle")
+	var b_act: bool = Bt.active
+	Bt.active = true
+	var wr: float = Cs.wall_r()
+	var vin := [0]
+	root.get_node("Bus").on("villageIn", func(_a = null, _b = null, _c = null): vin[0] += 1)
+	C.x = 0.0; C.z = wr + 2.0; C.y = C.ground_y(C.x, C.z); C.yaw = PI; C.cam_yaw = PI; C.act = null; C.air = false
+	C.inp.interact_hit = true; _tick()
+	var in_court: bool = not C.ctl and C.in_village() and vin[0] == 1 and absf(C.z - 5.2 * float(Cs._S)) < 0.5
+	C.take_control()
+	var popped: bool = C.ctl and Vector2(C.x, C.z).length() > wr + 1.0 and absf(angle_difference(C.yaw, 0.0)) < 0.5
+	C.x = 0.0; C.z = wr + 0.2; C.inp.move = Vector2(0, 1); C.cam_yaw = PI
+	for i in 20: _tick()
+	var solid: bool = Vector2(C.x, C.z).length() >= wr + 0.6
+	C.inp.move = Vector2.ZERO
+	C.release_control()
+	C.x = 0.0; C.z = 2.0
+	var Cm := root.get_node_or_null("Cam")
+	if Cm: Cm.mode = "strategic"; Cm.yaw = 0.0
+	C.inp.move = Vector2(0, 1)
+	var walked_out := false
+	for i in 120:
+		_tick()
+		if C.ctl: walked_out = true; break
+	C.inp.move = Vector2.ZERO
+	C.release_control()
+	C.x = 0.0; C.z = 3.0; C.mode = "idle"
+	var lo: bool = C.leap_out()
+	for i in 80: _tick()
+	var leapt_out: bool = lo and C.ctl and C.mode != "leap" and Vector2(C.x, C.z).length() > wr
+	var no_keep: bool = Cs.keep_ready() or not C.leap_castle(null, true)
+	Bt.active = b_act
+	_check(in_court and popped and solid and walked_out and leapt_out and no_keep,
+		"castle: in over the wall %s, popped out %s, wall solid %s, walked out of the village %s, leapt out %s, keep denied %s" % [in_court, popped, solid, walked_out, leapt_out, no_keep])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 

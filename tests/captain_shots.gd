@@ -151,6 +151,12 @@ func _init() -> void:
 	await _shot(side, "39_pilot_rocket_feed", false, 1.3)
 	C.set_pilot(""); _run(10)
 	C.arms.set_main(C, "blade", 0)
+	# batch 16: the looks his armour gives him (every slot at tier N)
+	for lt in [0, 3, 6, 9, 12]:
+		C.rig.load_look(C.stage, C.arms.weapon_id(), "looks", "t%d" % lt)
+		C._root.add_child(C.rig.root); C._ps_on = false
+		C.yaw = 0; C.cam_yaw = 0; _run(30)
+		await _shot(side, "40_look_t%d" % lt, false, 0.5)
 	print("SHOTS saved in ", out)
 	quit()
 

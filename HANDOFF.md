@@ -21,14 +21,14 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
    Still open: Spill (batch 46) (Frac + Enemies' inline FX landed with the FX thread),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
-3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
-   Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
-   dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
+3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
+   Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
+   Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-16 DONE (Dec 21)**, see "Captain + Arms" below. Next: orders + blocking AI when not in control, FPV view guard.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
-   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) Still open: TITAN
-   button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
+   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
+   tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
@@ -127,8 +127,9 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   the Shrine Offering wait for Loot's field half / World posts), `set_tree`. Headless or Bot: cards are picked automatically.
 - `Walls`: 8 segments, `hit`, `open` (breach), `close`, `rebuild_all`, `wave_end`, mending by engineers, `keep_off`, save/restore.
 - **Not drawn yet**: the ascension parts (gap cannons, turrets, braziers, ward ring, gold, rods, iron), banners, the breach gap
-  in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers don't call
-  `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` yet (Towers thread: one line each in tower.gd's stats).
+  in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers call
+  `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` (Dec 21). Castle thread: V6.2's towerDmg also multiplies branch A
+  by `Units.royal.mul` (the King's Throne); add it inside Castle.tower_dmg.
 - `Keep` (`scripts/castle/keep.gd`, V6.2 section 20c): the manned keep weapon. Models exported by `export_castle.js <out> keep`
   (`assets/castle/keep_<tree>_<stage>_<a|b>.scn` for stages 6/16/20/26/36/46, hierarchy weapon > base, head > cradle kept, + `keep.json`
   with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
@@ -345,19 +346,38 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   damage/repair, possession). `towers.gd` (`Towers.build(plot, path, vow)`, list, kill_pts/kill_credit (Waves.siege.kill_swell),
   siege_tick/tower_recs/restore_recs/on_foe_killed for Battle, TowerUp rebuild animation).
   Damage source contract: `src.credit(dealt, e, dot)`, `src.on_kill(e)`.
+  Chunk 2 (Dec 21): **TITAN form** (batch 9/12: `Tower.god` eligible at GOD_AT 25 upgrades, `god_on`, `god_cost()`, `god_name()`;
+  `Towers.ascend_god(t)` is the tower panel's "godyes"; Bus godReady / godForm; halo at out.godY; god_update fires the branch
+  power every GOD_EVERY s), **castle buffs** (Castle.tower_dmg / tower_rate / lookout / vet_k, Meta.xp_mul, batch 6/14 xp damping),
+  **save records** (`tower_recs` / `restore_recs` / `snapshot`, V6.2 keys), `chain_saw.gd` (class KsChainSaw, V6.2 ChainSaw:
+  the reaper's chain loop round the bar's sprockets and flung round foes, MultiMesh links per vow look; Possess LMB lash /
+  RMB Chain Fury), `black_sun.gd` (class KsBlackSun + shaders/towers/black_sun_*.gdshader: the sun over a Black Sun tower,
+  hurled at crowds, drags foes along their paths; `Towers.black_sun.drop(o)` is open to Units' unitSun), hunter beams of the
+  3-beam vow, Thunder Beast, Void Mirror reflect, Blood Moon lance. V6.2's gust/tornado ("cone" kind) is dead code there: no
+  tower uses it, so it isn't ported.
+  **FX thread**: towers call `KsU.fx(name, args)` with V6.2's FX argument order for glow, ring, beam, bolt, sparks, smoke,
+  light, spark, add, fire, ink_splat, streak, explosion, hit_spark, tracer; and `Ground.mark(kind, x, z, r, opts)` (void / crack / crater / slash).
 - **scripts/possess/possess.gd**: enter/exit, camera rig, aim by camera ray (World.raycast_ground or flat), per-kind manual
   fire (x1.6 dmg x1.3 rate), overdrives charge/meteor/storm/parade/barrage/arrows/volley/senjin. `Possess.fake_input` for tests.
   Bus: possessEnter/Exit/Hit/Kill, overdrive, possessCommand. The possession HUD belongs to the UI thread.
 - **Tests**: `godot --headless --path . --script tests/towers_test.gd -- --vows` (stub Enemies `tests/towers_stub_enemies.gd`;
   DPS of every non-units form and vow vs V6.2's numbers, 0.8-1.2 band, crits off, 60 Hz frame quantisation modelled; checks
-  possession x2.08; ~7 s; TOWERS PASS 84/84 on Dec 20). `tests/towers_battle_test.gd` (real Battle on map 0, towers on every
+  possession x2.08 and TITAN power per branch; hook towers vs V6.2's ChainSaw tick maths; ~8 s; TOWERS PASS 84/84 on Dec 21). `tests/towers_battle_test.gd` (real Battle on map 0, towers on every
   plot, a bot evolves them; TOWERS BATTLE PASS, ~2.2 ms a step; with no captain the bot's towers lose around wave 8, like
-  battle_test). `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/towers_shot.gd` -> shots/towers_firing.png.
+  battle_test). `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/towers_shot.gd` -> shots/towers_firing.png;
+  `-- --set=specials` -> shots/towers_specials.png (reaper chain, black sun, hunter beams, void mirror, thunder beast, TITAN).
+  The battle test also round-trips the towers through tower_recs / restore_recs.
 - **V6.2 parity quirks (not bugs)**: kokuen's mount can't reach (pitch -0.2..0.3) and shouten's top-attack rockets overshoot a
   standing target; both are excluded from the strict DPS check.
-- **Still open**: ChainSaw hook visuals (hook kind is simplified), hunter beams, moonLance, BlackSun/sunFall, TITAN god form,
-  gust/tornado cone, thunderBeast, reflect, buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding,
-  charge/parade overdrives are simplified. Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
+  Chunk 3 (Dec 21): traps seed the foes' lanes when idle (`Tower.nearest_path_point`), `Combat.wave_step` (batch 50: a shot with
+  `wave` {r, core, k, fl, max, hr}, the captain's .50, tears foes beside its line: Captain.art.home_run / Enemies.fling),
+  Spirit Charge and Night Parade run along World.paths like V6.2. towers_battle_test checks both overdrives.
+  Chunk 4 (Dec 21): `tower_dress.gd` (class KsDress): V6.2 buildModules, what a tower wears per reinforcement / star (vpw, max 24):
+  banners, torches / braziers, standard, palisade (barracks, traps, auras), orbiting gems + crystals + halo (shrines), drums /
+  mantlet / vents or rope + bolt boxes (guns). A tiny MB-style builder keeps V6.2's numbers. `Tower.build_modules()` runs on
+  rebuild, enhance, stars, TITAN, restore. The batch-39 rotor was retired by V6.2 batch 41 (no extra barrels), so none.
+  `tests/towers_shot.gd -- --set=dress` -> shots/towers_dress.png.
+- **Still open**: nothing in brief 3. Visual polish waits on the FX thread (it draws what KsU.fx sends). Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
   (Units), real FX/Ground calls (FX).
 
 ## Captain + Arms (Phase 2, thread 4)
@@ -443,9 +463,26 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 14: CapShadow (`cap_shadow.gd`, Captain.shadow): a Decal blob under him (x1.9 piloting, grows with stride, fades by 2.5 m up,
   on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
   Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
+- Chunk 15: armour looks + stats + level. `export_models.js <out> looks` -> assets/models/looks/t0..t12 (capLookSets with all five
+  slots at tier N; meta.tiers). Captain.gear_look() picks t<round((2*armor+boots+helmet+weapon+banner)/6)> from Armory.look_tier
+  (V6.2 builds every mix; this is the nearest uniform set). `look_from_gear` (on; the captain test scene turns it off) and
+  refresh_stats(rebuild) swaps the look when it changes (Armory.changed passes true; "force" from on_castle_up). refresh_stats is
+  V6.2's whole: Armory.power (hp, hpPct, armor, dmg, speed, windStep, magnet, leap, reach), forge, Castle flag_n capHp/magnet/leap,
+  boons edge/e_blade, charm blade, mul blade, Meta.rank_dmg, level steps. New: wind_step, magnet_r (Loot reads it). Level: lv(),
+  cap_level(xp), look_stage() (castle floor + 1 per 3 levels, up to 3 past it), on_cut XP (boss 60 / warlord 25 / brute 12 / CAP_XP
+  by size x horde.xp / lk x Waves.siege.reward("xp")) into Save.data.capXp + Battle.stats.capXp, Bus captainLevel / captainPromoted.
+  spawn() with tier 0 (Battle.start) takes Castle.level. on_castle_up() for Game's castleUp.
+- Chunk 16: the castle and the village. interact_target() still returns a tower (or null) and sets `it_castle` when the castle
+  wall is nearer: F leaps him over it into the courtyard (leap_castle, seamless + FX.streak; Hud.select(Castle), Cam.focus,
+  Bus villageIn), R there with the keep ready goes straight into Keep.enter() (else R throws). Mode "keep" idles him (Keep hides
+  him through Captain.g, now a property). In the village (map view) WASD walks him (village_walk, Cam.yaw-relative; the keys
+  carry across the view change) and past village_out hands him back in control (villageOut). Tab/C (take_control) from inside the
+  wall = pop_out: just outside on the side he came in from (castle_from), clear of towers. Q in the village: pop_out / leap_out
+  (a leap over the wall toward the nearest foe, land_out). The wall is solid on foot in battle, with V6.2 batch 53 breaches
+  (Walls.holes(): in through a hole, solid from inside except at a hole, the keep solid). Still open: Esc in the village (Game's
+  g_pause owns Esc), enshrining a carried relic at the wall, the courtyard's Castle.hideFoot.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
-- Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
-  more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
+- Not yet (next chunks): blocking AI / orders when not in control (moveTo, chase), FPV view guard / depth pass, E on a barracks while leading.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 

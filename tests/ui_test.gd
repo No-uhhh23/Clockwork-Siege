@@ -52,6 +52,18 @@ func _initialize() -> void:
 			U._choice_pick.call(0)
 			var n: Variant = pl.tower
 			ok(n != null and n != t and n.level == 1, "reset to a new tier-I tower")
+			if n and n.has_method("god_cost") and root.get_node("Towers").has_method("ascend_god"):
+				n.enh += 30
+				if n.has_method("compute_stats"): n.compute_stats()
+				root.get_node("Loot").gold = 1e7
+				H.select(n); H._update_panel()
+				var gb: Variant = H.ui_el("god")
+				ok(n.god and gb != null, "TITAN button on an eligible tower")
+				if gb: gb.pressed.emit(); H._update_panel()
+				ok(U.tw.god_ask == n, "TITAN asks first")
+				ok(root.get_node("Towers").ascend_god(n) and n.god_on, "ascended to TITAN form")
+				U.tw.god_ask = null; H._update_panel()
+				ok(H.ui_el("god") == null, "TITAN row replaces the button")
 			U.tw.open_menu(n)
 			ok(U.mode == "towermenu", "tower menu open")
 			U.tw.close_menu()
