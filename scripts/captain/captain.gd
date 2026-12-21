@@ -89,6 +89,7 @@ var sim_t := 0.0
 var real_t := 0.0
 var src := { dmgScale = 1.0, possessed = false, kind = "captain" }
 var cmd = null      # the barracks whose squad he leads (Units.command sets it; V6.2 Captain.cmd)
+var stomp_cd := 0.0
 var pilot = null    # the automaton he drives while leading (V6.2 Captain.pilot): {grade, style, arms, st, rig, saved, t, hp, hp_max}
 const CMD_DMG := 1.35
 const CMD_ARMOR := 40.0
@@ -530,6 +531,7 @@ func step(dt: float, real_dt: float) -> void:
 		return
 	hp = minf(hp_max, hp + (hp_max * 0.01 if sim_t - last_hurt_t > 4.0 else 0.0) * dt)
 	dash_cd -= dt
+	if stomp_cd > 0.0: stomp_cd -= dt
 	if parry_t > 0.0: parry_t -= dt
 	if iframe_t > 0.0: iframe_t -= dt
 	if combo_t > 0.0:
@@ -644,7 +646,12 @@ func update_control(real_dt: float, dt: float) -> void:
 			if a_ == "hammer": art.start_charge()
 			else: art.start_whirl()
 	# R: throw (no aiming: each throwable picks its own foes)
-	if inp.get("throw_hit", false): throws.throw_it()
+	if inp.get("throw_hit", false):
+		if pilot != null:   # R while piloting: the Iron Stomp, a leaping ground-pound (cooldown)
+			var B = act
+			if stomp_cd > 0.0: Bus.emit("sfx", "deny", {}); Bus.emit("toast", "Iron Stomp ready in %d s" % ceili(stomp_cd))
+			elif B == null or B.kind == "pose" or (B.kind == "cut" and B.t >= B.M.strikeEnd): stomp_cd = 6.0; start_pilot_move(pilot.st.stomp, cam_yaw)
+		else: throws.throw_it()
 	# F: leap to the tower in front within leap range
 	if inp.interact_hit:
 		var t = interact_target()
@@ -682,6 +689,19 @@ func pick_target(fyaw: float, cone: float, r: float):
 		var s := d * (1.35 - 0.35 * c)
 		if s < best[1]: best[0] = e; best[1] = s)
 	return best[0]
+
+## the automaton's specials (MOVES.pilotSpecial: the Steam Whirl, the Iron Stomp)
+func start_pilot_move(id: String, aim_yaw = null) -> void:
+	var M: Dictionary = {}
+	for m in CapMoves.MOVES.get("pilotSpecial", []):
+		if m.id == id: M = m
+	if M.is_empty(): return
+	if aim_yaw != null: yaw = aim_yaw
+	_start.copy_from(P)
+	act = { kind = "cut", M = M, idx = 0, last = true, t = 0.0, hits = {}, first = true, player = true, tgt = null, step = float(M.get("step", 0.0)), quaked = false, fresh = false, sfx = false, bonus = 0.0, flN = 0, echoed = false }
+	buf = false; combat_t = sim_t; combo_n = 0
+	Bus.emit("sfx", "chargeStart" if M.get("turn") else "whoosh", { possessed = true })
+	Bus.emit("fx", "ring", { x = x, y = y + 0.2, z = z, r = 3.0 })
 
 func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	var set_ := move_set()
@@ -788,7 +808,8 @@ func update_act(dt: float) -> void:
 			if A.fresh and t_prev < M.a * 0.95 and A.t >= M.a * 0.95 and inp.atk and ctl and not air:
 				if inp.atk_held >= CapMoves.CAP_HOLD:
 					var a_ := art.art()
-					if a_ == "hammer": art.start_charge()
+					if pilot != null: start_pilot_move(pilot.st.whirl)   # the automaton's Steam Whirl
+					elif a_ == "hammer": art.start_charge()
 					elif a_ == "axe" and sim_t >= art.whirl_cd: art.start_whirl()
 					elif a_ == "axe": A.fresh = false; return
 					else: start_iai()

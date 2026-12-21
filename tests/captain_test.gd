@@ -398,6 +398,18 @@ func _init() -> void:
 	var swung: bool = cuts.size() > 0
 	var hits1 := 0
 	for e in S.enemies.list: hits1 += e.hits
+	C.act = null
+	C.inp.throw_hit = true; _tick()
+	var stomped: bool = C.act != null and C.act.M.get("id", "") == "stomp" and C.stomp_cd > 5.0
+	for i in 70: _tick()
+	C.act = null
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick()
+	var whirled := false
+	for i in 40:
+		C.inp.atk_held += DT; _tick()
+		if C.act and C.act.M.get("id", "") == "whirl": whirled = true
+	C.inp.atk = false
+	for i in 70: _tick()
 	C.start_dodge(0, 1)
 	var rammed2: bool = C.act != null and C.act.get("ram", false)
 	for i in 30: _tick()
@@ -406,8 +418,8 @@ func _init() -> void:
 	var out_ok: bool = C.pilot == null and C.rig == cap_rig and cap_rig.root.visible and C.hp == chp
 	C.cmd = null
 	for i in 60: _tick()
-	_check(piloting and big > 1.5 and hits1 > hits0 and rammed2 and out_ok,
-		"pilot: drives the automaton %s (scale %.2f), its blows hit %d, ram %s, a wreck puts him back on foot %s" % [piloting, big, hits1 - hits0, rammed2, out_ok])
+	_check(piloting and big > 1.5 and hits1 > hits0 and rammed2 and out_ok and stomped and whirled,
+		"pilot: drives the automaton %s (scale %.2f), its blows hit %d, ram %s, a wreck puts him back on foot %s, stomp %s, whirl %s" % [piloting, big, hits1 - hits0, rammed2, out_ok, stomped, whirled])
 
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
