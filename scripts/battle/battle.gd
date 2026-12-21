@@ -203,9 +203,6 @@ func _physics_process(dt: float) -> void:
 		return
 	step(dt)
 
-func _process(_dt: float) -> void:
-	if active: Enemies.render()
-
 ## One fixed simulation step of the battle: spawners and state, the siege director, the foes.
 func step(dt: float) -> void:
 	update(dt)

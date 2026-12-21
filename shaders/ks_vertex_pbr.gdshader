@@ -20,15 +20,14 @@ uniform bool hero = false;              // KS_HERO: the captain's own cel light 
 instance uniform vec4 ks_inst = vec4(0.0);   // same layout as INSTANCE_CUSTOM, for plain MeshInstance3D
 instance uniform float ks_fpv = 0.0;        // 1 = the captain's first-person rig (CapFPV): its depth squeezed in front of the world
 
-varying float v_hide;
-
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
 
 void vertex() {
 	vec4 I = use_instance_custom ? INSTANCE_CUSTOM : ks_inst;
 	vec3 p = VERTEX, n = NORMAL;
-	v_hide = ks_deform(I, p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
+	float hide = ks_deform(I, p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
+	if (hide > 0.5) VERTEX = vec3(0.0, 0.0, 1.0);   // a hidden part folds into one point (no discard: the depth and shadow passes need no fragment work)
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
 	// POSITION must be written on every path: once a shader writes it anywhere, Godot skips its own projection for all vertices
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
@@ -38,7 +37,6 @@ void vertex() {
 #include "res://shaders/ks_cel.gdshaderinc"
 
 void fragment() {
-	if (v_hide > 0.5) discard;
 	vec3 base = srgb_to_linear(COLOR.rgb);
 	if (hero) { float hl = dot(base, vec3(0.2126, 0.7152, 0.0722)); base = mix(vec3(hl), base, 0.8) * 0.9; }   // MAT.heroGrade: the muted palette eased back before it is lit
 	float e = UV.x >= 0.0 ? UV2.x : 0.0;

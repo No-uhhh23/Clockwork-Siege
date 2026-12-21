@@ -199,7 +199,7 @@ var fl_d := 1.0
 var fl_r := 0.0
 # a boss's own state (Bosses)
 var boss_state: Variant = null
-var lod := false
+var lod := 0                 # distance mesh drawn last frame (0 full, 1, 2)
 # Combat's hull cache (Combat.hull / is_big): good while def, scale and boss are what they were
 var _hull: Dictionary = {}
 var _hdef: Variant = null
