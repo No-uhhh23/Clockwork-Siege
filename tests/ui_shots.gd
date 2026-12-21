@@ -160,6 +160,9 @@ func _initialize() -> void:
 		var pl: Variant = null
 		for p in root.get_node("World").plots:
 			if p.open and p.tower == null: pl = p; break
+		if pl == null:   # a sword-start realm opens no plot before the first warlord: open one for the pictures
+			for p in root.get_node("World").plots:
+				if p.tower == null: pl = p; pl.open = true; break
 		U.tw.build(pl)
 		await shot("build_cards")
 		U._choice_pick.call(2)
@@ -167,9 +170,18 @@ func _initialize() -> void:
 		U.tw.snooze[t] = 1e9   # no evolve cards popping up over the pictures
 		t.kp = 1e6; t.dur = t.dur_max * 0.6
 		root.get_node("Loot").gold = 640
+		if root.get_node("Captain").ctl: root.get_node("Captain").release_control()   # Game puts him on foot: the map view shows the panel
 		root.get_node("Cam").focus(t.x, t.z)
 		root.get_node("Hud").select(t)
-		await shot("tower_panel")
+		for i in 10: await process_frame
+		await shot("tower_panel")   # with its range ring on the ground (brief 15)
+		root.get_node("Loot").gold = 4000
+		root.get_node("Castle").P.buffs.merge({"hp": 6, "cannon": 4, "gold": 3}, true)
+		root.get_node("Castle").recalc()
+		root.get_node("Hud").select("castle")
+		for i in 5: await process_frame
+		await shot("castle_panel")
+		root.get_node("Hud").select(t)
 		root.get_node("Possess").enter(t, {"preserve_view": false})
 		root.get_node("Possess").res = 72
 		for i in 40: await process_frame

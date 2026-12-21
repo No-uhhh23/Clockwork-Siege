@@ -1051,7 +1051,16 @@ func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Di
 	var h := Kit.hbox(16); h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in cards.size():
 		h.add_child(_card(cards[i], i))
+		# batch 47: a dealt card turns over with a sound of its own (V6.2 Choice.show)
+		var rar := str(cards[i].get("rar", ""))
+		if rar != "":
+			var big := rar in ["legendary", "epic", "elite"]
+			var snd := "gearDrop" if big else "confirm" if rar == "rare" else "ui"
+			var o := {"rarity": "legend" if rar in ["legendary", "elite"] else "epic", "x": 0, "z": 0}
+			var my := v
+			get_tree().create_timer(0.42 + i * 0.2, true, false, true).timeout.connect(func(): if is_instance_valid(my) and choice_open: Nb.do("Sfx", "play", [snd, o]))
 	v.add_child(h)
+	Nb.sfx("vowOpen")
 	var bt := [Kit.btn("Not now", "", func(): close_choice(); Bus.emit("choiceCancel"))]
 	if extra.has("label"):
 		var eb := Kit.btn(extra.label, extra.get("ico", ""), func(): close_choice(); extra.go.call())
