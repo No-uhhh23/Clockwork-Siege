@@ -161,7 +161,8 @@ func build() -> void:
 	ready_btn.pressed.connect(func(): if Nb.do("Battle", "callWave", [], false): Nb.sfx("ui"))
 	ready_ring = Control.new(); ready_ring.custom_minimum_size = Vector2(56, 56); ready_ring.position = Vector2(5, 4)
 	ready_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ready_ring.draw.connect(_draw_ring)
+	var rr := ready_ring   # (bound to this ring: a rebuilt HUD's old ring must not draw on the new one)
+	rr.draw.connect(func(): _draw_ring(rr))
 	ready_btn.add_child(ready_ring)
 	ready_l = Kit.rich("", 15); ready_l.position = Vector2(70, 10); ready_l.custom_minimum_size = Vector2(220, 0)
 	ready_btn.add_child(ready_l)
@@ -482,13 +483,13 @@ func _update_ready() -> void:
 		ready_btn.self_modulate = Color(1, 0.85, 0.8) if boss else Color.WHITE
 		ready_ring.queue_redraw()
 
-func _draw_ring() -> void:
+func _draw_ring(ring: Control) -> void:
 	var c := Vector2(28, 28)
-	ready_ring.draw_arc(c, 24, 0, TAU, 48, Color(0, 0, 0, 0.5), 5, true)
+	ring.draw_arc(c, 24, 0, TAU, 48, Color(0, 0, 0, 0.5), 5, true)
 	if _ring_p > 0.004:
-		ready_ring.draw_arc(c, 24, -PI / 2, -PI / 2 + TAU * _ring_p, 48, Color("#ffd27a") if _ring_gold else Color("#d8c9ad"), 5, true)
+		ring.draw_arc(c, 24, -PI / 2, -PI / 2 + TAU * _ring_p, 48, Color("#ffd27a") if _ring_gold else Color("#d8c9ad"), 5, true)
 	var pulse := 0.85 + 0.15 * sin(t * 4.0) if _ring_gold else 1.0
-	ready_ring.draw_texture_rect(Kit.tex("m_play"), Rect2(c - Vector2(12, 12), Vector2(24, 24)), false, Color(Kit.GOLD2, pulse))
+	ring.draw_texture_rect(Kit.tex("m_play"), Rect2(c - Vector2(12, 12), Vector2(24, 24)), false, Color(Kit.GOLD2, pulse))
 
 ## one plain-English line saying what to do next, only while the player hasn't done it yet
 func _update_goal() -> void:
