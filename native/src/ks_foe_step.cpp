@@ -148,6 +148,9 @@ double atk_dur(const String &m) {
 
 void KsFoeStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pass1", "list", "dt", "sim_t", "freeze", "enemies", "castle", "csnap", "bosses", "cap", "mv"), &KsFoeStep::pass1);
+	ClassDB::bind_method(D_METHOD("grid_build", "mv"), &KsFoeStep::grid_build);
+	ClassDB::bind_method(D_METHOD("in_radius", "x", "z", "r"), &KsFoeStep::in_radius);
+	ClassDB::bind_method(D_METHOD("find", "x", "z", "rng", "mode", "opts"), &KsFoeStep::find);
 	ClassDB::bind_method(D_METHOD("render", "list", "kinds", "view", "lod_k", "cam_on", "bosses_draw", "enemies"), &KsFoeStep::render);
 	ClassDB::bind_method(D_METHOD("pass2", "mv", "dt", "ctx", "world"), &KsFoeStep::pass2);
 }
@@ -874,4 +877,102 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 	}
 	for (SlotW &W : sw) W.give();
 	cur(nullptr);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- grid
+// Enemies' grid (scripts/enemies/enemies.gd: _pass3's insert, in_radius, find). Built once a step from pass 3's foes in the same
+// order, so every query returns the same foes in the same order as the GDScript grid.
+namespace {
+struct QN {
+	StringName alive{ "alive" }, x{ "x" }, z{ "z" }, _rad{ "_rad" }, untargetable{ "untargetable" }, smoke{ "smoke" }, reveal_t{ "reveal_t" },
+			kite{ "kite" }, past_outer{ "past_outer" }, at_wall{ "at_wall" }, outer_sec{ "outer_sec" }, path{ "path" }, L{ "L" }, s{ "s" },
+			hp{ "hp" }, plates{ "plates" }, boss{ "boss" }, def{ "def" }, has{ "has" }, can_aim{ "can_aim" };
+	String detect{ "detect" }, ground{ "ground" }, exclude{ "exclude" }, min_r{ "min_r" }, inner{ "inner" }, aim{ "aim" },
+			totalHp{ "totalHp" }, hp_s{ "hp" }, first{ "first" }, last{ "last" }, strong{ "strong" };
+};
+QN *qn = nullptr;
+} // namespace
+
+void KsFoeStep::grid_build(const Array &mv) {
+	if (!qn) qn = new QN();
+	if (g_cell.empty()) g_cell.resize(GW * GH);
+	for (int ci : g_used) g_cell[ci].clear();
+	g_used.clear(); g_obj.clear(); g_rad.clear();
+	g_keep = Array();
+	int n = mv.size();
+	for (int i = 0; i < n; i++) {
+		Object *e = mv[i];
+		if (!e->get(qn->alive).booleanize()) continue;
+		int cx = int((double(e->get(qn->x)) - GX0) / GCS), cz = int((double(e->get(qn->z)) - GZ0) / GCS);
+		if (cx < 0 || cz < 0 || cx >= GW || cz >= GH) continue;
+		int ci = cz * GW + cx;
+		if (g_cell[ci].empty()) g_used.push_back(ci);
+		auto it = g_fc.find(e->get_instance_id());
+		g_rad.push_back(it != g_fc.end() ? it->second.rad : double(e->get(qn->_rad)));   // = size_rad(def): pass 1 cached it
+		g_cell[ci].push_back(int(g_obj.size()));
+		g_obj.push_back(e); g_keep.append(e);
+	}
+}
+
+void KsFoeStep::cand(double x, double z, double r, std::vector<int> &out) {
+	if (g_cell.empty()) return;
+	int ca = std::max(0, int((x - r - GX0) / GCS)), cb = std::min(GW - 1, int((x + r - GX0) / GCS));
+	int ra = std::max(0, int((z - r - GZ0) / GCS)), rb = std::min(GH - 1, int((z + r - GZ0) / GCS));
+	for (int cz = ra; cz <= rb; cz++)
+		for (int cx = ca; cx <= cb; cx++)
+			for (int k : g_cell[cz * GW + cx]) {
+				Object *e = g_obj[k];
+				if (!e->get(qn->alive).booleanize()) continue;
+				double dx = double(e->get(qn->x)) - x, dz = double(e->get(qn->z)) - z;
+				double rr = r + g_rad[k] * 0.5;
+				if (dx * dx + dz * dz <= rr * rr) out.push_back(k);
+			}
+}
+
+Array KsFoeStep::in_radius(double x, double z, double r) {
+	if (!qn) qn = new QN();
+	static std::vector<int> ks; ks.clear();
+	cand(x, z, r, ks);
+	Array out;
+	for (int k : ks) out.append(g_keep[k]);
+	return out;
+}
+
+Variant KsFoeStep::find(double x, double z, double rng, const String &mode, const Dictionary &opts) {
+	if (!qn) qn = new QN();
+	const QN &Q = *qn;
+	bool detect = opts.get(Q.detect, false).booleanize(), ground_only = opts.get(Q.ground, false).booleanize();
+	Variant exclude = opts.get(Q.exclude, Variant());
+	bool ex_on = exclude.get_type() != Variant::NIL;
+	double min_r = opts.get(Q.min_r, 0.0);
+	bool inner = opts.get(Q.inner, false).booleanize();
+	Variant aimv = opts.get(Q.aim, Variant());
+	Object *aim = aimv.get_type() == Variant::OBJECT ? (Object *)aimv : nullptr;
+	if (aim && !aim->has_method(Q.can_aim)) aim = nullptr;
+	int md = mode == Q.first ? 0 : (mode == Q.last ? 1 : (mode == Q.strong ? 2 : 3));
+	std::vector<int> ks;
+	cand(x, z, rng, ks);
+	int best = -1; double bv = -INFINITY;
+	for (int k : ks) {
+		Object *e = g_obj[k];
+		if (e->get(Q.untargetable).booleanize() || (!detect && e->get(Q.smoke).booleanize() && double(e->get(Q.reveal_t)) <= 0.0)) continue;
+		if (inner) {   // Enemies.at_castle
+			bool kite = e->get(Q.kite).booleanize();
+			bool at = !kite && (e->get(Q.past_outer).booleanize() || (e->get(Q.at_wall).booleanize() && e->get(Q.outer_sec).get_type() == Variant::NIL));
+			if (!at) continue;
+		}
+		if (ground_only && e->get(Q.kite).booleanize()) continue;
+		if (ex_on && exclude.call(Q.has, g_keep[k]).booleanize()) continue;
+		double ex = double(e->get(Q.x)) - x, ez = double(e->get(Q.z)) - z;
+		if (min_r > 0.0 && ex * ex + ez * ez < min_r * min_r) continue;
+		double val;
+		if (md == 0) { Object *P = e->get(Q.path); val = -(double(P->get(Q.L)) - double(e->get(Q.s))); }
+		else if (md == 1) { Object *P = e->get(Q.path); val = double(P->get(Q.L)) - double(e->get(Q.s)); }
+		else if (md == 2) {
+			Dictionary d = e->get(Q.def);
+			val = double(e->get(Q.hp)) + double(e->get(Q.plates)) + (e->get(Q.boss).booleanize() ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
+		} else val = -(ex * ex + ez * ez);
+		if (val > bv && (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize())) { bv = val; best = k; }
+	}
+	return best < 0 ? Variant() : g_keep[best];
 }

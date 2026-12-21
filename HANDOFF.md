@@ -1001,6 +1001,15 @@ mark / death when it is born and nothing per frame (Chromebook first).
   kept down to 20 fps, below that the battle slows for a moment instead of a hitch feeding the next. `tests/surge_frames.gd`
   measures real-loop frames (CPU per frame, frames over 16.7 ms) with `--split=0/1`.
 - Combat.step: the big-foe loop rejects bigs farther than reach + `big_r` before hull() (1,569 hull calls a frame): 4.4 -> 2.2 ms.
+- **Foe grid + queries in C++** (`Enemies.native_grid`, `_gnat`): pass 3 hands its foes to `KsFoeStep.grid_build` (same cells, same
+  insert order), and `Enemies.in_radius` / `find` run natively (`nearest_n` stays GDScript). native_test compares 2,400 random
+  queries of each with every option: identical. ~58 -> ~16 us a query; surge Towers 2.0 -> 1.4, Combat 4.1 -> 2.6 ms.
+  With the native grid, pass 3 sends only flung or sieging foes (`Foe._siege`, set in `_cache_def`) through GDScript.
+- **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
+  stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
+  a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.
+- Real loop (tests/surge_frames.gd, cloud vCPU, 400 foes, 10 towers, 30 Hz, 60 fps cap): frames over 16.7 ms 439 -> 141 of 900
+  with the split; step+frame work 19.6 -> ~16 ms. The cloud vCPU can't hold 60 fps here, so judge on Noah's PC.
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
