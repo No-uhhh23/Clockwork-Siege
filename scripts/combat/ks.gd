@@ -3,6 +3,13 @@ class_name KsU
 ## Foes (Enemies thread) are objects or dictionaries with V6.2's field names in snake_case. Fields this side writes that a
 ## Foe may not declare go through g()/s(), which fall back to metadata so nothing breaks before both sides agree.
 
+## a model path: the packed .scn (scripts/render/models_pack.gd) when it is there, else the exported .glb
+static func mpath(p: String) -> String:
+	if p.ends_with(".glb"):
+		var scn := p.get_basename() + ".scn"
+		if ResourceLoader.exists(scn): return scn
+	return p
+
 static func g(o: Variant, k: StringName, d: Variant = null) -> Variant:
 	if o == null: return d
 	if o is Dictionary: return o.get(k, d)

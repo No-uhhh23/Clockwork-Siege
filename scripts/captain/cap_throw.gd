@@ -281,7 +281,7 @@ func _held(id: String) -> void:
 	var att := BoneAttachment3D.new()
 	att.bone_name = "armL.hand"
 	C.rig.skel.add_child(att)
-	var path := "res://assets/models/fpv/thr_%s.glb" % id
+	var path := KsU.mpath("res://assets/models/fpv/thr_%s.glb" % id)
 	if ResourceLoader.exists(path):
 		var m: Node3D = (load(path) as PackedScene).instantiate()
 		var H: Array = HELD.get(id, HELD.shuriken)

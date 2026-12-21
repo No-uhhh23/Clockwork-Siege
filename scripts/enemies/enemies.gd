@@ -711,7 +711,7 @@ func _castle_src_mul(e: Foe, src: Variant) -> float:
 	if src == null: return 1.0
 	var b := FoeMath.sys("Battle")
 	var c: Object = b.castle() if b else null
-	if c == null or c.get("src") == null or src != c.src: return 1.0
+	if c == null or c.get("src") == null or typeof(src) != typeof(c.src) or src != c.src: return 1.0
 	return c.auto_mul(e) if c.has_method("auto_mul") else 1.0
 
 func break_plates(e: Foe, _src: Variant) -> void:

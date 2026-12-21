@@ -1,0 +1,85 @@
+extends SceneTree
+## Packs the exported models (assets/models/<cat>/<id>.glb, as Godot imported them: vertex-PBR material, compressed vertices,
+## LODs, shadow meshes, skins, animations) into self-contained zstd-compressed scenes next to them (<id>.scn), then deletes the
+## .glb and its .import. ~5x smaller than the GLBs, and Godot needs no import copy in .godot/imported.
+## Loaders go through KsData.mpath() / KsData.model(), which take the .scn when it is there and the .glb otherwise, so a model
+## re-exported from V6.2 works at once as a .glb and is packed again with this script.
+## usage: godot --headless --path . --import, then
+##        godot --headless --path . --script scripts/render/models_pack.gd -- [--cats=vows,towers] [--keep-glb]
+const ROOT := "res://assets/models/"
+
+func _init() -> void:
+	var cats: PackedStringArray = []
+	var keep := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cats="): cats = a.substr(7).split(",")
+		elif a == "--keep-glb": keep = true
+	if cats.is_empty(): cats = DirAccess.get_directories_at(ROOT)
+	var b0 := 0
+	var b1 := 0
+	var n := 0
+	var bad: Array = []
+	for c in cats:
+		var dir := ROOT + c + "/"
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".glb"): continue
+			var src := dir + f
+			var dst := dir + f.get_basename() + ".scn"
+			var ps := load(src) as PackedScene
+			if ps == null: bad.append(src); continue
+			var inst := ps.instantiate()
+			_internalize(inst, {})
+			var out := PackedScene.new()
+			if out.pack(inst) != OK or ResourceSaver.save(out, dst, ResourceSaver.FLAG_COMPRESS) != OK:
+				bad.append(src); inst.free(); continue
+			inst.free()
+			# the packed scene must load and hold the same meshes
+			var chk := (load(dst) as PackedScene)
+			if chk == null: bad.append(dst); continue
+			var ci := chk.instantiate()
+			var si := (load(src) as PackedScene).instantiate()
+			var ok := _count(ci) == _count(si)
+			ci.free(); si.free()
+			if not ok: bad.append(dst + " (mesh count differs)"); continue
+			b0 += FileAccess.get_file_as_bytes(src).size()
+			b1 += FileAccess.get_file_as_bytes(dst).size()
+			n += 1
+			if not keep:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(src))
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(src + ".import"))
+		print("%s done" % c)
+	print("MODELS PACK %d files: %.1f MB of GLB -> %.1f MB of .scn" % [n, b0 / 1048576.0, b1 / 1048576.0])
+	for x in bad: print("FAILED ", x)
+	quit(1 if bad.size() else 0)
+
+## the imported scene's sub-resources point into .godot/imported: make them the new file's own (the shared material stays external)
+func _internalize(v: Variant, seen: Dictionary) -> void:
+	if v is Array:
+		for x in v: _internalize(x, seen)
+	elif v is Dictionary:
+		for k in v: _internalize(v[k], seen)
+	elif v is Node:
+		# a node's own resources only (its owner, parent and other node links would loop)
+		for p in (v as Node).get_property_list():
+			if p.type in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY] and p.name != "script":
+				var x: Variant = (v as Node).get(p.name)
+				if not (x is Node): _internalize(x, seen)
+		for ch in (v as Node).get_children(): _internalize(ch, seen)
+	elif v is Object and not (v is Resource): return
+	elif v is Resource:
+		var r := v as Resource
+		if seen.has(r): return
+		seen[r] = true
+		if r.resource_path.contains("::") or r.resource_path.contains(".godot/imported") or r.resource_path.ends_with(".glb"):
+			r.resource_path = ""
+		elif r.resource_path != "": return
+		for p in r.get_property_list():
+			if p.type in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY] and p.name != "script": _internalize(r.get(p.name), seen)
+		if r is Mesh:
+			for s in (r as Mesh).get_surface_count(): _internalize((r as Mesh).surface_get_material(s), seen)
+
+func _count(n: Node) -> int:
+	var k := 0
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		if (m as MeshInstance3D).mesh: k += (m as MeshInstance3D).mesh.get_surface_count()
+	return k

@@ -129,7 +129,7 @@ func build(k: String) -> void:
 	dispose()
 	key = k; rel_t = -99.0; hold = 0.3; draw_k = 0.0
 	var R = C.rig
-	var path := "res://assets/models/tpa/%s.glb" % k
+	var path := KsU.mpath("res://assets/models/tpa/%s.glb" % k)
 	if R == null or not ResourceLoader.exists(path): return
 	var inst: Node3D = (load(path) as PackedScene).instantiate()
 	var top: Node3D = inst.get_child(0) if inst.get_child_count() == 1 and inst.get_child(0).name.begins_with("tpa_") else inst

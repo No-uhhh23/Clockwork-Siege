@@ -78,6 +78,11 @@ looks), captain (stages 1-10, no gear), relics (88). Node names = the builder's 
 `hips`, `spine`, `armR.up`, `armR.fore`, `armR.hand`, `legL.shin`...). Vertex layout (all of a model's look, no textures):
 COLOR = albedo (sRGB), UV = (roughness, metalness), UV2 = (emissive, part), CUSTOM0 = spinC, CUSTOM1 = spinA. The import
 script `scripts/render/ks_post_import.gd` (project importer default) puts `shaders/ks_vertex_pbr.tres` on every surface.
+**Packed, not GLB (Dec 21):** the repo holds each model as `<id>.scn` (Godot's imported scene, compressed vertices + LODs +
+shadow meshes, zstd), not the `.glb`: run `godot --headless --path . --import`, then `godot --headless --path . --script
+scripts/render/models_pack.gd [-- --cats=vows]` after any export (it packs every `.glb` it finds and deletes the `.glb`). LOAD MODELS
+THROUGH `KsU.mpath("res://assets/models/<cat>/<id>.glb")` or `KsData.model(cat, id)`: they take the `.scn` when it is there, the
+fresh `.glb` otherwise. Code that lists a model folder must accept `.scn` as well as `.glb`.
 **Shader** `shaders/ks_vertex_pbr.gdshader`: V6.2's vertex PBR + every spin/gait/writhe mode + hidden parts + spine bend.
 Per-instance data via MultiMesh INSTANCE_CUSTOM (set `use_instance_custom`) or the `ks_inst` instance uniform:
 x = distance walked, y = phase + floor(walk*64)*512, z = hidden-part bits + blow (fraction), w = spine bend.

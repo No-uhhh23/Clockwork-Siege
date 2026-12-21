@@ -5,3 +5,4 @@
 *.glb binary
 *.res binary
 *.bat text eol=crlf
+*.scn binary

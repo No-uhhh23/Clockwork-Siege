@@ -16,7 +16,7 @@ func _init() -> void:
 			"out": out = kv[1]
 	if ids.is_empty():
 		for f in DirAccess.get_files_at("res://assets/models/" + cat):
-			if f.ends_with(".glb"): ids.append(f.get_basename())
+			if f.ends_with(".glb") or f.ends_with(".scn"): ids.append(f.get_basename())
 	var w := Node3D.new(); root.add_child(w)
 	var env := WorldEnvironment.new(); env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color(0.32, 0.36, 0.42)
@@ -26,7 +26,7 @@ func _init() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-42, -35, 0); sun.light_energy = 1.4; sun.shadow_enabled = true; w.add_child(sun)
 	var i := 0
 	for id in ids:
-		var ps := load("res://assets/models/%s/%s.glb" % [cat, id]) as PackedScene
+		var ps := load(KsU.mpath("res://assets/models/%s/%s.glb" % [cat, id])) as PackedScene
 		if ps == null: continue
 		var n := ps.instantiate() as Node3D
 		n.position = Vector3((i % cols - (cols - 1) / 2.0) * sp, 0, floor(i / float(cols)) * sp)
