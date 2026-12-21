@@ -413,9 +413,12 @@ func step(p: Proj, dt: float) -> void:
 		hit_enemy(p, e, cx, cy, cz)
 	if p.alive and bigs.size():
 		var mx := (ox + p.x) / 2; var mz := (oz + p.z) / 2; var reach := KsU.hyp(p.x - ox, p.z - oz) / 2 + p.radius + 0.01
+		var far2 := (reach + big_r) * (reach + big_r)   # big_r = the largest hull reach (track_bigs): most bigs are rejected before hull()
 		for e in bigs:
 			if not e.alive or e.untargetable: continue
-			var H := hull(e); var bx: float = e.x - mx; var bz: float = e.z - mz; var lim: float = reach + H.ext
+			var bx: float = e.x - mx; var bz: float = e.z - mz
+			if bx * bx + bz * bz > far2: continue
+			var H := hull(e); var lim: float = reach + H.ext
 			if bx * bx + bz * bz > lim * lim: continue   # too far to touch any part of its hull
 			if p.hit.has(e): continue
 			if e.smoke and e.reveal_t <= 0 and not p.st.get("detect", false) and not p.manual: continue

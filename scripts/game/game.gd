@@ -58,7 +58,8 @@ func _ready() -> void:
 	story = KsStory.new(); story.name = "Story"; add_child(story)
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
 	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
-	for h in [["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()]]:
+	for h in [["SimHalfB", -200000, func(): if _b_dt >= 0.0 and frame_n != _b_frame: _flush_b()],
+			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
 	_actions()
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
@@ -112,7 +113,10 @@ func _apply_speed() -> void:
 	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
 	_sim_rate = hz
 	Engine.physics_ticks_per_second = clampi(roundi(hz * sp), 20, 240)
-	Engine.max_physics_steps_per_frame = 8
+	# Catch-up after a late frame: enough steps to keep real time down to 20 fps, plus one; past that the battle slows for a
+	# moment instead of piling more steps onto the next frame (8 made one hitch feed the next in big surges). Steps themselves
+	# are unchanged, so battle results are too.
+	Engine.max_physics_steps_per_frame = ceili(hz * sp / 20.0) + 1
 
 # ================================================================================================= the fixed step
 func _physics_process(dt: float) -> void:
@@ -121,7 +125,11 @@ func _physics_process(dt: float) -> void:
 	if hit_stop_t > 0.0: k = 0.04
 	elif slow_mo_t > 0.0: k = slow_mo_k + (1.0 - slow_mo_k) * pow(1.0 - clampf(slow_mo_t / maxf(0.01, slow_mo_dur), 0, 1), 3)
 	if Nb.v("Possess", "state", "") == "enter": k *= 0.35
-	step_sim(dt * k)
+	if split_on:
+		_flush_b()   # the last step's second half, if no frame has run it yet (sim rate near the frame rate)
+		_step_a(dt * k)
+		_b_dt = dt * k; _b_frame = frame_n
+	else: step_sim(dt * k)
 
 func _running() -> bool:
 	var B := Nb.node("Battle")
@@ -134,15 +142,42 @@ func _running() -> bool:
 
 ## One fixed step of the whole battle (V6.2 Game.stepSim): every system guarded on its own.
 func step_sim(dt: float) -> void:
+	_step_a(dt)
+	_step_b(dt)
+
+## In play a step is cut in two (split_on): the first half (foes, then towers) runs on the physics tick, the rest (troops, shots,
+## bosses, castle, loot...) at the start of the next frame, before anything is drawn. At the horde governor's 30 Hz on a 60 Hz
+## screen that puts half a step's work on each frame instead of a whole step on every other one. Same systems, same order,
+## same dt, so the same battle; only the frame the second half lands on moves. Sims and tests call step_sim (both halves).
+var split_on := true
+const SIM_A := ["Towers"]                  # SIM_SYS entries in the first half; the rest of SIM_SYS is the second
+var _b_dt := -1.0                          # the second half still owed (< 0: none)
+var _b_frame := -1
+
+func _step_a(dt: float) -> void:
 	sim_t += dt
 	_in_sim = true
 	if not _simulating and Nb.node("Enemies"): interp.capture(Enemies.list, Nb.v("Units", "list", []), Nb.v("Combat", "projs", []))   # V6.2 Interp.capture (sims draw nothing)
 	_guard("battle", func(): Nb.do("Battle", "step", [dt]))   # Battle.update + Waves.siege + Enemies.update
+	for n in SIM_A:
+		var s := Nb.node(n)
+		if s and s.has_method("update"): _guard(n, func(): s.update(dt))
+	_in_sim = false
+
+func _step_b(dt: float) -> void:
+	_in_sim = true
 	for n in SIM_SYS:
+		if n in SIM_A: continue
 		var s := Nb.node(n)
 		if s and s.has_method("update"): _guard(n, func(): s.update(dt))
 	if bot.on: _guard("bot", func(): bot.update(dt, self))
 	_in_sim = false
+
+func _flush_b() -> void:
+	if _b_dt < 0.0: return
+	var dt := _b_dt
+	_b_dt = -1.0
+	_step_b(dt)
 
 var prof_on := false   # tests (sim_test --prof, surge_profile) set it: usec per system summed in prof, worst single call in prof_worst
 var prof := {}
@@ -212,6 +247,7 @@ func slow_mo(t: float, k: float) -> void:
 ## V6.2 Game.startBattle (UI calls it from the campaign map, Continue, Restart and the results' Next realm).
 func startBattle(i: int, run: Variant = null) -> void: start_battle(i, run)
 func start_battle(mi: int, run: Variant = null) -> void:
+	_b_dt = -1.0   # a half step owed to the last battle is dropped with it
 	Nb.do("Perf", "on_battle")
 	Nb.do("UI", "clear")
 	get_tree().paused = false
@@ -281,6 +317,7 @@ func dev_enter(i := 0) -> void: dev.enter(i)
 
 func toTitle(to_campaign := false) -> void: to_title(to_campaign)
 func to_title(to_campaign := false) -> void:
+	_b_dt = -1.0
 	if dev.on and not dev.leaving:   # out of the sandbox: the real save back
 		dev.exit()
 		if to_campaign: Nb.do("UI", "campaign")
