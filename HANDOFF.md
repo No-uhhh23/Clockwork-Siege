@@ -23,7 +23,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
    Still open: buildModules enhancement dressing, rotor, waveStep (batch 50), trap lane seeding, charge/parade overdrives.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-15 DONE (Dec 21)**, see "Captain + Arms" below. Next: village walk, castle leap, FPV view guard, blocking AI.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-16 DONE (Dec 21)**, see "Captain + Arms" below. Next: orders + blocking AI when not in control, FPV view guard.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
@@ -464,8 +464,17 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   cap_level(xp), look_stage() (castle floor + 1 per 3 levels, up to 3 past it), on_cut XP (boss 60 / warlord 25 / brute 12 / CAP_XP
   by size x horde.xp / lk x Waves.siege.reward("xp")) into Save.data.capXp + Battle.stats.capXp, Bus captainLevel / captainPromoted.
   spawn() with tier 0 (Battle.start) takes Castle.level. on_castle_up() for Game's castleUp.
+- Chunk 16: the castle and the village. interact_target() still returns a tower (or null) and sets `it_castle` when the castle
+  wall is nearer: F leaps him over it into the courtyard (leap_castle, seamless + FX.streak; Hud.select(Castle), Cam.focus,
+  Bus villageIn), R there with the keep ready goes straight into Keep.enter() (else R throws). Mode "keep" idles him (Keep hides
+  him through Captain.g, now a property). In the village (map view) WASD walks him (village_walk, Cam.yaw-relative; the keys
+  carry across the view change) and past village_out hands him back in control (villageOut). Tab/C (take_control) from inside the
+  wall = pop_out: just outside on the side he came in from (castle_from), clear of towers. Q in the village: pop_out / leap_out
+  (a leap over the wall toward the nearest foe, land_out). The wall is solid on foot in battle, with V6.2 batch 53 breaches
+  (Walls.holes(): in through a hole, solid from inside except at a hole, the keep solid). Still open: Esc in the village (Game's
+  g_pause owns Esc), enshrining a carried relic at the wall, the courtyard's Castle.hideFoot.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
-- Not yet (next chunks): village walk, castle leap, blocking AI, FPV view guard / depth pass, E on a barracks while leading.
+- Not yet (next chunks): blocking AI / orders when not in control (moveTo, chase), FPV view guard / depth pass, E on a barracks while leading.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
