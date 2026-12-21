@@ -25,7 +25,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-12 DONE (Dec 21)**, see "Captain + Arms" below. Next: PA reload choreography + props (PX: arrow, pot...), PA zoom, castle racks for the pouch.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-13 DONE (Dec 21)**, see "Captain + Arms" below. Next: castle racks for the pouch, CapShadow, armour-tier looks.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-5 DONE (Dec 20; 4 = field loot, 5 = Weapons menu + Arms save), see "UI, HUD, Meta, Save".
    Still open: the castle-upgrades screen (UI.openCastle, with Castle), the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
@@ -400,7 +400,13 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 12: pilot specials (R = Iron Stomp, 6 s cooldown; hold = Steam Whirl; MOVES.pilotSpecial via start_pilot_move) and the
   ranged automata (`cap_pa.gd` CapPA = Captain.pa, V6.2 PA: data/auto_arms.json + data/pa_pose.json; fire at the barracks' rate_mul,
   aimK, spin, every special: Volley, sniper stun, rail beam via Combat.ray, minigun storm, rocket Salvo, arrow rain, giant star,
-  spirit burst, meteor, storm bolts, void). Pose = pa_pose + view pitch + kick; the reload choreography and PX props are not ported.
+  spirit burst, meteor, storm bolts, void).
+- Chunk 13: PA.pose / PA.post ported whole: V6.2 kick, musket ram (ramrod PX.rod), sniper bolt, rail cell, minigun shake + spinning
+  barrels, rocket feed (left hand fetches PX.rocketL from over the shoulder; PX.loaded shows the round in the tube), bow re-nock
+  (hand to the quiver, nock, draw; live string PX.strA/strB + PX.arrow follow the drawing hand), star thrower keys (PX.held),
+  caster hand swaps + PX.glow pulses, the special's flourish; PA zoom (RMB narrows fov by auto_arms zoom, default 14). The pilot
+  export writes meta.px (bow tips LU/LL/bh, arrowL). Hand props are reparented to g and placed from the solved hand bone each
+  frame (their BoneAttachment3D lagged the IK pose).
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.

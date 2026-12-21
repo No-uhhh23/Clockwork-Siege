@@ -1,1 +1,1 @@
-{"style":"acapSpear","arms":{"name":"War Spear","look":"spear","melee":1,"ico":"yari","id":"spear"},"melee":true,"w":{"kind":"yari","pole":true,"gR":0,"gL":0.5,"base":1.45,"tip":2.4,"glow":null},"look":{"weapon":"acapSpear"},"stage":0,"pilot":true,"PX":{},"grade":2,"S":2.05}
+{"style":"acapSpear","arms":{"name":"War Spear","look":"spear","melee":1,"ico":"yari","id":"spear"},"melee":true,"w":{"kind":"yari","pole":true,"gR":0,"gL":0.5,"base":1.45,"tip":2.4,"glow":null},"look":{"weapon":"acapSpear"},"stage":0,"pilot":true,"PX":{},"grade":2,"S":2.05,"px":{"mz":null,"parts":[]}}

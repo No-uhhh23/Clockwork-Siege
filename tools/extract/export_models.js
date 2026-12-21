@@ -45,7 +45,9 @@ const JOBS = {
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0.9, 0, 0.001, 0.9, 0, 0, 0.901, 0]), 3)); geo.setAttribute('normal', new T.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
       geo.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(12), 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
       const sm = new T.SkinnedMesh(geo, new T.MeshBasicMaterial()); sm.name = 'skin'; p.g.add(sm); sm.updateMatrixWorld(true); sm.bind(new T.Skeleton(bones), sm.matrixWorld.clone());
-      return { obj: p.g, meta: Object.assign({ style, arms: a, melee: !!AR.melee }, X.meta(p)) }; }` },
+      const PX = p.PX || {}, px = { mz: PX.mz ? [PX.mz.x, PX.mz.y, PX.mz.z] : null, parts: Object.keys(PX).filter(k => PX[k] && PX[k].isObject3D) };
+      if (PX.bow) px.bow = { LU: PX.bow.LU, LL: PX.bow.LL, bh: PX.bow.bh, arrowL: PX.arrowL };   // PA.post strings the bow between its tips
+      return { obj: p.g, meta: Object.assign({ style, arms: a, melee: !!AR.melee }, X.meta(p), { px }) }; }` },
   relics: { list: `K.RELIC_DEFS.map(r => r.id)`, build: `(id) => ({ obj: X.fromGeo(K.Castle.relicGeo(id), id), meta: {} })` },
 };
 (async () => {

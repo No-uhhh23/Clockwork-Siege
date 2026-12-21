@@ -1271,6 +1271,7 @@ func pose(real_dt: float, dt: float) -> void:
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
 	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir), tpa.extras() if rng else {})
 	if rng and pilot == null: tpa.post()
+	elif rng: pa.post()
 	cloth.apply(dt)
 
 static func _pos(v: float) -> float: return 0.5 * (v + sqrt(v * v + 0.03))
@@ -1373,4 +1374,4 @@ func update_camera(real_dt: float) -> void:
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
 	var f0 := 71.0 + 6.0 * sprk * (1.0 - arms.aimK)
 	var zst = arms.stage() if not arms.is_melee() else {}
-	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0, 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further
+	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0 - (pa.aimK * float(pa.A.get("zoom", 14)) if pilot != null and pa.on() else 0.0), 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further
