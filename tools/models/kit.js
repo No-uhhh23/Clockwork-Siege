@@ -383,7 +383,7 @@ window.HD = (() => {
     };
     // a leaf of metal (scale, back plate, fin): from p along d, its face toward n; length L, width w, thickness t.
     // o: prof(v) half-width 0..1, bend (tip rises along n, x L), ridge, cup (sides fall away), nv, edge (material of the rim), xs
-    K.leaf = (p, d, n, L, w, t, o = {}) => {
+    K.petal = (p, d, n, L, w, t, o = {}) => {
       const D = V(...d).normalize(), X = V().crossVectors(V(...n), D).normalize(), N = V().crossVectors(D, X).normalize(), xs = o.xs || [-1, -0.55, 0, 0.55, 1], m = xs.length, nv = o.nv || 6, rows = [];
       const prof = o.prof || ((v) => Math.pow(Math.max(0, Math.sin(Math.PI * (0.2 + 0.8 * v))), 0.75)), rg = o.ridge ?? 0.6;
       for (let j = 0; j <= nv; j++) { const v = j / nv, hw = w / 2 * Math.max(0.012, prof(v)), lf = (o.bend || 0) * L * v * v, th = t * (1 - 0.6 * v * v), row = [];

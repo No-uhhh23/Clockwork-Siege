@@ -34,7 +34,7 @@
   const sy0 = by * 0.75, sz0 = -u * 0.95; swingW(B, 0, sy0, sz0, 0, 1, 0.2, 0.5, 1.6, 0, u * 1.3);
   { const S = (f) => [0, sy0 + u * (0.04 + 0.34 * Math.sin(f * 3.3) + f * f * 0.12), sz0 + u * 0.22 - u * f * 1.42], R = (f) => u * (0.165 - f * 0.085), pts = [0, 0.16, 0.32, 0.48, 0.64, 0.8, 0.92].map(S); B.mat(black); B.sweep(pts, (t) => R(t * 0.92), { sub: 4, n: 14 });
     B.mat(K.rust); B.sweep(pts.map((p, i) => [0, p[1] - R(i / 6 * 0.92) * 0.32, p[2]]), (t) => R(t * 0.92) * 0.78, { sub: 4, n: 10 });
-    for (let i = 0; i < 13; i++) { const f = 0.13 + i * 0.06, p = S(f), q = S(f + 0.05), d = [0, q[1] - p[1], q[2] - p[2]], n = [0, -d[2], d[1]], l = Math.hypot(...n), r = R(f), N = n.map(x => x / l); B.mat(i % 2 ? plateM : K.plate); for (const s of [-1, 0, 1]) { const a = s * 0.85, nn = [Math.sin(a), N[1] * Math.cos(a), N[2] * Math.cos(a)]; K.leaf([nn[0] * r * 0.96, p[1] + nn[1] * r * 0.96, p[2] + nn[2] * r * 0.96], d.map((x, c) => x + nn[c] * u * 0.012), nn, u * 0.13, r * 1.0, u * 0.014, { nv: 4, cup: 0.25 }); }
+    for (let i = 0; i < 13; i++) { const f = 0.13 + i * 0.06, p = S(f), q = S(f + 0.05), d = [0, q[1] - p[1], q[2] - p[2]], n = [0, -d[2], d[1]], l = Math.hypot(...n), r = R(f), N = n.map(x => x / l); B.mat(i % 2 ? plateM : K.plate); for (const s of [-1, 0, 1]) { const a = s * 0.85, nn = [Math.sin(a), N[1] * Math.cos(a), N[2] * Math.cos(a)]; K.petal([nn[0] * r * 0.96, p[1] + nn[1] * r * 0.96, p[2] + nn[2] * r * 0.96], d.map((x, c) => x + nn[c] * u * 0.012), nn, u * 0.13, r * 1.0, u * 0.014, { nv: 4, cup: 0.25 }); }
       if (i % 2) { B.mat(K.spike); K.horn([0, p[1] + N[1] * r, p[2] + N[2] * r], [0, N[1] + d[1], N[2] + d[2] * 3], r * 0.8, r * 0.17); } }
     const h = S(0.98), hy = h[1], hz = h[2]; B.mat(black); B.sculpt([{ b: [[0, hy + u * 0.02, hz - u * 0.03], [u * 0.105, u * 0.075, u * 0.13]] }, { b: [[0, hy + u * 0.02, hz - u * 0.17], [u * 0.07, u * 0.045, u * 0.11]], k: u * 0.05 }, { b: [[u * 0.055, hy + u * 0.075, hz - u * 0.06], [u * 0.035, u * 0.025, u * 0.07]], mir: true, k: u * 0.03 }], { cell: u * 0.022 });
     B.mat(K.rust); B.sculpt([{ b: [[0, hy - u * 0.075, hz - u * 0.12], [u * 0.06, u * 0.022, u * 0.13], [-0.3, 0, 0]] }, { b: [[0, hy - u * 0.03, hz - u * 0.0], [u * 0.075, u * 0.05, u * 0.07]], k: u * 0.03 }], { cell: u * 0.024 });
@@ -64,7 +64,7 @@
     swingT(B, s * u * 0.13, hy + u * 0.02, hz + u * 0.45, 0, 1, 0.3, 0.16, 2.0, s > 0); B.mat(GD); B.sweep([[s * u * 0.13, hy + u * 0.02, hz + u * 0.45], [s * u * 0.26, hy + u * 0.05, hz + u * 0.5], [s * u * 0.36, hy - u * 0.08, hz + u * 0.42], [s * u * 0.42, hy - u * 0.26, hz + u * 0.32]], [u * 0.02, u * 0.017, u * 0.012, u * 0.003], { sub: 4, n: 7 }); B.nospin(); B.mat(K.bone);
   }
   B.mat(plateM); B.shell([0, hy, hz - u * 0.02], [u * 0.28, u * 0.21, u * 0.28], -50, 50, -50, 34, u * 0.03, { out: u * 0.012, rim: 0.6, rivets: [5, 3], riv: K.brass, rr: u * 0.016 });
-  B.mat(K.rust); K.leaf([0, hy + u * 0.17, hz + u * 0.1], [0, -0.32, 1], [0, 1, 0.32], u * 0.34, u * 0.17, u * 0.04, { two: false });
+  B.mat(K.rust); K.petal([0, hy + u * 0.17, hz + u * 0.1], [0, -0.32, 1], [0, 1, 0.32], u * 0.34, u * 0.17, u * 0.04, { two: false });
   K.lens(u * 0.2, hy + u * 0.085, hz + u * 0.265, u * 0.058, [0.65, 0.2, 0.95], { lid: 0.5, lidM: plateM }); K.eyes([[u * 0.13, hy + u * 0.13, hz + u * 0.36]], u * 0.026);
   B.setPart(-1);
   return { key: [u * 0.42, cy + u * 0.4, u * 0.3], ks: u * 0.3, center: by, box: [0, by * 0.93, 0, u * 0.99, u * 0.55, u * 1.07], plates: true, radK: 0.95 };

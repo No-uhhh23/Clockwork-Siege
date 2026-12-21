@@ -24,7 +24,7 @@
   let part = 0;
   for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
     const f = i / 5, z = u * (0.62 - f * 1.57) + (sx > 0 ? u * 0.13 : 0), h = u * (0.42 + 0.46 * Math.sin(Math.PI * (0.2 + f * 0.75))), y = top(z) - u * 0.09, sd = [sx * 0.3, 1, -0.16], l = Math.hypot(...sd), d = sd.map(x => x / l);
-    B.setPart(part++ % 4); B.mat(i % 2 ? K.plate : bronze); K.leaf([sx * u * 0.1, y, z], d, [sx, -0.3, 0], h * 1.12, h * 0.84, u * 0.07, { two: true, nv: 9, prof, ridge: 0.35, xs: [-1, -0.9, -0.62, 0, 0.62, 0.9, 1], edge: hot });
+    B.setPart(part++ % 4); B.mat(i % 2 ? K.plate : bronze); K.petal([sx * u * 0.1, y, z], d, [sx, -0.3, 0], h * 1.12, h * 0.84, u * 0.07, { two: true, nv: 9, prof, ridge: 0.35, xs: [-1, -0.9, -0.62, 0, 0.62, 0.9, 1], edge: hot });
     // cast veins fanning from the root, a riveted shoe
     B.mat(K.brass); for (const s of [-1, 1]) for (const a of [-0.42, 0, 0.42]) { const o = [s * u * 0.046, 0, 0], P = (t, w) => [sx * u * 0.1 + d[0] * h * t + o[0] * (1 - t * 0.55), y + d[1] * h * t, z + d[2] * h * t + w * h * 0.55]; B.sweep([P(0.14, a * 0.35), P(0.42, a * 0.9), P(a ? 0.62 : 0.86, a * (a ? 1.0 : 1))], [u * 0.017, u * 0.014, u * 0.004], { sub: 2, n: 5 }); }
     B.mat(K.dark); B.push().t(sx * u * 0.1, y + h * 0.03, z).rz(-sx * 0.3).box(u * 0.12, u * 0.09, h * 0.36, u * 0.035).pop(); B.setPart(-1);
@@ -32,7 +32,7 @@
   // the tail and its thagomizer
   swingT(B, 0, by * 1.0, -u * 0.95, 0, 1, 0, 0.32, 1.3, 0);
   { const T = [[0, by * 1.06, -u * 0.8], [0, by * 0.99, -u * 1.25], [0, by * 0.85, -u * 1.75], [0, by * 0.78, -u * 2.3]]; B.mat(K.iron); B.sweep(T, [u * 0.28, u * 0.2, u * 0.125, u * 0.05], { sub: 5 });
-    for (let i = 0; i < 6; i++) { const f = i / 5, z = -u * (1.02 + f * 0.86), y = by * (1.04 - f * 0.21), r = u * (0.245 - f * 0.12); B.mat(i % 2 ? K.plate : K.rust); B.push().t(0, y, z).rx(-0.22); B.shell([0, 0, 0], [r * 1.06, r * 1.04, u * 0.17], -122, 122, -42, 34, u * 0.028, { out: u * 0.01, rim: 0.6, rivets: [5, 1], riv: K.brass, rr: u * 0.016 }); B.pop(); if (i < 5) { B.mat(bronze); K.leaf([0, y + r * 0.8, z + u * 0.02], [0, 1, -0.45], [1, 0, 0], u * (0.32 - f * 0.17), u * (0.24 - f * 0.1), u * 0.04, { two: true, prof, nv: 6, edge: hot, xs: [-1, -0.85, 0, 0.85, 1] }); } } }
+    for (let i = 0; i < 6; i++) { const f = i / 5, z = -u * (1.02 + f * 0.86), y = by * (1.04 - f * 0.21), r = u * (0.245 - f * 0.12); B.mat(i % 2 ? K.plate : K.rust); B.push().t(0, y, z).rx(-0.22); B.shell([0, 0, 0], [r * 1.06, r * 1.04, u * 0.17], -122, 122, -42, 34, u * 0.028, { out: u * 0.01, rim: 0.6, rivets: [5, 1], riv: K.brass, rr: u * 0.016 }); B.pop(); if (i < 5) { B.mat(bronze); K.petal([0, y + r * 0.8, z + u * 0.02], [0, 1, -0.45], [1, 0, 0], u * (0.32 - f * 0.17), u * (0.24 - f * 0.1), u * 0.04, { two: true, prof, nv: 6, edge: hot, xs: [-1, -0.85, 0, 0.85, 1] }); } } }
   for (const dz of [0, 0.25]) { B.mat(K.brass); B.push().t(0, by * (0.805 - dz * 0.1), -u * (1.99 + dz)).rx(Math.PI / 2 - 0.12).torus(u * (0.1 - dz * 0.1), u * 0.026).pop(); B.mat(K.spike); for (const sx of [-1, 1]) K.horn([sx * u * 0.05, by * 0.81, -u * (1.98 + dz)], [sx, 0.62, -0.25], u * 0.58, u * 0.068, 0.22, [0, 1, -0.4]); }
   B.nospin();
   // the head

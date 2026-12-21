@@ -34,7 +34,7 @@
   B.mat(K.brass); for (const [y, z, r] of [[0.862, 1.12, 0.094], [0.795, 1.24, 0.078]]) B.push().t(0, by * y, u * z).rx(Math.PI / 2 + 0.4).torus(u * r, u * 0.016).pop();
   B.mat(K.dark); K.ball(0, by * 0.705, u * 1.41, u * 0.064, 1.1, 0.9, 1);
   B.mat(K.plate); B.shell([0, hy, hz], [u * 0.215, u * 0.2, u * 0.26], -66, 66, -50, 42, u * 0.026, { out: u * 0.01, rim: 0.7, rivets: [4, 2], riv: K.brass, rr: u * 0.016 });
-  for (const s of [-1, 1]) { const p = [s * u * 0.12, by * 1.12, hz - u * 0.1], d = [s * 0.3, 1, -0.22]; const ear = (v) => Math.pow(Math.max(0, Math.sin(Math.PI * (0.16 + 0.84 * v))), 0.8); B.mat(K.iron); K.leaf(p, d, [s * 0.3, 0.1, 1], u * 0.42, u * 0.17, u * 0.03, { two: true, prof: ear, cup: -0.35, ridge: 0.1, nv: 6, bend: -0.12 }); B.mat(K.gum); K.leaf([p[0], p[1] + u * 0.05, p[2] + u * 0.026], d, [s * 0.3, 0.1, 1], u * 0.31, u * 0.095, u * 0.012, { prof: ear, cup: -0.3, ridge: 0, nv: 4, bend: -0.1 }); }
+  for (const s of [-1, 1]) { const p = [s * u * 0.12, by * 1.12, hz - u * 0.1], d = [s * 0.3, 1, -0.22]; const ear = (v) => Math.pow(Math.max(0, Math.sin(Math.PI * (0.16 + 0.84 * v))), 0.8); B.mat(K.iron); K.petal(p, d, [s * 0.3, 0.1, 1], u * 0.42, u * 0.17, u * 0.03, { two: true, prof: ear, cup: -0.35, ridge: 0.1, nv: 6, bend: -0.12 }); B.mat(K.gum); K.petal([p[0], p[1] + u * 0.05, p[2] + u * 0.026], d, [s * 0.3, 0.1, 1], u * 0.31, u * 0.095, u * 0.012, { prof: ear, cup: -0.3, ridge: 0, nv: 4, bend: -0.1 }); }
   K.lens(u * 0.165, hy + u * 0.03, hz + u * 0.18, u * 0.055, [0.75, 0.15, 0.85], { lid: 0.35 });
   B.setPart(-1);
   return { key: [0, by * 0.88 + u * 0.55, -u * 0.05], ks: u * 0.34, center: by * 0.88, box: [0, by * 0.88, 0, u * 0.55, u * 0.5, u * 0.7], plates: true };

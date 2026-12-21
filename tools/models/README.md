@@ -47,6 +47,7 @@ Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status
 | `B.thorn(r, h)`, `K.horn(p, dir, len, r, hook)`, `K.spikes(...)` | thorns, curved horns, a bed of raked spikes |
 | `B.revolve(profile, n, o)`, `HD.fillet(profile, r)` | anything turned on a lathe, with rounded corners |
 | `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |
+| `K.stump`, `K.tortoise`, `K.petal`, `K.tuck` | armoured beasts: stout clawed leg, shell of scutes, scale or back plate, a head that pulls in when struck |
 | `K.leg`, `K.bugLeg`, `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
 
 What makes a mob look good: one big smooth main body instead of stacked balls; armour as separate bent plates that overlap, with a gap or a

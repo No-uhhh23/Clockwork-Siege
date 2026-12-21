@@ -15,12 +15,12 @@
   for (let i = 0; i < 5; i++) for (let k = -2; k <= 2; k++) {
     const z = u * (0.62 - i * 0.33), a = k * 0.44, sh = Math.sqrt(Math.max(0.2, 1 - ((z + u * 0.05) / (u * 1.08)) ** 2)), n = [Math.sin(a), Math.cos(a) * 1.25, 0], rx = u * 0.69 * sh, ry = u * 0.43 * sh, ang = a * 1.12, x = Math.sin(ang) * rx, y = by * 0.98 + Math.cos(ang) * ry, m = k === 0 ? 1 : Math.abs(k) === 1 ? 0.94 : 0.86;
     B.setPart(part++ % 4); B.mat((i + k) % 2 ? K.rust : K.plate);
-    K.leaf([x - n[0] * u * 0.02, y, z + u * 0.2], [0, -0.03, -1], [n[0], n[1], 0.16], u * 0.44 * m, u * 0.31 * m, u * 0.075, { prof: (v) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v * 2 - 1), 2.4)), 0.55), ridge: 0.7, cup: 0.12, nv: 7 });
+    K.petal([x - n[0] * u * 0.02, y, z + u * 0.2], [0, -0.03, -1], [n[0], n[1], 0.16], u * 0.44 * m, u * 0.31 * m, u * 0.075, { prof: (v) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v * 2 - 1), 2.4)), 0.55), ridge: 0.7, cup: 0.12, nv: 7 });
     B.mat(K.spike); if (Math.abs(k) < 2) K.horn([x + n[0] * u * 0.05, y + n[1] * u * 0.05, z - u * 0.02], [n[0], n[1] + 0.1, -0.35], u * (k === 0 ? 0.36 : Math.abs(k) === 1 ? 0.3 : 0.24), u * (k === 0 ? 0.075 : 0.062), 0.3); B.setPart(-1);
   }
   // the fringe: flat blades along each flank
   for (const sx of [-1, 1]) { B.mat(K.brass); B.sweep([[sx * u * 0.5, by * 0.86, u * 0.72], [sx * u * 0.71, by * 0.87, u * 0.3], [sx * u * 0.73, by * 0.87, -u * 0.3], [sx * u * 0.5, by * 0.88, -u * 0.86]], u * 0.036, { sub: 4 });
-    B.mat(K.spike); for (let i = 0; i < 6; i++) { const f = i / 5, z = u * (0.62 - f * 1.36), x = sx * u * (0.5 + 0.23 * Math.sin((0.12 + f * 0.76) * Math.PI)); K.leaf([x, by * 0.87, z], [sx, 0.02, (0.5 - f) * 0.7 - 0.1], [0, 1, 0], u * (0.3 - 0.07 * Math.abs(f - 0.45)), u * 0.19, u * 0.05, { two: true, nv: 4, bend: 0.12, prof: (v) => 1 - v * 0.98 }); } }
+    B.mat(K.spike); for (let i = 0; i < 6; i++) { const f = i / 5, z = u * (0.62 - f * 1.36), x = sx * u * (0.5 + 0.23 * Math.sin((0.12 + f * 0.76) * Math.PI)); K.petal([x, by * 0.87, z], [sx, 0.02, (0.5 - f) * 0.7 - 0.1], [0, 1, 0], u * (0.3 - 0.07 * Math.abs(f - 0.45)), u * 0.19, u * 0.05, { two: true, nv: 4, bend: 0.12, prof: (v) => 1 - v * 0.98 }); } }
   // the tail: one tapering whip in iron rings, and the mace
   swingT(B, 0, by * 0.95, -u * 0.98, 0, 1, 0, 0.3, 1.6, 0);
   { const T = [[0, by * 0.95, -u * 0.86], [0, by * 0.9, -u * 1.35], [0, by * 0.8, -u * 1.75], [0, by * 0.75, -u * 2.1]]; B.mat(K.iron); B.sweep(T, [u * 0.27, u * 0.18, u * 0.12, u * 0.105], { sub: 5 });

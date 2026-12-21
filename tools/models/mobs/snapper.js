@@ -12,7 +12,7 @@
   // the tail: thick, ringed, saw-backed
   swingT(B, 0, by * 0.6, -u * 0.9, 0, 1, 0, 0.25, 1.4, 1);
   { const p = [[0, by * 0.62, -u * 0.72], [0, by * 0.55, -u * 1.05], [0, by * 0.4, -u * 1.36], [0, by * 0.34, -u * 1.68]]; B.mat(K.rust); B.sweep(p, [u * 0.21, u * 0.17, u * 0.1, u * 0.015], { sub: 4 });
-    for (let i = 0; i < 5; i++) { const z = -u * (0.95 + i * 0.135), f = i / 4, y = by * (0.585 - f * 0.23), r = u * (0.185 - f * 0.115); B.mat(K.dark); B.push().t(0, y, z).rx(Math.PI / 2 - 0.35).torus(r, r * 0.14).pop(); B.mat(K.plate); K.leaf([0, y + r * 0.75, z + r * 0.5], [0, 0.75, -1], [0, 1, 0.75], r * 1.7, r * 0.75, r * 0.3, { two: true, nv: 4, bend: 0.12 }); } }
+    for (let i = 0; i < 5; i++) { const z = -u * (0.95 + i * 0.135), f = i / 4, y = by * (0.585 - f * 0.23), r = u * (0.185 - f * 0.115); B.mat(K.dark); B.push().t(0, y, z).rx(Math.PI / 2 - 0.35).torus(r, r * 0.14).pop(); B.mat(K.plate); K.petal([0, y + r * 0.75, z + r * 0.5], [0, 0.75, -1], [0, 1, 0.75], r * 1.7, r * 0.75, r * 0.3, { two: true, nv: 4, bend: 0.12 }); } }
   B.nospin();
   // the head
   K.tuck(u * 0.6); const hy = by * 0.84, hz = u * 1.2;
