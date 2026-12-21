@@ -1,11 +1,11 @@
 extends SceneTree
 ## Packs the exported models (assets/models/<cat>/<id>.glb, as Godot imported them: vertex-PBR material, compressed vertices,
-## LODs, shadow meshes, skins, animations) into self-contained zstd-compressed scenes next to them (<id>.scn), then deletes the
+## LODs, skins, animations) into self-contained zstd-compressed scenes next to them (<id>.scn), then deletes the
 ## .glb and its .import. ~5x smaller than the GLBs, and Godot needs no import copy in .godot/imported.
 ## Loaders go through KsData.mpath() / KsData.model(), which take the .scn when it is there and the .glb otherwise, so a model
 ## re-exported from V6.2 works at once as a .glb and is packed again with this script.
 ## usage: godot --headless --path . --import, then
-##        godot --headless --path . --script scripts/render/models_pack.gd -- [--cats=vows,towers] [--keep-glb] [--again: packed enemies too, to add newly baked data]
+##        godot --headless --path . --script scripts/render/models_pack.gd -- [--cats=vows,towers] [--keep-glb] [--again: the packed ones too, to bake something new into them]
 const ROOT := "res://assets/models/"
 
 func _init() -> void:
@@ -24,7 +24,7 @@ func _init() -> void:
 	for c in cats:
 		var dir := ROOT + c + "/"
 		for f in DirAccess.get_files_at(dir):
-			var old := again and c == "enemies" and f.ends_with(".scn")
+			var old := again and f.ends_with(".scn")
 			if not f.ends_with(".glb") and not old: continue
 			var src := dir + f
 			var dst := dir + f.get_basename() + ".scn"
@@ -33,6 +33,8 @@ func _init() -> void:
 			var inst := ps.instantiate()
 			if c == "enemies":   # the distance meshes, worked out here instead of at a wave's start (KsHordeMesh)
 				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): KsHordeMesh.bake_far(mi.mesh); KsHordeMesh.bake_shadow(mi.mesh)
+			# the importer's position-only copy for shadows: Godot uses it only for shaders that leave the vertices alone, and ours never do
+			for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): if mi.mesh is ArrayMesh: (mi.mesh as ArrayMesh).shadow_mesh = null
 			var want := _count(inst)
 			_internalize(inst, {})
 			var out := PackedScene.new()

@@ -1076,6 +1076,9 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **Shadow shapes**: `models_pack.gd` also bakes a light shape for each foe's shadow alone (mesh meta `shadow`, `KsHordeMesh.bake_shadow`:
   welds the vertices that move together, then thins until 72% of the surface is left). See one with `mob_shot --lod=3`. `models_pack.gd --
   --cats=enemies --again` bakes it anew into models that are already packed.
+- **File sizes** (all identical data, loads faster): `models_pack.gd` drops the importer's position-only shadow copy of every mesh (Godot uses it
+  only for shaders that don't move vertices; ours all do), models 172 -> 118 MB; break-apart files store shared corners once
+  (`FracGen.weld`), 30 -> 23 MB. Mobs + bosses + pieces are 78 MB now.
 - **Open**: troops. Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
   this work too); use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed every run since (chance).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
