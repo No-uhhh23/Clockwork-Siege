@@ -88,6 +88,19 @@ var kills := 0
 var sim_t := 0.0
 var real_t := 0.0
 var src := { dmgScale = 1.0, possessed = false, kind = "captain" }
+var cmd = null      # the barracks whose squad he leads (Units.command sets it; V6.2 Captain.cmd)
+var stomp_cd := 0.0
+var pilot = null    # the automaton he drives while leading (V6.2 Captain.pilot): {grade, style, arms, st, rig, saved, t, hp, hp_max}
+const CMD_DMG := 1.35
+const CMD_ARMOR := 40.0
+const AUTO_HP := 4.0
+const PILOT_STYLE := {   # per barracks line: move set, specials, weapon trail colour, the weapon's name for the HUD
+	acapSword = { set = "pilotSword", whirl = "whirl", stomp = "stomp", trail = [1.7, 1.25, 0.75], name = "Ōdachi" },
+	acapSpear = { set = "pilotSpear", whirl = "whirlP", stomp = "stompP", trail = [1.35, 1.25, 1.05], name = "War Spear" },
+	acapClub = { set = "pilotClub", whirl = "whirl", stomp = "stomp", trail = [1.6, 0.85, 0.4], name = "Kanabō" },
+	acapMage = { set = "pilotClub", whirl = "whirl", stomp = "stomp", trail = [1.0, 2.6, 2.2], name = "Spirit Staff" },
+	acapGun = { set = "pilotSpear", whirl = "whirlP", stomp = "stompP", trail = [1.6, 1.3, 0.9], name = "Bayonet Rifle" },
+}
 ## the player's buttons this frame (filled from Input, or by a test / bot)
 var inp := { move = Vector2.ZERO, sprint = false, jump_hit = false, dodge_hit = false, atk = false, atk_down = false, atk_held = 0.0,
 	aim = false, aim_down = false, interact_hit = false, cycle_hit = false, look = Vector2.ZERO }
@@ -107,6 +120,10 @@ var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
+var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
+var pa: CapPA   # the ranged automata, worked (cap_pa.gd)
+var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
+var tpa: CapTPA   # the ranged weapon worked in third person (cap_tpa.gd)
 var art: CapArt   # the hammer's and the axes' arts, the katana's waves (cap_art.gd)
 var _mdx := 0.0
 var _mdy := 0.0
@@ -116,7 +133,14 @@ func _ready() -> void:
 	CapMoves.load_all()
 	art = CapArt.new(self)
 	throws = CapThrow.new(self)
+	tpa = CapTPA.new(self)
+	gunfx = CapGunFx.new(self)
+	pa = CapPA.new(self)
+	cloth = CapCloth.new(self)
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
+	Bus.on("squadCommand", func(t = null, on = null, _c = null):   # Units.command / end_command: he drives the barracks' automaton while he leads
+		if on and t != null: _pilot_for(t)
+		elif pilot != null: set_pilot(""))
 	_actions()
 
 ## the input actions (added at run time so project.godot stays conflict-free)
@@ -209,8 +233,14 @@ static func seg_seg(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -> Dicti
 func alive() -> bool: return rig != null and mode != "down"
 
 ## Put him on the field (parent: the battle scene's 3D root). tier = the castle's level (CAP_TIER), stage = his look 1..10.
-func spawn(parent: Node3D, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -> void:
+func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -> void:
 	despawn()
+	if parent == null:   # Battle.start spawns him with no parent: the battle scene (Game), else the World's root
+		var G := _n("Game")
+		var p: Variant = G.scene if G and G.get("scene") else (_n("World").root.get_parent() if _n("World") and _n("World").root else get_tree().current_scene)
+		if not (p is Node3D):   # headless sims: no 3D scene, give him one
+			p = Node3D.new(); p.name = "CaptainField"; get_tree().root.add_child(p)
+		parent = p
 	_root = parent
 	tier = clampi(tier_, 1, 6)
 	stage = stage_ if stage_ > 0 else CAP_STAGE_BASE[tier]
@@ -228,6 +258,7 @@ func spawn(parent: Node3D, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -
 	pose(0.0, 0.0)
 
 func despawn() -> void:
+	if pilot != null: set_pilot("")
 	if rig and rig.root: rig.root.queue_free()
 	if trail: trail.queue_free()
 	if throws and throws.held and is_instance_valid(throws.held): throws.held.queue_free()
@@ -236,6 +267,7 @@ func despawn() -> void:
 		art.catch_axes(true); art.waves.clear(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
+	if gunfx: gunfx.clear()
 	rig = null; trail = null
 
 ## Change his look (1..10) or weapon; keeps where he stands
@@ -255,11 +287,121 @@ func refresh_stats() -> void:
 	hop_range = HOP_RANGE
 	reach = 2.4
 
-func armor_mul() -> float: return 100.0 / (100.0 + armor)
-func S() -> float: return CAP_SCALE
+func armor_mul() -> float: return 100.0 / (100.0 + armor + (CMD_ARMOR if cmd != null else 0.0)) * (0.5 if cmd != null else 1.0)
+func S() -> float: return float(pilot.rig.meta.get("S", 2.0)) if pilot != null else CAP_SCALE
+## leading a squad he hits as hard as its barracks (V6.2 dmgMul, without senjin)
+func dmg_mul() -> float:
+	if cmd == null: return 1.0
+	var tm: float = float(cmd.call("dmg_mul")) if cmd is Object and cmd.has_method("dmg_mul") else 1.0
+	var ds: float = float(ev(cmd, "dmgScale", ev(cmd, "dmg_scale", 1.0)))
+	return CMD_DMG * tm / maxf(0.01, ds)
+## whose blow it is: the barracks' while he leads (V6.2 strikeSrc)
+func strike_src():
+	return cmd if cmd != null and ev(cmd, "form", true) else src
+
+# ================================================================= the automaton (V6.2 setPilot, batch 12/34/40)
+## arms: an AUTO_ARMS id (assets/models/pilot/<arms>@<grade>.glb); "" puts him back on his own feet
+func set_pilot(arms: String, grade := 3) -> void:
+	if arms != "":
+		grade = clampi(grade, 0, 3)
+		var id := "%s@%d" % [arms, grade]
+		if KsData.model("pilot", id) == null: return
+		if pilot != null and pilot.id == id: return
+		if pilot != null: set_pilot("")
+		if rig == null: return
+		var R := CapRig.new()
+		R.load_look(1, "", "pilot", id)
+		_root.add_child(R.root)
+		var saved := rig
+		saved.root.visible = false
+		var st: Dictionary = PILOT_STYLE.get(R.meta.get("style", "acapSpear"), PILOT_STYLE.acapSpear).duplicate()
+		var A: Dictionary = R.meta.get("arms", {})
+		if A.has("name"): st.name = A.name
+		var bt = cmd
+		var hm := hp_max * AUTO_HP * (1.0 + 0.15 * maxf(0.0, float(ev(bt, "level", 1)) - 1.0)) * (1.0 + 0.03 * float(ev(bt, "enh", 0))) if bt != null else hp_max * AUTO_HP
+		var hp0 = ev(bt, "autoHp", null) if bt != null else null
+		pilot = { id = id, grade = grade, style = R.meta.get("style", ""), arms = arms, A = A, st = st, rig = R, saved = saved, t = bt, hp_max = hm, hp = minf(hm, float(hp0)) if hp0 != null else hm }
+		rig = R
+		pa.reset()
+		saved.g.visible = true   # (Units hid his own body while no automaton rig existed; the saved rig is hidden by its root)
+		act = null; combo_n = 0; _ps_on = false
+		if trail: trail.clear()
+	elif pilot != null:
+		var P: Dictionary = pilot
+		pilot = null
+		if P.t != null and P.t is Object and "autoHp" in P.t: P.t.autoHp = P.hp
+		P.rig.root.queue_free()
+		rig = P.saved
+		pa.reset()
+		rig.root.visible = true; rig.g.visible = true
+		act = null; _ps_on = false
+		if trail: trail.clear()
+
+## V6.2 autoGrade: the automaton grows with its barracks
+static func auto_grade(t) -> int:
+	if t == null or not ev(t, "form", true): return 3
+	if ev(t, "godOn", false): return 3
+	var lv := int(ev(t, "level", 1))
+	if lv >= 4: return 3 if (int(t.call("ups")) if t is Object and t.has_method("ups") else 0) >= 6 else 2
+	return 1 if lv >= 3 else 0
+
+## the barracks' automaton type (Units' acap_<arms>[@g] on its unit, else the barracks line's warriors' arms)
+func _pilot_for(t) -> void:
+	var u = ev(t, "cap_unit", ev(t, "capUnit", null)) if t != null else null
+	var ty: String = str(ev(u, "type", "")) if u != null else ""
+	var Un := _n("Units")
+	if not ty.begins_with("acap_") and Un and Un.has_method("cap_type_of"): ty = str(Un.cap_type_of(t))
+	var arms := ty.trim_prefix("acap_").get_slice("@", 0) if ty.begins_with("acap_") else "spear"
+	set_pilot(arms, auto_grade(t))
+
+## batch 12: the automaton is destroyed: the captain is thrown out on foot, that barracks' automaton is out until the next wave
+func wreck_auto() -> void:
+	var P = pilot
+	if P == null: return
+	var t = P.t
+	P.hp = 0.0
+	if t != null and t is Object:
+		if "autoDead" in t: t.autoDead = true
+		if "autoHp" in t: t.autoHp = null
+	Bus.emit("fx", "explosion", { x = x, y = y + 2.0, z = z, r = 4.0 })
+	Bus.emit("sfx", "boomBig", { x = x, z = z })
+	var K := _n("Cam")
+	if K and K.has_method("shake"): K.shake(0.7)
+	var Pz := _n("Possess")
+	if Pz and Pz.get("active") != null and Pz.get("active") == cmd and Pz.has_method("exit"): Pz.exit("foot")
+	set_pilot("")
+	var u = ev(t, "cap_unit", null) if t != null else null
+	if u is Object and u.has_method("die") and not ev(u, "dead", false): u.die()
+	iframe_t = maxf(iframe_t, 1.5); vy = 7.0; air = true
+
+## the Steam Charge: the automaton's dash bowls over whatever is in front of its shoulder
+func ram_charge(A: Dictionary) -> void:
+	var fx: float = A.dx
+	var fz: float = A.dz
+	var cx := x + fx * 1.4
+	var cz := z + fz * 1.4
+	var dmg := dmg_base * 1.3 * dmg_mul()
+	var hit := [0]
+	var Cb := _n("Combat")
+	for_foes(cx, cz, 5.0, func(e):
+		if not ev(e, "alive", true) or A.victims.has(e.get_instance_id() if e is Object else e.hash()): return
+		if Vector2(e.x - cx, e.z - cz).length() > 2.3 + ev(e.def, "rad", 1.0) * ev(e, "scale", 1.0) * 0.6: return
+		A.victims[e.get_instance_id() if e is Object else e.hash()] = true
+		hit[0] += 1
+		_damage(e, dmg, { shred = 1.5, fxDir = Vector2(fx, fz) })
+		if Cb and Cb.has_method("knock"): Cb.knock(e, 0.8 if ev(e, "boss", false) else 4.0)
+		if e is Dictionary:
+			e.flinch = 1.0
+			if not e.get("boss", false) and str(ev(e.def, "size", "M")) != "XXL": e.staggerT = maxf(float(e.get("staggerT", 0.0)), 0.8)
+		if not ev(e, "alive", true): on_cut(e))
+	if hit[0]:
+		Bus.emit("sfx", "slam", { possessed = true, x = cx, z = cz })
+		var K := _n("Cam")
+		if K and K.has_method("shake"): K.shake(0.3)
 func reach_extra() -> float: return reach - 2.4
 func cut_reach() -> float: return 0.4 + float(rig.w.get("tip", 1.0)) * S() * 0.85 + reach_extra()
 func move_set() -> Array:
+	if pilot != null: return CapMoves.MOVES.get(pilot.st.set, CapMoves.MOVES.pilotSpear)
 	var w := rig.w
 	var k: String = w.get("kind", "katana")
 	if k == "hammer": return CapMoves.MOVES.hammer
@@ -281,6 +423,12 @@ func carry_pose() -> CapPose:
 
 func hurt(d: float, from = null) -> void:
 	if not alive() or mode == "tower" or mode == "leap" or iframe_t > 0.0:
+		return
+	if pilot != null:   # batch 12: blows land on the automaton, not on the captain inside
+		pilot.hp -= d * armor_mul() * 0.85
+		last_hurt_t = sim_t; combat_t = sim_t
+		Bus.emit("sfx", "plateBreak", { x = x, z = z, possessed = true })
+		if pilot.hp <= 0.0: wreck_auto()
 		return
 	var m := armor_mul() * (0.35 if guard else 1.0)
 	hp -= d * m
@@ -316,7 +464,7 @@ func take_control(cam: Camera3D = null) -> void:
 	if player_input: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Bus.emit("captainControl", true)
 
-func release_control() -> void:
+func release_control(_to_map := true) -> void:
 	if not ctl: return
 	ctl = false
 	if player_input: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -387,6 +535,7 @@ func step(dt: float, real_dt: float) -> void:
 		return
 	hp = minf(hp_max, hp + (hp_max * 0.01 if sim_t - last_hurt_t > 4.0 else 0.0) * dt)
 	dash_cd -= dt
+	if stomp_cd > 0.0: stomp_cd -= dt
 	if parry_t > 0.0: parry_t -= dt
 	if iframe_t > 0.0: iframe_t -= dt
 	if combo_t > 0.0:
@@ -397,6 +546,7 @@ func step(dt: float, real_dt: float) -> void:
 	update_act(dt)
 	art.update(real_dt, dt)
 	throws.update(dt)
+	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t)
 	if ctl: update_camera(real_dt)
@@ -416,10 +566,11 @@ func update_control(real_dt: float, dt: float) -> void:
 	var busy: bool = A != null and not (A.kind == "pose" or A.kind == "iaiCharge" or (A.kind == "cut" and A.t >= A.M.strikeEnd))
 	var rng := not arms.is_melee()
 	var a_ := art.art()   # 'hammer', 'axe' or ''
-	guard = inp.aim and not busy and not rng and a_ != "axe"
+	guard = inp.aim and not busy and not rng and a_ != "axe" and cmd == null   # leading a squad, RMB rallies it instead (Units)
 	if inp.aim_down and not rng and a_ != "axe": parry_t = 0.22; combat_t = sim_t
 	if a_ == "axe" and inp.aim_down: art.throw_axes()   # the axes don't block: they fly
-	arms.update(self, dt, real_dt)
+	if pilot != null and pa.on(): pa.update(dt, real_dt)
+	else: arms.update(self, dt, real_dt)
 	# moving cancels a cut's follow-through (not the strike itself)
 	if l > 0.0 and A != null and A.kind == "cut" and A.t >= A.M.strikeEnd + 0.05 and not buf:
 		act = null; A = null; combo_t = 0.3
@@ -500,12 +651,18 @@ func update_control(real_dt: float, dt: float) -> void:
 			if a_ == "hammer": art.start_charge()
 			else: art.start_whirl()
 	# R: throw (no aiming: each throwable picks its own foes)
-	if inp.get("throw_hit", false): throws.throw_it()
+	if inp.get("throw_hit", false):
+		if pilot != null and pa.on(): pa.special()   # R with a ranged automaton: its weapon's special
+		elif pilot != null:   # R while piloting: the Iron Stomp, a leaping ground-pound (cooldown)
+			var B = act
+			if stomp_cd > 0.0: Bus.emit("sfx", "deny", {}); Bus.emit("toast", "Iron Stomp ready in %d s" % ceili(stomp_cd))
+			elif B == null or B.kind == "pose" or (B.kind == "cut" and B.t >= B.M.strikeEnd): stomp_cd = 6.0; start_pilot_move(pilot.st.stomp, cam_yaw)
+		else: throws.throw_it()
 	# F: leap to the tower in front within leap range
 	if inp.interact_hit:
 		var t = interact_target()
 		if t != null: start_leap(t, true)
-		else: Bus.emit("sfx", "deny", {})
+		elif not (_n("Game") and _n("Game").foot_interact()): Bus.emit("sfx", "deny", {})
 
 func interact_target():
 	var best = null
@@ -538,6 +695,19 @@ func pick_target(fyaw: float, cone: float, r: float):
 		var s := d * (1.35 - 0.35 * c)
 		if s < best[1]: best[0] = e; best[1] = s)
 	return best[0]
+
+## the automaton's specials (MOVES.pilotSpecial: the Steam Whirl, the Iron Stomp)
+func start_pilot_move(id: String, aim_yaw = null) -> void:
+	var M: Dictionary = {}
+	for m in CapMoves.MOVES.get("pilotSpecial", []):
+		if m.id == id: M = m
+	if M.is_empty(): return
+	if aim_yaw != null: yaw = aim_yaw
+	_start.copy_from(P)
+	act = { kind = "cut", M = M, idx = 0, last = true, t = 0.0, hits = {}, first = true, player = true, tgt = null, step = float(M.get("step", 0.0)), quaked = false, fresh = false, sfx = false, bonus = 0.0, flN = 0, echoed = false }
+	buf = false; combat_t = sim_t; combo_n = 0
+	Bus.emit("sfx", "chargeStart" if M.get("turn") else "whoosh", { possessed = true })
+	Bus.emit("fx", "ring", { x = x, y = y + 0.2, z = z, r = 3.0 })
 
 func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	var set_ := move_set()
@@ -612,6 +782,12 @@ func plunge_land() -> void:
 
 func start_dodge(dx: float, dz: float) -> void:
 	_start.copy_from(P)
+	if pilot != null:   # the automaton doesn't sidestep: it charges, shoulder first
+		yaw = atan2(dx, dz)
+		act = { kind = "dodge", t = 0.0, dur = 0.42, dx = dx, dz = dz, dist = 8.0, last = 0.0, ram = true, victims = {} }
+		iframe_t = 0.3; dash_cd = 1.2; buf = false
+		Bus.emit("sfx", "dash", { possessed = true })
+		return
 	act = { kind = "dodge", t = 0.0, dur = 0.3, dx = dx, dz = dz, dist = 5.4, last = 0.0 }
 	iframe_t = 0.26; dash_cd = 0.5; buf = false
 	Bus.emit("sfx", "dodge", { possessed = true })
@@ -638,7 +814,8 @@ func update_act(dt: float) -> void:
 			if A.fresh and t_prev < M.a * 0.95 and A.t >= M.a * 0.95 and inp.atk and ctl and not air:
 				if inp.atk_held >= CapMoves.CAP_HOLD:
 					var a_ := art.art()
-					if a_ == "hammer": art.start_charge()
+					if pilot != null: start_pilot_move(pilot.st.whirl)   # the automaton's Steam Whirl
+					elif a_ == "hammer": art.start_charge()
 					elif a_ == "axe" and sim_t >= art.whirl_cd: art.start_whirl()
 					elif a_ == "axe": A.fresh = false; return
 					else: start_iai()
@@ -731,6 +908,7 @@ func update_act(dt: float) -> void:
 			var d3: float = (k2 - A.last) * A.dist
 			A.last = k2
 			x += A.dx * d3; z += A.dz * d3
+			if A.get("ram", false): ram_charge(A)
 			if A.t >= A.dur: act = null
 		"pose":
 			if A.t >= A.dur: act = null
@@ -855,7 +1033,7 @@ func cut_hit(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> void:
 	var mine: bool = A.player
 	var MK: Dictionary = art.melee_k() if mine else { dmg = 1.0 }
 	var ML := art.art() if mine else ""
-	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * (float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine else 1.0)
+	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * dmg_mul() * (float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine and pilot == null and cmd == null else 1.0)
 	var px: float = h.p.x; var pz: float = h.p.z
 	# the hammer sends foes flying (out from him and along the swing); a blow that would break a small one hits it out of the field
 	var flown := false
@@ -884,9 +1062,15 @@ func on_cut(e) -> void:
 	kills += 1
 	Bus.emit("captainKill", e)
 
+func _damage_kind(e, dmg: float, kind: String) -> void:
+	var E := _n("Enemies")
+	if E and E.has_method("damage"): E.damage(e, dmg, kind, strike_src(), {})
+	else: Bus.emit("captainStrike", e, dmg, {})
+	if not ev(e, "alive", true): on_cut(e)
+
 func _damage(e, dmg: float, opts) -> void:
 	var E := _n("Enemies")
-	if E and E.has_method("damage"): E.damage(e, dmg, "melee", src, opts if opts else {})
+	if E and E.has_method("damage"): E.damage(e, dmg, "melee", strike_src(), opts if opts else {})
 	else: Bus.emit("captainStrike", e, dmg, opts)
 
 # ================================================================= towers: hop in, hop out
@@ -922,7 +1106,7 @@ func enter_tower(t, player := false) -> void:
 	elif t is Object and "captainIn" in t: t.captainIn = true
 	rig.g.visible = false
 	var Pz := _n("Possess")
-	if player and Pz and Pz.has_method("enter"):
+	if player and Pz and Pz.has_method("enter") and t is Object:   # (the test ground's stand-in towers are plain dictionaries)
 		Pz.enter(t, { preserveView = true })
 	Bus.emit("captainTower", t)
 
@@ -981,18 +1165,26 @@ func physics(real_dt: float, dt: float) -> void:
 func pose(real_dt: float, dt: float) -> void:
 	var R := rig
 	if R == null: return
+	cloth.step(dt)
 	var near := sim_t - combat_t < 3.0 or nearest_foe(9.0) != null
 	guard_k = damp(guard_k, 1.0 if near or guard or act != null else 0.0, 6, real_dt)
 	block_k = damp(block_k, 1.0 if guard and (act == null or act.kind == "pose") else 0.0, 16, real_dt)
 	_base.lerp_from(carry_pose(), stance_pose(), guard_k)
 	var rng := not arms.is_melee()
-	if rng:
-		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or nearest_foe(12.0) != null
+	if rng and pilot != null:   # batch 34: the automaton WORKS its gun, bow, stars or spells (PA)
+		var rdy: bool = pa.aimK > 0.05 or (ctl and inp.atk) or sim_t - pa.relT < 0.6 or nearest_foe(12.0) != null
+		ready_k = damp(ready_k, 1.0 if rdy else 0.0, 12.0 if rdy else 3.0, real_dt)
+		pa.pose()
+		_base.lerp_from(pa.cy, pa.tp, ready_k)
+		tpa.hide()
+	elif rng:
+		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or arms.stabT > 0.02 or arms.sp_ready or nearest_foe(12.0) != null
 		ready_k = damp(ready_k, 1.0 if ready else 0.0, 12.0 if ready else 3.0, real_dt)
-		var aimP := arms.aim_pose()
-		_base.lerp_from(arms._poses.carry, aimP, ready_k)
+		tpa.update(dt, real_dt)   # batch 32: the weapon is WORKED, not held still (draw, whirl, recoil, reload)
+		_base.lerp_from(tpa.cy, tpa.tp, ready_k)
 	else:
 		ready_k = 0.0
+		tpa.hide()
 	if block_k > 0.01 and not R.w.get("pole", false) and not rng:
 		_base.lerp_from(_base, CapMoves.CP.axBlock if R.weaponL else CapMoves.CP.block, block_k)
 	var A = act
@@ -1036,7 +1228,7 @@ func pose(real_dt: float, dt: float) -> void:
 		P.hipY -= (_sab(c) - 0.1) * (0.05 + 0.025 * spr) * mk; P.hipYaw += s * 0.07 * mk
 		P.spYaw -= s * 0.06 * mk; P.spRoll += c * 0.01 * mk; P.spPitch += (0.1 + 0.16 * spr) * mk; P.headPitch -= (0.05 + 0.1 * spr) * mk
 		P.spRoll += clampf(-_yaw_rate * 0.035, -0.16, 0.16) * minf(1.0, mk)
-		var fkk := 1.0 - ready_k if rng else 1.0
+		var fkk := 1.0 - ready_k if rng and tpa.left_held else 1.0
 		P.free += Vector3(0, _sab(s) * 0.07 * mk * fkk, -s * (0.26 + 0.1 * spr) * mk * fkk)
 		if not rng:
 			var tw: bool = R.w.get("twinKat", false)
@@ -1077,7 +1269,9 @@ func pose(real_dt: float, dt: float) -> void:
 	throws.throw_pose(P)   # the ninja throw: the free hand throws, the chest winds into it
 	smooth_body(P, dt)
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
-	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir))
+	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir), tpa.extras() if rng else {})
+	if rng and pilot == null: tpa.post()
+	cloth.apply(dt)
 
 static func _pos(v: float) -> float: return 0.5 * (v + sqrt(v * v + 0.03))
 static func _sab(v: float) -> float: return sqrt(v * v + 0.012)
@@ -1177,4 +1371,6 @@ func update_camera(real_dt: float) -> void:
 	rig.g.visible = not hide
 	arms.view_model(self, hide, real_dt)
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
-	camera.fov = damp(camera.fov, 71.0 + 6.0 * sprk * (1.0 - arms.aimK) - arms.aimK * 16.0, 6, real_dt)
+	var f0 := 71.0 + 6.0 * sprk * (1.0 - arms.aimK)
+	var zst = arms.stage() if not arms.is_melee() else {}
+	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0, 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further

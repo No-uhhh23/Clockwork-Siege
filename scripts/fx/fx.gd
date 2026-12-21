@@ -137,7 +137,11 @@ static func _gv(o: Variant, k_: String, d: Variant = null) -> Variant:
 
 # ------------------------------------------------------------------------------------------------------------- the frame
 func _process(delta: float) -> void:
-	if not manual: update(delta)
+	if manual: return
+	# game time (V6.2 FX.update(dt)): it holds with the battle (pause, a foe's close-up, the story), speeds with Engine.time_scale
+	var G := get_node_or_null("/root/Game")
+	if G and str(G.get("state")) == "battle" and G.has_method("_running") and not G._running(): delta = 0.0
+	update(delta)
 
 func clear() -> void:
 	streaks.clear(); later.clear(); b_rings.clear(); lights.clear(); _smk.clear()

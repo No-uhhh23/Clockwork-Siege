@@ -21,5 +21,86 @@ func _initialize() -> void:
 		for i in 5:
 			H.update(0.05); await process_frame
 		ok(H.built, "hud built")
+	# the tower UI on a real battle: raise from the build cards, the panel, evolve cards, reset cards, TowerMenu
+	if root.has_node("Towers") and root.has_node("Battle"):
+		var B: Node = root.get_node("Battle")
+		var H: Node = root.get_node("Hud")
+		U.start_battle(0, null)
+		for i in 3: await process_frame
+		if root.has_node("Game") and root.get_node("Captain").ctl: root.get_node("Captain").release_control()   # Game puts him on foot: the map view shows the panel
+		B.rights = 1
+		var pl: Variant = null
+		for p in root.get_node("World").plots:
+			if p.open and p.tower == null: pl = p; break
+		ok(pl != null, "an open plot")
+		U.tw.build(pl)
+		ok(U.choice_open, "build cards open")
+		U._choice_pick.call(1)   # Magic
+		var t: Variant = pl.tower if pl else null
+		ok(t != null and t.form == "onmyo", "raised onmyo")
+		ok(B.rights == 0, "build right spent")
+		if t:
+			H.select(t); H._update_panel()
+			ok(H.panel.visible and H.ui_el("enh") != null, "tower panel with Upgrade tile")
+			t.kp = 1e6
+			U.tw._process(0.1)
+			ok(U.choice_open, "evolve cards raised by the watcher")
+			U._choice_pick.call(0)
+			ok(t.level == 2, "evolved to level 2")
+			U.tw.reset_choice(t)
+			ok(U.choice_open, "reset cards open")
+			U._choice_pick.call(0)
+			var n: Variant = pl.tower
+			ok(n != null and n != t and n.level == 1, "reset to a new tier-I tower")
+			U.tw.open_menu(n)
+			ok(U.mode == "towermenu", "tower menu open")
+			U.tw.close_menu()
+			ok(U.mode == "none", "tower menu closed")
+		# the Weapons menu and the Arms save half
+		var A: Node = root.get_node("Arms")
+		root.get_tree().paused = false
+		A.add_tok(6, true)
+		ok(not A.has("bow"), "the bow is not found yet")
+		var FI: Node = root.get_node("Hud").intro
+		A.check(0, 20)
+		ok(A.due != null and A.due.id == "kunai" and not A.has("kunai"), "one find a break: the kunai is due")
+		ok(FI.start_find() and FI.cur.id == "find" and FI.find_node != null, "the find cinematic starts with its model")
+		for i in 40: FI.update(0.1)
+		ok(FI.cur == null and A.has("kunai") and FI.tip_el != null, "it rises, flies to his hand, and the tip card shows")
+		A.check(0, 20)
+		FI.start_find(); FI.finish()
+		ok(A.has("bow") and A.main() == "bow", "then the bow (realm 1 wave 20), skipped: still taken in hand")
+		var C: Node = root.get_node("Captain")
+		ok(C.arms.main == "bow", "synced to the captain's arms")
+		U.openWeapons()
+		ok(U.mode == "weapons" and root.get_tree().paused, "weapons menu open, time stops")
+		var t0: int = A.tok()
+		ok(A.upgrade("blade") and A.tok() == t0 - 1 and A.lv("blade") == 1, "an upgrade spends a Weapon Upgrade")
+		for i in 9: A.upgrade("blade")
+		ok(A.lv("blade") == 6 and A.tok() == 0, "levels climb while tokens last (%d)" % A.lv("blade"))
+		ok(A.set_main("blade") and C.arms.main == "blade", "take the katana back")
+		U._wredraw()
+		ok(U.mode == "weapons", "menu redraws")
+		U.openWeapons()
+		ok(U.mode == "none" and not root.get_tree().paused, "I again closes it")
+		# castle upgrades (O)
+		var CS: Node = root.get_node("Castle")
+		var L: Node = root.get_node("Loot")
+		L.gold = 5000
+		U.openCastle()
+		ok(U.mode == "castle" and root.get_tree().paused, "castle upgrades open, time stops")
+		var w0: int = CS.shop("walls"); var g0: float = L.gold
+		ok(U.shop_buy(CS, "walls") and CS.shop("walls") == w0 + 1 and L.gold < g0, "Thick Walls +1 for gold")
+		ok(not CS.shop_open("fangs") or CS.shop("masons") >= 3, "the next line in the row is a ? until the one before has 3 levels")
+		var gp: float = L.gold
+		ok(U.offer_left() >= 0 and U.offer_cost(CS) > 0, "the shrine offering has a price (%s)" % str(U.offer_cost(CS)))
+		L.gold = 1e6
+		var np: int = root.get_node("World").plots.size(); var r0: int = root.get_node("Battle").rights
+		ok(U.buy_post(CS) and root.get_node("World").plots.size() == np + 1 and CS.posts_n() >= 1 and root.get_node("Battle").rights == r0 + 1, "a tower post stands on the field at once, with a build right")
+		U._credraw("walls")
+		ok(U.mode == "castle", "castle menu redraws")
+		U.openCastle()
+		ok(U.mode == "none" and not root.get_tree().paused, "O again closes it")
+		root.get_tree().paused = false
 	print("UI ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
 	quit(0 if fails.is_empty() else 1)

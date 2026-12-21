@@ -1,0 +1,386 @@
+extends Control
+## V6.2 FoeIntro (batch 35/37/39/45): the first time a kind of foe takes the field it is introduced. At most one CLOSE-UP at a
+## time (the camera circles it, letterbox bars, its name, size, traits and lore; the fight holds still; click / Space / Enter /
+## Esc skips after 0.6 s): the realm's own boss always, any other great engine / titan / heart warden if FOE_CAM.bossGap s
+## have passed since the last close-up, a lone newcomer if FOE_CAM.gap s have. Everyone else gets a CARD that slides in at the
+## right for FOE_CAM.card s (at most FOE_CAM.cards at once). Seen kinds go in SAVE.codex.intro. Off with settings.intros.
+## Listens to Bus "foeSpawn" (Enemies); lives under the HUD (Hud.intro). While a close-up holds, Battle / Enemies / Captain /
+## Towers stop processing (V6.2's Game loop skipped its sim step while FoeIntro.hold) unless a Game autoload handles `hold`.
+
+const TRAITS := {"plated": "Plated", "warded": "Warded", "smoke": "Smoke-veiled", "kite": "Flying", "regen": "Self-winding", "mantlet": "Mantlet", "burst": "Steam-dash", "hopper": "Hopper", "mechanic": "Mechanic", "charger": "Charger"}
+const FREEZE := ["Battle", "Enemies", "Captain", "Towers", "Combat", "Units"]
+var FC: Dictionary = KsData.table("foe_cam")
+var queue: Array = []
+var cur: Variant = null
+var hold := false
+var gap_t := 0.0
+var cam_at := -1e9
+var real_t := 0.0
+var boss_types := {}
+var boss_seen := {}
+var cards: VBoxContainer
+var big: VBoxContainer
+var bars: Array[ColorRect] = []
+var _frozen: Array = []
+var find_node: Node3D       # WeaponFind: the weapon rising out of the ground
+var tip_el: Control         # WeaponFind.tip: how to use it (corner card, ~9 s)
+var tip_t := 0.0
+var tip_f: Variant = null
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for top in [true, false]:
+		var b := ColorRect.new(); b.color = Color.BLACK; b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.anchor_right = 1; b.anchor_top = 0.0 if top else 1.0; b.anchor_bottom = b.anchor_top
+		b.offset_bottom = 0; b.offset_top = 0
+		add_child(b); bars.append(b)
+	cards = VBoxContainer.new(); cards.add_theme_constant_override("separation", 8); cards.alignment = BoxContainer.ALIGNMENT_BEGIN
+	cards.anchor_left = 1; cards.anchor_right = 1; cards.anchor_top = 0.25; cards.anchor_bottom = 0.25
+	cards.offset_right = -18; cards.grow_horizontal = Control.GROW_DIRECTION_BEGIN; cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(cards)
+	_offs.append(Bus.on("foeSpawn", func(e = null, _b = null, _c = null): want(e)))
+	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): reset()))
+
+var _offs: Array = []
+func _exit_tree() -> void:
+	_hold(false)
+	for f in _offs: f.call()
+
+func on() -> bool:
+	return Save.settings().get("intros", true) != false and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false) and Nb.v("Battle", "swordStart", true)
+
+func _intro() -> Array:
+	var cx: Dictionary = Save.data.codex
+	if not cx.get("intro") is Array: cx.intro = []
+	return cx.intro
+
+func want(e) -> void:
+	if e == null or not on(): return
+	var d: Dictionary = Nb.gv(e, "def", {})
+	if d.is_empty(): return
+	if Nb.gv(e, "boss", false) or int(Nb.gv(e, "heartBoss", 0)) > 0 or Nb.gv(e, "titan", false): want_boss(e); return
+	var id: String = d.id
+	if _intro().has(id) or (cur != null and cur.get("id") == id): return
+	for q in queue:
+		if q.id == id:
+			if not q.e.alive: q.e = e
+			return
+	queue.append({"id": id, "e": e})
+	_warm(id)
+
+func want_boss(e) -> void:
+	var uid: int = int(Nb.gv(e, "uid", e.get_instance_id() if e is Object else 0))
+	if boss_seen.has(uid): return
+	boss_seen[uid] = true
+	queue.push_front({"id": e.def.id, "e": e, "boss": true})
+	_warm(e.def.id)
+
+## the card's picture, rendered ahead of the busy moment
+func _warm(id: String) -> void:
+	UI.preview.get_tex("enemies", id, func(_t): pass)
+
+func _ready_on_field(e) -> bool:
+	if not e.alive or float(Nb.gv(e, "spawnT", 1.0)) < 1.0: return false
+	var edge := float(KsData.table("play").get("edge", 66))
+	var C := Nb.node("Captain")
+	return Vector2(e.x, e.z).length() < edge - 2 or (C and Nb.gv(C, "rig") != null and Vector2(e.x - C.x, e.z - C.z).length() < 40)
+
+func _rk(x: Dictionary) -> int:
+	var own: Variant = UI.bmap().get("boss")
+	return 3 if x.e.def.id == own else 2 if x.get("boss") else 1
+
+func update(real_dt: float) -> void:
+	real_t += real_dt
+	gap_t -= real_dt
+	for b in bars:   # the letterbox slides in and out
+		var want_h := size.y * 0.09 if cur != null else 0.0
+		var h := lerpf(b.size.y, want_h, 1.0 - exp(-10.0 * real_dt))
+		if b.anchor_top == 0.0: b.offset_bottom = h
+		else: b.offset_top = -h
+	_tip_update(real_dt)
+	if cur != null:
+		cur.t += real_dt
+		if cur.id == "find": _find_step(cur, real_dt)
+		if cur.t > cur.dur or not Nb.v("Battle", "active", false) or Nb.v("Battle", "state", "") in ["breach", "defeat"]: finish()
+		return
+	# batch 40: a weapon found, once the wave is held and nothing else is on screen
+	var A := Nb.node("Arms")
+	if A and A.due != null and gap_t <= 0 and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false) and Nb.v("Battle", "state", "") == "between" \
+			and not get_tree().paused and UI.mode == "none" and not UI.get("pause_open") and not Nb.v("UI", "choice_open", false) and not Nb.v("Keep", "active", false):
+		if not on():
+			var f: Dictionary = A.due; A.due = null
+			if A.grant(f.id):
+				if f.main: A.set_main(f.id)
+				tip(f)
+		elif start_find(): return
+	if queue.is_empty() or gap_t > 0: return
+	if not on() or get_tree().paused or UI.mode != "none" or UI.get("pause_open"): return
+	if Nb.v("Battle", "state", "") in ["breach", "victory", "defeat"]: return
+	queue = queue.filter(func(q): return q.e != null and is_instance_valid(q.e) if q.e is Object else q.e != null)
+	var ready := queue.filter(func(x): return x.e.alive and _ready_on_field(x.e))
+	if ready.is_empty():
+		queue = queue.filter(func(x): return x.e.alive)
+		return
+	ready.sort_custom(func(a, b): return _rk(a) > _rk(b))
+	var top: Dictionary = ready[0]
+	var gap := real_t - cam_at
+	var cam: Variant = null
+	if top.get("boss"):
+		var kind: String = str(top.e.def.id) + ("|t" if Nb.gv(top.e, "titan", false) else "|h" if int(Nb.gv(top.e, "heartBoss", 0)) > 0 else "")
+		if not boss_types.has(kind) and (_rk(top) == 3 or gap > float(FC.bossGap)): cam = top
+		boss_types[kind] = true
+	elif ready.size() == 1 and gap > float(FC.gap): cam = top
+	for x in ready:
+		queue.erase(x)
+		if x != cam: card(x.e)
+	if cam != null: cam_at = real_t; start(cam.e)
+	else: cam_at = maxf(cam_at, real_t - float(FC.gap) + 15.0)   # cards just went up: no close-up for another 15 s either
+
+func traits(d: Dictionary) -> Array:
+	var o := []
+	var t: Variant = d.get("traits")
+	if t is Dictionary:
+		for k in t:
+			if TRAITS.has(k): o.append(TRAITS[k])
+	return o
+
+func _kick(e, d: Dictionary) -> String:
+	if int(Nb.gv(e, "heartBoss", 0)) > 0: return "A heart warden"
+	if Nb.gv(e, "titan", false): return "A titan"
+	if Nb.gv(e, "boss", false): return "A giant" if d.get("g") or d.id == "kagebo" else "A great engine"
+	return "New foe"
+
+static func _tag(t: String, bold := false) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kit._box(Color(1, 1, 1, 0.06), Color(1, 0.59, 0.43, 0.32), 1, 8, Vector4(7, 1, 7, 1)))
+	p.add_child(Kit.label(t, 11, Color.WHITE if bold else Color("#ffe0d2"), Kit.serif_b if bold else null))
+	return p
+
+func card(e) -> void:
+	var d: Dictionary = e.def
+	var boss: bool = Nb.gv(e, "boss", false) or Nb.gv(e, "titan", false)
+	if not boss and int(Nb.gv(e, "heartBoss", 0)) == 0 and not _intro().has(d.id):
+		_intro().append(d.id); Save.persist()
+	Bus.emit("foeIntro", d.id)
+	var fc := Color(d.col[2]) if d.get("col") is Array and d.col.size() > 2 else Color("#ff6a3a")
+	var p := PanelContainer.new()
+	var sb := Kit._box(Color(0.055, 0.035, 0.027, 0.93), Color(fc, 0.5), 1, 10, Vector4(6, 6, 15, 6))
+	sb.border_width_left = 3; sb.shadow_color = Color(0, 0, 0, 0.5); sb.shadow_size = 10
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size.x = 270 if boss else 230
+	var h := Kit.hbox(10)
+	var pic := TextureRect.new(); var ps := 60 if boss else 52
+	pic.custom_minimum_size = Vector2(ps, ps); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	UI.preview.get_tex("enemies", d.id, func(t): if is_instance_valid(pic): pic.texture = t)
+	h.add_child(pic)
+	var v := Kit.vbox(1)
+	v.add_child(Kit.label(_kick(e, d).to_upper(), 10, fc))
+	v.add_child(Kit.label(str(d.get("name", d.id)), 23 if boss else 19, Color("#fff3da"), Kit.serif))
+	var tg := Kit.hbox(4)
+	if d.get("size") and d.size != "BOSS": tg.add_child(_tag(d.size, true))
+	for t in traits(d).slice(0, 3): tg.add_child(_tag(t))
+	if d.get("split"): tg.add_child(_tag("Breaks apart"))
+	if tg.get_child_count(): v.add_child(tg)
+	h.add_child(v); p.add_child(h)
+	cards.add_child(p)
+	while cards.get_child_count() > int(FC.cards):
+		var old := cards.get_child(0); cards.remove_child(old); old.queue_free()
+	p.modulate.a = 0.0; p.position.x += 40
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.45)
+	tw.tween_interval(float(FC.card) + cards.get_child_count() * 0.35)
+	tw.tween_property(p, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(p.queue_free)
+	Nb.do("Sfx", "play", ["ramVoice", {"x": e.x, "z": e.z, "size": "XXL" if d.get("size") == "BOSS" else d.get("size", "M"), "fam": d.get("fam", "")}])
+
+func start(e) -> void:
+	var d: Dictionary = e.def
+	var id: String = d.id
+	if not _intro().has(id): _intro().append(id); Save.persist()
+	var boss: bool = Nb.gv(e, "boss", false) or int(Nb.gv(e, "heartBoss", 0)) > 0 or Nb.gv(e, "titan", false)
+	cur = {"id": id, "e": e, "t": 0.0, "dur": 3.6 if boss else 2.7}
+	_hold(true)
+	# the shot is sized to the WHOLE foe (batch 39): its height and width fit the 42 degree view with a margin
+	var sc := float(Nb.gv(e, "scale", 1.0))
+	var rad := maxf(0.5, float(d.get("rad", 1.0)) * sc)
+	var cy := float(d.get("center", 0.6)) * sc
+	var kp: Variant = d.get("keyPos")
+	var H := maxf(maxf(2 * cy, (float(kp[1]) + 1) * sc if kp is Array else 0.0), rad * 1.6)
+	var fit_d := (maxf(H, rad * 2.2) * 0.62) / tan(deg_to_rad(21))
+	var r0 := maxf(5 + rad * (2.5 if boss else 3.3), fit_d)
+	var y := float(Nb.gv(e, "y", 0.0))
+	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": e.x, "y": y, "z": e.z, "r": r0, "cy": y + H * 0.55 + 1.2, "ly": y + H * 0.48, "fov": 42.0,
+		"spin": 0.78 * minf(1.0, 14.0 / r0) if boss else 1.15, "center": true, "in_s": 0.6}])
+	# the title: name, size, traits, a line of lore
+	if big: big.queue_free()
+	var fc := Color(d.col[2]) if d.get("col") is Array and d.col.size() > 2 else Color("#ff6a3a")
+	big = Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85
+	big.grow_horizontal = Control.GROW_DIRECTION_BOTH; big.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var k := Kit.label(_kick(e, d).to_upper(), 13, Color("#ff9f80")); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.add_child(k)
+	var nm := Kit.label(str(d.get("name", id)), 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.add_theme_color_override("font_outline_color", Color(fc, 0.55)); nm.add_theme_constant_override("outline_size", 10)
+	big.add_child(nm)
+	if boss and d.get("title"):
+		var t := Kit.label(str(d.title).to_upper(), 13, Color("#ff9f80")); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(t)
+	var tg := Kit.hbox(8); tg.alignment = BoxContainer.ALIGNMENT_CENTER
+	if d.get("size") and d.size != "BOSS": tg.add_child(_tag(d.size, true))
+	for t in traits(d): tg.add_child(_tag(t))
+	if d.get("split"): tg.add_child(_tag("Breaks apart"))
+	big.add_child(tg)
+	if d.get("lore"):
+		var l := Kit.rich("[center]%s[/center]" % d.lore, 15, Color("#efe1ca")); l.custom_minimum_size.x = 600; big.add_child(l)
+	var sk := Kit.label("Click to skip", 11, Kit.DIM); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
+	add_child(big)
+	big.modulate.a = 0.0
+	big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
+	Nb.do("Sfx", "play", ["ramVoice", {"x": e.x, "z": e.z, "size": "XXL" if d.get("size") == "BOSS" else d.get("size", "M"), "fam": d.get("fam", ""), "possessed": true}])
+	Nb.do("Sfx", "play", ["drum", {"possessed": true}])
+	Bus.emit("foeIntro", id)
+
+func finish() -> void:
+	if cur == null: return
+	var was: Dictionary = cur
+	cur = null; gap_t = 1.4
+	if was.id == "find": _find_done(was)
+	_hold(false)
+	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "end_show")
+	if big:
+		var b := big; big = null
+		var tw := b.create_tween(); tw.tween_property(b, "modulate:a", 0.0, 0.45); tw.tween_callback(b.queue_free)
+
+## V6.2's Game loop skipped the sim while FoeIntro.hold; with no Game port yet, the sim's nodes stop processing instead
+func _hold(on: bool) -> void:
+	hold = on
+	if Nb.node("Game") != null: return
+	if on:
+		for n in FREEZE:
+			var o := Nb.node(n)
+			if o and o.is_processing(): o.set_process(false); _frozen.append(o)
+	else:
+		for o in _frozen:
+			if is_instance_valid(o): o.set_process(true)
+		_frozen.clear()
+
+func reset() -> void:
+	if find_node: find_node.queue_free(); find_node = null
+	if tip_el: tip_el.queue_free(); tip_el = null
+	queue.clear()
+	if cur != null: finish()
+	gap_t = 0; boss_seen.clear(); boss_types.clear(); cam_at = -1e9
+	Kit.clear(cards)
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if cur == null or not hold or cur.t <= 0.6: return
+	var skip: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or \
+		(ev is InputEventKey and ev.pressed and ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE])
+	if skip:
+		finish(); get_viewport().set_input_as_handled()
+
+# ------------------------------------------------------------------------------------------------- WeaponFind (V6.2 batch 40)
+## After the wave in ARMS_FIND, at the start of the break: the ground cracks in front of the captain, the weapon rises out of
+## the dirt glowing and turning, then flies into his hand (3.4 s, held like a foe close-up, Space / click skips). Then a small
+## card in the corner says how to use it. Models: assets/models/finds/<id>.glb (WeaponFind.geo, export_models.js finds).
+func start_find() -> bool:
+	var A := Nb.node("Arms")
+	var f: Variant = A.due if A else null
+	if A: A.due = null
+	if not (f is Dictionary) or A.has(f.id): return false
+	var C := Nb.node("Captain")
+	var foot: bool = C != null and C.has_method("alive") and C.alive() and C.get("mode") != "tower"
+	var base: Variant = C if foot else (C.get("in_tower") if C and C.get("in_tower") else Nb.v("Possess", "active"))
+	var bx: float = float(base.x) if base != null else 0.0; var bz: float = float(base.z) if base != null else 6.0
+	var fy: float = float(C.get("yaw")) if foot and C.get("yaw") != null else atan2(-bx, -bz)
+	var x := bx + sin(fy) * (2.2 if foot else 4.0); var z := bz + cos(fy) * (2.2 if foot else 4.0); var y := KsU.ground_y(x, z)
+	var tgt := Vector3(C.x, C.y + 1.3, C.z) if foot else Vector3(bx, (float(base.y) if base != null and base.get("y") != null else KsU.ground_y(bx, bz)) + 4.0, bz)
+	var sc: float = {"fuuma": 2.4, "chakram": 1.8, "spear": 0.7, "bow": 1.3}.get(f.id, 1.6)
+	var ps := KsData.model("finds", f.id)
+	if ps:
+		find_node = ps.instantiate()
+		(Nb.node("World").get("root") if Nb.node("World") and Nb.node("World").get("root") else get_tree().root).add_child(find_node)
+		find_node.position = Vector3(x, y - 0.5, z); find_node.scale = Vector3.ONE * sc
+	var col: String = A.find_col(f.id)
+	cur = {"id": "find", "find": f, "e": null, "t": 0.0, "dur": 3.4, "x": x, "y": y, "z": z, "tgt": tgt, "sc": sc, "col": col}
+	_hold(true)
+	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55}])
+	if big: big.queue_free()
+	big = Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85
+	big.grow_horizontal = Control.GROW_DIRECTION_BOTH; big.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var role := ("A new weapon line · bow to musket to minigun" if f.id == "bow" else "A new weapon line · sling to mortar to rockets" if f.id == "sling" else "A new weapon line · spear to javelins to sniper") if A.PATHS.has(f.id) else "A new throwable"
+	var k := Kit.label("WEAPON FOUND", 13, Color(col)); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(k)
+	var nm := Kit.label(A.find_name(f.id), 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.add_theme_color_override("font_outline_color", Color(Color(col), 0.55)); nm.add_theme_constant_override("outline_size", 10); big.add_child(nm)
+	var rl := Kit.label(role, 15, Color("#efe1ca")); rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(rl)
+	var sk := Kit.label("Space · skip", 11, Kit.DIM); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
+	add_child(big)
+	big.modulate.a = 0.0; big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
+	Nb.do("Sfx", "play", ["quake", {"x": x, "z": z, "possessed": true}])
+	return true
+
+static func _sat(v: float) -> float: return clampf(v, 0.0, 1.0)
+static func _out_cubic(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
+static func _in_out_cubic(t: float) -> float: return 4 * t * t * t if t < 0.5 else 1.0 - pow(-2 * t + 2, 3) / 2
+
+## the rise: 0-0.45 s the ground cracks; to 1.5 s it climbs out turning; it hangs and shines; from 2.5 s it flies to his hand
+func _find_step(c: Dictionary, dt: float) -> void:
+	var t: float = c.t
+	var colv := KsU.lin(c.col); var col := [colv.x * 2.4, colv.y * 2.4, colv.z * 2.4]
+	if not c.get("cr") and t > 0.05:
+		c.cr = true
+		KsU.fx(&"sparks", [c.x, c.y + 0.1, c.z, 26, 4.0, [0.5, 0.4, 0.3], 0.7, 0.14, 1.0]); KsU.fx(&"ring", [c.x, c.y + 0.1, c.z, 1.6, [1.2, 0.9, 0.6], 0.5])
+		KsU.fx(&"dust", [c.x, c.y, c.z, 14])
+		if Nb.v("Cam", "camera") != null: KsU.shake(0.12)
+	var up := _out_cubic(_sat((t - 0.3) / 1.2)); var fly := _in_out_cubic(_sat((t - 2.5) / 0.6))
+	var p := Vector3(c.x, c.y - 0.5 + up * 1.7 + sin(t * 3) * 0.06 * up, c.z).lerp(c.tgt, fly)
+	if find_node:
+		find_node.position = p
+		find_node.rotation = Vector3(lerpf(0.9, 0.15, up), t * (1.6 + up * 1.2), lerpf(0.6, 0.0, up))
+		find_node.scale = Vector3.ONE * c.sc * (1 - fly * 0.6)
+	c.fx = float(c.get("fx", 0.0)) - dt
+	if c.fx <= 0 and t > 0.3 and fly < 1:
+		c.fx = 0.07; KsU.fx(&"glow", [p.x, p.y, p.z, 0.5 + up * 0.35, [col[0] * 0.6, col[1] * 0.6, col[2] * 0.6], 0.16, 0.7])
+		if t < 1.6: KsU.fx(&"sparks", [c.x, c.y + 0.2, c.z, 3, 2.5, [0.45, 0.36, 0.26], 0.5, 0.1, 0.8])
+	if not c.get("shine") and t > 1.5: c.shine = true; KsU.fx(&"ring", [p.x, p.y, p.z, 2.2, col, 0.6, 1.4]); Nb.do("Sfx", "play", ["unlock", {"possessed": true}])
+	if not c.get("got") and t > 3.05:
+		c.got = true
+		if find_node: find_node.visible = false
+		KsU.fx(&"glow", [c.tgt.x, c.tgt.y, c.tgt.z, 3.0, col, 0.35]); KsU.fx(&"sparks", [c.tgt.x, c.tgt.y, c.tgt.z, 22, 5.0, col, 0.5, 0.1])
+
+## the weapon is his (skipped or not): it goes in hand, and the tip comes up
+func _find_done(c: Dictionary) -> void:
+	if find_node: find_node.queue_free(); find_node = null
+	var A := Nb.node("Arms")
+	var f: Dictionary = c.find
+	if not A or not A.grant(f.id): return
+	if f.main: A.set_main(f.id)
+	tip(f)
+
+func tip(f: Dictionary) -> void:
+	var A := Nb.node("Arms")
+	if tip_el: tip_el.queue_free()
+	var col := Color(A.find_col(f.id))
+	var p := Kit.panel(0, "Strip")
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = col; sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
+	var how: String = str(f.get("how", "")).replace('<span class="key">', "[key]").replace("</span>", "[/key]")
+	var body := Kit.vbox(2, [Kit.label(A.find_name(f.id), 17, Color("#fff3da")), Kit.rich(how, 13), Kit.rich("[color=#a89c86]Level it up in Weapons [key]I[/key][/color]", 12)])
+	body.custom_minimum_size.x = 300
+	p.add_child(Kit.hbox(10, [Kit.icon(A.find_ico(f.id), col, 40), body]))
+	p.anchor_left = 0.5; p.anchor_right = 0.5; p.anchor_top = 0.68; p.anchor_bottom = 0.68
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(p)
+	tip_el = p; tip_t = 9.0; tip_f = f
+
+## the tip fades after 9 s, or 1.5 s after he uses the thing (R for a throwable, a shot / Z for a weapon line)
+func _tip_update(real_dt: float) -> void:
+	if tip_el == null: return
+	tip_t -= real_dt
+	if tip_t > 1.5 and tip_f is Dictionary:
+		var A := Nb.node("Arms")
+		if tip_f.main and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and A and A.main() == tip_f.id: tip_t = 1.5
+		elif not tip_f.main and Input.is_physical_key_pressed(KEY_R): tip_t = 1.5
+	if tip_t <= 0:
+		var el := tip_el; tip_el = null
+		var tw := el.create_tween(); tw.tween_property(el, "modulate:a", 0.0, 0.4); tw.tween_callback(el.queue_free)

@@ -9,6 +9,7 @@ var root: Control
 var mode := "none"
 var pause_open := false
 var preview: Node
+var tw: Node   # the tower cards, panel and TowerMenu (tower_ui.gd)
 var choice_open := false
 var _choice_pick: Callable
 var _choice_n := 0
@@ -33,6 +34,8 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = Kit.make_theme()
 	add_child(root)
+	tw = preload("res://scripts/ui/tower_ui.gd").new()
+	add_child(tw)
 	preview = preload("res://scripts/ui/preview.gd").new()
 	add_child(preview)
 	apply_scale()
@@ -153,11 +156,23 @@ func toast_msg(t: String) -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("ui_cancel"):
-		if choice_open: return
-		if pause_open: close_pause()
+		if choice_open: close_choice(); Bus.emit("choiceCancel")   # V6.2: Esc = decide later
+		elif pause_open: close_pause()
 		elif Nb.v("Battle", "active", false) and mode == "none": open_pause()
 		else: return
 		get_viewport().set_input_as_handled()
+	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_I:
+		close_pause(); get_viewport().set_input_as_handled()
+	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_U:
+		relics("gear", openWeapons); get_viewport().set_input_as_handled()
+	elif mode == "castle" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode in [KEY_O, KEY_U, KEY_I]:
+		match ev.physical_keycode:
+			KEY_O: close_pause()
+			KEY_U: relics("gear", openCastle)
+			KEY_I: mode = "none"; openWeapons()
+		get_viewport().set_input_as_handled()
+	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_O:
+		mode = "none"; openCastle(); get_viewport().set_input_as_handled()
 	elif choice_open and ev is InputEventKey and ev.pressed and not ev.echo:
 		var n: int = ev.keycode - KEY_1
 		if n >= 0 and n < _choice_n:
@@ -203,6 +218,8 @@ func title() -> void:
 	m.add_child(_tbtn("m_armory", "Armory & Relics", "", relics))
 	m.add_child(_tbtn("m_codex", "Codex", "", codex, "", "%d/%d" % [seen, KsData.table("enemy_defs").size()]))
 	m.add_child(_tbtn("kobo", "Settings", "", func(): settings(title)))
+	if Nb.node("Game") and Nb.node("Game").has_method("dev_enter"):   # V6.2 batch 49: the developer's world (Game.dev)
+		m.add_child(_tbtn("x_dev", "Developer's World", "", func(): Nb.do("Game", "dev_enter")))
 	root.add_child(m)
 	# what you have built: castle, relics, rank, gear, captain
 	var st := castle_stage()
@@ -432,6 +449,368 @@ func close_pause() -> void:
 	if Nb.v("Possess", "active") or Nb.v("Captain", "ctl", false) or Nb.v("Keep", "active", false):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+# ---------------- the Weapons menu (V6.2 UI.openWeapons / armsBody, batch 37-49): I in battle ----------------
+## Every line found: its form, level, the five-form track, Take it / Upgrade (Weapon Upgrades), the version switch;
+## then the throwables: equip, level, perks. Time stops while it is open (the tree pause), like the gear menu.
+func openWeapons() -> void:
+	var st: Variant = Nb.v("Battle", "state", "")
+	if mode == "weapons": close_pause(); return
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or st in ["victory", "defeat"]: return
+	Nb.do("Possess", "release")
+	get_tree().paused = true; pause_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := overlay(1180, 980); mode = "weapons"
+	weapons_body(v)
+
+func open_weapons() -> void: openWeapons()
+
+func _wredraw() -> void:
+	if mode == "weapons": mode = "none"; openWeapons()
+
+func weapons_body(v: VBoxContainer) -> void:
+	var A: Node = Nb.node("Arms")
+	var S: Dictionary = A.S()
+	v.add_child(Kit.hbox(10, [Kit.icon("a_katana", Kit.GOLD2, 30), Kit.h2("Weapons")]))
+	var t := int(S.tok)
+	var top := Kit.chip("a_weaponup", "%d Weapon Upgrade%s in hand" % [t, "" if t == 1 else "s"], "Found glowing on the field, dropped by tougher foes · [Z] switch · [R] throw", "#7fe8ff")
+	top.tooltip_text = "Weapon Upgrades are found glowing on the field, dropped by tougher foes"
+	v.add_child(top)
+	var g := GridContainer.new(); g.columns = 3
+	g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
+	for k in A.ORDER: g.add_child(_arms_card(A, S, k))
+	v.add_child(g)
+	v.add_child(Kit.rich("[b]Throwables[/b]  [color=#a89c86]%d a wave · they come back at the next wave · hits %s× harder[/color]" % [A.pouch_max(), str(A.POUCH.dmg)], 15))
+	var tg := GridContainer.new(); tg.columns = 6
+	tg.add_theme_constant_override("h_separation", 8); tg.add_theme_constant_override("v_separation", 8)
+	for id in A.THROW_ORDER: tg.add_child(_throw_card(A, S, id))
+	v.add_child(tg)
+	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); relics("gear", openWeapons)),
+		Kit.btn("Castle  [O]", "m_castle", func(): Nb.sfx("ui"); mode = "none"; openCastle()),
+		Kit.btn("Back to battle  [I]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
+
+func _unknown_card(w: int) -> PanelContainer:
+	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(w, 0)
+	p.tooltip_text = "Not found yet: keep fighting, it turns up in the field"
+	var q := Kit.label("?", 40, Color(Kit.DIM, 0.6)); q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(Kit.vbox(4, [q, Kit.label("Not found yet", 13, Kit.DIM)]))
+	p.modulate.a = 0.7
+	return p
+
+func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
+	if not A.has(k): return _unknown_card(372)
+	var P: Dictionary = A.PATHS[k]
+	var col := Color(P.col)
+	var lv: int = int(S.lv[k]); var top: int = A.top_idx(k); var si: int = A.stage_idx(k); var S0: Dictionary = P.stages[si]
+	var c: int = A.arms_cost(lv); var on: bool = S.main == k; var last: int = A.last(k)
+	var can_pick := top >= 1
+	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(372, 0)
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
+	if on: sb.bg_color = sb.bg_color.lerp(col, 0.12)
+	p.add_theme_stylebox_override("panel", sb)
+	p.tooltip_text = str(S0.get("desc", "")) + (" Past level %d every level adds damage, fire rate, range and splash." % A.ARMS_TOP if lv >= A.ARMS_TOP else "")
+	var v := Kit.vbox(6)
+	var sub := "Level %d" % lv
+	if si != top: sub += " · at %s power" % P.stages[top].name
+	elif top >= last: sub += " · final form"
+	else: sub += " · next form at %d" % ((top + 1) * A.ARMS_FORM)
+	if on: sub += " · in hand"
+	v.add_child(Kit.hbox(10, [Kit.icon(S0.ico, col, 44), Kit.vbox(0, [Kit.label(S0.name, 18, Kit.PAPER), Kit.label(sub, 12, Kit.DIM)])]))
+	var track := Kit.hbox(10); track.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in P.stages.size():
+		var s: Dictionary = P.stages[i]
+		var got: bool = i <= top
+		var b := TextureButton.new(); b.texture_normal = Kit.tex(s.ico); b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED; b.custom_minimum_size = Vector2(34, 34)
+		b.modulate = (col if got else Color(Kit.DIM, 0.35)) * (Color(1.25, 1.25, 1.25) if (can_pick and i == si) else Color.WHITE)
+		b.tooltip_text = "%s · level %d" % [s.name, i * A.ARMS_FORM] + ((" · carried now" if i == si else " · click to carry it") if can_pick and got else "")
+		if can_pick and got and i != si:
+			b.pressed.connect(func(): if A.pick_form(k, i): _wredraw())
+		else: b.focus_mode = Control.FOCUS_NONE
+		if can_pick and i == si:
+			var u := ColorRect.new(); u.color = col; u.custom_minimum_size = Vector2(34, 3)
+			track.add_child(Kit.vbox(1, [b, u]))
+		else: track.add_child(b)
+	v.add_child(track)
+	v.add_child(Kit.pbar(minf(1.0, lv / float(A.ARMS_TOP)), col, 5))
+	var take := Kit.btn("In hand" if on else "Take it", "m_play", func(): if A.set_main(k): _wredraw(), "", 14)
+	take.disabled = on
+	var up := Kit.btn("Upgrade · %d" % c, "a_plus", func():
+		if A.upgrade(k): _wredraw()
+		else: Nb.sfx("deny"), "BtnRed" if int(S.tok) >= c else "", 14)
+	up.disabled = int(S.tok) < c
+	v.add_child(Kit.hbox(6, [take, up]))
+	# the version switch (batch 49): carry any form won at the newest form's power
+	var ver := Kit.hbox(6); ver.alignment = BoxContainer.ALIGNMENT_CENTER
+	if can_pick:
+		var prev: int = si - 1 if si > 0 else top; var nxt: int = si + 1 if si < top else 0
+		var lb := Kit.btn("‹", "", func(): if A.pick_form(k, prev): _wredraw(), "", 14); lb.tooltip_text = P.stages[prev].name
+		var rb := Kit.btn("›", "", func(): if A.pick_form(k, nxt): _wredraw(), "", 14); rb.tooltip_text = P.stages[nxt].name
+		ver.add_child(lb); ver.add_child(Kit.vbox(0, [Kit.label("Version %d of %d" % [si + 1, top + 1], 11, Kit.DIM), Kit.label(S0.name, 14, col)])); ver.add_child(rb)
+		ver.tooltip_text = "Carry any version you have won: each one fights at the power of your newest (%s)" % P.stages[top].name
+	else:
+		ver.add_child(Kit.vbox(0, [Kit.label("Version 1", 11, Kit.DIM), Kit.label(S0.name, 14, Kit.DIM)]))
+		if top < last: ver.add_child(Kit.label("  next at level %d" % ((top + 1) * A.ARMS_FORM), 12, Kit.DIM))
+	v.add_child(ver)
+	if top < last:
+		v.add_child(Kit.rich("[color=#a89c86]%d more to[/color] [b]%s[/b]" % [(top + 1) * A.ARMS_FORM - lv, P.stages[top + 1].name], 12))
+	else:
+		v.add_child(Kit.rich("[color=#a89c86]Final form · every level keeps growing it[/color]", 12))
+	p.add_child(v)
+	return p
+
+func _throw_card(A: Node, S: Dictionary, id: String) -> Control:
+	if not A.has(id): return _unknown_card(180)
+	var T: Dictionary = A.THROWS[id]
+	var col := Color(T.col)
+	var lv: int = int(S.tlv[id]); var c: int = A.throw_cost(lv); var on: bool = S.thr == id; var px: int = lv - A.THROW_MAX
+	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(180, 0)
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
+	p.add_theme_stylebox_override("panel", sb)
+	p.tooltip_text = str(T.desc) + (" Past level 15 every level adds damage, reach and splash (and an extra throw every 8)." if px >= 0 else "")
+	var v := Kit.vbox(4)
+	var ic := Kit.icon(T.ico, col, 40); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var nm := Kit.label(A.throw_name(id), 15, Kit.PAPER); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nm)
+	var ll := Kit.label("Level %d%s" % [lv, (" / %d" % A.THROW_MAX) if px < 0 else ""], 12, Kit.DIM); ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ll)
+	var perks := Kit.hbox(4); perks.alignment = BoxContainer.ALIGNMENT_CENTER
+	for P in A.THROW_PERKS.get(id, []):
+		var pi := Kit.icon(P.ico, Color(P.col) if lv >= int(P.at) else Color(Kit.DIM, 0.35), 20)
+		pi.tooltip_text = "Level %d: %s · %s" % [int(P.at), P.name, P.desc]; pi.mouse_filter = Control.MOUSE_FILTER_STOP
+		perks.add_child(pi)
+	v.add_child(perks)
+	var eq := Kit.btn("Equipped" if on else "Equip", "", func(): if A.equip_throw(id): Nb.sfx("ui"); _wredraw(), "", 13)
+	eq.disabled = on
+	var up := Kit.btn("Upgrade · %d" % c, "a_plus", func():
+		if A.up_throw(id): _wredraw()
+		else: Nb.sfx("deny"), "BtnRed" if int(S.tok) >= c else "", 13)
+	up.disabled = int(S.tok) < c; up.tooltip_text = "Level %d" % (lv + 1)
+	v.add_child(eq); v.add_child(up)
+	p.add_child(v)
+	return p
+
+# ---------------- CASTLE UPGRADES (V6.2 UI.openCastle / castBody, batch 37b/45/49): O in battle ----------------
+## Four rows (walls, guns, towers, treasury), one card per line: emblem with its level, name, what it gives now, a 10-notch bar,
+## the price. Click = +1 level, Shift-click = up to 10. Each row is a chain: a line shows as "?" until the one before it has
+## SHOP_CHAIN levels. Tower Posts and the Shrine Offering stand apart. Time stops while it is open.
+const SHOP_GROUPS := [["walls", "Walls", "cu_g_walls", "#ffb59a"], ["guns", "Guns", "cu_g_guns", "#ffc36a"], ["towers", "Towers", "cu_g_towers", "#c8b4ff"], ["treasury", "Treasury", "cu_g_treasury", "#ffd27a"]]
+const SHOP_CHAIN := 3
+
+func openCastle() -> void:
+	var st: Variant = Nb.v("Battle", "state", "")
+	if mode == "castle": close_pause(); return
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or st in ["victory", "defeat", "breach"]: return
+	var C: Node = Nb.node("Castle")
+	if C == null or not C.has_method("buy_shop"): return
+	Nb.do("Possess", "release")
+	var gd: Variant = Nb.v("Hud", "guide")
+	if gd is Object and gd.has_method("flag"): gd.flag("guard")
+	get_tree().paused = true; pause_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := overlay(1240, 1000); mode = "castle"
+	castle_body(v, C)
+
+func open_castle() -> void: openCastle()
+
+func _credraw(pop := "") -> void:
+	if mode != "castle": return
+	mode = "none"; openCastle()
+	if pop != "": _pop_card(pop)
+
+func _pop_card(k: String) -> void:
+	for n in root.find_children("*", "PanelContainer", true, false):
+		if n.get_meta("s", "") == k:
+			n.pivot_offset = n.size / 2
+			var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			n.scale = Vector2(1.06, 1.06); tw.tween_property(n, "scale", Vector2.ONE, 0.25)
+
+static func _shop_pct(v: float) -> String: return (str(roundi(v)) if v >= 1 else str(snappedf(v, 0.1))) + "%"
+
+func shop_line(C: Node, k: String, lv: int) -> String:
+	var D: Dictionary = C.SHOP[k]
+	if D.get("track"):
+		var v: float = C.shop_eff(k, lv) * float(D.pct); var p := _shop_pct(v)
+		return {"walls": "+%s castle health", "outer": "+%s outer wall health", "spikes": "+%s spike damage", "cannons": "+%s cannon damage",
+			"loops": "+%s arrow damage", "volley": "+%s castle fire rate", "keep": "+%s keep damage", "reload": "keep reloads %s faster",
+			"arsenal": "+%s tower damage", "forge": "+%s blade damage", "chest": "+%s gold per kill"}.get(k, "+%s") % p
+	match k:
+		"masons": return "patch %s of the walls a wave" % _shop_pct(100 * C.shop_fx("masons", lv))
+		"lookout": return "+%s tower range" % _shop_pct(100 * C.shop_fx("lookout", lv))
+		"gatearm": return "blows on the walls −%s" % _shop_pct(100 * C.shop_fx("gatearm", lv))
+		"quarter": return "reinforcing −%s" % _shop_pct(100 * C.shop_fx("quarter", lv))
+		"veteran": return "towers learn +%s faster" % _shop_pct(100 * C.shop_fx("veteran", lv))
+		"drills": return "troops +%s damage, +%s health" % [_shop_pct(100 * C.shop_fx("drillD", lv)), _shop_pct(100 * C.shop_fx("drillH", lv))]
+		"masonry": return "segments +%s · rebuilds −%s" % [_shop_pct(100 * C.shop_fx("masonHp", lv)), _shop_pct(100 * C.shop_fx("masonCut", lv))]
+		"purse": return "start every battle with +%s gold" % Kit.fmt(C.shop_fx("purse", lv))
+		"racks": return "carry %d throwables into every wave" % (int(KsData.table("pouch").max) + 3 * mini(lv, 15))
+		"fangs": return ("%d iron fang%s on the walls" % [lv, "" if lv == 1 else "s"]) if lv else "no fangs yet"
+		"posts": return "%d of %d posts on every field" % [lv, int(D.get("cap", C.POSTS_MAX))]
+		"missiles": return ("sky engines · level %d" % lv) if lv else "no engines yet"
+	return ""
+
+## the Shrine Offering (V6.2 Castle.offerLeft / offerCost / makeOffering): a relic of this realm still out there, or a blessing
+func offer_left() -> int:
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return 0
+	return int(Nb.do("Loot", "relics_left", [int(Nb.v("Battle", "mapIdx", 0))], 0))
+func offer_cost(C: Node) -> float:
+	var mi := int(Nb.v("Battle", "mapIdx", 0)); var id: String = MAPS[clampi(mi, 0, MAPS.size() - 1)].id
+	var O: Dictionary = C.P.get("offer", {}) if C.P.get("offer") is Dictionary else {}
+	if offer_left() > 0: return C.nice_num(1500.0 * (1 + 0.5 * mi) * pow(1.6, int(O.get(id, 0))))
+	return C.nice_num(1200.0 * (1 + 0.4 * mi) * pow(1.3, int(C.P.get("bless", 0))))
+func make_offering(C: Node) -> bool:
+	if C.has_method("make_offering"): return C.make_offering()
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return false
+	var c := offer_cost(C)
+	if not Loot.spend(c): Nb.sfx("deny"); Nb.do("Hud", "toast", ["An offering costs %s gold" % Kit.fmt(c)]); return false
+	var mi := int(Nb.v("Battle", "mapIdx", 0)); var id: String = MAPS[clampi(mi, 0, MAPS.size() - 1)].id
+	if not (C.P.get("shop") is Dictionary): C.P.shop = {}
+	C.P.shop.offering = int(C.P.shop.get("offering", 0)) + 1
+	var rel: String = Loot.roll_relic() if offer_left() > 0 else ""
+	if rel != "":
+		if not (C.P.get("offer") is Dictionary): C.P.offer = {}
+		C.P.offer[id] = int(C.P.offer.get(id, 0)) + 1
+		var stt: Variant = Nb.v("Battle", "stats")
+		if stt is Dictionary: stt.relics = int(stt.get("relics", 0)) + 1
+	else: C.P.bless = int(C.P.get("bless", 0)) + 1
+	Save.persist()
+	if mode == "castle": close_pause()   # the castle's own show (and its cards) plays after
+	get_tree().create_timer(0.06).timeout.connect(func(): C.enshrine(rel if rel != "" else "blessing"))
+	Bus.emit("castleShop", "offering", C.P.shop.offering)
+	return true
+
+## Tower Posts (V6.2 Castle.buyPost): the next post is placed on the field at once (World.add_post), with a build right
+func buy_post(C: Node) -> bool:
+	if C.has_method("buy_post"): return C.buy_post()
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return false
+	var n: int = C.posts_n()
+	if n >= C.POSTS_MAX: return false
+	var c: float = C.post_cost()
+	if Loot.gold < c: Nb.sfx("deny"); Nb.do("Hud", "toast", ["A tower post costs %s gold" % Kit.fmt(c)]); return false
+	var W := Nb.node("World")
+	var pl: Variant = W.add_post() if W and W.has_method("add_post") else null
+	if W and W.has_method("add_post") and pl == null: Nb.sfx("deny"); Nb.do("Hud", "toast", ["No room on this field for another post"]); return false
+	Loot.spend(c)
+	C.P.posts = n + 1
+	if not (C.P.get("shop") is Dictionary): C.P.shop = {}
+	C.P.shop.posts = n + 1
+	Save.persist()
+	var B := Nb.node("Battle")
+	if pl != null and B and B.get("sword_start"):
+		B.rights = int(B.rights) + 1; Bus.emit("plotOpen", pl, false)
+	if pl != null:
+		KsU.fx(&"ring", [pl.x, pl.y + 0.3, pl.z, 7.0, [3.2, 2.6, 1.2], 1.0]); KsU.fx(&"glow", [pl.x, pl.y + 2, pl.z, 6.0, [3, 2.4, 1], 0.5])
+		KsU.sfx("build", {"x": pl.x, "z": pl.z})
+	Nb.sfx("castleUp")
+	Nb.do("Hud", "banner", ["A new tower post", "Post %d of %d · yours in every realm" % [n + 1, C.POSTS_MAX], "Build on it now" if pl != null else "It stands on the field from the next battle"])
+	Bus.emit("postBought", pl)
+	return true
+
+func shop_buy(C: Node, k: String) -> bool:
+	if k == "offering": return make_offering(C)
+	if k == "posts": return buy_post(C)
+	return C.buy_shop(k)
+
+func castle_body(v: VBoxContainer, C: Node) -> void:
+	var g: float = Loot.gold
+	v.add_child(Kit.hbox(10, [Kit.icon("m_castle", Kit.GOLD2, 30), Kit.h2("Castle Upgrades")]))
+	var W: Node = Nb.node("Walls")
+	var H: Array = W.holes() if W and W.has_method("holes") else []
+	if not H.is_empty():
+		var rc: float = W.cost() * H.size()
+		var rb := Kit.btn("Rebuild · %s" % Kit.fmt(rc), "m_up", func(): if W.rebuild_all(): _credraw(), "BtnRed" if g >= rc else "", 15)
+		rb.disabled = g < rc
+		v.add_child(Kit.chip("c_masonry", "%d breach%s in the wall" % [H.size(), "es" if H.size() > 1 else ""], "foes pour into the courtyard", "#ff8a6a", rb))
+	var CL: Array = KsData.table("castle_lv")
+	var lvd: Variant = CL[clampi(int(C.level), 0, CL.size() - 1)]
+	var top := Kit.hbox(28); top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(Kit.hbox(6, [Kit.icon("w_treasury", Kit.GOLD, 22), Kit.label(Kit.fmt(g), 19, Kit.GOLD2), Kit.label("gold", 15, Kit.DIM)]))
+	top.add_child(Kit.label("%s · stage %d of %d" % [lvd.name if lvd is Dictionary else "Castle", C.stage(), STAGE_MAX], 15, Kit.DIM))
+	top.add_child(Kit.label("%s upgrades bought" % Kit.fmt(C.shop_total()), 15, Kit.DIM))
+	v.add_child(top)
+	var rows: Dictionary = KsData.table("shop_rows")
+	var grid := HBoxContainer.new(); grid.add_theme_constant_override("separation", 10)
+	var hid := 0
+	for G in SHOP_GROUPS:
+		var col := Kit.vbox(6); col.custom_minimum_size.x = 292
+		col.add_child(Kit.hbox(6, [Kit.icon(G[2], Color(G[3]), 22), Kit.label(G[1].to_upper(), 15, Color(G[3]))]))
+		for k in rows.get(G[0], []):
+			if not C.SHOP.has(k): continue
+			if not C.shop_open(k):
+				hid += 1
+				col.add_child(_shop_unknown(C, k, Color(G[3])))
+				continue
+			col.add_child(_shop_card(C, k, g))
+		grid.add_child(col)
+	v.add_child(grid)
+	if hid: v.add_child(Kit.rich("[center][b]?[/b]  [b]%d more to find[/b] [color=#a89c86]· buy the line before a \"?\" %d times to open it[/color][/center]" % [hid, SHOP_CHAIN], 14))
+	v.add_child(Kit.rich("[center][color=#a89c86]Gold buys permanent upgrades · they are yours in every realm · Shift-click buys 10 · hover a card for details[/color][/center]", 13))
+	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); relics("gear", openCastle)),
+		Kit.btn("Weapons  [I]", "a_katana", func(): Nb.sfx("ui"); mode = "none"; openWeapons()),
+		Kit.btn("Back to battle  [O]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
+
+func _shop_unknown(C: Node, k: String, gc: Color) -> PanelContainer:
+	var pv: Variant = C.SHOP_PREV.get(k)
+	var nx: bool = pv != null and C.shop_open(pv)
+	var have: int = C.shop(pv) if pv != null else 0
+	var p := Kit.panel(0, "Chip"); p.modulate.a = 0.8 if nx else 0.5
+	var q := Kit.label("?", 28, gc if nx else Kit.DIM); q.custom_minimum_size.x = 46; q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var right := Kit.vbox(4, [Kit.label("???", 15, Kit.DIM)])
+	if nx:
+		var notch := Kit.hbox(3)
+		for i in SHOP_CHAIN:
+			var r := ColorRect.new(); r.custom_minimum_size = Vector2(16, 5); r.color = gc if i < have else Color(Kit.DIM, 0.3); notch.add_child(r)
+		right.add_child(notch)
+		p.tooltip_text = "Buy %s %d times to open this line" % [C.SHOP[pv].name, SHOP_CHAIN]
+	p.add_child(Kit.hbox(8, [q, right]))
+	return p
+
+func _shop_card(C: Node, k: String, g: float) -> PanelContainer:
+	var D: Dictionary = C.SHOP[k]
+	var col := Color(D.col)
+	var lv: int = C.posts_n() if k == "posts" else C.shop(k)
+	var done: bool = k == "posts" and lv >= C.POSTS_MAX
+	var c: float = 0.0 if done else (offer_cost(C) if k == "offering" else C.shop_cost(k))
+	var can: bool = not done and g >= c
+	var line := shop_line(C, k, lv) if (lv or k == "posts") else "level 1: " + shop_line(C, k, 1)
+	var nxt := "" if done else shop_line(C, k, lv + 1)
+	if k == "offering":
+		var left := offer_left()
+		line = ("%d relic%s of this realm still out there" % [left, "" if left == 1 else "s"]) if left > 0 else "the kami bless the castle"
+		nxt = "the next relic comes home: +1 castle stage" if left > 0 else "walls mended, +6 castle upgrades"
+	var tip := "%s · level %d\n%s\nNow: %s%s%s%s" % [D.name, lv, D.get("tip", ""), line, ("\nNext: " + nxt) if nxt != "" else "", "\nComplete" if done else "\nPrice: %s gold" % Kit.fmt(c), "" if k in ["posts", "offering"] else "\nShift-click buys up to 10 levels"]
+	var fill: int = roundi(10.0 * lv / float(D.get("cap", C.POSTS_MAX))) if k == "posts" else (((lv - 1) % 10) + 1 if lv else 0)
+	var p := Kit.panel(0, "Chip"); p.set_meta("s", k); p.tooltip_text = tip
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.75 if can else 0.25)
+	p.add_theme_stylebox_override("panel", sb)
+	var emb := Control.new(); emb.custom_minimum_size = Vector2(46, 46)
+	var ic := Kit.icon(D.get("ico", "cu_" + k), col, 40); ic.position = Vector2(3, 0); emb.add_child(ic)
+	var lvl := Kit.label(str(lv), 12, Kit.PAPER); lvl.position = Vector2(30, 30); emb.add_child(lvl)
+	var notch := Kit.hbox(2)
+	for i in 10:
+		var r := ColorRect.new(); r.custom_minimum_size = Vector2(11, 4); r.color = col if i < fill else Color(Kit.DIM, 0.25); notch.add_child(r)
+	var mid := Kit.vbox(2, [Kit.label(D.name, 14, Kit.PAPER), Kit.label(line, 11, Kit.DIM), notch])
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(mid.get_child(1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	(mid.get_child(1) as Label).custom_minimum_size.x = 150
+	var b: Button
+	if done:
+		b = Kit.btn("Done", "m_check", Callable(), "", 13); b.disabled = true
+	else:
+		b = Kit.btn(Kit.fmt(c), "m_up", func():
+			var many := 10 if Input.is_key_pressed(KEY_SHIFT) and not k in ["posts", "offering"] else 1
+			var n := 0
+			for i in many:
+				if not shop_buy(C, k): break
+				n += 1
+				if mode != "castle": return
+			if n: _credraw(k), "BtnGold" if can else "", 13)
+		if not can: b.modulate = Color(1, 1, 1, 0.55)
+		b.tooltip_text = tip
+	b.custom_minimum_size.x = 74
+	p.add_child(Kit.hbox(8, [emb, mid, b]))
+	return p
+
 ## every key in one place (the battle itself only shows the ones that apply right now)
 func controls(back: Callable = Callable()) -> void:
 	var v := overlay(760, 860); mode = "controls"
@@ -491,7 +870,9 @@ func settings(back: Callable = Callable()) -> void:
 	rb.pressed.connect(func():
 		Save.data.guide = {"done": {}}
 		if Save.data.get("story") is Dictionary: Save.data.story.lessons = 0
-		S.tips = true; S.hints = true; Save.persist(); Nb.sfx("confirm"); rb.text = "Tips reset ✓")
+		S.tips = true; S.hints = true; Save.persist(); Nb.sfx("confirm"); rb.text = "Tips reset ✓"
+		var H := Nb.node("Hud")
+		if H and H.get("guide"): H.guide.reset())
 	_put(game, "First-play tips", rb)
 	var disp := _grp(right, "m_eye", "Display")
 	var q := [["auto", "Auto · now " + Perf.tier_name()]]
@@ -909,13 +1290,23 @@ func gear_card(slot: Array, refresh: Callable) -> PanelContainer:
 		v.add_child(Kit.rich("[color=#ffd27a][ico=x_elite]%s[/color] [color=#a89c86]%s · %d of 12 awake[/color]" % [a[1], a[2], n], 12))
 	var nh: Dictionary = Armory.next_hint(s)
 	if nh: v.add_child(Kit.rich("[color=%s]%s[/color] [color=#a89c86]from realm %d[/color]" % [RARITY[nh.rk].col, RARITY[nh.rk].name, nh.realm], 12))
-	var up := Kit.btn("Upgrade  (%d)" % int(S.tok), "m_up", func():
-		if Armory.upgrade(s): Nb.sfx("forge"); refresh.call(), "BtnGold" if int(S.tok) > 0 and int(S.u) < cap else "", 14)
+	var up := Kit.btn("Forge  (%d)" % int(S.tok), "m_up", func(): Nb.sfx("ui"); forge(s, slot[1], refresh), "BtnGold" if int(S.tok) > 0 and int(S.u) < cap else "", 14)
 	up.disabled = int(S.tok) <= 0 or int(S.u) >= cap
-	up.tooltip_text = "Quick temper: spend an upgrade (the Forge mini-game comes with the full gear port)"
+	up.tooltip_text = "Strike the upgrade on the anvil: perfect strikes temper the piece"
 	v.add_child(up)
 	p.add_child(v)
 	return p
+
+## batch 51: the Forge over whatever screen is open (dimmed); refresh runs when it closes
+func forge(slot: String, name: String, refresh: Callable = Callable()) -> Forge:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55); dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var f := Forge.open(dim, slot, name, func():
+		dim.queue_free()
+		if refresh.is_valid(): refresh.call())
+	if f == null: dim.queue_free()
+	return f
 
 func relics(tab := "gear", back: Callable = Callable()) -> void:
 	var v := overlay(1100, 900); mode = "relics"

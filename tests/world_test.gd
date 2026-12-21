@@ -71,5 +71,21 @@ func _init() -> void:
 				await process_frame
 			root.get_texture().get_image().save_png("%s/world_%s_low.png" % [shots, id])
 			Cam.camera.queue_free(); Cam.camera = null
+	# a post bought mid-battle (World.add_post): a plot at once, ground levelled, Nav blocks it, paths rebuilt
+	if shots == "":
+		World.build(1, 0, holder)
+		var n0: int = World.plots.size()
+		var t0 := Time.get_ticks_msec()
+		var pl = World.add_post()
+		var ms := Time.get_ticks_msec() - t0
+		World.add_post()
+		if pl == null or World.plots.size() != n0 + 2: fails.append("add_post: plots %d -> %d" % [n0, World.plots.size()])
+		else:
+			var dh: float = absf(World.height(pl.x + 2.0, pl.z) - World.height(pl.x - 2.0, pl.z))
+			if dh > 0.05: fails.append("add_post: ground not level (%.2f m)" % dh)
+			if not Nav.is_blocked(pl.x, pl.z): fails.append("add_post: Nav does not block the post")
+			if World.paths.size() != Nav.routes.size(): fails.append("add_post: paths not rebuilt")
+			if pl.ring == null or pl.pad == null: fails.append("add_post: no pad / ring")
+		print("add_post  %d ms, plots %d -> %d" % [ms, n0, World.plots.size()])
 	print("WORLD FAIL\n  " + "\n  ".join(fails) if fails.size() else "WORLD PASS")
 	quit(1 if fails.size() else 0)

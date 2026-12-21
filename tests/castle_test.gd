@@ -1,0 +1,142 @@
+extends SceneTree
+## Headless check of Castle + Walls (+ Keep when present):
+##  1. the exported looks: stages 1, 10, 25, 50 (+ works, outer wall, guns) load and carry their numbers;
+##  2. the logic: health from the profile, outer wall sections take the blows first, breaches open and mend, upgrades, works;
+##  3. a seeded headless battle on a map with stand-in turrets (as tests/battle_test.gd), first against the stage-1 CastleStub,
+##     then against the real castle (a fresh profile, so the save is never touched): the real castle must hold at least as long.
+## Run: godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15] [--profile=fresh|expected]
+## Prints CASTLE PASS / CASTLE FAIL.
+
+class Turret:
+	var x := 0.0
+	var z := 0.0
+	var dps := 30.0
+	var rng := 18.0
+	func credit(_d: float, _e, _dot) -> void: pass
+	func on_kill(_e) -> void: pass
+
+var ok := true
+
+func check(c: bool, what: String) -> void:
+	if not c:
+		ok = false; print("FAIL: ", what)
+
+func _init() -> void:
+	await process_frame
+	var map := 0
+	var waves := 15
+	var profile := "fresh"
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		if kv.size() != 2: continue
+		if kv[0] == "map": map = int(kv[1])
+		if kv[0] == "waves": waves = int(kv[1])
+		if kv[0] == "profile": profile = kv[1]
+	var C: Node = root.get_node("Castle")
+	var B: Node = root.get_node("Battle")
+	# 1. looks
+	for s in [1, 10, 25, 50]:
+		C.castle_stage(s, {"cannon": 3, "walls": 10, "stakes": 9, "shrine": 2, "gate": 1}, "gun")
+		var tris := 0
+		for mi in C.view.group.find_children("*", "MeshInstance3D", true, false):
+			if mi.visible and mi.mesh: for si in mi.mesh.get_surface_count(): tris += mi.mesh.surface_get_array_index_len(si) / 3
+		print("stage %2d  tier %d  wall r %.2f  outer r %.2f  top %.1f  hp %d  tris %d  perim %s" % [s, C.level, C.wall_r(), C.outer_r(), C.top, C.max_hp(), tris, C.view.perim_scene_key])
+		check(tris > 1000, "stage %d has a model" % s)
+		check(C.view.perim != null, "stage %d has its outer wall" % s)
+	check(C.castle_stage(50) == 50 and C.level == 6 and C.keep_tier() == 5, "stage 50 is tier 6 with keep tier V")
+	# 2. logic
+	C.castle_stage(12, {"walls": 4, "stakes": 2}, null)
+	check(C.sec.filter(func(s): return s.on).size() == 4, "4 outer wall sections stand")
+	C.castle_stage(1)
+	check(absf(C.castle_hp_of(C.P) - 160.0) < 0.01, "a fresh castle has V6.2's 160 integrity")
+	C.castle_stage(12, {"walls": 4, "stakes": 2}, null)
+	var before: float = C.max_hp()
+	C.gain_upgrades(30, "test")
+	check(C.max_hp() >= before, "upgrades never lower the walls")
+	check(C.shop_cost("walls") == 25.0, "workshop price = V6.2 shopCost")
+	# 2b. the keep: each tree's model loads and a manned shot hurts foes
+	_keep_check(map)
+	# 3. battle: stub castle, then the real one
+	var stub := _battle(map, waves, true, profile)
+	var real := _battle(map, waves, false, profile)
+	print("map %d: stub castle held %d waves (%s, %d kills); real castle held %d waves (%s, %d kills, stage %d, works %s)" % [map, stub.waves, stub.state, stub.kills, real.waves, real.state, real.kills, real.stage, real.works])
+	print("castle guns dealt %.0f damage" % real.castle_dmg)
+	check(real.waves >= stub.waves, "the real castle holds at least as long as the stub")
+	check(real.castle_dmg > 0, "the castle's own guns hit foes")
+	print("CASTLE ", "PASS" if ok else "FAIL")
+	quit(0 if ok else 1)
+
+func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
+	var C: Node = root.get_node("Castle")
+	var B: Node = root.get_node("Battle")
+	var E: Node = root.get_node("Enemies")
+	var G: Node = root.get_node_or_null("Game")
+	C.sim_p = C.fresh_castle() if profile == "fresh" else C.expected_castle(map, false)
+	if stub: C.name = "CastleOff"
+	B.manual = true
+	seed(20261220)
+	B.start(map)
+	var turrets: Array = []
+	for p in B.map.plots:
+		var t := Turret.new(); t.x = p[0]; t.z = p[1]; turrets.append(t)
+	var dt := 1.0 / 30.0
+	var t_sim := 0.0
+	while B.wave <= waves and t_sim < 5400.0:
+		if B.state == "between":
+			if B.wave >= waves: break
+			B.call_wave()
+		if B.state in ["victory", "defeat", "breach"]: break
+		for t in turrets:
+			t.dps = 30.0 * (1.0 + 0.4 * B.wave)
+			var e = E.find(t.x, t.z, t.rng, "first")
+			if e: E.damage(e, t.dps * dt, "pierce", t)
+		if G: G.step_sim(dt)   # Battle.step + Towers, Combat, Castle... (SIM_SYS), as in the game
+		else:
+			B.step(dt); C.update(dt)
+		t_sim += dt
+	var held: int = B.wave - (1 if B.state in ["defeat", "breach"] else 0)
+	# only the castle's own guns credit Battle.stats.dmg here (the stand-in turrets keep theirs)
+	var out := {"waves": held, "state": B.state, "kills": B.stats.kills, "stage": C.stage(), "works": C.P.works.duplicate(), "castle_dmg": float(B.stats.get("dmg", 0))}
+	B.cleanup()
+	if stub: C.name = "Castle"
+	return out
+
+func _keep_check(map: int) -> void:
+	var C: Node = root.get_node("Castle")
+	var B: Node = root.get_node("Battle")
+	var K: Node = root.get_node_or_null("Keep")
+	var E: Node = root.get_node("Enemies")
+	var G: Node = root.get_node_or_null("Game")
+	if K == null: return
+	for tr in ["gun", "tesla", "throne"]:
+		for s in [6, 30, 50]:
+			C.castle_stage(s, {}, tr)
+			check(K.weapon != null and K.head != null, "keep %s at stage %d has its model (%s)" % [tr, s, K.model_key()])
+		B.manual = true
+		seed(7)
+		B.start(map)
+		B.call_wave()
+		var dt := 1.0 / 30.0
+		var t := 0.0
+		var e: Variant = null
+		while t < 40.0:
+			if G: G.step_sim(dt)
+			else: B.step(dt)
+			t += dt
+			e = E.find(0, 0, 60.0, "close", {})
+			if e: break
+		check(e != null, "foes come near the keep (%s)" % tr)
+		if e:
+			var hp0: float = e.hp
+			var d0 := float(B.stats.get("dmg", 0))
+			check(K.enter(), "the captain mans the keep (%s)" % tr)
+			K.aim_target = e
+			K.fire(1.0, Vector3(e.x, e.y, e.z))
+			for i in 90:
+				if G: G.step_sim(dt)
+				else: B.step(dt)
+			var d1 := float(B.stats.get("dmg", 0))
+			print("keep %s tier %d: shot dealt %.0f (foe hp %.0f -> %.0f)" % [tr, K.tier(), d1 - d0, hp0, e.hp])
+			check(d1 > d0, "the %s's shot hurts foes" % tr)
+			K.exit(true)
+		B.cleanup()
