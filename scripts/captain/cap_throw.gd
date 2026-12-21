@@ -96,7 +96,7 @@ func throw_it() -> void:
 		thr_buf = C.sim_t; return
 	if pouch < 1:
 		thr_buf = 0.0
-		Bus.emit("sfx", "deny", {})
+		C.snd("deny", {})
 		Bus.emit("captainPouchEmpty")
 		return
 	pouch -= 1; thr_buf = 0.0
@@ -113,7 +113,7 @@ func throw_it() -> void:
 		for i in n:
 			guards.append({ t = 0.0, life = float(D.life) * (1.0 + 0.02 * lv) * float(PK.get("lifeK", 1.0)), a = float(i) / n * TAU, r = float(D.orbitR) * PK.splash, dmg = dmg, D = D, hitT = {}, x = C.x, y = C.y, z = C.z })
 		anim = { t0 = C.sim_t, kind = kind, id = thr, n = 1, dur = 0.56, fp = fp }
-		Bus.emit("sfx", "whoosh", { possessed = true }); C.combat_t = C.sim_t
+		C.snd("whoosh", { possessed = true }); C.combat_t = C.sim_t
 		return
 	var R0: float = float(D.get("range", 30)) * TK.range * float(PK.get("rangeK", 1.0))
 	var role: String = D.get("role", "")
@@ -178,7 +178,7 @@ func throw_it() -> void:
 					var back := shot.duplicate(); back.x = fx; back.y = ey; back.z = fz; back.tx = C.x; back.ty = C.y + 1.2; back.tz = C.z
 					back.speed = float(D.speed) * 1.1; back.pierce = 99; back.spinV = -float(D.get("spin", 0)); back.range = Vector2(fx - C.x, fz - C.z).length() + 1.0; back.grav = 0.0
 					_fire(back)])
-			if first or kind == "flick" or (kind == "fan" and i % 2 == 0): Bus.emit("sfx", "whoosh", { possessed = true })])
+			if first or kind == "flick" or (kind == "fan" and i % 2 == 0): C.snd("whoosh", { possessed = true })])
 	C.combat_t = C.sim_t
 
 func _fire(shot: Dictionary) -> void:
@@ -205,7 +205,7 @@ func pot_chain(x: float, y: float, z: float, dmg: float, ch: Dictionary, PK: Dic
 		var K: Node = C._n("Combat")
 		if K and K.has_method("stun"): K.stun(e, PK.get("stun", ch.stun))
 		p = Vector3(e.x, ey, e.z)
-	if L.size(): Bus.emit("sfx", "zap", { x = x, z = z, possessed = true })
+	if L.size(): C.snd("zap", { x = x, z = z, possessed = true })
 
 # ================================================================= per frame
 func update(dt: float) -> void:
@@ -239,7 +239,7 @@ func _guard_update(dt: float) -> void:
 			if Vector2(e.x - g.x, e.z - g.z).length_squared() > rr * rr: return
 			if C.sim_t - float(g.hitT.get(e, -9.0)) < float(D.every): return
 			g.hitT[e] = C.sim_t
-			C._damage(e, g.dmg, { shred = 1.3 })
+			C._damage(e, g.dmg, { shred = 1.3, dtype = "pierce" })
 			if not C.ev(e, "boss", false):
 				var d := Vector2(e.x - C.x, e.z - C.z)
 				var u := d / maxf(d.length(), 1.0)

@@ -168,7 +168,7 @@ func trigger() -> void:
 				var al := T.filter(func(q): return C.ev(q, "alive", true))
 				e = al[0] if al.size() else null
 			if e != null: _launch(e, dmg, sk, i)])
-	Bus.emit("sfx", "salvo", { x = C.x, z = C.z, possessed = true })
+	C.snd("salvo", { x = C.x, z = C.z, possessed = true })
 
 func _launch(e, dmg: float, sk: float, i: int) -> void:
 	var v: Vector3
@@ -242,7 +242,7 @@ func _boom(h: Dictionary) -> void:
 	C.for_foes(p.x, p.z, r, func(e):
 		if C.ev(e, "alive", true): C._damage_kind(e, h.dmg * (1.0 - 0.5 * Vector2(e.x - p.x, e.z - p.z).length() / (r + 0.01)), "blast"))
 	Bus.emit("fx", "hornetBoom", { x = p.x, y = p.y, z = p.z, r = 1.5 })
-	Bus.emit("sfx", "boom", { x = p.x, z = p.z, size = "S" })
+	C.snd("boom", { x = p.x, z = p.z, size = "S" })
 
 func _draw_hornets() -> void:
 	if hornets.is_empty():

@@ -233,7 +233,7 @@ func stab(C, ST: Dictionary) -> void:
 	stab_a = { t = 0.0, hit = false, S = S, mul = RS.mul, bleed = ST.get("bleed", false) }
 	C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, 0.6); C.combat_t = C.sim_t
 	if C.tpa: C.tpa.stab_t0 = C.sim_t
-	Bus.emit("sfx", "whoosh", { possessed = true, x = C.x, z = C.z })
+	C.snd("whoosh", { possessed = true, x = C.x, z = C.z })
 
 func _stab_step(C, dt: float) -> void:
 	stab_a.t += dt
@@ -275,7 +275,7 @@ func _stab_hit(C) -> void:
 		if e is Dictionary:
 			e.flinch = 1.0
 			if not e.get("boss", false) and str(C.ev(e.def, "size", "M")) in ["XS", "S", "M"]: e.staggerT = maxf(float(e.get("staggerT", 0.0)), 0.18)
-		if i == 0: Bus.emit("sfx", "cutHit", { possessed = true, x = e.x, z = e.z, size = str(C.ev(e.def, "size", "M")) })
+		if i == 0: C.snd("cutHit", { possessed = true, x = e.x, z = e.z, size = str(C.ev(e.def, "size", "M")) })
 		if not C.ev(e, "alive", true): C.on_cut(e)
 	if list.size():
 		var K: Node = C._n("Cam")
@@ -325,7 +325,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 			combat.fire(shot)
 		else:
 			Bus.emit("captainShot", shot)
-	Bus.emit("sfx", ST.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })
+	C.snd(ST.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })
 
 ## the first-person weapon in front of the eye (V6.2's view model, VM_POSE) while aiming a ranged weapon
 func view_model(C, on: bool, real_dt: float) -> void:

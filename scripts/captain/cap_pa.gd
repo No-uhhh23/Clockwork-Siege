@@ -125,14 +125,14 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 	if kind == "rail":
 		if Cb and Cb.has_method("ray"): Cb.ray(src, m.x, m.y, m.z, tp_.x - m.x, tp_.z - m.z, float(A.range) + 2.0, float(A.get("w", 0.6)) * float(E.get("w", 1.0)), dmg, "pierce", E.get("st", {}), null, A.get("col", [1, 2, 3]), { y = tp_.y, d = dl })
 		else: _fire_shot({ kind = "bullet", x = m.x, y = m.y, z = m.z, tx = tp_.x, ty = tp_.y, tz = tp_.z, speed = 300.0, pierce = 99, dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, manual = true })
-		Bus.emit("sfx", "railShot", { x = C.x, z = C.z, possessed = true })
+		C.snd("railShot", { x = C.x, z = C.z, possessed = true })
 	elif kind == "chain":
 		var e0 = t.e
 		if e0 != null and Cb and Cb.has_method("chain"): Cb.chain(src, e0, int(A.get("chain", 3)) + int(E.get("n", 0)), dmg, float(A.get("chainR", 6.0)), 0.85, "magic", E.get("st", {}), null, true)
 		elif e0 != null: C._damage_kind(e0, dmg, "magic")
 		else: C.for_foes(tp_.x, tp_.z, 2.5, func(e): if C.ev(e, "alive", true): C._damage_kind(e, dmg * 0.6, "magic"))
 		Bus.emit("fx", "bolt", { x = m.x, y = m.y, z = m.z, tx = tp_.x, ty = tp_.y, tz = tp_.z, col = A.get("glow", [2, 2, 4]) })
-		Bus.emit("sfx", "zap", { x = C.x, z = C.z, possessed = true })
+		C.snd("zap", { x = C.x, z = C.z, possessed = true })
 	elif fam == "throw":
 		var n: int = int(A.get("n", 1)) + int(E.get("n", 0))
 		var near: Array = C.throws.near_front(float(A.range), n) if C.throws else []
@@ -147,7 +147,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 			_after(i * 0.04, func(): _fire_shot({ kind = "shuriken", scl = E.get("scl", A.get("scl", 1.0)), x = m.x, y = m.y, z = m.z, tx = tx, ty = ty, tz = tz,
 				speed = E.get("speed", A.speed), pierce = E.get("pierce", A.get("pierce", 1)), homing = A.get("homing", 0) if homing else 0, target = e if homing else null,
 				dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, radius = E.get("radius", 0.5), manual = true, st = { bleed = [dmg * 0.25, 3, 4] } }))
-		Bus.emit("sfx", "whoosh", { x = C.x, z = C.z, possessed = true, heavy = true })
+		C.snd("whoosh", { x = C.x, z = C.z, possessed = true, heavy = true })
 	else:
 		var n: int = int(E.get("n", 1))
 		var rx := cos(atan2(fx, fz))
@@ -165,7 +165,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 				target = t.e if fam == "rocket" and A.get("homing", 0) else null, splash = A.get("splash", 0.0), manual = true, tracer = E.get("tracer", [3, 2.2, 1]) if kind == "bullet" else null,
 				trail = "krocket" if kind == "krocket" else A.get("trail"), fx = { rocketBoom = true } if kind == "krocket" else null, st = st })
 		if kind == "bullet": Bus.emit("fx", "muzzle", { x = m.x + fx * 0.25, y = m.y, z = m.z + fz * 0.25, dx = fx, dy = 0.0, dz = fz, k = 1.6 if A.get("spin") else 3.0 })
-		if not A.get("spin", false): Bus.emit("sfx", A.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })
+		if not A.get("spin", false): C.snd(A.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })
 
 func _fire_shot(shot: Dictionary) -> void:
 	shot.from = "pilot"
@@ -178,7 +178,7 @@ func special() -> void:
 	var sp: Dictionary = A.get("sp", {})
 	if sp.is_empty(): return
 	if spCD > 0.0:
-		Bus.emit("sfx", "deny", {}); Bus.emit("toast", "%s ready in %d s" % [sp.name, ceili(spCD)])
+		C.snd("deny", {}); C.toast("%s ready in %d s" % [sp.name, ceili(spCD)])
 		return
 	spCD = float(sp.cd); spT = C.sim_t; C.combat_t = C.sim_t; C.yaw = C.cam_yaw
 	var src = C.strike_src()
@@ -195,17 +195,17 @@ func special() -> void:
 		"musket":
 			fireT = 0.0; fire(1.0, { n = 5, fan = 1.6 })
 			Bus.emit("squadVolley", C.cmd)   # (the barracks' gunners fire with him: Units)
-			Bus.emit("sfx", "volley", { possessed = true })
+			C.snd("volley", { possessed = true })
 		"sniper":
 			fireT = 0.0; fire(4.0, { pierce = 99, st = { stun = [1, 1.2] }, tracer = [5, 4, 2] })
-			Bus.emit("sfx", "boomBig", { possessed = true, x = C.x, z = C.z })
+			C.snd("boomBig", { possessed = true, x = C.x, z = C.z })
 		"rail":
 			fireT = 0.0
 			_after(0.35, func(): fire(3.5, { w = 3.0, st = { stunAll = 1.2 } }))
-			Bus.emit("sfx", "chargeStart", { possessed = true })
+			C.snd("chargeStart", { possessed = true })
 		"minigun":
 			stormT = 3.0; spin = 1.0
-			Bus.emit("sfx", "chargeStart", { possessed = true })
+			C.snd("chargeStart", { possessed = true })
 		"rocket":
 			for i in 7:
 				_after(i * 0.1, func():
@@ -216,7 +216,7 @@ func special() -> void:
 					_fire_shot({ kind = "krocket", scl = 0.6, x = m.x, y = m.y, z = m.z, tx = e.x if e != null else px + cos(a) * r, ty = (float(C.ev(e, "y", 0.0)) + 1.0) if e != null else gy,
 						tz = e.z if e != null else pz + sin(a) * r, speed = 46.0, dmg = dmg * 0.85, dtype = "blast", src = src, range = float(A.range) + 10.0, splash = 3.8, splashFrac = 1.0,
 						homing = 3 if e != null else 0, target = e, trail = "krocket", fx = { rocketBoom = true }, manual = true, wob = 0.6 })
-					Bus.emit("sfx", "rocketLaunch", { x = C.x, z = C.z, possessed = true }))
+					C.snd("rocketLaunch", { x = C.x, z = C.z, possessed = true }))
 			relT = C.sim_t; loaded = false
 		"bow":
 			var m := muzzle()
@@ -229,7 +229,7 @@ func special() -> void:
 					_fire_shot({ kind = "arrow", scl = 1.8, x = m.x, y = m.y + 0.4, z = m.z, tx = x, ty = C.ground_y(x, z), tz = z, speed = 34.0, arc = 2.2, shell = true, ground = true,
 						dmg = dmg * 0.75, dtype = "pierce", src = src, splash = 1.6, splashFrac = 0.6, manual = true }))
 			relT = C.sim_t
-			Bus.emit("sfx", "volley", { possessed = true })
+			C.snd("volley", { possessed = true })
 		"shuriken":
 			fireT = 0.0; fire(4.0, { n = 1, scl = 7, pierce = 99, radius = 2.4, speed = 34, spinV = 16 })
 		"spirit":
@@ -238,11 +238,11 @@ func special() -> void:
 				C._damage_kind(e, dmg * 3.0, "magic")
 				if Cb and Cb.has_method("stun"): Cb.stun(e, 0.6))
 			Bus.emit("fx", "ring", { x = C.x, y = C.y + 0.4, z = C.z, r = 10.0, col = A.get("glow") })
-			Bus.emit("sfx", "cast", { possessed = true })
+			C.snd("cast", { possessed = true })
 		"fire":
 			_fire_shot({ kind = "fireball", x = px + 7.0, y = gy + 38.0, z = pz - 5.0, tx = px, ty = gy, tz = pz, shell = true, ground = true, speed = 40.0, arc = 2.5, dmg = dmg * 8.0,
 				dtype = "fire", src = src, splash = 5.5, st = { burn = [dmg * 0.6, 4] }, fx = { fireField = { r = 3.6, dur = 4, dps = dmg * 0.5 }, rocketBoom = true }, trail = "fire", scl = 4.5 })
-			Bus.emit("sfx", "fireball", { possessed = true })
+			C.snd("fireball", { possessed = true })
 		"storm":
 			for i in 7:
 				_after(0.12 + i * 0.16, func():
@@ -256,7 +256,7 @@ func special() -> void:
 						if not C.ev(f, "alive", true): return
 						C._damage_kind(f, dmg * 3.0, "magic")
 						if Cb and Cb.has_method("stun"): Cb.stun(f, 0.6))
-					Bus.emit("sfx", "thunder", { possessed = true, x = x, z = z }))
+					C.snd("thunder", { possessed = true, x = x, z = z }))
 		"void":
 			Bus.emit("fx", "glow", { x = px, y = gy + 1.5, z = pz, r = 5.0, col = A.get("glow") })
 			_after(0.42, func():
@@ -264,8 +264,8 @@ func special() -> void:
 					if not C.ev(e, "alive", true): return
 					C._damage_kind(e, dmg * 6.0, "magic")
 					if Cb and Cb.has_method("stun"): Cb.stun(e, 0.4))
-				Bus.emit("sfx", "boomBig", { possessed = true, x = px, z = pz }))
-			Bus.emit("sfx", "voidcast", { possessed = true })
+				C.snd("boomBig", { possessed = true, x = px, z = pz }))
+			C.snd("voidcast", { possessed = true })
 	var K: Node = C._n("Cam")
 	if K and K.has_method("shake"): K.shake(0.3)
 
