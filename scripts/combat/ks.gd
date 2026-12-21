@@ -70,7 +70,8 @@ static func ground_y(x: float, z: float) -> float:
 static func fx(method: StringName, args: Array = []) -> void:
 	var n := node("FX")
 	if n and n.has_method(method): n.callv(method, args)
-	elif n and (n.get(method if method != &"spark" else &"spk") is FxPool):   # V6.2 FX.add.add(...), FX.spk.add(...): a pool by name
+	elif n and (n.get(method if method != &"spark" else &"spk") is Object) and n.get(method if method != &"spark" else &"spk").has_method(&"add"):
+		# V6.2 FX.add.add(...), FX.spk.add(...), FX.chunks.add(...), FX.rib.add(...): a pool by name
 		n.get(method if method != &"spark" else &"spk").callv("add", args)
 	elif method in [&"beam", &"bolt", &"streak"]:
 		# two callers' orders: port (.., width, col) and V6.2 FX.bolt/streak (.., col, width): take whichever is the colour
@@ -78,6 +79,16 @@ static func fx(method: StringName, args: Array = []) -> void:
 		var a7: Variant = args[7] if args.size() > 7 else [3, 2.6, 1.6]
 		if a6 is Array: var sw: Variant = a6; a6 = a7 if not (a7 is Array) else 0.1; a7 = sw
 		CombatLines.add(Vector3(args[0], args[1], args[2]), Vector3(args[3], args[4], args[5]), a7, float(a6), 0.12 if method != &"beam" else 0.04)
+
+## V6.2 FX.k (the particle share, 1 = full); 1 when FX isn't there
+static func fxk() -> float:
+	var n := node("FX")
+	return float(n.k) if n and "k" in n else 1.0
+
+## V6.2 Ground.<method>(...) if Ground is there
+static func gnd(method: StringName, args: Array = []) -> void:
+	var n := node("Ground")
+	if n and n.has_method(method): n.callv(method, args)
 
 static func sfx(name: String, o: Dictionary = {}) -> void:
 	var n := node("Sfx")

@@ -20,6 +20,9 @@ var pitch := -0.3
 var charge := 0.0
 var charging := false
 var cd := 0.0
+var _was_full := true
+var _m0: Variant = null
+var _b0: Variant = null
 var zoom := 0.0
 var wz := 0.0
 var flash := 0.0
@@ -191,6 +194,11 @@ func enter() -> bool:
 		K.mode = "external"; K.allow_input = false
 	active = true; state = "on"; charge = 1.0; charging = false; cd = 0.4; zoom = 0.0; wz = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var w := weapon_world()
+	var lc := KsU.lin(str(def().get("col", "#ffffff")))
+	var col := [lc.x * 3, lc.y * 3, lc.z * 3]
+	KsU.fx(&"ring", [0.0, c.y + 0.3, 0.0, c.wall_r(), col, 0.8])
+	KsU.fx(&"glow", [w.x, w.y, w.z, 8, col, 0.5])
 	_build_hud()
 	KsU.sfx("possessIn", {})
 	KsU.call_sys("Music", &"set_possess", [true])
@@ -357,6 +365,8 @@ func update(real_dt: float, dt: float) -> void:
 	cd -= dt
 	var cd_max := cooldown()
 	charge = clampf(1.0 - cd / cd_max, 0.0, 1.0) if cd > 0.0 else 1.0
+	if charge >= 1.0 and not _was_full and tree() in ["gun", "throne"] and state == "on": KsU.sfx("breechLoad", {"possessed": true})   # batch 32: the breech clacks shut
+	_was_full = charge >= 1.0
 	charging = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if charging and cd <= 0.0:
 		fire(1.0, pt); cd = cd_max; charge = 0.0; post_t = 0.7; last_pt = pt
@@ -372,7 +382,32 @@ func update(real_dt: float, dt: float) -> void:
 			P.aim_target = aim_target if charging else null
 		if hold:
 			for t in synced: t.volley_t = maxf(t.volley_t, 0.2)
+	draw_links()
 	_update_hud()
+
+func _top_y(t: Variant) -> float:
+	var m: Variant = KsU.g(t, &"model")
+	return float(m.get("topY", 4.0)) if m is Dictionary else 4.0
+
+## V6.2 drawLinks: a sagging ribbon of light from the weapon to every synced tower (brighter while charging)
+func draw_links() -> void:
+	if synced.is_empty(): return
+	var w := weapon_world()
+	var lc := KsU.lin(str(def().get("col", "#ffffff")))
+	var k := 0.6 if charging else 0.12
+	var T := Time.get_ticks_msec() / 1000.0
+	var col := [(0.3 + lc.x * 2.4) * k, (0.3 + lc.y * 2.4) * k, (0.3 + lc.z * 2.4) * k]
+	for t in synced:
+		var tx := KsU.f(t, &"x")
+		var tz := KsU.f(t, &"z")
+		var by := KsU.f(t, &"y") + _top_y(t) * 0.85
+		var pts: Array = []
+		for i in 11:
+			var f := i / 10.0
+			var sag := sin(f * PI) * 2.2
+			var wv := sin(f * PI) * sin(T * 5 + f * 8 + tx) * 0.3
+			pts.append_array([lerpf(w.x, tx, f) + wv, lerpf(w.y, by, f) + sag, lerpf(w.z, tz, f) - wv])
+		KsU.fx(&"rib", [pts, 0.14 if charging else 0.06, col, 0.03, false])
 
 ## the camera ray: the first foe on it, else the ground
 func aim(max_d: float) -> Vector3:
@@ -472,15 +507,27 @@ func fire(pw: float, pt: Vector3) -> void:
 			if has(4): fx.fireField = {"r": 3.5, "dur": 4, "dps": dmg * 0.06}
 			if has(5): fx.quake = {"r": 6, "stun": 1.2}
 			var m := Vector3(w.x + sx * 2.5 + rx * 0.3, w.y + 0.3, w.z + sz * 2.5 + rz * 0.3)
-			if cradle and cradle.is_inside_tree(): m = cradle.global_transform * Vector3(float(tb[0]), float(tb[1]), length - 0.8)
+			var bk: Variant = null
+			if cradle and cradle.is_inside_tree():
+				m = cradle.global_transform * Vector3(float(tb[0]), float(tb[1]), length - 0.8)
+				bk = cradle.global_transform * Vector3(float(tb[0]), float(tb[1]), -1.4)
+			if i == 0: _m0 = m; _b0 = bk
 			var splash := (4.4 + T * 0.4) * (1.25 if alt(2) else 1.0) * (1.8 if alt(4) else 1.0) * (0.85 if n >= 4 else 1.0)
 			var shot := {"kind": "krocket", "x": m.x, "y": m.y, "z": m.z, "tx": tx, "ty": KsU.ground_y(tx, tz), "tz": tz, "speed": 62.0, "arc": 1.0, "shell": true, "dmg": dmg * per, "dtype": "blast", "src": src, "splash": splash, "st": {}, "fx": fx, "manual": true, "trail": "krocket"}
 			if i == 0: Cb.fire(shot)
 			else:
 				_after(i * 0.085, func():
-					Cb.fire(shot)
-					KsU.sfx("rocketLaunch", {"possessed": true}))
-		KsU.fx(&"muzzle", [w.x + sx * 3.0, w.y + 0.3, w.z + sz * 3.0, sx, 0.15, sz, 5])
+					KsU.fx(&"muzzle", [m.x, m.y, m.z, sx, 0.15, sz, 4]); KsU.fx(&"glow", [m.x, m.y, m.z, 5, [5, 2.6, 0.8], 0.1])
+					if bk is Vector3: KsU.fx(&"smoke", [bk.x, bk.y, bk.z, 6, 1.6, [0.55, 0.52, 0.5], 0.45, 1.6, 1.0])
+					KsU.sfx("rocketLaunch", {"possessed": true})
+					Cb.fire(shot))
+		var m0: Vector3 = _m0 if _m0 is Vector3 else Vector3(w.x + sx * 3, w.y + 0.3, w.z + sz * 3)
+		var b0: Vector3 = _b0 if _b0 is Vector3 else Vector3(w.x - sx * 2.5, w.y + 0.4, w.z - sz * 2.5)
+		KsU.fx(&"muzzle", [m0.x, m0.y, m0.z, sx, 0.15, sz, 5])
+		KsU.fx(&"glow", [m0.x, m0.y, m0.z, 7, [5, 2.6, 0.8], 0.12])
+		# back-blast: a cloud of smoke thrown out behind the launcher
+		KsU.fx(&"smoke", [b0.x, b0.y, b0.z, 10, 2.2, [0.55, 0.52, 0.5], 0.5, 1.8, 1.2])
+		KsU.fx(&"sparks", [b0.x, b0.y, b0.z, 12, 7, [4, 2, 0.6], 0.4, 0.1, 0.6])
 		KsU.sfx("rocketLaunch", {"possessed": true})
 		for t in synced:
 			if KsU.g(t, &"form") and str(KsU.g(t, &"kind", "")) != "units":
@@ -490,7 +537,8 @@ func fire(pw: float, pt: Vector3) -> void:
 		var st := {"stunAll": 0.8} if has(4) else {}
 		var cr := 13.5 if alt(4) else 9.0
 		var e0: Variant = aim_target if aim_target and aim_target.alive else Enemies.find(pt.x, pt.z, 6.0, "close", {"detect": true})
-		KsU.fx(&"bolt", [w.x, w.y + 1.0, w.z, pt.x, pt.y + 0.5, pt.z, 0.35, [2.4, 3.4, 5.2]])
+		KsU.fx(&"bolt", [w.x, w.y + 1.0, w.z, pt.x, pt.y + 0.5, pt.z, [2.4, 3.4, 5.2], 0.35, 0.3, 4])
+		KsU.fx(&"glow", [pt.x, pt.y + 1, pt.z, 6, [2, 3, 5], 0.3])
 		if e0: Cb.chain(src, e0, n, dmg, cr, 0.85, "magic", st, {}, true)
 		else:
 			for e in Enemies.in_radius(pt.x, pt.z, 3.5): Enemies.damage(e, dmg * 0.6, "magic", src)
@@ -502,11 +550,11 @@ func fire(pw: float, pt: Vector3) -> void:
 				var z := pt.z + sin(a) * r
 				_after(0.12 * (i + 1), func():
 					var y := KsU.ground_y(x, z)
-					KsU.fx(&"bolt", [x, y + 22.0, z, x, y, z, 0.3, [2.4, 3.4, 5.2]])
+					KsU.fx(&"bolt", [x, y + 22.0, z, x, y, z, [2.4, 3.4, 5.2], 0.3, 0.25, 3])
 					for e in Enemies.in_radius(x, z, 3.0): Enemies.damage(e, dmg * 0.4, "magic", src))
 		for t in synced:
-			var ty := KsU.f(t, &"y") + 4.0
-			KsU.fx(&"bolt", [w.x, w.y + 1.0, w.z, KsU.f(t, &"x"), ty, KsU.f(t, &"z"), 0.16, [1.6, 2.6, 4.2]])
+			var ty := KsU.f(t, &"y") + _top_y(t)
+			KsU.fx(&"bolt", [w.x, w.y + 1.0, w.z, KsU.f(t, &"x"), ty, KsU.f(t, &"z"), [1.6, 2.6, 4.2], 0.16, 0.25, 2])
 			var e1: Variant = Enemies.find(KsU.f(t, &"x"), KsU.f(t, &"z"), t.range_() * 1.2, "close", {"detect": true})
 			if e1: _after(0.08, func(): if e1.alive: Cb.chain(t, e1, 3 + T, dmg * 0.35, 7.0, 0.8, "magic", st, {}, false))
 		KsU.sfx("thunder", {"possessed": true})
@@ -527,7 +575,8 @@ func fire(pw: float, pt: Vector3) -> void:
 			if has(4): fx.chainOnHit = {"n": 2, "frac": 0.35, "r": 7}
 			Cb.fire({"kind": "spear", "scl": 2.8, "x": m.x, "y": m.y, "z": m.z, "tx": tx, "ty": pt.y + 0.6, "tz": tz, "speed": 150.0, "dmg": dmg * per, "dtype": "pierce", "src": src, "pierce": 999, "range": far,
 				"radius": 1.1 if alt(4) else 0.7, "splash": 2.8 if has(5) else 0.0, "splash_frac": 0.6, "st": {}, "fx": fx, "manual": true, "tracer": [2.4, 3.2, 5] if has(4) else [4, 3.4, 2.2], "trail": "zap" if has(4) else null})
-			KsU.fx(&"muzzle", [m.x, m.y, m.z, sx, 0.1, sz, 3])
+			KsU.fx(&"muzzle", [m.x, m.y, m.z, sx, 0.1, sz, 3, [3.4, 2.8, 1.8]])
+		KsU.fx(&"sparks", [w.x, w.y + 0.6, w.z, 10, 6, [3.4, 2.6, 1.2], 0.35, 0.08])
 		KsU.sfx("ballista", {"possessed": true})
 		for t in synced:
 			var us: Variant = KsU.g(t, &"units")
@@ -554,7 +603,7 @@ func auto_zap() -> void:
 	var e: Variant = Enemies.find(0, 0, C().outer_r() + CASTLE_REACH, "close", {"detect": true})
 	if not e: return
 	src.muzzle_x = w.x; src.muzzle_y = w.y; src.muzzle_z = w.z
-	KsU.fx(&"bolt", [w.x, w.y + 1.0, w.z, e.x, e.y + float(e.def.get("center", 0.6)), e.z, 0.14, [1.6, 2.6, 4.2]])
+	KsU.fx(&"bolt", [w.x, w.y + 1.0, w.z, e.x, e.y + float(e.def.get("center", 0.6)), e.z, [1.6, 2.6, 4.2], 0.14, 0.2, 2])
 	KsU.combat().chain(src, e, 3, power() * 0.18, 7.0, 0.8, "magic", {}, {}, true)
 	if randf() < 0.5: KsU.sfx("zap", {"x": e.x, "z": e.z})
 

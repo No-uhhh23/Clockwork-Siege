@@ -223,10 +223,12 @@ func deal(n: int, dice := false) -> Array:
 
 func take(card: Dictionary, quiet := false) -> void:
 	var c := C()
+	var s0: Variant = null if quiet else c.stat_snap()
 	c.set("_rar", card.rar)
 	card.take.call(quiet)
 	c.set("_rar", null)
 	c._persist()
+	if not quiet: c.stat_show(s0, card)   # batch 53: what it changed, in numbers
 
 func reroll_cost(n: int) -> float: return C().nice_num(maxf(20.0, cart_gold() * 0.22) * pow(1.8, n))
 

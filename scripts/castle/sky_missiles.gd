@@ -174,8 +174,10 @@ func launch(pd: Dictionary, e: Foe, l: int) -> void:
 	var k: float = c._k
 	if S.kind == "missile":
 		var o := pad_pt(pd, 0, SKY_MISSILE.mast + 1.6 * SKY_MISSILE.rackS, 0)
-		list.append({"kind": "missile", "x": o.x, "y": o.y, "z": o.z, "vx": 0.0, "vy": 10.0, "vz": 0.0, "ph": 0, "t": 0.0, "e": e, "lv": l, "tx": e.x, "ty": e.y, "tz": e.z, "y0": o.y})
-		KsU.fx(&"muzzle", [o.x, o.y, o.z, 0, 1, 0, 2.6])
+		list.append({"kind": "missile", "x": o.x, "y": o.y, "z": o.z, "vx": 0.0, "vy": 10.0, "vz": 0.0, "ph": 0, "t": 0.0, "e": e, "lv": l, "tx": e.x, "ty": e.y, "tz": e.z, "y0": o.y, "sm_t": 0.0})
+		KsU.fx(&"muzzle", [o.x, o.y, o.z, 0, 1, 0, 2.6, [4, 2.4, 0.9]])
+		var sm := pad_pt(pd, 0, SKY_MISSILE.mast + 0.6, 0)
+		KsU.fx(&"smoke", [sm.x, sm.y, sm.z, 8, 1.6, [0.55, 0.52, 0.5], 0.5, 1.6, 1.4])
 		KsU.sfx("rocketLaunch", {"x": o.x, "z": o.z})
 		return
 	var P: Variant = null
@@ -188,7 +190,10 @@ func launch(pd: Dictionary, e: Foe, l: int) -> void:
 		var o := pad_pt(pd, 0, SKY_LOB.axle + L * sin(a), -L * cos(a))
 		_after(SKY_LOB.swing * 0.8, func():
 			if P and P.stone: P.stone.visible = false
-			lob(S, o, e, l))
+			lob(S, o, e, l)
+			KsU.fx(&"smoke", [o.x, o.y, o.z, 3, 0.8, [0.5, 0.45, 0.38], 0.35, 0.9, 0.8]))
+		var b := pad_pt(pd, 0, 0.4, 0)
+		KsU.fx(&"smoke", [b.x, b.y, b.z, 5, 1.4, [0.52, 0.46, 0.38], 0.4, 1.2, 1.1])   # dust off the frame as the weight drops
 		KsU.sfx("trebLaunch", {"x": o.x, "z": o.z})
 	else:
 		if P: P.ph = 1; P.t = 0.0
@@ -197,7 +202,9 @@ func launch(pd: Dictionary, e: Foe, l: int) -> void:
 		var o := pad_pt(pd, 0, mz, -0.15 + cos(ang) * 1.0)
 		var d := pad_pt(pd, 0, mz + sin(ang), -0.15 + cos(ang) * 2.0)
 		var dv := (d - o).normalized()
-		KsU.fx(&"muzzle", [o.x, o.y, o.z, dv.x, dv.y, dv.z, 3.2])
+		KsU.fx(&"muzzle", [o.x, o.y, o.z, dv.x, dv.y, dv.z, 3.2, [4.5, 2.6, 1]])
+		KsU.fx(&"smoke", [o.x, o.y + 0.4, o.z, 12, 2.0, [0.6, 0.58, 0.55], 0.5, 2.0, 1.6])
+		KsU.fx(&"glow", [o.x, o.y, o.z, 5, [5, 3, 1.2], 0.12])
 		lob(S, o, e, l)
 		KsU.sfx("mortar", {"x": o.x, "z": o.z, "size": "L"})
 
@@ -208,7 +215,7 @@ func lob(S: Dictionary, o: Vector3, e: Foe, l: int) -> void:
 	var T := clampf(S.T[0] + d / 45.0, S.T[0], S.T[1])
 	var H: float = S.H[0] + d * S.H[1]
 	var ty := e.y + float(e.def.get("center", 0.6)) * e.scale * 0.8
-	list.append({"kind": S.kind, "S": S, "x0": o.x, "y0": o.y, "z0": o.z, "ex": e.x, "ey": ty, "ez": e.z, "T": T, "H": H, "t": 0.0, "x": o.x, "y": o.y, "z": o.z, "vx": 0.0, "vy": 1.0, "vz": 0.0, "e": e, "lv": l, "spin": randf() * TAU})
+	list.append({"kind": S.kind, "S": S, "x0": o.x, "y0": o.y, "z0": o.z, "ex": e.x, "ey": ty, "ez": e.z, "T": T, "H": H, "t": 0.0, "x": o.x, "y": o.y, "z": o.z, "vx": 0.0, "vy": 1.0, "vz": 0.0, "e": e, "lv": l, "spin": randf() * TAU, "sm_t": 0.0})
 
 func fly(m: Dictionary, dt: float) -> bool:
 	m.t += dt
@@ -230,6 +237,13 @@ func fly(m: Dictionary, dt: float) -> bool:
 		m.x = lerpf(m.x0, m.ex, s); m.z = lerpf(m.z0, m.ez, s); m.y = lerpf(m.y0, m.ey, s) + 4.0 * m.H * s * (1.0 - s)
 		if dt > 0: m.vx = (m.x - px) / dt; m.vy = (m.y - py) / dt; m.vz = (m.z - pz) / dt
 		m.spin += dt * (5.0 if m.kind == "treb" else 2.0)
+		m.sm_t -= dt
+		if m.sm_t <= 0.0:
+			m.sm_t = 0.06 if m.kind == "treb" else 0.035
+			if m.kind == "treb": KsU.fx(&"alpha", [m.x, m.y, m.z, 0, 0.2, 0, 0.9, 0.5, 1.2, [0.5, 0.45, 0.4], 0.25, null, 0, 1, 0, randf() * 6, 1])   # dust shed
+			else:   # the fuse and its smoke
+				KsU.fx(&"add", [m.x, m.y + 0.5, m.z, 0, 0, 0, 0.12, 0.5, 0.1, [6, 3.5, 1.2], 1])
+				KsU.fx(&"alpha", [m.x, m.y, m.z, 0, 0.3, 0, 0.7, 0.5, 1.4, [0.55, 0.53, 0.5], 0.3, null, 0, 1, 0, randf() * 6, 1])
 		var gy := KsU.ground_y(m.x, m.z)
 		if s >= 1.0 or (s > 0.55 and m.y < gy + 0.1):
 			boom(m, e); return false
@@ -253,6 +267,20 @@ func fly(m: Dictionary, dt: float) -> bool:
 		m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt
 		if d < 1.6 or m.y < KsU.ground_y(m.x, m.z) + 0.15 or m.t > 7:
 			boom(m, e); return false
+	# the exhaust: a flame, sparks and a thick smoke trail
+	var v := KsU.hyp3(m.vx, m.vy, m.vz)
+	if v == 0.0: v = 1.0
+	var bk: float = 1.4 * SKY_MISSILE.body
+	var bx: float = m.x - m.vx / v * bk
+	var by: float = m.y - m.vy / v * bk
+	var bz: float = m.z - m.vz / v * bk
+	KsU.fx(&"imm_add", [bx, by, bz, 1.7, [5, 2.8, 1], 0.95])
+	KsU.fx(&"add", [bx, by, bz, -m.vx * 0.08, -m.vy * 0.08, -m.vz * 0.08, 0.16, 0.9, 0.2, [5, 2.2, 0.5], 1]); KsU.fx(&"add", [bx, by, bz, 0, 0, 0, 0.1, 0.5, 0.1, [6, 5, 3], 1])
+	KsU.fx(&"rib", [[bx - m.vx / v * 2.2, by - m.vy / v * 2.2, bz - m.vz / v * 2.2, bx, by, bz], 0.34, [4.4, 2.2, 0.7], maxf(0.035, dt * 1.5), true, 0])
+	m.sm_t -= dt
+	if m.sm_t <= 0.0:
+		m.sm_t = 0.03
+		KsU.fx(&"alpha", [bx, by, bz, (randf() - 0.5) * 0.8, 0.5, (randf() - 0.5) * 0.8, 1.8, 0.6, 2.2, [0.62, 0.6, 0.58], 0.45, null, 0, 1, 0, randf() * 6, 1])
 	return true
 
 func boom(m: Dictionary, e: Foe) -> void:
@@ -269,14 +297,26 @@ func boom(m: Dictionary, e: Foe) -> void:
 	for o in Enemies.in_radius(x, z, S.splash):
 		if o == e or not o.alive: continue
 		hits += Enemies.damage(o, o.max_hp * P * S.splashK * kf.call(o), "blast", src)
-	if m.kind == "treb":
+	if m.kind == "treb":   # the boulder lands: no fire, a crash of dust and rubble
+		KsU.fx(&"smoke", [x, gy + 0.6, z, 14, 3.4, [0.5, 0.44, 0.36], 0.55, 2.4, 1.8])
 		KsU.fx(&"ring", [x, gy + 0.15, z, 4.2, [1.4, 1.2, 0.9], 0.45, 1.5])
+		KsU.fx(&"sparks", [x, gy + 0.6, z, 22, 9, [0.55, 0.5, 0.42], 0.9, 0.2, 1.5])
+		KsU.fx(&"sparks", [x, gy + 0.4, z, 8, 6, [2.4, 1.6, 0.7], 0.4, 0.08, 1.2])
 		KsU.shake(0.3, x, z); KsU.sfx("siegeHit", {"x": x, "z": z, "size": "L"})
 		return
-	KsU.fx(&"explosion", [x, y, z, 2.9 if m.kind == "mortar" else 3.2, "blast"])
-	KsU.shake(0.4 if m.kind == "mortar" else 0.5, x, z)
-	if m.kind == "mortar": KsU.sfx("boom", {"x": x, "z": z, "size": "L"})
-	else: KsU.sfx("boomBig", {"x": x, "z": z})
+	if m.kind == "mortar":
+		KsU.fx(&"explosion", [x, y, z, 2.9, "blast"])
+		KsU.fx(&"glow", [x, y + 1.2, z, 7, [6, 3, 1], 0.2])
+		KsU.fx(&"ring", [x, gy + 0.2, z, 4.5, [4, 2.2, 0.8], 0.45, 1.5])
+		KsU.fx(&"smoke", [x, y + 1, z, 10, 2.8, [0.22, 0.2, 0.18], 0.6, 2.4, 1.8])
+		KsU.shake(0.4, x, z); KsU.sfx("boom", {"x": x, "z": z, "size": "L"})
+		return
+	KsU.fx(&"explosion", [x, y, z, 3.2, "blast"])
+	KsU.fx(&"glow", [x, y + 1.5, z, 9, [6, 3, 1], 0.22])
+	KsU.fx(&"ring", [x, y + 0.2, z, 5, [4, 2.2, 0.8], 0.5, 1.6])
+	KsU.fx(&"sparks", [x, y + 0.5, z, 26, 12, [4.5, 2.4, 0.8], 1.0, 0.15, 1.3])
+	KsU.fx(&"smoke", [x, y + 1.2, z, 10, 3.2, [0.2, 0.18, 0.17], 0.6, 2.6, 2.0])
+	KsU.shake(0.5, x, z); KsU.sfx("boomBig", {"x": x, "z": z})
 
 ## the shots in flight: one MultiMesh per model (V6.2 draws them in Combat.render's instanced meshes)
 func _draw() -> void:
