@@ -1031,9 +1031,14 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
   kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
   Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace).
-- **Done, flyers and lanterns**: tori, scrapkite, aerosentinel, lantern, menlantern, tengudako (13-22k triangles). New kit parts for anything
+- **Done, flyers and lanterns**: tori, scrapkite, aerosentinel, lantern, menlantern, tengudako (13-22k triangles),
+  bellglider (25k), skybreaker (38k), wyrm (33k). A plated foe can shape its own plates: `B.setPart(0..3)` and return `plates: true`. New kit parts for anything
   that flies: `K.batWing`, `K.prop` (rotor), `K.leaf` (feather / blade), `K.talon`, `K.lanternSkin`. In `B.sculpt`, once one part has a
   material `m`, give every part one: the parts without it take the nearest painted part's colour.
+- **Far meshes lost whole heads and bodies** on foes made of separate pieces, and so did their shadows (the coarsest mesh casts them).
+  `KsHordeMesh._keep_parts` now gives a big lost piece the finer mesh's triangles back when `models_pack.gd` bakes. Only the nine flyers
+  and lanterns are baked with it; other foes get it at their next pack. Check with `mob_shot --lod=2`. Cost: 0-1,600 triangles more on the
+  far mesh of those nine; the frame cost was not measured.
 - **Bosses and giants**: all 15 smoothed (23-66k triangles, 16 MB), same pivots; their turning parts now wear the body's own iron
   (`Bosses._part_mat`) instead of the plain model material. Their break-apart cut starts from a distance mesh (16,000 triangles).
 - **Open**: hand redesigns of the other 47 foes (six threads, one per group, Dec 21) and of the 15 bosses / giants (this thread); troops.
