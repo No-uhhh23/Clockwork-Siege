@@ -165,6 +165,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 		close_pause(); get_viewport().set_input_as_handled()
 	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_U:
 		relics("gear", openWeapons); get_viewport().set_input_as_handled()
+	elif mode == "castle" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode in [KEY_O, KEY_U, KEY_I]:
+		match ev.physical_keycode:
+			KEY_O: close_pause()
+			KEY_U: relics("gear", openCastle)
+			KEY_I: mode = "none"; openWeapons()
+		get_viewport().set_input_as_handled()
+	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_O:
+		mode = "none"; openCastle(); get_viewport().set_input_as_handled()
 	elif choice_open and ev is InputEventKey and ev.pressed and not ev.echo:
 		var n: int = ev.keycode - KEY_1
 		if n >= 0 and n < _choice_n:
@@ -477,6 +485,7 @@ func weapons_body(v: VBoxContainer) -> void:
 	for id in A.THROW_ORDER: tg.add_child(_throw_card(A, S, id))
 	v.add_child(tg)
 	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); relics("gear", openWeapons)),
+		Kit.btn("Castle  [O]", "m_castle", func(): Nb.sfx("ui"); mode = "none"; openCastle()),
 		Kit.btn("Back to battle  [I]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
 
 func _unknown_card(w: int) -> PanelContainer:
@@ -579,6 +588,216 @@ func _throw_card(A: Node, S: Dictionary, id: String) -> Control:
 	up.disabled = int(S.tok) < c; up.tooltip_text = "Level %d" % (lv + 1)
 	v.add_child(eq); v.add_child(up)
 	p.add_child(v)
+	return p
+
+# ---------------- CASTLE UPGRADES (V6.2 UI.openCastle / castBody, batch 37b/45/49): O in battle ----------------
+## Four rows (walls, guns, towers, treasury), one card per line: emblem with its level, name, what it gives now, a 10-notch bar,
+## the price. Click = +1 level, Shift-click = up to 10. Each row is a chain: a line shows as "?" until the one before it has
+## SHOP_CHAIN levels. Tower Posts and the Shrine Offering stand apart. Time stops while it is open.
+const SHOP_GROUPS := [["walls", "Walls", "cu_g_walls", "#ffb59a"], ["guns", "Guns", "cu_g_guns", "#ffc36a"], ["towers", "Towers", "cu_g_towers", "#c8b4ff"], ["treasury", "Treasury", "cu_g_treasury", "#ffd27a"]]
+const SHOP_CHAIN := 3
+
+func openCastle() -> void:
+	var st: Variant = Nb.v("Battle", "state", "")
+	if mode == "castle": close_pause(); return
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or st in ["victory", "defeat", "breach"]: return
+	var C: Node = Nb.node("Castle")
+	if C == null or not C.has_method("buy_shop"): return
+	Nb.do("Possess", "release")
+	var gd: Variant = Nb.v("Hud", "guide")
+	if gd is Object and gd.has_method("flag"): gd.flag("guard")
+	get_tree().paused = true; pause_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := overlay(1240, 1000); mode = "castle"
+	castle_body(v, C)
+
+func open_castle() -> void: openCastle()
+
+func _credraw(pop := "") -> void:
+	if mode != "castle": return
+	mode = "none"; openCastle()
+	if pop != "": _pop_card(pop)
+
+func _pop_card(k: String) -> void:
+	for n in root.find_children("*", "PanelContainer", true, false):
+		if n.get_meta("s", "") == k:
+			n.pivot_offset = n.size / 2
+			var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			n.scale = Vector2(1.06, 1.06); tw.tween_property(n, "scale", Vector2.ONE, 0.25)
+
+static func _shop_pct(v: float) -> String: return (str(roundi(v)) if v >= 1 else str(snappedf(v, 0.1))) + "%"
+
+func shop_line(C: Node, k: String, lv: int) -> String:
+	var D: Dictionary = C.SHOP[k]
+	if D.get("track"):
+		var v: float = C.shop_eff(k, lv) * float(D.pct); var p := _shop_pct(v)
+		return {"walls": "+%s castle health", "outer": "+%s outer wall health", "spikes": "+%s spike damage", "cannons": "+%s cannon damage",
+			"loops": "+%s arrow damage", "volley": "+%s castle fire rate", "keep": "+%s keep damage", "reload": "keep reloads %s faster",
+			"arsenal": "+%s tower damage", "forge": "+%s blade damage", "chest": "+%s gold per kill"}.get(k, "+%s") % p
+	match k:
+		"masons": return "patch %s of the walls a wave" % _shop_pct(100 * C.shop_fx("masons", lv))
+		"lookout": return "+%s tower range" % _shop_pct(100 * C.shop_fx("lookout", lv))
+		"gatearm": return "blows on the walls −%s" % _shop_pct(100 * C.shop_fx("gatearm", lv))
+		"quarter": return "reinforcing −%s" % _shop_pct(100 * C.shop_fx("quarter", lv))
+		"veteran": return "towers learn +%s faster" % _shop_pct(100 * C.shop_fx("veteran", lv))
+		"drills": return "troops +%s damage, +%s health" % [_shop_pct(100 * C.shop_fx("drillD", lv)), _shop_pct(100 * C.shop_fx("drillH", lv))]
+		"masonry": return "segments +%s · rebuilds −%s" % [_shop_pct(100 * C.shop_fx("masonHp", lv)), _shop_pct(100 * C.shop_fx("masonCut", lv))]
+		"purse": return "start every battle with +%s gold" % Kit.fmt(C.shop_fx("purse", lv))
+		"racks": return "carry %d throwables into every wave" % (int(KsData.table("pouch").max) + 3 * mini(lv, 15))
+		"fangs": return ("%d iron fang%s on the walls" % [lv, "" if lv == 1 else "s"]) if lv else "no fangs yet"
+		"posts": return "%d of %d posts on every field" % [lv, int(D.get("cap", C.POSTS_MAX))]
+		"missiles": return ("sky engines · level %d" % lv) if lv else "no engines yet"
+	return ""
+
+## the Shrine Offering (V6.2 Castle.offerLeft / offerCost / makeOffering): a relic of this realm still out there, or a blessing
+func offer_left() -> int:
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return 0
+	return int(Nb.do("Loot", "relics_left", [int(Nb.v("Battle", "mapIdx", 0))], 0))
+func offer_cost(C: Node) -> float:
+	var mi := int(Nb.v("Battle", "mapIdx", 0)); var id: String = MAPS[clampi(mi, 0, MAPS.size() - 1)].id
+	var O: Dictionary = C.P.get("offer", {}) if C.P.get("offer") is Dictionary else {}
+	if offer_left() > 0: return C.nice_num(1500.0 * (1 + 0.5 * mi) * pow(1.6, int(O.get(id, 0))))
+	return C.nice_num(1200.0 * (1 + 0.4 * mi) * pow(1.3, int(C.P.get("bless", 0))))
+func make_offering(C: Node) -> bool:
+	if C.has_method("make_offering"): return C.make_offering()
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return false
+	var c := offer_cost(C)
+	if not Loot.spend(c): Nb.sfx("deny"); Nb.do("Hud", "toast", ["An offering costs %s gold" % Kit.fmt(c)]); return false
+	var mi := int(Nb.v("Battle", "mapIdx", 0)); var id: String = MAPS[clampi(mi, 0, MAPS.size() - 1)].id
+	if not (C.P.get("shop") is Dictionary): C.P.shop = {}
+	C.P.shop.offering = int(C.P.shop.get("offering", 0)) + 1
+	var rel: String = Loot.roll_relic() if offer_left() > 0 else ""
+	if rel != "":
+		if not (C.P.get("offer") is Dictionary): C.P.offer = {}
+		C.P.offer[id] = int(C.P.offer.get(id, 0)) + 1
+		var stt: Variant = Nb.v("Battle", "stats")
+		if stt is Dictionary: stt.relics = int(stt.get("relics", 0)) + 1
+	else: C.P.bless = int(C.P.get("bless", 0)) + 1
+	Save.persist()
+	if mode == "castle": close_pause()   # the castle's own show (and its cards) plays after
+	get_tree().create_timer(0.06).timeout.connect(func(): C.enshrine(rel if rel != "" else "blessing"))
+	Bus.emit("castleShop", "offering", C.P.shop.offering)
+	return true
+
+## Tower Posts: World/Castle may add the plot mid-battle (Castle.buy_post); without it the post stands from the next battle
+func buy_post(C: Node) -> bool:
+	if C.has_method("buy_post"): return C.buy_post()
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return false
+	var n: int = C.posts_n()
+	if n >= C.POSTS_MAX: return false
+	var c: float = C.post_cost()
+	if not Loot.spend(c): Nb.sfx("deny"); Nb.do("Hud", "toast", ["A tower post costs %s gold" % Kit.fmt(c)]); return false
+	C.P.posts = n + 1
+	if not (C.P.get("shop") is Dictionary): C.P.shop = {}
+	C.P.shop.posts = n + 1
+	Save.persist(); Nb.sfx("build")
+	Nb.do("Hud", "banner", ["A new tower post", "Post %d of %d · yours in every realm" % [n + 1, C.POSTS_MAX], "It stands on the field from the next battle"])
+	Bus.emit("postBought", null)
+	return true
+
+func shop_buy(C: Node, k: String) -> bool:
+	if k == "offering": return make_offering(C)
+	if k == "posts": return buy_post(C)
+	return C.buy_shop(k)
+
+func castle_body(v: VBoxContainer, C: Node) -> void:
+	var g: float = Loot.gold
+	v.add_child(Kit.hbox(10, [Kit.icon("m_castle", Kit.GOLD2, 30), Kit.h2("Castle Upgrades")]))
+	var W: Node = Nb.node("Walls")
+	var H: Array = W.holes() if W and W.has_method("holes") else []
+	if not H.is_empty():
+		var rc: float = W.cost() * H.size()
+		var rb := Kit.btn("Rebuild · %s" % Kit.fmt(rc), "m_up", func(): if W.rebuild_all(): _credraw(), "BtnRed" if g >= rc else "", 15)
+		rb.disabled = g < rc
+		v.add_child(Kit.chip("c_masonry", "%d breach%s in the wall" % [H.size(), "es" if H.size() > 1 else ""], "foes pour into the courtyard", "#ff8a6a", rb))
+	var CL: Array = KsData.table("castle_lv")
+	var lvd: Variant = CL[clampi(int(C.level), 0, CL.size() - 1)]
+	var top := Kit.hbox(28); top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(Kit.hbox(6, [Kit.icon("w_treasury", Kit.GOLD, 22), Kit.label(Kit.fmt(g), 19, Kit.GOLD2), Kit.label("gold", 15, Kit.DIM)]))
+	top.add_child(Kit.label("%s · stage %d of %d" % [lvd.name if lvd is Dictionary else "Castle", C.stage(), STAGE_MAX], 15, Kit.DIM))
+	top.add_child(Kit.label("%s upgrades bought" % Kit.fmt(C.shop_total()), 15, Kit.DIM))
+	v.add_child(top)
+	var rows: Dictionary = KsData.table("shop_rows")
+	var grid := HBoxContainer.new(); grid.add_theme_constant_override("separation", 10)
+	var hid := 0
+	for G in SHOP_GROUPS:
+		var col := Kit.vbox(6); col.custom_minimum_size.x = 292
+		col.add_child(Kit.hbox(6, [Kit.icon(G[2], Color(G[3]), 22), Kit.label(G[1].to_upper(), 15, Color(G[3]))]))
+		for k in rows.get(G[0], []):
+			if not C.SHOP.has(k): continue
+			if not C.shop_open(k):
+				hid += 1
+				col.add_child(_shop_unknown(C, k, Color(G[3])))
+				continue
+			col.add_child(_shop_card(C, k, g))
+		grid.add_child(col)
+	v.add_child(grid)
+	if hid: v.add_child(Kit.rich("[center][b]?[/b]  [b]%d more to find[/b] [color=#a89c86]· buy the line before a \"?\" %d times to open it[/color][/center]" % [hid, SHOP_CHAIN], 14))
+	v.add_child(Kit.rich("[center][color=#a89c86]Gold buys permanent upgrades · they are yours in every realm · Shift-click buys 10 · hover a card for details[/color][/center]", 13))
+	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); relics("gear", openCastle)),
+		Kit.btn("Weapons  [I]", "a_katana", func(): Nb.sfx("ui"); mode = "none"; openWeapons()),
+		Kit.btn("Back to battle  [O]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
+
+func _shop_unknown(C: Node, k: String, gc: Color) -> PanelContainer:
+	var pv: Variant = C.SHOP_PREV.get(k)
+	var nx: bool = pv != null and C.shop_open(pv)
+	var have: int = C.shop(pv) if pv != null else 0
+	var p := Kit.panel(0, "Chip"); p.modulate.a = 0.8 if nx else 0.5
+	var q := Kit.label("?", 28, gc if nx else Kit.DIM); q.custom_minimum_size.x = 46; q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var right := Kit.vbox(4, [Kit.label("???", 15, Kit.DIM)])
+	if nx:
+		var notch := Kit.hbox(3)
+		for i in SHOP_CHAIN:
+			var r := ColorRect.new(); r.custom_minimum_size = Vector2(16, 5); r.color = gc if i < have else Color(Kit.DIM, 0.3); notch.add_child(r)
+		right.add_child(notch)
+		p.tooltip_text = "Buy %s %d times to open this line" % [C.SHOP[pv].name, SHOP_CHAIN]
+	p.add_child(Kit.hbox(8, [q, right]))
+	return p
+
+func _shop_card(C: Node, k: String, g: float) -> PanelContainer:
+	var D: Dictionary = C.SHOP[k]
+	var col := Color(D.col)
+	var lv: int = C.posts_n() if k == "posts" else C.shop(k)
+	var done: bool = k == "posts" and lv >= C.POSTS_MAX
+	var c: float = 0.0 if done else (offer_cost(C) if k == "offering" else C.shop_cost(k))
+	var can: bool = not done and g >= c
+	var line := shop_line(C, k, lv) if (lv or k == "posts") else "level 1: " + shop_line(C, k, 1)
+	var nxt := "" if done else shop_line(C, k, lv + 1)
+	if k == "offering":
+		var left := offer_left()
+		line = ("%d relic%s of this realm still out there" % [left, "" if left == 1 else "s"]) if left > 0 else "the kami bless the castle"
+		nxt = "the next relic comes home: +1 castle stage" if left > 0 else "walls mended, +6 castle upgrades"
+	var tip := "%s · level %d\n%s\nNow: %s%s%s%s" % [D.name, lv, D.get("tip", ""), line, ("\nNext: " + nxt) if nxt != "" else "", "\nComplete" if done else "\nPrice: %s gold" % Kit.fmt(c), "" if k in ["posts", "offering"] else "\nShift-click buys up to 10 levels"]
+	var fill: int = roundi(10.0 * lv / float(D.get("cap", C.POSTS_MAX))) if k == "posts" else (((lv - 1) % 10) + 1 if lv else 0)
+	var p := Kit.panel(0, "Chip"); p.set_meta("s", k); p.tooltip_text = tip
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.75 if can else 0.25)
+	p.add_theme_stylebox_override("panel", sb)
+	var emb := Control.new(); emb.custom_minimum_size = Vector2(46, 46)
+	var ic := Kit.icon(D.get("ico", "cu_" + k), col, 40); ic.position = Vector2(3, 0); emb.add_child(ic)
+	var lvl := Kit.label(str(lv), 12, Kit.PAPER); lvl.position = Vector2(30, 30); emb.add_child(lvl)
+	var notch := Kit.hbox(2)
+	for i in 10:
+		var r := ColorRect.new(); r.custom_minimum_size = Vector2(11, 4); r.color = col if i < fill else Color(Kit.DIM, 0.25); notch.add_child(r)
+	var mid := Kit.vbox(2, [Kit.label(D.name, 14, Kit.PAPER), Kit.label(line, 11, Kit.DIM), notch])
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(mid.get_child(1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	(mid.get_child(1) as Label).custom_minimum_size.x = 150
+	var b: Button
+	if done:
+		b = Kit.btn("Done", "m_check", Callable(), "", 13); b.disabled = true
+	else:
+		b = Kit.btn(Kit.fmt(c), "m_up", func():
+			var many := 10 if Input.is_key_pressed(KEY_SHIFT) and not k in ["posts", "offering"] else 1
+			var n := 0
+			for i in many:
+				if not shop_buy(C, k): break
+				n += 1
+				if mode != "castle": return
+			if n: _credraw(k), "BtnGold" if can else "", 13)
+		if not can: b.modulate = Color(1, 1, 1, 0.55)
+		b.tooltip_text = tip
+	b.custom_minimum_size.x = 74
+	p.add_child(Kit.hbox(8, [emb, mid, b]))
 	return p
 
 ## every key in one place (the battle itself only shows the ones that apply right now)

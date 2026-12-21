@@ -78,6 +78,21 @@ func _initialize() -> void:
 		ok(U.mode == "weapons", "menu redraws")
 		U.openWeapons()
 		ok(U.mode == "none" and not root.get_tree().paused, "I again closes it")
+		# castle upgrades (O)
+		var CS: Node = root.get_node("Castle")
+		var L: Node = root.get_node("Loot")
+		L.gold = 5000
+		U.openCastle()
+		ok(U.mode == "castle" and root.get_tree().paused, "castle upgrades open, time stops")
+		var w0: int = CS.shop("walls"); var g0: float = L.gold
+		ok(U.shop_buy(CS, "walls") and CS.shop("walls") == w0 + 1 and L.gold < g0, "Thick Walls +1 for gold")
+		ok(not CS.shop_open("fangs") or CS.shop("masons") >= 3, "the next line in the row is a ? until the one before has 3 levels")
+		var gp: float = L.gold
+		ok(U.offer_left() >= 0 and U.offer_cost(CS) > 0, "the shrine offering has a price (%s)" % str(U.offer_cost(CS)))
+		U._credraw("walls")
+		ok(U.mode == "castle", "castle menu redraws")
+		U.openCastle()
+		ok(U.mode == "none" and not root.get_tree().paused, "O again closes it")
 		root.get_tree().paused = false
 	print("UI ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
 	quit(0 if fails.is_empty() else 1)
