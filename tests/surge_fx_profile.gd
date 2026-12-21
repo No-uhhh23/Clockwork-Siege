@@ -45,6 +45,7 @@ func _init() -> void:
 	S.settings().intros = false; S.settings().tips = false
 	S.settings().quality = tier   # headless has no GPU: Auto would settle on Lite and skip most effects
 	root.get_node("Perf").apply_settings()
+	seed(sd)   # (the first wave is drawn here, and it joins the horde a few seconds in)
 	G.start_battle(realm - 1, null)
 	for i in 10: await process_frame
 	G.paused = true
@@ -66,7 +67,7 @@ func _init() -> void:
 	for t in TW.list: forms.append(t.form)
 	print("SFX towers %d (tier %s): %s" % [TW.list.size(), root.get_node("Perf").key(), ", ".join(forms)])
 	var FR: Node = root.get_node("Frac"); FR.want(null, KINDS)
-	while FR.q.size() or FR._job >= 0:
+	while FR.q.size() or FR._job >= 0 or FR._load != "":
 		FR._jobs(); await process_frame
 	horde(n)
 	for i in 5: await process_frame
