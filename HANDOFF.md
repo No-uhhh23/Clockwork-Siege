@@ -987,6 +987,10 @@ mark / death when it is born and nothing per frame (Chromebook first).
   bound by Object get/set on GDScript fields, ~60 ns each, and callbacks); Enemies.render 1.8 -> 1.1 ms a frame. Not worth it
   (same get/set bound): Interp capture/apply/restore. Frame costs that grow with the horde and belong to the effects thread: Sfx,
   Music, Hud, Threat (~0.4-0.7 ms each at 400 foes), Combat.update ~2.2 ms a step.
+- Pass 1 speed-ups (Dec 21, later): a native per-foe cache (`FoeC`, keyed by instance id, refreshed when `e.def` changes) of
+  everything fixed at spawn or by `_cache_def` (traits, rad, speed, size, fam, kite/boss/brute/train, gait surge/hz/acc), and field
+  reads through `Variant::get_named` on the current foe (~28 vs ~39 ns). If a port ever changes a foe's size, scale, gait, boss,
+  kite, brute or train after spawn, drop it from FoeC. Surge (cloud): pass 1 2.65 -> 1.67 ms, pass 2 2.5 -> 2.1, sim step 8.6 -> 7.3.
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
