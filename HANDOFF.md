@@ -72,6 +72,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
 **Surge lag:** chunks 1-3 DONE (Dec 21), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
+Battle effects (tower fire, particles, sounds, coins, minimap) DONE, see "Surge effects".
 Open: a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
 Black Sun spark; then (Dec 21) the castle's sniper nests' shots never landed (late-realm wave pace now matches V6.2). Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
@@ -1010,6 +1011,26 @@ mark / death when it is born and nothing per frame (Chromebook first).
   200k / 0.74M. Enemies.render on the cloud vCPU (headless): 1.4 -> 1.1 ms field and foot, 1.3 -> 1.3 ms high (all in view).
   What is left there is the per-foe GDScript loop (~3 us a foe; flush is 0.04 ms): a candidate for the C++ extension.
 - Open: real-card figures with this version (the PC thread measured the version before it).
+
+## Surge effects (thread "Speed up effects in big battles", Dec 21)
+
+What a surge sets off, made cheaper with the same look, sound and damage. 400 foes + 10 maxed towers on the cloud vCPU (scripts only, a
+sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -> 0.9, FX 0.8 -> 0.3, Loot 1.05 -> 0.8.
+
+- Tools: `tests/surge_fx_profile.gd -- [--n] [--steps] [--realm] [--seed] [--tier] [--enh]` (a tower on every plot, every system timed).
+  `tools/perf/functions.sh 45` = cost of every GDScript function, worst frame included. `tools/perf/parity_copy.sh <ref|WORK> <dir>` +
+  `tools/perf/parity.sh 200 <dirA> <dirB>` = two versions through one battle, damage / HP / places / shots / kills / random stream must
+  give the same checksum. **Run parity after any speed change to Combat, Enemies, Towers or Loot.**
+- **Combat**: `hull(e)` is cached on the Foe (valid while def, scale and boss are unchanged); a shot tests hulls only of foes near its
+  path; Enemies.find asks a tower's `can_aim` last, only for a foe that would win. Foes are read as typed `Foe`, not through KsU.g.
+- **KsTake** (audio/ks_take.gd, get one with `KsAu.take(path)`): Godot builds a new Ogg decoder (~0.5 ms) on every play(); a KsTake hands
+  finished ones out again (~0.05 ms). KsWarm reads the files, `KsAu.warm_step()` gives the battle takes a decoder, one a frame. Never do
+  that in a GDScript WorkerThreadPool task: it crashed (SIGSEGV / corrupted heap, mostly seen when the game was closed early).
+- **FX pools / ribbons / debris**: a birth writes only its own MultiMesh row (RenderingServer.multimesh_instance_set_*), never the buffer.
+- **Loot** coins are a typed `Coin`; `gold_mul()` is worked out once a step. **Minimap**: one transform a draw, 30 draws a second
+  (V6.2: 12). **Threat**: stops counting foes at HUNT_AT.
+- `towers_battle_test` fails now and then on "charge dealt 0" (its battle is random; the code before this work does it too): run it again.
+- Open: chain kills in one step (a Blood Altar bloom killing ~24 foes) still cost one ~20 ms step; a music sting starting costs up to ~10 ms once.
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 
