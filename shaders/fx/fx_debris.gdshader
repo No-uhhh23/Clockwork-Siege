@@ -37,8 +37,12 @@ void vertex() {
 	}
 }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	ALBEDO = v_col;
 	METALLIC = 0.75;
 	ROUGHNESS = 0.4;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

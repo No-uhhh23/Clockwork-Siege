@@ -15,6 +15,8 @@ var F := {}                     # V6.2 FRAC
 var on := false
 var now := 0.0                  # Frac.now (FX's clock)
 var live := 0
+var owed := 0                  # giants still lying in pieces with foes inside (V6.2 Frac.owed: the wave waits for them)
+var owed_t := 0.0
 var K := {}                     # id -> {hi: M, lo: M}
 var q: Array = []               # [[id, which], ...] kinds to cut, cheapest first
 var D := PackedFloat32Array()   # the rows: 8 texels x RGBA per death
@@ -71,10 +73,12 @@ func want(wd: Variant, all: Array = []) -> void:
 		var d = KD.entry("enemy", id)
 		if not (d is Dictionary) or d.get("boss", false): return
 		ids[id] = true
-		for s in d.get("split", []): fn.call(fn, str(s[0]))
+		var sp = d.get("split")
+		if sp is Array: for s in sp: fn.call(fn, str(s[0]))
 	if wd is Dictionary:
 		for key in ["groups", "titans", "brutes"]:
-			for g in wd.get(key, []): if g is Dictionary: add_id.call(add_id, str(g.get("id", "")))
+			var gs = wd.get(key)
+			if gs is Array: for g in gs: if g is Dictionary: add_id.call(add_id, str(g.get("id", "")))
 		for key in ["heart", "warlord"]:
 			var g = wd.get(key)
 			if g is Dictionary: add_id.call(add_id, str(g.get("id", "")))
@@ -338,6 +342,9 @@ func clear() -> void:
 
 ## stepped by FX.update (V6.2 FX.update -> Frac.update)
 func update(dt: float) -> void:
+	if owed > 0:
+		owed_t += dt
+		if owed_t > 6.0: owed = 0   # (never hold a wave up for good)
 	if not on: return
 	now += dt
 	_jobs()

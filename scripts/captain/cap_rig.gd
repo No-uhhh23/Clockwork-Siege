@@ -35,12 +35,18 @@ var arms := {}            # "R"/"L" -> { up, fore, hand (bone idx), S (shoulder 
 var spine_t := Transform3D()   # the spine's transform in g space, this frame
 var _ko_yaw := 0.0
 
+static var _hero_mat: ShaderMaterial
+
 func load_look(stage_: int, weapon_id_: String = "") -> void:
 	stage = clampi(stage_, 1, 10)
 	if root:
 		root.queue_free()
 	root = (KsData.model("captain", str(stage))).instantiate()
 	meta = KsData.model_meta("captain", str(stage))
+	if _hero_mat == null:   # V6.2 KS_HERO: the captain's own cel light, rim and albedo grade (shaders/ks_cel.gdshaderinc)
+		_hero_mat = (load("res://shaders/ks_vertex_pbr.tres") as Material).duplicate() as ShaderMaterial
+		_hero_mat.set_shader_parameter("hero", true)
+	for mi in root.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).material_override = _hero_mat
 	look = meta.get("look", {})
 	build = float(meta.get("build", 0.0))
 	g = root.get_node("g")

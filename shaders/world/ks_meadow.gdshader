@@ -46,9 +46,13 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);   // both sides of a blade are lit like the ground it stands on
 }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // both faces lit like the ground
 	ALBEDO = v_col;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

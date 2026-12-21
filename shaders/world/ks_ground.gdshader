@@ -13,6 +13,8 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
 
 void vertex() { v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	vec3 c = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 	float mud = UV2.x, rough = UV.x;
@@ -44,3 +46,5 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.3;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

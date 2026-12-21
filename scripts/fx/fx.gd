@@ -19,6 +19,7 @@ var root: Node3D
 var add: FxPool; var star: FxPool; var burst: FxPool; var spk: FxPool; var alpha: FxPool; var petal: FxPool
 var flat: FxPool; var flat_soft: FxPool; var flame: FxPool; var imm: FxPool; var ink: FxPool; var ink_flat: FxPool
 var rib: FxRibbons
+var look: KsLook                # the render look: grade LUT, ink, screen overlays (scripts/fx/look.gd)
 var chunks: FxDebris; var gears: FxDebris; var keys: FxDebris; var plates: FxDebris
 
 var streaks: Array = []
@@ -47,7 +48,7 @@ func _ready() -> void:
 	var bus := get_node_or_null("/root/Bus")
 	if bus and bus.has_method("on"):
 		bus.on("fx", _on_bus_fx)
-		bus.on("perfTier", func(_a = null, _b = null, _c = null): _read_tier())
+		bus.on("perfTier", func(_a = null, _b = null, _c = null): _read_tier(); look.tier())
 
 func _tex(n: String) -> Texture2D:
 	return load(TEXD + n + ".png")
@@ -55,6 +56,7 @@ func _tex(n: String) -> Texture2D:
 func init() -> void:
 	if root: return
 	root = Node3D.new(); root.name = "FX"; add_child(root)
+	look = KsLook.new(); look.name = "Look"; add_child(look)
 	add = FxPool.new(self, root, 9000, _tex("mote"), true)   # batch 47: crisp motes, stars and bursts instead of soft round glows
 	star = FxPool.new(self, root, 900, _tex("glint"), true)
 	burst = FxPool.new(self, root, 700, _tex("burst"), true)
@@ -166,6 +168,7 @@ func update(dt: float) -> void:
 		if sy: sy.call("step" if n == "Ground" else "update", dt)
 	update_texts(dt)
 	update_ambient(dt)
+	look.update(dt)
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst]: o.flush(now)
 	rib.flush(now)
 	for o in [chunks, gears, keys, plates]: o.flush(now)
@@ -283,6 +286,19 @@ func lick_c(x: float, y: float, z: float, s: float, life: float, c: Array, kk :=
 	flame.add(x, y, z, (randf() - 0.5) * 0.5, 0.6 + randf() * 0.9 * maxf(0.6, s), (randf() - 0.5) * 0.5, life, s * 1.05, s * 0.35, _mul(c, kk), 0.8, [c[0] * 0.5 * kk, c[1] * 0.3 * kk, c[2] * 0.6 * kk], -2.2, 1.3, 0, (randf() - 0.5) * 0.3, (randf() - 0.5) * 0.7, 0.14, randi() % 4)
 
 ## a burning foe: flames lick up its body (call every frame while e.burn_t > 0; budgeted by flame_b)
+## V6.2 Enemies.update inline: a bleeding foe drips red, a rotting one gives off violet motes
+func bleed_mote(e: Object, dt: float) -> void:
+	var d: Dictionary = e.def
+	if randf() < dt * (1.0 + float(e.bleed_n) * 0.5) and spend(0.3):
+		var r := float(d.get("rad", 1.0))
+		add.add(e.x + (randf() - 0.5) * r, e.y + float(d.get("center", 0.6)), e.z + (randf() - 0.5) * r, 0, -2.2, 0, 0.6, 0.16, 0.05, [3, 0.1, 0.12], 0.9)
+
+func rot_mote(e: Object, dt: float) -> void:
+	var d: Dictionary = e.def
+	if randf() < dt * (1.0 + float(e.rot_n) * 0.5) and spend(0.3):
+		var r := float(d.get("rad", 1.0))
+		add.add(e.x + (randf() - 0.5) * r, e.y + float(d.get("center", 0.6)) * 1.4, e.z + (randf() - 0.5) * r, 0, 1.1, 0, 0.7, 0.22, 0.04, [1.5, 0.3, 2.8], 0.8)
+
 func burn_lick(e: Object, dt: float) -> void:
 	var d: Dictionary = e.def
 	var sc: float = float(e.scale) * float(d.get("rad", 1.0)); var rate := 7.0 + sc * 5.0

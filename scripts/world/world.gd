@@ -407,6 +407,7 @@ func _build_env() -> void:
 	skm.set_shader_parameter("c_top", KsMath.lin(sky.zenith))
 	skm.set_shader_parameter("c_hor", KsMath.lin(fog.color))
 	skm.set_shader_parameter("c_sun", KsMath.lin(sky.sun))
+	skm.set_shader_parameter("c_bot", KsMath.lin(sky.get("ground", "#5d7a52")))
 	skm.set_shader_parameter("sun_dir", Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized())
 	skm.set_shader_parameter("night", 1.0 if region.base == "ash" else 0.0)
 	var sk := Sky.new()
@@ -415,12 +416,15 @@ func _build_env() -> void:
 	e.sky = sk
 	# V6.2's hemisphere light: sky colour above, ground colour below (ambient from the sky, tinted)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_color = Color.html(L.hemiSky).lerp(Color.html(L.hemiGround), 0.35)
-	e.ambient_light_energy = L.hemiI * 0.9
-	e.ambient_light_sky_contribution = 0.55
+	# V6.2 (three r149, legacy light units: a light of intensity I gives albedo * I * N.L, as Godot's energy does) lights every MAT
+	# surface with the sun, a hemisphere light AND its studio env map (R.buildEnv, the sky's cubemap pass): ambient = hemi + env.
+	# Godot's ambient is energy * mix(colour, sky, contribution): at 0.5 and energy 2 that is the sky's irradiance + the colour.
+	var hs := KsMath.lin(L.hemiSky); var hg := KsMath.lin(L.hemiGround); var hk: float = L.hemiI
+	var hc := hg.lerp(hs, 0.75) * hk
+	e.ambient_light_color = Color(hc.r, hc.g, hc.b).linear_to_srgb()   # an Environment colour is sRGB
+	e.ambient_light_energy = 2.0
+	e.ambient_light_sky_contribution = 0.5
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = gr.exposure * 1.1
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = Color.html(fog.color)
@@ -428,19 +432,16 @@ func _build_env() -> void:
 	e.fog_depth_end = fog.far
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
-	e.adjustment_enabled = true
-	e.adjustment_contrast = gr.contrast
-	e.adjustment_saturation = gr.sat
-	e.glow_enabled = gr.bloom > 0.0
-	e.glow_intensity = gr.bloom
-	e.glow_hdr_threshold = 1.2
+	KsLook.env(e, region)   # V6.2's composite: ACES + grade baked into a LUT, bloom off (scripts/fx/look.gd)
 	e.ssao_enabled = true
 	env = WorldEnvironment.new()
 	env.environment = e
 	root.add_child(env)
+	var fx := get_node_or_null("/root/FX")
+	if fx and fx.get("look"): fx.look.attach(root, e)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color.html(L.sun)
-	sun.light_energy = L.sunI * 0.55
+	sun.light_energy = L.sunI   # same units as V6.2 (see the ambient note above); the LUT carries its exposure and ACES
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 220.0
 	sun.shadow_normal_bias = 1.0

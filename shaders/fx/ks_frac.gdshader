@@ -153,6 +153,8 @@ float frN(vec3 p) { vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0
 	           mix(mix(frHh(i + vec3(0.0, 0.0, 1.0)), frHh(i + vec3(1.0, 0.0, 1.0)), u.x), mix(frHh(i + vec3(0.0, 1.0, 1.0)), frHh(i + vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z); }
 float mF(vec3 p) { return frN(p) * 0.5 + frN(p * 2.03 + 7.1) * 0.3 + frN(p * 4.1 - 3.3) * 0.2; }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	if (v_hide > 0.5 || v_fr.w < 0.0) discard;
 	float frD = 1.0;
@@ -198,3 +200,5 @@ void fragment() {
 	METALLIC = metal;
 	EMISSION = em;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)
