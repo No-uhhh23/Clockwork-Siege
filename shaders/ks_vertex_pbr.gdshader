@@ -18,6 +18,7 @@ uniform float heat = 0.0;               // uHeat (hot barrels)
 uniform bool use_instance_custom = false;
 uniform bool hero = false;              // KS_HERO: the captain's own cel light (CapRig sets it)
 instance uniform vec4 ks_inst = vec4(0.0);   // same layout as INSTANCE_CUSTOM, for plain MeshInstance3D
+instance uniform float ks_fpv = 0.0;        // 1 = the captain's first-person rig (CapFPV): its depth squeezed in front of the world
 
 varying float v_hide;
 
@@ -29,6 +30,10 @@ void vertex() {
 	v_hide = ks_deform(I, p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
+	if (ks_fpv > 0.5) {   // V6.2 drew the FPV rig in its own depth pass: here its depth is squeezed into the nearest tenth (reversed Z)
+		POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
+		POSITION.z = mix(POSITION.w, POSITION.z, 0.1);
+	}
 }
 
 #include "res://shaders/ks_cel.gdshaderinc"

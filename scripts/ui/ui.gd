@@ -158,6 +158,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("ui_cancel"):
 		if choice_open: close_choice(); Bus.emit("choiceCancel")   # V6.2: Esc = decide later
 		elif pause_open: close_pause()
+		elif Nb.v("Battle", "active", false) and mode == "none" and Nb.do("Captain", "esc_village", [], false): pass   # V6.2: Esc in the village pops him out
 		elif Nb.v("Battle", "active", false) and mode == "none": open_pause()
 		else: return
 		get_viewport().set_input_as_handled()

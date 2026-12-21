@@ -140,6 +140,8 @@ func _init() -> void:
 	_revive()
 	C.arms.set_main(C, "axe", 0)
 	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
+	var fe = S.enemies.list[0]   # a ram right in front, so the bites land whatever the field looks like
+	fe.alive = true; fe.hp = 400.0; fe.x = 0.0; fe.z = 3.2
 	for i in 10: _tick()
 	var fury := 0.0
 	for k in 3:   # the peak: a bite fills it, and it ebbs (or a Blood Rage spends it) between swings
@@ -525,6 +527,79 @@ func _init() -> void:
 	Ar.changed(); C.set_look(3); Sv.data.capXp = 0; C.refresh_stats()
 	_check(lv_now == 4 and lvls.has(4) and absf(hp_l4 - hp_l1 - 15.0) < 0.01 and look_id == "t6" and tiers_ok and armored,
 		"level: a boss cut takes him to Lv %d (hp %.0f -> %.0f); gear at +30 dresses him in look %s (%s), armour %.0f" % [lv_now, hp_l1, hp_l4, look_id, tiers_ok, C.armor])
+
+	# 19. the castle: F at the wall leaps him into the courtyard (village view), Tab pops him out where he came in, the wall is
+	# solid on foot, WASD in the village walks him and past the wall hands him back, Q leaps him out toward the fight
+	_revive()
+	var Bt := root.get_node("Battle")
+	var Cs := root.get_node("Castle")
+	var b_act: bool = Bt.active
+	Bt.active = true
+	var wr: float = Cs.wall_r()
+	var vin := [0]
+	root.get_node("Bus").on("villageIn", func(_a = null, _b = null, _c = null): vin[0] += 1)
+	C.x = 0.0; C.z = wr + 2.0; C.y = C.ground_y(C.x, C.z); C.yaw = PI; C.cam_yaw = PI; C.act = null; C.air = false
+	C.inp.interact_hit = true; _tick()
+	var in_court: bool = not C.ctl and C.in_village() and vin[0] == 1 and absf(C.z - 5.2 * float(Cs._S)) < 0.5
+	var esc_ok: bool = C.esc_village() and C.ctl
+	C.release_control(); C.x = 0.0; C.z = 3.0; C.mode = "idle"
+	C.inp.interact_hit = false
+	C.x = 0.0; C.z = wr + 2.0; C.yaw = PI; C.cam_yaw = PI; C.take_control()
+	C.inp.interact_hit = true; _tick()
+	C.take_control()
+	var popped: bool = C.ctl and Vector2(C.x, C.z).length() > wr + 1.0 and absf(angle_difference(C.yaw, 0.0)) < 0.5
+	C.x = 0.0; C.z = wr + 0.2; C.inp.move = Vector2(0, 1); C.cam_yaw = PI
+	for i in 20: _tick()
+	var solid: bool = Vector2(C.x, C.z).length() >= wr + 0.6
+	C.inp.move = Vector2.ZERO
+	C.release_control()
+	C.x = 0.0; C.z = 2.0
+	var Cm := root.get_node_or_null("Cam")
+	if Cm: Cm.mode = "strategic"; Cm.yaw = 0.0
+	C.inp.move = Vector2(0, 1)
+	var walked_out := false
+	for i in 120:
+		_tick()
+		if C.ctl: walked_out = true; break
+	C.inp.move = Vector2.ZERO
+	C.release_control()
+	C.x = 0.0; C.z = 3.0; C.mode = "idle"
+	var lo: bool = C.leap_out()
+	for i in 80: _tick()
+	var leapt_out: bool = lo and C.ctl and C.mode != "leap" and Vector2(C.x, C.z).length() > wr
+	var no_keep: bool = Cs.keep_ready() or not C.leap_castle(null, true)
+	Bt.active = b_act
+	_check(esc_ok and in_court and popped and solid and walked_out and leapt_out and no_keep,
+		"castle: (Esc out %s) in over the wall %s, popped out %s, wall solid %s, walked out of the village %s, leapt out %s, keep denied %s" % [esc_ok, in_court, popped, solid, walked_out, leapt_out, no_keep])
+
+	# 20. orders when he isn't driven: run to a spot, run for a far tower the player picked (the view follows) and leap in at 7 m,
+	# and out on the field cut at a ram that is already on him
+	_revive()
+	C.release_control()
+	C.x = 30.0; C.z = 30.0; C.y = C.ground_y(C.x, C.z); C.act = null; C.mode = "idle"
+	C.move_to(36.0, 30.0)
+	for i in 120: _tick()
+	var arrived: bool = C.order == null and absf(C.x - 36.0) < 1.0 and C.mode == "idle"
+	var tw = C.towers()[0]
+	C.x = float(tw.x) + C.hop_range + 6.0; C.z = float(tw.z); C.y = C.ground_y(C.x, C.z)
+	var asked: bool = C.request_tower(tw, { player = true })
+	var chasing: bool = C.chase and C.mode == "move"
+	var reached := false
+	for i in 240:
+		_tick()
+		if C.mode == "tower" and C.in_tower == tw: reached = true; break
+	C.leave_tower(false, true)
+	C.release_control()
+	var foe = S.enemies.list[0]
+	var fpos := Vector2(foe.x, foe.z)
+	foe.x = 20.0; foe.z = 20.0   # out on the field (inside 8.6 m he leaves them to the castle)
+	C.x = foe.x; C.z = foe.z - 1.5; C.y = C.ground_y(C.x, C.z); C.act = null; C.mode = "idle"; C.order = null
+	var fh0: int = foe.hits
+	for i in 60: _tick()
+	var defended: bool = foe.hits > fh0
+	foe.x = fpos.x; foe.z = fpos.y
+	_check(arrived and asked and chasing and reached and defended,
+		"orders: ran to the spot %s, ran for the far tower %s (chase %s) and leapt in %s, defended himself %s" % [arrived, asked, chasing, reached, defended])
 
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)

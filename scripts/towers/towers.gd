@@ -102,7 +102,7 @@ func restore_recs(recs: Array) -> void:
 		else:
 			t.spent = 0.0
 			for k in enh: t.spent += round(30 * pow(1.32, k))
-		t.compute_stats()
+		t.compute_stats(); t.build_modules()
 		t.god_saved = bool(td.get("god", false)); t.check_god(true)
 		if t.dur_max > 0: t.dur = t.dur_max * clampf(float(td.get("dur", 100)) / 100.0, 0.05, 1.0)
 		KsU.call_sys("Units", &"sync_tower", [t])

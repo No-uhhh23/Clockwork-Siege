@@ -63,6 +63,8 @@ static func ground_y(x: float, z: float) -> float:
 static func fx(method: StringName, args: Array = []) -> void:
 	var n := node("FX")
 	if n and n.has_method(method): n.callv(method, args)
+	elif n and (n.get(method if method != &"spark" else &"spk") is FxPool):   # V6.2 FX.add.add(...), FX.spk.add(...): a pool by name
+		n.get(method if method != &"spark" else &"spk").callv("add", args)
 	elif method in [&"beam", &"bolt", &"streak"]:
 		# two callers' orders: port (.., width, col) and V6.2 FX.bolt/streak (.., col, width): take whichever is the colour
 		var a6: Variant = args[6] if args.size() > 6 else 0.1
@@ -76,7 +78,7 @@ static func sfx(name: String, o: Dictionary = {}) -> void:
 
 static func shake(k: float, x: float = INF, z: float = 0.0) -> void:
 	var n := node("Cam")
-	if n == null or n.get_viewport().get_camera_3d() == null: return
+	if n == null or n.get_viewport().get_camera_3d() == null or ("camera" in n and n.get("camera") == null): return
 	if x == INF:
 		if n.has_method(&"shake"): n.shake(k)
 	elif n.has_method(&"shake_at"): n.shake_at(k, x, z)
