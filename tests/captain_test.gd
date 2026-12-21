@@ -541,6 +541,11 @@ func _init() -> void:
 	C.x = 0.0; C.z = wr + 2.0; C.y = C.ground_y(C.x, C.z); C.yaw = PI; C.cam_yaw = PI; C.act = null; C.air = false
 	C.inp.interact_hit = true; _tick()
 	var in_court: bool = not C.ctl and C.in_village() and vin[0] == 1 and absf(C.z - 5.2 * float(Cs._S)) < 0.5
+	var esc_ok: bool = C.esc_village() and C.ctl
+	C.release_control(); C.x = 0.0; C.z = 3.0; C.mode = "idle"
+	C.inp.interact_hit = false
+	C.x = 0.0; C.z = wr + 2.0; C.yaw = PI; C.cam_yaw = PI; C.take_control()
+	C.inp.interact_hit = true; _tick()
 	C.take_control()
 	var popped: bool = C.ctl and Vector2(C.x, C.z).length() > wr + 1.0 and absf(angle_difference(C.yaw, 0.0)) < 0.5
 	C.x = 0.0; C.z = wr + 0.2; C.inp.move = Vector2(0, 1); C.cam_yaw = PI
@@ -564,8 +569,8 @@ func _init() -> void:
 	var leapt_out: bool = lo and C.ctl and C.mode != "leap" and Vector2(C.x, C.z).length() > wr
 	var no_keep: bool = Cs.keep_ready() or not C.leap_castle(null, true)
 	Bt.active = b_act
-	_check(in_court and popped and solid and walked_out and leapt_out and no_keep,
-		"castle: in over the wall %s, popped out %s, wall solid %s, walked out of the village %s, leapt out %s, keep denied %s" % [in_court, popped, solid, walked_out, leapt_out, no_keep])
+	_check(esc_ok and in_court and popped and solid and walked_out and leapt_out and no_keep,
+		"castle: (Esc out %s) in over the wall %s, popped out %s, wall solid %s, walked out of the village %s, leapt out %s, keep denied %s" % [esc_ok, in_court, popped, solid, walked_out, leapt_out, no_keep])
 
 	# 20. orders when he isn't driven: run to a spot, run for a far tower the player picked (the view follows) and leap in at 7 m,
 	# and out on the field cut at a ram that is already on him

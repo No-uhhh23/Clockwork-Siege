@@ -502,8 +502,9 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   once, any other tower = FX.streak + straight into the seat; a wrecked automaton is denied. interact_target skips the barracks he
   leads, so F there reaches the next tower.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
-- Small leftovers: Esc in the village (Game owns Esc), enshrining a carried relic at the wall, Castle.hideFoot in the courtyard,
-  the guard's probes ignore finger skinning, tuning everything by hand on Noah's PC.
+- Esc in the village pops him out (UI's ui_cancel asks Captain.esc_village() before opening the pause menu). The carried relic is
+  enshrined by Loot (fine as is); V6.2's Castle.hideFoot was never set (dead code). Left: the guard's probes ignore finger skinning,
+  tuning everything by hand on Noah's PC.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 

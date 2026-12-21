@@ -600,6 +600,14 @@ func _village_key(ev_: InputEvent) -> void:
 	if H and H.get("sel") is Object and H.get("sel").get("form") != null: return   # a selected tower: Game's Q possesses it
 	if in_village() and (pop_out() or leap_out()): get_viewport().set_input_as_handled()
 
+## Esc in the village with the castle (or nothing) selected: straight back out beside the wall (V6.2 batch 42). UI asks first.
+func esc_village() -> bool:
+	if ctl or not in_village(): return false
+	var H := _n("Hud")
+	var sel = H.get("sel") if H else null
+	if sel != null and sel != _n("Castle"): return false
+	return pop_out()
+
 ## a test or bot drives him: press(name) for one frame, or set inp fields directly
 func press(name: String) -> void: inp[name] = true
 func _clear_hits() -> void:
