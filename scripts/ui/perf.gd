@@ -125,7 +125,16 @@ func apply_tier() -> void:
 	vp.scaling_3d_scale = dyn_scale
 	RenderingServer.directional_shadow_atlas_set_size(int(Q.shadow), true)
 	vp.mesh_lod_threshold = 1.0 if idx(key()) >= 3 else 2.0 if idx(key()) == 2 else 4.0
+	apply_world()
 	Bus.emit("perfTier", key(), Q)
+
+## V6.2 Perf.applyWorld: the meadow's size and how much grass / far woods are drawn on this tier
+func apply_world() -> void:
+	var W := Nb.node("World")
+	if W == null or not W.has_method("thin"): return
+	var Q: Dictionary = QUALITY.get(key(), QUALITY.high)
+	W.set_tier(key())
+	W.thin(float(Q.get("flora", 1.0)), float(Q.get("far", 1.0)))
 
 func want_aud() -> String:
 	var S := Save.settings()

@@ -119,6 +119,8 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 		meadow = MEADOW.new()
 		meadow.build(self, tgrid, root)
 		meadow.tier(meadow_tier)
+	var Pf := get_node_or_null("/root/Perf")   # V6.2 batch 33: the quality tier thins grass / far woods as soon as a map is built
+	if Pf and Pf.has_method("apply_world"): Pf.apply_world()
 	gates = []
 	var g_of := {}
 	for gi in md.gates.size():
@@ -754,9 +756,13 @@ func set_tier(key: String) -> void:
 	if meadow:
 		meadow.tier(key)
 
-## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier)
+## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier); where the
+## meadow grows, only 0.3 of the old grass tufts (batch 46). The exported points are already in V6.2's shuffled order.
+var _thin_k := Vector2(1, 1)
 func thin(flora_k: float, far_k: float) -> void:
+	_thin_k = Vector2(flora_k, far_k)
+	var tuft := 0.3 if meadow and meadow.on else 1.0
 	for p in props:
 		var mm: MultiMesh = p.mm.multimesh
-		var k := far_k if p.far else (flora_k if p.type in ["grass", "fern"] else 1.0)
-		mm.visible_instance_count = int(round(mm.instance_count * k)) if k < 1.0 else -1
+		var k := far_k if p.far else (flora_k * (tuft if p.type == "grass" else 1.0) if p.type in ["grass", "fern"] else 1.0)
+		mm.visible_instance_count = maxi(1, int(round(mm.instance_count * k))) if k < 1.0 else -1

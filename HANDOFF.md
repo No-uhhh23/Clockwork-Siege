@@ -17,7 +17,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.
    Chunk 2 DONE (Dec 20): the Meadow grass tile, flora wind + see-through, ground levelled under bought posts.
    Look gaps (pads too dark, snow too blue) and the meadow's scorch: fixed by FX chunks 2 + 4 (see "FX, fracture, render look").
-   Still open: the Perf thread calling World.set_tier(key) / World.thin(flora, far).
+   Perf now calls World.set_tier(key) / World.thin(flora, far) (Dec 21, `Perf.apply_world`, V6.2 applyWorld: on every tier change and
+   after each World.build; grass tufts x0.3 where the meadow grows). Nothing open for brief 1.
 2. **Enemies + Waves + Battle** (09-10, 18-19): **chunk 1 DONE (Dec 20)**, see "Enemies, Waves, Battle" below.
    Still open: Spill (batch 46) (Frac + Enemies' inline FX landed with the FX thread),
    HeartBoss, tower-side bits of Battle (raiseTower / resetTower / upgrade live with Towers: use Battle.use_right()).
