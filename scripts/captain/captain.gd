@@ -319,6 +319,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		var hp0 = ev(bt, "autoHp", null) if bt != null else null
 		pilot = { id = id, grade = grade, style = R.meta.get("style", ""), arms = arms, A = A, st = st, rig = R, saved = saved, t = bt, hp_max = hm, hp = minf(hm, float(hp0)) if hp0 != null else hm }
 		rig = R
+		saved.g.visible = true   # (Units hid his own body while no automaton rig existed; the saved rig is hidden by its root)
 		act = null; combo_n = 0; _ps_on = false
 		if trail: trail.clear()
 	elif pilot != null:
@@ -327,7 +328,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		if P.t != null and P.t is Object and "autoHp" in P.t: P.t.autoHp = P.hp
 		P.rig.root.queue_free()
 		rig = P.saved
-		rig.root.visible = true
+		rig.root.visible = true; rig.g.visible = true
 		act = null; _ps_on = false
 		if trail: trail.clear()
 
