@@ -91,7 +91,7 @@ func update(dt: float, towers: Array) -> void:
 		(t.sun_g.get_node("ring") as Node3D).rotation.z = time * 0.5
 		if dt > 0 and t.sun_k > 0.7 and randf() < dt * 5:
 			var a := randf() * TAU
-			KsU.fx(&"spark", [P.x + cos(a) * 3, P.y + (randf() - 0.5) * 2.4, P.z + sin(a) * 3, -cos(a) * 5, 0, -sin(a) * 5, 0.5, [1.6, 0.4, 3]])
+			KsU.fx(&"spark", [P.x + cos(a) * 3, P.y + (randf() - 0.5) * 2.4, P.z + sin(a) * 3, -cos(a) * 5, 0, -sin(a) * 5, 0.5, 0.11, 0.03, [1.6, 0.4, 3], 1, [0.6, 0.1, 1.4], 0, 0, 0.05])   # V6.2 FX.spk.add
 	if not (dt > 0): return
 	var C := KsU.combat(); var keep: Array = []
 	for d in drops:

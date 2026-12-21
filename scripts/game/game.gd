@@ -41,6 +41,14 @@ var _ext_idle_t := 0.0
 var _down_at := Vector2.ZERO
 var _sim_rate := 60.0
 var _in_sim := false
+var _simulating := false     # inside simulate(): nothing is drawn, so no Interp
+var interp_on := true          # tests can turn Interp off to compare
+var interp := KsInterp.new()     # V6.2 Interp (batch 43): foes, troops and shots drawn between their last two fixed steps
+
+## Runs a callable every frame at a given process priority (Interp: apply before everything draws, restore after).
+class _FrameHook extends Node:
+	var f: Callable
+	func _process(_dt: float) -> void: f.call()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -48,6 +56,8 @@ func _ready() -> void:
 	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
 	story = KsStory.new(); story.name = "Story"; add_child(story)
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
+	for h in [["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()]]:
+		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
 	_actions()
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
 	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
@@ -124,6 +134,7 @@ func _running() -> bool:
 func step_sim(dt: float) -> void:
 	sim_t += dt
 	_in_sim = true
+	if not _simulating and Nb.node("Enemies"): interp.capture(Enemies.list, Nb.v("Units", "list", []), Nb.v("Combat", "projs", []))   # V6.2 Interp.capture (sims draw nothing)
 	_guard("battle", func(): Nb.do("Battle", "step", [dt]))   # Battle.update + Waves.siege + Enemies.update
 	for n in SIM_SYS:
 		var s := Nb.node(n)
@@ -136,6 +147,14 @@ func _guard(name: String, f: Callable) -> void:
 	f.call()
 
 # ================================================================================================= per frame
+## V6.2 Interp.apply (Game.frame, just before the camera and drawing): only while the fixed step is running, at the fraction of the
+## way to the next tick. Shots are redrawn here (Combat draws them in its step).
+func _interp_apply() -> void:
+	if not interp_on or not _running() or _simulating or Engine.time_scale <= 0.0:
+		interp.clear(); return
+	interp.apply(Engine.get_physics_interpolation_fraction())
+	if interp.on: Nb.do("Combat", "render")
+
 func _process(delta: float) -> void:
 	var real_dt := minf(0.1, delta / maxf(Engine.time_scale, 1e-3))
 	real_t += real_dt; frame_n += 1
@@ -625,6 +644,7 @@ func simulate(o: Dictionary = {}) -> Dictionary:
 	var un1: Callable = Bus.on("waveStart", func(w = null, _b = null, _c = null): log.append({"w": w, "gate": B.gate, "t": roundi(B.stats.time), "en": Nb.v("Enemies", "count", 0), "ms": 0.0}))
 	var un2: Callable = Bus.on("attractEnd", func(_a = null, _b = null, _c = null): end.s = B.state)
 	var step_us := 0; var worst_us := 0
+	_simulating = true; interp.clear()
 	while steps < max_steps:
 		var a := Time.get_ticks_usec()
 		step_sim(dt)
@@ -639,6 +659,7 @@ func simulate(o: Dictionary = {}) -> Dictionary:
 			B.state = "victory"; B.continue_free(); end.s = ""
 		if o.has("waves") and B.wave >= int(o.waves) and B.state == "between": break
 		if Time.get_ticks_msec() - t0 > int(o.get("wall", 600000)): break
+	_simulating = false
 	un1.call(); un2.call()
 	bot.on = false; bot.possess_sim = false
 	S.autoWave = prev_auto
