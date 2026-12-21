@@ -1,7 +1,7 @@
 // Exports the castle's looks from V6.2 (section 20 CASTLE): every relic stage 1..50, the castle works' dressing, the cannon
 // turntables, the outer wall sections and the spike ring, and the keep weapons. GLBs go to <outDir>/castle/ (NOT the Godot project:
 // tools/castle_pack.gd turns them into compressed Godot scenes in assets/castle/, ~5x smaller than the GLBs).
-// usage: node export_castle.js <outDir> [stages|works|perim|guns|keep ...] [--ash]
+// usage: node export_castle.js <outDir> [stages|works|perim|guns|keep|boons ...] [--ash]
 //   stage_<s>.glb       nodes body (shapes + spin parts), kit (the castle kit's shapes), kit_det (its fine relief, hidden on low tiers)
 //   stage_<s>.json      wallH, top, weaponAt, shrine, vents, pillars, gates, keepSpec, wr, S, k, cannons (works slots), sniper windows
 //   works_<s>.glb       meshes <piece>_body / _kit / _kit_det per works piece: cannon_1..6 (timber platforms, tiers 1-2), bell, forge, shrine_1..4, gate_1..5,
@@ -132,6 +132,21 @@ const SUF = ASH ? '_ash' : '';
     }).catch(e => ({ err: String(e) }));
     if (r.err) console.log('\nkeep FAIL', r.err.slice(0, 300));
     else { for (const k in r.files) save(k + SUF, r.files[k]); fs.writeFileSync(`${OUT}/keep${SUF}.json`, JSON.stringify(r.meta)); console.log('\nkeep', Object.keys(r.files).length); }
+  }
+  // ---- the Castle Dragon boon (Boons.dragonBuild, batch 51): dragon.glb, meshes part_0 (head) .. part_17 (body, tail last); the legs
+  // ride their body part as children leg_<k> (Boons.fly paddles them). dragon.json: seg (each part's size), leg phases.
+  if (want('boons')) {
+    const r = await p.evaluate(async () => {
+      const D = K.B47.Boons.dragonBuild(), g = new KX.T.Object3D(); g.name = 'dragon';
+      D.parts.forEach((m, i) => {
+        const q = new KX.T.Mesh(m.geometry, m.material); q.name = 'part_' + i; g.add(q);
+        m.children.forEach(c => { const L = D.legs.findIndex(l => l.m === c); const lm = new KX.T.Mesh(c.geometry, c.material); lm.name = 'leg_' + L; lm.position.copy(c.position); lm.scale.copy(c.scale); q.add(lm); });
+      });
+      D.g.parent && D.g.parent.remove(D.g);
+      return { glb: await XC.glb(g), meta: { seg: D.seg, legs: D.legs.map(l => l.ph) } };
+    }).catch(e => ({ err: String(e) }));
+    if (r.err) console.log('\nboons FAIL', r.err.slice(0, 300));
+    else { save('dragon', r.glb, r.meta); console.log('\nboons dragon'); }
   }
   // ---- the works cannon on its turntable ----
   if (want('guns')) {

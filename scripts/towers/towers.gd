@@ -16,8 +16,14 @@ var auto_tick := true
 var layer: Node3D
 var _hear := {}; var _hear_at := -9.0
 
+var black_sun: KsBlackSun
+var chain_saw: KsChainSaw
+
 func _ready() -> void:
 	layer = Node3D.new(); layer.name = "TowerLayer"; add_child(layer)
+	var fxl := Node3D.new(); fxl.name = "TowerFx"; add_child(fxl)   # chain links and black suns (kept apart from the tower models)
+	black_sun = KsBlackSun.new(fxl)
+	chain_saw = KsChainSaw.new(fxl)
 
 func _process(delta: float) -> void:
 	if auto_tick: update(delta)
@@ -39,6 +45,7 @@ func build(plot: Variant, path: Array, v: Variant = null) -> Tower:
 func clear() -> void:
 	for a in up_list: _up_finish(a)
 	up_list.clear()
+	black_sun.clear(list); chain_saw.clear()
 	for t in list: t.destroy()
 	list.clear(); share_pool = 0; k_share = 0; max_level = 1; bolts.clear()
 
@@ -46,6 +53,71 @@ func kill_pts(e: Variant) -> float:
 	var K: Dictionary = KsData.table("kill_k")
 	var k := float(K.boss) if KsU.g(e, &"boss", false) else float(K.warlord) if KsU.g(e, &"warlord", false) else float(K.brute) if KsU.g(e, &"brute", false) else float(K.get(KsU.size(e), 1))
 	return k / KsU.f(e, &"lk", 1.0) / (1.0 if KsU.g(e, &"boss", false) or KsU.g(e, &"warlord", false) else kill_swell())
+
+## V6.2 Battle.ascendGod: the player chooses TITAN form for one tower (paying its price); any other TITAN gives it up.
+## The UI's tower panel calls this from its "godyes" button (and shows Tower.god / god_cost() / ups() / GOD_AT).
+func ascend_god(t: Tower) -> bool:
+	if t == null or not t.form or not t.god or t.god_on or t.broken: return false
+	var c := t.god_cost()
+	var loot := KsU.node("Loot")
+	if loot and loot.has_method(&"spend") and not loot.spend(c):
+		KsU.call_sys("Hud", &"toast", ["TITAN form costs %d gold" % int(c)]); return false
+	for o in list: if o != t and o.god_on: o.lose_god()
+	t.god_saved = true; t.check_god(true); t.god_saved = false
+	if not t.god_on: return false
+	t.spent += c
+	t.ascend_fx()
+	snapshot()
+	return true
+
+## V6.2 Battle.towerRecs: SAVE.run.towers (same keys as V6.2, so KRKR1 save codes carry over)
+func tower_recs() -> Array:
+	var out: Array = []
+	for t in list:
+		if not t.form: continue
+		var r: Variant = t.rally
+		out.append({"plot": int(KsU.g(t.plot, &"i", 0)), "path": Possess.form_path(t.form), "vow": t.vow, "xp": roundi(t.xp), "kp": snappedf(t.kp, 0.1),
+			"xpV": roundi(t.xp_v), "stars": t.stars, "mode": t.mode, "modeSet": t.mode_set, "rally": [KsU.g(r, &"x", 0.0), KsU.g(r, &"z", 0.0)] if r != null else null,
+			"dmg": roundi(t.dmg_total), "kills": t.kills, "enh": t.enh, "spent": roundi(t.spent), "dur": roundi(t.dur / t.dur_max * 100) if t.dur_max > 0 else 100,
+			"eng": t.engineer != null, "god": t.god_on})
+	return out
+
+## V6.2 Battle.restore's tower half
+func restore_recs(recs: Array) -> void:
+	var W := KsU.node("World"); var plots: Array = W.plots if W and W.get("plots") is Array else []
+	var KL: Variant = KsData.table("kill_level")
+	for td in recs:
+		var i := int(td.get("plot", -1))
+		if i < 0 or i >= plots.size() or KsU.g(plots[i], &"tower") != null: continue
+		var t := create(plots[i])
+		for f in td.get("path", []): t.choose("bushi" if f == "yari" or f == "kobo" else str(f), false)
+		if td.get("vow"): t.choose(str(td.vow), false)
+		t.xp = float(td.get("xp", 0)); t.stars = int(td.get("stars", 0)); t.mode = str(td.get("mode", "first")); t.mode_set = bool(td.get("modeSet", false))
+		t.kp = float(td.kp) if td.get("kp") != null else float(KL[t.level]) if KL is Array and t.level < KL.size() else 0.0
+		t.xp_v = float(td.get("xpV", 0)); t.dmg_total = float(td.get("dmg", 0)); t.kills = int(td.get("kills", 0))
+		if not t.form: continue
+		var enh := int(td.get("enh", 0)) + int(td.get("fireRate", 0))
+		t.enh = enh
+		if td.get("spent") != null: t.spent = float(td.spent)
+		else:
+			t.spent = 0.0
+			for k in enh: t.spent += round(30 * pow(1.32, k))
+		t.compute_stats()
+		t.god_saved = bool(td.get("god", false)); t.check_god(true)
+		if t.dur_max > 0: t.dur = t.dur_max * clampf(float(td.get("dur", 100)) / 100.0, 0.05, 1.0)
+		KsU.call_sys("Units", &"sync_tower", [t])
+		var r: Variant = td.get("rally")
+		if r is Array and r.size() == 2 and t.st.get("kind") == "units": KsU.call_sys("Units", &"set_rally", [t, r[0], r[1]])
+		if td.get("eng"): KsU.call_sys("Villagers", &"assign", [t, true])
+
+## V6.2 Battle.snapshotTowersOnly
+func snapshot() -> void:
+	var B := KsU.node("Battle"); var S := KsU.node("Save")
+	if B == null or S == null or bool(B.get("attract")): return
+	var run: Variant = S.data.get("run")
+	if not (run is Dictionary) or int(run.get("map", -1)) != int(B.get("map_idx")): return
+	run.towers = tower_recs()
+	if S.has_method(&"persist"): S.persist()
 
 ## V6.2 killSwell: when the siege director grows the horde a kill counts for less (Waves.siege.kill_swell, Enemies thread)
 func kill_swell() -> float:
@@ -57,6 +129,9 @@ func kill_swell() -> float:
 func kill_credit(t: Tower, e: Variant) -> void:
 	if t == null or not t.form: return
 	var v := kill_pts(e); var K: Dictionary = KsData.table("kill_k")
+	var C := KsU.node("Castle"); var M := KsU.node("Meta")
+	if C and C.has_method(&"vet_k"): v *= float(C.vet_k())   # batch 37b: Veteran Crews
+	if M and M.get("xp_mul") != null: v *= float(M.xp_mul)
 	t.add_kills(v * (Tower.POSSESS_XP if t.possessed else 1.0))
 	for o in KsU.g(e, &"t_ast", []): if o != t and o is Tower and o.form and list.has(o): o.add_kills(v * float(K.assist))
 	k_share += v * float(K.share)
@@ -137,7 +212,10 @@ func update(dt: float) -> void:
 			t.haste = maxf(t.haste, float(a.haste) * tk * (1.5 if s.possessed else 1.0))
 			if a.get("dmg"): t.aura_dmg = maxf(t.aura_dmg, float(a.dmg) * tk)
 			if a.get("rangeUp"): t.aura_range = maxf(t.aura_range, float(a.rangeUp))
+	chain_saw.begin()
 	for t in list: t.update(dt)
+	chain_saw.end()
+	black_sun.update(dt, list)
 	tower_up_update(dt)
 	# spirit share: a slice of all damage XP flows to every tower, weighted toward the ones behind
 	share_t -= dt

@@ -13,6 +13,9 @@ const SNOOZE := 20.0
 var snooze := {}          # tower -> sim time it may ask again
 var queue: Array = []     # choices waiting for the open one to close
 var reset_ask: Variant = null
+var god_ask: Variant = null   # the tower whose "Ascend to TITAN?" is open
+const GOD_AT := 25
+const GOD_NAME := {"A": "Titan's Roar", "B": "Divine Judgment", "C": "Heaven's Barrage"}
 var menu_t: Variant = null
 var _menu_paused := false
 var _clock := 0.0
@@ -248,6 +251,7 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 	head.add_child(pic); head.add_child(hv)
 	head.tooltip_text = str(V.desc if V else T.get("desc", ""))
 	v.add_child(head)
+	_god_row(t, v, redraw)
 	# 1 · the free upgrade, earned by fighting
 	var ready: bool = t.can_upgrade()
 	if t.level < 3 and ready:
@@ -334,6 +338,56 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 		rb.flat = true; rb.tooltip_text = "Reset: pick a different path for this plot. You get back half the gold spent on it and keep half its XP. Asks first."
 		rb.size_flags_horizontal = Control.SIZE_SHRINK_END
 		v.add_child(rb)
+
+## TITAN form (V6.2 batch 12): a progress bar to GOD_AT upgrades, then a big gold button with a "sure?", then the TITAN row.
+## Only one tower holds it; asking on another says which tower loses it. Towers.ascend_god(t) spends, strips and plays it.
+func god_name(t: Variant) -> String:
+	return str(t.god_name()) if t.has_method("god_name") else str(GOD_NAME.get(str(t.branch), ""))
+
+func god_holder(t: Variant) -> Variant:
+	for o in Nb.v("Towers", "list", []):
+		if o != t and is_instance_valid(o) and o.get("god_on"): return o
+	return null
+
+func _god_row(t: Variant, v: VBoxContainer, redraw: Callable) -> void:
+	if not t.has_method("ups"): return
+	var ups: int = int(t.ups())
+	var gat: int = int(t.get_script().get_script_constant_map().get("GOD_AT", GOD_AT))
+	var on := bool(t.get("god_on")) if t.get("god_on") != null else false
+	var ok := bool(t.get("god")) if t.get("god") != null else false
+	if on:
+		var r := Kit.hbox(8, [Kit.icon("t_god", Kit.GOLD2, 22), Kit.label("TITAN", 15, Kit.GOLD2), Kit.label(god_name(t), 13)])
+		r.tooltip_text = "TITAN form: every few seconds it unleashes %s" % god_name(t)
+		v.add_child(r); return
+	if not ok or not t.has_method("god_cost"):
+		var r := Kit.hbox(8)
+		r.add_child(Kit.icon("t_god", Kit.DIM, 18))
+		var pb := Kit.pbar(minf(1.0, float(ups) / gat), Kit.GOLD, 6); pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(pb); r.add_child(Kit.label("%d/%d" % [ups, gat], 12, Kit.DIM))
+		r.tooltip_text = "TITAN form can be chosen at %d upgrades (evolutions, reinforcements and vow stars). It gains a new power: %s." % [gat, god_name(t)]
+		v.add_child(r); return
+	var gc: float = float(t.god_cost())
+	var other: Variant = god_holder(t)
+	if god_ask == t:
+		var a := Kit.hbox(8)
+		a.add_child(Kit.icon("t_god", Kit.GOLD2, 22))
+		var q := ("Move TITAN form here? [b]%s[/b] loses it." % tname(other)) if other else "Ascend this tower to TITAN form?"
+		var l := Kit.rich("%s [color=#ffd27a][b]%s[/b][/color]" % [q, Kit.fmt(gc)], 13); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		a.add_child(l)
+		a.add_child(Kit.btn("Yes", "", func():
+			god_ask = null
+			if not Nb.do("Towers", "ascend_god", [t], false): Nb.sfx("deny")
+			redraw.call(), "BtnGold", 13))
+		a.add_child(Kit.btn("No", "", func(): god_ask = null; Nb.sfx("ui"); redraw.call(), "", 13))
+		v.add_child(a); return
+	var b := Kit.btn("Ascend to TITAN  %s" % Kit.fmt(gc), "t_god", func():
+		if float(Loot.gold) < gc:
+			Nb.sfx("deny"); Nb.do("Hud", "toast", ["TITAN form costs %s gold" % Kit.fmt(gc)]); return
+		Nb.sfx("ui"); god_ask = t; redraw.call(), "BtnGold", 15)
+	b.set_meta("a", "god")
+	b.tooltip_text = "TITAN form: a new power every few seconds (%s). Only one tower can hold it.%s" % [god_name(t), ("\nMoves it from %s." % tname(other)) if other else ""]
+	if float(Loot.gold) < gc: b.modulate.a = 0.6
+	v.add_child(b)
 
 # ------------------------------------------------------------------ TowerMenu: U inside a tower (time stops, mouse free)
 func menu_target() -> Variant:
