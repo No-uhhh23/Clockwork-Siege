@@ -173,7 +173,7 @@ func _initialize() -> void:
 		if root.get_node("Captain").ctl: root.get_node("Captain").release_control()   # Game puts him on foot: the map view shows the panel
 		root.get_node("Cam").focus(t.x, t.z)
 		root.get_node("Hud").select(t)
-		for i in 120: await process_frame   # the field streams in and the view settles on the tower
+		for i in 10: await process_frame
 		await shot("tower_panel")   # with its range ring on the ground (brief 15)
 		root.get_node("Loot").gold = 4000
 		root.get_node("Castle").P.buffs.merge({"hp": 6, "cannon": 4, "gold": 3}, true)
