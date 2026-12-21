@@ -46,12 +46,50 @@ const SUF = ASH ? '_ash' : '';
       async glb(o) { return KX.glb(KX.conv(o)); },
     };
   }, ASH);
+  // ---- the castle kit's prototypes (KitB.proto: a turret, a gatehouse, the keep... made once, copied in under a matrix) are NOT
+  // merged into each stage's kit mesh: they go once into kitp.glb (node p_<id> with kit / kit_det meshes) and every stage lists its
+  // copies (stage_<s>.json "protos": {id: [[m0..m8 rows, tx, ty, tz], ...]}, in the stage kit mesh's frame). castle_pack.gd draws them
+  // as MultiMeshes over shared mesh resources: the same piece is stored once for all 50 stages.
+  await p.evaluate(() => {
+    const KB = window.KitB, P0 = KB.prototype.proto;
+    window.PLIB = {}; window.PREC = null;
+    window.PID = key => { let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+    // the copy is made as in V6.2 and its vertex/index ranges noted on the kit; only the stage kit's copies are later cut out of it
+    // (stripKit), so pieces nested in other pieces and copies in other kits (walls, works) stay as they are
+    KB.prototype.proto = function (B, key, W, gen) {
+      if (!window.PREC) return P0.call(this, B, key, W, gen);
+      const o = this.n, a = this.I0.length, b = this.I1.length;
+      P0.call(this, B, key, W, gen);
+      const p = KB.cache.get(key), id = window.PID(key); window.PLIB[id] = p;
+      (this._prec = this._prec || []).push({ id, M: this.M.slice(), o, n: p.n, a, ae: this.I0.length, b, be: this.I1.length });
+    };
+    const M0 = KB.prototype.mesh;
+    KB.prototype.mesh = function (kind) { const m = M0.call(this, kind); m.userData.kb = this; return m; };
+    // the stage kit mesh without its proto copies -> { id: [M, ...] }
+    window.stripKit = group => {
+      const out = {};
+      for (const o of group.children) {
+        const kb = o.userData && o.userData.kb; if (!kb || !kb._prec || !kb._prec.length) continue;
+        const R = kb._prec, cut = new Uint8Array(kb.n), map = new Int32Array(kb.n);
+        for (const r of R) { cut.fill(1, r.o, r.o + r.n); (out[r.id] = out[r.id] || []).push(r.M); }
+        let m = 0; for (let i = 0; i < kb.n; i++) map[i] = cut[i] ? -1 : m++;
+        const sub = (I, key) => { const keep = new Uint8Array(I.length); keep.fill(1); for (const r of R) keep.fill(0, r[key], r[key === 'a' ? 'ae' : 'be']); const J = []; for (let i = 0; i < I.length; i++) if (keep[i]) J.push(map[I[i]]); return J; };
+        const t = { n: m, P: new Float32Array(m * 3), N: new Float32Array(m * 3), C: new Float32Array(m * 3), F: new Float32Array(m * 3), I0: sub(kb.I0, 'a'), I1: sub(kb.I1, 'b') };
+        for (let i = 0; i < kb.n; i++) if (map[i] >= 0) for (const k of ['P', 'N', 'C', 'F']) for (let c = 0; c < 3; c++) t[k][map[i] * 3 + c] = kb[k][i * 3 + c];
+        if (t.I0.some(v => v < 0) || t.I1.some(v => v < 0)) throw new Error('stripKit: an index still points into a cut copy');
+        const g = KB.prototype.geometry.call(t); o.geometry = g;
+        const det = o.children.find(c => c.userData.kitDet);
+        if (det) { const d = new KX.T.BufferGeometry(); for (const k in g.attributes) d.setAttribute(k, g.attributes[k]); d.setIndex(new KX.T.BufferAttribute(Uint32Array.from(t.I1), 1)); det.geometry = d; }
+      }
+      return out;
+    };
+  });
   const save = (name, b64, meta) => { fs.writeFileSync(`${OUT}/${name}.glb`, Buffer.from(b64, 'base64')); if (meta) fs.writeFileSync(`${OUT}/${name}.json`, JSON.stringify(meta)); };
   // ---- stages + works ----
   const SL = process.env.STAGES ? process.env.STAGES.split(',').map(Number) : [...Array(50).keys()].map(i => i + 1);
   for (const s of SL) { if (!(want('stages') || want('works'))) break;
     const r = await p.evaluate(async ([s, doStage, doWorks]) => {
-      const C = K.Castle; K.castleStage(s, {}, null);
+      const C = K.Castle; window.PREC = doStage; K.castleStage(s, {}, null); window.PREC = null; const protos = doStage ? window.stripKit(C.group) : null;
       const out = {};
       const k = C._k, rk = C._S / k, info = C.info;
       if (doStage) {
@@ -61,7 +99,7 @@ const SUF = ASH ? '_ash' : '';
         C.P.works = { cannon: 6 }; const B0 = new K.MB(); B0.kd = new window.KitB(1); B0.push().s(k); C.addWorks(B0, info, { rk }); B0.pop();
         out.meta = { stage: s, tier: C.level, wallH: C.wallH, top: C.top, weaponAt: C.weaponAt, shrine: info.shrine.map(v => v * k), shrineLocal: info.shrine,
           vents: C.vents, pillars: C.pillars, gates: C.gateAngles, keepSpec: C.keepSpec || null, wr: C._wr, S: C._S, k, rk, base: info.base || 0,
-          cannons: C.cannons.map(c => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw })), snipers: sn, forgePos: null };
+          cannons: C.cannons.map(c => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw })), snipers: sn, forgePos: null, protos };
         C.P.works = { forge: 1 }; const B1 = new K.MB(); B1.kd = new window.KitB(1); B1.push().s(k); C.addWorks(B1, info, { rk }); B1.pop(); out.meta.forgePos = C.forgePos;
         C.P.works = {};
       }
@@ -81,6 +119,14 @@ const SUF = ASH ? '_ash' : '';
     if (r.stage) save('stage_' + s + SUF, r.stage, r.meta);
     if (r.works) save('works_' + s + SUF, r.works);
     process.stdout.write(s + ' ');
+  }
+  if (want('stages')) {   // the prototypes the stages copied, once each
+    const r = await p.evaluate(async () => {
+      const root = new KX.T.Object3D(); root.name = 'kitp'; let n = 0;
+      for (const id in window.PLIB) { const m = window.PLIB[id].mesh('castleK'), g = new KX.T.Group(); g.add(m); const node = XC.split(g, 'p_' + id); root.add(node); n++; }
+      return { glb: await XC.glb(root), n };
+    });
+    save('kitp' + SUF, r.glb); console.log('\nkit prototypes', r.n);
   }
   // ---- outer wall + spike ring: V6.2's own rebuildPerim with every section standing, at 7 stages (the ring widens with the stage) ----
   // perim_<b>_<m>.glb: nodes wall_<j>_body/kit/kit_det for the 8 sections (j = sector, angle j*45 deg), spikes (all 8 sections merged;

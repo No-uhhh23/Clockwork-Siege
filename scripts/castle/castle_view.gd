@@ -55,7 +55,7 @@ func build(s: int, instant: bool) -> void:
 	if body:
 		g.add_child(body)
 		# the castle's own material with V6.2's KS_HOLES: a breached wall sector is cut away (Walls.push drives it)
-		for mi in body.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).material_override = HOLES_MAT
+		for mi in body.find_children("*", "GeometryInstance3D", true, false): (mi as GeometryInstance3D).material_override = HOLES_MAT
 	# the works' dressing: the pieces whose level the castle has
 	var wk := _inst(DIR + "works_%d.scn" % s)
 	if wk:
@@ -246,7 +246,7 @@ func kit_lod(force := false) -> void:
 	_kit_full = full
 	for G in [group, old_group, perim]:
 		if G == null: continue
-		for n in G.find_children("*kit_det*", "MeshInstance3D", true, false): n.visible = full
+		for n in G.find_children("*kit_det*", "GeometryInstance3D", true, false): n.visible = full
 
 func update(dt: float) -> void:
 	var c := C()
