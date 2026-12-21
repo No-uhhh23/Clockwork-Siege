@@ -1031,6 +1031,10 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
   kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
   Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace).
+- **Done, bugs and spiders**: scrapbeetle, saru (crawler), inoshishi (siegebeetle), tsukiusagi (dollspider), hihi (jorogumo), kuroushi
+  (spikedcrawler), scuttlegrinder, gyuki (scorpion): S/M 19-24k triangles, L 30k, XL/XXL 42-44k. The three plated ones carry their own
+  chip-off plates (`plates: 1`, `B.setPart(0..3)`). gyuki's tail is held high over its back now (V6.2 curled it into itself, hiding the
+  mace). New kit parts: `K.spiderLeg`, `HD.at` / `HD.out` (a point on an ellipsoid and its outward direction, in `B.shell`'s degrees).
 - **Done, flyers and lanterns**: tori, scrapkite, aerosentinel, lantern, menlantern, tengudako (13-22k triangles). New kit parts for anything
   that flies: `K.batWing`, `K.prop` (rotor), `K.leaf` (feather / blade), `K.talon`, `K.lanternSkin`. In `B.sculpt`, once one part has a
   material `m`, give every part one: the parts without it take the nearest painted part's colour.
