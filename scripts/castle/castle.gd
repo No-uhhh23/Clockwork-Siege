@@ -588,11 +588,14 @@ func stop_off(e: Foe) -> float:
 	var wl := _sys("Walls")
 	if e.in_hole and wl: return wl.keep_off()
 	var hole := false
-	if wl and not e.kite and not e.boss and not e.brute and not e.get("train") and float(e.def.get("rad", 1)) * e.scale <= WALLSEG.big and wl.segs.size():
-		hole = wl.hole(sec_idx(atan2(e.z, e.x)))
+	var si := -1   # the section this foe faces (once a step per foe: this runs for every foe every step)
+	if wl and not e.kite and not e.boss and not e.brute and not e.train and float(e.def.get("rad", 1)) * e.scale <= WALLSEG.big and wl.segs.size():
+		si = sec_idx(atan2(e.z, e.x))
+		hole = wl.hole(si)
 	if not hole: e.hole_k = 0.0
 	if e.kite or e.past_outer or sec.is_empty(): return _thru(e, base) if hole else base
-	var s: Dictionary = sec[sec_idx(atan2(e.z, e.x))]
+	if si < 0: si = sec_idx(atan2(e.z, e.x))
+	var s: Dictionary = sec[si]
 	if not s.on or s.broken:
 		e.outer_sec = null
 		return _thru(e, base) if hole else base

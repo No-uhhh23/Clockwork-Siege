@@ -142,9 +142,18 @@ func step_sim(dt: float) -> void:
 	if bot.on: _guard("bot", func(): bot.update(dt, self))
 	_in_sim = false
 
+var prof_on := false   # tests (sim_test --prof, surge_profile) set it: usec per system summed in prof, worst single call in prof_worst
+var prof := {}
+var prof_worst := {}
 func _guard(name: String, f: Callable) -> void:
 	# GDScript has no try/catch: a failing call logs and returns null. Count calls so a test can spot a dead system.
+	if not prof_on:
+		f.call(); return
+	var t0 := Time.get_ticks_usec()
 	f.call()
+	var us := Time.get_ticks_usec() - t0
+	prof[name] = int(prof.get(name, 0)) + us
+	if us > int(prof_worst.get(name, 0)): prof_worst[name] = us
 
 # ================================================================================================= per frame
 ## V6.2 Interp.apply (Game.frame, just before the camera and drawing): only while the fixed step is running, at the fraction of the
@@ -158,6 +167,10 @@ func _interp_apply() -> void:
 func _process(delta: float) -> void:
 	var real_dt := minf(0.1, delta / maxf(Engine.time_scale, 1e-3))
 	real_t += real_dt; frame_n += 1
+	# V6.2 reads Perf.simH every frame: the horde governor (batch 51) drops the sim to 45/40/30 Hz while a big horde is on the
+	# field, and a tier change moves it too. Only speed changes used to reach the physics tick, so the governor never acted.
+	var sp := 1 if state == "title" else speed
+	if not is_equal_approx(float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)), _sim_rate): _apply_speed()
 	if hit_stop_t > 0.0: hit_stop_t -= real_dt
 	elif slow_mo_t > 0.0: slow_mo_t -= real_dt
 	if state == "title": _update_attract(real_dt)

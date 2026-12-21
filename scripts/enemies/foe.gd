@@ -200,6 +200,32 @@ var fl_r := 0.0
 # a boss's own state (Bosses)
 var boss_state: Variant = null
 var lod := false
+# Enemies' per-def cache (Enemies._cache_def) and the step's speed handed from pass 1 to pass 2
+var _cdef: Variant = null
+var _tr: Dictionary = {}
+var _rad := 1.0
+var _center := 0.6
+var _crad := 0.8
+var _len := 2.0             # Enemies.render: size_len(size), cached while size is _len_sz
+var _len_sz := ""
+var _spd := 0.0
+var _shell := false
+var _fam := ""
+var _regen := false
+var _mech := 0
+var _burst := false
+var _hopper := false
+var _charger := false
+var _atk_style: Array = [0.0, 0.0, 0.0]
+var _under: Variant = null
+var _under_len := 0.0
+var _sp := 0.0
+# the long-body ground lift's cached slice heights (Enemies pass 2) and where they were read
+var _lg := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])
+var _lx := INF
+var _lz := INF
+var _lyaw := 0.0
+var _lsc := 0.0
 
 func visible_to(detect: bool) -> bool:
 	return detect or not smoke or reveal_t > 0.0

@@ -7,23 +7,33 @@ const TAU_ := PI * 2.0
 
 static var _tree: SceneTree
 
+static var _sys := {}
 static func sys(name: String) -> Node:
+	var c: Variant = _sys.get(name)   # cached: a NodePath lookup per call was ~0.3 us, and the foe loop makes thousands
+	if c != null and is_instance_valid(c) and c.is_inside_tree(): return c
 	if _tree == null:
 		_tree = Engine.get_main_loop() as SceneTree
-	return _tree.root.get_node_or_null(NodePath(name)) if _tree else null
+	var nd: Node = _tree.root.get_node_or_null(NodePath(name)) if _tree else null
+	if nd: _sys[name] = nd
+	return nd
 
 ## Ground height (World.height_at once World is ported; flat 0 until then).
-static func height(x: float, z: float) -> float:
+static var _world: Object
+## The World autoload (cached; null while it isn't there). Hot paths (the foe loop, GamePath.at) call through this.
+static func world() -> Object:
+	if _world != null and is_instance_valid(_world): return _world
+	if OS.get_thread_caller_id() != OS.get_main_thread_id(): return null   # never look up nodes off the main thread
 	var w := sys("World")
-	if w and w.has_method("height_at"):
-		return w.height_at(x, z)
-	return 0.0
+	_world = w if w and w.has_method("height") and w.has_method("ground_y") else null
+	return _world
+
+static func height(x: float, z: float) -> float:
+	var w := world()
+	return w.height(x, z) if w else 0.0
 
 static func ground_y(x: float, z: float) -> float:
-	var w := sys("World")
-	if w and w.has_method("ground_y"):
-		return w.ground_y(x, z)
-	return height(x, z)
+	var w := world()
+	return w.ground_y(x, z) if w else 0.0
 
 static func damp(a: float, b: float, k: float, dt: float) -> float:
 	return b + (a - b) * exp(-k * dt)

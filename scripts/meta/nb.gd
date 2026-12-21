@@ -2,9 +2,14 @@ class_name Nb
 ## Neighbour access for systems that may not be ported yet (Battle, Castle, Captain, Towers...): every call is safe when the
 ## autoload is missing, so UI / HUD / Meta run (and test) on their own. Nb.v("Battle", "wave", 0), Nb.call("Game", "toTitle").
 
+static var _nodes := {}
 static func node(n: String) -> Node:
+	var c: Variant = _nodes.get(n)   # cached (see FoeMath.sys)
+	if c != null and is_instance_valid(c) and c.is_inside_tree(): return c
 	var ml := Engine.get_main_loop() as SceneTree
-	return ml.root.get_node_or_null(n) if ml else null
+	var nd: Node = ml.root.get_node_or_null(n) if ml else null
+	if nd: _nodes[n] = nd
+	return nd
 
 static var _snake := {}
 ## V6.2's camelCase name in the GDScript ports' snake_case (gateMax -> gate_max, callWave -> call_wave)

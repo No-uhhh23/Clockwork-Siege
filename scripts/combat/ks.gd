@@ -50,9 +50,14 @@ static func lin(hex: String) -> Vector3:
 	var c := Color(hex).srgb_to_linear()
 	return Vector3(c.r, c.g, c.b)
 
+static var _nodes := {}
 static func node(name: String) -> Node:
+	var c: Variant = _nodes.get(name)   # cached (see FoeMath.sys)
+	if c != null and is_instance_valid(c) and c.is_inside_tree(): return c
 	var ml := Engine.get_main_loop() as SceneTree
-	return ml.root.get_node_or_null(NodePath(name)) if ml else null
+	var nd: Node = ml.root.get_node_or_null(NodePath(name)) if ml else null
+	if nd: _nodes[name] = nd
+	return nd
 
 ## call a neighbour system if it is there (World, FX, Sfx, Cam, Captain, Battle, Meta, Castle, Units, Hud...)
 static func call_sys(sys: String, method: StringName, args: Array = []) -> Variant:

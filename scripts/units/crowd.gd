@@ -40,8 +40,9 @@ static func _tan(e: Foe) -> Vector2:
 ## capsule of a foe: tail point, nose point (xz), radius, mass
 func body(i: int, e: Foe) -> void:
 	var d := e.def; var sc := e.scale
-	var U: Variant = d.get("under")
-	var rr := maxf(MIN_R, float(d.get("rad", 0.8)) * WIDTH * sc)
+	if not is_same(e._cdef, d): FoeMath.sys("Enemies")._cache_def(e)   # per-def values cached on the foe (Enemies._cache_def)
+	var U: Variant = e._under
+	var rr := maxf(MIN_R, e._crad * WIDTH * sc)
 	var q0 := float(U.z0) * sc if U is Dictionary else -rr
 	var q1 := float(U.z1) * sc if U is Dictionary else rr
 	if e.size == "XS": rr *= 0.85
@@ -51,7 +52,7 @@ func body(i: int, e: Foe) -> void:
 	ax[i] = e.x + sy * q0; az[i] = e.z + cy * q0; bx[i] = e.x + sy * q1; bz[i] = e.z + cy * q1; r[i] = rr
 	m[i] = rr * rr * (1.0 + (q1 - q0) / (2.0 * rr)) * (WALL_MASS if e.at_wall else 1.0) * (HELD_MASS if e.blocker else 1.0) * (1e6 if e.boss else 1.0)
 	x0[i] = minf(ax[i], bx[i]) - rr; x1[i] = maxf(ax[i], bx[i]) + rr; z0[i] = minf(az[i], bz[i]) - rr; z1[i] = maxf(az[i], bz[i]) + rr
-	top[i] = e.y + maxf(0.6, float(d.get("center", 0.6)) * 2.0 * sc)
+	top[i] = e.y + maxf(0.6, e._center * 2.0 * sc)
 	pdx[i] = 0.0; pdz[i] = 0.0; by[i] = null
 	e.follow_v = INF; e.herd_v = 0.0
 

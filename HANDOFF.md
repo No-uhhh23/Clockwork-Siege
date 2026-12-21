@@ -72,6 +72,8 @@ Later wave (needs 2 and 3): **Units + Villagers**
   with Units.set_rally).
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
+**Surge lag:** chunk 1 DONE (Dec 21), see "Surge performance". Open: late-realm Towers/Combat step spikes (66-70 ms), an optional
+C++ GDExtension for the foe step + Crowd (waits on Noah's yes), a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
 Black Sun spark. Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
 
@@ -916,9 +918,36 @@ mark / death when it is born and nothing per frame (Chromebook first).
   of the frame inside _process (also ~0.3 s with no foes): software GL stalls, not a usable Chromebook figure. Auto detects
   class 0 and settles on Lite. Next: profile Enemies.update (move the foe step to C#/GDExtension, or split it over
   WorkerThreadPool by lane), and measure on a real low-end GPU (Noah's PC with Perf forced to Lite, or a Chromebook).
+  Update Dec 21: see "Surge performance" (Enemies 30 -> 19.5 us a foe; threads tried and rejected; horde governor now acts).
 - **Other bugs fixed**: Hud's ready ring drew on the new HUD from the old one's draw signal after a rebuild (Continue) ->
   "Drawing is only allowed inside _draw()" errors; Black Sun's spark used a short FX.spk.add argument list (error every few steps,
   cut the rest of BlackSun.update short).
+
+## Surge performance (thread "Remove lag during huge enemy surges", Dec 21)
+
+- `tests/surge_profile.gd -- [--n=400] [--steps=240] [--realm=1] [--hz=60]`: the real battle with an N-foe horde; holds Game's step and
+  runs the same step itself, timing every SIM_SYS system and every node's `_process` (ms a step / a frame, largest first).
+  `tests/sim_test.gd -- --prof` adds per-system ms a step + worst step (Game.prof_on / prof / prof_worst, timed in `_guard`).
+- Cloud vCPU, 400 foes, 60 Hz: sim step 16.7 -> 12.3 ms (Enemies.update 12.2 -> 7.8 ms, 30 -> 19.5 us a foe); frame-side 4.5 -> 4.3 ms.
+- **Horde governor fixed (V6.2 parity)**: Game only re-read `Perf.sim_hz` on a speed change, so the batch 51 governor (45/40/30 Hz
+  floors at horde loads 110/180/260) and mid-battle tier changes never reached the physics tick. Game._process now re-applies it
+  when it differs (V6.2 reads Perf.simH every frame). In a real 400-foe surge the sim now runs 30 Hz: half the sim CPU.
+  (Perf's governor is still off under --headless, so sims and tests are unaffected.)
+- **Enemies.update in three passes** (same per-foe logic): 1 serial statuses/DoT/bosses/speed/blockers/sounds/wall, 2 pure maths
+  (lane, road position, heading, pose, attack moves, long-body ground lift) against a captain/kite-target snapshot `_ctx` taken once
+  a step, 3 serial fling/siege_tick/grid. The grid is now rebuilt in pass 3, so pass 1's mechanic/charm queries see last step's
+  full grid (before: a half-built one). Per-def values cached on the Foe (`_cache_def`: `_tr _rad _center _crad _spd _shell _fam
+  _regen _mech _burst _hopper _charger _atk_style _under _under_len`; refreshed when `e.def` changes). The ground lift re-reads its
+  slice heights only after 0.2 m / 0.04 rad of movement (`_lg`). `prof_us` = usec per pass.
+- **Threads don't pay in GDScript**: pass 2 on WorkerThreadPool (4 threads) ran ~2x SLOWER; a micro-test showed any property access
+  on shared or even distinct objects from several threads is ~4x slower than serial (atomic refcount contention). Pure locals scale.
+- Cached node lookups: `FoeMath.sys`, `KsU.node`, `Nb.node` keep the node (dropped when freed / out of tree); `FoeMath.world()`
+  (never looks nodes up off the main thread). Castle.stop_off computes the facing section once. KsInterp keeps flat packed arrays
+  instead of a Dictionary of per-object arrays. Enemies.render looks the kind up once per run of one kind; Crowd.body reads the cache.
+- Late realms (sim_test --prof, realm 9, peak ~40 foes): Towers 2.6 + Combat 2.6 ms a step avg with single steps of 66-70 ms: the
+  next hitch to chase (not foe count).
+- Balance: realm 1 sims to wave 12, 6 seeds each: 2 early losses (first dread wave, waves 5-6) with these changes vs 1 without;
+  same failure mode both ways, within the known variance (HANDOFF QA: Godot and V6.2 both lose some seeds there).
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).

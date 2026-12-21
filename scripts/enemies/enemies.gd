@@ -208,12 +208,32 @@ func spawn(id: String, path: GamePath, s: float, lane: float, opts: Dictionary =
 	return e
 
 # ---------------------------------------------------------------------------------------------------------------- update
+## One fixed step for every foe, in three passes (V6.2 Enemies.update, split for speed; the per-foe logic is unchanged):
+##   1. serial: statuses, damage over time, boss brains, speed, blockers, sounds, battering the wall (anything that touches
+##      other systems or other foes);
+##   2. lane weave + the captain hunt, the road position, heading, body pose, attack moves and the long-body ground lift
+##      (pure per-foe maths: reads the world, the path and a captain / tower snapshot taken once a step; writes only its foe);
+##   3. serial: the hammer fling, siege attacks on towers/captain, the spatial grid.
+## The grid is rebuilt in pass 3, so pass 1's area queries (mechanic, charm) see every foe at last step's place.
+## Pass 2 was tried on WorkerThreadPool (Dec 21): GDScript property access on shared objects contends on atomic refcounts,
+## so 4 threads ran it ~2x SLOWER than one. Keep it serial; speed comes from fewer lookups per foe.
+var prof_us := PackedInt64Array([0, 0, 0])   # usec spent in passes 1, 2, 3 (tests/surge_profile.gd reads and resets it)
+var _mv: Array[Foe] = []
+
+class _Ctx extends RefCounted:
+	var cap_on := false
+	var cx := 0.0
+	var cz := 0.0
+	var heat := 0.0
+	var full := false
+	var block: Object = null
+	var kites: Array = []    # [x, z, tower] for towers a crow may dive at
+	var world: Object = null
+var _ctx := _Ctx.new()
+
 func update(dt: float) -> void:
 	sim_t += dt
 	if _spill_q.size(): _spill_step()
-	for i in _used_n:
-		_cell_n[_used[i]] = 0
-	_used_n = 0
 	var n := 0
 	var n_in := 0
 	var battle := FoeMath.sys("Battle")
@@ -221,406 +241,479 @@ func update(dt: float) -> void:
 	var bosses := FoeMath.sys("Bosses")
 	var towers := FoeMath.sys("Towers")
 	var cap := FoeMath.sys("Captain")
-	var o := _o
+	_mv.clear()
+	var t0 := Time.get_ticks_usec()
+	# ---- pass 1
 	for i in list.size():
 		var e: Foe = list[i]
 		if not e.alive:
 			continue
 		list[n] = e; n += 1
 		if at_castle(e): n_in += 1
-		var d := e.def
-		var tr := traits_of(d)
-		var rad := size_rad(d)
-		var center := float(d.get("center", 0.6))
-		e.age += dt
-		if e.spawn_t < 1.0: e.spawn_t = minf(1.0, e.spawn_t + dt * 3.5)
-		if e.flash > 0.0: e.flash = maxf(0.0, e.flash - dt * 9.0)
-		if d.get("shell", false):
-			if e.tuck_t > 0.0:
-				e.tuck_t -= dt
-				if e.tuck_t <= 0.0 and (d.get("size", "M") != "S" or randf() < 0.3): _fx("steam", [e.x, e.y + float(d.get("center", 0.6)) * e.scale, e.z, 0.4 + e.scale * 0.25])
-			if e.tuck_cd > 0.0: e.tuck_cd -= dt
-			e.tuck = FoeMath.damp(e.tuck, 1.0 if e.tuck_t > 0.0 else 0.0, 16.0 if e.tuck_t > 0.0 else 5.0, dt)
-		elif e.tuck != 0.0:
-			e.tuck = 0.0
-		# statuses
-		if e.slow_t > 0.0:
-			e.slow_t -= dt
-			if e.slow_t <= 0.0: e.slow_mul = 1.0
-		if e.mark_t > 0.0:
-			e.mark_t -= dt
-			if e.mark_t <= 0.0: e.mark_amt = 0.0
-		if e.reveal_t > 0.0: e.reveal_t -= dt
-		if e.haste_t > 0.0: e.haste_t -= dt
-		if e.smoke_until > 0.0 and sim_t > e.smoke_until:
-			e.smoke = bool(tr.get("smoke", false)); e.smoke_until = 0.0
-		if e.burn_t > 0.0:
-			e.burn_t -= dt
-			damage(e, e.burn_dps * dt, "fire", e.burn_src, {"dot": true})
-			if not e.alive: continue
-			_fx("burn_lick", [e, dt])   # batch 24: flames lick a burning foe
-		if e.poison_t > 0.0:
-			e.poison_t -= dt
-			damage(e, e.poison_dps * dt, "true", e.poison_src, {"dot": true})
-			if e.poison_t <= 0.0: e.poison_dps = 0.0
-			if not e.alive: continue
-		if e.bleed_t > 0.0:
-			e.bleed_t -= dt
-			damage(e, e.bleed_n * e.bleed_per * dt, "true", e.bleed_src, {"dot": true})
-			if not e.alive: continue
-			if e.bleed_t <= 0.0: e.bleed_n = 0.0; e.bleed_hemo = 0.0
-			else: _fx("bleed_mote", [e, dt])
-		if e.rot_t > 0.0:
-			e.rot_t -= dt
-			damage(e, e.rot_n * e.rot_per * dt, "true", e.rot_src, {"dot": true})
-			if not e.alive: continue
-			if e.rot_t <= 0.0: e.rot_n = 0.0
-			else: _fx("rot_mote", [e, dt])
-		if e.doom_t > 0.0:
-			e.doom_t -= dt
-			if e.doom_t <= 0.0:
-				var dv := e.doom_acc * e.doom_frac
-				e.doom_acc = 0.0
-				if dv > 0.0:
-					damage(e, dv, "true", e.doom_src, {"doom": true})
-					_fx("doom", [e])
-				if not e.alive: continue
-		# self-winding springs
-		if tr.get("regen", false) and e.age - e.last_hit_t > 2.0 and e.hp < e.max_hp:
-			e.hp = minf(e.max_hp, e.hp + e.max_hp * 0.025 * dt)
-		# mechanic: re-winds nearby rams
-		if tr.get("mechanic", 0):
-			e.mech_t -= dt
-			if e.mech_t <= 0.0:
-				e.mech_t = 2.2
-				var amt := 0.08 if int(tr.mechanic) == 2 else 0.05
-				for t in in_radius(e.x, e.z, 5.5):
-					if t != e and t.hp < t.max_hp and not t.boss:
-						t.hp = minf(t.max_hp, t.hp + t.max_hp * amt)
-		if e.boss and bosses and bosses.has_method("update_boss"):
-			bosses.update_boss(e, dt)
-		if not e.alive: continue
-		# ---- movement
-		var spd := float(d.speed)
-		var sp := spd * e.spd_mul * e.slow_mul * (1.4 if e.haste_t > 0.0 else 1.0)
-		if e.unwind > 0.0:
-			sp *= maxf(0.05, 1.0 - e.unwind); e.unwind = maxf(0.0, e.unwind - dt * 0.12)
-		if e.kb_heat > 0.0: e.kb_heat = maxf(0.0, e.kb_heat - dt * 0.8)
-		if e.frenzy:
-			sp = maxf(sp, spd * 1.6); e.kb_v = 0.0; e.unwind = 0.0; e.stun_t = 0.0
-		# marching in over the hills: quick-step until the banner line, then the siege pace
-		if e.path.ext_s > 0.0 and e.s < e.path.ext_s:
-			var k := maxf(2.2, 6.5 / maxf(0.3, spd))
-			sp *= 1.0 + (k - 1.0) * FoeMath.smooth(0.0, 28.0, e.path.ext_s - e.s) * (0.3 if e.boss else 1.0)
-		if tr.get("burst", false):
-			e.burst_cd -= dt
-			if e.burst_cd <= 0.0 and e.burst_t <= 0.0:
-				e.burst_t = 0.9; e.burst_cd = 3.5 + randf() * 2.5
-			if e.burst_t > 0.0:
-				e.burst_t -= dt; sp *= 2.6
-		if tr.get("hopper", false):
-			e.hop_cd -= dt
-			if e.hop_t > 0.0:
-				e.hop_t -= dt; sp *= 1.5
-			elif e.hop_cd <= 0.0:
-				e.hop_t = 0.5; e.hop_cd = 1.4 + randf() * 0.6
-				if e.blocker:
-					e.blocker.release(e); e.blocker = null
-		if e.stun_t > 0.0:
-			e.stun_t -= dt; sp = 0.0
-		if freeze: sp = 0.0
-		if e.stagger_t > 0.0:
-			e.stagger_t -= dt; sp = 0.0
-		if e.blocker:
-			if not e.blocker.alive or not e.blocker.holds(e):
-				e.blocker = null
-			else:
-				sp = 0.0; e.block_t += dt
-				e.blocker.hurt(SIZE_DPS.get(e.size, 16.0) * (sqrt(e.hp_mul) if e.hp_mul > 1.0 else 1.0) * dt, e)
-				var cblock: Object = cap.get("block") if cap else null
-				if e.blocker != cblock:
-					e.u_atk_t = (e.u_atk_t if e.u_atk_t != 0.0 else randf()) - dt
-					if e.u_atk_t <= 0.0:
-						e.u_atk_t = 1.0 + randf() * 0.7; attack_move(e)
-				if e.blocker and tr.get("charger", false) and e.block_t > 1.2:
-					e.blocker.knock(e); e.blocker = null
-				if e.blocker and e.frenzy and e.block_t > 12.0:
-					e.blocker.release(e); e.blocker = null; e.block_t = 0.0
-		if e.charm_t > 0.0:
-			e.charm_t -= dt; sp = -absf(sp) * 0.6
-			e.charm_tick -= dt
-			if e.charm_tick <= 0.0:
-				e.charm_tick = 0.4
-				for t in in_radius(e.x, e.z, 1.6 + rad):
-					if t != e and t.charm_t <= 0.0:
-						damage(t, e.max_hp * 0.08 + 6.0, "melee", e.last_src)
-		# momentum (heavy beasts take time to get going), a gait surge, a lunge; car-following / the herd (Crowd)
-		var G := e.gait
-		var fwd := sp
-		if not e.boss and not e.kite:
-			if sp > 0.0:
-				fwd = sp * (1.0 + G.surge * sin(e.age * G.hz * TAU + e.g_ph))
-				if e.lunge_t > 0.0:
-					e.lunge_t -= dt; fwd *= 2.2
-			var held := sp <= 0.0 and not (e.charm_t > 0.0)
-			e.v_want = fwd if sp > 0.0 else 0.0
-			var herded := e.herd_v > fwd and sp > 0.0 and not (e.charm_t > 0.0)
-			if herded: fwd = minf(e.herd_v, sp * 1.6)
-			var fol := e.follow_v < fwd and sp > 0.0 and not (e.charm_t > 0.0)
-			if fol: fwd = maxf(0.0, e.follow_v)
-			e.crowd_v = fol or herded
-			if held: e.v = FoeMath.damp(e.v, 0.0, 16.0, dt)
-			elif fwd > e.v: e.v = minf(fwd, e.v + G.acc * dt)
-			else: e.v = maxf(fwd, e.v - G.acc * 2.2 * dt)
-			if e.charm_t <= 0.0: sp = e.v
-		else:
-			e.v = sp
-		if e.kb_v > 0.0:
-			sp -= e.kb_v; e.kb_v = maxf(0.0, e.kb_v - dt * 18.0)
-		e.s = maxf(0.0, e.s + sp * dt)
-		e.dist += absf(sp) * dt
-		# sounds: heavy footfalls and growls
-		if not e.boss:
-			var bigf := e.size == "L" or e.size == "XL" or e.size == "XXL"
-			if bigf and absf(sp) > 0.05:
-				e.step_acc += absf(sp) * dt
-				var step_len := 0.9 if d.get("fam", "") == "gyuki" else (1.6 if e.size == "L" else 2.2)
-				if e.step_acc > step_len:
-					e.step_acc = 0.0
-					_sfx("spiderStep" if d.get("fam", "") == "gyuki" else "ramStep", e)
-			e.voice_t -= dt
-			if e.voice_t <= 0.0:
-				e.voice_t = (4.0 if bigf else 7.0) + randf() * 7.0
-				_sfx("ramVoice", e)
-		# at the castle wall: stop and batter it (the press: those queued close behind hit as if at the wall)
-		var s_end: float = e.path.L - e.wall_off - (castle.stop_off(e) if castle else 0.0)
-		if e.press_t > 0.0: e.press_t -= dt
-		var pressing: bool = e.press_t > 0.0 and e.s >= s_end - CROWD_PRESS
-		if e.s >= s_end or pressing:
-			if e.s >= s_end: e.s = s_end
-			if not e.at_wall:
-				e.at_wall = true; e.wall_t = 0.5 + randf() * 0.5
-			e.reveal_t = maxf(e.reveal_t, 0.5)
-			if e.stun_t <= 0.0:
-				e.wall_t -= dt
-				if e.wall_t <= 0.0:
-					e.wall_t = (1.6 if e.boss else 1.3) * (0.85 + randf() * 0.3); e.thrust_t = 1.0
-					if castle: castle.batter(e)
-					if not e.alive: continue
-					if not e.boss:
-						_fx("blow", [e]); attack_move(e)
-		else:
-			e.at_wall = false
-		if e.thrust_t > 0.0: e.thrust_t = maxf(0.0, e.thrust_t - dt * 3.2)
-		# the lane breathes: a slow weave, and a swerve to hunt the captain; both fade near the wall
-		if e.train:
-			e.lane = e.lane0
-		elif not e.boss and not e.kite:
-			var wall_k := FoeMath.smooth(0.0, 8.0, e.path.L - e.s)
-			var want := 0.0
-			if cap and cap.get("g") and not (cap.mode in ["tower", "leap", "down"]) and e.blocker == null:
-				var dx: float = cap.x - e.x
-				var dz: float = cap.z - e.z
-				var d2 := dx * dx + dz * dz
-				var H: float = cap.heat() if cap.has_method("heat") else 0.0
-				var AR := 34.0 if e.heart_boss else 11.0 + 8.0 * H
-				if d2 < AR * AR:
-					var fx := sin(e.yaw)
-					var fz := cos(e.yaw)
-					var ahead := dx * fx + dz * fz
-					var dd := sqrt(d2)
-					if e.heart_boss or ahead > -1.0 - 3.0 * H:
-						var side := -(dx * fz - dz * fx)
-						var hunter := e.hunt_r < 0.62 + 0.38 * H
-						var LW := 9.0 if e.heart_boss else 3.0 + 3.0 * H
-						var full := false
-						if cap.has_method("max_held") and cap.get("held") is Array:
-							full = cap.held.size() >= cap.max_held()
-						if e.flanker and not hunter and full:
-							want = ((-1.0 if side > 0 else 1.0) * (1.5 + rad * 0.5) * (1.0 - dd / 8.0) * 1.5) if dd < 8.0 else 0.0
-						else:
-							want = clampf(side, -LW, LW) * (1.0 if hunter else 0.85) * (1.0 - 0.6 * dd / AR)
-						if ahead > 1.5 and ahead < 6.0 and absf(side) < 2.0 and e.lunge_cd <= 0.0 and e.lunge_t <= 0.0 and e.size != "XS":
-							e.lunge_t = 0.32; e.lunge_cd = 2.5 + randf() * 2.5
-			e.lunge_cd -= dt
-			e.flank = FoeMath.damp(e.flank, want, 3.2, dt)
-			e.lane = e.lane0 + (G.weave * sin(e.age * e.w_hz * TAU + e.w_ph) + e.flank) * wall_k
-			if e.hole_k: e.lane *= 1.0 - 0.75 * e.hole_k
-		# position (a battering lunge pushes toward the wall)
-		var px := e.x
-		var pz := e.z
-		if e.sep != 0.0:
-			e.sep *= exp(-CROWD_RELAX * dt)
-			if absf(e.sep) < 1e-3: e.sep = 0.0
-		e.path.at(e.s - (sin(e.thrust_t * PI) * 0.6 if e.thrust_t > 0.0 else 0.0), e.lane + e.sep, o)
-		e.x = o.x; e.z = o.z; e.tx = o.tx; e.tz = o.tz
-		var y := o.y
-		var P := e.path
-		var fi := mini(P.n - 2, int(e.s / P.STEP))
-		var slope := 0.0
-		if P.y.size() == P.n:
-			slope = (P.y[mini(P.n - 1, fi + 2)] - P.y[maxi(0, fi - 2)]) / (4.0 * P.STEP)
-		if e.boss or e.kite or e.at_wall or e.age < 0.05:
-			e.yaw = atan2(o.tx, o.tz)
-		else:
-			var kk := 1.0 - exp(-6.0 * dt)
-			var h0x := e.hmx if not is_nan(e.hmx) else o.tx * 0.01
-			var h0z := e.hmz if not is_nan(e.hmz) else o.tz * 0.01
-			e.hmx = h0x + (e.x - px - h0x) * kk; e.hmz = h0z + (e.z - pz - h0z) * kk
-			var iv := 1.0 / maxf(1e-3, dt)
-			e.vxs = e.hmx * iv; e.vzs = e.hmz * iv
-			var ml := sqrt(e.hmx * e.hmx + e.hmz * e.hmz) / maxf(1e-3, dt)
-			var head := atan2(e.hmx * 0.6 + o.tx * ml * dt * 0.4, e.hmz * 0.6 + o.tz * ml * dt * 0.4) if (ml > 0.12 and sp > 0.0) else atan2(o.tx, o.tz)
-			var y0 := e.yaw
-			if e.train:
-				var tw_ := FoeMath.ang_diff(e.yaw, atan2(o.tx, o.tz)) * (1.0 - exp(-2.5 * dt))
-				e.yaw += clampf(tw_, -G.turn * dt, G.turn * dt)
-				var yr := FoeMath.ang_diff(y0, e.yaw) / dt if dt > 0.0 else 0.0
-				e.bend = FoeMath.damp(e.bend, clampf(0.5 * yr / maxf(0.6, absf(e.v)), -0.12, 0.12), 3.0, dt)
-				e.lean = FoeMath.damp(e.lean, clampf(-yr * absf(e.v) * 0.015, -0.06, 0.06), 4.0, dt)
-			else:
-				e.yaw = FoeMath.ang_approach(e.yaw, head, G.turn * dt)
-				var yr := FoeMath.ang_diff(y0, e.yaw) / dt if dt > 0.0 else 0.0
-				e.bend = FoeMath.damp(e.bend, clampf(yr * 0.45, -0.8, 0.8), 5.0, dt)
-				e.lean = FoeMath.damp(e.lean, clampf(-yr * absf(e.v) * 0.05, -0.28, 0.28), 4.0, dt)
-		# weight: the nose dips as it surges and lifts as it pulls up
-		var va := (e.v - e.v_prev) / dt if dt > 0.0 else 0.0
-		e.v_prev = e.v
-		e.pitch_a = FoeMath.damp(e.pitch_a, clampf(va * 0.018 * (0.3 if e.crowd_v else 1.0), -0.1, 0.1), 6.0, dt)
-		e.pitch = -atan(slope) * 0.9 + e.pitch_a - (e.recoil * 0.16 if e.recoil > 0.0 else 0.0)
-		if e.recoil > 0.0: e.recoil = maxf(0.0, e.recoil - dt * 4.0)
-		if e.kite:
-			# crows flap, and dive at a tower before dropping their fire-pot
-			if e.dive_t > 0.0:
-				e.dive_t = maxf(0.0, e.dive_t - dt)
-			else:
-				e.dive_cd -= dt
-				if e.dive_cd <= 0.0 and towers and towers.get("list") is Array:
-					for t in towers.list:
-						if not t.get("form") or t.get("broken") or e.bombed.has(t): continue
-						var tdd: float = (t.x - e.x) ** 2 + (t.z - e.z) ** 2
-						if tdd < 56.0 and tdd > 12.0:
-							e.dive_t = 0.85; e.dive_cd = 2.5; break
-			var dk := sin((1.0 - e.dive_t / 0.85) * PI) if e.dive_t > 0.0 else 0.0
-			y += 3.2 + sin(e.age * 2.2 + e.phase) * 0.3 + sin(e.age * (8.5 if e.size == "S" else 5.5) + e.phase) * 0.14 - dk * 2.3
-			e.roll = sin(e.age * 1.7 + e.phase) * 0.25; e.pitch = -0.15 + dk * 0.6
-		elif e.hop_t > 0.0:
-			y += sin((1.0 - e.hop_t / 0.5) * PI) * (1.2 + rad * 0.4)
-			e.pitch -= 0.35 * cos((1.0 - e.hop_t / 0.5) * PI)
-		elif e.burst_t > 0.0:
-			e.pitch -= 0.08
-		if e.stun_t > 0.0 and not e.boss: e.roll = sin(e.age * 40.0) * 0.05
-		elif not e.kite: e.roll = e.lean
-		if e.rear_t > 0.0:
-			e.pitch -= e.rear_t * 0.3; e.rear_t = maxf(0.0, e.rear_t - dt * 4.0)
-		if e.flinch > 0.0:
-			e.flinch = maxf(0.0, e.flinch - dt * 5.0); e.roll += e.flinch_dir * e.flinch * 0.22; e.pitch += e.flinch * 0.1
-		# twitches, head-snaps, a shudder down the spine; the readable wind-up before each blow at the wall
-		if dt > 0.0:
-			e.tw_t -= dt
-			if e.tw_t <= 0.0:
-				e.tw_t = 2.5 + randf() * 4.0; e.tw = 0.0 if e.train else 1.0; e.tw_dir = -1.0 if randf() < 0.5 else 1.0
-			if e.train and e.v > 0.1: e.pitch += sin(e.age * 23.0 + e.phase) * 0.004
-			if e.tw > 0.0:
-				e.tw = maxf(0.0, e.tw - dt * 6.5)
-				var k2 := e.tw * e.tw
-				e.roll += e.tw_dir * k2 * 0.12; e.pitch += sin(e.age * 71.0) * k2 * 0.03 - k2 * 0.04
-			e.tw_y = 0.0
-			if e.at_wall and e.stun_t <= 0.0 and not e.kite and not e.train:
-				var w := 1.0 - clampf(e.wall_t / 0.5, 0.0, 1.0)
-				var st: Array = ATK_STYLE.get(d.get("fam", ""), ATK_STYLE.def)
-				if w > 0.0:
-					e.pitch -= w * w * st[0]; y += w * w * st[1]; e.roll += sin(e.age * 34.0) * w * st[2]
-					if not e.tele_w and w > 0.15:
-						e.tele_w = true
-				else:
-					e.tele_w = false
-		# the attack move in progress
-		if e.atk_m != "" and e.atk_t < 1.0:
-			e.atk_t = minf(1.0, e.atk_t + dt / float(ATK_DUR.get(e.atk_m, 0.5)))
-			var t := e.atk_t
-			var s1 := sin(t * PI)
-			var dr := e.atk_dir
-			match e.atk_m:
-				"slam": e.pitch -= (sin(t / 0.55 * PI * 0.5) * 0.5) if t < 0.55 else ((1.0 - (t - 0.55) / 0.45) * 0.5 - sin((t - 0.55) / 0.45 * PI) * 0.6)
-				"gore":
-					e.atk_y = dr * sin(t * PI * 2.0) * 0.5 * (1.0 - t * 0.5); e.roll += dr * s1 * 0.3; e.pitch += s1 * 0.12
-				"buck":
-					y += s1 * (0.25 + rad * 0.25); e.pitch += sin(t * PI * 2.0) * 0.35
-				"pounce":
-					y += s1 * (0.35 + rad * 0.3); e.pitch -= sin(t * PI * 2.0) * 0.25; e.thrust_t = maxf(e.thrust_t, s1)
-				"shake":
-					e.atk_y = sin(t * 34.0) * 0.22 * (1.0 - t); e.roll += sin(t * 34.0 + 1.0) * 0.12 * (1.0 - t); e.pitch += s1 * 0.1
-				"whirl":
-					var k3 := t * t * (3.0 - 2.0 * t)
-					e.atk_y = dr * k3 * TAU; e.roll -= dr * s1 * 0.2
-				"ram":
-					e.thrust_t = maxf(e.thrust_t, s1); e.pitch += s1 * 0.04
-				"grind":
-					var on := minf(1.0, t * 6.0) * minf(1.0, (1.0 - t) * 5.0)
-					e.dist += dt * 16.0 * on; e.thrust_t = maxf(e.thrust_t, 0.75 * on); e.atk_y = sin(t * 90.0) * 0.04 * on
-					e.roll += sin(t * 77.0) * 0.06 * on; e.pitch -= 0.08 * on
-			if e.atk_t >= 1.0: e.atk_y = 0.0
-		else:
-			e.atk_y = 0.0
-		# a long body never sinks into the ground: lift it until no slice of its underside is below the terrain
-		var U: Variant = d.get("under")
-		if U is Dictionary and not e.kite and not e.boss and float(U.len) * e.scale > 1.2:
-			var sc := e.scale
-			var sy := sin(e.yaw)
-			var cy := cos(e.yaw)
-			var zb: Array = U.zb
-			var yb: Array = U.yb
-			if e.train:
-				var zt := float(U.z0) * sc
-				var zn := float(U.z1) * sc
-				var gT := FoeMath.ground_y(e.x + sy * zt, e.z + cy * zt)
-				var gN := FoeMath.ground_y(e.x + sy * zn, e.z + cy * zn)
-				e.pitch = -atan2(gN - gT, zn - zt) + (sin(e.age * 23.0 + e.phase) * 0.004 if e.v > 0.1 else 0.0)
-				e.roll = clampf(e.roll, -0.05, 0.05)
-			var spp := sin(e.pitch)
-			var cpp := cos(e.pitch)
-			var cr := cos(e.roll)
-			var lift := 0.0
-			for b in (UNDER_ALL if (float(U.len) * sc > 6.0 or e.train) else UNDER_SLICES):
-				var zz := float(zb[b]) * sc
-				var g := FoeMath.ground_y(e.x + sy * zz * cpp, e.z + cy * zz * cpp)
-				var wy := y - zz * spp + float(yb[b]) * sc * cpp * cr
-				if g - wy > lift: lift = g - wy
-			if lift > 0.0: y += lift
-		e.y = y
-		# a split child bursts out of its parent and hops to its own place on the road
-		if e.em_t < e.em_d:
-			e.em_t += dt
-			var k4 := clampf(e.em_t / e.em_d, 0.0, 1.0) if e.fl_t > 0.0 else FoeMath.smooth(0.0, 1.0, e.em_t / e.em_d)
-			e.x = lerpf(e.em_x, e.x, k4); e.z = lerpf(e.em_z, e.z, k4); e.y = lerpf(e.em_y, e.y, k4) + sin(k4 * PI) * e.em_h
-		# flung by the captain's hammer
-		if e.fl_t > 0.0:
-			e.fl_t -= dt
-			var q := clampf(1.0 - e.fl_t / e.fl_d, 0.0, 1.0)
-			var a := e.fl_r * TAU * q
-			e.roll += a; e.pitch += a * 0.45; e.y += center * e.scale * (1.0 - cos(a)) * 0.9; e.stagger_t = maxf(e.stagger_t, 0.2)
-			if e.fl_t <= 0.0 and cap and cap.has_method("flung_land"):
-				cap.flung_land(e)
-				if not e.alive: continue
-		# heavy rams, warlords and kites attack towers and the captain
-		if (e.kite or e.boss or e.warlord or e.size == "L" or e.size == "XL" or e.size == "XXL") and towers and towers.has_method("siege_tick"):
-			towers.siege_tick(e, dt)
-		# grid insert
-		var cx := int((e.x - GRID_X0) / GRID_CS)
-		var cz := int((e.z - GRID_Z0) / GRID_CS)
-		if cx >= 0 and cz >= 0 and cx < GRID_W and cz < GRID_H:
-			var ci := cz * GRID_W + cx
-			var cell: Array = _cells[ci]
-			var kc := _cell_n[ci]
-			_cell_n[ci] = kc + 1
-			if kc == 0:
-				_used[_used_n] = ci; _used_n += 1
-			if kc < cell.size(): cell[kc] = e
-			else: cell.append(e)
+		if _pass1(e, dt, castle, bosses, cap): _mv.append(e)
 	list.resize(n)
 	count = n; at_castle_n = n_in
 	if n > max_count: max_count = n
+	var t1 := Time.get_ticks_usec()
+	# ---- pass 2
+	var C := _ctx
+	C.world = FoeMath.world()
+	C.cap_on = false; C.block = null
+	if cap:
+		C.block = cap.get("block")
+		if cap.get("g") and not (cap.mode in ["tower", "leap", "down"]):
+			C.cap_on = true; C.cx = cap.x; C.cz = cap.z
+			C.heat = cap.heat() if cap.has_method("heat") else 0.0
+			C.full = cap.held.size() >= cap.max_held() if (cap.has_method("max_held") and cap.get("held") is Array) else false
+	C.kites.clear()
+	if towers and towers.get("list") is Array:
+		for t in towers.list:
+			if not t.get("form") or t.get("broken"): continue
+			C.kites.append([float(t.x), float(t.z), t])
+	var o := _o
+	for e in _mv: _pass2(e, dt, o)
+	var t2 := Time.get_ticks_usec()
+	# ---- pass 3
+	for i in _used_n:
+		_cell_n[_used[i]] = 0
+	_used_n = 0
+	for e in _mv:
+		if e.alive: _pass3(e, dt, towers, cap)
+	prof_us[0] += t1 - t0; prof_us[1] += t2 - t1; prof_us[2] += Time.get_ticks_usec() - t2
+
+## Pass 1; false when the foe died (it then skips passes 2 and 3).
+func _pass1(e: Foe, dt: float, castle: Object, bosses: Node, cap: Node) -> bool:
+	if not is_same(e._cdef, e.def): _cache_def(e)
+	var d := e.def
+	var tr := e._tr
+	var rad := e._rad
+	e.age += dt
+	if e.spawn_t < 1.0: e.spawn_t = minf(1.0, e.spawn_t + dt * 3.5)
+	if e.flash > 0.0: e.flash = maxf(0.0, e.flash - dt * 9.0)
+	if e._shell:
+		if e.tuck_t > 0.0:
+			e.tuck_t -= dt
+			if e.tuck_t <= 0.0 and (d.get("size", "M") != "S" or randf() < 0.3): _fx("steam", [e.x, e.y + e._center * e.scale, e.z, 0.4 + e.scale * 0.25])
+		if e.tuck_cd > 0.0: e.tuck_cd -= dt
+		e.tuck = FoeMath.damp(e.tuck, 1.0 if e.tuck_t > 0.0 else 0.0, 16.0 if e.tuck_t > 0.0 else 5.0, dt)
+	elif e.tuck != 0.0:
+		e.tuck = 0.0
+	# statuses
+	if e.slow_t > 0.0:
+		e.slow_t -= dt
+		if e.slow_t <= 0.0: e.slow_mul = 1.0
+	if e.mark_t > 0.0:
+		e.mark_t -= dt
+		if e.mark_t <= 0.0: e.mark_amt = 0.0
+	if e.reveal_t > 0.0: e.reveal_t -= dt
+	if e.haste_t > 0.0: e.haste_t -= dt
+	if e.smoke_until > 0.0 and sim_t > e.smoke_until:
+		e.smoke = bool(tr.get("smoke", false)); e.smoke_until = 0.0
+	if e.burn_t > 0.0:
+		e.burn_t -= dt
+		damage(e, e.burn_dps * dt, "fire", e.burn_src, {"dot": true})
+		if not e.alive: return false
+		_fx("burn_lick", [e, dt])   # batch 24: flames lick a burning foe
+	if e.poison_t > 0.0:
+		e.poison_t -= dt
+		damage(e, e.poison_dps * dt, "true", e.poison_src, {"dot": true})
+		if e.poison_t <= 0.0: e.poison_dps = 0.0
+		if not e.alive: return false
+	if e.bleed_t > 0.0:
+		e.bleed_t -= dt
+		damage(e, e.bleed_n * e.bleed_per * dt, "true", e.bleed_src, {"dot": true})
+		if not e.alive: return false
+		if e.bleed_t <= 0.0: e.bleed_n = 0.0; e.bleed_hemo = 0.0
+		else: _fx("bleed_mote", [e, dt])
+	if e.rot_t > 0.0:
+		e.rot_t -= dt
+		damage(e, e.rot_n * e.rot_per * dt, "true", e.rot_src, {"dot": true})
+		if not e.alive: return false
+		if e.rot_t <= 0.0: e.rot_n = 0.0
+		else: _fx("rot_mote", [e, dt])
+	if e.doom_t > 0.0:
+		e.doom_t -= dt
+		if e.doom_t <= 0.0:
+			var dv := e.doom_acc * e.doom_frac
+			e.doom_acc = 0.0
+			if dv > 0.0:
+				damage(e, dv, "true", e.doom_src, {"doom": true})
+				_fx("doom", [e])
+			if not e.alive: return false
+	# self-winding springs
+	if e._regen and e.age - e.last_hit_t > 2.0 and e.hp < e.max_hp:
+		e.hp = minf(e.max_hp, e.hp + e.max_hp * 0.025 * dt)
+	# mechanic: re-winds nearby rams
+	if e._mech:
+		e.mech_t -= dt
+		if e.mech_t <= 0.0:
+			e.mech_t = 2.2
+			var amt := 0.08 if e._mech == 2 else 0.05
+			for t in in_radius(e.x, e.z, 5.5):
+				if t != e and t.hp < t.max_hp and not t.boss:
+					t.hp = minf(t.max_hp, t.hp + t.max_hp * amt)
+	if e.boss and bosses and bosses.has_method("update_boss"):
+		bosses.update_boss(e, dt)
+	if not e.alive: return false
+	# ---- movement
+	var spd := e._spd
+	var sp := spd * e.spd_mul * e.slow_mul * (1.4 if e.haste_t > 0.0 else 1.0)
+	if e.unwind > 0.0:
+		sp *= maxf(0.05, 1.0 - e.unwind); e.unwind = maxf(0.0, e.unwind - dt * 0.12)
+	if e.kb_heat > 0.0: e.kb_heat = maxf(0.0, e.kb_heat - dt * 0.8)
+	if e.frenzy:
+		sp = maxf(sp, spd * 1.6); e.kb_v = 0.0; e.unwind = 0.0; e.stun_t = 0.0
+	# marching in over the hills: quick-step until the banner line, then the siege pace
+	if e.path.ext_s > 0.0 and e.s < e.path.ext_s:
+		var k := maxf(2.2, 6.5 / maxf(0.3, spd))
+		sp *= 1.0 + (k - 1.0) * FoeMath.smooth(0.0, 28.0, e.path.ext_s - e.s) * (0.3 if e.boss else 1.0)
+	if e._burst:
+		e.burst_cd -= dt
+		if e.burst_cd <= 0.0 and e.burst_t <= 0.0:
+			e.burst_t = 0.9; e.burst_cd = 3.5 + randf() * 2.5
+		if e.burst_t > 0.0:
+			e.burst_t -= dt; sp *= 2.6
+	if e._hopper:
+		e.hop_cd -= dt
+		if e.hop_t > 0.0:
+			e.hop_t -= dt; sp *= 1.5
+		elif e.hop_cd <= 0.0:
+			e.hop_t = 0.5; e.hop_cd = 1.4 + randf() * 0.6
+			if e.blocker:
+				e.blocker.release(e); e.blocker = null
+	if e.stun_t > 0.0:
+		e.stun_t -= dt; sp = 0.0
+	if freeze: sp = 0.0
+	if e.stagger_t > 0.0:
+		e.stagger_t -= dt; sp = 0.0
+	if e.blocker:
+		if not e.blocker.alive or not e.blocker.holds(e):
+			e.blocker = null
+		else:
+			sp = 0.0; e.block_t += dt
+			e.blocker.hurt(SIZE_DPS.get(e.size, 16.0) * (sqrt(e.hp_mul) if e.hp_mul > 1.0 else 1.0) * dt, e)
+			var cblock: Object = cap.get("block") if cap else null
+			if e.blocker != cblock:
+				e.u_atk_t = (e.u_atk_t if e.u_atk_t != 0.0 else randf()) - dt
+				if e.u_atk_t <= 0.0:
+					e.u_atk_t = 1.0 + randf() * 0.7; attack_move(e)
+			if e.blocker and e._charger and e.block_t > 1.2:
+				e.blocker.knock(e); e.blocker = null
+			if e.blocker and e.frenzy and e.block_t > 12.0:
+				e.blocker.release(e); e.blocker = null; e.block_t = 0.0
+	if e.charm_t > 0.0:
+		e.charm_t -= dt; sp = -absf(sp) * 0.6
+		e.charm_tick -= dt
+		if e.charm_tick <= 0.0:
+			e.charm_tick = 0.4
+			for t in in_radius(e.x, e.z, 1.6 + rad):
+				if t != e and t.charm_t <= 0.0:
+					damage(t, e.max_hp * 0.08 + 6.0, "melee", e.last_src)
+	# momentum (heavy beasts take time to get going), a gait surge, a lunge; car-following / the herd (Crowd)
+	var G := e.gait
+	var fwd := sp
+	if not e.boss and not e.kite:
+		if sp > 0.0:
+			fwd = sp * (1.0 + G.surge * sin(e.age * G.hz * TAU + e.g_ph))
+			if e.lunge_t > 0.0:
+				e.lunge_t -= dt; fwd *= 2.2
+		var held := sp <= 0.0 and not (e.charm_t > 0.0)
+		e.v_want = fwd if sp > 0.0 else 0.0
+		var herded := e.herd_v > fwd and sp > 0.0 and not (e.charm_t > 0.0)
+		if herded: fwd = minf(e.herd_v, sp * 1.6)
+		var fol := e.follow_v < fwd and sp > 0.0 and not (e.charm_t > 0.0)
+		if fol: fwd = maxf(0.0, e.follow_v)
+		e.crowd_v = fol or herded
+		if held: e.v = FoeMath.damp(e.v, 0.0, 16.0, dt)
+		elif fwd > e.v: e.v = minf(fwd, e.v + G.acc * dt)
+		else: e.v = maxf(fwd, e.v - G.acc * 2.2 * dt)
+		if e.charm_t <= 0.0: sp = e.v
+	else:
+		e.v = sp
+	if e.kb_v > 0.0:
+		sp -= e.kb_v; e.kb_v = maxf(0.0, e.kb_v - dt * 18.0)
+	e.s = maxf(0.0, e.s + sp * dt)
+	e.dist += absf(sp) * dt
+	e._sp = sp
+	# sounds: heavy footfalls and growls
+	if not e.boss:
+		var bigf := e.size == "L" or e.size == "XL" or e.size == "XXL"
+		if bigf and absf(sp) > 0.05:
+			e.step_acc += absf(sp) * dt
+			var step_len := 0.9 if e._fam == "gyuki" else (1.6 if e.size == "L" else 2.2)
+			if e.step_acc > step_len:
+				e.step_acc = 0.0
+				_sfx("spiderStep" if e._fam == "gyuki" else "ramStep", e)
+		e.voice_t -= dt
+		if e.voice_t <= 0.0:
+			e.voice_t = (4.0 if bigf else 7.0) + randf() * 7.0
+			_sfx("ramVoice", e)
+	# at the castle wall: stop and batter it (the press: those queued close behind hit as if at the wall)
+	var s_end: float = e.path.L - e.wall_off - (castle.stop_off(e) if castle else 0.0)
+	if e.press_t > 0.0: e.press_t -= dt
+	var pressing: bool = e.press_t > 0.0 and e.s >= s_end - CROWD_PRESS
+	if e.s >= s_end or pressing:
+		if e.s >= s_end: e.s = s_end
+		if not e.at_wall:
+			e.at_wall = true; e.wall_t = 0.5 + randf() * 0.5
+		e.reveal_t = maxf(e.reveal_t, 0.5)
+		if e.stun_t <= 0.0:
+			e.wall_t -= dt
+			if e.wall_t <= 0.0:
+				e.wall_t = (1.6 if e.boss else 1.3) * (0.85 + randf() * 0.3); e.thrust_t = 1.0
+				if castle: castle.batter(e)
+				if not e.alive: return false
+				if not e.boss:
+					_fx("blow", [e]); attack_move(e)
+	else:
+		e.at_wall = false
+	if e.thrust_t > 0.0: e.thrust_t = maxf(0.0, e.thrust_t - dt * 3.2)
+	return true
+
+## Pass 2: pure per-foe maths. Touches only e and o, and reads shared data (path, world, _ctx).
+func _pass2(e: Foe, dt: float, o: GamePath.Out) -> void:
+	var C := _ctx
+	var rad := e._rad
+	var G := e.gait
+	var sp := e._sp
+	# the lane breathes: a slow weave, and a swerve to hunt the captain; both fade near the wall
+	if e.train:
+		e.lane = e.lane0
+	elif not e.boss and not e.kite:
+		var wall_k := FoeMath.smooth(0.0, 8.0, e.path.L - e.s)
+		var want := 0.0
+		if C.cap_on and e.blocker == null:
+			var dx: float = C.cx - e.x
+			var dz: float = C.cz - e.z
+			var d2 := dx * dx + dz * dz
+			var H: float = C.heat
+			var AR := 34.0 if e.heart_boss else 11.0 + 8.0 * H
+			if d2 < AR * AR:
+				var fx := sin(e.yaw)
+				var fz := cos(e.yaw)
+				var ahead := dx * fx + dz * fz
+				var dd := sqrt(d2)
+				if e.heart_boss or ahead > -1.0 - 3.0 * H:
+					var side := -(dx * fz - dz * fx)
+					var hunter := e.hunt_r < 0.62 + 0.38 * H
+					var LW := 9.0 if e.heart_boss else 3.0 + 3.0 * H
+					if e.flanker and not hunter and C.full:
+						want = ((-1.0 if side > 0 else 1.0) * (1.5 + rad * 0.5) * (1.0 - dd / 8.0) * 1.5) if dd < 8.0 else 0.0
+					else:
+						want = clampf(side, -LW, LW) * (1.0 if hunter else 0.85) * (1.0 - 0.6 * dd / AR)
+					if ahead > 1.5 and ahead < 6.0 and absf(side) < 2.0 and e.lunge_cd <= 0.0 and e.lunge_t <= 0.0 and e.size != "XS":
+						e.lunge_t = 0.32; e.lunge_cd = 2.5 + randf() * 2.5
+		e.lunge_cd -= dt
+		e.flank = FoeMath.damp(e.flank, want, 3.2, dt)
+		e.lane = e.lane0 + (G.weave * sin(e.age * e.w_hz * TAU + e.w_ph) + e.flank) * wall_k
+		if e.hole_k: e.lane *= 1.0 - 0.75 * e.hole_k
+	# position (a battering lunge pushes toward the wall)
+	var px := e.x
+	var pz := e.z
+	if e.sep != 0.0:
+		e.sep *= exp(-CROWD_RELAX * dt)
+		if absf(e.sep) < 1e-3: e.sep = 0.0
+	e.path.at(e.s - (sin(e.thrust_t * PI) * 0.6 if e.thrust_t > 0.0 else 0.0), e.lane + e.sep, o)
+	e.x = o.x; e.z = o.z; e.tx = o.tx; e.tz = o.tz
+	var y := o.y
+	var P := e.path
+	var fi := mini(P.n - 2, int(e.s / P.STEP))
+	var slope := 0.0
+	if P.y.size() == P.n:
+		slope = (P.y[mini(P.n - 1, fi + 2)] - P.y[maxi(0, fi - 2)]) / (4.0 * P.STEP)
+	if e.boss or e.kite or e.at_wall or e.age < 0.05:
+		e.yaw = atan2(o.tx, o.tz)
+	else:
+		var kk := 1.0 - exp(-6.0 * dt)
+		var h0x := e.hmx if not is_nan(e.hmx) else o.tx * 0.01
+		var h0z := e.hmz if not is_nan(e.hmz) else o.tz * 0.01
+		e.hmx = h0x + (e.x - px - h0x) * kk; e.hmz = h0z + (e.z - pz - h0z) * kk
+		var iv := 1.0 / maxf(1e-3, dt)
+		e.vxs = e.hmx * iv; e.vzs = e.hmz * iv
+		var ml := sqrt(e.hmx * e.hmx + e.hmz * e.hmz) / maxf(1e-3, dt)
+		var head := atan2(e.hmx * 0.6 + o.tx * ml * dt * 0.4, e.hmz * 0.6 + o.tz * ml * dt * 0.4) if (ml > 0.12 and sp > 0.0) else atan2(o.tx, o.tz)
+		var y0 := e.yaw
+		if e.train:
+			var tw_ := FoeMath.ang_diff(e.yaw, atan2(o.tx, o.tz)) * (1.0 - exp(-2.5 * dt))
+			e.yaw += clampf(tw_, -G.turn * dt, G.turn * dt)
+			var yr := FoeMath.ang_diff(y0, e.yaw) / dt if dt > 0.0 else 0.0
+			e.bend = FoeMath.damp(e.bend, clampf(0.5 * yr / maxf(0.6, absf(e.v)), -0.12, 0.12), 3.0, dt)
+			e.lean = FoeMath.damp(e.lean, clampf(-yr * absf(e.v) * 0.015, -0.06, 0.06), 4.0, dt)
+		else:
+			e.yaw = FoeMath.ang_approach(e.yaw, head, G.turn * dt)
+			var yr := FoeMath.ang_diff(y0, e.yaw) / dt if dt > 0.0 else 0.0
+			e.bend = FoeMath.damp(e.bend, clampf(yr * 0.45, -0.8, 0.8), 5.0, dt)
+			e.lean = FoeMath.damp(e.lean, clampf(-yr * absf(e.v) * 0.05, -0.28, 0.28), 4.0, dt)
+	# weight: the nose dips as it surges and lifts as it pulls up
+	var va := (e.v - e.v_prev) / dt if dt > 0.0 else 0.0
+	e.v_prev = e.v
+	e.pitch_a = FoeMath.damp(e.pitch_a, clampf(va * 0.018 * (0.3 if e.crowd_v else 1.0), -0.1, 0.1), 6.0, dt)
+	e.pitch = -atan(slope) * 0.9 + e.pitch_a - (e.recoil * 0.16 if e.recoil > 0.0 else 0.0)
+	if e.recoil > 0.0: e.recoil = maxf(0.0, e.recoil - dt * 4.0)
+	if e.kite:
+		# crows flap, and dive at a tower before dropping their fire-pot
+		if e.dive_t > 0.0:
+			e.dive_t = maxf(0.0, e.dive_t - dt)
+		else:
+			e.dive_cd -= dt
+			if e.dive_cd <= 0.0:
+				for k in C.kites:
+					if e.bombed.has(k[2]): continue
+					var tdd: float = (k[0] - e.x) ** 2 + (k[1] - e.z) ** 2
+					if tdd < 56.0 and tdd > 12.0:
+						e.dive_t = 0.85; e.dive_cd = 2.5; break
+		var dk := sin((1.0 - e.dive_t / 0.85) * PI) if e.dive_t > 0.0 else 0.0
+		y += 3.2 + sin(e.age * 2.2 + e.phase) * 0.3 + sin(e.age * (8.5 if e.size == "S" else 5.5) + e.phase) * 0.14 - dk * 2.3
+		e.roll = sin(e.age * 1.7 + e.phase) * 0.25; e.pitch = -0.15 + dk * 0.6
+	elif e.hop_t > 0.0:
+		y += sin((1.0 - e.hop_t / 0.5) * PI) * (1.2 + rad * 0.4)
+		e.pitch -= 0.35 * cos((1.0 - e.hop_t / 0.5) * PI)
+	elif e.burst_t > 0.0:
+		e.pitch -= 0.08
+	if e.stun_t > 0.0 and not e.boss: e.roll = sin(e.age * 40.0) * 0.05
+	elif not e.kite: e.roll = e.lean
+	if e.rear_t > 0.0:
+		e.pitch -= e.rear_t * 0.3; e.rear_t = maxf(0.0, e.rear_t - dt * 4.0)
+	if e.flinch > 0.0:
+		e.flinch = maxf(0.0, e.flinch - dt * 5.0); e.roll += e.flinch_dir * e.flinch * 0.22; e.pitch += e.flinch * 0.1
+	# twitches, head-snaps, a shudder down the spine; the readable wind-up before each blow at the wall
+	if dt > 0.0:
+		e.tw_t -= dt
+		if e.tw_t <= 0.0:
+			e.tw_t = 2.5 + randf() * 4.0; e.tw = 0.0 if e.train else 1.0; e.tw_dir = -1.0 if randf() < 0.5 else 1.0
+		if e.train and e.v > 0.1: e.pitch += sin(e.age * 23.0 + e.phase) * 0.004
+		if e.tw > 0.0:
+			e.tw = maxf(0.0, e.tw - dt * 6.5)
+			var k2 := e.tw * e.tw
+			e.roll += e.tw_dir * k2 * 0.12; e.pitch += sin(e.age * 71.0) * k2 * 0.03 - k2 * 0.04
+		e.tw_y = 0.0
+		if e.at_wall and e.stun_t <= 0.0 and not e.kite and not e.train:
+			var w := 1.0 - clampf(e.wall_t / 0.5, 0.0, 1.0)
+			var st: Array = e._atk_style
+			if w > 0.0:
+				e.pitch -= w * w * st[0]; y += w * w * st[1]; e.roll += sin(e.age * 34.0) * w * st[2]
+				if not e.tele_w and w > 0.15:
+					e.tele_w = true
+			else:
+				e.tele_w = false
+	# the attack move in progress
+	if e.atk_m != "" and e.atk_t < 1.0:
+		e.atk_t = minf(1.0, e.atk_t + dt / float(ATK_DUR.get(e.atk_m, 0.5)))
+		var t := e.atk_t
+		var s1 := sin(t * PI)
+		var dr := e.atk_dir
+		match e.atk_m:
+			"slam": e.pitch -= (sin(t / 0.55 * PI * 0.5) * 0.5) if t < 0.55 else ((1.0 - (t - 0.55) / 0.45) * 0.5 - sin((t - 0.55) / 0.45 * PI) * 0.6)
+			"gore":
+				e.atk_y = dr * sin(t * PI * 2.0) * 0.5 * (1.0 - t * 0.5); e.roll += dr * s1 * 0.3; e.pitch += s1 * 0.12
+			"buck":
+				y += s1 * (0.25 + rad * 0.25); e.pitch += sin(t * PI * 2.0) * 0.35
+			"pounce":
+				y += s1 * (0.35 + rad * 0.3); e.pitch -= sin(t * PI * 2.0) * 0.25; e.thrust_t = maxf(e.thrust_t, s1)
+			"shake":
+				e.atk_y = sin(t * 34.0) * 0.22 * (1.0 - t); e.roll += sin(t * 34.0 + 1.0) * 0.12 * (1.0 - t); e.pitch += s1 * 0.1
+			"whirl":
+				var k3 := t * t * (3.0 - 2.0 * t)
+				e.atk_y = dr * k3 * TAU; e.roll -= dr * s1 * 0.2
+			"ram":
+				e.thrust_t = maxf(e.thrust_t, s1); e.pitch += s1 * 0.04
+			"grind":
+				var on := minf(1.0, t * 6.0) * minf(1.0, (1.0 - t) * 5.0)
+				e.dist += dt * 16.0 * on; e.thrust_t = maxf(e.thrust_t, 0.75 * on); e.atk_y = sin(t * 90.0) * 0.04 * on
+				e.roll += sin(t * 77.0) * 0.06 * on; e.pitch -= 0.08 * on
+		if e.atk_t >= 1.0: e.atk_y = 0.0
+	else:
+		e.atk_y = 0.0
+	# a long body never sinks into the ground: lift it until no slice of its underside is below the terrain
+	var U: Variant = e._under
+	if U != null and not e.kite and not e.boss and e._under_len * e.scale > 1.2:
+		var W: Object = C.world
+		var sc := e.scale
+		var sy := sin(e.yaw)
+		var cy := cos(e.yaw)
+		var zb: Array = U.zb
+		var yb: Array = U.yb
+		if e.train:
+			var zt := float(U.z0) * sc
+			var zn := float(U.z1) * sc
+			var gT: float = W.ground_y(e.x + sy * zt, e.z + cy * zt) if W else 0.0
+			var gN: float = W.ground_y(e.x + sy * zn, e.z + cy * zn) if W else 0.0
+			e.pitch = -atan2(gN - gT, zn - zt) + (sin(e.age * 23.0 + e.phase) * 0.004 if e.v > 0.1 else 0.0)
+			e.roll = clampf(e.roll, -0.05, 0.05)
+		var spp := sin(e.pitch)
+		var cpp := cos(e.pitch)
+		var cr := cos(e.roll)
+		var lift := 0.0
+		# the ground under each slice is re-read only once the foe has moved 0.2 m or turned 0.04 rad (a few cm of terrain);
+		# a horde of long bodies at the wall otherwise re-reads the same heights every step
+		var lmx := e.x - e._lx
+		var lmz := e.z - e._lz
+		var fresh := e.train or lmx * lmx + lmz * lmz > 0.04 or absf(e.yaw - e._lyaw) > 0.04 or not is_equal_approx(sc, e._lsc)
+		if fresh: e._lx = e.x; e._lz = e.z; e._lyaw = e.yaw; e._lsc = sc
+		var lg := e._lg
+		var bi := 0
+		for b in (UNDER_ALL if (e._under_len * sc > 6.0 or e.train) else UNDER_SLICES):
+			var zz := float(zb[b]) * sc
+			if fresh: lg[bi] = W.ground_y(e.x + sy * zz * cpp, e.z + cy * zz * cpp) if W else 0.0
+			var wy := y - zz * spp + float(yb[b]) * sc * cpp * cr
+			if lg[bi] - wy > lift: lift = lg[bi] - wy
+			bi += 1
+		if fresh: e._lg = lg   # packed arrays are values: hand the written copy back
+		if lift > 0.0: y += lift
+	e.y = y
+	# a split child bursts out of its parent and hops to its own place on the road
+	if e.em_t < e.em_d:
+		e.em_t += dt
+		var k4 := clampf(e.em_t / e.em_d, 0.0, 1.0) if e.fl_t > 0.0 else FoeMath.smooth(0.0, 1.0, e.em_t / e.em_d)
+		e.x = lerpf(e.em_x, e.x, k4); e.z = lerpf(e.em_z, e.z, k4); e.y = lerpf(e.em_y, e.y, k4) + sin(k4 * PI) * e.em_h
+
+## Pass 3: the hammer fling, siege attacks, the grid.
+func _pass3(e: Foe, dt: float, towers: Node, cap: Node) -> void:
+	# flung by the captain's hammer
+	if e.fl_t > 0.0:
+		e.fl_t -= dt
+		var q := clampf(1.0 - e.fl_t / e.fl_d, 0.0, 1.0)
+		var a := e.fl_r * TAU * q
+		e.roll += a; e.pitch += a * 0.45; e.y += e._center * e.scale * (1.0 - cos(a)) * 0.9; e.stagger_t = maxf(e.stagger_t, 0.2)
+		if e.fl_t <= 0.0 and cap and cap.has_method("flung_land"):
+			cap.flung_land(e)
+			if not e.alive: return
+	# heavy rams, warlords and kites attack towers and the captain
+	if (e.kite or e.boss or e.warlord or e.size == "L" or e.size == "XL" or e.size == "XXL") and towers and towers.has_method("siege_tick"):
+		towers.siege_tick(e, dt)
+	# grid insert
+	var cx := int((e.x - GRID_X0) / GRID_CS)
+	var cz := int((e.z - GRID_Z0) / GRID_CS)
+	if cx >= 0 and cz >= 0 and cx < GRID_W and cz < GRID_H:
+		var ci := cz * GRID_W + cx
+		var cell: Array = _cells[ci]
+		var kc := _cell_n[ci]
+		_cell_n[ci] = kc + 1
+		if kc == 0:
+			_used[_used_n] = ci; _used_n += 1
+		if kc < cell.size(): cell[kc] = e
+		else: cell.append(e)
+
+## The per-def values the step reads every time, kept on the foe (a Dictionary lookup each was a good share of the step).
+func _cache_def(e: Foe) -> void:
+	var d := e.def
+	e._cdef = d
+	e._tr = traits_of(d)
+	e._rad = size_rad(d)
+	e._center = float(d.get("center", 0.6))
+	e._crad = float(d.get("rad", 0.8))   # Crowd's capsule radius (its own default, not size_rad's)
+	e._spd = float(d.speed)
+	e._shell = bool(d.get("shell", false))
+	e._fam = str(d.get("fam", ""))
+	e._regen = bool(e._tr.get("regen", false))
+	e._mech = int(e._tr.get("mechanic", 0))
+	e._burst = bool(e._tr.get("burst", false))
+	e._hopper = bool(e._tr.get("hopper", false))
+	e._charger = bool(e._tr.get("charger", false))
+	e._atk_style = ATK_STYLE.get(e._fam, ATK_STYLE.def)
+	var U: Variant = d.get("under")
+	e._under = U if U is Dictionary else null
+	e._under_len = float(U.len) if U is Dictionary else 0.0
 
 func attack_move(e: Foe) -> void:
 	if e.boss or e.kite:
@@ -1016,13 +1109,21 @@ func render() -> void:
 	var perf := FoeMath.sys("Perf")
 	var lod_k: float = (perf.lod_d() if perf and perf.has_method("lod_d") else lod_d) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
+	var last_id := ""
+	var K0: Dictionary = {}
+	var has_l := false
 	for e in list:
 		if not e.alive or (e.boss and bosses_draw): continue
-		var K0: Dictionary = _kinds.get(e.id, {})
+		if e.id != last_id:   # hordes come in runs of one kind: look the kind up only when it changes
+			last_id = e.id
+			var k0: Variant = _kinds.get(e.id)
+			K0 = k0 if k0 is Dictionary else {}
+			has_l = not K0.is_empty() and not K0.L.is_empty()
 		if K0.is_empty(): continue
 		var K := K0
-		if cam and not K0.L.is_empty():
-			var dd: float = lod_k * clampf(size_len(e.size) * e.scale * 0.5, 0.6, 3.0) * (0.92 if e.lod else 1.08)
+		if cam and has_l:
+			if e._len_sz != e.size: e._len_sz = e.size; e._len = size_len(e.size)
+			var dd: float = lod_k * clampf(e._len * e.scale * 0.5, 0.6, 3.0) * (0.92 if e.lod else 1.08)
 			e.lod = Vector3(e.x, e.y, e.z).distance_squared_to(cp0) > dd * dd
 			if e.lod: K = K0.L
 		var j: int = K.n
