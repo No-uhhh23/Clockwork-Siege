@@ -482,6 +482,23 @@ func _init() -> void:
 	_check(piloting and big > 1.5 and hits1 > hits0 and rammed2 and out_ok and stomped and whirled,
 		"pilot: drives the automaton %s (scale %.2f), its blows hit %d, ram %s, a wreck puts him back on foot %s, stomp %s, whirl %s" % [piloting, big, hits1 - hits0, rammed2, out_ok, stomped, whirled])
 
+	# 17. CapShadow under him (fades as he rises); the castle's Throwing Racks deepen the pouch (+3 a level, the new rack filled)
+	C.shadow.always = true
+	_revive(); C.y = C.ground_y(C.x, C.z); _tick()
+	var sh_on: bool = C.shadow.d != null and C.shadow.d.visible and C.shadow.d.size.x > 0.5
+	var a_low: float = C.shadow.d.modulate.a if C.shadow.d else 0.0
+	C.y += 1.5; C.shadow.update()
+	var a_up: float = C.shadow.d.modulate.a if C.shadow.d else 1.0
+	C.shadow.always = false
+	var Ca := root.get_node_or_null("Castle")
+	var racks_ok := true
+	var pm0: int = C.throws.pouch_max()
+	if Ca and Ca.has_method("buy_shop"):
+		C.throws.pouch_fill()
+		var p0: int = C.throws.pouch
+		racks_ok = Ca.buy_shop("racks", true) and C.throws.pouch_max() == pm0 + 3 and C.throws.pouch == p0 + 3
+	_check(sh_on and a_up < a_low and racks_ok, "shadow under him %s (alpha %.2f, %.2f in the air), racks pouch %d -> %d %s" % [sh_on, a_low, a_up, pm0, C.throws.pouch_max(), racks_ok])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 

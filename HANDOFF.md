@@ -25,7 +25,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-13 DONE (Dec 21)**, see "Captain + Arms" below. Next: castle racks for the pouch, CapShadow, armour-tier looks.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) Still open: TITAN
@@ -431,6 +431,9 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   caster hand swaps + PX.glow pulses, the special's flourish; PA zoom (RMB narrows fov by auto_arms zoom, default 14). The pilot
   export writes meta.px (bow tips LU/LL/bh, arrowL). Hand props are reparented to g and placed from the solved hand bone each
   frame (their BoneAttachment3D lagged the IK pose).
+- Chunk 14: CapShadow (`cap_shadow.gd`, Captain.shadow): a Decal blob under him (x1.9 piloting, grows with stride, fades by 2.5 m up,
+  on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
+  Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.

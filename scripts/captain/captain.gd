@@ -121,6 +121,7 @@ var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
 var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
+var shadow: CapShadow   # V6.2 CapShadow: the contact blob under him
 var pa: CapPA   # the ranged automata, worked (cap_pa.gd)
 var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
 var tpa: CapTPA   # the ranged weapon worked in third person (cap_tpa.gd)
@@ -137,7 +138,9 @@ func _ready() -> void:
 	gunfx = CapGunFx.new(self)
 	pa = CapPA.new(self)
 	cloth = CapCloth.new(self)
+	shadow = CapShadow.new(self)
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
+	Bus.on("castleShop", func(k = null, _lv = null, _c = null): if k == "racks": throws.pouch += 3)   # the new rack is filled at once
 	Bus.on("squadCommand", func(t = null, on = null, _c = null):   # Units.command / end_command: he drives the barracks' automaton while he leads
 		if on and t != null: _pilot_for(t)
 		elif pilot != null: set_pilot(""))
@@ -268,6 +271,7 @@ func despawn() -> void:
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	if gunfx: gunfx.clear()
+	if shadow and shadow.d: shadow.d.visible = false
 	rig = null; trail = null
 
 ## Change his look (1..10) or weapon; keeps where he stands
@@ -1273,6 +1277,7 @@ func pose(real_dt: float, dt: float) -> void:
 	if rng and pilot == null: tpa.post()
 	elif rng: pa.post()
 	cloth.apply(dt)
+	shadow.update()
 
 static func _pos(v: float) -> float: return 0.5 * (v + sqrt(v * v + 0.03))
 static func _sab(v: float) -> float: return sqrt(v * v + 0.012)
