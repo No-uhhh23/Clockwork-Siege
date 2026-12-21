@@ -132,6 +132,8 @@ func _in_field(x: float, z: float) -> Vector2:
 	return w.in_field(x, z) if w and w.has_method("in_field") else Vector2(x, z)
 func _fx(m: StringName, a: Array) -> void: KsU.fx(m, a)
 static func _mulc(c: Variant, k: float) -> Array:
+	if c is Vector3: return [c.x * k, c.y * k, c.z * k]   # (KsU.lin gives a Vector3; a for loop over one yields nothing)
+	if c is Color: return [c.r * k, c.g * k, c.b * k]
 	var o := []
 	for v in c: o.append(float(v) * k)
 	return o

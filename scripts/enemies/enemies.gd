@@ -44,6 +44,7 @@ const ATK_MOVES := {
 const ATK_DUR := {"slam": 0.5, "gore": 0.42, "buck": 0.55, "pounce": 0.45, "shake": 0.5, "whirl": 0.6, "ram": 0.5, "grind": 0.8}
 
 var list: Array[Foe] = []
+var later: Array = []             # [{t, fn}] calls on the SIM clock (stepped by update, so they also run in headless sims)
 var defs: Dictionary = {}          # ENEMY (by id), boss defs merged in from boss_defs
 var defs_list: Array = []          # ENEMY_DEFS order
 var size_tab: Dictionary = {}
@@ -106,6 +107,9 @@ func attach(parent: Node) -> void:
 	parent.add_child(root3d)
 
 func clear() -> void:
+	later.clear()
+	var fr0 := FoeMath.sys("Frac")
+	if fr0 and fr0.get("owed") != null: fr0.owed = 0
 	for e in list:
 		e.alive = false
 	list.clear()
@@ -209,6 +213,13 @@ func spawn(id: String, path: GamePath, s: float, lane: float, opts: Dictionary =
 # ---------------------------------------------------------------------------------------------------------------- update
 func update(dt: float) -> void:
 	sim_t += dt
+	if not later.is_empty():
+		var due: Array = []
+		for l in later:
+			l.t -= dt
+			if l.t <= 0.0: due.append(l)
+		for l in due:
+			later.erase(l); l.fn.call()
 	for i in _used_n:
 		_cell_n[_used[i]] = 0
 	_used_n = 0
@@ -746,9 +757,9 @@ func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 			var S := Foe.new(); S.def = e.def; S.id = e.id; S.x = L.x; S.y = e.y; S.z = L.z; S.path = e.path; S.s = e.s; S.lane = e.lane
 			S.hp_mul = e.hp_mul; S.spd_mul = e.spd_mul; S.scale = e.scale
 			fr.owed += 1; fr.owed_t = 0.0
-			get_tree().create_timer(float(G[1]), false).timeout.connect(func() -> void:
+			later.append({"t": float(G[1]), "fn": func() -> void:
 				fr.owed = maxi(0, fr.owed - 1)
-				if bt.active and str(bt.get("state")) == "wave": spill_kids(S, d))
+				if bt.active and str(bt.get("state")) == "wave": spill_kids(S, d)})
 	Bus.emit("foeDeath", e, src)
 
 ## The engines packed inside one that split open (they burst out of its body: SPLIT_POP).

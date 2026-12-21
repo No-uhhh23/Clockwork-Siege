@@ -282,6 +282,8 @@ func start_attract() -> void:
 	var n := clampi(int(Save.data.get("unlocked", 1)), 1, 12)
 	var mi := randi() % n
 	B.attract = true
+	var Cs := Nb.node("Castle")
+	if Cs and "sim_p" in Cs: Cs.sim_p = null   # Battle.start borrows this realm's expected castle for the title
 	B.start(mi, null)
 	B.attract = true
 	Nb.do("Captain", "despawn")

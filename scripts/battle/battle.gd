@@ -19,6 +19,7 @@ const APPROACH_LEN := 115.0
 const PATH_HW := 2.6
 
 var active := false
+var _own_sim := false            # Castle.sim_p was set by start (so a real battle takes it off again)
 var sim_castle: Variant = null   # Game.simulate's castle profile for the next start (V6.2 Battle.simCastle)
 var attract := false            # the title screen's battle / bots (no siege director, no saves)
 var manual := false             # tests drive step(dt) themselves
@@ -112,12 +113,15 @@ func start(mi: int, resume: Variant = null) -> void:
 	# V6.2 batch 3: the castle is the player's; bots, sims and the title screen borrow a stand-in (sim_castle, else the castle a
 	# player would have on reaching this realm, or the player's own when it is bigger)
 	if "sim_p" in c:
-		if attract and c.has_method("expected_castle"):
-			var sc: Dictionary = sim_castle if sim_castle is Dictionary else c.expected_castle(mi, true)
+		# (a stand-in a caller already set on Castle.sim_p is kept: castle previews and tests; Game clears it for the title)
+		if attract and sim_castle is Dictionary: c.sim_p = sim_castle; _own_sim = true
+		elif attract and c.sim_p == null and c.has_method("expected_castle"):
+			_own_sim = true
+			var sc: Dictionary = c.expected_castle(mi, true)
 			var sv := FoeMath.sys("Save")
 			var own: Variant = sv.data.get("castle") if sv and sv.get("data") is Dictionary else null
-			c.sim_p = own.duplicate(true) if sim_castle == null and own is Dictionary and own.get("relics", []).size() > sc.get("relics", []).size() else sc
-		else: c.sim_p = null
+			c.sim_p = own.duplicate(true) if own is Dictionary and own.get("relics", []).size() > sc.get("relics", []).size() else sc
+		elif not attract and _own_sim: c.sim_p = null; _own_sim = false
 	if c.has_method("reset"): c.reset()
 	batter_k = c.batter_k if c.get("batter_k") != null else 1.0
 	gate_max = c.max_hp()
