@@ -1010,6 +1010,12 @@ mark / death when it is born and nothing per frame (Chromebook first).
   a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.
 - Real loop (tests/surge_frames.gd, cloud vCPU, 400 foes, 10 towers, 30 Hz, 60 fps cap): frames over 16.7 ms 439 -> 141 of 900
   with the split; step+frame work 19.6 -> ~16 ms. The cloud vCPU can't hold 60 fps here, so judge on Noah's PC.
+- Last round (Dec 21, latest godot with the towers/loot/captain/sound passes and 65 HD mobs): surge_fx_profile step+frame 14.8 ms
+  (Enemies 4.5, Combat 2.4, Units 1.4, Towers 1.2, rest < 1 each); surge_profile sim step 6.1 ms (16.7 at the start of the day).
+  Tried and dropped: Interp in C++ (0.82 vs 0.80 ms: GDScript's typed property access is already as fast as Object::get from C++).
+  Caution: tools/perf/functions.sh inflates GDScript self times a lot (Interp read 1.9 ms there, 0.8 ms really); size wins with
+  surge_fx_profile / native_test timings. Left: each remaining piece < ~0.5 ms except Combat's per-projectile GDScript (2.4 ms)
+  and bloom/kill cascades (worst ~12 ms steps).
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
