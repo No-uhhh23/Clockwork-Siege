@@ -31,8 +31,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
    tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
    **Brief 15 DONE (Dec 21)**: range rings, Move rally tile, minimap marks, castle panel + buff chips, HUD event listeners, UI sound
-   parity (see "Brief 15" in the UI section). Still open there: the keep "Switch build" button waits on Castle.offer_switch /
-   switch_cost (not ported); tower ids used as icons (ASC rows) have no SVG yet (Kit.markup falls back to yagura).
+   parity (see "Brief 15" in the UI section). (The keep "Switch build" button works: Castle.offer_switch / switch_cost are ported.) Still open: tower ids used as icons (ASC rows) have no SVG yet (Kit.markup falls back to yagura).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
@@ -75,7 +74,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
 **Surge lag:** chunks 1-2 DONE (Dec 21), see "Surge performance". Open: a rare 59 ms Battle step (wave start?), an optional
 C++ GDExtension for the foe step + Crowd (waits on Noah's yes), a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
-Black Sun spark. Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
+Black Sun spark; then (Dec 21) the castle's sniper nests' shots never landed (late-realm wave pace now matches V6.2). Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
 
 **Wave 2, 11. Game loop + integration + Windows build:** chunks 1-4 DONE (Dec 20-21), see "Game loop, integration, builds" below.
 The game now boots as one game (title -> campaign -> battle -> results -> next realm) and exports for Windows.
@@ -892,8 +891,18 @@ mark / death when it is born and nothing per frame (Chromebook first).
   the fix, 2 seeds x 12 realms: 2 of 24 lost early (realm 4 wave 6, realm 2 wave 12), the same rate as V6.2. Waves reached
   (Godot seeds 1/2 vs V6.2 median of 6): 1: 29/29 vs 29, 2: 30/12 vs 27, 3: 27/28 vs 27.5, 4: 6/26 vs 27, 5: 26/27 vs 26.5,
   6: 27/27 vs 26, 7: 28/28 vs 29, 8: 27/26 vs 29, 9: 26/26 vs 27.5, 10: 25/25 vs 27, 11: 27/25 vs 27.5, 12: 24/29 vs 27.5.
-  Realms 8-12 still trail V6.2 by ~1.5 waves (castles stay full, so it is wave pace, not defence): worth a look at kill speed
-  per tower form (towers_test DPS) or wave clear timing on those realms. Raw: /mnt/project-files/port/qa/.
+  Realms 8-12 then trailed V6.2 by ~1.5 waves with full castles: **FIXED (Dec 21, thread "Close late-realm wave gap")**. The
+  castle's sniper nests (Castle.update, batch 18; they exist once the castle has a third gun row, i.e. late realms) fired
+  bullets without V6.2's `range: outerR + CASTLE_REACH*4 + 12`, so Combat gave them the default 30 m life (~50 m of flight)
+  and they expired before reaching foes they aim at up to ~4x the castle reach away. In realm 8 wave 1 the castle (which does
+  nearly all the damage before towers evolve) dealt 56% of V6.2's damage/s; now within a few %, and over a whole realm-11 run
+  castle blast/pierce damage is 362k/154k vs V6.2 361k/158k. After the fix (Godot seeds vs V6.2 median and range of 10 runs):
+  realm 8: 27/28 vs 28.5 (27-30), 9: 27/27 vs 27.5 (25-28), 10: 26/28 vs 27.5 (26-31), 11: 26/26/30/28 vs 28 (26-30),
+  12: 28/28 vs 27.5 (26-30); wave start times track V6.2's within its seed spread. Raw: /mnt/project-files/port/qa/
+  (godot_sims_sniper_fix.txt, v62_sims_realms8-12_wavelogs.jsonl = V6.2 per-wave start times, seeds 1-4).
+  Method that found it: wrap Enemies.damage (by source + dtype) and Combat.fire (by source + kind: shots and their dmg) on
+  both sides over the same seed's first wave. Same shot counts with 0 damage dealt = shots that never land (range/life,
+  targeting), different counts = rate/targeting. The castle profile (expected_castle) and Waves.make matched exactly.
   Method notes: the wave-6 losses are the first DREAD wave (V6.2 Dread, `Waves.dread`): 5-6 brutes whose strength is 45 s of an
   average tower's fire; compare `Waves.dread.hp_of` / tower god_dps / damage dealt by source before blaming the waves.
 - **Campaign + save/resume.** `tests/campaign_test.gd -- [--realms=1-12] [--resume=5,15,30] [--endless=4] [--ngp] [--hold=0]`:
