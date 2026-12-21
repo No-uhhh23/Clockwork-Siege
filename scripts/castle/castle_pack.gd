@@ -34,9 +34,9 @@ func _init() -> void:
 		var scene := doc.generate_scene(st)
 		var root := Node3D.new()
 		root.name = base
-		if base.begins_with("keep_"):
+		if base.begins_with("keep_") or base == "dragon":
 			# the keep's weapon keeps its hierarchy (weapon > head > cradle turn with the aim)
-			var wpn: Node3D = scene.find_child("weapon", true, false)
+			var wpn: Node3D = scene.find_child("weapon" if base != "dragon" else "dragon", true, false)
 			for mi in wpn.find_children("*", "MeshInstance3D", true, false): mi.mesh = _compress(mi.mesh)
 			wpn.get_parent().remove_child(wpn)
 			scene.free(); root.free()

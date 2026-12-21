@@ -31,8 +31,9 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
-7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-2 DONE (Dec 21: castle, walls, keep)**, see "Castle, Walls, Keep" below.
-   Next (chunk 3): CastleCards + Boons (dragon, storm, comet...), SkyMissiles, the ascension parts' models.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
+   Still open: SkyMissiles (workshop "missiles", V6.2 ~28120), the ascension parts' models, banners, breach gap + rubble, ash variant,
+   the batch 53 card stat readout (statSnap/statShow), Towers reading Castle.tower_dmg/tower_rate.
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -129,8 +130,13 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
   gun (rockets), tesla (chain + strikes) and throne (piercing spears), `auto_zap()` (Thunder Spire III+ on its own), tier picks
   (`offer_picks`, `set_pick`), synced towers (Q) volley with it. Plain HUD (crosshair, charge bar); the Z rifle mode is not ported.
+- `CastleCards` (`castle_cards.gd`): V6.2 pool/odds/deal/founding/offer with pity (P.luck), Loaded Dice, paid re-deal; `take(card, quiet)`.
+  The screen is `UI.choice` (rarity shown in the tag line). `Battle.harvest` added for the Harvest Moon card (Loot already reads it).
+- `Boons` (`boons.gd`): dragon (model exported by `export_castle.js <out> boons` -> `assets/castle/dragon.scn` + `dragon.json`,
+  flies a centripetal Catmull-Rom over the busiest road), storm, comet (a stand-in emissive sphere), oil, volley, bell, kami,
+  starfall, phoenix `rise()`. Stepped by Castle.update, reset by Castle.reset. Their FX are KsU.fx calls (bolt/ring/explosion/fire).
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
-  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
+  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
