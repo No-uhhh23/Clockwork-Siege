@@ -250,7 +250,10 @@ clumps, 10k drawn on "high"; `World.set_tier(key)`: lite/low none, medium 5k, ul
 by a density texture built at load like Meadow.build, gusts, parts round `/root/Captain` (reads its x, z, air if that autoload
 exists). Flora props (trees, shrubs, tufts) use shaders/world/ks_flora.gdshader: wind sway + screen-door see-through near the
 camera and between the camera and `flora_eye` (World sets it to the captain, else the strategic camera's target).
-Bought posts: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
+Posts bought mid-battle: `World.add_post()` places the next post at once (levelled ground, pad + ring + glyph, grass cleared,
+Nav + World.paths + gate_routes rebuilt; foes already marching keep their old GamePath), returns the plot (null when all 16 are
+out), emits `World.plot_added(plot)` and Bus "plotAdded". About 1 s of work: call it while the shop holds time.
+Bought posts at load: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
 3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
