@@ -175,6 +175,7 @@ func update(real_dt: float, dt: float) -> void:
 		update_overdrive(dt)
 		if od_t <= 0: t.over_t = 0; KsU.call_sys("Music", &"set_overdrive", [false])
 	res = minf(100, res + real_dt * 0.6)
+	if t.branch == "A" and not remote: return   # a barracks: the captain leads its squad on foot (Units.command); no turret view
 	update_turret(real_dt, dt)
 
 ## ray from the camera: the foe under the crosshair (its body, no generous margin: batch 51) or the ground

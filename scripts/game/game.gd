@@ -12,7 +12,7 @@ extends Node
 
 const TARGET_MODES := ["first", "last", "strong", "close"]
 const TOWER_UP_EASE := [0.35, 0.25]   # V6.2 TOWER_UP.easeIn / easeK
-const SIM_SYS := ["Towers", "Combat", "Castle", "Loot", "Villagers", "Meta"]
+const SIM_SYS := ["Towers", "Units", "Combat", "Bosses", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
 
 var state := "boot"          # boot | title | battle
 var speed := 1:
@@ -21,6 +21,7 @@ var paused := false          # V6.2 Game.paused (the tree pause is UI's; this on
 var bot := KsBot.new()
 var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/dev_mode.gd)
 var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
+var story: KsStory               # V6.2 StoryCine: the opening story, once (scripts/game/story.gd)
 var camera: Camera3D
 var scene: Node3D             # the 3D root the battle draws under (main.tscn)
 var real_t := 0.0
@@ -44,6 +45,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	dev = KsDevMode.new(); dev.name = "DevMode"; add_child(dev)
 	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
+	story = KsStory.new(); story.name = "Story"; add_child(story)
 	_actions()
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
 	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
@@ -85,7 +87,7 @@ func boot(root3d: Node3D, cam: Camera3D = null) -> void:
 func _take_sim() -> void:
 	var B := Nb.node("Battle")
 	if B: B.manual = true
-	for n in ["Towers", "Combat"]:
+	for n in ["Towers", "Combat", "Units"]:
 		var s := Nb.node(n)
 		if s and s.get("auto_tick") != null: s.auto_tick = false
 	_apply_speed()
@@ -111,6 +113,7 @@ func _running() -> bool:
 	var B := Nb.node("Battle")
 	if B == null or not B.active or paused: return false
 	if B.state == "defeat" or (B.state == "victory" and not B.attract): return false
+	if story.on: return false
 	var intro: Variant = Nb.v("Hud", "intro")   # a new foe's close-up holds time (V6.2 FoeIntro.hold)
 	if intro is Object and intro.get("hold"): return false
 	return true
@@ -139,6 +142,7 @@ func _process(delta: float) -> void:
 	if state == "title": _update_attract(real_dt)
 	var gdt := real_dt * Engine.time_scale * (0.04 if hit_stop_t > 0.0 else (slow_mo_k if slow_mo_t > 0.0 else 1.0)) if _running() else 0.0
 	cine.update(real_dt, gdt)
+	story.update(real_dt)
 	if state == "battle": _watchdog(real_dt)
 	var W := Nb.node("World")
 	if W and W.get("built_ok") and W.has_method("update_plots"):
@@ -193,6 +197,7 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	var K := Nb.node("Cam")
 	if K: K.mode = "strategic"; K.reset(0.0, 2.0)
 	if B.sword_start: _captain_to_gate(mi, run)
+	if story.want(): story.start()
 	Nb.do("Music", "want_map", [mi]); Nb.do("Music", "battle")
 	var reg: Variant = Nb.v("World", "region")
 	if reg is Dictionary and reg.get("ambience"): Nb.do("Sfx", "ambience", [str(reg.ambience)])
@@ -244,6 +249,7 @@ func to_title(to_campaign := false) -> void:
 		if to_campaign: Nb.do("UI", "campaign")
 		return
 	if cine.on or cine._bars_on: cine.on = false; cine.t = 0.0; cine.bars(false)
+	if story.on: story.finish()
 	_leave_controls()
 	var B := Nb.node("Battle")
 	if B and B.active and not B.attract: B.quit()
@@ -462,7 +468,7 @@ func u_tower() -> Variant:
 
 # ================================================================================================= input (V6.2 Game.handleKeys)
 func _unhandled_input(ev: InputEvent) -> void:
-	if state != "battle" or get_tree().paused: return
+	if state != "battle" or get_tree().paused or story.on or cine.on: return
 	var B := Nb.node("Battle")
 	if B == null or not B.active or B.state == "breach": return
 	if str(Nb.v("UI", "mode", "none")) != "none": return

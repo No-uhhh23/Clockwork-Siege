@@ -1264,3 +1264,14 @@ func castle_stage(s: int, wk: Dictionary = {}, tree: Variant = null) -> int:
 	sim_p = p
 	recalc(); rebuild(true); reset_perim()
 	return stage()
+
+## the developer's world (DevMode): jump the castle to stage s (relics in pool order), with the rise
+func set_stage(s: int) -> void:
+	var B := _battle()
+	var old_max: float = B.gate_max if B else 0.0
+	P.relics = RELIC_DEFS.slice(0, clampi(s - 1, 0, 87)).map(func(r): return r.id)
+	rebuild(false)
+	if B and B.active: apply_hp(old_max, 0.0)
+	rebuild_perim()
+	_persist()
+	_emit("castleUp", stage(), null, true)

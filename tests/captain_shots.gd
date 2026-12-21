@@ -131,6 +131,10 @@ func _init() -> void:
 	C.inp.atk = true; _run(30); C.inp.atk = false
 	await _shot(side, "34_hornets", true, 1.35)
 	_run(200)
+	# the cape streaming back on a run (look 8)
+	C.arms.set_main(C, "blade", 0); C.set_look(8); C.yaw = 0; C.cam_yaw = 0; C.inp.move = Vector2(0, 1); _run(50)
+	await _shot(side, "35_cape_run", false, 1.6)
+	C.inp.move = Vector2.ZERO; _run(30); C.set_look(stage)
 	C.arms.set_main(C, "blade", 0)
 	print("SHOTS saved in ", out)
 	quit()
