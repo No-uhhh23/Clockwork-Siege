@@ -54,6 +54,10 @@ func _init() -> void:
 	C.gain_upgrades(30, "test")
 	check(C.max_hp() >= before, "upgrades never lower the walls")
 	check(C.shop_cost("walls") == 25.0, "workshop price = V6.2 shopCost")
+	# 2b. the keep: each tree's model loads and a manned shot hurts foes
+	_keep_check(map)
+	# 2c. castle cards + boons
+	_cards_check(map)
 	# 3. battle: stub castle, then the real one
 	var stub := _battle(map, waves, true, profile)
 	var real := _battle(map, waves, false, profile)
@@ -98,3 +102,87 @@ func _battle(map: int, waves: int, stub: bool, profile: String) -> Dictionary:
 	B.cleanup()
 	if stub: C.name = "Castle"
 	return out
+
+func _keep_check(map: int) -> void:
+	var C: Node = root.get_node("Castle")
+	var B: Node = root.get_node("Battle")
+	var K: Node = root.get_node_or_null("Keep")
+	var E: Node = root.get_node("Enemies")
+	var G: Node = root.get_node_or_null("Game")
+	if K == null: return
+	for tr in ["gun", "tesla", "throne"]:
+		for s in [6, 30, 50]:
+			C.castle_stage(s, {}, tr)
+			check(K.weapon != null and K.head != null, "keep %s at stage %d has its model (%s)" % [tr, s, K.model_key()])
+		B.manual = true
+		seed(7)
+		B.start(map)
+		B.call_wave()
+		var dt := 1.0 / 30.0
+		var t := 0.0
+		var e: Variant = null
+		while t < 40.0:
+			if G: G.step_sim(dt)
+			else: B.step(dt)
+			t += dt
+			e = E.find(0, 0, 60.0, "close", {})
+			if e: break
+		check(e != null, "foes come near the keep (%s)" % tr)
+		if e:
+			var hp0: float = e.hp
+			var d0 := float(B.stats.get("dmg", 0))
+			check(K.enter(), "the captain mans the keep (%s)" % tr)
+			K.aim_target = e
+			K.fire(1.0, Vector3(e.x, e.y, e.z))
+			for i in 90:
+				if G: G.step_sim(dt)
+				else: B.step(dt)
+			var d1 := float(B.stats.get("dmg", 0))
+			print("keep %s tier %d: shot dealt %.0f (foe hp %.0f -> %.0f)" % [tr, K.tier(), d1 - d0, hp0, e.hp])
+			check(d1 > d0, "the %s's shot hurts foes" % tr)
+			K.exit(true)
+		B.cleanup()
+
+func _cards_check(map: int) -> void:
+	var C: Node = root.get_node("Castle")
+	var B: Node = root.get_node("Battle")
+	var CC: Node = root.get_node_or_null("CastleCards")
+	var Bn: Node = root.get_node_or_null("Boons")
+	var E: Node = root.get_node("Enemies")
+	var G: Node = root.get_node_or_null("Game")
+	if CC == null or Bn == null: return
+	C.castle_stage(10, {}, "gun")
+	B.manual = true
+	seed(11)
+	B.start(3)
+	var rars := {}
+	for i in 40:
+		B.wave = 3 + i * 3
+		var cards: Array = CC.deal(3)
+		check(cards.size() >= 3, "a deal has three cards")
+		for c in cards: rars[c.rar] = int(rars.get(c.rar, 0)) + 1
+		CC.take(cards[randi() % cards.size()], true)
+	print("40 deals on realm 4: ", rars, "  castle asc ", C.P.asc, " boons ", C.P.boon, " works ", C.P.works)
+	check(rars.has("common") and rars.has("rare") and rars.has("epic"), "deals mix the rarities")
+	B.cleanup()
+	# every active boon at full strength, one wave on realm 4: they must hurt foes, and the phoenix must lift the castle once
+	C.castle_stage(10, {}, "gun")
+	for k in ["dragon", "storm", "comet", "oil", "volley", "bell", "kami", "e_stars", "phoenix"]: C.P.boon[k] = 3
+	B.manual = true
+	seed(12)
+	B.start(3)
+	B.wave = 5
+	B.call_wave()
+	var dt := 1.0 / 30.0
+	var d0 := float(B.stats.get("dmg", 0))
+	for i in 30 * 60:
+		if G: G.step_sim(dt)
+		else: B.step(dt)
+		if B.state != "wave": break
+	var d1 := float(B.stats.get("dmg", 0))
+	print("boons: castle + boons dealt %.0f in a wave on realm 4 (dragon flew: %s)" % [d1 - d0, Bn.dr.size() > 0])
+	check(d1 - d0 > 500, "the boons hurt foes")
+	B.gate = 0.0
+	var rose: bool = Bn.rise()
+	check(rose and B.gate > 0, "the phoenix lifts the castle")
+	B.cleanup()

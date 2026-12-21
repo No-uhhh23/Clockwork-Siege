@@ -8,6 +8,7 @@ extends Node
 ## Coordinates are V6.2's (metres, Y up, castle at 0,0).
 
 signal built(map_index: int)
+signal plot_added(plot: Dictionary)   # add_post: a tower post bought mid-battle
 
 # ---- V6.2 constants (07 WORLD) ----
 const PATH_HW := 2.6
@@ -60,6 +61,10 @@ var meadow_tier := "high"
 var _H := PackedFloat32Array()    # CORE heights (World.H)
 var _HF := PackedFloat32Array()   # far heights, 4 m grid
 var _lanes := {}
+var _ring: ArrayMesh
+var _g_of := {}
+var _dir := ""
+var _terrain_grid := {}           # the terrain grid's meta (world.json grids[0]), for rebuilding it
 
 # ---------------------------------------------------------------- build
 
@@ -69,6 +74,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	var maps: Array = KsData.table("maps")
 	var md: Dictionary = maps[index]
 	var dir := "res://assets/world/%s/" % md.id
+	_dir = dir
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "world.json"))
 	map = md.duplicate(true)
 	map.merge(meta, true)
@@ -104,6 +110,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 		var r := _build_grid(dir, g)
 		if g.name == "terrain":
 			tgrid = r
+			_terrain_grid = g
 	_build_glb(dir + "world.glb")
 	_build_plot_markers()
 	_build_props()
@@ -121,15 +128,62 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 		var s: Array = md.spawns[si]
 		gates.append({"x": s[0], "z": s[1], "si": si, "gi": g_of.get(si, 0), "a": atan2(s[1], s[0])})
 	built_ok = true
+	_g_of = g_of
+	_build_nav()
+	built.emit(index)
+
+## A tower post bought DURING a battle (V6.2 only added it at the next World.build): the next spot of world.json "posts" becomes
+## a plot at once. The ground under it is levelled, its pad, ring and glyph appear, the grass leaves it, and Nav is rebuilt so new
+## foes route round it (foes already marching keep their old GamePath). Returns the new plot, or null when all 16 are placed.
+## Emits plot_added(plot) and Bus "plotAdded" (plot). A ~1 s hitch: call it while the shop / cards hold time.
+func add_post() -> Variant:
+	if not built_ok:
+		return null
+	var have := plots.filter(func(p): return p.post).size()
+	if have >= map.posts.size():
+		return null
+	var q: Array = map.posts[have]
+	var pl := {"i": plots.size(), "x": q[0], "z": q[1], "y": height(q[0], q[1]) + 0.32, "lvl": 1, "open": true, "post": true, "tower": null}
+	plots.append(pl)
+	map.plots = plots.map(func(p): return [p.x, p.z, p.lvl])
+	# the ground: rebuild the battlefield grid with every post levelled
+	var old := root.get_node_or_null("terrain")
+	if old:
+		old.free()
+	var tgrid := _build_grid(_dir, _terrain_grid)
+	_plot_marker(pl)
+	# no grass tufts on the pad
+	for pr in props:
+		if pr.type != "grass":
+			continue
+		var mm: MultiMesh = pr.mm.multimesh
+		for i in pr.pts.size():
+			var t: Array = pr.pts[i]
+			if Vector2(pl.x - t[0], pl.z - t[2]).length() < 4.0:
+				mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3(t[0], t[1], t[2])))
+	if meadow:
+		meadow.mmi.free()
+		meadow = MEADOW.new()
+		meadow.build(self, tgrid, root)
+		meadow.tier(meadow_tier)
+	_build_nav()
+	plot_added.emit(pl)
+	var bus := get_node_or_null("/root/Bus")
+	if bus:
+		bus.emit("plotAdded", pl)
+	return pl
+
+## Nav.build + makePaths + the gate routes (V6.2 does this inside World.build; add_post runs it again)
+func _build_nav() -> void:
 	# the hidden navigation grid and every camp's routes (V6.2: Nav.build + Nav.makePaths inside World.build)
 	Nav.build(self)
 	paths = Nav.make_paths(self)
 	gate_routes = []
-	for _g in md.gates:
+	for _g in map.gates:
 		gate_routes.append([])
 	gate_of.resize(Nav.routes.size())
 	for ri in Nav.routes.size():
-		var gi: int = g_of.get(int(Nav.routes[ri].si), 0)
+		var gi: int = _g_of.get(int(Nav.routes[ri].si), 0)
 		gate_of[ri] = gi
 		gate_routes[gi].append(ri)
 		if ri < paths.size():
@@ -146,7 +200,6 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 			for dz in [-1, 0, 1]:
 				for dx in [-1, 0, 1]:
 					_lanes[Vector2i(floori(p.x / 6) + dx, floori(p.y / 6) + dz)] = true
-	built.emit(index)
 
 func dispose() -> void:
 	if root and is_instance_valid(root):
@@ -407,6 +460,7 @@ func _build_env() -> void:
 	skm.set_shader_parameter("c_top", KsMath.lin(sky.zenith))
 	skm.set_shader_parameter("c_hor", KsMath.lin(fog.color))
 	skm.set_shader_parameter("c_sun", KsMath.lin(sky.sun))
+	skm.set_shader_parameter("c_bot", KsMath.lin(sky.get("ground", "#5d7a52")))
 	skm.set_shader_parameter("sun_dir", Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized())
 	skm.set_shader_parameter("night", 1.0 if region.base == "ash" else 0.0)
 	var sk := Sky.new()
@@ -415,12 +469,15 @@ func _build_env() -> void:
 	e.sky = sk
 	# V6.2's hemisphere light: sky colour above, ground colour below (ambient from the sky, tinted)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_color = Color.html(L.hemiSky).lerp(Color.html(L.hemiGround), 0.35)
-	e.ambient_light_energy = L.hemiI * 0.9
-	e.ambient_light_sky_contribution = 0.55
+	# V6.2 (three r149, legacy light units: a light of intensity I gives albedo * I * N.L, as Godot's energy does) lights every MAT
+	# surface with the sun, a hemisphere light AND its studio env map (R.buildEnv, the sky's cubemap pass): ambient = hemi + env.
+	# Godot's ambient is energy * mix(colour, sky, contribution): at 0.5 and energy 2 that is the sky's irradiance + the colour.
+	var hs := KsMath.lin(L.hemiSky); var hg := KsMath.lin(L.hemiGround); var hk: float = L.hemiI
+	var hc := hg.lerp(hs, 0.75) * hk
+	e.ambient_light_color = Color(hc.r, hc.g, hc.b).linear_to_srgb()   # an Environment colour is sRGB
+	e.ambient_light_energy = 2.0
+	e.ambient_light_sky_contribution = 0.5
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = gr.exposure * 1.1
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = Color.html(fog.color)
@@ -428,19 +485,16 @@ func _build_env() -> void:
 	e.fog_depth_end = fog.far
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
-	e.adjustment_enabled = true
-	e.adjustment_contrast = gr.contrast
-	e.adjustment_saturation = gr.sat
-	e.glow_enabled = gr.bloom > 0.0
-	e.glow_intensity = gr.bloom
-	e.glow_hdr_threshold = 1.2
+	KsLook.env(e, region)   # V6.2's composite: ACES + grade baked into a LUT, bloom off (scripts/fx/look.gd)
 	e.ssao_enabled = true
 	env = WorldEnvironment.new()
 	env.environment = e
 	root.add_child(env)
+	var fx := get_node_or_null("/root/FX")
+	if fx and fx.get("look"): fx.look.attach(root, e)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color.html(L.sun)
-	sun.light_energy = L.sunI * 0.55
+	sun.light_energy = L.sunI   # same units as V6.2 (see the ambient note above); the LUT carries its exposure and ACES
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 220.0
 	sun.shadow_normal_bias = 1.0
@@ -571,33 +625,39 @@ func _build_glb(path: String) -> void:
 					plots[k].pad = mi
 
 func _build_plot_markers() -> void:
-	var tmpl: MeshInstance3D = root.find_child("sigil", true, false)
-	var ring_mesh := _ring_mesh(2.0, 2.45, 48)
-	var pad_tmpl: MeshInstance3D = root.find_child("pad_0", true, false)
 	for pl in plots:
-		if pl.post and pad_tmpl:   # a bought post gets the map's pad model
-			var pad := MeshInstance3D.new()
-			pad.mesh = pad_tmpl.mesh
-			pad.position = Vector3(pl.x, pl.y - 0.32, pl.z)
-			root.add_child(pad)
-			pl.pad = pad
-		var ring := MeshInstance3D.new()
-		ring.mesh = ring_mesh
-		ring.material_override = _glow_mat(Color(1.0, 0.824, 0.478, 0.0))
-		ring.position = Vector3(pl.x, pl.y + 0.03, pl.z)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.visible = false
-		root.add_child(ring)
-		pl.ring = ring
-		var sig := MeshInstance3D.new()
-		if tmpl:
-			sig.mesh = tmpl.mesh
-		sig.material_override = _glow_mat(Color(1.0, 0.784, 0.376, 0.0))
-		sig.position = Vector3(pl.x, pl.y + 0.04, pl.z)
-		sig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sig.visible = false
-		root.add_child(sig)
-		pl.sigil = sig
+		_plot_marker(pl)
+
+## the pad of a bought post (the map's pad model), its build ring and its turning gear glyph
+func _plot_marker(pl: Dictionary) -> void:
+	var tmpl: MeshInstance3D = root.find_child("sigil", true, false)
+	var pad_tmpl: MeshInstance3D = root.find_child("pad_0", true, false)
+	if _ring == null:
+		_ring = _ring_mesh(2.0, 2.45, 48)
+	if pl.post and pad_tmpl:
+		var pad := MeshInstance3D.new()
+		pad.mesh = pad_tmpl.mesh
+		pad.material_override = KS_MAT
+		pad.position = Vector3(pl.x, pl.y - 0.32, pl.z)
+		root.add_child(pad)
+		pl.pad = pad
+	var ring := MeshInstance3D.new()
+	ring.mesh = _ring
+	ring.material_override = _glow_mat(Color(1.0, 0.824, 0.478, 0.0))
+	ring.position = Vector3(pl.x, pl.y + 0.03, pl.z)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.visible = false
+	root.add_child(ring)
+	pl.ring = ring
+	var sig := MeshInstance3D.new()
+	if tmpl:
+		sig.mesh = tmpl.mesh
+	sig.material_override = _glow_mat(Color(1.0, 0.784, 0.376, 0.0))
+	sig.position = Vector3(pl.x, pl.y + 0.04, pl.z)
+	sig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sig.visible = false
+	root.add_child(sig)
+	pl.sigil = sig
 
 func _glow_mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

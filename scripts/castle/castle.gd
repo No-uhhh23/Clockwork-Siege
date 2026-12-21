@@ -333,6 +333,8 @@ func reset() -> void:
 	if wl and wl.has_method("reset"): wl.reset()
 	var kp := _sys("Keep")
 	if kp and kp.has_method("reset"): kp.reset()
+	var bn := _sys("Boons")
+	if bn and bn.has_method("reset"): bn.reset()
 
 ## the castle's model + the numbers its exported stage carries (wall height, keep top, weapon seat, gates, cannon slots...)
 func rebuild(instant: bool) -> void:

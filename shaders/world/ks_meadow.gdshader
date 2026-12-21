@@ -10,6 +10,7 @@ uniform vec4 u_mf = vec4(1.0, 1.0, 1.0, 0.95);   // flower colour, rarity
 uniform vec4 u_mt = vec4(1.0, 1.0, 1.0, 0.0);    // dry tint, share
 uniform sampler2D mh : filter_nearest;
 uniform sampler2D ma : filter_linear;
+global uniform sampler2D ks_scorch : filter_linear;   // Ground.burn (FX thread): burnt grass shrivels
 varying vec3 v_col;
 
 float m_ht(vec2 g) {
@@ -30,7 +31,8 @@ void vertex() {
 		VERTEX = vec3(0.0, -9999.0, 0.0);
 		v_col = vec3(0.0);
 	} else {
-		float mS = u_mc.w * (0.6 + 0.75 * fract(o.w * 37.0)) * mK * mix(0.62, 1.0, mA.a), mc = cos(o.z), ms = sin(o.z), y2 = VERTEX.y * VERTEX.y;
+		float mBu = smoothstep(0.12, 0.6, texture(ks_scorch, mW / 224.0 + 0.5).r);   // batch 47
+		float mS = u_mc.w * (0.6 + 0.75 * fract(o.w * 37.0)) * mK * mix(0.62, 1.0, mA.a) * (1.0 - 0.72 * mBu), mc = cos(o.z), ms = sin(o.z), y2 = VERTEX.y * VERTEX.y;
 		vec3 mp = vec3(VERTEX.x * mc - VERTEX.z * ms, VERTEX.y, VERTEX.x * ms + VERTEX.z * mc);
 		float gust = sin(dot(mW, vec2(0.16, 0.11)) - TIME * 1.5) * 0.5 + 0.5;
 		mp.xz += vec2(0.83, 0.55) * (0.08 + 0.34 * gust * gust + 0.06 * sin(TIME * 3.4 + o.z * 5.0 + mW.x)) * y2;
@@ -44,9 +46,13 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);   // both sides of a blade are lit like the ground it stands on
 }
 
+#include "res://shaders/ks_cel.gdshaderinc"
+
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // both faces lit like the ground
 	ALBEDO = v_col;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }
+
+void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

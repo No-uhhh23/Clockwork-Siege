@@ -105,7 +105,7 @@ func _update_command() -> void:
 		KsU.fx(&"ring", [C.x, C.y + 0.2, C.z, 3, [2.6, 1.8, 0.8], 0.4]); KsU.sfx("rally", {"possessed": true})
 	set_meta(&"_rally_was", bool(inp.get("aim_down", false)))
 	var u: Variant = _captain_unit()
-	if u and C.get("rig") and C.rig.g: C.rig.g.visible = u.dead
+	if u and C.get("rig") and C.rig.g and KsU.g(C, &"pilot", null) == null: C.rig.g.visible = u.dead   # (driving the automaton's own rig: it stays shown)
 
 func _process(dt: float) -> void:
 	var B := FoeMath.sys("Battle")
@@ -292,7 +292,7 @@ func follow_spot(u: Unit, t: Variant) -> Vector2:
 	var ring := k / 6; var in_ring := mini(6, n - ring * 6); var j := k % 6
 	var big := float(ty(u.type).scale)
 	var a: float = ((j + 0.5) / in_ring - 0.5) * minf(2.6, 0.75 * in_ring) + F.a * 0.22 + sin(T * F.w + F.ph) * 0.2
-	var r: float = (2.5 + ring * 1.9 + F.r * 1.1 + sin(T * F.w * 1.4 + F.ph * 2) * 0.45) * (0.75 + 0.25 * big) * (1.35 if KsU.g(C, &"pilot", false) else 1.0)
+	var r: float = (2.5 + ring * 1.9 + F.r * 1.1 + sin(T * F.w * 1.4 + F.ph * 2) * 0.45) * (0.75 + 0.25 * big) * (1.35 if KsU.g(C, &"pilot", null) != null else 1.0)
 	var fy: float = _sqd(t).fy
 	var dir: float = (C.yaw if is_nan(fy) else fy) + PI + a
 	return Vector2(C.x + sin(dir) * r, C.z + cos(dir) * r)
@@ -317,7 +317,7 @@ func separate() -> void:
 			a.x -= nx * push * wa; a.z -= nz * push * wa; b.x += nx * push * wb; b.z += nz * push * wb
 	var C := _C()
 	if _cap_alive() and C.mode != "tower" and C.mode != "leap":
-		var cr := 1.25 if KsU.g(C, &"pilot", false) else 0.45
+		var cr := 1.25 if KsU.g(C, &"pilot", null) != null else 0.45
 		for u: Unit in L:
 			var m := cr + rad(u); var dx: float = u.x - C.x; var dz: float = u.z - C.z
 			if dx > m or dx < -m or dz > m or dz < -m: continue
@@ -541,7 +541,7 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 		u.stand_t -= dt
 		if u.stand_t <= 0: die2(u, t); return
 	# regen when idle (batch 15: the captain's banner powers)
-	var near_cap: bool = _cap_alive() and not KsU.g(C, &"pilot", false) and absf(u.x - C.x) + absf(u.z - C.z) < 20
+	var near_cap: bool = _cap_alive() and KsU.g(C, &"pilot", null) == null and absf(u.x - C.x) + absf(u.z - C.z) < 20
 	var AR := FoeMath.sys("Armory")
 	var pw := func(k: String) -> bool: return AR != null and AR.has_method(&"power") and AR.power(k) > 0
 	if not u.held.size() and u.hp < u.max_hp: u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.06 * dt * (3.0 if near_cap and pw.call("medic") else 1.0))
@@ -1012,7 +1012,7 @@ func render() -> void:
 		if u.dead and u.death_t <= 0: continue
 		if u.tower.possessed and P and P.active == u.tower and cu == u:
 			u.x = C.x; u.z = C.z; u.y = C.y; u.yaw = C.yaw; u.spawn_t = 1.0
-			if KsU.g(C, &"pilot", false): continue
+			if KsU.g(C, &"pilot", null) != null: continue
 			var A: Variant = C.act   # the automaton plays its own strike when he attacks (a fresh lunge per swing)
 			if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
 		var K0 := _kind(u.type)

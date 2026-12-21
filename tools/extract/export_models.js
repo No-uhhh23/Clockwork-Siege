@@ -1,5 +1,5 @@
 // Exports every model the V6.2 game builds into GLB files for Godot (+ a sidecar .json of builder metadata).
-// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain relics projectiles weapons loot
+// usage: node export_models.js <outDir> [category ...]   categories: towers vows enemies bosses units captain looks pilot relics projectiles weapons loot finds
 const fs = require('fs'); const { open } = require('./lib');
 const OUT = process.argv[2], CATS = process.argv.slice(3);
 const JOBS = {
@@ -12,6 +12,10 @@ const JOBS = {
       return { obj: root, meta: { parts: pivots } }; }` },
   units: { list: `Object.keys(K.B18.UNIT_TYPES).filter(k => K.B18.UNIT_TYPES[k].geo)`, build: `(id) => { const B = new K.MB(); K.B18.UNIT_TYPES[id].geo(B); const u = K.B18.UNIT_TYPES[id]; return { obj: X.fromGeo(B.geometry(true), id), meta: X.meta(u) }; }` },
   captain: { list: `K.Cap.CAP_STAGES.map((s, i) => i).filter(i => K.Cap.CAP_STAGES[i])`, build: `(i) => { const p = K.Cap.buildCaptainModel(+i, {}); X.nameKeys(p); return { obj: p.g, meta: X.meta(p) }; }` },
+  // batch 16: in a battle his look comes from the armour (capLookSets: each gear slot's look tier 0-12, his build from their sum).
+  // Exported at every tier with all five slots alike (t0..t12); Captain picks the one nearest his armour-weighted average.
+  looks: { list: `[...Array(13).keys()].map(i => 't' + i)`, build: `(id) => { const i = +id.slice(1), T = { weapon: i, armor: i, helmet: i, banner: i, boots: i, evo: 0, melee: { key: '' } };
+      const p = K.Cap.buildCaptainModel(5, { tiers: T }); X.nameKeys(p); return { obj: p.g, meta: Object.assign(X.meta(p), { tiers: i }) }; }` },
   projectiles: { list: `Object.keys(K.Combat.meshes)`, build: `(id) => ({ obj: X.fromGeo(K.Combat.meshes[id].mesh.geometry, id), meta: { cap: K.Combat.meshes[id].cap } })` },
   // the captain's weapons on their own (weapon space: +Y up the haft from the right hand's grip), so Godot swaps them onto any look:
   // wN = the katana line's look at gear tier N (stick, bokken, katanas), evoN / evo4t = the blade evolutions (Heaven Splitters pair),
@@ -34,6 +38,22 @@ const JOBS = {
   // field loot (Loot.init): coin, gem cuts, gear bundle, armour-upgrade cuirass (tok), weapon-upgrade planted katana (arms)
   loot: { list: `['coin', 'gear', 'tok', 'arms', 'ruby', 'sapphire', 'emerald', 'diamond']`,
     build: `(id) => { const L = K.Loot, g = id === 'coin' ? L.mesh.geometry : id === 'gear' ? L.gearGeo : id === 'tok' ? L.tokGeo : id === 'arms' ? L.armsGeo : L.gemMesh[id].geometry; return { obj: X.fromGeo(g, id), meta: {} }; }` },
+  // batch 34/40: the automaton the captain pilots from a barracks (Captain.setPilot): a rig like his, per arms line and grade (0-3)
+  pilot: { list: `(process => Object.keys(K.B34.AUTO_ARMS).flatMap(a => [0, 1, 2, 3].map(g => a + '@' + g)))()`,
+    build: `(id) => { const [a, gr] = id.split('@'), AR = K.B34.AUTO_ARMS[a], style = { spear: 'acapSpear', sword: 'acapSword', club: 'acapClub', mage: 'acapMage', gun: 'acapGun' }[AR.look] || 'acapSpear';
+      const p = K.B34.buildAutomatonRig(style, a, +gr); X.nameKeys(p);
+      // its parts are rigid on their groups: bind a one-triangle skin to the joints so Godot imports them as a Skeleton3D like his
+      const T = X.T, bones = [p.hips, p.spine, p.neck, ...['armR', 'armL'].flatMap(s => [p[s].up, p[s].fore, p[s].hand]), ...['legR', 'legL'].flatMap(s => [p[s].thigh, p[s].shin, p[s].foot]),
+        ...(p.sodes || []), ...(p.skirt || []).map(k => k.piv)].filter(b => b && b.isObject3D);
+      p.g.updateMatrixWorld(true);
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0.9, 0, 0.001, 0.9, 0, 0, 0.901, 0]), 3)); geo.setAttribute('normal', new T.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
+      geo.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(12), 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+      const sm = new T.SkinnedMesh(geo, new T.MeshBasicMaterial()); sm.name = 'skin'; p.g.add(sm); sm.updateMatrixWorld(true); sm.bind(new T.Skeleton(bones), sm.matrixWorld.clone());
+      const PX = p.PX || {}, px = { mz: PX.mz ? [PX.mz.x, PX.mz.y, PX.mz.z] : null, parts: Object.keys(PX).filter(k => PX[k] && PX[k].isObject3D) };
+      if (PX.bow) px.bow = { LU: PX.bow.LU, LL: PX.bow.LL, bh: PX.bow.bh, arrowL: PX.arrowL };   // PA.post strings the bow between its tips
+      return { obj: p.g, meta: Object.assign({ style, arms: a, melee: !!AR.melee }, X.meta(p), { px }) }; }` },
+  // WeaponFind.geo: what rises out of the ground when a weapon line or throwable is found (ARMS_FIND)
+  finds: { list: `K.B40.ARMS_FIND ? K.B40.ARMS_FIND.map(f => f.id) : []`, build: `(id) => ({ obj: X.fromGeo(K.B40.WeaponFind.geo(id), id), meta: {} })` },
   relics: { list: `K.RELIC_DEFS.map(r => r.id)`, build: `(id) => ({ obj: X.fromGeo(K.Castle.relicGeo(id), id), meta: {} })` },
 };
 (async () => {

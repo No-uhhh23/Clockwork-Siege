@@ -69,7 +69,9 @@ func _ready() -> void:
 	cam.current = true
 	_stubs()
 	Captain.player_input = playable
+	Captain.look_from_gear = false   # the test ground keeps the stage looks (set_look)
 	Captain.spawn(self, Vector3(0, 0, 0), 3)
+	Captain.shadow.always = true   # no battle here: keep his contact shadow
 	Captain.take_control(cam)
 
 ## this ground's own stand-ins (always used here, even once the real autoloads exist, so the test stays the same)

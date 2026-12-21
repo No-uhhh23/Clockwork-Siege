@@ -1,0 +1,103 @@
+class_name FxRibbons
+extends RefCounted
+## V6.2 Ribbons (camera-facing strips for beams, bolts, tracers, lightning), drawn by shaders/fx/fx_ribbon.gdshader: one instance per
+## segment, written once when the ribbon is made; the shader faces it to the camera, narrows and dims it over its life and makes
+## lightning crackle. Same arguments as V6.2's rib.add (taper true = narrows toward the end, 2 = a crescent; bm = a beam's {S, fade, fin}).
+
+const STRIDE := 20
+const SH := preload("res://shaders/fx/fx_ribbon.gdshader")
+
+var fx: Node
+var cap := 0
+var n := 0
+var q := 0
+var mm: MultiMesh
+var mmi: MultiMeshInstance3D
+var mat: ShaderMaterial
+var buf := PackedFloat32Array()
+var ends := PackedFloat32Array()
+var last_end := 0.0
+var dirty := false
+
+static func seg_mesh() -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(0, -1), Vector2(1, 1), Vector2(1, -1)])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))
+	return m
+
+func _init(owner: Node, parent: Node, cap_: int) -> void:
+	fx = owner; cap = cap_
+	mat = ShaderMaterial.new(); mat.shader = SH; mat.render_priority = 7
+	mm = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
+	mm.mesh = seg_mesh(); mm.instance_count = cap; mm.visible_instance_count = 0
+	mm.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))
+	mmi = MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.custom_aabb = mm.custom_aabb; mmi.visible = false
+	parent.add_child(mmi)
+	buf.resize(cap * STRIDE); ends.resize(cap)
+
+static func beam_w(s: float, B: Dictionary) -> float:
+	var fin: float = B.get("fin", 0.0); var fade: float = B.get("fade", 0.0)
+	return (0.3 + 0.7 * s / fin if fin > 0 and s < fin else 1.0) * (pow(maxf(0.0, (1.0 - s) / fade), 0.6) if fade > 0 and s > 1.0 - fade else 1.0)
+
+static func beam_b(s: float, B: Dictionary) -> float:
+	var fin: float = B.get("fin", 0.0); var fade: float = B.get("fade", 0.0)
+	return (0.12 + 0.88 * s / fin if fin > 0 and s < fin else 1.0) * (pow(maxf(0.0, (1.0 - s) / fade), 1.4) if fade > 0 and s > 1.0 - fade else 1.0)
+
+## pts: flat array [x,y,z,...]; width; col linear [r,g,b]; life (V6.2 rib.add). ex: only its delay is kept.
+func add(pts: Array, width: float, col: Array, life: float, taper: Variant = true, jitter := 0.0, ex = null, bm = null) -> void:
+	var m := pts.size() / 3
+	if m < 2: return
+	var delay: float = float(ex.get("delay", 0.0)) if ex is Dictionary else 0.0
+	var seed := float(randi() % 1000)
+	var cr: bool = typeof(taper) == TYPE_INT and taper == 2
+	var tp: bool = bool(taper)
+	for j in m - 1:
+		var f0 := 1.0; var f1 := 1.0; var k0 := 1.0; var k1 := 1.0
+		if bm is Dictionary:
+			var S: Array = bm.S
+			f0 = beam_w(S[j], bm); f1 = beam_w(S[j + 1], bm); k0 = beam_b(S[j], bm); k1 = beam_b(S[j + 1], bm)
+		elif cr:
+			f0 = 0.08 + 0.92 * pow(sin(PI * j / (m - 1)), 0.75); f1 = 0.08 + 0.92 * pow(sin(PI * (j + 1) / (m - 1)), 0.75)
+		elif tp:
+			f0 = 1.0 - float(j) / m * 0.6; f1 = 1.0 - float(j + 1) / m * 0.6
+		var fl := 0.0
+		if jitter > 0:
+			if j > 0: fl += 1.0
+			if j + 1 < m - 1: fl += 2.0
+		seg(pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2], pts[j * 3 + 3], pts[j * 3 + 4], pts[j * 3 + 5], width * f0, width * f1, col, life, k0, k1, jitter, seed, j, fl, delay)
+
+func seg(ax: float, ay: float, az: float, bx: float, by: float, bz: float, w0: float, w1: float, col: Array, life: float,
+		k0 := 1.0, k1 := 1.0, jitter := 0.0, seed := 0.0, j := 0, flags := 0.0, delay := 0.0) -> void:
+	var now: float = fx.now
+	var i := q
+	if ends[i] > now and not fx.pri: return
+	q = (q + 1) % cap
+	if i + 1 > n: n = i + 1
+	var o := i * STRIDE
+	var t0 := now + delay
+	buf[o] = ax; buf[o + 1] = ay; buf[o + 2] = az; buf[o + 3] = t0
+	buf[o + 4] = bx; buf[o + 5] = by; buf[o + 6] = bz; buf[o + 7] = maxf(0.001, life)
+	buf[o + 8] = w0; buf[o + 9] = w1; buf[o + 10] = k0; buf[o + 11] = k1
+	buf[o + 12] = float(col[0]); buf[o + 13] = float(col[1]); buf[o + 14] = float(col[2]); buf[o + 15] = jitter
+	buf[o + 16] = seed; buf[o + 17] = float(j); buf[o + 18] = flags; buf[o + 19] = 0.0
+	ends[i] = t0 + life
+	if t0 + life > last_end: last_end = t0 + life
+	dirty = true
+
+func flush(now: float) -> void:
+	mat.set_shader_parameter("now", now)
+	if n > 0 and now >= last_end and not dirty:
+		n = 0; q = 0; mm.visible_instance_count = 0; mmi.visible = false
+		return
+	if dirty:
+		dirty = false
+		RenderingServer.multimesh_set_buffer(mm.get_rid(), buf)
+		mm.visible_instance_count = n; mmi.visible = n > 0
+
+func clear() -> void:
+	n = 0; q = 0; last_end = 0.0; dirty = false; ends.fill(0.0)
+	mm.visible_instance_count = 0; mmi.visible = false

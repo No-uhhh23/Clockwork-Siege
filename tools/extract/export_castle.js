@@ -1,7 +1,7 @@
 // Exports the castle's looks from V6.2 (section 20 CASTLE): every relic stage 1..50, the castle works' dressing, the cannon
 // turntables, the outer wall sections and the spike ring, and the keep weapons. GLBs go to <outDir>/castle/ (NOT the Godot project:
 // tools/castle_pack.gd turns them into compressed Godot scenes in assets/castle/, ~5x smaller than the GLBs).
-// usage: node export_castle.js <outDir> [stages|works|perim|guns|keep|asc ...] [--ash]
+// usage: node export_castle.js <outDir> [stages|works|perim|guns|keep|boons ...] [--ash]
 //   stage_<s>.glb       nodes body (shapes + spin parts), kit (the castle kit's shapes), kit_det (its fine relief, hidden on low tiers)
 //   stage_<s>.json      wallH, top, weaponAt, shrine, vents, pillars, gates, keepSpec, wr, S, k, cannons (works slots), sniper windows
 //   works_<s>.glb       meshes <piece>_body / _kit / _kit_det per works piece: cannon_1..6 (timber platforms, tiers 1-2), bell, forge, shrine_1..4, gate_1..5,
@@ -105,6 +105,48 @@ const SUF = ASH ? '_ash' : '';
     }).catch(e => ({ err: String(e) }));
     if (r.err) console.log('\nperim FAIL', r.err.slice(0, 300));
     else { for (const k in r.files) save(k + SUF, r.files[k]); fs.writeFileSync(`${OUT}/perim${SUF}.json`, JSON.stringify(r.meta)); console.log('\nperim', Object.keys(r.files).length); }
+  }
+  // ---- the keep's weapon (Castle.rebuildWeapon): keep_<tree>_<stage>_<p2>.glb, nodes weapon > base, head > head_mesh, cradle > cradle_mesh
+  // (head turns with the aim's yaw, cradle pitches; tesla has no cradle). Stages: 6 (tier I), 16 (II crude), 20, 26, 36, 46 (V); p2 =
+  // the tier II card ('a' signature / 'b' alternative), which changes the build. keep.json: tubes, len, muzzleLen, orbY per file.
+  if (want('keep')) {
+    const r = await p.evaluate(async () => {
+      const C = K.Castle, out = { files: {}, meta: {} };
+      for (const tree of ['gun', 'tesla', 'throne']) for (const s of [6, 16, 20, 26, 36, 46]) for (const p2 of s >= 16 ? ['a', 'b'] : ['a']) {
+        K.castleStage(s, {}, tree); C.P.keep.picks = { [tree]: { 2: p2, 3: 'a', 4: 'a', 5: 'a' } }; C.rebuildWeapon();
+        const W = C.weapon; if (!W) continue;
+        const g = new KX.T.Object3D(); g.name = 'weapon';
+        const base = W.children.find(o => o.isMesh); if (base) { const m = new KX.T.Mesh(base.geometry, base.material); m.name = 'base'; g.add(m); }
+        const hd = W.userData.head, H = new KX.T.Object3D(); H.name = 'head'; H.position.copy(hd.position); g.add(H);
+        const hm = hd.children.find(o => o.isMesh); if (hm) { const m = new KX.T.Mesh(hm.geometry, hm.material); m.name = 'head_mesh'; H.add(m); }
+        const cr = W.userData.cradle; let ud = {};
+        if (cr) { const Cn = new KX.T.Object3D(); Cn.name = 'cradle'; Cn.position.copy(cr.position); H.add(Cn); const cm = cr.userData.mesh; const m = new KX.T.Mesh(cm.geometry, cm.material); m.name = 'cradle_mesh'; m.position.copy(cm.position); Cn.add(m); ud = { tubes: cr.userData.tubes, len: cr.userData.len, ballista: !!cr.userData.ballista }; }
+        // anything else on the head (the spire's orb, coils) rides along
+        hd.children.filter(o => o !== hm && o !== cr).forEach((o, i) => { if (o.isMesh) { const m = new KX.T.Mesh(o.geometry, o.material); m.name = 'head_extra' + i; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); H.add(m); } });
+        W.children.filter(o => o !== base && o !== hd).forEach((o, i) => { if (o.isMesh) { const m = new KX.T.Mesh(o.geometry, o.material); m.name = 'extra' + i; m.position.copy(o.position); m.quaternion.copy(o.quaternion); g.add(m); } });
+        const key = `keep_${tree}_${s}_${p2}`;
+        out.files[key] = await XC.glb(g);
+        out.meta[key] = Object.assign({ muzzleLen: C.muzzleLen, orbY: C.orbY || null, ww: C.weaponWorld() && null }, ud);
+      }
+      return out;
+    }).catch(e => ({ err: String(e) }));
+    if (r.err) console.log('\nkeep FAIL', r.err.slice(0, 300));
+    else { for (const k in r.files) save(k + SUF, r.files[k]); fs.writeFileSync(`${OUT}/keep${SUF}.json`, JSON.stringify(r.meta)); console.log('\nkeep', Object.keys(r.files).length); }
+  }
+  // ---- the Castle Dragon boon (Boons.dragonBuild, batch 51): dragon.glb, meshes part_0 (head) .. part_17 (body, tail last); the legs
+  // ride their body part as children leg_<k> (Boons.fly paddles them). dragon.json: seg (each part's size), leg phases.
+  if (want('boons')) {
+    const r = await p.evaluate(async () => {
+      const D = K.B47.Boons.dragonBuild(), g = new KX.T.Object3D(); g.name = 'dragon';
+      D.parts.forEach((m, i) => {
+        const q = new KX.T.Mesh(m.geometry, m.material); q.name = 'part_' + i; g.add(q);
+        m.children.forEach(c => { const L = D.legs.findIndex(l => l.m === c); const lm = new KX.T.Mesh(c.geometry, c.material); lm.name = 'leg_' + L; lm.position.copy(c.position); lm.scale.copy(c.scale); q.add(lm); });
+      });
+      D.g.parent && D.g.parent.remove(D.g);
+      return { glb: await XC.glb(g), meta: { seg: D.seg, legs: D.legs.map(l => l.ph) } };
+    }).catch(e => ({ err: String(e) }));
+    if (r.err) console.log('\nboons FAIL', r.err.slice(0, 300));
+    else { save('dragon', r.glb, r.meta); console.log('\nboons dragon'); }
   }
   // ---- the works cannon on its turntable ----
   if (want('guns')) {

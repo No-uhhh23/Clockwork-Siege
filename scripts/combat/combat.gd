@@ -28,6 +28,7 @@ class Proj extends RefCounted:
 	var tumble := false; var tax := Vector3.UP
 	var ao_e: Variant = null; var ao := Vector3.ZERO   # batch 36: its own point on a big foe's hull
 	var on_burst: Callable
+	var wave: Variant = null; var wave_hit := {}   # batch 50: the .50's torn air (wave_step)
 
 var E: Object = null           # Enemies (autoload or test stub)
 var auto_tick := true
@@ -178,6 +179,8 @@ func fire(o: Dictionary) -> Proj:
 	p.trail = o.get("trail"); p.tracer = o.get("tracer"); p.spin_a = 0.0; p.spin_v = o.get("spin_v", 0.0); p.alive = true
 	p.radius = o.get("radius", 0.25); p.ttl = 0.0; p.cluster = o.get("cluster"); p.is_child = o.get("is_child", false)
 	p.end_blast = o.get("end_blast"); p.line_zap = o.get("line_zap"); p.on_burst = Callable()
+	p.wave = null; p.wave_hit.clear()
+	if o.get("wave") is Dictionary: p.wave = (o.wave as Dictionary).duplicate(); p.wave.merge({"n": 0, "hr": int(o.wave.get("hr", 0)), "run": 0.0, "ring_d": 1.5}, true)
 	p.top_attack = o.get("top_attack", false); p.dive = 0; p.wob = o.get("wob", 0.0)
 	p.scl = o.get("scl", 1.0); p.hug = o.get("hug", 0.0); p.look = o.get("look", ""); p.pinned = false
 	p.stuck_t = 0.0; p.bounce = 0; p.land = null; p.hs = 1.0; p.T = 0.0
@@ -328,8 +331,9 @@ func step(p: Proj, dt: float) -> void:
 		var w := cos(p.ttl * 17 + p.wob) * 2.2 * maxf(0, 1 - p.ttl / (p.T if p.T > 0 else 1.0)) * dt; var l := maxf(1e-6, KsU.hyp(p.vx, p.vz))
 		p.x += -p.vz / l * w; p.z += p.vx / l * w; p.y += sin(p.ttl * 13 + p.wob) * 0.8 * dt
 	p.spin_a += p.spin_v * dt
+	if p.wave != null: wave_step(p, ox, oy, oz)   # batch 50: the .50's torn air
 	if p.hug: p.y = KsU.ground_y(p.x, p.z) + p.hug
-	if p.tracer: KsU.fx(&"rib", [ox, oy, oz, p.x, p.y, p.z, p.tracer])
+	if p.tracer: KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09])
 	if p.shell:
 		# batch 41: a shell bursts wherever it meets the ground (after its first 0.12 s), where its path crossed the surface
 		var gy := KsU.ground_y(p.x, p.z)
@@ -414,6 +418,39 @@ func head_hit(e: Variant, p: Proj) -> bool:
 	if t < -(vl * 0.07 + H.w + 1.5) or t > H.w + 0.6: return false
 	var r: Variant = H.w * 1.1 + p.radius * 0.5
 	return (d - u * t).length_squared() <= r * r
+
+## batch 50 (the captain's Siegebreaker .50, o.wave = {r, core, k, fl, max, hr}): the air the round drags tears into every foe
+## within r of its line (once each, at most max a shot): k of the round's damage at the line (x0.4 at the edge), thrown aside fl m;
+## a killing share outside the core throws the foe away like a hammer home run (at most hr a shot)
+func wave_step(p: Proj, ox: float, oy: float, oz: float) -> void:
+	var W: Dictionary = p.wave; var sx := p.x - ox; var sz := p.z - oz; var L := KsU.hyp(sx, sz)
+	if L < 1e-4: return
+	var ux := sx / L; var uz := sz / L; var R := float(W.r)
+	W.run += L; W.ring_d -= L
+	if W.ring_d <= 0 and W.run < 200:
+		W.ring_d = 5.5 if W.run < 60 else 16.0; var k := 1.4 / maxf(1.0, p.speed)
+		KsU.fx(&"beam_ring", [p.x, p.y, p.z, p.x + p.vx * k, p.y + p.vy * k, p.z + p.vz * k, 0.24, [0.3, 1.5, 2.0], {"speed": 3.2, "grow": 5, "w": 0.026}])
+	if W.n >= int(W.max): return
+	var E := enemies(); var cap: Variant = KsU.node("Captain"); var art: Variant = cap.get("art") if cap else null
+	for e in near((ox + p.x) / 2, (oz + p.z) / 2, L / 2 + R + 3):
+		if W.n >= int(W.max): break
+		if not KsU.alive(e) or KsU.g(e, &"kite", false) or KsU.f(e, &"fl_t") > 0 or KsU.g(e, &"untargetable", false) or p.wave_hit.has(e): continue
+		var rx: float = e.x - ox; var rz: float = e.z - oz; var t := rx * ux + rz * uz
+		if t < -1 or t > L + 1: continue
+		var lat := -rx * uz + rz * ux; var d := maxf(0, absf(lat) - KsU.rad(e))
+		if d > R: continue
+		var hy := oy + (p.y - oy) * clampf(t / L, 0, 1); var top: float = e.y + KsU.center(e) * 2
+		if hy > top + R * 0.6 or hy < e.y - R * 0.6: continue
+		p.wave_hit[e] = true; W.n += 1
+		var f := 1 - 0.6 * d / R; var dmg := p.dmg * float(W.k) * f; var sg := 1.0 if lat >= 0 else -1.0
+		var fl := Vector2(-uz * sg * 0.85 + ux * 0.5, ux * sg * 0.85 + uz * 0.5).normalized()
+		if not KsU.g(e, &"boss", false) and d > float(W.core) and W.hr > 0 and KsU.f(e, &"hp") + KsU.f(e, &"plates") <= dmg and art != null and art.has_method(&"home_run") and art.home_run(e, fl.x, fl.y, dmg):
+			W.hr -= 1; continue
+		damage(e, dmg, "blast", p.src, {"dir": Vector3(fl.x, 0, fl.y), "shred": 1.4})
+		if KsU.alive(e) and not KsU.g(e, &"boss", false):
+			var flung: bool = E != null and E.has_method(&"fling") and E.fling(e, fl.x, fl.y, float(W.fl) * f, 0.7 + 0.7 * f, {"src": p.src})
+			if not flung: KsU.s(e, &"stagger_t", maxf(KsU.f(e, &"stagger_t"), 0.2 + 0.35 * f))
+		KsU.fx(&"dir_sparks", [e.x, e.y + KsU.center(e), e.z, fl.x, 0.4, fl.y, 5, 7, [0.8, 2.6, 3.4], 0.28, 0.07])
 
 func hit_enemy(p: Proj, e: Variant, hx: float, hy: float, hz: float) -> float:
 	p.hit[e] = true

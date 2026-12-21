@@ -234,7 +234,9 @@ func update(dt: float) -> void:
 		if e.spawn_t < 1.0: e.spawn_t = minf(1.0, e.spawn_t + dt * 3.5)
 		if e.flash > 0.0: e.flash = maxf(0.0, e.flash - dt * 9.0)
 		if d.get("shell", false):
-			if e.tuck_t > 0.0: e.tuck_t -= dt
+			if e.tuck_t > 0.0:
+				e.tuck_t -= dt
+				if e.tuck_t <= 0.0 and (d.get("size", "M") != "S" or randf() < 0.3): _fx("steam", [e.x, e.y + float(d.get("center", 0.6)) * e.scale, e.z, 0.4 + e.scale * 0.25])
 			if e.tuck_cd > 0.0: e.tuck_cd -= dt
 			e.tuck = FoeMath.damp(e.tuck, 1.0 if e.tuck_t > 0.0 else 0.0, 16.0 if e.tuck_t > 0.0 else 5.0, dt)
 		elif e.tuck != 0.0:
@@ -254,6 +256,7 @@ func update(dt: float) -> void:
 			e.burn_t -= dt
 			damage(e, e.burn_dps * dt, "fire", e.burn_src, {"dot": true})
 			if not e.alive: continue
+			_fx("burn_lick", [e, dt])   # batch 24: flames lick a burning foe
 		if e.poison_t > 0.0:
 			e.poison_t -= dt
 			damage(e, e.poison_dps * dt, "true", e.poison_src, {"dot": true})
@@ -264,11 +267,13 @@ func update(dt: float) -> void:
 			damage(e, e.bleed_n * e.bleed_per * dt, "true", e.bleed_src, {"dot": true})
 			if not e.alive: continue
 			if e.bleed_t <= 0.0: e.bleed_n = 0.0; e.bleed_hemo = 0.0
+			else: _fx("bleed_mote", [e, dt])
 		if e.rot_t > 0.0:
 			e.rot_t -= dt
 			damage(e, e.rot_n * e.rot_per * dt, "true", e.rot_src, {"dot": true})
 			if not e.alive: continue
 			if e.rot_t <= 0.0: e.rot_n = 0.0
+			else: _fx("rot_mote", [e, dt])
 		if e.doom_t > 0.0:
 			e.doom_t -= dt
 			if e.doom_t <= 0.0:
@@ -732,11 +737,25 @@ func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 			t.doom_t = maxf(1.5, e.doom_t); t.doom_acc = e.doom_acc * 0.5; t.doom_frac = e.doom_frac; t.doom_src = e.doom_src
 		e.doom_t = 0.0
 	if d.get("split") is Array and not opts.get("no_split", false):
-		spill_kids(e, d)
+		# batch 47: a great foe sinks to its knees and falls first; what is inside spills out when it breaks open (Frac.owed: the wave waits)
+		var fr := FoeMath.sys("Frac"); var bt := FoeMath.sys("Battle")
+		var G = fr.fall(e) if fr and fr.on and bt and bt.active else null
+		if G == null: spill_kids(e, d)
+		else:
+			var L: Dictionary = fr.lie(e)
+			var S := Foe.new(); S.def = e.def; S.id = e.id; S.x = L.x; S.y = e.y; S.z = L.z; S.path = e.path; S.s = e.s; S.lane = e.lane
+			S.hp_mul = e.hp_mul; S.spd_mul = e.spd_mul; S.scale = e.scale
+			fr.owed += 1; fr.owed_t = 0.0
+			get_tree().create_timer(float(G[1]), false).timeout.connect(func() -> void:
+				fr.owed = maxi(0, fr.owed - 1)
+				if bt.active and str(bt.get("state")) == "wave": spill_kids(S, d))
 	Bus.emit("foeDeath", e, src)
 
 ## The engines packed inside one that split open (they burst out of its body: SPLIT_POP).
 func spill_kids(e: Foe, d: Dictionary) -> void:
+	var cy := e.y + float(d.get("center", 0.6)) * e.scale   # batch 39: it cracks open
+	_fx("sparks", [e.x, cy, e.z, 14, 6, [3.4, 2.4, 1.2], 0.45, 0.08]); _fx("smoke", [e.x, cy, e.z, 6, 1.4, [0.7, 0.68, 0.64], 0.5, 1.6, 1.2])
+	_fx("glow", [e.x, cy, e.z, 2.5 + float(d.get("rad", 1.0)), [3, 2.2, 1], 0.2])
 	var total := 0
 	for sp in d.split: total += int(sp[1])
 	var b := FoeMath.sys("Battle")

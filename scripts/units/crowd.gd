@@ -191,7 +191,7 @@ func update(dt: float) -> void:
 	# the captain (on foot or piloting an automaton)
 	var C := FoeMath.sys("Captain")
 	if C and C.get("rig") != null and C.alive() and (C.mode == "idle" or C.mode == "move"):
-		var pilot: bool = bool(KsU.g(C, &"pilot", false))
+		var pilot: bool = KsU.g(C, &"pilot", null) != null   # (Captain.pilot is a Dictionary while he drives an automaton)
 		var cr := PILOT_R if pilot else CAP_R
 		var act: Variant = C.act
 		var ak: String = str(act.get("kind", "")) if act is Dictionary else ""

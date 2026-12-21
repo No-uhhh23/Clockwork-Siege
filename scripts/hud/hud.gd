@@ -70,7 +70,7 @@ func _ready() -> void:
 	Bus.on("castleHit", func(_e = null, _d = null, a = null): if built and a != null: arcs.append({"a": float(a), "t": 0.0}); if arcs.size() > 8: arcs.pop_front())
 	Bus.on("plotEarned", func(_pl = null, n = null, _c2 = null): if built: note("[ico=m_up][b]%s[/b] · build it on any glowing plot" % ("Your first tower" if n == 1 else "Tower earned"), "#ffd27a", 3200))
 	Bus.on("captainLevel", func(L = null, _b = null, _c2 = null): if built: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% blade, +5 health" % L))
-	Bus.on("relicDrop", func(r = null, _b = null, _c2 = null): if built: toast("◆ Relic dropped: %s — carry it to the castle" % str(r.get("name", "") if r is Dictionary else "")))
+	Bus.on("relicDrop", func(r = null, _b = null, _c2 = null): if built: toast("◆ Relic dropped: %s · carry it to the castle" % str(r.rel.get("name", "") if r is Dictionary and r.get("rel") is Dictionary else "")))
 
 func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
 	if not built: return
@@ -256,6 +256,7 @@ func _fade_out(c: CanvasItem, hold: float, fade: float) -> void:
 
 func select(obj: Variant) -> void:
 	if obj != null and field: obj = null
+	if obj != sel: UI.tw.reset_ask = null; UI.tw.god_ask = null
 	sel = obj
 	var B := Nb.node("Battle")
 	if B and "selected" in B: B.set("selected", obj)
@@ -472,7 +473,7 @@ func _update_goal() -> void:
 		var towers: Array = Nb.v("Towers", "list", [])
 		var any := towers.any(func(x): return x.get("form"))
 		var st: String = str(Nb.v("Battle", "state", ""))
-		if Nb.v("Captain", "carrying"): g = "Carry the relic back into the castle to grow it"
+		if Nb.do("Loot", "carried", [], Nb.v("Captain", "carrying")) != null: g = "Carry the relic back into the castle to grow it"
 		elif not any: g = "Tower earned! Pick any glowing [b]+[/b] plot: walk to it and press [key]F[/key]" if fld else "Fight on foot, or click a glowing [b]+[/b] plot to build"
 		elif st == "prep" and not T.get("drum"): g = "Press [key]Enter[/key] to start the first wave"
 		elif st == "between" and not T.get("walkout") and not fld: g = "Walk out with [key]W A S D[/key] to fight beside your towers"
@@ -540,7 +541,7 @@ func _update_bar() -> void:
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
 	var key := str(sel) + str(floori(float(Nb.v("Loot", "gold", 0)) / 5.0))
-	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode]
+	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode] + ":%s:%s:%s:%s" % [sel.stars, sel.get("god_on"), UI.tw.god_ask == sel, UI.tw.god_holder(sel) != null]
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
 	if _c.get("panel") == key: return
@@ -588,6 +589,7 @@ func _update_boss() -> void:
 func _draw_overlay() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
+	_loot_arrows(cam)
 	var n := 0
 	for e in Nb.v("Enemies", "list", []):
 		if not e.alive or e.hp >= Nb.gv(e, "maxHp", 1.0) or e.get("boss") or e.get("warlord") or (e.get("def") and e.def.get("size") in ["XS", "S"]): continue
@@ -599,3 +601,34 @@ func _draw_overlay() -> void:
 		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w * clampf(e.hp / Nb.gv(e, "maxHp", 1.0), 0, 1), 4)), Color("#ff5a3a"))
 		n += 1
 		if n > 120: break
+
+## relics and gear off-screen get an arrow on the screen's edge (on foot too: they are worth running for), and the castle
+## while a relic is carried (V6.2 Hud.drawOverlay / edgeArrow)
+func _loot_arrows(cam: Camera3D) -> void:
+	var L := Nb.node("Loot")
+	if L == null: return
+	var RAR: Dictionary = KsData.table("rarity")
+	for r in L.relics: _edge_arrow_off(cam, Vector3(r.x, r.y + 2, r.z), Color("#fff2b0"), "◆", true)
+	for g in L.gears:
+		var col := Color(RAR.get(Armory.gear(g.id).get("rarity", "token"), RAR.token).col)
+		_edge_arrow_off(cam, Vector3(g.x, g.y + 1, g.z), col, "◆", false)
+	if L.carried() != null and field: _edge_arrow_off(cam, Vector3(0, float(Nb.v("Castle", "y", 0.0)) + 3, 0), Color("#ffe9a0"), "⌂", false)
+
+func _edge_arrow_off(cam: Camera3D, w: Vector3, col: Color, glyph: String, pulse: bool) -> void:
+	var vs := hp_ov.size
+	var behind := cam.is_position_behind(w)
+	var p := cam.unproject_position(w)
+	if not behind and p.x >= 0 and p.y >= 0 and p.x <= vs.x and p.y <= vs.y: return
+	var d := p - vs / 2
+	if behind: d = -d
+	var a := d.angle()
+	var m := 34.0; var hw := vs.x / 2 - m; var hh := vs.y / 2 - m
+	var k := minf(hw / maxf(1e-4, absf(cos(a))), hh / maxf(1e-4, absf(sin(a))))
+	var e := vs / 2 + Vector2(cos(a), sin(a)) * k
+	var sc := 1.0 + (0.15 * sin(Time.get_ticks_msec() / 1000.0 * 8) if pulse else 0.0)
+	var pts := PackedVector2Array()
+	for q in [Vector2(16, 0), Vector2(-6, -11), Vector2(-2, 0), Vector2(-6, 11)]: pts.append(e + q.rotated(a) * sc)
+	hp_ov.draw_colored_polygon(pts, col)
+	hp_ov.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0, 0, 0, 0.6), 2)
+	var f: Font = Kit.serif if Kit.serif else hp_ov.get_theme_default_font()
+	hp_ov.draw_string(f, e - Vector2(cos(a), sin(a)) * 20 + Vector2(-6, 5), glyph, HORIZONTAL_ALIGNMENT_CENTER, -1, 15, col)

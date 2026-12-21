@@ -22,6 +22,10 @@ var cards: VBoxContainer
 var big: VBoxContainer
 var bars: Array[ColorRect] = []
 var _frozen: Array = []
+var find_node: Node3D       # WeaponFind: the weapon rising out of the ground
+var tip_el: Control         # WeaponFind.tip: how to use it (corner card, ~9 s)
+var tip_t := 0.0
+var tip_f: Variant = null
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -94,10 +98,22 @@ func update(real_dt: float) -> void:
 		var h := lerpf(b.size.y, want_h, 1.0 - exp(-10.0 * real_dt))
 		if b.anchor_top == 0.0: b.offset_bottom = h
 		else: b.offset_top = -h
+	_tip_update(real_dt)
 	if cur != null:
 		cur.t += real_dt
+		if cur.id == "find": _find_step(cur, real_dt)
 		if cur.t > cur.dur or not Nb.v("Battle", "active", false) or Nb.v("Battle", "state", "") in ["breach", "defeat"]: finish()
 		return
+	# batch 40: a weapon found, once the wave is held and nothing else is on screen
+	var A := Nb.node("Arms")
+	if A and A.due != null and gap_t <= 0 and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false) and Nb.v("Battle", "state", "") == "between" \
+			and not get_tree().paused and UI.mode == "none" and not UI.get("pause_open") and not Nb.v("UI", "choice_open", false) and not Nb.v("Keep", "active", false):
+		if not on():
+			var f: Dictionary = A.due; A.due = null
+			if A.grant(f.id):
+				if f.main: A.set_main(f.id)
+				tip(f)
+		elif start_find(): return
 	if queue.is_empty() or gap_t > 0: return
 	if not on() or get_tree().paused or UI.mode != "none" or UI.get("pause_open"): return
 	if Nb.v("Battle", "state", "") in ["breach", "victory", "defeat"]: return
@@ -226,7 +242,9 @@ func start(e) -> void:
 
 func finish() -> void:
 	if cur == null: return
+	var was: Dictionary = cur
 	cur = null; gap_t = 1.4
+	if was.id == "find": _find_done(was)
 	_hold(false)
 	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "end_show")
 	if big:
@@ -247,6 +265,8 @@ func _hold(on: bool) -> void:
 		_frozen.clear()
 
 func reset() -> void:
+	if find_node: find_node.queue_free(); find_node = null
+	if tip_el: tip_el.queue_free(); tip_el = null
 	queue.clear()
 	if cur != null: finish()
 	gap_t = 0; boss_seen.clear(); boss_types.clear(); cam_at = -1e9
@@ -258,3 +278,109 @@ func _unhandled_input(ev: InputEvent) -> void:
 		(ev is InputEventKey and ev.pressed and ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE])
 	if skip:
 		finish(); get_viewport().set_input_as_handled()
+
+# ------------------------------------------------------------------------------------------------- WeaponFind (V6.2 batch 40)
+## After the wave in ARMS_FIND, at the start of the break: the ground cracks in front of the captain, the weapon rises out of
+## the dirt glowing and turning, then flies into his hand (3.4 s, held like a foe close-up, Space / click skips). Then a small
+## card in the corner says how to use it. Models: assets/models/finds/<id>.glb (WeaponFind.geo, export_models.js finds).
+func start_find() -> bool:
+	var A := Nb.node("Arms")
+	var f: Variant = A.due if A else null
+	if A: A.due = null
+	if not (f is Dictionary) or A.has(f.id): return false
+	var C := Nb.node("Captain")
+	var foot: bool = C != null and C.has_method("alive") and C.alive() and C.get("mode") != "tower"
+	var base: Variant = C if foot else (C.get("in_tower") if C and C.get("in_tower") else Nb.v("Possess", "active"))
+	var bx: float = float(base.x) if base != null else 0.0; var bz: float = float(base.z) if base != null else 6.0
+	var fy: float = float(C.get("yaw")) if foot and C.get("yaw") != null else atan2(-bx, -bz)
+	var x := bx + sin(fy) * (2.2 if foot else 4.0); var z := bz + cos(fy) * (2.2 if foot else 4.0); var y := KsU.ground_y(x, z)
+	var tgt := Vector3(C.x, C.y + 1.3, C.z) if foot else Vector3(bx, (float(base.y) if base != null and base.get("y") != null else KsU.ground_y(bx, bz)) + 4.0, bz)
+	var sc: float = {"fuuma": 2.4, "chakram": 1.8, "spear": 0.7, "bow": 1.3}.get(f.id, 1.6)
+	var ps := KsData.model("finds", f.id)
+	if ps:
+		find_node = ps.instantiate()
+		(Nb.node("World").get("root") if Nb.node("World") and Nb.node("World").get("root") else get_tree().root).add_child(find_node)
+		find_node.position = Vector3(x, y - 0.5, z); find_node.scale = Vector3.ONE * sc
+	var col: String = A.find_col(f.id)
+	cur = {"id": "find", "find": f, "e": null, "t": 0.0, "dur": 3.4, "x": x, "y": y, "z": z, "tgt": tgt, "sc": sc, "col": col}
+	_hold(true)
+	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55}])
+	if big: big.queue_free()
+	big = Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85
+	big.grow_horizontal = Control.GROW_DIRECTION_BOTH; big.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var role := ("A new weapon line · bow to musket to minigun" if f.id == "bow" else "A new weapon line · sling to mortar to rockets" if f.id == "sling" else "A new weapon line · spear to javelins to sniper") if A.PATHS.has(f.id) else "A new throwable"
+	var k := Kit.label("WEAPON FOUND", 13, Color(col)); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(k)
+	var nm := Kit.label(A.find_name(f.id), 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.add_theme_color_override("font_outline_color", Color(Color(col), 0.55)); nm.add_theme_constant_override("outline_size", 10); big.add_child(nm)
+	var rl := Kit.label(role, 15, Color("#efe1ca")); rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(rl)
+	var sk := Kit.label("Space · skip", 11, Kit.DIM); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
+	add_child(big)
+	big.modulate.a = 0.0; big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
+	Nb.do("Sfx", "play", ["quake", {"x": x, "z": z, "possessed": true}])
+	return true
+
+static func _sat(v: float) -> float: return clampf(v, 0.0, 1.0)
+static func _out_cubic(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
+static func _in_out_cubic(t: float) -> float: return 4 * t * t * t if t < 0.5 else 1.0 - pow(-2 * t + 2, 3) / 2
+
+## the rise: 0-0.45 s the ground cracks; to 1.5 s it climbs out turning; it hangs and shines; from 2.5 s it flies to his hand
+func _find_step(c: Dictionary, dt: float) -> void:
+	var t: float = c.t
+	var colv := KsU.lin(c.col); var col := [colv.x * 2.4, colv.y * 2.4, colv.z * 2.4]
+	if not c.get("cr") and t > 0.05:
+		c.cr = true
+		KsU.fx(&"sparks", [c.x, c.y + 0.1, c.z, 26, 4.0, [0.5, 0.4, 0.3], 0.7, 0.14, 1.0]); KsU.fx(&"ring", [c.x, c.y + 0.1, c.z, 1.6, [1.2, 0.9, 0.6], 0.5])
+		KsU.fx(&"dust", [c.x, c.y, c.z, 14])
+		if Nb.v("Cam", "camera") != null: KsU.shake(0.12)
+	var up := _out_cubic(_sat((t - 0.3) / 1.2)); var fly := _in_out_cubic(_sat((t - 2.5) / 0.6))
+	var p := Vector3(c.x, c.y - 0.5 + up * 1.7 + sin(t * 3) * 0.06 * up, c.z).lerp(c.tgt, fly)
+	if find_node:
+		find_node.position = p
+		find_node.rotation = Vector3(lerpf(0.9, 0.15, up), t * (1.6 + up * 1.2), lerpf(0.6, 0.0, up))
+		find_node.scale = Vector3.ONE * c.sc * (1 - fly * 0.6)
+	c.fx = float(c.get("fx", 0.0)) - dt
+	if c.fx <= 0 and t > 0.3 and fly < 1:
+		c.fx = 0.07; KsU.fx(&"glow", [p.x, p.y, p.z, 0.5 + up * 0.35, [col[0] * 0.6, col[1] * 0.6, col[2] * 0.6], 0.16, 0.7])
+		if t < 1.6: KsU.fx(&"sparks", [c.x, c.y + 0.2, c.z, 3, 2.5, [0.45, 0.36, 0.26], 0.5, 0.1, 0.8])
+	if not c.get("shine") and t > 1.5: c.shine = true; KsU.fx(&"ring", [p.x, p.y, p.z, 2.2, col, 0.6, 1.4]); Nb.do("Sfx", "play", ["unlock", {"possessed": true}])
+	if not c.get("got") and t > 3.05:
+		c.got = true
+		if find_node: find_node.visible = false
+		KsU.fx(&"glow", [c.tgt.x, c.tgt.y, c.tgt.z, 3.0, col, 0.35]); KsU.fx(&"sparks", [c.tgt.x, c.tgt.y, c.tgt.z, 22, 5.0, col, 0.5, 0.1])
+
+## the weapon is his (skipped or not): it goes in hand, and the tip comes up
+func _find_done(c: Dictionary) -> void:
+	if find_node: find_node.queue_free(); find_node = null
+	var A := Nb.node("Arms")
+	var f: Dictionary = c.find
+	if not A or not A.grant(f.id): return
+	if f.main: A.set_main(f.id)
+	tip(f)
+
+func tip(f: Dictionary) -> void:
+	var A := Nb.node("Arms")
+	if tip_el: tip_el.queue_free()
+	var col := Color(A.find_col(f.id))
+	var p := Kit.panel(0, "Strip")
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = col; sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
+	var how: String = str(f.get("how", "")).replace('<span class="key">', "[key]").replace("</span>", "[/key]")
+	var body := Kit.vbox(2, [Kit.label(A.find_name(f.id), 17, Color("#fff3da")), Kit.rich(how, 13), Kit.rich("[color=#a89c86]Level it up in Weapons [key]I[/key][/color]", 12)])
+	body.custom_minimum_size.x = 300
+	p.add_child(Kit.hbox(10, [Kit.icon(A.find_ico(f.id), col, 40), body]))
+	p.anchor_left = 0.5; p.anchor_right = 0.5; p.anchor_top = 0.68; p.anchor_bottom = 0.68
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(p)
+	tip_el = p; tip_t = 9.0; tip_f = f
+
+## the tip fades after 9 s, or 1.5 s after he uses the thing (R for a throwable, a shot / Z for a weapon line)
+func _tip_update(real_dt: float) -> void:
+	if tip_el == null: return
+	tip_t -= real_dt
+	if tip_t > 1.5 and tip_f is Dictionary:
+		var A := Nb.node("Arms")
+		if tip_f.main and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and A and A.main() == tip_f.id: tip_t = 1.5
+		elif not tip_f.main and Input.is_physical_key_pressed(KEY_R): tip_t = 1.5
+	if tip_t <= 0:
+		var el := tip_el; tip_el = null
+		var tw := el.create_tween(); tw.tween_property(el, "modulate:a", 0.0, 0.4); tw.tween_callback(el.queue_free)

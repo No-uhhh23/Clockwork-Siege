@@ -141,12 +141,13 @@ func _init() -> void:
 	C.arms.set_main(C, "axe", 0)
 	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
 	for i in 10: _tick()
-	for k in 2:
+	var fury := 0.0
+	for k in 3:   # the peak: a bite fills it, and it ebbs (or a Blood Rage spends it) between swings
 		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
 		_tick()
 		C.inp.atk = false
-		for i in 25: _tick()
-	var fury: float = C.art.fury
+		for i in 25:
+			_tick(); fury = maxf(fury, C.art.fury)
 	for i in 60: _tick()   # a rising cut may have hopped him up: let him land and the chain lapse
 	C.act = null; C.combo_n = 0
 	kinds.clear()
@@ -378,6 +379,152 @@ func _init() -> void:
 	C.set_look(look0)
 	_tick()
 	_check(cape > 0.2 and scab > 0.05 and tas > 0.05, "cloth: cape streams back %.2f rad, scabbard %.2f, tassets %.2f" % [cape, scab, tas])
+
+	# 16. the pilot: leading a barracks he drives its automaton (its rig, moves, health), the dash is a ram, a wreck throws him out
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	var cap_rig = C.rig
+	var bar := { form = true, level = 3, x = 0.0, z = 0.0, cap_unit = { type = "acap_odachi@1" } }
+	C.cmd = bar
+	root.get_node("Bus").emit("squadCommand", bar, true)
+	var piloting: bool = C.pilot != null and C.rig != cap_rig and not cap_rig.root.visible and C.pilot.grade == 1
+	var big: float = C.S()
+	for i in 20: _tick()
+	var hits0 := 0
+	for e in S.enemies.list: hits0 += e.hits
+	C.x = S.enemies.list[0].x; C.z = S.enemies.list[0].z - 2.5
+	for k in 3:
+		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick(); C.inp.atk = false
+		for i in 30: _tick()
+	var swung: bool = cuts.size() > 0
+	var hits1 := 0
+	for e in S.enemies.list: hits1 += e.hits
+	C.act = null
+	C.inp.throw_hit = true; _tick()
+	var stomped: bool = C.act != null and C.act.M.get("id", "") == "stomp" and C.stomp_cd > 5.0
+	for i in 70: _tick()
+	C.act = null
+	C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick()
+	var whirled := false
+	for i in 40:
+		C.inp.atk_held += DT; _tick()
+		if C.act and C.act.M.get("id", "") == "whirl": whirled = true
+	C.inp.atk = false
+	for i in 70: _tick()
+	C.start_dodge(0, 1)
+	var rammed2: bool = C.act != null and C.act.get("ram", false)
+	for i in 30: _tick()
+	var chp: float = C.hp
+	C.hurt(1e6)
+	var out_ok: bool = C.pilot == null and C.rig == cap_rig and cap_rig.root.visible and C.hp == chp
+	# a ranged automaton: LMB fires its musket at the barracks' rate, R the Volley, the rocket tube's Salvo
+	C.cmd = bar
+	C.set_pilot("musket", 3)
+	for i in 10: _tick()
+	var sm: int = S.combat.shots.size()
+	C.inp.atk = true
+	var rod_seen := false
+	var rammed_h := false
+	for i in 130:
+		_tick()
+		var X: Dictionary = C.pa.PX()
+		if X.has("rod") and X.rod.visible: rod_seen = true
+		if C.pa.tp.L == 0.0: rammed_h = true
+	C.inp.atk = false
+	var balls: int = S.combat.shots.size() - sm
+	for i in 20: _tick()
+	sm = S.combat.shots.size()
+	C.inp.throw_hit = true; _tick()
+	for i in 10: _tick()
+	var volley: int = S.combat.shots.size() - sm
+	C.set_pilot("rocket", 3)
+	for i in 10: _tick()
+	sm = S.combat.shots.size()
+	C.inp.throw_hit = true; _tick()
+	var unloaded: bool = not C.pa.loaded
+	var feed := false
+	for i in 60:
+		_tick()
+		var X: Dictionary = C.pa.PX()
+		if X.has("rocketL") and X.rocketL.visible: feed = true
+	var salvo: int = S.combat.shots.size() - sm
+	var pa_ready: bool = C.ready_k > 0.5
+	for i in 200: _tick()
+	var reloaded: bool = C.pa.loaded and C.pa.PX().loaded.visible
+	# the bow: loose, reach over the shoulder, nock, draw; the string follows the drawing hand
+	C.set_pilot("bow", 3)
+	for i in 10: _tick()
+	var rel0: float = C.pa.relT
+	C.inp.atk = true
+	for i in 40:
+		_tick()
+		if C.pa.relT != rel0: break
+	C.inp.atk = false
+	var arrow_gap := false
+	for i in 8:
+		_tick()
+		if not C.pa.PX().arrow.visible: arrow_gap = true
+	for i in 120: _tick()
+	var BX: Dictionary = C.pa.PX()
+	var strung: bool = BX.arrow.visible and BX.strA.scale.y > 0.3 and BX.strB.scale.y > 0.3
+	# PA zoom: the sniper automaton's sights narrow the view further
+	C.set_pilot("sniper", 3)
+	C.inp.aim = true
+	for i in 60: _tick()
+	var zfov: float = C.camera.fov if C.camera else 0.0
+	C.inp.aim = false
+	C.set_pilot("")
+	C.cmd = null
+	for i in 60: _tick()
+	_check(balls >= 2 and volley == 5 and salvo == 7 and pa_ready, "ranged automata: musket %d balls, Volley %d, Salvo %d rockets" % [balls, volley, salvo])
+	_check(rod_seen and rammed_h and unloaded and feed and reloaded and arrow_gap and strung and (zfov < 45.0 or C.camera == null),
+		"PA reloads: ramrod %s (hand at muzzle %s), rocket fed %s/%s/%s, bow re-nocked %s strung %s, sniper zoom fov %.0f" % [rod_seen, rammed_h, unloaded, feed, reloaded, arrow_gap, strung, zfov])
+	_check(piloting and big > 1.5 and hits1 > hits0 and rammed2 and out_ok and stomped and whirled,
+		"pilot: drives the automaton %s (scale %.2f), its blows hit %d, ram %s, a wreck puts him back on foot %s, stomp %s, whirl %s" % [piloting, big, hits1 - hits0, rammed2, out_ok, stomped, whirled])
+
+	# 17. CapShadow under him (fades as he rises); the castle's Throwing Racks deepen the pouch (+3 a level, the new rack filled)
+	C.shadow.always = true
+	_revive(); C.y = C.ground_y(C.x, C.z); _tick()
+	var sh_on: bool = C.shadow.d != null and C.shadow.d.visible and C.shadow.d.size.x > 0.5
+	var a_low: float = C.shadow.d.modulate.a if C.shadow.d else 0.0
+	C.y += 1.5; C.shadow.update()
+	var a_up: float = C.shadow.d.modulate.a if C.shadow.d else 1.0
+	C.shadow.always = false
+	var Ca := root.get_node_or_null("Castle")
+	var racks_ok := true
+	var pm0: int = C.throws.pouch_max()
+	if Ca and Ca.has_method("buy_shop"):
+		C.throws.pouch_fill()
+		var p0: int = C.throws.pouch
+		racks_ok = Ca.buy_shop("racks", true) and C.throws.pouch_max() == pm0 + 3 and C.throws.pouch == p0 + 3
+	_check(sh_on and a_up < a_low and racks_ok, "shadow under him %s (alpha %.2f, %.2f in the air), racks pouch %d -> %d %s" % [sh_on, a_low, a_up, pm0, C.throws.pouch_max(), racks_ok])
+
+	# 18. his level (XP from his own cuts) and the look his armour gives him; gear power reaches his stats
+	_revive()
+	var Sv := root.get_node("Save")
+	Sv.data.capXp = 0
+	C.refresh_stats()
+	var hp_l1: float = C.hp_max
+	var lvls := []
+	root.get_node("Bus").on("captainLevel", func(L = null, _b = null, _c = null): lvls.append(L))
+	C.on_cut({ alive = false, boss = true })
+	var lv_now: int = C.lv()
+	var hp_l4: float = C.hp_max
+	var Ar := root.get_node("Armory")
+	for sl in ["weapon", "armor", "helmet", "banner", "boots"]:
+		Sv.data.gear.slots[sl].u = 30
+		if int(Sv.data.gear.slots[sl].r) < 0: Sv.data.gear.slots[sl].r = 0
+	C.look_from_gear = true
+	Ar.changed()
+	var look_id: String = C._look_key
+	var tiers_ok: bool = int(C.rig.meta.get("tiers", -1)) == 6 and C.rig.g.is_inside_tree()
+	var armored: bool = C.armor > hp_l1 * 0.0 + 8.0 and C.hp_max > hp_l4
+	for i in 10: _tick()
+	C.look_from_gear = false
+	for sl in ["weapon", "armor", "helmet", "banner", "boots"]: Sv.data.gear.slots[sl].u = 0
+	Ar.changed(); C.set_look(3); Sv.data.capXp = 0; C.refresh_stats()
+	_check(lv_now == 4 and lvls.has(4) and absf(hp_l4 - hp_l1 - 15.0) < 0.01 and look_id == "t6" and tiers_ok and armored,
+		"level: a boss cut takes him to Lv %d (hp %.0f -> %.0f); gear at +30 dresses him in look %s (%s), armour %.0f" % [lv_now, hp_l1, hp_l4, look_id, tiers_ok, C.armor])
 
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
