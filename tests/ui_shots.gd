@@ -87,6 +87,13 @@ func _initialize() -> void:
 		U.openWeapons()
 		await shot("weapons")
 		U.close_pause()
+	if only.has("inventory"):   # Upgrades & Gear (U)
+		U.start_battle(0, null)
+		for i in 60: await process_frame
+		U.openInventory()
+		for i in 30: await process_frame
+		await shot("inventory")
+		U.close_pause()
 	if only.has("castle"):   # Castle Upgrades (O)
 		U.start_battle(0, null)
 		for i in 30: await process_frame
@@ -97,6 +104,31 @@ func _initialize() -> void:
 		U.openCastle()
 		await shot("castle")
 		U.close_pause()
+	if only.has("find"):   # WeaponFind: the bow rising out of the ground in front of the captain (the game's own camera)
+		U.start_battle(0, null)
+		for i in 200: await process_frame
+		for n in ["Enemies", "Battle"]: root.get_node(n).process_mode = Node.PROCESS_MODE_DISABLED
+		var A: Node = root.get_node("Arms"); A.S().got.erase("bow"); A.due = A.FIND_BY.bow
+		var H: Node = root.get_node("Hud"); var FI: Node = H.intro
+		FI.queue.clear(); FI.gap_t = 99.0; H.guide.visible = false
+		var w3 := Node3D.new(); root.add_child(w3)
+		var env := WorldEnvironment.new(); env.environment = Environment.new()
+		env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color(0.42, 0.5, 0.6)
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color(0.6, 0.62, 0.7)
+		env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.environment.glow_enabled = true; w3.add_child(env)
+		var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-50, -30, 0); sun.light_energy = 1.2; w3.add_child(sun)
+		var cam := Camera3D.new(); w3.add_child(cam); cam.fov = 40; cam.current = true
+		FI.start_find()
+		var c: Dictionary = FI.cur
+		cam.position = Vector3(c.x + 3.5, c.y + 2.4, c.z + 4.0); cam.look_at(Vector3(c.x, c.y + 1.1, c.z))
+		H.process_mode = Node.PROCESS_MODE_DISABLED
+		for i in 17: FI.update(0.1)
+		for i in 20: await process_frame
+		await shot("find")
+		H.process_mode = Node.PROCESS_MODE_INHERIT
+		FI.finish(); FI.gap_t = 99.0
+		for i in 30: await process_frame
+		await shot("find_tip")
 	if only.has("loot"):   # field loot: a great engine's hoard (coins, gems, a relic, gear and the outlined upgrades)
 		U.start_battle(0, null)
 		for i in 200: await process_frame
@@ -116,7 +148,8 @@ func _initialize() -> void:
 		var cam := Camera3D.new(); w3.add_child(cam); cam.fov = 42; cam.current = true
 		var gy: float = root.get_node("World").ground_y(gx, gz)
 		cam.position = Vector3(gx, gy + 9.0, gz + 13.0); cam.look_at(Vector3(gx, gy + 0.5, gz + 1.0))
-		root.get_node("Hud").visible = false
+		root.get_node("Hud").guide.visible = false
+		L.drop_relic(gx - 60, gz - 30, L.RELIC_DEFS[0].id); L.drop_gear(gx + 50, gz - 40, "tok_head")
 		for i in 30: await process_frame
 		print("loot: coins %d relics %d gears %d" % [L.coins.size(), L.relics.size(), L.gears.size()])
 		await shot("loot")

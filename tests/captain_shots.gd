@@ -21,6 +21,7 @@ func _init() -> void:
 	await process_frame
 	C = root.get_node("Captain")
 	C.set_process(false)
+	C.shadow.always = true   # CapShadow shows only in a battle otherwise
 	C.set_look(stage)
 	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0
 	var side := Camera3D.new()
@@ -141,6 +142,13 @@ func _init() -> void:
 	await _shot(side, "36_pilot_odachi", true, 0.9)
 	C.set_pilot("musket", 1); C.inp.atk = true; _run(30); C.inp.atk = false; _run(5)
 	await _shot(side, "37_pilot_musket", true, 0.9)
+	# PA reloads: the bow re-nocked mid-draw, the rocket tube fed by hand
+	C.set_pilot("bow", 2); C.inp.atk = true; _run(4); C.inp.atk = false
+	while C.sim_t - C.pa.relT < C.pa.per() * 0.55: _run(1)
+	await _shot(side, "38_pilot_bow_nock", false, 1.3)
+	C.set_pilot("rocket", 2); C.inp.atk = true; _run(15); C.inp.atk = false
+	while C.sim_t - C.pa.relT < 0.35 + (C.pa.per() - 0.4) * 0.55: _run(1)
+	await _shot(side, "39_pilot_rocket_feed", false, 1.3)
 	C.set_pilot(""); _run(10)
 	C.arms.set_main(C, "blade", 0)
 	print("SHOTS saved in ", out)

@@ -204,7 +204,8 @@ func check(mi: int, w: int) -> void:
 	if due != null: return
 	for f in FIND:
 		if not has(f.id) and (int(f.realm) < mi or (int(f.realm) == mi and w >= int(f.wave))): due = f; break
-	if due != null and not Nb.node("Hud").has_method("weapon_find"): give_due()
+	var fi: Variant = Nb.v("Hud", "intro")
+	if due != null and not (fi is Object and fi.has_method("start_find")): give_due()   # no HUD (sims, tests): granted at once
 
 ## no cinematic yet: grant the find, take a new line in hand, say how to use it
 func give_due() -> void:

@@ -25,9 +25,10 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-12 DONE (Dec 21)**, see "Captain + Arms" below. Next: PA reload choreography + props (PX: arrow, pot...), PA zoom, castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-6 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O),
-   see "UI, HUD, Meta, Save". Still open: the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-14 DONE (Dec 21)**, see "Captain + Arms" below. Next: armour-tier looks (gear export), XP/levels/onCut.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
+   7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
+   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) Still open: TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
@@ -155,8 +156,17 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   Shift-click buys 10, breach rebuild strip (Walls.holes/cost/rebuild_all), Shrine Offering (UI.make_offering: relic of the
   realm via Loot.roll_relic or a blessing, V6.2 prices) and Tower Posts (UI.buy_post). **For Castle/World**: Castle.buy_shop
   still refuses posts/offering; UI uses Castle.make_offering()/buy_post() if they appear. Without buy_post a bought post is
-  saved (P.posts) and stands from the next battle (World.build n_posts); V6.2 placed it at once (postSpot + plot pad).
+  placed at once through World.add_post() (+1 build right in sword-start battles), as V6.2.
   The missiles card says "sky engines · level n" until SkyMissiles is ported. Shot `--only=castle`.
+- Upgrades & Gear (U, `UI.openInventory()`, V6.2 invBody): captain portrait (Preview "captain" <stage>), level, Health /
+  Armour / Weapon / Leap with gear's share, the five gear cards + Forge; I / O hop to Weapons / Castle. U opens it when no
+  tower answers U (TowerMenu target or Game.u_tower()). The pause menu's Upgrades button opens it too.
+- Loot on the HUD: minimap/radar draw relics (gold dots) and upgrade pickups (rarity plus; on the radar's rim when off it);
+  Hud._loot_arrows puts screen-edge arrows on off-screen relics / gear, and on the castle while a relic is carried.
+- WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro
+  plays it (start_find / _find_step / _find_done: the weapon rises from cracked ground, shines, flies to his hand; 3.4 s, holds
+  like a close-up, skippable), then the corner tip card. Settings intros off = granted at once with the tip. Without a HUD
+  (sims) Arms grants at once. Models `assets/models/finds/<id>.glb` (`export_models.js <out> finds`). Shot `--only=find`.
 - `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
   line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
   on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
@@ -261,7 +271,10 @@ clumps, 10k drawn on "high"; `World.set_tier(key)`: lite/low none, medium 5k, ul
 by a density texture built at load like Meadow.build, gusts, parts round `/root/Captain` (reads its x, z, air if that autoload
 exists). Flora props (trees, shrubs, tufts) use shaders/world/ks_flora.gdshader: wind sway + screen-door see-through near the
 camera and between the camera and `flora_eye` (World sets it to the captain, else the strategic camera's target).
-Bought posts: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
+Posts bought mid-battle: `World.add_post()` places the next post at once (levelled ground, pad + ring + glyph, grass cleared,
+Nav + World.paths + gate_routes rebuilt; foes already marching keep their old GamePath), returns the plot (null when all 16 are
+out), emits `World.plot_added(plot)` and Bus "plotAdded". About 1 s of work: call it while the shop holds time.
+Bought posts at load: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
 3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
@@ -417,7 +430,16 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 12: pilot specials (R = Iron Stomp, 6 s cooldown; hold = Steam Whirl; MOVES.pilotSpecial via start_pilot_move) and the
   ranged automata (`cap_pa.gd` CapPA = Captain.pa, V6.2 PA: data/auto_arms.json + data/pa_pose.json; fire at the barracks' rate_mul,
   aimK, spin, every special: Volley, sniper stun, rail beam via Combat.ray, minigun storm, rocket Salvo, arrow rain, giant star,
-  spirit burst, meteor, storm bolts, void). Pose = pa_pose + view pitch + kick; the reload choreography and PX props are not ported.
+  spirit burst, meteor, storm bolts, void).
+- Chunk 13: PA.pose / PA.post ported whole: V6.2 kick, musket ram (ramrod PX.rod), sniper bolt, rail cell, minigun shake + spinning
+  barrels, rocket feed (left hand fetches PX.rocketL from over the shoulder; PX.loaded shows the round in the tube), bow re-nock
+  (hand to the quiver, nock, draw; live string PX.strA/strB + PX.arrow follow the drawing hand), star thrower keys (PX.held),
+  caster hand swaps + PX.glow pulses, the special's flourish; PA zoom (RMB narrows fov by auto_arms zoom, default 14). The pilot
+  export writes meta.px (bow tips LU/LL/bh, arrowL). Hand props are reparented to g and placed from the solved hand bone each
+  frame (their BoneAttachment3D lagged the IK pose).
+- Chunk 14: CapShadow (`cap_shadow.gd`, Captain.shadow): a Decal blob under him (x1.9 piloting, grows with stride, fades by 2.5 m up,
+  on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
+  Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
