@@ -126,7 +126,8 @@ func start(mi: int, resume: Variant = null) -> void:
 	batter_k = c.batter_k if c.get("batter_k") != null else 1.0
 	gate_max = c.max_hp()
 	gate = gate_max
-	sword_start = not attract
+	var G0 := FoeMath.sys("Game")
+	sword_start = not attract and not (G0 != null and G0.get("bot") != null and G0.bot.on)   # V6.2: not for the Bot either
 	# V6.2: real battles start with every plot shut (build rights open them, sync_plots); bots and the title open ring 1
 	for pl in _plots():
 		pl.tower = null; pl.open = false if sword_start else int(pl.get("lvl", 1)) <= 1

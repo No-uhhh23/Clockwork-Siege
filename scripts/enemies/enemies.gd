@@ -675,7 +675,7 @@ func damage(e: Foe, amt: float, dtype: String, src: Variant = null, opts: Dictio
 	# plates absorb first
 	if e.plates > 0.0 and dtype != "true":
 		var pm := 0.3 if dtype == "pierce" else (1.25 if (dtype == "blast" or dtype == "melee") else 1.0)
-		if opts.has("shred"): pm *= float(opts.shred)
+		if float(opts.get("shred", 0.0)) > 0.0: pm *= float(opts.shred)   # V6.2 tested truthiness: a 0 / missing shred means none (a 0 here made plates take no tower damage at all)
 		var pa := a * pm
 		if pa >= e.plates:
 			dealt += e.plates; a = (pa - e.plates) / pm; e.plates = 0.0

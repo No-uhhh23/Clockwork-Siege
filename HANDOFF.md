@@ -57,6 +57,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Checked with look_shot `--neutral --nosun` vs V6.2 with the sun off: map 0 and 10 match within a few levels, full look too.
    Sun highlight rechecked after 5b/5c (look_shot --neutral --sunonly, which now also zeroes ks_amb_on): ground specular and
    sun-only totals are within ~5% of V6.2 on map 10; the earlier 0.7x was the LUT offset. Nothing open for brief 10.
+   Compatibility renderer (cloud `--rendering-driver opengl3` shots; Windows ships D3D12 Forward+, which matches V6.2): Godot
+   feeds the grade LUT the LINEAR colour there, so KsLook.lut indexes it linearly when range_() is 1 (before, realm 4's field
+   and the volcano went black in GL shots). GL stays approximate: its shadowed sun is drawn in an additive pass summed in sRGB
+   space, which lifts darks and washes colour (volcano field ~118,78,51 in GL vs V6.2 46,1,1; spring/realm 4 close in brightness,
+   less saturated). Judge the look only from Vulkan shots (look_shot under `--rendering-driver vulkan`).
    Realm 4's "very dark ground" from the Windows build test does not reproduce in Forward+ here (map 3/4 match V6.2): rebuild.
 Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
@@ -65,6 +70,10 @@ Later wave (needs 2 and 3): **Units + Villagers**
   the pilot automaton PA (Captain thread: set `Captain.pilot`), the captain's CMD_DMG / CMD_ARMOR / strikeSrc while leading
   (Captain thread), the King's Throne `Units.royal` (Keep thread sets it), the HUD "Move" rally tile (DONE, brief 15), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
   with Units.set_rally).
+
+**Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
+Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
+Black Sun spark. Open: the foe step's CPU cost (~38 us a foe), a GPU-side frame check on real low-end hardware.
 
 **Wave 2, 11. Game loop + integration + Windows build:** chunks 1-4 DONE (Dec 20-21), see "Game loop, integration, builds" below.
 The game now boots as one game (title -> campaign -> battle -> results -> next realm) and exports for Windows.
@@ -748,7 +757,7 @@ goes to the title. No placeholder scene is left.
   if present, then the Bot, on Godot's physics tick at `Perf.sim_hz(speed)`. Speed x1/x2/x3 (`Game.speed`, Hud's button, F) =
   Engine.time_scale with physics ticks = speed x sim_hz, so a step is always the same game time (1/60 s; 0.04 s at x2/x3).
   Music/Sfx are on the real clock, so speed never touches the music. `hit_stop(t)`, `slow_mo(t, k)` scale the step like V6.2.
-  Not ported: V6.2's Interp (drawing foes between their last two steps); add it if motion looks steppy on 144 Hz screens.
+  Interp (V6.2 batch 43) is ported: `KsInterp` (scripts/game/interp.gd, `Game.interp`), see the QA section.
 - **Towers (V6.2 Battle bits nobody owned)**: `raise_tower(pl, branch)` (spends a build right via Battle.use_right, Meta start
   xp/kills, Bus towerBuilt), `upgrade(t, id)` (Bus towerUpgraded), `repair(t)` (= buyRepair), `enhance(t)`, `cycle_target(t)`.
   Cards: `offer_build(pl)` and `offer_upgrade(t)` (UI.tw's cards; a UI.choice fallback without it).
@@ -814,7 +823,7 @@ goes to the title. No placeholder scene is left.
   castle (above), `KsU.fx` line fallback takes bolt colour/width in either order (a units bolt was throwing mid Towers.update).
   Windows exe icon: `icon.svg` (castle before a gear on a red sun) -> `icon.ico` (16-256), embedded by Godot's own PE editing
   (`application/modify_resources=true`, no rcedit needed), version 0.4.0.0. Zip: project files port/build/.
-- **Next chunks**: Game.sysErr/recover guards, Interp (render interpolation between fixed steps), the minimap hunt rings if UI
+- **Next chunks**: Game.sysErr/recover guards, the minimap hunt rings if UI
   doesn't, a GPU look at realm 4's very dark ground (xvfb shot), a Windows build per finished wave.
 
 ## FX, fracture, render look (thread "Port effects, fracture and render look", Dec 20-21)
@@ -868,6 +877,48 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - Music is make-or-break: Noah's track "Gears of the Shogun", adaptive to the battle's pace, never cutting out at any game speed.
 - Performance: zero lag on basic PCs by default (auto quality), top graphics on a gaming PC.
 - UI: clean, obvious, icons over text, English only (Japanese for small flourishes).
+
+## QA: balance, campaign, smoothness, perf (thread "Test balance and smoothness across all realms", brief 16, Dec 21)
+
+- **Balance vs V6.2 itself.** `tools/extract/sim_v62.js --maps=0,...,11 --seeds=1,...` runs V6.2's own `simulate()` (its Bot) in
+  headless Chromium (~5-40 s a realm); `tests/sim_test.gd -- --map=N --seed=S --max_time=1800` is the same in Godot (2-10 min a
+  realm). Same plan ("random"), same 1800 s of game time, attract castle `expected_castle(map)`. Neither side is seed-exact.
+  V6.2, 6 seeds x 12 realms: waves 26-31 at 1800 s, castles mostly 85-100%; 6 of 72 runs lost early (waves 6-12, realms
+  1, 2, 3, 5, 6). Godot before this pass: 6 of 20 runs lost (realms 4, 5, 7, 8, 10 at waves 6-12, to the "dread" brutes) and
+  realms 7-12 reached only waves 17-23. Cause: **plated foes took no damage from tower shots** until their plates broke some
+  other way (Combat passes `shred: 0` when a shot has none; Enemies multiplied the plate damage by it; V6.2 skipped a 0). After
+  the fix, 2 seeds x 12 realms: 2 of 24 lost early (realm 4 wave 6, realm 2 wave 12), the same rate as V6.2. Waves reached
+  (Godot seeds 1/2 vs V6.2 median of 6): 1: 29/29 vs 29, 2: 30/12 vs 27, 3: 27/28 vs 27.5, 4: 6/26 vs 27, 5: 26/27 vs 26.5,
+  6: 27/27 vs 26, 7: 28/28 vs 29, 8: 27/26 vs 29, 9: 26/26 vs 27.5, 10: 25/25 vs 27, 11: 27/25 vs 27.5, 12: 24/29 vs 27.5.
+  Realms 8-12 still trail V6.2 by ~1.5 waves (castles stay full, so it is wave pace, not defence): worth a look at kill speed
+  per tower form (towers_test DPS) or wave clear timing on those realms. Raw: /mnt/project-files/port/qa/.
+  Method notes: the wave-6 losses are the first DREAD wave (V6.2 Dread, `Waves.dread`): 5-6 brutes whose strength is 45 s of an
+  average tower's fire; compare `Waves.dread.hp_of` / tower god_dps / damage dealt by source before blaming the waves.
+- **Campaign + save/resume.** `tests/campaign_test.gd -- [--realms=1-12] [--resume=5,15,30] [--endless=4] [--ngp] [--hold=0]`:
+  real (non-attract) battles through the main scene with the Bot, Continue from SAVE.run at the given waves (wave, castle HP,
+  gold and every tower's plot/form/vow/stars must come back), victory unlocks the next realm, then endless and NG+. Realm 1: won
+  at wave 50 with three exact restores (waves 5, 15, 30), endless ran on (CAMPAIGN PASS, ~21 min wall). `--hold` (default)
+  keeps the castle above half: the Bot plays no captain, and in real battles foes that reach the wall are left to the castle
+  and the troops. Not run for all 12 realms here (~20 min a realm); run it on a long-lived machine.
+  Battle fix: `sword_start` is off when the Bot plays (V6.2 `!Bot.on`).
+- **Smoothness (V6.2 Interp).** Game's sim runs on the physics tick at Perf.sim_hz (60/40/30). `KsInterp` (scripts/game/interp.gd)
+  = V6.2 Interp: `capture()` at the start of every step (foes x/y/z/yaw/dist, troops, shots), `apply(alpha)` before anything
+  draws (a Game child node at process_priority -100000, alpha = Engine.get_physics_interpolation_fraction()), `restore()` after
+  every _process (priority +100000); anything moved in between keeps its own value. Shots are redrawn in the frame
+  (Combat.render). Off inside `simulate()`. `tests/interp_test.gd`: 144 fps, 30 Hz sim, title battle: foes stood still in 79%
+  of frames without it, 1% with it (INTERP PASS). `Game.interp_on` turns it off. Godot's own physics interpolation isn't used
+  (nothing is moved as a Node in _physics_process; everything is MultiMesh buffers written by script).
+- **Perf tiers.** `tests/perf_tiers_test.gd -- [--n=400] [--w] [--h] [--secs]`: the real battle with a 400-foe horde on each tier
+  and Auto. Headless (no drawing) in this 4-vCPU cloud box: 34-40 fps on every tier; the sim, not drawing, is the cost:
+  **Enemies.update takes ~38 us a foe (15 ms a step at 400 foes)**; Units 3.5 ms, Combat 1.7 ms; everything else < 0.3 ms.
+  No single hot spot (path.at 2.4 us, Castle.stop_off 2.6 us; the rest is GDScript per-line cost). Lite's 30 Hz sim halves
+  it. Compatibility renderer on llvmpipe (software GL, the only "low-end GPU" here) at 854x480: ~1 fps on every tier with most
+  of the frame inside _process (also ~0.3 s with no foes): software GL stalls, not a usable Chromebook figure. Auto detects
+  class 0 and settles on Lite. Next: profile Enemies.update (move the foe step to C#/GDExtension, or split it over
+  WorkerThreadPool by lane), and measure on a real low-end GPU (Noah's PC with Perf forced to Lite, or a Chromebook).
+- **Other bugs fixed**: Hud's ready ring drew on the new HUD from the old one's draw signal after a rebuild (Continue) ->
+  "Drawing is only allowed inside _draw()" errors; Black Sun's spark used a short FX.spk.add argument list (error every few steps,
+  cut the rest of BlackSun.update short).
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
