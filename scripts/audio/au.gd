@@ -106,3 +106,23 @@ static func stream(path: String) -> AudioStream:
 	if not ResourceLoader.exists(path):
 		return null
 	return load(path) as AudioStream
+
+## A sound take (Ogg) whose decoders are reused, or null (see KsTake). Kept once loaded.
+static var _takes := {}
+static func take(path: String) -> AudioStream:
+	var t: Variant = _takes.get(path)
+	if t == null and not _takes.has(path):
+		var s := stream(path)
+		t = KsTake.new(s) if s is AudioStreamOggVorbis else s
+		_takes[path] = t
+	return t
+
+## Load takes on a worker thread, with one decoder ready in each, so the first shots of a battle don't wait for the disk.
+static func warm_takes(paths: Array) -> void:
+	WorkerThreadPool.add_task(func() -> void:
+		for p in paths:
+			var s := stream(p)
+			if not (s is AudioStreamOggVorbis): continue
+			var t := KsTake.new(s)
+			t.warm(1)
+			(func() -> void: if not _takes.has(p): _takes[p] = t).call_deferred(), false, "warm sounds")

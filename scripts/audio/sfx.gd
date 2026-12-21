@@ -32,6 +32,9 @@ const VOICE_FAM := {"hitsuji": "ram", "ushi": "ram", "inoshishi": "ram", "inu": 
 	"lantern": "moan", "usagi": "creak"}
 const WAVE_CALLS := ["hornWave", "hornConch", "hornWave2", "hornGreat"]
 const FOLEY_DUCK := {"cannonBig": [0.4, 0.7], "boomBig": [0.35, 0.7], "killX": [0.5, 0.65]}
+const WARM := ["shot", "sniper", "musket", "rifle", "scatter", "cannon", "mortar", "salvo", "trebLaunch", "boom", "bow", "ballista", "stab", "slash",
+	"bite", "zap", "railShot", "volley", "whoosh", "whooshH", "skitter", "bloom", "spellSpirit", "spellFire", "spellStorm", "spellVoid", "shellClank", "gemPick", "coin", "kcTaiko"]
+const WARM_PRE := ["kill", "step", "hit", "cut", "v_"]
 const STORM := {"tau": 1.5, "start": 4.0, "dim": 10.0}
 const WAVE_CLOCK_LEAD := 3.2
 ## Bus event -> the sound V6.2 played for it (its Hud/Battle listeners). waveStart also plays the wave call (see _on_wave_start).
@@ -62,6 +65,7 @@ var _duck_depth := 1.0
 var _last_duck := -9.0
 var _storm := 0.0
 var _streak_t := -9.0
+var _ear := {}                      # the ears while a batch is flushed
 var _listener = null                # {pos: Vector3, right: Vector3, ref: float}, set each frame by the camera / captain
 var _amb := {"cur": "", "timer": 1.0, "rare": 12.0}
 var _clock := {"on": false, "next": 0.0, "n": 0, "wind_at": -99.0}
@@ -89,6 +93,7 @@ func _ready() -> void:
 		_pool.append(p)
 	_t_last = KsAu.now()
 	apply_volumes()
+	_warm()
 	var bus := get_node_or_null("/root/Bus")
 	if bus:
 		for ev in BUS_SOUNDS:
@@ -147,7 +152,7 @@ func _keep(name: String) -> bool:
 ## V6.2 Sfx.space: level and pan of a sound at o.x / o.z round the listener ({pan 0, g 1, d 0} when it has no place).
 func space(o: Dictionary, name: String = "") -> Dictionary:
 	if not o.has("x") or not o.has("z"): return {"pan": 0.0, "g": 1.0, "d": 0.0}
-	var L := _ears()
+	var L: Dictionary = _ear if not _ear.is_empty() else _ears()
 	var dx: float = o.x - L.pos.x
 	var dz: float = o.z - L.pos.z
 	var dd := sqrt(dx * dx + dz * dz)
@@ -220,6 +225,7 @@ func _flush(dt: float) -> void:
 	_q = []
 	var seen := {}
 	var items: Array = []
+	_ear = _ears()   # one look for the whole batch
 	for it in q:
 		var o: Dictionary = it.o
 		var k := "%s|%s%s%s|%d|%d,%d" % [it.name, o.get("k", ""), o.get("size", ""), o.get("fam", ""), 1 if o.get("possessed", false) else 0,
@@ -235,6 +241,7 @@ func _flush(dt: float) -> void:
 		it.w = it.sp.g * float(SFX_SZW.get(o.get("size"), 1.0)) * (2.0 if it.name in SFX_BIG else 1.0)
 		seen[k] = it
 		items.append(it)
+	_ear = {}
 	items.sort_custom(func(a, b): return _cls[a.cls] < _cls[b.cls] if _cls[a.cls] != _cls[b.cls] else a.w > b.w)
 	var go: Array = []
 	for it in items:
@@ -372,7 +379,7 @@ func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName
 	var e: Variant = _man.get(key)
 	if e == null or int(e.get("n", 0)) == 0: return false
 	var i := randi() % int(e.n)
-	var s := KsAu.stream("res://assets/sfx/%s.%d.ogg" % [key.replace("|", "__"), i])
+	var s := KsAu.take(_take_path(key, i))
 	if s == null: return false
 	var p := _player()
 	p.stream = s
@@ -383,6 +390,16 @@ func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName
 	stats.played += 1
 	last_played = key
 	return true
+
+static func _take_path(key: String, i: int) -> String: return "res://assets/sfx/%s.%d.ogg" % [key.replace("|", "__"), i]
+
+## the sounds a battle keeps firing: loaded on a worker thread at start, a decoder ready in each
+func _warm() -> void:
+	var L: Array = []
+	for key: String in _man:
+		if not (key in SFX_BIG or key.get_slice("|", 0) in WARM or WARM_PRE.any(func(p): return key.begins_with(p))): continue
+		for i in int(_man[key].get("n", 0)): L.append(_take_path(key, i))
+	KsAu.warm_takes(L)
 
 func _player() -> AudioStreamPlayer:
 	var best: AudioStreamPlayer = null

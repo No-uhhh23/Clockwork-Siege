@@ -419,7 +419,7 @@ func _book(at: float, s: AudioStream, gain: float, pitch: float, bus: StringName
 func _slice(track_id: String, name: String, at: float, gain: float = 1.0, rate: float = 1.0) -> bool:
 	var e: Variant = _stings.get(track_id, {}).get(name)
 	if e == null: return false
-	_book(at, KsAu.stream("res://assets/music/stings/%s_%s.ogg" % [track_id, name]), float(e.g) * gain, rate)
+	_book(at, KsAu.take("res://assets/music/stings/%s_%s.ogg" % [track_id, name]), float(e.g) * gain, rate)
 	return true
 
 ## A game sound that is a stinger in V6.2 (STING_SEQ): play it on the beat. False = not a stinger / no music yet.
@@ -451,7 +451,7 @@ func key_note(deg: float, oct: int = 0) -> int:
 ## A koto note (the engine's own string) on the stinger bus at audio time `at`.
 func koto(at: float, midi: int, gain: float, bus: StringName = &"Stingers") -> void:
 	var m := clampi(midi, 30, 100)
-	_book(at, KsAu.stream("res://assets/sfx/koto/%d.ogg" % m), float(_koto.get(m, 1.0)) * gain, pow(2.0, (midi - m) / 12.0), bus)
+	_book(at, KsAu.take("res://assets/sfx/koto/%d.ogg" % m), float(_koto.get(m, 1.0)) * gain, pow(2.0, (midi - m) / 12.0), bus)
 
 func _arp(at: float, beats: float, gain: float, o: Dictionary) -> void:
 	var v: Voice = cur if cur != null and not cur.dead else null
@@ -621,6 +621,7 @@ func _direct() -> void:
 ## Set feed_auto = false to drive `feed` by hand (tests, cinematics).
 var feed_auto := true
 var _edge := 86.0
+var _feed_n := -1
 
 func _auto_feed() -> void:
 	var B := get_node_or_null("/root/Battle")
@@ -635,6 +636,8 @@ func _auto_feed() -> void:
 	feed.next_big = nw.get("boss") != null or nw.get("warlord") != null
 	feed.sword_start = B.sword_start
 	feed.prep_started = B.prep_started
+	_feed_n = (_feed_n + 1) % 3
+	if _feed_n != 0 and B.active: return   # the horde's weight moves slowly (heat eases over seconds): every third frame is plenty
 	var E := get_node_or_null("/root/Enemies")
 	if E == null or not ("list" in E): return
 	var threat := 0.0
