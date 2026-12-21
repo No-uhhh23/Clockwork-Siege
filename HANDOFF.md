@@ -1036,6 +1036,10 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **Done, shell-backs**: kamekozo (pondturtle), snapper, genbu, ankylet, kenryu (stego), maruroller (roller), senzanko (pangolin), 13-46k triangles;
   heads still tuck. Kit parts for any stout beast: `K.stump` (leg), `K.tortoise` (shell of scutes), `K.petal` (scale / back plate), `K.tuck`.
   Rams and treads (own thread): hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade), komainu (grinder), ironmace (ironmace).
+- **Done, serpents and sea beasts**: ne_kage (centipedlet), hebi (scythe), uwabami (centipede), ryu (snake), tatsu (carp), octo, gianocto,
+  11-46k triangles. ryu carries its own chip-off plates (`plates: 1`, parts 0-3). New kit parts: `B.bent` (a thick plate over any curved
+  patch), `K.tergite` (lapped back plate), `K.wheels` (V6.2's trainWheels), `K.tentacle`, `K.regen` (the green spring gear, light).
+  Keep glowing triangles (glow > 0.25) under a quarter of the coarsest distance mesh, or `_keep_glow` drops the eyes and the key's heart there.
 - **Done, bugs and spiders**: scrapbeetle, saru (crawler), inoshishi (siegebeetle), tsukiusagi (dollspider), hihi (jorogumo), kuroushi
   (spikedcrawler), scuttlegrinder, gyuki (scorpion): S/M 19-24k triangles, L 30k, XL/XXL 42-44k. The three plated ones carry their own
   chip-off plates (`plates: 1`, `B.setPart(0..3)`). gyuki's tail is held high over its back now (V6.2 curled it into itself, hiding the
