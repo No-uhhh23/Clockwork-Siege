@@ -29,7 +29,7 @@ var vm: Node3D        # the first-person weapon (a copy of the one in his hand)
 var _poses := {}
 
 func paths() -> Dictionary: return KsData.table("arms_paths")
-func is_melee(k: String = main) -> bool: return k in MELEE
+func is_melee(k: String = main) -> bool: return k in MELEE or Captain.pilot != null   # the automaton fights with its own weapon
 func stage_idx(k: String = main) -> int: return int(si.get(k, 0))
 func stage(k: String = main) -> Dictionary: return paths()[k].stages[clampi(stage_idx(k), 0, paths()[k].stages.size() - 1)]
 

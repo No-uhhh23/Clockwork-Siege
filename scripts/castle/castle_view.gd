@@ -1,0 +1,230 @@
+class_name CastleView
+extends Node3D
+## Draws the castle from the exported looks (assets/castle/, made by tools/extract/export_castle.js + scripts/castle/castle_pack.gd):
+## the stage model (body + castle kit + its fine relief), the works' dressing, the outer wall's sections and the spike ring, the
+## works cannons on their turntables and the latest relics over the shrine. Keeps V6.2's rise animation (Ease.outBack, 1.6 s; the
+## old castle sinks under it) and the kit LOD (fine relief off on lite/low, past 150 m, or when the horde governor asks).
+
+const DIR := "res://assets/castle/"
+const KIT_FAR := 150.0
+
+var group: Node3D          # the current stage
+var old_group: Node3D      # the one sinking away
+var rise_t := 1.0
+var perim: Node3D
+var perim_scene_key := ""
+var _meta_cache := {}
+var _perim_meta: Variant = null
+var _guns: Array = []      # MeshInstance per works cannon
+var _relics: Array = []
+var _kit_full: Variant = null
+var _lod_t := 0.0
+var _stage := 0
+
+func C() -> Node: return get_parent()
+
+func stage_meta(s: int) -> Dictionary:
+	if not _meta_cache.has(s):
+		var f := FileAccess.open(DIR + "stage_%d.json" % s, FileAccess.READ)
+		_meta_cache[s] = JSON.parse_string(f.get_as_text()) if f else {}
+	return _meta_cache[s]
+
+func perim_meta() -> Dictionary:
+	if _perim_meta == null:
+		var f := FileAccess.open(DIR + "perim.json", FileAccess.READ)
+		_perim_meta = JSON.parse_string(f.get_as_text()) if f else {}
+	return _perim_meta
+
+static func _inst(path: String) -> Node3D:
+	if not ResourceLoader.exists(path): return null
+	var ps: PackedScene = load(path)
+	return ps.instantiate() if ps else null
+
+static func out_back(t: float) -> float:
+	var c1 := 1.70158
+	var c3 := c1 + 1.0
+	return 1.0 + c3 * pow(t - 1.0, 3) + c1 * pow(t - 1.0, 2)
+
+func build(s: int, instant: bool) -> void:
+	var c := C()
+	position = Vector3(0, c.castle_h() - 0.05, 0)
+	var g := Node3D.new()
+	g.name = "Stage%d" % s
+	var body := _inst(DIR + "stage_%d.scn" % s)
+	if body: g.add_child(body)
+	# the works' dressing: the pieces whose level the castle has
+	var wk := _inst(DIR + "works_%d.scn" % s)
+	if wk:
+		var lv := func(id): return c.work(id)
+		for ch in wk.get_children():
+			var nm := String(ch.name)
+			var cut := nm.find("_body")
+			if cut < 0: cut = nm.find("_kit")
+			var piece := nm.substr(0, cut) if cut > 0 else nm
+			ch.visible = _works_piece_on(piece, lv)
+		g.add_child(wk)
+	# the latest relics float above the shrine (V6.2: the last 9, scale 0.5, spinning)
+	_relics = []
+	var rels: Array = c.P.relics.slice(-9)
+	var m: Dictionary = stage_meta(s)
+	var sh: Array = m.get("shrineLocal", [0, 0, 0])
+	var k: float = c._k
+	for i in rels.size():
+		var path := "res://assets/models/relics/%s.glb" % rels[i]
+		var rm := _inst(path)
+		if rm == null: continue
+		var a := float(i) / maxf(1, rels.size()) * TAU
+		rm.position = Vector3((sh[0] + cos(a) * 1.1) * k, (sh[1] + 1.6 + (i % 3) * 0.25) * k, (sh[2] + sin(a) * 1.1) * k)
+		rm.scale = Vector3.ONE * 0.5
+		rm.set_meta("spin", 0.6 + i * 0.1)
+		g.add_child(rm); _relics.append(rm)
+	# the works cannons on their turntables (they turn with c.cannons[i].yaw)
+	_guns = []
+	var L: int = c.level
+	var gun_path := DIR + ("gun_epic.scn" if L >= 4 else "gun_farm_%d.scn" % clampi(L, 1, 3))
+	for cn in c.cannons:
+		var gm := _inst(gun_path)
+		if gm == null: break
+		gm.position = Vector3(cn.x, cn.y, cn.z)
+		gm.rotation.y = cn.yaw
+		gm.scale = Vector3.ONE * k
+		g.add_child(gm); _guns.append(gm)
+	if group:
+		if instant: group.queue_free()
+		else:
+			if old_group: old_group.queue_free()
+			old_group = group
+	group = g
+	add_child(g)
+	rise_t = 1.0 if instant else 0.0
+	if not instant: g.scale = Vector3(1, 0.01, 1)
+	_stage = s
+	_kit_full = null
+	kit_lod(true)
+	rebuild_weapon()
+
+func _works_piece_on(piece: String, lv: Callable) -> bool:
+	var p := piece.split("_")
+	var id := p[0]
+	var n := int(p[1]) if p.size() > 1 else 1
+	var have: int = lv.call(id)
+	match id:
+		"cannon", "shrine", "gate": return have == n
+		"treasury": return have >= 3 if n == 3 else (have >= 1 and have < 3)
+		"hall": return have >= 2
+	return have >= 1
+
+## the outer wall's sections + spike ring: the exported ring nearest this stage's radius, scaled out to it
+func build_perim() -> void:
+	var c := C()
+	var pm := perim_meta()
+	if pm.is_empty(): return
+	var radii: Array = pm.radii
+	var R: float = c.outer_r()
+	var bi := 0
+	for i in radii.size():
+		if absf(radii[i] - R) < absf(radii[bi] - R): bi = i
+	var key := "%d_%d" % [bi, c.wall_mat()]
+	if perim == null or perim_scene_key != key:
+		if perim: perim.queue_free()
+		perim = _inst(DIR + "perim_%s.scn" % key)
+		perim_scene_key = key
+		if perim == null: return
+		_fan_out(perim)
+		add_child(perim)
+	# the spike ring uses its own grade: rebuild if it differs from the wall material
+	var sk := maxi(0, c.work("stakes") - 8)
+	var sscale: float = R / float(radii[bi])
+	perim.scale = Vector3(sscale, 1, sscale)
+	perim.set_meta("spike_g", sk)
+	if sk != c.wall_mat():
+		var sp := _inst(DIR + "perim_%d_%d.scn" % [bi, sk])
+		var old := perim.get_node_or_null("SpikeRing")
+		if old: old.free()
+		if sp:
+			sp.name = "SpikeRing"
+			for ch in sp.get_children():
+				if String(ch.name).begins_with("wall_"): ch.free()
+			_fan_out(sp)
+			perim.add_child(sp)
+	sync_perim()
+
+## the packed perimeter holds sector 0 only: turned copies make the other 7 (sector j stands at angle j*45 deg)
+static func _fan_out(n: Node3D) -> void:
+	for ch in n.get_children():
+		var nm := String(ch.name)
+		if not (nm.begins_with("wall_0_") or nm == "spikes_0"): continue
+		for j in range(1, 8):
+			var d: Node3D = ch.duplicate()
+			d.name = nm.replace("_0", "_%d" % j) if nm == "spikes_0" else "wall_%d_%s" % [j, nm.substr(7)]
+			d.transform = Transform3D(Basis(Vector3.UP, -j * TAU / 8.0), Vector3.ZERO) * (ch as Node3D).transform
+			n.add_child(d)
+
+func sync_perim() -> void:
+	var c := C()
+	if perim == null: return
+	var own_spikes := perim.get_node_or_null("SpikeRing")
+	for ch in perim.get_children():
+		var nm := String(ch.name)
+		if nm.begins_with("wall_"):
+			var j := int(nm.split("_")[1])
+			var s: Dictionary = c.sec[j] if j < c.sec.size() else {}
+			ch.visible = not s.is_empty() and s.on and not s.broken
+		elif nm.begins_with("spikes_"):
+			ch.visible = own_spikes == null and _spike_on(c, int(nm.split("_")[1]))
+	if own_spikes:
+		for ch in own_spikes.get_children():
+			ch.visible = _spike_on(c, int(String(ch.name).split("_")[1]))
+
+func _spike_on(c: Node, j: int) -> bool: return j < c.spike_on.size() and c.spike_on[j]
+
+## the keep's weapon (chunk 2: exported per tree / tier with Keep)
+func rebuild_weapon() -> void:
+	var kp := KsU.node("Keep")
+	if kp and kp.has_method("rebuild_model"): kp.rebuild_model(self)
+
+## the ascension parts' models (not exported yet: see HANDOFF)
+func sync_asc() -> void:
+	pass
+
+func kit_lod(force := false) -> void:
+	var perf := KsU.node("Perf")
+	var key: String = perf.tier if perf and perf.get("tier") != null else "high"
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var far := cam != null and cam.global_position.length_squared() > KIT_FAR * KIT_FAR
+	var hl: int = int(perf.get("hl")) if perf and perf.get("hl") != null else 0
+	var full := key != "lite" and key != "low" and not far and hl < 2
+	if not force and full == _kit_full: return
+	_kit_full = full
+	for G in [group, old_group, perim]:
+		if G == null: continue
+		for n in G.find_children("*kit_det*", "MeshInstance3D", true, false): n.visible = full
+
+func update(dt: float) -> void:
+	var c := C()
+	_lod_t -= dt
+	if _lod_t <= 0.0:
+		_lod_t = 0.5; kit_lod()
+	if rise_t < 1.0 and group:
+		rise_t = minf(1.0, rise_t + dt / 1.6)
+		group.scale = Vector3(1, maxf(0.01, out_back(rise_t)), 1)
+		if old_group:
+			var s := maxf(0.01, 1.0 - rise_t * 2.2)
+			old_group.scale = Vector3(1, s, 1)
+			if s <= 0.011:
+				old_group.queue_free(); old_group = null
+	elif old_group:
+		old_group.queue_free(); old_group = null
+	for r in _relics:
+		if is_instance_valid(r): r.rotation.y += float(r.get_meta("spin", 0.6)) * dt
+	for i in mini(_guns.size(), c.cannons.size()):
+		_guns[i].rotation.y = c.cannons[i].yaw
+	# outer wall sections rising (V6.2 sec.riseT, 1.2 s)
+	if perim:
+		for ch in perim.get_children():
+			var nm := String(ch.name)
+			if not nm.begins_with("wall_"): continue
+			var j := int(nm.split("_")[1])
+			if j < c.sec.size():
+				var rt: float = c.sec[j].rise_t
+				ch.scale = Vector3(1, maxf(0.01, out_back(rt)) if rt < 1.0 else 1.0, 1)

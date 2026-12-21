@@ -433,6 +433,7 @@ func wave_cleared() -> void:
 	var c := castle()
 	if n > 0 and c.has_method("gain_upgrades"): c.gain_upgrades(n, "wave")
 	if c.has_method("repair_perim"): c.repair_perim()
+	if c.has_method("on_wave_clear"): c.on_wave_clear(self)   # Walls.waveEnd, relic growth, ascension cards (V6.2 batch 7/9/37b)
 	# masons patch the walls after every wave
 	if gate_max > 0 and not attract:
 		var m: float = Waves.siege.SURGE.mend + (c.shop_val("masons") if c.has_method("shop_val") else 0.0)
@@ -485,7 +486,7 @@ func defeat(why: Variant = null) -> void:
 	var fin: bool = why is Dictionary and why.get("final", false)
 	if state == "breach" and not fin: return
 	var G := FoeMath.sys("Game")
-	if not fin and state != "breach" and not attract and G and G.get("cine") and not G.bot.on:
+	if not fin and state != "breach" and not attract and G and G.get("cine") and not G.bot.on and G.get("camera") != null:   # no camera (headless sims): end at once
 		state = "breach"
 		G.cine.start("hearts" if why is Dictionary and why.get("hearts", false) else "castle", why)
 		return
