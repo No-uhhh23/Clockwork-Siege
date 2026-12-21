@@ -276,6 +276,15 @@ func _spread(p: Proj, o: Dictionary) -> void:
 
 ## lead a moving foe: the aim point after the time of flight
 func lead(e: Variant, ox: float, oy: float, oz: float, speed: float) -> Vector3:
+	if e is Foe and e.path != null:   # the same sums, read straight from a real foe (every aiming tower, every step)
+		var q: Foe = e; var tt := sqrt((q.x - ox) * (q.x - ox) + (q.z - oz) * (q.z - oz)) / speed
+		if q.blocker or q.stun_t > 0: tt = 0
+		var ps: GamePath.Out = _path_out()
+		q.path.at(q.s + float(q.def.get("speed", 0.0)) * q.spd_mul * q.slow_mul * (2.6 if q.burst_t > 0 else 1.0) * tt * 0.95, q.lane, ps)
+		var v := Vector3(ps.x, ps.y, ps.z); var h: float = q.y if q.kite else v.y
+		v.y = h + KsU.center(q)
+		if q.big: var A := aim_at(q); v.x += A.x - q.x; v.z += A.z - q.z; v.y = h + (A.y - q.y)
+		return v
 	var d := KsU.hyp(e.x - ox, e.z - oz); var t := d / speed
 	if KsU.g(e, &"blocker", false) or KsU.f(e, &"stun_t") > 0: t = 0
 	var sp := float(KsU.dk(e, "speed", 0.0)) * KsU.f(e, &"spd_mul", 1.0) * KsU.f(e, &"slow_mul", 1.0) * (2.6 if KsU.f(e, &"burst_t") > 0 else 1.0)

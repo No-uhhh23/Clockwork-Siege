@@ -52,7 +52,7 @@ var sun_g: Node3D = null; var sun_k := 0.0; var sun_away := 0.0; var sun_t := -1
 var no_anim := false
 # barracks troops (the Units port owns these: V6.2 t.units / t.capUnit / t.rally / t.leadMul / t.autoDead / t.noEng)
 var units: Array = []; var cap_unit: Variant = null; var rally: Variant = null; var lead_mul := 1.0; var auto_dead := false; var no_eng := false
-var _charge := 0.0; var _heat := 0.0
+var _charge := 0.0; var _heat := 0.0; var _charge0 := NAN; var _heat0 := NAN; var _mat0: ShaderMaterial = null   # as last sent to the shader
 
 func _init(p: Variant) -> void:
 	plot = p; x = float(KsU.g(p, &"x", 0.0)); y = float(KsU.g(p, &"y", KsU.ground_y(x, float(KsU.g(p, &"z", 0.0))))); z = float(KsU.g(p, &"z", 0.0))
@@ -62,7 +62,11 @@ static func towers_t() -> Dictionary: return KsU.data().table("towers")
 static func vows_t() -> Dictionary: return KsU.data().table("vows")
 func def() -> Dictionary: return towers_t().get(form, {}) if form else {}
 var branch: Variant:
-	get: return def().get("br") if form else null
+	get:
+		if form == null: return null
+		if form != _br_of: _br_of = form; _br = def().get("br")   # (asked several times a step)
+		return _br
+var _br: Variant = null; var _br_of: Variant = null
 func range_() -> float: return base_range * (1 + aura_range) * (1.15 if possessed and not remote else 1.0)
 func poss() -> bool: return possessed and not remote
 
@@ -432,7 +436,10 @@ func rate_mul() -> float:
 ## the castle's branch buffs (V6.2 Castle.towerDmg / towerRate: CBUFF tracks + keep sync); 1 without a castle
 func _castle_k(fn: StringName) -> float:
 	var C := KsU.node("Castle")
-	return float(C.call(fn, self)) if C and C.has_method(fn) else 1.0
+	if C != _ck_of: _ck_of = C; _ck_has = C != null and C.has_method(&"tower_dmg") and C.has_method(&"tower_rate")
+	if _ck_has: return float(C.tower_dmg(self)) if fn == &"tower_dmg" else float(C.tower_rate(self))
+	return 1.0
+static var _ck_of: Node = null; static var _ck_has := false
 
 static var _xk0 := 0.0   # the two table factors of credit()'s XP share
 ## called by Enemies.damage for every point dealt by this tower
@@ -565,6 +572,7 @@ func _salvo_step(dt: float) -> void:
 		var q: Dictionary = salvo_q.pop_front(); launch_rocket(q.target, q.manual_pt)
 
 static func at_castle(e: Variant) -> bool:
+	if e is Foe: var q: Foe = e; return not q.kite and (q.past_outer or (q.at_wall and not q.outer_sec))
 	return not KsU.g(e, &"kite", false) and (KsU.g(e, &"past_outer", false) or (KsU.g(e, &"at_wall", false) and not KsU.g(e, &"outer_sec", false)))
 
 func in_range(e: Variant) -> bool:
@@ -578,7 +586,10 @@ func in_range(e: Variant) -> bool:
 	return can_aim(e)
 
 # ---------- batch 44: THE AIM. A mounted barrel points along the very shot it fires, and the tower waits until it does ----------
-func _mount() -> Dictionary: return KsU.data().table("mount")
+static var _mt := {}
+func _mount() -> Dictionary:
+	if _mt.is_empty(): _mt = KsU.data().table("mount")
+	return _mt
 
 static func shell_tmin(s: Dictionary) -> float: return 0.7 if float(s.get("arc", 1)) >= 1.4 else 0.35
 static func shell_t(s: Dictionary, u: float, dy: float, pm: Variant) -> float:
@@ -618,7 +629,33 @@ func bore() -> bool: return model.size() > 0 and bool(model.out.get("aim", false
 func bore_dir() -> Variant:
 	if not bore(): return null
 	return ((model.gunG as Node3D).global_transform.basis.z).normalized()
-func can_aim(e: Variant) -> bool: return not bore() or aim_sol(e, null, false, fire_mi()).ok
+func can_aim(e: Variant) -> bool:
+	if not bore(): return true
+	return _lays(e) if e is Foe else aim_sol(e, null, false, fire_mi()).ok
+## aim_sol(e, null, false, fire_mi()).ok without building the answer: a search asks it of every foe that would win. Keep the two alike.
+func _lays(e: Foe) -> bool:
+	if not is_same(model, _lm):
+		_lm = model; var o: Dictionary = model.out
+		_lk = float(model.tsc) * float(model.headK); _lz = float(o.get("pivotZ", 0)) * _lk
+		_lp0 = float(o.get("pitchMin", -0.6)); _lp1 = float(o.get("pitchMax", _mount().dn))
+	var kind: String = st.get("kind", "")
+	var a := Vector3(e.x, e.y + KsU.center(e), e.z)
+	var dx := a.x - x; var dz := a.z - z; var dh := maxf(0.01, sqrt(dx * dx + dz * dz)); var b := atan2(dx, dz)
+	var mi := fire_mi(); var ex := 0.0; var ey := 0.0
+	if mi >= 0: var mz: Array = model.out.muzzles[mi % model.out.muzzles.size()]; ex = mz[0] * _lk; ey = mz[1] * _lk
+	var yw := b - asin(ex / dh) if dh > absf(ex) + 0.05 else b
+	var u := dh * cos(yw - b) - _lz
+	if not (u > 0.05): return false
+	if kind == "salvo" and fx.get("topAttack"): return true
+	var py: float = y - 0.32 + model.topY + model.gunYW; var pt := 0.0
+	if kind == "shell":
+		var gy := KsU.ground_y(a.x, a.z); var T := shell_t(st, u, gy - py, model.out.get("pitchMax"))
+		pt = -atan2((gy - py + 9 * T * T) / T, u / T)
+	else:
+		var w := a.y - py; var R := sqrt(u * u + w * w)
+		pt = (asin(ey / R) if R > absf(ey) + 0.05 else 0.0) - atan2(w, u)
+	return pt >= _lp0 - 0.02 and pt <= _lp1 + 0.02
+var _lm := {}; var _lk := 1.0; var _lz := 0.0; var _lp0 := 0.0; var _lp1 := 0.0
 func can_aim_pt(pt: Variant) -> bool: return not bore() or aim_sol(null, pt, false, fire_mi()).ok
 func fire_mi() -> int:
 	var n: int = model.out.muzzles.size(); var k: String = st.get("kind", "")
@@ -655,6 +692,7 @@ func snap_aim(e: Variant, pt: Variant) -> bool:
 func barrel_pt(d: float) -> Vector3: return Vector3(muzzle_x, muzzle_y, muzzle_z) + aim_dir() * d
 func aim_dir() -> Vector3: return (model.gunG as Node3D).global_transform.basis.z.normalized()
 func can_see(e: Variant) -> bool:
+	if e is Foe and (not e.smoke or e.reveal_t > 0): return true
 	var b := KsU.node("Battle")
 	return not KsU.g(e, &"smoke", false) or KsU.f(e, &"reveal_t") > 0 or st.get("detect", false) or (b != null and KsU.g(b, &"global_detect", false))
 
@@ -1444,7 +1482,9 @@ func animate(dt: float) -> void:
 		var want := (0.8 + 0.2 * sin(KsU.combat().sim_t * 6)) * (1.6 if over_t > 0 else 1.0) if possessed else flash_t * 1.5
 		var m: ShaderMaterial = model.mat
 		_charge = KsU.damp(_charge, want, 8, dt); _heat = KsU.damp(_heat, spin_up * 0.8 if st.get("spin") else 0.0, 4, dt)
-		m.set_shader_parameter("charge", _charge); m.set_shader_parameter("heat", _heat)
+		if _charge != _charge0 or m != _mat0: _charge0 = _charge; m.set_shader_parameter("charge", _charge)
+		if _heat != _heat0 or m != _mat0: _heat0 = _heat; m.set_shader_parameter("heat", _heat)
+		_mat0 = m
 	if vow: vow_aura(dt)
 
 ## drum pulse and the vow assassin (barracks war drums; V6.2 updateAuraPulse; the haste aura is Towers.update's pre-pass)
