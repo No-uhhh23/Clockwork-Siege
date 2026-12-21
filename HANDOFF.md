@@ -1029,8 +1029,8 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 `tools/models/README.md`.** One builder file per mob (`tools/models/mobs/<model>.js`), so threads can work side by side.
 
 - **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
-  kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
-- **Open**: hand redesigns of the other 47; the 15 bosses / giants (built by V6.2's `Bosses.ensureGeo` as body + pivot parts, which
+  kohitsuji (minitread), ne (scuttler), inu (hound), hitsuji (treadram), ohitsuji (impactram), oinoshishi (ramblade). The other 44 keep V6.2's shapes, smoothed.
+- **Open**: hand redesigns of the other 44; the 15 bosses / giants (built by V6.2's `Bosses.ensureGeo` as body + pivot parts, which
   `build.js` does not cover yet); troops. Seen: tinder's head floats over its body; claws sit apart from the feet on snapper, pangolin and
   roller; golem, bellram, marauder and ape look like stacked balls.
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and

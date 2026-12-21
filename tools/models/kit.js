@@ -288,6 +288,23 @@ window.HD = (() => {
       if (claw) { const y = Math.max(foot[1], r * 0.55); B.mat(K.iron); K.ball(foot[0], y, foot[2] + r * 0.25, r * 0.78, 1.05, 0.72, 1.3); B.mat(K.spike); for (const f of knob ? [-1, 0, 1] : [0]) K.horn([foot[0] + f * r * 0.5, y * 0.8, foot[2] + r * 0.85], [f * 0.35, 0.05, 1], r * 1.15, r * 0.3, 0.45, [0, -1, 0]); }
       B.nospin(); return K;
     };
+    // a heavy beast's leg (the ram bulls): a thick thigh under two lapped plates, a brass axle with an iron cap, a greave over the shin, a broad
+    // iron hoof with toe caps that swings with the leg. r = V6.2's leg radius
+    K.bigLeg = (hip, knee, foot, r, om, ph, amp = 0.4) => {
+      sw.swingD(B, hip[0], hip[1], hip[2], 1, 0, 0, amp, om, ph);
+      const out = Math.sign(hip[0]) || 1, q = [foot[0], r * 1.1, foot[2] - r * 0.1], mid = (a, b, f, o = [0, 0, 0]) => [0, 1, 2].map(c => lerp(a[c], b[c], f) + o[c] * r);
+      const along = (a, b) => { const c = mid(a, b, 0.5); B.push().t(...c); B.m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()))); return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); };
+      B.mat(K.iron); B.sweep([hip, mid(hip, knee, 0.45, [0, 0, 0.2]), knee], [r * 1.5, r * 1.7, r * 0.95], { sub: 2 });
+      for (const [f0, f1, w, m] of [[0.42, 1.0, 1.62, K.iron], [-0.12, 0.66, 1.95, K.rust]]) { B.mat(m); const L = along(mid(hip, knee, f0), mid(hip, knee, f1)); B.rz(-out * Math.PI / 2); B.shell([0, 0, 0], [r * w, r * w, L * 0.8], -74, 74, -46, 46, r * 0.2, { rim: 0.6, rivets: [2, 2], riv: K.brass, rr: r * 0.14 }); B.pop(); }
+      B.mat(K.brass); B.push().t(...knee).rz(Math.PI / 2); B.revolve(fillet([[0, -r * 1.2], [r * 0.75, -r * 1.15], [r * 1.0, -r * 0.6], [r * 1.0, r * 0.6], [r * 0.75, r * 1.15], [0, r * 1.2]], r * 0.2, 1), HD.sides(r, 10, 18)); B.pop();
+      B.mat(K.dark); B.sweep([knee, mid(knee, q, 0.45, [0, 0, -0.12]), q], [r * 0.85, r * 0.98, r * 0.8], { sub: 2 });
+      B.mat(K.iron); { const c = mid(knee, q, 0.42), L = Math.abs(knee[1] - q[1]); B.shell(c, [r * 1.12, L * 0.85, r * 1.14], -82, 82, -38, 58, r * 0.17, { axis: 'y', rim: 0.7, rivets: [2, 2], riv: K.brass, rr: r * 0.11 }); }
+      B.mat(K.steel); K.seg(mid(knee, q, 0.08, [0, 0, -1.15]), mid(knee, q, 0.8, [0, 0, -1.1]), r * 0.2); B.mat(K.brass); K.seg(mid(knee, q, 0.45, [0, 0, -1.13]), mid(knee, q, 0.9, [0, 0, -1.08]), r * 0.32);
+      B.mat(K.dark); B.push().t(foot[0], 0, foot[2] + r * 0.18).s(1, 1, 1.22); B.revolve(fillet([[0, 0], [r * 1.48, 0], [r * 1.5, r * 0.42], [r * 1.12, r * 0.95], [r * 0.86, r * 1.3], [0, r * 1.42]], r * 0.22, 2), HD.sides(r * 1.5, 12, 22)); B.pop();
+      B.mat(K.brass); B.push().t(foot[0], r * 1.22, foot[2] + r * 0.12).s(1, 1, 1.15); hd.torus.call(B, r * 0.92, r * 0.14); B.pop();
+      B.mat(K.spike); for (const f of [-1, 0, 1]) K.horn([foot[0] + f * r * 0.72, r * 0.42, foot[2] + r * (1.75 - Math.abs(f) * 0.28)], [f * 0.35, 0.12, 1], r * 0.85, r * 0.34, 0.5, [0, -1, 0]);
+      B.nospin(); return K;
+    };
     // a spider leg: plated thigh, geared brass knee with a spur, and a sickle of a shin that ends in a point
     K.bugLeg = (sx, hip, reach, kneeH, z, r, om, ph, amp = 0.45, fz = 0) => {
       const knee = [hip[0] + sx * reach * 0.55, hip[1] + kneeH, hip[2] + z * 0.4], foot = [hip[0] + sx * reach, 0, hip[2] + z + fz], at = (a, b, f, o = [0, 0, 0]) => [0, 1, 2].map(c => lerp(a[c], b[c], f) + o[c] * r);
