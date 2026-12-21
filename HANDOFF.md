@@ -24,6 +24,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
+   Brief 13 DONE (Dec 21): FX + sound parity, call site by call site over V6.2 sections 15, 16, 22 (see the Towers section's last item).
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-18 DONE (Dec 21)**, see "Captain + Arms" below. Brief 4 has nothing big left (see the Captain section's last lines).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
@@ -403,7 +404,20 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   mantlet / vents or rope + bolt boxes (guns). A tiny MB-style builder keeps V6.2's numbers. `Tower.build_modules()` runs on
   rebuild, enhance, stars, TITAN, restore. The batch-39 rotor was retired by V6.2 batch 41 (no extra barrels), so none.
   `tests/towers_shot.gd -- --set=dress` -> shots/towers_dress.png.
-- **Still open**: nothing in brief 3. Visual polish waits on the FX thread (it draws what KsU.fx sends). Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
+- **Brief 13, FX + sound parity (Dec 21)**: a call-site pass over V6.2 sections 15, 16, 22 (TowerUp included). Combat: projectile glow +
+  trails (fire/smoke/rockets/spirit/paper/void/blood/zap), rock hits, head hits (weakHit + Bus headshot), per-kind hit sparks, zap bolts,
+  bloom/cluster/rocketBoom/quake/end blasts, chain crackle (delayed bolts via FX.after + Ground.zap), ray beams + rings + Ground.ray,
+  every zone's visual (`Combat._zone_fx`), pillar/lava marks. Tower: muzzle flash/smoke per fire kind (`muzzle_fx`), `flair()` after
+  a shot, V6.2 `ascend_fx(k)` (old TITAN burst is now `god_fx()`), enhance/repair/broken/jam FX, `buy_repair()`, snipe streaks
+  (`snipe_miss/snipe_through`), sky strike, beam rewrite (`beam_fx`: prism split, strip plates, ring train, Ground.beam) for beams,
+  hunters and possession's free beam, orbit wisps, aura motes/rings, drum pulse (`update_aura_pulse`), `vow_aura`, collapse, `chain_ground`.
+  Towers: TowerUp land/start FX (`_up_land`, towerUpgraded hook). BlackSun / ChainSaw full FX. Possess: enter/exit FX, look damping
+  (FX.look possess/over), shell sight, weak-shot FX, link threads (FX.rib), overdrive/charge/storm/parade/overclock FX. Sfx: V6.2's
+  tower `_sfx` path (Music.fire, Bus towerFire, rip feed, pwLayer). Helpers in KsU: `spend(n)`, `gnd(method,args)`, `gpow`, `ghot`, `gtint`.
+  Fixed: BlackSun called `KsU.fx(&"spark")` with 8 args (86 errors a run). Gotchas: an Sfx "size" that reaches foley_key must be a size
+  string (a number errors and hangs --script runs; thunder/cannonBig keep "r"); class_name scripts must use KsU.data(), not KsData.
+  Shots before/after: project files port/towers/towers_{firing,specials}_ba.jpg. Not ported (dead in V6.2): gust/tornado cone, rotor.
+- **Still open**: nothing in brief 3 or 13. Visual polish waits on the FX thread (it draws what KsU.fx sends). Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
   (Units), real FX/Ground calls (FX).
 
 ## Captain + Arms (Phase 2, thread 4)

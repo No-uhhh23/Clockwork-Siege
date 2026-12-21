@@ -365,7 +365,6 @@ func upgrade(t: Variant, id: String) -> bool:
 	if B: B.stats.upgrades = int(B.stats.get("upgrades", 0)) + 1
 	Bus.emit("towerUpgraded", t, lvl + 1)
 	Nb.do("Sfx", "play", ["vow" if t.level == 4 else "upgrade", {"x": t.x, "z": t.z, "level": t.level}])
-	if t.has_method("upgrade_fx"): t.upgrade_fx()
 	if t.has_method("check_god"): t.check_god()
 	return true
 

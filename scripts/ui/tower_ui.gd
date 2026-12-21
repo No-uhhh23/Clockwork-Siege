@@ -81,7 +81,6 @@ func upgrade(t: Variant, id: String) -> bool:
 	if st is Dictionary: st.upgrades = int(st.get("upgrades", 0)) + 1
 	Bus.emit("towerUpgraded", t, lvl + 1)
 	Nb.do("Sfx", "play", ["vow" if t.level == 4 else "upgrade", {"x": t.x, "z": t.z, "level": t.level}])
-	if t.has_method("upgrade_fx"): t.upgrade_fx()
 	if t.vow: Save.codex_add("vows", t.vow)
 	else: Save.codex_add("forms", t.form)
 	return true

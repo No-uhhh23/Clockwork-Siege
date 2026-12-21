@@ -24,6 +24,24 @@ func _ready() -> void:
 	var fxl := Node3D.new(); fxl.name = "TowerFx"; add_child(fxl)   # chain links and black suns (kept apart from the tower models)
 	black_sun = KsBlackSun.new(fxl)
 	chain_saw = KsChainSaw.new(fxl)
+	Bus.on("towerUpgraded", _on_upgraded)
+
+## V6.2 Battle.upgrade's onLand burst: once the new form stands, its column of light and a ring (a vow: its colours, a shower, a shake)
+func _on_upgraded(t = null, _lvl = null, _c = null) -> void:
+	if not (t is Tower): return
+	tower_up_on_land(t, func():
+		if t.model.is_empty(): return
+		var v: bool = t.level == 4
+		t.ascend_fx(2.0 if v else 0.6 + t.level * 0.2)
+		KsU.fx(&"ring", [t.x, t.y + 0.2, t.z, 7 if v else 4.5, t.glow_col(4) if v else [3, 2.4, 1.2], 1.0 if v else 0.6])
+		if v:
+			KsU.fx(&"glow", [t.x, t.y + 5, t.z, 14, t.glow_col(3), 0.5])
+			var F: Variant = KsU.node("FX"); var c4: Array = t.glow_col(4)
+			if F:
+				for i in 60:
+					var a := randf() * TAU
+					F.add.add(t.x + cos(a) * 2, t.y + randf() * 8, t.z + sin(a) * 2, cos(a) * 6, 4 + randf() * 6, sin(a) * 6, 1.2, 0.3, 0.05, c4, 1, null, 4, 1.2)
+			KsU.shake(0.6))
 
 func _process(delta: float) -> void:
 	if auto_tick: update(delta)
@@ -66,7 +84,7 @@ func ascend_god(t: Tower) -> bool:
 	t.god_saved = true; t.check_god(true); t.god_saved = false
 	if not t.god_on: return false
 	t.spent += c
-	t.ascend_fx()
+	t.god_fx()
 	snapshot()
 	return true
 
@@ -181,18 +199,25 @@ func launch(e: Variant, t: Variant, dmg: float, bomb: bool) -> void:
 	var ty: float = t.y + 1.2 if not (t is Tower) else t.y + minf(5, t.model.get("topY", 4.0) * 0.55)
 	var dh := KsU.hyp(t.x - sx, t.z - sz); var T := 0.7 if bomb else maxf(0.5, dh / 16)
 	bolts.append({"x": sx, "y": sy, "z": sz, "vx": (t.x - sx) / T, "vz": (t.z - sz) / T, "vy": (ty - sy + 0.5 * 18 * T * T) / T, "t": 0.0, "T": T, "tgt": t, "dmg": dmg, "bomb": bomb})
-	if not bomb: KsU.sfx("siegeShot", {"x": sx, "z": sz})
+	if not bomb:
+		var l := maxf(1e-6, dh)
+		KsU.fx(&"muzzle", [sx, sy, sz, (t.x - sx) / l, 0.4, (t.z - sz) / l, 1.2, [4, 1.8, 0.6]]); KsU.sfx("siegeShot", {"x": sx, "z": sz})
 
 func update_bolts(dt: float) -> void:
 	var keep: Array = []
 	for b in bolts:
 		b.t += dt; b.vy -= 18 * dt
 		b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
-		KsU.fx(&"glow", [b.x, b.y, b.z, 0.9 if b.bomb else 0.7, [4, 1.8, 0.5], 0.03])
+		KsU.fx(&"imm_add", [b.x, b.y, b.z, 0.9 if b.bomb else 0.7, [3, 1.4, 0.4] if b.bomb else [4, 1.8, 0.5], 1])
+		if randf() < 0.6: KsU.fx(&"alpha", [b.x, b.y, b.z, 0, 0.3, 0, 0.6, 0.15, 0.6, [0.4, 0.38, 0.36], 0.35, null, 0, 1, 0, randf() * 6, 1])
 		if b.t >= b.T:
 			var t: Variant = b.tgt
 			KsU.fx(&"explosion", [b.x, b.y, b.z, 1.2 if b.bomb else 1.0, "fire"])
-			if t is Tower: if t.form: t.damage_tower(b.dmg)
+			if t is Tower:
+				if t.form:
+					t.damage_tower(b.dmg)
+					var Fx: Variant = KsU.node("FX")
+					if Fx: Fx.chunks.add(b.x, b.y, b.z, (randf() - 0.5) * 5, 3, (randf() - 0.5) * 5, 0.2, [0.3, 0.22, 0.15], 1.5, 10)
 			elif t != null and t.has_method(&"hurt") and KsU.hyp(t.x - b.x, t.z - b.z) < 2.5: t.hurt(b.dmg * 1.5)
 			KsU.sfx("siegeHit", {"x": b.x, "z": b.z})
 			continue
@@ -245,7 +270,12 @@ func tower_up_start(t: Tower, old: Dictionary) -> void:
 	up_list = up_list.filter(func(a): return not a.get("done", false))
 	var m := t.model; var g: Node3D = m.group
 	var a := {"t": t, "m": m, "old": old, "k": 0.0, "s0": TOWER_UP.gap if old.size() else 0.0, "rise": TOWER_UP.rise if old.size() else TOWER_UP.first, "landed": false, "pulse": false, "y0": g.position.y, "sc": g.scale.x, "ry": g.rotation.y, "fx": []}
-	if old.size(): a.oy = old.group.position.y; a.osc = old.group.scale.x; a.H = old.topY
+	if old.size():
+		a.oy = old.group.position.y; a.osc = old.group.scale.x; a.H = old.topY
+		var gy := KsU.ground_y(t.x, t.z)
+		KsU.fx(&"sparks", [t.x, gy + a.H * 0.6, t.z, 16, 7, [4, 2.6, 1.1], 0.5, 0.08]); KsU.fx(&"smoke", [t.x, gy + 0.5, t.z, 7, 2.2, [0.5, 0.46, 0.4], 0.45, 1.3, 0.9])
+		var F: Variant = KsU.node("FX")
+		if F: for i in 6: F.gears.add(t.x, gy + a.H * 0.5, t.z, (randf() - 0.5) * 7, 4 + randf() * 5, (randf() - 0.5) * 7, 0.22 + randf() * 0.2, [0.62, 0.48, 0.3], 2.4, 5)
 	_up_pose(a, 0); up_list.append(a)
 
 func tower_up_pulse(t: Tower) -> void:
@@ -286,11 +316,24 @@ func tower_up_update(dt: float) -> void:
 		a.k += dt; _up_pose(a, a.k)
 		if not a.pulse and not a.landed and a.k >= a.s0 + a.rise * 0.6:
 			a.landed = true
+			_up_land(a)
 			KsU.shake(0.18, a.t.x, a.t.z); KsU.sfx("cannonBig", {"x": a.t.x, "z": a.t.z, "r": 2}); Bus.emit("towerLanded", a.t)
 			for f in a.fx: f.call()
 			a.fx.clear()
 		if a.k >= (TOWER_UP.pulse if a.pulse else a.s0 + a.rise): _up_finish(a); a.done = true
 	up_list = up_list.filter(func(a): return not a.get("done", false))
+
+## it stands: a thump of dust round its foot, sparks, gears, a crack in the ground (V6.2 TowerUp.land)
+func _up_land(a: Dictionary) -> void:
+	var t: Tower = a.t; var gy := KsU.ground_y(t.x, t.z); var H := float(a.m.get("topY", 6.0)); var R0 := 2.6 + H * 0.18
+	var F: Variant = KsU.node("FX")
+	if F:
+		for i in 18:
+			var q := i / 18.0 * TAU + randf() * 0.3
+			F.alpha.add(t.x + cos(q) * R0, gy + 0.3, t.z + sin(q) * R0, cos(q) * 4.5, 0.8 + randf(), sin(q) * 4.5, 1.1, 0.8, 2.6, [0.56, 0.5, 0.42], 0.45, null, -0.3, 1.5, 0, randf() * 6, 0.3)
+		for i in 5: F.gears.add(t.x, gy + H * 0.3, t.z, (randf() - 0.5) * 6, 3 + randf() * 4, (randf() - 0.5) * 6, 0.18 + randf() * 0.16, [0.7, 0.55, 0.32], 2.2, 5)
+	KsU.fx(&"sparks", [t.x, gy + H * 0.4, t.z, 18, 7, [4, 2.8, 1.2], 0.5, 0.08])
+	KsU.gnd(&"mark", ["crack", t.x, t.z, R0 * 1.1, {"life": 10}]); KsU.fx(&"light", [t.x, gy + H * 0.6, t.z, 9, [3.2, 2.6, 1.6], 0.22, 1])
 
 func _up_finish(a: Dictionary) -> void:
 	if a.get("old", {}).size(): Tower.free_model(a.old); a.old = {}

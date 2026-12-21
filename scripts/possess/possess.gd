@@ -18,7 +18,8 @@ var active: Tower = null
 var state := "idle"; var remote := false
 var yaw := 0.0; var pitch := 0.0
 var aim_point: Variant = null; var aim_target: Variant = null; var weak := false; var far := false
-var beam_hits: Array = []; var beam_lmb := false; var wisp_target: Variant = null
+var beam_hits: Array = []; var beam_lmb := false; var wisp_target: Variant = null; var wisp_pt: Variant = null
+var aura_t := 0.0; var shell_rel := 1.0; var shell_smoke_t := 0.0
 var links: Array = []; var fade := 0.0
 var res := 0.0; var od_t := 0.0; var od_kind := ""; var od_data := {}
 var locks: Array = []; var lock_t := 0.0; var zoom := 0.0; var heat := 0.0; var alt_cd := 0.0; var pending_salvo := false; var salvo_hold_t := 0.0
@@ -35,6 +36,18 @@ var _rig := {}
 
 func _process(delta: float) -> void:
 	if auto_tick: update(delta, delta)
+	_look(delta)
+
+## the screen's spirit edge and overdrive tint (V6.2 R.uni.uPossess / uOver), easing in and out
+func _look(dt: float) -> void:
+	var F: Variant = KsU.node("FX")
+	var L: Variant = F.get("look") if F else null
+	if L == null: return
+	L.possess = KsU.damp(L.possess, 1.0 if active != null and state == "on" else 0.0, 6, dt)
+	L.over = KsU.damp(L.over, 1.0 if active != null and od_t > 0 else 0.0, 5, dt)
+
+## the tower's glow colour (lin(model.palette.glow)) times k
+static func _g(t: Tower, k: float) -> Array: return t.glow_col(k)
 
 func _input(ev: InputEvent) -> void:
 	if active and ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -67,9 +80,29 @@ func enter(t: Tower, opts := {}) -> void:
 		yaw = atan2(f.x, f.z); pitch = clampf(asin(clampf(f.y, -1, 1)), -0.5, 0.25)
 	else: yaw = t.yaw; pitch = -0.12
 	if t.branch == "A" and not rem:
+		var C := KsU.node("Captain")
+		var was := Vector3(KsU.f(C, &"x"), KsU.f(C, &"y"), KsU.f(C, &"z")) if C else Vector3(t.x, t.y, t.z)
 		Bus.emit("possessCommand", t)   # the Captain thread takes the automaton (V6.2: Captain.cmd / setPilot)
+		# a trail of spirit light from where the captain stood to the automaton, a ring and a puff of steam there
+		var cp := Vector3(KsU.f(C, &"x", t.x), KsU.f(C, &"y", t.y), KsU.f(C, &"z", t.z)) if C else was
+		var g := _g(t, 1); var col := [0.6 + g[0], 1.4 + g[1], 2.6 + g[2]]; var hy := cp.y + 3.4; var dd := KsU.hyp(was.x - cp.x, was.z - cp.z)
+		var Fx: Variant = KsU.node("FX")
+		if dd > 1 and Fx:
+			var n := mini(26, 6 + roundi(dd * 1.2))
+			for i in n:
+				var k := float(i) / (n - 1)
+				Fx.add.add(lerpf(was.x, cp.x, k), was.y + 1.4 + (hy - was.y - 1.4) * k + sin(k * PI) * 1.2, lerpf(was.z, cp.z, k), (randf() - 0.5) * 0.6, 0.6 + randf() * 0.6, (randf() - 0.5) * 0.6, 0.45 + k * 0.25, 0.28, 0.05, col, 1, null, 0, 0.6)
+		KsU.fx(&"ring", [cp.x, cp.y + 0.2, cp.z, 3.2, col, 0.45]); KsU.fx(&"glow", [cp.x, hy, cp.z, 2.6, col, 0.3]); KsU.fx(&"steam", [cp.x, cp.y + 4.2, cp.z, 2])
+	else:
+		# spirit motes stream in from all round to the tower, a ring at its foot, steam off its head
+		var g := _g(t, 1); var Fx: Variant = KsU.node("FX")
+		if Fx:
+			for i in 30:
+				var a := randf() * TAU; var r := 6 + randf() * 10; var yy := t.y + randf() * 10
+				Fx.add.add(t.x + cos(a) * r, yy, t.z + sin(a) * r, -cos(a) * r * 1.4, (t.y + 6 - yy) * 1.2, -sin(a) * r * 1.4, 0.7, 0.35, 0.05, [0.5 + g[0], 1.6 + g[1], 3 + g[2]], 1, null, 0, 0.6)
+		KsU.fx(&"ring", [t.x, t.y + 0.3, t.z, 7, [1, 2.4, 3.6], 0.7]); KsU.fx(&"steam", [t.x, t.y + t._top(), t.z, 4])
 	if not Engine.is_editor_hint() and DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	KsU.sfx("possessIn", {"possessed": true})
+	KsU.sfx("possessIn", {"possessed": true, "soft": rem})
 	KsU.call_sys("Music", &"set_possess", [true])
 	Bus.emit("possessEnter", t, rem)
 
@@ -175,6 +208,12 @@ func update(real_dt: float, dt: float) -> void:
 		update_overdrive(dt)
 		if od_t <= 0: t.over_t = 0; KsU.call_sys("Music", &"set_overdrive", [false])
 	res = minf(100, res + real_dt * 0.6)
+	# the possessed tower smoulders with its spirit colour
+	aura_t -= real_dt
+	if aura_t <= 0 and real_dt > 0:
+		aura_t = 0.03 if od_t > 0 else 0.07
+		var g := _g(t, 1); var a := randf() * TAU; var rr := 0.6 + randf() * 1.6; var yy := t.y + t._top() * (0.3 + randf() * 0.8)
+		KsU.fx(&"add", [t.x + cos(a) * rr, yy, t.z + sin(a) * rr, cos(a) * 0.3, 1.6 + randf() * 1.4, sin(a) * 0.3, 0.9, 0.16, 0.03, [0.4 + g[0] * 2.5, 0.4 + g[1] * 2.5, 0.4 + g[2] * 2.5], 0.85])
 	if t.branch == "A" and not remote: return   # a barracks: the captain leads its squad on foot (Units.command); no turret view
 	update_turret(real_dt, dt)
 
@@ -271,6 +310,8 @@ func update_turret(real_dt: float, dt: float) -> void:
 				_fire_now(t, P)
 				st.dmg = saved
 				KsU.shake(0.6 if st.get("proj") == "bigshell" else 0.42)
+				shell_rel = 0.0
+			shell_sight(t, pt, float(st.get("splash", 3)), t.cd <= 0, real_dt)
 		"salvo":
 			var max_l := int(st.get("multi", 6)) + 2
 			if lmb:
@@ -297,9 +338,17 @@ func update_turret(real_dt: float, dt: float) -> void:
 				var prim: Variant = aim_target if KsU.alive(aim_target) and KsU.hyp(aim_target.x - t.muzzle_x, aim_target.z - t.muzzle_z) < reach + 2 else null
 				if prim == null: prim = Combat.find(pt.x, pt.z, 3.2, "close", {"detect": st.get("detect", false)})
 				if prim != null: beam_hits.append(prim)
-				else: KsU.fx(&"beam", [t.muzzle_x, t.muzzle_y, t.muzzle_z, pt.x, pt.y, pt.z, 0.32, [4, 1.9, 0.45]])
+				else:
+					var mz := Vector3(t.muzzle_x, t.muzzle_y, t.muzzle_z)
+					var life := maxf(0.04, real_dt * 1.6); var wb := 0.32 * (1 + 0.22 * sin(elapsed * 31))
+					var q: Vector3 = t.barrel_pt(mz.distance_to(pt)) if t.bore() else pt   # batch 44: down the bore
+					KsU.fx(&"beam", [mz.x, mz.y, mz.z, q.x, q.y, q.z, wb, [4, 1.9, 0.45], life]); KsU.fx(&"beam", [mz.x, mz.y, mz.z, q.x, q.y, q.z, wb * 1.9, [1.3, 0.42, 0.06], life])
+					t.beam_fx(0, mz, q, 0.2, 0.5, real_dt)   # batch 41: the stream wears its rings too
+					if randf() < real_dt * 20: KsU.fx(&"fire", [pt.x, pt.y + 0.2, pt.z, 1, 0.5, 0.3])
+					if absf(q.y - KsU.ground_y(q.x, q.z)) < 1.5: KsU.gnd(&"beam", [t, q.x, q.z, real_dt, [4, 1.9, 0.45], KsU.gpow(t), {"dps": float(st.dmg) * t.dmg_mul() * 0.3}])   # batch 47
 		"orbit":
 			wisp_target = (aim_target if aim_target != null else Combat.find(pt.x, pt.z, 4, "close", {"detect": true})) if lmb else null
+			wisp_pt = Vector3(pt.x, KsU.ground_y(pt.x, pt.z), pt.z) if lmb and wisp_target == null else null   # batch 47
 			if rmb and alt_cd <= 0:
 				alt_cd = 0.5
 				for w in t.orbit: if w.state == "go": w.state = "back"
@@ -324,7 +373,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 		"zone", "sky", "chain", "ray", "cone", "snipe":
 			if lmb and ready:
 				if st.kind == "chain" and aim_target == null: aim_target = Combat.find(pt.x, pt.z, 4, "close", {"detect": true})
-				if st.kind == "chain" and aim_target == null: t.cd = 1 / float(st.get("rate", 1)); recoil_kick = 1; t.chain_ground(Vector3(pt.x, pt.y, pt.z))   # batch 47: it struck nothing at all
+				if st.kind == "chain" and aim_target == null: t.cd = 1 / float(st.get("rate", 1)); recoil_kick = 1; t.chain_ground(pt)   # batch 47: it struck nothing at all
 				else:
 					_fire_now(t, P)
 					if st.kind == "snipe": KsU.shake(0.2)
@@ -341,12 +390,37 @@ func update_turret(real_dt: float, dt: float) -> void:
 func _fire_now(t: Tower, P: Dictionary) -> void:
 	t.cd = 1 / float(t.st.get("rate", 1)); recoil_kick = 1
 	t.fire(aim_target, P)
+	if weak and aim_target != null: weak_fx(aim_target)
 	if od_t > 0 and od_kind == "volley":
 		for k in [1, 2]:
 			Combat.after(k * 0.07, func():
 				if active != t or t.model.is_empty(): return
 				t.update_matrices()
 				t.fire(aim_target if KsU.alive(aim_target) else null, _pt(aim_point if aim_point != null else Vector3(P.x, P.y, P.z))))
+
+## a struck weak point flares gold (V6.2 weakFx)
+func weak_fx(e: Variant) -> void:
+	var E := KsU.node("Enemies")
+	var k: Vector3 = E.key_world(e) if E and E.has_method(&"key_world") and e is Foe else Vector3(e.x, e.y + KsU.center(e), e.z)
+	KsU.fx(&"glow", [k.x, k.y, k.z, 1.4, [5, 3.6, 1.2], 0.18]); KsU.fx(&"sparks", [k.x, k.y, k.z, 10, 6, [5, 3.6, 1.2], 0.4, 0.08])
+
+## batch 32: the Great Cannon line's reload shown in the world: the blast ring at the aim point is faint while the crew reloads, the
+## muzzle smokes, and the ring flares with a clack when the breech is loaded again (rel: how far the reload is, 0..1)
+func shell_sight(t: Tower, pt: Variant, r: float, ready: bool, real_dt: float) -> void:
+	var per := 1.0 / float(t.st.get("rate", 1))
+	var rel := 1.0 if ready else clampf(1 - t.cd / per, 0, 1)
+	var was := shell_rel; shell_rel = rel
+	if pt != null:
+		var y := KsU.ground_y(pt.x, pt.z) + 0.15; var k := 1.0 if ready else 0.18 + 0.32 * rel
+		if randf() < (0.55 if ready else 0.35): KsU.fx(&"ring", [pt.x, y, pt.z, r * (0.5 if ready else 0.32 + 0.14 * rel), [2.6, 1.7, 0.8] if ready else [1.1 * k, 1.0 * k, 0.9 * k], 0.12, 0.7 if ready else 0.45])
+	shell_smoke_t -= real_dt
+	if not ready and rel < 0.85 and shell_smoke_t <= 0:
+		shell_smoke_t = 0.09
+		KsU.fx(&"smoke", [t.muzzle_x, t.muzzle_y + 0.1, t.muzzle_z, 1, 0.55 + 0.4 * (1 - rel), [0.3, 0.29, 0.28], 0.32 * (1 - rel) + 0.08, 1.1, 0.9])
+	if ready and was < 1:
+		if pt != null: KsU.fx(&"ring", [pt.x, KsU.ground_y(pt.x, pt.z) + 0.15, pt.z, r * 0.7, [4, 2.4, 0.9], 0.22, 1])
+		KsU.fx(&"glow", [t.muzzle_x, t.muzzle_y, t.muzzle_z, 0.9, [4, 2.2, 0.8], 0.16, 0.8])
+		KsU.sfx("breechLoad", {"possessed": true})
 
 func gun_sight(t: Tower) -> bool:
 	var st := t.st
@@ -362,12 +436,31 @@ func link_count() -> int:
 
 func update_links(_dt: float) -> void:
 	var tw := KsU.node("Towers")
-	if tw == null or od_t > 0: return
+	if tw == null: return
+	if od_t > 0: _draw_links(); return
 	var arr: Array = []
 	for o in tw.list: if o != active and o.form and not o.broken and o.branch != "A": arr.append([KsU.hyp(o.x - active.x, o.z - active.z), o])
 	arr.sort_custom(func(a, b): return a[0] < b[0])
 	links = []
 	for i in mini(link_count(), arr.size()): if arr[i][0] < 40: links.append(arr[i][1])
+	_draw_links()
+
+## the links: faint threads while charging, blazing during the volley
+func _draw_links() -> void:
+	var t := active; var F: Variant = KsU.node("FX")
+	if t == null or F == null: return
+	var g := _g(t, 1); var od := od_t > 0; var k := 1.0 if od else 0.15 + 0.35 * (res / 100.0)
+	var T := elapsed; var ay := t.y + t._top() * 0.85
+	var col := [(0.3 + g[0] * 2.2) * k, (0.3 + g[1] * 2.2) * k, (0.3 + g[2] * 2.2) * k]
+	for l in links:
+		var by: float = l.y + l._top() * 0.85; var pts: Array = []
+		for i in 9:
+			var f := i / 8.0; var sag := sin(f * PI) * (0.6 if od else 1.4); var w := sin(f * PI) * sin(T * 6 + f * 9 + l.x) * (0.35 if od else 0.2)
+			pts.append_array([lerpf(t.x, l.x, f) + w, lerpf(ay, by, f) + sag + w * 0.5, lerpf(t.z, l.z, f) - w])
+		F.rib.add(pts, 0.16 if od else 0.07, col, 0.03, false)
+		if od and randf() < 0.3:
+			var f := randf()
+			F.add.add(lerpf(t.x, l.x, f), lerpf(ay, by, f) + sin(f * PI) * 0.6, lerpf(t.z, l.z, f), 0, 0.5, 0, 0.3, 0.3, 0.05, [g[0] * 3, g[1] * 3, g[2] * 3], 0.8)
 
 func overdrive() -> void:
 	var t := active
@@ -381,10 +474,16 @@ func overdrive() -> void:
 	for l in links:
 		if not l.form or l.broken: continue
 		l.volley_t = od_t; l.over_t = od_t; l.cd = 0
+		var lg: Array = l.glow_col(1)
+		KsU.fx(&"ring", [l.x, l.y + 0.4, l.z, 5, [lg[0] * 3, lg[1] * 3, lg[2] * 3], 0.6]); KsU.fx(&"glow", [l.x, l.y + l._top(), l.z, 6, [lg[0] * 2.5, lg[1] * 2.5, lg[2] * 2.5], 0.3])
 	if links.size(): KsU.sfx("linkVolley", {"possessed": true, "n": links.size()})
 	KsU.sfx("overdrive", {"possessed": true})
 	KsU.call_sys("Music", &"set_overdrive", [true])
 	KsU.shake(0.8)
+	var Fx: Variant = KsU.node("FX")
+	if Fx and Fx.get("look"): Fx.look.flash = maxf(Fx.look.flash, 0.35)
+	var g := _g(t, 1)
+	KsU.fx(&"ring", [t.x, t.y + 0.5, t.z, 12, [g[0] * 4, g[1] * 4, g[2] * 4], 0.8]); KsU.fx(&"glow", [t.x, t.y + 6, t.z, 16, [g[0] * 3, g[1] * 3, g[2] * 3], 0.4])
 	od_data = {"t": 0.0, "n": 0, "s": 0.0}
 	if od_kind == "charge": spirit_charge(t)
 	Bus.emit("overdrive", t, od_kind)
@@ -424,7 +523,8 @@ func update_overdrive(dt: float) -> void:
 				s.s -= 14 * dt
 				if s.s < 0: continue
 				s.path.at(s.s, s.lat, o)
-				KsU.fx(&"glow", [o.x, o.y + 1.2, o.z, 2.2, [0.8, 1.8, 3.2], 0.05])
+				KsU.fx(&"imm_add", [o.x, o.y + 1.2, o.z, 2.2, [0.8, 1.8, 3.2], 0.9])
+				if randf() < 0.5: KsU.fx(&"add", [o.x, o.y + 1, o.z, 0, 1, 0, 0.4, 0.8, 0.1, [0.6, 1.6, 3], 0.6])
 				for e in Combat.near(o.x, o.z, 1.6):
 					if s.hit.has(e): continue
 					s.hit[e] = true; Combat.damage(e, dm * 3, "melee", t); Combat.knock(e, 3)
@@ -442,15 +542,17 @@ func update_overdrive(dt: float) -> void:
 				var near := Combat.nearest_n(pt.x, pt.z, 26, 12, null, true)
 				if near.size():
 					var e: Variant = near[randi() % near.size()]; var y: float = e.y + KsU.center(e)
-					KsU.fx(&"bolt", [e.x + (randf() - 0.5) * 6, y + 30, e.z + (randf() - 0.5) * 6, e.x, y, e.z, 0.3, [2.4, 3.2, 5.5]])
+					KsU.fx(&"bolt", [e.x + (randf() - 0.5) * 6, y + 30, e.z + (randf() - 0.5) * 6, e.x, y, e.z, [2.4, 3.2, 5.5], 0.3, 0.2, 3])
 					Combat.damage(e, dm * 2.2, "magic", t); Combat.stun(e, 0.3)
+					KsU.fx(&"glow", [e.x, y, e.z, 3, [2, 3, 6], 0.15])
 					if randf() < 0.3: KsU.sfx("thunder", {"x": e.x, "z": e.z, "r": 1})
 		"parade":
 			# batch 10: a night parade of dark spirits sweeps back along every route, rotting what it passes
 			var prog: float = d.t / 6.0; var o: Variant = Combat._path_out()
 			for p in _paths():
 				p.at(maxf(0, p.L * (1 - prog)), 0, o)
-				KsU.fx(&"glow", [o.x, o.y + 1.5, o.z, 6, [1.4, 0.3, 2.8], 0.05])
+				for k in 3: KsU.fx(&"add", [o.x + (randf() - 0.5) * 5, o.y + randf() * 3, o.z + (randf() - 0.5) * 5, (randf() - 0.5) * 3, 1.4, (randf() - 0.5) * 3, 1.0, 0.45, 0.06, [1.6, 0.35, 3.2], 0.8])
+				KsU.fx(&"imm_add", [o.x, o.y + 1.5, o.z, 6, [1.4, 0.3, 2.8], 0.5])
 				for e in Combat.near(o.x, o.z, 4.5):
 					if is_same(KsU.g(e, &"parade_t"), d): continue
 					KsU.s(e, &"parade_t", d); Combat.mark(e, 0.5, 8)
@@ -474,4 +576,6 @@ func update_overdrive(dt: float) -> void:
 		"senjin":
 			var C := KsU.node("Captain")
 			if C: for e in Combat.near(C.x, C.z, 18): Combat.slow(e, 0.35, 0.2)
+		"overclock":
+			if randf() < 0.5: KsU.fx(&"steam", [t.x + (randf() - 0.5) * 4, t.y + t._top(), t.z + (randf() - 0.5) * 4, 0.6])
 	if od_t - dt <= 0 and kind == "volley": t.compute_stats()
