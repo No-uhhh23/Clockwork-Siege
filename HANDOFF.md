@@ -26,8 +26,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-12 DONE (Dec 21)**, see "Captain + Arms" below. Next: PA reload choreography + props (PX: arrow, pot...), PA zoom, castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-4 DONE (Dec 20; 4 = field loot), see "UI, HUD, Meta, Save".
-   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-5 DONE (Dec 20; 4 = field loot, 5 = Weapons menu + Arms save), see "UI, HUD, Meta, Save".
+   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
@@ -140,6 +140,12 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
 - `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
   GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
+- `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
+  line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
+  on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
+  captain's runtime CapArms (main, si, lv on the old scale) and CapThrow (thr, tlv) at battleStart and on every change;
+  CapArms.cycle (Z) delegates to Arms.cycle when the autoload exists. Menu: `UI.openWeapons()` (I; U = gear, I/Esc = back),
+  shot `--only=weapons`, checks in ui_test.
 - `Loot` (`scripts/meta/loot.gd`): the purse (gold, popAmt, add_gold/addGold, spend, gold_mul, reset) AND the field (chunk 4):
   on_kill drops (coins, gems, relic schedule via RELIC_POOL, gear rolls, upgrade tokens, owed upgrades, treasure: gem pile /
   battle charm / builder's scroll), coin physics + magnets (captain, his tower, engineer towers), sweep (half value home at
