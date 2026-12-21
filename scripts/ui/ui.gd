@@ -164,11 +164,21 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_I:
 		close_pause(); get_viewport().set_input_as_handled()
 	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_U:
-		relics("gear", openWeapons); get_viewport().set_input_as_handled()
+		mode = "none"; openInventory(); get_viewport().set_input_as_handled()
+	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_U and (mode == "inventory" or (mode == "none" and not choice_open \
+			and Nb.v("Battle", "active", false) and (tw == null or tw.menu_target() == null) and Nb.do("Game", "u_tower", [], null) == null)):
+		if mode == "inventory": close_pause()
+		else: Nb.sfx("ui"); openInventory()
+		get_viewport().set_input_as_handled()
+	elif mode == "inventory" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode in [KEY_I, KEY_O]:
+		mode = "none"
+		if ev.physical_keycode == KEY_I: openWeapons()
+		else: openCastle()
+		get_viewport().set_input_as_handled()
 	elif mode == "castle" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode in [KEY_O, KEY_U, KEY_I]:
 		match ev.physical_keycode:
 			KEY_O: close_pause()
-			KEY_U: relics("gear", openCastle)
+			KEY_U: mode = "none"; openInventory()
 			KEY_I: mode = "none"; openWeapons()
 		get_viewport().set_input_as_handled()
 	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_O:
@@ -435,7 +445,7 @@ func open_pause() -> void:
 	v.add_child(Kit.h2("Paused"))
 	v.add_child(gear_strip())
 	v.add_child(Kit.btn("Resume", "m_play", close_pause))
-	v.add_child(Kit.btn("Upgrades   [U]", "m_armory", func(): relics("gear", open_pause)))
+	v.add_child(Kit.btn("Upgrades   [U]", "m_armory", func(): mode = "none"; openInventory()))
 	v.add_child(Kit.btn("Controls", "m_keys", func(): controls(open_pause)))
 	v.add_child(Kit.btn("Settings", "kobo", func(): settings(open_pause)))
 	v.add_child(Kit.btn("Restart Battle", "m_restart", func(): confirm("Restart this battle from wave 1?", func():
@@ -448,6 +458,65 @@ func close_pause() -> void:
 	clear()
 	if Nb.v("Possess", "active") or Nb.v("Captain", "ctl", false) or Nb.v("Keep", "active", false):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+# ---------------- UPGRADES & GEAR (V6.2 UI.openInventory / invBody): U in battle ----------------
+## The captain as he looks now, his level and four stats (gear's share beside each), then the five gear cards with the Forge.
+func openInventory() -> void:
+	var st: Variant = Nb.v("Battle", "state", "")
+	if mode == "inventory": close_pause(); return
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or st in ["victory", "defeat"]: return
+	var gd: Variant = Nb.v("Hud", "guide")
+	if gd is Object and gd.has_method("flag"): gd.flag("inv")
+	Nb.do("Possess", "release")
+	get_tree().paused = true; pause_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := overlay(1180, 980); mode = "inventory"
+	inventory_body(v)
+
+func open_inventory() -> void: openInventory()
+
+func _iredraw() -> void:
+	if mode == "inventory": mode = "none"; openInventory()
+
+static func _sign(x: float) -> String: return ("+" if x > 0 else "") + (str(snappedf(x, 0.1)) if absf(x) < 1 and x != 0 else str(roundi(x)))
+
+func inventory_body(v: VBoxContainer) -> void:
+	var C := Nb.node("Captain")
+	var live: bool = C != null and C.has_method("alive") and C.alive()
+	v.add_child(Kit.hbox(10, [Kit.icon("m_armory", Kit.GOLD2, 30), Kit.h2("Upgrades & Gear")]))
+	var cl := cap_level(float(Save.data.capXp))
+	var pw := func(k: String) -> float: return Armory.power(k)
+	var hp: float = C.hp_max if live else 120.0 + pw.call("hp") + CAP_LV_STEP.hp * (cl.lv - 1)
+	var ar: float = C.armor if live else pw.call("armor") + CAP_LV_STEP.armor * (cl.lv - 1)
+	var dm: float = C.dmg_base if live else 24.0 * (1 + CAP_LV_STEP.dmg * (cl.lv - 1)) * (1 + pw.call("dmg") / 100.0)
+	var lp: float = C.hop_range if live else 12.0 + pw.call("leap")
+	# left: the portrait, the level, the stats
+	var left := Kit.vbox(8); left.custom_minimum_size.x = 300
+	var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(300, 300); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	left.add_child(pic)
+	preview.get_tex("captain", str(int(C.stage) if live else 1), func(t): if is_instance_valid(pic): pic.texture = t, -0.4)
+	var lvb := Kit.label(str(cl.lv), 22, Kit.GOLD2); lvb.custom_minimum_size.x = 34; lvb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(Kit.hbox(8, [lvb, Kit.vbox(2, [Kit.label(Armory.armor_set_name(), 17, Kit.PAPER), Kit.label("Captain level %d · %s / %s XP" % [cl.lv, Kit.fmt(cl.into), Kit.fmt(cl.need)], 12, Kit.DIM), Kit.pbar(cl.pct, Kit.GOLD, 5, 220)])]))
+	var stat := func(ic: String, lab: String, val: String, bonus: String) -> HBoxContainer:
+		var l := Kit.label(lab, 14, Kit.DIM); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var h := Kit.hbox(8, [Kit.icon(ic, Kit.GOLD2, 20), l, Kit.label(val, 16, Kit.PAPER)])
+		if bonus != "": h.add_child(Kit.label(bonus, 12, Color("#7fe8a0")))
+		return h
+	left.add_child(stat.call("m_heart", "Health", str(roundi(hp)), (_sign(pw.call("hp")) + " gear") if pw.call("hp") else ""))
+	left.add_child(stat.call("m_armor", "Armour", str(roundi(ar)), (_sign(pw.call("armor")) + " gear") if pw.call("armor") else ""))
+	left.add_child(stat.call("b_blade", "Weapon", str(roundi(dm)), (_sign(pw.call("dmg")) + "% gear") if pw.call("dmg") else ""))
+	left.add_child(stat.call("m_wave", "Leap", "%d m" % roundi(lp), (_sign(pw.call("leap")) + " m") if pw.call("leap") else ""))
+	# right: the five gear cards
+	var right := Kit.vbox(8)
+	var g := GridContainer.new(); g.columns = 3
+	g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
+	for s0 in Armory.SLOTS: g.add_child(gear_card(s0, _iredraw))
+	right.add_child(g)
+	right.add_child(Kit.hbox(6, [Kit.icon("m_up", Kit.GOLD2, 16), Kit.label("Upgrades drop from foes · every 5 levels wakes an ability · hover for details", 13, Kit.DIM)]))
+	v.add_child(Kit.hbox(18, [left, right]))
+	v.add_child(row([Kit.btn("Weapons  [I]", "a_katana", func(): Nb.sfx("ui"); mode = "none"; openWeapons()),
+		Kit.btn("Castle  [O]", "m_castle", func(): Nb.sfx("ui"); mode = "none"; openCastle()),
+		Kit.btn("Back to battle  [U]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
 
 # ---------------- the Weapons menu (V6.2 UI.openWeapons / armsBody, batch 37-49): I in battle ----------------
 ## Every line found: its form, level, the five-form track, Take it / Upgrade (Weapon Upgrades), the version switch;
@@ -484,7 +553,7 @@ func weapons_body(v: VBoxContainer) -> void:
 	tg.add_theme_constant_override("h_separation", 8); tg.add_theme_constant_override("v_separation", 8)
 	for id in A.THROW_ORDER: tg.add_child(_throw_card(A, S, id))
 	v.add_child(tg)
-	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); relics("gear", openWeapons)),
+	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); mode = "none"; openInventory()),
 		Kit.btn("Castle  [O]", "m_castle", func(): Nb.sfx("ui"); mode = "none"; openCastle()),
 		Kit.btn("Back to battle  [I]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
 
@@ -745,7 +814,7 @@ func castle_body(v: VBoxContainer, C: Node) -> void:
 	v.add_child(grid)
 	if hid: v.add_child(Kit.rich("[center][b]?[/b]  [b]%d more to find[/b] [color=#a89c86]· buy the line before a \"?\" %d times to open it[/color][/center]" % [hid, SHOP_CHAIN], 14))
 	v.add_child(Kit.rich("[center][color=#a89c86]Gold buys permanent upgrades · they are yours in every realm · Shift-click buys 10 · hover a card for details[/color][/center]", 13))
-	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); relics("gear", openCastle)),
+	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); mode = "none"; openInventory()),
 		Kit.btn("Weapons  [I]", "a_katana", func(): Nb.sfx("ui"); mode = "none"; openWeapons()),
 		Kit.btn("Back to battle  [O]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
 
