@@ -994,6 +994,13 @@ mark / death when it is born and nothing per frame (Chromebook first).
   everything fixed at spawn or by `_cache_def` (traits, rad, speed, size, fam, kite/boss/brute/train, gait surge/hz/acc), and field
   reads through `Variant::get_named` on the current foe (~28 vs ~39 ns). If a port ever changes a foe's size, scale, gait, boss,
   kite, brute or train after spawn, drop it from FoeC. Surge (cloud): pass 1 2.65 -> 1.67 ms, pass 2 2.5 -> 2.1, sim step 8.6 -> 7.3.
+- **Frame pacing (Dec 21)**: in play Game cuts each sim step in two (`Game.split_on`): Battle/Waves/Enemies + Towers on the physics
+  tick (`_step_a`), the rest of SIM_SYS at the start of the next frame (`SimHalfB` hook, before InterpApply). Same order and dt, so
+  the same battle; at the governor's 30 Hz on a 60 Hz screen each frame carries half a step. `step_sim` (sims, tests) still runs
+  both halves at once. Catch-up: `max_physics_steps_per_frame = ceil(hz / 20) + 1` (3 at 30 Hz, 4 at 60), not 8: real time is
+  kept down to 20 fps, below that the battle slows for a moment instead of a hitch feeding the next. `tests/surge_frames.gd`
+  measures real-loop frames (CPU per frame, frames over 16.7 ms) with `--split=0/1`.
+- Combat.step: the big-foe loop rejects bigs farther than reach + `big_r` before hull() (1,569 hull calls a frame): 4.4 -> 2.2 ms.
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
