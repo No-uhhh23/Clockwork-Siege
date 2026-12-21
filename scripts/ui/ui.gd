@@ -161,6 +161,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif Nb.v("Battle", "active", false) and mode == "none": open_pause()
 		else: return
 		get_viewport().set_input_as_handled()
+	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_I:
+		close_pause(); get_viewport().set_input_as_handled()
+	elif mode == "weapons" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_U:
+		relics("gear", openWeapons); get_viewport().set_input_as_handled()
 	elif choice_open and ev is InputEventKey and ev.pressed and not ev.echo:
 		var n: int = ev.keycode - KEY_1
 		if n >= 0 and n < _choice_n:
@@ -436,6 +440,146 @@ func close_pause() -> void:
 	clear()
 	if Nb.v("Possess", "active") or Nb.v("Captain", "ctl", false) or Nb.v("Keep", "active", false):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+# ---------------- the Weapons menu (V6.2 UI.openWeapons / armsBody, batch 37-49): I in battle ----------------
+## Every line found: its form, level, the five-form track, Take it / Upgrade (Weapon Upgrades), the version switch;
+## then the throwables: equip, level, perks. Time stops while it is open (the tree pause), like the gear menu.
+func openWeapons() -> void:
+	var st: Variant = Nb.v("Battle", "state", "")
+	if mode == "weapons": close_pause(); return
+	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or st in ["victory", "defeat"]: return
+	Nb.do("Possess", "release")
+	get_tree().paused = true; pause_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := overlay(1180, 980); mode = "weapons"
+	weapons_body(v)
+
+func open_weapons() -> void: openWeapons()
+
+func _wredraw() -> void:
+	if mode == "weapons": mode = "none"; openWeapons()
+
+func weapons_body(v: VBoxContainer) -> void:
+	var A: Node = Nb.node("Arms")
+	var S: Dictionary = A.S()
+	v.add_child(Kit.hbox(10, [Kit.icon("a_katana", Kit.GOLD2, 30), Kit.h2("Weapons")]))
+	var t := int(S.tok)
+	var top := Kit.chip("a_weaponup", "%d Weapon Upgrade%s in hand" % [t, "" if t == 1 else "s"], "Found glowing on the field, dropped by tougher foes · [Z] switch · [R] throw", "#7fe8ff")
+	top.tooltip_text = "Weapon Upgrades are found glowing on the field, dropped by tougher foes"
+	v.add_child(top)
+	var g := GridContainer.new(); g.columns = 3
+	g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
+	for k in A.ORDER: g.add_child(_arms_card(A, S, k))
+	v.add_child(g)
+	v.add_child(Kit.rich("[b]Throwables[/b]  [color=#a89c86]%d a wave · they come back at the next wave · hits %s× harder[/color]" % [A.pouch_max(), str(A.POUCH.dmg)], 15))
+	var tg := GridContainer.new(); tg.columns = 6
+	tg.add_theme_constant_override("h_separation", 8); tg.add_theme_constant_override("v_separation", 8)
+	for id in A.THROW_ORDER: tg.add_child(_throw_card(A, S, id))
+	v.add_child(tg)
+	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); relics("gear", openWeapons)),
+		Kit.btn("Back to battle  [I]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
+
+func _unknown_card(w: int) -> PanelContainer:
+	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(w, 0)
+	p.tooltip_text = "Not found yet: keep fighting, it turns up in the field"
+	var q := Kit.label("?", 40, Color(Kit.DIM, 0.6)); q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(Kit.vbox(4, [q, Kit.label("Not found yet", 13, Kit.DIM)]))
+	p.modulate.a = 0.7
+	return p
+
+func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
+	if not A.has(k): return _unknown_card(372)
+	var P: Dictionary = A.PATHS[k]
+	var col := Color(P.col)
+	var lv: int = int(S.lv[k]); var top: int = A.top_idx(k); var si: int = A.stage_idx(k); var S0: Dictionary = P.stages[si]
+	var c: int = A.arms_cost(lv); var on: bool = S.main == k; var last: int = A.last(k)
+	var can_pick := top >= 1
+	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(372, 0)
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
+	if on: sb.bg_color = sb.bg_color.lerp(col, 0.12)
+	p.add_theme_stylebox_override("panel", sb)
+	p.tooltip_text = str(S0.get("desc", "")) + (" Past level %d every level adds damage, fire rate, range and splash." % A.ARMS_TOP if lv >= A.ARMS_TOP else "")
+	var v := Kit.vbox(6)
+	var sub := "Level %d" % lv
+	if si != top: sub += " · at %s power" % P.stages[top].name
+	elif top >= last: sub += " · final form"
+	else: sub += " · next form at %d" % ((top + 1) * A.ARMS_FORM)
+	if on: sub += " · in hand"
+	v.add_child(Kit.hbox(10, [Kit.icon(S0.ico, col, 44), Kit.vbox(0, [Kit.label(S0.name, 18, Kit.PAPER), Kit.label(sub, 12, Kit.DIM)])]))
+	var track := Kit.hbox(10); track.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in P.stages.size():
+		var s: Dictionary = P.stages[i]
+		var got: bool = i <= top
+		var b := TextureButton.new(); b.texture_normal = Kit.tex(s.ico); b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED; b.custom_minimum_size = Vector2(34, 34)
+		b.modulate = (col if got else Color(Kit.DIM, 0.35)) * (Color(1.25, 1.25, 1.25) if (can_pick and i == si) else Color.WHITE)
+		b.tooltip_text = "%s · level %d" % [s.name, i * A.ARMS_FORM] + ((" · carried now" if i == si else " · click to carry it") if can_pick and got else "")
+		if can_pick and got and i != si:
+			b.pressed.connect(func(): if A.pick_form(k, i): _wredraw())
+		else: b.focus_mode = Control.FOCUS_NONE
+		if can_pick and i == si:
+			var u := ColorRect.new(); u.color = col; u.custom_minimum_size = Vector2(34, 3)
+			track.add_child(Kit.vbox(1, [b, u]))
+		else: track.add_child(b)
+	v.add_child(track)
+	v.add_child(Kit.pbar(minf(1.0, lv / float(A.ARMS_TOP)), col, 5))
+	var take := Kit.btn("In hand" if on else "Take it", "m_play", func(): if A.set_main(k): _wredraw(), "", 14)
+	take.disabled = on
+	var up := Kit.btn("Upgrade · %d" % c, "a_plus", func():
+		if A.upgrade(k): _wredraw()
+		else: Nb.sfx("deny"), "BtnRed" if int(S.tok) >= c else "", 14)
+	up.disabled = int(S.tok) < c
+	v.add_child(Kit.hbox(6, [take, up]))
+	# the version switch (batch 49): carry any form won at the newest form's power
+	var ver := Kit.hbox(6); ver.alignment = BoxContainer.ALIGNMENT_CENTER
+	if can_pick:
+		var prev: int = si - 1 if si > 0 else top; var nxt: int = si + 1 if si < top else 0
+		var lb := Kit.btn("‹", "", func(): if A.pick_form(k, prev): _wredraw(), "", 14); lb.tooltip_text = P.stages[prev].name
+		var rb := Kit.btn("›", "", func(): if A.pick_form(k, nxt): _wredraw(), "", 14); rb.tooltip_text = P.stages[nxt].name
+		ver.add_child(lb); ver.add_child(Kit.vbox(0, [Kit.label("Version %d of %d" % [si + 1, top + 1], 11, Kit.DIM), Kit.label(S0.name, 14, col)])); ver.add_child(rb)
+		ver.tooltip_text = "Carry any version you have won: each one fights at the power of your newest (%s)" % P.stages[top].name
+	else:
+		ver.add_child(Kit.vbox(0, [Kit.label("Version 1", 11, Kit.DIM), Kit.label(S0.name, 14, Kit.DIM)]))
+		if top < last: ver.add_child(Kit.label("  next at level %d" % ((top + 1) * A.ARMS_FORM), 12, Kit.DIM))
+	v.add_child(ver)
+	if top < last:
+		v.add_child(Kit.rich("[color=#a89c86]%d more to[/color] [b]%s[/b]" % [(top + 1) * A.ARMS_FORM - lv, P.stages[top + 1].name], 12))
+	else:
+		v.add_child(Kit.rich("[color=#a89c86]Final form · every level keeps growing it[/color]", 12))
+	p.add_child(v)
+	return p
+
+func _throw_card(A: Node, S: Dictionary, id: String) -> Control:
+	if not A.has(id): return _unknown_card(180)
+	var T: Dictionary = A.THROWS[id]
+	var col := Color(T.col)
+	var lv: int = int(S.tlv[id]); var c: int = A.throw_cost(lv); var on: bool = S.thr == id; var px: int = lv - A.THROW_MAX
+	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(180, 0)
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
+	p.add_theme_stylebox_override("panel", sb)
+	p.tooltip_text = str(T.desc) + (" Past level 15 every level adds damage, reach and splash (and an extra throw every 8)." if px >= 0 else "")
+	var v := Kit.vbox(4)
+	var ic := Kit.icon(T.ico, col, 40); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var nm := Kit.label(A.throw_name(id), 15, Kit.PAPER); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nm)
+	var ll := Kit.label("Level %d%s" % [lv, (" / %d" % A.THROW_MAX) if px < 0 else ""], 12, Kit.DIM); ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ll)
+	var perks := Kit.hbox(4); perks.alignment = BoxContainer.ALIGNMENT_CENTER
+	for P in A.THROW_PERKS.get(id, []):
+		var pi := Kit.icon(P.ico, Color(P.col) if lv >= int(P.at) else Color(Kit.DIM, 0.35), 20)
+		pi.tooltip_text = "Level %d: %s · %s" % [int(P.at), P.name, P.desc]; pi.mouse_filter = Control.MOUSE_FILTER_STOP
+		perks.add_child(pi)
+	v.add_child(perks)
+	var eq := Kit.btn("Equipped" if on else "Equip", "", func(): if A.equip_throw(id): Nb.sfx("ui"); _wredraw(), "", 13)
+	eq.disabled = on
+	var up := Kit.btn("Upgrade · %d" % c, "a_plus", func():
+		if A.up_throw(id): _wredraw()
+		else: Nb.sfx("deny"), "BtnRed" if int(S.tok) >= c else "", 13)
+	up.disabled = int(S.tok) < c; up.tooltip_text = "Level %d" % (lv + 1)
+	v.add_child(eq); v.add_child(up)
+	p.add_child(v)
+	return p
 
 ## every key in one place (the battle itself only shows the ones that apply right now)
 func controls(back: Callable = Callable()) -> void:

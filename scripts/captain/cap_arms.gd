@@ -56,6 +56,9 @@ func set_main(C, k: String, form: int = -1) -> void:
 
 ## Z cycles the lines (V6.2 Arms.cycle: every line he owns; here every line)
 func cycle(C) -> void:
+	var A := KsU.node("Arms")   # the save half (scripts/meta/arms.gd): found lines only, persisted; it syncs back into this
+	if A and A.has_method("cycle"):
+		A.cycle(); return
 	var order := ["blade", "hammer", "axe", "bow", "sling", "spear"]
 	set_main(C, order[(order.find(main) + 1) % order.size()])
 
