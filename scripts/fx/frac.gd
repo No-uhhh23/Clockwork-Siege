@@ -464,7 +464,7 @@ func _boss_input(id: String) -> Dictionary:
 			var A := {}   # (mesh data is read here, on the main thread: a worker reading it from the RenderingServer can deadlock)
 			for mi in ([pn] if pn is MeshInstance3D else []) + pn.find_children("*", "MeshInstance3D", true, false):
 				if (mi as MeshInstance3D).mesh == null: continue
-				var T := FracGen.mesh_tris((mi as MeshInstance3D).mesh); var xf: Transform3D = pn.global_transform.affine_inverse() * (mi as Node3D).global_transform
+				var T := FracGen.mesh_tris(KsHordeMesh.lod_upto((mi as MeshInstance3D).mesh, 3000)); var xf: Transform3D = pn.global_transform.affine_inverse() * (mi as Node3D).global_transform
 				var P: PackedVector3Array = T.P; var N: PackedVector3Array = T.N
 				for i in P.size(): P[i] = xf * P[i]; N[i] = (xf.basis * N[i]).normalized()
 				T.P = P; T.N = N
@@ -473,7 +473,7 @@ func _boss_input(id: String) -> Dictionary:
 					for key in ["P", "N", "C", "U", "U2", "C0", "C1"]: A[key].append_array(T[key])
 			if not A.is_empty(): parts[k] = A
 		break
-	return {"body": FracGen.mesh_tris(body), "parts": parts}
+	return {"body": FracGen.mesh_tris(KsHordeMesh.lod_upto(body, 16000)), "parts": parts}
 
 ## V6.2 Frac.makeBoss: the body cut in FRAC.pieces.BOSS pieces, every part in 6 (a worker thread)
 static func _boss_cut(bi: Dictionary) -> Dictionary:
