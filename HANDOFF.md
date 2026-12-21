@@ -26,8 +26,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-15 DONE (Dec 21)**, see "Captain + Arms" below. Next: village walk, castle leap, FPV view guard, blocking AI.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
-   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) Still open: TITAN
-   button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
+   (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
+   tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
