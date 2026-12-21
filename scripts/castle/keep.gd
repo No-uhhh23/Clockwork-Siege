@@ -6,12 +6,16 @@ extends Node
 ## Models: assets/castle/keep_<tree>_<stage>_<p2>.scn (exported: tools/extract/export_castle.js keep), weapon > head (yaw) > cradle (pitch).
 ## Enter: E with the castle selected or the captain in the village (or Keep.enter()); LMB fire (hold = again on reload), RMB / wheel
 ## zoom, Q hop down, Tab / C castle view, F hop to the tower under the crosshair, 1-0 hop to plot N's tower.
-## Not ported yet: Z = your own rifle from the keep (needs Arms' rangedStats), the keep's own HUD styling (a plain crosshair here).
+## Z = your own rifle from the keep (V6.2 batch 39 rifleGun/toggleRifle/rifleUpdate). Not ported: the keep's own HUD styling (plain here).
 
 const CASTLE_REACH := 9.0
 const CAM_UP := 1.45
 const INF_RANGE := 400.0
 const STAGES := [6, 16, 20, 26, 36, 46]
+const KEEP_RIFLE := {"k": 1.5}   # V6.2: the perch adds half again to your own gun
+const AIM_BONUS := 1.25
+const ARMS_LV_G := 1.1
+const RANGED_BURST := {"r": 1.6, "frac": 0.5}
 
 var active := false
 var state := "idle"
@@ -49,6 +53,9 @@ var _hud: CanvasLayer
 var _hud_lbl: Label
 var _hud_bar: ColorRect
 var _meta_all: Variant = null
+var rifle := false            # Z: your own gun from the keep instead of the keep's weapon
+var rifle_cd := 0.0
+var _scope: Control
 
 func _ready() -> void:
 	process_priority = 100   # after Cam, so the gunner's view wins
@@ -208,6 +215,7 @@ func enter() -> bool:
 ## mode: "foot" (hop down outside the wall, facing where you looked), "map" (castle view), true (instant)
 func exit(mode: Variant = "foot") -> void:
 	if not active: return
+	if rifle: rifle = false; _scope_on(false)   # batch 39
 	active = false; state = "idle"; charging = false; charge = 0.0
 	if weapon: weapon.visible = true
 	_end_sync()
@@ -358,10 +366,15 @@ func update(real_dt: float, dt: float) -> void:
 		var d := dir()
 		_cam.look_at(e + d * 20.0, Vector3.UP)
 		var fov0 := float(S.get("fov", 75.0))
-		fov_now = fov0 / (1.0 + 1.7 * wz) / (1.0 + 0.8 * zoom)
+		var rz: Variant = rifle_gun().ST if rifle else null   # batch 39: your own rifle's sights / scope zoom further
+		var zk := 0.8
+		if rz != null: zk = maxf(0.8, fov0 / float(rz.zoom) - 1.0) if rz.get("zoom") else 1.4
+		fov_now = fov0 / (1.0 + 1.7 * wz) / (1.0 + zk * zoom)
 		_cam.fov = fov_now
 	if dt <= 0.0: return
 	var pt := aim(INF_RANGE)
+	if _hit(KEY_Z): toggle_rifle()
+	if rifle: rifle_update(dt, pt); _update_hud(); return
 	cd -= dt
 	var cd_max := cooldown()
 	charge = clampf(1.0 - cd / cd_max, 0.0, 1.0) if cd > 0.0 else 1.0
@@ -607,6 +620,116 @@ func auto_zap() -> void:
 	KsU.combat().chain(src, e, 3, power() * 0.18, 7.0, 0.8, "magic", {}, {}, true)
 	if randf() < 0.5: KsU.sfx("zap", {"x": e.x, "z": e.z})
 
+# ------------------------------------------------------------------------------------------------- Z: your own rifle (batch 39/40/50)
+## the spear line ends in the Rifled Long Gun and the Clockwork Sniper: from the keep you always fire its gun forms (the Bayonet
+## Arquebus at the least), at the power your spear line has earned
+func rifle_gun() -> Dictionary:
+	var A := KsU.node("Arms")
+	var si := maxi(1, int(A.top_idx("spear"))) if A else 1
+	var stages: Array = KsData.table("arms_paths").spear.stages
+	return {"k": "spear", "si": mini(si, stages.size() - 1), "ST": stages[mini(si, stages.size() - 1)]}
+
+func _form_pow(k: String, si: int) -> float:
+	var S: Dictionary = KsData.table("arms_paths")[k].stages[si]
+	var K: Array = KsData.table("ranged_k").get(k, [])
+	var kk: float = float(K[si]) if si < K.size() else 1.0
+	var aoe := 1.0 + 0.6 * (float(S.splash) if S.get("splash") else (float(S.get("burst", 0)) * 0.35 if S.get("spin") else RANGED_BURST.r * RANGED_BURST.frac))
+	var pc := 1.0 + 0.24 * minf(8.0, float(S.get("pierce", 1)) - 1.0)
+	return float(S.get("dmg", 1)) * kk * float(S.get("rate", 1)) * float(S.get("n", 1)) * aoe * pc * (1.35 if S.get("bleed") or S.get("burn") else 1.0)
+
+## V6.2 Arms.rangedStats(k, ST) for the form si (prestige past level 24 included)
+func rifle_stats(k: String, si: int, ST: Dictionary) -> Dictionary:
+	var A := KsU.node("Arms")
+	var lv: float = A.lv_e(k) if A else 0.0
+	var top: int = A.top_idx(k) if A else 0
+	var L := minf(lv, 24.0)
+	var within := L - top * 5.0
+	var x := maxf(0.0, lv - 24.0)
+	var PL: Dictionary = KsData.table("arms_plus")
+	var g := func(a: Array) -> float: return 1.0 + minf(float(a[1]), float(a[0]) * x)
+	var P := {"dmg": pow(ARMS_LV_G, x), "rate": g.call(PL.rate), "range": g.call(PL.range), "splash": g.call(PL.splash), "speed": g.call(PL.speed), "pierce": floorf(x / float(PL.pierceEvery))} if x > 0.0 else {"dmg": 1.0, "rate": 1.0, "range": 1.0, "splash": 1.0, "speed": 1.0, "pierce": 0.0}
+	var mul: float = (1.0 + 0.07 * within + 0.04 * L) * float(P.dmg)
+	var eq: float = _form_pow(k, top) / _form_pow(k, si) if si != top else 1.0
+	var K: Array = KsData.table("ranged_k").get(k, [])
+	var kk: float = float(K[si]) if si < K.size() else 1.0
+	return {"mul": mul, "dmg": float(ST.dmg) * mul * eq * kk, "rate": float(ST.rate) * (1.0 + 0.03 * within) * P.rate, "range": minf(INF_RANGE, float(ST.get("range", 50)) * P.range),
+		"splash": float(ST.splash) * P.splash if ST.get("splash") else 0.0, "speed": float(ST.get("speed", 60)) * P.speed, "pierce": mini(999, int(ST.get("pierce", 1)) + int(P.pierce))}
+
+func toggle_rifle() -> void:
+	var A := KsU.node("Arms")
+	if not rifle and not (A and A.has("spear")): KsU.sfx("deny"); return   # batch 40: the spear line must be found first
+	rifle = not rifle; rifle_cd = 0.25
+	var G := rifle_gun()
+	var col: String = str(KsData.table("arms_paths").spear.get("col", "#ffd27a"))
+	KsU.sfx("breechLoad" if rifle else "select", {"possessed": true})
+	var H := KsU.node("Hud")
+	if H and H.has_method("note"):
+		H.note(("[ico=%s] [b]%s[/b] from the keep · [key]Z[/key] back to the %s" % [G.ST.get("ico", ""), G.ST.name, def().get("name", "keep")]) if rifle else ("%s · [key]Z[/key] your own gun" % def().get("name", "keep")), col)
+	if not rifle: _scope_on(false)
+
+func rifle_update(dt: float, pt: Vector3, fire_now := false) -> void:
+	var G := rifle_gun(); var ST: Dictionary = G.ST
+	var RS := rifle_stats(G.k, G.si, ST)
+	rifle_cd -= dt
+	charge = clampf(1.0 - rifle_cd * RS.rate, 0.0, 1.0) if rifle_cd > 0.0 else 1.0
+	charging = fire_now or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if charging and rifle_cd <= 0.0:
+		rifle_cd = 1.0 / RS.rate
+		var ey := eye(); var m := Vector3(ey.x, ey.y - 0.35, ey.z)
+		var e: Variant = aim_target
+		var tx := pt.x; var ty := pt.y; var tz := pt.z
+		if KsU.alive(e):
+			var lp: Vector3
+			if e.get("path") != null and not e.boss: lp = KsU.combat().lead(e, m.x, m.y, m.z, RS.speed * 1.3)
+			else: lp = Vector3(e.x, e.y + float(e.def.get("center", 0.6)) * e.scale, e.z)
+			tx = lp.x; ty = lp.y; tz = lp.z
+		if ST.get("shell"): ty = KsU.ground_y(tx, tz)
+		var cap := KsU.node("Captain")
+		var dmg: float = float(cap.dmg_base if cap else 24.0) * RS.dmg * AIM_BONUS * KEEP_RIFLE.k
+		var n := int(ST.get("n", 1)); var l := KsU.hyp(tx - m.x, tz - m.z)
+		if l == 0.0: l = 1.0
+		var csrc: Variant = cap.src if cap else src
+		for i in n:
+			var sp := (i - (n - 1) / 2.0) * 0.9; var rx := (tz - m.z) / l; var rzz := -(tx - m.x) / l
+			KsU.combat().fire({"kind": ST.kind, "scl": ST.get("scl", 1.0), "x": m.x, "y": m.y, "z": m.z, "tx": tx + rx * sp, "ty": ty, "tz": tz + rzz * sp,
+				"speed": RS.speed * 1.3, "pierce": RS.pierce, "dmg": dmg, "dtype": ST.get("dtype", "blast" if ST.get("splash") else "pierce"), "src": csrc,
+				"range": INF_RANGE, "splash": RS.splash, "manual": true, "shell": bool(ST.get("shell", false)), "arc": ST.get("arc", 1.0),
+				"spread": float(ST.get("spread", 0.0)) * 0.4, "trail": "krocket" if ST.get("rocket") else null, "fx": {"rocketBoom": true} if ST.get("rocket") else {},
+				"tracer": ([0.5, 2.4, 3.2] if ST.get("cyber") else [3.2, 2.6, 1.6]) if ST.kind == "bullet" else null, "st": {}, "wave": ST.get("wave")})
+		KsU.fx(&"muzzle", [m.x, m.y, m.z, (tx - m.x) / l, 0, (tz - m.z) / l, 2.6 if ST.get("scope") else 1.8])
+		KsU.sfx(str(ST.get("sfx", "rifle")), {"possessed": true})
+		KsU.call_sys("Cam", &"shake", [0.14 if ST.get("scope") else 0.08])
+		if e != null and not KsU.alive(e): KsU.call_sys("FootHud", &"hit", [])
+	var G2 := KsU.node("Game")
+	_scope_on(bool(ST.get("scope", false)) and zoom > 0.6 and not (G2 and G2.get("paused")))
+
+## the scope's black ring and cross hairs (V6.2 .kscope), drawn on the keep's HUD layer
+func _scope_on(on: bool) -> void:
+	if not on:
+		if _scope: _scope.visible = false
+		return
+	if not _hud: return
+	if not _scope or not is_instance_valid(_scope):
+		_scope = Control.new(); _scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _scope.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_scope.draw.connect(func():
+			var sz := _scope.size; var c := sz * 0.5; var r := minf(sz.x, sz.y) * 0.42
+			var blk := Color(0, 0, 0, 0.92)
+			_scope.draw_rect(Rect2(0, 0, c.x - r, sz.y), blk); _scope.draw_rect(Rect2(c.x + r, 0, sz.x - c.x - r, sz.y), blk)
+			_scope.draw_rect(Rect2(c.x - r, 0, 2 * r, c.y - r), blk); _scope.draw_rect(Rect2(c.x - r, c.y + r, 2 * r, sz.y - c.y - r), blk)
+			for q in 4:   # fill the corners between the square and the circle
+				var pts := PackedVector2Array()
+				var a0 := q * PI / 2.0
+				var corner := c + Vector2(cos(a0 + PI / 4.0), sin(a0 + PI / 4.0)) * r * 1.4143
+				pts.append(corner)
+				for j in 17: var a := a0 + j * (PI / 2.0) / 16.0; pts.append(c + Vector2(cos(a), sin(a)) * r)
+				_scope.draw_colored_polygon(pts, blk)
+			_scope.draw_arc(c, r, 0, TAU, 96, Color(0, 0, 0, 1), 6.0)
+			var lc := Color(0.05, 0.05, 0.05, 0.85)
+			_scope.draw_line(Vector2(c.x - r, c.y), Vector2(c.x + r, c.y), lc, 1.5); _scope.draw_line(Vector2(c.x, c.y - r), Vector2(c.x, c.y + r), lc, 1.5)
+			_scope.draw_circle(c, 2.5, Color(1, 0.3, 0.2, 0.9)))
+		_hud.add_child(_scope); _hud.move_child(_scope, 0)
+	_scope.visible = true; _scope.queue_redraw()
+
 # ------------------------------------------------------------------------------------------------- HUD (plain: crosshair, reload, name)
 func _build_hud() -> void:
 	_destroy_hud()
@@ -630,6 +753,9 @@ func _destroy_hud() -> void:
 func _update_hud() -> void:
 	if not _hud: return
 	_hud_bar.size.x = 80.0 * charge
+	if rifle:
+		_hud_lbl.text = "%s  ·  Z back to the %s" % [rifle_gun().ST.name, def().get("name", "keep")]
+		return
 	var br: Variant = def().get("br")
 	var word: String = {"A": "barracks", "B": "shrines", "C": "turrets"}.get(br, "towers")
 	_hud_lbl.text = "%s  %s  ·  %s" % [tier_name(), "◆".repeat(tier()) + "◇".repeat(5 - tier()), ("%d %s synced" % [synced.size(), word]) if synced.size() else "No %s yet" % word]

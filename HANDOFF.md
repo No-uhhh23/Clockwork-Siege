@@ -175,7 +175,10 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
   (`assets/castle/keep_<tree>_<stage>_<a|b>.scn` for stages 6/16/20/26/36/46, hierarchy weapon > base, head > cradle kept, + `keep.json`
   with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
   gun (rockets), tesla (chain + strikes) and throne (piercing spears), `auto_zap()` (Thunder Spire III+ on its own), tier picks
-  (`offer_picks`, `set_pick`), synced towers (Q) volley with it. Plain HUD (crosshair, charge bar); the Z rifle mode is not ported.
+  (`offer_picks`, `set_pick`), synced towers (Q) volley with it. Plain HUD (crosshair, charge bar). Z = your own rifle from the keep (Dec 21, V6.2 batch 39/40/50: `toggle_rifle`, `rifle_update`,
+  `rifle_gun` = the spear line's top gun form, at least the Bayonet Arquebus, `rifle_stats` = V6.2 Arms.rangedStats with prestige and
+  the carried-form power ratio; x1.25 aimed x1.5 perch, range 400; RMB zoom uses the form's own zoom; a drawn scope for scope forms;
+  needs the spear line found). castle_test covers it.
 - `CastleCards` (`castle_cards.gd`): V6.2 pool/odds/deal/founding/offer with pity (P.luck), Loaded Dice, paid re-deal; `take(card, quiet)`.
   The screen is `UI.choice` (rarity shown in the tag line). `Battle.harvest` added for the Harvest Moon card (Loot already reads it).
 - `Boons` (`boons.gd`): dragon (model exported by `export_castle.js <out> boons` -> `assets/castle/dragon.scn` + `dragon.json`,

@@ -160,6 +160,27 @@ func _keep_check(map: int) -> void:
 			var d1 := float(B.stats.get("dmg", 0))
 			print("keep %s tier %d: shot dealt %.0f (foe hp %.0f -> %.0f)" % [tr, K.tier(), d1 - d0, hp0, e.hp])
 			check(d1 > d0, "the %s's shot hurts foes" % tr)
+			if tr == "throne":   # Z: your own rifle from the keep (V6.2 batch 39), once the spear line is found
+				var A: Node = root.get_node_or_null("Arms")
+				if A: A.grant("spear")
+				K.toggle_rifle()
+				check(K.rifle, "Z swaps the keep's weapon for your own rifle")
+				e = E.find(0, 0, 80.0, "close", {})
+				if e:
+					var d2 := float(B.stats.get("dmg", 0)); var hp2: float = e.hp
+					var shot := false
+					for i in 60:   # hold the trigger: the breech loads (0.25 s), then it fires
+						if not shot and KsU.alive(e):
+							K.aim_target = e
+							K.rifle_update(dt, Vector3(e.x, e.y, e.z), true)
+							shot = K.rifle_cd > 0.5
+						if G: G.step_sim(dt)
+						else: B.step(dt)
+					var d3 := float(B.stats.get("dmg", 0))
+					print("keep rifle (%s): shot dealt %.0f (foe hp %.0f -> %.0f)" % [K.rifle_gun().ST.name, d3 - d2, hp2, e.hp])
+					check(shot and d3 > d2, "the keep rifle's shot hurts foes")
+				K.toggle_rifle()
+				check(not K.rifle, "Z again goes back to the keep's weapon")
 			K.exit(true)
 		B.cleanup()
 
