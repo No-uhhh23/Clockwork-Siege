@@ -127,7 +127,9 @@ func update(dt: float) -> void:
 				v.x = v.wx; v.z = v.wz; v.state = "eng" if v.state == "walk" else "idle"
 				if v.state == "eng" and v.tower:
 					var t: Variant = v.tower; t.compute_stats()
+					KsU.fx(&"ring", [v.x, KsU.ground_y(v.x, v.z) + 0.2, v.z, 1.6, [2.4, 2, 1.2], 0.4])
 					KsU.fx(&"ring", [t.x, KsU.ground_y(t.x, t.z) + 0.3, t.z, 3.2, [3, 2.4, 1.1], 0.5])
+					KsU.fx(&"sparks", [t.x, KsU.ground_y(t.x, t.z) + 1.4, t.z, 10, 5, [3.4, 2.6, 1.2], 0.45, 0.05])
 					if not B.attract: KsU.sfx("repair", {"x": t.x, "z": t.z})
 			else: v.x += dx / d * sp; v.z += dz / d * sp; v.yaw = atan2(dx, dz)
 		elif v.state == "eng" and v.tower:

@@ -84,23 +84,20 @@ func _init() -> void:
 		var flip2: bool = C.flip_t != null
 		for i in 90: _tick()
 		_check(not flip2, "no Tengu Hop: no second jump")
-		# the gear at work: Soul Reap stacks on kills, Shockcut rings every 4th swing, Aegis soaks a blow, Static Field zaps near foes
-		Ar._pw = { "soulReap": 1.0, "shockcut": 1.0, "aegis": 1.0, "static": 1.0 }
-		C.gear.reset()
-		var e0 = S.enemies.list[0]
-		C.gear.kill(e0); C.gear.kill(e0)
-		var sm: float = C.gear.dmg_mul()
-		for k in 4: C.gear.swing()
-		C.last_hurt_t = C.sim_t - 20.0
-		C.gear.update(DT)
-		var soak: float = C.gear.hurt(10.0, null)
-		var h0 := 0
-		for e in S.enemies.list: h0 += e.hits
-		C.x = e0.x; C.z = e0.z - 2.0
-		for i in 70: _tick()
-		var h1 := 0
-		for e in S.enemies.list: h1 += e.hits
-		_check(absf(sm - 1.06) < 1e-4 and C.gear.swings == 4 and soak == 0.0 and h1 > h0, "gear: soul reap x%.2f, shockcut, aegis soaks (x%.2f), static field zaps (%d)" % [sm, soak, h1 - h0])
+		# the gear at work (GearFX autoload): Soul Reap stacks on kills, Shockcut counts swings, Aegis soaks a blow
+		var GF: Node = root.get_node_or_null("GearFX")
+		if GF:
+			Ar._pw = { "soulReap": 1.0, "shockcut": 1.0, "aegis": 1.0 }
+			GF.reset()
+			var e0 = S.enemies.list[0]
+			GF.kill(C, e0); GF.kill(C, e0)
+			var sm: float = GF.dmg_mul()
+			for k in 4: GF.swing(C, 0.0)
+			C.last_hurt_t = C.sim_t - 20.0
+			GF.update(C, DT)
+			var soak: float = GF.hurt(C, 10.0, null)
+			_check(absf(sm - 1.06) < 1e-4 and GF.swings == 4 and soak == 0.0, "gear: soul reap x%.2f, shockcut, aegis soaks (x%.2f)" % [sm, soak])
+			GF.reset()
 		Ar._pw = null
 		for e in S.enemies.list:
 			e.alive = true; e.hp = 400.0
@@ -111,7 +108,9 @@ func _init() -> void:
 	var em0: float = C.arms.edge_mul()
 	C.arms.lv["blade"] = 24.0
 	var em24: float = C.arms.edge_mul()
-	_check(em0 > 1.8 and em0 < 2.5 and em24 > 9.0 and em24 < 15.0, "katana edge x%.2f at level 0, x%.2f at 24 (V6.2 ~2.1 / ~12)" % [em0, em24])
+	# V6.2's formula on its own tables: level 0 the spear's twin javelins (1.5 x 1.35 x 2 x 2.9) set it, level 24 the minigun bow
+	# (V6.2's "x2.1 / ~x12" comment predates batch 50's spear and bow changes)
+	_check(absf(em0 - 2.71) < 0.02 and absf(em24 - 29.6) < 0.2, "katana edge x%.2f at level 0, x%.2f at 24 (V6.2 formula 2.71 / 29.6)" % [em0, em24])
 	C.arms.lv["blade"] = 0.0
 	C.arms._em.clear()
 

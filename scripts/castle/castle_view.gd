@@ -52,6 +52,9 @@ func build(s: int, instant: bool) -> void:
 	var g := Node3D.new()
 	g.name = "Stage%d" % s
 	var body := _inst(DIR + "stage_%d.scn" % s)
+	var wd := KsU.node("World")
+	var reg = wd.get("region") if wd else null
+	HOLES_MAT.set_shader_parameter(&"ash", 1.0 if reg is Dictionary and reg.get("base", "") == "ash" else 0.0)   # V6.2 castleStage's ash colours
 	if body:
 		g.add_child(body)
 		# the castle's own material with V6.2's KS_HOLES: a breached wall sector is cut away (Walls.push drives it)
@@ -216,7 +219,15 @@ func sync_banners(pop: bool) -> void:
 		b.scale = Vector3(k, 0.01 * k if pop else k, k)
 		group.add_child(b)
 		if pop and asc: asc.pops.append([b, 0.0, k])
-	if pop: KsU.sfx("enhance", {"x": 0, "z": 0, "level": mini(5, 1 + int(n / 16))})
+	if pop:
+		KsU.sfx("enhance", {"x": 0, "z": 0, "level": mini(5, 1 + int(n / 16))})
+		# V6.2 banPop's end: each new banner flashes once it has risen
+		var i0 := ban_shown
+		c._later.append([0.8, func():
+			var yy2: float = c.y + c.wall_h + 2.6 * c._k
+			for i in range(i0, n):
+				var a: float = c.banner_at(i)
+				KsU.fx(&"sparks", [cos(a) * R0, yy2, sin(a) * R0, 10, 5, [4, 3, 1.4], 0.5, 0.08]); KsU.fx(&"glow", [cos(a) * R0, yy2, sin(a) * R0, 2.2, [3, 2.4, 1], 0.4])])
 	ban_shown = n
 
 var asc: CastleAsc
@@ -242,6 +253,7 @@ func kit_lod(force := false) -> void:
 	var far := cam != null and cam.global_position.length_squared() > KIT_FAR * KIT_FAR
 	var hl: int = int(perf.get("hl")) if perf and perf.get("hl") != null else 0
 	var full := key != "lite" and key != "low" and not far and hl < 2
+	HOLES_MAT.set_shader_parameter(&"detail", {"lite": 0.0, "low": 1.0}.get(key, 2.0))   # V6.2 Q.detail (KS_CASTLE surfaces)
 	if not force and full == _kit_full: return
 	_kit_full = full
 	for G in [group, old_group, perim]:

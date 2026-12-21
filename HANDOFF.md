@@ -25,7 +25,7 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
    Brief 13 DONE (Dec 21): FX + sound parity, call site by call site over V6.2 sections 15, 16, 22 (see the Towers section's last item).
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-19 DONE (Dec 21)**, see "Captain + Arms" below. Chunk 19 = brief 12 (sound, FX, foes' blows, capDmg). Left: GearFX, edgeMul/swingSlash.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-19 DONE (Dec 21)**, see "Captain + Arms" below. Chunk 19 = brief 12 (sound, FX, foes' blows, capDmg); chunk 20 = edgeMul, iai flying slash, Tengu Hop gate, fire wave, GearFX hooks.
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
@@ -33,10 +33,10 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
 7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
-   ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. Still open: the ash-region castle colours (`--ash`),
-   the batch 53 card stat readout (statSnap/statShow), the breach's flying chunks / smoke and the boons' particle FX (FX thread: they
-   are KsU.fx calls already), banner sway (V6.2 swingT). For the FX thread: `Frac.clear()` doesn't reset `owed` (a new battle can wait up to 6 s), and headless sim
-   loops that draw no frames never decay it (castle_test calls Frac.update itself); Loot's `glow` call trips FxPool.add (castle_test log).
+   ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. **Brief 14 DONE (Dec 21)**: every V6.2 FX/sound
+   call site in castle, keep, boons, walls, sky artillery, units, villagers, guards, loot (see "Brief 14" below); card stat readout,
+   RoyalMark, GearFX, KS_CASTLE surfaces + cel light on the castle shader, ash colours (shader swap, no re-export), Frac.clear owed.
+   Captain.warCall (B, sets Units.royal) and the flame-wave gear hooks are done (Captain chunks 19-20); Loot's old `glow` / FxPool.add error no longer reproduces (15-wave castle_test, loot_test clean).
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -125,7 +125,8 @@ kit's fine relief, hidden on lite/low / past 150 m / horde governor) + `stage_<s
 radians, keepSpec, cannon slots, sniper windows, vents, pillars), `works_<s>.scn` at 16 stages (pieces `<work>_<n>_body/kit/kit_det`;
 CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 7 radius
 buckets x material 0..4; CastleView turns 7 copies and scales to the stage's radius), `gun_farm_<1..3>` / `gun_epic` (works cannons).
-The ash-region colour variant (`--ash`) is not exported yet (ash maps show the normal plaster).
+Ash-region colours are not exported: `ks_castle_holes.gdshader` swaps FIN.plaster -> #3a3330 and FIN.tile -> #1d1c1f at any shade
+when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6.2 castleStage did. `castle_shots.gd --map=10` shows it.
 
 **Autoloads**: `Castle` (`scripts/castle/castle.gd`), `Walls` (`walls.gd`). V6.2 names in snake_case, every number kept.
 - Profile = `Save.data.castle` (V6.2 SAVE.castle; `sim_p` overrides it for previews/sims: `castle_stage(s, works, tree)`,
@@ -163,6 +164,19 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
 - `Boons` (`boons.gd`): dragon (model exported by `export_castle.js <out> boons` -> `assets/castle/dragon.scn` + `dragon.json`,
   flies a centripetal Catmull-Rom over the busiest road), storm, comet (a stand-in emissive sphere), oil, volley, bell, kami,
   starfall, phoenix `rise()`. Stepped by Castle.update, reset by Castle.reset. Their FX are KsU.fx calls (bolt/ring/explosion/fire).
+- **Brief 14 (Dec 21, FX + sound parity)**: each ported function makes V6.2's own FX/sound calls (KsU.fx / KsU.sfx, V6.2 names):
+  batter / breach chunks + dust, enshrine / regrow dust, shop + ascension pops, `asc_show` (V6.2 ascShow: flares, slow-mo, banner,
+  godMode for big cards), `stat_snap` / `stat_show` (batch 53 card readout, CastleCards.take), `ambient_fx` (vents, pillars, braziers,
+  ward, rods), battery / aura / rod FX, keep muzzles + back-blast + `draw_links` ribbons + breechLoad, sky artillery launch / flight /
+  booms, every boon's particles (oil pour, bell dust ring, kami gusts, starfall crater, phoenix wings), walls open/close.
+  `royal_mark.gd` (RoyalMark, V6.2 ~28494) shows Units.royal; Castle.update ticks Units.royal. Castle shader: KS_CASTLE surfaces
+  (stone / plaster / wood / tile / thatch weathering + bump, fades 45-150 m, `detail` uniform from Perf tier in kit_lod) and the
+  cel `light()`. Banner sway needs nothing: banners.scn keeps V6.2's swingT spin data (CUSTOM0) and ks_vertex_pbr sways it.
+  Units (autoDead smoke, steam cone, exec glow, slash ribbons, flame / shot cones, chain, rail), villagers, guards, loot gems.
+  `GearFX` autoload (`scripts/meta/gear_fx.gd`, V6.2 GearFX 35383-35574): gear specials, hooked from captain.gd (update/land/hurt/
+  hit/kill/swing/dodge, dmg_mul). Shots: `xvfb-run -a godot --rendering-driver vulkan --path . --script tests/castle_fx_shot.gd`
+  (breach, keep fire, asc_show, boons, phoenix). Under llvmpipe set `FX.manual = true` and step `FX.update(1/30)` per frame, or the
+  particles age out between slow frames.
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
   seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix; sky artillery at levels 1/12/25; 149 ascension parts + 56 banners at stage 40. `castle_shots.gd -- --asc=0.6 --breach` shows the parts, banners and two breaches. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
@@ -546,8 +560,15 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   the FPV shot clock or TPA's cyR/cyQ/cySpan), stab sparks, throwables' beam/sparks/ribbons, hornet trails and bursts, PA FX.
   Captain sets `Sfx.set_listener` while on foot. Unplayed ids: iaiCut, capDown, tele now play; breechLoad is only Keep/castle in V6.2.
   Clip: `tests/captain_combo.gd` (Movie Maker, command in the file; render in project files port/captain/captain_combo.mp4).
-  Not ported: GearFX (V6.2 35383-35573, the 60 gear abilities: nobody owns it yet), Arms.edgeMul + swingSlash (katana edge
-  scaling, the iai's flying slash), MK.twin's left-hand share in cut_hit; double jump needs tenguHop in V6.2 (Godot always allows).
+  Not ported: MK.twin's left-hand share in cut_hit.
+- Chunk 20 (Dec 21): the katana's edge `CapArms.edge_mul()` (V6.2 Arms.edgeMul: SWORD_BEAT x the best ranged line's single-target
+  pow0 at the same level / HP_BAR.capDps, x prestige; on V6.2's current tables x2.71 at level 0, x29.6 at 24: V6.2's own "x2.1 / x12"
+  comment is stale) on every cut of his own, the katana waves and art_dmg; the charged iai throws `swing_slash` (V6.2 swingSlash,
+  the "slash" projectile hugging the ground). The double jump needs the gear's Tengu Hop (or the automaton), as V6.2. Fire Wave
+  gear (twinWave / dragonBreath) in `_fire_wave` on every 2nd swing. GearFX (autoload by brief 14) now also gets kill() from cuts and
+  arts (`Captain.art_kill`) and dmg_mul in art_dmg; GearFX.update / kill now use the captain's own clock (C.sim_t: last_hurt_t and
+  combat_t are on it; Game.sim_t is not). The run-smoothness flake: the stance walk speed (0.8) snapped when guard_k crossed 0.6
+  (a 2 m/s step in the stride, faithful to V6.2 but felt); `stance_mk` now eases it, so the check reads 0.99 every run.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 

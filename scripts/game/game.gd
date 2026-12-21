@@ -371,6 +371,7 @@ func upgrade(t: Variant, id: String) -> bool:
 ## V6.2 Tower.buyRepair
 func repair(t: Variant) -> bool:
 	if t == null or not t.form: return false
+	if t.has_method("buy_repair"): return t.buy_repair()
 	var c: float = t.repair_cost()
 	if c <= 0 or not Nb.do("Loot", "spend", [c], false): return false
 	t.repair(1e9)

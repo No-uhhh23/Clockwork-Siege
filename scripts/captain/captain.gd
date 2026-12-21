@@ -110,6 +110,7 @@ var real_t := 0.0
 var src := CapSrc.new()   # (an Object: Combat.Proj.src is typed)
 var cmd = null      # the barracks whose squad he leads (Units.command sets it; V6.2 Captain.cmd)
 var stomp_cd := 0.0
+var _g_leap := false        # a leap ended this step (GearFX.land: Featherfall)
 var pilot = null    # the automaton he drives while leading (V6.2 Captain.pilot): {grade, style, arms, st, rig, saved, t, hp, hp_max}
 const CMD_DMG := 1.35
 const CMD_ARMOR := 40.0
@@ -650,6 +651,8 @@ func hurt(d: float, from = null) -> void:
 		return
 	var m := armor_mul() * ((0.2 if _pw("ironGuard") > 0.0 else 0.35) if guard else 1.0)
 	if act != null and (act.kind == "hamCharge" or act.kind == "whirl"): m *= 0.6   # batch 46: winding up / whirling, he shrugs off part
+	var GF := _n("GearFX")
+	if GF: m *= GF.hurt(self, d, from)   # batch 15: gear abilities (thorns, retort blast, aegis...)
 	if m <= 0.0: last_hurt_t = sim_t; combat_t = sim_t; return
 	hp -= d * m
 	if ctl and from != null and ev(from, "x") != null and d * m > hp_max * 0.01:
@@ -839,10 +842,15 @@ func step(dt: float, real_dt: float) -> void:
 		_clear_hits()
 		return
 	if mode == "leap":
+		_g_leap = true
 		update_leap(real_dt, dt)
 		if ctl: update_camera(real_dt)
 		_clear_hits()
 		return
+	var GF := _n("GearFX")   # batch 15: gear abilities (Featherfall on landing, then the per-step ones)
+	if GF:
+		if _g_leap: _g_leap = false; GF.land(self)
+		GF.update(self, dt)
 	if mode == "keep":   # manning the keep's weapon (Keep drives the view; he waits hidden)
 		_clear_hits()
 		return
@@ -912,7 +920,7 @@ func update_control(real_dt: float, dt: float) -> void:
 	if l > 0.0 and free:
 		var vx := (fx * mz + fz * mx) / l
 		var vz := (fz * mz - fx * mx) / l
-		var k := 0.45 if guard else (CapArt.AXE.whirl.walk if whirl else (CapArt.HAM.walk if A != null and A.kind == "hamCharge" else (0.3 if charging else ((1.72 if wind_step and pilot == null else 1.5) if sprint else lerpf(1.0, 0.8, stance_mk)))))
+		var k := 0.45 if guard else (CapArt.AXE.whirl.walk if whirl else (CapArt.HAM.walk if A != null and A.kind == "hamCharge" else (0.3 if charging else ((1.72 if wind_step and pilot == null else 1.5) * (1.35 if float(get_meta("surge_t", 0.0)) > sim_t and pilot == null else 1.0) if sprint else lerpf(1.0, 0.8, stance_mk)))))
 		if sprint and wind_step and pilot == null and randf() < dt * 30.0:   # Wind Step: the air streams off him
 			fxa(&"add", [x - vx * 0.6, y + 0.3 + randf() * 1.2, z - vz * 0.6, -vx * 2.0, 0.5, -vz * 2.0, 0.35, 0.25, 0.05, [1.6, 2.4, 2.6], 0.6])
 		var sp := speed * k * wade_mul()
@@ -1098,6 +1106,8 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	act = { kind = "cut", M = M, idx = idx, last = fin if flurry or dual else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
 		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if (flurry or (dual and dmode == 2)) and not fin else 0, echoed = false, bonus = bonus }
 	buf = false; combat_t = sim_t
+	var GF := _n("GearFX")
+	if player and GF: GF.swing(self, float(aim_yaw) if aim_yaw != null else yaw)   # batch 15: Shockcut
 	if player and pilot == null: _fire_wave()
 	Bus.emit("captainCut", M.get("id", ""), idx)
 
@@ -1170,6 +1180,8 @@ func start_dodge(dx: float, dz: float) -> void:
 	iframe_t = 0.26; dash_cd = 0.5; buf = false
 
 	snd("dodge", { possessed = true, x = x, z = z })
+	var GF := _n("GearFX")
+	if GF: GF.dodge(self, x, z)   # batch 15: Thunder Dash
 
 ## the finisher's (and the plunge's) shockwave: a ring of force where he lands
 func quake(A, Q: Dictionary, off: float) -> void:
@@ -1577,7 +1589,8 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 	var ML := art.art() if mine else ""
 	if ML == "": ML = "blade"
 	# batch 15: Soul Reap; batch 20/39: the katana's edge (Arms.edgeMul) sharpens every cut of his own
-	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * dmg_mul() * (arms.edge_mul() * float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine else 1.0)
+	var GF := _n("GearFX")
+	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * dmg_mul() * (GF.dmg_mul() if GF and pilot == null else 1.0) * (arms.edge_mul() * float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine else 1.0)
 	var s_ = strike_src()
 	# the hammer sends foes flying (out from him and along the swing); a blow that would break a small one hits it out of the field
 	var flown := false
@@ -1626,6 +1639,7 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 		fxa(&"rib", [[tp.x, tp.y, tp.z, mxp, myp, mzp, px, py + 0.3, pz], 0.1, [0.5, 0.5, 0.55], 0.18, true])
 		fx(&"dir_sparks", [px, py, pz, 0, 1, 0, 8, 6, [3.6, 3.2, 2.2], 0.3, 0.06])
 		if e is Object and "dive_t" in e: e.dive_t = 0.0
+	if A.player and GF: GF.hit(self, e, dmg, crit > 0.0, A)   # batch 15: gear abilities
 	if not ev(e, "alive", true):
 		on_cut(e)
 		if A.player: _gear_kill(e)
@@ -1659,6 +1673,8 @@ func gear_dmg_mul() -> float:
 
 func on_cut(e) -> void:
 	kills += 1
+	var GF := _n("GearFX")
+	if GF: GF.kill(self, e)
 	Bus.emit("captainKill", e)
 	var B := _n("Battle")
 	if B and B.get("attract"): return
