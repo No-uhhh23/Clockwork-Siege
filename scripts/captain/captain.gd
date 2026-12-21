@@ -85,6 +85,11 @@ var hit_dir := 0.0
 var kbx := 0.0
 var kbz := 0.0
 var kills := 0
+var _xp_frac := 0.0
+var wind_step := false      # boots maxed (Armory windStep)
+var magnet_r := 5.0         # loot pickup reach (Loot reads it)
+var look_from_gear := true  # batch 16: his look is his armour's (gear_look); the captain test scene turns it off
+var _look_key := ""
 var sim_t := 0.0
 var real_t := 0.0
 var src := { dmgScale = 1.0, possessed = false, kind = "captain" }
@@ -236,7 +241,7 @@ static func seg_seg(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -> Dicti
 func alive() -> bool: return rig != null and mode != "down"
 
 ## Put him on the field (parent: the battle scene's 3D root). tier = the castle's level (CAP_TIER), stage = his look 1..10.
-func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ := -1) -> void:
+func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ := -1) -> void:
 	despawn()
 	if parent == null:   # Battle.start spawns him with no parent: the battle scene (Game), else the World's root
 		var G := _n("Game")
@@ -245,10 +250,15 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 1, stage_ :
 			p = Node3D.new(); p.name = "CaptainField"; get_tree().root.add_child(p)
 		parent = p
 	_root = parent
-	tier = clampi(tier_, 1, 6)
-	stage = stage_ if stage_ > 0 else CAP_STAGE_BASE[tier]
+	var Ca := _n("Castle")
+	tier = clampi(tier_ if tier_ > 0 else (int(Ca.level) if Ca else 1), 1, 6)
+	kills = 0
+	stage = stage_ if stage_ > 0 else look_stage()
 	rig = CapRig.new()
-	rig.load_look(stage, arms.weapon_id())
+	var lk := gear_look()
+	_look_key = lk
+	if lk != "": rig.load_look(stage, arms.weapon_id(), "looks", lk)
+	else: rig.load_look(stage, arms.weapon_id())
 	parent.add_child(rig.root)
 	trail = CapTrail.new()
 	parent.add_child(trail)
@@ -282,14 +292,81 @@ func set_look(stage_: int) -> void:
 	_root.add_child(rig.root)
 	_ps_on = false
 
-func refresh_stats() -> void:
+## V6.2 refreshStats: the castle tier's base + his gear (Armory.power), the forge, castle flags / boons / charms, his level, the rank.
+## rebuild: swap to the look his gear now gives him (only when it changed; "force" always), never while piloting.
+func refresh_stats(rebuild = false) -> void:
 	var T: Dictionary = CAP_TIER[tier]
-	hp_max = T.hp
-	armor = T.armor
-	dmg_base = T.dmg
-	speed = 10.0
-	hop_range = HOP_RANGE
-	reach = 2.4
+	var Ar := _n("Armory")
+	var Ca := _n("Castle")
+	var Me := _n("Meta")
+	var pw := func(k: String) -> float: return float(Ar.power(k)) if Ar and Ar.has_method("power") else 0.0
+	var cs := func(f: String, k: String) -> float: return float(Ca.call(f, k)) if Ca and Ca.has_method(f) else 0.0
+	var forge: float = cs.call("work", "forge")
+	var old_max := hp_max
+	var lv1 := lv() - 1
+	var LS: Dictionary = CAP_LV_STEP
+	hp_max = (float(T.hp) + pw.call("hp") + 20.0 * cs.call("flag_n", "capHp") + LS.hp * lv1 + 12.0 * cs.call("boon", "edge") + 30.0 * cs.call("boon", "e_blade")) * (1.0 + pw.call("hpPct") / 100.0)
+	armor = float(T.armor) + pw.call("armor") + 10.0 * forge + LS.armor * lv1
+	var rank: float = float(Me.rank_dmg()) if Me and Me.has_method("rank_dmg") else 1.0
+	var bmul: float = float(Ca.mul("blade")) if Ca and Ca.has_method("mul") else 1.0
+	dmg_base = float(T.dmg) * (1.0 + LS.dmg * lv1) * (1.0 + pw.call("dmg") / 100.0) * (1.0 + 0.2 * forge) * rank * bmul * (1.0 + 0.15 * cs.call("charm", "blade")) \
+		* (1.0 + 0.12 * cs.call("boon", "edge")) * (1.0 + 0.25 * cs.call("boon", "e_blade"))
+	speed = 10.0 * (1.0 + pw.call("speed") / 100.0)
+	wind_step = pw.call("windStep") > 0.0
+	magnet_r = 5.0 + pw.call("magnet") + 2.0 * cs.call("flag_n", "magnet")
+	hop_range = HOP_RANGE + pw.call("leap") + 4.0 * cs.call("flag_n", "leap")
+	reach = 2.4 + pw.call("reach")
+	if hp > 0.0 and old_max > 0.0: hp = minf(hp_max, hp + maxf(0.0, hp_max - old_max))
+	if rebuild and rig != null and pilot == null:
+		var lk := gear_look()
+		if lk != "" and (rebuild is String and rebuild == "force" or lk != _look_key):
+			_look_key = lk
+			var vis: bool = rig.g.visible
+			rig.load_look(stage, arms.weapon_id(), "looks", lk)
+			if _root: _root.add_child(rig.root)
+			rig.g.visible = vis
+			_ps_on = false
+
+## the castle rose a level mid-battle: his base tier, a fresh look floor, full health
+func on_castle_up() -> void:
+	var Ca := _n("Castle")
+	if Ca: tier = clampi(int(Ca.level), 1, 6)
+	kills = 0
+	stage = maxi(stage, look_stage())
+	refresh_stats("force")
+	hp = hp_max
+	if rig and mode != "tower":
+		Bus.emit("fx", "glow", { x = x, y = y + 2.0, z = z, r = 5.0, col = [3, 2.4, 1] })
+		Bus.emit("fx", "ring", { x = x, y = y + 0.2, z = z, r = 3.0, col = [3, 2.4, 1] })
+
+# ---------------------------------------------------------------- his level (V6.2 batch 7/14/37: SAVE.capXp, earned by his own cuts)
+const CAP_LV_STEP := { dmg = 0.03, hp = 5.0, armor = 0.5 }
+const CAP_XP := { XS = 1, S = 2, M = 3, L = 5, XL = 8, XXL = 12 }
+const CAP_LV_MAX := 999
+static func cap_lv_need(L: int) -> int: return 10 + 6 * (L - 1)
+static func cap_level(xp: float) -> Dictionary:
+	var L := 1
+	var x := maxf(0.0, xp)
+	while L < CAP_LV_MAX and x >= cap_lv_need(L):
+		x -= cap_lv_need(L); L += 1
+	return { lv = L, into = x, need = cap_lv_need(L), pct = 1.0 if L >= CAP_LV_MAX else x / cap_lv_need(L) }
+func _save_data() -> Dictionary:
+	var Sv := _n("Save")
+	return Sv.data if Sv and Sv.get("data") is Dictionary else {}
+func lv() -> int: return int(cap_level(float(_save_data().get("capXp", 0))).lv)
+## the look: the castle's tier sets the floor, his level can carry him up to 3 looks past it
+func look_stage() -> int:
+	var base: int = CAP_STAGE_BASE[tier]
+	return clampi(maxi(base, mini(1 + (lv() - 1) / 3, base + 3)), 1, 10)
+
+## batch 16: in a battle his look is his armour's (assets/models/looks/t<N>: every slot at tier N; N = the armour-weighted average
+## of the five slots' look tiers, as capLookSets weighs his build). "" = no Armory or look_from_gear off: the stage looks.
+func gear_look() -> String:
+	var Ar := _n("Armory")
+	if not look_from_gear or Ar == null or not Ar.has_method("look_tier"): return ""
+	var n: float = 2.0 * Ar.look_tier("armor") + Ar.look_tier("boots") + Ar.look_tier("helmet") + Ar.look_tier("weapon") + Ar.look_tier("banner")
+	var t := clampi(roundi(n / 6.0), 0, 12)
+	return "t%d" % t if ResourceLoader.exists("res://assets/models/looks/t%d.glb" % t) else ""
 
 func armor_mul() -> float: return 100.0 / (100.0 + armor + (CMD_ARMOR if cmd != null else 0.0)) * (0.5 if cmd != null else 1.0)
 func S() -> float: return float(pilot.rig.meta.get("S", 2.0)) if pilot != null else CAP_SCALE
@@ -1062,9 +1139,40 @@ func cut_hit(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> void:
 	if not ev(e, "alive", true): on_cut(e)
 
 ## a foe falls to his hand (blade, wave, slam or thrown axe)
+## rams cut down by his own hand earn captain XP (bigger rams more; hordes by their lean share); levels and looks follow
 func on_cut(e) -> void:
 	kills += 1
 	Bus.emit("captainKill", e)
+	var B := _n("Battle")
+	if B and B.get("attract"): return
+	var D := _save_data()
+	if D.is_empty(): return
+	var L0 := lv()
+	var st0 := stage
+	var gain := 0
+	if ev(e, "boss", false): gain = 60
+	elif ev(e, "warlord", false): gain = 25
+	elif ev(e, "brute", false): gain = 12
+	else:
+		var HD: Dictionary = KsData.table("horde")
+		var W := _n("Waves")
+		var rw: float = float(W.siege.reward("xp")) if W and W.get("siege") else 1.0
+		_xp_frac += float(CAP_XP.get(str(ev(e, "size", "M")), 2)) * float(HD.get("xp", 1.0)) / maxf(0.01, float(ev(e, "lk", 1.0))) * rw
+		gain = floori(_xp_frac); _xp_frac -= gain
+		if gain <= 0: return
+	D.capXp = float(D.get("capXp", 0)) + gain
+	if B and B.get("stats") is Dictionary: B.stats.capXp = float(B.stats.get("capXp", 0)) + gain
+	var L1 := lv()
+	if L1 > L0:
+		stage = look_stage()
+		refresh_stats(stage != st0)
+		hp = minf(hp_max, hp + hp_max * 0.35)
+		Bus.emit("fx", "glow", { x = x, y = y + 2.0, z = z, r = 4.0, col = [2.4, 2.2, 1.2] })
+		Bus.emit("fx", "ring", { x = x, y = y + 0.2, z = z, r = 3.0, col = [3, 2.4, 1] })
+		Bus.emit("sfx", "levelUp", {})
+		Bus.emit("captainLevel", L1, stage != st0)
+	if stage != st0:
+		Bus.emit("captainPromoted", stage)
 
 func _damage_kind(e, dmg: float, kind: String) -> void:
 	var E := _n("Enemies")
