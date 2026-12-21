@@ -8,11 +8,22 @@ extends AudioStream
 var src: AudioStream
 var _pb: Array[AudioStreamPlayback] = []
 
-func _init(s: AudioStream = null) -> void: src = s
+var length := 0.0   # seconds
+
+func _init(s: AudioStream = null) -> void:
+	src = s
+	if s: length = s.get_length()
+
+## is a decoder free to hand out (made and no longer heard)?
+func rested() -> bool:
+	for i in _pb.size(): if _pb[i].get_reference_count() <= 2: return true   # 2 = this array and the call
+	return false
 
 ## make n decoders ahead of time (KsAu.warm_step does the common battle sounds while the menus are up)
 func warm(n: int) -> void:
 	while _pb.size() < n: _pb.append(src.instantiate_playback())
+
+func decoders() -> int: return _pb.size()
 
 func _instantiate_playback() -> AudioStreamPlayback:
 	for p in _pb:
@@ -22,6 +33,7 @@ func _instantiate_playback() -> AudioStreamPlayback:
 		return p
 	var q := src.instantiate_playback()
 	_pb.append(q)
+	KsAu.want_spare(self)
 	return q
 
 func _get_length() -> float: return src.get_length()

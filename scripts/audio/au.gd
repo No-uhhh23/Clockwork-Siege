@@ -134,3 +134,15 @@ static func warm_step() -> void:
 	if _warm_todo.is_empty(): return
 	var t := take(_warm_todo.pop_back()) as KsTake
 	if t: t.warm(1)
+
+## A take that had to make a decoder in the middle of a play() gets one more ahead of the next time, in a frame that starts
+## no sound (Sfx._run_go): ~0.14 MB each, only for the sounds this battle really piles up.
+const SPARES := 6                    # decoders a take may hold before it stops asking
+static var _spare: Array[KsTake] = []
+static func want_spare(t: KsTake) -> void:
+	if t.decoders() < SPARES and not _spare.has(t): _spare.append(t)
+
+static func spare_step() -> void:
+	if _spare.is_empty(): return
+	var t: KsTake = _spare.pop_front()
+	t.warm(t.decoders() + 1)

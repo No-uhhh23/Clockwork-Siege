@@ -556,6 +556,10 @@ func _tick(dt: float) -> void:
 	var tl: Array = T.list if T and T.get("list") is Array else []
 	for t in tl:
 		if t.engineer != null and t.form and not (t.dur <= 0): mags.append({"x": t.x, "y": t.y + 2, "z": t.z, "r": ENG_LOOT_R, "o": t})
+	var nm := mags.size()
+	var mx := PackedFloat64Array(); var mz := PackedFloat64Array(); var mr := PackedFloat64Array()
+	for m in mags: mx.append(m.x); mz.append(m.z); mr.append(m.r * m.r)
+	var castle_y := NAN   # looked up once a step, when a coin is on its way home
 	var n := 0
 	for i in coins.size():
 		var c := coins[i]
@@ -569,19 +573,21 @@ func _tick(dt: float) -> void:
 				if c.vy < -2: c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6
 				else: c.st = 1; c.vx = 0.0; c.vz = 0.0; c.vy = 0.0
 		if c.st != 2 and c.t > 0.35:
-			for m in mags:
-				var dx: float = m.x - c.x; var dz: float = m.z - c.z
-				if dx * dx + dz * dz < m.r * m.r: c.st = 2; c.tgt = m.o; c.t = 0.0; break
+			var cx := c.x; var cz := c.z
+			for j in nm:
+				var dx := mx[j] - cx; var dz := mz[j] - cz
+				if dx * dx + dz * dz < mr[j]: c.st = 2; c.tgt = mags[j].o; c.t = 0.0; break
 		if c.st == 2:
 			var tg: Variant = c.tgt
 			var tx := 0.0; var ty := 3.0; var tz := 0.0
 			if tg is String:   # the castle
-				ty = float(Nb.v("Castle", "y", 0.0)) + 3.0
+				if is_nan(castle_y): castle_y = float(Nb.v("Castle", "y", 0.0))
+				ty = castle_y + 3.0
 			elif is_instance_valid(tg):
 				tx = float(tg.x); tz = float(tg.z)
 				ty = float(tg.y) + (1.4 if tg == C else 2.5)
 			var dx: float = tx - c.x; var dy: float = ty - c.y; var dz: float = tz - c.z
-			var l := KsU.hyp3(dx, dy, dz); if l == 0: l = 1.0
+			var l := sqrt(dx * dx + dy * dy + dz * dz); if l == 0: l = 1.0
 			var sp: float = 6.0 + c.t * 30.0
 			if l < 0.7 or c.t > 3:
 				add_gold(maxf(1.0, c.v * 0.5 if c.half else c.v), c.x, c.z, c.half)
@@ -592,7 +598,8 @@ func _tick(dt: float) -> void:
 				continue
 			var k := minf(1.0, sp * dt / l)
 			c.x += dx * k; c.y += dy * k + sin(c.t * 9) * 0.02; c.z += dz * k
-		coins[n] = c; n += 1
+		if n != i: coins[n] = c
+		n += 1
 	coins.resize(n)
 	# relics: bob, spin, a pillar of light
 	for r in relics:
@@ -698,7 +705,8 @@ func render() -> void:
 		if n >= COIN_CAP: continue
 		var s2: float = maxf(0.4, 1 - c.t * 0.5) * 1.2 if c.st == 2 else 1.35
 		var y2: float = c.y + (sin(T * 2 + c.ph) * 0.06 if c.st == 1 else 0.0)
-		_coin_mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, T * 3 + c.ph).scaled(Vector3.ONE * s2), Vector3(c.x, y2, c.z)))
+		var a := T * 3 + c.ph; var ca := cos(a) * s2; var sa := sin(a) * s2   # = Basis(Vector3.UP, a).scaled(s2)
+		_coin_mm.set_instance_transform(n, Transform3D(Vector3(ca, 0.0, -sa), Vector3(0.0, s2, 0.0), Vector3(sa, 0.0, ca), Vector3(c.x, y2, c.z)))
 		n += 1
 	_coin_mm.visible_instance_count = n
 	for k in GEMS: (_gem_mm[k] as MultiMesh).visible_instance_count = gc[k]

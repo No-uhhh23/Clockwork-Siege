@@ -762,7 +762,10 @@ func castle_panel(v: VBoxContainer) -> void:
 func _update_boss() -> void:
 	var bosses := []
 	for e in Nb.v("Enemies", "list", []):
-		if e.alive and ((e.boss or e.warlord) if e is Foe else (e.get("boss") or e.get("warlord"))): bosses.append(e)
+		if e is Foe:
+			var f: Foe = e
+			if (f.boss or f.warlord) and f.alive: bosses.append(e)
+		elif e.alive and (e.get("boss") or e.get("warlord")): bosses.append(e)
 	bosses = bosses.slice(0, BOSS_BARS)
 	var key := ""
 	for e in bosses: key += "%d:%d:%d|" % [e.get_instance_id() if e is Object else 0, ceili(e.hp), ceili(e.get("plates") if e.get("plates") else 0)]
@@ -786,22 +789,23 @@ func _draw_overlay() -> void:
 	if cam == null: return
 	_loot_arrows(cam)
 	var n := 0
+	var back := Color(0, 0, 0, 0.6); var red := Color("#ff5a3a")
 	for e in Nb.v("Enemies", "list", []):
-		if not e.alive: continue
 		var p3: Vector3; var hk: float
 		if e is Foe:
 			var f: Foe = e
-			if f.hp >= f.max_hp or f.boss or f.warlord or f.def.get("size") in ["XS", "S"]: continue
+			if f.hp >= f.max_hp or not f.alive or f.boss or f.warlord or f.size == "S" or f.size == "XS": continue
 			p3 = Vector3(f.x, f.y + 2.2 * (f.scale if f.scale else 1.0), f.z); hk = f.hp / f.max_hp
 		else:
+			if not e.alive: continue
 			var mh: float = Nb.gv(e, "maxHp", 1.0)
 			if e.hp >= mh or e.get("boss") or e.get("warlord") or (e.get("def") and e.def.get("size") in ["XS", "S"]): continue
 			p3 = Vector3(e.x, float(e.get("y") if e.get("y") != null else 0.0) + 2.2 * float(e.get("scale") if e.get("scale") else 1.0), e.z); hk = e.hp / mh
 		if cam.is_position_behind(p3): continue
 		var p := cam.unproject_position(p3)
 		var w := 26.0
-		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w, 4)), Color(0, 0, 0, 0.6))
-		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w * clampf(hk, 0, 1), 4)), Color("#ff5a3a"))
+		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w, 4)), back)
+		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w * clampf(hk, 0, 1), 4)), red)
 		n += 1
 		if n > 120: break
 

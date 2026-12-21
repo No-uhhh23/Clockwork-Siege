@@ -69,6 +69,8 @@ func _init() -> void:
 	while FR.q.size() or FR._job >= 0:
 		FR._jobs(); await process_frame
 	horde(n)
+	var tw := Time.get_ticks_msec()   # --warm: sounds are read from disk first, as in the real game (headless skips that)
+	while OS.get_cmdline_user_args().has("--warm") and Time.get_ticks_msec() - tw < 25000 and (not G.warm.idle() or KsAu._warm_todo.size()): await process_frame
 	for i in 5: await process_frame
 	var procs: Array = []; var stack: Array = [root]
 	while stack.size():

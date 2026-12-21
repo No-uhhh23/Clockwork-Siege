@@ -32,6 +32,7 @@ var bi := {}              # bone name -> index
 var rest := {}            # bone name -> rest position (parent space)
 var ko := true
 var _ko_t := []
+var _ky := PackedFloat64Array(); var _kx := PackedFloat64Array(); var _kz := PackedFloat64Array(); var _kc := PackedFloat64Array()   # _ko_t's columns, for _deep
 var arms := {}            # "R"/"L" -> { up, fore, hand (bone idx), S (shoulder in spine space), koT, pen }
 var spine_t := Transform3D()   # the spine's transform in g space, this frame
 var _ko_yaw := 0.0
@@ -63,6 +64,8 @@ func load_look(stage_: int, weapon_id_: String = "", cat := "captain", id := "")
 	weapon = g.get_node("weapon")
 	w = meta.get("w", {}).duplicate()
 	_ko_t = _ko_table()
+	_ky.clear(); _kx.clear(); _kz.clear(); _kc.clear()
+	for r in _ko_t: _ky.append(r[0]); _kx.append(r[1]); _kz.append(r[2]); _kc.append(r[3])
 	if weapon_id_ != "":
 		set_weapon(weapon_id_)
 
@@ -341,40 +344,65 @@ func _push_out(p: Vector3, r: float) -> float:
 	return moved
 var _last_pushed := Vector3.ZERO
 
-func _arm_pen(S: Vector3, E: Vector3, W: Vector3) -> float:
+## _depth without the way out, on the table's columns: the elbow search below asks it hundreds of times a frame
+const KO_HEAD := Vector3(0, 0.62, 0.02)
+const KO_HEAD_R := 0.135
+func _deep(p: Vector3, r: float) -> float:
+	var best := maxf(0.0, KO_HEAD_R + r - (p - KO_HEAD).length())
+	var last := _ky.size() - 1
+	var y := p.y
+	if y < _ky[0] - r or y > _ky[last] + r * 0.5: return best
+	var i := 0
+	while i < last - 1 and y > _ky[i + 1]: i += 1
+	var t := clampf((y - _ky[i]) / (_ky[i + 1] - _ky[i]), 0.0, 1.0)
+	var rx := lerpf(_kx[i], _kx[i + 1], t) + r
+	var rz := lerpf(_kz[i], _kz[i + 1], t) + r
+	var ex := p.x / rx
+	var ez := (p.z - lerpf(_kc[i], _kc[i + 1], t)) / rz
+	var e := sqrt(ex * ex + ez * ez)
+	return best if e >= 1.0 else maxf(best, (1.0 - e) * minf(rx, rz))
+
+const PEN_UP: Array[float] = [0.45, 0.7, 1.0]
+const PEN_FORE: Array[float] = [0.25, 0.5, 0.75, 1.0]
+const R_UP := 0.034
+const R_FORE := 0.03
+## how deep the whole arm is in the body; gives up (any value >= enough) once it is past `enough`
+func _arm_pen(S: Vector3, E: Vector3, W: Vector3, enough := INF) -> float:
 	var pen := 0.0
-	for t in [0.45, 0.7, 1.0]:
+	for t in PEN_FORE:
+		pen += _deep(E.lerp(W, t), R_FORE)
+		if pen >= enough: return pen
+	for t in PEN_UP:
 		var v := S.lerp(E, t)
-		pen += _depth(v, KO.rUp * (0.55 if v.y > KO.shoulderY else 1.0))
-	for t in [0.25, 0.5, 0.75, 1.0]:
-		pen += _depth(E.lerp(W, t), KO.rFore)
+		pen += _deep(v, R_UP * (0.55 if v.y > 0.33 else 1.0))
+		if pen >= enough: return pen
 	return pen
 
 ## every elbow on the circle round S->W reaches the same wrist: take the one that keeps the arm out of the body
 func _keep_out(A: Dictionary, S: Vector3, E: Vector3, W: Vector3, d: Vector3, x: float, h: float, pp: Vector3) -> Vector3:
-	var q := d.cross(pp).normalized()
-	var C := S + d * x
 	var last: float = A.koT
-	var pen0 := _arm_pen(S, E, W)
-	if pen0 < 0.002 and absf(last) < 0.02:
+	if absf(last) < 0.02 and _arm_pen(S, E, W, 0.002) < 0.002:
 		A.koT = 0.0
 		return E
-	var at := func(th: float) -> Vector3: return C + pp * (h * cos(th)) + q * (h * sin(th))
-	var cost := func(th: float) -> float: return _arm_pen(S, at.call(th), W) * 40.0 + KO.wPole * (1.0 - cos(th)) + KO.wLast * (1.0 - cos(th - last))
+	var q := d.cross(pp).normalized()
+	var C := S + d * x
+	var n: int = KO.n
 	var best := 0.0
-	var bc: float = cost.call(0.0)
-	var cl: float = cost.call(last)
-	if cl < bc: bc = cl; best = last
-	for i in KO.n:
-		var th := -PI + (i + 0.5) * TAU / KO.n
-		var c: float = cost.call(th)
+	var bc := INF
+	# the pose's own elbow, last frame's, n round the circle, then a touch to either side of the best
+	for i in n + 4:
+		var th := 0.0
+		if i == 1: th = last
+		elif i >= n + 2: th = best + (-0.12 if i == n + 2 else 0.12)
+		elif i > 1: th = -PI + (i - 1.5) * TAU / n
+		var ct := cos(th)
+		var turn: float = 0.06 * (1.0 - ct) + 0.12 * (1.0 - cos(th - last))   # KO.wPole, KO.wLast
+		if turn >= bc: continue   # already worse than the best, however free the arm is there
+		var c := _arm_pen(S, C + pp * (h * ct) + q * (h * sin(th)), W, (bc - turn) / 40.0) * 40.0 + turn
 		if c < bc: bc = c; best = th
-	for dd in [-0.12, 0.12]:
-		var c2: float = cost.call(best + dd)
-		if c2 < bc: bc = c2; best += dd
 	var th2 := last + clampf(angle_difference(last, best), -KO.maxStep, KO.maxStep)
 	A.koT = th2
-	return at.call(th2)
+	return C + pp * (h * cos(th2)) + q * (h * sin(th2))
 
 ## move a held thing so its grip points (local y on it) sit outside the body
 func _ko_push(obj: Node3D, gys: Array) -> void:

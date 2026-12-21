@@ -143,43 +143,74 @@ func _hidden(e: Variant) -> bool:
 	if e is Foe: return (e as Foe).smoke and (e as Foe).reveal_t <= 0.0 and not _detect
 	return bool(e.get("smoke")) and float(Nb.gv(e, "reveal_t", 0.0)) <= 0.0 and not _detect
 
-class Cell:
-	var n := 0; var x := 0.0; var z := 0.0; var l: Array = []
+# the foes sorted for one draw, in one pass over the horde (_scan). A cell = one square of the field: how many foes, where on
+# average, and the foes themselves up to MH.min (past that it is a red patch, and the foes are not drawn one by one)
+var _cell_of := {}                    # square -> index in the arrays below
+var _cn := PackedInt32Array(); var _cx := PackedFloat64Array(); var _cz := PackedFloat64Array(); var _cl: Array[Array] = []
+var _big: Array = []
+var _hunting := false
+
+func _scan(c: Vector2, sc: float) -> void:
+	_cell_of.clear(); _cn.clear(); _cx.clear(); _cz.clear(); _cl.clear(); _big.clear()
+	_raw.fill(0)
+	var Th: Variant = Nb.v("Game", "threat")
+	_hunting = Th != null and bool(Th.get("hunting"))
+	var cz := maxf(float(MH.cell), 7.0 / maxf(0.05, sc))
+	var least := int(MH.min)
+	var N := int(EG.n)
+	var WT: Dictionary = EG.w
+	var wb := float(EG.boss); var ww := float(EG.warlord)
+	var ox := _hw - c.x; var oy := _hw - c.y
+	for e in Nb.v("Enemies", "list", []):
+		if not e.alive: continue
+		var ex: float; var ez: float; var th: int; var w := 0.0
+		if e is Foe:
+			var f: Foe = e
+			ex = f.x; ez = f.z
+			th = 6 if f.boss else 5 if f.warlord else int(SIZE_W.get(f.size, 0))
+			if not f.untargetable and (not f.smoke or f.reveal_t > 0.0 or _detect):   # smoke-veiled foes don't glow
+				w = wb if f.boss else ww if (f.warlord or f.brute or f.heart_boss) else float(WT.get(f.size, 1.0)) * (f.scale if f.scale > 1.3 else 1.0)
+		else:
+			ex = e.x; ez = e.z; th = threat(e)
+			if not e.get("untargetable") and not _hidden(e):
+				var sk := float(e.get("scale")) if e.get("scale") != null and float(e.get("scale")) > 1.3 else 1.0
+				w = wb if e.get("boss") else ww if (e.get("warlord") or e.get("brute") or e.get("heart_boss")) else float(WT.get(e.def.size, 1.0)) * sk
+		if w > 0.0:   # batch 41: how much is coming from each side (_edge_glow)
+			var dx := ex - centre.x; var dz := ez - centre.y
+			_raw[mini(N - 1, int(fposmod(atan2(oy - (dx * _sn + dz * _cs) * _sc, ox - (dx * _cs - dz * _sn) * _sc) / TAU, 1.0) * N))] += w
+		if _hunting or th >= 2: _big.append(e); continue
+		var k := (floori(ex / cz) + 32768) * 65536 + floori(ez / cz) + 32768
+		var i: int = _cell_of.get(k, -1)
+		if i < 0:
+			i = _cn.size(); _cell_of[k] = i
+			_cn.append(0); _cx.append(0.0); _cz.append(0.0); _cl.append([])
+		_cn[i] += 1; _cx[i] += ex; _cz[i] += ez
+		if _cn[i] < least: _cl[i].append(e)
 
 ## V6.2 mapFoes (batch 39): hordes merge into a red patch with a count, lone foes are dots, L and bigger keep their shapes,
 ## the last few foes of a wave (Threat.left() <= HUNT_AT) are ringed in gold, and those off the map sit as pips on its rim
 func _foes(c: Vector2, R0: float, sc: float) -> void:
-	var cells := {}
-	var big := []
+	_scan(c, sc)
 	var lone := []
-	var Th: Variant = Nb.v("Game", "threat")
-	var hunting: bool = Th != null and bool(Th.get("hunting"))
-	var cz := maxf(float(MH.cell), 7.0 / maxf(0.05, sc))
-	for e in Nb.v("Enemies", "list", []):
-		if not e.alive: continue
-		if hunting or threat(e) >= 2: big.append(e); continue
-		var ex: float = e.x; var ez: float = e.z
-		var k := Vector2i(floori(ex / cz), floori(ez / cz))
-		var cl: Cell = cells.get(k)
-		if cl == null: cl = Cell.new(); cells[k] = cl
-		cl.n += 1; cl.x += ex; cl.z += ez; cl.l.append(e)
+	var hunting := _hunting
 	var f := Kit.serif_b if Kit.serif_b else get_theme_default_font()
-	for cl: Cell in cells.values():
-		if cl.n < int(MH.min):
-			lone.append_array(cl.l); continue
-		var p := _at(cl.x / cl.n, cl.z / cl.n)
+	for i in _cn.size():
+		var n := _cn[i]
+		if n < int(MH.min):
+			lone.append_array(_cl[i]); continue
+		var p := _at(_cx[i] / n, _cz[i] / n)
 		if _rim(c, R0, p, Color(1, 0.27, 0.16, 0.95), 4): continue
-		var r := 4.5 + sqrt(cl.n) * 1.6
+		var r := 4.5 + sqrt(n) * 1.6
 		draw_circle(p, r, Color(0.78, 0.12, 0.04, 0.3))
 		draw_circle(p, r * 0.65, Color(0.86, 0.16, 0.08, 0.7))
 		draw_circle(p, r * 0.35, Color(1, 0.27, 0.16, 0.95))
-		draw_string_outline(f, p + Vector2(-r, 4), str(cl.n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, 3, Color(0.12, 0.02, 0.01, 0.9))
-		draw_string(f, p + Vector2(-r, 4), str(cl.n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, Color("#fff4e8"))
+		draw_string_outline(f, p + Vector2(-r, 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, 3, Color(0.12, 0.02, 0.01, 0.9))
+		draw_string(f, p + Vector2(-r, 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, Color("#fff4e8"))
 	for e in lone:
 		var p := _at(e.x, e.z)
 		if (p - c).length() > R0: continue
 		glyph(p, e)
-	for e in big:
+	for e in _big:
 		var p := _at(e.x, e.z)
 		var col := Color("#ff2a1a") if e.get("boss") else Color("#ffc23a") if hunting else Color("#ff7a4a")
 		if _rim(c, R0, p, col, 5 if (e.get("boss") or e.get("warlord")) else 3.5): continue
@@ -216,25 +247,9 @@ func _rim(c: Vector2, R0: float, p: Vector2, col: Color, r: float) -> bool:
 	draw_circle(c + d.normalized() * (R0 - 5), r, col)
 	return true
 
-## batch 41: the rim burns red toward the foes, brighter the more there are (eased: up fast, down slowly)
+## batch 41: the rim burns red toward the foes, brighter the more there are (eased: up fast, down slowly); _scan summed _raw
 func _edge_glow(c: Vector2, R0: float) -> void:
 	var N := int(EG.n)
-	_raw.fill(0)
-	var WT: Dictionary = EG.w
-	var wb := float(EG.boss); var ww := float(EG.warlord)
-	for e in Nb.v("Enemies", "list", []):
-		if not e.alive or _hidden(e): continue   # smoke-veiled foes don't show
-		var w := 0.0
-		if e is Foe:
-			var f: Foe = e
-			if f.untargetable: continue
-			w = wb if f.boss else ww if (f.warlord or f.brute or f.heart_boss) else float(WT.get(f.def.get("size", "S"), 1.0)) * (f.scale if f.scale > 1.3 else 1.0)
-		else:
-			if e.get("untargetable"): continue
-			var sk := float(e.get("scale")) if e.get("scale") != null and float(e.get("scale")) > 1.3 else 1.0
-			w = wb if e.get("boss") else ww if (e.get("warlord") or e.get("brute") or e.get("heart_boss")) else float(WT.get(e.def.size, 1.0)) * sk
-		var p := _at(e.x, e.z) - c
-		_raw[mini(N - 1, int(fposmod(atan2(p.y, p.x) / TAU, 1.0) * N))] += w
 	var K: Array = EG.blur
 	var h := (K.size() - 1) / 2
 	var dt := _glow_dt; _glow_dt = 0.0

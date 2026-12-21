@@ -87,6 +87,7 @@ func _ready() -> void:
 	_aud = _table("aud")
 	_sting_seq = _table("sting_seq")
 	_rip_rates = _man.get("rip:rates", {}).get("rates", [])
+	_ends.resize(POOL)
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -220,6 +221,7 @@ func _flush(dt: float) -> void:
 		_tok[k] = minf(r[1] * kA, float(_tok.get(k, r[1])) + r[0] * kA * dt)
 	if _q.is_empty():
 		_dens *= maxf(0.0, 1.0 - dt * 2.0)
+		_run_go()
 		return
 	var q := _q
 	_q = []
@@ -256,7 +258,26 @@ func _flush(dt: float) -> void:
 	_dens += (go.size() / maxf(0.008, dt) - _dens) * minf(1.0, dt * 3.0)
 	var dk := 1.0 / sqrt(1.0 + maxf(0.0, _dens - 20.0) / 60.0)
 	for it in go:
-		_fire(it, dk if it.cls in ["fight", "kill", "step", "voice"] else 1.0)
+		it.dk = dk if it.cls in ["fight", "kill", "step", "voice"] else 1.0
+		_go.append(it)
+	_run_go()
+
+## Start what the flush let through: at most STARTS a frame. In a surge one frame can let ten sounds through (each start is
+## 0.1-0.5 ms); the rest start over the next two frames, in order. What you do yourself, calls and stings never wait.
+const STARTS := 3
+var _go: Array = []
+func _run_go() -> void:
+	if _go.is_empty():
+		KsAu.spare_step()
+		return
+	var n := maxi(STARTS, ceili(_go.size() / 3.0))
+	var q := _go
+	_go = []
+	for it in q:
+		if n > 0 or it.cls == "keep" or it.cls == "own":
+			n -= 1
+			_fire(it, it.dk)
+		else: _go.append(it)
 
 func _storm_k() -> float:
 	return 1.0 / sqrt(1.0 + maxf(0.0, _storm - STORM.start) / STORM.dim)
@@ -381,7 +402,14 @@ func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName
 	var i := randi() % int(e.n)
 	var s := KsAu.take(_take_path(key, i))
 	if s == null: return false
-	var p := _player()
+	if s is KsTake and not s.rested():   # another take of this sound whose decoder is free, rather than a new decoder (~0.5 ms)
+		for k in range(1, int(e.n)):
+			var j := (i + k) % int(e.n)
+			var s2 := KsAu.take(_take_path(key, j)) as KsTake
+			if s2 and s2.rested(): s = s2; i = j; break
+	var slot := _slot()
+	var p: AudioStreamPlayer = _pool[slot]
+	_ends[slot] = _now + (s.length if s is KsTake else s.get_length()) / maxf(0.01, pitch)
 	p.stream = s
 	p.bus = bus if bus != &"" else KsAu.sfx_bus(sp.pan, sp.d)
 	p.volume_db = KsAu.db(float(e.g[i]) * g)
@@ -401,16 +429,19 @@ func _warm() -> void:
 		for i in int(_man[key].get("n", 0)): L.append(_take_path(key, i))
 	KsAu.warm_takes(L)
 
-func _player() -> AudioStreamPlayer:
-	var best: AudioStreamPlayer = null
-	var best_left := INF
-	for p in _pool:
-		if not p.playing: return p
-		var left: float = p.stream.get_length() - p.get_playback_position()
-		if left < best_left:
-			best_left = left
-			best = p
-	return best   # all busy: the one nearest its end gives way
+## a free player, or when all are busy the one nearest its end gives way. When each ends is kept in _ends: asking 64 players
+## and their streams every time cost more than the sound itself.
+var _ends := PackedFloat64Array()
+func _slot() -> int:
+	var best := 0
+	var best_end := INF
+	for i in POOL:
+		var e := _ends[i]
+		if e <= _now: return i
+		if e < best_end:
+			best_end = e
+			best = i
+	return best
 
 # =====================================================================================================================
 # the wave clock (V6.2 WaveClock): ticks on the music's grid in the last 3.2 s of a break, a mainspring winds underneath
