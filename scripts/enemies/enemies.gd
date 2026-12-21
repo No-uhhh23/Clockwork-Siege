@@ -302,9 +302,13 @@ func update(dt: float) -> void:
 		_cell_n[_used[i]] = 0
 	_used_n = 0
 	_gnat = native_on and native_grid and _native() != null   # the grid in C++ (KsFoeStep.grid_build / in_radius / find)
-	for e in _mv:
-		if e.alive: _pass3(e, dt, towers, cap)
-	if _gnat: _nat.grid_build(_mv)
+	if _gnat:   # the grid is built natively below: only foes being flung or that siege need the GDScript pass
+		for e in _mv:
+			if e.alive and (e.fl_t > 0.0 or e._siege): _pass3(e, dt, towers, cap)
+		_nat.grid_build(_mv)
+	else:
+		for e in _mv:
+			if e.alive: _pass3(e, dt, towers, cap)
 	prof_us[0] += t1 - t0; prof_us[1] += t2 - t1; prof_us[2] += Time.get_ticks_usec() - t2
 
 ## Pass 1; false when the foe died (it then skips passes 2 and 3).
@@ -725,6 +729,7 @@ func _pass3(e: Foe, dt: float, towers: Node, cap: Node) -> void:
 func _cache_def(e: Foe) -> void:
 	var d := e.def
 	e._cdef = d
+	e._siege = e.kite or e.boss or e.warlord or e.size == "L" or e.size == "XL" or e.size == "XXL"   # pass 3's siege_tick test (spawn-fixed)
 	e._tr = traits_of(d)
 	e._rad = size_rad(d)
 	e._center = float(d.get("center", 0.6))
