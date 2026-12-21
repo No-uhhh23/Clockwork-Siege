@@ -36,7 +36,7 @@
     B.revolve(HD.fillet([[0.78, -1.5], [1.06, -1.55], [1.2, -1.2], [1.02, 0.2], [1.24, 1.2], [1.12, 1.45], [0.8, 1.4]], 0.1, 2), 28, { angle: 45 }); B.mat(K.dark); for (const y of [-0.7, 0.45]) B.push().t(0, y, 0).torus(1.12 + (y < 0 ? 0.02 : 0), 0.12).pop(); B.mat(K.brass); for (const y of [-1.3, 1.28]) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; B.rivet([Math.cos(a) * 1.18, y, Math.sin(a) * 1.18], [Math.cos(a) * 3, y, Math.sin(a) * 3], 0.09); } B.pop();
     B.mat(K.steel); K.seg([knee[0] - sx * 0.2, knee[1] - 0.6, knee[2] - sz * 1.25], [foot[0], foot[1] + 0.9, foot[2] - sz * 0.95], 0.17); B.mat(K.brass); K.seg([lerp(knee[0], foot[0], 0.35), 3.6, lerp(knee[2], foot[2], 0.35) - sz * 1.15], [foot[0], 1.4, foot[2] - sz * 1.0], 0.27);
     B.mat(K.spike); K.horn([knee[0], knee[1] + 0.95, knee[2]], [sx * 0.5, 1, sz * 0.4], 1.3, 0.28, 0.25, [sx, 0, 0]);
-    B.mat(K.dark); B.sculpt([{ q: [[foot[0], 0.34, foot[2] + sz * 0.1], [1.05, 0.34, 1.15], 0.3] }, { b: [[foot[0], 0.75, foot[2]], [0.95, 0.65, 0.95]], k: 0.3 }], { cell: 0.2 });
+    B.mat(K.dark); B.sculpt([{ q: [[foot[0], 0.34, foot[2] + sz * 0.1], [1.05, 0.34, 1.15], 0.3] }, { b: [[foot[0], 0.75, foot[2]], [0.95, 0.65, 0.95]], k: 0.3 }], { cell: 0.2, base: true });
     B.mat(K.spike); for (const f of [-1, 0, 1]) K.horn([foot[0] + f * 0.68, 0.36, foot[2] + sz * 1.15], [f * 0.3, 0.1, sz], 0.95, 0.27, 0.4, [0, -1, 0]);
     B.nospin();
   }

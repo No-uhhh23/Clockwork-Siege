@@ -205,7 +205,7 @@ window.HD = (() => {
   MB.prototype.sheet = function (nu, nv, f, o = {}) { const rows = []; for (let j = 0; j <= nv; j++) { const a = []; for (let i = 0; i <= nu; i++) a.push(f(i / nu, j / nv)); rows.push(a); } return this.surf(rows, Object.assign({ two: true, angle: 80, wear: 0 }, o)); };
   // a sculpted body: soft unions of round shapes, skinned as one smooth surface.
   // parts: { b: [c, r3, (rx, ry, rz)] ellipsoid | s: [a, b, ra, rb] tapered limb | q: [c, half3, round, (rx,ry,rz)] rounded block, k: blend width, m: material, cut: true (carve), mir: true (mirror in x) }
-  // o: cell (grid size), groove: [{ n: axis index, at, w, d, (lim: (x,y,z)=>bool) }] engraved lines
+  // o: base: true (parts without a material keep the current one; without it they take the nearest painted part's), cell (grid size), groove: [{ n: axis index, at, w, d, (lim: (x,y,z)=>bool) }] engraved lines
   MB.prototype.sculpt = function (parts, o = {}) {
     const P = []; for (const p of parts) { const rot = p.b ? p.b[2] : p.q ? p.q[3] : null; const e = { ...p, k: p.k ?? o.k ?? HD.u * 0.08 }; if (rot) e.inv = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).transpose().elements; P.push(e); }
     const prim = (p, x, y, z) => {
@@ -234,7 +234,7 @@ window.HD = (() => {
     }
     const st = [1, gx, gx * gy]; for (let k = 1; k < gz - 1; k++) for (let j = 1; j < gy - 1; j++) for (let i = 1; i < gx - 1; i++) for (let a = 0; a < 3; a++) {
       const q = I(i, j, k), d0 = D[q], d1 = D[q + st[a]]; if ((d0 < 0) === (d1 < 0)) continue; const u = st[(a + 1) % 3], v = st[(a + 2) % 3], f = [vi[q], vi[q - u], vi[q - u - v], vi[q - v]]; if (f.some(x => x < 0)) continue; fs.push(d0 < 0 ? f : f.reverse()); }
-    const pm = P.some(p => p.m) ? (i, v) => { let b = null, bd = 1e9; for (const p of P) if (p.m) { const d = Math.abs(one(p, v[0], v[1], v[2])) * (p.cut ? 0.6 : 1); if (d < bd) { bd = d; b = p.m; } } return b; } : null;
+    const pm = P.some(p => p.m) ? (i, v) => { let b = null, bd = 1e9; for (const p of P) if (p.m || o.base) { const d = Math.abs(one(p, v[0], v[1], v[2])) * (p.cut ? 0.6 : 1); if (d < bd) { bd = d; b = p.m || null; } } return b; } : null;
     return this.mesh(vs, fs, { nrm: this.warp ? null : N, col: o.col || pm, angle: 80, wear: o.wear ?? 0.6 });
   };
 
@@ -365,6 +365,11 @@ window.HD = (() => {
       B.mat(K.spike); for (const [a, b] of [[-0.55, 0.8], [0, 1], [0.55, 0.8], [0, -0.8]]) K.horn(foot, [a, -0.35, b], len * (b < 0 ? 0.75 : 1), r * 0.62, 0.55, [0, -1, 0]); return K; };
     // a furnace mouth: a dished iron frame with rounded bars over the fire
     const g0 = K.grille; K.grille = (x, y, z, w, h, n = 4, d = 0.04) => { B.mat(K.fire); hd.box.call(B.push().t(x, y, z - d * 0.2), w * 1.02, h * 1.02, d * 0.5); B.pop(); B.mat(K.dark); for (let i = 0; i <= n; i++) { const X = x + (i / n - 0.5) * w; B.sweep([[X, y - h * 0.55, z], [X, y, z + d * 1.4], [X, y + h * 0.55, z]], w / n * 0.17, { sub: 2, n: 6 }); } for (const s of [-1, 1]) B.sweep([[x - w * 0.56, y + s * h * 0.55, z], [x, y + s * h * 0.58, z + d * 0.6], [x + w * 0.56, y + s * h * 0.55, z]], Math.min(w, h) * 0.08, { sub: 2 }); return K; };
+    // a tongue of fire along d: a curling outer flame with a hotter core
+    K.flame = (p, d, len, r, mo = K.fire, mi = mo, bend = 1) => { const l = Math.hypot(...d) || 1, s = [d[1] / l, -d[0] / l, 0.35], q = (t, k) => [0, 1, 2].map(c => p[c] + d[c] / l * len * t + s[c] * r * bend * k); B.mat(mo); B.sweep([q(0, 0), q(0.3, 0.45), q(0.65, -0.35), q(1, 0.35)], [r * 0.72, r, r * 0.5, r * 0.03], { sub: 3, wear: 0 }); if (mi !== mo) { B.mat(mi); B.sweep([[0, 1, 2].map(c => p[c] + d[c] / l * r * 0.2 + (c === 2 ? r * 0.35 : 0)), [0, 1, 2].map(c => q(0.32, 0.4)[c] + (c === 2 ? r * 0.35 : 0)), q(0.62, -0.2)], [r * 0.45, r * 0.62, r * 0.05], { sub: 3, wear: 0 }); } return K; };
+    // a hanging strip of torn cloth: from (x, y, z) down L, folded and blown toward `out` (x, z), w wide, turned by `ry`
+    K.strip = (x, y, z, w, L, m = K.cloth, o = {}) => { const rr = mulberry32(((x * 97 + y * 13 + z * 31 + L * 7) * 1000) | 0), k = rr() * 6, n = 5, tear = Array.from({ length: n + 1 }, (_, i) => (i % 2 ? 0.86 : 1) - rr() * 0.12), [ox, oz] = o.out || [0, 0], c = Math.cos(o.ry || 0), s = Math.sin(o.ry || 0); B.mat(m);
+      B.sheet(n, 6, (u, v) => { const h = v * tear[Math.round(u * n)], a = (u - 0.5) * w * (1 - v * 0.12), f = Math.sin(u * 7 + v * 2.4 + k) * w * 0.1 * (0.35 + v); return [x + a * c + f * s + ox * v * v, y - h * L, z - a * s + f * c + oz * v * v]; }); return K; };
     return K;
   };
 

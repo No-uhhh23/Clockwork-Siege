@@ -42,12 +42,14 @@ Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status
 | Use | For |
 |---|---|
 | `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part |
+| `B.sculpt(parts, { cell, base: true })` | the same with painted parts (`m`): only they change colour. Without `base`, every part takes the nearest painted part's colour |
 | `B.shell(c, r, az0, az1, el0, el1, t, o)` | bent armour plates lying on an ellipsoid, with a lip and rivets |
 | `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards) |
 | `B.thorn(r, h)`, `K.horn(p, dir, len, r, hook)`, `K.spikes(...)` | thorns, curved horns, a bed of raked spikes |
 | `B.revolve(profile, n, o)`, `HD.fillet(profile, r)` | anything turned on a lathe, with rounded corners |
 | `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |
 | `K.leg`, `K.bugLeg`, `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
+| `K.flame(p, dir, len, r, outer, core)`, `K.strip(x, y, z, w, L, cloth, { out, ry })` | curling fire, hanging torn cloth |
 
 What makes a mob look good: one big smooth main body instead of stacked balls; armour as separate bent plates that overlap, with a gap or a
 glow between; limbs that go into the body; a few large details and small ones only near the head; dark iron and rust with a little brass;
