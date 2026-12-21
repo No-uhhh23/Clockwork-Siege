@@ -17,6 +17,11 @@ var spT := -9.0
 var stormT := 0.0
 var shotN := 0
 var castN := 0
+var loaded := true    # the rocket tube holds its next rocket
+var starIn := true    # a star in the thrower's hand
+var bowSt := { hand = false, arrow = false }
+var _px := {}         # PX: the parts PA animates (props named PX.<k> in the pilot GLB), keyed on the rig's root
+var _px_root: Node = null
 var tp := CapPose.new()
 var cy := CapPose.new()
 var _later := []   # [t, Callable]
@@ -32,7 +37,7 @@ func reset() -> void:
 		var all: Dictionary = KsData.table("auto_arms")
 		var a: Dictionary = all.get(C.pilot.arms, {})
 		if not a.is_empty() and not a.get("melee", false): A = a
-	aimK = 0.0; spin = 0.0; fireT = 0.2; relT = -9.0; spCD = 0.0; spT = -9.0; stormT = 0.0; _later.clear()
+	aimK = 0.0; spin = 0.0; fireT = 0.2; loaded = true; starIn = true; relT = -9.0; spCD = 0.0; spT = -9.0; stormT = 0.0; _later.clear()
 
 ## the piloted weapon's rate x the barracks' own rate (V6.2 batch 36)
 func rk() -> float:
@@ -75,6 +80,10 @@ func muzzle(hand := "") -> Vector3:
 	if fam == "cast" or fam == "chain":
 		return R.to_world(R.skel.get_bone_global_pose(R.arms["L" if hand == "L" else "R"].hand) * Vector3(0, -0.08, 0.03))
 	if fam == "throw": return R.to_world(R.skel.get_bone_global_pose(R.arms.R.hand) * Vector3(0, -0.1, 0.06))
+	var X := PX()
+	if fam == "bow" and X.has("arrow") and X.has("bow"):
+		var ar: Node3D = X.arrow
+		return R.to_world(ar.transform * Vector3(0, 0, -float(X.bow.arrowL) - 0.05))
 	var mz: Array = A.get("mz", [0, 1, 0])
 	return R.to_world(R.weapon.transform * Vector3(mz[0], mz[1], mz[2]))
 
@@ -93,6 +102,8 @@ func fire(k := 1.0, extra := {}) -> void:
 	relT = C.sim_t; shotN += 1
 	var fam: String = A.get("fam", "gun")
 	if fam == "cast": castN += 1
+	if fam == "rocket": loaded = false
+	if fam == "throw": starIn = false
 	var dmg: float = C.dmg_base * C.dmg_mul() * float(A.dmg) * k * (CapArms.AIM_BONUS if aimK > 0.5 else 1.0)
 	var delay := 0.14 if fam == "throw" else (0.07 if fam == "cast" else (0.06 if fam == "chain" else 0.0))
 	var hand := ("R" if castN % 2 else "L") if fam == "cast" else ""
@@ -206,7 +217,7 @@ func special() -> void:
 						tz = e.z if e != null else pz + sin(a) * r, speed = 46.0, dmg = dmg * 0.85, dtype = "blast", src = src, range = float(A.range) + 10.0, splash = 3.8, splashFrac = 1.0,
 						homing = 3 if e != null else 0, target = e, trail = "krocket", fx = { rocketBoom = true }, manual = true, wob = 0.6 })
 					Bus.emit("sfx", "rocketLaunch", { x = C.x, z = C.z, possessed = true }))
-			relT = C.sim_t
+			relT = C.sim_t; loaded = false
 		"bow":
 			var m := muzzle()
 			for i in 18:
@@ -266,30 +277,194 @@ func _strong_near(x: float, z: float, r: float):
 		if hp > best[0]: best[0] = hp; best[1] = e)
 	return best[1]
 
+# ---------------------------------------------------------------- PX: the parts PA animates
+## barrels (minigun), loaded + rocketL (rocket tube), root / strA / strB / arrow / quiver (bow), held (stars), rod (musket),
+## glow (the casters' hands). The bow's tips and arrow length are in the pilot's meta (px.bow).
+func PX() -> Dictionary:
+	var R = C.rig
+	if R == null or R.root == null: return {}
+	if _px_root == R.root: return _px
+	_px = {}; _px_root = R.root
+	var gl := []
+	for n in R.g.find_children("PX_*", "", true, false):
+		var k := String(n.name).substr(3)
+		var ba = n.get_parent()
+		if ba is BoneAttachment3D:   # a prop on a hand: carried by hand in post() (the attachment lagged the solved pose)
+			var lt: Transform3D = n.transform
+			n.reparent(R.g, false)
+			n.set_meta("bone", R.bi.get(ba.bone_name, -1)); n.set_meta("lt", lt)
+		if k.begins_with("glow_"): gl.append(n)
+		else: _px[k] = n
+	gl.sort_custom(func(a, b): return String(a.name) < String(b.name))
+	if not gl.is_empty(): _px.glow = gl
+	var pm: Dictionary = R.meta.get("px", {})
+	if pm.has("bow"): _px.bow = pm.bow
+	return _px
+
 # ---------------------------------------------------------------- the pose (tp = working the weapon, cy = carried at ease)
+static func _rot(P: CapPose, x: float, y: float, z: float) -> Vector3: return P.q * Vector3(x, y, z) + P.h
+static func _pitch(P: CapPose, a: float) -> void: P.q = Quaternion(Vector3(1, 0, 0), -a) * P.q
+static func _eio(t: float) -> float: return t * t * (3.0 - 2.0 * t)
+static func _eout(t: float) -> float: return 1.0 - pow(1.0 - t, 3.0)
+
 func pose() -> void:
 	var fam: String = A.get("fam", "gun")
 	var PP: Dictionary = KsData.table("pa_pose")
 	tp.copy_from(CapPose.from_json(PP.get(fam, PP.gun)))
 	cy.copy_from(CapPose.from_json(PP.get(fam + "C", PP.gunC)))
+	var T: float = C.sim_t
+	var tr: float = T - relT
+	var pr := per()
 	var ap := clampf(C.cam_pitch, -0.55, 0.65) * 0.75
 	if fam != "cast" and fam != "chain" and fam != "throw":   # the weapon follows the view up and down
-		tp.q = Quaternion(Vector3(1, 0, 0), -ap) * tp.q; tp.h.y += sin(ap) * 0.08
+		_pitch(tp, ap); tp.h.y += sin(ap) * 0.08
 	else:
 		tp.h.y += ap * 0.15; tp.free.y += ap * 0.15
 	tp.spPitch -= ap * 0.25
-	var tr: float = C.sim_t - relT
-	if tr >= 0.0 and tr < 0.5:   # the shot kicks
-		var kick := exp(-tr * (22.0 if A.get("spin", false) else 7.0)) * smoothstep(0.0, 0.03, tr) * (0.3 if A.get("spin", false) else 1.0)
-		var ax: Vector3 = tp.q * Vector3.UP
-		tp.h -= ax * 0.08 * kick
-		var side := ax.cross(Vector3.UP)
-		if side.length_squared() > 1e-6: tp.q = Quaternion(side.normalized(), 0.2 * kick) * tp.q
-		tp.spPitch -= 0.05 * kick
-		if fam == "cast" or fam == "chain":
-			var p := (tp.free if castN % 2 == 0 else tp.h)
-			p.z += 0.12 * kick
-			if castN % 2 == 0: tp.free = p
-			else: tp.h = p
-	if A.get("spin", false) and spin > 0.55 and C.inp.atk:
-		tp.h += Vector3(randf() - 0.5, randf() - 0.5, 0) * 0.02; tp.spPitch += 0.05; tp.lk += 0.12; tp.rk += 0.12
+	var sk := sin(PI * (T - spT) / 0.7) if T - spT < 0.7 else 0.0   # the special's flourish
+	var id: String = A.get("id", "")
+	var kick: float = { musket = 1.0, sniper = 1.25, rail = 0.7, minigun = 0.12, rocket = 1.4 }.get(id, 0.0)
+	var rk_ := exp(-tr * 9.0) if tr >= 0.0 and tr < 0.7 else 0.0
+	if kick > 0.0 and (fam == "gun" or fam == "rocket" or fam == "mini"):
+		tp.h.z -= 0.075 * rk_ * kick; tp.h.y += 0.02 * rk_ * kick; _pitch(tp, 0.2 * rk_ * kick); tp.spPitch -= 0.06 * rk_ * kick
+		if fam == "rocket": tp.hipY -= 0.03 * rk_; tp.lk += 0.12 * rk_; tp.rk += 0.12 * rk_
+	bowSt.hand = false; bowSt.arrow = false
+	var X := PX()
+	match fam:
+		"gun":   # reload between shots: the musket is rammed, the rifle's bolt worked, the rail cannon's cell slapped in
+			var q := clampf((tr - 0.32) / maxf(0.2, pr - 0.45), 0.0, 1.0)
+			var env := sin(PI * q)
+			var rl: String = A.get("reload", "")
+			if q > 0.0 and q < 1.0:
+				if rl == "ram":
+					_pitch(tp, 0.55 * env); tp.h.y -= 0.06 * env; tp.h.z += 0.05 * env
+					var mzC := _rot(tp, 0, 1.26, -0.06)
+					var back: Vector3 = tp.q * Vector3(0, -1, 0)
+					var s := 0.5 - 0.5 * cos(q * 4.0 * PI)
+					if q > 0.08 and q < 0.92: tp.L = 0.0; tp.free = mzC + back * (-0.12 - 0.25 * s)
+				elif rl == "bolt":
+					_pitch(tp, -0.08 * env)
+					var bolt := _rot(tp, 0.07, 0.03, -0.045)
+					var back: Vector3 = tp.q * Vector3(0, -1, 0)
+					if q > 0.1 and q < 0.9: tp.L = 0.0; tp.free = bolt + back * (0.12 * sin(PI * clampf((q - 0.1) / 0.8, 0.0, 1.0)))
+				elif rl == "cell":
+					var cell := _rot(tp, 0, 0.24, 0.07)
+					var dn: Vector3 = tp.q * Vector3(0, 0, 1)
+					var s := absf(sin(q * 2.0 * PI))
+					if q > 0.1 and q < 0.9: tp.L = 0.0; tp.free = cell + dn * (0.03 + 0.1 * s)
+		"mini":
+			if tr < 0.12:
+				tp.h.x += (randf() - 0.5) * 0.012; tp.h.y += (randf() - 0.5) * 0.012; tp.spPitch -= 0.02
+			tp.h.z -= 0.02 * spin
+		"rocket":   # the left hand fetches the next rocket from over the shoulder and feeds it into the tube's mouth
+			var q := clampf((tr - 0.35) / maxf(0.3, pr - 0.4), 0.0, 1.0)
+			if q > 0.0 and q < 1.0:
+				tp.L = 0.0
+				var fore := _rot(tp, 0, 0.42, -0.1)
+				var mzC := _rot(tp, 0, 0.84, -0.17)
+				var fwd: Vector3 = tp.q * Vector3.UP
+				var backP := Vector3(0.14, 1.52, -0.3)
+				var front := mzC + fwd * 0.3
+				if q < 0.4: tp.free = fore.lerp(backP, _eio(q / 0.4))
+				elif q < 0.75: tp.free = backP.lerp(front, _eio((q - 0.4) / 0.35))
+				else: tp.free = front.lerp(mzC, _eout((q - 0.75) / 0.25))
+				tp.spYaw -= 0.25 * sin(PI * minf(1.0, q / 0.6))
+				if q > 0.95: loaded = true
+			elif tr > pr: loaded = true
+			if X.has("rocketL"): X.rocketL.visible = q > 0.35 and q < 0.97
+		"bow":   # after a shot the hand flies past the ear, reaches over the shoulder for an arrow, nocks it, draws to the cheek
+			var anchor: Vector3 = tp.free
+			var fol := Vector3(anchor.x + 0.06, anchor.y + 0.04, anchor.z - 0.16)
+			var quiv := Vector3(0.14, 1.68, -0.2)
+			var nock := _rot(tp, 0, 0, -0.16)
+			var rl := 0.12
+			var q := clampf((tr - rl) / maxf(0.2, pr * 0.82 - rl), 0.0, 1.0)
+			if tr >= 0.0 and tr < rl: tp.free = anchor.lerp(fol, _eout(tr / rl))
+			elif tr >= rl and q < 1.0:
+				if q < 0.35: tp.free = fol.lerp(quiv, _eio(q / 0.35))
+				elif q < 0.6: tp.free = quiv.lerp(nock, _eio((q - 0.35) / 0.25)); bowSt.arrow = q > 0.4
+				else: tp.free = nock.lerp(anchor, _eio((q - 0.6) / 0.4)); bowSt.hand = true; bowSt.arrow = true
+			else: bowSt.hand = true; bowSt.arrow = true
+			if sk > 0.0: _pitch(tp, 0.7 * sk); tp.h.y += 0.15 * sk; tp.spPitch -= 0.15 * sk
+		"throw":
+			var KF := [[0.0, Vector3(-0.25, 1.2, 0.26), 0.0], [0.1, Vector3(0.12, 1.44, 0.04), 0.45], [0.2, Vector3(-0.5, 1.32, 0.52), -0.42], [0.42, Vector3(-0.25, 1.2, 0.26), 0.0]]
+			if tr >= 0.0 and tr < 0.42:
+				var i := 0
+				while i < KF.size() - 2 and tr > KF[i + 1][0]: i += 1
+				var a: Array = KF[i]
+				var b: Array = KF[i + 1]
+				var f := _eio(clampf((tr - a[0]) / (b[0] - a[0]), 0.0, 1.0))
+				tp.h = (a[1] as Vector3).lerp(b[1], f); tp.spYaw += lerpf(a[2], b[2], f); tp.free.z -= 0.1 * sin(PI * tr / 0.42)
+			if tr > pr * 0.7 or tr < 0.0: starIn = true
+			if sk > 0.0: tp.h.y += 0.2 * sk; tp.spYaw += 0.3 * sk
+		"cast":   # the hands throw by turns (castN odd: the right)
+			var tt := tr / 0.32
+			var env := ((_eout(tt / 0.35) if tt < 0.35 else 1.0 - _eio((tt - 0.35) / 0.65)) if tr >= 0.0 and tt < 1.0 else 0.0)
+			var R1 := castN % 2 == 1
+			var thr: Vector3 = tp.h if R1 else tp.free
+			var oth: Vector3 = tp.free if R1 else tp.h
+			thr.z += 0.32 * env; thr.y += 0.07 * env; thr.x += (0.06 if R1 else -0.06) * env; oth.z -= 0.06 * env
+			if R1: tp.h = thr; tp.free = oth
+			else: tp.free = thr; tp.h = oth
+			tp.spYaw += (-0.2 if R1 else 0.2) * env; tp.spPitch += 0.05 * env
+			if sk > 0.0: tp.h.y += 0.38 * sk; tp.free.y += 0.38 * sk; tp.h.x -= 0.1 * sk; tp.free.x += 0.1 * sk; tp.spPitch -= 0.12 * sk
+		"chain":
+			var tt := tr / 0.35
+			var env := ((_eout(tt / 0.3) if tt < 0.3 else 1.0 - _eio((tt - 0.3) / 0.7)) if tr >= 0.0 and tt < 1.0 else 0.0)
+			tp.h.z += 0.3 * env; tp.free.z += 0.3 * env; tp.h.y += 0.1 * env; tp.free.y += 0.1 * env; tp.h.x += 0.07 * env; tp.free.x -= 0.07 * env; tp.spPitch += 0.06 * env
+			if sk > 0.0: tp.h.y += 0.45 * sk; tp.free.y += 0.45 * sk; tp.spPitch -= 0.15 * sk
+	if sk > 0.0 and (fam == "gun" or fam == "rocket" or fam == "mini"):
+		_pitch(tp, (0.45 if id == "rocket" else 0.12) * sk); tp.spPitch -= 0.06 * sk
+
+# ---------------------------------------------------------------- after the rig is solved: string, arrow, barrels, loaded rocket, burning hands
+func post() -> void:
+	var X := PX()
+	if X.is_empty(): return
+	var R = C.rig
+	var T: float = C.sim_t
+	var tr: float = T - relT
+	for k in ["rocketL", "rod"]:
+		if X.has(k): _follow(R, X[k])
+	if X.has("glow"):
+		for n in X.glow: _follow(R, n)
+	if X.has("barrels"): X.barrels.rotation.y = spinA
+	if X.has("loaded"): X.loaded.visible = loaded
+	if X.has("held"): X.held.visible = starIn
+	if X.has("rod"):
+		var q := clampf((tr - 0.32) / maxf(0.2, per() - 0.45), 0.0, 1.0)
+		X.rod.visible = q > 0.08 and q < 0.92
+	if X.has("glow"):
+		var f := 1.0 - tr / 0.3 if tr >= 0.0 and tr < 0.3 else 0.0
+		var gl: Array = X.glow
+		for i in gl.size():
+			var hot: bool = A.get("fam", "") == "chain" or ((castN % 2 == 1) == (i == 0))
+			gl[i].scale = Vector3.ONE * (1.0 + 0.15 * sin(T * 7.0 + i * 2.0) + (0.9 * f if hot else 0.0))
+	if X.has("bow") and X.has("strA"):   # PX.root sits at g's origin: everything here is in g space
+		var B: Dictionary = X.bow
+		var wt: Transform3D = R.weapon.transform
+		var tu: Vector3 = wt * Vector3(0, float(B.LU), -float(B.bh))
+		var tl: Vector3 = wt * Vector3(0, -float(B.LL), -float(B.bh))
+		var hand: Vector3 = R.skel.get_bone_global_pose(R.arms.L.hand) * Vector3(0, -0.07, 0.02)
+		var mid: Vector3 = hand if bowSt.hand else tu.lerp(tl, float(B.LU) / (float(B.LU) + float(B.LL)))
+		_rod(X.strA, tu, mid); _rod(X.strB, tl, mid)
+		X.root.visible = true
+		X.arrow.visible = bowSt.arrow
+		if bowSt.arrow:
+			var grip: Vector3 = wt * Vector3(0, 0.02, 0)
+			var nk: Vector3 = mid if bowSt.hand else hand
+			var dir := grip - nk
+			if dir.length_squared() < 1e-6: dir = Vector3(0, 0, 1)
+			X.arrow.transform = Transform3D(Basis(_arc(Vector3(0, 0, -1), dir.normalized())), nk)
+
+static func _arc(a: Vector3, b: Vector3) -> Quaternion:
+	if a.dot(b) < -0.9999: return Quaternion(Vector3.UP, PI)
+	return Quaternion(a, b)
+
+static func _rod(m: Node3D, a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var l := maxf(d.length(), 1e-4)
+	m.transform = Transform3D(Basis(_arc(Vector3.UP, d / l)) * Basis.from_scale(Vector3(1, l, 1)), a)
+
+static func _follow(R, n: Node3D) -> void:
+	var b: int = n.get_meta("bone", -1)
+	if b >= 0: n.transform = R.skel.get_bone_global_pose(b) * (n.get_meta("lt") as Transform3D)

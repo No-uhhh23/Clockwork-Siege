@@ -141,12 +141,13 @@ func _init() -> void:
 	C.arms.set_main(C, "axe", 0)
 	C.x = 0; C.z = 1.5; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
 	for i in 10: _tick()
-	for k in 2:
+	var fury := 0.0
+	for k in 3:   # the peak: a bite fills it, and it ebbs (or a Blood Rage spends it) between swings
 		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
 		_tick()
 		C.inp.atk = false
-		for i in 25: _tick()
-	var fury: float = C.art.fury
+		for i in 25:
+			_tick(); fury = maxf(fury, C.art.fury)
 	for i in 60: _tick()   # a rising cut may have hopped him up: let him land and the chain lapse
 	C.act = null; C.combo_n = 0
 	kinds.clear()
@@ -422,7 +423,13 @@ func _init() -> void:
 	for i in 10: _tick()
 	var sm: int = S.combat.shots.size()
 	C.inp.atk = true
-	for i in 130: _tick()
+	var rod_seen := false
+	var rammed_h := false
+	for i in 130:
+		_tick()
+		var X: Dictionary = C.pa.PX()
+		if X.has("rod") and X.rod.visible: rod_seen = true
+		if C.pa.tp.L == 0.0: rammed_h = true
 	C.inp.atk = false
 	var balls: int = S.combat.shots.size() - sm
 	for i in 20: _tick()
@@ -434,13 +441,44 @@ func _init() -> void:
 	for i in 10: _tick()
 	sm = S.combat.shots.size()
 	C.inp.throw_hit = true; _tick()
-	for i in 60: _tick()
+	var unloaded: bool = not C.pa.loaded
+	var feed := false
+	for i in 60:
+		_tick()
+		var X: Dictionary = C.pa.PX()
+		if X.has("rocketL") and X.rocketL.visible: feed = true
 	var salvo: int = S.combat.shots.size() - sm
 	var pa_ready: bool = C.ready_k > 0.5
+	for i in 200: _tick()
+	var reloaded: bool = C.pa.loaded and C.pa.PX().loaded.visible
+	# the bow: loose, reach over the shoulder, nock, draw; the string follows the drawing hand
+	C.set_pilot("bow", 3)
+	for i in 10: _tick()
+	var rel0: float = C.pa.relT
+	C.inp.atk = true
+	for i in 40:
+		_tick()
+		if C.pa.relT != rel0: break
+	C.inp.atk = false
+	var arrow_gap := false
+	for i in 8:
+		_tick()
+		if not C.pa.PX().arrow.visible: arrow_gap = true
+	for i in 120: _tick()
+	var BX: Dictionary = C.pa.PX()
+	var strung: bool = BX.arrow.visible and BX.strA.scale.y > 0.3 and BX.strB.scale.y > 0.3
+	# PA zoom: the sniper automaton's sights narrow the view further
+	C.set_pilot("sniper", 3)
+	C.inp.aim = true
+	for i in 60: _tick()
+	var zfov: float = C.camera.fov if C.camera else 0.0
+	C.inp.aim = false
 	C.set_pilot("")
 	C.cmd = null
 	for i in 60: _tick()
 	_check(balls >= 2 and volley == 5 and salvo == 7 and pa_ready, "ranged automata: musket %d balls, Volley %d, Salvo %d rockets" % [balls, volley, salvo])
+	_check(rod_seen and rammed_h and unloaded and feed and reloaded and arrow_gap and strung and (zfov < 45.0 or C.camera == null),
+		"PA reloads: ramrod %s (hand at muzzle %s), rocket fed %s/%s/%s, bow re-nocked %s strung %s, sniper zoom fov %.0f" % [rod_seen, rammed_h, unloaded, feed, reloaded, arrow_gap, strung, zfov])
 	_check(piloting and big > 1.5 and hits1 > hits0 and rammed2 and out_ok and stomped and whirled,
 		"pilot: drives the automaton %s (scale %.2f), its blows hit %d, ram %s, a wreck puts him back on foot %s, stomp %s, whirl %s" % [piloting, big, hits1 - hits0, rammed2, out_ok, stomped, whirled])
 
