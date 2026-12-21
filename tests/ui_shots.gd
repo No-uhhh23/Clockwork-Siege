@@ -73,6 +73,20 @@ func _initialize() -> void:
 		U.start_battle(0, null)
 		for i in 240: await process_frame
 		await shot("battle")
+	if only.has("weapons"):   # the Weapons menu (I): a few lines found and grown, throwables
+		U.start_battle(0, null)
+		for i in 30: await process_frame
+		var A: Node = root.get_node("Arms")
+		for id in ["kunai", "bow", "horoku", "sling"]: A.grant(id)
+		A.add_tok(80, true)
+		for i in 14: A.upgrade("blade")
+		for i in 23: A.upgrade("bow")
+		for i in 6: A.upgrade("sling")
+		for i in 5: A.up_throw("shuriken")
+		A.set_main("bow"); A.pick_form("bow", 1)
+		U.openWeapons()
+		await shot("weapons")
+		U.close_pause()
 	if only.has("loot"):   # field loot: a great engine's hoard (coins, gems, a relic, gear and the outlined upgrades)
 		U.start_battle(0, null)
 		for i in 200: await process_frame

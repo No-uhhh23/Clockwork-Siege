@@ -22,8 +22,8 @@ func _init() -> void:
 	var ok := cu != null and t.units.size() == 4
 	P.fake_input = {}
 	P.enter(t)
-	ok = ok and KsU.g(C, &"cmd") == t and KsU.g(P, &"captain_unit") == cu and C.ctl and not C.rig.g.visible
-	print("command: cmd=%s captain_unit=%s ctl=%s hidden=%s" % [KsU.g(C, &"cmd") == t, KsU.g(P, &"captain_unit") == cu, C.ctl, not C.rig.g.visible])
+	ok = ok and KsU.g(C, &"cmd") == t and KsU.g(P, &"captain_unit") == cu and C.ctl and (not C.rig.g.visible or KsU.g(C, &"pilot", null) != null)
+	print("command: cmd=%s captain_unit=%s ctl=%s hidden=%s pilot=%s" % [KsU.g(C, &"cmd") == t, KsU.g(P, &"captain_unit") == cu, C.ctl, not C.rig.g.visible, KsU.g(C, &"pilot", null) != null])
 	# walk him 14 m away: the squad follows
 	var tx: float = C.x + 14.0 * sin(C.yaw + 0.3); var tz: float = C.z + 14.0 * cos(C.yaw + 0.3)
 	for i in 150:
@@ -43,6 +43,6 @@ func _init() -> void:
 	# Q: step out; the automaton is back where he stood
 	P.exit("foot")
 	ok = ok and KsU.g(C, &"cmd") == null and KsU.g(P, &"captain_unit") == null and C.rig.g.visible and Vector2(cu.x - C.x, cu.z - C.z).length() < 0.01
-	print("step out: cmd=%s automaton at him=%s" % [KsU.g(C, &"cmd"), Vector2(cu.x - C.x, cu.z - C.z).length() < 0.01])
+	print("step out: cmd=%s shown=%s automaton at him=%s" % [KsU.g(C, &"cmd"), C.rig.g.visible, Vector2(cu.x - C.x, cu.z - C.z).length() < 0.01])
 	print("UNITS CMD ", "PASS" if ok else "FAIL")
 	quit(0 if ok else 1)

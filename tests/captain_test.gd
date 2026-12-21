@@ -379,6 +379,36 @@ func _init() -> void:
 	_tick()
 	_check(cape > 0.2 and scab > 0.05 and tas > 0.05, "cloth: cape streams back %.2f rad, scabbard %.2f, tassets %.2f" % [cape, scab, tas])
 
+	# 16. the pilot: leading a barracks he drives its automaton (its rig, moves, health), the dash is a ram, a wreck throws him out
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	var cap_rig = C.rig
+	var bar := { form = true, level = 3, x = 0.0, z = 0.0, cap_unit = { type = "acap_odachi@1" } }
+	C.cmd = bar
+	root.get_node("Bus").emit("squadCommand", bar, true)
+	var piloting: bool = C.pilot != null and C.rig != cap_rig and not cap_rig.root.visible and C.pilot.grade == 1
+	var big: float = C.S()
+	for i in 20: _tick()
+	var hits0 := 0
+	for e in S.enemies.list: hits0 += e.hits
+	C.x = S.enemies.list[0].x; C.z = S.enemies.list[0].z - 2.5
+	for k in 3:
+		C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0; _tick(); C.inp.atk = false
+		for i in 30: _tick()
+	var swung: bool = cuts.size() > 0
+	var hits1 := 0
+	for e in S.enemies.list: hits1 += e.hits
+	C.start_dodge(0, 1)
+	var rammed2: bool = C.act != null and C.act.get("ram", false)
+	for i in 30: _tick()
+	var chp: float = C.hp
+	C.hurt(1e6)
+	var out_ok: bool = C.pilot == null and C.rig == cap_rig and cap_rig.root.visible and C.hp == chp
+	C.cmd = null
+	for i in 60: _tick()
+	_check(piloting and big > 1.5 and hits1 > hits0 and rammed2 and out_ok,
+		"pilot: drives the automaton %s (scale %.2f), its blows hit %d, ram %s, a wreck puts him back on foot %s" % [piloting, big, hits1 - hits0, rammed2, out_ok])
+
 	print("CAPTAIN ", "PASS" if fails.is_empty() else "FAIL")
 	quit(0 if fails.is_empty() else 1)
 

@@ -25,9 +25,9 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunk 1 DONE (Dec 20)**, see "Towers, Combat, Possession" below.
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-10 DONE (Dec 20)**, see "Captain + Arms" below. Next: pilot (PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-4 DONE (Dec 20; 4 = field loot), see "UI, HUD, Meta, Save".
-   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the Weapons menu (with Arms), WeaponFind / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-11 DONE (Dec 20)**, see "Captain + Arms" below. Next: pilot specials (R stomp, hold whirl, pilotSpecial) and the ranged automata (V6.2 PA), castle racks for the pouch.
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-5 DONE (Dec 20; 4 = field loot, 5 = Weapons menu + Arms save), see "UI, HUD, Meta, Save".
+   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
@@ -140,6 +140,12 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
 - `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
   GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
+- `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
+  line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
+  on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
+  captain's runtime CapArms (main, si, lv on the old scale) and CapThrow (thr, tlv) at battleStart and on every change;
+  CapArms.cycle (Z) delegates to Arms.cycle when the autoload exists. Menu: `UI.openWeapons()` (I; U = gear, I/Esc = back),
+  shot `--only=weapons`, checks in ui_test.
 - `Loot` (`scripts/meta/loot.gd`): the purse (gold, popAmt, add_gold/addGold, spend, gold_mul, reset) AND the field (chunk 4):
   on_kill drops (coins, gems, relic schedule via RELIC_POOL, gear rolls, upgrade tokens, owed upgrades, treasure: gem pile /
   battle charm / builder's scroll), coin physics + magnets (captain, his tower, engineer towers), sweep (half value home at
@@ -386,10 +392,15 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 10 (`cap_cloth.gd` CapCloth = Captain.cloth): V6.2 clothStep / sodeStep / hangStep / skirtStep. The cape is a MeshInstance3D
   "capeM" on the spine's BoneAttachment3D (turned about meta.capeHinge); sodes, hangs.scab / hangs.ban and skirt.N.piv are bones.
   CapRig.load_look swaps the model under the same rig object: key per-look caches on rig.root, not on the rig.
+- Chunk 11 (pilot): `export_models.js pilot` -> assets/models/pilot/<arms>@<grade>.glb (68 rigs, V6.2 buildAutomatonRig with a
+  one-triangle skin bound to the joints so Godot imports a Skeleton3D). Captain.cmd / Captain.pilot are declared; Bus "squadCommand"
+  (Units.command / end_command) calls _pilot_for(t) -> set_pilot(arms, auto_grade(t)), which swaps rig for a CapRig of the automaton
+  (the captain's rig is kept hidden). Its own HP (AUTO_HP x, kept on t.autoHp), wreck_auto, the ram dash, MOVES.pilot<Set>, S() from
+  meta.S, CMD_DMG / CMD_ARMOR (armor_mul, dmg_mul), strike_src (the barracks while leading), guard off while leading, Arms is melee.
 - Not yet (next chunks): scope overlay, cloth/skirt/cape/banner swing, CapShadow, gear looks from armour tiers (export
   more `buildCaptainModel(stage, {tiers})` looks), XP/levels/onCut, pilot automaton (PA), village walk, castle leap, blocking AI.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
-  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+  shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ## Audio (thread "Port the game audio", Dec 20)
 

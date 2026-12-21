@@ -29,7 +29,7 @@ var vm: Node3D        # the first-person weapon (a copy of the one in his hand)
 var _poses := {}
 
 func paths() -> Dictionary: return KsData.table("arms_paths")
-func is_melee(k: String = main) -> bool: return k in MELEE
+func is_melee(k: String = main) -> bool: return k in MELEE or Captain.pilot != null   # the automaton fights with its own weapon
 func stage_idx(k: String = main) -> int: return int(si.get(k, 0))
 func stage(k: String = main) -> Dictionary: return paths()[k].stages[clampi(stage_idx(k), 0, paths()[k].stages.size() - 1)]
 
@@ -56,6 +56,9 @@ func set_main(C, k: String, form: int = -1) -> void:
 
 ## Z cycles the lines (V6.2 Arms.cycle: every line he owns; here every line)
 func cycle(C) -> void:
+	var A := KsU.node("Arms")   # the save half (scripts/meta/arms.gd): found lines only, persisted; it syncs back into this
+	if A and A.has_method("cycle"):
+		A.cycle(); return
 	var order := ["blade", "hammer", "axe", "bow", "sling", "spear"]
 	set_main(C, order[(order.find(main) + 1) % order.size()])
 
