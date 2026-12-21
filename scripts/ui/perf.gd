@@ -116,12 +116,24 @@ func apply_settings() -> void:
 	set_aud(want_aud())
 	grace(1500)
 
+func msaa_of(k: String) -> Viewport.MSAA:
+	var s := int(QUALITY.get(k, QUALITY.high).samples)
+	return Viewport.MSAA_DISABLED if s == 0 else Viewport.MSAA_2X if s <= 2 else Viewport.MSAA_4X
+
+## the MSAA settings Auto may switch to on this GPU: each needs its own compiled shaders (KsWarm draws a frame with each)
+func msaa_reach() -> Array:
+	var out := [msaa_of(key())]
+	if not is_auto(): return out
+	for t: String in TIERS:
+		if cls < 1 and idx(t) > maxi(idx("medium"), idx(tier)): continue   # a class 0 GPU is not expected to hold High
+		if not out.has(msaa_of(t)): out.append(msaa_of(t))
+	return out
+
 ## the tier's renderer side in Godot: MSAA, shadow atlas, 3D resolution scale; the rest is read by each system via q()
 func apply_tier() -> void:
 	var Q: Dictionary = QUALITY.get(key(), QUALITY.high)
 	var vp := get_viewport()
-	var s := int(Q.samples)
-	vp.msaa_3d = Viewport.MSAA_DISABLED if s == 0 else Viewport.MSAA_2X if s <= 2 else Viewport.MSAA_4X
+	vp.msaa_3d = msaa_of(key())
 	vp.scaling_3d_scale = dyn_scale
 	RenderingServer.directional_shadow_atlas_set_size(int(Q.shadow), true)
 	vp.mesh_lod_threshold = 1.0 if idx(key()) >= 3 else 2.0 if idx(key()) == 2 else 4.0

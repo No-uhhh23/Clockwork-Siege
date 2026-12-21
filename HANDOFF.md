@@ -1059,6 +1059,10 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   copy per shader + vertex format (`_draw_new`), so shaders compile there: before, 12 pipelines compiled on the wave-start and
   first-foe frames (the 1.8 s freeze on Noah's RTX 3060 Ti fits this; not yet re-measured there). Then on loader threads: all sounds, a tower's next forms / vows, the next castle
   stage, the next wave's kinds. A new MultiMesh system: add its node to `DRAW_FROM`.
+  `_draw_msaa`: on Auto, the battle's first frames are drawn once with each MSAA setting Auto may pick (`Perf.msaa_reach`): a mid-battle step up
+  to High compiled 17 draw pipelines on one frame, now 3 (cloud Vulkan, cold). `_draw_tower`: the tower shader before the first tower.
+  Noah's PC (coordinator, 1caf675 vs 3d9d771): first-foe frame 36.7 ms -> under 20 cold. The one-off 1.8 s freeze never came back on either
+  version, so its cause is unproven. The first frame after the load got longer (65 -> 81 ms there, before `_draw_msaa`, which adds more).
 - Caches: KsData.model / model_meta, KsU.mpath and KsAu.stream keep what they loaded (freed scenes and sounds were re-read from disk mid-battle).
 - Save.persist writes on a worker (newest text wins; flushed on exit). Preview reads its picture back asynchronously. Hud lays out the
   next wave's banner 1 s into the break (kanji shaping: 3-9 ms).
