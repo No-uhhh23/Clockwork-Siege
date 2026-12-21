@@ -1,7 +1,7 @@
 extends SceneTree
 ## The render look vs V6.2: map + camera as tools/extract/shot_v62.js takes them (heights above the ground), same 50 deg fov.
 ## Run: xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/look_shot.gd -- --out=shots/look/godot_map0.png [--map=0] [--cam=0,10,-64,0,1.5,-40]
-##   [--nofoes --noink --nograss --neutral --sunonly --nosun --skyc=0..1 --amb=E]
+##   [--nofoes --noink --nograss --neutral --sunonly --nosun --skyc=0..1 --amb=E --hold (keep the window up for an X screenshot)]
 ##   (--rendering-driver opengl3 is the Compatibility look the cloud can render; Forward+ on a real GPU adds SSAO and real glow.)
 
 func _init() -> void:
@@ -41,4 +41,6 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	root.get_texture().get_image().save_png(out)
 	print("LOOK SHOT saved ", out)
+	if "--hold" in OS.get_cmdline_user_args():
+		for i in 400: await process_frame
 	quit()

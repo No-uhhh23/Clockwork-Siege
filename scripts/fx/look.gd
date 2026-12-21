@@ -95,7 +95,8 @@ static func lut(gr: Dictionary) -> ImageTexture3D:
 	var lin := PackedFloat32Array(); lin.resize(N)
 	for i in N:
 		var u := (float(i) + 0.5) / N   # Godot samples the LUT at the raw colour (no half-texel remap): texel i sits at (i + 0.5) / N
-		lin[i] = (u / 12.92 if u <= 0.04045 else pow((u + 0.055) / 1.055, 2.4)) * rg * ex
+		# Forward+ looks the LUT up with the sRGB-encoded colour; Compatibility (checked on screen) with the LINEAR colour
+		lin[i] = (u if rg <= 1.0 else (u / 12.92 if u <= 0.04045 else pow((u + 0.055) / 1.055, 2.4))) * rg * ex
 	var imgs: Array[Image] = []
 	for bz in N:
 		var data := PackedByteArray(); data.resize(N * N * 4)
@@ -111,7 +112,7 @@ static func lut(gr: Dictionary) -> ImageTexture3D:
 	return t
 
 ## Forward+ tonemaps from a float buffer, so the LUT can span HDR_RANGE; Compatibility stores 8 bits before it, so there the
-## LUT spans 0..1 (highlights clip a little early, darks keep their precision)
+## LUT spans 0..1 (highlights clip a little early) and is indexed by the linear colour (lut() above)
 static func range_() -> float:
 	return 1.0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else HDR_RANGE
 

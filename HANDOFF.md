@@ -57,6 +57,11 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Checked with look_shot `--neutral --nosun` vs V6.2 with the sun off: map 0 and 10 match within a few levels, full look too.
    Sun highlight rechecked after 5b/5c (look_shot --neutral --sunonly, which now also zeroes ks_amb_on): ground specular and
    sun-only totals are within ~5% of V6.2 on map 10; the earlier 0.7x was the LUT offset. Nothing open for brief 10.
+   Compatibility renderer (cloud `--rendering-driver opengl3` shots; Windows ships D3D12 Forward+, which matches V6.2): Godot
+   feeds the grade LUT the LINEAR colour there, so KsLook.lut indexes it linearly when range_() is 1 (before, realm 4's field
+   and the volcano went black in GL shots). GL stays approximate: its shadowed sun is drawn in an additive pass summed in sRGB
+   space, which lifts darks and washes colour (volcano field ~118,78,51 in GL vs V6.2 46,1,1; spring/realm 4 close in brightness,
+   less saturated). Judge the look only from Vulkan shots (look_shot under `--rendering-driver vulkan`).
    Realm 4's "very dark ground" from the Windows build test does not reproduce in Forward+ here (map 3/4 match V6.2): rebuild.
 Later wave (needs 2 and 3): **Units + Villagers**
 (17, 29), **FX + fracture** (11, batch 47), cinematics/lessons/dev world (30).
