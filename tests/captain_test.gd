@@ -64,7 +64,9 @@ func _init() -> void:
 	for i in 40: _tick()
 	_check(Vector2(C.x, C.z).distance_to(x0) > 2.6, "iai draw dashes %.2f m" % Vector2(C.x, C.z).distance_to(x0))
 
-	# 4. jump, then a second jump in the air flips
+	# 4. jump, then a second jump in the air flips (the second jump is the gear's Tengu Hop, as V6.2)
+	var Ar: Node = root.get_node_or_null("Armory")
+	if Ar: Ar._pw = { "tenguHop": 1.0 }
 	C.inp.jump_hit = true
 	_tick()
 	for i in 12: _tick()
@@ -74,6 +76,44 @@ func _init() -> void:
 	var flipped: bool = C.flip_t != null
 	for i in 90: _tick()
 	_check(peak > 0.8 and flipped and not C.air, "jump %.2f m, second jump flips, lands" % peak)
+	if Ar:   # without Tengu Hop there is no second jump
+		Ar._pw = {}
+		C.inp.jump_hit = true; _tick()
+		for i in 12: _tick()
+		C.inp.jump_hit = true; _tick()
+		var flip2: bool = C.flip_t != null
+		for i in 90: _tick()
+		_check(not flip2, "no Tengu Hop: no second jump")
+		# the gear at work: Soul Reap stacks on kills, Shockcut rings every 4th swing, Aegis soaks a blow, Static Field zaps near foes
+		Ar._pw = { "soulReap": 1.0, "shockcut": 1.0, "aegis": 1.0, "static": 1.0 }
+		C.gear.reset()
+		var e0 = S.enemies.list[0]
+		C.gear.kill(e0); C.gear.kill(e0)
+		var sm: float = C.gear.dmg_mul()
+		for k in 4: C.gear.swing()
+		C.last_hurt_t = C.sim_t - 20.0
+		C.gear.update(DT)
+		var soak: float = C.gear.hurt(10.0, null)
+		var h0 := 0
+		for e in S.enemies.list: h0 += e.hits
+		C.x = e0.x; C.z = e0.z - 2.0
+		for i in 70: _tick()
+		var h1 := 0
+		for e in S.enemies.list: h1 += e.hits
+		_check(absf(sm - 1.06) < 1e-4 and C.gear.swings == 4 and soak == 0.0 and h1 > h0, "gear: soul reap x%.2f, shockcut, aegis soaks (x%.2f), static field zaps (%d)" % [sm, soak, h1 - h0])
+		Ar._pw = null
+		for e in S.enemies.list:
+			e.alive = true; e.hp = 400.0
+			if e.node: e.node.visible = true
+	# the katana's edge (Arms.edgeMul) grows with the blade line's level; the charged iai throws the flying slash
+	C.arms.lv["blade"] = 0.0
+	C.arms._em.clear()
+	var em0: float = C.arms.edge_mul()
+	C.arms.lv["blade"] = 24.0
+	var em24: float = C.arms.edge_mul()
+	_check(em0 > 1.8 and em0 < 2.5 and em24 > 9.0 and em24 < 15.0, "katana edge x%.2f at level 0, x%.2f at 24 (V6.2 ~2.1 / ~12)" % [em0, em24])
+	C.arms.lv["blade"] = 0.0
+	C.arms._em.clear()
 
 	# 5. leap: face the tower, F: in; F again: out
 	var t: Dictionary = S.tower_stub.list[0]
@@ -512,7 +552,7 @@ func _init() -> void:
 	C.on_cut({ alive = false, boss = true })
 	var lv_now: int = C.lv()
 	var hp_l4: float = C.hp_max
-	var Ar := root.get_node("Armory")
+	Ar = root.get_node("Armory")
 	for sl in ["weapon", "armor", "helmet", "banner", "boots"]:
 		Sv.data.gear.slots[sl].u = 30
 		if int(Sv.data.gear.slots[sl].r) < 0: Sv.data.gear.slots[sl].r = 0

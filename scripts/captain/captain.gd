@@ -61,6 +61,7 @@ var combo_t := 0.0
 var buf := false
 var guard := false
 var guard_k := 0.0
+var stance_mk := 0.0   # the stance walk, eased (see update_control)
 var block_k := 0.0
 var move_k := 0.0
 var step_t := 0.0
@@ -903,13 +904,15 @@ func update_control(real_dt: float, dt: float) -> void:
 	var charging: bool = A != null and (A.kind == "iaiCharge" or A.kind == "hamCharge")
 	var whirl: bool = A != null and A.kind == "whirl"
 	var sprint: bool = inp.sprint and not charging and not guard
+	# the stance walk (0.8) eases in and out: V6.2 switched it the frame guardK crossed 0.6, a 2 m/s kick in the stride
+	stance_mk = damp(stance_mk, 1.0 if stance and not sprint else 0.0, 8.0, dt)
 	sprinting = sprint and free and l > 0.0
 	var tv := Vector2.ZERO
 	var mk_t := 0.0
 	if l > 0.0 and free:
 		var vx := (fx * mz + fz * mx) / l
 		var vz := (fz * mz - fx * mx) / l
-		var k := 0.45 if guard else (CapArt.AXE.whirl.walk if whirl else (CapArt.HAM.walk if A != null and A.kind == "hamCharge" else (0.3 if charging else ((1.72 if wind_step and pilot == null else 1.5) if sprint else (0.8 if stance else 1.0)))))
+		var k := 0.45 if guard else (CapArt.AXE.whirl.walk if whirl else (CapArt.HAM.walk if A != null and A.kind == "hamCharge" else (0.3 if charging else ((1.72 if wind_step and pilot == null else 1.5) if sprint else lerpf(1.0, 0.8, stance_mk)))))
 		if sprint and wind_step and pilot == null and randf() < dt * 30.0:   # Wind Step: the air streams off him
 			fxa(&"add", [x - vx * 0.6, y + 0.3 + randf() * 1.2, z - vz * 0.6, -vx * 2.0, 0.5, -vz * 2.0, 0.35, 0.25, 0.05, [1.6, 2.4, 2.6], 0.6])
 		var sp := speed * k * wade_mul()
@@ -953,7 +956,7 @@ func update_control(real_dt: float, dt: float) -> void:
 			jump_buf = null; vy = 9.5 if pilot != null else 8.0; air = true; hop2 = false
 			snd("jump", { soft = pilot == null })
 			if pilot != null: fx(&"smoke", [x, y + 0.2, z, 6, 1.2, [0.6, 0.56, 0.5], 0.5, 1.4, 1.2])
-		elif not hop2:
+		elif not hop2 and (pilot != null or _pw("tenguHop") > 0.0):   # batch 19: Tengu Hop, a second jump in mid-air
 			jump_buf = null; hop2 = true; vy = 7.5; flip_t = 0.0
 			snd("jump", { soft = true })
 			fx(&"ring", [x, y + 0.1, z, 1.6, [2.4, 2.4, 2.2], 0.25, 1]); fx(&"sparks", [x, y + 0.2, z, 10, 3, [2.6, 2.6, 2.4], 0.3, 0.06])
@@ -1095,7 +1098,33 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	act = { kind = "cut", M = M, idx = idx, last = fin if flurry or dual else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
 		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if (flurry or (dual and dmode == 2)) and not fin else 0, echoed = false, bonus = bonus }
 	buf = false; combat_t = sim_t
+	if player and pilot == null: _fire_wave()
 	Bus.emit("captainCut", M.get("id", ""), idx)
+
+## batch 12/24: the gear's Fire Wave: every 2nd swing sets the foes near him on fire (Twin Waves = wider, Dragon's Breath = hotter)
+var _fw_t := -9.0
+var _fw_n := 0
+func _fire_wave() -> void:
+	if _pw("fireWave") <= 0.0 or sim_t - _fw_t <= 0.25: return
+	_fw_n += 1
+	if _fw_n % 2: return
+	_fw_t = sim_t
+	fx_after(0.12, func():
+		var src_ = strike_src()
+		var twin := _pw("twinWave") > 0.0
+		var hot := _pw("dragonBreath") > 0.0
+		var r := 7.0 if twin else 5.2
+		var dps := dmg_base * (0.95 if hot else 0.65)
+		var dur := 4.0 if hot else 3.0
+		var n := [0]
+		var Cb := _n("Combat")
+		for_foes(x, z, r, func(e):
+			if n[0] >= 10 or not ev(e, "alive", true) or ev(e, "kite", false): return
+			n[0] += 1
+			if Cb and Cb.has_method("burn"): Cb.burn(e, dps, dur, src_)
+			var h: float = float(ev(e.def, "center", 0.8)) * float(ev(e, "scale", 1.0))
+			fx(&"fire", [e.x, float(ev(e, "y", 0.0)) + h * 0.5, e.z, 3, 0.55 + 0.25 * float(ev(e, "scale", 1.0)), 0.45]))
+		if n[0]: snd("fireball", { x = x, z = z, possessed = true }))
 
 func start_iai() -> void:
 	_start.copy_from(P)
@@ -1105,6 +1134,7 @@ func start_iai() -> void:
 func release_iai(A: Dictionary) -> void:
 	var ch: float = A.charge
 	if ctl: yaw = cam_yaw
+	if ctl and pilot == null and cmd == null and ch >= 0.25: arms.swing_slash(self, yaw, ch)   # batch 20: the flying slash rides the charged dash
 	_start.copy_from(P)
 	var SP := CapMoves.SPECIAL
 	var M: Dictionary = SP.poleDash if rig.w.get("pole", false) else (SP.kkDash if rig.w.get("twinKat", false) and rig.weaponL else SP.iai)
@@ -1138,6 +1168,7 @@ func start_dodge(dx: float, dz: float) -> void:
 		return
 	act = { kind = "dodge", t = 0.0, dur = 0.3, dx = dx, dz = dz, dist = 5.4, last = 0.0 }
 	iframe_t = 0.26; dash_cd = 0.5; buf = false
+
 	snd("dodge", { possessed = true, x = x, z = z })
 
 ## the finisher's (and the plunge's) shockwave: a ring of force where he lands
@@ -1545,7 +1576,8 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 	var MK: Dictionary = art.melee_k() if mine else { dmg = 1.0 }
 	var ML := art.art() if mine else ""
 	if ML == "": ML = "blade"
-	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * dmg_mul() * (float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine else 1.0)
+	# batch 15: Soul Reap; batch 20/39: the katana's edge (Arms.edgeMul) sharpens every cut of his own
+	var dmg: float = dmg_base * float(M.get("dmg", 1.0)) * dmg_mul() * (arms.edge_mul() * float(MK.get("dmg", 1.0)) * art.fury_dmg() if mine else 1.0)
 	var s_ = strike_src()
 	# the hammer sends foes flying (out from him and along the swing); a blow that would break a small one hits it out of the field
 	var flown := false
@@ -1594,7 +1626,9 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 		fxa(&"rib", [[tp.x, tp.y, tp.z, mxp, myp, mzp, px, py + 0.3, pz], 0.1, [0.5, 0.5, 0.55], 0.18, true])
 		fx(&"dir_sparks", [px, py, pz, 0, 1, 0, 8, 6, [3.6, 3.2, 2.2], 0.3, 0.06])
 		if e is Object and "dive_t" in e: e.dive_t = 0.0
-	if not ev(e, "alive", true): on_cut(e)
+	if not ev(e, "alive", true):
+		on_cut(e)
+		if A.player: _gear_kill(e)
 	if A.first:
 		A.first = false
 		if _pw("chain") > 0.0 and Cb and Cb.has_method("chain"): Cb.chain(s_, e, 4, dmg * 0.6, 8, 0.85, "magic", {}, {}, false)   # batch 12: helmet maxed
@@ -1612,6 +1646,17 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 
 ## a foe falls to his hand (blade, wave, slam or thrown axe)
 ## rams cut down by his own hand earn captain XP (bigger rams more; hordes by their lean share); levels and looks follow
+## a kill by one of his arts (hammer, axes, waves): it counts as his cut and feeds the gear (V6.2 onCut + GearFX.kill)
+func art_kill(e) -> void:
+	on_cut(e)
+	_gear_kill(e)
+func _gear_kill(e) -> void:
+	var GF := _n("GearFX")
+	if GF: GF.kill(self, e)
+func gear_dmg_mul() -> float:
+	var GF := _n("GearFX")
+	return GF.dmg_mul() if GF and pilot == null else 1.0
+
 func on_cut(e) -> void:
 	kills += 1
 	Bus.emit("captainKill", e)

@@ -64,6 +64,73 @@ func cycle(C) -> void:
 	var order := ["blade", "hammer", "axe", "bow", "sling", "spear"]
 	set_main(C, order[(order.find(main) + 1) % order.size()])
 
+# ---------------------------------------------------------------- the katana's edge and its flying slash (V6.2 42500-42598)
+const SWORD_BEAT := 1.5   # batch 39: the sword beats the best ranged line's single-target rate at the same level by this much
+const ARMS_LV_G := 1.1
+var _em := {}
+
+## batch 42: the melee line in his hand (the katana when a ranged line is carried)
+func melee_line() -> String: return main if is_melee() else "blade"
+func lv_e(k: String) -> float: return float(lv.get(k, 0))
+
+## a path's power at cycle 0 (single-target damage a second): what the sword's edge is measured against
+func pow0(k: String, si: int, w: float) -> float:
+	var stg: Array = paths()[k].stages
+	var last := stg.size() - 1
+	if si > last: w += (si - last) * 5.0; si = last   # batch 53: a line with fewer forms grows its last one
+	var S: Dictionary = stg[si]
+	var r := si * 5.0 + w
+	var K: Array = KsData.table("ranged_k").get(k, [])
+	var kk: float = float(K[si]) if si < K.size() else 1.0
+	return float(S.get("dmg", 1.0)) * (1.0 + 0.07 * w + 0.04 * r) * kk * float(S.get("rate", 1.0)) * (1.0 + 0.03 * w) * float(S.get("n", 1))
+
+## batch 39 (Noah: "The captains sword needs a heavy damage upgrade"): SWORD_BEAT x the best single-target rate any ranged line has at
+## the SAME level over the katana combo's own rate (HP_BAR.capDps): x2.1 at level 0, ~x12 at 24, past the top with the + levels
+func edge_mul() -> float:
+	var ml := melee_line()
+	var l := lv_e(ml)
+	var ck := "%s%s" % [ml, l]
+	if _em.has(ck): return _em[ck]
+	var L := minf(l, 24.0)
+	var top := clampi(int(floor(L / 5.0)), 0, 4)
+	var w := L - top * 5.0
+	var best := 0.0
+	for k in ["bow", "sling", "spear"]:
+		if paths().has(k): best = maxf(best, pow0(k, top, w))
+	var x := maxf(0.0, l - 24.0)
+	var P := 1.0
+	if x > 0.0:
+		var PL: Dictionary = KsData.table("arms_plus")
+		var rt: Array = PL.get("rate", [0.015, 1.0])
+		P = pow(ARMS_LV_G, x) * (1.0 + minf(float(rt[1]), float(rt[0]) * x))
+	var cap_dps := float(KsData.table("hp_bar").get("capDps", 6.5))
+	_em[ck] = SWORD_BEAT * best / cap_dps * P
+	return _em[ck]
+
+func slash_of(l: float) -> Dictionary:
+	var L := minf(l, 24.0)
+	var x := maxf(0.0, l - 24.0)
+	var P := pow(1.06, x) if x > 0.0 else 1.0
+	return { w = (1.8 + L * 0.42) * (1.0 + minf(0.5, 0.008 * x)), range = (9.0 + L * 0.85) * (1.0 + minf(0.6, 0.01 * x)), pierce = 99 if L >= 20 else 2 + int(floor(L)),
+		dmg = (0.45 + L * 0.035) * P, col = [4, 1.2, 0.9] if L >= 20 else ([1.6, 2.4, 4.2] if L >= 15 else ([3.6, 3, 1.4] if L >= 10 else [2.6, 3.2, 3.6])) }
+
+## batch 20: thrown only by the charged iai dash (ch = charge 0..1): a crescent a blade's edge thick, flying low along the ground
+func swing_slash(C, yaw_: float, ch := 1.0) -> void:
+	var l := lv_e(melee_line())
+	if l <= 0.0 or C.pilot != null or C.cmd != null: return
+	var L := slash_of(l)
+	C.fx_after(0.05, func():
+		var fx := sin(yaw_)
+		var fz := cos(yaw_)
+		var y: float = C.y + 0.95
+		var shot := { kind = "slash", scl = L.w, sy = 1, x = C.x + fx, y = y, z = C.z + fz, tx = C.x + fx * (L.range + 1.0), ty = y, tz = C.z + fz * (L.range + 1.0),
+			speed = 30.0 + l * 0.6, pierce = L.pierce, radius = L.w * 0.45, dmg = C.dmg_base * maxf(L.dmg, 0.6 * edge_mul()) * (1.2 + 1.8 * ch),
+			dtype = "pierce", src = C.src, range = L.range, hug = 0.95, st = {}, from = "captain" }   # batch 39: the dash slash follows the sword's power
+		var cb: Node = C._n("Combat")
+		if cb and cb.has_method("fire"): cb.fire(shot)
+		else: Bus.emit("captainShot", shot)
+		C.snd("slashBig" if l >= 10 else "slash", { x = C.x, z = C.z, possessed = true }))
+
 ## Arms.rangedStats at level lv (the form's own power x RANGED_K, as V6.2)
 func ranged_stats(k: String = main) -> Dictionary:
 	var ST := stage(k)

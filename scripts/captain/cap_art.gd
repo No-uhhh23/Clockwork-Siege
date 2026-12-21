@@ -46,7 +46,7 @@ func fury_rate() -> float:
 	if art() != "axe": return 1.0
 	return AXE.rageRate if rage_t > 0.0 else 1.0 + AXE.rate * fury / 100.0
 func fury_dmg() -> float: return AXE.rageDmg if rage_t > 0.0 and art() == "axe" else 1.0
-func art_dmg(k: float) -> float: return C.dmg_base * k * float(melee_k().get("dmg", 1.0)) * fury_dmg()
+func art_dmg(k: float) -> float: return C.dmg_base * k * C.gear_dmg_mul() * C.arms.edge_mul() * float(melee_k().get("dmg", 1.0)) * fury_dmg()
 
 func _shake(k: float) -> void:
 	var K: Node = C._n("Cam")
@@ -111,7 +111,7 @@ func flung_land(e) -> void:
 			n[0] += 1
 			C.cap_dmg(o, dm, "blast", src_, { fxDir = Vector2(0, 1) })
 			if _ev(o, "alive", true) and not _ev(o, "boss", false) and FLING_K.has(str(_ev(_ev(o, "def"), "size", "M"))) and o is Object: o.stagger_t = maxf(o.stagger_t, 0.4)
-			if not _ev(o, "alive", true): C.on_cut(o))
+			if not _ev(o, "alive", true): C.art_kill(o))
 		if n[0]: C.snd("slam", { x = e.x, z = e.z })
 	if e is Object and e.get_meta("fl_kill", false):
 		e.set_meta("fl_kill", false); e.untargetable = false
@@ -119,7 +119,7 @@ func flung_land(e) -> void:
 		var E: Node = C._n("Enemies")
 		if E and E.has_method("damage"): E.damage(e, 1e12, "true", src_, { noSplit = false })
 		if not _ev(e, "alive", true):
-			C.on_cut(e); C.snd("cutKill", { x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")), possessed = true })
+			C.art_kill(e); C.snd("cutKill", { x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")), possessed = true })
 
 # ================================================================= the katana's waves (batch 36/39/47)
 ## how fine a katana he holds: -1 = no katana; 0 (the first katana, look 3) .. 1 (look 12)
@@ -145,7 +145,7 @@ func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
 	var M: Dictionary = A.get("M", {})
 	var n := maxi(1, (1 if k < 0.5 else (2 if k < 0.85 else 3)) + (1 if M.get("heavy", 0) else 0) - twin)
 	var br := 0.95 + 0.75 * k
-	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * KWAVE.dmg * (0.7 + 0.3 * k)
+	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * (0.7 + 0.3 * k)
 	var hits: Dictionary = A.get("hits", {}).duplicate()
 	for i in n:
 		waves.append({ cx = C.x, cz = C.z, pts = pts, t = -KWAVE.gap * i, life = KWAVE.life + 0.1 * k + 0.04 * i, v = KWAVE.v * (1 + 0.3 * k) * (1 - 0.1 * i),
@@ -197,7 +197,7 @@ func update_waves(dt: float) -> void:
 				C._damage(e, w.dmg, { shred = 1.2 }); C.blow = null
 				C.fx(&"sparks", [q.x, q.y, q.z, 5, 5, [2.6, 2.7, 3], 0.25, 0.06])
 				if w.player and randf() < 0.5: C.cut_snd(e, { heavy = false, crit = false })
-				if not _ev(e, "alive", true): C.on_cut(e)
+				if not _ev(e, "alive", true): C.art_kill(e)
 				return)
 	if wave_mesh: wave_mesh.draw(draw)
 
@@ -292,7 +292,7 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 		if _hp(e) <= dm and n[0] < 24 and home_run(e, ux, uz, dm): return
 		C.set_blow(s_, ux * 3.5, uz * 3.5, 1.8)
 		C._damage(e, dm, { shred = 1.7, fxDir = Vector2(ux, uz), dtype = "blast" }); C.blow = null
-		if not _ev(e, "alive", true): C.on_cut(e); return
+		if not _ev(e, "alive", true): C.art_kill(e); return
 		if not fling(e, ux, uz, HAM.fd[lv], HAM.fh[lv] * (0.8 + 0.4 * randf()), { dmg = dm * 0.2, src = s_ }) and not _ev(e, "boss", false) and e is Object: e.stagger_t = maxf(e.stagger_t, 0.5 + 0.25 * lv)
 		if e is Object: e.flinch = 1.0))
 	C.fx(&"ring", [cx, gy + 0.15, cz, R0, [3, 2.3, 1.3], 0.45, 1.6]); C.fx(&"ring", [cx, gy + 0.2, cz, R0 * 0.5, [3.4, 2.8, 1.8], 0.28])
@@ -359,7 +359,7 @@ func fis_step(dt: float) -> void:
 				f.hits[e] = true
 				if _hp(e) <= f.dmg and home_run(e, f.fx, f.fz, f.dmg): return
 				C._damage(e, f.dmg, { shred = 1.6, fxDir = Vector2(f.fx, f.fz), dtype = "blast" })
-				if not _ev(e, "alive", true): C.on_cut(e); return
+				if not _ev(e, "alive", true): C.art_kill(e); return
 				fling(e, f.fx * 0.4 + randf_range(-0.5, 0.5), f.fz * 0.4 + randf_range(-0.5, 0.5), 2.0, 3.0, { dmg = 0.0, src = C.src }))
 		if f.i >= F.n: fis.remove_at(j)
 
@@ -386,7 +386,7 @@ func art_land(A: Dictionary, a: String) -> void:
 		n[0] += 1
 		var dl := d if d > 0.0 else 1.0
 		C._damage(e, dmg * (1.0 - 0.3 * clampf(d / 4.0, 0.0, 1.0)), { shred = 1.6, fxDir = Vector2((e.x - C.x) / dl, (e.z - C.z) / dl) })
-		if not _ev(e, "alive", true): C.on_cut(e)
+		if not _ev(e, "alive", true): C.art_kill(e)
 		else:
 			var Cb: Node = C._n("Combat")
 			if MK.get("bleed") and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * float(MK.bleed), 3.5, 6], s_)
@@ -444,7 +444,7 @@ func kick_step(A: Dictionary, t_prev: float, _dt: float) -> void:
 			if _hp(e) <= dmg and home_run(e, ux, uz, dmg): return
 			C.set_blow(s_, ux * 4.5, uz * 4.5, 1.6)
 			C._damage(e, dmg, { shred = 1.5, fxDir = Vector2(fx, fz) }); C.blow = null
-			if not _ev(e, "alive", true): C.on_cut(e); return
+			if not _ev(e, "alive", true): C.art_kill(e); return
 			fling(e, ux, uz, 6.5, 1.9, { dmg = dmg * 0.4, src = s_ })
 			if e is Object:
 				e.flinch = 1.0
@@ -483,7 +483,7 @@ func hammer_ring(x: float, z: float, dmg: float, r: float, hit_e) -> void:
 		if _ev(o, "alive", true) and not _ev(o, "boss", false) and sz != "XL" and sz != "XXL":
 			if o is Object: o.stagger_t = maxf(o.stagger_t, 0.35)
 			fling(o, u.x, u.y, 2.2 * k, 0.9, { src = C.strike_src() })
-		if not _ev(o, "alive", true): C.on_cut(o))
+		if not _ev(o, "alive", true): C.art_kill(o))
 	var y: float = C.ground_y(x, z)
 	C.fx(&"ring", [x, y + 0.12, z, r, [2.6, 2.0, 1.3], 0.45, 1.5])
 	if not C.ground_splash(x, z, 1.0 + r * 0.15): C.fx(&"smoke", [x, y + 0.3, z, 8 + roundi(r * 2.0), r * 0.55, [0.58, 0.52, 0.44], 0.55, 1.4, 1.0])
@@ -518,7 +518,7 @@ func axe_bite(e, _dmg: float) -> void:
 			if not _ev(e, "alive", true):
 				C.fx(&"dir_sparks", [e.x, y, e.z, 0, 1, 0, 16, 9, [4, 0.5, 0.25], 0.5, 0.09]); C.fx(&"glow", [e.x, y, e.z, 2.0 + float(_ev(_ev(e, "def"), "rad", 1.0)), [4, 0.7, 0.4], 0.18])
 				C.snd("cutKill", { possessed = true, x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")) })
-				C.on_cut(e); add_fury(AXE.kill)
+				C.art_kill(e); add_fury(AXE.kill)
 
 func start_whirl() -> void:
 	C._start.copy_from(C.P)
