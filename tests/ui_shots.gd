@@ -87,6 +87,16 @@ func _initialize() -> void:
 		U.openWeapons()
 		await shot("weapons")
 		U.close_pause()
+	if only.has("castle"):   # Castle Upgrades (O)
+		U.start_battle(0, null)
+		for i in 30: await process_frame
+		var CS: Node = root.get_node("Castle")
+		root.get_node("Loot").gold = 1e6
+		for k in ["walls", "walls", "walls", "masons", "masons", "masons", "fangs", "loops", "arsenal", "arsenal", "arsenal", "lookout", "forge", "chest", "racks"]: CS.buy_shop(k)
+		root.get_node("Loot").gold = 2480
+		U.openCastle()
+		await shot("castle")
+		U.close_pause()
 	if only.has("loot"):   # field loot: a great engine's hoard (coins, gems, a relic, gear and the outlined upgrades)
 		U.start_battle(0, null)
 		for i in 200: await process_frame

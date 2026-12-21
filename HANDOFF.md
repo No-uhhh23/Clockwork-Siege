@@ -26,8 +26,8 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
    Still open: ChainSaw hooks, hunter beams, moonLance, BlackSun, TITAN form, gust/tornado, thunderBeast, reflect, enhancement
    dressing, rotor, waveStep, trap lane seeding; real FX calls once the FX thread lands.
 4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-11 DONE (Dec 20)**, see "Captain + Arms" below. Next: pilot specials (R stomp, hold whirl, pilotSpecial) and the ranged automata (V6.2 PA), castle racks for the pouch.
-5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-5 DONE (Dec 20; 4 = field loot, 5 = Weapons menu + Arms save), see "UI, HUD, Meta, Save".
-   Still open: the castle-upgrades screen (UI.openCastle, with Castle), the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
+5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-6 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O),
+   see "UI, HUD, Meta, Save". Still open: the WeaponFind cinematic (finds are granted with a note for now) / StoryCine / HeartBoss cinematics, BreachCine, TITAN
    button in the tower panel (when Towers ports god form), the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
@@ -140,6 +140,12 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   (`gate_bonus`, `leak_mul`, `start_kills`, `weak_mul`...), Raijin's Drum in `update(dt)` (call it from the battle tick).
 - `Armory` (`scripts/meta/armory.gd`): gear slots, rarity unlocks, tokens, realm find allowance, temper, `power(key)`.
   GEAR_LINE's stat() functions are ported in `line_stat`. GearFX (what the abilities do) belongs to the Captain port.
+- Castle Upgrades (chunk 6): `UI.openCastle()` (O; U gear, I weapons): four rows of SHOP lines with "?" chains (SHOP_CHAIN 3),
+  Shift-click buys 10, breach rebuild strip (Walls.holes/cost/rebuild_all), Shrine Offering (UI.make_offering: relic of the
+  realm via Loot.roll_relic or a blessing, V6.2 prices) and Tower Posts (UI.buy_post). **For Castle/World**: Castle.buy_shop
+  still refuses posts/offering; UI uses Castle.make_offering()/buy_post() if they appear. Without buy_post a bought post is
+  saved (P.posts) and stands from the next battle (World.build n_posts); V6.2 placed it at once (postSpot + plot pad).
+  The missiles card says "sky engines · level n" until SkyMissiles is ported. Shot `--only=castle`.
 - `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
   line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
   on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
