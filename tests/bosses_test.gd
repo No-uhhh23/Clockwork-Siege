@@ -44,14 +44,14 @@ func _init() -> void:
 		var path: GamePath = B.path_for(0)
 		var e: Foe = E.spawn(id, path, maxf(0.0, path.L - 45.0), 0.0, {"scale": 0.8 if giant else 0.0, "hp_mul": 40.0})
 		check(e != null and Bo.inst.has(e.uid), id + ": spawned and drawn by Bosses")
-		var n0: int = E.list.size(); var max_n := n0; var marks_seen := 0; var t_sim := 0.0; var gate0: float = B.gate
+		var n0: int = E.list.size(); var max_n := n0; var marks_seen := 0; var r0: int = Bo.rings_drawn; var t_sim := 0.0; var gate0: float = B.gate
 		var dur0 := 0.0
 		for t in TW.list: dur0 += t.dur
 		var seal_broken := false
 		while t_sim < secs and e.alive:
 			B.step(dt); Bo.g_tick(dt); t_sim += dt
 			if int(t_sim * 30) % 3 == 0: Bo.render(); Bo.marks.step(dt * 3)
-			marks_seen = maxi(marks_seen, Bo.marks.items.size())
+			marks_seen = maxi(marks_seen, Bo.marks.items.size() + Bo.rings_drawn - r0)   # FX draws the rings when it is there
 			max_n = maxi(max_n, E.list.size())
 			var s: Dictionary = e.boss_state
 			if s.seal_t > 0.0 and not seal_broken and fmod(t_sim, 0.3) < dt:   # the captain's blade on the seal

@@ -30,7 +30,7 @@ func _ready() -> void:
 	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): due = null; sync.call_deferred()))
 	_offs.append(Bus.on("waveClear", func(w = null, _b = null, _c = null):
 		var B := FoeMath.sys("Battle")
-		if B and B.get("sword_start") and not B.get("attract") and not B.get("free"): check(int(B.map_idx), int(w))))
+		if B and B.get("sword_start") and not B.get("attract") and not B.get("free"): check(int(B.map_idx), int(w) if (w is int or w is float) else int(B.get("wave") if B.get("wave") != null else 0))))   # a test may emit waveClear with no wave number
 	_offs.append(Bus.on("victory", func(_a = null, _b = null, _c = null):
 		var B := FoeMath.sys("Battle")
 		if B and B.get("sword_start"): realm_won(int(B.map_idx))))

@@ -7,8 +7,8 @@ extends Node3D
 ## Lives under the camera (camera space: -Z ahead, +Y up, like three's). Meshes are V6.2's own, exported by tools/extract/export_fpv.js
 ## into assets/models/fpv: arms.glb (fingers and thumbs skinned on bones hroot/f<i>_<j>/t0/t1), w_<key>.glb (g = the weapon, ex = loose
 ## parts placed in rig space, both named after FPV's W.p keys).
-## Not yet: the ammo belts of the miniguns (AmmoBelt), the throw (R) while aiming, the view guard that eases the rig off the crosshair,
-## V6.2's separate depth pass (here the rig is drawn in the world, so it can clip into a wall you stand against).
+## The view guard (V6.2 FPV.guard) eases the whole rig aside when any of it comes near the crosshair; V6.2's separate depth pass is
+## the shader's ks_fpv instance flag (the rig's depth squeezed in front of the world, so it never clips into a wall).
 
 const ARM := { up = 0.36, fore = 0.32, shR = Vector3(0.17, -0.27, 0.1), shL = Vector3(-0.17, -0.27, 0.1), grip = Vector3(-0.028, 0, -0.07) }
 const TPA_KEYS := { bow = ["bow", "musket", "mini1", "mini"], sling = ["sling", "slingshot", "chistera", "mortar", "rocket"],
@@ -30,10 +30,13 @@ var _sy := 0.0
 var _py = null
 var _pp = null
 var _tq := []
+var _gx := 0.0
+var _gy := 0.0
+var _samp := {}     # MeshInstance3D -> PackedVector3Array: up to ~48 of its vertices (the guard's probes), [] for thin rods
 
 func _init() -> void:
 	name = "FPV"
-	var s: Node3D = (load("res://assets/models/fpv/arms.glb") as PackedScene).instantiate()
+	var s: Node3D = (load(KsU.mpath("res://assets/models/fpv/arms.glb")) as PackedScene).instantiate()
 	var root: Node3D = s.get_child(0)
 	for side in ["R", "L"]:
 		var n: Node3D = root.get_node(side)
@@ -45,8 +48,7 @@ func _init() -> void:
 	s.remove_child(root)
 	s.free()
 	add_child(root)
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fpv_mark(root)
 	_tq = [q_look(Vector3(-0.32, 0.42, -0.85), Vector3(1, 0, 0)), q_look(Vector3(-0.85, 0.0, -0.55), Vector3(0, 1, 0))]
 
 static func key_for(k: String, si: int) -> String:
@@ -56,7 +58,7 @@ static func key_for(k: String, si: int) -> String:
 func build_weapon(k: String) -> void:
 	if W: W.queue_free()
 	W = null; g = null; ex = null; p = {}; meta = {}
-	var path := "res://assets/models/fpv/w_%s.glb" % k
+	var path := KsU.mpath("res://assets/models/fpv/w_%s.glb" % k)
 	if not ResourceLoader.exists(path): return
 	var s: Node3D = (load(path) as PackedScene).instantiate()
 	W = s
@@ -65,9 +67,9 @@ func build_weapon(k: String) -> void:
 	ex = s.find_child("ex", true, false)
 	for n in s.find_children("*", "Node3D", true, false):
 		if not p.has(n.name): p[n.name] = n
-	for mi in s.find_children("*", "MeshInstance3D", true, false):
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mp := path.replace(".glb", ".json")
+	_fpv_mark(s)
+	_samp.clear()
+	var mp := path.get_basename() + ".json"
 	if FileAccess.file_exists(mp): meta = JSON.parse_string(FileAccess.get_file_as_string(mp))
 	if ex: ex.transform = Transform3D.IDENTITY
 
@@ -173,6 +175,63 @@ func update(C, real_dt: float) -> void:
 	rotation = Vector3((1.0 - rise) * 0.5, 0, 0)
 	animate(C, k, real_dt)
 	for s in ["R", "L"]: solve(A[s])
+	guard(C, real_dt)
+
+## every mesh of the rig: no shadow, and drawn in front of the world (the shader's ks_fpv: V6.2's own depth pass)
+static func _fpv_mark(n: Node) -> void:
+	for mi in n.find_children("*", "GeometryInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_instance_shader_parameter(&"ks_fpv", 1.0)
+
+## V6.2 FPV.guard (batch 47, Noah: "nothing should ever block where the user is looking"): the weapon, the hands and what they carry are
+## sampled; if any of it comes within a small circle round the crosshair, the whole rig eases aside (down and out) just far enough.
+func guard(C, rdt: float) -> void:
+	var cam: Camera3D = get_parent() as Camera3D
+	if cam == null: return
+	var t := tan(deg_to_rad(cam.fov) / 2.0)
+	var zone := 0.13
+	var st := [0.0, 0.0, 0.0, -0.4]   # worst, dx, dy, dz
+	var me := transform   # this rig in camera space
+	var inv := global_transform.affine_inverse()
+	var roots: Array = []
+	if W: roots.append(W)
+	roots.append(get_child(0))
+	for r in roots:
+		for mi in (r as Node).find_children("*", "MeshInstance3D", true, false):
+			if not mi.is_visible_in_tree(): continue
+			var smp: PackedVector3Array = _samples(mi)
+			if smp.is_empty(): continue
+			var M: Transform3D = me * (inv * mi.global_transform)
+			for v in smp:
+				var q: Vector3 = M * v
+				if q.z > -0.02: continue
+				var nx := q.x / -q.z / t
+				var ny := q.y / -q.z / t
+				var d := sqrt(nx * nx + ny * ny)
+				if d >= zone: continue
+				var pen := zone - d
+				if pen > st[0]:
+					st[0] = pen; st[3] = q.z
+					if d > 1e-3: st[1] = nx / d; st[2] = ny / d
+					else: st[1] = 0.6; st[2] = -0.8
+	var want: float = (st[0] + 0.01) * -st[3] * t if st[0] > 0.0 else 0.0
+	_gx = C.damp(_gx, want * st[1], 18.0 if st[0] > 0.0 else 5.0, rdt)
+	_gy = C.damp(_gy, want * st[2], 18.0 if st[0] > 0.0 else 5.0, rdt)
+	if absf(_gx) + absf(_gy) > 1e-5: position.x += _gx; position.y += _gy
+
+func _samples(mi: MeshInstance3D) -> PackedVector3Array:
+	if _samp.has(mi): return _samp[mi]
+	var out := PackedVector3Array()
+	var m := mi.mesh
+	if m != null and m.get_surface_count() > 0:
+		var ab := m.get_aabb()
+		var thin := minf(ab.size.x, minf(ab.size.y, ab.size.z)) < 0.015 and ab.size.length() > 0.2   # rods and strings: ignored (V6.2 userData.thin)
+		if not thin:
+			var vs: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var stp := maxi(1, vs.size() / 48)
+			for i in range(0, vs.size(), stp): out.append(vs[i])
+	_samp[mi] = out
+	return out
 
 func muzzle_world(left := false) -> Vector3:
 	return global_transform * (mzL if left else mz)
@@ -491,9 +550,10 @@ var _thr_id := ""
 func _thr_model(id: String) -> void:
 	if _thr and _thr_id == id: return
 	if _thr: _thr.queue_free()
-	var path := "res://assets/models/fpv/thr_%s.glb" % id
+	var path := KsU.mpath("res://assets/models/fpv/thr_%s.glb" % id)
 	_thr = (load(path) as PackedScene).instantiate() if ResourceLoader.exists(path) else Node3D.new()
 	add_child(_thr); _thr_id = id
+	_fpv_mark(_thr)
 func _thr_vis(on: bool) -> void:
 	if _thr: _thr.visible = on
 

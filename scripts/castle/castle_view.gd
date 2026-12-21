@@ -7,6 +7,7 @@ extends Node3D
 
 const DIR := "res://assets/castle/"
 const KIT_FAR := 150.0
+const HOLES_MAT := preload("res://shaders/ks_castle_holes.tres")
 
 var group: Node3D          # the current stage
 var old_group: Node3D      # the one sinking away
@@ -51,7 +52,10 @@ func build(s: int, instant: bool) -> void:
 	var g := Node3D.new()
 	g.name = "Stage%d" % s
 	var body := _inst(DIR + "stage_%d.scn" % s)
-	if body: g.add_child(body)
+	if body:
+		g.add_child(body)
+		# the castle's own material with V6.2's KS_HOLES: a breached wall sector is cut away (Walls.push drives it)
+		for mi in body.find_children("*", "GeometryInstance3D", true, false): (mi as GeometryInstance3D).material_override = HOLES_MAT
 	# the works' dressing: the pieces whose level the castle has
 	var wk := _inst(DIR + "works_%d.scn" % s)
 	if wk:
@@ -70,7 +74,7 @@ func build(s: int, instant: bool) -> void:
 	var sh: Array = m.get("shrineLocal", [0, 0, 0])
 	var k: float = c._k
 	for i in rels.size():
-		var path := "res://assets/models/relics/%s.glb" % rels[i]
+		var path := KsU.mpath("res://assets/models/relics/%s.glb" % rels[i])
 		var rm := _inst(path)
 		if rm == null: continue
 		var a := float(i) / maxf(1, rels.size()) * TAU
@@ -99,6 +103,9 @@ func build(s: int, instant: bool) -> void:
 	rise_t = 1.0 if instant else 0.0
 	if not instant: g.scale = Vector3(1, 0.01, 1)
 	_stage = s
+	ban_shown = 0
+	var bt := KsU.node("Battle")
+	if not (bt and bt.get("attract")): sync_banners(false)
 	_kit_full = null
 	kit_lod(true)
 	rebuild_weapon()
@@ -184,8 +191,49 @@ func rebuild_weapon() -> void:
 	if kp and kp.has_method("rebuild_model"): kp.rebuild_model(self)
 
 ## the ascension parts' models (not exported yet: see HANDOFF)
+var ban_shown := 0
+var _ban_lib: Node3D
+
+## the nobori banners (V6.2 syncBanners): the new ones since last time, popping up when it happens in battle
+func sync_banners(pop: bool) -> void:
+	var c := C()
+	if group == null: return
+	var n: int = c.banner_n()
+	if n <= ban_shown: return
+	if _ban_lib == null:
+		_ban_lib = _inst(DIR + "banners.scn")
+		if _ban_lib == null: return
+		_ban_lib.visible = false; add_child(_ban_lib)
+	var k: float = c._k
+	var R0: float = 8.4 * c._S - 0.1
+	var yy: float = c.wall_h + 0.45 * k
+	for i in range(ban_shown, n):
+		var src := _ban_lib.find_child("ban_%d" % mini(3, int(i / 16)), false, false) as Node3D
+		if src == null: continue
+		var b := src.duplicate() as Node3D
+		var a: float = c.banner_at(i)
+		b.position = Vector3(cos(a) * R0, yy, sin(a) * R0); b.rotation = Vector3(0, PI / 2 - a, 0)
+		b.scale = Vector3(k, 0.01 * k if pop else k, k)
+		group.add_child(b)
+		if pop and asc: asc.pops.append([b, 0.0, k])
+	if pop: KsU.sfx("enhance", {"x": 0, "z": 0, "level": mini(5, 1 + int(n / 16))})
+	ban_shown = n
+
+var asc: CastleAsc
+var _asc_n := {}
+
+## the ascension parts (CastleAsc), under the current stage group; the newest ones pop up
 func sync_asc() -> void:
-	pass
+	var c := C()
+	if group == null: return
+	var same := asc != null and is_instance_valid(asc) and asc.get_parent() == group
+	var prev: Dictionary = _asc_n if same else {}
+	if asc and is_instance_valid(asc): asc.queue_free()
+	asc = CastleAsc.new(); asc.name = "Asc"
+	group.add_child(asc)
+	asc.build(c, prev)
+	_asc_n = {}
+	for t in ["gun", "turret", "fire", "rod", "iron", "ward", "gold"]: _asc_n[t] = c.asc(t)
 
 func kit_lod(force := false) -> void:
 	var perf := KsU.node("Perf")
@@ -198,13 +246,14 @@ func kit_lod(force := false) -> void:
 	_kit_full = full
 	for G in [group, old_group, perim]:
 		if G == null: continue
-		for n in G.find_children("*kit_det*", "MeshInstance3D", true, false): n.visible = full
+		for n in G.find_children("*kit_det*", "GeometryInstance3D", true, false): n.visible = full
 
 func update(dt: float) -> void:
 	var c := C()
 	_lod_t -= dt
 	if _lod_t <= 0.0:
 		_lod_t = 0.5; kit_lod()
+	if asc and is_instance_valid(asc): asc.tick(c, dt)
 	if rise_t < 1.0 and group:
 		rise_t = minf(1.0, rise_t + dt / 1.6)
 		group.scale = Vector3(1, maxf(0.01, out_back(rise_t)), 1)

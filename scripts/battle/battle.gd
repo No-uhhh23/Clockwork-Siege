@@ -19,6 +19,8 @@ const APPROACH_LEN := 115.0
 const PATH_HW := 2.6
 
 var active := false
+var _own_sim := false            # Castle.sim_p was set by start (so a real battle takes it off again)
+var sim_castle: Variant = null   # Game.simulate's castle profile for the next start (V6.2 Battle.simCastle)
 var attract := false            # the title screen's battle / bots (no siege director, no saves)
 var manual := false             # tests drive step(dt) themselves
 var dev := false
@@ -108,11 +110,26 @@ func start(mi: int, resume: Variant = null) -> void:
 	active = true
 	plot_tier = 1
 	var c := castle()
+	# V6.2 batch 3: the castle is the player's; bots, sims and the title screen borrow a stand-in (sim_castle, else the castle a
+	# player would have on reaching this realm, or the player's own when it is bigger)
+	if "sim_p" in c:
+		# (a stand-in a caller already set on Castle.sim_p is kept: castle previews and tests; Game clears it for the title)
+		if attract and sim_castle is Dictionary: c.sim_p = sim_castle; _own_sim = true
+		elif attract and c.sim_p == null and c.has_method("expected_castle"):
+			_own_sim = true
+			var sc: Dictionary = c.expected_castle(mi, true)
+			var sv := FoeMath.sys("Save")
+			var own: Variant = sv.data.get("castle") if sv and sv.get("data") is Dictionary else null
+			c.sim_p = own.duplicate(true) if own is Dictionary and own.get("relics", []).size() > sc.get("relics", []).size() else sc
+		elif not attract and _own_sim: c.sim_p = null; _own_sim = false
 	if c.has_method("reset"): c.reset()
 	batter_k = c.batter_k if c.get("batter_k") != null else 1.0
 	gate_max = c.max_hp()
 	gate = gate_max
 	sword_start = not attract
+	# V6.2: real battles start with every plot shut (build rights open them, sync_plots); bots and the title open ring 1
+	for pl in _plots():
+		pl.tower = null; pl.open = false if sword_start else int(pl.get("lvl", 1)) <= 1
 	unlock_idx = 0; rights = 0; relic_due = 0; asc_due = 0; up_frac = 0.0
 	for s in ["Loot", "Villagers", "Guards"]: _sys_call(s, "reset")
 	_sys_call("Captain", "spawn")
@@ -288,6 +305,7 @@ func grant_rights(n: int) -> int:
 	n = mini(n, _plots().size() - earned_total())
 	if n <= 0: return 0
 	rights += n
+	sync_plots()
 	Bus.emit("plotOpen", null, false)
 	Bus.emit("plotEarned", null, earned_total())
 	return n
@@ -297,7 +315,25 @@ func use_right() -> bool:
 	if not sword_start: return true
 	if rights <= 0: return false
 	rights -= 1
+	sync_plots()
 	return true
+
+## V6.2 syncPlots: in a real battle, while you hold a build right every empty plot is open; with none, only built ones
+func sync_plots() -> void:
+	if not sword_start: return
+	var any := rights > 0
+	for pl in _plots(): pl.open = pl.tower != null or any
+
+## V6.2 raisePlotTier (batch 3/6/37): every warlord or great engine broken raises the ring; bots and the title open its plots
+## (real battles earn one tower per wave instead)
+func raise_plot_tier() -> void:
+	plot_tier += 1
+	if sword_start: return
+	var n := 0
+	for pl in _plots():
+		if not pl.open and int(pl.get("lvl", 1)) <= plot_tier:
+			pl.open = true; n += 1; Bus.emit("plotOpen", pl, true)
+	if n: Bus.emit("plotsOpen", n)
 
 func next_unlock_kills() -> int:
 	return int(KsData.table("unlock_kills")[0]) if sword_start and unlock_idx < 1 else 0
@@ -554,7 +590,7 @@ func on_kill(e: Foe, src: Variant) -> void:
 	if e.boss or e.warlord:
 		stats.bossKills += 1
 		Bus.emit("bossDown", e)
-		plot_tier += 1
+		raise_plot_tier()
 		if c.has_method("gain_upgrades"): c.gain_upgrades(3 if e.boss else 1, "warlord")
 	_sys_call("Sfx", "kill", [e.x, e.z, e.size, e.boss])
 	_sys_call("Loot", "on_kill", [e, src])
@@ -610,6 +646,7 @@ func restore(run: Dictionary) -> void:
 	hearts = mini(CAP_HEARTS, int(run.hearts)) if int(run.get("hearts", 0)) > 0 else CAP_HEARTS
 	var t := FoeMath.sys("Towers")
 	if t and t.has_method("restore_recs"): t.restore_recs(run.get("towers", []))
+	sync_plots()
 	state = "between" if wave > 0 else "prep"
 	started_first = wave > 0
 	if wave > 0:

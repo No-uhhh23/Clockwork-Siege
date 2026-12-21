@@ -22,6 +22,7 @@ var bot := KsBot.new()
 var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/dev_mode.gd)
 var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
 var story: KsStory               # V6.2 StoryCine: the opening story, once (scripts/game/story.gd)
+var threat: KsThreat             # V6.2 Threat: red edge glow toward off-screen hordes, boss pips, the hunt list (scripts/game/threat.gd)
 var camera: Camera3D
 var scene: Node3D             # the 3D root the battle draws under (main.tscn)
 var real_t := 0.0
@@ -46,6 +47,7 @@ func _ready() -> void:
 	dev = KsDevMode.new(); dev.name = "DevMode"; add_child(dev)
 	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
 	story = KsStory.new(); story.name = "Story"; add_child(story)
+	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
 	_actions()
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
 	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
@@ -280,6 +282,8 @@ func start_attract() -> void:
 	var n := clampi(int(Save.data.get("unlocked", 1)), 1, 12)
 	var mi := randi() % n
 	B.attract = true
+	var Cs := Nb.node("Castle")
+	if Cs and "sim_p" in Cs: Cs.sim_p = null   # Battle.start borrows this realm's expected castle for the title
 	B.start(mi, null)
 	B.attract = true
 	Nb.do("Captain", "despawn")
@@ -485,7 +489,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if t != null: offer_upgrade(t)
 		return _ok()
 	# O = Castle Upgrades, I = Weapons from anywhere in battle (V6.2 batch 37b / 17), once the UI port has those screens
-	if ev.is_action_pressed("g_castle") and Nb.node("UI").has_method("openCastle"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openCastle"); return _ok()
+	if ev.is_action_pressed("g_castle"):
+		if Nb.node("UI").has_method("openCastle"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openCastle"); return _ok()
+		if not on_foot and not in_tower and Nb.node("Hud"):   # until then: the castle panel (stage + the upgrades button)
+			var cur: Variant = Nb.v("Hud", "sel")
+			Nb.do("Hud", "select", [null if (cur is String and cur == "castle") else "castle"]); return _ok()
 	if ev.is_action_pressed("g_weapons") and Nb.node("UI").has_method("openWeapons"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openWeapons"); return _ok()
 	if in_tower: return   # possession and the keep read their own keys
 	if on_foot:
@@ -494,7 +502,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
 			var pl: Variant = _plot_by_key(ev.physical_keycode)
 			if pl != null and pl.tower != null and pl.tower.form:
-				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: C.start_leap(pl.tower, true)
+				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: _req(pl.tower)
 				else: Nb.do("Sfx", "play", ["deny"])
 			return _ok()
 		if ev.is_action_pressed("g_enhance"):
@@ -511,7 +519,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if C.mode == "tower": C.leave_tower(true)
 			else: C.take_control(camera)
 		return _ok()
-	if ev.is_action_pressed("g_possess") and sel is Tower and C: C.start_leap(sel, true); return _ok()
+	if ev.is_action_pressed("g_possess") and sel is Tower and C: _req(sel); return _ok()
+	if ev.is_action_pressed("g_home") and C and C.has_method("go_home"):   # V6.2: H sends the captain home
+		if C.go_home(): Nb.do("Sfx", "play", ["ui"])
+		return _ok()
 	if ev.is_action_pressed("g_target") and sel is Tower: cycle_target(sel); return _ok()
 	if ev.is_action_pressed("g_enhance") and sel is Tower: enhance(sel); return _ok()
 	if ev.is_action_pressed("g_repair") and sel is Tower and sel.dur < sel.dur_max:
@@ -522,7 +533,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if pl == null or not pl.open: return
 		var code := int(ev.physical_keycode)
 		if pl.tower != null and last_key_t.get(code, -9.0) > real_t - 0.35 and C:
-			C.start_leap(pl.tower, true); last_key_t[code] = -9.0
+			_req(pl.tower); last_key_t[code] = -9.0
 		else:
 			last_key_t[code] = real_t
 			_select_plot(pl)
@@ -535,8 +546,30 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var pl2: Variant = pick_plot(ev.position)
 			if pl2 != null: _select_plot(pl2, ev.double_click); _ok()
 			elif sel != null: Nb.do("Hud", "select", [null])
+	# right-click: orders for the captain (V6.2 Hud.onCanvasClick button 2): a tower -> go to it; loot -> fetch; near the castle ->
+	# home; else walk there
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed and C and C.has_method("move_to"):
+		if Nb.v("Possess", "active") != null or C.ctl: return
+		var pl3: Variant = pick_plot(ev.position)
+		if pl3 != null and pl3.tower != null and pl3.tower.form:
+			C.request_tower(pl3.tower); Nb.do("Sfx", "play", ["ui"]); return _ok()
+		var g: Variant = Nb.do("Cam", "ground_at", [ev.position.x, ev.position.y])
+		if not (g is Vector3): return
+		var it: Variant = Nb.do("Loot", "nearest_item", [g.x, g.z, 4.0])
+		if it != null and C.has_method("fetch"): C.fetch(it); Nb.do("Sfx", "play", ["ui"]); return _ok()
+		if Vector2(g.x, g.z).length() < 9.5: C.go_home(); Nb.do("Sfx", "play", ["ui"])
+		elif C.move_to(g.x, g.z): Nb.do("Sfx", "play", ["ui"])
+		KsU.fx(&"ring", [g.x, g.y + 0.2, g.z, 1.8, [3, 2.4, 1], 0.45])
+		return _ok()
 
 func _ok() -> void: get_viewport().set_input_as_handled()
+
+## the player asks for a tower: the captain leaps to a near one or runs to a far one, and the view follows (V6.2 requestTower)
+func _req(t: Variant) -> void:
+	var C := Nb.node("Captain")
+	if C == null: return
+	if C.has_method("request_tower"): C.request_tower(t, {"player": true})
+	else: C.start_leap(t, true)
 
 func _plot_by_key(code: int) -> Variant:
 	var i := (code - KEY_0 + 9) % 10   # 1..9, 0 -> plots 0..9
@@ -545,7 +578,7 @@ func _plot_by_key(code: int) -> Variant:
 
 func _select_plot(pl: Variant, dbl := false) -> void:
 	if pl.tower != null and pl.tower.form:
-		if dbl and Nb.node("Captain"): Nb.node("Captain").start_leap(pl.tower, true)
+		if dbl: _req(pl.tower)
 		else: Nb.do("Hud", "select", [pl.tower])
 	else:
 		Nb.do("Hud", "select", [null])
@@ -573,7 +606,14 @@ func simulate(o: Dictionary = {}) -> Dictionary:
 	var B := Nb.node("Battle")
 	_take_sim()
 	B.attract = true
+	var Cs := Nb.node("Castle")   # V6.2: the castle a player would have on reaching this realm (o.castle, o.stage)
+	var sc: Variant = o.get("castle")
+	if sc == null and Cs and Cs.has_method("expected_castle"): sc = Cs.expected_castle(int(o.get("map", 0)), false)
+	if sc is Dictionary and o.has("stage") and "RELIC_DEFS" in Cs:
+		sc.relics = Cs.RELIC_DEFS.slice(0, clampi(int(o.stage) - 1, 0, 87)).map(func(r): return r.id)
+	B.sim_castle = sc
 	B.start(int(o.get("map", 0)))
+	B.sim_castle = null
 	B.attract = true
 	bot.enable(str(o.get("plan", "random")), int(o.get("seed", 1)))
 	bot.continue_free = bool(o.get("free", false)); bot.force_opt = o.get("force"); bot.possess_sim = bool(o.get("possess", false))

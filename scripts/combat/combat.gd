@@ -50,7 +50,7 @@ func _ready() -> void:
 	if E == null: E = KsU.node("Enemies")
 	var meta_dir := "res://assets/models/projectiles"
 	for f in DirAccess.get_files_at(meta_dir):
-		if not f.ends_with(".glb"): continue
+		if not (f.ends_with(".glb") or f.ends_with(".scn")): continue
 		var k := f.get_basename()
 		var cap := 700
 		var mt := KsData.model_meta("projectiles", k)

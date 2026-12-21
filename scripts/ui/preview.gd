@@ -71,7 +71,7 @@ static func aabb_of(n: Node) -> AABB:
 func _shoot(job: Array) -> void:
 	_busy = true
 	var k: String = job[0] + "|" + job[1]
-	var ps := KsData.model(job[0], job[1]) if ResourceLoader.exists("res://assets/models/%s/%s.glb" % [job[0], job[1]]) else null
+	var ps := KsData.model(job[0], job[1]) if ResourceLoader.exists(KsU.mpath("res://assets/models/%s/%s.glb" % [job[0], job[1]])) else null
 	var tex: Texture2D = null
 	if ps:
 		var m := ps.instantiate() as Node3D

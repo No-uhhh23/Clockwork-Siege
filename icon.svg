@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="124" height="124" x="2" y="2" fill="#363d52" stroke="#212532" stroke-width="4" rx="14"/><g fill="#fff" transform="translate(12.322 12.322)scale(.101)"><path d="M105 673v33q407 354 814 0v-33z"/><path fill="#478cbf" d="m105 673 152 14q12 1 15 14l4 67 132 10 8-61q2-11 15-15h162q13 4 15 15l8 61 132-10 4-67q3-13 15-14l152-14V427q30-39 56-81-35-59-83-108-43 20-82 47-40-37-88-64 7-51 8-102-59-28-123-42-26 43-46 89-49-7-98 0-20-46-46-89-64 14-123 42 1 51 8 102-48 27-88 64-39-27-82-47-48 49-83 108 26 42 56 81zm0 33v39c0 276 813 276 814 0v-39l-134 12-5 69q-2 10-14 13l-162 11q-12 0-16-11l-10-65H446l-10 65q-4 11-16 11l-162-11q-12-3-14-13l-5-69z"/><path d="M483 600c0 34 58 34 58 0v-86c0-34-58-34-58 0z"/><circle cx="725" cy="526" r="90"/><circle cx="299" cy="526" r="90"/></g><g fill="#414042" transform="translate(12.322 12.322)scale(.101)"><circle cx="307" cy="532" r="60"/><circle cx="717" cy="532" r="60"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+<radialGradient id="bg" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#3a2216"/><stop offset="1" stop-color="#120a08"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#c8862a"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a3a"/><stop offset="1" stop-color="#b3201a"/></linearGradient>
+</defs>
+<rect x="4" y="4" width="248" height="248" rx="44" fill="url(#bg)" stroke="#6b4426" stroke-width="6"/>
+<polygon points="128.0,42.0 140.0,26.8 151.8,29.1 157.1,47.8 166.0,52.2 184.0,45.0 193.1,52.9 188.3,71.7 193.8,80.0 213.0,82.8 216.9,94.2 203.3,108.1 204.0,118.0 219.2,130.0 216.9,141.8 198.2,147.1 193.8,156.0 201.0,174.0 193.1,183.1 174.3,178.3 166.0,183.8 163.2,203.0 151.8,206.9 137.9,193.3 128.0,194.0 116.0,209.2 104.2,206.9 98.9,188.2 90.0,183.8 72.0,191.0 62.9,183.1 67.7,164.3 62.2,156.0 43.0,153.2 39.1,141.8 52.7,127.9 52.0,118.0 36.8,106.0 39.1,94.2 57.8,88.9 62.2,80.0 55.0,62.0 62.9,52.9 81.7,57.7 90.0,52.2 92.8,33.0 104.2,29.1 118.1,42.7" fill="url(#gold)" stroke="#5a3712" stroke-width="3"/>
+<circle cx="128" cy="118" r="58" fill="url(#sun)"/>
+<g fill="#1a0f0b">
+<rect x="58" y="176" width="140" height="44" rx="3"/>
+<rect x="84" y="140" width="88" height="40"/>
+<path d="M66 182 L190 182 L176 168 L80 168 Z"/>
+<path d="M74 146 L182 146 L166 128 L90 128 Z"/>
+<rect x="104" y="104" width="48" height="28"/>
+<path d="M92 110 L164 110 L150 92 L106 92 Z"/>
+<path d="M118 92 L138 92 L128 74 Z"/>
+</g>
+<rect x="118" y="196" width="20" height="24" rx="10" fill="#ffb347"/>
+<rect x="96" y="150" width="10" height="12" fill="#ffb347"/><rect x="150" y="150" width="10" height="12" fill="#ffb347"/>
+</svg>

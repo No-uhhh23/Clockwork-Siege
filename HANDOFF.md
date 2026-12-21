@@ -24,16 +24,18 @@ running on the shared contracts below first (stubs where a neighbour isn't done)
 3. **Towers + Combat + Possession** (12, 15-16, 22): **chunks 1-2 DONE (Dec 21)**, see "Towers, Combat, Possession" below.
    Chunk 3 DONE (Dec 21): trap lane seeding, the .50's waveStep, path-run Spirit Charge / Night Parade.
    Chunk 4 DONE (Dec 21): reinforcement dressing (V6.2 buildModules). Brief 3 has nothing left; FX visuals ride on the FX thread.
-4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-17 DONE (Dec 21)**, see "Captain + Arms" below. Next: FPV view guard / depth pass, E on a barracks while leading.
+4. **Captain + Arms** (28a, 28b, 28, batch 17/28/32/34 arms): **chunks 1-18 DONE (Dec 21)**, see "Captain + Arms" below. Brief 4 has nothing big left (see the Captain section's last lines).
 5. **UI + HUD + Meta + Save + Settings** (23-25, 26 Gear, 27 Loot): chunks 1-7 DONE (Dec 20-21; 4 = field loot, 5 = Weapons menu + Arms save, 6 = Castle Upgrades O,
    7 = WeaponFind cinematic + mid-battle posts, then loot on the maps + edge arrows), see "UI, HUD, Meta, Save".
    (StoryCine and BreachCine are the integration thread's, done in scripts/game.) TITAN button in the
    tower panel DONE (Dec 21: TowerUI._god_row, bar -> "Ascend to TITAN" with sure? -> TITAN row; Towers.ascend_god). Still open: the on-foot Picker (V6.2 used it only for the bot/attract).
 6. **Audio** (03): **chunk 1 DONE (Dec 20)**, see "Audio" below. Left: hook the other ports to it (they call `Sfx.play` /
    `Music.*` with V6.2's names and keep `Music.feed` current), then tune by ear on Noah's PC.
-7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-3 DONE (Dec 21: castle, walls, keep, cards + boons)**, see "Castle, Walls, Keep" below.
-   Still open: SkyMissiles (workshop "missiles", V6.2 ~28120), the ascension parts' models, banners, breach gap + rubble, ash variant,
-   the batch 53 card stat readout (statSnap/statShow), Towers reading Castle.tower_dmg/tower_rate.
+7. **Castle + Keep** (20, 20c, batch 47 cards): **chunks 1-4 DONE (Dec 21: castle, walls, keep, cards + boons, sky artillery,
+   ascension parts, banners, breach gap + rubble)**, see "Castle, Walls, Keep" below. Still open: the ash-region castle colours (`--ash`),
+   the batch 53 card stat readout (statSnap/statShow), the breach's flying chunks / smoke and the boons' particle FX (FX thread: they
+   are KsU.fx calls already), banner sway (V6.2 swingT). For the FX thread: `Frac.clear()` doesn't reset `owed` (a new battle can wait up to 6 s), and headless sim
+   loops that draw no frames never decay it (castle_test calls Frac.update itself); Loot's `glow` call trips FxPool.add (castle_test log).
 7. **Bosses + Giants + Titans + Spill** (21, batch 41/46/52, HeartBoss): **chunk 1 DONE (Dec 20)**, see "Bosses, Giants, Spill,
    Heart wardens" below. Chunk 2 DONE (Dec 20): the heart close-up (through Hud's FoeIntro) + the counting "+gold" tag.
    Still open, owned by other threads (contracts below in the Bosses section, "Handoffs"):
@@ -53,7 +55,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
   click ground -> `Units.set_rally(t, x, z)`), tower rally in SAVE.run tower recs (Towers.tower_recs: `rally: [x, z]`, restore
   with Units.set_rally).
 
-**Wave 2, 11. Game loop + integration + Windows build:** chunk 1 DONE (Dec 20), see "Game loop, integration, builds" below.
+**Wave 2, 11. Game loop + integration + Windows build:** chunks 1-4 DONE (Dec 20-21), see "Game loop, integration, builds" below.
 The game now boots as one game (title -> campaign -> battle -> results -> next realm) and exports for Windows.
 
 ## Port foundation (Phase 1)
@@ -76,6 +78,11 @@ looks), captain (stages 1-10, no gear), relics (88). Node names = the builder's 
 `hips`, `spine`, `armR.up`, `armR.fore`, `armR.hand`, `legL.shin`...). Vertex layout (all of a model's look, no textures):
 COLOR = albedo (sRGB), UV = (roughness, metalness), UV2 = (emissive, part), CUSTOM0 = spinC, CUSTOM1 = spinA. The import
 script `scripts/render/ks_post_import.gd` (project importer default) puts `shaders/ks_vertex_pbr.tres` on every surface.
+**Packed, not GLB (Dec 21):** the repo holds each model as `<id>.scn` (Godot's imported scene, compressed vertices + LODs +
+shadow meshes, zstd), not the `.glb`: run `godot --headless --path . --import`, then `godot --headless --path . --script
+scripts/render/models_pack.gd [-- --cats=vows]` after any export (it packs every `.glb` it finds and deletes the `.glb`). LOAD MODELS
+THROUGH `KsU.mpath("res://assets/models/<cat>/<id>.glb")` or `KsData.model(cat, id)`: they take the `.scn` when it is there, the
+fresh `.glb` otherwise. Code that lists a model folder must accept `.scn` as well as `.glb`.
 **Shader** `shaders/ks_vertex_pbr.gdshader`: V6.2's vertex PBR + every spin/gait/writhe mode + hidden parts + spine bend.
 Per-instance data via MultiMesh INSTANCE_CUSTOM (set `use_instance_custom`) or the `ks_inst` instance uniform:
 x = distance walked, y = phase + floor(walk*64)*512, z = hidden-part bits + blow (fraction), w = spine bend.
@@ -103,8 +110,13 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 
 **Looks are exported, not rebuilt.** `tools/extract/export_castle.js <tmpOut> [stages works perim guns] [--ash]` runs V6.2's own
 `__ks.castleStage(s)` / `Castle.addWorks` / `rebuildPerim` / `ensureCannonMeshes` and writes GLBs (~770 MB, NOT in the repo);
-`godot --headless --path . --script scripts/castle/castle_pack.gd -- --src=<tmpOut>/castle` packs them into `assets/castle/*.scn`
-(Godot-compressed vertices + zstd: 89 MB for everything). Files: `stage_<1..50>.scn` (nodes `body`, `kit`, `kit_det` = the castle
+`xvfb-run -a godot --rendering-driver opengl3 --path . --script scripts/castle/castle_pack.gd -- --src=<tmpOut>/castle --only=kitp`, then
+the same with `--only=stage_1,...` (and the rest), packs them into `assets/castle/*.scn` (Godot-compressed vertices + zstd: 40 MB for
+everything, was 95 MB). Pack under xvfb, NOT --headless: the headless dummy RenderingServer drops MultiMesh instance transforms.
+**Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
+once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 138 pieces, 3.5 MB); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
+and the stage .scn draws them as MultiMeshInstance3D `kitp_<id>` / `kit_det_p_<id>` (stages 79 MB -> 17.5 MB). Pack kitp first. CastleView
+treats them like `kit` / `kit_det` (GeometryInstance3D). Files: `stage_<1..50>.scn` (nodes `body`, `kit`, `kit_det` = the castle
 kit's fine relief, hidden on lite/low / past 150 m / horde governor) + `stage_<s>.json` (wallH, top, weaponAt, shrine, gates in
 radians, keepSpec, cannon slots, sniper windows, vents, pillars), `works_<s>.scn` at 16 stages (pieces `<work>_<n>_body/kit/kit_det`;
 CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 7 radius
@@ -126,10 +138,17 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   `ascend` / `asc_raise` / `asc_choices` (cards fall back to these until CastleCards exists), `buy_shop` (workshop; posts and
   the Shrine Offering wait for Loot's field half / World posts), `set_tree`. Headless or Bot: cards are picked automatically.
 - `Walls`: 8 segments, `hit`, `open` (breach), `close`, `rebuild_all`, `wave_end`, mending by engineers, `keep_off`, save/restore.
-- **Not drawn yet**: the ascension parts (gap cannons, turrets, braziers, ward ring, gold, rods, iron), banners, the breach gap
-  in the wall + rubble, FX calls (they go through KsU.fx / Bus "fx" and show once the FX thread lands). Towers call
-  `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` (Dec 21). Castle thread: V6.2's towerDmg also multiplies branch A
-  by `Units.royal.mul` (the King's Throne); add it inside Castle.tower_dmg.
+- **Ascension parts** (`castle_asc.gd`, CastleView.asc): exported by `export_castle.js <out> asc` in their own frame (`asc.scn`: gun
+  rows / ports / nests / keep windows by farm level or epic gunL, turret, braziers, rods, iron plates, 24 ward crystals, the sky
+  engines) + `gold_<stage>.scn` (golden roofs in the castle's frame; gold_4 = one gate's lanterns, turned to each gate). Placed at
+  `asc_slot()`; outer-wall parts hide with a broken section, castle-wall parts sink into a breach, the sun crest hides while the
+  keep is manned, new ones pop. The ward's channel + strands are built in Godot. **Banners**: `banners.scn` (4 colours), Castle
+  `banner_n/banner_at`, CastleView `sync_banners`. **Breach**: `shaders/ks_castle_holes.gdshader` (V6.2 KS_HOLES, a copy of the
+  vertex-PBR shader with the sector cut-away) on the stage meshes, driven by `Walls.push()`; `Walls.rubble()` ports V6.2's heap.
+  FX calls go through KsU.fx / Bus "fx" and show once the FX thread lands.
+- `SkyMissiles` (`sky_missiles.gd`, workshop "missiles"): trebuchets (1-9), mortars (10-19), sky missiles (20+) on four pads; racks
+  from asc.scn, shots drawn as MultiMeshes of the boulder / mbomb / krocket projectile models. Stepped by Castle.update.
+- Towers call `Castle.tower_dmg / tower_rate / shop_val("lookout") / vet_k` (Dec 21); tower_dmg includes branch A's `Units.royal.mul`.
 - `Keep` (`scripts/castle/keep.gd`, V6.2 section 20c): the manned keep weapon. Models exported by `export_castle.js <out> keep`
   (`assets/castle/keep_<tree>_<stage>_<a|b>.scn` for stages 6/16/20/26/36/46, hierarchy weapon > base, head > cradle kept, + `keep.json`
   with muzzleLen/orbY/tubes/len). `enter()` (E on the castle / in the village), `exit("foot"|"map"|true)`, `fire(power, point)` for
@@ -141,7 +160,7 @@ The ash-region colour variant (`--ash`) is not exported yet (ash maps show the n
   flies a centripetal Catmull-Rom over the busiest road), storm, comet (a stand-in emissive sphere), oil, volley, bell, kami,
   starfall, phoenix `rise()`. Stepped by Castle.update, reset by Castle.reset. Their FX are KsU.fx calls (bolt/ring/explosion/fire).
 - Tests: `godot --headless --path . --script tests/castle_test.gd -- [--map=0] [--waves=15]` (looks load, logic checks, then a
-  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
+  seeded battle vs CastleStub; also loads each keep tree's model at stages 6/30/50 and checks a manned shot hurts foes; deals 40 card hands; one wave with every boon at level 3 (3430 damage) and the phoenix; sky artillery at levels 1/12/25; 149 ascension parts + 56 banners at stage 40. `castle_shots.gd -- --asc=0.6 --breach` shows the parts, banners and two breaches. Dec 21 map 0, 15 waves: both held, real castle 3837 kills vs stub 2102; CASTLE PASS).
   `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/castle_shots.gd` -> shots/castle/castle_stages.png.
 
 ## UI, HUD, Meta, Save (thread 5)
@@ -486,8 +505,16 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   if in hop range, else run for it; player = chase: the view follows him, leap in at 7 m), and out past 8.6 m from the castle he
   turns and cuts at a ram already on him. take_control clears order/chase. For the integration thread: V6.2's strategic
   right-click on the ground = Captain.moveTo (Nb maps it to move_to); picking a far tower = requestTower(t, {player: true}).
+- Chunk 18: FPV view guard (CapFPV.guard: ~48 probes a mesh, thin rods skipped; the rig eases off the crosshair) and V6.2's FPV
+  depth pass as the shader's `ks_fpv` instance flag (shaders/ks_vertex_pbr.gdshader: POSITION.z squeezed into the nearest tenth,
+  reversed Z; CapFPV._fpv_mark sets it on every rig mesh), so the arms never clip into a wall (shot `wall_close` in
+  tests/captain_fpv_shots.gd). Seamless player leaps in battle (batch 34/37): a barracks with a live automaton = Possess.enter at
+  once, any other tower = FX.streak + straight into the seat; a wrecked automaton is denied. interact_target skips the barracks he
+  leads, so F there reaches the next tower.
   Units: V6.2 rallies on RMB only when the automaton is NOT ranged (RMB aims it then); Units._update_command still rallies on inp.aim.
-- Not yet (next chunks): FPV view guard / depth pass, E on a barracks while leading.
+- Esc in the village pops him out (UI's ui_cancel asks Captain.esc_village() before opening the pause menu). The carried relic is
+  enshrined by Loot (fine as is); V6.2's Castle.hideFoot was never set (dead code). Left: the guard's probes ignore finger skinning,
+  tuning everything by hand on Noah's PC.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
@@ -656,11 +683,17 @@ goes to the title. No placeholder scene is left.
 - **Hooks waiting in other systems** (TODO for their threads; Game calls them only if present):
   - Towers: in sims, towers on 30 m plots don't shoot foes battering the wall at ~10 m (Combat.find returns them through
     CASTLE_COVER, then aim_track's pitch limits drop them). Real castle guns + the captain cover this in play; check V6.2 parity.
-  - Castle: `Castle.update(dt)` is stepped by Game if it exists; Game reads `outer_r()`; Captain `onCastleUp` on Bus castleUp.
-  - UI: icon `c_spring.svg` missing (campaign); UI.openCastle / openWeapons / openInventory for O / I keys (not routed yet).
-    Tower cards / panel / TowerMenu are UI.tw's (UI chunk 3): Game.offer_build / offer_upgrade hand over to UI.tw.build /
-    upgrade_choice, and U is left to TowerMenu. Game.raise_tower / upgrade stay for the attract battle and the Bot.
-  - Captain: `onCastleUp`, `go_home`, `pop_out` / castle entry (E), keep (Keep.enter) are not routed until they exist.
+  - Castle: real castle wired (Game steps `Castle.update`, reads `outer_r()` / `wall_r()`; Bus castleUp -> `Captain.on_castle_up`).
+    Sims and the title borrow V6.2's stand-in: `Battle.sim_castle` (Game.simulate: o.castle / o.stage / `expected_castle(map, false)`),
+    else `expected_castle(map, true)` or the player's own when bigger. A `Castle.sim_p` that a caller already set is kept (tests).
+  - UI: icon `c_spring.svg` missing (campaign). O calls `UI.openCastle` once it exists; until then O toggles the castle panel
+    (`Hud.select("castle")`). I calls `UI.openWeapons` once it exists. Tower cards / panel / TowerMenu are UI.tw's.
+  - Captain (chunk 4): strategic right-click = V6.2 orders (tower -> `request_tower`, loot -> `fetch`, near the castle -> `go_home`,
+    else `move_to` + a ring); H = `go_home`; Q / double-click / double-tap digit / on-foot digit = `request_tower(t, {player})`.
+    Castle entry (E) and the keep (R) are the Captain's own keys.
+  - Minimap: `Game.threat.hunt` holds the last HUNT_AT foes of a wave (`{e, d, big}`); V6.2 batch 39 rings them gold on the
+    minimap (and pips on its rim when off the map). Not drawn yet (scripts/hud/minimap.gd is UI's).
+  - Sims: one run of eight lost the castle in wave 2 with no leaks (couldn't reproduce); watch for it.
   - captain_test's twin-axes check failed once in three runs (flaky, unrelated to Game).
   - UI/FoeIntro: while `Hud.intro.hold`, Game skips its sim step (V6.2); the captain still runs his own frame (V6.2 gave him dt 0).
 - **Chunk 2 (Dec 20)**: `KsDevMode` (`scripts/game/dev_mode.gd`, `Game.dev`, V6.2 batch 49): "Developer's World" on the title
@@ -682,8 +715,17 @@ goes to the title. No placeholder scene is left.
   lights; the top storey caves in), realm 1's foes on the ridge, clock ticks / tolls / horn / drums / blade / slam. Time is held
   (Game skips its sim); no skip (V6.2). The First Steps lessons start on their own afterwards. Cinematics need `Game.camera`:
   with no main scene (headless tests) the breach is skipped and the story never starts.
-- **Next chunks**: WeaponFind (needs Arms ownership: grant/has/set_main on Captain.arms), Threat markers, Game.sysErr/recover guards, Interp, an icon for the
-  Windows exe (needs rcedit or a Windows export), a Windows build per finished wave.
+- **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge
+  glow red (embers drifting in) toward off-screen hordes, faster when they batter the wall; bosses / warlords / brutes glow gold
+  off screen and get a gold pip on screen past 14 m. Settings "threat" = false turns it off; redrawn at 30 Hz. Battle fixes found
+  by comparing sims with V6.2's own `simulate()` on realm 1 (V6.2: waves 19-29+; the port fell at 5-25, now 7 of 8 runs win):
+  build rights open plots like V6.2 (`Battle.sync_plots`: a real battle starts with every plot shut, any right opens every empty
+  plot), warlords / great engines open the next ring for bots and the title (`Battle.raise_plot_tier`), sims get the realm's
+  castle (above), `KsU.fx` line fallback takes bolt colour/width in either order (a units bolt was throwing mid Towers.update).
+  Windows exe icon: `icon.svg` (castle before a gear on a red sun) -> `icon.ico` (16-256), embedded by Godot's own PE editing
+  (`application/modify_resources=true`, no rcedit needed), version 0.4.0.0. Zip: project files port/build/.
+- **Next chunks**: Game.sysErr/recover guards, Interp (render interpolation between fixed steps), the minimap hunt rings if UI
+  doesn't, a GPU look at realm 4's very dark ground (xvfb shot), a Windows build per finished wave.
 
 ## FX, fracture, render look (thread "Port effects, fracture and render look", Dec 20-21)
 V6.2 section 11 FX (game.js 12985-14509), batch 47 BREAKING APART (Frac), MAT's lighting (6698-7400) and 04 RENDER's composite.
