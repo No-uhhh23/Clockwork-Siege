@@ -679,20 +679,31 @@ func make_offering(C: Node) -> bool:
 	Bus.emit("castleShop", "offering", C.P.shop.offering)
 	return true
 
-## Tower Posts: World/Castle may add the plot mid-battle (Castle.buy_post); without it the post stands from the next battle
+## Tower Posts (V6.2 Castle.buyPost): the next post is placed on the field at once (World.add_post), with a build right
 func buy_post(C: Node) -> bool:
 	if C.has_method("buy_post"): return C.buy_post()
 	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return false
 	var n: int = C.posts_n()
 	if n >= C.POSTS_MAX: return false
 	var c: float = C.post_cost()
-	if not Loot.spend(c): Nb.sfx("deny"); Nb.do("Hud", "toast", ["A tower post costs %s gold" % Kit.fmt(c)]); return false
+	if Loot.gold < c: Nb.sfx("deny"); Nb.do("Hud", "toast", ["A tower post costs %s gold" % Kit.fmt(c)]); return false
+	var W := Nb.node("World")
+	var pl: Variant = W.add_post() if W and W.has_method("add_post") else null
+	if W and W.has_method("add_post") and pl == null: Nb.sfx("deny"); Nb.do("Hud", "toast", ["No room on this field for another post"]); return false
+	Loot.spend(c)
 	C.P.posts = n + 1
 	if not (C.P.get("shop") is Dictionary): C.P.shop = {}
 	C.P.shop.posts = n + 1
-	Save.persist(); Nb.sfx("build")
-	Nb.do("Hud", "banner", ["A new tower post", "Post %d of %d · yours in every realm" % [n + 1, C.POSTS_MAX], "It stands on the field from the next battle"])
-	Bus.emit("postBought", null)
+	Save.persist()
+	var B := Nb.node("Battle")
+	if pl != null and B and B.get("sword_start"):
+		B.rights = int(B.rights) + 1; Bus.emit("plotOpen", pl, false)
+	if pl != null:
+		KsU.fx(&"ring", [pl.x, pl.y + 0.3, pl.z, 7.0, [3.2, 2.6, 1.2], 1.0]); KsU.fx(&"glow", [pl.x, pl.y + 2, pl.z, 6.0, [3, 2.4, 1], 0.5])
+		KsU.sfx("build", {"x": pl.x, "z": pl.z})
+	Nb.sfx("castleUp")
+	Nb.do("Hud", "banner", ["A new tower post", "Post %d of %d · yours in every realm" % [n + 1, C.POSTS_MAX], "Build on it now" if pl != null else "It stands on the field from the next battle"])
+	Bus.emit("postBought", pl)
 	return true
 
 func shop_buy(C: Node, k: String) -> bool:
