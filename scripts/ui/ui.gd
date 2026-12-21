@@ -769,7 +769,7 @@ func buy_post(C: Node) -> bool:
 	if pl != null and B and B.get("sword_start"):
 		B.rights = int(B.rights) + 1; Bus.emit("plotOpen", pl, false)
 	if pl != null:
-		KsU.fx(&"ring", [pl.x, pl.y + 0.3, pl.z, 7.0, [3.2, 2.6, 1.2], 1.0]); KsU.fx(&"glow", [pl.x, pl.y + 2, pl.z, 6.0, [3, 2.4, 1], 0.5])
+		KsU.fx(&"ring", [pl.x, pl.y + 0.3, pl.z, 7.0, [3.2, 2.6, 1.2], 1.0]); KsU.fx(&"glow", [pl.x, pl.y + 2, pl.z, 6.0, [3, 2.4, 1], 0.5]); KsU.fx(&"smoke", [pl.x, pl.y + 0.5, pl.z, 14, 3, [0.55, 0.5, 0.45], 0.6, 1.4, 1.2])
 		KsU.sfx("build", {"x": pl.x, "z": pl.z})
 	Nb.sfx("castleUp")
 	Nb.do("Hud", "banner", ["A new tower post", "Post %d of %d · yours in every realm" % [n + 1, C.POSTS_MAX], "Build on it now" if pl != null else "It stands on the field from the next battle"])
