@@ -3,7 +3,8 @@ extends SceneTree
 ## N-foe horde that is topped up as it dies. Runs Game's step itself like tests/surge_profile.gd, and times tower fire,
 ## projectiles, FX, break-aparts, sounds and HUD (mean, 95th percentile, worst ms). Seeded, so two runs compare.
 ##   godot --headless --path . --script tests/surge_fx_profile.gd -- [--n=300] [--steps=600] [--realm=3] [--seed=7] [--hz=60]
-##     [--tier=high] [--enh=12]
+##     [--tier=high] [--enh=12] [--chain=24] [--every=20]
+## --chain=N: every so many steps the N foes nearest one of them bleed at 1 hp and it is killed: a blood-bloom chain, timed as "~chain".
 ## Also prints the tower damage, kills, shots and sounds, so a speed change that alters play shows up.
 
 var G: Node; var B: Node; var E: Node
@@ -19,7 +20,7 @@ func horde(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12
+	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12; var chain := 0; var every := 20
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -31,6 +32,8 @@ func _init() -> void:
 			"seed": sd = int(kv[1])
 			"tier": tier = kv[1]
 			"enh": enh = int(kv[1])
+			"chain": chain = int(kv[1])
+			"every": every = int(kv[1])
 	Engine.max_fps = 0
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main); current_scene = main
@@ -78,8 +81,13 @@ func _init() -> void:
 	FXn.manual = true
 	var k0: int = B.stats.kills
 	var interp: KsInterp = G.interp
+	var links := 0; var chains := 0
 	for step in steps:
 		horde(n)
+		if chain and step % every == every / 2:
+			var kc: int = B.stats.kills
+			_chain(chain, TW.list[0], T, tab)
+			links += B.stats.kills - kc; chains += 1
 		var t0 := Time.get_ticks_usec()
 		B.gate = B.gate_max
 		interp.capture(E.list, root.get_node("Units").list, C.projs)
@@ -106,6 +114,7 @@ func _init() -> void:
 		mean[k] = s / tab[k].size() / 1000.0
 	keys.sort_custom(func(a, b): return mean[a] > mean[b])
 	print("SFX %d foes, %d steps, realm %d: kills %d, tower damage %.0f, shots alive %d, sounds %s" % [n, steps, realm, B.stats.kills - k0, dmg, C.projs.size(), root.get_node("Sfx").stats])
+	if chains: print("SFX chains %d, %.1f kills each" % [chains, float(links) / chains])
 	var tot := 0.0
 	for k in keys: if not k.begins_with("("): tot += mean[k]
 	print("SFX %-34s %7.2f ms (mean)" % ["all", tot])
@@ -118,3 +127,14 @@ func _init() -> void:
 func _add(tab: Dictionary, k: String, t0: int) -> void:
 	if not tab.has(k): tab[k] = []
 	tab[k].append(float(Time.get_ticks_usec() - t0))
+
+func _chain(n: int, t: Tower, T: Dictionary, tab: Dictionary) -> void:
+	t.st = t.st.duplicate(); t.st.bloom = T.ofuda.st.bloom
+	var a: Array = E.list.filter(func(e): return e.alive and not (e.boss or e.warlord or e.brute))
+	if a.is_empty(): return
+	var c: Foe = a[a.size() / 2]
+	a.sort_custom(func(p, q): return (p.x - c.x) ** 2 + (p.z - c.z) ** 2 < (q.x - c.x) ** 2 + (q.z - c.z) ** 2)
+	for e: Foe in a.slice(0, n): e.hp = 1.0; e.plates = 0.0; e.bleed_n = 1.0; e.bleed_t = 5.0; e.bleed_src = t
+	var t0 := Time.get_ticks_usec()
+	E.damage(c, 10.0, "magic", t)
+	_add(tab, "~chain", t0)

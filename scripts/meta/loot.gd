@@ -70,7 +70,7 @@ func reset() -> void:
 	popAmt = 0.0
 
 func clear() -> void:
-	coins.clear()
+	coins.clear(); _late.clear()
 	for r in relics: if r.node: r.node.queue_free()
 	for g in gears: if g.node: g.node.queue_free()
 	relics.clear(); gears.clear()
@@ -152,28 +152,64 @@ static func _mulc(c: Variant, k: float) -> Array:
 	for v in c: o.append(float(v) * k)
 	return o
 
-func on_kill(e: Variant, _src: Variant = null) -> void:
-	var d: Dictionary = _g(e, &"def", {})
-	var boss := _b(e, &"boss"); var warlord := _b(e, &"warlord"); var big := boss or warlord
-	var sz := str(_g(e, &"size", d.get("size", "M")))
-	var lk := float(_g(e, &"lk", 1.0)); if lk <= 0: lk = 1.0
-	var mi := _mi(); var wv := maxi(1, _wave())
+## what every kill of a step shares (wave, realm, gold and drop rates): worked out once, remembered like gold_mul
+var _env := {}; var _env_key := Vector4i(-1, 0, 0, 0); var _env_p := -1.0
+func _kill_env() -> Dictionary:
+	var W := FoeMath.sys("Waves"); var p: float = W.siege.mul() if W and W.get("siege") else 1.0
+	var mi := _mi(); var w := _wave()
+	var key := Vector4i(Engine.get_process_frames(), _ticks, w, mi)
+	if key != _env_key or p != _env_p:
+		_env_key = key; _env_p = p
+		var wv := maxi(1, w)
+		_env = {"gold": _reward("gold"), "xp": _reward(), "gold_at": _gold_at(mi, wv), "late": _late_gold(mi, wv), "drop": _horde("drop", 0.4),
+			"free": bool(Nb.v("Battle", "free", false)), "gk": float(Nb.v("Battle", "goldK", 1.0)), "attract": _attract()}
+	return _env
+
+## At most KILLS drops are laid out in one step; when a chain of blasts kills more at once the rest fall over the next steps
+## (a third of them each, so within three). Bosses and warlords never wait.
+const KILLS := 3
+var _late: Array = []; var _n_step := 0; var _n_key := Vector2i(-1, 0)
+func on_kill(e: Variant, src: Variant = null) -> void:
+	var key := Vector2i(Engine.get_process_frames(), _ticks)
+	if key != _n_key: _n_key = key; _n_step = 0
+	_n_step += 1
+	if _n_step > KILLS and KsU.spread and e is Foe and not (e.boss or e.warlord or e.brute): _late.append(e)
+	else: _drop(e)
+
+func _run_late(all := false) -> void:
+	var n := _late.size() if all else mini(_late.size(), maxi(KILLS, ceili(_late.size() / 3.0)))
+	var q := _late; _late = q.slice(n)
+	for i in n: _drop(q[i])
+
+func _drop(e: Variant) -> void:
+	var EV := _kill_env()
+	var d: Dictionary; var boss: bool; var warlord: bool; var brute: bool; var titan: bool; var rush: bool
+	var sz: String; var lk: float; var ex: float; var ey: float; var ez: float
+	if e is Foe:
+		var f: Foe = e
+		d = f.def; boss = f.boss; warlord = f.warlord; brute = f.brute; titan = f.titan; rush = f.rush
+		sz = f.size; lk = f.lk; ex = f.x; ey = f.y; ez = f.z
+	else:
+		d = _g(e, &"def", {}); boss = _b(e, &"boss"); warlord = _b(e, &"warlord"); brute = _b(e, &"brute"); titan = _b(e, &"titan"); rush = _b(e, &"rush")
+		sz = str(_g(e, &"size", d.get("size", "M"))); lk = float(_g(e, &"lk", 1.0))
+		ex = float(_g(e, &"x", 0.0)); ey = float(_g(e, &"y", 0.0)); ez = float(_g(e, &"z", 0.0))
+	var big := boss or warlord
+	if lk <= 0: lk = 1.0
+	var mi := _mi()
 	var BAND: Dictionary = KsData.table("band"); var TITAN: Dictionary = KsData.table("titan")
-	var w := 60.0 if boss else float(d.get("weight", 1)) * (8.0 if warlord else float(BAND.gold) * float(TITAN.gold) if _b(e, &"titan") else float(BAND.gold) if _b(e, &"brute") else 1.0)
-	var free := bool(Nb.v("Battle", "free", false))
-	var gk := float(Nb.v("Battle", "goldK", 1.0)) if free and int(_g(e, &"wave_idx", 0)) > _waves_total(mi) else 1.0
-	var value := _late_gold(mi, wv) * w * 1.6 * gold_mul() * gk
-	if not (boss or warlord or _b(e, &"brute")):
-		value *= _gold_at(mi, wv) * _reward("gold") * (float(KsData.table("charge").gold) if _b(e, &"rush") else 1.0) * (float(KsData.table("spill").gold) if _b(e, &"spilt") else 1.0) / lk
+	var w := 60.0 if boss else float(d.get("weight", 1)) * (8.0 if warlord else float(BAND.gold) * float(TITAN.gold) if titan else float(BAND.gold) if brute else 1.0)
+	var gk: float = EV.gk if EV.free and int(_g(e, &"wave_idx", 0)) > _waves_total(mi) else 1.0
+	var value: float = EV.late * w * 1.6 * gold_mul() * gk
+	if not (big or brute):
+		value *= EV.gold_at * EV.gold * (float(KsData.table("charge").gold) if rush else 1.0) * (float(KsData.table("spill").gold) if _b(e, &"spilt") else 1.0) / lk
 	var n := 16 if boss else 12 if warlord else 1 if sz in ["XS", "S"] else 2 if sz == "M" else 3 if sz == "L" else 5 if sz == "XL" else 8
-	var ex := float(_g(e, &"x", 0.0)); var ey := float(_g(e, &"y", 0.0)); var ez := float(_g(e, &"z", 0.0))
 	drop_coins(ex, ey + float(d.get("center", 0.5)), ez, value, n)
 	drop_gems(e)
 	if int(_g(e, &"heart_boss", 0)) > 0: Nb.do("HeartBoss", "drop", [e])
 	elif big: boss_loot(e)
-	if _attract(): return
-	var drop := _horde("drop", 0.4)
-	var p := 1.0 if boss else ((1.0 if _owned_n() == 0 else 0.4) if warlord else float({"XS": 0.0005, "S": 0.001, "M": 0.0025, "L": 0.008, "XL": 0.02, "XXL": 0.04}.get(sz, 0.0)) * drop / lk * _reward())
+	if EV.attract: return
+	var drop: float = EV.drop; var rw: float = EV.xp
+	var p := 1.0 if boss else ((1.0 if _owned_n() == 0 else 0.4) if warlord else float({"XS": 0.0005, "S": 0.001, "M": 0.0025, "L": 0.008, "XL": 0.02, "XXL": 0.04}.get(sz, 0.0)) * drop / lk * rw)
 	if not big and gear_rolls >= 3: p = 0.0
 	if p > 0 and randf() < p:
 		drop_gear(ex, ez, Armory.roll(big, mi))
@@ -183,12 +219,12 @@ func on_kill(e: Variant, _src: Variant = null) -> void:
 		var t0 := Armory.token_for()
 		if t0 != "": drop_gear(ex, ez, t0); owed.gear -= 1
 	if hard and int(owed.arms) > 0: drop_gear(ex - 0.8, ez + 0.8, "tok_arms"); owed.arms -= 1
-	var pa := 3.0 if boss else 2.0 if warlord else (float({"M": 0.003, "L": 0.018, "XL": 0.05, "XXL": 0.1}.get(sz, 0.0)) * drop / lk * _reward() if arms_wave < 2 else 0.0)
+	var pa := 3.0 if boss else 2.0 if warlord else (float({"M": 0.003, "L": 0.018, "XL": 0.05, "XXL": 0.1}.get(sz, 0.0)) * drop / lk * rw if arms_wave < 2 else 0.0)
 	if pa >= 1:
 		for i in int(pa): drop_gear(ex + cos(i * 2.1) * 1.6, ez + sin(i * 2.1) * 1.6, "tok_arms")
 	elif pa > 0 and randf() < pa:
 		arms_wave += 1; drop_gear(ex, ez - 1, "tok_arms")
-	var pt := 1.0 if big else float({"M": 0.003, "L": 0.012, "XL": 0.035, "XXL": 0.07}.get(sz, 0.0)) * drop / lk * _reward()
+	var pt := 1.0 if big else float({"M": 0.003, "L": 0.012, "XL": 0.035, "XXL": 0.07}.get(sz, 0.0)) * drop / lk * rw
 	if pt > 0 and randf() < pt:
 		var t1 := Armory.token_for()
 		if t1 != "": drop_gear(ex + 1, ez + 1, t1)
@@ -232,13 +268,14 @@ func dropCoins(x: float, y: float, z: float, value: float, n: int) -> void: drop
 func _gem_v(k: String, gm: float) -> float: return float(GEM_VALUE[k]) * gm * (1.0 + 0.25 * float(Nb.do("Castle", "flagN", ["gem"], 0)))
 
 func drop_gems(e: Variant) -> void:
+	if e is Foe and not (e.boss or e.warlord) and (e.size == "S" or e.size == "XS"): return   # (the little ones carry none)
 	var d: Dictionary = _g(e, &"def", {})
 	var gm := gold_mul(); var y := float(_g(e, &"y", 0.0)) + float(d.get("center", 0.5))
 	var ex := float(_g(e, &"x", 0.0)); var ez := float(_g(e, &"z", 0.0))
 	var boss := _b(e, &"boss"); var warlord := _b(e, &"warlord")
 	var out: Array[String] = []
 	var glk := 1.0 if boss or warlord else maxf(1e-6, float(_g(e, &"lk", 1.0)))
-	var gk0 := 1.0 if boss or warlord else _gold_at(_mi(), maxi(1, _wave())) * _reward("gold")
+	var gk0 := 1.0 if boss or warlord else float(_kill_env().gold_at) * float(_kill_env().gold)
 	var gk := gk0 / glk; var gr := sqrt(gk0) / glk
 	var roll := func(p: float, k: String) -> void:
 		if randf() < p * (gk if k == "ruby" else gr): out.append(k)
@@ -405,6 +442,7 @@ func layOwed() -> void: lay_owed()
 
 ## wave start: villagers sweep up what was left lying, at half value
 func sweep() -> int:
+	_run_late(true)
 	var n := 0
 	for c in coins:
 		if c.st != 2: c.st = 2; c.tgt = "castle"; c.half = true; c.t = 0.0; n += 1
@@ -412,6 +450,7 @@ func sweep() -> int:
 
 ## battle over: nothing permanent is lost
 func bank_all() -> void:
+	_run_late(true)
 	for g in gears.duplicate(): take_gear(g, "bank")
 func bankAll() -> void: bank_all()
 
@@ -496,6 +535,7 @@ func update(dt: float) -> void:
 
 func _tick(dt: float) -> void:
 	real_t += dt; _ticks += 1
+	if _late.size(): _run_late()
 	if pop_t > 0:
 		pop_t -= dt
 		if pop_t <= 0: popAmt = 0.0

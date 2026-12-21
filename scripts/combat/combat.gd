@@ -671,8 +671,19 @@ func zap_from(e: Variant, zz: Array, src: Variant) -> void:
 	if hit_any and KsU.spend(0.3): KsU.fx(&"glow", [e.x, ey, e.z, 1.4, [1.2, 2, 3.5], 0.12])
 
 ## batch 10: stacking wounds. a = [damage per second per stack, seconds, most stacks]
-func afflict(e: Variant, kind: String, a: Variant, src: Variant) -> void:
+func afflict(e: Variant, kind: String, a: Variant, src: Variant, times := 1) -> void:
 	if not KsU.alive(e) or not (a is Array): return
+	if e is Foe and kind == "bleed":   # (a blood-bloom chain does this hundreds of times in one step)
+		var f: Foe = e
+		f.bleed_n = mini(int(a[2]) if a.size() > 2 else 6, int(f.bleed_n) + times)
+		f.bleed_per = maxf(f.bleed_per, float(a[0]) * _dmg_mul(src)); f.bleed_t = maxf(f.bleed_t, a[1]); f.bleed_src = src
+		if src is Tower:
+			if src.fx.get("hemorrhage"): f.bleed_hemo = src.fx.hemorrhage
+		elif src is Object and KsU.g(src, &"fx", {}).get("hemorrhage"): f.bleed_hemo = src.fx.hemorrhage
+		return
+	if times > 1:
+		for i in times: afflict(e, kind, a, src)
+		return
 	var per := float(a[0]) * _dmg_mul(src)
 	if kind == "bleed":
 		KsU.s(e, &"bleed_n", mini(int(a[2]) if a.size() > 2 else 6, int(KsU.f(e, &"bleed_n")) + 1)); KsU.s(e, &"bleed_per", maxf(KsU.f(e, &"bleed_per"), per)); KsU.s(e, &"bleed_t", maxf(KsU.f(e, &"bleed_t"), a[1]))
@@ -699,7 +710,7 @@ func bloom(e: Variant, t: Variant) -> void:
 		KsU.fx(&"sparks", [e.x, y, e.z, 12, 7, [3, 0.12, 0.18], 0.5, 0.1])
 	for o in near(e.x, e.z, r):
 		if o == e or not KsU.alive(o): continue
-		for k in int(b.spread): afflict(o, "bleed", t.st.get("bleed"), t)
+		if int(b.spread) > 0: afflict(o, "bleed", t.st.get("bleed"), t, int(b.spread))
 		damage(o, dmg, "magic", t)
 	if t.fx.get("bloomLance"):
 		var nx := nearest_n(e.x, e.z, 10, 1, {e: true}, true)
