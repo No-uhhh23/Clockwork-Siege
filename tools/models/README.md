@@ -1,0 +1,58 @@
+# HD mob models: how to make or improve one
+
+The foes are built by V6.2's own page (its mob kit, traits and wind-up key), with smooth shapes swapped in by `kit.js`. A mob with a
+file in `mobs/<model>.js` uses that redesigned builder; one without keeps V6.2's shape, only smoothed. **One file per mob**, so several
+people can work at once. `<model>` is the `model` field in `data/enemy_defs.json` (id `kohitsuji` -> model `minitread`).
+
+## The loop
+```
+curl -sLo ~/v62.html https://raw.githubusercontent.com/No-uhhh23/Clockwork-Siege/main/Clockwork_SiegeV6.2.html   # once
+KS_HTML=~/v62.html node tools/models/build.js /tmp/hd <ids or models, comma separated> [--stats]
+xvfb-run -a godot --rendering-driver vulkan --path . --script tests/mob_shot.gd -- --ids=<ids> --from=/tmp/hd --out=/tmp/shots --name=new
+```
+Look at the picture, edit the builder, repeat (building takes seconds). `mob_shot` without `--from` shows the model now in the game: take
+that "before" picture first. `--lod=1|2` shows the distance meshes, `--walk` another moment of the walk, `--menace=0..1` calm to angry.
+In the cloud: `sudo apt-get install -y mesa-vulkan-drivers` once; Playwright and Chromium come with the container.
+
+When it looks right, put it in the game (only your ids):
+```
+cp /tmp/hd/<id>.glb /tmp/hd/<id>.json assets/models/enemies/
+godot --headless --path . --import
+godot --headless --path . --script scripts/render/models_pack.gd -- --cats=enemies       # GLB -> .scn, bakes the distance meshes, deletes the GLB
+godot --headless --path . --script scripts/render/frac_bake.gd -- --ids=<ids>            # the break-apart pieces
+```
+Then run `tests/smoke_test.gd` and `tests/battle_test.gd`, and check `git status` for a stray `.glb` or `.import`.
+
+## Rules
+- The mob must stay recognisable: same idea, silhouette, size and colours as the "before" picture. Better, not different.
+- Keep the animation: spinning, swinging and stepping parts are baked per vertex (`B.spin...`, `swingD/swingT/swingW`). Copy how the V6.2
+  builder of the same mob does it (`MOBS.<model>` in the V6.2 page) and keep its speeds and phases, or feet slide and wheels turn wrong.
+- Return `{ key, ks, center, box }` close to V6.2's: `key` is the wind-up key's place, `center` the height shots aim at. Compare the new
+  `<id>.json` with the old one; `center` and `rad` are gameplay numbers and must stay the same.
+- Triangles: small and medium foes 12-22k, L up to about 30k, XL and XXL up to about 45k (the train is 57k). Distance meshes follow at
+  about 28% and 13%. `--stats` lists what each shape costs. `HD.tol` already scales roundness with the foe's size.
+- No new nodes, materials or scripts per foe: everything is one mesh drawn by the horde MultiMesh.
+- `kit.js` and the shaders are shared by every mob. Add to them only small new functions; never change what an existing one makes.
+
+## The builder
+`(B, K, HD) => { ... return { key, ks, center, box }; }`. `u = K.u` is the foe's unit size, +Z is forward, +Y up, ground at 0.
+`B` is the mesh builder (`B.mat(K.iron)`, `B.push().t(x,y,z).rx(a)...pop()`), `K` the mob kit. Read `mobs/minitread.js` (belts, hull, horns),
+`mobs/scuttler.js` (bug legs, shell) and `mobs/hound.js` (walking legs, sculpted body, jaws) first.
+
+| Use | For |
+|---|---|
+| `B.sculpt(parts, { cell })` | bodies: ellipsoids `b`, limbs `s`, rounded blocks `q` melted together; `cut` carves, `mir` mirrors, `m` paints a part |
+| `B.shell(c, r, az0, az1, el0, el1, t, o)` | bent armour plates lying on an ellipsoid, with a lip and rivets |
+| `B.sweep(points, radius, o)` | pipes, tails, necks, tusks, bent bars (`o.flat` for straps and mudguards) |
+| `B.thorn(r, h)`, `K.horn(p, dir, len, r, hook)`, `K.spikes(...)` | thorns, curved horns, a bed of raked spikes |
+| `B.revolve(profile, n, o)`, `HD.fillet(profile, r)` | anything turned on a lathe, with rounded corners |
+| `B.sheet(nu, nv, f)`, `K.banner(...)` | cloth, wings, fins |
+| `K.leg`, `K.bugLeg`, `K.tread`, `K.gear`, `K.chain`, `K.spring`, `K.stack`, `K.mace`, `K.lens`, `K.grille` | whole machine parts, animated where V6.2's were |
+
+What makes a mob look good: one big smooth main body instead of stacked balls; armour as separate bent plates that overlap, with a gap or a
+glow between; limbs that go into the body; a few large details and small ones only near the head; dark iron and rust with a little brass;
+eyes and fire as the only bright things.
+
+## The look
+`shaders/ks_mob_iron.gdshaderinc` adds the fine wear (scratches, pitting, rust) from `assets/fx/mob_detail.png` (made by `detail_tex.py`), so
+do not model dents or scratches. Vertex layout: COLOR = sRGB colour, alpha = baked occlusion; UV = roughness, metal; UV2 = glow, part.

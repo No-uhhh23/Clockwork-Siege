@@ -94,6 +94,7 @@ func init() -> void:
 	_used.resize(GRID_W * GRID_H)
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/ks_mob.gdshader")
+	setup_mat(_mat)
 	_mat.set_shader_parameter("menace", menace)
 	root3d = Node3D.new()
 	root3d.name = "Foes"
@@ -995,6 +996,10 @@ func mob_height(d: Dictionary) -> float:
 	return _heights[id]
 
 # ---------------------------------------------------------------------------------------------------------------- rendering
+## the foes' iron (tools/models/detail_tex.py), for any material that uses ks_mob
+static func setup_mat(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("detail_tex", load("res://assets/fx/mob_detail.png"))
+
 func _kind(id: String) -> Dictionary:
 	if _kinds.has(id):
 		return _kinds[id]
@@ -1020,8 +1025,9 @@ func _on_tier(_key: Variant, q: Dictionary) -> void:
 	_casters = str(q.get("casters", "all"))
 	set_detail(int(q.get("detail", 2)) > 0)
 	lod_d = minf(40.0, float(q.get("lodD", 40)))
+	KsHordeMesh.light = str(_key) in ["lite", "low"]   # HD models: their lighter mesh even up close
 	for k in _kinds:
-		if not _kinds[k].is_empty(): _kinds[k].H.casts = _casts(defs.get(k, {}))
+		if not _kinds[k].is_empty(): _kinds[k].H.set_near(); _kinds[k].H.casts = _casts(defs.get(k, {}))
 
 ## One Mesh for an exported model (merges the glb's MeshInstances, baking their transforms, if there are several).
 func _load_mesh(cat: String, id: String) -> Mesh:

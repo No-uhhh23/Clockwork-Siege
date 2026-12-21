@@ -28,6 +28,8 @@ func _init() -> void:
 			var ps := load(src) as PackedScene
 			if ps == null: bad.append(src); continue
 			var inst := ps.instantiate()
+			if c == "enemies":   # the distance meshes, worked out here instead of at a wave's start (KsHordeMesh)
+				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): KsHordeMesh.bake_far(mi.mesh)
 			_internalize(inst, {})
 			var out := PackedScene.new()
 			if out.pack(inst) != OK or ResourceSaver.save(out, dst, ResourceSaver.FLAG_COMPRESS) != OK:

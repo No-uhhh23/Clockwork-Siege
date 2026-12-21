@@ -11,6 +11,7 @@ const GROW := 1.5
 
 ## The triangles of a mesh (every surface, de-indexed) as the arrays gen() takes.
 static func mesh_tris(m: Mesh) -> Dictionary:
+	# (COLOR.a is the baked occlusion; a piece's instance alpha is its row, so the hollows are folded into the colour here, sRGB-encoded)
 	var P := PackedVector3Array(); var Nn := PackedVector3Array(); var Cc := PackedColorArray(); var U := PackedVector2Array(); var U2 := PackedVector2Array()
 	var C0 := PackedFloat32Array(); var C1 := PackedFloat32Array(); var spin := false
 	for si in m.get_surface_count():
@@ -27,10 +28,14 @@ static func mesh_tris(m: Mesh) -> Dictionary:
 		var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1] if a[Mesh.ARRAY_CUSTOM1] is PackedFloat32Array else PackedFloat32Array()
 		if c0.size() >= V.size() * 4: spin = true
 		for i in idx:
-			P.append(V[i]); Nn.append(N[i] if N.size() else Vector3.UP); Cc.append(Co[i] if Co.size() else Color(1, 1, 1)); U.append(uv[i] if uv.size() else Vector2(1, 0)); U2.append(uv2[i] if uv2.size() else Vector2(0, -1))
+			P.append(V[i]); Nn.append(N[i] if N.size() else Vector3.UP); Cc.append(_ao(Co[i]) if Co.size() else Color(1, 1, 1)); U.append(uv[i] if uv.size() else Vector2(1, 0)); U2.append(uv2[i] if uv2.size() else Vector2(0, -1))
 			if c0.size() >= V.size() * 4: C0.append_array([c0[i * 4], c0[i * 4 + 1], c0[i * 4 + 2], c0[i * 4 + 3]]); C1.append_array([c1[i * 4], c1[i * 4 + 1], c1[i * 4 + 2], c1[i * 4 + 3]])
 			else: C0.append_array([0.0, 0.0, 0.0, 0.0]); C1.append_array([0.0, 1.0, 0.0, 0.0])
 	return {"P": P, "N": Nn, "C": Cc, "U": U, "U2": U2, "C0": C0, "C1": C1, "spin": spin}
+
+static func _ao(c: Color) -> Color:
+	var k := pow(lerpf(0.37, 1.0, c.a), 0.4545)
+	return Color(c.r * k, c.g * k, c.b * k, 1.0)
 
 ## The clockwork guts (V6.2 Frac.guts / gutsOwn), from assets/fx/geo.json
 static func guts_tris(g: Dictionary) -> Dictionary:

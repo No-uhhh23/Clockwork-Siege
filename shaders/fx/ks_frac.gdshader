@@ -151,30 +151,22 @@ float frHh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.
 float frN(vec3 p) { vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(frHh(i), frHh(i + vec3(1.0, 0.0, 0.0)), u.x), mix(frHh(i + vec3(0.0, 1.0, 0.0)), frHh(i + vec3(1.0, 1.0, 0.0)), u.x), u.y),
 	           mix(mix(frHh(i + vec3(0.0, 0.0, 1.0)), frHh(i + vec3(1.0, 0.0, 1.0)), u.x), mix(frHh(i + vec3(0.0, 1.0, 1.0)), frHh(i + vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z); }
-float mF(vec3 p) { return frN(p) * 0.5 + frN(p * 2.03 + 7.1) * 0.3 + frN(p * 4.1 - 3.3) * 0.2; }
 
 #include "res://shaders/ks_cel.gdshaderinc"
+#include "res://shaders/ks_mob_iron.gdshaderinc"
 
 void fragment() {
 	if (v_hide > 0.5 || v_fr.w < 0.0) discard;
 	float frD = 1.0;
 	if (v_fr.z > 0.0) { frD = frN(v_obj * 4.0) * 0.6 + frN(v_obj * 11.0) * 0.4 - v_fr.z; if (frD < 0.0) discard; }
 	vec3 c = srgb_to_linear(COLOR.rgb);
-	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y;
+	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y, rough = UV.x;
 	float men = max(menace, v_flag), ms = smoothstep(0.0, 1.0, men);
 	vec3 P = v_obj;
 	if (!detail) c *= 0.92 * mix(0.62, 1.0, smoothstep(-0.1, 0.9, P.y));
-	else {   // ks_mob's battle-worn iron
-		vec3 q = P * 2.6, fq = abs(fract(q) - 0.5);
-		float met = smoothstep(0.3, 0.7, metal) * (1.0 - step(0.25, glow));
-		float seam = smoothstep(0.462, 0.492, max(max(fq.x, fq.y), fq.z));
-		float rust = smoothstep(0.5, 0.78, mF(P * 2.1 + 1.3)) * mix(0.2, 1.0, ms);
-		float gr = mF(P * 1.2 + 4.0);
-		vec3 k = c * mix(0.94 + 0.12 * gr, 0.74 + 0.4 * gr, ms);
-		k = mix(k, k * vec3(1.35, 0.72, 0.42) + vec3(0.06, 0.02, 0.004), rust * met * 0.7);
-		k *= 1.0 - seam * 0.6 * met;
-		k *= mix(mix(0.9, 0.58, ms), 1.0, smoothstep(-0.1, 0.9, P.y));
-		c = k;
+	else {   // ks_mob's battle-worn iron (the baked hollows are folded into the colours by FracGen.mesh_tris)
+		vec3 on = normalize(cross(dFdx(P), dFdy(P)));
+		ks_iron(P, on, 1.0, smoothstep(0.3, 0.7, metal) * (1.0 - step(0.25, glow)), ms, c, rough, metal);
 	}
 	{
 		float gl = step(0.25, glow), lm = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -182,9 +174,10 @@ void fragment() {
 		c = mix(c, mix(toy, grim, ms), 1.0 - gl);
 	}
 	float lmE = max(0.15, dot(c, vec3(0.3, 0.5, 0.2)));
-	vec3 calm = mix(c, vec3(1.0, 0.82, 0.5) * lmE * 1.5, 0.85) * 0.5;
+	vec3 calm = mix(c, vec3(1.0, 0.42, 0.07) * lmE * 1.7, 0.85) * 0.5;
 	vec3 rage = mix(c, vec3(1.0, 0.08, 0.02) * lmE * 2.6, 0.7) * 1.4;
 	vec3 em = mix(calm, rage, men * men) * glow * emit_gain;
+	{	vec3 R = (INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), NORMAL), 0.0)).xyz; em += ks_ambient(R) * mix(vec3(0.03), c, metal) * (0.45 + 1.5 * (1.0 - clamp(rough, 0.0, 1.0))) * (0.75 + 0.75 * smoothstep(0.1, 0.7, R.y)) * (FRONT_FACING ? 1.0 : 0.0); }
 	// FRAC_COLOR: the insides are dark raw iron, soot as it cools
 	float frIn = FRONT_FACING ? 0.0 : 1.0;
 	c = mix(c, vec3(0.045, 0.038, 0.034), frIn * 0.9);
@@ -196,8 +189,8 @@ void fragment() {
 	if (v_fr.w < 0.999) em += v_frh * exp(-v_fr.w * 30.0) * (v_fr.x < 0.0 ? 1.0 : frC) * 1.4;
 	if (v_fr.z > 0.0) em += v_frh * smoothstep(0.09, 0.0, frD) * 1.3;
 	ALBEDO = c;
-	ROUGHNESS = clamp(UV.x, 0.04, 1.0);
-	METALLIC = metal;
+	ROUGHNESS = clamp(rough, 0.12, 1.0);
+	METALLIC = metal * 0.62;
 	EMISSION = em;
 	KS_AMBIENT   // V6.2 hemi + env-map ambient (KsLook.ambient)
 }

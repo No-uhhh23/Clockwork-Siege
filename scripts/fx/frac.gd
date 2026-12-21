@@ -58,6 +58,7 @@ func init() -> void:
 	tex = ImageTexture.create_from_image(img)
 	for i in range(rows - 1, -1, -1): free.append(i)
 	mat = ShaderMaterial.new(); mat.shader = SH; mat.set_shader_parameter("fr_tex", tex)
+	mat.set_shader_parameter("detail_tex", load("res://assets/fx/mob_detail.png"))
 	var gf := FileAccess.open("res://assets/fx/geo.json", FileAccess.READ)
 	if gf: guts = FracGen.guts_tris(JSON.parse_string(gf.get_as_text()).guts)
 	root = Node3D.new(); root.name = "Frac"; add_child(root)
@@ -122,6 +123,8 @@ func _cut_input(id: String, which: String) -> Dictionary:
 	var N := maxi(3, roundi(float(F.pieces.get(sz, 8)) * (float(F.loK) if which == "lo" else 1.0)))
 	var opt := {}
 	if F.gutsAt.has(sz) and not guts.is_empty(): opt = {"guts": guts, "gs": float(d.get("rad", 1.0)) * 0.8, "gy": float(d.get("center", 0.6))}
+	# (the HD models are cut from a lighter mesh of their own: the pieces fly and tumble for a second or two)
+	mesh = KsHordeMesh.lod_upto(mesh, 4500 if which == "lo" else 9000)
 	return {"A": FracGen.mesh_tris(mesh), "N": N, "opt": opt, "d": d}
 
 func _want_boss(id: String) -> void:

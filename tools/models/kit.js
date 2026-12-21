@@ -1,0 +1,338 @@
+// Clockwork Siege: the HD modelling kit (runs inside the V6.2 page, see build.js). It replaces V6.2's mesh builder (MB) primitives with
+// smooth ones, so every V6.2 builder comes out rounder without being touched, and adds the shapes the redesigned mobs are made of
+// (tools/models/mobs/<model>.js): sculpted bodies, swept tubes, bent armour shells, thorns, treads, cloth. Notes: tools/models/README.md
+window.HD = (() => {
+  const { MB, THREE, mulberry32, lerp, clamp, TAU } = window.__ksx;
+  const HD = { tol: 0.004, u: 1, on: false, wear: 1 };
+  const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const cat = (a, b, c, d, t) => 0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  HD.V = V; HD.smooth = sm;
+  // sides a circle of radius r (model metres) needs to look round at the kit's tolerance
+  HD.sides = (r, lo = 6, hi = 40) => { const k = Math.min(0.9, HD.tol / Math.max(1e-5, r)); return clamp(Math.ceil(Math.PI / Math.acos(1 - k) / 2) * 2, lo, hi); };
+  const scaleOf = (B) => { const e = B.m.elements; return Math.cbrt(Math.abs(B.m.determinant())) || 1; };
+
+  // ------------------------------------------------------------------------------------------------ the one way geometry is made
+  // verts [[x,y,z]...], faces [[i,j,k(,l)]...] in local space. Normals: smoothed over every edge softer than o.angle degrees.
+  // Closed shapes turn themselves outward (o.open: as given; o.two: both sides). Convex edges are rubbed brighter (o.wear 0..1).
+  // o.col(i) -> a material (as B.mat takes) or null: paint by vertex. o.nrm: normals given per vertex.
+  MB.prototype.mesh = function (verts, faces, o = {}) {
+    if (this.warp) verts = verts.map(v => this.warp(v[0], v[1], v[2]));
+    const m = this.m, key = new Map(), id = new Int32Array(verts.length), P = [], cos = Math.cos((o.angle ?? 42) * Math.PI / 180);
+    let bb = 0; for (const v of verts) bb = Math.max(bb, Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
+    const q = 1 / Math.max(1e-7, bb * 2e-5);
+    verts.forEach((v, i) => { const k = Math.round(v[0] * q) + ',' + Math.round(v[1] * q) + ',' + Math.round(v[2] * q); let j = key.get(k); if (j === undefined) { j = P.length; key.set(k, j); P.push(V(v[0], v[1], v[2]).applyMatrix4(m)); } id[i] = j; });
+    const T = [];
+    for (const f of faces) for (let k = 1; k < f.length - 1; k++) { const a = id[f[0]], b = id[f[k]], c = id[f[k + 1]]; if (a !== b && b !== c && a !== c) T.push([a, b, c, f[0], f[k], f[k + 1]]); }
+    const fn = [], ab = V(), ac = V(); let vol = 0;
+    for (const t of T) { const A = P[t[0]]; ab.subVectors(P[t[1]], A); ac.subVectors(P[t[2]], A); const n = V().crossVectors(ab, ac); fn.push(n); }
+    if (!o.open && !o.two) { const c = V(); P.forEach(p => c.add(p)); c.multiplyScalar(1 / Math.max(1, P.length)); T.forEach((t, i) => { vol += fn[i].dot(ab.subVectors(P[t[0]], c)); }); if (vol < 0) { T.forEach((t, i) => { let x = t[1]; t[1] = t[2]; t[2] = x; x = t[4]; t[4] = t[5]; t[5] = x; fn[i].negate(); }); } }
+    const adj = P.map(() => []); T.forEach((t, i) => { if (fn[i].lengthSq() > 1e-26) { adj[t[0]].push(i); adj[t[1]].push(i); adj[t[2]].push(i); } });
+    const un = fn.map(n => n.clone().normalize());
+    // convexity: how far a vertex stands out from its neighbours along its normal
+    const cx = new Float32Array(P.length), wk = (o.wear ?? 1) * HD.wear;
+    if (wk > 0) for (let i = 0; i < P.length; i++) { if (!adj[i].length) continue; const n = V(), c = V(); let k = 0, L = 0; for (const f of adj[i]) { n.add(un[f]); for (const j of T[f].slice(0, 3)) if (j !== i) { c.add(P[j]); k++; L += P[j].distanceTo(P[i]); } } c.multiplyScalar(1 / k); cx[i] = n.normalize().dot(ab.subVectors(P[i], c)) / Math.max(1e-6, L / k); }
+    const cu0 = this.cur, paint = new Map();
+    const matOf = (vi) => { if (!o.col) return cu0; const mt = o.col(vi, verts[vi]); if (!mt) return cu0; if (mt.c && Array.isArray(mt.c)) return mt; let r = paint.get(mt); if (!r) { this.mat(mt); r = this.cur; paint.set(mt, r); this.cur = cu0; } return r; };
+    const n = V();
+    const nmat = o.nrm ? new THREE.Matrix3().getNormalMatrix(m) : null;
+    const put = (i, vi, f, s) => {
+      if (o.nrm) { const g = o.nrm[vi]; n.set(g[0], g[1], g[2]).applyMatrix3(nmat).normalize(); }
+      else { n.set(0, 0, 0); for (const g of adj[i]) if (un[g].dot(un[f]) >= cos) n.add(fn[g]); if (n.lengthSq() < 1e-26) n.copy(un[f]); n.normalize(); }
+      const cu = matOf(vi), w = cu.e > 0.2 ? 0 : sm(0.13, 0.5, cx[i]) * wk, k = 1 + w * (0.25 + 0.45 * cu.m), a = w * 0.02;
+      this.P.push(P[i].x, P[i].y, P[i].z); this.N.push(n.x * s, n.y * s, n.z * s);
+      this.C.push(Math.min(1, cu.c[0] * k + a), Math.min(1, cu.c[1] * k + a), Math.min(1, cu.c[2] * k + a)); this.F.push(Math.max(0.12, cu.r - w * 0.14), cu.m, cu.e);
+      this.SC.push(...this.spinC); this.SA.push(...this.spinA); this.PT.push(this.part);
+    };
+    T.forEach((t, f) => { if (fn[f].lengthSq() < 1e-26) return; put(t[0], t[3], f, 1); put(t[1], t[4], f, 1); put(t[2], t[5], f, 1); if (o.two) { put(t[0], t[3], f, -1); put(t[2], t[5], f, -1); put(t[1], t[4], f, -1); } });
+    return this;
+  };
+  // rows of points -> a surface. o.close: rows are rings; o.loop: the last row joins the first
+  MB.prototype.surf = function (rows, o = {}) {
+    const n = rows[0].length, vs = [], fs = []; rows.forEach(r => r.forEach(p => vs.push(p)));
+    const R = rows.length, rr = o.loop ? R : R - 1, cc = o.close ? n : n - 1;
+    for (let j = 0; j < rr; j++) for (let i = 0; i < cc; i++) { const j2 = (j + 1) % R, i2 = (i + 1) % n; fs.push([j * n + i, j2 * n + i, j2 * n + i2, j * n + i2]); }
+    return this.mesh(vs, fs, o);
+  };
+  // round the corners of a 2D line [[r,y]...] (closed: a loop); corners softer than 25 degrees stay
+  const fillet = (pr, rad, seg = 2, closed = false) => {
+    const out = [], N = pr.length;
+    for (let i = 0; i < N; i++) {
+      const p = pr[i]; if (!closed && (i === 0 || i === N - 1)) { out.push(p); continue; }
+      const a = pr[(i - 1 + N) % N], b = pr[(i + 1) % N], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+      if (la < 1e-7 || lb < 1e-7) { out.push(p); continue; }
+      const ua = [(a[0] - p[0]) / la, (a[1] - p[1]) / la], ub = [(b[0] - p[0]) / lb, (b[1] - p[1]) / lb], c = ua[0] * ub[0] + ua[1] * ub[1];
+      if (c < -0.9) { out.push(p); continue; }
+      const r = Math.min(typeof rad === 'function' ? rad(i) : rad, la * 0.46, lb * 0.46), A = [p[0] + ua[0] * r, p[1] + ua[1] * r], E = [p[0] + ub[0] * r, p[1] + ub[1] * r];
+      for (let k = 0; k <= seg; k++) { const t = k / seg, s = 1 - t; out.push([s * s * A[0] + 2 * s * t * p[0] + t * t * E[0], s * s * A[1] + 2 * s * t * p[1] + t * t * E[1]]); }
+    }
+    return out;
+  };
+  HD.fillet = fillet;
+  MB.prototype.revolve = function (prof, n, o = {}) { const rows = prof.map(([r, y]) => { const a = []; for (let i = 0; i < n; i++) { const t = (o.rot || 0) + i / n * TAU; a.push([Math.cos(t) * r, y, Math.sin(t) * r]); } return a; }); return this.surf(rows, Object.assign({ close: true }, o)); };
+
+  // ------------------------------------------------------------------------------------------------ V6.2's primitives, smooth
+  const old = {}; for (const k of ['box', 'tbox', 'cyl', 'cone', 'tube', 'torus', 'sphere', 'gem', 'extrude', 'lathe', 'gear', 'wheel', 'loft', 'quad', 'tri']) old[k] = MB.prototype[k];
+  const hd = {
+    // rounded box: three rings of arc on each edge for big ones, one for small
+    box(w, h, d, bev) {
+      const x = w / 2, y = h / 2, z = d / 2, mn = Math.min(x, y, z), S = scaleOf(this);
+      const b = Math.min(mn * 0.98, bev ?? Math.max(mn * 0.3, Math.min(mn * 0.9, HD.tol * 2 / S)));
+      if (mn * S < HD.tol * 0.9) { const p = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]]; return this.mesh(p, [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]], { wear: 0 }); }
+      const fine = b * S > HD.tol * 4, L = fine ? [[-1, -1], [-0.414, -1], [0, -1], [0, 1], [0.414, 1], [1, 1]] : [[-1, -1], [0, -1], [0, 1], [1, 1]], n = L.length;
+      const vs = [], fs = [], N = [], ax = [[0, 1, 2], [1, 2, 0], [2, 0, 1]], H = [x, y, z];
+      for (const [i, j, k] of ax) for (const s of [-1, 1]) {
+        const o = vs.length;
+        for (const [a, ca] of L) for (const [c, cc] of L) { const g = [0, 0, 0]; g[i] = s; g[j] = a; g[k] = c; const l = Math.hypot(...g); g[0] /= l; g[1] /= l; g[2] /= l; const p = [0, 0, 0]; p[i] = s * (H[i] - b); p[j] = ca * (H[j] - b); p[k] = cc * (H[k] - b); vs.push([p[0] + g[0] * b, p[1] + g[1] * b, p[2] + g[2] * b]); N.push(g); }
+        for (let a = 0; a < n - 1; a++) for (let c = 0; c < n - 1; c++) { const q = o + a * n + c; fs.push(s > 0 ? [q, q + n, q + n + 1, q + 1] : [q, q + 1, q + n + 1, q + n]); }
+      }
+      return this.mesh(vs, fs, this.warp ? { angle: 60 } : { nrm: N });
+    },
+    tbox(w0, d0, w1, d1, h, ox = 0, oz = 0) {
+      const W = Math.max(w0, w1, 1e-4), D = Math.max(d0, d1, 1e-4), up = this.warp;
+      this.warp = (x, y, z) => { const t = clamp(y / h + 0.5, 0, 1), p = [x * lerp(w0, w1, t) / W + ox * t, y, z * lerp(d0, d1, t) / D + oz * t]; return up ? up(...p) : p; };
+      hd.box.call(this, W, h, D); this.warp = up; return this;
+    },
+    cyl(r0, r1, h, n = 8, caps = true, rot = 0) {
+      const S = scaleOf(this), R = Math.max(r0, r1); if (R < 1e-6) return this;
+      if (Math.min(r0, r1) < R * 0.02) return this.thorn(R, h, r0 < r1);   // cones are thorns
+      const N = n <= 4 ? Math.max(6, HD.sides(R * S, 6)) : HD.sides(R * S), y = h / 2, bv = Math.min(R * 0.16, h * 0.2);
+      if (!caps) return this.revolve([[r0, -y], [r1, y]], N, { open: true, rot });
+      return this.revolve(fillet([[0, -y], [r0, -y], [r1, y], [0, y]], bv, R * S > HD.tol * 14 ? 2 : 1), N, { rot, angle: 50 });
+    },
+    cone(r, h) { return this.thorn(r, h); },
+    tube(rO, rI, h) {
+      const S = scaleOf(this), y = h / 2, t = rO - rI, b = Math.min(t, h) * 0.3, N = HD.sides(rO * S, 10), rows = fillet([[rI, -y], [rO, -y], [rO, y], [rI, y]], b, 1, true).map(([r, yy]) => { const a = []; for (let i = 0; i < N; i++) { const q = i / N * TAU; a.push([Math.cos(q) * r, yy, Math.sin(q) * r]); } return a; });
+      return this.surf(rows, { close: true, loop: true, angle: 50 });
+    },
+    torus(R, r, segR, segT, arc = TAU) {
+      const S = scaleOf(this), full = arc > TAU - 1e-3, N = Math.max(8, Math.ceil(HD.sides(R * S, 10) * arc / TAU)), M = HD.sides(r * S, 5, 14), rows = [];
+      for (let i = 0; i < (full ? N : N + 1); i++) { const u = i / N * arc, a = []; for (let j = 0; j < M; j++) { const v = j / M * TAU, rr = R + Math.cos(v) * r; a.push([Math.cos(u) * rr, Math.sin(v) * r, Math.sin(u) * rr]); } rows.push(a); }
+      if (!full) { const cp = (u) => Array.from({ length: M }, () => [Math.cos(u) * R, 0, Math.sin(u) * R]); rows.unshift(cp(0)); rows.push(cp(arc)); }
+      return this.surf(rows, { close: true, loop: full, angle: 60 });
+    },
+    sphere(r) {
+      const S = scaleOf(this), d = clamp(Math.round(HD.sides(r * S, 6, 40) / 5.2) - 1, 1, 7), g = new THREE.IcosahedronGeometry(r, d), p = g.attributes.position.array, vs = [], fs = [], N = [];
+      for (let i = 0; i < p.length; i += 3) { vs.push([p[i], p[i + 1], p[i + 2]]); N.push([p[i], p[i + 1], p[i + 2]]); if (i % 9 === 0) fs.push([i / 3, i / 3 + 1, i / 3 + 2]); }
+      g.dispose(); return this.mesh(vs, fs, this.warp ? { wear: 0, angle: 90 } : { nrm: N, wear: 0 });
+    },
+    // a flat shape: bevelled edges
+    extrude(pts, depth) {
+      const v2 = pts.map(p => new THREE.Vector2(p[0], p[1])), A = THREE.ShapeUtils.area(v2); if (A < 0) { pts = pts.slice().reverse(); }
+      const n = pts.length, S = scaleOf(this), z = depth / 2, b = Math.min(z * 0.6, HD.tol * 2.2 / S, Math.sqrt(Math.abs(A)) * 0.04);
+      const ins = pts.map((p, i) => { const a = pts[(i - 1 + n) % n], c = pts[(i + 1) % n]; let ax = p[0] - a[0], ay = p[1] - a[1], cx = c[0] - p[0], cy = c[1] - p[1]; const la = Math.hypot(ax, ay) || 1, lc = Math.hypot(cx, cy) || 1; let nx = -ay / la - cy / lc, ny = ax / la + cx / lc; const l = Math.hypot(nx, ny) || 1; const k = Math.min(1.6, 2 / Math.max(0.5, l)) * b; return [p[0] + nx / l * k, p[1] + ny / l * k]; });
+      const tr = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []), vs = [], fs = [];
+      for (const [q, zz] of [[ins, z], [pts, z - b], [pts, -z + b], [ins, -z]]) q.forEach(p => vs.push([p[0], p[1], zz]));
+      for (const t of tr) { fs.push([t[0], t[1], t[2]]); fs.push([t[0] + 3 * n, t[2] + 3 * n, t[1] + 3 * n]); }
+      for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; fs.push([r * n + i, (r + 1) * n + i, (r + 1) * n + j, r * n + j]); }
+      return this.mesh(vs, fs, { angle: 35 });
+    },
+    lathe(prof) { const S = scaleOf(this), R = Math.max(...prof.map(p => p[0])); return this.revolve(prof, HD.sides(R * S, 10), { open: true, angle: 50 }); },
+    // a cast gear lying in XZ: rounded teeth, a raised rim, a dished web with lightening dimples, a domed hub
+    gear(rO, rI, teeth, th, hub = 0) {
+      const S = scaleOf(this), big = rO * S > HD.tol * 60, d = TAU / teeth, prof = big ? [[0, 0], [0.16, 0.75], [0.24, 1], [0.44, 1], [0.52, 0.75], [0.68, 0]] : [[0, 0], [0.2, 1], [0.48, 1], [0.68, 0]];
+      const an = [], tr = []; for (let i = 0; i < teeth; i++) for (const [a, k] of prof) { an.push((i + a - 0.34) * d); tr.push(k); }
+      const y = th / 2, web = y * 0.45, hr = hub || rO * 0.26, ring = (f, yy) => an.map((a, i) => { const r = f(tr[i]); return [Math.cos(a) * r, yy, Math.sin(a) * r]; });
+      const rim = rI * 0.76, b = Math.min(y * 0.4, (rO - rI) * 0.3), half = (s) => { const R = [];
+        R.push(ring(() => 0, s * y * 1.5), ring(() => hr * 0.7, s * y * 1.45), ring(() => hr, s * y * 1.15), ring(() => hr * 1.04, s * web), ring(() => rim * 0.97, s * web), ring(() => rim, s * y), ring(k => lerp(rI, rO, k) - b, s * y), ring(k => lerp(rI, rO, k), s * (y - b))); return R; };
+      return this.surf([...half(1), ...half(-1).reverse()], { close: true, angle: 40 });
+    },
+    wheel(r, w, spokes = 6, rim = 0.18) {
+      this.push().rz(Math.PI / 2); hd.tube.call(this, r, r * (1 - rim), w); this.revolve(fillet([[0, -w * 0.7], [r * 0.24, -w * 0.62], [r * 0.24, w * 0.62], [0, w * 0.7]], r * 0.07, 2), HD.sides(r * 0.24 * scaleOf(this), 8));
+      for (let i = 0; i < spokes; i++) { this.push().ry(i / spokes * TAU).t(r * 0.54, 0, 0).rz(Math.PI / 2).s(1, 1, 0.7); this.revolve([[r * 0.085, -r * 0.34], [r * 0.05, 0], [r * 0.075, r * 0.34]], 6, { open: true }); this.pop(); }
+      this.pop(); return this;
+    },
+    // sections along z: curved through (Catmull-Rom), ring resampled, ends domed over
+    loft(sec, c0 = true, c1 = true) {
+      const S = scaleOf(this), n0 = sec[0].pts.length, R = Math.max(...sec[0].pts.map(p => Math.abs(p[0]))), n = Math.max(n0, HD.sides(Math.max(R, 1e-3) * S * 1.3, 12, 36));
+      const rs = (pts) => Array.from({ length: n }, (_, i) => { const t = i / n * n0, k = Math.floor(t), f = t - k, g = (q) => pts[(k + q + n0) % n0]; return [0, 1].map(c => cat(g(-1)[c], g(0)[c], g(1)[c], g(2)[c], f)); });
+      const Rr = sec.map(s => ({ z: s.z, p: rs(s.pts) })), rows = [], K = Rr.length, sub = K > 7 ? 2 : 4;
+      for (let k = 0; k < K - 1; k++) { const A = Rr[Math.max(0, k - 1)], B0 = Rr[k], C = Rr[k + 1], D = Rr[Math.min(K - 1, k + 2)]; for (let q = 0; q < sub; q++) { const t = q / sub; rows.push(B0.p.map((p, i) => [cat(A.p[i][0], p[0], C.p[i][0], D.p[i][0], t), cat(A.p[i][1], p[1], C.p[i][1], D.p[i][1], t), lerp(B0.z, C.z, t)])); } }
+      rows.push(Rr[K - 1].p.map(p => [p[0], p[1], Rr[K - 1].z]));
+      const cap = (row, s) => { const c = row.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]), r = Math.max(...row.map(p => Math.hypot(p[0] - c[0], p[1] - c[1]))); return [[0.93, 0.13], [0.75, 0.24], [0.45, 0.32], [0, 0.35]].map(([k, d]) => row.map(p => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k, p[2] + s * d * r])); };
+      const s = Math.sign(Rr[K - 1].z - Rr[0].z) || 1, out = [...(c0 ? cap(rows[0], -s).reverse() : []), ...rows, ...(c1 ? cap(rows[rows.length - 1], s) : [])];
+      return this.surf(out, { close: true, open: !(c0 && c1), angle: 70 });
+    },
+  };
+  // triangles by shape (build.js --stats): the outermost kit call that made them
+  let depth = 0; HD.count = (name, f) => function (...a) { if (depth++) { try { return f.apply(this, a); } finally { depth--; } } const n = this.P.length; try { return f.apply(this, a); } finally { depth--; const s = (HD.stats ||= {})[name] ||= [0, 0]; s[0]++; s[1] += (this.P.length - n) / 9; } };
+  HD.enable = (v) => { HD.on = v; for (const k in old) MB.prototype[k] = v && hd[k] ? hd[k] : old[k]; };
+
+  // ------------------------------------------------------------------------------------------------ new shapes
+  // a thorn / horn / fang along +Y (centred like cone): flared foot, slight belly, needle tip
+  MB.prototype.thorn = function (r, h, down = false) {
+    const n = HD.sides(r * scaleOf(this), 6, 14), pr = n > 7 ? [[0, -0.5], [1.12, -0.5], [0.95, -0.42], [0.74, -0.2], [0.48, 0.12], [0.2, 0.38], [0, 0.5]] : [[0, -0.5], [1.08, -0.5], [0.8, -0.28], [0.42, 0.16], [0, 0.5]];
+    return this.revolve(pr.map(([a, b]) => [a * r, (down ? -b : b) * h]), n, { angle: 75, wear: 0.4 });
+  };
+  // a tube through points (curved), radius r or [r0, r1, ...] or t => r. o: n sides, sub steps a span, flat [kx, ky] section, caps 'dome'|'none', twist
+  MB.prototype.sweep = function (pts, r, o = {}) {
+    const K = pts.length, loop = !!o.loop, sub = o.sub ?? (K === 2 ? 1 : 4), path = [], T = [];
+    const g = (i) => loop ? pts[(i + K) % K] : (i < 0 ? pts[0].map((v, c) => 2 * v - pts[1][c]) : i >= K ? pts[K - 1].map((v, c) => 2 * v - pts[K - 2][c]) : pts[i]);
+    const spans = loop ? K : K - 1;
+    for (let k = 0; k < spans; k++) for (let q = 0; q < sub; q++) { const t = q / sub; path.push(V(...[0, 1, 2].map(c => cat(g(k - 1)[c], g(k)[c], g(k + 1)[c], g(k + 2)[c], t)))); T.push((k + t) / spans); }
+    if (!loop) { path.push(V(...pts[K - 1])); T.push(1); }
+    const rad = typeof r === 'function' ? r : Array.isArray(r) ? (t) => { const x = t * (r.length - 1), i = Math.min(r.length - 2, Math.floor(x)); return lerp(r[i], r[i + 1], sm(0, 1, x - i) * 0.5 + (x - i) * 0.5); } : () => r;
+    const S = scaleOf(this), R = Math.max(...T.map(rad)), n = o.n || HD.sides(R * S * 0.85, 6, 28), [kx, ky] = o.flat || [1, 1], rows = [], N = path.length;
+    const tan = path.map((p, i) => V().subVectors(path[loop ? (i + 1) % N : Math.min(N - 1, i + 1)], path[loop ? (i - 1 + N) % N : Math.max(0, i - 1)]).normalize());
+    let up = o.up ? V(...o.up) : (Math.abs(tan[0].y) < 0.9 ? V(0, 1, 0) : V(0, 0, 1)); const sec = [];
+    for (let i = 0; i < N; i++) { const x = V().crossVectors(up, tan[i]).normalize(); up = V().crossVectors(tan[i], x).normalize(); sec.push([x, up.clone()]); }
+    for (let i = 0; i < N; i++) { const rr = rad(T[i]), a = [], tw = (o.twist || 0) * T[i], [x, y] = sec[i]; for (let j = 0; j < n; j++) { const t = j / n * TAU + tw, c = Math.cos(t) * rr * kx, s = Math.sin(t) * rr * ky; a.push([path[i].x + x.x * c + y.x * s, path[i].y + x.y * c + y.y * s, path[i].z + x.z * c + y.z * s]); } rows.push(a); }
+    if (!loop && o.caps !== 'none') { const dome = (i, s) => { const rr = rad(T[i]) * Math.min(kx, ky), row = rows[i], p = path[i], d = tan[i]; return (rr * S > HD.tol * 9 ? [[0.8, 0.35], [0.4, 0.6], [0, 0.68]] : rr * S > HD.tol * 2 ? [[0.66, 0.42], [0, 0.6]] : [[0, 0.5]]).map(([k, q]) => row.map(v => [0, 1, 2].map(c => p.getComponent(c) + (v[c] - p.getComponent(c)) * k + d.getComponent(c) * s * q * rr))); }; const a = dome(0, -1).reverse(), b = dome(N - 1, 1); rows.unshift(...a); rows.push(...b); }
+    return this.surf(rows, { close: true, loop, open: !loop && o.caps === 'none', angle: o.angle ?? 65, wear: o.wear ?? 0.5 });
+  };
+  // a bent armour plate lying on an ellipsoid (centre c, radii r): az0..az1 round the z axis (0 = up, + = +x), el0..el1 along z (-90..90,
+  // degrees), thick t. o: rim (raised lip, x t), out (lift off the ellipsoid), rivets [count along, count across], riv (material), rr (size),
+  // edge(t) -> how far the az edges wave in, axis 'y': wraps the y axis instead (el from bottom to top, az 0 = +z), bulge
+  MB.prototype.shell = function (c, r, az0, az1, el0, el1, t, o = {}) {
+    const S = scaleOf(this), D = Math.PI / 180, ra = Math.max(r[0], r[1]), nu = Math.max(3, Math.ceil(0.8 * HD.sides(ra * S, 12, 44) * Math.abs(az1 - az0) / 360)), nv = Math.max(3, Math.ceil(0.7 * HD.sides(Math.max(r[2], ra) * S, 12, 44) * Math.abs(el1 - el0) / 360 * 1.2));
+    const at = (u, v, h) => { const az = lerp(az0, az1, u) * D, el = lerp(el0, el1, v) * D, ce = Math.cos(el), n = o.axis === 'y' ? [ce * Math.sin(az), Math.sin(el), ce * Math.cos(az)] : [ce * Math.sin(az), ce * Math.cos(az), Math.sin(el)];
+      const g = [n[0] / r[0], n[1] / r[1], n[2] / r[2]], l = Math.hypot(...g) || 1; const H = h + (o.out || 0) + (o.bulge || 0) * Math.sin(u * Math.PI) * Math.sin(v * Math.PI); return [c[0] + n[0] * r[0] + g[0] / l * H, c[1] + n[1] * r[1] + g[1] / l * H, c[2] + n[2] * r[2] + g[2] / l * H]; };
+    const lu = Math.abs(az1 - az0) * D * ra, lv = Math.abs(el1 - el0) * D * Math.max(r[2], ra * 0.6), lip = o.rim ?? 0.5, w = Math.min(t * 1.5, lu * 0.12, lv * 0.12), eu = w / lu, ev = w / lv;
+    const axis = (n, e) => [[0, -1], [0, 0.7 + lip * 0.5], [e * 0.6, 1 + lip], [e * 1.3, 1], ...Array.from({ length: n - 1 }, (_, i) => [lerp(e * 1.3, 1 - e * 1.3, (i + 1) / n), 1]), [1 - e * 1.3, 1], [1 - e * 0.6, 1 + lip], [1, 0.7 + lip * 0.5], [1, -1]];
+    const U = axis(nu, eu), Vv = axis(nv, ev), rows = Vv.map(([v, hv]) => U.map(([u, hu]) => { const edge = Math.min(hv, hu), h = edge < 1 ? edge : Math.max(hv, hu); const uu = o.edge ? lerp(o.edge(v), 1 - o.edge(v), u) : u; return at(uu, v, h * t); }));
+    this.surf(o.axis === 'y' ? rows.reverse() : rows, { open: true, angle: 50 });
+    // (rows run v up, u across: turn the surface outward by hand, an open sheet cannot tell)
+    if (o.rivets) { const c0 = this.cur, [ru, rv] = o.rivets, rr = o.rr || t * 0.8; if (o.riv) this.mat(o.riv); const iu = Math.min(0.2, eu * 2.4), iv = Math.min(0.2, ev * 2.4), put = (u, v) => { const uu = o.edge ? lerp(o.edge(v), 1 - o.edge(v), u) : u; this.rivet(at(uu, v, t * 0.9), at(uu, v, t * 2), rr); };
+      for (let i = 0; i < ru; i++) { const f = ru === 1 ? 0.5 : lerp(iu, 1 - iu, i / (ru - 1)); put(f, iv); put(f, 1 - iv); } for (let i = 1; i < rv - 1; i++) { const f = lerp(iv, 1 - iv, i / (rv - 1)); put(iu, f); put(1 - iu, f); } this.cur = c0; }
+    return this;
+  };
+  // a domed rivet at p, facing q
+  MB.prototype.rivet = function (p, q, r) {
+    const d = V(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize(); this.push().t(p[0], p[1], p[2]); this.m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)));
+    this.revolve([[r, -r * 0.2], [r * 0.82, r * 0.42], [0, r * 0.72]], r * scaleOf(this) > HD.tol * 8 ? 8 : 6, { open: true, angle: 80, wear: 0 }); return this.pop();
+  };
+  // cloth / membrane: f(u, v) -> point, both sides
+  MB.prototype.sheet = function (nu, nv, f, o = {}) { const rows = []; for (let j = 0; j <= nv; j++) { const a = []; for (let i = 0; i <= nu; i++) a.push(f(i / nu, j / nv)); rows.push(a); } return this.surf(rows, Object.assign({ two: true, angle: 80, wear: 0 }, o)); };
+  // a sculpted body: soft unions of round shapes, skinned as one smooth surface.
+  // parts: { b: [c, r3, (rx, ry, rz)] ellipsoid | s: [a, b, ra, rb] tapered limb | q: [c, half3, round, (rx,ry,rz)] rounded block, k: blend width, m: material, cut: true (carve), mir: true (mirror in x) }
+  // o: cell (grid size), groove: [{ n: axis index, at, w, d, (lim: (x,y,z)=>bool) }] engraved lines
+  MB.prototype.sculpt = function (parts, o = {}) {
+    const P = []; for (const p of parts) { const rot = p.b ? p.b[2] : p.q ? p.q[3] : null; const e = { ...p, k: p.k ?? o.k ?? HD.u * 0.08 }; if (rot) e.inv = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).transpose().elements; P.push(e); }
+    const prim = (p, x, y, z) => {
+      if (p.s) { const [a, b, ra, rb] = p.s, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - lerp(ra, rb, t); }
+      const c = p.b ? p.b[0] : p.q[0]; let X = x - c[0], Y = y - c[1], Z = z - c[2]; if (p.inv) { const m = p.inv, a = m[0] * X + m[4] * Y + m[8] * Z, b = m[1] * X + m[5] * Y + m[9] * Z; Z = m[2] * X + m[6] * Y + m[10] * Z; X = a; Y = b; }
+      if (p.b) { const r = p.b[1], k0 = Math.hypot(X / r[0], Y / r[1], Z / r[2]), k1 = Math.hypot(X / (r[0] * r[0]), Y / (r[1] * r[1]), Z / (r[2] * r[2])); return k1 < 1e-9 ? -Math.min(...r) : k0 * (k0 - 1) / k1; }
+      const h = p.q[1], r = p.q[2], a = Math.abs(X) - h[0] + r, b = Math.abs(Y) - h[1] + r, d = Math.abs(Z) - h[2] + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)) + Math.min(Math.max(a, b, d), 0) - r;
+    };
+    const one = (p, x, y, z) => p.mir ? Math.min(prim(p, x, y, z), prim(p, -x, y, z)) : prim(p, x, y, z);
+    const F = (x, y, z) => { let d = 1e3; for (const p of P) { const e = one(p, x, y, z), k = p.k; if (p.cut) { const h = Math.max(k - Math.abs(-e - d), 0) / k; d = Math.max(d, -e) + h * h * k * 0.25; } else { const h = Math.max(k - Math.abs(e - d), 0) / k; d = Math.min(d, e) - h * h * k * 0.25; } }
+      if (o.groove) for (const g of o.groove) { const q = [x, y, z][g.n] - g.at; if (Math.abs(q) < g.w * 2 && (!g.lim || g.lim(x, y, z))) d += g.d * Math.exp(-(q * q) / (g.w * g.w) * 2); } return d; };
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], ex = (x, y, z, r) => { [x, y, z].forEach((v, i) => { lo[i] = Math.min(lo[i], v - r); hi[i] = Math.max(hi[i], v + r); }); };
+    for (const p of P) if (!p.cut) for (const s of p.mir ? [1, -1] : [1]) { if (p.s) { ex(s * p.s[0][0], p.s[0][1], p.s[0][2], p.s[2]); ex(s * p.s[1][0], p.s[1][1], p.s[1][2], p.s[3]); } else { const c = (p.b || p.q)[0], r = (p.b || p.q)[1]; const R = p.inv ? Math.hypot(...r) : 0; ex(s * c[0] - (R || r[0]), c[1] - (R || r[1]), c[2] - (R || r[2]), 0); ex(s * c[0] + (R || r[0]), c[1] + (R || r[1]), c[2] + (R || r[2]), 0); } }
+    const cell = o.cell || HD.u * 0.05, G = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / cell) + 5), O = lo.map((v, i) => (i ? v - cell * 2 : -(G[0] - 1) / 2 * cell + (lo[0] + hi[0]) / 2)), [gx, gy, gz] = G;
+    const D = new Float32Array(gx * gy * gz), I = (i, j, k) => i + gx * (j + gy * k);
+    for (let k = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) D[I(i, j, k)] = F(O[0] + i * cell, O[1] + j * cell, O[2] + k * cell);
+    const vi = new Int32Array(D.length).fill(-1), vs = [], fs = [], N = [];
+    const grad = (x, y, z) => { const e = cell * 0.35, a = F(x + e, y, z) - F(x - e, y, z), b = F(x, y + e, z) - F(x, y - e, z), c = F(x, y, z + e) - F(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
+    for (let k = 0; k < gz - 1; k++) for (let j = 0; j < gy - 1; j++) for (let i = 0; i < gx - 1; i++) {
+      let s = [0, 0, 0], n = 0; const c = []; for (let q = 0; q < 8; q++) c.push(D[I(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]);
+      let m = 0; for (let q = 0; q < 8; q++) if (c[q] < 0) m |= 1 << q; if (m === 0 || m === 255) continue;
+      for (let a = 0; a < 8; a++) for (const ax of [1, 2, 4]) { const b = a | ax; if (b === a || (c[a] < 0) === (c[b] < 0)) continue; const t = c[a] / (c[a] - c[b]); s[0] += (a & 1) + (ax === 1 ? t : 0); s[1] += (a >> 1 & 1) + (ax === 2 ? t : 0); s[2] += (a >> 2) + (ax === 4 ? t : 0); n++; }
+      let p = [O[0] + (i + s[0] / n) * cell, O[1] + (j + s[1] / n) * cell, O[2] + (k + s[2] / n) * cell];
+      for (let q = 0; q < 2; q++) { const g = grad(...p), d = clamp(F(...p), -cell, cell) * 0.9; p = [p[0] - g[0] * d, p[1] - g[1] * d, p[2] - g[2] * d]; }
+      vi[I(i, j, k)] = vs.length; vs.push(p); N.push(grad(...p));
+    }
+    const st = [1, gx, gx * gy]; for (let k = 1; k < gz - 1; k++) for (let j = 1; j < gy - 1; j++) for (let i = 1; i < gx - 1; i++) for (let a = 0; a < 3; a++) {
+      const q = I(i, j, k), d0 = D[q], d1 = D[q + st[a]]; if ((d0 < 0) === (d1 < 0)) continue; const u = st[(a + 1) % 3], v = st[(a + 2) % 3], f = [vi[q], vi[q - u], vi[q - u - v], vi[q - v]]; if (f.some(x => x < 0)) continue; fs.push(d0 < 0 ? f : f.reverse()); }
+    const pm = P.some(p => p.m) ? (i, v) => { let b = null, bd = 1e9; for (const p of P) if (p.m) { const d = Math.abs(one(p, v[0], v[1], v[2])) * (p.cut ? 0.6 : 1); if (d < bd) { bd = d; b = p.m; } } return b; } : null;
+    return this.mesh(vs, fs, { nrm: this.warp ? null : N, col: o.col || pm, angle: 80, wear: o.wear ?? 0.6 });
+  };
+
+  for (const k in hd) hd[k] = HD.count(k, hd[k]);
+  for (const k of ['thorn', 'sweep', 'shell', 'rivet', 'sheet', 'sculpt', 'revolve', 'surf']) MB.prototype[k] = HD.count(k, MB.prototype[k]);
+
+  // ------------------------------------------------------------------------------------------------ the mob kit, HD versions
+  HD.kit = (B, K) => {
+    const u = K.u, sw = window.__ksx;
+    // the shared palette: aged brass, old ivory and grey steel (V6.2's were tuned for flat shapes and burn out on rounded, mirrored ones)
+    K.brass = ['#94703c', 0.36, 1, 0]; K.bone = ['#b5a37e', 0.5, 0, 0]; K.spike = ['#8b8479', 0.32, 1, 0]; K.steel = ['#6f6b66', 0.34, 1, 0];
+    // a pipe / rod from a to b with an optional collar at each end; tapers like V6.2's
+    const seg0 = K.seg; K.seg = (a, b, r0, r1 = r0, n = 6) => seg0(a, b, r0, r1, n);
+    K.ball = (x, y, z, r, sx = 1, sy = 1, sz = 1) => { B.push().t(x, y, z).s(sx, sy, sz).sphere(r, 1).pop(); return K; };
+    K.nub = (x, y, z, r) => { B.push().t(x, y, z).s(1, 0.8, 1).sphere(r, 1).pop(); return K; };
+    // a curved spike: bends by `hook` (fraction of its length) toward `to`
+    K.horn = (p, d, len, r, hook = 0.25, to = [0, 0, -1]) => { const l = Math.hypot(...d) || 1, q = (t) => [0, 1, 2].map(c => p[c] + d[c] / l * len * t + to[c] * len * hook * t * t); B.sweep([q(-0.08), q(0.3), q(0.68), q(1)], [r * 1.1, r * 0.86, r * 0.5, r * 0.06], { sub: len > HD.tol * 70 ? 2 : 1, wear: 0.3, n: HD.sides(r, 5, 14) }); return K; };
+    K.sweep = (pts, r, o) => { B.sweep(pts, r, o); return K; };
+    // a coil spring from a to b
+    K.spring = (a, b, R, r, turns) => { const d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), pts = [], n = Math.ceil(turns * 7); for (let i = 0; i <= n; i++) { const t = i / n * turns * TAU; pts.push([Math.cos(t) * R, i / n * L, Math.sin(t) * R]); } B.push().t(...a); B.m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()))); B.sweep(pts, r, { sub: 1, n: 5, angle: 80 }); B.pop(); return K; };
+    // an eye: a dark socket ring, a burning lens, a heavy iron lid (o.lid: tilt, 0 = none)
+    K.lens = (x, y, z, r, d = [0, 0, 1], o = {}) => { for (const s of o.one ? [1] : [1, -1]) { B.push().t(s * x, y, z); B.m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(s * d[0], d[1], d[2]).normalize())));
+      B.mat(o.rim || K.brass); hd.torus.call(B, r * 1.12, r * 0.24); B.mat(K.dark); B.push().t(0, -r * 0.25, 0); B.revolve([[r * 1.15, -r * 0.3], [r * 1.1, 0], [0, 0]], 12, { open: true }); B.pop(); B.mat(K.eye); B.push().t(0, -r * 0.12, 0).s(1, 0.62, 1); hd.sphere.call(B, r * 0.92); B.pop(); B.pop(); }
+      if (o.lid) for (const s of o.one ? [1] : [1, -1]) { B.mat(o.lidM || K.iron); B.push().t(s * x, y, z).rz(-s * o.lid); B.shell([0, 0, -r * 0.5], [r * 1.34, r * 1.34, r * 1.5], -66, 66, 0, 62, r * 0.22, { rim: 0.2 }); B.pop(); } return K; };
+    // chain of real links
+    K.chain = (a, b, n, r) => { const d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length() / n, q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; B.push().t(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); B.m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)); B.ry(i % 2 ? Math.PI / 2 : 0); const w = r * 1.5, h = L * 0.62; B.sweep([[w, -h * 0.5, 0], [w, h * 0.5, 0], [0, h + w * 0.2, 0], [-w, h * 0.5, 0], [-w, -h * 0.5, 0], [0, -h - w * 0.2, 0]], r * 0.55, { loop: true, sub: 2, n: 5, wear: 0 }); B.pop(); } return K; };
+    // tank tread as one belt with raised, rounded links round its road wheels
+    K.tread = (x, len, h, w, z0 = 0) => {
+      const R = h * 0.5, a = len / 2 - R, per = 4 * a + TAU * R, nl = Math.max(12, Math.round(per / (h * 0.36))), pts = [], T = 0.17 * R;
+      const on = (s, r) => { s = ((s % per) + per) % per; if (s < 2 * a) return [z0 - a + s, R + r]; s -= 2 * a; if (s < Math.PI * R) { const t = s / R; return [z0 + a + Math.sin(t) * r, R + Math.cos(t) * r]; } s -= Math.PI * R; if (s < 2 * a) return [z0 + a - s, R - r]; s -= 2 * a; const t = s / R; return [z0 - a - Math.sin(t) * r, R - Math.cos(t) * r]; };
+      const rows = []; for (let i = 0; i < nl; i++) for (const [f, o, k] of [[0, -T, 0.94], [0.16, 0, 1], [0.72, 0, 1], [0.88, -T, 0.94]]) { const s = (i + f) / nl * per, row = []; for (const [xx, r] of [[-1, R - T * 2.2], [-1, R + o - T * 0.5], [-0.86, R + o], [0.86, R + o], [1, R + o - T * 0.5], [1, R - T * 2.2]]) { const p = on(s, r); row.push([x + xx * k * w / 2, p[1], p[0]]); } rows.push(row); }
+      B.mat(K.dark); B.surf(rows, { close: true, loop: true, angle: 38 });
+      const wr = R * 0.78, n = Math.max(3, Math.round(len / (wr * 2.15))), out = Math.sign(x || 1);
+      B.mat(K.iron); hd.box.call(B.push().t(x, R, z0), w * 0.5, h * 0.42, len - h * 0.8); B.pop();   // the frame between the wheels
+      for (let i = 0; i < n; i++) { const zz = z0 - a + i / (n - 1) * 2 * a; B.spin(x, R, zz, 1, 0, 0, 1 / R, 0); B.push().t(x + out * w * 0.36, R, zz).rz(-out * Math.PI / 2);
+        B.mat(K.rust); B.revolve(HD.fillet([[wr, -w * 0.1], [wr, w * 0.1], [wr * 0.72, w * 0.12], [wr * 0.62, w * 0.02], [wr * 0.36, w * 0.04]], wr * 0.05, 1), HD.sides(wr, 12, 22), { open: true, angle: 40 }); B.mat(K.brass); B.revolve([[wr * 0.36, w * 0.02], [wr * 0.32, w * 0.16], [wr * 0.16, w * 0.21], [0, w * 0.22]], 10, { open: true, angle: 50 });
+        B.mat(K.steel); for (let q = 0; q < 5; q++) { const t = q / 5 * TAU; B.rivet([Math.cos(t) * wr * 0.5, w * 0.03, Math.sin(t) * wr * 0.5], [Math.cos(t) * wr * 0.5, w, Math.sin(t) * wr * 0.5], wr * 0.09); } B.pop(); B.nospin(); }
+      return K;
+    };
+    // a leg of the walkers: a muscled thigh under a bent plate, a brass axle for a knee, a shin with a piston behind it, a clawed foot
+    K.leg = (hip, knee, foot, r, om, ph, amp = 0.45, ax = [1, 0, 0], claw = true, knob = true) => {
+      sw.swingD(B, hip[0], hip[1], hip[2], ax[0], ax[1], ax[2], amp, om, ph);
+      const mid = (a, b, f, o = [0, 0, 0]) => [0, 1, 2].map(c => lerp(a[c], b[c], f) + o[c] * r), out = Math.sign(hip[0]) || 1;
+      B.mat(K.iron); B.sweep([hip, mid(hip, knee, 0.4, [0, 0, 0.25]), knee], [r * 1.15, r * 1.45, r * 0.8], { sub: 3 });
+      B.mat(K.dark); B.sweep([knee, mid(knee, foot, 0.35, [0, 0, -0.18]), foot], [r * 0.72, r * 0.86, r * 0.5], { sub: 3 });
+      if (knob) {
+        B.mat(K.rust); { const a = mid(hip, knee, 0.14), b = mid(hip, knee, 0.8), c = mid(a, b, 0.5), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); B.push().t(...c); B.m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()))); B.rz(-out * Math.PI / 2); B.shell([0, 0, 0], [r * 1.5, r * 1.5, L * 0.72], -62, 62, -48, 48, r * 0.22, { rim: 0.4, rivets: [2, 2], riv: K.brass, rr: r * 0.15 }); B.pop(); }
+        B.mat(K.brass); B.push().t(...knee).rz(Math.PI / 2); B.revolve(fillet([[0, -r * 1.05], [r * 0.7, -r * 1.0], [r * 0.95, -r * 0.55], [r * 0.95, r * 0.55], [r * 0.7, r * 1.0], [0, r * 1.05]], r * 0.2, 1), HD.sides(r, 10, 16)); B.pop();
+        B.mat(K.steel); K.seg(mid(knee, foot, 0.06, [0, 0, -1.05]), mid(knee, foot, 0.62, [0, 0, -0.95]), r * 0.2); B.mat(K.brass); K.seg(mid(knee, foot, 0.36, [0, 0, -1.0]), mid(knee, foot, 0.72, [0, 0, -0.9]), r * 0.32);
+      } else { B.mat(K.brass); K.ball(...knee, r * 1.02); }
+      if (claw) { const y = Math.max(foot[1], r * 0.55); B.mat(K.iron); K.ball(foot[0], y, foot[2] + r * 0.25, r * 0.78, 1.05, 0.72, 1.3); B.mat(K.spike); for (const f of knob ? [-1, 0, 1] : [0]) K.horn([foot[0] + f * r * 0.5, y * 0.8, foot[2] + r * 0.85], [f * 0.35, 0.05, 1], r * 1.15, r * 0.3, 0.45, [0, -1, 0]); }
+      B.nospin(); return K;
+    };
+    // a spider leg: plated thigh, geared brass knee with a spur, and a sickle of a shin that ends in a point
+    K.bugLeg = (sx, hip, reach, kneeH, z, r, om, ph, amp = 0.45, fz = 0) => {
+      const knee = [hip[0] + sx * reach * 0.55, hip[1] + kneeH, hip[2] + z * 0.4], foot = [hip[0] + sx * reach, 0, hip[2] + z + fz], at = (a, b, f, o = [0, 0, 0]) => [0, 1, 2].map(c => lerp(a[c], b[c], f) + o[c] * r);
+      sw.swingD(B, hip[0], hip[1], hip[2], 0, 1, -sx * 0.55, amp, om, ph);
+      B.mat(K.dark); K.ball(...hip, r * 1.35);
+      B.mat(K.iron); B.sweep([hip, at(hip, knee, 0.5, [0, 0.45, 0]), knee], [r * 0.95, r * 1.15, r * 0.7], { sub: 3 });
+      B.mat(K.rust); B.sweep([at(hip, knee, 0.16, [0, 0.2, 0]), at(hip, knee, 0.45, [0, 0.62, 0]), at(hip, knee, 0.84, [0, 0.3, 0])], [r * 1.35, r * 1.75, r * 1.05], { sub: 3, wear: 1 });
+      B.mat(K.brass); for (const f of [0.2, 0.8]) { const p = at(hip, knee, f, [0, f < 0.5 ? 0.25 : 0.32, 0]), q = at(hip, knee, f + 0.05, [0, 0.3, 0]); K.seg(p, q, r * (f < 0.5 ? 1.5 : 1.22)); }
+      B.push().t(...knee).rx(Math.PI / 2); B.revolve(fillet([[0, -r * 1.1], [r * 0.6, -r * 1.05], [r * 1.05, -r * 0.6], [r * 1.05, r * 0.6], [r * 0.6, r * 1.05], [0, r * 1.1]], r * 0.2, 1), HD.sides(r * 1.1, 8, 16)); B.pop();
+      B.mat(K.spike); K.horn(at(knee, knee, 0, [0, 0.6, 0]), [sx * 0.35, 1, 0], r * 2.4, r * 0.42, 0.3, [sx, 0, 0]);
+      const L = foot[0] - knee[0], H = knee[1]; B.mat(K.dark); B.sweep([knee, [knee[0] + L * 0.62, H * 0.66, at(knee, foot, 0.34)[2]], [knee[0] + L * 0.95, H * 0.3, at(knee, foot, 0.7)[2]], [foot[0], r * 0.9, foot[2]]], [r * 0.82, r * 0.95, r * 0.66, r * 0.42], { sub: 3 });
+      B.mat(K.iron); B.sweep([[knee[0] + L * 0.5, H * 0.74, at(knee, foot, 0.26)[2]], [knee[0] + L * 0.72, H * 0.55, at(knee, foot, 0.45)[2]], [knee[0] + L * 0.86, H * 0.42, at(knee, foot, 0.58)[2]]], [r * 0.98, r * 1.2, r * 0.85], { sub: 2, wear: 1 });
+      B.mat(K.spike); K.seg([foot[0], r * 1.3, foot[2]], [foot[0] + sx * r * 0.2, 0, foot[2] + r * 0.2], r * 0.5, 0); B.nospin(); return K;
+    };
+    // a round head of iron with thorns all over it
+    K.mace = (x, y, z, r, n = 10) => { B.mat(K.dark); K.ball(x, y, z, r); B.mat(K.iron); for (const a of [0, 1]) { B.push().t(x, y, z); if (a) B.rx(Math.PI / 2); hd.torus.call(B, r * 0.985, r * 0.09); B.pop(); } K.spikes(x, y, z, r, r, r, n, r * 0.72, r * 0.2, 7, -0.95); return K; };
+    // spikes on an ellipsoid, as horns raked back
+    K.spikes = (cx, cy, cz, rx, ry, rz, n, len, r, seed = 3, yMin = 0.05) => { const rnd = mulberry32(seed); B.mat(K.spike); for (let i = 0; i < n; i++) { const a = (i / n) * TAU * 2.618 + rnd() * 0.6, ny = yMin + (1 - yMin) * ((i + 0.5) / n), nr = Math.sqrt(Math.max(0, 1 - ny * ny)), nx = Math.cos(a) * nr, nz = Math.sin(a) * nr, L = len * (0.75 + rnd() * 0.5); K.spk([cx + nx * rx * 0.95, cy + ny * ry * 0.95, cz + nz * rz * 0.95], [nx / rx, ny / ry, nz / rz], L, r); } return K; };
+    // a stack: flared, banded, glowing inside
+    K.stack = (x, y, z, r, h, fire = true) => { B.push().t(x, y, z); const n = HD.sides(r, 10, 22); B.mat(K.dark); B.revolve(HD.fillet([[r * 1.25, -h * 0.05], [r * 1.25, h * 0.06], [r * 0.9, h * 0.12], [r * 0.82, h * 0.72], [r * 1.2, h * 0.96], [r * 1.28, h], [r * 1.02, h * 1.01], [r * 0.7, h * 0.8]], r * 0.12, 2), n, { open: true, angle: 45 }); B.mat(K.brass); for (const f of [0.3, 0.62]) { B.push().t(0, h * f, 0); hd.torus.call(B, r * 0.88, r * 0.11); B.pop(); } B.mat(fire ? K.fire : K.dark); B.push().t(0, h * 0.82, 0); B.revolve([[r * 0.8, 0], [0, 0.0001]], n, { open: true, wear: 0 }); B.pop(); B.pop(); return K; };
+    // a war banner: a bent, wind-filled cloth with a torn hem
+    K.banner = (x, y, z, h, w, m = K.cloth) => { const rr = mulberry32(((x * 97 + y * 13 + z * 31) * 1000) | 0), tear = Array.from({ length: 9 }, () => rr()); B.mat(K.woodD); B.sweep([[x, y, z], [x, y + h * 0.5, z], [x, y + h * 1.02, z]], [h * 0.026, h * 0.022, h * 0.018], { sub: 1 }); B.mat(K.spike); B.push().t(x, y + h * 1.09, z).s(1, 1, 0.35).thorn(h * 0.05, h * 0.2).pop(); B.mat(K.brass); K.ball(x, y + h * 1.0, z, h * 0.034);
+      window.__ksx.swingT(B, x, y + h, z, 0, 1, 0, 0.35, 3.1 + (x * 7 % 1), x > 0);
+      const at = (f, v) => { const hem = 0.78 + 0.22 * tear[Math.round(f * 8)] - (Math.round(f * 8) % 2) * 0.12; return [x + Math.sin(f * 5.2 + v * 1.6) * w * 0.1 * f, y + h * 0.97 - v * h * 0.62 * hem - f * f * h * 0.05, z - w * f * (1 - 0.06 * v)]; };
+      B.mat(m); B.sheet(8, 7, (f, v) => at(f, v), { col: (i, p) => { const v = (y + h * 0.97 - p[1]) / (h * 0.62); return v < 0.1 ? K.clothD : null; } });
+      B.mat(K.bone); const c = at(0.52, 0.4); B.push().t(c[0], c[1], c[2]).rz(Math.PI / 2); hd.torus.call(B, w * 0.17, w * 0.032); B.pop(); B.push().t(c[0], c[1], c[2]).rz(Math.PI / 2).s(1, 0.5, 1); hd.sphere.call(B, w * 0.055); B.pop(); B.nospin(); return K; };
+    K.ropeBand = (x, y, z, rx, ry, rot = 0, axis = 'z') => { B.mat(K.rope); B.push().t(x, y, z); if (axis === 'z') B.rx(Math.PI / 2); if (rot) B.rz(rot); const r = Math.max(0.012, rx * 0.055), n = 40, pts = [[], []]; for (let i = 0; i < n; i++) { const a = i / n * TAU, t = a * 13; for (const s of [0, 1]) { const q = t + s * Math.PI, R = rx + Math.cos(q) * r * 0.5; pts[s].push([Math.cos(a) * R, Math.sin(q) * r * 0.5, Math.sin(a) * R * ry / rx]); } } for (const p of pts) B.sweep(p, r * 0.62, { loop: true, sub: 1, n: 5, wear: 0 }); B.pop(); return K; };
+    // a furnace mouth: a dished iron frame with rounded bars over the fire
+    const g0 = K.grille; K.grille = (x, y, z, w, h, n = 4, d = 0.04) => { B.mat(K.fire); hd.box.call(B.push().t(x, y, z - d * 0.2), w * 1.02, h * 1.02, d * 0.5); B.pop(); B.mat(K.dark); for (let i = 0; i <= n; i++) { const X = x + (i / n - 0.5) * w; B.sweep([[X, y - h * 0.55, z], [X, y, z + d * 1.4], [X, y + h * 0.55, z]], w / n * 0.17, { sub: 2, n: 6 }); } for (const s of [-1, 1]) B.sweep([[x - w * 0.56, y + s * h * 0.55, z], [x, y + s * h * 0.58, z + d * 0.6], [x + w * 0.56, y + s * h * 0.55, z]], Math.min(w, h) * 0.08, { sub: 2 }); return K; };
+    return K;
+  };
+
+  // ------------------------------------------------------------------------------------------------ baked occlusion (0..1 per vertex -> COLOR.a)
+  HD.bakeAO = (geo, o = {}) => {
+    const p = geo.attributes.position.array, nn = geo.attributes.normal.array, F = geo.attributes.pbr.array, nT = p.length / 9, dist = o.dist || HD.u * 0.55, rays = o.rays || 28;
+    const cen = new Float32Array(nT * 3), idx = new Uint32Array(nT); for (let t = 0; t < nT; t++) { idx[t] = t; for (let c = 0; c < 3; c++) cen[t * 3 + c] = (p[t * 9 + c] + p[t * 9 + 3 + c] + p[t * 9 + 6 + c]) / 3; }
+    const nodes = []; const build = (s, e) => { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = s; i < e; i++) for (let v = 0; v < 3; v++) for (let c = 0; c < 3; c++) { const x = p[idx[i] * 9 + v * 3 + c]; if (x < b[c]) b[c] = x; if (x > b[c + 3]) b[c + 3] = x; } const id = nodes.length, nd = { b, s, e, l: -1, r: -1 }; nodes.push(nd); if (e - s > 6) { let ax = 0; for (let c = 1; c < 3; c++) if (b[c + 3] - b[c] > b[ax + 3] - b[ax]) ax = c; const sub = idx.slice(s, e).sort((x, y) => cen[x * 3 + ax] - cen[y * 3 + ax]); idx.set(sub, s); const m = (s + e) >> 1; nd.l = build(s, m); nd.r = build(m, e); } return id; }; build(0, nT);
+    const st = new Int32Array(64); const hit = (ox, oy, oz, dx, dy, dz) => { let best = dist, sp = 0; st[sp++] = 0; const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
+      while (sp) { const n = nodes[st[--sp]], b = n.b; let a = (b[0] - ox) * ix, c = (b[3] - ox) * ix, lo = Math.min(a, c), hi = Math.max(a, c); a = (b[1] - oy) * iy; c = (b[4] - oy) * iy; lo = Math.max(lo, Math.min(a, c)); hi = Math.min(hi, Math.max(a, c)); a = (b[2] - oz) * iz; c = (b[5] - oz) * iz; lo = Math.max(lo, Math.min(a, c)); hi = Math.min(hi, Math.max(a, c)); if (hi < Math.max(lo, 0) || lo > best) continue; if (n.l >= 0) { st[sp++] = n.l; st[sp++] = n.r; continue; }
+        for (let i = n.s; i < n.e; i++) { const t = idx[i] * 9, x0 = p[t], y0 = p[t + 1], z0 = p[t + 2], e1x = p[t + 3] - x0, e1y = p[t + 4] - y0, e1z = p[t + 5] - z0, e2x = p[t + 6] - x0, e2y = p[t + 7] - y0, e2z = p[t + 8] - z0, px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-14) continue; const inv = 1 / det, tx = ox - x0, ty = oy - y0, tz = oz - z0, U = (tx * px + ty * py + tz * pz) * inv; if (U < 0 || U > 1) continue; const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, W = (dx * qx + dy * qy + dz * qz) * inv; if (W < 0 || U + W > 1) continue; const d = (e2x * qx + e2y * qy + e2z * qz) * inv; if (d > 1e-5 && d < best) best = d; } } return best; };
+    const dirs = []; for (let i = 0; i < rays; i++) { const z = Math.sqrt(1 - (i + 0.5) / rays), r = Math.sqrt(1 - z * z), a = i * 2.39996; dirs.push([Math.cos(a) * r, Math.sin(a) * r, z]); }
+    const nV = p.length / 3, ao = new Float32Array(nV), memo = new Map(), eps = HD.tol * 0.6;
+    for (let i = 0; i < nV; i++) { if (F[i * 3 + 2] > 0.2) { ao[i] = 1; continue; } const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], a = nn[i * 3], b = nn[i * 3 + 1], c = nn[i * 3 + 2], k = x.toFixed(4) + y.toFixed(4) + z.toFixed(4) + a.toFixed(1) + b.toFixed(1) + c.toFixed(1); let v = memo.get(k);
+      if (v === undefined) { const tx = Math.abs(a) > 0.8 ? [0, 1, 0] : [1, 0, 0]; let ux = b * tx[2] - c * tx[1], uy = c * tx[0] - a * tx[2], uz = a * tx[1] - b * tx[0]; const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l; const wx = b * uz - c * uy, wy = c * ux - a * uz, wz = a * uy - b * ux; let s = 0; for (const d of dirs) { const h = hit(x + a * eps, y + b * eps, z + c * eps, ux * d[0] + wx * d[1] + a * d[2], uy * d[0] + wy * d[1] + b * d[2], uz * d[0] + wz * d[1] + c * d[2]); s += h >= dist ? 1 : Math.pow(h / dist, 0.7); } v = Math.pow(s / rays, 1.15); memo.set(k, v); } ao[i] = v; }
+    geo.setAttribute('ao', new THREE.BufferAttribute(ao, 1)); return geo;
+  };
+  return HD;
+})();

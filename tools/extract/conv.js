@@ -7,6 +7,7 @@ window.KX = (() => {
   const sr = (x) => x <= 0.0031308 ? 12.92 * Math.max(0, x) : Math.min(1, 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
   const spinUsed = (B) => { if (!B.spinC) return false; const a = B.spinC.array, b = B.spinA.array; for (let i = 0; i < a.length; i++) if (a[i] !== 0) return true; for (let i = 0; i < b.length; i += 4) if (b[i] !== 0 || b[i+1] !== 1 || b[i+2] !== 0 || b[i+3] !== 0) return true; return false; };
   const convGeo = (g) => {
+    if (g.userData.ksConv) return g;   // converted already (fromGeo, then conv on the tree): a second pass would encode the colours twice and drop the pbr
     const A = g.attributes, n = A.position.count, out = new T.BufferGeometry();
     const nonIdx = g.index ? g.toNonIndexed() : g; const B = nonIdx.attributes, m = B.position.count;
     out.setAttribute('position', new T.BufferAttribute(Float32Array.from(B.position.array), 3));
@@ -25,7 +26,7 @@ window.KX = (() => {
     out.setAttribute('color', new T.BufferAttribute(col, 4)); out.setAttribute('uv', new T.BufferAttribute(uv, 2)); out.setAttribute('uv2', new T.BufferAttribute(uv2, 2));
     if (B.skinIndex && B.skinWeight) { out.setAttribute('skinIndex', new T.BufferAttribute(Float32Array.from(B.skinIndex.array), 4)); out.setAttribute('skinWeight', new T.BufferAttribute(Float32Array.from(B.skinWeight.array), 4)); }
     if (spinUsed(B)) { out.setAttribute('uv3', new T.BufferAttribute(u3, 2)); out.setAttribute('uv4', new T.BufferAttribute(u4, 2)); out.setAttribute('uv5', new T.BufferAttribute(u5, 2)); out.setAttribute('uv6', new T.BufferAttribute(u6, 2)); }
-    return weld(out);
+    const w = weld(out); w.userData.ksConv = true; return w;
   };
   // weld identical vertices (every attribute equal) into an indexed mesh: ~35-50% smaller files, same triangles
   const weld = (g) => {

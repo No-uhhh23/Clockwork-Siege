@@ -41,7 +41,9 @@ func _init(parent: Node3D, nm: String, mesh: Mesh, mat: Material) -> void:
 	var meshes: Array[Mesh] = [mesh]
 	meshes.append_array(_far_meshes(mesh))
 	tiers = meshes.size()
-	if tiers == 3: k2 = maxf(1.6, float(meshes[2].get_meta(&"err")) / maxf(1e-4, float(meshes[1].get_meta(&"err"))))
+	var hd := mesh.has_meta(&"far")
+	if hd: _full = mesh; _far1 = meshes[1]; meshes[0] = _far1 if light else mesh
+	if tiers == 3: k2 = clampf(float(meshes[2].get_meta(&"err")) / maxf(1e-4, float(meshes[1].get_meta(&"err"))), 1.6, 2.2 if hd else 1e9)
 	for t in tiers:
 		slots.append(Slot.new()); slots.append(Slot.new())
 		var p := _mmi(parent, nm + ["", "_far", "_far2"][t], meshes[t], mat)
@@ -49,7 +51,7 @@ func _init(parent: Node3D, nm: String, mesh: Mesh, mat: Material) -> void:
 		# culled body by body in render(): no bounds to work out
 		p.multimesh.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800))
 		pics.append(p)
-		var s := _mmi(parent, nm + "_shadow%d" % t, meshes[mini(t + 1, tiers - 1)], mat)
+		var s := _mmi(parent, nm + "_shadow%d" % t, meshes[tiers - 1 if hd else mini(t + 1, tiers - 1)], mat)   # an HD kind's coarsest mesh is still a good shadow
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		s.extra_cull_margin = rad   # moving parts and leaning bodies
 		shads.append(s)
@@ -97,42 +99,114 @@ func _send(mmi: MultiMeshInstance3D, b: PackedFloat32Array, n: int) -> void:
 	mm.visible_instance_count = n
 	RenderingServer.multimesh_set_buffer(mm.get_rid(), b)
 
-## The distance meshes, coarser and coarser (none, one or two), from the importer's LODs.
-static func _far_meshes(mesh: Mesh) -> Array[Mesh]:
+## The distance meshes, coarser and coarser (none, one or two), from the importer's LODs. HD models (tools/models) step down faster:
+## about 28% and 13% of their triangles, so a far horde costs no more than it did with V6.2's shapes.
+static func _far_meshes(mesh: Mesh, bake := false) -> Array[Mesh]:
 	var out: Array[Mesh] = []
-	if mesh.get_surface_count() != 1:
+	if mesh.has_meta(&"far"):   # baked by models_pack.gd: nothing to read back from the GPU
+		for m: Mesh in mesh.get_meta(&"far"): out.append(m)
 		return out
-	var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
-	var full := int(sd.get("index_count", 0))
-	if full == 0:
-		return out
-	var isz := 2 if int(sd.vertex_count) <= 65535 else 4
-	var want := full * 0.6
+	var ls := _lods(mesh)
+	if ls.is_empty(): return out
+	var full: int = ls[0]
+	var hd := full > HD_IDX
+	var want := full * (0.3 if hd else 0.6)
 	var picks: Array = []
-	for l in sd.get("lods", []):
-		var c: int = l.index_data.size() / isz
+	for i in range(1, ls.size()):
+		var c: int = ls[i][0]
 		if c > want: continue
-		if c < full * (0.12 if picks.is_empty() else 0.09): break
-		picks.append(l)
+		if c < full * ((0.12 if picks.is_empty() else 0.09) if not hd else 0.05): break
+		picks.append(i)
 		if picks.size() == 2: break
 		want = c * 0.6
-	if picks.is_empty():
-		return out
 	var arr := mesh.surface_get_arrays(0)
-	var fmt: int = mesh.surface_get_format(0) & ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
-	for l in picks:
-		var raw: PackedByteArray = l.index_data
-		var idx := PackedInt32Array()
-		if isz == 4: idx = raw.to_int32_array()
-		else:
-			idx.resize(raw.size() / 2)
-			for i in idx.size(): idx[i] = raw.decode_u16(i * 2)
-		arr[Mesh.ARRAY_INDEX] = idx
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
-		am.set_meta(&"err", float(l.edge_length))
-		out.append(am)
+	for i in picks: out.append(_lod_mesh(mesh, i, arr, bake))
 	return out
+
+const HD_IDX := 7000 * 3     # more indices than this = an HD model
+
+## [full index count, [index count, error] of LOD 1, 2, ...] (empty: more than one surface, or no LODs)
+static func _lods(mesh: Mesh) -> Array:
+	if mesh == null or mesh.get_surface_count() != 1: return []
+	var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+	var full := int(sd.get("index_count", 0))
+	if full == 0 or (sd.get("lods", []) as Array).is_empty(): return []
+	var isz := 2 if int(sd.vertex_count) <= 65535 else 4
+	var out: Array = [full]
+	for l in sd.lods: out.append([l.index_data.size() / isz, float(l.edge_length)])
+	return out
+
+## The model with LOD i's triangles, holding only the vertices they use.
+static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false) -> ArrayMesh:
+	var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+	var l: Dictionary = sd.lods[i - 1]
+	var raw: PackedByteArray = l.index_data
+	var idx := PackedInt32Array()
+	if int(sd.vertex_count) > 65535: idx = raw.to_int32_array()
+	else:
+		idx.resize(raw.size() / 2)
+		for k in idx.size(): idx[k] = raw.decode_u16(k * 2)
+	var arr: Array = (src if src.size() else mesh.surface_get_arrays(0)).duplicate()
+	var fmt: int = mesh.surface_get_format(0)
+	if not bake: fmt &= ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+	if bake: idx = _keep_glow(mesh, arr, idx)
+	# renumber to the vertices in use
+	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var to := PackedInt32Array(); to.resize(nv); to.fill(-1)
+	var used := PackedInt32Array()
+	for k in idx.size():
+		var v := idx[k]
+		if to[v] < 0: to[v] = used.size(); used.append(v)
+		idx[k] = to[v]
+	for a in Mesh.ARRAY_MAX:
+		if a == Mesh.ARRAY_INDEX or arr[a] == null or arr[a].size() == 0: continue
+		var st: int = arr[a].size() / nv
+		var o: Variant = arr[a].duplicate(); o.resize(used.size() * st)
+		for k in used.size():
+			for c in st: o[k * st + c] = arr[a][used[k] * st + c]
+		arr[a] = o
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
+	am.set_meta(&"err", float(l.edge_length))
+	return am
+
+## The importer drops small round things first: eyes, furnace mouths and the wind-up key's red heart (the weak spot). Put them back.
+static func _keep_glow(mesh: Mesh, arr: Array, idx: PackedInt32Array) -> PackedInt32Array:
+	var u: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+	var lit := func(a: PackedInt32Array, want: bool) -> PackedInt32Array:
+		var o := PackedInt32Array()
+		for t in range(0, a.size(), 3):
+			if (u[a[t]].x > 0.25 and u[a[t + 1]].x > 0.25 and u[a[t + 2]].x > 0.25) == want: o.append(a[t]); o.append(a[t + 1]); o.append(a[t + 2])
+		return o
+	var g: PackedInt32Array = lit.call(mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX], true)
+	if g.is_empty() or g.size() > idx.size() * 0.25: return idx
+	var out: PackedInt32Array = lit.call(idx, false)
+	out.append_array(g)
+	return out
+
+## The finest version of a model with at most `tris` triangles (the model itself when it is light enough or has no LODs).
+static func lod_upto(mesh: Mesh, tris: int) -> Mesh:
+	var ls := _lods(mesh)
+	if ls.is_empty() or ls[0] <= tris * 3: return mesh
+	for i in range(1, ls.size()):
+		if ls[i][0] <= tris * 3.8: return _lod_mesh(mesh, i)
+	return mesh
+
+## For models_pack.gd: works out an HD model's distance meshes and keeps them in the file (meta "far").
+static func bake_far(mesh: Mesh) -> void:
+	var ls := _lods(mesh)
+	if mesh.has_meta(&"far") or ls.is_empty() or ls[0] <= HD_IDX: return
+	var far: Array = []
+	for m in _far_meshes(mesh, true): far.append(m)
+	if far.size(): mesh.set_meta(&"far", far)
+
+## Lower quality tiers (Enemies._on_tier) draw HD models with their first distance mesh even up close.
+static var light := false
+var _full: Mesh = null       # an HD kind's whole mesh
+var _far1: Mesh = null
+func set_near() -> void:
+	if _full: pics[0].multimesh.mesh = _far1 if light else _full
 
 ## What a camera sees, for culling bodies one by one: a body whose origin is `off(p)` metres outside the view cone is off screen
 ## when that is more than its reach. Written out in render() loops (a call a body costs more than the sum):

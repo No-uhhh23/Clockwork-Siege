@@ -1,7 +1,7 @@
 // Clockwork Siege: the foes' material (V6.2 MAT 'mob' + KS_INST, game.js ~7130-7360), drawn by Enemies as one MultiMesh per kind.
 // Same vertex animation as ks_vertex_pbr (shared include), plus V6.2's foe-only looks:
 //   menace (realm 1 painted tin toys .. realm 12 soot-black iron with burning red eyes; bosses / warlords / brutes always 1),
-//   battle-worn iron detail (plate seams, rivets, rust, grime, oil runs), worn bright edges, and the status RIMS:
+//   battle-worn iron detail (hammered plate, rust, grime: ks_mob_iron), a mirror of the sky on polished metal, and the status RIMS:
 //   a warm-white flash on every hit, charred while burning, a cool rim while slowed / stunned, a pulsing red rim while marked.
 // INSTANCE_CUSTOM: x = distance walked, y = floor(phase * 64) + 1024 * fx bits, z = hide bits + tuck, w = spine bend.
 // fx bits: 0-3 hit flash (/15), 4 burning, 5 slowed/stunned, 6-9 marked (/15), 10 full menace, 11 keeps its own glow colour.
@@ -18,13 +18,9 @@ varying vec3 v_obj;     // model-space position (the detail rides with the body)
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
 
-float mH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float mN(vec3 p) {
-	vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(mH(i), mH(i + vec3(1.0, 0.0, 0.0)), u.x), mix(mH(i + vec3(0.0, 1.0, 0.0)), mH(i + vec3(1.0, 1.0, 0.0)), u.x), u.y),
-	           mix(mix(mH(i + vec3(0.0, 0.0, 1.0)), mH(i + vec3(1.0, 0.0, 1.0)), u.x), mix(mH(i + vec3(0.0, 1.0, 1.0)), mH(i + vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z);
-}
-float mF(vec3 p) { return mN(p) * 0.5 + mN(p * 2.03 + 7.1) * 0.3 + mN(p * 4.1 - 3.3) * 0.2; }
+#include "res://shaders/ks_mob_iron.gdshaderinc"
+varying vec3 v_ax;      // the model's x and y axes in view space (z = their cross product): turns the detail's bumps with the body
+varying vec3 v_ay;
 
 void vertex() {
 	vec4 I = INSTANCE_CUSTOM;
@@ -35,6 +31,7 @@ void vertex() {
 	v_fx = vec4(b0 / 15.0, b4, b5, b6 / 15.0);
 	v_flag = vec2(b10, b11);
 	v_obj = VERTEX;
+	v_ax = normalize(MODELVIEW_MATRIX[0].xyz); v_ay = normalize(MODELVIEW_MATRIX[1].xyz);
 	vec3 p = VERTEX, n = NORMAL;
 	float hide = ks_deform(vec4(I.x, phase, I.z, I.w), p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
@@ -46,35 +43,25 @@ void vertex() {
 
 void fragment() {
 	vec3 c = srgb_to_linear(COLOR.rgb);
-	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y;
+	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y, rough = UV.x, ao = COLOR.a;   // ao: baked by tools/models/kit.js
 	float men = max(menace, v_flag.x), ms = smoothstep(0.0, 1.0, men);
 	vec3 P = v_obj;
-	if (!detail) c *= 0.92 * mix(0.62, 1.0, smoothstep(-0.1, 0.9, P.y));
+	float met = smoothstep(0.3, 0.7, metal) * (1.0 - step(0.25, glow));
+	if (!detail) c *= mix(0.72, 1.0, smoothstep(-0.1, 0.9, P.y));
 	else {
-		vec3 q = P * 2.6, fq = abs(fract(q) - 0.5);
-		float met = smoothstep(0.3, 0.7, metal) * (1.0 - step(0.25, glow));
-		float seam = smoothstep(0.462, 0.492, max(max(fq.x, fq.y), fq.z));
-		float riv = smoothstep(0.15, 0.07, length(fract(q * 2.0) - 0.5)) * smoothstep(0.4, 0.47, max(max(fq.x, fq.y), fq.z));
-		// the noise is the dear part of this shader: each layer is worked out only where it shows (same picture)
-		float gr = mF(P * 1.2 + 4.0);
-		vec3 k = c * mix(0.94 + 0.12 * gr, 0.74 + 0.4 * gr, ms);
-		if (met > 0.0) {
-			float rust = smoothstep(0.5, 0.78, mF(P * 2.1 + 1.3)) * mix(0.2, 1.0, ms);
-			k = mix(k, k * vec3(1.35, 0.72, 0.42) + vec3(0.06, 0.02, 0.004), rust * met * 0.7);
-		}
-		k *= 1.0 - seam * 0.6 * met;
-		k = mix(k, k * 1.7 + vec3(0.035, 0.03, 0.025), riv * met);
-		if (ms > 0.0) k *= 1.0 - 0.3 * smoothstep(0.58, 0.86, mN(vec3(P.x * 10.0, P.y * 0.9, P.z * 10.0))) * ms;
-		k *= mix(mix(0.9, 0.58, ms), 1.0, smoothstep(-0.1, 0.9, P.y));
-		c = k;
+		mat3 mv = mat3(v_ax, v_ay, cross(v_ax, v_ay));
+		NORMAL = normalize(NORMAL + mv * ks_iron(P, NORMAL * mv, ao, met, ms, c, rough, metal));
 	}
+	c *= mix(vec3(0.42, 0.36, 0.34), vec3(1.0), ao);
 	{	// the paint: menace 0 = bright painted tin toys, 1 = soot-black iron with a dried-blood cast (glowing parts keep their colour)
 		float gl = step(0.25, glow), lm = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		vec3 toy = mix(vec3(lm), c, 1.35) * 1.4 + 0.02, grim = mix(vec3(lm), c, 0.55) * vec3(0.5, 0.43, 0.41);
 		c = mix(c, mix(toy, grim, ms), 1.0 - gl);
 	}
+	// rounded shapes: a smoothed normal may lean past the silhouette, where the highlight maths blows up; tip it back to the eye
+	vec3 V = normalize(VIEW); { float nv = dot(NORMAL, V); if (nv < 0.08) NORMAL = normalize(NORMAL + V * (0.08 - nv)); }
 	float lmE = max(0.15, dot(c, vec3(0.3, 0.5, 0.2)));
-	vec3 calm = mix(c, vec3(1.0, 0.82, 0.5) * lmE * 1.5, 0.85) * 0.5;
+	vec3 calm = mix(c, vec3(1.0, 0.42, 0.07) * lmE * 1.7, 0.85) * 0.5;   // lamplight: amber, so eyes and furnaces read as fire
 	vec3 rage = mix(c, vec3(1.0, 0.08, 0.02) * lmE * 2.6, 0.7 * (1.0 - v_flag.y)) * (1.4 + 0.4 * sin(TIME * 5.0 + P.x * 1.7 + P.z * 1.3));
 	vec3 em = mix(calm, rage, men * men) * glow * emit_gain;
 	// status rims (a thin rim of light on the silhouette, no body tint)
@@ -84,14 +71,16 @@ void fragment() {
 	em += vec3(0.35, 0.65, 1.0) * v_fx.z * r3 * 0.6;
 	em += vec3(1.0, 0.15, 0.25) * v_fx.w * r3 * (0.6 + 0.2 * sin(TIME * 4.0));
 	em += vec3(0.5, 0.05, 0.015) * r3 * 0.3 * smoothstep(0.6, 1.0, men);
-	if (detail) {	// worn bright edges and a soft sky rim, so a body reads round against the field
-		float edge = clamp(length(fwidth(normalize(NORMAL))) * 2.4 - 0.2, 0.0, 1.0) * (1.0 - step(0.25, glow));
-		em += (c * 0.55 + vec3(0.05, 0.045, 0.04)) * edge * (0.25 + 0.35 * metal);
-		em += (vec3(0.5, 0.58, 0.72) * 0.05 + c * 0.09) * r3 * (1.0 - step(0.25, glow));
+	if (detail) em += (vec3(0.5, 0.58, 0.72) * 0.05 + c * 0.09) * r3 * ao * (1.0 - step(0.25, glow));   // a soft sky rim: the body reads round
+	{	// polished iron and brass mirror the sky and the field (V6.2's env map, from the look's own ambient globals)
+		vec3 R = (INV_VIEW_MATRIX * vec4(reflect(-V, NORMAL), 0.0)).xyz;
+		float gl = 1.0 - clamp(rough, 0.0, 1.0);
+		em += ks_ambient(R) * mix(vec3(0.03), c, metal) * (0.45 + 1.5 * gl) * ao * (0.75 + 0.75 * smoothstep(0.1, 0.7, R.y));
 	}
 	ALBEDO = c;
-	ROUGHNESS = clamp(UV.x, 0.04, 1.0);
-	METALLIC = metal;
+	ROUGHNESS = clamp(rough, 0.12, 1.0);
+	METALLIC = metal * 0.62;   // a little body colour stays in the shade: pure metal goes black without a mirror of the world
+	AO = mix(0.35, 1.0, ao);
 	EMISSION = em;
 	KS_AMBIENT   // V6.2 hemi + env-map ambient (KsLook.ambient)
 }

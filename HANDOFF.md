@@ -5,6 +5,8 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
+**Now (Dec 21): HD mob models.** Every foe is smoothed, 3 of 50 are redesigned by hand; the rest, the bosses and the giants are open. See "HD mob models".
+
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
 **Phase 1: foundation (DONE, Dec 20).** The port's rule: *export, don't translate*. Everything V6.2 *builds* (models, data
@@ -1014,6 +1016,28 @@ mark / death when it is born and nothing per frame (Chromebook first).
   3.0/3.1, foot 2.5/2.5 -> 2.0/2.0; Lite field 2.9/2.8 -> 2.1/2.1. Clocks swung between runs: trust the triangle counts more. The
   earlier 14-17.5 ms GPU figures in a live surge were inflated: the card was 18-35% busy and clocked down, waiting on the CPU.
 
+## HD mob models (thread "Make the mob models smooth and detailed", Dec 21)
+
+Noah: the mobs "still look very angular"; the move to Godot was for curves and high-quality models at full speed. **How to make one:
+`tools/models/README.md`.** One builder file per mob (`tools/models/mobs/<model>.js`), so threads can work side by side.
+
+- **Done**: all 50 foes rebuilt with smooth shapes, rounded edges, baked occlusion and the new worn-iron look. Redesigned by hand:
+  kohitsuji (minitread), ne (scuttler), inu (hound). The other 47 keep V6.2's shapes, smoothed.
+- **Open**: hand redesigns of the other 47; the 15 bosses / giants (built by V6.2's `Bosses.ensureGeo` as body + pivot parts, which
+  `build.js` does not cover yet); troops. Seen: tinder's head floats over its body; claws sit apart from the feet on snapper, pangolin and
+  roller; golem, bellram, marauder and ape look like stacked balls.
+- **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
+  dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.
+- `ks_mob.gdshader` / `ks_frac.gdshader` share `ks_mob_iron.gdshaderinc` (scratches, pitting, rust from `assets/fx/mob_detail.png`,
+  triplanar in model space). The old carved-in seam lattice is gone. The material must get its texture through `Enemies.setup_mat(m)`.
+- Distance meshes are baked into the packed model (mesh meta `far`, by `models_pack.gd`) and keep eyes, fire and the key's heart
+  (`KsHordeMesh._keep_glow`). Shadows of HD foes use the coarsest mesh. Lite and Low start on the first distance mesh (`KsHordeMesh.light`).
+  The break-apart cut starts from a distance mesh too (4,500 / 9,000 triangles).
+- Cost, 400 foes, High (`draw_profile`), foes and field, before -> after: field picture 767k -> 1,074k triangles, shadows 1,578k -> 2,499k;
+  foot 677k -> 940k, shadows 1,292k -> 1,810k. Software renderer: +33% / +22% a frame. **Not measured on the RTX 3060 Ti** (no runs on
+  Noah's PC); there 400 foes took 2-4 ms before. No per-foe script work was added. Sizes: enemies 6 -> 26 MB, frac 12 -> 20 MB.
+- `tests/mob_shot.gd` takes close-up sheets. `frac_bake.gd -- --ids=a,b` bakes only those foes.
+
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
 What a surge sets off, made cheaper with the same look, sound and damage. 400 foes + 10 maxed towers on the cloud vCPU (scripts only, a
@@ -1039,7 +1063,7 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 - `tests/hitch_test.gd -- [--realm] [--waves=1,5,10] [--secs] [--ms=4] [--draw=N] [--warm]`: one-off spikes (surge_profile = steady cost). Plays the
   break, start, spawns, deaths of chosen waves and lists every single call over `--ms`. Under xvfb + vulkan (`--draw=4 --hz=10`, a fresh
   XDG_DATA_HOME = cold shader cache) it also says in which frame pipelines were compiled.
-- **Frac pieces are baked**: `assets/fx/frac/` (115 files, 11 MB) by `scripts/render/frac_bake.gd`. Cutting a kind at wave start cost 15-53 ms
+- **Frac pieces are baked**: `assets/fx/frac/` (115 files, 20 MB) by `scripts/render/frac_bake.gd`. Cutting a kind at wave start cost 15-53 ms
   of main thread each (vertex loops + a GPU read-back). **Re-run the bake after re-exporting an enemy / boss model or changing FRAC.pieces /
   loK / gutsAt**; a missing file is cut live as before. A dead boss's pieces are merged on a worker; Frac frees the boss's root a few frames later.
 - **KsWarm** (`scripts/game/warm.gd`, Game.warm): behind the battle's load it builds the realm's foe kinds, shots and pickups and draws one tiny
