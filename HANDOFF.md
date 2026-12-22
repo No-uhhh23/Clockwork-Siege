@@ -1125,7 +1125,7 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
 - **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
   the same total). Shadows come from light stand-ins (`KsTowerMesh.bake_shadow`, by models_pack), LOD bias 0.55. 2-4 meshes a tower. Not measured on the RTX.
 - Tests: towers_test 84/84, towers_battle, smoke, ui. Pictures: project files port/towers/hd/.
-- **Open**: 8 tier-2 and 34 tier-3 tops, and the vow parts (`VP_*.js`): split into parallel threads.
+- **Open**: 8 tier-2 and 34 tier-3 tops, split over four parallel threads. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, once all tops are in (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
