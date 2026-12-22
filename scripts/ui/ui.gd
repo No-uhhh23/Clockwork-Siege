@@ -1105,7 +1105,7 @@ func _card(c: Dictionary, i: int) -> Button:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if c.has("pic"): preview.get_tex(c.pic[0], c.pic[1], KsPicSet.to(pic))
 	else:
-		pic.texture = Kit.tex(c.get("ico", "kobo")); pic.modulate = col
+		pic.texture = Kit.tex(c.get("ico", "kobo")); pic.modulate = col.lightened(0.3) if col.get_luminance() < 0.25 else col
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # the 512 px card symbols (s_*.svg) shrink cleanly
 	v.add_child(pic)
 	var nm := Kit.hbox(8, [Kit.label(c.get("name", ""), 20, Kit.PAPER)])
@@ -1136,7 +1136,7 @@ func vows(t: Variant, on_pick: Callable = Callable()) -> void:
 	for vid in T.vows:
 		var V: Dictionary = KsData.entry("vows", vid)
 		var glow: String = pal.get(V.get("fin", ""), {}).get("glow", "#d7b05a")
-		cards.append({"name": V.name.replace("Vow of the ", "").replace("Vow of ", ""), "jp": V.get("jp", ""), "desc": _card_desc(V.get("desc", "")), "col": glow, "pic": ["vows", vid], "tag": "Vow"})
+		cards.append({"name": V.name.replace("Vow of the ", "").replace("Vow of ", ""), "jp": V.get("jp", ""), "desc": _card_desc(V.get("desc", "")), "col": glow, "ico": "s_" + vid, "tag": "Vow"})
 	choice("Swear a Vow", "%s · choose its oath. A vow is for good." % T.name, cards, func(i):
 		Save.codex_add("vows", T.vows[i])
 		if on_pick.is_valid(): on_pick.call(T.vows[i])
