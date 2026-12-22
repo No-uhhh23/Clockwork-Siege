@@ -586,7 +586,7 @@ func _horde_step(dt: float) -> void:
 		if _horde.p.is_empty(): continue
 		var p: AudioStreamPlayer = _horde.p[i]
 		if on:
-			p.volume_db = KsAu.db(_horde.vol[i] * float(_man.get("horde:" + ["feet", "iron"][i], {"g": [1.0]}).g[0]))
+			KsAu.set_vol(p, KsAu.db(_horde.vol[i] * float(_man.get("horde:" + ["feet", "iron"][i], {"g": [1.0]}).g[0])))
 			if not p.playing:
 				p.bus = KsAu.sfx_bus(_horde.pan, _horde.d)
 				p.play(randf() * 5.0)
@@ -694,7 +694,7 @@ func _rip_update() -> void:
 	for v in _rip.duplicate():
 		if v.fade >= 0.0:   # closing: fade out, then free
 			var k: float = clampf(1.0 - (_now - v.fade_t) / maxf(0.01, v.fade), 0.0, 1.0)
-			for p in v.p: p.volume_db = KsAu.db(v.vol * k * float(p.get_meta("w", 0.0)))
+			for p in v.p: KsAu.set_vol(p, KsAu.db(v.vol * k * float(p.get_meta("w", 0.0))))
 			if k <= 0.0:
 				for p in v.p: p.queue_free()
 				_rip.erase(v)
@@ -736,8 +736,8 @@ func _rip_update() -> void:
 				p.play(randf() * 0.9)
 			var ww := (1.0 - w) if j == 0 else w
 			p.set_meta("w", ww * float(_man.get(key, {"g": [1.0]}).g[0]))
-			p.bus = bus
-			p.volume_db = KsAu.db(v.vol * float(p.get_meta("w")))
+			KsAu.set_bus(p, bus)
+			KsAu.set_vol(p, KsAu.db(v.vol * float(p.get_meta("w"))))
 
 # =====================================================================================================================
 # MiniRoar: the captain's minigun (batch 35). One continuous voice of two seamless loops: the gunfire (50 rounds a second)
@@ -768,7 +768,7 @@ func mini_drive(key: String, spin: float, firing: bool, dt: float, heavy: bool =
 	v.fg = KsAu.approach(v.fg, 0.95 if firing else 0.0, 0.012 if firing else 0.03, dt)
 	v.out = KsAu.approach(v.out, 1.0, 0.02, dt)
 	v.f.pitch_scale = maxf(0.05, v.fr); v.m.pitch_scale = maxf(0.05, v.mr)
-	v.f.volume_db = KsAu.db(v.fg * v.out); v.m.volume_db = KsAu.db(v.mg * v.out)
+	KsAu.set_vol(v.f, KsAu.db(v.fg * v.out)); KsAu.set_vol(v.m, KsAu.db(v.mg * v.out))
 	if firing: v.fireT += dt
 	elif v.fireT > 0.0:
 		if v.fireT > 0.4: _start("miniCasings", 1.0, 1.0, {"pan": 0.15, "g": 1.0, "d": 0.0})
@@ -779,13 +779,14 @@ func _mini_close(_fade: float) -> void:
 	if _mini.fireT > 0.4: _start("miniCasings", 1.0, 1.0, {"pan": 0.15, "g": 1.0, "d": 0.0})
 	for nm in ["f", "m"]:
 		var p: AudioStreamPlayer = _mini[nm]
-		var tw := create_tween()
+		var tw := KsAu.fading(create_tween())
 		tw.tween_property(p, "volume_db", -80.0, maxf(0.05, _fade))
 		tw.tween_callback(p.queue_free)
 	_mini = null
 
 # =====================================================================================================================
 func _process(_delta: float) -> void:
+	KsAu.settle()
 	_now = KsAu.now()
 	var dt := clampf(_now - _t_last, 0.001, 0.25)
 	_t_last = _now

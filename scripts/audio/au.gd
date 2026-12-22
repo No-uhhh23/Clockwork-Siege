@@ -96,6 +96,37 @@ static func _add(name: String, send: String, fx: Array) -> void:
 	for e in fx:
 		AudioServer.add_bus_effect(i, e)
 
+## Volume and bus of a player that may be sounding: ALWAYS through these two (and fading() for a tween), never p.volume_db = / p.bus =.
+## Godot 4.8 crashes otherwise, rarely (its issue 124217): each change frees the playing sound's old volumes about a frame later without asking
+## whether the sound thread is still copying them. When that thread was held up just there, the heap was corrupted. So settle() (Sfx, first
+## thing each frame) takes the sound thread's lock once after a change: whatever it was copying is finished before Godot frees it.
+## Setting them before play(), on a player that is not sounding, is safe as it is.
+static var _touched := false
+static var _fades: Array[Tween] = []
+
+static func set_vol(p: AudioStreamPlayer, v: float) -> void:
+	if absf(p.volume_db - v) < 0.03: return   # (nobody hears that; a steady voice costs nothing)
+	p.volume_db = v
+	_touched = true
+
+static func set_bus(p: AudioStreamPlayer, b: StringName) -> void:
+	if p.bus == b: return
+	p.bus = b
+	_touched = true
+
+## a tween that moves a volume_db: the same care while it runs
+static func fading(tw: Tween) -> Tween:
+	_fades.append(tw)
+	return tw
+
+static func settle() -> void:
+	if not _fades.is_empty():
+		_touched = true
+		_fades = _fades.filter(func(t: Tween) -> bool: return t.is_valid())
+	if not _touched: return
+	_touched = false
+	AudioServer.lock(); AudioServer.unlock()
+
 static func set_bus_lin(name: String, lin: float) -> void:
 	var i := AudioServer.get_bus_index(name)
 	if i >= 0:
