@@ -472,24 +472,18 @@ func assign(t: Variant, dt: float, units: Array) -> void:
 		u.target = pick
 		if pick: claimed[pick] = claimed.get(pick, 0) + 1
 
-## assign by the shortest way left to the castle: Enemies.find's "first" (not flying, not untargetable, seen) is that very order,
-## so each free warrior asks for the first foe nobody claimed, instead of sorting every foe in reach
+## assign by the shortest way left to the castle: the first foes in reach (on foot, seen) that no squadmate holds, one each;
+## when there are fewer foes than free warriors, the rest join in on the very first
 func _assign_first(units: Array, c: Variant, R0: float, detect: bool) -> void:
-	var E := _E(); var claimed := {}
+	var E := _E(); var held := {}; var free: Array = []
 	for u: Unit in units:
-		if not u.dead and u.held.size() and KsU.alive(u.target): claimed[u.target] = true
-	var o := {"detect": detect, "ground": true, "exclude": claimed}
-	var first: Variant = null; var all_taken := false
-	for u: Unit in units:
-		if u.dead: u.target = null; continue
-		if u.held.size() and KsU.alive(u.target): continue
-		var pick: Variant = null
-		if not all_taken: pick = E.find(c.x, c.z, R0, "first", o)
-		if pick == null:
-			if not all_taken: all_taken = true; first = E.find(c.x, c.z, R0, "first", {"detect": detect, "ground": true})
-			pick = first
-		u.target = pick
-		if pick: claimed[pick] = true
+		if u.dead: u.target = null
+		elif u.held.size() and KsU.alive(u.target): held[u.target] = true
+		else: free.append(u)
+	if free.is_empty(): return
+	var L: Array = E.firsts(c.x, c.z, R0, free.size(), detect, held)
+	var rest: Variant = E.find(c.x, c.z, R0, "first", {"detect": detect, "ground": true}) if L.size() < free.size() else null
+	for i in free.size(): free[i].target = L[i] if i < L.size() else rest
 
 ## the squad's shared numbers for this step (again if its tower's stats were rebuilt halfway: a star earned by a blow)
 func _squad(t: Variant) -> void:

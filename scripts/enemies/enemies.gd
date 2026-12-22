@@ -988,6 +988,16 @@ func find(x: float, z: float, rng: float, mode: String = "first", opts: Dictiona
 			bv = val; best = e
 	return best
 
+## The k foes find("first", ground, exclude) would give one after another, each left out of the next search (a squad's targets).
+func firsts(x: float, z: float, r: float, k: int, detect: bool, exclude: Dictionary) -> Array:
+	if _gnat: return _nat.firsts(x, z, r, k, detect, exclude)
+	var ex := exclude.duplicate(); var out: Array = []; var o := {"detect": detect, "ground": true, "exclude": ex}
+	while out.size() < k:
+		var e := find(x, z, r, "first", o)
+		if e == null: break
+		out.append(e); ex[e] = true
+	return out
+
 ## Nearest n foes (for chains).
 func nearest_n(x: float, z: float, r: float, n: int, exclude: Variant = null, detect := false) -> Array:
 	var arr: Array = []
