@@ -287,6 +287,8 @@ func cycle_speed() -> void:
 func title_card() -> void:
 	var m: Variant = Nb.v("Battle", "map")
 	if not (m is Dictionary and m.has("region")): return
+	for c in banner_l.get_children():
+		if c.has_meta("banner") and c != _pre: c.queue_free()
 	var reg: Dictionary = KsData.table("regions").get(m.region, {})
 	var v := Kit.vbox(4); v.set_meta("banner", true)   # a banner (WAVE 1, called early) takes its place
 	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -1466,6 +1466,9 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   boot_splash) with a bar, over everything until the title is in view. The first start after an update has the driver compile ~130 pipelines (~8 s on
   Noah's PC, on Vulkan 4.4 s of it in one frame), so `reveal()` lets the 3D view in by steps: empty field, sky, then a few looks (material + vertex layout) a
   frame, fewer after a slow frame. Cold in the cloud the longest frame fell from 60 to 22 s; a warm start pays ~0.3-0.5 s for it (estimate).
+  The first battle of a session starts behind it too (Game._cover, once per start): its own looks, plus every look again for each MSAA setting Auto may
+  pick (KsWarm), froze its first second after an update (PC: 0.9 s). Sim and story stand still until it fades (`_loading_up()`); KsWarm waits (`hold`) and
+  the realm's name card is shown again once in view. Cloud, cold: longest frame 19 -> 6 s, none over the usual after it fades. Measure: `boot_marks.gd -- --loading --battle`.
   Test and shot scripts don't get it (they own the main loop) unless run with `-- --loading`; `boot_marks.gd -- --loading` prints the slow frames.
 - After the consts above, Noah's PC (D3D12): start to title 8.2 -> 6.0 s, scripts 6.1 -> 3.9 s. What is left is compiling; the exported game is faster.
 - The title's battle has no captain (`Battle.start(.., title)` -> `Captain.stay_home`: his numbers and picture only); KsWarm reads his models behind the menus.
