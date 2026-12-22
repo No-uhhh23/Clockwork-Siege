@@ -29,6 +29,9 @@ class KsShots : public RefCounted {
 	Array bigs, projs, pool;
 	Dictionary ao;                // Combat._ao
 	double big_r = 0.0;
+	Object *E = nullptr, *Tw = nullptr;   // Enemies, Towers
+	Variant tower_script;
+	double now_s = 0, xp_mul = 1, xp_k = 1, vet_k = 1;   // the clock hits are throttled by; Tower.credit's shares, the same for a whole step
 	struct PathC { Variant keep; KsPath p; };
 	std::unordered_map<Object *, PathC> paths;
 	struct Model { RID mm; int cap, n; };
@@ -48,6 +51,8 @@ class KsShots : public RefCounted {
 	void launch(KsProj *p, bool has_t, double tx, double ty, double tz, const Variant &dir, double tmin, double arc, double spread, const Variant &inherit, double life, double range);
 	void home(KsProj *p, double dt);
 	bool big_try(KsProj *p, const Variant &e, double bx, double bz, double reach, double ox, double oy, double oz, double sy);
+	void strike(KsProj *p, const Variant &e, double hx, double hy, double hz);
+	void credit(Object *t, const Variant &e, double dealt);
 	void step(KsProj *p, double dt);
 
 protected:
@@ -56,6 +61,7 @@ protected:
 public:
 	void setup(Object *combat, const Array &projs, const Array &pool, const Dictionary &ao);
 	void look(Object *world, Object *grid, const Variant &foe_script, Object *fx);
+	void hits(Object *enemies, Object *towers, const Variant &tower_script, double now_s, double xp_mul, double xp_k, double vet_k);
 	void begin(Object *combat, Object *world, Object *grid, const Variant &foe_script, const Array &bigs, double big_r);
 	Variant track(const Array &list, const Variant &foe_script, Object *combat);
 	void step_one(Object *p, double dt);

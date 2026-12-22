@@ -372,7 +372,15 @@ func look() -> Object:
 	if ns != null:
 		var F := KsU.node("FX")
 		ns.look(KsU.node("World"), E._nat if E._gnat else null, Foe, F.get("_nf") if F else null)
+		var TW := KsU.node("Towers"); var ok := native_hits and TW != null and "share_pool" in TW
+		if ok:
+			if _tower_gd == null: _tower_gd = load("res://scripts/towers/tower.gd")
+			var K: PackedFloat64Array = _tower_gd.xp_shares()
+			ns.hits(enemies(), TW, _tower_gd, Time.get_ticks_msec() / 1000.0, K[0], K[1], K[2])
+		else: ns.hits(null, null, null, 0.0, 1.0, 1.0, 1.0)
 	return ns
+var native_hits := true
+var _tower_gd: Variant = null
 
 ## KsShots.draw's question, once a kind: [is there a model, its MultiMesh, most of them, glow size, glow colour]
 func _model_info(k: String, is_look: bool) -> Array:
@@ -609,6 +617,13 @@ func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
 			if not flung: KsU.s(e, &"stagger_t", maxf(KsU.f(e, &"stagger_t"), 0.2 + 0.35 * f))
 		KsU.fx(&"dir_sparks", [e.x, e.y + KsU.center(e), e.z, fl.x, 0.4, fl.y, 5, 7, [0.8, 2.6, 3.4], 0.28, 0.07])
 
+func _hit_look(kind: String, hx: float, hy: float, hz: float) -> void:
+	if kind == "orb" or kind == "talisman": KsU.fx(&"hit_spark", [hx, hy, hz, [0.6, 2.4, 2], 4])
+	elif kind == "void": KsU.fx(&"hit_spark", [hx, hy, hz, [1.8, 0.4, 3.4], 5])
+	elif kind == "blood": KsU.fx(&"hit_spark", [hx, hy, hz, [3.4, 0.15, 0.2], 5])
+	elif kind.begins_with("shard") and PROJ_GLOW.has(kind) and KsU.spend(0.5): KsU.fx(&"hit_spark", [hx, hy, hz, PROJ_GLOW[kind][1], 3])
+
+## a shot meets a foe. (KsShots.strike does this and Enemies.damage for a tower's plain shots: edit them together)
 func hit_enemy(p: Object, e: Variant, hx: float, hy: float, hz: float) -> float:
 	p.hit[e] = true
 	var st: Dictionary = p.st
@@ -629,10 +644,7 @@ func hit_enemy(p: Object, e: Variant, hx: float, hy: float, hz: float) -> float:
 	if head: head_fx(e, hx, hy, hz, his)
 	apply_effects(e, p.src, st, p.fx, p.dtype)
 	# (metal hits spark and heavy hits splatter ink from Enemies.damage -> FX.impact)
-	if p.kind == "orb" or p.kind == "talisman": KsU.fx(&"hit_spark", [hx, hy, hz, [0.6, 2.4, 2], 4])
-	elif p.kind == "void": KsU.fx(&"hit_spark", [hx, hy, hz, [1.8, 0.4, 3.4], 5])
-	elif p.kind == "blood": KsU.fx(&"hit_spark", [hx, hy, hz, [3.4, 0.15, 0.2], 5])
-	elif p.kind.begins_with("shard") and PROJ_GLOW.has(p.kind) and KsU.spend(0.5): KsU.fx(&"hit_spark", [hx, hy, hz, PROJ_GLOW[p.kind][1], 3])
+	_hit_look(p.kind, hx, hy, hz)
 	# batch 10: star shards lodge and detonate a moment later (one burst per foe per volley, carrying every shard in it)
 	if p.fx.get("lodge"):
 		var L: Dictionary = p.fx.lodge; var src: Variant = p.src

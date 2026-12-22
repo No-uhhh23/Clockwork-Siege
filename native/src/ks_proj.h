@@ -42,6 +42,7 @@ public:
 	void set_kind(const String &p_v) { kind = p_v; mk = -1; }
 	String get_look() const { return look; }
 	void set_look(const String &p_v) { look = p_v; mk = -1; }
+	int plain = -1;   // KsShots::strike: 1 = nothing special happens where it hits, 2 = ... but its effects are to be laid on; 0 = Combat.hit_enemy's
 	int mk = -1;   // KsShots' number for its model (kind or look), found at the first draw
 };
 
