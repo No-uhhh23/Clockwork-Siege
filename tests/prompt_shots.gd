@@ -29,8 +29,8 @@ func _init() -> void:
 	print("battle at ", Time.get_ticks_msec())
 	H.guide.l_begin()
 	await _shot("lesson_drum")
-	H.guide.ok_t = 0.0; H.guide.l_i = 1; H.guide.l_show()
-	await _shot("lesson_fight")
+	H.guide.ok_t = 0.0; H.guide._l_start(H.guide.castle_steps)
+	await _shot("lesson_castle")
 	H.guide.l_end(true)
 	B.rights = 3
 	var L: Array = root.get_node("World").plots.duplicate()

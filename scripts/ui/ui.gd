@@ -952,7 +952,7 @@ func settings(back: Callable = Callable()) -> void:
 	var rb := Kit.btn("Replay tips", "", Callable(), "", 14)
 	rb.pressed.connect(func():
 		Save.data.guide = {"done": {}}
-		if Save.data.get("story") is Dictionary: Save.data.story.lessons = 0
+		if Save.data.get("story") is Dictionary: Save.data.story.lessons = 0; Save.data.story.castleLesson = 0
 		S.tips = true; S.hints = true; Save.persist(); Nb.sfx("confirm"); rb.text = "Tips reset ✓"
 		var H := Nb.node("Hud")
 		if H and H.get("guide"): H.guide.reset())
