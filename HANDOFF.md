@@ -529,8 +529,9 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   behind him. Sideways and backwards too. STAND: feet stay put in the world and step after him. FREE: air, dodge, whirlwind.
 - Blows: the hips go back and up in the wind-up, forward and down in the strike, on a spring. The chest and head are sprung as well.
 - It never touches `sample_pose` / `blade_at`: hits, damage and timing are the same as before (measured on 7 weapons, same seed).
-- Piloted automatons keep V6.2's leg code in `Captain.pose`. Cadence on foot is `6.5 + 0.55 x speed` (was 0.42).
-- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow). captain_test checks the slide and the knees.
+- The automatons he pilots move the same way (Dec 22), heavier (`CapBody.mech` = 1: slower springs, a flat wide stride, a sway, a sink at each
+  footfall via `thud()`); V6.2's leg code is gone. Their cadence is `(6.5 + 0.42 x speed) x 0.8 x sqrt(2.3 / S)`; ~0.05 ms a frame.
+- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow, or an automaton: odachi@2). captain_test checks the slide and the knees.
 
 ## Captain + Arms (Phase 2, thread 4)
 
