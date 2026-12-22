@@ -5,7 +5,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
-**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. Open: troops. See "HD mob models".
+**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **HD towers: IN PROGRESS (Dec 22).** Bodies, material, decorations and the first six tops are done; open: the other 42 tops and the vow parts. See "HD towers".
 
@@ -1098,7 +1098,7 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **File sizes** (all identical data, loads faster): `models_pack.gd` drops the importer's position-only shadow copy of every mesh (Godot uses it
   only for shaders that don't move vertices; ours all do), models 172 -> 118 MB; break-apart files store shared corners once
   (`FracGen.weld`), 30 -> 23 MB. Mobs + bosses + pieces are 78 MB now.
-- **Open**: troops. Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
+- Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
   this work too); use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed every run since (chance).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
   dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.
@@ -1112,6 +1112,25 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
   took 2-4 ms before. No per-foe script work was added. Low and Lite draw the first distance mesh even up close.
 - `tests/mob_shot.gd` takes close-up sheets. `frac_bake.gd -- --ids=a,b` bakes only those foes.
 
+## HD troops (thread "Make the barracks warriors and automatons look amazing", Dec 22)
+
+All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the captain pilots are redesigned. **How: `tools/models/README.md`, "Troops".**
+- **Same game**: sizes, pivots, gaits, blows, muzzles and hands are V6.2's. `build_troops.js` writes `acap_bake_check.json`: it must equal
+  `data/acap_bake.json` and the muzzles in the units' sidecars (it does, all 68). Unit and pilot sidecars (.json) were not touched.
+- **One automaton, two uses**: `troops/automaton.js` dresses V6.2's skeleton; the squad's `acap_*` is baked from it by V6.2's `acapBake`, `pilot/*` is the rig itself.
+- **Material** `shaders/ks_troop.gdshader` (`Units._mat`; pilots use `ks_troop.tres`, set by `ks_post_import.gd`): the foes' fine wear, baked occlusion, mirror
+  of the sky. Low and Lite drop the wear (`Units._on_tier`).
+- **Packing** (`models_pack.gd`): distance + shadow meshes like the foes'; troops are many small plates, so the coarsest mesh keeps parts down to 0.4% of the
+  surface (`bake_far(mesh, 0.004)`), or arms vanish. `acap_*` keep half their triangles (`_lighter`); the pilots' meshes are saved once each in
+  `assets/models/pilot/parts/<hash>.res` (`_share`). Units 41 MB, pilots 19 MB (were 6 and 6). `--again` can't undo the lighter mesh: rebuild the GLB instead.
+  Sharing one body per grade was looked at (Dec 22) and left: each squad automaton is posed onto its own weapon and wears its line's colours, one mesh = one draw;
+  splitting it means 2-3x the draws. Pilot parts have 381 shapes in 954 files (colours differ): at most 4.5 MB to gain, and the rigs would have to be
+  painted at load. Dropping the warriors' unused LODs would save about 2 MB: do it the next time they are repacked, not on its own (git keeps the old files too).
+- **Cost**: warriors 13-33k triangles close, 4-7k far; squad automatons 10-16k. 60 troops in a horde of 400 foes, High, field view: +168k picture and
+  +194k shadow triangles over V6.2's shapes (+12% / +11% of the frame), GPU time within noise on llvmpipe. Not measured on the RTX 3060 Ti.
+- Tests: units, units_cmd, captain, battle, towers, game, smoke, shots pass. `tests/troop_shot.gd` (close sheets, `--lod`, `--strike`), `tests/pilot_shot.gd`
+  (stand, run, strike), `draw_profile.gd --troops=60`. Pictures: project files port/troops/.
+
 ## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
 
 Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
@@ -1120,12 +1139,15 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
 - **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
   All 150 towers are rebuilt on it; tops without their own file keep V6.2's shape, smoothed.
+- **Barracks tops, part 1 DONE (Dec 22, thread "Redesign the first barracks towers")**: yari, bushi, mahou, kyuba, kobo, nagae, teppo, jindaiko, odachi, iai,
+  with their 15 vows rebuilt on the new ornaments. 13-28k triangles a top (over the 20k guide: iai, teppo, bushi, yari, kyuba), 9-19k picture / 8-18k shadow a whole
+  tower at 60 m. Shared weapons (spears, katanas, tassels, straw rope, tomoe, cheap lashings) are in `towers/lib_arms.js`; `gunzei.js` gives the War Host a real conch.
 - **Fixed on the way**: the Rotary Gun, War Drums and Caltrop Engine families (12 models) had lost their sidecar's `out` (muzzles, aim) in the export; they have it
   again, and their moving parts move: rotary barrels spin (`spin_up`), the war drum beats, the caltrop arm throws.
 - **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
   the same total). Shadows come from light stand-ins (`KsTowerMesh.bake_shadow`, by models_pack), LOD bias 0.55. 2-4 meshes a tower. Not measured on the RTX.
 - Tests: towers_test 84/84, towers_battle, smoke, ui. Pictures: project files port/towers/hd/.
-- **Open**: 8 tier-2 and 34 tier-3 tops, and the vow parts (`VP_*.js`): split into parallel threads.
+- **Open**: 8 tier-2 and 34 tier-3 tops, split over four parallel threads. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, once all tops are in (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
