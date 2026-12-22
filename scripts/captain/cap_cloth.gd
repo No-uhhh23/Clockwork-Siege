@@ -68,6 +68,7 @@ func apply(dt: float) -> void:
 	var R = C.rig
 	if R == null: return
 	var sk_ := R.skel as Skeleton3D
+	R.drift(dt)   # the HD looks: the cape's cloth, the gears that turn
 	if R.root != _rig:   # a new look (CapRig.load_look swaps the model under the same rig)
 		_rig = R.root
 		sk = []

@@ -7,6 +7,8 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
+**HD captain: DONE (Dec 22)**: every armour look, katanas, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
+
 **HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
@@ -227,7 +229,7 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
   still refuses posts/offering; UI uses Castle.make_offering()/buy_post() if they appear. Without buy_post a bought post is
   placed at once through World.add_post() (+1 build right in sword-start battles), as V6.2.
   The missiles card says "sky engines · level n" until SkyMissiles is ported. Shot `--only=castle`.
-- Upgrades & Gear (U, `UI.openInventory()`, V6.2 invBody): captain portrait (Preview "captain" <stage>), level, Health /
+- Upgrades & Gear (U, `UI.openInventory()`, V6.2 invBody): captain portrait (Preview "looks", see HD captain), level, Health /
   Armour / Weapon / Leap with gear's share, the five gear cards + Forge; I / O hop to Weapons / Castle. U opens it when no
   tower answers U (TowerMenu target or Game.u_tower()). The pause menu's Upgrades button opens it too.
 - Loot on the HUD: minimap/radar draw relics (gold dots) and upgrade pickups (rarity plus; on the radar's rim when off it);
@@ -626,6 +628,17 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (a 2 m/s step in the stride, faithful to V6.2 but felt); `stance_mk` now eases it, so the check reads 0.99 every run.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+
+### HD captain (Dec 22): his models are ours now, not V6.2's
+- Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks`
+  t0..t12, 89-250k triangles with LODs), katanas w3..w12 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
+  `captain`, w3..w12 or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
+- `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
+- Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
+- The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
+- The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look ahead.
+- Look at him: `tests/captain_look.gd` (looks and views in a realm's light, or `--pieces=`), `captain_shots.gd` (every move), `captain_fpv_shots.gd --tier=9`.
+- Size: looks 51 MB, arms 7 MB, katanas 4 MB. Still V6.2's: stick, wooden swords, evo blades, hammers, axes, ranged arms. Not measured on the RTX 3060 Ti yet.
 
 ## Audio (thread "Port the game audio", Dec 20)
 

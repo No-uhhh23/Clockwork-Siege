@@ -494,7 +494,7 @@ func inventory_body(v: VBoxContainer) -> void:
 	var left := Kit.vbox(8); left.custom_minimum_size.x = 300
 	var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(300, 300); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	left.add_child(pic)
-	preview.get_tex("captain", str(int(C.stage) if live else 1), func(t): if is_instance_valid(pic): pic.texture = t, -0.4)
+	preview.get_tex("looks", CapRig.portrait_id(C if live else null), func(t): if is_instance_valid(pic): pic.texture = t, -0.4)
 	var lvb := Kit.label(str(cl.lv), 22, Kit.GOLD2); lvb.custom_minimum_size.x = 34; lvb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(Kit.hbox(8, [lvb, Kit.vbox(2, [Kit.label(Armory.armor_set_name(), 17, Kit.PAPER), Kit.label("Captain level %d · %s / %s XP" % [cl.lv, Kit.fmt(cl.into), Kit.fmt(cl.need)], 12, Kit.DIM), Kit.pbar(cl.pct, Kit.GOLD, 5, 220)])]))
 	var stat := func(ic: String, lab: String, val: String, bonus: String) -> HBoxContainer:

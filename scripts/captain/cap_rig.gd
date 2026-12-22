@@ -34,24 +34,58 @@ var ko := true
 var _ko_t := []
 var _ky := PackedFloat64Array(); var _kx := PackedFloat64Array(); var _kz := PackedFloat64Array(); var _kc := PackedFloat64Array()   # _ko_t's columns, for _deep
 var arms := {}            # "R"/"L" -> { up, fore, hand (bone idx), S (shoulder in spine space), koT, pen }
+var cape: CapCape = null       # the HD looks' cape (cloth on its own joints)
+var spins: Array = []          # their turning gears: [bone, rate, angle]
 var spine_t := Transform3D()   # the spine's transform in g space, this frame
 var _ko_yaw := 0.0
 
 static var _hero_mat: ShaderMaterial
+static var _skin_mat: ShaderMaterial   # the HD captain's own material (shaders/ks_captain.gdshader)
+static var from_dir := ""              # tests: load the looks from GLB files here (tools/models/build_captain.js output)
+
+## the armour look nearest each of V6.2's eleven stage looks (menus and a battle without gear)
+const STAGE_LOOK := [0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 12]
+
+## the picture of him as he is now ("t5:w7", for UI.preview): his armour look and the weapon in his hand
+static func portrait_id(C) -> String:
+	if C == null: return "t0:w0"
+	return "%s:%s" % [C._look_key if C._look_key != "" else "t%d" % STAGE_LOOK[clampi(C.stage, 0, 10)], C.arms.weapon_id()]
+
+## a model and its notes: [node, meta]; from from_dir when a test has put one there
+static func _get_model(cat: String, id: String) -> Array:
+	var f := from_dir.path_join(id + ".glb")
+	if from_dir != "" and FileAccess.file_exists(f):
+		var doc := GLTFDocument.new()
+		var st := GLTFState.new()
+		doc.append_from_file(f, st)
+		return [doc.generate_scene(st), JSON.parse_string(FileAccess.get_file_as_string(from_dir.path_join(id + ".json")))]
+	var ps := KsData.model(cat, id)
+	return [ps.instantiate() if ps else null, KsData.model_meta(cat, id)]
+
+## the HD captain's own material on every mesh below n
+static func skin(n: Node) -> void:
+	if _skin_mat == null: _skin_mat = load("res://shaders/ks_captain.tres")
+	for mi in n.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).material_override = _skin_mat
 
 func load_look(stage_: int, weapon_id_: String = "", cat := "captain", id := "") -> void:
 	stage = clampi(stage_, 1, 10)
 	if root:
 		root.queue_free()
-	if id == "": id = str(stage)
-	root = (KsData.model(cat, id)).instantiate()
-	meta = KsData.model_meta(cat, id)
-	if cat == "captain":   # V6.2 KS_HERO: the captain's own cel light, rim and albedo grade (shaders/ks_cel.gdshaderinc)
+	if cat == "captain":   # no gear to go by: the armour look nearest his stage
+		cat = "looks"
+		id = "t%d" % STAGE_LOOK[stage]
+	var got := _get_model(cat, id)
+	root = got[0]
+	meta = got[1]
+	bi = {}; rest = {}
+	if cat == "looks":   # V6.2 KS_HERO: the captain's own cel light, rim and albedo grade (shaders/ks_cel.gdshaderinc)
 		if _hero_mat == null:
 			_hero_mat = (load("res://shaders/ks_vertex_pbr.tres") as Material).duplicate() as ShaderMaterial
 			_hero_mat.set_shader_parameter("hero", true)
-		for mi in root.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).material_override = _hero_mat
+		if _skin_mat == null: _skin_mat = load("res://shaders/ks_captain.tres")
+		for mi in root.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).material_override = _skin_mat if meta.has("hd") else _hero_mat
 	look = meta.get("look", {})
+	cape = null; spins = []
 	build = float(meta.get("build", 0.0))
 	g = root.get_node("g")
 	scl = g.scale.x
@@ -61,6 +95,9 @@ func load_look(stage_: int, weapon_id_: String = "", cat := "captain", id := "")
 		rest[skel.get_bone_name(i)] = skel.get_bone_rest(i).origin
 	for s in ["R", "L"]:
 		arms[s] = { up = bi["arm%s.up" % s], fore = bi["arm%s.fore" % s], hand = bi["arm%s.hand" % s], S = rest["arm%s.up" % s], koT = 0.0, pen = 0.0 }
+	if meta.has("cape"): cape = CapCape.new(self)
+	for sp in meta.get("spins", []):
+		if bi.has(sp.bone): spins.append([bi[sp.bone], float(sp.rate), 0.0])
 	weapon = g.get_node("weapon")
 	w = meta.get("w", {}).duplicate()
 	_ko_t = _ko_table()
@@ -73,11 +110,11 @@ func load_look(stage_: int, weapon_id_: String = "", cat := "captain", id := "")
 ## A twin (twin axes, the Heaven Splitters) gets a second copy in the left hand (weaponL).
 func set_weapon(id: String) -> void:
 	weapon_id = id
-	var ps := KsData.model("weapons", id)
-	if ps == null:
+	var got := _get_model("weapons", id)
+	if got[0] == null:
 		push_error("CapRig: no weapon " + id)
 		return
-	var m := KsData.model_meta("weapons", id)
+	var m: Dictionary = got[1]
 	for c in weapon.get_children():   # out of the tree now, so a twin's copy below doesn't take the old weapon along
 		weapon.remove_child(c)
 		c.queue_free()
@@ -87,7 +124,8 @@ func set_weapon(id: String) -> void:
 	if gun_l:
 		gun_l.queue_free()
 		gun_l = null
-	var inst: Node3D = ps.instantiate()
+	var inst: Node3D = got[0]
+	if m.has("hd"): skin(inst)
 	var src: Node3D = inst.get_child(0)
 	for part in src.get_children():
 		if part.name == "weapon" or part.name == "tpa":
@@ -109,6 +147,18 @@ func set_weapon(id: String) -> void:
 		weaponL = weapon.duplicate()
 		weaponL.name = "weaponL"
 		g.add_child(weaponL)
+
+## what moves by itself on an HD look, after the pose: the cape and the clockwork
+func drift(dt: float) -> void:
+	if dt <= 0.0: return
+	if cape: cape.step(dt)
+	for s in spins:
+		s[2] = fposmod(s[2] + s[1] * dt, TAU)
+		skel.set_bone_pose_rotation(s[0], Quaternion(Vector3.BACK, s[2]))
+
+## let the cloth come to rest in this pose (portraits, tests)
+func settle(t := 1.0) -> void:
+	for i in int(t * 60.0): drift(1.0 / 60.0)
 
 # ---------------------------------------------------------------- posing (applyRig)
 static func _eul(x: float, y: float, z: float, order := EULER_ORDER_XYZ) -> Basis:
@@ -206,10 +256,31 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 		arm("L", weaponL.position, weaponL.basis.get_rotation_quaternion() * Vector3.UP, POLE_L)
 	elif free:
 		arm("L", P.free, extras.get("freeAx", null), POLE_L)
-	for s in ["sodes.0", "sodes.1"]:   # the shoulder plates follow their arm a third of the way
-		if bi.has(s):
-			var side: int = arms.R.up if rest[s].x < 0 else arms.L.up
-			skel.set_bone_pose_rotation(bi[s], Quaternion.IDENTITY.slerp(skel.get_bone_pose_rotation(side), 0.35))
+	if bi.has("armR.sho"):   # HD: the shoulder's cap swings with the arm, but takes only a third of its twist (skin and sleeves don't wring)
+		for sd in ["R", "L"]:
+			var sw := _shoulder(sd)
+			skel.set_bone_pose_rotation(bi["arm%s.sho" % sd], sw)
+			var sb := "sodes.0" if sd == "R" else "sodes.1"
+			if bi.has(sb): skel.set_bone_pose_rotation(bi[sb], Quaternion.IDENTITY.slerp(_swing, 0.55))
+	else:
+		for s in ["sodes.0", "sodes.1"]:   # the shoulder plates follow their arm a third of the way
+			if bi.has(s):
+				var side: int = arms.R.up if rest[s].x < 0 else arms.L.up
+				skel.set_bone_pose_rotation(bi[s], Quaternion.IDENTITY.slerp(skel.get_bone_pose_rotation(side), 0.35))
+
+var _swing := Quaternion.IDENTITY
+## how a shoulder turns for its upper arm: the plain swing from hanging down (kept in _swing) with a third of the arm's own twist.
+## An arm bone lies with its biceps toward -Z (the IK's way), half a turn from the way he was modelled.
+func _shoulder(sd: String) -> Quaternion:
+	var side := -1.0 if sd == "R" else 1.0
+	var qn := skel.get_bone_pose_rotation(arms[sd].up) * Quaternion(Vector3.UP, PI)
+	var out := Quaternion(Vector3(0, 0, 1), side * 0.6)   # measured from an arm held a little out, so the arc never flips overhead
+	var a := out * Vector3.DOWN
+	var b := qn * Vector3.DOWN
+	_swing = (Quaternion(a, b) if a.dot(b) > -0.9999 else Quaternion.IDENTITY) * out
+	var tw := _swing.inverse() * qn
+	var ang := wrapf(2.0 * atan2(tw.y, tw.w), -PI, PI)
+	return _swing * Quaternion(Vector3.UP, ang * 0.35)
 
 ## World transform of a point in g space (for blade sweeps, trails, muzzles)
 func to_world(p: Vector3) -> Vector3:
