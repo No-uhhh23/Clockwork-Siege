@@ -502,6 +502,7 @@ func _build_env() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 220.0
 	sun.shadow_normal_bias = 1.0
+	sun.shadow_blur = 0.5   # half the filter radius: at 1.0 the eight filter samples show as dots along every shadow edge (same cost)
 	root.add_child(sun)
 	var d := Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized()
 	sun.look_at_from_position(d * 160.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
