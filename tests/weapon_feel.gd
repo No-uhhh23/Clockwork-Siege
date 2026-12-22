@@ -102,7 +102,8 @@ func _seg(sg: Array) -> void:
 	C.arms.set_main(C, line, maxi(form, 0))
 	C.act = null; C.combo_n = 0
 	_face(2.4 if melee and not how.begins_with("throw") and how != "rmb" else 12.0)
-	if how == "taps":   # they outlive the flurry, so its last heavy cut still has someone to land on
+	for e in E.nearest_n(C.x, C.z, 400, 60): e.hp = minf(e.hp, e.max_hp)
+	if melee:   # they outlive the turn (the towers shoot them too), so its last blow still has someone to land on
 		for e in E.nearest_n(C.x, C.z, 20, 12): e.hp = maxf(e.hp, 4000.0)
 	ear.heard.clear()
 	var I: Dictionary = C.inp
