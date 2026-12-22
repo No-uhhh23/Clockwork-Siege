@@ -648,6 +648,9 @@ func batter_outer(e: Foe, s: Dictionary, dmg: float) -> void:
 		_emit("outerBreach", s)
 
 # ------------------------------------------------------------------------------------------------- rams at the wall
+## Dec 22: without the early sword's white slashes (8 m of reach) the captain alone lets more foes at the walls in realm 1's opening
+## waves, so blows on the castle count for less there: 0.55 in waves 1-5, then rising to 1 at wave 10 (HANDOFF "First waves")
+static func open_ease(mi: int, w: int) -> float: return 1.0 if mi != 0 else clampf(0.55 + 0.09 * (w - 5), 0.55, 1.0)
 func batter(e: Foe) -> void:
 	var B := _battle()
 	var W := _sys("Waves")
@@ -664,6 +667,7 @@ func batter(e: Foe) -> void:
 	if M and M.has_method("leak_mul"): dmg = M.leak_mul(dmg)
 	dmg *= gate_arm_k()
 	W.siege.hit(e, dmg)
+	dmg *= open_ease(int(B.map_idx), int(B.wave))   # after the director's count: it sizes the next wave as if nothing was eased
 	var os: Variant = e.outer_sec
 	if os is Dictionary and os.hp > 0 and not e.past_outer:
 		batter_outer(e, os, os.max * BOSS_MENACE.outer if e.boss else dmg * 1.4)

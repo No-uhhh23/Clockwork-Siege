@@ -53,6 +53,7 @@ func _init() -> void:
 				var dc := Vector2(e.x, e.z).length()
 				var dd := Vector2(e.x - C.x, e.z - C.z).length()
 				var k: float = dc * 0.5 + dd
+				if dd < 4.5: k = dd - 1000.0   # whoever is at hand first: the one nearest the castle may stand behind its wall
 				if dc < 70.0 and k < bd: bd = k; tg = e
 			if tg != null and C.mode != "down":
 				var d := Vector2(tg.x - C.x, tg.z - C.z)
@@ -60,7 +61,7 @@ func _init() -> void:
 				var near: float = d.length() - float(tg.def.get("rad", 1.0)) * tg.scale
 				if near > 1.8:
 					I.move = Vector2(0, 1); I.sprint = near > 8.0
-					stuck = stuck + DT if Vector2(C.x, C.z).distance_to(px) < 0.05 else 0.0
+					stuck = stuck + DT if Vector2(C.x, C.z).distance_to(px) < 0.12 else 0.0   # held by a wall, or sliding along it
 					if stuck > 1.5: C.x += d.normalized().x * 3.0; C.z += d.normalized().y * 3.0; C.y = C.ground_y(C.x, C.z); stuck = 0.0
 				px = Vector2(C.x, C.z)
 				tap -= DT
