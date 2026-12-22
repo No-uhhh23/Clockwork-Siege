@@ -1098,7 +1098,7 @@ func _card(c: Dictionary, i: int) -> Button:
 	var v := Kit.vbox(6); v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.offset_left = 14; v.offset_right = -14; v.offset_top = 12; v.offset_bottom = -12
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var key := Kit.rich("[key]%d[/key]" % (i + 1), 13); v.add_child(key)
+	var key := Kit.rich("[key]%d[/key]" % (i + 1), 19); v.add_child(key)
 	var pic := TextureRect.new()
 	pic.custom_minimum_size = Vector2(0, 170)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
