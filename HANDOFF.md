@@ -1047,6 +1047,11 @@ mark / death when it is born and nothing per frame (Chromebook first).
   does it ask World.water_at). Surge (cloud, paired old/new runs, 400 foes + 10 towers): Combat.update 2.6 -> 1.8 ms a step.
   What is left in Combat is mostly the hits themselves (damage, kills, blooms: ~0.4 ms), trails/FX and render.
   towers_battle_test's "charge dealt" check is luck (the spirit charge only hurts foes it meets); it fails now and then, before too.
+- **Clean edges (Dec 22)**: jagged grass / fence edges came from ink.gdshader (the depth picture has no anti-aliasing, so its lines were dotted
+  steps drawn over the smoothed picture). It now adds four soft line directions and skips shapes a pixel or two wide. White sparkles on
+  shaded silhouettes: ks_cel's highlight divided by a view angle near 0, now floored at 0.12. Dotted shadow edges: `sun.shadow_blur` 0.5
+  (Godot's eight filter samples were spread too wide). FXAA / SMAA were tried on top: little gain over this, so neither is on.
+  Cloud draw cost: unchanged within run-to-run noise (about 5%); not measured on the RTX 3060 Ti.
 - **3D pixel budget (Dec 22)**: V6.2's R.resize caps the 3D view at the tier's `budget` pixels (Lite 0.52 MP ... High 3.7 MP,
   Ultra 8.4 MP); the port had missed it, so a 4K screen drew 3D at full 4K on High (141 ms GPU on Noah's 3060 Ti). Now
   `Perf.res_scale()` = min(1, sqrt(budget / window pixels)) x the dynamic scale (Auto / Lite), at least 35%, applied on every tier
