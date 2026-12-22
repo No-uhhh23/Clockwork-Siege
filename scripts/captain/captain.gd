@@ -1384,7 +1384,7 @@ func update_act(dt: float) -> void:
 				x += fx * d; z += fz * d
 			if A.tgt != null and ev(A.tgt, "alive", true) and A.t < M.hitT0:
 				yaw = ang_approach(yaw, atan2(A.tgt.x - x, A.tgt.z - z), dt * 6.0)
-			if not A.sfx and A.t >= M.hitT0 - CapSnd.SWING_LEAD:
+			if not A.sfx and A.t >= M.hitT0 - CapSnd.SWING_LEAD and not (A.fresh and ctl and inp.atk and A.t < M.a * 0.95):   # (held: it may become the draw)
 				A.sfx = true
 				if A.player: CapSnd.swing(self, bool(M.get("heavy", 0)))
 				else: snd("whoosh", { x = x, z = z, heavy = bool(M.get("heavy", 0)) })
