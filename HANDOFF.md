@@ -1151,6 +1151,10 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   sogeki, denjiho done (12-23k triangles; 31-38k with the body at play distance). Shared shapes: `barracks_kit.js`. Vow extras that floated or hid the new tops are
   rebuilt for iga, nio, tetsugen, jirai, okuriinu, tsuchigumo. The 21 vows of the magi and ranged schools add no shape of their own (as in V6.2, only colours); finished but unused
   ornaments for them: project files port/towers/vow-ornament-ideas/ (drop the .js into tools/models/towers/, rebuild those vows).
+- **Done, shrine tops**: kaen, raiden, shiki, kagutsuchi, kitsunebi, hoo, raijin, fujin, ikazuchi, ofuda, tokiyomi, kagami (head + gun 13-23k triangles). Shared
+  parts in `towers/spirit.js` (`S = TW.files.spirit(TW, B, K)`): `mask` (oni, raijin, fujin, hannya, kitsune), `tongue` / `blaze` (fire; keep its glow near 1, brighter
+  burns to flat yellow), `crystal`, `zigzag`, `horn`, `lotus`, `onto` / `line` (paint a line on a sculpted face). Five vows have their own file because V6.2's
+  pieces would cover the new faces: kazan, tamamo, yomeiri, kitsunetsuki, kaijin. Never ship files built with `--clear`: it leaves the mount as a mesh of its own.
 - **Open**: 8 tier-2 and 34 tier-3 tops, split over four parallel threads. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, once all tops are in (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
