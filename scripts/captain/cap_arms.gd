@@ -231,6 +231,8 @@ func update(C, dt: float, real_dt: float) -> void:
 		var rate: float = maxf(0.3, ranged_stats().rate)
 		var k: String = tp.wkey() if tp else main
 		if aimK > 0.5: reload_tick(C, k, shots, clampf(1.0 - fireT * rate, 0.0, 1.0), 1.0 / rate, true)
+		elif tp and not _pend.is_empty():   # firing without a pause, the last steps (nock, draw) happen while the next shot is on its way
+			reload_tick(C, k, shots - 1, lerpf(_pend_q, 0.999, clampf((C.sim_t - shot_t) / maxf(0.02, _pend[0][0] - shot_t), 0.0, 1.0)), tp.cy_span, false)
 		elif tp and tp.cy_r >= shot_t - 1e-6: reload_tick(C, k, shots, tp.cy_q, tp.cy_span, false)
 	spinA = fmod(spinA + spinV * 40.0 * dt, TAU)
 	if want or aimK > 0.5:
@@ -313,11 +315,13 @@ func shoot(C) -> void:
 	# batch 32: out of first person the shot leaves when he lets it go (a quick draw, the sling's last turn, the top of the whip)
 	var d: float = C.tpa.shot_delay() if aimK <= 0.5 and C.tpa else 0.0
 	if d > 0.0:
+		_pend_q = C.tpa.cy_q
 		_pend.append([C.sim_t + d, C])
 		return
 	_go(C)
 
 var _pend := []
+var _pend_q := 0.0        # how far the reload had come when that shot was called
 var side_n := 0           # batch 47: which gun of the pair fired last (1 = the left)
 const RANGED_BURST := { r = 1.6, frac = 0.5 }   # V6.2: half damage within 1.6 m so a shot thins a crowd
 const TWIN_MINI := { rate = 1.3, dmg = 1.0 / 2.6 }

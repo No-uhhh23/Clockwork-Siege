@@ -577,6 +577,7 @@ func wave_step(p: Proj, ox: float, oy: float, oz: float) -> void:
 		if not KsU.g(e, &"boss", false) and d > float(W.core) and W.hr > 0 and KsU.f(e, &"hp") + KsU.f(e, &"plates") <= dmg and art != null and art.has_method(&"home_run") and art.home_run(e, fl.x, fl.y, dmg):
 			W.hr -= 1; continue
 		damage(e, dmg, "blast", p.src, {"dir": Vector3(fl.x, 0, fl.y), "shred": 1.4})
+		if p.src is CapSrc: KsU.node("Captain").shot_hit(e, false)
 		if KsU.alive(e) and not KsU.g(e, &"boss", false):
 			var flung: bool = E != null and E.has_method(&"fling") and E.fling(e, fl.x, fl.y, float(W.fl) * f, 0.7 + 0.7 * f, {"src": p.src})
 			if not flung: KsU.s(e, &"stagger_t", maxf(KsU.f(e, &"stagger_t"), 0.2 + 0.35 * f))

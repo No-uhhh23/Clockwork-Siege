@@ -2,8 +2,8 @@ extends SceneTree
 ## Every weapon the captain can hold, used on real foes on realm 1. Checks that each one makes its own sounds, that every sound asked
 ## for exists, that his shots mark their hits, and that the view's kick comes back to rest. Prints WEAPONS PASS / FAIL.
 ##   godot --headless --fixed-fps 60 --path . --script tests/weapon_feel.gd [-- --only=hammer,bow]
-## The same run as a clip with the game's real mix (Movie Maker, 30 fps):
-##   xvfb-run -a godot --rendering-driver opengl3 --path . --write-movie /tmp/w.avi --fixed-fps 30 --resolution 960x540 --script tests/weapon_feel.gd
+## The game's real mix of the same run (Movie Maker at 60 fps: the audio clock counts on it; --audio draws no 3D, so it is quick):
+##   xvfb-run -a godot --rendering-driver opengl3 --path . --write-movie /tmp/w.avi --fixed-fps 60 --resolution 64x36 --script tests/weapon_feel.gd -- --audio
 
 ## id, seconds, [line, form] (blade: form < 0 = the look of tier -form - 1), what he does, the sounds it must make
 const SEGS := [
@@ -21,7 +21,7 @@ const SEGS := [
 	["whirl", 3.0, ["axe", 4], "hold", ["capWhirl", "capHitAxe"]],
 	["axthrow", 2.6, ["axe", 4], "rmb", ["capAxeThrow", "capAxeCatch"]],
 	["bow", 2.6, ["bow", 0], "fire", ["capBow", "rlQuiver", "rlNock", "rlDraw"]],
-	["musket", 3.0, ["bow", 1], "fire", ["capMusket", "rlPowder", "rlRam", "rlCock"]],
+	["musket", 3.0, ["bow", 1], "aim", ["capMusket", "rlPowder", "rlRam", "rlCock"]],
 	["minigun", 3.4, ["bow", 2], "fire", []],
 	["sling", 2.8, ["sling", 0], "fire", ["capSling", "rlPouch"]],
 	["slingshot", 2.4, ["sling", 1], "fire", ["capSlingshot", "rlBand"]],
@@ -42,8 +42,10 @@ const SEGS := [
 class Ear extends Node:
 	var real: Node
 	var heard := {}
+	var log_f0 := -1   # --log: print each sound with its time in the film
 	func play(n: String, o: Dictionary = {}) -> void:
 		heard[n] = int(heard.get(n, 0)) + 1
+		if log_f0 >= 0: print("SND %.2f %s" % [Engine.get_process_frames() / 60.0, n])
 		if not real._man.has(real.foley_key(n, o)) and not real._man.has(real.synth_key(n, o)) and not real._sting_seq.has(n): heard["?" + n] = 1
 		real.play(n, o)
 	func mini_drive(k, s, f, dt, h := false) -> void: real.mini_drive(k, s, f, dt, h)
@@ -71,7 +73,10 @@ func _init() -> void:
 	G.dev.opts.wall = true
 	var only := []
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = Array(a.substr(7).split(","))
-	var dt := 1.0 / (30.0 if Engine.get_write_movie_path() != "" else 60.0)
+	if "--audio" in OS.get_cmdline_user_args(): root.disable_3d = true
+	if "--nomusic" in OS.get_cmdline_user_args(): AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
+	if "--log" in OS.get_cmdline_user_args(): ear.log_f0 = Engine.get_process_frames()
+	var dt := 1.0 / 60.0
 	for sg in SEGS:
 		if only.size() and not sg[0] in only: continue
 		if E.nearest_n(C.x, C.z, 60, 12).size() < 12:
