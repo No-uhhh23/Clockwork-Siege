@@ -44,6 +44,12 @@ func _initialize() -> void:
 	ok(W.line_cost("axe") == 1 and W.line_cost("bow") == W.arms_cost(24) and W.upgrade("axe") and W.lv("axe") == 8 and W.tok() == 2, "catching up costs 1")
 	ok(W.grant("hammer") and W.lv("hammer") == 24 and W.grant("horoku") and int(W.S().tlv.horoku) == 8, "a find arrives at 80%")
 	S.data.arms.lv.bow = 0; ok(W.lv("bow") == 0, "the catch-up of an old save happens once")
+	# the first blade: staff, then his first sword, then a katana
+	S.data = S.fresh_save()
+	var nm := [W.stage("blade").name]
+	S.data.gear.slots.weapon.r = 0; nm.append(W.stage("blade").name)
+	S.data.gear.slots.weapon.u = 10; nm.append(W.stage("blade").name)
+	ok(nm == ["Staff", "Plain Sword", "Katana"] and A.sword_look() == 3, "first blade: %s" % [nm])
 	# Perf
 	var P: Node = root.get_node("Perf")
 	ok(P.TIERS.size() == 5 and P.q("lodD") != null and P.sim_hz() > 0, "perf tiers")

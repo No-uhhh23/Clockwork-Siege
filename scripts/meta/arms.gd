@@ -113,7 +113,9 @@ func top_idx(k: String) -> int: return clampi(int(floor(minf(lv_e(k), ARMS_MAX) 
 func stage_idx(k: String) -> int:
 	var top := top_idx(k); var p: Variant = S().pick.get(k)
 	return clampi(int(p), 0, top) if top >= 1 and p != null else top
-func stage(k: String) -> Dictionary: return PATHS[k].stages[stage_idx(k)]
+func stage(k: String) -> Dictionary: return stage_at(k, stage_idx(k))
+## a line's form i as shown to the player: the blade's first is what is really in his hand (staff, plain sword, katana)
+func stage_at(k: String, i: int) -> Dictionary: return CapArms.first_blade(Armory.sword_look()) if k == "blade" and i == 0 else PATHS[k].stages[i]
 func main() -> String: return str(S().main)
 func has(k: String) -> bool:
 	var A := S()
@@ -121,7 +123,7 @@ func has(k: String) -> bool:
 func throw_name(id: String) -> String:
 	var l := int(S().tlv.get(id, 0))
 	return str(THROWS[id].name) + (" +%d" % (l - THROW_MAX) if l > THROW_MAX else "")
-func pouch_max() -> int: return int(POUCH.max) + 3 * mini(15, int(Nb.do("Castle", "shop", ["racks"], 0)))
+func pouch_max() -> int: return int(POUCH.max) + 2 * mini(10, Captain.mark_n(1)) + 3 * mini(15, int(Nb.do("Castle", "shop", ["racks"], 0)))
 
 func _persist() -> void: Save.persist()
 func _note(t: String, col: String, ms := 2400) -> void:
