@@ -29,18 +29,21 @@ const SUF = ASH ? '_ash' : '';
         const take = (o, nm) => { const m = new T.Mesh(o.geometry, o.material); m.name = nm; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.visible = true; root.add(m); };
         for (const o of src.children) {
           if (!o.isMesh || !o.geometry.attributes.position || !o.geometry.attributes.position.count) continue;
+          const some = m => !m.geometry.index || m.geometry.index.count > 0;
           if (o.userData.spinY) continue;   // the relics over the shrine: Godot draws them from assets/models/relics
           const det = o.children.find(c => c.userData.kitDet);
-          if (det) { take(o, 'kit'); take(det, 'kit_det'); } else take(o, bi++ ? 'body' + bi : 'body');
+          if (det) { if (some(o)) take(o, 'kit'); if (some(det)) take(det, 'kit_det'); } else if (!some(o)) continue; else take(o, bi++ ? 'body' + bi : 'body');
         }
         return root;
       },
       // an MB build (with a kit) as { body, kit, kit_det }
-      piece(name, fn, s) {
-        const B = new K.MB(); B.kd = new window.KitB(s || 1); fn(B);
+      // share: { } to fill with the shared pieces it copies (left out of its own meshes, like a stage's)
+      piece(name, fn, s, share) {
+        const B = new K.MB(); B.kd = new window.KitB(s || 1); if (share) window.PREC = true; fn(B); window.PREC = null;
         const g = new T.Group(); const geo = B.geometry(true);
         if (geo.attributes.position && geo.attributes.position.count) g.add(new T.Mesh(geo, K.MAT.get('castle')));
         if (B.kd.n) g.add(B.kd.mesh('castleK'));
+        if (share) Object.assign(share, window.stripKit(g));
         return this.split(g, name);
       },
       async glb(o) { return KX.glb(KX.conv(o)); },
@@ -105,23 +108,48 @@ const SUF = ASH ? '_ash' : '';
         C.P.works = {};
       }
       if (doWorks) {
-        const W = new KX.T.Object3D(); W.name = 'works_' + s;
-        const add = (name, works) => { const n = XC.piece(name, B => { C.P.works = works; B.push().s(k); C.addWorks(B, info, { rk }); B.pop(); }, 900 + s); for (const ch of n.children.slice()) { ch.name = name + '_' + ch.name; W.add(ch); } };
+        const W = new KX.T.Object3D(), wp = {}; W.name = 'works_' + s;
+        const add = (name, works) => { const n = XC.piece(name, B => { C.P.works = works; B.push().s(k); C.addWorks(B, info, { rk }); B.pop(); }, 900 + s, wp[name] = {}); for (const ch of n.children.slice()) { ch.name = name + '_' + ch.name; W.add(ch); } };
         if (C.level < 3) for (let i = 1; i <= 6; i++) add('cannon_' + i, { cannon: i });
         add('bell', { bell: 1 }); add('forge', { forge: 1 });
         for (let i = 1; i <= 4; i++) add('shrine_' + i, { shrine: i });
         for (let i = 1; i <= 5; i++) add('gate_' + i, { gate: i });
         add('treasury_1', { treasury: 1 }); add('treasury_3', { treasury: 3 }); add('hall_2', { hall: 2 });
         C.P.works = {};
-        out.works = await XC.glb(W);
+        out.works = await XC.glb(W); out.wp = wp;
       }
       return out;
     }, [s, want('stages'), want('works')]);
     if (r.stage) save('stage_' + s + SUF, r.stage, r.meta);
-    if (r.works) save('works_' + s + SUF, r.works);
+    if (r.works) { save('works_' + s + SUF, r.works); fs.writeFileSync(`${OUT}/works_${s}.protos.json`, JSON.stringify(r.wp)); }   // which shared pieces each work copies
     process.stdout.write(s + ' ');
   }
-  if (want('stages')) {   // the prototypes the stages copied, once each
+  // ---- outer wall + spike ring: V6.2's own rebuildPerim with every section standing, at 7 stages (the ring widens with the stage) ----
+  // perim_<b>_<m>.glb: nodes wall_<j>_body/kit/kit_det for the 8 sections (j = sector, angle j*45 deg), spikes (all 8 sections merged;
+  // the packer splits it by sector). m = wall material / spike grade 0..4 (works walls / stakes = 8 + m).
+  if (want('perim')) {
+    const r = await p.evaluate(async (BK) => {   // PERIM=0,3: only those radius buckets, and perim.json is left as it is
+      const C = K.Castle, out = { files: {}, meta: { stages: [1, 17, 33, 50], radii: [], stageR: [] } };
+      if (!BK) for (let s = 1; s <= 50; s++) { K.castleStage(s, {}, null); out.meta.stageR.push(C.outerR()); }
+      for (let bi = 0; bi < out.meta.stages.length; bi++) {
+        if (BK && !BK.includes(bi)) continue;
+        for (let m = 0; m <= 4; m++) {
+          K.castleStage(out.meta.stages[bi], { walls: 8 + m, stakes: 8 + m }, null);
+          if (!m) out.meta.radii.push(C.outerR());
+          C.order = [0, 1, 2, 3, 4, 5, 6, 7]; window.PREC = true; C.rebuildPerim(true); window.PREC = null; const share = {};
+          const root = new KX.T.Object3D(); root.name = 'perim';
+          C.sec.forEach((sc, j) => { if (!sc.mesh) return; const pr = window.stripKit(sc.mesh); if (j) return; share.wall_0 = pr;   /* the other sections are turned copies of this one */ const n = XC.split({ children: [sc.mesh].concat(sc.mesh.children) }, 'wall_' + j);
+            for (const ch of n.children.slice()) { ch.name = 'wall_' + j + '_' + ch.name; root.add(ch); } });
+          const sp = C.perimG.children.find(o => !C.sec.some(sc => sc.mesh === o)); if (sp) { const m2 = new KX.T.Mesh(sp.geometry, sp.material); m2.name = 'spikes'; root.add(m2); }
+          out.files[`perim_${bi}_${m}`] = await XC.glb(root); (out.protos = out.protos || {})[`perim_${bi}_${m}`] = share;
+        }
+      }
+      return out;
+    }, process.env.PERIM ? process.env.PERIM.split(',').map(Number) : null).catch(e => ({ err: String(e) }));
+    if (r.err) console.log('\nperim FAIL', r.err.slice(0, 300));
+    else { for (const k in r.files) { save(k + SUF, r.files[k]); fs.writeFileSync(`${OUT}/${k}.protos.json`, JSON.stringify(r.protos[k])); } if (!process.env.PERIM) fs.writeFileSync(`${OUT}/perim${SUF}.json`, JSON.stringify(r.meta)); console.log('\nperim', Object.keys(r.files).length); }
+  }
+  if (want('stages') || want('works') || want('perim')) {   // the prototypes the stages, works and outer walls copied, once each
     const r = await p.evaluate(async () => {
       const root = new KX.T.Object3D(); root.name = 'kitp'; let n = 0;
       for (const id in window.PLIB) { const m = window.PLIB[id].mesh('castleK'), g = new KX.T.Group(); g.add(m); const node = XC.split(g, 'p_' + id); root.add(node); n++; }
@@ -130,34 +158,11 @@ const SUF = ASH ? '_ash' : '';
     save('kitp' + SUF, r.glb); console.log('\nkit prototypes', r.n);
     if (process.env.COSTS) for (const [k, u] of Object.entries(r.use).sort((a, b) => (b[1].shapes + b[1].relief) * b[1].copies - (a[1].shapes + a[1].relief) * a[1].copies).slice(0, 30)) console.log(k.slice(0, 60).padEnd(60), 'shapes', u.shapes, 'relief', u.relief, 'x', u.copies);
   }
-  // ---- outer wall + spike ring: V6.2's own rebuildPerim with every section standing, at 7 stages (the ring widens with the stage) ----
-  // perim_<b>_<m>.glb: nodes wall_<j>_body/kit/kit_det for the 8 sections (j = sector, angle j*45 deg), spikes (all 8 sections merged;
-  // the packer splits it by sector). m = wall material / spike grade 0..4 (works walls / stakes = 8 + m).
-  if (want('perim')) {
-    const r = await p.evaluate(async () => {
-      const C = K.Castle, out = { files: {}, meta: { stages: [1, 9, 17, 25, 33, 41, 50], radii: [], stageR: [] } };
-      for (let s = 1; s <= 50; s++) { K.castleStage(s, {}, null); out.meta.stageR.push(C.outerR()); }
-      for (let bi = 0; bi < out.meta.stages.length; bi++) {
-        for (let m = 0; m <= 4; m++) {
-          K.castleStage(out.meta.stages[bi], { walls: 8 + m, stakes: 8 + m }, null);
-          if (!m) out.meta.radii.push(C.outerR());
-          C.order = [0, 1, 2, 3, 4, 5, 6, 7]; C.rebuildPerim(true);
-          const root = new KX.T.Object3D(); root.name = 'perim';
-          C.sec.forEach((sc, j) => { if (!sc.mesh) return; const n = XC.split({ children: [sc.mesh].concat(sc.mesh.children) }, 'wall_' + j);
-            for (const ch of n.children.slice()) { ch.name = 'wall_' + j + '_' + ch.name; root.add(ch); } });
-          const sp = C.perimG.children.find(o => !C.sec.some(sc => sc.mesh === o)); if (sp) { const m2 = new KX.T.Mesh(sp.geometry, sp.material); m2.name = 'spikes'; root.add(m2); }
-          out.files[`perim_${bi}_${m}`] = await XC.glb(root);
-        }
-      }
-      return out;
-    }).catch(e => ({ err: String(e) }));
-    if (r.err) console.log('\nperim FAIL', r.err.slice(0, 300));
-    else { for (const k in r.files) save(k + SUF, r.files[k]); fs.writeFileSync(`${OUT}/perim${SUF}.json`, JSON.stringify(r.meta)); console.log('\nperim', Object.keys(r.files).length); }
-  }
   // ---- the keep's weapon (Castle.rebuildWeapon): keep_<tree>_<stage>_<p2>.glb, nodes weapon > base, head > head_mesh, cradle > cradle_mesh
   // (head turns with the aim's yaw, cradle pitches; tesla has no cradle). Stages: 6 (tier I), 16 (II crude), 20, 26, 36, 46 (V); p2 =
   // the tier II card ('a' signature / 'b' alternative), which changes the build. keep.json: tubes, len, muzzleLen, orbY per file.
   if (want('keep')) {
+    await p.evaluate(() => CK.near(true));
     const r = await p.evaluate(async () => {
       const C = K.Castle, out = { files: {}, meta: {} };
       for (const tree of ['gun', 'tesla', 'throne']) for (const s of [6, 16, 20, 26, 36, 46]) for (const p2 of s >= 16 ? ['a', 'b'] : ['a']) {
@@ -184,6 +189,7 @@ const SUF = ASH ? '_ash' : '';
   // ---- the Castle Dragon boon (Boons.dragonBuild, batch 51): dragon.glb, meshes part_0 (head) .. part_17 (body, tail last); the legs
   // ride their body part as children leg_<k> (Boons.fly paddles them). dragon.json: seg (each part's size), leg phases.
   if (want('boons')) {
+    await p.evaluate(() => CK.near(true));
     const r = await p.evaluate(async () => {
       const D = K.B47.Boons.dragonBuild(), g = new KX.T.Object3D(); g.name = 'dragon';
       D.parts.forEach((m, i) => {
@@ -203,11 +209,12 @@ const SUF = ASH ? '_ash' : '';
   // (one closed port plate), ward_<wl>_<v> (a crystal on its plinth, turned for a = 0.2: Godot turns it by -(a - 0.2)),
   // sky_<treb|mortar|missile> (the frame / rack), sky_arm, sky_barrel, sky_stone. gold_<s>.glb (stages 1..50): gold_0..gold_7 in the
   // castle's frame (gold_4 = the lanterns of ONE gate at angle pi/2: Godot turns a copy to each gate).
-  if (want('asc') || want('gold')) {   // 'gold': only the golden roofs (gold_<s>, honours STAGES)
+  await p.evaluate(() => CK.near(false));
+  if (want("asc") || want("asc_only") || want("gold")) {   // 'gold': only the golden roofs (gold_<s>, honours STAGES)
     const r = await p.evaluate(async ([doAsc, doGold, SL]) => {
       const C = K.Castle, out = {}, T = KX.T, GUNL = [1, 4, 6, 9, 10, 11];
       const root = new T.Object3D(); root.name = 'asc';
-      const put = (name, fn) => { const n = XC.piece(name, fn, 800); if (n.children.length) root.add(n); };
+      const put = (name, fn) => { CK.near(true); const n = XC.piece(name, fn, 800); CK.near(false); if (n.children.length) root.add(n); };
       const slot0 = C.ascSlot, gl0 = C.gunL, or0 = C.outerR, wo0 = C.wardOrder, gy0 = K.World.groundY;
       let S = {};
       C.ascSlot = () => Object.assign({ a: Math.PI / 2, x: 0, z: 0, R: 0, y: 0, face: 0, sc: 1, sec: -1, outer: false, row: 0 }, S);
@@ -256,13 +263,17 @@ const SUF = ASH ? '_ash' : '';
         const ga0 = C.gateAngles;
         for (let i = 0; i < 8; i++) {
           C.gateAngles = i === 4 ? [Math.PI / 2] : ga0;
-          const n = XC.piece('gold_' + i, B => C.ascPart(B, 'gold', i), 800); if (n.children.length) g.add(n);
+          // the crest (6, 7) is the same at every stage but for its size and height: built in its own frame, so the packer stores it once
+          const own = i >= 6, k = C._k, top = C.top;
+          const n = XC.piece('gold_' + i, B => { if (own) B.push().s(1 / k).t(0, -top, 0); C.ascPart(B, 'gold', i); if (own) B.pop(); }, 800);
+          if (own) { n.position.y = top; n.scale.setScalar(k); }
+          if (n.children.length) g.add(n);
         }
         C.gateAngles = ga0;
         out['gold_' + st] = await XC.glb(g);
       }
       return out;
-    }, [want('asc'), want('asc') || want('gold'), SL]).catch(e => ({ err: String(e) + (e.stack || '') }));
+    }, [want("asc") || want("asc_only"), want("asc") || want("gold"), SL]).catch(e => ({ err: String(e) + (e.stack || '') }));
     if (r.err) console.log('\nasc FAIL', r.err.slice(0, 600));
     else { for (const k in r) save(k + SUF, r[k]); console.log('\nasc', Object.keys(r).length); }
   }
@@ -284,6 +295,7 @@ const SUF = ASH ? '_ash' : '';
   }
   // ---- the works cannon on its turntable ----
   if (want('guns')) {
+    await p.evaluate(() => CK.near(true));
     const r = await p.evaluate(async () => {
       const C = K.Castle, out = {};
       for (const [nm, s] of [['gun_farm_1', 1], ['gun_farm_2', 6], ['gun_farm_3', 12], ['gun_epic', 30]]) {

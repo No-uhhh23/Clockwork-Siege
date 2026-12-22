@@ -3,7 +3,7 @@
 (() => {
   const X = window.__ksx, { TAU, Castle } = X, HD = window.HD, PI = Math.PI, sin = Math.sin, cos = Math.cos;
   const glow = (c, e) => [c, 0.4, 0, e], SOOT = ['#0c0806', 0.95, 0, 0];
-  const tol = (k, f, bare) => { const t = HD.tol; HD.tol = Math.max(t * 0.7, (bare ? 0.009 : 0.005) * k); try { f(); } finally { HD.tol = t; } };
+  const tol = (k, f, bare) => { const t = HD.tol; HD.tol = Math.max(t * 0.7, (bare ? 0.009 : 0.005) * k * CK.close); try { f(); } finally { HD.tol = t; } };
   // a spoked wheel standing in the y-z plane: felloes with an iron tyre, turned spokes, a brass hub
   const wheel = (B, x, y, z, r, w, n, wood) => { B.push().t(x, y, z).rz(PI / 2);
     B.mat(wood).tube(r * 0.95, r * 0.74, w); B.mat('iron').tube(r, r * 0.93, w * 1.12);

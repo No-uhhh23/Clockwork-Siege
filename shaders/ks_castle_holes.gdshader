@@ -19,6 +19,7 @@ uniform vec4 holes_b = vec4(0.0);
 uniform vec3 hole_r = vec3(0.0, 0.0, -1.0);
 uniform vec3 hole_o = vec3(0.0);
 uniform float ash = 0.0;                // 1 on ash-region maps (V6.2 castleStage: wall #3a3330, roof #1d1c1f); CastleView.build sets it
+uniform bool own_space = false;           // the grain follows the piece (ks_castle_piece.tres: guns that turn)
 uniform float detail = 2.0;             // uDetail: 2 full (with bump), 1 no bump (low), 0 none (lite); CastleView.kit_lod sets it
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
@@ -27,7 +28,7 @@ void vertex() {
 	vec4 I = use_instance_custom ? INSTANCE_CUSTOM : ks_inst;
 	vec3 p = VERTEX, n = NORMAL;
 	v_hide = ks_deform(I, p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
-	v_cp = (MODEL_MATRIX * vec4(p, 1.0)).xyz - hole_o;
+	v_cp = own_space ? p : (MODEL_MATRIX * vec4(p, 1.0)).xyz - hole_o;
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);   // written on every path (see ks_vertex_pbr.gdshader)

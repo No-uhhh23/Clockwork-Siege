@@ -146,11 +146,12 @@
       CK.share(B, 'outrail|' + seg.toFixed(2), 1, (K, b) => { b.mat('woodDark'); for (const y of [1.35, 0.55]) { b.sweep([[-seg / 2 - 0.08, y, -0.29], [seg / 2 + 0.08, y, -0.29]], 0.075, { n: 8 }); } b.mat(['#b89c62', 0.95, 0, 0]); for (const g of [-1, 1]) for (const y of [1.35, 0.55]) b.push().t(-seg / 8 + g * 0.03, y, -0.27).rz(PI / 2 + g * 0.35).torus(0.1, 0.02, 9, 4).pop(); });
       B.pop(); } };
   // the stakes in front of it: hewn points lashed in pairs; iron-shod from grade 1, blue steel at grade 4
-  CB.spikes = function (B, a, wr, g) {
-    const half = TAU / 16, rows = g >= 2 ? 2 : 1, n = 11, tip = g >= 4 ? ['#bfe8ff', 0.2, 1, 1.4] : g >= 1 ? 'iron' : ['#c9a878', 0.8, 0, 0], t0 = HD.tol; HD.tol = 0.03;
+  CB.spikes = function (B, a, wr, g) {   // hundreds of them stand round the wall: few sides, soft shading
+    const half = TAU / 16, rows = g >= 2 ? 2 : 1, n = 11, tip = g >= 4 ? ['#bfe8ff', 0.2, 1, 1.4] : g >= 1 ? 'iron' : ['#c9a878', 0.8, 0, 0], t0 = HD.tol, o = { n: 5, sub: 1, caps: 'none' }; HD.tol = 0.05;
     for (let row = 0; row < rows; row++) { const r = wr + 0.7 + row * 0.75; for (let i = 0; i < n; i++) { const aa = a - half + (i + 0.5 + row * 0.5) / n * 2 * half; B.push().t(cos(aa) * r, 0.35, sin(aa) * r).ry(-aa + PI / 2);
-      for (const off of [-0.18, 0.18]) { const R = 1 + 0.12 * sin(i * 5.1 + off * 9); B.mat(g >= 1 ? 'woodDark' : 'woodLight').sweep([[off * 1.25, -0.52, -0.44], [off, 0.05, 0.05], [off * 0.9, 0.42 * R, 0.4 * R]], [0.095, 0.085, 0.07], { n: 7, sub: 1 }); B.mat(tip).push().t(off * 0.88, 0.42 * R + 0.17, 0.4 * R + 0.16).rx(0.75).thorn(0.085, 0.52).pop(); if (g >= 1) B.mat('iron').push().t(off * 0.9, 0.4 * R, 0.38 * R).rx(0.75).torus(0.08, 0.02, 8, 4).pop(); if (g >= 3) B.mat('iron').push().t(off, 0.2, 0.22).rx(-0.4).thorn(0.05, 0.3).pop(); }
-      B.mat(g >= 2 ? 'iron' : ['#b89c62', 0.95, 0, 0]).push().t(0, 0.02, 0.03).rz(PI / 2).cyl(0.035, 0.035, 0.62).pop(); B.pop(); } }
+      for (const off of [-0.18, 0.18]) { const R = 1 + 0.12 * sin(i * 5.1 + off * 9), x = off * 0.9; B.mat(g >= 1 ? 'woodDark' : 'woodLight').sweep([[off * 1.25, -0.52, -0.44], [x, 0.42 * R, 0.4 * R]], [0.1, 0.075], o);
+        B.mat(tip).sweep([[x, 0.36 * R, 0.34 * R], [x, 0.48 * R, 0.46 * R], [x, 0.44 * R + 0.36, 0.42 * R + 0.34]], [0.1, 0.09, 0.004], o); if (g >= 3) B.mat('iron').sweep([[off, 0.1, 0.08], [off * 1.1, 0.34, -0.02]], [0.05, 0.004], o); }
+      B.mat(g >= 2 ? 'iron' : ['#b89c62', 0.95, 0, 0]).sweep([[-0.32, 0.02, 0.03], [0.32, 0.02, 0.03]], 0.035, o); B.pop(); } }
     HD.tol = t0; };
 
   // ------------------------------------------------ the bell pavilion
@@ -207,4 +208,7 @@
         for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) b.mat(['#e0702a', 0.5, 0, 0.05]).push().t(0.35 + i * 0.16, 2.3 - k * 0.15, 2.95).s(1, 0.85, 1).sphere(0.055).pop(); } }); }
   // sheaves of rice hung over the drying rack (V6.2: one yellow box)
   X.MB.prototype.sheaves = function (w, h) { const n = Math.round(w / 0.17), R = mulberry32(21), c = this.cur; for (let i = 0; i < n; i++) for (const g of [-1, 1]) { const x = -w / 2 + (i + 0.5) * w / n, k = 0.8 + 0.4 * R(); this.cur = { ...c, c: c.c.map(v => v * k) }; this.push().t(x, 0, 0).rz((R() - 0.5) * 0.16).sweep([[0, h * 0.52, 0], [0, h * 0.2, g * 0.12], [0, -h * (0.55 + 0.12 * R()), g * 0.2]], [0.045, 0.06, 0.12], { n: 6, sub: 2 }).pop(); } this.cur = c; return this; };
+
+  // the great keep's stone foot: the same for every stage of a tier
+  CB.base = function (B, ...a) { if (!B.kd) return ORIG.base.call(CB, B, ...a); CK.share(B, 'base|' + JSON.stringify(a), 1.15, (K, b) => ORIG.base.call(CB, b, ...a)); };
 })();

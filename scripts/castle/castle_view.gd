@@ -8,6 +8,7 @@ extends Node3D
 const DIR := "res://assets/castle/"
 const KIT_FAR := 150.0
 const HOLES_MAT := preload("res://shaders/ks_castle_holes.tres")
+const PIECE_MAT := preload("res://shaders/ks_castle_piece.tres")   # the same shader without breach holes: works, outer wall, guns, weapons, ascension parts
 
 var group: Node3D          # the current stage
 var old_group: Node3D      # the one sinking away
@@ -54,7 +55,7 @@ func build(s: int, instant: bool) -> void:
 	var body := _inst(DIR + "stage_%d.scn" % s)
 	var wd := KsU.node("World")
 	var reg = wd.get("region") if wd else null
-	HOLES_MAT.set_shader_parameter(&"ash", 1.0 if reg is Dictionary and reg.get("base", "") == "ash" else 0.0)   # V6.2 castleStage's ash colours
+	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]: m.set_shader_parameter(&"ash", 1.0 if reg is Dictionary and reg.get("base", "") == "ash" else 0.0)   # V6.2 castleStage's ash colours
 	if body:
 		g.add_child(body)
 		# the castle's own material with V6.2's KS_HOLES: a breached wall sector is cut away (Walls.push drives it)
@@ -159,6 +160,7 @@ func build_perim() -> void:
 			_fan_out(sp)
 			perim.add_child(sp)
 	sync_perim()
+	kit_lod(true)   # a new wall starts with its relief on: hide it again on Low
 
 ## the packed perimeter holds sector 0 only: turned copies make the other 7 (sector j stands at angle j*45 deg)
 static func _fan_out(n: Node3D) -> void:
@@ -254,7 +256,7 @@ func kit_lod(force := false) -> void:
 	var far := cam != null and cam.global_position.length_squared() > KIT_FAR * KIT_FAR
 	var hl: int = int(perf.get("hl")) if perf and perf.get("hl") != null else 0
 	var full := key != "lite" and key != "low" and not far and hl < 2
-	HOLES_MAT.set_shader_parameter(&"detail", {"lite": 0.0, "low": 1.0}.get(key, 2.0))   # V6.2 Q.detail (KS_CASTLE surfaces)
+	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]: m.set_shader_parameter(&"detail", {"lite": 0.0, "low": 1.0}.get(key, 2.0))   # V6.2 Q.detail (KS_CASTLE surfaces)
 	if not force and full == _kit_full: return
 	_kit_full = full
 	for G in [group, old_group, perim]:

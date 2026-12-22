@@ -14,6 +14,10 @@ const SWAP = [
   ['this.mat(cap); this.box(p[0], y + ph + 0.04 / W, p[2], 0.1 / W, 0.1 / W, 0.1 / W, 4);', 'this.mat(cap); if (window.CK) this.giboshi(p[0], y + ph, p[2], 0.075 / W, cap); else this.box(p[0], y + ph + 0.04 / W, p[2], 0.1 / W, 0.1 / W, 0.1 / W, 4);'],
   ['.t(-1, 1.3, -6.2).box(3.6, 0.6, 0.35)', '.t(-1, 1.3, -6.2)[window.CK ? "sheaves" : "box"](3.6, 0.6, 0.35)'],
   ['.t(4.3, 1.3, 5.6).box(2.2, 0.6, 0.35)', '.t(4.3, 1.3, 5.6)[window.CK ? "sheaves" : "box"](2.2, 0.6, 0.35)'],
+  [".rx(sz * 0.42).box(0.18, ax + 0.35, 0.18)", ".rx(sz * (window.CK ? -0.2 : 0.42)).box(0.18, ax + 0.35, 0.18)"],   // the trebuchet's legs meet at the axle (V6.2's splayed open like a V)
+  // the ring wall's stones: one eighth of the ring, drawn eight times (the pattern wraps, so no seam shows)
+  ["K.mat(F); K.rubble(TAU * R, h, 0.78 / K.S,", "if (window.CK) CK.ringStones(B, R, h, rad, F, K.S); else K.mat(F), K.rubble(TAU * R, h, 0.78 / K.S,"],
+  ["K.coping(seg + 0.06, 1.1, 0.34, hs + hw, m >= 3 ? ['#e3bb55', 0.25, 1, 0.1] : FIN.tile);", "const cf = m >= 3 ? ['#e3bb55', 0.25, 1, 0.1] : FIN.tile; if (window.CK) { B.push().t(0, hs + hw, 0); B.kd.proto(B, 'ocope|' + seg.toFixed(3) + (m >= 3), 1, K => K.coping(seg + 0.06, 1.1, 0.34, 0, cf)); B.pop(); } else K.coping(seg + 0.06, 1.1, 0.34, hs + hw, cf);"],
   // the works and the crown (tools/castle/pieces/machines.js)
   ["B.mat(crude ? 'wood' : 'urushi').push().t(0, 0.2, 0).cyl(2.3, 2.5, 0.4, 8).pop();", "if (window.CK) CK.deck(B, crude); else B.mat(crude ? 'wood' : 'urushi').push().t(0, 0.2, 0).cyl(2.3, 2.5, 0.4, 8).pop();"],
   ["H.mat(crude ? 'wood' : 'urushi').push().t(0, 0.2, 0).box(half * 2 + 0.5, 0.32, 1.7).pop();", "if (window.CK) CK.yoke(H, crude, half); else H.mat(crude ? 'wood' : 'urushi').push().t(0, 0.2, 0).box(half * 2 + 0.5, 0.32, 1.7).pop();", 2],

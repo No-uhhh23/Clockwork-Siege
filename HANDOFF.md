@@ -137,15 +137,22 @@ H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
 **Looks are exported, not rebuilt.** `tools/extract/export_castle.js <tmpOut> [stages works perim guns] [--ash]` runs V6.2's own
 `__ks.castleStage(s)` / `Castle.addWorks` / `rebuildPerim` / `ensureCannonMeshes` and writes GLBs (~770 MB, NOT in the repo);
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script scripts/castle/castle_pack.gd -- --src=<tmpOut>/castle --only=kitp`, then
-the same with `--only=stage_1,...` (and the rest), packs them into `assets/castle/*.scn` (Godot-compressed vertices + zstd: 40 MB for
-everything, was 95 MB). Pack under xvfb, NOT --headless: the headless dummy RenderingServer drops MultiMesh instance transforms.
+the same with `--only=stage_1,...` (and the rest), packs them into `assets/castle/*.scn` (Godot-compressed vertices + zstd). Pack under xvfb, NOT --headless: the headless dummy RenderingServer drops MultiMesh instance transforms.
+**HD castle (Dec 22, thread "Make the castle look amazing"):** every shape of the 50 stages, works, outer walls, keep weapons, guns,
+ascension parts and the Castle Dragon is rebuilt round and detailed in `tools/castle/` (how-to: its README); V6.2's code still decides
+where everything stands, and all 50 stage jsons are identical to before. `assets/castle` is 56 MB (40 before): works and outer walls list
+shared pieces too (`works_<s>.protos.json` / `perim_*.protos.json` in the export, read only by the packer), the outer wall has 4 radius
+buckets instead of 7, and the keep weapons' turntables + the golden sun crest are stored once (`kitp/w_<hash>.res`). Loose surfaces use
+`shaders/ks_castle_piece.tres` (`own_space`: the grain follows the piece). Cost, 400 foes + castle in view (`draw_profile.gd --view=siege
+--stage=N`): stage 30 picture 1,648k -> 1,727k triangles, shadows 2,150k -> 2,198k; stage 50 1,779k -> 1,995k, shadows 2,337k -> 2,740k;
+on Low, stage 50 picture 1,247k -> 1,178k, shadows 1,282k -> 1,318k. Outer-wall plaster now darkens on ash maps like the rest of the castle.
 **Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
-once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 138 pieces, 3.5 MB); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
+once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 281 pieces, 20 MB since the HD castle); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
 and the stage .scn draws them as MultiMeshInstance3D `kitp_<id>` / `kit_det_p_<id>` (stages 79 MB -> 17.5 MB). Pack kitp first. CastleView
 treats them like `kit` / `kit_det` (GeometryInstance3D). Files: `stage_<1..50>.scn` (nodes `body`, `kit`, `kit_det` = the castle
 kit's fine relief, hidden on lite/low / past 150 m / horde governor) + `stage_<s>.json` (wallH, top, weaponAt, shrine, gates in
 radians, keepSpec, cannon slots, sniper windows, vents, pillars), `works_<s>.scn` at 16 stages (pieces `<work>_<n>_body/kit/kit_det`;
-CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 7 radius
+CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 4 radius
 buckets x material 0..4; CastleView turns 7 copies and scales to the stage's radius), `gun_farm_<1..3>` / `gun_epic` (works cannons).
 Ash-region colours are not exported: `ks_castle_holes.gdshader` swaps FIN.plaster -> #3a3330 and FIN.tile -> #1d1c1f at any shade
 when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6.2 castleStage did. `castle_shots.gd --map=10` shows it.

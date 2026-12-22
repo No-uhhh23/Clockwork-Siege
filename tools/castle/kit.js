@@ -7,6 +7,9 @@ window.CK = (() => {
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
   // ---------------------------------------------------------------- every loose shape of the castle (MB) is built smooth; size decides the roundness
+  // near(true): pieces seen close up (the keep's weapons are manned by the captain, the wall's guns, the dragon) are built rounder:
+  // there are few of them, and their distance meshes keep them cheap from afar
+  CK.close = 1; CK.near = on => { CK.tol = on ? 0.008 : 0.013; CK.close = on ? 0.36 : 1; HD.tol = CK.tol * (on ? 1 : 1.9); };
   HD.u = 1; HD.tol = CK.tol * 1.9; HD.enable(true);   // loose pieces in the stage's own body are bigger and further off than the shared ones
 
   // ---------------------------------------------------------------- any MB / HD shape as part of a kit piece: fn(b) builds in the kit's own frame
@@ -180,6 +183,8 @@ window.CK = (() => {
   CK.piece = (name, W, fn) => { const old = X.CB[name];
     X.CB[name] = function (B, x, z, ry, s, ...rest) { if (!B.kd) return old.call(X.CB, B, x, z, ry, s, ...rest); B.push().t(x, 0, z).ry(ry || 0).s(s === undefined ? 1 : s); CK.share(B, name + '|' + JSON.stringify(rest), W, (K, b) => fn(b, K, ...rest)); B.pop(); }; };
   CK.share = (B, key, W, fn) => { const t0 = HD.tol; B.kd.proto(B, 'hd ' + key, W, (K, b) => { HD.tol = CK.tol / W; HD.u = 1 / W; try { fn(K, b); if (b._fine) K.absorb(b._fine, true); } finally { HD.tol = t0; HD.u = 1; } }); };
+  CK.ringStones = (B, R, h, rad, fin, S) => { for (let j = 0; j < 8; j++) { B.push().ry(-j * TAU / 8); B.kd.proto(B, ['ring', R.toFixed(3), h, fin].join('|'), 1, K => { K.mat(fin);
+    K.rubble(TAU * R / 8, h, 0.78 / S, (u, v, o) => { const a = u / R, q = rad(v) + o, c = Math.cos(a), s = Math.sin(a); return [[c * q, v, s * q], [c, 0.22, s]]; }, { wrap: true, deep: 1.2 }); }); B.pop(); } };
   // small detail of a shared piece: CK.fine(b) draws at b's place, into the relief that casts no shadow and is left out on Low
   CK.fine = b => { const d = b._fine || (b._fine = new MB()); d.m.copy(b.m); d.cur = b.cur; return d; };
   return CK;

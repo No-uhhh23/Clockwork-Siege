@@ -1,12 +1,13 @@
 extends SceneTree
 ## Packs the castle GLBs that tools/extract/export_castle.js wrote into compressed Godot scenes (assets/castle/*.scn): vertex
 ## attributes compressed (16-bit positions / octahedral normals / 16-bit UVs), the file zstd-compressed. ~5x smaller than the GLBs,
-## so all 50 relic stages fit in the repo. Every surface gets shaders/ks_vertex_pbr.tres (like scripts/render/ks_post_import.gd).
+## so all 50 relic stages fit in the repo. Every surface gets shaders/ks_castle_piece.tres (the castle shader without the breach holes).
 ## The perimeter files keep sector 0 only (wall_0_*, and spikes_0 split out of the merged ring by angle): the other 7 sectors are
 ## the same section turned, so CastleView draws turned copies (~8x smaller). Works are kept at the WORKS_AT stages only.
 ## usage: godot --headless --path . --script scripts/castle/castle_pack.gd -- --src=/tmp/cexp/castle [--only=stage_50,perim_0_1]
 
-const KS_MAT := preload("res://shaders/ks_vertex_pbr.tres")
+## the castle's stone, wood and gold (its own copy: the stage's copy has the breach holes)
+const KS_MAT := preload("res://shaders/ks_castle_piece.tres")
 const OUT := "res://assets/castle/"
 ## the works' dressing is kept at these stages (CastleView scales the nearest one of the same tier to the stage)
 const WORKS_AT := [1, 3, 5, 8, 11, 15, 19, 20, 25, 29, 30, 35, 39, 40, 45, 50]
@@ -23,7 +24,7 @@ func _init() -> void:
 	for f in DirAccess.get_files_at(src):
 		var base := f.get_basename()
 		if f.ends_with(".json"):
-			if only.is_empty() or only.has(base):
+			if (only.is_empty() or only.has(base)) and not base.ends_with(".protos"):
 				DirAccess.copy_absolute(src + "/" + f, ProjectSettings.globalize_path(OUT + f))
 			continue
 		if not f.ends_with(".glb") or (not only.is_empty() and not only.has(base)): continue
@@ -37,7 +38,9 @@ func _init() -> void:
 		if base.begins_with("keep_") or base == "dragon" or base == "asc" or base == "banners" or base.begins_with("gold_"):
 			# the keep's weapon keeps its hierarchy (weapon > head > cradle turn with the aim)
 			var wpn: Node3D = scene.find_child("weapon" if base.begins_with("keep_") else base, true, false)
-			for mi in wpn.find_children("*", "MeshInstance3D", true, false): mi.mesh = _compress(mi.mesh)
+			for mi in wpn.find_children("*", "MeshInstance3D", true, false): 
+				var same: bool = mi.name in [&"base", &"head_mesh"] if base.begins_with("keep_") else mi.get_parent().name in [&"gold_6", &"gold_7"]
+				mi.mesh = _shared(mi.mesh) if same else _compress(mi.mesh)
 			wpn.get_parent().remove_child(wpn)
 			scene.free(); root.free()
 			root = wpn; root.name = base
@@ -72,7 +75,10 @@ func _init() -> void:
 			else:
 				_add(root, String(mi.name), _compress(mi.mesh), xf)
 		scene.free()
-		if base.begins_with("stage_"): _add_protos(root, src + "/" + base + ".json", kit_xf)
+		if base.begins_with("stage_"): _add_protos(root, _json(src + "/" + base + ".json").get("protos"), kit_xf, "")
+		if base.begins_with("works_") or is_perim:
+			var wp := _json(src + "/" + base + ".protos.json")
+			for piece: String in wp: _add_protos(root, wp[piece], Transform3D.IDENTITY, piece + "_")
 		bytes += _save(root, base); n += 1
 	print("CASTLE PACK %d files, %.1f MB" % [n, bytes / 1e6])
 	quit()
@@ -89,11 +95,7 @@ func _save(root: Node3D, base: String) -> int:
 	return sz
 
 ## the kit prototypes a stage copies: a MultiMesh per prototype (and one for its fine relief) over the shared kitp/ meshes
-func _add_protos(root: Node3D, json_path: String, kit_xf: Transform3D) -> void:
-	var f := FileAccess.open(json_path, FileAccess.READ)
-	if f == null: return
-	var meta: Dictionary = JSON.parse_string(f.get_as_text())
-	var P: Variant = meta.get("protos")
+func _add_protos(root: Node3D, P: Variant, kit_xf: Transform3D, pre: String) -> void:
 	if not (P is Dictionary): return
 	for id in P:
 		for det in [false, true]:
@@ -109,10 +111,15 @@ func _add_protos(root: Node3D, json_path: String, kit_xf: Transform3D) -> void:
 				var b := Basis(Vector3(M[0], M[3], M[6]), Vector3(M[1], M[4], M[7]), Vector3(M[2], M[5], M[8]))
 				mm.set_instance_transform(i, kit_xf * Transform3D(b, Vector3(M[9], M[10], M[11])))
 			var mi := MultiMeshInstance3D.new()
-			mi.name = ("kit_det_p_" if det else "kitp_") + String(id)
+			mi.name = pre + ("kit_det_p_" if det else "kitp_") + String(id)
 			mi.multimesh = mm
 			if det: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi); mi.owner = root
+
+func _json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
+	return d if d is Dictionary else {}
 
 func _world_xf(n: Node, top: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
@@ -131,6 +138,18 @@ func _add(root: Node3D, nm: String, mesh: Mesh, xf: Transform3D) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if nm.ends_with("kit_det") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(m)
 	m.owner = root
+
+## the keep weapons' turntables and yokes and the golden roofs' crest are the same in many files: each different one is stored
+## once, kitp/w_<hash>.res (the hash rounds to 2 mm, so float noise between stages doesn't make copies)
+func _shared(src: Mesh) -> ArrayMesh:
+	var arr := src.surface_get_arrays(0)
+	var q := PackedInt32Array()
+	for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+		for a in 3: q.append(roundi(v[a] * 500.0 + 0.137))
+	var path := OUT + "kitp/w_%x.res" % (hash(q) ^ hash(arr[Mesh.ARRAY_COLOR]))
+	if not _made.has(path): ResourceSaver.save(_compress(src), path, ResourceSaver.FLAG_COMPRESS); _made[path] = true
+	return load(path)
+var _made := {}
 
 func _compress(src: Mesh) -> ArrayMesh:
 	var im := ImporterMesh.new()

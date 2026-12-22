@@ -3,15 +3,16 @@ extends SceneTree
 ## held still, one fixed camera. Prints triangles, draw calls and objects for the picture and for the shadow maps, with the
 ## share of the foes / troops / everything else (each hidden in turn), and the renderer's own GPU time. Saves a picture, so two
 ## builds can be compared: same seed, same frozen horde, same camera.
-##   xvfb-run -a godot --rendering-driver vulkan --path . --script tests/draw_profile.gd -- [--n=400] [--realm=1] [--tier=high]
-##     [--towers=0: that many towers standing on the plots, all vows, +8 reinforced; a line without them] [--w=1280] [--h=720] [--view=field|high|foot|all] [--out=shots/draw] [--frames=6]
+##   xvfb-run -a godot --rendering-driver vulkan --path . --script tests/draw_profile.gd -- [--n=400] [--realm=1] [--stage=0: put the castle at that stage] [--tier=high]
+##     [--towers=0: that many towers standing on the plots, all vows, +8 reinforced; a line without them] [--w=1280] [--h=720] [--view=field|high|foot|siege|all] [--out=shots/draw] [--frames=6]
 ## On a real card use --frames=120: the sim is held, so the card is never left waiting for the CPU (it clocks down and its times
 ## read high when it is).
 ## (on llvmpipe the GPU ms are a CPU rasteriser's: good for before / after, not a real card's figure)
 
 var G: Node; var B: Node; var E: Node; var U: Node
 
-const VIEWS := {"field": [Vector3(6, 17, -14), 0.0], "high": [Vector3(0, 46, -34), 0.0], "foot": [Vector3(-3, 2.6, -7), 1.0]}
+const VIEWS := {"field": [Vector3(6, 17, -14), 0.0], "high": [Vector3(0, 46, -34), 0.0], "foot": [Vector3(-3, 2.6, -7), 1.0],
+	"siege": [Vector3(8, 16, 24), 0.0]}   # siege: from behind the horde, the castle beyond it
 
 func horde(n: int) -> void:
 	var kinds := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi"]
@@ -39,7 +40,7 @@ func line(nm: String, r: Dictionary, ms: float) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 400; var w := 1280; var h := 720; var realm := 1; var tier := "high"; var view := "all"; var out := ""; var frames := 6; var nt := 0
+	var n := 400; var w := 1280; var h := 720; var realm := 1; var stage := 0; var tier := "high"; var view := "all"; var out := ""; var frames := 6; var nt := 0
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -49,6 +50,7 @@ func _init() -> void:
 			"w": w = int(kv[1])
 			"h": h = int(kv[1])
 			"realm": realm = int(kv[1])
+			"stage": stage = int(kv[1])
 			"tier": tier = kv[1]
 			"view": view = kv[1]
 			"out": out = kv[1]
@@ -65,6 +67,8 @@ func _init() -> void:
 	P.apply_settings()
 	G.start_battle(realm - 1, null)
 	for i in 4: await process_frame
+	if stage > 0:   # the castle at that stage, with works to match
+		root.get_node("Castle").castle_stage(stage, {"cannon": clampi(stage / 6, 1, 6), "walls": clampi(stage / 3, 2, 12), "stakes": clampi(stage / 5, 1, 12)}, "gun")
 	E.clear(); seed(7)
 	var TW := root.get_node("Towers"); var vows: Array = root.get_node("KsData").table("vows").keys(); vows.sort()
 	for i in mini(nt, root.get_node("World").plots.size()):   # towers of every branch, before the horde comes
@@ -94,7 +98,7 @@ func _init() -> void:
 	for v in (VIEWS.keys() if view == "all" else [view]):
 		var o: Vector3 = VIEWS[v][0]
 		var eye := c + side * o.x + dir * o.z; eye.y = root.get_node("World").height(eye.x, eye.z) + o.y
-		cam.look_at_from_position(eye, c + Vector3(0, 0.6, 0) + dir * 6.0)
+		cam.look_at_from_position(eye, c + Vector3(0, 0.6, 0) + dir * (-12.0 if v == "siege" else 6.0))
 		cam.make_current()
 		for i in 4: await process_frame; cam.make_current()
 		var g0 := await gpu(frames)
