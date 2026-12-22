@@ -1,0 +1,9 @@
+// Vow of the Iron Kraken: four armoured tentacles rear out of the deck, a great chain drum turns behind the engine.
+(k, TW) => {
+  HD.tol *= 1.9;
+  const { M, head: B, base: D } = k, U = TW.files._guns(TW), { at, VP } = U, K = U.kit(B, k), H2 = Math.PI / 2, TAU = Math.PI * 2;
+  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4, c = Math.cos(a), s = Math.sin(a), q = i % 2 ? 1 : -1, p = (r, y, t = 0) => [c * r - s * t * q, y, s * r + c * t * q]; K.tentacle([p(0.72, 0.18), p(1.02, 0.42), p(1.2, 0.82, 0.05), p(1.18, 1.22, 0.16), p(1.0, 1.42, 0.3), p(0.92, 1.28, 0.42)], 0.13, 0.03, { n: 5, suckers: 5 }); B.mat(K.brass); U.to(B, p(0.76, 0.24), [c, 0.9, s]); B.torus(0.16, 0.034); B.pop(); }
+  // the drum, wound with chain, behind the engine's swing
+  B.push().t(0, 0.75, -1.45); B.spin(0, 0, 0, 1, 0, 0, 0, -1.5); B.push().rz(H2); B.mat(K.iron); B.revolve(HD.fillet([[0, -0.66], [0.38, -0.66], [0.38, -0.58], [0.25, -0.54], [0.25, 0.54], [0.38, 0.58], [0.38, 0.66], [0, 0.66]], 0.016), 28, { angle: 42 }); B.mat(K.brass); for (const y of [-0.665, 0.665]) { B.push().t(0, y, 0).torus(0.34, 0.022).pop(); B.push().t(0, y, 0).cyl(0.1, 0.1, 0.07, 14).pop(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; B.push().t(Math.cos(a) * 0.22, y, Math.sin(a) * 0.22).cyl(0.045, 0.045, 0.03, 8).pop(); } } B.mat(K.steel); const L0 = 30; for (let i = 0; i < L0; i++) { const u = i / (L0 - 1), a = u * TAU * 4.2; B.push().t(Math.cos(a) * 0.3, -0.46 + u * 0.92, Math.sin(a) * 0.3).ry(-a).rx(H2 * (i % 2 ? 1 : 0)).s(0.85, 1, 1.75).torus(0.066, 0.026).pop(); } B.pop(); B.nospin(); B.mat(K.dark); for (const s of [-1, 1]) B.sweep([[s * 0.74, 0, 0], [s * 0.76, -0.3, 0.16], [s * 0.62, -0.58, 0.55]], [0.08, 0.075, 0.1], { sub: 3, n: 8 }); K.seg([-0.76, 0, 0], [0.76, 0, 0], 0.05); B.pop();
+  at(D, 0, 3.0, 0, () => VP.chains(D, M, { n: 8, r: 2.1, len: 1.6 }));
+}
