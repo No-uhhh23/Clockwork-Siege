@@ -349,6 +349,16 @@ Perf's governor is off under `--headless` (no frames to measure; sims in one fra
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
+### Key prompts (thread "Enlarge key prompts and teach upgrading", Dec 22)
+- `[key]F[/key]` in any `Kit.markup` text draws a key cap picture, `KEY_K` (1.75) times as tall as the text; LMB / RMB / Wheel / Mouse draw a
+  mouse with that button lit. `[key]WASD[/key]` or `[key]G T[/key]` draw several. Pictures: `assets/ui/keys/<id>.svg`, 53 of them, made by
+  `tools/icons/key_caps.py` (import them with mipmaps on). An unknown key falls back to the old text box.
+- A button whose text ends in a key (`Kit.btn("Weapons  [I]", ...)`) gets the cap by itself; `Kit.key_on(button, "J")` for others,
+  `Kit.key_cap("T", 28)` for a cap alone. Never print a key as plain text.
+- Sizes: the prompt under the crosshair and the leap tag are 26 px text (46 px caps) at 1080p, everything doubles at 4K; the goal line 22,
+  guide cards, exit line and tower strip 20, the drum 19.
+- Pictures of all of them in a real battle: `tests/prompt_shots.gd -- --out=... [--size=3840x2160] [--only=tower,leap]` (~70 s).
+
 ## World, Nav, Cam (thread "Port world, navigation and camera")
 
 Autoloads `World` (scripts/world/world.gd), `Nav` (scripts/world/nav.gd), `Cam` (scripts/world/cam.gd); helpers `KsMath`

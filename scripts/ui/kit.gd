@@ -137,7 +137,7 @@ static func label(text: String, size := 17, col: Variant = PAPER, font: Font = n
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
-## BBCode text with V6.2's markup helpers: [key]Q[/key] draws a key cap, [ico=id] an inline icon
+## BBCode text with V6.2's markup helpers: [key]Q[/key] draws a key cap (or a mouse with its button lit), [ico=id] an inline icon
 static func rich(bb: String, size := 15, col: Variant = PAPER, fit := true) -> RichTextLabel:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
@@ -148,13 +148,62 @@ static func rich(bb: String, size := 15, col: Variant = PAPER, fit := true) -> R
 	r.add_theme_font_size_override("bold_font_size", fs(size))
 	r.add_theme_color_override("default_color", Color(col) if col is String else col)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # the key caps shrink cleanly
 	r.text = markup(bb, size)
 	return r
+
+## Key caps: assets/ui/keys/<id>.svg, made by tools/icons/key_caps.py. A cap is KEY_K times as tall as the text it stands in: read
+## from across the room, the key is the part that has to be found first.
+const KEY_K := 1.75
+static var _keys := {}
+static func key_id(k: String) -> String:
+	return {"↑": "up", "↓": "down", "←": "left", "→": "right", "`": "backquote", "1–0": "1-0"}.get(k, k.to_lower())
+static func key_tex(k: String) -> Texture2D:
+	var id := key_id(k)
+	if not _keys.has(id):
+		var p := "res://assets/ui/keys/%s.svg" % id
+		_keys[id] = load(p) if ResourceLoader.exists(p) else null
+	return _keys[id]
+
+## the caps for "F", "WASD" or "Space F" as BBCode, for text of the given (final) size
+static func _caps(k: String, size: int) -> String:
+	var out := PackedStringArray()
+	for one in ("W A S D" if k == "WASD" else k).split(" ", false):
+		var t := key_tex(one)
+		if t == null: out.append("[bgcolor=#3a2a1e][color=#ffe7a8] %s [/color][/bgcolor]" % one); continue
+		var h := roundi(size * KEY_K * (1.15 if key_id(one) in ["lmb", "rmb", "wheel", "mouse"] else 1.0))   # a mouse is narrower than a key
+		out.append("[img width=%d height=%d]%s[/img]" % [roundi(h * t.get_width() / float(t.get_height())), h, t.resource_path])
+	return ("" if k == "WASD" else " ").join(out)
+
+## a key cap as a control of its own
+static func key_cap(k: String, h := 30) -> TextureRect:
+	var r := TextureRect.new()
+	var t := key_tex(k)
+	r.texture = t; r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.custom_minimum_size = Vector2(h * (t.get_width() / float(t.get_height()) if t else 1.0), h)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+## a key cap after a button's text; the button grows to hold it
+static func key_on(b: Button, k: String) -> void:
+	var fsz := b.get_theme_font_size("font_size")
+	var c := key_cap(k, roundi(fsz * KEY_K))
+	var sb: StyleBox = theme.get_stylebox("normal", b.theme_type_variation if b.theme_type_variation != &"" else &"Button") if theme else null
+	var x := (sb.get_margin(SIDE_LEFT) if sb else 4.0) + serif.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+	if b.icon: x += b.get_theme_constant("icon_max_width") + 10
+	var w := c.custom_minimum_size.x
+	c.anchor_top = 0.5; c.anchor_bottom = 0.5
+	c.offset_left = x + 10; c.offset_right = x + 10 + w; c.offset_top = -c.custom_minimum_size.y / 2; c.offset_bottom = -c.offset_top
+	b.add_child(c)
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, x + 10 + w + (60 if b is CheckButton else 14))
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, c.custom_minimum_size.y + 8)
 
 static func markup(bb: String, size := 15) -> String:
 	size = fs(size)
 	var re := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
-	bb = re.sub(bb, "[bgcolor=#3a2a1e][color=#ffe7a8] $1 [/color][/bgcolor]", true)
+	for m in re.search_all(bb): bb = bb.replace(m.get_string(), _caps(m.get_string(1), size))
 	var ri := RegEx.create_from_string("\\[ico=([a-z_0-9]+)(?: col=(#[0-9a-fA-F]+))?\\]")   # [ico=id] or [ico=id col=#ffb35a]
 	for m in ri.search_all(bb):
 		var col := m.get_string(2)
@@ -163,8 +212,12 @@ static func markup(bb: String, size := 15) -> String:
 		bb = bb.replace(m.get_string(), ("[img width=%d height=%d color=%s]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, col, id]) if col != "" else "[img=%dx%d]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, id])
 	return bb
 
+## (a text that ends in a key, "Weapons  [I]", gets that key's cap)
 static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "", size := 17) -> Button:
 	var b := Button.new()
+	var key := ""
+	if text.ends_with("]") and text.contains(" ["):
+		key = text.get_slice(" [", text.get_slice_count(" [") - 1).trim_suffix("]"); text = text.left(text.rfind(" [")).strip_edges()
 	b.text = text
 	if ico != "": b.icon = tex(ico); b.expand_icon = false; b.add_theme_constant_override("icon_max_width", size + 7)
 	if variant != "": b.theme_type_variation = variant
@@ -172,6 +225,7 @@ static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
 	if cb.is_valid(): b.pressed.connect(func(): click(cb))
+	if key != "": key_on(b, key)
 	return b
 
 ## V6.2's buttons each chose their own sound: "ui" for a plain click, "deny" when refused, "confirm" / "vowOpen"... for the big
