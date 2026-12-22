@@ -1,6 +1,6 @@
 extends SceneTree
 ## Where a start goes, on a real card: one MARK line per stage from the engine's first moment to a steady title.
-##   godot --path . --script tests/boot_marks.gd            (add --verbose to see every file as it loads)
+##   godot --path . --script tests/boot_marks.gd -- --loading     (without --loading: no loading screen; add --verbose to see every file as it loads)
 ## ms = the stage, at = since the engine began. Every autoload over 10 ms has its own line; "pipelines" are the ones the graphics
 ## driver built during that stage (mesh + surface + draw + specialization), "reads" the mesh and picture memory by then.
 
@@ -48,6 +48,15 @@ func _init() -> void:
 	var G := root.get_node("Game")
 	while str(G.get("state")) != "title": await process_frame
 	_mark("title built", true)
+	if G.get("loading") != null and is_instance_valid(G.loading):   # as in the real game: -- --loading
+		var L: Node = G.loading; var gaps: Array = []
+		var got := [0, 0.0]
+		while is_instance_valid(L) and L.is_inside_tree():
+			got = [L.frames, L.worst]
+			var t := _ms(); await process_frame
+			if _ms() - t > 100.0: gaps.append(roundi(_ms() - t))
+		_mark("loading screen gone", true)
+		print("MARK   3D view let in over %d frames, longest %.0f ms; every frame over 100 ms: %s" % [got[0], got[1], gaps])
 	for i in 4:
 		await process_frame
 		RenderingServer.force_sync()
