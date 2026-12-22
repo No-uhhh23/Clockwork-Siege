@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless DPS check for every tower form and vow that shoots (troops excepted): one tower, one tough dummy at 60% of its range
 ## (standing, then walking across), 33 s of game time at 60 Hz. For the direct-fire kinds the measured damage per second must
-## match V6.2's own formula (stat dmg x1.3 x the form/element/balance multipliers x rate (whole frames at 60 Hz) x shots; crits off) within 20%;
+## match V6.2's own formula (a mortar's bomblets that reach the dummy included) (stat dmg x1.3 x the form/element/balance multipliers x rate (whole frames at 60 Hz) x shots; crits off) within 20%;
 ## the rest (beams, wisps, auras, pellets, traps) are reported. Prints TOWERS PASS / FAIL.
 ## Run: godot --headless --path . --script tests/towers_test.gd [-- --vows] [-- --ids=a,b]
 
@@ -41,6 +41,7 @@ func _init() -> void:
 		var rate := 1.0 / (ceilf((1.0 / float(st.get("rate", 1))) / (dt * t.rate_mul()) - 1e-6) * dt)
 		if st.get("streams"): rate *= float(st.streams)
 		var want := per * rate * shots * crit
+		if st.get("cluster") is Array: want *= 1.0 + _bomblets(st, KsU.rad(e) * 0.5)   # (a blast reaches a foe half its radius away)
 		if k == "hook":   # V6.2 ChainSaw: a tick every CHAIN_K.tick through the rip, x tipK on the foe at the tip; one lash a cycle
 			var CK: Dictionary = KsChainSaw.CHAIN_K
 			var cyc := maxf((0.5 / float(st.rate) + CK.out + CK.rip + CK.back) / t.rate_mul(), CK.out + CK.rip + CK.back)
@@ -100,3 +101,13 @@ func _init() -> void:
 	print("possess x%.2f %s" % [after / before, "ok" if pk else "FAIL"])
 	print("TOWERS %s: %d towers, %d failed" % ["PASS" if fails == 0 else "FAIL", n, fails])
 	quit(0 if fails == 0 else 1)
+
+## V6.2 Combat.detonate + splash: n bomblets land rr x (0.4 .. 1) away from the shell, each frac of its damage, 1 at the middle to half at the
+## edge of its own blast. The mean share of the shell's damage they add to a foe (of radius rad) standing where the shell came down.
+func _bomblets(st: Dictionary, rad: float) -> float:
+	var n: float = st.cluster[0]; var frac: float = st.cluster[1]; var rr: float = st.cluster[2]; var r := maxf(1.2, float(st.splash) * 0.55)
+	var sum := 0.0
+	for i in 1000:
+		var d := rr * (0.4 + 0.6 * (i + 0.5) / 1000.0)
+		if d < r + rad: sum += 1.0 - 0.5 * (d / (r + 0.01))
+	return n * frac * sum / 1000.0
