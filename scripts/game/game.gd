@@ -272,8 +272,7 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	if B.sword_start: _captain_to_gate(mi, run)
 	if story.want(): story.start()
 	Nb.do("Music", "want_map", [mi]); Nb.do("Music", "battle")
-	var reg: Variant = Nb.v("World", "region")
-	if reg is Dictionary and reg.get("ambience"): Nb.do("Sfx", "ambience", [str(reg.ambience)])
+	Nb.do("Sfx", "ambience", [str(Nb.v("World", "region_key"))])
 	Bus.emit("gameState", "battle")
 
 ## the captain stands outside the gate, facing the side the first wave comes from, and takes control (V6.2 swordStart)

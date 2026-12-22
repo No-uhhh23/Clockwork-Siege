@@ -51,6 +51,10 @@ static func setup_buses() -> void:
 	_add("SfxMix", "Master", [_comp(-16.0, 3.5, 5.0, 220.0), _comp(-5.0, 20.0, 1.0, 120.0), trim])
 	_add("Sfx", "SfxMix", [])
 	_add("Amb", "SfxMix", [])
+	for side in [["Amb_l", -0.6], ["Amb_r", 0.6]]:
+		var ap := AudioEffectPanner.new()
+		ap.pan = side[1]
+		_add(side[0], "Amb", [ap])
 	for pi in PANS.size():
 		for ai in AIR.size():
 			var fx: Array = []
@@ -100,6 +104,10 @@ static func sfx_bus(pan: float, d: float) -> StringName:
 		var f := clampf(14000.0 * pow(20.0 / d, 1.7), 650.0, 14000.0)
 		ai = 1 if f > 3600.0 else 2 if f > 1400.0 else 3
 	return StringName(bus_name(pi, ai))
+
+## The nature bus for a call at pan p: left, middle or right (no low-pass, the takes are recorded far off).
+static func amb_bus(p: float) -> StringName:
+	return &"Amb_l" if p < -0.33 else &"Amb_r" if p > 0.33 else &"Amb"
 
 ## Load an audio file by res path (imported resource), or null.
 ## Kept once loaded (~32 MB in all): a freed take is read from disk again, on the main thread, the next time it plays.
