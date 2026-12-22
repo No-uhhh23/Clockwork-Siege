@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --headless --path . --script tests/surge_fx_profile.gd -- [--n=300] [--steps=600] [--realm=3] [--seed=7] [--hz=60]
 ##     [--tier=high] [--enh=12] [--chain=24] [--every=20] [--barracks=10] [--vow=1]
 ## --barracks=N: the first N plots hold barracks (each evolved along another line; --vow=1: up to a vow) instead of guns.
+## --troops=gd: the troops' own GDScript instead of KsTroops (the same battle either way, compare in a parity copy).
 ## --chain=N: every so many steps the N foes nearest one of them bleed at 1 hp and it is killed: a blood-bloom chain, timed as "~chain".
 ## Also prints the tower damage, kills, shots and sounds, so a speed change that alters play shows up.
 
@@ -35,6 +36,7 @@ func _init() -> void:
 			"enh": enh = int(kv[1])
 			"barracks": barracks = int(kv[1])
 			"vow": vow = kv[1] == "1"
+			"troops": root.get_node("Units").native_on = kv[1] != "gd"
 			"chain": chain = int(kv[1])
 			"every": every = int(kv[1])
 	Engine.max_fps = 0
