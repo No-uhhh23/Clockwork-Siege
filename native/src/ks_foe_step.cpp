@@ -4,7 +4,6 @@
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string_name.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
-#include <algorithm>
 #include <cmath>
 #include <unordered_map>
 #include <vector>
@@ -116,7 +115,6 @@ void KsFoeStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pass1", "list", "dt", "sim_t", "freeze", "enemies", "castle", "csnap", "bosses", "cap", "mv"), &KsFoeStep::pass1);
 	ClassDB::bind_method(D_METHOD("grid_build", "mv"), &KsFoeStep::grid_build);
 	ClassDB::bind_method(D_METHOD("in_radius", "x", "z", "r"), &KsFoeStep::in_radius);
-	ClassDB::bind_method(D_METHOD("firsts", "x", "z", "rng", "k", "detect", "exclude"), &KsFoeStep::firsts);
 	ClassDB::bind_method(D_METHOD("find", "x", "z", "rng", "mode", "opts"), &KsFoeStep::find);
 	ClassDB::bind_method(D_METHOD("render", "list", "kinds", "view", "lod_k", "cam_on", "bosses_draw", "enemies"), &KsFoeStep::render);
 	ClassDB::bind_method(D_METHOD("pass2", "mv", "dt", "ctx", "world"), &KsFoeStep::pass2);
@@ -902,29 +900,6 @@ Array KsFoeStep::in_radius(double x, double z, double r) {
 	cand(x, z, r, ks);
 	Array out;
 	for (int k : ks) out.append(g_keep[k]);
-	return out;
-}
-
-// the k foes find(mode "first", ground, exclude) would return one after another, each excluded from the next search
-Array KsFoeStep::firsts(double x, double z, double rng, int k, bool detect, const Dictionary &exclude) {
-	if (!qn) qn = new QN();
-	const QN &Q = *qn;
-	std::vector<int> ks;
-	cand(x, z, rng, ks);
-	std::vector<std::pair<double, int>> v;   // way left to the castle, place in the search (a tie goes to the earlier one)
-	v.reserve(ks.size());
-	for (int i = 0; i < (int)ks.size(); i++) {
-		Object *e = g_obj[ks[i]];
-		if (e->get(Q.untargetable).booleanize() || e->get(Q.kite).booleanize()) continue;
-		if (!detect && e->get(Q.smoke).booleanize() && double(e->get(Q.reveal_t)) <= 0.0) continue;
-		if (!exclude.is_empty() && exclude.has(g_keep[ks[i]])) continue;
-		Object *P = e->get(Q.path);
-		v.emplace_back(double(P->get(Q.L)) - double(e->get(Q.s)), i);
-	}
-	const int m = std::min(k, (int)v.size());
-	std::partial_sort(v.begin(), v.begin() + m, v.end());
-	Array out;
-	for (int i = 0; i < m; i++) out.append(g_keep[ks[v[i].second]]);
 	return out;
 }
 

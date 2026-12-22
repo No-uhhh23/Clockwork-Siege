@@ -19,14 +19,13 @@ const double TAU_ = 6.28318530717958647692;
 struct SN {
 	StringName alive, kite, path, spawn_t, age, def, scale, _cdef, _under, _crad, _center, size, yaw, x, y, z, tx, tz,
 			at_wall, blocker, boss, follow_v, herd_v, v, v_want, press_t, stun_t, stagger_t, uid, cdx, cdz, s, sep, lane,
-			cap, L, STEP, n, rad, z0, z1, _cache_def, dead, leap_t, held, r;
+			cap, L, STEP, n, rad, z0, z1, _cache_def;
 	SN() :
 			alive("alive"), kite("kite"), path("path"), spawn_t("spawn_t"), age("age"), def("def"), scale("scale"), _cdef("_cdef"),
 			_under("_under"), _crad("_crad"), _center("_center"), size("size"), yaw("yaw"), x("x"), y("y"), z("z"), tx("tx"), tz("tz"),
 			at_wall("at_wall"), blocker("blocker"), boss("boss"), follow_v("follow_v"), herd_v("herd_v"), v("v"), v_want("v_want"),
 			press_t("press_t"), stun_t("stun_t"), stagger_t("stagger_t"), uid("uid"), cdx("cdx"), cdz("cdz"), s("s"), sep("sep"),
-			lane("lane"), cap("cap"), L("L"), STEP("STEP"), n("n"), rad("rad"), z0("z0"), z1("z1"), _cache_def("_cache_def"),
-			dead("dead"), leap_t("leap_t"), held("held"), r("r") {}
+			lane("lane"), cap("cap"), L("L"), STEP("STEP"), n("n"), rad("rad"), z0("z0"), z1("z1"), _cache_def("_cache_def") {}
 };
 SN *sn = nullptr;
 inline double f(Object *o, const StringName &k) { return double(o->get(k)); }
@@ -39,7 +38,6 @@ struct PathInfo { PackedFloat32Array cap; double L = 0, STEP = 0.25; int n = 2; 
 
 void KsCrowd::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("step_foes", "list", "dt", "enemies"), &KsCrowd::step_foes);
-	ClassDB::bind_method(D_METHOD("step_troops", "list", "cu"), &KsCrowd::step_troops);
 	ClassDB::bind_method(D_METHOD("state"), &KsCrowd::state);
 	ClassDB::bind_method(D_METHOD("get_pairs"), &KsCrowd::get_pairs);
 }
@@ -218,51 +216,6 @@ int KsCrowd::step_foes(const Array &list, double dt, Object *p_enemies) {
 		if (al > 1e-6) shove(e, qx, qz, by[i], i);
 	}
 	return n;
-}
-
-// Crowd.update's troop half: barracks troops and automatons against the bodies of the last step_foes; they mostly step aside.
-// cu = the automaton the captain drives (left out)
-void KsCrowd::step_troops(const Array &list, Object *cu) {
-	if (!sn || n == 0) return;
-	std::vector<int> hit;
-	for (int li = 0; li < list.size(); li++) {
-		Object *u = list[li];
-		if (b(u, sn->dead) || f(u, sn->leap_t) > 0 || (u == cu && cu)) continue;
-		double ur = f(u, sn->r);
-		if (!(ur > 0)) ur = 0.4;
-		const double ux0 = f(u, sn->x), uz0 = f(u, sn->z);
-		double ux = ux0, uz = uz0;
-		// Crowd.near: every body whose box meets the troop's, by x0 (20 = the longest body's half box)
-		hit.clear();
-		const double qx0 = ux - ur, qx1 = ux + ur, qz0 = uz - ur, qz1 = uz + ur;
-		auto it = std::lower_bound(order.begin(), order.end(), std::make_pair(float(qx0 - 20.0), -1));
-		for (; it != order.end(); ++it) {
-			const int B = it->second;
-			if (x0[B] > qx1) break;
-			if (x1[B] < qx0 || z0[B] > qz1 || z1[B] < qz0) continue;
-			hit.push_back(B);
-		}
-		if (hit.empty()) continue;
-		const double give = Array(u->get(sn->held)).size() ? 0.45 : 0.72;
-		for (int B : hit) {
-			// Crowd.seg2 from a point (float32 results, like _o)
-			const double c_x = ax[B], c_z = az[B], vx = double(bx[B]) - c_x, vz = double(bz[B]) - c_z, wx = ux - c_x, wz = uz - c_z;
-			const double c = vx * vx + vz * vz;
-			const double t = c < 1e-8 ? 0.0 : clampd((vx * wx + vz * wz) / c, 0, 1);
-			double nx = double(float(c_x + vx * t)) - double(float(ux)), nz = double(float(c_z + vz * t)) - double(float(uz));
-			const double mm = ur + double(r[B]), d2 = nx * nx + nz * nz;
-			if (d2 >= mm * mm) continue;
-			Object *e = E[B];
-			double dd = std::sqrt(d2);
-			if (dd < 1e-4) { const double yw = f(e, sn->yaw) + 1.57; nx = std::sin(yw); nz = std::cos(yw); dd = 0.0; }
-			else { nx /= dd; nz /= dd; }
-			const double pen = (mm - dd) * K, gu = b(e, sn->boss) ? 1.0 : give;
-			ux -= nx * pen * gu; uz -= nz * pen * gu;
-			shove(e, nx * pen * (1.0 - gu), nz * pen * (1.0 - gu), -1, B);
-		}
-		if (ux != ux0) u->set(sn->x, ux);
-		if (uz != uz0) u->set(sn->z, uz);
-	}
 }
 
 static PackedFloat32Array pack(const std::vector<float> &v, int n) {
