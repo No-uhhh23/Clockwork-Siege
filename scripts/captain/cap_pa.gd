@@ -160,7 +160,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 			_after(i * 0.04, func(): _fire_shot({ kind = "shuriken", scl = E.get("scl", A.get("scl", 1.0)), x = m.x, y = m.y, z = m.z, tx = tx, ty = ty, tz = tz,
 				speed = E.get("speed", A.speed), pierce = E.get("pierce", A.get("pierce", 1)), homing = A.get("homing", 0) if homing else 0, target = e if homing else null,
 				dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, radius = E.get("radius", 0.5), manual = true, st = { bleed = [dmg * 0.25, 3, 4] } }))
-		C.snd("whoosh", { x = C.x, z = C.z, possessed = true, heavy = true })
+		C.snd("capStar", { x = C.x, z = C.z, possessed = true, big = true })
 	else:
 		var n: int = int(E.get("n", 1))
 		var rx := cos(atan2(fx, fz))
@@ -183,10 +183,8 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 		if kind == "krocket":
 			C.fx("smoke", [m.x - fx * 1.4, m.y - 0.3, m.z - fz * 1.4, 5, 1.1, [0.55, 0.52, 0.5], 0.4, 1.2, 1.0])
 			C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.2]); C.fx("glow", [m.x, m.y, m.z, 1.2, [4, 2, 0.8], 0.12])
-			C.cam_shake(0.2)
 		if fam == "cast": C.fx("glow", [m.x, m.y, m.z, 1.1, A.get("glow", [2, 2, 4]), 0.14])
-		if not A.get("spin", false): C.snd(A.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })
-		if not A.get("spin", false) and kind == "bullet": C.cam_shake(0.08)
+		CapSnd.shot(C, A.get("sfx", "shot"), A.get("spin", false), true)
 
 func _fire_shot(shot: Dictionary) -> void:
 	shot.from = "pilot"

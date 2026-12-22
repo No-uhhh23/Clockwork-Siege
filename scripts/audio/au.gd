@@ -13,9 +13,15 @@ const AIR := [20500.0, 5200.0, 2200.0, 950.0]   # V6.2's air: 14000 * (AUD_AIR /
 
 ## V6.2's audio clock: real seconds, untouched by game speed, pause or frame drops.
 ## Under Movie Maker (--write-movie) the audio is mixed frame by frame, so the clock follows the frames instead.
+## Sims that run faster than life (tests/music_heat.gd) set `sim_now` and drive it themselves.
+static var sim_now := -1.0
+static var _movie_dt := 0.0
 static func now() -> float:
+	if sim_now >= 0.0: return sim_now
 	if Engine.get_write_movie_path() != "":
-		return Engine.get_process_frames() / float(ProjectSettings.get_setting("editor/movie_writer/fps", 60))
+		if _movie_dt <= 0.0 and Engine.get_process_frames() > 1:   # --fixed-fps wins over the project setting: ask a real frame
+			_movie_dt = (Engine.get_main_loop() as SceneTree).root.get_process_delta_time() / maxf(0.01, Engine.time_scale)
+		return Engine.get_process_frames() * (_movie_dt if _movie_dt > 0.0 else 1.0 / float(ProjectSettings.get_setting("editor/movie_writer/fps", 60)))
 	return Time.get_ticks_usec() / 1000000.0
 
 ## Web Audio's setTargetAtTime as a per-frame step: move v toward target with time constant tc.
@@ -45,12 +51,19 @@ static func setup_buses() -> void:
 	lp.resonance = 0.6
 	_add("Score", "MusicMix", [lp])
 	_add("Stingers", "MusicMix", [])
-	# the SFX path: bus compressor (-16 dB, 3.5:1, 5/220 ms) -> limiter (-5 dB, 20:1, 1/120 ms) -> trim 0.92
+	# the SFX path: bus compressor (-16 dB, 3.5:1, 5/220 ms) -> limiter (-5 dB, 20:1, 1/120 ms) -> trim 1.45 (V6.2: 0.92; its sounds were lost under the score)
 	var trim := AudioEffectAmplify.new()
-	trim.volume_db = linear_to_db(0.92)
+	trim.volume_db = linear_to_db(1.45)
 	_add("SfxMix", "Master", [_comp(-16.0, 3.5, 5.0, 220.0), _comp(-5.0, 20.0, 1.0, 120.0), trim])
+	# the captain's own weapons: past the battle's compressor, which flattened a musket to the level of a knife. A slower, higher
+	# one lets each blow's first 10 ms through whole
+	_add("SfxOwn", "Master", [_comp(-9.0, 3.0, 12.0, 160.0)])
 	_add("Sfx", "SfxMix", [])
 	_add("Amb", "SfxMix", [])
+	for side in [["Amb_l", -0.6], ["Amb_r", 0.6]]:
+		var ap := AudioEffectPanner.new()
+		ap.pan = side[1]
+		_add(side[0], "Amb", [ap])
 	for pi in PANS.size():
 		for ai in AIR.size():
 			var fx: Array = []
@@ -101,6 +114,10 @@ static func sfx_bus(pan: float, d: float) -> StringName:
 		ai = 1 if f > 3600.0 else 2 if f > 1400.0 else 3
 	return StringName(bus_name(pi, ai))
 
+## The nature bus for a call at pan p: left, middle or right (no low-pass, the takes are recorded far off).
+static func amb_bus(p: float) -> StringName:
+	return &"Amb_l" if p < -0.33 else &"Amb_r" if p > 0.33 else &"Amb"
+
 ## Load an audio file by res path (imported resource), or null.
 ## Kept once loaded (~32 MB in all): a freed take is read from disk again, on the main thread, the next time it plays.
 static var _streams := {}
@@ -129,6 +146,12 @@ static var _warm_set := {}
 static var _warm_todo: Array[String] = []
 static func warm_takes(paths: Array) -> void:
 	for p in paths: _warm_set[p] = true
+
+## one more take wanted later on (the captain's new weapon): now if it is already read from disk, else as soon as it is
+static func warm_more(p: String) -> void:
+	if _warm_set.has(p): return
+	_warm_set[p] = true
+	if _streams.has(p): _warm_todo.append(p)
 
 static func warm_step() -> void:
 	if _warm_todo.is_empty(): return

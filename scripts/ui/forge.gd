@@ -79,7 +79,7 @@ func _start() -> void:
 		var d := Panel.new(); d.custom_minimum_size = Vector2(16, 16); d.add_theme_stylebox_override("panel", _pip_box(Color(1, 1, 1, 0.08)))
 		_pips.add_child(d)
 	_body.add_child(_pips)
-	var msg := Kit.rich("[center][color=#a89c86]Strike when the spark crosses the gold · [key]Space[/key] or click[/color][/center]", 14)
+	var msg := Kit.rich("[center][color=#bdb19b]Strike when the spark crosses the gold · [key]Space[/key] or click[/color][/center]", 14)
 	_body.add_child(msg)
 	var foot := Kit.hbox(18); foot.alignment = BoxContainer.ALIGNMENT_END
 	var q := Kit.btn("Quick temper", "", _quick, "", 13); q.flat = true; q.tooltip_text = "Upgrade at once, without tempering"

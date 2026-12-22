@@ -61,6 +61,18 @@ func flow(x: float, z: float, field := 0) -> Vector2:
 
 func build(W) -> Array:
 	var t0 := Time.get_ticks_usec()
+	var nat := KsMath.nat()
+	if nat:
+		var r: Array = nat.nav(W, W.map, W.PLAY.r + 3.0, W.R_WALL + 0.5, W.map_seed)
+		blocked = r[0]; clr = r[1]; fields = r[2]
+	else: _fields_gd(W)
+	dist = fields[0]
+	_routes(W)
+	ms = (Time.get_ticks_usec() - t0) / 1000.0
+	return routes
+
+## blocked, clr and the three distance fields. KsLoad.nav (native/src/ks_load.cpp) does the same: change both, then load_test
+func _fields_gd(W) -> void:
 	var NN := N * N
 	var B := PackedByteArray(); B.resize(NN)
 	var mp: Dictionary = W.map
@@ -121,9 +133,11 @@ func build(W) -> Array:
 	fields = []
 	for v in 3:
 		fields.append(_dijkstra(W, v))
-	dist = fields[0]
+
+## every camp's routes, traced down the distance fields
+func _routes(W) -> void:
 	routes = []
-	var spawns: Array = mp.spawns
+	var spawns: Array = W.map.spawns
 	for si in spawns.size():
 		var sp: Array = spawns[si]
 		var mine: Array = []
@@ -145,8 +159,6 @@ func build(W) -> Array:
 		for pts in mine:
 			var all := ext.duplicate(); all.append_array(pts)
 			routes.append({"si": si, "pts": all, "ext_n": ext.size()})
-	ms = (Time.get_ticks_usec() - t0) / 1000.0
-	return routes
 
 func _dijkstra(W, variant: int) -> PackedFloat32Array:
 	var NN := N * N

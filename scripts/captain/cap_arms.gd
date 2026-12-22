@@ -17,7 +17,7 @@ const VM_POSE := { bow = [0.03, -0.13, -0.5, 1.15, 0.02, 0, 0.6], gun = [0.13, -
 var main := "blade"
 var si := {}          # line -> carried form index
 var lv := {}          # line -> upgrade level (old scale, Arms.lvE)
-var blade_tier := 3   # the katana line's look at evo 0 (ARMOR_SETS.weapon tier: 0 stick, 1 bokken, 2.. katanas)
+var blade_tier := 3   # the sword's look before its first form: 1 a plain sword, 3-12 katanas (0 a stick, 2 a wooden sword: not used), kept by Captain.sync_blade
 var aimK := 0.0
 var fireT := 0.0
 var spinV := 0.0
@@ -65,47 +65,47 @@ func cycle(C) -> void:
 	set_main(C, order[(order.find(main) + 1) % order.size()])
 
 # ---------------------------------------------------------------- the katana's edge and its flying slash (V6.2 42500-42598)
-const SWORD_BEAT := 1.5   # batch 39: the sword beats the best ranged line's single-target rate at the same level by this much
 const ARMS_LV_G := 1.1
-var _em := {}
+## Dec 22 (Noah: "every weapon is as powerful as it should be when it should be"): ONE growth curve for all six lines, at the old
+## scale's level e (0-24, half the shown level): x2.71 at 0, x29.6 at 24 as before, +4% a shown level and a clear step at each new
+## form (V6.2's curve came from the bow, sling and spear tables: a new form could make the sword weaker). What sets the lines and
+## forms apart is LINE_POWER / the hammer's and axes' own "m" numbers, tuned from tests/arms_power.gd (HANDOFF "Levelling and weapon power").
+const GROW0 := 2.71
+const GROW24 := 29.6
+const FORM_STEP := 1.12   # what reaching a new form adds on top, all at once
+## ranged damage of each form at growth 1; a form carried after a newer one is won keeps up by itself (same growth)
+const RANGED_POWER := { bow = [15.0, 5.6, 4.3, 3.2], sling = [16.0, 9.0, 5.8, 4.6, 3.0], spear = [2.9, 5.5, 4.8, 2.2, 1.35] }
+const STAB_POWER := 2.2
+const BLADE_POWER := [1.0, 1.15, 1.3, 1.5]
+const TWIN_KAT := { dmg = 1.25, rate = 1.06, twin = 0.8 }   # V6.2 MELEE_TWINKAT: the two great katanas, per blade (V6.2 dmg 1.9: x3 in one level here)
 
 ## batch 42: the melee line in his hand (the katana when a ranged line is carried)
 func melee_line() -> String: return main if is_melee() else "blade"
 func lv_e(k: String) -> float: return float(lv.get(k, 0))
+## the newest form level l has won (the carried one, si, can be older)
+func top_form(k: String) -> int: return clampi(int(floor(minf(lv_e(k), 24.0) / 5.0 + 1e-9)), 0, paths()[k].stages.size() - 1)
 
-## a path's power at cycle 0 (single-target damage a second): what the sword's edge is measured against
-func pow0(k: String, si: int, w: float) -> float:
-	var stg: Array = paths()[k].stages
-	var last := stg.size() - 1
-	if si > last: w += (si - last) * 5.0; si = last   # batch 53: a line with fewer forms grows its last one
-	var S: Dictionary = stg[si]
-	var r := si * 5.0 + w
-	var K: Array = KsData.table("ranged_k").get(k, [])
-	var kk: float = float(K[si]) if si < K.size() else 1.0
-	return float(S.get("dmg", 1.0)) * (1.0 + 0.07 * w + 0.04 * r) * kk * float(S.get("rate", 1.0)) * (1.0 + 0.03 * w) * float(S.get("n", 1))
+static func growth(l: float) -> float:
+	var L := clampf(l, 0.0, 24.0)
+	var f := minf(4.0, floorf(L / 5.0 + 1e-9))
+	return GROW0 * pow(GROW24 / GROW0 / pow(FORM_STEP, 4.0), L / 24.0) * pow(FORM_STEP, f)
 
-## batch 39 (Noah: "The captains sword needs a heavy damage upgrade"): SWORD_BEAT x the best single-target rate any ranged line has at
-## the SAME level over the katana combo's own rate (HP_BAR.capDps): x2.1 at level 0, ~x12 at 24, past the top with the + levels
-func edge_mul() -> float:
-	var ml := melee_line()
-	var l := lv_e(ml)
-	var ck := "%s%s" % [ml, l]
-	if _em.has(ck): return _em[ck]
-	var L := minf(l, 24.0)
-	var top := clampi(int(floor(L / 5.0)), 0, 4)
-	var w := L - top * 5.0
-	var best := 0.0
-	for k in ["bow", "sling", "spear"]:
-		if paths().has(k): best = maxf(best, pow0(k, top, w))
+## past level 48 (e 24) every level keeps adding (V6.2 Arms.prestige, ARMS_PLUS)
+static func prestige(l: float) -> Dictionary:
 	var x := maxf(0.0, l - 24.0)
-	var P := 1.0
-	if x > 0.0:
-		var PL: Dictionary = KsData.table("arms_plus")
-		var rt: Array = PL.get("rate", [0.015, 1.0])
-		P = pow(ARMS_LV_G, x) * (1.0 + minf(float(rt[1]), float(rt[0]) * x))
-	var cap_dps := float(KsData.table("hp_bar").get("capDps", 6.5))
-	_em[ck] = SWORD_BEAT * best / cap_dps * P
-	return _em[ck]
+	if x <= 0.0: return { dmg = 1.0, rate = 1.0, range = 1.0, splash = 1.0, speed = 1.0, pierce = 0 }
+	var P: Dictionary = KsData.table("arms_plus")
+	var g := func(a: Array) -> float: return 1.0 + minf(float(a[1]), float(a[0]) * x)
+	return { dmg = pow(ARMS_LV_G, x), rate = g.call(P.rate), range = g.call(P.range), splash = g.call(P.splash), speed = g.call(P.speed), pierce = int(floorf(x / float(P.pierceEvery))) }
+
+## the melee edge: every cut, slam and chop of his own is multiplied by it
+func edge_mul() -> float:
+	var l := lv_e(melee_line())
+	var P := prestige(l)
+	return growth(l) * float(P.dmg) * float(P.rate)
+
+## the edge on blows that aren't cuts (the dash, the plunge, the quake): his own only, not an automaton's or a squad's
+func own_edge(C) -> float: return edge_mul() if C.pilot == null and C.cmd == null else 1.0
 
 func slash_of(l: float) -> Dictionary:
 	var L := minf(l, 24.0)
@@ -114,34 +114,36 @@ func slash_of(l: float) -> Dictionary:
 	return { w = (1.8 + L * 0.42) * (1.0 + minf(0.5, 0.008 * x)), range = (9.0 + L * 0.85) * (1.0 + minf(0.6, 0.01 * x)), pierce = 99 if L >= 20 else 2 + int(floor(L)),
 		dmg = (0.45 + L * 0.035) * P, col = [4, 1.2, 0.9] if L >= 20 else ([1.6, 2.4, 4.2] if L >= 15 else ([3.6, 3, 1.4] if L >= 10 else [2.6, 3.2, 3.6])) }
 
-## batch 20: thrown only by the charged iai dash (ch = charge 0..1): a crescent a blade's edge thick, flying low along the ground
+## batch 20: thrown only by the charged iai dash (ch = charge 0..1): a crescent a blade's edge thick, flying low along the ground.
+## Dec 22 (Noah: the slashes come later): a plain sword throws nothing; the dash's slash is won with the Wind Edge (level 10)
 func swing_slash(C, yaw_: float, ch := 1.0) -> void:
 	var l := lv_e(melee_line())
-	if l <= 0.0 or C.pilot != null or C.cmd != null: return
+	if main != "blade" or stage_idx("blade") < 1 or C.pilot != null or C.cmd != null: return
 	var L := slash_of(l)
 	C.fx_after(0.05, func():
 		var fx := sin(yaw_)
 		var fz := cos(yaw_)
 		var y: float = C.y + 0.95
 		var shot := { kind = "slash", scl = L.w, sy = 1, x = C.x + fx, y = y, z = C.z + fz, tx = C.x + fx * (L.range + 1.0), ty = y, tz = C.z + fz * (L.range + 1.0),
-			speed = 30.0 + l * 0.6, pierce = L.pierce, radius = L.w * 0.45, dmg = C.dmg_base * maxf(L.dmg, 0.6 * edge_mul()) * (1.2 + 1.8 * ch),
+			speed = 30.0 + l * 0.6, pierce = L.pierce, radius = L.w * 0.45, dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch),
 			dtype = "pierce", src = C.src, range = L.range, hug = 0.95, st = {}, from = "captain" }   # batch 39: the dash slash follows the sword's power
 		var cb: Node = C._n("Combat")
 		if cb and cb.has_method("fire"): cb.fire(shot)
 		else: Bus.emit("captainShot", shot)
-		C.snd("slashBig" if l >= 10 else "slash", { x = C.x, z = C.z, possessed = true }))
+		C.snd("capWave", { x = C.x, z = C.z, possessed = true, big = l >= 10 }))
 
-## Arms.rangedStats at level lv (the form's own power x RANGED_K, as V6.2)
+## Arms.rangedStats at level lv: the shared growth x the form's own power; levels inside a form quicken the hands a little (3% each,
+## taken back out of the damage, so a new form never hits for less a second than the last level of the old one)
 func ranged_stats(k: String = main) -> Dictionary:
 	var ST := stage(k)
-	var L := minf(float(lv.get(k, 0)), 24.0)
-	var top := stage_idx(k)
-	var within := L - top * 5.0
-	var mul := (1.0 + 0.07 * within + 0.04 * L)
-	var K: Array = KsData.table("ranged_k").get(k, [])
-	var kk: float = K[top] if top < K.size() else 1.0
-	return { mul = mul, dmg = float(ST.dmg) * mul * kk, rate = float(ST.rate) * (1.0 + 0.03 * within), range = float(ST.get("range", 50)),
-		splash = float(ST.get("splash", 0.0)), speed = float(ST.get("speed", 60)), pierce = int(ST.get("pierce", 1)) }
+	var l := lv_e(k)
+	var P := prestige(l)
+	var si_ := stage_idx(k)
+	var quick := 1.0 + 0.03 * maxf(0.0, minf(l, 24.0) - top_form(k) * 5.0)
+	var RP: Array = RANGED_POWER.get(k, [1.0])
+	var mul: float = growth(l) / GROW0 * float(P.dmg)
+	return { mul = mul, dmg = float(ST.dmg) * mul * float(RP[mini(si_, RP.size() - 1)]) / quick, rate = float(ST.rate) * quick * float(P.rate), range = float(ST.get("range", 50)) * float(P.range),
+		splash = float(ST.get("splash", 0.0)) * float(P.splash), speed = float(ST.get("speed", 60)) * float(P.speed), pierce = mini(999, int(ST.get("pierce", 1)) + int(P.pierce)) }
 
 func _mk(o: Dictionary) -> CapPose:
 	var d := { L = 1, spPitch = 0.04 }
@@ -229,6 +231,8 @@ func update(C, dt: float, real_dt: float) -> void:
 		var rate: float = maxf(0.3, ranged_stats().rate)
 		var k: String = tp.wkey() if tp else main
 		if aimK > 0.5: reload_tick(C, k, shots, clampf(1.0 - fireT * rate, 0.0, 1.0), 1.0 / rate, true)
+		elif tp and not _pend.is_empty():   # firing without a pause, the last steps (nock, draw) happen while the next shot is on its way
+			reload_tick(C, k, shots - 1, lerpf(_pend_q, 0.999, clampf((C.sim_t - shot_t) / maxf(0.02, _pend[0][0] - shot_t), 0.0, 1.0)), tp.cy_span, false)
 		elif tp and tp.cy_r >= shot_t - 1e-6: reload_tick(C, k, shots, tp.cy_q, tp.cy_span, false)
 	spinA = fmod(spinA + spinV * 40.0 * dt, TAU)
 	if want or aimK > 0.5:
@@ -268,7 +272,7 @@ func reload_tick(C, k: String, n: int, p: float, span: float, fp: bool) -> void:
 func aim_point(C, rng: float) -> Dictionary:
 	var cam: Camera3D = C.camera
 	var o: Vector3 = cam.global_position if cam else Vector3(C.x, C.y + 2.2, C.z)
-	var d: Vector3 = -cam.global_basis.z if cam else Vector3(sin(C.cam_yaw), 0, cos(C.cam_yaw))
+	var d: Vector3 = (C.aim_dir if C.aim_dir != Vector3.ZERO and C.ctl else -cam.global_basis.z) if cam else Vector3(sin(C.cam_yaw), 0, cos(C.cam_yaw))
 	var tg := rng
 	var s := 2.0
 	while s <= rng:
@@ -311,11 +315,13 @@ func shoot(C) -> void:
 	# batch 32: out of first person the shot leaves when he lets it go (a quick draw, the sling's last turn, the top of the whip)
 	var d: float = C.tpa.shot_delay() if aimK <= 0.5 and C.tpa else 0.0
 	if d > 0.0:
+		_pend_q = C.tpa.cy_q
 		_pend.append([C.sim_t + d, C])
 		return
 	_go(C)
 
 var _pend := []
+var _pend_q := 0.0        # how far the reload had come when that shot was called
 var side_n := 0           # batch 47: which gun of the pair fired last (1 = the left)
 const RANGED_BURST := { r = 1.6, frac = 0.5 }   # V6.2: half damage within 1.6 m so a shot thins a crowd
 const TWIN_MINI := { rate = 1.3, dmg = 1.0 / 2.6 }
@@ -332,10 +338,10 @@ func stab(C, ST: Dictionary) -> void:
 	var S: Dictionary = ST.stab
 	var RS := ranged_stats()
 	stabT = 1.0 / (float(S.rate) * RS.rate / float(ST.rate))   # level ups quicken it as they quicken the shot
-	stab_a = { t = 0.0, hit = false, S = S, mul = RS.mul, bleed = ST.get("bleed", false) }
+	stab_a = { t = 0.0, hit = false, S = S, mul = RS.mul * STAB_POWER, bleed = ST.get("bleed", false) }
 	C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, 0.6); C.combat_t = C.sim_t
 	if C.tpa: C.tpa.stab_t0 = C.sim_t
-	C.snd("whoosh", { possessed = true, x = C.x, z = C.z })
+	C.snd("capSwSpear", { possessed = true, x = C.x, z = C.z })
 
 func _stab_step(C, dt: float) -> void:
 	stab_a.t += dt
@@ -385,11 +391,12 @@ func _stab_hit(C) -> void:
 			e.flinch = 1.0
 			if small: e.staggerT = maxf(float(e.get("staggerT", 0.0)), 0.18)
 		C.fx("dir_sparks", [e.x - fx * r * 0.7, hy, e.z - fz * r * 0.7, -fx, 0.3, -fz, 7, 5.0, [2.8, 2.3, 1.6], 0.25, 0.08])
-		if i == 0: C.cut_snd(e, {})
-		if not C.ev(e, "alive", true): C.on_cut(e)
+		C.snd("capHitSpear", { possessed = true, x = e.x, z = e.z, big = not small, gainK = 1.0 if i == 0 else 0.55 })
+		if not C.ev(e, "alive", true): CapSnd.kill(C, e); C.on_cut(e)
 	if list.size():
-		C._game("hit_stop", [0.04])
-		C.cam_shake(0.1)
+		var F: Dictionary = Captain.FEEL.stab
+		C._game("hit_stop", [F.stop])
+		C.cam_shake(F.shake); C.cam_push(fx, 0.0, fz, F.push); C.view_kick(-0.3, 0.0, 0.0, 1.5)
 		C._foot_hit()
 
 ## batch 47: the last form of the bow and the sling lines is a pair (a minigun / a launcher in each hand)
@@ -453,13 +460,11 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 		C.fx("muzzle", [m.x + fx * mo, m.y, m.z + fz * mo, fx, 0.0, fz, (0.8 if ST.get("spin") else 2.0 if ST.get("scope") else 1.5) * (1.0 if tp else 0.45)])
 		if ST.get("smoke"): C.fx("smoke", [m.x + fx * (mo + 0.2), m.y, m.z + fz * (mo + 0.2), 3, 0.8, [0.6, 0.58, 0.55], 0.4, 1.2, 0.6])
 	if ST.get("wave"): blast50(C, m, fx, fz, mo, tp)
-	elif ST.get("scope"): C.cam_shake(0.12)
 	if ST.get("rocket"):
 		C.fx("smoke", [m.x - fx * 2.0, m.y, m.z - fz * 2.0, 2, 0.6, [0.55, 0.52, 0.5], 0.35, 0.7, 0.8])
 		C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.7 if tp else 0.7])
 		if tp: C.fx("muzzle", [m.x - fx * 1.75, m.y, m.z - fz * 1.75, -fx, 0.05, -fz, 1.2])
-		C.cam_shake(0.15)
-	if not ST.get("spin"): C.snd(ST.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })   # batch 35: the minigun is MiniRoar's
+	CapSnd.shot(C, ST.get("sfx", "shot"), ST.get("spin", false))   # batch 35: the minigun's voice is MiniRoar's
 
 ## batch 50: the Siegebreaker's report: white-cyan flash, the brake's side blasts, a shock ring, dust round him, a hard kick, then steam
 func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool) -> void:
@@ -477,7 +482,6 @@ func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool) -> void:
 	if y - gy < 3.0 and C.fx_spend(3):
 		C.fx("ring", [C.x, C.ground_y(C.x, C.z) + 0.1, C.z, 2.4, [1.0, 0.95, 0.85], 0.32, 1.1])
 		C.fx("smoke", [x, gy + 0.25, z, 5, 1.1, [0.6, 0.56, 0.5], 0.4, 1.0, 0.5])
-	C.cam_shake(0.3 if tp else 0.24)
 	kick = minf(1.6, kick + 0.35)
 	C.fx_after(0.34, func():
 		if aimK > 0.5 or C.tpa == null: return
