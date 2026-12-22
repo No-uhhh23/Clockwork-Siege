@@ -104,15 +104,28 @@ func _init() -> void:
 			if e.node: e.node.visible = true
 	# the katana's edge (Arms.edgeMul) grows with the blade line's level; the charged iai throws the flying slash
 	C.arms.lv["blade"] = 0.0
-	C.arms._em.clear()
 	var em0: float = C.arms.edge_mul()
 	C.arms.lv["blade"] = 24.0
 	var em24: float = C.arms.edge_mul()
-	# V6.2's formula on its own tables: level 0 the spear's twin javelins (1.5 x 1.35 x 2 x 2.9) set it, level 24 the minigun bow
-	# (V6.2's "x2.1 / ~x12" comment predates batch 50's spear and bow changes)
-	_check(absf(em0 - 2.71) < 0.02 and absf(em24 - 29.6) < 0.2, "katana edge x%.2f at level 0, x%.2f at 24 (V6.2 formula 2.71 / 29.6)" % [em0, em24])
+	_check(absf(em0 - 2.71) < 0.02 and absf(em24 - 29.6) < 0.2, "katana edge x%.2f at level 0, x%.2f at 24 (V6.2's own ends: 2.71 / 29.6)" % [em0, em24])
+	# Dec 22: every level of every line hits harder than the one before, new forms clearly so, also past the top
+	var up_ok := true
+	for k in ["blade", "hammer", "axe", "bow", "sling", "spear"]:
+		var was := 0.0
+		C.arms.main = k
+		for l in 80:
+			C.arms.lv[k] = l * 0.5
+			C.arms.si[k] = C.arms.top_form(k)
+			var now: float = C.arms.edge_mul()
+			if not C.arms.is_melee(k):
+				var RS: Dictionary = C.arms.ranged_stats(k)
+				now = RS.mul * RS.dmg * RS.rate / (RS.dmg * C.arms.stage(k).rate)
+			if now <= was: up_ok = false; print("  %s level %d: %.2f after %.2f" % [k, l, now, was])
+			was = now
+		C.arms.lv[k] = 0.0; C.arms.si[k] = 0
+	C.arms.main = "blade"
+	_check(up_ok, "every weapon level is stronger than the one before")
 	C.arms.lv["blade"] = 0.0
-	C.arms._em.clear()
 
 	# 5. leap: face the tower, F: in; F again: out
 	var t: Dictionary = S.tower_stub.list[0]
@@ -139,9 +152,23 @@ func _init() -> void:
 	_check(shots >= 1 and C.arms.aimK > 0.5 or shots >= 1, "ranged: %d shots fired (aimK %.2f)" % [shots, C.arms.aimK])
 	for i in 30: _tick()
 	C.arms.set_main(C, "blade", 0)
-	_check(max_waves > 0, "the katana's flurry throws white waves (%d at once)" % max_waves)
-
 	for e in S.enemies.list: home.append(Vector2(e.x, e.z))
+	# Dec 22: the plain sword throws no white slashes; they come with its forms (dash: 1, finisher: 2, every cut: 3)
+	var plain: int = max_waves
+	var by_form := []
+	for f in [0, 1, 2, 3, 4]:
+		_revive()
+		C.arms.set_main(C, "blade", f)
+		C.x = 0; C.z = -3; C.y = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null; C.combo_n = 0
+		C.art.waves.clear(); max_waves = 0
+		for i in 150:
+			if i % 17 == 0 and i < 51: C.inp.atk_down = true; C.inp.atk = true; C.inp.atk_held = 0.0
+			_tick()
+			C.inp.atk = false
+		by_form.append(max_waves)
+	_check(plain == 0 and by_form[0] == 0 and by_form[1] == 0 and by_form[2] > 0 and by_form[3] > 0 and by_form[4] >= by_form[3], "white slashes only from the Gale Nodachi on (at once, by form: %s)" % [by_form])
+	C.arms.set_main(C, "blade", 0); C.art.waves.clear()
+
 	# 7. the hammer: hold LMB -> charge to level 2+, let go -> the leap slam lands and flings foes
 	_revive()
 	C.arms.set_main(C, "hammer", 0)

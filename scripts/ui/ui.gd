@@ -570,7 +570,7 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	var P: Dictionary = A.PATHS[k]
 	var col := Color(P.col)
 	var lv: int = int(S.lv[k]); var top: int = A.top_idx(k); var si: int = A.stage_idx(k); var S0: Dictionary = P.stages[si]
-	var c: int = A.arms_cost(lv); var on: bool = S.main == k; var last: int = A.last(k)
+	var c: int = A.line_cost(k); var on: bool = S.main == k; var last: int = A.last(k)
 	var can_pick := top >= 1
 	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(372, 0)
 	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
@@ -631,7 +631,7 @@ func _throw_card(A: Node, S: Dictionary, id: String) -> Control:
 	if not A.has(id): return _unknown_card(180)
 	var T: Dictionary = A.THROWS[id]
 	var col := Color(T.col)
-	var lv: int = int(S.tlv[id]); var c: int = A.throw_cost(lv); var on: bool = S.thr == id; var px: int = lv - A.THROW_MAX
+	var lv: int = int(S.tlv[id]); var c: int = A.throw_cost_of(id); var on: bool = S.thr == id; var px: int = lv - A.THROW_MAX
 	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(180, 0)
 	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
 	p.add_theme_stylebox_override("panel", sb)

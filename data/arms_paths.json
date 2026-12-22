@@ -8,27 +8,27 @@
    {
     "name": "Katana",
     "ico": "a_katana",
-    "desc": "Your sword. Upgrades sharpen every cut. Hold LMB and release to dash: the dash throws a flying slash."
+    "desc": "Your sword. Upgrades sharpen every cut. Hold LMB and release to dash straight through your foes."
    },
    {
     "name": "Wind Edge",
     "ico": "a_windedge",
-    "desc": "A slender sky-steel blade with a cloud guard. Slashes fly further and cut through more foes."
+    "desc": "A slender sky-steel blade with a cloud guard. The charged dash now throws a flying slash."
    },
    {
     "name": "Gale Nodachi",
     "ico": "a_gale",
-    "desc": "A broad grooved blade with a swept guard. Slashes grow to twice your height."
+    "desc": "A broad grooved blade with a swept guard. The last cut of a flurry lets a white slash fly."
    },
    {
     "name": "Storm Cleaver",
     "ico": "a_cleaver",
-    "desc": "A heavy dark cleaver with lightning on its edge. Huge crackling slashes that cleave whole lines."
+    "desc": "A heavy dark cleaver with lightning on its edge. Every cut lets a white slash fly."
    },
    {
     "name": "Heaven Splitters",
     "ico": "a_splitters",
-    "desc": "Two radiant great katanas, one in each hand, each nearly twice a katana’s length. Both cut in every swing; the dash rips both across at once."
+    "desc": "Two radiant great katanas, one in each hand, each nearly twice a katana’s length. Both cut in every swing, and white slashes fly from each of them."
    }
   ]
  },
@@ -399,7 +399,7 @@
     "name": "Twin Hatchets",
     "ico": "a_twinhatchet",
     "m": {
-     "dmg": 1.75,
+     "dmg": 1.45,
      "rate": 0.95,
      "bleed": 0.2,
      "twin": 0.65
@@ -411,7 +411,7 @@
     "name": "Twin War Axes",
     "ico": "a_twinwar",
     "m": {
-     "dmg": 1.9,
+     "dmg": 1.5,
      "rate": 0.95,
      "bleed": 0.25,
      "twin": 0.8

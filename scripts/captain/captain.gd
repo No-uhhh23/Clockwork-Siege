@@ -336,6 +336,7 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 	rig = CapRig.new()
 	var lk := gear_look()
 	_look_key = lk
+	sync_blade()
 	if lk != "": rig.load_look(stage, arms.weapon_id(), "looks", lk)
 	else: rig.load_look(stage, arms.weapon_id())
 	parent.add_child(rig.root)
@@ -403,6 +404,7 @@ func refresh_stats(rebuild = false) -> void:
 	hop_range = HOP_RANGE + pw.call("leap") + 4.0 * cs.call("flag_n", "leap")
 	reach = 2.4 + pw.call("reach")
 	if hp > 0.0 and old_max > 0.0: hp = minf(hp_max, hp + maxf(0.0, hp_max - old_max))
+	if sync_blade() and rig != null and pilot == null and arms.main == "blade" and arms.stage_idx("blade") == 0: rig.set_weapon(arms.weapon_id())
 	if rebuild and rig != null and pilot == null:
 		var lk := gear_look()
 		if lk != "" and (rebuild is String and rebuild == "force" or lk != _look_key):
@@ -443,6 +445,18 @@ func lv() -> int: return int(cap_level(float(_save_data().get("capXp", 0))).lv)
 func look_stage() -> int:
 	var base: int = CAP_STAGE_BASE[tier]
 	return clampi(maxi(base, mini(1 + (lv() - 1) / 3, base + 3)), 1, 10)
+
+## the sword in his hand follows his sword gear: a plain sword first, a katana from sword upgrade 10 on, finer ones every 5 (V6.2 went
+## stick, plain, wooden sword, then a katana at 15: a step back in the middle, and a stick was the "Katana" of the weapon screen).
+## True when it changed
+func sync_blade() -> bool:
+	var Ar := _n("Armory")
+	if not look_from_gear or Ar == null or not Ar.has_method("look_tier"): return false
+	var t: int = Ar.look_tier("weapon")
+	t = 1 if t < 2 else maxi(3, t)
+	if t == arms.blade_tier: return false
+	arms.blade_tier = t
+	return true
 
 ## batch 16: in a battle his look is his armour's (assets/models/looks/t<N>: every slot at tier N; N = the armour-weighted average
 ## of the five slots' look tiers, as capLookSets weighs his build). "" = no Armory or look_from_gear off: the stage looks.
@@ -1190,7 +1204,7 @@ func quake(A, Q: Dictionary, off: float) -> void:
 	var cx := x + fx_ * off
 	var cz := z + fz_ * off
 	var gy := ground_y(cx, cz)
-	var dmg: float = dmg_base * float(Q.dmg) * dmg_mul()
+	var dmg: float = dmg_base * float(Q.dmg) * dmg_mul() * (arms.own_edge(self) if A != null and A.get("player", false) else 1.0)   # Dec 22: his own quakes grow with the weapon
 	var qr: float = float(Q.r)
 	var Cb := _n("Combat")
 	for_foes(cx, cz, qr + 2.0, func(e):
@@ -1226,7 +1240,7 @@ func quake(A, Q: Dictionary, off: float) -> void:
 func iai_pop(A: Dictionary) -> void:
 	A.popped = true
 	var s_ = strike_src()
-	var dmg: float = dmg_base * (2.6 + 3.4 * A.ch) * dmg_mul()
+	var dmg: float = dmg_base * (2.6 + 3.4 * A.ch) * dmg_mul() * (arms.own_edge(self) if A.get("player", false) else 1.0)   # Dec 22: the dash grows with the weapon
 	var dx := sin(yaw)
 	var dz := cos(yaw)
 	var n := 0
@@ -1646,7 +1660,6 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 	if A.player and GF: GF.hit(self, e, dmg, crit > 0.0, A)   # batch 15: gear abilities
 	if not ev(e, "alive", true):
 		on_cut(e)
-		if A.player: _gear_kill(e)
 	if A.first:
 		A.first = false
 		if _pw("chain") > 0.0 and Cb and Cb.has_method("chain"): Cb.chain(s_, e, 4, dmg * 0.6, 8, 0.85, "magic", {}, {}, false)   # batch 12: helmet maxed
@@ -1664,13 +1677,9 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 
 ## a foe falls to his hand (blade, wave, slam or thrown axe)
 ## rams cut down by his own hand earn captain XP (bigger rams more; hordes by their lean share); levels and looks follow
-## a kill by one of his arts (hammer, axes, waves): it counts as his cut and feeds the gear (V6.2 onCut + GearFX.kill)
+## a kill by one of his arts (hammer, axes, waves): it counts as his cut and feeds the gear (on_cut calls GearFX.kill, once a kill)
 func art_kill(e) -> void:
 	on_cut(e)
-	_gear_kill(e)
-func _gear_kill(e) -> void:
-	var GF := _n("GearFX")
-	if GF: GF.kill(self, e)
 func gear_dmg_mul() -> float:
 	var GF := _n("GearFX")
 	return GF.dmg_mul() if GF and pilot == null else 1.0
