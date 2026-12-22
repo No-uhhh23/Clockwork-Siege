@@ -47,7 +47,7 @@ func _ready() -> void:
 	badge.add_child(h)
 	badge.anchor_top = 1; badge.anchor_bottom = 1; badge.offset_left = 22; badge.offset_top = -150; badge.offset_bottom = -150; badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(badge)
-	prompt = Kit.on_world(Kit.rich("", 17, Color("#ffe7c2")))
+	prompt = Kit.on_world(Kit.rich("", 26, Color("#ffe7c2")))
 	prompt.custom_minimum_size.x = 600
 	prompt.anchor_left = 0.5; prompt.anchor_right = 0.5; prompt.anchor_top = 0.5; prompt.anchor_bottom = 0.5
 	prompt.offset_left = -300; prompt.offset_right = 300; prompt.offset_top = 150
@@ -131,7 +131,7 @@ func update(dt: float) -> void:
 			"castle":
 				pr = "[key]E[/key] Enter the castle"
 				if Nb.do("Castle", "keep_ready", [], false): pr += "     [key]R[/key] Man the keep"
-	if _k.get("pr") != pr: _k.pr = pr; prompt.text = "[center]%s[/center]" % Kit.markup(pr, 15) if pr != "" else ""
+	if _k.get("pr") != pr: _k.pr = pr; prompt.text = "[center]%s[/center]" % Kit.markup(pr, 26) if pr != "" else ""
 	# the weapon in hand
 	var ar: Variant = Nb.gv(C, "arms", null)
 	if ar is Object:
@@ -153,7 +153,7 @@ func update(dt: float) -> void:
 			if nm != P.name: bits.append(P.name)
 			if ar.paths().keys().filter(func(q): return Arms.has(q)).size() > 1: bits.append("[key]Z[/key] switch")
 			if bits.size():
-				var sub := Kit.rich("[color=#bdb19b]%s[/color]" % " · ".join(bits), 12); sub.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line, however long
+				var sub := Kit.rich("[color=#bdb19b]%s[/color]" % " · ".join(bits), 15); sub.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line, however long
 				vb.add_child(sub)
 			hb.add_child(vb); box.add_child(hb)
 			arms.add_child(box)

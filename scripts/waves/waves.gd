@@ -19,6 +19,10 @@ const WAVE_BIG_REACH := 5
 const SZ_ORD := ["XS", "S", "M", "L", "XL", "XXL"]
 const WARLORD_EVERY := 5
 const MID_BOSS_K := 0.45
+## The realm's own boss at its last wave carries at least this share of the wave's hit points (less what the giants beside him carry), as the
+## giants do with GIANT.share. Without it his strength ignored how far the siege had grown: realm 3's boss had 20k at wave 50, its giant at
+## wave 38 had 270k. His escort is already cut to 40% of a normal wave. Not in V6.2.
+const BOSS_SHARE := [0.5, 0.35]   # alone, at least beside giants
 const FOE_FRESH := 10
 const EARLY_SHARE := 0.12
 const HEART_EVERY := 10
@@ -435,6 +439,7 @@ func _make0(mi: int, w: int, opts: Dictionary) -> Dictionary:
 			g_share += sh
 			giants.append({"id": it[0], "scale": it[1], "hp": maxf(whp * sh, float(BOSS_DEFS[it[0]].hp) * (hpm / hp_at(mi)) * GIANT.hpK * pow(it[1], 1.2) * sqrt(vl))})
 		g_share = minf(0.45, g_share)
+	var boss_floor: float = wave_hp_of.call(1.0) * maxf(BOSS_SHARE[1], BOSS_SHARE[0] - g_share) if boss != null and not free and w == W else 0.0
 	# the warband's brutes
 	var brutes: Variant = null
 	var b_share := 0.0
@@ -533,7 +538,7 @@ func _make0(mi: int, w: int, opts: Dictionary) -> Dictionary:
 	_sk = 1.0; _d0 = NAN
 	return {"groups": groups, "theme": res.theme, "boss": boss, "boss_k": boss_k, "warlord": warlord, "heart": heart, "brutes": brutes, "b_share": b_share,
 		"giants": giants, "titans": titans, "dread": dr, "dread_join": dr_join, "boss_gate": b_gate, "gates": all_gates, "hp_mul": hpW,
-		"boss_hp": hpm / hp_at(mi), "spd_mul": spd_mul(mi, w), "w": w, "surge": surge_k > 1.0}
+		"boss_hp": hpm / hp_at(mi), "boss_floor": boss_floor, "spd_mul": spd_mul(mi, w), "w": w, "surge": surge_k > 1.0}
 
 # ------------------------------------------------------------------------------------------------- compose (the organic wave)
 func compose(mi: int, w: int, Dd: float, hpm: float, bud: float, vl := 1.0) -> Dictionary:

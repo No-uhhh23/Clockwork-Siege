@@ -25,13 +25,25 @@ func _init() -> void:
 	var z0: float = C.z
 	var maxjerk := 0.0
 	var v_prev := 0.0
+	var slide := 0.0
+	var knee := Vector2(9, 0)
+	var a_prev := [Vector3.INF, Vector3.INF]
 	C.inp.move = Vector2(0, 1)
 	for i in 60:
 		_tick()
 		var v := Vector2(C.mvx, C.mvz).length()
 		if i > 2: maxjerk = maxf(maxjerk, absf(v - v_prev))
+		if i > 25:   # CapBody: a foot on the ground stays where it landed, and the knees give
+			for f in 2:
+				var a: Vector3 = Vector3(C.x, C.y, C.z) + Basis(Vector3.UP, C.vyaw) * (C.body.out[f] * C.rig.scl)
+				if a.y < C.body.ankle * C.rig.scl + 0.02 and a_prev[f].y < C.body.ankle * C.rig.scl + 0.02: slide = maxf(slide, Vector2(a.x - a_prev[f].x, a.z - a_prev[f].z).length() / DT)
+				a_prev[f] = a
+				var kn: float = absf(C.rig.skel.get_bone_pose_rotation(C.rig.bi["legL.shin" if f == 0 else "legR.shin"]).get_angle())
+				knee = Vector2(minf(knee.x, kn), maxf(knee.y, kn))
 		v_prev = v
 	var ran: float = absf(C.z - z0)
+	_check(slide < 2.0, "planted feet don't slide (%.2f m/s at a %.1f m/s run)" % [slide, v_prev])
+	_check(knee.x < 0.8 and knee.y > 1.5, "knees bend %d to %d degrees through the stride" % [rad_to_deg(knee.x), rad_to_deg(knee.y)])
 	_check(ran > 8.0 and ran < 10.5, "run 1 s covers %.2f m (want ~9)" % ran)
 	_check(maxjerk < 1.2, "run speed changes smoothly (largest step %.2f m/s)" % maxjerk)
 	C.inp.move = Vector2.ZERO

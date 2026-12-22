@@ -31,6 +31,7 @@ var build := 0.0
 var bi := {}              # bone name -> index
 var rest := {}            # bone name -> rest position (parent space)
 var ko := true
+var feet: CapBody = null       # set for one apply(): where the ankles go (his knees bend to it); null = the pose's own leg angles
 var _ko_t := []
 var _ky := PackedFloat64Array(); var _kx := PackedFloat64Array(); var _kz := PackedFloat64Array(); var _kc := PackedFloat64Array()   # _ko_t's columns, for _deep
 var arms := {}            # "R"/"L" -> { up, fore, hand (bone idx), S (shoulder in spine space), koT, pen }
@@ -194,8 +195,8 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 		gp += Vector3(-v2.x, hh2 - v2.y + P.bdUp, -v2.z)
 	g.transform = Transform3D(gb * Basis.from_scale(Vector3.ONE * scl), gp)
 
-	var hips_pos := Vector3(rest.hips.x, CR.HIP + P.hipY, rest.hips.z)
-	var hips_b := _eul(P.hipPitch, P.hipYaw, 0)
+	var hips_pos := Vector3(rest.hips.x + P.hipX, CR.HIP + P.hipY, rest.hips.z + P.hipZ)
+	var hips_b := _eul(P.hipPitch, P.hipYaw, P.hipRoll)
 	_bone("hips", hips_b, hips_pos)
 	var sp := Vector3(P.spPitch, P.spYaw - P.hipYaw, P.spRoll)
 	if hit_jolt > 0.0:
@@ -218,8 +219,14 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 	_bone("spine", spine_b)
 	spine_t = Transform3D(hips_b, hips_pos) * Transform3D(spine_b, rest.spine)
 	_bone("neck", _eul(P.headPitch - P.spPitch * 0.6, -P.spYaw * 0.55 + float(extras.get("headYaw", 0.0)), -P.spRoll * 0.6))
-	_bone("legL.thigh", _eul(-P.lt - P.hipPitch, 0, P.la)); _bone("legL.shin", _eul(P.lk, 0, 0)); _bone("legL.foot", _eul(P.lt - P.lk + P.lf, 0, 0))
-	_bone("legR.thigh", _eul(-P.rt - P.hipPitch, 0, -P.ra)); _bone("legR.shin", _eul(P.rk, 0, 0)); _bone("legR.foot", _eul(P.rt - P.rk + P.rf, 0, 0))
+	if feet != null:
+		var hips := Transform3D(hips_b, hips_pos)
+		_leg("L", hips, feet.out[0], feet.turn[0], feet.pitch[0], P.la)
+		_leg("R", hips, feet.out[1], feet.turn[1], feet.pitch[1], -P.ra)
+		feet = null
+	else:
+		_bone("legL.thigh", _eul(-P.lt - P.hipPitch, 0, P.la)); _bone("legL.shin", _eul(P.lk, 0, 0)); _bone("legL.foot", _eul(P.lt - P.lk + P.lf, 0, 0))
+		_bone("legR.thigh", _eul(-P.rt - P.hipPitch, 0, -P.ra)); _bone("legR.shin", _eul(P.rk, 0, 0)); _bone("legR.foot", _eul(P.rt - P.rk + P.rf, 0, 0))
 
 	weapon.transform = Transform3D(Basis(P.q), P.h)
 	if bd and P.bdW > 0.5:   # the weapon stays where it would be if he stood upright (its head in the ground)
@@ -281,6 +288,28 @@ func _shoulder(sd: String) -> Quaternion:
 	var tw := _swing.inverse() * qn
 	var ang := wrapf(2.0 * atan2(tw.y, tw.w), -PI, PI)
 	return _swing * Quaternion(Vector3.UP, ang * 0.35)
+
+## a leg by two bones: the ankle at A (g space), the foot turned by yaw and tipped by pitch (+ = toes down), the knee the foot's way
+func _leg(side: String, hips: Transform3D, A: Vector3, yaw: float, pitch: float, open: float) -> void:
+	var H := hips * (rest["leg%s.thigh" % side] as Vector3)
+	var d := A - H
+	var l := clampf(d.length(), 0.2, CR.THIGH + CR.SHIN - 0.004)
+	d = d.normalized()
+	var ky := yaw + open * 0.6
+	var fwd := d.cross(Vector3(cos(ky), 0, -sin(ky))).normalized()   # square to the leg, so a foot kicked up in front or behind can't flip the knee
+	var x := (CR.THIGH * CR.THIGH - CR.SHIN * CR.SHIN + l * l) / (2.0 * l)
+	var K := H + d * x + fwd * sqrt(maxf(0.0, CR.THIGH * CR.THIGH - x * x))
+	var X := (-d).cross(fwd).normalized()
+	var T := _down(H - K, X)
+	var S := _down(K - (H + d * l), X)
+	var i: int = bi["leg%s.thigh" % side]
+	skel.set_bone_pose_rotation(i, (hips.basis.inverse() * T).get_rotation_quaternion())
+	skel.set_bone_pose_rotation(bi["leg%s.shin" % side], (T.inverse() * S).get_rotation_quaternion())
+	skel.set_bone_pose_rotation(bi["leg%s.foot" % side], (S.inverse() * (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch))).get_rotation_quaternion())
+
+static func _down(up: Vector3, X: Vector3) -> Basis:
+	var Y := up.normalized()
+	return Basis(X, Y, X.cross(Y).normalized())
 
 ## World transform of a point in g space (for blade sweeps, trails, muzzles)
 func to_world(p: Vector3) -> Vector3:

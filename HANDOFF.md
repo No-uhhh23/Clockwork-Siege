@@ -9,6 +9,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
+**Captain's motion: DONE (Dec 22)**: planted feet, bending knees, a real stride, hips behind his blows (`scripts/captain/cap_body.gd`). See "Captain's motion".
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
 **HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
@@ -349,6 +350,16 @@ Perf's governor is off under `--headless` (no frames to measure; sims in one fra
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
+### Key prompts (thread "Enlarge key prompts and teach upgrading", Dec 22)
+- `[key]F[/key]` in any `Kit.markup` text draws a key cap picture, `KEY_K` (1.75) times as tall as the text; LMB / RMB / Wheel / Mouse draw a
+  mouse with that button lit. `[key]WASD[/key]` or `[key]G T[/key]` draw several. Pictures: `assets/ui/keys/<id>.svg`, 53 of them, made by
+  `tools/icons/key_caps.py` (import them with mipmaps on). An unknown key falls back to the old text box.
+- A button whose text ends in a key (`Kit.btn("Weapons  [I]", ...)`) gets the cap by itself; `Kit.key_on(button, "J")` for others,
+  `Kit.key_cap("T", 28)` for a cap alone. Never print a key as plain text.
+- Sizes: the prompt under the crosshair and the leap tag are 26 px text (46 px caps) at 1080p, everything doubles at 4K; the goal line 22,
+  guide cards, exit line and tower strip 20, the drum 19.
+- Pictures of all of them in a real battle: `tests/prompt_shots.gd -- --out=... [--size=3840x2160] [--only=tower,leap]` (~70 s).
+
 ## World, Nav, Cam (thread "Port world, navigation and camera")
 
 Autoloads `World` (scripts/world/world.gd), `Nav` (scripts/world/nav.gd), `Cam` (scripts/world/cam.gd); helpers `KsMath`
@@ -501,6 +512,17 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - **Still open**: nothing in brief 3 or 13. Visual polish waits on the FX thread (it draws what KsU.fx sends). Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
   (Units), real FX/Ground calls (FX).
 
+## Captain's motion (Dec 22, Noah: "the captain is stiff ... knees bend when he is attacking and when he runs around it looks realistic")
+
+`scripts/captain/cap_body.gd` (CapBody = `Captain.body`) finishes his pose just before `CapRig.apply`: it places both ankles and
+`CapRig._leg` bends the knees to them (`rig.feet`, good for one apply; without it the pose's leg angles are used, as in the story and menus).
+- RUN: the feet follow a path tied to his real speed, so a planted foot doesn't slide; chest against hips, elbows bent, a lone sword trails
+  behind him. Sideways and backwards too. STAND: feet stay put in the world and step after him. FREE: air, dodge, whirlwind.
+- Blows: the hips go back and up in the wind-up, forward and down in the strike, on a spring. The chest and head are sprung as well.
+- It never touches `sample_pose` / `blade_at`: hits, damage and timing are the same as before (measured on 7 weapons, same seed).
+- Piloted automatons keep V6.2's leg code in `Captain.pose`. Cadence on foot is `6.5 + 0.55 x speed` (was 0.42).
+- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow). captain_test checks the slide and the knees.
+
 ## Captain + Arms (Phase 2, thread 4)
 
 Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
@@ -600,8 +622,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   carry across the view change) and past village_out hands him back in control (villageOut). Tab/C (take_control) from inside the
   wall = pop_out: just outside on the side he came in from (castle_from), clear of towers. Q in the village: pop_out / leap_out
   (a leap over the wall toward the nearest foe, land_out). The wall is solid on foot in battle, with V6.2 batch 53 breaches
-  (Walls.holes(): in through a hole, solid from inside except at a hole, the keep solid). Still open: Esc in the village (Game's
-  g_pause owns Esc), enshrining a carried relic at the wall, the courtyard's Castle.hideFoot.
+  (Walls.holes(): in through a hole, solid from inside except at a hole, the keep solid). Esc in the village (`esc_village`)
+  and enshrining a carried relic at the wall (Loot.enshrine_carried) are done.
 - Chunk 17: orders when he isn't driven (V6.2 moveTo / goHome / fetch / requestTower / setChase / updateAI): `move_to(x, z, kind,
   target)`, `go_home()`, `fetch(item)` (drops the order when Loot.relics/gears no longer hold it), `request_tower(t, {player})` (leap
   if in hop range, else run for it; player = chase: the view follows him, leap in at 7 m), and out past 8.6 m from the castle he
@@ -1440,6 +1462,12 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 
 ## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
 Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- **Realm bosses (Dec 22)**: the last wave's own great engine now has at least `Waves.BOSS_SHARE` of the wave's hit points. V6.2 gave only the
+  giants that rule, so his strength ignored how far the siege had grown. Realm 3, late towers (bot captain): 20k -> 2.1M hit points; he is hit
+  for 20-34 s after a 50-68 s march and falls 38-51 m out; the castle stayed at 100% through wave 50 (2 runs). Realms 6 and 12 were won once each,
+  he fell in 34 s and 22 s. These runs used `--hold` (castle propped at half): realm 3 touched the prop once, in wave 14, well before the boss. Mid-realm bosses (wave 25) and endless are unchanged.
+- Difficulty, realms 2-12, waves 1-20 (`captain_campaign.gd`, one run each, player levels estimated): no realm is a jump. Its captain used to
+  ignore flying foes; realm 11 then fell at wave 18 in 2 of 3 runs, and held in 2 of 2 once he hits them.
 - `KsLook._grade` has a twin in C++ (`KsLoad.lut`), and the game uses the C++ one: change both, rebuild `bin/`, run load_test.
 - Colours handed to a plain `vec3` shader uniform (no `: source_color`) must be vectors (`KsU.lin`), never a linear `Color`: Godot
   darkens a `Color` once more. This had made the sky and water of every realm far too dark until Dec 22 (blood red in autumn).

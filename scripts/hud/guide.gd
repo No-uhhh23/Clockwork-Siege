@@ -302,9 +302,9 @@ func _ready() -> void:
 	var h := Kit.hbox(12)
 	c_ico = Kit.icon("odachi", Kit.GOLD2, 40); c_ico.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var v := Kit.vbox(4)
-	c_title = Kit.label("", 18, Kit.GOLD2, Kit.serif_b)
-	c_text = Kit.rich("", 15); c_text.custom_minimum_size.x = 330
-	c_sub = Kit.rich("", 13, Kit.DIM); c_sub.custom_minimum_size.x = 330
+	c_title = Kit.label("", 22, Kit.GOLD2, Kit.serif_b)
+	c_text = Kit.rich("", 20); c_text.custom_minimum_size.x = 440
+	c_sub = Kit.rich("", 16, Kit.DIM); c_sub.custom_minimum_size.x = 440
 	var f := Kit.hbox(10)
 	c_foot = Kit.label("", 11, Kit.DIM); c_foot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var off := Kit.btn("Hide tips", "", func(): off_tips(); Nb.sfx("ui"); Hud.toast("Tips hidden · turn them back on in Settings"), "", 11); off.flat = true
@@ -327,15 +327,15 @@ func _ready() -> void:
 	lh.add_child(l_n); lh.add_child(l_dots); lh.add_child(sk)
 	var lb := Kit.hbox(12)
 	l_ico = Kit.icon("m_wave", Kit.GOLD2, 44)
-	l_title = Kit.label("", 22, Kit.PAPER, Kit.serif_b)
+	l_title = Kit.label("", 26, Kit.PAPER, Kit.serif_b)
 	lb.add_child(l_ico); lb.add_child(l_title)
-	l_keys = Kit.rich("", 15); l_keys.custom_minimum_size.x = 380
-	l_sub = Kit.rich("", 13, Kit.DIM); l_sub.custom_minimum_size.x = 380
+	l_keys = Kit.rich("", 20); l_keys.custom_minimum_size.x = 480
+	l_sub = Kit.rich("", 16, Kit.DIM); l_sub.custom_minimum_size.x = 480
 	var lp := Kit.hbox(8)
 	l_bar = Kit.pbar(0, Kit.GOLD2, 6); l_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l_bar_n = Kit.label("", 12, Kit.PAPER)
 	lp.add_child(l_bar); lp.add_child(l_bar_n); lp.name = "prog"
-	l_why = Kit.label("", 13, Kit.DIM); l_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l_why.custom_minimum_size.x = 380
+	l_why = Kit.label("", 16, Kit.DIM); l_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l_why.custom_minimum_size.x = 480
 	for c in [lh, lb, l_keys, l_sub, lp, l_why]: lv.add_child(c)
 	lcard.add_child(lv)
 	lcard.anchor_left = 0; lcard.anchor_top = 0.24; lcard.anchor_bottom = 0.24; lcard.offset_left = 18   # left, where the tips stand: the wave banners own the middle
@@ -365,6 +365,7 @@ func _ready() -> void:
 		if _pp != null and _pp != t and clock - _pp_t < 3: flag("hop")
 		flag("possess")))
 	_offs.append(Bus.on("enhance", func(_a = null, _b = null, _c = null): l_flags.enhance = 1))
+	_offs.append(Bus.on("upgradedAll", func(_a = null, _b = null, _c = null): flag("upall")))
 	_offs.append(Bus.on("thrown", func(_a = null, _b = null, _c = null): if l_active: l_flags.thrown = int(l_flags.get("thrown", 0)) + 1))
 	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): reset()))
 
@@ -427,7 +428,7 @@ func render(m: String) -> void:
 	var sb: String = cur.sub.call(m) if cur.has("sub") else ""
 	if tx + "|" + sb != _k:
 		_k = tx + "|" + sb
-		c_text.text = Kit.markup(tx, 15); c_sub.text = Kit.markup(sb, 13); c_sub.visible = sb != ""
+		c_text.text = Kit.markup(tx, 20); c_sub.text = Kit.markup(sb, 16); c_sub.visible = sb != ""
 
 func _busy() -> bool:
 	return UI.mode != "none" or UI.get("pause_open") or get_tree().paused or Nb.v("Battle", "state", "") in ["victory", "defeat"] or (Hud.intro and Hud.intro.hold)
@@ -546,7 +547,7 @@ func l_render() -> void:
 	var key := k + "|" + sb + "|" + str(p)
 	if key == _k: return
 	_k = key
-	l_keys.text = Kit.markup(k, 15); l_sub.text = Kit.markup(sb, 13); l_sub.visible = sb != ""
+	l_keys.text = Kit.markup(k, 20); l_sub.text = Kit.markup(sb, 16); l_sub.visible = sb != ""
 	var lp := lcard.find_child("prog", true, false) as Control
 	lp.visible = p != null
 	if p != null: l_bar.value = float(p[0]) / maxf(1, float(p[1])); l_bar_n.text = "%d / %d" % [p[0], p[1]]

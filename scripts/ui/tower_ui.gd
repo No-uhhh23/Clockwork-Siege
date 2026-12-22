@@ -340,8 +340,8 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 			b.add_theme_stylebox_override("pressed", Kit._box(Color(0.3, 0.22, 0.1, 0.9), Kit.GOLD2, 1, 8, Vector4(6, 3, 6, 3)))
 			b.pressed.connect(func(): t.mode = m; t.mode_set = true; t.target = null; Nb.sfx("ui"); redraw.call())
 			tg.add_child(b)
-		var tl := Kit.label("TARGET [T]", 10, Kit.DIM); tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tg.add_child(tl)
+		var tl := Kit.label("TARGET", 10, Kit.DIM); tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tg.add_child(tl); tg.add_child(Kit.key_cap("T", 28))
 		v.add_child(tg)
 	# stat icons
 	var SI := {"Damage": "rs_sword", "Strike": "rs_sword", "Caltrops": "rs_sword", "Rate": "t_rate", "Range": "t_range", "Kills": "t_kill", "Squad": "t_squad"}

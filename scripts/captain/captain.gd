@@ -147,6 +147,7 @@ var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
 var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
+var body := CapBody.new(self)   # his feet, knees, hips and stride (cap_body.gd); the automaton keeps V6.2's legs
 var shadow: CapShadow   # V6.2 CapShadow: the contact blob under him
 var pa: CapPA   # the ranged automata, worked (cap_pa.gd)
 var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
@@ -1026,7 +1027,7 @@ func update_control(real_dt: float, dt: float) -> void:
 	var spd := Vector2(mvx, mvz).length()
 	if spd > 0.4:
 		var st0 := step_t
-		step_t += dt * (6.5 + spd * 0.42) * (0.62 if pilot != null else 1.0)
+		step_t += dt * ((6.5 + spd * 0.42) * 0.62 if pilot != null else 6.5 + spd * 0.55)
 		if pilot != null and floori(st0 / PI) != floori(step_t / PI): pilot_step()
 	else: step_t = damp(step_t, round(step_t / PI) * PI, 10, dt)
 	if (stance and not sprinting or charging) and free and not whirl:
@@ -1915,6 +1916,7 @@ func update_leap(real_dt: float, dt: float) -> void:
 	x = lerpf(L.ax, L.bx, k); z = lerpf(L.az, L.bz, k)
 	y = lerpf(L.ay, L.by, k) + sin(L.k * PI) * L.h
 	if randf() < 0.6 * fx_k(): fxa(&"add", [x, y + 1.2, z, 0, 0, 0, 0.3, 0.5, 0.05, [2.4, 2.0, 1.2], 0.5])
+	body.reset()
 	P.copy_from(CapMoves.CP.axLeap if rig.weaponL else CapMoves.CP.leap)
 	rig.apply(P, Vector3(x, y, z), yaw, sin(L.k * PI) * -0.5)
 	if L.k >= 1.0:
@@ -2315,7 +2317,7 @@ func pose(real_dt: float, dt: float) -> void:
 	var near := sim_t - combat_t < 3.0 or nearest_foe(9.0) != null
 	guard_k = damp(guard_k, 1.0 if near or guard or act != null else 0.0, 6, real_dt)
 	block_k = damp(block_k, 1.0 if guard and (act == null or act.kind == "pose") else 0.0, 16, real_dt)
-	_base.lerp_from(carry_pose(), stance_pose(), guard_k)
+	_base.lerp_from(carry_pose(), stance_pose(), guard_k if pilot != null else guard_k * (1.0 - body.run_k))
 	var rng := not arms.is_melee()
 	if rng and pilot != null:   # batch 34: the automaton WORKS its gun, bow, stars or spells (PA)
 		var rdy: bool = pa.aimK > 0.05 or (ctl and inp.atk) or sim_t - pa.relT < 0.6 or nearest_foe(12.0) != null
@@ -2360,7 +2362,8 @@ func pose(real_dt: float, dt: float) -> void:
 			var tk := sin(PI * flip_k)
 			P.lt += 1.35 * tk; P.rt += 1.45 * tk; P.lk += 1.7 * tk; P.rk += 1.8 * tk; P.spPitch += 0.55 * tk; P.headPitch += 0.35 * tk
 			P.free += Vector3(0, -0.35 * tk, 0.3 * tk)
-	elif mk > 0.02 and (A == null or A.kind == "pose" or A.kind == "iaiCharge"):
+	elif pilot == null and body.mode == CapBody.RUN: pass   # CapBody runs him
+	elif pilot != null and mk > 0.02 and (A == null or A.kind == "pose" or A.kind == "iaiCharge"):
 		# batch 26/42/43: the run: smooth curves, the thigh drives through faster than it recovers, the knee folds as the thigh swings forward
 		var spr := 1.0 if sprinting else 0.0
 		var amp := (0.64 + 0.16 * spr) * minf(1.0, mk)
@@ -2414,6 +2417,8 @@ func pose(real_dt: float, dt: float) -> void:
 		P.spPitch += lz * 0.35 * env; P.spRoll -= lx * 0.3 * env; P.hipY -= 0.16 * env; P.lk += 0.4 * env; P.rk += 0.4 * env
 	throws.throw_pose(P)   # the ninja throw: the free hand throws, the chest winds into it
 	smooth_body(P, dt)
+	if pilot == null: body.step(P, dt)
+	else: body.reset()
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
 	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir), tpa.extras() if rng else {})
 	if rng and pilot == null: tpa.post()
@@ -2439,6 +2444,7 @@ func smooth_body(Q: CapPose, dt: float) -> void:
 		return
 	var k1 := 1.0 - exp(-dt * 22.0)
 	for k in CapPose.SMOOTH:
+		if pilot == null and k in CapBody.SPRUNG: continue   # on CapBody's spring
 		_ps[k] += (Q.get(k) - _ps[k]) * k1
 		Q.set(k, _ps[k])
 	if rig.weaponL: _ps_free = Q.free

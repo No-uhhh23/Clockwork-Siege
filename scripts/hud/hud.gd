@@ -177,18 +177,18 @@ func build() -> void:
 	_anchor(stack, 0.5, 0, 0, 72, true); root.add_child(stack)
 	boss_col = Kit.vbox(6); boss_col.custom_minimum_size.x = 520; boss_col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(boss_col)
-	goal_l = Kit.on_world(Kit.rich("", 17, Kit.PAPER)); goal_l.visible = false
+	goal_l = Kit.on_world(Kit.rich("", 22, Kit.PAPER)); goal_l.visible = false
 	stack.add_child(goal_l)
 	toasts = Kit.vbox(6)
 	stack.add_child(toasts)
 	banner_l = Control.new(); banner_l.set_anchors_preset(Control.PRESET_FULL_RECT); banner_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner_l)
 	cards = Kit.vbox(6); _anchor(cards, 0, 0, 16, 64); cards.custom_minimum_size.x = 300; root.add_child(cards)
-	key_l = Kit.on_world(Kit.rich("", 16)); key_l.visible = false; key_l.custom_minimum_size.x = 520
+	key_l = Kit.on_world(Kit.rich("", 22)); key_l.visible = false; key_l.custom_minimum_size.x = 760
 	_anchor(key_l, 0.5, 1, 0, -210, true); root.add_child(key_l)
 	# --- the war drum: calls the next wave (it starts by itself when the ring runs out)
 	ready_btn = Button.new()
-	ready_btn.custom_minimum_size = Vector2(300, 64)
+	ready_btn.custom_minimum_size = Vector2(330, 64)
 	ready_btn.add_theme_stylebox_override("normal", Kit._box(Color(0.06, 0.04, 0.03, 0.86), Color(Kit.GOLD, 0.5), 1, 32, Vector4(70, 8, 18, 8)))
 	ready_btn.add_theme_stylebox_override("hover", Kit._box(Color(0.16, 0.1, 0.06, 0.92), Kit.GOLD2, 1, 32, Vector4(70, 8, 18, 8)))
 	ready_btn.pressed.connect(func(): if Nb.do("Battle", "callWave", [], false): Nb.sfx("ui"))
@@ -197,15 +197,15 @@ func build() -> void:
 	var rr := ready_ring   # (bound to this ring: a rebuilt HUD's old ring must not draw on the new one)
 	rr.draw.connect(func(): _draw_ring(rr))
 	ready_btn.add_child(ready_ring)
-	ready_l = Kit.rich("", 15); ready_l.position = Vector2(70, 10); ready_l.custom_minimum_size = Vector2(220, 0)
+	ready_l = Kit.rich("", 19); ready_l.position = Vector2(70, 0); ready_l.custom_minimum_size = Vector2(250, 64); ready_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ready_btn.add_child(ready_l)
 	_anchor(ready_btn, 0.5, 1, 0, -150, true); root.add_child(ready_btn)
-	auto_btn = CheckButton.new(); auto_btn.text = "Auto-skip break  [J]"
-	auto_btn.add_theme_font_size_override("font_size", 15)
+	auto_btn = CheckButton.new(); auto_btn.text = "Auto-skip break"
+	auto_btn.add_theme_font_size_override("font_size", 16); Kit.key_on(auto_btn, "J")
 	auto_btn.toggled.connect(func(on): if Nb.node("Battle") and Nb.node("Battle").has_method("setAuto"): Nb.do("Battle", "setAuto", [on]) else: Save.settings().autoWave = on)
 	_anchor(auto_btn, 0.5, 1, 0, -112, true); root.add_child(auto_btn)
 	# --- left: the way out, the captain
-	exit_l = Kit.on_world(Kit.rich("", 16)); exit_l.custom_minimum_size.x = 300; exit_l.visible = false
+	exit_l = Kit.on_world(Kit.rich("", 20)); exit_l.custom_minimum_size.x = 420; exit_l.visible = false
 	_anchor(exit_l, 0, 1, 18, -170); root.add_child(exit_l)
 	cap_card = Kit.panel(0, "Strip"); cap_card.custom_minimum_size.x = 290
 	cap_k = Kit.label("⚔", 22, Kit.GOLD2); cap_n = Kit.label("You", 14)
@@ -395,7 +395,7 @@ func keys(id: String, txt: String, dur := 7.0) -> void:
 	var S := Save.settings()
 	if not S.get("hints", true) or Save.data.tutorial.get(id) or not key_l: return
 	Save.data.tutorial[id] = 1; Save.persist()
-	key_l.text = "[center]%s[/center]" % Kit.markup(txt, 15)
+	key_l.text = "[center]%s[/center]" % Kit.markup(txt, 22)
 	key_l.visible = true; key_l.modulate.a = 1
 	var tw := key_l.create_tween()
 	tw.tween_interval(dur); tw.tween_property(key_l, "modulate:a", 0.0, 0.7)
@@ -522,7 +522,7 @@ func _update_ready() -> void:
 		_c.ready = key
 		ready_btn.visible = show; auto_btn.visible = show
 		ready_l.text = "[b]%s[/b]  [key]Enter[/key]%s" % [label, "\n[color=#bdb19b][font_size=14]starts by itself in %s[/font_size][/color]" % secs if secs != "" else ""]
-		ready_l.text = Kit.markup(ready_l.text, 15)
+		ready_l.text = Kit.markup(ready_l.text, 19)
 	if show:
 		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
 		_ring_gold = bon > 0.001 or (st == "prep" and not prep_started)
@@ -556,7 +556,7 @@ func _update_goal() -> void:
 	if _c.get("goal") != g:
 		_c.goal = g
 		goal_l.visible = g != ""
-		goal_l.text = "[center]%s[/center]" % Kit.markup(g, 16)
+		goal_l.text = "[center]%s[/center]" % Kit.markup(g, 22)
 
 func _update_captain() -> void:
 	var C := Nb.node("Captain")
@@ -583,7 +583,7 @@ func _update_exit() -> void:
 		exit_l.visible = ek != ""
 		var oy := -218.0 if lead else -170.0
 		exit_l.offset_bottom = oy; exit_l.offset_top = oy - 48
-		exit_l.text = Kit.markup(ek + ("" if Nb.do("Captain", "in_castle", [], false) else "\n[color=#bdb19b][key]Esc[/key] pause[/color]"), 15)
+		exit_l.text = Kit.markup(ek + ("" if Nb.do("Captain", "in_castle", [], false) else "\n[color=#bdb19b][key]Esc[/key] pause[/color]"), 20)
 
 ## tower slots: number key, form icon, tier pips
 func _update_bar() -> void:
@@ -667,8 +667,8 @@ func castle_panel(v: VBoxContainer) -> void:
 	var gold := float(Nb.v("Loot", "gold", 0.0))
 	if live:   # batch 16: auto-skip the break, right here where you spend the break
 		var on := bool(Save.settings().get("autoWave"))
-		var ab := CheckButton.new(); ab.text = "Auto-skip the break  J"; ab.button_pressed = on; ab.focus_mode = Control.FOCUS_NONE
-		ab.add_theme_font_size_override("font_size", 13)
+		var ab := CheckButton.new(); ab.text = "Auto-skip the break"; ab.button_pressed = on; ab.focus_mode = Control.FOCUS_NONE
+		ab.add_theme_font_size_override("font_size", 15); Kit.key_on(ab, "J")
 		ab.tooltip_text = "The next wave starts by itself after a short breath (you still get the early-call bonus)"
 		ab.toggled.connect(func(x): Nb.do("Battle", "setAuto", [x]); Nb.sfx("ui"); _c.erase("panel"))
 		ab.set_meta("a", "auto"); v.add_child(ab)
@@ -680,7 +680,7 @@ func castle_panel(v: VBoxContainer) -> void:
 			var ua := Kit.btn("Upgrade all  %s" % Kit.fmt(A.cost), "m_up", func():
 				if Nb.do("Towers", "bulk_up", ["all"], 0):
 					_c.erase("panel")
-					if guide: guide.flag("upall")
+					Bus.emit("upgradedAll")
 				else: Nb.sfx("deny"); toast("Needs %s gold" % Kit.fmt(A.cost)), "BtnGold" if gold >= A.cost else "", 13)
 			ua.tooltip_text = "Reinforce every tower once (+1 each): +8% damage and 10% faster per step"
 			ua.set_meta("a", "upall"); row.add_child(ua)
