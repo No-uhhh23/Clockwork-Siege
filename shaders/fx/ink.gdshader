@@ -9,24 +9,25 @@ uniform float ink_px = 1.0;
 
 void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
 
-float W(vec2 uv, mat4 ip) {
+// reciprocal view depth of a pixel: 1 / distance is a straight line in the depth buffer's value, so no matrix work per read
+float W(vec2 uv, vec2 k) {
 	float d = textureLod(depth_tex, uv, 0.0).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	vec3 ndc = vec3(uv, d) * 2.0 - 1.0;
-#else
-	vec3 ndc = vec3(uv * 2.0 - 1.0, d);
+	d = d * 2.0 - 1.0;
 #endif
-	vec4 v = ip * vec4(ndc, 1.0);
-	return 1.0 / max(1e-4, -v.z / v.w);
+	return min(1e4, k.x * d + k.y);
 }
 
 void fragment() {
-	vec2 o = ink_px / VIEWPORT_SIZE;
-	vec2 uv = SCREEN_UV;
-	float c = W(uv, INV_PROJECTION_MATRIX);
-	float l = W(uv - vec2(o.x, 0.0), INV_PROJECTION_MATRIX), r = W(uv + vec2(o.x, 0.0), INV_PROJECTION_MATRIX);
-	float u = W(uv + vec2(0.0, o.y), INV_PROJECTION_MATRIX), b = W(uv - vec2(0.0, o.y), INV_PROJECTION_MATRIX);
-	float s = max(2.0 * c - l - r, 2.0 * c - u - b) / c;
-	float e = smoothstep(0.02, 0.08, s) * (1.0 - smoothstep(90.0, 260.0, 1.0 / c));
+	vec2 k = -vec2(INV_PROJECTION_MATRIX[2].w, INV_PROJECTION_MATRIX[3].w) / INV_PROJECTION_MATRIX[3].z;
+	vec2 o = ink_px / VIEWPORT_SIZE, q = o * 0.75, uv = SCREEN_UV;
+	float c = W(uv, k);
+	// the eight neighbours as four opposite pairs (across, up, both slants): four soft lines added up have no stair steps
+	vec4 a = vec4(W(uv - vec2(o.x, 0.0), k), W(uv + vec2(0.0, o.y), k), W(uv - q, k), W(uv + vec2(q.x, -q.y), k));
+	vec4 b = vec4(W(uv + vec2(o.x, 0.0), k), W(uv - vec2(0.0, o.y), k), W(uv + q, k), W(uv + vec2(-q.x, q.y), k));
+	a = max(vec4(0.0), c - a); b = max(vec4(0.0), c - b);
+	// ink only where ONE side falls away: a grass blade a pixel or two wide falls away on both, and its ink broke up into dots
+	vec4 s = (a + b - 3.0 * min(a, b)) / c;
+	float e = min(1.0, dot(smoothstep(vec4(0.015), vec4(0.1), s), vec4(0.36))) * (1.0 - smoothstep(90.0, 260.0, 1.0 / c));
 	ALBEDO = mix(vec3(1.0), vec3(0.26, 0.19, 0.16), e * 0.9);
 }

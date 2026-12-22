@@ -59,8 +59,8 @@ void fragment() {
 	if (woven) g = texture(weave_tex, q.zy) * w3.x + texture(weave_tex, q.xz) * w3.y + texture(weave_tex, q.xy) * w3.z;
 	else g = texture(grain_tex, q.zy) * w3.x + texture(grain_tex, q.xz) * w3.y + texture(grain_tex, q.xy) * w3.z;
 	vec4 soft = texture(grain_tex, rp.zy * 1.7) * w3.x + texture(grain_tex, rp.xz * 1.7) * w3.y + texture(grain_tex, rp.xy * 1.7) * w3.z;
-	float amt = k == 1 ? 0.16 : k == 7 ? 0.55 : k == 2 ? 0.6 : k == 3 ? 0.3 : k == 9 || k == 11 ? 0.7 : k == 5 ? 0.18 : k == 15 ? 0.8 : k == 12 ? 0.25 : 0.0;
-	if (k == 1) { base *= 0.93 + 0.14 * soft.b; rough = clamp(rough + 0.14 + (soft.b - 0.5) * 0.2, 0.54, 0.85); }
+	float amt = k == 1 ? 0.04 : k == 7 ? 0.55 : k == 2 ? 0.6 : k == 3 ? 0.3 : k == 9 || k == 11 ? 0.7 : k == 5 ? 0.18 : k == 15 ? 0.8 : k == 12 ? 0.25 : 0.0;
+	if (k == 1) { base *= 0.97 + 0.06 * soft.b; rough = clamp(rough + 0.2, 0.6, 0.88); }
 	else if (k == 2) { base *= 0.8 + 0.28 * g.a; base *= 0.88 + 0.24 * soft.b; }
 	else if (k == 3) { float pat = g.b; base = mix(base, base * 1.45 + 0.012, pat * 0.55); rough = mix(rough, 0.4, pat * 0.6); base *= 0.9 + 0.16 * g.a; }
 	else if (k == 4) { rough = mix(rough, 0.55, smoothstep(0.62, 0.95, soft.b) * 0.5); base = mix(base, base * 1.3 + 0.02, g.a * 0.35); rough += g.a * 0.2; base *= 0.93 + 0.14 * soft.b; }

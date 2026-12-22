@@ -85,7 +85,7 @@ func _ready() -> void:
 			KsU.fx(&"sparks", [p.x, y + 0.6, p.z, 14, 6, [3.6, 2.8, 1.2], 0.8, 0.1, 1.0])
 			pings.append({"x": float(p.x), "z": float(p.z), "t": 0.0, "col": Color("#ffd27a")}))
 	HudEvents.wire(self)
-	Bus.on("captainLevel", func(L = null, _b = null, _c2 = null): if built: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% blade, +5 health" % L))
+	Bus.on("captainLevel", func(L = null, _b = null, _c2 = null): if built: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% damage, +5 health" % L))
 	Bus.on("relicDrop", func(r = null, _b = null, _c2 = null): if built: toast("◆ Relic dropped: %s · carry it to the castle" % str(r.rel.get("name", "") if r is Dictionary and r.get("rel") is Dictionary else "")))
 
 func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
