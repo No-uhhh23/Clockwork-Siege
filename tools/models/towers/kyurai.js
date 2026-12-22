@@ -1,0 +1,5 @@
+// Ball Lightning: live orbs of lightning circle the stones.
+(k, TW) => {
+  const X = window.__ksx, VP = X.VP, { M, head: B } = k, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2; HD.tol *= 1.4; void [VP, T, H, own, TAU, H2, K];
+  B.spin(0, 0, 0, 0, 1, 0, 0, 0.8); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, x = Math.cos(a) * 1.22, z = Math.sin(a) * 1.22, y = 2.1 + (i % 2) * 0.55, r = 0.17; B.mat(K.ember); B.push().t(x, y, z).sphere(r).pop(); B.mat(K.eye); for (let j = 0; j < 4; j++) { const P = []; for (let q = 0; q <= 6; q++) { const b = j * 1.6 + q * 0.55, u = -1.1 + q * 0.37, rr = r * (1.06 + (q % 2) * 0.16); P.push([x + Math.cos(b) * Math.cos(u) * rr, y + Math.sin(u) * rr, z + Math.sin(b) * Math.cos(u) * rr]); } B.sweep(P, 0.013, { sub: 1, n: 5, wear: 0, angle: 30 }); } B.mat(K.brass); B.push().t(x, y, z).rx(0.5 + i).torus(r * 1.5, 0.014).pop(); for (let j = 1; j < 5; j++) { const c = a - j * 0.13; B.mat(K.fire); B.push().t(Math.cos(c) * 1.22, y + (j % 2 ? 0.04 : -0.04), Math.sin(c) * 1.22).sphere(0.055 - j * 0.01).pop(); } } B.nospin();
+}

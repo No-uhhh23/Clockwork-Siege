@@ -1,0 +1,7 @@
+// Chain Blasts: a pod of three more tubes rides on each side of the rack.
+(k, TW) => {
+  const X = window.__ksx, VP = X.VP, { M, head: B } = k, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2; HD.tol *= 1.4; void [VP, T, H, own, TAU, H2, K];
+  for (const s of [-1, 1]) { B.push().t(s * 0.74, 1.4, 0.02).rx(-0.6); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + H2, x = Math.cos(a) * 0.115, y = Math.sin(a) * 0.115; B.push().t(x, y, 0).rx(H2); B.mat(M.lac); B.revolve(HD.fillet([[0.07, -0.42], [0.105, -0.46], [0.092, -0.36], [0.09, 0.4], [0.105, 0.43], [0.105, 0.48], [0.08, 0.48], [0.078, 0.2]], 0.006, 1), 12, { open: true, angle: 42 }); B.mat(own('#a3281a', 0.42, 0.1, 0, 'plain')); B.revolve([[0.074, 0.3], [0.078, 0.46], [0.06, 0.56], [0.02, 0.66], [0, 0.68]], 12, { open: true, angle: 60 }); B.mat(K.brass); B.revolve([[0.026, 0.645], [0.014, 0.7], [0, 0.72]], 8, { open: true, angle: 60 }); B.mat(K.dark); B.push().t(0, -0.42, 0).cyl(0.08, 0.08, 0.01, 10).pop(); B.pop(); }
+    B.mat(K.brass); for (const z of [-0.22, 0.2]) { B.push().t(0, 0, z).rx(H2); B.revolve(HD.fillet([[0.19, -0.035], [0.225, -0.035], [0.225, 0.035], [0.19, 0.035]], 0.008, 1), 20, { open: true, angle: 40 }); B.pop(); } B.mat(K.iron); for (const z of [-0.22, 0.2]) T.beam([-s * 0.27, 0, z], [-s * 0.18, 0, z], 0.07, 0.07, 0.01); B.pop(); }
+  B.mat(K.fire); for (const s of [-1, 1]) B.push().t(s * 0.74, 1.12, -0.42).sphere(0.05).pop();
+}

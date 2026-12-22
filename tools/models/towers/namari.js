@@ -1,0 +1,7 @@
+// The Lead Storm: heaps of shells stand ready, two more drums feed the gun.
+(k, TW) => {
+  const X = window.__ksx, VP = X.VP, { M, head: B } = k, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2; HD.tol *= 1.4; void [VP, T, H, own, TAU, H2, K];
+  const shell = (x, z, h, r, tip) => { B.push().t(x, 0, z); B.mat(own('#8a6630', 0.34, 1, 0, 'metal')); B.revolve(HD.fillet([[0, 0], [r * 1.12, 0], [r * 1.12, h * 0.05], [r * 0.92, h * 0.08], [r, h * 0.12], [r * 0.97, h * 0.62], [r * 0.7, h * 0.7]], r * 0.08, 1), 14, { open: true, angle: 45 }); B.mat(tip); B.revolve([[r * 0.7, h * 0.7], [r * 0.68, h * 0.78], [r * 0.4, h * 0.92], [0, h]], 14, { open: true, angle: 60 }); B.pop(); };
+  for (let i = 0; i < 11; i++) { const a = 0.75 + i / 10 * (TAU - 1.5); shell(Math.sin(a) * 1.28, Math.cos(a) * 1.28, 0.42 + (i % 3) * 0.08, 0.075, own('#6d6a68', 0.45, 0.9, 0, 'metal')); }
+  for (const s of [-1, 1]) { B.push().t(s * 0.34, 1.72, -0.12).rz(H2); B.mat(own('#33302e', 0.4, 0.9, 0, 'metal')); B.revolve(HD.fillet([[0, -0.12], [0.25, -0.12], [0.27, -0.08], [0.27, 0.08], [0.25, 0.12], [0, 0.12]], 0.02), 24, { angle: 42 }); B.mat(K.brass); for (const e of [-1, 1]) { B.push().t(0, e * 0.125, 0).torus(0.17, 0.016).pop(); B.push().t(0, e * 0.125, 0).sphere(0.05).pop(); } B.pop(); B.mat(K.brass); B.sweep([[s * 0.34, 1.5, -0.1], [s * 0.26, 1.42, -0.04], [s * 0.15, 1.42, 0]], 0.05, { sub: 2, n: 8 }); }
+}
