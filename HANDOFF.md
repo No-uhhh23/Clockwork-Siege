@@ -7,7 +7,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
-**HD towers: IN PROGRESS (Dec 22).** Bodies, material, decorations and the first six tops are done; open: the other 42 tops and the vow parts. See "HD towers".
+**HD towers: IN PROGRESS (Dec 22).** All tops and vow parts are done; open: the last full rebuild of the vows and the surge cost check. See "HD towers".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
@@ -1158,7 +1158,20 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
 - **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
   the same total). Shadows come from light stand-ins (`KsTowerMesh.bake_shadow`, by models_pack), LOD bias 0.55. 2-4 meshes a tower. Not measured on the RTX.
 - Tests: towers_test 84/84, towers_battle, smoke, ui. Pictures: project files port/towers/hd/.
-- **Open**: 8 tier-2 and 34 tier-3 tops, split over four parallel threads. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, once all tops are in (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
+- **Barracks tops, part 2 (thread "Redesign the other barracks towers", Dec 22)**: shinobi, okarakuri, tetsubishi, inugami, enjutsu, raijutsu, anjutsu, kikanju, hiyatai,
+  sogeki, denjiho done (12-23k triangles; 31-38k with the body at play distance). Shared shapes: `barracks_kit.js`. Vow extras that floated or hid the new tops are
+  rebuilt for iga, nio, tetsugen, jirai, okuriinu, tsuchigumo. The 21 vows of the magi and ranged schools add no shape of their own (as in V6.2, only colours); finished but unused
+  ornaments for them: project files port/towers/vow-ornament-ideas/ (drop the .js into tools/models/towers/, rebuild those vows).
+- **Done, shrine tops**: kaen, raiden, shiki, kagutsuchi, kitsunebi, hoo, raijin, fujin, ikazuchi, ofuda, tokiyomi, kagami (head + gun 13-23k triangles). Shared
+  parts in `towers/spirit.js` (`S = TW.files.spirit(TW, B, K)`): `mask` (oni, raijin, fujin, hannya, kitsune), `tongue` / `blaze` (fire; keep its glow near 1, brighter
+  burns to flat yellow), `crystal`, `zigzag`, `horn`, `lotus`, `onto` / `line` (paint a line on a sculpted face). Five vows have their own file because V6.2's
+  pieces would cover the new faces: kazan, tamamo, yomeiri, kitsunetsuki, kaijin. Never ship files built with `--clear`: it leaves the mount as a mesh of its own.
+- **Done, gun tops** (thread "Redesign the gun towers"): rensha (tiger), odeppo (crow tengu), sanpatsu (lion-dog), kunikuzushi (dragon), tetsuhau (war toad), bohiya (oni),
+  renki (mantis), oishiyumi (hawk), kusarigama (chain engine), and 24 of their 27 vows with their own file (sange, tametomo, hikishio use only ornaments). Shared parts in
+  `towers/_guns.js` (`U = TW.files._guns(TW)`: eyes, teeth, lock, scale, feather, gear, collar, hoop, tube, meteor, bow, spear). Head + gun 18-26k triangles, 30-33k picture /
+  12-19k shadow a whole tower at 60 m. Vow extras 7-18k; over the 12k guide: kraken 18k, shinigami, ryusoku 16k, boukoku 14k, karyu 13k. At full upward pitch the tiger, lion-dog, hawk
+  and chain engine still brush their mounts slightly (V6.2's did too).
+- **Open**: all tops are in. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, which can run now (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 

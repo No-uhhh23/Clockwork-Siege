@@ -1,0 +1,10 @@
+// Vow of a Hundred Barrels: a second barrel drum bolted to the tiger's flank, a belt of cartridges slung over its back.
+(k, TW) => {
+  const { M, head: B, gun: G, base: D } = k, U = TW.files._guns(TW), { at, VP } = U, K = U.kit(B, k), L = U.kit(G, k), H2 = Math.PI / 2, TAU = Math.PI * 2;
+  const x = 0.57, z0 = 0.3; U.tube(G, L.iron, x, 0, [[0, z0 - 0.62], [0.14, z0 - 0.6], [0.25, z0 - 0.5], [0.27, z0 - 0.1], [0.25, z0 + 0.12], [0.2, z0 + 0.14], [0, z0 + 0.14]], 22); for (const z of [-0.18, 0.18]) U.hoop(G, L.brass, x, 0, z0 + z - 0.15, 0.255, 0.035, 0.06); G.mat(L.ember); G.push().t(x, 0, z0 - 0.6).rx(H2).torus(0.09, 0.016).pop();
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; U.tube(G, L.iron, x + Math.cos(a) * 0.17, Math.sin(a) * 0.17, [[0.056, z0], [0.05, z0 + 1.0], [0.062, z0 + 1.32], [0.062, z0 + 1.4], [0.036, z0 + 1.4], [0.032, z0 + 1.3], [0, z0 + 1.29]], 10, 0.006); } for (const z of [0.5, 1.12]) { U.hoop(G, L.brass, x, 0, z0 + z, 0.222, 0.03, 0.07); U.tube(G, L.dark, x, 0, [[0, z0 + z - 0.02], [0.23, z0 + z - 0.02], [0.23, z0 + z + 0.02], [0, z0 + z + 0.02]], 20); }
+  G.mat(L.dark); G.sweep([[0.26, 0.12, 0.1], [0.42, 0.24, 0.1], [0.56, 0.2, 0.12]], 0.05, { sub: 3, n: 8 }); G.sweep([[0.26, -0.12, 0.1], [0.42, -0.24, 0.1], [0.56, -0.2, 0.12]], 0.05, { sub: 3, n: 8 });
+  // the belt: brass cases, dark bullets, a strap
+  { const n = 15, p = (i) => { const u = i / (n - 1) * 2 - 1; return [u * 0.74, 0.98 - 0.34 * u * u - 0.05 * Math.cos(u * 6), -0.5]; }; B.mat(K.clothD); for (const z of [-0.14, 0.08]) B.sweep(Array.from({ length: n }, (_, i) => { const q = p(i); return [q[0], q[1] - 0.03, q[2] + z]; }), 0.022, { sub: 1, n: 5 }); for (let i = 0; i < n; i++) { const [a, b, z] = p(i); B.push().t(a, b + 0.02, z).rx(H2); B.mat(K.brass); B.revolve([[0, -0.2], [0.04, -0.19], [0.038, 0.1], [0.028, 0.13]], 8, { open: true, angle: 50 }); B.mat(K.dark); B.revolve([[0.028, 0.12], [0.026, 0.18], [0, 0.26]], 8, { open: true }); B.pop(); } }
+  at(D, 0, 0, 0, () => VP.kegs(D, M, { n: 3, r: 2.0 }));
+}

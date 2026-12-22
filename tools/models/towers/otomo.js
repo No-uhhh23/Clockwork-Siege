@@ -1,0 +1,8 @@
+// Vow of Otomo: a twin breech-loader slung beside the first, spare powder chambers waiting in a rack.
+(k, TW) => {
+  const { head: B, gun: G } = k, U = TW.files._guns(TW), K = U.kit(B, k), L = U.kit(G, k), T = TW.shapes(B), Q = TW.shapes(G), H2 = Math.PI / 2, TAU = Math.PI * 2;
+  const bz = TW.own('#8a5a30', 0.38, 0.95, 0); G.push().t(0.85, 0, 0); Q.barrel(0.27, -0.55, 2.2, { mat: bz, band: L.dark, bands: [0.4, 0.6, 0.8], bw: 0.1, flare: 1.28, bore: 0.6, knob: false }); G.pop(); G.mat(L.brass); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, s = Math.sin(a), q = Math.cos(a); U.scale(G, { p: [0.85 + s * 0.27, q * 0.27, 1.78], n: U.nrm([s, q, -0.2]) }, [s * 0.25, q * 0.25, 1], 0.28, 0.15, 0.1); }
+  const chamber = (P, KK) => { P.mat(KK.iron); P.revolve(HD.fillet([[0, -0.24], [0.12, -0.23], [0.145, -0.17], [0.145, 0.16], [0.1, 0.22], [0.07, 0.24], [0, 0.24]], 0.02), 16, { angle: 45 }); P.mat(KK.brass); for (const y of [-0.12, 0.12]) P.push().t(0, y, 0).torus(0.147, 0.018).pop(); P.mat(KK.dark); P.sweep([[0.13, 0.12, 0], [0.25, 0.1, 0], [0.25, -0.1, 0], [0.13, -0.12, 0]], 0.024, { sub: 3, n: 6 }); };
+  G.push().t(0.85, 0.24, -0.45).rx(H2).ry(-H2); chamber(G, L); G.pop(); U.hoop(G, L.iron, 0.85, 0, -0.62, 0.27, 0.045, 0.12); G.mat(L.dark); for (const z of [-0.1, 0.75]) for (const y of [-0.16, 0.16]) G.sweep([[0.3, y * 1.3, z], [0.46, y * 1.7, z], [0.62, y * 1.3, z]], 0.045, { sub: 3, n: 7 });
+  B.push().t(-1.1, 0.45, -0.6); B.mat(K.woodD); for (const z of [-0.36, 0.36]) { T.box(0, 0.46, z, 0.07, 1.0, 0.07, 0.014); } for (const y of [0.0, 0.34, 0.68]) { B.mat(K.wood); T.box(0, y, 0, 0.3, 0.05, 0.84, 0.014); for (const z of [-0.17, 0.17]) { B.push().t(0, y + 0.17, z).rz(H2).rx(0); chamber(B, K); B.pop(); } } B.pop();
+}

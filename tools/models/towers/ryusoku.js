@@ -1,0 +1,10 @@
+// Vow of Dragon's Breath: a gilt dragon's maw closes round the barrels and breathes fire; scales run back along the drum.
+(k, TW) => {
+  HD.tol *= 1.5;
+  const { M, gun: G, base: D } = k, U = TW.files._guns(TW), { at, VP } = U, L = U.kit(G, k), TAU = Math.PI * 2;
+  const g = TW.like(L.brass, { k: 0.85 }); G.mat(g); G.sculpt([{ b: [[0, 0.36, 1.5], [0.36, 0.19, 0.34]] }, { q: [[0, 0.36, 1.86], [0.24, 0.1, 0.26], 0.09, [0.12, 0, 0]], k: 0.12 }, { b: [[0.12, 0.44, 2.04], [0.09, 0.075, 0.09]], mir: true, k: 0.05 }, { b: [[0.23, 0.5, 1.56], [0.14, 0.08, 0.19], [0.25, 0.25, -0.35]], mir: true, k: 0.05 }, { b: [[0.4, 0.05, 1.42], [0.1, 0.34, 0.24]], mir: true, k: 0.1 }, { q: [[0, -0.41, 1.66], [0.26, 0.07, 0.36], 0.06, [0.1, 0, 0]], k: 0.1 }, { s: [[0, 0, 0.8], [0, 0, 2.6], 0.36, 0.38], cut: true, k: 0.03, m: U.mouth }], { cell: 0.056, base: true });
+  U.eyes(G, L, [0.235, 0.46, 1.72], 0.062, [0.6, 0.2, 1], { slit: true, rim: L.dark, lid: -0.42, lidM: g }); U.teeth(G, U.ivory, [-1, 1].flatMap(s => [[s * 0.21, 0.29, 2.04, -1, 0.17, 0.034], [s * 0.3, 0.22, 1.86, -1, 0.1, 0.026], [s * 0.19, -0.35, 1.95, 1, 0.16, 0.032], [s * 0.27, -0.3, 1.78, 1, 0.09, 0.024]]));
+  for (const s of [-1, 1]) { G.mat(L.brass); G.sweep([[s * 0.2, 0.36, 2.06], [s * 0.42, 0.4, 2.06], [s * 0.62, 0.24, 1.82], [s * 0.72, 0.3, 1.5]], [0.026, 0.022, 0.014, 0.003], { sub: 4, n: 6 }); for (let i = 0; i < 4; i++) U.lock(G, i % 2 ? L.ember : L.rust, [s * 0.42, 0.34 - i * 0.18, 1.3], [s * 0.7, 0.35 - i * 0.22, -0.8], [0, 1, 0], 0.36, 0.07, 1.2, { flat: [1, 0.55], st: 4 }); }
+  G.mat(L.fire); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; L.flame([Math.sin(a) * 0.32, Math.cos(a) * 0.32, 1.98], [Math.sin(a) * 0.35, Math.cos(a) * 0.35, 1], 0.24, 0.04, L.ember, L.fire); } G.push().t(0, 0.34, 1.32); VP.horns(G, M, { n: 2, len: 0.9, spread: 0.25, mat: M.metal }); G.pop();
+  at(G, 0, 0, 0.2, () => VP.scales(G, M, { r: 0.42, len: 1.2 })); at(D, 0, 0, 0, () => VP.braziers(D, M, { n: 2, r: 2.0, off: 0.8 }));
+}
