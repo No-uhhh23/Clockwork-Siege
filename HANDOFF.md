@@ -1469,7 +1469,12 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   realm 1: 5 of 6 held before, 4 of 6 after (lost at waves 14 / 21, 25); realm 6 (level 40): 2 of 2 before (waves 24-25), 1 of 1 after (wave 25),
   realm 11 (level 65): 5 of 6 before, 3 of 4 after (each lost one at wave 18). Too few runs to see a small difference. An earlier build of this work,
   without SWEEP_WIDE and the landmarks, held 2 of 2 in realms 1 and 6 and 0 of 2 in realm 11 (both lost at wave 21).
-- **First waves** with no tower at all (`--solo`): waves 1-2 leave the castle at 95-100%, wave 3 at 36-61% (71-86% before; 2 runs each).
+- **First waves** with no tower at all (`--solo --waves=3`, realm 1): the castle's lowest point in wave 3, mean of the runs, and how often it fell:
+  before (d8e7f49) 58%, 4 of 24; with the staff 35%, 9 of 24; with `Castle.open_ease` 59%, 2 of 16. Before, he really held the full katana and
+  its white slashes (8 m of reach) from the first second. More damage (every early foe already dies in one hit), quicker cuts, a wider sweep or 20%
+  fewer foes did not make up for that reach; blows on the castle now count x0.55 in waves 1-5 of realm 1, rising to x1 at wave 10. One run varies by
+  30 points: use 12 or more. The scripted captain used to push at foes through the castle wall (fixed Dec 22), so the realm runs above, made
+  before that fix, are pessimistic for both sides.
 - **Other progression**, looked at in the same runs, unchanged: towers reach forms at waves ~10 and ~20, vows from wave ~26, all 8 vowed by wave 41 in realm 1,
   then stars (71 by wave 46); castle +3 stages in realm 1, +2 to 5 in half of realm 6 / 11; gold is spent as it comes (rarely over 1000 in hand); Weapon
   Upgrades 18-20 by wave 30 in realm 1, 5-9 by wave 25 later on. Not simulated: a whole campaign in one save, NG+, the forge's tempering.
