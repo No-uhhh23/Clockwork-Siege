@@ -5,6 +5,9 @@ extends Node
 ## Passive boons (drums, edge, grit, tithe, banners, the other elites) are read by Castle (boon(k)) and Captain.
 ## Stepped by Castle.update (as V6.2). Every number is V6.2's.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+
 const BOON_ACT := {"dragon": "dragon", "storm": "storm", "comet": "comet", "oil": "oil", "volley": "volley", "bell": "bell", "kami": "kami", "e_stars": "starfall"}
 
 var t := {}

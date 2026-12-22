@@ -7,6 +7,8 @@ extends Node
 ##   World.build(map_index, n_posts = 0)    World.height(x, z) / height_at    World.ground_y(x, z)
 ## Coordinates are V6.2's (metres, Y up, castle at 0,0).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 signal built(map_index: int)
 signal plot_added(plot: Dictionary)   # add_post: a tower post bought mid-battle
 

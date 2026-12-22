@@ -5,6 +5,8 @@ extends Node
 ## Models: the frames / racks and the moving arm / barrel exported into assets/castle/asc.scn (sky_*), the shots are the
 ## projectile models (boulder, mbomb, krocket). Stepped by Castle.update; every number is V6.2's.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const SKY_MISSILE := {"every": 9.0, "rateK": 0.055, "pct": 0.12, "pctLv": 0.012, "pctMax": 0.6, "warlordK": 0.3, "bossK": 0.08, "splash": 4.0, "splashK": 0.4, "apex": 34.0, "speed": 72.0, "mast": 2.2, "rackS": 1.45, "body": 0.8}
 const SKY_STAGES := [
 	{"at": 1, "kind": "treb", "name": "Trebuchets", "shot": "boulder", "T": [1.9, 3.1], "H": [16.0, 0.22], "splash": 3.2, "splashK": 0.4, "stun": 0.45},

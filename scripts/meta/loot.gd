@@ -9,6 +9,10 @@ extends Node
 ## Models: assets/models/loot/{coin,gear,tok,arms,ruby,sapphire,emerald,diamond}.glb (export_models.js loot), relics/<id>.glb.
 ## Coins and gems are MultiMeshes; gear and relics are single meshes. FX calls go through KsU.fx (no-ops until FX lands).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 var gold := 0.0
 var popAmt := 0.0
 var pop_t := 0.0

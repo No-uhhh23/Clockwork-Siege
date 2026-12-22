@@ -5,6 +5,8 @@ extends RefCounted
 ## `group` / `headG` / `gunG` pivots and the builder metadata sidecar (out.muzzles, out.aim, pitchMin/Max, topY, gunYW, tsc...).
 ## Barracks troops (kind 'units') and trap meshes are the Units thread's: this calls Units.update_tower / sync_tower if present.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const POSSESS_DMG := 1.6
 const POSSESS_RATE := 1.3
 const POSSESS_XP := 2.0

@@ -8,6 +8,9 @@ extends Control
 ## Systems are read through Nb (Battle, Towers, World.plots, Possess, Captain, Loot, Castle), so tips for systems not ported
 ## yet simply never fit. Flags come from V6.2's Bus events (towerBuilt, possess, enhance, repaired, relicPicked...).
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const GAP := 4.0
 const LIFE := 30.0
 const SNOOZE := 70.0

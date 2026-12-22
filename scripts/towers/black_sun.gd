@@ -4,6 +4,8 @@ class_name KsBlackSun extends RefCounted
 ## Every few seconds it is hurled at the thickest knot of foes (Tower.sun_fall): it flies, hangs over them dragging them in and
 ## grinding them, then falls shut in a burst. Owned by Towers (Towers.black_sun); update(dt) each sim step.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const BLACKSUN := {"r": 1.15, "fly": 0.55, "hang": 1.15, "pull": 6.5, "tick": 0.14, "hangK": 0.5}
 const PULL_W := {"XS": 1.0, "S": 1.0, "M": 0.8, "L": 0.45, "XL": 0.18, "XXL": 0.06}
 

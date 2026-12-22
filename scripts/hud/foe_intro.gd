@@ -7,6 +7,10 @@ extends Control
 ## Listens to Bus "foeSpawn" (Enemies); lives under the HUD (Hud.intro). While a close-up holds, Battle / Enemies / Captain /
 ## Towers stop processing (V6.2's Game loop skipped its sim step while FoeIntro.hold) unless a Game autoload handles `hold`.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const TRAITS := {"plated": "Plated", "warded": "Warded", "smoke": "Smoke-veiled", "kite": "Flying", "regen": "Self-winding", "mantlet": "Mantlet", "burst": "Steam-dash", "hopper": "Hopper", "mechanic": "Mechanic", "charger": "Charger"}
 const FREEZE := ["Battle", "Enemies", "Captain", "Towers", "Combat", "Units"]
 var FC: Dictionary = KsData.table("foe_cam")

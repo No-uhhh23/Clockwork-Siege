@@ -6,6 +6,8 @@ extends Node
 ## big foes heading into his tower's sector are called out (Bus "scout"(tower, foe)). Batch 53: the crews are never drawn.
 ## Ticked by Units.step (V6.2's SIM_SYS 'villagers').
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const ENG_RATE := 0.12
 const ENG_RANGE := 0.08
 const ENG_REPAIR := 0.035

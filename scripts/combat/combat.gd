@@ -8,6 +8,9 @@ extends Node
 ## Foes come from the `Enemies` autoload (or a stub in tests: set Combat.E). Ticking: with auto_tick on (default) Combat
 ## runs itself in _process; the battle loop can turn it off and call update(dt) itself.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+
 const HEADSHOT_K := 2.0
 const G_SHELL := 18.0
 ## V6.2 PROJ_GLOW: the glow sprite riding each projectile kind [size, colour] (drawn with FX.imm_add, not for model looks)

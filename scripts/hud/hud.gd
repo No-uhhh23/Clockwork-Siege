@@ -10,6 +10,9 @@ extends CanvasLayer
 ## API kept from V6.2: build() show(on) setField(on) select(obj) toast(t) banner(jp, en, extra, cls) note(t, col, ms)
 ## gearCard(id) keys(id, t, dur) doneHint(k) flashCastle() update(dt). Text takes Kit.markup ([b], [key]Q[/key], [ico=id]).
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const BOSS_BARS := 3
 const HudEvents := preload("res://scripts/hud/hud_events.gd")
 var root: Control

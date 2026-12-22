@@ -6,6 +6,10 @@ extends Node
 ## The close-up: Hud's FoeIntro holds the fight while the camera circles the rising heart (letterbox, "The warden falls" card);
 ## a skip pays out at once. Over it a "+gold" (or "+1" heart) tag counts up (batch 46). The gold is Loot coins flying home.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const HEART_GOLD := 1000
 const CAP_HEARTS := 3
 var list: Array = []     # {e, m, t, g_t}

@@ -11,6 +11,11 @@ extends CanvasLayer
 ## Nothing waits on the player: every hold goes on by itself after a moment. Hold Esc (or click Skip) skips. Time is held all the while
 ## (Game skips its sim while `on`). Nothing is loaded before it starts: the first shot plays while the rest is read by the loader's threads.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const KsStorySet := preload("res://scripts/game/story_set.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const VER := 2
 const SHOTS := [["wind", 10.0], ["run", 6.0], ["valley", 9.5], ["turn", 14.0], ["fall", 9.0], ["climb", 6.2], ["bell", 8.0], ["home", 11.4], ["stand", 12.0]]
 const FILES := ["res://assets/models/story/%s.scn", ["lamb", "suzu", "mother", "granny", "farmer", "boy"]]

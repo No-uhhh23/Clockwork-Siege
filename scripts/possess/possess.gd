@@ -8,6 +8,9 @@ extends Node
 ## events possessEnter / possessExit / possessHit / possessKill / overdrive.
 ## Barracks (branch A, the automaton) and the captain on foot belong to the Captain thread; enter() hands those over via Bus.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Tower := preload("res://scripts/towers/tower.gd")
+
 const OD_KIND := {"mahou": "storm", "kyuba": "arrows", "yari": "charge", "bushi": "senjin", "kobo": "overclock", "kaen": "meteor", "raiden": "storm", "shiki": "parade", "tane": "volley", "ozutsu": "barrage", "oyumi": "arrows", "heisha": "charge", "onmyo": "parade", "yagura": "arrows"}
 const OD_NAME := {"charge": ["掛かれ", "Kakare! Spirit Charge"], "senjin": ["千刃", "Senjin, Thousand Blades"], "overclock": ["過動", "Kodo, Overclock"], "meteor": ["火雨", "Kagutsuchi's Rain"],
 	"storm": ["雷切", "Raikiri, Lightning Cutter"], "parade": ["百鬼", "Hyakki Yako, Night Parade"], "volley": ["三段", "Sandan-uchi, Triple Volley"], "barrage": ["国崩", "Province-Breaker Barrage"], "arrows": ["神風", "Kamikaze, Arrow Storm"]}

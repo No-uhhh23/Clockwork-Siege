@@ -4,6 +4,9 @@ extends Node
 ## V6.2 batch 15 removed hiring (max() is 0), so in play the list stays empty; the logic is kept so a save or the Castle port can
 ## still set a count (set_count). Guards are Units (drawn and solid with the barracks troops). Ticked by Units.step.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+
 const GUARD := {"type": "pike", "hp": 120, "hpStage": 10, "dmg": 10, "dmgStage": 1.6, "rate": 1.1, "reach": 2.0, "respawn": 14, "sight": 9, "block": 1}
 
 ## the post the guards belong to: looks like a tower to Unit / Units (x, y, z, possessed, fx, st.units.respawn, units, plot)

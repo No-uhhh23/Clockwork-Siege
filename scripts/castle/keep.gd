@@ -8,6 +8,8 @@ extends Node
 ## zoom, Q hop down, Tab / C castle view, F hop to the tower under the crosshair, 1-0 hop to plot N's tower.
 ## Z = your own rifle from the keep (V6.2 batch 39 rifleGun/toggleRifle/rifleUpdate). Not ported: the keep's own HUD styling (plain here).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const CASTLE_REACH := 9.0
 const CAM_UP := 1.45
 const INF_RANGE := 400.0

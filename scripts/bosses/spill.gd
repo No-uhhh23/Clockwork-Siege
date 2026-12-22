@@ -4,6 +4,9 @@ extends Node
 ## rest pour out. Foes are flung out in arcs (Enemies' split-pop hop: em_*), growing as they fall, then charge.
 ## Battle already calls Spill.update(dt) during a wave and Spill.on_death(e) on every kill.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+
 var SPILL: Dictionary
 var _st: Dictionary = {}   # Foe -> {on, n, q, t} (V6.2 e.spOn / spN / spQ / spT)
 

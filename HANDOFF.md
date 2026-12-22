@@ -1427,6 +1427,13 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
 - **CompileFirst** (`scripts/core/compile_first.gd`, first autoload): names every class and autoload, so Godot parses each script once
   instead of again for each script that uses it (a quarter off the compile). Generated: after adding, renaming or removing a class_name or an
   autoload run `load_test.gd -- --names`. A stale list still runs (a removed name prints a parse error and only the gain is lost); load_test reports it.
+- **`const KsU := preload(...)` at the top of a script** (KsU, Nb, Kit, Foe, ...): each time a script names a global class or an autoload, Godot
+  opens and reads that class's file and looks for its .import. Naming a const of the same name instead costs nothing. 13,500 file opens a start -> 5,600.
+  Noah's PC takes ~0.33 ms a read, so scripts took 6.1 s there against 3.8 in the cloud (Dec 22, before this). A script that names a class more
+  than a handful of times should get the line too. Only starts from the project folder pay this; the exported game reads one pack.
+- `tests/boot_marks.gd` (a window, ~15 s) prints each boot stage, the pipelines the driver built and the cost of a file read. Noah's PC, D3D12, Dec 22 before
+  the consts: 8.5 s = engine 0.9, scripts 6.1, autoloads 0.4, title 0.8. The first start after an update: 18 s, the title 8.2 of it (~133 pipelines).
+- Boot picture: `assets/ui/boot_splash.png` (application/boot_splash in project.godot); it stays up until the title's first frame.
 - The title's battle has no captain (`Battle.start(.., title)` -> `Captain.stay_home`: his numbers and picture only); KsWarm reads his models behind the menus.
 - **Don't start loader threads before the scripts compile, or fill every loader thread**: a loader waits for the main thread to take its mesh, the
   main thread waits for a free loader, and the game hangs at boot (seen with 28 files at once on 4 cores). KsWarm keeps 1-2 in flight.

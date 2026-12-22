@@ -3,6 +3,8 @@ class_name KsU
 ## Foes (Enemies thread) are objects or dictionaries with V6.2's field names in snake_case. Fields this side writes that a
 ## Foe may not declare go through g()/s(), which fall back to metadata so nothing breaks before both sides agree.
 
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+
 ## a model path: the packed .scn (scripts/render/models_pack.gd) when it is there, else the exported .glb
 static func mpath(p: String) -> String:
 	if not p.ends_with(".glb"): return p

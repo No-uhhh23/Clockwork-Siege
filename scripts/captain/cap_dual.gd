@@ -8,6 +8,9 @@ extends RefCounted
 ## TwinCuts: the twin katanas. The right blade cuts as the single katana's flurry; the left answers by chance: cross (the mirror, a beat
 ## behind: an X), chase (the same line a beat later: two trails), guard (held high and forward). The finisher comes down with both.
 
+@warning_ignore("shadowed_global_identifier") const CapMoves := preload("res://scripts/captain/cap_moves.gd")
+@warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
+
 const DFL := { K = 6, a0 = 0.07, a = 0.025, r = 0.26,
 	kinds = {
 		one = { T = 0.27, dmg = 1.4, step = 1.0, w = [5.0, 0.0, 0.0] },

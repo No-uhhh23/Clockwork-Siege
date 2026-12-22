@@ -10,6 +10,9 @@ extends Node
 ## - Victory / defeat screens, Save & Quit, resume (SAVE.run), hit-stop and slow-mo, and `simulate()` for headless sims.
 ## Systems are reached through Nb so a missing port is skipped, never an error.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 const TARGET_MODES := ["first", "last", "strong", "close"]
 const TOWER_UP_EASE := [0.35, 0.25]   # V6.2 TOWER_UP.easeIn / easeK
 const SIM_SYS := ["Towers", "Units", "Combat", "Bosses", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards

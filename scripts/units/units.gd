@@ -8,6 +8,11 @@ extends Node
 ## Ticking: towers call update_tower(t, dt) from Tower.update; Game.step_sim calls update(dt) (separate + unstick + Crowd + Guards)
 ## after Towers. Without Game (auto_tick on) this node runs step(dt) (+ Villagers) a frame while the battle is on; render() every frame.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+@warning_ignore("shadowed_global_identifier") const Unit := preload("res://scripts/units/unit.gd")
+
 const CAP_HP := 2.4
 const CAP_DMG := 1.6
 const LEAD_MUL := 1.12

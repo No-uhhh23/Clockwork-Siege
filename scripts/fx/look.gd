@@ -12,6 +12,8 @@ extends Node
 ##     Systems drive them like V6.2's R.uni: FX.look.possess / over / hurt / flash / fade (0..1), FX.look.desat.
 ## World._build_env calls KsLook.env(e, region) and FX.look.attach(world_root) once a map's environment exists.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const HDR_RANGE := 12.0
 const LUT_N := 65
 const DARK_FILL := Vector3(0.55, 0.55, 0.7)   # linear light added to the ambient of the ash realms

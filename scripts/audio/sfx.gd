@@ -12,6 +12,8 @@ extends Node
 ##   Sfx.rip_feed(src, name, o) -> bool (true: the rapid-fire roar covers this shot)   Sfx.mini_drive(key, spin, firing, dt, heavy)
 ## Bus events with a sound in V6.2 (BUS_SOUNDS below) are wired here, so ports that emit them get their sound for free.
 
+@warning_ignore("shadowed_global_identifier") const KsAu := preload("res://scripts/audio/au.gd")
+
 const AUD_REF := 9.0
 const AUD_REF_MAP := 26.0
 const AUD_FALL := 1.55

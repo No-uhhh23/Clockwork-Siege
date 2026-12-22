@@ -3,6 +3,9 @@ extends Control
 ## count, lone foes are dots, big ones are larger marks, the last few of a wave ringed in gold; the rim glows red toward the
 ## foes (EDGE_GLOW: brighter the more there are). Click = look there (Cam.focus), right-click = send the captain.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 var EG: Dictionary = KsData.table("edge_glow")
 var MH: Dictionary = KsData.table("map_horde")
 var span := 91.0

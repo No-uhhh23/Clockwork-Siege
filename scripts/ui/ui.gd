@@ -4,6 +4,9 @@ extends CanvasLayer
 ## Hooks into systems not ported yet go through Nb (safe when missing): Game.startBattle(i, run), Game.toTitle(),
 ## Battle.continueFree(); with no Game the UI emits Bus "uiStartBattle"(i, run) / "uiToTitle" instead.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const ACTS := ["Act I · The Border", "Act II · The Wilds", "Act III · The Fallen Lands", "Act IV · The Fire Mountain"]
 var root: Control
 var mode := "none"

@@ -4,6 +4,8 @@ class_name KsChainSaw extends RefCounted
 ## round a foe, whirls there tearing up everything along the line (the foe at the tip worst) and is reeled back in.
 ## Links are one MultiMesh per vow look. Owned by Towers (Towers.chain_saw): begin() before the towers update, end() after.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const CHAIN_K := {"pitch": 0.31, "speed": 24.0, "out": 0.2, "rip": 1.6, "back": 0.22, "tick": 0.12, "hw": 0.42, "tickK": 0.075, "tipK": 1.6, "cap": 1600, "idle": 2.6, "whip": 0.22}
 const CHAIN_LOOK := {"base": ["#8d949a", "#d4d8dc", 0.0], "shinigami": ["#e6dfcc", "#fbf6e8", 1.2], "kraken": ["#2c4a56", "#7fe0d0", 1.0], "hikishio": ["#9a6a34", "#ffcf7a", 0.4]}
 const SPARK := {"shinigami": [3, 3, 3.4], "kraken": [1, 3.2, 3], "hikishio": [3.4, 2.4, 1], "base": [3.4, 2.6, 1.6]}
