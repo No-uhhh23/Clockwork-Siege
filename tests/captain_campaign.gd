@@ -1,0 +1,107 @@
+extends SceneTree
+## A realm WITH the captain fighting in it: the Bot builds towers and a plain scripted captain runs to the foe nearest the castle and keeps
+## cutting (no dodging, no tower guns, no keep: weaker than a player). The castle can fall. Every 5 waves it prints how far his levels, his weapon,
+## the towers, vows, gold and castle have come; at the end how far he got. Compares balance before and after a change (same --seed).
+## Run: godot --headless --path . --script tests/captain_campaign.gd -- --realm=1 [--waves=30] [--max_time=1800] [--seed=1] [--line=blade]
+##   [--clv=1 captain level] [--wlv=0 weapon level] [--gu=0 every gear slot's upgrade] [--gr=-1 rarity] [--rank=0] [--nocap: no captain] [--solo: no towers, a new player's first waves]
+## The weapon grows as he plays: two of three Weapon Upgrades go to --line, the third to the shuriken. Always PASSes: a measuring tool.
+const DT := 1.0 / 30.0
+var C: Node; var E: Node; var B: Node; var A: Node; var S: Node
+var kills := 0
+
+func _init() -> void:
+	await process_frame
+	var o := {"realm": "1", "waves": "30", "max_time": "1800", "seed": "1", "line": "blade", "clv": "1", "wlv": "0", "gu": "0", "gr": "-1", "rank": "0"}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		o[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main); current_scene = main
+	for i in 3: await process_frame
+	var G := root.get_node("Game"); var L := root.get_node("Loot"); var TW := root.get_node("Towers"); var Ar := root.get_node("Armory"); var Ca := root.get_node("Castle")
+	B = root.get_node("Battle"); S = root.get_node("Save"); A = root.get_node("Arms"); C = root.get_node("Captain"); E = root.get_node("Enemies")
+	S.data.story = {"intro": 1}; S.settings().intros = false; S.settings().tips = false; S.settings().autoWave = true
+	var mi := int(o.realm) - 1; var line := str(o.line)
+	S.data.unlocked = mi + 1; S.data.rank = int(o.rank)
+	S.data.castle = Ca.expected_castle(mi, false)
+	A.S(); S.data.arms.got[line] = 1; S.data.arms.main = line; S.data.arms.lv[line] = int(o.wlv)
+	var L0 := int(o.clv)
+	S.data.capXp = 0.0
+	for l in range(1, L0): S.data.capXp += C.cap_lv_need(l)
+	for s in S.data.gear.slots: S.data.gear.slots[s].u = int(o.gu); S.data.gear.slots[s].r = int(o.gr)
+	Ar._pw = null
+	seed(int(o.seed) * 101)
+	G.start_battle(mi); 
+	if not o.has("solo"):
+		G.bot.enable("random", int(o.seed) * 7 + mi); B.sword_start = false
+		for pl in root.get_node("World").plots:
+			if pl.tower == null: pl.open = int(pl.get("lvl", 1)) <= B.plot_tier
+	if not C.alive(): C.spawn()
+	C.player_input = false; C.set_process(false); A.sync(); C.refresh_stats(); C.hp = C.hp_max
+	C.x = 0.0; C.z = 16.0
+	var t := 0.0; var last := 0; var spent := 0; var downs := 0; root.get_node("Bus").on("captainKill", func(_e = null, _b = null, _c = null): kills += 1)
+	var half := false; var was_down := false; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO
+	var ups := []; var lv0: int = C.lv(); var low := 1.0; var xp0: float = S.data.capXp; var earned := 0.0; var gold := float(L.gold)
+	while t < float(o.max_time) and B.active and B.wave <= int(o.waves):
+		if not o.has("nocap"):
+			var I: Dictionary = C.inp
+			I.atk = false; I.atk_down = false; I.move = Vector2.ZERO; I.sprint = false; C.ctl = true
+			var tg = null; var bd := 1e9
+			for e in E.list:   # the foe nearest the castle, with some pull to the one at hand
+				if not e.alive or e.kite or e.untargetable: continue
+				var dc := Vector2(e.x, e.z).length()
+				var dd := Vector2(e.x - C.x, e.z - C.z).length()
+				var k: float = dc * 0.5 + dd
+				if dc < 70.0 and k < bd: bd = k; tg = e
+			if tg != null and C.mode != "down":
+				var d := Vector2(tg.x - C.x, tg.z - C.z)
+				C.cam_yaw = atan2(d.x, d.y)
+				var near: float = d.length() - float(tg.def.get("rad", 1.0)) * tg.scale
+				if near > 1.8:
+					I.move = Vector2(0, 1); I.sprint = near > 8.0
+					stuck = stuck + DT if Vector2(C.x, C.z).distance_to(px) < 0.05 else 0.0
+					if stuck > 1.5: C.x += d.normalized().x * 3.0; C.z += d.normalized().y * 3.0; C.y = C.ground_y(C.x, C.z); stuck = 0.0
+				px = Vector2(C.x, C.z)
+				tap -= DT
+				if near < 3.0 and tap <= 0.0: tap = 0.17; I.atk_down = true; I.atk = true; I.atk_held = 0.0
+			C.step(DT, DT)
+			var dn: bool = C.mode == "down"
+			if dn and not was_down: downs += 1
+			was_down = dn
+		var g0: float = L.gold
+		G.step_sim(DT); t += DT
+		if L.gold > g0: earned += L.gold - g0
+		low = minf(low, B.gate / maxf(1.0, B.gate_max))
+		for g in L.gears.duplicate(): L.take_gear(g, "villager")
+		for s in S.data.gear.slots:
+			if int(S.data.gear.slots[s].tok) > 0: Ar.upgrade(s)
+		while A.tok() > 0:
+			if spent % 3 == 2:
+				if not A.up_throw("shuriken"): break
+			elif not A.upgrade(line): break
+			spent += 1
+		if C.lv() > lv0:
+			lv0 = C.lv(); ups.append(int(t))
+		if o.has("solo") and B.wave != last: last = B.wave; print("CC solo wave %d t%d castle %.0f/%.0f low %.0f%% captain lv %d kills %d of %d gold %d" % [B.wave, t, B.gate, B.gate_max, low * 100, C.lv(), kills, B.stats.kills, L.gold])
+		if B.wave != last and B.wave % 5 == 1:
+			last = B.wave
+			var st := 0; var vows := 0; var forms := 0; var tl := 0; var enh := 0
+			for tw in TW.list:
+				if tw.form: forms += 1; tl += int(tw.level); st += int(tw.stars); enh += int(tw.enh); vows += 1 if tw.vow else 0
+			print("CC r%d w%d t%d | captain lv %d (+%d) kills %d of %d downs %d dmg_base %.0f weapon lv %d | towers %d levels %d vows %d stars %d enh %d | gold earned %d in hand %d | castle %.0f/%.0f stage %s | siege x%.2f" % [mi + 1, B.wave, t, lv0, lv0 - L0, kills, B.stats.kills, downs, C.dmg_base, A.lv(line), forms, tl, vows, st, enh, earned, L.gold, B.gate, B.gate_max, str(Ca.stage()), root.get_node("Waves").siege.P])
+		if B.gate_max > 0 and B.gate / B.gate_max < 0.5 and not half:   # what is bringing it down
+			half = true
+			var by := {}
+			for e in E.list:
+				if e.alive and Vector2(e.x, e.z).length() < 40.0:
+					var nm: String = str(e.def.get("id", e.size)) + ("*BOSS" if e.boss else "*warlord" if e.warlord else "*brute" if e.brute else "")
+					by[nm] = by.get(nm, 0) + 1
+			print("CC HALF at wave %d t%d: %d foes, near the castle %s, captain %s %.0f m out hp %.0f%%" % [B.wave, t, E.list.size(), by, C.mode, Vector2(C.x, C.z).length(), 100.0 * C.hp / C.hp_max])
+		elif B.gate_max > 0 and B.gate / B.gate_max > 0.8: half = false
+		if B.state in ["victory", "defeat"]: break
+	var gaps := []
+	for i in ups.size(): gaps.append(ups[i] - (ups[i - 1] if i else 0))
+	print("CC level-ups, seconds between: ", gaps)
+	print("CC END realm %d %s seed %s: %s wave %d t %d low %.0f%% | captain lv %d->%d xp +%d kills %d of %d downs %d | weapon lv %s->%d | upgrades %d | gold %d" % [mi + 1, line, o.seed, B.state, B.wave, t, low * 100, L0, C.lv(), S.data.capXp - xp0, kills, B.stats.kills, downs, o.wlv, A.lv(line), spent + A.tok(), earned])
+	print("CC PASS")
+	quit()

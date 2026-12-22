@@ -392,17 +392,17 @@ func refresh_stats(rebuild = false) -> void:
 	var old_max := hp_max
 	var lv1 := lv() - 1
 	var LS: Dictionary = CAP_LV_STEP
-	hp_max = (float(T.hp) + pw.call("hp") + 20.0 * cs.call("flag_n", "capHp") + LS.hp * lv1 + 12.0 * cs.call("boon", "edge") + 30.0 * cs.call("boon", "e_blade")) * (1.0 + pw.call("hpPct") / 100.0)
+	hp_max = (float(T.hp) + pw.call("hp") + 20.0 * cs.call("flag_n", "capHp") + LS.hp * lv1 + 12.0 * cs.call("boon", "edge") + 30.0 * cs.call("boon", "e_blade")) * (1.0 + pw.call("hpPct") / 100.0) * (1.0 + 0.1 * mark_n(3))
 	armor = float(T.armor) + pw.call("armor") + 10.0 * forge + LS.armor * lv1
 	var rank: float = float(Me.rank_dmg()) if Me and Me.has_method("rank_dmg") else 1.0
 	var bmul: float = float(Ca.mul("blade")) if Ca and Ca.has_method("mul") else 1.0
-	dmg_base = float(T.dmg) * (1.0 + LS.dmg * lv1) * (1.0 + pw.call("dmg") / 100.0) * (1.0 + 0.2 * forge) * rank * bmul * (1.0 + 0.15 * cs.call("charm", "blade")) \
+	dmg_base = float(T.dmg) * (1.0 + LS.dmg * lv1) * pow(CAP_MARK_DMG, lv() / CAP_MARK) * (1.0 + pw.call("dmg") / 100.0) * (1.0 + 0.2 * forge) * rank * bmul * (1.0 + 0.15 * cs.call("charm", "blade")) \
 		* (1.0 + 0.12 * cs.call("boon", "edge")) * (1.0 + 0.25 * cs.call("boon", "e_blade"))
-	speed = 10.0 * (1.0 + pw.call("speed") / 100.0)
+	speed = 10.0 * (1.0 + pw.call("speed") / 100.0 + 0.04 * minf(5.0, mark_n(0)))
 	wind_step = pw.call("windStep") > 0.0
 	magnet_r = 5.0 + pw.call("magnet") + 2.0 * cs.call("flag_n", "magnet")
 	hop_range = HOP_RANGE + pw.call("leap") + 4.0 * cs.call("flag_n", "leap")
-	reach = 2.4 + pw.call("reach")
+	reach = 2.4 + pw.call("reach") + 0.2 * minf(5.0, mark_n(2))
 	if hp > 0.0 and old_max > 0.0: hp = minf(hp_max, hp + maxf(0.0, hp_max - old_max))
 	if sync_blade() and rig != null and pilot == null and arms.main == "blade" and arms.stage_idx("blade") == 0: rig.set_weapon(arms.weapon_id())
 	if rebuild and rig != null and pilot == null:
@@ -430,6 +430,17 @@ func on_castle_up() -> void:
 const CAP_LV_STEP := { dmg = 0.03, hp = 5.0, armor = 0.5 }
 const CAP_XP := { XS = 1, S = 2, M = 3, L = 5, XL = 8, XXL = 12 }
 const CAP_LV_MAX := 999
+## Dec 22: +3% of the base is little by level 100, so every 10th level is a landmark: all his damage x1.05 and one of these in turn
+const CAP_MARK := 10
+const CAP_MARK_DMG := 1.05
+const CAP_MARKS := [{ name = "Quick Feet", ico = "g_boots", desc = "+4% running speed" }, { name = "Deep Pouch", ico = "a_multi", desc = "+2 throwables a wave" },
+	{ name = "Long Arm", ico = "b_blade", desc = "+0.2 m reach" }, { name = "Iron Body", ico = "m_heart", desc = "+10% health" }]
+## what level L adds to his damage, in %, landmarks included
+static func lv_dmg_pct(L: int) -> int: return roundi(((1.0 + CAP_LV_STEP.dmg * (L - 1)) * pow(CAP_MARK_DMG, L / CAP_MARK) - 1.0) * 100.0)
+## the landmark at level L (a multiple of 10)
+static func mark_at(L: int) -> Dictionary: return CAP_MARKS[(L / CAP_MARK - 1) % CAP_MARKS.size()]
+## how many times he has landmark i (0-3)
+func mark_n(i: int) -> int: return (lv() / CAP_MARK + CAP_MARKS.size() - 1 - i) / CAP_MARKS.size()
 static func cap_lv_need(L: int) -> int: return 10 + 6 * (L - 1)
 static func cap_level(xp: float) -> Dictionary:
 	var L := 1
@@ -446,14 +457,14 @@ func look_stage() -> int:
 	var base: int = CAP_STAGE_BASE[tier]
 	return clampi(maxi(base, mini(1 + (lv() - 1) / 3, base + 3)), 1, 10)
 
-## the sword in his hand follows his sword gear: a plain sword first, a katana from sword upgrade 10 on, finer ones every 5 (V6.2 went
-## stick, plain, wooden sword, then a katana at 15: a step back in the middle, and a stick was the "Katana" of the weapon screen).
-## True when it changed
+## the weapon in his hand follows his sword gear: the farmer's stick until his first sword (found, or sword upgrade 5), then a plain sword,
+## a katana from sword upgrade 10 on, finer ones every 5 (V6.2 had a wooden sword at 10, a step back from steel). True when it changed
 func sync_blade() -> bool:
 	var Ar := _n("Armory")
 	if not look_from_gear or Ar == null or not Ar.has_method("look_tier"): return false
 	var t: int = Ar.look_tier("weapon")
-	t = 1 if t < 2 else maxi(3, t)
+	if t < 2: t = 1 if t == 1 or Ar.tier("weapon") >= 0 else 0
+	else: t = maxi(3, t)
 	if t == arms.blade_tier: return false
 	arms.blade_tier = t
 	return true
@@ -1553,6 +1564,7 @@ var _hit_l := false   # this cut is the left weapon's (the twin axe's share, V6.
 func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3, left := false) -> void:
 	var c := (b + tp) / 2
 	if left and not A.has("hitsL"): A.hitsL = {}
+	var wide: float = arms.sweep_wide() if A.get("player", false) and pilot == null and cmd == null else 0.0
 	var hits: Dictionary = A.hitsL if left else A.hits   # batch 46: each axe cuts a foe once
 	for_foes(c.x, c.z, Vector2(tp.x - b.x, tp.z - b.z).length() / 2 + 3.0, func(e):
 		if not ev(e, "alive", true) or hits.has(e): return
@@ -1562,7 +1574,7 @@ func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3, left := 
 		var sz: String = str(ev(def, "size", "M"))
 		var small: bool = not ev(e, "boss", false) and (sz == "XS" or sz == "S" or ctr < 0.7)
 		var kite: bool = ev(e, "kite", false)
-		var rr: float = float(ev(def, "rad", 1.0)) * sc * 0.78 + 0.2 + (0.35 if small else 0.0) + (0.45 if kite else 0.0)
+		var rr: float = float(ev(def, "rad", 1.0)) * sc * 0.78 + 0.2 + wide + (0.35 if small else 0.0) + (0.45 if kite else 0.0)
 		var a0 := Vector3(e.x, ground_y(e.x, e.z) + 0.2, e.z) if kite else Vector3(e.x, e.y + 0.1, e.z)
 		var a1 := Vector3(e.x, e.y + float(ev(def, "rad", 1.0)) * sc * 0.6, e.z) if kite else Vector3(e.x, maxf(e.y + ctr * 1.8 + 0.25, e.y + 2.3) if small else e.y + ctr * 1.8 + 0.25, e.z)
 		var h := seg_seg(b, tp, a0, a1)
@@ -1715,7 +1727,7 @@ func on_cut(e) -> void:
 		hp = minf(hp_max, hp + hp_max * 0.35)
 		if rig: fx(&"glow", [x, y + 2.0, z, 4, [2.4, 2.2, 1.2], 0.45]); fx(&"ring", [x, y + 0.2, z, 3, [3, 2.4, 1], 0.55])
 		snd("levelUp", {})
-		Bus.emit("captainLevel", L1, stage != st0)
+		Bus.emit("captainLevel", L1, stage != st0, L0)
 	if stage != st0:
 		if rig:
 			fx(&"glow", [x, y + 2.2, z, 6, [3, 2.4, 1.2], 0.6]); fx(&"ring", [x, y + 0.2, z, 4, [3, 2.4, 1], 0.7])

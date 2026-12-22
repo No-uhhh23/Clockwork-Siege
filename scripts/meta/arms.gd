@@ -118,7 +118,7 @@ func has(k: String) -> bool:
 func throw_name(id: String) -> String:
 	var l := int(S().tlv.get(id, 0))
 	return str(THROWS[id].name) + (" +%d" % (l - THROW_MAX) if l > THROW_MAX else "")
-func pouch_max() -> int: return int(POUCH.max) + 3 * mini(15, int(Nb.do("Castle", "shop", ["racks"], 0)))
+func pouch_max() -> int: return int(POUCH.max) + 2 * mini(10, Captain.mark_n(1)) + 3 * mini(15, int(Nb.do("Castle", "shop", ["racks"], 0)))
 
 func _persist() -> void: Save.persist()
 func _note(t: String, col: String, ms := 2400) -> void:

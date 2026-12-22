@@ -17,7 +17,7 @@ const VM_POSE := { bow = [0.03, -0.13, -0.5, 1.15, 0.02, 0, 0.6], gun = [0.13, -
 var main := "blade"
 var si := {}          # line -> carried form index
 var lv := {}          # line -> upgrade level (old scale, Arms.lvE)
-var blade_tier := 3   # the sword's look before its first form: 1 a plain sword, 3-12 katanas (0 a stick, 2 a wooden sword: not used), kept by Captain.sync_blade
+var blade_tier := 3   # the sword's look before its first form: 0 a stick, 1 a plain sword, 3-12 katanas (2, a wooden sword: not used), kept by Captain.sync_blade
 var aimK := 0.0
 var fireT := 0.0
 var spinV := 0.0
@@ -103,6 +103,13 @@ func edge_mul() -> float:
 	var l := lv_e(melee_line())
 	var P := prestige(l)
 	return growth(l) * float(P.dmg) * float(P.rate)
+
+## Dec 22: before the white slashes the short early blades catch a little more than they touch, so he still clears a crowd (without this the
+## sword's first forms earned a third fewer kills than when they threw slashes)
+const SWEEP_WIDE := [0.75, 0.6, 0.35]
+func sweep_wide() -> float:
+	var s := stage_idx("blade")
+	return SWEEP_WIDE[s] if main == "blade" and s < SWEEP_WIDE.size() else 0.0
 
 ## the edge on blows that aren't cuts (the dash, the plunge, the quake): his own only, not an automaton's or a squad's
 func own_edge(C) -> float: return edge_mul() if C.pilot == null and C.cmd == null else 1.0
