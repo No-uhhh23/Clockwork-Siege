@@ -1611,3 +1611,20 @@ This section wins over older text in this file about Tab / C, the map view, vill
   with `--rendering-driver vulkan` after `sudo apt-get install -y mesa-vulkan-drivers`: the real look, see FX section).
 - Live (Noah's PC): Ziva's MCP tools run the game, send input, screenshot it and read errors.
 - Run tests one at a time.
+
+## Upgrade menus redesigned (Dec 22-23, 2026)
+Noah: "the menus for upgrades are very well thought through/pretty". Every menu where something is upgraded now answers the same four questions in the
+same places: what it is (tinted symbol, left), what changes (now > after, gold; red when worse), what it costs (button, right: gold if payable, dark with
+"40 more" and a filling line if not), what comes next (a dim line or bar).
+- **`scripts/ui/up.gd`** (preload as `Up`): the shared pieces: `box`, `emblem`, `diff`, `buy`, `act`, `next_bar`, `purse`, `title`, `merge` (two shop lines into
+  "+15% > +20% castle health"). Use them for any new upgrade menu. Never name a static func `wrap` (a builtin wins): the wrapping label is `para`.
+- **Tower panel / U menu** (`tower_ui.gd render_panel`): next form, one upgrade with real numbers (`up_lines`), repair when hurt, TITAN, aim, orders, "Change its path".
+  `form_vals` / `compare` give the numbers on the form and vow cards; ui_test checks that every promise comes true. Numbers are the tower's own, without the
+  captain's bonus inside it. In the U menu G, R, T and O work now (before, the key caps were drawn but did nothing).
+- **Cards** (`UI.choice`): `stats` and `then` (symbols of what it grows into) are optional; the castle's ascension cards use the same card.
+- **Castle menu** (`Hud.castle_panel`): Upgrade all first (meta a = "upall", the castle lesson needs it) and **G** does it, so E, G, E is in, all up, out. The panel stands on
+  the minimap and grows up. Auto-skip is only by the drum (J). It is redrawn when a price becomes payable, at most 4 times a second, never under a pressed mouse button.
+- **Castle Upgrades (O)**: only the next hidden line of a column shows, with what opens it. Redraws keep the scroll, do not fade, and keep the bought line focused (Space buys again).
+- **Gear (U), Forge, Weapons (I)**: gear is a row a piece (level, numbers, next ability, Forge); the forge says what strikes are for.
+- `UI.overlay` draws a menu smaller when it would not fit (Interface size up to 1.6); `still` = redraw without the fade.
+- Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
