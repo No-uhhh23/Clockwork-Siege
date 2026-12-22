@@ -1285,6 +1285,8 @@ Played as a new player with rendered pictures; what changed and the rules that c
 - **Card pictures** of towers and vows go through `Tower.load_model` (their own files hold only loose pieces since the HD towers), cut to the model.
 - **First Steps**: drum, sword, build, climb, fire, throw, gold; the first wave waits for the drum (`Battle.hold_first`); the card sits on the left.
 - Victory leads with "Next realm".
+- **Camera and the castle**: `Captain.cam_eye` keeps the eye outside the castle wall (and the outer ring); from stage ~10 every battle used to open
+  inside the walls. Manning the keep cuts everything of the castle above the weapon (`cut_y` in ks_castle_holes), which stood in the sights.
 ## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
 Noah: V6.2's exact balance may change where a measurement says so; the early sword throws no white slashes. **Don't re-export** arms_paths,
 throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` is only read by the keep's rifle.

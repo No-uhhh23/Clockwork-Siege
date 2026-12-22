@@ -563,12 +563,15 @@ func _update_captain() -> void:
 
 func _update_exit() -> void:
 	var ek := ""
-	if Nb.v("Possess", "active"): ek = "[ico=m_play][key]Q[/key] Leave the tower"
+	var lead: bool = Nb.v("Captain", "cmd") != null   # leading a squad he is on foot: his level chip stands where this line would
+	if Nb.v("Possess", "active"): ek = "[key]Q[/key] %s" % ("Leave the squad" if lead else "Leave the tower")
 	elif Nb.v("Keep", "active", false): ek = "[key]Q[/key] Leap out of the keep"
 	elif Nb.v("Captain", "g", Nb.v("Captain", "rig")) and not field and Nb.do("Captain", "inVillage", [], false): ek = "[key]Q[/key] Leap out of the castle"
 	if _c.get("exit") != ek:
 		_c.exit = ek
 		exit_l.visible = ek != ""
+		var oy := -218.0 if lead else -170.0
+		exit_l.offset_bottom = oy; exit_l.offset_top = oy - 48
 		exit_l.text = Kit.markup(ek + "\n[color=#bdb19b][key]Esc[/key] pause[/color]", 15)
 
 ## tower slots: number key, form icon, tier pips
