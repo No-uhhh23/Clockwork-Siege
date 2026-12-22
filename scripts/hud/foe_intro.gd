@@ -172,7 +172,7 @@ func card(e) -> void:
 	var h := Kit.hbox(10)
 	var pic := TextureRect.new(); var ps := 60 if boss else 52
 	pic.custom_minimum_size = Vector2(ps, ps); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	UI.preview.get_tex("enemies", d.id, func(t): if is_instance_valid(pic): pic.texture = t)
+	UI.preview.get_tex("enemies", d.id, KsPicSet.to(pic))
 	h.add_child(pic)
 	var v := Kit.vbox(1)
 	v.add_child(Kit.label(_kick(e, d).to_upper(), 10, fc))

@@ -27,6 +27,7 @@ var cores := 8
 var dyn_scale := 1.0
 var cpu_ms := 4.0
 var gpu_ms: Variant = null
+var _gpu_n := 0
 var period := 16.7
 var hl := 0
 var _hl_t := 0.0
@@ -227,8 +228,13 @@ func tick(raw: float, now_in: float = -1.0) -> void:
 	_now = now_in if now_in >= 0 else float(Time.get_ticks_msec())
 	var now := _now
 	cpu_ms += (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 - cpu_ms) * 0.1
-	var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	if g > 0: gpu_ms = g if gpu_ms == null else gpu_ms + (g - gpu_ms) * 0.1
+	# the GPU time, every 30th frame (its smoothing is set for that). With a separate render thread every such read makes the
+	# renderer sync with this thread, so it is not read at all there
+	_gpu_n += 1
+	if _gpu_n >= 30 and RenderingServer.is_on_render_thread():
+		_gpu_n = 0
+		var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		if g > 0: gpu_ms = g if gpu_ms == null else gpu_ms + (g - gpu_ms) * 0.5
 	if _dirty and now - _save_t > 15000:
 		_save_t = now; _dirty = false; Save.persist()
 	slow_run = slow_run + 1 if raw > 400 else 0

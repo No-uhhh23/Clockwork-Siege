@@ -79,17 +79,24 @@ func _init() -> void:
 	for f in frames:
 		horde(n); B.gate = B.gate_max; paused = false
 		await process_frame
+		if f % 100 == 99: report("so far", split, hz, fps)   # partial results, in case a time limit stops the run
+	report("all", split, hz, fps)
+	print("FRAMES sim time %.1f s over %d frames" % [G.sim_t - steps0, frames])
+	quit()
+
+func report(what: String, split: int, hz: float, fps: int) -> void:
+	var frames := fr.size()
+	if frames == 0: return
 	var s := Array(fr); s.sort()
 	var mean := 0.0
 	for v in s: mean += v
 	mean /= s.size()
 	var over := s.filter(func(v): return v > 16.7).size()
-	print("FRAMES split=%d sim %.0f Hz, %d frames at max %d fps, %d foes: CPU a frame mean %.2f  median %.2f  p95 %.2f  p99 %.2f  max %.2f ms; over 16.7 ms: %d" % [split, hz, frames, fps, E.count, mean, s[s.size() / 2], s[int(s.size() * 0.95)], s[int(s.size() * 0.99)], s[-1], over])
+	print("FRAMES [%s] split=%d sim %.0f Hz, %d frames at max %d fps, %d foes: CPU a frame mean %.2f  median %.2f  p95 %.2f  p99 %.2f  max %.2f ms; over 16.7 ms: %d" % [what, split, hz, frames, fps, E.count, mean, s[s.size() / 2], s[int(s.size() * 0.95)], s[int(s.size() * 0.99)], s[-1], over])
 	if DisplayServer.get_name() != "headless":
 		var w := Array(wall); w.sort(); var rc := Array(rcpu); rc.sort()
-		print("FRAMES window %dx%d (3D %.0f%%): whole frame (wall) median %.2f p95 %.2f ms; renderer CPU median %.2f p95 %.2f ms" % [root.size.x, root.size.y, root.scaling_3d_scale * 100, w[w.size() / 2], w[int(w.size() * 0.95)], rc[rc.size() / 2], rc[int(rc.size() * 0.95)]])
-	print("FRAMES sim time %.1f s over %d frames" % [G.sim_t - steps0, frames])
-	quit()
+		var rcs := "renderer CPU median %.2f p95 %.2f ms" % [rc[rc.size() / 2], rc[int(rc.size() * 0.95)]] if rc.size() else "renderer CPU not read (separate render thread)"
+		if w.size(): print("FRAMES [%s] window %dx%d (3D %.0f%%): whole frame (wall) median %.2f p95 %.2f ms; %s" % [what, root.size.x, root.size.y, root.scaling_3d_scale * 100, w[w.size() / 2], w[int(w.size() * 0.95)], rcs])
 
 var _t0 := -1
 var fr := PackedFloat64Array()
@@ -101,8 +108,9 @@ class _End extends Node:
 		if t._t0 >= 0: t.fr.append((now - t._t0) / 1000.0); t._t0 = -1
 		if t._w0 >= 0: t.wall.append((now - t._w0) / 1000.0)
 		t._w0 = now
-		var vp := get_viewport().get_viewport_rid()
-		t.rcpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
+		if RenderingServer.is_on_render_thread():   # (with a separate render thread this read would make it sync: skipped)
+			var vp := get_viewport().get_viewport_rid()
+			t.rcpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
 
 func _add(tab: Dictionary, k: String, t0: int) -> void:
 	if not tab.has(k): tab[k] = []

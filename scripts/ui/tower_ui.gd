@@ -244,7 +244,7 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 	if t.level >= 4 and t.stars == 0: pips = "◆◆◆◆"
 	var head := Kit.hbox(10)
 	var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(56, 56); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	UI.preview.get_tex("vows" if t.vow else "towers", t.vow if t.vow else t.form, func(tx): if is_instance_valid(pic): pic.texture = tx)
+	UI.preview.get_tex("vows" if t.vow else "towers", t.vow if t.vow else t.form, KsPicSet.to(pic))
 	var hv := Kit.vbox(0)
 	hv.add_child(Kit.hbox(6, [Kit.label(tname(t).replace("Vow of the ", "").replace("Vow of ", ""), 20), Kit.label(str(V.get("jp", "") if V else T.get("jp", "")), 15, bcol, Kit.jp)]))
 	hv.add_child(Kit.rich("[color=%s]%s[/color]%s" % ["#ffd27a" if t.level >= 4 else bcol.to_html(false), pips, "  [color=#ffd27a]+%d[/color]" % t.enh if t.enh else ""], 13))

@@ -123,6 +123,20 @@ func choose(id: String, anim := true) -> bool:
 
 ## the model for a form (+vow): the exported V6.2 model with its pivots and builder metadata
 ## from: a folder of GLB files not imported yet (tests/tower_shot.gd), "" = the game's own models
+## a fresh copy of a tower material. Material.duplicate() lists the shader's uniforms through the RenderingServer, which makes a
+## separate render thread sync; so the template's values are read once and set on a new ShaderMaterial instead
+static var _MATS := {}
+static func _mat_of(path: String) -> ShaderMaterial:
+	if not _MATS.has(path):
+		var t := load(path) as ShaderMaterial; var vals := {}
+		for u in t.shader.get_shader_uniform_list(): vals[u.name] = t.get_shader_parameter(u.name)
+		_MATS[path] = [t, vals]
+	var T: Array = _MATS[path]; var src: ShaderMaterial = T[0]
+	var m := ShaderMaterial.new(); m.shader = src.shader; m.render_priority = src.render_priority
+	if src.next_pass: m.next_pass = src.next_pass
+	for k in T[1]: if T[1][k] != null: m.set_shader_parameter(k, T[1][k])
+	return m
+
 static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	var cat := "vows" if v else "towers"; var id: String = v if v else f
 	var root := _scene(cat, id, from); if root == null: return {}
@@ -146,7 +160,7 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 		m[k] = n
 		if k == "drum": n.position.z = float(m.out.get("drumZ", n.position.z))
 	# one material per tower: its colours, and its own charge / heat glow
-	var mat := (load("res://shaders/ks_tower.tres" if hd.size() else "res://shaders/ks_vertex_pbr.tres") as Material).duplicate() as ShaderMaterial
+	var mat := _mat_of("res://shaders/ks_tower.tres" if hd.size() else "res://shaders/ks_vertex_pbr.tres")
 	if hd.size():
 		var pal := PackedVector3Array(); for c in hd.paint: pal.append(Vector3(c[0], c[1], c[2]))
 		mat.set_shader_parameter("pal", pal); mat.set_shader_parameter("gi", float(hd.gi))
