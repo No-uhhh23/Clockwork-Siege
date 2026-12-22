@@ -6,7 +6,7 @@ window.HERO = (() => {
   const X = window.__ksx, { MB, THREE, lerp, clamp, mulberry32, TAU, shade, mixHex } = X, V = HD.V, ss = HD.smooth;
   const H = { TH: 0.82 };
   // what a surface is made of (UV2.y): shaders/ks_captain.gdshader gives each its own grain and sheen
-  const K = H.K = { plain: 0, skin: 1, cloth: 2, silk: 3, lacquer: 4, iron: 5, gold: 6, leather: 7, hair: 8, straw: 9, eye: 10, cord: 11, wood: 12 };
+  const K = H.K = { plain: 0, skin: 1, cloth: 2, silk: 3, lacquer: 4, iron: 5, gold: 6, leather: 7, hair: 8, straw: 9, eye: 10, cord: 11, wood: 12, steel: 13, wheel: 14, stone: 15 };
   const sr = (x) => x <= 0.0031308 ? 12.92 * Math.max(0, x) : Math.min(1, 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
   const hex = H.hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   // a material: [colour, roughness, metal, glow, kind]

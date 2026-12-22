@@ -7,7 +7,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
-**HD captain: DONE (Dec 22)**: every armour look, katanas, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
+**HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
 **HD towers: IN PROGRESS (Dec 22).** All tops and vow parts are done; open: the last full rebuild of the vows and the surge cost check. See "HD towers".
 
@@ -631,14 +631,14 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 
 ### HD captain (Dec 22): his models are ours now, not V6.2's
 - Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks`
-  t0..t12, 89-250k triangles with LODs), katanas w3..w12 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
-  `captain`, w3..w12 or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
+  t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
+  `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
 - Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
 - The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
-- The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look ahead.
+- The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
 - Look at him: `tests/captain_look.gd` (looks and views in a realm's light, or `--pieces=`), `captain_shots.gd` (every move), `captain_fpv_shots.gd --tier=9`.
-- Size: looks 51 MB, arms 7 MB, katanas 4 MB. Still V6.2's: stick, wooden swords, evo blades, hammers, axes, ranged arms. Not measured on the RTX 3060 Ti yet.
+- Size: looks 51 MB, arms 7 MB, katanas 4 MB, evolved blades + hammers + axes 7.5 MB (9-47k triangles each, with LODs). Still V6.2's: stick, wooden swords, ranged arms. Not measured on the RTX 3060 Ti yet.
 
 ## Audio (thread "Port the game audio", Dec 20)
 

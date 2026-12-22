@@ -24,7 +24,10 @@ void vertex() {
 	vec3 p = VERTEX, n = NORMAL;
 	rp = CUSTOM0.xyz; kind = UV2.y;
 	float w = CUSTOM0.w;
-	if (w != 0.0) {   // both faces of a flag share the ripple: w is negative on its back
+	if (kind > 13.5 && kind < 14.5) {   // a wheel on a weapon: CUSTOM0 is its hub and its speed; it turns about x
+		float a = TIME * w, c = cos(a), s = sin(a);
+		p.yz = rp.yz + mat2(vec2(c, s), vec2(-s, c)) * (p.yz - rp.yz); n.yz = mat2(vec2(c, s), vec2(-s, c)) * n.yz; rp = p;
+	} else if (w != 0.0) {   // both faces of a flag share the ripple: w is negative on its back
 		float a = TIME * 5.2, m = abs(w), p1 = a - rp.y * 7.0 - m * 40.0, p2 = a * 1.7 + rp.y * 11.0 - m * 27.0;
 		p += n * w * (sin(p1) * 0.6 + sin(p2) * 0.28);
 		vec3 fly = normalize(cross(vec3(0.0, 1.0, 0.0), n) * sign(w) + 1e-5);
@@ -41,7 +44,7 @@ void vertex() {
 vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
 
 void fragment() {
-	int k = int(kind + 0.5);
+	int k = int(kind + 0.5); if (k == 14) k = 13;
 	vec3 base = to_linear(clamp(COLOR.rgb, 0.0, 1.0));   // (clamped: MSAA reads past a triangle's edge, and one wild value sparkles)
 	float hl = dot(base, vec3(0.2126, 0.7152, 0.0722)); base = mix(vec3(hl), base, 0.92) * 0.95;
 	float ao = clamp(COLOR.a, 0.0, 1.0), rough = clamp(UV.x, 0.08, 1.0), met = clamp(UV.y, 0.0, 1.0), e = max(UV2.x, 0.0), bump = 0.0;
@@ -56,7 +59,7 @@ void fragment() {
 	if (woven) g = texture(weave_tex, q.zy) * w3.x + texture(weave_tex, q.xz) * w3.y + texture(weave_tex, q.xy) * w3.z;
 	else g = texture(grain_tex, q.zy) * w3.x + texture(grain_tex, q.xz) * w3.y + texture(grain_tex, q.xy) * w3.z;
 	vec4 soft = texture(grain_tex, rp.zy * 1.7) * w3.x + texture(grain_tex, rp.xz * 1.7) * w3.y + texture(grain_tex, rp.xy * 1.7) * w3.z;
-	float amt = k == 1 ? 0.16 : k == 7 ? 0.55 : k == 2 ? 0.6 : k == 3 ? 0.3 : k == 9 || k == 11 ? 0.7 : k == 5 ? 0.18 : 0.0;
+	float amt = k == 1 ? 0.16 : k == 7 ? 0.55 : k == 2 ? 0.6 : k == 3 ? 0.3 : k == 9 || k == 11 ? 0.7 : k == 5 ? 0.18 : k == 15 ? 0.8 : k == 12 ? 0.25 : 0.0;
 	if (k == 1) { base *= 0.93 + 0.14 * soft.b; rough = clamp(rough + 0.14 + (soft.b - 0.5) * 0.2, 0.54, 0.85); }
 	else if (k == 2) { base *= 0.8 + 0.28 * g.a; base *= 0.88 + 0.24 * soft.b; }
 	else if (k == 3) { float pat = g.b; base = mix(base, base * 1.45 + 0.012, pat * 0.55); rough = mix(rough, 0.4, pat * 0.6); base *= 0.9 + 0.16 * g.a; }
@@ -64,6 +67,8 @@ void fragment() {
 	else if (k == 5) { base *= 0.72 + 0.5 * soft.b; rough = clamp(rough + (soft.b - 0.5) * 0.35 + g.a * 0.12, 0.2, 0.8); base += g.a * 0.05; }
 	else if (k == 6) { base *= 0.86 + 0.26 * soft.b; rough = clamp(rough + (soft.b - 0.45) * 0.3 + g.a * 0.12, 0.16, 0.6); }
 	else if (k == 7) { base *= 0.78 + 0.42 * soft.b; rough = clamp(rough + (soft.b - 0.5) * 0.3, 0.4, 0.9); }
+	else if (k == 12) { float gr = texture(grain_tex, vec2((rp.x + rp.z * 0.7) * 9.0, rp.y * 0.8)).b; base *= 0.62 + 0.7 * gr; rough = clamp(rough + (gr - 0.5) * 0.25, 0.35, 0.9); }   // the grain runs along the haft
+	else if (k == 15) { base *= (0.66 + 0.62 * soft.b) * (0.86 + 0.3 * g.b); rough = 0.93; }
 	else if (k == 9 || k == 11) base *= 0.72 + 0.42 * g.a;
 	// grime settles in the hollows, edges stay clean
 	base *= mix(vec3(0.62, 0.52, 0.46), vec3(1.0), smoothstep(0.05, 0.75, ao));
@@ -89,7 +94,7 @@ void fragment() {
 }
 
 void light() {
-	int k = int(kind + 0.5);
+	int k = int(kind + 0.5); if (k == 14) k = 13;
 	KS_CEL_LIGHT(k != 1)
 	vec3 c = LIGHT_COLOR * ATTENUATION; float ndl = dot(NORMAL, LIGHT), nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0), vh;
 	if (k == 1) {   // light soaks through skin: a red glow where it turns away, a soft second shine
