@@ -926,7 +926,7 @@ goes to the title. No placeholder scene is left.
   valley; the Iron Shogun steals the Heart, the key turns backwards and Mochi walks off red-eyed; the valley falls to nine lanterns; "She asks
   when he is coming home." / "This morning, he did."; you raise your lantern, the others light theirs, title, control.
   * One verb, HOLD (left mouse / E / Space / pad A): winds him, does nothing once the key has turned, lights the last lantern. Every hold
-    goes on by itself after 3 s. **Skip**: hold Esc / pad B, or hold the click on "Skip". Settings > "Replay the opening".
+    goes on by itself after 2.4 s. **Skip**: hold Esc / pad B, or hold the click on "Skip". Settings > "Replay the opening".
   * `SHOTS` = the nine shots and their lengths; `_in_<id>()` sets one up, `_s_<id>(t, dt)` poses and films it, stepped by `update(real_dt)`
     while Game holds its sim. `SAVE.story.intro` = `KsStory.VER` (2) once seen; an old save's 1 (V6.2's slideshow) plays it again.
   * `scripts/game/story_set.gd` (`KsStorySet`) = the stage: `MOODS` (hours of light: sky, sun, ambient SH, fog, saturation, ink range), lanterns,
@@ -942,10 +942,16 @@ goes to the title. No placeholder scene is left.
   * The valley's farmhouses are the story's own (`assets/models/story/house`, `tools/models/story/house.js`); their paper windows
     (`KsStorySet.WINDOWS`) go dark with their lanterns. `_air()` lays one bed of place sound at a time: dawn, crickets, hush.
   * Faces: `face()`, `hope(P, k)` (hope falling into tears), `cry(P, k)` (open mouth), `tear(P, k)`. The burst door is `_door_bits()`.
-  * Ending: `STAND` places the eight neighbours, `SHE` / `HE` where Suzu and Mochi stop; she rings his bell and his eyes are gold for a second.
+  * Ending, in seconds after your lantern is lit: `CUT_O` Suzu steps out past you, `CUT_A` she rings and his eyes turn gold (the last piece of
+    the score starts), `CUT_F` her face, `CUT_M` the red takes him back, `CUT_D` her face again, `CUT_B` the title on the highest note. Move one
+    and the score's start follows `CUT_B`. `STAND` places the eight neighbours, `SHE` / `HE` where Suzu and Mochi stand.
+  * `WARM`: one picture of every kind is drawn under the opening black, silent (`_hush`), so nothing compiles or loads mid-story; add a line for
+    any new shot. With every shader built from scratch (cloud, software renderer) the worst frame fell from 7.6 to 1.2 s in the valley,
+    7.1 to 1.5 s in the fall and 5.5 to 2.4 s in "home" (a plain frame there takes about 1 s). Not yet measured on the RTX 3060 Ti.
   * Pictures are read back one frame late now that rendering has its own thread: `story_shot.gd` waits for two `frame_post_draw`.
-  * Critic (fresh eyes, film with sound timing): first round pull 8, clarity 7.5, visuals 7.5, framing 7, characters 6.5, sound 7.5, ending 6.5;
-    second, after fixes, 8, 8, 7.5, 7, 7, 8, 6.5. Its biggest notes (gold eyes in close-up, closer last stand, darker dawn) were fixed after it, not scored.
+  * Critics (fresh eyes each time, film with sound timing), ending 6.5, 6.5, 7.5, 7.5, 7; last round: pull 8, clarity 8, visuals 7.5, framing 7,
+    characters 7, sound 8. Fixed after it, not scored: bleached faces, her sad face, quiet before the first lantern. Left: a stiff line-up in
+    the last stand, someone's own loss shown up close in the fall.
   * Found on the way, fixed for the whole game: stray black dots on roof edges (vertex colours read below zero at antialiased edges, and a
     normalize of nothing in ks_castle_holes); never raise an interpolated colour to a power without `max(c, 0)`.
 - **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge

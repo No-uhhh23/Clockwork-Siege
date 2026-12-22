@@ -98,6 +98,10 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	for i in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % i, (s0[i] as Vector3).lerp(s1[i], k))
 	RenderingServer.global_shader_parameter_set("ks_hemi_sky", V.call(L.call("hs")) * N.call("hi")); RenderingServer.global_shader_parameter_set("ks_hemi_gnd", V.call(L.call("hg")) * N.call("hi"))
 
+## the far mountains, off while mist should hide them (call after mood())
+func ridges(v: bool) -> void:
+	for r in _ridge_mi: if is_instance_valid(r): r.visible = v
+
 ## how far you see; the ink lines go with it
 func mist(far: float) -> void:
 	W.env.environment.fog_depth_end = far
