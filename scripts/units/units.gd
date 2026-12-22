@@ -52,6 +52,7 @@ var _W: Node = null
 var _fast := false                # living troops nobody leads think in C++ (KsTroops.think)
 var _q_roam := false
 var _q_nat := false               # ... and this squad is one of those
+var _q_shots: Object = null       # KsShots, looking at this step (a warrior's bullets, arrows, orbs and rockets leave in C++), or null
 var _seen := false                # _see_world has run in this step
 # what every troop of a squad asks for, worked out once a squad and step (_squad): nothing in it changes while its troops move
 var _q_t: Variant = null; var _q_st: Variant = null
@@ -367,6 +368,8 @@ func _see_world() -> void:
 	_W = FoeMath.sys("World")
 	_dry = _W == null or not _W.has_method(&"wet_at") or ("rivers" in _W and _W.rivers.is_empty() and _W.lakes.is_empty())
 	_fast = native_on and _nat != null and _W != null and "rivers" in _W and Enemies.native_on
+	var CB := KsU.combat()
+	_q_shots = CB.look() if _fast and CB and CB.has_method(&"look") else null
 	if not (native_on and _nat): return
 	var a := PackedFloat64Array()
 	var TW := FoeMath.sys("Towers")
@@ -884,6 +887,9 @@ func slash_fx(u: Unit, e: Foe, big: bool) -> void:
 func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 	var st: Dictionary = t.st; var fx: Dictionary = t.fx; var E := _E(); var CB := KsU.combat()
 	var det: bool = st.get("detect", false) or _global_detect()
+	if _fast and _q_shots and not u.cap:
+		var r: int = _q_shots.shoot(u, t, R0, ty(u.type), fx, det, SPD, self)   # (-1: a weapon C++ leaves to what follows)
+		if r >= 0: return r == 1
 	var tg: Foe = E.find(u.x, u.z, float(R0.range), str(R0.get("target", "first")), {"detect": det})
 	if tg == null: return false
 	var d: float = float(R0.dmg) * t.dmg_mul()
@@ -971,12 +977,17 @@ func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 	else: KsU.fx(&"muzzle", [mx, my, mz, sy, 0, cy, 0.4 if kind == "rail" else (0.15 if R0.get("proj") == "arrow" else 0.6)])
 	if not R0.get("volley") and R0.get("sfx", true) != false:
 		u.sfx_n += 1
-		if float(R0.rate) < 4 or u.sfx_n % 3 == 0:
-			var pj := str(R0.get("proj", ""))
-			var k := "zap" if kind == "chain" else ("ray" if kind == "rail" else ("arrow" if pj == "arrow" else ("rocket" if pj == "rocket" else (("rapid" if float(R0.rate) > 4 else "gun") if pj == "bullet" else ("bloodcast" if fx.get("unitBlood") else ("fireball" if pj == "fireball" else ("voidcast" if pj == "void" else "orb")))))))
-			KsU.sfx(UNIT_SFX.get(k, "arrow"), {"x": u.x, "z": u.z, "tower": t, "possessed": t.possessed, "gainK": 0.55 if k == "ray" else 1.0})
+		if float(R0.rate) < 4 or u.sfx_n % 3 == 0: _shot_sfx(u, t, R0)
 	u.lunge_t = 0.15 if float(R0.rate) > 4 else 0.5
 	return true
+
+func _shot_glow(mx: float, my: float, mz: float, col: Variant) -> void: KsU.fx(&"glow", [mx, my, mz, 0.8, col if col != null else [3, 2.6, 1.6], 0.12])
+
+func _shot_sfx(u: Unit, t: Variant, R0: Dictionary) -> void:
+	var fx: Dictionary = t.fx; var kind := str(R0.get("kind", ""))
+	var pj := str(R0.get("proj", ""))
+	var k := "zap" if kind == "chain" else ("ray" if kind == "rail" else ("arrow" if pj == "arrow" else ("rocket" if pj == "rocket" else (("rapid" if float(R0.rate) > 4 else "gun") if pj == "bullet" else ("bloodcast" if fx.get("unitBlood") else ("fireball" if pj == "fireball" else ("voidcast" if pj == "void" else "orb")))))))
+	KsU.sfx(UNIT_SFX.get(k, "arrow"), {"x": u.x, "z": u.z, "tower": t, "possessed": t.possessed, "gainK": 0.55 if k == "ray" else 1.0})
 
 ## ninja, hounds, spiders: hunt on their own over the barracks ground
 func update_roamer(u: Unit, t: Variant, dt: float, dmg_base: float) -> void:

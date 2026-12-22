@@ -837,7 +837,7 @@ void KsFoeStep::grid_build(const Array &mv) {
 	if (!qn) qn = new QN();
 	if (g_cell.empty()) g_cell.resize(GW * GH);
 	for (int ci : g_used) g_cell[ci].clear();
-	g_used.clear(); g_obj.clear(); g_rad.clear();
+	g_used.clear(); g_obj.clear(); g_rad.clear(); g_var.clear();
 	g_keep = Array();
 	int n = mv.size();
 	for (int i = 0; i < n; i++) {
@@ -850,8 +850,9 @@ void KsFoeStep::grid_build(const Array &mv) {
 		auto it = g_fc.find(e->get_instance_id());
 		g_rad.push_back(it != g_fc.end() ? it->second.rad : double(e->get(qn->_rad)));   // = size_rad(def): pass 1 cached it
 		g_cell[ci].push_back(int(g_obj.size()));
-		g_obj.push_back(e); g_keep.append(e);
+		g_obj.push_back(e); g_keep.append(e); g_var.push_back(mv[i]);
 	}
+	g_drad.assign(g_obj.size(), NAN); g_dctr.assign(g_obj.size(), NAN);
 }
 
 void KsFoeStep::cand(double x, double z, double r, std::vector<int> &out) {
@@ -861,12 +862,37 @@ void KsFoeStep::cand(double x, double z, double r, std::vector<int> &out) {
 	for (int cz = ra; cz <= rb; cz++)
 		for (int cx = ca; cx <= cb; cx++)
 			for (int k : g_cell[cz * GW + cx]) {
-				Object *e = g_obj[k];
-				if (!e->get(qn->alive).booleanize()) continue;
-				double dx = double(e->get(qn->x)) - x, dz = double(e->get(qn->z)) - z;
+				const Variant &e = g_var[k]; bool ok;
+				if (!e.get_named(qn->alive, ok).booleanize()) continue;
+				double dx = double(e.get_named(qn->x, ok)) - x, dz = double(e.get_named(qn->z, ok)) - z;
 				double rr = r + g_rad[k] * 0.5;
 				if (dx * dx + dz * dz <= rr * rr) out.push_back(k);
 			}
+}
+
+// cand() with each foe's place (the cells and tests are the same)
+void KsFoeStep::near(double x, double z, double r, std::vector<Near> &out) {
+	if (!qn) qn = new QN();
+	if (g_cell.empty()) return;
+	int ca = std::max(0, int((x - r - GX0) / GCS)), cb = std::min(GW - 1, int((x + r - GX0) / GCS));
+	int ra = std::max(0, int((z - r - GZ0) / GCS)), rb = std::min(GH - 1, int((z + r - GZ0) / GCS));
+	for (int cz = ra; cz <= rb; cz++)
+		for (int cx = ca; cx <= cb; cx++)
+			for (int k : g_cell[cz * GW + cx]) {
+				const Variant &e = g_var[k]; bool ok;
+				const double ex = e.get_named(qn->x, ok), dx = ex - x, rr = r + g_rad[k] * 0.5;
+				if (dx * dx > rr * rr) continue;
+				const double ez = e.get_named(qn->z, ok), dz = ez - z;
+				if (dx * dx + dz * dz <= rr * rr && e.get_named(qn->alive, ok).booleanize()) out.push_back({ k, ex, ez });
+			}
+}
+double KsFoeStep::def_rad(int k) {
+	if (std::isnan(g_drad[k])) { Dictionary d = g_obj[k]->get(qn->def); g_drad[k] = d.get(String("rad"), 0.8); }
+	return g_drad[k];
+}
+double KsFoeStep::def_ctr(int k) {
+	if (std::isnan(g_dctr[k])) { Dictionary d = g_obj[k]->get(qn->def); g_dctr[k] = d.get(String("center"), 0.6); }
+	return g_dctr[k];
 }
 
 Array KsFoeStep::in_radius(double x, double z, double r) {
@@ -906,16 +932,32 @@ Variant KsFoeStep::find(double x, double z, double rng, const String &mode, cons
 	const QN &Q = *qn;
 	bool detect = opts.get(Q.detect, false).booleanize(), ground_only = opts.get(Q.ground, false).booleanize();
 	Variant exclude = opts.get(Q.exclude, Variant());
-	bool ex_on = exclude.get_type() != Variant::NIL;
 	double min_r = opts.get(Q.min_r, 0.0);
 	bool inner = opts.get(Q.inner, false).booleanize();
 	Variant aimv = opts.get(Q.aim, Variant());
 	Object *aim = aimv.get_type() == Variant::OBJECT ? (Object *)aimv : nullptr;
 	if (aim && !aim->has_method(Q.can_aim)) aim = nullptr;
-	int md = mode == Q.first ? 0 : (mode == Q.last ? 1 : (mode == Q.strong ? 2 : 3));
+	int k = best(x, z, rng, mode_of(mode), detect, ground_only, exclude, min_r, inner, aim);
+	return k < 0 ? Variant() : g_keep[k];
+}
+
+int KsFoeStep::mode_of(const String &mode) {
+	if (!qn) qn = new QN();
+	return mode == qn->first ? 0 : (mode == qn->last ? 1 : (mode == qn->strong ? 2 : 3));
+}
+
+Variant KsFoeStep::find_plain(double x, double z, double rng, int md, bool detect, const Variant &exclude) {
+	int k = best(x, z, rng, md, detect, false, exclude, 0.0, false, nullptr);
+	return k < 0 ? Variant() : g_keep[k];
+}
+
+int KsFoeStep::best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim) {
+	if (!qn) qn = new QN();
+	const QN &Q = *qn;
+	const bool ex_on = exclude.get_type() != Variant::NIL;
 	std::vector<int> ks;
 	cand(x, z, rng, ks);
-	int best = -1; double bv = -INFINITY;
+	int bk = -1; double bv = -INFINITY;
 	for (int k : ks) {
 		Object *e = g_obj[k];
 		if (e->get(Q.untargetable).booleanize() || (!detect && e->get(Q.smoke).booleanize() && double(e->get(Q.reveal_t)) <= 0.0)) continue;
@@ -925,7 +967,7 @@ Variant KsFoeStep::find(double x, double z, double rng, const String &mode, cons
 			if (!at) continue;
 		}
 		if (ground_only && e->get(Q.kite).booleanize()) continue;
-		if (ex_on && exclude.call(Q.has, g_keep[k]).booleanize()) continue;
+		if (ex_on && (exclude.get_type() == Variant::DICTIONARY ? Dictionary(exclude).has(g_keep[k]) : Variant(exclude).call(Q.has, g_keep[k]).booleanize())) continue;
 		double ex = double(e->get(Q.x)) - x, ez = double(e->get(Q.z)) - z;
 		if (min_r > 0.0 && ex * ex + ez * ez < min_r * min_r) continue;
 		double val;
@@ -935,7 +977,7 @@ Variant KsFoeStep::find(double x, double z, double rng, const String &mode, cons
 			Dictionary d = e->get(Q.def);
 			val = double(e->get(Q.hp)) + double(e->get(Q.plates)) + (e->get(Q.boss).booleanize() ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
 		} else val = -(ex * ex + ez * ez);
-		if (val > bv && (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize())) { bv = val; best = k; }
+		if (val > bv && (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize())) { bv = val; bk = k; }
 	}
-	return best < 0 ? Variant() : g_keep[best];
+	return bk;
 }

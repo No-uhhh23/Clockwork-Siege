@@ -1,10 +1,18 @@
 #pragma once
-// KsShots: Combat.update's per-shot step (scripts/combat/combat.gd step) and its big-foe list (track_bigs) in C++. Same maths
-// and order as the GDScript, which stays the reference and the fallback. The rarer parts (homing onto anything but a plain
-// foe, rocks, trails, tracers, wave rounds, bursts, hits, big hulls, landing in the field) call back into Combat's GDScript.
+// KsShots: the shots of scripts/combat/combat.gd in C++: launching one (fire), a warrior's shot (Units.unit_shoot's bullets, arrows,
+// orbs and rockets), every shot's step (step), the big-foe list (track_bigs) and drawing them (render). Same maths, same dice, same
+// order as the GDScript, which stays the reference and the fallback. The rarer parts (rocks, tracers, wave rounds, bursts,
+// hits, landing in the field) call back into Combat's GDScript. Without a KsFx (tests' stand-ins) homing, trails and big hulls do too.
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
+#include "ks_fx.h"
+#include "ks_path.h"
+#include "ks_proj.h"
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace godot {
 
@@ -14,21 +22,48 @@ class KsShots : public RefCounted {
 	GDCLASS(KsShots, RefCounted)
 	Object *C = nullptr;          // Combat
 	Object *Wn = nullptr;         // World
-	struct KsWorld *Wd = nullptr;
+	KsWorld W;
 	KsFoeStep *grid = nullptr;    // Enemies' C++ grid (null: Combat.near)
+	KsFx *fx = nullptr;
 	Variant foe_script;
-	Array bigs;
+	Array bigs, projs, pool;
+	Dictionary ao;                // Combat._ao
 	double big_r = 0.0;
-	double gy(double x, double z) const;
+	struct PathC { Variant keep; KsPath p; };
+	std::unordered_map<Object *, PathC> paths;
+	struct Model { RID mm; int cap, n; };
+	struct Kind { int model; bool glows; double gs; KsCol gc; };   // model -1: none, not drawn
+	std::vector<Model> models;
+	std::vector<Kind> kinds;
+	std::unordered_map<std::string, int> model_of, kind_of;
+	std::vector<int> ks;
+	double gy(double x, double z) const { return W.ground_y(x, z); }
+	Object *foe(const Variant &v) const;   // a real Foe, else null
+	Dictionary hull(const Variant &e);
+	Vector3 hull_pt(const Variant &e, double a, double l, double h);
+	double center(const Variant &e) const;
+	Vector3 aim(const Variant &e);
+	Vector3 lead(const Variant &e, double ox, double oy, double oz, double speed);
+	KsProj *spawn(Ref<KsProj> &keep);
+	void launch(KsProj *p, bool has_t, double tx, double ty, double tz, const Variant &dir, double tmin, double arc, double spread, const Variant &inherit, double life, double range);
+	void home(KsProj *p, double dt);
+	bool big_try(KsProj *p, const Variant &e, double bx, double bz, double reach, double ox, double oy, double oz, double sy);
+	void step(KsProj *p, double dt);
 
 protected:
 	static void _bind_methods();
 
 public:
-	~KsShots();
+	void setup(Object *combat, const Array &projs, const Array &pool, const Dictionary &ao);
+	void look(Object *world, Object *grid, const Variant &foe_script, Object *fx);
 	void begin(Object *combat, Object *world, Object *grid, const Variant &foe_script, const Array &bigs, double big_r);
 	Variant track(const Array &list, const Variant &foe_script, Object *combat);
-	void step(Object *p, double dt);
+	void step_one(Object *p, double dt);
+	void run(double dt);
+	Variant fire(const Dictionary &o);
+	Vector3 aim_at(const Variant &e) { return aim(e); }
+	int shoot(Object *u, Object *t, const Dictionary &R0, const Dictionary &T, const Dictionary &fxd, bool detect, const Dictionary &spd, Object *units);
+	void draw();
 };
 
 } // namespace godot

@@ -43,8 +43,8 @@ var _near_of: Object = null
 var _near_fast := false      # E hands over the foes in a radius itself (the real Enemies; test stubs only have for_radius)
 var auto_tick := true
 var sim_t := 0.0
-var projs: Array[Proj] = []
-var pool: Array[Proj] = []
+var projs: Array = []            # KsProj (native/src/ks_proj.h) when the extension is there, else Proj: the same fields
+var pool: Array = []
 var zones: Array = []
 var hooks: Array = []
 var bigs: Array = []           # [{e, uid}]
@@ -161,6 +161,7 @@ func body_d(e: Variant, x: float, z: float) -> float:
 
 ## where a shot at this foe should go: its own fresh point on a big one (remembered for the shot's homing), the centre else
 func aim_at(e: Variant) -> Vector3:
+	if e is Foe and native_on and _nat_shots(): return _ns.aim_at(e)
 	if not KsU.g(e, &"big", false): return Vector3(e.x, e.y + KsU.center(e), e.z)
 	_ao.e = e; _ao.a = 0.08 + randf() * 0.84; _ao.l = (randf() - 0.5) * 1.1; _ao.h = 0.28 + randf() * 0.56
 	return hull_pt(e, _ao.a, _ao.l, _ao.h)
@@ -199,8 +200,13 @@ func track_bigs() -> void:
 	bigs = out; big_r = br
 
 # ---------- projectile spawn ----------
-func fire(o: Dictionary) -> Proj:
-	var p: Proj = pool.pop_back() if pool.size() else Proj.new()
+func new_proj() -> Object: return ClassDB.instantiate(&"KsProj") if ClassDB.class_exists(&"KsProj") else Proj.new()
+
+func fire(o: Dictionary) -> Object:
+	if native_on and _nat_shots():
+		var q: Object = _ns.fire(o)   # null: one of the rarer kinds
+		if q: return q
+	var p: Object = pool.pop_back() if pool.size() else new_proj()
 	p.kind = o.get("kind", "bullet"); p.x = o.x; p.y = o.y; p.z = o.z
 	p.src = o.get("src"); p.dmg = o.get("dmg", 0.0); p.dtype = o.get("dtype", "pierce") if o.get("dtype") else "pierce"
 	p.speed = o.get("speed", 40.0); p.pierce = int(o.get("pierce", 1) if o.get("pierce") else 1); p.homing = float(o.get("homing", 0) if o.get("homing") else 0)
@@ -255,7 +261,7 @@ func fire(o: Dictionary) -> Proj:
 		# batch 43: thrown things fly a gravity arc solved to come down on the aim point
 		var g: float = o.grav; p.grav = g
 		var dx: float = tx - p.x; var dz: float = tz - p.z; var dy: float = ty - p.y; var d := KsU.hyp(dx, dz); if d == 0: d = 1e-3
-		var v := p.speed; var v2 := v * v; var disc := v2 * v2 - g * (g * d * d + 2 * dy * v2)
+		var v: float = p.speed; var v2: float = v * v; var disc: float = v2 * v2 - g * (g * d * d + 2 * dy * v2)
 		var cth: float; var sth: float
 		if disc >= 0: var th := atan2(v2 - sqrt(disc), g * d); cth = cos(th); sth = sin(th)
 		else: var l := KsU.hyp(d, dy); cth = d / l; sth = dy / l
@@ -271,7 +277,7 @@ func fire(o: Dictionary) -> Proj:
 	projs.append(p)
 	return p
 
-func _spread(p: Proj, o: Dictionary) -> void:
+func _spread(p: Object, o: Dictionary) -> void:
 	if o.get("spread"):
 		var s: float = o.spread
 		p.vx += (randf() - 0.5) * s * p.speed; p.vy += (randf() - 0.5) * s * p.speed * 0.4; p.vz += (randf() - 0.5) * s * p.speed
@@ -325,20 +331,21 @@ func update(dt: float) -> void:
 		for fn in due: if fn.is_valid(): fn.call()
 	var ns := _shots_nat()
 	if ns != null:
+		look()
 		var tb: Variant = ns.track(enemies().list, Foe, self)
 		if tb == null: track_bigs()
 		else: bigs = tb[0]; big_r = tb[1]
 		ns.begin(self, KsU.node("World"), E._nat if E._gnat else null, Foe, bigs, big_r)
-	else: track_bigs()
-	var n := 0
-	for i in projs.size():
-		var p := projs[i]
-		if p.alive:
-			if ns != null: ns.step(p, dt)
-			else: step(p, dt)
-		if p.alive: projs[n] = p; n += 1
-		else: pool.append(p)
-	projs.resize(n)
+		ns.run(dt)
+	else:
+		track_bigs()
+		var n := 0
+		for i in projs.size():
+			var p: Object = projs[i]
+			if p.alive: step(p, dt)
+			if p.alive: projs[n] = p; n += 1
+			else: pool.append(p)
+		projs.resize(n)
 	update_zones(dt)
 	update_hooks(dt)
 	render()
@@ -351,12 +358,28 @@ func _shots_nat() -> Object:
 	if not native_on: return null
 	var en := enemies()
 	if en == null or not ("_gnat" in en) or not ("list" in en): return null
+	return _nat_shots()
+
+func _nat_shots() -> Object:
 	if not _ns_tried:
 		_ns_tried = true
-		if ClassDB.class_exists(&"KsShots"): _ns = ClassDB.instantiate(&"KsShots")
+		if ClassDB.class_exists(&"KsShots"): _ns = ClassDB.instantiate(&"KsShots"); _ns.setup(self, projs, pool, _ao); _ns.look(null, null, Foe, null)
 	return _ns
 
-func step(p: Proj, dt: float) -> void:
+## KsShots' world, foe grid and effects for this step: the towers and the barracks fire before update(). null: GDScript does the shots
+func look() -> Object:
+	var ns := _shots_nat()
+	if ns != null:
+		var F := KsU.node("FX")
+		ns.look(KsU.node("World"), E._nat if E._gnat else null, Foe, F.get("_nf") if F else null)
+	return ns
+
+## KsShots.draw's question, once a kind: [is there a model, its MultiMesh, most of them, glow size, glow colour]
+func _model_info(k: String, is_look: bool) -> Array:
+	var M := _mesh_for(k); var G: Array = PROJ_GLOW.get(k, [0.0, [0, 0, 0]]) if not is_look else [0.0, [0, 0, 0]]
+	return [not M.is_empty(), (M.mmi as MultiMeshInstance3D).multimesh.get_rid() if not M.is_empty() else RID(), int(M.get("cap", 0)), float(G[0]), G[1]]
+
+func step(p: Object, dt: float) -> void:
 	if p.stuck_t > 0:
 		p.stuck_t -= dt
 		if p.stuck_t <= 0: p.alive = false
@@ -370,7 +393,7 @@ func step(p: Proj, dt: float) -> void:
 	if p.top_attack and not p.dive:
 		p.vy -= 4 * dt
 		if p.ttl > 0.55: p.dive = 1; p.homing = maxf(p.homing, 6); p.speed *= 1.4
-	var ox := p.x; var oy := p.y; var oz := p.z
+	var ox: float = p.x; var oy: float = p.y; var oz: float = p.z
 	if p.grav > 0: p.y += p.vy * dt - 0.5 * p.grav * dt * dt; p.vy -= p.grav * dt
 	else: p.y += p.vy * dt
 	p.x += p.vx * dt; p.z += p.vz * dt
@@ -390,14 +413,14 @@ func step(p: Proj, dt: float) -> void:
 		# batch 41: a shell bursts wherever it meets the ground (after its first 0.12 s), where its path crossed the surface
 		var gy := KsU.ground_y(p.x, p.z)
 		if p.y <= gy + 0.05 and (p.vy < 0 or p.ttl > 0.12):
-			var d0 := oy - KsU.ground_y(ox, oz); var d1 := p.y - gy
+			var d0: float = oy - KsU.ground_y(ox, oz); var d1: float = p.y - gy
 			var f := clampf(d0 / maxf(1e-6, d0 - d1), 0, 1) if d0 > 0 else 1.0
 			var hx := lerpf(ox, p.x, f); var hz := lerpf(oz, p.z, f)
 			detonate(p, hx, KsU.ground_y(hx, hz), hz); p.alive = false
 		return
 	# batch 43: a fast shot also looks at the middle of its step (a ridge between two steps)
 	if p.ttl > 0.05 and (p.x - ox) ** 2 + (p.y - oy) ** 2 + (p.z - oz) ** 2 > 2.25:
-		var mx0 := (ox + p.x) * 0.5; var my0 := (oy + p.y) * 0.5; var mz0 := (oz + p.z) * 0.5
+		var mx0: float = (ox + p.x) * 0.5; var my0: float = (oy + p.y) * 0.5; var mz0: float = (oz + p.z) * 0.5
 		if my0 < KsU.ground_y(mx0, mz0) - 0.1 and p.y >= KsU.ground_y(p.x, p.z) - 0.1: p.x = mx0; p.y = my0; p.z = mz0
 	# batch 47: the step stops where its path meets the ground, the foes on the way are tested, then the field
 	var in_earth := false
@@ -407,26 +430,26 @@ func step(p: Proj, dt: float) -> void:
 			if p.pierce >= 50: p.y = g1 + 0.6; p.vy = maxf(0, p.vy)   # batch 37: a through-everything round skims on
 			else:
 				in_earth = true
-				var d0 := oy - KsU.ground_y(ox, oz); var d1 := p.y - g1
+				var d0: float = oy - KsU.ground_y(ox, oz); var d1: float = p.y - g1
 				var f := clampf(d0 / maxf(1e-6, d0 - d1), 0, 1) if d0 > 0 else 1.0
 				p.x = lerpf(ox, p.x, f); p.y = lerpf(oy, p.y, f); p.z = lerpf(oz, p.z, f)
 	# swept collision with foes (segment o..p)
-	var sx := p.x - ox; var sz := p.z - oz; var sy := p.y - oy; var seg_l := KsU.hyp(sx, sz)
+	var sx: float = p.x - ox; var sz: float = p.z - oz; var sy: float = p.y - oy; var seg_l := KsU.hyp(sx, sz)
 	for e in near((ox + p.x) / 2, (oz + p.z) / 2, seg_l / 2 + 1.2):
 		if not p.alive: break
 		if e.untargetable or e.big or p.hit.has(e): continue
 		var ex: float = e.x - ox; var ez: float = e.z - oz
 		var t := clampf((ex * sx + ez * sz) / (seg_l * seg_l), 0, 1) if seg_l > 1e-6 else 0.0
-		var cx := ox + sx * t; var cz := oz + sz * t; var cy := oy + sy * t
-		var r := KsU.rad(e) * 0.62 + p.radius
+		var cx: float = ox + sx * t; var cz: float = oz + sz * t; var cy: float = oy + sy * t
+		var r: float = KsU.rad(e) * 0.62 + p.radius
 		var dx: float = e.x - cx; var dz: float = e.z - cz
 		if dx * dx + dz * dz > r * r: continue
 		if cy < e.y - 0.2 or cy > e.y + float(KsU.dk(e, "center", 0.6)) * 2 + 0.6: continue
 		if KsU.g(e, &"smoke", false) and KsU.f(e, &"reveal_t") <= 0 and not p.st.get("detect", false) and not p.manual: continue
 		hit_enemy(p, e, cx, cy, cz)
 	if p.alive and bigs.size():
-		var mx := (ox + p.x) / 2; var mz := (oz + p.z) / 2; var reach := KsU.hyp(p.x - ox, p.z - oz) / 2 + p.radius + 0.01
-		var far2 := (reach + big_r) * (reach + big_r)   # big_r = the largest hull reach (track_bigs): most bigs are rejected before hull()
+		var mx: float = (ox + p.x) / 2; var mz: float = (oz + p.z) / 2; var reach: float = KsU.hyp(p.x - ox, p.z - oz) / 2 + p.radius + 0.01
+		var far2: float = (reach + big_r) * (reach + big_r)   # big_r = the largest hull reach (track_bigs): most bigs are rejected before hull()
 		for e in bigs:
 			if not e.alive or e.untargetable: continue
 			var bx: float = e.x - mx; var bz: float = e.z - mz
@@ -435,7 +458,7 @@ func step(p: Proj, dt: float) -> void:
 	if in_earth and p.alive: in_ground(p, ox, oy, oz)
 
 ## the step's rarer parts, shared with the C++ step (native/src/ks_shots.cpp calls these)
-func _home(p: Proj, dt: float) -> void:
+func _home(p: Object, dt: float) -> void:
 	var t: Variant = p.target
 	if not KsU.alive(t): t = find(p.x, p.z, 10, "close", {"detect": true, "exclude": p.hit}); p.target = t
 	if t != null and (not p.top_attack or p.dive):
@@ -445,15 +468,15 @@ func _home(p: Proj, dt: float) -> void:
 			h = hull_pt(t, p.ao.x, p.ao.y, p.ao.z)
 		var k := minf(1.0, p.homing * dt)
 		if p.grav > 0:
-			var ddx := h.x - p.x; var ddz := h.z - p.z; var dd := maxf(1e-3, KsU.hyp(ddx, ddz)); var T := maxf(0.06, dd / p.hs)
+			var ddx: float = h.x - p.x; var ddz: float = h.z - p.z; var dd := maxf(1e-3, KsU.hyp(ddx, ddz)); var T := maxf(0.06, dd / p.hs)
 			p.vx = lerpf(p.vx, ddx / dd * p.hs, k); p.vz = lerpf(p.vz, ddz / dd * p.hs, k); p.vy = lerpf(p.vy, (h.y - p.y) / T + 0.5 * p.grav * T, k)
 		else:
-			var d := Vector3(h.x - p.x, h.y - p.y, h.z - p.z).normalized() * p.speed
-			var v := Vector3(lerpf(p.vx, d.x, k), lerpf(p.vy, d.y, k), lerpf(p.vz, d.z, k)).normalized() * p.speed
+			var d: Vector3 = Vector3(h.x - p.x, h.y - p.y, h.z - p.z).normalized() * p.speed
+			var v: Vector3 = Vector3(lerpf(p.vx, d.x, k), lerpf(p.vy, d.y, k), lerpf(p.vz, d.z, k)).normalized() * p.speed
 			p.vx = v.x; p.vy = v.y; p.vz = v.z
 
 # batch 42 (#11): the captain's (and automaton's) shots stop at rocks: a shell bursts there, anything else breaks on the stone
-func _rock_step(p: Proj, ox: float, oy: float, oz: float) -> bool:
+func _rock_step(p: Object, ox: float, oy: float, oz: float) -> bool:
 	if not _rock_hit(p.x, p.y, p.z): return false
 	if p.shell or p.end_blast or p.splash > 2:
 		if p.shell: detonate(p, p.x, p.y, p.z)
@@ -462,11 +485,11 @@ func _rock_step(p: Proj, ox: float, oy: float, oz: float) -> bool:
 	p.alive = false
 	return true
 
-func _tracer(p: Proj, ox: float, oy: float, oz: float) -> void:
+func _tracer(p: Object, ox: float, oy: float, oz: float) -> void:
 	KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09])
 
 ## one big foe near the step (already within reach + big_r): its hull, then the hit. false once the shot is spent
-func _big_try(p: Proj, e: Variant, bx: float, bz: float, reach: float, ox: float, oy: float, oz: float, sy: float) -> bool:
+func _big_try(p: Object, e: Variant, bx: float, bz: float, reach: float, ox: float, oy: float, oz: float, sy: float) -> bool:
 	var H := hull(e); var lim: float = reach + H.ext
 	if bx * bx + bz * bz > lim * lim: return true   # too far to touch any part of its hull
 	if p.hit.has(e): return true
@@ -488,17 +511,17 @@ func _rock_hit(x: float, y: float, z: float) -> bool:
 	return false
 
 ## V6.2's projectile trails (every 0.03 s)
-func _trail(p: Proj) -> void:
+func _trail(p: Object) -> void:
 	var F: Variant = KsU.node("FX")
 	if F == null: return
 	match str(p.trail):
 		"fire":
-			var sz := 0.5 * p.scl
+			var sz: float = 0.5 * p.scl
 			F.lick(p.x, p.y - sz * 0.3, p.z, sz, 0.22 + randf() * 0.1, 1, -p.vx * 0.15, -0.6, -p.vz * 0.15)
 			if randf() < 0.5: F.lick(p.x, p.y - sz * 0.3, p.z, sz * 0.7, 0.3, 0.8, -p.vx * 0.3, -0.6, -p.vz * 0.3)
 		"smoke": F.alpha.add(p.x, p.y, p.z, 0, 0.4, 0, 0.8, 0.15, 0.6, [0.5, 0.48, 0.46], 0.35, null, 0, 1, 0, randf() * 6, 1)
 		"krocket":
-			var l := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var bx := p.x - p.vx / l * 1.3; var by := p.y - p.vy / l * 1.3; var bz := p.z - p.vz / l * 1.3
+			var l := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var bx: float = p.x - p.vx / l * 1.3; var by: float = p.y - p.vy / l * 1.3; var bz: float = p.z - p.vz / l * 1.3
 			F.add.add(bx, by, bz, -p.vx * 0.08, -p.vy * 0.08, -p.vz * 0.08, 0.16, 0.9, 0.2, [5, 2.2, 0.5], 1)
 			F.add.add(bx, by, bz, 0, 0, 0, 0.1, 0.5, 0.1, [6, 5, 3], 1)
 			F.alpha.add(bx, by, bz, (randf() - 0.5) * 0.8, 0.5, (randf() - 0.5) * 0.8, 1.6, 0.5, 1.9, [0.62, 0.6, 0.58], 0.42, null, 0, 1, 0, randf() * 6, 1)
@@ -516,9 +539,9 @@ func _gp(src: Variant, d: float) -> float:
 	return KsU.gpow(src) if src is Object and src.get("form") else d
 
 ## batch 47: a shot that met no foe meets the field (knives / arrows stick, stones skip once, the rest burst or mark it)
-func in_ground(p: Proj, ox: float, oy: float, oz: float) -> void:
+func in_ground(p: Object, ox: float, oy: float, oz: float) -> void:
 	if p.grav > 0 and not p.shell and not p.hug:
-		var d0 := oy - KsU.ground_y(ox, oz); var d1 := p.y - KsU.ground_y(p.x, p.z)
+		var d0 := oy - KsU.ground_y(ox, oz); var d1: float = p.y - KsU.ground_y(p.x, p.z)
 		var f := clampf(d0 / maxf(1e-6, d0 - d1), 0, 1) if d0 > 0 else 1.0
 		var hx := lerpf(ox, p.x, f); var hz := lerpf(oz, p.z, f); var hy := KsU.ground_y(hx, hz)
 		if p.splash: splash(p, hx, hy, hz, null)
@@ -527,7 +550,7 @@ func in_ground(p: Proj, ox: float, oy: float, oz: float) -> void:
 			if KsU.spend(1): KsU.fx(&"smoke", [hx, hy + 0.1, hz, 2, 0.35, [0.62, 0.56, 0.48], 0.45, 0.5, 0.5])
 			return
 		if p.land == "stick":
-			var sp := maxf(1e-3, KsU.hyp3(p.vx, p.vy, p.vz)); var sink := 0.16 * p.scl
+			var sp := maxf(1e-3, KsU.hyp3(p.vx, p.vy, p.vz)); var sink: float = 0.16 * p.scl
 			p.x = hx + p.vx / sp * sink; p.y = hy + p.vy / sp * sink; p.z = hz + p.vz / sp * sink; p.stuck_t = 1.8; p.spin_v = 0; p.tracer = null; p.trail = null
 			if KsU.spend(1): KsU.fx(&"smoke", [hx, hy + 0.08, hz, 2, 0.3, [0.6, 0.55, 0.48], 0.4, 0.45, 0.4])
 			return
@@ -541,7 +564,7 @@ func crit_roll(crit: Variant) -> float:
 	return float(crit[1]) if crit is Array and randf() < float(crit[0]) else 0.0
 
 ## batch 38: headshots (his own aimed shots, x2). The head sphere comes from the Enemies side (head_pos(e) -> Vector4 x,y,z,r)
-func head_hit(e: Variant, p: Proj) -> bool:
+func head_hit(e: Variant, p: Object) -> bool:
 	var en := enemies()
 	if en == null or not en.has_method(&"head_pos"): return false
 	var H: Variant = en.head_pos(e)
@@ -555,10 +578,10 @@ func head_hit(e: Variant, p: Proj) -> bool:
 ## batch 50 (the captain's Siegebreaker .50, o.wave = {r, core, k, fl, max, hr}): the air the round drags tears into every foe
 ## within r of its line (once each, at most max a shot): k of the round's damage at the line (x0.4 at the edge), thrown aside fl m;
 ## a killing share outside the core throws the foe away like a hammer home run (at most hr a shot)
-func wave_step(p: Proj, ox: float, oy: float, oz: float) -> void:
-	var W: Dictionary = p.wave; var sx := p.x - ox; var sz := p.z - oz; var L := KsU.hyp(sx, sz)
+func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
+	var W: Dictionary = p.wave; var sx: float = p.x - ox; var sz: float = p.z - oz; var L := KsU.hyp(sx, sz)
 	if L < 1e-4: return
-	var ux := sx / L; var uz := sz / L; var R := float(W.r)
+	var ux: float = sx / L; var uz: float = sz / L; var R := float(W.r)
 	W.run += L; W.ring_d -= L
 	if W.ring_d <= 0 and W.run < 200:
 		W.ring_d = 5.5 if W.run < 60 else 16.0; var k := 1.4 / maxf(1.0, p.speed)
@@ -568,14 +591,14 @@ func wave_step(p: Proj, ox: float, oy: float, oz: float) -> void:
 	for e in near((ox + p.x) / 2, (oz + p.z) / 2, L / 2 + R + 3):
 		if W.n >= int(W.max): break
 		if not KsU.alive(e) or KsU.g(e, &"kite", false) or KsU.f(e, &"fl_t") > 0 or KsU.g(e, &"untargetable", false) or p.wave_hit.has(e): continue
-		var rx: float = e.x - ox; var rz: float = e.z - oz; var t := rx * ux + rz * uz
+		var rx: float = e.x - ox; var rz: float = e.z - oz; var t: float = rx * ux + rz * uz
 		if t < -1 or t > L + 1: continue
-		var lat := -rx * uz + rz * ux; var d := maxf(0, absf(lat) - KsU.rad(e))
+		var lat: float = -rx * uz + rz * ux; var d := maxf(0, absf(lat) - KsU.rad(e))
 		if d > R: continue
-		var hy := oy + (p.y - oy) * clampf(t / L, 0, 1); var top: float = e.y + KsU.center(e) * 2
+		var hy: float = oy + (p.y - oy) * clampf(t / L, 0, 1); var top: float = e.y + KsU.center(e) * 2
 		if hy > top + R * 0.6 or hy < e.y - R * 0.6: continue
 		p.wave_hit[e] = true; W.n += 1
-		var f := 1 - 0.6 * d / R; var dmg := p.dmg * float(W.k) * f; var sg := 1.0 if lat >= 0 else -1.0
+		var f := 1 - 0.6 * d / R; var dmg: float = p.dmg * float(W.k) * f; var sg := 1.0 if lat >= 0 else -1.0
 		var fl := Vector2(-uz * sg * 0.85 + ux * 0.5, ux * sg * 0.85 + uz * 0.5).normalized()
 		if not KsU.g(e, &"boss", false) and d > float(W.core) and W.hr > 0 and KsU.f(e, &"hp") + KsU.f(e, &"plates") <= dmg and art != null and art.has_method(&"home_run") and art.home_run(e, fl.x, fl.y, dmg):
 			W.hr -= 1; continue
@@ -586,15 +609,15 @@ func wave_step(p: Proj, ox: float, oy: float, oz: float) -> void:
 			if not flung: KsU.s(e, &"stagger_t", maxf(KsU.f(e, &"stagger_t"), 0.2 + 0.35 * f))
 		KsU.fx(&"dir_sparks", [e.x, e.y + KsU.center(e), e.z, fl.x, 0.4, fl.y, 5, 7, [0.8, 2.6, 3.4], 0.28, 0.07])
 
-func hit_enemy(p: Proj, e: Variant, hx: float, hy: float, hz: float) -> float:
+func hit_enemy(p: Object, e: Variant, hx: float, hy: float, hz: float) -> float:
 	p.hit[e] = true
-	var st := p.st
+	var st: Dictionary = p.st
 	var crit := crit_roll(p.crit)
 	if p.manual and p.weak: crit = maxf(crit if crit > 0 else 1.0, float(KsU.call_sys("Meta", &"weak_mul") if KsU.node("Meta") else 2.0))
 	var pos := KsU.node("Possess")
 	if p.src and KsU.f(p.src, &"over_t") > 0 and pos and pos.active == p.src and pos.od_kind == "volley": crit = maxf(crit if crit > 0 else 1.0, 2.0)
 	var dir := Vector3(p.vx, 0, p.vz).normalized()
-	var dmg := p.dmg
+	var dmg: float = p.dmg
 	if p.fx.get("burnBonus") and KsU.f(e, &"burn_t") > 0: dmg *= 1 + float(p.fx.burnBonus)
 	var head: Variant = not KsU.g(e, &"boss", false) and not p.is_child and not p.shell and p.kind != "bomb" and p.kind != "krocket" and p.manual and head_hit(e, p)
 	if head: dmg *= HEADSHOT_K
@@ -612,7 +635,7 @@ func hit_enemy(p: Proj, e: Variant, hx: float, hy: float, hz: float) -> float:
 	elif p.kind.begins_with("shard") and PROJ_GLOW.has(p.kind) and KsU.spend(0.5): KsU.fx(&"hit_spark", [hx, hy, hz, PROJ_GLOW[p.kind][1], 3])
 	# batch 10: star shards lodge and detonate a moment later (one burst per foe per volley, carrying every shard in it)
 	if p.fx.get("lodge"):
-		var L: Dictionary = p.fx.lodge; var src := p.src
+		var L: Dictionary = p.fx.lodge; var src: Variant = p.src
 		KsU.s(e, &"lodge_acc", KsU.f(e, &"lodge_acc") + p.dmg * float(L.frac))
 		if not (KsU.f(e, &"lodge_t") > sim_t):
 			KsU.s(e, &"lodge_t", sim_t + float(L.delay))
@@ -780,10 +803,10 @@ func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
 	KsU.sfx("boomBig" if r > 3 else "boom", {"x": x, "z": z, "r": r})
 	Bus.emit("blast", Vector3(x, y, z), r, kind)
 
-func detonate(p: Proj, x: float, y: float, z: float) -> void:
+func detonate(p: Object, x: float, y: float, z: float) -> void:
 	splash(p, x, y, z, null)
-	if p.on_burst.is_valid(): var fb := p.on_burst; p.on_burst = Callable(); fb.call(x, y, z)
-	var fx := p.fx
+	if p.on_burst.is_valid(): var fb: Callable = p.on_burst; p.on_burst = Callable(); fb.call(x, y, z)
+	var fx: Dictionary = p.fx
 	if p.cluster is Array and p.cluster[0] > 0 and not p.is_child:
 		var n := int(p.cluster[0]); var frac: float = p.cluster[1]; var rr: float = p.cluster[2]
 		for i in n:
@@ -792,7 +815,7 @@ func detonate(p: Proj, x: float, y: float, z: float) -> void:
 			fire({"kind": "shell", "x": x, "y": y + 0.4, "z": z, "tx": gx, "ty": KsU.ground_y(gx, gz), "tz": gz, "speed": 9.0, "arc": 1.2, "shell": true, "dmg": p.dmg * frac, "dtype": p.dtype, "src": p.src, "splash": maxf(1.2, p.splash * 0.55), "st": p.st, "ground": true, "is_child": true, "trail": "smoke"})
 	if fx.get("rocketBoom"):
 		# batch 12: the keep rocket explodes like a rocket: fireball, shock ring, debris and embers, a shake you feel close by
-		var r := p.splash
+		var r: float = p.splash
 		KsU.fx(&"explosion", [x, y, z, r, "blast"]); KsU.fx(&"glow", [x, y + 1.5, z, r * 3.2, [6, 3, 1], 0.22]); KsU.fx(&"fire", [x, y + 0.8, z, 18, r * 0.8, 0.8])
 		KsU.fx(&"ring", [x, y + 0.2, z, r * 1.5, [4, 2.2, 0.8], 0.5, 1.6])
 		KsU.fx(&"sparks", [x, y + 0.5, z, 34, 14, [4.5, 2.4, 0.8], 1.1, 0.16, 1.4]); KsU.fx(&"sparks", [x, y + 0.4, z, 16, 9, [0.3, 0.25, 0.22], 1.3, 0.22, 1.2])
@@ -805,7 +828,7 @@ func detonate(p: Proj, x: float, y: float, z: float) -> void:
 		KsU.fx(&"ring", [x, y + 0.1, z, fx.quake.r, [2.2, 1.8, 1.2], 0.6]); KsU.fx(&"smoke", [x, y, z, 8, 2.2, [0.45, 0.4, 0.35], 0.5, 1.5, 0.6])
 		KsU.shake(0.5, x, z)
 
-func end_blast(p: Proj) -> void:
+func end_blast(p: Object) -> void:
 	var b: Dictionary = p.end_blast
 	splash({"splash": b.r, "dmg": p.dmg * float(b.frac), "dtype": "blast", "src": p.src}, p.x, p.y, p.z, null)
 	if p.manual:
@@ -1028,10 +1051,11 @@ func _mesh_for(k: String) -> Dictionary:
 
 func render() -> void:
 	if not is_inside_tree(): return
+	if _shots_nat() and KsU.node("FX") and KsU.node("FX").get("_nf"): _ns.draw(); return
 	for k in _mm: _mm[k].n = 0
 	var F: Variant = KsU.node("FX")
 	for p in projs:
-		var mk := p.look if p.look != "" else p.kind
+		var mk: String = p.look if p.look != "" else p.kind
 		var M := _mesh_for(mk)
 		if M.is_empty() or M.n >= M.cap: continue
 		var d := Vector3(p.vx, p.vy, p.vz)

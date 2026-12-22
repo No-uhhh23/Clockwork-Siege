@@ -18,7 +18,7 @@ static func num(v: Variant) -> float:
 
 var FIELDS: Array = []
 func clone(R: Object, p: Object) -> Object:
-	var q: Object = R.Proj.new()
+	var q: Object = R.new_proj()
 	for f in FIELDS:
 		var v: Variant = p.get(f)
 		if v is Dictionary: v = (v as Dictionary).duplicate()
@@ -149,7 +149,7 @@ func _init() -> void:
 				if d > worst.get(f, 0.0):
 					worst[f] = d
 					if OS.get_environment("DBG") != "": print("DBG st=%d shot %d %s: %s vs %s" % [st, k, f, A[k].get(f), Bs[k].get(f)])
-		R.projs = R.projs.filter(func(p): return p.alive)
+		R.projs.assign(R.projs.filter(func(p): return p.alive))   # (KsShots holds this same array)
 		await process_frame
 	E.quiet = false; root.get_node("Sfx").quiet = false
 	print("SHOTS %d shot-steps (%.0f a step), %d calls back: %s" % [psteps, psteps / float(steps), calls, counts])
