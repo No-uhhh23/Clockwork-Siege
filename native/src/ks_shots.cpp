@@ -465,8 +465,9 @@ void KsShots::step_one(Object *o, double dt) { if (!sn) sn = new SN(); KsProj *p
 
 // Combat.update's loop: every shot flies one step, the spent ones go back to the pool
 void KsShots::run(double dt) {
+	const int m = projs.size();
 	int n = 0;
-	for (int i = 0; i < projs.size(); i++) {   // (grows as it goes: a bomb's bomblets, a ricochet, a kill's sparks are shot by the shots themselves)
+	for (int i = 0; i < m; i++) {
 		Ref<KsProj> p = projs[i];
 		if (p->alive) step(p.ptr(), dt);
 		if (p->alive) { if (n != i) projs[n] = p; n++; }
