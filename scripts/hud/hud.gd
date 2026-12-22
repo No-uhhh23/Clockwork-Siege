@@ -10,6 +10,9 @@ extends CanvasLayer
 ## API kept from V6.2: build() show(on) setField(on) select(obj) toast(t) banner(jp, en, extra, cls) note(t, col, ms)
 ## gearCard(id) keys(id, t, dur) doneHint(k) flashCastle() update(dt). Text takes Kit.markup ([b], [key]Q[/key], [ico=id]).
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const BOSS_BARS := 3
 const HudEvents := preload("res://scripts/hud/hud_events.gd")
 var root: Control
@@ -290,7 +293,7 @@ func title_card() -> void:
 	var m: Variant = Nb.v("Battle", "map")
 	if not (m is Dictionary and m.has("region")): return
 	var reg: Dictionary = KsData.table("regions").get(m.region, {})
-	var v := Kit.vbox(4)
+	var v := Kit.vbox(4); v.set_meta("banner", true)   # a banner (WAVE 1, called early) takes its place
 	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var b := Kit.label(reg.get("name", "").to_upper(), 16, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.on_world(a); Kit.on_world(b)

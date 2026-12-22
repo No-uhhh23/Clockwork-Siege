@@ -9,6 +9,9 @@ extends Node
 ## its knees and goes down its own way (topple, flat, tuck, curl, splay, slump, over backwards, onto its side) and breaks open there.
 ## FX.ram_death calls add / fall / fall_fx / lie. Bosses: not yet (the Bosses port can call add() for its own engines later; see HANDOFF).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const FracGen := preload("res://scripts/fx/frac_gen.gd")
+
 const SH := preload("res://shaders/fx/ks_frac.gdshader")
 const STRIDE := 20
 const BAKED := "res://assets/fx/frac/"

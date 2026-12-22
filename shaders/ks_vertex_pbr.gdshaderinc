@@ -11,6 +11,7 @@ mat3 ks_rot(vec3 a, float ang) {
 }
 
 vec3 srgb_to_linear(vec3 c) {
+	c = max(c, vec3(0.0));   // antialiased edges read a little past the triangle: a colour below zero turned the pixel into a black hole
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 

@@ -4,6 +4,8 @@ extends Node
 ## breach while no foe stands in it; masons patch the segments after every wave; gold rebuilds every breach at once.
 ## The see-through gap in the castle mesh and the rubble heap are FX/look work (see HANDOFF); the state here is complete.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const WALLSEG := {"share": 0.16, "inside": 1.35, "closeAt": 0.4, "mend": 0.0035, "mendVil": 0.0015, "big": 1.7, "boss": 0.6}
 const R_WALL := 9.6
 

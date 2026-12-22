@@ -5,6 +5,9 @@ extends Control
 ## under attack" alert, the kill streak (Bus possessKill), "Click to aim", and the radar centred on the tower.
 ## Shown while Possess.active (not for a barracks squad led on foot). Reached as Hud.poss.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const OD_NAME := {"charge": "Kakare! · Spirit Charge", "senjin": "Senjin · Thousand Blades", "overclock": "Kōdō · Overclock", "meteor": "Kagutsuchi’s Rain",
 	"storm": "Raikiri · Lightning Cutter", "parade": "Hyakki Yakō · Night Parade", "volley": "Sandan-uchi · Triple Volley", "barrage": "Province-Breaker Barrage", "arrows": "Kamikaze · Arrow Storm"}
 const SPIRIT := Color("#74d9ff")

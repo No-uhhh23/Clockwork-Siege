@@ -6,6 +6,7 @@ render_mode unshaded, blend_mul, depth_draw_never, depth_test_disabled, cull_dis
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float ink_px = 1.0;
+uniform vec2 ink_far = vec2(90.0, 260.0);   // where the lines begin to fade, and are gone (the opening story draws them in with its mist)
 
 void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
 
@@ -28,6 +29,6 @@ void fragment() {
 	a = max(vec4(0.0), c - a); b = max(vec4(0.0), c - b);
 	// ink only where ONE side falls away: a grass blade a pixel or two wide falls away on both, and its ink broke up into dots
 	vec4 s = (a + b - 3.0 * min(a, b)) / c;
-	float e = min(1.0, dot(smoothstep(vec4(0.015), vec4(0.1), s), vec4(0.36))) * (1.0 - smoothstep(90.0, 260.0, 1.0 / c));
+	float e = min(1.0, dot(smoothstep(vec4(0.015), vec4(0.1), s), vec4(0.36))) * (1.0 - smoothstep(ink_far.x, ink_far.y, 1.0 / c));
 	ALBEDO = mix(vec3(1.0), vec3(0.26, 0.19, 0.16), e * 0.9);
 }

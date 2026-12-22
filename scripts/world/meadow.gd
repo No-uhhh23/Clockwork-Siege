@@ -6,6 +6,8 @@ extends RefCounted
 ## heightfield, thins it on mud, pads, water and steep ground, bends it in gusts and parts it round the captain.
 ## World makes one per map (World.meadow) and calls frame() every frame; tier(key) sets how much grows.
 
+@warning_ignore("shadowed_global_identifier") const KsMath := preload("res://scripts/world/ks_math.gd")
+
 const TILE := 58.0
 const H := 0.5
 const N := {"lite": 0, "low": 0, "medium": 5000, "high": 10000, "ultra": 16000}

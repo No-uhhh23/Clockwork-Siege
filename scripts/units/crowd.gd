@@ -7,6 +7,8 @@ extends RefCounted
 ## the rank at the wall get e.press_t. Troops and automatons mostly step aside; the captain is never pinned.
 ## Lives on the Units autoload as `Units.crowd` (call Units.crowd.update(dt)). Bodies are kept as packed arrays (no allocations).
 
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+
 const CROWD := {"smooth": 0.25, "stepMax": 4.5, "stepR": 0.12, "press": 9, "k": 0.6, "relax": 0.35, "width": 0.62, "minR": 0.32,
 	"capR": 0.42, "pilotR": 1.15, "capMass": 2.2, "capMax": 3.2, "unitGive": 0.72, "heldMass": 3, "wallMass": 4, "sepMax": 3.2,
 	"followR": 1.2, "followK": 0.96, "soft": 0.06, "herd": 1.5}

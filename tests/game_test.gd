@@ -37,14 +37,26 @@ func _init() -> void:
 	# ---- the opening story, once
 	check(G.story.on, "the opening story plays on the first battle")
 	var hold0: float = G.sim_t
-	await create_timer(6.5).timeout
-	check(G.story.shot == 1 and not G.story.ruin.is_empty(), "the lord's castle burns on the horizon (shot %d)" % G.story.shot)
+	var env: Environment = W.env.environment; var sky: ShaderMaterial = env.sky.sky_material
+	var lamps0 := [-1, -1]; var seen := {}; var ST = G.story
+	ST.auto_input = true
+	while ST.shot < 0 and ST.on: await frames(1)
+	var look0 := [ST.S._env0.fog_depth_end, ST.S._sun0.light_energy, ST.S._sky0.c_top]
+	var burn := func() -> int: return ST.S.lamps.filter(func(L): return L.get("home") and L.want > 0.5).size()
+	for i in 6000:   # the whole of it, nobody at the mouse, stepped by hand
+		if not ST.on: break
+		var id: String = ST.SHOTS[ST.shot][0]; seen[id] = true
+		if id == "valley": lamps0[0] = burn.call()
+		if id == "fall": lamps0[1] = burn.call()
+		ST.update(1.0 / 30.0)
+		if i % 60 == 0: await frames(1)
+	check(seen.size() == ST.SHOTS.size() and not ST.on, "the story plays to its end by itself (%d of %d scenes)" % [seen.size(), ST.SHOTS.size()])
+	check(lamps0 == [ST.LAMPS, ST.LEFT], "forty-one lanterns are lit, nine are left (%s)" % str(lamps0))
 	check(G.sim_t == hold0, "time is held during the story")
-	await create_timer(9.0).timeout
-	check(G.story.decor.size() > 0, "the beasts stand on the ridge (%d)" % G.story.decor.size())
-	G.story.finish()
-	await frames(2)
-	check(not G.story.on and S.data.story.intro == 1 and root.get_node("Enemies").count == 0, "the story ends, is remembered, and its beasts are gone")
+	await frames(3)
+	check(S.data.story.intro == ST.VER and root.get_node("Enemies").count == 0 and G.find_children("*", "KsStorySet", true, false).is_empty(), "it is remembered, and its people are gone")
+	check(env.fog_depth_end == look0[0] and W.sun.light_energy == look0[1] and sky.get_shader_parameter("c_top") == look0[2], "the realm's own light is back")
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Score")), "the battle's music may play again")
 	check(C.rig != null and C.ctl, "the captain is on foot and in control")
 	check(Vector2(C.x, C.z).length() > 5, "he stands outside the gate (r %.1f)" % Vector2(C.x, C.z).length())
 	check(root.get_node("Hud").built, "the HUD is built")

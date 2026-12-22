@@ -8,6 +8,9 @@ extends CanvasLayer
 ## (every look, level), Castle (any stage, when the Castle port is in), World (switch realm in place, time, rules, waves).
 ## Reached as Game.dev. Buttons call act(k, args) like V6.2's data-x, so tests can drive it.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const TABS := [["towers", "Towers", "b_towers"], ["foes", "Foes", "m_ram"], ["captain", "Captain", "m_armor"], ["castle", "Castle", "m_castle"], ["world", "World", "r_spring"]]
 
 var on := false
@@ -38,7 +41,7 @@ func enter(i := -1) -> void:
 	var S: Dictionary = Save.data
 	var st: Dictionary = Save.settings()
 	st.intros = false; st.tips = false; st.autoWave = false
-	S.get_or_add("story", {}).intro = 1
+	S.get_or_add("story", {}).intro = KsStory.VER
 	S.unlocked = 12
 	go(i)
 

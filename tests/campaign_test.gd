@@ -86,7 +86,7 @@ func _init() -> void:
 		elif kv[0] == "endless": endless = int(kv[1])
 		elif kv[0] == "ngp": ngp = true
 		elif kv[0] == "hold": hold = kv.size() < 2 or kv[1] != "0"
-	S.data.story = {"intro": 1}
+	S.data.story = {"intro": 2}
 	S.settings().intros = false; S.settings().tips = false
 	S.data.unlocked = r0
 	var won := 0

@@ -7,7 +7,7 @@ shader_type spatial;
 uniform vec3 flora_eye = vec3(0.0, -9999.0, 0.0);
 varying vec3 v_w;
 
-vec3 srgb_to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 srgb_to_linear(vec3 c) { c = max(c, vec3(0.0)); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 
 void vertex() {
 	float h = max(0.0, VERTEX.y - 0.5);

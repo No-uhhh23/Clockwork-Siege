@@ -6,6 +6,9 @@ extends Node
 ## (raiseTower / resetTower / upgrade), which no other port owns yet: Battle's own are used if it grows them.
 ## Reached as UI.tw. Towers come from the Towers port (Tower class): form, level, vow, stars, enh, dur, dur_max, mode...
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const TARGET_MODES := ["first", "last", "strong", "close"]
 const TI := {"first": "t_first", "last": "t_last", "strong": "t_strong", "close": "t_close"}
 const TT := {"first": "First: the foe closest to the castle", "last": "Last: the foe furthest back", "strong": "Strong: the toughest foe in reach", "close": "Close: the foe nearest this tower"}

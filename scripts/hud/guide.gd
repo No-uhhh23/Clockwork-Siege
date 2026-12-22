@@ -8,6 +8,9 @@ extends Control
 ## Systems are read through Nb (Battle, Towers, World.plots, Possess, Captain, Loot, Castle), so tips for systems not ported
 ## yet simply never fit. Flags come from V6.2's Bus events (towerBuilt, possess, enhance, repaired, relicPicked...).
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const GAP := 4.0
 const LIFE := 30.0
 const SNOOZE := 70.0
@@ -128,7 +131,7 @@ func _defs() -> void:
 	tips = [
 		{"id": "move", "ico": "odachi", "title": "Fight on foot", "modes": ["foot"],
 			"when": func(): return rights() <= 0 and towers().is_empty(),
-			"text": func(_m): return "%s%s%s%s move · %s swing · %s sprint · %s dodge" % [K("W"), K("A"), K("S"), K("D"), K("LMB"), K("Shift"), K("V")],
+			"text": func(_m): return "%s move · %s swing · %s sprint · %s dodge" % [K("WASD"), K("LMB"), K("Shift"), K("V")],
 			"sub": func(_m):
 				var nk := int(Nb.do("Battle", "nextUnlockKills", [], 0))
 				return "Break [b]%d[/b] more foes to earn your first tower" % maxi(0, nk - earn()) if nk else "",
@@ -253,7 +256,7 @@ func _defs() -> void:
 			"ui": func(): return Hud.ready_btn if Hud.ready_btn and Hud.ready_btn.is_visible_in_tree() else null,
 			"done": func(): return wave() >= 1},
 		{"id": "sword", "ico": "odachi", "title": func(): return "Break rams with your %s" % _held(), "why": "Every ram you break pays the villagers to build.",
-			"keys": func(): return "%s%s%s%s move · %s swing · %s sprint · %s dodge" % [K("W"), K("A"), K("S"), K("D"), K("LMB"), K("Shift"), K("V")],
+			"keys": func(): return "%s move · %s swing · %s sprint · %s dodge" % [K("WASD"), K("LMB"), K("Shift"), K("V")],
 			"prog": func(): var n := int(unlock[0]) if unlock.size() else 4; return [mini(n, earn()), n],
 			"target": func(): return foe_p(),
 			"done": func(): return rights() > 0 or towers().size() > 0},

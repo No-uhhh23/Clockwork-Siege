@@ -7,6 +7,8 @@ extends RefCounted
 ## when the Enemies system offers it (else they only stagger). Visual-only extras (rocks, cracks, dust, rings) are announced on the Bus as
 ## FX go straight to the FX autoload (C.fx / C.fxa: V6.2 FX.* in snake_case).
 
+@warning_ignore("shadowed_global_identifier") const CapMoves := preload("res://scripts/captain/cap_moves.gd")
+
 const KWAVE := { v = 24.0, life = 0.36, gap = 0.035, sub = 6, dmg = 0.5, k0 = 0.3 }
 const HAM := { t = [0.3, 0.85, 1.5], r = [3.2, 4.8, 6.6, 8.6], dmg = [0.9, 2.6, 4.6, 7.6], leap = [0, 4, 8, 12], vy = [0, 7.5, 9.5, 11.5],
 	fd = [1.6, 2.4, 3.6, 5], fh = [1.2, 1.8, 2.6, 3.6], walk = 0.55, fis = { n = 11, gap = 1.9, r = 2.3, dmg = 2.2 }, bounce = 10.5 }

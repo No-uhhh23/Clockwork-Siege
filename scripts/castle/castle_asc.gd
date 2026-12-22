@@ -6,6 +6,8 @@ extends Node3D
 ## Parts on an outer wall section are hidden while that section is down or broken; the sun crest hides while the keep is manned.
 ## The newest parts rise with a bounce (V6.2 ascPop).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const DIR := "res://assets/castle/"
 static var _lib: Node3D            # asc.scn, instanced once; variants are duplicated out of it
 

@@ -7,6 +7,8 @@ extends Node
 ## (3) RIPPLES: rings running out over water.
 ## Stepped by FX.update (its clock is FX.now). Callers: Combat (shot, blast), Towers (beam, ray, miss, zap, pow), Captain (splash).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const ATLAS := preload("res://assets/fx/ground_atlas.png")
 const MARK_SH := preload("res://shaders/fx/ground_mark.gdshader")
 const RIPPLE_SH := preload("res://shaders/fx/ripple.gdshader")

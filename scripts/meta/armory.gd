@@ -5,6 +5,8 @@ extends Node
 ## Tables: data/gear_line.json (names/looks; its stat() functions are ported below), gear_abil, gear_slots, gear_w, rarity,
 ## rar_order, gear_max, gear_per, temper, armor_find_at.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 var SLOTS: Array = KsData.table("gear_slots")
 var LINE: Dictionary = KsData.table("gear_line")
 var ABIL: Dictionary = KsData.table("gear_abil")

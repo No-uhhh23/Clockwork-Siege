@@ -11,6 +11,10 @@ extends Node
 ## Input: WASD move, Shift sprint, Space jump (a second jump flips), V dodge, LMB cut / shoot (hold = iai draw), RMB guard / aim,
 ## F leap to the tower in front (or hop out of the one he is in), Z next arms line, mouse look (captured) .
 
+@warning_ignore("shadowed_global_identifier") const CapMoves := preload("res://scripts/captain/cap_moves.gd")
+@warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
+@warning_ignore("shadowed_global_identifier") const CapSnd := preload("res://scripts/captain/cap_snd.gd")
+
 const HOP_RANGE := 32.0
 const CAP_SCALE := 1.5
 const FP_EYE := 1.62

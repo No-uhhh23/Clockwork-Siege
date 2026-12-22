@@ -4,6 +4,9 @@ extends RefCounted
 ## Hud._ready calls HudEvents.wire(self). Every listener does nothing until Hud.built, and stays quiet in attract/sim runs.
 
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 static func _attract() -> bool: return bool(Nb.v("Battle", "attract", false))
 static func _sfx(id: String, o: Dictionary = {}) -> void: Nb.do("Sfx", "play", [id, o])
 static func _e(s: Variant) -> String: return str(s).replace("[", "(").replace("]", ")")   # V6.2 escapeHtml: no markup from data

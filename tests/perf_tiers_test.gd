@@ -51,7 +51,7 @@ func _init() -> void:
 	root.add_child(main); current_scene = main
 	for i in 5: await process_frame
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies"); P = root.get_node("Perf"); S = root.get_node("Save")
-	S.data.story = {"intro": 1}
+	S.data.story = {"intro": 2}
 	S.settings().intros = false; S.settings().tips = false
 	G.start_battle(realm - 1, null)
 	for i in 10: await process_frame
