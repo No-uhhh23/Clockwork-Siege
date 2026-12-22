@@ -950,6 +950,7 @@ const SHE := Vector2(-1.6, 1.7)   # where Suzu goes (to the right, ahead)
 const HE := Vector2(-3.75, 3.7)    # .. and where he stops
 func _in_stand() -> void:
 	_give_lamps()
+	_music("", 1.4)
 	if is_instance_valid(_treads): var tw := create_tween(); tw.tween_property(_treads, "volume_db", -60.0, 1.1)   # nothing but wind, until the first lantern
 	S.mood("ashdawn"); _homes(false); _all(false); staff = true
 	_lantern.n.visible = true; _lantern.power = 0.9; S.lit(_lantern, false, true)
