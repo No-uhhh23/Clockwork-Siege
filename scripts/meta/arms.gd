@@ -131,7 +131,7 @@ func _note(t: String, col: String, ms := 2400) -> void:
 
 func add_tok(n: int, quiet := false) -> void:
 	var A := S(); A.tok = int(A.tok) + n; _persist()
-	if not quiet: _note("[b]+%d Weapon Upgrade%s[/b] · %d in hand · press [key]I[/key]" % [n, "s" if n > 1 else "", int(A.tok)], "#7fe8ff")
+	if not quiet: _note("[b]+%d Weapon Upgrade%s[/b] · %d in hand%s" % [n, "s" if n > 1 else "", int(A.tok), Hud.guide.key_hint("arms", "I") if Nb.v("Hud", "guide") else ""], "#7fe8ff")
 func addTok(n: int, quiet := false) -> void: add_tok(n, quiet)
 
 func upgrade(k: String, gold := false) -> bool:
@@ -142,7 +142,7 @@ func upgrade(k: String, gold := false) -> bool:
 	elif int(A.tok) < c: return false
 	var s0 := top_idx(k)
 	if not gold: A.tok = int(A.tok) - c
-	A.lv[k] = l + 1; _persist()
+	A.lv[k] = l + 1; _persist(); Bus.emit("armsUpgrade", k)
 	var s1 := top_idx(k)
 	if s1 != s0:
 		A.pick[k] = null; Bus.emit("armsEvolve", k, s1, 0)
@@ -178,7 +178,7 @@ func up_throw(id: String) -> bool:
 	var A := S(); var l := int(A.tlv[id]); var c := throw_cost_of(id)
 	if not _t(A.own.get(id)) or int(A.tok) < c: return false
 	if l == THROW_MAX: Nb.do("Hud", "banner", ["%s +1" % THROWS[id].name, "Past its peak", "every level now adds damage, speed and reach", "asc"])
-	A.tok = int(A.tok) - c; A.tlv[id] = l + 1; _persist(); KsU.sfx("enhance", {"level": l + 1}); sync()
+	A.tok = int(A.tok) - c; A.tlv[id] = l + 1; _persist(); Bus.emit("armsUpgrade", id); KsU.sfx("enhance", {"level": l + 1}); sync()
 	return true
 
 func grant(id: String) -> bool:

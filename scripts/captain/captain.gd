@@ -2125,7 +2125,7 @@ func leap_castle(from_t = null, want_keep := false) -> bool:
 	if B.get("state") in ["victory", "defeat"]: return false
 	if want_keep and not Ca.keep_ready():
 		snd("deny", {})
-		toast("Choose the keep’s weapon first (F, then the castle panel)" if Ca.keep_tier() >= 1 else "The keep has no weapon yet")
+		toast("Choose the keep’s weapon first, inside the castle" if Ca.keep_tier() >= 1 else "The keep has no weapon yet")
 		return false
 	var K := _n("Keep")
 	if want_keep and K and K.pending().size() and not Ca.bot():

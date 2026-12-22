@@ -36,7 +36,7 @@ func _ready() -> void:
 		p.add_child(h); p.visible = false
 		add_child(p)
 		rows[r[0]] = {"p": p, "l": l, "bar": bar, "n": n, "f": 1.0, "ghost": 1.0, "hold": 0.0, "hit": 0.0, "low": false, "cols": r[2]}
-	_off = Bus.on("heartGained", func(_a = null, _b = null, _c = null): _gain_t = _t; _hn = -1)
+	_off = Bus.on("heartRegained", func(_a = null, _b = null, _c = null): _gain_t = _t; _hn = -1)
 
 var _off := Callable()
 func _exit_tree() -> void: if _off.is_valid(): _off.call()

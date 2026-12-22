@@ -32,7 +32,7 @@ static func wire(H: Node) -> void:
 	# batch 12: a tower reached the TITAN count
 	on.call("godReady", func(t, _b, _c):
 		if Nb.v("Battle", "active", false) and not _attract():
-			H.toast("%s can ascend to TITAN form · open its panel" % _e(tower_name(t))); _sfx("enhance", {"x": t.x, "z": t.z, "level": 20}))
+			H.toast("%s can ascend to TITAN form · [key]U[/key] beside it" % _e(tower_name(t))); _sfx("enhance", {"x": t.x, "z": t.z, "level": 20}))
 	on.call("guardHired", func(n, _b, _c):
 		if not _attract(): H.toast("[ico=w_walls][b]Wall guard hired[/b] · %s/%s walk the walls" % [n, Nb.do("Guards", "max", [], "?")], "good"))
 	# batch 3: castle upgrades after a wave, as coloured buff chips
