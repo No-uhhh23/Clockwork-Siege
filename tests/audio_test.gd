@@ -40,14 +40,17 @@ func _init() -> void:
 	var variants := {"cutHit": {"size": "M"}, "cutKill": {"size": "L"}, "projHit": {"k": "arrow"}, "ramStep": {"size": "XL"}, "ramVoice": {"fam": "tora"}}
 	for n in V62_SOUNDS:
 		check(sfx.has_sound(n, variants.get(n, {})) or n in OPTIONAL, "no sound for " + n)
-	# every take listed in the manifest is on disk
-	var man: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sfx/sfx.json"))
+	# every take of every sound list is on disk, and every loop runs its whole length
+	var man: Dictionary = sfx._man
 	var takes := 0
-	for k in man:
-		if man[k].has("n") and String(k).find(":") < 0:
+	for k: String in man:
+		if man[k].has("n") and k.find(":") < 0:
 			for i in int(man[k].n):
 				takes += 1
-				check(ResourceLoader.exists("res://assets/sfx/%s.%d.ogg" % [String(k).replace("|", "__"), i]), "missing take %s.%d" % [k, i])
+				check(ResourceLoader.exists(sfx._take_path(k, i)), "missing take %s.%d" % [k, i])
+	for f in ["rip_gun_7", "mini_fire", "horde_feet", "horde_iron"]:
+		var lp: AudioStreamWAV = sfx._loop(f)
+		check(lp != null and absf(lp.loop_end / float(lp.mix_rate) - lp.get_length()) < 0.01, "loop %s is cut short" % f)
 	# 2. every Bus event that had a sound in V6.2 plays one
 	var evs: Array = sfx.BUS_SOUNDS.keys() + ["waveStart", "scout"]
 	for ev in evs:

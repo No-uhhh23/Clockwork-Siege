@@ -693,9 +693,27 @@ live in the playing track's key.
 - Tests: `tests/audio_test.gd` (headless: all 166 V6.2 sound names have sounds, every take exists, Bus events sound, rate limits,
   stingers, score layers, director). `tests/audio_mix.tscn` renders a 60 s battle mix under Movie Maker (command in the file);
   the last render is `port/audio/audio_mix_60s.ogg` in the project files.
+
+### New sound effects (thread "Fine-tune the sound effects", Dec 22)
+Every sound outside the captain's own weapons is new: 165 sounds, ~570 takes, designed for a TV (V6.2's spanned 45 dB and half had 90 % of their
+energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard).
+- **Sound lists**: `sfx.json` (V6.2's bake, never edit) < `sfx_world.json` (this chunk) < `sfx_weapons.json` (the captain's weapons). A later list
+  replaces a key; an entry may carry `dir` (subfolder) and `lv` (voice limits). `KsWarm._sounds()` reads the same folders.
+- **Pipeline** `tools/sfx/`: `fetch.py` (CC0 recordings, `sources.json`), `dsp.py` + `parts.py` (toolkit), `sounds*.py` (one short recipe a sound),
+  `build.py [prefix...]` (renders, levels by loudness above 120 Hz), then `rip.py` (rapid-fire loops) and `horde.py`; finish with `godot --headless
+  --import`. Sources and authors: `assets/sfx/CREDITS.md`. V6.2 takes that were replaced are gone from assets; `tools/sfx/v62` keeps the few reused.
+- **Fixed**: loops (rapid fire, minigun) repeated only their first 0.2 s, because the import packs samples and the loop end was counted in
+  bytes (`Sfx._loop`); `Sfx.listener()` was missing, so `Towers.hears` picked the four towers nearest the map's CENTRE and the map view heard from
+  the camera instead of the ground it looks at (V6.2: 26 m full-volume radius round the view's middle). SfxMix trim 0.92 -> 1.45.
+- **New in Sfx**: "<name>+" plays the physical work under a music sting (upgrade, vow, enhance, castleUp, ascend, godMode, gear, possessIn, overdrive,
+  rally); `_horde_step` (two loops, feet and iron, that follow how many moving foes are near; counted 4 times a second over at most 90 foes);
+  nature per realm by `World.region_key` (jungle and ruins have their own), each call from a random side (buses Amb_l / Amb_r).
+- **Noah's taste**: no hiss, wind bed, ringing bells, crowd shouting or whine; dry iron, wood, drums, war horns.
+- **Measure**: `tests/sfx_battle.tscn` renders the real game's battle sound (build, wave, 300-foe surge, boss, clear) in ~15 s. Surge: SFX about -21 LUFS
+  short-term (was -28), peaks -6 dB; music sits at -20 (hottest) to -26. Sfx cost at 400 foes 0.36 -> 0.43 ms mean, worst frame unchanged.
 - Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
-  rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
+  rate rungs instead of a live LFO. Untuned by ear: check on Noah's PC.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
 
