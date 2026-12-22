@@ -5,7 +5,9 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
-**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. Open: troops. See "HD mob models".
+**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
+
+**HD towers: IN PROGRESS (Dec 22).** Bodies, material, decorations and the first six tops are done; open: the other 42 tops and the vow parts. See "HD towers".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
@@ -73,7 +75,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
   Castle ticks it, Units.reset clears it), the Move rally tile (brief 15), tower rally saved and restored in SAVE.run tower recs.
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
-**Surge lag:** chunks 1-3 DONE (Dec 21), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
+**Surge lag:** chunks 1-3 DONE (Dec 21), shots in C++ DONE (Dec 22), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
 Battle effects (tower fire, particles, sounds, coins, minimap) DONE, see "Surge effects".
 Open: a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
@@ -459,7 +461,7 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   Spirit Charge and Night Parade run along World.paths like V6.2. towers_battle_test checks both overdrives.
   Chunk 4 (Dec 21): `tower_dress.gd` (class KsDress): V6.2 buildModules, what a tower wears per reinforcement / star (vpw, max 24):
   banners, torches / braziers, standard, palisade (barracks, traps, auras), orbiting gems + crystals + halo (shrines), drums /
-  mantlet / vents or rope + bolt boxes (guns). A tiny MB-style builder keeps V6.2's numbers. `Tower.build_modules()` runs on
+  mantlet / vents or rope + bolt boxes (guns). Since Dec 22 its pieces are HD meshes (`dress.js`). `Tower.build_modules()` runs on
   rebuild, enhance, stars, TITAN, restore. The batch-39 rotor was retired by V6.2 batch 41 (no extra barrels), so none.
   `tests/towers_shot.gd -- --set=dress` -> shots/towers_dress.png.
 - **Brief 13, FX + sound parity (Dec 21)**: a call-site pass over V6.2 sections 15, 16, 22 (TowerUp included). Combat: projectile glow +
@@ -989,7 +991,7 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - Gains (cloud vCPU, 400 foes): crowd 5.5 -> 1.8 ms, pass 2 7.4-9.5 -> 2.3-2.6 ms, pass 1 6.1-6.9 -> 4.1-4.6 ms a step (pass 1 is
   bound by Object get/set on GDScript fields, ~60 ns each, and callbacks); Enemies.render 1.8 -> 1.1 ms a frame. Not worth it
   (same get/set bound): Interp capture/apply/restore. Frame costs that grow with the horde and belong to the effects thread: Sfx,
-  Music, Hud, Threat (~0.4-0.7 ms each at 400 foes), Combat.update ~2.2 ms a step.
+  Music, Hud, Threat (~0.4-0.7 ms each at 400 foes); Combat.update ~2.2 ms a step (shots moved to C++ Dec 22, see below).
 - Pass 1 speed-ups (Dec 21, later): a native per-foe cache (`FoeC`, keyed by instance id, refreshed when `e.def` changes) of
   everything fixed at spawn or by `_cache_def` (traits, rad, speed, size, fam, kite/boss/brute/train, gait surge/hz/acc), and field
   reads through `Variant::get_named` on the current foe (~28 vs ~39 ns). If a port ever changes a foe's size, scale, gait, boss,
@@ -1005,6 +1007,17 @@ mark / death when it is born and nothing per frame (Chromebook first).
   insert order), and `Enemies.in_radius` / `find` run natively (`nearest_n` stays GDScript). native_test compares 2,400 random
   queries of each with every option: identical. ~58 -> ~16 us a query; surge Towers 2.0 -> 1.4, Combat 4.1 -> 2.6 ms.
   With the native grid, pass 3 sends only flung or sieging foes (`Foe._siege`, set in `_cache_def`) through GDScript.
+- **Shots in C++ (Dec 22, Noah: "Do the move into C++")**: `KsShots` (native/src/ks_shots.cpp) runs Combat.step for every shot
+  and Combat.track_bigs (`Combat.native_on`; GDScript `step()` / `track_bigs()` stay the reference and the fallback, also when
+  Enemies has no native grid). The rarer parts call back into Combat GDScript: `_home` (homing onto anything but a plain live foe),
+  `_rock_step`, `_trail`, `_tracer`, `wave_step`, `detonate`, `end_blast`, `hit_enemy`, `_big_try` (a big foe already within
+  reach + big_r), `in_ground`, `_hull_foe`. Any change to Combat.step, those helpers' call sites, or the Proj fields step reads MUST be
+  mirrored in ks_shots.cpp and checked with `tests/shots_test.gd [--map=N]` (tests/shots_rec.gd stubs the callbacks to a call log;
+  same shots, same seed both ways; every call and every Proj field must match exactly: 130k shot steps on maps 0, 1, 9 identical).
+  World ground heights for both C++ steps are now `native/src/ks_world.h` (bridge decks natively too; only below the water line
+  does it ask World.water_at). Surge (cloud, paired old/new runs, 400 foes + 10 towers): Combat.update 2.6 -> 1.8 ms a step.
+  What is left in Combat is mostly the hits themselves (damage, kills, blooms: ~0.4 ms), trails/FX and render.
+  towers_battle_test's "charge dealt" check is luck (the spirit charge only hurts foes it meets); it fails now and then, before too.
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
   a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.
@@ -1014,8 +1027,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   (Enemies 4.5, Combat 2.4, Units 1.4, Towers 1.2, rest < 1 each); surge_profile sim step 6.1 ms (16.7 at the start of the day).
   Tried and dropped: Interp in C++ (0.82 vs 0.80 ms: GDScript's typed property access is already as fast as Object::get from C++).
   Caution: tools/perf/functions.sh inflates GDScript self times a lot (Interp read 1.9 ms there, 0.8 ms really); size wins with
-  surge_fx_profile / native_test timings. Left: each remaining piece < ~0.5 ms except Combat's per-projectile GDScript (2.4 ms)
-  and bloom/kill cascades (worst ~12 ms steps).
+  surge_fx_profile / native_test timings. Left: each remaining piece < ~0.5 ms (Combat's per-shot step moved to C++ Dec 22)
+  except bloom/kill cascades (worst ~12 ms steps).
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
@@ -1085,7 +1098,7 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **File sizes** (all identical data, loads faster): `models_pack.gd` drops the importer's position-only shadow copy of every mesh (Godot uses it
   only for shaders that don't move vertices; ours all do), models 172 -> 118 MB; break-apart files store shared corners once
   (`FracGen.weld`), 30 -> 23 MB. Mobs + bosses + pieces are 78 MB now.
-- **Open**: troops. Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
+- Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
   this work too); use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed every run since (chance).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
   dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.
@@ -1098,6 +1111,43 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
   1,578k -> 1,640k (they were 3,231k before the shadow shapes). **Not measured on the RTX 3060 Ti** (no runs on Noah's PC); there 400 foes
   took 2-4 ms before. No per-foe script work was added. Low and Lite draw the first distance mesh even up close.
 - `tests/mob_shot.gd` takes close-up sheets. `frac_bake.gd -- --ids=a,b` bakes only those foes.
+
+## HD troops (thread "Make the barracks warriors and automatons look amazing", Dec 22)
+
+All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the captain pilots are redesigned. **How: `tools/models/README.md`, "Troops".**
+- **Same game**: sizes, pivots, gaits, blows, muzzles and hands are V6.2's. `build_troops.js` writes `acap_bake_check.json`: it must equal
+  `data/acap_bake.json` and the muzzles in the units' sidecars (it does, all 68). Unit and pilot sidecars (.json) were not touched.
+- **One automaton, two uses**: `troops/automaton.js` dresses V6.2's skeleton; the squad's `acap_*` is baked from it by V6.2's `acapBake`, `pilot/*` is the rig itself.
+- **Material** `shaders/ks_troop.gdshader` (`Units._mat`; pilots use `ks_troop.tres`, set by `ks_post_import.gd`): the foes' fine wear, baked occlusion, mirror
+  of the sky. Low and Lite drop the wear (`Units._on_tier`).
+- **Packing** (`models_pack.gd`): distance + shadow meshes like the foes'; troops are many small plates, so the coarsest mesh keeps parts down to 0.4% of the
+  surface (`bake_far(mesh, 0.004)`), or arms vanish. `acap_*` keep half their triangles (`_lighter`); the pilots' meshes are saved once each in
+  `assets/models/pilot/parts/<hash>.res` (`_share`). Units 41 MB, pilots 19 MB (were 6 and 6). `--again` can't undo the lighter mesh: rebuild the GLB instead.
+  Sharing one body per grade was looked at (Dec 22) and left: each squad automaton is posed onto its own weapon and wears its line's colours, one mesh = one draw;
+  splitting it means 2-3x the draws. Pilot parts have 381 shapes in 954 files (colours differ): at most 4.5 MB to gain, and the rigs would have to be
+  painted at load. Dropping the warriors' unused LODs would save about 2 MB: do it the next time they are repacked, not on its own (git keeps the old files too).
+- **Cost**: warriors 13-33k triangles close, 4-7k far; squad automatons 10-16k. 60 troops in a horde of 400 foes, High, field view: +168k picture and
+  +194k shadow triangles over V6.2's shapes (+12% / +11% of the frame), GPU time within noise on llvmpipe. Not measured on the RTX 3060 Ti.
+- Tests: units, units_cmd, captain, battle, towers, game, smoke, shots pass. `tests/troop_shot.gd` (close sheets, `--lod`, `--strike`), `tests/pilot_shot.gd`
+  (stand, run, strike), `draw_profile.gd --troops=60`. Pictures: project files port/troops/.
+
+## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
+
+Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
+- **Pieces**: `Tower.load_model` puts a tower together: the branch's body for its tier (`body_A1`..`body_C4`), the form's head + gun, a vow's own extras,
+  all in one material `shaders/ks_tower.tres`. One mesh serves every palette: vertices carry a colour *name* (UV2.y = 100 + surface * 64 + slot), the
+  sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
+- **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
+  All 150 towers are rebuilt on it; tops without their own file keep V6.2's shape, smoothed.
+- **Barracks tops, part 1 DONE (Dec 22, thread "Redesign the first barracks towers")**: yari, bushi, mahou, kyuba, kobo, nagae, teppo, jindaiko, odachi, iai,
+  with their 15 vows rebuilt on the new ornaments. 13-28k triangles a top (over the 20k guide: iai, teppo, bushi, yari, kyuba), 9-19k picture / 8-18k shadow a whole
+  tower at 60 m. Shared weapons (spears, katanas, tassels, straw rope, tomoe, cheap lashings) are in `towers/lib_arms.js`; `gunzei.js` gives the War Host a real conch.
+- **Fixed on the way**: the Rotary Gun, War Drums and Caltrop Engine families (12 models) had lost their sidecar's `out` (muzzles, aim) in the export; they have it
+  again, and their moving parts move: rotary barrels spin (`spin_up`), the war drum beats, the caltrop arm throws.
+- **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
+  the same total). Shadows come from light stand-ins (`KsTowerMesh.bake_shadow`, by models_pack), LOD bias 0.55. 2-4 meshes a tower. Not measured on the RTX.
+- Tests: towers_test 84/84, towers_battle, smoke, ui. Pictures: project files port/towers/hd/.
+- **Open**: 8 tier-2 and 34 tier-3 tops, split over four parallel threads. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, once all tops are in (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 

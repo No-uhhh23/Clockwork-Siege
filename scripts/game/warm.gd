@@ -103,6 +103,7 @@ func _draw_tower() -> void:
 	if cam == null or DisplayServer.get_name() == "headless" or not Towers.list.is_empty(): return
 	var m := Tower.load_model("yagura", null)
 	if m.is_empty(): return
+	var dr := KsDress.new(); dr.put("gem", Vector3(0, 6, 0)); dr.node(m.group, "mods", m.mat)   # and the same shader in a MultiMesh
 	var h := Node3D.new(); h.add_child(m.root); h.scale = Vector3.ONE * 0.004
 	cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
 	_shown.append(h)
@@ -129,11 +130,15 @@ func tower(t: Variant) -> void:
 	var d: Variant = t.def()
 	if not (d is Dictionary): return
 	if int(t.level) < 3: for id in d.get("next", []): _form(str(id))
-	elif int(t.level) == 3: for id in d.get("vows", []): model("vows", str(id))
+	elif int(t.level) == 3:
+		for id in d.get("vows", []): model("vows", str(id))
+		model("towers", "body_%s4" % str(d.get("br", "C")))
 
 func _form(id: String) -> void:
 	model("towers", id)
 	var d: Variant = KsData.entry("towers", id)
+	if d is Dictionary: model("towers", "body_%s%d" % [str(d.get("br", "C")), int(d.get("tier", 1))])
+	model("towers", "dress", func(): KsDress.part("gem"))
 	var u: Variant = d.get("st", {}).get("units") if d is Dictionary else null
 	if u is Dictionary and u.get("type") is String: _troop(u.type)
 

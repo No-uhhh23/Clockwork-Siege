@@ -1,0 +1,28 @@
+// Caltrop Engine: a siege catapult that flings baskets of iron caltrops: a twisted rope spring between iron-strapped cheeks, a ratchet and winch,
+// bins of spare caltrops at its feet. The arm is its own mesh (out.armMesh): the game throws it.
+(c, TW) => {
+  const { M, head: B, out } = c, MB = B.constructor, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, H2 = Math.PI / 2; HD.tol *= 1.2;
+  Q.deck(1.8, 0.0, 8);
+  // two sledge rails, the cheeks standing on them, braced fore and aft
+  for (const s of [-1, 1]) { B.mat(K.woodD); T.box(s * 0.62, 0.25, 0, 0.17, 0.18, 1.72, 0.035); T.cheek(s * 0.62, [[-0.4, 0.3], [0.4, 0.3], [0.27, 0.9], [0.24, 1.42], [0.12, 1.6], [-0.12, 1.6], [-0.24, 1.42], [-0.27, 0.9]], 0.13, K.woodD, K.brass);
+    B.mat(M.wood); T.beam([s * 0.62, 0.34, 0.78], [s * 0.62, 1.05, 0.22], 0.1, 0.1, 0.02); T.beam([s * 0.62, 0.34, -0.78], [s * 0.62, 1.05, -0.22], 0.1, 0.1, 0.02); B.mat(K.iron); for (const z of [-0.8, 0.8]) { B.push().t(s * 0.62, 0.26, z); T.slab(0.2, 0.21, 0.12, 0.02); B.pop(); } T.box(s * 0.69, 0.78, 0, 0.03, 0.1, 0.6, 0.01); B.mat(K.brass); for (const z of [-0.22, 0, 0.22]) B.rivet([s * 0.7, 0.78, z], [s * 9, 0.78, z], 0.03);
+    // the bronze washers that hold the twisted ropes
+    B.push().t(s * 0.72, 1.35, 0).rz(-s * H2); B.mat(K.brass); B.revolve(HD.fillet([[0, -0.04], [0.21, -0.04], [0.21, 0.03], [0.15, 0.05], [0.13, 0.1], [0, 0.1]], 0.015), 22, { angle: 42 }); B.mat(K.dark); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; B.rivet([Math.cos(a) * 0.175, 0.035, Math.sin(a) * 0.175], [Math.cos(a) * 0.175, 9, Math.sin(a) * 0.175], 0.022); } B.mat(K.steel); T.box(0, 0.12, 0, 0.3, 0.05, 0.06, 0.015); B.pop(); }
+  // the rope spring: strands wound into one thick twisted hank
+  for (let k = 0; k < 6; k++) { const P = []; for (let i = 0; i <= 14; i++) { const t = i / 14, a = k / 6 * 6.283 + (t - 0.5) * 9, r = 0.075 + 0.035 * Math.pow(Math.abs(t * 2 - 1), 2); P.push([(t - 0.5) * 1.18, 1.35 + Math.cos(a) * r, Math.sin(a) * r]); } B.mat(k % 2 ? H.rope : TW.dim(H.rope, 0.8)); B.sweep(P, 0.044, { sub: 1, n: 6 }); }
+  // the stop beam, padded with straw and leather
+  B.mat(K.woodD); T.box(0, 1.62, -0.1, 1.42, 0.14, 0.16, 0.03); B.mat(TW.own('#5a2f1c', 0.8, 0, 0, 'cloth')); B.push().t(0, 1.62, -0.01).rz(H2); B.revolve(HD.fillet([[0, -0.24], [0.1, -0.24], [0.12, 0], [0.1, 0.24], [0, 0.24]], 0.04), 12); B.pop(); for (const x of [-0.17, 0.17]) T.lash([x, 1.62, -0.05], [1, 0, 0], 0.125, 2, 0.015, H.rope);
+  // the winch behind: a rope drum, a ratchet wheel with its pawl, long handles
+  B.push().t(0, 0.52, -0.6); B.mat(K.woodD); B.push().rz(H2).cyl(0.1, 0.1, 1.2, 14).pop(); B.mat(H.rope); for (let i = 0; i < 7; i++) B.push().t(-0.18 + i * 0.06, 0, 0).rz(H2).torus(0.105, 0.028).pop(); B.mat(K.brass); B.push().t(0.4, 0, 0).rz(H2); B.gear(0.24, 0.19, 14, 0.06); B.pop();
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { B.push().t(s * 0.8, 0, 0).rx(i * H2 + 0.5 + s * 0.3); B.mat(H.woodL); T.log([0, -0.32, 0], [0, 0.32, 0], 0.024, 0.024, { n: 7, end: H.end }); B.pop(); } B.mat(K.woodD); for (const s of [-1, 1]) T.box(s * 0.62, -0.08, 0, 0.13, 0.34, 0.2, 0.03); B.pop();
+  B.mat(H.rope); B.sweep([[0, 0.6, -0.52], [0, 0.8, -0.2], [0, 1.2, 0.34]], 0.02, { sub: 3, n: 6 });
+  // two bins of caltrops, and some that have dropped on the planks
+  for (const [x, z, r] of [[-0.18, 0.62, 0], [0.24, 0.68, 0.3]]) { B.push().t(x, 0.15, z).ry(r); B.mat(M.wood); B.revolve(HD.fillet([[0, 0], [0.15, 0], [0.185, 0.17], [0.17, 0.3], [0.145, 0.3], [0.15, 0.2], [0, 0.2]], 0.012), 16, { angle: 40 }); B.mat(K.iron); for (const y of [0.06, 0.25]) B.push().t(0, y, 0).torus(y < 0.1 ? 0.163 : 0.18, 0.014).pop(); B.mat(K.steel); for (let i = 0; i < 7; i++) { const a = i * 2.4, q = 0.1 * Math.sqrt(i / 7); Q.caltrop(Math.cos(a) * q, 0.27 + (i % 3) * 0.035, Math.sin(a) * q, 0.095, i); } B.pop(); }
+  B.mat(K.steel); for (const [x, z, i] of [[-0.36, 0.1, 3], [0.33, 0.3, 5], [0.05, 0.22, 8], [-0.33, -0.3, 2]]) Q.caltrop(x, 0.2, z, 0.12, i);
+  // the arm: a tapered beam bound in iron, a ribbed iron basket heaped with caltrops, a counter-hook at its heel
+  const A = new MB(), P = TW.files.barracks_kit(TW, A, M), L = P.K, U = P.T; A.mat(M.wood); A.sweep([[0, 0, -0.3], [0, 0, 0.1], [0, 0.0, 0.9], [0, -0.01, 1.62]], [0.085, 0.115, 0.09, 0.065], { sub: 2, n: 8, flat: [0.95, 1.15], angle: 40 }); A.mat(L.iron); for (const [z, r] of [[-0.22, 0.1], [0.24, 0.125], [0.75, 0.108], [1.25, 0.092]]) { A.push().t(0, 0, z).rx(H2); A.revolve(HD.fillet([[r * 0.8, -0.05], [r * 1.12, -0.05], [r * 1.12, 0.05], [r * 0.8, 0.05]], 0.012), 12, { open: true, angle: 40 }); A.pop(); }
+  for (const z of [0.5, 1.0]) U.lash([0, 0, z], [0, 0, 1], 0.105, 4, 0.017, H.rope); A.mat(L.steel); A.sweep([[0, 0.0, -0.32], [0, 0.0, -0.46], [0, 0.1, -0.52], [0, 0.16, -0.44]], [0.03, 0.03, 0.024, 0.006], { sub: 3, n: 7 });
+  A.push().t(0, 0.1, 1.78); A.mat(L.iron); A.revolve(HD.fillet([[0, -0.17], [0.14, -0.15], [0.27, -0.04], [0.325, 0.1], [0.345, 0.13], [0.31, 0.135], [0.25, 0.0], [0.13, -0.1], [0, -0.115]], 0.012), 24, { angle: 50 }); A.mat(L.brass); A.push().t(0, 0.13, 0).torus(0.33, 0.022).pop(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, q = (r, y) => [Math.cos(a) * r, y, Math.sin(a) * r]; A.sweep([q(0.1, -0.17), q(0.23, -0.1), q(0.32, 0.06), q(0.345, 0.14)], 0.016, { sub: 1, n: 5 }); }
+  A.mat(L.steel); for (let i = 0; i < 15; i++) { const a = i * 2.4, q = 0.24 * Math.sqrt(i / 15); P.caltrop(Math.cos(a) * q, 0.03 + (0.24 - q) * 0.45 + (i % 2) * 0.03, Math.sin(a) * q, 0.12, i); } A.pop();
+  out.armMesh = A; out.armY = 1.35; out.static = true;
+}

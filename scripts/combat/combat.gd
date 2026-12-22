@@ -320,17 +320,38 @@ func update(dt: float) -> void:
 			else: keep.append(tm)
 		_timers = keep
 		for fn in due: if fn.is_valid(): fn.call()
-	track_bigs()
+	var ns := _shots_nat()
+	if ns != null:
+		var tb: Variant = ns.track(enemies().list, Foe, self)
+		if tb == null: track_bigs()
+		else: bigs = tb[0]; big_r = tb[1]
+		ns.begin(self, KsU.node("World"), E._nat if E._gnat else null, Foe, bigs, big_r)
+	else: track_bigs()
 	var n := 0
 	for i in projs.size():
 		var p := projs[i]
-		if p.alive: step(p, dt)
+		if p.alive:
+			if ns != null: ns.step(p, dt)
+			else: step(p, dt)
 		if p.alive: projs[n] = p; n += 1
 		else: pool.append(p)
 	projs.resize(n)
 	update_zones(dt)
 	update_hooks(dt)
 	render()
+
+## the C++ step (native/src/ks_shots.cpp, KsShots) when the extension is there and Enemies is the real one. native_on off: GDScript
+var native_on := true
+var _ns: Object = null
+var _ns_tried := false
+func _shots_nat() -> Object:
+	if not native_on: return null
+	var en := enemies()
+	if en == null or not ("_gnat" in en) or not ("list" in en): return null
+	if not _ns_tried:
+		_ns_tried = true
+		if ClassDB.class_exists(&"KsShots"): _ns = ClassDB.instantiate(&"KsShots")
+	return _ns
 
 func step(p: Proj, dt: float) -> void:
 	if p.stuck_t > 0:
@@ -342,22 +363,7 @@ func step(p: Proj, dt: float) -> void:
 		if p.shell: detonate(p, p.x, maxf(p.y, KsU.ground_y(p.x, p.z)), p.z)
 		elif p.end_blast: end_blast(p)
 		p.alive = false; return
-	if p.homing > 0 and not p.shell:
-		var t: Variant = p.target
-		if not KsU.alive(t): t = find(p.x, p.z, 10, "close", {"detect": true, "exclude": p.hit}); p.target = t
-		if t != null and (not p.top_attack or p.dive):
-			var h := Vector3(t.x, t.y + KsU.center(t), t.z)
-			if KsU.g(t, &"big", false):
-				if p.ao_e != t: p.ao_e = t; p.ao = Vector3(0.08 + randf() * 0.84, (randf() - 0.5) * 1.1, 0.28 + randf() * 0.56)
-				h = hull_pt(t, p.ao.x, p.ao.y, p.ao.z)
-			var k := minf(1.0, p.homing * dt)
-			if p.grav > 0:
-				var ddx := h.x - p.x; var ddz := h.z - p.z; var dd := maxf(1e-3, KsU.hyp(ddx, ddz)); var T := maxf(0.06, dd / p.hs)
-				p.vx = lerpf(p.vx, ddx / dd * p.hs, k); p.vz = lerpf(p.vz, ddz / dd * p.hs, k); p.vy = lerpf(p.vy, (h.y - p.y) / T + 0.5 * p.grav * T, k)
-			else:
-				var d := Vector3(h.x - p.x, h.y - p.y, h.z - p.z).normalized() * p.speed
-				var v := Vector3(lerpf(p.vx, d.x, k), lerpf(p.vy, d.y, k), lerpf(p.vz, d.z, k)).normalized() * p.speed
-				p.vx = v.x; p.vy = v.y; p.vz = v.z
+	if p.homing > 0 and not p.shell: _home(p, dt)
 	if p.top_attack and not p.dive:
 		p.vy -= 4 * dt
 		if p.ttl > 0.55: p.dive = 1; p.homing = maxf(p.homing, 6); p.speed *= 1.4
@@ -372,16 +378,11 @@ func step(p: Proj, dt: float) -> void:
 	if p.wave != null: wave_step(p, ox, oy, oz)   # batch 50: the .50's torn air
 	if p.hug: p.y = KsU.ground_y(p.x, p.z) + p.hug
 	# batch 42 (#11): the captain's (and automaton's) shots stop at rocks: a shell bursts there, anything else breaks on the stone
-	if p.manual and p.ttl > 0.03 and _rock_hit(p.x, p.y, p.z):
-		if p.shell or p.end_blast or p.splash > 2:
-			if p.shell: detonate(p, p.x, p.y, p.z)
-			elif p.end_blast: end_blast(p)
-		elif KsU.spend(1): KsU.fx(&"sparks", [ox, oy, oz, 5, 4, [2.6, 2.3, 2], 0.25, 0.06]); KsU.fx(&"smoke", [ox, oy, oz, 2, 0.4, [0.6, 0.56, 0.5], 0.4, 0.5, 0.4])
-		p.alive = false; return
+	if p.manual and p.ttl > 0.03 and _rock_step(p, ox, oy, oz): return
 	if p.trail:
 		p.trail_t -= dt
 		if p.trail_t <= 0: p.trail_t = 0.03; _trail(p)
-	if p.tracer: KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09])
+	if p.tracer: _tracer(p, ox, oy, oz)
 	if p.shell:
 		# batch 41: a shell bursts wherever it meets the ground (after its first 0.12 s), where its path crossed the surface
 		var gy := KsU.ground_y(p.x, p.z)
@@ -427,17 +428,52 @@ func step(p: Proj, dt: float) -> void:
 			if not e.alive or e.untargetable: continue
 			var bx: float = e.x - mx; var bz: float = e.z - mz
 			if bx * bx + bz * bz > far2: continue
-			var H := hull(e); var lim: float = reach + H.ext
-			if bx * bx + bz * bz > lim * lim: continue   # too far to touch any part of its hull
-			if p.hit.has(e): continue
-			if e.smoke and e.reveal_t <= 0 and not p.st.get("detect", false) and not p.manual: continue
-			var q := hull_hit(e, ox, oz, p.x, p.z, p.radius)
-			if q.is_empty(): continue
-			var cy: float = oy + sy * q[2]
-			if cy < e.y - 0.3 or cy > e.y + H.y1 + 0.5: continue
-			hit_enemy(p, e, q[0], cy, q[1])
-			if not p.alive: break
+			if not _big_try(p, e, bx, bz, reach, ox, oy, oz, sy): break
 	if in_earth and p.alive: in_ground(p, ox, oy, oz)
+
+## the step's rarer parts, shared with the C++ step (native/src/ks_shots.cpp calls these)
+func _home(p: Proj, dt: float) -> void:
+	var t: Variant = p.target
+	if not KsU.alive(t): t = find(p.x, p.z, 10, "close", {"detect": true, "exclude": p.hit}); p.target = t
+	if t != null and (not p.top_attack or p.dive):
+		var h := Vector3(t.x, t.y + KsU.center(t), t.z)
+		if KsU.g(t, &"big", false):
+			if p.ao_e != t: p.ao_e = t; p.ao = Vector3(0.08 + randf() * 0.84, (randf() - 0.5) * 1.1, 0.28 + randf() * 0.56)
+			h = hull_pt(t, p.ao.x, p.ao.y, p.ao.z)
+		var k := minf(1.0, p.homing * dt)
+		if p.grav > 0:
+			var ddx := h.x - p.x; var ddz := h.z - p.z; var dd := maxf(1e-3, KsU.hyp(ddx, ddz)); var T := maxf(0.06, dd / p.hs)
+			p.vx = lerpf(p.vx, ddx / dd * p.hs, k); p.vz = lerpf(p.vz, ddz / dd * p.hs, k); p.vy = lerpf(p.vy, (h.y - p.y) / T + 0.5 * p.grav * T, k)
+		else:
+			var d := Vector3(h.x - p.x, h.y - p.y, h.z - p.z).normalized() * p.speed
+			var v := Vector3(lerpf(p.vx, d.x, k), lerpf(p.vy, d.y, k), lerpf(p.vz, d.z, k)).normalized() * p.speed
+			p.vx = v.x; p.vy = v.y; p.vz = v.z
+
+# batch 42 (#11): the captain's (and automaton's) shots stop at rocks: a shell bursts there, anything else breaks on the stone
+func _rock_step(p: Proj, ox: float, oy: float, oz: float) -> bool:
+	if not _rock_hit(p.x, p.y, p.z): return false
+	if p.shell or p.end_blast or p.splash > 2:
+		if p.shell: detonate(p, p.x, p.y, p.z)
+		elif p.end_blast: end_blast(p)
+	elif KsU.spend(1): KsU.fx(&"sparks", [ox, oy, oz, 5, 4, [2.6, 2.3, 2], 0.25, 0.06]); KsU.fx(&"smoke", [ox, oy, oz, 2, 0.4, [0.6, 0.56, 0.5], 0.4, 0.5, 0.4])
+	p.alive = false
+	return true
+
+func _tracer(p: Proj, ox: float, oy: float, oz: float) -> void:
+	KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09])
+
+## one big foe near the step (already within reach + big_r): its hull, then the hit. false once the shot is spent
+func _big_try(p: Proj, e: Variant, bx: float, bz: float, reach: float, ox: float, oy: float, oz: float, sy: float) -> bool:
+	var H := hull(e); var lim: float = reach + H.ext
+	if bx * bx + bz * bz > lim * lim: return true   # too far to touch any part of its hull
+	if p.hit.has(e): return true
+	if e.smoke and e.reveal_t <= 0 and not p.st.get("detect", false) and not p.manual: return true
+	var q := hull_hit(e, ox, oz, p.x, p.z, p.radius)
+	if q.is_empty(): return true
+	var cy: float = oy + sy * q[2]
+	if cy < e.y - 0.3 or cy > e.y + H.y1 + 0.5: return true
+	hit_enemy(p, e, q[0], cy, q[1])
+	return p.alive
 
 ## World.rockHit: a point inside one of the map's rocks ([x, z, radius, top])
 func _rock_hit(x: float, y: float, z: float) -> bool:
