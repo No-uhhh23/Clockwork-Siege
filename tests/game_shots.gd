@@ -1,6 +1,6 @@
 extends SceneTree
 ## Screenshots of the integrated game (cloud: xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/game_shots.gd -- --out=shots/game):
-## the title with its attract battle, realm 1 on foot, the developer's panel, and the castle's fall mid-cinematic.
+## the title with its attract battle, the developer's panel, every plot filled (on foot + map view), and the castle's fall.
 
 func _init() -> void:
 	await process_frame
@@ -17,6 +17,12 @@ func _init() -> void:
 	await _wait(2.0); G.dev.open(); G.dev.tab = "towers"; G.dev.draw()
 	await _wait(1.0); _shot(out, "dev")
 	G.dev.act("fill"); G.dev.close()
+	# the castle, the captain and a tower on every plot together: on foot, then the map view
+	await _wait(3.0); _shot(out, "filled_foot")
+	var C: Node = root.get_node("Captain")
+	C.release_control()
+	await _wait(2.5); _shot(out, "filled_map")
+	C.take_control(G.camera)
 	G.dev.act("n", [20]); G.dev.act("s", ["kohitsuji"]); G.dev.act("s", ["inu"])
 	G.dev.opts.wall = false
 	await _wait(4.0)
