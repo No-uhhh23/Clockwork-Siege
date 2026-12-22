@@ -1,0 +1,210 @@
+class_name CapMove
+extends RefCounted
+## The captain's body against the world (V6.2 Captain.physics, 42594-42678, and more): what stops him, what he slides along, what he
+## vaults, and what he stands on. Owned by Captain (Captain.move); Captain.physics calls step() once the frame's own movement is in x, z.
+##  - Solid: towers (a grown one is a square building), empty plots' pads (a step up, else a ledge), boulders, tree trunks, houses, ruins,
+##    the castle wall (Captain._wall_solid), foes and bosses. Fast moves (dashes, long frames) are walked through in short pieces, so nothing is
+##    skipped. Only the push into a surface is lost: along it he keeps his speed.
+##  - The castle's outer ring is vaulted; past World.PLAY.roam the country ends, and he slows into it instead of meeting a wall.
+##  - He walks river beds, bridges, pads and boulders (floor_at), stays on the ground downhill, and falls off a ledge.
+
+const PIECE := 0.35       # m: the longest move tested at once
+const DASHES := ["iaiDash", "dodge", "hamLeap", "hamKick", "cut", "plunge"]
+const TOWER_R := 3.0
+const TOWER_HALF := {"A": 2.15, "B": 2.05, "C": 2.08}   # V6.2 TART.half: half the width of a grown body's foot
+const PAD_R := 2.82
+const STEP_UP := 0.65     # the ledge he walks up without a jump
+const SOFT_EDGE := 14.0   # m before the end of the country over which it slows him
+const SHOVE := 11.0       # m/s: how fast something he is deep inside of moves him out
+
+var C
+var on_pad := false
+var _p := Vector2.ZERO    # where the last step left him
+var _p_t := -1.0          # and when
+var _out := false
+var _soft := false       # he starts this step inside of something
+
+func _init(cap) -> void: C = cap
+
+func rad() -> float: return 1.25 if C.pilot != null else 0.45
+
+func step(dt: float) -> void:
+	var to := Vector2(C.x, C.z)
+	var from := _p if _p_t >= 0.0 and C.sim_t - _p_t < dt * 1.5 + 1e-4 else to
+	var d := to - from
+	var most := 14.0 if C.act != null and C.act.kind in DASHES else 3.0
+	if d.length() > most: from = to; d = Vector2.ZERO   # put there by something else
+	_edge(from, to, d)
+	to = Vector2(C.x, C.z); d = to - from
+	var n := clampi(ceili(d.length() / PIECE), 1, 24)
+	C.x = from.x; C.z = from.y
+	_soft = false
+	_towers(dt); _world(dt)
+	_soft = Vector2(C.x, C.z).distance_to(from) > 0.3
+	C.x = from.x; C.z = from.y
+	for i in n:
+		C.x += d.x / n; C.z += d.y / n
+		var a := Vector2(C.x, C.z)
+		_foes(dt / n)
+		_towers(dt / n)
+		_world(dt / n)
+		_ring(d)
+		_slide(Vector2(C.x, C.z) - a)
+		C._wall_solid()   # (slides him by itself)
+	_p = Vector2(C.x, C.z); _p_t = C.sim_t
+
+## the same for what his act moved him by after step() in this frame
+func settle(dt: float) -> void:
+	if dt > 0.0 and _p_t == C.sim_t and (C.mode == "idle" or C.mode == "move") and Vector2(C.x, C.z).distance_squared_to(_p) > 1e-8: step(dt)
+
+## a surface pushed him by v: the part of his run that goes into it is lost, the rest carries him along it
+func _slide(v: Vector2) -> void:
+	var l := v.length()
+	if l < 1e-4: return
+	var u := v / l
+	var k: float = C.mvx * u.x + C.mvz * u.y
+	if k < 0.0: C.mvx -= u.x * k; C.mvz -= u.y * k
+	k = C.kbx * u.x + C.kbz * u.y
+	if k < 0.0: C.kbx -= u.x * k; C.kbz -= u.y * k
+
+## out by v; if he starts deep inside of something (it was built on him) it moves him out over a few frames, not in one
+func _push(v: Vector2, dt: float) -> void:
+	var l := v.length()
+	if l < 1e-5: return
+	if _soft and l > SHOVE * dt: v *= SHOVE * dt / l
+	C.x += v.x; C.z += v.y
+
+func _edge(from: Vector2, to: Vector2, d: Vector2) -> void:
+	var W: Node = C._n("World")
+	if W == null or not ("PLAY" in W): return
+	var lim: float = W.PLAY.roam
+	var r := to.length()
+	var out: bool = r > float(W.PLAY.edge) + 1.0
+	if out and not _out and C.ctl and C._battle_on(): C.note("[b]Beyond the banners[/b] · the arrow points to the fortress")
+	_out = out
+	if r < lim - SOFT_EDGE: return
+	var r0 := from.length()
+	if r > r0 and r0 > 0.1:
+		var gain := (r - r0) * (1.0 - clampf((lim - r0) / SOFT_EDGE, 0.0, 1.0))   # less and less of the way out
+		to *= (r - gain) / r
+		C.mvx -= d.x * gain / maxf(1e-4, d.length()) * 0.5; C.mvz -= d.y * gain / maxf(1e-4, d.length()) * 0.5
+	if to.length() > lim: to = to.normalized() * lim
+	C.x = to.x; C.z = to.y
+
+## rams are heavy: he shoulders past them (the iai passes straight through, and a leap clears a low one)
+func _foes(dt: float) -> void:
+	if C.act != null and C.act.kind == "iaiDash": return
+	var p := Vector2(C.x, C.z); var v := Vector2.ZERO
+	var S := [v]
+	C.for_foes(C.x, C.z, 3.0, func(e):
+		if C.ev(e, "kite", false): return
+		var def = C.ev(e, "def"); var sc := float(C.ev(e, "scale", 1.0))
+		if C.air and C.y > float(C.ev(e, "y", C.y)) + maxf(0.6, float(C.ev(def, "center", 0.6)) * 2.0 * sc): return
+		var rr := float(C.ev(def, "rad", 1.0)) * 0.55 * sc + 0.35
+		var q: Vector2 = p + S[0] - Vector2(e.x, e.z)
+		var l := q.length()
+		if l < rr and l > 0.01: S[0] += q / l * (rr - l))
+	v = S[0]
+	var l2 := v.length()
+	if l2 > 0.0:
+		if l2 > SHOVE * dt: v *= SHOVE * dt / l2
+		C.x += v.x; C.z += v.y
+
+func _towers(dt: float) -> void:
+	var big := 0.6 if C.pilot != null else 0.0
+	var W: Node = C._n("World")
+	for t in C.towers():
+		if not C.ev(t, "form", true): continue
+		var tx := float(C.ev(t, "x")); var tz := float(C.ev(t, "z"))
+		var d := Vector2(C.x - tx, C.z - tz)
+		if absf(d.x) > 6.5 or absf(d.y) > 6.5: continue
+		var l := d.length()
+		var m = C.ev(t, "model"); var br := str(C.ev(t, "branch", ""))
+		if int(C.ev(t, "level", 1)) >= 3 and TOWER_HALF.has(br) and m is Dictionary:   # a square building: he goes round its walls
+			var a: float = float(C.ev(t, "face_yaw", 0.0)) if br == "A" else 0.0
+			var c := cos(a); var s := sin(a); var h: float = TOWER_HALF[br] * float(m.get("tsc", 1.32)) + 0.3 + big
+			var q := Vector2(d.x * c - d.y * s, d.x * s + d.y * c)
+			if absf(q.x) >= h or absf(q.y) >= h: continue
+			var o := q
+			if absf(q.x) > absf(q.y): o.x = h if q.x >= 0.0 else -h
+			else: o.y = h if q.y >= 0.0 else -h
+			o -= q
+			_hop_off(W, h - maxf(absf(q.x), absf(q.y)))
+			_push(Vector2(o.x * c + o.y * s, -o.x * s + o.y * c), dt)
+		elif l < TOWER_R + big:
+			_hop_off(W, TOWER_R + big - l)
+			_push((d / l if l > 0.01 else Vector2(1, 0)) * (TOWER_R + big - l), dt)
+	if W == null or not ("plots" in W): return
+	for pl in W.plots:   # an empty plot's pad: a step up he walks onto, or a ledge he must jump to
+		if pl.tower != null: continue
+		var d := Vector2(C.x - pl.x, C.z - pl.z)
+		var r := PAD_R + (0.4 if C.pilot != null else 0.15)
+		var l := d.length()
+		if l < r and l > 0.01 and C.y < pl.y - STEP_UP: _push(d / l * (r - l), dt)
+
+## a tower raised under him: he hops off its foot
+func _hop_off(W: Node, deep: float) -> void:
+	if deep > 0.8 and not C.air and W != null and C.y > W.ground_y(C.x, C.z) + 0.12: C.vy = maxf(C.vy, 6.5); C.air = true
+
+func _world(dt: float) -> void:
+	var W: Node = C._n("World")
+	var S = W.get("solids") if W else null
+	if S == null: return
+	var v: Vector2 = S.push(C.x, C.z, rad(), C.y)
+	if v != Vector2.ZERO: _push(v, dt)
+
+## the castle's outer ring: running at a standing section he vaults it; until he is up he is held at its face
+func _ring(d: Vector2) -> void:
+	var Ca: Node = C._n("Castle")
+	if Ca == null or not C._battle_on() or not (Ca.get("sec") is Array) or Ca.sec.is_empty() or not Ca.has_method("sec_idx"): return
+	var r := Vector2(C.x, C.z).length()
+	var R: float = Ca.outer_r()
+	var th := 0.35 + rad()
+	if absf(r - R) >= th or r < 0.1: return
+	var sc = Ca.sec[Ca.sec_idx(atan2(C.z, C.x))]
+	if not sc or not KsU.g(sc, &"on", false) or KsU.g(sc, &"broken", false): return
+	var m: float = Ca.wall_mat() if Ca.has_method("wall_mat") else 0.0
+	var top: float = float(Ca.get("y")) + (2.75 + 0.2 * m if m else 2.6)
+	if C.y > top - 0.75: return
+	var side := 1.0 if r > R else -1.0
+	var u := Vector2(C.x, C.z) / r
+	if not C.air and d.dot(u) * side < -0.2 * d.length() and d.length() > 1e-3:
+		C.vy = sqrt(48.0 * maxf(1.2, top - 0.2 - C.y)); C.air = true; C.hop2 = false
+		C.snd("capJump" if C.pilot == null else "jump", { possessed = true })
+	var k := (R + side * th) / r
+	C.x *= k; C.z *= k   # (his run is kept: once he is up it carries him over)
+
+# ------------------------------------------------------------------------------------------------- what he stands on
+## the ground under a point for feet at height y: the bed of a river (no deeper than he can wade), a bridge's deck, a pad, a boulder's top
+func floor_at(px: float, pz: float, y: float) -> float:
+	var W: Node = C._n("World")
+	if W == null or not W.has_method("floor_y"): return C.ground_y(px, pz)
+	var deep := 2.0 if C.pilot != null else 1.3
+	var g: float = W.floor_y(px, pz, deep, y)
+	var b: Variant = W.bridge_at(px, pz, 0.4) if g > y + 0.6 and not W.bridges.is_empty() else null
+	if b != null and (g > y + 1.1 or absf((px - b.x) * b.ax + (pz - b.z) * b.az) < b.half - 2.0):   # under a bridge, not at its end: no popping up through the deck
+		g = W.height(px, pz)
+		var w: float = W.water_at(px, pz) if W.water_y > -50.0 and g < W.water_y else -99.0
+		if w > g: g = maxf(g, w - deep)
+	var pt: float = W.pad_top_at(px, pz)
+	on_pad = pt > g and y >= pt - STEP_UP
+	if on_pad: g = pt
+	var S = W.get("solids")
+	if S != null: g = maxf(g, S.top_at(px, pz, y))
+	return g
+
+## his height for this step. Returns how fast he came down when he lands, else 0
+func height(dt: float) -> float:
+	var gy := floor_at(C.x, C.z, C.y)
+	if not C.air:
+		var run := Vector2(C.mvx, C.mvz).length() * dt
+		if C.y - gy <= maxf(0.45, run * 1.2):   # up a step or down a slope: his feet stay on it
+			C.y = move_toward(C.y, gy, maxf(6.0 * dt, run * 1.1)) if absf(gy - C.y) < 2.0 else gy   # (a ledge is climbed in a few frames, not in one)
+			C.vy = 0.0
+			return 0.0
+		C.air = true; C.vy = minf(C.vy, 0.0); C.hop2 = false   # off a ledge
+	var v: float = C.vy
+	C.y += v * dt - 12.0 * dt * dt; C.vy -= 24.0 * dt   # exact under gravity: the same jump at any refresh rate
+	if C.y > gy or (v > 0.0 and C.y > gy - STEP_UP): return 0.0   # (rising past a ledge's edge is not landing on it)
+	C.y = gy; C.vy = 0.0
+	return maxf(0.01, -v)

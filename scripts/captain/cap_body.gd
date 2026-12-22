@@ -336,7 +336,7 @@ func _to_g(w: Vector3) -> Vector3:
 
 ## the ground under a foot against the ground under him (g units)
 func _ground(wx: float, wz: float) -> float:
-	return clampf((C.ground_y(wx, wz) - C.y) / C.rig.scl, -0.22, 0.26)
+	return clampf((C.floor_at(wx, wz) - C.y) / C.rig.scl, -0.22, 0.26)
 
 func _feet_run(vl: Vector2, v: float, spr: float) -> void:
 	var face := _face

@@ -48,6 +48,7 @@ var bridges: Array = []           # [{x, z, ax, az, half, hw, y, river}]
 var rivers: Array = []            # [{n, d, a1, f1, p1, a2, f2, p2, w, t0, dt, wl}]
 var lakes: Array = []             # [[x, z, r]]
 var rock_solids: Array = []       # [[x, z, radius, top]]
+var solids: KsSolids                 # what the captain runs into: boulders, trunks, houses, ruins (scripts/world/solids.gd)
 var gates: Array = []             # [{x, z, si, gi, a}]
 var paths: Array = []             # GamePath per route (built when scripts/enemies/game_path.gd exists; see Nav)
 var gate_routes: Array = []       # per gate: route indices
@@ -116,6 +117,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	_build_glb(dir + "world.glb")
 	_build_plot_markers()
 	_build_props()
+	solids = KsSolids.new(); solids.build(self)
 	meadow = null
 	if not tgrid.is_empty():
 		meadow = MEADOW.new()
@@ -209,7 +211,7 @@ func dispose() -> void:
 	if root and is_instance_valid(root):
 		root.queue_free()
 	root = null
-	built_ok = false
+	built_ok = false; solids = null
 	plots = []; paths = []; gates = []; bridges = []; props = []; gate_routes = []
 	sun = null; env = null
 
