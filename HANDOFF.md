@@ -380,6 +380,9 @@ Nav + World.paths + gate_routes rebuilt; foes already marching keep their old Ga
 out), emits `World.plot_added(plot)` and Bus "plotAdded". About 1 s of work: call it while the shop holds time.
 Bought posts at load: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
 3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
+Seam at +-112 m (Dec 22): the field grid (1 m) and far_0 (4 m) now join. `World._seam_join / _seam_normals / _seam_skirt` ease the drawn
+field onto the ring's edge over its last metres (heights 3 m, colours and normals 10 m); the game's own heights (`h`) stay exact. The
+meadow thins out over the last 16 m instead of ending in a line. Cost: ~10-17 ms once per map build, nothing per frame.
 Shader noise (Dec 22): ground, castle walls and break-apart pieces take their noise from shaders/ks_noise.gdshaderinc, a whole-number
 hash. V6.2's sin hash made hard-edged squares on Noah's RTX 3060 Ti (its compiler rounds "cell + 1" differently from the next cell); the
 cloud's software renderer never shows that. Never use a sin hash for noise that blends between cells.
@@ -1352,6 +1355,7 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 
 ## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
 Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- `KsLook._grade` has a twin in C++ (`KsLoad.lut`), and the game uses the C++ one: change both, rebuild `bin/`, run load_test.
 - Colours handed to a plain `vec3` shader uniform (no `: source_color`) must be vectors (`KsU.lin`), never a linear `Color`: Godot
   darkens a `Color` once more. This had made the sky and water of every realm far too dark until Dec 22 (blood red in autumn).
 - **Settings are read live** from `Save.settings()` where they are used (Captain / Possess: sens, invertY, fov; Cam: shake, edgePan). Before,
