@@ -5,7 +5,7 @@ extends RefCounted
 ## (+Y up the blade, +Z the edge), qL / free = the left hand's weapon turn / where it reaches. L < 0.5 = the left hand lets go.
 
 const KEYS := ["hipY", "hipYaw", "hipPitch", "spYaw", "spPitch", "spRoll", "lt", "lk", "rt", "rk", "la", "ra", "L", "headPitch",
-	"gl", "lf", "rf", "bdP", "bdR", "bdUp", "bdW"]
+	"gl", "lf", "rf", "bdP", "bdR", "bdUp", "bdW", "hipX", "hipZ", "hipRoll"]
 ## the body keys Captain.smooth_body eases (CAP_SMOOTH)
 const SMOOTH := ["hipY", "hipYaw", "hipPitch", "spYaw", "spPitch", "spRoll", "lt", "lk", "rt", "rk", "la", "ra", "headPitch", "lf", "rf"]
 
@@ -34,6 +34,10 @@ var bdP := 0.0
 var bdR := 0.0
 var bdUp := 0.0
 var bdW := 0.0
+## the hips aside, ahead and tipped (CapBody writes them; no exported pose has them)
+var hipX := 0.0
+var hipZ := 0.0
+var hipRoll := 0.0
 
 ## capQuat: a turn whose +Y runs along b and whose +Z faces e (made square to b)
 static func quat(b: Vector3, e: Vector3) -> Quaternion:
@@ -72,6 +76,7 @@ func copy_from(s: CapPose) -> CapPose:
 	hipY = s.hipY; hipYaw = s.hipYaw; hipPitch = s.hipPitch; spYaw = s.spYaw; spPitch = s.spPitch; spRoll = s.spRoll
 	lt = s.lt; lk = s.lk; rt = s.rt; rk = s.rk; la = s.la; ra = s.ra; L = s.L; headPitch = s.headPitch; gl = s.gl
 	lf = s.lf; rf = s.rf; bdP = s.bdP; bdR = s.bdR; bdUp = s.bdUp; bdW = s.bdW
+	hipX = s.hipX; hipZ = s.hipZ; hipRoll = s.hipRoll
 	return self
 
 func duplicate_pose() -> CapPose:
@@ -86,6 +91,7 @@ func lerp_from(a: CapPose, b: CapPose, t: float) -> CapPose:
 	la = lerpf(a.la, b.la, t); ra = lerpf(a.ra, b.ra, t); L = lerpf(a.L, b.L, t); headPitch = lerpf(a.headPitch, b.headPitch, t)
 	gl = lerpf(a.gl, b.gl, t); lf = lerpf(a.lf, b.lf, t); rf = lerpf(a.rf, b.rf, t)
 	bdP = lerpf(a.bdP, b.bdP, t); bdR = lerpf(a.bdR, b.bdR, t); bdUp = lerpf(a.bdUp, b.bdUp, t); bdW = lerpf(a.bdW, b.bdW, t)
+	hipX = lerpf(a.hipX, b.hipX, t); hipZ = lerpf(a.hipZ, b.hipZ, t); hipRoll = lerpf(a.hipRoll, b.hipRoll, t)
 	return self
 
 static func _v3(a) -> Vector3:

@@ -9,6 +9,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
+**Captain's motion: DONE (Dec 22)**: planted feet, bending knees, a real stride, hips behind his blows (`scripts/captain/cap_body.gd`). See "Captain's motion".
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
 **HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
@@ -500,6 +501,17 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   Shots before/after: project files port/towers/towers_{firing,specials}_ba.jpg. Not ported (dead in V6.2): gust/tornado cone, rotor.
 - **Still open**: nothing in brief 3 or 13. Visual polish waits on the FX thread (it draws what KsU.fx sends). Owned elsewhere: possession HUD (UI), barracks automaton (Captain), `units` kind
   (Units), real FX/Ground calls (FX).
+
+## Captain's motion (Dec 22, Noah: "the captain is stiff ... knees bend when he is attacking and when he runs around it looks realistic")
+
+`scripts/captain/cap_body.gd` (CapBody = `Captain.body`) finishes his pose just before `CapRig.apply`: it places both ankles and
+`CapRig._leg` bends the knees to them (`rig.feet`, good for one apply; without it the pose's leg angles are used, as in the story and menus).
+- RUN: the feet follow a path tied to his real speed, so a planted foot doesn't slide; chest against hips, elbows bent, a lone sword trails
+  behind him. Sideways and backwards too. STAND: feet stay put in the world and step after him. FREE: air, dodge, whirlwind.
+- Blows: the hips go back and up in the wind-up, forward and down in the strike, on a spring. The chest and head are sprung as well.
+- It never touches `sample_pose` / `blade_at`: hits, damage and timing are the same as before (measured on 7 weapons, same seed).
+- Piloted automatons keep V6.2's leg code in `Captain.pose`. Cadence on foot is `6.5 + 0.55 x speed` (was 0.42).
+- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow). captain_test checks the slide and the knees.
 
 ## Captain + Arms (Phase 2, thread 4)
 
