@@ -339,12 +339,13 @@ func update(dt: float) -> void:
 		ns.run(dt)
 	else:
 		track_bigs()
-		var n := 0
-		for i in projs.size():
+		var n := 0; var i := 0
+		while i < projs.size():   # (grows as it goes: a bomb's bomblets, a ricochet, a kill's sparks are shot by the shots themselves)
 			var p: Object = projs[i]
 			if p.alive: step(p, dt)
 			if p.alive: projs[n] = p; n += 1
 			else: pool.append(p)
+			i += 1
 		projs.resize(n)
 	update_zones(dt)
 	update_hooks(dt)
