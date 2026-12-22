@@ -1390,8 +1390,11 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
 - **White slashes** follow the sword line's CARRIED form (`CapArt.katana_k`, `SLASHES`): Katana none (no white tip line either), Wind Edge
   (level 10) tip line + the charged dash's slash, Gale Nodachi (20) + the finisher, Storm Cleaver (30) every cut, Heaven Splitters (40) more.
   Before: from the first minute, because `blade_tier` was never set from the gear and stayed at the test scene's 3.
-- **Sword in hand** (`Captain.sync_blade`): plain sword, a katana from sword upgrade 10, finer every 5. V6.2: stick 0, plain 5, wooden 10,
-  katana 15 (a step back in the middle; the weapon screen calls it Katana from the start).
+- **Blade in hand** (`Armory.sword_look`, `CapArms.first_blade`): the farmer's Staff until his first sword is found (or sword upgrade 5), then a
+  Plain Sword, the Katana from sword upgrade 10, finer every 5. Weapon card, weapons menu and First Steps name what he really holds. (V6.2 had a
+  wooden sword between the plain sword and the katana, a step back; its model w2 is unused.)
+- **Early crowds** (`CapArms.SWEEP_WIDE`): a cut of the first three forms catches foes 0.75 / 0.6 / 0.35 m beyond the blade. Without it, losing the
+  slashes cost the early captain a third of his XP (890-950 against 1440-1480 in realm 1 by wave 30).
 - **One growth curve** for all six lines (`CapArms.growth`): x2.71 at level 0 to x29.6 at 48 (V6.2's own ends), about +4% a level and +12% at
   each new form. Before, the sword's edge came from the bow / sling / spear tables: level 10 was weaker than 9, 30 weaker than 29, 20 a jump
   of 34%. Lines and forms differ only by `RANGED_POWER`, `STAB_POWER`, `BLADE_POWER`, `TWIN_KAT` and the hammer's / axes' "m" tables.
@@ -1418,39 +1421,19 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   shuriken 0.6 -> 0.8, kunai 3.2 -> 4.4 (Venom Tip 0.5 -> 0.2: level 10 was x7 of level 5), horoku field 0.5 -> 0.35 and Inferno x2 -> x1.5 (outdid every
   other pot), chakram 1.5 -> 2, thunder 1.4 -> 3 (weakest by far).
 - **GearFX.kill** once per kill (Soul Reap, Mending and Wrath counted a blade kill twice).
-- **Pace, measured and kept**: a realm pays ~32 Weapon Upgrades in 50 waves (21 by wave 31), so one line put first wins its forms about every
-  half to one realm (10, 28, 54, 88 upgrades; 120 to level 48) and the rest of the campaign fills the others or climbs past 48. XP on offer in realm 1:
-  5300 by wave 31, 1.7x that in realm 5; the level curve (10 + 6 a level, +3% damage, +5 health, +0.5 armor) stays as it is: changing it
-  would lower levels in old saves.
-- Estimated, not measured: the pace past wave 31 of a realm and the captain's share of the kills. Not play-tested by hand.
-
-## Loading times (thread "Shorten the loading times", Dec 22)
-
-- Measure with `godot --headless --path . --script tests/load_test.gd -- --times` (the processor's share; add xvfb + vulkan for the renderer's).
-  Cloud CPU, before -> after: start to title 8.1 -> 4.6 s from the editor, 5.3 -> 2.7 s exported;
-  title to battle 2.2 -> 0.3 s (realm 5: 3.0 -> 0.3), the same realm again 2.2 -> 0.2 s, back to the title 1.7 -> 0.2 s.
-- **A map's load is C++**: `KsLoad` (native/src/ks_load.cpp): nav grid + distance fields, ground mesh, grass field and scatter, the
-  realm's colour-grade LUT. The GDScript next to each call is the reference and the fallback (`KsMath.nat()` is null without the extension;
-  `KsMath.native_on = false` forces it). Change both sides together, rebuild, then `load_test.gd -- --parity`: every byte must match on all 12 realms.
-  The grass clumps' MultiMesh is the same on every map, so it is built once (`Meadow._clumps`). A tower post bought mid-battle (`World.add_post`) froze the game for 2.3 s, now 0.18 s (cloud CPU).
-- **CompileFirst** (`scripts/core/compile_first.gd`, first autoload): names every class and autoload, so Godot parses each script once
-  instead of again for each script that uses it (a quarter off the compile). Generated: after adding, renaming or removing a class_name or an
-  autoload run `load_test.gd -- --names`. A stale list still runs (a removed name prints a parse error and only the gain is lost); load_test reports it.
-- **`const KsU := preload(...)` at the top of a script** (KsU, Nb, Kit, Foe, ...): each time a script names a global class or an autoload, Godot
-  opens and reads that class's file and looks for its .import. Naming a const of the same name instead costs nothing. 13,500 file opens a start -> 5,600.
-  Noah's PC takes ~0.33 ms a read, so scripts took 6.1 s there against 3.8 in the cloud (Dec 22, before this). A script that names a class more
-  than a handful of times should get the line too. Only starts from the project folder pay this; the exported game reads one pack.
-- `tests/boot_marks.gd` (a window, ~15 s) prints each boot stage, the pipelines the driver built and the cost of a file read. Noah's PC, D3D12, Dec 22 before
-  the consts: 8.5 s = engine 0.9, scripts 6.1, autoloads 0.4, title 0.8. The first start after an update: 18 s, the title 8.2 of it (~133 pipelines).
-- Boot picture: `assets/ui/boot_splash.png` (application/boot_splash in project.godot); it stays up until the title's first frame.
-- The title's battle has no captain (`Battle.start(.., title)` -> `Captain.stay_home`: his numbers and picture only); KsWarm reads his models behind the menus.
-- **Don't start loader threads before the scripts compile, or fill every loader thread**: a loader waits for the main thread to take its mesh, the
-  main thread waits for a free loader, and the game hangs at boot (seen with 28 files at once on 4 cores). KsWarm keeps 1-2 in flight.
-- Not worth it: Godot's export shader baker (a cold Godot shader cache cost no measurable time next to the driver's own pipeline compile).
-  What is left at start-up is compiling ~40k lines of GDScript, then the first drawn frame (the graphics driver; only measurable on a real card).
-- Extension build: godot-cpp's `build_profile=<json>` with only the classes used (Object, RefCounted, Mesh, Engine, FileAccess, Image, OS,
-  SceneTree, WorkerThreadPool, XMLParser, ClassDB) builds all four libraries in about a minute instead of an hour.
-
+- **Captain levels**: the curve (10 + 6 a level, +3% of base damage, +5 health, +0.5 armor) is kept: changing it would lower old saves. Measured with
+  `tests/captain_campaign.gd` (Bot towers + a plain scripted captain, weaker than a player): level 12 after 10 min, 20 at wave 31 and 25 at wave
+  46 of realm 1 (a level every ~50 s at first, every 3 min later); realm 6 from level 100: one every ~3.5 min. No dead or runaway stretch, but by
+  level 100 a level is only +0.75% damage, so **every 10th level is a landmark** (`Captain.CAP_MARKS`): all damage x1.05 and in turn Quick Feet
+  (+4% speed), Deep Pouch (+2 throwables), Long Arm (+0.2 m reach), Iron Body (+10% health); banner when won, the next one shown in Upgrades & Gear.
+- **Battles before (d8e7f49) and after**, scripted captain, castle can fall; "held" = still standing at the end of the run (wave 23-31, 1800-2100 s):
+  realm 1: 5 of 6 held before, 4 of 6 after (lost at waves 14 / 21, 25); realm 6 (level 40): 2 of 2 before (waves 24-25), 1 of 1 after (wave 25),
+  realm 11 (level 65): 5 of 6 before, 3 of 4 after (each lost one at wave 18). Too few runs to see a small difference. An earlier build of this work,
+  without SWEEP_WIDE and the landmarks, held 2 of 2 in realms 1 and 6 and 0 of 2 in realm 11 (both lost at wave 21).
+- **First waves** with no tower at all (`--solo`): waves 1-2 leave the castle at 95-100%, wave 3 at 36-61% (71-86% before; 2 runs each).
+- **Other progression**, looked at in the same runs, unchanged: towers reach forms at waves ~10 and ~20, vows from wave ~26, all 8 vowed by wave 41 in realm 1,
+  then stars (71 by wave 46); castle +3 stages in realm 1, +2 to 5 in half of realm 6 / 11; gold is spent as it comes (rarely over 1000 in hand); Weapon
+  Upgrades 18-20 by wave 30 in realm 1, 5-9 by wave 25 later on. Not simulated: a whole campaign in one save, NG+, the forge's tempering.
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

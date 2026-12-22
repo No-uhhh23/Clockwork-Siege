@@ -68,6 +68,7 @@ func _init() -> void:
 	for i in 20: await process_frame
 	C = root.get_node("Captain"); E = root.get_node("Enemies")
 	C.player_input = false
+	C.look_from_gear = false   # the test picks the blade: a level-up would put his own gear's sword back
 	ear.real = root.get_node("Sfx")
 	root.add_child(ear); C.overrides["Sfx"] = ear
 	G.dev.opts.wall = true
