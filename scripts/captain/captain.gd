@@ -2093,7 +2093,7 @@ func _inside_wall() -> bool:
 func _out_r() -> float:
 	var Ca := _n("Castle")
 	if Ca == null: return 12.0
-	return (float(Ca.outer_r()) + 2.4) if int(Ca.work("walls")) > 0 else float(Ca.wall_r()) + 5.0   # (room for the camera behind him)
+	return float(Ca.wall_r()) + 9.0   # (room for the camera behind him, clear of the gatehouse and the outer ring)
 
 ## in the castle menu? (Cam frames the castle, the mouse is free, the panel is open)
 func in_castle() -> bool:

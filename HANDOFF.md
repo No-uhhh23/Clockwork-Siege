@@ -1580,6 +1580,22 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
 - Extension build: godot-cpp's `build_profile=<json>` with only the classes used (Object, RefCounted, Mesh, Engine, FileAccess, Image, OS,
   SceneTree, WorkerThreadPool, XMLParser, ClassDB) builds all four libraries in about a minute instead of an hour.
 
+## Controls: castle, towers, barracks (thread "Make castle and tower entry seamless", Dec 22)
+Noah's first play: he could not enter the castle, shots from inside a tower did not show, the view stuck after a tower, no overview wanted.
+This section wins over older text in this file about Tab / C, the map view, village walk and F.
+- **Two views only**: third person (on foot, in a tower, on the keep) and the castle menu. No map view: `Cam.mode` "strategic" is left for
+  results screens and tests. `Cam.castle_view(a)` = mode "castle" (the castle left of the panel; a tower picked in the tower bar or by number is
+  framed instead, so Move, targets, repair, Reset live there). `Captain.in_castle()` is the one test for it; `Hud.sel` is "castle" or a Tower.
+- **E** does everything (`Captain.interact_what()` says what, and the prompt reads the same): build on a plot, climb in, lead a barracks, enter
+  the castle, hop from tower to tower / castle under the crosshair, else hop out; in the castle menu back out, or on to the picked tower. F still works.
+  Q = out, Esc = out of the castle / pause. **U** = the menu of a tower within 8.5 m, else Upgrades & Gear. **R** = the keep (at the wall
+  or in the castle menu). **P** = game speed. Tab, C and H on foot do nothing.
+- **Hops**: `Possess.exit("hop")` keeps mouse and music and hands a squad back; `Captain.glide()` eases the view (0.3 s, control is his at
+  once); he lands ahead-right of a tower, still looking the way he looked. `Game._keep_mouse` takes the mouse back whenever someone drives and no
+  menu is up, so a stuck view can't last. The wall only stops the push into it (it used to slow him to 2 m/s along it).
+- GDScript trap that hid the shots: `bool(null)` and `bool(object)` are runtime errors.
+- **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
+  towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

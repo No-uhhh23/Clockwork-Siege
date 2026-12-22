@@ -32,7 +32,7 @@ func _init() -> void:
 			var hp0: float = E.list.reduce(func(a, e): return a + e.hp, 0.0)
 			P.yaw = PI / 2; P.pitch = -0.3 if i < 100 else -0.5
 			P.fake_input = {"lmb": true, "rmb": false, "dx": 0.0, "dy": 0.0}
-			P.update(0.033, 0.033); pulled = pulled or t.recoil > 0.9 or P.recoil_kick > 0.9 or t.orbit.any(func(w): return w.state == "go"); t.update(0.033)
+			P.update(0.033, 0.033); pulled = pulled or t.recoil > 0.9 or P.recoil_kick > 0.9 or P.beam_lmb or t.orbit.any(func(w): return w.state == "go"); t.update(0.033)
 			C.update(0.033)
 			saw += C.projs.size() + C.zones.size() + (1.0 if E.list.reduce(func(a, e): return a + e.hp, 0.0) < hp0 else 0.0) + P.beam_hits.size()
 		n += 1

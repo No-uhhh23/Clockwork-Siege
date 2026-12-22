@@ -238,7 +238,7 @@ func exit(mode: Variant = "foot") -> void:
 		var g: Variant = cap.get("g")
 		if g is Node3D: g.visible = true
 	if typeof(mode) == TYPE_STRING and mode == "foot" and b and b.active and b.state != "defeat" and cap:
-		var r: float = C().wall_r() + 5.0   # (room for the camera behind him)
+		var r: float = cap._out_r()
 		cap.x = sin(yaw) * r; cap.z = cos(yaw) * r
 		cap.y = KsU.ground_y(cap.x, cap.z) + 2.5
 		cap.set("yaw", yaw)

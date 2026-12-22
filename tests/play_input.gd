@@ -82,7 +82,7 @@ func _init() -> void:
 	for pl in W.plots: pl.open = true
 	B.rights = 9
 	print("start: ", st(), " fps ", Engine.get_frames_per_second())
-	for n in ["castle", "towers", "barracks", "menus"]:
+	for n in ["castle", "towers", "barracks", "menus", "late"]:
 		if want(n):
 			print(n); await call("t_" + n)
 	print("INPUT PASS" if fails == 0 else "INPUT FAIL (%d)" % fails)
@@ -196,3 +196,14 @@ func t_menus() -> void:
 	await key("Escape"); ok(U.mode == "pause", "Esc pauses"); await key("Escape"); ok(U.mode == "none" and await turns(), "and resumes, view turns")
 	await key("p"); ok(G.speed == 2, "P: game speed"); await key("p"); await key("p"); ok(G.speed == 1, "and round again")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; await fr(3); ok(await turns(), "a lost mouse comes back by itself")
+
+## a grown castle (developer mode): the menu's view must hold it whole, and he must get in and out through its outer works too
+func t_late() -> void:
+	for stg in [20, 45]:
+		G.dev_enter(4); await fr(10); G.dev.act("stg", ["=%d" % stg]); await secs(1.0)
+		if U.choice_open: await key("Escape")
+		var wr: float = root.get_node("Castle").wall_r()
+		await stand(0, wr + 14, 0, 0); xd(["keydown", "w"]); await secs(2.0); xd(["keyup", "w"]); await fr(3)
+		ok(rad() < wr + 5.0, "stage %d: he reaches the wall (%.1f, wall %.1f)" % [stg, rad(), wr])
+		await key("e"); await secs(0.8); ok(C.in_castle(), "and enters"); await shot("castle_%d" % stg)
+		await key("e"); await secs(0.4); ok(C.ctl and P.active == null, "and leaves"); ok(await turns(), "view turns"); await shot("out_%d" % stg)
