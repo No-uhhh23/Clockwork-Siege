@@ -178,6 +178,7 @@ func battle(mi: int) -> void:
 	for f in ["heisha", "onmyo", "yagura"]: _form(f)
 	for t in Towers.list: tower(t)
 	castle()
+	if Captain._look_key != "": model("fpv", CapFPV.arms_for(int(Captain._look_key.substr(1))))   # his own arms, before the first aim
 	wave(Battle.next_wave)
 	Frac.want(Battle.next_wave)
 	if Frac.K.is_empty() and ids.size(): Frac.ready_now(str(ids.keys()[0]))   # one kind at once: its shader joins the first _draw_new

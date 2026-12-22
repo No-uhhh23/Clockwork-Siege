@@ -13,7 +13,7 @@
     if (H.bones && !opt.naked) H.bones(o);
     o.b = pos; const S = new H.Skin(pos, Bn.map(b => b.name)), w = H.weigh(o), u0 = HD.u, t0 = HD.tol; HD.u = 1; HD.tol = 0.0007; HD.enable(true);
     try { if (opt.naked) { H.addBody(S, o, { torso: 1, legs: 1, feet: 1 }, w); H.addFace(S, o); H.addHands(S, o, null); } else H.dress(S, o, w); } finally { HD.enable(false); HD.u = u0; HD.tol = t0; }
-    const geo = S.finish({ rays: opt.rays });
+    const geo = S.finish({ err: opt.err, rays: opt.rays });
     // his bind pose: the arms were modelled with the biceps to the front; the IK turns an arm bone's -Z that way
     const inv = S.order.map(n => { const m = new THREE.Matrix4().makeTranslation(...pos[n]); if (/^arm[RL]\.(up|fore)$/.test(n)) m.multiply(new THREE.Matrix4().makeRotationY(Math.PI)); return m.invert(); });
     const dead = []; g.traverse(q => { if (q.isMesh || q.isSkinnedMesh) { let k = q, wp = false; while (k) { if (k === p.weapon) wp = true; k = k.parent; } if (!wp) dead.push(q); } }); for (const q of dead) q.parent.remove(q);

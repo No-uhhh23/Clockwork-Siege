@@ -81,16 +81,16 @@ void fragment() {
 	if (k == 8) SPECULAR = 0.18;
 	KS_AMBIENT
 	if (k == 1) IRRADIANCE.rgb *= vec3(1.12, 0.95, 0.82);
-	if (k == 4 || k == 5 || k == 6) {   // what polished things mirror: a warm studio, not the blue sky (gold under a blue sky turns olive)
+	if (k == 4 || k == 5 || k == 6 || k == 13) {   // what polished things mirror: a warm studio, not the blue sky (gold under a blue sky turns olive)
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float up = r.y;
 		vec3 env = mix(vec3(0.2, 0.13, 0.09), vec3(1.0, 0.93, 0.84), smoothstep(-0.25 - rough * 0.4, 0.3 + rough * 0.5, up)) + vec3(1.0, 0.88, 0.7) * exp(-pow((up - 0.32) / (0.12 + rough * 0.5), 2.0)) * 0.7 * (1.0 - rough);
-		RADIANCE = vec4(env * dot(IRRADIANCE.rgb, vec3(0.3, 0.55, 0.15)) * 1.15, k == 6 ? 0.92 : k == 5 ? 0.6 : 0.5);
+		RADIANCE = vec4(env * dot(IRRADIANCE.rgb, vec3(0.3, 0.55, 0.15)) * 1.15, k == 6 || k == 13 ? 0.92 : k == 5 ? 0.6 : 0.5);
 	}
 }
 
 void light() {
-	KS_CEL_LIGHT(true)
 	int k = int(kind + 0.5);
+	KS_CEL_LIGHT(k != 1)
 	vec3 c = LIGHT_COLOR * ATTENUATION; float ndl = dot(NORMAL, LIGHT), nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0), vh;
 	if (k == 1) {   // light soaks through skin: a red glow where it turns away, a soft second shine
 		DIFFUSE_LIGHT += c * vec3(0.045, 0.014, 0.006) * smoothstep(-0.45, 0.1, ndl) * (1.0 - smoothstep(0.1, 0.65, ndl));

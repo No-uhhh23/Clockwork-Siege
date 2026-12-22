@@ -60,9 +60,14 @@ window.HERO = (() => {
       }
       const st = [1, nx, nx * ny];
       for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = I(i, j, k), d0 = D[q]; for (let a = 0; a < 3; a++) { const d1 = D[q + st[a]]; if ((d0 < 0) === (d1 < 0)) continue; const u = st[(a + 1) % 3], v = st[(a + 2) % 3], f = [vi[q], vi[q - u], vi[q - u - v], vi[q - v]]; if (f[0] < 0 || f[1] < 0 || f[2] < 0 || f[3] < 0) continue;
-        if (clip) { const A = P[f[0]], C = P[f[2]]; if (!clip((A[0] + C[0]) / 2, (A[1] + C[1]) / 2, (A[2] + C[2]) / 2)) continue; } if (d0 >= 0) f.reverse();
+        if (d0 >= 0) f.reverse();
         const e02 = V(...P[f[0]]).distanceToSquared(V(...P[f[2]])), e13 = V(...P[f[1]]).distanceToSquared(V(...P[f[3]])); if (e02 <= e13) F.push([f[0], f[1], f[2]], [f[0], f[2], f[3]]); else F.push([f[1], f[2], f[3]], [f[1], f[3], f[0]]); } }
-      return { P, N, F };
+      if (!clip) return { P, N, F };
+      // cut along the clip's own line (found by halving), not along the cells: clean hems and armholes
+      const on = P.map(p => clip(...p)), cut = new Map(), G = [], mid = (a, b) => { const key = Math.min(a, b) + ',' + Math.max(a, b); if (cut.has(key)) return cut.get(key); let i = on[a] ? a : b, o = i === a ? b : a, t0 = 0, t1 = 1; const at = t => P[i].map((q, e) => lerp(q, P[o][e], t)); for (let k = 0; k < 7; k++) { const t = (t0 + t1) / 2; if (clip(...at(t))) t0 = t; else t1 = t; } P.push(at(t0)); N.push(N[i].map((q, e) => lerp(q, N[o][e], t0))); cut.set(key, P.length - 1); return P.length - 1; };
+      for (const t of F) { const n = t.filter(i => on[i]).length; if (n === 3) G.push(t); else if (n) { const q = []; for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3]; if (on[a]) q.push(a); if (on[a] !== on[b]) q.push(mid(a, b)); } for (let e = 1; e < q.length - 1; e++) G.push([q[0], q[e], q[e + 1]]); } }
+      const id = new Map(), P2 = [], N2 = []; for (const t of G) for (let e = 0; e < 3; e++) { let q = id.get(t[e]); if (q === undefined) { q = P2.length; id.set(t[e], q); P2.push(P[t[e]]); N2.push(N[t[e]]); } t[e] = q; }
+      return { P: P2, N: N2, F: G };
     }
   }
   H.Field = Field;
@@ -106,8 +111,12 @@ window.HERO = (() => {
         const [ix] = MeshoptSimplifier.simplifyWithAttributes(idx, ps, 3, at, 9, [0.35, 0.35, 0.35, 0.5, 0.5, 0.5, 2, 1, 0.12], lk, 0, o.err || 0.00045, ['ErrorAbsolute']);
         const mp = new Int32Array(nv).fill(-1), o2 = []; idx = Uint32Array.from(ix, v => { if (mp[v] < 0) { mp[v] = o2.length; o2.push(ord[v]); } return mp[v]; }); ord.length = 0; for (const s of o2) ord.push(s);
       }
+      { const [mp] = MeshoptEncoder.reorderMesh(idx, true, true), o2 = []; ord.forEach((s, i) => { o2[mp[i]] = s; }); ord.length = 0; for (const s of o2) ord.push(s); }   // neighbours side by side (idx is renumbered in place): draws and packs better
       const m = ord.length, A = { position: new Float32Array(m * 3), normal: new Float32Array(m * 3), color: new Float32Array(m * 4), uv: new Float32Array(m * 2), uv2: new Float32Array(m * 2), uv3: new Float32Array(m * 2), uv4: new Float32Array(m * 2), skinIndex: new Uint16Array(m * 4), skinWeight: new Float32Array(m * 4) };
       ord.forEach((s, i) => { const M = this.C[s], c = Array.isArray(M[0]) ? M[0] : (M.rgb ||= hex(M[0])); A.position.set(this.P[s], i * 3); A.normal.set(this.N[s], i * 3); A.color.set([...c.map(x => clamp(x, 0, 1)), clamp(ao[s], 0, 1)], i * 4); A.uv.set([M[1], M[2]], i * 2); A.uv2.set([M[3], M[4]], i * 2); const rp = this.R[s] || this.P[s]; A.uv3.set([rp[0], rp[1]], i * 2); A.uv4.set([rp[2], this.G[s]], i * 2); this.S[s].forEach(([b, k], q) => { A.skinIndex[i * 4 + q] = b; A.skinWeight[i * 4 + q] = k; }); });
+      // rounded where nobody can see it (0.12 mm, a weight's 1/255): the packed files come out far smaller
+      const snap = (a, q) => { for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * q) / q; }; snap(A.position, 4096); snap(A.uv, 64); snap(A.uv2, 64); 
+      for (let i = 0; i < A.skinWeight.length; i += 4) { let big = i, sum = 0; for (let k = i; k < i + 4; k++) { const w = Math.round(A.skinWeight[k] * 255); A.skinWeight[k] = w / 255; if (!w) A.skinIndex[k] = 0; sum += w; if (A.skinWeight[k] > A.skinWeight[big]) big = k; } A.skinWeight[big] += (255 - sum) / 255; }
       const out = new THREE.BufferGeometry(); for (const [k, s] of Object.entries({ position: 3, normal: 3, color: 4, uv: 2, uv2: 2, uv3: 2, uv4: 2, skinIndex: 4, skinWeight: 4 })) out.setAttribute(k, new THREE.BufferAttribute(A[k], s)); out.setIndex(new THREE.BufferAttribute(idx, 1)); out.userData.ksConv = true; out.userData.cut = n - keep.length; return out;
     }
   }

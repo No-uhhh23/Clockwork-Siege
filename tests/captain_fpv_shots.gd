@@ -4,12 +4,17 @@ extends SceneTree
 var C
 var S
 var out := "shots/fpv"
+var tier := 0       # whose arms (armour tier)
+var only: PackedStringArray = []
 const DT := 1.0 / 60.0
 
 func _init() -> void:
 	await process_frame
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6)
+		if a.begins_with("--from="): load("res://scripts/captain/cap_rig.gd").from_dir = a.substr(7)   # build_captain.js output
+		if a.begins_with("--tier="): tier = int(a.substr(7))
+		if a.begins_with("--only="): only = a.substr(7).split(",")
 	DirAccess.make_dir_recursive_absolute(out)
 	S = (load("res://scenes/captain/captain_test.tscn") as PackedScene).instantiate()
 	S.playable = false
@@ -20,7 +25,9 @@ func _init() -> void:
 	C.x = 0; C.z = -6; C.yaw = 0; C.cam_yaw = 0
 	S.cam.current = true
 	var list := [["bow", 0], ["bow", 1], ["bow", 2], ["bow", 3], ["sling", 0], ["sling", 1], ["sling", 2], ["sling", 3], ["sling", 4], ["spear", 0], ["spear", 1], ["spear", 2]]
+	C._look_key = "t%d" % tier
 	for it in list:
+		if not only.is_empty() and not "%s%d" % it in only: continue
 		C.arms.set_main(C, it[0], it[1])
 		C.inp.aim = true; C.inp.atk = false
 		_run(50)

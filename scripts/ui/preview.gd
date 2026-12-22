@@ -4,6 +4,7 @@ extends Node
 ## Renders one model a frame so a page of pictures never stalls. (No GPU in --headless: callbacks just never fire.)
 
 const SIZE := 256
+const SIZE_CAP := 640   # the captain's portrait
 var vp: SubViewport
 var cam: Camera3D
 var holder: Node3D
@@ -68,9 +69,33 @@ static func aabb_of(n: Node) -> AABB:
 		first = false
 	return out
 
+## the captain in his guard with his weapon ("t5:w7"), not the bare model with its arms out
+func _captain(id: String) -> Node3D:
+	CapMoves.load_all()
+	var rig := CapRig.new()
+	rig.load_look(5, id.get_slice(":", 1) if id.contains(":") else "", "looks", id.get_slice(":", 0))
+	holder.add_child(rig.root)
+	for i in 3: rig.apply(CapMoves.CP["guard"], Vector3.ZERO, 0.0)
+	rig.settle(0.8)
+	return rig.root
+
 func _shoot(job: Array) -> void:
 	_busy = true
 	var k: String = job[0] + "|" + job[1]
+	if job[0] == "looks":
+		vp.size = Vector2i(SIZE_CAP, SIZE_CAP)
+		var man := _captain(job[1])
+		var sc: float = man.get_node("g").scale.x
+		var at := Vector3(0, 1.2 * sc, 0)
+		cam.position = at + Vector3(sin(0.35), 0.06, cos(0.35)) * (0.86 * sc / tan(deg_to_rad(cam.fov * 0.5)))
+		cam.look_at(at)
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		_done(k, ImageTexture.create_from_image(await _read_back()))
+		holder.remove_child(man)
+		man.queue_free()
+		vp.size = Vector2i(SIZE, SIZE)
+		return
 	var path := KsU.mpath("res://assets/models/%s/%s.glb" % [job[0], job[1]])
 	var ps := load(path) as PackedScene if ResourceLoader.exists(path) else null   # (not KsData.model: the codex would keep every model in memory)
 	var tex: Texture2D = null
@@ -91,6 +116,9 @@ func _shoot(job: Array) -> void:
 		tex = ImageTexture.create_from_image(img)
 		holder.remove_child(m)
 		m.queue_free()
+	_done(k, tex)
+
+func _done(k: String, tex: Texture2D) -> void:
 	cache[k] = tex
 	for cb in waiting.get(k, []):
 		if cb.is_valid(): cb.call(tex)
@@ -108,6 +136,6 @@ func _read_back() -> Image:
 			for i in 30:
 				await get_tree().process_frame
 				if got.size(): break
-			if got.size() and got[0].size() == SIZE * SIZE * 4:
-				return Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, got[0])
+			if got.size() and got[0].size() == vp.size.x * vp.size.y * 4:
+				return Image.create_from_data(vp.size.x, vp.size.y, false, Image.FORMAT_RGBA8, got[0])
 	return vp.get_texture().get_image()

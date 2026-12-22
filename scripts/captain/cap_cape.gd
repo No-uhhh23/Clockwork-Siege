@@ -26,6 +26,7 @@ var half_w := 0.2                   # his trunk: an ellipse (half width, half de
 var half_d := 0.2
 var hip_w := 0.0                   # and lower down, over the hip plates
 var hip_d := 0.0
+var arm_r := 0.075
 var acc := 0.0
 var t := 0.0
 var live := false
@@ -106,7 +107,7 @@ func _sub(gt: Transform3D, st: Transform3D) -> void:
 		p[k] += v + Vector3(w * sin(t * 2.3 + k * 0.7), -g, w * cos(t * 1.9 + k))
 	for i in cols:
 		p[i] = gt * (st * pin[i]); q[i] = p[i]
-	# his trunk and legs, in the space of the bones
+	# his trunk, legs and arms, in the space of the bones
 	var tw := gt * st
 	var ti := tw.affine_inverse()
 	var hw_: Transform3D = gt * rig.skel.get_bone_global_pose(rig.bi["hips"])   # below the belt he turns with his hips
@@ -117,6 +118,10 @@ func _sub(gt: Transform3D, st: Transform3D) -> void:
 		var b: Vector3 = gt * rig.skel.get_bone_global_pose(rig.bi[s + ".shin"]).origin
 		var c: Vector3 = gt * rig.skel.get_bone_global_pose(rig.bi[s + ".foot"]).origin
 		legs.append([a, b - a, 0.15 * sc]); legs.append([b, c - b, 0.115 * sc])
+	for s in ["L", "R"]:   # and his elbows, when he draws them back
+		var a: Vector3 = gt * rig.skel.get_bone_global_pose(rig.arms[s].up).origin
+		var b: Vector3 = gt * rig.skel.get_bone_global_pose(rig.arms[s].fore).origin
+		legs.append([a, b - a, arm_r * sc])
 	for it in 3:
 		for k in con_l.size():
 			var a := con[k * 2]

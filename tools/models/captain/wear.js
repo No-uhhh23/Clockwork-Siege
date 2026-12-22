@@ -72,7 +72,7 @@
     const edge = (x, y, z) => { v.set(x, y, z).applyMatrix4(inv); const l = -v.y, tr = c.torn ? 0.018 * (H.noise(x * 70 + 5, z * 70, 3) * 2 - 1) + 0.02 * H.noise(x * 22, 7, z * 22) : 0, ta = c.torn ? 0.02 * (H.noise(v.x * 60 + 9, 2, v.z * 60) - 0.5) : 0; if (y < Y(c.hem ?? -0.12) + tr) return false; if (z > 0 && x < open(y) && y > Y(-0.02) || z > 0 && c.open && x < open(y)) return false; if (y > Y(0.475) + 0.012 * M + 0.32 * Math.max(0, -z - 0.02) + 0.12 * ss(o.NR + 0.028, o.NR + 0.075, x)) return false; if (x > o.S[0] - 0.045 && y > Y(0.1) && l > (c.armhole ?? slv) + ta && (l > 0.2 || Math.hypot(v.x, v.z) < 0.098 + 0.04 * M)) return false; return true; };
     S.sculpt(f.mesh(c.cell || 0.0078, [-0.66, Y((c.hem ?? -0.12) - 0.03), -0.24 - 0.03 * M], [0.66, Y(0.56), 0.24 + 0.04 * M], (x, y, z) => edge(Math.abs(x), y, z)), w, vary(c.mat, 0.12));
     // the collar, both sides, crossing over the belly unless he wears it open
-    const on = H.under(o, g + (c.collarOff ?? 0.002), 't'), neckZ = -0.06 - 0.016 * M;
+    const on = H.under(o, g + (c.collarOff ?? 0.006), 't'), neckZ = -0.06 - 0.016 * M;
     for (const s of c.open ? [-1, 1] : [1, -1]) {
       const pts = [[0, Y(0.515 + 0.008 * M), neckZ - 0.004], [s * (o.NR + 0.012), Y(0.51 + 0.01 * M), -0.028], [s * (o.NR + 0.022), Y(0.478 + 0.008 * M), 0.025]];
       for (let i = 0; i <= 6; i++) { const y = lerp(0.43, c.open ? (c.hem ?? -0.1) + 0.015 : 0.05, i / 6), x = c.open ? open(Y(y)) + 0.004 : lerp(open(Y(0.43)), -0.075 - 0.02 * M, Math.pow(i / 6, 0.9)); pts.push([s * x, Y(y), 0.11 + 0.06 * M]); }

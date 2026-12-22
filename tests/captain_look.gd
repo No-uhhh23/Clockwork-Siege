@@ -25,6 +25,7 @@ func _init() -> void:
 	load("res://scripts/captain/cap_moves.gd").load_all()
 	var CM = load("res://scripts/captain/cap_moves.gd"); var CR = load("res://scripts/captain/cap_rig.gd")
 	CR.from_dir = o.from
+	if o.has("pieces"): await _pieces(o, holder, cam, CR); return
 	var looks: PackedStringArray = o.looks.split(","); var views: PackedStringArray = o.views.split(",")
 	var sheet := Image.create(W0 * views.size(), H0 * looks.size(), false, Image.FORMAT_RGB8)
 	for r in looks.size():
@@ -48,3 +49,19 @@ func _init() -> void:
 		print("%s %d tris" % [looks[r], tris]); rig.root.queue_free()
 	DirAccess.make_dir_recursive_absolute(o.out)
 	sheet.save_jpg("%s/%s.jpg" % [o.out, o.name], 0.9); print("CAPTAIN LOOK saved ", o.out, "/", o.name, ".jpg"); quit()
+
+## single pieces (katanas, first-person arms) on their own: --pieces=weapons/w3,fpv/arms0 ; views are turn:up:height:fits
+func _pieces(o: Dictionary, holder: Node3D, cam: Camera3D, CR) -> void:
+	var ids: PackedStringArray = o.pieces.split(","); var views: PackedStringArray = o.views.split(","); var sz := root.size
+	var sheet := Image.create(sz.x * ids.size(), sz.y * views.size(), false, Image.FORMAT_RGB8)
+	for i in ids.size():
+		var n: Node3D = CR._get_model(ids[i].get_slice("/", 0), ids[i].get_slice("/", 1))[0]; holder.add_child(n); CR.skin(n); n.position = Vector3(0, 61, 0)
+		if ids[i].begins_with("fpv"):
+			n.find_child("L", true, false).visible = false; n.find_child("up", true, false).visible = false; n.find_child("hand", true, false).transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)), Vector3(0, 0.32, 0))
+		for v in views.size():
+			var q := views[v].split_floats(":"); var c := Vector3(0, 61 + q[2], 0); var d := q[3] * 0.5 / tan(deg_to_rad(12.0))
+			cam.look_at_from_position(c + Vector3(sin(q[0]) * cos(q[1]), sin(q[1]), cos(q[0]) * cos(q[1])) * d, c)
+			for k in 3: await process_frame
+			var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 0, sz.x, sz.y), Vector2i(i * sz.x, v * sz.y))
+		n.free()
+	DirAccess.make_dir_recursive_absolute(o.out); sheet.save_jpg("%s/%s.jpg" % [o.out, o.name], 0.9); print("PIECES saved"); quit()
