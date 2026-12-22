@@ -32,7 +32,15 @@ SN *sn = nullptr;
 inline KsCoin *coin(const Variant &v) { return Object::cast_to<KsCoin>((Object *)v); }
 } // namespace
 
+// L = Loot.coins: only new ones are looked up (Loot appends; it calls forget() when it empties the list itself)
+void KsCoins::sync(const Array &coins) {
+	const int cn = coins.size(), k = L.size();
+	if (k > cn || (k && coin(coins[k - 1]) != L[k - 1])) L.clear();
+	for (int i = L.size(); i < cn; i++) L.push_back(coin(coins[i]));
+}
+
 void KsCoins::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("forget"), &KsCoins::forget);
 	ClassDB::bind_method(D_METHOD("tick", "coins", "dt", "loot", "world", "mags", "owners", "cap"), &KsCoins::tick);
 	ClassDB::bind_method(D_METHOD("nearest", "coins", "x", "z"), &KsCoins::nearest);
 	ClassDB::bind_method(D_METHOD("draw", "coins", "T", "coin_mm", "gem_mm", "coin_cap", "gem_cap"), &KsCoins::draw);
@@ -43,11 +51,12 @@ void KsCoins::tick(Array coins, double dt, Object *loot, Object *world, const Pa
 	if (!sn) sn = new SN();
 	W.load(world);
 	const double *M = mags.ptr();
-	const int nm = owners.size(), cn = coins.size();
+	sync(coins);
+	const int nm = owners.size(), cn = L.size();
 	bool castle_known = false; double castle_y = 0.0;
 	int n = 0;
 	for (int i = 0; i < cn; i++) {
-		KsCoin *c = coin(coins[i]);
+		KsCoin *c = L[i];
 		c->t += dt;
 		if (c->st == 0) {
 			c->vy -= 20 * dt;
@@ -81,17 +90,18 @@ void KsCoins::tick(Array coins, double dt, Object *loot, Object *world, const Pa
 			const double q = sp * dt / l, k = q < 1.0 ? q : 1.0;
 			c->x += dx * k; c->y += dy * k + std::sin(c->t * 9) * 0.02; c->z += dz * k;
 		}
-		if (n != i) coins[n] = coins[i];
+		if (n != i) { coins[n] = coins[i]; L[n] = c; }
 		n++;
 	}
-	coins.resize(n);
+	if (n != cn) { coins.resize(n); L.resize(n); }
 }
 
 // drop_coins on a full field: the nearest of every third coin that is not on its way home yet
-Object *KsCoins::nearest(const Array &coins, double x, double z) const {
+Object *KsCoins::nearest(const Array &coins, double x, double z) {
+	sync(coins);
 	KsCoin *best = nullptr; double bd = 1e9;
-	for (int k = 0; k < coins.size(); k += 3) {
-		KsCoin *c = coin(coins[k]);
+	for (int k = 0; k < (int)L.size(); k += 3) {
+		KsCoin *c = L[k];
 		const double dx = c->x - x, dz = c->z - z, dd = dx * dx + dz * dz;
 		if (dd < bd && c->st != 2) { bd = dd; best = c; }
 	}
@@ -109,14 +119,13 @@ void KsCoins::put(float *b, double s, double a, double x, double y, double z) {
 // Loot.render: every coin into the coins' MultiMesh (sent whole, one call), the gems into theirs. Returns the gems at rest, which may glint
 Array KsCoins::draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm, const Array &gem_mm, int coin_cap, int gem_cap) {
 	Array rest;
+	sync(coins);
 	if (buf.size() != coin_cap * 12) { buf = PackedFloat32Array(); buf.resize(coin_cap * 12); buf.fill(0.0); }
 	float *b = buf.ptrw();
 	int n = 0, gn[4] = { 0, 0, 0, 0 };
 	Ref<MultiMesh> gm[4];
 	for (int g = 0; g < 4; g++) gm[g] = gem_mm[g];
-	for (int i = 0; i < coins.size(); i++) {
-		const Variant &cv = coins[i];
-		KsCoin *c = coin(cv);
+	for (KsCoin *c : L) {
 		const double fly = 1 - c->t * 0.5, shrink = fly > 0.4 ? fly : 0.4;
 		if (c->gem_i >= 0) {
 			const int g = c->gem_i;
@@ -125,7 +134,7 @@ Array KsCoins::draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm,
 			const double by = c->y + 0.25 + (c->st == 1 ? std::sin(T * 2.6 + c->ph) * 0.12 : 0.0);
 			const real_t ca = real_t(std::cos(a) * s), sa = real_t(std::sin(a) * s);
 			gm[g]->set_instance_transform(gn[g]++, Transform3D(Basis(Vector3(ca, 0, -sa), Vector3(0, real_t(s), 0), Vector3(sa, 0, ca)), Vector3(real_t(c->x), real_t(by), real_t(c->z))));
-			if (c->st == 1) rest.append(cv);
+			if (c->st == 1) rest.append(c);
 			continue;
 		}
 		if (n >= coin_cap) continue;

@@ -82,6 +82,7 @@ func reset() -> void:
 
 func clear() -> void:
 	coins.clear(); _late.clear()
+	if _nat: _nat.forget()
 	for r in relics: if r.node: r.node.queue_free()
 	for g in gears: if g.node: g.node.queue_free()
 	relics.clear(); gears.clear()
