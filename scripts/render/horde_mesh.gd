@@ -232,11 +232,11 @@ static func _keep_glow(mesh: Mesh, arr: Array, idx: PackedInt32Array) -> PackedI
 	return out
 
 ## The finest version of a model with at most `tris` triangles (the model itself when it is light enough or has no LODs).
-static func lod_upto(mesh: Mesh, tris: int) -> Mesh:
+static func lod_upto(mesh: Mesh, tris: int, bake := false) -> Mesh:
 	var ls := _lods(mesh)
 	if ls.is_empty() or ls[0] <= tris * 3: return mesh
 	for i in range(1, ls.size()):
-		if ls[i][0] <= tris * 3.8: return _lod_mesh(mesh, i)
+		if ls[i][0] <= tris * 3.8: return _lod_mesh(mesh, i, [], bake)
 	return mesh
 
 ## For models_pack.gd: works out an HD model's distance meshes and keeps them in the file (meta "far").
