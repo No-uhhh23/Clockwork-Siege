@@ -1442,7 +1442,8 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 Played as a new player with rendered pictures; what changed and the rules that came out of it:
 - **Realm bosses (Dec 22)**: the last wave's own great engine now has at least `Waves.BOSS_SHARE` of the wave's hit points. V6.2 gave only the
   giants that rule, so his strength ignored how far the siege had grown. Realm 3, late towers (bot captain): 20k -> 2.1M hit points; he is hit
-  for 33 s after a 53 s march and falls 44 m out. Mid-realm bosses (wave 25) and endless are unchanged.
+  for 20-34 s after a 50-68 s march and falls 38-51 m out; the castle stayed at 100% through wave 50 (2 runs). Realms 6 and 12 were won once each,
+  he fell in 34 s and 22 s. These runs used `--hold` (castle propped at half): realm 3 touched the prop once, in wave 14, well before the boss. Mid-realm bosses (wave 25) and endless are unchanged.
 - Difficulty, realms 2-12, waves 1-20 (`captain_campaign.gd`, one run each, player levels estimated): no realm is a jump. Its captain used to
   ignore flying foes; realm 11 then fell at wave 18 in 2 of 3 runs, and held in 2 of 2 once he hits them.
 - `KsLook._grade` has a twin in C++ (`KsLoad.lut`), and the game uses the C++ one: change both, rebuild `bin/`, run load_test.
