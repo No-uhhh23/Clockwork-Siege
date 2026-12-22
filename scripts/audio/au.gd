@@ -130,6 +130,12 @@ static var _warm_todo: Array[String] = []
 static func warm_takes(paths: Array) -> void:
 	for p in paths: _warm_set[p] = true
 
+## one more take wanted later on (the captain's new weapon): now if it is already read from disk, else as soon as it is
+static func warm_more(p: String) -> void:
+	if _warm_set.has(p): return
+	_warm_set[p] = true
+	if _streams.has(p): _warm_todo.append(p)
+
 static func warm_step() -> void:
 	if _warm_todo.is_empty(): return
 	var t := take(_warm_todo.pop_back()) as KsTake

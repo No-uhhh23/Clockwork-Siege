@@ -595,9 +595,11 @@ func hit_enemy(p: Proj, e: Variant, hx: float, hy: float, hz: float) -> float:
 	var head: Variant = not KsU.g(e, &"boss", false) and not p.is_child and not p.shell and p.kind != "bomb" and p.kind != "krocket" and p.manual and head_hit(e, p)
 	if head: dmg *= HEADSHOT_K
 	var dealt := damage(e, dmg, p.dtype, p.src, {"dir": dir, "crit": crit, "shred": st.get("shred", p.fx.get("shredHit", 0)), "at": Vector3(hx, hy, hz) if KsU.g(e, &"big", false) else null})
-	if p.src != null and p.src == _arms_src() and p.kind != "bomb" and p.kind != "krocket":   # batch 30: his own shots land with a sound
+	var his: bool = p.src is CapSrc
+	if his: KsU.node("Captain").shot_hit(e, head)
+	if his and p.kind != "bomb" and p.kind != "krocket":   # batch 30: his own shots land with a sound
 		KsU.sfx("projHit", {"possessed": true, "x": hx, "z": hz, "k": p.kind, "size": KsU.size(e), "kill": not KsU.alive(e)})
-	if head: head_fx(e, hx, hy, hz)
+	if head: head_fx(e, hx, hy, hz, his)
 	apply_effects(e, p.src, st, p.fx, p.dtype)
 	# (metal hits spark and heavy hits splatter ink from Enemies.damage -> FX.impact)
 	if p.kind == "orb" or p.kind == "talisman": KsU.fx(&"hit_spark", [hx, hy, hz, [0.6, 2.4, 2], 4])
@@ -639,23 +641,16 @@ func hit_enemy(p: Proj, e: Variant, hx: float, hy: float, hz: float) -> float:
 		p.alive = false
 	return dealt
 
-## the captain's arms as a damage source (V6.2 Arms._src), if the Captain port exposes one
-func _arms_src() -> Variant:
-	var A := KsU.node("Arms")
-	var s: Variant = A.get("src") if A else null
-	if s == null and A: s = A.get("_src")
-	return s
-
 ## batch 38: a headshot's burst at the head (V6.2 Combat.headFx), sound + HUD once per 0.08 s of real time
 var _hs_t := -1.0
-func head_fx(e: Variant, hx: float, hy: float, hz: float) -> void:
+func head_fx(e: Variant, hx: float, hy: float, hz: float, his := false) -> void:
 	var en := enemies()
 	var H: Variant = en.head_pos(e) if en and en.has_method(&"head_pos") else null
 	var hp: Vector4 = H if H is Vector4 else Vector4(hx, hy, hz, 0.35)
 	KsU.fx(&"hit_spark", [hp.x, hp.y, hp.z, [4.2, 2.4, 0.8], 12])
 	KsU.fx(&"glow", [hp.x, hp.y, hp.z, maxf(0.8, hp.w * 2.4), [4, 1.6, 0.5], 0.12])
 	var now := Time.get_ticks_msec() / 1000.0
-	if now - _hs_t > 0.08: _hs_t = now; KsU.sfx("weakHit", {"possessed": true}); Bus.emit("headshot", e)
+	if now - _hs_t > 0.08: _hs_t = now; KsU.sfx("capCrit" if his else "weakHit", {"possessed": true}); Bus.emit("headshot", e)
 
 func knock(e: Variant, m: float) -> void:
 	if KsU.g(e, &"boss", false) or m <= 0: return

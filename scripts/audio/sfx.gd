@@ -315,7 +315,9 @@ func _fire(it: Dictionary, dk: float) -> void:
 		if not _allow("fo:" + fk, (2 if o.get("possessed", false) else 1) * int(L[2]), float(L[3])): return
 		var pitch := (1.0 + randf_range(-1, 1) * float(L[4])) * (0.9 if o.get("big", false) else 1.0)
 		var g := float(it.sp.g) * (1.15 if o.get("possessed", false) else 1.0) * float(o.get("gainK", 1.0)) * mul
-		if _start(fk, g, pitch, it.sp) and FOLEY_DUCK.has(fk) and it.sp.g > 0.45: duck(FOLEY_DUCK[fk][0], FOLEY_DUCK[fk][1])
+		if _start(fk, g, pitch, it.sp) and it.sp.g > 0.45:
+			var dkf: Variant = FOLEY_DUCK.get(fk, _man[fk].get("duck"))
+			if dkf != null: duck(dkf[0], dkf[1])
 		return
 	var key := synth_key(name, o)
 	var e: Variant = _man.get(key)
@@ -370,7 +372,7 @@ func foley_key(name: String, o: Dictionary) -> String:
 		"chargeCall": return "hornHorde"
 		"giantCall": return "hornBoss"
 		"warlordCall": return "hornWar"
-	return ""
+	return name if _man.get(name, {}).has("lv") else ""   # the redesigned sounds (sfx_weapons, sfx_world) under their own names
 
 static func _szk(s: Variant) -> String:
 	if s == "XS" or s == "S": return "S"
@@ -439,6 +441,13 @@ func _warm() -> void:
 		if not (key in SFX_BIG or key.get_slice("|", 0) in WARM or WARM_PRE.any(func(p): return key.begins_with(p))): continue
 		for i in int(_man[key].get("n", 0)): L.append(_take_path(key, i))
 	KsAu.warm_takes(L)
+
+## the weapon in the captain's hand changed (CapSnd.watch): a decoder ready in each of its sounds, one a frame. The other weapons'
+## ~250 takes stay without one (0.14 MB each)
+func warm_keys(keys: Array) -> void:
+	for key: String in keys:
+		if _man.has(key):
+			for i in int(_man[key].get("n", 0)): KsAu.warm_more(_take_path(key, i))
 
 ## a free player, or when all are busy the one nearest its end gives way. When each ends is kept in _ends: asking 64 players
 ## and their streams every time cost more than the sound itself.

@@ -129,7 +129,7 @@ func swing_slash(C, yaw_: float, ch := 1.0) -> void:
 		var cb: Node = C._n("Combat")
 		if cb and cb.has_method("fire"): cb.fire(shot)
 		else: Bus.emit("captainShot", shot)
-		C.snd("slashBig" if l >= 10 else "slash", { x = C.x, z = C.z, possessed = true }))
+		C.snd("capWave", { x = C.x, z = C.z, possessed = true, big = l >= 10 }))
 
 ## Arms.rangedStats at level lv (the form's own power x RANGED_K, as V6.2)
 func ranged_stats(k: String = main) -> Dictionary:
@@ -268,7 +268,7 @@ func reload_tick(C, k: String, n: int, p: float, span: float, fp: bool) -> void:
 func aim_point(C, rng: float) -> Dictionary:
 	var cam: Camera3D = C.camera
 	var o: Vector3 = cam.global_position if cam else Vector3(C.x, C.y + 2.2, C.z)
-	var d: Vector3 = -cam.global_basis.z if cam else Vector3(sin(C.cam_yaw), 0, cos(C.cam_yaw))
+	var d: Vector3 = (C.aim_dir if C.aim_dir != Vector3.ZERO and C.ctl else -cam.global_basis.z) if cam else Vector3(sin(C.cam_yaw), 0, cos(C.cam_yaw))
 	var tg := rng
 	var s := 2.0
 	while s <= rng:
@@ -335,7 +335,7 @@ func stab(C, ST: Dictionary) -> void:
 	stab_a = { t = 0.0, hit = false, S = S, mul = RS.mul, bleed = ST.get("bleed", false) }
 	C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, 0.6); C.combat_t = C.sim_t
 	if C.tpa: C.tpa.stab_t0 = C.sim_t
-	C.snd("whoosh", { possessed = true, x = C.x, z = C.z })
+	C.snd("capSwSpear", { possessed = true, x = C.x, z = C.z })
 
 func _stab_step(C, dt: float) -> void:
 	stab_a.t += dt
@@ -385,11 +385,12 @@ func _stab_hit(C) -> void:
 			e.flinch = 1.0
 			if small: e.staggerT = maxf(float(e.get("staggerT", 0.0)), 0.18)
 		C.fx("dir_sparks", [e.x - fx * r * 0.7, hy, e.z - fz * r * 0.7, -fx, 0.3, -fz, 7, 5.0, [2.8, 2.3, 1.6], 0.25, 0.08])
-		if i == 0: C.cut_snd(e, {})
-		if not C.ev(e, "alive", true): C.on_cut(e)
+		C.snd("capHitSpear", { possessed = true, x = e.x, z = e.z, big = not small, gainK = 1.0 if i == 0 else 0.55 })
+		if not C.ev(e, "alive", true): CapSnd.kill(C, e); C.on_cut(e)
 	if list.size():
-		C._game("hit_stop", [0.04])
-		C.cam_shake(0.1)
+		var F: Dictionary = Captain.FEEL.stab
+		C._game("hit_stop", [F.stop])
+		C.cam_shake(F.shake); C.cam_push(fx, 0.0, fz, F.push); C.view_kick(-0.3, 0.0, 0.0, 1.5)
 		C._foot_hit()
 
 ## batch 47: the last form of the bow and the sling lines is a pair (a minigun / a launcher in each hand)
@@ -453,13 +454,11 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 		C.fx("muzzle", [m.x + fx * mo, m.y, m.z + fz * mo, fx, 0.0, fz, (0.8 if ST.get("spin") else 2.0 if ST.get("scope") else 1.5) * (1.0 if tp else 0.45)])
 		if ST.get("smoke"): C.fx("smoke", [m.x + fx * (mo + 0.2), m.y, m.z + fz * (mo + 0.2), 3, 0.8, [0.6, 0.58, 0.55], 0.4, 1.2, 0.6])
 	if ST.get("wave"): blast50(C, m, fx, fz, mo, tp)
-	elif ST.get("scope"): C.cam_shake(0.12)
 	if ST.get("rocket"):
 		C.fx("smoke", [m.x - fx * 2.0, m.y, m.z - fz * 2.0, 2, 0.6, [0.55, 0.52, 0.5], 0.35, 0.7, 0.8])
 		C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.7 if tp else 0.7])
 		if tp: C.fx("muzzle", [m.x - fx * 1.75, m.y, m.z - fz * 1.75, -fx, 0.05, -fz, 1.2])
-		C.cam_shake(0.15)
-	if not ST.get("spin"): C.snd(ST.get("sfx", "shot"), { x = C.x, z = C.z, possessed = true })   # batch 35: the minigun is MiniRoar's
+	CapSnd.shot(C, ST.get("sfx", "shot"), ST.get("spin", false))   # batch 35: the minigun's voice is MiniRoar's
 
 ## batch 50: the Siegebreaker's report: white-cyan flash, the brake's side blasts, a shock ring, dust round him, a hard kick, then steam
 func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool) -> void:
@@ -477,7 +476,6 @@ func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool) -> void:
 	if y - gy < 3.0 and C.fx_spend(3):
 		C.fx("ring", [C.x, C.ground_y(C.x, C.z) + 0.1, C.z, 2.4, [1.0, 0.95, 0.85], 0.32, 1.1])
 		C.fx("smoke", [x, gy + 0.25, z, 5, 1.1, [0.6, 0.56, 0.5], 0.4, 1.0, 0.5])
-	C.cam_shake(0.3 if tp else 0.24)
 	kick = minf(1.6, kick + 0.35)
 	C.fx_after(0.34, func():
 		if aimK > 0.5 or C.tpa == null: return
