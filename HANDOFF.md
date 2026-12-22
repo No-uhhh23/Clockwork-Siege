@@ -1156,7 +1156,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
     `Enemies.damage` + `Tower.credit` for a tower's plain shot on a common foe. The captain, a possessed tower, bosses, brutes, wards, shell-backs and shots that
     bounce, chain, lodge or pin go to the GDScript. **Edit those functions and their C++ copy together.** `Combat.native_hits = false` turns strike off.
   - Gems have no limit on the field (V6.2's rule), and each one at rest glints every frame: with 1100 lying about, drawing them took 2.9-8.7 ms a frame.
-    `KsCoins.draw` now does the gems and their glints too (0.3-1.1 ms, same picture). Long surges: `tests/surge_frames.gd -- --barracks=10 --frames=5400 --win=900`
+    `KsCoins.draw` now does the gems and their glints too (0.3-1.1 ms, same picture). In a real surge the effect budget
+    is mostly spent, so most gems don't glint and the gain is smaller (Loot was 0.6-0.9 ms a frame). Long surges: `tests/surge_frames.gd -- --barracks=10 --frames=5400 --win=900`
     reports each stretch on its own; `--hide=units|fx|loot|foes` leaves one thing undrawn, to see what drawing it costs on a real card.
   - Once a frame takes longer than a sim step (33 ms at the horde governor's 30 Hz) some frames run two steps, so p95 jumps.
   - `KsTroops.think` also decides whether a common warrior shoots or strikes (Units._act; bit 4 = `_melee` only).
