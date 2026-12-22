@@ -231,9 +231,11 @@ func start(e) -> void:
 	if d.get("split"): tg.add_child(_tag("Breaks apart"))
 	big.add_child(tg)
 	if d.get("lore"):
-		var l := Kit.rich("[center]%s[/center]" % d.lore, 15, Color("#efe1ca")); l.custom_minimum_size.x = 600; big.add_child(l)
-	var sk := Kit.label("Click to skip", 11, Kit.DIM); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
+		var l := Kit.rich("[center]%s[/center]" % d.lore, 17, Color("#fbf0dc")); l.custom_minimum_size.x = 720; big.add_child(l)
+	var sk := Kit.label("Click to skip", 12, Color("#e5d9c0")); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
 	add_child(big)
+	for c in big.get_children():
+		if (c is Label or c is RichTextLabel) and not c.has_theme_constant_override("outline_size"): Kit.on_world(c)   # it stands on the bare picture
 	big.modulate.a = 0.0
 	big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
 	Nb.do("Sfx", "play", ["ramVoice", {"x": e.x, "z": e.z, "size": "XXL" if d.get("size") == "BOSS" else d.get("size", "M"), "fam": d.get("fam", ""), "possessed": true}])
@@ -363,9 +365,9 @@ func tip(f: Dictionary) -> void:
 	if tip_el: tip_el.queue_free()
 	var col := Color(A.find_col(f.id))
 	var p := Kit.panel(0, "Strip")
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = col; sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = col; sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
 	var how: String = str(f.get("how", "")).replace('<span class="key">', "[key]").replace("</span>", "[/key]")
-	var body := Kit.vbox(2, [Kit.label(A.find_name(f.id), 17, Color("#fff3da")), Kit.rich(how, 13), Kit.rich("[color=#a89c86]Level it up in Weapons [key]I[/key][/color]", 12)])
+	var body := Kit.vbox(2, [Kit.label(A.find_name(f.id), 17, Color("#fff3da")), Kit.rich(how, 13), Kit.rich("[color=#bdb19b]Level it up in Weapons [key]I[/key][/color]", 12)])
 	body.custom_minimum_size.x = 300
 	p.add_child(Kit.hbox(10, [Kit.icon(A.find_ico(f.id), col, 40), body]))
 	p.anchor_left = 0.5; p.anchor_right = 0.5; p.anchor_top = 0.68; p.anchor_bottom = 0.68

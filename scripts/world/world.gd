@@ -758,7 +758,9 @@ func _process(_dt: float) -> void:
 	if flora_mat:
 		var eye := Vector3(0, -9999, 0)
 		var C := get_node_or_null("/root/Cam")
-		if cap and part.z > 0.0:
+		if C and C.show != null and C.show.get("t") != null:   # a close-up: clear the leaves in front of its subject
+			eye = Vector3(C.show.t.x, height(C.show.t.x, C.show.t.z) + 1.0, C.show.t.z)
+		elif cap and part.z > 0.0:
 			eye = Vector3(part.x, ground_y(part.x, part.y) + 1.0, part.y)
 		elif C and C.mode == "strategic":
 			eye = Vector3(C.tx, height(C.tx, C.tz) + 1.0, C.tz)
