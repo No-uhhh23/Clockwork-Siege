@@ -75,7 +75,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
   Castle ticks it, Units.reset clears it), the Move rally tile (brief 15), tower rally saved and restored in SAVE.run tower recs.
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
-**Surge lag:** chunks 1-3 DONE (Dec 21), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
+**Surge lag:** chunks 1-3 DONE (Dec 21), shots in C++ DONE (Dec 22), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
 Battle effects (tower fire, particles, sounds, coins, minimap) DONE, see "Surge effects".
 Open: a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
@@ -991,7 +991,7 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - Gains (cloud vCPU, 400 foes): crowd 5.5 -> 1.8 ms, pass 2 7.4-9.5 -> 2.3-2.6 ms, pass 1 6.1-6.9 -> 4.1-4.6 ms a step (pass 1 is
   bound by Object get/set on GDScript fields, ~60 ns each, and callbacks); Enemies.render 1.8 -> 1.1 ms a frame. Not worth it
   (same get/set bound): Interp capture/apply/restore. Frame costs that grow with the horde and belong to the effects thread: Sfx,
-  Music, Hud, Threat (~0.4-0.7 ms each at 400 foes), Combat.update ~2.2 ms a step.
+  Music, Hud, Threat (~0.4-0.7 ms each at 400 foes); Combat.update ~2.2 ms a step (shots moved to C++ Dec 22, see below).
 - Pass 1 speed-ups (Dec 21, later): a native per-foe cache (`FoeC`, keyed by instance id, refreshed when `e.def` changes) of
   everything fixed at spawn or by `_cache_def` (traits, rad, speed, size, fam, kite/boss/brute/train, gait surge/hz/acc), and field
   reads through `Variant::get_named` on the current foe (~28 vs ~39 ns). If a port ever changes a foe's size, scale, gait, boss,
@@ -1007,6 +1007,17 @@ mark / death when it is born and nothing per frame (Chromebook first).
   insert order), and `Enemies.in_radius` / `find` run natively (`nearest_n` stays GDScript). native_test compares 2,400 random
   queries of each with every option: identical. ~58 -> ~16 us a query; surge Towers 2.0 -> 1.4, Combat 4.1 -> 2.6 ms.
   With the native grid, pass 3 sends only flung or sieging foes (`Foe._siege`, set in `_cache_def`) through GDScript.
+- **Shots in C++ (Dec 22, Noah: "Do the move into C++")**: `KsShots` (native/src/ks_shots.cpp) runs Combat.step for every shot
+  and Combat.track_bigs (`Combat.native_on`; GDScript `step()` / `track_bigs()` stay the reference and the fallback, also when
+  Enemies has no native grid). The rarer parts call back into Combat GDScript: `_home` (homing onto anything but a plain live foe),
+  `_rock_step`, `_trail`, `_tracer`, `wave_step`, `detonate`, `end_blast`, `hit_enemy`, `_big_try` (a big foe already within
+  reach + big_r), `in_ground`, `_hull_foe`. Any change to Combat.step, those helpers' call sites, or the Proj fields step reads MUST be
+  mirrored in ks_shots.cpp and checked with `tests/shots_test.gd [--map=N]` (tests/shots_rec.gd stubs the callbacks to a call log;
+  same shots, same seed both ways; every call and every Proj field must match exactly: 130k shot steps on maps 0, 1, 9 identical).
+  World ground heights for both C++ steps are now `native/src/ks_world.h` (bridge decks natively too; only below the water line
+  does it ask World.water_at). Surge (cloud, paired old/new runs, 400 foes + 10 towers): Combat.update 2.6 -> 1.8 ms a step.
+  What is left in Combat is mostly the hits themselves (damage, kills, blooms: ~0.4 ms), trails/FX and render.
+  towers_battle_test's "charge dealt" check is luck (the spirit charge only hurts foes it meets); it fails now and then, before too.
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
   a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.
@@ -1016,8 +1027,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   (Enemies 4.5, Combat 2.4, Units 1.4, Towers 1.2, rest < 1 each); surge_profile sim step 6.1 ms (16.7 at the start of the day).
   Tried and dropped: Interp in C++ (0.82 vs 0.80 ms: GDScript's typed property access is already as fast as Object::get from C++).
   Caution: tools/perf/functions.sh inflates GDScript self times a lot (Interp read 1.9 ms there, 0.8 ms really); size wins with
-  surge_fx_profile / native_test timings. Left: each remaining piece < ~0.5 ms except Combat's per-projectile GDScript (2.4 ms)
-  and bloom/kill cascades (worst ~12 ms steps).
+  surge_fx_profile / native_test timings. Left: each remaining piece < ~0.5 ms (Combat's per-shot step moved to C++ Dec 22)
+  except bloom/kill cascades (worst ~12 ms steps).
 - Build: `git clone --depth 1 https://github.com/godotengine/godot-cpp.git native/godot-cpp` (master = 4.8 API) or set `GODOT_CPP`;
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
