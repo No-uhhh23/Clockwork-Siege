@@ -153,8 +153,20 @@ func _ears() -> Dictionary:
 	if _listener != null and KsAu.now() - _listener.t < 0.5: return _listener
 	var vp := get_viewport()
 	var cam := vp.get_camera_3d() if vp else null
-	if cam: return {"pos": cam.global_position, "right": cam.global_basis.x, "ref": AUD_REF}
-	return {"pos": Vector3.ZERO, "right": Vector3.RIGHT, "ref": AUD_REF}
+	var right := cam.global_basis.x if cam else Vector3.RIGHT
+	var ps := get_node_or_null("/root/Possess")
+	if ps and ps.active != null: return {"pos": Vector3(ps.active.x, 0, ps.active.z), "right": right, "ref": AUD_REF}
+	var kp := get_node_or_null("/root/Keep")
+	if kp and kp.active: return {"pos": Vector3.ZERO, "right": right, "ref": AUD_REF * 1.5}
+	var cm := get_node_or_null("/root/Cam")
+	if cm and cm.mode == "strategic": return {"pos": Vector3(cm.tx, 0, cm.tz), "right": right, "ref": AUD_REF_MAP}
+	if cam: return {"pos": cam.global_position, "right": right, "ref": AUD_REF}
+	return {"pos": Vector3.ZERO, "right": right, "ref": AUD_REF}
+
+## where the ears are, for whoever picks what is heard (Towers.hears: the few towers nearest them)
+func listener() -> Dictionary:
+	var e := _ears()
+	return {"x": e.pos.x, "z": e.pos.z, "ref": e.ref}
 
 func _keep(name: String) -> bool:
 	return name in SFX_KEEP or name in SFX_UI
@@ -301,6 +313,7 @@ func _fire(it: Dictionary, dk: float) -> void:
 		if mu and mu.sting(name):
 			stats.played += 1
 			last_played = "sting:" + name
+			if _man.has(name + "+"): _under_sting(name + "+", o, it.sp)
 			var keep: Variant = _sting_seq[name].get("keep")
 			if keep is String:
 				_fire({"name": keep, "o": o, "sp": it.sp, "n": it.n}, dk)
@@ -333,6 +346,11 @@ func _fire(it: Dictionary, dk: float) -> void:
 	if _start(key, g2, 1.0 + randf_range(-1, 1) * 0.035 * (0.75 if o.get("heavy", false) and name == "pwLayer" else 1.0), sp):
 		var dkk: Variant = e.get("duck")
 		if dkk != null and (e.get("center", false) or e.get("nofall", false) or sp.g > 0.45): duck(dkk[0], dkk[1])
+
+## The work itself under a music sting: "<name>+" is the hammer, the pawl or the stone you hear with an upgrade, a vow, a new wall.
+func _under_sting(key: String, o: Dictionary, sp: Dictionary) -> void:
+	if not _allow(key, 2, 0.15): return
+	_start(key, maxf(0.45, sp.g) * float(o.get("gainK", 1.0)), 1.0 + randf_range(-0.04, 0.04), sp)
 
 ## The kill ladder: a koto note climbing the playing track's scale while the kills keep coming (V6.2 killConfirm).
 func _kill_ladder(o: Dictionary) -> void:
@@ -499,19 +517,82 @@ func _wave_clock() -> void:
 # =====================================================================================================================
 # ambience (V6.2 Ambience): the wind bed is silent since batch 46; the birds, crickets, bells and embers stay
 # =====================================================================================================================
+## kind = the realm (spring, autumn, winter, ash, jungle, ruins; volcano sounds like ash)
 func ambience(kind: String) -> void:
-	_amb.cur = kind
+	_amb.cur = kind if _man.has("amb_%s_ev" % kind) else "ash" if kind == "volcano" else ""
+
+## one call from somewhere round you, near or far
+func _nature(key: String) -> void:
+	var a := randf_range(-1.0, 1.0)
+	_start(key, randf_range(0.45, 1.0), randf_range(0.94, 1.06), {"pan": 0.0, "d": 0.0}, KsAu.amb_bus(a))
 
 func _ambience(dt: float) -> void:
 	if _amb.cur == "": return
 	_amb.timer -= dt
 	if _amb.timer <= 0.0:
 		_amb.timer = 1.2 + randf() * 3.5
-		_start("amb_%s_ev" % _amb.cur, 1.0, 1.0, {"pan": 0.0, "d": 0.0}, &"Amb")
+		_nature("amb_%s_ev" % _amb.cur)
 	_amb.rare -= dt
 	if _amb.rare <= 0.0:
 		_amb.rare = 22.0 + randf() * 30.0
-		_start("amb_%s_rare" % _amb.cur, 1.0, 1.0, {"pan": 0.0, "d": 0.0}, &"Amb")
+		_nature("amb_%s_rare" % _amb.cur)
+
+# =====================================================================================================================
+# the host on the march: two loops (many feet; heavy tread and iron) that swell with how many foes are near and on the move
+# =====================================================================================================================
+const HORDE_G := 0.34
+const HORDE_LOOK := 0.25             # seconds between counts
+const HORDE_MAX := 90                # foes looked at in one count (an even sample of the list)
+const HORDE_BIG := {"L": 3.0, "XL": 6.0, "XXL": 9.0}
+var _horde := {"t": 0.0, "want": [0.0, 0.0], "vol": [0.0, 0.0], "p": [], "pan": 0.0, "d": 0.0}
+var _foes: Node
+
+func _horde_step(dt: float) -> void:
+	_horde.t -= dt
+	if _horde.t <= 0.0:
+		_horde.t = HORDE_LOOK
+		_horde_count()
+	for i in 2:
+		_horde.vol[i] = KsAu.approach(_horde.vol[i], _horde.want[i], 0.7, dt)
+		var on: bool = _horde.vol[i] > 0.004
+		if on and _horde.p.is_empty():
+			for f in ["feet", "iron"]:
+				var np := AudioStreamPlayer.new()
+				np.stream = _loop("horde_" + f)
+				add_child(np)
+				_horde.p.append(np)
+		if _horde.p.is_empty(): continue
+		var p: AudioStreamPlayer = _horde.p[i]
+		if on:
+			p.volume_db = KsAu.db(_horde.vol[i] * float(_man.get("horde:" + ["feet", "iron"][i], {"g": [1.0]}).g[0]))
+			if not p.playing:
+				p.bus = KsAu.sfx_bus(_horde.pan, _horde.d)
+				p.play(randf() * 5.0)
+		elif p.playing: p.stop()
+
+func _horde_count() -> void:
+	_horde.want = [0.0, 0.0]
+	if quiet or get_tree().paused: return
+	if _foes == null: _foes = get_node_or_null("/root/Enemies")
+	if _foes == null or _foes.list.is_empty(): return
+	var L: Array = _foes.list
+	var ear := _ears()
+	var ex: float = ear.pos.x
+	var ez: float = ear.pos.z
+	var ref2: float = pow(ear.ref * 1.6, 2.0)
+	var step := maxi(1, ceili(L.size() / float(HORDE_MAX)))
+	var feet := 0.0
+	var iron := 0.0
+	for i in range(randi() % step, L.size(), step):
+		var e = L[i]
+		if not e.alive or absf(e._sp) < 0.05: continue
+		var dx: float = e.x - ex
+		var dz: float = e.z - ez
+		var g := 1.0 / (1.0 + (dx * dx + dz * dz) / ref2)
+		if HORDE_BIG.has(e.size): iron += g * HORDE_BIG[e.size]
+		feet += g
+	# loudness grows with the root of the crowd: a dozen is a patter, four hundred near you is thunder in the ground
+	_horde.want = [HORDE_G * clampf(sqrt(feet * step) / 12.0 - 0.12, 0.0, 1.0), HORDE_G * clampf(sqrt(iron * step) / 14.0 - 0.1, 0.0, 1.0)]
 
 # =====================================================================================================================
 # Rip: the rapid-fire roar. When a tower fires faster than single shots can be told apart, the shots melt into one
@@ -575,11 +656,16 @@ func _rip_close(v: Dictionary, fade: float = 0.35) -> void:
 		_start("casings", 0.9 if v.possessed else 0.4, 1.0, {"pan": 0.0, "g": 1.0, "d": 0.0})
 
 func _rip_loop(kind: String, rate: int) -> AudioStream:
-	var s := KsAu.stream("res://assets/sfx/loops/rip_%s_%d.wav" % [kind, rate]) as AudioStreamWAV
+	return _loop("rip_%s_%d" % [kind, rate])
+
+## A seamless loop of assets/sfx/loops. Its end comes from its length: the import packs the samples (QOA), so counting bytes
+## looped only the first 0.2 s of every roar.
+func _loop(file: String) -> AudioStreamWAV:
+	var s := KsAu.stream("res://assets/sfx/loops/%s.wav" % file) as AudioStreamWAV
 	if s and s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
-		s.loop_end = s.data.size() / 4
+		s.loop_end = roundi(s.get_length() * s.mix_rate)
 	return s
 
 func _rip_update() -> void:
@@ -645,10 +731,7 @@ func mini_drive(key: String, spin: float, firing: bool, dt: float, heavy: bool =
 		_mini = {"key": key, "heavy": heavy, "fireT": 0.0, "last": _now, "f": null, "m": null, "fg": 0.0, "mg": 0.0, "fr": 0.8, "mr": 0.3, "out": 0.0}
 		for nm in ["f", "m"]:
 			var p := AudioStreamPlayer.new()
-			var s := KsAu.stream("res://assets/sfx/loops/mini_%s.wav" % ("fire" if nm == "f" else "mot")) as AudioStreamWAV
-			if s and s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
-				s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = s.data.size() / 4
-			p.stream = s
+			p.stream = _loop("mini_fire" if nm == "f" else "mini_mot")
 			p.bus = &"Sfx"
 			p.volume_db = -80.0
 			add_child(p)
@@ -691,6 +774,7 @@ func _process(_delta: float) -> void:
 	duck_cur = KsAu.approach(duck_cur, want, 0.04 if want < duck_cur else 0.6, dt)
 	_wave_clock()
 	_ambience(dt)
+	_horde_step(dt)
 	_rip_update()
 	if _mini != null and _now - _mini.last > 0.2: _mini_close(0.25)
 
