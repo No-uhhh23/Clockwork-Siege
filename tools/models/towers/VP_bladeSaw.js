@@ -1,0 +1,5 @@
+// A turning ring of curved blades on a riveted hoop. o: r, n, rate, mat
+(TW, B, M, o = {}) => {
+  const r = o.r || 1.6, n = o.n || 10, C = Math.cos, S = Math.sin, m = o.mat || TW.like(TW.H.steel, { r: 0.22, k: 1.1 }); B.spin(0, 0, 0, 0, 1, 0, 0, o.rate || 4); B.mat(M.iron); B.revolve([[r * 0.5, 0], [r * 0.53, 0.06], [r * 0.66, 0.06], [r * 0.7, 0], [r * 0.66, -0.06], [r * 0.53, -0.06], [r * 0.5, 0]].reverse(), 32, { open: true, angle: 36 }); B.mat(M.metal); B.push().t(0, 0.06, 0).torus(r * 0.6, 0.022).pop();
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, rows = []; for (const [t, w] of [[0, 0.7], [0.3, 1], [0.65, 0.72], [1, 0.03]]) { const b = a - t * t * 0.34, d = r * (0.6 + 0.55 * t), q = 0.15 * w * (r / 1.6), at = (k, y) => [C(b) * d - S(b) * k, y, S(b) * d + C(b) * k]; rows.push([at(-q, 0), at(-q * 0.1, 0.03 * w), at(q, 0), at(-q * 0.1, -0.03 * w)]); } B.mat(m); B.surf(rows, { close: true, angle: 22, wear: 0.9 }); B.mat(M.metal); B.rivet([C(a) * r * 0.62, 0.05, S(a) * r * 0.62], [C(a) * r * 0.62, 1, S(a) * r * 0.62], 0.04); } B.nospin();
+}
