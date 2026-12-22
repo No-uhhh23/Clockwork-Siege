@@ -100,6 +100,9 @@ float, recoil, drum / drumY / armMesh. Those are gameplay; the builder prints MU
 ring: mount.js adds them. `--clear` tells whether the swinging gun cuts its head; keep the head low (under gunY - 0.4) near the middle.
 A vow file or VP part must keep its place and reach; V6.2 built vows onto the form's old head, so look at all three vows of a form you redesign.
 
+Weapons and rope for any top: `A = TW.files.lib_arms(B, TW)`: `A.spear`, `A.head`, `A.katana` (bare or sheathed), `A.tuft` (tassel), `A.rope` (straw rope with paper
+strips), `A.tomoe`, and `A.lash` / `A.band`, a third of the triangles of `T.lash` / a small torus. Use those two wherever there are many.
+
 **Colours**: use the kit's (`K = window.__ks.B16.towerKit(B, M)`: K.iron, dark, rust, plate, brass, steel, spike, fire, ember, eye, wood, cloth; `M.lac, metal, glow,
 cloth, wood...`). They are names, not colours: the game paints them for each vow. `TW.like(K.brass, { k: 0.7, e: 0.2, cls: 'stone' })` = the same, darker /
 glowing / another surface. Never `mixHex(M.x[0], ...)`, that bakes one palette in. A colour of its own: `TW.own('#hex', rough, metal, glow, surface)`.

@@ -1123,6 +1123,9 @@ All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the
 - **Packing** (`models_pack.gd`): distance + shadow meshes like the foes'; troops are many small plates, so the coarsest mesh keeps parts down to 0.4% of the
   surface (`bake_far(mesh, 0.004)`), or arms vanish. `acap_*` keep half their triangles (`_lighter`); the pilots' meshes are saved once each in
   `assets/models/pilot/parts/<hash>.res` (`_share`). Units 41 MB, pilots 19 MB (were 6 and 6). `--again` can't undo the lighter mesh: rebuild the GLB instead.
+  Sharing one body per grade was looked at (Dec 22) and left: each squad automaton is posed onto its own weapon and wears its line's colours, one mesh = one draw;
+  splitting it means 2-3x the draws. Pilot parts have 381 shapes in 954 files (colours differ): at most 4.5 MB to gain, and the rigs would have to be
+  painted at load. Dropping the warriors' unused LODs would save about 2 MB: do it the next time they are repacked, not on its own (git keeps the old files too).
 - **Cost**: warriors 13-33k triangles close, 4-7k far; squad automatons 10-16k. 60 troops in a horde of 400 foes, High, field view: +168k picture and
   +194k shadow triangles over V6.2's shapes (+12% / +11% of the frame), GPU time within noise on llvmpipe. Not measured on the RTX 3060 Ti.
 - Tests: units, units_cmd, captain, battle, towers, game, smoke, shots pass. `tests/troop_shot.gd` (close sheets, `--lod`, `--strike`), `tests/pilot_shot.gd`
@@ -1136,6 +1139,9 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
 - **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
   All 150 towers are rebuilt on it; tops without their own file keep V6.2's shape, smoothed.
+- **Barracks tops, part 1 DONE (Dec 22, thread "Redesign the first barracks towers")**: yari, bushi, mahou, kyuba, kobo, nagae, teppo, jindaiko, odachi, iai,
+  with their 15 vows rebuilt on the new ornaments. 13-28k triangles a top (over the 20k guide: iai, teppo, bushi, yari, kyuba), 9-19k picture / 8-18k shadow a whole
+  tower at 60 m. Shared weapons (spears, katanas, tassels, straw rope, tomoe, cheap lashings) are in `towers/lib_arms.js`; `gunzei.js` gives the War Host a real conch.
 - **Fixed on the way**: the Rotary Gun, War Drums and Caltrop Engine families (12 models) had lost their sidecar's `out` (muzzles, aim) in the export; they have it
   again, and their moving parts move: rotary barrels spin (`spin_up`), the war drum beats, the caltrop arm throws.
 - **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
