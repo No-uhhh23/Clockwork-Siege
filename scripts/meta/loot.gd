@@ -716,7 +716,8 @@ func render() -> void:
 		if coins.is_empty(): return
 		warm()
 	if _native():
-		for c in _nat.draw(coins, real_t, _coin_mm, GEMS.map(func(k): return _gem_mm[k]), COIN_CAP, GEM_CAP):
+		var F := KsU.node("FX"); var nf: bool = F != null and F.get("_nf") != null
+		for c in _nat.draw(coins, real_t, _coin_mm, GEMS.map(func(k): return _gem_mm[k]), COIN_CAP, GEM_CAP, F if nf else null, GEMS.map(func(k): return GEM_GLOW.get(k, GEM_GLOW.diamond)) if nf else []):   # (those that may glint, when KsFx is off)
 			if KsU.spend(0.2): _fx(&"imm_add", [c.x, c.y + 0.4, c.z, 0.9, GEM_GLOW.get(c.gem, GEM_GLOW.diamond), 0.6])
 		return
 	var gc := {"ruby": 0, "sapphire": 0, "emerald": 0, "diamond": 0}

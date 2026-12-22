@@ -37,7 +37,7 @@ public:
 class KsCoins : public RefCounted {
 	GDCLASS(KsCoins, RefCounted)
 	KsWorld W;
-	PackedFloat32Array buf;
+	PackedFloat32Array buf, gbuf[4];
 	std::vector<KsCoin *> L;   // the coins of Loot.coins, in its order (reading an Array element back into its object costs more than the coin's step)
 	void sync(const Array &coins);
 	void put(float *b, double s, double a, double x, double y, double z);
@@ -49,7 +49,7 @@ public:
 	void forget() { L.clear(); }
 	void tick(Array coins, double dt, Object *loot, Object *world, const PackedFloat64Array &mags, const Array &owners, Object *cap);
 	Object *nearest(const Array &coins, double x, double z);
-	Array draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm, const Array &gem_mm, int coin_cap, int gem_cap);
+	Array draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm, const Array &gem_mm, int coin_cap, int gem_cap, Object *fx, const Array &glow);
 };
 
 } // namespace godot

@@ -1,4 +1,5 @@
 #include "ks_coins.h"
+#include "ks_fx.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <cmath>
 
@@ -26,7 +27,7 @@ void KsCoin::set_gem(const String &p) {
 
 namespace {
 struct SN {
-	StringName x{ "x" }, y{ "y" }, z{ "z" }, bank{ "_bank" }, castle_y{ "_castle_y" };
+	StringName x{ "x" }, y{ "y" }, z{ "z" }, bank{ "_bank" }, castle_y{ "_castle_y" }, nf{ "_nf" }, budget{ "budget" }, pri{ "pri" };
 };
 SN *sn = nullptr;
 inline KsCoin *coin(const Variant &v) { return Object::cast_to<KsCoin>((Object *)v); }
@@ -43,7 +44,7 @@ void KsCoins::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("forget"), &KsCoins::forget);
 	ClassDB::bind_method(D_METHOD("tick", "coins", "dt", "loot", "world", "mags", "owners", "cap"), &KsCoins::tick);
 	ClassDB::bind_method(D_METHOD("nearest", "coins", "x", "z"), &KsCoins::nearest);
-	ClassDB::bind_method(D_METHOD("draw", "coins", "T", "coin_mm", "gem_mm", "coin_cap", "gem_cap"), &KsCoins::draw);
+	ClassDB::bind_method(D_METHOD("draw", "coins", "T", "coin_mm", "gem_mm", "coin_cap", "gem_cap", "fx", "glow"), &KsCoins::draw);
 }
 
 // Loot._tick's coin loop: fly, bounce, rest, home on a magnet, bank. mags = [x, z, r squared, ...] of owners
@@ -116,9 +117,16 @@ void KsCoins::put(float *b, double s, double a, double x, double y, double z) {
 	b[8] = -sa; b[9] = 0; b[10] = ca; b[11] = float(z);
 }
 
-// Loot.render: every coin into the coins' MultiMesh (sent whole, one call), the gems into theirs. Returns the gems at rest, which may glint
-Array KsCoins::draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm, const Array &gem_mm, int coin_cap, int gem_cap) {
+// Loot.render: every coin into the coins' MultiMesh (sent whole, one call), the gems into theirs (they have no limit on the field
+// and pile up in a long surge). A gem at rest glints while the frame's effect budget lasts (FX.spend); without KsFx (glow empty) those gems are returned
+Array KsCoins::draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm, const Array &gem_mm, int coin_cap, int gem_cap, Object *fx, const Array &glow) {
 	Array rest;
+	if (!sn) sn = new SN();
+	KsFx *nf = fx && glow.size() == 4 ? Object::cast_to<KsFx>((Object *)fx->get(sn->nf)) : nullptr;
+	double budget = nf ? double(fx->get(sn->budget)) : 0.0; const bool pri = nf && fx->get(sn->pri).booleanize();
+	Array col[4]; if (nf) for (int g = 0; g < 4; g++) col[g] = glow[g];
+	float *gb[4];
+	for (int g = 0; g < 4; g++) { if (gbuf[g].size() != gem_cap * 12) { gbuf[g] = PackedFloat32Array(); gbuf[g].resize(gem_cap * 12); gbuf[g].fill(0.0); } gb[g] = gbuf[g].ptrw(); }
 	sync(coins);
 	if (buf.size() != coin_cap * 12) { buf = PackedFloat32Array(); buf.resize(coin_cap * 12); buf.fill(0.0); }
 	float *b = buf.ptrw();
@@ -132,9 +140,11 @@ Array KsCoins::draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm,
 			if (gn[g] >= gem_cap) continue;
 			const double s = c->st == 2 ? shrink * 1.3 : 1.5, a = T * 2.2 + c->ph;
 			const double by = c->y + 0.25 + (c->st == 1 ? std::sin(T * 2.6 + c->ph) * 0.12 : 0.0);
-			const real_t ca = real_t(std::cos(a) * s), sa = real_t(std::sin(a) * s);
-			gm[g]->set_instance_transform(gn[g]++, Transform3D(Basis(Vector3(ca, 0, -sa), Vector3(0, real_t(s), 0), Vector3(sa, 0, ca)), Vector3(real_t(c->x), real_t(by), real_t(c->z))));
-			if (c->st == 1) rest.append(c);
+			put(gb[g] + 12 * gn[g]++, s, a, c->x, by, c->z);
+			if (c->st != 1) continue;
+			if (!nf) { rest.append(c); continue; }
+			if (!pri) { if (budget < 0.2) continue; budget -= 0.2; }
+			nf->imm_add(c->x, c->y + 0.4, c->z, 0.9, col[g], 0.6);
 			continue;
 		}
 		if (n >= coin_cap) continue;
@@ -143,6 +153,7 @@ Array KsCoins::draw(const Array &coins, double T, const Ref<MultiMesh> &coin_mm,
 	}
 	if (n) coin_mm->set_buffer(buf);
 	coin_mm->set_visible_instance_count(n);
-	for (int g = 0; g < 4; g++) gm[g]->set_visible_instance_count(gn[g]);
+	for (int g = 0; g < 4; g++) { if (gn[g]) gm[g]->set_buffer(gbuf[g]); gm[g]->set_visible_instance_count(gn[g]); }
+	if (nf && !pri) fx->set(sn->budget, budget);
 	return rest;
 }
