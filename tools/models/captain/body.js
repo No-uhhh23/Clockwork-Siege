@@ -97,7 +97,7 @@
   const toes = (f, o) => { const x = o.LX, w = 1.05 + 0.1 * clamp(o.M / 1.55, 0, 1), T = [[-0.03, 0.132, 0.0135, 0.036], [-0.0075, 0.138, 0.0092, 0.03], [0.0095, 0.133, 0.0088, 0.028], [0.0245, 0.124, 0.0084, 0.026], [0.038, 0.112, 0.0082, 0.022]]; for (const [dx, z, r, l] of T) { f.cap([x + dx * w, 0.021, z - l], [x + dx * w, r + 0.001, z], r * 0.95, r, { k: 0.008 }); f.ell([x + dx * w, r + 0.004, z + 0.003], [r * 1.02, r * 0.92, r * 1.05], { k: 0.005 }); } };
 
   // ------------------------------------------------------------------------------------------------ the head, in the neck bone's space
-  const EYE = [0.0315, 0.143, 0.0775], ER = 0.0128;
+  const EYE = [0.0325, 0.142, 0.0755], ER = 0.0150;
   const head = (f, o) => {
     const { M, sk } = o, J = clamp(M, 0, 1.4), hw = 1 + 0.03 * M; f.km = 1; f.frame(o.head); const kk = (k) => ({ k });
     f.ell([0, 0.19, -0.014], [0.0745 * hw, 0.079, 0.094], kk(0.02));
@@ -106,24 +106,17 @@
     f.cap([0.0485 * hw + 0.003 * J, 0.093, 0.0], [0.016 + 0.005 * J, 0.0455, 0.066], 0.0155 + 0.002 * J, 0.015 + 0.0015 * J, kk(0.028));   // the jaw's line
     f.cap([0.0535 * hw + 0.002 * J, 0.138, -0.002], [0.0485 * hw + 0.004 * J, 0.09, 0.004], 0.014, 0.0145 + 0.002 * J, kk(0.026));
     f.ell([0.0062 + 0.004 * J, 0.0445, 0.0835], [0.0135 + 0.004 * J, 0.0145, 0.0125], kk(0.012));                                       // the chin
-    f.ell([0.043 * hw, 0.1195, 0.054], [0.022, 0.0135, 0.015], [0.2, 0.75, 0.32], kk(0.028));                                     // cheekbone
-    f.ell([0.0565, 0.088, 0.068], [0.013, 0.022, 0.016], { k: 0.026, cut: true });                                     // cheek: hollow on the hungry and the hard, full between
-    f.cap([0.011, 0.1605, 0.0885], [0.052 * hw, 0.1645, 0.0645], 0.0095 + 0.0016 * J, 0.0078 + 0.0012 * J, kk(0.012));                  // brow ridge
-    f.ell([0, 0.1625, 0.0905], [0.011, 0.009, 0.007], kk(0.01));
-    f.ell([EYE[0] + 0.0015, 0.1425, 0.1005], [0.0195, 0.0112, 0.0175], [0, 0.18, 0.06], { k: 0.012, cut: true });                       // the socket
-    f.ell([0.068 * hw, 0.158, 0.045], [0.016, 0.022, 0.026], { k: 0.022, cut: true });                                                  // temple
-    f.cap([0, 0.1555, 0.0895], [0, 0.114, 0.1075], 0.0066, 0.0084, kk(0.009)); f.ell([0, 0.1345, 0.1005], [0.0078, 0.012, 0.0055], kk(0.007));   // the nose, with a break in its bridge
-    f.ell([0, 0.1088, 0.1085], [0.0102, 0.009, 0.0098], kk(0.007)); f.ell([0.0122, 0.1068, 0.1005], [0.0072, 0.0078, 0.0105], [0, 0.35, 0], kk(0.006));
-    f.ell([0.0062, 0.1008, 0.1085], [0.0042, 0.0036, 0.0052], [0.3, 0.3, 0], { k: 0.007, cut: true });
-    f.ell([0, 0.082, 0.0835], [0.0285, 0.0235, 0.0165], kk(0.016));                                                                    // round the mouth
-    f.cap([0.0165, 0.1035, 0.1005], [0.034, 0.0755, 0.0885], 0.0022, 0.0018, { k: 0.009, cut: true });                                 // the fold beside it
-    f.ell([0, 0.0955, 0.1035], [0.0032, 0.0072, 0.0032], { k: 0.006, cut: true });
-    f.cap([0.0035, 0.0877, 0.0998], [0.0225, 0.0823, 0.0892], 0.0044, 0.0022, kk(0.005)); f.cap([0, 0.0762, 0.0985], [0.0185, 0.0793, 0.0905], 0.0058, 0.0026, kk(0.005));   // lips
-    f.cap([0, 0.0823, 0.1065], [0.0245, 0.0803, 0.0935], 0.0014, 0.0012, { k: 0.003, cut: true }); f.ell([0, 0.0645, 0.0955], [0.016, 0.0055, 0.006], { k: 0.01, cut: true });
-    // eyelids: a shell over the eyeball with an almond slit, narrowed and drawn up at the outer corner
-    f.ell(EYE, [ER + 0.0026, ER + 0.0024, ER + 0.0026], kk(0.006)); f.cap([0.0165, 0.1395, 0.0868], [0.0245, 0.1425, 0.0905], 0.0034, 0.003, kk(0.006));
-    f.ell([EYE[0] - 0.0002, EYE[1] - 0.0008, EYE[2] + 0.0135], [0.0137, 0.0056 - 0.0009 * o.m, 0.0125], [0, 0.12, 0.17], { k: 0.0016, cut: true });
-    f.cap([0.0215, 0.1497, 0.0945], [0.0445, 0.1525, 0.0815], 0.0022, 0.0022, kk(0.005));                                              // the fold over the lid
+    // carved like a wooden figure, not like a real man: a few big clean planes, no pores, nostrils or full lips (Noah: the first face was too realistic)
+    f.ell([0.041 * hw, 0.1165, 0.0535], [0.0235, 0.0135, 0.0165], [0.2, 0.75, 0.42], kk(0.02));                                        // cheekbone: one clear plane
+    f.cap([0.008, 0.1635, 0.0905], [0.055 * hw, 0.1705, 0.0625], 0.0098 + 0.0016 * J, 0.0074 + 0.0012 * J, kk(0.01));                   // the brow, one bar
+    f.ell([EYE[0] + 0.001, EYE[1] + 0.003, 0.1045], [0.0225, 0.0125, 0.0175], [0, 0.18, 0.08], { k: 0.016, cut: true });                       // the socket
+    f.cap([0, 0.158, 0.0905], [0, 0.1125, 0.1105], 0.0062, 0.0098, kk(0.008)); f.ell([0.0068, 0.1085, 0.1035], [0.0082, 0.0066, 0.0095], [0, 0.3, 0], kk(0.007));   // the nose: a plain wedge
+    f.ell([0, 0.082, 0.0815], [0.0285, 0.0235, 0.0165], kk(0.02));                                                                     // round the mouth
+    f.cap([0, 0.0815, 0.1025], [0.0195, 0.0803, 0.0945], 0.0017, 0.0013, { k: 0.0035, cut: true }); f.cap([0.0195, 0.0803, 0.0945], [0.0255, 0.0775, 0.089], 0.0013, 0.0008, { k: 0.003, cut: true });   // the mouth: one firm line, down at the ends
+    f.cap([0, 0.0745, 0.0935], [0.012, 0.0752, 0.0905], 0.0048, 0.003, kk(0.007));                                                     // the lower lip, only a hint
+    // eyelids: a shell over the eyeball with a wide, simple slit drawn up at the outer corner
+    f.ell(EYE, [ER + 0.0024, ER + 0.0022, ER + 0.0024], kk(0.006));
+    f.ell([EYE[0], EYE[1] - 0.0004, EYE[2] + 0.0145], [0.0158, 0.0072 - 0.0009 * o.m, 0.0135], [0, 0.12, 0.16], { k: 0.0016, cut: true });
     // the ear
     f.ell([0.0762 * hw, 0.1385, -0.012], [0.0075, 0.0305, 0.0185], [0.18, -0.32, -0.1], kk(0.005)); f.ell([0.0835 * hw, 0.143, -0.0075], [0.0062, 0.0195, 0.0112], [0.18, -0.32, -0.1], { k: 0.005, cut: true });
     f.ell([0.0798 * hw, 0.133, -0.005], [0.0042, 0.0085, 0.006], kk(0.004)); f.ell([0.077 * hw, 0.1125, -0.0045], [0.0058, 0.0085, 0.0075], kk(0.005));
@@ -171,10 +164,10 @@
       let c = c0.slice(); const q = H.noise(p[0] * 26 + 7, p[1] * 26, p[2] * 26), q2 = H.noise(p[0] * 90, p[1] * 90 + 3, p[2] * 90); c = H.mix(c, q > 0.5 ? pale : red, Math.abs(q - 0.5) * 0.2); c = c.map(v => v * (0.965 + 0.07 * q2)); let r = 0.5;
       if (face) {
         const x = Math.abs(p[0] - N[0]), y = p[1] - N[1], z = p[2] - N[2], g = (cx, cy, cz, s) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (s * s));
-        c = H.mix(c, red, 0.34 * g(0, 0.108, 0.115, 0.014) + 0.03 * g(0.044, 0.112, 0.07, 0.022) + 0.45 * g(0.08, 0.135, -0.01, 0.024));
-        const lip = Math.max(g(0.006, 0.0775, 0.104, 0.0095), g(0.017, 0.079, 0.095, 0.0085), g(0.007, 0.0875, 0.104, 0.007), g(0.018, 0.0842, 0.094, 0.006)); c = H.mix(c, H.hex('#8e4232'), 0.62 * ss(0.35, 0.8, lip)); if (lip > 0.5) r = 0.4;
-        const beard = ss(0.105, 0.085, y) * ss(-0.02, 0.02, z) * ss(0.02, 0.035, y) + 0.8 * g(0.012, 0.0955, 0.103, 0.011); c = H.mix(c, dark, clamp(beard, 0, 1) * (1 - ss(0.4, 0.8, lip)) * (0.2 + 0.16 * o.m) * (0.7 + 0.6 * q2));
-        c = H.mix(c, dark, 0.4 * g(EYE[0], 0.139, 0.093, 0.011) + 0.75 * ss(0.55, 0.9, g(EYE[0], EYE[1] - 0.001, EYE[2] + 0.0145, 0.0165) * ss(0.0095, 0.0062, Math.abs(y - EYE[1] + 0.001 - (x - EYE[0]) * 0.17))));   // tired skin under the eye, the lash line
+        c = H.mix(c0, pale, 0.25 * (q - 0.3)); r = 0.62;   // one even tone, a warm touch on cheeks, nose and ears, a dark line for the mouth: painted, not photographed
+        c = H.mix(c, red, 0.16 * g(0, 0.108, 0.115, 0.016) + 0.2 * g(0.042, 0.108, 0.075, 0.02) + 0.3 * g(0.08, 0.135, -0.01, 0.024));
+        c = H.mix(c, dark, 0.85 * ss(0.0032, 0.0014, Math.abs(y - (x < 0.0195 ? 0.0812 - x * 0.045 : 0.0803 - (x - 0.0195) * 0.47))) * ss(0.0275, 0.0235, x) * ss(0.07, 0.08, z));
+        c = H.mix(c, dark, 0.14 * o.m * ss(0.1, 0.07, y) * ss(-0.02, 0.02, z) * ss(0.02, 0.035, y));   // the old warrior's jaw, a shade darker
         const scalp = Math.max(ss(0.196, 0.212, y - 0.25 * Math.max(0, x - 0.045) + 0.28 * Math.min(0, z - 0.055)), ss(0.02, 0.0, z) * ss(0.105, 0.125, y) * (1 - ss(0.4, 0.8, g(0.08, 0.135, -0.01, 0.026)))); c = H.mix(c, hairC, 0.9 * scalp); if (scalp > 0.5) r = 0.6;
       } else if (o.M > 0.25) { const x = Math.abs(p[0]), y = p[1] - o.y0, d = Math.hypot(x - (0.102 + 0.03 * o.M), y - 0.283); if (p[2] > 0.05 && d < 0.02) c = H.mix(c, H.hex('#7d3f2c'), 0.7 * ss(0.0135, 0.0095, d)); }
       else { const x = Math.abs(p[0]), y = p[1] - o.y0, d = Math.hypot(x - 0.078, y - 0.3); if (p[2] > 0.05 && d < 0.02) c = H.mix(c, H.hex('#8a4a35'), 0.65 * ss(0.011, 0.008, d)); }
@@ -195,12 +188,15 @@
     const B = H.mb(), rnd = mulberry32(5), bk = o.bk, iris = bk > 0.5 ? '#8a3a14' : '#4a2a16';
     for (const s of [-1, 1]) {
       const e = [s * EYE[0], EYE[1], EYE[2]], rows = [], n = 20, look = [s * -0.035, -0.02]; for (let j = 0; j <= 14; j++) { const a = j / 14 * 1.75, r = []; for (let i = 0; i < n; i++) { const t = i / n * TAU, bulge = a < 0.42 ? 0.0007 * (1 - a / 0.42) : 0, R = ER + bulge; r.push([e[0] + Math.sin(a) * Math.cos(t) * R + 0, e[1] + Math.sin(a) * Math.sin(t) * R, e[2] + Math.cos(a) * R]); } rows.push(r); }
-      const ring = (i) => { const j = Math.floor(i / n), a = j / 14 * 1.75; return a < 0.14 ? H.mat.eye('#050303') : a < 0.36 ? H.mat.eye(iris) : a < 0.44 ? H.mat.eye('#1c0f0a') : H.mat.eye(a < 0.9 ? '#cfc3b2' : '#b98f7c'); };
-      B.push().t(...e).ry(look[0] * s).rx(-look[1]).t(-e[0], -e[1], -e[2]); B.use(H.mat.eye('#cfc3b2')); B.surf(rows, { close: true, open: true, angle: 90, wear: 0, col: (i) => { const m = ring(i); if (!m._c) { const c = B.cur, p = B.part; B.use(m); m._c = B.cur; B.cur = c; B.part = p; } return m._c; } }); B.pop();
-      // the brow: short hairs lying out and up, thick at the nose
+      const ring = (i) => { const j = Math.floor(i / n), a = j / 14 * 1.75; return a < 0.26 ? H.mat.eye('#050303') : a < 0.42 ? H.mat.eye(iris) : a < 0.52 ? H.mat.eye('#1c0f0a') : H.mat.eye(a < 0.9 ? '#e2d8c8' : '#e2d8c8'); };
+      B.push().t(...e).ry(look[0] * s).rx(-look[1]).t(-e[0], -e[1], -e[2]); B.use(H.mat.eye('#e2d8c8')); B.surf(rows, { close: true, open: true, angle: 90, wear: 0, col: (i) => { const m = ring(i); if (!m._c) { const c = B.cur, p = B.part; B.use(m); m._c = B.cur; B.cur = c; B.part = p; } return m._c; } }); B.pop();
+      // the brow: one bold brush stroke, thick at the nose, swept up to a point
       B.use(H.mat.hair(bk > 0.5 ? '#24100c' : '#191210'));
-      for (let i = 0; i < 120; i++) { const t = Math.pow(rnd(), 0.85), u = rnd() - 0.5, x = 0.0115 + 0.041 * t, y = 0.1605 + 0.0112 * Math.sin(t * 2.0) + 0.0015 * o.m * (t - 0.4) * 4 + u * 0.0082 * (1 - 0.62 * t), z = 0.0985 - 0.0052 * t - 0.022 * t * t, l = 0.0085 * (0.75 + 0.5 * rnd()), up = 0.75 - 0.95 * t; B.sweep([[s * x, y, z - 0.0012], [s * (x + l * 0.5), y + l * 0.4 * up, z + 0.0014 - 0.002 * t], [s * (x + l), y + l * 0.62 * up, z - 0.0012 - 0.005 * t]], [0.0009, 0.0008, 0.0002], { n: 3, sub: 1, caps: 'none', wear: 0 }); }
-      B.use(H.mat.hair('#120b09')); { const p = []; for (let i = 0; i <= 8; i++) { const t = i / 8, a = lerp(-1, 1, t); p.push([e[0] + s * a * 0.0128, e[1] + 0.0044 * (1 - a * a) + 0.0021 * a - 0.0004, e[2] + Math.sqrt(Math.max(0, 0.0152 ** 2 - (a * 0.0128) ** 2)) - 0.0008]); } B.sweep(p, [0.0004, 0.0009, 0.0011, 0.0005], { n: 4, sub: 1, wear: 0 }); }
+      { const f = H.solid(o, 'h'), rows = [], n = 18, on = (x, y) => { let z = 0.13; for (; z > 0.03; z -= 0.0006) if (f.at(x, y + o.N[1], z + o.N[2]) < 0) break; return z; };
+        for (let i = 0; i <= n; i++) { const t = i / n, x = 0.0095 + 0.05 * t, y = 0.1595 + 0.0125 * Math.sin(t * 2.1) + 0.0015 * o.m * (t - 0.4) * 4, h = 0.0062 * Math.pow(Math.sin(Math.min(1, t * 5 + 0.55) * TAU / 4), 0.8) * Math.pow(1 - t, 0.55) + 0.0003, r = []; for (let q = 0; q < 8; q++) { const a = q / 8 * TAU, yy = y + Math.sin(a) * h; r.push([s * x, yy, on(x, yy) + Math.cos(a) * Math.min(0.0026, h * 0.6) + 0.0004]); } rows.push(s > 0 ? r : r.reverse()); }
+        B.surf(rows, { close: true, open: false, angle: 60, wear: 0 }); }
+      // the upper lid's line
+      B.use(H.mat.hair('#120b09')); { const p = []; for (let i = 0; i <= 12; i++) { const t = i / 12, a = lerp(-1, 1.12, t), w = 0.0148; p.push([e[0] + s * a * w, e[1] + 0.0062 * (1 - a * a) + 0.0025 * a, e[2] + Math.sqrt(Math.max(0, 0.0176 ** 2 - (a * w) ** 2)) - 0.0006]); } B.sweep(p, [0.0007, 0.0014, 0.0018, 0.0015, 0.0005], { n: 6, sub: 1, wear: 0 }); }
     }
     S.kit(B, 'neck');
   };

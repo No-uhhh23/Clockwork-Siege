@@ -647,6 +647,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
   `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
+- His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
+  no pores, stubble, nostrils or full lips. Don't take it back toward realism.
 - Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
 - The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
 - The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
