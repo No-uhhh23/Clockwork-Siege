@@ -1,6 +1,6 @@
 extends SceneTree
 ## The castle chapter of the tutorial from start to finish, through the real game: it waits for two towers, a break and the gold; he
-## runs to the wall and enters with the key, presses the real Upgrade all button, leaps out with Q.
+## runs to the wall and enters with the key, presses the real Upgrade all button, leaps back out.
 ## godot --headless --path . --fixed-fps 60 --script tests/guide_test.gd
 var bad := 0
 
@@ -44,21 +44,24 @@ func _init() -> void:
 	C.x = 0.0; C.z = float(root.get_node("Castle").wall_r()) + 1.2; C.y = C.ground_y(C.x, C.z); C.cam_yaw = PI; C.yaw = PI
 	await frames(30)
 	ok(C.it_castle, "the wall is in reach")
-	await key(KEY_F)
+	await key(KEY_E)
 	await until(func(): return g.castle_open(), 200)
-	ok(g.castle_open(), "F at the wall: the castle's panel is open")
+	ok(g.castle_open(), "E at the wall: the castle's panel is open")
 	await until(func(): return g.l_title.text == "Upgrade every tower", 200)
 	await frames(5)
 	ok(g.l_title.text == "Upgrade every tower", "next step: upgrade all")
+	H.select(t0); await frames(3)
+	H.select(null); await frames(5)
+	ok(g.castle_open(), "a tower picked and let go inside: the castle's menu is back")
 	var b: Control = H.ui_el("upall")
 	ok(b != null and g.spot.visible, "its button is there and ringed")
 	if b is Button: b.pressed.emit()
 	ok(t0.enh == 1 and t1.enh == 1, "both towers went up by one")
 	await until(func(): return g.l_title.text == "Back to the fight", 200)
 	ok(g.l_title.text == "Back to the fight", "last step: back out")
-	await key(KEY_Q)
+	await key(KEY_E)
 	await until(func(): return not g.l_active, 400)
-	ok(not g.l_active and C.ctl, "Q: out on the field, and it is done")
+	ok(not g.l_active and C.ctl, "E: out on the field, and it is done")
 	ok(int(S.data.story.get("castleLesson", 0)) == 1, "remembered in the save")
 	L.gold = 1e6
 	await frames(200)

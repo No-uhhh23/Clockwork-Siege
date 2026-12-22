@@ -47,18 +47,23 @@ func _init() -> void:
 	await _shot("tower")
 	H.guide.show_tip(H.guide.tips.filter(func(q): return q.id == "climb")[0]); H.guide.set_process(false)
 	await _shot("tip")
-	P.enter(t, {"preserve_view": false}); P.res = 100
-	await _frames(8)
-	P.look_at_tower(t2) if P.has_method("look_at_tower") else _aim(P, t, t2)
+	C.request_tower(t, {"player": true})
+	for i in 200:
+		await process_frame
+		if P.active == t: break
+	P.res = 100
+	await _frames(30)
+	_aim(P, t, t2)
 	await _shot("leap")
-	P.exit("map")
+	P.exit("foot")
 	await _frames(6)
-	if C.ctl: C.release_control()
-	t.dur = t.dur_max * 0.6
-	root.get_node("Cam").focus(t.x, t.z); H.select(t)
-	await _shot("tower_panel")
-	H.select("castle")
+	C.leap_castle(null, false)
+	await _frames(30)
+	H.guide.ok_t = 0.0; H.guide._l_start(H.guide.castle_steps); H.guide.l_i = 1; H.guide.l_show()
 	await _shot("castle_panel")
+	H.guide.l_end(true)
+	t.dur = t.dur_max * 0.6; H.select(t)
+	await _shot("tower_panel")
 	H.select(null)
 	U.controls()
 	await _shot("controls")

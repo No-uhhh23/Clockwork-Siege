@@ -620,6 +620,7 @@ func _update_bar() -> void:
 
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
+	if sel == null and Nb.do("Captain", "in_castle", [], false): sel = "castle"   # inside, the castle's menu is what is left when a tower is let go
 	var key := str(sel) + str(floori(float(Nb.v("Loot", "gold", 0)) / 5.0))
 	if sel is String and sel == "castle": key += _castle_key()
 	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode] + ":%s:%s:%s:%s" % [sel.stars, sel.get("god_on"), UI.tw.god_ask == sel, UI.tw.god_holder(sel) != null] + ":%s:%s:%s:%d" % [rally_mode, sel.engineer != null, sel.no_eng, Nb.do("Villagers", "idle", [], []).size()]

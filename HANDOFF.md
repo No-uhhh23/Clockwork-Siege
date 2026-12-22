@@ -350,6 +350,15 @@ Perf's governor is off under `--headless` (no frames to measure; sims in one fra
 `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud,battle]`
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
+### Tutorial: the castle chapter (thread "Enlarge key prompts and teach upgrading", Dec 22)
+- `Hud.guide` now has two parts: `first_steps` (the 7 First Steps, realm 1) and `castle_steps` (enter the castle, press Upgrade all, leap back
+  out). The chapter plays once (`Save.data.story.castleLesson`), in any realm, in the first break between waves with two towers standing and
+  the gold to upgrade them all in hand (`c_want()`). It replaces the old tips "castle" and "upall". Replay tips brings both parts back.
+- `Bus "upgradedAll"` fires when the Upgrade all button worked. The ring round a HUD button has z_index 1, or the panel hides it.
+- The map-view tip and every "click it on the map" text are gone; the keys are the new ones (E for everything you enter, R for the keep).
+- Inside the castle, letting go of a picked tower brings the castle's menu back (`Hud._update_panel`).
+- Test: `tests/guide_test.gd` (headless, `--fixed-fps 60`, ~20 s) plays the chapter with real key events.
+
 ### Key prompts (thread "Enlarge key prompts and teach upgrading", Dec 22)
 - `[key]F[/key]` in any `Kit.markup` text draws a key cap picture, `KEY_K` (1.75) times as tall as the text; LMB / RMB / Wheel / Mouse draw a
   mouse with that button lit. `[key]WASD[/key]` or `[key]G T[/key]` draw several. Pictures: `assets/ui/keys/<id>.svg`, 53 of them, made by
