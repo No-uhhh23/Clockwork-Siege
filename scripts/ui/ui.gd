@@ -290,7 +290,7 @@ func _srow(ico: String, name: String, sub: String, pct: float, extra: Control = 
 func _tile(ico: String, col: Variant, small: String, name: String) -> PanelContainer:
 	var p := Kit.panel(0, "Chip")
 	var c: Color = Color(col) if col is String else col
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate()
+	var sb: StyleBoxFlat = Kit.sbox(p)
 	sb.border_color = Color(c, 0.55); p.add_theme_stylebox_override("panel", sb)
 	p.add_child(Kit.hbox(8, [Kit.icon(ico, c, 24), Kit.vbox(0, [Kit.label(small, 10, Kit.DIM), Kit.label(name, 14, Kit.PAPER)])]))
 	return p
@@ -548,12 +548,14 @@ func weapons_body(v: VBoxContainer) -> void:
 	v.add_child(top)
 	var g := GridContainer.new(); g.columns = 3
 	g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
-	for k in A.ORDER: g.add_child(_arms_card(A, S, k))
+	for k in A.ORDER:
+		var ac := _arms_card(A, S, k); ac.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(ac)
 	v.add_child(g)
 	v.add_child(Kit.rich("[b]Throwables[/b]  [color=#bdb19b]%d a wave · they come back at the next wave · hits %s× harder[/color]" % [A.pouch_max(), str(A.POUCH.dmg)], 15))
 	var tg := GridContainer.new(); tg.columns = 6
 	tg.add_theme_constant_override("h_separation", 8); tg.add_theme_constant_override("v_separation", 8)
-	for id in A.THROW_ORDER: tg.add_child(_throw_card(A, S, id))
+	for id in A.THROW_ORDER:
+		var tc := _throw_card(A, S, id); tc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tg.add_child(tc)
 	v.add_child(tg)
 	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); mode = "none"; openInventory()),
 		Kit.btn("Castle  [O]", "m_castle", func(): Nb.sfx("ui"); mode = "none"; openCastle()),
@@ -563,7 +565,9 @@ func _unknown_card(w: int) -> PanelContainer:
 	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(w, 0)
 	p.tooltip_text = "Not found yet: keep fighting, it turns up in the field"
 	var q := Kit.label("?", 40, Color(Kit.DIM, 0.6)); q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p.add_child(Kit.vbox(4, [q, Kit.label("Not found yet", 13, Kit.DIM)]))
+	var n := Kit.label("Not found yet", 13, Kit.DIM); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var v := Kit.vbox(0, [q, n]); v.alignment = BoxContainer.ALIGNMENT_CENTER
+	p.add_child(v)
 	p.modulate.a = 0.7
 	return p
 
@@ -575,7 +579,7 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	var c: int = A.arms_cost(lv); var on: bool = S.main == k; var last: int = A.last(k)
 	var can_pick := top >= 1
 	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(372, 0)
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = Color(col, 0.9 if on else 0.35)
 	if on: sb.bg_color = sb.bg_color.lerp(col, 0.12)
 	p.add_theme_stylebox_override("panel", sb)
 	p.tooltip_text = str(S0.get("desc", "")) + (" Past level %d every level adds damage, fire rate, range and splash." % A.ARMS_TOP if lv >= A.ARMS_TOP else "")
@@ -618,10 +622,7 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 		var rb := Kit.btn("›", "", func(): if A.pick_form(k, nxt): _wredraw(), "", 14); rb.tooltip_text = P.stages[nxt].name
 		ver.add_child(lb); ver.add_child(Kit.vbox(0, [Kit.label("Version %d of %d" % [si + 1, top + 1], 11, Kit.DIM), Kit.label(S0.name, 14, col)])); ver.add_child(rb)
 		ver.tooltip_text = "Carry any version you have won: each one fights at the power of your newest (%s)" % P.stages[top].name
-	else:
-		ver.add_child(Kit.vbox(0, [Kit.label("Version 1", 11, Kit.DIM), Kit.label(S0.name, 14, Kit.DIM)]))
-		if top < last: ver.add_child(Kit.label("  next at level %d" % ((top + 1) * A.ARMS_FORM), 12, Kit.DIM))
-	v.add_child(ver)
+	if can_pick: v.add_child(ver)
 	if top < last:
 		v.add_child(Kit.rich("[color=#bdb19b]%d more to[/color] [b]%s[/b]" % [(top + 1) * A.ARMS_FORM - lv, P.stages[top + 1].name], 12))
 	else:
@@ -635,7 +636,7 @@ func _throw_card(A: Node, S: Dictionary, id: String) -> Control:
 	var col := Color(T.col)
 	var lv: int = int(S.tlv[id]); var c: int = A.throw_cost(lv); var on: bool = S.thr == id; var px: int = lv - A.THROW_MAX
 	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(180, 0)
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.9 if on else 0.35)
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = Color(col, 0.9 if on else 0.35)
 	p.add_theme_stylebox_override("panel", sb)
 	p.tooltip_text = str(T.desc) + (" Past level 15 every level adds damage, reach and splash (and an extra throw every 8)." if px >= 0 else "")
 	var v := Kit.vbox(4)
@@ -852,7 +853,7 @@ func _shop_card(C: Node, k: String, g: float) -> PanelContainer:
 	var tip := "%s · level %d\n%s\nNow: %s%s%s%s" % [D.name, lv, D.get("tip", ""), line, ("\nNext: " + nxt) if nxt != "" else "", "\nComplete" if done else "\nPrice: %s gold" % Kit.fmt(c), "" if k in ["posts", "offering"] else "\nShift-click buys up to 10 levels"]
 	var fill: int = roundi(10.0 * lv / float(D.get("cap", C.POSTS_MAX))) if k == "posts" else (((lv - 1) % 10) + 1 if lv else 0)
 	var p := Kit.panel(0, "Chip"); p.set_meta("s", k); p.tooltip_text = tip
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.75 if can else 0.25)
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = Color(col, 0.75 if can else 0.25)
 	p.add_theme_stylebox_override("panel", sb)
 	var emb := Control.new(); emb.custom_minimum_size = Vector2(46, 46)
 	var ic := Kit.icon(D.get("ico", "cu_" + k), col, 40); ic.position = Vector2(3, 0); emb.add_child(ic)
@@ -1350,7 +1351,7 @@ func gear_card(slot: Array, refresh: Callable) -> PanelContainer:
 	var r := int(S.r)
 	var col: Color = Color(RARITY[Armory.RAR_ORDER[r]].col) if r >= 0 else Kit.DIM
 	var p := Kit.panel(0, "Chip")
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.6); p.add_theme_stylebox_override("panel", sb)
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = Color(col, 0.6); p.add_theme_stylebox_override("panel", sb)
 	p.custom_minimum_size = Vector2(280, 0)
 	var v := Kit.vbox(6)
 	var ic := Kit.icon(Armory.ICO[s], col, 64); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1366,7 +1367,7 @@ func gear_card(slot: Array, refresh: Callable) -> PanelContainer:
 	var stv: Dictionary = Armory.stats(s)
 	for k in stv:
 		if stv[k] and SN.has(k):
-			stats += "%s [color=#efe4cc]%s%s[/color]\n" % [SN[k][0], str(snappedf(stv[k] * Armory.temper_k(S) if Armory.TEMPER["keys"].has(k) else stv[k], 0.1)), SN[k][1]]
+			stats += "%s [color=#efe4cc]+%s%s[/color]\n" % [SN[k][0], ("%.1f" % (stv[k] * Armory.temper_k(S) if Armory.TEMPER["keys"].has(k) else stv[k])).trim_suffix(".0"), SN[k][1]]
 	if stats != "": v.add_child(Kit.rich("[color=#bdb19b]%s[/color]" % stats.strip_edges(), 12))
 	var n: int = Armory.abil_n(s)
 	if n > 0:

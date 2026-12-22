@@ -242,7 +242,7 @@ func update(real_dt: float, dt: float) -> void:
 	update_turret(real_dt, dt)
 
 # ---------------- hopping between towers (V6.2 aimTower / hopTo / hopCastle) ----------------
-## the tower under (or near) the crosshair
+## the tower under (or near) the crosshair: anywhere from its foot to its top counts
 func aim_tower() -> Tower:
 	var cam := get_viewport().get_camera_3d(); var T := KsU.node("Towers")
 	if cam == null or T == null: return null
@@ -250,7 +250,8 @@ func aim_tower() -> Tower:
 	var best: Tower = null; var bs := 0.09
 	for t2 in T.list:
 		if not t2.form or t2 == active: continue
-		var c := Vector3(t2.x, t2.y + 3, t2.z) - o; var tt := c.dot(d)
+		var y := clampf(o.y + d.y * KsU.hyp(t2.x - o.x, t2.z - o.z) / maxf(0.05, KsU.hyp(d.x, d.z)), t2.y + 1.5, t2.y + maxf(3.0, t2._top()))
+		var c := Vector3(t2.x, y, t2.z) - o; var tt := c.dot(d)
 		if tt < 2 or tt > 140: continue
 		var off := (c - d * tt).length() / tt
 		if off < bs: bs = off; best = t2
@@ -263,13 +264,18 @@ func aim_castle() -> bool:
 	var c := Vector3(0, KsU.f(Ca, &"y") + 3, 0) - cam.global_position; var tt := c.dot(d)
 	return tt >= 2 and (c - d * tt).length() < Ca.wall_r() + 2
 
+## within a leap of where he really is?
+func in_leap(t2: Tower) -> bool:
+	var C := KsU.node("Captain"); var squad: bool = active.branch == "A"
+	var fx: float = KsU.f(C, &"x") if squad else active.x; var fz: float = KsU.f(C, &"z") if squad else active.z
+	return KsU.hyp(t2.x - fx, t2.z - fz) <= KsU.f(C, &"hop_range", 18.0)
+func castle_in_leap() -> bool: return KsU.hyp(active.x, active.z) - KsU.node("Castle").wall_r() <= KsU.f(KsU.node("Captain"), &"hop_range", 18.0)
+
 ## seamless leap to a tower within reach of where the captain really is; false when it can't be done
 func hop_to(t2: Tower) -> bool:
 	var C := KsU.node("Captain")
 	if t2 == null or not t2.form or t2 == active or t2.broken or remote or C == null: return false
-	var squad := active.branch == "A"
-	var fx := KsU.f(C, &"x") if squad else active.x; var fz := KsU.f(C, &"z") if squad else active.z
-	if KsU.hyp(t2.x - fx, t2.z - fz) > KsU.f(C, &"hop_range", 18.0):
+	if not in_leap(t2):
 		KsU.call_sys("Hud", &"toast", ["Too far to leap · hop down (Q) and run"])
 		return false
 	if t2.branch == "A" and KsU.g(t2, &"auto_dead", false):
@@ -281,7 +287,7 @@ func hop_to(t2: Tower) -> bool:
 func hop_castle(keep := false) -> bool:
 	var t := active; var C := KsU.node("Captain"); var Ca := KsU.node("Castle")
 	if t == null or remote or C == null or Ca == null or t.branch == "A": return false
-	if KsU.hyp(t.x, t.z) - Ca.wall_r() > KsU.f(C, &"hop_range", 18.0): return false
+	if not castle_in_leap(): return false
 	if keep and not Ca.keep_ready(): return false
 	exit(true)
 	return C.leap_castle(t, keep)

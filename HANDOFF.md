@@ -1271,6 +1271,20 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 - Worst script call at a wave start, realms 1 / 9 / 12, cloud CPU: 36 ms -> ~7 ms. Left: Music starting a track mid-song (ogg seek, ~7 ms), a heart
   warden's banner (~5 ms).
 
+## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
+Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- **Settings are read live** from `Save.settings()` where they are used (Captain / Possess: sens, invertY, fov; Cam: shake, edgePan). Before,
+  most did nothing. The saved fullscreen choice holds from the start (not for `--script` tools or the editor's Game tab).
+- **Keys V6.2 had and the port missed**: on foot T repairs, E enters the castle; in a tower F / E leaps to the tower or castle under the
+  crosshair, H to the castle, 1-0 to that tower (`Possess.hop_to / hop_castle / aim_tower`), with V6.2's "F Leap here" tag (poss_hud `_hop_tag`).
+- **Cam runs in two parts**: `_process` before the captain and towers, `_Late` (process_priority 150) after them for glide, close-ups and shake.
+  Close-ups used to be overwritten half-way by the captain's camera; shake is now at V6.2's full strength.
+- **UI text**: `Kit.fs()` lifts small sizes (14 px floor), `Kit.on_world(c)` outlines any text over the 3D view. To recolour a panel's frame use
+  `Kit.sbox(p)`: `get_theme_stylebox` before the panel is in the tree returns Godot's grey box (weapon and gear cards had lost their frames).
+- **Card pictures** of towers and vows go through `Tower.load_model` (their own files hold only loose pieces since the HD towers), cut to the model.
+- **First Steps**: drum, sword, build, climb, fire, throw, gold; the first wave waits for the drum (`Battle.hold_first`); the card sits on the left.
+- Victory leads with "Next realm".
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

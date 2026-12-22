@@ -317,7 +317,7 @@ func toast(txt: String, cls := "") -> void:
 	if not toasts: return
 	var p := Kit.panel(0, "Strip")
 	var col: Color = {"good": Color("#9be37a"), "warn": Kit.BAD}.get(cls, Color(Kit.GOLD, 0.5))
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = col; p.add_theme_stylebox_override("panel", sb)
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = col; p.add_theme_stylebox_override("panel", sb)
 	var r := Kit.rich("[center]%s[/center]" % txt, 15); r.custom_minimum_size.x = 420
 	p.add_child(r)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -357,7 +357,7 @@ func note(txt: String, col: Variant = "#ffd27a", ms := 2400) -> void:
 	for c in cards.get_children():
 		if c.get_meta("txt", "") == txt: c.queue_free()
 	var p := Kit.panel(0, "Strip"); p.set_meta("txt", txt)
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col) if col is String else col
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = Color(col) if col is String else col
 	sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
 	var r := Kit.rich(txt, 13); r.custom_minimum_size.x = 280
 	p.add_child(r)

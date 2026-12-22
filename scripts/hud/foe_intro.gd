@@ -365,7 +365,7 @@ func tip(f: Dictionary) -> void:
 	if tip_el: tip_el.queue_free()
 	var col := Color(A.find_col(f.id))
 	var p := Kit.panel(0, "Strip")
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = col; sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
+	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = col; sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
 	var how: String = str(f.get("how", "")).replace('<span class="key">', "[key]").replace("</span>", "[/key]")
 	var body := Kit.vbox(2, [Kit.label(A.find_name(f.id), 17, Color("#fff3da")), Kit.rich(how, 13), Kit.rich("[color=#bdb19b]Level it up in Weapons [key]I[/key][/color]", 12)])
 	body.custom_minimum_size.x = 300

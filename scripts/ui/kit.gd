@@ -207,6 +207,10 @@ static func pbar(pct: float, col: Color = GOLD, h := 6, w := 0) -> ProgressBar:
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
 
+## a copy of a panel's own box, to recolour. (get_theme_stylebox before the panel is on screen gives Godot's plain grey box instead)
+static func sbox(p: PanelContainer) -> StyleBoxFlat:
+	return theme.get_stylebox("panel", p.theme_type_variation if p.theme_type_variation != &"" else &"PanelContainer").duplicate()
+
 static func panel(min_w := 0, variant := "") -> PanelContainer:
 	var p := PanelContainer.new()
 	if variant != "": p.theme_type_variation = variant
