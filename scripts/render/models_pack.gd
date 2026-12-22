@@ -37,7 +37,7 @@ func _init() -> void:
 				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): KsTowerMesh.bake_shadow(mi.mesh)
 			# the importer's position-only copy for shadows: Godot uses it only for shaders that leave the vertices alone, and ours never do
 			for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): if mi.mesh is ArrayMesh: (mi.mesh as ArrayMesh).shadow_mesh = null
-			if c in ["looks", "fpv", "weapons"]: for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): mi.mesh = _slim(mi.mesh, c != "fpv")   # (first person: always close)
+			if c in ["looks", "fpv", "weapons", "story"]: for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): mi.mesh = _slim(mi.mesh, c != "fpv")   # (first person: always close)
 			if c == "fpv" and f.begins_with("arms"): _once(inst)
 			if c == "units" and f.begins_with("acap_"):
 				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): mi.mesh = _lighter(mi.mesh)

@@ -4,6 +4,8 @@ extends Node
 ## cards it must have (the outer wall's sections, the first works cannon). Castle.offer_ascend calls deal/take (bots) or offer.
 ## The screen is UI.choice. Every weight is V6.2's.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const RAR_LUCK := {"epic": 3.2, "legendary": 0.55, "dice": 2.6}
 const FOUNDING := {"name": "Foundation", "col": "#e6c58c", "w": 0}
 

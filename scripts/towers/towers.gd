@@ -4,6 +4,9 @@ extends Node
 ## shudders and sinks, the new form rises out of the ground with a twist). Plots: create(plot) takes any object / dictionary with
 ## x, y, z (World's plots); plot.tower is set. Ticks itself unless auto_tick is off (then the battle loop calls update(dt)).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Tower := preload("res://scripts/towers/tower.gd")
+
 const TOWER_UP := {"sink": 0.36, "rise": 0.8, "gap": 0.24, "first": 0.6, "pulse": 0.42}
 const SIEGE := {"L": [6, 14], "XL": [12, 15], "XXL": [22, 16], "BOSS": [40, 18]}
 const TOWER_HEAR_N := 4

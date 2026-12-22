@@ -130,3 +130,11 @@ xvfb-run -a godot --rendering-driver vulkan --path . --script tests/troop_shot.g
 - A change in parts, arms or looks reaches warriors and automatons alike. Check a weapon held in both hands on `acap_*` and with `tests/pilot_shot.gd`.
 - In the game: copy the GLBs to `assets/models/units/` and `assets/models/pilot/` (only the .glb: the .json there are right), `--import`, then
   `models_pack.gd -- --cats=units` and `--cats=pilot` (delete `pilot/parts/` first when all pilots are rebuilt), then the tests in HANDOFF "HD troops".
+
+## The opening story's cast
+```
+V62=~/v62.html node tools/models/build_story.js /tmp/st lamb,suzu,mother,granny,farmer,boy     # ~15 s each, run them side by side
+```
+- `story/lamb.js` = Mochi (bones body, head, ears, legs, tail, key, bell; his eyes are put on by scripts/game/story_set.gd so they can change), `story/people.js` = the
+  villagers, one table `WHO`. Faces move by scaling small bones (`eyes`, `mouthA` smile, `mouthB` sad, `browL/R`). Copy to `assets/models/story/`, `--import`, `models_pack.gd -- --cats=story`.
+- `finish({ao: (p, v) => v})` corrects baked shade where a part will move away (his bell, eyes that close).

@@ -1,285 +1,929 @@
 class_name KsStory
 extends CanvasLayer
-## V6.2 batch 35/51 StoryCine (game.js StoryCine): the opening story, once, at the start of realm 1's first battle (SAVE.story.intro).
-## Seven shots from data/story_shots.json (the valley, the horizon with the lord's castle burning, the ruin caving in, the beasts on the
-## ridge, the hamlet, the captain, the title), each line of words in and out, dips through black between cuts, the red tint, the clock
-## ticks / bell tolls / horn / drums / blade / slam. Time is held the whole way (Game skips its sim while `on`); no skip, as in V6.2.
-## The burning castle is V6.2's own dark silhouette (boxes and four-sided roofs) with flickering fire lights in its windows.
+## The opening story, once, at the start of realm 1's first battle (SAVE.story.intro = VER; an older 1 is V6.2's slideshow, so everyone
+## sees this one). Nine shots on the battlefield itself, in its own hours of light (scripts/game/story_set.gd):
+##   wind    dawn: you wind Mochi, the clockwork lamb (hold), and he wakes          run     Suzu and Mochi through the meadow
+##   valley  a day passes over the valley, forty-one lanterns are lit               turn    night: his key stops, and turns backwards
+##   fall    the same valley: every eye goes red, the lanterns go out, 41 .. 9      climb   nine lanterns come up to your hut
+##   bell    Suzu still has his bell                                                home    the morning mist: he comes home
+##   stand   you raise your lantern (hold), the sun comes up, the title; then the camera is yours and the first wave is Mochi's
+## One verb ties it together: HOLD. It wakes the lamb, it does nothing when the key turns backwards, it lights the last lantern.
+## Nothing waits on the player: every hold goes on by itself after a moment. Hold Esc (or click Skip) skips. Time is held all the while
+## (Game skips its sim while `on`). Nothing is loaded before it starts: the first shot plays while the rest is read by the loader's threads.
+
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const KsStorySet := preload("res://scripts/game/story_set.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
+const VER := 2
+const SHOTS := [["wind", 10.0], ["run", 6.0], ["valley", 9.5], ["turn", 14.0], ["fall", 9.0], ["climb", 6.2], ["bell", 8.0], ["home", 11.4], ["stand", 12.0]]
+const FILES := ["res://assets/models/story/%s.scn", ["lamb", "suzu", "mother", "granny", "farmer", "boy"]]
+const LAMPS := 41
+const LEFT := 9
+const BG_CASTLE := "res://assets/castle/stage_30.scn"
+const HOLD_T := 2.4           # seconds of holding that wind him up
+const WAIT := 3.0             # .. and how long a prompt waits before it goes on by itself
 
 var on := false
-var t := 0.0
-var shots: Array = []
+var t := 0.0                  # since it began
 var shot := -1
-var a := 0.0; var sx := 0.0; var sz := 1.0
-var ruin: Dictionary = {}
-var ruin_p: Variant = null
-var decor: Array = []
-var dc: Variant = null
-var tick_n := 0; var toll_n := 0
-var _txt: VBoxContainer
+var tt := 0.0                 # in this shot
+var auto_input := false       # tests: nobody at the mouse
+var stage_script: GDScript = KsStorySet
+var S: Node3D                 # the stage (KsStorySet)
+var rig: CapRig               # you: the shepherd (his own copy; the real captain waits out of sight)
+var staff := false
+var P := CapPose.new()
+var F := Vector2(0, 1)        # toward the camp the first wave comes from
+const D := Vector2(0, 1)      # the way your hut's front looks: the fence opens there while the story needs a gate
+const GATE := Vector4(0.0, 0.0, 1.0, 0.0)   # .. as one of the eight openings the castle's material can cut in a wall
+const DECK := 0.6             # how high the hut's veranda stands (its front edge is 3 m from the middle)
+var hold := 0.0               # the prompt's progress 0..1
+var _asked := 0.0             # how long the prompt has been up
+var _once := {}
+var _lag := 0.0               # how far this shot's own clock runs behind tt
+var _fade := 1.0
+var _fade_to := 0.0
+var _fade_v := 0.6
+var _skip := 0.0
+var _hidden: Array = []
+var _cap_mode := 0
+var _attr: CameraAttributesPractical
+var _attr0: CameraAttributes
+var _rams: Array = []
+var _spots: Array = []        # the houses
+var _burning: Array = []
+var _lantern: Dictionary      # yours
+var _mochi: KsStorySet.Puppet
+var _flock: Array = []
+var _bell: Node3D
+var _glim: OmniLight3D        # the fires' light on the ram at the door
+var _count := LAMPS
 var _black: ColorRect
-var _tint: ColorRect
-var _flash: ColorRect
-var _txt_out := false
+var _words: VBoxContainer
+var _num: Label
+var _num_s: Label
+var _ring: Control
+var _skip_l: Label
+var _ui: Control
+var pad_used := false
+var _title: VBoxContainer
+var _score: AudioStreamPlayer
+var _voices: Array = []
+var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	layer = 16
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	shots = KsData.table("story_shots") if KsData.table("story_shots") is Array else []
 
 func done() -> bool:
 	var s: Variant = Save.data.get("story")
-	return s is Dictionary and bool(s.get("intro", 0))
+	return s is Dictionary and int(s.get("intro", 0)) >= VER
 
 func want() -> bool:
 	var B := Nb.node("Battle")
 	return B != null and B.active and not B.attract and B.sword_start and B.map_idx == 0 and B.state == "prep" and B.wave == 0 \
-		and not done() and get_parent().camera != null and not get_parent().bot.on and not get_parent().dev.on and shots.size() > 0
+		and not done() and get_parent().camera != null and not get_parent().bot.on and not get_parent().dev.on
 
 func dur() -> float:
 	var d := 0.0
-	for q in shots: d += float(q.d)
+	for s in SHOTS: d += s[1]
 	return d
 
+# ================================================================================================= in and out
 func start() -> void:
-	on = true; t = 0.0; shot = -1; dc = null; tick_n = 0; toll_n = 0
+	on = true; t = 0.0; tt = 0.0; shot = -1; _once = {}; hold = 0.0; _asked = 0.0; _skip = 0.0; _count = LAMPS
+	_rng.seed = 41
+	for id in FILES[1]: ResourceLoader.load_threaded_request(FILES[0] % id)
+	if ResourceLoader.exists(BG_CASTLE): ResourceLoader.load_threaded_request(BG_CASTLE)
 	var G := get_parent()
 	var gates: Array = Nb.do("Waves", "active_gates", [0, 1], [0])
-	var sp: Vector2 = G.sector_point(int(gates[0]) if gates.size() else 0)
-	a = atan2(sp.x, sp.y); sx = sin(a); sz = cos(a)
+	F = (G.sector_point(int(gates[0]) if gates.size() else 0) as Vector2).normalized()
 	var C := Nb.node("Captain")
-	if C and C.ctl: C.release_control()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if C:
+		if C.ctl: C.release_control()
+		_cap_mode = C.process_mode; C.process_mode = Node.PROCESS_MODE_DISABLED
+		if C.rig and C.rig.root: C.rig.root.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var K := Nb.node("Cam")
 	if K: K.mode = "cine"
 	G.cine.bars(true)
-	_tint = _rect(Color(0.45, 0.04, 0.02, 0.0)); _black = _rect(Color(0, 0, 0, 1))
-	_flash = _rect(Color(1, 0.95, 0.85, 0))
-	_txt = Kit.vbox(6); _txt.set_anchors_preset(Control.PRESET_FULL_RECT); _txt.alignment = BoxContainer.ALIGNMENT_CENTER
-	_txt.mouse_filter = Control.MOUSE_FILTER_IGNORE; _txt.theme = Kit.make_theme()
-	add_child(_txt)
-	create_tween().tween_property(_black, "color:a", 0.0, 2.2).set_delay(0.35)
-	Nb.do("Sfx", "duck", [1.5, 0.55])
+	_attr = CameraAttributesPractical.new(); _attr0 = G.camera.attributes; G.camera.attributes = _attr
+	S = stage_script.new(); G.scene.add_child(S); S.setup(World)
+	_hide_field()
+	rig = CapRig.new(); rig.load_look(1, "w0", "looks", "t0"); S.add_child(rig.root); rig.root.visible = false
+	_make_ui()
+	Nb.do("Music", "hold", [true])
+	_quiet(true)
 
-func _rect(c: Color) -> ColorRect:
-	var r := ColorRect.new(); r.color = c; r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(r); return r
+## the battle's music keeps still meanwhile
+func _quiet(v: bool) -> void:
+	var M := Nb.node("Music")
+	if M and M.has_method("hold"): M.hold(v)
+	else:
+		for b in [&"Score", &"Stingers"]:
+			var i := AudioServer.get_bus_index(b)
+			if i >= 0: AudioServer.set_bus_mute(i, v)
+
+## the battle's own markings are not there yet: tower pads, banners' ring
+func _hide_field() -> void:
+	_hidden = []
+	for pl in World.plots:
+		for k in ["pad"]:
+			var n: Variant = pl.get(k)
+			if n is Node3D and n.visible: n.visible = false; _hidden.append(n)
+		for k in ["ring", "sigil"]:   # World shows and hides these itself every frame: take them off every layer instead
+			var n: Variant = pl.get(k)
+			if n is VisualInstance3D: n.layers = 0
+
+func _make_ui() -> void:
+	_ui = Control.new(); _ui.set_anchors_preset(Control.PRESET_FULL_RECT); _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.theme = Kit.make_theme(); add_child(_ui)
+	_black = ColorRect.new(); _black.color = Color.BLACK; _black.set_anchors_preset(Control.PRESET_FULL_RECT); _black.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(_black)
+	_fade = 1.0; _fade_to = 1.0
+	_words = Kit.vbox(4); _words.set_anchors_preset(Control.PRESET_FULL_RECT); _words.alignment = BoxContainer.ALIGNMENT_END; _words.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(_words)
+	_ring = StoryRing.new(); _ring.set_anchors_preset(Control.PRESET_TOP_LEFT); _ring.position = Vector2(0, 0); _ring.modulate.a = 0.0; _ui.add_child(_ring)
+	_skip_l = Kit.label("Skip   hold Esc", 18, Kit.PAPER, Kit.serif); _skip_l.mouse_filter = Control.MOUSE_FILTER_IGNORE; _skip_l.modulate.a = 0.0; _ui.add_child(_skip_l)
+
+func finish() -> void:
+	if not on: return
+	var ended := shot >= SHOTS.size() - 1
+	on = false
+	var G := get_parent()
+	Save.data.get_or_add("story", {}).intro = VER
+	Save.persist()
+	if is_instance_valid(S): S.restore(); S.queue_free()
+	S = null; rig = null; _flock = []; _rams = []; _mochi = null; _bell = null; _glim = null; _burning = []; _lantern = {}
+	for n in _hidden: if is_instance_valid(n): n.visible = true
+	_hidden = []
+	for pl in World.plots:
+		for k in ["ring", "sigil"]:
+			if pl.get(k) is VisualInstance3D: pl[k].layers = 1
+	_gate(false)
+	Nb.do("FX", "clear")
+	if G.camera: G.camera.attributes = _attr0
+	for p in _voices:   # the last chord rings on into the battle's own music
+		if not is_instance_valid(p): continue
+		var tw0 := create_tween(); tw0.tween_property(p, "volume_db", -60.0, 5.0 if ended and p == _score else 0.6); tw0.tween_callback(p.queue_free)
+	_voices = []; _score = null
+	Nb.do("Sfx", "ambience", [str(World.region.get("ambience", ""))])
+	_quiet(false)
+	# the First Steps lessons start on their own now (Hud.guide l_want: realm 1, wave 0, prep)
+	if is_instance_valid(_ui):
+		var u := _ui; var tw := create_tween(); tw.tween_property(u, "modulate:a", 0.0, 0.9); tw.tween_callback(u.queue_free)
+	_ui = null
+	G.cine.bars(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var K := Nb.node("Cam")
+	if K and K.mode == "cine": K.mode = "strategic"
+	var C := Nb.node("Captain")
+	if C:
+		C.process_mode = _cap_mode
+		if C.rig and C.rig.root: C.rig.root.visible = true
+		if C.rig and C.alive() and Nb.v("Battle", "active", false): C.take_control(G.camera)
+
+# ================================================================================================= per frame
+func _input(ev: InputEvent) -> void:
+	if not on: return
+	if ev is InputEventJoypadButton: pad_used = true
+	elif ev is InputEventKey or ev is InputEventMouseButton: pad_used = false
+	if ev is InputEventKey or ev is InputEventMouseButton or ev is InputEventJoypadButton: get_viewport().set_input_as_handled()   # no pause menu, no captain, meanwhile
+
+func _held() -> bool:
+	if auto_input: return false
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
+
+func _skipping() -> bool:
+	if auto_input: return false
+	if Input.is_physical_key_pressed(KEY_ESCAPE) or Input.is_joy_button_pressed(0, JOY_BUTTON_B): return true
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _skip_l.get_global_rect().grow(18).has_point(_ui.get_global_mouse_position())
 
 ## per frame (real seconds) from Game while on
 func update(real_dt: float) -> void:
 	if not on: return
-	t += real_dt
-	var tt := t; var i := 0
-	while i < shots.size() - 1 and tt > float(shots[i].d): tt -= float(shots[i].d); i += 1
-	var S: Dictionary = shots[i]
-	var rem := float(S.d) - tt
-	if i != shot: _cut(i, S)
-	_sounds(S, tt)
-	if S.get("fires") and not ruin.is_empty(): _burn(real_dt, S.cam == "ruin", tt)
-	if not S.get("title") and _txt and not _txt_out and rem < 0.55:
-		_txt_out = true; create_tween().tween_property(_txt, "modulate:a", 0.0, 0.45)
-	if _black and i < shots.size() - 1: _black.color.a = clampf(1.0 - rem / 0.24, 0, 1) if rem < 0.24 else move_toward(_black.color.a, 0.0, real_dt * 4) if t > 2.6 else _black.color.a
-	if _tint: _tint.color.a = move_toward(_tint.color.a, 0.22 if S.get("tint") else 0.0, real_dt * 0.6)
-	if _flash: _flash.color.a = move_toward(_flash.color.a, 0.0, real_dt * 1.6)
-	_camera(i, tt)
-	if t >= dur(): finish()
+	var dt := minf(real_dt, 0.1)
+	t += dt
+	# the skip
+	_skip = move_toward(_skip, 1.0 if _skipping() else 0.0, dt * (1.6 if _skipping() else 3.0))
+	if _skip >= 1.0: finish(); return
+	# the first picture waits (in black, under the first words) for the cast; it is there long before the words are read
+	if shot < 0:
+		if t < 1.4 or not _cast_ready(): _layout(dt); return
+		_cast()
+		_next()
+	tt += dt
+	while shot < SHOTS.size() and tt >= _len(): 
+		if shot == SHOTS.size() - 1: finish(); return
+		_next()
+	var id: String = SHOTS[shot][0]
+	var rem := _len() - tt
+	if rem < 0.35 and id in ["turn", "fall", "bell"]: _fade_to = 1.0; _fade_v = 3.6   # black only where time passes; elsewhere it cuts
+	_attr.dof_blur_far_enabled = false; _attr.dof_blur_near_enabled = false
+	if _glim: _glim.visible = false
+	call("_s_" + id, tt, dt)
+	rig.drift(dt)
+	S.update(dt)
+	var fx := Nb.node("FX")
+	if fx: fx._amb_t = -9.0; fx.update(dt)   # (no petals at the lens)
+	_layout(dt)
 
-func _cut(i: int, S: Dictionary) -> void:
-	shot = i; tick_n = 0; toll_n = 0
-	Kit.clear(_txt); _txt.modulate.a = 0.0; _txt_out = false
-	_txt.alignment = BoxContainer.ALIGNMENT_END if S.get("pos") == "low" else (BoxContainer.ALIGNMENT_BEGIN if S.get("pos") == "high" else BoxContainer.ALIGNMENT_CENTER)
-	var pad := Control.new(); pad.custom_minimum_size = Vector2(0, 120)
-	if S.get("pos") == "high": _txt.add_child(pad)
-	if S.get("title"):
-		_txt.add_child(_c(Kit.hbox(14, [Kit.label("Clockwork Siege", 72, Kit.PAPER, Kit.serif), Kit.label("絡繰", 40, Kit.SHU2, Kit.jp)])))
-		_txt.add_child(_c(Kit.label("Hold the wall. Break the beasts.", 22, Kit.DIM, Kit.serif)))
+func _len() -> float: return _once.get("len", SHOTS[shot][1])
+
+func _next() -> void:
+	if S.castle: S.castle.visible = false
+	shot += 1; tt = maxf(0.0, tt - (_len() if shot > 0 else 0.0)) if shot > 0 else 0.0
+	if shot > 0: tt = 0.0
+	_once = {}; _lag = 0.0; hold = 0.0; _asked = 0.0
+	_fade = 1.0 if shot > 0 and SHOTS[shot - 1][0] in ["turn", "fall", "climb", "bell"] else (_fade if shot == 0 else 0.0); _fade_to = 0.0; _fade_v = 2.6 if shot > 0 else 0.55
+	_say()
+	_ring.modulate.a = 0.0
+	rig.root.visible = false; staff = false
+	for k in S.people: S.people[k].n.visible = false
+	for l in S.lambs: l.n.visible = false
+	for r in _rams: r.visible = false
+	if _bell: _bell.visible = false; _bell.scale = Vector3.ONE
+	for L in S.lamps: if L.get("ground"): L.n.visible = false
+	Nb.do("FX", "clear")
+	call("_in_" + SHOTS[shot][0])
+
+func at(sec: float, key: String) -> bool:
+	if tt - _lag < sec or _once.has(key): return false
+	_once[key] = true
+	return true
+
+func _layout(dt: float) -> void:
+	if not is_instance_valid(_ui): return
+	_fade = move_toward(_fade, _fade_to, dt * _fade_v); _black.color.a = smoothstep(0.0, 1.0, _fade)
+	var vs := _ui.size
+	_skip_l.position = Vector2(vs.x - _skip_l.size.x - 40, 0.055 * vs.y - _skip_l.size.y / 2)
+	_skip_l.modulate = Color(1, 1, 1, 0.8).lerp(Color(2.2, 1.9, 1.3, 1), _skip) if t > 2.0 else Color(1, 1, 1, 0)
+	_skip_l.text = "Skip   hold Esc" if _skip <= 0.0 else "Skip   " + "●".repeat(int(_skip * 8.0) + 1)
+	_ring.position = Vector2(vs.x / 2, vs.y * 0.945)
+
+# ---------------------------------------------------------------- words
+## one or two lines at the foot of the picture; no arguments clears them
+func _say(big := "", small := "", hold_s := 99.0) -> void:
+	for c in _words.get_children():
+		var w := c as Control
+		if w.has_meta("out"): continue
+		w.set_meta("out", true)
+		w.queue_free()
+	if big == "" or _ui == null: return
+	var box := Kit.vbox(0); box.alignment = BoxContainer.ALIGNMENT_END; box.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for q in [[big, 38, Kit.PAPER], [small, 29, Color("#d9c9a4")]]:
+		if q[0] == "": continue
+		var l := Kit.label(q[0], q[1], q[2], Kit.serif); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("shadow_offset_y", 2); l.add_theme_constant_override("shadow_outline_size", 9)
+		box.add_child(l)
+	var pad := Control.new(); pad.custom_minimum_size = Vector2(0, _ui.size.y * (0.004 if small != "" else 0.032)); box.add_child(pad)
+	_words.add_child(box); box.modulate.a = 0.0
+	var tw := box.create_tween(); tw.tween_property(box, "modulate:a", 1.0, 0.9)
+	if hold_s < 90.0: tw.tween_interval(hold_s); tw.tween_property(box, "modulate:a", 0.0, 0.6)
+
+## the hold: a ring that fills. auto = goes on by itself after WAIT seconds. Returns true once, when it is full.
+func _ask(dt: float, label: String, auto := true, speed := 1.0 / HOLD_T) -> bool:
+	if hold >= 1.0: return false
+	_asked += dt
+	_ring.label = _hold_words(label); _ring.dead = false
+	_ring.modulate.a = move_toward(_ring.modulate.a, 1.0, dt * 2.5)
+	var h := _held()
+	if h or (auto and _asked > WAIT): hold = minf(1.0, hold + dt * speed)
+	_ring.down = h; _ring.k = hold; _ring.queue_redraw()
+	return hold >= 1.0
+
+func _hold_words(what: String) -> String: return ("Hold A to " if pad_used else "Hold left mouse to ") + what
+
+func _ask_out(dt: float) -> void: _ring.modulate.a = move_toward(_ring.modulate.a, 0.0, dt * 2.5)
+
+## a sound: the story's own (assets/sfx/story, tools/audio/story_sound.py), or one of the game's
+const OWN := "res://assets/sfx/story/%s.ogg"
+func sfx(n: String, o := {}) -> void:
+	if ResourceLoader.exists(OWN % n): _voice(n, &"Sfx", linear_to_db(float(o.get("gainK", 1.0)) * 0.6), float(o.get("rate", 1.0))); return
+	var q := {"possessed": true}; q.merge(o, true)
+	Nb.do("Sfx", "play", [n, q])
+
+## the next piece of the score; the one before it steps aside
+func _music(n: String, out := 0.5) -> void:
+	if is_instance_valid(_score):
+		var p := _score; var tw := create_tween(); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
+	_score = _voice(n, &"MusicMix", 0.0, 1.0) if n != "" else null
+
+func _voice(n: String, bus: StringName, db: float, rate: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new(); p.stream = load(OWN % n) if ResourceLoader.exists(OWN % n) else null; p.volume_db = db; p.pitch_scale = rate
+	p.bus = bus if AudioServer.get_bus_index(bus) >= 0 else &"Master"; add_child(p); p.play(); _voices.append(p)
+	p.finished.connect(func(): _voices.erase(p); p.queue_free())
+	return p
+
+# ---------------------------------------------------------------- camera
+static func ez(k: float) -> float: k = clampf(k, 0.0, 1.0); return k * k * (3.0 - 2.0 * k)
+static func sm(a: float, b: float, x: float) -> float: return smoothstep(a, b, x)
+func gy(x: float, z: float) -> float: return KsU.ground_y(x, z)
+func g3(x: float, z: float, up := 0.0) -> Vector3: return Vector3(x, gy(x, z) + up, z)
+
+func shoot(pos: Vector3, look: Vector3, fov: float, focus := 0.0, blur := 0.06) -> void:
+	var cam: Camera3D = get_parent().camera
+	var h := Vector3(sin(t * 0.9) * 0.012 + sin(t * 2.1) * 0.004, sin(t * 1.3 + 1.0) * 0.012, cos(t * 0.7) * 0.012) * clampf(pos.distance_to(look) * 0.25, 0.3, 3.0)   # a held camera breathes
+	pos.y = maxf(pos.y, gy(pos.x, pos.z) + 0.25)
+	cam.fov = fov; cam.global_position = pos + h
+	if pos.distance_to(look) > 0.01: cam.look_at(look + h * 0.4)
+	if focus > 0.0:
+		_attr.dof_blur_far_enabled = true; _attr.dof_blur_far_distance = focus; _attr.dof_blur_far_transition = focus * 1.4; _attr.dof_blur_amount = blur
+
+# ---------------------------------------------------------------- you
+func cap(pos: Vector3, yaw: float, pose: CapPose, extras := {}) -> void:
+	rig.root.visible = true
+	rig.weapon.visible = staff
+	rig.apply(pose, pos, yaw, 0.0, {}, false, 0.0, 0.0, extras)
+
+## a world point in his own space (where his hands are told to go)
+func cap_in(pos: Vector3, yaw: float, p: Vector3) -> Vector3:
+	return Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * rig.scl), pos).affine_inverse() * p
+
+func _pose(o: Dictionary) -> CapPose: return CapPose.make(o)
+
+## walking (ph in steps); hands: right on the staff or hanging, left holding a lantern out
+func _walk_pose(ph: float, lamp_h := 1.05) -> CapPose:
+	var s := sin(ph * PI); var c := cos(ph * PI)
+	var p := CapPose.make({"h": [-0.36, 0.98, 0.16 + 0.1 * s], "b": [0.05, 1.0, 0.12], "e": [0, 0, 1], "free": [0.3, lamp_h, 0.42], "L": 0.0})
+	p.lt = 0.42 * s; p.rt = -0.42 * s; p.lk = maxf(0.0, c) * 0.7; p.rk = maxf(0.0, -c) * 0.7; p.hipY = -0.03 + 0.025 * absf(s); p.spPitch = 0.1; p.spYaw = 0.08 * s
+	return p
+
+## the lantern from his left hand
+func _in_hand(L: Dictionary) -> void:
+	L.n.global_position = rig.hand_pos("L") + Vector3(0, -0.42, 0)
+	L.n.rotation = Vector3(sin(t * 2.1) * 0.07, 0, cos(t * 1.7) * 0.07)
+
+# ================================================================================================= the cast
+func _cast_ready() -> bool:
+	for id in FILES[1]:
+		if ResourceLoader.load_threaded_get_status(FILES[0] % id) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
+	return true
+
+func _cast() -> void:
+	for id in FILES[1]: KsData.put_model("res://assets/models/story/%s.scn" % id, ResourceLoader.load_threaded_get(FILES[0] % id))
+	_mochi = S.lamb()
+	S.person("suzu").b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001)
+	S.mood("dawn")
+	var me: MeshInstance3D = null   # the houses, and forty-one lanterns: three to a house, the last two at your own door
+	_spots = []
+	var R := Vector2(F.y, -F.x)     # to the right as you look out from the gate
+	for q in [[-20, 27], [-7, 33], [9, 28], [23, 34], [-31, 41], [-14, 48], [4, 45], [19, 50], [36, 44], [-26, 61], [-3, 62], [14, 67], [33, 63]]:
+		var p: Vector2 = R * float(q[0]) + F * float(q[1])
+		_spots.append([p.x, p.y, atan2(-p.x, -p.y) + _rng.randf_range(-0.7, 0.7), _rng.randf_range(0.95, 1.2)])
+	S.village(_spots)
+	S.houses.visible = false
+	for s in _spots:
+		for k in 3:
+			var a: float = s[2] + [-0.5, 0.6, 2.4][k]; var r: float = [4.3, 4.6, 5.0][k] * s[3]
+			var x: float = s[0] + sin(a) * r; var z: float = s[1] + cos(a) * r
+			var L: Dictionary = S.lamp(Vector3(x, World.height(x, z) + 1.9, z), 0.62, true, 9.0 if k == 0 else 0.0); L.home = true; L.house = s
+	for s in [-1.0, 1.0]:   # at your own gate
+		var q: Vector2 = D * 10.4 + Vector2(s * 2.5, 0)
+		var L: Dictionary = S.lamp(Vector3(q.x, World.height(q.x, q.y) + 2.0, q.y), 0.5, true, 9.0); L.home = true; L.mine = true
+	_lantern = S.lamp(Vector3.ZERO, 0.42, false, 11.0); _lantern.n.visible = false
+
+func _homes(v: bool) -> void:
+	for c in S.houses.get_children(): c.visible = true
+	S.houses.visible = v
+	for L in S.lamps: if L.get("home") and not L.get("mine"): L.n.visible = v
+
+## the gate in the fence round your hut, open or shut
+func _gate(open: bool) -> void:
+	if not open: Nb.do("Walls", "push"); return
+	var W := Nb.node("Walls")
+	if W == null: return
+	var m: ShaderMaterial = W.HOLES_MAT; var wr: float = W.wall_r()
+	m.set_shader_parameter("holes_a", GATE); m.set_shader_parameter("hole_r", Vector3(wr - 1.2, wr + 1.0, 4.0))
+
+func _all(on_: bool) -> void:
+	for L in S.lamps: if L.get("home"): S.lit(L, on_, true)
+
+# ================================================================================================= 1. wind
+const WIND_AT := Vector2(25.0, 21.0)
+func _in_wind() -> void:
+	S.mood("dawn"); _homes(false); _all(false)
+	_once.len = 99.0
+
+func _s_wind(tt_: float, dt: float) -> void:
+	var L := g3(WIND_AT.x, WIND_AT.y); var yaw := 0.95
+	if at(0.3, "w1"): _say("Every morning, you wound the lamb.", "", 1.7)
+	if tt_ > 3.5 and hold < 1.0:
+		if _ask(dt, "wind him up"): _once.woke = tt_; _once.len = tt_ + 3.4; _music("morning")
+	else: _ask_out(dt)
+	var woke: float = tt_ - _once.woke if _once.has("woke") else -1.0
+	# the key goes round in clicks
+	var n := 14.0; var q := hold * n; var ks := (floorf(q) + ez(minf(1.0, fposmod(q, 1.0) * 1.7))) / n
+	if int(q) > int(_once.get("clicks", 0)): _once.clicks = int(q); sfx("clockTick", {"k": 0.35 + 0.4 * hold, "tock": int(q) % 2 == 1}); sfx("box_%02d" % mini(int(q) - 1, 13), {"gainK": 0.5 + 0.5 * hold})   # a tooth of the comb: the first notes of his tune
+	_key(_mochi, ks * TAU * 1.75 + (0.0 if woke < 0 else -woke * 0.9))
+	# he sleeps on his feet, head down; then the eyes catch, the head comes up, he shakes himself
+	_mochi.n.visible = true; _mochi.at(L, yaw)
+	var up := 0.0 if woke < 0 else 1.0 - exp(-woke * 5.0) * cos(woke * 9.0)
+	var sh := 0.0 if woke < 1.0 else sin((woke - 1.0) * 34.0) * exp(-(woke - 1.0) * 4.0)
+	var hop := absf(sin(clampf((woke - 1.9) / 0.42, 0, 2) * PI)) if woke > 1.9 else 0.0
+	S.trot(_mochi, 0.0, 0.0)
+	_mochi.b("body", Vector3(-0.1 * hop, 0, sh * 0.14), Vector3(0, hop * 0.09 + 0.004 * sin(tt_ * 2.0), 0))
+	_mochi.b("head", Vector3(lerpf(0.5, -0.12, up), (0.42 * sm(2.7, 3.2, woke) if woke > 0 else 0.0) + sh * 0.35, sh * 0.5 + 0.16 * sm(2.9, 3.3, woke)))
+	_mochi.b("earL", Vector3(0, 0, lerpf(-0.45, 0.25, up) + sh * 0.9 + hop * 0.4)); _mochi.b("earR", Vector3(0, 0, -lerpf(-0.45, 0.25, up) + sh * 0.9 - hop * 0.4))
+	_mochi.b("tail", Vector3(0, sin(tt_ * 22.0) * 0.55 * sm(2.2, 2.6, woke), 0)); _mochi.b("bell", Vector3(sh * 0.9 + hop * 0.6, 0, sh * 0.6))
+	var ey := 0.0 if woke < 0 else (1.0 if fposmod(woke * 7.0, 1.0) > 0.45 or woke > 0.55 else 0.15)
+	S.eyes(_mochi, S.GOLD, ey * 1.15, 1.0 if woke > 0 else 0.08)
+	if woke > 1.0 and at(0, "bell1"): sfx("bell_ring")
+	if woke > 1.9 and at(0, "bell2"): sfx("bell_ring", {"rate": 1.12}); sfx("bleat")
+	# you, on one knee beside him, your hand on the key
+	var side := Vector3(cos(yaw), 0, -sin(yaw)); var fw := Vector3(sin(yaw), 0, cos(yaw))
+	var me := L - side * 0.98 - fw * 0.34; me.y = gy(me.x, me.z); var my := atan2(side.x + fw.x * 0.12, side.z + fw.z * 0.12)
+	var kp: Vector3 = _mochi.world("key", Vector3(0, 0.15, -0.03)); var ka := ks * TAU * 1.75
+	var hp := cap_in(me, my, kp + Vector3(cos(ka) * 0.05, 0.02 + 0.02 * sin(ka * 2.0), sin(ka) * 0.05))
+	var pet := sm(2.6, 3.2, woke); var hd := cap_in(me, my, _mochi.world("head", Vector3(0, 0.17, -0.02)))
+	P = _pose({"L": 0.0, "h": [hp.x, hp.y, hp.z], "b": [0.1, 0.5, 0.8], "e": [0, -1, 0.3], "free": [0.27, 0.62, 0.3], "hipY": -0.46, "lt": 1.5, "lk": 1.55, "rt": -0.05, "rk": 1.6, "rf": 0.5, "spPitch": 0.24, "headPitch": 0.3})
+	P.h = hp.lerp(hd, pet)
+	cap(me, my, P)
+	# from the key's own size out to the two of you and your hut
+	var k := ez((tt_ - 0.2) / maxf(5.0, _once.get("woke", 6.0) + 1.2))
+	var c: Vector3 = _mochi.world("key", Vector3(0, 0.08, 0)).lerp(L + Vector3(0, 0.98, 0) - side * 0.22, k)
+	var d := lerpf(0.95, 4.1, k); var az := lerpf(0.55, 0.2, k) + yaw
+	shoot(c + Vector3(sin(az) * d, lerpf(0.2, 0.12, k), cos(az) * d), c, lerpf(26, 34, k), lerpf(1.9, 7.0, k), lerpf(0.08, 0.05, k))
+	if woke > 0.5 and at(0, "w2"): _say("Your little sister, Suzu, named him Mochi.")
+
+func _key(M: KsStorySet.Puppet, ang: float) -> void:
+	M.sk.set_bone_pose_rotation(M.bi.key, Quaternion(Vector3(0, cos(0.22), -sin(0.22)), ang))
+
+# ================================================================================================= 2. run
+func _in_run() -> void:
+	S.mood("dawn", "day", 0.35); _homes(false)
+
+func _s_run(tt_: float, dt: float) -> void:
+	var a := Vector2(17.0, 29.0); var b := Vector2(42.0, 25.0); var dir := (b - a).normalized(); var sp := 3.3
+	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; _mochi.n.visible = true
+	var s := tt_ * sp + 1.0
+	var p := a + dir * s; var yaw := atan2(dir.x, dir.y)
+	var ph := s * 1.35
+	var look := -0.8 * sm(1.2, 1.7, tt_) * (1.0 - sm(3.0, 3.5, tt_))
+	S.stride(sz, ph, 1.55); sz.at(g3(p.x, p.y, absf(sin(ph * PI)) * 0.05), yaw, Vector3(0.1, 0, 0))
+	sz.b("spine", Vector3(0.12, 0, 0.04 * sin(ph * PI))); sz.b("head", Vector3(-0.14, look, 0.08 * sin(ph * PI)))
+	var fly := sm(0.0, 0.1, tt_) * (1.0 - sm(1.3, 1.8, tt_)) + sm(3.8, 4.3, tt_); var sw := sin(ph * PI)   # arms out like wings, a reach for him, wings again
+	sz.b("uarmL", Vector3(lerpf(0.9 * sw, -0.4 + 0.4 * sw, fly), 0, lerpf(0.75, 1.35 + 0.15 * sin(ph * 2.0), fly))); sz.b("uarmR", Vector3(lerpf(-0.9 * sw, -0.4 - 0.4 * sw, fly), 0, lerpf(-0.2, -1.3 - 0.15 * sin(ph * 2.0 + 1.0), fly)))
+	sz.b("farmL", Vector3(lerpf(-0.3, -0.2, fly), 0, 0.2)); sz.b("farmR", Vector3(lerpf(-1.0, -0.2, fly), 0, -0.2))
+	S.face(sz, "happy")
+	var m := a + dir * (s - 1.5 + 1.1 * ez(tt_ / 5.0)) + Vector2(-dir.y, dir.x) * -1.0; var mp := s * 1.5   # he catches her up
+	S.gallop(_mochi, mp * 0.62); _mochi.at(g3(m.x, m.y, 0.02 + 0.10 * maxf(0.0, sin(mp * 0.62 * TAU))), yaw + 0.12 * sin(tt_ * 2.0)); _mochi.b("head", Vector3(-0.15 - 0.14 * cos(mp * 0.62 * TAU), 0.5 * sm(2.0, 2.5, tt_) * (1.0 - sm(3.6, 4.1, tt_)), 0))
+	_key(_mochi, -tt_ * 5.0); S.eyes(_mochi, S.GOLD, 1.15)
+	if int(mp) != int(_once.get("st", 0)): _once.st = int(mp); sfx("bell_ring", {"rate": 0.95 + 0.12 * (int(mp) % 3), "gainK": 0.22})
+	var mid := a + dir * (s - 0.8); var n := Vector2(-dir.y, dir.x)
+	var c := mid + dir * lerpf(6.4, 4.7, ez(tt_ / 6.0)) + n * lerpf(1.5, -2.2, tt_ / 6.0)   # ahead of them, looking back
+	shoot(g3(c.x, c.y, lerpf(0.7, 1.0, tt_ / 6.0)), g3(mid.x, mid.y, 1.0) - Vector3(n.x, 0, n.y) * 0.5, 36.0, 9.0, 0.05)
+	if at(0.4, "w"): _say("He was only ever meant to carry the milk.", "He followed her everywhere instead.")
+
+# ================================================================================================= 3. the valley, a day to an evening; 5. its fall
+func _vcam(k: float) -> void:
+	var R := Vector2(F.y, -F.x)
+	var p := F * lerpf(-19.0, -12.0, k) + R * lerpf(-15.0, -11.0, k); var l := F * 34.0 + R * lerpf(1.0, 5.0, k)
+	shoot(g3(p.x, p.y, lerpf(7.5, 12.5, k)), g3(l.x, l.y, lerpf(5.6, 4.4, k)), 46.0)
+
+func _castle_in() -> void:
+	if S.castle: S.castle.visible = true
+	if S.castle == null and ResourceLoader.load_threaded_get_status(BG_CASTLE) == ResourceLoader.THREAD_LOAD_LOADED:
+		var R := Vector2(F.y, -F.x); var p := F * 185.0 + R * 66.0
+		S.lords_castle(ResourceLoader.load_threaded_get(BG_CASTLE), g3(p.x, p.y, -1.0), atan2(-F.x, -F.y), 1.9)
+
+## the flock and the pond turtles about their work (day), then standing (night)
+func _herd(tt_: float, walk: float, col: Color, turned := 0.0) -> void:
+	if _flock.is_empty():
+		for k in 10: _flock.append(S.lamb())
+	for i in _flock.size():
+		var L: KsStorySet.Puppet = _flock[i]; var s: Array = _spots[(i * 5 + 2) % _spots.size()] if i > 5 else _spots[i % 4]
+		var a: float = i * 2.4; var r := 6.0 + (i % 3) * 1.6
+		var x: float = s[0] + sin(a) * r; var z: float = s[1] + cos(a) * r; var dr := a + PI / 2.0
+		x += sin(dr) * tt_ * walk; z += cos(dr) * tt_ * walk
+		if turned > 0.0 and tt_ >= 3.3 and tt_ < 6.9: L.n.visible = false; continue   # (not in the shots from the ground)
+		if turned > 0.0 and i < 5: var nq := F * (19.0 + 2.6 * (i % 2)) + Vector2(F.y, -F.x) * (-9.0 + 4.6 * i); x = nq.x; z = nq.y; dr = lerp_angle(a, atan2(-F.x * 1.0, -F.y) + 0.12 * i - 0.1, ez(clampf(turned * 1.8 - 0.2 * i, 0, 1)))
+		L.n.visible = true; S.trot(L, tt_ * 2.0 + i, clampf(walk, 0, 1)); L.at(g3(x, z), dr); L.scl = 1.42 * (1.35 + 0.25 * (i % 3))
+		var rk := clampf(turned * 1.6 - Vector2(x, z).length() * 0.012 + 0.1, 0.0, 1.0)
+		S.eyes(L, col if rk < 0.5 else S.RED, 1.2 if absf(rk - 0.5) > 0.12 else 0.0)
+		if turned > 0.0: L.b("head", Vector3(lerpf(0.4, -0.2, rk), 0, 0))
+		for e in L.eyes: e[1].scale = Vector3.ONE * (0.26 if rk > 0.5 else 0.14)
+
+func _folk(tt_: float) -> void:
+	var R := Vector2(F.y, -F.x); var i := 0
+	for q in [["mother", 5.0, 15.0, 1.0], ["boy", 6.6, 15.8, 1.25], ["granny", -4.0, 19.0, 0.6], ["farmer", 12.0, 22.0, -0.9]]:
+		var P2: KsStorySet.Puppet = S.person(q[0]); P2.n.visible = true
+		var p: Vector2 = R * (float(q[1]) + tt_ * float(q[3])) + F * float(q[2])
+		S.stride(P2, tt_ * 1.7 * absf(q[3]) + i, 0.8); P2.at(g3(p.x, p.y), atan2(R.x, R.y) + (PI if q[3] < 0 else 0.0)); i += 1
+
+func _in_valley() -> void:
+	_castle_in(); _homes(true); _all(false); S.mood("day")
+	_once.order = range(LAMPS); var hs: Array = S.lamps.filter(func(L): return L.get("home"))
+	hs.sort_custom(func(x, y): return x.n.position.length() < y.n.position.length()); _once.hs = hs
+
+func _s_valley(tt_: float, _dt: float) -> void:
+	var k := tt_ / 9.5
+	if S.castle == null: _castle_in()
+	if tt_ < 4.6: S.mood("day", "sunset", sm(0.8, 4.6, tt_))
+	else: S.mood("sunset", "night", clampf((tt_ - 4.6) / 4.2, 0.0, 1.0))
+	_vcam(ez(k)); _herd(tt_, 0.55 * (1.0 - sm(4.5, 7.0, tt_)), S.GOLD); _folk(tt_)
+	if at(0.2, "w1"): _say("For a thousand years, the clockwork beasts carried our water", "and walked our children home.", 3.4)
+	if at(4.9, "w2"): _say("Every evening, each house lit its lanterns.", "Forty-one of them.")
+	var hs: Array = _once.hs
+	var n := clampi(int(sm(4.4, 7.6, tt_) * 1.02 * LAMPS), 0, LAMPS)
+	for i in n:
+		if hs[i].want < 0.5: S.lit(hs[i], true); if i % 2 == 0: sfx("lamp", {"rate": 0.9 + 0.5 * i / LAMPS, "gainK": 0.6})
+
+## fire along a roof, smoke over it
+func _burn(h: Array, k := 1.0) -> void:
+	var q: float = h[3]; var b := Basis(Vector3.UP, h[2]); var u := _rng.randf_range(-1, 1); var ridge := _rng.randf() < 0.55
+	var o: Vector3 = b * (Vector3(u * 2.3, 3.45, _rng.randf_range(-0.2, 0.2)) if ridge else Vector3(u * 2.6, 2.05, 2.3 * (1.0 if _rng.randf() < 0.5 else -1.0))) * q
+	var y := gy(h[0], h[1])
+	KsU.fx(&"fire", [h[0] + o.x, y + o.y, h[1] + o.z, 2, (_rng.randf_range(0.8, 1.9) if ridge else _rng.randf_range(0.5, 1.0)) * k, 0.55])
+	if _rng.randf() < 0.22: KsU.fx(&"smoke", [h[0], y + 4.6 * q, h[1], 1, 2.6 * k, [0.03, 0.028, 0.032], 0.5, 3.6, 3.4])
+
+func _burn_castle() -> void:
+	var c: Vector3 = S.castle.position; var R := Vector2(F.y, -F.x)
+	for n in 3:
+		var q: Array = [[7.0, 13.0], [15.0, 9.5], [22.5, 7.0], [29.0, 4.5]][_rng.randi() % 4]; var u := _rng.randf_range(-1, 1); var p: Vector2 = R * u * q[1] - F * q[1]
+		KsU.fx(&"fire", [c.x + p.x, c.y + q[0], c.z + p.y, 1, _rng.randf_range(2.2, 4.2), 1.0])
+	if _rng.randf() < 0.3: KsU.fx(&"smoke", [c.x, c.y + 34.0, c.z, 1, 11.0, [0.03, 0.026, 0.03], 0.5, 6.0, 7.0])
+
+func _ram_at(i: int, p: Vector3, yaw: float, roll: float, glow := 1.6) -> void:
+	var n: Node3D = _rams[i]; n.visible = true; n.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * 1.5), p)
+	for mi: MeshInstance3D in n.get_meta("m"): mi.set_instance_shader_parameter("ks_inst", Vector4(roll, 0, 0, 0))
+	var q := 0
+	for h: MeshInstance3D in n.get_meta("h"):
+		h.position = Vector3(0.13 * (1 - 2 * q), 0.56, 0.72); q += 1; h.set_instance_shader_parameter("glow", Color(1.0, 0.06, 0.02, glow * 0.6))
+
+func _make_rams() -> void:
+	if not _rams.is_empty(): return
+	var ps: PackedScene = KsData.model("enemies", "kohitsuji")
+	if ps == null: return
+	for k in 22:
+		var n: Node3D = ps.instantiate(); S.add_child(n); _rams.append(n); n.visible = false
+		var ms: Array = n.find_children("*", "MeshInstance3D", true, false); n.set_meta("m", ms)
+		for mi: MeshInstance3D in ms: mi.material_override = World.KS_MAT
+		n.set_meta("h", [S._halo(n, 0.42), S._halo(n, 0.42)])
+
+## a warm light on whoever the picture is about (for this frame)
+func _fill(p: Vector3, e: float, reach: float) -> void:
+	if _glim == null: _glim = OmniLight3D.new(); _glim.light_color = Color(1.0, 0.7, 0.46); _glim.omni_attenuation = 0.8; S.add_child(_glim)
+	_glim.visible = true; _glim.position = p; _glim.light_energy = e; _glim.omni_range = reach
+
+## a ram goes in at a door, and that house's lanterns go out
+func _door(u: float) -> void:
+	var h: Array = _spots[2]; var yw: float = h[2]; var fw := Vector2(sin(yw), cos(yw)); var sd := Vector2(fw.y, -fw.x); var o := Vector2(h[0], h[1])
+	var hit := 0.85; var go := minf(u, hit); var d: float = lerpf(9.0, 3.1 * h[3], (go / hit) ** 1.5)
+	if _rams.size() > 1:
+		var p := o + fw * d; _ram_at(0, g3(p.x, p.y), yw + PI + (0.05 * sin(u * 60.0) if u < hit + 0.3 else 0.0), u * 6.0)
+		var p2 := o + fw * (13.0 - u * 3.4) + sd * 2.6; _ram_at(1, g3(p2.x, p2.y), yw + PI + 0.2, u * 3.0)
+	if u > hit and at(0, "crash"):
+		sfx("storySlam"); sfx("boomBig"); Nb.do("Cam", "shake", [0.6])
+		var q: Vector2 = o + fw * 2.9 * h[3]; var y := gy(q.x, q.y)
+		for i in 16: KsU.fx(&"chunks", [q.x, y + _rng.randf_range(0.4, 2.0), q.y, fw.x * 3.0 + _rng.randf_range(-3, 3), _rng.randf_range(2, 6), fw.y * 3.0 + _rng.randf_range(-3, 3), _rng.randf_range(0.12, 0.34), [0.3, 0.2, 0.12], 2.0, 10.0])
+		KsU.fx(&"smoke", [q.x, y + 1.0, q.y, 4, 1.5, [0.16, 0.13, 0.12], 0.55, 1.2, 1.0]); KsU.fx(&"sparks", [q.x, y + 1.2, q.y, 16, 8.0, [4.0, 2.0, 0.7]])
+		for L in S.lamps: if L.get("house") == h: S.lit(L, false)
+		if not _burning.has(h): _burning.append(h)
+	var jolt := 0.10 * exp(-(u - hit) * 7.0) * sin(u * 70.0) if u > hit else 0.0
+	var gp := o + fw * (d + 1.4) + sd * -3.4; _fill(g3(gp.x, gp.y, 2.6), 3.2 + (4.0 * exp(-(u - hit) * 5.0) if u > hit else 0.0), 11.0)
+	var e := o + fw * 8.6 + sd * -5.4; var l := o + fw * 3.0 + sd * 0.4
+	shoot(g3(e.x, e.y, 1.15 + jolt), g3(l.x, l.y, 1.75), 46.0)
+
+## a mother, her boy by the hand, and an old woman behind them, the fires at their backs
+func _flee(u: float) -> void:
+	var R := Vector2(F.y, -F.x); var a := F * 25.5 + R * 1.5; var yaw := atan2(-F.x, -F.y)
+	for r in _rams: r.visible = false
+	for q in [["mother", 0.0, 0.0, 1.0], ["boy", 0.95, -0.15, 1.3], ["granny", -1.5, 2.6, 0.9]]:
+		var P2: KsStorySet.Puppet = S.person(q[0]); P2.n.visible = true; P2.clear()
+		var p: Vector2 = a + R * q[1] + F * (float(q[2]) - u * 3.4); var ph: float = u * 3.1 * q[3] + q[1]
+		S.stride(P2, ph, 1.35); P2.at(g3(p.x, p.y, 0.04 * absf(sin(ph * PI))), yaw, Vector3(0.12, 0, 0)); S.face(P2, "afraid")
+		if q[0] == "mother": P2.b("uarmL", Vector3(0.1, 0, 0.75)); P2.b("head", Vector3(0, -0.9 * sm(0.5, 0.8, u) * (1.0 - sm(1.3, 1.6, u)), 0))
+		if q[0] == "mother": _carry(P2, 0.35)
+		if q[0] == "boy": P2.b("uarmR", Vector3(-0.3, 0, -2.3)); P2.b("farmR")
+	for i in 3:
+		var p := a + F * (13.0 + i * 1.5 - u * 2.4) + R * (i - 1) * 4.4; if i < _rams.size(): _ram_at(i, g3(p.x, p.y), yaw, u * 3.0)
+	var e := F * (17.0 - u * 1.2) + R * -0.9; var l := a - F * u * 3.0 + R * 0.3
+	shoot(g3(e.x, e.y, 0.85), g3(l.x, l.y, 1.25), 38.0); _fill(g3(e.x, e.y, 2.4) + Vector3(R.x, 0, R.y) * -1.6, 1.8, 14.0)
+
+func _in_fall() -> void:
+	_make_rams(); _give_lamps()
+	_castle_in(); _homes(true); _all(true); S.mood("night"); _count = LAMPS; _burning = []
+	var hs: Array = S.lamps.filter(func(L): return L.get("home"))
+	hs.sort_custom(func(x, y): return x.n.position.length() > y.n.position.length()); _once.hs = hs
+	_num = Kit.label(str(LAMPS), 58, Kit.PAPER, Kit.serif); _num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_num.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7)); _num.add_theme_constant_override("shadow_outline_size", 14)
+	var box := Kit.vbox(-8); box.alignment = BoxContainer.ALIGNMENT_END; box.size_flags_vertical = Control.SIZE_EXPAND_FILL; box.add_child(_num)
+	_num_s = Kit.label("lanterns", 21, Color("#d9c9a4"), Kit.serif); _num_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(_num_s); _num_s.visible = false; _num.text = "%d lanterns" % LAMPS
+	var pad := Control.new(); pad.custom_minimum_size = Vector2(0, _ui.size.y * 0.015); box.add_child(pad); _words.add_child(box)
+
+func _s_fall(tt_: float, _dt: float) -> void:
+	S.mood("night", "fire", sm(0.6, 3.4, tt_)); _vcam(1.0 - 0.25 * ez(tt_ / 9.0)); _herd(tt_, 0.0 if tt_ < 2.6 else 0.0, S.GOLD, sm(0.3, 2.2, tt_))
+	if at(0.4, "roll"): sfx("horn")
+	if at(1.5, "boom"): sfx("boomBig"); Nb.do("Cam", "shake", [0.4])
+	var hs: Array = _once.hs; var out := clampi(int(sm(1.4, 7.4, tt_) * 1.01 * (LAMPS - LEFT)), 0, LAMPS - LEFT)
+	var lit_n := hs.filter(func(L): return L.want > 0.5).size()
+	for L in hs:
+		if lit_n <= LAMPS - out: break
+		if L.want > 0.5 and not L.get("mine") and L.get("house") != _spots[0]:
+			lit_n -= 1; S.lit(L, false); sfx("snuff", {"rate": 0.8 + 0.3 * _rng.randf(), "gainK": 0.8})
+			if not _burning.has(L.house): _burning.append(L.house)
+	var n := hs.filter(func(L): return L.want > 0.5).size()
+	if n != _count: _count = n; _num.text = "%d lanterns" % n
+	for h in _burning: if _rng.randf() < 0.6: _burn(h)
+	if S.castle and tt_ > 1.5: _burn_castle()
+	# from the ground, twice: a door goes in; a family runs
+	if tt_ >= 3.3 and tt_ < 5.0: _door(tt_ - 3.3)
+	elif tt_ >= 5.0 and tt_ < 6.9: _flee(tt_ - 5.0)
 	else:
-		if S.get("kick"): _txt.add_child(_c(Kit.label(str(S.kick).to_upper(), 15, Kit.GOLD2, Kit.serif)))
-		var big := Kit.label(str(S.big), 40, Kit.PAPER, Kit.serif); big.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.custom_minimum_size = Vector2(1100, 0)
-		_txt.add_child(_c(big))
-		var sm := Kit.label(str(S.small), 20, Kit.DIM, Kit.serif); sm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_txt.add_child(_c(sm))
-	if S.get("pos") == "low": pad.custom_minimum_size.y = 150; _txt.add_child(pad)
-	create_tween().tween_property(_txt, "modulate:a", 1.0, 0.6).set_delay(0.12)
-	if S.get("foes") and decor.is_empty(): _raise()
-	if not S.get("foes") and decor.size() and i > 3: _clear_decor()
-	if S.get("fires") and ruin.is_empty(): _build_ruin()
-	if not S.get("fires") and not ruin.is_empty() and i > 2: _drop_ruin()
-	match str(S.get("sfx", "")):
-		"horn":
-			_sfx("horn", {"possessed": true}); _sfx("drum", {"possessed": true}); Nb.do("Cam", "shake", [0.35])
-		"boom":
-			_sfx("boomBig", {"possessed": true, "gainK": 0.6})
-			get_tree().create_timer(1.5).timeout.connect(func(): _sfx("boom", {"possessed": true, "gainK": 0.5}))
-			get_tree().create_timer(2.6).timeout.connect(func(): _sfx("collapse", {"possessed": true, "gainK": 0.6, "big": true}))
-		"drum":
-			_sfx("drum", {"possessed": true}); get_tree().create_timer(0.42).timeout.connect(func(): _sfx("drum", {"possessed": true}))
-		"blade": _sfx("storyBlade", {})
-		"slam":
-			_sfx("storySlam", {})
-			get_tree().create_timer(0.56).timeout.connect(func(): if on: Nb.do("Cam", "shake", [0.55]); _flash.color.a = 0.85)
+		for r in _rams: r.visible = false
+		for k in ["mother", "boy", "granny"]: S.people[k].n.visible = false; S.people[k].get_meta("lamp").n.visible = false
+	if tt_ > 7.6 and at(0, "nine"): sfx("storyToll", {"f": 98}); _num.add_theme_color_override("font_color", Kit.GOLD2)
 
-func _c(n: Control) -> Control:
-	n.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+# ================================================================================================= 4. the key turns backwards
+func _nap_at() -> Vector2: return F * 14.2 + Vector2(F.y, -F.x) * 0.4
+func _in_turn() -> void:
+	S.mood("night"); _homes(false); _all(true)
+	if _bell == null:
+		_bell = _loose_bell(); S.add_child(_bell)
+	_bell.visible = false
+
+## 0 the two asleep | 2.2 the key slows | 4.3 his face: the gold goes out | 5.9 the key again: backwards | 7.3 his face: red
+## 8.4 the bell in the dirt | 9.5 Suzu: "Mochi?" | 11.1 he walks off into the dark
+func _s_turn(tt_: float, dt: float) -> void:
+	var c2 := _nap_at(); var L := g3(c2.x, c2.y); var yaw := atan2(F.x, F.y) - 0.3
+	var fw := Vector3(sin(yaw), 0, cos(yaw)); var sd := Vector3(cos(yaw), 0, -sin(yaw))
+	var stop := 4.2; var back := 5.9; var rise := 7.9
+	if tt_ > 5.6: tt_ = maxf(5.6, tt_ - 1.0); _lag = tt - tt_   # a second more of nothing happening
+	if at(0.2, "w1"): _say("Then, one night, the Iron Shogun stole the Heart that drove them.", "", 3.0)
+	# the key: slower, slower, still; then the wrong way
+	var ang := -(tt_ * 1.5 - (maxf(0.0, tt_ - 1.6) ** 2) * 0.29) if tt_ < stop else -(stop * 1.5 - ((stop - 1.6) ** 2) * 0.29)
+	var q := maxf(0.0, tt_ - back); var j := minf(1.0, q * 1.2)
+	ang += (floorf(q * 3.0) + ez(fposmod(q * 3.0, 1.0) * 1.5)) * 0.8 * j + maxf(0.0, q - 1.4) * 5.0
+	if tt_ > stop and tt_ < back and _held(): ang += 0.05 * sin(tt * 47.0)   # it shudders under your hand
+	_key(_mochi, ang)
+	if tt_ < stop and int(tt_ * (1.9 - tt_ * 0.3)) != int(_once.get("tk", -1)): _once.tk = int(tt_ * (1.9 - tt_ * 0.3)); sfx("clockTick", {"k": 0.3, "tock": _once.tk % 2 == 1})
+	if tt_ > back and int(q * 3.0) != int(_once.get("gr", -1)) and tt_ < rise: _once.gr = int(q * 3.0); sfx("grind")
+	if at(stop, "st"): _music("", 0.12)
+	if at(back, "bk"): _music("fall"); Nb.do("Sfx", "ambience", ["ash"])
+	if at(back, "w2"): _say("And every key in the valley turned backwards.", "", 2.0)
+	if tt_ > stop + 0.2 and tt_ < back - 0.3:   # the same words as in the morning, and nothing happens
+		_ring.label = _hold_words("wind him up"); _ring.k = 0.05 * absf(sin(tt_ * 31.0)) if _held() else 0.0; _ring.dead = true; _ring.down = _held(); _ring.modulate.a = move_toward(_ring.modulate.a, 1.0, dt * 4.0); _ring.queue_redraw()
+	else: _ring.modulate.a = move_toward(_ring.modulate.a, 0.0, dt * 8.0)
+	# Mochi: asleep; dark; then up, stiff, his eyes red; and away
+	_mochi.n.visible = true
+	var u := sm(rise, rise + 0.45, tt_); var off := maxf(0.0, tt_ - 10.6); var tr := sin(tt_ * 43.0) * 0.012 * sm(back, back + 0.4, tt_) * (1.0 - sm(rise + 0.4, rise + 0.9, tt_))
+	S.trot(_mochi, off * 1.9, 0.7 if off > 0.0 else 0.0)
+	if u < 1.0:
+		S.lie(_mochi)
+		if u > 0.0:
+			_mochi.b("body", Vector3(0.12 * sin(u * PI), 0, 0), Vector3(0, -0.2 * (1.0 - u), 0))
+			for l in ["legFL", "legFR", "legBL", "legBR"]: _mochi.b(l, Vector3(-1.47 * (1.0 - u), 0, 0), Vector3(0, 0.033 * (1.0 - u), -0.025 * (1.0 - u)))
+	var mp := L + fw * 1.45 * off * (1.0 if off > 0 else 0.0); mp.y = gy(mp.x, mp.z)
+	_mochi.at(mp, yaw + tr, Vector3(0, 0, tr)); _mochi.b("head", Vector3(lerpf(0.3, -0.08, u), lerpf(0.22, 0.0, u) + tr * 3.0, lerpf(0.12, 0.0, u) + tr * 2.0))
+	_mochi.b("earL", Vector3(0, 0, lerpf(-0.4, 0.5, u))); _mochi.b("earR", Vector3(0, 0, -lerpf(-0.4, 0.5, u)))
+	if tt_ < back: S.eyes(_mochi, S.GOLD, 0.95 * (1.0 - sm(4.55, 5.3, tt_)) * (1.0 if tt_ < 4.5 or fposmod(tt_ * 9.0, 1.0) > 0.3 else 0.35), lerpf(0.42, 0.16, sm(4.6, 5.4, tt_)))
+	else: S.eyes(_mochi, S.RED, 1.5 * sm(7.5, 7.62, tt_) * (1.0 if tt_ > 7.9 or fposmod(tt_ * 13.0, 1.0) > 0.4 else 0.2), lerpf(0.16, 1.0, sm(7.5, 7.75, tt_)))
+	# the bell breaks from its ribbon
+	var bt := tt_ - 8.42; var bp := L + fw * 0.95 + sd * 0.12; var gb: float = gy(bp.x, bp.z) + 0.075
+	if tt_ > 8.4:
+		_mochi.b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001); _bell.visible = true; _bell.scale = Vector3.ONE * 1.5
+		var tf := 0.3; var y := 0.0; var bk := bt
+		if bk < tf: y = 0.55 * (1.0 - (bk / tf) ** 2)
+		else:
+			bk -= tf
+			for v in [1.5, 0.8, 0.4]:
+				var T: float = 2.0 * v / 9.0
+				if bk < T: y = v * bk - 4.5 * bk * bk; break
+				bk -= T
+			if at(0, "b1"): sfx("bell_ring", {"rate": 0.9}); KsU.fx(&"smoke", [bp.x, gb, bp.z, 2, 0.25, [0.4, 0.34, 0.28], 0.4, 0.6, 0.3])
+			if bt > tf + 0.33 and at(0, "b2"): sfx("bell_ring", {"rate": 1.02, "gainK": 0.5})
+		var roll := minf(maxf(0.0, bt - tf) * 0.5, 0.36)
+		_bell.position = Vector3(bp.x, gb + y, bp.z) + sd * roll; _bell.rotation = Vector3(0.5, yaw, -roll * 9.0)
+	else: _mochi.b("bell", Vector3(0.25, 0, 0))
+	# Suzu against his side
+	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear()
+	var wake := sm(8.0, 9.2, tt_); var reach := sm(10.5, 11.3, tt_)
+	var sp := L + sd * 0.66 - fw * 0.3; sp.y = gy(sp.x, sp.z); var sy := yaw + lerpf(0.55, 0.05, wake)
+	sz.at(sp - Vector3(0, 0.31 * 1.5, 0) + Vector3(0, 0.16, 0), sy, Vector3(0, 0, lerpf(0.2, 0.0, wake)))
+	for s in ["L", "R"]: var g := 1.0 if s == "L" else -1.0; sz.b("leg" + s, Vector3(-1.42, 0.14 * g, 0)); sz.b("shin" + s, Vector3(0.25 + 0.2 * (g + 1.0), 0, 0))
+	sz.b("spine", Vector3(lerpf(-0.16, 0.16, wake), 0, lerpf(0.12, 0.0, wake)), Vector3.ZERO); sz.b("head", Vector3(lerpf(0.12, -0.16, wake), 0, lerpf(0.3, 0.06, wake)))
+	sz.b("uarmL", Vector3(-0.42, 0, -0.1)); sz.b("uarmR", Vector3(lerpf(-0.42, -1.5, reach), 0, 0.1)); sz.b("farmL", Vector3(-0.7, 0, -0.35)); sz.b("farmR", Vector3(lerpf(-0.7, -0.1, reach), 0, 0.35 * (1.0 - reach)))
+	sz.b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001)
+	S.face(sz, "asleep" if tt_ < 9.62 else "afraid", 1.0 if tt_ > 10.05 and tt_ < 10.17 else 0.0)
+	if at(9.9, "w3"): _say("“Mochi?”", "", 2.2)
+	# the angles
+	var up := Vector3.UP; var hd: Vector3 = _mochi.world("head", Vector3(0, 0.03, 0.06)); var ky: Vector3 = _mochi.world("key", Vector3(0, 0.1, 0)); var fc: Vector3 = sz.world("head", Vector3(0, 0.14, 0))
+	if tt_ < 2.2:
+		var c := L + sd * 0.3 + up * 0.72; var a := yaw + lerpf(0.42, 0.34, tt_ / 2.2); var d := lerpf(4.3, 3.7, tt_ / 2.2); shoot(c + Vector3(sin(a) * d, 0.35, cos(a) * d), c, 34.0, 6.0, 0.05)
+	elif tt_ < 4.3 or (tt_ >= back and tt_ < 7.3):
+		var n := ez((tt_ - 2.2) / 2.1) if tt_ < back else 1.0 + 0.5 * ez((tt_ - back) / 1.4); var d := lerpf(1.75, 1.3, n); var a := yaw - 0.42
+		shoot(ky + Vector3(sin(a) * d, 0.30, cos(a) * d), ky + sd * 0.16 + up * 0.03, 32.0, 2.1, 0.07)
+	elif tt_ < 8.4:
+		var a := yaw + 0.32; var d := 1.35 - 0.12 * sm(4.3, 5.9, tt_) - 0.12 * sm(7.3, 8.4, tt_); shoot(hd + Vector3(sin(a) * d, lerpf(0.0, -0.12, u), cos(a) * d), hd + sd * 0.1, 34.0, 1.9, 0.07)
+	elif tt_ < 9.5:
+		var c := Vector3(bp.x, gb + 0.1, bp.z) + sd * 0.16; shoot(c + fw * 1.25 + sd * 0.35 + up * 0.10, c + up * 0.05, 32.0, 2.2, 0.07)
+	elif tt_ < 11.1:
+		var a := yaw + 0.42; var d := lerpf(1.75, 1.45, ez((tt_ - 9.5) / 1.6)); shoot(fc + Vector3(sin(a) * d, -0.05, cos(a) * d), fc - up * 0.06, 33.0, 2.3, 0.07)
+	else:
+		var c := sp - fw * 1.9 - sd * 0.95 + up * 1.25; var w := ez((tt_ - 11.1) / 1.9); shoot(c - fw * 0.25 * w, L + fw * 4.0 + sd * 0.35 + up * 0.5, 40.0)
+
+func _loose_bell() -> Node3D:
+	var n := Node3D.new(); var g := StandardMaterial3D.new(); g.albedo_color = Color("#e8ad42"); g.metallic = 0.85; g.roughness = 0.28
+	var s := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.052; sm.height = 0.1; s.mesh = sm; s.material_override = g; n.add_child(s)
+	var r := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.047; tm.outer_radius = 0.058; r.mesh = tm; r.material_override = g; n.add_child(r)
+	var l := MeshInstance3D.new(); var t2 := TorusMesh.new(); t2.inner_radius = 0.007; t2.outer_radius = 0.015; l.mesh = t2; l.material_override = g; l.position.y = 0.058; l.rotation.x = PI / 2; n.add_child(l)
 	return n
 
-func _sfx(n: String, o: Dictionary) -> void: Nb.do("Sfx", "play", [n, o])
+# ================================================================================================= 6. nine lanterns
+const CROWD := [["mother", "mother"], ["boy", "boy"], ["granny", "granny"], ["farmer", "farmer"], ["mother", "m2"], ["farmer", "f2"], ["granny", "g2"], ["boy", "b2"]]
+func _give_lamps() -> void:
+	var i := 0
+	for q in CROWD:
+		var P2: KsStorySet.Puppet = S.person(q[0], q[1])
+		if not P2.has_meta("lamp"): P2.set_meta("lamp", S.lamp(Vector3.ZERO, 0.34, false, 5.0 if i % 2 == 0 else 0.0))
+		P2.n.visible = false; P2.get_meta("lamp").n.visible = false; i += 1
 
-## the clock under the first shot (louder and louder), the bell under the second (three tolls, the last sagging out of tune)
-func _sounds(S: Dictionary, tt: float) -> void:
-	if S.get("sfx") == "tick":
-		var n := int(tt / 0.5)
-		while tick_n <= n and tick_n < 10:
-			_sfx("clockTick", {"k": 0.15 + tick_n * 0.06, "tock": tick_n % 2 == 1, "possessed": true}); tick_n += 1
-	if S.get("sfx") == "toll":
-		var at := [0.15, 1.55, 2.95]
-		while toll_n < 3 and tt >= at[toll_n]:
-			_sfx("storyToll", {"f": 98, "bend": toll_n == 2})
-			if toll_n == 2: Nb.do("Cam", "shake", [0.2])
-			toll_n += 1
+func _in_climb() -> void:
+	S.mood("fire"); _homes(false); _all(false); S.houses.visible = true
+	for k in 4: S.houses.get_child(k).visible = false   # (they stand in the way)
+	for L in S.lamps: if L.get("mine"): L.n.visible = false   # (nine are left, and they are in their hands)
+	_gate(true)
+	_give_lamps()
+	S.lit(_lantern, true, true)
 
-func _gy(x: float, z: float) -> float: return KsU.ground_y(x, z)
+func _carry(P2: KsStorySet.Puppet, lift := 0.0) -> void:
+	P2.b("uarmR", Vector3(lerpf(-0.55, -1.5, lift), 0, 0.08)); P2.b("farmR", Vector3(lerpf(-1.15, -0.7, lift), 0, 0))
+	var L: Dictionary = P2.get_meta("lamp"); L.n.visible = P2.n.visible; S.lit(L, true, true)
+	L.n.global_position = P2.world("handR", Vector3(0, -0.2, 0.03)); L.n.global_position.y = P2.world("handR").y - 0.38
 
-## each shot eases from its start pose to its end pose (V6.2 StoryCine.cam)
-func _camera(i: int, tt: float) -> void:
-	var cam: Camera3D = get_parent().camera
-	if cam == null: return
-	var k := KsCine._in_out_cubic(clampf(tt / float(shots[i].d), 0, 1))
-	var L := func(p: float, q: float) -> float: return lerpf(p, q, k)
-	var C := Nb.node("Captain")
-	var cp := Vector3(C.x, C.y, C.z) if C and C.rig else Vector3(0, _gy(0, 6), 6)
-	var pos := Vector3.ZERO; var look := Vector3.ZERO; var fov := 46.0
-	match str(shots[i].cam):
-		"ruin":
-			var R: Dictionary = ruin_p if ruin_p is Dictionary else {"x": sx * 120, "y": 0.0, "z": sz * 120}
-			var rx := -sz; var rz := sx; var d: float = L.call(62, 48); var o: float = L.call(-22, 14)
-			pos = Vector3(R.x - sx * d + rx * o, 0, R.z - sz * d + rz * o)
-			pos.y = maxf(_gy(pos.x, pos.z) + 4, float(R.y) + L.call(9, 6)); look = Vector3(R.x, float(R.y) + 8, R.z); fov = 40
-		"valley":
-			var ang: float = a + PI * 0.75 + L.call(0, 0.7); var r: float = L.call(124, 94)
-			pos = Vector3(sin(ang) * r, L.call(52, 34), cos(ang) * r); look = Vector3(0, 4, 0)
-		"horizon":
-			var fx := sx * 40; var fz := sz * 40
-			pos = Vector3(fx - sz * 6, _gy(fx, fz) + L.call(5, 7.5), fz + sx * 6)
-			look = Vector3(ruin_p.x, float(ruin_p.y) + L.call(4, 10), ruin_p.z) if ruin_p is Dictionary else Vector3(sx * 150, _gy(sx * 90, sz * 90) + L.call(8, 20), sz * 150)
-			fov = L.call(50, 40)
-		"beasts":
-			var D: Dictionary = dc if dc is Dictionary else {"x": sx * 72, "z": sz * 72}
-			var dl := maxf(Vector2(D.x, D.z).length(), 1.0); var ox: float = D.x / dl; var oz: float = D.z / dl; var d2: float = L.call(17, 10)
-			var px: float = D.x + ox * d2 - oz * 4; var pz: float = D.z + oz * d2 + ox * 4
-			pos = Vector3(px, _gy(px, pz) + L.call(1.8, 2.8), pz); look = Vector3(0, 5, 0); fov = L.call(46, 40)
-		"hamlet":
-			var r2: float = L.call(62, 26)
-			pos = Vector3(sx * r2 + sz * 8, L.call(36, 12), sz * r2 - sx * 8); look = Vector3(0, 3, 0)
-		"captain":
-			var ang2: float = a + L.call(-0.5, 0.35); var r3: float = L.call(5.5, 7.2)
-			pos = cp + Vector3(sin(ang2) * r3, L.call(1.6, 2.4), cos(ang2) * r3); look = cp + Vector3(cos(ang2) * 1.3, 1.5, -sin(ang2) * 1.3); fov = 38
-		_:
-			var ang3: float = a + 0.35 + L.call(0, 0.25); var r4: float = L.call(7.2, 15)
-			pos = cp + Vector3(sin(ang3) * r4, L.call(2.4, 6.5), cos(ang3) * r4)
-			look = cp + Vector3(-sx * L.call(0, 6), L.call(2.6, 4.4), -sz * L.call(0, 6)); fov = L.call(38, 44)
-	cam.global_position = pos
-	if pos.distance_to(look) > 0.01: cam.look_at(look)
-	cam.fov = fov
+const CLIMB_CUT := 2.6
+func _s_climb(tt_: float, _dt: float) -> void:
+	staff = true
+	if at(0.7, "w"): _say("Nine reached your door.")
+	var near := tt_ >= CLIMB_CUT; var sp := 1.05   # out of your own dark house, nine lights on the way to it; then through the gate
+	var c2 := D * ((15.5 - tt_ * sp) if not near else (12.6 - (tt_ - CLIMB_CUT) * sp)) + Vector2(-0.75, 0); var yaw := PI; var ph := tt_ * 1.5
+	cap(g3(c2.x, c2.y), yaw, _walk_pose(ph, 1.12)); _lantern.n.visible = true; _in_hand(_lantern)
+	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear(); var s2 := c2 + Vector2(1.25, 0) - D * 1.5
+	S.stride(sz, ph * 1.6, 0.8); sz.at(g3(s2.x, s2.y), yaw); sz.b("head", Vector3(0.2, 0, 0)); S.face(sz, "sad")
+	sz.b("uarmL", Vector3(-1.1, 0, -0.35)); sz.b("farmL", Vector3(-1.0, 0, 0)); sz.b("uarmR", Vector3(-1.0, 0, 0.35)); sz.b("farmR", Vector3(-1.1, 0, 0)); sz.b("bell")
+	var i := 0
+	for q in CROWD:
+		var P2: KsStorySet.Puppet = S.person(q[0], q[1]); P2.n.visible = true
+		var o: Vector2 = D * (2.0 + i * 1.7) + Vector2([1.5, -0.7, 0.9, -1.2, 1.3, -0.2, 0.8, -0.9][i], 0); var p: Vector2 = c2 + o
+		S.stride(P2, tt_ * 1.55 + i * 0.7, 0.75); P2.at(g3(p.x, p.y), yaw + 0.05 * sin(i)); P2.b("head", Vector3(0.22, 0, 0)); S.face(P2, "sad"); _carry(P2); i += 1
+	if int(ph) != int(_once.get("st", -1)): _once.st = int(ph); sfx("step", {"gainK": 0.5})
+	for k in 3: _burn(_spots[4 + _rng.randi() % 9], 1.35)
+	if not near:
+		var k := ez(tt_ / 3.0); shoot(Vector3(0.12, 1.5, lerpf(0.7, 2.75, k)), Vector3(-0.1, 1.35, 14.0), 42.0); _fill(Vector3(0.0, 1.9, 0.6), 1.2, 6.0)
+	else:
+		var k := ez((tt_ - CLIMB_CUT) / 3.5); shoot(Vector3(lerpf(1.9, 1.5, k), lerpf(1.35, 1.25, k), 4.2), Vector3(-0.1, 1.35, 11.5), 38.0); _fill(g3(s2.x + 0.7, s2.y - 1.5, 1.7), 1.5, 5.0)
+	if _len() - tt_ < 0.8: _fade_to = 1.0; _fade_v = 1.4
 
-# ---- the lord's castle on the horizon, burning (batch 51)
-func _build_ruin() -> void:
-	var side := -0.22
-	var dx := sx * cos(side) - sz * sin(side); var dz := sz * cos(side) + sx * sin(side)
-	var x := dx * 122.0; var z := dz * 122.0; var y := _gy(x, z)
-	var M := StandardMaterial3D.new(); M.albedo_color = Color("#1b1512"); M.roughness = 1.0
-	var Mr := StandardMaterial3D.new(); Mr.albedo_color = Color("#120e0d"); Mr.roughness = 1.0
-	var G := Node3D.new(); G.name = "StoryRuin"
-	var box := func(w: float, h: float, d: float, p: Vector3) -> MeshInstance3D:
-		var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(w, h, d); m.mesh = bm; m.material_override = M
-		m.position = p; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(m); return m
-	var roof := func(w: float, h: float, p: Vector3) -> MeshInstance3D:
-		var m := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.0; cm.bottom_radius = w * 0.78; cm.height = h; cm.radial_segments = 4
-		m.mesh = cm; m.material_override = Mr; m.rotation.y = PI / 4; m.scale = Vector3(1, 1, 0.82); m.position = p
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(m); return m
-	box.call(26, 5, 22, Vector3(0, 2.5, 0))
-	var ty := 5.0; var top: Node3D = null
-	for wh in [[16, 5], [12, 4.2], [8, 3.6]]:
-		box.call(wh[0], wh[1], wh[0] * 0.82, Vector3(0, ty + wh[1] / 2.0, 0)); ty += wh[1]
-		top = roof.call(wh[0] * 1.2, 2.6, Vector3(0, ty + 0.6, 0)); ty += 1.6
-	box.call(50, 3.2, 1.6, Vector3(0, 1.6, 15)); box.call(1.6, 3.2, 34, Vector3(-24, 1.6, -2)); box.call(1.6, 3.2, 34, Vector3(24, 1.6, -2))
-	for px in [-24, 24]: box.call(4.4, 6, 4.4, Vector3(px, 3, 15)); roof.call(5, 2, Vector3(px, 7, 15))
-	G.position = Vector3(x, y - 0.5, z); G.rotation.y = atan2(sx, sz) + PI; G.scale = Vector3.ONE * 1.15
-	get_parent().scene.add_child(G)
-	var fires := []
-	for p in [[-5, 7, 6.6], [4, 8, 6.6], [0, 12.5, 5], [-3, 16.5, 3.3], [3, 10, -6.6], [-6.5, 9, 0], [6.5, 11, 0], [0, 19.5, 0], [-24, 6, 15], [12, 3.5, 15]]:
-		var f := OmniLight3D.new(); f.light_color = Color(1.0, 0.45, 0.12); f.omni_range = 9.0; f.light_energy = 3.0; f.position = Vector3(p[0], p[1], p[2])
-		var glow := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.9; sm.height = 1.8; glow.mesh = sm
-		var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; gm.albedo_color = Color(1.0, 0.55, 0.15); gm.emission_enabled = true; gm.emission = Color(1, 0.5, 0.1); gm.emission_energy_multiplier = 4.0
-		glow.material_override = gm; f.add_child(glow)
-		G.add_child(f); fires.append(f)
-	ruin = {"G": G, "top": top, "fires": fires, "cave": 0.0, "b": 0.6}
-	ruin_p = {"x": x, "y": y + 10.0, "z": z}
+# ================================================================================================= 7. his bell
+func _in_bell() -> void:
+	_music("bell", 1.5); S.mood("night", "ashdawn", 0.4); _homes(false)
 
-func _burn(dt: float, close: bool, tt: float) -> void:
-	for f in ruin.fires:
-		f.light_energy = (3.0 if close else 2.2) * (0.6 + 0.4 * sin(t * 13.0 + f.position.x) * sin(t * 7.3 + f.position.y)) + randf() * 0.6
-		f.get_child(0).scale = Vector3.ONE * (0.7 + 0.5 * randf())
-	var G: Node3D = ruin.G
-	KsU.fx(&"fire", [G.global_position.x, G.global_position.y + 10, G.global_position.z, 2, 4.2, 1.3])
-	if close:
-		ruin.b -= dt
-		if ruin.b <= 0: ruin.b = 0.9 + randf() * 0.8; Nb.do("Cam", "shake", [0.08])
-		if tt > 2.3 and ruin.top:
-			ruin.cave = minf(1.0, ruin.cave + dt * 1.3)
-			ruin.top.position.y -= dt * 7.0 * ruin.cave; ruin.top.rotation.z += dt * 0.5 * ruin.cave
+func _s_bell(tt_: float, _dt: float) -> void:
+	# on the step of your veranda, the others asleep behind her
+	var yaw := 0.12
+	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear()
+	if at(0.6, "w1"): _say("Suzu still has his bell.", "", 2.5)
+	if at(4.2, "w2"): _say("She asks when he is coming home.")
+	sz.at(Vector3(1.75, DECK - 0.31 * 1.5 + 0.05, 2.86), yaw)
+	for s in ["L", "R"]: var g := 1.0 if s == "L" else -1.0; sz.b("leg" + s, Vector3(-1.5, 0.1 * g, 0)); sz.b("shin" + s, Vector3(1.35 + 0.06 * sin(tt_ * 1.3 + g), 0, 0))
+	var up := sm(4.3, 5.2, tt_); var ring := sin(maxf(0.0, tt_ - 2.0) * 13.0) * exp(-maxf(0.0, tt_ - 2.0) * 1.6) * (1.0 if tt_ > 2.0 else 0.0)
+	sz.b("spine", Vector3(0.3, 0, 0.008 * sin(tt_ * 1.7))); sz.b("head", Vector3(lerpf(0.42, -0.2, up), lerpf(0.06, 0.32, up), 0.05))
+	sz.b("uarmL", Vector3(-0.95, 0, -0.46)); sz.b("farmL", Vector3(-0.85, 0, -0.14 + ring * 0.12)); sz.b("uarmR", Vector3(-0.95, 0, 0.46)); sz.b("farmR", Vector3(-0.85, 0, 0.14)); sz.b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001)
+	if _bell == null: _bell = _loose_bell(); S.add_child(_bell)
+	_bell.visible = true; _bell.position = (sz.world("handL") + sz.world("handR")) * 0.5 + Vector3(0, 0.07, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.05; _bell.rotation = Vector3(0, yaw, ring * 0.5); _bell.scale = Vector3.ONE * 1.25
+	S.face(sz, "sad", 1.0 if fposmod(tt_, 3.1) > 2.98 else 0.0)
+	if at(2.0, "ring"): sfx("bell_ring", {"rate": 0.94})
+	if not _once.has("gl"):
+		_once.gl = true
+		if S.lamps.filter(func(L): return L.get("ground")).is_empty():
+			for q in [[0.55, DECK, 2.72, 4.0], [-0.35, DECK, 2.6, 0.0], [-1.0, DECK, 2.8, 4.0], [2.55, DECK, 2.6, 4.0], [3.0, 0.0, 3.7, 0.0], [-2.2, DECK, 2.7, 0.0], [-1.7, 0.0, 3.9, 0.0]]:
+				var L: Dictionary = S.lamp(Vector3(q[0], q[1] + 0.27, q[2]), 0.36, false, q[3]); L.ground = true; L.power = 0.8
+		for L in S.lamps: if L.get("ground"): L.n.visible = true; S.lit(L, true, true)
+	var i := 0
+	for q in [["boy", "boy", 0.05], ["boy", "b2", -1.75]]:
+		var P2: KsStorySet.Puppet = S.person(q[0], q[1]); P2.n.visible = true; P2.clear()
+		P2.at(Vector3(q[2], DECK - 0.31 * 1.5 + 0.12, 2.5), 0.5 if i == 0 else 0.1)
+		for l in ["L", "R"]: P2.b("leg" + l, Vector3(-2.05, 0, 0)); P2.b("shin" + l, Vector3(1.75, 0, 0)); P2.b("uarm" + l, Vector3(-1.0, 0, 0.3 if l == "R" else -0.3)); P2.b("farm" + l, Vector3(-0.6, 0, 0))
+		P2.b("spine", Vector3(0.42, 0, 0)); P2.b("head", Vector3(0.45, 0, 0.12)); S.face(P2, "asleep"); i += 1
+	var hd: Vector3 = sz.world("head", Vector3(0, 0.06, 0)); var k := ez(tt_ / 8.0); var az := yaw + lerpf(0.62, 0.42, k); var d := lerpf(3.0, 1.85, k)
+	var c: Vector3 = hd + Vector3(0, lerpf(-0.24, -0.1, k), 0)
+	shoot(c + Vector3(sin(az) * d, lerpf(0.06, 0.0, k), cos(az) * d), c, 32.0, d * 1.45, 0.06)
 
-func _drop_ruin() -> void:
-	if ruin.has("G") and is_instance_valid(ruin.G): ruin.G.queue_free()
-	ruin = {}
+# ================================================================================================= 8. he comes home
+func _in_home() -> void:
+	S.mood("ashdawn"); _homes(false); _all(false)
+	for q in CROWD: if S.person(q[0], q[1]).has_meta("lamp"): S.person(q[0], q[1]).get_meta("lamp").n.visible = false
+	_lantern.n.visible = false
+	_make_rams()
 
-# ---- the beasts on the ridge: realm 1's own foes stand at the first gate while time is held
-func _raise() -> void:
-	var W := Nb.node("Waves"); var B := Nb.node("Battle"); var E := Nb.node("Enemies")
-	if W == null or B == null or E == null: return
-	var wd: Dictionary = W.make(0, 8)
-	var ids := []
-	for g in wd.get("groups", []):
-		if E.defs.has(g.id) and not (g.id in ids): ids.append(g.id)
-	if ids.is_empty(): return
-	var gates: Array = W.active_gates(0, 1)
-	var path: GamePath = B.path_for(int(gates[0]) if gates.size() else 0)
-	var o := GamePath.Out.new(); var s0 := 0.0
-	var q := 0.0
-	while q < path.L:
-		path.at(q, 0.0, o)
-		if Vector2(o.x, o.z).length() < 74.0: s0 = q; break
-		q += 2.0
-	for k in 7:
-		var e: Variant = E.spawn(ids[k % ids.size()], path, s0 - 4 + k * 2.6, (k % 3 - 1) * 2.4, {"grown": true})
-		if e != null: decor.append(e)
-	if decor.size():
-		var c := Vector2.ZERO
-		for e in decor: c += Vector2(e.x, e.z)
-		c /= decor.size(); dc = {"x": c.x, "z": c.y}
+func _s_home(tt_: float, _dt: float) -> void:
+	var R := Vector2(F.y, -F.x); var yaw := atan2(-F.x, -F.y)
+	if at(3.6, "w"): _say("This morning, he did.")
+	if at(0.3, "hr"): sfx("tread")
+	S.mist(lerpf(34.0, 84.0, sm(0.6, 6.0, tt_)))   # eyes first; the mist gives up the rest
+	var i := 0
+	for n: Node3D in _rams:
+		var row := i / 8; var u := (i % 8) - 3.5
+		var d := 46.0 + row * 7.0 - tt_ * 1.5 + 2.0 * sin(i * 7.7); var p := F * d + R * (u * 3.9 + 1.4 * sin(i * 3.1))
+		_ram_at(i, g3(p.x, p.y), yaw + 0.1 * sin(i * 5.0), tt_, 1.6 * sm(0.4 + 0.09 * i, 0.9 + 0.09 * i, tt_)); i += 1
+	var go := minf(tt_, 6.4); var m := F * (33.0 - go * 1.75) + R * 0.3; var ph := go * 2.0; var stopd := sm(6.2, 6.6, tt_)
+	_mochi.n.visible = true; S.trot(_mochi, ph, 0.75 * (1.0 - stopd)); _mochi.at(g3(m.x, m.y), yaw)
+	_mochi.b("head", Vector3(lerpf(0.22, -0.05, stopd), 0, 0.42 * sm(7.0, 7.5, tt_))); _mochi.b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001); _key(_mochi, tt_ * 6.0)
+	S.eyes(_mochi, S.RED, 1.7)
+	if int(ph) != int(_once.get("st", -1)) and tt_ < 6.3: _once.st = int(ph); sfx("hoof", {"gainK": 0.3 + 0.06 * tt_})
+	if at(7.1, "ask"): sfx("bleat", {"rate": 0.74})
+	if tt_ > 8.9:   # and she sees that it is him
+		var u := tt_ - 8.9; var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear(); S.stride(sz, 0.0, 0.0)
+		var p := F * 12.4; var y0 := atan2(F.x, F.y); sz.at(g3(p.x, p.y), y0)
+		sz.b("uarmL", Vector3(-0.55, 0, -0.42)); sz.b("farmL", Vector3(-1.15, 0, 0)); sz.b("uarmR", Vector3(-0.55, 0, 0.45)); sz.b("farmR", Vector3(-1.15, 0, 0)); sz.b("bell", Vector3(1.9 + 0.25 * sin(u * 11.0) * exp(-u * 1.5), 0, 0))
+		sz.b("spine", Vector3(lerpf(0.06, -0.04, sm(0.2, 0.9, u)), 0, 0)); sz.b("head", Vector3(lerpf(0.24, -0.1, sm(0.15, 0.7, u)), 0, 0.1 * sm(1.0, 1.8, u))); S.face(sz, "sad", 1.0 if u > 1.25 and u < 1.37 else 0.0)
+		if at(8.95, "her"): sfx("bell_ring", {"rate": 0.94, "gainK": 0.6})
+		var fc: Vector3 = sz.world("head", Vector3(0, 0.05, 0)); var a := y0 + 0.28; var ds := lerpf(1.95, 1.7, ez(u / 2.5))
+		shoot(fc + Vector3(sin(a) * ds, -0.06, cos(a) * ds), fc - Vector3(0, 0.12, 0), 33.0, 2.6, 0.06); return
+	var k := ez(tt_ / 9.0); var e := F * lerpf(15.0, 17.2, k) + R * lerpf(-0.9, -0.2, k); var l := m.lerp(F * 36.0, 0.25 * (1.0 - k))
+	shoot(g3(e.x, e.y, lerpf(1.25, 0.85, k)), g3(l.x, l.y, lerpf(1.5, 0.95, k)), lerpf(34, 25, k))
 
-func _clear_decor() -> void:
-	var E := Nb.node("Enemies")
-	for e in decor:
-		e.alive = false
-		if E: E.list.erase(e)
-	decor.clear()
-	if E and E.has_method("render"): E.render()
+# ================================================================================================= 9. stand
+func _in_stand() -> void:
+	S.mood("ashdawn"); _homes(false); _all(false); staff = true
+	_lantern.n.visible = true; _lantern.power = 1.2; S.lit(_lantern, false, true)
+	S.MOODS_RT["realm"] = _realm_mood()
+	_once.len = 99.0
 
-func finish() -> void:
-	on = false
-	_clear_decor(); _drop_ruin()
-	Save.data.get_or_add("story", {}).intro = 1
-	Save.persist()
-	# the First Steps lessons start on their own now (Hud.guide l_want: realm 1, wave 0, prep)
-	for n in [_txt, _tint, _black, _flash]:
-		if is_instance_valid(n):
-			var tw := create_tween(); tw.tween_property(n, "modulate:a", 0.0, 0.7); tw.tween_callback(n.queue_free)
-	_txt = null; _tint = null; _black = null; _flash = null
-	var G := get_parent()
-	G.cine.bars(false)
-	var K := Nb.node("Cam")
-	if K and K.mode == "cine": K.mode = "strategic"
-	var C := Nb.node("Captain")
-	if C and C.rig and C.alive(): C.take_control(G.camera)
+func _realm_mood() -> Dictionary:
+	var r: Dictionary = World.region
+	return {"top": r.sky.zenith, "hor": r.fog.color, "sun": r.sky.sun, "dir": r.sky.sunDir, "night": 0.0, "ember": 0.0, "sunc": r.light.sun, "suni": r.light.sunI, "hs": r.light.hemiSky, "hg": r.light.hemiGround, "hi": r.light.hemiI, "env": 1.0, "sat": 1.0, "fog": r.fog.color, "near": r.fog.near, "far": r.fog.far, "ridge": "#ffffff"}
+
+func _s_stand(tt_: float, dt: float) -> void:
+	var R := Vector2(F.y, -F.x); var yaw := atan2(F.x, F.y); var C := Nb.node("Captain")
+	var me := Vector3(C.x, C.y, C.z) if C and C.rig else g3(F.x * 15.0, F.y * 15.0)
+	if tt_ > 0.7 and hold < 1.0:
+		if _ask(dt, "raise your lantern", true, 1.0 / 1.5): _once.lit = tt_; _once.len = tt_ + 8.6; _music("stand", 0.4); sfx("lamp", {"gainK": 1.5}); Nb.do("Sfx", "ambience", [str(World.region.get("ambience", ""))])
+	else: _ask_out(dt)
+	var li: float = tt_ - _once.lit if _once.has("lit") else -1.0
+	var up := ez(hold)
+	P = _pose({"h": [-0.4, 1.02, 0.2], "b": [0.02, 1.0, 0.05], "e": [0, 0, 1], "free": [lerpf(0.34, 0.36, up), lerpf(0.8, 1.72, up), lerpf(0.2, 0.42, up)], "L": 0.0, "lt": 0.16, "rt": -0.14, "lk": 0.05, "rk": 0.1, "la": 0.08, "ra": 0.08, "spYaw": 0.1 * up, "headPitch": lerpf(0.34, -0.06, up), "spPitch": lerpf(0.08, -0.03, up)})
+	cap(me, yaw, P); _in_hand(_lantern)
+	_lantern.want = up * (1.0 if li < 0 else 1.0); _lantern.on = _lantern.want
+	# the others stand up behind him, and light theirs from his
+	var i := 0
+	for q in CROWD:
+		var P2: KsStorySet.Puppet = S.person(q[0], q[1]); P2.n.visible = true; var o: Vector2 = -F * [0.9, 1.3, 0.8, 1.2, 0.4, 0.4, -0.2, -0.2][i] + R * [-1.8, -2.7, 2.0, 2.9, -3.6, 3.7, -4.5, 4.6][i]
+		var p: Vector2 = Vector2(me.x, me.z) + o; S.stride(P2, 0.0, 0.0); P2.at(g3(p.x, p.y), yaw - 0.05 * R.dot(o)); S.face(P2, "calm" if li > 0.6 else "sad"); P2.b("mouthA", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001); P2.b("head", Vector3(lerpf(0.28, -0.08, sm(0.2, 0.8, li)), 0, 0)); _carry(P2, 0.75 * sm(0.3 + i * 0.12, 0.9 + i * 0.12, li))
+		var L: Dictionary = P2.get_meta("lamp"); S.lit(L, li > 0.35 + i * 0.12, true)
+		if li > 0.35 + i * 0.12 and at(0, "p%d" % i): sfx("lamp", {"rate": 1.0 + i * 0.06, "gainK": 0.8})
+		i += 1
+	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear(); S.stride(sz, 0.0, 0.0); var s2 := Vector2(me.x, me.z) + R * 1.05 + F * 0.2
+	sz.at(g3(s2.x, s2.y), yaw); sz.b("uarmL", Vector3(-1.2, 0, -0.42)); sz.b("farmL", Vector3(-1.0, 0, 0)); sz.b("uarmR", Vector3(-1.2, 0, 0.45)); sz.b("farmR", Vector3(-1.0, 0, 0)); sz.b("bell", Vector3(1.9, 0, 0)); S.face(sz, "sad" if li < 1.0 else "calm"); sz.b("head", Vector3(-0.1, 0.35 * sm(1.0, 1.6, li), 0))
+	S.mood("ashdawn", "sunrise", sm(0.8, 6.0, li))
+	if li >= 0.0: S.mist(lerpf(78.0, 105.0, sm(1.0, 5.0, li)))
+	if li > 4.14 and at(0, "title"): _show_title()
+	# they are still coming: he leads them, out there
+	if li > 0.6 and _rams.size():
+		var n := 0
+		for row in 2:
+			for c in 11:
+				var p := F * (43.0 + row * 6.0 + 1.6 * sin(n * 7.7) - li * 0.75) + R * ((c - 5.0) * 4.1 + 1.3 * sin(n * 3.1)); _ram_at(n, g3(p.x, p.y), yaw + PI + 0.08 * sin(n * 5.0), li, 1.6); n += 1
+		var m := F * (28.5 - li * 0.75) + R * 2.9; _mochi.n.visible = true; S.trot(_mochi, li * 1.3, 0.6); _mochi.at(g3(m.x, m.y), yaw + PI); _mochi.b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001); S.eyes(_mochi, S.RED, 1.6); _key(_mochi, li * 6.0)
+	# in front of him while he lifts it; then round behind him, to look out where they look
+	var k := ez(tt_ / (_once.get("lit", 3.6) + 0.6)); var k2 := ez((li - 1.0) / 3.4); var k3 := sm(4.0, 9.0, li)
+	var az := yaw + lerpf(0.3, 0.12, k) - (PI + 0.12 + 0.16) * k2; var d := lerpf(lerpf(4.6, 5.6, k), 7.4, k2) + 2.6 * sin(k2 * PI) - 0.5 * k3
+	var c := me + Vector3(0, lerpf(lerpf(1.6, 2.0, k), 1.75, k2), 0)
+	shoot(c + Vector3(sin(az) * d, lerpf(-0.45, 0.35, k2) + 0.6 * sin(k2 * PI), cos(az) * d), c + Vector3(F.x, 0.1, F.y) * 9.0 * k2 * k2, lerpf(33, 44, k2))
+	if _title and _len() - tt_ < 0.6: _title.modulate.a = move_toward(_title.modulate.a, 0.0, dt * 2.2)
+	if _len() - tt_ < 0.45: _fade_to = 1.0; _fade_v = 2.6
+
+func _show_title() -> void:
+	_title = Kit.vbox(2); _title.set_anchors_preset(Control.PRESET_FULL_RECT); _title.alignment = BoxContainer.ALIGNMENT_BEGIN; _title.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(_title)
+	var pad := Control.new(); pad.custom_minimum_size = Vector2(0, _ui.size.y * 0.15); _title.add_child(pad)
+	for q in [["CLOCKWORK SIEGE", 92, Color("#2a1410")], ["Nine lanterns left. Keep them lit.", 36, Color("#3a1d14")]]:
+		if q[1] < 50:
+			var key := TitleKey.new(); key.custom_minimum_size = Vector2(0, 34); key.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _title.add_child(key); key.modulate.a = 0.0
+			var tk := key.create_tween(); tk.tween_interval(0.7); tk.tween_property(key, "modulate:a", 1.0, 0.8)
+		var l := Kit.label(q[0], q[1], q[2], Kit.serif_b if q[1] > 50 and Kit.serif_b else Kit.serif); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.add_theme_color_override("font_shadow_color", Color(1.0, 0.95, 0.85, 0.35)); l.add_theme_constant_override("shadow_offset_y", 0); l.add_theme_constant_override("shadow_outline_size", 10 if q[1] > 50 else 6)
+		_title.add_child(l); l.modulate.a = 0.0
+		var tw := l.create_tween(); tw.tween_interval(0.0 if q[1] > 50 else 1.5); tw.tween_property(l, "modulate:a", 1.0, 0.5 if q[1] > 50 else 1.0)
+
+## under the title: his key, lying between two fine lines
+class TitleKey extends Control:
+	func _draw() -> void:
+		var o := size / 2.0; var c := Color("#8a2c14")
+		for s in [-1.0, 1.0]:
+			draw_line(o + Vector2(s * 44.0, 0), o + Vector2(s * 210.0, 0), Color(c, 0.75), 2.0, true)
+			draw_arc(o + Vector2(-13.0, s * 7.0), 6.5, 0, TAU, 24, c, 3.0, true)
+		draw_line(o + Vector2(-10, 0), o + Vector2(24, 0), c, 4.0, true); draw_line(o + Vector2(22, -5), o + Vector2(22, 5), c, 3.0, true)
+
+## the prompt, in the lower bar: a key in a ring that fills while you hold, and what to hold
+class StoryRing extends Control:
+	var k := 0.0; var label := ""; var down := false; var dead := false
+	func _draw() -> void:
+		var f: Font = Kit.serif if Kit.serif else ThemeDB.fallback_font; var col := Color("#d05040") if dead else Kit.GOLD2; var r := 31.0 if not down else 28.0
+		var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x; var o := Vector2(-(w + 88.0) / 2.0 + 31.0, 0)
+		draw_arc(o, r, 0, TAU, 64, Color(col, 0.3), 5.0, true)
+		if k > 0.0: draw_arc(o, r, -PI / 2, -PI / 2 + TAU * k * (-1.0 if dead else 1.0), 64, col, 6.0, true)
+		draw_set_transform(o, sin(k * TAU * 3.5) * 0.5)   # a winding key: two loops on a stem
+		for s in [-1.0, 1.0]: draw_arc(Vector2(s * 7.5, -6.0), 6.5, 0, TAU, 24, col, 3.0, true)
+		draw_line(Vector2(0, -4), Vector2(0, 16), col, 4.0, true); draw_line(Vector2(-4.5, 14), Vector2(4.5, 14), col, 3.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0)
+		draw_string(f, Vector2(o.x + 57.0, 11), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("#e09a88") if dead else Kit.PAPER)

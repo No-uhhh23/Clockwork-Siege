@@ -7,6 +7,9 @@ extends Node
 ## something changes and at every battle start. Finds (ARMS_FIND): check() after a wave is held, realm_won() at a victory;
 ## the WeaponFind cinematic is not ported yet, so a find is granted at once with a note.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 const ARMS_MAX := 24
 const ARMS_STAGE := 5
 const THROW_MAX := 15

@@ -5,6 +5,8 @@ extends RefCounted
 ## A move: {a: wind-up s, from: CapPose, segs: [{to, d, ez}], hit: [first, last seg], r: recovery s, dmg, step, heavy, wide,
 ## quake, segT, strikeEnd, dur, hitT0, hitT1}. Easings E_IN / E_OUT / E_IO are V6.2's.
 
+@warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
+
 enum Ez { IN, OUT, IO, SNAP, LINEAR }
 ## batch 38/39: the katana flurry (FlurryMoves)
 const FLURRY := { a0 = 0.1, a = 0.05, d1 = 0.06, d2 = 0.085, r = 0.3, dmg = 1.25, step = 0.55, grace = 0.16, minFin = 2 }

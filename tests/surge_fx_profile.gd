@@ -46,7 +46,7 @@ func _init() -> void:
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies")
 	var TW: Node = root.get_node("Towers"); var FXn: Node = root.get_node("FX"); var C: Node = root.get_node("Combat"); var T: Dictionary = root.get_node("KsData").table("towers")
 	var S := root.get_node("Save")
-	S.data.story = {"intro": 1}
+	S.data.story = {"intro": 2}
 	S.settings().intros = false; S.settings().tips = false
 	S.settings().quality = tier   # headless has no GPU: Auto would settle on Lite and skip most effects
 	root.get_node("Perf").apply_settings()

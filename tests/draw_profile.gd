@@ -73,7 +73,7 @@ func _init() -> void:
 	for i in 3: await process_frame
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies"); U = root.get_node("Units")
 	var S := root.get_node("Save"); var P := root.get_node("Perf")
-	S.data.story = {"intro": 1}
+	S.data.story = {"intro": 2}
 	S.settings().intros = false; S.settings().tips = false; S.settings().quality = tier
 	P.apply_settings()
 	G.start_battle(realm - 1, null)

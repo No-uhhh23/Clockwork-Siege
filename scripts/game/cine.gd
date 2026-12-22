@@ -6,6 +6,9 @@ extends CanvasLayer
 ## 5.6 s Battle.defeat({final}) shows the results. A captain out of hearts gets a 2.4 s slow-motion moment the same way.
 ## Bots and the title's attract battle end at once (Battle checks Game.bot / attract). Reached as Game.cine.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 var on := false
 var t := 0.0
 var dur := 5.6

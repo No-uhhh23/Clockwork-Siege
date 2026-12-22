@@ -7,6 +7,9 @@ extends Node
 ## Not here yet (other threads): Crowd (batch 30 foes as solids: sep / follow_v / herd_v / press are kept as fields), Frac
 ## (great foes falling before they split), FX/Sfx bodies, the far-LOD meshes (lodGeo).
 
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+
 const SIZE_DPS := {"XS": 5.0, "S": 8.0, "M": 16.0, "L": 34.0, "XL": 70.0, "XXL": 160.0, "BOSS": 600.0}
 const GAIT := {
 	"XS": {"acc": 10.0, "weave": 0.9, "surge": 0.34, "hz": 1.6, "turn": 9.0}, "S": {"acc": 8.0, "weave": 0.8, "surge": 0.3, "hz": 1.3, "turn": 8.0},

@@ -2,6 +2,8 @@ extends Node
 ## Autoload `Meta` (V6.2 section 23 META): commander rank, charms (stored as "relics" in the save), mastery.
 ## Tables: data/rank_titles.json, data/relics.json (charms), data/mastery_t.json.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 var RANK_TITLES: Array = KsData.table("rank_titles")
 var RELICS: Array = KsData.table("relics")
 var MASTERY_T: Array = KsData.table("mastery_t")

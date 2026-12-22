@@ -95,7 +95,7 @@ func _init() -> void:
 	for i in 5: await process_frame
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies")
 	var S := root.get_node("Save")
-	S.data.story = {"intro": 1}; S.settings().intros = false; S.settings().tips = false
+	S.data.story = {"intro": 2}; S.settings().intros = false; S.settings().tips = false
 	G.start_battle(map_i, null)
 	for i in 10: await process_frame
 	E.clear(); horde(n)

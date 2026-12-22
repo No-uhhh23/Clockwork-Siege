@@ -60,9 +60,10 @@ void fragment() {
 			if (abs(hd) < ho * (mix(0.25 + 0.1 * hy, 0.13, hg) + jag)) discard;
 		}
 	}
-	vec3 base = srgb_to_linear(COLOR.rgb);
-	float e = UV.x >= 0.0 ? UV2.x : 0.0;
-	float rgh = UV.x, mtl = UV.y;
+	// (clamped: on a sliver at a silhouette the hardware reads these from outside the triangle, and one absurd value became a white disc in a blurred picture)
+	vec3 base = srgb_to_linear(clamp(COLOR.rgb, 0.0, 1.0));
+	float e = UV.x >= 0.0 ? clamp(UV2.x, 0.0, 6.0) : 0.0;
+	float rgh = UV.x, mtl = clamp(UV.y, 0.0, 1.0);
 	if (ash > 0.5) {   // the plaster (FIN.plaster #ebe6dc) and roof tiles (FIN.tile #2f3740) the stage was built with, at any shade
 		vec3 cs = COLOR.rgb, Ps = vec3(0.9216, 0.902, 0.8627), Ts = vec3(0.1843, 0.2157, 0.251);
 		float kp = dot(cs, Ps) / dot(Ps, Ps), kt = dot(cs, Ts) / dot(Ts, Ts);
@@ -130,10 +131,12 @@ void fragment() {
 		vec3 r1 = cross(dpy, nn), r2 = cross(nn, dpx);
 		float det = dot(dpx, r1);
 		vec3 grad = sign(det) * (dFdx(ksCH) * r1 + dFdy(ksCH) * r2);
-		NORMAL = normalize(abs(det) * nn - grad);
+		vec3 nb = abs(det) * nn - grad; float nl = length(nb);
+		if (nl > 1e-12) NORMAL = nb / nl;   // a sliver seen edge on has no slope: normalizing nothing gave stray black dots
 	}
-	ALBEDO = alb * (1.0 - 0.6 * min(1.0, e));
-	AO = COLOR.a;   // the hero's baked AO (capBakeAO; 1 on every other model)
+	if (!(dot(NORMAL, NORMAL) > 0.25)) NORMAL = vec3(0.0, 0.0, 1.0);   // (or not a number)
+	ALBEDO = clamp(alb * (1.0 - 0.6 * min(1.0, e)), 0.0, 4.0);
+	AO = clamp(COLOR.a, 0.0, 1.0);   // the hero's baked AO (capBakeAO; 1 on every other model)
 	AO_LIGHT_AFFECT = 0.4;
 	ROUGHNESS = ksCR >= 0.0 ? ksCR : clamp(rgh, 0.04, 1.0);
 	float mx = max(alb.r, max(alb.g, alb.b)), mn = min(alb.r, min(alb.g, alb.b)), gild = mtl * smoothstep(0.35, 0.7, (mx - mn) / max(mx, 1e-3));   // gold, brass, bronze

@@ -8,6 +8,8 @@ extends CanvasLayer
 ##   distance meters, so nothing is drawn for them here).
 ## Settings "threat" = false turns it off. Redrawn at ~30 Hz, not every frame (V6.2 batch 33 Perf.ovHz).
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 const THREAT_N := 28
 const HUNT_AT := 5
 const THREAT_SZ := {"XS": 7, "S": 8, "M": 9, "L": 11, "XL": 13, "XXL": 15}

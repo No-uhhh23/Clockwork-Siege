@@ -16,6 +16,8 @@ extends Node
 ## Public API: title(), battle(), victory(), defeat(), want(map_index), boss(id), set_possess(on), set_overdrive(on), surge(),
 ## hold(on) (silence for a cinematic), fire(src), sting(name) -> bool, next_beat(t_min, bar, frac), key_note(deg), heat.
 
+@warning_ignore("shadowed_global_identifier") const KsAu := preload("res://scripts/audio/au.gd")
+
 const SCORE_DIR := "res://assets/music/score/"
 ## layer: heat it comes in at, heat it leaves at, fade in, fade out (seconds), and its level from "just in" to full heat
 const LAYERS := {
