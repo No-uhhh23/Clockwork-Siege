@@ -252,7 +252,7 @@ func _defs() -> void:
 			"keys": func(): return "%s or click the drum below" % K("Enter"),
 			"ui": func(): return Hud.ready_btn if Hud.ready_btn and Hud.ready_btn.is_visible_in_tree() else null,
 			"done": func(): return wave() >= 1},
-		{"id": "sword", "ico": "odachi", "title": "Break rams with your sword", "why": "Every ram you break pays the villagers to build.",
+		{"id": "sword", "ico": "odachi", "title": func(): return "Break rams with your %s" % _held(), "why": "Every ram you break pays the villagers to build.",
 			"keys": func(): return "%s%s%s%s move · %s swing · %s sprint · %s dodge" % [K("W"), K("A"), K("S"), K("D"), K("LMB"), K("Shift"), K("V")],
 			"prog": func(): var n := int(unlock[0]) if unlock.size() else 4; return [mini(n, earn()), n],
 			"target": func(): return foe_p(),
@@ -502,6 +502,11 @@ func point(p: Variant) -> void:
 			s.y = cr.position.y - 30 if s.y < cr.get_center().y else cr.end.y + 30
 	ptr.position = s; ptr.rotation = rot; ptr.visible = true; ptr.queue_redraw()
 
+## the weapon in his hand, by the name the weapon card gives it
+func _held() -> String:
+	var A := Nb.node("Arms")
+	return str(A.stage(A.main()).name).to_lower() if A else "sword"
+
 # ------------------------------------------------------------------ lessons ("First steps")
 func l_want() -> bool:
 	var st: Variant = Save.data.get("story")
@@ -527,7 +532,7 @@ func l_show() -> void:
 		d.color = Kit.GOLD2 if j < l_i else Color("#fff1d6") if j == l_i else Color(1, 1, 1, 0.15)
 		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		l_dots.add_child(d)
-	l_ico.texture = Kit.tex(L.ico); l_title.text = L.title; l_why.text = L.why
+	l_ico.texture = Kit.tex(L.ico); l_title.text = L.title if L.title is String else L.title.call(); l_why.text = L.why
 	_k = ""
 
 func l_render() -> void:
