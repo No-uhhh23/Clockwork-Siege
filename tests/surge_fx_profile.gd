@@ -3,7 +3,8 @@ extends SceneTree
 ## N-foe horde that is topped up as it dies. Runs Game's step itself like tests/surge_profile.gd, and times tower fire,
 ## projectiles, FX, break-aparts, sounds and HUD (mean, 95th percentile, worst ms). Seeded, so two runs compare.
 ##   godot --headless --path . --script tests/surge_fx_profile.gd -- [--n=300] [--steps=600] [--realm=3] [--seed=7] [--hz=60]
-##     [--tier=high] [--enh=12] [--chain=24] [--every=20]
+##     [--tier=high] [--enh=12] [--chain=24] [--every=20] [--barracks=10] [--vow=1]
+## --barracks=N: the first N plots hold barracks (each evolved along another line; --vow=1: up to a vow) instead of guns.
 ## --chain=N: every so many steps the N foes nearest one of them bleed at 1 hp and it is killed: a blood-bloom chain, timed as "~chain".
 ## Also prints the tower damage, kills, shots and sounds, so a speed change that alters play shows up.
 
@@ -20,7 +21,7 @@ func horde(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12; var chain := 0; var every := 20
+	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12; var chain := 0; var every := 20; var barracks := 0; var vow := false
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -32,6 +33,8 @@ func _init() -> void:
 			"seed": sd = int(kv[1])
 			"tier": tier = kv[1]
 			"enh": enh = int(kv[1])
+			"barracks": barracks = int(kv[1])
+			"vow": vow = kv[1] == "1"
 			"chain": chain = int(kv[1])
 			"every": every = int(kv[1])
 	Engine.max_fps = 0
@@ -57,6 +60,13 @@ func _init() -> void:
 	for p in plots:
 		if p is Dictionary and p.get("tower") != null: continue
 		var t: Tower = TW.create(p)
+		if bi < barracks:   # lines spread over the troop kinds: 12 of them before one repeats
+			t.choose("heisha", false)
+			for lv in (3 if vow else 2) if bi != 0 or vow else 0:
+				var opts: Array = t.options()
+				if opts.is_empty(): break
+				t.kp = 1e5; t.choose(opts[[bi, bi / 3, bi][lv] % opts.size()], false)
+			bi += 1; t.enh = enh; t.compute_stats(); continue
 		t.choose(roots[bi % roots.size()], false); bi += 1
 		for lv in 3:
 			var opts: Array = t.options().filter(func(id): return T.has(id) and T[id].st.kind != "units")
@@ -64,7 +74,7 @@ func _init() -> void:
 			t.kp = 1e5; t.choose(opts[(bi / 2 + lv) % opts.size()], false)
 		t.enh = enh; t.compute_stats()
 	var forms := []
-	for t in TW.list: forms.append(t.form)
+	for t in TW.list: forms.append(t.vow if t.vow else t.form)
 	print("SFX towers %d (tier %s): %s" % [TW.list.size(), root.get_node("Perf").key(), ", ".join(forms)])
 	var FR: Node = root.get_node("Frac"); FR.want(null, KINDS)
 	while FR.q.size() or FR._job >= 0 or FR._load != "":
@@ -79,6 +89,7 @@ func _init() -> void:
 		for c in nd.get_children(): stack.append(c)
 		if nd != root and nd.is_processing() and nd.has_method("_process") and nd.get_script() != null:
 			procs.append(nd); nd.set_process(false)
+	if barracks: print("SFX troops %d" % root.get_node("Units").list.size())
 	print("SFX START")
 	var tab := {}; var dt := 1.0 / hz
 	FXn.manual = true
@@ -117,6 +128,10 @@ func _init() -> void:
 		mean[k] = s / tab[k].size() / 1000.0
 	keys.sort_custom(func(a, b): return mean[a] > mean[b])
 	print("SFX %d foes, %d steps, realm %d: kills %d, tower damage %.0f, shots alive %d, sounds %s" % [n, steps, realm, B.stats.kills - k0, dmg, C.projs.size(), root.get_node("Sfx").stats])
+	if barracks:
+		var UL: Array = root.get_node("Units").list; var seen := {}
+		for u in UL: seen[u] = 1
+		print("SFX troops at the end %d (%d different), squads %s" % [UL.size(), seen.size(), TW.list.map(func(t): return t.units.size() + int(t.cap_unit != null))])
 	if chains: print("SFX chains %d, %.1f kills each" % [chains, float(links) / chains])
 	var tot := 0.0
 	for k in keys: if not k.begins_with("("): tot += mean[k]
