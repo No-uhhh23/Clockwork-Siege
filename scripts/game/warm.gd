@@ -111,7 +111,7 @@ func _draw_tower() -> void:
 func idle() -> bool: return _q.is_empty() and _busy.is_empty()
 
 func _sounds() -> void:
-	for d: String in ["res://assets/sfx/", "res://assets/sfx/loops/", "res://assets/sfx/koto/", "res://assets/music/stings/"]:
+	for d: String in ["res://assets/sfx/", "res://assets/sfx/world/", "res://assets/sfx/weapons/", "res://assets/sfx/loops/", "res://assets/sfx/koto/", "res://assets/music/stings/"]:
 		for f in ResourceLoader.list_directory(d):
 			if f.ends_with(".ogg") or f.ends_with(".wav"):
 				var p: String = d + f
