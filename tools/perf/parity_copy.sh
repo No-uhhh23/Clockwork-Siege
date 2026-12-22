@@ -1,5 +1,6 @@
 #!/bin/bash
 # parity_copy.sh <git ref|WORK> <dst dir>: a scratch copy of the game whose effects follow game time, for parity.sh (two versions, number for number)
+# (assets, bin and native in the copy are hard links to the repo: never write into them, replace the file)
 R=$(cd "$(dirname "$0")/../.." && pwd); D=$2
 if [ ! -d $D ]; then mkdir -p $D; cp -al $R/assets $R/data $R/scenes $R/shaders $R/bin $R/native $R/ksnative.gdextension $R/project.godot $R/icon.svg $R/icon.ico $R/icon.svg.import $D/; cp -r $R/.godot $D/.godot; fi
 rm -rf $D/scripts $D/tests
