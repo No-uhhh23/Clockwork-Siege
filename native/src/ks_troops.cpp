@@ -1,11 +1,20 @@
 #include "ks_troops.h"
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <algorithm>
 #include <cmath>
 
 using namespace godot;
 
 namespace {
 struct SN {
+	StringName y{ "y" }, bob{ "bob" }, hurt_t{ "hurt_t" }, lunge_t{ "lunge_t" }, knock_t{ "knock_t" }, spawn_t{ "spawn_t" }, stand_t{ "stand_t" }, hp{ "hp" }, max_hp{ "max_hp" },
+			atk_cd{ "atk_cd" }, ranged_cd{ "ranged_cd" }, alive{ "alive" }, blocker{ "blocker" }, block_t{ "block_t" }, home_x{ "home_x" }, home_z{ "home_z" }, home_yaw{ "home_yaw" },
+			pat_t{ "pat_t" }, pat_x{ "pat_x" }, pat_z{ "pat_z" }, target{ "target" }, kite{ "kite" }, hop_t{ "hop_t" }, boss{ "boss" }, charm_t{ "charm_t" }, smoke{ "smoke" }, big{ "big" }, def{ "def" },
+			scale{ "scale" }, path{ "path" }, s{ "s" }, lane{ "lane" }, slot{ "slot" }, vx{ "vx" }, vz{ "vz" }, pace{ "pace" }, vault_y{ "vault_y" }, spin_k{ "spin_k" }, fire_t{ "fire_t" },
+			t_spd{ "t_spd" }, t_scl{ "t_scl" }, t_arms{ "t_arms" }, tx{ "tx" }, tz{ "tz" }, cap_w{ "cap" }, L{ "L" }, STEP{ "STEP" }, n{ "n" }, rivers{ "rivers" }, lakes{ "lakes" },
+			_new_patrol{ "_new_patrol" }, _reach{ "_reach" }, _hold_more{ "_hold_more" }, _big_spot{ "_big_spot" }, _outer_push{ "_outer_push_u" };
+	String rad_s{ "rad" };
 	StringName x{ "x" }, z{ "z" }, yaw{ "yaw" }, r{ "r" }, dead{ "dead" }, leap_t{ "leap_t" }, cap{ "cap" }, held{ "held" }, vaulting{ "vaulting" }, rad{ "rad" };
 };
 SN *sn = nullptr;   // (made on first use: a global StringName would be built before godot-cpp is ready)
@@ -17,7 +26,9 @@ const double PI_ = 3.14159265358979323846;
 
 void KsTroops::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("separate", "list", "cu", "units", "cap_on", "cx", "cz", "cr"), &KsTroops::separate);
-	ClassDB::bind_method(D_METHOD("set_solids", "xzr", "wall_r", "outer_r"), &KsTroops::set_solids);
+	ClassDB::bind_method(D_METHOD("set_solids", "xzr", "wall_r", "outer_r", "world", "units", "enemies"), &KsTroops::set_solids);
+	ClassDB::bind_method(D_METHOD("squad", "numbers"), &KsTroops::squad);
+	ClassDB::bind_method(D_METHOD("think", "u", "dt"), &KsTroops::think);
 	ClassDB::bind_method(D_METHOD("push", "u", "r"), &KsTroops::push);
 }
 
@@ -68,10 +79,23 @@ void KsTroops::separate(const Array &list, Object *cu, Object *units, bool cap_o
 }
 
 // towers, rocks and groves as [x, z, radius, ...] in Units.solid_push's order; wall_r < 0: no castle
-void KsTroops::set_solids(const PackedFloat64Array &a, double p_wall_r, double p_outer_r) {
+void KsTroops::set_solids(const PackedFloat64Array &a, double p_wall_r, double p_outer_r, Object *world, Object *p_units, Object *p_enemies) {
+	if (!sn) sn = new SN();
 	solids.clear();
 	for (int i = 0; i + 2 < a.size(); i += 3) solids.push_back({ a[i], a[i + 1], a[i + 2] });
 	wall_r = p_wall_r; outer_r = p_outer_r;
+	units = p_units; enemies = p_enemies;
+	paths.clear(); rivers.clear(); lakes.clear();
+	W.load(world);
+	if (!world) return;
+	Array rs = world->get(sn->rivers), ls = world->get(sn->lakes);
+	for (int i = 0; i < rs.size(); i++) {
+		Dictionary v = rs[i];
+		Array nn = v[String("n")];
+		auto g = [&](const char *k) { return double(v[String(k)]); };
+		rivers.push_back({ double(nn[0]), double(nn[1]), g("d"), g("a1"), g("f1"), g("p1"), g("a2"), g("f2"), g("p2"), g("w") });
+	}
+	for (int i = 0; i < ls.size(); i++) { Array v = ls[i]; lakes.push_back({ double(v[0]), double(v[1]), double(v[2]) }); }
 }
 
 // Units.solid_push for a Unit, up to the outer wall's sections: true = it is at that ring (or still vaulting), Units._outer_push does the rest
@@ -96,4 +120,175 @@ bool KsTroops::push(Object *u, double r) {
 	if (x != x0) u->set(sn->x, x);
 	if (z != z0) u->set(sn->z, z);
 	return ring;
+}
+
+// Units._wet: World.wet_at(x, z, 0.3) and not World.on_bridge(x, z)
+bool KsTroops::wet(double x, double z) const {
+	bool w = false;
+	for (const River &v : rivers) {
+		const double t = -v.nz * x + v.nx * z;
+		const double off = v.d + v.a1 * std::sin(v.f1 * t + v.p1) + v.a2 * std::sin(v.f2 * t + v.p2);
+		if (std::abs(v.nx * x + v.nz * z - off) < v.w + 0.3) { w = true; break; }
+	}
+	if (!w) for (const Lake &l : lakes) {
+		const double dx = x - l.x, dz = z - l.z, a = std::atan2(dz, dx);
+		if (std::sqrt(dx * dx + dz * dz) - l.r * (1.0 + 0.1 * std::sin(a * 3.0 + l.x) + 0.06 * std::sin(a * 5.0 - l.z)) < 0.3) { w = true; break; }
+	}
+	if (!w) return false;
+	for (const KsWorld::Br &b : W.br) {
+		const double dx = x - b.x, dz = z - b.z;
+		if (std::abs(dx * b.ax + dz * b.az) <= b.half + 0.6 && std::abs(-dx * b.az + dz * b.ax) <= b.hw + 0.6) return false;
+	}
+	return true;
+}
+
+// Units._reach: the arm's reach and the foe's own body (a big foe's hull is Combat's)
+double KsTroops::reach_of(Object *e, double arm) const {
+	if (e->get(sn->big).booleanize()) return double(units->call(sn->_reach, arm, e));
+	Dictionary d = e->get(sn->def);
+	return arm + double(d.get(sn->rad_s, 0.8)) * 0.5 * f(e, sn->scale);
+}
+
+// the numbers one squad shares this step, in the order Units._squad_nat packs them
+void KsTroops::squad(const PackedFloat64Array &a) {
+	int i = 0;
+	auto g = [&]() { return a[i++]; };
+	Q.cx = g(); Q.cz = g(); Q.r0 = g(); Q.rate = g(); Q.u_rate = g(); Q.reach = g(); Q.reach_in = g(); Q.aoe = g(); Q.standoff = g(); Q.spd_k = g();
+	Q.block = int(g()); Q.ranged = g() != 0; Q.volley_kind = g() != 0; Q.volley = g() != 0; Q.r_range = g(); Q.r_spin = g(); Q.busy = g() != 0;
+	Q.cap_near = g() != 0; Q.medic = g(); Q.cap_x = g(); Q.cap_z = g();
+}
+
+static inline Object *obj(const Variant &v) { return v.get_type() == Variant::OBJECT ? (Object *)v : nullptr; }
+
+// Units._think for a living warrior or automaton that nobody leads: timers, holding foes, where to go, walking, facing.
+// -1: not one of those, nothing touched, the GDScript does it. Else bits: 1 it may shoot or strike now (Units._act), 2 near the captain
+int KsTroops::think(Object *u, double dt) {
+	const SN &S = *sn;
+	const double t_spd = f(u, S.t_spd);
+	if (t_spd <= 0.0 || b(u, S.dead) || f(u, S.stand_t) > 0) return -1;
+	const bool cap = b(u, S.cap);
+	const double scl = f(u, S.t_scl);
+	double x = f(u, S.x), z = f(u, S.z), v;
+	u->set(S.bob, f(u, S.bob) + dt * 6);
+	if ((v = f(u, S.hurt_t)) > 0) u->set(S.hurt_t, v - dt);
+	if ((v = f(u, S.lunge_t)) > 0) u->set(S.lunge_t, std::max(0.0, v - dt * 4));
+	double knock_t = f(u, S.knock_t);
+	if (knock_t > 0) { knock_t -= dt; u->set(S.knock_t, knock_t); }
+	if ((v = f(u, S.spawn_t)) < 1) u->set(S.spawn_t, std::min(1.0, v + dt * 3));
+	const bool near_cap = Q.cap_near && std::abs(x - Q.cap_x) + std::abs(z - Q.cap_z) < 20;
+	Array held = u->get(S.held);
+	const double hp = f(u, S.hp), mh = f(u, S.max_hp);
+	if (hp < mh && held.size() == 0) u->set(S.hp, std::min(mh, hp + mh * 0.06 * dt * (near_cap ? Q.medic : 1.0)));
+	const double atk_cd = f(u, S.atk_cd) - dt * (Q.u_rate * Q.rate), ranged_cd = f(u, S.ranged_cd) - dt * Q.rate;
+	u->set(S.atk_cd, atk_cd); u->set(S.ranged_cd, ranged_cd);
+	// blockers: go out and meet the foe nearest the castle
+	for (int i = held.size() - 1; i >= 0; i--) {
+		Object *e = held[i];
+		if (!b(e, S.alive) || obj(e->get(S.blocker)) != u) held.remove_at(i);
+	}
+	const int block_cap = cap ? 2 : Q.block;
+	const double pat_t = f(u, S.pat_t) - dt;
+	u->set(S.pat_t, pat_t);
+	double pat_x = f(u, S.pat_x);
+	if (pat_t <= 0 || std::isnan(pat_x)) { units->call(S._new_patrol, u); pat_x = f(u, S.pat_x); }
+	double gx = cap ? f(u, S.home_x) : pat_x, gz = cap ? f(u, S.home_z) : f(u, S.pat_z);
+	Variant tv;   // (keeps the foe alive while this runs)
+	if (held.size()) tv = held[0];
+	else { tv = u->get(S.target); Object *q = obj(tv); if (!q || !b(q, S.alive)) tv = Variant(); }
+	Object *tgt = obj(tv);
+	double ex = 0, ez = 0;
+	if (tgt) { ex = f(tgt, S.x); ez = f(tgt, S.z); }
+	if (tgt && held.size() == 0 && hyp(ex - Q.cx, ez - Q.cz) > Q.r0 + 2) { tgt = nullptr; u->set(S.target, Variant()); }
+	const double arm = Q.reach != 0.0 ? Q.reach : 1.6;
+	const bool arms = !cap || b(u, S.t_arms), shoots = Q.ranged && arms;
+	if (tgt && block_cap > 0 && held.size() < block_cap) {
+		if (hyp(ex - x, ez - z) < reach_of(tgt, arm) + 0.8 && !obj(tgt->get(S.blocker)) && !b(tgt, S.kite) && f(tgt, S.hop_t) <= 0 && !b(tgt, S.boss) && f(tgt, S.charm_t) <= 0) {
+			tgt->set(S.blocker, u); tgt->set(S.block_t, 0.0); held.append(tgt);
+		}
+		if (held.size() && held.size() < block_cap) units->call(S._hold_more, u, block_cap);
+	}
+	const bool holds = held.size() > 0;
+	// movement: intercept the target a little ahead of where it walks, else back to the post
+	if (tgt) {
+		double ax = ex, az = ez;
+		Object *P = obj(tgt->get(S.path));
+		if (P && !obj(tgt->get(S.blocker))) {   // GamePath.at_flat
+			auto it = paths.find(P);
+			if (it == paths.end()) {
+				it = paths.emplace(P, Path()).first;
+				Path &q = it->second;
+				q.x = P->get(S.x); q.z = P->get(S.z); q.tx = P->get(S.tx); q.tz = P->get(S.tz); q.cap = P->get(S.cap_w);
+				q.L = f(P, S.L); q.STEP = f(P, S.STEP); q.n = int(P->get(S.n));
+			}
+			const Path &q = it->second;
+			const double s = f(tgt, S.s) + std::min(3.0, hyp(ex - x, ez - z) * 0.35);
+			double lat = f(tgt, S.lane);
+			const double ff = KsWorld::clampd(s, 0.0, q.L) / q.STEP;
+			const int i = std::min(q.n - 2, int(ff));
+			const double t = ff - i;
+			auto lerp = [&](const PackedFloat32Array &p) { const double a = p[i], c = p[i + 1]; return a + (c - a) * t; };
+			if (q.cap.size() == q.n) { const double c = lerp(q.cap); lat = KsWorld::clampd(lat, -c, c); }
+			const double tx = lerp(q.tx), tz = lerp(q.tz);
+			ax = lerp(q.x) - tz * lat; az = lerp(q.z) + tx * lat;
+			if (s > q.L) { ax += tx * (s - q.L); az += tz * (s - q.L); }
+		}
+		const double dx = ax - x, dz = az - z;
+		double l = hyp(dx, dz);
+		if (l == 0) l = 1.0;
+		Dictionary d = tgt->get(S.def);
+		const double trad = double(d.get(S.rad_s, 0.8));
+		double want;
+		if (Q.standoff != 0.0 && shoots) want = std::min(Q.standoff + trad * 0.5, Q.r_range * 0.8);
+		else want = std::max(0.4, std::min(reach_of(tgt, arm) * 0.75, Q.aoe != 0.0 ? Q.aoe * 0.75 + trad * 0.35 : 99.0));
+		const double fan = double((int(u->get(S.slot)) % 5) - 2) * 0.45, ca = std::cos(fan), sa = std::sin(fan), ux = dx / l, uz = dz / l;
+		gx = ax - (ux * ca - uz * sa) * want; gz = az - (ux * sa + uz * ca) * want;
+		if (!shoots && tgt->get(S.big).booleanize()) { PackedFloat64Array p = units->call(S._big_spot, u, tgt, ax, az, Q.reach); gx = p[0]; gz = p[1]; }
+		if (shoots && !holds) {   // batch 36: a shooter fires the moment its target is in range
+			const double dT = hyp(ex - x, ez - z), rg = Q.r_range;
+			if (dT <= rg * 0.92) { gx = x; gz = z; }
+			else { const double k = (dT - rg * 0.82) / dT; gx = x + (ex - x) * k; gz = z + (ez - z) * k; }
+		}
+	}
+	const double sp = t_spd * Q.spd_k * (tgt && !holds ? 1.15 : 1.0) * (!cap && !tgt ? 0.7 : 1.0);
+	double vel = 0.0, vx = 0.0, vz = 0.0;
+	if (knock_t <= 0) {   // Units.steer
+		const double stop_r = tgt ? 0.08 : 0.15, dx = gx - x, dz = gz - z, d = hyp(dx, dz);
+		double pace = f(u, S.pace);
+		if (pace < 0) { pace = 0.9 + UtilityFunctions::randf() * 0.2; u->set(S.pace, pace); }
+		double wx = 0.0, wz = 0.0;
+		if (d > stop_r) { const double q = sp * pace * std::min(1.0, (d - stop_r) / 1.4 + 0.15); wx = dx / d * q; wz = dz / d * q; }
+		const double k = std::min(1.0, dt * (d > stop_r ? 7.0 : 9.0));
+		vx = f(u, S.vx); vz = f(u, S.vz);
+		vx += (wx - vx) * k; vz += (wz - vz) * k;
+		const double nx = x + vx * dt, nz = z + vz * dt;
+		if ((rivers.empty() && lakes.empty()) || !wet(nx, nz) || wet(x, z)) { x = nx; z = nz; }
+		else if (!wet(nx, z)) { x = nx; vz = 0.0; }
+		else if (!wet(x, nz)) { z = nz; vx = 0.0; }
+		else { vx = 0.0; vz = 0.0; }
+		u->set(S.vx, vx); u->set(S.vz, vz); u->set(S.x, x); u->set(S.z, z);
+		vel = hyp(vx, vz);
+	}
+	const double br = cap ? 1.15 : 0.4 * scl;
+	if (push(u, br)) units->call(S._outer_push, u, br, gx, gz);
+	x = f(u, S.x); z = f(u, S.z);
+	const double yaw = f(u, S.yaw);
+	double face;
+	if (tgt) face = std::atan2(ex - x, ez - z);
+	else if (vel > 0.6) face = std::atan2(vx, vz);
+	else { Variant hy = u->get(S.home_yaw); face = hy.get_type() == Variant::NIL ? yaw : double(hy); }
+	const double step = dt * 10, dd = UtilityFunctions::wrapf(face - yaw, -PI_, PI_);   // KsU.ang_approach
+	u->set(S.yaw, std::abs(dd) <= step ? face : yaw + (dd > 0 ? 1.0 : (dd < 0 ? -1.0 : 0.0)) * step);
+	double y = W.ground_y(x, z);
+	const double vy = f(u, S.vault_y);
+	if (vy != 0.0) { y += vy; u->set(S.vault_y, 0.0); }
+	u->set(S.y, y);
+	// batch 31: the minigun's spin
+	const bool own = Q.ranged && !Q.volley_kind && !cap;
+	if (own) {
+		const double fire_t = f(u, S.fire_t);
+		if (Q.r_spin != 0.0) u->set(S.spin_k, KsWorld::clampd(f(u, S.spin_k) + dt * (fire_t > 0 ? 1.0 / Q.r_spin : -0.8), 0, 1));
+		if (fire_t > 0) u->set(S.fire_t, fire_t - dt);
+	}
+	const bool act = atk_cd <= 0 || Q.busy || (Q.ranged && Q.volley) || (ranged_cd <= 0 && (own || (cap && shoots)));
+	return (act ? 1 : 0) | (near_cap ? 2 : 0);
 }

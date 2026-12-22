@@ -44,12 +44,15 @@ var native_on := true             # KsTroops (native/src/ks_troops.cpp) for sepa
 var _nat: Object = null
 var _dry := false                 # this map has no river or lake: nothing to test (read once a step, _see_world)
 var _W: Node = null
+var _fast := false                # living troops nobody leads think in C++ (KsTroops.think)
+var _q_roam := false
+var _q_nat := false               # ... and this squad is one of those
 var _seen := false                # _see_world has run in this step
 # what every troop of a squad asks for, worked out once a squad and step (_squad): nothing in it changes while its troops move
 var _q_t: Variant = null; var _q_st: Variant = null
 var _q_c: Variant = null; var _q_r0 := 0.0; var _q_led := false; var _q_rov: Variant = null; var _q_ro: Variant = null; var _q_det := false
 var _q_cap := false; var _q_medic := 1.0; var _q_hymn := 1.0
-var _q_rate := 1.0; var _q_over := false; var _q_slow := false; var _q_tempo := 0.0
+var _q_volley := false; var _q_rate := 1.0; var _q_over := false; var _q_slow := false; var _q_tempo := 0.0
 var _po := GamePath.Out.new()
 
 func _ready() -> void:
@@ -358,6 +361,7 @@ func _see_world() -> void:
 	_seen = true
 	_W = FoeMath.sys("World")
 	_dry = _W == null or not _W.has_method(&"wet_at") or ("rivers" in _W and _W.rivers.is_empty() and _W.lakes.is_empty())
+	_fast = native_on and _nat != null and _W != null and "rivers" in _W and Enemies.native_on
 	if not (native_on and _nat): return
 	var a := PackedFloat64Array()
 	var TW := FoeMath.sys("Towers")
@@ -369,7 +373,7 @@ func _see_world() -> void:
 		for g in M.get("groves", []): a.append(g[0]); a.append(g[1]); a.append(g[2] * 0.85)
 	var CS := FoeMath.sys("Castle")
 	var wall: bool = CS != null and CS.has_method(&"wall_r")
-	_nat.set_solids(a, CS.wall_r() if wall else -1.0, CS.outer_r() if wall and CS.has_method(&"sec_idx") else -1e9)
+	_nat.set_solids(a, CS.wall_r() if wall else -1.0, CS.outer_r() if wall and CS.has_method(&"sec_idx") else -1e9, _W if _W and "rivers" in _W else null, self, _E())
 
 ## batch 26: steered, not on rails: eased speed, own pace, slows on arrival; batch 27: slides along a shore
 func steer(u: Unit, gx: float, gz: float, sp: float, dt: float, stop_r: float) -> float:
@@ -499,6 +503,47 @@ func _squad(t: Variant) -> void:
 	_q_hymn = 1.3 if AR and AR.power("hymn") > 0 else 1.0
 	_q_over = t.over_t > 0; _q_slow = t.time_slow_t > 0; _q_tempo = t.tempo
 	_q_rate = t.rate_mul()
+	_q_nat = _fast and _q_ro == null and not _q_led and not _q_rov
+	_q_roam = true if st.units.get("roam") else false
+	if _q_nat: _squad_nat(t, st.units)
+
+## the same numbers for KsTroops.think, in KsTroops.squad's order
+func _squad_nat(t: Variant, U: Dictionary) -> void:
+	var R: Variant = U.get("ranged"); var rg := R is Dictionary; var C := _C(); var fx: Dictionary = t.fx
+	_nat.squad(PackedFloat64Array([_q_c.x, _q_c.z, _q_r0, _q_rate, float(U.get("rate", 1)), float(U.get("reach", 1.6)), 0.0,
+		float(U.aoe) if U.get("aoe") else 0.0, float(U.standoff) if U.get("standoff") else 0.0, 1.3 if t.possessed else 1.0, int(U.get("block", 0)),
+		1.0 if rg else 0.0, 1.0 if rg and R.get("volley") else 0.0, 1.0 if _q_volley else 0.0, float(R.range) if rg else 0.0, float(R.spin) if rg and R.get("spin") else 0.0,
+		1.0 if fx.get("flameAura") or fx.get("steamCone") else 0.0, 1.0 if _q_cap else 0.0, _q_medic, C.x if _q_cap else 0.0, C.z if _q_cap else 0.0]))
+
+## Unit.t_spd / t_scl / t_arms, once a unit
+func _new_type(u: Unit) -> void:
+	var T := ty(u.type)
+	u.t_spd = float(T.speed); u.t_scl = float(T.scale); u.t_arms = u.cap and cap_arms(u) != null
+
+## KsTroops.think's rare cases
+func _new_patrol(u: Unit) -> void:
+	u.pat_t = 2.5 + randf() * 3.5
+	var pp := _pat_spot(_q_c.x, _q_c.z, _q_r0 * 0.78, 0.25, 0.75)
+	u.pat_x = pp.x; u.pat_z = pp.y
+
+func _hold_more(u: Unit, block_cap: int) -> void:
+	for e: Foe in _E().in_radius(u.x, u.z, 1.6 + float(u.tower.st.units.get("reach", 1.5)) * 0.4):
+		if u.held.size() >= block_cap: break
+		if e.blocker or e.kite or e.hop_t > 0 or e.boss or e.charm_t > 0: continue
+		if e.smoke and e.reveal_t <= 0 and not _q_det: continue
+		e.blocker = u; e.block_t = 0.0; u.held.append(e)
+
+## batch 36: on a big foe each soldier takes its own place along the body
+func _big_spot(u: Unit, tgt: Foe, ax: float, az: float, reach: float) -> PackedFloat64Array:
+	var CB := KsU.combat()
+	if u.body_e != tgt: u.body_e = tgt; u.body_a = 0.1 + randf() * 0.8
+	var Pt: Vector3 = CB.hull_pt(tgt, u.body_a, 0, 0); var syw := sin(tgt.yaw); var cyw := cos(tgt.yaw)
+	var side := 1.0 if (u.x - Pt.x) * cyw - (u.z - Pt.z) * syw >= 0 else -1.0
+	var w2: float = CB.hull(tgt).r + reach * 0.6
+	return PackedFloat64Array([Pt.x + (ax - tgt.x) + cyw * side * w2, Pt.z + (az - tgt.z) - syw * side * w2])
+
+func _outer_push_u(u: Unit, r: float, gx: float, gz: float) -> void:
+	_outer_push(u, r, gx, gz, KsU.hyp(u.x, u.z), FoeMath.sys("Castle"))
 
 func update_tower(t: Variant, dt: float) -> void:
 	var st: Dictionary = t.st; var U: Variant = st.get("units"); var fx: Dictionary = t.fx
@@ -524,6 +569,7 @@ func update_tower(t: Variant, dt: float) -> void:
 	else: S.fy = NAN
 	if not U.get("roam"): assign(t, dt, t.units + [cu] if cap_free else t.units)
 	elif cap_free: assign(t, dt, [cu])
+	_q_volley = volley
 	_squad(t)
 	for u: Unit in t.units:
 		var px := u.x; var pz := u.z; var dd := u.dead
@@ -561,6 +607,7 @@ func update_tower(t: Variant, dt: float) -> void:
 		if cap_in: cu.x = C.x; cu.z = C.z; cu.y = C.y; cu.yaw = C.yaw; cu.release_all()
 		else:
 			var px := cu.x; var pz := cu.z; var dd := cu.dead
+			if _q_volley: _q_volley = false; _squad(t)   # (the volley is the warriors')
 			update_unit(cu, t, dt, false, manual); no_warp(cu, px, pz, dd, dt)
 	if volley: KsU.sfx("volley", {"x": t.x, "z": t.z, "tower": t, "possessed": t.possessed})
 	if fx.get("globalDetect"):
@@ -589,7 +636,18 @@ func _pat_spot(cx: float, cz: float, R0: float, a0: float, a1: float) -> Vector2
 	if cr < min_r: px *= min_r / maxf(0.1, cr); pz *= min_r / maxf(0.1, cr)
 	return Vector2(px, pz)
 
+## one warrior's step: C++ thinks for most of them (KsTroops.think), _think is its reference and does the rest; _act shoots and strikes
 func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> void:
+	if not is_same(_q_st, t.st) or _q_t != t or _q_over != (t.over_t > 0) or _q_slow != (t.time_slow_t > 0) or _q_tempo != t.tempo: _squad(t)
+	if _q_nat and (u.cap or not _q_roam):
+		if u.t_spd <= 0.0: _new_type(u)
+		var k: int = _nat.think(u, dt)
+		if k >= 0:
+			if k & 1: _act(u, t, dt, volley, k & 2 != 0)
+			return
+	_think(u, t, dt, volley, manual)
+
+func _think(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> void:
 	var st: Dictionary = t.st; var U: Dictionary = st.units; var fx: Dictionary = t.fx; var T := ty(u.type)
 	var E := _E(); var C := _C(); var CB := KsU.combat()
 	u.bob += dt * 6
@@ -612,15 +670,12 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	if u.stand_t > 0:
 		u.stand_t -= dt
 		if u.stand_t <= 0: die2(u, t); return
-	if not is_same(_q_st, st) or _q_t != t or _q_over != (t.over_t > 0) or _q_slow != (t.time_slow_t > 0) or _q_tempo != t.tempo: _squad(t)
 	# regen when idle (batch 15: the captain's banner powers)
 	var near_cap: bool = _q_cap and absf(u.x - C.x) + absf(u.z - C.z) < 20
 	if u.hp < u.max_hp and not u.held.size(): u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.06 * dt * (_q_medic if near_cap else 1.0))
 	u.atk_cd -= dt * (float(U.get("rate", 1)) * _q_rate)
 	u.ranged_cd -= dt * _q_rate
-	# (only a blow struck this step needs it)
-	var dmg_base: float = float(U.get("dmg", 10)) * t.dmg_mul() * (CAP_DMG if u.cap else t.lead_mul) * (_q_hymn if near_cap else 1.0) if u.atk_cd <= 0 else 0.0
-	if U.get("roam") and not u.cap: update_roamer(u, t, dt, dmg_base); return
+	if U.get("roam") and not u.cap: update_roamer(u, t, dt, _dmg_base(u, t, near_cap)); return
 	# ---- blockers: go out and meet the foe nearest the castle ----
 	for i in range(u.held.size() - 1, -1, -1):
 		var e: Foe = u.held[i]
@@ -641,9 +696,7 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	u.pat_t -= dt
 	var roam_free: bool = not (u.cap or is_led or ro or (manual and rov))
 	if u.pat_t <= 0 or is_nan(u.pat_x):
-		u.pat_t = 2.5 + randf() * 3.5
-		var pp := _pat_spot(c.x, c.z, R0 * 0.78, 0.25, 0.75)
-		u.pat_x = pp.x; u.pat_z = pp.y
+		_new_patrol(u)
 	var phx := u.pat_x if roam_free else hx; var phz := u.pat_z if roam_free else hz
 	var tgt: Variant = u.held[0] if u.held.size() else (u.target if KsU.alive(u.target) else null)
 	if tgt and not u.held.size() and KsU.hyp(tgt.x - c.x, tgt.z - c.z) > R0 + 2: tgt = null; u.target = null
@@ -654,13 +707,7 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	if tgt and block_cap > 0 and u.held.size() < block_cap and u.stand_t <= 0:
 		if KsU.hyp(tgt.x - u.x, tgt.z - u.z) < _reach(arm, tgt) + 0.8 and not tgt.blocker and not tgt.kite and tgt.hop_t <= 0 and not tgt.boss and tgt.charm_t <= 0:
 			tgt.blocker = u; tgt.block_t = 0.0; u.held.append(tgt)
-		if u.held.size() and u.held.size() < block_cap:
-			var det := _q_det
-			for e: Foe in E.in_radius(u.x, u.z, 1.6 + float(U.get("reach", 1.5)) * 0.4):
-				if u.held.size() >= block_cap: break
-				if e.blocker or e.kite or e.hop_t > 0 or e.boss or e.charm_t > 0: continue
-				if e.smoke and e.reveal_t <= 0 and not det: continue
-				e.blocker = u; e.block_t = 0.0; u.held.append(e)
+		if u.held.size() and u.held.size() < block_cap: _hold_more(u, block_cap)
 	# movement: intercept the target a little ahead of where it walks, else back to the post
 	var gx := phx; var gz := phz
 	if tgt:
@@ -678,11 +725,7 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 		gx = ax - (ux * ca - uz * sa) * want; gz = az - (ux * sa + uz * ca) * want
 		# batch 36: on a big foe each soldier takes its own place along the body
 		if tgt.big and not shoots:
-			if u.body_e != tgt: u.body_e = tgt; u.body_a = 0.1 + randf() * 0.8
-			var Pt: Vector3 = CB.hull_pt(tgt, u.body_a, 0, 0); var syw := sin(tgt.yaw); var cyw := cos(tgt.yaw)
-			var side := 1.0 if (u.x - Pt.x) * cyw - (u.z - Pt.z) * syw >= 0 else -1.0
-			var w2: float = CB.hull(tgt).r + reach * 0.6
-			gx = Pt.x + (ax - tgt.x) + cyw * side * w2; gz = Pt.z + (az - tgt.z) - syw * side * w2
+			var bs := _big_spot(u, tgt, ax, az, reach); gx = bs[0]; gz = bs[1]
 		# batch 36: a shooter fires the moment its target is in range
 		if shoots and not u.held.size():
 			var dT := KsU.hyp(tgt.x - u.x, tgt.z - u.z); var rg := float(R.range)
@@ -700,11 +743,27 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	u.yaw = KsU.ang_approach(u.yaw, face, dt * 10)
 	u.y = _W.ground_y(u.x, u.z) if _W else KsU.ground_y(u.x, u.z)
 	if u.vault_y: u.y += u.vault_y; u.vault_y = 0.0
-	if R is Dictionary and volley: unit_shoot(u, t, R)
-	# batch 31: magi / archers / gunners fire on their own cadence (the minigun spins up)
+	# batch 31: the minigun spins up while it fires
 	if R is Dictionary and not R.get("volley") and not u.cap:
 		if R.get("spin"): u.spin_k = clampf(u.spin_k + dt * (1.0 / float(R.spin) if u.fire_t > 0 else -0.8), 0, 1)
 		if u.fire_t > 0: u.fire_t -= dt
+	_act(u, t, dt, volley, near_cap)
+
+## a warrior's blow this step (only a blow needs it)
+func _dmg_base(u: Unit, t: Variant, near_cap: bool) -> float:
+	return float(t.st.units.get("dmg", 10)) * t.dmg_mul() * (CAP_DMG if u.cap else t.lead_mul) * (_q_hymn if near_cap else 1.0) if u.atk_cd <= 0 else 0.0
+
+## the shooting and striking half of a warrior's step
+func _act(u: Unit, t: Variant, dt: float, volley: bool, near_cap: bool) -> void:
+	var st: Dictionary = t.st; var U: Dictionary = st.units; var fx: Dictionary = t.fx
+	var E := _E(); var CB := KsU.combat()
+	var R: Variant = U.get("ranged")
+	var tgt: Variant = u.held[0] if u.held.size() else (u.target if KsU.alive(u.target) else null)
+	var arm := float(U.reach) if U.get("reach") else 1.6
+	var dmg_base := _dmg_base(u, t, near_cap)
+	if R is Dictionary and volley: unit_shoot(u, t, R)
+	# batch 31: magi / archers / gunners fire on their own cadence
+	if R is Dictionary and not R.get("volley") and not u.cap:
 		if u.ranged_cd <= 0:
 			var k := 0.18 + 0.82 * u.spin_k if R.get("spin") else 1.0
 			if unit_shoot(u, t, R): u.ranged_cd = 1.0 / (float(R.rate) * k); u.fire_t = 0.6
