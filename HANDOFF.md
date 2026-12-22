@@ -1147,6 +1147,20 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `KsFoeStep.firsts` = a squad's targets in one search. Units: `_see_world` once a step, `_squad` once a squad, `_act` = shooting and
   striking (GDScript for all). GDScript stays reference and fallback (`Units.native_on`): mirror any change to `_think`, `steer`, `separate`,
   `solid_push` or Crowd's troop loop in C++, then compare `surge_fx_profile --barracks=9` with and without `--troops=gd` in a parity copy.
+- **Coins, effects, shots and hits in C++ (Dec 22, same thread, round two)**: ten barracks of one ranged kind (kikanju, renka, namari...) were still
+  110-160 ms a frame on Noah's PC. `KsCoin` / `KsProj` are native objects with the same field names (GDScript reads `p.vx` as before; keep such
+  variables untyped with an explicit `: float` on what is read, `:=` can't infer). GDScript stays the reference and the fallback everywhere.
+  - `KsCoins` = Loot's coin step and drawing (coins lie on the field all wave, up to 1400: that was what slowed long surges).
+  - `KsFx` = FxPool / FxRibbons queues, lights, `muzzle`, `lick`, `trail`, `Ground.mark`'s slot. The pool order is FX.init's order.
+  - `KsShots` = Combat.step, `fire`, `draw`, a warrior's whole ranged shot (`shoot` = Units.unit_shoot) and `strike` = `Combat.hit_enemy` +
+    `Enemies.damage` + `Tower.credit` for a tower's plain shot on a common foe. The captain, a possessed tower, bosses, brutes, wards, shell-backs and shots that
+    bounce, chain, lodge or pin go to the GDScript. **Edit those functions and their C++ copy together.** `Combat.native_hits = false` turns strike off.
+  - `KsTroops.think` also decides whether a common warrior shoots or strikes (Units._act; bit 4 = `_melee` only).
+  - `Combat.projs`, `Combat.pool` and `Loot.coins` are shared with C++: never assign a new array to them, use `assign` / `clear`.
+  - Measure: `surge_fx_profile --barracks=10 --line=<form or vow>` puts one kind on every barracks and prints what piles up each 100 steps.
+    Cloud, scripts per step + frame: kikanju 33.6 -> 18.8 ms, renka 35.9 -> 23.8; kyuba 12.9 now for scale. Parity now also covers gold, coins, tower XP and resonance.
+  - Checked: same battles as before in realms 2, 3, 4, 5, 7, 10, with the release library, without the extension, and with `--troops=gd`.
+    Vowed runs rarely (about 1 in 10) differ from themselves, on the old code too: repeat a mismatch on both sides.
   Cloud, 380 foes + 10 barracks, same thread setting, step + frame: plain ~35 -> ~23 ms, vowed ~33 -> ~21 (Towers 12.5 -> 5.3, Units 6 -> 1.6).
   What is left is mostly their hits, kills and effects. Equally near targets now go to the first in the foe list (V6.2's stable sort); the old
   sort picked arbitrarily, so give the old copy that rule before comparing checksums. Vowed battles rarely flip between two
