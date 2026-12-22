@@ -72,7 +72,9 @@ joypads/ignore_joypad_on_unfocused_application=true
 
 [rendering]
 
-rendering_device/driver.windows="d3d12"
+rendering_device/driver.windows="vulkan"
+rendering_device/fallback_to_d3d12=true
+driver/threads/thread_model=2
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 
 [importer_defaults]
