@@ -81,6 +81,12 @@ func abil_n(slot: String) -> int:
 	var S := st(slot)
 	return mini(12, int(S.u) / GEAR_PER) if int(S.r) >= 0 else 0
 
+## the blade line's weapon before its first form: 0 the farmer's staff until his first sword (found, or sword upgrade 5), 1 a plain sword,
+## 3 a katana from upgrade 10 on, finer ones every 5 (V6.2 had a wooden sword at 10, a step back from steel)
+func sword_look() -> int:
+	var t := look_tier("weapon")
+	if t < 2: return 1 if t == 1 or tier("weapon") >= 0 else 0
+	return maxi(3, t)
 func look_tier(slot: String) -> int: return clampi(int(st(slot).get("u", 0)) / GEAR_PER, 0, 12)
 ## V6.2 armorSetName(): the captain's armour set, from the summed look tiers of his gear
 func armor_set_name() -> String:

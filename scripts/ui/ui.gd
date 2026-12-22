@@ -583,7 +583,7 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	if not A.has(k): return _unknown_card(372)
 	var P: Dictionary = A.PATHS[k]
 	var col := Color(P.col)
-	var lv: int = int(S.lv[k]); var top: int = A.top_idx(k); var si: int = A.stage_idx(k); var S0: Dictionary = P.stages[si]
+	var lv: int = int(S.lv[k]); var top: int = A.top_idx(k); var si: int = A.stage_idx(k); var S0: Dictionary = A.stage_at(k, si)
 	var c: int = A.line_cost(k); var on: bool = S.main == k; var last: int = A.last(k)
 	var can_pick := top >= 1
 	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(372, 0)
@@ -600,7 +600,7 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	v.add_child(Kit.hbox(10, [Kit.icon(S0.ico, col, 44), Kit.vbox(0, [Kit.label(S0.name, 18, Kit.PAPER), Kit.label(sub, 12, Kit.DIM)])]))
 	var track := Kit.hbox(10); track.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in P.stages.size():
-		var s: Dictionary = P.stages[i]
+		var s: Dictionary = A.stage_at(k, i)
 		var got: bool = i <= top
 		var b := TextureButton.new(); b.texture_normal = Kit.tex(s.ico); b.ignore_texture_size = true
 		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED; b.custom_minimum_size = Vector2(34, 34)
@@ -626,8 +626,8 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	var ver := Kit.hbox(6); ver.alignment = BoxContainer.ALIGNMENT_CENTER
 	if can_pick:
 		var prev: int = si - 1 if si > 0 else top; var nxt: int = si + 1 if si < top else 0
-		var lb := Kit.btn("‹", "", func(): if A.pick_form(k, prev): _wredraw(), "", 14); lb.tooltip_text = P.stages[prev].name
-		var rb := Kit.btn("›", "", func(): if A.pick_form(k, nxt): _wredraw(), "", 14); rb.tooltip_text = P.stages[nxt].name
+		var lb := Kit.btn("‹", "", func(): if A.pick_form(k, prev): _wredraw(), "", 14); lb.tooltip_text = A.stage_at(k, prev).name
+		var rb := Kit.btn("›", "", func(): if A.pick_form(k, nxt): _wredraw(), "", 14); rb.tooltip_text = A.stage_at(k, nxt).name
 		ver.add_child(lb); ver.add_child(Kit.vbox(0, [Kit.label("Version %d of %d" % [si + 1, top + 1], 11, Kit.DIM), Kit.label(S0.name, 14, col)])); ver.add_child(rb)
 		ver.tooltip_text = "Carry any version you have won: each one fights at the power of your newest (%s)" % P.stages[top].name
 	if can_pick: v.add_child(ver)

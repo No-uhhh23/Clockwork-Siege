@@ -29,11 +29,21 @@ var vm: Node3D        # the first-person weapon (a copy of the one in his hand)
 var _poses := {}
 
 func paths() -> Dictionary: return KsData.table("arms_paths")
+## the blade line before its first form, by what is in his hand (Armory.sword_look)
+static func first_blade(t: int) -> Dictionary:
+	var S0: Dictionary = KsData.table("arms_paths").blade.stages[0]
+	if t >= 2: return S0
+	var o := S0.duplicate()
+	if t == 0: o.merge({ name = "Staff", ico = "a_staff", desc = "A farmer's staff. It will do until you find a sword. Hold LMB and release to dash straight through your foes." }, true)
+	else: o.merge({ name = "Plain Sword", ico = "a_sword", desc = "Your first sword. Upgrades sharpen every cut. Hold LMB and release to dash straight through your foes." }, true)
+	return o
 func is_melee(k: String = main) -> bool:
 	if Captain.pilot != null: return not (Captain.pa and Captain.pa.on())   # the automaton fights with its own weapon
 	return k in MELEE
 func stage_idx(k: String = main) -> int: return int(si.get(k, 0))
-func stage(k: String = main) -> Dictionary: return paths()[k].stages[clampi(stage_idx(k), 0, paths()[k].stages.size() - 1)]
+func stage(k: String = main) -> Dictionary:
+	if k == "blade" and stage_idx(k) == 0: return first_blade(blade_tier)
+	return paths()[k].stages[clampi(stage_idx(k), 0, paths()[k].stages.size() - 1)]
 
 ## the weapon model for the carried line and form (assets/models/weapons)
 func weapon_id(k: String = main) -> String:

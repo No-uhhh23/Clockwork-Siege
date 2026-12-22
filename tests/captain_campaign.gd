@@ -4,6 +4,7 @@ extends SceneTree
 ## the towers, vows, gold and castle have come; at the end how far he got. Compares balance before and after a change (same --seed).
 ## Run: godot --headless --path . --script tests/captain_campaign.gd -- --realm=1 [--waves=30] [--max_time=1800] [--seed=1] [--line=blade]
 ##   [--clv=1 captain level] [--wlv=0 weapon level] [--gu=0 every gear slot's upgrade] [--gr=-1 rarity] [--rank=0] [--nocap: no captain] [--solo: no towers, a new player's first waves]
+##   [--hold: the castle can't fall below half, for looking at a whole realm's income]
 ## The weapon grows as he plays: two of three Weapon Upgrades go to --line, the third to the shuriken. Always PASSes: a measuring tool.
 const DT := 1.0 / 30.0
 var C: Node; var E: Node; var B: Node; var A: Node; var S: Node
@@ -70,6 +71,7 @@ func _init() -> void:
 			was_down = dn
 		var g0: float = L.gold
 		G.step_sim(DT); t += DT
+		if o.has("hold") and B.gate_max > 0: B.gate = maxf(B.gate, B.gate_max * 0.5)
 		if L.gold > g0: earned += L.gold - g0
 		low = minf(low, B.gate / maxf(1.0, B.gate_max))
 		for g in L.gears.duplicate(): L.take_gear(g, "villager")

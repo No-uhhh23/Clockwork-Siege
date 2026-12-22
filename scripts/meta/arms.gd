@@ -110,7 +110,9 @@ func top_idx(k: String) -> int: return clampi(int(floor(minf(lv_e(k), ARMS_MAX) 
 func stage_idx(k: String) -> int:
 	var top := top_idx(k); var p: Variant = S().pick.get(k)
 	return clampi(int(p), 0, top) if top >= 1 and p != null else top
-func stage(k: String) -> Dictionary: return PATHS[k].stages[stage_idx(k)]
+func stage(k: String) -> Dictionary: return stage_at(k, stage_idx(k))
+## a line's form i as shown to the player: the blade's first is what is really in his hand (staff, plain sword, katana)
+func stage_at(k: String, i: int) -> Dictionary: return CapArms.first_blade(Armory.sword_look()) if k == "blade" and i == 0 else PATHS[k].stages[i]
 func main() -> String: return str(S().main)
 func has(k: String) -> bool:
 	var A := S()

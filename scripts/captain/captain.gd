@@ -473,14 +473,11 @@ func look_stage() -> int:
 	var base: int = CAP_STAGE_BASE[tier]
 	return clampi(maxi(base, mini(1 + (lv() - 1) / 3, base + 3)), 1, 10)
 
-## the weapon in his hand follows his sword gear: the farmer's stick until his first sword (found, or sword upgrade 5), then a plain sword,
-## a katana from sword upgrade 10 on, finer ones every 5 (V6.2 had a wooden sword at 10, a step back from steel). True when it changed
+## the weapon in his hand follows his sword gear (Armory.sword_look: staff, plain sword, katanas). True when it changed
 func sync_blade() -> bool:
 	var Ar := _n("Armory")
-	if not look_from_gear or Ar == null or not Ar.has_method("look_tier"): return false
-	var t: int = Ar.look_tier("weapon")
-	if t < 2: t = 1 if t == 1 or Ar.tier("weapon") >= 0 else 0
-	else: t = maxi(3, t)
+	if not look_from_gear or Ar == null or not Ar.has_method("sword_look"): return false
+	var t: int = Ar.sword_look()
 	if t == arms.blade_tier: return false
 	arms.blade_tier = t
 	return true
