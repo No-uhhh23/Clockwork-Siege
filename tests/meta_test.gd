@@ -35,6 +35,15 @@ func _initialize() -> void:
 	ok(A.grant("tok_armor") and A.st("armor").tok == 1 and A.upgrade("armor") and A.st("armor").u == 1, "token + upgrade")
 	ok(absf(A.power("hp") - (60 + 3)) < 0.001 and A.power("armor") > 22, "power")
 	ok(A.roll(true, 11) != "", "roll")
+	# Arms (Dec 22): an old save's found but never levelled weapons come up to 80% of the best; a lagging line costs 1 a level; a new
+	# find arrives there too; what was levelled is left alone
+	var W: Node = root.get_node("Arms")
+	S.data = S.fresh_save()
+	S.data.arms = {"v": 1, "tok": 3, "main": "bow", "lv": {"blade": 30, "bow": 0, "axe": 7}, "got": {"bow": 1, "axe": 1}, "thr": "kunai", "own": {"kunai": 1}, "tlv": {"shuriken": 10}, "lvk": 2, "fv": 1, "fv42": 1}
+	ok(W.lv("blade") == 30 and W.lv("bow") == 24 and W.lv("axe") == 7 and W.lv("hammer") == 0 and int(W.S().tlv.kunai) == 8 and W.tok() == 3, "old save's weapons catch up: %s" % [W.S().lv])
+	ok(W.line_cost("axe") == 1 and W.line_cost("bow") == W.arms_cost(24) and W.upgrade("axe") and W.lv("axe") == 8 and W.tok() == 2, "catching up costs 1")
+	ok(W.grant("hammer") and W.lv("hammer") == 24 and W.grant("horoku") and int(W.S().tlv.horoku) == 8, "a find arrives at 80%")
+	S.data.arms.lv.bow = 0; ok(W.lv("bow") == 0, "the catch-up of an old save happens once")
 	# Perf
 	var P: Node = root.get_node("Perf")
 	ok(P.TIERS.size() == 5 and P.q("lodD") != null and P.sim_hz() > 0, "perf tiers")

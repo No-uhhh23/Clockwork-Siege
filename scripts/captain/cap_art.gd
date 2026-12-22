@@ -38,9 +38,15 @@ func art() -> String:
 ## Arms.meleeK: the carried form's own swing (dmg, rate, aoe, aoeK, bleed, twin)
 func melee_k() -> Dictionary:
 	var k: String = C.arms.main
-	if k == "blade": return { dmg = 1.0, rate = 1.0 }
-	var st: Dictionary = C.arms.stage(k)
-	return st.get("m", { dmg = 1.0, rate = 1.0 })
+	if k == "blade":
+		var s: int = C.arms.stage_idx(k)
+		if s >= 4 and C.rig and C.rig.weaponL: return CapArms.TWIN_KAT
+		return { dmg = CapArms.BLADE_POWER[clampi(maxi(s, C.arms.top_form(k)), 0, 3)], rate = 1.0 }
+	var m: Dictionary = C.arms.stage(k).get("m", { dmg = 1.0, rate = 1.0 })
+	var tm: Dictionary = C.arms.paths()[k].stages[C.arms.top_form(k)].get("m", m)
+	if float(tm.dmg) > float(m.dmg):   # an older form carried at the newest form's power (V6.2)
+		m = m.duplicate(); m.dmg = tm.dmg
+	return m
 
 func fury_rate() -> float:
 	if art() != "axe": return 1.0
@@ -122,10 +128,14 @@ func flung_land(e) -> void:
 			C.art_kill(e); C.snd("cutKill", { x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")), possessed = true })
 
 # ================================================================= the katana's waves (batch 36/39/47)
-## how fine a katana he holds: -1 = no katana; 0 (the first katana, look 3) .. 1 (look 12)
+## how strong the blade's white slashes are: -1 = none (no katana, or still the plain sword). They are won with the sword line's
+## forms (Dec 22, Noah: "The sword shouldn't have those slice trails yet, those should come later"): the Wind Edge draws the white line
+## and its dash throws a slash, the Gale Nodachi's finisher throws one, the Storm Cleaver's every cut, the Heaven Splitters more
 func katana_k() -> float:
 	if C.rig == null or C.rig.w.get("kind", "") != "katana" or not C.arms.is_melee(): return -1.0
-	return clampf((C.arms.blade_tier - 3) / 9.0 if C.arms.stage_idx("blade") == 0 else 1.0, 0.0, 1.0)
+	return [-1.0, 0.3, 0.55, 0.8, 1.0][clampi(C.arms.stage_idx("blade"), 0, 4)]
+## how many slashes a cut lets fly, by form (+1 for the finisher from the Gale Nodachi on)
+const SLASHES := [0, 0, 0, 1, 2]
 
 func echo(A: Dictionary) -> void:
 	var k0 := katana_k()
@@ -143,7 +153,9 @@ func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
 		if (P0.size() - 1) % st: P.append(P0[P0.size() - 1])
 	var pts := _smooth(P, KWAVE.sub)
 	var M: Dictionary = A.get("M", {})
-	var n := maxi(1, (1 if k < 0.5 else (2 if k < 0.85 else 3)) + (1 if M.get("heavy", 0) else 0) - twin)
+	var form: int = clampi(C.arms.stage_idx("blade"), 0, 4)
+	var n: int = SLASHES[form] + (1 if M.get("heavy", 0) and form >= 2 else 0) - (twin if M.get("heavy", 0) else 0)
+	if n <= 0: return
 	var br := 0.95 + 0.75 * k
 	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * (0.7 + 0.3 * k)
 	var hits: Dictionary = A.get("hits", {}).duplicate()
