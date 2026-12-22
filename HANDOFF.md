@@ -944,7 +944,8 @@ goes to the title. No placeholder scene is left.
   * Faces: `face()`, `hope(P, k)` (hope falling into tears), `cry(P, k)` (open mouth), `tear(P, k)`. The burst door is `_door_bits()`.
   * Ending: `STAND` places the eight neighbours, `SHE` / `HE` where Suzu and Mochi stop; she rings his bell and his eyes are gold for a second.
   * Pictures are read back one frame late now that rendering has its own thread: `story_shot.gd` waits for two `frame_post_draw`.
-  * Critic (fresh eyes, film with sound timing): first round pull 8, clarity 7.5, visuals 7.5, framing 7, characters 6.5, sound 7.5, ending 6.5; all its notes then fixed.
+  * Critic (fresh eyes, film with sound timing): first round pull 8, clarity 7.5, visuals 7.5, framing 7, characters 6.5, sound 7.5, ending 6.5;
+    second, after fixes, 8, 8, 7.5, 7, 7, 8, 6.5. Its biggest notes (gold eyes in close-up, closer last stand, darker dawn) were fixed after it, not scored.
   * Found on the way, fixed for the whole game: stray black dots on roof edges (vertex colours read below zero at antialiased edges, and a
     normalize of nothing in ks_castle_holes); never raise an interpolated colour to a power without `max(c, 0)`.
 - **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge
