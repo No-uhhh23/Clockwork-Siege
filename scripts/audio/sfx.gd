@@ -19,6 +19,10 @@ const AUD_FAR := 125.0
 const AUD_AIR := 20.0
 const AUD_KEEP_MIN := 0.3
 const POOL := 64
+## The sound lists: V6.2's bake, then the redesigned sounds (tools/sfx/, world = towers, foes, castle, menus...; weapons = the
+## captain's arms). Their entries may add: dir = subfolder of assets/sfx holding the takes; lv = [_, _, most voices, window s, pitch
+## spread] for a foley key (overrides data/foley_lv.json).
+const MANIFESTS := ["sfx.json", "sfx_world.json", "sfx_weapons.json"]
 const SFX_UI := ["ui", "deny", "select", "confirm"]
 const SFX_BIG := ["boomBig", "cannonBig", "thunder", "towerBreak", "gateHit", "siegeHit", "towerHurt", "rocketLaunch", "plateBreak", "collapse", "godA", "godB", "godC"]
 const SFX_KEEP := ["waveCall", "chargeCall", "giantCall", "warlordCall", "standCall", "heartCall", "dreadCall", "siege50", "defeatSting", "heartSting",
@@ -79,9 +83,14 @@ var _t_last := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	KsAu.setup_buses()
-	var f := FileAccess.get_file_as_string("res://assets/sfx/sfx.json")
-	_man = JSON.parse_string(f) if f != "" else {}
-	_foley_lv = _table("foley_lv")
+	_foley_lv = _table("foley_lv").duplicate()
+	for file: String in MANIFESTS:   # a later manifest replaces the same key of an earlier one
+		if not FileAccess.file_exists("res://assets/sfx/" + file): continue
+		var m: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sfx/" + file))
+		if not m is Dictionary: continue
+		_man.merge(m, true)
+		for k: String in m:
+			if m[k] is Dictionary and m[k].has("lv"): _foley_lv[k] = m[k].lv
 	_rate = _table("sfx_rate")
 	_cls = _table("sfx_cls")
 	_aud = _table("aud")
@@ -419,7 +428,9 @@ func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName
 	last_played = key
 	return true
 
-static func _take_path(key: String, i: int) -> String: return "res://assets/sfx/%s.%d.ogg" % [key.replace("|", "__"), i]
+func _take_path(key: String, i: int) -> String:
+	var d: String = _man[key].get("dir", "")
+	return "res://assets/sfx/%s%s.%d.ogg" % [d + "/" if d != "" else "", key.replace("|", "__"), i]
 
 ## the sounds a battle keeps firing: loaded on a worker thread at start, a decoder ready in each
 func _warm() -> void:
