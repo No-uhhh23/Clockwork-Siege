@@ -312,6 +312,9 @@ TowerMenu (U inside a tower: next form if ready, else the panel over a stopped g
 `scripts/hud/poss_hud.gd` (`Hud.poss`: crosshair, hit marker via Bus possessHit, overdrive bar + charges, durability,
 Evolve U / Upgrade G strip, spin-up, castle alert, streak, radar centred on the tower). Clicking plots / towers in the 3D
 view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` and `Hud.select(tower)`.
+- "Raise a tower" and "Reset" cards show one flat symbol per branch, not a model (Noah, Dec 22: symbols of what the type does):
+  `BRANCH_ICO` -> `assets/ui/icons/s_barracks|s_magic|s_arsenal.svg` (hand-made, white, 512 px, mipmaps; tinted by the branch colour).
+  Evolve and vow cards still show the real model.
 - Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
   calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
