@@ -133,9 +133,11 @@ void fragment() {
 	AO = COLOR.a;   // the hero's baked AO (capBakeAO; 1 on every other model)
 	AO_LIGHT_AFFECT = 0.4;
 	ROUGHNESS = ksCR >= 0.0 ? ksCR : clamp(rgh, 0.04, 1.0);
-	{ float mx = max(alb.r, max(alb.g, alb.b)), mn = min(alb.r, min(alb.g, alb.b)); METALLIC = mtl * mix(1.0, 0.42, smoothstep(0.35, 0.7, (mx - mn) / max(mx, 1e-3))); }   // gold and bronze keep their own colour in shade: as a full mirror they turn the green of the ground
+	float mx = max(alb.r, max(alb.g, alb.b)), mn = min(alb.r, min(alb.g, alb.b)), gild = mtl * smoothstep(0.35, 0.7, (mx - mn) / max(mx, 1e-3));   // gold, brass, bronze
+	METALLIC = mix(mtl, 0.4, gild);   // as full mirrors they turn the green of the ground
 	EMISSION = base * e * emit_gain + charge_col * charge * (0.1 + min(e, 2.0) * 0.32) + vec3(1.0, 0.35, 0.08) * heat * smoothstep(0.0, 1.0, UV.y) * 0.6;
 	KS_AMBIENT   // V6.2 hemi + env-map ambient (KsLook.ambient)
+	IRRADIANCE.rgb = mix(IRRADIANCE.rgb, vec3(dot(IRRADIANCE.rgb, vec3(0.3, 0.5, 0.2))) * vec3(1.35, 1.2, 1.05), gild * 0.85);   // ... and in shade they keep their own warm colour
 }
 
 void light() { KS_CEL_LIGHT(false) }   // V6.2 soft cel lighting (shaders/ks_cel.gdshaderinc)

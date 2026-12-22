@@ -1,7 +1,7 @@
 // Exports the castle's looks from V6.2 (section 20 CASTLE): every relic stage 1..50, the castle works' dressing, the cannon
 // turntables, the outer wall sections and the spike ring, and the keep weapons. GLBs go to <outDir>/castle/ (NOT the Godot project:
 // tools/castle_pack.gd turns them into compressed Godot scenes in assets/castle/, ~5x smaller than the GLBs).
-// usage: node export_castle.js <outDir> [stages|works|perim|guns|keep|boons|asc|banners ...] [--ash]
+// usage: node export_castle.js <outDir> [stages|works|perim|guns|keep|boons|asc|gold|banners ...] [--ash]
 //   stage_<s>.glb       nodes body (shapes + spin parts), kit (the castle kit's shapes), kit_det (its fine relief, hidden on low tiers)
 //   stage_<s>.json      wallH, top, weaponAt, shrine, vents, pillars, gates, keepSpec, wr, S, k, cannons (works slots), sniper windows
 //   works_<s>.glb       meshes <piece>_body / _kit / _kit_det per works piece: cannon_1..6 (timber platforms, tiers 1-2), bell, forge, shrine_1..4, gate_1..5,
@@ -60,7 +60,7 @@ const SUF = ASH ? '_ash' : '';
       if (!window.PREC) return P0.call(this, B, key, W, gen);
       const o = this.n, a = this.I0.length, b = this.I1.length;
       P0.call(this, B, key, W, gen);
-      const p = KB.cache.get(key), id = window.PID(key); window.PLIB[id] = p;
+      const p = KB.cache.get(key), id = window.PID(key); window.PLIB[id] = p; const use = (window.PUSE = window.PUSE || {})[key] = window.PUSE[key] || { shapes: p.I0.length / 3, relief: p.I1.length / 3, copies: 0 }; use.copies++;
       (this._prec = this._prec || []).push({ id, M: this.M.slice(), o, n: p.n, a, ae: this.I0.length, b, be: this.I1.length });
     };
     const M0 = KB.prototype.mesh;
@@ -125,9 +125,10 @@ const SUF = ASH ? '_ash' : '';
     const r = await p.evaluate(async () => {
       const root = new KX.T.Object3D(); root.name = 'kitp'; let n = 0;
       for (const id in window.PLIB) { const m = window.PLIB[id].mesh('castleK'), g = new KX.T.Group(); g.add(m); const node = XC.split(g, 'p_' + id); root.add(node); n++; }
-      return { glb: await XC.glb(root), n };
+      return { glb: await XC.glb(root), n, use: window.PUSE };
     });
     save('kitp' + SUF, r.glb); console.log('\nkit prototypes', r.n);
+    if (process.env.COSTS) for (const [k, u] of Object.entries(r.use).sort((a, b) => (b[1].shapes + b[1].relief) * b[1].copies - (a[1].shapes + a[1].relief) * a[1].copies).slice(0, 30)) console.log(k.slice(0, 60).padEnd(60), 'shapes', u.shapes, 'relief', u.relief, 'x', u.copies);
   }
   // ---- outer wall + spike ring: V6.2's own rebuildPerim with every section standing, at 7 stages (the ring widens with the stage) ----
   // perim_<b>_<m>.glb: nodes wall_<j>_body/kit/kit_det for the 8 sections (j = sector, angle j*45 deg), spikes (all 8 sections merged;
@@ -202,8 +203,8 @@ const SUF = ASH ? '_ash' : '';
   // (one closed port plate), ward_<wl>_<v> (a crystal on its plinth, turned for a = 0.2: Godot turns it by -(a - 0.2)),
   // sky_<treb|mortar|missile> (the frame / rack), sky_arm, sky_barrel, sky_stone. gold_<s>.glb (stages 1..50): gold_0..gold_7 in the
   // castle's frame (gold_4 = the lanterns of ONE gate at angle pi/2: Godot turns a copy to each gate).
-  if (want('asc')) {
-    const r = await p.evaluate(async () => {
+  if (want('asc') || want('gold')) {   // 'gold': only the golden roofs (gold_<s>, honours STAGES)
+    const r = await p.evaluate(async ([doAsc, doGold, SL]) => {
       const C = K.Castle, out = {}, T = KX.T, GUNL = [1, 4, 6, 9, 10, 11];
       const root = new T.Object3D(); root.name = 'asc';
       const put = (name, fn) => { const n = XC.piece(name, fn, 800); if (n.children.length) root.add(n); };
@@ -247,9 +248,9 @@ const SUF = ASH ? '_ash' : '';
         put('sky_treb', B => SM.buildTreb(B)); put('sky_mortar', B => SM.buildMortarBed(B)); put('sky_missile', B => SM.buildRack(B));
         put('sky_arm', B => SM.buildArm(B)); put('sky_barrel', B => SM.buildBarrel(B));
       }
-      out.asc = await XC.glb(root);
+      if (doAsc) out.asc = await XC.glb(root);
       // the golden roofs, stage by stage (they sit on the keep's top and the wall's crown)
-      for (let st = 1; st <= 50; st++) {
+      if (doGold) for (const st of SL) {
         K.castleStage(st, {}, null); C.P.asc.gold = 8;
         const g = new T.Object3D(); g.name = 'gold_' + st;
         const ga0 = C.gateAngles;
@@ -261,7 +262,7 @@ const SUF = ASH ? '_ash' : '';
         out['gold_' + st] = await XC.glb(g);
       }
       return out;
-    }).catch(e => ({ err: String(e) + (e.stack || '') }));
+    }, [want('asc'), want('asc') || want('gold'), SL]).catch(e => ({ err: String(e) + (e.stack || '') }));
     if (r.err) console.log('\nasc FAIL', r.err.slice(0, 600));
     else { for (const k in r) save(k + SUF, r[k]); console.log('\nasc', Object.keys(r).length); }
   }

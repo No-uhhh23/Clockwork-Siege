@@ -6,16 +6,16 @@
   const at = (t, f) => { const o = HD.tol; HD.tol = Math.max(o, t); try { f(); } finally { HD.tol = o; } };
 
   // an open gear lying in XZ: a toothed rim, curved spokes, a domed hub with bolts
-  MB.prototype.bigGear = function (rO, rI, teeth, th) { const n = rO > 1 ? 6 : 5; at(rO * 0.012, () => {
-    const d = TAU / teeth, prof = [[0, 0], [0.14, 0.75], [0.22, 1], [0.44, 1], [0.52, 0.75], [0.66, 0]], an = [], tr = []; for (let i = 0; i < teeth; i++) for (const [a, k] of prof) { an.push((i + a - 0.33) * d); tr.push(k); }
+  MB.prototype.bigGear = function (rO, rI, teeth, th) { const big = rO > 1, n = big ? 6 : 5; at(rO * (big ? 0.02 : 0.035), () => {
+    const d = TAU / teeth, prof = big ? [[0, 0], [0.14, 0.75], [0.22, 1], [0.44, 1], [0.52, 0.75], [0.66, 0]] : [[0, 0], [0.18, 1], [0.48, 1], [0.66, 0]], an = [], tr = []; for (let i = 0; i < teeth; i++) for (const [a, k] of prof) { an.push((i + a - 0.33) * d); tr.push(k); }
     const y = th / 2, b = th * 0.18, w = (rO - rI), ri = rI - w * 1.05, ring = (f, yy) => an.map((a, i) => { const r = f(tr[i]); return [cos(a) * r, yy, sin(a) * r]; }), T = k => lerp(rI, rO, k);
     this.surf([ring(() => ri, -y * 0.7), ring(() => ri + b, -y), ring(k => T(k) - b, -y), ring(T, -y + b), ring(T, y - b), ring(k => T(k) - b, y), ring(() => ri + b, y), ring(() => ri, y * 0.7)], { close: true, loop: true, angle: 38 });
-    this.push().torus(ri + w * 0.55, th * 0.09, 40, 4).pop(); const hr = rO * 0.24;
-    this.revolve([[0, -y * 1.5], [hr * 0.6, -y * 1.45], [hr, -y], [hr * 1.05, 0], [hr, y], [hr * 0.6, y * 1.45], [0, y * 1.7]], 20, { angle: 50 });
-    for (let i = 0; i < n; i++) { const a = i / n * TAU, p = (r, q) => [cos(a + q) * r, 0, sin(a + q) * r]; this.sweep([p(hr * 0.8, 0), p(lerp(hr, ri, 0.5), 0.22), p(ri + w * 0.3, 0.12)], [rO * 0.075, rO * 0.05, rO * 0.07], { n: 8, sub: 3, flat: [th * 0.55 / (rO * 0.12), 1] }); for (const s of [-1, 1]) this.push().t(cos(a + 0.5) * hr * 0.72, s * y * 1.3, sin(a + 0.5) * hr * 0.72).sphere(rO * 0.028).pop(); } }); return this; };
+    if (big) this.push().torus(ri + w * 0.55, th * 0.09, 32, 3).pop(); const hr = rO * 0.24;
+    this.revolve([[0, -y * 1.5], [hr * 0.6, -y * 1.45], [hr, -y], [hr * 1.05, 0], [hr, y], [hr * 0.6, y * 1.45], [0, y * 1.7]], big ? 18 : 10, { angle: 50 });
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, p = (r, q) => [cos(a + q) * r, 0, sin(a + q) * r]; this.sweep([p(hr * 0.8, 0), p(lerp(hr, ri, 0.5), 0.22), p(ri + w * 0.3, 0.12)], [rO * 0.075, rO * 0.05, rO * 0.07], { n: big ? 8 : 6, sub: 2, flat: [th * 0.55 / (rO * 0.12), 1], caps: 'none' }); if (big) for (const s of [-1, 1]) this.push().t(cos(a + 0.5) * hr * 0.72, s * y * 1.3, sin(a + 0.5) * hr * 0.72).sphere(rO * 0.028).pop(); } }); return this; };
 
   // a clock face looking along +z at (0, 0, 0): enamel, hour marks, a moon ring, a deep gold rim. hands: draw them too (a still clock)
-  CK.clock = (B, r, hands) => at(r * 0.012, () => {
+  CK.clock = (B, r, hands) => at(r * 0.03, () => {
     B.mat(ENAMEL).push().rx(PI / 2).revolve([[0, 0.035 * r], [0.86 * r, 0.02 * r], [0.9 * r, -0.06 * r], [0, -0.06 * r]], 36, { angle: 40 }).pop();
     B.mat(GOLD).push().rx(PI / 2).revolve([[0.86 * r, 0], [0.89 * r, 0.09 * r], [0.95 * r, 0.12 * r], [1.03 * r, 0.1 * r], [1.1 * r, 0.03 * r], [1.1 * r, -0.07 * r], [0.86 * r, -0.07 * r]], 36, { open: true, angle: 45 }).pop(); B.push().t(0, 0, 0.03 * r).rx(PI / 2).torus(0.52 * r, 0.012 * r, 36, 4).pop();
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, big = i % 3 === 0; B.mat('urushi').push().rz(a).t(0, 0.72 * r, 0.03 * r).box((big ? 0.075 : 0.035) * r, (big ? 0.2 : 0.14) * r, 0.03 * r, 0.008 * r).pop(); B.mat(GOLD).push().rz(a + TAU / 24).t(0, 1.06 * r, 0.06 * r).sphere(0.03 * r).pop(); }
@@ -97,7 +97,7 @@
     for (let i = 0; i < N; i++) { const s = i < 3 ? 0.8 + i * 0.09 : Math.max(0.36, 1.06 - (i - 3) * 0.05); seg.push(s);
       const m = mk(B => { B.s(s, s, s); B.mat(SCL).push().rx(PI / 2).revolve([[0.4, -0.68], [0.47, -0.5], [0.5, -0.1], [0.5, 0.25], [0.47, 0.5], [0.42, 0.66]], 22, { open: true }).pop();
         for (let r = 0; r < 5; r++) for (let q = 0; q < 9; q++) { const a = -0.62 + (q + (r % 2) * 0.5) / 9 * (PI + 1.24), c = cos(a), d = sin(a), z = 0.5 - r * 0.23; if (d < -0.6) continue; B.mat((q + r) % 3 ? BRZ : SC2).push().t(c * 0.485, d * 0.485, z).rz(a - PI / 2).sheet(2, 2, (u, v) => { const w = (u - 0.5) * 0.36 * (1 - v * v * 0.75); return [w, 0.012 + 0.055 * v - w * w * 0.9, -v * 0.34]; }, { two: false, open: true }).pop(); }   // lapped scales, tips to the tail
-        for (let q = 0; q < 3; q++) { const z = 0.42 - q * 0.42; B.mat(IV).push().t(0, 0, z).rx(PI / 2).revolve([[0.5, -0.24], [0.545, -0.2], [0.555, 0.1], [0.5, 0.2]], 28, { open: true, angle: 50 }).pop(); if (q === 1) B.mat(HOT).push().t(0, -0.53, z + 0.21).box(0.34, 0.05, 0.03).pop(); }
+        for (let q = 0; q < 3; q++) { const z = 0.42 - q * 0.42; B.mat(IV).push().t(0, 0, z).sheet(8, 3, (u, v) => { const a = -PI / 2 + (u - 0.5) * 1.7, r = [0.5, 0.545, 0.56, 0.505][Math.round(v * 3)]; return [cos(a) * r, sin(a) * r, [0.2, 0.17, -0.16, -0.22][Math.round(v * 3)]]; }, { angle: 45 }).pop(); if (q === 1) B.mat(HOT).push().t(0, -0.53, z + 0.21).box(0.34, 0.05, 0.03).pop(); }
         B.mat(RED).sheet(6, 3, (u, v) => { const z = 0.5 - u * 1.05, h = (0.42 + 0.22 * (Math.round(u * 6) % 2)) * v; return [0.03 * sin(u * 7) * v, 0.46 + h, z - h * 0.6]; }); B.mat(G).sweep([[0, 0.46, 0.26], [0, 0.74, 0.08], [0, 0.92, -0.24]], [0.07, 0.05, 0.005], { n: 6, sub: 2 });
         if (i === N - 1) { for (let q = 0; q < 11; q++) { const a = q * 2.4, r = 0.12 + (q % 4) * 0.16, c = cos(a) * r, d = sin(a) * r, L = 2.3 - (q % 4) * 0.28; B.mat(q % 3 ? RED : ['#d04a22', 0.45, 0.1, 0.2]).sweep([[c * 0.6, d * 0.6, -0.4], [c * 2.2, d * 2.2, -0.4 - L * 0.4], [c * 2.4, d * 2.4 + 0.1, -0.4 - L * 0.75], [c * 1.2, d * 1.2 + 0.3, -0.4 - L]], [0.13, 0.2, 0.13, 0.005], { n: 6, sub: 3, flat: [1, 0.55] }); } } });
       if (LEG[i]) for (const x of [-1, 1]) { const L = mk(B => { const kn = [x * 0.42, -0.5, -0.32], an = [x * 0.5, -0.95, 0.12];

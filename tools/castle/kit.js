@@ -7,7 +7,7 @@ window.CK = (() => {
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
   // ---------------------------------------------------------------- every loose shape of the castle (MB) is built smooth; size decides the roundness
-  HD.u = 1; HD.tol = CK.tol; HD.enable(true);
+  HD.u = 1; HD.tol = CK.tol * 1.9; HD.enable(true);   // loose pieces in the stage's own body are bigger and further off than the shared ones
 
   // ---------------------------------------------------------------- any MB / HD shape as part of a kit piece: fn(b) builds in the kit's own frame
   P.put = function (fn, o = {}) {
@@ -70,8 +70,8 @@ window.CK = (() => {
   // ---------------------------------------------------------------- stones: water-worn boulders, no flat facets
   // poly = the stone's cell in the wall's (u, v); three rings (joint, shoulder, face) and a crown, corners cut round
   P.stone = function (poly, cx, cy, g, bv, dep, map, kt, tl) {
-    const n0 = poly.length, pts = [];
-    for (let i = 0; i < n0; i++) { const p = poly[i], a = poly[(i + n0 - 1) % n0], b = poly[(i + 1) % n0], la = hyp(a[0] - p[0], a[1] - p[1]), lb = hyp(b[0] - p[0], b[1] - p[1]); if (Math.min(la, lb) < 0.09 / this.S) { pts.push(p); continue; } const k = 0.27; pts.push([lerp(p[0], a[0], k), lerp(p[1], a[1], k)], [lerp(p[0], b[0], k), lerp(p[1], b[1], k)]); }
+    const n0 = poly.length, pts = []; { const g0 = g; g = lerp(g, 1, 0.7); bv += (g - g0) * 0.8; }   // fitted closely: a dry stone wall
+    for (let i = 0; i < n0; i++) { const p = poly[i], a = poly[(i + n0 - 1) % n0], b = poly[(i + 1) % n0], la = hyp(a[0] - p[0], a[1] - p[1]), lb = hyp(b[0] - p[0], b[1] - p[1]); if (Math.min(la, lb) < 0.09 / this.S) { pts.push(p); continue; } const k = 0.17; pts.push([lerp(p[0], a[0], k), lerp(p[1], a[1], k)], [lerp(p[0], b[0], k), lerp(p[1], b[1], k)]); }
     const n = pts.length, C = map(cx, cy, dep * 1.45), R = this.rnd, bump = 0.12, ph = R() * TAU;
     const ring = (k, d, side, sh) => pts.map((p, i) => {
       const u = cx + (p[0] - cx) * k, v = cy + (p[1] - cy) * k, a = i / n * TAU, w = 1 + bump * Math.sin(a * 2 + ph) + bump * 0.6 * Math.sin(a * 3 - ph), O = map(u, v, dep * d * w);
@@ -93,7 +93,7 @@ window.CK = (() => {
       }
     }
     if (!out) return;
-    const E = f(u0), n = 10, R2 = r * 1.16, th = r * 0.32, c = [0, 1, 2].map(i => E[0][i] + E[1][i] * r * 0.2);
+    const E = f(u0), n = 9, R2 = r * 1.16, th = r * 0.32, c = [0, 1, 2].map(i => E[0][i] + E[1][i] * r * 0.2);
     const ring = (rr, o, ny, nr, s) => { const a = []; for (let j = 0; j < n; j++) { const q = j / n * TAU, cs = Math.cos(q), sn = Math.sin(q); a.push(this.v(c[0] + side[0] * cs * rr + out[0] * o, c[1] + side[1] * cs * rr + sn * rr, c[2] + side[2] * cs * rr + out[2] * o, out[0] * ny + side[0] * cs * nr, sn * nr, out[2] * ny + side[2] * cs * nr, sh * s)); } return a; };
     const a = ring(R2, th * 0.2, 0.25, 1, 1.1), b = ring(R2 * 0.84, th, 1, 0.45, 1.35), d = ring(R2 * 0.62, th * 0.62, 1, -0.5, 0.72), m = this.v(c[0] + out[0] * th * 1.15, c[1], c[2] + out[2] * th * 1.15, out[0], 0, out[2], sh * 1.3);
     for (let j = 0; j < n; j++) { const i = (j + 1) % n; this.q(a[j], a[i], b[i], b[j]); this.q(b[j], b[i], d[i], d[j]); this.tri(m, d[j], d[i]); }
@@ -179,6 +179,8 @@ window.CK = (() => {
   // CK.piece(name, W, (B, K, ...rest) => ...) replaces CB[name](B, x, z, ry, s, ...rest); W = its usual size on the ground
   CK.piece = (name, W, fn) => { const old = X.CB[name];
     X.CB[name] = function (B, x, z, ry, s, ...rest) { if (!B.kd) return old.call(X.CB, B, x, z, ry, s, ...rest); B.push().t(x, 0, z).ry(ry || 0).s(s === undefined ? 1 : s); CK.share(B, name + '|' + JSON.stringify(rest), W, (K, b) => fn(b, K, ...rest)); B.pop(); }; };
-  CK.share = (B, key, W, fn) => { const t0 = HD.tol; B.kd.proto(B, 'hd ' + key, W, (K, b) => { HD.tol = CK.tol / W; HD.u = 1 / W; try { fn(K, b); } finally { HD.tol = t0; HD.u = 1; } }); };
+  CK.share = (B, key, W, fn) => { const t0 = HD.tol; B.kd.proto(B, 'hd ' + key, W, (K, b) => { HD.tol = CK.tol / W; HD.u = 1 / W; try { fn(K, b); if (b._fine) K.absorb(b._fine, true); } finally { HD.tol = t0; HD.u = 1; } }); };
+  // small detail of a shared piece: CK.fine(b) draws at b's place, into the relief that casts no shadow and is left out on Low
+  CK.fine = b => { const d = b._fine || (b._fine = new MB()); d.m.copy(b.m); d.cur = b.cur; return d; };
   return CK;
 })();

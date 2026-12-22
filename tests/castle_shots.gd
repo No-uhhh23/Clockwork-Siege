@@ -62,6 +62,7 @@ func _init() -> void:
 				"low": cam.look_at_from_position(Vector3(r * 0.5 + 6, yc + 3.0, r * 0.75 + 8), Vector3(0, yc + 2.5, 0))
 				"yard": cam.look_at_from_position(Vector3(-r * 0.75, yc + C.wall_h + 4.0, r * 0.6), Vector3(-r * 0.25, yc + 1.5, 0))
 			for k in 6: await process_frame
+			print("DRAWN stage %d %s: %dk triangles, shadows %dk" % [s, v, root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
 			var img := root.get_texture().get_image()
 			img.save_png(out.path_join("stage_%d%s.png" % [s, "" if v == "far" else "_" + v]))
 			if v == views[0]: imgs.append(img)

@@ -55,14 +55,14 @@
   const six = (r, y, curl, n = 24) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, m = Math.abs(((a / (TAU / 6)) % 1) * 2 - 1), q = cos(PI / 6) / cos((((a % (TAU / 6)) + TAU) % (TAU / 6)) - PI / 6); return [cos(a) * r * lerp(1, q * 1.08, 0.8), y + curl * Math.pow(m, 4), sin(a) * r * lerp(1, q * 1.08, 0.8)]; });
   const toro = (b, lit) => {
     b.mat('stone'); b.revolve([[0, 0], [0.38, 0], [0.38, 0.09], [0.35, 0.13], [0.24, 0.2], [0.17, 0.25], [0.125, 0.32], [0.105, 0.55], [0.13, 0.6], [0.13, 0.66], [0.105, 0.7], [0.12, 0.92], [0.2, 0.99], [0.29, 1.04], [0.31, 1.08], [0.31, 1.12], [0, 1.12]], 14, { angle: 50 });
-    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; b.push().ry(a).t(0.27, 0.15, 0).rz(-0.5).s(1, 0.4, 0.75).sphere(0.1).pop(); }
+    const f = CK.fine(b); f.mat('stone'); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; f.push().ry(a).t(0.27, 0.15, 0).rz(-0.5).s(1, 0.4, 0.75).sphere(0.1).pop(); }
     b.mat(['#ffd38a', 0.6, 0, lit ? 3.0 : 1.2]); b.surf([six(0.15, 1.12, 0, 12), six(0.15, 1.4, 0, 12)], { close: true, open: true });
     b.mat('stone'); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; b.push().t(cos(a) * 0.19, 1.26, sin(a) * 0.19).ry(-a).box(0.05, 0.3, 0.075, 0.012).pop(); }
     b.surf([[...six(0.001, 1.72, 0)], six(0.09, 1.7, 0), six(0.2, 1.58, 0.01), six(0.36, 1.47, 0.045), six(0.47, 1.42, 0.13), six(0.47, 1.37, 0.12), six(0.2, 1.4, 0)].reverse(), { close: true, open: true, angle: 38 });
     b.push().t(0, 1.72, 0).revolve([[0, -0.03], [0.1, -0.02], [0.07, 0.03], [0.115, 0.1], [0.09, 0.17], [0.03, 0.22], [0, 0.26]], 10, { angle: 70 }).pop();
   };
   const lantern0 = CB.lantern;
-  CB.lantern = function (B, x, z, lit) { if (!B.kd) return lantern0.call(CB, B, x, z, lit); B.push().t(x, 0, z); CK.share(B, 'lantern|' + !!lit, 1, (K, b) => { HD.tol *= 1.6; toro(b, lit); }); B.pop(); };
+  CB.lantern = function (B, x, z, lit) { if (!B.kd) return lantern0.call(CB, B, x, z, lit); B.push().t(x, 0, z); CK.share(B, 'lantern|' + !!lit, 1, (K, b) => { HD.tol *= 2.2; toro(b, lit); }); B.pop(); };
 
   // ------------------------------------------------ torii: leaning posts on stone feet, a curved double lintel, a straw rope
   CK.piece('torii', 1, (b) => {
@@ -113,8 +113,8 @@
   // ------------------------------------------------ the timber watchtower
   const yag0 = CB.yagura;
   CB.yagura = function (B, x, z, h, s, open) { if (!B.kd) return yag0.call(CB, B, x, z, h, s, open); B.push().t(x, 0, z).s(s); CK.share(B, 'yagura|' + h.toFixed(2) + (open ? 'o' : ''), 1, (K, b) => {
-    const wood = FIN.wood, dark = FIN.woodDark;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.mat(wood); b.sweep([[sx * 1.12, -0.05, sz * 1.12], [sx * 1.05, h * 0.5, sz * 1.04], [sx * 0.98, h, sz * 0.98]], [0.18, 0.155, 0.13], { n: 10, sub: 2 }); b.mat('stone').push().t(sx * 1.12, 0.03, sz * 1.12).s(1, 0.5, 1).sphere(0.27).pop(); CK.lash(b, sx * 1.03, h * 0.62, sz * 1.03, 0.165, 3, 0.022); }
+    HD.tol *= 1.6; const wood = FIN.wood, dark = FIN.woodDark;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.mat(wood); b.sweep([[sx * 1.12, -0.05, sz * 1.12], [sx * 1.05, h * 0.5, sz * 1.04], [sx * 0.98, h, sz * 0.98]], [0.18, 0.155, 0.13], { n: 10, sub: 2 }); b.mat('stone').push().t(sx * 1.12, 0.03, sz * 1.12).s(1, 0.5, 1).sphere(0.27).pop(); CK.lash(CK.fine(b), sx * 1.03, h * 0.62, sz * 1.03, 0.165, 3, 0.022); }
     b.mat(['#5a3a22', 0.8, 0, 0]); for (const [ry] of [[0], [1], [2], [3]]) { b.push().ry(ry * PI / 2); for (const [y0, y1] of [[0.08, 0.55], [0.55, 0.96]]) { b.sweep([[-1.02, h * y0, 1.08], [1.02, h * y1, 1.03]], 0.055, { n: 7 }); b.sweep([[1.02, h * y0, 1.14], [-1.02, h * y1, 1.09]], 0.055, { n: 7 }); } b.sweep([[-1.25, h * 0.55, 1.1], [1.25, h * 0.55, 1.1]], 0.07, { n: 8 }); b.pop(); }
     const R = mulberry32(3); for (let i = 0; i < 9; i++) { tone(b.mat(dark), 0.9 + 0.5 * R()); b.push().t(-1.26 + i * 0.315, h + 0.02 * R(), 0).box(0.3, 0.12, 2.9 + 0.1 * R(), 0.025).pop(); } b.mat(dark); for (const sz of [-1, 0, 1]) b.push().t(0, h - 0.13, sz * 1.1).box(2.9, 0.15, 0.16, 0.03).pop();
     for (let q = 0; q < 4; q++) { b.push().ry(q * PI / 2);   // the shield boards round the platform, their tops cut unevenly, a rail and iron corner straps
@@ -132,7 +132,7 @@
   CB.palisade = function (B, r, h, n) { if (!B.kd) return ORIG.palisade.call(CB, B, r, h, n); r *= CB.rk; const H = [0.92, 1.04, 0.97, 1.09, 0.99];
     n *= 2;   // V6.2 left gaps you could walk through
     for (let i = 0; i < n; i++) { const a = i / n * TAU, v = (i * 7 + (i >> 2)) % LOGS; B.push().t(cos(a) * r, 0, sin(a) * r).ry(i * 1.7); stake(B, h * H[v], Math.min(0.3, +(TAU * r / n * 0.49).toFixed(3)), v); B.pop(); }
-    const seg = TAU * r / 24; for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * TAU; B.push().t(cos(a) * (r - 0.3), h * 0.55, sin(a) * (r - 0.3)).ry(-a + PI / 2); CK.share(B, 'palrail|' + seg.toFixed(2), 1, (K, b) => { b.mat('woodDark'); b.sweep([[-seg / 2 - 0.12, 0.01, 0], [0, -0.02, 0], [seg / 2 + 0.12, 0.01, 0]], 0.085, { n: 8, sub: 2 }); b.sweep([[-seg / 2 - 0.12, -0.8, 0], [seg / 2 + 0.12, -0.8, 0]], 0.08, { n: 8 }); for (const x of [-0.33, 0.33]) for (const y of [0, -0.8]) { b.mat(['#b89c62', 0.95, 0, 0]); for (const g of [-1, 1]) b.push().t(x * seg + g * 0.03, y, 0).rz(PI / 2 + g * 0.35).torus(0.1, 0.02, 9, 4).pop(); } }); B.pop(); } };
+    const seg = TAU * r / 24; for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * TAU; B.push().t(cos(a) * (r - 0.3), h * 0.55, sin(a) * (r - 0.3)).ry(-a + PI / 2); CK.share(B, 'palrail|' + seg.toFixed(2), 1, (K, b) => { HD.tol *= 1.8; b.mat('woodDark'); b.sweep([[-seg / 2 - 0.12, 0.01, 0], [0, -0.02, 0], [seg / 2 + 0.12, 0.01, 0]], 0.085, { n: 8, sub: 2 }); b.sweep([[-seg / 2 - 0.12, -0.8, 0], [seg / 2 + 0.12, -0.8, 0]], 0.08, { n: 8 }); for (const x of [-0.33, 0.33]) for (const y of [0, -0.8]) { b.mat(['#b89c62', 0.95, 0, 0]); const f = CK.fine(b); for (const g of [-1, 1]) f.push().t(x * seg + g * 0.03, y, 0).rz(PI / 2 + g * 0.35).torus(0.1, 0.02, 9, 4).pop(); } }); B.pop(); } };
   CB.fence = function (B, r, n) { if (!B.kd) return ORIG.fence.call(CB, B, r, n); r *= CB.rk; const seg = TAU * r / n; const cane = (b, L, rr) => { b.revolve([[0, -L / 2], [rr, -L / 2], ...[0.2, 0.5, 0.8].flatMap(t => [[rr * 0.96, L * (t - 0.5) - rr * 0.35], [rr * 1.14, L * (t - 0.5)], [rr * 0.96, L * (t - 0.5) + rr * 0.35]]), [rr * 0.95, L / 2], [0, L / 2]], 8, { angle: 60 }); };
     for (let i = 0; i < n; i++) { const a = i / n * TAU; B.push().t(cos(a) * r, 0, sin(a) * r).ry(-a + PI / 2); CK.share(B, 'canefence|' + seg.toFixed(2), 1, (K, b) => {
       b.mat(['#8d7a4a', 0.8, 0, 0]).push().t(0, 0.72, 0); cane(b, 1.46, 0.085); b.pop(); b.mat(['#a2905a', 0.8, 0, 0]); for (const y of [0.5, 1.1]) { b.push().t(seg / 2, y, 0.09).rz(PI / 2 + 0.01); cane(b, seg + 0.3, 0.05); b.pop(); } for (const x of [0.25, 0.5, 0.75]) { b.push().t(seg * x, 0.66, 0.02).rz((x - 0.5) * 0.06); cane(b, 1.2, 0.034); b.pop(); }
@@ -168,17 +168,17 @@
 
   // ------------------------------------------------ the five-storey pagoda: vermilion posts and rails, white panels, a tall ringed finial
   const pag0 = CB.pagoda;
-  CB.pagoda = function (B, x, z, s, roof) { if (!B.kd) return pag0.call(CB, B, x, z, s, roof); B.push().t(x, 0, z).s(s); CK.share(B, 'pagoda|' + JSON.stringify(roof), 0.95, (K, b) => {
+  CB.pagoda = function (B, x, z, s, roof) { if (!B.kd) return pag0.call(CB, B, x, z, s, roof); B.push().t(x, 0, z).s(s); CK.share(B, 'pagoda|' + JSON.stringify(roof), 0.95, (K, b) => { HD.tol *= 1.8;
     const red = ['#b8291f', 0.6, 0, 0], dk = ['#7a1e16', 0.5, 0, 0]; K.stoneBase(1.5, 1.5, 1.32, 1.32, 0, 0.56, FIN.stone, { size: 0.45 }); K.mat(FIN.stone, 0.85); K.box(0, 0.58, 0, 2.7, 0.08, 2.7);
     let y = 0.62, w = 1.9;
     for (let k = 0; k < 5; k++) { const h = 1.0 - k * 0.06;
       b.mat(['#ebe6dc', 0.9, 0, 0]).push().t(0, y + h / 2, 0).box(w * 0.94, h, w * 0.94, 0.01).pop();
-      for (let q = 0; q < 4; q++) { b.push().ry(q * PI / 2); b.mat(red); for (const u of [-1, -0.36, 0.36]) b.push().t(u * w / 2 * 0.97, y + h / 2, w / 2 * 0.97).cyl(0.06, 0.06, h, 8).pop(); for (const v of [0.08, 0.74, 0.93]) b.push().t(0, y + h * v, w / 2 * 0.985).box(w * 1.02, 0.075, 0.07, 0.015).pop();
-        for (const u of [-0.7, 0.7]) b.mat(dk).push().t(u * w / 2, y + h * 0.42, w / 2 * 0.95).box(w * 0.18, h * 0.42, 0.03, 0.008).pop(); b.mat(dk).push().t(0, y + h * 0.41, w / 2 * 0.96).box(w * 0.32, h * 0.6, 0.04, 0.01).pop(); b.mat('gold'); for (const g of [-1, 1]) b.push().t(g * 0.05, y + h * 0.42, w / 2 * 0.985).sphere(0.025).pop();
-        if (k) { b.mat(red); for (const v of [0.12, 0.26]) b.push().t(0, y + v, w / 2 + 0.2).box(w + 0.46, 0.035, 0.035, 0.008).pop(); for (let i = 0; i <= 6; i++) b.push().t((i / 6 - 0.5) * (w + 0.4), y + 0.15, w / 2 + 0.2).box(0.035, 0.28, 0.035, 0.008).pop(); }
+      for (let q = 0; q < 4; q++) { b.push().ry(q * PI / 2); b.mat(red); for (const u of [-1, -0.36, 0.36]) b.push().t(u * w / 2 * 0.97, y + h / 2, w / 2 * 0.97).box(0.11, h, 0.11, 0.03).pop(); for (const v of [0.08, 0.74, 0.93]) b.push().t(0, y + h * v, w / 2 * 0.985).box(w * 1.02, 0.075, 0.07, 0.015).pop();
+        for (const u of [-0.7, 0.7]) b.mat(dk).push().t(u * w / 2, y + h * 0.42, w / 2 * 0.95).box(w * 0.18, h * 0.42, 0.03, 0.008).pop(); b.mat(dk).push().t(0, y + h * 0.41, w / 2 * 0.96).box(w * 0.32, h * 0.6, 0.04, 0.01).pop(); { const f = CK.fine(b); f.mat('gold'); for (const g of [-1, 1]) f.push().t(g * 0.05, y + h * 0.42, w / 2 * 0.985).sphere(0.025).pop(); }
+        if (k) { const b0 = b, b1 = CK.fine(b0); { const b = b1; b.mat(red); for (const v of [0.12, 0.26]) b.push().t(0, y + v, w / 2 + 0.2).box(w + 0.46, 0.035, 0.035, 0.008).pop(); for (let i = 0; i <= 6; i++) b.push().t((i / 6 - 0.5) * (w + 0.4), y + 0.15, w / 2 + 0.2).box(0.035, 0.28, 0.035, 0.008).pop(); } }
         b.pop(); }
       const e = w / 2 + 0.6, t = k < 4 ? w * 0.44 : 0.1; K.at(b); K.skirt({ ex: e, ez: e, tx: t, tz: t, y: y + h - 0.02, h: k < 4 ? 0.4 : 0.7, wx: w / 2, wz: w / 2, fin: [roof, 0.5, 0.25, 0], lift: 0.2, pitch: 0.3, fascia: '#a3241b', rafter: dk, soffit: ['#c8a070', 0.9, 0, 0] });
-      b.mat('gold'); for (const gx of [-1, 1]) for (const gz of [-1, 1]) b.push().t(gx * (e - 0.1), y + h - 0.03, gz * (e - 0.1)).revolve([[0, 0.09], [0.035, 0.07], [0.045, -0.04], [0.06, -0.07], [0, -0.07]], 8, { angle: 60 }).pop();
+      const fb = CK.fine(b); fb.mat('gold'); for (const gx of [-1, 1]) for (const gz of [-1, 1]) fb.push().t(gx * (e - 0.1), y + h - 0.03, gz * (e - 0.1)).revolve([[0, 0.09], [0.035, 0.07], [0.045, -0.04], [0.06, -0.07], [0, -0.07]], 8, { angle: 60 }).pop();
       y += h + 0.36; w *= 0.88; }
     b.mat('gold').push().t(0, y, 0); b.revolve([[0, 0], [0.2, 0], [0.2, 0.1], [0.15, 0.14], [0.17, 0.22], [0.07, 0.3], [0.045, 0.34], [0.03, 1.9], [0, 1.9]], 10, { angle: 50 }); for (let i = 0; i < 9; i++) { b.push().t(0, 0.44 + i * 0.125, 0).torus(0.2 - i * 0.012, 0.024, 14, 5).pop(); }
     for (let q = 0; q < 4; q++) b.push().ry(q * PI / 2).sheet(4, 5, (u, v) => { const r = 0.02 + u * 0.15 * sin(v * PI * 0.9 + 0.15) * (0.8 + 0.3 * sin(v * 12)); return [r, 1.56 + v * 0.36, 0]; }).pop();
