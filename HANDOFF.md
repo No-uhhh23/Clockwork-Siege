@@ -376,6 +376,9 @@ Nav + World.paths + gate_routes rebuilt; foes already marching keep their old Ga
 out), emits `World.plot_added(plot)` and Bus "plotAdded". About 1 s of work: call it while the shop holds time.
 Bought posts at load: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
 3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
+Shader noise (Dec 22): ground, castle walls and break-apart pieces take their noise from shaders/ks_noise.gdshaderinc, a whole-number
+hash. V6.2's sin hash made hard-edged squares on Noah's RTX 3060 Ti (its compiler rounds "cell + 1" differently from the next cell); the
+cloud's software renderer never shows that. Never use a sin hash for noise that blends between cells.
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
 
