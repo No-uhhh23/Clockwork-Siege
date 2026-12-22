@@ -724,7 +724,8 @@ func castle_panel(v: VBoxContainer) -> void:
 	else:
 		v.add_child(Kit.label("Stage %d: the keep becomes a weapon you can man." % C.KEEP_AT[1], 12, Kit.DIM))
 	# batch 9: what the castle has raised (ascensions + boons), as icons with their level
-	var asc := Kit.hbox(6)
+	var asc := HFlowContainer.new()   # wraps: late in the game there are twenty or more
+	asc.add_theme_constant_override("h_separation", 9); asc.add_theme_constant_override("v_separation", 3)
 	for k in C.ASC:
 		var lv: int = C.asc(k)
 		if not lv and not C.asc_open(k): continue
@@ -732,7 +733,7 @@ func castle_panel(v: VBoxContainer) -> void:
 		var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [A.ico, A.col, lv], 12, Kit.PAPER if lv else Kit.DIM)
 		r.tooltip_text = "%s %d/%d\n%s" % [A.name, lv, A.max, A.get("tip", "")]
 		if not lv: r.modulate.a = 0.45
-		asc.add_child(r)
+		r.autowrap_mode = TextServer.AUTOWRAP_OFF; asc.add_child(r)
 	if C.has_method("boon"):
 		var BO: Dictionary = KsData.table("boon")
 		for k in BO:
@@ -740,7 +741,7 @@ func castle_panel(v: VBoxContainer) -> void:
 			if not n: continue
 			var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [BO[k].get("ico", "m_up"), BO[k].get("col", "#ffd27a"), n], 12)
 			r.tooltip_text = "%s %d/%s\n%s" % [BO[k].get("name", k), n, BO[k].get("max", "?"), BO[k].get("tip", "")]
-			asc.add_child(r)
+			r.autowrap_mode = TextServer.AUTOWRAP_OFF; asc.add_child(r)
 	var due := int(Nb.v("Battle", "ascDue", 0)); var ev: int = C.asc_every()
 	asc.add_child(Kit.label("◆".repeat(mini(due, ev)) + "◇".repeat(maxi(0, ev - due)), 11, Color("#ffd24a")))
 	asc.tooltip_text = "The castle ascends every %d waves: you choose what to raise" % ev
