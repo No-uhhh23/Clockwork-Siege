@@ -3,6 +3,7 @@
 // detail = 1 on V6.2's KS_GROUND meshes (the battlefield grid): V6.2's full procedural ground colour + bump (high quality).
 shader_type spatial;
 uniform float detail = 1.0;
+uniform float puddles = 1.0;              // 0 = the hollows are dry (the opening story, where a low sun would turn one into a white patch)
 global uniform sampler2D ks_scorch : filter_linear;   // Ground.burn: char, heat (448 x 448 over -112..112)
 varying vec3 v_w;
 
@@ -18,7 +19,7 @@ float gBump(vec2 p, float mud, out float wet, out float peb) {
 	float pud = smoothstep(0.31, 0.25, gF(p * 0.32 - 9.0));                        // puddles in the hollows
 	ivec2 c = ivec2(floor(p * 3.2)); float h = ks_hash2(c, 1u); vec2 o = vec2(ks_hash2(c, 2u), ks_hash2(c, 3u)) * 0.6 + 0.2;
 	peb = h > 0.9 ? smoothstep(0.12, 0.05, length(fract(p * 3.2) - o)) : 0.0;      // pebbles
-	wet = pud * mud;
+	wet = pud * mud * puddles;
 	return mix(g * 0.5, rut * 1.4 + peb * 0.5 - pud * 0.6, mud);
 }
 

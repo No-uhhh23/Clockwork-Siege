@@ -16,7 +16,7 @@ const HALO := preload("res://shaders/fx/story_halo.gdshader")
 const MOODS := {
 	"dawn": {"sat": 0.84, "top": "#4f7fc0", "hor": "#ffd2a0", "sun": "#ffd08a", "dir": [-0.62, 0.2, -0.45], "night": 0.0, "ember": 0.0, "sunc": "#ffc27e", "suni": 2.1, "hs": "#b9b4d8", "hg": "#7a684a", "hi": 0.8, "env": 0.75, "fog": "#f0c9a4", "near": 60.0, "far": 900.0, "ridge": "#e8b58e"},
 	"day": {"sat": 0.95, "top": "#2f78cf", "hor": "#d9e8f2", "sun": "#fff4dc", "dir": [-0.35, 0.6, 0.5], "night": 0.0, "ember": 0.0, "sunc": "#fff0d4", "suni": 1.9, "hs": "#a8ccff", "hg": "#4a5a34", "hi": 0.74, "env": 1.0, "fog": "#b9d3e6", "near": 160.0, "far": 1700.0, "ridge": "#ffffff"},
-	"sunset": {"sat": 0.64, "top": "#4a5a9c", "hor": "#ffb27c", "sun": "#ff9040", "dir": [0.72, 0.1, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e0a284", "near": 30.0, "far": 620.0, "ridge": "#cfa096"},
+	"sunset": {"sat": 0.64, "top": "#4a5a9c", "hor": "#ffb27c", "sun": "#ff9040", "dir": [0.72, 0.24, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e0a284", "near": 30.0, "far": 620.0, "ridge": "#cfa096"},
 	"night": {"sat": 0.5, "top": "#0b1a42", "hor": "#2b4272", "sun": "#8fb0ff", "dir": [-0.5, 0.55, 0.42], "night": 1.0, "ember": 0.0, "sunc": "#9db6ff", "suni": 0.62, "hs": "#4d6cb8", "hg": "#1c2740", "hi": 0.5, "env": 0.7, "fog": "#16244a", "near": 30.0, "far": 700.0, "ridge": "#1b2a52"},
 	"fire": {"sat": 0.42, "top": "#141a34", "hor": "#6e4038", "sun": "#ff9a5a", "dir": [0.1, 0.2, 0.97], "night": 1.0, "ember": 0.35, "sunc": "#ff8a58", "suni": 0.75, "hs": "#6c78a8", "hg": "#4c3a36", "hi": 0.9, "env": 0.85, "fog": "#4a3238", "near": 30.0, "far": 560.0, "ridge": "#3a1618"},
 	"sunrise": {"sat": 0.62, "top": "#6f86b0", "hor": "#ffd9a6", "sun": "#ffd08a", "dir": [-0.62, 0.16, 0.74], "night": 0.0, "ember": 0.0, "sunc": "#ffd09a", "suni": 1.35, "hs": "#aab0cc", "hg": "#5c5040", "hi": 0.62, "env": 0.75, "fog": "#dcc3a8", "near": 8.0, "far": 130.0, "ridge": "#d8bfa6"},
@@ -59,6 +59,13 @@ func setup(world: Node) -> void:
 	_env0 = {"fog_light_color": e.fog_light_color, "fog_depth_begin": e.fog_depth_begin, "fog_depth_end": e.fog_depth_end, "adjustment_saturation": e.adjustment_saturation}
 	_sun0 = {"light_color": W.sun.light_color, "light_energy": W.sun.light_energy, "transform": W.sun.transform}
 
+	_puddles(0.0)
+
+func _puddles(v: float) -> void:
+	for mi: MeshInstance3D in W.root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi.material_override as ShaderMaterial
+		if m and m.shader == W.GROUND_SHADER: m.set_shader_parameter("puddles", v)
+
 func gy(x: float, z: float) -> float: return W.ground_y(x, z)
 
 # ---------------------------------------------------------------- the hour
@@ -73,15 +80,17 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	var L := func(n: String) -> Color: return Color.html(A[n]).srgb_to_linear().lerp(Color.html(Z[n]).srgb_to_linear(), k)
 	var N := func(n: String) -> float: return lerpf(A[n], Z[n], k)
 	var V := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
-	var dir := Vector3(A.dir[0], A.dir[1], A.dir[2]).normalized().slerp(Vector3(Z.dir[0], Z.dir[1], Z.dir[2]).normalized(), k)
+	var d0 := Vector3(A.dir[0], A.dir[1], A.dir[2]).normalized(); var d1 := Vector3(Z.dir[0], Z.dir[1], Z.dir[2]).normalized()
+	var dusk: bool = Z.night > A.night and d0.dot(d1) < 0.0   # the sun goes down, and the moon comes up on the other side
+	var dir := (d0 if k < 0.5 else d1) if dusk else d0.slerp(d1, k); var gone := lerpf(0.22, 1.0, smoothstep(0.0, 0.5, absf(k - 0.5))) if dusk else 1.0
 	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
 	sm.set_shader_parameter("c_top", V.call(L.call("top"))); sm.set_shader_parameter("c_hor", V.call(L.call("hor"))); sm.set_shader_parameter("c_env_hor", V.call(L.call("hor")))
-	sm.set_shader_parameter("c_sun", V.call(L.call("sun")) * lerpf(1.0, 0.3, N.call("night"))); sm.set_shader_parameter("sun_dir", dir)
+	sm.set_shader_parameter("c_sun", V.call(L.call("sun")) * lerpf(1.0, 0.3, N.call("night")) * gone); sm.set_shader_parameter("sun_dir", dir)
 	sm.set_shader_parameter("night", N.call("night")); sm.set_shader_parameter("ember", N.call("ember"))
 	e.fog_light_color = (L.call("fog") as Color).linear_to_srgb(); e.fog_depth_begin = N.call("near"); e.fog_depth_end = N.call("far")
 	mist(N.call("far"))
 	e.adjustment_saturation = N.call("sat")
-	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni")
+	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni") * gone
 	W.sun.look_at_from_position(dir * 160.0, Vector3.ZERO)
 	for r: StandardMaterial3D in _ridges: r.albedo_color = (L.call("ridge") as Color).linear_to_srgb()
 	for r in _ridge_mi: r.visible = N.call("far") > 300.0   # (nothing past the mist)
@@ -123,6 +132,7 @@ func restore() -> void:
 	for r: StandardMaterial3D in _ridges: r.albedo_color = Color.WHITE
 	if _ink: _ink.set_shader_parameter("ink_far", Vector2(90.0, 260.0))
 	for r in _ridge_mi: r.visible = true
+	_puddles(1.0)
 	KsLook.ambient(W.region)
 
 # ---------------------------------------------------------------- lanterns
