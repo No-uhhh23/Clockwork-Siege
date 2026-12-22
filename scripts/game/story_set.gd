@@ -14,12 +14,12 @@ const HALO := preload("res://shaders/fx/story_halo.gdshader")
 
 ## the hours: sky (zenith, horizon, sun colour, sun direction, night), sunlight, sky and ground light, fog, far ridges
 const MOODS := {
-	"dawn": {"top": "#4f7fc0", "hor": "#ffd2a0", "sun": "#ffd08a", "dir": [-0.62, 0.2, -0.45], "night": 0.0, "ember": 0.0, "sunc": "#ffc27e", "suni": 2.1, "hs": "#b9b4d8", "hg": "#6a5a3a", "hi": 0.62, "env": 0.75, "fog": "#f0c9a4", "near": 60.0, "far": 900.0, "ridge": "#e8b58e"},
-	"day": {"top": "#2f78cf", "hor": "#d9e8f2", "sun": "#fff4dc", "dir": [-0.35, 0.6, 0.5], "night": 0.0, "ember": 0.0, "sunc": "#fff0d4", "suni": 1.9, "hs": "#a8ccff", "hg": "#4a5a34", "hi": 0.74, "env": 1.0, "fog": "#b9d3e6", "near": 160.0, "far": 1700.0, "ridge": "#ffffff"},
-	"sunset": {"top": "#3a4b8c", "hor": "#ff9a56", "sun": "#ff9040", "dir": [0.72, 0.1, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e08a5c", "near": 70.0, "far": 1100.0, "ridge": "#c07a68"},
-	"night": {"top": "#071232", "hor": "#1c2d5a", "sun": "#8fb0ff", "dir": [-0.5, 0.55, 0.42], "night": 1.0, "ember": 0.0, "sunc": "#86a6ff", "suni": 0.42, "hs": "#3a58a8", "hg": "#141c30", "hi": 0.34, "env": 0.5, "fog": "#16244a", "near": 30.0, "far": 700.0, "ridge": "#1b2a52"},
-	"fire": {"top": "#0a0c1e", "hor": "#8a2a12", "sun": "#ff6a2a", "dir": [0.1, 0.2, 0.97], "night": 1.0, "ember": 1.0, "sunc": "#ff6a30", "suni": 0.6, "hs": "#3a3a68", "hg": "#33140c", "hi": 0.34, "env": 0.5, "fog": "#4a1a14", "near": 30.0, "far": 560.0, "ridge": "#3a1618"},
-	"ashdawn": {"top": "#4a5a78", "hor": "#b9b4b4", "sun": "#ffc890", "dir": [-0.5, 0.12, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd2a8", "suni": 0.7, "hs": "#93a4c4", "hg": "#4c4a48", "hi": 0.6, "env": 0.7, "fog": "#a3a6b0", "near": 8.0, "far": 210.0, "ridge": "#8d93a4"},
+	"dawn": {"sat": 0.84, "top": "#4f7fc0", "hor": "#ffd2a0", "sun": "#ffd08a", "dir": [-0.62, 0.2, -0.45], "night": 0.0, "ember": 0.0, "sunc": "#ffc27e", "suni": 2.1, "hs": "#b9b4d8", "hg": "#6a5a3a", "hi": 0.62, "env": 0.75, "fog": "#f0c9a4", "near": 60.0, "far": 900.0, "ridge": "#e8b58e"},
+	"day": {"sat": 0.95, "top": "#2f78cf", "hor": "#d9e8f2", "sun": "#fff4dc", "dir": [-0.35, 0.6, 0.5], "night": 0.0, "ember": 0.0, "sunc": "#fff0d4", "suni": 1.9, "hs": "#a8ccff", "hg": "#4a5a34", "hi": 0.74, "env": 1.0, "fog": "#b9d3e6", "near": 160.0, "far": 1700.0, "ridge": "#ffffff"},
+	"sunset": {"sat": 0.8, "top": "#4a5a9c", "hor": "#ffb27c", "sun": "#ff9040", "dir": [0.72, 0.1, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e08a5c", "near": 70.0, "far": 1100.0, "ridge": "#c07a68"},
+	"night": {"sat": 0.72, "top": "#0b1a42", "hor": "#2b4272", "sun": "#8fb0ff", "dir": [-0.5, 0.55, 0.42], "night": 1.0, "ember": 0.0, "sunc": "#9db6ff", "suni": 0.62, "hs": "#4d6cb8", "hg": "#1c2740", "hi": 0.5, "env": 0.7, "fog": "#16244a", "near": 30.0, "far": 700.0, "ridge": "#1b2a52"},
+	"fire": {"sat": 0.5, "top": "#141a34", "hor": "#6e4038", "sun": "#ff9a5a", "dir": [0.1, 0.2, 0.97], "night": 1.0, "ember": 0.35, "sunc": "#ff8a58", "suni": 0.55, "hs": "#6470a0", "hg": "#3c2c2a", "hi": 0.55, "env": 0.7, "fog": "#4a3238", "near": 30.0, "far": 560.0, "ridge": "#3a1618"},
+	"ashdawn": {"sat": 0.55, "top": "#7f8898", "hor": "#b9b4b4", "sun": "#ffc890", "dir": [-0.5, 0.12, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd2a8", "suni": 0.7, "hs": "#93a4c4", "hg": "#4c4a48", "hi": 0.6, "env": 0.7, "fog": "#a3a6b0", "near": 4.0, "far": 78.0, "ridge": "#a3a6b0"},
 }
 
 var MOODS_RT := {}            # hours made at run time: the realm's own ("realm")
@@ -45,14 +45,14 @@ static var _skin: ShaderMaterial
 func setup(world: Node) -> void:
 	W = world
 	_paper_mat = ShaderMaterial.new(); _paper_mat.shader = GLOW; _paper_mat.set_shader_parameter("ribs", 7.0)
-	_eye_mat = ShaderMaterial.new(); _eye_mat.shader = GLOW
+	_eye_mat = ShaderMaterial.new(); _eye_mat.shader = GLOW; _eye_mat.set_shader_parameter("eye", 1.0)
 	_halo_mat = ShaderMaterial.new(); _halo_mat.shader = HALO; _halo_mat.render_priority = 2
 	_quad = QuadMesh.new(); _quad.size = Vector2(2, 2)
 	_skin = load("res://shaders/ks_captain.tres")
 	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): _ridges.append(mi.material_override)
 	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
 	for k in ["c_top", "c_hor", "c_env_hor", "c_sun", "sun_dir", "night", "ember"]: _sky0[k] = sm.get_shader_parameter(k)
-	_env0 = {"fog_light_color": e.fog_light_color, "fog_depth_begin": e.fog_depth_begin, "fog_depth_end": e.fog_depth_end}
+	_env0 = {"fog_light_color": e.fog_light_color, "fog_depth_begin": e.fog_depth_begin, "fog_depth_end": e.fog_depth_end, "adjustment_saturation": e.adjustment_saturation}
 	_sun0 = {"light_color": W.sun.light_color, "light_energy": W.sun.light_energy, "transform": W.sun.transform}
 
 func gy(x: float, z: float) -> float: return W.ground_y(x, z)
@@ -75,6 +75,7 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	sm.set_shader_parameter("c_sun", V.call(L.call("sun")) * lerpf(1.0, 0.3, N.call("night"))); sm.set_shader_parameter("sun_dir", dir)
 	sm.set_shader_parameter("night", N.call("night")); sm.set_shader_parameter("ember", N.call("ember"))
 	e.fog_light_color = (L.call("fog") as Color).linear_to_srgb(); e.fog_depth_begin = N.call("near"); e.fog_depth_end = N.call("far")
+	e.adjustment_saturation = N.call("sat")
 	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni")
 	W.sun.look_at_from_position(dir * 160.0, Vector3.ZERO)
 	for r: StandardMaterial3D in _ridges: r.albedo_color = (L.call("ridge") as Color).linear_to_srgb()
@@ -128,11 +129,14 @@ func lamp(p: Vector3, size := 0.32, post := false, reach := 0.0, parent: Node3D 
 			var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.045; cm.bottom_radius = 0.055; cm.height = a.distance_to(b); cm.radial_segments = 10
 			c.mesh = cm; c.material_override = wood; c.position = (a + b) / 2.0; n.add_child(c)
 			var arm := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.44, 0.05, 0.05); arm.mesh = bm; arm.material_override = wood; arm.position = Vector3(0.16, 0.95 * size + 0.1, 0); n.add_child(arm)
-	var h := _halo(n, size * 3.2)
+	else:
+		var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.012; cm.bottom_radius = 0.012; cm.height = 0.24; cm.radial_segments = 6
+		c.mesh = cm; c.material_override = wood; c.position.y = 0.62 * size + 0.12; n.add_child(c)
+	var h := _halo(n, size * 3.0)
 	var li: OmniLight3D = null
 	if reach > 0.0:
-		li = OmniLight3D.new(); li.light_color = Color(1.0, 0.58, 0.24); li.omni_range = reach; li.omni_attenuation = 1.3; li.light_energy = 0.0; n.add_child(li)
-	var L := {"n": n, "paper": paper, "halo": h, "light": li, "on": 0.0, "want": 0.0, "seed": randf() * 99.0, "power": 2.4}
+		li = OmniLight3D.new(); li.light_color = Color(1.0, 0.7, 0.42); li.omni_range = reach; li.omni_attenuation = 1.3; li.light_energy = 0.0; n.add_child(li)
+	var L := {"n": n, "paper": paper, "halo": h, "light": li, "on": 0.0, "want": 0.0, "seed": randf() * 99.0, "power": 1.3}
 	lamps.append(L); _lamp_show(L)
 	return L
 
@@ -143,7 +147,7 @@ func _halo(parent: Node3D, r: float) -> MeshInstance3D:
 func _lamp_show(L: Dictionary) -> void:
 	var f: float = L.on * (0.9 + 0.1 * sin(_t * 9.0 + L.seed) * sin(_t * 5.3 + L.seed * 2.0))
 	L.paper.set_instance_shader_parameter("glow", Color(LAMP.r, LAMP.g, LAMP.b, f))
-	L.halo.set_instance_shader_parameter("glow", Color(LAMP.r, LAMP.g, LAMP.b, f)); L.halo.visible = f > 0.01
+	L.halo.set_instance_shader_parameter("glow", Color(1.0, 0.6, 0.28, f * 0.55)); L.halo.visible = f > 0.01
 	if L.light: L.light.light_energy = f * L.power; L.light.visible = f > 0.01
 
 func lit(L: Dictionary, on: bool, now := false) -> void:
@@ -153,7 +157,7 @@ func lit(L: Dictionary, on: bool, now := false) -> void:
 # ---------------------------------------------------------------- the cast
 class Puppet extends RefCounted:
 	var n: Node3D; var sk: Skeleton3D; var bi := {}; var rest := {}; var scl := 1.0
-	var eyes: Array = []; var eye_pin := {}
+	var eyes: Array = []; var lids: Array = []
 	func b(bone: String, e := Vector3.ZERO, p := Vector3.ZERO, s := Vector3.ONE) -> void:
 		var i: int = bi[bone]
 		sk.set_bone_pose_rotation(i, Quaternion.from_euler(e)); sk.set_bone_pose_position(i, rest[bone] + p); sk.set_bone_pose_scale(i, s)
@@ -175,13 +179,25 @@ func person(id: String, key := "") -> Puppet:
 	var k := key if key != "" else id
 	if not people.has(k):
 		people[k] = _puppet(id, SCL)
-		face(people[k], "calm")
+		_lids(people[k]); face(people[k], "calm")
 	return people[k]
+
+## closed eyes: two soft dark arcs, shown while the eyes themselves are folded away
+func _lids(P: Puppet) -> void:
+	var br: Vector3 = P.rest.browL; var R := br.x / 0.4
+	var dark := StandardMaterial3D.new(); dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dark.albedo_color = Color("#1d110c")
+	var ball := SphereMesh.new(); ball.radius = R * 0.034; ball.height = R * 0.068; ball.radial_segments = 8; ball.rings = 4; ball.material = dark
+	for s in [-1.0, 1.0]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = ball; mm.instance_count = 13
+		for i in 13:
+			var a := PI * (0.1 + 0.8 * i / 12.0); mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(a) * R * 0.16, -sin(a) * R * 0.09, 0)))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; P.sk.add_child(mi)
+		P.lids.append([mi, Transform3D(Basis(Vector3.UP, s * 0.42), Vector3(s * R * 0.37, br.y - R * 0.44, br.z + R * 0.06))])
 
 func lamb() -> Puppet:
 	var P := _puppet("lamb", 1.42)
 	for s in [-1.0, 1.0]:
-		var e := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.0265; sm.height = 0.053; sm.radial_segments = 20; sm.rings = 10
+		var e := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.023; sm.height = 0.046; sm.radial_segments = 20; sm.rings = 10
 		e.mesh = sm; e.material_override = _eye_mat; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; P.sk.add_child(e)
 		var h := _halo(P.sk, 0.1)
 		P.eyes.append([e, h, Vector3(s * 0.05, 0.045, 0.158), s])
@@ -196,8 +212,10 @@ func eyes(P: Puppet, c: Color, k: float, open := 1.0) -> void:
 
 ## faces: calm (a small smile), happy, sad, asleep, afraid
 func face(P: Puppet, f: String, blink := 0.0) -> void:
-	var ey := {"calm": 1.0, "happy": 0.9, "sad": 0.86, "asleep": 0.09, "afraid": 1.18}.get(f, 1.0) as float
-	P.b("eyes", Vector3.ZERO, Vector3.ZERO, Vector3(1.0 if f != "afraid" else 1.08, lerpf(ey, 0.08, blink), 1.0))
+	var ey := {"calm": 1.0, "happy": 0.9, "sad": 0.86, "afraid": 1.18}.get(f, 1.0) as float
+	var shut := f == "asleep" or blink > 0.5
+	for q in P.lids: q[0].visible = shut
+	P.b("eyes", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001 if shut else Vector3(1.0 if f != "afraid" else 1.08, ey, 1.0))
 	var sad := f in ["sad", "afraid"]
 	P.b("mouthA", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (0.001 if sad else (1.7 if f == "happy" else 1.0))); P.b("mouthB", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (1.0 if sad else 0.001))
 	var br := 0.42 if sad else (-0.12 if f == "happy" else 0.0)
@@ -248,6 +266,11 @@ func update(dt: float) -> void:
 	for L in lamps:
 		if not L.n.is_visible_in_tree(): continue
 		L.on = move_toward(L.on, L.want, dt * (2.2 if L.want > L.on else 5.0)); _lamp_show(L)
+	for k in people:
+		var Q: Puppet = people[k]
+		if Q.n.visible and Q.lids[0][0].visible:
+			var hq := Q.sk.get_bone_global_pose(Q.bi.head)
+			for q in Q.lids: q[0].transform = hq * q[1]
 	for P: Puppet in lambs:   # the eyes ride on the head (set here, after the pose: an attachment would trail a frame)
 		if not P.n.visible: continue
 		var hp := P.sk.get_bone_global_pose(P.bi.head)

@@ -7,7 +7,7 @@
 // Use: #include this, then  void light() { KS_CEL_LIGHT(false) }   (or a bool uniform for the hero switch)
 
 float ks_ggx(vec3 N, vec3 V, vec3 L, float rough, out float vdh) {
-	vec3 H = normalize(L + V);
+	vec3 H = normalize(L + V + vec3(1e-5));
 	float nl = clamp(dot(N, L), 0.0, 1.0), nv = clamp(dot(N, V), 0.12, 1.0), nh = clamp(dot(N, H), 0.0, 1.0);
 	vdh = clamp(dot(V, H), 0.0, 1.0);
 	float a = rough * rough, a2 = a * a;

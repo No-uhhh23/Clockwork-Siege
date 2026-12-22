@@ -1,6 +1,6 @@
 // The soft light round a lantern or an eye in the opening story: a quad that always faces the camera. glow as in story_glow.
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
 instance uniform vec4 glow = vec4(1.0, 0.55, 0.18, 1.0);
 void vertex() {
 	float s = length(MODEL_MATRIX[0].xyz);

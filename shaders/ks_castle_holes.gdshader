@@ -127,7 +127,8 @@ void fragment() {
 		vec3 r1 = cross(dpy, nn), r2 = cross(nn, dpx);
 		float det = dot(dpx, r1);
 		vec3 grad = sign(det) * (dFdx(ksCH) * r1 + dFdy(ksCH) * r2);
-		NORMAL = normalize(abs(det) * nn - grad);
+		vec3 nb = abs(det) * nn - grad; float nl = length(nb);
+		if (nl > 1e-12) NORMAL = nb / nl;   // a sliver seen edge on has no slope: normalizing nothing gave stray black dots
 	}
 	ALBEDO = alb * (1.0 - 0.6 * min(1.0, e));
 	AO = COLOR.a;   // the hero's baked AO (capBakeAO; 1 on every other model)

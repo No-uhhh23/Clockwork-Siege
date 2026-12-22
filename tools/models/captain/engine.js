@@ -103,6 +103,7 @@ window.HERO = (() => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(soup, 3)); g.setAttribute('normal', new THREE.BufferAttribute(sn, 3)); g.setAttribute('pbr', new THREE.BufferAttribute(pb, 3));
       const tol = HD.tol; HD.tol = 0.0012; HD.bakeAO(g, { dist: o.dist || 0.16, rays: o.rays || 24 }); HD.tol = tol; const a = g.attributes.ao.array, ao = new Float32Array(this.P.length).fill(1);
       this.F.forEach((f, t) => { for (let q = 0; q < 3; q++) ao[f[q]] = a[t * 3 + q]; });
+      if (o.ao) for (let i = 0; i < ao.length; i++) ao[i] = o.ao(this.P[i], ao[i]);   // (a shade that must not be there, e.g. an eye's on lids that can close)
       const keep = this.F.filter((f, t) => !(this.FL[t] && ao[f[0]] < 0.075 && ao[f[1]] < 0.075 && ao[f[2]] < 0.075)), map = new Int32Array(this.P.length).fill(-1), ord = []; let idx = new Uint32Array(keep.length * 3);
       keep.forEach((f, t) => { for (let q = 0; q < 3; q++) { let j = map[f[q]]; if (j < 0) { j = map[f[q]] = ord.length; ord.push(f[q]); } idx[t * 3 + q] = j; } });
       // fewer triangles where the shape is plain: positions within a third of a millimetre, creases, colours and materials kept

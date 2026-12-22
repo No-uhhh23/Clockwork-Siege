@@ -27,7 +27,8 @@ void vertex() { v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 #include "res://shaders/ks_cel.gdshaderinc"
 
 void fragment() {
-	vec3 c = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+	vec3 cv = max(COLOR.rgb, vec3(0.0));   // antialiased edges read a little past the triangle: never raise a negative number
+	vec3 c = mix(cv / 12.92, pow((cv + 0.055) / 1.055, vec3(2.4)), step(0.04045, cv));
 	float rough = UV.x, wet = 0.0;
 	vec2 gp = v_w.xz;
 	float gd = length(v_w - CAMERA_POSITION_WORLD);

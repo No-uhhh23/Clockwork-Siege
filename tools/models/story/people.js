@@ -66,6 +66,6 @@
       const B = H.mb(); if (tr) { B.use(m.skin(skinC)); B.push().t(a[0], 0.036, 0.036).s(0.62, 0.42, 1.1); B.sphere(w * 0.46, 4); B.pop(); } B.use(m.straw('#b8924e')); B.push().t(a[0], 0.009, 0.03).s(1, 1, 1.75); B.revolve([[0, 0], [w * 0.34, 0], [w * 0.36, 0.009], [w * 0.34, 0.017], [0, 0.017]], 26, { angle: 40 }); B.pop(); B.use(m.cord('#8c2f22')); for (const q of [-1, 1]) B.sweep([[a[0] + q * w * 0.28, 0.02, -0.005], [a[0] + q * w * 0.22, 0.056, 0.03], [a[0], 0.058, 0.055], [a[0], 0.022, 0.078]], 0.0048, { n: 6, sub: 3 }); S.kit(B, 'foot' + L, { at: [0, 0, 0] }); }
     if (W.baby) { const F = new H.Field(0.02); F.ell([0, sy - 0.1, -w * 1.25], [w * 0.78, 0.13, w * 0.62], [0.2, 0, 0]); S.sculpt(F.mesh(0.007, [-w * 1.3, sy - 0.3, -w * 2.4], [w * 1.3, sy + 0.1, 0]), () => [['spine', 1]], () => m.cloth('#c78f55'), { hide: false }); const c = [0.012, sy + 0.05, -w * 1.36], q = 0.068, B = H.mb(); B.use(m.skin('#f0c39c')); B.push().t(...c); B.sphere(q, 4); B.pop(); B.use(m.hair('#241812')); B.push().t(c[0], c[1] + 0.012, c[2] - 0.008).s(1.05, 1, 1); B.sphere(q, 4); B.pop(); S.kit(B, 'spine', { at: [0, 0, 0] }); }
     if (W.bell) H.STORY.bell(S, 'bell', bones.bell, 0.9);
-    return H.STORY.pack(S, bones, parent, { rays: 20 });
+    return H.STORY.pack(S, bones, parent, { rays: 20, ao: (p, v) => { const d = Math.hypot(Math.abs(p[0]) - R * 0.37, p[1] - hc[1] + R * 0.12) / (R * 0.36); return p[2] > hc[2] + R * 0.5 ? Math.max(v, 0.92 * (1 - ss(0.75, 1.1, d))) : v; } });
   };
 })();
