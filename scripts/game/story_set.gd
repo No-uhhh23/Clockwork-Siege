@@ -14,12 +14,12 @@ const HALO := preload("res://shaders/fx/story_halo.gdshader")
 
 ## the hours: sky (zenith, horizon, sun colour, sun direction, night), sunlight, sky and ground light, fog, far ridges
 const MOODS := {
-	"dawn": {"sat": 0.84, "top": "#4f7fc0", "hor": "#ffd2a0", "sun": "#ffd08a", "dir": [-0.62, 0.2, -0.45], "night": 0.0, "ember": 0.0, "sunc": "#ffc27e", "suni": 2.1, "hs": "#b9b4d8", "hg": "#6a5a3a", "hi": 0.62, "env": 0.75, "fog": "#f0c9a4", "near": 60.0, "far": 900.0, "ridge": "#e8b58e"},
+	"dawn": {"sat": 0.84, "top": "#4f7fc0", "hor": "#ffd2a0", "sun": "#ffd08a", "dir": [-0.62, 0.2, -0.45], "night": 0.0, "ember": 0.0, "sunc": "#ffc27e", "suni": 2.1, "hs": "#b9b4d8", "hg": "#7a684a", "hi": 0.8, "env": 0.75, "fog": "#f0c9a4", "near": 60.0, "far": 900.0, "ridge": "#e8b58e"},
 	"day": {"sat": 0.95, "top": "#2f78cf", "hor": "#d9e8f2", "sun": "#fff4dc", "dir": [-0.35, 0.6, 0.5], "night": 0.0, "ember": 0.0, "sunc": "#fff0d4", "suni": 1.9, "hs": "#a8ccff", "hg": "#4a5a34", "hi": 0.74, "env": 1.0, "fog": "#b9d3e6", "near": 160.0, "far": 1700.0, "ridge": "#ffffff"},
-	"sunset": {"sat": 0.8, "top": "#4a5a9c", "hor": "#ffb27c", "sun": "#ff9040", "dir": [0.72, 0.1, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e08a5c", "near": 70.0, "far": 1100.0, "ridge": "#c07a68"},
+	"sunset": {"sat": 0.64, "top": "#4a5a9c", "hor": "#ffb27c", "sun": "#ff9040", "dir": [0.72, 0.1, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e0a284", "near": 30.0, "far": 620.0, "ridge": "#cfa096"},
 	"night": {"sat": 0.5, "top": "#0b1a42", "hor": "#2b4272", "sun": "#8fb0ff", "dir": [-0.5, 0.55, 0.42], "night": 1.0, "ember": 0.0, "sunc": "#9db6ff", "suni": 0.62, "hs": "#4d6cb8", "hg": "#1c2740", "hi": 0.5, "env": 0.7, "fog": "#16244a", "near": 30.0, "far": 700.0, "ridge": "#1b2a52"},
 	"fire": {"sat": 0.42, "top": "#141a34", "hor": "#6e4038", "sun": "#ff9a5a", "dir": [0.1, 0.2, 0.97], "night": 1.0, "ember": 0.35, "sunc": "#ff8a58", "suni": 0.75, "hs": "#6c78a8", "hg": "#4c3a36", "hi": 0.9, "env": 0.85, "fog": "#4a3238", "near": 30.0, "far": 560.0, "ridge": "#3a1618"},
-	"sunrise": {"sat": 0.62, "top": "#6f86b0", "hor": "#ffd9a6", "sun": "#ffd08a", "dir": [-0.5, 0.16, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd09a", "suni": 1.35, "hs": "#aab0cc", "hg": "#5c5040", "hi": 0.62, "env": 0.75, "fog": "#dcc3a8", "near": 8.0, "far": 130.0, "ridge": "#d8bfa6"},
+	"sunrise": {"sat": 0.62, "top": "#6f86b0", "hor": "#ffd9a6", "sun": "#ffd08a", "dir": [-0.62, 0.16, 0.74], "night": 0.0, "ember": 0.0, "sunc": "#ffd09a", "suni": 1.35, "hs": "#aab0cc", "hg": "#5c5040", "hi": 0.62, "env": 0.75, "fog": "#dcc3a8", "near": 8.0, "far": 130.0, "ridge": "#d8bfa6"},
 	"ashdawn": {"sat": 0.46, "top": "#7f8898", "hor": "#b9b4b4", "sun": "#ffc890", "dir": [-0.5, 0.12, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd2a8", "suni": 0.7, "hs": "#93a4c4", "hg": "#4c4a48", "hi": 0.6, "env": 0.7, "fog": "#a3a6b0", "near": 4.0, "far": 78.0, "ridge": "#a3a6b0"},
 }
 
@@ -79,7 +79,7 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	sm.set_shader_parameter("c_sun", V.call(L.call("sun")) * lerpf(1.0, 0.3, N.call("night"))); sm.set_shader_parameter("sun_dir", dir)
 	sm.set_shader_parameter("night", N.call("night")); sm.set_shader_parameter("ember", N.call("ember"))
 	e.fog_light_color = (L.call("fog") as Color).linear_to_srgb(); e.fog_depth_begin = N.call("near"); e.fog_depth_end = N.call("far")
-	if _ink: _ink.set_shader_parameter("ink_far", Vector2(minf(90.0, float(N.call("far")) * 0.3), minf(260.0, float(N.call("far")) * 0.75)))
+	mist(N.call("far"))
 	e.adjustment_saturation = N.call("sat")
 	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni")
 	W.sun.look_at_from_position(dir * 160.0, Vector3.ZERO)
@@ -88,6 +88,11 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	var s0: Array = _coef(a); var s1: Array = _coef(b if b != "" else a)
 	for i in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % i, (s0[i] as Vector3).lerp(s1[i], k))
 	RenderingServer.global_shader_parameter_set("ks_hemi_sky", V.call(L.call("hs")) * N.call("hi")); RenderingServer.global_shader_parameter_set("ks_hemi_gnd", V.call(L.call("hg")) * N.call("hi"))
+
+## how far you see; the ink lines go with it
+func mist(far: float) -> void:
+	W.env.environment.fog_depth_end = far
+	if _ink: _ink.set_shader_parameter("ink_far", Vector2(minf(90.0, far * 0.3), minf(260.0, far * 0.75)))
 
 ## the sky's light on a surface as spherical harmonics: KsLook.ambient's sum on a coarser grid (a millisecond or two, once a mood)
 func _coef(n: String) -> Array:
