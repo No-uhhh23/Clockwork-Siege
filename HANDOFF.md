@@ -1123,6 +1123,9 @@ All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the
 - **Packing** (`models_pack.gd`): distance + shadow meshes like the foes'; troops are many small plates, so the coarsest mesh keeps parts down to 0.4% of the
   surface (`bake_far(mesh, 0.004)`), or arms vanish. `acap_*` keep half their triangles (`_lighter`); the pilots' meshes are saved once each in
   `assets/models/pilot/parts/<hash>.res` (`_share`). Units 41 MB, pilots 19 MB (were 6 and 6). `--again` can't undo the lighter mesh: rebuild the GLB instead.
+  Sharing one body per grade was looked at (Dec 22) and left: each squad automaton is posed onto its own weapon and wears its line's colours, one mesh = one draw;
+  splitting it means 2-3x the draws. Pilot parts have 381 shapes in 954 files (colours differ): at most 4.5 MB to gain, and the rigs would have to be
+  painted at load. Dropping the warriors' unused LODs would save about 2 MB: do it the next time they are repacked, not on its own (git keeps the old files too).
 - **Cost**: warriors 13-33k triangles close, 4-7k far; squad automatons 10-16k. 60 troops in a horde of 400 foes, High, field view: +168k picture and
   +194k shadow triangles over V6.2's shapes (+12% / +11% of the frame), GPU time within noise on llvmpipe. Not measured on the RTX 3060 Ti.
 - Tests: units, units_cmd, captain, battle, towers, game, smoke, shots pass. `tests/troop_shot.gd` (close sheets, `--lod`, `--strike`), `tests/pilot_shot.gd`
