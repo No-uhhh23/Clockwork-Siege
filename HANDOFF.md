@@ -7,6 +7,8 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
+**HD captain: DONE (Dec 22)**: every armour look, katanas, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
+
 **HD towers: IN PROGRESS (Dec 22).** All tops and vow parts are done; open: the last full rebuild of the vows and the surge cost check. See "HD towers".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
