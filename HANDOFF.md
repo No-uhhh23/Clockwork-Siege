@@ -1181,7 +1181,7 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
 - **Barracks tops, part 2 (thread "Redesign the other barracks towers", Dec 22)**: shinobi, okarakuri, tetsubishi, inugami, enjutsu, raijutsu, anjutsu, kikanju, hiyatai,
   sogeki, denjiho done (12-23k triangles; 31-38k with the body at play distance). Shared shapes: `barracks_kit.js`. Vow extras that floated or hid the new tops are
   rebuilt for iga, nio, tetsugen, jirai, okuriinu, tsuchigumo. The 21 vows of the magi and ranged schools (only colours in V6.2)
-  now wear an ornament of their own each, one file per vow (gouen ... choden, 2-11k triangles; +1 picture draw and about 1-8k picture / 2-3k shadow triangles at 60 m; Noah chose this, Dec 22).
+  now wear an ornament of their own each, one file per vow (gouen ... choden, 2-11k triangles; measured on all 21 at 60 m: +1 picture draw, +1-2 shadow draws, +1.5-4.4k picture / +1.5-3.1k shadow triangles; Noah chose this, Dec 22).
 - **Done, shrine tops**: kaen, raiden, shiki, kagutsuchi, kitsunebi, hoo, raijin, fujin, ikazuchi, ofuda, tokiyomi, kagami (head + gun 13-23k triangles). Shared
   parts in `towers/spirit.js` (`S = TW.files.spirit(TW, B, K)`): `mask` (oni, raijin, fujin, hannya, kitsune), `tongue` / `blaze` (fire; keep its glow near 1, brighter
   burns to flat yellow), `crystal`, `zigzag`, `horn`, `lotus`, `onto` / `line` (paint a line on a sculpted face). Five vows have their own file because V6.2's
