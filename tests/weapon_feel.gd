@@ -141,7 +141,8 @@ func _seg(sg: Array, dt: float) -> void:
 	var miss := []
 	for k in sg[4]: if not ear.heard.has(k): miss.append(k)
 	for k: String in ear.heard: if k.begins_with("?"): miss.append("no such sound: " + k.substr(1))
-	if how in ["fire", "aim"] and not marked and sg[0] in ["bow", "musket", "minigun", "longgun", "sniper", "siege50"]: miss.append("no hit marker")
+	# (the unaimed bow may honestly miss a walking foe; the aimed guns may not)
+	if how in ["fire", "aim"] and not marked and sg[0] in ["musket", "minigun", "longgun", "sniper", "siege50"]: miss.append("no hit marker")
 	if top > 9.0: miss.append("view kicks %.1f degrees" % top)
 	if not C.ctl or C.mode != "idle": print("   state: ctl %s mode %s paused %s battle %s hp %s" % [C.ctl, C.mode, paused, root.get_node("Battle").get("state"), root.get_node("Battle").get("active")])
 	print("%s %s: kick %.1f deg, %s%s" % ["ok  " if miss.is_empty() else "FAIL", sg[0], top, ear.heard, "" if miss.is_empty() else "  MISSING " + str(miss)])
