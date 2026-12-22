@@ -351,13 +351,24 @@ Perf's governor is off under `--headless` (no frames to measure; sims in one fra
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
 ### Tutorial: the castle chapter (thread "Enlarge key prompts and teach upgrading", Dec 22)
-- `Hud.guide` now has two parts: `first_steps` (the 7 First Steps, realm 1) and `castle_steps` (enter the castle, press Upgrade all, leap back
+- `Hud.guide` now has two parts: `first_steps` (the 5 First Steps, realm 1) and `castle_steps` (enter the castle, press Upgrade all, leap back
   out). The chapter plays once (`Save.data.story.castleLesson`), in any realm, in the first break between waves with two towers standing and
   the gold to upgrade them all in hand (`c_want()`). It replaces the old tips "castle" and "upall". Replay tips brings both parts back.
 - `Bus "upgradedAll"` fires when the Upgrade all button worked. The ring round a HUD button has z_index 1, or the panel hides it.
 - The map-view tip and every "click it on the map" text are gone; the keys are the new ones (E for everything you enter, R for the keep).
 - Inside the castle, letting go of a picked tower brings the castle's menu back (`Hud._update_panel`).
 - Test: `tests/guide_test.gd` (headless, `--fixed-fps 60`, ~20 s) plays the chapter with real key events.
+
+### What the game explains, and what it leaves to find (thread "Enlarge key prompts and teach upgrading", Dec 22)
+- Rule for any new text: the key and what it is for, one short line, the first time it matters. Left to find: parries, charged blows, plunges,
+  combos, landmark levels, relic warden hearts, calling a wave early, which tower beats which foe. One voice at a time: the goal line is silent while a lesson or tip is up.
+- First Steps is drum, sword, build, climb, fire (~40 s). It used to stay on "Climb into your tower" for good (it waited for Bus "possess",
+  nobody sends that; now "possessEnter"), which also held back every tip and the castle chapter. Check a Bus name has a sender before listening.
+- Tips added: throw (4 foes within 13 m), block (under 65% health; during First Steps the sword card says it), arms (a Weapon Upgrade in
+  hand). The castle's shop tip waits for the castle chapter (or wave 8) and a break. The first fall explains hearts once (`Hud.keys("hearts")`).
+- A foe trait's meaning is said once, on the first foe that has it (`FoeIntro.MEANS`, saved as `tutorial.trait_<id>`).
+- Pickup notes name the key only until he has used it (`Hud.guide.key_hint(tip, key)`).
+- `tests/new_player.gd` logs all a new player is told, with times. `tests/guide_test.gd` also covers First Steps from the climb on.
 
 ### Key prompts (thread "Enlarge key prompts and teach upgrading", Dec 22)
 - `[key]F[/key]` in any `Kit.markup` text draws a key cap picture, `KEY_K` (1.75) times as tall as the text; LMB / RMB / Wheel / Mouse draw a
@@ -529,8 +540,9 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   behind him. Sideways and backwards too. STAND: feet stay put in the world and step after him. FREE: air, dodge, whirlwind.
 - Blows: the hips go back and up in the wind-up, forward and down in the strike, on a spring. The chest and head are sprung as well.
 - It never touches `sample_pose` / `blade_at`: hits, damage and timing are the same as before (measured on 7 weapons, same seed).
-- Piloted automatons keep V6.2's leg code in `Captain.pose`. Cadence on foot is `6.5 + 0.55 x speed` (was 0.42).
-- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow). captain_test checks the slide and the knees.
+- The automatons he pilots move the same way (Dec 22), heavier (`CapBody.mech` = 1: slower springs, a flat wide stride, a sway, a sink at each
+  footfall via `thud()`); V6.2's leg code is gone. Their cadence is `(6.5 + 0.42 x speed) x 0.8 x sqrt(2.3 / S)`; ~0.05 ms a frame.
+- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow, or an automaton: odachi@2). captain_test checks the slide and the knees.
 
 ## Captain + Arms (Phase 2, thread 4)
 

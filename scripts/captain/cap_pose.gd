@@ -6,8 +6,8 @@ extends RefCounted
 
 const KEYS := ["hipY", "hipYaw", "hipPitch", "spYaw", "spPitch", "spRoll", "lt", "lk", "rt", "rk", "la", "ra", "L", "headPitch",
 	"gl", "lf", "rf", "bdP", "bdR", "bdUp", "bdW", "hipX", "hipZ", "hipRoll"]
-## the body keys Captain.smooth_body eases (CAP_SMOOTH)
-const SMOOTH := ["hipY", "hipYaw", "hipPitch", "spYaw", "spPitch", "spRoll", "lt", "lk", "rt", "rk", "la", "ra", "headPitch", "lf", "rf"]
+## the body keys Captain.smooth_body eases (CAP_SMOOTH; the chest and head are on CapBody's spring)
+const SMOOTH := ["hipY", "hipYaw", "hipPitch", "lt", "lk", "rt", "rk", "la", "ra", "lf", "rf"]
 
 var h := Vector3(0, 1.08, 0.34)
 var q := Quaternion.IDENTITY

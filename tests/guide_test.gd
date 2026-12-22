@@ -1,6 +1,6 @@
 extends SceneTree
 ## The castle chapter of the tutorial from start to finish, through the real game: it waits for two towers, a break and the gold; he
-## runs to the wall and enters with the key, presses the real Upgrade all button, leaps back out.
+## runs to the wall and enters with the key, presses the real Upgrade all button, leaps back out. Then First Steps from the climb on.
 ## godot --headless --path . --fixed-fps 60 --script tests/guide_test.gd
 var bad := 0
 
@@ -66,6 +66,18 @@ func _init() -> void:
 	L.gold = 1e6
 	await frames(200)
 	ok(not g.l_active, "it does not come back")
+	# First Steps hears him climb in (it once waited for an event nobody sent, and stayed on that card for good)
+	g._l_start(g.first_steps); g.l_i = 3; g.l_show()
+	C.request_tower(t0, {"player": true})
+	await until(func(): return g.l_title.text == "Aim and fire it yourself", 600)
+	ok(g.l_title.text == "Aim and fire it yourself", "First Steps: climbing in counts")
+	g.fire_t = 3.0
+	await until(func(): return not g.l_active, 200)
+	ok(not g.l_active, "First Steps ends after the first shots")
+	root.get_node("Possess").exit("foot")
+	await until(func(): return C.ctl, 200)
+	C.throws.pouch = 5; C.throws.throw_it()
+	ok(g.flags.has("thrown"), "a throw is heard")
 	print("guide_test: ", "all passed" if bad == 0 else "%d FAILED" % bad)
 	quit(1 if bad else 0)
 

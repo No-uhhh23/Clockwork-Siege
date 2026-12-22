@@ -12,6 +12,9 @@ extends Control
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
 const TRAITS := {"plated": "Plated", "warded": "Warded", "smoke": "Smoke-veiled", "kite": "Flying", "regen": "Self-winding", "mantlet": "Mantlet", "burst": "Steam-dash", "hopper": "Hopper", "mechanic": "Mechanic", "charger": "Charger"}
+## what a trait means for him, in plain words: said once, the first time he meets it (a trait he can see for himself has none)
+const MEANS := {"plated": "Arrows bounce off its plates", "warded": "Magic slides off it", "smoke": "Most towers can't see it. You can.", "kite": "Your soldiers can't reach it",
+	"mantlet": "Its front is shielded. Hit it from behind.", "mechanic": "It repairs the others", "regen": "It heals itself"}
 const FREEZE := ["Battle", "Enemies", "Captain", "Towers", "Combat", "Units"]
 var FC: Dictionary = KsData.table("foe_cam")
 var queue: Array = []
@@ -155,6 +158,17 @@ func _kick(e, d: Dictionary) -> String:
 	if Nb.gv(e, "boss", false): return "A giant" if d.get("g") or d.id == "kagebo" else "A great engine"
 	return "New foe"
 
+## the line for a trait he meets for the first time ("" when there is nothing new)
+func _means(d: Dictionary) -> String:
+	var t: Variant = d.get("traits")
+	if not t is Dictionary: return ""
+	var T: Dictionary = Save.data.tutorial
+	for k in t:
+		if MEANS.has(k) and not T.has("trait_" + k):
+			T["trait_" + k] = 1; Save.persist()
+			return MEANS[k]
+	return ""
+
 static func _tag(t: String, bold := false) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Kit._box(Color(1, 1, 1, 0.06), Color(1, 0.59, 0.43, 0.32), 1, 8, Vector4(7, 1, 7, 1)))
@@ -186,6 +200,8 @@ func card(e) -> void:
 	for t in traits(d).slice(0, 3): tg.add_child(_tag(t))
 	if d.get("split"): tg.add_child(_tag("Breaks apart"))
 	if tg.get_child_count(): v.add_child(tg)
+	var why := _means(d)
+	if why != "": v.add_child(Kit.label(why, 15, Kit.GOLD2))
 	h.add_child(v); p.add_child(h)
 	cards.add_child(p)
 	while cards.get_child_count() > int(FC.cards):
@@ -234,6 +250,9 @@ func start(e) -> void:
 	for t in traits(d): tg.add_child(_tag(t))
 	if d.get("split"): tg.add_child(_tag("Breaks apart"))
 	big.add_child(tg)
+	var why := _means(d)
+	if why != "":
+		var wl := Kit.label(why, 22, Kit.GOLD2); wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(wl)
 	if d.get("lore"):
 		var l := Kit.rich("[center]%s[/center]" % d.lore, 17, Color("#fbf0dc")); l.custom_minimum_size.x = 720; big.add_child(l)
 	var sk := Kit.label("Click to skip", 12, Color("#e5d9c0")); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
