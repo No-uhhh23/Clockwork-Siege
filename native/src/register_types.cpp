@@ -4,6 +4,7 @@
 #include "ks_coins.h"
 #include "ks_crowd.h"
 #include "ks_foe_step.h"
+#include "ks_fx.h"
 #include "ks_load.h"
 #include "ks_troops.h"
 #include "ks_shots.h"
@@ -16,6 +17,7 @@ void initialize_ksnative(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(KsCoins);
 	GDREGISTER_CLASS(KsCrowd);
 	GDREGISTER_CLASS(KsFoeStep);
+	GDREGISTER_CLASS(KsFx);
 	GDREGISTER_CLASS(KsShots);
 	GDREGISTER_CLASS(KsLoad);
 	GDREGISTER_CLASS(KsTroops);

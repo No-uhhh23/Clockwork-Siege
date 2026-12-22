@@ -12,10 +12,21 @@ extends Node
 @warning_ignore("shadowed_global_identifier") const FxDebris := preload("res://scripts/fx/fx_debris.gd")
 @warning_ignore("shadowed_global_identifier") const FxPool := preload("res://scripts/fx/fx_pool.gd")
 
-var now := 0.0                 # FX clock (game time: pauses and speeds with the game)
+var native_on := true          # off (before init): the GDScript pools
+var _nf: Object = null         # KsFx (native/src/ks_fx.cpp): the pools' bookkeeping, glows, lights, shots' trails and muzzle flashes
+var now := 0.0:                # FX clock (game time: pauses and speeds with the game)
+	set(v):
+		now = v
+		if _nf: _nf.now = v
 var manual := false            # tests call update(dt) themselves
-var k := 1.0                   # particle share (Perf.q("fx"))
-var pri := 0                   # batch 44: effects made while pri is set always show
+var k := 1.0:                  # particle share (Perf.q("fx"))
+	set(v):
+		k = v
+		if _nf: _nf.k = v
+var pri := 0:                  # batch 44: effects made while pri is set always show
+	set(v):
+		pri = v
+		if _nf: _nf.pri = v
 var budget := 0.0
 var flame_b := 0.0
 var root: Node3D
@@ -61,6 +72,8 @@ func init() -> void:
 	if root: return
 	root = Node3D.new(); root.name = "FX"; add_child(root)
 	look = KsLook.new(); look.name = "Look"; add_child(look)
+	if ClassDB.class_exists(&"KsFx") and native_on: _nf = ClassDB.instantiate(&"KsFx")
+	# (KsFx knows the first eleven by their place in this order)
 	add = FxPool.new(self, root, 9000, _tex("mote"), true)   # batch 47: crisp motes, stars and bursts instead of soft round glows
 	star = FxPool.new(self, root, 900, _tex("glint"), true)
 	burst = FxPool.new(self, root, 700, _tex("burst"), true)
@@ -149,6 +162,7 @@ func _process(delta: float) -> void:
 
 func clear() -> void:
 	streaks.clear(); later.clear(); _late.clear(); b_rings.clear(); lights.clear(); _smk.clear()
+	if _nf: _nf.lights_clear()
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst, imm]: o.clear()
 	rib.clear()
 	for o in [chunks, gears, keys, plates]: o.clear()
@@ -233,12 +247,16 @@ func _run_late() -> void:
 func after(t: float, fn: Callable) -> void: later.append({"t": t, "fn": fn})
 
 # immediate-mode glow sprites (rebuilt every frame)
-func imm_start() -> void: _imm_n = 0
+func imm_start() -> void:
+	_imm_n = 0
+	if _nf: _nf.imm_start()
 func imm_add(x: float, y: float, z: float, size: float, col: Array, a := 1.0) -> void:
+	if _nf: _nf.imm_add(x, y, z, size, col, a); return
 	if _imm_n >= imm.cap: return
 	imm.imm_put(_imm_n, x, y, z, size * 0.62, col, a, now * 0.9 + _imm_n * 1.7)
 	_imm_n += 1
 func imm_end() -> void:
+	if _nf: _imm_n = _nf.imm_count()
 	if _imm_n: imm.mat.set_shader_parameter("now", now)
 	if imm.shown != _imm_n: imm.shown = _imm_n; imm.mm.visible_instance_count = _imm_n; imm.mmi.visible = _imm_n > 0
 
@@ -260,6 +278,7 @@ func glow(x: float, y: float, z: float, size: float, col: Variant, life := 0.2, 
 
 ## a flash of light at (x, y, z) reaching r metres, fading over life seconds (Perf.q("lights") at once, the strongest first)
 func light(x: float, y: float, z: float, r: float, col: Variant, life := 0.12, a := 1.0) -> void:
+	if _nf: _nf.light(x, y, z, r, _c3(col), life, a); return
 	if _lights_cap() <= 0 or not (r > 0): return
 	var c := _c3(col)
 	var mx := maxf(maxf(c[0], c[1]), maxf(c[2], 0.001)); var kk := minf(1.5, 0.35 + mx * 0.22) * a
@@ -279,6 +298,7 @@ func light(x: float, y: float, z: float, r: float, col: Variant, life := 0.12, a
 	o.x = x; o.y = y; o.z = z; o.r = minf(16.0, r); o.cr = c[0] / mx; o.cg = c[1] / mx; o.cb = c[2] / mx; o.k = kk; o.life = life; o.max = life
 
 func _lights_step(dt: float) -> void:
+	if _nf: _nf.lights_cap = _lights_cap(); _nf.lights_step(dt); return
 	var L: Array = []
 	for qq in lights:
 		qq.life -= dt
@@ -288,6 +308,14 @@ func _lights_step(dt: float) -> void:
 ## just before a frame is drawn: the strongest of them into OmniLight3Ds
 func lights_out() -> void:
 	var cap := mini(_lights_cap(), _light_nodes.size())
+	if _nf:
+		var top: PackedFloat32Array = _nf.lights_top(maxi(cap, 0), _cam_pos()); var m := top.size() / 8
+		for i in _light_nodes.size():
+			var L := _light_nodes[i]; var j := i * 8
+			if i >= m: L.visible = false; continue
+			L.visible = true; L.position = Vector3(top[j], top[j + 1], top[j + 2]); L.omni_range = top[j + 3]
+			L.light_color = Color(top[j + 4], top[j + 5], top[j + 6]); L.light_energy = top[j + 7]
+		return
 	var O: Array = []
 	if cap > 0 and lights.size():
 		var P := _cam_pos()
@@ -552,6 +580,7 @@ func explosion(x: float, y: float, z: float, r: float, kind := "fire") -> void:
 
 ## batch 47: a burst of sharp tongues, a spike of flame down the barrel's line, and its light on everything near
 func muzzle(x: float, y: float, z: float, dx: float, dy: float, dz: float, size := 1.0, col: Array = [5, 3, 1.2]) -> void:
+	if _nf: _nf.muzzle(x, y, z, dx, dy, dz, size, col); return
 	light(x, y, z, 2.2 + 1.5 * size, col, 0.08, 0.9)
 	burst.add(x + dx * 0.22 * size, y + dy * 0.22 * size, z + dz * 0.22 * size, dx * 2, dy * 2, dz * 2, 0.055, 0.75 * size, 1.05 * size, col, 1, col, 0, 0, 0, randf() * TAU, 0)
 	rib.add([x, y, z, x + dx * 0.95 * size, y + dy * 0.95 * size, z + dz * 0.95 * size], 0.13 * size, col, 0.05, true, 0)

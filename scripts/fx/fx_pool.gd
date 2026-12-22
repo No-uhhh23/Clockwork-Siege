@@ -15,7 +15,10 @@ var fx: Node                 # the FX autoload (now, k, pri)
 var cap := 0
 var n := 0                   # high-water mark of used slots (drawn instances)
 var q := 0                   # next slot
-var thin := false
+var thin := false:
+	set(v):
+		thin = v
+		if nat: nat.set_thin(id, v)
 var mm: MultiMesh
 var mmi: MultiMeshInstance3D
 var mat: ShaderMaterial
@@ -25,6 +28,8 @@ var ends := PackedFloat32Array()
 var last_end := 0.0
 var dirty := false
 var order := 5
+var nat: Object = null       # KsFx (native/src/ks_fx.cpp) keeps q, n, ends, last_end and dirty instead, as its pool `id`
+var id := -1
 
 static func quad() -> QuadMesh:
 	var m := QuadMesh.new(); m.size = Vector2(1, 1); return m
@@ -43,6 +48,8 @@ func _init(owner: Node, parent: Node, cap_: int, tex: Texture2D, additive: bool,
 	parent.add_child(mmi)
 	ends.resize(cap); rid = mm.get_rid()
 	RenderingServer.multimesh_instance_set_transform(rid, 0, Transform3D())   # the server sets up its row cache now, not at the first birth
+	nat = owner._nf
+	if nat: id = nat.pool(rid, cap, false)
 
 static func pack_c(c: Array) -> Vector3:
 	return Vector3(float(c[0]), float(c[1]), float(c[2]))
@@ -50,6 +57,7 @@ static func pack_c(c: Array) -> Vector3:
 ## spawn one; col: [r,g,b] linear (HDR ok), a; col2 end colour (V6.2 argument order)
 func add(x: float, y: float, z: float, vx: float, vy: float, vz: float, life: float, s0: float, s1: float, col: Array, a: float,
 		col2 = null, grav := 0.0, drag := 0.0, stretch := 0.0, rot := 0.0, rot_v := 0.0, fade_in := 0.0, vr := 0.0) -> void:
+	if nat: nat.add(id, x, y, z, vx, vy, vz, life, s0, s1, col, a, col2, grav, drag, stretch, rot, rot_v, fade_in, vr); return
 	var now: float = fx.now
 	var i := q
 	if ends[i] > now:
@@ -76,9 +84,16 @@ func imm_put(i: int, x: float, y: float, z: float, size: float, col: Array, a: f
 	RenderingServer.multimesh_instance_set_custom_data(rid, i, Color(col[0], col[1], col[2], fposmod(rot, TAU)))
 
 func live() -> int:
+	if nat: return nat.live(id)
 	return 0 if fx.now >= last_end else n
 
 func flush(now: float) -> void:
+	if nat:
+		var m: int = nat.flush(id, now)
+		if m < 0: return
+		mat.set_shader_parameter("now", now)
+		if shown != m: shown = m; mm.visible_instance_count = m; mmi.visible = m > 0
+		return
 	if n == 0: return   # nothing alive, nothing drawn
 	mat.set_shader_parameter("now", now)
 	if now >= last_end and not dirty:
@@ -88,5 +103,6 @@ func flush(now: float) -> void:
 	if shown != n: shown = n; mm.visible_instance_count = n; mmi.visible = true
 
 func clear() -> void:
+	if nat: nat.clear(id)
 	n = 0; q = 0; shown = 0; last_end = 0.0; dirty = false; ends.fill(0.0)
 	mm.visible_instance_count = 0; mmi.visible = false

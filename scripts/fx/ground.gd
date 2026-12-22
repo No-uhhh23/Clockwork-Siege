@@ -125,8 +125,12 @@ func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
 	var now := _now()
 	var i := qi
 	if size > 1.6:   # a barrage on one spot renews the marks that lie there (it would pile them into one black hole)
+		var nf: Object = _fx()._nf if _fx() else null
+		if nf:
+			var o2: int = nf.mark_slot(buf, n, x, z, size, now)
+			if o2 >= 0: i = o2
 		var R2 := size * size * 0.1; var m := 0; var o1 := -1; var t1 := 1e9
-		for j in n:
+		for j in (0 if nf else n):
 			var b := j * 16; var s2 := buf[b + 3]
 			if s2 < size * 0.55 or s2 > size * 1.9: continue
 			var dx := buf[b] - x; var dz := buf[b + 2] - z

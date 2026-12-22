@@ -1,4 +1,5 @@
 #include "ks_foe_step.h"
+#include "ks_path.h"
 #include "ks_world.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -75,35 +76,7 @@ inline void setd(Object *o, const StringName &k, double old, double now) { if (!
 
 typedef KsWorld World;   // World.height / ground_y (native/src/ks_world.h)
 
-// GamePath (scripts/enemies/game_path.gd) arrays, read once a step per path
-struct Path {
-	double L = 0, STEP = 0.25; int n = 2; bool ground = false;
-	PackedFloat32Array x, z, y, tx, tz, cap; PackedByteArray lift;
-	void load(Object *p) {
-		L = f(p, sn->L); STEP = f(p, sn->STEP); n = int(p->get(sn->n)); ground = b(p, sn->ground);
-		x = p->get(sn->x); z = p->get(sn->z); y = p->get(sn->y); tx = p->get(sn->tx); tz = p->get(sn->tz); cap = p->get(sn->cap); lift = p->get(sn->lift);
-	}
-	struct Out { double x = 0, y = 0, z = 0, tx = 0, tz = 1; int lift = 0; };
-	void at(double s, double lat, Out &o, const World &W) const {
-		if (s > L) {
-			at(L, lat, o, W);
-			double d = s - L;
-			o.x += o.tx * d; o.z += o.tz * d;
-			o.y = W.height(o.x, o.z); o.lift = 0;
-			return;
-		}
-		double ff = clampd(s, 0.0, L) / STEP;
-		int i = std::min(n - 2, int(ff)); double t = ff - i;
-		if (cap.size() == n) { double c = cap[i] + (double(cap[i + 1]) - cap[i]) * t; lat = clampd(lat, -c, c); }
-		double ttx = lerpd(tx[i], tx[i + 1], t), ttz = lerpd(tz[i], tz[i + 1], t);
-		o.x = lerpd(x[i], x[i + 1], t) - ttz * lat;
-		o.z = lerpd(z[i], z[i + 1], t) + ttx * lat;
-		int lifted = 0;
-		if (lift.size() == n) lifted = lift[t < 0.5 ? i : i + 1];
-		o.y = (ground && lifted == 0) ? W.height(o.x, o.z) : lerpd(y[i], y[i + 1], t);
-		o.tx = ttx; o.tz = ttz; o.lift = lifted;
-	}
-};
+typedef KsPath Path;     // GamePath.at (native/src/ks_path.h)
 
 double atk_dur(const String &m) {
 	if (m == "slam") return 0.5; if (m == "gore") return 0.42; if (m == "buck") return 0.55; if (m == "pounce") return 0.45;
