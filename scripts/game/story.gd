@@ -17,7 +17,7 @@ extends CanvasLayer
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
 const VER := 2
-const SHOTS := [["wind", 10.0], ["run", 6.0], ["valley", 9.5], ["turn", 14.0], ["fall", 9.0], ["climb", 6.2], ["bell", 8.0], ["home", 12.2], ["stand", 12.0]]
+const SHOTS := [["wind", 10.0], ["run", 6.0], ["valley", 9.5], ["turn", 14.0], ["fall", 9.0], ["climb", 6.2], ["bell", 8.0], ["home", 10.4], ["stand", 12.0]]
 const FILES := ["res://assets/models/story/%s.scn", ["lamb", "suzu", "mother", "granny", "farmer", "boy", "house"]]
 const LAMPS := 41
 const LEFT := 9
@@ -95,7 +95,7 @@ func dur() -> float:
 
 # ================================================================================================= in and out
 func start() -> void:
-	on = true; t = 0.0; tt = 0.0; shot = -1; _once = {}; hold = 0.0; _asked = 0.0; _skip = 0.0; _count = LAMPS
+	on = true; t = 0.0; tt = 0.0; shot = -1; _warm = -1; _hush = false; _once = {}; hold = 0.0; _asked = 0.0; _skip = 0.0; _count = LAMPS
 	_rng.seed = 41
 	for id in FILES[1]: ResourceLoader.load_threaded_request(FILES[0] % id)
 	if ResourceLoader.exists(BG_CASTLE): ResourceLoader.load_threaded_request(BG_CASTLE)
@@ -210,8 +210,11 @@ func update(real_dt: float) -> void:
 	if _skip >= 1.0: finish(); return
 	# the first picture waits (in black, under the first words) for the cast; it is there long before the words are read
 	if shot < 0:
-		if t < 1.4 or not _cast_ready(): _layout(dt); return
-		_cast()
+		if _warm < 0:
+			if not _cast_ready() or (t < 3.0 and ResourceLoader.load_threaded_get_status(BG_CASTLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): _layout(dt); return
+			_cast(); _warm = 0
+		if _warm < WARM.size(): _warm_one(); return
+		if t < 1.4: _layout(dt); return
 		_next()
 		_air("dawn")
 	tt += dt
@@ -251,7 +254,7 @@ func _next() -> void:
 	call("_in_" + SHOTS[shot][0])
 
 func at(sec: float, key: String) -> bool:
-	if tt - _lag < sec or _once.has(key): return false
+	if _hush or tt - _lag < sec or _once.has(key): return false
 	_once[key] = true
 	return true
 
@@ -302,18 +305,21 @@ func _ask_out(dt: float) -> void: _ring.modulate.a = move_toward(_ring.modulate.
 ## a sound: the story's own (assets/sfx/story, tools/audio/story_sound.py), or one of the game's
 const OWN := "res://assets/sfx/story/%s.ogg"
 func sfx(n: String, o := {}) -> void:
+	if _hush: return
 	if ResourceLoader.exists(OWN % n): _voice(n, &"Sfx", linear_to_db(float(o.get("gainK", 1.0)) * 0.6), float(o.get("rate", 1.0))); return
 	var q := {"possessed": true}; q.merge(o, true)
 	Nb.do("Sfx", "play", [n, q])
 
 ## the next piece of the score; the one before it steps aside
 func _music(n: String, out := 0.5) -> void:
+	if _hush: return
 	if is_instance_valid(_score):
 		var p := _score; var tw := create_tween(); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
 	_score = _voice(n, &"MusicMix", 0.0, 1.0) if n != "" else null
 
 ## the air of the place, one at a time under everything: dawn, crickets, hush
 func _air(n: String, out := 1.5) -> void:
+	if _hush: return
 	if is_instance_valid(_bed):
 		var p := _bed; var tw := create_tween(); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
 	_bed = _voice(n, &"Sfx", 7.0 if n == "dawn" else 0.0, 1.0) if n != "" else null
@@ -368,6 +374,37 @@ func _cast_ready() -> bool:
 	for id in FILES[1]:
 		if ResourceLoader.load_threaded_get_status(FILES[0] % id) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
 	return true
+
+## one picture of every kind the story will show, drawn once under the opening black, so its shaders and models are ready before they
+## are seen (the first start after an update stood still for 0.4 s as the valley appeared). Silent: at(), sounds and words do nothing.
+const WARM := [["wind", 1.0], ["run", 2.0], ["valley", 3.0], ["valley", 8.0], ["turn", 1.0], ["turn", 8.2], ["turn", 9.6], ["fall", 4.0], ["fall", 5.7], ["fall", 8.0], ["climb", 1.0], ["climb", 3.0], ["bell", 3.0], ["home", 5.0], ["home", 8.5],
+	["stand", 1.0], ["stand", 2.5], ["stand", 4.5], ["stand", 6.0], ["stand", 8.0]]
+var _warm := -1              # how many of them are drawn; -1 = the cast is still loading
+var _hush := false
+func _warm_one() -> void:
+	var w: Array = WARM[_warm]; _warm += 1
+	_hush = true; _black.color.a = 1.0; _words.visible = false; _ring.visible = false
+	var i := SHOTS.map(func(q): return q[0]).find(w[0])
+	shot = i - 1; _next()
+	tt = w[1]
+	if w[0] == "stand": hold = 1.0; _once.lit = 0.0
+	_attr.dof_blur_far_enabled = false
+	call("_s_" + str(w[0]), tt, 1.0 / 30.0); S.update(1.0 / 30.0)
+	var fx := Nb.node("FX")
+	if fx: fx.update(1.0 / 30.0)
+	if _warm < WARM.size(): shot = -1   # update() comes back here for the next one
+	else: _warm_end()
+
+## everything as the first shot expects it
+func _warm_end() -> void:
+	_hush = false; shot = -1; tt = 0.0; hold = 0.0; _asked = 0.0; _skip = 0.0; _lag = 0.0; _once = {}; _burning = []; _count = LAMPS; _rng.seed = 41
+	_words.visible = true; _ring.visible = true; _ring.modulate.a = 0.0; _fade = 1.0; _fade_to = 1.0; staff = false
+	for k in S.people: S.people[k].scl = KsStorySet.SCL; S.people[k].n.visible = false; if S.people[k].has_meta("lamp"): S.people[k].get_meta("lamp").n.visible = false
+	for L in S.lamps: S.lit(L, false, true); if L.get("home") and not L.get("mine"): L.n.visible = false
+	for L in S.lamps: if L.get("mine"): L.n.visible = true
+	_lantern.n.visible = false; _gate(false)
+	if _planks: _planks.visible = false
+	Nb.do("FX", "clear")
 
 func _cast() -> void:
 	for id in FILES[1]: KsData.put_model("res://assets/models/story/%s.scn" % id, ResourceLoader.load_threaded_get(FILES[0] % id))
@@ -785,6 +822,7 @@ func _give_lamps() -> void:
 		var P2: KsStorySet.Puppet = S.person(q[0], q[1])
 		if not P2.has_meta("lamp"): P2.set_meta("lamp", S.lamp(Vector3.ZERO, 0.34, false, 5.0 if i % 2 == 0 else 0.0))
 		P2.n.visible = false; P2.get_meta("lamp").n.visible = false; i += 1
+	for k in ["f2", "m2"]: if not S.people[k].n.has_meta("hat"): S.people[k].n.set_meta("hat", true); S.hat(S.people[k], 1.0 if k == "f2" else 0.8)
 
 func _in_climb() -> void:
 	if _planks: _planks.visible = false
@@ -860,7 +898,7 @@ func _s_bell(tt_: float, _dt: float) -> void:
 
 # ================================================================================================= 8. he comes home
 func _in_home() -> void:
-	S.mood("ashdawn", "night", 0.25); _homes(false); _all(false)
+	S.mood("ashdawn", "night", 0.36); S.ridges(false); _homes(false); _all(false)
 	for q in CROWD: if S.person(q[0], q[1]).has_meta("lamp"): S.person(q[0], q[1]).get_meta("lamp").n.visible = false
 	_lantern.n.visible = false
 	if _bell == null: _bell = _loose_bell(); S.add_child(_bell)
@@ -868,15 +906,16 @@ func _in_home() -> void:
 	_make_rams()
 
 func _s_home(tt_: float, _dt: float) -> void:
+	tt_ += 1.8; _lag = -1.8   # (they were already on their way when the picture opens)
 	var R := Vector2(F.y, -F.x); var yaw := atan2(-F.x, -F.y)
 	if at(3.6, "w"): _say("This morning, he did.", "", 4.4)
 	if at(0.3, "hr"): sfx("tread"); _air("hush")
-	S.mist(lerpf(34.0, 84.0, sm(0.6, 6.0, tt_)))   # eyes first; the mist gives up the rest
+	S.mist(lerpf(34.0, 84.0, sm(1.8, 7.4, tt_)))   # eyes first; the mist gives up the rest
 	var i := 0
 	for n: Node3D in _rams:
 		var row := i / 8; var u := (i % 8) - 3.5
 		var d := 46.0 + row * 7.0 - tt_ * 1.5 + 2.0 * sin(i * 7.7); var p := F * d + R * (u * 3.9 + 1.4 * sin(i * 3.1))
-		_ram_at(i, g3(p.x, p.y), yaw + 0.1 * sin(i * 5.0), tt_, 1.6 * sm(0.4 + 0.09 * i, 0.9 + 0.09 * i, tt_)); i += 1
+		_ram_at(i, g3(p.x, p.y), yaw + 0.1 * sin(i * 5.0), tt_, 1.6 * sm(1.9 + 0.09 * i, 2.4 + 0.09 * i, tt_)); i += 1
 	var go := minf(tt_, 6.4); var m := F * (33.0 - go * 1.75) + R * 0.3; var ph := go * 2.0; var stopd := sm(6.2, 6.6, tt_)
 	_mochi.n.visible = true; S.trot(_mochi, ph, 0.75 * (1.0 - stopd)); _mochi.at(g3(m.x, m.y), yaw)
 	_mochi.b("head", Vector3(lerpf(0.22, -0.05, stopd), 0, 0.42 * sm(7.0, 7.5, tt_))); _mochi.b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001); _key(_mochi, tt_ * 6.0)
@@ -894,21 +933,23 @@ func _s_home(tt_: float, _dt: float) -> void:
 		var fc: Vector3 = sz.world("head", Vector3(0, 0.05, 0)); var a := y0 + 0.30; var ds := lerpf(1.95, 1.55, ez(u / 3.2))
 		shoot(fc + Vector3(sin(a) * ds, -0.04, cos(a) * ds), fc - Vector3(0, lerpf(0.13, 0.08, ez(u / 3.2)), 0), 33.0, 2.6, 0.06); return
 	var k := ez(tt_ / 9.0); var e := F * lerpf(15.0, 17.2, k) + R * lerpf(-0.9, -0.2, k); var l := m.lerp(F * 36.0, 0.25 * (1.0 - k))
-	shoot(g3(e.x, e.y, lerpf(1.25, 0.85, k)), g3(l.x, l.y, lerpf(1.5, 0.95, k)), lerpf(34, 25, k))
+	shoot(g3(e.x, e.y, lerpf(1.25, 0.85, k)), g3(l.x, l.y, lerpf(1.5, 0.95, k) + 0.08 * ez((tt_ - 6.7) / 1.7)), lerpf(34, 25, k) - 8.0 * ez((tt_ - 6.7) / 1.7))
 
 # ================================================================================================= 9. stand
 ## where the eight stand round you: to the right, ahead, turned by, size, how high the lantern goes, a tilt, the free arm (upper, lower)
-const STAND := [[-1.75, -0.7, 0.35, 1.0, 0.8, 0.05, Vector3(-0.5, 0, 0.35), -0.5], [-2.35, 0.25, 0.2, 0.96, 1.0, 0.0, Vector3(-0.2, 0, -0.1), -0.2], [2.3, -0.6, -0.3, 1.0, 0.55, -0.06, Vector3(-0.8, 0, -0.35), -1.1], [3.25, -1.3, -0.25, 1.1, 1.0, 0.0, Vector3(0.1, 0, 0.12), -0.2],
-	[-3.3, -1.5, 0.3, 1.04, 0.6, -0.05, Vector3(-0.9, 0, -0.45), -1.0], [4.3, -0.5, -0.35, 1.0, 0.8, 0.05, Vector3(-0.1, 0, 0.4), -1.2], [-4.2, -0.4, 0.4, 0.94, 0.4, 0.08, Vector3(-0.7, 0, -0.3), -0.9], [3.45, 0.35, -0.3, 0.9, 0.9, 0.0, Vector3(-0.4, 0, 0.2), -0.6]]
-const CUT_A := 1.95              # seconds after your lantern is lit: Suzu and Mochi
-const CUT_B := 4.14              # .. the title, on the highest note
+const STAND := [[-1.45, -0.75, 0.35, 1.0, 0.8, 0.05, Vector3(-0.5, 0, 0.35), -0.5], [-1.95, 0.05, 0.2, 0.96, 1.0, 0.0, Vector3(-0.2, 0, -0.1), -0.2], [1.95, -0.6, -0.3, 1.0, 0.55, -0.06, Vector3(-0.8, 0, -0.35), -1.1], [2.45, -1.35, -0.25, 1.1, 1.0, 0.0, Vector3(0.1, 0, 0.12), -0.2],
+	[-2.35, -1.5, 0.3, 1.04, 0.6, -0.05, Vector3(-0.9, 0, -0.45), -1.0], [3.3, -0.9, -0.35, 1.0, 0.8, 0.05, Vector3(-0.1, 0, 0.4), -1.2], [-3.0, -0.5, 0.4, 0.94, 0.4, 0.08, Vector3(-0.7, 0, -0.3), -0.9], [2.75, 0.1, -0.3, 0.9, 0.9, 0.0, Vector3(-0.4, 0, 0.2), -0.6]]
+const CUT_O := 1.9               # seconds after your lantern is lit: Suzu steps out past you
+const CUT_A := 3.1               # .. she rings his bell, and Mochi hears it
+const CUT_F := 5.45              # .. her face
+const CUT_B := 6.75              # .. the title, on the theme's highest note (4.14 s into its last piece)
 const SHE := Vector2(-1.7, 2.0)   # where Suzu goes (to the right, ahead)
 const HE := Vector2(-4.1, 4.7)    # .. and where he stops
 func _in_stand() -> void:
+	_give_lamps()
 	S.mood("ashdawn"); _homes(false); _all(false); staff = true
 	_lantern.n.visible = true; _lantern.power = 1.2; S.lit(_lantern, false, true)
 	S.MOODS_RT["realm"] = _realm_mood(); _bell.visible = false
-	for k in ["f2", "m2"]: if not S.people[k].n.has_meta("hat"): S.people[k].n.set_meta("hat", true); S.hat(S.people[k], 1.0 if k == "f2" else 0.8)
 	_once.len = 99.0
 
 func _realm_mood() -> Dictionary:
@@ -919,10 +960,11 @@ func _s_stand(tt_: float, dt: float) -> void:
 	var R := Vector2(F.y, -F.x); var yaw := atan2(F.x, F.y); var C := Nb.node("Captain")
 	var me := Vector3(C.x, C.y, C.z) if C and C.rig else g3(F.x * 15.0, F.y * 15.0)
 	if tt_ > 0.7 and hold < 1.0:
-		if _ask(dt, "raise your lantern", true, 1.0 / 1.5): _once.lit = tt_; _once.len = tt_ + 8.9; _music("stand", 0.4); sfx("lamp", {"gainK": 1.5}); Nb.do("Sfx", "ambience", [str(World.region.get("ambience", ""))])
+		if _ask(dt, "raise your lantern", true, 1.0 / 1.5): _once.lit = tt_; _once.len = tt_ + CUT_B + 4.6; sfx("lamp", {"gainK": 1.5}); Nb.do("Sfx", "ambience", [str(World.region.get("ambience", ""))])
 	else: _ask_out(dt)
 	var li: float = tt_ - _once.lit if _once.has("lit") else -1.0
 	var up := ez(hold)
+	if li > CUT_B - 4.14 and at(0, "score"): _music("stand", 0.4)
 	P = _pose({"h": [-0.4, 1.02, 0.2], "b": [0.02, 1.0, 0.05], "e": [0, 0, 1], "free": [lerpf(0.34, 0.36, up), lerpf(0.8, 1.72, up), lerpf(0.2, 0.42, up)], "L": 0.0, "lt": 0.16, "rt": -0.14, "lk": 0.05, "rk": 0.1, "la": 0.08, "ra": 0.08, "spYaw": 0.1 * up, "headPitch": lerpf(0.34, -0.06, up), "spPitch": lerpf(0.08, -0.03, up)})
 	cap(me, yaw, P); _in_hand(_lantern)
 	_lantern.want = up * (1.0 if li < 0 else 1.0); _lantern.on = _lantern.want
@@ -936,14 +978,17 @@ func _s_stand(tt_: float, dt: float) -> void:
 		if li > 0.35 + i * 0.14 and at(0, "p%d" % i): sfx("lamp", {"rate": 1.0 + i * 0.06, "gainK": 0.8})
 		i += 1
 	# Suzu, close against your leg; then (cut) out in front of all of you, ringing his bell; then (cut, on the title) all of it
-	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear(); var out := 1.0 if li >= CUT_A else 0.0; S.stride(sz, 0.0, 0.0); var s2 := Vector2(me.x, me.z) + R * lerpf(1.0, SHE.x, out) + F * lerpf(0.45, SHE.y, out)
+	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear(); var out := 1.0 if li >= CUT_A else 0.0; var go2 := sm(CUT_O - 0.1, CUT_A + 0.1, li); var wk := 1.0 if li > CUT_O and li < CUT_A else 0.0; S.stride(sz, go2 * 5.0, 0.8 * wk); var s2 := Vector2(me.x, me.z) + (R * SHE.x + F * SHE.y if out > 0.0 else R * lerpf(1.0, 0.25, go2) + F * lerpf(0.45, 2.7, go2))
 	var rt := li - CUT_A - 0.25; var ring := sin(maxf(0.0, rt) * 16.0) * exp(-maxf(0.0, rt) * 1.8); var give := out
-	sz.at(g3(s2.x, s2.y), yaw - 0.65 * give); S.face(sz, "sad" if li < 1.0 else "calm"); sz.b("head", Vector3(lerpf(lerpf(-0.34, 0.0, sm(1.2, 2.0, li)), -0.1, give), 0.7 * (1.0 - sm(1.2, 2.0, li)), 0))
-	sz.b("uarmL", Vector3(lerpf(-0.7, -1.4, give), 0, lerpf(0.35, 0.1, give) + 0.25 * ring)); sz.b("farmL", Vector3(-0.35 * (1.0 - give), 0, 0)); sz.b("uarmR", Vector3(-1.0, 0, 0.4)); sz.b("farmR", Vector3(-1.2, 0, 0)); sz.b("bell", Vector3(1.4, 0, ring), Vector3.ZERO, Vector3.ONE * 1.5)
+	sz.at(g3(s2.x, s2.y), yaw - 0.65 * give); var toyou := sm(0.1, 0.6, up) * (1.0 - sm(1.0, 1.7, li))   # her eyes: out there; up to your light; out there again
+	var fu := li - CUT_F; S.hope(sz, 0.5 - 0.3 * sm(0.2, 1.0, li) if fu < 0.0 else lerpf(0.42, 0.0, sm(0.25, 0.9, fu)), 1.0 if fu > 0.12 and fu < 0.22 else 0.0); S.tear(sz, 0.10 + 0.10 * sm(0.0, 1.3, fu) if fu > 0.0 and li < CUT_B else -1.0)
+	sz.b("head", Vector3(lerpf(0.04, -0.34, toyou) - 0.06 * give - 0.05 * sm(0.25, 0.8, fu), 0.7 * toyou, 0.10 * sm(0.3, 0.9, fu))); sz.b("spine", Vector3(-0.05 * sm(0.2, 0.7, fu), 0, 0), Vector3(0, 0.006 * sin(clampf(fu / 0.7, 0.0, 1.0) * PI), 0))
+	sz.b("uarmL", Vector3(lerpf(-0.7, -1.4, maxf(give, 0.75 * go2)), 0, lerpf(0.35, 0.1, give) + 0.25 * ring)); sz.b("farmL", Vector3(-0.35 * (1.0 - give), 0, 0)); sz.b("uarmR", Vector3(-1.0, 0, 0.4)); sz.b("farmR", Vector3(-1.2, 0, 0)); sz.b("bell", Vector3(1.4, 0, ring), Vector3.ZERO, Vector3.ONE * 1.5)
 	if rt > 0.0 and at(0, "call"): sfx("bell_ring", {"rate": 0.94})
-	if li < CUT_B: S.mood("ashdawn", "night", 0.5 - 0.2 * sm(0.3, 1.5, li))   # dark enough for nine lanterns to matter
+	if li < CUT_B: S.mood("ashdawn", "night", 0.62 - 0.22 * sm(0.3, 1.5, li)); S.ridges(false)   # dark enough for nine lanterns to matter
 	else: S.mood("ashdawn", "sunrise", sm(CUT_B - 1.5, CUT_B + 3.5, li))
-	var gl := g3(me.x + F.x * 2.6, me.z + F.y * 2.6, 1.5); _fill(gl, 0.5 + 1.5 * sm(0.2, 1.4, li) + 0.9 * up, 9.0)
+	var gl := g3(me.x + F.x * 2.6, me.z + F.y * 2.6, 1.5); _fill(gl, 0.9 + 1.4 * sm(0.2, 1.4, li) + 0.8 * up, 9.0)
+	if li >= CUT_O: _fill(gl + Vector3(F.x * 1.5, 0.9, F.y * 1.5), 0.9, 8.0)
 	if li >= CUT_A: _fill(g3(me.x + R.x * (HE.x + 0.9) + F.x * (HE.y - 1.2), me.z + R.y * (HE.x + 0.9) + F.y * (HE.y - 1.2), 1.7), 1.0, 5.0)
 	if li >= 0.0: S.mist(lerpf(78.0, 105.0, sm(CUT_B - 1.0, CUT_B + 3.0, li)))
 	if li > CUT_B and at(0, "title"): _show_title()
@@ -957,16 +1002,22 @@ func _s_stand(tt_: float, dt: float) -> void:
 		var go := minf(li, CUT_A + 0.4); var m := Vector2(me.x, me.z) + F * (HE.y + (CUT_A + 0.4 - go) * 1.1) + R * HE.x; var hear := sm(CUT_A + 0.45, CUT_A + 0.75, li); var st := 1.0 - hear
 		_mochi.n.visible = true; S.trot(_mochi, go * 1.9, 0.7 * st); _mochi.at(g3(m.x, m.y), yaw + PI - 0.5 * hear); _mochi.b("bell", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001); _key(_mochi, go * 6.0)
 		_mochi.b("head", Vector3(lerpf(0.2, -0.08, hear), 0, 0.36 * sm(CUT_A + 0.7, CUT_A + 1.05, li))); _mochi.b("earL", Vector3(0, 0, 0.65 * hear + 0.3 * sin(clampf((li - CUT_A - 0.5) / 0.4, 0, 1) * TAU)))
-		var gq := li - CUT_A - 1.0; var gold := gq > 0.0 and gq < 0.85 and not (gq > 0.08 and gq < 0.14) and not (gq > 0.70 and gq < 0.76)
-		S.eyes(_mochi, S.GOLD if gold else S.RED, 1.7)
+		var gq := li - CUT_A - 0.75; var gold := gq > 0.0 and gq < 1.38 and not (gq > 0.08 and gq < 0.15)   # one flutter, then gold, and held
+		S.eyes(_mochi, S.GOLD if gold else S.RED, 1.7 if gold or gq < 0.0 else 1.7 * sm(1.38, 1.62, gq))
 		if gq > 0.0 and at(0, "gold"): sfx("box_05", {"gainK": 0.6})
 	# in front of you all while you lift it; at her shoulder, looking at him; behind you, looking out where you look, and slowly in
 	var k := ez(tt_ / 5.5); var c := me + Vector3(0, lerpf(1.25, 1.42, k), 0)
-	if li < CUT_A:
+	if li < CUT_O:
 		var az := yaw + lerpf(0.34, 0.16, k); var d := lerpf(5.35, 5.6, k); shoot(c + Vector3(sin(az) * d, -0.55, cos(az) * d), c, 42.0)
+	elif li < CUT_A:   # past your lantern, on her own
+		var q := (li - CUT_O) / (CUT_A - CUT_O); var a2 := yaw - 0.32; var hs: Vector3 = sz.world("head"); var m2 := Vector3(me.x, 0, me.z); m2.y = hs.y
+		shoot(g3(me.x + sin(a2) * 6.1, me.z + cos(a2) * 6.1, 0.95), hs.lerp(m2, 0.25) + Vector3(0, 0.36, 0), lerpf(36.0, 33.5, q))
+	elif li >= CUT_F and li < CUT_B:
+		var fc: Vector3 = sz.world("head", Vector3(0, 0.05, 0)); var a3 := yaw - 0.65 + 0.42; var q := ez((li - CUT_F) / 1.4); var ds := lerpf(1.75, 1.5, q)
+		shoot(fc + Vector3(sin(a3) * ds, -0.05, cos(a3) * ds), fc - Vector3(0, 0.07, 0), 33.0, 2.4, 0.06); _fill(fc + Vector3(sin(a3 + 0.7) * 1.3, 0.5, cos(a3 + 0.7) * 1.3), 0.9, 3.5)
 	elif li < CUT_B:
-		var hm: Vector3 = _mochi.world("head", Vector3(0, 0.0, 0.05)); var hs: Vector3 = sz.world("head", Vector3(0, 0.05, 0)); var to := hm - hs; to.y = 0.0; to = to.normalized(); var sd := Vector3(to.z, 0, -to.x); var q := ez((li - CUT_A) / (CUT_B - CUT_A))
-		shoot(hs - to * lerpf(1.1, 0.75, q) + sd * 0.66 + Vector3(0, 0.26, 0), hm + sd * -0.2 - Vector3(0, 0.14, 0), lerpf(28.0, 23.0, q))
+		var hm: Vector3 = _mochi.world("head", Vector3(0, 0.0, 0.05)); var hs: Vector3 = sz.world("head", Vector3(0, 0.05, 0)); var to := hm - hs; to.y = 0.0; to = to.normalized(); var sd := Vector3(to.z, 0, -to.x); var q := ez((li - CUT_A) / 1.7)
+		shoot(hs - to * lerpf(1.1, 0.75, q) + sd * 0.66 + Vector3(0, 0.26, 0), hm + sd * lerpf(-0.2, -0.02, q) - Vector3(0, lerpf(0.14, 0.02, q), 0), lerpf(27.0, 13.5, q))
 	else:
 		var k3 := ez((li - CUT_B) / 5.0); var az := yaw + 0.12 - (PI + 0.28); var d := 7.3 - 1.7 * k3; c = me + Vector3(0, 1.75, 0)
 		shoot(c + Vector3(sin(az) * d, 0.35, cos(az) * d), c + Vector3(F.x, 0.1, F.y) * 9.0 - Vector3(R.x, 0.0, R.y) * 0.9 * k3, lerpf(43.0, 40.0, k3))
@@ -976,8 +1027,8 @@ func _s_stand(tt_: float, dt: float) -> void:
 func _show_title() -> void:
 	_title = Kit.vbox(2); _title.set_anchors_preset(Control.PRESET_FULL_RECT); _title.alignment = BoxContainer.ALIGNMENT_BEGIN; _title.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(_title)
 	var pad := Control.new(); pad.custom_minimum_size = Vector2(0, _ui.size.y * 0.15); _title.add_child(pad)
-	for q in [["CLOCKWORK SIEGE", 92, Color("#2a1410")], ["Nine lanterns left. Keep them lit.", 36, Color("#3a1d14")]]:
-		if q[1] < 50:
+	for q in [["CLOCKWORK SIEGE", 92, Color("#2a1410")], ["Nine lanterns left. Keep them lit.", 42, Color("#2a1410")]]:
+		if q[1] < 60:
 			var key := TitleKey.new(); key.custom_minimum_size = Vector2(0, 34); key.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _title.add_child(key); key.modulate.a = 0.0
 			var tk := key.create_tween(); tk.tween_interval(0.7); tk.tween_property(key, "modulate:a", 1.0, 0.8)
 		var l := Kit.label(q[0], q[1], q[2], Kit.serif_b if q[1] > 50 and Kit.serif_b else Kit.serif); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
