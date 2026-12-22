@@ -10,7 +10,7 @@
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { open } = require('./lib');
 const ROOT = process.argv[2] || path.resolve(__dirname, '../..');
-const PARTS = new Set(process.argv.slice(3).length ? process.argv.slice(3) : ['synth', 'foley', 'koto', 'stings', 'loops', 'amb']);
+const PARTS = new Set(process.argv.slice(3).length ? process.argv.slice(3) : ['synth', 'foley', 'koto', 'loops', 'amb']);   // not 'stings': the score's own (tools/music/cues.py) replaced them Dec 22
 const SRC = '/home/user/Clockwork-Siege/Clockwork_SiegeV6.2.html', PATCHED = '/tmp/v62_audio.html';
 const EXPOSE = 'Foley, FOLEY_OF, FOLEY_TAKES, FOLEY_LV, FOLEY_DUCK, MiniRoar, keyNote, koto, kotoKS, taiko, metal, noiseHit, tone, SFX_SYNTH, Rip, RIP_KIND, RIP_VOICE, killSound, out, D, BAKE_DUR, BAKE_LIM, BAKE_DUCK, SFX_KEEP, SFX_BIG, SFX_UI, SKIPPABLE, mtof, KSFoley, Sfx, SFX, AU, Score, Music, Ambience, STING_SEQ, SCORE_KEY, CENTER';
 const SFX_DIR = path.join(ROOT, 'assets/sfx'), STING_DIR = path.join(ROOT, 'assets/music/stings');

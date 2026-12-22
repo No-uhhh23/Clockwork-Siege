@@ -1,16 +1,31 @@
 extends Node
-## Autoload `Music`: V6.2's adaptive score (section 03, batch 22/23/29: Score + Music + RealmMusic), ported 1:1.
-## Every note is a recorded track: Noah's "Gears of the Shogun" (title + the record battle setting) or a realm score
-## (assets/music/<realm>_O/_H.ogg, rendered by V6.2's own engine). O = the full mix, H = the same with the drums lifted
-## out, played sample-locked in one AudioStreamSynchronized:  out = (1 - d) H + d O.
-##   d = 0 strings/koto/bass (calm)   d = 1 the record as mastered   d > 1 drums pushed (bosses; approximated as O x d)
-## HORIZONTAL: the director picks a cue (A theme, B full cry, C dark middle, D climax) from the battle's pace; the
-## scheduler jumps between cues only on the track's own phrase lines, crossfaded across the bar line.
-## STINGERS are slices of the playing track (baked per track to assets/music/stings), landed on the music's beat.
+## Autoload `Music`: the adaptive score. Every realm has its own orchestral piece (tools/music, a 1.5-2 minute loop) in four
+## sample-locked layers, and each boss has one in three, played through one AudioStreamSynchronized:
+##   calm  strings, koto / harp / flute, one voice alone      b0  the beast: riff, low brass, war drums, the men's chant
+##   drive the low strings' figure, light drums               b1  wounded (under half its health): choir, trumpets, violins
+##   war   the taiko corps, low brass, high spiccato          b2  near death (under a quarter): bells, double-time drums
+##   epic  the tune on horns and trumpets, full choir
+## `heat` (0..1) follows the fight: it climbs in about a second and cools over several. Each layer has an on and an off
+## threshold (LAYERS); it comes in ON THE BAR LINE, so a fight that heats up lands on the beat, and leaves in a long fade.
+## A boss takes over on the next bar with a blow, and the realm's own piece comes back when it falls.
+## Noah's record "Gears of the Shogun" is the title music, and Settings can make it the battle music too. It keeps V6.2's
+## director: O = the full mix, H = the drums lifted out; the cues A theme, B full cry, C dark middle, D climax are jumped
+## between on the track's own phrase lines.
+## STINGERS (assets/music/stings, tools/music/cues.py) are in D and shifted to the key that is playing, landed on its beat.
 ## Everything runs on the real-time audio clock (KsAu.now), so game speed, pause and frame drops never touch it.
-## Public API (V6.2 names): title(), battle(), victory(), defeat(), want(map_index), boss(id), set_possess(on),
-## set_overdrive(on), surge(), fire(src), sting(name) -> bool, next_beat(t_min, bar, frac), key_note(deg).
+## Public API: title(), battle(), victory(), defeat(), want(map_index), boss(id), set_possess(on), set_overdrive(on), surge(),
+## hold(on) (silence for a cinematic), fire(src), sting(name) -> bool, next_beat(t_min, bar, frac), key_note(deg), heat.
 
+const SCORE_DIR := "res://assets/music/score/"
+## layer: heat it comes in at, heat it leaves at, fade in, fade out (seconds), and its level from "just in" to full heat
+const LAYERS := {
+	"drive": {"on": 0.13, "off": 0.085, "fin": 0.35, "fout": 5.0, "lo": 1.35, "hi": 1.2},
+	"war": {"on": 0.38, "off": 0.26, "fin": 0.12, "fout": 3.5, "lo": 0.72, "hi": 1.0},
+	"epic": {"on": 0.55, "off": 0.42, "fin": 0.08, "fout": 4.0, "lo": 0.85, "hi": 1.0}}
+const LAYER_MIN := 6.0               # a layer that came in stays at least this long
+const BOSS_OF := ["oni", "ryu", "shogun"]   # realms 1-4, 5-8, 9-12
+const STING_ROOT := 38
+const REC_LV := 0.7                  # the record is mastered far louder than the score
 const SCORE_KEY := {"root": 41, "scale": [0, 3, 5, 7, 10]}
 const SG1 := {"t0": 0.048, "beat": 60.0 / 104.0}
 const SG2 := {"t0": 122.345, "beat": 60.0 / 105.0}
@@ -18,7 +33,6 @@ const SCORE_AHEAD := 2.6
 const SCORE_HOLD := 12.0
 const SCORE_SEMI := 1.0594630943592953
 const MUS_W := {"XS": 0.2, "S": 0.3, "M": 0.6, "L": 1.2, "XL": 2.0, "XXL": 3.0, "BOSS": 6.0}
-const RMS_REF := {"A": -14.4, "B": -12.6, "C": -17.5, "D": -13.2}
 
 ## Settings (Save/UI write these; V6.2 SAVE.settings names). battle_music: "realm" or "record".
 var settings := {"master": 0.85, "music": 0.55, "battleMusic": "realm"}
@@ -32,6 +46,10 @@ var feed := {"active": false, "attract": false, "state": "", "kills": 0, "threat
 var mode := ""            # "", title, battle, victory, defeat, off
 var style: Dictionary = SCORE_KEY
 var intensity := 0.2
+## 0 calm, about 0.35 a light fight, 0.7 a full one, 1 a boss or a surge at the gates (smoothed; Sfx may read it)
+var heat: float:
+	get: return intensity if mode == "battle" else 0.0
+var held := false
 var possess := false
 var over := false
 var boss_on := false
@@ -50,8 +68,10 @@ var firing := {}
 # ---- the Score (V6.2 Score) ----
 var REC: Dictionary = {}
 var T: Dictionary = {}                 # the track the director wants
-var tracks := {}                       # realm id -> track (loaded)
+var SCORE: Dictionary = {}             # score.json: tempo, bars, root, scale, layers of every piece
+var tracks := {}                       # piece id -> track (loaded)
 var wanted_id := ""
+var boss_id := ""
 var loading := {}                      # res path -> true while a threaded load runs
 var voices: Array = []
 var cur = null                         # the voice the scheduler follows
@@ -91,6 +111,11 @@ class Voice:
 	var dead := false
 	var end_at := 0.0
 	var pitch_ramp = null
+	var on := {}                         # layer -> it is (or is about to be) playing
+	var since := {}                      # layer -> when it last changed
+	var at := {}                         # layer -> the bar line its change lands on
+	var g := {}                          # layer -> its level now
+	var err0 := INF                      # the player's own start delay, so later drift against the clock can be told apart
 	func pos(t: float) -> float:
 		return off0 + (t - t0) * rate
 	func time_at(off: float) -> float:
@@ -113,8 +138,10 @@ func _ready() -> void:
 	var h := KsAu.stream("res://assets/music/gears_of_the_shogun_H.mp3")
 	REC = {"id": "record", "O": o, "H": h, "dur": o.get_length() if o else 0.0, "cues": _table("score_cues"), "lines": lines,
 		"grids": [{"from": 0.0, "t0": SG1.t0, "beat": SG1.beat}, {"from": 121.6, "t0": SG2.t0, "beat": SG2.beat}],
-		"sting": _table("sting"), "key": SCORE_KEY, "victoryAt": 161.06, "lvK": {}}
+		"sting": _table("sting"), "key": SCORE_KEY, "victoryAt": 161.06}
 	T = REC
+	var sj := FileAccess.get_file_as_string(SCORE_DIR + "score.json")
+	SCORE = JSON.parse_string(sj) if sj != "" else {}
 	var f := FileAccess.get_file_as_string("res://assets/music/stings/stings.json")
 	_stings = JSON.parse_string(f) if f != "" else {}
 	var sf := FileAccess.get_file_as_string("res://assets/sfx/sfx.json")
@@ -160,67 +187,74 @@ func _realm_id(i: int) -> String:
 	if maps is Array and i >= 0 and i < maps.size(): return String(maps[i].get("id", ""))
 	return ""
 
-## The realm score for map i is wanted (the campaign's next card, or the battle being played): load it in the background.
+## The score of map i is wanted (the campaign's next card, or the battle being played): load it and its boss in the background.
 func want_map(i: int) -> void:
 	var id := _realm_id(i)
-	if id == "" or not FileAccess.file_exists("res://assets/music/%s.json" % id): return
+	if not SCORE.has(id): return
 	wanted_id = id
-	if settings.battleMusic == "record" or tracks.has(id): return
-	for s in ["O", "H"]:
-		var path := "res://assets/music/%s_%s.ogg" % [id, s]
+	boss_id = BOSS_OF[clampi(i / 4, 0, BOSS_OF.size() - 1)]
+	if settings.battleMusic == "record": return
+	_load_piece(id)
+	_load_piece(boss_id)
+
+func _load_piece(id: String) -> void:
+	if tracks.has(id): return
+	for l in SCORE[id].layers:
+		var path := "%s%s_%s.ogg" % [SCORE_DIR, id, l]
 		if not loading.has(path) and ResourceLoader.load_threaded_request(path) == OK:
-			loading[path] = id
+			loading[path] = [id, l]
+
+var _parts := {}
 
 func _poll_loads() -> void:
 	for path in loading.keys():
 		var st := ResourceLoader.load_threaded_get_status(path)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
-		var id: String = loading[path]
+		var id: String = loading[path][0]
+		var l: String = loading[path][1]
 		loading.erase(path)
 		if st != ResourceLoader.THREAD_LOAD_LOADED: continue
-		var res := ResourceLoader.load_threaded_get(path)
-		var t: Dictionary = tracks.get(id, {"id": id, "_part": {}})
-		t._part[path.get_file().get_basename().right(1)] = res
-		tracks[id] = t
-		if t._part.has("O") and t._part.has("H"): _adopt(id)
+		if not _parts.has(id): _parts[id] = {}
+		_parts[id][l] = ResourceLoader.load_threaded_get(path)
+		if _parts[id].size() == SCORE[id].layers.size(): _adopt(id)
 
 func _adopt(id: String) -> void:
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/music/%s.json" % id)).meta
-	var t: Dictionary = tracks[id]
-	var lvk := {}
-	for k in RMS_REF:
-		lvk[k] = clampf(pow(10.0, 0.6 * (RMS_REF[k] - float(meta.rms.get(k, RMS_REF[k]))) / 20.0), 0.6, 1.9) if meta.has("rms") else 1.0
-	t.merge({"O": t._part.O, "H": t._part.H, "dur": t._part.O.get_length(), "cues": meta.cues, "lines": meta.lines, "grids": meta.grids,
-		"sting": meta.sting, "key": meta.key, "victoryAt": meta.victoryAt, "lvK": lvk}, true)
-	t.erase("_part")
-	# keep only the wanted track and whatever still plays
-	var live := {T.get("id", ""): true}
+	var m: Dictionary = SCORE[id]
+	var part: Dictionary = _parts[id]
+	_parts.erase(id)
+	# the stingers' koto and the chimes play in the piece's key: its minor pentatonic, around the same octave everywhere
+	var key := int(m.root)
+	while key < 36: key += 12
+	tracks[id] = {"id": id, "layers": m.layers, "streams": m.layers.map(func(l): return part[l]), "dur": float(m.dur), "beat": float(m.beat),
+		"grids": [{"from": 0.0, "t0": 0.0, "beat": float(m.beat)}], "key": {"root": key, "scale": SCORE_KEY.scale}}
+	# keep only the wanted pieces and whatever still plays
+	var live := {T.get("id", ""): true, wanted_id: true, boss_id: true}
 	for v in voices: live[v.T.id] = true
 	for k in tracks.keys():
-		if k != wanted_id and k != id and not live.has(k) and tracks[k].has("O"): tracks.erase(k)
-	_track_ready(t)
+		if not live.has(k): tracks.erase(k)
+	if id == wanted_id and mode == "battle" and settings.battleMusic != "record": _use_track(tracks[id])
 
 func realm_track() -> Variant:
-	if settings.battleMusic == "record": return null
-	var t: Variant = tracks.get(wanted_id)
-	return t if t is Dictionary and t.has("O") else null
+	return null if settings.battleMusic == "record" else tracks.get(wanted_id)
 
 func _use_track(t: Variant) -> void:
 	T = t if t is Dictionary else REC
 	style = T.get("key", SCORE_KEY)
 
-func _track_ready(t: Dictionary) -> void:
-	if mode != "battle" or not feed.active or feed.attract or T == t or wanted_id != t.id or settings.battleMusic == "record": return
-	_use_track(t)
-	urgent_t = 1
+## The battle's piece is on its way (still loading): wait for it instead of starting the record under it.
+func _waiting() -> bool:
+	return settings.battleMusic != "record" and SCORE.has(wanted_id) and not tracks.has(wanted_id) \
+		and loading.values().any(func(e): return e[0] == wanted_id)
 
 ## The Settings switch (realm scores / Gears of the Shogun) takes effect at once.
 func apply_mode() -> void:
 	if mode != "battle": return
-	var t: Variant = realm_track()
-	if T != (t if t != null else REC):
-		_use_track(t)
-		urgent_t = 1
+	if settings.battleMusic != "record" and SCORE.has(wanted_id):
+		_load_piece(wanted_id)
+		if boss_id != "": _load_piece(boss_id)
+	if not _waiting(): _use_track(realm_track())
+	if cur != null and cur.T.id != T.id:   # the two are put together too differently to jump between: a plain crossfade
+		stop_all(1.0)
 
 # =====================================================================================================================
 # voices (V6.2 Score.voice / end / pos)
@@ -233,10 +267,11 @@ func _voice(off: float, when: float, fade_in: float, rate: float = 1.0, tr: Dict
 	v.in_b = when + (fade_in if fade_in > 0.02 else 0.0)
 	v.start_at = when - fade_in
 	v.sync = AudioStreamSynchronized.new()
-	var has_h: bool = tr.get("H") != null
-	v.sync.stream_count = 2 if has_h else 1
-	v.sync.set_sync_stream(0, tr.O)
-	if has_h: v.sync.set_sync_stream(1, tr.H)
+	var parts: Array = tr.streams if tr.has("streams") else [tr.O, tr.H] if tr.get("H") != null else [tr.O]
+	v.sync.stream_count = parts.size()
+	for i in parts.size(): v.sync.set_sync_stream(i, parts[i])
+	if tr.has("layers"):
+		for l in tr.layers: v.g[l] = 1.0 if l == "calm" else 1.2 if l == "b0" else 0.0
 	v.p = AudioStreamPlayer.new()
 	v.p.bus = &"Score"
 	v.p.stream = v.sync
@@ -263,7 +298,9 @@ func stop_all(fade: float = 0.4) -> void:
 	jump_at = 0.0
 
 func _apply_d(v: Voice) -> void:
-	if v.sync.stream_count == 2:
+	if v.T.has("layers"):
+		for i in v.T.layers.size(): v.sync.set_sync_stream_volume(i, KsAu.db(v.g[v.T.layers[i]]))
+	elif v.sync.stream_count == 2:
 		v.sync.set_sync_stream_volume(0, KsAu.db(d))
 		v.sync.set_sync_stream_volume(1, KsAu.db(maxf(0.0, 1.0 - d)))
 	else:
@@ -278,13 +315,20 @@ func _tick_voice(v: Voice, now: float) -> void:
 	if not v.started:
 		if now >= v.start_at - frame_dt * 0.5:
 			var from := maxf(0.0, v.pos(now))
+			if v.T.has("layers"): from = fmod(from, v.T.dur)
 			if from >= v.T.dur - 0.05:
 				v.dead = true
 			else:
 				v.started = true
 				v.p.play(from)
-	elif not v.p.playing or v.pos(now) > v.T.dur:
+	elif not v.p.playing or (not v.T.has("layers") and v.pos(now) > v.T.dur):
 		v.dead = true
+	elif v.T.has("layers") and v == cur and now - v.t0 > 1.0:
+		# these loops play for whole battles: follow the sound card's clock, which drifts from the computer's
+		var e := wrapf(v.p.get_playback_position() + AudioServer.get_time_since_last_mix() * v.rate - v.pos(now), -v.T.dur * 0.5, v.T.dur * 0.5)
+		if v.err0 == INF: v.err0 = e
+		elif absf(e - v.err0) < 1.0: v.off0 += (e - v.err0) * 0.01
+		else: v.err0 = e
 	v.p.volume_db = KsAu.db(v.env(now))
 	if v.end_at > 0.0 and now > v.end_at:
 		v.dead = true
@@ -327,6 +371,57 @@ func _entry(w: String) -> float:
 	var at: Variant = cs.get(w)
 	return at if at != null and at >= c.a and at < c.b - 0.1 else c.a
 
+func _ss(a: float, b: float, x: float) -> float:
+	var k := clampf((x - a) / (b - a), 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k)
+
+## The layered pieces: which piece plays, and how its layers come and go with the heat.
+func _layers(now: float, dt: float) -> void:
+	var boss_t: Variant = tracks.get(boss_id) if boss_on else null
+	var home: Variant = realm_track()
+	var to: Dictionary = boss_t if boss_t != null else home if home != null else T
+	if T != to: _use_track(to)
+	if not to.has("layers"): return
+	var v: Voice = cur
+	if v == null or v.dead:
+		cur = _voice(0.0, now + 0.06, 0.0, 1.0)
+		cur.in_a = now; cur.in_b = now + (0.05 if to == boss_t else 1.2)
+		return
+	if v.T.id != to.id:
+		if jump_at > now - 0.02: return
+		var at := next_beat(now + (0.12 if to == boss_t else 0.3), true)
+		cur = _voice(0.0, at, 0.02 if to == boss_t else 1.6, 1.0)
+		if to == boss_t:
+			_slice("_lift", at, 1.25)
+			_end(v, at, 0.5)
+		else:
+			cur.start_at = at; cur.in_a = at; cur.in_b = at + 2.4
+			_end(v, at, 3.0)
+		jump_at = at
+		return
+	var x := intensity
+	for l in to.layers:
+		if l == "calm":   # alone it is brought forward; under the full orchestra it steps back
+			v.g[l] = KsAu.approach(v.g[l], lerpf(1.45, 0.75, _ss(0.25, 0.65, x)), 0.8, dt)
+			continue
+		if l == "b0": continue
+		var want_on: bool = v.on.get(l, false)
+		var c: Dictionary = LAYERS.get(l, {"fin": 0.08, "fout": 3.0, "lo": 1.0, "hi": 1.0, "on": 0.55})
+		if l == "b1": want_on = boss_phase >= 1 or over
+		elif l == "b2": want_on = boss_phase >= 2
+		elif x >= c.on: want_on = true
+		elif x < c.off and now - float(v.since.get(l, -99.0)) > (LAYER_MIN if feed.state == "wave" else 1.0): want_on = false
+		if want_on != v.on.get(l, false):
+			v.on[l] = want_on
+			v.since[l] = now
+			v.at[l] = next_beat(now + 0.06, l != "drive") if want_on else now
+			if want_on and l in ["epic", "b1", "b2"] and v.g[l] < 0.2: _slice("_lift", v.at[l], 0.8 if l == "epic" else 1.0)
+		if now < float(v.at.get(l, 0.0)) - frame_dt * 0.5: continue
+		var aim: float = lerpf(c.lo, c.hi, _ss(c.on, minf(1.0, c.on + 0.35), x)) if want_on else 0.0
+		if aim > v.g[l]: v.g[l] = minf(aim, v.g[l] + dt / c.fin)
+		else: v.g[l] = maxf(aim, v.g[l] - dt / c.fout)
+	_apply_d(v)
+
 func _schedule(urgent: bool = false) -> void:
 	var now := KsAu.now()
 	for i in range(voices.size() - 1, -1, -1):
@@ -334,7 +429,11 @@ func _schedule(urgent: bool = false) -> void:
 		if v.dead or (v.end_at > 0.0 and v.end_at < now):
 			v.p.queue_free()
 			voices.remove_at(i)
-	if mode in ["off", "victory", "defeat", ""]: return
+	if held or mode in ["off", "victory", "defeat", ""]: return
+	if mode == "battle" and (T.has("layers") or realm_track() != null):
+		_layers(now, frame_dt)
+		return
+	if mode == "battle" and _waiting(): return
 	var v: Voice = cur
 	if mode == "title":   # the whole record, start to finish, then again after a breath
 		if v == null or v.dead or v.pos(now) > v.T.dur - 0.02:
@@ -397,29 +496,25 @@ func _jump(v: Voice, L: float, TT: float, w: String) -> void:
 	jump_at = TT
 	urgent_t = 0
 
-func lv_k(c: String) -> float:
-	return float(T.get("lvK", {}).get(c, 1.0))
-
 func set_mix(dd: float, l: float, f: float, tc: float = 0.6) -> void:
-	var has_h: bool = T.get("H") != null
+	var has_h: bool = T.get("H") != null or T.has("layers")
+	if T == REC: l *= REC_LV
 	_mix = {"d": dd if has_h else 1.0, "lvl": l if has_h else l * (0.85 if dd < 1.0 else 1.0),
 		"lp": f if has_h else minf(f, 2600.0 if dd < 0.5 else f), "tc": tc}
 
 # =====================================================================================================================
 # stingers (V6.2 STING_SEQ + Score.sting / arp / duck)
 # =====================================================================================================================
-func _st_track() -> Dictionary:
-	if cur != null and not cur.dead: return cur.T
-	return T if not T.is_empty() else REC
-
 func _book(at: float, s: AudioStream, gain: float, pitch: float, bus: StringName = &"Stingers") -> void:
 	if s == null: return
 	_pending.append({"at": at, "s": s, "g": gain, "pitch": pitch, "bus": bus})
 
-func _slice(track_id: String, name: String, at: float, gain: float = 1.0, rate: float = 1.0) -> bool:
-	var e: Variant = _stings.get(track_id, {}).get(name)
+## A baked stinger, shifted from D to the key that is playing.
+func _slice(name: String, at: float, gain: float = 1.0) -> bool:
+	var e: Variant = _stings.get(name)
 	if e == null: return false
-	_book(at, KsAu.take("res://assets/music/stings/%s_%s.ogg" % [track_id, name]), float(e.g) * gain, rate)
+	var semis := posmod(int(style.root) - STING_ROOT + 6, 12) - 6
+	_book(at, KsAu.take("res://assets/music/stings/%s.ogg" % name), float(e.g) * gain, pow(2.0, semis / 12.0))
 	return true
 
 ## A game sound that is a stinger in V6.2 (STING_SEQ): play it on the beat. False = not a stinger / no music yet.
@@ -427,15 +522,14 @@ func sting(name: String) -> bool:
 	var seq: Variant = _table("sting_seq")
 	var Q: Variant = seq.get(name) if seq is Dictionary else null
 	if Q == null or REC.is_empty() or REC.O == null: return false
+	if held: return true
 	var now := KsAu.now() + 0.01
 	if now - float(_last_sting.get(name, -9.0)) < float(Q.get("gap", 0.12)): return true
 	_last_sting[name] = now
 	var at := now
 	if Q.q in ["beat", "eighth"] and cur != null and not cur.dead and mode != "off":
 		at = next_beat(at, false, 0.5 if Q.q == "eighth" else 1.0)
-	var tr := _st_track()
-	var rate: float = cur.rate if cur != null and not cur.dead and mode == "battle" else 1.0
-	_slice(tr.id, name, at, 1.0, rate)
+	_slice(name, at)
 	for part in Q.parts:
 		if part[0] == "~arp": _arp(at, float(part[1]), float(part[2]), part[3] if part.size() > 3 else {})
 	if Q.has("duck"): duck(at, float(Q.duck[0]), float(Q.duck[1]))
@@ -489,14 +583,32 @@ func title() -> void:
 	stop_all(1.2)
 	restart_at = KsAu.now() + 1.0
 
+## Silence for a cinematic that brings its own music: hold(true) fades the score out and keeps it (and the stingers) quiet,
+## hold(false) starts the battle music from its calm level, or the title music.
+func hold(on: bool) -> void:
+	if held == on: return
+	held = on
+	if on:
+		stop_all(1.0)
+		_pending.clear()
+	elif mode == "battle": battle()
+	elif mode == "title":
+		mode = ""
+		title()
+
 func battle() -> void:
-	mode = "battle"; possess = false; over = false; boss_on = false; boss_phase = 0; intensity = 0.3; cue = "A"
+	mode = "battle"; possess = false; over = false; boss_on = false; boss_phase = 0; intensity = 0.05; cue = "A"
 	want = "A"; want_rate = 1.0; cursor = {}
-	if REC.O == null: return
-	_use_track(realm_track())
-	# the opening: the track's own swell, landing its first great strike as the fight begins
+	last_kills = int(feed.kills); kill_ema = 0.0; surge_t = 0.0
 	stop_all(0.6); restart_at = 0.0
-	set_mix(1.0, 0.62 * lv_k("A"), 22000.0, 0.2)
+	if REC.O == null: return
+	if _waiting():   # _adopt() picks it up the moment it is loaded
+		T = {"id": ""}
+		return
+	_use_track(realm_track())
+	if held or T.has("layers"): return
+	# the opening of the record: its own swell, landing its first great strike as the fight begins
+	set_mix(1.0, 0.62, 22000.0, 0.2)
 	cur = _voice(0.0, KsAu.now() + 0.08, 0.005, 1.0)
 
 func boss(_id: Variant = null) -> void:
@@ -511,32 +623,33 @@ func surge() -> void:
 	surge_t = KsAu.now() + 16.0
 	urgent_t = 1
 
-## VICTORY: the battle music lets go on the beat, then the track's own ending rings out; the title music follows.
+## VICTORY: the battle music lets go on the beat and the fanfare lands on it; the title music follows.
 func victory() -> void:
 	possess = false; over = false; mode = "victory"
-	if REC.O == null: return
+	if REC.O == null or held: return
 	var at := next_beat(KsAu.now() + 0.12)
-	var tr: Dictionary = T if not T.is_empty() else REC
 	want_rate = 1.0
 	for v in voices: _end(v, at, 0.35)
-	set_mix(1.0, 0.66 * lv_k("D"), 22000.0, 0.3)
-	cur = _voice(float(tr.victoryAt), at, 0.01, 1.0, tr)
-	_slice(tr.id, "_victory", at)
+	set_mix(1.0, 0.66, 22000.0, 0.3)
+	if T == REC: cur = _voice(float(REC.victoryAt), at, 0.01, 1.0, REC)
+	else:
+		var s := KsAu.stream("res://assets/music/stings/victory.ogg")
+		if s: cur = _voice(0.0, at, 0.0, 1.0, {"id": "victory", "O": s, "dur": s.get_length(), "grids": [{"from": 0.0, "t0": 0.0, "beat": 60.0 / 112.0}], "cues": {}, "lines": []})
 	_after(21.0, "victory")
 
-## DEFEAT: the clockwork runs down: the music slows and sinks, then the climax's last chord rings out low and slow.
+## DEFEAT: the clockwork runs down: the music slows and sinks, then the last blow, and a lone cello remembers the tune.
 func defeat() -> void:
 	if mode == "defeat": return   # the breach cinematic winds the music down first, then Bus defeat follows
 	possess = false; over = false; mode = "defeat"
-	if REC.O == null: return
+	if REC.O == null or held: return
 	var t := KsAu.now() + 0.02
 	for v in voices:
 		v.pitch_ramp = {"from": v.p.pitch_scale, "to": 0.16, "a": t, "b": t + 3.4}
 		_end(v, t + 1.6, 2.0)
 	_lp_ramp = {"from": minf(lp, 22000.0), "to": 240.0, "a": t, "b": t + 3.2}
 	lp = 240.0
-	_slice(_st_track().id, "_defeat", t)
-	_after(10.0, "defeat")
+	_slice("_defeat", t + 2.4)
+	_after(17.5, "defeat")
 
 func _after(sec: float, m: String) -> void:
 	_title_t = KsAu.now() + sec
@@ -560,18 +673,27 @@ func _heat(dt: float) -> void:
 		if feed.state == "wave":
 			w = 0.14 + minf(0.22, feed.threat / 30.0) + minf(0.3, feed.wall * 0.07) + minf(0.34, nf * 0.045) + minf(0.1, shot_ema * 0.0025) \
 				+ (0.1 if feed.castle_hit else 0.0) + minf(0.12, kill_ema * 0.01) + (0.15 if feed.gate_low else 0.0)
-			if feed.warlord: w = maxf(w, 0.66)
-		else:
-			w = 0.05
+			if feed.warlord: w = maxf(w + 0.16, 0.5)   # the war drums while he walks, everything once he is in it
+		else:   # between waves everything settles; the low drums stir again as the next wave comes near
+			w = 0.04
+			if feed.state == "between" and feed.between_t < (16.0 if feed.next_big else 9.0): w = 0.3 if feed.next_big else 0.2
 		w = clampf(w, 0.0, 1.0)
 	if possess: w = maxf(w, 0.62)
 	if surge_t > now: w = maxf(w, 0.9)
 	if boss_on: w = maxf(w, 0.86 + 0.07 * boss_phase)
 	if over: w = 1.0
-	var lam := 1.1 if w > intensity else 0.32   # V6.2 damp(a, b, lambda, dt)
+	var lam := 1.1 if w > intensity else 0.22 if feed.state == "wave" else 0.45   # V6.2 damp(a, b, lambda, dt)
 	intensity = lerpf(intensity, w, 1.0 - exp(-lam * dt))
 
 func _direct() -> void:
+	if T.has("layers"):   # the layers carry the pace (_layers); here only the level and the menus' muffling
+		var lv := 0.6
+		var cut := 22000.0
+		if get_tree().paused:
+			cut = 800.0 if feed.pause_open else 3600.0
+			lv *= 0.6 if feed.pause_open else 0.85
+		set_mix(1.0, lv, cut, 0.5)
+		return
 	var I := intensity
 	var st: String = feed.state
 	var c := cue
@@ -605,7 +727,6 @@ func _direct() -> void:
 			if boss_phase >= 2: rate = SCORE_SEMI
 		elif over: dd = 1.15
 		if possess: l += 0.02
-	l *= lv_k(c)
 	if get_tree().paused:   # menus over a battle: pause muffles the music, picture cards soften it
 		if feed.pause_open: f = minf(f, 800.0); l *= 0.6
 		else: f = minf(f, 3600.0); l *= 0.85
@@ -629,6 +750,8 @@ func _auto_feed() -> void:
 	feed.active = B.active
 	feed.attract = B.attract
 	feed.state = B.state
+	var G := get_node_or_null("/root/Game")
+	if G and G.get("story") and G.story.on: feed.state = "prep"   # the opening story tells itself: the score waits at its calmest
 	feed.kills = int(B.stats.get("kills", 0)) if B.stats is Dictionary else 0
 	feed.gate_low = B.gate < B.gate_max * 0.35
 	feed.between_t = B.between_t / maxf(0.05, Engine.time_scale)
@@ -663,7 +786,9 @@ func _process(_delta: float) -> void:
 	set_meta("last_t", now)
 	frame_dt = dt
 	_poll_loads()
-	if mode == "battle":
+	if held:
+		intensity = 0.05
+	elif mode == "battle":
 		_heat(dt)
 		var bf: Variant = feed.boss_frac
 		var was := boss_on
@@ -729,5 +854,5 @@ func _run_pending(now: float) -> void:
 ## Debug / tests: what is playing.
 func state() -> Dictionary:
 	var v: Voice = cur
-	return {"mode": mode, "track": T.get("id", ""), "want": want, "cue": cue, "playing": _cue_of(v.pos(KsAu.now()), v.T) if v and not v.dead else "",
+	return {"mode": mode, "track": T.get("id", ""), "want": want, "cue": cue, "playing": "" if v == null or v.dead else str(v.g) if v.T.has("layers") else _cue_of(v.pos(KsAu.now()), v.T),
 		"voices": voices.size(), "d": d, "lvl": lvl, "lp": lp, "intensity": intensity}

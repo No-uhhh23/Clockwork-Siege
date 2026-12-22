@@ -5,6 +5,8 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
+**New score: DONE (Dec 22)**: 12 realm pieces in heat-driven layers, 3 boss pieces, new stingers. See "Score". Open: Noah's ears on it.
+
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
@@ -121,9 +123,8 @@ Check by eye: `xvfb-run -a godot --rendering-driver opengl3 --path . --script te
 `KsData.model("towers", id)`, `KsData.model_meta(...)`). Function-valued entries are `{"__fn": "<js source>"}`. Don't hand-edit
 the JSON; put Godot-side overrides in code so a re-export stays safe.
 
-**Music** (`assets/music/`): `gears_of_the_shogun_O.mp3` / `_H.mp3` (Noah's record and its drum-less stem, untouched), and
-`<realm>_O.ogg` / `<realm>_H.ogg` + `<realm>.json` (cue meta) for the 12 realm scores, rendered by V6.2's engine. Play O and
-H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
+**Music** (`assets/music/`): `gears_of_the_shogun_O.mp3` / `_H.mp3` (Noah's record and its drum-less stem, untouched), and the
+layered score in `score/` + the stingers in `stings/` (see "Score"). V6.2's 12 synth realm scores are gone since Dec 22.
 
 **Shared contracts** (every thread codes against these names; change one only by updating this list):
 - Autoloads: `KsData` (data + models), `Bus` (V6.2's event bus: `Bus.on(ev, fn)`, `Bus.emit(ev, a, b, c)`, V6.2 event
@@ -679,10 +680,7 @@ live in the playing track's key.
   frame; default = the active Camera3D), `ambience(region)`, `rip_feed(src, name, o)` (towers: true = the roar covers this shot),
   `mini_drive(key, spin, firing, dt, heavy)` (captain's rotary gun), wave clock, Storm. STING_SEQ names go to `Music.sting`.
   Bus events with a V6.2 sound are wired in Sfx (`BUS_SOUNDS`, `waveStart` with its horn call: emit `waveStart(w, wave_data)`).
-- `Music`: V6.2's Score + director 1:1. `title()`, `battle()`, `victory()`, `defeat()`, `want_map(i)` (V6.2 `RealmMusic.want`; loads
-  that realm score in the background), `boss()`, `set_possess()`, `set_overdrive()`, `surge()`, `fire(src)` (every tower shot),
-  `sting(name)`, `next_beat(t, bar, frac)`, `key_note(deg)`, `settings` (master, music, battleMusic). Voices are
-  AudioStreamSynchronized(O, H) players; cue jumps are booked on the track's phrase lines and crossfaded across the bar line.
+- `Music`: see "Score" below. V6.2's director survives only for "Gears of the Shogun" (title, and the Settings choice for battles).
 - **Director inputs:** `Music.feed`. While `Music.feed_auto` (default) it is read each frame from the `Battle` and `Enemies` ports
   (V6.2 field names), and Music follows Bus `battleStart` / `victory` / `defeat`. Still missing: `castle_hit` (Castle port) and
   `pause_open` (UI port). Fields (`active, attract, state, kills, threat` (sum
@@ -690,11 +688,32 @@ live in the playing track's key.
   wave), `next_big, sword_start, prep_started, pause_open, boss_frac` (null, or the boss's health fraction)). That is all the
   director and the wave clock read.
 - Tests: `tests/audio_test.gd` (headless: all 166 V6.2 sound names have sounds, every take exists, Bus events sound, rate limits,
-  13 stinger tracks, director cues). `tests/audio_mix.tscn` renders a 60 s battle mix under Movie Maker (command in the file);
+  stingers, score layers, director). `tests/audio_mix.tscn` renders a 60 s battle mix under Movie Maker (command in the file);
   the last render is `port/audio/audio_mix_60s.ogg` in the project files.
 - Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
+
+## Score (thread "Make the music follow the fight", Dec 22)
+
+Noah: "much more epic and in tune with the moment, so it heats up and cools off as fights get more or less intense".
+- **What plays:** each realm has its own 48-bar loop (83-140 s: A A' B B' C D) in four sample-locked layers, `score/<realm>_calm|drive|
+  war|epic.ogg`; a boss has 32 bars in three, `score/<oni|ryu|shogun>_b0|b1|b2.ogg` (realms 1-4 / 5-8 / 9-12). Part C of every realm
+  quotes the main theme (score.py THEME; the last realm's own tune is the whole theme). `score.json` = tempo, bars, root, scale.
+- **How it follows the fight** (`scripts/audio/music.gd`): `Music.heat` 0..1 from `Music.feed` (threat, foes at the wall, towers
+  firing, kills, castle hit, warlord, possession, surge). `LAYERS` holds each layer's on / off heat: drive 0.13, war 0.38, epic 0.55.
+  A layer comes in on the next bar line (epic and the boss with a `_lift` blow), stays at least 6 s and leaves in 3.5-5 s. Between waves
+  only the calm layer is left, and the drums stir 9 s before the next wave (16 s before a boss). Boss: own piece on the next bar;
+  b1 under half its health, b2 under a quarter; the realm's piece returns when it falls. `Music.hold(true/false)` = silence for a cinematic.
+- **Levels** at default sliders (LUFS): calm -27, light -26, full -23, surge -20, boss -21 to -19, victory -21. Effects aim at -17 in a
+  surge (agreed with the sound-effects thread). The title record is turned down to match (`REC_LV`).
+- **Cost:** 4 layers = 0.9 % of one core on the audio thread (cloud vCPU), director 0.03 ms a frame. assets/music 86 -> 74 MB.
+- **Stingers:** one set in D (`stings/<name>.ogg`), pitched to the playing key; the koto runs are still played live.
+- **Change it:** `tools/music/`: `sh fetch.sh ~/ks_samples` (instruments, licences in SOURCES.md), edit `score.py` (melodies and chords are
+  text) or `cues.py`, `python3 bake.py <out> [ids]` (~5 min for all), `python3 cues.py <out>`, `python3 pack.py <out> .`, then
+  `godot --headless --import`. Do not run bake_audio.js's `stings` step: it would write the old per-track stingers.
+- **Tests:** `tests/audio_test.gd` (files, loops, the director's rise and fall), `tests/music_heat.gd` (how hot real bot-played waves get),
+  `tests/audio_mix.tscn` (renders a whole fight's audio; for speed put a temporary override.cfg with a 64x36 viewport in the project).
 
 ## Bosses, Giants, Spill, Heart wardens (thread "Port bosses, giants and titans")
 

@@ -13,7 +13,10 @@ const AIR := [20500.0, 5200.0, 2200.0, 950.0]   # V6.2's air: 14000 * (AUD_AIR /
 
 ## V6.2's audio clock: real seconds, untouched by game speed, pause or frame drops.
 ## Under Movie Maker (--write-movie) the audio is mixed frame by frame, so the clock follows the frames instead.
+## Sims that run faster than life (tests/music_heat.gd) set `sim_now` and drive it themselves.
+static var sim_now := -1.0
 static func now() -> float:
+	if sim_now >= 0.0: return sim_now
 	if Engine.get_write_movie_path() != "":
 		return Engine.get_process_frames() / float(ProjectSettings.get_setting("editor/movie_writer/fps", 60))
 	return Time.get_ticks_usec() / 1000000.0

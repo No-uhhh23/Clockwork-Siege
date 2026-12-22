@@ -1,1 +1,106 @@
-{"record":{"levelUp":{"g":0.3853,"dur":0.638},"upgrade":{"g":0.31283,"dur":0.638},"vow":{"g":0.40413,"dur":1.938},"vowOpen":{"g":0.39094,"dur":0.559},"godMode":{"g":0.6005,"dur":3.728},"ascend":{"g":0.66075,"dur":3.783},"castleUp":{"g":0.75993,"dur":1.637},"enshrine":{"g":0.44381,"dur":3.728},"unlock":{"g":0.3554,"dur":0.559},"enhance":{"g":0.21196,"dur":0.439},"confirm":{"g":0.28432,"dur":0.379},"relicDrop":{"g":0.07363,"dur":1.339},"gearDrop":{"g":0.07934,"dur":1.039},"gearGet":{"g":0.3554,"dur":0.559},"waveStart":{"g":0.84628,"dur":1.538},"waveClear":{"g":0.59633,"dur":2.251},"prep":{"g":0.43314,"dur":0.559},"overdrive":{"g":0.67219,"dur":1.938},"possessIn":{"g":0.31701,"dur":1.238},"timeStop":{"g":0.40187,"dur":4.57},"bossDie":{"g":0.63107,"dur":7.712},"gateBreak":{"g":0.52302,"dur":2.3},"rally":{"g":0.31986,"dur":0.439},"_victory":{"g":0.50487,"dur":0.639},"_defeat":{"g":0.61826,"dur":5.792}},"ash":{"levelUp":{"g":0.2727,"dur":0.636},"upgrade":{"g":0.22732,"dur":0.636},"vow":{"g":0.37421,"dur":1.926},"vowOpen":{"g":0.11649,"dur":0.549},"godMode":{"g":0.61292,"dur":3.835},"ascend":{"g":0.68049,"dur":3.834},"castleUp":{"g":0.31015,"dur":1.634},"enshrine":{"g":0.41204,"dur":3.835},"unlock":{"g":0.1059,"dur":0.548},"enhance":{"g":0.06322,"dur":0.436},"confirm":{"g":0.08472,"dur":0.378},"relicDrop":{"g":0.15867,"dur":1.335},"gearDrop":{"g":0.13398,"dur":1.035},"gearGet":{"g":0.1059,"dur":0.548},"waveStart":{"g":0.76075,"dur":1.535},"waveClear":{"g":0.50782,"dur":2.336},"prep":{"g":0.12807,"dur":0.549},"overdrive":{"g":0.65575,"dur":1.927},"possessIn":{"g":0.22724,"dur":1.236},"timeStop":{"g":0.42656,"dur":4.637},"bossDie":{"g":0.56806,"dur":7.807},"gateBreak":{"g":0.48247,"dur":2.291},"rally":{"g":0.09531,"dur":0.437},"_victory":{"g":0.32703,"dur":0.636},"_defeat":{"g":0.55774,"dur":5.877}},"bridges":{"levelUp":{"g":0.23329,"dur":0.635},"upgrade":{"g":0.19403,"dur":0.635},"vow":{"g":0.36158,"dur":1.927},"vowOpen":{"g":0.23663,"dur":0.55},"godMode":{"g":0.56298,"dur":3.829},"ascend":{"g":0.61647,"dur":3.833},"castleUp":{"g":0.4385,"dur":1.63},"enshrine":{"g":0.3466,"dur":3.829},"unlock":{"g":0.21511,"dur":0.55},"enhance":{"g":0.11916,"dur":0.433},"confirm":{"g":0.17209,"dur":0.375},"relicDrop":{"g":0.11449,"dur":1.335},"gearDrop":{"g":0.11937,"dur":1.035},"gearGet":{"g":0.21511,"dur":0.55},"waveStart":{"g":0.6525,"dur":1.536},"waveClear":{"g":0.5314,"dur":2.334},"prep":{"g":0.26925,"dur":0.55},"overdrive":{"g":0.59414,"dur":1.927},"possessIn":{"g":0.19394,"dur":1.235},"timeStop":{"g":0.43927,"dur":4.634},"bossDie":{"g":0.5734,"dur":7.717},"gateBreak":{"g":0.47004,"dur":2.292},"rally":{"g":0.1936,"dur":0.435},"_victory":{"g":0.27739,"dur":0.635},"_defeat":{"g":0.44503,"dur":5.873}},"citadel":{"levelUp":{"g":0.32033,"dur":0.633},"upgrade":{"g":0.26672,"dur":0.633},"vow":{"g":0.3155,"dur":1.931},"vowOpen":{"g":0.30455,"dur":0.554},"godMode":{"g":0.63088,"dur":3.831},"ascend":{"g":0.69721,"dur":3.836},"castleUp":{"g":0.78017,"dur":1.632},"enshrine":{"g":0.35079,"dur":3.831},"unlock":{"g":0.27686,"dur":0.553},"enhance":{"g":0.16803,"dur":0.431},"confirm":{"g":0.22149,"dur":0.374},"relicDrop":{"g":0.18875,"dur":1.335},"gearDrop":{"g":0.15945,"dur":1.035},"gearGet":{"g":0.27686,"dur":0.553},"waveStart":{"g":0.75989,"dur":1.535},"waveClear":{"g":0.84937,"dur":2.334},"prep":{"g":0.33385,"dur":0.554},"overdrive":{"g":0.68306,"dur":1.931},"possessIn":{"g":0.27286,"dur":1.233},"timeStop":{"g":0.45376,"dur":4.632},"bossDie":{"g":0.56399,"dur":7.664},"gateBreak":{"g":0.40405,"dur":2.293},"rally":{"g":0.24918,"dur":0.432},"_victory":{"g":0.37685,"dur":0.633},"_defeat":{"g":0.64422,"dur":5.873}},"clock":{"levelUp":{"g":0.191,"dur":0.635},"upgrade":{"g":0.15814,"dur":0.634},"vow":{"g":0.34994,"dur":1.927},"vowOpen":{"g":0.21505,"dur":0.548},"godMode":{"g":0.47627,"dur":3.831},"ascend":{"g":0.52428,"dur":3.834},"castleUp":{"g":0.45992,"dur":1.632},"enshrine":{"g":0.38582,"dur":3.831},"unlock":{"g":0.1955,"dur":0.545},"enhance":{"g":0.11995,"dur":0.427},"confirm":{"g":0.1564,"dur":0.377},"relicDrop":{"g":0.16434,"dur":1.335},"gearDrop":{"g":0.15444,"dur":1.035},"gearGet":{"g":0.1955,"dur":0.545},"waveStart":{"g":0.53771,"dur":1.536},"waveClear":{"g":0.43162,"dur":2.334},"prep":{"g":0.22997,"dur":0.552},"overdrive":{"g":0.5033,"dur":1.93},"possessIn":{"g":0.15853,"dur":1.234},"timeStop":{"g":0.42684,"dur":4.631},"bossDie":{"g":0.58252,"dur":7.742},"gateBreak":{"g":0.4515,"dur":2.293},"rally":{"g":0.17595,"dur":0.431},"_victory":{"g":0.24022,"dur":0.635},"_defeat":{"g":0.41714,"dur":5.873}},"ford":{"levelUp":{"g":0.17552,"dur":0.634},"upgrade":{"g":0.1463,"dur":0.633},"vow":{"g":0.34153,"dur":1.929},"vowOpen":{"g":0.20657,"dur":0.552},"godMode":{"g":0.41696,"dur":3.831},"ascend":{"g":0.44459,"dur":3.835},"castleUp":{"g":0.38993,"dur":1.631},"enshrine":{"g":0.31806,"dur":3.831},"unlock":{"g":0.18779,"dur":0.551},"enhance":{"g":0.11127,"dur":0.429},"confirm":{"g":0.15023,"dur":0.378},"relicDrop":{"g":0.13493,"dur":1.335},"gearDrop":{"g":0.13823,"dur":1.035},"gearGet":{"g":0.18779,"dur":0.551},"waveStart":{"g":0.46608,"dur":1.537},"waveClear":{"g":0.55804,"dur":2.335},"prep":{"g":0.22248,"dur":0.552},"overdrive":{"g":0.42748,"dur":1.931},"possessIn":{"g":0.14621,"dur":1.233},"timeStop":{"g":0.45604,"dur":4.634},"bossDie":{"g":0.58172,"dur":7.624},"gateBreak":{"g":0.43514,"dur":2.292},"rally":{"g":0.16901,"dur":0.431},"_victory":{"g":0.21723,"dur":0.635},"_defeat":{"g":0.52582,"dur":5.874}},"gorge":{"levelUp":{"g":0.30707,"dur":0.633},"upgrade":{"g":0.25789,"dur":0.633},"vow":{"g":0.35221,"dur":1.931},"vowOpen":{"g":0.19516,"dur":0.553},"godMode":{"g":0.55342,"dur":3.835},"ascend":{"g":0.60588,"dur":3.836},"castleUp":{"g":0.39424,"dur":1.631},"enshrine":{"g":0.37196,"dur":3.835},"unlock":{"g":0.17742,"dur":0.553},"enhance":{"g":0.10446,"dur":0.435},"confirm":{"g":0.14193,"dur":0.377},"relicDrop":{"g":0.17719,"dur":1.335},"gearDrop":{"g":0.17227,"dur":1.035},"gearGet":{"g":0.17742,"dur":0.553},"waveStart":{"g":0.63718,"dur":1.538},"waveClear":{"g":0.52679,"dur":2.337},"prep":{"g":0.21376,"dur":0.553},"overdrive":{"g":0.58866,"dur":1.931},"possessIn":{"g":0.25614,"dur":1.233},"timeStop":{"g":0.48199,"dur":4.638},"bossDie":{"g":0.56745,"dur":7.688},"gateBreak":{"g":0.45894,"dur":2.291},"rally":{"g":0.15968,"dur":0.436},"_victory":{"g":0.35828,"dur":0.633},"_defeat":{"g":0.52728,"dur":5.877}},"jinju":{"levelUp":{"g":0.32642,"dur":0.632},"upgrade":{"g":0.27824,"dur":0.63},"vow":{"g":0.31242,"dur":1.924},"vowOpen":{"g":0.38437,"dur":0.55},"godMode":{"g":0.53397,"dur":3.833},"ascend":{"g":0.58686,"dur":3.834},"castleUp":{"g":0.4944,"dur":1.628},"enshrine":{"g":0.37201,"dur":3.833},"unlock":{"g":0.34942,"dur":0.549},"enhance":{"g":0.20778,"dur":0.429},"confirm":{"g":0.27954,"dur":0.375},"relicDrop":{"g":0.15812,"dur":1.335},"gearDrop":{"g":0.13352,"dur":1.035},"gearGet":{"g":0.34942,"dur":0.549},"waveStart":{"g":0.6435,"dur":1.534},"waveClear":{"g":0.68112,"dur":2.335},"prep":{"g":0.40605,"dur":0.55},"overdrive":{"g":0.58563,"dur":1.928},"possessIn":{"g":0.27703,"dur":1.23},"timeStop":{"g":0.42291,"dur":4.636},"bossDie":{"g":0.58174,"dur":7.778},"gateBreak":{"g":0.4029,"dur":2.292},"rally":{"g":0.31448,"dur":0.433},"_victory":{"g":0.37704,"dur":0.634},"_defeat":{"g":0.62637,"dur":5.876}},"kofu":{"levelUp":{"g":0.21593,"dur":0.635},"upgrade":{"g":0.18031,"dur":0.634},"vow":{"g":0.34165,"dur":1.927},"vowOpen":{"g":0.21169,"dur":0.551},"godMode":{"g":0.49398,"dur":3.828},"ascend":{"g":0.53575,"dur":3.835},"castleUp":{"g":0.33707,"dur":1.631},"enshrine":{"g":0.34651,"dur":3.828},"unlock":{"g":0.19244,"dur":0.547},"enhance":{"g":0.11917,"dur":0.432},"confirm":{"g":0.15396,"dur":0.377},"relicDrop":{"g":0.15071,"dur":1.335},"gearDrop":{"g":0.12998,"dur":1.035},"gearGet":{"g":0.19244,"dur":0.547},"waveStart":{"g":0.51377,"dur":1.536},"waveClear":{"g":0.49222,"dur":2.33},"prep":{"g":0.22442,"dur":0.551},"overdrive":{"g":0.51037,"dur":1.932},"possessIn":{"g":0.1801,"dur":1.234},"timeStop":{"g":0.45774,"dur":4.629},"bossDie":{"g":0.57595,"dur":7.665},"gateBreak":{"g":0.43753,"dur":2.292},"rally":{"g":0.1732,"dur":0.436},"_victory":{"g":0.27886,"dur":0.635},"_defeat":{"g":0.49002,"dur":5.872}},"lake":{"levelUp":{"g":0.23181,"dur":0.638},"upgrade":{"g":0.19348,"dur":0.637},"vow":{"g":0.37872,"dur":1.928},"vowOpen":{"g":0.31294,"dur":0.549},"godMode":{"g":0.57798,"dur":3.8},"ascend":{"g":0.62886,"dur":3.829},"castleUp":{"g":0.52721,"dur":1.631},"enshrine":{"g":0.37838,"dur":3.8},"unlock":{"g":0.28449,"dur":0.548},"enhance":{"g":0.16705,"dur":0.425},"confirm":{"g":0.2276,"dur":0.373},"relicDrop":{"g":0.12046,"dur":1.334},"gearDrop":{"g":0.10173,"dur":1.035},"gearGet":{"g":0.28449,"dur":0.548},"waveStart":{"g":0.63664,"dur":1.537},"waveClear":{"g":0.49167,"dur":2.315},"prep":{"g":0.33914,"dur":0.555},"overdrive":{"g":0.59721,"dur":1.928},"possessIn":{"g":0.19329,"dur":1.237},"timeStop":{"g":0.451,"dur":4.614},"bossDie":{"g":0.57062,"dur":7.62},"gateBreak":{"g":0.48799,"dur":2.291},"rally":{"g":0.25605,"dur":0.426},"_victory":{"g":0.30132,"dur":0.638},"_defeat":{"g":0.69187,"dur":5.855}},"last":{"levelUp":{"g":0.20336,"dur":0.635},"upgrade":{"g":0.16982,"dur":0.634},"vow":{"g":0.36582,"dur":1.928},"vowOpen":{"g":0.24302,"dur":0.55},"godMode":{"g":0.61617,"dur":3.826},"ascend":{"g":0.67409,"dur":3.829},"castleUp":{"g":0.41174,"dur":1.632},"enshrine":{"g":0.34173,"dur":3.826},"unlock":{"g":0.22092,"dur":0.549},"enhance":{"g":0.12978,"dur":0.433},"confirm":{"g":0.17674,"dur":0.376},"relicDrop":{"g":0.15323,"dur":1.335},"gearDrop":{"g":0.15326,"dur":1.035},"gearGet":{"g":0.22092,"dur":0.549},"waveStart":{"g":0.64506,"dur":1.534},"waveClear":{"g":0.4705,"dur":2.335},"prep":{"g":0.26443,"dur":0.55},"overdrive":{"g":0.64087,"dur":1.929},"possessIn":{"g":0.16961,"dur":1.234},"timeStop":{"g":0.44993,"dur":4.634},"bossDie":{"g":0.58839,"dur":7.754},"gateBreak":{"g":0.46761,"dur":2.294},"rally":{"g":0.19883,"dur":0.436},"_victory":{"g":0.26274,"dur":0.635},"_defeat":{"g":0.4528,"dur":5.874}},"pass":{"levelUp":{"g":0.26308,"dur":0.638},"upgrade":{"g":0.21999,"dur":0.638},"vow":{"g":0.33953,"dur":1.932},"vowOpen":{"g":0.19262,"dur":0.555},"godMode":{"g":0.5635,"dur":3.831},"ascend":{"g":0.62686,"dur":3.835},"castleUp":{"g":0.50204,"dur":1.634},"enshrine":{"g":0.34962,"dur":3.831},"unlock":{"g":0.17511,"dur":0.555},"enhance":{"g":0.10488,"dur":0.435},"confirm":{"g":0.14009,"dur":0.378},"relicDrop":{"g":0.17696,"dur":1.335},"gearDrop":{"g":0.14943,"dur":1.035},"gearGet":{"g":0.17511,"dur":0.555},"waveStart":{"g":0.70534,"dur":1.535},"waveClear":{"g":0.58795,"dur":2.334},"prep":{"g":0.21037,"dur":0.555},"overdrive":{"g":0.60633,"dur":1.932},"possessIn":{"g":0.21969,"dur":1.238},"timeStop":{"g":0.4478,"dur":4.632},"bossDie":{"g":0.58124,"dur":7.657},"gateBreak":{"g":0.4357,"dur":2.292},"rally":{"g":0.1576,"dur":0.436},"_victory":{"g":0.31906,"dur":0.638},"_defeat":{"g":0.5103,"dur":5.872}},"twin":{"levelUp":{"g":0.21359,"dur":0.631},"upgrade":{"g":0.17736,"dur":0.631},"vow":{"g":0.33028,"dur":1.927},"vowOpen":{"g":0.18217,"dur":0.548},"godMode":{"g":0.56079,"dur":3.834},"ascend":{"g":0.61461,"dur":3.836},"castleUp":{"g":0.4468,"dur":1.633},"enshrine":{"g":0.40156,"dur":3.834},"unlock":{"g":0.16561,"dur":0.548},"enhance":{"g":0.10204,"dur":0.433},"confirm":{"g":0.13249,"dur":0.376},"relicDrop":{"g":0.18107,"dur":1.335},"gearDrop":{"g":0.15291,"dur":1.035},"gearGet":{"g":0.16561,"dur":0.548},"waveStart":{"g":0.60907,"dur":1.536},"waveClear":{"g":0.53716,"dur":2.335},"prep":{"g":0.19728,"dur":0.548},"overdrive":{"g":0.58766,"dur":1.927},"possessIn":{"g":0.17763,"dur":1.231},"timeStop":{"g":0.46449,"dur":4.636},"bossDie":{"g":0.56748,"dur":7.691},"gateBreak":{"g":0.42779,"dur":2.288},"rally":{"g":0.14905,"dur":0.434},"_victory":{"g":0.25627,"dur":0.631},"_defeat":{"g":0.4648,"dur":5.876}}}
+{
+ "levelUp": {
+  "g": 0.225,
+  "dur": 2.8
+ },
+ "upgrade": {
+  "g": 0.15,
+  "dur": 1.8
+ },
+ "vow": {
+  "g": 0.216,
+  "dur": 3.4
+ },
+ "vowOpen": {
+  "g": 0.165,
+  "dur": 2.0
+ },
+ "godMode": {
+  "g": 0.312,
+  "dur": 5.2
+ },
+ "ascend": {
+  "g": 0.33,
+  "dur": 5.8
+ },
+ "castleUp": {
+  "g": 0.228,
+  "dur": 3.6
+ },
+ "enshrine": {
+  "g": 0.228,
+  "dur": 4.6
+ },
+ "unlock": {
+  "g": 0.15,
+  "dur": 2.0
+ },
+ "enhance": {
+  "g": 0.098,
+  "dur": 1.5
+ },
+ "confirm": {
+  "g": 0.112,
+  "dur": 1.3
+ },
+ "relicDrop": {
+  "g": 0.12,
+  "dur": 2.1
+ },
+ "gearDrop": {
+  "g": 0.098,
+  "dur": 1.7
+ },
+ "gearGet": {
+  "g": 0.165,
+  "dur": 2.0
+ },
+ "waveStart": {
+  "g": 0.312,
+  "dur": 4.6
+ },
+ "waveClear": {
+  "g": 0.264,
+  "dur": 4.8
+ },
+ "prep": {
+  "g": 0.18,
+  "dur": 2.0
+ },
+ "overdrive": {
+  "g": 0.312,
+  "dur": 3.6
+ },
+ "possessIn": {
+  "g": 0.18,
+  "dur": 2.4
+ },
+ "timeStop": {
+  "g": 0.276,
+  "dur": 5.4
+ },
+ "bossDie": {
+  "g": 0.36,
+  "dur": 9.6
+ },
+ "gateBreak": {
+  "g": 0.276,
+  "dur": 4.0
+ },
+ "rally": {
+  "g": 0.135,
+  "dur": 1.5
+ },
+ "_lift": {
+  "g": 0.252,
+  "dur": 4.0
+ },
+ "_defeat": {
+  "g": 0.372,
+  "dur": 14.6
+ },
+ "victory": {
+  "g": 1.0,
+  "dur": 19.886
+ }
+}
