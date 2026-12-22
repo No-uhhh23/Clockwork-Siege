@@ -198,26 +198,36 @@ func spend(n: float) -> bool:
 	budget -= n; return true
 
 ## Sparks and smoke are born at most BIRTHS (or so) a frame: when a chain of kills asks for a thousand at once, the rest follow
-## over the next two or three frames (never later: a third of the queue goes each frame) instead of stalling this one.
+## over the next two or three frames (a third of the queue a frame) instead of stalling this one.
+## Dec 22: in a long surge the queue never empties (median 46 waiting, up to 500; 1.3 ms a frame, 4.4 at p95, 12 at worst), so past
+## BIRTHS the third only goes on while LATE_US lasts, and what waited more than LATE_AGE frames is dropped (sparks and smoke of
+## one of many deaths, seen late or not at all). Each kill's first burst is untouched. Under KsU.spread off nothing is queued.
 const BIRTHS := 100
+const LATE_US := 1000
+const LATE_AGE := 4
 var _held := false             # the queue is running: births go straight through
 var _born := 0
 var _late: Array = []
+var _late_f := 0               # frames run, to age the queue
 func _full(n: int) -> bool:
 	if _born >= BIRTHS and KsU.spread and not _held and not pri: return true
 	_born += n
 	return false
 
 func _run_late() -> void:
-	_born = 0
+	_born = 0; _late_f += 1
 	if _late.is_empty(): return
 	var q := _late; _late = []
+	for e in q: if e.size() == 2: e.append(_late_f)   # stamped when first seen
 	var least := ceili(q.size() / 3.0)
+	var t0 := Time.get_ticks_usec()
 	_held = true
 	var i := 0
-	while i < q.size() and (i < least or _born < BIRTHS):
+	while i < q.size():
+		if _born >= BIRTHS and (i >= least or Time.get_ticks_usec() - t0 > LATE_US): break
 		(q[i][0] as Callable).callv(q[i][1]); i += 1
 	_held = false
+	while i < q.size() and _late_f - int(q[i][2]) >= LATE_AGE: i += 1   # oldest first: drop what waited too long
 	_late = q.slice(i)
 
 func after(t: float, fn: Callable) -> void: later.append({"t": t, "fn": fn})

@@ -1148,6 +1148,22 @@ mark / death when it is born and nothing per frame (Chromebook first).
   normal 19-21, Vulkan separate 16.4 (p95 23-24). Godot's D3D12 "mailbox" vsync is plain vsync (sync interval 1). With a separate
   render thread never read renderer timings or RenderingDevice per frame (each read makes it sync): Perf and Preview check
   `RenderingServer.is_on_render_thread()`. Cloud check: tests/thread_cycle.gd, ui_test pass; one "finalize" error at exit (engine).
+- **What the slowest 5% of frames are (Dec 22, tests/surge_frames.gd now prints a "median band" vs "slowest 5%" line: sim systems
+  that ran in those frames, kills and sim steps a frame).** Cloud, 400 foes: median frames 16 ms = sim 7.9 + rest 8.1 with 1.1
+  kills and 0.5 steps; slowest 5% 47 ms = sim 31 (battle 9.6, Combat 7.8, Loot 5.7, Towers 4.6) + rest 15.7 with 8.7 kills and
+  1.4 steps. So they are kill bursts (each kill costs foe death FX, loot drops, more drawing; bleed "bloom" chains are most of the
+  kill cost: 494 of 622 ms of kill() time in one run) landing in frames that also run a whole step or a catch-up step.
+  Fixes that keep battle results the same: spread death FX / loot visuals of a burst over frames; port bloom's neighbour loop.
+  Done Dec 22: FX's queue of held-back sparks/smoke (FX._run_late) never emptied in a long surge (1.3 ms a frame, 12 ms worst);
+  past BIRTHS it now works only LATE_US (1 ms) a frame and drops what waited LATE_AGE (4) frames. FX.update in a chain surge:
+  p95 5.3 -> 2.3 ms, worst 9.8 -> 2.5. Each kill's first burst, sounds and hits are unchanged.
+  GOTCHA: the remote-debugger function profiler (tools/perf/functions.sh) makes native calls look ~50x dearer: RenderingServer /
+  MultiMesh per-instance sets really cost ~0.1 us each (measured in a window), not 4-8 us. Don't batch them into set_buffer for
+  speed (a whole-buffer send was slower). Judge native-call costs with Time.get_ticks_usec around the real loop.
+- **"Lambda capture at index 0 was freed" (gdscript_lambda_callable.cpp:242 on the PC):** the card-flip sound timers in
+  UI.choice captured the choice panel; picking or "Deal again" within 0.8 s freed it (castle ascension cards come every few
+  waves, hence only in long multi-wave runs). The panel is held by a WeakRef now. Lambdas that a timer, tween or Bus calls later
+  must not capture a Node that can be freed (Foe and Tower are RefCounted, so they are safe): hold it with weakref().
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
   a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes. Measured Dec 22: reading 50 and writing 10 fields on each of 400 real GDScript foes from C++ takes 0.77 ms on one
@@ -1442,7 +1458,12 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   than a handful of times should get the line too. Only starts from the project folder pay this; the exported game reads one pack.
 - `tests/boot_marks.gd` (a window, ~15 s) prints each boot stage, the pipelines the driver built and the cost of a file read. Noah's PC, D3D12, Dec 22 before
   the consts: 8.5 s = engine 0.9, scripts 6.1, autoloads 0.4, title 0.8. The first start after an update: 18 s, the title 8.2 of it (~133 pipelines).
-- Boot picture: `assets/ui/boot_splash.png` (application/boot_splash in project.godot); it stays up until the title's first frame.
+- **Loading screen** (`scripts/game/loading.gd`, KsLoading, made by Game.boot): the boot picture (`assets/ui/boot_splash.png`, also Godot's own
+  boot_splash) with a bar, over everything until the title is in view. The first start after an update has the driver compile ~130 pipelines (~8 s on
+  Noah's PC, on Vulkan 4.4 s of it in one frame), so `reveal()` lets the 3D view in by steps: empty field, sky, then a few looks (material + vertex layout) a
+  frame, fewer after a slow frame. Cold in the cloud the longest frame fell from 60 to 22 s; a warm start pays ~0.3-0.5 s for it (estimate).
+  Test and shot scripts don't get it (they own the main loop) unless run with `-- --loading`; `boot_marks.gd -- --loading` prints the slow frames.
+- After the consts above, Noah's PC (D3D12): start to title 8.2 -> 6.0 s, scripts 6.1 -> 3.9 s. What is left is compiling; the exported game is faster.
 - The title's battle has no captain (`Battle.start(.., title)` -> `Captain.stay_home`: his numbers and picture only); KsWarm reads his models behind the menus.
 - **Don't start loader threads before the scripts compile, or fill every loader thread**: a loader waits for the main thread to take its mesh, the
   main thread waits for a free loader, and the game hangs at boot (seen with 28 files at once on 4 cores). KsWarm keeps 1-2 in flight.
