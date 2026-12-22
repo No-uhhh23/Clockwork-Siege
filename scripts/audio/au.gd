@@ -49,6 +49,9 @@ static func setup_buses() -> void:
 	var trim := AudioEffectAmplify.new()
 	trim.volume_db = linear_to_db(1.45)
 	_add("SfxMix", "Master", [_comp(-16.0, 3.5, 5.0, 220.0), _comp(-5.0, 20.0, 1.0, 120.0), trim])
+	# the captain's own weapons: past the battle's compressor, which flattened a musket to the level of a knife. A slower, higher
+	# one lets each blow's first 10 ms through whole
+	_add("SfxOwn", "Master", [_comp(-9.0, 3.0, 12.0, 160.0)])
 	_add("Sfx", "SfxMix", [])
 	_add("Amb", "SfxMix", [])
 	for side in [["Amb_l", -0.6], ["Amb_r", 0.6]]:

@@ -74,7 +74,7 @@ func _init() -> void:
 	var only := []
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = Array(a.substr(7).split(","))
 	if "--audio" in OS.get_cmdline_user_args(): root.disable_3d = true
-	if "--nomusic" in OS.get_cmdline_user_args(): AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
+	if "--nomusic" in OS.get_cmdline_user_args(): AudioServer.set_bus_mute(AudioServer.get_bus_index("MusicMix"), true)
 	if "--log" in OS.get_cmdline_user_args(): ear.log_f0 = Engine.get_process_frames()
 	var dt := 1.0 / 60.0
 	for sg in SEGS:

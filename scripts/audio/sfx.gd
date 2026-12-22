@@ -142,6 +142,7 @@ func _on_wave_start(w = 0, wd = null, _c = null) -> void:
 
 func apply_volumes() -> void:
 	KsAu.set_bus_lin("Sfx", settings.sfx)
+	KsAu.set_bus_lin("SfxOwn", settings.sfx)
 	KsAu.set_bus_lin("Amb", settings.ambience * 0.6)
 
 ## Where the ears are: the captain on foot, the tower you are in, the middle of the map view (V6.2 Sfx.listener).
@@ -328,7 +329,8 @@ func _fire(it: Dictionary, dk: float) -> void:
 		if not _allow("fo:" + fk, (2 if o.get("possessed", false) else 1) * int(L[2]), float(L[3])): return
 		var pitch := (1.0 + randf_range(-1, 1) * float(L[4])) * (0.9 if o.get("big", false) else 1.0)
 		var g := float(it.sp.g) * (1.15 if o.get("possessed", false) else 1.0) * float(o.get("gainK", 1.0)) * mul
-		if _start(fk, g, pitch, it.sp) and it.sp.g > 0.45:
+		var own: bool = o.get("possessed", false) and _man[fk].get("dir", "") == "weapons" and it.sp.d < 20.0
+		if _start(fk, g, pitch, it.sp, &"SfxOwn" if own else &"") and it.sp.g > 0.45:
 			var dkf: Variant = FOLEY_DUCK.get(fk, _man[fk].get("duck"))
 			if dkf != null: duck(dkf[0], dkf[1])
 		return
