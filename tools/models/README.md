@@ -80,7 +80,7 @@ A tower is put together from pieces, so 150 towers stay small on disk (41 MB) an
 | body | `towers/body_A|B|C.js`, meshes `body_A1`..`body_C4` | every tower of that branch and tier (DONE) |
 | head + gun | `towers/<form>.js` | the form, and its three vows (`meta.hd.form`: the game takes the form's meshes) |
 | what a vow adds | `towers/<vow>.js`; without one V6.2's `VOW_VIS` + `VOW_PLUS`, smoothed | that vow |
-| the parts vows are made of | `towers/VP_<name>.js`, `GART_<name>.js`, `TP_<name>.js`: `(TW, B, M, o) => {...}`, V6.2's own arguments after TW | every vow that uses `VP.<name>` (V6.2 line 18261 on) |
+| the parts vows are made of | `towers/VP_<name>.js`, `GART_<name>.js`, `TP_<name>.js`: `(TW, B, M, o) => {...}`, V6.2's own arguments after TW | every vow that uses `VP.<name>` (V6.2 line 18261 on). 50 `VP_*` and 3 `TP_*` are DONE; `B.det` is set on the base, as in V6.2, so a part can tell that it rings a square body |
 | mount | `towers/mount.js` | yoke, turret ring, spirit claws, as V6.2 solved them for each tower (DONE) |
 | decorations, TITAN crown | `towers/dress.js` | reinforcements (`scripts/towers/tower_dress.gd` places them) (DONE) |
 
@@ -109,3 +109,15 @@ plaster, cloth. `TW.H` = the humble tier-1 materials.
 **Shapes** `T = TW.shapes(B)`: slab / box / beam (bevelled, 44 triangles; use these, not `B.box` with 300), log, lash, stone, ishigaki, ringStones, boulder, roof,
 gable, boards, window, lantern, cloth, barrel, turntable, cheek, fire; plus everything in the mob table above (sculpt, sweep, shell, revolve...).
 Budget: head + gun about 12-20k triangles, a vow's extras up to 12k. Rows of `B.surf` that come out inside out: reverse them.
+
+## Troops
+```
+V62=~/v62.html node tools/models/build_troops.js /tmp/hd sword,acap_bow@1,pilot/bow@3 [--stats]      # or: warriors | acap | pilot (all of them: ~5 min, run them side by side)
+xvfb-run -a godot --rendering-driver vulkan --path . --script tests/troop_shot.gd -- --ids=sword --from=/tmp/hd --out=/tmp/shots --name=new [--lod=1|2|3] [--stride=1 --walk=0.4 --strike=0.3]
+```
+- `troops/looks.js` = every line's colours; `troops/parts.js` = the armour kit (`T.cuirass`, `T.sode`, `T.kabuto`, `T.lames` = lapped laced plates...);
+  `troops/arms.js` = the weapons (`T.arm.*`, grip at the origin, +Y along the haft); `troops/warriors.js` = the 15 armoured lines (one table `LOOK`);
+  `troops/beasts.js` = ninja, construct, colossus, hound, spider; `troops/automaton.js` = the automaton by line and grade.
+- A change in parts, arms or looks reaches warriors and automatons alike. Check a weapon held in both hands on `acap_*` and with `tests/pilot_shot.gd`.
+- In the game: copy the GLBs to `assets/models/units/` and `assets/models/pilot/` (only the .glb: the .json there are right), `--import`, then
+  `models_pack.gd -- --cats=units` and `--cats=pilot` (delete `pilot/parts/` first when all pilots are rebuilt), then the tests in HANDOFF "HD troops".

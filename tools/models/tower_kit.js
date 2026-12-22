@@ -23,6 +23,7 @@
     mat0.call(this, f, over); if (!HD.tw) return this;
     const cu = this.cur, sl = Array.isArray(f) && !over ? SLOTS.indexOf(f.slot) : -1, k = f.k ?? 1;
     let cls = f.cls ?? (sl >= 0 ? CLASS[f.slot] : undefined); cls = cls !== undefined ? CLS[cls] : cu.e > 0.25 ? 0 : sl >= 0 ? (cu.m >= 0.4 ? 1 : 0) : guess(cu.r, cu.m, cu.e, cu.c);
+    if (sl < 0 && f.cls === undefined && Array.isArray(f) && cu.e < 0.25) { const [r, g, b] = cu.c, mx = Math.max(r, g, b); if (cu.m >= 0.5 && r > b * 2 && g > b && mx > 0.3) cu.c = [r * 0.62, g * 0.5, b * 0.66]; else if (Math.min(r, g, b) > 0.5) cu.c = cu.c.map(v => v * 0.72); }   // V6.2's raw gold burns to lemon and its white to paper
     cu.code = 100 + cls * 64 + (sl >= 0 ? sl : 63); if (sl >= 0) { cu.c = [0.25 * k, 0.25 * k, 0.25 * k]; cu.e /= HD.tw.gi; } else if (k !== 1) cu.c = cu.c.map(v => v * k);
     this.part = cu.code; return this;
   };
@@ -180,7 +181,7 @@
     const gunG = new T.Object3D(); gunG.name = 'gunG'; gunG.position.copy(v62.gunG.position); headG.add(gunG);
     const topY = v62.headG.position.y - (S ? S.dh : 0) * v62.headK * (v62.out.headLift ? 1 : 0);
     const pz = v62.out.pivotZ || 0, M = X.pm(pal), hdForm = TW.files[form]; const shared = !!vow && !!hdForm;   // a vow wears its form's redesigned meshes
-    const build = (p, t, vw) => { const m = X.pm(p); HD.towerKit(new MB(), m, false, {}); const c = { M: m, head: new MB(), gun: new MB(), base: new MB(), out: { muzzles: [[0, 0, 1]], eye: [0, 1.2, -1.6], gunY: 0.8 }, tier: t, br: f.br, S, vow: vw, pal: p }; return c; };
+    const build = (p, t, vw) => { const m = X.pm(p); HD.towerKit(new MB(), m, false, {}); const c = { M: m, head: new MB(), gun: new MB(), base: new MB(), out: { muzzles: [[0, 0, 1]], eye: [0, 1.2, -1.6], gunY: 0.8 }, tier: t, br: f.br, S, vow: vw, pal: p }; c.base.det = c.base; return c; };   // (det: tells V6.2 a square building stands here, so what rings its foot steps clear of the walls)
     const c = build(pal, tier, vow), refGi = pal.gi; let note = '';
     run(opt.tol, refGi, () => {
       if (!shared) { if (hdForm) hdForm(c, TW); else (tier <= 1 && X.HEADS_T1[form] ? X.HEADS_T1 : X.HEADS_T)[form](c); }
