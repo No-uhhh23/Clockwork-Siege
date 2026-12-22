@@ -93,7 +93,7 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni") * gone
 	W.sun.look_at_from_position(dir * 160.0, Vector3.ZERO)
 	for r: StandardMaterial3D in _ridges: r.albedo_color = (L.call("ridge") as Color).linear_to_srgb()
-	for r in _ridge_mi: r.visible = N.call("far") > 300.0   # (nothing past the mist)
+	for r in _ridge_mi: if is_instance_valid(r): r.visible = N.call("far") > 300.0   # (nothing past the mist)
 	var s0: Array = _coef(a); var s1: Array = _coef(b if b != "" else a)
 	for i in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % i, (s0[i] as Vector3).lerp(s1[i], k))
 	RenderingServer.global_shader_parameter_set("ks_hemi_sky", V.call(L.call("hs")) * N.call("hi")); RenderingServer.global_shader_parameter_set("ks_hemi_gnd", V.call(L.call("hg")) * N.call("hi"))
@@ -131,7 +131,7 @@ func restore() -> void:
 	for k in _sun0: W.sun.set(k, _sun0[k])
 	for r: StandardMaterial3D in _ridges: r.albedo_color = Color.WHITE
 	if _ink: _ink.set_shader_parameter("ink_far", Vector2(90.0, 260.0))
-	for r in _ridge_mi: r.visible = true
+	for r in _ridge_mi: if is_instance_valid(r): r.visible = true   # (gone when another battle was started mid-story)
 	_puddles(1.0)
 	KsLook.ambient(W.region)
 
