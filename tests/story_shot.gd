@@ -47,7 +47,7 @@ func _init() -> void:
 			if st.tt >= float(w.get_slice(":", 1)): take = true; nm = w.replace(":", "_"); want.pop_front()
 		if not take: continue
 		G.cine._bars_k = 1.0; G.cine._bars_apply()
-		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw   # (drawing runs on its own thread, a frame behind)
 		root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, nm], 0.9); lg.append("%s %s %.2f %.2f" % [nm, id, st.tt, st.t]); n += 1
 	FileAccess.open(out + "/log.txt", FileAccess.WRITE).store_string("\n".join(lg))
 	print("STORY %d pictures in %s" % [n, out]); quit()

@@ -768,7 +768,7 @@ func _s_climb(tt_: float, _dt: float) -> void:
 	staff = true
 	if at(0.7, "w"): _say("Nine reached your door.")
 	var near := tt_ >= CLIMB_CUT; var sp := 1.05   # out of your own dark house, nine lights on the way to it; then through the gate
-	var c2 := D * ((15.5 - tt_ * sp) if not near else (12.6 - (tt_ - CLIMB_CUT) * sp)) + Vector2(-0.75, 0); var yaw := PI; var ph := tt_ * 1.5
+	var c2 := D * ((15.5 - tt_ * sp) if not near else (12.6 - (tt_ - CLIMB_CUT) * sp)) + Vector2(-0.75 if near else -0.5, 0); var yaw := PI; var ph := tt_ * 1.5
 	cap(g3(c2.x, c2.y), yaw, _walk_pose(ph, 1.12)); _lantern.n.visible = true; _in_hand(_lantern)
 	var sz: KsStorySet.Puppet = S.person("suzu"); sz.n.visible = true; sz.clear(); var s2 := c2 + Vector2(1.25, 0) - D * 1.5
 	S.stride(sz, ph * 1.6, 0.8); sz.at(g3(s2.x, s2.y), yaw); sz.b("head", Vector3(0.2, 0, 0)); S.face(sz, "sad")
@@ -781,7 +781,7 @@ func _s_climb(tt_: float, _dt: float) -> void:
 	if int(ph) != int(_once.get("st", -1)): _once.st = int(ph); sfx("step", {"gainK": 0.5})
 	for k in 3: _burn(_spots[4 + _rng.randi() % 9], 1.35)
 	if not near:
-		var k := ez(tt_ / 3.0); shoot(Vector3(0.12, 1.5, lerpf(1.35, 2.8, k)), Vector3(-0.1, lerpf(0.3, 1.25, k), 14.0), 42.0); _fill(Vector3(0.0, 1.9, 0.6), 1.2, 6.0)
+		var k := ez(tt_ / 3.0); shoot(Vector3(-0.17, 1.5, lerpf(2.05, 2.9, k)), Vector3(-0.17, lerpf(0.2, 1.2, k), 14.0), 42.0); _fill(Vector3(0.0, 1.9, 0.6), 1.2, 6.0)
 	else:
 		var k := ez((tt_ - CLIMB_CUT) / 3.5); shoot(Vector3(lerpf(1.9, 1.5, k), lerpf(1.35, 1.25, k), 4.2), Vector3(-0.1, 1.35, 11.5), 38.0); _fill(g3(s2.x + 0.7, s2.y - 1.5, 1.7), 1.5, 5.0)
 	if _len() - tt_ < 0.8: _fade_to = 1.0; _fade_v = 1.4
