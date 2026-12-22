@@ -24,8 +24,8 @@ var mmi: MultiMeshInstance3D
 var mat: ShaderMaterial
 var on := true
 
-## the clump mesh and the instance scatter, exactly V6.2's Meadow.geo() (mulberry32(77), the R2 sequence)
-static func _mesh_and_offsets() -> Array:
+## the clump mesh, exactly V6.2's Meadow.geo(), and its random numbers (mulberry32(77)), which the scatter goes on drawing from
+static func _mesh() -> Array:
 	var r := KsMath.mulberry32(77)
 	var P := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array()
 	var v := func(x: float, y: float, z: float, c: Color) -> void:
@@ -46,21 +46,41 @@ static func _mesh_and_offsets() -> Array:
 				var t := k / 5.0 * TAU
 				v.call(ca * (d + lean) + cos(t) * 0.13, h + (k % 2) * 0.03, sa * (d + lean) + sin(t) * 0.13, Color(1, 1, 1))
 			I.append_array([q0, q0 + 2, q0 + 1, q0, q0 + 3, q0 + 2, q0, q0 + 4, q0 + 3])
-	var n: int = N.ultra
-	var off := PackedColorArray(); off.resize(n)
-	for i in n:
-		off[i] = Color(fmod(i * 0.7548776662466927, 1.0) * TILE, fmod(i * 0.5698402909980532, 1.0) * TILE, r.call() * TAU, r.call())
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	var nor := PackedVector3Array(); nor.resize(P.size()); nor.fill(Vector3.UP)
 	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return [m, off]
+	return [m, r]
 
 ## what the shader knows of the field: heights, the ground's colours and where grass grows (V6.2 Meadow.build)
 ## g = the terrain grid {n, h: PackedFloat32Array, c: PackedByteArray (sRGB rgb + mud), ny: PackedFloat32Array (normal.y)}
 func build(W, g: Dictionary, parent: Node3D) -> void:
 	var L: Dictionary = LOOK.get(W.region.base, LOOK.spring)
+	var n: int = g.n
+	var nat := KsMath.nat()
+	var A: PackedByteArray = nat.meadow(W, g.c, g.ny, n, L.k, W.map_seed * 7919, W.CASTLE_PLATEAU + 3.5) if nat else _field_gd(W, g, L)
+	var img_h := Image.create_from_data(n, n, false, Image.FORMAT_RF, g.h.to_byte_array())
+	var img_a := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, A)
+	mat = ShaderMaterial.new()
+	mat.shader = SHADER
+	mat.set_shader_parameter("mh", ImageTexture.create_from_image(img_h))
+	mat.set_shader_parameter("ma", ImageTexture.create_from_image(img_a))
+	var fl := KsMath.lin(L.fl); var tc := KsMath.lin(L.tint)
+	mat.set_shader_parameter("u_mf", Vector4(fl.r, fl.g, fl.b, L.fr))
+	mat.set_shader_parameter("u_mt", Vector4(tc.r, tc.g, tc.b, L.tk))
+	mat.set_shader_parameter("u_mc", Vector4(0, 0, TILE, H))
+	mmi = MultiMeshInstance3D.new()
+	mmi.name = "meadow"
+	mmi.multimesh = _clumps()
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.extra_cull_margin = 16384.0
+	parent.add_child(mmi)
+	tier("high")
+
+## the field's texture. KsLoad.meadow (native/src/ks_load.cpp) does the same: change both, then load_test
+static func _field_gd(W, g: Dictionary, L: Dictionary) -> PackedByteArray:
 	var n: int = g.n
 	var A := PackedByteArray(); A.resize(n * n * 4)
 	var noise := KsMath.Noise2D.new(W.map_seed * 7919)
@@ -84,35 +104,33 @@ func build(W, g: Dictionary, parent: Node3D) -> void:
 				var lin := s / 12.92 if s <= 0.04045 else pow((s + 0.055) / 1.055, 2.4)
 				A[k * 4 + ch] = int(255.0 * sqrt(lin))
 			A[k * 4 + 3] = int(255.0 * clampf(d, 0.0, 1.0))
-	var img_h := Image.create_from_data(n, n, false, Image.FORMAT_RF, g.h.to_byte_array())
-	var img_a := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, A)
-	var res := _mesh_and_offsets()
-	mat = ShaderMaterial.new()
-	mat.shader = SHADER
-	mat.set_shader_parameter("mh", ImageTexture.create_from_image(img_h))
-	mat.set_shader_parameter("ma", ImageTexture.create_from_image(img_a))
-	var fl := KsMath.lin(L.fl); var tc := KsMath.lin(L.tint)
-	mat.set_shader_parameter("u_mf", Vector4(fl.r, fl.g, fl.b, L.fr))
-	mat.set_shader_parameter("u_mt", Vector4(tc.r, tc.g, tc.b, L.tk))
-	mat.set_shader_parameter("u_mc", Vector4(0, 0, TILE, H))
+	return A
+
+## the clumps are the same on every map, so they are scattered once
+static var _mm: MultiMesh
+static func _clumps() -> MultiMesh:
+	if _mm: return _mm
+	var res := _mesh()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = res[0]
-	var off: PackedColorArray = res[1]
-	mm.instance_count = off.size()
-	for i in off.size():
-		mm.set_instance_transform(i, Transform3D.IDENTITY)
-		mm.set_instance_custom_data(i, off[i])
+	mm.instance_count = N.ultra
+	var nat := KsMath.nat()
+	mm.buffer = nat.scatter(77, 48, N.ultra, TILE) if nat else _scatter_gd(res[1], N.ultra)   # (the blades drew 48 numbers)
 	mm.custom_aabb = AABB(Vector3(-1e4, -500, -1e4), Vector3(2e4, 1000, 2e4))
-	mmi = MultiMeshInstance3D.new()
-	mmi.name = "meadow"
-	mmi.multimesh = mm
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.extra_cull_margin = 16384.0
-	parent.add_child(mmi)
-	tier("high")
+	_mm = mm
+	return mm
+
+## one MultiMesh buffer: an identity transform and the offset (x, z, turn, random) per clump (the R2 sequence)
+static func _scatter_gd(r: Callable, n: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array(); out.resize(n * 16)
+	for i in n:
+		var o := i * 16
+		out[o] = 1.0; out[o + 5] = 1.0; out[o + 10] = 1.0
+		out[o + 12] = fmod(i * 0.7548776662466927, 1.0) * TILE; out[o + 13] = fmod(i * 0.5698402909980532, 1.0) * TILE
+		out[o + 14] = r.call() * TAU; out[o + 15] = r.call()
+	return out
 
 ## how much grows on this quality tier (none on lite and low)
 func tier(key: String) -> void:
