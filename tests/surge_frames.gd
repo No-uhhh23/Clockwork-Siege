@@ -1,6 +1,6 @@
 extends SceneTree
 ## Real game loop in a surge: per-frame CPU (process + physics) with the step split in two (--split=1) or not.
-##   godot --headless --path . --script tests/surge_frames.gd -- [--n=400] [--frames=600] [--split=1] [--hl=3] [--fps=60]
+##   godot --headless --path . --script tests/surge_frames.gd -- [--n=400] [--frames=600] [--split=1] [--hl=3] [--fps=60] [--speed=1|2|3] [--pace=0: every step run, however late the frame]
 ##     [--barracks=10: the first N plots hold barracks, each sworn to another vow] [--win=300: a report every so many frames, each on its own]
 ##     [--hide=units|fx|loot|foes: that is simulated but not drawn, so two runs show what drawing it costs]
 ## Setup as tests/surge_fx_profile.gd (a tower on every plot firing into an N-foe horde topped up as it dies), then the
@@ -19,7 +19,7 @@ func horde(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 400; var frames := 600; var realm := 3; var sd := 7; var tier := "high"; var enh := 12; var split := 1; var hl := 3; var fps := 60; var barracks := 0; var win := 300; var hide := ""
+	var n := 400; var frames := 600; var realm := 3; var sd := 7; var tier := "high"; var enh := 12; var split := 1; var hl := 3; var fps := 60; var barracks := 0; var win := 300; var hide := ""; var speed := 1; var pace := 1
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -35,6 +35,8 @@ func _init() -> void:
 			"enh": enh = int(kv[1])
 			"split": split = int(kv[1])
 			"hl": hl = int(kv[1])
+			"speed": speed = int(kv[1])
+			"pace": pace = int(kv[1])
 			"fps": fps = int(kv[1])
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main); current_scene = main
@@ -79,7 +81,10 @@ func _init() -> void:
 	for i in 30:
 		paused = false; await process_frame   # a new foe's intro card pauses the tree: not wanted here
 	_hide(hide)
-	var hz := float(PF.sim_hz(1.0))
+	G.speed = speed; G.pace_on = pace != 0
+	for i in 10: paused = false; await process_frame
+	var hz := float(PF.sim_hz(float(speed))) * speed   # steps a real second
+	_dt = speed / hz
 	var steps0: float = G.sim_t
 	# a frame's CPU: from its first physics tick (or its process start) to the end of the last _process (a node at the highest
 	# priority), so the --fps cap's sleep is left out
@@ -98,6 +103,7 @@ func _init() -> void:
 			var lv := 0; var mh := 0.0
 			for t in TW.list: lv += t.level
 			for e in E.list: mh += e.max_hp
+			print("FRAMES speed %.2f of x%d (%d ticks a second)" % [Engine.time_scale, speed, Engine.physics_ticks_per_second])
 			print("FRAMES state wave %d simt %.0f coins %d troops %d lvsum %d enhp %.0f nodes %d objs %d res %d mem %.0f procs %d" % [B.wave, G.sim_t, root.get_node("Loot").coins.size(), root.get_node("Units").list.size(), lv, mh / E.list.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, get_processed_tweens().size()])
 	print("FRAMES sim time %.1f s over %d frames" % [G.sim_t - steps0, frames])
 	quit()
@@ -134,7 +140,7 @@ func report(what: String, split: int, hz: float, fps: int) -> void:
 		var rcs := "renderer CPU median %.2f p95 %.2f ms" % [rc[rc.size() / 2], rc[int(rc.size() * 0.95)]] if rc.size() else "renderer CPU not read (separate render thread)"
 		if w.size(): print("FRAMES [%s] window %dx%d (3D %.0f%%): whole frame (wall) median %.2f p95 %.2f ms; %s" % [what, root.size.x, root.size.y, root.scaling_3d_scale * 100, w[w.size() / 2], w[int(w.size() * 0.95)], rcs])
 
-var _t0 := -1
+var _t0 := -1; var _dt := 1.0 / 60   # a sim step's game time
 var fr := PackedFloat64Array()
 var wall := PackedFloat64Array(); var rcpu := PackedFloat64Array(); var _w0 := -1
 var kills := PackedInt32Array(); var steps := PackedInt32Array(); var _k0 := 0; var _s0 := 0.0
@@ -147,7 +153,7 @@ func _snap_parts() -> void:
 		if v > 0.0: d[k] = v
 	_p0 = _G.prof.duplicate(); parts.append(d)
 	var k := int(B.stats.kills); kills.append(k - _k0); _k0 = k
-	steps.append(roundi((float(_G.sim_t) - _s0) * float(root.get_node("Perf").sim_hz(1.0)))); _s0 = float(_G.sim_t)
+	steps.append(roundi((float(_G.sim_t) - _s0) / _dt)); _s0 = float(_G.sim_t)
 class _End extends Node:
 	var t: Object
 	func _process(_d: float) -> void:

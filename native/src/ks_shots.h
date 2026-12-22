@@ -10,6 +10,7 @@
 #include "ks_fx.h"
 #include "ks_path.h"
 #include "ks_proj.h"
+#include "ks_rec.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -21,6 +22,13 @@ class KsFoeStep;
 class KsShots : public RefCounted {
 	GDCLASS(KsShots, RefCounted)
 	friend class KsTroops;
+public:
+	struct FV {   // a foe or a warrior (kept alive) with its own C++ fields within reach; r null: a test's stand-in, read by name
+		Variant v; KsRec *r;
+		FV(const Variant &p_v) : v(p_v), r(ks_rec(p_v)) {}
+		operator const Variant &() const { return v; }
+	};
+private:
 	Object *C = nullptr;          // Combat
 	Object *Wn = nullptr;         // World
 	KsWorld W;
@@ -43,17 +51,17 @@ class KsShots : public RefCounted {
 	std::vector<int> ks;
 	double gy(double x, double z) const { return W.ground_y(x, z); }
 	Object *foe(const Variant &v) const;   // a real Foe, else null
-	Dictionary hull(const Variant &e);
-	Vector3 hull_pt(const Variant &e, double a, double l, double h);
-	double center(const Variant &e) const;
-	Vector3 aim(const Variant &e);
-	Vector3 lead(const Variant &e, double ox, double oy, double oz, double speed);
+	Dictionary hull(const FV &e);
+	Vector3 hull_pt(const FV &e, double a, double l, double h);
+	double center(const FV &e) const;
+	Vector3 aim(const FV &e);
+	Vector3 lead(const FV &e, double ox, double oy, double oz, double speed);
 	KsProj *spawn(Ref<KsProj> &keep);
 	void launch(KsProj *p, bool has_t, double tx, double ty, double tz, const Variant &dir, double tmin, double arc, double spread, const Variant &inherit, double life, double range);
 	void home(KsProj *p, double dt);
-	bool big_try(KsProj *p, const Variant &e, double bx, double bz, double reach, double ox, double oy, double oz, double sy);
-	void strike(KsProj *p, const Variant &e, double hx, double hy, double hz);
-	void credit(Object *t, const Variant &e, double dealt);
+	bool big_try(KsProj *p, const FV &e, double bx, double bz, double reach, double ox, double oy, double oz, double sy);
+	void strike(KsProj *p, const FV &e, double hx, double hy, double hz);
+	void credit(Object *t, const FV &e, double dealt);
 	void step(KsProj *p, double dt);
 
 protected:

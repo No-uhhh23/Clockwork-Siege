@@ -618,6 +618,8 @@ func _update_bar() -> void:
 		b.pressed.connect(func(): select(tw))
 		tbar.add_child(b)
 
+var _panel_of: Variant = null   # what the panel was last built for, and when
+var _panel_ms := 0
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
 	if sel == null and Nb.do("Captain", "in_castle", [], false): sel = "castle"   # inside, the castle's menu is what is left when a tower is let go
@@ -627,6 +629,10 @@ func _update_panel() -> void:
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
 	if _c.get("panel") == key: return
+	# in a surge gold and the walls' health change on every frame, and building the panel costs 5-10 ms: it follows them four times
+	# a second. A pick or a purchase (they erase "panel") shows at once. Not under a held button either: its click would be lost
+	if _c.has("panel") and is_same(_panel_of, sel) and (Time.get_ticks_msec() - _panel_ms < 250 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)): return
+	_panel_of = sel; _panel_ms = Time.get_ticks_msec()
 	_c.panel = key
 	Kit.clear(panel)
 	var v := Kit.vbox(8)
