@@ -137,6 +137,7 @@ static func _srgb(c: float) -> float:
 
 static func _toe(v: float, t: float) -> float: return v if v > t else t * exp((v - t) / t)
 
+## KsLoad.lut in native/src/ks_load.cpp must match, or the game (which uses the C++ one) won't show a change made here
 static func _grade(x: Vector3, sat: float, con: float, tint: Vector3, lift: Vector3, toe := 0.03) -> Color:
 	var col := Vector3(_aces(x.x), _aces(x.y), _aces(x.z))
 	var l := col.dot(Vector3(0.2126, 0.7152, 0.0722))

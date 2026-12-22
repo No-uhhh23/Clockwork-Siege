@@ -1338,6 +1338,7 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 
 ## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
 Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- `KsLook._grade` has a twin in C++ (`KsLoad.lut`), and the game uses the C++ one: change both, rebuild `bin/`, run load_test.
 - Colours handed to a plain `vec3` shader uniform (no `: source_color`) must be vectors (`KsU.lin`), never a linear `Color`: Godot
   darkens a `Color` once more. This had made the sky and water of every realm far too dark until Dec 22 (blood red in autumn).
 - **Settings are read live** from `Save.settings()` where they are used (Captain / Possess: sens, invertY, fov; Cam: shake, edgePan). Before,
