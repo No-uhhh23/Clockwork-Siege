@@ -746,7 +746,7 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
   It counts real frame time, so it is right with or without `--fixed-fps 60` (it used to need the flag: held blows ended too early without it).
 - **Open, rare crash**: in fast headless runs (`--fixed-fps 60`) Godot sometimes dies (signal 11) on a non-main thread, about 1 run in 60, any weapon.
   Same stack twice (godot+539cb88 < 4462360 < 4465b55): a shared-text copy, probably in the audio mixer. Cause unproven: a bare project setting
-  volumes on 24 players and 300,000+ random Sfx/Ogg plays never crashed. Not seen at real speed so far, but only a few such runs were made. Not yet stressed: Score voices and stingers.
+  volumes on 24 players and 300,000+ random Sfx/Ogg plays never crashed. At real speed: 24 full runs (about 50 min of play), no crash. Not yet stressed: Score voices and stingers.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
@@ -1133,6 +1133,18 @@ mark / death when it is born and nothing per frame (Chromebook first).
   does it ask World.water_at). Surge (cloud, paired old/new runs, 400 foes + 10 towers): Combat.update 2.6 -> 1.8 ms a step.
   What is left in Combat is mostly the hits themselves (damage, kills, blooms: ~0.4 ms), trails/FX and render.
   towers_battle_test's "charge dealt" check is luck (the spirit charge only hurts foes it meets); it fails now and then, before too.
+- **Troops in C++ (Dec 22, thread "Remove lag from barracks in surges")**: ten reinforced barracks field ~98 troops, and each cost ~110 us a step in
+  GDScript (Towers.update 12-14 ms, Units.update 6-7 ms). `KsTroops` (native/src/ks_troops.cpp): `separate`, `push` (solid_push up to the outer
+  wall's ring) and `think` (Units._think: timers, holding foes, intercept, steering, facing for a living warrior or automaton nobody
+  leads; roamers, led / royal / rallied squads and the dead stay in GDScript). `KsCrowd.step_troops` = Crowd's troop half,
+  `KsFoeStep.firsts` = a squad's targets in one search. Units: `_see_world` once a step, `_squad` once a squad, `_act` = shooting and
+  striking (GDScript for all). GDScript stays reference and fallback (`Units.native_on`): mirror any change to `_think`, `steer`, `separate`,
+  `solid_push` or Crowd's troop loop in C++, then compare `surge_fx_profile --barracks=9` with and without `--troops=gd` in a parity copy.
+  Cloud, 380 foes + 10 barracks, same thread setting, step + frame: plain ~35 -> ~23 ms, vowed ~33 -> ~21 (Towers 12.5 -> 5.3, Units 6 -> 1.6).
+  What is left is mostly their hits, kills and effects. Equally near targets now go to the first in the foe list (V6.2's stable sort); the old
+  sort picked arbitrarily, so give the old copy that rule before comparing checksums. Vowed battles rarely flip between two
+  checksums, on the old code too (cause not found): repeat a mismatch on both sides before blaming a change.
+  **Timing headless since the separate render thread**: it adds ~4-6 ms a step there (Combat, FX, Loot); compare with `--render-thread safe`.
 - **Clean edges (Dec 22)**: jagged grass / fence edges came from ink.gdshader (the depth picture has no anti-aliasing, so its lines were dotted
   steps drawn over the smoothed picture). It now adds four soft line directions and skips shapes a pixel or two wide. White sparkles on
   shaded silhouettes: ks_cel's highlight divided by a view angle near 0, now floored at 0.12. Dotted shadow edges: `sun.shadow_blur` 0.5
@@ -1410,8 +1422,11 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
 - **White slashes** follow the sword line's CARRIED form (`CapArt.katana_k`, `SLASHES`): Katana none (no white tip line either), Wind Edge
   (level 10) tip line + the charged dash's slash, Gale Nodachi (20) + the finisher, Storm Cleaver (30) every cut, Heaven Splitters (40) more.
   Before: from the first minute, because `blade_tier` was never set from the gear and stayed at the test scene's 3.
-- **Sword in hand** (`Captain.sync_blade`): plain sword, a katana from sword upgrade 10, finer every 5. V6.2: stick 0, plain 5, wooden 10,
-  katana 15 (a step back in the middle; the weapon screen calls it Katana from the start).
+- **Blade in hand** (`Armory.sword_look`, `CapArms.first_blade`): the farmer's Staff until his first sword is found (or sword upgrade 5), then a
+  Plain Sword, the Katana from sword upgrade 10, finer every 5. Weapon card, weapons menu and First Steps name what he really holds. (V6.2 had a
+  wooden sword between the plain sword and the katana, a step back; its model w2 is unused.)
+- **Early crowds** (`CapArms.SWEEP_WIDE`): a cut of the first three forms catches foes 0.75 / 0.6 / 0.35 m beyond the blade. Without it, losing the
+  slashes cost the early captain a third of his XP (890-950 against 1440-1480 in realm 1 by wave 30).
 - **One growth curve** for all six lines (`CapArms.growth`): x2.71 at level 0 to x29.6 at 48 (V6.2's own ends), about +4% a level and +12% at
   each new form. Before, the sword's edge came from the bow / sling / spear tables: level 10 was weaker than 9, 30 weaker than 29, 20 a jump
   of 34%. Lines and forms differ only by `RANGED_POWER`, `STAB_POWER`, `BLADE_POWER`, `TWIN_KAT` and the hammer's / axes' "m" tables.
@@ -1438,11 +1453,20 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   shuriken 0.6 -> 0.8, kunai 3.2 -> 4.4 (Venom Tip 0.5 -> 0.2: level 10 was x7 of level 5), horoku field 0.5 -> 0.35 and Inferno x2 -> x1.5 (outdid every
   other pot), chakram 1.5 -> 2, thunder 1.4 -> 3 (weakest by far).
 - **GearFX.kill** once per kill (Soul Reap, Mending and Wrath counted a blade kill twice).
-- **Pace, measured and kept**: a realm pays ~32 Weapon Upgrades in 50 waves (21 by wave 31), so one line put first wins its forms about every
-  half to one realm (10, 28, 54, 88 upgrades; 120 to level 48) and the rest of the campaign fills the others or climbs past 48. XP on offer in realm 1:
-  5300 by wave 31, 1.7x that in realm 5; the level curve (10 + 6 a level, +3% damage, +5 health, +0.5 armor) stays as it is: changing it
-  would lower levels in old saves.
-- Estimated, not measured: the pace past wave 31 of a realm and the captain's share of the kills. Not play-tested by hand.
+- **Captain levels**: the curve (10 + 6 a level, +3% of base damage, +5 health, +0.5 armor) is kept: changing it would lower old saves. Measured with
+  `tests/captain_campaign.gd` (Bot towers + a plain scripted captain, weaker than a player): level 12 after 10 min, 20 at wave 31 and 25 at wave
+  46 of realm 1 (a level every ~50 s at first, every 3 min later); realm 6 from level 100: one every ~3.5 min. No dead or runaway stretch, but by
+  level 100 a level is only +0.75% damage, so **every 10th level is a landmark** (`Captain.CAP_MARKS`): all damage x1.05 and in turn Quick Feet
+  (+4% speed), Deep Pouch (+2 throwables), Long Arm (+0.2 m reach), Iron Body (+10% health); banner when won, the next one shown in Upgrades & Gear.
+- **Battles before (d8e7f49) and after**, scripted captain, castle can fall; "held" = still standing at the end of the run (wave 23-31, 1800-2100 s):
+  realm 1: 5 of 6 held before, 4 of 6 after (lost at waves 14 / 21, 25); realm 6 (level 40): 2 of 2 before (waves 24-25), 1 of 1 after (wave 25),
+  realm 11 (level 65): 5 of 6 before, 3 of 4 after (each lost one at wave 18). Too few runs to see a small difference. An earlier build of this work,
+  without SWEEP_WIDE and the landmarks, held 2 of 2 in realms 1 and 6 and 0 of 2 in realm 11 (both lost at wave 21).
+- **First waves** with no tower at all (`--solo`): waves 1-2 leave the castle at 95-100%, wave 3 at 36-61% (71-86% before; 2 runs each).
+- **Other progression**, looked at in the same runs, unchanged: towers reach forms at waves ~10 and ~20, vows from wave ~26, all 8 vowed by wave 41 in realm 1,
+  then stars (71 by wave 46); castle +3 stages in realm 1, +2 to 5 in half of realm 6 / 11; gold is spent as it comes (rarely over 1000 in hand); Weapon
+  Upgrades 18-20 by wave 30 in realm 1, 5-9 by wave 25 later on. Not simulated: a whole campaign in one save, NG+, the forge's tempering.
+- Not play-tested by hand.
 
 ## Loading times (thread "Shorten the loading times", Dec 22)
 

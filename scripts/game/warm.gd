@@ -171,7 +171,7 @@ func captain() -> void:
 	model("weapons", str(Captain.arms.weapon_id()))
 	model("fpv", CapFPV.arms_for(t))
 	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
-	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % maxi(3, Captain.arms.blade_tier + 1))
+	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (1 if Captain.arms.blade_tier < 1 else maxi(3, Captain.arms.blade_tier + 1)))
 	var k: String = Captain.arms.main   # the next form of the line he carries
 	var n: int = Captain.arms.stage_idx(k) + 1
 	if Captain.arms.is_melee(k) and n < Captain.arms.paths()[k].stages.size(): model("weapons", ("evo%d" if k == "blade" else k + "%d") % n)

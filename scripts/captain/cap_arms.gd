@@ -17,7 +17,7 @@ const VM_POSE := { bow = [0.03, -0.13, -0.5, 1.15, 0.02, 0, 0.6], gun = [0.13, -
 var main := "blade"
 var si := {}          # line -> carried form index
 var lv := {}          # line -> upgrade level (old scale, Arms.lvE)
-var blade_tier := 3   # the sword's look before its first form: 1 a plain sword, 3-12 katanas (0 a stick, 2 a wooden sword: not used), kept by Captain.sync_blade
+var blade_tier := 3   # the sword's look before its first form: 0 a stick, 1 a plain sword, 3-12 katanas (2, a wooden sword: not used), kept by Captain.sync_blade
 var aimK := 0.0
 var fireT := 0.0
 var spinV := 0.0
@@ -29,11 +29,21 @@ var vm: Node3D        # the first-person weapon (a copy of the one in his hand)
 var _poses := {}
 
 func paths() -> Dictionary: return KsData.table("arms_paths")
+## the blade line before its first form, by what is in his hand (Armory.sword_look)
+static func first_blade(t: int) -> Dictionary:
+	var S0: Dictionary = KsData.table("arms_paths").blade.stages[0]
+	if t >= 2: return S0
+	var o := S0.duplicate()
+	if t == 0: o.merge({ name = "Staff", ico = "a_staff", desc = "A farmer's staff. It will do until you find a sword. Hold LMB and release to dash straight through your foes." }, true)
+	else: o.merge({ name = "Plain Sword", ico = "a_sword", desc = "Your first sword. Upgrades sharpen every cut. Hold LMB and release to dash straight through your foes." }, true)
+	return o
 func is_melee(k: String = main) -> bool:
 	if Captain.pilot != null: return not (Captain.pa and Captain.pa.on())   # the automaton fights with its own weapon
 	return k in MELEE
 func stage_idx(k: String = main) -> int: return int(si.get(k, 0))
-func stage(k: String = main) -> Dictionary: return paths()[k].stages[clampi(stage_idx(k), 0, paths()[k].stages.size() - 1)]
+func stage(k: String = main) -> Dictionary:
+	if k == "blade" and stage_idx(k) == 0: return first_blade(blade_tier)
+	return paths()[k].stages[clampi(stage_idx(k), 0, paths()[k].stages.size() - 1)]
 
 ## the weapon model for the carried line and form (assets/models/weapons)
 func weapon_id(k: String = main) -> String:
@@ -103,6 +113,13 @@ func edge_mul() -> float:
 	var l := lv_e(melee_line())
 	var P := prestige(l)
 	return growth(l) * float(P.dmg) * float(P.rate)
+
+## Dec 22: before the white slashes the short early blades catch a little more than they touch, so he still clears a crowd (without this the
+## sword's first forms earned a third fewer kills than when they threw slashes)
+const SWEEP_WIDE := [0.75, 0.6, 0.35]
+func sweep_wide() -> float:
+	var s := stage_idx("blade")
+	return SWEEP_WIDE[s] if main == "blade" and s < SWEEP_WIDE.size() else 0.0
 
 ## the edge on blows that aren't cuts (the dash, the plunge, the quake): his own only, not an automaton's or a squad's
 func own_edge(C) -> float: return edge_mul() if C.pilot == null and C.cmd == null else 1.0

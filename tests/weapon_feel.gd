@@ -69,6 +69,7 @@ func _init() -> void:
 	for i in 20: await process_frame
 	C = root.get_node("Captain"); E = root.get_node("Enemies")
 	C.player_input = false
+	C.look_from_gear = false   # the test picks the blade: a level-up would put his own gear's sword back
 	ear.real = root.get_node("Sfx")
 	root.add_child(ear); C.overrides["Sfx"] = ear
 	G.dev.opts.wall = true
@@ -101,6 +102,9 @@ func _seg(sg: Array) -> void:
 	C.arms.set_main(C, line, maxi(form, 0))
 	C.act = null; C.combo_n = 0
 	_face(2.4 if melee and not how.begins_with("throw") and how != "rmb" else 12.0)
+	for e in E.nearest_n(C.x, C.z, 400, 60): e.hp = minf(e.hp, e.max_hp)
+	if melee:   # they outlive the turn (the towers shoot them too), so its last blow still has someone to land on
+		for e in E.nearest_n(C.x, C.z, 20, 12): e.hp = maxf(e.hp, 4000.0)
 	ear.heard.clear()
 	var I: Dictionary = C.inp
 	I.atk = false; I.aim = false; I.move = Vector2.ZERO

@@ -42,7 +42,7 @@ func _init(captain) -> void:
 ## V6.2 batch 53: POUCH.max + 3 a level of the castle's Throwing Racks (15 at most)
 func pouch_max() -> int:
 	var racks = KsU.call_sys("Castle", &"shop", ["racks"])
-	return int(POUCH.get("max", 10)) + 3 * mini(15, int(racks) if racks != null else 0)
+	return int(POUCH.get("max", 10)) + 2 * mini(10, C.mark_n(1)) + 3 * mini(15, int(racks) if racks != null else 0)
 func pouch_fill() -> void: pouch = pouch_max()
 func throw_rec(id: String) -> float: return float(POUCH.get("rec", {}).get(id, POUCH.get("gap", 0.45)))
 func throw_k(id: String) -> Dictionary:

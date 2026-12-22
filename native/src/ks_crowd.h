@@ -30,6 +30,7 @@ public:
 	std::vector<std::pair<float, int>> order;
 
 	int step_foes(const Array &list, double dt, Object *p_enemies);
+	void step_troops(const Array &list, Object *cu);
 	Array state() const;
 	int get_pairs() const { return pairs; }
 
