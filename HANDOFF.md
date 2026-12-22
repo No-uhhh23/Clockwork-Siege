@@ -1154,6 +1154,12 @@ mark / death when it is born and nothing per frame (Chromebook first).
   1.4 steps. So they are kill bursts (each kill costs foe death FX, loot drops, more drawing; bleed "bloom" chains are most of the
   kill cost: 494 of 622 ms of kill() time in one run) landing in frames that also run a whole step or a catch-up step.
   Fixes that keep battle results the same: spread death FX / loot visuals of a burst over frames; port bloom's neighbour loop.
+  Done Dec 22: FX's queue of held-back sparks/smoke (FX._run_late) never emptied in a long surge (1.3 ms a frame, 12 ms worst);
+  past BIRTHS it now works only LATE_US (1 ms) a frame and drops what waited LATE_AGE (4) frames. FX.update in a chain surge:
+  p95 5.3 -> 2.3 ms, worst 9.8 -> 2.5. Each kill's first burst, sounds and hits are unchanged.
+  GOTCHA: the remote-debugger function profiler (tools/perf/functions.sh) makes native calls look ~50x dearer: RenderingServer /
+  MultiMesh per-instance sets really cost ~0.1 us each (measured in a window), not 4-8 us. Don't batch them into set_buffer for
+  speed (a whole-buffer send was slower). Judge native-call costs with Time.get_ticks_usec around the real loop.
 - **"Lambda capture at index 0 was freed" (gdscript_lambda_callable.cpp:242 on the PC):** the card-flip sound timers in
   UI.choice captured the choice panel; picking or "Deal again" within 0.8 s freed it (castle ascension cards come every few
   waves, hence only in long multi-wave runs). The panel is held by a WeakRef now. Lambdas that a timer, tween or Bus calls later
