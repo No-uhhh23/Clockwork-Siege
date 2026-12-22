@@ -70,3 +70,42 @@ arms, drums...). A redesign is `mobs/<boss id>.js`: `(MB, kitFor, HD, X) => { co
 [builder, [pivot x, y, z]] } }; }`. Keep V6.2's part names and pivots exactly: `scripts/bosses/bosses.gd` poses them. `X` holds V6.2's helpers
 (swingD, swingT, gCrv, the boss palettes). Sizes are metres, roughness of shape `--tol=0.012`. In the game: copy to `assets/models/bosses/`, import,
 `models_pack.gd -- --cats=bosses`, `frac_bake.gd -- --ids=<ids>`, then `tests/bosses_test.gd` and `tests/frac_boss_shot.gd`. Budget about 60k triangles.
+
+# Towers and their guns
+
+A tower is put together from pieces, so 150 towers stay small on disk (41 MB) and one better piece improves every tower that wears it:
+
+| Piece | File | Worn by |
+|---|---|---|
+| body | `towers/body_A|B|C.js`, meshes `body_A1`..`body_C4` | every tower of that branch and tier (DONE) |
+| head + gun | `towers/<form>.js` | the form, and its three vows (`meta.hd.form`: the game takes the form's meshes) |
+| what a vow adds | `towers/<vow>.js`; without one V6.2's `VOW_VIS` + `VOW_PLUS`, smoothed | that vow |
+| the parts vows are made of | `towers/VP_<name>.js`, `GART_<name>.js`, `TP_<name>.js`: `(TW, B, M, o) => {...}`, V6.2's own arguments after TW | every vow that uses `VP.<name>` (V6.2 line 18261 on) |
+| mount | `towers/mount.js` | yoke, turret ring, spirit claws, as V6.2 solved them for each tower (DONE) |
+| decorations, TITAN crown | `towers/dress.js` | reinforcements (`scripts/towers/tower_dress.gd` places them) (DONE) |
+
+```
+node tools/models/towers.js /tmp/hd nagae,tetsugaki,benkei,kushizashi --stats --clear     # ~/v62.html as above; a form AND its vows together
+xvfb-run -a godot --rendering-driver vulkan --path . --script tests/tower_shot.gd -- --ids=nagae,benkei --from=/tmp/hd --out=/tmp/shots --name=new
+      # --from needs the body in the same folder: build body_A3,body_A4 (or B / C) and dress into it once. No --from = the game's own ("before").
+      # --part=head closer; --dress=24, --god: decorations; --cost --dist=60: triangles and draws at about play distance
+cp /tmp/hd/towers/<form>.* assets/models/towers/; cp /tmp/hd/vows/<its vows>.* assets/models/vows/
+godot --headless --path . --import; godot --headless --path . --script scripts/render/models_pack.gd -- --cats=towers,vows
+```
+Then `tests/towers_test.gd -- --vows` (84/84) and `tests/towers_battle_test.gd`; `git status` must show no `.glb`.
+
+**A form file**: `(c, TW) => {...}` with `c = { M, head, gun, out, S }`; see `towers/tane.js`, `ozutsu.js` (guns), `onmyo.js` (a floating core), `heisha.js`.
+`head` turns with the tower, `gun` also pitches (its origin = the trunnion). Copy V6.2's `HEADS_T.<form>` numbers for `out` exactly: gunY, muzzles, eye,
+float, recoil, drum / drumY / armMesh. Those are gameplay; the builder prints MUZZLES MOVED if they differ. Do not build the yoke or the turret
+ring: mount.js adds them. `--clear` tells whether the swinging gun cuts its head; keep the head low (under gunY - 0.4) near the middle.
+A vow file or VP part must keep its place and reach; V6.2 built vows onto the form's old head, so look at all three vows of a form you redesign.
+
+**Colours**: use the kit's (`K = window.__ks.B16.towerKit(B, M)`: K.iron, dark, rust, plate, brass, steel, spike, fire, ember, eye, wood, cloth; `M.lac, metal, glow,
+cloth, wood...`). They are names, not colours: the game paints them for each vow. `TW.like(K.brass, { k: 0.7, e: 0.2, cls: 'stone' })` = the same, darker /
+glowing / another surface. Never `mixHex(M.x[0], ...)`, that bakes one palette in. A colour of its own: `TW.own('#hex', rough, metal, glow, surface)`.
+Surfaces (`ks_tower.gdshader` adds the grain, chisel marks, moss, wear): plain, metal, wood (grain runs along the piece by itself), stone, tile, straw,
+plaster, cloth. `TW.H` = the humble tier-1 materials.
+
+**Shapes** `T = TW.shapes(B)`: slab / box / beam (bevelled, 44 triangles; use these, not `B.box` with 300), log, lash, stone, ishigaki, ringStones, boulder, roof,
+gable, boards, window, lantern, cloth, barrel, turntable, cheek, fire; plus everything in the mob table above (sculpt, sweep, shell, revolve...).
+Budget: head + gun about 12-20k triangles, a vow's extras up to 12k. Rows of `B.surf` that come out inside out: reverse them.

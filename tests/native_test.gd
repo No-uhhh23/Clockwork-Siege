@@ -1,7 +1,7 @@
 extends SceneTree
 ## The C++ extension (native/, KsCrowd + KsFoeStep) against the GDScript reference, on a real 400-foe horde: each step the
 ## same foe state is run through both and every written field compared; then both are timed.
-##   godot --headless --path . --script tests/native_test.gd -- [--n=400] [--steps=200]
+##   godot --headless --path . --script tests/native_test.gd -- [--n=400] [--steps=200] [--map=0]
 ## PASS = the extension is loaded and the largest difference stays under 1e-4 (float32 storage rounding only).
 
 const P2_F := ["lane", "lunge_cd", "lunge_t", "flank", "sep", "x", "z", "tx", "tz", "yaw", "hmx", "hmz", "vxs", "vzs", "bend", "lean", "v_prev",
@@ -81,11 +81,13 @@ func diff(a: Array, b: Array, fields: Array, worst: Dictionary) -> void:
 func _init() -> void:
 	await process_frame
 	var n := 400; var steps := 200
+	var map_i := 0
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
 		if kv[0] == "n": n = int(kv[1])
 		elif kv[0] == "steps": steps = int(kv[1])
+		elif kv[0] == "map": map_i = int(kv[1])
 	if not ClassDB.class_exists(&"KsCrowd"):
 		print("NATIVE FAIL: extension not loaded"); quit(1); return
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -94,7 +96,7 @@ func _init() -> void:
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies")
 	var S := root.get_node("Save")
 	S.data.story = {"intro": 1}; S.settings().intros = false; S.settings().tips = false
-	G.start_battle(0, null)
+	G.start_battle(map_i, null)
 	for i in 10: await process_frame
 	E.clear(); horde(n)
 	for i in 20: await process_frame

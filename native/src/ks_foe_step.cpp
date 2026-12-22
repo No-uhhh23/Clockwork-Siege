@@ -1,4 +1,5 @@
 #include "ks_foe_step.h"
+#include "ks_world.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string_name.hpp>
@@ -71,43 +72,7 @@ inline double f(Object *o, const StringName &k) { return double(gv(o, k)); }
 inline bool b(Object *o, const StringName &k) { return gv(o, k).booleanize(); }
 inline void setd(Object *o, const StringName &k, double old, double now) { if (!(old == now)) o->set(k, now); }
 
-// World.height / ground_y (scripts/world/world.gd), from its grids
-struct World {
-	Object *w = nullptr;
-	PackedFloat32Array H, HF;
-	double water_y = -99.0;
-	bool bridges = false;
-	void load(Object *p) {
-		w = p;
-		if (!w) return;
-		H = w->get(sn->_H); HF = w->get(sn->_HF);
-		water_y = f(w, sn->water_y);
-		Array br = w->get(sn->bridges); bridges = !br.is_empty();
-	}
-	double far(double x, double z) const {
-		if (HF.is_empty()) return 0.0;
-		const int n = 320;
-		double fx = clampd((x - -640.0) / 4.0, 0.0, n - 1.001), fz = clampd((z - -640.0) / 4.0, 0.0, n - 1.001);
-		int i = int(fx), j = int(fz); double u = fx - i, v = fz - j; int k = j * n + i;
-		double a = HF[k], bb = HF[k + 1], d = HF[k + n], e = HF[k + n + 1];
-		return (a + (bb - a) * u) * (1.0 - v) + (d + (e - d) * u) * v;
-	}
-	double height(double x, double z) const {
-		if (!w) return 0.0;
-		double fx = x - -112.0, fz = z - -112.0; const int n = 225;
-		if (fx < 0.0 || fz < 0.0 || fx >= n - 1 || fz >= n - 1 || H.is_empty()) return far(x, z);
-		int i = int(fx), j = int(fz); double u = fx - i, v = fz - j;
-		double a = H[j * n + i], bb = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1];
-		if (u >= v) return a + (bb - a) * u + (d - bb) * v;
-		return a + (d - c) * u + (c - a) * v;
-	}
-	double ground_y(double x, double z) const {
-		if (!w) return 0.0;
-		double g = height(x, z);
-		if ((water_y > -50.0 && g < water_y) || bridges) return double(w->call(sn->ground_y, x, z));   // water / decks: World's own
-		return g;
-	}
-};
+typedef KsWorld World;   // World.height / ground_y (native/src/ks_world.h)
 
 // GamePath (scripts/enemies/game_path.gd) arrays, read once a step per path
 struct Path {

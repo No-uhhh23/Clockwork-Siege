@@ -33,6 +33,8 @@ func _init() -> void:
 			var inst := ps.instantiate()
 			if c == "enemies" or c == "units":   # the distance meshes, worked out here instead of at a wave's start (KsHordeMesh)
 				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): KsHordeMesh.bake_far(mi.mesh, 0.004 if c == "units" else 0.015); KsHordeMesh.bake_shadow(mi.mesh)
+			elif c == "towers" or c == "vows":   # a light shape for the shadow alone
+				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): KsTowerMesh.bake_shadow(mi.mesh)
 			# the importer's position-only copy for shadows: Godot uses it only for shaders that leave the vertices alone, and ours never do
 			for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): if mi.mesh is ArrayMesh: (mi.mesh as ArrayMesh).shadow_mesh = null
 			if c == "units" and f.begins_with("acap_"):
