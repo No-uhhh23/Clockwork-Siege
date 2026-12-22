@@ -122,7 +122,8 @@ func _closed() -> void:
 func _focus(t: Variant) -> void:
 	if t != null and Nb.v("Cam", "camera") != null and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false): Nb.do("Cam", "show_tower", [t])
 
-## the "choose its path" cards show what a branch does as one flat symbol, not a picture of its first tower
+## every tower card shows what the choice does as one flat symbol, never a picture of the model: these three for the paths,
+## s_<id> for each later form and vow (tools/icons/tower_symbols.py draws them)
 const BRANCH_ICO := {"A": "s_barracks", "B": "s_magic", "C": "s_arsenal"}
 
 func build(pl: Variant) -> void:
@@ -144,7 +145,7 @@ func upgrade_choice(t: Variant) -> void:
 	var cards := []
 	for id in opts:
 		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": role_of(id), "col": col, "pic": ["towers", id], "desc": UI._card_desc(T.get("desc", ""))})
+		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": role_of(id), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", ""))})
 	_focus(t)
 	UI.choice("%s can evolve" % KsData.entry("towers", t.form).name, "Pick its next form", cards, func(i):
 		_closed()

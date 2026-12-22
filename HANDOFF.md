@@ -313,9 +313,11 @@ TowerMenu (U inside a tower: next form if ready, else the panel over a stopped g
 `scripts/hud/poss_hud.gd` (`Hud.poss`: crosshair, hit marker via Bus possessHit, overdrive bar + charges, durability,
 Evolve U / Upgrade G strip, spin-up, castle alert, streak, radar centred on the tower). Clicking plots / towers in the 3D
 view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` and `Hud.select(tower)`.
-- "Raise a tower" and "Reset" cards show one flat symbol per branch, not a model (Noah, Dec 22: symbols of what the type does):
-  `BRANCH_ICO` -> `assets/ui/icons/s_barracks|s_magic|s_arsenal.svg` (hand-made, white, 512 px, mipmaps; tinted by the branch colour).
-  Evolve and vow cards still show the real model.
+- Every tower card (raise, reset, evolve, vow) shows one flat symbol of what the choice does, never the model (Noah, Dec 22).
+  Paths: `BRANCH_ICO` -> `assets/ui/icons/s_barracks|s_magic|s_arsenal.svg` (hand-made). The other 147 are `s_<form or vow id>.svg`,
+  drawn by `python3 tools/icons/tower_symbols.py` (one line per symbol; then `--import`; keep mipmaps/generate=true in the
+  .import). White, 512 px, tinted by the card's colour. New form or vow = add its line there; ui_test fails if one is missing.
+  The codex and the tower panel's small picture still show the real model.
 - Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
   calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
