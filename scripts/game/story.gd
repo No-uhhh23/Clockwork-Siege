@@ -957,10 +957,10 @@ func _s_stand(tt_: float, dt: float) -> void:
 		S.eyes(_mochi, S.GOLD if gold else S.RED, 1.7)
 		if li > 6.35 and at(0, "gold"): sfx("box_05", {"gainK": 0.6})
 	# in front of him while he lifts it; then round behind him, to look out where they look
-	var k := ez(tt_ / 5.5); var k2 := ez((li - 0.9) / 4.0); var k3 := sm(4.0, 9.0, li)
-	var az := yaw + lerpf(0.3, 0.12, k) - (PI + 0.12 + 0.16) * k2; var d := lerpf(lerpf(5.5, 6.0, k), 7.4, k2) + 3.2 * sin(k2 * PI) - 0.7 * k3
+	var k := ez(tt_ / 5.5); var k2 := ez((li - 0.9) / 4.0); var k3 := ez((li - 4.9) / 3.0)   # .. and in, past your shoulder, to the two of them
+	var az := yaw + lerpf(0.3, 0.12, k) - (PI + 0.12 + 0.16) * k2; var d := lerpf(lerpf(5.5, 6.0, k), 7.4, k2) + 3.2 * sin(k2 * PI) - 2.6 * k3
 	var c := me + Vector3(0, lerpf(lerpf(1.5, 1.6, k), 1.75, k2), 0)
-	shoot(c + Vector3(sin(az) * d, lerpf(-0.45, 0.35, k2) + 0.6 * sin(k2 * PI), cos(az) * d), c + Vector3(F.x, 0.1, F.y) * 9.0 * k2 * k2, lerpf(40, 44, k2))
+	shoot(c + Vector3(sin(az) * d, lerpf(-0.45, 0.35, k2) + 0.6 * sin(k2 * PI), cos(az) * d), c + Vector3(F.x, 0.1, F.y) * 9.0 * k2 * k2 - Vector3(R.x, 0.12, R.y) * 1.5 * k3, lerpf(lerpf(40, 44, k2), 36, k3))
 	if _title and _len() - tt_ < 0.6: _title.modulate.a = move_toward(_title.modulate.a, 0.0, dt * 2.2)
 	if _len() - tt_ < 0.45: _fade_to = 1.0; _fade_v = 2.6
 
