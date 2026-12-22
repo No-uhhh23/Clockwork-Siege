@@ -117,7 +117,7 @@ func throw_it() -> void:
 		for i in n:
 			guards.append({ t = 0.0, life = float(D.life) * (1.0 + 0.02 * lv) * float(PK.get("lifeK", 1.0)), a = float(i) / n * TAU, r = float(D.orbitR) * PK.splash, dmg = dmg, D = D, hitT = {}, x = C.x, y = C.y, z = C.z })
 		anim = { t0 = C.sim_t, kind = kind, id = thr, n = 1, dur = 0.56, fp = fp }
-		C.snd("whoosh", { possessed = true }); C.combat_t = C.sim_t
+		C.snd("capFuma", { possessed = true }); C.combat_t = C.sim_t
 		return
 	var R0: float = float(D.get("range", 30)) * TK.range * float(PK.get("rangeK", 1.0))
 	var role: String = D.get("role", "")
@@ -148,6 +148,7 @@ func throw_it() -> void:
 	var dist := Vector2(aim.x - m.x, aim.z - m.z).length()
 	var fan: float = float(D.get("fan", 0.12))
 	var blast: float = float(POUCH.get("blast", 1.25))
+	var shot_id := thr
 	for i in n:
 		var a := yaw0 + (i - (n - 1) / 2.0) * fan
 		var pt = null
@@ -182,7 +183,8 @@ func throw_it() -> void:
 					var back := shot.duplicate(); back.x = fx; back.y = ey; back.z = fz; back.tx = C.x; back.ty = C.y + 1.2; back.tz = C.z
 					back.speed = float(D.speed) * 1.1; back.pierce = 99; back.spinV = -float(D.get("spin", 0)); back.range = Vector2(fx - C.x, fz - C.z).length() + 1.0; back.grav = 0.0
 					_fire(back)])
-			if first or kind == "flick" or (kind == "fan" and i % 2 == 0): C.snd("whoosh", { possessed = true })])
+			if first or kind == "flick" or (kind == "fan" and i % 2 == 0): C.snd(CapSnd.THROW.get(shot_id, "capStar"), { possessed = true })
+			if first: C.view_kick(-0.4, 0.2, 0.2, 0.8)])
 	C.combat_t = C.sim_t
 
 func _fire(shot: Dictionary) -> void:

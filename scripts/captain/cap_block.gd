@@ -162,7 +162,7 @@ func take_blow(e, dmg: float) -> void:
 		var ez: float = e.z - C.z
 		var l := maxf(1e-6, Vector2(ex, ez).length())
 		C.fx(&"dir_sparks", [C.x + ex / l, C.y + 1.9, C.z + ez / l, -ex / l, 0.4, -ez / l, 6, 6, [4, 3, 1.6]])
-		C.snd("slash", { possessed = C.ctl, x = C.x, z = C.z })
+		C.snd("capParry", { possessed = C.ctl, x = C.x, z = C.z, gainK = 0.45, big = true })
 	C.hurt(dmg, e)
 
 func parry(e) -> void:
@@ -186,11 +186,11 @@ func parry(e) -> void:
 	C.fx(&"dir_sparks", [px, py, pz, -ez / l, 0.6, ex / l, 9, 9, [5, 4, 2.4]])
 	C.fx(&"dir_sparks", [px, py, pz, ez / l, 0.6, -ex / l, 9, 9, [5, 4, 2.4]])
 	C.fx(&"glow", [px, py, pz, 2.6, [4, 3.4, 2.2], 0.12])
-	C.snd("parry", { x = px, z = pz, possessed = C.ctl })
+	C.snd("capParry", { x = px, z = pz, possessed = C.ctl })
 	Bus.emit("captainParry", e)
 	if C.ctl:
 		var F: Dictionary = C.FEEL.parry
-		C._game(&"hit_stop", [F.stop]); C._game(&"slow_mo", [0.4, 0.3]); C.cam_shake(F.shake); C.cam_push(-ex / l, 0.15, -ez / l, F.push)
+		C._game(&"hit_stop", [F.stop]); C._game(&"slow_mo", [0.4, 0.3]); C.cam_shake(F.shake); C.cam_push(-ex / l, 0.15, -ez / l, F.push); C.view_kick(0.8, 0.0, 0.0, 2.5)
 		var H: Node = C._n("Hud")
 		var FH = H.get("foot") if H else null
 		if FH is Object and FH.has_method("hit"): FH.hit()
