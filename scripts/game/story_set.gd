@@ -180,7 +180,7 @@ func lit(L: Dictionary, on: bool, now := false) -> void:
 # ---------------------------------------------------------------- the cast
 class Puppet extends RefCounted:
 	var n: Node3D; var sk: Skeleton3D; var bi := {}; var rest := {}; var scl := 1.0
-	var eyes: Array = []; var lids: Array = []
+	var eyes: Array = []; var lids: Array = []; var drop: Array = []
 	func b(bone: String, e := Vector3.ZERO, p := Vector3.ZERO, s := Vector3.ONE) -> void:
 		var i: int = bi[bone]
 		sk.set_bone_pose_rotation(i, Quaternion.from_euler(e)); sk.set_bone_pose_position(i, rest[bone] + p); sk.set_bone_pose_scale(i, s)
@@ -216,6 +216,16 @@ func _lids(P: Puppet) -> void:
 			var a := PI * (0.1 + 0.8 * i / 12.0); mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(a) * R * 0.16, -sin(a) * R * 0.09, 0)))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; P.sk.add_child(mi)
 		P.lids.append([mi, Transform3D(Basis(Vector3.UP, s * 0.42), Vector3(s * R * 0.37, br.y - R * 0.44, br.z + R * 0.06))])
+
+## a tear down her left cheek: k 0 = welling at the eye .. 1 = at the chin; below 0 there is none
+func tear(P: Puppet, k: float) -> void:
+	if P.drop.is_empty():
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("#e6f4ff"); m.roughness = 0.04; m.metallic_specular = 1.0; m.emission_enabled = true; m.emission = Color(0.55, 0.75, 0.95); m.emission_energy_multiplier = 0.35
+		var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 16; s.rings = 8; s.material = m
+		var mi := MeshInstance3D.new(); mi.mesh = s; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; P.sk.add_child(mi); P.drop = [mi, Transform3D()]
+	P.drop[0].visible = k >= 0.0
+	var br: Vector3 = P.rest.browL; var R := br.x / 0.4; var q := clampf(k, 0.0, 1.0); var g := minf(1.0, 0.3 + q * 4.0)
+	P.drop[1] = Transform3D(Basis.from_scale(Vector3(0.045, 0.045 + 0.035 * q, 0.025) * R * g), Vector3(R * (0.40 + 0.03 * sin(q * 3.0)), br.y - R * (0.60 + 0.42 * q), br.z + R * (0.045 - 0.10 * q)))
 
 func lamb() -> Puppet:
 	var P := _puppet("lamb", 1.42)
@@ -276,15 +286,25 @@ func lie(P: Puppet) -> void:
 	for l in ["legBL", "legBR"]: P.b(l, Vector3(-1.5, 0, 0), Vector3(0, 0.03, -0.03))
 
 # ---------------------------------------------------------------- scenery
-## little farmhouses (the realm's own house) at the given spots [x, z, yaw, scale]
+## farmhouses (tools/models/story/house.js) at the given spots [x, z, yaw, scale]; each one's paper windows shine while a lantern of its burns
+const HOUSE := 1.12           # the model's size at scale 1
+const WINDOWS := [[Vector3(-1.94, 1.2, 1.53), 0.0, 0.72, 1.46], [Vector3(-1.18, 1.2, 1.55), 0.0, 0.72, 1.46], [Vector3(-0.39, 1.2, 1.55), 0.0, 0.7, 1.46], [Vector3(0.56, 1.2, 1.5), 0.0, 1.0, 1.46],
+	[Vector3(2.38, 1.62, 0.0), PI / 2, 0.8, 0.62], [Vector3(-2.38, 1.62, 0.0), -PI / 2, 0.8, 0.62], [Vector3(0.0, 1.62, -1.58), PI, 1.3, 0.62]]
+var _panes: Array = []        # [house's spot, its windows' own material]
 func village(spots: Array) -> void:
 	houses = Node3D.new(); add_child(houses)
-	var ps := load("res://assets/world/props/spring/house.glb") as PackedScene
+	var ps: PackedScene = KsData.model("story", "house")
 	if ps == null: return
 	var src := ps.instantiate(); var mesh: Mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh; src.free()
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for w in WINDOWS:
+		var q := QuadMesh.new(); q.size = Vector2(w[2], w[3]); st.append_from(q, 0, Transform3D(Basis(Vector3.UP, w[1]), w[0]))
+	var panes := st.commit()
 	for s in spots:
-		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = W.KS_MAT
-		mi.transform = Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * s[3]), Vector3(s[0], W.height(s[0], s[1]) - 0.1, s[1])); houses.add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = _skin
+		mi.transform = Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * s[3] * HOUSE), Vector3(s[0], W.height(s[0], s[1]) - 0.1, s[1])); houses.add_child(mi)
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("#cbbfa4"); m.roughness = 0.95; m.emission_enabled = true; m.emission = Color(1.0, 0.56, 0.2); m.emission_energy_multiplier = 0.0
+		var p := MeshInstance3D.new(); p.mesh = panes; p.material_override = m; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(p); _panes.append([s, m])
 
 ## the lord's castle: the player's own castle as it may one day stand (stage 30), far off on its hill
 func lords_castle(ps: PackedScene, p: Vector3, yaw: float, k: float) -> void:
@@ -296,11 +316,19 @@ func update(dt: float) -> void:
 	for L in lamps:
 		if not L.n.is_visible_in_tree(): continue
 		L.on = move_toward(L.on, L.want, dt * (2.2 if L.want > L.on else 5.0)); _lamp_show(L)
+	if houses and houses.visible:
+		for q in _panes:
+			var on := 0.0
+			for L in lamps: if is_same(L.get("house"), q[0]): on = maxf(on, L.on)
+			q[1].emission_energy_multiplier = on * 1.5
 	for k in people:
 		var Q: Puppet = people[k]
 		if Q.n.visible and Q.lids[0][0].visible:
 			var hq := Q.sk.get_bone_global_pose(Q.bi.head)
 			for q in Q.lids: q[0].transform = hq * q[1]
+	for k in people:
+		var Q: Puppet = people[k]
+		if not Q.drop.is_empty() and Q.drop[0].visible: Q.drop[0].transform = Q.sk.get_bone_global_pose(Q.bi.head) * Q.drop[1]
 	for P: Puppet in lambs:   # the eyes ride on the head (set here, after the pose: an attachment would trail a frame)
 		if not P.n.visible: continue
 		var hp := P.sk.get_bone_global_pose(P.bi.head)

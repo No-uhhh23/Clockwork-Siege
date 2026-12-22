@@ -52,7 +52,7 @@
   H.STORY.pack = (S, bones, parent, o = {}) => {
     const { THREE } = window.__ksx, names = Object.keys(bones), g = new THREE.Group(); g.name = 'g'; const by = {};
     for (const n of names) { const b = new THREE.Object3D(); b.name = n; const q = parent[n] ? bones[parent[n]] : [0, 0, 0]; b.position.set(bones[n][0] - q[0], bones[n][1] - q[1], bones[n][2] - q[2]); (parent[n] ? by[parent[n]] : g).add(b); by[n] = b; }
-    const geo = S.finish({ rays: o.rays, err: o.err, ao: o.ao }); g.updateMatrixWorld(true);
+    const geo = S.finish({ rays: o.rays, err: o.err, dist: o.dist, ao: o.ao }); g.updateMatrixWorld(true);
     const inv = names.map(n => new THREE.Matrix4().makeTranslation(...bones[n]).invert()), sm = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial()); sm.name = 'skin'; g.add(sm); g.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(names.map(n => by[n]), inv), new THREE.Matrix4());
     return { obj: KX.conv(g), meta: { hd: 1, bones }, tris: geo.index.count / 3, cut: geo.userData.cut };
   };
