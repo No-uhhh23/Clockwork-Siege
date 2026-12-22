@@ -75,7 +75,8 @@ func _init() -> void:
 	var endn := _End.new(); endn.process_priority = 1 << 30; endn.process_mode = Node.PROCESS_MODE_ALWAYS; endn.t = self
 	root.add_child(endn)
 	await process_frame
-	fr.clear(); wall.clear(); rcpu.clear()
+	fr.clear(); wall.clear(); rcpu.clear(); parts.clear()
+	G.prof_on = true; G.prof.clear(); _G = G; _k0 = int(B.stats.kills); _s0 = float(G.sim_t); kills.clear(); steps.clear()
 	for f in frames:
 		horde(n); B.gate = B.gate_max; paused = false
 		await process_frame
@@ -92,6 +93,17 @@ func report(what: String, split: int, hz: float, fps: int) -> void:
 	for v in s: mean += v
 	mean /= s.size()
 	var over := s.filter(func(v): return v > 16.7).size()
+	if parts.size() == frames:
+		var idx := range(frames); idx.sort_custom(func(a, b): return fr[a] < fr[b])
+		for band in [["median band", int(frames * 0.45), int(frames * 0.55)], ["slowest 5%", int(frames * 0.95), frames]]:
+			var sum := {}; var cnt: int = band[2] - band[1]; var tot := 0.0; var kn := 0; var sn := 0
+			for j in range(band[1], band[2]):
+				var i: int = idx[j]; tot += fr[i]; kn += kills[i]; sn += steps[i]
+				for k in parts[i]: sum[k] = float(sum.get(k, 0.0)) + parts[i][k]
+			var ks := sum.keys(); ks.sort_custom(func(a, b): return sum[a] > sum[b])
+			var simt := 0.0; var bits := []
+			for k in ks: simt += sum[k] / cnt; bits.append("%s %.1f" % [k, sum[k] / cnt])
+			print("FRAMES [%s] %s: frame %.1f ms = sim %.1f (%s) + rest %.1f; %.1f kills, %.2f sim steps a frame" % [what, band[0], tot / cnt, simt, ", ".join(bits.slice(0, 7)), tot / cnt - simt, float(kn) / cnt, float(sn) / cnt])
 	print("FRAMES [%s] split=%d sim %.0f Hz, %d frames at max %d fps, %d foes: CPU a frame mean %.2f  median %.2f  p95 %.2f  p99 %.2f  max %.2f ms; over 16.7 ms: %d" % [what, split, hz, frames, fps, E.count, mean, s[s.size() / 2], s[int(s.size() * 0.95)], s[int(s.size() * 0.99)], s[-1], over])
 	if DisplayServer.get_name() != "headless":
 		var w := Array(wall); w.sort(); var rc := Array(rcpu); rc.sort()
@@ -101,11 +113,22 @@ func report(what: String, split: int, hz: float, fps: int) -> void:
 var _t0 := -1
 var fr := PackedFloat64Array()
 var wall := PackedFloat64Array(); var rcpu := PackedFloat64Array(); var _w0 := -1
+var kills := PackedInt32Array(); var steps := PackedInt32Array(); var _k0 := 0; var _s0 := 0.0
+var _G: Node = null; var _p0 := {}; var parts: Array = []   # per frame: {system: ms} of the sim systems that ran in it
+func _snap_parts() -> void:
+	if _G == null: return
+	var d := {}
+	for k in _G.prof:
+		var v: float = (float(_G.prof[k]) - float(_p0.get(k, 0))) / 1000.0
+		if v > 0.0: d[k] = v
+	_p0 = _G.prof.duplicate(); parts.append(d)
+	var k := int(B.stats.kills); kills.append(k - _k0); _k0 = k
+	steps.append(roundi((float(_G.sim_t) - _s0) * float(root.get_node("Perf").sim_hz(1.0)))); _s0 = float(_G.sim_t)
 class _End extends Node:
 	var t: Object
 	func _process(_d: float) -> void:
 		var now := Time.get_ticks_usec()
-		if t._t0 >= 0: t.fr.append((now - t._t0) / 1000.0); t._t0 = -1
+		if t._t0 >= 0: t.fr.append((now - t._t0) / 1000.0); t._t0 = -1; t._snap_parts()
 		if t._w0 >= 0: t.wall.append((now - t._w0) / 1000.0)
 		t._w0 = now
 		if RenderingServer.is_on_render_thread():   # (with a separate render thread this read would make it sync: skipped)
