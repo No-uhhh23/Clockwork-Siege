@@ -770,7 +770,7 @@ func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 	if fx.get("unitExecute") and not tg.boss and tg.hp < tg.max_hp * float(fx.unitExecute): d = maxf(d, tg.hp + 1)
 	var kind := str(R0.get("kind", ""))
 	if fx.get("unitShotCone") or fx.get("unitFlame"):
-		var fl: float = fx.get("unitFlame") != null and fx.get("unitFlame") != false
+		var fl: bool = true if fx.get("unitFlame") else false   # an angle in the data (V6.2: !!fx.unitFlame)
 		var cone := float(fx.unitFlame if fl else fx.unitShotCone); var rr := float(R0.range) * (0.8 if fl else 1.0)
 		for e: Foe in E.in_radius(u.x, u.z, rr):
 			var ex := e.x - u.x; var ez := e.z - u.z; var l := KsU.hyp(ex, ez)

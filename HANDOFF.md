@@ -751,6 +751,7 @@ tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class own
   Ticking: Tower.update -> Units.update_tower; `Units.update(dt)` = separate + unstick + Crowd + Guards, in Game.step_sim's SIM_SYS
   right after Towers (Game turns Units.auto_tick off); without Game, Units._process runs `step(dt)` (= update + Villagers) while
   Battle.active. `Units.render()` every frame.
+- **Fixed Dec 22**: hiryu's magi never breathed fire (`fx.unitFlame`, an angle, was compared with `false`: a script error on every shot). Test data fields by truthiness, never `!= false`.
 - **`Crowd`** (crowd.gd): foes as capsules, swept along x, soft contact, mass-weighted pushes applied together and smoothed, shove
   = path progress + corridor-clamped `sep` (the batch-32 vibration fix), car-following (`follow_v`, `herd_v`), the press
   (`press_t`), troops stepping aside, the captain never pinned (Captain.x/z/act/mode; `pilot` if it appears). ~0.3-0.6 ms a step.
