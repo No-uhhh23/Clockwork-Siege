@@ -195,7 +195,7 @@ func _fire(shot: Dictionary) -> void:
 ## where a thrown thing leaves from: the right hand in first person, the left on foot
 func hand_pos(fp: bool) -> Vector3:
 	if fp and C.arms.vm and C.arms.vm.visible: return C.arms.vm.right_hand_world()
-	if C.rig and C.rig.g.visible: return C.rig.to_world(C.rig.hand_pos("L"))
+	if C.rig and C.rig.g.visible: return C.rig.hand_pos("L")   # (already in the world: g.transform is in it. to_world() on top threw everything from 3x as far out)
 	return Vector3(C.x, C.y + 1.4, C.z)
 
 func pot_chain(x: float, y: float, z: float, dmg: float, ch: Dictionary, PK: Dictionary) -> void:

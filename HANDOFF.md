@@ -631,6 +631,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   bars) is in project files port/trailer/.
   MK.twin's left-hand share in cut_hit: ported Dec 21 (the left axe keeps its own hit set A.hitsL, cuts at x MK.twin, no second
   weapon side for the pilot automaton), as V6.2 cutTest / cutHit.
+- (Dec 22: the edge, ranged power and slashes below were retuned, see "Levelling and weapon power".)
 - Chunk 20 (Dec 21): the katana's edge `CapArms.edge_mul()` (V6.2 Arms.edgeMul: SWORD_BEAT x the best ranged line's single-target
   pow0 at the same level / HP_BAR.capDps, x prestige; on V6.2's current tables x2.71 at level 0, x29.6 at 24: V6.2's own "x2.1 / x12"
   comment is stale) on every cut of his own, the katana waves and art_dmg; the charged iai throws `swing_slash` (V6.2 swingSlash,
@@ -1270,6 +1271,48 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   next wave's banner 1 s into the break (kanji shaping: 3-9 ms).
 - Worst script call at a wave start, realms 1 / 9 / 12, cloud CPU: 36 ms -> ~7 ms. Left: Music starting a track mid-song (ogg seek, ~7 ms), a heart
   warden's banner (~5 ms).
+
+## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
+Noah: V6.2's exact balance may change where a measurement says so; the early sword throws no white slashes. **Don't re-export** arms_paths,
+throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` is only read by the keep's rifle.
+- **Measuring**: `tests/arms_power.gd` (his real moves and shots against pinned foes: damage a second / dmg_base, one foe and a crowd of 20;
+  `--hold`, `--throws`, `--gear=N`), `tests/progress_sim.gd` (what a realm pays: Weapon Upgrades, gear, XP on offer). Runs vary ~10-15%.
+- **White slashes** follow the sword line's CARRIED form (`CapArt.katana_k`, `SLASHES`): Katana none (no white tip line either), Wind Edge
+  (level 10) tip line + the charged dash's slash, Gale Nodachi (20) + the finisher, Storm Cleaver (30) every cut, Heaven Splitters (40) more.
+  Before: from the first minute, because `blade_tier` was never set from the gear and stayed at the test scene's 3.
+- **Sword in hand** (`Captain.sync_blade`): plain sword, a katana from sword upgrade 10, finer every 5. V6.2: stick 0, plain 5, wooden 10,
+  katana 15 (a step back in the middle; the weapon screen calls it Katana from the start).
+- **One growth curve** for all six lines (`CapArms.growth`): x2.71 at level 0 to x29.6 at 48 (V6.2's own ends), about +4% a level and +12% at
+  each new form. Before, the sword's edge came from the bow / sling / spear tables: level 10 was weaker than 9, 30 weaker than 29, 20 a jump
+  of 34%. Lines and forms differ only by `RANGED_POWER`, `STAB_POWER`, `BLADE_POWER`, `TWIN_KAT` and the hammer's / axes' "m" tables.
+  Roles: sword = best on one foe, hammer and axes = crowds, bow = steady ~60% of the sword, sling = splash, spear = lines and bosses.
+- Damage a second / dmg_base, one foe / crowd of 20 (sword upgrade 15), old -> new at levels 0, 20, 40, 48:
+
+  | line | 0 | 20 | 40 | 48 |
+  |---|---|---|---|---|
+  | blade | 26/110 -> 26/107 | 102/390 -> 90/434 | 324/1257 -> 404/1547 | 396/1671 -> 524/1837 |
+  | hammer | 26/169 -> 26/169 | 105/797 -> 81/609 | 243/2407 -> 235/2386 | 324/3205 -> 324/3248 |
+  | axe | 21/158 -> 24/170 | 109/583 -> 88/600 | 440/2749 -> 392/2031 | 529/3435 -> 510/2771 |
+  | bow | 12/20 -> 19/35 | 50/128 -> 77/198 | 87/379 -> 165/700 | 158/617 -> 310/1280 |
+  | sling | 10/17 -> 18/27 | 22/212 -> 42/304 | 39/371 -> 150/1461 | 60/506 -> 225/1931 |
+  | spear | 18/153 -> 17/128 | 45/248 -> 56/378 | 156/1548 -> 198/1978 | 290/1402 -> 293/3534 |
+- **Past level 48** ranged lines grow too (V6.2 `prestige`; the port had left it out, so a level-96 bow did 157 where the sword did 6200).
+  An older form carried after a newer one is won keeps the newest one's power, melee and ranged (V6.2's formPow rule, also missing).
+- **Dash, plunge and quake** of his own scale with the weapon (`own_edge`): the charged dash did the same 4.5 at every level; now 10.5 -> 114.
+- **Twin values**: Heaven Splitters 1.25 a blade (V6.2 1.9 tripled the damage in one level), Twin Hatchets 1.75 -> 1.45, Twin War Axes 1.9 -> 1.5
+  (they beat the sword on single foes).
+- **Finds arrive useful** (`Arms.CATCH_UP`): a found weapon or throwable starts at 80% of your best one's level (was 0), and a line behind that
+  costs 1 upgrade a level (`line_cost`, `throw_cost_of`). Old saves: found, never levelled weapons are raised once (`arms.cu`); nothing is
+  ever lowered.
+- **Throwables**: every throw on foot left from ~3x too far out and missed (`CapThrow.hand_pos` applied his transform twice): fixed. Then
+  shuriken 0.6 -> 0.8, kunai 3.2 -> 4.4 (Venom Tip 0.5 -> 0.2: level 10 was x7 of level 5), horoku field 0.5 -> 0.35 and Inferno x2 -> x1.5 (outdid every
+  other pot), chakram 1.5 -> 2, thunder 1.4 -> 3 (weakest by far).
+- **GearFX.kill** once per kill (Soul Reap, Mending and Wrath counted a blade kill twice).
+- **Pace, measured and kept**: a realm pays ~32 Weapon Upgrades in 50 waves (21 by wave 31), so one line put first wins its forms about every
+  half to one realm (10, 28, 54, 88 upgrades; 120 to level 48) and the rest of the campaign fills the others or climbs past 48. XP on offer in realm 1:
+  5300 by wave 31, 1.7x that in realm 5; the level curve (10 + 6 a level, +3% damage, +5 health, +0.5 armor) stays as it is: changing it
+  would lower levels in old saves.
+- Estimated, not measured: the pace past wave 31 of a realm and the captain's share of the kills. Not play-tested by hand.
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
