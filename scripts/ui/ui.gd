@@ -943,6 +943,10 @@ func settings(back: Callable = Callable()) -> void:
 		var H := Nb.node("Hud")
 		if H and H.get("guide"): H.guide.reset())
 	_put(game, "First-play tips", rb)
+	var ro := Kit.btn("Replay the opening", "", Callable(), "", 14)
+	ro.pressed.connect(func():
+		Save.data.get_or_add("story", {}).intro = 0; Save.persist(); Nb.sfx("confirm"); ro.text = "Plays when realm 1 begins ✓")
+	_put(game, "Opening story", ro)
 	var disp := _grp(right, "m_eye", "Display")
 	var q := [["auto", "Auto · now " + Perf.tier_name()]]
 	for t in Perf.TIERS: q.append([t, Perf.tier_name(t)])

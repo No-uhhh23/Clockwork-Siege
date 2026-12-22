@@ -44,7 +44,7 @@
       for (const s of [-1, 1]) { const at = [0, 0.415, 0.262]; B.sweep([at, [s * 0.032, 0.438, 0.278], [s * 0.066, 0.436, 0.262], [s * 0.06, 0.41, 0.268], [s * 0.028, 0.408, 0.276], at], [0.006, 0.011, 0.012, 0.011, 0.009, 0.006], { n: 8, sub: 4 }); B.sweep([at, [s * 0.03, 0.385, 0.274], [s * 0.05, 0.345, 0.268]], [0.007, 0.01, 0.0085], { n: 6, sub: 3 }); }
       S.kit(B, 'body', { at: [0, 0, 0] }); }
     H.STORY.bell(S, 'bell', bones.bell);
-    return H.STORY.pack(S, bones, parent, { rays: 24 });
+    return H.STORY.pack(S, bones, parent, { rays: 24, ao: (p, v) => { const b = bones.bell, d = Math.hypot(p[0] - b[0], p[1] - b[1] + 0.035, (p[2] - b[2]) * 0.7) / 0.06; return Math.max(v, 0.85 * Math.max(0, Math.min(1, (1.6 - d) / 0.6))); } });
   };
   // the bell, hung from its top at `at`; Suzu carries the same one
   H.STORY.bell = (S, bone, at, k = 1) => { const B = H.mb(); B.push().t(...at).s(k, k, k); B.use(m.gold('#f0b84a', 0.22)); B.revolve([[0, 0.002], [0.012, 0], [0.026, -0.012], [0.0335, -0.03], [0.0335, -0.036], [0.036, -0.038], [0.036, -0.043], [0.0335, -0.045], [0.032, -0.056], [0.02, -0.068], [0, -0.072]].slice().reverse(), 28, { angle: 35 }); B.use(m.plain('#23150c')); B.push().t(0, -0.058, 0.027).rx(-0.7).s(1.6, 0.4, 0.5); B.sphere(0.008, 2); B.pop(); B.use(m.gold('#c98f34')); B.push().t(0, 0.004, 0).rx(PI / 2).torus(0.008, 0.0028, 14, 6).pop(); B.pop(); S.kit(B, bone, { at: [0, 0, 0] }); };

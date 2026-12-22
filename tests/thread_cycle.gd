@@ -33,7 +33,7 @@ func _init() -> void:
 	for i in 10: await process_frame
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies")
 	var S := root.get_node("Save")
-	S.data.story = {"intro": 1}; S.settings().intros = false; S.settings().tips = false
+	S.data.story = {"intro": 2}; S.settings().intros = false; S.settings().tips = false
 	print("CYCLE boot: %s, thread on render: %s" % [RenderingServer.get_current_rendering_driver_name(), RenderingServer.is_on_render_thread()])
 	var ok := await battle(0, 90)
 	G.to_title()

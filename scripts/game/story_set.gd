@@ -17,9 +17,10 @@ const MOODS := {
 	"dawn": {"sat": 0.84, "top": "#4f7fc0", "hor": "#ffd2a0", "sun": "#ffd08a", "dir": [-0.62, 0.2, -0.45], "night": 0.0, "ember": 0.0, "sunc": "#ffc27e", "suni": 2.1, "hs": "#b9b4d8", "hg": "#6a5a3a", "hi": 0.62, "env": 0.75, "fog": "#f0c9a4", "near": 60.0, "far": 900.0, "ridge": "#e8b58e"},
 	"day": {"sat": 0.95, "top": "#2f78cf", "hor": "#d9e8f2", "sun": "#fff4dc", "dir": [-0.35, 0.6, 0.5], "night": 0.0, "ember": 0.0, "sunc": "#fff0d4", "suni": 1.9, "hs": "#a8ccff", "hg": "#4a5a34", "hi": 0.74, "env": 1.0, "fog": "#b9d3e6", "near": 160.0, "far": 1700.0, "ridge": "#ffffff"},
 	"sunset": {"sat": 0.8, "top": "#4a5a9c", "hor": "#ffb27c", "sun": "#ff9040", "dir": [0.72, 0.1, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e08a5c", "near": 70.0, "far": 1100.0, "ridge": "#c07a68"},
-	"night": {"sat": 0.72, "top": "#0b1a42", "hor": "#2b4272", "sun": "#8fb0ff", "dir": [-0.5, 0.55, 0.42], "night": 1.0, "ember": 0.0, "sunc": "#9db6ff", "suni": 0.62, "hs": "#4d6cb8", "hg": "#1c2740", "hi": 0.5, "env": 0.7, "fog": "#16244a", "near": 30.0, "far": 700.0, "ridge": "#1b2a52"},
-	"fire": {"sat": 0.5, "top": "#141a34", "hor": "#6e4038", "sun": "#ff9a5a", "dir": [0.1, 0.2, 0.97], "night": 1.0, "ember": 0.35, "sunc": "#ff8a58", "suni": 0.55, "hs": "#6470a0", "hg": "#3c2c2a", "hi": 0.55, "env": 0.7, "fog": "#4a3238", "near": 30.0, "far": 560.0, "ridge": "#3a1618"},
-	"ashdawn": {"sat": 0.55, "top": "#7f8898", "hor": "#b9b4b4", "sun": "#ffc890", "dir": [-0.5, 0.12, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd2a8", "suni": 0.7, "hs": "#93a4c4", "hg": "#4c4a48", "hi": 0.6, "env": 0.7, "fog": "#a3a6b0", "near": 4.0, "far": 78.0, "ridge": "#a3a6b0"},
+	"night": {"sat": 0.5, "top": "#0b1a42", "hor": "#2b4272", "sun": "#8fb0ff", "dir": [-0.5, 0.55, 0.42], "night": 1.0, "ember": 0.0, "sunc": "#9db6ff", "suni": 0.62, "hs": "#4d6cb8", "hg": "#1c2740", "hi": 0.5, "env": 0.7, "fog": "#16244a", "near": 30.0, "far": 700.0, "ridge": "#1b2a52"},
+	"fire": {"sat": 0.42, "top": "#141a34", "hor": "#6e4038", "sun": "#ff9a5a", "dir": [0.1, 0.2, 0.97], "night": 1.0, "ember": 0.35, "sunc": "#ff8a58", "suni": 0.75, "hs": "#6c78a8", "hg": "#4c3a36", "hi": 0.9, "env": 0.85, "fog": "#4a3238", "near": 30.0, "far": 560.0, "ridge": "#3a1618"},
+	"sunrise": {"sat": 0.62, "top": "#6f86b0", "hor": "#ffd9a6", "sun": "#ffd08a", "dir": [-0.5, 0.16, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd09a", "suni": 1.35, "hs": "#aab0cc", "hg": "#5c5040", "hi": 0.62, "env": 0.75, "fog": "#dcc3a8", "near": 8.0, "far": 130.0, "ridge": "#d8bfa6"},
+	"ashdawn": {"sat": 0.46, "top": "#7f8898", "hor": "#b9b4b4", "sun": "#ffc890", "dir": [-0.5, 0.12, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd2a8", "suni": 0.7, "hs": "#93a4c4", "hg": "#4c4a48", "hi": 0.6, "env": 0.7, "fog": "#a3a6b0", "near": 4.0, "far": 78.0, "ridge": "#a3a6b0"},
 }
 
 var MOODS_RT := {}            # hours made at run time: the realm's own ("realm")
@@ -35,11 +36,13 @@ var _sky0 := {}
 var _env0 := {}
 var _sun0 := {}
 var _ridges: Array = []
+var _ridge_mi: Array = []
 var _paper_mat: ShaderMaterial
 var _eye_mat: ShaderMaterial
 var _halo_mat: ShaderMaterial
 var _quad: QuadMesh
 var _t := 0.0
+var _ink: ShaderMaterial      # the ink lines: they go into the mist with what they outline
 static var _skin: ShaderMaterial
 
 func setup(world: Node) -> void:
@@ -47,9 +50,10 @@ func setup(world: Node) -> void:
 	_paper_mat = ShaderMaterial.new(); _paper_mat.shader = GLOW; _paper_mat.set_shader_parameter("ribs", 7.0)
 	_eye_mat = ShaderMaterial.new(); _eye_mat.shader = GLOW; _eye_mat.set_shader_parameter("eye", 1.0)
 	_halo_mat = ShaderMaterial.new(); _halo_mat.shader = HALO; _halo_mat.render_priority = 2
+	_ink = Nb.node("FX").look._ink_mat if Nb.node("FX") and Nb.node("FX").get("look") else null
 	_quad = QuadMesh.new(); _quad.size = Vector2(2, 2)
 	_skin = load("res://shaders/ks_captain.tres")
-	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): _ridges.append(mi.material_override)
+	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): _ridges.append(mi.material_override); _ridge_mi.append(mi)
 	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
 	for k in ["c_top", "c_hor", "c_env_hor", "c_sun", "sun_dir", "night", "ember"]: _sky0[k] = sm.get_shader_parameter(k)
 	_env0 = {"fog_light_color": e.fog_light_color, "fog_depth_begin": e.fog_depth_begin, "fog_depth_end": e.fog_depth_end, "adjustment_saturation": e.adjustment_saturation}
@@ -75,10 +79,12 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	sm.set_shader_parameter("c_sun", V.call(L.call("sun")) * lerpf(1.0, 0.3, N.call("night"))); sm.set_shader_parameter("sun_dir", dir)
 	sm.set_shader_parameter("night", N.call("night")); sm.set_shader_parameter("ember", N.call("ember"))
 	e.fog_light_color = (L.call("fog") as Color).linear_to_srgb(); e.fog_depth_begin = N.call("near"); e.fog_depth_end = N.call("far")
+	if _ink: _ink.set_shader_parameter("ink_far", Vector2(minf(90.0, float(N.call("far")) * 0.3), minf(260.0, float(N.call("far")) * 0.75)))
 	e.adjustment_saturation = N.call("sat")
 	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni")
 	W.sun.look_at_from_position(dir * 160.0, Vector3.ZERO)
 	for r: StandardMaterial3D in _ridges: r.albedo_color = (L.call("ridge") as Color).linear_to_srgb()
+	for r in _ridge_mi: r.visible = N.call("far") > 300.0   # (nothing past the mist)
 	var s0: Array = _coef(a); var s1: Array = _coef(b if b != "" else a)
 	for i in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % i, (s0[i] as Vector3).lerp(s1[i], k))
 	RenderingServer.global_shader_parameter_set("ks_hemi_sky", V.call(L.call("hs")) * N.call("hi")); RenderingServer.global_shader_parameter_set("ks_hemi_gnd", V.call(L.call("hg")) * N.call("hi"))
@@ -110,6 +116,8 @@ func restore() -> void:
 	for k in _env0: e.set(k, _env0[k])
 	for k in _sun0: W.sun.set(k, _sun0[k])
 	for r: StandardMaterial3D in _ridges: r.albedo_color = Color.WHITE
+	if _ink: _ink.set_shader_parameter("ink_far", Vector2(90.0, 260.0))
+	for r in _ridge_mi: r.visible = true
 	KsLook.ambient(W.region)
 
 # ---------------------------------------------------------------- lanterns
@@ -207,7 +215,7 @@ func lamb() -> Puppet:
 ## a lamb's eyes: colour and strength (0 = dark), open 0..1
 func eyes(P: Puppet, c: Color, k: float, open := 1.0) -> void:
 	for q in P.eyes:
-		q[0].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k)); q[1].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k * 0.6)); q[1].visible = k > 0.02
+		q[0].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k)); q[1].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k * 0.3)); q[1].visible = k > 0.02
 		q[0].scale = Vector3(1, maxf(0.08, open), 0.55)
 
 ## faces: calm (a small smile), happy, sad, asleep, afraid
@@ -217,7 +225,7 @@ func face(P: Puppet, f: String, blink := 0.0) -> void:
 	for q in P.lids: q[0].visible = shut
 	P.b("eyes", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001 if shut else Vector3(1.0 if f != "afraid" else 1.08, ey, 1.0))
 	var sad := f in ["sad", "afraid"]
-	P.b("mouthA", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (0.001 if sad else (1.7 if f == "happy" else 1.0))); P.b("mouthB", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (1.0 if sad else 0.001))
+	P.b("mouthA", Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.3, 1) if f == "asleep" else Vector3.ONE * (0.001 if sad else (1.7 if f == "happy" else 1.0))); P.b("mouthB", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (1.0 if sad else 0.001))
 	var br := 0.42 if sad else (-0.12 if f == "happy" else 0.0)
 	P.b("browL", Vector3(0, 0, -br), Vector3(0, 0.006 if sad else 0.0, 0.0)); P.b("browR", Vector3(0, 0, br), Vector3(0, 0.006 if sad else 0.0, 0.0))
 
@@ -238,6 +246,13 @@ func trot(P: Puppet, ph: float, amp := 1.0) -> void:
 	P.b("legFL", Vector3(-0.6 * s * amp, 0, 0)); P.b("legBR", Vector3(-0.6 * s * amp, 0, 0)); P.b("legFR", Vector3(0.6 * s * amp, 0, 0)); P.b("legBL", Vector3(0.6 * s * amp, 0, 0))
 	P.b("earL", Vector3(0, 0, 0.35 * absf(s) * amp)); P.b("earR", Vector3(0, 0, -0.35 * absf(s) * amp))
 	P.b("tail", Vector3(0, 0.5 * sin(ph * PI * 2.0) * amp, 0)); P.b("bell", Vector3(0.5 * s * amp, 0, 0.4 * cos(ph * PI) * amp))
+
+## a gallop: the front pair reaches while the back pair gathers (ph in bounds)
+func gallop(P: Puppet, ph: float) -> void:
+	var s := sin(ph * TAU); var c := cos(ph * TAU)
+	P.b("body", Vector3(0.2 * c, 0, 0), Vector3(0, 0.05 * maxf(0.0, s), 0))
+	for q in [["legFL", -0.95, 0.0], ["legFR", -0.95, 0.35], ["legBL", 0.95, 0.0], ["legBR", 0.95, 0.35]]: P.b(q[0], Vector3(q[1] * sin(ph * TAU + q[2]) - 0.1, 0, 0))
+	P.b("earL", Vector3(0, 0, 0.5 * s)); P.b("earR", Vector3(0, 0, -0.5 * s)); P.b("tail", Vector3(0, 0.5 * sin(ph * TAU * 2.0), 0)); P.b("bell", Vector3(0.6 * s, 0, 0.3 * c))
 
 ## lying down, legs folded under
 func lie(P: Puppet) -> void:

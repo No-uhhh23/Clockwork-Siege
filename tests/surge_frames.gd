@@ -37,7 +37,7 @@ func _init() -> void:
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies")
 	var TW: Node = root.get_node("Towers"); var T: Dictionary = root.get_node("KsData").table("towers")
 	var S := root.get_node("Save")
-	S.data.story = {"intro": 1}
+	S.data.story = {"intro": 2}
 	S.settings().intros = false; S.settings().tips = false
 	S.settings().quality = tier
 	var PF: Node = root.get_node("Perf"); PF.apply_settings()

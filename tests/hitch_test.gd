@@ -53,7 +53,7 @@ func _init() -> void:
 	for i in 5: await process_frame
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies")
 	var S := root.get_node("Save")
-	S.data.story = {"intro": 1}
+	S.data.story = {"intro": 2}
 	S.settings().intros = false; S.settings().tips = false
 	if quality != "": S.settings().quality = quality; root.get_node("Perf").apply_settings()
 	var t0 := Time.get_ticks_msec()
