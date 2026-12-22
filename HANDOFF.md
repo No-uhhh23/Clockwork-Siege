@@ -313,9 +313,11 @@ TowerMenu (U inside a tower: next form if ready, else the panel over a stopped g
 `scripts/hud/poss_hud.gd` (`Hud.poss`: crosshair, hit marker via Bus possessHit, overdrive bar + charges, durability,
 Evolve U / Upgrade G strip, spin-up, castle alert, streak, radar centred on the tower). Clicking plots / towers in the 3D
 view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` and `Hud.select(tower)`.
-- "Raise a tower" and "Reset" cards show one flat symbol per branch, not a model (Noah, Dec 22: symbols of what the type does):
-  `BRANCH_ICO` -> `assets/ui/icons/s_barracks|s_magic|s_arsenal.svg` (hand-made, white, 512 px, mipmaps; tinted by the branch colour).
-  Evolve and vow cards still show the real model.
+- Every tower card (raise, reset, evolve, vow) shows one flat symbol of what the choice does, never the model (Noah, Dec 22).
+  Paths: `BRANCH_ICO` -> `assets/ui/icons/s_barracks|s_magic|s_arsenal.svg` (hand-made). The other 147 are `s_<form or vow id>.svg`,
+  drawn by `python3 tools/icons/tower_symbols.py` (one line per symbol; then `--import`; keep mipmaps/generate=true in the
+  .import). White, 512 px, tinted by the card's colour. New form or vow = add its line there; ui_test fails if one is missing.
+  The codex and the tower panel's small picture still show the real model.
 - Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
   calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
@@ -1153,6 +1155,33 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `KsFoeStep.firsts` = a squad's targets in one search. Units: `_see_world` once a step, `_squad` once a squad, `_act` = shooting and
   striking (GDScript for all). GDScript stays reference and fallback (`Units.native_on`): mirror any change to `_think`, `steer`, `separate`,
   `solid_push` or Crowd's troop loop in C++, then compare `surge_fx_profile --barracks=9` with and without `--troops=gd` in a parity copy.
+- **Coins, effects, shots and hits in C++ (Dec 22, same thread, round two)**: ten barracks of one ranged kind (kikanju, renka, namari...) were still
+  110-160 ms a frame on Noah's PC. `KsCoin` / `KsProj` are native objects with the same field names (GDScript reads `p.vx` as before; keep such
+  variables untyped with an explicit `: float` on what is read, `:=` can't infer). GDScript stays the reference and the fallback everywhere.
+  - `KsCoins` = Loot's coin step and drawing (coins lie on the field all wave, up to 1400: that was what slowed long surges).
+  - `KsFx` = FxPool / FxRibbons queues, lights, `muzzle`, `lick`, `trail`, `Ground.mark`'s slot. The pool order is FX.init's order.
+  - `KsShots` = Combat.step, `fire`, `draw`, a warrior's whole ranged shot (`shoot` = Units.unit_shoot) and `strike` = `Combat.hit_enemy` +
+    `Enemies.damage` + `Tower.credit` for a tower's plain shot on a common foe. The captain, a possessed tower, bosses, brutes, wards, shell-backs and shots that
+    bounce, chain, lodge or pin go to the GDScript. **Edit those functions and their C++ copy together.** `Combat.native_hits = false` turns strike off.
+  - Gems have no limit on the field (V6.2's rule), and each one at rest glints every frame: with 1100 lying about, drawing them took 2.9-8.7 ms a frame.
+    `KsCoins.draw` now does the gems and their glints too (0.3-1.1 ms, same picture). In a real surge the effect budget
+    is mostly spent, so most gems don't glint and the gain is smaller (Loot was 0.6-0.9 ms a frame). Long surges: `tests/surge_frames.gd -- --barracks=10 --frames=5400 --win=900`
+    reports each stretch on its own; `--hide=units|fx|loot|foes` leaves one thing undrawn, to see what drawing it costs on a real card.
+  - Once a frame takes longer than a sim step (33 ms at the horde governor's 30 Hz) some frames run two steps, so p95 jumps.
+  - **Outside the sim step (Dec 22)**: `KsFoeStep.render_units` = Units.render's loop, `KsInterpN` = KsInterp's capture / apply / restore. Real loop, ten vowed
+    barracks, 380 foes, cloud: everything outside the step 6.3 -> 5.0 ms a frame. Check edits with `tests/units_draw_test.gd` (both ways, every row exact).
+    Left there: foes' drawing 0.9, FX 0.7, captain 0.5, sounds 0.5, HUD 0.4, threat markers 0.35; broken pieces under 0.1. Inside the step
+    nothing single is worth 1 ms any more: Enemies.update ~4 and Towers.update ~5.5 ms are hundreds of small reads of GDScript fields (only a
+    rewrite that keeps foes and warriors in C++ would cut those).
+  - **Shots born inside Combat.update are kept (Dec 22, its own commit, changes battles on purpose)**: the port dropped every shot fired while the shots
+    were being stepped (V6.2's loop re-reads the list's length). Back: the Bomb Mortar's bomblets (+41% damage at 40 foes, +59% at 150), Iron Rain's
+    ricochets (+7%, +57%), Rebirth's kill sparks (+4%, +42%), Crimson Tide's lances (about +4%, within noise).
+  - `KsTroops.think` also decides whether a common warrior shoots or strikes (Units._act; bit 4 = `_melee` only).
+  - `Combat.projs`, `Combat.pool` and `Loot.coins` are shared with C++: never assign a new array to them, use `assign` / `clear`.
+  - Measure: `surge_fx_profile --barracks=10 --line=<form or vow>` puts one kind on every barracks and prints what piles up each 100 steps.
+    Cloud, scripts per step + frame: kikanju 33.6 -> 18.8 ms, renka 35.9 -> 23.8; kyuba 12.9 now for scale. Parity now also covers gold, coins, tower XP and resonance.
+  - Checked: same battles as before in realms 2, 3, 4, 5, 7, 10, with the release library, without the extension, and with `--troops=gd`.
+    Vowed runs rarely (about 1 in 10) differ from themselves, on the old code too: repeat a mismatch on both sides.
   Cloud, 380 foes + 10 barracks, same thread setting, step + frame: plain ~35 -> ~23 ms, vowed ~33 -> ~21 (Towers 12.5 -> 5.3, Units 6 -> 1.6).
   What is left is mostly their hits, kills and effects. Equally near targets now go to the first in the foe list (V6.2's stable sort); the old
   sort picked arbitrarily, so give the old copy that rule before comparing checksums. Vowed battles rarely flip between two
@@ -1211,6 +1240,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
   two builds sharing one corrupt each other). Noah's editor must be restarted once to load a new DLL (reloadable = false).
+  Never run two builds of this folder side by side (Linux + Windows, debug + release): they share `.sconsign.dblite`, and one can keep an old object
+  and still say it is up to date (happened Dec 22). If in doubt: `rm -rf native/obj`, build one after the other, compare md5 (DLLs differ in 6 timestamp bytes).
 
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
 

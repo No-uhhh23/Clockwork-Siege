@@ -1,4 +1,5 @@
 #include "ks_foe_step.h"
+#include "ks_path.h"
 #include "ks_world.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -75,35 +76,7 @@ inline void setd(Object *o, const StringName &k, double old, double now) { if (!
 
 typedef KsWorld World;   // World.height / ground_y (native/src/ks_world.h)
 
-// GamePath (scripts/enemies/game_path.gd) arrays, read once a step per path
-struct Path {
-	double L = 0, STEP = 0.25; int n = 2; bool ground = false;
-	PackedFloat32Array x, z, y, tx, tz, cap; PackedByteArray lift;
-	void load(Object *p) {
-		L = f(p, sn->L); STEP = f(p, sn->STEP); n = int(p->get(sn->n)); ground = b(p, sn->ground);
-		x = p->get(sn->x); z = p->get(sn->z); y = p->get(sn->y); tx = p->get(sn->tx); tz = p->get(sn->tz); cap = p->get(sn->cap); lift = p->get(sn->lift);
-	}
-	struct Out { double x = 0, y = 0, z = 0, tx = 0, tz = 1; int lift = 0; };
-	void at(double s, double lat, Out &o, const World &W) const {
-		if (s > L) {
-			at(L, lat, o, W);
-			double d = s - L;
-			o.x += o.tx * d; o.z += o.tz * d;
-			o.y = W.height(o.x, o.z); o.lift = 0;
-			return;
-		}
-		double ff = clampd(s, 0.0, L) / STEP;
-		int i = std::min(n - 2, int(ff)); double t = ff - i;
-		if (cap.size() == n) { double c = cap[i] + (double(cap[i + 1]) - cap[i]) * t; lat = clampd(lat, -c, c); }
-		double ttx = lerpd(tx[i], tx[i + 1], t), ttz = lerpd(tz[i], tz[i + 1], t);
-		o.x = lerpd(x[i], x[i + 1], t) - ttz * lat;
-		o.z = lerpd(z[i], z[i + 1], t) + ttx * lat;
-		int lifted = 0;
-		if (lift.size() == n) lifted = lift[t < 0.5 ? i : i + 1];
-		o.y = (ground && lifted == 0) ? W.height(o.x, o.z) : lerpd(y[i], y[i + 1], t);
-		o.tx = ttx; o.tz = ttz; o.lift = lifted;
-	}
-};
+typedef KsPath Path;     // GamePath.at (native/src/ks_path.h)
 
 double atk_dur(const String &m) {
 	if (m == "slam") return 0.5; if (m == "gore") return 0.42; if (m == "buck") return 0.55; if (m == "pounce") return 0.45;
@@ -118,6 +91,7 @@ void KsFoeStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("in_radius", "x", "z", "r"), &KsFoeStep::in_radius);
 	ClassDB::bind_method(D_METHOD("firsts", "x", "z", "rng", "k", "detect", "exclude"), &KsFoeStep::firsts);
 	ClassDB::bind_method(D_METHOD("find", "x", "z", "rng", "mode", "opts"), &KsFoeStep::find);
+	ClassDB::bind_method(D_METHOD("render_units", "list", "kinds", "view", "lod_k", "cam_on", "held", "now", "cap_unit", "sword_sc", "gait", "units"), &KsFoeStep::render_units);
 	ClassDB::bind_method(D_METHOD("render", "list", "kinds", "view", "lod_k", "cam_on", "bosses_draw", "enemies"), &KsFoeStep::render);
 	ClassDB::bind_method(D_METHOD("pass2", "mv", "dt", "ctx", "world"), &KsFoeStep::pass2);
 }
@@ -846,6 +820,131 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 	cur(nullptr);
 }
 
+// Units.render's loop (scripts/units/units.gd), the same way: the blow, the gait, which list, and one row a warrior
+namespace {
+struct UN {
+	StringName dead{ "dead" }, death_t{ "death_t" }, type{ "type" }, cap{ "cap" }, spawn_t{ "spawn_t" }, lunge_t{ "lunge_t" }, attacks{ "attacks" }, ph{ "ph" }, _gt{ "_gt" }, _gx{ "_gx" }, _gz{ "_gz" },
+			gv{ "gv" }, gw{ "gw" }, gd{ "gd" }, bob{ "bob" }, _lx{ "_lx" }, _lz{ "_lz" }, hurt_t{ "hurt_t" }, stand_t{ "stand_t" }, leap_t{ "leap_t" }, tint{ "tint" }, x{ "x" }, y{ "y" }, z{ "z" }, yaw{ "yaw" },
+			lod{ "lod" }, _led{ "_led" }, _kind{ "_kind" }, ty{ "ty" };
+	String scale{ "scale" }, acap{ "acap" };
+};
+UN *un = nullptr;
+struct KindU { bool have = false, walk = false; double scale = 1, rad = 1, k2 = 2, len = 1, swing = 1; int tiers = 1; Array slots; int si[6] = { -1, -1, -1, -1, -1, -1 }; };
+inline double e_out(double t) { return 1.0 - std::pow(1.0 - t, 3); }
+inline double e_io(double t) { t = clampd(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - std::pow(-2 * t + 2, 3) / 2; }
+} // namespace
+
+void KsFoeStep::render_units(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool held, double now, Object *cap_unit, double sword_sc, const Dictionary &gait, Object *units) {
+	if (!rn) rn = new RN();
+	if (!un) un = new UN();
+	const RN &R = *rn; const UN &N = *un;
+	const double PI_ = 3.1415926535897932384626433833, TAU_ = 6.2831853071795864769252867666, GAIT_OM = 3.0;
+	const bool cull = view->get(R.on).booleanize();
+	const Vector3 cp0 = view->get(R.cp), fw = view->get(R.fw), rt = view->get(R.rt), up = view->get(R.up);
+	const double cx = view->get(R.cx), sx = view->get(R.sx), cyy = view->get(R.cy), syy = view->get(R.sy);
+	std::vector<SlotW> sw; sw.reserve(64);
+	std::vector<std::pair<String, KindU>> ks; int at = -1;   // the kinds met so far, a squad's warriors come in runs
+	auto gait_of = [&](const Variant &k, KindU &K) {
+		const Variant v = gait.get(k, Variant());
+		K.walk = v.get_type() == Variant::ARRAY;
+		if (K.walk) { Array a = v; K.len = a[0]; K.swing = a[1]; }
+	};
+	KindU autom; gait_of(N.acap, autom);
+	const int count = list.size();
+	for (int li = 0; li < count; li++) {
+		Object *u = list[li]; cur(u);
+		const bool dead = b(u, N.dead); const double death_t = f(u, N.death_t);
+		if (dead && death_t <= 0) continue;
+		if (u == cap_unit && units->call(N._led, u).booleanize()) continue;   // the captain's own body leads it
+		const String type = gv(u, N.type);
+		if (at < 0 || ks[at].first != type) {
+			at = -1;
+			for (size_t i = 0; i < ks.size(); i++) if (ks[i].first == type) { at = int(i); break; }
+			if (at < 0) {
+				KindU K;
+				Object *H = kinds.has(type) ? (Object *)kinds[type] : (Object *)units->call(N._kind, type);
+				if (H) { K.have = true; K.rad = H->get(R.rad); K.tiers = H->get(R.tiers); K.k2 = H->get(R.k2); K.slots = H->get(R.slots); }
+				Dictionary T = units->call(N.ty, type); K.scale = T[N.scale];
+				gait_of(type, K);
+				ks.push_back({ type, K }); at = int(ks.size()) - 1;
+			}
+			cur(u);
+		}
+		KindU &K = ks[at].second;
+		if (!K.have) continue;
+		const bool cap = b(u, N.cap);
+		const KindU &GT = cap ? autom : K;
+		const double spawn_t = f(u, N.spawn_t), lunge_t = f(u, N.lunge_t), ux = f(u, N.x), uy = f(u, N.y), uz = f(u, N.z), yaw = f(u, N.yaw);
+		double sc = (cap ? sword_sc : K.scale) * (spawn_t < 1 ? out_back(spawn_t) : 1.0);
+		if (dead) sc *= std::max(0.0, death_t / 0.6);
+		const double ak = 1.0 - lunge_t;
+		const double strike = lunge_t > 0 ? (ak < 0.22 ? e_out(ak / 0.22) : 1.0 - e_io((ak - 0.22) / 0.78)) : 0.0;
+		const double lunge = strike * 0.42, twist = strike * 0.32 * (int64_t(gv(u, N.attacks)) % 2 ? 1.0 : -1.0);
+		double bob = 0.0, g_pitch = 0.0, g_roll = 0.0, gw = 0.0;
+		double ph0 = f(u, N.ph), gd = f(u, N.gd);
+		if (ph0 < 0) { ph0 = UtilityFunctions::randf() * 20; u->set(N.ph, ph0); }
+		if (GT.walk) {
+			const double gt = f(u, N._gt), gx = f(u, N._gx);
+			const double gdt = std::isnan(gt) || held ? 0.0 : std::min(0.25, std::max(0.0, now - gt));
+			double mv = 0.0;
+			if (!std::isnan(gx)) { const double dx = ux - gx, dz = uz - f(u, N._gz); mv = std::sqrt(dx * dx + dz * dz); }
+			u->set(N._gx, ux); u->set(N._gz, uz); u->set(N._gt, now);
+			double v = f(u, N.gv);
+			if (gdt > 0) {
+				const double vi = (mv > 3 || dead) ? v : std::min(14.0, mv / gdt);
+				v += (vi - v) * std::min(1.0, gdt * 9); u->set(N.gv, v);
+			}
+			const double Lw = GT.len * sc, vr = v / std::max(0.2, Lw), fr = clampd(1.55 + 0.42 * vr, 1.55, 3.6);
+			const double aeff = std::asin(std::min(0.9, v / fr / (2 * Lw))), wt = clampd(aeff / GT.swing, 0, 1.3) * smooth(0.08, 0.45, v);
+			gw = f(u, N.gw); gw += (wt - gw) * std::min(1.0, gdt * 10); u->set(N.gw, gw);
+			gd += PI_ * fr * gdt * smooth(0.04, 0.3, v) / GAIT_OM; u->set(N.gd, gd);
+			const double w = gw, ph = std::fmod(gd * GAIT_OM, TAU_), ha = GT.swing * std::min(w, 1.25) * std::sin(ph);
+			bob = -GT.len * (1 - std::cos(ha)) * sc + (w < 0.25 ? std::sin(now * 1.7 + ph0) * 0.006 * sc * (1 - w * 4) : 0.0);
+			g_pitch = w * 0.05 + std::max(0.0, w - 0.8) * 0.16;
+			g_roll = 0.02 * w * std::sin(ph);
+		} else {
+			const double sb = std::sin(f(u, N.bob)), lx = f(u, N._lx); bob = (std::sqrt(sb * sb + 0.02) - 0.1414) * 0.058;
+			if (!std::isnan(lx)) { const double dx = ux - lx, dz = uz - f(u, N._lz); gd += std::min(1.0, std::sqrt(dx * dx + dz * dz)) / sc; u->set(N.gd, gd); }
+			u->set(N._lx, ux); u->set(N._lz, uz);
+		}
+		const double pitch = g_pitch - lunge * 0.42 + (dead ? (1 - death_t / 0.6) * 1.2 : 0.0);
+		const double yw = yaw + twist, roll = (f(u, N.hurt_t) > 0 ? 0.15 : 0.0) + twist * 0.25 + g_roll;
+		int off = 0;
+		const Vector3 rel = Vector3(ux, uy, uz) - cp0;
+		if (cull) {
+			const double dep = rel.dot(fw);
+			const double past = std::max(std::abs(double(rel.dot(rt))) * cx - dep * sx, std::abs(double(rel.dot(up))) * cyy - dep * syy) - K.rad * sc - 1.5;
+			if (past > VIEW_PAD) { if (past > SHADOW_PAD) continue; off = 1; }
+		}
+		int lod = 0;
+		if (cam_on && K.tiers > 1 && u != cap_unit) {
+			const double dd = lod_k * clampd((cap ? 2.0 : K.scale) * 0.6, 0.6, 2.5), ds = rel.length();
+			const int ul = gv(u, N.lod);
+			if (ds > dd * (ul > 0 ? 0.92 : 1.08)) lod = K.tiers > 2 && ds > dd * K.k2 * (ul > 1 ? 0.92 : 1.08) ? 2 : 1;
+		}
+		u->set(N.lod, lod);
+		const int s = lod * 2 + off;
+		if (K.si[s] < 0) { sw.emplace_back(); sw.back().take(K.slots[s]); K.si[s] = int(sw.size()) - 1; }
+		SlotW &W = sw[K.si[s]];
+		const int j = W.n;
+		if (j >= W.cap) W.grow();
+		W.n = j + 1;
+		float *buf = W.w + j * STRIDE;
+		const double cy = std::cos(yw), sy = std::sin(yw), cpp = std::cos(pitch), spp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
+		const double leap_t = f(u, N.leap_t), stand = f(u, N.stand_t), fl = stand > 0 ? 1.5 : 1.0;
+		buf[0] = (cy * cr + sy * spp * sr) * sc; buf[1] = (-cy * sr + sy * spp * cr) * sc; buf[2] = sy * cpp * sc; buf[3] = ux + std::sin(yaw) * lunge;
+		buf[4] = cpp * sr * sc; buf[5] = cpp * cr * sc; buf[6] = -spp * sc; buf[7] = uy + bob + (leap_t > 0 ? std::sin((1 - leap_t / 0.42) * PI_) * 1.3 : 0.0);
+		buf[8] = (-sy * cr + cy * spp * sr) * sc; buf[9] = (sy * sr + cy * spp * cr) * sc; buf[10] = cy * cpp * sc; buf[11] = uz + std::cos(yaw) * lunge;
+		const Vector3 tint = gv(u, N.tint);
+		buf[12] = tint.x * fl; buf[13] = tint.y * (stand > 0 ? 0.6 : fl); buf[14] = tint.z * (stand > 0 ? 0.5 : fl); buf[15] = 1.0f;
+		if (GT.walk) { buf[16] = gd + strike * 0.35; buf[17] = ph0 + std::round(clampd(std::max(gw, strike * 0.45), 0, 1.3) * 64) * 512; }
+		else { buf[16] = gd + lunge_t * 0.6; buf[17] = ph0; }
+		buf[18] = std::min(0.999, std::max(0.0, strike)); buf[19] = 0.0f;
+	}
+	for (SlotW &W : sw) W.give();
+	cur(nullptr);
+}
+
 // ---------------------------------------------------------------------------------------------------------------- grid
 // Enemies' grid (scripts/enemies/enemies.gd: _pass3's insert, in_radius, find). Built once a step from pass 3's foes in the same
 // order, so every query returns the same foes in the same order as the GDScript grid.
@@ -864,7 +963,7 @@ void KsFoeStep::grid_build(const Array &mv) {
 	if (!qn) qn = new QN();
 	if (g_cell.empty()) g_cell.resize(GW * GH);
 	for (int ci : g_used) g_cell[ci].clear();
-	g_used.clear(); g_obj.clear(); g_rad.clear();
+	g_used.clear(); g_obj.clear(); g_rad.clear(); g_var.clear();
 	g_keep = Array();
 	int n = mv.size();
 	for (int i = 0; i < n; i++) {
@@ -877,8 +976,9 @@ void KsFoeStep::grid_build(const Array &mv) {
 		auto it = g_fc.find(e->get_instance_id());
 		g_rad.push_back(it != g_fc.end() ? it->second.rad : double(e->get(qn->_rad)));   // = size_rad(def): pass 1 cached it
 		g_cell[ci].push_back(int(g_obj.size()));
-		g_obj.push_back(e); g_keep.append(e);
+		g_obj.push_back(e); g_keep.append(e); g_var.push_back(mv[i]);
 	}
+	g_drad.assign(g_obj.size(), NAN); g_dctr.assign(g_obj.size(), NAN);
 }
 
 void KsFoeStep::cand(double x, double z, double r, std::vector<int> &out) {
@@ -888,12 +988,37 @@ void KsFoeStep::cand(double x, double z, double r, std::vector<int> &out) {
 	for (int cz = ra; cz <= rb; cz++)
 		for (int cx = ca; cx <= cb; cx++)
 			for (int k : g_cell[cz * GW + cx]) {
-				Object *e = g_obj[k];
-				if (!e->get(qn->alive).booleanize()) continue;
-				double dx = double(e->get(qn->x)) - x, dz = double(e->get(qn->z)) - z;
+				const Variant &e = g_var[k]; bool ok;
+				if (!e.get_named(qn->alive, ok).booleanize()) continue;
+				double dx = double(e.get_named(qn->x, ok)) - x, dz = double(e.get_named(qn->z, ok)) - z;
 				double rr = r + g_rad[k] * 0.5;
 				if (dx * dx + dz * dz <= rr * rr) out.push_back(k);
 			}
+}
+
+// cand() with each foe's place (the cells and tests are the same)
+void KsFoeStep::near(double x, double z, double r, std::vector<Near> &out) {
+	if (!qn) qn = new QN();
+	if (g_cell.empty()) return;
+	int ca = std::max(0, int((x - r - GX0) / GCS)), cb = std::min(GW - 1, int((x + r - GX0) / GCS));
+	int ra = std::max(0, int((z - r - GZ0) / GCS)), rb = std::min(GH - 1, int((z + r - GZ0) / GCS));
+	for (int cz = ra; cz <= rb; cz++)
+		for (int cx = ca; cx <= cb; cx++)
+			for (int k : g_cell[cz * GW + cx]) {
+				const Variant &e = g_var[k]; bool ok;
+				const double ex = e.get_named(qn->x, ok), dx = ex - x, rr = r + g_rad[k] * 0.5;
+				if (dx * dx > rr * rr) continue;
+				const double ez = e.get_named(qn->z, ok), dz = ez - z;
+				if (dx * dx + dz * dz <= rr * rr && e.get_named(qn->alive, ok).booleanize()) out.push_back({ k, ex, ez });
+			}
+}
+double KsFoeStep::def_rad(int k) {
+	if (std::isnan(g_drad[k])) { Dictionary d = g_obj[k]->get(qn->def); g_drad[k] = d.get(String("rad"), 0.8); }
+	return g_drad[k];
+}
+double KsFoeStep::def_ctr(int k) {
+	if (std::isnan(g_dctr[k])) { Dictionary d = g_obj[k]->get(qn->def); g_dctr[k] = d.get(String("center"), 0.6); }
+	return g_dctr[k];
 }
 
 Array KsFoeStep::in_radius(double x, double z, double r) {
@@ -933,36 +1058,54 @@ Variant KsFoeStep::find(double x, double z, double rng, const String &mode, cons
 	const QN &Q = *qn;
 	bool detect = opts.get(Q.detect, false).booleanize(), ground_only = opts.get(Q.ground, false).booleanize();
 	Variant exclude = opts.get(Q.exclude, Variant());
-	bool ex_on = exclude.get_type() != Variant::NIL;
 	double min_r = opts.get(Q.min_r, 0.0);
 	bool inner = opts.get(Q.inner, false).booleanize();
 	Variant aimv = opts.get(Q.aim, Variant());
 	Object *aim = aimv.get_type() == Variant::OBJECT ? (Object *)aimv : nullptr;
 	if (aim && !aim->has_method(Q.can_aim)) aim = nullptr;
-	int md = mode == Q.first ? 0 : (mode == Q.last ? 1 : (mode == Q.strong ? 2 : 3));
+	int k = best(x, z, rng, mode_of(mode), detect, ground_only, exclude, min_r, inner, aim);
+	return k < 0 ? Variant() : g_keep[k];
+}
+
+int KsFoeStep::mode_of(const String &mode) {
+	if (!qn) qn = new QN();
+	return mode == qn->first ? 0 : (mode == qn->last ? 1 : (mode == qn->strong ? 2 : 3));
+}
+
+Variant KsFoeStep::find_plain(double x, double z, double rng, int md, bool detect, const Variant &exclude) {
+	int k = best(x, z, rng, md, detect, false, exclude, 0.0, false, nullptr);
+	return k < 0 ? Variant() : g_keep[k];
+}
+
+int KsFoeStep::best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim) {
+	if (!qn) qn = new QN();
+	const QN &Q = *qn;
+	const bool ex_on = exclude.get_type() != Variant::NIL;
 	std::vector<int> ks;
 	cand(x, z, rng, ks);
-	int best = -1; double bv = -INFINITY;
+	int bk = -1; double bv = -INFINITY;
 	for (int k : ks) {
-		Object *e = g_obj[k];
-		if (e->get(Q.untargetable).booleanize() || (!detect && e->get(Q.smoke).booleanize() && double(e->get(Q.reveal_t)) <= 0.0)) continue;
+		const Variant &e = g_var[k]; bool ok;
+		auto v = [&](const StringName &n) { return e.get_named(n, ok); };
+		// its value first: the questions below are only asked of a foe that would win (they change nothing)
+		double val;
+		if (md == 0) { Variant P = v(Q.path); val = -(double(P.get_named(Q.L, ok)) - double(v(Q.s))); }
+		else if (md == 1) { Variant P = v(Q.path); val = double(P.get_named(Q.L, ok)) - double(v(Q.s)); }
+		else if (md == 2) {
+			Dictionary d = v(Q.def);
+			val = double(v(Q.hp)) + double(v(Q.plates)) + (v(Q.boss).booleanize() ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
+		} else { double ex = double(v(Q.x)) - x, ez = double(v(Q.z)) - z; val = -(ex * ex + ez * ez); }
+		if (!(val > bv)) continue;
+		if (v(Q.untargetable).booleanize() || (!detect && v(Q.smoke).booleanize() && double(v(Q.reveal_t)) <= 0.0)) continue;
 		if (inner) {   // Enemies.at_castle
-			bool kite = e->get(Q.kite).booleanize();
-			bool at = !kite && (e->get(Q.past_outer).booleanize() || (e->get(Q.at_wall).booleanize() && e->get(Q.outer_sec).get_type() == Variant::NIL));
+			bool kite = v(Q.kite).booleanize();
+			bool at = !kite && (v(Q.past_outer).booleanize() || (v(Q.at_wall).booleanize() && v(Q.outer_sec).get_type() == Variant::NIL));
 			if (!at) continue;
 		}
-		if (ground_only && e->get(Q.kite).booleanize()) continue;
-		if (ex_on && exclude.call(Q.has, g_keep[k]).booleanize()) continue;
-		double ex = double(e->get(Q.x)) - x, ez = double(e->get(Q.z)) - z;
-		if (min_r > 0.0 && ex * ex + ez * ez < min_r * min_r) continue;
-		double val;
-		if (md == 0) { Object *P = e->get(Q.path); val = -(double(P->get(Q.L)) - double(e->get(Q.s))); }
-		else if (md == 1) { Object *P = e->get(Q.path); val = double(P->get(Q.L)) - double(e->get(Q.s)); }
-		else if (md == 2) {
-			Dictionary d = e->get(Q.def);
-			val = double(e->get(Q.hp)) + double(e->get(Q.plates)) + (e->get(Q.boss).booleanize() ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
-		} else val = -(ex * ex + ez * ez);
-		if (val > bv && (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize())) { bv = val; best = k; }
+		if (ground_only && v(Q.kite).booleanize()) continue;
+		if (ex_on && (exclude.get_type() == Variant::DICTIONARY ? Dictionary(exclude).has(g_keep[k]) : Variant(exclude).call(Q.has, g_keep[k]).booleanize())) continue;
+		if (min_r > 0.0) { double ex = double(v(Q.x)) - x, ez = double(v(Q.z)) - z; if (ex * ex + ez * ez < min_r * min_r) continue; }
+		if (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize()) { bv = val; bk = k; }
 	}
-	return best < 0 ? Variant() : g_keep[best];
+	return bk;
 }

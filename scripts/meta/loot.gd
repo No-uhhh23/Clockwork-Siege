@@ -39,7 +39,14 @@ class Coin:
 
 ## field state: coins/gems (Coin); relics {x,y,z,rel,t,node};
 ## gears {x,y,z,id,t,tok,node,line,line_col}
-var coins: Array[Coin] = []
+var coins: Array = []                 # KsCoin (native/src/ks_coins.cpp) when the extension is there, else Coin
+var native_on := true                 # off (before the first coin): the GDScript loops
+var _nat: Object = null; var _nat_tried := false
+func _native() -> Object:
+	if not _nat_tried:
+		_nat_tried = true
+		if native_on and ClassDB.class_exists(&"KsCoins"): _nat = ClassDB.instantiate(&"KsCoins")
+	return _nat
 var relics: Array = []
 var gears: Array = []
 var carrying: Variant = null          # the relic on the captain's back (until Captain owns it)
@@ -75,6 +82,7 @@ func reset() -> void:
 
 func clear() -> void:
 	coins.clear(); _late.clear()
+	if _nat: _nat.forget()
 	for r in relics: if r.node: r.node.queue_free()
 	for g in gears: if g.node: g.node.queue_free()
 	relics.clear(); gears.clear()
@@ -244,7 +252,7 @@ func _owned_n() -> int:
 
 func _coin(x: float, y: float, z: float, v: float, vy0: float, vyr: float, spr := 2.5, gem := "") -> void:
 	var a := randf() * TAU; var sp := 1.5 + randf() * spr
-	var c := Coin.new()
+	var c: Object = ClassDB.instantiate(&"KsCoin") if _native() else Coin.new()
 	c.x = x; c.y = y; c.z = z
 	c.vx = cos(a) * sp; c.vy = vy0 + randf() * vyr; c.vz = sin(a) * sp
 	c.v = v; c.ph = randf() * TAU; c.gem = gem
@@ -256,10 +264,10 @@ func drop_coins(x: float, y: float, z: float, value: float, n: int) -> void:
 	var per := maxf(1.0, value / n)
 	for i in n:
 		if coins.size() >= COIN_CAP - 2:
-			var best: Coin = null; var bd := 1e9
-			var k := 0
+			var best: Object = _nat.nearest(coins, x, z) if _nat else null
+			var bd := 1e9; var k := coins.size() if _nat else 0
 			while k < coins.size():
-				var c := coins[k]
+				var c: Coin = coins[k]
 				var dd: float = (c.x - x) ** 2 + (c.z - z) ** 2
 				if dd < bd and c.st != 2: bd = dd; best = c
 				k += 3
@@ -560,51 +568,11 @@ func _tick(dt: float) -> void:
 	var tl: Array = T.list if T and T.get("list") is Array else []
 	for t in tl:
 		if t.engineer != null and t.form and not (t.dur <= 0): mags.append({"x": t.x, "y": t.y + 2, "z": t.z, "r": ENG_LOOT_R, "o": t})
-	var nm := mags.size()
-	var mx := PackedFloat64Array(); var mz := PackedFloat64Array(); var mr := PackedFloat64Array()
-	for m in mags: mx.append(m.x); mz.append(m.z); mr.append(m.r * m.r)
-	var castle_y := NAN   # looked up once a step, when a coin is on its way home
-	var n := 0
-	for i in coins.size():
-		var c := coins[i]
-		c.t += dt
-		if c.st == 0:
-			c.vy -= 20 * dt
-			c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt
-			var gy := _gy(c.x, c.z) + 0.28
-			if c.y <= gy:
-				c.y = gy
-				if c.vy < -2: c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6
-				else: c.st = 1; c.vx = 0.0; c.vz = 0.0; c.vy = 0.0
-		if c.st != 2 and c.t > 0.35:
-			var cx := c.x; var cz := c.z
-			for j in nm:
-				var dx := mx[j] - cx; var dz := mz[j] - cz
-				if dx * dx + dz * dz < mr[j]: c.st = 2; c.tgt = mags[j].o; c.t = 0.0; break
-		if c.st == 2:
-			var tg: Variant = c.tgt
-			var tx := 0.0; var ty := 3.0; var tz := 0.0
-			if tg is String:   # the castle
-				if is_nan(castle_y): castle_y = float(Nb.v("Castle", "y", 0.0))
-				ty = castle_y + 3.0
-			elif is_instance_valid(tg):
-				tx = float(tg.x); tz = float(tg.z)
-				ty = float(tg.y) + (1.4 if tg == C else 2.5)
-			var dx: float = tx - c.x; var dy: float = ty - c.y; var dz: float = tz - c.z
-			var l := sqrt(dx * dx + dy * dy + dz * dz); if l == 0: l = 1.0
-			var sp: float = 6.0 + c.t * 30.0
-			if l < 0.7 or c.t > 3:
-				add_gold(maxf(1.0, c.v * 0.5 if c.half else c.v), c.x, c.z, c.half)
-				if c.gem != "" and not c.half:
-					_fx(&"text", [c.x, c.y + 1.2, c.z, "+%d" % roundi(c.v), "gold", 1.0])
-					KsU.sfx("gemPick", {"x": c.x, "z": c.z, "gem": c.gem})
-				if not c.half and KsU.spend(1): _fx(&"spk", [c.x, c.y, c.z, 0, 2, 0, 0.25, 0.25, 0.05, [4, 3, 1], 1])
-				continue
-			var k := minf(1.0, sp * dt / l)
-			c.x += dx * k; c.y += dy * k + sin(c.t * 9) * 0.02; c.z += dz * k
-		if n != i: coins[n] = c
-		n += 1
-	coins.resize(n)
+	if _native():
+		var own := []; var mp := PackedFloat64Array()
+		for m in mags: own.append(m.o); mp.append_array([m.x, m.z, m.r * m.r])
+		_nat.tick(coins, dt, self, FoeMath.sys("World"), mp, own, C)
+	else: _coins_step(dt, mags, C)
 	# relics: bob, spin, a pillar of light
 	for r in relics:
 		r.t += dt
@@ -627,6 +595,59 @@ func _tick(dt: float) -> void:
 	_captain_pickups(dt)
 	render()
 
+## the coins' step in GDScript (the reference of KsCoins.tick): fly, bounce, rest, home on a magnet, bank
+func _coins_step(dt: float, mags: Array, C: Node) -> void:
+	var nm := mags.size()
+	var mx := PackedFloat64Array(); var mz := PackedFloat64Array(); var mr := PackedFloat64Array()
+	for m in mags: mx.append(m.x); mz.append(m.z); mr.append(m.r * m.r)
+	var castle_y := NAN   # looked up once a step, when a coin is on its way home
+	var n := 0
+	for i in coins.size():
+		var c: Coin = coins[i]
+		c.t += dt
+		if c.st == 0:
+			c.vy -= 20 * dt
+			c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt
+			var gy := _gy(c.x, c.z) + 0.28
+			if c.y <= gy:
+				c.y = gy
+				if c.vy < -2: c.vy = -c.vy * 0.35; c.vx *= 0.6; c.vz *= 0.6
+				else: c.st = 1; c.vx = 0.0; c.vz = 0.0; c.vy = 0.0
+		if c.st != 2 and c.t > 0.35:
+			var cx := c.x; var cz := c.z
+			for j in nm:
+				var dx := mx[j] - cx; var dz := mz[j] - cz
+				if dx * dx + dz * dz < mr[j]: c.st = 2; c.tgt = mags[j].o; c.t = 0.0; break
+		if c.st == 2:
+			var tg: Variant = c.tgt
+			var tx := 0.0; var ty := 3.0; var tz := 0.0
+			if tg is String:   # the castle
+				if is_nan(castle_y): castle_y = _castle_y()
+				ty = castle_y + 3.0
+			elif is_instance_valid(tg):
+				tx = float(tg.x); tz = float(tg.z)
+				ty = float(tg.y) + (1.4 if tg == C else 2.5)
+			var dx: float = tx - c.x; var dy: float = ty - c.y; var dz: float = tz - c.z
+			var l := sqrt(dx * dx + dy * dy + dz * dz); if l == 0: l = 1.0
+			var sp: float = 6.0 + c.t * 30.0
+			if l < 0.7 or c.t > 3:
+				_bank(c); continue
+			var k := minf(1.0, sp * dt / l)
+			c.x += dx * k; c.y += dy * k + sin(c.t * 9) * 0.02; c.z += dz * k
+		if n != i: coins[n] = c
+		n += 1
+	coins.resize(n)
+
+func _castle_y() -> float: return float(Nb.v("Castle", "y", 0.0))
+
+## a coin or gem has reached its magnet (or the castle)
+func _bank(c: Object) -> void:
+	add_gold(maxf(1.0, c.v * 0.5 if c.half else c.v), c.x, c.z, c.half)
+	if c.gem != "" and not c.half:
+		_fx(&"text", [c.x, c.y + 1.2, c.z, "+%d" % roundi(c.v), "gold", 1.0])
+		KsU.sfx("gemPick", {"x": c.x, "z": c.z, "gem": c.gem})
+	if not c.half and KsU.spend(1): _fx(&"spk", [c.x, c.y, c.z, 0, 2, 0, 0.25, 0.25, 0.05, [4, 3, 1], 1])
+
 # ------------------------------------------------------------------------------------------------- rendering
 func _src_mesh(cat: String, key: String) -> Mesh:
 	var k := cat + "/" + key
@@ -648,6 +669,7 @@ func _model(cat: String, key: String) -> Node3D:
 func _mm(key: String, cap: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _src_mesh("loot", key); mm.instance_count = cap; mm.visible_instance_count = 0
+	mm.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))   # (never worked out again from the rows)
 	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "loot_" + key
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.extra_cull_margin = 16384
 	_layer.add_child(mmi)
@@ -693,10 +715,15 @@ func render() -> void:
 	if _coin_mm == null:
 		if coins.is_empty(): return
 		warm()
+	if _native():
+		var F := KsU.node("FX"); var nf: bool = F != null and F.get("_nf") != null
+		for c in _nat.draw(coins, real_t, _coin_mm, GEMS.map(func(k): return _gem_mm[k]), COIN_CAP, GEM_CAP, F if nf else null, GEMS.map(func(k): return GEM_GLOW.get(k, GEM_GLOW.diamond)) if nf else []):   # (those that may glint, when KsFx is off)
+			if KsU.spend(0.2): _fx(&"imm_add", [c.x, c.y + 0.4, c.z, 0.9, GEM_GLOW.get(c.gem, GEM_GLOW.diamond), 0.6])
+		return
 	var gc := {"ruby": 0, "sapphire": 0, "emerald": 0, "diamond": 0}
 	var n := 0
 	var T := real_t
-	for c in coins:
+	for c: Coin in coins:
 		if c.gem != "":
 			var j: int = gc[c.gem]
 			if j >= GEM_CAP: continue

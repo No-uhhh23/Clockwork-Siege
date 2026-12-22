@@ -19,6 +19,8 @@ class KsFoeStep : public RefCounted {
 	// the grid (Enemies.GRID_*): entries in insert order, each cell a list of entry indices
 	static constexpr double GCS = 4.0, GX0 = -172.0, GZ0 = -172.0;
 	static constexpr int GW = 86, GH = 86;
+	std::vector<Variant> g_var;           // the same, as Variants
+	std::vector<double> g_drad, g_dctr;   // def.rad and def.center, looked up when a shot first comes near
 	Array g_keep;                         // the foes inserted (kept referenced while in the grid)
 	std::vector<Object *> g_obj;
 	std::vector<double> g_rad;
@@ -29,6 +31,15 @@ protected:
 	static void _bind_methods();
 
 public:
+	int best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim);
+	// for KsShots: the foes round a shot's step, with where they stand
+	struct Near { int k; double x, z; };
+	void near(double x, double z, double r, std::vector<Near> &out);
+	const Variant &at(int k) const { return g_var[k]; }
+	double def_rad(int k);
+	double def_ctr(int k);
+	Variant find_plain(double x, double z, double rng, int md, bool detect, const Variant &exclude);   // md: 0 first, 1 last, 2 strong, 3 close
+	static int mode_of(const String &mode);
 	PackedInt32Array pass1(const Array &list, double dt, double sim_t, bool freeze, Object *enemies, Object *castle, const Dictionary &csnap,
 			Object *bosses, Object *cap, Array mv);
 	void pass2(const Array &mv, double dt, Object *ctx, Object *world);
@@ -38,6 +49,7 @@ public:
 	Array in_radius(double x, double z, double r);
 	Array firsts(double x, double z, double rng, int k, bool detect, const Dictionary &exclude);
 	Variant find(double x, double z, double rng, const String &mode, const Dictionary &opts);
+	void render_units(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool held, double now, Object *cap_unit, double sword_sc, const Dictionary &gait, Object *units);
 	void render(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool bosses_draw, Object *enemies);
 };
 

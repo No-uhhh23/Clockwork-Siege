@@ -120,6 +120,11 @@ func _initialize() -> void:
 		ok(U.mode == "none" and not root.get_tree().paused, "O again closes it")
 		root.get_tree().paused = false
 		await _brief15(H, B, t)
+	for tb in ["towers", "vows"]:   # every evolve / vow card has its symbol
+		var D: Variant = root.get_node("KsData").table(tb)
+		for id in (D.keys() if D is Dictionary else D.map(func(x): return x.id)):
+			if id in ["heisha", "onmyo", "yagura"]: continue   # the three paths use s_barracks / s_magic / s_arsenal
+			ok(ResourceLoader.exists("res://assets/ui/icons/s_%s.svg" % id), "symbol for " + id)
 	print("UI ", "PASS" if fails.is_empty() else "FAIL " + str(fails))
 	quit(0 if fails.is_empty() else 1)
 

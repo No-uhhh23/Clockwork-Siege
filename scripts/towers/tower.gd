@@ -475,7 +475,14 @@ func _castle_k(fn: StringName) -> float:
 static var _ck_of: Node = null; static var _ck_has := false
 
 static var _xk0 := 0.0   # the two table factors of credit()'s XP share
-## called by Enemies.damage for every point dealt by this tower
+## credit()'s factors that are the same for every tower all step (KsShots.credit): [Meta.xp_mul, the horde and castle share]
+static func xp_shares() -> PackedFloat64Array:
+	var M := KsU.node("Meta"); var W := KsU.node("Waves"); var S: Variant = W.get("siege") if W else null; var C := KsU.node("Castle")
+	if _xk0 == 0.0: _xk0 = float(KsU.data().table("b6_hp").ram) * float(KsU.data().table("horde").txp)
+	return PackedFloat64Array([1.0 * (float(M.xp_mul) if M else 1.0), 1.0 / (_xk0 * (float(S.mul()) if S != null and S.has_method(&"mul") else 1.0)),
+		float(C.vet_k()) if C and C.has_method(&"vet_k") else 1.0])
+
+## called by Enemies.damage for every point dealt by this tower (KsShots.credit is its copy for a tower's plain shots)
 func credit(dmg: float, e: Variant = null, dot := false) -> void:
 	if not (dmg > 0): return
 	var M := KsU.node("Meta")

@@ -18,6 +18,8 @@ var shown := 0               # instances drawn now
 var ends := PackedFloat32Array()
 var last_end := 0.0
 var dirty := false
+var nat: Object = null       # KsFx keeps q, n, ends, last_end and dirty instead (see FxPool)
+var id := -1
 
 static func seg_mesh() -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
@@ -39,6 +41,8 @@ func _init(owner: Node, parent: Node, cap_: int) -> void:
 	parent.add_child(mmi)
 	ends.resize(cap); rid = mm.get_rid()
 	RenderingServer.multimesh_instance_set_transform(rid, 0, Transform3D())   # the server sets up its row cache now, not at the first birth
+	nat = owner._nf
+	if nat: id = nat.pool(rid, cap, false)
 
 static func beam_w(s: float, B: Dictionary) -> float:
 	var fin: float = B.get("fin", 0.0); var fade: float = B.get("fade", 0.0)
@@ -73,6 +77,7 @@ func add(pts: Array, width: float, col: Array, life: float, taper: Variant = tru
 
 func seg(ax: float, ay: float, az: float, bx: float, by: float, bz: float, w0: float, w1: float, col: Array, life: float,
 		k0 := 1.0, k1 := 1.0, jitter := 0.0, seed := 0.0, j := 0, flags := 0.0, delay := 0.0) -> void:
+	if nat: nat.seg(id, ax, ay, az, bx, by, bz, w0, w1, col, life, k0, k1, jitter, seed, j, flags, delay); return
 	var now: float = fx.now
 	var i := q
 	if ends[i] > now and not fx.pri: return
@@ -87,6 +92,12 @@ func seg(ax: float, ay: float, az: float, bx: float, by: float, bz: float, w0: f
 	dirty = true
 
 func flush(now: float) -> void:
+	if nat:
+		var m: int = nat.flush(id, now)
+		if m < 0: return
+		mat.set_shader_parameter("now", now)
+		if shown != m: shown = m; mm.visible_instance_count = m; mmi.visible = m > 0
+		return
 	if n == 0: return   # nothing alive, nothing drawn
 	mat.set_shader_parameter("now", now)
 	if now >= last_end and not dirty:
@@ -96,5 +107,6 @@ func flush(now: float) -> void:
 	if shown != n: shown = n; mm.visible_instance_count = n; mmi.visible = true
 
 func clear() -> void:
+	if nat: nat.clear(id)
 	n = 0; q = 0; shown = 0; last_end = 0.0; dirty = false; ends.fill(0.0)
 	mm.visible_instance_count = 0; mmi.visible = false

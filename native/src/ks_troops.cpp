@@ -1,4 +1,5 @@
 #include "ks_troops.h"
+#include "ks_foe_step.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
@@ -28,6 +29,7 @@ void KsTroops::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("separate", "list", "cu", "units", "cap_on", "cx", "cz", "cr"), &KsTroops::separate);
 	ClassDB::bind_method(D_METHOD("set_solids", "xzr", "wall_r", "outer_r", "world", "units", "enemies"), &KsTroops::set_solids);
 	ClassDB::bind_method(D_METHOD("squad", "numbers"), &KsTroops::squad);
+	ClassDB::bind_method(D_METHOD("weapon", "shots", "t", "R", "T", "fx", "detect", "spd"), &KsTroops::weapon);
 	ClassDB::bind_method(D_METHOD("think", "u", "dt"), &KsTroops::think);
 	ClassDB::bind_method(D_METHOD("push", "u", "r"), &KsTroops::push);
 }
@@ -162,6 +164,14 @@ static inline Object *obj(const Variant &v) { return v.get_type() == Variant::OB
 
 // Units._think for a living warrior or automaton that nobody leads: timers, holding foes, where to go, walking, facing.
 // -1: not one of those, nothing touched, the GDScript does it. Else bits: 1 it may shoot or strike now (Units._act), 2 near the captain
+// with squad(): what its warriors shoot with. R: the ranged numbers, or null
+void KsTroops::weapon(Object *shots, Object *t, const Variant &R, const Dictionary &T, const Dictionary &fx, bool detect, const Dictionary &spd) {
+	A.shots = shots ? Object::cast_to<KsShots>(shots) : nullptr;
+	if (A.shots && !A.shots->grid) A.shots = nullptr;
+	A.t = t; A.R = R.get_type() == Variant::DICTIONARY ? Dictionary(R) : Dictionary(); A.T = T; A.fx = fx; A.detect = detect; A.spd = spd;
+	A.rate = A.R.is_empty() ? 1.0 : double(A.R[String("rate")]);
+}
+
 int KsTroops::think(Object *u, double dt) {
 	const SN &S = *sn;
 	const double t_spd = f(u, S.t_spd);
@@ -289,6 +299,24 @@ int KsTroops::think(Object *u, double dt) {
 		if (Q.r_spin != 0.0) u->set(S.spin_k, KsWorld::clampd(f(u, S.spin_k) + dt * (fire_t > 0 ? 1.0 / Q.r_spin : -0.8), 0, 1));
 		if (fire_t > 0) u->set(S.fire_t, fire_t - dt);
 	}
+	const int near = near_cap ? 2 : 0;
+	if (A.shots && !cap && !Q.busy && !(Q.ranged && Q.volley)) {   // Units._act for a common warrior: its shot, then whether anything is near enough to strike
+		if (own && ranged_cd <= 0) {
+			const double k = Q.r_spin != 0.0 ? 0.18 + 0.82 * f(u, S.spin_k) : 1.0;
+			const int r = A.shots->shoot(u, A.t, A.R, A.T, A.fx, A.detect, A.spd, units);
+			if (r < 0) return 1 | near;
+			if (r) { u->set(S.ranged_cd, 1.0 / (A.rate * k)); u->set(S.fire_t, 0.6); }
+			else u->set(S.ranged_cd, 0.2);
+		}
+		if (atk_cd > 0) return near;
+		Variant v2 = held.size() ? Variant(held[0]) : u->get(S.target);
+		Object *q = obj(v2);
+		if (q && !held.size() && !b(q, S.alive)) q = nullptr;
+		if (q && (q->get(S.big).booleanize() || hyp(f(q, S.x) - x, f(q, S.z) - z) <= reach_of(q, arm) + 1.0)) return 4 | near;
+		if (A.shots->grid->best(x, z, arm + 0.6, 3, A.detect, true, Variant(), 0.0, false, nullptr) >= 0) return 4 | near;
+		u->set(S.atk_cd, 0.1);
+		return near;
+	}
 	const bool act = atk_cd <= 0 || Q.busy || (Q.ranged && Q.volley) || (ranged_cd <= 0 && (own || (cap && shoots)));
-	return (act ? 1 : 0) | (near_cap ? 2 : 0);
+	return (act ? 1 : 0) | near;
 }

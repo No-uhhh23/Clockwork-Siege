@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --headless --path . --script tests/surge_fx_profile.gd -- [--n=300] [--steps=600] [--realm=3] [--seed=7] [--hz=60]
 ##     [--tier=high] [--enh=12] [--chain=24] [--every=20] [--barracks=10] [--vow=1]
 ## --barracks=N: the first N plots hold barracks (each evolved along another line; --vow=1: up to a vow) instead of guns.
+## --line=kikanju (or a vow, renka): every barracks holds that kind. Every 100 steps it prints how much is lying about.
 ## --troops=gd: the troops' own GDScript instead of KsTroops (the same battle either way, compare in a parity copy).
 ## --chain=N: every so many steps the N foes nearest one of them bleed at 1 hp and it is killed: a blood-bloom chain, timed as "~chain".
 ## Also prints the tower damage, kills, shots and sounds, so a speed change that alters play shows up.
@@ -22,7 +23,7 @@ func horde(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12; var chain := 0; var every := 20; var barracks := 0; var vow := false
+	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12; var chain := 0; var every := 20; var barracks := 0; var vow := false; var line := ""
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -35,6 +36,7 @@ func _init() -> void:
 			"tier": tier = kv[1]
 			"enh": enh = int(kv[1])
 			"barracks": barracks = int(kv[1])
+			"line": line = kv[1]
 			"vow": vow = kv[1] == "1"
 			"troops": root.get_node("Units").native_on = kv[1] != "gd"
 			"chain": chain = int(kv[1])
@@ -64,7 +66,9 @@ func _init() -> void:
 		var t: Tower = TW.create(p)
 		if bi < barracks:   # lines spread over the troop kinds: 12 of them before one repeats
 			t.choose("heisha", false)
-			for lv in (3 if vow else 2) if bi != 0 or vow else 0:
+			if line:
+				for id in _way(T, line): t.kp = 1e5; t.choose(id, false)
+			else: for lv in (3 if vow else 2) if bi != 0 or vow else 0:
 				var opts: Array = t.options()
 				if opts.is_empty(): break
 				t.kp = 1e5; t.choose(opts[[bi, bi / 3, bi][lv] % opts.size()], false)
@@ -100,6 +104,7 @@ func _init() -> void:
 	var links := 0; var chains := 0
 	for step in steps:
 		horde(n)
+		if step % 100 == 99: _pile(step, tab)
 		if chain and step % every == every / 2:
 			var kc: int = B.stats.kills
 			_chain(chain, TW.list[0], T, tab)
@@ -158,3 +163,25 @@ func _chain(n: int, t: Tower, T: Dictionary, tab: Dictionary) -> void:
 	var t0 := Time.get_ticks_usec()
 	E.damage(c, 10.0, "magic", t)
 	_add(tab, "~chain", t0)
+
+## the choices from heisha to a form or vow
+func _way(T: Dictionary, id: String) -> Array:
+	var way: Array = []
+	if not T.has(id):
+		for f in T: if id in T[f].get("vows", []): way = [id]; id = f; break
+	while id != "heisha": way.push_front(id); id = T[id].parent
+	return way
+
+## what is lying about, and what the last 100 steps cost by system
+func _pile(step: int, tab: Dictionary) -> void:
+	var L: Node = root.get_node("Loot"); var C: Node = root.get_node("Combat"); var o := []
+	for p in L.get_property_list() + C.get_property_list() + root.get_node("FX").get_property_list() + root.get_node("Ground").get_property_list():
+		for nd in [L, C, root.get_node("FX"), root.get_node("Ground")]:
+			var v: Variant = nd.get(p.name)
+			if (v is Array or v is Dictionary) and v.size() > 30 and not ("%s.%s %d" % [nd.name, p.name, v.size()]) in o: o.append("%s.%s %d" % [nd.name, p.name, v.size()])
+	var c := []
+	for k in ["Towers.update", "Combat.update", "Loot.update", "FX.update", "~Enemies.update"]:
+		var a: Array = tab[k].slice(-100); var m := 0.0
+		for q in a: m += q
+		c.append("%s %.1f" % [k, m / a.size() / 1000.0])
+	print("PILE %d: %s | shots %d | %s | nodes %d objs %d" % [step + 1, ", ".join(c), C.projs.size(), ", ".join(o), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT)])

@@ -1,9 +1,13 @@
 #include <gdextension_interface.h>
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
+#include "ks_coins.h"
 #include "ks_crowd.h"
 #include "ks_foe_step.h"
+#include "ks_fx.h"
 #include "ks_load.h"
+#include "ks_interp.h"
+#include "ks_proj.h"
 #include "ks_troops.h"
 #include "ks_shots.h"
 
@@ -11,8 +15,13 @@ using namespace godot;
 
 void initialize_ksnative(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) return;
+	GDREGISTER_CLASS(KsCoin);
+	GDREGISTER_CLASS(KsCoins);
 	GDREGISTER_CLASS(KsCrowd);
 	GDREGISTER_CLASS(KsFoeStep);
+	GDREGISTER_CLASS(KsFx);
+	GDREGISTER_CLASS(KsProj);
+	GDREGISTER_CLASS(KsInterpN);
 	GDREGISTER_CLASS(KsShots);
 	GDREGISTER_CLASS(KsLoad);
 	GDREGISTER_CLASS(KsTroops);

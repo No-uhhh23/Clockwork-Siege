@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
+#include "ks_shots.h"
 #include "ks_world.h"
 #include <unordered_map>
 #include <vector>
@@ -31,6 +32,8 @@ protected:
 		int block;
 		bool cap_near, ranged, volley_kind, volley, busy;
 	} Q = {};
+	// the squad's weapon: its tower, numbers, unit type, the tower's effects (weapon(); shots null: GDScript shoots and strikes)
+	struct Arms { KsShots *shots = nullptr; Object *t = nullptr; Dictionary R, T, fx, spd; bool detect = false; double rate = 1; } A;
 	bool wet(double x, double z) const;
 	double reach_of(Object *e, double arm) const;
 
@@ -38,6 +41,7 @@ public:
 	void separate(const Array &list, Object *cu, Object *units, bool cap_on, double cx, double cz, double cr);
 	void set_solids(const PackedFloat64Array &a, double p_wall_r, double p_outer_r, Object *world, Object *p_units, Object *p_enemies);
 	void squad(const PackedFloat64Array &a);
+	void weapon(Object *shots, Object *t, const Variant &R, const Dictionary &T, const Dictionary &fx, bool detect, const Dictionary &spd);
 	int think(Object *u, double dt);
 	bool push(Object *u, double r);
 };

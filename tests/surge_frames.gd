@@ -1,6 +1,8 @@
 extends SceneTree
 ## Real game loop in a surge: per-frame CPU (process + physics) with the step split in two (--split=1) or not.
 ##   godot --headless --path . --script tests/surge_frames.gd -- [--n=400] [--frames=600] [--split=1] [--hl=3] [--fps=60]
+##     [--barracks=10: the first N plots hold barracks, each sworn to another vow] [--win=300: a report every so many frames, each on its own]
+##     [--hide=units|fx|loot|foes: that is simulated but not drawn, so two runs show what drawing it costs]
 ## Setup as tests/surge_fx_profile.gd (a tower on every plot firing into an N-foe horde topped up as it dies), then the
 ## real loop runs (Game's own physics tick, every node's _process) and each frame's process + physics CPU is recorded.
 
@@ -17,12 +19,15 @@ func horde(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 400; var frames := 600; var realm := 3; var sd := 7; var tier := "high"; var enh := 12; var split := 1; var hl := 3; var fps := 60
+	var n := 400; var frames := 600; var realm := 3; var sd := 7; var tier := "high"; var enh := 12; var split := 1; var hl := 3; var fps := 60; var barracks := 0; var win := 300; var hide := ""
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
 		match kv[0]:
 			"n": n = int(kv[1])
+			"barracks": barracks = int(kv[1])
+			"win": win = int(kv[1])
+			"hide": hide = kv[1]
 			"frames": frames = int(kv[1])
 			"realm": realm = int(kv[1])
 			"seed": sd = int(kv[1])
@@ -51,6 +56,13 @@ func _init() -> void:
 	for p in plots:
 		if p is Dictionary and p.get("tower") != null: continue
 		var t: Tower = TW.create(p)
+		if bi < barracks:
+			t.choose("heisha", false)
+			for lv in 3:
+				var opts: Array = t.options()
+				if opts.is_empty(): break
+				t.kp = 1e5; t.choose(opts[[bi, bi / 3, bi][lv] % opts.size()], false)
+			bi += 1; t.enh = enh; t.compute_stats(); continue
 		t.choose(roots[bi % roots.size()], false); bi += 1
 		for lv in 3:
 			var opts: Array = t.options().filter(func(id): return T.has(id) and T[id].st.kind != "units")
@@ -66,6 +78,7 @@ func _init() -> void:
 	Engine.max_fps = fps
 	for i in 30:
 		paused = false; await process_frame   # a new foe's intro card pauses the tree: not wanted here
+	_hide(hide)
 	var hz := float(PF.sim_hz(1.0))
 	var steps0: float = G.sim_t
 	# a frame's CPU: from its first physics tick (or its process start) to the end of the last _process (a node at the highest
@@ -80,10 +93,21 @@ func _init() -> void:
 	for f in frames:
 		horde(n); B.gate = B.gate_max; paused = false
 		await process_frame
-		if f % 100 == 99: report("so far", split, hz, fps)   # partial results, in case a time limit stops the run
-	report("all", split, hz, fps)
+		if f % win == win - 1:
+			report("%d" % (f + 1), split, hz, fps); fr.clear(); wall.clear(); rcpu.clear(); parts.clear(); kills.clear(); steps.clear()
+			var lv := 0; var mh := 0.0
+			for t in TW.list: lv += t.level
+			for e in E.list: mh += e.max_hp
+			print("FRAMES state wave %d simt %.0f coins %d troops %d lvsum %d enhp %.0f nodes %d objs %d res %d mem %.0f procs %d" % [B.wave, G.sim_t, root.get_node("Loot").coins.size(), root.get_node("Units").list.size(), lv, mh / E.list.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, get_processed_tweens().size()])
 	print("FRAMES sim time %.1f s over %d frames" % [G.sim_t - steps0, frames])
 	quit()
+
+func _hide(what: String) -> void:
+	var nd: Node = {"units": root.get_node("Units").find_child("UnitLayer", true, false), "fx": root.get_node("FX").find_child("FX", true, false),
+		"foes": current_scene.find_child("Foes", true, false)}.get(what)
+	if what == "loot": for m in root.find_children("loot_*", "MultiMeshInstance3D", true, false): m.layers = 0
+	elif nd is Node3D: nd.visible = false
+	elif what != "": print("FRAMES nothing to hide for ", what)
 
 func report(what: String, split: int, hz: float, fps: int) -> void:
 	var frames := fr.size()

@@ -52,6 +52,7 @@ var _W: Node = null
 var _fast := false                # living troops nobody leads think in C++ (KsTroops.think)
 var _q_roam := false
 var _q_nat := false               # ... and this squad is one of those
+var _q_shots: Object = null       # KsShots, looking at this step (a warrior's bullets, arrows, orbs and rockets leave in C++), or null
 var _seen := false                # _see_world has run in this step
 # what every troop of a squad asks for, worked out once a squad and step (_squad): nothing in it changes while its troops move
 var _q_t: Variant = null; var _q_st: Variant = null
@@ -367,6 +368,8 @@ func _see_world() -> void:
 	_W = FoeMath.sys("World")
 	_dry = _W == null or not _W.has_method(&"wet_at") or ("rivers" in _W and _W.rivers.is_empty() and _W.lakes.is_empty())
 	_fast = native_on and _nat != null and _W != null and "rivers" in _W and Enemies.native_on
+	var CB := KsU.combat()
+	_q_shots = CB.look() if _fast and CB and CB.has_method(&"look") else null
 	if not (native_on and _nat): return
 	var a := PackedFloat64Array()
 	var TW := FoeMath.sys("Towers")
@@ -519,6 +522,7 @@ func _squad_nat(t: Variant, U: Dictionary) -> void:
 		float(U.aoe) if U.get("aoe") else 0.0, float(U.standoff) if U.get("standoff") else 0.0, 1.3 if t.possessed else 1.0, int(U.get("block", 0)),
 		1.0 if rg else 0.0, 1.0 if rg and R.get("volley") else 0.0, 1.0 if _q_volley else 0.0, float(R.range) if rg else 0.0, float(R.spin) if rg and R.get("spin") else 0.0,
 		1.0 if fx.get("flameAura") or fx.get("steamCone") else 0.0, 1.0 if _q_cap else 0.0, _q_medic, C.x if _q_cap else 0.0, C.z if _q_cap else 0.0]))
+	_nat.weapon(_q_shots, t, R, ty(U.type), fx, _q_det, SPD)
 
 ## Unit.t_spd / t_scl / t_arms, once a unit
 func _new_type(u: Unit) -> void:
@@ -649,6 +653,7 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 		var k: int = _nat.think(u, dt)
 		if k >= 0:
 			if k & 1: _act(u, t, dt, volley, k & 2 != 0)
+			elif k & 4: _melee(u, t, _dmg_base(u, t, k & 2 != 0))
 			return
 	_think(u, t, dt, volley, manual)
 
@@ -764,7 +769,6 @@ func _act(u: Unit, t: Variant, dt: float, volley: bool, near_cap: bool) -> void:
 	var E := _E(); var CB := KsU.combat()
 	var R: Variant = U.get("ranged")
 	var tgt: Variant = u.held[0] if u.held.size() else (u.target if KsU.alive(u.target) else null)
-	var arm := float(U.reach) if U.get("reach") else 1.6
 	var dmg_base := _dmg_base(u, t, near_cap)
 	if R is Dictionary and volley: unit_shoot(u, t, R)
 	# batch 31: magi / archers / gunners fire on their own cadence
@@ -779,11 +783,7 @@ func _act(u: Unit, t: Variant, dt: float, volley: bool, near_cap: bool) -> void:
 		RC.dmg = float(R.dmg) * CAP_DMG; RC.volley = false; RC.rate = float(R.rate) * (1.5 if R.get("volley") else (0.7 if R.get("spin") else 1.0))
 		u.ranged_cd = 1.0 / float(RC.rate) if unit_shoot(u, t, RC) else 0.25
 	# melee (batch 36: a blow lands only on a foe within reach)
-	if u.atk_cd <= 0:
-		var victim: Variant = tgt if tgt and CB.body_d(tgt, u.x, u.z) <= _reach(arm, tgt) + 1.0 else null
-		if victim == null: victim = E.find(u.x, u.z, arm + 0.6, "close", {"detect": _q_det, "ground": true})
-		if victim: u.atk_cd = 1.0; strike(u, t, victim, dmg_base)
-		else: u.atk_cd = 0.1
+	if u.atk_cd <= 0: _melee(u, t, dmg_base)
 	# steam / flame auras on colossi
 	if fx.get("flameAura") and randf() < dt * 8:
 		for e: Foe in E.in_radius(u.x, u.z, float(fx.flameAura.r)): E.damage(e, float(fx.flameAura.dps) * t.dmg_mul() * 0.125, "fire", t, {"dot": true})
@@ -791,6 +791,15 @@ func _act(u: Unit, t: Variant, dt: float, volley: bool, near_cap: bool) -> void:
 	if fx.get("steamCone") and tgt and randf() < dt * 10:
 		for e: Foe in E.in_radius(u.x + sin(u.yaw) * 3, u.z + cos(u.yaw) * 3, float(fx.steamCone.r) * 0.5): E.damage(e, float(fx.steamCone.dps) * t.dmg_mul() * 0.1, "fire", t, {"dot": true})
 		KsU.fx(&"alpha", [u.x, u.y + 3.5, u.z, sin(u.yaw) * 8, 0.5, cos(u.yaw) * 8, 0.6, 0.6, 2.2, [0.95, 0.95, 0.97], 0.4, null, -0.4, 1.2, 0, randf() * 6, 1])
+
+## the blow whose time has come: at its own foe, else the nearest one; nobody there: it looks again shortly
+func _melee(u: Unit, t: Variant, dmg_base: float) -> void:
+	var U: Dictionary = t.st.units; var arm := float(U.reach) if U.get("reach") else 1.6
+	var tgt: Variant = u.held[0] if u.held.size() else (u.target if KsU.alive(u.target) else null)
+	var victim: Variant = tgt if tgt and KsU.combat().body_d(tgt, u.x, u.z) <= _reach(arm, tgt) + 1.0 else null
+	if victim == null: victim = _E().find(u.x, u.z, arm + 0.6, "close", {"detect": _q_det, "ground": true})
+	if victim: u.atk_cd = 1.0; strike(u, t, victim, dmg_base)
+	else: u.atk_cd = 0.1
 
 ## how near a foe a blow lands: the arm's reach and the foe's own body
 func _reach(arm: float, e: Foe) -> float:
@@ -884,6 +893,9 @@ func slash_fx(u: Unit, e: Foe, big: bool) -> void:
 func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 	var st: Dictionary = t.st; var fx: Dictionary = t.fx; var E := _E(); var CB := KsU.combat()
 	var det: bool = st.get("detect", false) or _global_detect()
+	if _fast and _q_shots and not u.cap:
+		var r: int = _q_shots.shoot(u, t, R0, ty(u.type), fx, det, SPD, self)   # (-1: a weapon C++ leaves to what follows)
+		if r >= 0: return r == 1
 	var tg: Foe = E.find(u.x, u.z, float(R0.range), str(R0.get("target", "first")), {"detect": det})
 	if tg == null: return false
 	var d: float = float(R0.dmg) * t.dmg_mul()
@@ -971,12 +983,17 @@ func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 	else: KsU.fx(&"muzzle", [mx, my, mz, sy, 0, cy, 0.4 if kind == "rail" else (0.15 if R0.get("proj") == "arrow" else 0.6)])
 	if not R0.get("volley") and R0.get("sfx", true) != false:
 		u.sfx_n += 1
-		if float(R0.rate) < 4 or u.sfx_n % 3 == 0:
-			var pj := str(R0.get("proj", ""))
-			var k := "zap" if kind == "chain" else ("ray" if kind == "rail" else ("arrow" if pj == "arrow" else ("rocket" if pj == "rocket" else (("rapid" if float(R0.rate) > 4 else "gun") if pj == "bullet" else ("bloodcast" if fx.get("unitBlood") else ("fireball" if pj == "fireball" else ("voidcast" if pj == "void" else "orb")))))))
-			KsU.sfx(UNIT_SFX.get(k, "arrow"), {"x": u.x, "z": u.z, "tower": t, "possessed": t.possessed, "gainK": 0.55 if k == "ray" else 1.0})
+		if float(R0.rate) < 4 or u.sfx_n % 3 == 0: _shot_sfx(u, t, R0)
 	u.lunge_t = 0.15 if float(R0.rate) > 4 else 0.5
 	return true
+
+func _shot_glow(mx: float, my: float, mz: float, col: Variant) -> void: KsU.fx(&"glow", [mx, my, mz, 0.8, col if col != null else [3, 2.6, 1.6], 0.12])
+
+func _shot_sfx(u: Unit, t: Variant, R0: Dictionary) -> void:
+	var fx: Dictionary = t.fx; var kind := str(R0.get("kind", ""))
+	var pj := str(R0.get("proj", ""))
+	var k := "zap" if kind == "chain" else ("ray" if kind == "rail" else ("arrow" if pj == "arrow" else ("rocket" if pj == "rocket" else (("rapid" if float(R0.rate) > 4 else "gun") if pj == "bullet" else ("bloodcast" if fx.get("unitBlood") else ("fireball" if pj == "fireball" else ("voidcast" if pj == "void" else "orb")))))))
+	KsU.sfx(UNIT_SFX.get(k, "arrow"), {"x": u.x, "z": u.z, "tower": t, "possessed": t.possessed, "gainK": 0.55 if k == "ray" else 1.0})
 
 ## ninja, hounds, spiders: hunt on their own over the barracks ground
 func update_roamer(u: Unit, t: Variant, dt: float, dmg_base: float) -> void:
@@ -1141,6 +1158,20 @@ func _on_tier(_key: Variant, q: Dictionary) -> void:
 static func _e_out(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
 static func _e_io(t: float) -> float: t = clampf(t, 0, 1); return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
 
+var native_draw := true
+var draw_t := -1.0           # a test's own clock for the gait (seconds)
+var _draw_nat: Object = null
+
+## the squad's captain while he is possessed: his body stands where the captain does. true: it isn't drawn (he pilots it)
+func _led(u: Unit) -> bool:
+	var C := _C(); var P := _P()
+	if not (u.tower.possessed and P and P.active == u.tower): return false
+	u.x = C.x; u.z = C.z; u.y = C.y; u.yaw = C.yaw; u.spawn_t = 1.0
+	if KsU.g(C, &"pilot", null) != null: return true
+	var A: Variant = C.act   # the automaton plays its own strike when he attacks (a fresh lunge per swing)
+	if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
+	return false
+
 ## every live warrior into its type's MultiMesh (V6.2 Units.render, batch 28 blow, batch 34 gait, batch 44 far meshes)
 func render() -> void:
 	for k in _kinds: if _kinds[k]: _kinds[k].begin()
@@ -1151,16 +1182,17 @@ func render() -> void:
 	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
 	var held := get_tree().paused   # a paused battle seen from a moving camera: no steps to read a gait from
-	var now := Time.get_ticks_msec() / 1000.0
-	var C := _C(); var P := _P(); var cu: Variant = _captain_unit()
+	var now := Time.get_ticks_msec() / 1000.0 if draw_t < 0 else draw_t
+	var cu: Variant = _captain_unit()
 	var sword_sc := float(ty("sword").scale) * 2.0
+	if native_on and native_draw and _nat:   # the same loop in C++ (KsFoeStep.render_units): mirror any change
+		if _draw_nat == null: _draw_nat = ClassDB.instantiate(&"KsFoeStep")
+		_draw_nat.render_units(list, _kinds, V, lod_k, cam != null, held, now, cu, sword_sc, gait, self)
+		for k in _kinds: if _kinds[k]: _kinds[k].flush()
+		return
 	for u: Unit in list:
 		if u.dead and u.death_t <= 0: continue
-		if u.tower.possessed and P and P.active == u.tower and cu == u:
-			u.x = C.x; u.z = C.z; u.y = C.y; u.yaw = C.yaw; u.spawn_t = 1.0
-			if KsU.g(C, &"pilot", null) != null: continue
-			var A: Variant = C.act   # the automaton plays its own strike when he attacks (a fresh lunge per swing)
-			if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
+		if cu == u and _led(u): continue
 		var H := _kind(u.type)
 		if H == null: continue
 		var T := ty(u.type)
