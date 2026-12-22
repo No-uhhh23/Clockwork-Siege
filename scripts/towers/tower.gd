@@ -52,6 +52,7 @@ var sun_g: Node3D = null; var sun_k := 0.0; var sun_away := 0.0; var sun_t := -1
 var no_anim := false
 # barracks troops (the Units port owns these: V6.2 t.units / t.capUnit / t.rally / t.leadMul / t.autoDead / t.noEng)
 var units: Array = []; var cap_unit: Variant = null; var rally: Variant = null; var lead_mul := 1.0; var auto_dead := false; var no_eng := false
+var _beat := 0.0; var _arm := 0.0   # a war drum's skin struck, a trap thrower's arm swinging
 var _charge := 0.0; var _heat := 0.0; var _charge0 := NAN; var _heat0 := NAN; var _mat0: ShaderMaterial = null   # as last sent to the shader
 
 func _init(p: Variant) -> void:
@@ -121,12 +122,11 @@ func choose(id: String, anim := true) -> bool:
 	return true
 
 ## the model for a form (+vow): the exported V6.2 model with its pivots and builder metadata
-static func load_model(f: String, v: Variant) -> Dictionary:
+## from: a folder of GLB files not imported yet (tests/tower_shot.gd), "" = the game's own models
+static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	var cat := "vows" if v else "towers"; var id: String = v if v else f
-	var ps: Variant = KsU.data().model(cat, id)
-	if ps == null: return {}
-	var root := ps.instantiate() as Node3D
-	var meta: Variant = KsU.data().model_meta(cat, id)
+	var root := _scene(cat, id, from); if root == null: return {}
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/%s.json" % [from, cat, id])) if from != "" else KsU.data().model_meta(cat, id)
 	var grp: Node3D = root.find_child("group", true, false); if grp == null: grp = root
 	var m := {"root": root, "group": grp, "headG": root.find_child("headG", true, false), "gunG": root.find_child("gunG", true, false), "out": meta.get("out", {}),
 		"topY": float(meta.get("topY", 6.0)), "gunYW": float(meta.get("gunYW", 1.0)), "palette": meta.get("palette", {}), "tsc": float(meta.get("tsc", TOWER_SCALE)), "headK": float(meta.get("headK", 1.0))}
@@ -134,12 +134,41 @@ static func load_model(f: String, v: Variant) -> Dictionary:
 	if m.gunG == null: m.gunG = m.headG
 	if not m.out.has("muzzles") or m.out.muzzles.is_empty(): m.out.muzzles = [[0, 0, 1]]
 	m.base_gun_pos = (m.gunG as Node3D).position
-	# one material per tower, so its charge / heat glow is its own
-	var mat := (load("res://shaders/ks_vertex_pbr.tres") as Material).duplicate() as ShaderMaterial
-	if mat and m.palette.get("glow"): mat.set_shader_parameter("charge_col", Color(m.palette.glow))
-	for mi in root.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).material_override = mat
+	# put together from pieces (tools/models/towers.js): the branch's body for this tier, and for a vow the head and gun of its form
+	var hd: Dictionary = meta.get("hd", {})
+	if hd.has("body"): _pieces(_scene("towers", "body_" + str(hd.body), from), {"body": grp})
+	if hd.has("form"):
+		_pieces(_scene("towers", hd.form, from), {"head": m.headG, "drumMesh": m.headG, "arm": m.headG, "gun": m.gunG, "drum": m.gunG})
+		var pz := float(m.out.get("pivotZ", 0.0))
+		for c: Node3D in m.gunG.get_children(): if c.name.begins_with("gun"): c.position.z = -pz
+	for k in ["drum", "drumMesh", "arm"]:
+		var n: Node3D = grp.find_child(k, true, false); if n == null: continue
+		m[k] = n
+		if k == "drum": n.position.z = float(m.out.get("drumZ", n.position.z))
+	# one material per tower: its colours, and its own charge / heat glow
+	var mat := (load("res://shaders/ks_tower.tres" if hd.size() else "res://shaders/ks_vertex_pbr.tres") as Material).duplicate() as ShaderMaterial
+	if hd.size():
+		var pal := PackedVector3Array(); for c in hd.paint: pal.append(Vector3(c[0], c[1], c[2]))
+		mat.set_shader_parameter("pal", pal); mat.set_shader_parameter("gi", float(hd.gi))
+	if m.palette.get("glow"): mat.set_shader_parameter("charge_col", Color(m.palette.glow))
+	KsTowerMesh.use(root, mat)
 	m.mat = mat
 	return m
+
+static func _scene(cat: String, id: String, from: String) -> Node3D:
+	if from != "":
+		var doc := GLTFDocument.new(); var gs := GLTFState.new()
+		return doc.generate_scene(gs) as Node3D if doc.append_from_file("%s/%s/%s.glb" % [from, cat, id], gs) == OK else null
+	var ps: Variant = KsU.data().model(cat, id)
+	return ps.instantiate() as Node3D if ps else null
+
+## moves the named meshes of a model under a tower's own pivots
+static func _pieces(src: Node3D, to: Dictionary) -> void:
+	if src == null: push_error("Tower: a piece is missing"); return
+	for k: String in to:
+		var n: Node = src.find_child(k, true, false); if n == null: continue
+		n.owner = null; n.get_parent().remove_child(n); (to[k] as Node).add_child(n)
+	src.free()
 
 static func free_model(m: Dictionary) -> void:
 	if m.size() and is_instance_valid(m.root): m.root.queue_free()
@@ -257,19 +286,7 @@ func build_god() -> void:
 	if god_g and is_instance_valid(god_g): god_g.queue_free()
 	god_g = null
 	if not god_on or model.is_empty(): return
-	var gold := StandardMaterial3D.new(); gold.albedo_color = Color(1.0, 0.78, 0.3); gold.metallic = 1.0; gold.roughness = 0.25
-	gold.emission_enabled = true; gold.emission = Color(1.0, 0.72, 0.25); gold.emission_energy_multiplier = 2.2
-	var g := Node3D.new(); g.name = "godG"
-	var tor := TorusMesh.new(); tor.inner_radius = 1.51; tor.outer_radius = 1.69; tor.rings = 32; tor.ring_segments = 6; tor.material = gold
-	var mi := MeshInstance3D.new(); mi.mesh = tor; g.add_child(mi)
-	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.1; cone.height = 0.5; cone.radial_segments = 4; cone.material = gold
-	for i in 12:
-		var a := i / 12.0 * TAU; var c := MeshInstance3D.new(); c.mesh = cone
-		c.position = Vector3(cos(a) * 1.6, 0, sin(a) * 1.6); c.rotation = Vector3(sin(a) * PI / 2, 0, -cos(a) * PI / 2); g.add_child(c)
-	var inner := TorusMesh.new(); inner.inner_radius = 1.21; inner.outer_radius = 1.29; inner.rings = 28; inner.ring_segments = 4
-	var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = Color(str(model.palette.get("glow", "#ffcc66"))) * 3.0; inner.material = gm
-	var im := MeshInstance3D.new(); im.mesh = inner; g.add_child(im)
+	var g := MeshInstance3D.new(); g.name = "godG"; g.mesh = KsDress.part("titan"); g.material_override = model.mat
 	model.group.add_child(g)
 	var out: Dictionary = model.out
 	if out.has("godY"): g.position.y = float(out.godY); var k := float(out.get("godR", 1.6)) / 1.6; g.scale = Vector3(k, 1, k)
@@ -1434,7 +1451,7 @@ func throw_trap(pt: Vector3) -> void:
 	if Fx: for i in 8: Fx.chunks.add(muzzle_x, muzzle_y, muzzle_z, (pt.x - muzzle_x) / 0.6 + (randf() - 0.5) * 3, 8, (pt.z - muzzle_z) / 0.6 + (randf() - 0.5) * 3, 0.18, [0.25, 0.24, 0.23], 1.2, 20, 0.2)
 	q.mesh = KsU.call_sys("Units", &"trap_mesh", [self, q])
 	trap_list.append(q)
-	_sfx("trap")
+	_sfx("trap"); _arm = 1.0
 
 # ---------- linked volley (the possessed tower's overdrive turns this one's barrels toward the reticle) ----------
 func volley_fire(dt: float) -> bool:
@@ -1477,6 +1494,9 @@ func animate(dt: float) -> void:
 		var gp := g.rotation.x
 		g.position.z = float(o.get("pivotZ", model.base_gun_pos.z)) - r * cos(gp)
 		g.position.y = float(o.get("gunY", model.base_gun_pos.y)) + r * sin(gp) * 0.3
+	if model.has("drum"): (model.drum as Node3D).rotation.z += dt * (2 + spin_up * 30)   # a rotary gun's barrels
+	if model.has("drumMesh"): _beat = maxf(0, _beat - dt * 5); (model.drumMesh as Node3D).scale = Vector3.ONE * (1 + 0.12 * _beat)
+	if model.has("arm"): _arm = maxf(0, _arm - dt * 2.2); (model.arm as Node3D).rotation.x = (-1.3 * sin((1 - _arm) * PI) if _arm > 0 else 0.0) - 0.2
 	if o.get("float"): g.position.y = float(o.get("gunY", 1.0)) + sin(KsU.combat().sim_t * 1.6 + x) * 0.12
 	if model.mat:
 		var want := (0.8 + 0.2 * sin(KsU.combat().sim_t * 6)) * (1.6 if over_t > 0 else 1.0) if possessed else flash_t * 1.5
@@ -1495,7 +1515,7 @@ func update_aura_pulse(dt: float) -> void:
 		var pu: Dictionary = st.pulse
 		pulse_t -= dt * rate_mul()
 		if pulse_t <= 0:
-			pulse_t = float(pu.every)
+			pulse_t = float(pu.every); _beat = 1.0
 			var r := float(pu.r) * (1.25 if possessed else 1.0)
 			var d := float(pu.dmg) * dmg_mul() * (1 + tempo * 0.03)
 			for e in C.near(x, z, r):

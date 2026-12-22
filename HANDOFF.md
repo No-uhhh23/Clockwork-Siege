@@ -7,6 +7,8 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. Open: troops. See "HD mob models".
 
+**HD towers: IN PROGRESS (Dec 22).** Bodies, material, decorations and the first six tops are done; open: the other 42 tops and the vow parts. See "HD towers".
+
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
 **Phase 1: foundation (DONE, Dec 20).** The port's rule: *export, don't translate*. Everything V6.2 *builds* (models, data
@@ -459,7 +461,7 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   Spirit Charge and Night Parade run along World.paths like V6.2. towers_battle_test checks both overdrives.
   Chunk 4 (Dec 21): `tower_dress.gd` (class KsDress): V6.2 buildModules, what a tower wears per reinforcement / star (vpw, max 24):
   banners, torches / braziers, standard, palisade (barracks, traps, auras), orbiting gems + crystals + halo (shrines), drums /
-  mantlet / vents or rope + bolt boxes (guns). A tiny MB-style builder keeps V6.2's numbers. `Tower.build_modules()` runs on
+  mantlet / vents or rope + bolt boxes (guns). Since Dec 22 its pieces are HD meshes (`dress.js`). `Tower.build_modules()` runs on
   rebuild, enhance, stars, TITAN, restore. The batch-39 rotor was retired by V6.2 batch 41 (no extra barrels), so none.
   `tests/towers_shot.gd -- --set=dress` -> shots/towers_dress.png.
 - **Brief 13, FX + sound parity (Dec 21)**: a call-site pass over V6.2 sections 15, 16, 22 (TowerUp included). Combat: projectile glow +
@@ -1098,6 +1100,21 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
   1,578k -> 1,640k (they were 3,231k before the shadow shapes). **Not measured on the RTX 3060 Ti** (no runs on Noah's PC); there 400 foes
   took 2-4 ms before. No per-foe script work was added. Low and Lite draw the first distance mesh even up close.
 - `tests/mob_shot.gd` takes close-up sheets. `frac_bake.gd -- --ids=a,b` bakes only those foes.
+
+## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
+
+Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
+- **Pieces**: `Tower.load_model` puts a tower together: the branch's body for its tier (`body_A1`..`body_C4`), the form's head + gun, a vow's own extras,
+  all in one material `shaders/ks_tower.tres`. One mesh serves every palette: vertices carry a colour *name* (UV2.y = 100 + surface * 64 + slot), the
+  sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
+- **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
+  All 150 towers are rebuilt on it; tops without their own file keep V6.2's shape, smoothed.
+- **Fixed on the way**: the Rotary Gun, War Drums and Caltrop Engine families (12 models) had lost their sidecar's `out` (muzzles, aim) in the export; they have it
+  again, and their moving parts move: rotary barrels spin (`spin_up`), the war drum beats, the caltrop arm throws.
+- **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
+  the same total). Shadows come from light stand-ins (`KsTowerMesh.bake_shadow`, by models_pack), LOD bias 0.55. 2-4 meshes a tower. Not measured on the RTX.
+- Tests: towers_test 84/84, towers_battle, smoke, ui. Pictures: project files port/towers/hd/.
+- **Open**: 8 tier-2 and 34 tier-3 tops, and the vow parts (`VP_*.js`): split into parallel threads.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 

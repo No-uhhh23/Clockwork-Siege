@@ -42,7 +42,7 @@ window.HD = (() => {
       const cu = matOf(vi), w = cu.e > 0.2 ? 0 : sm(0.13, 0.5, cx[i]) * wk, k = 1 + w * (0.25 + 0.45 * cu.m), a = w * 0.02;
       this.P.push(P[i].x, P[i].y, P[i].z); this.N.push(n.x * s, n.y * s, n.z * s);
       this.C.push(Math.min(1, cu.c[0] * k + a), Math.min(1, cu.c[1] * k + a), Math.min(1, cu.c[2] * k + a)); this.F.push(Math.max(0.12, cu.r - w * 0.14), cu.m, cu.e);
-      this.SC.push(...this.spinC); this.SA.push(...this.spinA); this.PT.push(this.part);
+      this.SC.push(...this.spinC); this.SA.push(...this.spinA); this.PT.push(this.part); if (this._cu) this._cu.push(cu);   // (_cu: tower_kit.js, which paint each vertex got)
     };
     T.forEach((t, f) => { if (fn[f].lengthSq() < 1e-26) return; put(t[0], t[3], f, 1); put(t[1], t[4], f, 1); put(t[2], t[5], f, 1); if (o.two) { put(t[0], t[3], f, -1); put(t[2], t[5], f, -1); put(t[1], t[4], f, -1); } });
     return this;
