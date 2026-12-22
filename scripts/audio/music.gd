@@ -21,7 +21,7 @@ const SCORE_DIR := "res://assets/music/score/"
 const LAYERS := {
 	"drive": {"on": 0.13, "off": 0.085, "fin": 0.35, "fout": 5.0, "lo": 1.35, "hi": 1.2},
 	"war": {"on": 0.38, "off": 0.26, "fin": 0.12, "fout": 3.5, "lo": 0.72, "hi": 1.0},
-	"epic": {"on": 0.55, "off": 0.42, "fin": 0.08, "fout": 4.0, "lo": 0.85, "hi": 1.0}}
+	"epic": {"on": 0.55, "off": 0.42, "fin": 0.08, "fout": 4.0, "lo": 0.85, "hi": 1.1}}
 const LAYER_MIN := 6.0               # a layer that came in stays at least this long
 const BOSS_OF := ["oni", "ryu", "shogun"]   # realms 1-4, 5-8, 9-12
 const STING_ROOT := 38
@@ -271,7 +271,7 @@ func _voice(off: float, when: float, fade_in: float, rate: float = 1.0, tr: Dict
 	v.sync.stream_count = parts.size()
 	for i in parts.size(): v.sync.set_sync_stream(i, parts[i])
 	if tr.has("layers"):
-		for l in tr.layers: v.g[l] = 1.0 if l == "calm" else 1.2 if l == "b0" else 0.0
+		for l in tr.layers: v.g[l] = 1.0 if l == "calm" else 1.1 if l == "b0" else 0.0
 	v.p = AudioStreamPlayer.new()
 	v.p.bus = &"Score"
 	v.p.stream = v.sync
@@ -687,7 +687,7 @@ func _heat(dt: float) -> void:
 
 func _direct() -> void:
 	if T.has("layers"):   # the layers carry the pace (_layers); here only the level and the menus' muffling
-		var lv := 0.6
+		var lv := lerpf(0.6, 0.71, _ss(0.5, 0.95, intensity))   # a surge's explosions duck the music a few dB: it leans back in
 		var cut := 22000.0
 		if get_tree().paused:
 			cut = 800.0 if feed.pause_open else 3600.0

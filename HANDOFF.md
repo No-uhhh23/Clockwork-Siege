@@ -726,7 +726,7 @@ Noah: "much more epic and in tune with the moment, so it heats up and cools off 
   A layer comes in on the next bar line (epic and the boss with a `_lift` blow), stays at least 6 s and leaves in 3.5-5 s. Between waves
   only the calm layer is left, and the drums stir 9 s before the next wave (16 s before a boss). Boss: own piece on the next bar;
   b1 under half its health, b2 under a quarter; the realm's piece returns when it falls. `Music.hold(true/false)` = silence for a cinematic.
-- **Levels** at default sliders (LUFS): calm -27, light -26, full -23, surge -20, boss -21 to -19, victory -21. Effects aim at -17 in a
+- **Levels** at default sliders (LUFS): calm -27, light -26, full -23, surge -19 (-21 in a real 300-foe surge, where the explosions duck it), boss -21 to -18, victory -21. Effects aim at -17 in a
   surge (agreed with the sound-effects thread). The title record is turned down to match (`REC_LV`).
 - **Cost:** 4 layers = 0.9 % of one core on the audio thread (cloud vCPU), director 0.03 ms a frame. assets/music 86 -> 74 MB.
 - **Stingers:** one set in D (`stings/<name>.ogg`), pitched to the playing key; the koto runs are still played live.

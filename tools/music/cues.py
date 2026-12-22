@@ -122,6 +122,7 @@ if __name__ == "__main__":
         if name in ("victory",): y *= 10 ** ((-15.0 - lufs(y)) / 20)
         sf.write(f"{out}/stings/{name}.wav", y.T, SR, subtype="FLOAT")
         if name != "victory": g = round(g * (.75 if s.sec < 2.5 else .6), 3)     # long ones are dense: they sit in the score, not on it
+        if name in ("levelUp", "upgrade", "vow", "vowOpen", "castleUp", "enshrine", "unlock", "gearGet"): g = round(g * .65, 3)   # building happens in the calm
         meta[name] = dict(g=g, dur=round(y.shape[1] / SR, 3))
         print(name, meta[name], round(float(lufs(y)), 1))
     json.dump(meta, open(out + "/stings/meta.json", "w"), indent=1)

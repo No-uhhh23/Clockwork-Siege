@@ -15,10 +15,13 @@ const AIR := [20500.0, 5200.0, 2200.0, 950.0]   # V6.2's air: 14000 * (AUD_AIR /
 ## Under Movie Maker (--write-movie) the audio is mixed frame by frame, so the clock follows the frames instead.
 ## Sims that run faster than life (tests/music_heat.gd) set `sim_now` and drive it themselves.
 static var sim_now := -1.0
+static var _movie_dt := 0.0
 static func now() -> float:
 	if sim_now >= 0.0: return sim_now
 	if Engine.get_write_movie_path() != "":
-		return Engine.get_process_frames() / float(ProjectSettings.get_setting("editor/movie_writer/fps", 60))
+		if _movie_dt <= 0.0 and Engine.get_process_frames() > 1:   # --fixed-fps wins over the project setting: ask a real frame
+			_movie_dt = (Engine.get_main_loop() as SceneTree).root.get_process_delta_time() / maxf(0.01, Engine.time_scale)
+		return Engine.get_process_frames() * (_movie_dt if _movie_dt > 0.0 else 1.0 / float(ProjectSettings.get_setting("editor/movie_writer/fps", 60)))
 	return Time.get_ticks_usec() / 1000000.0
 
 ## Web Audio's setTargetAtTime as a per-frame step: move v toward target with time constant tc.
