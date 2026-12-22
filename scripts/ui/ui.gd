@@ -1074,8 +1074,8 @@ func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Di
 			var big := rar in ["legendary", "epic", "elite"]
 			var snd := "gearDrop" if big else "confirm" if rar == "rare" else "ui"
 			var o := {"rarity": "legend" if rar in ["legendary", "elite"] else "epic", "x": 0, "z": 0}
-			var my := v
-			get_tree().create_timer(0.42 + i * 0.2, true, false, true).timeout.connect(func(): if is_instance_valid(my) and choice_open: Nb.do("Sfx", "play", [snd, o]))
+			var my: WeakRef = weakref(v)   # held weakly: a pick before the timer frees v, and a freed capture errors ("Lambda capture at index 0 was freed")
+			get_tree().create_timer(0.42 + i * 0.2, true, false, true).timeout.connect(func(): if my.get_ref() and choice_open: Nb.do("Sfx", "play", [snd, o]))
 	v.add_child(h)
 	Nb.sfx("vowOpen")
 	var bt := [Kit.btn("Not now", "", func(): close_choice(); Bus.emit("choiceCancel"))]
