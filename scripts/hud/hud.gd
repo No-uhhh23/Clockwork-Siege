@@ -169,14 +169,14 @@ func build() -> void:
 	_anchor(stack, 0.5, 0, 0, 72, true); root.add_child(stack)
 	boss_col = Kit.vbox(6); boss_col.custom_minimum_size.x = 520; boss_col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(boss_col)
-	goal_l = Kit.rich("", 16, Kit.PAPER); goal_l.visible = false
+	goal_l = Kit.on_world(Kit.rich("", 17, Kit.PAPER)); goal_l.visible = false
 	stack.add_child(goal_l)
 	toasts = Kit.vbox(6)
 	stack.add_child(toasts)
 	banner_l = Control.new(); banner_l.set_anchors_preset(Control.PRESET_FULL_RECT); banner_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner_l)
 	cards = Kit.vbox(6); _anchor(cards, 0, 0, 16, 64); cards.custom_minimum_size.x = 300; root.add_child(cards)
-	key_l = Kit.rich("", 15); key_l.visible = false; key_l.custom_minimum_size.x = 520
+	key_l = Kit.on_world(Kit.rich("", 16)); key_l.visible = false; key_l.custom_minimum_size.x = 520
 	_anchor(key_l, 0.5, 1, 0, -210, true); root.add_child(key_l)
 	# --- the war drum: calls the next wave (it starts by itself when the ring runs out)
 	ready_btn = Button.new()
@@ -193,11 +193,11 @@ func build() -> void:
 	ready_btn.add_child(ready_l)
 	_anchor(ready_btn, 0.5, 1, 0, -150, true); root.add_child(ready_btn)
 	auto_btn = CheckButton.new(); auto_btn.text = "Auto-skip break  [J]"
-	auto_btn.add_theme_font_size_override("font_size", 13)
+	auto_btn.add_theme_font_size_override("font_size", 15)
 	auto_btn.toggled.connect(func(on): if Nb.node("Battle") and Nb.node("Battle").has_method("setAuto"): Nb.do("Battle", "setAuto", [on]) else: Save.settings().autoWave = on)
 	_anchor(auto_btn, 0.5, 1, 0, -112, true); root.add_child(auto_btn)
 	# --- left: the way out, the captain
-	exit_l = Kit.rich("", 15); exit_l.custom_minimum_size.x = 300; exit_l.visible = false
+	exit_l = Kit.on_world(Kit.rich("", 16)); exit_l.custom_minimum_size.x = 300; exit_l.visible = false
 	_anchor(exit_l, 0, 1, 18, -170); root.add_child(exit_l)
 	cap_card = Kit.panel(0, "Strip"); cap_card.custom_minimum_size.x = 290
 	cap_k = Kit.label("⚔", 22, Kit.GOLD2); cap_n = Kit.label("You", 14)
@@ -288,6 +288,7 @@ func title_card() -> void:
 	var v := Kit.vbox(4)
 	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var b := Kit.label(reg.get("name", "").to_upper(), 16, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Kit.on_world(a); Kit.on_world(b)
 	v.add_child(a); v.add_child(b)
 	_anchor(v, 0.5, 0.3, 0, 0, true)
 	banner_l.add_child(v)
@@ -344,9 +345,9 @@ func _banner_node(jp: String, en: String, extra: String, cls: String) -> Control
 	a.add_theme_constant_override("outline_size", 8); a.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
 	v.add_child(a)
 	if jp != "":
-		var b := Kit.label(jp, 20, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(b)
+		var b := Kit.label(jp, 20, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(Kit.on_world(b))
 	if extra != "":
-		var x := Kit.rich("[center]%s[/center]" % extra, 16, Kit.PAPER); x.custom_minimum_size.x = 700; v.add_child(x)
+		var x := Kit.rich("[center]%s[/center]" % extra, 16, Kit.PAPER); x.custom_minimum_size.x = 700; v.add_child(Kit.on_world(x))
 	_anchor(v, 0.5, 0.24, 0, 0, true)
 	return v
 
@@ -433,7 +434,7 @@ func update(dt: float) -> void:
 	var m: Variant = Nb.v("Battle", "map")
 	var W: int = int(m.waves) if m is Dictionary and m.has("waves") else 50
 	var w := int(Nb.v("Battle", "wave", 0))
-	var wn := "%d[color=#a89c86][font_size=12]∞[/font_size][/color]" % w if Nb.v("Battle", "free", false) else "%d[color=#a89c86][font_size=12]/%d[/font_size][/color]" % [maxi(w, 0), W]
+	var wn := "%d[color=#bdb19b][font_size=14]∞[/font_size][/color]" % w if Nb.v("Battle", "free", false) else "%d[color=#bdb19b][font_size=14]/%d[/font_size][/color]" % [maxi(w, 0), W]
 	if _c.get("wave") != wn: _c.wave = wn; wave_l.text = wn
 	# gold
 	var gv := floori(float(Nb.v("Loot", "gold", 0.0)))
@@ -509,7 +510,7 @@ func _update_ready() -> void:
 	if _c.get("ready") != key:
 		_c.ready = key
 		ready_btn.visible = show; auto_btn.visible = show
-		ready_l.text = "[b]%s[/b]  [key]Enter[/key]%s" % [label, "\n[color=#a89c86][font_size=12]starts by itself in %s[/font_size][/color]" % secs if secs != "" else ""]
+		ready_l.text = "[b]%s[/b]  [key]Enter[/key]%s" % [label, "\n[color=#bdb19b][font_size=14]starts by itself in %s[/font_size][/color]" % secs if secs != "" else ""]
 		ready_l.text = Kit.markup(ready_l.text, 15)
 	if show:
 		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
@@ -535,7 +536,11 @@ func _update_goal() -> void:
 		var any := towers.any(func(x): return x.get("form"))
 		var st: String = str(Nb.v("Battle", "state", ""))
 		if Nb.do("Loot", "carried", [], Nb.v("Captain", "carrying")) != null: g = "Carry the relic back into the castle to grow it"
-		elif not any: g = "Tower earned! Pick any glowing [b]+[/b] plot: walk to it and press [key]F[/key]" if fld else "Fight on foot, or click a glowing [b]+[/b] plot to build"
+		elif guide.l_active or guide.l_want(): g = ""   # First Steps is already saying it
+		elif not any:
+			var open: bool = int(Nb.v("Battle", "rights", 0)) > 0
+			if open: g = "Tower earned! Walk to any glowing plot and press [key]F[/key]" if fld else "Tower earned! Click any glowing plot to build it"
+			else: g = "Break %d more foes to earn your first tower" % maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0)))
 		elif st == "prep" and not T.get("drum"): g = "Press [key]Enter[/key] to start the first wave"
 		elif st == "between" and not T.get("walkout") and not fld: g = "Walk out with [key]W A S D[/key] to fight beside your towers"
 	if _c.get("goal") != g:
@@ -564,7 +569,7 @@ func _update_exit() -> void:
 	if _c.get("exit") != ek:
 		_c.exit = ek
 		exit_l.visible = ek != ""
-		exit_l.text = Kit.markup(ek + "\n[color=#a89c86][key]Esc[/key] pause[/color]", 15)
+		exit_l.text = Kit.markup(ek + "\n[color=#bdb19b][key]Esc[/key] pause[/color]", 15)
 
 ## tower slots: number key, form icon, tier pips
 func _update_bar() -> void:
@@ -589,7 +594,7 @@ func _update_bar() -> void:
 		b.add_theme_stylebox_override("hover", Kit._box(Color(col.darkened(0.65), 0.9), col, 1, 8, Vector4(4, 4, 4, 4)))
 		var v := Kit.vbox(1); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		var ic := Kit.icon(tw.form if ResourceLoader.exists("res://assets/ui/icons/%s.svg" % tw.form) else "yagura", Color(0.55, 0.5, 0.45) if tw.get("broken") else col, 28)
+		var ic := Kit.icon(tw.form if ResourceLoader.exists("res://assets/ui/icons/%s.svg" % tw.form) else {"A": "s_barracks", "B": "s_magic"}.get(T.br if T else "C", "s_arsenal"), Color(0.55, 0.5, 0.45) if tw.get("broken") else col, 28)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(ic)
 		var pips := Kit.label("◆".repeat(int(T.tier) if T else 1), 9, Kit.GOLD2); pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -775,8 +780,8 @@ func _update_boss() -> void:
 	for i in bosses.size():
 		var e: Variant = bosses[i]
 		var v := Kit.vbox(3)
-		var nm := Kit.label(str(e.get("name") if e.get("name") else e.def.get("name", "Great Engine")).to_upper(), 16 if i == 0 else 12, Color("#ffdccb"))
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var nm := Kit.label(str(e.get("name") if e.get("name") else e.def.get("name", "Great Engine")).to_upper(), 19 if i == 0 else 14, Color("#ffdccb"))
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; Kit.on_world(nm)
 		v.add_child(nm)
 		var pl := float(e.get("plates") if e.get("plates") else 0); var plm := float(Nb.gv(e, "platesMax", 0.0))
 		if plm > 0: v.add_child(Kit.pbar(pl / plm, Color("#c9d3dc"), 6))

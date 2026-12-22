@@ -40,6 +40,8 @@ func _ready() -> void:
 	add_child(preview)
 	apply_scale()
 	sync_audio.call_deferred()
+	# the saved fullscreen choice holds from the start (not for tools, nor when the game runs inside the editor's Game tab)
+	if Save.settings().get("fullscreen", false) and not Save.dev_on and not Engine.is_embedded_in_editor(): set_fullscreen(true)
 	Bus.on("perfAud", func(_a = null, _b = null, _c = null): sync_audio())
 
 ## Save.settings -> the audio port's own settings (Sfx.settings / Music.settings) and Perf.aud -> Sfx.settings.aud
@@ -381,7 +383,7 @@ func _map_node(i: int, nxt: bool) -> Button:
 	var pool := RELIC_DEFS.filter(func(r): return int(r.realm) == i)
 	var got := pool.filter(func(r): return Save.data.castle.relics.has(r.id)).size()
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(340, 92)
+	b.custom_minimum_size = Vector2(350, 92)
 	b.disabled = locked
 	b.tooltip_text = REGIONS.get(mp.region, {}).get("name", "") + (" · Boss: " + KsData.entry("boss_defs", mp.boss).title if mp.get("boss") else "")
 	var sb: StyleBoxFlat = Kit._box(Color(mc.darkened(0.82), 0.95), Color(mc, 0.75 if nxt else 0.35), 2 if nxt else 1, 10, Vector4(12, 8, 12, 8))
@@ -548,7 +550,7 @@ func weapons_body(v: VBoxContainer) -> void:
 	g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
 	for k in A.ORDER: g.add_child(_arms_card(A, S, k))
 	v.add_child(g)
-	v.add_child(Kit.rich("[b]Throwables[/b]  [color=#a89c86]%d a wave · they come back at the next wave · hits %s× harder[/color]" % [A.pouch_max(), str(A.POUCH.dmg)], 15))
+	v.add_child(Kit.rich("[b]Throwables[/b]  [color=#bdb19b]%d a wave · they come back at the next wave · hits %s× harder[/color]" % [A.pouch_max(), str(A.POUCH.dmg)], 15))
 	var tg := GridContainer.new(); tg.columns = 6
 	tg.add_theme_constant_override("h_separation", 8); tg.add_theme_constant_override("v_separation", 8)
 	for id in A.THROW_ORDER: tg.add_child(_throw_card(A, S, id))
@@ -621,9 +623,9 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 		if top < last: ver.add_child(Kit.label("  next at level %d" % ((top + 1) * A.ARMS_FORM), 12, Kit.DIM))
 	v.add_child(ver)
 	if top < last:
-		v.add_child(Kit.rich("[color=#a89c86]%d more to[/color] [b]%s[/b]" % [(top + 1) * A.ARMS_FORM - lv, P.stages[top + 1].name], 12))
+		v.add_child(Kit.rich("[color=#bdb19b]%d more to[/color] [b]%s[/b]" % [(top + 1) * A.ARMS_FORM - lv, P.stages[top + 1].name], 12))
 	else:
-		v.add_child(Kit.rich("[color=#a89c86]Final form · every level keeps growing it[/color]", 12))
+		v.add_child(Kit.rich("[color=#bdb19b]Final form · every level keeps growing it[/color]", 12))
 	p.add_child(v)
 	return p
 
@@ -812,8 +814,8 @@ func castle_body(v: VBoxContainer, C: Node) -> void:
 			col.add_child(_shop_card(C, k, g))
 		grid.add_child(col)
 	v.add_child(grid)
-	if hid: v.add_child(Kit.rich("[center][b]?[/b]  [b]%d more to find[/b] [color=#a89c86]· buy the line before a \"?\" %d times to open it[/color][/center]" % [hid, SHOP_CHAIN], 14))
-	v.add_child(Kit.rich("[center][color=#a89c86]Gold buys permanent upgrades · they are yours in every realm · Shift-click buys 10 · hover a card for details[/color][/center]", 13))
+	if hid: v.add_child(Kit.rich("[center][b]?[/b]  [b]%d more to find[/b] [color=#bdb19b]· buy the line before a \"?\" %d times to open it[/color][/center]" % [hid, SHOP_CHAIN], 14))
+	v.add_child(Kit.rich("[center][color=#bdb19b]Gold buys permanent upgrades · they are yours in every realm · Shift-click buys 10 · hover a card for details[/color][/center]", 13))
 	v.add_child(row([Kit.btn("Gear & armour  [U]", "m_armory", func(): Nb.sfx("ui"); mode = "none"; openInventory()),
 		Kit.btn("Weapons  [I]", "a_katana", func(): Nb.sfx("ui"); mode = "none"; openWeapons()),
 		Kit.btn("Back to battle  [O]", "m_play", func(): Nb.sfx("ui"); close_pause())]))
@@ -886,8 +888,8 @@ func controls(back: Callable = Callable()) -> void:
 	v.add_child(Kit.h2("Controls"))
 	var groups := [
 		["Village · inside the castle", [["LMB", "Select a plot (build), a tower (upgrade) or the castle"], ["RMB", "Send the captain"], ["Q", "Leap out of the castle, toward the fight"], ["U", "Upgrades: gear, captain level and stats"], ["O", "Castle upgrades (from anywhere in battle)"], ["↑ ↓ ← →", "Move the view (or right-drag, or click the minimap)"], ["Wheel", "Zoom"], ["1–0", "Towers (twice: go there)"], ["Q", "Take control of the selected tower"], ["G R T", "Upgrade (gold) · repair · change target"], ["Enter", "Start the next wave"], ["Space F", "Pause · game speed"]]],
-		["On foot", [["W A S D", "Move"], ["LMB", "Attack — keep clicking to combo, hold for a charged dash strike"], ["RMB", "Block; tap just as a foe strikes to parry"], ["Shift", "Sprint (hold)"], ["V", "Dodge roll"], ["Z", "Switch weapon: katana · bow line · sling line"], ["E", "Throw your throwable"], ["I", "Weapons menu: spend Weapon Upgrades"], ["Space", "Jump (cut in the air to plunge)"], ["F", "Build on a plot · climb a tower · command a barracks · enter the castle"], ["R", "At the castle wall: leap straight into the keep’s weapon"], ["T", "Repair the tower beside you"], ["U", "Upgrade the tower beside you"], ["O", "Castle upgrades"], ["Tab", "Map view"], ["1–0", "Leap to a nearby tower"]]],
-		["In a tower", [["LMB", "Fire"], ["RMB", "Aim (the tower fades away)"], ["Space", "Overdrive: linked towers fire where you aim (1 a wave, +1 every 5 waves)"], ["F", "Leap to a nearby tower you aim at (or the castle)"], ["H", "Leap into the castle"], ["U", "Upgrade this tower"], ["Q", "Hop down"], ["Tab", "Map view"]]]]
+		["On foot", [["W A S D", "Move"], ["LMB", "Attack: keep clicking to combo, hold for a charged dash strike"], ["RMB", "Block; tap just as a foe strikes to parry"], ["Shift", "Sprint (hold)"], ["V", "Dodge roll"], ["Z", "Switch weapon: katana · bow line · sling line"], ["R", "Throw your throwable · at the castle wall: straight into the keep’s weapon"], ["I", "Weapons menu: spend Weapon Upgrades"], ["Space", "Jump (cut in the air to plunge)"], ["F", "Build on a plot · climb a tower · command a barracks · enter the castle"], ["U", "Evolve the tower beside you"], ["G T", "Strengthen it with gold · repair it"], ["B", "War call (with a maxed banner)"], ["O", "Castle upgrades"], ["Tab", "Map view"], ["1–0", "Leap to a nearby tower"]]],
+		["In a tower", [["LMB", "Fire"], ["RMB", "Aim (the tower fades away)"], ["Space", "Overdrive: linked towers fire where you aim (1 a wave, +1 every 5 waves)"], ["F", "Leap to a nearby tower you aim at (or the castle)"], ["H", "Leap into the castle"], ["1–0", "Leap to that tower, if it is near"], ["U G", "Evolve this tower · strengthen it with gold"], ["Q", "Hop down"], ["Tab", "Map view"]]]]
 	for g in groups:
 		v.add_child(Kit.label(g[0].to_upper(), 14, Kit.GOLD2))
 		var grid := GridContainer.new(); grid.columns = 2
@@ -955,7 +957,6 @@ func settings(back: Callable = Callable()) -> void:
 	_check(disp, "outlines", "Ink outlines")
 	_check(disp, "threat", "Enemy markers")
 	_check(disp, "showFps", "Show FPS")
-	_check(disp, "pace", "Steady frame rate (120 Hz+ screens)")
 	_check(disp, "reduceFlash", "Reduce flashes")
 	v.add_child(row([Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear()),
 		Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 14),
@@ -991,8 +992,9 @@ func _slider(g: GridContainer, k: String, label: String, lo: float, hi: float, s
 	var s := HSlider.new()
 	s.min_value = lo; s.max_value = hi; s.step = step; s.value = float(S.get(k, lo))
 	s.custom_minimum_size = Vector2(150, 22)
-	var val := Kit.label(str(snappedf(s.value, step)), 14, Kit.DIM); val.custom_minimum_size.x = 40
-	s.value_changed.connect(func(x): S[k] = x; val.text = str(snappedf(x, step)); _apply_setting(k); Save.persist())
+	var fmt := func(x: float) -> String: return "%d°" % roundi(x) if k == "fov" else "%d%%" % roundi(x * 100)
+	var val := Kit.label(fmt.call(s.value), 14, Kit.DIM); val.custom_minimum_size.x = 48
+	s.value_changed.connect(func(x): S[k] = x; val.text = fmt.call(x); _apply_setting(k); Save.persist())
 	_put(g, label, s, val)
 
 func _check(g: GridContainer, k: String, label: String, after: Callable = Callable()) -> void:
@@ -1093,7 +1095,8 @@ func _card(c: Dictionary, i: int) -> Button:
 	var nm := Kit.hbox(8, [Kit.label(c.get("name", ""), 20, Kit.PAPER)])
 	if c.get("jp"): nm.add_child(Kit.label(c.jp, 16, col, Kit.jp))
 	v.add_child(nm)
-	if c.get("tag"): v.add_child(Kit.label(c.tag.to_upper(), 11, col))
+	if c.get("tag"):
+		var tg := Kit.label(c.tag.to_upper(), 12, col); tg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(tg)
 	var d := Kit.rich(c.get("desc", ""), 14 if c.get("desc", "").length() < 120 else 12, Kit.DIM)
 	d.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(d)
@@ -1202,7 +1205,8 @@ func victory(info: Dictionary) -> void:
 		v.add_child(_tile(NU.ico, NU.col, "Unlocked", "%d. %s" % [mi + 2, nx.name]))
 	if fin:
 		v.add_child(Kit.rich("[ico=m_boss] [b]The Last Castle has fallen.[/b]\nNew Game+ %d: back to realm 1 and captain level 1 · keep your gear, weapons and rank · foes tougher, more of them, harder blows · gold twice as fast" % (Save.ngp() + 1), 14))
-	var bt := [Kit.btn("Keep going · endless", "m_endless", func(): Nb.sfx("confirm"); clear(); Nb.do("Battle", "continueFree"); Nb.do("Game", "resumeControl"), "BtnRed")]
+	var bt := [Kit.btn("Keep going · endless", "m_endless", func(): Nb.sfx("confirm"); clear(); Nb.do("Battle", "continueFree"); Nb.do("Game", "resumeControl"), "BtnRed" if fin else "")]
+	if not fin: bt.push_front(Kit.btn("Next realm · %s" % MAPS[mi + 1].name, "m_play", func(): Nb.sfx("confirm"); start_battle(mi + 1, null), "BtnRed"))
 	if fin: bt.append(Kit.btn("New Game+", "m_restart", func(): ngp_ask(to_title, func(): victory(info)), "BtnGold"))
 	bt.append(Kit.btn("Campaign", "m_camp", to_title))
 	v.add_child(row(bt))
@@ -1223,10 +1227,10 @@ func defeat(info: Dictionary) -> void:
 		"The captain fell %s · start the map over" % times if info.get("hearts") else "The endless siege ends" if info.get("free") else "The castle has fallen"))
 	var chips := HFlowContainer.new(); chips.add_theme_constant_override("h_separation", 10)
 	if info.get("free"):
-		chips.add_child(Kit.chip("m_endless", "%d [color=#a89c86]+%d[/color]" % [wave, wave - W], "endless wave", "#f3d68e"))
+		chips.add_child(Kit.chip("m_endless", "%d [color=#bdb19b]+%d[/color]" % [wave, wave - W], "endless wave", "#f3d68e"))
 		chips.add_child(Kit.chip("m_rank", str(int(rec.get("free", wave))), "best on this field", "#ffd27a"))
 	else:
-		chips.add_child(Kit.chip("m_wave", "%d [color=#a89c86]/ %d[/color]" % [wave, W], "wave reached", "#f3d68e", Kit.pbar(float(wave) / W)))
+		chips.add_child(Kit.chip("m_wave", "%d [color=#bdb19b]/ %d[/color]" % [wave, W], "wave reached", "#f3d68e", Kit.pbar(float(wave) / W)))
 	chips.add_child(Kit.chip("m_ram", Kit.fmt(st.get("kills", 0)), "foes broken", "#ff8a6a"))
 	chips.add_child(Kit.chip("m_xp", "+" + Kit.fmt(info.get("cxp", 0)), "rank XP", "#74d9ff"))
 	v.add_child(chips)
@@ -1267,7 +1271,7 @@ func codex(tab := "enemies") -> void:
 				if d.get("traits") is Dictionary: tr = " · ".join(d.traits.keys().map(func(k): return TRAITS.get(k, k)))
 				var extra := ""
 				if seen and d.get("split") is Array:
-					extra = "\n[color=#a89c86]Breaks into: %s[/color]" % ", ".join(d.split.map(func(s): return "%d× %s" % [int(s[1]), KsData.entry("enemy_defs", s[0]).name]))
+					extra = "\n[color=#bdb19b]Breaks into: %s[/color]" % ", ".join(d.split.map(func(s): return "%d× %s" % [int(s[1]), KsData.entry("enemy_defs", s[0]).name]))
 				grid.add_child(_centry(seen, "enemies", d.id, d.col[1], d.name, tr, d.get("lore", "") + extra, d.size))
 		"bosses":
 			grid.columns = 2
@@ -1286,7 +1290,7 @@ func codex(tab := "enemies") -> void:
 				var desc: String = T.get("desc", "")
 				if int(T.tier) == 3 and seen:
 					var s: int = Meta.mastery_stars(id)
-					desc += "\n[color=#f3d68e]Mastery %s%s[/color] [color=#a89c86]%s kills[/color]" % ["★".repeat(s), "☆".repeat(5 - s), Kit.fmt(Save.data.mastery.get(id, 0))]
+					desc += "\n[color=#f3d68e]Mastery %s%s[/color] [color=#bdb19b]%s kills[/color]" % ["★".repeat(s), "☆".repeat(5 - s), Kit.fmt(Save.data.mastery.get(id, 0))]
 				grid.add_child(_centry(seen, "towers", id, br.color, T.name, sub, desc))
 		"vows":
 			var pal: Dictionary = KsData.table("palette")
@@ -1347,7 +1351,7 @@ func gear_card(slot: Array, refresh: Callable) -> PanelContainer:
 	var col: Color = Color(RARITY[Armory.RAR_ORDER[r]].col) if r >= 0 else Kit.DIM
 	var p := Kit.panel(0, "Chip")
 	var sb: StyleBoxFlat = p.get_theme_stylebox("panel").duplicate(); sb.border_color = Color(col, 0.6); p.add_theme_stylebox_override("panel", sb)
-	p.custom_minimum_size = Vector2(196, 0)
+	p.custom_minimum_size = Vector2(280, 0)
 	var v := Kit.vbox(6)
 	var ic := Kit.icon(Armory.ICO[s], col, 64); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
@@ -1355,7 +1359,7 @@ func gear_card(slot: Array, refresh: Callable) -> PanelContainer:
 	v.add_child(Kit.label(Armory.equipped(s).get("name", "Not found yet"), 17, col if r >= 0 else Kit.DIM))
 	v.add_child(Kit.label(RARITY[Armory.RAR_ORDER[r]].name if r >= 0 else "", 12, col))
 	var cap: int = Armory.cap()
-	v.add_child(Kit.rich("[b]+%d[/b] [color=#a89c86]/ %d now · %d max[/color]" % [int(S.u), cap, Armory.GEAR_MAX], 14))
+	v.add_child(Kit.rich("[b]+%d[/b] [color=#bdb19b]/ %d now · %d max[/color]" % [int(S.u), cap, Armory.GEAR_MAX], 14))
 	v.add_child(Kit.pbar(float(S.u) / maxf(1, cap), col, 5))
 	var stats := ""
 	var SN: Dictionary = KsData.table("gear_stat_name")
@@ -1363,16 +1367,17 @@ func gear_card(slot: Array, refresh: Callable) -> PanelContainer:
 	for k in stv:
 		if stv[k] and SN.has(k):
 			stats += "%s [color=#efe4cc]%s%s[/color]\n" % [SN[k][0], str(snappedf(stv[k] * Armory.temper_k(S) if Armory.TEMPER["keys"].has(k) else stv[k], 0.1)), SN[k][1]]
-	if stats != "": v.add_child(Kit.rich("[color=#a89c86]%s[/color]" % stats.strip_edges(), 12))
+	if stats != "": v.add_child(Kit.rich("[color=#bdb19b]%s[/color]" % stats.strip_edges(), 12))
 	var n: int = Armory.abil_n(s)
 	if n > 0:
 		var a: Array = Armory.ABIL[s][n - 1]
-		v.add_child(Kit.rich("[color=#ffd27a][ico=x_elite]%s[/color] [color=#a89c86]%s · %d of 12 awake[/color]" % [a[1], a[2], n], 12))
+		v.add_child(Kit.rich("[color=#ffd27a][ico=x_elite]%s[/color] [color=#bdb19b]%s · %d of 12 awake[/color]" % [a[1], a[2], n], 12))
 	var nh: Dictionary = Armory.next_hint(s)
-	if nh: v.add_child(Kit.rich("[color=%s]%s[/color] [color=#a89c86]from realm %d[/color]" % [RARITY[nh.rk].col, RARITY[nh.rk].name, nh.realm], 12))
+	if nh: v.add_child(Kit.rich("[color=%s]%s[/color] [color=#bdb19b]from realm %d[/color]" % [RARITY[nh.rk].col, RARITY[nh.rk].name, nh.realm], 12))
 	var up := Kit.btn("Forge  (%d)" % int(S.tok), "m_up", func(): Nb.sfx("ui"); forge(s, slot[1], refresh), "BtnGold" if int(S.tok) > 0 and int(S.u) < cap else "", 14)
 	up.disabled = int(S.tok) <= 0 or int(S.u) >= cap
 	up.tooltip_text = "Strike the upgrade on the anvil: perfect strikes temper the piece"
+	up.size_flags_vertical = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND   # the five buttons line up along the bottom
 	v.add_child(up)
 	p.add_child(v)
 	return p
@@ -1405,7 +1410,7 @@ func relics(tab := "gear", back: Callable = Callable()) -> void:
 			v.add_child(h)
 		"charms":
 			var r: Dictionary = Meta.rank_info()
-			v.add_child(Kit.chip("m_rank", "Rank %d · %s  [color=#a89c86]%s[/color]" % [r.rank, r.title, r.jp], "%s / %s XP to the next rank · every rank +1.5%% tower damage" % [Kit.fmt(r.into), Kit.fmt(r.need)], Kit.SPIRIT, Kit.pbar(r.pct, Kit.SPIRIT)))
+			v.add_child(Kit.chip("m_rank", "Rank %d · %s  [color=#bdb19b]%s[/color]" % [r.rank, r.title, r.jp], "%s / %s XP to the next rank · every rank +1.5%% tower damage" % [Kit.fmt(r.into), Kit.fmt(r.need)], Kit.SPIRIT, Kit.pbar(r.pct, Kit.SPIRIT)))
 			var g := GridContainer.new(); g.columns = 4
 			g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
 			for c in Meta.RELICS:
@@ -1414,7 +1419,7 @@ func relics(tab := "gear", back: Callable = Callable()) -> void:
 				var p := Kit.panel(0, "Chip"); p.custom_minimum_size.x = 255
 				var col: Color = Color(ci[1]) if own else Color(Kit.DIM, 0.5)
 				var t := Kit.vbox(2, [Kit.hbox(6, [Kit.label(c.name, 15, Kit.PAPER if own else Kit.DIM), Kit.label(c.jp, 13, col, Kit.jp)]),
-					Kit.rich(c.desc if own else "[color=#a89c86]Reached at rank %d[/color]" % int(c.rank), 12, Kit.DIM)])
+					Kit.rich(c.desc if own else "[color=#bdb19b]Reached at rank %d[/color]" % int(c.rank), 12, Kit.DIM)])
 				t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				var ic := Kit.icon(ci[0] if own else "m_lock", col, 36); ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 				p.add_child(Kit.hbox(10, [ic, t]))

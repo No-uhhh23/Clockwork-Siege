@@ -6,7 +6,7 @@ class_name Kit
 const INK := Color("#0c0a09"); const LAC := Color("#16110f"); const LAC2 := Color("#221915")
 const PANEL := Color(17 / 255.0, 12 / 255.0, 10 / 255.0, 0.92)
 const GOLD := Color("#d7b05a"); const GOLD2 := Color("#f3d68e"); const GOLD3 := Color("#8a6a2c")
-const SHU := Color("#b8291f"); const SHU2 := Color("#e2493a"); const PAPER := Color("#efe4cc"); const DIM := Color("#a89c86")
+const SHU := Color("#b8291f"); const SHU2 := Color("#e2493a"); const PAPER := Color("#efe4cc"); const DIM := Color("#bdb19b")
 const JADE := Color("#53dcb8"); const SPIRIT := Color("#74d9ff"); const BAD := Color("#ff5a4a")
 
 static var theme: Theme
@@ -73,7 +73,7 @@ static func make_theme() -> Theme:
 	t.set_stylebox("grabber_area_highlight", "HSlider", _box(GOLD2, Color(0, 0, 0, 0), 0, 3, Vector4(0, 3, 0, 3)))
 	t.set_stylebox("normal", "OptionButton", n.duplicate()); t.set_stylebox("hover", "OptionButton", h.duplicate())
 	t.set_stylebox("pressed", "OptionButton", p.duplicate()); t.set_stylebox("focus", "OptionButton", _box(Color(0, 0, 0, 0), Color(GOLD2, 0.6), 1, 8))
-	t.set_font_size("font_size", "OptionButton", 15)
+	t.set_font_size("font_size", "OptionButton", 16)
 	t.set_stylebox("panel", "PopupMenu", _box(Color("#16110f"), Color(GOLD, 0.5), 1, 6, Vector4(6, 6, 6, 6)))
 	t.set_color("font_color", "PopupMenu", PAPER); t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
 	t.set_stylebox("hover", "PopupMenu", _box(Color("#3d2a20"), Color(0, 0, 0, 0), 0, 4))
@@ -97,6 +97,16 @@ static func _variant(t: Theme, name: String, bg: Color, edge: Color, hov: Color,
 	t.set_color("font_color", name, fc); t.set_color("font_hover_color", name, fc); t.set_color("icon_normal_color", name, fc)
 
 # ---------------- builders ----------------
+## Small text is a size or two bigger than V6.2's: it was drawn for a monitor at arm's length, and the game is also played on a TV
+## across the room (11 -> 14, 13 -> 15, 15 -> 16; 17 and up unchanged). Every builder below goes through it.
+static func fs(size: int) -> int: return size if size >= 17 else maxi(14, size + (2 if size < 14 else 1))
+
+## Text that stands straight on the 3D view (no panel behind it) gets a dark edge, so it reads on bright grass and sky
+static func on_world(c: Control) -> Control:
+	c.add_theme_constant_override("outline_size", 6)
+	c.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02, 0.85))
+	return c
+
 static func tex(id: String) -> Texture2D:
 	if not _ico.has(id):
 		var p := "res://assets/ui/icons/%s.svg" % id
@@ -116,7 +126,7 @@ static func icon(id: String, col: Variant = GOLD2, px := 26) -> TextureRect:
 static func label(text: String, size := 17, col: Variant = PAPER, font: Font = null) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", Color(col) if col is String else col)
 	if font: l.add_theme_font_override("font", font)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -129,14 +139,15 @@ static func rich(bb: String, size := 15, col: Variant = PAPER, fit := true) -> R
 	r.fit_content = fit
 	r.scroll_active = false
 	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	r.add_theme_font_size_override("normal_font_size", size)
-	r.add_theme_font_size_override("bold_font_size", size)
+	r.add_theme_font_size_override("normal_font_size", fs(size))
+	r.add_theme_font_size_override("bold_font_size", fs(size))
 	r.add_theme_color_override("default_color", Color(col) if col is String else col)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.text = markup(bb, size)
 	return r
 
 static func markup(bb: String, size := 15) -> String:
+	size = fs(size)
 	var re := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
 	bb = re.sub(bb, "[bgcolor=#3a2a1e][color=#ffe7a8] $1 [/color][/bgcolor]", true)
 	var ri := RegEx.create_from_string("\\[ico=([a-z_0-9]+)(?: col=(#[0-9a-fA-F]+))?\\]")   # [ico=id] or [ico=id col=#ffb35a]
@@ -152,7 +163,7 @@ static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "
 	b.text = text
 	if ico != "": b.icon = tex(ico); b.expand_icon = false; b.add_theme_constant_override("icon_max_width", size + 7)
 	if variant != "": b.theme_type_variation = variant
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", fs(size))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
 	if cb.is_valid(): b.pressed.connect(func(): click(cb))

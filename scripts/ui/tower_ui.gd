@@ -130,8 +130,7 @@ func build(pl: Variant) -> void:
 		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": KsData.table("branch")[T.br].name, "col": br_col(id), "ico": BRANCH_ICO[T.br], "desc": UI._card_desc(T.get("desc", ""))})
 	UI.choice("Raise a tower", "Choose its path", cards, func(i):
 		_closed()
-		var t: Variant = raise_tower(pl, ids[i])
-		if t != null: Hud.keys("climb", "[key]F[/key] climb in", 6))
+		raise_tower(pl, ids[i]))   # (the prompt under the crosshair already says F climbs in)
 	_watch_cancel()
 
 func upgrade_choice(t: Variant) -> void:
@@ -436,7 +435,7 @@ func _draw_menu() -> void:
 	var v := UI.overlay(380)
 	UI.mode = "towermenu"
 	render_panel(menu_t, v, _draw_menu, true)
-	v.add_child(Kit.rich("[center][color=#a89c86]Time is stopped · [key]U[/key] or [key]Esc[/key] back to the fight[/color][/center]", 12))
+	v.add_child(Kit.rich("[center][color=#bdb19b]Time is stopped · [key]U[/key] or [key]Esc[/key] back to the fight[/color][/center]", 12))
 
 func close_menu(for_choice := false) -> void:
 	if menu_t == null: return
