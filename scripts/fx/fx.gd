@@ -8,6 +8,10 @@ extends Node
 ## Pools keep V6.2's names: add (motes), star, burst, spk (sparks), alpha (smoke puffs), petal, flat, flat_soft, flame, imm, ink,
 ## ink_flat, rib (ribbons), chunks, gears, keys, plates; call them like V6.2 (FX.spk.add(...), FX.rib.add(...)).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const FxDebris := preload("res://scripts/fx/fx_debris.gd")
+@warning_ignore("shadowed_global_identifier") const FxPool := preload("res://scripts/fx/fx_pool.gd")
+
 var now := 0.0                 # FX clock (game time: pauses and speeds with the game)
 var manual := false            # tests call update(dt) themselves
 var k := 1.0                   # particle share (Perf.q("fx"))

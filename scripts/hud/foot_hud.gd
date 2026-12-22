@@ -4,6 +4,9 @@ extends Control
 ## level badge with his XP and next armour look, the context prompt under the crosshair, the weapon in hand, and "Click to take
 ## control" while the mouse is free. Shown while Captain.ctl and not inside a tower.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 var radar: Control
 var badge: PanelContainer
 var lv_l: Label

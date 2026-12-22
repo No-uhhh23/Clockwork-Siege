@@ -4,6 +4,8 @@ extends RefCounted
 ## evolves any tower that has earned its next form, buys repairs and enhancements with spare gold, optionally keeps the strongest
 ## tower possessed (multipliers only, no aim), and calls the next wave. Driven by Game.step_sim while `on`.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 var on := false
 var plan := "random"       # random | A | B | C | mix
 var rng: Callable

@@ -5,6 +5,8 @@ extends Node3D
 ## Hud owns one (Hud.ring, a child of the Hud autoload: a Node3D there draws in the root viewport's 3D world) and calls
 ## update() every frame.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 const N := 160
 const RANGE_GHOST := 0.1
 var mesh: MeshInstance3D       # the band at the reach

@@ -6,6 +6,8 @@ extends Node
 ## Enemies) at the physics rate while a battle is on; tests set `manual = true` and call step(dt).
 ## Neighbours not ported yet are optional (Castle -> CastleStub, Towers, Loot, Captain, Save, Meta, Hud...): see FoeMath.sys.
 
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+
 const PREP_T := 20.0
 const PREP_BOSS_T := 35.0
 const PREP_FREE_T := 15.0

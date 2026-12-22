@@ -4,6 +4,9 @@ extends VBoxContainer
 ## real value; a hit shakes its row; damage to you or the castle pulses a red/orange vignette (off with reduceFlash).
 ## Reads Captain (hp, hp_max, mode, down_t, pilot), Possess.active (dur, dur_max, branch), Battle (gate, gate_max, hearts).
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const ROWS := [["you", "You", ["#1f8a4c", "#4fe08a"]], ["twr", "Tower", ["#1d5fa8", "#47a8ff"]], ["cas", "Castle", ["#a3260f", "#ff6a2a"]]]
 var rows := {}
 var prev := {}

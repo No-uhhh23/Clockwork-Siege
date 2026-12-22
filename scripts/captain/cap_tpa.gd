@@ -6,6 +6,8 @@ extends RefCounted
 ## update() builds the aim pose (tp) and the carry pose (cy) before Captain blends them by ready_k; post() lays the props
 ## (assets/models/tpa/<key>.glb, exported by tools/extract/export_tpa.js) on the solved hands. All positions in g space.
 
+@warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
+
 const KEYS := { bow = ["bow", "musket", "mini1", "mini"], sling = ["sling", "slingshot", "chistera", "mortar", "rocket"],
 	spear = ["javelin", "arquebus", "longgun", "sniper", "rail50"] }
 const POLE_R := Vector3(-0.75, -0.5, -0.4)

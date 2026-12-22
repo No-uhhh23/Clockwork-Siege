@@ -3,6 +3,8 @@ extends RefCounted
 ## One barracks warrior / automaton / hound / wall guard (V6.2 section 17 `class Unit`, game.js 21914-21957), V6.2 names in
 ## snake_case. A foe's `blocker` is one of these: Enemies.update reads alive / holds / hurt / knock / release.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 var tower: Variant          # the Tower (or Guards' post dictionary-like object)
 var type := ""
 var slot := 0

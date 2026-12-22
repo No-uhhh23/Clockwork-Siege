@@ -5,6 +5,8 @@ extends Node
 ## (Shockcut), dodge(C, x0, z0) (Thunder Dash), land(C) after a leap (Featherfall), dmg_mul() (Soul Reap), waves(C, yaw) and
 ## wave_ground(C, x, z) (Twin Waves / Dragon's Breath). V6.2's names in snake_case, every number and effect kept.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 var trail: Array = []
 var soul: Array = []
 var mines: Array = []

@@ -7,6 +7,8 @@ extends Node
 ## horde_lod(), lean_k(), aud. Bus "perfTier"(tier) fires on every change; "hordeLevel"(hl) when the horde governor moves.
 ## Not ported: Pace (Godot's vsync does the pacing), V6.2's audio-clock watchdog.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+
 var TIERS: Array = KsData.table("perf_tiers")
 var QUALITY: Dictionary = KsData.table("quality")
 var HORDE: Dictionary = KsData.table("horde_load")

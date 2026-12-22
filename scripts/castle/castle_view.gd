@@ -5,6 +5,8 @@ extends Node3D
 ## works cannons on their turntables and the latest relics over the shrine. Keeps V6.2's rise animation (Ease.outBack, 1.6 s; the
 ## old castle sinks under it) and the kit LOD (fine relief off on lite/low, past 150 m, or when the horde governor asks).
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+
 const DIR := "res://assets/castle/"
 const KIT_FAR := 150.0
 const HOLES_MAT := preload("res://shaders/ks_castle_holes.tres")

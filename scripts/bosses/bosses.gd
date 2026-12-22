@@ -12,6 +12,10 @@ extends Node
 ## FX calls use V6.2's FX names (ring, glow, smoke, steam, sparks, explosion, beam, muzzle, tracer, fire, bolt, crackle, streak,
 ## disc, chunks...). Until an FX autoload offers `ring`, the red telegraphs are drawn by BossMarks so blows can always be dodged.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+
 const SEAL_NEED := {"kikkosha": 3, "mannendokei": 4, "kunikuzushi": 5, "tekkosen": 6, "kagebo": 5,
 	"gasha": 5, "daidara": 5, "nio": 5, "raijin": 5, "kagutsu": 5, "karasu": 5, "ushioni": 5, "mukuro": 5, "ozaru": 5, "wanyudo": 5}
 const GIANT_RED := [3.6, 0.5, 0.25]

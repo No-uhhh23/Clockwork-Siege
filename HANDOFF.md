@@ -1139,6 +1139,15 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `Perf.res_scale()` = min(1, sqrt(budget / window pixels)) x the dynamic scale (Auto / Lite), at least 35%, applied on every tier
   change and window resize (`Perf.apply_res`), upscaled with FSR 1 below 100%; the HUD stays at full size. 4K High = 67%.
   `tests/surge_frames.gd` in a window also prints whole-frame wall time and the renderer's CPU time.
+- **Vulkan + separate render thread (Dec 22, merged after a 45 min check on Noah's PC: 13-14 ms median with 380 foes at 1080p
+  and 4K, against 28-29 on D3D12; pictures right, D3D12 fallback works)**. TO GO BACK if Noah sees crashes, hangs or wrong
+  pictures: in project.godot delete `driver/threads/thread_model=2` (default = Safe, one thread); for D3D12 set
+  `rendering_device/driver.windows="d3d12"`. Windows driver Vulkan (D3D12 as
+  fallback, `rendering_device/fallback_to_d3d12`) and `rendering/driver/threads/thread_model=2` (separate render thread, which
+  Godot calls experimental). PC surge_frames (400 foes, High 1080p): D3D12 normal 23-26 ms median, D3D12 separate 17, Vulkan
+  normal 19-21, Vulkan separate 16.4 (p95 23-24). Godot's D3D12 "mailbox" vsync is plain vsync (sync interval 1). With a separate
+  render thread never read renderer timings or RenderingDevice per frame (each read makes it sync): Perf and Preview check
+  `RenderingServer.is_on_render_thread()`. Cloud check: tests/thread_cycle.gd, ui_test pass; one "finalize" error at exit (engine).
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
   a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes. Measured Dec 22: reading 50 and writing 10 fields on each of 400 real GDScript foes from C++ takes 0.77 ms on one
@@ -1427,6 +1436,13 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
 - **CompileFirst** (`scripts/core/compile_first.gd`, first autoload): names every class and autoload, so Godot parses each script once
   instead of again for each script that uses it (a quarter off the compile). Generated: after adding, renaming or removing a class_name or an
   autoload run `load_test.gd -- --names`. A stale list still runs (a removed name prints a parse error and only the gain is lost); load_test reports it.
+- **`const KsU := preload(...)` at the top of a script** (KsU, Nb, Kit, Foe, ...): each time a script names a global class or an autoload, Godot
+  opens and reads that class's file and looks for its .import. Naming a const of the same name instead costs nothing. 13,500 file opens a start -> 5,600.
+  Noah's PC takes ~0.33 ms a read, so scripts took 6.1 s there against 3.8 in the cloud (Dec 22, before this). A script that names a class more
+  than a handful of times should get the line too. Only starts from the project folder pay this; the exported game reads one pack.
+- `tests/boot_marks.gd` (a window, ~15 s) prints each boot stage, the pipelines the driver built and the cost of a file read. Noah's PC, D3D12, Dec 22 before
+  the consts: 8.5 s = engine 0.9, scripts 6.1, autoloads 0.4, title 0.8. The first start after an update: 18 s, the title 8.2 of it (~133 pipelines).
+- Boot picture: `assets/ui/boot_splash.png` (application/boot_splash in project.godot); it stays up until the title's first frame.
 - The title's battle has no captain (`Battle.start(.., title)` -> `Captain.stay_home`: his numbers and picture only); KsWarm reads his models behind the menus.
 - **Don't start loader threads before the scripts compile, or fill every loader thread**: a loader waits for the main thread to take its mesh, the
   main thread waits for a free loader, and the game hangs at boot (seen with 28 files at once on 4 cores). KsWarm keeps 1-2 in flight.

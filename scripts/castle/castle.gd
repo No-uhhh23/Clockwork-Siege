@@ -6,6 +6,10 @@ extends Node
 ## on_wave_clear (relic growth + ascension cards), auto_mul (Enemies, for damage from Castle.src), update (per frame / step).
 ## Neighbours (Battle, Enemies, Combat, Waves, World, Towers, Loot, UI, Hud, FX, Sfx, Cam, Captain, Keep) are optional.
 
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+@warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 const R_WALL := 9.6
 const STAGE_MAX := 50
 const WALL_MAX := 13.2

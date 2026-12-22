@@ -6,6 +6,9 @@ extends PanelContainer
 ## "Quick temper" upgrades at once, without tempering. A new armour look (every GEAR_PER upgrades) is unveiled at the end.
 ## Use: Forge.open(host, slot, name, done) from any Control; done() runs when it closes.
 
+@warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+
 var T: Dictionary = KsData.table("temper")
 var sl := ""
 var nm := ""

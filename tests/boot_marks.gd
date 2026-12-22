@@ -1,0 +1,66 @@
+extends SceneTree
+## Where a start goes, on a real card: one MARK line per stage from the engine's first moment to a steady title.
+##   godot --path . --script tests/boot_marks.gd            (add --verbose to see every file as it loads)
+## ms = the stage, at = since the engine began. Every autoload over 10 ms has its own line; "pipelines" are the ones the graphics
+## driver built during that stage (mesh + surface + draw + specialization), "reads" the mesh and picture memory by then.
+
+var _last := 0.0
+var _pipes := 0
+var _node := ""
+var _ready_t := 0.0
+var _draws := 0
+var _done := false
+
+func _ms() -> float: return Time.get_ticks_usec() / 1000.0
+
+func _pipe_n() -> int:
+	var n := 0
+	for i in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		n += RenderingServer.get_rendering_info(i)
+	return n
+
+func _mark(what: String, info := false) -> void:
+	var t := _ms(); var s := "MARK %-34s %7.0f ms   at %7.0f" % [what, t - _last, t]
+	if info:
+		var n := _pipe_n()
+		s += "   pipelines +%d   video memory %.0f MB" % [n - _pipes, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0]
+		_pipes = n
+	print(s)
+	_last = _ms()
+
+func _autoload(n: Node) -> void:
+	if n.get_parent() != root: return
+	var t := _ms()
+	if _node == "": _mark("scripts compiled")
+	elif t - _ready_t > 10.0: print("MARK   ready %-26s %7.0f ms" % [_node, t - _ready_t])
+	_ready_t = _ms(); _node = n.name
+
+func _init() -> void:
+	_mark("engine, window, renderer")
+	node_added.connect(_autoload)
+	await process_frame
+	node_added.disconnect(_autoload)
+	if _ms() - _ready_t > 10.0: print("MARK   ready %-26s %7.0f ms" % [_node, _ms() - _ready_t])
+	_mark("autoloads ready", true)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main); current_scene = main
+	var G := root.get_node("Game")
+	while str(G.get("state")) != "title": await process_frame
+	_mark("title built", true)
+	for i in 4:
+		await process_frame
+		RenderingServer.force_sync()
+		_mark("frame %d drawn" % (i + 1), true)
+	for i in 20: await process_frame
+	RenderingServer.force_sync()
+	_mark("20 more frames", true)
+	# what one small file costs here: Godot opens a script's file again for every place that names its class (thousands a start)
+	for what: String in ["exists", "read"]:
+		var t := _ms()
+		for i in 500:
+			if what == "exists": FileAccess.file_exists("res://scripts/combat/ks.gd")
+			else: FileAccess.get_file_as_bytes("res://scripts/combat/ks.gd")
+		print("MARK 500 x %s a script: %.0f ms" % [what, _ms() - t])
+	print("MARK end")
+	quit()
