@@ -111,6 +111,22 @@ func at(s: float, lat: float, o: Out) -> Out:
 	o.tx = ttx; o.tz = ttz; o.lift = lifted
 	return o
 
+## at() without the height (o.y stays as it was): for callers that only steer
+func at_flat(s: float, lat: float, o: Out) -> Out:
+	var f := clampf(s, 0.0, L) / STEP
+	var i := mini(n - 2, int(f))
+	var t := f - i
+	if cap.size() == n:
+		var c := cap[i] + (cap[i + 1] - cap[i]) * t
+		lat = clampf(lat, -c, c)
+	var ttx := lerpf(tx[i], tx[i + 1], t)
+	var ttz := lerpf(tz[i], tz[i + 1], t)
+	o.x = lerpf(x[i], x[i + 1], t) - ttz * lat
+	o.z = lerpf(z[i], z[i + 1], t) + ttx * lat
+	o.tx = ttx; o.tz = ttz
+	if s > L: o.x += ttx * (s - L); o.z += ttz * (s - L)
+	return o
+
 ## Nearest sample to a point: {i, s, d}.
 func nearest(px: float, pz: float) -> Dictionary:
 	var best := 1e18

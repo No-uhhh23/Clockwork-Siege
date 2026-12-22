@@ -40,6 +40,17 @@ var form_arms := {}
 var grade_s: Array = [1.45, 1.75, 2.05, 2.3]
 var gait := {}
 var hands := {}
+var native_on := true             # KsTroops (native/src/ks_troops.cpp) for separate and solid_push when the extension is loaded; tests flip it
+var _nat: Object = null
+var _dry := false                 # this map has no river or lake: nothing to test (read once a step, _see_world)
+var _W: Node = null
+var _seen := false                # _see_world has run in this step
+# what every troop of a squad asks for, worked out once a squad and step (_squad): nothing in it changes while its troops move
+var _q_t: Variant = null; var _q_st: Variant = null
+var _q_c: Variant = null; var _q_r0 := 0.0; var _q_led := false; var _q_rov: Variant = null; var _q_ro: Variant = null; var _q_det := false
+var _q_cap := false; var _q_medic := 1.0; var _q_hymn := 1.0
+var _q_rate := 1.0; var _q_over := false; var _q_slow := false; var _q_tempo := 0.0
+var _po := GamePath.Out.new()
 
 func _ready() -> void:
 	root3d = Node3D.new(); root3d.name = "UnitLayer"; add_child(root3d)
@@ -49,6 +60,7 @@ func _ready() -> void:
 	if g is Array and g.size() == 4: grade_s = g
 	var ab: Variant = D.table("acap_bake")
 	hands = ab.get("hands", {}) if ab is Dictionary else {}
+	if ClassDB.class_exists(&"KsTroops"): _nat = ClassDB.instantiate(&"KsTroops")
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/ks_troop.gdshader")
 	_mat.set_shader_parameter("use_instance_custom", true)
@@ -120,8 +132,10 @@ func _process(dt: float) -> void:
 ## V6.2 SIM_SYS 'units' + 'crowd' (after Towers, before Combat): Units.separate + unstick, then Crowd.update. Game.step_sim calls this.
 func update(dt: float) -> void:
 	sim_t += dt
+	if not _seen: _see_world()
 	_update_command()
 	separate(); unstick(dt)
+	_seen = false
 	crowd.update(dt)
 	KsU.call_sys("Guards", &"update", [dt])
 
@@ -304,6 +318,11 @@ func follow_spot(u: Unit, t: Variant) -> Vector2:
 ## batch 26: soldiers are solid: no two stand in the same place, and they step round the captain
 func separate() -> void:
 	var cu: Variant = _captain_unit()
+	if native_on and _nat:
+		var Cn := _C()
+		var con: bool = _cap_alive() and Cn.mode != "tower" and Cn.mode != "leap"
+		_nat.separate(list, cu, self, con, Cn.x if con else 0.0, Cn.z if con else 0.0, 1.25 if con and KsU.g(Cn, &"pilot", null) != null else 0.45)
+		return
 	var L: Array = []
 	for u: Unit in list:
 		if not u.dead and not (u.leap_t > 0) and (not u.cap or cu != u): L.append(u)
@@ -334,6 +353,24 @@ static func _wet(x: float, z: float) -> bool:
 	var W := FoeMath.sys("World")
 	return W != null and W.has_method(&"wet_at") and W.wet_at(x, z, 0.3) and not W.on_bridge(x, z)
 
+## the parts of the world troops test every step, read once (rivers and lakes; the solids KsTroops.push goes round)
+func _see_world() -> void:
+	_seen = true
+	_W = FoeMath.sys("World")
+	_dry = _W == null or not _W.has_method(&"wet_at") or ("rivers" in _W and _W.rivers.is_empty() and _W.lakes.is_empty())
+	if not (native_on and _nat): return
+	var a := PackedFloat64Array()
+	var TW := FoeMath.sys("Towers")
+	if TW:
+		for t in TW.list: if t.form: a.append(t.x); a.append(t.z); a.append(TOWER_SOLID)
+	var M: Variant = KsU.g(_W, &"map")
+	if M is Dictionary:
+		for g in M.get("rocks", []): a.append(g[0]); a.append(g[1]); a.append(g[2])
+		for g in M.get("groves", []): a.append(g[0]); a.append(g[1]); a.append(g[2] * 0.85)
+	var CS := FoeMath.sys("Castle")
+	var wall: bool = CS != null and CS.has_method(&"wall_r")
+	_nat.set_solids(a, CS.wall_r() if wall else -1.0, CS.outer_r() if wall and CS.has_method(&"sec_idx") else -1e9)
+
 ## batch 26: steered, not on rails: eased speed, own pace, slows on arrival; batch 27: slides along a shore
 func steer(u: Unit, gx: float, gz: float, sp: float, dt: float, stop_r: float) -> float:
 	var dx := gx - u.x; var dz := gz - u.z; var d := KsU.hyp(dx, dz)
@@ -344,7 +381,7 @@ func steer(u: Unit, gx: float, gz: float, sp: float, dt: float, stop_r: float) -
 	var k := minf(1.0, dt * (7.0 if d > stop_r else 9.0))
 	u.vx += (vx - u.vx) * k; u.vz += (vz - u.vz) * k
 	var nx := u.x + u.vx * dt; var nz := u.z + u.vz * dt
-	if _wet(u.x, u.z) or not _wet(nx, nz): u.x = nx; u.z = nz
+	if _dry or not _wet(nx, nz) or _wet(u.x, u.z): u.x = nx; u.z = nz
 	elif not _wet(nx, u.z): u.x = nx; u.vz = 0.0
 	elif not _wet(u.x, nz): u.z = nz; u.vx = 0.0
 	else: u.vx = 0.0; u.vz = 0.0
@@ -370,6 +407,7 @@ func dry_near(u: Unit) -> Dictionary:
 	return best
 
 func unstick(dt: float) -> void:
+	if _dry: return
 	var cu: Variant = _captain_unit()
 	for u: Unit in list:
 		if u.dead or u.leap_t > 0 or (u.cap and cu == u): continue
@@ -413,15 +451,14 @@ func assign(t: Variant, dt: float, units: Array) -> void:
 	S.assign_t = 0.15
 	var c: Variant = area_center(t); var R0 := area_r(t)
 	var detect: bool = bool(t.st.get("detect", false)) or _global_detect()
+	if not led(t): _assign_first(units, c, R0, detect); return
 	var cand: Array = []
 	for e: Foe in _E().in_radius(c.x, c.z, R0):
 		if e.kite or e.untargetable: continue
 		if e.smoke and e.reveal_t <= 0 and not detect: continue
 		cand.append(e)
-	if led(t):
-		var C := _C()
-		cand.sort_custom(func(a, b): return KsU.hyp(a.x - C.x, a.z - C.z) < KsU.hyp(b.x - C.x, b.z - C.z))
-	else: cand.sort_custom(func(a, b): return (a.path.L - a.s) < (b.path.L - b.s))
+	var C := _C()
+	cand.sort_custom(func(a, b): return KsU.hyp(a.x - C.x, a.z - C.z) < KsU.hyp(b.x - C.x, b.z - C.z))
 	var claimed := {}
 	for u: Unit in units:
 		if not u.dead and KsU.alive(u.target) and u.held.size(): claimed[u.target] = claimed.get(u.target, 0) + 1
@@ -435,9 +472,44 @@ func assign(t: Variant, dt: float, units: Array) -> void:
 		u.target = pick
 		if pick: claimed[pick] = claimed.get(pick, 0) + 1
 
+## assign by the shortest way left to the castle: Enemies.find's "first" (not flying, not untargetable, seen) is that very order,
+## so each free warrior asks for the first foe nobody claimed, instead of sorting every foe in reach
+func _assign_first(units: Array, c: Variant, R0: float, detect: bool) -> void:
+	var E := _E(); var claimed := {}
+	for u: Unit in units:
+		if not u.dead and u.held.size() and KsU.alive(u.target): claimed[u.target] = true
+	var o := {"detect": detect, "ground": true, "exclude": claimed}
+	var first: Variant = null; var all_taken := false
+	for u: Unit in units:
+		if u.dead: u.target = null; continue
+		if u.held.size() and KsU.alive(u.target): continue
+		var pick: Variant = null
+		if not all_taken: pick = E.find(c.x, c.z, R0, "first", o)
+		if pick == null:
+			if not all_taken: all_taken = true; first = E.find(c.x, c.z, R0, "first", {"detect": detect, "ground": true})
+			pick = first
+		u.target = pick
+		if pick: claimed[pick] = true
+
+## the squad's shared numbers for this step (again if its tower's stats were rebuilt halfway: a star earned by a blow)
+func _squad(t: Variant) -> void:
+	var st: Dictionary = t.st
+	_q_t = t; _q_st = st
+	_q_c = area_center(t); _q_r0 = area_r(t); _q_led = led(t); _q_rov = _rally_override()
+	_q_ro = royal if royal and st.get("kind") == "units" else null
+	_q_det = st.get("detect", false) or _global_detect()
+	_q_cap = _cap_alive() and KsU.g(_C(), &"pilot", null) == null
+	var AR := FoeMath.sys("Armory") if _q_cap else null
+	if AR and not AR.has_method(&"power"): AR = null
+	_q_medic = 3.0 if AR and AR.power("medic") > 0 else 1.0
+	_q_hymn = 1.3 if AR and AR.power("hymn") > 0 else 1.0
+	_q_over = t.over_t > 0; _q_slow = t.time_slow_t > 0; _q_tempo = t.tempo
+	_q_rate = t.rate_mul()
+
 func update_tower(t: Variant, dt: float) -> void:
 	var st: Dictionary = t.st; var U: Variant = st.get("units"); var fx: Dictionary = t.fx
 	if not (U is Dictionary): return
+	if not _seen: _see_world()
 	if t.units.size() != int(U.get("n", 1)) or (st.get("kind") == "units" and t.cap_unit == null): sync_tower(t, true)
 	var S := _sqd(t)
 	var P := _P(); var C := _C()
@@ -458,10 +530,11 @@ func update_tower(t: Variant, dt: float) -> void:
 	else: S.fy = NAN
 	if not U.get("roam"): assign(t, dt, t.units + [cu] if cap_free else t.units)
 	elif cap_free: assign(t, dt, [cu])
+	_squad(t)
 	for u: Unit in t.units:
 		var px := u.x; var pz := u.z; var dd := u.dead
 		update_unit(u, t, dt, volley, manual); no_warp(u, px, pz, dd, dt)
-	var anyone: bool = t.units.any(func(q): return not q.dead)
+	var anyone: bool = (fx.get("unitMeteor") or fx.get("unitSun")) and t.units.any(func(q): return not q.dead)
 	# batch 31: Vow of Falling Stars
 	if fx.get("unitMeteor") and R is Dictionary and anyone:
 		var M: Dictionary = fx.unitMeteor
@@ -545,29 +618,28 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	if u.stand_t > 0:
 		u.stand_t -= dt
 		if u.stand_t <= 0: die2(u, t); return
+	if not is_same(_q_st, st) or _q_t != t or _q_over != (t.over_t > 0) or _q_slow != (t.time_slow_t > 0) or _q_tempo != t.tempo: _squad(t)
 	# regen when idle (batch 15: the captain's banner powers)
-	var near_cap: bool = _cap_alive() and KsU.g(C, &"pilot", null) == null and absf(u.x - C.x) + absf(u.z - C.z) < 20
-	var AR := FoeMath.sys("Armory")
-	var pw := func(k: String) -> bool: return AR != null and AR.has_method(&"power") and AR.power(k) > 0
-	if not u.held.size() and u.hp < u.max_hp: u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.06 * dt * (3.0 if near_cap and pw.call("medic") else 1.0))
-	var dmg_base: float = float(U.get("dmg", 10)) * t.dmg_mul() * (CAP_DMG if u.cap else t.lead_mul) * (1.3 if near_cap and pw.call("hymn") else 1.0)
-	var rate: float = float(U.get("rate", 1)) * t.rate_mul()
-	u.atk_cd -= dt * rate
-	u.ranged_cd -= dt * t.rate_mul()
+	var near_cap: bool = _q_cap and absf(u.x - C.x) + absf(u.z - C.z) < 20
+	if u.hp < u.max_hp and not u.held.size(): u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.06 * dt * (_q_medic if near_cap else 1.0))
+	u.atk_cd -= dt * (float(U.get("rate", 1)) * _q_rate)
+	u.ranged_cd -= dt * _q_rate
+	# (only a blow struck this step needs it)
+	var dmg_base: float = float(U.get("dmg", 10)) * t.dmg_mul() * (CAP_DMG if u.cap else t.lead_mul) * (_q_hymn if near_cap else 1.0) if u.atk_cd <= 0 else 0.0
 	if U.get("roam") and not u.cap: update_roamer(u, t, dt, dmg_base); return
 	# ---- blockers: go out and meet the foe nearest the castle ----
 	for i in range(u.held.size() - 1, -1, -1):
 		var e: Foe = u.held[i]
 		if not e.alive or e.blocker != u: u.held.remove_at(i)
 	var block_cap := 2 if u.cap else int(U.get("block", 0))
-	var c: Variant = area_center(t); var R0 := area_r(t)
-	var ro: Variant = royal if royal and st.get("kind") == "units" else null
-	var ra: float = u.slot * 2.4 + float(KsU.g(t.plot, &"i", 0)) * 1.3
-	var rov: Variant = _rally_override()
-	var is_led: bool = ro == null and led(t) and not rov
+	var c: Variant = _q_c; var R0 := _q_r0
+	var ro: Variant = _q_ro; var rov: Variant = _q_rov
+	var is_led: bool = ro == null and _q_led and not rov
 	var fs: Variant = follow_spot(u, t) if is_led else null
 	var hx: float; var hz: float
-	if ro: hx = ro.x + cos(ra) * 2.4; hz = ro.z + sin(ra) * 2.4
+	if ro:
+		var ra: float = u.slot * 2.4 + float(KsU.g(t.plot, &"i", 0)) * 1.3
+		hx = ro.x + cos(ra) * 2.4; hz = ro.z + sin(ra) * 2.4
 	elif fs != null: hx = fs.x; hz = fs.y
 	elif manual and rov: hx = rov.x; hz = rov.z
 	else: hx = u.home_x; hz = u.home_z
@@ -582,14 +654,14 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	var tgt: Variant = u.held[0] if u.held.size() else (u.target if KsU.alive(u.target) else null)
 	if tgt and not u.held.size() and KsU.hyp(tgt.x - c.x, tgt.z - c.z) > R0 + 2: tgt = null; u.target = null
 	var reach := float(U.get("reach", 1.6))
-	var reach_e := func(e: Foe) -> float: return (reach if U.get("reach") else 1.6) + (CB.hull(e).r if e.big else float(e.def.get("rad", 0.8)) * 0.5 * e.scale)
+	var arm := reach if reach else 1.6
 	var R: Variant = U.get("ranged")
 	var shoots: bool = R is Dictionary and (not u.cap or cap_arms(u) != null)
 	if tgt and block_cap > 0 and u.held.size() < block_cap and u.stand_t <= 0:
-		if KsU.hyp(tgt.x - u.x, tgt.z - u.z) < reach_e.call(tgt) + 0.8 and not tgt.blocker and not tgt.kite and tgt.hop_t <= 0 and not tgt.boss and tgt.charm_t <= 0:
+		if KsU.hyp(tgt.x - u.x, tgt.z - u.z) < _reach(arm, tgt) + 0.8 and not tgt.blocker and not tgt.kite and tgt.hop_t <= 0 and not tgt.boss and tgt.charm_t <= 0:
 			tgt.blocker = u; tgt.block_t = 0.0; u.held.append(tgt)
-		if u.held.size():
-			var det: bool = st.get("detect", false) or _global_detect()
+		if u.held.size() and u.held.size() < block_cap:
+			var det := _q_det
 			for e: Foe in E.in_radius(u.x, u.z, 1.6 + float(U.get("reach", 1.5)) * 0.4):
 				if u.held.size() >= block_cap: break
 				if e.blocker or e.kite or e.hop_t > 0 or e.boss or e.charm_t > 0: continue
@@ -600,14 +672,14 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	if tgt:
 		var ax: float = tgt.x; var az: float = tgt.z
 		if not tgt.blocker and tgt.path:
-			var o := GamePath.Out.new()
-			tgt.path.at(tgt.s + minf(3.0, KsU.hyp(tgt.x - u.x, tgt.z - u.z) * 0.35), tgt.lane, o); ax = o.x; az = o.z
+			var o := _po
+			tgt.path.at_flat(tgt.s + minf(3.0, KsU.hyp(tgt.x - u.x, tgt.z - u.z) * 0.35), tgt.lane, o); ax = o.x; az = o.z
 		var dx := ax - u.x; var dz := az - u.z; var l := KsU.hyp(dx, dz)
 		if l == 0: l = 1.0
 		var trad := float(tgt.def.get("rad", 0.8))
 		var want: float
 		if U.get("standoff") and R is Dictionary and (not u.cap or cap_arms(u) != null): want = minf(float(U.standoff) + trad * 0.5, float(R.range) * 0.8)
-		else: want = maxf(0.4, minf(reach_e.call(tgt) * 0.75, float(U.aoe) * 0.75 + trad * 0.35 if U.get("aoe") else 99.0))
+		else: want = maxf(0.4, minf(_reach(arm, tgt) * 0.75, float(U.aoe) * 0.75 + trad * 0.35 if U.get("aoe") else 99.0))
 		var fan := ((u.slot % 5) - 2) * 0.45; var ca := cos(fan); var sa := sin(fan); var ux := dx / l; var uz := dz / l
 		gx = ax - (ux * ca - uz * sa) * want; gz = az - (ux * sa + uz * ca) * want
 		# batch 36: on a big foe each soldier takes its own place along the body
@@ -625,14 +697,14 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	var d := KsU.hyp(gx - u.x, gz - u.z)
 	var sp: float = float(T.speed) * (1.3 if t.possessed else 1.0) * ((1.45 if is_led else 1.15) if tgt and not u.held.size() else 1.0) * (1.7 if is_led and not tgt and d > 4 else 1.0) * (0.7 if roam_free and not tgt else 1.0)
 	var vel := steer(u, gx, gz, sp, dt, 0.08 if tgt else (0.55 if is_led else 0.15)) if u.knock_t <= 0 else 0.0
-	solid_push(u, PILOT_R if u.cap else 0.4 * float(T.scale), gx, gz)
+	_push(u, PILOT_R if u.cap else 0.4 * float(T.scale), gx, gz)
 	var face: float
 	if tgt: face = atan2(tgt.x - u.x, tgt.z - u.z)
 	elif vel > 0.6: face = atan2(u.vx, u.vz)
 	elif is_led: face = C.yaw
 	else: face = u.home_yaw if u.home_yaw != null else u.yaw
 	u.yaw = KsU.ang_approach(u.yaw, face, dt * 10)
-	u.y = KsU.ground_y(u.x, u.z)
+	u.y = _W.ground_y(u.x, u.z) if _W else KsU.ground_y(u.x, u.z)
 	if u.vault_y: u.y += u.vault_y; u.vault_y = 0.0
 	if R is Dictionary and volley: unit_shoot(u, t, R)
 	# batch 31: magi / archers / gunners fire on their own cadence (the minigun spins up)
@@ -650,8 +722,8 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 		u.ranged_cd = 1.0 / float(RC.rate) if unit_shoot(u, t, RC) else 0.25
 	# melee (batch 36: a blow lands only on a foe within reach)
 	if u.atk_cd <= 0:
-		var victim: Variant = tgt if tgt and CB.body_d(tgt, u.x, u.z) <= reach_e.call(tgt) + 1.0 else null
-		if victim == null: victim = E.find(u.x, u.z, (reach if U.get("reach") else 1.6) + 0.6, "close", {"detect": st.get("detect", false) or _global_detect(), "ground": true})
+		var victim: Variant = tgt if tgt and CB.body_d(tgt, u.x, u.z) <= _reach(arm, tgt) + 1.0 else null
+		if victim == null: victim = E.find(u.x, u.z, arm + 0.6, "close", {"detect": _q_det, "ground": true})
 		if victim: u.atk_cd = 1.0; strike(u, t, victim, dmg_base)
 		else: u.atk_cd = 0.1
 	# steam / flame auras on colossi
@@ -661,6 +733,10 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 	if fx.get("steamCone") and tgt and randf() < dt * 10:
 		for e: Foe in E.in_radius(u.x + sin(u.yaw) * 3, u.z + cos(u.yaw) * 3, float(fx.steamCone.r) * 0.5): E.damage(e, float(fx.steamCone.dps) * t.dmg_mul() * 0.1, "fire", t, {"dot": true})
 		KsU.fx(&"alpha", [u.x, u.y + 3.5, u.z, sin(u.yaw) * 8, 0.5, cos(u.yaw) * 8, 0.6, 0.6, 2.2, [0.95, 0.95, 0.97], 0.4, null, -0.4, 1.2, 0, randf() * 6, 1])
+
+## how near a foe a blow lands: the arm's reach and the foe's own body
+func _reach(arm: float, e: Foe) -> float:
+	return arm + (KsU.combat().hull(e).r if e.big else float(e.def.get("rad", 0.8)) * 0.5 * e.scale)
 
 func die2(u: Unit, _t: Variant) -> void:
 	u.stand_t = 0.0; u.die(); u.respawn_t = 0.5
@@ -899,8 +975,8 @@ func update_roamer(u: Unit, t: Variant, dt: float, dmg_base: float) -> void:
 		var vel := steer(u, gx, gz, sp, dt, 0.1 if e else (0.7 if is_led else 0.15))
 		if vel > 0.6: u.yaw = KsU.ang_approach(u.yaw, atan2(u.vx, u.vz), dt * 10)
 		elif e: u.yaw = KsU.ang_approach(u.yaw, atan2(e.x - u.x, e.z - u.z), dt * 12)
-	if not (u.leap_t > 0): solid_push(u, 0.4 * float(T.scale), gx, gz)
-	u.y = KsU.ground_y(u.x, u.z)
+	if not (u.leap_t > 0): _push(u, 0.4 * float(T.scale), gx, gz)
+	u.y = _W.ground_y(u.x, u.z) if _W else KsU.ground_y(u.x, u.z)
 	if u.vault_y: u.y += u.vault_y; u.vault_y = 0.0
 	if fx.get("fireTrail") and d > 0.5:
 		u.trail_t -= dt
@@ -928,6 +1004,14 @@ func solid_push(o: Object, r: float, gx: Variant = null, gz: Variant = null) -> 
 	if rr < wr and KsU.g(o, &"cap_in", false): return
 	if rr < wr:
 		var k := wr / (rr if rr else 0.01); o.x = (o.x if rr else 0.01) * k; o.z *= k; return
+	_outer_push(o, r, gx, gz, rr, CS)
+
+## solid_push for a troop: everything up to the outer wall in C++ (KsTroops.push); that ring's sections here
+func _push(u: Unit, r: float, gx: float, gz: float) -> void:
+	if not (native_on and _nat): solid_push(u, r, gx, gz)
+	elif _nat.push(u, r): _outer_push(u, r, gx, gz, KsU.hyp(u.x, u.z), FoeMath.sys("Castle"))
+
+func _outer_push(o: Object, r: float, gx: Variant, gz: Variant, rr: float, CS: Node) -> void:
 	var sec: Variant = KsU.g(CS, &"sec")
 	if sec is Array and sec.size() and CS.has_method(&"sec_idx"):
 		var oR: float = CS.outer_r(); var th := 0.7 + r
