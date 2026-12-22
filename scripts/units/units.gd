@@ -522,6 +522,7 @@ func _squad_nat(t: Variant, U: Dictionary) -> void:
 		float(U.aoe) if U.get("aoe") else 0.0, float(U.standoff) if U.get("standoff") else 0.0, 1.3 if t.possessed else 1.0, int(U.get("block", 0)),
 		1.0 if rg else 0.0, 1.0 if rg and R.get("volley") else 0.0, 1.0 if _q_volley else 0.0, float(R.range) if rg else 0.0, float(R.spin) if rg and R.get("spin") else 0.0,
 		1.0 if fx.get("flameAura") or fx.get("steamCone") else 0.0, 1.0 if _q_cap else 0.0, _q_medic, C.x if _q_cap else 0.0, C.z if _q_cap else 0.0]))
+	_nat.weapon(_q_shots, t, R, ty(U.type), fx, _q_det, SPD)
 
 ## Unit.t_spd / t_scl / t_arms, once a unit
 func _new_type(u: Unit) -> void:
@@ -652,6 +653,7 @@ func update_unit(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> 
 		var k: int = _nat.think(u, dt)
 		if k >= 0:
 			if k & 1: _act(u, t, dt, volley, k & 2 != 0)
+			elif k & 4: _melee(u, t, _dmg_base(u, t, k & 2 != 0))
 			return
 	_think(u, t, dt, volley, manual)
 
@@ -767,7 +769,6 @@ func _act(u: Unit, t: Variant, dt: float, volley: bool, near_cap: bool) -> void:
 	var E := _E(); var CB := KsU.combat()
 	var R: Variant = U.get("ranged")
 	var tgt: Variant = u.held[0] if u.held.size() else (u.target if KsU.alive(u.target) else null)
-	var arm := float(U.reach) if U.get("reach") else 1.6
 	var dmg_base := _dmg_base(u, t, near_cap)
 	if R is Dictionary and volley: unit_shoot(u, t, R)
 	# batch 31: magi / archers / gunners fire on their own cadence
@@ -782,11 +783,7 @@ func _act(u: Unit, t: Variant, dt: float, volley: bool, near_cap: bool) -> void:
 		RC.dmg = float(R.dmg) * CAP_DMG; RC.volley = false; RC.rate = float(R.rate) * (1.5 if R.get("volley") else (0.7 if R.get("spin") else 1.0))
 		u.ranged_cd = 1.0 / float(RC.rate) if unit_shoot(u, t, RC) else 0.25
 	# melee (batch 36: a blow lands only on a foe within reach)
-	if u.atk_cd <= 0:
-		var victim: Variant = tgt if tgt and CB.body_d(tgt, u.x, u.z) <= _reach(arm, tgt) + 1.0 else null
-		if victim == null: victim = E.find(u.x, u.z, arm + 0.6, "close", {"detect": _q_det, "ground": true})
-		if victim: u.atk_cd = 1.0; strike(u, t, victim, dmg_base)
-		else: u.atk_cd = 0.1
+	if u.atk_cd <= 0: _melee(u, t, dmg_base)
 	# steam / flame auras on colossi
 	if fx.get("flameAura") and randf() < dt * 8:
 		for e: Foe in E.in_radius(u.x, u.z, float(fx.flameAura.r)): E.damage(e, float(fx.flameAura.dps) * t.dmg_mul() * 0.125, "fire", t, {"dot": true})
@@ -794,6 +791,15 @@ func _act(u: Unit, t: Variant, dt: float, volley: bool, near_cap: bool) -> void:
 	if fx.get("steamCone") and tgt and randf() < dt * 10:
 		for e: Foe in E.in_radius(u.x + sin(u.yaw) * 3, u.z + cos(u.yaw) * 3, float(fx.steamCone.r) * 0.5): E.damage(e, float(fx.steamCone.dps) * t.dmg_mul() * 0.1, "fire", t, {"dot": true})
 		KsU.fx(&"alpha", [u.x, u.y + 3.5, u.z, sin(u.yaw) * 8, 0.5, cos(u.yaw) * 8, 0.6, 0.6, 2.2, [0.95, 0.95, 0.97], 0.4, null, -0.4, 1.2, 0, randf() * 6, 1])
+
+## the blow whose time has come: at its own foe, else the nearest one; nobody there: it looks again shortly
+func _melee(u: Unit, t: Variant, dmg_base: float) -> void:
+	var U: Dictionary = t.st.units; var arm := float(U.reach) if U.get("reach") else 1.6
+	var tgt: Variant = u.held[0] if u.held.size() else (u.target if KsU.alive(u.target) else null)
+	var victim: Variant = tgt if tgt and KsU.combat().body_d(tgt, u.x, u.z) <= _reach(arm, tgt) + 1.0 else null
+	if victim == null: victim = _E().find(u.x, u.z, arm + 0.6, "close", {"detect": _q_det, "ground": true})
+	if victim: u.atk_cd = 1.0; strike(u, t, victim, dmg_base)
+	else: u.atk_cd = 0.1
 
 ## how near a foe a blow lands: the arm's reach and the foe's own body
 func _reach(arm: float, e: Foe) -> float:

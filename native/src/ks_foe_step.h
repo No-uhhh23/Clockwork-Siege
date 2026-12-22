@@ -27,11 +27,11 @@ class KsFoeStep : public RefCounted {
 	std::vector<std::vector<int>> g_cell;
 	std::vector<int> g_used;
 	void cand(double x, double z, double r, std::vector<int> &out);
-	int best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim);
 protected:
 	static void _bind_methods();
 
 public:
+	int best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim);
 	// for KsShots: the foes round a shot's step, with where they stand
 	struct Near { int k; double x, z; };
 	void near(double x, double z, double r, std::vector<Near> &out);

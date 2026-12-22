@@ -959,25 +959,27 @@ int KsFoeStep::best(double x, double z, double rng, int md, bool detect, bool gr
 	cand(x, z, rng, ks);
 	int bk = -1; double bv = -INFINITY;
 	for (int k : ks) {
-		Object *e = g_obj[k];
-		if (e->get(Q.untargetable).booleanize() || (!detect && e->get(Q.smoke).booleanize() && double(e->get(Q.reveal_t)) <= 0.0)) continue;
+		const Variant &e = g_var[k]; bool ok;
+		auto v = [&](const StringName &n) { return e.get_named(n, ok); };
+		// its value first: the questions below are only asked of a foe that would win (they change nothing)
+		double val;
+		if (md == 0) { Variant P = v(Q.path); val = -(double(P.get_named(Q.L, ok)) - double(v(Q.s))); }
+		else if (md == 1) { Variant P = v(Q.path); val = double(P.get_named(Q.L, ok)) - double(v(Q.s)); }
+		else if (md == 2) {
+			Dictionary d = v(Q.def);
+			val = double(v(Q.hp)) + double(v(Q.plates)) + (v(Q.boss).booleanize() ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
+		} else { double ex = double(v(Q.x)) - x, ez = double(v(Q.z)) - z; val = -(ex * ex + ez * ez); }
+		if (!(val > bv)) continue;
+		if (v(Q.untargetable).booleanize() || (!detect && v(Q.smoke).booleanize() && double(v(Q.reveal_t)) <= 0.0)) continue;
 		if (inner) {   // Enemies.at_castle
-			bool kite = e->get(Q.kite).booleanize();
-			bool at = !kite && (e->get(Q.past_outer).booleanize() || (e->get(Q.at_wall).booleanize() && e->get(Q.outer_sec).get_type() == Variant::NIL));
+			bool kite = v(Q.kite).booleanize();
+			bool at = !kite && (v(Q.past_outer).booleanize() || (v(Q.at_wall).booleanize() && v(Q.outer_sec).get_type() == Variant::NIL));
 			if (!at) continue;
 		}
-		if (ground_only && e->get(Q.kite).booleanize()) continue;
+		if (ground_only && v(Q.kite).booleanize()) continue;
 		if (ex_on && (exclude.get_type() == Variant::DICTIONARY ? Dictionary(exclude).has(g_keep[k]) : Variant(exclude).call(Q.has, g_keep[k]).booleanize())) continue;
-		double ex = double(e->get(Q.x)) - x, ez = double(e->get(Q.z)) - z;
-		if (min_r > 0.0 && ex * ex + ez * ez < min_r * min_r) continue;
-		double val;
-		if (md == 0) { Object *P = e->get(Q.path); val = -(double(P->get(Q.L)) - double(e->get(Q.s))); }
-		else if (md == 1) { Object *P = e->get(Q.path); val = double(P->get(Q.L)) - double(e->get(Q.s)); }
-		else if (md == 2) {
-			Dictionary d = e->get(Q.def);
-			val = double(e->get(Q.hp)) + double(e->get(Q.plates)) + (e->get(Q.boss).booleanize() ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
-		} else val = -(ex * ex + ez * ez);
-		if (val > bv && (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize())) { bv = val; bk = k; }
+		if (min_r > 0.0) { double ex = double(v(Q.x)) - x, ez = double(v(Q.z)) - z; if (ex * ex + ez * ez < min_r * min_r) continue; }
+		if (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize()) { bv = val; bk = k; }
 	}
 	return bk;
 }

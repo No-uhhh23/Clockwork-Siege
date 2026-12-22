@@ -20,6 +20,7 @@ class KsFoeStep;
 
 class KsShots : public RefCounted {
 	GDCLASS(KsShots, RefCounted)
+	friend class KsTroops;
 	Object *C = nullptr;          // Combat
 	Object *Wn = nullptr;         // World
 	KsWorld W;
