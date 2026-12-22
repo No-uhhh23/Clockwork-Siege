@@ -1165,6 +1165,9 @@ mark / death when it is born and nothing per frame (Chromebook first).
     Left there: foes' drawing 0.9, FX 0.7, captain 0.5, sounds 0.5, HUD 0.4, threat markers 0.35; broken pieces under 0.1. Inside the step
     nothing single is worth 1 ms any more: Enemies.update ~4 and Towers.update ~5.5 ms are hundreds of small reads of GDScript fields (only a
     rewrite that keeps foes and warriors in C++ would cut those).
+  - **Shots born inside Combat.update are kept (Dec 22, its own commit, changes battles on purpose)**: the port dropped every shot fired while the shots
+    were being stepped (V6.2's loop re-reads the list's length). Back: the Bomb Mortar's bomblets (+41% damage at 40 foes, +59% at 150), Iron Rain's
+    ricochets (+7%, +57%), Rebirth's kill sparks (+4%, +42%), Crimson Tide's lances (about +4%, within noise).
   - `KsTroops.think` also decides whether a common warrior shoots or strikes (Units._act; bit 4 = `_melee` only).
   - `Combat.projs`, `Combat.pool` and `Loot.coins` are shared with C++: never assign a new array to them, use `assign` / `clear`.
   - Measure: `surge_fx_profile --barracks=10 --line=<form or vow>` puts one kind on every barracks and prints what piles up each 100 steps.
