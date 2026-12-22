@@ -252,7 +252,7 @@ func _defs() -> void:
 			"keys": func(): return "%s or click the drum below" % K("Enter"),
 			"ui": func(): return Hud.ready_btn if Hud.ready_btn and Hud.ready_btn.is_visible_in_tree() else null,
 			"done": func(): return wave() >= 1},
-		{"id": "sword", "ico": "odachi", "title": "Break rams with your staff", "why": "Every ram you break pays the villagers to build.",
+		{"id": "sword", "ico": "odachi", "title": "Break rams with your sword", "why": "Every ram you break pays the villagers to build.",
 			"keys": func(): return "%s%s%s%s move · %s swing · %s sprint · %s dodge" % [K("W"), K("A"), K("S"), K("D"), K("LMB"), K("Shift"), K("V")],
 			"prog": func(): var n := int(unlock[0]) if unlock.size() else 4; return [mini(n, earn()), n],
 			"target": func(): return foe_p(),

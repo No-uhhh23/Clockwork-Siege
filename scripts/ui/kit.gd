@@ -107,7 +107,12 @@ static func on_world(c: Control) -> Control:
 	c.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02, 0.85))
 	return c
 
+## unit and tower ids the data uses as an icon, that V6.2 had no picture for (it drew a plain orb)
+const ICO_AS := {"kaen": "a_fire", "raiden": "a_shock", "raijin": "a_thunder", "nagae": "a_javelin", "yari": "a_javelin", "ozutsu": "w_cannon",
+	"teppo": "a_matchlock", "bushi": "a_katana", "shinobi": "a_shuriken"}
+
 static func tex(id: String) -> Texture2D:
+	id = ICO_AS.get(id, id)
 	if not _ico.has(id):
 		var p := "res://assets/ui/icons/%s.svg" % id
 		_ico[id] = load(p) if ResourceLoader.exists(p) else load("res://assets/ui/icons/orb.svg")   # V6.2 ICO: an unknown id draws its orb

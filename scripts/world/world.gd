@@ -459,11 +459,11 @@ func _build_env() -> void:
 	var e := Environment.new()
 	var skm := ShaderMaterial.new()
 	skm.shader = SKY_SHADER
-	skm.set_shader_parameter("c_top", KsMath.lin(sky.zenith))
-	skm.set_shader_parameter("c_hor", KsMath.lin(fog.color))
-	skm.set_shader_parameter("c_env_hor", KsMath.lin(sky.horizon))
-	skm.set_shader_parameter("c_sun", KsMath.lin(sky.sun))
-	skm.set_shader_parameter("c_bot", KsMath.lin(sky.get("ground", "#5d7a52")))
+	skm.set_shader_parameter("c_top", KsU.lin(sky.zenith))   # (as vectors: a Color handed to a plain vec3 uniform is darkened once more)
+	skm.set_shader_parameter("c_hor", KsU.lin(fog.color))
+	skm.set_shader_parameter("c_env_hor", KsU.lin(sky.horizon))
+	skm.set_shader_parameter("c_sun", KsU.lin(sky.sun))
+	skm.set_shader_parameter("c_bot", KsU.lin(sky.get("ground", "#5d7a52")))
 	skm.set_shader_parameter("sun_dir", Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized())
 	skm.set_shader_parameter("night", 1.0 if region.base == "ash" else 0.0)
 	var sk := Sky.new()
@@ -634,7 +634,7 @@ func _build_glb(path: String) -> void:
 		elif nm == "water":
 			water_mat = ShaderMaterial.new()
 			water_mat.shader = WATER_SHADER
-			water_mat.set_shader_parameter("water_col", KsMath.lin(region.water))
+			water_mat.set_shader_parameter("water_col", KsU.lin(region.water))
 			water_mat.set_shader_parameter("mode", 2 if region.get("lava", false) else (1 if region.get("ice", false) else 0))
 			mi.material_override = water_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
