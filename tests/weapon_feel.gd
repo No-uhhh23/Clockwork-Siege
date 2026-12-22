@@ -2,6 +2,7 @@ extends SceneTree
 ## Every weapon the captain can hold, used on real foes on realm 1. Checks that each one makes its own sounds, that every sound asked
 ## for exists, that his shots mark their hits, and that the view's kick comes back to rest. Prints WEAPONS PASS / FAIL.
 ##   godot --headless --fixed-fps 60 --path . --script tests/weapon_feel.gd [-- --only=hammer,bow]
+## Right with or without --fixed-fps 60 (without it: real time, about 2 minutes for all).
 ## The game's real mix of the same run (Movie Maker at 60 fps: the audio clock counts on it; --audio draws no 3D, so it is quick):
 ##   xvfb-run -a godot --rendering-driver opengl3 --path . --write-movie /tmp/w.avi --fixed-fps 60 --resolution 64x36 --script tests/weapon_feel.gd -- --audio
 
@@ -22,7 +23,7 @@ const SEGS := [
 	["axthrow", 2.6, ["axe", 4], "rmb", ["capAxeThrow", "capAxeCatch"]],
 	["bow", 2.6, ["bow", 0], "fire", ["capBow", "rlQuiver", "rlNock", "rlDraw"]],
 	["musket", 3.0, ["bow", 1], "aim", ["capMusket", "rlPowder", "rlRam", "rlCock"]],
-	["minigun", 3.4, ["bow", 2], "fire", []],
+	["minigun", 3.4, ["bow", 2], "aim", []],
 	["sling", 2.8, ["sling", 0], "fire", ["capSling", "rlPouch"]],
 	["slingshot", 2.4, ["sling", 1], "fire", ["capSlingshot", "rlBand"]],
 	["chistera", 2.4, ["sling", 2], "fire", ["capChistera", "rlBall"]],
@@ -76,19 +77,21 @@ func _init() -> void:
 	if "--audio" in OS.get_cmdline_user_args(): root.disable_3d = true
 	if "--nomusic" in OS.get_cmdline_user_args(): AudioServer.set_bus_mute(AudioServer.get_bus_index("MusicMix"), true)
 	if "--log" in OS.get_cmdline_user_args(): ear.log_f0 = Engine.get_process_frames()
-	var dt := 1.0 / 60.0
+	seed(7)
 	for sg in SEGS:
 		if only.size() and not sg[0] in only: continue
 		if E.nearest_n(C.x, C.z, 60, 12).size() < 12:
 			for k in ["kohitsuji", "inu", "inu", "usagi", "hitsuji", "ne"]: for j in 2: G.dev.act("s", [k])
-			for i in 100:
+			var w := 0.0
+			while w < 1.7:   # they walk in
 				await process_frame
+				w += root.get_process_delta_time()
 				C.hp = C.hp_max
-		await _seg(sg, dt)
+		await _seg(sg)
 	print("WEAPONS PASS" if fails.is_empty() else "WEAPONS FAIL: %d" % fails.size())
 	quit(0 if fails.is_empty() else 1)
 
-func _seg(sg: Array, dt: float) -> void:
+func _seg(sg: Array) -> void:
 	var line: String = sg[2][0]
 	var form: int = sg[2][1]
 	var how: String = sg[3]
@@ -102,6 +105,7 @@ func _seg(sg: Array, dt: float) -> void:
 	var I: Dictionary = C.inp
 	I.atk = false; I.aim = false; I.move = Vector2.ZERO
 	var t := 0.0
+	var dt := 1.0 / 60.0   # each frame's own length: the run is right with or without --fixed-fps
 	var next := 0.15
 	var hold: float = { hold = 1.15, hold3 = 2.1 }.get(how, 0.0)
 	var top := 0.0
@@ -134,6 +138,7 @@ func _seg(sg: Array, dt: float) -> void:
 			"throw":
 				if t >= 0.2 and not done.has("d"): done.d = 1; C.throws.pouch_fill(); C.throws.thr = how.get_slice(":", 1); C.throws.throw_t = 0.0; I.throw_hit = true
 		await process_frame
+		dt = root.get_process_delta_time()
 		t += dt
 		top = maxf(top, absf(C._vk.x))
 		if FH is Object and float(FH.get("_hit")) > 0.0: marked = true
