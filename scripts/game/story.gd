@@ -378,7 +378,7 @@ func _cast_ready() -> bool:
 
 ## one picture of every kind the story will show, drawn once under the opening black, so its shaders and models are ready before they
 ## are seen (the first start after an update stood still for 0.4 s as the valley appeared). Silent: at(), sounds and words do nothing.
-const WARM := [["wind", 1.0], ["run", 2.0], ["valley", 3.0], ["valley", 8.0], ["turn", 1.0], ["turn", 8.2], ["turn", 9.6], ["fall", 4.0], ["fall", 5.7], ["fall", 8.0], ["climb", 1.0], ["climb", 3.0], ["bell", 3.0], ["home", 5.0], ["home", 8.5],
+const WARM := [["wind", 1.0], ["run", 2.0], ["valley", 3.0], ["valley", 8.0], ["turn", 1.0], ["turn", 8.2], ["turn", 9.6], ["fall", 4.0], ["fall", 5.7], ["fall", 8.0], ["climb", 1.0], ["climb", 3.0], ["bell", 3.0], ["home", 5.0], ["home", 9.6],
 	["stand", 1.0], ["stand", 2.5], ["stand", 4.5], ["stand", 5.5], ["stand", 9.5]]
 var _warm := -1              # how many of them are drawn; -1 = the cast is still loading
 var _hush := false
