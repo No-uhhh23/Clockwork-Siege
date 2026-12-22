@@ -17,7 +17,7 @@
  {
   "id": "sword",
   "ico": "odachi",
-  "title": "Break rams with your staff",
+  "title": "Break rams with your sword",
   "why": "Every ram you break pays the villagers to build.",
   "keys": {
    "__fn": "() => `${gK('W')}${gK('A')}${gK('S')}${gK('D')} move · ${gK('LMB')} swing · ${gK('Shift')} sprint · ${gK('V')} dodge`"

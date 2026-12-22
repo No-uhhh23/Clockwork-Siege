@@ -272,8 +272,7 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	if B.sword_start: _captain_to_gate(mi, run)
 	if story.want(): story.start()
 	Nb.do("Music", "want_map", [mi]); Nb.do("Music", "battle")
-	var reg: Variant = Nb.v("World", "region")
-	if reg is Dictionary and reg.get("ambience"): Nb.do("Sfx", "ambience", [str(reg.ambience)])
+	Nb.do("Sfx", "ambience", [str(Nb.v("World", "region_key"))])
 	Bus.emit("gameState", "battle")
 
 ## the captain stands outside the gate, facing the side the first wave comes from, and takes control (V6.2 swordStart)
@@ -333,6 +332,7 @@ func to_title(to_campaign := false) -> void:
 	var U := Nb.node("UI")
 	if U: U.pause_open = false
 	start_attract()
+	warm.captain()   # his body, read while the menus are up, for the battle to come
 	if U:
 		if to_campaign: U.campaign()
 		else: U.title()
@@ -356,9 +356,8 @@ func start_attract() -> void:
 	B.attract = true
 	var Cs := Nb.node("Castle")
 	if Cs and "sim_p" in Cs: Cs.sim_p = null   # Battle.start borrows this realm's expected castle for the title
-	B.start(mi, null)
+	B.start(mi, null, true)
 	B.attract = true
-	Nb.do("Captain", "despawn")
 	var W := Nb.node("World")
 	for pl in (W.plots if W else []):
 		pl.open = true
@@ -582,6 +581,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var t2: Variant = C.interact_target()
 			if t2 != null: enhance(t2)
 			return _ok()
+		if ev.is_action_pressed("g_target"):   # T on foot: repair the tower beside him (V6.2 batch 24)
+			var t3: Variant = C.interact_target()
+			if t3 != null and t3.form and t3.dur < t3.dur_max and not repair(t3):
+				Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "toast", ["Not enough gold to repair"])
+			return _ok()
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_E:   # E enters the castle too (V6.2 batch 48b)
+			if C.interact_target() == null and C.it_castle and not C.air: C.leap_castle(null, false); return _ok()
 		return
 	# the strategic (map) view
 	var sel: Variant = Nb.v("Hud", "sel")

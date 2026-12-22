@@ -11,3 +11,4 @@ tools/extract/node_modules/
 
 # Export output
 build/
+__pycache__/
