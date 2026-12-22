@@ -145,7 +145,7 @@ func grant(id: String) -> bool:
 	if g.token or g.r <= int(S.r):
 		if room(g.slot) <= 0 and g.slot == "weapon":
 			Nb.do("Arms", "addTok", [1, true])
-			Nb.do("Hud", "note", ["Spare sword upgrade · [b]+1 Weapon Upgrade[/b] · press [key]I[/key]", "#7fe8ff"])
+			Nb.do("Hud", "note", ["Spare sword upgrade · [b]+1 Weapon Upgrade[/b]", "#7fe8ff"])
 			return false
 		if room(g.slot) <= 0:
 			_melt(slot_name(g.slot) + " upgrades for this realm are found for now"); return false

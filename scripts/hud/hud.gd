@@ -80,7 +80,7 @@ func _ready() -> void:
 	Bus.on("castleHit", func(_e = null, _d = null, a = null): if built and a != null: arcs.append({"a": float(a), "t": 0.0}); if arcs.size() > 8: arcs.pop_front())
 	Bus.on("plotEarned", func(_pl = null, n = null, _c2 = null):
 		if not built: return
-		note("[ico=m_up][b]%s[/b] · build it on any glowing plot" % ("Your first tower" if n == 1 else "Tower earned"), "#ffd27a", 3200)
+		if not (guide and guide.l_active): note("[ico=m_up][b]Tower earned[/b] · build it on any glowing plot", "#ffd27a", 3200)   # (First Steps says it itself)
 		# batch 6: every empty plot flares up, and pings on the minimap
 		for p in Nb.v("World", "plots", []):
 			if p.get("tower") != null: continue
@@ -392,7 +392,7 @@ func gear_card(id: Variant) -> void:
 	var R: Dictionary = KsData.table("rarity")[g.rarity if unlock else "token"]
 	var nm: String = Armory.slot_name(g.slot)
 	var head := "%s %s unlocked!" % [R.name, nm] if unlock else "%s Upgrade +1" % nm
-	var sub := "%s · worn now, keeps its +%d upgrades" % [g.name, int(S.u)] if unlock else "%d in hand · press [key]U[/key] to upgrade (+%d/%d)" % [int(S.tok), int(S.u), Armory.GEAR_MAX]
+	var sub := "%s · worn now%s" % [g.name, ", keeps its +%d" % int(S.u) if int(S.u) > 0 else ""] if unlock else "%d in hand · +%d of %d%s" % [int(S.tok), int(S.u), Armory.GEAR_MAX, guide.key_hint("gear", "U") if guide else ""]
 	note("[ico=%s][color=%s][b]%s[/b][/color]\n%s" % [Armory.ICO[g.slot] if unlock else "m_up", R.col, head, sub], R.col, 3600)
 
 ## small key caps, shown once per save for a moment
@@ -552,7 +552,7 @@ func _update_goal() -> void:
 		var any := towers.any(func(x): return x.get("form"))
 		var st: String = str(Nb.v("Battle", "state", ""))
 		if Nb.do("Loot", "carried", [], Nb.v("Captain", "carrying")) != null: g = "Carry the relic back into the castle to grow it"
-		elif guide.l_active or guide.l_want(): g = ""   # First Steps is already saying it
+		elif guide.l_active or guide.l_want() or guide.cur != null: g = ""   # one voice at a time: First Steps, a tip, or this line
 		elif not any:
 			var open: bool = int(Nb.v("Battle", "rights", 0)) > 0
 			if open: g = "Tower earned! Walk to any glowing plot and press [key]E[/key]"
