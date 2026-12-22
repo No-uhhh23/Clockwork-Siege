@@ -3,7 +3,7 @@ extends Node
 ## codex, rendered once in an offscreen SubViewport and cached. UI.preview.get_tex("enemies", "kohitsuji", func(t): rect.texture = t)
 ## Renders one model a frame so a page of pictures never stalls. (No GPU in --headless: callbacks just never fire.)
 
-const SIZE := 256
+const SIZE := 384   # drawn a little loose, then cut to the model
 const SIZE_CAP := 640   # the captain's portrait
 var vp: SubViewport
 var cam: Camera3D
@@ -96,23 +96,36 @@ func _shoot(job: Array) -> void:
 		man.queue_free()
 		vp.size = Vector2i(SIZE, SIZE)
 		return
-	var path := KsU.mpath("res://assets/models/%s/%s.glb" % [job[0], job[1]])
-	var ps := load(path) as PackedScene if ResourceLoader.exists(path) else null   # (not KsData.model: the codex would keep every model in memory)
+	var m: Node3D = null
+	if job[0] in ["towers", "vows"]:   # a tower is put together from its body, head and gun (its own file holds only the odd pieces)
+		var V: Variant = KsData.entry("vows", job[1]) if job[0] == "vows" else null
+		var md := Tower.load_model(str(V.form) if V is Dictionary else job[1], job[1] if job[0] == "vows" else null)
+		m = md.get("root")
+	else:
+		var path := KsU.mpath("res://assets/models/%s/%s.glb" % [job[0], job[1]])
+		var ps := load(path) as PackedScene if ResourceLoader.exists(path) else null   # (not KsData.model: the codex would keep every model in memory)
+		if ps: m = ps.instantiate() as Node3D
 	var tex: Texture2D = null
-	if ps:
-		var m := ps.instantiate() as Node3D
+	if m:
 		holder.add_child(m)
 		m.rotation.y = job[2]
 		var bb := aabb_of(m)
 		var c := bb.get_center()
-		var r := maxf(bb.size.length() * 0.5, 0.2)
-		var d := r / tan(deg_to_rad(cam.fov * 0.5)) * 0.78
 		var dir := Vector3(0, 0.32, 1).normalized()
+		# as near as its box allows: every corner stays inside the picture
+		var up := Vector3(0, dir.z, -dir.y); var tn := tan(deg_to_rad(cam.fov * 0.5)) * 0.97; var d := 0.4
+		for i in 8:
+			var q := bb.get_endpoint(i) - c
+			d = maxf(d, maxf(absf(q.x), absf(q.dot(up))) / tn + q.dot(dir))
 		cam.position = c + dir * d
 		cam.look_at(c)
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		var img := await _read_back()
+		var u := img.get_used_rect()
+		if u.size.x > 8 and u.size.y > 8:   # fill the card: a square round what was really drawn
+			var side := mini(ceili(maxi(u.size.x, u.size.y) * 1.05), SIZE)
+			img = img.get_region(Rect2i((u.get_center() - Vector2i(side, side) / 2).clampi(0, SIZE - side), Vector2i(side, side)))
 		tex = ImageTexture.create_from_image(img)
 		holder.remove_child(m)
 		m.queue_free()

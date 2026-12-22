@@ -147,10 +147,8 @@ void vertex() {
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(nr, 0.0)).xyz);
 }
 
-float frHh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float frN(vec3 p) { vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(frHh(i), frHh(i + vec3(1.0, 0.0, 0.0)), u.x), mix(frHh(i + vec3(0.0, 1.0, 0.0)), frHh(i + vec3(1.0, 1.0, 0.0)), u.x), u.y),
-	           mix(mix(frHh(i + vec3(0.0, 0.0, 1.0)), frHh(i + vec3(1.0, 0.0, 1.0)), u.x), mix(frHh(i + vec3(0.0, 1.0, 1.0)), frHh(i + vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z); }
+#include "res://shaders/ks_noise.gdshaderinc"
+float frN(vec3 p) { return ks_noise3(p); }
 
 #include "res://shaders/ks_cel.gdshaderinc"
 #include "res://shaders/ks_mob_iron.gdshaderinc"

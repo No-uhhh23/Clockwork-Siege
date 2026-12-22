@@ -1,0 +1,5 @@
+// The Soul Eater: the souls it has swallowed circle the void, wailing.
+(k, TW) => {
+  const X = window.__ksx, VP = X.VP, { M, head: B } = k, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2; HD.tol *= 1.4; void [VP, T, H, own, TAU, H2, K];
+  B.spin(0, 0, 0, 0, 1, 0, 0, 0.6); for (let i = 0; i < 6; i++) { const a0 = i / 6 * TAU, y = 1.75 + (i % 3) * 0.42, r0 = 1.18, p = (t, h) => [Math.cos(a0 - t) * (r0 - t * 0.12), y + h, Math.sin(a0 - t) * (r0 - t * 0.12)]; B.mat(TW.like(K.ember, { e: K.ember[3] * 0.7 })); B.sweep([p(-0.05, 0), p(0.08, 0.01), p(0.28, 0.06), p(0.5, -0.02), p(0.72, 0.08), p(0.88, 0.05)], [0.1, 0.135, 0.1, 0.065, 0.035, 0.003], { sub: 3, n: 9, wear: 0 }); B.push().t(...p(-0.13, 0)).ry(-a0); B.mat(own('#08050c', 0.9, 0, 0, 'plain')); for (const s of [-1, 1]) B.push().t(s * 0.045, 0.035, 0.0).s(0.85, 1.3, 0.8).sphere(0.028).pop(); B.push().t(0, -0.045, 0.0).s(0.8, 1.5, 0.8).sphere(0.03).pop(); B.pop(); } B.nospin(); VP.candles(B, M, { n: 6, r: 1.34 });
+}

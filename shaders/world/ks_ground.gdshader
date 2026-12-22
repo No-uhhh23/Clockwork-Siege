@@ -6,17 +6,17 @@ uniform float detail = 1.0;
 global uniform sampler2D ks_scorch : filter_linear;   // Ground.burn: char, heat (448 x 448 over -112..112)
 varying vec3 v_w;
 
-// V6.2 batch 19: procedural ground detail (world-space value noise), the same hash and octaves
-float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float gN(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(gH(i), gH(i + vec2(1.0, 0.0)), u.x), mix(gH(i + vec2(0.0, 1.0)), gH(i + vec2(1.0, 1.0)), u.x), u.y); }
+#include "res://shaders/ks_noise.gdshaderinc"
+
+// V6.2 batch 19: procedural ground detail (world-space value noise), the same octaves (whole-number hash: see ks_noise)
+float gN(vec2 p) { return ks_noise2(p); }
 float gF(vec2 p) { return gN(p) * 0.55 + gN(p * 2.07 + 13.1) * 0.3 + gN(p * 4.3 - 7.7) * 0.15; }
 // the height of the little bumps of the ground (grass tufts, mud ruts, pebbles), used for the colour and the normal
 float gBump(vec2 p, float mud, out float wet, out float peb) {
 	float g = gN(p * 2.2) * 0.6 + gN(vec2(p.x * 9.0, p.y * 2.6) + 4.0) * 0.4;   // tufts, a little streaky
 	float rut = gF(p * 0.55 + 3.0);                                               // churned earth
 	float pud = smoothstep(0.31, 0.25, gF(p * 0.32 - 9.0));                        // puddles in the hollows
-	vec2 c = floor(p * 3.2); float h = gH(c + 17.0); vec2 o = vec2(gH(c + 3.1), gH(c + 8.7)) * 0.6 + 0.2;
+	ivec2 c = ivec2(floor(p * 3.2)); float h = ks_hash2(c, 1u); vec2 o = vec2(ks_hash2(c, 2u), ks_hash2(c, 3u)) * 0.6 + 0.2;
 	peb = h > 0.9 ? smoothstep(0.12, 0.05, length(fract(p * 3.2) - o)) : 0.0;      // pebbles
 	wet = pud * mud;
 	return mix(g * 0.5, rut * 1.4 + peb * 0.5 - pud * 0.6, mud);
@@ -42,7 +42,7 @@ void fragment() {
 		vec3 mc = base * (0.62 + 0.55 * gF(gp * 1.7)) * (0.85 + 0.3 * b);
 		mc = mix(mc, base * 1.25 + 0.015, smoothstep(0.62, 0.8, b) * 0.6);
 		mc = mix(mc, mc * 0.5 + vec3(0.004, 0.003, 0.002), wet);
-		mc = mix(mc, vec3(0.13, 0.125, 0.12) * (0.7 + 0.6 * gH(floor(gp * 3.2))), peb * 0.8);
+		mc = mix(mc, vec3(0.13, 0.125, 0.12) * (0.7 + 0.6 * ks_hash2(ivec2(floor(gp * 3.2)), 4u)), peb * 0.8);
 		float gn = 1.0 - smoothstep(5.0, 24.0, gd);
 		if (gn > 0.0) { float g1 = gN(gp * 7.3) - 0.5, g2 = gN(gp * 17.0 + 3.1) - 0.5;
 			mc *= 1.0 + (g1 * 0.26 + g2 * 0.2) * gn * (1.0 - 0.7 * wet);

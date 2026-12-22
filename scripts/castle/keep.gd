@@ -206,6 +206,7 @@ func enter() -> bool:
 	var col := [lc.x * 3, lc.y * 3, lc.z * 3]
 	KsU.fx(&"ring", [0.0, c.y + 0.3, 0.0, c.wall_r(), col, 0.8])
 	KsU.fx(&"glow", [w.x, w.y, w.z, 8, col, 0.5])
+	CastleView.HOLES_MAT.set_shader_parameter(&"cut_y", w.y + 0.6)
 	_build_hud()
 	KsU.sfx("possessIn", {})
 	KsU.call_sys("Music", &"set_possess", [true])
@@ -218,6 +219,7 @@ func exit(mode: Variant = "foot") -> void:
 	if rifle: rifle = false; _scope_on(false)   # batch 39
 	active = false; state = "idle"; charging = false; charge = 0.0
 	if weapon: weapon.visible = true
+	CastleView.HOLES_MAT.set_shader_parameter(&"cut_y", 1000.0)
 	_end_sync()
 	_destroy_hud()
 	KsU.call_sys("Music", &"set_possess", [false])
@@ -233,7 +235,7 @@ func exit(mode: Variant = "foot") -> void:
 		var g: Variant = cap.get("g")
 		if g is Node3D: g.visible = true
 	if typeof(mode) == TYPE_STRING and mode == "foot" and b and b.active and b.state != "defeat" and cap:
-		var r: float = C().wall_r() + 1.6
+		var r: float = C().wall_r() + 5.0   # (room for the camera behind him)
 		cap.x = sin(yaw) * r; cap.z = cos(yaw) * r
 		cap.y = KsU.ground_y(cap.x, cap.z) + 2.5
 		cap.set("yaw", yaw)
@@ -735,15 +737,24 @@ func _build_hud() -> void:
 	_destroy_hud()
 	if DisplayServer.get_name() == "headless": return
 	_hud = CanvasLayer.new(); _hud.layer = 12
-	var ch := Label.new(); ch.text = "+"; ch.add_theme_font_size_override("font_size", 34)
-	ch.set_anchors_and_offsets_preset(Control.PRESET_CENTER); ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hud.add_child(ch)
+	var root := Control.new(); root.theme = Kit.theme; root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud.add_child(root)
+	var ch := Control.new(); ch.set_anchors_and_offsets_preset(Control.PRESET_CENTER)   # the tower view's crosshair
+	ch.draw.connect(func():
+		var c := Color("#fff4dc")
+		ch.draw_arc(Vector2.ZERO, 11, 0, TAU, 28, Color(c, 0.9), 1.8, true)
+		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]: ch.draw_line(d * 15, d * 24, Color(c, 0.9), 1.8, true)
+		ch.draw_circle(Vector2.ZERO, 1.8, c))
+	root.add_child(ch)
 	_hud_bar = ColorRect.new(); _hud_bar.color = Color(def().get("col", "#ffffff"))
-	_hud_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER); _hud_bar.position += Vector2(-40, 30); _hud_bar.size = Vector2(80, 4)
-	_hud.add_child(_hud_bar)
-	_hud_lbl = Label.new(); _hud_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); _hud_lbl.position.y -= 80
+	root.add_child(_hud_bar)
+	_hud_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER); _hud_bar.position += Vector2(-40, 36); _hud_bar.size = Vector2(80, 5)
+	_hud_lbl = Kit.on_world(Kit.label("", 18, Kit.PAPER))
+	_hud_lbl.anchor_left = 0.5; _hud_lbl.anchor_right = 0.5; _hud_lbl.anchor_top = 1; _hud_lbl.anchor_bottom = 1
+	_hud_lbl.offset_left = -400; _hud_lbl.offset_right = 400; _hud_lbl.offset_top = -70; _hud_lbl.offset_bottom = -36
 	_hud_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hud.add_child(_hud_lbl)
+	root.add_child(_hud_lbl)
 	add_child(_hud)
 
 func _destroy_hud() -> void:

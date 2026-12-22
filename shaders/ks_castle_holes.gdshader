@@ -19,12 +19,15 @@ uniform vec4 holes_b = vec4(0.0);
 uniform vec3 hole_r = vec3(0.0, 0.0, -1.0);
 uniform vec3 hole_o = vec3(0.0);
 uniform float ash = 0.0;                // 1 on ash-region maps (V6.2 castleStage: wall #3a3330, roof #1d1c1f); CastleView.build sets it
+uniform float cut_y = 1000.0;             // manning the keep's weapon: the spire, rails and halos above it would stand in the sights
+varying float v_wy;
 uniform bool own_space = false;           // the grain follows the piece (ks_castle_piece.tres: guns that turn)
 uniform float detail = 2.0;             // uDetail: 2 full (with bump), 1 no bump (low), 0 none (lite); CastleView.kit_lod sets it
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
 
 void vertex() {
+	v_wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	vec4 I = use_instance_custom ? INSTANCE_CUSTOM : ks_inst;
 	vec3 p = VERTEX, n = NORMAL;
 	v_hide = ks_deform(I, p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
@@ -40,13 +43,12 @@ void vertex() {
 // (roughness / metal / colour) and gets its own procedural weathering, laid on the face's own plane: stone (mottling, grain,
 // damp, grime low down), lime plaster (mottling, trowel, rain streaks, yellowed patches), wood (fibres, rings, boards, knots),
 // fired tiles (smoke mottling, lichen) and thatch (straws in bundles). Height feeds a bump. Fades out 45-150 m, off on lite.
-float cH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float cN(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(cH(i), cH(i + vec2(1.0, 0.0)), u.x), mix(cH(i + vec2(0.0, 1.0)), cH(i + vec2(1.0, 1.0)), u.x), u.y); }
+#include "res://shaders/ks_noise.gdshaderinc"
+float cN(vec2 p){ return ks_noise2(p); }
 float cF(vec2 p){ return cN(p) * 0.55 + cN(p * 2.13 + 7.3) * 0.3 + cN(p * 4.37 - 3.1) * 0.15; }
 
 void fragment() {
-	if (v_hide > 0.5) discard;
+	if (v_hide > 0.5 || v_wy > cut_y) discard;
 	float hr = length(v_cp.xz);
 	if (hole_r.z > 0.0 && hr > hole_r.x && hr < hole_r.y + 1.8) {
 		float ha = atan(v_cp.z, v_cp.x) / 0.78539816, hj = floor(ha + 0.5), hd = ha - hj, hi = mod(hj + 8.0, 8.0);
@@ -106,7 +108,7 @@ void fragment() {
 			float fk = clamp(1.0 - cFw * 28.0, 0.0, 1.0);
 			float fib = mix(0.5, cN(vec2(w.x * 42.0 + cN(w * vec2(1.7, 0.5)) * 5.0, w.y * 1.4)), fk);
 			float ring = 0.5 + 0.5 * sin((w.x * 16.0 + cF(w * vec2(1.2, 0.25)) * 7.0) * 3.14159);
-			float board = cH(vec2(floor(w.x / 0.26), 4.4)), knot = smoothstep(0.08, 0.0, length(vec2(fract(w.x / 0.26) - 0.5, fract(w.y / 1.7 + board) - 0.5) * vec2(0.26, 1.7))) * step(0.7, board);
+			float board = ks_hash2(ivec2(int(floor(w.x / 0.26)), 4), 0u), knot = smoothstep(0.08, 0.0, length(vec2(fract(w.x / 0.26) - 0.5, fract(w.y / 1.7 + board) - 0.5) * vec2(0.26, 1.7))) * step(0.7, board);
 			cc *= (0.78 + 0.28 * fib) * (0.9 + 0.16 * ring) * (0.9 + 0.18 * board);
 			cc *= 1.0 - 0.45 * knot;
 			ksCH = fib * 0.003 * fk + ring * 0.002 - knot * 0.004;

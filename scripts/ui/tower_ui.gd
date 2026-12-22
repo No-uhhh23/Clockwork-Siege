@@ -119,16 +119,18 @@ func _closed() -> void:
 func _focus(t: Variant) -> void:
 	if t != null and Nb.v("Cam", "camera") != null and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false): Nb.do("Cam", "show_tower", [t])
 
+## the "choose its path" cards show what a branch does as one flat symbol, not a picture of its first tower
+const BRANCH_ICO := {"A": "s_barracks", "B": "s_magic", "C": "s_arsenal"}
+
 func build(pl: Variant) -> void:
 	var ids := ["heisha", "onmyo", "yagura"]
 	var cards := []
 	for id in ids:
 		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": KsData.table("branch")[T.br].name, "col": br_col(id), "pic": ["towers", id], "desc": UI._card_desc(T.get("desc", ""))})
+		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": KsData.table("branch")[T.br].name, "col": br_col(id), "ico": BRANCH_ICO[T.br], "desc": UI._card_desc(T.get("desc", ""))})
 	UI.choice("Raise a tower", "Choose its path", cards, func(i):
 		_closed()
-		var t: Variant = raise_tower(pl, ids[i])
-		if t != null: Hud.keys("climb", "[key]F[/key] climb in", 6))
+		raise_tower(pl, ids[i]))   # (the prompt under the crosshair already says F climbs in)
 	_watch_cancel()
 
 func upgrade_choice(t: Variant) -> void:
@@ -161,7 +163,7 @@ func reset_choice(t: Variant) -> void:
 	var cards := []
 	for id in ids:
 		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "col": br_col(id), "pic": ["towers", id], "tag": "Same base · new upgrades" if T.br == cur else KsData.table("branch_en").get(T.br, ""), "desc": UI._card_desc(T.get("desc", ""))})
+		cards.append({"name": T.name, "col": br_col(id), "ico": BRANCH_ICO[T.br], "tag": "Same base · new upgrades" if T.br == cur else KsData.table("branch_en").get(T.br, ""), "desc": UI._card_desc(T.get("desc", ""))})
 	_focus(t)
 	UI.choice("Reset %s?" % tname(t), "%skeeps half its XP · pick its new path" % ("+%d gold back · " % v.gold if v.gold > 0 else ""), cards, func(i):
 		_closed()
@@ -433,7 +435,7 @@ func _draw_menu() -> void:
 	var v := UI.overlay(380)
 	UI.mode = "towermenu"
 	render_panel(menu_t, v, _draw_menu, true)
-	v.add_child(Kit.rich("[center][color=#a89c86]Time is stopped · [key]U[/key] or [key]Esc[/key] back to the fight[/color][/center]", 12))
+	v.add_child(Kit.rich("[center][color=#bdb19b]Time is stopped · [key]U[/key] or [key]Esc[/key] back to the fight[/color][/center]", 12))
 
 func close_menu(for_choice := false) -> void:
 	if menu_t == null: return

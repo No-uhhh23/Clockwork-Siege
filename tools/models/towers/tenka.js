@@ -1,0 +1,6 @@
+// Falling Stars: burning stones hang over the circle, trailing fire.
+(k, TW) => {
+  const X = window.__ksx, VP = X.VP, { M, head: B } = k, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2; HD.tol *= 1.4; void [VP, T, H, own, TAU, H2, K];
+  const star = (x, y, z, r, s) => { B.mat(own('#3a2620', 0.9, 0, 0, 'stone')); T.boulder(x, y, z, r, 1, 0.95, 1, s); B.mat(K.fire); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + s, c = Math.cos(a) * r * 0.6, d = Math.sin(a) * r * 0.6; B.sweep([[x + c * 1.1, y - r * 0.55, z + d * 1.1], [x + c * 1.55, y + r * 0.25, z + d * 1.55 - r * 0.2], [x + c * 1.0 - r * 0.3, y + r * 1.6, z + d - r * 0.8], [x - r * 0.7, y + r * (2.9 + (i % 2) * 0.7), z - r * 1.7]], [r * 0.12, r * 0.36, r * 0.24, r * 0.01], { sub: 3, n: 6, wear: 0, flat: [1.2, 0.6] }); } B.mat(K.eye); for (let i = 0; i < 3; i++) { const a = i * 2.1 + s; B.sweep([[x + Math.cos(a) * r * 0.9, y + r * 0.35, z + Math.sin(a) * r * 0.9], [x + Math.cos(a + 0.4) * r * 0.99, y, z + Math.sin(a + 0.4) * r * 0.99], [x + Math.cos(a + 0.25) * r * 0.85, y - r * 0.45, z + Math.sin(a + 0.25) * r * 0.85]], r * 0.05, { sub: 1, n: 5, wear: 0 }); } };
+  B.spin(0, 0, 0, 0, 1, 0, 0, 0.22); star(0, 3.45, 0, 0.27, 1); star(0.95, 2.75, 0.35, 0.13, 2); star(-0.8, 2.95, 0.55, 0.15, 3); star(-0.1, 2.6, -1.0, 0.12, 4); B.nospin();
+}

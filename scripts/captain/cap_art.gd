@@ -38,9 +38,15 @@ func art() -> String:
 ## Arms.meleeK: the carried form's own swing (dmg, rate, aoe, aoeK, bleed, twin)
 func melee_k() -> Dictionary:
 	var k: String = C.arms.main
-	if k == "blade": return { dmg = 1.0, rate = 1.0 }
-	var st: Dictionary = C.arms.stage(k)
-	return st.get("m", { dmg = 1.0, rate = 1.0 })
+	if k == "blade":
+		var s: int = C.arms.stage_idx(k)
+		if s >= 4 and C.rig and C.rig.weaponL: return CapArms.TWIN_KAT
+		return { dmg = CapArms.BLADE_POWER[clampi(maxi(s, C.arms.top_form(k)), 0, 3)], rate = 1.0 }
+	var m: Dictionary = C.arms.stage(k).get("m", { dmg = 1.0, rate = 1.0 })
+	var tm: Dictionary = C.arms.paths()[k].stages[C.arms.top_form(k)].get("m", m)
+	if float(tm.dmg) > float(m.dmg):   # an older form carried at the newest form's power (V6.2)
+		m = m.duplicate(); m.dmg = tm.dmg
+	return m
 
 func fury_rate() -> float:
 	if art() != "axe": return 1.0
@@ -89,7 +95,7 @@ func home_run(e, dx: float, dz: float, dmg: float) -> bool:
 	var y: float = e.y + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0))
 	C.fx(&"sparks", [e.x, y, e.z, 5, 8, [4, 3, 1.4], 0.4, 0.08])
 	if not (C.sim_t - _hr_t < 0.12):
-		_hr_t = C.sim_t; C.fx(&"glow", [e.x, y, e.z, 1.7, [2.2, 1.8, 1], 0.12]); C.snd("slam", { x = e.x, z = e.z, possessed = true })
+		_hr_t = C.sim_t; C.fx(&"glow", [e.x, y, e.z, 1.7, [2.2, 1.8, 1], 0.12]); C.snd("capHomer", { x = e.x, z = e.z, possessed = true })
 	return true
 var _hr_t := -9.0
 var _hl_t := -9.0
@@ -119,20 +125,26 @@ func flung_land(e) -> void:
 		var E: Node = C._n("Enemies")
 		if E and E.has_method("damage"): E.damage(e, 1e12, "true", src_, { noSplit = false })
 		if not _ev(e, "alive", true):
-			C.art_kill(e); C.snd("cutKill", { x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")), possessed = true })
+			C.art_kill(e); CapSnd.kill(C, e)
 
 # ================================================================= the katana's waves (batch 36/39/47)
-## how fine a katana he holds: -1 = no katana; 0 (the first katana, look 3) .. 1 (look 12)
+## how strong the blade's white slashes are: -1 = none (no katana, or still the plain sword). They are won with the sword line's
+## forms (Dec 22, Noah: "The sword shouldn't have those slice trails yet, those should come later"): the Wind Edge draws the white line
+## and its dash throws a slash, the Gale Nodachi's finisher throws one, the Storm Cleaver's every cut, the Heaven Splitters more
 func katana_k() -> float:
 	if C.rig == null or C.rig.w.get("kind", "") != "katana" or not C.arms.is_melee(): return -1.0
-	return clampf((C.arms.blade_tier - 3) / 9.0 if C.arms.stage_idx("blade") == 0 else 1.0, 0.0, 1.0)
+	return [-1.0, 0.3, 0.55, 0.8, 1.0][clampi(C.arms.stage_idx("blade"), 0, 4)]
+## how many slashes a cut lets fly, by form (+1 for the finisher from the Gale Nodachi on)
+const SLASHES := [0, 0, 0, 1, 2]
 
 func echo(A: Dictionary) -> void:
 	var k0 := katana_k()
 	if k0 < 0.0: return
 	for key in ["tipP", "tipPL"]:
 		var P0: Array = A.get(key, [])
-		if P0.size() >= 4: _echo_wave(A, P0, maxf(KWAVE.k0, k0), 1 if A.has("tipPL") else 0)
+		if P0.size() >= 4:
+			_echo_wave(A, P0, maxf(KWAVE.k0, k0), 1 if A.has("tipPL") else 0)
+			if key == "tipP" and A.get("player", false): C.snd("capWave", { possessed = true, x = C.x, z = C.z, gainK = 0.4 + 0.3 * k0 })
 
 func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
 	var P := P0
@@ -143,7 +155,9 @@ func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
 		if (P0.size() - 1) % st: P.append(P0[P0.size() - 1])
 	var pts := _smooth(P, KWAVE.sub)
 	var M: Dictionary = A.get("M", {})
-	var n := maxi(1, (1 if k < 0.5 else (2 if k < 0.85 else 3)) + (1 if M.get("heavy", 0) else 0) - twin)
+	var form: int = clampi(C.arms.stage_idx("blade"), 0, 4)
+	var n: int = SLASHES[form] + (1 if M.get("heavy", 0) and form >= 2 else 0) - (twin if M.get("heavy", 0) else 0)
+	if n <= 0: return
 	var br := 0.95 + 0.75 * k
 	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * (0.7 + 0.3 * k)
 	var hits: Dictionary = A.get("hits", {}).duplicate()
@@ -196,7 +210,7 @@ func update_waves(dt: float) -> void:
 				C.set_blow(C.strike_src(), (q.x - w.cx) * 0.25, (q.z - w.cz) * 0.25, 1.0, { x = (randf() - 0.5) * 0.7, y = 1.0, z = (randf() - 0.5) * 0.7 })
 				C._damage(e, w.dmg, { shred = 1.2 }); C.blow = null
 				C.fx(&"sparks", [q.x, q.y, q.z, 5, 5, [2.6, 2.7, 3], 0.25, 0.06])
-				if w.player and randf() < 0.5: C.cut_snd(e, { heavy = false, crit = false })
+				if w.player and randf() < 0.5: C.snd("hitSlash", { possessed = true, x = e.x, z = e.z })
 				if not _ev(e, "alive", true): C.art_kill(e)
 				return)
 	if wave_mesh: wave_mesh.draw(draw)
@@ -206,7 +220,7 @@ func start_charge() -> void:
 	C._start.copy_from(C.P)
 	C.act = { kind = "hamCharge", t = 0.0, lv = 0, player = true }
 	C.combo_n = 0; C.buf = false
-	C.snd("chargeStart", { possessed = true })
+	C.snd("capHamHold", { possessed = true })
 
 func charge_step(A: Dictionary, _dt: float) -> void:
 	var lv := 0
@@ -220,12 +234,11 @@ func charge_step(A: Dictionary, _dt: float) -> void:
 		C.fxa(&"add", [C.x + cos(a) * r, C.y + 0.2, C.z + sin(a) * r, -cos(a) * 1.4, 2.0 + randf() * 2.0, -sin(a) * 1.4, 0.5, 0.16, 0.03, [4, 1.4, 0.5] if lv > 2 else [3, 2.2, 0.9], 1.0])
 	if lv > A.lv:
 		A.lv = lv
-		C.snd("iaiReady", { possessed = true })
+		C.snd("capHamLv%d" % lv, { possessed = true })
 		_shake(0.06 + 0.06 * lv)
 		C.fx(&"ring", [C.x, C.y + 0.15, C.z, 1.2 + 0.7 * lv, [4, 1.6, 0.6] if lv > 2 else [3, 2.4, 1.2], 0.35, 1.2])
 		C.fx(&"glow", [p.x, p.y, p.z, 1.2 + 0.7 * lv, [4, 1.5, 0.5] if lv > 2 else [3, 2.2, 1], 0.25])
 		C.fx(&"sparks", [p.x, p.y, p.z, 6 + 4 * lv, 5, [4, 2.8, 1.2], 0.35, 0.07])
-		if lv == 3: C.snd("reload", { possessed = true })
 	if not C.ctl or not C.inp.atk: release_charge(A)
 
 func release_charge(A: Dictionary) -> void:
@@ -247,7 +260,7 @@ func release_charge(A: Dictionary) -> void:
 	C._start.copy_from(C.P)
 	C.vy = HAM.vy[lv]; C.air = true; C.iframe_t = maxf(C.iframe_t, 0.35 + 0.1 * lv)
 	C.act = { kind = "hamLeap", t = 0.0, lv = lv, dur = 2.0 * HAM.vy[lv] / 24.0, dist = dist, last = 0.0, player = true }
-	C.snd("jump", { soft = false }); C.snd("whoosh", { possessed = true, heavy = true, x = C.x, z = C.z })
+	C.snd("capHeave", { possessed = true, x = C.x, z = C.z })
 	C.fx(&"ring", [C.x, C.y + 0.15, C.z, 2.2, [2.4, 2, 1.4], 0.35]); C.fx(&"smoke", [C.x, C.y + 0.2, C.z, 6, 1.2, [0.6, 0.55, 0.46], 0.5, 1.2, 1])
 
 ## the hammer's head in the world (V6.2 hamHead)
@@ -321,8 +334,9 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 				var a := (i + randf() * 0.6) / m * TAU
 				var r := R0 * (0.5 + 0.16 * randf())
 				C.rocks.add_rock(cx + cos(a) * r, cz + sin(a) * r, 0.55 + 0.16 * lv, 0.02 + randf() * 0.06)
-	C.snd("quake", { x = cx, z = cz, possessed = true }); C.snd("slam", { x = cx, z = cz, possessed = true })
-	if lv >= 2: C.snd("boomBig", { x = cx, z = cz, possessed = true })
+	C.snd("capSlam%d" % clampi(lv, 0, 3), { x = cx, z = cz, possessed = true })
+	if lv >= 1: C.snd("quake", { x = cx, z = cz, possessed = true, gainK = 0.6 })   # the deep end under it
+	C.view_kick(-0.8 - 0.6 * lv, 0.0, 0.0, 1.5 + 1.2 * lv)
 	_shake(0.3 + 0.18 * lv)
 	if C.ctl: C.cam_push(fx * 0.3, -1, fz * 0.3, 0.12 + 0.06 * lv)
 	C._game(&"hit_stop", [0.06 + 0.02 * lv])
@@ -330,7 +344,6 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 	if n[0]: C._foot_hit()
 	if lv >= 3:
 		fis.append({ x = cx, z = cz, fx = fx, fz = fz, i = 0, t = 0.0, hits = {}, dmg = art_dmg(HAM.fis.dmg) })
-		C.snd("thunder", { x = cx, z = cz, possessed = true })
 	return n[0]
 
 ## the third level's fissure: a line of rock spikes tears out from the crater
@@ -353,7 +366,7 @@ func fis_step(dt: float) -> void:
 			if C.world_wet(x, z) <= 0.0:
 				for i in 4: C.fxa(&"chunks", [x, y + 0.2, z, (randf() - 0.5) * 5.0, 5.0 + randf() * 5.0, (randf() - 0.5) * 5.0, 0.12 + randf() * 0.14, [0.4, 0.33, 0.25], 1.2, 11])
 			C.cam_shake_at(0.22, x, z)
-			if f.i % 2: C.snd("slam", { x = x, z = z })
+			if f.i % 2: C.snd("capSpike", { x = x, z = z, possessed = true })
 			C.for_foes(x, z, F.r + 1.0, func(e):
 				if not _ev(e, "alive", true) or _ev(e, "kite", false) or f.hits.has(e) or Vector2(e.x - x, e.z - z).length() > F.r + _rad(e) * 0.5: return
 				f.hits[e] = true
@@ -371,7 +384,7 @@ func art_land(A: Dictionary, a: String) -> void:
 		var n := ham_slam(2 if hgt > 0.55 else 1, 0.7, { dk = 0.8 + 0.5 * hgt })
 		if n > 0 and C.ctl and C.inp.get("jump_held", false):   # the bounce: he rides the blow back up
 			C.vy = HAM.bounce; C.air = true; C.hop2 = false; C.act = null; C.jump_buf = null; C.iframe_t = maxf(C.iframe_t, 0.3)
-			C.snd("jump", { soft = false }); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 2.4, [3, 2.6, 1.6], 0.35])
+			C.snd("capJump", { possessed = true }); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 2.4, [3, 2.6, 1.6], 0.35])
 			return
 		C.act = { kind = "seq", M = CapMoves.SPECIAL.hamLand, t = 0.0, player = true }
 		return
@@ -399,8 +412,8 @@ func art_land(A: Dictionary, a: String) -> void:
 		var c := cos(C.yaw + sd * 0.8)
 		var q := sin(C.yaw + sd * 0.8)
 		C.fxa(&"rib", [[C.x - q * 2.6, gy + 0.2, C.z - c * 2.6, C.x, gy + 0.25, C.z, C.x + q * 3.4, gy + 0.2, C.z + c * 3.4], 0.12, [1.6, 0.4, 0.25], 0.22, true])
-	C.snd("slashBig", { x = C.x, z = C.z, possessed = true }); C.snd("slam", { x = C.x, z = C.z, possessed = true })
-	_shake(0.45)
+	C.snd("capHitAxeH", { x = C.x, z = C.z, possessed = true }); C.snd("capSlam1", { x = C.x, z = C.z, possessed = true, gainK = 0.8 })
+	_shake(0.45); C.view_kick(-1.3, 0.0, 0.0, 2.5)
 	if n[0]: C._game(&"hit_stop", [0.09]); C._foot_hit()
 	var SP := CapMoves.SPECIAL
 	C.act = { kind = "seq", M = SP.kkLand if C.rig.w.get("twinKat", false) and C.rig.weaponL else (SP.axLand if C.rig.weaponL else SP.plungeLand), t = 0.0, player = true }
@@ -414,7 +427,7 @@ func start_kick(A0: Dictionary) -> void:
 	if t != null: C.yaw = C.ang_approach(C.yaw, atan2(t.x - C.x, t.z - C.z), 0.8)
 	var dist := clampf(Vector2(t.x - C.x, t.z - C.z).length() - _rad(t) * 0.5 - 0.9, 1.4, 3.6) if t != null else 2.4
 	C.act = { kind = "hamKick", t = 0.0, dur = 0.42, dist = dist, last = 0.0, hx = p.x, hy = maxf(C.ground_y(p.x, p.z) + 0.1, p.y), hz = p.z, hits = {}, kicked = false, player = A0.get("player", true) }
-	C.iframe_t = maxf(C.iframe_t, 0.3); C.combat_t = C.sim_t; C.snd("jump", { soft = true })
+	C.iframe_t = maxf(C.iframe_t, 0.3); C.combat_t = C.sim_t; C.snd("capJump", { possessed = true })
 
 func kick_step(A: Dictionary, t_prev: float, _dt: float) -> void:
 	var k := clampf(A.t / A.dur, 0.0, 1.0)
@@ -451,7 +464,7 @@ func kick_step(A: Dictionary, t_prev: float, _dt: float) -> void:
 				if not e.boss: e.stagger_t = maxf(e.stagger_t, 0.6)))
 		if nk[0] and not A.kicked:
 			A.kicked = true
-			C.snd("slam", { possessed = true, x = cx, z = cz }); C.snd("cutHit", { possessed = true, x = cx, z = cz, size = "M", heavy = true })
+			C.snd("capKick", { possessed = true, x = cx, z = cz }); C.view_kick(0.6, 0.0, 0.0, 2.0)
 			C._game(&"hit_stop", [0.05]); _shake(0.3)
 			if C.ctl: C.cam_push(fx, 0.1, fz, 0.16)
 			C._foot_hit()
@@ -489,7 +502,7 @@ func hammer_ring(x: float, z: float, dmg: float, r: float, hit_e) -> void:
 	if not C.ground_splash(x, z, 1.0 + r * 0.15): C.fx(&"smoke", [x, y + 0.3, z, 8 + roundi(r * 2.0), r * 0.55, [0.58, 0.52, 0.44], 0.55, 1.4, 1.0])
 	if C.rocks: C.rocks.add_crack(x, z, r * 0.7, 0.0)
 	C.cam_shake_at(0.18 + 0.04 * r, x, z)
-	C.snd("slam", { x = x, z = z, possessed = true }); C.snd("boom", { x = x, z = z, possessed = true })
+	C.snd("capSlam0", { x = x, z = z, possessed = true, gainK = 0.75 })
 
 # ================================================================= the axes
 func add_fury(v: float) -> void:
@@ -501,7 +514,7 @@ func add_fury(v: float) -> void:
 		if C.trail: C.trail.col = Color(2.2, 0.35, 0.2)
 		C.fx(&"glow", [C.x, C.y + 1.8, C.z, 6, [5, 0.6, 0.3], 0.5]); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 5, [4.5, 0.6, 0.3], 0.6, 1.5])
 		C.fx(&"sparks", [C.x, C.y + 1.6, C.z, 26, 9, [5, 1, 0.4], 0.7, 0.1])
-		C.snd("bossRoar", {}); _shake(0.4); C._game(&"slow_mo", [0.25, 0.4])
+		C.snd("capRage", { possessed = true }); _shake(0.4); C.view_kick(0.0, 0.0, 0.0, 5.0); C._game(&"slow_mo", [0.25, 0.4])
 		C.note("[b]BLOOD RAGE[/b] · faster, harder, every bite heals", "#ff5a3a")
 		Bus.emit("captainRage", true)
 
@@ -517,14 +530,14 @@ func axe_bite(e, _dmg: float) -> void:
 			C._damage(e, 1e12, { dtype = "true" })
 			if not _ev(e, "alive", true):
 				C.fx(&"dir_sparks", [e.x, y, e.z, 0, 1, 0, 16, 9, [4, 0.5, 0.25], 0.5, 0.09]); C.fx(&"glow", [e.x, y, e.z, 2.0 + float(_ev(_ev(e, "def"), "rad", 1.0)), [4, 0.7, 0.4], 0.18])
-				C.snd("cutKill", { possessed = true, x = e.x, z = e.z, size = str(_ev(_ev(e, "def"), "size", "M")) })
+				CapSnd.kill(C, e)
 				C.art_kill(e); add_fury(AXE.kill)
 
 func start_whirl() -> void:
 	C._start.copy_from(C.P)
 	C.act = { kind = "whirl", t = 0.0, left = AXE.whirl.t, total = 0.0, tick = 0.0, wt = 0.0, player = true }
 	C.combo_n = 0; C.buf = false; C.combat_t = C.sim_t
-	C.snd("whoosh", { possessed = true, heavy = true, x = C.x, z = C.z })
+	C.snd("capWhirl", { possessed = true, x = C.x, z = C.z })
 
 func whirl_step(A: Dictionary, dt: float) -> void:
 	var W: Dictionary = AXE.whirl
@@ -540,7 +553,7 @@ func whirl_step(A: Dictionary, dt: float) -> void:
 	A.wt -= dt * sp
 	if A.wt <= 0.0:
 		A.wt = PI * 1.1
-		C.snd("whoosh", { possessed = true, x = C.x, z = C.z })
+		C.snd("capWhirl", { possessed = true, x = C.x, z = C.z })
 		if C.fx_spend(2):
 			var a := randf() * TAU
 			C.fx(&"smoke", [C.x + cos(a), C.y + 0.2, C.z + sin(a), 2, 1, [0.6, 0.55, 0.47], 0.35, 1, 0.5])
@@ -561,7 +574,7 @@ func whirl_step(A: Dictionary, dt: float) -> void:
 			nk[0] += 1
 			C.set_blow(s_, (dz * 0.8 + dx * 0.5) / d * 3.0, (-dx * 0.8 + dz * 0.5) / d * 3.0, 1.3, { x = (randf() - 0.5) * 0.5, y = 1.0, z = (randf() - 0.5) * 0.5 } if randf() < 0.6 else null)
 			C._damage(e, dmg, { shred = 1.4, fxDir = Vector2(-dz / d, dx / d) }); C.blow = null
-			if nk[0] <= 3: C.cut_snd(e, { wood = false })
+			if nk[0] <= 3: CapSnd.hit(C, e, false, false, 0.85 if nk[0] == 1 else 0.5)
 			var Cb: Node = C._n("Combat")
 			if _ev(e, "alive", true) and MK.get("bleed") and randf() < 0.4 and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * float(MK.bleed), 3.5, 6], s_)
 			axe_bite(e, dmg)
@@ -600,7 +613,7 @@ func throw_axes() -> void:
 		fly_ax.append({ g = g, s = s, t = 0.0, yaw = aim, rr = rr, x0 = C.x, z0 = C.z, y0 = C.y + 1.5, hitO = {}, hitI = {}, px = C.x, pz = C.z, ax = C.x, az = C.z })
 	C.rig.weapon.visible = false
 	if C.rig.weaponL: C.rig.weaponL.visible = false
-	C.snd("whoosh", { possessed = true, heavy = true, x = C.x, z = C.z }); C.snd("slash", { possessed = true, x = C.x, z = C.z }); _shake(0.14)
+	C.snd("capAxeThrow", { possessed = true, x = C.x, z = C.z }); _shake(0.14); C.view_kick(-0.6, 0.0, 0.0, 1.5)
 
 func fly_step(dt: float) -> void:
 	var W: Dictionary = AXE.fly
@@ -640,7 +653,7 @@ func fly_step(dt: float) -> void:
 			C._damage(e, dmg, { shred = 1.5, fxDir = Vector2(fx, fz) })
 			var Cb: Node = C._n("Combat")
 			if _ev(e, "alive", true) and MK.get("bleed") and Cb and Cb.has_method("afflict"): Cb.afflict(e, "bleed", [dmg * float(MK.bleed), 3.5, 6], C.strike_src())
-			C.cut_snd(e, { wood = false, plate = false })
+			CapSnd.hit(C, e, false)
 			C.fx(&"sparks", [e.x, y, e.z, 6, 6, [3.6, 2, 1], 0.3, 0.07])
 			axe_bite(e, dmg))
 		f.px = x; f.pz = z; f.py = y
@@ -659,7 +672,7 @@ func catch_axes(quiet: bool) -> void:
 	if quiet: return
 	riposte_t = maxf(riposte_t, 1.1)   # the next cut after the catch is a sure one
 	add_fury(6.0)
-	C.snd("parry", { possessed = true, x = C.x, z = C.z }); C.fx(&"sparks", [C.x, C.y + 1.8, C.z, 10, 5, [3.6, 3, 1.6], 0.3, 0.07]); _shake(0.12)
+	C.snd("capAxeCatch", { possessed = true, x = C.x, z = C.z }); C.view_kick(0.5, 0.0, 0.0, 1.0); C.fx(&"sparks", [C.x, C.y + 1.8, C.z, 10, 5, [3.6, 3, 1.6], 0.3, 0.07]); _shake(0.12)
 
 ## every frame: the fury cools, the rage runs out, the axes fly, the ground breaks, the waves cut
 func update(_real_dt: float, dt: float) -> void:

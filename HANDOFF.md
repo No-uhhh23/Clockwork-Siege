@@ -5,6 +5,8 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
+**New score: DONE (Dec 22)**: 12 realm pieces in heat-driven layers, 3 boss pieces, new stingers. See "Score". Open: Noah's ears on it.
+
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
@@ -121,9 +123,8 @@ Check by eye: `xvfb-run -a godot --rendering-driver opengl3 --path . --script te
 `KsData.model("towers", id)`, `KsData.model_meta(...)`). Function-valued entries are `{"__fn": "<js source>"}`. Don't hand-edit
 the JSON; put Godot-side overrides in code so a re-export stays safe.
 
-**Music** (`assets/music/`): `gears_of_the_shogun_O.mp3` / `_H.mp3` (Noah's record and its drum-less stem, untouched), and
-`<realm>_O.ogg` / `<realm>_H.ogg` + `<realm>.json` (cue meta) for the 12 realm scores, rendered by V6.2's engine. Play O and
-H sample-locked (AudioStreamSynchronized) and crossfade: out = (1-d)H + dO.
+**Music** (`assets/music/`): `gears_of_the_shogun_O.mp3` / `_H.mp3` (Noah's record and its drum-less stem, untouched), and the
+layered score in `score/` + the stingers in `stings/` (see "Score"). V6.2's 12 synth realm scores are gone since Dec 22.
 
 **Shared contracts** (every thread codes against these names; change one only by updating this list):
 - Autoloads: `KsData` (data + models), `Bus` (V6.2's event bus: `Bus.on(ev, fn)`, `Bus.emit(ev, a, b, c)`, V6.2 event
@@ -312,6 +313,9 @@ TowerMenu (U inside a tower: next form if ready, else the panel over a stopped g
 `scripts/hud/poss_hud.gd` (`Hud.poss`: crosshair, hit marker via Bus possessHit, overdrive bar + charges, durability,
 Evolve U / Upgrade G strip, spin-up, castle alert, streak, radar centred on the tower). Clicking plots / towers in the 3D
 view (Input + raycast) is still Game's job: it should call `UI.tw.build(plot)` and `Hud.select(tower)`.
+- "Raise a tower" and "Reset" cards show one flat symbol per branch, not a model (Noah, Dec 22: symbols of what the type does):
+  `BRANCH_ICO` -> `assets/ui/icons/s_barracks|s_magic|s_arsenal.svg` (hand-made, white, 512 px, mipmaps; tinted by the branch colour).
+  Evolve and vow cards still show the real model.
 - Noticed for other threads: Battle.start calls `Captain.spawn()` with no args (captain.gd wants a parent); Armory.changed()
   calls `Captain.refreshStats()`, which doesn't add gear power yet (`Armory.power("dmg")` etc.).
 **Without Game yet**: `UI.start_battle(i, run)` resets Loot, calls `Battle.start(i, run)`, `Perf.on_battle()` and `Hud.build()`
@@ -376,6 +380,9 @@ Nav + World.paths + gate_routes rebuilt; foes already marching keep their old Ga
 out), emits `World.plot_added(plot)` and Bus "plotAdded". About 1 s of work: call it while the shop holds time.
 Bought posts at load: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
 3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
+Shader noise (Dec 22): ground, castle walls and break-apart pieces take their noise from shaders/ks_noise.gdshaderinc, a whole-number
+hash. V6.2's sin hash made hard-edged squares on Noah's RTX 3060 Ti (its compiler rounds "cell + 1" differently from the next cell); the
+cloud's software renderer never shows that. Never use a sin hash for noise that blends between cells.
 Look: sky = shaders/world/ks_sky.gdshader (V6.2's dome shader, ported), ground = ks_ground.gdshader (UV2.x is mud, not glow),
 water = ks_water.gdshader (mode 0 water, 1 ice, 2 lava), fog = depth fog at the region's near/far, grade from region.grade.
 
@@ -625,6 +632,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   bars) is in project files port/trailer/.
   MK.twin's left-hand share in cut_hit: ported Dec 21 (the left axe keeps its own hit set A.hitsL, cuts at x MK.twin, no second
   weapon side for the pilot automaton), as V6.2 cutTest / cutHit.
+- (Dec 22: the edge, ranged power and slashes below were retuned, see "Levelling and weapon power".)
 - Chunk 20 (Dec 21): the katana's edge `CapArms.edge_mul()` (V6.2 Arms.edgeMul: SWORD_BEAT x the best ranged line's single-target
   pow0 at the same level / HP_BAR.capDps, x prestige; on V6.2's current tables x2.71 at level 0, x29.6 at 24: V6.2's own "x2.1 / x12"
   comment is stale) on every cut of his own, the katana waves and art_dmg; the charged iai throws `swing_slash` (V6.2 swingSlash,
@@ -641,6 +649,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
   `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
+- His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
+  no pores, stubble, nostrils or full lips. Don't take it back toward realism.
 - Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
 - The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
 - The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
@@ -673,10 +683,7 @@ live in the playing track's key.
   frame; default = the active Camera3D), `ambience(region)`, `rip_feed(src, name, o)` (towers: true = the roar covers this shot),
   `mini_drive(key, spin, firing, dt, heavy)` (captain's rotary gun), wave clock, Storm. STING_SEQ names go to `Music.sting`.
   Bus events with a V6.2 sound are wired in Sfx (`BUS_SOUNDS`, `waveStart` with its horn call: emit `waveStart(w, wave_data)`).
-- `Music`: V6.2's Score + director 1:1. `title()`, `battle()`, `victory()`, `defeat()`, `want_map(i)` (V6.2 `RealmMusic.want`; loads
-  that realm score in the background), `boss()`, `set_possess()`, `set_overdrive()`, `surge()`, `fire(src)` (every tower shot),
-  `sting(name)`, `next_beat(t, bar, frac)`, `key_note(deg)`, `settings` (master, music, battleMusic). Voices are
-  AudioStreamSynchronized(O, H) players; cue jumps are booked on the track's phrase lines and crossfaded across the bar line.
+- `Music`: see "Score" below. V6.2's director survives only for "Gears of the Shogun" (title, and the Settings choice for battles).
 - **Director inputs:** `Music.feed`. While `Music.feed_auto` (default) it is read each frame from the `Battle` and `Enemies` ports
   (V6.2 field names), and Music follows Bus `battleStart` / `victory` / `defeat`. Still missing: `castle_hit` (Castle port) and
   `pause_open` (UI port). Fields (`active, attract, state, kills, threat` (sum
@@ -684,11 +691,77 @@ live in the playing track's key.
   wave), `next_big, sword_start, prep_started, pause_open, boss_frac` (null, or the boss's health fraction)). That is all the
   director and the wave clock read.
 - Tests: `tests/audio_test.gd` (headless: all 166 V6.2 sound names have sounds, every take exists, Bus events sound, rate limits,
-  13 stinger tracks, director cues). `tests/audio_mix.tscn` renders a 60 s battle mix under Movie Maker (command in the file);
+  stingers, score layers, director). `tests/audio_mix.tscn` renders a 60 s battle mix under Movie Maker (command in the file);
   the last render is `port/audio/audio_mix_60s.ogg` in the project files.
+
+### New sound effects (thread "Fine-tune the sound effects", Dec 22)
+Every sound outside the captain's own weapons is new: 165 sounds, ~570 takes, designed for a TV (V6.2's spanned 45 dB and half had 90 % of their
+energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard).
+- **Sound lists**: `sfx.json` (V6.2's bake, never edit) < `sfx_world.json` (this chunk) < `sfx_weapons.json` (the captain's weapons). A later list
+  replaces a key; an entry may carry `dir` (subfolder) and `lv` (voice limits). `KsWarm._sounds()` reads the same folders.
+- **Pipeline** `tools/sfx/`: `fetch.py` (CC0 recordings, `sources.json`), `dsp.py` + `parts.py` (toolkit), `sounds*.py` (one short recipe a sound),
+  `build.py [prefix...]` (renders, levels by loudness above 120 Hz), then `rip.py` (rapid-fire loops) and `horde.py`; finish with `godot --headless
+  --import`. Sources and authors: `assets/sfx/CREDITS.md`. V6.2 takes that were replaced are gone from assets; `tools/sfx/v62` keeps the few reused.
+- **Fixed**: loops (rapid fire, minigun) repeated only their first 0.2 s, because the import packs samples and the loop end was counted in
+  bytes (`Sfx._loop`); `Sfx.listener()` was missing, so `Towers.hears` picked the four towers nearest the map's CENTRE and the map view heard from
+  the camera instead of the ground it looks at (V6.2: 26 m full-volume radius round the view's middle).
+- **New in Sfx**: "<name>+" plays the physical work under a music sting (upgrade, vow, enhance, castleUp, ascend, godMode, gear, possessIn, overdrive,
+  rally); `_horde_step` (two loops, feet and iron, that follow how many moving foes are near; counted 4 times a second over at most 90 foes);
+  nature per realm by `World.region_key` (jungle and ruins have their own), each call from a random side (buses Amb_l / Amb_r).
+- **The combined mix (Dec 22, effects + weapons + score)**: `tests/mix_pass.tscn` renders one scene (calm, light, surge, map, boss, menu) and writes every
+  bus to its own wav. Four paths meet at Master: MusicMix, SfxMix (the battle), SfxOwn (his weapons), and **SfxCall** (horns, roars, a tower or gate
+  falling: `Sfx.CALLS`), which skips the battle's compressor while the battle steps back to `CALL_BED` for 1.4 s. In a 400-foe surge (LUFS short-term):
+  score -18 to -21, battle -22, weapons -14 to -20, calls -17 to -19 (they were -27 to -31, buried 10-15 dB); whole mix -13 to -17, 0.3 % of 10 ms blocks
+  touch the limiter. gateHit was 72 % of the battle's energy and pushed its compressor 17 dB deep: now 5 dB lower, and the density trim starts at 8 sounds
+  a second. The title's battle blows no horns. SfxMix trim 1.15.
+- **Never call `AudioServer.get_time_since_last_mix()` (or `get_time_to_next_mix`) each frame**: it waits for the audio thread; the score's drift
+  check did, and cost 2 ms a frame, 27 ms at worst, in a surge. Now 0.22 / 1.6 ms.
+- **Noah's taste**: no hiss, wind bed, ringing bells, crowd shouting or whine; dry iron, wood, drums, war horns.
+- **Measure**: `tests/sfx_battle.tscn` renders the real game's battle sound (build, wave, 300-foe surge, boss, clear) in ~15 s. Surge: SFX about -21 LUFS
+  short-term (was -28), peaks -6 dB; music sits at -20 (hottest) to -26. Sfx cost at 400 foes 0.36 -> 0.43 ms mean, worst frame unchanged.
 - Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
-  rate rungs instead of a live LFO. Ambience events are centred (V6.2 panned them at random). Untuned by ear: check on Noah's PC.
+  rate rungs instead of a live LFO. Untuned by ear: check on Noah's PC.
+
+### Weapon feel and weapon sounds (thread "Make every weapon satisfying to use", Dec 22)
+Every weapon the captain holds has its own swing, hit, shot, reload and arts sounds (89 keys, 317 takes) and its own kick.
+- **Which sound**: `scripts/captain/cap_snd.gd` (CapSnd). `voice(C)` = Stick, Bok, Kat, Evo, Axe, Ham or Auto (his automaton); `swing / hit / kill / shot`
+  pick the key. The first foe of a swing gets the whole hit, the ones behind it 55 %. Plates and wood add the old `cutHit` under it.
+  Swings start `SWING_LEAD` 0.07 s before the blade lands, because they swell for 0.1 s.
+- **Kick**: `Captain.view_kick(up, left, roll, fov)` = a sprung turn of the view on top of Cam's shake / push. It never moves his aim (`aim_point` uses
+  `aim_dir`, the view without it), shrinks through a scope, follows the Screen shake setting and is off with reduced motion. Numbers per shot:
+  `CapSnd.RECOIL`; per blow: `Captain.FEEL` (stop, shake, push). Felling something large holds the frame 35 ms longer.
+- **Sounds**: `tools/sfx/build_weapons.py` -> `assets/sfx/weapons` + `sfx_weapons.json`, sources in `tools/sfx/SOURCES_WEAPONS.md` (all CC0).
+  A new key needs `lv` in its entry (that is what lets `Sfx.play("<key>")` find it).
+- **Own bus**: possessed weapon sounds go through `SfxOwn`, not SfxMix, whose compressor flattened a musket to the level of a knife. Measured in the real
+  mix: blows and shots now sit 6-9 dB over the music (they were 0-3 dB), peak 0.82, no clipping.
+- **Fixed**: his arrows, bullets and throwables landed without sound or hit marker (Combat looked for `Arms.src`, which never existed); firing the bow
+  without a pause skipped the nock and draw sounds.
+- **Warm-up**: only the weapon in his hands gets decoders ahead (`CapSnd.watch` -> `Sfx.warm_keys`, one take a frame).
+- **Test**: `tests/weapon_feel.gd` uses all 31 weapons, forms and throwables on real foes and checks each one's sounds, hit markers and kick (split it with
+  `-- --only=a,b`); with `--audio` under Movie Maker it renders the real mix quickly, `--log` prints when each sound plays.
+- Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
+
+## Score (thread "Make the music follow the fight", Dec 22)
+
+Noah: "much more epic and in tune with the moment, so it heats up and cools off as fights get more or less intense".
+- **What plays:** each realm has its own 48-bar loop (83-140 s: A A' B B' C D) in four sample-locked layers, `score/<realm>_calm|drive|
+  war|epic.ogg`; a boss has 32 bars in three, `score/<oni|ryu|shogun>_b0|b1|b2.ogg` (realms 1-4 / 5-8 / 9-12). Part C of every realm
+  quotes the main theme (score.py THEME; the last realm's own tune is the whole theme). `score.json` = tempo, bars, root, scale.
+- **How it follows the fight** (`scripts/audio/music.gd`): `Music.heat` 0..1 from `Music.feed` (threat, foes at the wall, towers
+  firing, kills, castle hit, warlord, possession, surge). `LAYERS` holds each layer's on / off heat: drive 0.13, war 0.38, epic 0.55.
+  A layer comes in on the next bar line (epic and the boss with a `_lift` blow), stays at least 6 s and leaves in 3.5-5 s. Between waves
+  only the calm layer is left, and the drums stir 9 s before the next wave (16 s before a boss). Boss: own piece on the next bar;
+  b1 under half its health, b2 under a quarter; the realm's piece returns when it falls. `Music.hold(true/false)` = silence for a cinematic.
+- **Levels** at default sliders (LUFS): calm -27, light -26, full -23, surge -19 (-21 in a real 300-foe surge, where the explosions duck it), boss -21 to -18, victory -21. Effects aim at -17 in a
+  surge (agreed with the sound-effects thread). The title record is turned down to match (`REC_LV`).
+- **Cost:** 4 layers = 0.9 % of one core on the audio thread (cloud vCPU), director 0.03 ms a frame. assets/music 86 -> 74 MB.
+- **Stingers:** one set in D (`stings/<name>.ogg`), pitched to the playing key; the koto runs are still played live.
+- **Change it:** `tools/music/`: `sh fetch.sh ~/ks_samples` (instruments, licences in SOURCES.md), edit `score.py` (melodies and chords are
+  text) or `cues.py`, `python3 bake.py <out> [ids]` (~5 min for all), `python3 cues.py <out>`, `python3 pack.py <out> .`, then
+  `godot --headless --import`. Do not run bake_audio.js's `stings` step: it would write the old per-track stingers.
+- **Tests:** `tests/audio_test.gd` (files, loops, the director's rise and fall), `tests/music_heat.gd` (how hot real bot-played waves get),
+  `tests/audio_mix.tscn` (renders a whole fight's audio; for speed put a temporary override.cfg with a 64x36 viewport in the project).
 
 ## Bosses, Giants, Spill, Heart wardens (thread "Port bosses, giants and titans")
 
@@ -751,6 +824,7 @@ tuning numbers. Autoloads `Units`, `Villagers`, `Guards`; `Crowd` is a class own
   Ticking: Tower.update -> Units.update_tower; `Units.update(dt)` = separate + unstick + Crowd + Guards, in Game.step_sim's SIM_SYS
   right after Towers (Game turns Units.auto_tick off); without Game, Units._process runs `step(dt)` (= update + Villagers) while
   Battle.active. `Units.render()` every frame.
+- **Fixed Dec 22**: hiryu's magi never breathed fire (`fx.unitFlame`, an angle, was compared with `false`: a script error on every shot). Test data fields by truthiness, never `!= false`.
 - **`Crowd`** (crowd.gd): foes as capsules, swept along x, soft contact, mass-weighted pushes applied together and smoothed, shove
   = path progress + corridor-clamped `sep` (the batch-32 vibration fix), car-following (`follow_v`, `herd_v`), the press
   (`press_t`), troops stepping aside, the captain never pinned (Captain.x/z/act/mode; `pilot` if it appears). ~0.3-0.6 ms a step.
@@ -1038,6 +1112,11 @@ mark / death when it is born and nothing per frame (Chromebook first).
   does it ask World.water_at). Surge (cloud, paired old/new runs, 400 foes + 10 towers): Combat.update 2.6 -> 1.8 ms a step.
   What is left in Combat is mostly the hits themselves (damage, kills, blooms: ~0.4 ms), trails/FX and render.
   towers_battle_test's "charge dealt" check is luck (the spirit charge only hurts foes it meets); it fails now and then, before too.
+- **Clean edges (Dec 22)**: jagged grass / fence edges came from ink.gdshader (the depth picture has no anti-aliasing, so its lines were dotted
+  steps drawn over the smoothed picture). It now adds four soft line directions and skips shapes a pixel or two wide. White sparkles on
+  shaded silhouettes: ks_cel's highlight divided by a view angle near 0, now floored at 0.12. Dotted shadow edges: `sun.shadow_blur` 0.5
+  (Godot's eight filter samples were spread too wide). FXAA / SMAA were tried on top: little gain over this, so neither is on.
+  Cloud draw cost: unchanged within run-to-run noise (about 5%); not measured on the RTX 3060 Ti.
 - **3D pixel budget (Dec 22)**: V6.2's R.resize caps the 3D view at the tier's `budget` pixels (Lite 0.52 MP ... High 3.7 MP,
   Ultra 8.4 MP); the port had missed it, so a 4K screen drew 3D at full 4K on High (141 ms GPU on Noah's 3060 Ti). Now
   `Perf.res_scale()` = min(1, sqrt(budget / window pixels)) x the dynamic scale (Auto / Lite), at least 35%, applied on every tier
@@ -1051,7 +1130,10 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `RenderingServer.is_on_render_thread()`. Cloud check: tests/thread_cycle.gd, ui_test pass; one "finalize" error at exit (engine).
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
-  a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.
+  a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes. Measured Dec 22: reading 50 and writing 10 fields on each of 400 real GDScript foes from C++ takes 0.77 ms on one
+  thread and 1.3 / 2.2 / 2.6 ms on 2 / 3 / 4 WorkerThreadPool threads (each read ~32 ns; something in GDScript instance access
+  is contended), so splitting the native passes over cores makes them slower. Bigger sim gains need the foes' hot fields
+  stored natively (a rewrite of how every system reads foes), not more C++ loops.
 - Real loop (tests/surge_frames.gd, cloud vCPU, 400 foes, 10 towers, 30 Hz, 60 fps cap): frames over 16.7 ms 439 -> 141 of 900
   with the split; step+frame work 19.6 -> ~16 ms. The cloud vCPU can't hold 60 fps here, so judge on Noah's PC.
 - Last round (Dec 21, latest godot with the towers/loot/captain/sound passes and 65 HD mobs): surge_fx_profile step+frame 14.8 ms
@@ -1183,8 +1265,8 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   19% of the picture. Towers cost about 22k picture triangles each there. If savings are ever needed: kraken, shinigami, ryusoku, boukoku, karyu carry the most extras.
 - **Barracks tops, part 2 (thread "Redesign the other barracks towers", Dec 22)**: shinobi, okarakuri, tetsubishi, inugami, enjutsu, raijutsu, anjutsu, kikanju, hiyatai,
   sogeki, denjiho done (12-23k triangles; 31-38k with the body at play distance). Shared shapes: `barracks_kit.js`. Vow extras that floated or hid the new tops are
-  rebuilt for iga, nio, tetsugen, jirai, okuriinu, tsuchigumo. The 21 vows of the magi and ranged schools add no shape of their own (as in V6.2, only colours); finished but unused
-  ornaments for them: project files port/towers/vow-ornament-ideas/ (drop the .js into tools/models/towers/, rebuild those vows).
+  rebuilt for iga, nio, tetsugen, jirai, okuriinu, tsuchigumo. The 21 vows of the magi and ranged schools (only colours in V6.2)
+  now wear an ornament of their own each, one file per vow (gouen ... choden, 2-11k triangles; measured on all 21 at 60 m: +1 picture draw, +1-2 shadow draws, +1.5-4.4k picture / +1.5-3.1k shadow triangles; Noah chose this, Dec 22).
 - **Done, shrine tops**: kaen, raiden, shiki, kagutsuchi, kitsunebi, hoo, raijin, fujin, ikazuchi, ofuda, tokiyomi, kagami (head + gun 13-23k triangles). Shared
   parts in `towers/spirit.js` (`S = TW.files.spirit(TW, B, K)`): `mask` (oni, raijin, fujin, hannya, kitsune), `tongue` / `blaze` (fire; keep its glow near 1, brighter
   burns to flat yellow), `crystal`, `zigzag`, `horn`, `lotus`, `onto` / `line` (paint a line on a sculpted face). Five vows have their own file because V6.2's
@@ -1194,7 +1276,7 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   `towers/_guns.js` (`U = TW.files._guns(TW)`: eyes, teeth, lock, scale, feather, gear, collar, hoop, tube, meteor, bow, spear). Head + gun 18-26k triangles, 30-33k picture /
   12-19k shadow a whole tower at 60 m. Vow extras 7-18k; over the 12k guide: kraken 18k, shinigami, ryusoku 16k, boukoku 14k, karyu 13k. At full upward pitch the tiger, lion-dog, hawk
   and chain engine still brush their mounts slightly (V6.2's did too).
-- **Open**: nothing but the magi and ranged vow ornaments above (Noah's choice) and a frame-rate reading on the RTX 3060 Ti.
+- **Open**: nothing but a frame-rate reading on the RTX 3060 Ti.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
@@ -1259,6 +1341,87 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   next wave's banner 1 s into the break (kanji shaping: 3-9 ms).
 - Worst script call at a wave start, realms 1 / 9 / 12, cloud CPU: 36 ms -> ~7 ms. Left: Music starting a track mid-song (ogg seek, ~7 ms), a heart
   warden's banner (~5 ms).
+
+## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
+Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- Colours handed to a plain `vec3` shader uniform (no `: source_color`) must be vectors (`KsU.lin`), never a linear `Color`: Godot
+  darkens a `Color` once more. This had made the sky and water of every realm far too dark until Dec 22 (blood red in autumn).
+- **Settings are read live** from `Save.settings()` where they are used (Captain / Possess: sens, invertY, fov; Cam: shake, edgePan). Before,
+  most did nothing. The saved fullscreen choice holds from the start (not for `--script` tools or the editor's Game tab).
+- **Keys V6.2 had and the port missed**: on foot T repairs, E enters the castle; in a tower F / E leaps to the tower or castle under the
+  crosshair, H to the castle, 1-0 to that tower (`Possess.hop_to / hop_castle / aim_tower`), with V6.2's "F Leap here" tag (poss_hud `_hop_tag`).
+- **Cam runs in two parts**: `_process` before the captain and towers, `_Late` (process_priority 150) after them for glide, close-ups and shake.
+  Close-ups used to be overwritten half-way by the captain's camera; shake is now at V6.2's full strength.
+- **UI text**: `Kit.fs()` lifts small sizes (14 px floor), `Kit.on_world(c)` outlines any text over the 3D view. To recolour a panel's frame use
+  `Kit.sbox(p)`: `get_theme_stylebox` before the panel is in the tree returns Godot's grey box (weapon and gear cards had lost their frames).
+- **Card pictures** of towers and vows go through `Tower.load_model` (their own files hold only loose pieces since the HD towers), cut to the model.
+- **First Steps**: drum, sword, build, climb, fire, throw, gold; the first wave waits for the drum (`Battle.hold_first`); the card sits on the left.
+- Victory leads with "Next realm".
+- **Darks**: V6.2's grade pushed everything dark below zero (pure black). `KsLook._toe` rolls it off softly in every realm, and the volcano realms
+  get `DARK_FILL` in their ambient: the captain and the castle used to vanish in the castle's shadow there.
+- **Camera and the castle**: `Captain.cam_eye` keeps the eye outside the castle wall (and the outer ring); from stage ~10 every battle used to open
+  inside the walls. Manning the keep cuts everything of the castle above the weapon (`cut_y` in ks_castle_holes), which stood in the sights.
+## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
+Noah: V6.2's exact balance may change where a measurement says so; the early sword throws no white slashes. **Don't re-export** arms_paths,
+throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` is only read by the keep's rifle.
+- **Measuring**: `tests/arms_power.gd` (his real moves and shots against pinned foes: damage a second / dmg_base, one foe and a crowd of 20;
+  `--hold`, `--throws`, `--gear=N`), `tests/progress_sim.gd` (what a realm pays: Weapon Upgrades, gear, XP on offer). Runs vary ~10-15%.
+- **White slashes** follow the sword line's CARRIED form (`CapArt.katana_k`, `SLASHES`): Katana none (no white tip line either), Wind Edge
+  (level 10) tip line + the charged dash's slash, Gale Nodachi (20) + the finisher, Storm Cleaver (30) every cut, Heaven Splitters (40) more.
+  Before: from the first minute, because `blade_tier` was never set from the gear and stayed at the test scene's 3.
+- **Sword in hand** (`Captain.sync_blade`): plain sword, a katana from sword upgrade 10, finer every 5. V6.2: stick 0, plain 5, wooden 10,
+  katana 15 (a step back in the middle; the weapon screen calls it Katana from the start).
+- **One growth curve** for all six lines (`CapArms.growth`): x2.71 at level 0 to x29.6 at 48 (V6.2's own ends), about +4% a level and +12% at
+  each new form. Before, the sword's edge came from the bow / sling / spear tables: level 10 was weaker than 9, 30 weaker than 29, 20 a jump
+  of 34%. Lines and forms differ only by `RANGED_POWER`, `STAB_POWER`, `BLADE_POWER`, `TWIN_KAT` and the hammer's / axes' "m" tables.
+  Roles: sword = best on one foe, hammer and axes = crowds, bow = steady ~60% of the sword, sling = splash, spear = lines and bosses.
+- Damage a second / dmg_base, one foe / crowd of 20 (sword upgrade 15), old -> new at levels 0, 20, 40, 48:
+
+  | line | 0 | 20 | 40 | 48 |
+  |---|---|---|---|---|
+  | blade | 26/110 -> 26/107 | 102/390 -> 90/434 | 324/1257 -> 404/1547 | 396/1671 -> 524/1837 |
+  | hammer | 26/169 -> 26/169 | 105/797 -> 81/609 | 243/2407 -> 235/2386 | 324/3205 -> 324/3248 |
+  | axe | 21/158 -> 24/170 | 109/583 -> 88/600 | 440/2749 -> 392/2031 | 529/3435 -> 510/2771 |
+  | bow | 12/20 -> 19/35 | 50/128 -> 77/198 | 87/379 -> 165/700 | 158/617 -> 310/1280 |
+  | sling | 10/17 -> 18/27 | 22/212 -> 42/304 | 39/371 -> 150/1461 | 60/506 -> 225/1931 |
+  | spear | 18/153 -> 17/128 | 45/248 -> 56/378 | 156/1548 -> 198/1978 | 290/1402 -> 293/3534 |
+- **Past level 48** ranged lines grow too (V6.2 `prestige`; the port had left it out, so a level-96 bow did 157 where the sword did 6200).
+  An older form carried after a newer one is won keeps the newest one's power, melee and ranged (V6.2's formPow rule, also missing).
+- **Dash, plunge and quake** of his own scale with the weapon (`own_edge`): the charged dash did the same 4.5 at every level; now 10.5 -> 114.
+- **Twin values**: Heaven Splitters 1.25 a blade (V6.2 1.9 tripled the damage in one level), Twin Hatchets 1.75 -> 1.45, Twin War Axes 1.9 -> 1.5
+  (they beat the sword on single foes).
+- **Finds arrive useful** (`Arms.CATCH_UP`): a found weapon or throwable starts at 80% of your best one's level (was 0), and a line behind that
+  costs 1 upgrade a level (`line_cost`, `throw_cost_of`). Old saves: found, never levelled weapons are raised once (`arms.cu`); nothing is
+  ever lowered.
+- **Throwables**: every throw on foot left from ~3x too far out and missed (`CapThrow.hand_pos` applied his transform twice): fixed. Then
+  shuriken 0.6 -> 0.8, kunai 3.2 -> 4.4 (Venom Tip 0.5 -> 0.2: level 10 was x7 of level 5), horoku field 0.5 -> 0.35 and Inferno x2 -> x1.5 (outdid every
+  other pot), chakram 1.5 -> 2, thunder 1.4 -> 3 (weakest by far).
+- **GearFX.kill** once per kill (Soul Reap, Mending and Wrath counted a blade kill twice).
+- **Pace, measured and kept**: a realm pays ~32 Weapon Upgrades in 50 waves (21 by wave 31), so one line put first wins its forms about every
+  half to one realm (10, 28, 54, 88 upgrades; 120 to level 48) and the rest of the campaign fills the others or climbs past 48. XP on offer in realm 1:
+  5300 by wave 31, 1.7x that in realm 5; the level curve (10 + 6 a level, +3% damage, +5 health, +0.5 armor) stays as it is: changing it
+  would lower levels in old saves.
+- Estimated, not measured: the pace past wave 31 of a realm and the captain's share of the kills. Not play-tested by hand.
+
+## Loading times (thread "Shorten the loading times", Dec 22)
+
+- Measure with `godot --headless --path . --script tests/load_test.gd -- --times` (the processor's share; add xvfb + vulkan for the renderer's).
+  Cloud CPU, before -> after: start to title 8.1 -> 4.6 s from the editor, 5.3 -> 2.7 s exported;
+  title to battle 2.2 -> 0.3 s (realm 5: 3.0 -> 0.3), the same realm again 2.2 -> 0.2 s, back to the title 1.7 -> 0.2 s.
+- **A map's load is C++**: `KsLoad` (native/src/ks_load.cpp): nav grid + distance fields, ground mesh, grass field and scatter, the
+  realm's colour-grade LUT. The GDScript next to each call is the reference and the fallback (`KsMath.nat()` is null without the extension;
+  `KsMath.native_on = false` forces it). Change both sides together, rebuild, then `load_test.gd -- --parity`: every byte must match on all 12 realms.
+  The grass clumps' MultiMesh is the same on every map, so it is built once (`Meadow._clumps`). A tower post bought mid-battle (`World.add_post`) froze the game for 2.3 s, now 0.18 s (cloud CPU).
+- **CompileFirst** (`scripts/core/compile_first.gd`, first autoload): names every class and autoload, so Godot parses each script once
+  instead of again for each script that uses it (a quarter off the compile). Generated: after adding, renaming or removing a class_name or an
+  autoload run `load_test.gd -- --names`. A stale list still runs (a removed name prints a parse error and only the gain is lost); load_test reports it.
+- The title's battle has no captain (`Battle.start(.., title)` -> `Captain.stay_home`: his numbers and picture only); KsWarm reads his models behind the menus.
+- **Don't start loader threads before the scripts compile, or fill every loader thread**: a loader waits for the main thread to take its mesh, the
+  main thread waits for a free loader, and the game hangs at boot (seen with 28 files at once on 4 cores). KsWarm keeps 1-2 in flight.
+- Not worth it: Godot's export shader baker (a cold Godot shader cache cost no measurable time next to the driver's own pipeline compile).
+  What is left at start-up is compiling ~40k lines of GDScript, then the first drawn frame (the graphics driver; only measurable on a real card).
+- Extension build: godot-cpp's `build_profile=<json>` with only the classes used (Object, RefCounted, Mesh, Engine, FileAccess, Image, OS,
+  SceneTree, WorkerThreadPool, XMLParser, ClassDB) builds all four libraries in about a minute instead of an hour.
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).

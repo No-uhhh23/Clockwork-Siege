@@ -25,12 +25,13 @@ var res := 0.0; var od_t := 0.0; var od_kind := ""; var od_data := {}
 var locks: Array = []; var lock_t := 0.0; var zoom := 0.0; var heat := 0.0; var alt_cd := 0.0; var pending_salvo := false; var salvo_hold_t := 0.0
 var streak := 0; var last_kill_t := -9.0; var streak_mul := 1.0; var bolt_cd := 0.0
 var elapsed := 0.0; var recoil_kick := 0.0; var bob := 0.0; var _last_hit := 0.0
-var sens := 1.0; var invert_y := false; var fov := 75.0
+var fov := 75.0   # SAVE.settings.fov, read each frame
 var auto_tick := true
 ## test / bot input: when set, these replace the mouse + keys ({lmb, rmb, dx, dy})
 var fake_input: Variant = null
 var _mdx := 0.0; var _mdy := 0.0
-var _keys := {}
+var _keys := {KEY_Q: false, KEY_TAB: false, KEY_F: false, KEY_E: false, KEY_H: false, KEY_G: false, KEY_SPACE: false, KEY_0: false,
+	KEY_1: false, KEY_2: false, KEY_3: false, KEY_4: false, KEY_5: false, KEY_6: false, KEY_7: false, KEY_8: false, KEY_9: false}
 var _last_pt: Variant = null
 var _rig := {}
 
@@ -70,6 +71,7 @@ func enter(t: Tower, opts := {}) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if active: detach(active)
 	active = t; remote = rem; t.remote = rem
+	for k in _keys: _keys[k] = Input.is_physical_key_pressed(k)   # the key that brought him in doesn't count as a press here
 	state = "on"
 	t.set_possessed(true)
 	links = []; res = t.res; od_t = 0; locks = []; zoom = 0; heat = 0; alt_cd = 0; streak = 0; streak_mul = 1; bolt_cd = 0; pending_salvo = false
@@ -193,13 +195,35 @@ func update(real_dt: float, dt: float) -> void:
 	var fi: Variant = fake_input
 	var mdx: float = fi.get("dx", 0.0) if fi is Dictionary else _mdx; var mdy: float = fi.get("dy", 0.0) if fi is Dictionary else _mdy
 	_mdx = 0; _mdy = 0
-	var s := 0.0022 * sens * (0.45 if zoom > 0.5 else 1.0)
-	yaw -= mdx * s; pitch -= mdy * s * (-1.0 if invert_y else 1.0)
+	var Sv := KsU.node("Save"); var So: Dictionary = Sv.settings() if Sv and Sv.has_method(&"settings") else {}
+	fov = float(So.get("fov", 75.0))
+	var s := 0.0022 * float(So.get("sens", 1.0)) * (0.45 if zoom > 0.5 else 1.0)
+	yaw -= mdx * s; pitch -= mdy * s * (-1.0 if So.get("invertY") else 1.0)
 	pitch = clampf(pitch, -1.25, CAM_UP)
 	if fi == null:
 		if _hit(KEY_Q): exit("map" if remote else "foot"); return
 		if _hit(KEY_TAB): exit("map"); return
-		if _hit(KEY_G) and not t.enhance(): KsU.sfx("deny")
+		# F or E: leap to the tower under the crosshair, or the castle; H: the castle; 1-0: that tower
+		var f_ := _hit(KEY_F); var e_ := _hit(KEY_E)
+		if (f_ or e_) and not (t.branch == "A" and not remote):   # leading a squad, F and E are the captain's own keys
+			var tt := aim_tower()
+			if tt != null:
+				if hop_to(tt): return
+			elif aim_castle() and hop_castle(): return
+			KsU.sfx("deny")
+		if _hit(KEY_H):
+			if hop_castle(): return
+			KsU.sfx("deny")
+		for i in 10:
+			if _hit(KEY_1 + i if i < 9 else KEY_0):
+				var W := KsU.node("World")
+				var pl: Variant = W.plots[i] if W and W.get("plots") is Array and i < W.plots.size() else null
+				var tw: Variant = pl.get("tower") if pl != null else null
+				if tw != null and tw != t and KsU.g(tw, &"form"):
+					if hop_to(tw): return
+					KsU.sfx("deny")
+		if _hit(KEY_G) and not t.enhance():
+			KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", ["Upgrade costs %d gold" % int(t.enhance_cost())])
 		if _hit(KEY_SPACE) and not remote and res >= 100 and od_t <= 0: overdrive()
 	if not remote: update_links(real_dt)
 	if od_t > 0:
@@ -216,6 +240,57 @@ func update(real_dt: float, dt: float) -> void:
 		KsU.fx(&"add", [t.x + cos(a) * rr, yy, t.z + sin(a) * rr, cos(a) * 0.3, 1.6 + randf() * 1.4, sin(a) * 0.3, 0.9, 0.16, 0.03, [0.4 + g[0] * 2.5, 0.4 + g[1] * 2.5, 0.4 + g[2] * 2.5], 0.85])
 	if t.branch == "A" and not remote: return   # a barracks: the captain leads its squad on foot (Units.command); no turret view
 	update_turret(real_dt, dt)
+
+# ---------------- hopping between towers (V6.2 aimTower / hopTo / hopCastle) ----------------
+## the tower under (or near) the crosshair: anywhere from its foot to its top counts
+func aim_tower() -> Tower:
+	var cam := get_viewport().get_camera_3d(); var T := KsU.node("Towers")
+	if cam == null or T == null: return null
+	var o := cam.global_position; var d := -cam.global_basis.z
+	var best: Tower = null; var bs := 0.09
+	for t2 in T.list:
+		if not t2.form or t2 == active: continue
+		var y := clampf(o.y + d.y * KsU.hyp(t2.x - o.x, t2.z - o.z) / maxf(0.05, KsU.hyp(d.x, d.z)), t2.y + 1.5, t2.y + maxf(3.0, t2._top()))
+		var c := Vector3(t2.x, y, t2.z) - o; var tt := c.dot(d)
+		if tt < 2 or tt > 140: continue
+		var off := (c - d * tt).length() / tt
+		if off < bs: bs = off; best = t2
+	return best
+
+func aim_castle() -> bool:
+	var cam := get_viewport().get_camera_3d(); var Ca := KsU.node("Castle")
+	if cam == null or Ca == null: return false
+	var d := -cam.global_basis.z
+	var c := Vector3(0, KsU.f(Ca, &"y") + 3, 0) - cam.global_position; var tt := c.dot(d)
+	return tt >= 2 and (c - d * tt).length() < Ca.wall_r() + 2
+
+## within a leap of where he really is?
+func in_leap(t2: Tower) -> bool:
+	var C := KsU.node("Captain"); var squad: bool = active.branch == "A"
+	var fx: float = KsU.f(C, &"x") if squad else active.x; var fz: float = KsU.f(C, &"z") if squad else active.z
+	return KsU.hyp(t2.x - fx, t2.z - fz) <= KsU.f(C, &"hop_range", 18.0)
+func castle_in_leap() -> bool: return KsU.hyp(active.x, active.z) - KsU.node("Castle").wall_r() <= KsU.f(KsU.node("Captain"), &"hop_range", 18.0)
+
+## seamless leap to a tower within reach of where the captain really is; false when it can't be done
+func hop_to(t2: Tower) -> bool:
+	var C := KsU.node("Captain")
+	if t2 == null or not t2.form or t2 == active or t2.broken or remote or C == null: return false
+	if not in_leap(t2):
+		KsU.call_sys("Hud", &"toast", ["Too far to leap · hop down (Q) and run"])
+		return false
+	if t2.branch == "A" and KsU.g(t2, &"auto_dead", false):
+		KsU.call_sys("Hud", &"toast", ["The automaton is wrecked · back next wave"]); return false
+	exit(true)
+	C.start_leap(t2, true)
+	return true
+
+func hop_castle(keep := false) -> bool:
+	var t := active; var C := KsU.node("Captain"); var Ca := KsU.node("Castle")
+	if t == null or remote or C == null or Ca == null or t.branch == "A": return false
+	if not castle_in_leap(): return false
+	if keep and not Ca.keep_ready(): return false
+	exit(true)
+	return C.leap_castle(t, keep)
 
 ## ray from the camera: the foe under the crosshair (its body, no generous margin: batch 51) or the ground
 func aim(max_d: float) -> Vector3:

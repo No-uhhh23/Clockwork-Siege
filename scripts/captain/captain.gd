@@ -21,6 +21,8 @@ const CAP_TIER := [null, { name = "Village Captain", armor = 0, hp = 120, dmg = 
 	{ name = "Horned Warlord", armor = 32, hp = 340, dmg = 68 }, { name = "Clockwork Shōgun", armor = 42, hp = 420, dmg = 84 }]
 const CAP_STAGE_BASE := [0, 1, 3, 4, 6, 8, 9]
 const FEEL := {   # push = the camera knocked that many metres the way the blow goes (Cam.push)
+	stick = { stop = 0.035, shake = 0.09, push = 0.025 }, bokken = { stop = 0.05, shake = 0.14, push = 0.04 },
+	evo = { stop = 0.05, shake = 0.15, push = 0.045 }, stab = { stop = 0.045, shake = 0.12, push = 0.06 },
 	cut = { stop = 0.045, shake = 0.12, push = 0.03 }, crit = { stop = 0.07, shake = 0.12, push = 0.06 }, cutH = { stop = 0.085, shake = 0.32, push = 0.1 },
 	axe = { stop = 0.02, shake = 0.1, push = 0.03 }, axeH = { stop = 0.05, shake = 0.3, push = 0.11, flash = 2.2, col = [3, 0.9, 0.4] },
 	hammer = { stop = 0.055, shake = 0.4, push = 0.14, flash = 2.6, col = [3, 2.3, 1.2] }, slam = { stop = 0.07, shake = 0.6, push = 0.18, flash = 3.6, col = [3.4, 2.4, 1.1] },
@@ -194,6 +196,10 @@ func _unhandled_input(e: InputEvent) -> void:
 # ================================================================= neighbours (shared contracts, with safe fallbacks)
 ## a test ground can stand its own stubs in for neighbours: Captain.overrides = { Enemies = stub, Towers = stub, World = stub, ... }
 var overrides := {}
+## the player's settings, read live (mouse sensitivity, invert Y, field of view)
+func opts_() -> Dictionary:
+	var Sv := _n("Save")
+	return Sv.settings() if Sv and Sv.has_method("settings") else {}
 func _n(name: String) -> Node: return overrides[name] if overrides.has(name) else get_node_or_null("/root/" + name)
 
 ## sound + FX with V6.2's names (Sfx.play / FX.<call> / FX.<pool>.add); quiet when the autoload is absent (bare tests)
@@ -329,14 +335,9 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 			p = Node3D.new(); p.name = "CaptainField"; get_tree().root.add_child(p)
 		parent = p
 	_root = parent
-	var Ca := _n("Castle")
-	tier = clampi(tier_ if tier_ > 0 else (int(Ca.level) if Ca else 1), 1, 6)
-	kills = 0
-	stage = stage_ if stage_ > 0 else look_stage()
+	_measure(tier_, stage_)
 	rig = CapRig.new()
-	var lk := gear_look()
-	_look_key = lk
-	if lk != "": rig.load_look(stage, arms.weapon_id(), "looks", lk)
+	if _look_key != "": rig.load_look(stage, arms.weapon_id(), "looks", _look_key)
 	else: rig.load_look(stage, arms.weapon_id())
 	parent.add_child(rig.root)
 	trail = CapTrail.new()
@@ -351,6 +352,22 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 	x = at.x; z = at.z; y = ground_y(x, z); yaw = 0.0; vy = 0.0; air = false; mode = "idle"; act = null; combo_n = 0
 	_ps_on = false
 	pose(0.0, 0.0)
+
+## his castle tier, the look his gear gives him and his blade
+func _measure(tier_ := 0, stage_ := -1) -> void:
+	var Ca := _n("Castle")
+	tier = clampi(tier_ if tier_ > 0 else (int(Ca.level) if Ca else 1), 1, 6)
+	kills = 0
+	stage = stage_ if stage_ > 0 else look_stage()
+	_look_key = gear_look()
+	sync_blade()
+
+## the title: nobody sees him, but the menus over it show his numbers and his picture. Everything spawn sets but his body
+func stay_home() -> void:
+	despawn()
+	_measure()
+	refresh_stats()
+	hp = hp_max; mode = "idle"
 
 func despawn() -> void:
 	if pilot != null: set_pilot("")
@@ -403,6 +420,7 @@ func refresh_stats(rebuild = false) -> void:
 	hop_range = HOP_RANGE + pw.call("leap") + 4.0 * cs.call("flag_n", "leap")
 	reach = 2.4 + pw.call("reach")
 	if hp > 0.0 and old_max > 0.0: hp = minf(hp_max, hp + maxf(0.0, hp_max - old_max))
+	if sync_blade() and rig != null and pilot == null and arms.main == "blade" and arms.stage_idx("blade") == 0: rig.set_weapon(arms.weapon_id())
 	if rebuild and rig != null and pilot == null:
 		var lk := gear_look()
 		if lk != "" and (rebuild is String and rebuild == "force" or lk != _look_key):
@@ -443,6 +461,18 @@ func lv() -> int: return int(cap_level(float(_save_data().get("capXp", 0))).lv)
 func look_stage() -> int:
 	var base: int = CAP_STAGE_BASE[tier]
 	return clampi(maxi(base, mini(1 + (lv() - 1) / 3, base + 3)), 1, 10)
+
+## the sword in his hand follows his sword gear: a plain sword first, a katana from sword upgrade 10 on, finer ones every 5 (V6.2 went
+## stick, plain, wooden sword, then a katana at 15: a step back in the middle, and a stick was the "Katana" of the weapon screen).
+## True when it changed
+func sync_blade() -> bool:
+	var Ar := _n("Armory")
+	if not look_from_gear or Ar == null or not Ar.has_method("look_tier"): return false
+	var t: int = Ar.look_tier("weapon")
+	t = 1 if t < 2 else maxi(3, t)
+	if t == arms.blade_tier: return false
+	arms.blade_tier = t
+	return true
 
 ## batch 16: in a battle his look is his armour's (assets/models/looks/t<N>: every slot at tier N; N = the armour-weighted average
 ## of the five slots' look tiers, as capLookSets weighs his build). "" = no Armory or look_from_gear off: the stage looks.
@@ -576,7 +606,7 @@ func ram_charge(A: Dictionary) -> void:
 			if not ev(e, "boss", false) and foe_sz(e) != "XXL": e.stagger_t = maxf(e.stagger_t, 0.8)
 		if not ev(e, "alive", true): on_cut(e))
 	if hit[0]:
-		snd("slam", { possessed = true, x = cx, z = cz }); _game(&"hit_stop", [0.05]); cam_shake(0.3)
+		snd("capHitAuto", { possessed = true, x = cx, z = cz }); _game(&"hit_stop", [0.05]); cam_shake(0.3); view_kick(-0.6, 0.0, 0.0, 1.5)
 		var Pz := _n("Possess")
 		if Pz and Pz.has_method("hit_marker"): Pz.hit_marker()
 		fx(&"sparks", [cx, y + 2.2, cz, 14, 8, [4, 2.6, 1.2], 0.4, 0.08])
@@ -630,6 +660,38 @@ func _hurt_flash(v: float) -> void:   # V6.2 R.uni.uHurt
 func _game(m: StringName, args: Array) -> void:   # Game.hitStop / slowMo
 	var G := _n("Game")
 	if G and G.has_method(m): G.callv(m, args)
+## the view's own kick (a gun's recoil, a heavy blow): degrees up / left / roll and of FOV. A spring brings it back; it never moves
+## his aim (aim_point reads the view without it). Follows the camera-shake setting, off with reduced motion
+const KICK_W := 21.0   # peaks 1 / W s after the kick, all but gone by 0.3 s
+var _vk := Vector4.ZERO
+var _vkv := Vector4.ZERO
+var _vk_fov := 0.0          # the FOV kick inside camera.fov now
+var aim_dir := Vector3.ZERO   # where the view points without the kick
+func view_kick(up: float, left: float, roll: float, fov_: float) -> void:
+	if not ctl: return
+	var K := _n("Cam")
+	var k: float = clampf(float(K.get("shake_setting")) if K and K.get("shake_setting") != null else 1.0, 0.0, 1.5)
+	var Sv := _n("Save")
+	if Sv and Sv.has_method("settings") and str(Sv.settings().get("reduceFlash", "")) == "motion": k = 0.0
+	_vkv += Vector4(up, left, roll, fov_) * (k * KICK_W * 2.718)
+	if _vkv.length() > 420.0: _vkv = _vkv.normalized() * 420.0
+
+func _view_kick_step(real_dt: float) -> void:
+	aim_dir = -camera.global_basis.z
+	if _vk == Vector4.ZERO and _vkv == Vector4.ZERO: return
+	var h := minf(real_dt, 0.1)
+	var q := _vkv + _vk * KICK_W
+	var ex := exp(-KICK_W * h)
+	_vk = (_vk + q * h) * ex
+	_vkv = (_vkv - q * (KICK_W * h)) * ex
+	if _vk.length_squared() < 1e-6 and _vkv.length_squared() < 1e-3: _vk = Vector4.ZERO; _vkv = Vector4.ZERO
+	var z := deg_to_rad(clampf(camera.fov / 71.0, 0.2, 1.0))   # through a scope the same kick would throw the view off the field
+	camera.rotate_object_local(Vector3.RIGHT, _vk.x * z)
+	camera.rotate_object_local(Vector3.UP, _vk.y * z)
+	camera.rotate_object_local(Vector3.BACK, _vk.z * z)
+	_vk_fov = _vk.w * z / deg_to_rad(1.0)
+	camera.fov += _vk_fov
+
 func cam_push(dx: float, dy: float, dz: float, a: float) -> void:
 	var K := _n("Cam")
 	if K and K.has_method("push"): K.push(dx, dy, dz, a)
@@ -877,15 +939,17 @@ func step(dt: float, real_dt: float) -> void:
 	if tip_line: tip_line.update(sim_t, cam_p); tip_line_l.update(sim_t, cam_p)
 	if rocks: rocks.update(dt)
 	if ctl or chase: update_camera(real_dt)
+	if ctl: CapSnd.watch(self)
 	if ctl or chase or mode == "leap":   # V6.2 Sfx.listener: on foot the ears are his
 		var Sx := _n("Sfx")
 		if Sx and Sx.has_method("set_listener"): Sx.set_listener(Vector3(x, y, z), Vector3(-cos(cam_yaw), 0, sin(cam_yaw)))   # the camera looks along (sin, cos)
 	_clear_hits()
 
 func update_control(real_dt: float, dt: float) -> void:
-	var sens := 0.0022 * (maxf(0.2, camera.fov / 60.0) if camera and arms.aimK > 0.3 and camera.fov < 50 else 1.0)
+	var So := opts_()
+	var sens := 0.0022 * float(So.get("sens", 1.0)) * (maxf(0.2, camera.fov / 60.0) if camera and arms.aimK > 0.3 and camera.fov < 50 else 1.0)
 	cam_yaw -= inp.look.x * sens
-	cam_pitch = clampf(cam_pitch - inp.look.y * sens, -1.0, CAM_UP)
+	cam_pitch = clampf(cam_pitch - inp.look.y * sens * (-1.0 if So.get("invertY") else 1.0), -1.0, CAM_UP)
 	if dt <= 0.0: return
 	var mx: float = inp.move.x
 	var mz: float = inp.move.y
@@ -962,11 +1026,13 @@ func update_control(real_dt: float, dt: float) -> void:
 		if coyote: air = false
 		if not air:
 			jump_buf = null; vy = 9.5 if pilot != null else 8.0; air = true; hop2 = false
-			snd("jump", { soft = pilot == null })
+			if pilot != null: snd("jump", { soft = false })
+			else: snd("capJump", { possessed = true })
 			if pilot != null: fx(&"smoke", [x, y + 0.2, z, 6, 1.2, [0.6, 0.56, 0.5], 0.5, 1.4, 1.2])
 		elif not hop2 and (pilot != null or _pw("tenguHop") > 0.0):   # batch 19: Tengu Hop, a second jump in mid-air
 			jump_buf = null; hop2 = true; vy = 7.5; flip_t = 0.0
-			snd("jump", { soft = true })
+			if pilot != null: snd("jump", { soft = true })
+			else: snd("capJump", { possessed = true, gainK = 1.15 })
 			fx(&"ring", [x, y + 0.1, z, 1.6, [2.4, 2.4, 2.2], 0.25, 1]); fx(&"sparks", [x, y + 0.2, z, 10, 3, [2.6, 2.6, 2.4], 0.3, 0.06])
 			var kW: bool = inp.move.y > 0
 			var kS: bool = inp.move.y < 0
@@ -1061,7 +1127,8 @@ func start_pilot_move(id: String, aim_yaw = null) -> void:
 	_start.copy_from(P)
 	act = { kind = "cut", M = M, idx = 0, last = true, t = 0.0, hits = {}, first = true, player = true, tgt = null, step = float(M.get("step", 0.0)), quaked = false, fresh = false, sfx = false, bonus = 0.0, flN = 0, echoed = false }
 	buf = false; combat_t = sim_t; combo_n = 0
-	snd("chargeStart" if M.get("turn") else "whoosh", { possessed = true })
+	if M.get("turn"): snd("chargeStart", { possessed = true })
+	CapSnd.swing(self, true)
 	if M.get("turn"): fx(&"steam", [x, y + 3.0, z, 3])
 	else: fx(&"ring", [x, y + 0.2, z, 3, [3, 2, 1], 0.35])
 
@@ -1102,6 +1169,7 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 		stp = clampf(dd, 0.0, M.step * 1.8)
 	_start.copy_from(P)
 	var bonus := 2.2 if art.riposte_t > 0.0 else (1.6 if perfect_t > 0.0 else 0.0)
+	if player and pilot == null and bonus > 0.0: snd("capRiposte", { possessed = true })
 	art.riposte_t = 0.0; perfect_t = 0.0
 	act = { kind = "cut", M = M, idx = idx, last = fin if flurry or dual else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
 		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if (flurry or (dual and dmode == 2)) and not fin else 0, echoed = false, bonus = bonus }
@@ -1140,6 +1208,7 @@ func start_iai() -> void:
 	_start.copy_from(P)
 	act = { kind = "iaiCharge", t = 0.0, charge = 0.0, ready = false, player = true }
 	combo_n = 0; buf = false
+	snd("capIaiHold", { possessed = true })
 
 func release_iai(A: Dictionary) -> void:
 	var ch: float = A.charge
@@ -1150,14 +1219,15 @@ func release_iai(A: Dictionary) -> void:
 	var M: Dictionary = SP.poleDash if rig.w.get("pole", false) else (SP.kkDash if rig.w.get("twinKat", false) and rig.weaponL else SP.iai)
 	act = { kind = "iaiDash", M = M, t = 0.0, dur = 0.11, dist = 2.6 + 5.2 * ch + reach_extra(), ch = ch, last = 0.0, victims = {}, player = ctl, popped = false, hits = {} }
 	iframe_t = 0.4
-	snd("iai", { possessed = true, x = x, z = z })
+	snd("capIaiGo", { possessed = true, x = x, z = z, gainK = 0.7 + 0.3 * ch })
+	view_kick(0.0, 0.0, 0.0, 2.0 + 5.0 * ch)
 	fx(&"ring", [x, y + 0.15, z, 2.4, [3, 2.6, 2], 0.3])
 
 func start_plunge() -> void:
 	_start.copy_from(P)
 	act = { kind = "plunge", t = 0.0, player = ctl, y0 = y - ground_y(x, z) }
 	vy = minf(vy, -20.0)
-	snd("whoosh", { possessed = true, heavy = true, x = x, z = z })
+	snd("capPlunge", { possessed = true, x = x, z = z })
 
 func plunge_land() -> void:
 	var a_ := art.art()
@@ -1179,7 +1249,7 @@ func start_dodge(dx: float, dz: float) -> void:
 	act = { kind = "dodge", t = 0.0, dur = 0.3, dx = dx, dz = dz, dist = 5.4, last = 0.0 }
 	iframe_t = 0.26; dash_cd = 0.5; buf = false
 
-	snd("dodge", { possessed = true, x = x, z = z })
+	snd("capDodge", { possessed = true, x = x, z = z })
 	var GF := _n("GearFX")
 	if GF: GF.dodge(self, x, z)   # batch 15: Thunder Dash
 
@@ -1190,7 +1260,7 @@ func quake(A, Q: Dictionary, off: float) -> void:
 	var cx := x + fx_ * off
 	var cz := z + fz_ * off
 	var gy := ground_y(cx, cz)
-	var dmg: float = dmg_base * float(Q.dmg) * dmg_mul()
+	var dmg: float = dmg_base * float(Q.dmg) * dmg_mul() * (arms.own_edge(self) if A != null and A.get("player", false) else 1.0)   # Dec 22: his own quakes grow with the weapon
 	var qr: float = float(Q.r)
 	var Cb := _n("Combat")
 	for_foes(cx, cz, qr + 2.0, func(e):
@@ -1216,8 +1286,10 @@ func quake(A, Q: Dictionary, off: float) -> void:
 			fxa(&"chunks", [cx + (randf() - 0.5) * 2.0, gy + 0.2, cz + (randf() - 0.5) * 2.0, (randf() - 0.5) * 6.0, 5.0 + randf() * 4.0, (randf() - 0.5) * 6.0, 0.1 + randf() * 0.15, [0.4, 0.33, 0.25], 1.2, 10])
 		if world_built(): fxa(&"ink_flat", [cx, gy + 0.06, cz, 0, 0, 0, 1.6, qr * 0.5, qr * 0.8, [0.03, 0.022, 0.04], 0.35, [0.03, 0.022, 0.04], 0, 0, 0, randf() * TAU, 0, 0])
 	var pl: bool = A != null and A.get("player", false)
-	snd("quake", { x = cx, z = cz, possessed = pl })
+	snd("quake", { x = cx, z = cz, possessed = pl, gainK = 0.7 if pl else 1.0 })   # the deep end; the captain's slam carries the crack
 	if pl:
+		snd("capSlam1", { x = cx, z = cz, possessed = true })
+		view_kick(-1.3, 0.0, 0.0, 2.5)
 		cam_shake(FEEL.quake.shake)
 		if ctl: cam_push(0, -1, 0, FEEL.quake.push)
 		_game(&"slow_mo", [0.26, 0.35])
@@ -1226,7 +1298,7 @@ func quake(A, Q: Dictionary, off: float) -> void:
 func iai_pop(A: Dictionary) -> void:
 	A.popped = true
 	var s_ = strike_src()
-	var dmg: float = dmg_base * (2.6 + 3.4 * A.ch) * dmg_mul()
+	var dmg: float = dmg_base * (2.6 + 3.4 * A.ch) * dmg_mul() * (arms.own_edge(self) if A.get("player", false) else 1.0)   # Dec 22: the dash grows with the weapon
 	var dx := sin(yaw)
 	var dz := cos(yaw)
 	var n := 0
@@ -1246,16 +1318,19 @@ func iai_pop(A: Dictionary) -> void:
 		fxa(&"rib", [[e.x - dz * r, ey + 0.35, e.z + dx * r, e.x, ey, e.z, e.x + dz * r, ey - 0.35, e.z - dx * r], 0.055, [2.8, 2.6, 2.3], 0.2, true])
 		fx(&"ink_splat", [e.x, ey, e.z, -dz, dx, clampf(0.8 + r * 0.4, 0.8, 2.6)])
 		if not ev(e, "alive", true): on_cut(e)
-	snd("iaiCut", { possessed = true, x = x, z = z, n = n })
+	if n: snd("capIaiCut", { possessed = true, x = x, z = z })
 	if A.get("player", false) and n:
 		_game(&"hit_stop", [0.1]); _game(&"slow_mo", [0.4, 0.3]); cam_shake(0.3 + minf(0.3, n * 0.06))
-		if ctl: cam_push(dx, 0, dz, FEEL.iai.push)
+		if ctl: cam_push(dx, 0, dz, FEEL.iai.push); view_kick(0.0, 0.7, 0.9, 2.5)
 		_foot_hit()
 
-func _foot_hit() -> void:
+func _foot_hit(head := false) -> void:
 	var H := _n("Hud")
 	var FH = H.get("foot") if H else null
-	if FH is Object and FH.has_method("hit"): FH.hit()
+	if FH is Object and FH.has_method("hit"): FH.hit(head)
+
+## one of his shots or throwables met a foe (Combat.hit_enemy): the hit marker, and its end when it dies of it is heard there too
+func shot_hit(_e, head: bool) -> void: _foot_hit(head)
 
 ## the automaton's own blow while he leads its barracks without its rig: everything in a wide arc in front takes the hit
 func automaton_strike(A: Dictionary) -> void:
@@ -1295,7 +1370,8 @@ func automaton_strike(A: Dictionary) -> void:
 	var tz := z + fz_ * rch * 0.7
 	fx(&"ring", [tx, ground_y(tx, tz) + 0.2, tz, rch * 0.55, [3.2, 2.4, 1.2], 0.3])
 	if hit[0]:
-		snd("slashBig" if M.get("heavy") else "slam", { possessed = true, x = tx, z = tz })
+		snd("capHitAuto", { possessed = true, x = tx, z = tz, big = bool(M.get("heavy", 0)) })
+		view_kick(-0.5, 0.0, 0.0, 1.2)
 		_game(&"hit_stop", [0.08 if M.get("heavy") else 0.05]); cam_shake(0.35 if M.get("heavy") else 0.18)
 		if Pz and Pz.get("active") and Pz.has_method("hit_marker"): Pz.hit_marker()
 
@@ -1337,9 +1413,10 @@ func update_act(dt: float) -> void:
 				x += fx * d; z += fz * d
 			if A.tgt != null and ev(A.tgt, "alive", true) and A.t < M.hitT0:
 				yaw = ang_approach(yaw, atan2(A.tgt.x - x, A.tgt.z - z), dt * 6.0)
-			if not A.sfx and A.t >= M.hitT0 - 0.04:
+			if not A.sfx and A.t >= M.hitT0 - CapSnd.SWING_LEAD and not (A.fresh and ctl and inp.atk and A.t < M.a * 0.95):   # (held: it may become the draw)
 				A.sfx = true
-				snd("whoosh", { possessed = A.player, x = x, z = z, heavy = bool(M.get("heavy", 0)) })
+				if A.player: CapSnd.swing(self, bool(M.get("heavy", 0)))
+				else: snd("whoosh", { x = x, z = z, heavy = bool(M.get("heavy", 0)) })
 			if A.t > M.hitT0 - 0.005 and t_prev < M.hitT1:
 				sweep(A, maxf(t_prev, M.hitT0 - 0.005), minf(A.t, M.hitT1))
 			if cmd != null and pilot == null and not A.get("autoHit", false) and A.t >= M.hitT0: A.autoHit = true; automaton_strike(A)
@@ -1376,7 +1453,7 @@ func update_act(dt: float) -> void:
 			fx(&"imm_add", [hx, y + 1.35, hz, 0.25 + A.charge * 0.5, [c0.r * ck, c0.g * ck, c0.b * ck], 0.4 + A.charge * 0.4])
 			if A.charge >= 1.0 and not A.ready:
 				A.ready = true
-				snd("iaiReady", { possessed = true })
+				snd("capIaiReady", { possessed = true })
 				fx(&"sparks", [hx, y + 1.35, hz, 6, 3, [4, 3.4, 2.2], 0.3, 0.06])
 			if not ctl or not inp.atk or A.t > 3.0: release_iai(A)
 		"iaiDash":
@@ -1525,7 +1602,8 @@ func sweep(A: Dictionary, t0: float, t1: float) -> void:
 			if t1 >= M.segT[int(si)] and not A.mult.has(si):
 				A.mult[si] = true; A.hits.clear(); A.first = true
 				if A.has("hitsL"): A.hitsL.clear()
-				snd("whoosh", { possessed = A.player, x = x, z = z })
+				if A.player: CapSnd.swing(self, false, 0.85)
+				else: snd("whoosh", { x = x, z = z })
 	var n := maxi(2, ceili((t1 - t0) / 0.01))
 	var sides := 2 if rig.weaponL and pilot == null else 1
 	for side in sides:
@@ -1626,8 +1704,8 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 	if _pw("burn") > 0.0 and ev(e, "alive", true) and Cb and Cb.has_method("burn"): Cb.burn(e, dmg * 0.3, 3, s_)
 	var sz := foe_sz(e)
 	if A.player:
-		cut_snd(e, { heavy = bool(M.get("heavy", 0)) or pilot != null, crit = crit > 0.0 })
-		if not ev(e, "alive", true): snd("cutKill", { possessed = true, x = e.x, z = e.z, size = sz })   # batch 30
+		CapSnd.hit(self, e, bool(M.get("heavy", 0)), crit > 0.0, 1.0 if A.first else 0.55)   # the first foe takes the whole sound
+		if not ev(e, "alive", true): CapSnd.kill(self, e)   # batch 30
 	if e is Object:
 		if not (float(ev(e, "fl_t", 0.0)) > 0.0) and Cb and Cb.has_method("knock"): Cb.knock(e, 2.4 if M.get("heavy") else 0.9)
 		e.flinch = 1.0; e.flinch_dir = 1.0 if (mx * cos(yaw) - mz * sin(yaw)) > 0.0 else -1.0
@@ -1646,17 +1724,22 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 	if A.player and GF: GF.hit(self, e, dmg, crit > 0.0, A)   # batch 15: gear abilities
 	if not ev(e, "alive", true):
 		on_cut(e)
-		if A.player: _gear_kill(e)
 	if A.first:
 		A.first = false
 		if _pw("chain") > 0.0 and Cb and Cb.has_method("chain"): Cb.chain(s_, e, 4, dmg * 0.6, 8, 0.85, "magic", {}, {}, false)   # batch 12: helmet maxed
-		snd("slam" if pilot != null and str(ev(pilot, "style", "")) == "acapClub" else ("slashBig" if M.get("heavy", 0) or crit > 0.0 else "slash"), { possessed = A.player, x = e.x, z = e.z })
+		if not A.player: snd("slashBig" if M.get("heavy", 0) else "slash", { x = e.x, z = e.z })
 		if pilot != null: snd("plateBreak", { possessed = A.player, x = e.x, z = e.z })
 		if A.player:
-			var fk := ("slam" if M.get("slam") else "hammer") if ML == "hammer" else (("axeH" if M.get("heavy") else "axe") if ML == "axe" else ("cutH" if M.get("heavy", 0) else ("crit" if crit > 0.0 else "cut")))
+			var fk := ("slam" if M.get("slam") else "hammer") if ML == "hammer" else (("axeH" if M.get("heavy") else "axe") if ML == "axe" else ("cutH" if M.get("heavy", 0) else ("crit" if crit > 0.0 else str({ Stick = "stick", Bok = "bokken", Evo = "evo" }.get(CapSnd.voice(self), "cut")))))
 			var F: Dictionary = FEEL[fk]
-			_game(&"hit_stop", [F.stop]); cam_shake(F.shake)
-			if ctl: cam_push(mx, my * 0.5, mz, F.push)
+			var felled: bool = not ev(e, "alive", true)
+			_game(&"hit_stop", [minf(0.12, F.stop + (0.035 if felled and not (sz in ["XS", "S", "M"]) else (0.01 if felled else 0.0)))]); cam_shake(F.shake)
+			if ctl:
+				cam_push(mx, my * 0.5, mz, F.push)
+				var sd := mx * cos(cam_yaw) - mz * sin(cam_yaw)   # the view leans the way the blow goes
+				var vk: float = 0.35 + 8.0 * float(F.push)
+				view_kick(my * vk, sd * vk, sd * vk * 0.7, 3.0 * vk if M.get("heavy", 0) or ML == "hammer" else 0.0)
+			if ML == "blade" and pilot == null and fx_spend(1): fx(&"glow", [px, py, pz, 1.0 if M.get("heavy", 0) else 0.7, [2.6, 1.9, 1.0] if crit > 0.0 else [1.7, 1.6, 1.4], 0.07])
 			if F.has("flash"): fx(&"glow", [px, py, pz, F.flash, F.col, 0.12])
 			var Pz := _n("Possess")
 			if Pz and Pz.get("active") and Pz.has_method("hit_marker"): Pz.hit_marker()
@@ -1664,13 +1747,9 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 
 ## a foe falls to his hand (blade, wave, slam or thrown axe)
 ## rams cut down by his own hand earn captain XP (bigger rams more; hordes by their lean share); levels and looks follow
-## a kill by one of his arts (hammer, axes, waves): it counts as his cut and feeds the gear (V6.2 onCut + GearFX.kill)
+## a kill by one of his arts (hammer, axes, waves): it counts as his cut and feeds the gear (on_cut calls GearFX.kill, once a kill)
 func art_kill(e) -> void:
 	on_cut(e)
-	_gear_kill(e)
-func _gear_kill(e) -> void:
-	var GF := _n("GearFX")
-	if GF: GF.kill(self, e)
 func gear_dmg_mul() -> float:
 	var GF := _n("GearFX")
 	return GF.dmg_mul() if GF and pilot == null else 1.0
@@ -1973,7 +2052,7 @@ func _inside_wall() -> bool:
 func _out_r() -> float:
 	var Ca := _n("Castle")
 	if Ca == null: return 12.0
-	return (float(Ca.outer_r()) + 2.4) if int(Ca.work("walls")) > 0 else float(Ca.wall_r()) + 2.6
+	return (float(Ca.outer_r()) + 2.4) if int(Ca.work("walls")) > 0 else float(Ca.wall_r()) + 5.0   # (room for the camera behind him)
 
 ## F at the wall: over it into the courtyard (the castle panel opens); R (want_keep): straight into the keep's weapon.
 ## Works on foot or from a tower in leap range. Seamless (batch 37): he is over at once, a streak of light marks the leap.
@@ -2385,7 +2464,24 @@ func cam_eye() -> Vector3:
 				back = maxf(1.6, k0 - 0.5)
 				break
 			k0 += 0.3
-	var up := 3.0 * minf(1.0, back / 6.6) + 0.4
+	# and out of the castle: outside its wall, the eye stays in front of the wall
+	var Ca := _n("Castle")
+	var walled := false
+	if Ca and Ca.has_method("wall_r") and mode != "keep":
+		var wr: float = Ca.wall_r() + 0.9
+		if int(Ca.work("walls")) > 0 and hx * hx + hz * hz > pow(Ca.outer_r() + 0.6, 2.0): wr = Ca.outer_r() + 0.6   # the outer ring too
+		wr = minf(wr, sqrt(hx * hx + hz * hz) - 0.15) if hx * hx + hz * hz > pow(Ca.wall_r() + 0.2, 2.0) else wr   # right up against it
+		if hx * hx + hz * hz > wr * wr and hx * hx + hz * hz < (wr + back + 1.0) * (wr + back + 1.0):
+			var wt: float = float(Ca.y) + float(Ca.wall_h) + 1.0
+			var k1 := 0.1
+			while k1 <= back:
+				var qx := hx + dx * k1
+				var qz := hz + dz * k1
+				if qx * qx + qz * qz < wr * wr and hy + (3.0 - sin(pe) * 0.8 * k1) * (k1 / back) < wt:
+					back = maxf(0.1, k1 - 0.2); walled = true
+					break
+				k1 += 0.2
+	var up := 3.0 * (1.0 if walled else minf(1.0, back / 6.6)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8
 	if o.y < gy: o.y = gy
@@ -2427,6 +2523,8 @@ func update_camera(real_dt: float) -> void:
 	rig.g.visible = not hide
 	arms.view_model(self, hide, real_dt)
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
-	var f0 := 71.0 + 6.0 * sprk * (1.0 - arms.aimK)
+	var f0 := float(opts_().get("fov", 75.0)) - 4.0 + 6.0 * sprk * (1.0 - arms.aimK)
 	var zst = arms.stage() if not arms.is_melee() else {}
+	if _vk_fov != 0.0: camera.fov -= _vk_fov; _vk_fov = 0.0
 	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0 - (pa.aimK * float(pa.A.get("zoom", 14)) if pilot != null and pa.on() else 0.0), 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further
+	_view_kick_step(real_dt)

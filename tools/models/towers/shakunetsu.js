@@ -1,0 +1,6 @@
+// The Red-Hot Barrels: they glow, and the breech breathes fire through two stacks.
+(k, TW) => {
+  const X = window.__ksx, VP = X.VP, { M, head: B } = k, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2; HD.tol *= 1.4; void [VP, T, H, own, TAU, H2, K];
+  const y = 1.35; B.spin(0, y, 0, 0, 0, 1, 0, 1.5); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; B.push().t(Math.cos(a) * 0.137, y + Math.sin(a) * 0.137, 0).rx(H2); for (const [z0, z1, e] of [[0.74, 1.0, 0.3], [1.12, 1.37, 0.6], [1.48, 1.57, 1]]) { B.mat(TW.like(K.fire, { e: K.fire[3] * 0.55 * e })); const r = z0 > 1.4 ? 0.063 : 0.05; B.revolve([[r * 0.7, z0], [r, z0 + 0.02], [r, z1 - 0.02], [r * 0.7, z1]], 9, { open: true, angle: 60, wear: 0 }); } B.pop(); } B.nospin();
+  for (const s of [-1, 1]) { B.push().t(s * 0.13, y + 0.16, -0.25).rx(-0.35).rz(-s * 0.3); B.mat(K.dark); B.revolve(HD.fillet([[0.07, 0], [0.06, 0.1], [0.05, 0.42], [0.085, 0.52], [0.075, 0.55], [0.045, 0.5]], 0.01, 1), 14, { open: true, angle: 45 }); B.mat(K.brass); B.push().t(0, 0.14, 0).torus(0.062, 0.014).pop(); T.fire(0, 0.48, 0, 0.36, TW.like(K.fire, { e: K.fire[3] * 0.5 }), K.ember); B.pop(); } VP.braziers(B, M, { n: 2, r: 1.3, off: 0.55 });
+}

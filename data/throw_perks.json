@@ -45,7 +45,7 @@
    "col": "#9cff6a",
    "desc": "Poison rots the pinned foe",
    "venom": [
-    0.5,
+    0.2,
     5,
     5
    ]
@@ -81,8 +81,8 @@
    "name": "Inferno",
    "ico": "a_fire",
    "col": "#ffd27a",
-   "desc": "The ground burns twice as long",
-   "fieldDur": 2
+   "desc": "The ground burns 50% longer",
+   "fieldDur": 1.5
   }
  ],
  "chakram": [

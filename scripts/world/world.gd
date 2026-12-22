@@ -459,11 +459,11 @@ func _build_env() -> void:
 	var e := Environment.new()
 	var skm := ShaderMaterial.new()
 	skm.shader = SKY_SHADER
-	skm.set_shader_parameter("c_top", KsMath.lin(sky.zenith))
-	skm.set_shader_parameter("c_hor", KsMath.lin(fog.color))
-	skm.set_shader_parameter("c_env_hor", KsMath.lin(sky.horizon))
-	skm.set_shader_parameter("c_sun", KsMath.lin(sky.sun))
-	skm.set_shader_parameter("c_bot", KsMath.lin(sky.get("ground", "#5d7a52")))
+	skm.set_shader_parameter("c_top", KsU.lin(sky.zenith))   # (as vectors: a Color handed to a plain vec3 uniform is darkened once more)
+	skm.set_shader_parameter("c_hor", KsU.lin(fog.color))
+	skm.set_shader_parameter("c_env_hor", KsU.lin(sky.horizon))
+	skm.set_shader_parameter("c_sun", KsU.lin(sky.sun))
+	skm.set_shader_parameter("c_bot", KsU.lin(sky.get("ground", "#5d7a52")))
 	skm.set_shader_parameter("sun_dir", Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized())
 	skm.set_shader_parameter("night", 1.0 if region.base == "ash" else 0.0)
 	var sk := Sky.new()
@@ -502,6 +502,7 @@ func _build_env() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 220.0
 	sun.shadow_normal_bias = 1.0
+	sun.shadow_blur = 0.5   # half the filter radius: at 1.0 the eight filter samples show as dots along every shadow edge (same cost)
 	root.add_child(sun)
 	var d := Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized()
 	sun.look_at_from_position(d * 160.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
@@ -517,6 +518,26 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var terrain: bool = g.name == "terrain"
 	if terrain:
 		_level_posts(HH, n)
+	var nat := KsMath.nat()
+	var arr: Array = nat.grid(HH, C, n, x0, S, ein, FAR_R if g.name == "far_2" else 0.0, g.rough) if nat else _grid_gd(HH, C, n, x0, S, ein, g)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.name = g.name
+	mi.mesh = m
+	var mat := ShaderMaterial.new()
+	mat.shader = GROUND_SHADER
+	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(mi)
+	if not terrain:
+		return {}
+	var ny: PackedFloat32Array = nat.grid_ny(HH, n, S) if nat else _ny_gd(HH, n, S)
+	return {"n": n, "h": HH, "c": C, "ny": ny}
+
+## the grid's mesh arrays. KsLoad.grid / grid_ny (native/src/ks_load.cpp) do the same: change both, then load_test
+func _grid_gd(HH: PackedFloat32Array, C: PackedByteArray, n: int, x0: float, S: float, ein: float, g: Dictionary) -> Array:
 	var vid := PackedInt32Array(); vid.resize(n * n); vid.fill(-1)
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var col := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array()
 	var I := PackedInt32Array()
@@ -556,25 +577,18 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_COLOR] = col
 	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_INDEX] = I
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mi := MeshInstance3D.new()
-	mi.name = g.name
-	mi.mesh = m
-	var mat := ShaderMaterial.new()
-	mat.shader = GROUND_SHADER
-	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(mi)
-	if not terrain:
-		return {}
+	return arr
+
+## normal.y of every terrain point (where grass can stand)
+func _ny_gd(HH: PackedFloat32Array, n: int, S: float) -> PackedFloat32Array:
+	var h_at := func(i: int, j: int) -> float:
+		return HH[clampi(j, 0, n - 1) * n + clampi(i, 0, n - 1)]
 	var ny := PackedFloat32Array(); ny.resize(n * n)
 	for k in n * n:
 		var ii := k % n; var jj := k / n
 		var v := Vector3(h_at.call(ii - 1, jj) - h_at.call(ii + 1, jj), 2.0 * S, h_at.call(ii, jj - 1) - h_at.call(ii, jj + 1))
 		ny[k] = v.y / v.length()
-	return {"n": n, "h": HH, "c": C, "ny": ny}
+	return ny
 
 ## bought tower posts: the ground under each is levelled like V6.2's _flatten(H, x, z, 3.2, 6.5, H at the centre)
 ## (the export holds the field as built with no posts; V6.2 rebuilt it with them)
@@ -620,7 +634,7 @@ func _build_glb(path: String) -> void:
 		elif nm == "water":
 			water_mat = ShaderMaterial.new()
 			water_mat.shader = WATER_SHADER
-			water_mat.set_shader_parameter("water_col", KsMath.lin(region.water))
+			water_mat.set_shader_parameter("water_col", KsU.lin(region.water))
 			water_mat.set_shader_parameter("mode", 2 if region.get("lava", false) else (1 if region.get("ice", false) else 0))
 			mi.material_override = water_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -744,7 +758,9 @@ func _process(_dt: float) -> void:
 	if flora_mat:
 		var eye := Vector3(0, -9999, 0)
 		var C := get_node_or_null("/root/Cam")
-		if cap and part.z > 0.0:
+		if C and C.show != null and C.show.get("t") != null:   # a close-up: clear the leaves in front of its subject
+			eye = Vector3(C.show.t.x, height(C.show.t.x, C.show.t.z) + 1.0, C.show.t.z)
+		elif cap and part.z > 0.0:
 			eye = Vector3(part.x, ground_y(part.x, part.y) + 1.0, part.y)
 		elif C and C.mode == "strategic":
 			eye = Vector3(C.tx, height(C.tx, C.tz) + 1.0, C.tz)

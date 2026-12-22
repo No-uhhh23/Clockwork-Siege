@@ -44,7 +44,7 @@ func _ready() -> void:
 	badge.add_child(h)
 	badge.anchor_top = 1; badge.anchor_bottom = 1; badge.offset_left = 22; badge.offset_top = -150; badge.offset_bottom = -150; badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(badge)
-	prompt = Kit.rich("", 15, Color("#ffe7c2"))
+	prompt = Kit.on_world(Kit.rich("", 17, Color("#ffe7c2")))
 	prompt.custom_minimum_size.x = 600
 	prompt.anchor_left = 0.5; prompt.anchor_right = 0.5; prompt.anchor_top = 0.5; prompt.anchor_bottom = 0.5
 	prompt.offset_left = -300; prompt.offset_right = 300; prompt.offset_top = 150
@@ -53,7 +53,7 @@ func _ready() -> void:
 	arms.anchor_left = 1; arms.anchor_right = 1; arms.anchor_top = 1; arms.anchor_bottom = 1
 	arms.offset_right = -22; arms.offset_bottom = -96; arms.grow_horizontal = Control.GROW_DIRECTION_BEGIN; arms.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(arms)
-	clickaim = Kit.label("Click to take control", 15, Color("#ffe7c2"))
+	clickaim = Kit.on_world(Kit.label("Click to take control", 16, Color("#ffe7c2")))
 	clickaim.anchor_left = 0.5; clickaim.anchor_right = 0.5; clickaim.anchor_top = 0.5; clickaim.anchor_bottom = 0.5
 	clickaim.offset_left = -120; clickaim.offset_right = 120; clickaim.offset_top = 40; clickaim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(clickaim)
@@ -116,7 +116,7 @@ func update(dt: float) -> void:
 		lv_bar.value = LI.pct
 		var nx := _next_look()
 		var nm: String = Armory.armor_set_name()
-		lv_name.text = nm + ("  [color=#a89c86][i]new %s look in %d upgrade%s[/i][/color]" % [nx.name, nx.n, "s" if nx.n > 1 else ""] if nx else "")
+		lv_name.text = nm + ("  [color=#bdb19b][i]new %s look in %d upgrade%s[/i][/color]" % [nx.name, nx.n, "s" if nx.n > 1 else ""] if nx else "")
 		badge.tooltip_text = "Captain level %d · %d / %d XP · cut foes with your own blade to level up" % [LI.lv, int(LI.into), int(LI.need)]
 	# the prompt under the crosshair
 	var pr := ""
@@ -143,8 +143,13 @@ func update(dt: float) -> void:
 			hb.add_child(Kit.icon(str(S0.get("ico", P.ico)), Color(P.col), 30))
 			var vb := Kit.vbox(0)
 			vb.add_child(Kit.label(str(S0.get("name", P.name)), 13, Kit.PAPER, Kit.serif_b))
-			var sub := Kit.rich("[color=#a89c86]%s · [key]Z[/key] switch[/color]" % P.name, 11); sub.custom_minimum_size.x = 130
-			vb.add_child(sub)
+			var nm := str(S0.get("name", P.name))
+			var bits: Array = []
+			if nm != P.name: bits.append(P.name)
+			if ar.paths().keys().filter(func(q): return Arms.has(q)).size() > 1: bits.append("[key]Z[/key] switch")
+			if bits.size():
+				var sub := Kit.rich("[color=#bdb19b]%s[/color]" % " · ".join(bits), 12); sub.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line, however long
+				vb.add_child(sub)
 			hb.add_child(vb); box.add_child(hb)
 			arms.add_child(box)
 	clickaim.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused
