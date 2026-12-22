@@ -148,7 +148,7 @@ func update(dt: float) -> void:
 			if nm != P.name: bits.append(P.name)
 			if ar.paths().keys().filter(func(q): return Arms.has(q)).size() > 1: bits.append("[key]Z[/key] switch")
 			if bits.size():
-				var sub := Kit.rich("[color=#bdb19b]%s[/color]" % " · ".join(bits), 12); sub.custom_minimum_size.x = 150
+				var sub := Kit.rich("[color=#bdb19b]%s[/color]" % " · ".join(bits), 12); sub.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line, however long
 				vb.add_child(sub)
 			hb.add_child(vb); box.add_child(hb)
 			arms.add_child(box)

@@ -704,10 +704,18 @@ energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard)
   --import`. Sources and authors: `assets/sfx/CREDITS.md`. V6.2 takes that were replaced are gone from assets; `tools/sfx/v62` keeps the few reused.
 - **Fixed**: loops (rapid fire, minigun) repeated only their first 0.2 s, because the import packs samples and the loop end was counted in
   bytes (`Sfx._loop`); `Sfx.listener()` was missing, so `Towers.hears` picked the four towers nearest the map's CENTRE and the map view heard from
-  the camera instead of the ground it looks at (V6.2: 26 m full-volume radius round the view's middle). SfxMix trim 0.92 -> 1.45.
+  the camera instead of the ground it looks at (V6.2: 26 m full-volume radius round the view's middle).
 - **New in Sfx**: "<name>+" plays the physical work under a music sting (upgrade, vow, enhance, castleUp, ascend, godMode, gear, possessIn, overdrive,
   rally); `_horde_step` (two loops, feet and iron, that follow how many moving foes are near; counted 4 times a second over at most 90 foes);
   nature per realm by `World.region_key` (jungle and ruins have their own), each call from a random side (buses Amb_l / Amb_r).
+- **The combined mix (Dec 22, effects + weapons + score)**: `tests/mix_pass.tscn` renders one scene (calm, light, surge, map, boss, menu) and writes every
+  bus to its own wav. Four paths meet at Master: MusicMix, SfxMix (the battle), SfxOwn (his weapons), and **SfxCall** (horns, roars, a tower or gate
+  falling: `Sfx.CALLS`), which skips the battle's compressor while the battle steps back to `CALL_BED` for 1.4 s. In a 400-foe surge (LUFS short-term):
+  score -18 to -21, battle -22, weapons -14 to -20, calls -17 to -19 (they were -27 to -31, buried 10-15 dB); whole mix -13 to -17, 0.3 % of 10 ms blocks
+  touch the limiter. gateHit was 72 % of the battle's energy and pushed its compressor 17 dB deep: now 5 dB lower, and the density trim starts at 8 sounds
+  a second. The title's battle blows no horns. SfxMix trim 1.15.
+- **Never call `AudioServer.get_time_since_last_mix()` (or `get_time_to_next_mix`) each frame**: it waits for the audio thread; the score's drift
+  check did, and cost 2 ms a frame, 27 ms at worst, in a surge. Now 0.22 / 1.6 ms.
 - **Noah's taste**: no hiss, wind bed, ringing bells, crowd shouting or whine; dry iron, wood, drums, war horns.
 - **Measure**: `tests/sfx_battle.tscn` renders the real game's battle sound (build, wave, 300-foe surge, boss, clear) in ~15 s. Surge: SFX about -21 LUFS
   short-term (was -28), peaks -6 dB; music sits at -20 (hottest) to -26. Sfx cost at 400 foes 0.36 -> 0.43 ms mean, worst frame unchanged.
@@ -1340,6 +1348,8 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 
 ## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
 Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- Colours handed to a plain `vec3` shader uniform (no `: source_color`) must be vectors (`KsU.lin`), never a linear `Color`: Godot
+  darkens a `Color` once more. This had made the sky and water of every realm far too dark until Dec 22 (blood red in autumn).
 - **Settings are read live** from `Save.settings()` where they are used (Captain / Possess: sens, invertY, fov; Cam: shake, edgePan). Before,
   most did nothing. The saved fullscreen choice holds from the start (not for `--script` tools or the editor's Game tab).
 - **Keys V6.2 had and the port missed**: on foot T repairs, E enters the castle; in a tower F / E leaps to the tower or castle under the

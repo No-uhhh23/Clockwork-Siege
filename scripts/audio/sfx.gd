@@ -39,6 +39,11 @@ const FOLEY_DUCK := {"cannonBig": [0.4, 0.7], "boomBig": [0.35, 0.7], "killX": [
 const WARM := ["shot", "sniper", "musket", "rifle", "scatter", "cannon", "mortar", "salvo", "trebLaunch", "boom", "bow", "ballista", "stab", "slash",
 	"bite", "zap", "railShot", "volley", "whoosh", "whooshH", "skitter", "bloom", "spellSpirit", "spellFire", "spellStorm", "spellVoid", "shellClank", "gemPick", "coin", "kcTaiko"]
 const WARM_PRE := ["kill", "step", "hit", "cut", "v_"]
+## warnings and calls that must be heard over any surge: on their own bus (SfxCall), past the battle's compressor, while the battle steps back
+const CALLS := ["hornWave", "hornConch", "hornWave2", "hornGreat", "hornHorde", "hornBoss", "hornWar", "dreadCall", "heartCall", "standCall", "bossRoar",
+	"towerBreak", "gateBreak"]
+const CALL_BED := 0.6                # the battle's level under a call
+const CALL_SEC := 1.4
 const STORM := {"tau": 1.5, "start": 4.0, "dim": 10.0}
 const WAVE_CLOCK_LEAD := 3.2
 ## Bus event -> the sound V6.2 played for it (its Hud/Battle listeners). waveStart also plays the wave call (see _on_wave_start).
@@ -126,6 +131,8 @@ static func _xz(t: Variant) -> Dictionary:
 ## calls from the field (every tenth the great host of horns, every fifth two calls, else the great horn or the conch).
 ## a = wave number, b = {surge, warlord, boss, dread, big} (the wave's data, optional).
 func _on_wave_start(w = 0, wd = null, _c = null) -> void:
+	var bt := get_node_or_null("/root/Battle")
+	if bt and bt.get("attract"): return   # the battle behind the title: no horns over its music
 	var W: Dictionary = wd if wd is Dictionary else {}
 	if W.get("surge", false):
 		play("chargeCall")
@@ -143,6 +150,7 @@ func _on_wave_start(w = 0, wd = null, _c = null) -> void:
 func apply_volumes() -> void:
 	KsAu.set_bus_lin("Sfx", settings.sfx)
 	KsAu.set_bus_lin("SfxOwn", settings.sfx)
+	KsAu.set_bus_lin("SfxCall", settings.sfx)
 	KsAu.set_bus_lin("Amb", settings.ambience * 0.6)
 
 ## Where the ears are: the captain on foot, the tower you are in, the middle of the map view (V6.2 Sfx.listener).
@@ -278,7 +286,7 @@ func _flush(dt: float) -> void:
 		else:
 			stats.skipped += 1
 	_dens += (go.size() / maxf(0.008, dt) - _dens) * minf(1.0, dt * 3.0)
-	var dk := 1.0 / sqrt(1.0 + maxf(0.0, _dens - 20.0) / 60.0)
+	var dk := 1.0 / sqrt(1.0 + maxf(0.0, _dens - 8.0) / 10.0)   # (V6.2: from 20 a second on; a surge ran the bus compressor 15 dB deep)
 	for it in go:
 		it.dk = dk if it.cls in ["fight", "kill", "step", "voice"] else 1.0
 		_go.append(it)
@@ -442,13 +450,23 @@ func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName
 	var p: AudioStreamPlayer = _pool[slot]
 	_ends[slot] = _now + (s.length if s is KsTake else s.get_length()) / maxf(0.01, pitch)
 	p.stream = s
-	p.bus = bus if bus != &"" else KsAu.sfx_bus(sp.pan, sp.d)
+	var call: bool = key in CALLS and sp.g >= 0.3
+	if call: _bed_t = _now + CALL_SEC
+	p.bus = &"SfxCall" if call else bus if bus != &"" else KsAu.sfx_bus(sp.pan, sp.d)
 	p.volume_db = KsAu.db(float(e.g[i]) * g)
 	p.pitch_scale = pitch
 	p.play()
 	stats.played += 1
 	last_played = key
 	return true
+
+var _bed := 1.0
+var _bed_t := -9.0
+func _bed_step(dt: float) -> void:
+	var want := CALL_BED if _bed_t > _now else 1.0
+	if absf(_bed - want) < 0.002: return
+	_bed = KsAu.approach(_bed, want, 0.05 if want < _bed else 0.5, dt)
+	KsAu.set_bus_lin("SfxMix", _bed)
 
 func _take_path(key: String, i: int) -> String:
 	var d: String = _man[key].get("dir", "")
@@ -774,6 +792,7 @@ func _process(_delta: float) -> void:
 	_flush(dt)
 	var want := _duck_depth if _duck_t > _now else 1.0
 	duck_cur = KsAu.approach(duck_cur, want, 0.04 if want < duck_cur else 0.6, dt)
+	_bed_step(dt)
 	_wave_clock()
 	_ambience(dt)
 	_horde_step(dt)

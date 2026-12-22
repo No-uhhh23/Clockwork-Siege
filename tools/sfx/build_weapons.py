@@ -308,7 +308,7 @@ def _(r, i):   # black powder: the pan's hiss, then a fat, smoky boom that rolls
 def _(r, i):   # the rifled long gun: a flat hard crack, a long echo
     return mix((gun(*MOS[i], .92, 1.4), 0, 0), (gun(*SKS[i], .88, 1.0), -3, 0), (gun(*MOF[i % 3], .95, 1.6), -6, .002), (thump(200, 70, .07), -5, 0), (crack(r, .003, (1800, 9000)), -7, 0))
 
-@R('capSniper', 3, -11, voices=2, win=.25, press=14, size=2.0, wet=-13, duck=[.4, .75], o=.5)
+@R('capSniper', 3, -8.4, voices=2, win=.25, press=14, size=2.0, wet=-13, duck=[.4, .75], o=.5)
 def _(r, i):   # the clockwork sniper: heavier still, the valley answers, a mainspring lets go inside
     return mix((gun(*ARI[i], .86, 1.6), 0, 0), (gun(*MOS[i], .78, 1.6), -1, 0), (gun(*NOVA[i], .7, 1.4), -5, 0), (thump(170, 50, .13, .5), -2, 0), (crack(r, .004, (1500, 9000)), -6, 0),
         (gun(*MOF[i], .8, 2.2), -9, .16), (clip(MW + 'metal_spring_0%d.ogg' % (1 + i % 2), 1.0), -20, .07))
