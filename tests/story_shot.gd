@@ -2,7 +2,7 @@ extends SceneTree
 ## Pictures or a film of the opening story (scripts/game/story.gd), without the title in front of it.
 ##   xvfb-run -a godot --rendering-driver vulkan --path . --script tests/story_shot.gd -- --shots=wind:4,turn:8 --out=/tmp/st [--size=1280x720]
 ##   ... -- --fps=2 [--from=fall --to=bell] --out=/tmp/st       numbered frames, log.txt says which shot and second each one is
-##   ... --write-movie /tmp/st.avi --fixed-fps 30 --script tests/story_shot.gd -- --film [--from=.. --to=..]    with its sound
+##   ... --write-movie /tmp/st.avi --resolution 640x360 --fixed-fps 30 --script tests/story_shot.gd -- --film [--from=.. --to=..]    with its sound
 var A := {}
 
 func _init() -> void:

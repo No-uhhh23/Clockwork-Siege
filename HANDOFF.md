@@ -915,7 +915,7 @@ goes to the title. No placeholder scene is left.
   2.4 s slow-mo + bars. Music.defeat() now ignores a second call. O / I call UI.openCastle / openWeapons when those exist.
   Tests: `tests/dev_test.gd` (DEV PASS), game_test now covers the breach. Shots: `tests/game_shots.gd -- --out=shots/game`.
 - **Opening story (Dec 22, replaces Chunk 3's slideshow)**: `KsStory` (`scripts/game/story.gd`, `Game.story`) plays once at realm 1's first
-  battle, on the battlefield itself, ~85 s: you wind Mochi, the clockwork lamb your little sister Suzu loves; forty-one lanterns light in the
+  battle, on the battlefield itself, ~90 s: you wind Mochi, the clockwork lamb your little sister Suzu loves; forty-one lanterns light in the
   valley; the Iron Shogun steals the Heart, the key turns backwards and Mochi walks off red-eyed; the valley falls to nine lanterns; "She asks
   when he is coming home." / "This morning, he did."; you raise your lantern, the others light theirs, title, control.
   * One verb, HOLD (left mouse / E / Space / pad A): winds him, does nothing once the key has turned, lights the last lantern. Every hold
@@ -928,6 +928,10 @@ goes to the title. No placeholder scene is left.
     (numpy only). The score comes in five cues because the holds vary in length; the game's theme, one note per click of the key.
   * Loading: nothing before it starts. Its models are read by the loader's threads during the first black second and a half.
   * Looking at it: `tests/story_shot.gd` (stills, numbered frames, or a film with sound).
+  * Your hut's fence opens toward +Z while the story needs a gate (`_gate()`: the walls' own holes material; `Walls.push()` shuts it again),
+    the ground's puddles are dry (`KsStorySet._puddles`), and `_fill()` puts one warm light on whoever a picture is about.
+  * Stray white discs in blurred pictures: a sliver of the castle at a silhouette read absurd colours from outside its triangle;
+    ks_castle_holes now clamps what it reads. Three rounds with a critic agent on rendered frames (last: pull 8, clarity 8, ending 8 of 10).
   * Found on the way, fixed for the whole game: stray black dots on roof edges (vertex colours read below zero at antialiased edges, and a
     normalize of nothing in ks_castle_holes); never raise an interpolated colour to a power without `max(c, 0)`.
 - **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge
