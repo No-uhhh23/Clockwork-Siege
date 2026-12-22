@@ -100,6 +100,15 @@ float, recoil, drum / drumY / armMesh. Those are gameplay; the builder prints MU
 ring: mount.js adds them. `--clear` tells whether the swinging gun cuts its head; keep the head low (under gunY - 0.4) near the middle.
 A vow file or VP part must keep its place and reach; V6.2 built vows onto the form's old head, so look at all three vows of a form you redesign.
 
+Beasts and guns for any top: `U = TW.files._guns(TW)` (`_guns.js`): `U.eyes` (a negative `lid` scowls), `U.teeth`, `U.lock`, `U.scale`, `U.feather`, `U.gear`, `U.hoop`, `U.tube`, `U.meteor`, `U.bow`, `U.spear`.
+
+Weapons and rope for any top: `A = TW.files.lib_arms(B, TW)`: `A.spear`, `A.head`, `A.katana` (bare or sheathed), `A.tuft` (tassel), `A.rope` (straw rope with paper
+strips), `A.tomoe`, and `A.lash` / `A.band`, a third of the triangles of `T.lash` / a small torus. Use those two wherever there are many.
+
+The barracks' tier-3 tops share `towers/barracks_kit.js` (`const Q = TW.files.barracks_kit(TW, B, M)`): banner, sandbag ring, deck, the magi's stone circle and orb
+rings, throwing star, caltrop, wound coil, crane hook, seated iron hound. A vow whose extras no longer fit the new top has its own file (`iga`, `nio`, `tetsugen`, `jirai`,
+`okuriinu`, `tsuchigumo`): it runs V6.2's `VOW_VIS` / `VOW_PLUS` for the body with a throw-away head, then builds the head's part anew.
+
 **Colours**: use the kit's (`K = window.__ks.B16.towerKit(B, M)`: K.iron, dark, rust, plate, brass, steel, spike, fire, ember, eye, wood, cloth; `M.lac, metal, glow,
 cloth, wood...`). They are names, not colours: the game paints them for each vow. `TW.like(K.brass, { k: 0.7, e: 0.2, cls: 'stone' })` = the same, darker /
 glowing / another surface. Never `mixHex(M.x[0], ...)`, that bakes one palette in. A colour of its own: `TW.own('#hex', rough, metal, glow, surface)`.
@@ -109,3 +118,15 @@ plaster, cloth. `TW.H` = the humble tier-1 materials.
 **Shapes** `T = TW.shapes(B)`: slab / box / beam (bevelled, 44 triangles; use these, not `B.box` with 300), log, lash, stone, ishigaki, ringStones, boulder, roof,
 gable, boards, window, lantern, cloth, barrel, turntable, cheek, fire; plus everything in the mob table above (sculpt, sweep, shell, revolve...).
 Budget: head + gun about 12-20k triangles, a vow's extras up to 12k. Rows of `B.surf` that come out inside out: reverse them.
+
+## Troops
+```
+V62=~/v62.html node tools/models/build_troops.js /tmp/hd sword,acap_bow@1,pilot/bow@3 [--stats]      # or: warriors | acap | pilot (all of them: ~5 min, run them side by side)
+xvfb-run -a godot --rendering-driver vulkan --path . --script tests/troop_shot.gd -- --ids=sword --from=/tmp/hd --out=/tmp/shots --name=new [--lod=1|2|3] [--stride=1 --walk=0.4 --strike=0.3]
+```
+- `troops/looks.js` = every line's colours; `troops/parts.js` = the armour kit (`T.cuirass`, `T.sode`, `T.kabuto`, `T.lames` = lapped laced plates...);
+  `troops/arms.js` = the weapons (`T.arm.*`, grip at the origin, +Y along the haft); `troops/warriors.js` = the 15 armoured lines (one table `LOOK`);
+  `troops/beasts.js` = ninja, construct, colossus, hound, spider; `troops/automaton.js` = the automaton by line and grade.
+- A change in parts, arms or looks reaches warriors and automatons alike. Check a weapon held in both hands on `acap_*` and with `tests/pilot_shot.gd`.
+- In the game: copy the GLBs to `assets/models/units/` and `assets/models/pilot/` (only the .glb: the .json there are right), `--import`, then
+  `models_pack.gd -- --cats=units` and `--cats=pilot` (delete `pilot/parts/` first when all pilots are rebuilt), then the tests in HANDOFF "HD troops".

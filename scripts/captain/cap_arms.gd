@@ -496,4 +496,5 @@ func view_model(C, on: bool, real_dt: float) -> void:
 		vm = CapFPV.new()   # V6.2 FPV: his own forearms and hands working the weapon
 		cam.add_child(vm)
 	vm.visible = true
+	vm.wear(int(String(C._look_key).substr(1)) if C._look_key != "" else CapRig.STAGE_LOOK[clampi(C.stage, 0, 10)])
 	vm.update(C, real_dt)

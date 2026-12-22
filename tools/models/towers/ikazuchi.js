@@ -1,0 +1,19 @@
+// Heaven's Hammer: a tall lightning rod of dark iron, collared in brass, three crossbars turned like temple thunderbolts, and at its top a great storm
+// crystal held in a four-pronged vajra. Bolts crawl up the rod.
+(c, TW) => {
+  HD.tol *= 1.2; const { M, head: B, out } = c, X = window.__ks.B16, K = X.towerKit(B, M, c.tier >= 4), T = TW.shapes(B), S = TW.files.spirit(TW, B, K), TAU = Math.PI * 2, own = TW.own, H2 = Math.PI / 2, glow = (k) => TW.like(M.glow, { e: M.glow[3] * k });
+  T.turntable(0.44, 0.24, K.dark, K.brass, { studs: 10, sr: 0.028 });
+  B.mat(K.iron); B.revolve(HD.fillet([[0.3, 0.2], [0.25, 0.36], [0.17, 0.52], [0.13, 0.8], [0.115, 1.7], [0.1, 2.36], [0.16, 2.48], [0.15, 2.56], [0, 2.56]], 0.04), 20, { open: true, angle: 48 });
+  for (const [y, r] of [[0.3, 0.26], [0.62, 0.155], [1.2, 0.128], [1.78, 0.118], [2.28, 0.112], [2.5, 0.16]]) { B.mat(K.brass); B.push().t(0, y, 0); B.revolve(HD.fillet([[r * 0.9, -0.055], [r + 0.03, -0.045], [r + 0.05, 0], [r + 0.03, 0.045], [r * 0.9, 0.055]], 0.012), 18, { open: true, angle: 42 }); B.pop(); }
+  // two bright wires wound up the rod
+  for (const p of [0, Math.PI]) { const P = []; for (let i = 0; i <= 42; i++) { const t = i / 42, a = t * TAU * 3.5 + p, r = 0.158 - t * 0.03; P.push([Math.cos(a) * r, 0.66 + t * 1.62, Math.sin(a) * r]); } B.mat(p ? glow(0.6) : own('#9a5230', 0.3, 1, 0, 'metal')); B.sweep(P, p ? 0.015 : 0.022, { sub: 1, n: 5, wear: 0 }); }
+  // the crossbars: a lotus waist, then three prongs closing on a charged bead at each end
+  for (let k = 0; k < 3; k++) { const L = 0.66 - k * 0.15, y = 0.92 + k * 0.58; B.push().t(0, y, 0).ry(k * 0.6 + 0.3);
+    for (const s of [0, 1]) { B.push().ry(s * Math.PI).rz(-H2); B.mat(K.brass); B.revolve(HD.fillet([[0.05, 0.08], [0.085, 0.14], [0.05, 0.19], [0.038, 0.24], [0.036, L * 0.52], [0.075, L * 0.57], [0.04, L * 0.63], [0, L * 0.64]], 0.012), 12, { open: true, angle: 50 }); B.mat(K.steel); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, q = (r, h) => [Math.cos(a) * r, h, Math.sin(a) * r]; B.sweep([q(0.03, L * 0.6), q(0.105, L * 0.72), q(0.095, L * 0.9), q(0.008, L * 1.06)], [0.024, 0.026, 0.021, 0.004], { sub: 3, n: 6 }); } B.mat(glow(0.6)); B.push().t(0, L * 0.79, 0).sphere(0.052).pop(); B.pop(); } B.pop(); }
+  // sparks from bar to bar
+  B.spin(0, 0, 0, 0, 1, 0, 0, 0.9); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, y = 0.95 + (i % 3) * 0.55; S.zigzag([Math.cos(a) * 0.14, y - 0.2, Math.sin(a) * 0.14], [Math.cos(a + 0.8) * 0.46, y + 0.42, Math.sin(a + 0.8) * 0.46], 6, 0.06, 0.02, glow(0.85), i + 2); } B.nospin();
+  // the head of the hammer: prongs of a great vajra round the stone, lotus petals under it
+  S.lotus(8, (y) => 0.12 + (y - 2.52) * 0.75, 2.52, 2.74, { m: K.brass, w: 1.15, flare: 0.07, out: 0.02 }); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4, q = (r, y) => [Math.cos(a) * r, y, Math.sin(a) * r]; B.mat(K.steel); B.sweep([q(0.1, 2.54), q(0.38, 2.72), q(0.46, 3.0), q(0.36, 3.3), q(0.13, 3.5)], [0.05, 0.052, 0.046, 0.036, 0.004], { sub: 4, n: 7, flat: [0.8, 1.2] }); B.mat(K.brass); B.push().t(...q(0.46, 2.99)).sphere(0.066).pop(); B.mat(K.spike); B.sweep([q(0.46, 2.99), q(0.6, 3.06), q(0.66, 3.2)], [0.042, 0.03, 0.002], { sub: 3, n: 6 }); }
+  const cr = own('#3f8fd6', 0.12, 0.1, 0.5, 'plain'), hot = own('#8fd4ff', 0.12, 0, 0.7, 'plain'); B.spin(0, 0, 0, 0, 1, 0, 0, 1.2); B.push().t(0, 2.98, 0); B.mat(cr); S.crystal(0.25, 0.68, { tip: hot, foot: 0 }); B.push().rx(Math.PI); S.crystal(0.25, 0.42, { tip: hot, foot: 0 }); B.pop(); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; B.mat(cr); B.push().t(Math.cos(a) * 0.12, -0.05, Math.sin(a) * 0.12).ry(-a).rz(-0.7 - (i % 2) * 0.5); S.crystal(0.09, 0.32, { tip: hot, n: 5 }); B.pop(); } B.pop(); B.nospin();
+  out.gunY = 3.0; out.float = true; out.noAim = true; out.muzzles = [[0, 0, 0]]; out.eye = [0, 0.6, -2.2];
+}

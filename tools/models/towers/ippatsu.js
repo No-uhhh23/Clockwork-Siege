@@ -1,0 +1,10 @@
+// Vow of One Shot: the barrel doubled in length behind a ringed collar, a great scope over the beak, a rangefinder on a brass arm.
+(k, TW) => {
+  const { head: B, gun: G } = k, U = TW.files._guns(TW), K = U.kit(B, k), L = U.kit(G, k), H2 = Math.PI / 2;
+  U.tube(G, L.dark, 0, 0, [[0.1, 3.36], [0.135, 3.4], [0.135, 3.52], [0.095, 3.6], [0.085, 4.3], [0.078, 4.92], [0.118, 5.0], [0.118, 5.17], [0.1, 5.2], [0.05, 5.2], [0.045, 5.0], [0, 4.99]], 16); for (const z of [3.46, 3.86, 4.24, 4.62]) U.hoop(G, L.brass, 0, 0, z, z < 3.5 ? 0.13 : 0.088, 0.026, 0.06, 18); G.mat(U.black); for (const s of [-1, 1]) for (const z of [5.05, 5.12]) G.push().t(s * 0.112, 0, z).s(0.4, 1.6, 0.6).sphere(0.03).pop();
+  G.mat(L.brass); { const P = []; for (let i = 0; i <= 20; i++) { const u = i / 20, a = u * 14; P.push([Math.sin(a) * 0.088, Math.cos(a) * 0.088, 3.95 + u * 0.6]); } G.sweep(P, 0.01, { sub: 1, n: 4 }); }
+  // the scope, drawn out to twice its length, a dial on its side
+  U.tube(G, L.brass, 0, 0.6, [[0.085, 0.72], [0.1, 0.76], [0.1, 1.12], [0.115, 1.16], [0.125, 1.5], [0.145, 1.54], [0.145, 1.62], [0.11, 1.62], [0.105, 1.5]], 20); U.hoop(G, L.dark, 0, 0.6, 1.14, 0.1, 0.03, 0.05, 20); G.mat(L.eye); G.push().t(0, 0.6, 1.53).rx(H2); G.revolve([[0.108, 0], [0.06, 0.03], [0, 0.04]], 18, { open: true, wear: 0 }); G.pop(); U.gear(G, L, [0.11, 0.6, 0.95], [1, 0, 0], 0.09, 0.5); G.mat(L.dark); G.sweep([[0, 0.5, 1.08], [0, 0.32, 1.02], [0, 0.1, 1.0]], 0.026, { sub: 2, n: 6 });
+  // the rangefinder
+  B.mat(K.dark); B.sweep([[0.5, 0.4, 0.1], [0.7, 0.55, 0.04], [0.7, 0.8, 0]], [0.05, 0.036, 0.03], { sub: 3, n: 8 }); B.push().t(0.7, 0.9, 0).rz(-H2); B.mat(K.brass); B.revolve(HD.fillet([[0, -0.3], [0.075, -0.3], [0.09, -0.24], [0.085, 0.1], [0.115, 0.16], [0.12, 0.31], [0.09, 0.31], [0.085, 0.24]], 0.01), 18, { open: true, angle: 44 }); B.mat(K.dark); for (const y of [-0.16, 0.06]) B.push().t(0, y, 0).torus(0.09, 0.018).pop(); B.mat(K.eye); B.push().t(0, 0.26, 0).s(1, 0.4, 1).sphere(0.085).pop(); B.pop();
+}

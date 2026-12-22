@@ -26,7 +26,7 @@ func _ready() -> void:
 	Bus.on("towerBuilt", func(t = null, _b = null, _c = null): tower(t))
 	Bus.on("towerUpgrade", func(t = null, _b = null, _c = null): tower(t))
 	Bus.on("castleUp", func(_a = null, _b = null, _c = null): castle())
-	Bus.on("prep", func(_w = null, wd = null, _c = null): wave(wd))
+	Bus.on("prep", func(_w = null, wd = null, _c = null): wave(wd); captain())
 	if DisplayServer.get_name() != "headless" or OS.get_cmdline_user_args().has("--warm"): _sounds()   # (nobody hears a headless sim)
 
 func want(path: String, then: Callable, first := false) -> void:
@@ -155,6 +155,17 @@ func castle() -> void:
 		var p: String = "res://assets/castle/" + f % s + ".scn"
 		want(p, func(ps): _castle[p] = ps, true)
 
+## the armour look, first-person arms and katana he may grow into mid-battle (a look takes 0.1 s to read), and the arms he aims with now
+func captain() -> void:
+	if Captain._look_key == "": return
+	var t := int(Captain._look_key.substr(1))
+	model("fpv", CapFPV.arms_for(t))
+	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
+	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (Captain.arms.blade_tier + 1))
+	var k: String = Captain.arms.main   # the next form of the line he carries
+	var n: int = Captain.arms.stage_idx(k) + 1
+	if Captain.arms.is_melee(k) and n < Captain.arms.paths()[k].stages.size(): model("weapons", ("evo%d" if k == "blade" else k + "%d") % n)
+
 ## the next wave's foes and engines, at the start of the break before it
 func wave(wd: Variant) -> void:
 	if not (wd is Dictionary): return
@@ -183,6 +194,7 @@ func battle(mi: int) -> void:
 	for f in ["heisha", "onmyo", "yagura"]: _form(f)
 	for t in Towers.list: tower(t)
 	castle()
+	captain()
 	wave(Battle.next_wave)
 	Frac.want(Battle.next_wave)
 	if Frac.K.is_empty() and ids.size(): Frac.ready_now(str(ids.keys()[0]))   # one kind at once: its shader joins the first _draw_new

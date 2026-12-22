@@ -5,7 +5,7 @@ extends Node3D
 ## and nocked), the long guns rammed between shots, the javelin hurled from the ear, the sling whirled and thrust, the slingshot's bands
 ## stretched, the chistera whipped overhand, the hand mortar fed a fire-pot, the miniguns shaking at the hips.
 ## Lives under the camera (camera space: -Z ahead, +Y up, like three's). Meshes are V6.2's own, exported by tools/extract/export_fpv.js
-## into assets/models/fpv: arms.glb (fingers and thumbs skinned on bones hroot/f<i>_<j>/t0/t1), w_<key>.glb (g = the weapon, ex = loose
+## into assets/models/fpv (the arms are ours: tools/models/captain/fpv.js; fingers and thumbs skinned on bones hroot/f<i>_<j>/t0/t1), w_<key>.glb (g = the weapon, ex = loose
 ## parts placed in rig space, both named after FPV's W.p keys).
 ## The view guard (V6.2 FPV.guard) eases the whole rig aside when any of it comes near the crosshair; V6.2's separate depth pass is
 ## the shader's ks_fpv instance flag (the rig's depth squeezed in front of the world, so it never clips into a wall).
@@ -15,6 +15,8 @@ const TPA_KEYS := { bow = ["bow", "musket", "mini1", "mini"], sling = ["sling", 
 	spear = ["javelin", "arquebus", "longgun", "sniper", "rail50"] }
 
 var A := {}          # R / L: { side, up, fore, hand, skel, wrist, q, hk }
+var arms_root: Node3D
+var arms_id := ""
 var wk := ""
 var W: Node3D        # the weapon scene root
 var g: Node3D        # the weapon (rig space)
@@ -35,9 +37,26 @@ var _gy := 0.0
 var _samp := {}     # MeshInstance3D -> PackedVector3Array: up to ~48 of its vertices (the guard's probes), [] for thin rods
 
 func _init() -> void:
-	name = "FPV"
-	var s: Node3D = (load(KsU.mpath("res://assets/models/fpv/arms.glb")) as PackedScene).instantiate()
-	var root: Node3D = s.get_child(0)
+	name = "FPV"   # wear() gives it his arms
+
+## his arms, dressed as his armour is (tools/models/captain/fpv.js); tiers with the same sleeves and guards share a pair
+const ARMS := [0, 0, 2, 2, 4, 5, 5, 7, 7, 9, 10, 11, 12]
+static func arms_for(tier: int) -> String: return "arms%d" % ARMS[clampi(tier, 0, 12)]
+func wear(tier: int) -> void:
+	var id := arms_for(tier)
+	if id != arms_id: _arms(id)
+
+func _arms(id: String) -> void:
+	arms_id = id
+	if arms_root:
+		remove_child(arms_root)
+		arms_root.queue_free()
+		_samp.clear()
+	var got := CapRig._get_model("fpv", id)
+	var s: Node3D = got[0]
+	var root: Node3D = s.find_child("R", true, false).get_parent()
+	if (got[1] as Dictionary).has("hd"): CapRig.skin(root)
+	for c in root.find_children("*", "", true, false): c.owner = null
 	for side in ["R", "L"]:
 		var n: Node3D = root.get_node(side)
 		var kids := n.get_children()
@@ -45,9 +64,11 @@ func _init() -> void:
 		a.skel = (a.hand as Node3D).find_children("*", "Skeleton3D", true, false)[0]
 		A[side] = a
 	root.owner = null
-	s.remove_child(root)
+	root.get_parent().remove_child(root)
 	s.free()
 	add_child(root)
+	move_child(root, 0)   # guard() reads him as the first child
+	arms_root = root
 	_fpv_mark(root)
 	_tq = [q_look(Vector3(-0.32, 0.42, -0.85), Vector3(1, 0, 0)), q_look(Vector3(-0.85, 0.0, -0.55), Vector3(0, 1, 0))]
 

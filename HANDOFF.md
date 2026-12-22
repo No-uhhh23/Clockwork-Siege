@@ -5,9 +5,11 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
-**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. Open: troops. See "HD mob models".
+**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
-**HD towers: IN PROGRESS (Dec 22).** Bodies, material, decorations and the first six tops are done; open: the other 42 tops and the vow parts. See "HD towers".
+**HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
+
+**HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
@@ -234,7 +236,7 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
   still refuses posts/offering; UI uses Castle.make_offering()/buy_post() if they appear. Without buy_post a bought post is
   placed at once through World.add_post() (+1 build right in sword-start battles), as V6.2.
   The missiles card says "sky engines · level n" until SkyMissiles is ported. Shot `--only=castle`.
-- Upgrades & Gear (U, `UI.openInventory()`, V6.2 invBody): captain portrait (Preview "captain" <stage>), level, Health /
+- Upgrades & Gear (U, `UI.openInventory()`, V6.2 invBody): captain portrait (Preview "looks", see HD captain), level, Health /
   Armour / Weapon / Leap with gear's share, the five gear cards + Forge; I / O hop to Weapons / Castle. U opens it when no
   tower answers U (TowerMenu target or Game.u_tower()). The pause menu's Upgrades button opens it too.
 - Loot on the HUD: minimap/radar draw relics (gold dots) and upgrade pickups (rarity plus; on the radar's rim when off it);
@@ -633,6 +635,17 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (a 2 m/s step in the stride, faithful to V6.2 but felt); `stance_mk` now eases it, so the check reads 0.99 every run.
 - Tests: `godot --headless --path . --script tests/captain_test.gd` (CAPTAIN PASS: run, flurry + finisher, hits, iai, flip, leap in/out,
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
+
+### HD captain (Dec 22): his models are ours now, not V6.2's
+- Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks`
+  t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
+  `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
+- `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
+- Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
+- The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
+- The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
+- Look at him: `tests/captain_look.gd` (looks and views in a realm's light, or `--pieces=`), `captain_shots.gd` (every move), `captain_fpv_shots.gd --tier=9`.
+- Size: looks 51 MB, arms 7 MB, katanas 4 MB, evolved blades + hammers + axes 7.5 MB (9-47k triangles each, with LODs). Still V6.2's: stick, wooden swords, ranged arms. Not measured on the RTX 3060 Ti yet.
 
 ## Audio (thread "Port the game audio", Dec 20)
 
@@ -1105,7 +1118,7 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **File sizes** (all identical data, loads faster): `models_pack.gd` drops the importer's position-only shadow copy of every mesh (Godot uses it
   only for shaders that don't move vertices; ours all do), models 172 -> 118 MB; break-apart files store shared corners once
   (`FracGen.weld`), 30 -> 23 MB. Mobs + bosses + pieces are 78 MB now.
-- **Open**: troops. Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
+- Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
   this work too); use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed every run since (chance).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
   dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.
@@ -1119,6 +1132,25 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
   took 2-4 ms before. No per-foe script work was added. Low and Lite draw the first distance mesh even up close.
 - `tests/mob_shot.gd` takes close-up sheets. `frac_bake.gd -- --ids=a,b` bakes only those foes.
 
+## HD troops (thread "Make the barracks warriors and automatons look amazing", Dec 22)
+
+All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the captain pilots are redesigned. **How: `tools/models/README.md`, "Troops".**
+- **Same game**: sizes, pivots, gaits, blows, muzzles and hands are V6.2's. `build_troops.js` writes `acap_bake_check.json`: it must equal
+  `data/acap_bake.json` and the muzzles in the units' sidecars (it does, all 68). Unit and pilot sidecars (.json) were not touched.
+- **One automaton, two uses**: `troops/automaton.js` dresses V6.2's skeleton; the squad's `acap_*` is baked from it by V6.2's `acapBake`, `pilot/*` is the rig itself.
+- **Material** `shaders/ks_troop.gdshader` (`Units._mat`; pilots use `ks_troop.tres`, set by `ks_post_import.gd`): the foes' fine wear, baked occlusion, mirror
+  of the sky. Low and Lite drop the wear (`Units._on_tier`).
+- **Packing** (`models_pack.gd`): distance + shadow meshes like the foes'; troops are many small plates, so the coarsest mesh keeps parts down to 0.4% of the
+  surface (`bake_far(mesh, 0.004)`), or arms vanish. `acap_*` keep half their triangles (`_lighter`); the pilots' meshes are saved once each in
+  `assets/models/pilot/parts/<hash>.res` (`_share`). Units 41 MB, pilots 19 MB (were 6 and 6). `--again` can't undo the lighter mesh: rebuild the GLB instead.
+  Sharing one body per grade was looked at (Dec 22) and left: each squad automaton is posed onto its own weapon and wears its line's colours, one mesh = one draw;
+  splitting it means 2-3x the draws. Pilot parts have 381 shapes in 954 files (colours differ): at most 4.5 MB to gain, and the rigs would have to be
+  painted at load. Dropping the warriors' unused LODs would save about 2 MB: do it the next time they are repacked, not on its own (git keeps the old files too).
+- **Cost**: warriors 13-33k triangles close, 4-7k far; squad automatons 10-16k. 60 troops in a horde of 400 foes, High, field view: +168k picture and
+  +194k shadow triangles over V6.2's shapes (+12% / +11% of the frame), GPU time within noise on llvmpipe. Not measured on the RTX 3060 Ti.
+- Tests: units, units_cmd, captain, battle, towers, game, smoke, shots pass. `tests/troop_shot.gd` (close sheets, `--lod`, `--strike`), `tests/pilot_shot.gd`
+  (stand, run, strike), `draw_profile.gd --troops=60`. Pictures: project files port/troops/.
+
 ## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
 
 Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
@@ -1127,12 +1159,31 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
 - **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
   All 150 towers are rebuilt on it; tops without their own file keep V6.2's shape, smoothed.
+- **Barracks tops, part 1 DONE (Dec 22, thread "Redesign the first barracks towers")**: yari, bushi, mahou, kyuba, kobo, nagae, teppo, jindaiko, odachi, iai,
+  with their 15 vows rebuilt on the new ornaments. 13-28k triangles a top (over the 20k guide: iai, teppo, bushi, yari, kyuba), 9-19k picture / 8-18k shadow a whole
+  tower at 60 m. Shared weapons (spears, katanas, tassels, straw rope, tomoe, cheap lashings) are in `towers/lib_arms.js`; `gunzei.js` gives the War Host a real conch.
 - **Fixed on the way**: the Rotary Gun, War Drums and Caltrop Engine families (12 models) had lost their sidecar's `out` (muzzles, aim) in the export; they have it
   again, and their moving parts move: rotary barrels spin (`spin_up`), the war drum beats, the caltrop arm throws.
 - **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
   the same total). Shadows come from light stand-ins (`KsTowerMesh.bake_shadow`, by models_pack), LOD bias 0.55. 2-4 meshes a tower. Not measured on the RTX.
 - Tests: towers_test 84/84, towers_battle, smoke, ui. Pictures: project files port/towers/hd/.
-- **Open**: 8 tier-2 and 34 tier-3 tops, split over four parallel threads. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, once all tops are in (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
+- **Final rebuild (Dec 22)**: all 163 files built with the same kit (51 MB). Surge check, 400 foes, High, high view, every plot holding a vow at +8
+  (`draw_profile.gd -- --towers=40 --realm=N --view=high`): 8 towers (realm 1) add 174k picture and 68k shadow triangles, 16 towers (realm 9) 357k and 109k, 47 draws:
+  19% of the picture. Towers cost about 22k picture triangles each there. If savings are ever needed: kraken, shinigami, ryusoku, boukoku, karyu carry the most extras.
+- **Barracks tops, part 2 (thread "Redesign the other barracks towers", Dec 22)**: shinobi, okarakuri, tetsubishi, inugami, enjutsu, raijutsu, anjutsu, kikanju, hiyatai,
+  sogeki, denjiho done (12-23k triangles; 31-38k with the body at play distance). Shared shapes: `barracks_kit.js`. Vow extras that floated or hid the new tops are
+  rebuilt for iga, nio, tetsugen, jirai, okuriinu, tsuchigumo. The 21 vows of the magi and ranged schools add no shape of their own (as in V6.2, only colours); finished but unused
+  ornaments for them: project files port/towers/vow-ornament-ideas/ (drop the .js into tools/models/towers/, rebuild those vows).
+- **Done, shrine tops**: kaen, raiden, shiki, kagutsuchi, kitsunebi, hoo, raijin, fujin, ikazuchi, ofuda, tokiyomi, kagami (head + gun 13-23k triangles). Shared
+  parts in `towers/spirit.js` (`S = TW.files.spirit(TW, B, K)`): `mask` (oni, raijin, fujin, hannya, kitsune), `tongue` / `blaze` (fire; keep its glow near 1, brighter
+  burns to flat yellow), `crystal`, `zigzag`, `horn`, `lotus`, `onto` / `line` (paint a line on a sculpted face). Five vows have their own file because V6.2's
+  pieces would cover the new faces: kazan, tamamo, yomeiri, kitsunetsuki, kaijin. Never ship files built with `--clear`: it leaves the mount as a mesh of its own.
+- **Done, gun tops** (thread "Redesign the gun towers"): rensha (tiger), odeppo (crow tengu), sanpatsu (lion-dog), kunikuzushi (dragon), tetsuhau (war toad), bohiya (oni),
+  renki (mantis), oishiyumi (hawk), kusarigama (chain engine), and 24 of their 27 vows with their own file (sange, tametomo, hikishio use only ornaments). Shared parts in
+  `towers/_guns.js` (`U = TW.files._guns(TW)`: eyes, teeth, lock, scale, feather, gear, collar, hoop, tube, meteor, bow, spear). Head + gun 18-26k triangles, 30-33k picture /
+  12-19k shadow a whole tower at 60 m. Vow extras 7-18k; over the 12k guide: kraken 18k, shinigami, ryusoku 16k, boukoku 14k, karyu 13k. At full upward pitch the tiger, lion-dog, hawk
+  and chain engine still brush their mounts slightly (V6.2's did too).
+- **Open**: nothing but the magi and ranged vow ornaments above (Noah's choice) and a frame-rate reading on the RTX 3060 Ti.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
