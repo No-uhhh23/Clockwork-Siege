@@ -1,0 +1,255 @@
+class_name KsStorySet
+extends Node3D
+## The stage of the opening story (scripts/game/story.gd): its people and the clockwork lamb, the lanterns, the houses, the lord's
+## castle on the horizon, and the light of each hour. Everything here lives under one node and goes away with it; the battlefield's
+## own sun, sky and fog are put back by restore(). Models: assets/models/story (tools/models/build_story.js).
+
+const DIR := "res://assets/models/story/"
+const SCL := 1.5              # the valley's people beside the captain (his model stands 1.5 times life size)
+const GOLD := Color(1.0, 0.62, 0.16)
+const RED := Color(1.0, 0.05, 0.02)
+const LAMP := Color(1.0, 0.46, 0.13)
+const GLOW := preload("res://shaders/fx/story_glow.gdshader")
+const HALO := preload("res://shaders/fx/story_halo.gdshader")
+
+## the hours: sky (zenith, horizon, sun colour, sun direction, night), sunlight, sky and ground light, fog, far ridges
+const MOODS := {
+	"dawn": {"top": "#4f7fc0", "hor": "#ffd2a0", "sun": "#ffd08a", "dir": [-0.62, 0.2, -0.45], "night": 0.0, "ember": 0.0, "sunc": "#ffc27e", "suni": 2.1, "hs": "#b9b4d8", "hg": "#6a5a3a", "hi": 0.62, "env": 0.75, "fog": "#f0c9a4", "near": 60.0, "far": 900.0, "ridge": "#e8b58e"},
+	"day": {"top": "#2f78cf", "hor": "#d9e8f2", "sun": "#fff4dc", "dir": [-0.35, 0.6, 0.5], "night": 0.0, "ember": 0.0, "sunc": "#fff0d4", "suni": 1.9, "hs": "#a8ccff", "hg": "#4a5a34", "hi": 0.74, "env": 1.0, "fog": "#b9d3e6", "near": 160.0, "far": 1700.0, "ridge": "#ffffff"},
+	"sunset": {"top": "#3a4b8c", "hor": "#ff9a56", "sun": "#ff9040", "dir": [0.72, 0.1, -0.5], "night": 0.0, "ember": 0.0, "sunc": "#ff8a3c", "suni": 1.7, "hs": "#8f86c0", "hg": "#5a4632", "hi": 0.6, "env": 0.6, "fog": "#e08a5c", "near": 70.0, "far": 1100.0, "ridge": "#c07a68"},
+	"night": {"top": "#071232", "hor": "#1c2d5a", "sun": "#8fb0ff", "dir": [-0.5, 0.55, 0.42], "night": 1.0, "ember": 0.0, "sunc": "#86a6ff", "suni": 0.42, "hs": "#3a58a8", "hg": "#141c30", "hi": 0.34, "env": 0.5, "fog": "#16244a", "near": 30.0, "far": 700.0, "ridge": "#1b2a52"},
+	"fire": {"top": "#0a0c1e", "hor": "#8a2a12", "sun": "#ff6a2a", "dir": [0.1, 0.2, 0.97], "night": 1.0, "ember": 1.0, "sunc": "#ff6a30", "suni": 0.6, "hs": "#3a3a68", "hg": "#33140c", "hi": 0.34, "env": 0.5, "fog": "#4a1a14", "near": 30.0, "far": 560.0, "ridge": "#3a1618"},
+	"ashdawn": {"top": "#4a5a78", "hor": "#b9b4b4", "sun": "#ffc890", "dir": [-0.5, 0.12, 0.8], "night": 0.0, "ember": 0.0, "sunc": "#ffd2a8", "suni": 0.7, "hs": "#93a4c4", "hg": "#4c4a48", "hi": 0.6, "env": 0.7, "fog": "#a3a6b0", "near": 8.0, "far": 210.0, "ridge": "#8d93a4"},
+}
+
+var MOODS_RT := {}            # hours made at run time: the realm's own ("realm")
+var W: Node                   # World
+var lamps: Array = []         # [{n: Node3D, paper, halo, light, on: 0..1, want, seed}]
+var people := {}
+var lambs: Array = []
+var castle: Node3D            # the lord's castle
+var houses: Node3D
+var mood_now := {}
+var _sh := {}                 # mood -> its nine ambient coefficients
+var _sky0 := {}
+var _env0 := {}
+var _sun0 := {}
+var _ridges: Array = []
+var _paper_mat: ShaderMaterial
+var _eye_mat: ShaderMaterial
+var _halo_mat: ShaderMaterial
+var _quad: QuadMesh
+var _t := 0.0
+static var _skin: ShaderMaterial
+
+func setup(world: Node) -> void:
+	W = world
+	_paper_mat = ShaderMaterial.new(); _paper_mat.shader = GLOW; _paper_mat.set_shader_parameter("ribs", 7.0)
+	_eye_mat = ShaderMaterial.new(); _eye_mat.shader = GLOW
+	_halo_mat = ShaderMaterial.new(); _halo_mat.shader = HALO; _halo_mat.render_priority = 2
+	_quad = QuadMesh.new(); _quad.size = Vector2(2, 2)
+	_skin = load("res://shaders/ks_captain.tres")
+	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): _ridges.append(mi.material_override)
+	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
+	for k in ["c_top", "c_hor", "c_env_hor", "c_sun", "sun_dir", "night", "ember"]: _sky0[k] = sm.get_shader_parameter(k)
+	_env0 = {"fog_light_color": e.fog_light_color, "fog_depth_begin": e.fog_depth_begin, "fog_depth_end": e.fog_depth_end}
+	_sun0 = {"light_color": W.sun.light_color, "light_energy": W.sun.light_energy, "transform": W.sun.transform}
+
+func gy(x: float, z: float) -> float: return W.ground_y(x, z)
+
+# ---------------------------------------------------------------- the hour
+func _m(n: String) -> Dictionary: return MOODS_RT[n] if MOODS_RT.has(n) else MOODS[n]
+
+## a mood, or the way from one to another (k 0..1)
+func mood(a: String, b := "", k := 0.0) -> void:
+	var A: Dictionary = _m(a); var Z: Dictionary = _m(b) if b != "" else A
+	var key := [a, b, snappedf(k, 0.002)]
+	if mood_now.get("key") == key: return
+	mood_now = {"key": key}
+	var L := func(n: String) -> Color: return Color.html(A[n]).srgb_to_linear().lerp(Color.html(Z[n]).srgb_to_linear(), k)
+	var N := func(n: String) -> float: return lerpf(A[n], Z[n], k)
+	var V := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
+	var dir := Vector3(A.dir[0], A.dir[1], A.dir[2]).normalized().slerp(Vector3(Z.dir[0], Z.dir[1], Z.dir[2]).normalized(), k)
+	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
+	sm.set_shader_parameter("c_top", V.call(L.call("top"))); sm.set_shader_parameter("c_hor", V.call(L.call("hor"))); sm.set_shader_parameter("c_env_hor", V.call(L.call("hor")))
+	sm.set_shader_parameter("c_sun", V.call(L.call("sun")) * lerpf(1.0, 0.3, N.call("night"))); sm.set_shader_parameter("sun_dir", dir)
+	sm.set_shader_parameter("night", N.call("night")); sm.set_shader_parameter("ember", N.call("ember"))
+	e.fog_light_color = (L.call("fog") as Color).linear_to_srgb(); e.fog_depth_begin = N.call("near"); e.fog_depth_end = N.call("far")
+	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni")
+	W.sun.look_at_from_position(dir * 160.0, Vector3.ZERO)
+	for r: StandardMaterial3D in _ridges: r.albedo_color = (L.call("ridge") as Color).linear_to_srgb()
+	var s0: Array = _coef(a); var s1: Array = _coef(b if b != "" else a)
+	for i in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % i, (s0[i] as Vector3).lerp(s1[i], k))
+	RenderingServer.global_shader_parameter_set("ks_hemi_sky", V.call(L.call("hs")) * N.call("hi")); RenderingServer.global_shader_parameter_set("ks_hemi_gnd", V.call(L.call("hg")) * N.call("hi"))
+
+## the sky's light on a surface as spherical harmonics: KsLook.ambient's sum on a coarser grid (a millisecond or two, once a mood)
+func _coef(n: String) -> Array:
+	if _sh.has(n): return _sh[n]
+	var M: Dictionary = _m(n)
+	var top := KsU.lin(M.top); var hor := KsU.lin(M.hor); var bot := KsU.lin(M.hg); var sun := KsU.lin(M.sun) * float(M.env); var sd := Vector3(M.dir[0], M.dir[1], M.dir[2]).normalized()
+	var sh := []; sh.resize(9); sh.fill(Vector3.ZERO)
+	for i in 14:
+		var th := (i + 0.5) / 14.0 * PI
+		for j in 28:
+			var ph := (j + 0.5) / 28.0 * TAU
+			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph)); var y := d.y
+			var e: Vector3 = hor.lerp(top, pow(y, 0.6)) if y > 0.0 else hor.lerp(bot, pow(-y, 0.4))
+			e = e * float(M.env) + sun * pow(maxf(d.dot(sd), 0.0), 6.0) * 0.7
+			var b := KsLook._sh9(d); var dw := sin(th) * (PI / 14.0) * (TAU / 28.0)
+			for q in 9: sh[q] += e * b[q] * dw
+	var A := [1.0, 2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 0.25, 0.25, 0.25, 0.25, 0.25]
+	for q in 9: sh[q] *= A[q]
+	_sh[n] = sh
+	return sh
+
+func restore() -> void:
+	if W == null or not W.get("built_ok") or W.env == null: return
+	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
+	for k in _sky0: sm.set_shader_parameter(k, _sky0[k] if _sky0[k] != null else {"night": 0.0, "ember": 1.0}.get(k))
+	for k in _env0: e.set(k, _env0[k])
+	for k in _sun0: W.sun.set(k, _sun0[k])
+	for r: StandardMaterial3D in _ridges: r.albedo_color = Color.WHITE
+	KsLook.ambient(W.region)
+
+# ---------------------------------------------------------------- lanterns
+## a paper lantern hung at p. post: on its own bamboo pole. lit = how much of a real light it carries (metres of reach, 0 = none)
+func lamp(p: Vector3, size := 0.32, post := false, reach := 0.0, parent: Node3D = null) -> Dictionary:
+	var n := Node3D.new(); (parent if parent else self).add_child(n); n.position = p
+	var paper := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.25; sm.radial_segments = 20; sm.rings = 12
+	paper.mesh = sm; paper.material_override = _paper_mat; paper.scale = Vector3.ONE * size; paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(paper)
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("#1c1310"); wood.roughness = 0.8
+	for s in [-1.0, 1.0]:
+		var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.24; cm.bottom_radius = 0.24; cm.height = 0.14; cm.radial_segments = 16
+		c.mesh = cm; c.material_override = wood; c.position.y = s * 0.6 * size; c.scale = Vector3.ONE * size; n.add_child(c)
+	if post:
+		for q in [[Vector3(0, -p.y + gy(p.x, p.z), 0), Vector3(0, 0.95 * size + 0.12, 0), Vector3(0.34, 0, 0)], [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]]:
+			if q[0] == q[1]: continue
+			var a: Vector3 = q[0] + q[2]; var b: Vector3 = q[1] + q[2]
+			var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.045; cm.bottom_radius = 0.055; cm.height = a.distance_to(b); cm.radial_segments = 10
+			c.mesh = cm; c.material_override = wood; c.position = (a + b) / 2.0; n.add_child(c)
+			var arm := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.44, 0.05, 0.05); arm.mesh = bm; arm.material_override = wood; arm.position = Vector3(0.16, 0.95 * size + 0.1, 0); n.add_child(arm)
+	var h := _halo(n, size * 3.2)
+	var li: OmniLight3D = null
+	if reach > 0.0:
+		li = OmniLight3D.new(); li.light_color = Color(1.0, 0.58, 0.24); li.omni_range = reach; li.omni_attenuation = 1.3; li.light_energy = 0.0; n.add_child(li)
+	var L := {"n": n, "paper": paper, "halo": h, "light": li, "on": 0.0, "want": 0.0, "seed": randf() * 99.0, "power": 2.4}
+	lamps.append(L); _lamp_show(L)
+	return L
+
+func _halo(parent: Node3D, r: float) -> MeshInstance3D:
+	var h := MeshInstance3D.new(); h.mesh = _quad; h.material_override = _halo_mat; h.scale = Vector3.ONE * r; h.extra_cull_margin = r * 2.0
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(h); return h
+
+func _lamp_show(L: Dictionary) -> void:
+	var f: float = L.on * (0.9 + 0.1 * sin(_t * 9.0 + L.seed) * sin(_t * 5.3 + L.seed * 2.0))
+	L.paper.set_instance_shader_parameter("glow", Color(LAMP.r, LAMP.g, LAMP.b, f))
+	L.halo.set_instance_shader_parameter("glow", Color(LAMP.r, LAMP.g, LAMP.b, f)); L.halo.visible = f > 0.01
+	if L.light: L.light.light_energy = f * L.power; L.light.visible = f > 0.01
+
+func lit(L: Dictionary, on: bool, now := false) -> void:
+	L.want = 1.0 if on else 0.0
+	if now: L.on = L.want; _lamp_show(L)
+
+# ---------------------------------------------------------------- the cast
+class Puppet extends RefCounted:
+	var n: Node3D; var sk: Skeleton3D; var bi := {}; var rest := {}; var scl := 1.0
+	var eyes: Array = []; var eye_pin := {}
+	func b(bone: String, e := Vector3.ZERO, p := Vector3.ZERO, s := Vector3.ONE) -> void:
+		var i: int = bi[bone]
+		sk.set_bone_pose_rotation(i, Quaternion.from_euler(e)); sk.set_bone_pose_position(i, rest[bone] + p); sk.set_bone_pose_scale(i, s)
+	func at(p: Vector3, yaw: float, tilt := Vector3.ZERO) -> void:
+		n.transform = Transform3D(Basis.from_euler(Vector3(tilt.x, yaw, tilt.z)) * Basis.from_scale(Vector3.ONE * scl), p)
+	func world(bone: String, off := Vector3.ZERO) -> Vector3: return sk.global_transform * (sk.get_bone_global_pose(bi[bone]) * off)
+	func clear() -> void:
+		for k in bi: b(k)
+
+func _puppet(id: String, scl: float) -> Puppet:
+	var ps: PackedScene = KsData.model("story", id)
+	var P := Puppet.new(); P.n = ps.instantiate(); P.scl = scl; add_child(P.n)
+	P.sk = P.n.find_child("Skeleton3D", true, false)
+	for mi: MeshInstance3D in P.n.find_children("*", "MeshInstance3D", true, false): mi.material_override = _skin; mi.extra_cull_margin = 2.0
+	for i in P.sk.get_bone_count(): P.bi[P.sk.get_bone_name(i)] = i; P.rest[P.sk.get_bone_name(i)] = P.sk.get_bone_rest(i).origin
+	return P
+
+func person(id: String, key := "") -> Puppet:
+	var k := key if key != "" else id
+	if not people.has(k):
+		people[k] = _puppet(id, SCL)
+		face(people[k], "calm")
+	return people[k]
+
+func lamb() -> Puppet:
+	var P := _puppet("lamb", 1.42)
+	for s in [-1.0, 1.0]:
+		var e := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.0265; sm.height = 0.053; sm.radial_segments = 20; sm.rings = 10
+		e.mesh = sm; e.material_override = _eye_mat; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; P.sk.add_child(e)
+		var h := _halo(P.sk, 0.1)
+		P.eyes.append([e, h, Vector3(s * 0.05, 0.045, 0.158), s])
+	lambs.append(P); eyes(P, GOLD, 1.0)
+	return P
+
+## a lamb's eyes: colour and strength (0 = dark), open 0..1
+func eyes(P: Puppet, c: Color, k: float, open := 1.0) -> void:
+	for q in P.eyes:
+		q[0].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k)); q[1].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k * 0.6)); q[1].visible = k > 0.02
+		q[0].scale = Vector3(1, maxf(0.08, open), 0.55)
+
+## faces: calm (a small smile), happy, sad, asleep, afraid
+func face(P: Puppet, f: String, blink := 0.0) -> void:
+	var ey := {"calm": 1.0, "happy": 0.9, "sad": 0.86, "asleep": 0.09, "afraid": 1.18}.get(f, 1.0) as float
+	P.b("eyes", Vector3.ZERO, Vector3.ZERO, Vector3(1.0 if f != "afraid" else 1.08, lerpf(ey, 0.08, blink), 1.0))
+	var sad := f in ["sad", "afraid"]
+	P.b("mouthA", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (0.001 if sad else (1.7 if f == "happy" else 1.0))); P.b("mouthB", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (1.0 if sad else 0.001))
+	var br := 0.42 if sad else (-0.12 if f == "happy" else 0.0)
+	P.b("browL", Vector3(0, 0, -br), Vector3(0, 0.006 if sad else 0.0, 0.0)); P.b("browR", Vector3(0, 0, br), Vector3(0, 0.006 if sad else 0.0, 0.0))
+
+## legs and arms of a walk (ph in steps) or a run; amp 1 = a walk
+func stride(P: Puppet, ph: float, amp := 1.0, arms := true) -> void:
+	var s := sin(ph * PI); var c := cos(ph * PI)
+	P.b("legL", Vector3(-0.5 * s * amp, 0, 0)); P.b("legR", Vector3(0.5 * s * amp, 0, 0))
+	P.b("shinL", Vector3(maxf(0.0, c) * 0.9 * amp, 0, 0)); P.b("shinR", Vector3(maxf(0.0, -c) * 0.9 * amp, 0, 0))
+	P.b("hips", Vector3(0.05 * amp, 0.1 * s * amp, 0), Vector3(0, absf(s) * 0.022 * amp - 0.01, 0))
+	if arms:
+		P.b("uarmL", Vector3(0.55 * s * amp, 0, 0.1)); P.b("uarmR", Vector3(-0.55 * s * amp, 0, -0.1))
+		P.b("farmL", Vector3(-0.35 * amp, 0, 0)); P.b("farmR", Vector3(-0.35 * amp, 0, 0))
+
+## a lamb's trot (ph in steps) with a bounce, or standing (amp 0) and breathing
+func trot(P: Puppet, ph: float, amp := 1.0) -> void:
+	var s := sin(ph * PI)
+	P.b("body", Vector3(0.06 * cos(ph * PI) * amp, 0, 0.03 * s * amp), Vector3(0, absf(cos(ph * PI)) * 0.045 * amp, 0))
+	P.b("legFL", Vector3(-0.6 * s * amp, 0, 0)); P.b("legBR", Vector3(-0.6 * s * amp, 0, 0)); P.b("legFR", Vector3(0.6 * s * amp, 0, 0)); P.b("legBL", Vector3(0.6 * s * amp, 0, 0))
+	P.b("earL", Vector3(0, 0, 0.35 * absf(s) * amp)); P.b("earR", Vector3(0, 0, -0.35 * absf(s) * amp))
+	P.b("tail", Vector3(0, 0.5 * sin(ph * PI * 2.0) * amp, 0)); P.b("bell", Vector3(0.5 * s * amp, 0, 0.4 * cos(ph * PI) * amp))
+
+## lying down, legs folded under
+func lie(P: Puppet) -> void:
+	P.b("body", Vector3.ZERO, Vector3(0, -0.2, 0))
+	for l in ["legFL", "legFR"]: P.b(l, Vector3(-1.45, 0, 0), Vector3(0, 0.035, -0.02))
+	for l in ["legBL", "legBR"]: P.b(l, Vector3(-1.5, 0, 0), Vector3(0, 0.03, -0.03))
+
+# ---------------------------------------------------------------- scenery
+## little farmhouses (the realm's own house) at the given spots [x, z, yaw, scale]
+func village(spots: Array) -> void:
+	houses = Node3D.new(); add_child(houses)
+	var ps := load("res://assets/world/props/spring/house.glb") as PackedScene
+	if ps == null: return
+	var src := ps.instantiate(); var mesh: Mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh; src.free()
+	for s in spots:
+		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = W.KS_MAT
+		mi.transform = Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * s[3]), Vector3(s[0], W.height(s[0], s[1]) - 0.1, s[1])); houses.add_child(mi)
+
+## the lord's castle: the player's own castle as it may one day stand (stage 30), far off on its hill
+func lords_castle(ps: PackedScene, p: Vector3, yaw: float, k: float) -> void:
+	castle = ps.instantiate(); add_child(castle)
+	castle.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), p)
+
+func update(dt: float) -> void:
+	_t += dt
+	for L in lamps:
+		if not L.n.is_visible_in_tree(): continue
+		L.on = move_toward(L.on, L.want, dt * (2.2 if L.want > L.on else 5.0)); _lamp_show(L)
+	for P: Puppet in lambs:   # the eyes ride on the head (set here, after the pose: an attachment would trail a frame)
+		if not P.n.visible: continue
+		var hp := P.sk.get_bone_global_pose(P.bi.head)
+		for q in P.eyes:
+			q[0].transform = Transform3D(hp.basis * Basis(Vector3.UP, q[3] * 0.42) * Basis.from_scale(q[0].scale), hp * q[2]); q[1].position = hp * (q[2] + Vector3(0, 0, 0.01))
