@@ -926,7 +926,7 @@ goes to the title. No placeholder scene is left.
   valley; the Iron Shogun steals the Heart, the key turns backwards and Mochi walks off red-eyed; the valley falls to nine lanterns; "She asks
   when he is coming home." / "This morning, he did."; you raise your lantern, the others light theirs, title, control.
   * One verb, HOLD (left mouse / E / Space / pad A): winds him, does nothing once the key has turned, lights the last lantern. Every hold
-    goes on by itself after 3 s. **Skip**: hold Esc / pad B, or hold the click on "Skip". Settings > "Replay the opening".
+    goes on by itself after 2.4 s. **Skip**: hold Esc / pad B, or hold the click on "Skip". Settings > "Replay the opening".
   * `SHOTS` = the nine shots and their lengths; `_in_<id>()` sets one up, `_s_<id>(t, dt)` poses and films it, stepped by `update(real_dt)`
     while Game holds its sim. `SAVE.story.intro` = `KsStory.VER` (2) once seen; an old save's 1 (V6.2's slideshow) plays it again.
   * `scripts/game/story_set.gd` (`KsStorySet`) = the stage: `MOODS` (hours of light: sky, sun, ambient SH, fog, saturation, ink range), lanterns,
