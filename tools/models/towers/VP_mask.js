@@ -1,0 +1,32 @@
+// A carved war mask facing +z, one modelled face: heavy brows, sunken glowing eyes, nose, cheeks and a snarling mouth. o: s, kind oni / fox / guardian /
+// tengu, mat. About 1.1 wide and 1.2 tall at s = 1, as V6.2's
+(TW, B, M, o = {}) => {
+  const s = o.s || 1, kind = o.kind || 'oni', E = Math.exp, own = TW.own, g = M.glow, fox = kind === 'fox', ten = kind === 'tengu', gold = kind === 'guardian';
+  const face = fox ? own('#d9d0c0', 0.42, 0, 0, 'plain') : gold ? TW.like(M.metal, { r: 0.36 }) : ten ? own('#8f1d12', 0.38, 0.05, 0, 'plain') : o.mat ? TW.like(own(...[o.mat[0], 0.42, 0, 0, 'plain']), { k: o.mat.slot ? 1 : 0.82 }) : own('#7e1a12', 0.36, 0.08, 0, 'plain');
+  const G = (x, y, a, b, w, h) => E(-Math.pow((x - a) / w, 2) - Math.pow((y - b) / h, 2)), G2 = (x, y, a, b, w, h) => G(Math.abs(x), y, a, b, w, h);
+  // how far the face stands out at (x, y)
+  const Z = (x, y) => { let z = 0.3 * (1 - Math.pow(Math.abs(x) / 0.62, 2.4)) + 0.05 * (1 - y * y * 2);
+    if (fox) { const m = E(-Math.pow(x / 0.17, 2)); z += m * 0.42 * E(-Math.pow((y + 0.24) / 0.19, 2)) + m * 0.12 * E(-Math.pow((y - 0.02) / 0.2, 2)) - 0.09 * G2(x, y, 0.27, 0.09, 0.13, 0.07) + 0.07 * G2(x, y, 0.3, 0.26, 0.18, 0.08); }
+    else { const brow = 0.24 + 0.32 * (Math.abs(x) - 0.18); z += 0.17 * E(-Math.pow((y - brow) / 0.075, 2)) * E(-Math.pow((Math.abs(x) - 0.25) / 0.22, 4)) - 0.1 * G2(x, y, 0.25, 0.09, 0.15, 0.085) + 0.16 * G2(x, y, 0.33, -0.12, 0.13, 0.12) + (ten ? 0.1 : 0.2) * G(x, y, 0, -0.06, 0.1, 0.13) + 0.1 * G2(x, y, 0.1, -0.11, 0.06, 0.05) - 0.1 * G2(x, y, 0, 0.27, 0.05, 0.12) + 0.05 * Math.sin(y * 44) * G(x, y, 0, 0.42, 0.3, 0.1) - 0.17 * G(x, y, 0, -0.36, 0.24, 0.09) + 0.1 * G(x, y, 0, -0.55, 0.17, 0.07); }
+    return z; };
+  const W = (y) => (fox ? 0.52 - 0.42 * Math.pow(Math.max(0, -y + 0.02) / 0.62, 1.15) - 0.1 * Math.pow(Math.max(0, y) / 0.6, 2) : 0.56 - 0.24 * Math.pow(Math.max(0, -y - 0.05) / 0.57, 1.8) - 0.12 * Math.pow(Math.max(0, y) / 0.62, 2.4)); B.push().s(s);
+  const nu = 26, nv = 28, rows = []; for (let j = 0; j <= nv; j++) { const y = -0.62 + 1.22 * j / nv, w = Math.max(0.06, W(y)), r = []; for (let i = 0; i <= nu; i++) { const u = i / nu * 2 - 1, x = w * Math.sin(u * 1.45) / Math.sin(1.45), e = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 5))); r.push([x, y + 0.03 * (1 - u * u) * Math.sign(y) * Math.pow(Math.abs(y) / 0.62, 6), e * Z(x, y) - 0.08]); } r.push([w * 0.9, y, -0.16], [0, y, -0.12], [-w * 0.9, y, -0.16]); rows.push(r); }
+  B.mat(face); B.surf(rows, { close: true, angle: 70, wear: 0.7 });
+  // eyes: burning slits set in dark sockets
+  const at = (x, y, d) => [x, y, Z(x, y) - 0.08 + d]; for (const q of [-1, 1]) { const ex = q * 0.25, ey = fox ? 0.09 : 0.08; B.mat(own('#0a0706', 0.7, 0, 0, 'plain')); B.push().t(...at(ex, ey, -0.02)).ry(q * 0.4).rz(q * (fox ? 0.45 : 0.25)).s(1, 0.5, 0.3).sphere(0.155).pop(); B.mat(TW.like(g, { e: g[3] * 1.1 })); B.push().t(...at(ex, ey - 0.005, 0.014)).ry(q * 0.4).rz(q * (fox ? 0.45 : 0.25)).s(1, 0.34, 0.3).sphere(0.12).pop(); }
+  const line = (pts, r, m, f = [1, 0.5]) => { B.mat(m); for (const q of [-1, 1]) B.sweep(pts.map(([x, y, d]) => { const p = at(x, y, d || 0.012); p[0] *= q; return p; }), r, { sub: 2, n: 6, flat: f, wear: 0 }); };
+  if (fox) { const red = own('#a8231a', 0.5, 0, 0.1, 'plain'); line([[0.13, 0.03], [0.28, 0.14], [0.42, 0.3]], [0.012, 0.032, 0.006], red); line([[0.3, -0.06], [0.4, -0.05], [0.46, 0.0]], [0.006, 0.022, 0.004], red); line([[0.27, -0.13], [0.35, -0.13], [0.4, -0.09]], [0.006, 0.018, 0.004], red); line([[0.02, 0.34], [0.05, 0.42], [0.0, 0.54]], [0.004, 0.028, 0.004], red);
+    B.mat(own('#1a1210', 0.35, 0, 0, 'plain')); B.push().t(0, -0.2, Z(0, -0.22) - 0.03).s(1.2, 0.8, 0.8).sphere(0.055).pop(); line([[0, -0.36, 0.0], [0.09, -0.35, 0.0], [0.17, -0.27, 0.005]], [0.012, 0.012, 0.004], own('#3a1210', 0.6, 0, 0, 'plain'));
+    for (const q of [-1, 1]) { for (const [k, m, dz] of [[1, face, 0], [0.62, red, 0.035]]) { B.mat(m); const R = []; for (const [t, w] of [[0, 1], [0.35, 1.05], [0.7, 0.6], [1, 0.03]]) { const x = q * (0.33 + 0.13 * t), y = 0.42 + 0.5 * t * (k < 1 ? 0.85 : 1), h = 0.17 * w * k; R.push([[x - h, y, 0.02 + dz], [x, y, 0.09 * w + dz], [x + h, y, 0.02 + dz], [x, y, -0.06 * w]]); } B.surf(R, { close: true, angle: 40, wear: 0.4 }); } } }
+  else { const iv = own('#c9bb9c', 0.42, 0, 0, 'plain'), hair = gold ? TW.like(M.lac, { k: 0.8 }) : own('#d2b46a', 0.5, 0.5, 0, 'plain');
+    // brows of flame, mouth with teeth and tusks, moustache
+    line([[0.1, 0.2, 0.02], [0.24, 0.3, 0.03], [0.4, 0.38, 0.03], [0.5, 0.52, 0.0]], [0.028, 0.055, 0.036, 0.004], hair, [1, 0.7]); B.mat(own('#120706', 0.6, 0, 0, 'plain')); B.push().t(...at(0, -0.36, 0.0)).s(1, 0.36, 0.3).sphere(0.27).pop(); B.mat(face); for (const [y, d] of [[-0.27, 0.05], [-0.455, 0.045]]) B.sweep([-1, -0.5, 0, 0.5, 1].map(u => at(u * 0.29, y + (y < -0.4 ? 1 : -1) * u * u * 0.09, d - u * u * 0.05)), [0.01, 0.042, 0.046, 0.042, 0.01], { sub: 2, n: 7 });
+    B.mat(iv); for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.062; B.push().t(...at(x, -0.325, 0.085 - x * x * 0.9)); TW.shapes(B).slab(0.05, 0.075, 0.035, 0.012); B.pop(); } for (const q of [-1, 1]) for (const [y0, dy, l] of [[-0.41, 1, 0.24], [-0.3, -1, 0.17]]) { const x = q * (dy > 0 ? 0.2 : 0.235), p = at(x, y0, 0.06); B.sweep([p, [p[0] + q * 0.025, p[1] + dy * l * 0.5, p[2] + 0.05], [p[0] + q * 0.02, p[1] + dy * l, p[2] + 0.03]], [0.034, 0.028, 0.003], { sub: 2, n: 7 }); }
+    if (ten) { B.mat(face); B.sweep([[0, -0.03, 0.28], [0, 0.0, 0.62], [0, 0.07, 1.12]], [0.105, 0.085, 0.07], { sub: 3 }); }
+    if (!ten) line([[0.05, -0.215, 0.05], [0.2, -0.22, 0.05], [0.36, -0.32, 0.05], [0.42, -0.46, 0.0]], [0.018, 0.03, 0.022, 0.003], hair);
+    // ears and the gilt rim the mask is hung by
+    B.mat(face); for (const q of [-1, 1]) B.push().t(q * 0.56, 0.04, -0.03).ry(q * 0.5).s(0.4, 1, 0.7).sphere(0.15).pop(); B.mat(M.metal); for (const q of [-1, 1]) B.push().t(q * 0.6, -0.13, -0.02).ry(0.4).rx(Math.PI / 2).torus(0.07, 0.016).pop();
+    if (gold) { B.mat(M.metal); for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.2, h = 0.3 - Math.abs(i - 2) * 0.05; B.sweep([[x, 0.55, 0.04], [x * 1.15, 0.55 + h * 0.6, 0.06], [x * 1.25, 0.55 + h, 0]], [0.06, 0.075, 0.005], { sub: 2, n: 7, flat: [1, 0.5] }); } B.mat(TW.like(g, { e: g[3] * 0.7 })); B.push().t(0, 0.6, 0.12).sphere(0.055).pop(); } }
+  if (kind === 'oni') { B.push().t(0, 0.5, 0); TW.files.VP_horns(TW, B, M, { n: 2, len: 0.9, spread: 0.32 }); B.pop(); }
+  B.pop();
+}

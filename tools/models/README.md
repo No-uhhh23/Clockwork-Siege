@@ -80,7 +80,7 @@ A tower is put together from pieces, so 150 towers stay small on disk (41 MB) an
 | body | `towers/body_A|B|C.js`, meshes `body_A1`..`body_C4` | every tower of that branch and tier (DONE) |
 | head + gun | `towers/<form>.js` | the form, and its three vows (`meta.hd.form`: the game takes the form's meshes) |
 | what a vow adds | `towers/<vow>.js`; without one V6.2's `VOW_VIS` + `VOW_PLUS`, smoothed | that vow |
-| the parts vows are made of | `towers/VP_<name>.js`, `GART_<name>.js`, `TP_<name>.js`: `(TW, B, M, o) => {...}`, V6.2's own arguments after TW | every vow that uses `VP.<name>` (V6.2 line 18261 on) |
+| the parts vows are made of | `towers/VP_<name>.js`, `GART_<name>.js`, `TP_<name>.js`: `(TW, B, M, o) => {...}`, V6.2's own arguments after TW | every vow that uses `VP.<name>` (V6.2 line 18261 on). 50 `VP_*` and 3 `TP_*` are DONE; `B.det` is set on the base, as in V6.2, so a part can tell that it rings a square body |
 | mount | `towers/mount.js` | yoke, turret ring, spirit claws, as V6.2 solved them for each tower (DONE) |
 | decorations, TITAN crown | `towers/dress.js` | reinforcements (`scripts/towers/tower_dress.gd` places them) (DONE) |
 
