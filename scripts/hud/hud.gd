@@ -167,8 +167,8 @@ func build() -> void:
 	# --- controls, top right
 	var ctrl := Kit.hbox(6)
 	_anchor(ctrl, 1, 0, -16, 14)
-	var bp := _ib("❚❚", "Pause (Space)", func(): UI.toggle_pause())
-	speed_btn = _ib("1×", "Game speed (F)", cycle_speed)
+	var bp := _ib("❚❚", "Pause (Esc)", func(): UI.toggle_pause())
+	speed_btn = _ib("1×", "Game speed (P)", cycle_speed)
 	ctrl.add_child(bp); ctrl.add_child(speed_btn); ctrl.add_child(_ib("☰", "Menu (Esc)", func(): UI.open_pause()))
 	root.add_child(ctrl)
 	fps_l = Kit.label("", 12, Kit.DIM); _anchor(fps_l, 0, 0, 12, 8); root.add_child(fps_l)
@@ -314,6 +314,7 @@ func _fade_out(c: CanvasItem, hold: float, fade: float) -> void:
 
 func select(obj: Variant) -> void:
 	if obj != null and field: obj = null
+	if obj == null and Nb.do("Captain", "in_castle", [], false): obj = "castle"   # in the castle menu something is always open
 	if typeof(obj) != typeof(sel) or obj != sel: UI.tw.reset_ask = null; UI.tw.god_ask = null
 	sel = obj
 	rally_mode = false
@@ -549,10 +550,9 @@ func _update_goal() -> void:
 		elif guide.l_active or guide.l_want(): g = ""   # First Steps is already saying it
 		elif not any:
 			var open: bool = int(Nb.v("Battle", "rights", 0)) > 0
-			if open: g = "Tower earned! Walk to any glowing plot and press [key]F[/key]" if fld else "Tower earned! Click any glowing plot to build it"
+			if open: g = "Tower earned! Walk to any glowing plot and press [key]E[/key]"
 			else: g = "Break %d more foes to earn your first tower" % maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0)))
 		elif st == "prep" and not T.get("drum"): g = "Press [key]Enter[/key] to start the first wave"
-		elif st == "between" and not T.get("walkout") and not fld: g = "Walk out with [key]W A S D[/key] to fight beside your towers"
 	if _c.get("goal") != g:
 		_c.goal = g
 		goal_l.visible = g != ""
@@ -576,13 +576,14 @@ func _update_exit() -> void:
 	var lead: bool = Nb.v("Captain", "cmd") != null   # leading a squad he is on foot: his level chip stands where this line would
 	if Nb.v("Possess", "active"): ek = "[key]Q[/key] %s" % ("Leave the squad" if lead else "Leave the tower")
 	elif Nb.v("Keep", "active", false): ek = "[key]Q[/key] Leap out of the keep"
-	elif Nb.v("Captain", "g", Nb.v("Captain", "rig")) and not field and Nb.do("Captain", "inVillage", [], false): ek = "[key]Q[/key] Leap out of the castle"
+	elif Nb.do("Captain", "in_castle", [], false): ek = "[key]E[/key] %s" % ("Go to this tower" if sel is Object else "Back out to fight")
+	if field and Nb.v("Possess", "active") == null and not Nb.v("Keep", "active", false): ek = ""
 	if _c.get("exit") != ek:
 		_c.exit = ek
 		exit_l.visible = ek != ""
 		var oy := -218.0 if lead else -170.0
 		exit_l.offset_bottom = oy; exit_l.offset_top = oy - 48
-		exit_l.text = Kit.markup(ek + "\n[color=#bdb19b][key]Esc[/key] pause[/color]", 20)
+		exit_l.text = Kit.markup(ek + ("" if Nb.do("Captain", "in_castle", [], false) else "\n[color=#bdb19b][key]Esc[/key] pause[/color]"), 20)
 
 ## tower slots: number key, form icon, tier pips
 func _update_bar() -> void:
@@ -718,7 +719,7 @@ func castle_panel(v: VBoxContainer) -> void:
 	var tree: Variant = C.P.keep.get("tree")
 	if T >= 1 and tree != null and C.KEEP_TREES.has(tree):
 		var D: Dictionary = C.KEEP_TREES[tree]
-		var mb := Kit.btn("Man it  [E]", "", func(): Nb.do("Keep", "enter"), "BtnSpirit", 13)
+		var mb := Kit.btn("Man it  [R]", "", func(): Nb.do("Keep", "enter"), "BtnSpirit", 13)
 		mb.tooltip_text = str(D.get("sync", "")); mb.set_meta("a", "man")
 		var kv := Kit.vbox(0, [Kit.label(str(Nb.do("Keep", "tier_name", [], D.get("name", ""))), 15), Kit.label("◆".repeat(T) + "◇".repeat(5 - T), 11, Color(D.get("col", "#9fdcff")))])
 		kv.size_flags_horizontal = Control.SIZE_EXPAND_FILL

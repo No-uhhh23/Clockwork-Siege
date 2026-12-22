@@ -79,8 +79,8 @@ func _ready() -> void:
 ## Key actions owned by the game loop (added at run time so project.godot stays conflict-free, like Captain's)
 func _actions() -> void:
 	var keys := {
-		g_call_wave = [KEY_ENTER, KEY_KP_ENTER, KEY_N], g_auto = [KEY_J], g_speed = [KEY_F], g_pause = [KEY_SPACE], g_foot = [KEY_TAB, KEY_C],
-		g_castle = [KEY_O], g_weapons = [KEY_I], g_possess = [KEY_Q], g_target = [KEY_T], g_enhance = [KEY_G], g_repair = [KEY_R], g_upgrade = [KEY_U], g_home = [KEY_H] }
+		g_call_wave = [KEY_ENTER, KEY_KP_ENTER, KEY_N], g_auto = [KEY_J], g_speed = [KEY_P], g_pause = [KEY_SPACE],
+		g_castle = [KEY_O], g_weapons = [KEY_I], g_target = [KEY_T], g_enhance = [KEY_G], g_repair = [KEY_R], g_upgrade = [KEY_U] }
 	for a in keys:
 		if InputMap.has_action(a): continue
 		InputMap.add_action(a)
@@ -237,25 +237,43 @@ func _process(delta: float) -> void:
 	var gdt := real_dt * Engine.time_scale * (0.04 if hit_stop_t > 0.0 else (slow_mo_k if slow_mo_t > 0.0 else 1.0)) if _running() else 0.0
 	cine.update(real_dt, gdt)
 	if not _loading_up(): story.update(real_dt)
-	if state == "battle": _watchdog(real_dt)
+	if state == "battle":
+		_watchdog(real_dt)
+		_keep_mouse()
 	var W := Nb.node("World")
 	if W and W.get("built_ok") and W.has_method("update_plots"):
 		var sel: Variant = Nb.v("Hud", "sel")
 		W.update_plots(real_t, KsU.g(sel, &"plot", sel) if sel is Object else sel)
 
-## an external view with nobody driving it falls back to the map view (V6.2 batch 7 watchdog)
+## the mouse belongs to whoever drives (on foot, in a tower, on the keep) whenever no menu is up: whatever let go of it, a view that
+## cannot be turned never lasts longer than a frame. Alt-tabbing away frees it; the first click or the window's focus takes it back.
+func _keep_mouse() -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless": return
+	var C := Nb.node("Captain")
+	if C == null or not C.player_input or get_tree().paused or paused or not DisplayServer.window_is_focused(): return
+	if not (C.ctl or Nb.v("Possess", "active") != null or Nb.v("Keep", "active", false)): return
+	if str(Nb.v("UI", "mode", "none")) != "none" or Nb.v("UI", "choice_open", false) or dev.panel or story.on or cine.on: return
+	if str(Nb.v("Battle", "state", "")) in ["victory", "defeat", "breach"]: return
+	var intro: Variant = Nb.v("Hud", "intro")
+	if intro is Object and intro.get("hold"): return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+## a view nobody drives goes back to the captain (V6.2 batch 7 watchdog; there is no map view to fall back to any more)
 func _watchdog(real_dt: float) -> void:
 	var C := Nb.node("Captain"); var K := Nb.node("Cam")
 	if K == null: return
 	var st: String = str(Nb.v("Battle", "state", ""))
-	if K.mode == "external" and not (C and C.ctl) and not Nb.v("Possess", "active") and not Nb.v("Keep", "active", false) \
+	if K.mode in ["external", "strategic"] and C and C.alive() and not C.ctl and not C.chase and C.mode != "leap" and not bot.on and B_live() and not Nb.v("Possess", "active") and not Nb.v("Keep", "active", false) \
 			and str(Nb.v("UI", "mode", "none")) == "none" and not (st in ["victory", "defeat", "breach"]):
 		_ext_idle_t += real_dt
-		if _ext_idle_t > 0.4:
+		if _ext_idle_t > 0.25:
 			_ext_idle_t = 0.0
 			resume_control()
-			if not (C and C.ctl) and K.mode == "external": K.mode = "strategic"
 	else: _ext_idle_t = 0.0
+
+func B_live() -> bool:
+	var B := Nb.node("Battle")
+	return B != null and B.active and not B.attract and bool(B.sword_start)
 
 func hit_stop(t: float) -> void:
 	if Nb.v("Battle", "attract", false) or bot.on: return
@@ -329,7 +347,8 @@ func resume_control() -> void:
 	Nb.do("Hud", "show_hud", [true])
 	var C := Nb.node("Captain")
 	if Nb.v("Possess", "active") or Nb.v("Keep", "active", false) or (C and C.ctl): return
-	if C and C.alive() and C.mode != "leap" and C.mode != "tower":
+	if C and C.has_method("in_castle") and C.in_castle(): return
+	if C and C.alive() and C.mode != "leap":
 		C.take_control(camera)
 		if C.ctl: return
 	var K := Nb.node("Cam")
@@ -539,10 +558,10 @@ func offer_upgrade(t: Variant) -> void:
 func _relock() -> void:
 	if Nb.v("Captain", "ctl", false) or Nb.v("Possess", "active"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-## F on foot with no tower in reach: build on the open plot in front of him (V6.2 Captain interactTarget kind 'build')
-func foot_interact() -> bool:
+## the open plot in front of the captain, within reach of E, or null
+func near_plot() -> Variant:
 	var C := Nb.node("Captain"); var W := Nb.node("World")
-	if C == null or W == null: return false
+	if C == null or W == null: return null
 	var best: Variant = null; var bs := 1e9
 	var f := Vector2(sin(C.cam_yaw), cos(C.cam_yaw))
 	for pl in W.plots:
@@ -552,9 +571,7 @@ func foot_interact() -> bool:
 		if dl > 7.5: continue
 		var s := dl - d.dot(f) / maxf(dl, 1.0) * 3.0
 		if s < bs: bs = s; best = pl
-	if best == null: return false
-	offer_build(best)
-	return true
+	return best
 
 ## the tower the upgrade keys act on: the possessed one, the selected one, or the one the captain faces
 func u_tower() -> Variant:
@@ -563,7 +580,9 @@ func u_tower() -> Variant:
 	var sel: Variant = Nb.v("Hud", "sel")
 	if sel is Tower: return sel
 	var C := Nb.node("Captain")
-	if C and C.ctl and C.rig: return C.interact_target()
+	if C and C.ctl and C.rig:   # beside it, not merely in leap range: anywhere else U is his own upgrades
+		var t: Variant = C.interact_target()
+		if t != null and Vector2(t.x - C.x, t.z - C.z).length() <= 8.5: return t
 	return null
 
 # ================================================================================================= input (V6.2 Game.handleKeys)
@@ -591,10 +610,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var cur: Variant = Nb.v("Hud", "sel")
 			Nb.do("Hud", "select", [null if (cur is String and cur == "castle") else "castle"]); return _ok()
 	if ev.is_action_pressed("g_weapons") and Nb.node("UI").has_method("openWeapons"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openWeapons"); return _ok()
+	if ev.is_action_pressed("g_speed"): Nb.do("Hud", "cycle_speed"); Nb.do("Hud", "toast", ["Game speed %d×" % speed]); return _ok()
 	if in_tower: return   # possession and the keep read their own keys
 	if on_foot:
-		if ev.is_action_pressed("g_foot"):
-			C.release_control(); return _ok()
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
 			var pl: Variant = _plot_by_key(ev.physical_keycode)
 			if pl != null and pl.tower != null and pl.tower.form:
@@ -610,22 +628,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if t3 != null and t3.form and t3.dur < t3.dur_max and not repair(t3):
 				Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "toast", ["Not enough gold to repair"])
 			return _ok()
-		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_E:   # E enters the castle too (V6.2 batch 48b)
-			if C.interact_target() == null and C.it_castle and not C.air: C.leap_castle(null, false); return _ok()
 		return
-	# the strategic (map) view
+	# the castle menu: the panel, the tower bar, the plots in view (Captain._village_key: E, Q, F out; UI: Esc)
 	var sel: Variant = Nb.v("Hud", "sel")
 	if ev.is_action_pressed("g_pause"): Nb.do("UI", "toggle_pause"); return _ok()
-	if ev.is_action_pressed("g_speed"): Nb.do("Hud", "cycle_speed"); return _ok()
-	if ev.is_action_pressed("g_foot"):
-		if C and C.alive():
-			if C.mode == "tower": C.leave_tower(true)
-			else: C.take_control(camera)
-		return _ok()
-	if ev.is_action_pressed("g_possess") and sel is Tower and C: _req(sel); return _ok()
-	if ev.is_action_pressed("g_home") and C and C.has_method("go_home"):   # V6.2: H sends the captain home
-		if C.go_home(): Nb.do("Sfx", "play", ["ui"])
-		return _ok()
 	if ev.is_action_pressed("g_target") and sel is Tower: cycle_target(sel); return _ok()
 	if ev.is_action_pressed("g_enhance") and sel is Tower: enhance(sel); return _ok()
 	if ev.is_action_pressed("g_repair") and sel is Tower and sel.dur < sel.dur_max:
@@ -640,7 +646,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 		else:
 			last_key_t[code] = real_t
 			_select_plot(pl)
-			Nb.do("Cam", "focus", [pl.x, pl.z])
 		return _ok()
 	# clicks on the field: a plot or tower is picked on release (a drag pans the camera instead)
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -656,21 +661,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var pl2: Variant = pick_plot(ev.position)
 			if pl2 != null: _select_plot(pl2, ev.double_click); _ok()
 			elif sel != null: Nb.do("Hud", "select", [null])
-	# right-click: orders for the captain (V6.2 Hud.onCanvasClick button 2): a tower -> go to it; loot -> fetch; near the castle ->
-	# home; else walk there
-	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed and C and C.has_method("move_to"):
-		if Nb.v("Possess", "active") != null or C.ctl: return
-		var pl3: Variant = pick_plot(ev.position)
-		if pl3 != null and pl3.tower != null and pl3.tower.form:
-			C.request_tower(pl3.tower); Nb.do("Sfx", "play", ["ui"]); return _ok()
-		var g: Variant = Nb.do("Cam", "ground_at", [ev.position.x, ev.position.y])
-		if not (g is Vector3): return
-		var it: Variant = Nb.do("Loot", "nearest_item", [g.x, g.z, 4.0])
-		if it != null and C.has_method("fetch"): C.fetch(it); Nb.do("Sfx", "play", ["ui"]); return _ok()
-		if Vector2(g.x, g.z).length() < 9.5: C.go_home(); Nb.do("Sfx", "play", ["ui"])
-		elif C.move_to(g.x, g.z): Nb.do("Sfx", "play", ["ui"])
-		KsU.fx(&"ring", [g.x, g.y + 0.2, g.z, 1.8, [3, 2.4, 1], 0.45])
-		return _ok()
 
 func _ok() -> void: get_viewport().set_input_as_handled()
 

@@ -33,7 +33,7 @@ var auto_tick := true
 ## test / bot input: when set, these replace the mouse + keys ({lmb, rmb, dx, dy})
 var fake_input: Variant = null
 var _mdx := 0.0; var _mdy := 0.0
-var _keys := {KEY_Q: false, KEY_TAB: false, KEY_F: false, KEY_E: false, KEY_H: false, KEY_G: false, KEY_SPACE: false, KEY_0: false,
+var _keys := {KEY_Q: false, KEY_F: false, KEY_E: false, KEY_H: false, KEY_G: false, KEY_SPACE: false, KEY_0: false,
 	KEY_1: false, KEY_2: false, KEY_3: false, KEY_4: false, KEY_5: false, KEY_6: false, KEY_7: false, KEY_8: false, KEY_9: false}
 var _last_pt: Variant = null
 var _rig := {}
@@ -72,7 +72,8 @@ func enter(t: Tower, opts := {}) -> void:
 	if active == t and remote == rem: return
 	if t.broken: KsU.sfx("deny"); return
 	var cam := get_viewport().get_camera_3d()
-	if active: detach(active)
+	if active: exit("hop")
+	_glide()
 	active = t; remote = rem; t.remote = rem
 	for k in _keys: _keys[k] = Input.is_physical_key_pressed(k)   # the key that brought him in doesn't count as a press here
 	state = "on"
@@ -111,16 +112,25 @@ func enter(t: Tower, opts := {}) -> void:
 	KsU.call_sys("Music", &"set_possess", [true])
 	Bus.emit("possessEnter", t, rem)
 
-## mode: 'map' (back to the strategic view), 'foot' (the captain hops down and keeps control), true (instant)
+func _glide() -> void:
+	var C := KsU.node("Captain")
+	if C and C.has_method(&"glide"): C.glide(0.28)
+
+## mode: 'foot' (the captain hops down and keeps control), 'hop' (on to another tower or the castle: mouse and music stay as they
+## are), 'map' / true (just out; whoever called sees to the view)
 func exit(mode: Variant = "map") -> void:
 	var t := active
 	if t == null: return
 	detach(t)
 	active = null; remote = false; t.remote = false; state = "idle"
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	KsU.call_sys("Music", &"set_possess", [false]); KsU.call_sys("Music", &"set_overdrive", [false])
+	KsU.call_sys("Music", &"set_overdrive", [false])
+	if mode is String and mode == "hop":
+		Bus.emit("possessExit", t, mode); return
+	KsU.call_sys("Music", &"set_possess", [false])
 	var C := KsU.node("Captain")
-	if mode is String and mode == "foot" and C and C.has_method(&"leave_tower"): C.leave_tower(true)
+	if mode is String and mode == "foot" and C and C.has_method(&"leave_tower"):   # he looks on the way he was looking (at the head of a squad: his own view)
+		C.leave_tower(true, false, [C.cam_yaw, C.cam_pitch] if t.branch == "A" else [yaw, pitch])
+	else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	KsU.sfx("possessOut")
 	Bus.emit("possessExit", t, mode)
 
@@ -205,15 +215,17 @@ func update(real_dt: float, dt: float) -> void:
 	pitch = clampf(pitch, -1.25, CAM_UP)
 	if fi == null:
 		if _hit(KEY_Q): exit("map" if remote else "foot"); return
-		if _hit(KEY_TAB): exit("map"); return
-		# F or E: leap to the tower under the crosshair, or the castle; H: the castle; 1-0: that tower
+		# E (or F): on to the tower under the crosshair, or into the castle; with neither there, out on foot. H: the castle; 1-0: that tower
 		var f_ := _hit(KEY_F); var e_ := _hit(KEY_E)
 		if (f_ or e_) and not (t.branch == "A" and not remote):   # leading a squad, F and E are the captain's own keys
 			var tt := aim_tower()
 			if tt != null:
 				if hop_to(tt): return
-			elif aim_castle() and hop_castle(): return
-			KsU.sfx("deny")
+				KsU.sfx("deny")
+			elif aim_castle():
+				if hop_castle(): return
+				KsU.sfx("deny")
+			else: exit("map" if remote else "foot"); return
 		if _hit(KEY_H):
 			if hop_castle(): return
 			KsU.sfx("deny")
@@ -250,7 +262,7 @@ func aim_tower() -> Tower:
 	var cam := get_viewport().get_camera_3d(); var T := KsU.node("Towers")
 	if cam == null or T == null: return null
 	var o := cam.global_position; var d := -cam.global_basis.z
-	var best: Tower = null; var bs := 0.09
+	var best: Tower = null; var bs := 0.16   # generous: a hop should not need a careful aim; the one nearest the crosshair wins
 	for t2 in T.list:
 		if not t2.form or t2 == active: continue
 		var y := clampf(o.y + d.y * KsU.hyp(t2.x - o.x, t2.z - o.z) / maxf(0.05, KsU.hyp(d.x, d.z)), t2.y + 1.5, t2.y + maxf(3.0, t2._top()))
@@ -279,11 +291,11 @@ func hop_to(t2: Tower) -> bool:
 	var C := KsU.node("Captain")
 	if t2 == null or not t2.form or t2 == active or t2.broken or remote or C == null: return false
 	if not in_leap(t2):
-		KsU.call_sys("Hud", &"toast", ["Too far to leap · hop down (Q) and run"])
+		KsU.call_sys("Hud", &"toast", ["Too far to leap · get out ([key]Q[/key]) and run"])
 		return false
 	if t2.branch == "A" and KsU.g(t2, &"auto_dead", false):
 		KsU.call_sys("Hud", &"toast", ["The automaton is wrecked · back next wave"]); return false
-	exit(true)
+	exit("hop")
 	C.start_leap(t2, true)
 	return true
 
@@ -292,7 +304,6 @@ func hop_castle(keep := false) -> bool:
 	if t == null or remote or C == null or Ca == null or t.branch == "A": return false
 	if not castle_in_leap(): return false
 	if keep and not Ca.keep_ready(): return false
-	exit(true)
 	return C.leap_castle(t, keep)
 
 ## ray from the camera: the foe under the crosshair (its body, no generous margin: batch 51) or the ground

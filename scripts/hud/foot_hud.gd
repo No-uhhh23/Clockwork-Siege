@@ -123,12 +123,14 @@ func update(dt: float) -> void:
 		badge.tooltip_text = "Captain level %d · %d / %d XP · cut foes with your own blade to level up" % [LI.lv, int(LI.into), int(LI.need)]
 	# the prompt under the crosshair
 	var pr := ""
-	if not down and C.has_method("interact_target"):
-		var t: Variant = C.interact_target()
-		if t != null:
-			if Nb.gv(t, "form", null) == null: pr = "[key]F[/key] Build a tower"
-			elif str(Nb.gv(t, "branch", "")) == "A": pr = "[key]F[/key] Lead the squad"
-			else: pr = "[key]F[/key] Climb in"
+	if not down and C.has_method("interact_what"):
+		var w: Dictionary = C.interact_what()
+		match w.kind:
+			"build": pr = "[key]E[/key] Build a tower" if int(Nb.v("Battle", "rights", 1)) > 0 or not Nb.v("Battle", "sword_start", true) else ""
+			"tower": pr = ("[key]E[/key] Lead the squad" if str(Nb.gv(w.t, "branch", "")) == "A" else "[key]E[/key] Climb in") + _tower_keys(w.t)
+			"castle":
+				pr = "[key]E[/key] Enter the castle"
+				if Nb.do("Castle", "keep_ready", [], false): pr += "     [key]R[/key] Man the keep"
 	if _k.get("pr") != pr: _k.pr = pr; prompt.text = "[center]%s[/center]" % Kit.markup(pr, 26) if pr != "" else ""
 	# the weapon in hand
 	var ar: Variant = Nb.gv(C, "arms", null)
@@ -156,6 +158,12 @@ func update(dt: float) -> void:
 			hb.add_child(vb); box.add_child(hb)
 			arms.add_child(box)
 	clickaim.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused
+
+## beside a tower: what else can be done with it from here
+func _tower_keys(t: Variant) -> String:
+	if Nb.do("Game", "u_tower", [], null) != t: return ""
+	var up := bool(Nb.do_on(t, "canUpgrade", [], false))
+	return "     [key]U[/key] %s" % ("[color=#ffd27a]Evolve[/color]" if up else "Upgrade")
 
 func _next_look() -> Dictionary:
 	var best := {}

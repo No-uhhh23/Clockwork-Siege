@@ -25,13 +25,25 @@ func _init() -> void:
 	var z0: float = C.z
 	var maxjerk := 0.0
 	var v_prev := 0.0
+	var slide := 0.0
+	var knee := Vector2(9, 0)
+	var a_prev := [Vector3.INF, Vector3.INF]
 	C.inp.move = Vector2(0, 1)
 	for i in 60:
 		_tick()
 		var v := Vector2(C.mvx, C.mvz).length()
 		if i > 2: maxjerk = maxf(maxjerk, absf(v - v_prev))
+		if i > 25:   # CapBody: a foot on the ground stays where it landed, and the knees give
+			for f in 2:
+				var a: Vector3 = Vector3(C.x, C.y, C.z) + Basis(Vector3.UP, C.vyaw) * (C.body.out[f] * C.rig.scl)
+				if a.y < C.body.ankle * C.rig.scl + 0.02 and a_prev[f].y < C.body.ankle * C.rig.scl + 0.02: slide = maxf(slide, Vector2(a.x - a_prev[f].x, a.z - a_prev[f].z).length() / DT)
+				a_prev[f] = a
+				var kn: float = absf(C.rig.skel.get_bone_pose_rotation(C.rig.bi["legL.shin" if f == 0 else "legR.shin"]).get_angle())
+				knee = Vector2(minf(knee.x, kn), maxf(knee.y, kn))
 		v_prev = v
 	var ran: float = absf(C.z - z0)
+	_check(slide < 2.0, "planted feet don't slide (%.2f m/s at a %.1f m/s run)" % [slide, v_prev])
+	_check(knee.x < 0.8 and knee.y > 1.5, "knees bend %d to %d degrees through the stride" % [rad_to_deg(knee.x), rad_to_deg(knee.y)])
 	_check(ran > 8.0 and ran < 10.5, "run 1 s covers %.2f m (want ~9)" % ran)
 	_check(maxjerk < 1.2, "run speed changes smoothly (largest step %.2f m/s)" % maxjerk)
 	C.inp.move = Vector2.ZERO
@@ -598,8 +610,8 @@ func _init() -> void:
 	_check(lv_now == 4 and lvls.has(4) and absf(hp_l4 - hp_l1 - 15.0) < 0.01 and look_id == "t6" and tiers_ok and armored,
 		"level: a boss cut takes him to Lv %d (hp %.0f -> %.0f); gear at +30 dresses him in look %s (%s), armour %.0f" % [lv_now, hp_l1, hp_l4, look_id, tiers_ok, C.armor])
 
-	# 19. the castle: F at the wall leaps him into the courtyard (village view), Tab pops him out where he came in, the wall is
-	# solid on foot, WASD in the village walks him and past the wall hands him back, Q leaps him out toward the fight
+	# 19. the castle: E at the wall takes him into the castle menu, Esc (or E, Q) pops him out where he came in, the wall is solid
+	# on foot but does not slow him along it (tests/play_input.gd does the same with real keys)
 	_revive()
 	var Bt := root.get_node("Battle")
 	var Cs := root.get_node("Castle")
@@ -610,7 +622,7 @@ func _init() -> void:
 	root.get_node("Bus").on("villageIn", func(_a = null, _b = null, _c = null): vin[0] += 1)
 	C.x = 0.0; C.z = wr + 2.0; C.y = C.ground_y(C.x, C.z); C.yaw = PI; C.cam_yaw = PI; C.act = null; C.air = false
 	C.inp.interact_hit = true; _tick()
-	var in_court: bool = not C.ctl and C.in_village() and vin[0] == 1 and absf(C.z - 5.2 * float(Cs._S)) < 0.5
+	var in_court: bool = not C.ctl and C.in_castle() and vin[0] == 1 and absf(C.z - 5.2 * float(Cs._S)) < 0.5
 	var esc_ok: bool = C.esc_village() and C.ctl
 	C.release_control(); C.x = 0.0; C.z = 3.0; C.mode = "idle"
 	C.inp.interact_hit = false
@@ -623,24 +635,10 @@ func _init() -> void:
 	var solid: bool = Vector2(C.x, C.z).length() >= wr + 0.6
 	C.inp.move = Vector2.ZERO
 	C.release_control()
-	C.x = 0.0; C.z = 2.0
-	var Cm := root.get_node_or_null("Cam")
-	if Cm: Cm.mode = "strategic"; Cm.yaw = 0.0
-	C.inp.move = Vector2(0, 1)
-	var walked_out := false
-	for i in 120:
-		_tick()
-		if C.ctl: walked_out = true; break
-	C.inp.move = Vector2.ZERO
-	C.release_control()
-	C.x = 0.0; C.z = 3.0; C.mode = "idle"
-	var lo: bool = C.leap_out()
-	for i in 80: _tick()
-	var leapt_out: bool = lo and C.ctl and C.mode != "leap" and Vector2(C.x, C.z).length() > wr
 	var no_keep: bool = Cs.keep_ready() or not C.leap_castle(null, true)
 	Bt.active = b_act
-	_check(esc_ok and in_court and popped and solid and walked_out and leapt_out and no_keep,
-		"castle: (Esc out %s) in over the wall %s, popped out %s, wall solid %s, walked out of the village %s, leapt out %s, keep denied %s" % [esc_ok, in_court, popped, solid, walked_out, leapt_out, no_keep])
+	_check(esc_ok and in_court and popped and solid and no_keep,
+		"castle: (Esc out %s) in over the wall %s, popped out %s, wall solid %s, keep denied %s" % [esc_ok, in_court, popped, solid, no_keep])
 
 	# 20. orders when he isn't driven: run to a spot, run for a far tower the player picked (the view follows) and leap in at 7 m,
 	# and out on the field cut at a ram that is already on him

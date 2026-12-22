@@ -170,7 +170,7 @@ func _ears() -> Dictionary:
 	var kp := get_node_or_null("/root/Keep")
 	if kp and kp.active: return {"pos": Vector3.ZERO, "right": right, "ref": AUD_REF * 1.5}
 	var cm := get_node_or_null("/root/Cam")
-	if cm and cm.mode == "strategic": return {"pos": Vector3(cm.tx, 0, cm.tz), "right": right, "ref": AUD_REF_MAP}
+	if cm and cm.mode in ["strategic", "castle"]: return {"pos": Vector3(cm.tx, 0, cm.tz), "right": right, "ref": AUD_REF_MAP}
 	if cam: return {"pos": cam.global_position, "right": right, "ref": AUD_REF}
 	return {"pos": Vector3.ZERO, "right": right, "ref": AUD_REF}
 

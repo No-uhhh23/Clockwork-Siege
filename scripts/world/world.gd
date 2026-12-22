@@ -829,7 +829,7 @@ func _process(_dt: float) -> void:
 			eye = Vector3(C.show.t.x, height(C.show.t.x, C.show.t.z) + 1.0, C.show.t.z)
 		elif cap and part.z > 0.0:
 			eye = Vector3(part.x, ground_y(part.x, part.y) + 1.0, part.y)
-		elif C and C.mode == "strategic":
+		elif C and C.mode in ["strategic", "castle"]:
 			eye = Vector3(C.tx, height(C.tx, C.tz) + 1.0, C.tz)
 		flora_mat.set_shader_parameter("flora_eye", eye)
 
