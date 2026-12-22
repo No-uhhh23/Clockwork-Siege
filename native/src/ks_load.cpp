@@ -105,6 +105,7 @@ double srgb(double c) {
 	c = KsWorld::clampd(c, 0.0, 1.0);
 	return c < 0.0031308 ? c * 12.92 : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055;
 }
+double toe(double v) { const double t = 0.03; return v > t ? v : t * std::exp((v - t) / t); }   // KsLook._toe
 uint8_t to8(double c) { return uint8_t(Math::clamp(Math::round(float(c) * 255.0f), 0.0f, 255.0f)); }
 
 } // namespace
@@ -129,6 +130,7 @@ Array KsLoad::lut(const PackedFloat32Array &lin, double sat, double con, const V
 				col = Vector3(l2, l2, l2).lerp(col, 1.0 + 0.22 * vib);
 				col += Vector3(-0.006, 0.002, 0.022) * real_t(1.0 - Math::smoothstep(0.0, 0.35, l2)) + Vector3(0.018, 0.010, -0.012) * real_t(Math::smoothstep(0.35, 0.9, l2));
 				col = (col - half) * real_t(con) + half;
+				col = Vector3(toe(col.x), toe(col.y), toe(col.z));
 				col = col * tint + lift;
 				*w++ = to8(srgb(col.x)); *w++ = to8(srgb(col.y)); *w++ = to8(srgb(col.z)); *w++ = 255;
 			}

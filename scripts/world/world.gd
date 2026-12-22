@@ -519,7 +519,13 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	if terrain:
 		_level_posts(HH, n)
 	var nat := KsMath.nat()
-	var arr: Array = nat.grid(HH, C, n, x0, S, ein, FAR_R if g.name == "far_2" else 0.0, g.rough) if nat else _grid_gd(HH, C, n, x0, S, ein, g)
+	var mh := HH; var mc := C   # what is drawn; the field's own heights (HH) stay exact for the game
+	if terrain:
+		var j := _seam_join(dir, HH, C, n)
+		mh = j[0]; mc = j[1]
+	var arr: Array = nat.grid(mh, mc, n, x0, S, ein, FAR_R if g.name == "far_2" else 0.0, g.rough) if nat else _grid_gd(mh, mc, n, x0, S, ein, g)
+	if terrain: _seam_normals(arr, n)
+	elif g.name == "far_0": _seam_skirt(arr)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
@@ -535,6 +541,65 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 		return {}
 	var ny: PackedFloat32Array = nat.grid_ny(HH, n, S) if nat else _ny_gd(HH, n, S)
 	return {"n": n, "h": HH, "c": C, "ny": ny}
+
+# ---- the seam at +-112 m, where the field (a point every 1 m) meets the first far ring (every 4 m) -------------------------------
+# The ring's edge runs straight between its points while the field's follows every metre, up to 0.4 m apart, and their normals differ:
+# a faint straight line. In the drawn mesh only, the field's last metres ease onto the ring's edge (heights, colours, normals).
+const SEAM_H := 3      # metres over which the heights ease
+const SEAM_C := 10     # and the colours and normals
+var _seam_n := PackedVector3Array()   # the ring's normal under each point of the field's edge: 4 sides of 225
+
+## grid index of the point d metres in from side s (0 z-, 1 z+, 2 x-, 3 x+), t metres along it
+static func _seam_k(s: int, t: int, d: int, n: int) -> int:
+	return d * n + t if s == 0 else (n - 1 - d) * n + t if s == 1 else t * n + d if s == 2 else t * n + n - 1 - d
+
+func _seam_join(dir: String, HH: PackedFloat32Array, C: PackedByteArray, n: int) -> Array:
+	var bytes := FileAccess.get_file_as_bytes(dir + "far_0.bin")
+	var fn := 111   # far_0: 111 x 111 points, 4 m apart from -220, so the field's edges are its lines 27 and 83
+	var F := bytes.slice(0, fn * fn * 4).to_float32_array()
+	var h := HH.duplicate(); var c := C.duplicate()
+	_seam_n = PackedVector3Array(); _seam_n.resize(4 * n)
+	for s in 4:
+		for t in n:
+			var q := mini(t / 4, 55); var u := (t - q * 4) / 4.0
+			var a: int = 27 + q; var o: int = 27 if s % 2 == 0 else 83
+			var k0 := o * fn + a if s < 2 else a * fn + o
+			var k1 := k0 + (1 if s < 2 else fn)
+			var n0 := Vector3(F[k0 - 1] - F[k0 + 1], 8.0, F[k0 - fn] - F[k0 + fn]).normalized()
+			var n1 := Vector3(F[k1 - 1] - F[k1 + 1], 8.0, F[k1 - fn] - F[k1 + fn]).normalized()
+			_seam_n[s * n + t] = n0.lerp(n1, u).normalized()
+			var e := _seam_k(s, t, 0, n); var e0 := _seam_k(s, q * 4, 0, n); var e1 := _seam_k(s, q * 4 + 4, 0, n)
+			var dh := lerpf(F[k0], F[k1], u) - HH[e]
+			var m := mini(t, n - 1 - t)   # each point belongs to its nearest side
+			for d in mini(SEAM_H, m + 1):
+				var k := _seam_k(s, t, d, n)
+				h[k] = HH[k] + dh * (1.0 - float(d) / SEAM_H)
+			for b in 4:
+				var dc := lerpf(C[e0 * 4 + b], C[e1 * 4 + b], u) - C[e * 4 + b]
+				if absf(dc) < 0.5: continue
+				for d in mini(SEAM_C, m + 1):
+					var k := _seam_k(s, t, d, n) * 4 + b
+					c[k] = clampi(roundi(C[k] + dc * (1.0 - float(d) / SEAM_C)), 0, 255)
+	return [h, c]
+
+func _seam_normals(arr: Array, n: int) -> void:
+	var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	if N.size() != n * n: return   # a field with holes: its points are not in the plain order below
+	for s in 4:
+		for t in n:
+			for d in mini(SEAM_C, mini(t, n - 1 - t) + 1):
+				var k := _seam_k(s, t, d, n); var i := k % n; var j := k / n
+				# the order _grid_gd / KsLoad.grid give the points in: the first strip of quads makes rows 0 and 1 together
+				var v := k if j > 1 else i + j * 2 if i < 2 else i * 2 + j
+				N[v] = _seam_n[s * n + t].lerp(N[v], smoothstep(0.0, 1.0, float(d) / SEAM_C)).normalized()
+	arr[Mesh.ARRAY_NORMAL] = N
+
+## the ring laps 4 m under the field: its inner edge goes down out of sight, and still closes any hairline gap
+func _seam_skirt(arr: Array) -> void:
+	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in P.size():
+		if absf(P[i].x) < 110.0 and absf(P[i].z) < 110.0: P[i].y -= 2.0
+	arr[Mesh.ARRAY_VERTEX] = P
 
 ## the grid's mesh arrays. KsLoad.grid / grid_ny (native/src/ks_load.cpp) do the same: change both, then load_test
 func _grid_gd(HH: PackedFloat32Array, C: PackedByteArray, n: int, x0: float, S: float, ein: float, g: Dictionary) -> Array:

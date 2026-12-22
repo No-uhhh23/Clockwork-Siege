@@ -26,7 +26,8 @@ void vertex() {
 	vec4 mA = texture(ma, (mG + 0.5) / 225.0);
 	float mD = distance(mW, CAMERA_POSITION_WORLD.xz), mR = distance(mW, u_mc.xy), mP2 = sin(mW.x * 0.13 + 1.0) * sin(mW.y * 0.17);
 	bool mFl = fract(o.w * 91.7) > u_mf.w + (mP2 > 0.2 ? 0.0 : 0.055);
-	float mK = step(o.w, mA.a) * mE.x * mE.y * (1.0 - smoothstep(u_mc.z * 0.34, u_mc.z * 0.49, mR)) * smoothstep(1.0, 2.6, mD);
+	vec2 mB = min(mG, 224.0 - mG);   // the grass thins out over the field's last metres, or it ends in a straight line
+	float mK = step(o.w, mA.a * smoothstep(0.0, 16.0, min(mB.x, mB.y))) * mE.x * mE.y * (1.0 - smoothstep(u_mc.z * 0.34, u_mc.z * 0.49, mR)) * smoothstep(1.0, 2.6, mD);
 	if (mK <= 0.02 || (COLOR.b > 0.5 && !mFl)) {
 		VERTEX = vec3(0.0, -9999.0, 0.0);
 		v_col = vec3(0.0);

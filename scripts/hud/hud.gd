@@ -285,7 +285,7 @@ func title_card() -> void:
 	var m: Variant = Nb.v("Battle", "map")
 	if not (m is Dictionary and m.has("region")): return
 	var reg: Dictionary = KsData.table("regions").get(m.region, {})
-	var v := Kit.vbox(4)
+	var v := Kit.vbox(4); v.set_meta("banner", true)   # a banner (WAVE 1, called early) takes its place
 	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var b := Kit.label(reg.get("name", "").to_upper(), 16, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.on_world(a); Kit.on_world(b)

@@ -38,7 +38,7 @@ func enter(i := -1) -> void:
 	var S: Dictionary = Save.data
 	var st: Dictionary = Save.settings()
 	st.intros = false; st.tips = false; st.autoWave = false
-	S.get_or_add("story", {}).intro = 1
+	S.get_or_add("story", {}).intro = KsStory.VER
 	S.unlocked = 12
 	go(i)
 

@@ -380,6 +380,9 @@ Nav + World.paths + gate_routes rebuilt; foes already marching keep their old Ga
 out), emits `World.plot_added(plot)` and Bus "plotAdded". About 1 s of work: call it while the shop holds time.
 Bought posts at load: `World.build(i, n_posts)` adds the first n of world.json "posts", levels the ground under each (V6.2 _flatten
 3.2-6.5 m), drops grass tufts off them, and Nav blocks them (so routes then differ from the export, as in V6.2).
+Seam at +-112 m (Dec 22): the field grid (1 m) and far_0 (4 m) now join. `World._seam_join / _seam_normals / _seam_skirt` ease the drawn
+field onto the ring's edge over its last metres (heights 3 m, colours and normals 10 m); the game's own heights (`h`) stay exact. The
+meadow thins out over the last 16 m instead of ending in a line. Cost: ~10-17 ms once per map build, nothing per frame.
 Shader noise (Dec 22): ground, castle walls and break-apart pieces take their noise from shaders/ks_noise.gdshaderinc, a whole-number
 hash. V6.2's sin hash made hard-edged squares on Noah's RTX 3060 Ti (its compiler rounds "cell + 1" differently from the next cell); the
 cloud's software renderer never shows that. Never use a sin hash for noise that blends between cells.
@@ -914,12 +917,26 @@ goes to the title. No placeholder scene is left.
   the nearest 28 foes run in through the gap, then `Battle.defeat({final, why})` and the defeat screen at once. Out of hearts:
   2.4 s slow-mo + bars. Music.defeat() now ignores a second call. O / I call UI.openCastle / openWeapons when those exist.
   Tests: `tests/dev_test.gd` (DEV PASS), game_test now covers the breach. Shots: `tests/game_shots.gd -- --out=shots/game`.
-- **Chunk 3 (Dec 20)**: `KsStory` (`scripts/game/story.gd`, `Game.story`, V6.2 StoryCine batch 35/51): the opening story, once, on
-  realm 1's first battle (SAVE.story.intro), from data/story_shots.json: seven shots with V6.2's camera moves, words in and out,
-  dips through black, red tint, the lord's castle burning on the horizon (V6.2's dark box-and-roof silhouette, flickering fire
-  lights; the top storey caves in), realm 1's foes on the ridge, clock ticks / tolls / horn / drums / blade / slam. Time is held
-  (Game skips its sim); no skip (V6.2). The First Steps lessons start on their own afterwards. Cinematics need `Game.camera`:
-  with no main scene (headless tests) the breach is skipped and the story never starts.
+- **Opening story (Dec 22, replaces Chunk 3's slideshow)**: `KsStory` (`scripts/game/story.gd`, `Game.story`) plays once at realm 1's first
+  battle, on the battlefield itself, ~90 s: you wind Mochi, the clockwork lamb your little sister Suzu loves; forty-one lanterns light in the
+  valley; the Iron Shogun steals the Heart, the key turns backwards and Mochi walks off red-eyed; the valley falls to nine lanterns; "She asks
+  when he is coming home." / "This morning, he did."; you raise your lantern, the others light theirs, title, control.
+  * One verb, HOLD (left mouse / E / Space / pad A): winds him, does nothing once the key has turned, lights the last lantern. Every hold
+    goes on by itself after 3 s. **Skip**: hold Esc / pad B, or hold the click on "Skip". Settings > "Replay the opening".
+  * `SHOTS` = the nine shots and their lengths; `_in_<id>()` sets one up, `_s_<id>(t, dt)` poses and films it, stepped by `update(real_dt)`
+    while Game holds its sim. `SAVE.story.intro` = `KsStory.VER` (2) once seen; an old save's 1 (V6.2's slideshow) plays it again.
+  * `scripts/game/story_set.gd` (`KsStorySet`) = the stage: `MOODS` (hours of light: sky, sun, ambient SH, fog, saturation, ink range), lanterns,
+    puppets and their faces, houses, the lord's castle (stage_30). `restore()` puts the realm's own light back (game_test checks it).
+  * Models `assets/models/story` (6, 5 MB) by `tools/models/build_story.js`; sounds and score `assets/sfx/story` by `tools/audio/story_sound.py`
+    (numpy only). The score comes in five cues because the holds vary in length; the game's theme, one note per click of the key.
+  * Loading: nothing before it starts. Its models are read by the loader's threads during the first black second and a half.
+  * Looking at it: `tests/story_shot.gd` (stills, numbered frames, or a film with sound).
+  * Your hut's fence opens toward +Z while the story needs a gate (`_gate()`: the walls' own holes material; `Walls.push()` shuts it again),
+    the ground's puddles are dry (`KsStorySet._puddles`), and `_fill()` puts one warm light on whoever a picture is about.
+  * Stray white discs in blurred pictures: a sliver of the castle at a silhouette read absurd colours from outside its triangle;
+    ks_castle_holes now clamps what it reads. Three rounds with a critic agent on rendered frames (last: pull 8, clarity 8, ending 8 of 10).
+  * Found on the way, fixed for the whole game: stray black dots on roof edges (vertex colours read below zero at antialiased edges, and a
+    normalize of nothing in ks_castle_holes); never raise an interpolated colour to a power without `max(c, 0)`.
 - **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge
   glow red (embers drifting in) toward off-screen hordes, faster when they batter the wall; bosses / warlords / brutes glow gold
   off screen and get a gold pip on screen past 14 m. Settings "threat" = false turns it off; redrawn at 30 Hz. Battle fixes found
@@ -1344,6 +1361,7 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 
 ## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
 Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- `KsLook._grade` has a twin in C++ (`KsLoad.lut`), and the game uses the C++ one: change both, rebuild `bin/`, run load_test.
 - Colours handed to a plain `vec3` shader uniform (no `: source_color`) must be vectors (`KsU.lin`), never a linear `Color`: Godot
   darkens a `Color` once more. This had made the sky and water of every realm far too dark until Dec 22 (blood red in autumn).
 - **Settings are read live** from `Save.settings()` where they are used (Captain / Possess: sens, invertY, fov; Cam: shake, edgePan). Before,
