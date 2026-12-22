@@ -3,6 +3,7 @@
 #include <godot_cpp/godot.hpp>
 #include "ks_crowd.h"
 #include "ks_foe_step.h"
+#include "ks_load.h"
 #include "ks_shots.h"
 
 using namespace godot;
@@ -12,6 +13,7 @@ void initialize_ksnative(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(KsCrowd);
 	GDREGISTER_CLASS(KsFoeStep);
 	GDREGISTER_CLASS(KsShots);
+	GDREGISTER_CLASS(KsLoad);
 }
 
 void uninitialize_ksnative(ModuleInitializationLevel p_level) {}

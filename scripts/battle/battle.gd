@@ -92,7 +92,7 @@ func _sys_call(name: String, method: String, args: Array = []) -> Variant:
 	return null
 
 # ------------------------------------------------------------------------------------------------- start / cleanup
-func start(mi: int, resume: Variant = null) -> void:
+func start(mi: int, resume: Variant = null, title := false) -> void:   # title: the battle behind the menus, without the captain
 	cleanup()
 	map_idx = mi
 	map = Waves.MAPS[mi]
@@ -134,7 +134,7 @@ func start(mi: int, resume: Variant = null) -> void:
 		pl.tower = null; pl.open = false if sword_start else int(pl.get("lvl", 1)) <= 1
 	unlock_idx = 0; rights = 0; relic_due = 0; asc_due = 0; up_frac = 0.0
 	for s in ["Loot", "Villagers", "Guards"]: _sys_call(s, "reset")
-	_sys_call("Captain", "spawn")
+	_sys_call("Captain", "stay_home" if title else "spawn")
 	Waves.siege.reset(1.2)
 	if resume is Dictionary: restore(resume)
 	od_left = od_charges(maxi(1, wave))

@@ -10,6 +10,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+CompileFirst="*res://scripts/core/compile_first.gd"
 KsData="*res://scripts/core/ks_data.gd"
 Bus="*res://scripts/core/bus.gd"
 Save="*res://scripts/meta/save.gd"
