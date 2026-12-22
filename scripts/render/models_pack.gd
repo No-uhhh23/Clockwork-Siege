@@ -37,7 +37,8 @@ func _init() -> void:
 				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): KsTowerMesh.bake_shadow(mi.mesh)
 			# the importer's position-only copy for shadows: Godot uses it only for shaders that leave the vertices alone, and ours never do
 			for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): if mi.mesh is ArrayMesh: (mi.mesh as ArrayMesh).shadow_mesh = null
-			if c in ["looks", "fpv", "weapons"]: for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): mi.mesh = _slim(mi.mesh)
+			if c in ["looks", "fpv", "weapons"]: for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): mi.mesh = _slim(mi.mesh, c != "fpv")   # (first person: always close)
+			if c == "fpv" and f.begins_with("arms"): _once(inst)
 			if c == "units" and f.begins_with("acap_"):
 				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false): mi.mesh = _lighter(mi.mesh)
 			var want := _count(inst)
@@ -92,7 +93,7 @@ func _internalize(v: Variant, seen: Dictionary) -> void:
 			for s in (r as Mesh).get_surface_count(): _internalize((r as Mesh).surface_get_material(s), seen)
 
 ## the HD captain: his rest-pose points (CUSTOM0) as half floats, no tangents, normals to a tenth of a degree: a third smaller; the rest and the LODs as they were
-func _slim(m: Mesh) -> Mesh:
+func _slim(m: Mesh, far := true) -> Mesh:
 	if not (m is ArrayMesh) or m.get_surface_count() != 1 or not m.surface_get_material(0) or not m.surface_get_material(0).resource_path.ends_with("ks_captain.tres"): return m
 	var arr: Array = m.surface_get_arrays(0)
 	if not (arr[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array): return m
@@ -106,7 +107,7 @@ func _slim(m: Mesh) -> Mesh:
 	arr[Mesh.ARRAY_NORMAL] = nm
 	var lods := {}
 	var nv: int = arr[Mesh.ARRAY_VERTEX].size()
-	for l: Dictionary in RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []):
+	for l: Dictionary in RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []) if far else []:
 		var d: PackedByteArray = l.index_data
 		var ix := PackedInt32Array()
 		if nv > 65535: ix = d.to_int32_array()
@@ -120,6 +121,14 @@ func _slim(m: Mesh) -> Mesh:
 	out.surface_set_material(0, m.surface_get_material(0))
 	out.resource_name = m.resource_name
 	return out
+
+## his left arm is his right one mirrored: the same mesh, kept once
+func _once(inst: Node) -> void:
+	var seen := {}
+	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		var k := hash(mi.mesh.surface_get_arrays(0))
+		if seen.has(k): mi.mesh = seen[k]
+		else: seen[k] = mi.mesh
 
 ## the squads' automatons (17 weapons x 4 grades) keep half their triangles: the full detail is for the rig the captain pilots, and squads are many.
 ## Their distance and shadow meshes are baked first, from the full model

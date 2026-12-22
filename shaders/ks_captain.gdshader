@@ -42,9 +42,9 @@ vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4
 
 void fragment() {
 	int k = int(kind + 0.5);
-	vec3 base = to_linear(COLOR.rgb);
+	vec3 base = to_linear(clamp(COLOR.rgb, 0.0, 1.0));   // (clamped: MSAA reads past a triangle's edge, and one wild value sparkles)
 	float hl = dot(base, vec3(0.2126, 0.7152, 0.0722)); base = mix(vec3(hl), base, 0.92) * 0.95;
-	float ao = COLOR.a, rough = UV.x, met = UV.y, e = UV2.x, bump = 0.0;
+	float ao = clamp(COLOR.a, 0.0, 1.0), rough = clamp(UV.x, 0.08, 1.0), met = clamp(UV.y, 0.0, 1.0), e = max(UV2.x, 0.0), bump = 0.0;
 	// the rest-pose frame, rebuilt from the screen: which way the surface faces there, and how its axes lie now
 	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX), drx = dFdx(rp), dry = dFdy(rp);
 	vec3 on = cross(drx, dry); on /= max(length(on), 1e-12);
@@ -72,7 +72,7 @@ void fragment() {
 		// the texture's u and v along the surface, as view-space directions (from how rest and view positions change across the pixel)
 		vec3 au = w3.x > w3.y && w3.x > w3.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), av = w3.y > w3.x && w3.y > w3.z ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
 		vec3 r1 = cross(dry, on), r2 = cross(on, drx); float det = dot(drx, r1);
-		if (abs(det) > 1e-14) { vec3 dir = au * b2.x + av * b2.y; vec3 vd = (dpx * dot(dir, r1) + dpy * dot(dir, r2)) / det; float l = length(vd); vd *= min(1.0, 1.2 / max(l, 1e-6)); NORMAL = normalize(NORMAL + vd); }
+		if (abs(det) > 1e-14) { vec3 dir = au * b2.x + av * b2.y; vec3 vd = (dpx * dot(dir, r1) + dpy * dot(dir, r2)) / det; float l = length(vd); vd *= min(1.0, 1.2 / max(l, 1e-6)) * smoothstep(0.02, 0.35, dot(NORMAL, VIEW)); NORMAL = normalize(NORMAL + vd); }
 	}
 	ALBEDO = base * (1.0 - 0.6 * min(1.0, e));
 	AO = ao; AO_LIGHT_AFFECT = 0.45;

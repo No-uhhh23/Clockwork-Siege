@@ -37,8 +37,7 @@ var _gy := 0.0
 var _samp := {}     # MeshInstance3D -> PackedVector3Array: up to ~48 of its vertices (the guard's probes), [] for thin rods
 
 func _init() -> void:
-	name = "FPV"
-	_arms("arms0")
+	name = "FPV"   # wear() gives it his arms
 
 ## his arms, dressed as his armour is (tools/models/captain/fpv.js); tiers with the same sleeves and guards share a pair
 const ARMS := [0, 0, 2, 2, 4, 5, 5, 7, 7, 9, 10, 11, 12]

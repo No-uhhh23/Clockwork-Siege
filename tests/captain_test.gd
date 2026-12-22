@@ -412,14 +412,18 @@ func _init() -> void:
 	var tas := 0.0
 	for i in 80:
 		_tick()
-		cape = maxf(cape, C.cloth.cape.transform.basis.get_euler().x if C.cloth.cape else 0.0)
+		if C.rig.cape and i > 40:   # how far the hem hangs out behind his shoulders (CapCape)
+			var K: CapCape = C.rig.cape
+			var mid := K.cols / 2
+			var d: Vector3 = C.rig.skel.global_transform.affine_inverse().basis * (K.p[(K.rows - 1) * K.cols + mid] - K.p[mid])
+			cape = maxf(cape, atan2(-d.z, -d.y))
 		scab = maxf(scab, absf(C.cloth.hg.sx))
 		for P in C.cloth.sk: tas = maxf(tas, absf(P.x))
 	C.inp.move = Vector2.ZERO
 	for i in 30: _tick()
 	C.set_look(look0)
 	_tick()
-	_check(cape > 0.2 and scab > 0.05 and tas > 0.05, "cloth: cape streams back %.2f rad, scabbard %.2f, tassets %.2f" % [cape, scab, tas])
+	_check(cape > 0.3 and cape < 1.35 and scab > 0.05 and tas > 0.05, "cloth: cape streams back %.2f rad, scabbard %.2f, tassets %.2f" % [cape, scab, tas])
 
 	# 16. the pilot: leading a barracks he drives its automaton (its rig, moves, health), the dash is a ram, a wreck throws him out
 	_revive()

@@ -7,6 +7,7 @@ extends RefCounted
 const STEP := 1.0 / 60.0
 const GRAV := 11.0
 const DAMP := 0.965
+const FOLLOW := 0.76     # how much of his own movement the cloth is carried along with (the rest it trails by): at a run it streams, it doesn't fly flat
 const TELEPORT := 2.5   # moved further than this in a frame: hang it afresh
 
 var rig
@@ -27,6 +28,7 @@ var half_d := 0.2
 var hip_w := 0.0                   # and lower down, over the hip plates
 var hip_d := 0.0
 var arm_r := 0.075
+var _was := Transform3D()
 var acc := 0.0
 var t := 0.0
 var live := false
@@ -72,6 +74,7 @@ func _hang(gt: Transform3D, st: Transform3D) -> void:
 	p.resize(n)
 	for k in n: p[k] = gt * (st * (rp[k] - sp))
 	q = p.duplicate()
+	_was = gt * st
 	acc = 0.0
 
 func step(dt: float) -> void:
@@ -81,6 +84,12 @@ func step(dt: float) -> void:
 	var st: Transform3D = skel.get_bone_global_pose(rig.bi["spine"])
 	if p.size() != n or p[0].distance_to(gt * (st * pin[0])) > TELEPORT: _hang(gt, st)
 	acc = minf(acc + dt, STEP * 3.0)
+	var now := gt * st
+	var by := now * _was.affine_inverse()
+	_was = now
+	for k in range(cols, n):
+		var d := (by * p[k] - p[k]) * FOLLOW
+		p[k] += d; q[k] += d
 	while acc >= STEP:
 		acc -= STEP
 		t += STEP
