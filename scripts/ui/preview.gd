@@ -141,8 +141,11 @@ func _done(k: String, tex: Texture2D) -> void:
 ## The picture just drawn, without stalling the frame: get_image() makes the CPU wait for every frame the GPU still has in hand
 ## (a visible hitch when a wave's cards show new foes), so the pixels come back a few frames later instead.
 func _read_back() -> Image:
-	# (RenderingDevice calls are only allowed on the render thread: with a separate render thread, fall back to get_image)
+	# (RenderingDevice calls are only allowed on the render thread: with a separate render thread, fall back to get_image. There
+	# frame_post_draw fires when this thread hands the frame over, before the render thread has drawn it: wait one more frame,
+	# or the picture read back is blank or the last foe's)
 	var rd := RenderingServer.get_rendering_device() if RenderingServer.is_on_render_thread() else null
+	if rd == null and not RenderingServer.is_on_render_thread(): await RenderingServer.frame_post_draw
 	var rid := RenderingServer.texture_get_rd_texture(vp.get_texture().get_rid()) if rd else RID()
 	if rid.is_valid() and rd.texture_get_format(rid).format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM:
 		var got := []
