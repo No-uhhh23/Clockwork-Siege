@@ -746,7 +746,7 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
   It counts real frame time, so it is right with or without `--fixed-fps 60` (it used to need the flag: held blows ended too early without it).
 - **Open, rare crash**: in fast headless runs (`--fixed-fps 60`) Godot sometimes dies (signal 11) on a non-main thread, about 1 run in 60, any weapon.
   Same stack twice (godot+539cb88 < 4462360 < 4465b55): a shared-text copy, probably in the audio mixer. Cause unproven: a bare project setting
-  volumes on 24 players and 300,000+ random Sfx/Ogg plays never crashed. Not seen at real speed so far, but only a few such runs were made. Not yet stressed: Score voices and stingers.
+  volumes on 24 players and 300,000+ random Sfx/Ogg plays never crashed. At real speed: 24 full runs (about 50 min of play), no crash. Not yet stressed: Score voices and stingers.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
