@@ -180,7 +180,7 @@ func lit(L: Dictionary, on: bool, now := false) -> void:
 # ---------------------------------------------------------------- the cast
 class Puppet extends RefCounted:
 	var n: Node3D; var sk: Skeleton3D; var bi := {}; var rest := {}; var scl := 1.0
-	var eyes: Array = []; var lids: Array = []
+	var eyes: Array = []; var lids: Array = []; var drop: Array = []; var gape: Array = []
 	func b(bone: String, e := Vector3.ZERO, p := Vector3.ZERO, s := Vector3.ONE) -> void:
 		var i: int = bi[bone]
 		sk.set_bone_pose_rotation(i, Quaternion.from_euler(e)); sk.set_bone_pose_position(i, rest[bone] + p); sk.set_bone_pose_scale(i, s)
@@ -205,6 +205,14 @@ func person(id: String, key := "") -> Puppet:
 		_lids(people[k]); face(people[k], "calm")
 	return people[k]
 
+## a straw hat, so two farmers are not the same farmer
+func hat(P: Puppet, wide := 1.0) -> void:
+	var br: Vector3 = P.rest.browL; var R := br.x / 0.4
+	var m := StandardMaterial3D.new(); m.albedo_color = Color("#c39a55"); m.roughness = 0.95
+	var c := CylinderMesh.new(); c.top_radius = R * 0.06; c.bottom_radius = R * 1.75 * wide; c.height = R * 0.85; c.radial_segments = 28; c.rings = 1; c.material = m
+	var a := BoneAttachment3D.new(); P.sk.add_child(a); a.bone_name = "head"
+	var mi := MeshInstance3D.new(); mi.mesh = c; mi.position = Vector3(0, br.y + R * 0.72, -R * 0.12) ; mi.rotation.x = -0.1; a.add_child(mi)
+
 ## closed eyes: two soft dark arcs, shown while the eyes themselves are folded away
 func _lids(P: Puppet) -> void:
 	var br: Vector3 = P.rest.browL; var R := br.x / 0.4
@@ -217,6 +225,16 @@ func _lids(P: Puppet) -> void:
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; P.sk.add_child(mi)
 		P.lids.append([mi, Transform3D(Basis(Vector3.UP, s * 0.42), Vector3(s * R * 0.37, br.y - R * 0.44, br.z + R * 0.06))])
 
+## a tear down her left cheek: k 0 = welling at the eye .. 1 = at the chin; below 0 there is none
+func tear(P: Puppet, k: float) -> void:
+	if P.drop.is_empty():
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.88, 0.95, 1.0, 0.62); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.03; m.metallic_specular = 1.0; m.emission_enabled = true; m.emission = Color(0.6, 0.78, 0.95); m.emission_energy_multiplier = 0.25
+		var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 16; s.rings = 8; s.material = m
+		var mi := MeshInstance3D.new(); mi.mesh = s; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; P.sk.add_child(mi); P.drop = [mi, Transform3D()]
+	P.drop[0].visible = k >= 0.0
+	var br: Vector3 = P.rest.browL; var R := br.x / 0.4; var q := clampf(k, 0.0, 1.0); var g := minf(1.0, 0.3 + q * 5.0); q = q * q * (1.6 - 0.6 * q)
+	P.drop[1] = Transform3D(Basis.from_scale(Vector3(0.034, 0.05 + 0.05 * sin(q * PI), 0.02) * R * g), Vector3(R * (0.40 + 0.03 * sin(q * 3.0) - 0.10 * q * q), br.y - R * (0.60 + 0.56 * q), br.z + R * (0.045 + 0.02 * sin(q * PI) - 0.13 * q * q)))
+
 func lamb() -> Puppet:
 	var P := _puppet("lamb", 1.42)
 	for s in [-1.0, 1.0]:
@@ -228,21 +246,43 @@ func lamb() -> Puppet:
 	return P
 
 ## a lamb's eyes: colour and strength (0 = dark), open 0..1
-func eyes(P: Puppet, c: Color, k: float, open := 1.0) -> void:
+func eyes(P: Puppet, c: Color, k: float, open := 1.0, right := -1.0) -> void:   # right: the second eye, if it does something else
 	for q in P.eyes:
 		q[0].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k)); q[1].set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k * 0.3)); q[1].visible = k > 0.02
-		q[0].scale = Vector3(1, maxf(0.08, open), 0.55)
+		var o := open if right < 0.0 or q[3] > 0.0 else right
+		q[0].scale = Vector3(1, maxf(0.08, o), 0.55); if o < 0.1: q[1].visible = false
 
 ## faces: calm (a small smile), happy, sad, asleep, afraid
 func face(P: Puppet, f: String, blink := 0.0) -> void:
 	var ey := {"calm": 1.0, "happy": 0.9, "sad": 0.86, "afraid": 1.18}.get(f, 1.0) as float
 	var shut := f == "asleep" or blink > 0.5
 	for q in P.lids: q[0].visible = shut
+	if not P.gape.is_empty(): P.gape[0].visible = false
 	P.b("eyes", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001 if shut else Vector3(1.0 if f != "afraid" else 1.08, ey, 1.0))
 	var sad := f in ["sad", "afraid"]
 	P.b("mouthA", Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.3, 1) if f == "asleep" else Vector3.ONE * (0.001 if sad else (1.7 if f == "happy" else 1.0))); P.b("mouthB", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * (1.0 if sad else 0.001))
 	var br := 0.42 if sad else (-0.12 if f == "happy" else 0.0)
 	P.b("browL", Vector3(0, 0, -br), Vector3(0, 0.006 if sad else 0.0, 0.0)); P.b("browR", Vector3(0, 0, br), Vector3(0, 0.006 if sad else 0.0, 0.0))
+
+## between two faces: hope (k 0, brows high, a small smile) falling into tears (k 1)
+func hope(P: Puppet, k: float, blink := 0.0) -> void:
+	face(P, "sad", blink)
+	var a := 1.0 - smoothstep(0.0, 0.55, k); var z := smoothstep(0.45, 1.0, k)
+	if blink <= 0.5: P.b("eyes", Vector3.ZERO, Vector3.ZERO, Vector3(1.0, lerpf(1.12, 0.84, k), 1.0))
+	P.b("mouthA", Vector3.ZERO, Vector3.ZERO, Vector3(1.0 + 0.5 * a, 1.0, 1.0) * maxf(0.001, 0.4 + 0.9 * a if a > 0.02 else 0.001)); P.b("mouthB", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * maxf(0.001, 1.15 * z))
+	var br := lerpf(0.16, 0.5, k); P.b("browL", Vector3(0, 0, -br), Vector3(0, lerpf(0.011, 0.005, k), 0)); P.b("browR", Vector3(0, 0, br), Vector3(0, lerpf(0.011, 0.005, k), 0))
+
+## a cry: a dark open mouth (k 0 = none)
+func cry(P: Puppet, k: float) -> void:
+	if P.gape.is_empty():
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("#4a1512"); m.roughness = 0.8
+		var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 20; s.rings = 10; s.material = m
+		var mi := MeshInstance3D.new(); mi.mesh = s; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; P.sk.add_child(mi); P.gape = [mi, Transform3D()]
+	P.gape[0].visible = k > 0.02
+	if k <= 0.02: return
+	var br: Vector3 = P.rest.browL; var R := br.x / 0.4
+	P.gape[1] = Transform3D(Basis.from_scale(Vector3(0.12, 0.05 + 0.10 * k, 0.03) * R), Vector3(0, br.y - R * 0.84, br.z - R * 0.015))
+	P.b("mouthB", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.001)
 
 ## legs and arms of a walk (ph in steps) or a run; amp 1 = a walk
 func stride(P: Puppet, ph: float, amp := 1.0, arms := true) -> void:
@@ -276,15 +316,25 @@ func lie(P: Puppet) -> void:
 	for l in ["legBL", "legBR"]: P.b(l, Vector3(-1.5, 0, 0), Vector3(0, 0.03, -0.03))
 
 # ---------------------------------------------------------------- scenery
-## little farmhouses (the realm's own house) at the given spots [x, z, yaw, scale]
+## farmhouses (tools/models/story/house.js) at the given spots [x, z, yaw, scale]; each one's paper windows shine while a lantern of its burns
+const HOUSE := 1.12           # the model's size at scale 1
+const WINDOWS := [[Vector3(-1.94, 1.2, 1.53), 0.0, 0.72, 1.46], [Vector3(-1.18, 1.2, 1.55), 0.0, 0.72, 1.46], [Vector3(-0.39, 1.2, 1.55), 0.0, 0.7, 1.46], [Vector3(0.56, 1.2, 1.5), 0.0, 1.0, 1.46],
+	[Vector3(2.38, 1.62, 0.0), PI / 2, 0.8, 0.62], [Vector3(-2.38, 1.62, 0.0), -PI / 2, 0.8, 0.62], [Vector3(0.0, 1.62, -1.58), PI, 1.3, 0.62]]
+var _panes: Array = []        # [house's spot, its windows' own material]
 func village(spots: Array) -> void:
 	houses = Node3D.new(); add_child(houses)
-	var ps := load("res://assets/world/props/spring/house.glb") as PackedScene
+	var ps: PackedScene = KsData.model("story", "house")
 	if ps == null: return
 	var src := ps.instantiate(); var mesh: Mesh = src.find_children("*", "MeshInstance3D", true, false)[0].mesh; src.free()
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for w in WINDOWS:
+		var q := QuadMesh.new(); q.size = Vector2(w[2], w[3]); st.append_from(q, 0, Transform3D(Basis(Vector3.UP, w[1]), w[0]))
+	var panes := st.commit()
 	for s in spots:
-		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = W.KS_MAT
-		mi.transform = Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * s[3]), Vector3(s[0], W.height(s[0], s[1]) - 0.1, s[1])); houses.add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = _skin
+		mi.transform = Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * s[3] * HOUSE), Vector3(s[0], W.height(s[0], s[1]) - 0.1, s[1])); houses.add_child(mi)
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("#cbbfa4"); m.roughness = 0.95; m.emission_enabled = true; m.emission = Color(1.0, 0.56, 0.2); m.emission_energy_multiplier = 0.0
+		var p := MeshInstance3D.new(); p.mesh = panes; p.material_override = m; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(p); _panes.append([s, m])
 
 ## the lord's castle: the player's own castle as it may one day stand (stage 30), far off on its hill
 func lords_castle(ps: PackedScene, p: Vector3, yaw: float, k: float) -> void:
@@ -296,11 +346,20 @@ func update(dt: float) -> void:
 	for L in lamps:
 		if not L.n.is_visible_in_tree(): continue
 		L.on = move_toward(L.on, L.want, dt * (2.2 if L.want > L.on else 5.0)); _lamp_show(L)
+	if houses and houses.visible:
+		for q in _panes:
+			var on := 0.0
+			for L in lamps: if is_same(L.get("house"), q[0]): on = maxf(on, L.on)
+			q[1].emission_energy_multiplier = on * 1.5
 	for k in people:
 		var Q: Puppet = people[k]
 		if Q.n.visible and Q.lids[0][0].visible:
 			var hq := Q.sk.get_bone_global_pose(Q.bi.head)
 			for q in Q.lids: q[0].transform = hq * q[1]
+	for k in people:
+		var Q: Puppet = people[k]
+		if not Q.gape.is_empty() and Q.gape[0].visible: Q.gape[0].transform = Q.sk.get_bone_global_pose(Q.bi.head) * Q.gape[1]
+		if not Q.drop.is_empty() and Q.drop[0].visible: Q.drop[0].transform = Q.sk.get_bone_global_pose(Q.bi.head) * Q.drop[1]
 	for P: Puppet in lambs:   # the eyes ride on the head (set here, after the pose: an attachment would trail a frame)
 		if not P.n.visible: continue
 		var hp := P.sk.get_bone_global_pose(P.bi.head)

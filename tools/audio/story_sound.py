@@ -2,6 +2,7 @@
 """The opening story's score and sounds, made from nothing but numpy. Run: python3 tools/audio/story_sound.py [names...]
 Writes assets/sfx/story/*.ogg (needs ffmpeg). Played by scripts/game/story.gd, which cues the score in five pieces, because the two
 holds are as long as the player makes them:
+  dawn, crickets, hush   the air of a morning, a night, and a night when nothing sings any more
   box_00..13  the winding: one note of the main theme per click of the key
   morning     from the moment he wakes: the theme on a music box, the valley opens round it, the key runs down (27.1 s to the stop)
   fall        from the key turning backwards: drone, drums, the drop to nine lanterns, the walk to your door (23.1 s)
@@ -202,7 +203,28 @@ def tread():
         at = rng.uniform(0.4, 14.5); f = rng.choice([380, 520, 610, 890]); z = T(0.22); M.add((np.sin(TAU * f * z) + 0.6 * np.sin(TAU * f * 2.76 * z)) * np.exp(-z * 34), at, 0.10 * min(1, at / 6) * min(1, (16 - at) / 6), rng.uniform(-0.9, 0.9), 0.9)
     return M.out(1.8, 1400)
 
-SCORE = {"morning": (morning, -21), "fall": (fall, -19), "bell": (bell, -26), "stand": (stand, -18)}
+def breeze(n, c=420, lo=0.35):
+    t = T(n); g = lo + (1 - lo) * np.interp(t, np.linspace(0, n, max(4, int(n / 1.7))), rng.uniform(0, 1, max(4, int(n / 1.7)))); return band(noise(n), c, 0.9) * g
+def chirp(kind):
+    """one call of a small bird"""
+    if kind == 0:   # a bush warbler: one long pure note, then a flourish
+        a = T(0.85); b = T(0.3); y = np.sin(TAU * 1720 * a) * env(len(a), 0.35, 0.03); f = 2300 + 1500 * np.sin(np.pi * b / 0.3) * np.where(b < 0.12, 1, 0.45); return np.concatenate([y * 0.7, np.sin(TAU * np.cumsum(f) / SR) * env(len(b), 0.02, 0.08)])
+    out = []; k = rng.integers(3, 7); f0 = rng.uniform(3300, 4700)
+    for i in range(k): d = rng.uniform(0.045, 0.08); t = T(d); out += [np.sin(TAU * np.cumsum(f0 * (1 + rng.uniform(-0.22, 0.22) * t / d)) / SR) * env(len(t), d / 3, d / 2), np.zeros(int(rng.uniform(0.03, 0.07) * SR))]
+    return np.concatenate(out)
+def dawn():
+    n = 26.0; M = Mix(n); e = env(int(n * SR), 0.8, 5.0); M.add(breeze(n) * e, 0, 0.5, -0.2, 0); M.add(breeze(n, 900) * e, 0, 0.25, 0.4, 0)
+    for at, k, p, g in [(1.0, 0, 0.45, 0.9), (2.9, 1, -0.6, 0.45), (4.3, 1, 0.2, 0.3), (5.6, 0, -0.35, 0.6), (7.6, 1, 0.7, 0.4)] + [(rng.uniform(9, 23), 1, rng.uniform(-0.8, 0.8), rng.uniform(0.15, 0.4)) for _ in range(9)] + [(14.0, 0, 0.5, 0.4)]: M.add(chirp(k), at, 0.5 * g, p, 1.1)
+    return M.out(1.6, 5200)
+def crickets():
+    n = 14.0; M = Mix(n)
+    for f, r, p, g, ph in [(4350, 2.6, -0.5, 1, 0), (4620, 2.9, 0.6, 0.7, 1.3), (3900, 2.2, 0.1, 0.45, 2.0)]:
+        t = T(n); trill = np.clip(np.sin(TAU * 27 * t), 0, 1) ** 1.5; call = np.clip(np.sin(TAU * r / 2 * t + ph) * 3 - 0.6, 0, 1); M.add(np.sin(TAU * f * t) * trill * call * env(len(t), 0.7, 0.4), 0, 0.3 * g, p, 0.5)
+    M.add(breeze(n, 300) * env(int(n * SR), 0.5, 0.4), 0, 0.25, 0, 0); return M.out(1.2, 5000)
+def hush():
+    n = 16.0; M = Mix(n); e = env(int(n * SR), 0.5, 4.0); M.add(breeze(n, 260, 0.5) * e, 0, 0.8, 0, 0.2); M.add(breeze(n, 640, 0.1) * e, 0, 0.35, -0.3, 0.3); return M.out(1.5, 2400)
+
+SCORE = {"dawn": (dawn, -33), "crickets": (crickets, -35), "hush": (hush, -36), "morning": (morning, -21), "fall": (fall, -19), "bell": (bell, -26), "stand": (stand, -18)}
 SOUNDS = {"bell_ring": lambda: one(crotal(), 0.25), "bleat": lambda: one(bleat(), 0.2), "lamp": lambda: one(lampon(), 0.3), "snuff": lambda: one(snuff(), 0.2), "grind": lambda: one(grind(), 0.3),
           "step": lambda: one(step(), 0.1), "hoof": lambda: one(hoof(), 0.35), "tread": tread}
 notes = [m for m, _ in A[:14]]

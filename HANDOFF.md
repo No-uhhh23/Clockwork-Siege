@@ -922,7 +922,7 @@ goes to the title. No placeholder scene is left.
   2.4 s slow-mo + bars. Music.defeat() now ignores a second call. O / I call UI.openCastle / openWeapons when those exist.
   Tests: `tests/dev_test.gd` (DEV PASS), game_test now covers the breach. Shots: `tests/game_shots.gd -- --out=shots/game`.
 - **Opening story (Dec 22, replaces Chunk 3's slideshow)**: `KsStory` (`scripts/game/story.gd`, `Game.story`) plays once at realm 1's first
-  battle, on the battlefield itself, ~90 s: you wind Mochi, the clockwork lamb your little sister Suzu loves; forty-one lanterns light in the
+  battle, on the battlefield itself, ~93 s: you wind Mochi, the clockwork lamb your little sister Suzu loves; forty-one lanterns light in the
   valley; the Iron Shogun steals the Heart, the key turns backwards and Mochi walks off red-eyed; the valley falls to nine lanterns; "She asks
   when he is coming home." / "This morning, he did."; you raise your lantern, the others light theirs, title, control.
   * One verb, HOLD (left mouse / E / Space / pad A): winds him, does nothing once the key has turned, lights the last lantern. Every hold
@@ -931,14 +931,21 @@ goes to the title. No placeholder scene is left.
     while Game holds its sim. `SAVE.story.intro` = `KsStory.VER` (2) once seen; an old save's 1 (V6.2's slideshow) plays it again.
   * `scripts/game/story_set.gd` (`KsStorySet`) = the stage: `MOODS` (hours of light: sky, sun, ambient SH, fog, saturation, ink range), lanterns,
     puppets and their faces, houses, the lord's castle (stage_30). `restore()` puts the realm's own light back (game_test checks it).
-  * Models `assets/models/story` (6, 5 MB) by `tools/models/build_story.js`; sounds and score `assets/sfx/story` by `tools/audio/story_sound.py`
+  * Models `assets/models/story` (7, 6 MB) by `tools/models/build_story.js`; sounds and score `assets/sfx/story` by `tools/audio/story_sound.py`
     (numpy only). The score comes in five cues because the holds vary in length; the game's theme, one note per click of the key.
   * Loading: nothing before it starts. Its models are read by the loader's threads during the first black second and a half.
   * Looking at it: `tests/story_shot.gd` (stills, numbered frames, or a film with sound).
   * Your hut's fence opens toward +Z while the story needs a gate (`_gate()`: the walls' own holes material; `Walls.push()` shuts it again),
     the ground's puddles are dry (`KsStorySet._puddles`), and `_fill()` puts one warm light on whoever a picture is about.
   * Stray white discs in blurred pictures: a sliver of the castle at a silhouette read absurd colours from outside its triangle;
-    ks_castle_holes now clamps what it reads. Three rounds with a critic agent on rendered frames (last: pull 8, clarity 8, ending 8 of 10).
+    ks_castle_holes now clamps what it reads.
+  * The valley's farmhouses are the story's own (`assets/models/story/house`, `tools/models/story/house.js`); their paper windows
+    (`KsStorySet.WINDOWS`) go dark with their lanterns. `_air()` lays one bed of place sound at a time: dawn, crickets, hush.
+  * Faces: `face()`, `hope(P, k)` (hope falling into tears), `cry(P, k)` (open mouth), `tear(P, k)`. The burst door is `_door_bits()`.
+  * Ending: `STAND` places the eight neighbours, `SHE` / `HE` where Suzu and Mochi stop; she rings his bell and his eyes are gold for a second.
+  * Pictures are read back one frame late now that rendering has its own thread: `story_shot.gd` waits for two `frame_post_draw`.
+  * Critic (fresh eyes, film with sound timing): first round pull 8, clarity 7.5, visuals 7.5, framing 7, characters 6.5, sound 7.5, ending 6.5;
+    second, after fixes, 8, 8, 7.5, 7, 7, 8, 6.5. Its biggest notes (gold eyes in close-up, closer last stand, darker dawn) were fixed after it, not scored.
   * Found on the way, fixed for the whole game: stray black dots on roof edges (vertex colours read below zero at antialiased edges, and a
     normalize of nothing in ks_castle_holes); never raise an interpolated colour to a power without `max(c, 0)`.
 - **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge
@@ -1462,7 +1469,12 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   realm 1: 5 of 6 held before, 4 of 6 after (lost at waves 14 / 21, 25); realm 6 (level 40): 2 of 2 before (waves 24-25), 1 of 1 after (wave 25),
   realm 11 (level 65): 5 of 6 before, 3 of 4 after (each lost one at wave 18). Too few runs to see a small difference. An earlier build of this work,
   without SWEEP_WIDE and the landmarks, held 2 of 2 in realms 1 and 6 and 0 of 2 in realm 11 (both lost at wave 21).
-- **First waves** with no tower at all (`--solo`): waves 1-2 leave the castle at 95-100%, wave 3 at 36-61% (71-86% before; 2 runs each).
+- **First waves** with no tower at all (`--solo --waves=3`, realm 1): the castle's lowest point in wave 3, mean of the runs, and how often it fell:
+  before (d8e7f49) 58%, 4 of 24; with the staff 35%, 9 of 24; with `Castle.open_ease` 59%, 2 of 16. Before, he really held the full katana and
+  its white slashes (8 m of reach) from the first second. More damage (every early foe already dies in one hit), quicker cuts, a wider sweep or 20%
+  fewer foes did not make up for that reach; blows on the castle now count x0.55 in waves 1-5 of realm 1, rising to x1 at wave 10. One run varies by
+  30 points: use 12 or more. The scripted captain used to push at foes through the castle wall (fixed Dec 22), so the realm runs above, made
+  before that fix, are pessimistic for both sides.
 - **Other progression**, looked at in the same runs, unchanged: towers reach forms at waves ~10 and ~20, vows from wave ~26, all 8 vowed by wave 41 in realm 1,
   then stars (71 by wave 46); castle +3 stages in realm 1, +2 to 5 in half of realm 6 / 11; gold is spent as it comes (rarely over 1000 in hand); Weapon
   Upgrades 18-20 by wave 30 in realm 1, 5-9 by wave 25 later on. Not simulated: a whole campaign in one save, NG+, the forge's tempering.
