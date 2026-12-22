@@ -50,16 +50,16 @@ func _ready() -> void:
 	od_bar = Control.new(); od_bar.custom_minimum_size = Vector2(250, 20); od_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	od_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	od_bar.draw.connect(_draw_od)
-	od_key = Kit.rich("[key]Space[/key]", 15); od_key.custom_minimum_size.x = 64; od_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	od_key = Kit.rich("[key]Space[/key]", 20); od_key.custom_minimum_size.x = 72; od_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	od_k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for c in [od_k, od_c, od_bar, od_key]: h.add_child(c)
 	od_box.add_child(h)
 	od_box.anchor_left = 0.5; od_box.anchor_right = 0.5; od_box.anchor_top = 1; od_box.anchor_bottom = 1
 	od_box.offset_left = -235; od_box.offset_right = 235; od_box.offset_top = -64; od_box.offset_bottom = -24
 	add_child(od_box)
-	up_l = Kit.on_world(Kit.rich("", 15, Kit.GOLD2)); up_l.custom_minimum_size.x = 420
+	up_l = Kit.on_world(Kit.rich("", 20, Kit.GOLD2)); up_l.custom_minimum_size.x = 680
 	up_l.anchor_left = 0.5; up_l.anchor_right = 0.5; up_l.anchor_top = 1; up_l.anchor_bottom = 1
-	up_l.offset_left = -210; up_l.offset_right = 210; up_l.offset_top = -102; up_l.offset_bottom = -72
+	up_l.offset_left = -340; up_l.offset_right = 340; up_l.offset_top = -109; up_l.offset_bottom = -72
 	add_child(up_l)
 	dur_bar = Kit.pbar(1.0, Color("#47a8ff"), 6, 240)
 	dur_bar.anchor_left = 0.5; dur_bar.anchor_right = 0.5; dur_bar.anchor_top = 0.5; dur_bar.anchor_bottom = 0.5
@@ -81,7 +81,7 @@ func _ready() -> void:
 	clickaim.anchor_left = 0.5; clickaim.anchor_right = 0.5; clickaim.anchor_top = 0.5; clickaim.anchor_bottom = 0.5
 	clickaim.offset_left = -120; clickaim.offset_right = 120; clickaim.offset_top = 40; clickaim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(clickaim)
-	hop = Kit.on_world(Kit.rich("", 17, Color("#e8fbff"))); hop.custom_minimum_size.x = 320; hop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hop = Kit.on_world(Kit.rich("", 26, Color("#e8fbff"))); hop.custom_minimum_size.x = 480; hop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hop)
 	_offs.append(Bus.on("possessHit", func(w = false, _b = null, _c = null): _hit = 0.22; _hs = bool(w)))
 	_offs.append(Bus.on("possessKill", func(n = 0, _b = null, _c = null):
@@ -158,7 +158,7 @@ func update(dt: float) -> void:
 	if _k.get("up") != uk:
 		_k.up = uk
 		up_l.text = "[center]%s[key]U[/key]     [ico=m_up] Upgrade [b]%s[/b] [key]G[/key][/center]" % ["[color=#ffd27a]▲ Evolve ready[/color] " if can_up else "[color=#bdb19b]▲ Evolve[/color] ", Kit.fmt(ec)]
-		up_l.text = Kit.markup(up_l.text, 15)
+		up_l.text = Kit.markup(up_l.text, 20)
 		up_l.modulate.a = 1.0 if Loot.gold >= ec or can_up else 0.6
 	# heat / spin-up
 	var spin: bool = bool(t.st.get("spin", false))
@@ -194,5 +194,5 @@ func _hop_tag(P: Node, _t: Variant) -> void:
 		at = Cam.to_screen(0, float(Castle.y) + float(Castle.top) + 2, 0)
 	hop.visible = txt != "" and at != null
 	if not hop.visible: return
-	if _k.get("hop") != txt: _k.hop = txt; hop.text = Kit.markup("[center]%s[/center]" % txt, 17)
-	hop.position = Vector2(clampf(at.x, 180, size.x - 180) - 160, clampf(at.y, 120, size.y * 0.42) - 26)
+	if _k.get("hop") != txt: _k.hop = txt; hop.text = Kit.markup("[center]%s[/center]" % txt, 26)
+	hop.position = Vector2(clampf(at.x, 260, size.x - 260) - 240, clampf(at.y, 120, size.y * 0.42) - 26)
