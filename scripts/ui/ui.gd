@@ -1086,7 +1086,9 @@ func _card(c: Dictionary, i: int) -> Button:
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if c.has("pic"): preview.get_tex(c.pic[0], c.pic[1], KsPicSet.to(pic))
-	else: pic.texture = Kit.tex(c.get("ico", "kobo")); pic.modulate = col
+	else:
+		pic.texture = Kit.tex(c.get("ico", "kobo")); pic.modulate = col
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # the 512 px card symbols (s_*.svg) shrink cleanly
 	v.add_child(pic)
 	var nm := Kit.hbox(8, [Kit.label(c.get("name", ""), 20, Kit.PAPER)])
 	if c.get("jp"): nm.add_child(Kit.label(c.jp, 16, col, Kit.jp))
