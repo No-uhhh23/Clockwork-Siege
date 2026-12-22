@@ -101,6 +101,18 @@ static func lut(gr: Dictionary) -> ImageTexture3D:
 		# Forward+ looks the LUT up with the sRGB-encoded colour; Compatibility (checked on screen) with the LINEAR colour
 		lin[i] = (u if rg <= 1.0 else (u / 12.92 if u <= 0.04045 else pow((u + 0.055) / 1.055, 2.4))) * rg * ex
 	var imgs: Array[Image] = []
+	var nat := KsMath.nat()
+	var slices: Array = nat.lut(lin, sat, con, tint, lift) if nat else _slices_gd(lin, sat, con, tint, lift)
+	for data: PackedByteArray in slices: imgs.append(Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, data))
+	var t := ImageTexture3D.new()
+	t.create(Image.FORMAT_RGBA8, N, N, N, false, imgs)
+	_luts[key] = t
+	return t
+
+## KsLoad.lut (native/src/ks_load.cpp) does the same: change both, then load_test
+static func _slices_gd(lin: PackedFloat32Array, sat: float, con: float, tint: Vector3, lift: Vector3) -> Array:
+	var N := lin.size()
+	var out: Array = []
 	for bz in N:
 		var data := PackedByteArray(); data.resize(N * N * 4)
 		var o := 0
@@ -108,11 +120,8 @@ static func lut(gr: Dictionary) -> ImageTexture3D:
 			for rx in N:
 				var c := _grade(Vector3(lin[rx], lin[gy], lin[bz]), sat, con, tint, lift)
 				data[o] = c.r8; data[o + 1] = c.g8; data[o + 2] = c.b8; data[o + 3] = 255; o += 4
-		imgs.append(Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, data))
-	var t := ImageTexture3D.new()
-	t.create(Image.FORMAT_RGBA8, N, N, N, false, imgs)
-	_luts[key] = t
-	return t
+		out.append(data)
+	return out
 
 ## Forward+ tonemaps from a float buffer, so the LUT can span HDR_RANGE; Compatibility stores 8 bits before it, so there the
 ## LUT spans 0..1 (highlights clip a little early) and is indexed by the linear colour (lut() above)

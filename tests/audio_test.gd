@@ -22,6 +22,10 @@ const OPTIONAL := []
 
 var fails: Array = []
 
+func wait(sec: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < sec * 1000.0: await process_frame
+
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		fails.append(what)
@@ -74,25 +78,53 @@ func _init() -> void:
 	await process_frame
 	await process_frame
 	check(sfx.stats.played - n2 <= 9, "fight burst not limited (%d)" % (sfx.stats.played - n2))
-	# 3. stingers for every track
+	# 3. every stinger exists, and every piece of the score has its layers, all the same length, looping
 	var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/music/stings/stings.json"))
-	check(st.size() == 13, "stinger tracks: %d (want 13)" % st.size())
-	for id in st:
-		for nm in ["waveStart", "levelUp", "_victory", "_defeat"]:
-			check(st[id].has(nm), "no stinger %s for %s" % [nm, id])
+	var seq: Dictionary = root.get_node("KsData").table("sting_seq")
+	for nm in seq.keys() + ["_defeat", "_lift", "victory"]:
+		if seq.has(nm) and seq[nm].parts.all(func(p): return p[0] == "~arp"): continue
+		check(st.has(nm) and ResourceLoader.exists("res://assets/music/stings/%s.ogg" % nm), "no stinger %s" % nm)
+	check(music.SCORE.size() == 15, "score: %d pieces (want 12 realms + 3 bosses)" % music.SCORE.size())
+	for id in music.SCORE:
+		for l in music.SCORE[id].layers:
+			var s := load("res://assets/music/score/%s_%s.ogg" % [id, l]) as AudioStreamOggVorbis
+			check(s != null and s.loop and absf(s.get_length() - music.SCORE[id].dur) < 0.002, "layer %s_%s missing, not looping or the wrong length" % [id, l])
 	# 4. the music director
 	music.title()
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 1500:
 		await process_frame
 	check(music.cur != null and music.mode == "title", "title music not playing")
-	music.feed.merge({"active": true, "state": "wave", "threat": 30.0, "wall": 5, "kills": 0}, true)
+	music.feed_auto = false
+	music.want_map(0)
+	music.feed.merge({"active": true, "state": "between", "between_t": 60.0}, true)
 	music.battle()
-	await process_frame
+	await wait(4.0)
+	check(music.cur != null and music.cur.T.id == "kofu", "realm 1's piece not playing")
+	check(music.heat < 0.1 and music.cur.g.drive < 0.01 and music.cur.g.calm > 1.0, "calm: only the calm layer (%s)" % music.state())
+	music.feed.merge({"state": "wave", "threat": 30.0, "wall": 2}, true)
+	await wait(7.0)
+	check(music.cur.g.drive > 0.7 and music.cur.g.war > 0.6 and music.cur.g.epic < 0.01, "a solid fight: drive + war (%s)" % music.state())
+	music.feed.merge({"castle_hit": true, "gate_low": true}, true)
+	music.surge()
+	await wait(4.5)
+	check(music.cur.g.epic > 0.8, "a surge brings the full orchestra (%s)" % music.state())
 	music.feed.boss_frac = 0.8
-	for i in 30:
-		await process_frame
-	check(music.want == "D", "boss should want the climax (want %s)" % music.want)
+	await wait(3.0)
+	check(music.cur.T.id == "oni" and music.cur.g.b1 < 0.01, "the boss's own piece (%s)" % music.state())
+	music.feed.boss_frac = 0.2
+	await wait(3.0)
+	check(music.cur.g.b1 > 0.9 and music.cur.g.b2 > 0.9, "a dying boss: every layer (%s)" % music.state())
+	music.surge_t = 0.0
+	music.feed.merge({"boss_frac": null, "state": "between", "threat": 0.0, "wall": 0, "castle_hit": false, "gate_low": false}, true)
+	await wait(16.0)
+	check(music.cur.T.id == "kofu" and music.cur.g.war < 0.05 and music.cur.g.epic < 0.01 and music.heat < 0.12, "it cools off again (%s)" % music.state())
+	music.hold(true)
+	await wait(1.5)
+	check(music.cur == null and music.voices.is_empty(), "hold() silences the score")
+	music.hold(false)
+	await wait(1.0)
+	check(music.cur != null and music.cur.T.id == "kofu", "hold(false) starts it again")
 	check(music.sting("levelUp"), "levelUp stinger refused")
 	music.victory()
 	await process_frame
@@ -100,7 +132,7 @@ func _init() -> void:
 	music.defeat()
 	await process_frame
 	check(music.mode == "defeat", "defeat")
-	print("AUDIO ", "PASS" if fails.is_empty() else "FAIL", ": %d sound names, %d takes, %d Bus events, %d stinger tracks" % [V62_SOUNDS.size(), takes, evs.size(), st.size()])
+	print("AUDIO ", "PASS" if fails.is_empty() else "FAIL", ": %d sound names, %d takes, %d Bus events, %d stingers" % [V62_SOUNDS.size(), takes, evs.size(), st.size()])
 	for f in fails:
 		print("  - ", f)
 	quit(0 if fails.is_empty() else 1)

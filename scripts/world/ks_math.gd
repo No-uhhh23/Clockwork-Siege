@@ -2,6 +2,15 @@ class_name KsMath
 ## V6.2's core helpers (game.js section 01) where the port must match the original bit for bit:
 ## mulberry32, makeNoise2D (seeded value noise), fbm2, smoothstep, colour mixing. Static only.
 
+## the C++ half of a map's load (native/src/ks_load.cpp, KsLoad), or null: then the GDScript next to each call does the same
+## work, slower. native_on = false forces the GDScript (tests/load_test.gd compares the two).
+static var native_on := true
+static var _nat: Object = null
+static func nat() -> Object:
+	if not native_on: return null
+	if _nat == null and ClassDB.class_exists(&"KsLoad"): _nat = ClassDB.instantiate(&"KsLoad")
+	return _nat
+
 ## mulberry32(seed): returns a Callable that yields floats in [0, 1), the same sequence as V6.2.
 static func mulberry32(seed: int) -> Callable:
 	var st := [seed & 0xffffffff]

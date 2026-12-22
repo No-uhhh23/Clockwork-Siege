@@ -335,15 +335,9 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 			p = Node3D.new(); p.name = "CaptainField"; get_tree().root.add_child(p)
 		parent = p
 	_root = parent
-	var Ca := _n("Castle")
-	tier = clampi(tier_ if tier_ > 0 else (int(Ca.level) if Ca else 1), 1, 6)
-	kills = 0
-	stage = stage_ if stage_ > 0 else look_stage()
+	_measure(tier_, stage_)
 	rig = CapRig.new()
-	var lk := gear_look()
-	_look_key = lk
-	sync_blade()
-	if lk != "": rig.load_look(stage, arms.weapon_id(), "looks", lk)
+	if _look_key != "": rig.load_look(stage, arms.weapon_id(), "looks", _look_key)
 	else: rig.load_look(stage, arms.weapon_id())
 	parent.add_child(rig.root)
 	trail = CapTrail.new()
@@ -358,6 +352,22 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 	x = at.x; z = at.z; y = ground_y(x, z); yaw = 0.0; vy = 0.0; air = false; mode = "idle"; act = null; combo_n = 0
 	_ps_on = false
 	pose(0.0, 0.0)
+
+## his castle tier, the look his gear gives him and his blade
+func _measure(tier_ := 0, stage_ := -1) -> void:
+	var Ca := _n("Castle")
+	tier = clampi(tier_ if tier_ > 0 else (int(Ca.level) if Ca else 1), 1, 6)
+	kills = 0
+	stage = stage_ if stage_ > 0 else look_stage()
+	_look_key = gear_look()
+	sync_blade()
+
+## the title: nobody sees him, but the menus over it show his numbers and his picture. Everything spawn sets but his body
+func stay_home() -> void:
+	despawn()
+	_measure()
+	refresh_stats()
+	hp = hp_max; mode = "idle"
 
 func despawn() -> void:
 	if pilot != null: set_pilot("")
