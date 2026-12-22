@@ -22,7 +22,6 @@ GN = 'fire/Prepared SFX Library/'
 SW = 'swishes/swishes/swish-'
 UN = 'rpg/RPG Sound Pack/battle/sword-unsheathe'
 EQ3 = 'oga/equipment-clicks-iii/equipment_clicks3.wav'
-WI = 'oga/medieval-sound-effects-weapon-impacts/medieval-weapons-impacts.ogg'
 
 RECIPES = {}
 def R(key, takes, lk, voices=4, win=0.06, pitch=0.04, pk=1.0, press=4.0, size=0.7, wet=-17, duck=None, o=0.06, bal=(0.28, 0.34)):

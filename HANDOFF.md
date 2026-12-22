@@ -717,6 +717,25 @@ energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard)
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Untuned by ear: check on Noah's PC.
 
+### Weapon feel and weapon sounds (thread "Make every weapon satisfying to use", Dec 22)
+Every weapon the captain holds has its own swing, hit, shot, reload and arts sounds (89 keys, 317 takes) and its own kick.
+- **Which sound**: `scripts/captain/cap_snd.gd` (CapSnd). `voice(C)` = Stick, Bok, Kat, Evo, Axe, Ham or Auto (his automaton); `swing / hit / kill / shot`
+  pick the key. The first foe of a swing gets the whole hit, the ones behind it 55 %. Plates and wood add the old `cutHit` under it.
+  Swings start `SWING_LEAD` 0.07 s before the blade lands, because they swell for 0.1 s.
+- **Kick**: `Captain.view_kick(up, left, roll, fov)` = a sprung turn of the view on top of Cam's shake / push. It never moves his aim (`aim_point` uses
+  `aim_dir`, the view without it), shrinks through a scope, follows the Screen shake setting and is off with reduced motion. Numbers per shot:
+  `CapSnd.RECOIL`; per blow: `Captain.FEEL` (stop, shake, push). Felling something large holds the frame 35 ms longer.
+- **Sounds**: `tools/sfx/build_weapons.py` -> `assets/sfx/weapons` + `sfx_weapons.json`, sources in `tools/sfx/SOURCES_WEAPONS.md` (all CC0).
+  A new key needs `lv` in its entry (that is what lets `Sfx.play("<key>")` find it).
+- **Own bus**: possessed weapon sounds go through `SfxOwn`, not SfxMix, whose compressor flattened a musket to the level of a knife. Measured in the real
+  mix: blows and shots now sit 6-9 dB over the music (they were 0-3 dB), peak 0.82, no clipping.
+- **Fixed**: his arrows, bullets and throwables landed without sound or hit marker (Combat looked for `Arms.src`, which never existed); firing the bow
+  without a pause skipped the nock and draw sounds.
+- **Warm-up**: only the weapon in his hands gets decoders ahead (`CapSnd.watch` -> `Sfx.warm_keys`, one take a frame).
+- **Test**: `tests/weapon_feel.gd` uses all 31 weapons, forms and throwables on real foes and checks each one's sounds, hit markers and kick (split it with
+  `-- --only=a,b`); with `--audio` under Movie Maker it renders the real mix quickly, `--log` prints when each sound plays.
+- Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
+
 ## Bosses, Giants, Spill, Heart wardens (thread "Port bosses, giants and titans")
 
 V6.2 section 21 (game.js 30336-31217) + batch 46 SPILL + batch 37b HeartBoss, V6.2 names in snake_case, every tuning number kept.
