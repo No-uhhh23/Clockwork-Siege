@@ -963,7 +963,7 @@ func _s_stand(tt_: float, dt: float) -> void:
 	# in front of you all while you lift it; at her shoulder, looking at him; behind you, looking out where you look, and slowly in
 	var k := ez(tt_ / 5.5); var c := me + Vector3(0, lerpf(1.25, 1.42, k), 0)
 	if li < CUT_A:
-		var az := yaw + lerpf(0.34, 0.16, k); var d := lerpf(4.7, 5.4, k); shoot(c + Vector3(sin(az) * d, -0.55, cos(az) * d), c, 42.0)
+		var az := yaw + lerpf(0.34, 0.16, k); var d := lerpf(5.35, 5.6, k); shoot(c + Vector3(sin(az) * d, -0.55, cos(az) * d), c, 42.0)
 	elif li < CUT_B:
 		var hm: Vector3 = _mochi.world("head", Vector3(0, 0.0, 0.05)); var hs: Vector3 = sz.world("head", Vector3(0, 0.05, 0)); var to := hm - hs; to.y = 0.0; to = to.normalized(); var sd := Vector3(to.z, 0, -to.x); var q := ez((li - CUT_A) / (CUT_B - CUT_A))
 		shoot(hs - to * lerpf(1.1, 0.75, q) + sd * 0.66 + Vector3(0, 0.26, 0), hm + sd * -0.2 - Vector3(0, 0.14, 0), lerpf(28.0, 23.0, q))
