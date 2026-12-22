@@ -1129,6 +1129,18 @@ mark / death when it is born and nothing per frame (Chromebook first).
   does it ask World.water_at). Surge (cloud, paired old/new runs, 400 foes + 10 towers): Combat.update 2.6 -> 1.8 ms a step.
   What is left in Combat is mostly the hits themselves (damage, kills, blooms: ~0.4 ms), trails/FX and render.
   towers_battle_test's "charge dealt" check is luck (the spirit charge only hurts foes it meets); it fails now and then, before too.
+- **Troops in C++ (Dec 22, thread "Remove lag from barracks in surges")**: ten reinforced barracks field ~98 troops, and each cost ~110 us a step in
+  GDScript (Towers.update 12-14 ms, Units.update 6-7 ms). `KsTroops` (native/src/ks_troops.cpp): `separate`, `push` (solid_push up to the outer
+  wall's ring) and `think` (Units._think: timers, holding foes, intercept, steering, facing for a living warrior or automaton nobody
+  leads; roamers, led / royal / rallied squads and the dead stay in GDScript). `KsCrowd.step_troops` = Crowd's troop half,
+  `KsFoeStep.firsts` = a squad's targets in one search. Units: `_see_world` once a step, `_squad` once a squad, `_act` = shooting and
+  striking (GDScript for all). GDScript stays reference and fallback (`Units.native_on`): mirror any change to `_think`, `steer`, `separate`,
+  `solid_push` or Crowd's troop loop in C++, then compare `surge_fx_profile --barracks=9` with and without `--troops=gd` in a parity copy.
+  Cloud, 380 foes + 10 barracks, same thread setting, step + frame: plain ~35 -> ~23 ms, vowed ~33 -> ~21 (Towers 12.5 -> 5.3, Units 6 -> 1.6).
+  What is left is mostly their hits, kills and effects. Equally near targets now go to the first in the foe list (V6.2's stable sort); the old
+  sort picked arbitrarily, so give the old copy that rule before comparing checksums. Vowed battles rarely flip between two
+  checksums, on the old code too (cause not found): repeat a mismatch on both sides before blaming a change.
+  **Timing headless since the separate render thread**: it adds ~4-6 ms a step there (Combat, FX, Loot); compare with `--render-thread safe`.
 - **Clean edges (Dec 22)**: jagged grass / fence edges came from ink.gdshader (the depth picture has no anti-aliasing, so its lines were dotted
   steps drawn over the smoothed picture). It now adds four soft line directions and skips shapes a pixel or two wide. White sparkles on
   shaded silhouettes: ks_cel's highlight divided by a view angle near 0, now floored at 0.12. Dotted shadow edges: `sun.shadow_blur` 0.5
