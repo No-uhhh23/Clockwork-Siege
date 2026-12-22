@@ -102,7 +102,7 @@ func _send(mmi: MultiMeshInstance3D, b: PackedFloat32Array, n: int) -> void:
 
 ## The distance meshes, coarser and coarser (none, one or two), from the importer's LODs. HD models (tools/models) step down faster:
 ## about 28% and 13% of their triangles, so a far horde costs no more than it did with V6.2's shapes.
-static func _far_meshes(mesh: Mesh, bake := false) -> Array[Mesh]:
+static func _far_meshes(mesh: Mesh, bake := false, piece := 0.015) -> Array[Mesh]:
 	var out: Array[Mesh] = []
 	if mesh.has_meta(&"far"):   # baked by models_pack.gd: nothing to read back from the GPU
 		for m: Mesh in mesh.get_meta(&"far"): out.append(m)
@@ -121,7 +121,7 @@ static func _far_meshes(mesh: Mesh, bake := false) -> Array[Mesh]:
 		if picks.size() == 2: break
 		want = c * 0.6
 	var arr := mesh.surface_get_arrays(0)
-	for n in picks.size(): out.append(_lod_mesh(mesh, picks[n], arr, bake, picks[n - 1] if n else 0))
+	for n in picks.size(): out.append(_lod_mesh(mesh, picks[n], arr, bake, picks[n - 1] if n else 0, piece))
 	return out
 
 const HD_IDX := 7000 * 3     # more indices than this = an HD model
@@ -138,14 +138,14 @@ static func _lods(mesh: Mesh) -> Array:
 	return out
 
 ## The model with LOD i's triangles, holding only the vertices they use.
-static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false, finer := 0) -> ArrayMesh:
+static func _lod_mesh(mesh: Mesh, i: int, src: Array = [], bake := false, finer := 0, piece := 0.015) -> ArrayMesh:
 	var sd: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 	var l: Dictionary = sd.lods[i - 1]
 	var idx := _lod_idx(sd, i)
 	var arr: Array = (src if src.size() else mesh.surface_get_arrays(0)).duplicate()
 	var fmt: int = mesh.surface_get_format(0)
 	if not bake: fmt &= ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
-	if bake and finer > 0: idx = _keep_parts(mesh, arr, idx, _lod_idx(sd, finer))
+	if bake and finer > 0: idx = _keep_parts(mesh, arr, idx, _lod_idx(sd, finer), piece)
 	if bake: idx = _keep_glow(mesh, arr, idx)
 	var am := _subset(arr, idx, fmt)
 	am.set_meta(&"err", float(l.edge_length))
@@ -181,7 +181,7 @@ static func _lod_idx(sd: Dictionary, i: int) -> PackedInt32Array:
 
 ## The coarsest LOD can lose whole limbs or a head of a foe made of separate pieces (its shadow too). A piece worth seeing that lost most
 ## of its surface gets the finer distance mesh's triangles back.
-static func _keep_parts(mesh: Mesh, arr: Array, idx: PackedInt32Array, fine: PackedInt32Array) -> PackedInt32Array:
+static func _keep_parts(mesh: Mesh, arr: Array, idx: PackedInt32Array, fine: PackedInt32Array, piece := 0.015) -> PackedInt32Array:
 	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var up := PackedInt32Array(); up.resize(P.size())   # union-find: vertices at one place or in one triangle are one piece
 	var at := {}
@@ -208,7 +208,7 @@ static func _keep_parts(mesh: Mesh, arr: Array, idx: PackedInt32Array, fine: Pac
 	for r in af: sum += af[r]
 	var back := {}
 	for r in af:
-		if af[r] > sum * 0.015 and ac.get(r, 0.0) < af[r] * 0.5: back[r] = true
+		if af[r] > sum * piece and ac.get(r, 0.0) < af[r] * 0.5: back[r] = true
 	if back.is_empty(): return idx
 	var out := PackedInt32Array()
 	for t in range(0, idx.size(), 3):
@@ -232,19 +232,20 @@ static func _keep_glow(mesh: Mesh, arr: Array, idx: PackedInt32Array) -> PackedI
 	return out
 
 ## The finest version of a model with at most `tris` triangles (the model itself when it is light enough or has no LODs).
-static func lod_upto(mesh: Mesh, tris: int) -> Mesh:
+static func lod_upto(mesh: Mesh, tris: int, bake := false) -> Mesh:
 	var ls := _lods(mesh)
 	if ls.is_empty() or ls[0] <= tris * 3: return mesh
 	for i in range(1, ls.size()):
-		if ls[i][0] <= tris * 3.8: return _lod_mesh(mesh, i)
+		if ls[i][0] <= tris * 3.8: return _lod_mesh(mesh, i, [], bake)
 	return mesh
 
 ## For models_pack.gd: works out an HD model's distance meshes and keeps them in the file (meta "far").
-static func bake_far(mesh: Mesh) -> void:
+## piece: a separate part of at least this share of the surface may not vanish from the coarsest one (troops are many small plates and limbs)
+static func bake_far(mesh: Mesh, piece := 0.015) -> void:
 	var ls := _lods(mesh)
 	if mesh.has_meta(&"far") or ls.is_empty() or ls[0] <= HD_IDX: return
 	var far: Array = []
-	for m in _far_meshes(mesh, true): far.append(m)
+	for m in _far_meshes(mesh, true, piece): far.append(m)
 	if far.size(): mesh.set_meta(&"far", far)
 
 ## For models_pack.gd: a very light shape for the shadow alone (meta "shadow"). Colours, glow and hard edges don't show in a shadow, so

@@ -50,8 +50,9 @@ func _ready() -> void:
 	var ab: Variant = D.table("acap_bake")
 	hands = ab.get("hands", {}) if ab is Dictionary else {}
 	_mat = ShaderMaterial.new()
-	_mat.shader = load("res://shaders/ks_vertex_pbr.gdshader")
+	_mat.shader = load("res://shaders/ks_troop.gdshader")
 	_mat.set_shader_parameter("use_instance_custom", true)
+	Enemies.setup_mat(_mat)   # the fine wear texture
 	add_child(KsHordeMesh.LateDraw.new(render, func() -> bool: return true))
 	var perf := FoeMath.sys("Perf")
 	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {}))
@@ -992,6 +993,8 @@ func _casts(k: String) -> bool: return _casters == "all" or (_casters == "big" a
 func _on_tier(_key: Variant, q: Dictionary) -> void:
 	_casters = str(q.get("casters", "all"))
 	for k in _kinds: if _kinds[k]: _kinds[k].casts = _casts(k)
+	var fine := int(q.get("detail", 2)) > 0   # the fine wear, on the squads and on the automaton the captain pilots
+	for m: ShaderMaterial in [_mat, load("res://shaders/ks_troop.tres")]: m.set_shader_parameter("detail", fine)
 
 static func _e_out(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
 static func _e_io(t: float) -> float: t = clampf(t, 0, 1); return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
