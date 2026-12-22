@@ -1,0 +1,26 @@
+// Phoenix Ray: a gilt firebird, neck stretched to breathe its ray: scaled throat, hooked beak, a crest of curling plumes, wings of three rows of
+// feathers thrown up behind, and a train of long tail plumes with burning eyes.
+(c, TW) => {
+  const { M, gun: G, out } = c, X = window.__ks.B16, L = X.towerKit(G, M, c.tier >= 4), F = TW.files.spirit(TW, G, L), own = TW.own, H2 = Math.PI / 2;
+  const go = own('#a8742a', 0.28, 1, 0.02, 'metal'), goD = own('#6e4418', 0.36, 0.95, 0, 'metal'), rd = own('#a3241a', 0.38, 0.35, 0, 'plain'), rdD = own('#5e1210', 0.42, 0.3, 0, 'plain'), fi = F.FIRE;
+  // body, neck and head in one smooth casting
+  G.mat(go); F.watch(() => G.sculpt([{ b: [[0, -0.02, -0.42], [0.24, 0.22, 0.36]] }, { s: [[0, 0.02, -0.25], [0, 0.08, 0.25], 0.23, 0.17], k: 0.12 }, { b: [[0, 0.1, 0.5], [0.185, 0.18, 0.24]], k: 0.1 }, { s: [[0.06, 0.2, 0.68], [0.17, 0.27, 0.42], 0.035, 0.03], mir: true, k: 0.03, m: rd }, { b: [[0.13, 0.03, 0.55], [0.08, 0.09, 0.12]], mir: true, k: 0.05 },
+    { b: [[0.165, 0.165, 0.565], [0.045, 0.042, 0.06]], mir: true, cut: true, k: 0.02, m: F.C.dark }], { cell: 0.034, base: true }));
+  // beak: a hooked upper half, the lower dropped open, fire in the throat
+  G.mat(rd); G.sweep([[0, 0.13, 0.64], [0, 0.135, 0.82], [0, 0.09, 1.0], [0, -0.03, 1.08], [0, -0.09, 1.05]], [0.12, 0.095, 0.062, 0.03, 0.003], { sub: 4, n: 10, flat: [0.9, 1] }); G.mat(rdD); G.sweep([[0, 0.0, 0.62], [0, -0.07, 0.78], [0, -0.13, 0.93]], [0.09, 0.062, 0.004], { sub: 4, n: 8, flat: [1, 0.55] }); G.mat(fi[1]); G.push().t(0, 0.025, 0.76).s(0.8, 0.6, 1.4).sphere(0.075).pop(); G.mat(go); for (const x of [-1, 1]) G.push().t(x * 0.07, 0.17, 0.8).sphere(0.018).pop();
+  for (const x of [-1, 1]) { G.mat(fi[0]); G.push().t(x * 0.158, 0.165, 0.57).sphere(0.04).pop(); G.mat(F.C.dark); G.push().t(x * 0.185, 0.165, 0.59).sphere(0.017).pop(); }
+  // a feather lying from p along d, face up along u: long leaf with a quill. m colours root -> tip
+  const V = HD.V, leaf = (p, d, u, len, w, ms, curl = 0.1) => { const D = V(...d).normalize(), U = V(...u), S = V().crossVectors(D, U).normalize(), N = V().crossVectors(S, D).normalize(), nv = 5, at = (a, v) => { const k = Math.sin(Math.PI * Math.pow(0.1 + v * 0.9, 0.75)) * (v > 0.98 ? 0 : 1), h = -Math.abs(a) * w * 0.3 * k + N.y * 0 + curl * v * v * len; return [0, 1, 2].map(i => p[i] + D.getComponent(i) * len * v + S.getComponent(i) * a * w * k + N.getComponent(i) * h); }; G.mat(ms[0]); G.sheet(2, nv, (q, v) => at(q * 2 - 1, v), { angle: 25, col: ms[1] ? (i) => Math.floor(i / 3) >= 3 ? ms[1] : null : null }); };
+  // scales of the breast and neck
+  for (let j = 0; j < 5; j++) for (let i = -3; i <= 3; i++) { const z = 0.32 - j * 0.15, a = (i + (j % 2) * 0.5) * 0.5, r = 0.185 + j * 0.013, s = Math.sin(a), q = Math.cos(a); leaf([s * r, 0.07 - j * 0.02 + q * r, z], [s * 0.2, 0.1 + q * 0.1, -1], [s, q, 0], 0.2, 0.075, [j % 2 ? rd : goD], 0.05); }
+  // the crest: five plumes curling forward at their tips, each with a bead of fire
+  for (let k = 0; k < 5; k++) { const x = (k - 2) * 0.055, l = 1 - Math.abs(k - 2) * 0.16; const P = [[x, 0.24, 0.45], [x * 2.2, 0.24 + 0.3 * l, 0.3], [x * 4, 0.24 + 0.55 * l, 0.02], [x * 5, 0.24 + 0.6 * l, -0.28], [x * 5.2, 0.24 + 0.46 * l, -0.44]]; G.mat(k % 2 ? rd : go); G.sweep(P, [0.03, 0.028, 0.022, 0.018, 0.012], { sub: 3, n: 6 }); G.mat(fi[1]); G.push().t(...P[4]).s(0.8, 1.2, 1).sphere(0.055).pop(); }
+  // the wings: a gilt arm, then coverts, seconds and long flight feathers fanning off it
+  for (const x of [-1, 1]) { const arm = (u) => [x * (0.17 + u * 1.12), 0.12 + Math.sin(u * 2.3) * 0.52, -0.22 - u * 0.24]; window.__ksx.swingT(G, x * 0.17, 0.12, -0.22, 0, 0, 1, 0.09, 1.7, x > 0); G.mat(go); G.sweep([0, 0.25, 0.5, 0.75, 1].map(arm), [0.085, 0.075, 0.06, 0.045, 0.02], { sub: 3, n: 8 });
+    for (const [n, len, w, dz, ms] of [[10, 0.92, 0.085, -0.03, [rd, fi[2]]], [9, 0.56, 0.085, 0.015, [go, null]], [8, 0.3, 0.075, 0.05, [rdD, null]]]) for (let k = 0; k < n; k++) { const u = (k + 0.6) / n, p = arm(u); p[2] += dz; const a = 2.75 - u * 2.35, d = [x * Math.sin(a), Math.cos(a), -0.32]; leaf(p, d, [0, 0.25, 1], len * (0.72 + 0.5 * u), w, ms, -0.12); } } G.nospin();
+  // the train: five long quills with a burning eye at the end of each, fire between them
+  for (let k = 0; k < 5; k++) { const s = (k - 2) * 0.2, q = (t, y) => [s * t * 1.25, y, -0.65 - t * 1.0], P = [q(0, -0.03), q(0.4, 0.06), q(0.8, -0.06), q(1.15 + (k % 2) * 0.15, -0.1)]; window.__ksx.swingT(G, 0, 0, -0.65, 0, 1, 0, 0.07, 1.3 + k * 0.07, k % 2 > 0); G.mat(go); G.sweep(P, [0.035, 0.026, 0.02, 0.012], { sub: 3, n: 6 }); const e = P[3]; leaf([e[0], e[1] + 0.005, e[2] + 0.18], [s * 0.6, 0.02, -1], [0, 1, 0], 0.42, 0.13, [rd], 0.05); G.mat(fi[0]); G.push().t(e[0] + s * 0.06, e[1] + 0.04, e[2] + 0.02).s(1, 0.4, 1.3).sphere(0.05).pop(); if (k < 4) F.tongue([[s + 0.02, -0.04, -0.62], [s * 1.3 + 0.1, 0.08, -0.95], [s * 1.6 + 0.12, 0.0, -1.25], [s * 1.8 + 0.18, 0.14, -1.6]], [0.05, 0.09, 0.055, 0], fi, { n: 6, up: [0, 1, 0] }); } G.nospin();
+  // clasped feet of the bird: a gilt collar where the axle runs
+  G.mat(L.brass); G.push().t(0, 0.0, 0.06).rx(H2 - 0.12).torus(0.215, 0.028).pop();
+  out.gunY = 1.2; out.muzzles = [[0, 0.0, 1.15]]; out.eye = [0, 0.75, -1.7];
+}
