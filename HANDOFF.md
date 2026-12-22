@@ -5,7 +5,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
-**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. Open: troops. See "HD mob models".
+**HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **HD towers: IN PROGRESS (Dec 22).** Bodies, material, decorations and the first six tops are done; open: the other 42 tops and the vow parts. See "HD towers".
 
@@ -1098,7 +1098,7 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
 - **File sizes** (all identical data, loads faster): `models_pack.gd` drops the importer's position-only shadow copy of every mesh (Godot uses it
   only for shaders that don't move vertices; ours all do), models 172 -> 118 MB; break-apart files store shared corners once
   (`FracGen.weld`), 30 -> 23 MB. Mobs + bosses + pieces are 78 MB now.
-- **Open**: troops. Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
+- Not measured on Noah's RTX 3060 Ti yet. `tests/bosses_shot.gd` frames no bosses in two of its three pictures (it did before
   this work too); use `mob_shot.gd --ids=<boss>`. `bosses_test` failed once on "kagutsu: acted", then passed every run since (chance).
 - **Colour bug fixed** (`tools/extract/conv.js`): single-mesh models were converted twice on export, which washed their colours out and
   dropped metal and glow: every foe, boss, troop, projectile, relic, loot and find looked chalky with dead eyes. All re-exported.
@@ -1111,6 +1111,22 @@ Noah: the mobs "still look very angular"; the move to Godot was for curves and h
   1,578k -> 1,640k (they were 3,231k before the shadow shapes). **Not measured on the RTX 3060 Ti** (no runs on Noah's PC); there 400 foes
   took 2-4 ms before. No per-foe script work was added. Low and Lite draw the first distance mesh even up close.
 - `tests/mob_shot.gd` takes close-up sheets. `frac_bake.gd -- --ids=a,b` bakes only those foes.
+
+## HD troops (thread "Make the barracks warriors and automatons look amazing", Dec 22)
+
+All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the captain pilots are redesigned. **How: `tools/models/README.md`, "Troops".**
+- **Same game**: sizes, pivots, gaits, blows, muzzles and hands are V6.2's. `build_troops.js` writes `acap_bake_check.json`: it must equal
+  `data/acap_bake.json` and the muzzles in the units' sidecars (it does, all 68). Unit and pilot sidecars (.json) were not touched.
+- **One automaton, two uses**: `troops/automaton.js` dresses V6.2's skeleton; the squad's `acap_*` is baked from it by V6.2's `acapBake`, `pilot/*` is the rig itself.
+- **Material** `shaders/ks_troop.gdshader` (`Units._mat`; pilots use `ks_troop.tres`, set by `ks_post_import.gd`): the foes' fine wear, baked occlusion, mirror
+  of the sky. Low and Lite drop the wear (`Units._on_tier`).
+- **Packing** (`models_pack.gd`): distance + shadow meshes like the foes'; troops are many small plates, so the coarsest mesh keeps parts down to 0.4% of the
+  surface (`bake_far(mesh, 0.004)`), or arms vanish. `acap_*` keep half their triangles (`_lighter`); the pilots' meshes are saved once each in
+  `assets/models/pilot/parts/<hash>.res` (`_share`). Units 41 MB, pilots 19 MB (were 6 and 6). `--again` can't undo the lighter mesh: rebuild the GLB instead.
+- **Cost**: warriors 13-33k triangles close, 4-7k far; squad automatons 10-16k. 60 troops in a horde of 400 foes, High, field view: +168k picture and
+  +194k shadow triangles over V6.2's shapes (+12% / +11% of the frame), GPU time within noise on llvmpipe. Not measured on the RTX 3060 Ti.
+- Tests: units, units_cmd, captain, battle, towers, game, smoke, shots pass. `tests/troop_shot.gd` (close sheets, `--lod`, `--strike`), `tests/pilot_shot.gd`
+  (stand, run, strike), `draw_profile.gd --troops=60`. Pictures: project files port/troops/.
 
 ## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
 

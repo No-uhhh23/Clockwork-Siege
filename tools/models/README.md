@@ -109,3 +109,15 @@ plaster, cloth. `TW.H` = the humble tier-1 materials.
 **Shapes** `T = TW.shapes(B)`: slab / box / beam (bevelled, 44 triangles; use these, not `B.box` with 300), log, lash, stone, ishigaki, ringStones, boulder, roof,
 gable, boards, window, lantern, cloth, barrel, turntable, cheek, fire; plus everything in the mob table above (sculpt, sweep, shell, revolve...).
 Budget: head + gun about 12-20k triangles, a vow's extras up to 12k. Rows of `B.surf` that come out inside out: reverse them.
+
+## Troops
+```
+V62=~/v62.html node tools/models/build_troops.js /tmp/hd sword,acap_bow@1,pilot/bow@3 [--stats]      # or: warriors | acap | pilot (all of them: ~5 min, run them side by side)
+xvfb-run -a godot --rendering-driver vulkan --path . --script tests/troop_shot.gd -- --ids=sword --from=/tmp/hd --out=/tmp/shots --name=new [--lod=1|2|3] [--stride=1 --walk=0.4 --strike=0.3]
+```
+- `troops/looks.js` = every line's colours; `troops/parts.js` = the armour kit (`T.cuirass`, `T.sode`, `T.kabuto`, `T.lames` = lapped laced plates...);
+  `troops/arms.js` = the weapons (`T.arm.*`, grip at the origin, +Y along the haft); `troops/warriors.js` = the 15 armoured lines (one table `LOOK`);
+  `troops/beasts.js` = ninja, construct, colossus, hound, spider; `troops/automaton.js` = the automaton by line and grade.
+- A change in parts, arms or looks reaches warriors and automatons alike. Check a weapon held in both hands on `acap_*` and with `tests/pilot_shot.gd`.
+- In the game: copy the GLBs to `assets/models/units/` and `assets/models/pilot/` (only the .glb: the .json there are right), `--import`, then
+  `models_pack.gd -- --cats=units` and `--cats=pilot` (delete `pilot/parts/` first when all pilots are rebuilt), then the tests in HANDOFF "HD troops".

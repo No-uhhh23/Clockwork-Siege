@@ -4,7 +4,7 @@ extends SceneTree
 ## share of the foes / troops / everything else (each hidden in turn), and the renderer's own GPU time. Saves a picture, so two
 ## builds can be compared: same seed, same frozen horde, same camera.
 ##   xvfb-run -a godot --rendering-driver vulkan --path . --script tests/draw_profile.gd -- [--n=400] [--realm=1] [--tier=high]
-##     [--w=1280] [--h=720] [--view=field|high|foot|all] [--out=shots/draw] [--frames=6]
+##     [--troops=60: that many barracks warriors and automatons in the middle of it] [--w=1280] [--h=720] [--view=field|high|foot|all] [--out=shots/draw] [--frames=6]
 ## On a real card use --frames=120: the sim is held, so the card is never left waiting for the CPU (it clocks down and its times
 ## read high when it is).
 ## (on llvmpipe the GPU ms are a CPU rasteriser's: good for before / after, not a real card's figure)
@@ -18,6 +18,15 @@ func horde(n: int) -> void:
 	for i in n:
 		var p: GamePath = B.paths[i % B.paths.size()]
 		E.spawn(kinds[(i / 6) % kinds.size()], p, p.ext_s + randf_range(-4.0, 60.0), randf_range(-2.6, 2.6), {"grown": true})
+
+## warriors of every line (one in six an automaton) spread through the horde
+func _troops(n: int) -> void:
+	var TW := root.get_node("Towers"); var p: Array = B.map.plots[0]
+	var t: Tower = TW.create({"x": float(p[0]), "z": float(p[1]), "y": KsU.ground_y(p[0], p[1]), "i": 0}); t.choose("bushi", false)
+	var kinds := ["sword", "spear", "pike", "archer", "gunner", "acap_odachi", "nodachi", "mage", "iai", "minigun", "ninja", "acap_minigun@2"]
+	for i in n:
+		var e: Foe = E.list[(i * 7) % E.list.size()]; var u := Unit.new(t, kinds[i % kinds.size()], i)
+		u.cap = u.type.begins_with("acap"); u.x = e.x + 1.4; u.z = e.z + 1.0; u.y = KsU.ground_y(u.x, u.z); u.spawn_t = 1.0; u.yaw = i * 0.7; u.max_hp = 100; u.hp = 100; U.list.append(u)
 
 func info() -> Dictionary:
 	var vp := root.get_viewport_rid(); var r := {}
@@ -39,7 +48,7 @@ func line(nm: String, r: Dictionary, ms: float) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 400; var w := 1280; var h := 720; var realm := 1; var tier := "high"; var view := "all"; var out := ""; var frames := 6
+	var n := 400; var w := 1280; var h := 720; var realm := 1; var tier := "high"; var view := "all"; var out := ""; var frames := 6; var troops := 0
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -52,6 +61,7 @@ func _init() -> void:
 			"view": view = kv[1]
 			"out": out = kv[1]
 			"frames": frames = int(kv[1])
+			"troops": troops = int(kv[1])
 	root.size = Vector2i(w, h)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0   # keep a real card at full clock
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -66,6 +76,7 @@ func _init() -> void:
 	for i in 4: await process_frame
 	E.clear(); seed(7); horde(n)
 	for i in 40: B.update(1.0 / 30.0); E.update(1.0 / 30.0)
+	if troops: _troops(troops)
 	# freeze everything: the sim, the shaders' clock, the grass follows a still camera
 	G.paused = true; Engine.time_scale = 0.0
 	P.horde_step(1.0)
@@ -108,4 +119,10 @@ func _init() -> void:
 		var g1 := await gpu(frames)
 		line("without the foes", info(), g1)
 		E.root3d.visible = true
+		if troops:
+			U.root3d.visible = false
+			for i in 2: await process_frame
+			var g3 := await gpu(frames)
+			line("without the troops", info(), g3)
+			U.root3d.visible = true
 	quit()
