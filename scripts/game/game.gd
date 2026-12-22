@@ -27,6 +27,7 @@ var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the cas
 var story: KsStory               # V6.2 StoryCine: the opening story, once (scripts/game/story.gd)
 var threat: KsThreat             # V6.2 Threat: red edge glow toward off-screen hordes, boss pips, the hunt list (scripts/game/threat.gd)
 var warm: KsWarm                 # loads what the battle will need before it needs it (scripts/game/warm.gd)
+var loading: KsLoading           # the loading screen of a start, gone once the title is in view (scripts/game/loading.gd)
 var camera: Camera3D
 var scene: Node3D             # the 3D root the battle draws under (main.tscn)
 var real_t := 0.0
@@ -96,10 +97,14 @@ func boot(root3d: Node3D, cam: Camera3D = null) -> void:
 		camera = Camera3D.new(); scene.add_child(camera); camera.current = true
 	_take_sim()
 	Nb.do("Enemies", "attach", [scene])
+	if KsLoading.wanted(get_tree()):
+		loading = KsLoading.new(); loading.name = "Loading"; add_child(loading)
+		await loading.step(0.12)
 	to_title()
 	# `-- --realm=N` (1-12) jumps straight into that realm's battle: handy for checks and screenshots
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--realm="): start_battle(clampi(int(a.substr(8)) - 1, 0, 11), null)
+	if loading: loading.reveal([scene, Nb.node("FX"), Nb.node("Ground"), Nb.node("Combat"), Nb.node("Units"), Nb.node("Loot"), Nb.node("Frac"), Nb.node("Castle"), Nb.node("Towers")])
 
 ## Every system that ticks itself in tests is stepped here instead (V6.2 SIM_SYS order).
 func _take_sim() -> void:
