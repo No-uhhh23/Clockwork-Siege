@@ -9,7 +9,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
-**HD towers: IN PROGRESS (Dec 22).** All tops and vow parts are done; open: the last full rebuild of the vows and the surge cost check. See "HD towers".
+**HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
@@ -1160,6 +1160,9 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
 - **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
   the same total). Shadows come from light stand-ins (`KsTowerMesh.bake_shadow`, by models_pack), LOD bias 0.55. 2-4 meshes a tower. Not measured on the RTX.
 - Tests: towers_test 84/84, towers_battle, smoke, ui. Pictures: project files port/towers/hd/.
+- **Final rebuild (Dec 22)**: all 163 files built with the same kit (51 MB). Surge check, 400 foes, High, high view, every plot holding a vow at +8
+  (`draw_profile.gd -- --towers=40 --realm=N --view=high`): 8 towers (realm 1) add 174k picture and 68k shadow triangles, 16 towers (realm 9) 357k and 109k, 47 draws:
+  19% of the picture. Towers cost about 22k picture triangles each there. If savings are ever needed: kraken, shinigami, ryusoku, boukoku, karyu carry the most extras.
 - **Barracks tops, part 2 (thread "Redesign the other barracks towers", Dec 22)**: shinobi, okarakuri, tetsubishi, inugami, enjutsu, raijutsu, anjutsu, kikanju, hiyatai,
   sogeki, denjiho done (12-23k triangles; 31-38k with the body at play distance). Shared shapes: `barracks_kit.js`. Vow extras that floated or hid the new tops are
   rebuilt for iga, nio, tetsugen, jirai, okuriinu, tsuchigumo. The 21 vows of the magi and ranged schools add no shape of their own (as in V6.2, only colours); finished but unused
@@ -1173,7 +1176,7 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   `towers/_guns.js` (`U = TW.files._guns(TW)`: eyes, teeth, lock, scale, feather, gear, collar, hoop, tube, meteor, bow, spear). Head + gun 18-26k triangles, 30-33k picture /
   12-19k shadow a whole tower at 60 m. Vow extras 7-18k; over the 12k guide: kraken 18k, shinigami, ryusoku 16k, boukoku 14k, karyu 13k. At full upward pitch the tiger, lion-dog, hawk
   and chain engine still brush their mounts slightly (V6.2's did too).
-- **Open**: all tops are in. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, which can run now (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
+- **Open**: nothing but the magi and ranged vow ornaments above (Noah's choice) and a frame-rate reading on the RTX 3060 Ti.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
