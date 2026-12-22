@@ -103,6 +103,10 @@ A vow file or VP part must keep its place and reach; V6.2 built vows onto the fo
 Weapons and rope for any top: `A = TW.files.lib_arms(B, TW)`: `A.spear`, `A.head`, `A.katana` (bare or sheathed), `A.tuft` (tassel), `A.rope` (straw rope with paper
 strips), `A.tomoe`, and `A.lash` / `A.band`, a third of the triangles of `T.lash` / a small torus. Use those two wherever there are many.
 
+The barracks' tier-3 tops share `towers/barracks_kit.js` (`const Q = TW.files.barracks_kit(TW, B, M)`): banner, sandbag ring, deck, the magi's stone circle and orb
+rings, throwing star, caltrop, wound coil, crane hook, seated iron hound. A vow whose extras no longer fit the new top has its own file (`iga`, `nio`, `tetsugen`, `jirai`,
+`okuriinu`, `tsuchigumo`): it runs V6.2's `VOW_VIS` / `VOW_PLUS` for the body with a throw-away head, then builds the head's part anew.
+
 **Colours**: use the kit's (`K = window.__ks.B16.towerKit(B, M)`: K.iron, dark, rust, plate, brass, steel, spike, fire, ember, eye, wood, cloth; `M.lac, metal, glow,
 cloth, wood...`). They are names, not colours: the game paints them for each vow. `TW.like(K.brass, { k: 0.7, e: 0.2, cls: 'stone' })` = the same, darker /
 glowing / another surface. Never `mixHex(M.x[0], ...)`, that bakes one palette in. A colour of its own: `TW.own('#hex', rough, metal, glow, surface)`.
