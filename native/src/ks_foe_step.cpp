@@ -91,6 +91,7 @@ void KsFoeStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("in_radius", "x", "z", "r"), &KsFoeStep::in_radius);
 	ClassDB::bind_method(D_METHOD("firsts", "x", "z", "rng", "k", "detect", "exclude"), &KsFoeStep::firsts);
 	ClassDB::bind_method(D_METHOD("find", "x", "z", "rng", "mode", "opts"), &KsFoeStep::find);
+	ClassDB::bind_method(D_METHOD("render_units", "list", "kinds", "view", "lod_k", "cam_on", "held", "now", "cap_unit", "sword_sc", "gait", "units"), &KsFoeStep::render_units);
 	ClassDB::bind_method(D_METHOD("render", "list", "kinds", "view", "lod_k", "cam_on", "bosses_draw", "enemies"), &KsFoeStep::render);
 	ClassDB::bind_method(D_METHOD("pass2", "mv", "dt", "ctx", "world"), &KsFoeStep::pass2);
 }
@@ -814,6 +815,131 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 		double tk = gv(e, R.tuck);
 		buf[o + 18] = double(int64_t(gv(e, R.hide))) + (tk > 0.01 ? std::min(0.98, tk) : 0.0);
 		buf[o + 19] = (double(gv(e, R.bend)) + double(gv(e, R.tw_y)) * 1.6) * double(gv(e, R.bend_k));
+	}
+	for (SlotW &W : sw) W.give();
+	cur(nullptr);
+}
+
+// Units.render's loop (scripts/units/units.gd), the same way: the blow, the gait, which list, and one row a warrior
+namespace {
+struct UN {
+	StringName dead{ "dead" }, death_t{ "death_t" }, type{ "type" }, cap{ "cap" }, spawn_t{ "spawn_t" }, lunge_t{ "lunge_t" }, attacks{ "attacks" }, ph{ "ph" }, _gt{ "_gt" }, _gx{ "_gx" }, _gz{ "_gz" },
+			gv{ "gv" }, gw{ "gw" }, gd{ "gd" }, bob{ "bob" }, _lx{ "_lx" }, _lz{ "_lz" }, hurt_t{ "hurt_t" }, stand_t{ "stand_t" }, leap_t{ "leap_t" }, tint{ "tint" }, x{ "x" }, y{ "y" }, z{ "z" }, yaw{ "yaw" },
+			lod{ "lod" }, _led{ "_led" }, _kind{ "_kind" }, ty{ "ty" };
+	String scale{ "scale" }, acap{ "acap" };
+};
+UN *un = nullptr;
+struct KindU { bool have = false, walk = false; double scale = 1, rad = 1, k2 = 2, len = 1, swing = 1; int tiers = 1; Array slots; int si[6] = { -1, -1, -1, -1, -1, -1 }; };
+inline double e_out(double t) { return 1.0 - std::pow(1.0 - t, 3); }
+inline double e_io(double t) { t = clampd(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - std::pow(-2 * t + 2, 3) / 2; }
+} // namespace
+
+void KsFoeStep::render_units(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool held, double now, Object *cap_unit, double sword_sc, const Dictionary &gait, Object *units) {
+	if (!rn) rn = new RN();
+	if (!un) un = new UN();
+	const RN &R = *rn; const UN &N = *un;
+	const double PI_ = 3.1415926535897932384626433833, TAU_ = 6.2831853071795864769252867666, GAIT_OM = 3.0;
+	const bool cull = view->get(R.on).booleanize();
+	const Vector3 cp0 = view->get(R.cp), fw = view->get(R.fw), rt = view->get(R.rt), up = view->get(R.up);
+	const double cx = view->get(R.cx), sx = view->get(R.sx), cyy = view->get(R.cy), syy = view->get(R.sy);
+	std::vector<SlotW> sw; sw.reserve(64);
+	std::vector<std::pair<String, KindU>> ks; int at = -1;   // the kinds met so far, a squad's warriors come in runs
+	auto gait_of = [&](const Variant &k, KindU &K) {
+		const Variant v = gait.get(k, Variant());
+		K.walk = v.get_type() == Variant::ARRAY;
+		if (K.walk) { Array a = v; K.len = a[0]; K.swing = a[1]; }
+	};
+	KindU autom; gait_of(N.acap, autom);
+	const int count = list.size();
+	for (int li = 0; li < count; li++) {
+		Object *u = list[li]; cur(u);
+		const bool dead = b(u, N.dead); const double death_t = f(u, N.death_t);
+		if (dead && death_t <= 0) continue;
+		if (u == cap_unit && units->call(N._led, u).booleanize()) continue;   // the captain's own body leads it
+		const String type = gv(u, N.type);
+		if (at < 0 || ks[at].first != type) {
+			at = -1;
+			for (size_t i = 0; i < ks.size(); i++) if (ks[i].first == type) { at = int(i); break; }
+			if (at < 0) {
+				KindU K;
+				Object *H = kinds.has(type) ? (Object *)kinds[type] : (Object *)units->call(N._kind, type);
+				if (H) { K.have = true; K.rad = H->get(R.rad); K.tiers = H->get(R.tiers); K.k2 = H->get(R.k2); K.slots = H->get(R.slots); }
+				Dictionary T = units->call(N.ty, type); K.scale = T[N.scale];
+				gait_of(type, K);
+				ks.push_back({ type, K }); at = int(ks.size()) - 1;
+			}
+			cur(u);
+		}
+		KindU &K = ks[at].second;
+		if (!K.have) continue;
+		const bool cap = b(u, N.cap);
+		const KindU &GT = cap ? autom : K;
+		const double spawn_t = f(u, N.spawn_t), lunge_t = f(u, N.lunge_t), ux = f(u, N.x), uy = f(u, N.y), uz = f(u, N.z), yaw = f(u, N.yaw);
+		double sc = (cap ? sword_sc : K.scale) * (spawn_t < 1 ? out_back(spawn_t) : 1.0);
+		if (dead) sc *= std::max(0.0, death_t / 0.6);
+		const double ak = 1.0 - lunge_t;
+		const double strike = lunge_t > 0 ? (ak < 0.22 ? e_out(ak / 0.22) : 1.0 - e_io((ak - 0.22) / 0.78)) : 0.0;
+		const double lunge = strike * 0.42, twist = strike * 0.32 * (int64_t(gv(u, N.attacks)) % 2 ? 1.0 : -1.0);
+		double bob = 0.0, g_pitch = 0.0, g_roll = 0.0, gw = 0.0;
+		double ph0 = f(u, N.ph), gd = f(u, N.gd);
+		if (ph0 < 0) { ph0 = UtilityFunctions::randf() * 20; u->set(N.ph, ph0); }
+		if (GT.walk) {
+			const double gt = f(u, N._gt), gx = f(u, N._gx);
+			const double gdt = std::isnan(gt) || held ? 0.0 : std::min(0.25, std::max(0.0, now - gt));
+			double mv = 0.0;
+			if (!std::isnan(gx)) { const double dx = ux - gx, dz = uz - f(u, N._gz); mv = std::sqrt(dx * dx + dz * dz); }
+			u->set(N._gx, ux); u->set(N._gz, uz); u->set(N._gt, now);
+			double v = f(u, N.gv);
+			if (gdt > 0) {
+				const double vi = (mv > 3 || dead) ? v : std::min(14.0, mv / gdt);
+				v += (vi - v) * std::min(1.0, gdt * 9); u->set(N.gv, v);
+			}
+			const double Lw = GT.len * sc, vr = v / std::max(0.2, Lw), fr = clampd(1.55 + 0.42 * vr, 1.55, 3.6);
+			const double aeff = std::asin(std::min(0.9, v / fr / (2 * Lw))), wt = clampd(aeff / GT.swing, 0, 1.3) * smooth(0.08, 0.45, v);
+			gw = f(u, N.gw); gw += (wt - gw) * std::min(1.0, gdt * 10); u->set(N.gw, gw);
+			gd += PI_ * fr * gdt * smooth(0.04, 0.3, v) / GAIT_OM; u->set(N.gd, gd);
+			const double w = gw, ph = std::fmod(gd * GAIT_OM, TAU_), ha = GT.swing * std::min(w, 1.25) * std::sin(ph);
+			bob = -GT.len * (1 - std::cos(ha)) * sc + (w < 0.25 ? std::sin(now * 1.7 + ph0) * 0.006 * sc * (1 - w * 4) : 0.0);
+			g_pitch = w * 0.05 + std::max(0.0, w - 0.8) * 0.16;
+			g_roll = 0.02 * w * std::sin(ph);
+		} else {
+			const double sb = std::sin(f(u, N.bob)), lx = f(u, N._lx); bob = (std::sqrt(sb * sb + 0.02) - 0.1414) * 0.058;
+			if (!std::isnan(lx)) { const double dx = ux - lx, dz = uz - f(u, N._lz); gd += std::min(1.0, std::sqrt(dx * dx + dz * dz)) / sc; u->set(N.gd, gd); }
+			u->set(N._lx, ux); u->set(N._lz, uz);
+		}
+		const double pitch = g_pitch - lunge * 0.42 + (dead ? (1 - death_t / 0.6) * 1.2 : 0.0);
+		const double yw = yaw + twist, roll = (f(u, N.hurt_t) > 0 ? 0.15 : 0.0) + twist * 0.25 + g_roll;
+		int off = 0;
+		const Vector3 rel = Vector3(ux, uy, uz) - cp0;
+		if (cull) {
+			const double dep = rel.dot(fw);
+			const double past = std::max(std::abs(double(rel.dot(rt))) * cx - dep * sx, std::abs(double(rel.dot(up))) * cyy - dep * syy) - K.rad * sc - 1.5;
+			if (past > VIEW_PAD) { if (past > SHADOW_PAD) continue; off = 1; }
+		}
+		int lod = 0;
+		if (cam_on && K.tiers > 1 && u != cap_unit) {
+			const double dd = lod_k * clampd((cap ? 2.0 : K.scale) * 0.6, 0.6, 2.5), ds = rel.length();
+			const int ul = gv(u, N.lod);
+			if (ds > dd * (ul > 0 ? 0.92 : 1.08)) lod = K.tiers > 2 && ds > dd * K.k2 * (ul > 1 ? 0.92 : 1.08) ? 2 : 1;
+		}
+		u->set(N.lod, lod);
+		const int s = lod * 2 + off;
+		if (K.si[s] < 0) { sw.emplace_back(); sw.back().take(K.slots[s]); K.si[s] = int(sw.size()) - 1; }
+		SlotW &W = sw[K.si[s]];
+		const int j = W.n;
+		if (j >= W.cap) W.grow();
+		W.n = j + 1;
+		float *buf = W.w + j * STRIDE;
+		const double cy = std::cos(yw), sy = std::sin(yw), cpp = std::cos(pitch), spp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
+		const double leap_t = f(u, N.leap_t), stand = f(u, N.stand_t), fl = stand > 0 ? 1.5 : 1.0;
+		buf[0] = (cy * cr + sy * spp * sr) * sc; buf[1] = (-cy * sr + sy * spp * cr) * sc; buf[2] = sy * cpp * sc; buf[3] = ux + std::sin(yaw) * lunge;
+		buf[4] = cpp * sr * sc; buf[5] = cpp * cr * sc; buf[6] = -spp * sc; buf[7] = uy + bob + (leap_t > 0 ? std::sin((1 - leap_t / 0.42) * PI_) * 1.3 : 0.0);
+		buf[8] = (-sy * cr + cy * spp * sr) * sc; buf[9] = (sy * sr + cy * spp * cr) * sc; buf[10] = cy * cpp * sc; buf[11] = uz + std::cos(yaw) * lunge;
+		const Vector3 tint = gv(u, N.tint);
+		buf[12] = tint.x * fl; buf[13] = tint.y * (stand > 0 ? 0.6 : fl); buf[14] = tint.z * (stand > 0 ? 0.5 : fl); buf[15] = 1.0f;
+		if (GT.walk) { buf[16] = gd + strike * 0.35; buf[17] = ph0 + std::round(clampd(std::max(gw, strike * 0.45), 0, 1.3) * 64) * 512; }
+		else { buf[16] = gd + lunge_t * 0.6; buf[17] = ph0; }
+		buf[18] = std::min(0.999, std::max(0.0, strike)); buf[19] = 0.0f;
 	}
 	for (SlotW &W : sw) W.give();
 	cur(nullptr);

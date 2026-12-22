@@ -1158,6 +1158,20 @@ func _on_tier(_key: Variant, q: Dictionary) -> void:
 static func _e_out(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
 static func _e_io(t: float) -> float: t = clampf(t, 0, 1); return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
 
+var native_draw := true
+var draw_t := -1.0           # a test's own clock for the gait (seconds)
+var _draw_nat: Object = null
+
+## the squad's captain while he is possessed: his body stands where the captain does. true: it isn't drawn (he pilots it)
+func _led(u: Unit) -> bool:
+	var C := _C(); var P := _P()
+	if not (u.tower.possessed and P and P.active == u.tower): return false
+	u.x = C.x; u.z = C.z; u.y = C.y; u.yaw = C.yaw; u.spawn_t = 1.0
+	if KsU.g(C, &"pilot", null) != null: return true
+	var A: Variant = C.act   # the automaton plays its own strike when he attacks (a fresh lunge per swing)
+	if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
+	return false
+
 ## every live warrior into its type's MultiMesh (V6.2 Units.render, batch 28 blow, batch 34 gait, batch 44 far meshes)
 func render() -> void:
 	for k in _kinds: if _kinds[k]: _kinds[k].begin()
@@ -1168,16 +1182,17 @@ func render() -> void:
 	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
 	var held := get_tree().paused   # a paused battle seen from a moving camera: no steps to read a gait from
-	var now := Time.get_ticks_msec() / 1000.0
-	var C := _C(); var P := _P(); var cu: Variant = _captain_unit()
+	var now := Time.get_ticks_msec() / 1000.0 if draw_t < 0 else draw_t
+	var cu: Variant = _captain_unit()
 	var sword_sc := float(ty("sword").scale) * 2.0
+	if native_on and native_draw and _nat:   # the same loop in C++ (KsFoeStep.render_units): mirror any change
+		if _draw_nat == null: _draw_nat = ClassDB.instantiate(&"KsFoeStep")
+		_draw_nat.render_units(list, _kinds, V, lod_k, cam != null, held, now, cu, sword_sc, gait, self)
+		for k in _kinds: if _kinds[k]: _kinds[k].flush()
+		return
 	for u: Unit in list:
 		if u.dead and u.death_t <= 0: continue
-		if u.tower.possessed and P and P.active == u.tower and cu == u:
-			u.x = C.x; u.z = C.z; u.y = C.y; u.yaw = C.yaw; u.spawn_t = 1.0
-			if KsU.g(C, &"pilot", null) != null: continue
-			var A: Variant = C.act   # the automaton plays its own strike when he attacks (a fresh lunge per swing)
-			if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
+		if cu == u and _led(u): continue
 		var H := _kind(u.type)
 		if H == null: continue
 		var T := ty(u.type)

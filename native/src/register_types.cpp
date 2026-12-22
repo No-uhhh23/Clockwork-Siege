@@ -6,6 +6,7 @@
 #include "ks_foe_step.h"
 #include "ks_fx.h"
 #include "ks_load.h"
+#include "ks_interp.h"
 #include "ks_proj.h"
 #include "ks_troops.h"
 #include "ks_shots.h"
@@ -20,6 +21,7 @@ void initialize_ksnative(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(KsFoeStep);
 	GDREGISTER_CLASS(KsFx);
 	GDREGISTER_CLASS(KsProj);
+	GDREGISTER_CLASS(KsInterpN);
 	GDREGISTER_CLASS(KsShots);
 	GDREGISTER_CLASS(KsLoad);
 	GDREGISTER_CLASS(KsTroops);

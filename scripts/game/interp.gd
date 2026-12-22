@@ -6,6 +6,9 @@ class_name KsInterp extends RefCounted
 ## restore keeps its own value (V6.2's _rx/_rz check). Captured state lives here, in flat arrays, so Foe/Unit/Proj need no fields.
 
 var on := false
+var native_on := true               # the three loops in C++ (KsInterpN); tests compare. Mirror any change
+var _nat: Object = ClassDB.instantiate(&"KsInterpN") if ClassDB.class_exists(&"KsInterpN") else null
+var _by_nat := false                # who captured the last step
 # Captured state in flat arrays, one slot per object (no per-object allocation each frame: the old Dictionary of packed
 # arrays cost ~0.8 ms a frame with a 400-foe horde). kind: 0 foe, 1 unit, 2 shot.
 var _objs: Array = []
@@ -25,6 +28,8 @@ func _put(o: Object, k: int, yaw: float, dist: float) -> void:
 	_n += 1
 
 func capture(foes: Array, units: Array, projs: Array) -> void:
+	_by_nat = native_on and _nat != null
+	if _by_nat: _n = _nat.capture(foes, units, projs); return
 	_n = 0
 	for e in foes:
 		if e.alive: _put(e, 0, e.yaw, e.dist)
@@ -39,6 +44,7 @@ func capture(foes: Array, units: Array, projs: Array) -> void:
 func apply(a: float) -> void:
 	on = a < 0.999 and _n > 0
 	if not on: return
+	if _by_nat: _nat.apply(a); return
 	for i in _n:
 		var o: Object = _objs[i]
 		_live[i] = 0
@@ -62,6 +68,7 @@ func apply(a: float) -> void:
 func restore() -> void:
 	if not on: return
 	on = false
+	if _by_nat: _nat.restore(); return
 	for i in _n:
 		if _live[i] == 0: continue
 		var o: Object = _objs[i]
@@ -75,3 +82,4 @@ func restore() -> void:
 ## Drop everything (a battle ends / starts: the captured objects are gone).
 func clear() -> void:
 	_objs.clear(); _n = 0; on = false
+	if _nat: _nat.clear()

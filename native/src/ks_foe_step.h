@@ -49,6 +49,7 @@ public:
 	Array in_radius(double x, double z, double r);
 	Array firsts(double x, double z, double rng, int k, bool detect, const Dictionary &exclude);
 	Variant find(double x, double z, double rng, const String &mode, const Dictionary &opts);
+	void render_units(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool held, double now, Object *cap_unit, double sword_sc, const Dictionary &gait, Object *units);
 	void render(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool bosses_draw, Object *enemies);
 };
 
