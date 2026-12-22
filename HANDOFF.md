@@ -715,6 +715,25 @@ energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard)
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Untuned by ear: check on Noah's PC.
 
+### Weapon feel and weapon sounds (thread "Make every weapon satisfying to use", Dec 22)
+Every weapon the captain holds has its own swing, hit, shot, reload and arts sounds (89 keys, 317 takes) and its own kick.
+- **Which sound**: `scripts/captain/cap_snd.gd` (CapSnd). `voice(C)` = Stick, Bok, Kat, Evo, Axe, Ham or Auto (his automaton); `swing / hit / kill / shot`
+  pick the key. The first foe of a swing gets the whole hit, the ones behind it 55 %. Plates and wood add the old `cutHit` under it.
+  Swings start `SWING_LEAD` 0.07 s before the blade lands, because they swell for 0.1 s.
+- **Kick**: `Captain.view_kick(up, left, roll, fov)` = a sprung turn of the view on top of Cam's shake / push. It never moves his aim (`aim_point` uses
+  `aim_dir`, the view without it), shrinks through a scope, follows the Screen shake setting and is off with reduced motion. Numbers per shot:
+  `CapSnd.RECOIL`; per blow: `Captain.FEEL` (stop, shake, push). Felling something large holds the frame 35 ms longer.
+- **Sounds**: `tools/sfx/build_weapons.py` -> `assets/sfx/weapons` + `sfx_weapons.json`, sources in `tools/sfx/SOURCES_WEAPONS.md` (all CC0).
+  A new key needs `lv` in its entry (that is what lets `Sfx.play("<key>")` find it).
+- **Own bus**: possessed weapon sounds go through `SfxOwn`, not SfxMix, whose compressor flattened a musket to the level of a knife. Measured in the real
+  mix: blows and shots now sit 6-9 dB over the music (they were 0-3 dB), peak 0.82, no clipping.
+- **Fixed**: his arrows, bullets and throwables landed without sound or hit marker (Combat looked for `Arms.src`, which never existed); firing the bow
+  without a pause skipped the nock and draw sounds.
+- **Warm-up**: only the weapon in his hands gets decoders ahead (`CapSnd.watch` -> `Sfx.warm_keys`, one take a frame).
+- **Test**: `tests/weapon_feel.gd` uses all 31 weapons, forms and throwables on real foes and checks each one's sounds, hit markers and kick (split it with
+  `-- --only=a,b`); with `--audio` under Movie Maker it renders the real mix quickly, `--log` prints when each sound plays.
+- Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
+
 ## Score (thread "Make the music follow the fight", Dec 22)
 
 Noah: "much more epic and in tune with the moment, so it heats up and cools off as fights get more or less intense".
@@ -1309,6 +1328,21 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 - Worst script call at a wave start, realms 1 / 9 / 12, cloud CPU: 36 ms -> ~7 ms. Left: Music starting a track mid-song (ogg seek, ~7 ms), a heart
   warden's banner (~5 ms).
 
+## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
+Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- **Settings are read live** from `Save.settings()` where they are used (Captain / Possess: sens, invertY, fov; Cam: shake, edgePan). Before,
+  most did nothing. The saved fullscreen choice holds from the start (not for `--script` tools or the editor's Game tab).
+- **Keys V6.2 had and the port missed**: on foot T repairs, E enters the castle; in a tower F / E leaps to the tower or castle under the
+  crosshair, H to the castle, 1-0 to that tower (`Possess.hop_to / hop_castle / aim_tower`), with V6.2's "F Leap here" tag (poss_hud `_hop_tag`).
+- **Cam runs in two parts**: `_process` before the captain and towers, `_Late` (process_priority 150) after them for glide, close-ups and shake.
+  Close-ups used to be overwritten half-way by the captain's camera; shake is now at V6.2's full strength.
+- **UI text**: `Kit.fs()` lifts small sizes (14 px floor), `Kit.on_world(c)` outlines any text over the 3D view. To recolour a panel's frame use
+  `Kit.sbox(p)`: `get_theme_stylebox` before the panel is in the tree returns Godot's grey box (weapon and gear cards had lost their frames).
+- **Card pictures** of towers and vows go through `Tower.load_model` (their own files hold only loose pieces since the HD towers), cut to the model.
+- **First Steps**: drum, sword, build, climb, fire, throw, gold; the first wave waits for the drum (`Battle.hold_first`); the card sits on the left.
+- Victory leads with "Next realm".
+- **Camera and the castle**: `Captain.cam_eye` keeps the eye outside the castle wall (and the outer ring); from stage ~10 every battle used to open
+  inside the walls. Manning the keep cuts everything of the castle above the weapon (`cut_y` in ks_castle_holes), which stood in the sights.
 ## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
 Noah: V6.2's exact balance may change where a measurement says so; the early sword throws no white slashes. **Don't re-export** arms_paths,
 throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` is only read by the keep's rifle.

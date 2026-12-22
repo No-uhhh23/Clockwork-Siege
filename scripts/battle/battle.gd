@@ -50,6 +50,7 @@ var hearts_out := false
 var sword_start := true
 var prep_started := false
 var started_first := false
+var hold_first := false       # First Steps (Hud.guide): the first wave waits for the player to sound the drum
 var unlock_idx := 0
 var rights := 0
 var plot_tier := 1
@@ -101,7 +102,7 @@ func start(mi: int, resume: Variant = null) -> void:
 	_build_paths()
 	Enemies.clear()
 	for s in ["Combat", "FX", "Units"]: _sys_call(s, "clear")
-	wave = 0; harvest = 0; free = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
+	wave = 0; harvest = 0; free = false; hold_first = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
 	Waves.dread.reset()
 	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
 	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0}
@@ -273,7 +274,7 @@ func _has_tower() -> bool:
 
 func prep_armed() -> bool:
 	if attract: return false
-	if not sword_start and not _has_tower(): return false
+	if hold_first or (not sword_start and not _has_tower()): return false
 	if not prep_started:
 		prep_started = true
 		open_intermission(1)

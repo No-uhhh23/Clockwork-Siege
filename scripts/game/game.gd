@@ -581,6 +581,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var t2: Variant = C.interact_target()
 			if t2 != null: enhance(t2)
 			return _ok()
+		if ev.is_action_pressed("g_target"):   # T on foot: repair the tower beside him (V6.2 batch 24)
+			var t3: Variant = C.interact_target()
+			if t3 != null and t3.form and t3.dur < t3.dur_max and not repair(t3):
+				Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "toast", ["Not enough gold to repair"])
+			return _ok()
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_E:   # E enters the castle too (V6.2 batch 48b)
+			if C.interact_target() == null and C.it_castle and not C.air: C.leap_castle(null, false); return _ok()
 		return
 	# the strategic (map) view
 	var sel: Variant = Nb.v("Hud", "sel")

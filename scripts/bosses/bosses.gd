@@ -190,6 +190,7 @@ func _make_inst(e: Foe) -> Dictionary:
 				if not _body.has(e.id): _body[e.id] = (c as MeshInstance3D).mesh
 			elif meta.has(String(c.name)):
 				var p: Array = meta[String(c.name)]
+				c.owner = null   # (it leaves its model's scene: no "owner inconsistent" warnings)
 				holder.remove_child(c)
 				root.add_child(c)
 				(c as Node3D).position = Vector3(p[0], p[1], p[2])

@@ -3,7 +3,7 @@
 - `assets/sfx/*.ogg`: synthesised by V6.2 itself (Noah's own three.js game), baked by `tools/extract/bake_audio.js`.
 - `assets/sfx/world/`, `assets/sfx/loops/rip_*` and `horde_*`: made by `tools/sfx/` from synthesis plus the recordings below.
   Every recording is **CC0 (public domain dedication)**, checked on its page on Dec 22, 2026. No credit is required; it is given gladly.
-- `assets/sfx/weapons/` (if present): the captain's weapons, see the notes of that chunk in HANDOFF.md.
+- `assets/sfx/weapons/`: the captain's weapons, all CC0 too: `tools/sfx/SOURCES_WEAPONS.md`.
 
 | Pack | Author | Page |
 |---|---|---|

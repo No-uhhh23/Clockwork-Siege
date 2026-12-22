@@ -10,7 +10,7 @@ def get(r):
     for u in r["files"]:
         f = os.path.join(d, re.sub(r"%..", "_", u.split("/")[-1]))
         if subprocess.run(["curl", "-sSfL", "--retry", "3", "-A", "Mozilla/5.0", "-o", f, u]).returncode: return r["dir"] + " FAILED " + u
-        if f.endswith(".zip"):
+        if f.endswith(".zip"):   # (flat; .7z keep their folders, as the recipes name them)
             subprocess.run(["unzip", "-qoj", f, "-d", d], check=True); os.remove(f)
         elif f.endswith(".7z"):
             import py7zr

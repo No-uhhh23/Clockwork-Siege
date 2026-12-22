@@ -55,6 +55,9 @@ static func setup_buses() -> void:
 	var trim := AudioEffectAmplify.new()
 	trim.volume_db = linear_to_db(1.45)
 	_add("SfxMix", "Master", [_comp(-16.0, 3.5, 5.0, 220.0), _comp(-5.0, 20.0, 1.0, 120.0), trim])
+	# the captain's own weapons: past the battle's compressor, which flattened a musket to the level of a knife. A slower, higher
+	# one lets each blow's first 10 ms through whole
+	_add("SfxOwn", "Master", [_comp(-9.0, 3.0, 12.0, 160.0)])
 	_add("Sfx", "SfxMix", [])
 	_add("Amb", "SfxMix", [])
 	for side in [["Amb_l", -0.6], ["Amb_r", 0.6]]:
@@ -143,6 +146,12 @@ static var _warm_set := {}
 static var _warm_todo: Array[String] = []
 static func warm_takes(paths: Array) -> void:
 	for p in paths: _warm_set[p] = true
+
+## one more take wanted later on (the captain's new weapon): now if it is already read from disk, else as soon as it is
+static func warm_more(p: String) -> void:
+	if _warm_set.has(p): return
+	_warm_set[p] = true
+	if _streams.has(p): _warm_todo.append(p)
 
 static func warm_step() -> void:
 	if _warm_todo.is_empty(): return

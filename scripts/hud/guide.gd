@@ -32,6 +32,9 @@ var l_i := 0
 var l_flags := {}
 var fire_t := 0.0
 var ok_t := 0.0
+var _l_busy := false
+var _l_wait := 0.0
+var _l_pend := false
 # views
 var card: PanelContainer
 var c_ico: TextureRect
@@ -133,13 +136,13 @@ func _defs() -> void:
 			"done": func(): return earn() >= 4 or flags.has("built")},
 		{"id": "build", "ico": "yagura", "title": "Build a tower", "modes": ["foot", "map"],
 			"when": func(): return rights() > 0 and not open_plots().is_empty(),
-			"text": func(m): return "Click any glowing [b]+[/b] plot to build your tower" if m == "map" else "Walk to any glowing [b]+[/b] plot and press %s" % K("F"),
+			"text": func(m): return "Click any glowing plot to build your tower" if m == "map" else "Walk to any glowing plot and press %s" % K("F"),
 			"sub": func(_m): return tri + "\nAny path can be reset later",
 			"target": func(_m): var h := here(); return pp(near(open_plots(), h.x, h.y)),
 			"done": func(): return flags.has("built")},
 		{"id": "drum", "ico": "m_wave", "title": "Start the wave", "modes": ["foot", "map", "castle", "tower"],
 			"when": func(): return Nb.v("Battle", "state", "") == "prep" and towers().size() > 0 and rights() <= 0,
-			"text": func(_m): return "When you are ready, press %s or click the drum at the top" % K("Enter"),
+			"text": func(_m): return "When you are ready, press %s or click the drum below" % K("Enter"),
 			"sub": func(_m): return "It also starts by itself when its ring runs out. Calling early pays bonus gold.",
 			"ui": func(_m): return Hud.ready_btn if Hud.ready_btn and Hud.ready_btn.is_visible_in_tree() else null,
 			"done": func(): return wave() >= 1},
@@ -244,7 +247,7 @@ func _defs() -> void:
 	var unlock: Array = KsData.table("unlock_kills")
 	lessons = [
 		{"id": "drum", "ico": "m_wave", "title": "Sound the war drum", "why": "The rams are already on the road. Meet them in the field.",
-			"keys": func(): return "%s or click the drum at the top" % K("Enter"),
+			"keys": func(): return "%s or click the drum below" % K("Enter"),
 			"ui": func(): return Hud.ready_btn if Hud.ready_btn and Hud.ready_btn.is_visible_in_tree() else null,
 			"done": func(): return wave() >= 1},
 		{"id": "sword", "ico": "odachi", "title": "Break rams with your staff", "why": "Every ram you break pays the villagers to build.",
@@ -252,13 +255,8 @@ func _defs() -> void:
 			"prog": func(): var n := int(unlock[0]) if unlock.size() else 4; return [mini(n, earn()), n],
 			"target": func(): return foe_p(),
 			"done": func(): return rights() > 0 or towers().size() > 0},
-		{"id": "throw", "ico": "a_shuriken", "title": "Throw your shuriken", "why": "You get a handful each wave. Spend them when a crowd gets close: they come back at the next wave.",
-			"keys": func(): return "%s throw · the stars find the foes near you" % K("R"),
-			"prog": func(): return [mini(2, int(l_flags.get("thrown", 0))), 2],
-			"target": func(): return foe_p(),
-			"done": func(): return int(l_flags.get("thrown", 0)) >= 2 or wave() >= 4},
 		{"id": "build", "ico": "yagura", "title": "Build your first tower", "why": "A tower keeps fighting while you are busy somewhere else.",
-			"keys": func(): return "Click a glowing [b]+[/b] plot" if mode() == "map" else "Walk to a glowing [b]+[/b] plot and press %s" % K("F"),
+			"keys": func(): return "Click a glowing plot" if mode() == "map" else "Walk to a glowing plot and press %s" % K("F"),
 			"sub": func(): return tri,
 			"target": func(): var h := here(); return pp(near(open_plots(), h.x, h.y)),
 			"done": func(): return towers().size() > 0},
@@ -272,6 +270,11 @@ func _defs() -> void:
 			"keys": func(): return "%s strike · %s rally the squad · %s step out" % [K("LMB"), K("RMB"), K("Q")] if Nb.v("Captain", "cmd") != null else "%s look · %s fire · %s aim · %s jump down" % [K("Mouse"), K("LMB"), K("RMB"), K("Q")],
 			"prog": func(): return [mini(3, floori(fire_t)), 3],
 			"done": func(): return fire_t >= 3},
+		{"id": "throw", "ico": "a_shuriken", "title": "Throw your shuriken", "why": "You get a handful each wave. Spend them when a crowd gets close: they come back at the next wave.",
+			"keys": func(): return "Jump down with %s, then %s throws" % [K("Q"), K("R")] if mode() == "tower" else "%s throw · the stars find the foes near you" % K("R"),
+			"prog": func(): return [mini(2, int(l_flags.get("thrown", 0))), 2],
+			"target": func(): return foe_p(),
+			"done": func(): return int(l_flags.get("thrown", 0)) >= 2 or wave() >= 4},
 		{"id": "gold", "ico": "rs_coin", "title": "Upgrade a tower", "why": "Gold from broken rams makes every tower stronger.",
 			"keys": func():
 				var m := mode()
@@ -330,8 +333,7 @@ func _ready() -> void:
 	l_why = Kit.label("", 13, Kit.DIM); l_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l_why.custom_minimum_size.x = 380
 	for c in [lh, lb, l_keys, l_sub, lp, l_why]: lv.add_child(c)
 	lcard.add_child(lv)
-	lcard.anchor_left = 0.5; lcard.anchor_right = 0.5; lcard.anchor_top = 0.16; lcard.anchor_bottom = 0.16
-	lcard.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	lcard.anchor_left = 0; lcard.anchor_top = 0.24; lcard.anchor_bottom = 0.24; lcard.offset_left = 18   # left, where the tips stand: the wave banners own the middle
 	lcard.visible = false
 	add_child(lcard)
 	# the marker over the world spot, and the ring round a HUD button
@@ -380,7 +382,7 @@ func finished() -> bool:
 	return tips.all(func(t): return d.has(t.id))
 func on() -> bool:
 	var st := Save.settings()
-	return st.get("hints", true) != false and st.get("tips", true) != false and Nb.v("Battle", "active", false) and Nb.v("Battle", "swordStart", true) and not Nb.v("Battle", "attract", false) and not finished() and not l_active
+	return st.get("hints", true) != false and st.get("tips", true) != false and Nb.v("Battle", "active", false) and Nb.v("Battle", "swordStart", true) and not Nb.v("Battle", "attract", false) and not finished() and not l_active and not _l_pend and not l_want()
 func flag(k: String) -> void: flags[k] = 1
 func replay() -> void:
 	Save.data.guide = {"done": {}}
@@ -508,7 +510,7 @@ func l_want() -> bool:
 func l_begin() -> void:
 	var st: Variant = Save.data.get("story")
 	if l_active or (st is Dictionary and st.get("lessons")): return
-	l_active = true; l_i = 0; l_flags = {}; fire_t = 0; ok_t = 0
+	l_active = true; _l_busy = false; l_i = 0; l_flags = {}; fire_t = 0; ok_t = 0
 	if cur != null: cur = null; hide_card()
 	l_show()
 
@@ -541,6 +543,7 @@ func l_render() -> void:
 
 func l_end(skipped: bool) -> void:
 	l_active = false
+	Nb.node("Battle").set("hold_first", false)
 	if not Save.data.get("story") is Dictionary: Save.data.story = {}
 	Save.data.story.lessons = 1
 	var d: Dictionary = S().done
@@ -552,13 +555,22 @@ func l_end(skipped: bool) -> void:
 
 func l_update(real_dt: float) -> void:
 	if not l_active:
-		if l_want(): l_begin()
+		# the realm's name shows first; then the steps start
+		var w := l_want()
+		Nb.node("Battle").set("hold_first", w or l_active)
+		_l_wait = _l_wait + real_dt if w and not _busy() and not Nb.v("Game", "story").on else 0.0
+		if w: _l_pend = true
+		elif not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or wave() > 1: _l_pend = false
+		if _l_wait > 4.4 or (_l_pend and wave() == 1 and not _busy()): _l_pend = false; l_begin()   # (or he sounded the drum before they showed)
 		return
 	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or int(Nb.v("Battle", "mapIdx", 0)) != 0 or Nb.v("Battle", "state", "") in ["victory", "defeat"]:
 		l_active = false; lcard.visible = false; return
 	if Nb.v("Possess", "active") != null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not get_tree().paused: fire_t += real_dt
 	var busy := _busy()
-	lcard.modulate.a = 0.35 if busy else maxf(lcard.modulate.a, 0.999) if lcard.modulate.a > 0.98 else lcard.modulate.a
+	# out of the way of menus and close-ups, back in full after them (l_show and l_end fade with their own tweens)
+	if busy != _l_busy:
+		_l_busy = busy
+		lcard.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(lcard, "modulate:a", 0.0 if busy else 1.0, 0.25)
 	var L: Dictionary = lessons[l_i]
 	if ok_t > 0:
 		ok_t -= real_dt
