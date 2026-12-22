@@ -133,7 +133,7 @@ func _add(root: Node3D, nm: String, mesh: Mesh, xf: Transform3D) -> void:
 	m.owner = root
 
 func _compress(src: Mesh) -> ArrayMesh:
-	var out := ArrayMesh.new()
+	var im := ImporterMesh.new()
 	for s in src.get_surface_count():
 		var arr := src.surface_get_arrays(s)
 		var fmt: int = src.surface_get_format(s) & ~Mesh.ARRAY_FORMAT_BLEND_SHAPE_MASK
@@ -142,9 +142,9 @@ func _compress(src: Mesh) -> ArrayMesh:
 		for c in 4:
 			var sh: int = Mesh.ARRAY_FORMAT_CUSTOM_BASE + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS
 			flags |= fmt & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << sh)
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
-		out.surface_set_material(out.get_surface_count() - 1, KS_MAT)
-	return out
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, KS_MAT, "", flags)
+	im.generate_lods(60.0, 25.0, [])   # distance meshes: the renderer picks one by its size on screen, for the picture and the shadows
+	return im.get_mesh()
 
 ## the spike ring as 8 meshes, one per 45-degree sector (by each triangle's centre), like V6.2's spikeOn[j]
 func _split_sectors(src: Mesh) -> Array:

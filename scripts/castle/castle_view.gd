@@ -69,6 +69,7 @@ func build(s: int, instant: bool) -> void:
 			if cut < 0: cut = nm.find("_kit")
 			var piece := nm.substr(0, cut) if cut > 0 else nm
 			ch.visible = _works_piece_on(piece, lv)
+			if not ch.visible: ch.set_meta(&"off", true)   # a work the castle doesn't have: kit_lod leaves it hidden
 		g.add_child(wk)
 	# the latest relics float above the shrine (V6.2: the last 9, scale 0.5, spinning)
 	_relics = []
@@ -248,7 +249,7 @@ func sync_asc() -> void:
 
 func kit_lod(force := false) -> void:
 	var perf := KsU.node("Perf")
-	var key: String = perf.tier if perf and perf.get("tier") != null else "high"
+	var key: String = perf.key() if perf and perf.has_method("key") else "high"   # the tier in use (a tier picked by hand counts, not only Auto's)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var far := cam != null and cam.global_position.length_squared() > KIT_FAR * KIT_FAR
 	var hl: int = int(perf.get("hl")) if perf and perf.get("hl") != null else 0
@@ -258,7 +259,8 @@ func kit_lod(force := false) -> void:
 	_kit_full = full
 	for G in [group, old_group, perim]:
 		if G == null: continue
-		for n in G.find_children("*kit_det*", "GeometryInstance3D", true, false): n.visible = full
+		for n in G.find_children("*kit_det*", "GeometryInstance3D", true, false):
+			if not n.has_meta(&"off"): n.visible = full
 
 func update(dt: float) -> void:
 	var c := C()

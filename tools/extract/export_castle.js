@@ -8,13 +8,13 @@
 //                       treasury_1, treasury_3, hall_2 (each shows when the castle has that many levels of the work)
 //   perim_<b>_<m>.glb   the outer wall's 8 sections + the spike ring at stage bucket b (see perim.json), material / grade m 0..4
 //   gun_farm_<L>.glb / gun_epic.glb   the works cannon on its turntable (Castle.ensureCannonMeshes)
-const fs = require('fs'); const { open } = require('./lib');
+const fs = require('fs'); const { openCastle } = require('../castle/open');   // V6.2's page with the HD castle kit (tools/castle/) in it
 const OUT = process.argv[2] + '/castle', ARGS = process.argv.slice(3), ASH = ARGS.includes('--ash');
 const CATS = ARGS.filter(a => !a.startsWith('--')); const want = c => !CATS.length || CATS.includes(c);
 const SUF = ASH ? '_ash' : '';
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const { b, p } = await open({ exporter: true });
+  const { b, p } = await openCastle();
   await p.addScriptTag({ path: __dirname + '/conv.js' });
   // in-page helpers: capture the closure-only KitB class (through MB.geometry) and build any piece into { body, kit, kit_det }
   await p.evaluate((ash) => {
@@ -74,8 +74,9 @@ const SUF = ASH ? '_ash' : '';
         for (const r of R) { cut.fill(1, r.o, r.o + r.n); (out[r.id] = out[r.id] || []).push(r.M); }
         let m = 0; for (let i = 0; i < kb.n; i++) map[i] = cut[i] ? -1 : m++;
         const sub = (I, key) => { const keep = new Uint8Array(I.length); keep.fill(1); for (const r of R) keep.fill(0, r[key], r[key === 'a' ? 'ae' : 'be']); const J = []; for (let i = 0; i < I.length; i++) if (keep[i]) J.push(map[I[i]]); return J; };
-        const t = { n: m, P: new Float32Array(m * 3), N: new Float32Array(m * 3), C: new Float32Array(m * 3), F: new Float32Array(m * 3), I0: sub(kb.I0, 'a'), I1: sub(kb.I1, 'b') };
+        const t = { n: m, P: new Float32Array(m * 3), N: new Float32Array(m * 3), C: new Float32Array(m * 3), F: new Float32Array(m * 3), I0: sub(kb.I0, 'a'), I1: sub(kb.I1, 'b'), A: kb.A ? [] : null };
         for (let i = 0; i < kb.n; i++) if (map[i] >= 0) for (const k of ['P', 'N', 'C', 'F']) for (let c = 0; c < 3; c++) t[k][map[i] * 3 + c] = kb[k][i * 3 + c];
+        if (t.A) for (let i = 0; i < kb.n; i++) if (map[i] >= 0) t.A[map[i]] = kb.A[i];
         if (t.I0.some(v => v < 0) || t.I1.some(v => v < 0)) throw new Error('stripKit: an index still points into a cut copy');
         const g = KB.prototype.geometry.call(t); o.geometry = g;
         const det = o.children.find(c => c.userData.kitDet);
