@@ -190,7 +190,9 @@ func _defs() -> void:
 			"text": func(_m):
 				var t: Variant = near(towers(), Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0))
 				return "Walk up to your barracks and press %s to lead its squad" % K("F") if t != null and str(Nb.gv(t, "branch", "")) == "A" else "Walk up to a tower and press %s to climb in" % K("F"),
-			"sub": func(_m): return "You aim and fire it yourself. With you inside it hits much harder and levels twice as fast.",
+			"sub": func(_m):
+				var t: Variant = near(towers(), Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0))
+				return "You step into its automaton and the soldiers follow you. With you there it levels twice as fast." if t != null and str(Nb.gv(t, "branch", "")) == "A" else "You aim and fire it yourself. With you inside it hits much harder and levels twice as fast.",
 			"target": func(_m): return tp(near(towers(), Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0))),
 			"done": func(): return flags.has("possess")},
 		{"id": "hop", "ico": "b_towers", "title": "Leap between towers", "modes": ["tower"],

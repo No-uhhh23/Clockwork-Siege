@@ -453,6 +453,9 @@ func open_pause() -> void:
 	v.add_child(Kit.btn("Restart Battle", "m_restart", func(): confirm("Restart this battle from wave 1?", func():
 		Save.data.run = null; close_pause(); start_battle(int(Nb.v("Battle", "mapIdx", 0)), null), open_pause)))
 	v.add_child(Kit.btn("Save & Quit", "m_quit", func(): close_pause(); to_title(), "BtnRed"))
+	if st == "wave":   # the save is the one made as the wave began
+		var l := Kit.label("Continue picks up at the start of this wave", 14, Kit.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
 
 func close_pause() -> void:
 	pause_open = false

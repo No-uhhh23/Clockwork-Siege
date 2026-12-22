@@ -14,6 +14,7 @@ extends Node
 
 const HDR_RANGE := 12.0
 const LUT_N := 65
+const DARK_FILL := Vector3(0.55, 0.55, 0.7)   # linear light added to the ambient of the ash realms
 const INK_SH := preload("res://shaders/fx/ink.gdshader")
 const SCREEN_SH := preload("res://shaders/fx/screen.gdshader")
 
@@ -75,8 +76,10 @@ static func ambient(region: Dictionary) -> void:
 	var A := [1.0, 2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 0.25, 0.25, 0.25, 0.25, 0.25]   # cosine lobe A_l / PI
 	for k in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % k, sh[k] * A[k])
 	var hk: float = L.hemiI
-	RenderingServer.global_shader_parameter_set("ks_hemi_sky", KsU.lin(L.hemiSky) * hk)
-	RenderingServer.global_shader_parameter_set("ks_hemi_gnd", KsU.lin(L.hemiGround) * hk)
+	# the volcano's shade swallowed the captain and the castle whole: a cool sky fill keeps shapes readable against the red
+	var fill: Vector3 = DARK_FILL if region.get("base", "") == "ash" else Vector3.ZERO
+	RenderingServer.global_shader_parameter_set("ks_hemi_sky", KsU.lin(L.hemiSky) * hk + fill)
+	RenderingServer.global_shader_parameter_set("ks_hemi_gnd", KsU.lin(L.hemiGround) * hk + fill * 0.7)
 	RenderingServer.global_shader_parameter_set("ks_amb_on", 1.0)
 
 static func _sh9(d: Vector3) -> PackedFloat32Array:
@@ -123,7 +126,9 @@ static func _srgb(c: float) -> float:
 	c = clampf(c, 0.0, 1.0)
 	return c * 12.92 if c < 0.0031308 else 1.055 * pow(c, 1.0 / 2.4) - 0.055
 
-static func _grade(x: Vector3, sat: float, con: float, tint: Vector3, lift: Vector3) -> Color:
+static func _toe(v: float, t: float) -> float: return v if v > t else t * exp((v - t) / t)
+
+static func _grade(x: Vector3, sat: float, con: float, tint: Vector3, lift: Vector3, toe := 0.03) -> Color:
 	var col := Vector3(_aces(x.x), _aces(x.y), _aces(x.z))
 	var l := col.dot(Vector3(0.2126, 0.7152, 0.0722))
 	col = Vector3(l, l, l).lerp(col, sat)
@@ -133,6 +138,8 @@ static func _grade(x: Vector3, sat: float, con: float, tint: Vector3, lift: Vect
 	col = Vector3(l2, l2, l2).lerp(col, 1.0 + 0.22 * vib)
 	col += (1.0 - smoothstep(0.0, 0.35, l2)) * Vector3(-0.006, 0.002, 0.022) + smoothstep(0.35, 0.9, l2) * Vector3(0.018, 0.010, -0.012)
 	col = (col - Vector3(0.5, 0.5, 0.5)) * con + Vector3(0.5, 0.5, 0.5)
+	# V6.2 let the contrast push the darks below zero (pure black, or one channel left glowing); here they roll off softly instead
+	col = Vector3(_toe(col.x, toe), _toe(col.y, toe), _toe(col.z, toe))
 	col = col * tint + lift
 	return Color(_srgb(col.x), _srgb(col.y), _srgb(col.z))
 

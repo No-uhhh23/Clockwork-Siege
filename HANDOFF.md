@@ -1303,6 +1303,8 @@ Played as a new player with rendered pictures; what changed and the rules that c
 - **Card pictures** of towers and vows go through `Tower.load_model` (their own files hold only loose pieces since the HD towers), cut to the model.
 - **First Steps**: drum, sword, build, climb, fire, throw, gold; the first wave waits for the drum (`Battle.hold_first`); the card sits on the left.
 - Victory leads with "Next realm".
+- **Darks**: V6.2's grade pushed everything dark below zero (pure black). `KsLook._toe` rolls it off softly in every realm, and the volcano realms
+  get `DARK_FILL` in their ambient: the captain and the castle used to vanish in the castle's shadow there.
 - **Camera and the castle**: `Captain.cam_eye` keeps the eye outside the castle wall (and the outer ring); from stage ~10 every battle used to open
   inside the walls. Manning the keep cuts everything of the castle above the weapon (`cut_y` in ks_castle_holes), which stood in the sights.
 ## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
