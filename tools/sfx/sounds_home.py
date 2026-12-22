@@ -10,11 +10,11 @@ def tick(p=1.0, tock=False):
 def wood(p=1.0): return mix((modal([ru(500, 540) * p, 1130 * p, 1890 * p], [0.03, 0.018, 0.009]), 0.8), (hp(rec(RP + "item_wood_0%d" % pick(1, 2, 3), 1.2 * p, dur=0.15), 250), 0.5))
 
 # ---------------------------------------------------------------------------------------------------------- menus: lacquer, paper, brass
-@S("ui", 4, -31, 0.14, **UI)
+@S("ui", 4, -26, 0.14, **UI)
 def _(i): return mix((wood(ru(1.25, 1.4)), 0.7), (hp(rec(KU + "click_00%d" % (i + 1), 1.0), 600), 0.4), (thump(330, 180, 0.012, 0.01, 0.06), 0.5))
-@S("select", 4, -29, 0.35, **UI)
+@S("select", 4, -24.5, 0.35, **UI)
 def _(i): return mix((wood(1.0), 0.7), (clack(1.2), 0.45, 0.02), (thump(260, 130, 0.025), 0.7))
-@S("deny", 2, -27, 0.4, **UI)
+@S("deny", 2, -23.5, 0.4, **UI)
 def _(i): return mix((wood(0.62), 0.9), (thump(190, 110, 0.04), 1.0), (wood(0.55), 0.8, 0.11), (thump(150, 85, 0.05), 1.0, 0.11), (hp(rec(MW + "lock_open_01", 0.7, dur=0.15), 200), 0.25, 0.11))
 @S("coin", 6, -33, 0.4, bass=0.1, lim=["coin", 3, 3, 0.07])
 def _(i):   # mon coins on a string: short, soft-edged, never the same twice
@@ -30,7 +30,7 @@ def hammer(p=1.0): return mix((rec(MW + "hammer_0%d" % pick(1, 2, 3, 4), p * ru(
 def _(i):   # timber drops into place, two hammer blows, the works catch
     x = mix((thump(140, 48, 0.16), 1.3), (rec(MW + "wood_slam_0%d" % (i % 4 + 1), 0.8), 0.9), (rec(WD + "impactwood%02d.mp3" % (8 + i), 0.9, dur=0.9), 0.6), (hammer(1.0), 0.6, 0.26), (hammer(1.12), 0.7, 0.46), (ratchet(8, 0.34, 0.9), 0.3, 0.66), (rec(MW + "metal_close_01", 0.9), 0.5, 1.02), (rubble(5, 0.4, 1.1), 0.12, 0.05))
     return verb(small_speaker(x, 130, 0.6), "field", 0.14)
-@S("repair", 4, -31, 0.7, bass=0.25)
+@S("repair", 4, -27, 0.7, bass=0.25)
 def _(i): return verb(mix((hammer(1.15), 0.8), (hammer(1.25), 0.6, 0.19 + ru(-0.02, 0.02)), (ratchet(3, 0.12, 1.2), 0.15, 0.36)), "field", 0.1)
 # the work under a music sting: Sfx plays "<name>+" with the sting, so an upgrade is hammered, not only played
 @S("upgrade+", 4, -22, 1.5, bass=0.35)
@@ -58,7 +58,7 @@ def _(i): return verb(small_speaker(mix((ratchet(18, 0.5, 0.9, -0.45), 0.4), (fl
 def _(i): return verb(small_speaker(mix((crunch(220, 1800, 0.06), 0.8), (thump(150, 55, 0.12), 1.2), (rec(BF + "hit_%02d" % (1 + i), 0.8), 0.6), (splinters(4, 0.25), 0.5, 0.02), (rec(BF + "metal_hit_0%d" % (i + 1), 0.8), 0.4)), 130, 0.6), "close", 0.2)
 @S("towerBreak", 4, -16.5, 2.8, tail=0.4, bass=0.45, top=2)
 def _(i): return verb(small_speaker(mix((crunch(180, 1900, 0.12), 0.8), (thump(130, 38, 0.3, 0.05, 1.3), 1.4), (rec(WD + "impactwood0%d.mp3" % (5 + i % 2), 0.85, dur=2.5), 0.8), (splinters(9, 1.0, 0.8), 0.6, 0.05), (rec(BF + "wood_breaking_0%d" % (i + 1), 0.7), 0.7, 0.03), (iron(12, 1.4, 0.85), 0.25, 0.25), (rubble(12, 1.4, 0.8), 0.25, 0.2)), 130, 0.7), "field", 0.2)
-@S("gateHit", 5, -19, 1.6, bass=0.45, top=2)
+@S("gateHit", 5, -24, 1.6, lim=["gateHit", 2, 3, 0.6], bass=0.45, top=2)
 def _(i):   # a ram on oak and iron
     return verb(small_speaker(mix((thump(125, 40, 0.2, 0.035, 0.9), 1.3), (rec(WD + "impactwood%02d.mp3" % (1 + i), 0.85, dur=1.2), 0.9), (crunch(180, 1300, 0.05), 0.5), (rec(MW + "wood_slam_0%d" % (i % 4 + 1), 0.6), 0.8), (hp(rec(RP + "chain_0%d" % (i % 3 + 1), 0.8, dur=0.5), 300), 0.16, 0.05)), 130, 0.7), "hall", 0.16)
 @S("gateBreak", 3, -12.5, 4.0, tail=0.7, bass=0.45, top=2)

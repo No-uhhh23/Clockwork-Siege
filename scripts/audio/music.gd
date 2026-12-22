@@ -116,6 +116,7 @@ class Voice:
 	var at := {}                         # layer -> the bar line its change lands on
 	var g := {}                          # layer -> its level now
 	var err0 := INF                      # the player's own start delay, so later drift against the clock can be told apart
+	var err_n := 0
 	func pos(t: float) -> float:
 		return off0 + (t - t0) * rate
 	func time_at(off: float) -> float:
@@ -325,8 +326,13 @@ func _tick_voice(v: Voice, now: float) -> void:
 		v.dead = true
 	elif v.T.has("layers") and v == cur and now - v.t0 > 1.0:
 		# these loops play for whole battles: follow the sound card's clock, which drifts from the computer's
-		var e := wrapf(v.p.get_playback_position() + AudioServer.get_time_since_last_mix() * v.rate - v.pos(now), -v.T.dur * 0.5, v.T.dur * 0.5)
-		if v.err0 == INF: v.err0 = e
+		var e := wrapf(v.p.get_playback_position() - v.pos(now), -v.T.dur * 0.5, v.T.dur * 0.5)
+		# (not AudioServer.get_time_since_last_mix(): it waits for the sound card's thread, up to 25 ms in a surge. The position moves in
+		# steps of one mix instead, so the start is the mean of the first second)
+		if v.err0 == INF: v.err0 = e; v.err_n = 1
+		elif v.err_n < 60 and absf(e - v.err0) < 1.0:
+			v.err_n += 1
+			v.err0 += (e - v.err0) / v.err_n
 		elif absf(e - v.err0) < 1.0: v.off0 += (e - v.err0) * 0.01
 		else: v.err0 = e
 	v.p.volume_db = KsAu.db(v.env(now))
