@@ -63,7 +63,7 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	apply_settings()
 	grace(3000)
-	get_viewport().size_changed.connect(func(): grace(1500))
+	get_viewport().size_changed.connect(func(): grace(1500); apply_res())
 
 ## a first guess from the GPU name, cores and memory (the governor corrects it within seconds)
 func detect() -> void:
@@ -102,7 +102,7 @@ func is_auto() -> bool: return want_quality() == "auto"
 ## the tier in use: the governed one on Auto, else the one picked
 func key() -> String: return tier if is_auto() else want_quality()
 func q(k: String) -> Variant: return QUALITY.get(key(), QUALITY.high).get(k)
-func label() -> String: return ("Auto · " if is_auto() else "") + tier_name(key()) + (" · %d%%" % roundi(dyn_scale * 100) if dyn_scale < 0.999 else "")
+func label() -> String: return ("Auto · " if is_auto() else "") + tier_name(key()) + (" · %d%%" % roundi(res_scale() * 100) if res_scale() < 0.999 else "")
 
 ## Settings changed (graphics, Performance mode, sound detail)
 func apply_settings() -> void:
@@ -134,11 +134,26 @@ func apply_tier() -> void:
 	var Q: Dictionary = QUALITY.get(key(), QUALITY.high)
 	var vp := get_viewport()
 	vp.msaa_3d = msaa_of(key())
-	vp.scaling_3d_scale = dyn_scale
+	apply_res()
 	RenderingServer.directional_shadow_atlas_set_size(int(Q.shadow), true)
 	vp.mesh_lod_threshold = 1.0 if idx(key()) >= 3 else 2.0 if idx(key()) == 2 else 4.0
 	apply_world()
 	Bus.emit("perfTier", key(), Q)
+
+func apply_res() -> void:
+	var vp := get_viewport(); var sc := res_scale()
+	vp.scaling_3d_scale = sc
+	# below full size the 3D view is upscaled with FSR 1 (sharper than bilinear); the HUD is drawn at full size either way
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if sc < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
+
+## V6.2 R.resize: the 3D view draws at most the tier's pixel budget (High 3.7 MP: a 4K screen draws 3D at ~67%, upscaled), then the
+## dynamic scale on Auto / Lite; never under 35%
+func res_scale() -> float:
+	var ws := Vector2(get_window().size) if is_inside_tree() else Vector2(1920, 1080)
+	var px := maxf(1.0, ws.x * ws.y)
+	var s := minf(1.0, sqrt(float(q("budget")) / px))
+	if is_auto() or key() == "lite": s *= dyn_scale
+	return maxf(0.35, s)
 
 ## V6.2 Perf.applyWorld: the meadow's size and how much grass / far woods are drawn on this tier
 func apply_world() -> void:

@@ -1038,6 +1038,11 @@ mark / death when it is born and nothing per frame (Chromebook first).
   does it ask World.water_at). Surge (cloud, paired old/new runs, 400 foes + 10 towers): Combat.update 2.6 -> 1.8 ms a step.
   What is left in Combat is mostly the hits themselves (damage, kills, blooms: ~0.4 ms), trails/FX and render.
   towers_battle_test's "charge dealt" check is luck (the spirit charge only hurts foes it meets); it fails now and then, before too.
+- **3D pixel budget (Dec 22)**: V6.2's R.resize caps the 3D view at the tier's `budget` pixels (Lite 0.52 MP ... High 3.7 MP,
+  Ultra 8.4 MP); the port had missed it, so a 4K screen drew 3D at full 4K on High (141 ms GPU on Noah's 3060 Ti). Now
+  `Perf.res_scale()` = min(1, sqrt(budget / window pixels)) x the dynamic scale (Auto / Lite), at least 35%, applied on every tier
+  change and window resize (`Perf.apply_res`), upscaled with FSR 1 below 100%; the HUD stays at full size. 4K High = 67%.
+  `tests/surge_frames.gd` in a window also prints whole-frame wall time and the renderer's CPU time.
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
   a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.

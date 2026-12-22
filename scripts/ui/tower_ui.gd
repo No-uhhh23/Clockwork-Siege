@@ -172,11 +172,12 @@ func reset_choice(t: Variant) -> void:
 
 ## "Not now" / Esc: the tower's cards wait SNOOZE s before they ask again
 func _watch_cancel(t: Variant = null) -> void:
-	var off := Callable()
-	off = Bus.on("choiceCancel", func(_a = null, _b = null, _c = null):
+	var h := [Callable()]   # a lambda captures locals by value: hand it the listener's off through an array
+	var off: Callable = Bus.on("choiceCancel", func(_a = null, _b = null, _c = null):
 		if t != null: snooze[t] = _clock + SNOOZE
 		_closed()
-		off.call())
+		if h[0].is_valid(): h[0].call())
+	h[0] = off
 	# the pick path also closes; drop the listener once the choice is gone
 	get_tree().create_timer(0.1, true, false, true).timeout.connect(func(): _drop_when_closed(off))
 

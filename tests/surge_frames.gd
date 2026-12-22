@@ -75,7 +75,7 @@ func _init() -> void:
 	var endn := _End.new(); endn.process_priority = 1 << 30; endn.process_mode = Node.PROCESS_MODE_ALWAYS; endn.t = self
 	root.add_child(endn)
 	await process_frame
-	fr.clear()
+	fr.clear(); wall.clear(); rcpu.clear()
 	for f in frames:
 		horde(n); B.gate = B.gate_max; paused = false
 		await process_frame
@@ -85,15 +85,24 @@ func _init() -> void:
 	mean /= s.size()
 	var over := s.filter(func(v): return v > 16.7).size()
 	print("FRAMES split=%d sim %.0f Hz, %d frames at max %d fps, %d foes: CPU a frame mean %.2f  median %.2f  p95 %.2f  p99 %.2f  max %.2f ms; over 16.7 ms: %d" % [split, hz, frames, fps, E.count, mean, s[s.size() / 2], s[int(s.size() * 0.95)], s[int(s.size() * 0.99)], s[-1], over])
+	if DisplayServer.get_name() != "headless":
+		var w := Array(wall); w.sort(); var rc := Array(rcpu); rc.sort()
+		print("FRAMES window %dx%d (3D %.0f%%): whole frame (wall) median %.2f p95 %.2f ms; renderer CPU median %.2f p95 %.2f ms" % [root.size.x, root.size.y, root.scaling_3d_scale * 100, w[w.size() / 2], w[int(w.size() * 0.95)], rc[rc.size() / 2], rc[int(rc.size() * 0.95)]])
 	print("FRAMES sim time %.1f s over %d frames" % [G.sim_t - steps0, frames])
 	quit()
 
 var _t0 := -1
 var fr := PackedFloat64Array()
+var wall := PackedFloat64Array(); var rcpu := PackedFloat64Array(); var _w0 := -1
 class _End extends Node:
 	var t: Object
 	func _process(_d: float) -> void:
-		if t._t0 >= 0: t.fr.append((Time.get_ticks_usec() - t._t0) / 1000.0); t._t0 = -1
+		var now := Time.get_ticks_usec()
+		if t._t0 >= 0: t.fr.append((now - t._t0) / 1000.0); t._t0 = -1
+		if t._w0 >= 0: t.wall.append((now - t._w0) / 1000.0)
+		t._w0 = now
+		var vp := get_viewport().get_viewport_rid()
+		t.rcpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
 
 func _add(tab: Dictionary, k: String, t0: int) -> void:
 	if not tab.has(k): tab[k] = []
