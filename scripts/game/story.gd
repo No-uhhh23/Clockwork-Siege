@@ -65,6 +65,7 @@ var _ui: Control
 var pad_used := false
 var _title: VBoxContainer
 var _score: AudioStreamPlayer
+var _bed: AudioStreamPlayer
 var _voices: Array = []
 var _rng := RandomNumberGenerator.new()
 
@@ -160,7 +161,7 @@ func finish() -> void:
 	for p in _voices:   # the last chord rings on into the battle's own music
 		if not is_instance_valid(p): continue
 		var tw0 := create_tween(); tw0.tween_property(p, "volume_db", -60.0, 5.0 if ended and p == _score else 0.6); tw0.tween_callback(p.queue_free)
-	_voices = []; _score = null
+	_voices = []; _score = null; _bed = null
 	Nb.do("Sfx", "ambience", [str(World.region.get("ambience", ""))])
 	_quiet(false)
 	# the First Steps lessons start on their own now (Hud.guide l_want: realm 1, wave 0, prep)
@@ -206,6 +207,7 @@ func update(real_dt: float) -> void:
 		if t < 1.4 or not _cast_ready(): _layout(dt); return
 		_cast()
 		_next()
+		_air("dawn")
 	tt += dt
 	while shot < SHOTS.size() and tt >= _len(): 
 		if shot == SHOTS.size() - 1: finish(); return
@@ -303,6 +305,12 @@ func _music(n: String, out := 0.5) -> void:
 	if is_instance_valid(_score):
 		var p := _score; var tw := create_tween(); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
 	_score = _voice(n, &"MusicMix", 0.0, 1.0) if n != "" else null
+
+## the air of the place, one at a time under everything: dawn, crickets, hush
+func _air(n: String, out := 1.5) -> void:
+	if is_instance_valid(_bed):
+		var p := _bed; var tw := create_tween(); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
+	_bed = _voice(n, &"Sfx", 0.0, 1.0) if n != "" else null
 
 func _voice(n: String, bus: StringName, db: float, rate: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); p.stream = load(OWN % n) if ResourceLoader.exists(OWN % n) else null; p.volume_db = db; p.pitch_scale = rate
@@ -508,7 +516,7 @@ func _folk(tt_: float) -> void:
 		S.stride(P2, tt_ * 1.7 * absf(q[3]) + i, 0.8); P2.at(g3(p.x, p.y), atan2(R.x, R.y) + (PI if q[3] < 0 else 0.0)); i += 1
 
 func _in_valley() -> void:
-	_castle_in(); _homes(true); _all(false); S.mood("day")
+	_castle_in(); _homes(true); _all(false); S.mood("day"); _air("")
 	_once.order = range(LAMPS); var hs: Array = S.lamps.filter(func(L): return L.get("home"))
 	hs.sort_custom(func(x, y): return x.n.position.length() < y.n.position.length()); _once.hs = hs
 
@@ -655,8 +663,9 @@ func _s_turn(tt_: float, dt: float) -> void:
 	_key(_mochi, ang)
 	if tt_ < stop and int(tt_ * (1.9 - tt_ * 0.3)) != int(_once.get("tk", -1)): _once.tk = int(tt_ * (1.9 - tt_ * 0.3)); sfx("clockTick", {"k": 0.3, "tock": _once.tk % 2 == 1})
 	if tt_ > back and int(q * 3.0) != int(_once.get("gr", -1)) and tt_ < rise: _once.gr = int(q * 3.0); sfx("grind")
-	if at(stop, "st"): _music("", 0.12)
-	if at(back, "bk"): _music("fall"); Nb.do("Sfx", "ambience", ["ash"])
+	if at(0.0, "air"): _air("crickets", 0.6)
+	if at(stop, "st"): _music("", 0.12); _air("hush", 0.25)   # even the crickets stop
+	if at(back, "bk"): _music("fall"); _air("")
 	if at(back, "w2"): _say("And every key in the valley turned backwards.", "", 2.0)
 	if tt_ > stop + 0.2 and tt_ < back - 0.3:   # the same words as in the morning, and nothing happens
 		_ring.label = _hold_words("wind him up"); _ring.k = 0.05 * absf(sin(tt_ * 31.0)) if _held() else 0.0; _ring.dead = true; _ring.down = _held(); _ring.modulate.a = move_toward(_ring.modulate.a, 1.0, dt * 4.0); _ring.queue_redraw()
@@ -767,7 +776,7 @@ func _s_climb(tt_: float, _dt: float) -> void:
 	if int(ph) != int(_once.get("st", -1)): _once.st = int(ph); sfx("step", {"gainK": 0.5})
 	for k in 3: _burn(_spots[4 + _rng.randi() % 9], 1.35)
 	if not near:
-		var k := ez(tt_ / 3.0); shoot(Vector3(0.12, 1.5, lerpf(1.35, 2.8, k)), Vector3(-0.1, 1.35, 14.0), 42.0); _fill(Vector3(0.0, 1.9, 0.6), 1.2, 6.0)
+		var k := ez(tt_ / 3.0); shoot(Vector3(0.12, 1.5, lerpf(1.35, 2.8, k)), Vector3(-0.1, lerpf(0.3, 1.25, k), 14.0), 42.0); _fill(Vector3(0.0, 1.9, 0.6), 1.2, 6.0)
 	else:
 		var k := ez((tt_ - CLIMB_CUT) / 3.5); shoot(Vector3(lerpf(1.9, 1.5, k), lerpf(1.35, 1.25, k), 4.2), Vector3(-0.1, 1.35, 11.5), 38.0); _fill(g3(s2.x + 0.7, s2.y - 1.5, 1.7), 1.5, 5.0)
 	if _len() - tt_ < 0.8: _fade_to = 1.0; _fade_v = 1.4
@@ -817,7 +826,7 @@ func _in_home() -> void:
 func _s_home(tt_: float, _dt: float) -> void:
 	var R := Vector2(F.y, -F.x); var yaw := atan2(-F.x, -F.y)
 	if at(3.6, "w"): _say("This morning, he did.")
-	if at(0.3, "hr"): sfx("tread")
+	if at(0.3, "hr"): sfx("tread"); _air("hush")
 	S.mist(lerpf(34.0, 84.0, sm(0.6, 6.0, tt_)))   # eyes first; the mist gives up the rest
 	var i := 0
 	for n: Node3D in _rams:
