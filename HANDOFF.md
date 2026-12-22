@@ -1374,7 +1374,7 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
 - **A map's load is C++**: `KsLoad` (native/src/ks_load.cpp): nav grid + distance fields, ground mesh, grass field and scatter, the
   realm's colour-grade LUT. The GDScript next to each call is the reference and the fallback (`KsMath.nat()` is null without the extension;
   `KsMath.native_on = false` forces it). Change both sides together, rebuild, then `load_test.gd -- --parity`: every byte must match on all 12 realms.
-  The grass clumps' MultiMesh is the same on every map, so it is built once (`Meadow._clumps`). `World.add_post`'s ~1 s hitch shrinks with it.
+  The grass clumps' MultiMesh is the same on every map, so it is built once (`Meadow._clumps`). A tower post bought mid-battle (`World.add_post`) froze the game for 2.3 s, now 0.18 s (cloud CPU).
 - **CompileFirst** (`scripts/core/compile_first.gd`, first autoload): names every class and autoload, so Godot parses each script once
   instead of again for each script that uses it (a quarter off the compile). Generated: after adding, renaming or removing a class_name or an
   autoload run `load_test.gd -- --names`. A stale list still runs (a removed name prints a parse error and only the gain is lost); load_test reports it.
