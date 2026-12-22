@@ -66,6 +66,7 @@ func _process(dt: float) -> void:
 		unshake()
 		if mode == "fly": update_fly(dt)
 		elif mode == "strategic": update_strategic(dt, allow_input)
+		elif mode == "castle": update_castle(dt)
 	_wheel = 0.0; _mdrag = Vector2.ZERO
 
 func _late(dt: float) -> void:
@@ -83,6 +84,8 @@ func frame(dt: float, input_ok := true) -> void:
 		update_fly(dt)
 	elif mode == "strategic":
 		update_strategic(dt, input_ok)
+	elif mode == "castle":
+		update_castle(dt)
 	update_glide(dt)
 	update_show(dt)
 	apply_shake(dt)
@@ -160,6 +163,37 @@ func update_strategic(dt: float, input_ok: bool) -> void:
 	camera.position = Vector3(tx + sin(yaw) * cos(p) * dist, ty + sin(p) * dist, tz + cos(yaw) * cos(p) * dist)
 	camera.look_at(Vector3(tx, ty, tz), Vector3.UP)
 	set_fov(fov)
+
+## THE CASTLE MENU's view: the castle from the side he came in on, left of the panel, turning very slowly; with a tower picked in the
+## tower bar the view goes to that tower. Nothing to steer: it is a menu, not a map.
+var _cv := {}
+func castle_view(from_a: float) -> void:
+	mode = "castle"; fly = null
+	_cv = {"a": from_a, "tg": null, "p": null}
+
+func update_castle(dt: float) -> void:
+	if _cv.is_empty(): castle_view(0.0)
+	var s: Variant = Hud.sel
+	var tg: Object = s if s is Object and s.get("form") else null
+	if not is_same(tg, _cv.tg):   # another subject: ease over to it
+		_cv.tg = tg
+		if tg != null: _cv.ta = atan2(tg.x, tg.z)
+		glide_from(camera.global_position, camera.global_position - camera.global_basis.z * 10.0, 0.45)
+	_cv.a += dt * 0.025
+	var c: Vector3; var r: float; var h: float; var a: float; var lift: float
+	if tg != null:
+		h = float(tg.model.get("topY", 8.0)) if tg.get("model") is Dictionary and not tg.model.is_empty() else 8.0
+		c = Vector3(tg.x, tg.y + h * 0.5, tg.z); r = 15.0 + h * 1.1; a = _cv.ta; lift = 0.5   # from outside, the castle behind it
+	else:
+		h = maxf(8.0, float(Castle.top)); c = Vector3(0, float(Castle.y) + h * 0.42, 0)
+		r = maxf(Castle.wall_r() * 2.5, h * 1.55) + 6.0; a = _cv.a; lift = 0.42
+	var eye := c + Vector3(sin(a) * cos(lift), sin(lift), cos(a) * cos(lift)) * r
+	if World.built_ok: eye.y = maxf(eye.y, World.height(eye.x, eye.z) + 3.0)
+	var right_ := Vector3(cos(a), 0, -sin(a))
+	camera.position = eye
+	camera.look_at(c + right_ * r * 0.13, Vector3.UP)   # the subject sits left of the middle, clear of the panel
+	set_fov(46.0)
+	tx = c.x; tz = c.z; yaw = a; gyaw = a   # (the minimap and the ears follow)
 
 func set_fov(f: float) -> void:
 	if absf(camera.fov - f) > 0.01:

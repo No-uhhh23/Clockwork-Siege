@@ -134,7 +134,7 @@ func build(pl: Variant) -> void:
 		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": KsData.table("branch")[T.br].name, "col": br_col(id), "ico": BRANCH_ICO[T.br], "desc": UI._card_desc(T.get("desc", ""))})
 	UI.choice("Raise a tower", "Choose its path", cards, func(i):
 		_closed()
-		raise_tower(pl, ids[i]))   # (the prompt under the crosshair already says F climbs in)
+		raise_tower(pl, ids[i]))   # (the prompt under the crosshair already says E climbs in)
 	_watch_cancel()
 
 func upgrade_choice(t: Variant) -> void:
@@ -308,7 +308,7 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 			elif C.mode == "down": tip = "The captain is down"
 			elif d <= float(Nb.gv(C, "hop_range", 18.0)): tip = "Lead the squad on foot" if str(t.branch) == "A" else "Leap in and fire it yourself"
 		var pos := _tile("t_squad" if str(t.branch) == "A" else "m_eye", "Lead" if str(t.branch) == "A" else "Take", tip, func():
-			if not Nb.do("Captain", "requestTower", [t, {"player": true}], false) and C and C.has_method("start_leap"): C.start_leap(t, true), "spirit", "Q")
+			if not Nb.do("Captain", "requestTower", [t, {"player": true}], false) and C and C.has_method("start_leap"): C.start_leap(t, true), "spirit", "E")
 		pos.set_meta("a", "possess"); tiles.add_child(pos)
 	# batch 38: villagers staff towers by themselves; this tile only keeps one away from this tower, or calls one back
 	if Nb.node("Villagers") and not in_menu:
@@ -421,7 +421,8 @@ func menu_target() -> Variant:
 	if a != null and a.form: return a
 	var c: Variant = Nb.v("Captain", "cmd")
 	if c != null and c is Object and c.get("form"): return c
-	return null
+	var u: Variant = Nb.do("Game", "u_tower", [], null)   # on foot beside a tower, or one picked in the castle menu
+	return u if u is Object and u.get("form") else null
 
 func open_menu(t: Variant = null) -> void:
 	if t == null: t = menu_target()
@@ -439,6 +440,8 @@ func _draw_menu() -> void:
 	var v := UI.overlay(380)
 	UI.mode = "towermenu"
 	render_panel(menu_t, v, _draw_menu, true)
+	v.add_child(UI.row([Kit.btn("Your gear", "m_armory", func(): close_menu(true); get_tree().paused = false; UI.openInventory(), "", 13),
+		Kit.btn("Castle  [O]", "m_castle", func(): close_menu(true); get_tree().paused = false; UI.openCastle(), "", 13)]))
 	v.add_child(Kit.rich("[center][color=#bdb19b]Time is stopped · [key]U[/key] or [key]Esc[/key] back to the fight[/color][/center]", 12))
 
 func close_menu(for_choice := false) -> void:
@@ -452,11 +455,11 @@ func close_menu(for_choice := false) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
 	if menu_t != null:
-		if ev.keycode in [KEY_U, KEY_ESCAPE, KEY_Q]: close_menu(); Nb.sfx("ui"); get_viewport().set_input_as_handled()
+		if ev.physical_keycode in [KEY_U, KEY_ESCAPE, KEY_Q, KEY_E]: close_menu(); Nb.sfx("ui"); get_viewport().set_input_as_handled()
 		return
-	if ev.keycode == KEY_U and not UI.choice_open and UI.mode == "none" and menu_target() != null:
+	if ev.physical_keycode == KEY_U and not UI.choice_open and UI.mode == "none" and menu_target() != null:
 		var t: Variant = menu_target()
 		# V6.2 batch 15/24: U picks the next form when one is ready, else opens this tower's own menu
-		if t.can_upgrade() and Nb.v("Possess", "active") == t: upgrade_choice(t)
+		if t.can_upgrade(): upgrade_choice(t)
 		else: open_menu(t)
 		get_viewport().set_input_as_handled()

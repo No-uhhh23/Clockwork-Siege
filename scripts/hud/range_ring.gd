@@ -69,7 +69,7 @@ func pick() -> Variant:
 	if P != null and not (str(P.get("branch")) == "A" and Nb.v("Captain", "cmd") == P): t = P
 	else:
 		var s: Variant = Nb.v("Hud", "sel")
-		if s is Object and s is Tower and str(Nb.v("Cam", "mode", "strategic")) == "strategic": t = s
+		if s is Object and s is Tower and str(Nb.v("Cam", "mode", "strategic")) in ["strategic", "castle"]: t = s
 	if t != null and (not t.get("form") or t.get("broken") or not Nb.v("Battle", "active", false)): t = null
 	return t
 

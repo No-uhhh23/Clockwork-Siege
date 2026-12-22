@@ -4,8 +4,8 @@ extends Node
 ## War Ballista (save id 'throne': a bolt that skewers its whole line; every Barracks hurls spears). Tiers I-V by castle stage
 ## (KEEP_AT), tiers II-V each a card: the tree's signature perk ('a') or a plainer power ('b'), kept in SAVE.castle.keep.picks.
 ## Models: assets/castle/keep_<tree>_<stage>_<p2>.scn (exported: tools/extract/export_castle.js keep), weapon > head (yaw) > cradle (pitch).
-## Enter: E with the castle selected or the captain in the village (or Keep.enter()); LMB fire (hold = again on reload), RMB / wheel
-## zoom, Q hop down, Tab / C castle view, F hop to the tower under the crosshair, 1-0 hop to plot N's tower.
+## Enter: R in the castle menu or at the wall (or Keep.enter()); LMB fire (hold = again on reload), RMB / wheel
+## zoom, Q hop down, E (or F) hop to the tower under the crosshair, else down, 1-0 hop to plot N's tower.
 ## Z = your own rifle from the keep (V6.2 batch 39 rifleGun/toggleRifle/rifleUpdate). Not ported: the keep's own HUD styling (plain here).
 
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
@@ -194,6 +194,7 @@ func enter() -> bool:
 		yaw = atan2(view.x, view.z); pitch = clampf(asin(clampf(view.y, -1, 1)), -0.42, 0.05)
 	var cap := KsU.node("Captain")
 	if cap:
+		if cap.has_method("glide"): cap.glide(0.4)
 		if cap.get("ctl"): cap.release_control(false)
 		cap.set("mode", "keep")
 		var g: Variant = cap.get("g")
@@ -225,7 +226,7 @@ func exit(mode: Variant = "foot") -> void:
 	_end_sync()
 	_destroy_hud()
 	KsU.call_sys("Music", &"set_possess", [false])
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not (mode is String and mode == "foot"): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var K := KsU.node("Cam")
 	if K:
 		K.allow_input = true
@@ -241,10 +242,11 @@ func exit(mode: Variant = "foot") -> void:
 		cap.x = sin(yaw) * r; cap.z = cos(yaw) * r
 		cap.y = KsU.ground_y(cap.x, cap.z) + 2.5
 		cap.set("yaw", yaw)
+		if cap.has_method("glide"): cap.glide(0.35)
 		cap.take_control(_cam)
 		KsU.sfx("leap", {"x": cap.x, "z": cap.z, "soft": true})
 		return
-	if K: K.mode = "strategic"
+	if K: K.mode = "external" if b and b.active and not (b.state in ["victory", "defeat", "breach"]) else "strategic"
 	KsU.sfx("possessOut")
 
 ## hop from the keep to a tower within a leap
@@ -302,15 +304,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif ev is InputEventKey and ev.pressed and not ev.echo:
 			_hits[ev.physical_keycode] = true
 		return
-	# E: man the keep with the castle selected or the captain in the village (V6.2 Game input)
-	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_E:
+	# R in the castle menu: man the keep (the same key as at the wall)
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_R:
 		var b := B()
 		if not b or not b.active or b.get("attract"): return
 		var hud := KsU.node("Hud")
-		var sel_castle: bool = hud != null and hud.get("sel") == C()
 		var cap := KsU.node("Captain")
-		var in_village: bool = cap != null and cap.get("ctl") and KsU.hyp(KsU.f(cap, &"x"), KsU.f(cap, &"z")) < C().village_out()
-		if sel_castle or in_village:
+		if cap and cap.in_castle() and not (hud and hud.get("sel") is Object):   # (a picked tower: R repairs it)
 			if C().keep_ready(): enter()
 			elif C().keep_tier() >= 1: C().offer_tree()
 			get_viewport().set_input_as_handled()
@@ -340,12 +340,11 @@ func update(real_dt: float, dt: float) -> void:
 		pitch = clampf(pitch, -1.05 if tree() == "gun" else -1.15, CAM_UP)
 		if _hit(KEY_Q):
 			exit("foot"); return
-		if _hit(KEY_TAB) or _hit(KEY_C):
-			exit("map"); return
-		if _hit(KEY_F):
+		if _hit(KEY_E) or _hit(KEY_F):
 			var t: Variant = aim_tower()
-			if t: hop_to(t); return
-			KsU.sfx("deny")
+			if t: hop_to(t)
+			else: exit("foot")
+			return
 		for i in 10:
 			if _hit(KEY_1 + i if i < 9 else KEY_0):
 				var W := KsU.node("World")

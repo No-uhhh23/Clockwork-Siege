@@ -187,10 +187,10 @@ func _hop_tag(P: Node, _t: Variant) -> void:
 	var txt := ""; var at: Variant = null
 	var tt: Variant = P.aim_tower() if not P.remote else null
 	if tt != null:
-		txt = "[key]F[/key] Leap here" if P.in_leap(tt) else "[color=#bdb19b]Too far to leap[/color]"
+		txt = "[key]E[/key] Leap here" if P.in_leap(tt) else "[color=#bdb19b]Too far to leap[/color]"
 		at = Cam.to_screen(tt.x, tt.y + tt._top() + 1.5, tt.z)
 	elif not P.remote and P.aim_castle():
-		txt = "[key]F[/key] Leap into the castle" if P.castle_in_leap() else "[color=#bdb19b]Castle too far to leap[/color]"
+		txt = "[key]E[/key] Enter the castle" if P.castle_in_leap() else "[color=#bdb19b]Castle too far to leap[/color]"
 		at = Cam.to_screen(0, float(Castle.y) + float(Castle.top) + 2, 0)
 	hop.visible = txt != "" and at != null
 	if not hop.visible: return
