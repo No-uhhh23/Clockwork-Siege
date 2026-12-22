@@ -4,7 +4,7 @@ extends SceneTree
 ## share of the foes / troops / everything else (each hidden in turn), and the renderer's own GPU time. Saves a picture, so two
 ## builds can be compared: same seed, same frozen horde, same camera.
 ##   xvfb-run -a godot --rendering-driver vulkan --path . --script tests/draw_profile.gd -- [--n=400] [--realm=1] [--tier=high]
-##     [--w=1280] [--h=720] [--view=field|high|foot|all] [--out=shots/draw] [--frames=6]
+##     [--towers=0: that many towers standing on the plots, all vows, +8 reinforced; a line without them] [--w=1280] [--h=720] [--view=field|high|foot|all] [--out=shots/draw] [--frames=6]
 ## On a real card use --frames=120: the sim is held, so the card is never left waiting for the CPU (it clocks down and its times
 ## read high when it is).
 ## (on llvmpipe the GPU ms are a CPU rasteriser's: good for before / after, not a real card's figure)
@@ -39,12 +39,13 @@ func line(nm: String, r: Dictionary, ms: float) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 400; var w := 1280; var h := 720; var realm := 1; var tier := "high"; var view := "all"; var out := ""; var frames := 6
+	var n := 400; var w := 1280; var h := 720; var realm := 1; var tier := "high"; var view := "all"; var out := ""; var frames := 6; var nt := 0
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
 		match kv[0]:
 			"n": n = int(kv[1])
+			"towers": nt = int(kv[1])
 			"w": w = int(kv[1])
 			"h": h = int(kv[1])
 			"realm": realm = int(kv[1])
@@ -64,7 +65,13 @@ func _init() -> void:
 	P.apply_settings()
 	G.start_battle(realm - 1, null)
 	for i in 4: await process_frame
-	E.clear(); seed(7); horde(n)
+	E.clear(); seed(7)
+	var TW := root.get_node("Towers"); var vows: Array = root.get_node("KsData").table("vows").keys(); vows.sort()
+	for i in mini(nt, root.get_node("World").plots.size()):   # towers of every branch, before the horde comes
+		var v: String = vows[(i * 13) % vows.size()]
+		var t = TW.build(root.get_node("World").plots[i], root.get_node("Possess").form_path(root.get_node("KsData").table("vows")[v].form), v)
+		for j in 8: t.enhance()
+	horde(n)
 	for i in 40: B.update(1.0 / 30.0); E.update(1.0 / 30.0)
 	# freeze everything: the sim, the shaders' clock, the grass follows a still camera
 	G.paused = true; Engine.time_scale = 0.0
@@ -83,7 +90,7 @@ func _init() -> void:
 	var dir := Vector3(c.x, 0, c.z).normalized()   # out from the castle to the horde
 	var side := Vector3(dir.z, 0, -dir.x)
 	var cam := Camera3D.new(); root.add_child(cam); cam.fov = 50; cam.far = 1200
-	print("DRAW renderer %s '%s' %dx%d tier %s, %d foes, realm %d, horde level %d" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(), w, h, tier, E.count, realm, P.hl])
+	print("DRAW renderer %s '%s' %dx%d tier %s, %d foes, %d towers, realm %d, horde level %d" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(), w, h, tier, E.count, TW.list.size(), realm, P.hl])
 	for v in (VIEWS.keys() if view == "all" else [view]):
 		var o: Vector3 = VIEWS[v][0]
 		var eye := c + side * o.x + dir * o.z; eye.y = root.get_node("World").height(eye.x, eye.z) + o.y
@@ -108,4 +115,10 @@ func _init() -> void:
 		var g1 := await gpu(frames)
 		line("without the foes", info(), g1)
 		E.root3d.visible = true
+		if nt > 0:
+			TW.layer.visible = false
+			for i in 2: await process_frame
+			var g3 := await gpu(frames)
+			line("without the towers", info(), g3)
+			TW.layer.visible = true
 	quit()

@@ -322,9 +322,8 @@ func _turntable() -> Control:
 	vp.add_child(ground)
 	var spin := Node3D.new(); spin.position = Vector3(3.2, 0, 0)
 	vp.add_child(spin)
-	var ps := KsData.model("vows", "amaterasu")
-	if ps:
-		spin.add_child(ps.instantiate())
+	var md := Tower.load_model(KsData.table("vows").amaterasu.form, "amaterasu")
+	if md.size(): spin.add_child(md.root)
 	var cam := Camera3D.new(); cam.fov = 34
 	vp.add_child(cam)
 	svc.ready.connect(func():   # frame the model: it stands right of centre, the logo and menu keep the left
