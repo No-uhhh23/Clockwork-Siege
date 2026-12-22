@@ -14,7 +14,7 @@ BS = "battle-at-sea/"; BF = "breakfall/bfh1_"; MW = "metalwood/"; RP = "rpg80/";
 SC = "sci-fi-sounds/"; EL = "electricity-game-sound-pack/"; V2 = "sfx100v2/sfx100v2_"; K5 = "50-rpg-sound-effects/"
 
 # ===================================================================================================== towers: guns and bows
-@S("shot", 6, -25, 0.55, bass=0.2, top=7)
+@S("shot", 6, -23, 0.55, bass=0.2, top=7)
 def _(i):   # the clockwork repeater: a dry crack, the lock slapping back, a short slap off the field
     x = mix((crunch(300, 2600, 0.03), 0.6), (crack(1.1, 0.016), 1.0), (thump(210, 90, 0.045, 0.015, 0.25), 0.9), (hp(rec(BG + pick("shot_01", "shot_02", "shot_03"), ru(1.25, 1.45)), 300), 0.55), (clack(1.3), 0.16, 0.045))
     return verb(x, "field", 0.1)
@@ -37,7 +37,7 @@ def _(i):   # a rank of ashigaru firing together, never quite together
     x = scatter(lambda k: mix((crunch(300, 2600, 0.03), 0.6), (crack(ru(0.7, 1.3), 0.02), 1), (thump(ru(170, 230), 75, 0.05), 0.8), (hp(rec(BG + pick("shot_01", "shot_02", "shot_03", "bang_09"), ru(1.1, 1.4)), 250), 0.5)), 8, 0.2, 1.0)
     return verb(mix((x, 1), (gas(250, 5000, 0.02, 0.25, 1.1), 0.3)), "field", 0.24)
 
-@S("bow", 5, -27.5, 0.6)
+@S("bow", 5, -26, 0.6)
 def _(i):   # string, limbs, feathers
     s = env(pluck(ru(88, 104), 0.3, 0.7, 0.985), 0, 0, 0.05)
     x = mix((s, 1.0), (env(modal([ru(300, 340), 610, 930], [0.03, 0.02, 0.012]), 0, 0, 0.03), 0.5), (hp(rec(V2 + pick("wood_hit_01", "wood_hit_02", "wood_hit_03"), 1.3, dur=0.2), 250), 0.35),

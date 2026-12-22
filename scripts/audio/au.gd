@@ -45,9 +45,9 @@ static func setup_buses() -> void:
 	lp.resonance = 0.6
 	_add("Score", "MusicMix", [lp])
 	_add("Stingers", "MusicMix", [])
-	# the SFX path: bus compressor (-16 dB, 3.5:1, 5/220 ms) -> limiter (-5 dB, 20:1, 1/120 ms) -> trim 0.92
+	# the SFX path: bus compressor (-16 dB, 3.5:1, 5/220 ms) -> limiter (-5 dB, 20:1, 1/120 ms) -> trim 1.45 (V6.2: 0.92; its sounds were lost under the score)
 	var trim := AudioEffectAmplify.new()
-	trim.volume_db = linear_to_db(0.92)
+	trim.volume_db = linear_to_db(1.45)
 	_add("SfxMix", "Master", [_comp(-16.0, 3.5, 5.0, 220.0), _comp(-5.0, 20.0, 1.0, 120.0), trim])
 	_add("Sfx", "SfxMix", [])
 	_add("Amb", "SfxMix", [])

@@ -153,8 +153,20 @@ func _ears() -> Dictionary:
 	if _listener != null and KsAu.now() - _listener.t < 0.5: return _listener
 	var vp := get_viewport()
 	var cam := vp.get_camera_3d() if vp else null
-	if cam: return {"pos": cam.global_position, "right": cam.global_basis.x, "ref": AUD_REF}
-	return {"pos": Vector3.ZERO, "right": Vector3.RIGHT, "ref": AUD_REF}
+	var right := cam.global_basis.x if cam else Vector3.RIGHT
+	var ps := get_node_or_null("/root/Possess")
+	if ps and ps.active != null: return {"pos": Vector3(ps.active.x, 0, ps.active.z), "right": right, "ref": AUD_REF}
+	var kp := get_node_or_null("/root/Keep")
+	if kp and kp.active: return {"pos": Vector3.ZERO, "right": right, "ref": AUD_REF * 1.5}
+	var cm := get_node_or_null("/root/Cam")
+	if cm and cm.mode == "strategic": return {"pos": Vector3(cm.tx, 0, cm.tz), "right": right, "ref": AUD_REF_MAP}
+	if cam: return {"pos": cam.global_position, "right": right, "ref": AUD_REF}
+	return {"pos": Vector3.ZERO, "right": right, "ref": AUD_REF}
+
+## where the ears are, for whoever picks what is heard (Towers.hears: the few towers nearest them)
+func listener() -> Dictionary:
+	var e := _ears()
+	return {"x": e.pos.x, "z": e.pos.z, "ref": e.ref}
 
 func _keep(name: String) -> bool:
 	return name in SFX_KEEP or name in SFX_UI
@@ -564,7 +576,7 @@ func _horde_count() -> void:
 	var iron := 0.0
 	for i in range(randi() % step, L.size(), step):
 		var e = L[i]
-		if e.dead or absf(e._sp) < 0.05: continue
+		if not e.alive or absf(e._sp) < 0.05: continue
 		var dx: float = e.x - ex
 		var dz: float = e.z - ez
 		var g := 1.0 / (1.0 + (dx * dx + dz * dz) / ref2)

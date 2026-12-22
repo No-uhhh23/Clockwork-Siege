@@ -58,7 +58,7 @@ def _(i): return verb(small_speaker(mix((ratchet(18, 0.5, 0.9, -0.45), 0.4), (fl
 def _(i): return verb(small_speaker(mix((crunch(220, 1800, 0.06), 0.8), (thump(150, 55, 0.12), 1.2), (rec(BF + "hit_%02d" % (1 + i), 0.8), 0.6), (splinters(4, 0.25), 0.5, 0.02), (rec(BF + "metal_hit_0%d" % (i + 1), 0.8), 0.4)), 130, 0.6), "close", 0.2)
 @S("towerBreak", 4, -16.5, 2.8, tail=0.4, bass=0.45, top=2)
 def _(i): return verb(small_speaker(mix((crunch(180, 1900, 0.12), 0.8), (thump(130, 38, 0.3, 0.05, 1.3), 1.4), (rec(WD + "impactwood0%d.mp3" % (5 + i % 2), 0.85, dur=2.5), 0.8), (splinters(9, 1.0, 0.8), 0.6, 0.05), (rec(BF + "wood_breaking_0%d" % (i + 1), 0.7), 0.7, 0.03), (iron(12, 1.4, 0.85), 0.25, 0.25), (rubble(12, 1.4, 0.8), 0.25, 0.2)), 130, 0.7), "field", 0.2)
-@S("gateHit", 5, -17, 1.6, bass=0.45, top=2)
+@S("gateHit", 5, -19, 1.6, bass=0.45, top=2)
 def _(i):   # a ram on oak and iron
     return verb(small_speaker(mix((thump(125, 40, 0.2, 0.035, 0.9), 1.3), (rec(WD + "impactwood%02d.mp3" % (1 + i), 0.85, dur=1.2), 0.9), (crunch(180, 1300, 0.05), 0.5), (rec(MW + "wood_slam_0%d" % (i % 4 + 1), 0.6), 0.8), (hp(rec(RP + "chain_0%d" % (i % 3 + 1), 0.8, dur=0.5), 300), 0.16, 0.05)), 130, 0.7), "hall", 0.16)
 @S("gateBreak", 3, -12.5, 4.0, tail=0.7, bass=0.45, top=2)
