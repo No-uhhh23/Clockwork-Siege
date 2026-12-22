@@ -1148,6 +1148,16 @@ mark / death when it is born and nothing per frame (Chromebook first).
   normal 19-21, Vulkan separate 16.4 (p95 23-24). Godot's D3D12 "mailbox" vsync is plain vsync (sync interval 1). With a separate
   render thread never read renderer timings or RenderingDevice per frame (each read makes it sync): Perf and Preview check
   `RenderingServer.is_on_render_thread()`. Cloud check: tests/thread_cycle.gd, ui_test pass; one "finalize" error at exit (engine).
+- **What the slowest 5% of frames are (Dec 22, tests/surge_frames.gd now prints a "median band" vs "slowest 5%" line: sim systems
+  that ran in those frames, kills and sim steps a frame).** Cloud, 400 foes: median frames 16 ms = sim 7.9 + rest 8.1 with 1.1
+  kills and 0.5 steps; slowest 5% 47 ms = sim 31 (battle 9.6, Combat 7.8, Loot 5.7, Towers 4.6) + rest 15.7 with 8.7 kills and
+  1.4 steps. So they are kill bursts (each kill costs foe death FX, loot drops, more drawing; bleed "bloom" chains are most of the
+  kill cost: 494 of 622 ms of kill() time in one run) landing in frames that also run a whole step or a catch-up step.
+  Fixes that keep battle results the same: spread death FX / loot visuals of a burst over frames; port bloom's neighbour loop.
+- **"Lambda capture at index 0 was freed" (gdscript_lambda_callable.cpp:242 on the PC):** the card-flip sound timers in
+  UI.choice captured the choice panel; picking or "Deal again" within 0.8 s freed it (castle ascension cards come every few
+  waves, hence only in long multi-wave runs). The panel is held by a WeakRef now. Lambdas that a timer, tween or Bus calls later
+  must not capture a Node that can be freed (Foe and Tower are RefCounted, so they are safe): hold it with weakref().
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
   a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes. Measured Dec 22: reading 50 and writing 10 fields on each of 400 real GDScript foes from C++ takes 0.77 ms on one
