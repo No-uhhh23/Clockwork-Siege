@@ -111,7 +111,7 @@ func _draw_tower() -> void:
 func idle() -> bool: return _q.is_empty() and _busy.is_empty()
 
 func _sounds() -> void:
-	for d: String in ["res://assets/sfx/", "res://assets/sfx/loops/", "res://assets/sfx/koto/", "res://assets/music/stings/"]:
+	for d: String in ["res://assets/sfx/", "res://assets/sfx/world/", "res://assets/sfx/weapons/", "res://assets/sfx/loops/", "res://assets/sfx/koto/", "res://assets/music/stings/"]:
 		for f in ResourceLoader.list_directory(d):
 			if f.ends_with(".ogg") or f.ends_with(".wav"):
 				var p: String = d + f
@@ -161,7 +161,7 @@ func captain() -> void:
 	var t := int(Captain._look_key.substr(1))
 	model("fpv", CapFPV.arms_for(t))
 	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
-	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (Captain.arms.blade_tier + 1))
+	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % maxi(3, Captain.arms.blade_tier + 1))
 	var k: String = Captain.arms.main   # the next form of the line he carries
 	var n: int = Captain.arms.stage_idx(k) + 1
 	if Captain.arms.is_melee(k) and n < Captain.arms.paths()[k].stages.size(): model("weapons", ("evo%d" if k == "blade" else k + "%d") % n)
