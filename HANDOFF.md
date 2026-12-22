@@ -849,12 +849,22 @@ goes to the title. No placeholder scene is left.
   the nearest 28 foes run in through the gap, then `Battle.defeat({final, why})` and the defeat screen at once. Out of hearts:
   2.4 s slow-mo + bars. Music.defeat() now ignores a second call. O / I call UI.openCastle / openWeapons when those exist.
   Tests: `tests/dev_test.gd` (DEV PASS), game_test now covers the breach. Shots: `tests/game_shots.gd -- --out=shots/game`.
-- **Chunk 3 (Dec 20)**: `KsStory` (`scripts/game/story.gd`, `Game.story`, V6.2 StoryCine batch 35/51): the opening story, once, on
-  realm 1's first battle (SAVE.story.intro), from data/story_shots.json: seven shots with V6.2's camera moves, words in and out,
-  dips through black, red tint, the lord's castle burning on the horizon (V6.2's dark box-and-roof silhouette, flickering fire
-  lights; the top storey caves in), realm 1's foes on the ridge, clock ticks / tolls / horn / drums / blade / slam. Time is held
-  (Game skips its sim); no skip (V6.2). The First Steps lessons start on their own afterwards. Cinematics need `Game.camera`:
-  with no main scene (headless tests) the breach is skipped and the story never starts.
+- **Opening story (Dec 22, replaces Chunk 3's slideshow)**: `KsStory` (`scripts/game/story.gd`, `Game.story`) plays once at realm 1's first
+  battle, on the battlefield itself, ~85 s: you wind Mochi, the clockwork lamb your little sister Suzu loves; forty-one lanterns light in the
+  valley; the Iron Shogun steals the Heart, the key turns backwards and Mochi walks off red-eyed; the valley falls to nine lanterns; "She asks
+  when he is coming home." / "This morning, he did."; you raise your lantern, the others light theirs, title, control.
+  * One verb, HOLD (left mouse / E / Space / pad A): winds him, does nothing once the key has turned, lights the last lantern. Every hold
+    goes on by itself after 3 s. **Skip**: hold Esc / pad B, or hold the click on "Skip". Settings > "Replay the opening".
+  * `SHOTS` = the nine shots and their lengths; `_in_<id>()` sets one up, `_s_<id>(t, dt)` poses and films it, stepped by `update(real_dt)`
+    while Game holds its sim. `SAVE.story.intro` = `KsStory.VER` (2) once seen; an old save's 1 (V6.2's slideshow) plays it again.
+  * `scripts/game/story_set.gd` (`KsStorySet`) = the stage: `MOODS` (hours of light: sky, sun, ambient SH, fog, saturation, ink range), lanterns,
+    puppets and their faces, houses, the lord's castle (stage_30). `restore()` puts the realm's own light back (game_test checks it).
+  * Models `assets/models/story` (6, 5 MB) by `tools/models/build_story.js`; sounds and score `assets/sfx/story` by `tools/audio/story_sound.py`
+    (numpy only). The score comes in five cues because the holds vary in length; the game's theme, one note per click of the key.
+  * Loading: nothing before it starts. Its models are read by the loader's threads during the first black second and a half.
+  * Looking at it: `tests/story_shot.gd` (stills, numbered frames, or a film with sound).
+  * Found on the way, fixed for the whole game: stray black dots on roof edges (vertex colours read below zero at antialiased edges, and a
+    normalize of nothing in ks_castle_holes); never raise an interpolated colour to a power without `max(c, 0)`.
 - **Chunk 4 (Dec 21)**: `KsThreat` (`scripts/game/threat.gd`, `Game.threat`, V6.2 Threat): 28 sectors round the screen's edge
   glow red (embers drifting in) toward off-screen hordes, faster when they batter the wall; bosses / warlords / brutes glow gold
   off screen and get a gold pip on screen past 14 m. Settings "threat" = false turns it off; redrawn at 30 Hz. Battle fixes found
