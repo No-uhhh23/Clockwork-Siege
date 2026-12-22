@@ -42,6 +42,20 @@ static func arms_cost(lv: int) -> int:
 	var e := lv / ARMS_LVK
 	return 1 + e / 6 if e < ARMS_MAX else 4 + (e - ARMS_MAX) / 12
 static func throw_cost(lv: int) -> int: return 1 + lv / 6 if lv < THROW_MAX else 3 + (lv - THROW_MAX) / 10
+## Dec 22: a line (or throwable) lagging behind the one you know best catches up at 1 a level until it is at CATCH_UP of it, and a new
+## find arrives already there: a weapon found in realm 4 is worth picking up in realm 4
+const CATCH_UP := 0.8
+func _floor_of(levels: Dictionary) -> int:
+	var best := 0
+	for k in levels: if has(k): best = maxi(best, int(levels[k]))
+	return int(floor(best * CATCH_UP))
+func line_floor() -> int: return _floor_of(S().lv)
+func throw_floor() -> int: return _floor_of(S().tlv)
+## what the next level of a line / throwable costs now
+func line_cost(k: String) -> int:
+	var l := lv(k); return 1 if l < line_floor() else arms_cost(l)
+func throw_cost_of(id: String) -> int:
+	var l := int(S().tlv.get(id, 0)); return 1 if l < throw_floor() else throw_cost(l)
 func last(k: String) -> int: return PATHS[k].stages.size() - 1 if PATHS.has(k) else 4
 func melee(k: String) -> bool: return PATHS.has(k) and bool(PATHS[k].get("melee", false))
 
@@ -75,6 +89,12 @@ func S() -> Dictionary:
 	A.own.shuriken = 1
 	for k in THROW_ORDER: A.tlv[k] = clampi(_i(A.tlv.get(k)), 0, 99999)
 	if not PATHS.has(str(A.get("main", ""))) or (A.main != "blade" and not _t(A.got.get(A.main))): A.main = "blade"
+	if _i(A.get("cu")) != 1:   # Dec 22: weapons found before this rule and never levelled come up to it too
+		A.cu = 1
+		for w in [[A.lv, A.got], [A.tlv, A.own]]:
+			var best := 0
+			for k in w[0]: if k == "blade" or _t(w[1].get(k)): best = maxi(best, int(w[0][k]))
+			for k in w[0]: if _t(w[1].get(k)) and int(w[0][k]) == 0: w[0][k] = int(floor(best * CATCH_UP))
 	A.pick = _d(A.get("pick"))
 	A.sp50 = 1; A.bw53 = 1
 	for k in ORDER: if A.pick.get(k) != null: A.pick[k] = clampi(_i(A.pick[k]), 0, last(k))
@@ -110,7 +130,7 @@ func add_tok(n: int, quiet := false) -> void:
 func addTok(n: int, quiet := false) -> void: add_tok(n, quiet)
 
 func upgrade(k: String, gold := false) -> bool:
-	var A := S(); var l := int(A.lv[k]); var c := arms_cost(l)
+	var A := S(); var l := int(A.lv[k]); var c := line_cost(k)
 	if not has(k): return false
 	if gold:
 		if not Loot.spend(ARMS_GOLD): return false
@@ -150,7 +170,7 @@ func equip_throw(id: String) -> bool:
 	return true
 
 func up_throw(id: String) -> bool:
-	var A := S(); var l := int(A.tlv[id]); var c := throw_cost(l)
+	var A := S(); var l := int(A.tlv[id]); var c := throw_cost_of(id)
 	if not _t(A.own.get(id)) or int(A.tok) < c: return false
 	if l == THROW_MAX: Nb.do("Hud", "banner", ["%s +1" % THROWS[id].name, "Past its peak", "every level now adds damage, speed and reach", "asc"])
 	A.tok = int(A.tok) - c; A.tlv[id] = l + 1; _persist(); KsU.sfx("enhance", {"level": l + 1}); sync()
@@ -159,8 +179,8 @@ func up_throw(id: String) -> bool:
 func grant(id: String) -> bool:
 	var A := S(); var f: Dictionary = FIND_BY.get(id, {})
 	if f.is_empty() or has(id): return false
-	if f.main: A.got[id] = 1
-	else: A.own[id] = 1; A.thr = id
+	if f.main: A.lv[id] = maxi(int(A.lv.get(id, 0)), line_floor()); A.got[id] = 1
+	else: A.tlv[id] = maxi(int(A.tlv.get(id, 0)), throw_floor()); A.own[id] = 1; A.thr = id
 	_persist(); Bus.emit("armsFound2", id); sync()
 	return true
 

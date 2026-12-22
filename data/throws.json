@@ -8,7 +8,7 @@
   "kind": "shuriken",
   "n": 3,
   "fan": 0.16,
-  "dmg": 0.6,
+  "dmg": 0.8,
   "cd": 0.9,
   "speed": 50,
   "pierce": 1,
@@ -31,7 +31,7 @@
   "kind": "knife",
   "n": 1,
   "fan": 0.06,
-  "dmg": 3.2,
+  "dmg": 4.4,
   "cd": 1.1,
   "speed": 70,
   "pierce": 1,
@@ -61,7 +61,7 @@
   "field": {
    "r": 3.4,
    "dur": 5,
-   "dps": 0.5
+   "dps": 0.35
   },
   "desc": "A clay fire-bomb that leaves the ground burning for 5 s. Anything that walks through it burns: hold a road or a gate with it."
  },
@@ -75,7 +75,7 @@
   "look": "chakram",
   "scl": 2.4,
   "n": 1,
-  "dmg": 1.5,
+  "dmg": 2,
   "cd": 2.2,
   "speed": 42,
   "pierce": 99,
@@ -92,7 +92,7 @@
   "kind": "orb",
   "look": "tpot",
   "n": 1,
-  "dmg": 1.4,
+  "dmg": 3,
   "cd": 4,
   "speed": 26,
   "shell": true,
