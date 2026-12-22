@@ -1232,6 +1232,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `cd native && scons platform=linux target=template_debug api_version=4.8` (and `template_release`; Windows: `platform=windows
   use_mingw=yes`, needs g++-mingw-w64-x86-64). Use a SEPARATE godot-cpp copy for each platform (its objects are not per platform;
   two builds sharing one corrupt each other). Noah's editor must be restarted once to load a new DLL (reloadable = false).
+  Never run two builds of this folder side by side (Linux + Windows, debug + release): they share `.sconsign.dblite`, and one can keep an old object
+  and still say it is up to date (happened Dec 22). If in doubt: `rm -rf native/obj`, build one after the other, compare md5 (DLLs differ in 6 timestamp bytes).
 
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
 
