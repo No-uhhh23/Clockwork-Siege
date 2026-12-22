@@ -88,7 +88,12 @@ func _ready() -> void:
 			KsU.fx(&"sparks", [p.x, y + 0.6, p.z, 14, 6, [3.6, 2.8, 1.2], 0.8, 0.1, 1.0])
 			pings.append({"x": float(p.x), "z": float(p.z), "t": 0.0, "col": Color("#ffd27a")}))
 	HudEvents.wire(self)
-	Bus.on("captainLevel", func(L = null, _b = null, _c2 = null): if built: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% damage, +5 health" % L))
+	Bus.on("captainLevel", func(L = null, _b = null, L0 = null):
+		if not built: return
+		if L0 != null and int(L) / Captain.CAP_MARK > int(L0) / Captain.CAP_MARK:   # a landmark level
+			var M: Dictionary = Captain.mark_at(int(L) / Captain.CAP_MARK * Captain.CAP_MARK)
+			banner("Captain level %d" % int(L), M.name, "%s · all damage +5%%" % M.desc, "asc")
+		else: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% damage, +5 health" % L))
 	Bus.on("relicDrop", func(r = null, _b = null, _c2 = null): if built: toast("◆ Relic dropped: %s · carry it to the castle" % str(r.rel.get("name", "") if r is Dictionary and r.get("rel") is Dictionary else "")))
 
 func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
@@ -287,6 +292,8 @@ func cycle_speed() -> void:
 func title_card() -> void:
 	var m: Variant = Nb.v("Battle", "map")
 	if not (m is Dictionary and m.has("region")): return
+	for c in banner_l.get_children():
+		if c.has_meta("banner") and c != _pre: c.queue_free()
 	var reg: Dictionary = KsData.table("regions").get(m.region, {})
 	var v := Kit.vbox(4); v.set_meta("banner", true)   # a banner (WAVE 1, called early) takes its place
 	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

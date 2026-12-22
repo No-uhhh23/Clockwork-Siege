@@ -4,6 +4,7 @@
 #include "ks_crowd.h"
 #include "ks_foe_step.h"
 #include "ks_load.h"
+#include "ks_troops.h"
 #include "ks_shots.h"
 
 using namespace godot;
@@ -14,6 +15,7 @@ void initialize_ksnative(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(KsFoeStep);
 	GDREGISTER_CLASS(KsShots);
 	GDREGISTER_CLASS(KsLoad);
+	GDREGISTER_CLASS(KsTroops);
 }
 
 void uninitialize_ksnative(ModuleInitializationLevel p_level) {}

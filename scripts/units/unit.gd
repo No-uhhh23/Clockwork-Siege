@@ -60,6 +60,9 @@ var hand_n := 0
 var shot_n := 0
 var sfx_n := 0
 var r := 0.0                # body radius (Units.rad)
+var t_spd := 0.0            # its type's speed and scale, and (automatons) whether it carries a gun (Units._new_type)
+var t_scl := 1.0
+var t_arms := false
 # guards
 var pa := NAN
 var dir := 1.0

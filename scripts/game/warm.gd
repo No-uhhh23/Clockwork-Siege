@@ -19,6 +19,7 @@ var _seen := {}
 var _drawn := {}            # shader + vertex format + shadow already drawn once
 var _shown: Array = []      # the tiny copies on screen now
 var _shown_n := 0
+var hold := false           # the loading screen is up and lets things in itself: the tiny copies and MSAA settings wait
 var _msaa: Array = []       # MSAA settings still to be drawn once
 var _draw_t := 0.0          # seconds until the next look for undrawn things
 var _castle := {}           # the next castle stage's scenes, held until the castle gets there
@@ -38,10 +39,12 @@ func want(path: String, then: Callable, first := false) -> void:
 	else: _q.append([path, then])
 
 func _process(dt: float) -> void:
-	if _msaa.size():
+	if hold: pass
+	elif _msaa.size():
 		var ms: int = _msaa.pop_front()
 		get_viewport().msaa_3d = ms if ms >= 0 else Perf.msaa_of(Perf.key())   # -1, the last one: back to the tier's own
-	if _shown.size():
+	if hold: pass
+	elif _shown.size():
 		_shown_n -= 1
 		if _shown_n <= 0:
 			for n in _shown: if is_instance_valid(n): n.queue_free()
@@ -110,6 +113,9 @@ func _draw_tower() -> void:
 	cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
 	_shown.append(h)
 
+## nothing left on screen that is only there to have its shaders compiled
+func drawn() -> bool: return _msaa.is_empty() and _shown.is_empty()
+
 func idle() -> bool: return _q.is_empty() and _busy.is_empty()
 
 func _sounds() -> void:
@@ -165,7 +171,7 @@ func captain() -> void:
 	model("weapons", str(Captain.arms.weapon_id()))
 	model("fpv", CapFPV.arms_for(t))
 	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
-	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % maxi(3, Captain.arms.blade_tier + 1))
+	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (1 if Captain.arms.blade_tier < 1 else maxi(3, Captain.arms.blade_tier + 1)))
 	var k: String = Captain.arms.main   # the next form of the line he carries
 	var n: int = Captain.arms.stage_idx(k) + 1
 	if Captain.arms.is_melee(k) and n < Captain.arms.paths()[k].stages.size(): model("weapons", ("evo%d" if k == "blade" else k + "%d") % n)

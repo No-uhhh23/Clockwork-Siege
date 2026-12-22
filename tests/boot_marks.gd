@@ -1,6 +1,7 @@
 extends SceneTree
 ## Where a start goes, on a real card: one MARK line per stage from the engine's first moment to a steady title.
 ##   godot --path . --script tests/boot_marks.gd -- --loading     (without --loading: no loading screen; add --verbose to see every file as it loads)
+## Add --battle for realm 1's first battle after it (--story: with the opening story): its frames over 100 ms, behind the loading screen and after.
 ## ms = the stage, at = since the engine began. Every autoload over 10 ms has its own line; "pipelines" are the ones the graphics
 ## driver built during that stage (mesh + surface + draw + specialization), "reads" the mesh and picture memory by then.
 
@@ -64,6 +65,7 @@ func _init() -> void:
 	for i in 20: await process_frame
 	RenderingServer.force_sync()
 	_mark("20 more frames", true)
+	if OS.get_cmdline_user_args().has("--battle"): await _battle(G)
 	# what one small file costs here: Godot opens a script's file again for every place that names its class (thousands a start)
 	for what: String in ["exists", "read"]:
 		var t := _ms()
@@ -73,3 +75,20 @@ func _init() -> void:
 		print("MARK 500 x %s a script: %.0f ms" % [what, _ms() - t])
 	print("MARK end")
 	quit()
+
+func _battle(G: Node) -> void:
+	if not OS.get_cmdline_user_args().has("--story"): root.get_node("Save").data.story = {"intro": 99}
+	_last = _ms()
+	G.start_battle(0, null)
+	_mark("battle built", true)
+	var under: Array = []; var after: Array = []; var n := 0; var since := 0; var t0 := _ms()
+	while since < 40:
+		var up: bool = G._loading_up()
+		var t := _ms(); await process_frame
+		RenderingServer.force_sync()
+		var d := roundi(_ms() - t)
+		if up: n += 1
+		else: since += 1
+		if d > 100: (under if up else after).append(d)
+		if up and not G._loading_up(): _mark("battle in view", true)
+	print("MARK   battle: %d frames behind the loading screen, over 100 ms: %s; 40 frames after it, over 100 ms: %s" % [n, under, after])

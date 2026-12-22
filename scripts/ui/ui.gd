@@ -249,7 +249,7 @@ func title() -> void:
 	col.add_child(_srow("m_rank", "Rank %d · %s" % [rank.rank, rank.title], "", rank.pct, _tile(charm_ico(ch.id)[0], charm_ico(ch.id)[1], "Newest charm", ch.name) if ch else null))
 	col.add_child(_srow("m_armor", "Captain's gear", "", -1, gear_strip()))
 	var cl := cap_level(float(Save.data.capXp))
-	col.add_child(_srow("rs_helm", "Captain · level %d" % cl.lv, "+%d%% blade · +%d health" % [roundi(CAP_LV_STEP.dmg * (cl.lv - 1) * 100), int(CAP_LV_STEP.hp * (cl.lv - 1))], cl.pct))
+	col.add_child(_srow("rs_helm", "Captain · level %d" % cl.lv, "+%d%% damage · +%d health" % [Captain.lv_dmg_pct(cl.lv), int(CAP_LV_STEP.hp * (cl.lv - 1))], cl.pct))
 	var pnl := Kit.panel(400)
 	pnl.add_child(col)
 	pnl.anchor_left = 1; pnl.anchor_right = 1; pnl.anchor_top = 1; pnl.anchor_bottom = 1
@@ -496,7 +496,7 @@ func inventory_body(v: VBoxContainer) -> void:
 	var pw := func(k: String) -> float: return Armory.power(k)
 	var hp: float = C.hp_max if live else 120.0 + pw.call("hp") + CAP_LV_STEP.hp * (cl.lv - 1)
 	var ar: float = C.armor if live else pw.call("armor") + CAP_LV_STEP.armor * (cl.lv - 1)
-	var dm: float = C.dmg_base if live else 24.0 * (1 + CAP_LV_STEP.dmg * (cl.lv - 1)) * (1 + pw.call("dmg") / 100.0)
+	var dm: float = C.dmg_base if live else 24.0 * (1 + Captain.lv_dmg_pct(cl.lv) / 100.0) * (1 + pw.call("dmg") / 100.0)
 	var lp: float = C.hop_range if live else 12.0 + pw.call("leap")
 	# left: the portrait, the level, the stats
 	var left := Kit.vbox(8); left.custom_minimum_size.x = 300
@@ -505,6 +505,11 @@ func inventory_body(v: VBoxContainer) -> void:
 	preview.get_tex("looks", CapRig.portrait_id(C if live else null), KsPicSet.to(pic), -0.4)
 	var lvb := Kit.label(str(cl.lv), 22, Kit.GOLD2); lvb.custom_minimum_size.x = 34; lvb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(Kit.hbox(8, [lvb, Kit.vbox(2, [Kit.label(Armory.armor_set_name(), 17, Kit.PAPER), Kit.label("Captain level %d · %s / %s XP" % [cl.lv, Kit.fmt(cl.into), Kit.fmt(cl.need)], 12, Kit.DIM), Kit.pbar(cl.pct, Kit.GOLD, 5, 220)])]))
+	var ml: int = (cl.lv / Captain.CAP_MARK + 1) * Captain.CAP_MARK   # the next landmark level
+	var M: Dictionary = Captain.mark_at(ml)
+	var mk := Kit.hbox(8, [Kit.icon(M.ico, Kit.GOLD2, 20), Kit.label("Level %d · %s" % [ml, M.name], 13, Kit.DIM)])
+	mk.tooltip_text = "%s · all damage +5%%" % M.desc; mk.mouse_filter = Control.MOUSE_FILTER_STOP
+	left.add_child(mk)
 	var stat := func(ic: String, lab: String, val: String, bonus: String) -> HBoxContainer:
 		var l := Kit.label(lab, 14, Kit.DIM); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var h := Kit.hbox(8, [Kit.icon(ic, Kit.GOLD2, 20), l, Kit.label(val, 16, Kit.PAPER)])
@@ -581,7 +586,7 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	if not A.has(k): return _unknown_card(372)
 	var P: Dictionary = A.PATHS[k]
 	var col := Color(P.col)
-	var lv: int = int(S.lv[k]); var top: int = A.top_idx(k); var si: int = A.stage_idx(k); var S0: Dictionary = P.stages[si]
+	var lv: int = int(S.lv[k]); var top: int = A.top_idx(k); var si: int = A.stage_idx(k); var S0: Dictionary = A.stage_at(k, si)
 	var c: int = A.line_cost(k); var on: bool = S.main == k; var last: int = A.last(k)
 	var can_pick := top >= 1
 	var p := Kit.panel(0, "Chip"); p.custom_minimum_size = Vector2(372, 0)
@@ -598,7 +603,7 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	v.add_child(Kit.hbox(10, [Kit.icon(S0.ico, col, 44), Kit.vbox(0, [Kit.label(S0.name, 18, Kit.PAPER), Kit.label(sub, 12, Kit.DIM)])]))
 	var track := Kit.hbox(10); track.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in P.stages.size():
-		var s: Dictionary = P.stages[i]
+		var s: Dictionary = A.stage_at(k, i)
 		var got: bool = i <= top
 		var b := TextureButton.new(); b.texture_normal = Kit.tex(s.ico); b.ignore_texture_size = true
 		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED; b.custom_minimum_size = Vector2(34, 34)
@@ -624,8 +629,8 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	var ver := Kit.hbox(6); ver.alignment = BoxContainer.ALIGNMENT_CENTER
 	if can_pick:
 		var prev: int = si - 1 if si > 0 else top; var nxt: int = si + 1 if si < top else 0
-		var lb := Kit.btn("‹", "", func(): if A.pick_form(k, prev): _wredraw(), "", 14); lb.tooltip_text = P.stages[prev].name
-		var rb := Kit.btn("›", "", func(): if A.pick_form(k, nxt): _wredraw(), "", 14); rb.tooltip_text = P.stages[nxt].name
+		var lb := Kit.btn("‹", "", func(): if A.pick_form(k, prev): _wredraw(), "", 14); lb.tooltip_text = A.stage_at(k, prev).name
+		var rb := Kit.btn("›", "", func(): if A.pick_form(k, nxt): _wredraw(), "", 14); rb.tooltip_text = A.stage_at(k, nxt).name
 		ver.add_child(lb); ver.add_child(Kit.vbox(0, [Kit.label("Version %d of %d" % [si + 1, top + 1], 11, Kit.DIM), Kit.label(S0.name, 14, col)])); ver.add_child(rb)
 		ver.tooltip_text = "Carry any version you have won: each one fights at the power of your newest (%s)" % P.stages[top].name
 	if can_pick: v.add_child(ver)
@@ -1415,7 +1420,7 @@ func relics(tab := "gear", back: Callable = Callable()) -> void:
 	match tab:
 		"gear":
 			var cl := cap_level(float(Save.data.capXp))
-			v.add_child(Kit.chip("rs_helm", "Captain · level %d" % cl.lv, "+%d%% blade · +%d health · +%s armour" % [roundi(CAP_LV_STEP.dmg * (cl.lv - 1) * 100), int(CAP_LV_STEP.hp * (cl.lv - 1)), str(CAP_LV_STEP.armor * (cl.lv - 1))], "#ffe7a8", Kit.pbar(cl.pct, Color("#ffe7a8"))))
+			v.add_child(Kit.chip("rs_helm", "Captain · level %d" % cl.lv, "+%d%% damage · +%d health · +%s armour" % [Captain.lv_dmg_pct(cl.lv), int(CAP_LV_STEP.hp * (cl.lv - 1)), str(CAP_LV_STEP.armor * (cl.lv - 1))], "#ffe7a8", Kit.pbar(cl.pct, Color("#ffe7a8"))))
 			var h := Kit.hbox(10); h.alignment = BoxContainer.ALIGNMENT_CENTER
 			for s in Armory.SLOTS: h.add_child(gear_card(s, func(): relics("gear", back)))
 			v.add_child(h)

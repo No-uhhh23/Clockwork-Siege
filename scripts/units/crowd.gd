@@ -131,10 +131,13 @@ func update(dt: float) -> void:
 	if not on or EN == null: return
 	var list: Array = EN.list
 	var o := _o
-	if native_on and _native():
-		# the foe-against-foe half in C++ (native/src/ks_crowd.cpp, the same maths); troops and the captain below use its arrays
+	var nat := native_on and _native() != null
+	if nat:
+		# the foes, then the troops, in C++ (native/src/ks_crowd.cpp, the same maths); the captain below uses its arrays
 		n = _nat.step_foes(list, dt, EN)
 		pairs = _nat.get_pairs()
+		var UL := FoeMath.sys("Units"); var PS := FoeMath.sys("Possess")
+		if UL: _nat.step_troops(UL.list, KsU.g(PS, &"captain_unit") if PS else null)   # (the loop over UN.list below, in C++)
 		var S: Array = _nat.state()
 		E = S[0]; ax = S[1]; az = S[2]; bx = S[3]; bz = S[4]; r = S[5]; m = S[6]; top = S[7]
 		x0 = S[8]; x1 = S[9]; z0 = S[10]; z1 = S[11]; order = S[12]
@@ -144,7 +147,7 @@ func update(dt: float) -> void:
 	var UN := FoeMath.sys("Units")
 	var P := FoeMath.sys("Possess")
 	var cu: Variant = KsU.g(P, &"captain_unit") if P else null
-	if UN:
+	if UN and not nat:
 		for u: Unit in UN.list:
 			if u.dead or u.leap_t > 0 or (u.cap and cu == u): continue
 			var ur := u.r if u.r > 0 else 0.4

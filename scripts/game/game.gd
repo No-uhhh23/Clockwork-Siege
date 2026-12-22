@@ -104,7 +104,21 @@ func boot(root3d: Node3D, cam: Camera3D = null) -> void:
 	# `-- --realm=N` (1-12) jumps straight into that realm's battle: handy for checks and screenshots
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--realm="): start_battle(clampi(int(a.substr(8)) - 1, 0, 11), null)
-	if loading: loading.reveal([scene, Nb.node("FX"), Nb.node("Ground"), Nb.node("Combat"), Nb.node("Units"), Nb.node("Loot"), Nb.node("Frac"), Nb.node("Castle"), Nb.node("Towers")])
+	if loading: loading.reveal(_drawn_under())
+
+func _drawn_under() -> Array: return [scene, Nb.node("FX"), Nb.node("Ground"), Nb.node("Combat"), Nb.node("Units"), Nb.node("Loot"), Nb.node("Frac"), Nb.node("Castle"), Nb.node("Towers")]
+
+func _loading_up() -> bool: return is_instance_valid(loading) and loading.busy()
+
+## the first battle of a session starts behind the loading screen too: after an update its first frames compile shaders
+var _covered := false
+func _cover() -> void:
+	if _covered or is_instance_valid(loading) or not KsLoading.wanted(get_tree()): return
+	_covered = true
+	loading = KsLoading.new(); loading.name = "Loading"; add_child(loading)
+	warm.hold = true
+	loading.in_view.connect(func(): if state == "battle" and not story.on: Nb.do("Hud", "title_card"))   # its first showing passed unseen
+	loading.reveal(_drawn_under(), warm)
 
 ## Every system that ticks itself in tests is stepped here instead (V6.2 SIM_SYS order).
 func _take_sim() -> void:
@@ -142,6 +156,7 @@ func _physics_process(dt: float) -> void:
 func _running() -> bool:
 	var B := Nb.node("Battle")
 	if B == null or not B.active or paused: return false
+	if state == "battle" and _loading_up(): return false
 	if B.state == "defeat" or (B.state == "victory" and not B.attract): return false
 	if story.on: return false
 	var intro: Variant = Nb.v("Hud", "intro")   # a new foe's close-up holds time (V6.2 FoeIntro.hold)
@@ -221,7 +236,7 @@ func _process(delta: float) -> void:
 	if state == "title": _update_attract(real_dt)
 	var gdt := real_dt * Engine.time_scale * (0.04 if hit_stop_t > 0.0 else (slow_mo_k if slow_mo_t > 0.0 else 1.0)) if _running() else 0.0
 	cine.update(real_dt, gdt)
-	story.update(real_dt)
+	if not _loading_up(): story.update(real_dt)
 	if state == "battle": _watchdog(real_dt)
 	var W := Nb.node("World")
 	if W and W.get("built_ok") and W.has_method("update_plots"):
@@ -282,6 +297,7 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	Nb.do("Music", "want_map", [mi]); Nb.do("Music", "battle")
 	Nb.do("Sfx", "ambience", [str(Nb.v("World", "region_key"))])
 	Bus.emit("gameState", "battle")
+	_cover()
 
 ## the captain stands outside the gate, facing the side the first wave comes from, and takes control (V6.2 swordStart)
 func _captain_to_gate(mi: int, run: Variant) -> void:
