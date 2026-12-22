@@ -100,6 +100,8 @@ float, recoil, drum / drumY / armMesh. Those are gameplay; the builder prints MU
 ring: mount.js adds them. `--clear` tells whether the swinging gun cuts its head; keep the head low (under gunY - 0.4) near the middle.
 A vow file or VP part must keep its place and reach; V6.2 built vows onto the form's old head, so look at all three vows of a form you redesign.
 
+Beasts and guns for any top: `U = TW.files._guns(TW)` (`_guns.js`): `U.eyes` (a negative `lid` scowls), `U.teeth`, `U.lock`, `U.scale`, `U.feather`, `U.gear`, `U.hoop`, `U.tube`, `U.meteor`, `U.bow`, `U.spear`.
+
 Weapons and rope for any top: `A = TW.files.lib_arms(B, TW)`: `A.spear`, `A.head`, `A.katana` (bare or sheathed), `A.tuft` (tassel), `A.rope` (straw rope with paper
 strips), `A.tomoe`, and `A.lash` / `A.band`, a third of the triangles of `T.lash` / a small torus. Use those two wherever there are many.
 

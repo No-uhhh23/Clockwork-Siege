@@ -7,7 +7,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
-**HD towers: IN PROGRESS (Dec 22).** Bodies, material, decorations and the first six tops are done; open: the other 42 tops and the vow parts. See "HD towers".
+**HD towers: IN PROGRESS (Dec 22).** All tops and vow parts are done; open: the last full rebuild of the vows and the surge cost check. See "HD towers".
 
 **Phase 0: setup (DONE, Dec 20).** Godot 4.8 project (Forward+, Jolt), smoke + screenshot tests, Ziva for the live editor.
 
@@ -1155,7 +1155,12 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   parts in `towers/spirit.js` (`S = TW.files.spirit(TW, B, K)`): `mask` (oni, raijin, fujin, hannya, kitsune), `tongue` / `blaze` (fire; keep its glow near 1, brighter
   burns to flat yellow), `crystal`, `zigzag`, `horn`, `lotus`, `onto` / `line` (paint a line on a sculpted face). Five vows have their own file because V6.2's
   pieces would cover the new faces: kazan, tamamo, yomeiri, kitsunetsuki, kaijin. Never ship files built with `--clear`: it leaves the mount as a mesh of its own.
-- **Open**: 8 tier-2 and 34 tier-3 tops, split over four parallel threads. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, once all tops are in (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
+- **Done, gun tops** (thread "Redesign the gun towers"): rensha (tiger), odeppo (crow tengu), sanpatsu (lion-dog), kunikuzushi (dragon), tetsuhau (war toad), bohiya (oni),
+  renki (mantis), oishiyumi (hawk), kusarigama (chain engine), and 24 of their 27 vows with their own file (sange, tametomo, hikishio use only ornaments). Shared parts in
+  `towers/_guns.js` (`U = TW.files._guns(TW)`: eyes, teeth, lock, scale, feather, gear, collar, hoop, tube, meteor, bow, spear). Head + gun 18-26k triangles, 30-33k picture /
+  12-19k shadow a whole tower at 60 m. Vow extras 7-18k; over the 12k guide: kraken 18k, shinigami, ryusoku 16k, boukoku 14k, karyu 13k. At full upward pitch the tiger, lion-dog, hawk
+  and chain engine still brush their mounts slightly (V6.2's did too).
+- **Open**: all tops are in. The vow parts are DONE as builder files (50 `VP_*.js`, 3 `TP_*.js`): the vows' `.scn` still need the one full rebuild that shows them, which can run now (tower lead thread). Cost check: `tests/draw_profile.gd -- --towers=40` (Dec 22, before that rebuild: 8 towers = 153k of 1,937k picture triangles at 400 foes).
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
