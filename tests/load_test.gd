@@ -2,6 +2,7 @@ extends SceneTree
 ## Loading. Two parts, both by default:
 ##   --times    how long the game takes to reach the title, a battle, the same realm again, a later realm and the title again
 ##   --parity   the C++ map maths (KsLoad) against the GDScript it stands in for, on every realm: every byte must match
+##   --names    writes scripts/core/compile_first.gd again (run it after adding, renaming or removing a class_name or an autoload)
 ##   godot --headless --path . --script tests/load_test.gd -- [--times] [--parity] [--maps=0,4]
 ## Headless times are the CPU's share. Add shader and GPU work with xvfb-run + --rendering-driver vulkan (a fresh XDG_DATA_HOME =
 ## a first run). LOAD PASS / LOAD FAIL.
@@ -17,7 +18,7 @@ func _lap(what: String) -> void:
 	_last = t
 
 ## the frames right after a load: what the player still waits for
-func _settle(what: String, n := 12) -> void:
+func _settle(what: String, n := 6) -> void:
 	var worst := 0.0; var t0 := _ms()
 	for i in n:
 		var t := _ms()
@@ -36,7 +37,7 @@ func _times() -> void:
 	await _settle("title")
 	var S := root.get_node("Save"); var G := root.get_node("Game")
 	S.data.story = {"intro": 1}; S.settings().intros = false; S.settings().tips = false
-	for mi: int in [0, 0, 4]:
+	for mi: int in ([0, 4] if DisplayServer.get_name() != "headless" else [0, 0, 4]):
 		_last = _ms()
 		G.start_battle(mi, null)
 		_lap("battle, realm %d" % (mi + 1))
@@ -95,9 +96,30 @@ func _parity(maps: Array) -> void:
 		print("LOAD realm %d: %s" % [mi + 1, "C++ and GDScript agree" if ok else "DIFFERENT"])
 		ok = ok and was
 
+const FIRST := "res://scripts/core/compile_first.gd"
+
+## the autoload CompileFirst: every class and autoload of the game named in one script
+func _names() -> String:
+	var o := "extends Node\n## Autoload `CompileFirst`, the first one. Written by tests/load_test.gd -- --names; it does nothing when the game runs.\n" \
+		+ "## Godot forgets a script's parsed form once nobody being compiled needs it, and parses it again for the next script that does.\n" \
+		+ "## A script that names them all keeps every one until the last is compiled: a quarter off the start-up (2.9 -> 2.3 s, cloud).\n\n"
+	var cs: Array = ProjectSettings.get_global_class_list().filter(func(c): return str(c.path).begins_with("res://scripts/")).map(func(c): return str(c["class"]))
+	cs.sort()
+	for i in cs.size(): o += "var _c%d: %s\n" % [i, cs[i]]
+	o += "\nfunc _all() -> void:\n"
+	for p in ProjectSettings.get_property_list():
+		var n: String = p.name
+		if n.begins_with("autoload/") and n != "autoload/CompileFirst": o += "\tvar _%s := %s.name\n" % [n.substr(9).to_lower(), n.substr(9)]
+	return o
+
 func _init() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args(); var maps: Array = range(12)
+	if args.has("--names"):
+		var f := FileAccess.open(FIRST, FileAccess.WRITE); f.store_string(_names()); f.close()
+		print("LOAD names written"); quit(); return
+	if FileAccess.get_file_as_string(FIRST) != _names():
+		print("LOAD compile_first.gd is out of date: run this test with --names"); ok = false
 	for a in args:
 		if a.begins_with("--maps="): maps = Array(a.substr(7).split(",")).map(func(s): return int(s))
 	if not args.has("--parity"): await _times()

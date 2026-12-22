@@ -9,7 +9,9 @@ extends Node
 ##                   foe, shot or coin shows (a cold shader cache froze the first foe's frame for 1.8 s on an RTX 3060 Ti)
 ## Foe break-apart pieces warm themselves the same way (Frac, Bus prep).
 
-const IN_FLIGHT := 2        # loader threads kept busy: the frame needs the other cores
+## loader threads kept busy: the frame needs the other cores. Never all of them: a loader can wait for the main thread to take its
+## mesh or picture, and a main thread that itself waits for a free loader then hangs for good (seen with 28 at once on 4 cores)
+static var IN_FLIGHT := clampi(OS.get_processor_count() - 2, 1, 2)
 
 var _q: Array = []          # [path, Callable(Resource)] waiting
 var _busy: Array = []       # the ones being read
@@ -159,6 +161,8 @@ func castle() -> void:
 func captain() -> void:
 	if Captain._look_key == "": return
 	var t := int(Captain._look_key.substr(1))
+	model("looks", Captain._look_key)   # (the title leaves him out: Captain.stay_home)
+	model("weapons", str(Captain.arms.weapon_id()))
 	model("fpv", CapFPV.arms_for(t))
 	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
 	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (Captain.arms.blade_tier + 1))

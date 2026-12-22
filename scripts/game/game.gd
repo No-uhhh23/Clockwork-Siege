@@ -333,6 +333,7 @@ func to_title(to_campaign := false) -> void:
 	var U := Nb.node("UI")
 	if U: U.pause_open = false
 	start_attract()
+	warm.captain()   # his body, read while the menus are up, for the battle to come
 	if U:
 		if to_campaign: U.campaign()
 		else: U.title()
@@ -356,9 +357,8 @@ func start_attract() -> void:
 	B.attract = true
 	var Cs := Nb.node("Castle")
 	if Cs and "sim_p" in Cs: Cs.sim_p = null   # Battle.start borrows this realm's expected castle for the title
-	B.start(mi, null)
+	B.start(mi, null, true)
 	B.attract = true
-	Nb.do("Captain", "despawn")
 	var W := Nb.node("World")
 	for pl in (W.plots if W else []):
 		pl.open = true
