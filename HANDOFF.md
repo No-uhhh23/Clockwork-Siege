@@ -598,8 +598,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   carry across the view change) and past village_out hands him back in control (villageOut). Tab/C (take_control) from inside the
   wall = pop_out: just outside on the side he came in from (castle_from), clear of towers. Q in the village: pop_out / leap_out
   (a leap over the wall toward the nearest foe, land_out). The wall is solid on foot in battle, with V6.2 batch 53 breaches
-  (Walls.holes(): in through a hole, solid from inside except at a hole, the keep solid). Still open: Esc in the village (Game's
-  g_pause owns Esc), enshrining a carried relic at the wall, the courtyard's Castle.hideFoot.
+  (Walls.holes(): in through a hole, solid from inside except at a hole, the keep solid). Esc in the village (`esc_village`)
+  and enshrining a carried relic at the wall (Loot.enshrine_carried) are done.
 - Chunk 17: orders when he isn't driven (V6.2 moveTo / goHome / fetch / requestTower / setChase / updateAI): `move_to(x, z, kind,
   target)`, `go_home()`, `fetch(item)` (drops the order when Loot.relics/gears no longer hold it), `request_tower(t, {player})` (leap
   if in hop range, else run for it; player = chase: the view follows him, leap in at 7 m), and out past 8.6 m from the castle he
@@ -1409,6 +1409,11 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
 
 ## Whole-game polish (thread "Find and fix what's still wrong", Dec 22)
 Played as a new player with rendered pictures; what changed and the rules that came out of it:
+- **Realm bosses (Dec 22)**: the last wave's own great engine now has at least `Waves.BOSS_SHARE` of the wave's hit points. V6.2 gave only the
+  giants that rule, so his strength ignored how far the siege had grown. Realm 3, late towers (bot captain): 20k -> 2.1M hit points; he is hit
+  for 33 s after a 53 s march and falls 44 m out. Mid-realm bosses (wave 25) and endless are unchanged.
+- Difficulty, realms 2-12, waves 1-20 (`captain_campaign.gd`, one run each, player levels estimated): no realm is a jump. Its captain used to
+  ignore flying foes; realm 11 then fell at wave 18 in 2 of 3 runs, and held in 2 of 2 once he hits them.
 - `KsLook._grade` has a twin in C++ (`KsLoad.lut`), and the game uses the C++ one: change both, rebuild `bin/`, run load_test.
 - Colours handed to a plain `vec3` shader uniform (no `: source_color`) must be vectors (`KsU.lin`), never a linear `Color`: Godot
   darkens a `Color` once more. This had made the sky and water of every realm far too dark until Dec 22 (blood red in autumn).

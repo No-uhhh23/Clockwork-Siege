@@ -414,7 +414,7 @@ func start_wave() -> void:
 				spawners.append({"id": J.id, "left": 1, "gap": 1.0, "t": 8.0 + i * 3.0 + randf() * 6.0, "gate": gs[(i + 2) % gs.size()], "hp_mul": J.hp_mul, "spd_mul": wd.spd_mul * DR.spd, "wave": wave, "brute": true, "dread": true, "scale": J.scale})
 	var trim: Dictionary = KsData.table("boss_hp_trim")
 	if wd.boss != null:
-		spawners.append({"id": wd.boss, "left": 1, "gap": 1.0, "t": 6.0, "gate": wd.boss_gate, "hp_mul": wd.boss_hp * trim.get(wd.boss, 1.0) * wd.boss_k, "spd_mul": 1.0, "wave": wave, "boss": true})
+		spawners.append({"id": wd.boss, "left": 1, "gap": 1.0, "t": 6.0, "gate": wd.boss_gate, "hp_mul": maxf(wd.boss_hp * trim.get(wd.boss, 1.0) * wd.boss_k, float(wd.get("boss_floor", 0.0)) / float(Waves.BOSS_DEFS[wd.boss].hp)), "spd_mul": 1.0, "wave": wave, "boss": true})
 		Bus.emit("bossIncoming", wd.boss, wd.boss_gate)
 	elif wd.warlord != null:
 		var wl: Dictionary = wd.warlord

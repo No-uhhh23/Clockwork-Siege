@@ -1,6 +1,6 @@
 extends SceneTree
 ## A realm WITH the captain fighting in it: the Bot builds towers and a plain scripted captain runs to the foe nearest the castle and keeps
-## cutting (no dodging, no tower guns, no keep: weaker than a player). The castle can fall. Every 5 waves it prints how far his levels, his weapon,
+## cutting (flying foes too; no dodging, no tower guns, no keep: weaker than a player). The castle can fall. Every 5 waves it prints how far his levels, his weapon,
 ## the towers, vows, gold and castle have come; at the end how far he got. Compares balance before and after a change (same --seed).
 ## Run: godot --headless --path . --script tests/captain_campaign.gd -- --realm=1 [--waves=30] [--max_time=1800] [--seed=1] [--line=blade]
 ##   [--clv=1 captain level] [--wlv=0 weapon level] [--gu=0 every gear slot's upgrade] [--gr=-1 rarity] [--rank=0] [--nocap: no captain] [--solo: no towers, a new player's first waves]
@@ -49,7 +49,7 @@ func _init() -> void:
 			I.atk = false; I.atk_down = false; I.move = Vector2.ZERO; I.sprint = false; C.ctl = true
 			var tg = null; var bd := 1e9
 			for e in E.list:   # the foe nearest the castle, with some pull to the one at hand
-				if not e.alive or e.kite or e.untargetable: continue
+				if not e.alive or e.untargetable: continue   # (flying foes too: his sword reaches them, and left alone they fell realm 11's castle at wave 18)
 				var dc := Vector2(e.x, e.z).length()
 				var dd := Vector2(e.x - C.x, e.z - C.z).length()
 				var k: float = dc * 0.5 + dd
