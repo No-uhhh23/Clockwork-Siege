@@ -1045,7 +1045,10 @@ mark / death when it is born and nothing per frame (Chromebook first).
   `tests/surge_frames.gd` in a window also prints whole-frame wall time and the renderer's CPU time.
 - **Several cores: not done, on purpose.** What is left of the foe/crowd C++ is mostly Object get/set on GDScript foes, which must
   stay on the main thread (refcounts on shared paths/defs contend, and GDScript instances are not thread-safe); the pure maths is
-  a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes.
+  a small share. Moving foe state into native arrays would change that, but it is a rewrite of every system that touches foes. Measured Dec 22: reading 50 and writing 10 fields on each of 400 real GDScript foes from C++ takes 0.77 ms on one
+  thread and 1.3 / 2.2 / 2.6 ms on 2 / 3 / 4 WorkerThreadPool threads (each read ~32 ns; something in GDScript instance access
+  is contended), so splitting the native passes over cores makes them slower. Bigger sim gains need the foes' hot fields
+  stored natively (a rewrite of how every system reads foes), not more C++ loops.
 - Real loop (tests/surge_frames.gd, cloud vCPU, 400 foes, 10 towers, 30 Hz, 60 fps cap): frames over 16.7 ms 439 -> 141 of 900
   with the split; step+frame work 19.6 -> ~16 ms. The cloud vCPU can't hold 60 fps here, so judge on Noah's PC.
 - Last round (Dec 21, latest godot with the towers/loot/captain/sound passes and 65 HD mobs): surge_fx_profile step+frame 14.8 ms
