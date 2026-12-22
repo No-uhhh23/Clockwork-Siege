@@ -18,6 +18,7 @@ var up_l: RichTextLabel
 var alert: Label
 var streak_l: Label
 var clickaim: Label
+var hop: RichTextLabel   # over the tower (or castle) under the crosshair: what F would do
 var dur_bar: ProgressBar
 var heat_bar: ProgressBar
 var _hit := 0.0
@@ -53,9 +54,9 @@ func _ready() -> void:
 	od_box.anchor_left = 0.5; od_box.anchor_right = 0.5; od_box.anchor_top = 1; od_box.anchor_bottom = 1
 	od_box.offset_left = -235; od_box.offset_right = 235; od_box.offset_top = -64; od_box.offset_bottom = -24
 	add_child(od_box)
-	up_l = Kit.rich("", 13, Kit.GOLD2); up_l.custom_minimum_size.x = 420
+	up_l = Kit.on_world(Kit.rich("", 15, Kit.GOLD2)); up_l.custom_minimum_size.x = 420
 	up_l.anchor_left = 0.5; up_l.anchor_right = 0.5; up_l.anchor_top = 1; up_l.anchor_bottom = 1
-	up_l.offset_left = -210; up_l.offset_right = 210; up_l.offset_top = -96; up_l.offset_bottom = -72
+	up_l.offset_left = -210; up_l.offset_right = 210; up_l.offset_top = -102; up_l.offset_bottom = -72
 	add_child(up_l)
 	dur_bar = Kit.pbar(1.0, Color("#47a8ff"), 6, 240)
 	dur_bar.anchor_left = 0.5; dur_bar.anchor_right = 0.5; dur_bar.anchor_top = 0.5; dur_bar.anchor_bottom = 0.5
@@ -65,18 +66,20 @@ func _ready() -> void:
 	heat_bar.anchor_left = 0.5; heat_bar.anchor_right = 0.5; heat_bar.anchor_top = 0.5; heat_bar.anchor_bottom = 0.5
 	heat_bar.offset_left = -60; heat_bar.offset_right = 60; heat_bar.offset_top = 44; heat_bar.offset_bottom = 49
 	add_child(heat_bar)
-	alert = Kit.label("城  Castle under attack!", 18, Color("#ff5a3a"), Kit.serif_b)
+	alert = Kit.on_world(Kit.label("城  Castle under attack!", 20, Color("#ff5a3a"), Kit.serif_b))
 	alert.anchor_left = 0.5; alert.anchor_right = 0.5; alert.offset_left = -200; alert.offset_right = 200; alert.offset_top = 96
 	alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(alert)
-	streak_l = Kit.label("", 22, Kit.GOLD2, Kit.serif_b)
+	streak_l = Kit.on_world(Kit.label("", 22, Kit.GOLD2, Kit.serif_b))
 	streak_l.anchor_left = 0.5; streak_l.anchor_right = 0.5; streak_l.anchor_top = 0.5; streak_l.anchor_bottom = 0.5
 	streak_l.offset_left = 60; streak_l.offset_right = 260; streak_l.offset_top = -60
 	add_child(streak_l)
-	clickaim = Kit.label("Click to aim", 15, Color("#e8fbff"))
+	clickaim = Kit.on_world(Kit.label("Click to aim", 16, Color("#e8fbff")))
 	clickaim.anchor_left = 0.5; clickaim.anchor_right = 0.5; clickaim.anchor_top = 0.5; clickaim.anchor_bottom = 0.5
 	clickaim.offset_left = -120; clickaim.offset_right = 120; clickaim.offset_top = 40; clickaim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(clickaim)
+	hop = Kit.on_world(Kit.rich("", 17, Color("#e8fbff"))); hop.custom_minimum_size.x = 320; hop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hop)
 	_offs.append(Bus.on("possessHit", func(w = false, _b = null, _c = null): _hit = 0.22; _hs = bool(w)))
 	_offs.append(Bus.on("possessKill", func(n = 0, _b = null, _c = null):
 		if int(n) in [10, 25, 50, 100]: Nb.sfx("unlock")
@@ -151,8 +154,8 @@ func update(dt: float) -> void:
 	var uk := "%s:%s:%d" % [can_up, Loot.gold >= ec, ec]
 	if _k.get("up") != uk:
 		_k.up = uk
-		up_l.text = "[center]%s[key]U[/key]     [ico=m_up] Upgrade [b]%s[/b] [key]G[/key][/center]" % ["[color=#ffd27a]▲ Evolve ready[/color] " if can_up else "[color=#a89c86]▲ Evolve[/color] ", Kit.fmt(ec)]
-		up_l.text = Kit.markup(up_l.text, 13)
+		up_l.text = "[center]%s[key]U[/key]     [ico=m_up] Upgrade [b]%s[/b] [key]G[/key][/center]" % ["[color=#ffd27a]▲ Evolve ready[/color] " if can_up else "[color=#bdb19b]▲ Evolve[/color] ", Kit.fmt(ec)]
+		up_l.text = Kit.markup(up_l.text, 15)
 		up_l.modulate.a = 1.0 if Loot.gold >= ec or can_up else 0.6
 	# heat / spin-up
 	var spin: bool = bool(t.st.get("spin", false))
@@ -162,6 +165,7 @@ func update(dt: float) -> void:
 	_far = bool(P.get("far"))
 	_ch = Color("#ff5a4a") if _far else Color("#ffd27a") if P.weak else Color("#ff9a7a") if P.aim_target != null else Color("#e8fbff")
 	queue_redraw()
+	_hop_tag(P, t)
 	# the castle is being battered
 	_warn -= dt
 	var near := 0
@@ -175,3 +179,17 @@ func update(dt: float) -> void:
 	streak_l.visible = P.streak >= 3
 	if streak_l.visible: streak_l.text = "Streak ×%d" % P.streak
 	clickaim.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused and UI.mode == "none"
+
+func _hop_tag(P: Node, _t: Variant) -> void:
+	var txt := ""; var at: Variant = null
+	var tt: Variant = P.aim_tower() if not P.remote else null
+	if tt != null:
+		txt = "[key]F[/key] Leap here" if P.in_leap(tt) else "[color=#bdb19b]Too far to leap[/color]"
+		at = Cam.to_screen(tt.x, tt.y + tt._top() + 1.5, tt.z)
+	elif not P.remote and P.aim_castle():
+		txt = "[key]F[/key] Leap into the castle" if P.castle_in_leap() else "[color=#bdb19b]Castle too far to leap[/color]"
+		at = Cam.to_screen(0, float(Castle.y) + float(Castle.top) + 2, 0)
+	hop.visible = txt != "" and at != null
+	if not hop.visible: return
+	if _k.get("hop") != txt: _k.hop = txt; hop.text = Kit.markup("[center]%s[/center]" % txt, 17)
+	hop.position = Vector2(clampf(at.x, 180, size.x - 180) - 160, clampf(at.y, 120, size.y * 0.42) - 26)

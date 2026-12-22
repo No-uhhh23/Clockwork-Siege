@@ -196,6 +196,10 @@ func _unhandled_input(e: InputEvent) -> void:
 # ================================================================= neighbours (shared contracts, with safe fallbacks)
 ## a test ground can stand its own stubs in for neighbours: Captain.overrides = { Enemies = stub, Towers = stub, World = stub, ... }
 var overrides := {}
+## the player's settings, read live (mouse sensitivity, invert Y, field of view)
+func opts_() -> Dictionary:
+	var Sv := _n("Save")
+	return Sv.settings() if Sv and Sv.has_method("settings") else {}
 func _n(name: String) -> Node: return overrides[name] if overrides.has(name) else get_node_or_null("/root/" + name)
 
 ## sound + FX with V6.2's names (Sfx.play / FX.<call> / FX.<pool>.add); quiet when the autoload is absent (bare tests)
@@ -932,9 +936,10 @@ func step(dt: float, real_dt: float) -> void:
 	_clear_hits()
 
 func update_control(real_dt: float, dt: float) -> void:
-	var sens := 0.0022 * (maxf(0.2, camera.fov / 60.0) if camera and arms.aimK > 0.3 and camera.fov < 50 else 1.0)
+	var So := opts_()
+	var sens := 0.0022 * float(So.get("sens", 1.0)) * (maxf(0.2, camera.fov / 60.0) if camera and arms.aimK > 0.3 and camera.fov < 50 else 1.0)
 	cam_yaw -= inp.look.x * sens
-	cam_pitch = clampf(cam_pitch - inp.look.y * sens, -1.0, CAM_UP)
+	cam_pitch = clampf(cam_pitch - inp.look.y * sens * (-1.0 if So.get("invertY") else 1.0), -1.0, CAM_UP)
 	if dt <= 0.0: return
 	var mx: float = inp.move.x
 	var mz: float = inp.move.y
@@ -2037,7 +2042,7 @@ func _inside_wall() -> bool:
 func _out_r() -> float:
 	var Ca := _n("Castle")
 	if Ca == null: return 12.0
-	return (float(Ca.outer_r()) + 2.4) if int(Ca.work("walls")) > 0 else float(Ca.wall_r()) + 2.6
+	return (float(Ca.outer_r()) + 2.4) if int(Ca.work("walls")) > 0 else float(Ca.wall_r()) + 5.0   # (room for the camera behind him)
 
 ## F at the wall: over it into the courtyard (the castle panel opens); R (want_keep): straight into the keep's weapon.
 ## Works on foot or from a tower in leap range. Seamless (batch 37): he is over at once, a streak of light marks the leap.
@@ -2449,7 +2454,24 @@ func cam_eye() -> Vector3:
 				back = maxf(1.6, k0 - 0.5)
 				break
 			k0 += 0.3
-	var up := 3.0 * minf(1.0, back / 6.6) + 0.4
+	# and out of the castle: outside its wall, the eye stays in front of the wall
+	var Ca := _n("Castle")
+	var walled := false
+	if Ca and Ca.has_method("wall_r") and mode != "keep":
+		var wr: float = Ca.wall_r() + 0.9
+		if int(Ca.work("walls")) > 0 and hx * hx + hz * hz > pow(Ca.outer_r() + 0.6, 2.0): wr = Ca.outer_r() + 0.6   # the outer ring too
+		wr = minf(wr, sqrt(hx * hx + hz * hz) - 0.15) if hx * hx + hz * hz > pow(Ca.wall_r() + 0.2, 2.0) else wr   # right up against it
+		if hx * hx + hz * hz > wr * wr and hx * hx + hz * hz < (wr + back + 1.0) * (wr + back + 1.0):
+			var wt: float = float(Ca.y) + float(Ca.wall_h) + 1.0
+			var k1 := 0.1
+			while k1 <= back:
+				var qx := hx + dx * k1
+				var qz := hz + dz * k1
+				if qx * qx + qz * qz < wr * wr and hy + (3.0 - sin(pe) * 0.8 * k1) * (k1 / back) < wt:
+					back = maxf(0.1, k1 - 0.2); walled = true
+					break
+				k1 += 0.2
+	var up := 3.0 * (1.0 if walled else minf(1.0, back / 6.6)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8
 	if o.y < gy: o.y = gy
@@ -2491,7 +2513,7 @@ func update_camera(real_dt: float) -> void:
 	rig.g.visible = not hide
 	arms.view_model(self, hide, real_dt)
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
-	var f0 := 71.0 + 6.0 * sprk * (1.0 - arms.aimK)
+	var f0 := float(opts_().get("fov", 75.0)) - 4.0 + 6.0 * sprk * (1.0 - arms.aimK)
 	var zst = arms.stage() if not arms.is_melee() else {}
 	if _vk_fov != 0.0: camera.fov -= _vk_fov; _vk_fov = 0.0
 	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0 - (pa.aimK * float(pa.A.get("zoom", 14)) if pilot != null and pa.on() else 0.0), 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further

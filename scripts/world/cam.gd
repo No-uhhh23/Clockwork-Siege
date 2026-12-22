@@ -13,8 +13,10 @@ const SHAKE := {"cap": 1.0, "far": 60.0, "load": 5.0}
 var camera: Camera3D
 var manual := false                # true: the game loop calls frame() itself
 var allow_input := true
-var shake_setting := 1.0           # SAVE.settings.shake (the Save thread sets it)
-var edge_pan := false              # SAVE.settings.edgePan
+var shake_setting: float:          # SAVE.settings.shake, read live
+	get: return float(Save.settings().get("shake", 1.0))
+var edge_pan: bool:                # SAVE.settings.edgePan, read live
+	get: return bool(Save.settings().get("edgePan", false))
 var mode := "strategic"            # strategic | external | fly
 var tx := 0.0; var tz := 0.0; var dist := 84.0; var pitch := 52.0 * DEG; var yaw := 0.0; var gpitch := 52.0 * DEG
 var gtx := 0.0; var gtz := 0.0; var gdist := 84.0; var gyaw := 0.0
@@ -45,10 +47,35 @@ func attach(cam: Camera3D = null) -> Camera3D:
 	camera.current = true
 	return cam
 
+## Cam runs in two parts round whoever else drives the view (the captain, a tower, the keep, a cinematic; all in their own
+## _process): first the map view, then, after them, the glide, the close-up circle and the shake on top of what they set
+## (V6.2's order). In one part the captain wrote over the close-ups, which then circled half-way between him and the foe.
+class _Late extends Node:
+	var cam: Node
+	func _process(dt: float) -> void: cam._late(dt)
+
+func _ready() -> void:
+	var l := _Late.new(); l.name = "CamLate"; l.cam = self
+	l.process_priority = 150   # after the keep's view (100)
+	add_child(l)
+
+func _live() -> bool: return not manual and camera != null and is_instance_valid(camera)
+
 func _process(dt: float) -> void:
-	if not manual and camera and is_instance_valid(camera):
-		frame(dt, allow_input)
+	if _live():
+		unshake()
+		if mode == "fly": update_fly(dt)
+		elif mode == "strategic": update_strategic(dt, allow_input)
 	_wheel = 0.0; _mdrag = Vector2.ZERO
+
+func _late(dt: float) -> void:
+	if not _live(): return
+	update_glide(dt)
+	update_show(dt)
+	apply_shake(dt)
+
+func _physics_process(_dt: float) -> void:
+	if _live(): unshake()   # a step's shots go where you aim, not where the last frame's shake pointed
 
 func frame(dt: float, input_ok := true) -> void:
 	unshake()

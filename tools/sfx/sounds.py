@@ -1,6 +1,7 @@
 """Every redesigned sound outside the captain's weapons. S(key, takes, loudness, recipe): loudness = loudest 100 ms in K-weighted dB as a TV
 plays it (nothing under 120 Hz), standing next to it. build.py renders them."""
 from parts import *
+import os
 import parts
 
 SOUNDS = {}
@@ -13,21 +14,37 @@ def S(key, takes, ld, dur=None, drive=1.2, tail=0.12, q=4, bass=0.5, top=0.0, **
 BS = "battle-at-sea/"; BF = "breakfall/bfh1_"; MW = "metalwood/"; RP = "rpg80/"; CR = "creat/"; C2 = "80-cc0-creture-sfx-2/"; BG = "bangs/"
 SC = "sci-fi-sounds/"; EL = "electricity-game-sound-pack/"; V2 = "sfx100v2/sfx100v2_"; K5 = "50-rpg-sound-effects/"
 
+FA = "x_Prepared_SFX_Library/Prepared SFX Library/"     # The Free Firearm Library: real guns recorded in the open, two to seven shots a file
+_on = {}
+def gun(file, k=0, pitch=1.0, dur=0.6, lo=70):
+    """the k-th shot of a firearm recording, from just before its crack"""
+    x = dsp.load(os.path.join(dsp.SRC, FA + file + ".wav"))
+    if file not in _on:
+        e = np.abs(x).max(1); e = e[:len(e) // 441 * 441].reshape(-1, 441).max(1); hot = np.flatnonzero(e > e.max() * 0.35)
+        _on[file] = [int(h) * 441 for i, h in enumerate(hot) if i == 0 or h - hot[i - 1] > 25]
+    a = _on[file][k % len(_on[file])]; y = x[max(0, a - 220):a + n(dur * pitch)].copy(); m = min(len(y), n(dur * pitch * 0.4))
+    y[-m:] *= (np.linspace(1, 0, m) ** 2)[:, None]
+    y = hp(speed(y, pitch), lo); return y / np.abs(y).max()
+PPSH = ("PPSh/P_30P", "PPSh/P_34P", "PPSh/P_32P", "PPSh/P_18P", "PPSh/P_16P", "PPSh/P_22P")
+
 # ===================================================================================================== towers: guns and bows
-@S("shot", 6, -23, 0.55, bass=0.2, top=7)
+@S("shot", 6, -23, 0.55, bass=0.2, top=4)
 def _(i):   # the clockwork repeater: a dry crack, the lock slapping back, a short slap off the field
     x = mix((crunch(300, 2600, 0.03), 0.6), (crack(1.1, 0.016), 1.0), (thump(210, 90, 0.045, 0.015, 0.25), 0.9), (hp(rec(BG + pick("shot_01", "shot_02", "shot_03"), ru(1.25, 1.45)), 300), 0.55), (clack(1.3), 0.16, 0.045))
+    x = mix((x / np.abs(x).max(), 0.2), (gun(PPSH[i], i, ru(0.96, 1.08), 0.4), 1.0, 0.0))
     return verb(x, "field", 0.1)
 
-@S("scatter", 4, -21.5, 1.1, bass=0.35, top=6)
+@S("scatter", 4, -21.5, 1.1, bass=0.35, top=3)
 def _(i):   # the hand cannon full of iron: wide crack, pellets hissing out
     x = mix((crunch(260, 2600, 0.055), 0.8), (crack(0.8, 0.035), 1.0), (thump(170, 62, 0.09), 1.1), (hp(rec(BG + pick("bang_06", "bang_09", "bang_02"), ru(1.0, 1.15)), 120), 0.7),
         (scatter(lambda k: env(noise(0.05, 2500, 12000), 0, 0, 0.006), 9, 0.09, 1.0), 0.35, 0.012), (gas(300, 7000, 0.004, 0.12, 0.7), 0.35), (clack(0.9), 0.14, 0.12))
+    x = mix((x / np.abs(x).max(), 0.22), (gun(("Nova/O_17P", "Mossberg/N_26P", "Nova/O_17P", "Mossberg/N_26P")[i], i, (0.95, 1.0, 0.88, 0.93)[i], 0.9), 1.0))
     return verb(x, "field", 0.16)
 
-@S("sniper", 4, -18, 2.2, bass=0.35, top=7)
+@S("sniper", 4, -18, 2.2, bass=0.35, top=4)
 def _(i):   # one long rifle: whip crack, iron ring, the shot rolling down the valley
     x = mix((crunch(280, 3000, 0.07), 0.8), (crack(1.5, 0.022), 1.15), (thump(190, 58, 0.1, 0.02), 1.0), (rec(BG + pick("bang_02", "bang_04", "bang_08"), 1.12), 0.6), (gas(250, 9000, 0.003, 0.18, 1.0, 9000, 400), 0.4), (clang(610, 0.12), 0.06, 0.02))
+    x = mix((x / np.abs(x).max(), 0.2), (gun(("Mosin Nagant/M_26P", "Mosin Nagant/M_21P", "Arisaka/E_18P", "1917/B_16P")[i], i, 0.95, 1.8), 1.0))
     x = verb(x, "vast", 0.26)
     e = lp(x, 1500, 1)
     return mix((x, 1), (e, 0.22, 0.31), (lp(e, 700, 1), 0.16, 0.66))
@@ -35,6 +52,7 @@ def _(i):   # one long rifle: whip crack, iron ring, the shot rolling down the v
 @S("volley", 3, -21, 1.8, bass=0.3, top=6)
 def _(i):   # a rank of ashigaru firing together, never quite together
     x = scatter(lambda k: mix((crunch(300, 2600, 0.03), 0.6), (crack(ru(0.7, 1.3), 0.02), 1), (thump(ru(170, 230), 75, 0.05), 0.8), (hp(rec(BG + pick("shot_01", "shot_02", "shot_03", "bang_09"), ru(1.1, 1.4)), 250), 0.5)), 8, 0.2, 1.0)
+    x = mix((x / np.abs(x).max(), 0.5), (scatter(lambda k: gun(pick("Model 1894/L_17P", "Model 1894/L_23P", "Marlin 336/I_17P", "1917/B_16P", "SKS/U_19P", "Mosin Nagant/M_26P"), k, ru(0.85, 1.05), 0.9), 7, 0.2, 0.5), 1.0))
     return verb(mix((x, 1), (gas(250, 5000, 0.02, 0.25, 1.1), 0.3)), "field", 0.24)
 
 @S("bow", 5, -26, 0.6)
@@ -53,6 +71,7 @@ def _(i):   # a great crossbow: rope and timber let go, the winch pawl settles
 @S("cannon", 5, -19, 2.0, bass=0.5, top=4, lv=[0.31, 0.08, 3, 0.15, 0.05])
 def _(i):   # bronze field gun
     x = mix((crunch(200, 2000, 0.1), 0.8), (crack(0.6, 0.04), 0.8), (thump(150, 46, 0.2, 0.035, 0.9), 1.3), (rec(BG + "cannon_0%d" % (i % 5 + 1), ru(0.82, 0.95)), 0.8), (rec(BS + "cannon_fire_1", 1.2, dur=1.4), 0.55), (gas(120, 5000, 0.01, 0.3, 1.4, 4500, 250), 0.45), (clang(300, 0.16), 0.05, 0.01))
+    x = mix((x / np.abs(x).max(), 0.8), (gun(("Mossberg/N_30P", "Nova/O_21P", "Mossberg/N_26P", "Model 12/K_17P", "Model 12/K_22P")[i], i, 0.5, 1.2, 40), 0.55))
     return verb(small_speaker(x, 130, 0.7), "field", 0.24)
 
 @S("cannonBig", 4, -14.5, 2.8, bass=0.55, top=3, lv=[0.45, 0.1, 2, 0.25, 0.03])
