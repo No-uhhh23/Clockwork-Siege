@@ -1136,6 +1136,9 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
 - **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
   All 150 towers are rebuilt on it; tops without their own file keep V6.2's shape, smoothed.
+- **Barracks tops, part 1 DONE (Dec 22, thread "Redesign the first barracks towers")**: yari, bushi, mahou, kyuba, kobo, nagae, teppo, jindaiko, odachi, iai,
+  with their 15 vows rebuilt on the new ornaments. 13-28k triangles a top (over the 20k guide: iai, teppo, bushi, yari, kyuba), 9-19k picture / 8-18k shadow a whole
+  tower at 60 m. Shared weapons (spears, katanas, tassels, straw rope, tomoe, cheap lashings) are in `towers/lib_arms.js`; `gunzei.js` gives the War Host a real conch.
 - **Fixed on the way**: the Rotary Gun, War Drums and Caltrop Engine families (12 models) had lost their sidecar's `out` (muzzles, aim) in the export; they have it
   again, and their moving parts move: rotary barrels spin (`spin_up`), the war drum beats, the caltrop arm throws.
 - **Cost**: at about play distance a tower is 11-36k triangles in the picture and 2-19k for shadows (V6.2's shapes: 7-20k and 14-45k at close range, all in all much
