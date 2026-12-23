@@ -1,5 +1,6 @@
 class_name CapBody
 extends RefCounted
+## (And how the big automaton he pilots does: the same way, heavier: see mech.)
 ## How the captain's body carries his arms: planted feet, knees that give, hips that drive a blow, a real running stride.
 ## Captain.pose() lets it finish his pose P just before CapRig.apply. It never touches the pose a blow is measured from
 ## (Captain.sample_pose / blade_at), so timing, reach and hits don't depend on anything in here.
@@ -12,7 +13,6 @@ extends RefCounted
 ## On top come the hips (weight back in the wind-up, forward and down in the strike) and the chest, on springs, so he overshoots a little.
 
 enum { FREE, STAND, RUN }
-const SPRUNG := ["spYaw", "spPitch", "spRoll", "headPitch"]
 const LEG := 0.86          # thigh + shin
 const REACH := 0.852
 const TOE := 0.13          # the ball of the foot, ahead of the ankle
@@ -21,6 +21,7 @@ const RUN_FROM := 0.55     # g units a second: faster than this he runs, slower 
 
 var C                      # the Captain autoload
 var mode := FREE
+var mech := 0.0            # 1 = the piloted automaton: slower springs, a flatter and wider stride, weight that sways and lands
 var run_k := 0.0           # 1 = his arms swing with the stride, 0 = they hold the weapon at the ready
 var ankle := 0.1           # the ankle's height when he stands
 var hip_y := 0.0           # the thigh joints, from the hips
@@ -110,7 +111,7 @@ func _stride(f: float, v: float, duty: float, spr: float) -> Array:
 	var u := (f - duty) / (1.0 - duty)
 	var m := -v * (1.0 - duty) * T   # leaving and meeting the ground at the ground's own speed
 	var Z: Array[float] = [bk, bk - 0.12 * kr, lerpf(0.0, -0.05, kr), fr + 0.13 * kr, fr]
-	var y := lerpf(_keys(u, SW_Y, 0.9, -0.5), _keys(u, SW_YS, 1.2, -0.7), spr) * lerpf(0.3, 1.0, kr)
+	var y := lerpf(_keys(u, SW_Y, 0.9, -0.5), _keys(u, SW_YS, 1.2, -0.7), spr) * lerpf(0.3, 1.0 - 0.35 * mech, kr)
 	return [_keys(u, Z, m * 0.6, m * 0.6), maxf(0.0, y), _keys(u, SW_P, 2.0, 0.0) * lerpf(0.45, 1.0, kr)]
 
 # ---------------------------------------------------------------- every frame
@@ -122,7 +123,11 @@ func step(P: CapPose, dt: float) -> void:
 	var pos := Vector3(C.x, C.y, C.z)
 	var A = C.act
 	var kind: String = A.kind if A != null else ""
-	if not _on or pos.distance_squared_to(_pos) > 9.0:
+	mech = 1.0 if C.pilot != null else 0.0
+	if _on and pos.distance_squared_to(_pos) > 9.0:   # moved in one go: his feet go with him
+		_pos = pos; _vel = Vector2.ZERO; _acc = Vector2.ZERO
+		if mode == STAND: _change(FREE, P)
+	if not _on:
 		_measure(R)
 		_on = true; mode = FREE
 		_vel = Vector2.ZERO; _acc = Vector2.ZERO; _lean = Vector2.ZERO; _lean_v = Vector2.ZERO
@@ -145,8 +150,9 @@ func step(P: CapPose, dt: float) -> void:
 	var spr := 1.0 if C.sprinting else 0.0
 	# ---- what the feet do
 	var grounded: bool = not C.air and C.flip_k <= 0.0 and P.bdW < 0.5 and absf(P.bdUp) < 0.01
+	var turning: bool = kind == "cut" and bool(A.M.get("turn", 0)) and A.t < A.M.strikeEnd   # the Steam Whirl spins him round on the spot
 	var want_run: bool = grounded and C.move_k > 0.05 and v > RUN_FROM * (0.7 if mode == RUN else 1.0) and kind in ["", "pose", "iaiCharge", "hamCharge"]
-	var m := RUN if want_run else (STAND if grounded and not (kind in ["dodge", "whirl", "hamLeap", "hamKick", "plunge", "iaiDash"]) else FREE)
+	var m := RUN if want_run else (STAND if grounded and not (kind in ["dodge", "whirl", "hamLeap", "hamKick", "plunge", "iaiDash"]) and not turning else FREE)
 	var ready: float = C.guard_k * (1.0 - spr)
 	run_k += ((1.0 - ready if m == RUN and kind == "" else 0.0) - run_k) * (1.0 - exp(-11.0 * dt))
 	var hip_to := Vector3.ZERO   # the hips' own swing on top of the pose
@@ -182,9 +188,11 @@ func step(P: CapPose, dt: float) -> void:
 		var lt := Vector2(clampf(al.x * 0.0042, -0.2, 0.2), clampf(al.y * 0.0042, -0.24, 0.2)) if m != FREE and kind == "" else Vector2.ZERO
 		var n := ceili(dt / 0.012)
 		var h := dt / n
+		stiff *= 1.0 - 0.3 * mech
+		var damping := 0.62 + 0.1 * mech
 		for i in n:
 			_lean_v += ((lt - _lean) * 196.0 - _lean_v * 17.0) * h; _lean += _lean_v * h
-			var r := _spring3(_hip, _hip_v, hip_to, stiff, 0.62, h)
+			var r := _spring3(_hip, _hip_v, hip_to, stiff, damping, h)
 			_hip = r[0]; _hip_v = r[1]
 	P.spPitch += _lean.y * 0.6; P.hipPitch += _lean.y * 0.4; P.spRoll -= _lean.x * 0.7; P.hipRoll -= _lean.x * 0.3
 	P.headPitch -= _lean.y * 0.5
@@ -201,7 +209,7 @@ func step(P: CapPose, dt: float) -> void:
 	match mode:
 		RUN: _feet_run(vl, v, spr)
 		STAND: _feet_stand(P, A, kind, dt)
-		FREE: _feet_free(P, A, kind, vl)
+		FREE: _feet_free(P, A, kind)
 	_act = A
 	for i in 2:
 		_turn[i] = lerp_angle(_turn[i], turn[i], 1.0 - exp(-28.0 * dt)); turn[i] = _turn[i]
@@ -215,8 +223,9 @@ func _chest(P: CapPose, dt: float) -> void:
 	if dt > 0.0:
 		var n := ceili(dt / 0.012)
 		var h := dt / n
+		var w := 26.0 - 5.0 * mech
 		for i in n:
-			_sp_v += ((to - _sp) * 676.0 - _sp_v * 33.0) * h   # 26 rad/s, damped 0.63
+			_sp_v += ((to - _sp) * w * w - _sp_v * 1.27 * w) * h   # damped 0.63
 			_sp += _sp_v * h
 	P.spYaw = _sp.x; P.spPitch = _sp.y; P.spRoll = _sp.z; P.headPitch = _sp.w
 
@@ -242,12 +251,12 @@ func _run_body(P: CapPose, v: float, spr: float, w: float) -> void:
 	var lead := cos(ph + 1.15)   # + = the left leg swings ahead
 	P.hipY -= (lerpf(0.035, 0.075, k) + 0.02 * spr) * w
 	P.hipY -= (0.022 + 0.018 * k) * w * cos(2.0 * (ph - 0.25))
-	P.hipX += 0.022 * w * cos(ph)
-	P.hipRoll += 0.075 * k * cos(ph)
-	P.spRoll -= 0.095 * k * cos(ph - 0.2)
+	P.hipX += (0.022 + 0.03 * mech) * w * cos(ph)   # an automaton rolls its weight from foot to foot
+	P.hipRoll += (0.075 + 0.025 * mech) * k * cos(ph)
+	P.spRoll -= (0.095 - 0.055 * mech) * k * cos(ph - 0.2)
 	P.hipYaw = lerpf(P.hipYaw, face - 0.17 * k * lead * fwd, w)
 	P.spYaw += face * 0.25 * w + (0.12 + 0.16 * run_k) * k * lead * fwd
-	var tip := k * lerpf(-0.25, 1.0, fwd * 0.5 + 0.5)
+	var tip := k * lerpf(-0.25, 1.0 - 0.3 * mech, fwd * 0.5 + 0.5)
 	P.hipPitch += (0.13 + 0.07 * spr) * tip
 	P.spPitch += (0.13 + 0.1 * spr) * tip + 0.025 * k * cos(2.0 * ph)
 	P.headPitch -= (0.16 + 0.12 * spr) * tip
@@ -265,7 +274,8 @@ func _arms(P: CapPose, lead: float, k: float, spr: float) -> void:
 	var r_f := 0.5 + 0.5 * lead
 	var big := 1.0 + 0.18 * spr
 	if rng:   # his hands work the weapon; the free one swings when nothing holds it
-		if not C.tpa.left_held: P.free = P.free.lerp(_hand(l_f, 1.0, big, up, lean), k * (1.0 - C.ready_k))
+		if mech > 0.0: P.free += Vector3(0.0, up * 0.6, -0.2 * lead) * k * (1.0 - C.ready_k)
+		elif not C.tpa.left_held: P.free = P.free.lerp(_hand(l_f, 1.0, big, up, lean), k * (1.0 - C.ready_k))
 		P.h += Vector3(0, 0.02 * cos(2.0 * C.step_t), 0.05 * lead) * k * (1.0 - C.ready_k)
 		return
 	var bob := 0.018 * cos(2.0 * C.step_t - 0.5) * k
@@ -321,11 +331,21 @@ func _settle(i: int, want: Vector3, pit: float) -> void:
 
 ## an ankle in the world: x, z, and in y its height over the ground there beyond standing height (g units)
 func _to_world(p: Vector3) -> Vector3:
+	var w := _flat(p)
+	return Vector3(w.x, p.y - ankle - _ground(w.x, w.z), w.z)
+
+## its place on the map only (no look at the ground)
+func _flat(p: Vector3) -> Vector3:
 	var Sc: float = C.rig.scl
 	var c := cos(C.vyaw); var s := sin(C.vyaw)
-	var wx: float = C.x + (p.x * c + p.z * s) * Sc
-	var wz: float = C.z + (-p.x * s + p.z * c) * Sc
-	return Vector3(wx, p.y - ankle - _ground(wx, wz), wz)
+	return Vector3(C.x + (p.x * c + p.z * s) * Sc, 0.0, C.z + (-p.x * s + p.z * c) * Sc)
+
+func _under(p: Vector3) -> float:
+	var w := _flat(p)
+	return _ground(w.x, w.z)
+
+## an automaton's foot comes down: the shock goes up through its knees (Captain.pilot_step)
+func thud() -> void: _hip_v.y -= 0.55
 
 func _to_g(w: Vector3) -> Vector3:
 	var Sc: float = C.rig.scl
@@ -348,12 +368,11 @@ func _feet_run(vl: Vector2, v: float, spr: float) -> void:
 		var f := fposmod(C.step_t / TAU + duty * 0.5 + 0.5 * i, 1.0)
 		var s := _stride(f, v, duty, spr)
 		var side := 1.0 if i == 0 else -1.0
-		var w := lerpf(0.085, 0.05, clampf(v / 6.0, 0.0, 1.0)) + 0.05 * absf(dir.x)   # a runner's feet land close to one line
+		var w := lerpf(0.085, 0.05, clampf(v / 6.0, 0.0, 1.0)) + 0.05 * absf(dir.x) + 0.035 * mech   # a runner's feet land close to one line
 		var p := Vector3(side * w * cos(face) + dir.x * s[0], 0.0, -side * w * sin(face) + dir.y * s[0])
 		if absf(dir.x) > 0.5 and f >= duty: p.z += side * 0.09 * signf(dir.x) * sin(PI * (f - duty) / (1.0 - duty))   # sideways: the feet pass each other
 		p.y = ankle + s[1] * (1.0 if back > 0.0 else 0.6)
-		var wo := _to_world(p)
-		p.y += _ground(wo.x, wo.z)
+		p.y += _under(p)
 		turn[i] = face + side * 0.07
 		_settle(i, p, s[2] * back if back > 0.0 or f >= duty else s[2] * 0.6)
 
@@ -363,7 +382,7 @@ func _home(P: CapPose, i: int, ahead: float) -> Vector3:
 	var side := 1.0 if i == 0 else -1.0
 	h.x = side * maxf(side * h.x, 0.125)   # never crossed
 	if absf(P.lt - P.rt) < 0.12: h.z += side * (0.05 + 0.1 * C.guard_k)   # a pose with its legs side by side: the left foot goes a little ahead
-	var w := _to_world(Vector3(h.x, ankle, h.z))
+	var w := _flat(h)
 	return Vector3(w.x + _vel.x * C.rig.scl * ahead, 0.0, w.z + _vel.y * C.rig.scl * ahead)
 
 func _lift(i: int, dur: float) -> void:
@@ -403,21 +422,22 @@ func _feet_stand(P: CapPose, A, kind: String, dt: float) -> void:
 		turn[i] = angle_difference(C.vyaw, _yaw[i])
 		out[i] = _to_g(_at[i]); pitch[i] = _p[i]
 
-func _feet_free(P: CapPose, A, kind: String, vl: Vector2) -> void:
+var _lead := 1.0
+func _feet_free(P: CapPose, A, kind: String) -> void:
 	for i in 2:
 		var side := 1.0 if i == 0 else -1.0
 		var p := _pose_foot(P, i)
 		var pit := (P.lf if i == 0 else P.rf)
 		if kind == "dodge" and not C.air:   # a long low bound: one leg reaches the way he goes, the other pushes off
 			var env := sin(PI * clampf(A.t / A.dur, 0.0, 1.0))
-			var d := vl.normalized()
-			var ahead := side * d.x if absf(d.x) > 0.35 else side
+			var d := Vector2(A.dx * cos(C.vyaw) - A.dz * sin(C.vyaw), A.dx * sin(C.vyaw) + A.dz * cos(C.vyaw))
+			if A != _act: _lead = signf(d.x) if absf(d.x) > 0.35 else 1.0   # chosen once: the legs don't swap halfway
+			var ahead := side * _lead
 			var r := 0.44 if ahead > 0.0 else -0.52
 			p = p.lerp(Vector3(side * 0.09 + d.x * r, ankle + (0.1 if ahead > 0.0 else 0.07), d.y * r), env)
 			pit = lerpf(pit, 0.0 if ahead > 0.0 else 0.8, env)
 		if not C.air and C.flip_k <= 0.0 and P.bdW < 0.5:
-			var w := _to_world(p)
-			p.y += maxf(0.0, -w.y)
+			p.y = maxf(p.y, ankle + _under(p))
 		turn[i] = P.hipYaw * 0.5
 		_settle(i, p, pit)
 

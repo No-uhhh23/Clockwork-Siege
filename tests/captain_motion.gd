@@ -1,7 +1,7 @@
 extends SceneTree
 ## The captain's moves filmed on the test ground, a picture every few frames (compare a change to cap_body.gd with the old one):
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 480x480 --script tests/captain_motion.gd -- --out=/tmp/run --part=run
-## --part: run, strafe, cuts, or a weapon line (hammer, axe, bow, sling, spear); --every=2 frames, --ang=1.35 (camera, 0 = in front), --dist=5.2
+## --part: run, strafe, cuts, or a weapon line (hammer, axe, bow, sling, spear), or an automaton he pilots (odachi@2); --every=2 frames, --ang=1.35 (camera, 0 = in front), --dist=5.2
 var C
 var S
 var side: Camera3D
@@ -13,6 +13,7 @@ var shot := 0
 var ang := 1.35
 var dist := 5.2
 var look := 6
+var high := 1.0
 const DT := 1.0 / 60.0
 func _init() -> void:
 	await process_frame
@@ -47,6 +48,19 @@ func _init() -> void:
 		await go(20, false); I.move = Vector2(0, 1); await go(70); I.sprint = true; await go(60); I.sprint = false; I.move = Vector2.ZERO; await go(50)
 	elif part == "strafe":
 		_dummy(6.0); await go(20, false); I.move = Vector2(1, 0); await go(50); I.move = Vector2(-1, 0); await go(40); I.move = Vector2(0, -1); await go(40); I.move = Vector2(0, 0); await go(30)
+	elif "@" in part:   # an automaton he pilots
+		C.cmd = { form = true, level = 3, x = 0.0, z = 0.0, cap_unit = null }
+		C.set_pilot(part.get_slice("@", 0), int(part.get_slice("@", 1))); dist *= C.S() / 1.5; high = C.S() / 1.5
+		var gun: bool = C.pa.on()
+		await go(30, false); I.move = Vector2(0, 1); await go(80); I.sprint = true; await go(50); I.sprint = false; I.move = Vector2.ZERO; await go(35)
+		if gun:
+			_dummy(C.z + 14.0); I.atk = true; await go(70); I.move = Vector2(1, 0); await go(50); I.atk = false; I.move = Vector2.ZERO
+		else:
+			for k in 4: await click(); await go(24)
+			await go(40)
+			C.stomp_cd = 0.0; I.throw_hit = true; await go(65)
+			C.start_pilot_move(C.pilot.st.whirl); await go(60)
+		I.dodge_hit = true; await go(60)
 	else:
 		if part != "cuts": C.arms.set_main(C, part.split("_")[0], 1)
 		if part == "bow": _dummy(11.0)
@@ -71,7 +85,7 @@ func go(k: int, film := true) -> void:
 	for i in k:
 		C.step(DT, DT); n += 1
 		if film and n % every == 0:
-			side.position = Vector3(C.x + sin(ang) * dist, 1.7, C.z + cos(ang) * dist)
-			side.look_at(Vector3(C.x, 1.25, C.z))
+			side.position = Vector3(C.x + sin(ang) * dist, 1.7 * high, C.z + cos(ang) * dist)
+			side.look_at(Vector3(C.x, 1.25 * high, C.z))
 			await process_frame
 			root.get_texture().get_image().save_jpg(out.path_join("%04d.jpg" % shot), 0.88); shot += 1

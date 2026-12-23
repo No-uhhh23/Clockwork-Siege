@@ -337,7 +337,7 @@ func _tick_voice(v: Voice, now: float) -> void:
 			v.err0 += (e - v.err0) / v.err_n
 		elif absf(e - v.err0) < 1.0: v.off0 += (e - v.err0) * 0.01
 		else: v.err0 = e
-	v.p.volume_db = KsAu.db(v.env(now))
+	KsAu.set_vol(v.p, KsAu.db(v.env(now)))
 	if v.end_at > 0.0 and now > v.end_at:
 		v.dead = true
 	if v.dead and v.p.playing: v.p.stop()
