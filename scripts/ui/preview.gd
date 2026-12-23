@@ -90,7 +90,6 @@ func _shoot(job: Array) -> void:
 		cam.position = at + Vector3(sin(0.35), 0.06, cos(0.35)) * (0.86 * sc / tan(deg_to_rad(cam.fov * 0.5)))
 		cam.look_at(at)
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		await RenderingServer.frame_post_draw
 		_done(k, ImageTexture.create_from_image(await _read_back()))
 		holder.remove_child(man)
 		man.queue_free()
@@ -120,7 +119,6 @@ func _shoot(job: Array) -> void:
 		cam.position = c + dir * d
 		cam.look_at(c)
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		await RenderingServer.frame_post_draw
 		var img := await _read_back()
 		var u := img.get_used_rect()
 		if u.size.x > 8 and u.size.y > 8:   # fill the card: a square round what was really drawn
@@ -140,19 +138,22 @@ func _done(k: String, tex: Texture2D) -> void:
 
 ## The picture just drawn, without stalling the frame: get_image() makes the CPU wait for every frame the GPU still has in hand
 ## (a visible hitch when a wave's cards show new foes), so the pixels come back a few frames later instead.
+## Never wait for RenderingServer.frame_post_draw in the game: it comes from the render thread, and what follows the await then runs
+## there too, changing the scene behind the main thread's back (a crash now and then).
 func _read_back() -> Image:
-	# (RenderingDevice calls are only allowed on the render thread: with a separate render thread, fall back to get_image. There
-	# frame_post_draw fires when this thread hands the frame over, before the render thread has drawn it: wait one more frame,
-	# or the picture read back is blank or the last foe's)
-	var rd := RenderingServer.get_rendering_device() if RenderingServer.is_on_render_thread() else null
-	if rd == null and not RenderingServer.is_on_render_thread(): await RenderingServer.frame_post_draw
-	var rid := RenderingServer.texture_get_rd_texture(vp.get_texture().get_rid()) if rd else RID()
+	for i in 2: await get_tree().process_frame   # the frame that draws it has been handed over
+	var got := []; var here := Semaphore.new()
+	RenderingServer.call_on_render_thread(_fetch.bind(vp.get_viewport_rid(), vp.size, got, here))
+	while not here.try_wait(): await get_tree().process_frame
+	return got[0]
+
+## on the render thread, after that frame
+static func _fetch(view: RID, size: Vector2i, got: Array, here: Semaphore) -> void:
+	var tex := RenderingServer.viewport_get_texture(view)
+	var rd := RenderingServer.get_rendering_device()
+	var rid := RenderingServer.texture_get_rd_texture(tex) if rd else RID()
 	if rid.is_valid() and rd.texture_get_format(rid).format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM:
-		var got := []
-		if rd.texture_get_data_async(rid, 0, func(d: PackedByteArray): got.append(d)) == OK:
-			for i in 30:
-				await get_tree().process_frame
-				if got.size(): break
-			if got.size() and got[0].size() == vp.size.x * vp.size.y * 4:
-				return Image.create_from_data(vp.size.x, vp.size.y, false, Image.FORMAT_RGBA8, got[0])
-	return vp.get_texture().get_image()
+		if rd.texture_get_data_async(rid, 0, func(d: PackedByteArray):
+			got.append(Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, d) if d.size() == size.x * size.y * 4 else RenderingServer.texture_2d_get(tex))
+			here.post()) == OK: return
+	got.append(RenderingServer.texture_2d_get(tex)); here.post()

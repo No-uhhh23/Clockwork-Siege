@@ -424,7 +424,7 @@ func update(dt: float) -> void:
 	if E and E.get("menace") != null: mat.set_shader_parameter("menace", float(E.menace))
 	if dirty:
 		dirty = false
-		img.set_data(8, int(F.rows), false, Image.FORMAT_RGBAF, D.to_byte_array()); tex.update(img)
+		img = Image.create_from_data(8, int(F.rows), false, Image.FORMAT_RGBAF, D.to_byte_array()); tex.update(img)   # a new Image each time: the render thread may still be reading the last (KsGlyphs)
 	if big.size():
 		var keep := []
 		for g in big:

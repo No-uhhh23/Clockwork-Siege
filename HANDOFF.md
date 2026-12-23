@@ -797,8 +797,22 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
   thread's lock is taken once, by a small thread of its own (`KsAu.settle_ask` at both ends of a frame, `settle_wait` at the end of the next, before Godot frees
   anything): taken on the main thread it made frames of 10-25 ms with sixty sounds playing (Dec 23). Proof: Godot built with
   AddressSanitizer and a pause put into that spot of the mixer: the captain's walk to a plot fails every time with the old code, never with the new. The pause is
-  artificial, and the two crashes seen in the exported build left no trace, so that they were this bug is very likely, not certain.
+  artificial. A likelier cause of the crashes that were seen: "The render thread and pictures", below.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
+
+## The render thread and pictures: the rare crash (thread "Fix the rare crash in battles", Dec 23)
+
+Surges need the separate render thread (`thread_model=2`), and with it Godot 4.8 crashes now and then ("Index p_index = 0 is out of bounds (size() = 0)", "_copy_on_write()",
+"mem is null", glibc heap errors). Three things in our game set it off, all fixed; stock Godot does it too with nothing but text in new sizes.
+- **Letters.** A text that needs a letter Godot hasn't drawn at that size makes the main thread change the font's picture, while the render thread may be copying it.
+  `scripts/ui/ks_glyphs.gd` (KsGlyphs) draws every letter of every size over the first frames, while the render thread is held between two commands, and pins the window's text
+  scale to one whose letters are complete. **New UI: text made with Kit is safe at any size; add a new size to `KsGlyphs.SIZES` / `TITLES`. Sizes set another way
+  (`add_theme_font_size_override`, `[font_size=]`, `draw_string`, Label3D), new outlines, new symbols and new kanji must be in its lists.** The rules stand at its top.
+- **Our own pictures.** Never change an Image after `ImageTexture.create_from_image` / `update`: make a new Image for every update (Frac, Ground).
+- **`await RenderingServer.frame_post_draw`** goes on *on the render thread*, and the code after it then changes the scene from there. Never use it in the game (UI.preview did, for
+  each card picture). To read a picture back: `UI.preview._read_back`.
+- Check: `tests/glyph_test.gd` (in a window: xvfb-run, opengl3) walks the menus and a battle and fails on any letter, size or symbol that isn't drawn ahead. Run it after any UI work.
+- Proof (stock Godot, opengl3, Separate, the first 14 s of `glyph_test --menus`): the code before crashed in 6 of 24 starts, this one in 0 of 24.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
 
