@@ -103,6 +103,7 @@ var castle_from = null      # batch 42: the side he went into the castle from (p
 var it_castle := false      # interact_target found the castle wall nearer than any tower (F: in, R: the keep)
 var cap_in := false         # inside the wall through a breach (batch 53)
 var _inside := false
+var _breach_t := -99.0
 ## V6.2 Captain.g: his model root (Keep hides him by it)
 var g: Node3D:
 	get: return rig.g if rig else null
@@ -147,7 +148,8 @@ var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
 var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
-var body := CapBody.new(self)   # his feet, knees, hips and stride (cap_body.gd); the automaton keeps V6.2's legs
+var move := CapMove.new(self)   # his body against the world: what stops him, what he stands on (cap_move.gd)
+var body := CapBody.new(self)   # his feet, knees, hips and stride (cap_body.gd); the piloted automaton's too
 var shadow: CapShadow   # V6.2 CapShadow: the contact blob under him
 var pa: CapPA   # the ranged automata, worked (cap_pa.gd)
 var gunfx: CapGunFx   # the scope, the brass, the hornets (cap_gunfx.gd)
@@ -273,9 +275,11 @@ func cut_snd(e, o: Dictionary = {}) -> void:   # V6.2 Sfx.play('cutHit', {...siz
 func ground_y(px: float, pz: float) -> float:
 	var W := _n("World")
 	if W:
+		if W.has_method("ground_y"): return W.ground_y(px, pz)   # land, the water's surface or a bridge's deck (V6.2 World.groundY)
 		if W.has_method("height"): return W.height(px, pz)
-		if W.has_method("groundY"): return W.groundY(px, pz)
 	return 0.0
+## where his own feet find the ground there: river beds, decks, pads, boulders
+func floor_at(px: float, pz: float) -> float: return move.floor_at(px, pz, y)
 
 func for_foes(px: float, pz: float, r: float, fn: Callable) -> void:
 	var E := _n("Enemies")
@@ -535,7 +539,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		rig = R
 		pa.reset()
 		saved.g.visible = true   # (Units hid his own body while no automaton rig existed; the saved rig is hidden by its root)
-		act = null; combo_n = 0; _ps_on = false
+		act = null; combo_n = 0; _ps_on = false; body.reset()
 		if trail: trail.clear()
 	elif pilot != null:
 		var P: Dictionary = pilot
@@ -545,7 +549,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		rig = P.saved
 		pa.reset()
 		rig.root.visible = true; rig.g.visible = true
-		act = null; _ps_on = false
+		act = null; _ps_on = false; body.reset()
 		if trail: trail.clear()
 
 ## V6.2 autoGrade: the automaton grows with its barracks
@@ -593,7 +597,8 @@ func flung_land(e) -> void: art.flung_land(e)
 
 ## the automaton's footfall: a thud and a puff of dust under the foot that lands
 func pilot_step() -> void:
-	var sd := 0.35 if cos(step_t) > 0.0 else -0.35
+	var sd := 0.35 if cos(step_t + 0.7) > 0.0 else -0.35
+	body.thud()
 	var fx_ := x + sin(yaw + PI / 2.0) * sd
 	var fz_ := z + cos(yaw + PI / 2.0) * sd
 	fx(&"ring", [fx_, ground_y(fx_, fz_) + 0.1, fz_, 1.3, [0.7, 0.62, 0.52], 0.3])
@@ -809,7 +814,7 @@ func knock_out() -> void:
 
 func respawn() -> void:
 	mode = "idle"; hp = hp_max
-	x = 0.0; z = 5.2; y = ground_y(x, z)
+	x = 0.0; z = 5.2; y = floor_at(x, z)
 	if rig: rig.g.visible = true
 	fx(&"ring", [x, y + 0.2, z, 3, [3, 2.4, 1], 0.6])
 	fx(&"glow", [x, y + 2.0, z, 4, [3, 2.4, 1], 0.3])
@@ -951,6 +956,7 @@ func step(dt: float, real_dt: float) -> void:
 	block.update(dt)
 	update_act(dt)
 	art.update(real_dt, dt)
+	move.settle(dt)   # a cut's step or a dash has moved him since: it stops at what stands there in this same frame
 	throws.update(dt)
 	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
@@ -1027,8 +1033,8 @@ func update_control(real_dt: float, dt: float) -> void:
 	var spd := Vector2(mvx, mvz).length()
 	if spd > 0.4:
 		var st0 := step_t
-		step_t += dt * ((6.5 + spd * 0.42) * 0.62 if pilot != null else 6.5 + spd * 0.55)
-		if pilot != null and floori(st0 / PI) != floori(step_t / PI): pilot_step()
+		step_t += dt * ((6.5 + spd * 0.42) * 0.8 * sqrt(2.3 / S()) if pilot != null else 6.5 + spd * 0.55)   # the bigger the automaton, the slower it strides
+		if pilot != null and floori(st0 / PI + 0.22) != floori(step_t / PI + 0.22): pilot_step()   # as the foot lands (CapBody)
 	else: step_t = damp(step_t, round(step_t / PI) * PI, 10, dt)
 	if (stance and not sprinting or charging) and free and not whirl:
 		yaw = ang_approach(yaw, cam_yaw, dt * 12.0)
@@ -1983,7 +1989,8 @@ func _wall_solid() -> void:
 			if r2 < kr:
 				var k2 := kr / maxf(r2, 0.01)
 				x = (x if r2 > 0.0 else 0.01) * k2; z *= k2
-			if not _inside and gap: Bus.emit("note", "[b]Through the breach[/b] · drive them out of the castle")
+			if not _inside and gap and sim_t - _breach_t > 6.0: note("[b]Through the breach[/b] · drive them out of the castle", "#ff6a4a")
+			if gap: _breach_t = sim_t
 		else:
 			var k3 := wr / maxf(rr, 0.01)
 			x = (x if rr > 0.0 else 0.01) * k3; z *= k3
@@ -2125,7 +2132,7 @@ func leap_castle(from_t = null, want_keep := false) -> bool:
 	if B.get("state") in ["victory", "defeat"]: return false
 	if want_keep and not Ca.keep_ready():
 		snd("deny", {})
-		toast("Choose the keep’s weapon first (F, then the castle panel)" if Ca.keep_tier() >= 1 else "The keep has no weapon yet")
+		toast("Choose the keep’s weapon first, inside the castle" if Ca.keep_tier() >= 1 else "The keep has no weapon yet")
 		return false
 	var K := _n("Keep")
 	if want_keep and K and K.pending().size() and not Ca.bot():
@@ -2190,7 +2197,7 @@ func pop_out() -> bool:
 			if Vector2(float(ev(t, "x")) - px, float(ev(t, "z")) - pz).length() < 3.2: ok = false; break
 		if ok: bx = px; bz = pz; break
 	glide(0.35)
-	x = bx; z = bz; y = ground_y(bx, bz); vy = 0.0; air = false
+	x = bx; z = bz; y = floor_at(bx, bz); vy = 0.0; air = false
 	mode = "idle"; leap = {}; in_tower = null; act = null
 	yaw = a; vyaw = a
 	rig.g.visible = true
@@ -2238,40 +2245,18 @@ func leave_tower(control: bool, quiet := false, look = null) -> void:
 # ================================================================= physics
 func physics(real_dt: float, dt: float) -> void:
 	if dt <= 0.0: return
-	# rams are heavy: shoulder past them (the iai passes straight through)
-	if act == null or act.kind != "iaiDash":
-		for_foes(x, z, 3.0, func(e):
-			if ev(e, "kite", false): return
-			var rr: float = float(ev(ev(e, "def"), "rad", 1.0)) * 0.55 * float(ev(e, "scale", 1.0)) + 0.35
-			var dv := Vector2(x - e.x, z - e.z)
-			var d := dv.length()
-			if d < rr and d > 0.01:
-				x = e.x + dv.x / d * rr; z = e.z + dv.y / d * rr)
-	for t in towers():   # a tower is solid on foot
-		if not ev(t, "form", true): continue
-		var dv := Vector2(x - float(ev(t, "x")), z - float(ev(t, "z")))
-		var d := dv.length()
-		if d < 3.0 and d > 0.01:
-			x = float(ev(t, "x")) + dv.x / d * 3.0; z = float(ev(t, "z")) + dv.y / d * 3.0
-	_wall_solid()
 	if kbx != 0.0 or kbz != 0.0:
 		var k := exp(-9.0 * dt)
 		x += kbx * dt; z += kbz * dt; kbx *= k; kbz *= k
 		if absf(kbx) + absf(kbz) < 0.05: kbx = 0.0; kbz = 0.0
 	if hit_jolt > 0.0: hit_jolt = maxf(0.0, hit_jolt - dt * 4.5)
-	var gy := ground_y(x, z)
-	if air or y > gy + 0.05:
-		var vy_in := vy
-		y += vy * dt - 12.0 * dt * dt; vy -= 24.0 * dt   # exact under gravity: the same jump at any refresh rate
-		if y <= gy:
-			y = gy; vy = 0.0
-			if air:
-				land_k = maxf(land_k, clampf(-vy_in / 11.0, 0.35, 1.0)); flip_t = null; air = false
-				_vy_in = vy_in
-				if not in_water(): fxa(&"alpha", [x, gy + 0.2, z, 0, 0.4, 0, 0.5, 0.5, 1.4, [0.6, 0.56, 0.5], 0.35, null, 0, 1, 0, randf() * 6.0, 0.3])
-				if act != null and act.kind == "plunge": plunge_land()
-	else:
-		y = gy
+	move.step(dt)
+	var down := move.height(dt)
+	if down > 0.0:
+		land_k = maxf(land_k, clampf(down / 11.0, 0.35, 1.0)); flip_t = null; air = false
+		_vy_in = -down
+		if not in_water(): fxa(&"alpha", [x, y + 0.2, z, 0, 0.4, 0, 0.5, 0.5, 1.4, [0.6, 0.56, 0.5], 0.35, null, 0, 1, 0, randf() * 6.0, 0.3])
+		if act != null and act.kind == "plunge": plunge_land()
 	# batch 47: wading: a splash as he goes in (the harder he comes down, the bigger), then rings and a kick of spray at every stride
 	var wd := wade()
 	var in0 := _wd
@@ -2317,7 +2302,7 @@ func pose(real_dt: float, dt: float) -> void:
 	var near := sim_t - combat_t < 3.0 or nearest_foe(9.0) != null
 	guard_k = damp(guard_k, 1.0 if near or guard or act != null else 0.0, 6, real_dt)
 	block_k = damp(block_k, 1.0 if guard and (act == null or act.kind == "pose") else 0.0, 16, real_dt)
-	_base.lerp_from(carry_pose(), stance_pose(), guard_k if pilot != null else guard_k * (1.0 - body.run_k))
+	_base.lerp_from(carry_pose(), stance_pose(), guard_k * (1.0 - body.run_k))
 	var rng := not arms.is_melee()
 	if rng and pilot != null:   # batch 34: the automaton WORKS its gun, bow, stars or spells (PA)
 		var rdy: bool = pa.aimK > 0.05 or (ctl and inp.atk) or sim_t - pa.relT < 0.6 or nearest_foe(12.0) != null
@@ -2340,8 +2325,6 @@ func pose(real_dt: float, dt: float) -> void:
 	else: P.copy_from(_base)
 	# the legs walk under whatever the arms are doing
 	var mk := move_k
-	var s := sin(step_t)
-	var c := cos(step_t)
 	flip_k = 0.0
 	if flip_t != null:
 		flip_t += dt
@@ -2362,27 +2345,7 @@ func pose(real_dt: float, dt: float) -> void:
 			var tk := sin(PI * flip_k)
 			P.lt += 1.35 * tk; P.rt += 1.45 * tk; P.lk += 1.7 * tk; P.rk += 1.8 * tk; P.spPitch += 0.55 * tk; P.headPitch += 0.35 * tk
 			P.free += Vector3(0, -0.35 * tk, 0.3 * tk)
-	elif pilot == null and body.mode == CapBody.RUN: pass   # CapBody runs him
-	elif pilot != null and mk > 0.02 and (A == null or A.kind == "pose" or A.kind == "iaiCharge"):
-		# batch 26/42/43: the run: smooth curves, the thigh drives through faster than it recovers, the knee folds as the thigh swings forward
-		var spr := 1.0 if sprinting else 0.0
-		var amp := (0.64 + 0.16 * spr) * minf(1.0, mk)
-		var sw := s + 0.12 * sin(2.0 * step_t)
-		P.lt += sw * amp; P.rt -= sw * amp
-		var cL := cos(step_t + 0.35)
-		var fk0 := 0.98 + 0.38 * spr
-		P.lk += (_pos(cL) * fk0 + 0.08) * mk; P.rk += (_pos(-cL) * fk0 + 0.08) * mk
-		var fa := (0.5 + 0.22 * spr) * minf(1.0, mk)
-		P.lf += (_pos(-s) - 0.24 * _pos(s)) * fa; P.rf += (_pos(s) - 0.24 * _pos(-s)) * fa
-		P.hipY -= (_sab(c) - 0.1) * (0.05 + 0.025 * spr) * mk; P.hipYaw += s * 0.07 * mk
-		P.spYaw -= s * 0.06 * mk; P.spRoll += c * 0.01 * mk; P.spPitch += (0.1 + 0.16 * spr) * mk; P.headPitch -= (0.05 + 0.1 * spr) * mk
-		P.spRoll += clampf(-_yaw_rate * 0.035, -0.16, 0.16) * minf(1.0, mk)
-		var fkk := 1.0 - ready_k if rng and tpa.left_held else 1.0
-		P.free += Vector3(0, _sab(s) * 0.07 * mk * fkk, -s * (0.26 + 0.1 * spr) * mk * fkk)
-		if not rng:
-			var tw: bool = R.w.get("twinKat", false)
-			P.h += Vector3(0, _sab(c) * 0.03 * mk, s * (0.07 if tw else (0.2 if R.weaponL else (0.02 if R.w.get("heavy", false) else 0.06))) * mk)
-			if tw: P.free.z += s * (0.19 + 0.1 * spr) * mk
+	elif body.mode == CapBody.RUN: pass   # CapBody runs him
 	elif A == null or A.kind == "pose":
 		# standing: a slow breath, then a living idle (weight drifts, he looks over the field, a fidget every few seconds)
 		var br := sin(sim_t * 1.9)
@@ -2417,8 +2380,7 @@ func pose(real_dt: float, dt: float) -> void:
 		P.spPitch += lz * 0.35 * env; P.spRoll -= lx * 0.3 * env; P.hipY -= 0.16 * env; P.lk += 0.4 * env; P.rk += 0.4 * env
 	throws.throw_pose(P)   # the ninja throw: the free hand throws, the chest winds into it
 	smooth_body(P, dt)
-	if pilot == null: body.step(P, dt)
-	else: body.reset()
+	body.step(P, dt)
 	var flip := { k = flip_k, kind = flip_kind, yaw = flip_yaw if flip_yaw != null else vyaw } if flip_k > 0.0 else {}
 	R.apply(P, Vector3(x, y, z), vyaw, 0.0, flip, not rng, hit_jolt, angle_difference(vyaw, hit_dir), tpa.extras() if rng else {})
 	if rng and pilot == null: tpa.post()
@@ -2426,8 +2388,6 @@ func pose(real_dt: float, dt: float) -> void:
 	cloth.apply(dt)
 	shadow.update()
 
-static func _pos(v: float) -> float: return 0.5 * (v + sqrt(v * v + 0.03))
-static func _sab(v: float) -> float: return sqrt(v * v + 0.012)
 
 ## batch 26: the legs, hips, spine and head ease toward the pose (~45 ms), the facing eases too; the sword hand is not filtered
 func smooth_body(Q: CapPose, dt: float) -> void:
@@ -2444,7 +2404,6 @@ func smooth_body(Q: CapPose, dt: float) -> void:
 		return
 	var k1 := 1.0 - exp(-dt * 22.0)
 	for k in CapPose.SMOOTH:
-		if pilot == null and k in CapBody.SPRUNG: continue   # on CapBody's spring
 		_ps[k] += (Q.get(k) - _ps[k]) * k1
 		Q.set(k, _ps[k])
 	if rig.weaponL: _ps_free = Q.free
@@ -2500,6 +2459,8 @@ func cam_eye() -> Vector3:
 					back = maxf(0.1, k1 - 0.2); walled = true
 					break
 				k1 += 0.2
+	var Wd := _n("World")
+	if Wd and Wd.get("solids") != null: back = Wd.solids.cam_back(hx, y + 2.6, hz, dx, dz, back, 0.35 - sin(pe) * 0.5)   # and out of houses, ruins and boulders
 	var up := 3.0 * (1.0 if walled else minf(1.0, back / 6.6)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8

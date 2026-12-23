@@ -21,7 +21,7 @@ inline double rnd() { return UtilityFunctions::randf(); }
 
 #define SNL(X) X{ #X }
 struct SN {
-	StringName SNL(alive), SNL(scale), SNL(boss), SNL(def), SNL(_hsc), SNL(_hboss), SNL(_hdef), SNL(_hbig), SNL(_hull), SNL(big), SNL(_hull_foe),
+	KsKey SNL(alive), SNL(scale), SNL(boss), SNL(def), SNL(_hsc), SNL(_hboss), SNL(_hdef), SNL(_hbig), SNL(_hull), SNL(big), SNL(_hull_foe),
 			SNL(x), SNL(y), SNL(z), SNL(yaw), SNL(untargetable), SNL(smoke), SNL(reveal_t), SNL(detonate), SNL(end_blast), SNL(_home), SNL(wave_step), SNL(_rock_step),
 			SNL(_trail), SNL(_tracer), SNL(hit_enemy), SNL(_big_try), SNL(in_ground), SNL(near), SNL(_model_info), SNL(path), SNL(blocker), SNL(stun_t), SNL(s), SNL(lane),
 			SNL(spd_mul), SNL(slow_mul), SNL(burst_t), SNL(kite), SNL(hp), SNL(max_hp), SNL(dmg_mul), SNL(hand_n), SNL(sfx_n), SNL(lunge_t), SNL(_shot_sfx), SNL(_shot_glow),
@@ -46,9 +46,15 @@ struct SN {
 	String pierce_v{ "pierce" }, blast{ "blast" }, first{ "first" }, empty;
 };
 SN *sn = nullptr;
-inline Variant g(const Variant &o, const StringName &k) { bool ok; return o.get_named(k, ok); }
-inline double gf(const Variant &o, const StringName &k) { return double(g(o, k)); }
-inline bool gb(const Variant &o, const StringName &k) { return g(o, k).booleanize(); }
+inline Variant g(const Variant &o, const KsKey &k) { bool ok; return o.get_named(k.n, ok); }
+inline double gf(const Variant &o, const KsKey &k) { return double(g(o, k)); }
+inline bool gb(const Variant &o, const KsKey &k) { return g(o, k).booleanize(); }
+// a foe or a warrior with its own fields within reach (FV), for the functions that read many of them; a stand-in goes by name
+typedef KsShots::FV FV;
+template <class V> inline void gs(const FV &o, const KsKey &k, const V &v) { if (ks_own(o.r, k)) ks_put(o.r, k, v); else ((Object *)o.v)->set(k.n, v); }
+inline Variant g(const FV &o, const KsKey &k) { return ks_own(o.r, k) ? ks_get_var(o.r, k) : g(o.v, k); }
+inline double gf(const FV &o, const KsKey &k) { return ks_own(o.r, k) ? ks_f(o.r, k) : gf(o.v, k); }
+inline bool gb(const FV &o, const KsKey &k) { return ks_own(o.r, k) ? ks_b(o.r, k) : gb(o.v, k); }
 inline bool same(const Variant &a, const Variant &b) { return UtilityFunctions::is_same(a, b); }
 // o.get(k, d): the value, or d when the key is not there
 inline Variant dg(const Dictionary &o, const String &k) { return o.get(k, Variant()); }
@@ -97,16 +103,14 @@ Variant KsShots::track(const Array &list, const Variant &fs, Object *combat) {
 	foe_script = fs; C = combat;
 	Array out; double br = 0.0;
 	for (int i = 0; i < list.size(); i++) {
-		const Variant &ev = list[i];
-		if (ev.get_type() != Variant::OBJECT) return Variant();
-		Object *e = ev;
-		if (!e || e->get_script() != foe_script) return Variant();
+		const FV ev = Variant(list[i]);
+		if (!foe(ev.v)) return Variant();
 		if (!gb(ev, sn->alive)) continue;
 		// Combat._hull_foe: refresh the hull when scale, boss or def changed
 		if (!(gf(ev, sn->_hsc) == gf(ev, sn->scale)) || gb(ev, sn->_hboss) != gb(ev, sn->boss) || !UtilityFunctions::is_same(g(ev, sn->_hdef), g(ev, sn->def)))
 			C->call(sn->_hull_foe, ev);
 		bool b = gb(ev, sn->_hbig);
-		e->set(sn->big, b ? 1 : 0);
+		gs(ev, sn->big, b ? 1 : 0);
 		if (b) {
 			out.append(ev);
 			Dictionary Hd = g(ev, sn->_hull);
@@ -122,18 +126,19 @@ Variant KsShots::track(const Array &list, const Variant &fs, Object *combat) {
 Object *KsShots::foe(const Variant &v) const {
 	if (v.get_type() != Variant::OBJECT) return nullptr;
 	Object *o = v;
+	if (KsRec *r = ks_rec(o)) return r->ks_kind == 0 ? o : nullptr;   // (only Foe extends KsFoe)
 	return o && o->get_script() == foe_script ? o : nullptr;
 }
 
-double KsShots::center(const Variant &e) const { Dictionary d = g(e, sn->def); return double(d.get(sn->center, 0.6)) * gf(e, sn->scale); }
+double KsShots::center(const FV &e) const { Dictionary d = g(e, sn->def); return double(d.get(sn->center, 0.6)) * gf(e, sn->scale); }
 
 // Combat.hull for a Foe
-Dictionary KsShots::hull(const Variant &e) {
+Dictionary KsShots::hull(const FV &e) {
 	if (!(gf(e, sn->_hsc) == gf(e, sn->scale)) || gb(e, sn->_hboss) != gb(e, sn->boss) || !same(g(e, sn->_hdef), g(e, sn->def))) C->call(sn->_hull_foe, e);
 	return g(e, sn->_hull);
 }
 
-Vector3 KsShots::hull_pt(const Variant &e, double a, double l, double h) {
+Vector3 KsShots::hull_pt(const FV &e, double a, double l, double h) {
 	Dictionary H = hull(e);
 	const double yw = gf(e, sn->yaw), sy = std::sin(yw), cy = std::cos(yw), z0 = H[sn->z0], z1 = H[sn->z1], r = H[sn->r], y1 = H[sn->y1];
 	const double al = z0 + (z1 - z0) * a, la = l * r;
@@ -141,7 +146,7 @@ Vector3 KsShots::hull_pt(const Variant &e, double a, double l, double h) {
 }
 
 // Combat.aim_at for a Foe
-Vector3 KsShots::aim(const Variant &e) {
+Vector3 KsShots::aim(const FV &e) {
 	if (!gb(e, sn->big)) return v3(gf(e, sn->x), gf(e, sn->y) + center(e), gf(e, sn->z));
 	const double a = 0.08 + rnd() * 0.84, l = (rnd() - 0.5) * 1.1, h = 0.28 + rnd() * 0.56;
 	ao[sn->e] = e; ao[sn->a] = a; ao[sn->l] = l; ao[sn->h] = h;
@@ -149,7 +154,7 @@ Vector3 KsShots::aim(const Variant &e) {
 }
 
 // Combat.lead for a Foe on a road
-Vector3 KsShots::lead(const Variant &e, double ox, double oy, double oz, double speed) {
+Vector3 KsShots::lead(const FV &e, double ox, double oy, double oz, double speed) {
 	const double qx = gf(e, sn->x), qz = gf(e, sn->z), qy = gf(e, sn->y);
 	double tt = std::sqrt((qx - ox) * (qx - ox) + (qz - oz) * (qz - oz)) / speed;
 	Variant bl = g(e, sn->blocker);
@@ -261,17 +266,17 @@ int KsShots::shoot(Object *u, Object *t, const Dictionary &R0, const Dictionary 
 	if (!grid || !fx || db(tfx, S.u_cone) || db(tfx, S.u_flame)) return -1;
 	const Variant kindv = dg(R0, S.o_kind);
 	if (kindv.booleanize()) { const String k = kindv; if (k == S.chain || k == S.rail) return -1; }
-	const Variant uv(u);
+	const FV uv = Variant(u);
 	const double ux = gf(uv, S.x), uz = gf(uv, S.z), uy = gf(uv, S.y), range = R0[S.range];
-	const Variant tg = grid->find_plain(ux, uz, range, KsFoeStep::mode_of(R0.get(S.target, S.first)), detect, Variant());
-	if (tg.get_type() == Variant::NIL) return 0;
+	const FV tg = grid->find_plain(ux, uz, range, KsFoeStep::mode_of(R0.get(S.target, S.first)), detect, Variant());
+	if (tg.v.get_type() == Variant::NIL) return 0;
 	double d = double(R0[S.dmg]) * double(t->call(S.dmg_mul));
 	const double yaw = std::atan2(gf(tg, S.x) - ux, gf(tg, S.z) - uz);
-	u->set(S.yaw, yaw);
-	const double sy = std::sin(yaw), cy = std::cos(yaw), sc = T[S.scale];
+	gs(uv, S.yaw, yaw);
+	const double sy = std::sin(yaw), cy = std::cos(yaw), sc = T[S.scale.n];
 	const bool hands = db(R0, S.hands);
 	double lx = 0.0, ly = 1.15, lz = 0.7;
-	if (hands) { const int64_t hn = int64_t(g(uv, S.hand_n)) + 1; u->set(S.hand_n, hn); lx = (hn % 2 ? 0.34 : -0.34) * sc; ly = 1.02 * sc; lz = 0.5 * sc; }
+	if (hands) { const int64_t hn = int64_t(g(uv, S.hand_n)) + 1; gs(uv, S.hand_n, hn); lx = (hn % 2 ? 0.34 : -0.34) * sc; ly = 1.02 * sc; lz = 0.5 * sc; }
 	else { Variant m = dg(T, S.muzzle); if (m.get_type() == Variant::ARRAY) { Array M = m; lx = double(M[0]) * sc; ly = double(M[1]) * sc; lz = double(M[2]) * sc; } }
 	const double mx = ux + cy * lx + sy * lz, my = uy + ly, mz = uz - sy * lx + cy * lz;
 	aim(tg);   // (its dice; only a railgun uses the point)
@@ -309,10 +314,10 @@ int KsShots::shoot(Object *u, Object *t, const Dictionary &R0, const Dictionary 
 	else { static const Array *col = nullptr; if (!col) { Array *c = new Array(); c->append(5); c->append(3); c->append(1.2); col = c; } fx->muzzle(mx, my, mz, sy, 0, cy, R0.get(S.proj, S.empty) == Variant("arrow") ? 0.15 : 0.6, *col); }
 	const double rate = R0[S.rate];
 	if (!db(R0, S.volley) && R0.get(S.sfx, true).booleanize()) {
-		const int64_t sn_ = int64_t(g(uv, S.sfx_n)) + 1; u->set(S.sfx_n, sn_);
+		const int64_t sn_ = int64_t(g(uv, S.sfx_n)) + 1; gs(uv, S.sfx_n, sn_);
 		if (rate < 4 || sn_ % 3 == 0) units->call(S._shot_sfx, uv, Variant(t), R0);
 	}
-	u->set(S.lunge_t, rate > 4 ? 0.15 : 0.5);
+	gs(uv, S.lunge_t, rate > 4 ? 0.15 : 0.5);
 	return 1;
 }
 
@@ -322,8 +327,8 @@ void KsShots::home(KsProj *p, double dt) {
 	Object *to = foe(p->target);
 	if (!to && p->target.booleanize()) { C->call(sn->_home, p, dt); return; }   // a stand-in
 	if (!to || !gb(p->target, sn->alive)) { p->target = grid->find_plain(p->x, p->z, 10, 3, true, p->hit); }
-	const Variant &t = p->target;
-	if (t.get_type() == Variant::NIL || (p->top_attack && !p->dive)) return;
+	const FV t = p->target;
+	if (t.v.get_type() == Variant::NIL || (p->top_attack && !p->dive)) return;
 	Vector3 h;
 	if (gb(t, sn->big)) {
 		if (!same(p->ao_e, t)) { p->ao_e = t; const double a = 0.08 + rnd() * 0.84, l = (rnd() - 0.5) * 1.1, q = 0.28 + rnd() * 0.56; p->ao = v3(a, l, q); }
@@ -341,7 +346,7 @@ void KsShots::home(KsProj *p, double dt) {
 }
 
 // Combat._big_try (with hull_hit)
-bool KsShots::big_try(KsProj *p, const Variant &e, double bx, double bz, double reach, double ox, double oy, double oz, double sy) {
+bool KsShots::big_try(KsProj *p, const FV &e, double bx, double bz, double reach, double ox, double oy, double oz, double sy) {
 	if (!fx) return bool(C->call(sn->_big_try, p, e, bx, bz, reach, ox, oy, oz, sy));
 	Dictionary H = hull(e);
 	const double lim = reach + double(H[sn->ext]);
@@ -361,7 +366,7 @@ bool KsShots::big_try(KsProj *p, const Variant &e, double bx, double bz, double 
 }
 
 // Tower.credit for a tower nobody possesses
-void KsShots::credit(Object *t, const Variant &e, double dealt) {
+void KsShots::credit(Object *t, const FV &e, double dealt) {
 	if (!(dealt > 0)) return;
 	const SN &S = *sn;
 	const Variant tv(t);
@@ -381,7 +386,7 @@ void KsShots::credit(Object *t, const Variant &e, double dealt) {
 // Combat.hit_enemy + Enemies.damage for a tower's plain shot on a common foe. Everything out of the ordinary (the captain's shots, a
 // possessed tower, bosses and brutes, shell-backs, wards, shots that bounce, chain, lodge or pin) is left to the GDScript, before
 // anything has changed. Edit those two functions and this one together
-void KsShots::strike(KsProj *p, const Variant &e, double hx, double hy, double hz) {
+void KsShots::strike(KsProj *p, const FV &e, double hx, double hy, double hz) {
 	const SN &S = *sn;
 	if (p->plain < 0) {
 		p->plain = p->manual || db(p->st, S.knock) ? 0 : 1;
@@ -418,22 +423,22 @@ void KsShots::strike(KsProj *p, const Variant &e, double hx, double hy, double h
 		else if (double(shv) > 0.0) pm *= double(shv);
 		if (pm > 0.0) {
 			const double pa = a * pm;
-			Object *eo = e;
-			if (pa >= plates) { dealt += plates; a = (pa - plates) / pm; eo->set(S.plates, 0.0); E->call(S.break_plates, e, src); }
+			Object *eo = e.v;
+			if (pa >= plates) { dealt += plates; a = (pa - plates) / pm; gs(e, S.plates, 0.0); E->call(S.break_plates, e, src); }
 			else {
-				eo->set(S.plates, plates - pa); dealt += pa; a = 0.0;
+				gs(e, S.plates, plates - pa); dealt += pa; a = 0.0;
 				const double f = (plates - pa) / gf(e, S.plate_max);
 				const int64_t want = f < 0.25 ? 7 : (f < 0.5 ? 3 : (f < 0.75 ? 1 : 0)), hide = g(e, S.hide);
-				if (want != (hide & 7)) { eo->set(S.hide, (hide & 8) | want); E->call(S._fx, S.plate_chip, Array::make(e)); }
+				if (want != (hide & 7)) { gs(e, S.hide, (hide & 8) | want); E->call(S._fx, S.plate_chip, Array::make(e)); }
 			}
 		}
 	}
-	Object *eo = e;
+	Object *eo = e.v;
 	double hp = gf(e, S.hp);
-	if (a > 0.0) { const double before = hp; hp -= a; eo->set(S.hp, hp); dealt += mind(a, before); }
+	if (a > 0.0) { const double before = hp; hp -= a; gs(e, S.hp, hp); dealt += mind(a, before); }
 	const double age = gf(e, S.age);
-	if (dealt > 0.0) eo->set(S.hurt_t, age);
-	eo->set(S.flash, mind(1.0, gf(e, S.flash) + 0.7)); eo->set(S.last_hit_t, age);
+	if (dealt > 0.0) gs(e, S.hurt_t, age);
+	gs(e, S.flash, mind(1.0, gf(e, S.flash) + 0.7)); gs(e, S.last_hit_t, age);
 	Dictionary opts;
 	auto fill = [&]() {
 		if (!opts.is_empty()) return;
@@ -441,13 +446,13 @@ void KsShots::strike(KsProj *p, const Variant &e, double hx, double hy, double h
 		if (gb(e, S.big)) opts[S.at] = v3(hx, hy, hz);
 	};
 	if (dealt > 0.0) {
-		eo->set(S.recoil, mind(1.0, gf(e, S.recoil) + 0.25 + dealt / maxd(1.0, gf(e, S.max_hp)) * 2.0));
+		gs(e, S.recoil, mind(1.0, gf(e, S.recoil) + 0.25 + dealt / maxd(1.0, gf(e, S.max_hp)) * 2.0));
 		if (dtype != S.fire && !(now_s - double(eo->get_meta(S.fx_t, -9.0)) < 0.07)) { fill(); E->call(S._fx, S.impact, Array::make(e, dtype, dealt, opts[S.dir], src, opts)); }
 	}
-	if (gf(e, S.doom_t) > 0.0) eo->set(S.doom_acc, gf(e, S.doom_acc) + dealt);
-	eo->set(S.last_src, src);
+	if (gf(e, S.doom_t) > 0.0) gs(e, S.doom_acc, gf(e, S.doom_acc) + dealt);
+	gs(e, S.last_src, src);
 	credit(t, e, dealt);
-	eo->set(S.die_type, dtype);
+	gs(e, S.die_type, dtype);
 	if (gf(e, S.hp) <= 0.0) { fill(); E->call(S.kill, e, src, opts); }
 	if (p->plain == 2) C->call(S.apply_effects, e, src, p->st, p->fx, dtype);
 	const String &k = p->kind;
@@ -547,7 +552,7 @@ void KsShots::step(KsProj *p, double dt) {
 	const int nn = grid ? int(near.size()) : int(ns.size());
 	bool struck = !grid;
 	for (int i = 0; i < nn && p->alive; i++) {
-		const Variant e = grid ? grid->at(near[i].k) : Variant(ns[i]);
+		const FV e = grid ? grid->at(near[i].k) : Variant(ns[i]);
 		const double exx = struck ? gf(e, sn->x) : near[i].x, ezz = struck ? gf(e, sn->z) : near[i].z;
 		const double ex = exx - ox, ez = ezz - oz;
 		const double t = seg_l > 1e-6 ? clampd((ex * sx + ez * sz) / (seg_l * seg_l), 0, 1) : 0.0;
@@ -567,7 +572,7 @@ void KsShots::step(KsProj *p, double dt) {
 	if (p->alive && bigs.size()) {
 		const double mx = (ox + p->x) / 2, mz = (oz + p->z) / 2, reach = hyp(p->x - ox, p->z - oz) / 2 + radius + 0.01, far2 = (reach + big_r) * (reach + big_r);
 		for (int i = 0; i < bigs.size(); i++) {
-			const Variant e = bigs[i];
+			const FV e = bigs[i];
 			const double bx = gf(e, sn->x) - mx, bz = gf(e, sn->z) - mz;
 			if (bx * bx + bz * bz > far2) continue;
 			if (!gb(e, sn->alive) || gb(e, sn->untargetable)) continue;
