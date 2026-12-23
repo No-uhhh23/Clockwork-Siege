@@ -17,7 +17,7 @@ var held := {}               # uid -> true, from his copy
 var src := Src.new()
 var rig: CapRig
 var trail: CapTrail
-var tag: Label3D
+var tag: Label                 # his name over his head, on the screen like the game's other words
 var _look := ""
 var _q: Array = []           # [arrival, flags, transform, hips, weapon, weaponL, rotations]
 var _t := 0.0
@@ -99,17 +99,12 @@ func set_look(s: String, parent: Node3D) -> void:
 	var p := s.split("|")
 	if rig == null: rig = CapRig.new()
 	_q.clear()
-	if tag and is_instance_valid(tag) and tag.get_parent(): tag.get_parent().remove_child(tag)
 	if p[0] != "": rig.load_look(5, p[1], "looks", p[0])
 	else: rig.load_look(5, p[1])
 	parent.add_child(rig.root); rig.root.name = "Mate"
 	if trail == null or not is_instance_valid(trail): trail = CapTrail.new(); parent.add_child(trail)
 	if tag == null or not is_instance_valid(tag):
-		tag = Label3D.new(); tag.text = "Ally"; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.font_size = 64; tag.pixel_size = 0.006
-		tag.modulate = Color("#9fe8c8"); tag.outline_size = 14; tag.no_depth_test = true
-		if Kit.serif_b: tag.font = Kit.serif_b
-		parent.add_child(tag)
-	else: parent.add_child(tag)
+		tag = Kit.label("Ally", 19, Color("#9fe8c8")); Kit.on_world(tag); Hud.root.add_child(tag); Hud.root.move_child(tag, 0)
 
 func draw(dt: float) -> void:
 	_t += dt
@@ -126,7 +121,10 @@ func draw(dt: float) -> void:
 	for i in a[9].size(): rig.skel.set_bone_pose_rotation(i, a[9][i].slerp(b[9][i], k))
 	rig.skel.set_bone_pose_position(rig.bi.hips, a[4].lerp(b[4], k))
 	if rig.cape: rig.cape.step(minf(dt, 0.05))
-	if tag: tag.visible = rig.g.visible; tag.position = rig.g.position + Vector3(0, 3.7, 0)
+	if tag and is_instance_valid(tag):
+		var cam := rig.root.get_viewport().get_camera_3d(); var top := rig.g.global_position + Vector3(0, 2.75, 0)
+		tag.visible = rig.g.visible and cam != null and not cam.is_position_behind(top) and cam.global_position.distance_to(top) < 90.0
+		if tag.visible: tag.position = Hud.root.get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(top) - Vector2(tag.size.x * 0.5, tag.size.y)
 	if trail and is_instance_valid(trail):
 		if (a[1] & 4) and rig.g.visible and not rig.w.get("ranged", false):
 			var W := rig.g.global_transform * rig.weapon.transform
