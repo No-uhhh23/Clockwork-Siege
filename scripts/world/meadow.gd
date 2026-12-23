@@ -10,7 +10,7 @@ extends RefCounted
 
 const TILE := 58.0
 const H := 0.5
-const N := {"lite": 0, "low": 0, "medium": 5000, "high": 10000, "ultra": 16000}
+const N := {"lite": 0, "low": 0, "medium": 8000, "high": 17000, "ultra": 26000}
 ## per region base: how much grows (k), flowers (colour, how rare: 0.94 = 6 clumps in 100), a dry tint and its share
 const LOOK := {
 	"spring": {"k": 1.0, "fl": "#ffe3ee", "fr": 0.93, "tint": "#d8d878", "tk": 0.12},
@@ -26,31 +26,40 @@ var mmi: MultiMeshInstance3D
 var mat: ShaderMaterial
 var on := true
 
-## the clump mesh, exactly V6.2's Meadow.geo(), and its random numbers (mulberry32(77)), which the scatter goes on drawing from
+## the clump mesh (drawn blades, single blades, flowers) and V6.2's random numbers (mulberry32(77)), which the scatter goes on drawing from
 static func _mesh() -> Array:
 	var r := KsMath.mulberry32(77)
-	var P := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array()
-	var v := func(x: float, y: float, z: float, c: Color) -> void:
-		P.append(Vector3(x, y, z)); C.append(c)
-	for b in 8:
+	var P := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var I := PackedInt32Array()
+	var v := func(x: float, y: float, z: float, c: Color, uv := Vector2(-1, -1)) -> void:
+		P.append(Vector3(x, y, z)); C.append(c); U.append(uv)
+	var o := 0
+	for b in 8:   # (always 8 rounds of 6 numbers: the scatter goes on from there)
 		var a: float = b * 2.4 + r.call() * 0.7
 		var d: float = 0.05 + 0.75 * sqrt(r.call())
-		var h: float = 0.5 + r.call() * 0.7
-		var w: float = 0.042 + r.call() * 0.02
-		var lean: float = 0.08 + r.call() * 0.36
-		var ca := cos(a); var sa := sin(a); var o := P.size(); var tint: float = r.call()
-		for q in [[0.0, -w, 0.0], [0.0, w, 0.0], [0.55, -w * 0.8, lean * 0.32], [0.55, w * 0.8, lean * 0.32], [1.0, 0.0, lean]]:
-			v.call(ca * (d + q[2]) - sa * q[1], q[0] * h, sa * (d + q[2]) + ca * q[1], Color(q[0], tint, 0.0))
-		I.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3])
-		if b == 0:   # a flower on the first blade (only where the shader wants one)
-			var q0 := P.size()
-			for k in 5:
-				var t := k / 5.0 * TAU
-				v.call(ca * (d + lean) + cos(t) * 0.13, h + (k % 2) * 0.03, sa * (d + lean) + sin(t) * 0.13, Color(1, 1, 1))
-			I.append_array([q0, q0 + 2, q0 + 1, q0, q0 + 3, q0 + 2, q0, q0 + 4, q0 + 3])
+		var h: float = 0.62 + r.call() * 0.7
+		var w: float = 0.034 + r.call() * 0.016
+		var lean: float = 0.08 + r.call() * 0.42
+		var ca := cos(a); var sa := sin(a); var tint: float = r.call()
+		o = P.size()
+		if b < 2:   # a fan of forty drawn blades (the leaf atlas), crossed with another
+			var hw := 0.78
+			for q in [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]]:
+				v.call(cos(b * 1.6) * q[0] * hw, q[1] * 0.92, sin(b * 1.6) * q[0] * hw, Color(q[1], tint, 0.0), Vector2(0.875 + q[0] * 0.122, 0.998 - q[1] * 0.49))
+			I.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
+		elif b < 6:   # single blades that stand out of it
+			for q in [[0.0, -w, 0.0], [0.0, w, 0.0], [0.55, -w * 0.8, lean * 0.32], [0.55, w * 0.8, lean * 0.32], [1.0, 0.0, lean]]:
+				v.call(ca * (d + q[2]) - sa * q[1], q[0] * h, sa * (d + q[2]) + ca * q[1], Color(q[0], tint, 0.0))
+			I.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3])
+		if b == 2 or b == 3:   # flowers (only where the shader wants them): five petals round a heart
+			var q0 := P.size(); var cx := ca * (d + lean); var cz := sa * (d + lean); var rr := 0.13 if b == 2 else 0.09
+			v.call(cx, h, cz, Color(0.55, 1, 1))
+			for k in 10:
+				var t := k / 10.0 * TAU; var q := rr * (1.0 if k % 2 == 0 else 0.55)
+				v.call(cx + cos(t) * q, h + (0.03 if k % 2 == 0 else 0.0), cz + sin(t) * q, Color(1, 1, 1))
+			for k in 10: I.append_array([q0, q0 + 1 + k, q0 + 1 + (k + 1) % 10])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	var nor := PackedVector3Array(); nor.resize(P.size()); nor.fill(Vector3.UP)
-	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_INDEX] = I
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return [m, r]
@@ -66,6 +75,8 @@ func build(W, g: Dictionary, parent: Node3D) -> void:
 	var img_a := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, A)
 	mat = ShaderMaterial.new()
 	mat.shader = SHADER
+	mat.render_priority = -99   # after the ink (-100), before every effect
+	W.land_mat(mat); mat.set_shader_parameter("leaves", load("res://assets/world/flora/leaves.png"))
 	mat.set_shader_parameter("mh", ImageTexture.create_from_image(img_h))
 	mat.set_shader_parameter("ma", ImageTexture.create_from_image(img_a))
 	var fl := KsMath.lin(L.fl); var tc := KsMath.lin(L.tint)
