@@ -27,8 +27,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar = preload("res://scripts/hud/minimap.gd").new()
 	radar.radar = true
-	radar.custom_minimum_size = Vector2(150, 150); radar.size = radar.custom_minimum_size
-	radar.anchor_left = 1; radar.anchor_right = 1; radar.offset_left = -170; radar.offset_right = -20; radar.offset_top = 70; radar.offset_bottom = 220
+	radar.custom_minimum_size = Vector2(200, 200); radar.size = radar.custom_minimum_size
+	radar.anchor_left = 1; radar.anchor_right = 1; radar.offset_left = -216; radar.offset_right = -16; radar.offset_top = 66; radar.offset_bottom = 266
 	radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(radar)
 	# level badge (bottom-left, above the vitals)

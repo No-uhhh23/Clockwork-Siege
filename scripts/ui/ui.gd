@@ -235,12 +235,8 @@ func title() -> void:
 	var next_m: Dictionary = MAPS[clampi(int(Save.data.unlocked), 1, MAPS.size()) - 1]
 	var seen: int = Save.data.codex.enemies.filter(func(k): return KsData.entry("enemy_defs", k) != null).size()
 	# logo
-	var logo := Kit.vbox(6)
-	logo.position = Vector2(110, 110)
-	var nm := Kit.hbox(18, [Kit.label("Clockwork Siege", 84, Kit.PAPER), Kit.label("絡繰", 34, Kit.SHU2, Kit.jp)])
-	logo.add_child(nm)
-	logo.add_child(Kit.hbox(10, [_rule(), Kit.icon("kobo", Kit.GOLD, 26), _rule()]))
-	logo.add_child(Kit.label("Defend the castle against the clockwork rams", 20, Kit.GOLD2))
+	var logo := TextureRect.new(); logo.texture = load("res://assets/ui/logo.webp"); logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	logo.position = Vector2(84, 70); logo.size = Vector2(760, 280); logo.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (tools/ui/logo.py)
 	root.add_child(logo)
 	# menu
 	var m := Kit.vbox(10)
@@ -257,20 +253,21 @@ func title() -> void:
 	if Nb.node("Game") and Nb.node("Game").has_method("dev_enter"):   # V6.2 batch 49: the developer's world (Game.dev)
 		m.add_child(_tbtn("x_dev", "Developer's World", "", func(): Nb.do("Game", "dev_enter")))
 	root.add_child(m)
-	# what you have built: castle, relics, rank, gear, captain
+	# what you have built: castle, relics, rank, gear, captain. A new player has none of it and sees no card of empty bars.
 	var st := castle_stage()
 	var P: Dictionary = Save.data.castle
-	var col := Kit.vbox(12)
-	col.custom_minimum_size.x = 380
-	col.add_child(_srow("m_castle", CASTLE_LV[stage_tier(st)].name, "Castle stage [b]%d[/b] of %d" % [st, STAGE_MAX], float(st) / STAGE_MAX))
+	var col := Kit.vbox(14)
+	col.custom_minimum_size.x = 420
+	if st > 1: col.add_child(_srow("m_castle", CASTLE_LV[stage_tier(st)].name, "Castle stage [b]%d[/b] of %d" % [st, STAGE_MAX], float(st) / STAGE_MAX))
 	var nr: Dictionary = relic(P.relics.back()) if P.relics.size() else {}
-	col.add_child(_srow("m_relic", "", "[b]%d[/b] of %d relics · [b]%d[/b] upgrades" % [P.relics.size(), RELIC_DEFS.size(), int(P.get("rlv", 0))], -1, _tile("rs_" + nr.shape, nr.col, "Newest relic", nr.name) if nr else null))
+	if nr: col.add_child(_srow("m_relic", "%d of %d relics" % [P.relics.size(), RELIC_DEFS.size()], "", -1, _tile("rs_" + nr.shape, nr.col, "Newest", nr.name)))
 	var ch := _newest_charm()
-	col.add_child(_srow("m_rank", "Rank %d · %s" % [rank.rank, rank.title], "", rank.pct, _tile(charm_ico(ch.id)[0], charm_ico(ch.id)[1], "Newest charm", ch.name) if ch else null))
-	col.add_child(_srow("m_armor", "Captain's gear", "", -1, gear_strip()))
+	if int(rank.rank) > 1 or float(rank.pct) > 0.0: col.add_child(_srow("m_rank", "Rank %d · %s" % [rank.rank, rank.title], "", rank.pct, _tile(charm_ico(ch.id)[0], charm_ico(ch.id)[1], "Newest charm", ch.name) if ch else null))
+	if Armory.SLOTS.any(func(q): return int(Armory.st(q[0]).u) > 0 or int(Armory.st(q[0]).tok) > 0): col.add_child(_srow("m_armor", "Captain's gear", "", -1, gear_strip()))
 	var cl := cap_level(float(Save.data.capXp))
-	col.add_child(_srow("rs_helm", "Captain · level %d" % cl.lv, "+%d%% damage · +%d health" % [Captain.lv_dmg_pct(cl.lv), int(CAP_LV_STEP.hp * (cl.lv - 1))], cl.pct))
-	var pnl := Kit.panel(400)
+	if cl.lv > 1 or float(cl.pct) > 0.0: col.add_child(_srow("rs_helm", "Captain · level %d" % cl.lv, "+%d%% damage · +%d health" % [Captain.lv_dmg_pct(cl.lv), int(CAP_LV_STEP.hp * (cl.lv - 1))] if cl.lv > 1 else "", cl.pct))
+	if col.get_child_count() == 0: col.free(); return
+	var pnl := Kit.panel(440)
 	pnl.add_child(col)
 	pnl.anchor_left = 1; pnl.anchor_right = 1; pnl.anchor_top = 1; pnl.anchor_bottom = 1
 	pnl.offset_left = -70; pnl.offset_right = -70; pnl.offset_top = -80; pnl.offset_bottom = -80
@@ -284,18 +281,18 @@ func _rule() -> ColorRect:
 
 func _tbtn(ico: String, t: String, small: String, cb: Callable, variant := "", badge := "") -> Button:
 	var b := Kit.btn("", ico, cb, variant, 20)
-	b.custom_minimum_size = Vector2(330, 58 if small != "" else 50)
+	b.custom_minimum_size = Vector2(360, 64 if small != "" else 54)
 	var h := Kit.hbox(8)
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
 	h.offset_left = 54; h.offset_right = -14
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var v := Kit.vbox(0, [Kit.label(t, 20, Kit.PAPER)])
+	var v := Kit.vbox(0, [Kit.label(t, 22, Kit.PAPER)])
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if small != "": v.add_child(Kit.label(small, 12, Kit.DIM))
+	if small != "": v.add_child(Kit.label(small, 16, Color("#e6d6b8") if variant == "BtnRed" else Kit.DIM))
 	h.add_child(v)
 	if badge != "":
-		var l := Kit.label(badge, 13, Kit.GOLD2); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var l := Kit.label(badge, 17, Kit.GOLD2); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(l)
 	b.add_child(h)
 	return b
@@ -303,9 +300,9 @@ func _tbtn(ico: String, t: String, small: String, cb: Callable, variant := "", b
 func _srow(ico: String, name: String, sub: String, pct: float, extra: Control = null) -> HBoxContainer:
 	var v := Kit.vbox(3)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if name != "": v.add_child(Kit.label(name, 17, Kit.PAPER))
-	if sub != "": v.add_child(Kit.rich(sub, 13, Kit.DIM))
-	if pct >= 0: v.add_child(Kit.pbar(pct, Kit.GOLD, 6))
+	if name != "": v.add_child(Kit.label(name, 20, Kit.PAPER))
+	if sub != "": v.add_child(Kit.rich(sub, 17, Kit.DIM))
+	if pct >= 0: v.add_child(Kit.pbar(pct, Kit.GOLD, 8))
 	if extra: v.add_child(extra)
 	var ic := Kit.icon(ico, Kit.GOLD2, 34); ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	return Kit.hbox(12, [ic, v])
@@ -315,7 +312,7 @@ func _tile(ico: String, col: Variant, small: String, name: String) -> PanelConta
 	var c: Color = Color(col) if col is String else col
 	var sb: StyleBoxFlat = Kit.sbox(p)
 	sb.border_color = Color(c, 0.55); p.add_theme_stylebox_override("panel", sb)
-	p.add_child(Kit.hbox(8, [Kit.icon(ico, c, 24), Kit.vbox(0, [Kit.label(small, 10, Kit.DIM), Kit.label(name, 14, Kit.PAPER)])]))
+	p.add_child(Kit.hbox(8, [Kit.icon(ico, c, 24), Kit.vbox(0, [Kit.label(small, 14, Kit.DIM), Kit.label(name, 17, Kit.PAPER)])]))
 	return p
 
 func _newest_charm() -> Dictionary:
@@ -364,92 +361,13 @@ func _turntable() -> Control:
 
 # ---------------- campaign ----------------
 func campaign() -> void:
-	var v := overlay(1080, 900); mode = "campaign"
-	v.add_child(Kit.h2("Campaign"))
-	var P: Dictionary = Save.data.castle
-	var st := castle_stage()
-	var head := Kit.hbox(10)
-	var c0 := Kit.chip("m_castle", CASTLE_LV[stage_tier(st)].name, "Castle stage %d of %d" % [st, STAGE_MAX], Kit.GOLD2, Kit.pbar(float(st) / STAGE_MAX))
-	c0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(c0)
-	head.add_child(Kit.chip("m_relic", "%d / %d" % [P.relics.size(), RELIC_DEFS.size()], "relics"))
-	head.add_child(Kit.chip("m_up", str(int(P.get("rlv", 0))), "upgrades"))
-	var tree: Variant = P.keep.get("tree")
-	if tree:
-		var tr: Dictionary = KsData.table("keep_trees")[tree]
-		head.add_child(Kit.chip(tr.ico, tr.name, "keep weapon", tr.col))
-	if Save.ngp():
-		head.add_child(Kit.chip("m_boss", "New Game+ %d" % Save.ngp(), "harder · gold x2", Kit.SHU2))
-	if Save.data.get("ngReady"):
-		head.add_child(Kit.btn("New Game+ %d" % (Save.ngp() + 1), "m_restart", func(): ngp_ask(campaign, campaign), "BtnGold"))
-	v.add_child(head)
+	clear(); mode = "campaign"
 	var next_i := -1
 	for i in mini(int(Save.data.unlocked), MAPS.size()):
 		if not Save.data.maps.get(MAPS[i].id, {}).get("won", false):
 			next_i = i; break
 	Nb.do("Music", "want_map", [next_i if next_i >= 0 else mini(int(Save.data.unlocked), MAPS.size()) - 1])
-	for act in 4:
-		v.add_child(Kit.hbox(8, [Kit.icon("m_castle", Kit.GOLD, 20), Kit.label(ACTS[act].to_upper(), 14, Kit.GOLD2)]))
-		var g := GridContainer.new(); g.columns = 3
-		g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
-		for i in range(act * 3, act * 3 + 3):
-			g.add_child(_map_node(i, i == next_i))
-		v.add_child(g)
-	v.add_child(row([Kit.btn("Back", "", title)]))
-
-func _map_node(i: int, nxt: bool) -> Button:
-	var mp: Dictionary = MAPS[i]
-	var MU: Dictionary = REGION_UI.get(mp.region, REGION_UI.spring)
-	var mc := Color(MU.col)
-	var rec: Dictionary = Save.data.maps.get(mp.id, {})
-	var locked := i + 1 > int(Save.data.unlocked)
-	var pool := RELIC_DEFS.filter(func(r): return int(r.realm) == i)
-	var got := pool.filter(func(r): return Save.data.castle.relics.has(r.id)).size()
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(350, 92)
-	b.disabled = locked
-	b.tooltip_text = REGIONS.get(mp.region, {}).get("name", "") + (" · Boss: " + KsData.entry("boss_defs", mp.boss).title if mp.get("boss") else "")
-	var sb: StyleBoxFlat = Kit._box(Color(mc.darkened(0.82), 0.95), Color(mc, 0.75 if nxt else 0.35), 2 if nxt else 1, 10, Vector4(12, 8, 12, 8))
-	b.add_theme_stylebox_override("normal", sb)
-	var sh: StyleBoxFlat = sb.duplicate(); sh.border_color = mc; sh.bg_color = mc.darkened(0.72); sh.shadow_color = Color(mc, 0.3); sh.shadow_size = 10
-	b.add_theme_stylebox_override("hover", sh)
-	b.add_theme_stylebox_override("disabled", Kit._box(Color(0.06, 0.05, 0.045, 0.9), Color(1, 1, 1, 0.08), 1, 10))
-	var h := Kit.hbox(12)
-	h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 12; h.offset_right = -12
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var num := Kit.label(str(i + 1), 30, Kit.DIM if locked else mc)
-	num.custom_minimum_size.x = 30; num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(num)
-	var ic := Kit.icon(MU.ico, Color(mc, 0.4 if locked else 1.0), 40); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(ic)
-	var body := Kit.vbox(3); body.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(Kit.label(mp.name, 18, Kit.DIM if locked else Kit.PAPER))
-	var info := "[ico=m_wave]%d   " % int(mp.waves)
-	if mp.get("boss"): info += "[color=#ff6a4a][ico=m_boss]Boss[/color]   "
-	info += "[ico=m_relic]%d/%d" % [got, pool.size()]
-	if rec.get("free"): info += "   [ico=m_endless]%d" % int(rec.free)
-	elif rec.get("best") and not rec.get("won"): info += "   best %d" % int(rec.best)
-	body.add_child(Kit.rich(info, 13, Kit.DIM))
-	body.add_child(Kit.pbar(float(got) / maxi(1, pool.size()), mc, 3))
-	h.add_child(body)
-	var stv := "m_lock" if locked else "m_check" if rec.get("won") else "m_play" if nxt else ""
-	if stv != "":
-		var si := Kit.icon(stv, Kit.JADE if rec.get("won") else mc if nxt else Kit.DIM, 26); si.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(si)
-	b.add_child(h)
-	if nxt:
-		var tag := Kit.label("NEXT", 11, Kit.INK); tag.position = Vector2(270, -8)
-		var tp := PanelContainer.new(); tp.add_theme_stylebox_override("panel", Kit._box(mc, mc, 0, 6, Vector4(7, 1, 7, 1)))
-		tp.add_child(tag); tp.position = Vector2(272, -9); tp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(tp)
-	b.mouse_entered.connect(func(): if not locked: Nb.do("Music", "want_map", [i]))
-	b.pressed.connect(func():
-		Nb.sfx("confirm")
-		var run: Variant = Save.data.run
-		if run is Dictionary and int(run.get("map", -1)) != i: Save.data.run = null
-		start_battle(i, Save.data.run if Save.data.run is Dictionary else null))
-	return b
+	var m := KsCampaign.new(); root.add_child(m); m.setup(self, next_i)
 
 func ngp_ask(done: Callable, back: Callable) -> void:
 	confirm("Start New Game+ %d? Realms, the castle and your captain level start over. You keep gear, weapons, rank and charms. Foes get tougher; gold comes twice as fast." % (Save.ngp() + 1),
@@ -901,13 +819,14 @@ func confirm(msg: String, yes: Callable, no: Callable = Callable()) -> void:
 
 # ---------------- settings ----------------
 func settings(back: Callable = Callable()) -> void:
-	var v := overlay(1000, 900); mode = "settings"
+	var v := overlay(1640, 980); mode = "settings"
 	var S := Save.settings()
 	v.add_child(Kit.h2("Settings"))
 	var cols := Kit.hbox(18)
-	var left := Kit.vbox(14); var right := Kit.vbox(14)
+	var left := Kit.vbox(14); var mid := Kit.vbox(14); var right := Kit.vbox(14)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(left); cols.add_child(right)
+	cols.add_child(left); cols.add_child(mid); cols.add_child(right)
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(cols)
 	var sound := _grp(left, "m_sound", "Sound")
 	_slider(sound, "master", "Master volume", 0, 1, 0.05)
@@ -921,14 +840,14 @@ func settings(back: Callable = Callable()) -> void:
 	_slider(ctl, "fov", "Tower view FOV", 60, 100, 1)
 	_check(ctl, "invertY", "Invert mouse Y")
 	_check(ctl, "edgePan", "Edge panning")
-	var game := _grp(left, "m_wave", "Gameplay")
+	var game := _grp(mid, "m_wave", "Gameplay")
 	_check(game, "autoWave", "Auto-skip the break")
 	_check(game, "hints", "Show hints")
 	_check(game, "tips", "Tutorial tips")
 	_check(game, "intros", "New foe close-ups")
 	_select(game, "siege", "Horde", [["gentle", "Gentle"], ["siege", "Siege"], ["overwhelm", "Overwhelming"]])
 	_select(game, "lean", "Horde size", [["auto", "Auto · now " + ("Lean" if Perf.lean_k() < 1 else "Full")], ["off", "Full"], ["on", "Lean · fewer, tougher foes"]])
-	var rb := Kit.btn("Replay tips", "", Callable(), "", 14)
+	var rb := Kit.btn("Replay tips", "", Callable(), "", 18)
 	rb.pressed.connect(func():
 		Save.data.guide = {"done": {}}
 		if Save.data.get("story") is Dictionary: Save.data.story.lessons = 0; Save.data.story.castleLesson = 0
@@ -936,7 +855,7 @@ func settings(back: Callable = Callable()) -> void:
 		var H := Nb.node("Hud")
 		if H and H.get("guide"): H.guide.reset())
 	_put(game, "First-play tips", rb)
-	var ro := Kit.btn("Replay the opening", "", Callable(), "", 14)
+	var ro := Kit.btn("Replay the opening", "", Callable(), "", 18)
 	ro.pressed.connect(func():
 		Save.data.get_or_add("story", {}).intro = 0; Save.persist(); Nb.sfx("confirm"); ro.text = "Plays when realm 1 begins ✓")
 	_put(game, "Opening story", ro)
@@ -953,25 +872,25 @@ func settings(back: Callable = Callable()) -> void:
 	_check(disp, "threat", "Enemy markers")
 	_check(disp, "showFps", "Show FPS")
 	_check(disp, "reduceFlash", "Reduce flashes")
-	v.add_child(row([Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear()),
-		Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 14),
-		Kit.btn("Import save", "", func(): text_box("Paste a save code:", "", back, true), "", 14),
+	v.add_child(row([Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear(), "", 18),
+		Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 18),
+		Kit.btn("Import save", "", func(): text_box("Paste a save code:", "", back, true), "", 18),
 		Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress (rank, gear, charms, unlocked maps)?", func():
 			Save.reset()
 			if Nb.v("Battle", "active", false): to_title()
-			else: title(), func(): settings(back)), "BtnRed", 14)]))
+			else: title(), func(): settings(back)), "BtnRed", 18)]))
 
 func _grp(parent: Control, ico: String, name: String) -> GridContainer:
 	var p := Kit.panel(0, "Chip")
 	var v := Kit.vbox(8)
-	v.add_child(Kit.hbox(8, [Kit.icon(ico, Kit.GOLD2, 22), Kit.label(name.to_upper(), 15, Kit.GOLD2)]))
+	v.add_child(Kit.hbox(8, [Kit.icon(ico, Kit.GOLD2, 28), Kit.label(name.to_upper(), 20, Kit.GOLD2)]))
 	var g := GridContainer.new(); g.columns = 3
 	g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g); p.add_child(v); parent.add_child(p)
 	return g
 
 func _put(g: GridContainer, label: String, c: Control, val: Control = null) -> void:
-	var l := Kit.label(label, 15, Kit.PAPER); l.custom_minimum_size.x = 170
+	var l := Kit.label(label, 20, Kit.PAPER); l.custom_minimum_size = Vector2(190, 38); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	g.add_child(l)
 	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if c is CheckButton else Control.SIZE_EXPAND_FILL
 	g.add_child(c)
@@ -986,9 +905,9 @@ func _slider(g: GridContainer, k: String, label: String, lo: float, hi: float, s
 	var S := Save.settings()
 	var s := HSlider.new()
 	s.min_value = lo; s.max_value = hi; s.step = step; s.value = float(S.get(k, lo))
-	s.custom_minimum_size = Vector2(150, 22)
+	s.custom_minimum_size = Vector2(170, 30); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fmt := func(x: float) -> String: return "%d°" % roundi(x) if k == "fov" else "%d%%" % roundi(x * 100)
-	var val := Kit.label(fmt.call(s.value), 14, Kit.DIM); val.custom_minimum_size.x = 48
+	var val := Kit.label(fmt.call(s.value), 18, Kit.DIM); val.custom_minimum_size.x = 58
 	s.value_changed.connect(func(x): S[k] = x; val.text = fmt.call(x); _apply_setting(k); Save.persist())
 	_put(g, label, s, val)
 
@@ -1004,7 +923,7 @@ func _select(g: GridContainer, k: String, label: String, opts: Array, after: Cal
 	var S := Save.settings()
 	var o := OptionButton.new()
 	o.fit_to_longest_item = false
-	o.custom_minimum_size.x = 150
+	o.custom_minimum_size.x = 170; o.add_theme_font_size_override("font_size", Kit.fs(18)); o.clip_text = true
 	for i in opts.size():
 		o.add_item(opts[i][1], i)
 		if str(S.get(k)) == str(opts[i][0]) or (opts[i][0] is float or opts[i][0] is int) and float(S.get(k, 1)) == float(opts[i][0]):
@@ -1240,7 +1159,7 @@ func defeat(info: Dictionary) -> void:
 
 # ---------------- codex ----------------
 func codex(tab := "enemies") -> void:
-	var v := overlay(1120, 920); mode = "codex"
+	var v := overlay(1640, 980); mode = "codex"
 	v.add_child(Kit.h2("Codex"))
 	var C: Dictionary = Save.data.codex
 	var EN: Array = KsData.table("enemy_defs")
@@ -1253,10 +1172,10 @@ func codex(tab := "enemies") -> void:
 	var counts := {"enemies": "%d/%d" % [C.enemies.filter(func(k): return KsData.entry("enemy_defs", k) != null).size(), EN.size()], "vows": "%d/%d" % [C.vows.size(), n_vows]}
 	var tabs := Kit.hbox(6); tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	for t in [["enemies", "Engines"], ["bosses", "Great Engines"], ["towers", "Towers"], ["vows", "Vows"]]:
-		var b := Kit.btn(t[1] + ("  " + counts[t[0]] if counts.has(t[0]) else ""), "", func(): codex(t[0]), "BtnGold" if t[0] == tab else "", 15)
+		var b := Kit.btn(t[1] + ("  " + counts[t[0]] if counts.has(t[0]) else ""), "", func(): codex(t[0]), "BtnGold" if t[0] == tab else "", 20)
 		tabs.add_child(b)
 	v.add_child(tabs)
-	var lead := Kit.label({"enemies": "Meet an engine in battle to fill in its page.", "bosses": "Face a great engine to fill in its page.", "towers": "Raise a tower of that form to fill in its page.", "vows": "Swear a vow to fill in its page."}[tab], 14, Kit.DIM)
+	var lead := Kit.label({"enemies": "Meet an engine in battle to fill in its page.", "bosses": "Face a great engine to fill in its page.", "towers": "Raise a tower of that form to fill in its page.", "vows": "Swear a vow to fill in its page."}[tab], 18, Kit.DIM)
 	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(lead)
 	var grid := GridContainer.new(); grid.columns = 4
@@ -1304,13 +1223,13 @@ func codex(tab := "enemies") -> void:
 
 func _centry(seen: bool, cat: String, id: String, col: Variant, name: String, sub: String, lore: String, badge := "", span := 1) -> PanelContainer:
 	var p := Kit.panel(0, "Chip")
-	p.custom_minimum_size = Vector2(258 * span + 10 * (span - 1), 0)
+	p.custom_minimum_size = Vector2(390 * span + 10 * (span - 1), 0)
 	var c: Color = Color(col) if col is String else col
 	var v := Kit.vbox(4)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", Kit._box(Color(c.darkened(0.7), 0.6), Color(c, 0.3), 1, 8, Vector4(4, 4, 4, 4)))
 	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(0, 130 if span == 1 else 200)
+	pic.custom_minimum_size = Vector2(0, 200 if span == 1 else 300)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	if seen:
 		preview.get_tex(cat, id, KsPicSet.to(pic))
@@ -1318,12 +1237,12 @@ func _centry(seen: bool, cat: String, id: String, col: Variant, name: String, su
 		pic.texture = Kit.tex("m_lock"); pic.modulate = Color(1, 1, 1, 0.15)
 	frame.add_child(pic)
 	v.add_child(frame)
-	var nm := Kit.hbox(6, [Kit.label(name if seen else "???", 17, Kit.PAPER if seen else Kit.DIM)])
-	if badge != "": nm.add_child(Kit.label(badge, 12, c))
+	var nm := Kit.hbox(6, [Kit.label(name if seen else "???", 22, Kit.PAPER if seen else Kit.DIM)])
+	if badge != "": nm.add_child(Kit.label(badge, 17, c.lightened(0.3)))
 	v.add_child(nm)
-	if sub != "": v.add_child(Kit.label(sub if seen or cat == "enemies" else "", 12, c))
+	if sub != "": v.add_child(Kit.label(sub if seen or cat == "enemies" else "", 17, c.lightened(0.25)))
 	if seen and lore != "":
-		v.add_child(Kit.rich(lore, 12, Kit.DIM))
+		v.add_child(Kit.rich(lore, 17, Kit.DIM))
 	p.add_child(v)
 	return p
 

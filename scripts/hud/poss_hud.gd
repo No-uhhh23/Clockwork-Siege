@@ -38,7 +38,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar = preload("res://scripts/hud/minimap.gd").new()
 	radar.radar = true; radar.follow = "Possess"
-	radar.anchor_left = 1; radar.anchor_right = 1; radar.offset_left = -170; radar.offset_right = -20; radar.offset_top = 70; radar.offset_bottom = 220
+	radar.anchor_left = 1; radar.anchor_right = 1; radar.offset_left = -216; radar.offset_right = -16; radar.offset_top = 66; radar.offset_bottom = 266
 	radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(radar)
 	# the overdrive bar, bottom centre

@@ -1737,6 +1737,16 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - Pictures: `tests/fx_shot.gd -- --close`, `tests/loot_shot.gd`. Cost in the cloud (llvmpipe, a frozen barrage of 36 explosions, 1280x720): within noise of the old effects
   (180-184 ms against 164-180 ms). NOT measured on the RTX 3060 Ti.
 
+## The 100-item visual refurbish: screens (items 93-100, Dec 23, 2026). All 100 are done
+- **Campaign** = a map: `scripts/ui/campaign.gd` (KsCampaign, made by `UI.campaign()`), laid out on a 1920 x 1080 board that is scaled to the window. The land is
+  `assets/ui/map/land.webp`, painted by `tools/ui/campaign_map.py`; its SPOTS and KsCampaign.SPOTS must match. `realm_0..11.webp` are pictures of each realm's castle
+  (`tests/visual_tour.gd -- --views=castle`): shoot them again if a realm or castle changes much.
+- **Title**: `assets/ui/logo.webp` from `tools/ui/logo.py`. The status card shows only rows that have something in them; a new player sees no card.
+- **Realm name** (`Hud.title_card`): on the left over a soft shadow, clear of the captain. **Radar and map** (`hud/minimap.gd`): bronze wheel (`_bezel`, its own item, drawn once),
+  N E S W turning with the view, and the real land under the marks: `hud/map_land.gd` paints 113 x 113 points once per realm on `World.built` (~20 ms in the cloud, while loading).
+- **Settings** 1640 wide in three columns, no scrolling at 1080p; **Codex** cards 390 wide; text 17-22 (was 12-15).
+- Upgrade menus (item 100) were done by the menu redesign; looked at again in all nine pictures of `tests/upgrade_shots.gd`.
+
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
 trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.
