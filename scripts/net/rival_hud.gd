@@ -80,7 +80,7 @@ func _process(dt: float) -> void:
 		mine.text = "%d a wave" % M.purse.income(w)
 		for k in 3:
 			var c: Dictionary = cards[k]
-			c.cost.text = str(M.purse.price(k, w)); c.inc.text = "%d" % roundi(R.raise_(k, w))
+			c.cost.text = str(M.purse.price(k, w)); c.inc.text = "%d" % roundi(M.purse.gain(k, w))
 			c.row.modulate.a = 1.0 if M.can_send(k) else 0.45
 	for c in cards:
 		c.f = maxf(0.0, c.f - dt * 3.0); c.b.self_modulate = Color.WHITE.lerp(Color(1.8, 1.5, 0.9), c.f)

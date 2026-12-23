@@ -481,7 +481,7 @@ func to_title(to_campaign := false) -> void:
 		dev.exit()
 		if to_campaign: Nb.do("UI", "campaign")
 		return
-	if KsNet.rival and not KsNet.rival.leaving:   # out of a Rival Castles match: his own save back
+	if KsNet.rival and KsNet.rival.begun() and not KsNet.rival.leaving:   # out of a Rival Castles match: his own save back
 		KsNet.rival.leave()
 		if to_campaign: Nb.do("UI", "campaign")
 		return

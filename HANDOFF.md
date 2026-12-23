@@ -1994,14 +1994,17 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
-## EXPERIMENT, not on `godot`: two players (branch claude/project-thread-6qb07t, thread "Try out multiplayer and new modes", Dec 23, 2026)
-Noah chooses what of this becomes real. Nothing runs, and no network port opens, without the arguments below: `KsNet.co` and `KsNet.rival` stay null.
+## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
+Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`). Hosting, joining and
+co-op have no menu yet: only the arguments below start them, and only then does a network port open. `KsNet.co` and `KsNet.rival` are null everywhere else.
+- **The campaign's save** is laid aside for a match (`KsRival.begin` / `leave`, reached through `Game.to_title`); only settings changed in the pause menu come back with him.
+  `tests/rival_title_test.gd` proves it on a real save file; give it a HOME of its own.
 - **Same steps on both machines (lockstep) is ruled out**: two runs with one seed drift apart within 5-10 s, even on one machine with equal steps
   (`tests/net_step_test.gd`). So one copy decides and the other follows, or each plays its own field.
 - **Rival Castles** (`scripts/net/rival*.gd`): each player has a field of their own; gold buys tower strength or a pack of foes for the rival, and every pack raises
   the sender's pay; first castle to fall loses. `-- --rival=alone [--skill=0.75|1|1.2]` (the computer, `KsRivalBot`, plays on paper), `--rival=host`,
   `--rival=join:ADDRESS`. X, C, N send. All numbers are in `rival_rules.gd`. The campaign's save is laid aside as in Developer Mode.
-  Balance (6 matches a plan against the even computer): mixed won 2, only packs 1, only towers 1; easy lost 8 of 8, hard won 7 of 8; the field is held near 400 foes. `tests/rival_match.gd` (whole matches without a picture, 1-2 min each), `tools/net/rival_pair.sh` (two copies), pictures `tests/rival_shots.gd`.
+  Balance (on the merged game of Dec 23, 17:00): against the even computer mixed won 2 of 6, only packs 3 of 6, only towers 1 of 4; easy lost 6 of 6, hard won 6 of 6. Changes to towers or waves shift it: play it again; the field is held near 400 foes. `tests/rival_match.gd` (whole matches without a picture, 1-2 min each), `tools/net/rival_pair.sh` (two copies), pictures `tests/rival_shots.gd`.
 - **Co-op proof** (`coop.gd`, `mate.gd`): two captains, one castle. `-- --coop=host`, `-- --coop=join:ADDRESS`. The host decides who is born, dies and where; the guest runs the
   same steps in between and is pulled right 15 times a second. 415 foes: about 0.4 Mbit/s, foes 0.25 m from their true place (median). `tools/net/coop.sh DIR`.
   Missing: the guest inside towers or keep, bosses' moves, a shared pause, rejoining, a menu to host and join.

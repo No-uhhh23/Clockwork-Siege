@@ -21,7 +21,7 @@ static func camp_wave(n: int) -> int: return 2 + 3 * (n - 1)          # which ca
 static func swell(n: int) -> float: return pow(1.15, n - 1)        # and bigger than there: a match should end within a quarter of an hour
 static func base(n: int) -> float: return 60.0 * pow(1.22, n - 1)      # gold a wave brings by itself
 static func price(k: int, n: int, reps: float) -> int: return roundi(PACKS[k].price * base(n) * pow(REPEAT, reps))
-static func raise_(k: int, n: int) -> float: return PACKS[k].price * base(n) * float(PACKS[k].income)
+static func raise_(k: int, n: int, reps := 0.0) -> float: return PACKS[k].price * base(n) * float(PACKS[k].income) / pow(REPEAT, reps)   # the same pack again raises it less
 
 ## one side's money: used by the player's side, the test players and the computer
 class Purse extends RefCounted:
@@ -30,9 +30,10 @@ class Purse extends RefCounted:
 	var sent := 0
 	var spent := 0.0
 	func price(k: int, n: int) -> int: return KsRivalRules.price(k, n, reps[k])
+	func gain(k: int, n: int) -> float: return KsRivalRules.raise_(k, n, reps[k])
 	func income(n: int) -> int: return roundi(KsRivalRules.base(n) + extra)
 	func bought(k: int, n: int) -> void:
-		spent += price(k, n); reps[k] += 1.0; sent += 1; extra += KsRivalRules.raise_(k, n)
+		spent += price(k, n); extra += KsRivalRules.raise_(k, n, reps[k]); reps[k] += 1.0; sent += 1
 	func wave() -> void:
 		for i in 3: reps[i] = maxf(0.0, reps[i] - KsRivalRules.REPEAT_EASE)
 

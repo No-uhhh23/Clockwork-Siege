@@ -229,6 +229,7 @@ func again() -> void:
 
 ## back to the title with the campaign's own save, as it was. Only settings he changed in the pause menu come along.
 const MATCH_ONLY := ["intros", "tips", "autoWave", "hints"]
+func begun() -> bool: return _snap != null
 func leave() -> void:
 	if leaving: return
 	leaving = true; on = false
