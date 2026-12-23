@@ -70,6 +70,7 @@ func _ready() -> void:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
 	get_tree().physics_frame.connect(_pace_mark); get_tree().process_frame.connect(_pace_mark)
 	_actions()
+	KsNet.from_args(self)
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
 	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
 	Bus.on("captainControl", func(on = null, _b = null, _c = null): Nb.do("Hud", "setField", [bool(on)]))
@@ -334,6 +335,7 @@ func _process(delta: float) -> void:
 ## An evolution is built before your eyes: the world, the captain and the foes stand still while the camera holds on the tower; as the
 ## view turns back to him time eases in again. Never longer than 3 s (V6.2 Game.upFreeze). The tower's own animation runs on real time.
 func freeze_for(t: Object) -> void:
+	if KsNet.co: return
 	var TW := Nb.node("Towers")
 	if TW and state == "battle" and not bot.on and TW.tower_up_busy(t) and Nb.do("Cam", "hold_on", [t, TOWER_UP_HOLD], false):
 		up_freeze = {"t": t, "T": 0.0}; up_hold = true
@@ -377,10 +379,12 @@ func B_live() -> bool:
 	return B != null and B.active and not B.attract and bool(B.sword_start)
 
 func hit_stop(t: float) -> void:
+	if KsNet.co: return   # one clock for two players
 	if Nb.v("Battle", "attract", false) or bot.on: return
 	hit_stop_t = maxf(hit_stop_t, minf(0.12, t))
 
 func slow_mo(t: float, k: float) -> void:
+	if KsNet.co: return
 	if Nb.v("Battle", "attract", false) or bot.on or str(Save.settings().get("reduceFlash", "")) == "motion": return
 	if slow_mo_t <= 0.0 or k <= slow_mo_k: slow_mo_k = k; slow_mo_dur = t
 	slow_mo_t = maxf(slow_mo_t, t)

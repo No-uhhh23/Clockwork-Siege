@@ -816,6 +816,7 @@ func head_fx(e: Variant, hx: float, hy: float, hz: float, his := false) -> void:
 	if now - _hs_t > 0.08: _hs_t = now; KsU.sfx("capCrit" if his else "weakHit", {"possessed": true}); Bus.emit("headshot", e)
 
 func knock(e: Variant, m: float) -> void:
+	if KsNet.co: KsNet.co.on_shove("knock", e, m)
 	if KsU.g(e, &"boss", false) or m <= 0: return
 	var sz := KsU.size(e)
 	var k := m * (1.4 if sz == "XS" else 1.2 if sz == "S" else 0.8 if sz == "M" else 0.45 if sz == "L" else 0.2) / (1 + KsU.f(e, &"kb_heat") * 0.6)
@@ -860,6 +861,7 @@ func mark(e: Variant, amt: float, dur: float) -> void:
 	KsU.s(e, &"mark_amt", maxf(KsU.f(e, &"mark_amt"), amt)); KsU.s(e, &"mark_t", maxf(KsU.f(e, &"mark_t"), dur))
 
 func stun(e: Variant, dur: float) -> void:
+	if KsNet.co: KsNet.co.on_shove("stun", e, dur)
 	if KsU.g(e, &"boss", false): return
 	KsU.s(e, &"stun_t", maxf(KsU.f(e, &"stun_t"), dur * (0.35 if KsU.size(e) == "XXL" else 1.0)))
 

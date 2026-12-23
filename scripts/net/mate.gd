@@ -1,0 +1,141 @@
+class_name KsMate
+extends RefCounted
+## EXPERIMENT. The other player's captain in this copy: his body (posed bone by bone from what his own copy drew, played a tenth of a second
+## late so it is always between two pictures) and, in the host's battle, what foes meet when they reach him (the same contract as Captain.block:
+## the foes his copy says he holds stand still).
+
+const LATE := 0.1
+
+var alive := false           # the blocker contract: foes he holds stay held only while he stands
+var x := 0.0
+var y := 0.0
+var z := 0.0
+var hp := 1.0
+var magnet_r := 5.0
+var full := false
+var held := {}               # uid -> true, from his copy
+var src := Src.new()
+var rig: CapRig
+var trail: CapTrail
+var tag: Label3D
+var _look := ""
+var _q: Array = []           # [arrival, flags, transform, hips, weapon, weaponL, rotations]
+var _t := 0.0
+
+## the damage source of his blows in the host's battle: reads like the captain's, but his kills are told to his own copy
+class Src extends RefCounted:
+	var kind := "captain"
+	var id := "mate"
+	var dmg_scale := 1.0
+	var dmgScale := 1.0
+	var possessed := false
+	var over_t := 0.0
+	var fx: Variant = null
+	var st := {}
+	var dealt := 0.0
+	func credit(d: float, _e: Variant = null, _dot: Variant = null) -> void: dealt += d
+
+func holds(e) -> bool: return held.has(e.uid)
+func release(e) -> void: held.erase(e.uid)
+func hurt(_a = 0.0, _e = null) -> void: pass
+func knock(e) -> void: release(e)
+
+# ---------------------------------------------------------------- what is sent (this copy's own captain)
+static func _qt(b: PackedByteArray, o: int, q: Quaternion) -> void:
+	b.encode_s16(o, int(q.x * 32767.0)); b.encode_s16(o + 2, int(q.y * 32767.0)); b.encode_s16(o + 4, int(q.z * 32767.0)); b.encode_s16(o + 6, int(q.w * 32767.0))
+static func _rq(b: PackedByteArray, o: int) -> Quaternion:
+	var q := Quaternion(b.decode_s16(o) / 32767.0, b.decode_s16(o + 2) / 32767.0, b.decode_s16(o + 4) / 32767.0, b.decode_s16(o + 6) / 32767.0)
+	return q.normalized() if q.length_squared() > 0.01 else Quaternion.IDENTITY
+static func _v3(b: PackedByteArray, o: int, v: Vector3) -> void:
+	b.encode_float(o, v.x); b.encode_float(o + 4, v.y); b.encode_float(o + 8, v.z)
+static func _rv(b: PackedByteArray, o: int) -> Vector3: return Vector3(b.decode_float(o), b.decode_float(o + 4), b.decode_float(o + 8))
+
+static func look_of(C: Node) -> String: return "" if C.rig == null else "%s|%s" % [str(C._look_key), C.rig.weapon_id]
+
+static func pack(C: Node) -> PackedByteArray:
+	var R: CapRig = C.rig
+	if R == null or R.skel == null: return PackedByteArray()
+	var n := R.skel.get_bone_count()
+	var b := PackedByteArray(); b.resize(1 + 1 + 12 + 8 + 12 + 40 + n * 8 + 2)
+	var fl := 0
+	if R.g.visible and C.mode != "tower" and C.mode != "keep": fl |= 1
+	if C.alive() and C.mode in ["idle", "move"]: fl |= 2
+	if C.act != null and C.act.kind in ["cut", "seq", "iaiDash", "iaiZan"]: fl |= 4
+	b[0] = fl; b[1] = clampi(roundi(255.0 * C.hp / maxf(1.0, C.hp_max)), 0, 255)
+	var T := R.g.transform
+	_v3(b, 2, T.origin); _qt(b, 14, T.basis.get_rotation_quaternion())
+	_v3(b, 22, R.skel.get_bone_pose_position(R.bi.hips))
+	_v3(b, 34, R.weapon.position); _qt(b, 46, R.weapon.basis.get_rotation_quaternion())
+	if R.weaponL: _v3(b, 54, R.weaponL.position); _qt(b, 66, R.weaponL.basis.get_rotation_quaternion())
+	for i in n: _qt(b, 74 + i * 8, R.skel.get_bone_pose_rotation(i))
+	var H: Array = C.block.held if C.block else []
+	b.encode_u16(74 + n * 8, H.size())
+	for e in H:
+		if e is Foe: var u := PackedByteArray([0, 0]); u.encode_u16(0, e.uid & 0xffff); b.append_array(u)
+	return b
+
+# ---------------------------------------------------------------- what arrives
+func take(b: PackedByteArray) -> void:
+	if rig == null or b.size() < 76: return
+	var n := rig.skel.get_bone_count()
+	if b.size() < 76 + n * 8: return   # his new look is not here yet
+	var fl := b[0]
+	hp = b[1] / 255.0
+	var o := _rv(b, 2)
+	x = o.x; y = o.y; z = o.z
+	alive = (fl & 2) != 0
+	var rot: Array[Quaternion] = []
+	for i in n: rot.append(_rq(b, 74 + i * 8))
+	var at := 74 + n * 8; var m := b.decode_u16(at)
+	held.clear()
+	for i in m: if b.size() >= at + 4 + i * 2: held[b.decode_u16(at + 2 + i * 2)] = true
+	full = m >= 7
+	_q.append([_t, fl, o, _rq(b, 14), _rv(b, 22), _rv(b, 34), _rq(b, 46), _rv(b, 54), _rq(b, 66), rot])
+	while _q.size() > 12: _q.pop_front()
+
+func set_look(s: String, parent: Node3D) -> void:
+	if s == _look or parent == null: return
+	_look = s
+	var p := s.split("|")
+	if rig == null: rig = CapRig.new()
+	_q.clear()
+	if tag and is_instance_valid(tag) and tag.get_parent(): tag.get_parent().remove_child(tag)
+	if p[0] != "": rig.load_look(5, p[1], "looks", p[0])
+	else: rig.load_look(5, p[1])
+	parent.add_child(rig.root); rig.root.name = "Mate"
+	if trail == null or not is_instance_valid(trail): trail = CapTrail.new(); parent.add_child(trail)
+	if tag == null or not is_instance_valid(tag):
+		tag = Label3D.new(); tag.text = "Ally"; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.font_size = 64; tag.pixel_size = 0.006
+		tag.modulate = Color("#9fe8c8"); tag.outline_size = 14; tag.no_depth_test = true
+		if Kit.serif_b: tag.font = Kit.serif_b
+		parent.add_child(tag)
+	else: parent.add_child(tag)
+
+func draw(dt: float) -> void:
+	_t += dt
+	if rig == null or not is_instance_valid(rig.root) or _q.is_empty(): return
+	var t := _t - LATE
+	while _q.size() > 2 and _q[1][0] <= t: _q.pop_front()
+	var a: Array = _q[0]; var b: Array = _q[1] if _q.size() > 1 else a
+	var k := clampf((t - a[0]) / maxf(0.001, b[0] - a[0]), 0.0, 1.0) if _q.size() > 1 else 1.0
+	if a[2].distance_to(b[2]) > 12.0: k = 1.0   # a leap home: no streak across the field
+	rig.g.visible = (a[1] & 1) != 0
+	rig.g.transform = Transform3D(Basis(a[3].slerp(b[3], k)).scaled(Vector3.ONE * rig.scl), a[2].lerp(b[2], k))
+	rig.weapon.position = a[5].lerp(b[5], k); rig.weapon.basis = Basis(a[6].slerp(b[6], k))
+	if rig.weaponL: rig.weaponL.position = a[7].lerp(b[7], k); rig.weaponL.basis = Basis(a[8].slerp(b[8], k))
+	for i in a[9].size(): rig.skel.set_bone_pose_rotation(i, a[9][i].slerp(b[9][i], k))
+	rig.skel.set_bone_pose_position(rig.bi.hips, a[4].lerp(b[4], k))
+	if rig.cape: rig.cape.step(minf(dt, 0.05))
+	if tag: tag.visible = rig.g.visible; tag.position = rig.g.position + Vector3(0, 3.7, 0)
+	if trail and is_instance_valid(trail):
+		if (a[1] & 4) and rig.g.visible and not rig.w.get("ranged", false):
+			var W := rig.g.global_transform * rig.weapon.transform
+			trail.push(W * Vector3(0, float(rig.w.get("base", 0.1)), 0), W * Vector3(0, float(rig.w.get("tip", 0.9)), 0), _t)
+		trail.update(_t)
+
+func drop() -> void:
+	alive = false; held.clear(); _q.clear(); _look = ""
+	if rig and is_instance_valid(rig.root): rig.root.queue_free()
+	if trail and is_instance_valid(trail): trail.queue_free()
+	if tag and is_instance_valid(tag): tag.queue_free()
+	rig = null; trail = null; tag = null

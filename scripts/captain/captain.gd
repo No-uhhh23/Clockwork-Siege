@@ -912,7 +912,9 @@ func _process(delta: float) -> void:
 	var real_dt := delta / maxf(Engine.time_scale, 1e-3)
 	var Gm := _n("Game")
 	if Gm and Gm.get("up_hold"): return   # time stands still while a tower rebuilds itself
+	if KsNet.co: KsNet.co.mine = true
 	step(delta, real_dt)
+	if KsNet.co: KsNet.co.mine = false
 
 ## One frame (dt = game time, real_dt = wall time). Public so headless tests can step him at a fixed rate.
 func step(dt: float, real_dt: float) -> void:

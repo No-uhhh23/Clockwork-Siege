@@ -568,6 +568,7 @@ func _tick(dt: float) -> void:
 			mags.append({"x": float(it.x), "y": float(it.y) + 3, "z": float(it.z), "r": 8.0, "o": it})
 		elif C.get("mode") != "leap":
 			mags.append({"x": float(C.x), "y": float(C.y) + 1.4, "z": float(C.z), "r": float(C.get("magnet_r") if C.get("magnet_r") != null else 5.0 + Armory.power("magnet")), "o": C})
+	if KsNet.co and KsNet.co.mate.alive: mags.append({"x": KsNet.co.mate.x, "y": KsNet.co.mate.y + 1.4, "z": KsNet.co.mate.z, "r": 5.0, "o": KsNet.co.mate})
 	var T := FoeMath.sys("Towers")
 	var tl: Array = T.list if T and T.get("list") is Array else []
 	for t in tl:

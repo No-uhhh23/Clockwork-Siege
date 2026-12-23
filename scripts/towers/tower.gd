@@ -220,6 +220,7 @@ func enhance_cost() -> float:
 	var C := KsU.node("Castle")   # Quartermaster takes a share off
 	return nice_num(30 * pow(ENH_GROW, enh) * (1 + 0.15 * maxi(0, level - 1)) * (float(C.quarter_k()) if C and C.has_method(&"quarter_k") else 1.0))
 func enhance() -> bool:
+	if KsNet.co and KsNet.co.ask("enhance", [KsU.node("World").plots.find(plot)]): return true
 	if not form: return false
 	var c := enhance_cost()
 	var loot := KsU.node("Loot")
@@ -386,6 +387,7 @@ func repair(amt: float) -> void:
 	if broken and dur >= dur_max * 0.35: broken = false; KsU.fx(&"ring", [x, y + 0.2, z, 3, [2.4, 2.2, 1.2], 0.5]); KsU.emit("towerFixed", self)
 ## the tower panel's paid repair (V6.2 buyRepair)
 func buy_repair() -> bool:
+	if KsNet.co and KsNet.co.ask("repair", [KsU.node("World").plots.find(plot)]): return true
 	var c := repair_cost()
 	var loot := KsU.node("Loot")
 	if c <= 0 or (loot and loot.has_method(&"spend") and not loot.spend(c)): return false

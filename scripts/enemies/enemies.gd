@@ -165,6 +165,7 @@ static func at_castle(e: Foe) -> bool:
 
 # ---------------------------------------------------------------------------------------------------------------- spawn
 func spawn(id: String, path: GamePath, s: float, lane: float, opts: Dictionary = {}) -> Foe:
+	if KsNet.mirror(): return null   # (a co-op guest: foes are born by the host's word)
 	var d: Dictionary = defs.get(id, {})
 	if d.is_empty():
 		push_error("Enemies: unknown enemy " + id)
@@ -295,7 +296,8 @@ func update(dt: float) -> void:
 		for t in towers.list:
 			if not t.get("form") or t.get("broken"): continue
 			C.kites.append([float(t.x), float(t.z), t])
-	if native_on and _native(): _nat.pass2(_mv, dt, C, C.world)   # the same pass in C++ (native/src/ks_foe_step.cpp)
+	if KsNet.co and KsNet.co.split_hunt(_mv, C, func(l: Array[Foe]): _nat.pass2(l, dt, C, C.world)): pass   # two captains to hunt
+	elif native_on and _native(): _nat.pass2(_mv, dt, C, C.world)   # the same pass in C++ (native/src/ks_foe_step.cpp)
 	else:
 		var o := _o
 		for e in _mv: _pass2(e, dt, o)
@@ -768,6 +770,7 @@ func attack_move(e: Foe) -> void:
 ## (KsShots.land is this for a tower's blow on a common foe: edit the two together)
 var _hurt: Object = null   # that KsShots, set by Combat.look
 func damage(e: Foe, amt: float, dtype: String, src: Variant = null, opts: Dictionary = {}) -> float:
+	if KsNet.co: KsNet.co.on_damage(e, amt, dtype, src, opts)
 	if _hurt != null and src is Tower:
 		var done: Variant = _hurt.hurt(e, amt, dtype, src, opts)
 		if done != null: return done
@@ -855,6 +858,7 @@ func break_plates(e: Foe, _src: Variant) -> void:
 func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 	if not e.alive:
 		return
+	if KsNet.co and KsNet.co.hold_kill(e, src): return
 	e.alive = false
 	var d := e.def
 	if not quiet:

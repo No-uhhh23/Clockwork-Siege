@@ -1,0 +1,22 @@
+class_name KsNet
+extends RefCounted
+## EXPERIMENT (branch only). Where the rest of the game looks to see whether a second player is there. Both stay null in the campaign, so every
+## hook costs one null check, and no port is ever opened unless the player starts or joins such a battle:
+##   `-- --coop=host` / `-- --coop=join:192.168.1.20`      two captains at one castle (scripts/net/coop.gd)
+##   `-- --rival=host` / `--rival=join:ADDRESS` / `--rival=alone`   castle against castle (scripts/net/rival.gd)
+const PORT := 27531
+static var co: KsCoop = null
+static var rival: KsRival = null
+
+static func from_args(game: Node) -> void:
+	var a := {}
+	for s in OS.get_cmdline_user_args():
+		if s.begins_with("--"):
+			var kv := s.substr(2).split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else ""
+	if a.has("coop"):
+		co = KsCoop.new(); co.name = "KsCoop"; co.setup(str(a.coop), a); game.get_tree().root.add_child.call_deferred(co)
+	elif a.has("rival"):
+		rival = KsRival.new(); rival.name = "KsRival"; rival.setup(str(a.rival), a); game.get_tree().root.add_child.call_deferred(rival)
+
+## Is this copy only a mirror of the battle (the co-op guest), outside the moments the host's word is being carried out?
+static func mirror() -> bool: return co != null and co.guest and not co.truth

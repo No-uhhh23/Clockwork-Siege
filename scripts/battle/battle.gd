@@ -212,12 +212,13 @@ func _physics_process(dt: float) -> void:
 ## One fixed simulation step of the battle: spawners and state, the siege director, the foes.
 func step(dt: float) -> void:
 	update(dt)
-	Waves.siege.update(dt)
+	if not KsNet.mirror(): Waves.siege.update(dt)
 	Enemies.update(dt)
 
 func update(dt: float) -> void:
 	if not active:
 		return
+	if KsNet.mirror(): KsNet.co.mirror_step(dt); return
 	total_time += dt
 	stats.time += dt
 	if leak_flash > 0.0: leak_flash = maxf(0.0, leak_flash - dt)
@@ -316,6 +317,7 @@ func grant_rights(n: int) -> int:
 
 ## Spend one build right (Towers calls this when a tower is raised on an earned plot). False when none is left.
 func use_right() -> bool:
+	if KsNet.co and KsNet.co.guest: return true
 	if not sword_start: return true
 	if rights <= 0: return false
 	rights -= 1
@@ -377,6 +379,7 @@ func take_overcharge() -> bool:
 
 ## The player presses Begin / Ready. Calling early pays tower XP and a little gold for the seconds left.
 func call_wave() -> bool:
+	if KsNet.co and KsNet.co.ask("drum", []): return true
 	if state == "prep":
 		if not sword_start and not _has_tower(): return false
 		start_wave(); return true
@@ -534,6 +537,7 @@ func continue_free() -> void:
 	Bus.emit("freeplay")
 
 func defeat(why: Variant = null) -> void:
+	if KsNet.mirror(): return
 	if state == "defeat": return
 	# V6.2 batch 35: the castle falls in a short cinematic first (Game.cine = BreachCine); it calls defeat({final}) at its end.
 	# Bots and the title's attract battle end at once.
@@ -569,6 +573,7 @@ func defeat(why: Variant = null) -> void:
 
 ## The captain fell: one heart lost; none left and the map starts over (V6.2 Captain.knockOut's part).
 func lose_heart() -> void:
+	if KsNet.mirror(): KsNet.co.link.say("fell"); return
 	if not active or attract or state == "victory" or state == "defeat": return
 	hearts = maxi(0, hearts - 1)
 	Bus.emit("heartLost", hearts)
@@ -604,7 +609,7 @@ func on_kill(e: Foe, src: Variant) -> void:
 	var c := castle()
 	if c.get("src") == null or src != c.src:
 		stats.earn = stats.get("earn", 0) + (1 if (e.boss or e.warlord or e.brute) else roundi(1.0 / e.lk))
-	if e.boss or e.warlord:
+	if (e.boss or e.warlord) and not (KsNet.co and KsNet.co.guest):
 		stats.bossKills += 1
 		if not attract: _life("bossKills", 1)
 		Bus.emit("bossDown", e)
@@ -629,6 +634,7 @@ func on_leak(e: Foe) -> void:
 # ------------------------------------------------------------------------------------------------- save / restore
 ## SAVE.run (v4) for resuming the map at the start of the current wave.
 func snapshot() -> void:
+	if KsNet.co and KsNet.co.guest: return   # (his save keeps his own battle)
 	if state == "victory" or state == "defeat" or attract: return
 	var t := FoeMath.sys("Towers")
 	var loot := FoeMath.sys("Loot")

@@ -31,6 +31,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ Battle's tower actions (V6.2 Battle.raiseTower ...)
 func raise_tower(pl: Variant, id: String) -> Variant:
+	if KsNet.co and pl != null and KsNet.co.ask("raise", [World.plots.find(pl), id]): return null
 	var B := Nb.node("Battle")
 	if B and (B.has_method("raiseTower") or B.has_method("raise_tower")): return Nb.do("Battle", "raiseTower", [pl, id])
 	if pl == null or not pl.get("open", false) or pl.get("tower") != null: return null
@@ -78,6 +79,7 @@ func reset_tower(t: Variant, id: String) -> Variant:
 	return n
 
 func upgrade(t: Variant, id: String) -> bool:
+	if KsNet.co and t != null and KsNet.co.ask("upgrade", [World.plots.find(t.plot), id]): return true
 	var B := Nb.node("Battle")
 	if B and B.has_method("upgrade"): return bool(B.upgrade(t, id))
 	if t == null or not t.can_upgrade(): return false
