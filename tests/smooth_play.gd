@@ -3,15 +3,18 @@ extends SceneTree
 ## realms and waves, with towers and barracks as a player would have them, then the menus and the hops (castle, towers) in mid-wave.
 ## Prints one line a scene (median, p95, p99, worst, frames over --limit) and names what filled the longest frames.
 ##   godot --headless --render-thread safe --path . --script tests/smooth_play.gd -- [--realms=1,5,9] [--waves=5,20,35,50] [--speeds=1,2,3] [--secs=6]
-##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops] [--quality=high] [--seed=1]
+##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops,panels] [--horde=400: the field kept that full] [--barracks=10: that many of the towers] [--quality=high] [--seed=1]
+## Which functions filled a long frame: run it in a copy made by tools/perf/trace_copy.py.
 ## Headless times are scripts only (no drawing). A scene's first second (the wave being set up by the test) is left out.
 
 var G: Node; var B: Node; var E: Node; var C: Node; var PF: Node; var U: Node
-var limit := 16.7; var show := 4
+var limit := 16.7; var show := 4; var horde := 0; var barracks := 0; var _hi := 0
+const KINDS := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi"]
 var drv: _Drive
 var rec := []          # a frame: [ms, {name: usec}, note]
 var note := ""
 var _t0 := -1
+var trace: GDScript = load("res://scripts/ks_trace.gd") if FileAccess.file_exists("res://scripts/ks_trace.gd") else null
 
 class _Drive extends Node:   # runs every scripted node's _process itself, in the engine's order, timing each
 	var t: Object; var procs: Array = []; var us := {}
@@ -50,7 +53,13 @@ func _end() -> void:
 	for k in G.prof: d["step " + k] = G.prof[k]
 	for k in drv.us: d[k] = drv.us[k]
 	G.prof = {}; drv.us = {}
-	rec.append([ms, d, note]); note = ""
+	var tr := []
+	if trace:   # (a copy made by tools/perf/trace_copy.py)
+		if ms > limit:
+			var us: Dictionary = trace.us; var ks: Array = us.keys(); ks.sort_custom(func(p, q): return us[p] > us[q])
+			tr = ks.slice(0, 24).map(func(k): return "%s %.1f (%d)" % [k, us[k] / 1000.0, trace.n[k]])
+		trace.us = {}; trace.n = {}
+	rec.append([ms, d, note, tr]); note = ""
 
 func report(name: String) -> void:
 	if rec.is_empty(): return
@@ -63,6 +72,7 @@ func report(name: String) -> void:
 		var ks: Array = r[1].keys(); ks.sort_custom(func(p, q): return r[1][p] > r[1][q])
 		var got := 0.0; for k in ks: if k != "SimHalfB": got += r[1][k] / 1000.0
 		print("PLAY      %5.1f ms = %s, not in scripts %.1f %s" % [r[0], ", ".join(ks.slice(0, 6).map(func(k): return "%s %.1f" % [k, r[1][k] / 1000.0])), maxf(0.0, r[0] - got), r[2]])
+		if r[3].size(): print("PLAY          in: " + ", ".join(r[3]))
 	rec.clear()
 
 func frames(secs: float) -> void:
@@ -70,6 +80,10 @@ func frames(secs: float) -> void:
 	while Time.get_ticks_msec() - t0 < secs * 1000.0:
 		if B.gate_max > 0: B.gate = B.gate_max
 		if paused and U.mode == "none" and not U.choice_open: paused = false
+		if horde and B.state == "wave":
+			for i in mini(40, horde - E.list.size()):
+				var p: GamePath = B.paths[_hi % B.paths.size()]
+				E.spawn(KINDS[_hi % KINDS.size()], p, p.ext_s + randf_range(-4.0, 60.0), randf_range(-2.6, 2.6), {"grown": true}); _hi += 1
 		PF.horde_step(root.get_process_delta_time() / maxf(Engine.time_scale, 0.01))
 		await process_frame
 
@@ -90,6 +104,8 @@ func _init() -> void:
 			"scenes": scenes = Array(kv[1].split(","))
 			"quality": q = kv[1]
 			"seed": sd = int(kv[1])
+			"horde": horde = int(kv[1])
+			"barracks": barracks = int(kv[1])
 	seed(sd)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main); current_scene = main
@@ -118,6 +134,7 @@ func _init() -> void:
 					await _wave(w, sp); rec.clear()
 					await frames(secs); report(name)
 			if "menus" in scenes: await _menus(r, w)
+			if "panels" in scenes: await _panels(W, r, w)
 			if "hops" in scenes: await _hops(W, r, w)
 	print("PLAY DONE")
 	quit(0)
@@ -125,10 +142,10 @@ func _init() -> void:
 ## the towers a player has by wave w: one a few waves, their form and level growing
 func _setup(W: Node, w: int) -> void:
 	var brs := ["yagura", "heisha", "onmyo"]
-	var want := mini(W.plots.size(), 2 + w / 4)
+	var want := mini(W.plots.size(), maxi(2 + w / 4, barracks))
 	for i in want:
 		var pl: Variant = W.plots[i]; pl.open = true
-		var t: Variant = pl.tower if pl.tower != null else G.raise_tower(pl, brs[i % 3], true)
+		var t: Variant = pl.tower if pl.tower != null else G.raise_tower(pl, "heisha" if i < barracks else brs[i % 3], true)
 		if t == null: continue
 		for k in 1 + w / 12:
 			var o: Array = G._real_opts(t)
@@ -154,6 +171,25 @@ func _menus(r: int, w: int) -> void:
 		U.clear() if m != "open_pause" else U.close_pause(); paused = false; note = "closed " + m; await frames(0.4)
 		report("realm %d wave %d %s" % [r, w, m])
 
+## what is upgraded in mid-fight: the castle's panel held open, a tower's, the U menu, the cards of its next forms and of the castle
+func _panels(W: Node, r: int, w: int) -> void:
+	await _wave(w, 2); await frames(2.0)
+	var H := root.get_node("Hud"); var LT := root.get_node("Loot"); var t: Variant = W.plots[1].tower
+	LT.gold = 1e5
+	C.leap_castle(null, false); await frames(1.0); rec.clear()
+	note = "castle panel"; H.select("castle"); await frames(2.0); report("realm %d wave %d castle panel held" % [r, w])
+	note = "upgrade all"; root.get_node("Towers").bulk_up("all"); H._c.erase("panel"); await frames(1.0); report("realm %d wave %d upgrade all" % [r, w])
+	note = "tower panel"; H.select(t); await frames(2.0); report("realm %d wave %d tower panel held (%s)" % [r, w, t.form])
+	note = "enhance"; t.enhance(); await frames(0.6); report("realm %d wave %d tower upgraded" % [r, w])
+	C.pop_out(); await frames(1.0); rec.clear()
+	note = "U menu"; U.tw.open_menu(t); await frames(1.0); report("realm %d wave %d tower menu" % [r, w])
+	note = "closed"; U.tw.close_menu(); paused = false; await frames(0.4)
+	note = "form cards"; U.tw.reset_choice(t); await frames(0.6); report("realm %d wave %d form cards" % [r, w])
+	note = "closed"; U.close_choice(); paused = false; await frames(0.4)
+	var cards: Array = root.get_node("CastleCards").pool().slice(0, 4)
+	note = "castle cards"; U.choice("The castle rises", "Choose what to add", cards, func(_i): pass, {}); await frames(0.6); report("realm %d wave %d castle cards" % [r, w])
+	U.close_choice(); paused = false; await frames(0.4)
+
 func _hops(W: Node, r: int, w: int) -> void:
 	await _wave(w, 2); await frames(2.0)
 	if not C.ctl: G.resume_control()
@@ -161,7 +197,7 @@ func _hops(W: Node, r: int, w: int) -> void:
 	var P := root.get_node("Possess"); var wr: float = root.get_node("Castle").wall_r()
 	C.x = 0.0; C.z = wr + 3; C.y = C.ground_y(C.x, C.z); C.cam_yaw = PI; await frames(0.3); rec.clear()
 	note = "E at the castle"; C.interact(); await frames(1.0); report("realm %d wave %d into the castle (%s)" % [r, w, C.in_castle()])
-	note = "E out"; C.leave_castle() if C.has_method("leave_castle") else G.resume_control(); await frames(1.0); report("realm %d wave %d out of the castle" % [r, w])
+	note = "E out"; C.pop_out(); await frames(1.0); report("realm %d wave %d out of the castle" % [r, w])
 	for i in 3:
 		var t: Variant = W.plots[i].tower
 		if t == null: continue

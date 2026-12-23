@@ -39,7 +39,7 @@ struct SN {
 			shred{ "shred" }, mark{ "mark" }, bleed{ "bleed" }, slow{ "slow" }, rate{ "rate" }, volley{ "volley" }, sfx{ "sfx" }, frac{ "frac" }, u_exec{ "unitExecute" }, u_cone{ "unitShotCone" }, u_flame{ "unitFlame" },
 			u_mark{ "unitMark" }, u_blood{ "unitBlood" }, u_burn{ "unitShotBurn" }, u_expl{ "unitShotExplode" }, u_field{ "unitFireField" }, u_boom{ "unitBigBoom" }, u_slow{ "unitShotSlow" }, u_sun{ "unitSun" },
 			f_burn{ "burn" }, f_expl{ "explodeHit" }, f_field{ "fireField" }, f_boom{ "rocketBoom" };
-	String shell_s{ "shell" }, traits{ "traits" }, warded{ "warded" }, mantlet{ "mantlet" }, knock{ "knock" }, at{ "at" }, burnBonus{ "burnBonus" }, shredHit{ "shredHit" };
+	String shell_s{ "shell" }, traits{ "traits" }, warded{ "warded" }, mantlet{ "mantlet" }, knock{ "knock" }, at{ "at" }, dot{ "dot" }, doom{ "doom" }, fx_dir{ "fx_dir" }, burnBonus{ "burnBonus" }, shredHit{ "shredHit" };
 	// what a hit leaves to Combat.hit_enemy, and what apply_effects would find
 	String odd[7] = { "burnBonus", "lodge", "ricochet", "chainOnHit", "fragment", "pin", "knockOnHit" }, laid[4] = { "burn", "poison", "exorcise", "charm" };
 	String impact{ "impact" }, plate_chip{ "plate_chip" }, magic{ "magic" }, fire{ "fire" };
@@ -68,6 +68,7 @@ void KsShots::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "combat", "projs", "pool", "ao"), &KsShots::setup);
 	ClassDB::bind_method(D_METHOD("look", "world", "grid", "foe_script", "fx"), &KsShots::look);
 	ClassDB::bind_method(D_METHOD("hits", "enemies", "towers", "tower_script", "now_s", "xp_mul", "xp_k", "vet_k"), &KsShots::hits);
+	ClassDB::bind_method(D_METHOD("hurt", "foe", "amount", "dtype", "src", "opts"), &KsShots::hurt);
 	ClassDB::bind_method(D_METHOD("begin", "combat", "world", "grid", "foe_script", "bigs", "big_r"), &KsShots::begin);
 	ClassDB::bind_method(D_METHOD("track", "list", "foe_script", "combat"), &KsShots::track);
 	ClassDB::bind_method(D_METHOD("step", "p", "dt"), &KsShots::step_one);
@@ -383,6 +384,75 @@ void KsShots::credit(Object *t, const FV &e, double dealt) {
 	if (level >= 4) t->call(S.check_stars);
 }
 
+// no shell, ward or mantlet: a blow lands on it like on any other foe
+bool KsShots::bare(const FV &e) const {
+	const SN &S = *sn;
+	Dictionary d = g(e, S.def);
+	if (db(d, S.shell_s)) return false;
+	const Variant tr = dg(d, S.traits);
+	if (tr.get_type() != Variant::DICTIONARY) return true;
+	const Dictionary q = tr;
+	return !db(q, S.warded) && !db(q, S.mantlet);
+}
+
+// Enemies.damage for a tower nobody possesses on a common living foe (bare): edit the two together. p: the shot that hit (its options are only
+// written out when someone asks for them), or null and opts are the caller's
+double KsShots::land(const FV &e, Object *t, const Variant &src, double amt, const String &dtype, double crit, double shred, bool dot, bool doom, Dictionary &opts, KsProj *p, double hx, double hy, double hz) {
+	const SN &S = *sn;
+	const double hemo = gf(e, S.bleed_hemo);
+	double m = gf(e, S.dmg_taken_mul) * (1.0 + gf(e, S.mark_amt)) * (hemo != 0.0 ? 1.0 + mind(0.6, hemo * gf(e, S.bleed_n)) : 1.0);
+	if (crit > 0.0) m *= crit;
+	double a = amt * m, dealt = 0.0;
+	const double plates = gf(e, S.plates);
+	if (plates > 0.0 && dtype != "true") {
+		double pm = dtype == S.pierce ? 0.3 : (dtype == S.blast || dtype == "melee" ? 1.25 : 1.0);
+		if (shred > 0.0) pm *= shred;
+		const double pa = a * pm;
+		if (pa >= plates) { dealt += plates; a = (pa - plates) / pm; gs(e, S.plates, 0.0); E->call(S.break_plates, e, src); }
+		else {
+			gs(e, S.plates, plates - pa); dealt += pa; a = 0.0;
+			const double f = (plates - pa) / gf(e, S.plate_max);
+			const int64_t want = f < 0.25 ? 7 : (f < 0.5 ? 3 : (f < 0.75 ? 1 : 0)), hide = g(e, S.hide);
+			if (want != (hide & 7)) { gs(e, S.hide, (hide & 8) | want); E->call(S._fx, S.plate_chip, Array::make(e)); }
+		}
+	}
+	double hp = gf(e, S.hp);
+	if (a > 0.0) { const double before = hp; hp -= a; gs(e, S.hp, hp); dealt += mind(a, before); }
+	const double age = gf(e, S.age);
+	if (dealt > 0.0) gs(e, S.hurt_t, age);
+	auto fill = [&]() {
+		if (!p || !opts.is_empty()) return;
+		opts[S.dir] = v3(p->vx, 0, p->vz).normalized(); if (crit > 0.0) opts[S.crit] = crit; opts[S.shred] = shred;
+		if (gb(e, S.big)) opts[S.at] = v3(hx, hy, hz);
+	};
+	if (!dot) {
+		gs(e, S.flash, mind(1.0, gf(e, S.flash) + 0.7));
+		if (dealt > 0.0) {
+			gs(e, S.recoil, mind(1.0, gf(e, S.recoil) + 0.25 + dealt / maxd(1.0, gf(e, S.max_hp)) * 2.0));
+			if (dtype != S.fire && !(now_s - double(((Object *)e.v)->get_meta(S.fx_t, -9.0)) < 0.07)) { fill(); E->call(S._fx, S.impact, Array::make(e, dtype, dealt, opts.get(S.fx_dir, opts.get(S.dir, Variant())), src, opts)); }
+		}
+	}
+	gs(e, S.last_hit_t, age);
+	if (!doom && gf(e, S.doom_t) > 0.0) gs(e, S.doom_acc, gf(e, S.doom_acc) + dealt);
+	gs(e, S.last_src, src);
+	credit(t, e, dealt);
+	gs(e, S.die_type, dtype);
+	if (gf(e, S.hp) <= 0.0) { fill(); E->call(S.kill, e, src, opts); }
+	return dealt;
+}
+
+// Enemies.damage asks here first: what was dealt, or null when the blow is out of the ordinary (nothing has changed then)
+Variant KsShots::hurt(const Variant &foe_v, double amt, const String &dtype, const Variant &src, const Dictionary &p_opts) {
+	if (!E || !(amt > 0.0) || src.get_type() != Variant::OBJECT) return Variant();
+	Object *t = src;
+	if (!t || t->get_script() != tower_script || gb(src, sn->possessed)) return Variant();
+	const SN &S = *sn;
+	const FV e(foe_v);
+	if (!e.r || !gb(e, S.alive) || gb(e, S.boss) || gb(e, S.warlord) || gb(e, S.brute) || !bare(e)) return Variant();
+	Dictionary opts = p_opts;
+	return land(e, t, src, amt, dtype, df(opts, S.crit, 0.0), df(opts, S.shred, 0.0), db(opts, S.dot), db(opts, S.doom), opts, nullptr, 0, 0, 0);
+}
+
 // Combat.hit_enemy + Enemies.damage for a tower's plain shot on a common foe. Everything out of the ordinary (the captain's shots, a
 // possessed tower, bosses and brutes, shell-backs, wards, shots that bounce, chain, lodge or pin) is left to the GDScript, before
 // anything has changed. Edit those two functions and this one together
@@ -399,61 +469,14 @@ void KsShots::strike(KsProj *p, const FV &e, double hx, double hy, double hz) {
 	}
 	Object *t = p->src.get_type() == Variant::OBJECT ? (Object *)p->src : nullptr;
 	bool fast = E && fx && p->plain && t && t->get_script() == tower_script && !gb(p->src, S.possessed) && !(gf(p->src, S.over_t) > 0) && foe(e) && gb(e, S.alive) && p->dmg > 0.0 && !gb(e, S.boss) && !gb(e, S.warlord) && !gb(e, S.brute);
-	if (fast) {
-		Dictionary d = g(e, S.def);
-		const Variant tr = dg(d, S.traits);
-		if (db(d, S.shell_s)) fast = false;
-		else if (tr.get_type() == Variant::DICTIONARY) { Dictionary q = tr; if (db(q, S.warded) || db(q, S.mantlet)) fast = false; }
-	}
-	if (!fast) { C->call(S.hit_enemy, p, e, hx, hy, hz); return; }
+	if (!fast || !bare(e)) { C->call(S.hit_enemy, p, e, hx, hy, hz); return; }
 	p->hit[e] = true;
 	double crit = 0.0;
 	if (p->crit.get_type() == Variant::ARRAY) { Array c = p->crit; if (rnd() < double(c[0])) crit = double(c[1]); }
 	const Variant src = p->src;   // (kept: the shot may be used again before this is over)
 	const String dtype = p->dtype;
-	const double hemo = gf(e, S.bleed_hemo);
-	double m = gf(e, S.dmg_taken_mul) * (1.0 + gf(e, S.mark_amt)) * (hemo != 0.0 ? 1.0 + mind(0.6, hemo * gf(e, S.bleed_n)) : 1.0);
-	if (crit > 0.0) m *= crit;
-	double a = p->dmg * m, dealt = 0.0;
-	const Variant shv = p->st.get(S.shred, p->fx.get(S.shredHit, 0));
-	const double plates = gf(e, S.plates);
-	if (plates > 0.0) {
-		double pm = dtype == S.pierce ? 0.3 : (dtype == S.blast || dtype == "melee" ? 1.25 : 1.0);
-		if (dtype == "true") pm = 0.0;
-		else if (double(shv) > 0.0) pm *= double(shv);
-		if (pm > 0.0) {
-			const double pa = a * pm;
-			Object *eo = e.v;
-			if (pa >= plates) { dealt += plates; a = (pa - plates) / pm; gs(e, S.plates, 0.0); E->call(S.break_plates, e, src); }
-			else {
-				gs(e, S.plates, plates - pa); dealt += pa; a = 0.0;
-				const double f = (plates - pa) / gf(e, S.plate_max);
-				const int64_t want = f < 0.25 ? 7 : (f < 0.5 ? 3 : (f < 0.75 ? 1 : 0)), hide = g(e, S.hide);
-				if (want != (hide & 7)) { gs(e, S.hide, (hide & 8) | want); E->call(S._fx, S.plate_chip, Array::make(e)); }
-			}
-		}
-	}
-	Object *eo = e.v;
-	double hp = gf(e, S.hp);
-	if (a > 0.0) { const double before = hp; hp -= a; gs(e, S.hp, hp); dealt += mind(a, before); }
-	const double age = gf(e, S.age);
-	if (dealt > 0.0) gs(e, S.hurt_t, age);
-	gs(e, S.flash, mind(1.0, gf(e, S.flash) + 0.7)); gs(e, S.last_hit_t, age);
 	Dictionary opts;
-	auto fill = [&]() {
-		if (!opts.is_empty()) return;
-		opts[S.dir] = v3(p->vx, 0, p->vz).normalized(); if (crit > 0.0) opts[S.crit] = crit; opts[S.shred] = shv;
-		if (gb(e, S.big)) opts[S.at] = v3(hx, hy, hz);
-	};
-	if (dealt > 0.0) {
-		gs(e, S.recoil, mind(1.0, gf(e, S.recoil) + 0.25 + dealt / maxd(1.0, gf(e, S.max_hp)) * 2.0));
-		if (dtype != S.fire && !(now_s - double(eo->get_meta(S.fx_t, -9.0)) < 0.07)) { fill(); E->call(S._fx, S.impact, Array::make(e, dtype, dealt, opts[S.dir], src, opts)); }
-	}
-	if (gf(e, S.doom_t) > 0.0) gs(e, S.doom_acc, gf(e, S.doom_acc) + dealt);
-	gs(e, S.last_src, src);
-	credit(t, e, dealt);
-	gs(e, S.die_type, dtype);
-	if (gf(e, S.hp) <= 0.0) { fill(); E->call(S.kill, e, src, opts); }
+	land(e, t, src, p->dmg, dtype, crit, double(p->st.get(S.shred, p->fx.get(S.shredHit, 0))), false, false, opts, p, hx, hy, hz);
 	if (p->plain == 2) C->call(S.apply_effects, e, src, p->st, p->fx, dtype);
 	const String &k = p->kind;
 	if (k == "orb" || k == "talisman" || k == "void" || k == "blood" || k.begins_with("shard")) C->call(S._hit_look, k, hx, hy, hz);

@@ -792,8 +792,9 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
 - **Rare crash, cause found and worked round (Dec 22)**: Godot 4.8's sound mixer (its issue 124217; servers/audio/audio_server.cpp `_mix_step`). Changing `volume_db` or
   `bus` on a player that is sounding frees the old values about a frame later, even if the sound thread is just then copying them; when that thread is held up there, the heap is
   corrupted (signal 11, "corrupted double-linked list", "malloc(): unsorted double linked list corrupted"). The music, the horde's tread and the gun roars did that every frame.
-  **Rule: on a player that may be sounding, only `KsAu.set_vol` / `KsAu.set_bus`, and `KsAu.fading(create_tween())` for a volume tween.** Sfx calls `KsAu.settle()` first thing each
-  frame: after a change it takes the sound thread's lock once (about 0.01-0.02 ms on average in the cloud, now and then a few ms on an overloaded CPU). Proof: Godot built with
+  **Rule: on a player that may be sounding, only `KsAu.set_vol` / `KsAu.set_bus`, and `KsAu.fading(create_tween())` for a volume tween.** After a change the sound
+  thread's lock is taken once, by a small thread of its own (`KsAu.settle_ask` at both ends of a frame, `settle_wait` at the end of the next, before Godot frees
+  anything): taken on the main thread it made frames of 10-25 ms with sixty sounds playing (Dec 23). Proof: Godot built with
   AddressSanitizer and a pause put into that spot of the mixer: the captain's walk to a plot fails every time with the old code, never with the new. The pause is
   artificial, and the two crashes seen in the exported build left no trace, so that they were this bug is very likely, not certain.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.

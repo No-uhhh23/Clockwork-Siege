@@ -765,7 +765,12 @@ func attack_move(e: Foe) -> void:
 
 # ---------------------------------------------------------------------------------------------------------------- damage
 ## dtype: pierce | blast | magic | melee | fire | true. Returns the damage dealt.
+## (KsShots.land is this for a tower's blow on a common foe: edit the two together)
+var _hurt: Object = null   # that KsShots, set by Combat.look
 func damage(e: Foe, amt: float, dtype: String, src: Variant = null, opts: Dictionary = {}) -> float:
+	if _hurt != null and src is Tower:
+		var done: Variant = _hurt.hurt(e, amt, dtype, src, opts)
+		if done != null: return done
 	if not e.alive or not (amt > 0.0):
 		return 0.0
 	var d := e.def

@@ -378,7 +378,10 @@ func look() -> Object:
 			if _tower_gd == null: _tower_gd = load("res://scripts/towers/tower.gd")
 			var K: PackedFloat64Array = _tower_gd.xp_shares()
 			ns.hits(enemies(), TW, _tower_gd, Time.get_ticks_msec() / 1000.0, K[0], K[1], K[2])
-		else: ns.hits(null, null, null, 0.0, 1.0, 1.0, 1.0)
+			E._hurt = ns
+		else:
+			if "_hurt" in E: E._hurt = null
+			ns.hits(null, null, null, 0.0, 1.0, 1.0, 1.0)
 	return ns
 var native_hits := true
 var _tower_gd: Variant = null

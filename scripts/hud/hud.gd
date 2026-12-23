@@ -142,7 +142,7 @@ func build() -> void:
 	root.theme = Kit.make_theme()
 	add_child(root)
 	_pre = null; _pre_w = -1
-	field = false; sel = null; _c = {}; pings = []; arcs = []; rally_mode = false
+	field = false; sel = null; _c = {}; _slots = []; pings = []; arcs = []; rally_mode = false
 	if ring == null:
 		ring = preload("res://scripts/hud/range_ring.gd").new(); add_child(ring)
 	hp_ov = Control.new(); hp_ov.set_anchors_preset(Control.PRESET_FULL_RECT); hp_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -329,8 +329,23 @@ func select(obj: Variant) -> void:
 	if obj != null: Nb.sfx("select")
 
 # ---------------- messages ----------------
+var _toasts: Array = []
+var _said := -1   # the frame that built a card already
 func toast(txt: String, cls := "") -> void:
 	if not toasts: return
+	if _said != Engine.get_process_frames():
+		_said = Engine.get_process_frames(); _toast_card(txt, cls); return
+	_toasts.append([txt, cls])
+	if _toasts.size() > 3: _toasts.pop_front()
+
+## what else was said in one frame: a card a frame after it
+func _say() -> void:
+	if _toasts.is_empty() and _notes.is_empty(): return
+	_said = Engine.get_process_frames()
+	if _toasts.size(): var t0: Array = _toasts.pop_front(); _toast_card(t0[0], t0[1])
+	elif _notes.size(): var n: Array = _notes.pop_front(); _note_card(n[0], n[1], n[2])
+
+func _toast_card(txt: String, cls: String) -> void:
 	var p := Kit.panel(0, "Strip")
 	var col: Color = {"good": Color("#9be37a"), "warn": Kit.BAD}.get(cls, Color(Kit.GOLD, 0.5))
 	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = col; p.add_theme_stylebox_override("panel", sb)
@@ -368,8 +383,17 @@ func _banner_node(jp: String, en: String, extra: String, cls: String) -> Control
 	return v
 
 ## a small corner card that also shows on foot; a repeat replaces the old one; at most 3
+## (a boss's hoard tells of ten things in one step: the first is built at once, of the rest only the last three, a frame each)
+var _notes: Array = []
 func note(txt: String, col: Variant = "#ffd27a", ms := 2400) -> void:
 	if not cards: return
+	if _said != Engine.get_process_frames():
+		_said = Engine.get_process_frames(); _note_card(txt, col, ms); return
+	_notes = _notes.filter(func(n): return n[0] != txt)
+	_notes.append([txt, col, ms])
+	if _notes.size() > 3: _notes.pop_front()
+
+func _note_card(txt: String, col: Variant, ms: int) -> void:
 	for c in cards.get_children():
 		if c.get_meta("txt", "") == txt: c.queue_free()
 	var p := Kit.panel(0, "Strip"); p.set_meta("txt", txt)
@@ -416,6 +440,7 @@ func flash_castle() -> void: pings.append({"x": 0.0, "z": 0.0, "t": 0.0, "col": 
 
 # ---------------- per frame ----------------
 func _process(dt: float) -> void:
+	if built: _say()
 	if built and Nb.v("Battle", "active", false): update(dt)
 	elif ring and ring.visible: ring.visible = false
 
@@ -466,8 +491,7 @@ func update(dt: float) -> void:
 	_update_captain()
 	_update_exit()
 	if not field:
-		_update_bar()
-		_update_panel()
+		if not _update_bar(): _update_panel()   # stepping into the castle builds both: one a frame
 	_update_boss()
 	vitals.update(dt)
 	foot.update(dt)
@@ -590,38 +614,53 @@ func _update_exit() -> void:
 		exit_l.offset_bottom = oy; exit_l.offset_top = oy - 48
 		exit_l.text = Kit.markup(ek + ("" if Nb.do("Captain", "in_castle", [], false) else "\n[color=#bdb19b][key]Esc[/key] pause[/color]"), 20)
 
-## tower slots: number key, form icon, tier pips
-func _update_bar() -> void:
-	var towers: Array = Nb.v("Towers", "list", [])
-	var key := ""
-	for tw in towers: key += "%s%s%s%s|" % [tw.get("form"), tw.get("tier"), tw.get("broken"), is_same(tw, sel)]
-	if _c.get("bar") == key: return
-	_c.bar = key
-	Kit.clear(tbar)
+## tower slots: number key, form icon, tier pips. Only the slots that changed are built again, a few a frame (a full bar at once was 5-13 ms).
+## True when one was built
+var _slots: Array = []   # {k: its look, t: the tower, b: its button} in the bar's order
+func _update_bar() -> bool:
 	var i := 0
-	for tw in towers:
+	var built_n := 0
+	for tw in Nb.v("Towers", "list", []):
 		if not tw.get("form"): continue
+		var key := "%s%s%s%s" % [tw.get("form"), tw.get("tier"), tw.get("broken"), is_same(tw, sel)]
+		if i >= _slots.size() or _slots[i].k != key or not is_same(_slots[i].t, tw):
+			if built_n >= 5: return true
+			built_n += 1
+			var b := _slot(tw, i + 1)
+			tbar.add_child(b)
+			var o := {"k": key, "t": tw, "b": b}
+			if i < _slots.size():
+				tbar.move_child(b, i)
+				tbar.remove_child(_slots[i].b); _slots[i].b.queue_free()
+				_slots[i] = o
+			else: _slots.append(o)
 		i += 1
-		var T: Variant = KsData.entry("towers", tw.form)
-		var br: Dictionary = UI.BRANCH.get(T.br if T else "A", UI.BRANCH.A)
-		var col := Color(br.color)
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(58, 62)
-		b.tooltip_text = T.name if T else tw.form
-		var on: bool = is_same(tw, sel)
-		b.add_theme_stylebox_override("normal", Kit._box(Color(col.darkened(0.8), 0.85), Color(col, 0.9 if on else 0.45), 2 if on else 1, 8, Vector4(4, 4, 4, 4)))
-		b.add_theme_stylebox_override("hover", Kit._box(Color(col.darkened(0.65), 0.9), col, 1, 8, Vector4(4, 4, 4, 4)))
-		var v := Kit.vbox(1); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		var ic := Kit.icon(tw.form if ResourceLoader.exists("res://assets/ui/icons/%s.svg" % tw.form) else {"A": "s_barracks", "B": "s_magic"}.get(T.br if T else "C", "s_arsenal"), Color(0.55, 0.5, 0.45) if tw.get("broken") else col, 28)
-		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		v.add_child(ic)
-		var pips := Kit.label("◆".repeat(int(T.tier) if T else 1), 9, Kit.GOLD2); pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(pips)
-		b.add_child(v)
-		var k := Kit.label(str(i % 10), 11, Kit.DIM); k.position = Vector2(5, 2); b.add_child(k)
-		b.pressed.connect(func(): select(tw))
-		tbar.add_child(b)
+	while _slots.size() > i:
+		var gone: Dictionary = _slots.pop_back()
+		tbar.remove_child(gone.b); gone.b.queue_free()
+	return built_n > 0
+
+func _slot(tw: Object, i: int) -> Button:
+	var T: Variant = KsData.entry("towers", tw.form)
+	var br: Dictionary = UI.BRANCH.get(T.br if T else "A", UI.BRANCH.A)
+	var col := Color(br.color)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(58, 62)
+	b.tooltip_text = T.name if T else tw.form
+	var on: bool = is_same(tw, sel)
+	b.add_theme_stylebox_override("normal", Kit._box(Color(col.darkened(0.8), 0.85), Color(col, 0.9 if on else 0.45), 2 if on else 1, 8, Vector4(4, 4, 4, 4)))
+	b.add_theme_stylebox_override("hover", Kit._box(Color(col.darkened(0.65), 0.9), col, 1, 8, Vector4(4, 4, 4, 4)))
+	var v := Kit.vbox(1); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ic := Kit.icon(tw.form if Kit.svg(tw.form) else {"A": "s_barracks", "B": "s_magic"}.get(T.br if T else "C", "s_arsenal"), Color(0.55, 0.5, 0.45) if tw.get("broken") else col, 28)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var pips := Kit.label("◆".repeat(int(T.tier) if T else 1), 9, Kit.GOLD2); pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(pips)
+	b.add_child(v)
+	var k := Kit.label(str(i % 10), 11, Kit.DIM); k.position = Vector2(5, 2); b.add_child(k)
+	b.pressed.connect(func(): select(tw))
+	return b
 
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
@@ -631,6 +670,7 @@ func _update_panel() -> void:
 	if sel is Object and sel.get("form") and sel is Tower: key += UI.tw.panel_key(sel) + ":%s:%s:%s:%d" % [rally_mode, sel.engineer != null, sel.no_eng, Nb.do("Villagers", "idle", [], []).size()]
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
+	if sel is Tower: UI.tw.live(sel)
 	if _c.get("panel") == key: return
 	if _c.has("panel") and panel.visible and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and panel.get_global_rect().has_point(panel.get_global_mouse_position()): return   # a button half pressed is not taken away
 	if _c.has("panel") and Time.get_ticks_msec() - int(_c.get("panel_t", 0)) < 250: return   # gold pours in during a surge: at most four redraws a second (a click erases "panel" and shows at once)

@@ -62,6 +62,8 @@ private:
 	bool big_try(KsProj *p, const FV &e, double bx, double bz, double reach, double ox, double oy, double oz, double sy);
 	void strike(KsProj *p, const FV &e, double hx, double hy, double hz);
 	void credit(Object *t, const FV &e, double dealt);
+	bool bare(const FV &e) const;
+	double land(const FV &e, Object *t, const Variant &src, double amt, const String &dtype, double crit, double shred, bool dot, bool doom, Dictionary &opts, KsProj *p, double hx, double hy, double hz);
 	void step(KsProj *p, double dt);
 
 protected:
@@ -71,6 +73,7 @@ public:
 	void setup(Object *combat, const Array &projs, const Array &pool, const Dictionary &ao);
 	void look(Object *world, Object *grid, const Variant &foe_script, Object *fx);
 	void hits(Object *enemies, Object *towers, const Variant &tower_script, double now_s, double xp_mul, double xp_k, double vet_k);
+	Variant hurt(const Variant &foe, double amt, const String &dtype, const Variant &src, const Dictionary &opts);
 	void begin(Object *combat, Object *world, Object *grid, const Variant &foe_script, const Array &bigs, double big_r);
 	Variant track(const Array &list, const Variant &foe_script, Object *combat);
 	void step_one(Object *p, double dt);
