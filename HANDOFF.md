@@ -1868,6 +1868,10 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
 - **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
   `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
   by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
+- **Dares** (round 3; `scripts/game/dares.gd` = `Game.dares`, `scripts/hud/dare_hud.gd` under the top strip): from wave 4 on, every second wave, one small thing that changes how
+  he fights: foes from inside a tower, from 3 different towers, with a jump attack, 3 parries, or (never twice running) bring down a giant himself when one comes. Only what he can do
+  with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.
+  One voice at a time: hidden while First Steps, a tip or the goal line speaks. Add one: a line in DARES, ORDER, `can()`, `_offer`'s need and `_broke`. Test: `tests/dares_test.gd` (`--out=` takes pictures in a window).
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).

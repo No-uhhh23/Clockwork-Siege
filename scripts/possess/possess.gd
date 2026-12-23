@@ -207,7 +207,7 @@ func on_kill(e: Variant) -> void:
 	streak_mul = 1 + minf(0.5, maxf(0, streak - 1) * 0.025)
 	res = minf(100, res + 1.2 + (3.0 if KsU.rad(e) > 1.4 else 0.0) + minf(3, streak * 0.1))
 	KsU.sfx("killConfirm", {"possessed": true, "size": KsU.size(e)})
-	Bus.emit("possessKill", streak)
+	Bus.emit("possessKill", streak, e)
 
 # ---------------- per frame ----------------
 func update(real_dt: float, dt: float) -> void:
