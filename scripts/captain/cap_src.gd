@@ -12,7 +12,8 @@ var over_t := 0.0
 var fx: Variant = null
 var st := {}
 
-func credit(d: float, _e: Variant = null, _dot: Variant = null) -> void:
+func credit(d: float, e: Variant = null, _dot: Variant = null) -> void:
+	if e != null and Game.dares and Game.dares.id == "great": Game.dares.hurt(e, d)
 	var b := KsU.node("Battle")
 	if b and b.get("stats") is Dictionary:
 		b.stats.dmg = float(b.stats.get("dmg", 0)) + d

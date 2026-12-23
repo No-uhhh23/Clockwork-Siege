@@ -56,3 +56,15 @@ def _(i):   # an arrow or a bullet in the turf
 def _(i):   # a spear, a long rifle's round, a ray: the ground jumps and clods come down
     x = mix((thump(170, 55, 0.12, 0.03), 1.3), (crunch(160, 1300, 0.05, 5), 0.6), (_earth(0.9, 0.11), 0.9), (rubble(7, 0.45, 1.1), 0.2, 0.1), (env(rec(BF + pick("rock_hit_01", "hit_09"), ru(0.75, 0.9), dur=0.4), 0, 0, 0.09), 0.5))
     return verb(x, "field", 0.12)
+
+# ---- and two that LEAVE a tower without a word before (Dec 23, 2026): Tower.sky_call, update_orbit
+@S("skyCall", 4, -21, 1.1, bass=0.45, top=3, lv=[0.24, 0.07, 3, 0.2, 0.05])
+def _(i):   # the hammer calls: a hard spark off its head, the charge tears up into the clouds, the iron under it jumps
+    up = env(sweep(90, 260, 0.34, 0.16), 0.02, 0.05, 0.09)
+    x = mix((crack(1.3, 0.012), 0.8), (arc(0.5, ru(80, 105), 0.12), 0.8), (up, 0.45, 0.01), (thump(150, 52, 0.16, 0.03), 1.1), (spark(0.5, 70, 0.16), 0.35, 0.05), (_plate(0.7, 0.07), 0.45))
+    return verb(x, "field", 0.16)
+
+@S("wispGo", 5, -25.5, 0.6, bass=0.2, top=3, lv=[0.14, 0.05, 4, 0.1, 0.09])
+def _(i):   # a fox-fire darts off its ring: a small lick of flame
+    x = mix((flame(0.45, 0.01, 0.075), 0.9), (env(hp(rec(RP + "spell_fire_0%d" % (i % 5 + 1), ru(1.4, 1.7), dur=0.3), 350), 0, 0.02, 0.06), 0.45), (thump(260, 130, 0.05), 0.6), (spark(0.2, 25, 0.06, 1200), 0.2, 0.01))
+    return verb(x, "field", 0.08)

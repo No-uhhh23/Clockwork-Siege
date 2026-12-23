@@ -3,12 +3,12 @@ extends SceneTree
 ## realms and waves, with towers and barracks as a player would have them, then the menus and the hops (castle, towers) in mid-wave.
 ## Prints one line a scene (median, p95, p99, worst, frames over --limit) and names what filled the longest frames.
 ##   godot --headless --render-thread safe --path . --script tests/smooth_play.gd -- [--realms=1,5,9] [--waves=5,20,35,50] [--speeds=1,2,3] [--secs=6]
-##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops,panels] [--horde=400: the field kept that full] [--barracks=10: that many of the towers] [--quality=high] [--seed=1]
+##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops,panels] [--horde=400: the field kept that full] [--barracks=10: that many of the towers] [--tower=tensei: a form or vow on the first plot] [--quality=high] [--seed=1]
 ## Which functions filled a long frame: run it in a copy made by tools/perf/trace_copy.py.
 ## Headless times are scripts only (no drawing). A scene's first second (the wave being set up by the test) is left out.
 
 var G: Node; var B: Node; var E: Node; var C: Node; var PF: Node; var U: Node
-var limit := 16.7; var show := 4; var horde := 0; var barracks := 0; var _hi := 0
+var limit := 16.7; var show := 4; var horde := 0; var barracks := 0; var tower := ""; var _hi := 0
 const KINDS := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi"]
 var drv: _Drive
 var rec := []          # a frame: [ms, {name: usec}, note]
@@ -106,6 +106,7 @@ func _init() -> void:
 			"seed": sd = int(kv[1])
 			"horde": horde = int(kv[1])
 			"barracks": barracks = int(kv[1])
+			"tower": tower = kv[1]   # (a form or vow that stands on the first plot)
 	seed(sd)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main); current_scene = main
@@ -151,8 +152,16 @@ func _setup(W: Node, w: int) -> void:
 			var o: Array = G._real_opts(t)
 			if o.is_empty(): break
 			t.choose(o[randi() % o.size()], false)
+		if i == 0 and tower: t = _named(pl, tower)
 		t.enh = mini(12, w / 4); t.compute_stats()
 	await frames(0.5)
+
+func _named(pl: Variant, id: String) -> Variant:
+	var P := root.get_node("Possess"); var V: Dictionary = root.get_node("KsData").table("vows"); var form: String = str(V[id].form) if V.has(id) else id
+	pl.tower.destroy(); root.get_node("Towers").list.erase(pl.tower); pl.tower = null
+	var t: Variant = G.raise_tower(pl, P.form_path(form)[0], true)
+	for f in P.form_path(form).slice(1) + ([id] if V.has(id) else []): t.choose(f, false)
+	return t
 
 func _wave(w: int, sp: int) -> void:
 	E.clear(); B.spawners = []

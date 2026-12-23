@@ -74,6 +74,21 @@ func _process(delta: float) -> void:
 ## a V6.2 setTimeoutGame: runs fn after t seconds of game time
 func after(t: float, fn: Callable) -> void: _timers.append([t, fn])
 
+## a burst set off by a kill (a blood bloom, the Vow of Ash's explosion): those kills burst too, so in a 400-foe surge one step set off hundreds and took 200 ms.
+## CHAIN of them go off at once, as ever; the rest wait for the next steps, CHAIN_Q at most, and the chain rolls through the crowd
+const CHAIN := 5
+const CHAIN_Q := 30
+var _chain: Array = []; var _chain_n := 0
+func chain_burst(fn: Callable) -> void:
+	if _chain_n < CHAIN: _chain_n += 1; fn.call()
+	elif _chain.size() < CHAIN_Q: _chain.append(fn)
+
+func _chain_step() -> void:
+	_chain_n = 0
+	if _chain.is_empty(): return
+	var go := _chain.slice(0, CHAIN); _chain = _chain.slice(CHAIN); _chain_n = go.size()
+	for fn: Callable in go: if fn.is_valid(): fn.call()
+
 func enemies() -> Object:
 	if E == null or not is_instance_valid(E): E = KsU.node("Enemies")
 	return E
@@ -105,7 +120,7 @@ func find(x: float, z: float, r: float, mode: String, opts: Dictionary = {}) -> 
 func clear() -> void:
 	bigs.clear(); big_r = 0.0
 	for p in projs: pool.append(p)
-	projs.clear(); zones.clear(); hooks.clear(); _timers.clear()
+	projs.clear(); zones.clear(); hooks.clear(); _timers.clear(); _chain.clear()
 	CombatLines.clear()
 	for k in _mm: if _mm[k].mmi: (_mm[k].mmi as MultiMeshInstance3D).multimesh.visible_instance_count = 0
 
@@ -321,6 +336,7 @@ func _path_out() -> Variant:
 
 func update(dt: float) -> void:
 	sim_t += dt
+	_chain_step()
 	if _timers.size():
 		var due: Array = []; var keep: Array = []
 		for tm in _timers:
@@ -908,20 +924,24 @@ func doom(e: Variant, d: Dictionary, src: Variant) -> void:
 ## Blood Altar: a foe that dies bleeding bursts and bleeds everything around it (the Enemies side calls this on such a death)
 func bloom(e: Variant, t: Variant) -> void:
 	if t == null or not (t.st is Dictionary) or not t.st.get("bloom") or not t.form: return
-	var b: Dictionary = t.st.bloom; var r := float(b.r) + KsU.rad(e) * 0.4; var base: float = t.st.dmg * t.dmg_mul()
-	var dmg := minf(base * 6, base * float(b.k) + KsU.f(e, &"max_hp") * float(b.pct))
-	var y: float = e.y + float(KsU.dk(e, "center", 0.5)); var gy := KsU.ground_y(e.x, e.z)
+	chain_burst(_bloom.bind(Vector3(e.x, e.y, e.z), KsU.rad(e), float(KsU.dk(e, "center", 0.5)), KsU.f(e, &"max_hp"), t))   # (by value: it may wait a few steps)
+
+func _bloom(at: Vector3, rad: float, center: float, max_hp: float, t: Variant) -> void:
+	if not is_instance_valid(t) or not (t.st is Dictionary) or not t.st.get("bloom") or not t.form: return
+	var b: Dictionary = t.st.bloom; var r := float(b.r) + rad * 0.4; var base: float = t.st.dmg * t.dmg_mul()
+	var dmg := minf(base * 6, base * float(b.k) + max_hp * float(b.pct))
+	var y := at.y + center; var gy := KsU.ground_y(at.x, at.z)
 	if KsU.spend(1):
-		KsU.fx(&"glow", [e.x, y, e.z, r * 1.3, [4, 0.25, 0.35], 0.25]); KsU.fx(&"ring", [e.x, gy + 0.15, e.z, r, [3.2, 0.15, 0.25], 0.45])
-		KsU.fx(&"sparks", [e.x, y, e.z, 12, 7, [3, 0.12, 0.18], 0.5, 0.1])
-	for o in near(e.x, e.z, r):
-		if o == e or not KsU.alive(o): continue
+		KsU.fx(&"glow", [at.x, y, at.z, r * 1.3, [4, 0.25, 0.35], 0.25]); KsU.fx(&"ring", [at.x, gy + 0.15, at.z, r, [3.2, 0.15, 0.25], 0.45])
+		KsU.fx(&"sparks", [at.x, y, at.z, 12, 7, [3, 0.12, 0.18], 0.5, 0.1])
+	for o in near(at.x, at.z, r):
+		if not KsU.alive(o): continue
 		if int(b.spread) > 0: afflict(o, "bleed", t.st.get("bleed"), t, int(b.spread))
 		damage(o, dmg, "magic", t)
 	if t.fx.get("bloomLance"):
-		var nx := nearest_n(e.x, e.z, 10, 1, {e: true}, true)
-		if nx.size(): fire({"kind": "blood", "x": e.x, "y": e.y + 1.0, "z": e.z, "target": nx[0], "speed": 26.0, "homing": 10.0, "dmg": base * 2, "dtype": "magic", "src": t, "st": {"bleed": t.st.get("bleed")}, "trail": "blood", "range": 14.0})
-	KsU.sfx("bloom", {"x": e.x, "z": e.z})
+		var nx := nearest_n(at.x, at.z, 10, 1, null, true)
+		if nx.size(): fire({"kind": "blood", "x": at.x, "y": at.y + 1.0, "z": at.z, "target": nx[0], "speed": 26.0, "homing": 10.0, "dmg": base * 2, "dtype": "magic", "src": t, "st": {"bleed": t.st.get("bleed")}, "trail": "blood", "range": 14.0})
+	KsU.sfx("bloom", {"x": at.x, "z": at.z})
 
 ## p: a Proj or a dictionary with splash, dmg, dtype, src, st, fx, splash_frac, ground, kind
 func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
@@ -996,6 +1016,7 @@ func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: flo
 			if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
 			else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.1, 0.16, 2 if k == 0 else 1])
 			if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
+		else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
 		damage(cur, d, dtype, src, {})
 		KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), from_tower and k < 3 and bool(src.get("possessed")), k == 0)
 		if st.size(): apply_effects(cur, src, st, fx, dtype)

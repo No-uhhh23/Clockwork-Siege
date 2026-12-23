@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The battle effects' sprites (assets/fx/), drawn from scratch: python3 tools/fx/fx_tex.py [flame puff ring atlas ink petal drop coin]
+"""The battle effects' sprites (assets/fx/), drawn from scratch: python3 tools/fx/fx_tex.py [flame puff ring burst atlas ink petal drop coin]
  flame.png  4 x 4 frames of a real little fire: a small fluid simulation (hot gas rises, swirls and burns out); a flame plays them through its life
  puff.png   2 x 2 billows. RG = which way the surface faces (the shader lights it from the sun), B = noise that eats it away, A = body
+ burst.png  the flash of a gun or a hit
  ring.png   a blast front: a ragged lip with streaks trailing in behind it
  ground_atlas.png  4 x 4 marks. R = burnt, G = where it glows while hot, B = thrown-up earth or ice (scripts/fx/ground.gd)
  ink.png, petal.png, drop.png   a brush blot, a cherry petal with its notch and vein, a bead of water with a highlight"""
@@ -83,6 +84,15 @@ def ring():
     ln = 0.14 + 0.42 * around(a, 61, 7) ** 1.5; tail = np.clip((rr - (0.88 - ln)) / ln, 0, 1) ** 2.2 * ss(0.95, 0.9, rr) * ss(0.30, 0.72, streak); wash = 0.07 * ss(0.35, 0.9, rr) * ss(0.95, 0.88, rr)
     v = np.clip(lip * (0.10 + 0.95 * around(a, 23, 8)) + 0.95 * tail + wash, 0, 1); save('ring.png', [np.ones_like(v)] * 3 + [v])
 
+def burst():   # the flash of a hit or a gun: a ragged ball of light with a few soft uneven tongues (it was a flat ten-pointed star)
+    n = 128; r, a, x, y = polar(n); q = np.random.default_rng(31); w = a + (fbm(n, 4, 32) - 0.5) * 0.9 * ss(0.1, 0.9, r); v = np.zeros((n, n))
+    t = 0.3
+    while t < 6.5:
+        L = 0.42 + 0.5 * q.random() ** 1.4; wd = 0.16 + 0.16 * q.random(); d = np.abs((w - t + np.pi) % (2 * np.pi) - np.pi) / wd
+        v = np.maximum(v, np.exp(-d * d * (0.7 + 2.4 * r)) * np.clip(1 - r / L, 0, 1) ** 1.15 * (0.6 + 0.4 * q.random())); t += 0.45 + 0.5 * q.random()
+    core = np.exp(-(r / 0.2) ** 2) + 0.42 * np.exp(-(r / 0.42) ** 2) * (0.6 + 0.8 * fbm(n, 6, 33)); v = np.clip(core + 0.95 * v, 0, 1) * ss(1.0, 0.8, r)
+    save('burst.png', [np.ones_like(v)] * 3 + [v])
+
 def seg_d(px, py, ax, ay, bx, by):
     dx, dy = bx - ax, by - ay; t = np.clip(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1); return np.hypot(px - ax - t * dx, py - ay - t * dy), t
 def cracks(n, seed, arms, wid, reach, fork=0.5, kink=0.5):
@@ -114,16 +124,19 @@ def atlas():
     c, h = cracks(n, 9, 8, 0.016, 0.92, 0.75, 0.75); put(3, np.clip(c + 0.55 * h * f(8, 64) + 0.5 * ss(0.3, 0.05, r), 0, 1), np.clip(c + h * 0.5, 0, 1), 0 * r)
     sw = a + 3.2 * np.log(r + 0.12); arm = 0.5 + 0.5 * np.cos(sw * 3 + (f(4, 65) - 0.5) * 3); arm2 = 0.5 + 0.5 * np.cos(sw * 9 + (f(6, 66) - 0.5) * 5); fal = ss(0.95, 0.35, r)
     put(4, np.clip((ss(0.35, 0.8, arm) * (0.6 + 0.4 * arm2) + ss(0.35, 0.1, r)) * fal, 0, 1), np.clip(ss(0.62, 0.95, arm) * (0.4 + 0.6 * arm2) * fal * ss(0.05, 0.25, r), 0, 1), 0 * r)
-    q = np.random.default_rng(12); bl = ss(0.03, -0.03, r - 0.40 - 0.16 * (around(a, 13, 67) - 0.5) - 0.10 * (around(a, 31, 68) - 0.5))   # a spill with fingers and flung drops
-    for i in range(26):
-        t = q.random() * 6.283; d0 = 0.25; d1 = 0.45 + 0.42 * q.random() ** 1.5; w = 0.02 + 0.03 * q.random(); d, u = seg_d(x, y, np.cos(t) * d0, np.sin(t) * d0, np.cos(t) * d1, np.sin(t) * d1); thin = d - w * (1 - 0.8 * u); bl = np.maximum(bl, ss(0.012, -0.012, np.minimum(thin, np.hypot(x - np.cos(t) * d1, y - np.sin(t) * d1) - w * 0.8)))
-        t += 0.2 * (q.random() - 0.5); d2 = d1 + 0.05 + 0.12 * q.random(); bl = np.maximum(bl, ss(0.01, -0.01, np.hypot(x - np.cos(t) * d2, y - np.sin(t) * d2) - 0.018 * q.random() - 0.006))
-    put(5, bl * (0.86 + 0.14 * f(6, 69)), bl * ss(0.6, 0.75, f(7, 70)) * 0.6, 0 * r)
-    fr = np.zeros((n, n)); a6 = (a + 0.13 * (f(4, 71) - 0.5)) % (np.pi / 3) - np.pi / 6; px_, py_ = r * np.cos(a6), np.abs(r * np.sin(a6))   # a six-armed bloom of hoarfrost over a rime disc
-    fr = ss(0.022 * (1.05 - r) + 0.006, 0.002, py_) * ss(0.95, 0.9, px_)
-    for i in range(9):
-        b = 0.14 + i * 0.085; ln = 0.26 * np.sin((i + 1.5) / 10.5 * 3.14) ** 0.8; d, u = seg_d(px_, py_, b, 0, b + ln * 0.62, ln * 0.78); fr = np.maximum(fr, ss(0.013 * (1 - 0.7 * u) + 0.006, 0.001, d))
-    rime = ss(0.95, 0.25, r + (f(7, 72) - 0.5) * 0.5) * ss(0.38, 0.62, f(18, 73)); put(6, np.clip(rime * 0.5, 0, 1), fr * 0.6, np.clip(fr + rime * 0.55 + 0.4 * ss(0.4, 0, r), 0, 1))
+    def spill(k, thrown):   # a spill with fingers and flung drops, thrown more to one side than the other
+        q = np.random.default_rng(12 + k); lean = 6.283 * q.random(); far = lambda t: 1 - thrown + thrown * (0.5 + 0.5 * np.cos(t - lean)) * 1.5
+        bl = ss(0.03, -0.03, r - (0.27 + 0.1 * far(a)) - 0.24 * (around(a, 9 + 2 * k, 67 + 40 * k) - 0.5) - 0.12 * (around(a, 29 + k, 68 + 40 * k) - 0.5))
+        for i in range(24):
+            t = q.random() * 6.283; g = far(t); d0 = 0.2; d1 = min(0.86, (0.36 + 0.42 * q.random() ** 1.5) * (0.45 + 0.6 * g)); w = 0.012 + 0.03 * q.random(); d, u = seg_d(x, y, np.cos(t) * d0, np.sin(t) * d0, np.cos(t) * d1, np.sin(t) * d1); thin = d - w * (1 - 0.8 * u); bl = np.maximum(bl, ss(0.012, -0.012, np.minimum(thin, np.hypot(x - np.cos(t) * d1, y - np.sin(t) * d1) - w * 0.8)))
+            t += 0.3 * (q.random() - 0.5); d2 = min(0.93, d1 + 0.05 + 0.16 * q.random() * g); bl = np.maximum(bl, ss(0.01, -0.01, np.hypot(x - np.cos(t) * d2, y - np.sin(t) * d2) - 0.026 * q.random() - 0.004))
+        return bl * (0.86 + 0.14 * f(6, 69 + k)), bl * ss(0.6, 0.75, f(7, 70 + k)) * 0.6, 0 * r
+    put(5, *spill(0, 0.55)); put(12, *spill(1, 0.95)); put(13, *spill(2, 0.8))
+    def rime(k):   # frost creeping out through the grass: feathers that fork as they please over a patchy white bloom, no edge anywhere
+        c, h = cracks(n, 171 + k, 11 + 2 * k, 0.011, 0.8, 0.95, 0.42); c2, _ = cracks(n, 191 + k, 17, 0.006, 0.6, 0.9, 0.6); fade = ss(0.92, 0.2, r + (f(4, 72 + k) - 0.5) * 0.9)
+        bloom = fade * ss(0.36, 0.66, 0.6 * f(9, 73 + k) + 0.4 * f(30, 75 + k)); fr = np.clip(0.75 * c + 0.5 * c2 + 0.3 * h * f(24, 76 + k), 0, 1) * (0.25 + 0.75 * fade)
+        return bloom * 0.35, fr * 0.6, np.clip(fr * 0.8 + bloom * 0.62 + 0.3 * ss(0.4, 0, r) * f(12, 77 + k), 0, 1)
+    put(6, *rime(0)); put(14, *rime(1))
     c, h = cracks(n, 14, 7, 0.026, 0.92, 0.55, 0.45); put(7, c, 0.25 * h * c, np.clip(h * 0.75 * f(14, 74) * (1 - c), 0, 1))
     ex = ss(1, 0.86, np.abs(x)); wob = (f(6, 75) - 0.5) * 0.3; fur = ss(0.40, 0.12, np.abs(y + wob) / (0.55 + 0.45 * ex)) * ex; ln = f(26, 76); cr = np.abs(f(9, 77) - 0.5) * 2
     put(8, fur * (0.6 + 0.6 * ln), np.clip(ss(0.12, 0.0, np.abs(y + wob * 0.8)) * ex * (0.5 + 0.7 * ln) + fur * ss(0.14, 0.02, cr) * 0.8, 0, 1), np.clip(ss(0.35, 0.5, np.abs(y + wob)) * ss(0.85, 0.5, np.abs(y + wob)) * ex * ss(0.42, 0.62, f(15, 78)), 0, 1))
@@ -162,4 +175,4 @@ def coin():   # the relief on a coin's face: a cog round the hole and four chara
     save('coin.png', [np.clip(gx * 0.25 + 0.5, 0, 1), np.clip(gy * 0.25 + 0.5, 0, 1), np.clip(g * 0.75 + 0.3, 0, 1), np.ones((256, 256))])
 
 if __name__ == '__main__':
-    for k in (sys.argv[1:] or ['flame', 'puff', 'ring', 'atlas', 'ink', 'petal', 'drop']): globals()[k]()
+    for k in (sys.argv[1:] or ['flame', 'puff', 'ring', 'burst', 'atlas', 'ink', 'petal', 'drop']): globals()[k]()

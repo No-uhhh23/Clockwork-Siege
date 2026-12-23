@@ -38,6 +38,7 @@ var hit_stop_t := 0.0
 var up_freeze: Variant = null   # {t, T}: a tower rebuilding itself before the camera holds time (V6.2 batch 53)
 var up_hold := false
 var feats: RefCounted            # scripts/game/feats.gd: his streak, the wave held
+var dares: RefCounted            # scripts/game/dares.gd: one small thing to try, every second wave
 var slow_mo_t := 0.0
 var slow_mo_k := 1.0
 var slow_mo_dur := 0.0
@@ -67,6 +68,7 @@ func _ready() -> void:
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
 	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
 	feats = load("res://scripts/game/feats.gd").new()
+	dares = load("res://scripts/game/dares.gd").new()
 	for h in [["SimHalfB", -200000, _half_b],
 			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()], ["PaceEnd", 1 << 29, _pace_end]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)

@@ -39,7 +39,7 @@ const VOICE_FAM := {"hitsuji": "ram", "ushi": "ram", "inoshishi": "ram", "inu": 
 const WAVE_CALLS := ["hornWave", "hornConch", "hornWave2", "hornGreat"]
 const FOLEY_DUCK := {"cannonBig": [0.4, 0.7], "boomBig": [0.35, 0.7], "killX": [0.5, 0.65]}
 const WARM := ["shot", "sniper", "musket", "rifle", "scatter", "cannon", "mortar", "salvo", "trebLaunch", "boom", "bow", "ballista", "stab", "slash",
-	"bite", "zap", "railShot", "volley", "whoosh", "whooshH", "skitter", "bloom", "spellSpirit", "spellFire", "spellStorm", "spellVoid", "shellClank", "gemPick", "coin", "kcTaiko"]
+	"bite", "zap", "skyCall", "wispGo", "capStar", "railShot", "volley", "whoosh", "whooshH", "skitter", "bloom", "spellSpirit", "spellFire", "spellStorm", "spellVoid", "shellClank", "gemPick", "coin", "kcTaiko"]
 const WARM_PRE := ["kill", "step", "hit", "cut", "v_"]
 ## warnings and calls that must be heard over any surge: on their own bus (SfxCall), past the battle's compressor, while the battle steps back
 const CALLS := ["hornWave", "hornConch", "hornWave2", "hornGreat", "hornHorde", "hornBoss", "hornWar", "dreadCall", "heartCall", "standCall", "bossRoar",

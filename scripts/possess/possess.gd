@@ -188,9 +188,10 @@ func cam_pose(t: Tower) -> Vector3:
 ## a blow of his automaton landed: the mark on the crosshair
 func hit_marker() -> void: Bus.emit("possessHit", false)
 
-func on_hit(_dmg: float, _e: Variant, dot: bool) -> void:
+func on_hit(dmg: float, e: Variant, dot: bool) -> void:
 	var t := active
 	if t == null: return
+	if e != null and Game.dares and Game.dares.id == "great": Game.dares.hurt(e, dmg)
 	if remote:
 		if not dot and elapsed - _last_hit > 0.06: _last_hit = elapsed; Bus.emit("possessHit", false)
 		return
@@ -207,7 +208,7 @@ func on_kill(e: Variant) -> void:
 	streak_mul = 1 + minf(0.5, maxf(0, streak - 1) * 0.025)
 	res = minf(100, res + 1.2 + (3.0 if KsU.rad(e) > 1.4 else 0.0) + minf(3, streak * 0.1))
 	KsU.sfx("killConfirm", {"possessed": true, "size": KsU.size(e)})
-	Bus.emit("possessKill", streak)
+	Bus.emit("possessKill", streak, e)
 
 # ---------------- per frame ----------------
 func update(real_dt: float, dt: float) -> void:

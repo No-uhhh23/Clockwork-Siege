@@ -23,7 +23,7 @@ const GAIT_OM := 3.0
 const AUTO_FULL := 18
 const STRIDE := 20
 const PILOT_R := 1.15
-const UNIT_SFX := {"zap": "zap", "ray": "railShot", "arrow": "bow", "rocket": "salvo", "rapid": "shot", "gun": "sniper", "orb": "cast", "fireball": "fireball", "voidcast": "voidcast", "bloodcast": "bloodcast"}
+const UNIT_SFX := {"zap": "zap", "ray": "railShot", "arrow": "bow", "rocket": "salvo", "rapid": "shot", "gun": "sniper", "orb": "cast", "star": "capStar", "fireball": "fireball", "voidcast": "voidcast", "bloodcast": "bloodcast"}
 const SPD := {"shuriken": 30, "arrow": 55, "bullet": 110, "rocket": 26, "fireball": 21, "orb": 20, "void": 19, "blood": 24}
 
 var list: Array = []
@@ -997,8 +997,8 @@ func _shot_glow(mx: float, my: float, mz: float, col: Variant) -> void: KsU.fx(&
 
 func _shot_sfx(u: Unit, t: Variant, R0: Dictionary) -> void:
 	var fx: Dictionary = t.fx; var kind := str(R0.get("kind", ""))
-	var pj := str(R0.get("proj", ""))
-	var k := "zap" if kind == "chain" else ("ray" if kind == "rail" else ("arrow" if pj == "arrow" else ("rocket" if pj == "rocket" else (("rapid" if float(R0.rate) > 4 else "gun") if pj == "bullet" else ("bloodcast" if fx.get("unitBlood") else ("fireball" if pj == "fireball" else ("voidcast" if pj == "void" else "orb")))))))
+	var pj := str(R0.get("proj", "bullet"))
+	var k := "zap" if kind == "chain" else ("ray" if kind == "rail" else ("arrow" if pj == "arrow" else ("rocket" if pj == "rocket" else (("rapid" if float(R0.rate) > 4 else "gun") if pj == "bullet" else ("bloodcast" if fx.get("unitBlood") else ("fireball" if pj == "fireball" else ("voidcast" if pj == "void" else ("star" if pj == "shuriken" else "orb"))))))))
 	KsU.sfx(UNIT_SFX.get(k, "arrow"), {"x": u.x, "z": u.z, "tower": t, "possessed": t.possessed, "gainK": 0.55 if k == "ray" else 1.0})
 
 ## ninja, hounds, spiders: hunt on their own over the barracks ground
