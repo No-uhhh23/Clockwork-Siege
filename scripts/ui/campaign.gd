@@ -83,7 +83,7 @@ func _node(i: int) -> void:
 	var sm := ShaderMaterial.new(); sm.shader = DISC; sm.set_shader_parameter("dim", 1.0 if locked(i) else 0.0); pic.material = sm; b.add_child(pic)
 	b.draw.connect(func(): _draw_node(b, i, R, boss))
 	b.mouse_entered.connect(func(): pick(i)); b.focus_entered.connect(func(): pick(i))
-	b.pressed.connect(func(): play(i))
+	b.pressed.connect(func(): again(i) if check_of(i) else play(i))   # what the card's red button does
 	board.add_child(b); nodes.append(b)
 	# its name on a paper slip
 	var nm := PanelContainer.new(); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -124,6 +124,12 @@ func _draw_node(b: Button, i: int, R: float, boss: bool) -> void:
 func _badge(b: Button, p: Vector2, ico: String, bg: Color, fg: Color) -> void:
 	b.draw_circle(p, 17.0, Color("#1c100a"), true, -1.0, true); b.draw_circle(p, 14.5, bg, true, -1.0, true); b.draw_texture_rect(Kit.tex(ico), Rect2(p - Vector2(11, 11), Vector2(22, 22)), false, fg)
 
+## the wave this realm can be taken up from after a defeat, 0 = none (or a battle here is still going on)
+func check_of(i: int) -> int:
+	var run: Variant = Save.data.run
+	return 0 if locked(i) or (run is Dictionary and int(run.get("map", -1)) == i) else Battle.check_wave(ui.MAPS[i].id)
+func again(i: int) -> void: Nb.sfx("confirm"); ui.start_check(i)
+
 func play(i: int) -> void:
 	if locked(i): return
 	Nb.sfx("confirm")
@@ -162,7 +168,12 @@ func pick(i: int) -> void:
 	if locked(i): card.add_child(Kit.label("Win %s to open the road here." % ui.MAPS[i - 1].name, 18, Kit.DIM))
 	else:
 		var run: Variant = Save.data.run; var go := run is Dictionary and int(run.get("map", -1)) == i
-		var b := Kit.btn("Continue at wave %d" % (int(run.wave) + 1) if go else "Play again" if won(i) else "March out", "m_play", func(): play(i), "BtnRed", 20); b.custom_minimum_size = Vector2(0, 54); card.add_child(b)
+		var b := Kit.btn("Continue at wave %d" % (int(run.wave) + 1) if go else "Play again" if won(i) else "March out", "m_play", func(): play(i), "BtnRed", 20); b.custom_minimum_size = Vector2(0, 54)
+		var cw := check_of(i)   # lost here: from the last 10th wave, or all over
+		if cw:
+			var k := Kit.btn("Try again from wave %d" % cw, "m_play", func(): again(i), "BtnRed", 20); k.custom_minimum_size = Vector2(0, 54); card.add_child(k)
+			b = Kit.btn("Start over", "m_restart", func(): play(i), "", 18); b.custom_minimum_size = Vector2(0, 44)
+		card.add_child(b)
 	# what you bring
 	var P: Dictionary = Save.data.castle; var st: int = ui.castle_stage()
 	var foot := "[ico=m_castle] %s, stage %d     [ico=m_relic] %d     [ico=m_up] %d" % [ui.CASTLE_LV[ui.stage_tier(st)].name, st, P.relics.size(), int(P.get("rlv", 0))]

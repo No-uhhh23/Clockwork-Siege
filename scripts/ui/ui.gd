@@ -1148,9 +1148,10 @@ func defeat(info: Dictionary) -> void:
 	var rec: Dictionary = Save.data.maps.get(M.id, {})
 	var hearts: int = int(Nb.v("Battle", "capHearts", 3))   # V6.2 CAP_HEARTS
 	var times: String = (["", "once", "twice", "three times", "four times", "five times"][hearts] if hearts <= 5 else "%d times" % hearts)
+	var cw: int = 0 if info.get("free") else Battle.check_wave(M.id)
 	var R := _results(false, Color("#a08c7c"))
 	R.head("m_castle", "The End" if info.get("free") else "Defeat",
-		"The captain fell %s · start the map over" % times if info.get("hearts") else "The endless siege ends" if info.get("free") else "The castle has fallen")
+		("The captain fell %s" % times + ("" if cw else " · start the map over")) if info.get("hearts") else "The endless siege ends" if info.get("free") else "The castle has fallen")
 	var nums := []
 	if info.get("free"):
 		nums.append(["m_endless", wave, "", "endless wave", Color("#f3d68e")]); nums.append(["m_rank", rec.get("free", wave), "", "best on this field", Color("#ffd27a")])
@@ -1159,7 +1160,13 @@ func defeat(info: Dictionary) -> void:
 	nums.append(["m_xp", info.get("cxp", 0), "", "rank XP", Color("#74d9ff"), "+"])
 	R.numbers(nums)
 	_res_growth(R, true)
-	R.buttons([Kit.btn("Try again", "m_restart", func(): Nb.sfx("confirm"); start_battle(mi, null), "BtnRed", 24), Kit.btn("Campaign", "m_camp", to_title, "", 24)])
+	var again := Kit.btn("Start over" if cw else "Try again", "m_restart", func(): Nb.sfx("confirm"); start_battle(mi, null), "" if cw else "BtnRed", 24)
+	R.buttons(([Kit.btn("Try again from wave %d" % cw, "m_play", func(): Nb.sfx("confirm"); start_check(mi), "BtnRed", 24)] if cw else []) + [again, Kit.btn("Campaign", "m_camp", to_title, "", 24)])
+
+## a lost realm again from its last 10th wave (Battle.check_wave)
+func start_check(mi: int) -> void:
+	Save.data.run = Battle.check_run(MAPS[mi].id)
+	start_battle(mi, Save.data.run)
 
 # ---------------- codex ----------------
 func codex(tab := "enemies") -> void:

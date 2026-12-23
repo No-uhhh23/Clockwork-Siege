@@ -1900,6 +1900,9 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
 - **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
   `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
   by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
+- **A lost realm from its last 10th wave** (Noah chose it, Dec 23): as waves 10, 20, 30, 40 begin, that wave's snapshot is also kept in `SAVE.checks[map id]`. After a defeat the
+  defeat screen, the realm's card and its wheel start from it (`UI.start_check`, `Battle.check_run`): the towers and gold of then, all hearts, castle and walls whole; "Start over" is the
+  second button. Rank XP already paid is taken off the next pay (`stats.cxpPaid`), the falls and the fallen castle still count for the crests. Winning drops the copy; endless keeps none. Test: `tests/check_test.gd`.
 - **Dares** (round 3; `scripts/game/dares.gd` = `Game.dares`, `scripts/hud/dare_hud.gd` under the top strip): from wave 4 on, every second wave, one small thing that changes how
   he fights: foes from inside a tower, from 3 different towers, with a jump attack, 3 parries, or (never twice running) help bring down a giant when one comes (a quarter of its life by his own hand, or the last blow). Only what he can do
   with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.

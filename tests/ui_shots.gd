@@ -49,6 +49,9 @@ func _initialize() -> void:
 	var U: Node = root.get_node("UI")
 	if want("title"): U.title(); await shot("title")
 	if want("campaign"): U.campaign(); await shot("campaign")
+	if want("campaign_lost"):
+		var SV: Node = root.get_node("Save"); var was: Variant = SV.data.run
+		SV.data.run = null; SV.data.checks = {"twin": {"v": 4, "map": 4, "wave": 29, "stats": {}}}; U.campaign(); await shot("campaign_lost"); SV.data.run = was
 	if want("settings"): U.settings(); await shot("settings")
 	if want("codex"):
 		U.codex("enemies")
@@ -73,7 +76,7 @@ func _initialize() -> void:
 	if want("victory") or want("defeat"):
 		var B: Node = root.get_node("Battle"); B.map = root.get_node("Waves").MAPS[0]; B.wave = 50; B.stats = {"kills": 1384, "gear": 3}
 		if want("victory"): U.victory({"first": true, "cxp": 1240}); await create_timer(2.6).timeout; await shot("victory")
-		if want("defeat"): B.wave = 31; U.defeat({"cxp": 420}); await create_timer(2.0).timeout; await shot("defeat")
+		if want("defeat"): root.get_node("Save").data.checks = {B.map.get("id", "kofu") if B.map else "kofu": {"v": 4, "map": 0, "wave": 29, "stats": {}}}; B.wave = 31; U.defeat({"cxp": 420}); await create_timer(2.0).timeout; await shot("defeat")
 	if only.has("pause"):
 		U.start_battle(0, null)
 		for i in 60: await process_frame
