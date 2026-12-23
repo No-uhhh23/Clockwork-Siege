@@ -97,6 +97,31 @@ func aim_at() -> Dictionary:
 
 func _cb() -> Node: return C._n("Combat")
 
+## where the eye sits while he aims the automaton's weapon (V6.2 batch 39/48): just over the barrel and ahead of its body; beside a rocket tube;
+## behind a bow, the bow at the right; before its face when the hands do the work. It keeps to the body's own steps, not to every kick of the gun.
+var _so := Vector3.ZERO     # the weapon from his feet, in the view's own turn (x right, z ahead)
+var _so_t := -9.0
+const EYE := { gun = Vector3(-0.04, 0.3, 0.3), mini = Vector3(-0.04, 0.3, 0.3), rocket = Vector3(-0.36, 0.22, 0.08), bow = Vector3(-0.28, 0.4, -0.3) }
+func sight(rdt: float) -> Vector3:
+	var fam: String = A.get("fam", "gun")
+	var k: float = C.S()
+	var cp := cos(C.cam_pitch)
+	var f := Vector3(sin(C.cam_yaw) * cp, sin(C.cam_pitch), cos(C.cam_yaw) * cp)
+	var r := Vector3(-cos(C.cam_yaw), 0, sin(C.cam_yaw))
+	var at := Vector3(C.x, C.y, C.z)
+	var ey: Vector3
+	if EYE.has(fam):
+		var w: Vector3 = C.rig.weapon.global_position - at
+		var fl := Vector3(sin(C.cam_yaw), 0, cos(C.cam_yaw))
+		var o := Vector3(w.dot(r), w.y, w.dot(fl))
+		_so = o if aimK < 0.05 or C.sim_t - _so_t > 0.3 else _so.lerp(o, 1.0 - exp(-10.0 * rdt))
+		_so_t = C.sim_t
+		var e: Vector3 = EYE[fam] * k
+		ey = at + r * (_so.x + e.x) + Vector3(0, _so.y + e.y, 0) + fl * _so.z + f * e.z
+	else: ey = at + Vector3(0, Captain.FP_EYE * k, 0) + Vector3(sin(C.cam_yaw), 0, cos(C.cam_yaw)) * (0.3 if fam == "throw" else 0.1) * k
+	ey.y = maxf(ey.y, C.ground_y(ey.x, ey.z) + 0.6)
+	return ey
+
 # ---------------------------------------------------------------- one shot
 func fire(k := 1.0, extra := {}) -> void:
 	var sp: float = float(A.get("spin", 0.0))
@@ -137,7 +162,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 		C.cam_shake(0.35 if E.get("w") else 0.12)
 	elif kind == "chain":
 		var e0 = t.e
-		if e0 != null and Cb and Cb.has_method("chain"): Cb.chain(src, e0, int(A.get("chain", 3)) + int(E.get("n", 0)), dmg, float(A.get("chainR", 6.0)), 0.85, "magic", E.get("st", {}), null, true)
+		if e0 != null and Cb and Cb.has_method("chain"): Cb.chain(src, e0, int(A.get("chain", 3)) + int(E.get("n", 0)), dmg, float(A.get("chainR", 6.0)), 0.85, "magic", E.get("st", {}), {}, true)
 		elif e0 != null: C._damage_kind(e0, dmg, "magic")
 		else: C.for_foes(tp_.x, tp_.z, 2.5, func(e): if C.ev(e, "alive", true): C._damage_kind(e, dmg * 0.6, "magic"))
 		var gl: Array = A.get("glow", [2, 2, 4])
@@ -179,7 +204,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 				trail = "krocket" if kind == "krocket" else A.get("trail"), fx = { rocketBoom = true } if kind == "krocket" else null, st = st })
 		if kind == "bullet":
 			C.fx("muzzle", [m.x + fx * 0.25, m.y, m.z + fz * 0.25, fx, 0.0, fz, 1.6 if A.get("spin") else 3.0])
-			if A.get("smoke"): C.fx("smoke", [m.x + fx * 0.8, m.y, m.z + fz * 0.8, 4, 1.1, [0.62, 0.6, 0.56], 0.45, 1.4, 0.7])
+			if A.get("smoke"): C.fx("smoke", [m.x + fx * 0.8, m.y, m.z + fz * 0.8, 2 if aimK > 0.5 else 4, 0.5 if aimK > 0.5 else 1.1, [0.62, 0.6, 0.56], 0.45, 1.4, 0.7])
 		if kind == "krocket":
 			C.fx("smoke", [m.x - fx * 1.4, m.y - 0.3, m.z - fz * 1.4, 5, 1.1, [0.55, 0.52, 0.5], 0.4, 1.2, 1.0])
 			C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.2]); C.fx("glow", [m.x, m.y, m.z, 1.2, [4, 2, 0.8], 0.12])
@@ -350,7 +375,7 @@ func pose() -> void:
 	var T: float = C.sim_t
 	var tr: float = T - relT
 	var pr := per()
-	var ap := clampf(C.cam_pitch, -0.55, 0.65) * 0.75
+	var ap := clampf(C.cam_pitch, -0.55, 0.65) * lerpf(0.75, 1.0, aimK)   # aimed, the barrel lies along the view
 	if fam != "cast" and fam != "chain" and fam != "throw":   # the weapon follows the view up and down
 		_pitch(tp, ap); tp.h.y += sin(ap) * 0.08
 	else:
@@ -361,7 +386,7 @@ func pose() -> void:
 	var kick: float = { musket = 1.0, sniper = 1.25, rail = 0.7, minigun = 0.12, rocket = 1.4 }.get(id, 0.0)
 	var rk_ := exp(-tr * 9.0) if tr >= 0.0 and tr < 0.7 else 0.0
 	if kick > 0.0 and (fam == "gun" or fam == "rocket" or fam == "mini"):
-		tp.h.z -= 0.075 * rk_ * kick; tp.h.y += 0.02 * rk_ * kick; _pitch(tp, 0.2 * rk_ * kick); tp.spPitch -= 0.06 * rk_ * kick
+		tp.h.z -= 0.075 * rk_ * kick; tp.h.y += 0.02 * rk_ * kick; _pitch(tp, lerpf(0.2, 0.06, aimK) * rk_ * kick); tp.spPitch -= 0.06 * rk_ * kick
 		if fam == "rocket": tp.hipY -= 0.03 * rk_; tp.lk += 0.12 * rk_; tp.rk += 0.12 * rk_
 	bowSt.hand = false; bowSt.arrow = false
 	var X := PX()
@@ -372,7 +397,7 @@ func pose() -> void:
 			var rl: String = A.get("reload", "")
 			if q > 0.0 and q < 1.0:
 				if rl == "ram":
-					_pitch(tp, 0.55 * env); tp.h.y -= 0.06 * env; tp.h.z += 0.05 * env
+					_pitch(tp, lerpf(0.55, -0.25, aimK) * env); tp.h.y -= 0.06 * env; tp.h.z += 0.05 * env
 					var mzC := _rot(tp, 0, 1.26, -0.06)
 					var back: Vector3 = tp.q * Vector3(0, -1, 0)
 					var s := 0.5 - 0.5 * cos(q * 4.0 * PI)
@@ -393,7 +418,9 @@ func pose() -> void:
 			tp.h.z -= 0.02 * spin
 		"rocket":   # the left hand fetches the next rocket from over the shoulder and feeds it into the tube's mouth
 			var q := clampf((tr - 0.35) / maxf(0.3, pr - 0.4), 0.0, 1.0)
-			if q > 0.0 and q < 1.0:
+			var near := aimK > 0.5   # aimed, the feeding hand would cross the view: it stays on the tube
+			if near and q > 0.95: loaded = true
+			if q > 0.0 and q < 1.0 and not near:
 				tp.L = 0.0
 				var fore := _rot(tp, 0, 0.42, -0.1)
 				var mzC := _rot(tp, 0, 0.84, -0.17)
@@ -406,7 +433,7 @@ func pose() -> void:
 				tp.spYaw -= 0.25 * sin(PI * minf(1.0, q / 0.6))
 				if q > 0.95: loaded = true
 			elif tr > pr: loaded = true
-			if X.has("rocketL"): X.rocketL.visible = q > 0.35 and q < 0.97
+			if X.has("rocketL"): X.rocketL.visible = q > 0.35 and q < 0.97 and not near
 		"bow":   # after a shot the hand flies past the ear, reaches over the shoulder for an arrow, nocks it, draws to the cheek
 			var anchor: Vector3 = tp.free
 			var fol := Vector3(anchor.x + 0.06, anchor.y + 0.04, anchor.z - 0.16)
@@ -481,7 +508,8 @@ func post() -> void:
 		var tl: Vector3 = wt * Vector3(0, -float(B.LL), -float(B.bh))
 		var hand: Vector3 = R.skel.get_bone_global_pose(R.arms.L.hand) * Vector3(0, -0.07, 0.02)
 		var mid: Vector3 = hand if bowSt.hand else tu.lerp(tl, float(B.LU) / (float(B.LU) + float(B.LL)))
-		_rod(X.strA, tu, mid); _rod(X.strB, tl, mid)
+		var thin := lerpf(1.0, 0.3, aimK)   # the string runs close by his eye while he aims
+		_rod(X.strA, tu, mid, thin); _rod(X.strB, tl, mid, thin)
 		X.root.visible = true
 		X.arrow.visible = bowSt.arrow
 		if bowSt.arrow:
@@ -495,10 +523,10 @@ static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 	if a.dot(b) < -0.9999: return Quaternion(Vector3.UP, PI)
 	return Quaternion(a, b)
 
-static func _rod(m: Node3D, a: Vector3, b: Vector3) -> void:
+static func _rod(m: Node3D, a: Vector3, b: Vector3, w := 1.0) -> void:
 	var d := b - a
 	var l := maxf(d.length(), 1e-4)
-	m.transform = Transform3D(Basis(_arc(Vector3.UP, d / l)) * Basis.from_scale(Vector3(1, l, 1)), a)
+	m.transform = Transform3D(Basis(_arc(Vector3.UP, d / l)) * Basis.from_scale(Vector3(w, l, w)), a)
 
 static func _follow(R, n: Node3D) -> void:
 	var b: int = n.get_meta("bone", -1)

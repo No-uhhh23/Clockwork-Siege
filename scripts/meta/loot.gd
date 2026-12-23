@@ -464,6 +464,13 @@ func sweep() -> int:
 		if c.st != 2: c.st = 2; c.tgt = "castle"; c.half = true; c.t = 0.0; n += 1
 	return n
 
+## every coin and gem lying within r of a point flies to who (a streak's mark)
+func call_in(x: float, z: float, r: float, who: Object) -> void:
+	for c in coins:
+		if c.st == 2: continue
+		var dx: float = c.x - x; var dz: float = c.z - z
+		if dx * dx + dz * dz < r * r: c.st = 2; c.tgt = who; c.t = 0.0
+
 ## battle over: nothing permanent is lost
 func bank_all() -> void:
 	_run_late(true)

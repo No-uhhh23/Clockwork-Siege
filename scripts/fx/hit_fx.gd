@@ -60,6 +60,8 @@ static func reach(x: float, z: float) -> float:
 static func foe(kind: String, x: float, y: float, z: float, nx := 0.0, nz := 0.0, T := 1.0, own := false, loud := true) -> void:
 	var K: Array = KIND.get(kind, KIND.bullet)
 	if loud: sound(K[2], x, z, own, K[3] * (1.0 + 0.08 * T))
+	var g := KsU.node("Ground")
+	if g: g.struck(kind, x, y, z, -nx, -nz, T, own)
 	var F := _fx()
 	if F == null: return
 	var fk := _far(F, x, z)
@@ -123,7 +125,7 @@ static func earth(kind: String, x: float, y: float, z: float, T := 1.0, own := f
 	else: F.burst.add(x, y + 0.2, z, 0, 0, 0, 0.07, 0.4 * s, 0.9 * s, COL[look], 0.9, COL[look], 0, 0, 0, randf() * TAU); F.sparks(x, y + 0.15, z, 3, 5, COL[look], 0.28, 0.08)
 	var D: Array = F._dust(); var g := KsU.node("Ground"); var G: Array = g.dirt() if g else [0.1, 0.08, 0.06]
 	for i in (4 if big else 2):   # the spurt: tall and narrow, back along the shot
-		F.alpha.add(x + (randf() - 0.5) * 0.3 * s, y + 0.15, z + (randf() - 0.5) * 0.3 * s, bx * 0.8 + (randf() - 0.5) * 0.8, (1.7 + i * 0.9) * sqrt(s), bz * 0.8 + (randf() - 0.5) * 0.8, 0.75 + randf() * 0.3, 0.28 * s, 0.95 * s, D, 0.52, null, 1.2, 1.8, 0, randf() * 6, randf() - 0.5, 0.04)
+		F.alpha.add(x + (randf() - 0.5) * 0.3 * s, y + 0.15, z + (randf() - 0.5) * 0.3 * s, bx * 0.8 + (randf() - 0.5) * 0.8, (1.7 + i * 0.9) * sqrt(s), bz * 0.8 + (randf() - 0.5) * 0.8, 0.6 + randf() * 0.25, 0.22 * s, 0.75 * s, D, 0.36, null, 1.2, 1.8, 0, randf() * 6, randf() - 0.5, 0.04)
 	for i in roundi(4 + 4 * s):   # clods
 		F.ink.add(x, y + 0.1, z, bx + (randf() - 0.5) * 3.4, (2.4 + randf() * 3.2) * sqrt(s), bz + (randf() - 0.5) * 3.4, 0.7, (0.09 + randf() * 0.08) * s, 0.05 * s, G, 0.95, G, 13, 0.4, 0, randf() * 6)
 	if own: F.pri -= 1

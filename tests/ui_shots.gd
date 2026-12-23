@@ -11,7 +11,7 @@ func fake_save(S: Node) -> void:
 	d.unlocked = 5; d.capXp = 900; d.ngReady = false
 	for id in ["kofu", "ford", "jinju", "pass"]:
 		d.maps[id] = {"won": true, "best": 50}
-	d.maps["kofu"].free = 64
+	d.maps["kofu"].free = 64; d.maps["kofu"].crests = 7; d.maps["ford"].crests = 5; root.get_node("Battle").crests_new = 6
 	d.castle.relics = ["mirror", "jewel", "sword"].filter(func(x): return true)
 	var rd: Array = root.get_node("KsData").table("relic_defs")
 	d.castle.relics = rd.slice(0, 9).map(func(r): return r.id)
@@ -68,7 +68,7 @@ func _initialize() -> void:
 		U.vows({"form": "nagae"})
 		for i in 20: await process_frame
 		await shot("vows"); U.close_choice()
-	if want("victory"): U.victory({"first": true, "cxp": 1240}); await shot("victory")
+	if want("victory"): root.get_node("Battle").map = root.get_node("Waves").MAPS[0]; U.victory({"first": true, "cxp": 1240}); await shot("victory")
 	if only.has("battle"):   # the real thing: UI starts realm 1 through Battle, World builds it, the HUD reads it
 		U.start_battle(0, null)
 		for i in 240: await process_frame

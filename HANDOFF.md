@@ -1504,6 +1504,24 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   and chain engine still brush their mounts slightly (V6.2's did too).
 - **Open**: nothing but a frame-rate reading on the RTX 3060 Ti.
 
+### The view from inside a tower (thread "Clear the view from inside towers", Dec 23)
+Noah's picture: crystals and the tower's body over the crosshair. Two causes. While he aims (right button) the tower must dissolve, as V6.2's `uFade` did: the port set `fade`, but no
+shader read it. And the reinforcements' gems orbited across the crosshair.
+- **`Tower.see_through(on)`** (called by `set_possessed` and `build_modules`): the tower he sits in wears `ks_tower_inside.gdshader` (= `ks_tower.gdshaderinc` with `KS_INSIDE`): `fade` 0..1 dissolves it,
+  `clear_r` keeps the middle of the screen free, its shadow stays. Only that one tower: `discard` in every tower's shader would cost all of them. Its orbiting gems and halo are hidden. Warmed in `KsWarm._draw_tower`.
+- **Crystals** are polished now, no flat faces: `TW.gem(B, profile, {mats})` in `tower_kit.js`, used by `dress.js`, `S.crystal`, `VP_shards`, `VP_shardOrbit`. Keep their glow under 0.25 after `gi`: above it the
+  shader stops lighting them and they turn into one flat colour.
+- **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
+
+### Aiming as an automaton (same thread, Dec 23)
+Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at because I am in the way. it should be like aiming as the captain." V6.2's first-person automaton aim (batch 39/48) had never been ported.
+- **`CapPA.sight()`** = where the eye sits while he aims, per weapon family (`EYE`: over the barrel, beside the rocket tube, left of the bow; for hands-only weapons before the face). It follows the body, not each kick.
+  `Captain.update_camera` slides there with `pa.aimK` and shrinks the automaton's neck bone so its head never shows. The chase view is V6.2's again too: higher and over the right shoulder.
+- Aimed, the barrel lies along the view, kicks less, the musket dips to be rammed and the rocket's feeding hand stays on the tube. The crosshair turns red on a foe and shows the reload, as for his own guns (`FootHud._gun`).
+- Fixed on the way: every shot of the storm automaton was a script error (`Combat.chain` got null), so it never hurt anything.
+- **Tests**: `tests/pilot_view.gd` (all 44 ranged automatons, looking down / level / up, firing and reloading: 0% of the middle covered), `tests/pilot_aim_test.gd` (in a real battle each of the 11 kinds aims, has the foe under the
+  crosshair and hurts it). A new ranged automaton needs both.
+
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
 What a surge sets off, made cheaper with the same look, sound and damage. 400 foes + 10 maxed towers on the cloud vCPU (scripts only, a
@@ -1614,6 +1632,24 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Test**: `tests/aim_test.gd -- --speed=1|2|3 [--part=captain|towers|bodies] [--only=bow3,rensha]` (real mouse, xvfb-run, xdotool): 14 captain weapons in both views, standing and strafing, 26 tower types
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
+
+## Tower shots: muzzles, marks, stuck arrows (thread "Test and polish every tower's shots", Dec 23, 2026)
+- **`scripts/fx/muzzle_fx.gd` (KsMuzzle)** is the one place for what leaves the muzzle, by shot kind (LOOK: look, size). Give a new shot kind a row there, as in KsHitFx.KIND
+  for the landing. `Tower.muzzle_fx(kind)` calls it; call it BEFORE `next_muzzle()`, or the flash sits beside the wrong barrel. Full effect within 75 m and within
+  FX.spend's budget, else the flash alone; his own shots always show whole, with thinner smoke.
+- **`FX.muzzle` / `burst.png`** (troops, captain, every hit) was a flat ten-pointed star: redrawn in `tools/fx/fx_tex.py burst`.
+- **Launch sounds** skyCall (lightning hammer) and wispGo (fox-fire), which were silent at the tower: `tools/sfx/sounds_hits.py`.
+- **Marks**: `Ground.leave` = the mark by shot kind; `Ground.struck` = the shot that hit a foe marks the ground behind it. Other towers' hits share 7 marks a second (STRUCK),
+  so craters are not pushed out of the ring.
+- **Stuck shafts**: `Ground.stick`: arrows, bolts, spears that miss stand 9 s, then sink; 40 a kind (STUCK), one draw a kind, none on Lite.
+- **Round shots** (orb, fireball, shell, pellet, bomb, great shell, boulder) are smooth bodies from `tools/models/smooth_shots.gd` (they were 20- and 80-sided dice). Rerun it if the
+  V6.2 export is ever run again.
+- **Vow of Rebirth**: its kill sparks bred without end (1,300 fireballs in a 400-foe surge). All such towers now share about 80 at a time (Tower.SPARKS); fewer sparks carry the lost ones'
+  strength. See `tests/smooth_play.gd -- --tower=tensei`.
+- **Chains of bursts** (blood blooms: Crimson Tide, Blood Moon; Ash's explosions): every burst set off by a kill goes through `Combat.chain_burst`: 5 a step at once, 30 more wait their
+  turn, so a chain rolls through the crowd instead of taking 200 ms in one step. The moon lance fires at most twice a second. Send any new "on kill, burst" effect through it.
+- Tests: `tests/muzzle_test.gd` (every shooting form and vow, by itself and by hand: heard, seen at the muzzle, does damage, marks the ground; `--part=0/4`; pictures with `--shots`),
+  `tests/shafts_test.gd` (caps and fading).
 
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
@@ -1832,6 +1868,24 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
 - Cost: his movement 0.13 ms a frame with 400 foes round him. First waves alone (captain_campaign --solo, 8 seeds): held 5 of 8, before 4 of 8, so no harder.
 - A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
+
+## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
+Noah asked for rounds of improvements that make the first hour more fun, each checked by a critic. Round 1:
+- **What comes next** (`scripts/hud/next_wave.gd`, `Hud.ahead`): in the break, up to five kinds of the coming wave stand over the drum, great ones first (red edge), flyers with
+  a blue mark, with counts; a kind he has not met (`Save.data.codex.enemies`) is a dark shape. Red arrowheads on the minimap's rim show the sides they come from
+  (`minimap.gd _ahead`). Pictures come from one atlas (`tools/ui/foe_atlas.gd`, run it again when a foe's model changes): nothing loads in a break.
+- **Early call**: "now: +58 gold" on the drum, only after he has found out by himself that calling early pays (`tutorial.earlyCall`; the first time a note says it). `Battle.early_gold()`.
+- **Streak** (`scripts/game/feats.gd`, `Game.feats`): his own kills, on foot and in a tower's seat, no more than 1.5 s of battle time apart. At 10, 25, 50, 100 (then every
+  doubling) a taiko, a small ring, the coins within 26 m fly to him; from 25 on he mends 5-8%. Measured with a scripted captain: waves 1-2 give 5-14, wave 3's surge
+  25-50, wave 40 50-115. The tower's own streak (more damage, 2.2 s) is as it was. 12 solo runs each way: held through wave 5 in 4 with it, 5 without (no difference shown).
+- **Wave held**: the last foe of a wave falls in half a second of slow motion if it was his (not while dodging, down or under a menu), and a banner says how many he broke;
+  a wave in which nothing hit the castle pays 8% of that wave's gold more. A weapon found waits 2.4 s for it.
+- Nothing of this is saved except `tutorial.earlyCall`. Tests: `tests/feats_test.gd` (headless, ~15 s), pictures `tests/feats_shots.gd` (`--map`, not `--realm`: that is the
+  game's own switch), `tests/captain_campaign.gd` prints streaks and takes `--wave`, `--siege`, `--nofeats`.
+- The drum says the pay and the countdown on one line; its text changes once a second at most (`_c.ready_ms`). "Wave held" is left out when auto-skip would cut it off (x3).
+- **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
+  `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
+  by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).

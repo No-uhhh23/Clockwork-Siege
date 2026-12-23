@@ -15,6 +15,7 @@ var lv_bar: ProgressBar
 var prompt: RichTextLabel
 var arms: HBoxContainer
 var clickaim: Label
+var streak_l: Label
 var _hit := 0.0
 var _hs := false
 var _gauge := 0.0
@@ -60,6 +61,26 @@ func _ready() -> void:
 	clickaim.anchor_left = 0.5; clickaim.anchor_right = 0.5; clickaim.anchor_top = 0.5; clickaim.anchor_bottom = 0.5
 	clickaim.offset_left = -120; clickaim.offset_right = 120; clickaim.offset_top = 40; clickaim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(clickaim)
+	streak_l = Kit.on_world(Kit.label("", 22, Kit.GOLD2, Kit.serif_b))   # where a tower's crosshair has it too
+	streak_l.anchor_left = 0.5; streak_l.anchor_right = 0.5; streak_l.anchor_top = 0.5; streak_l.anchor_bottom = 0.5
+	streak_l.offset_left = 60; streak_l.offset_right = 260; streak_l.offset_top = -60; streak_l.pivot_offset = Vector2(0, 16)
+	add_child(streak_l)
+	_off = Bus.on("streakMark", func(_n = null, _b = null, _c = null): _pop = 1.0)
+
+var _off := Callable()
+var _pop := 0.0
+func _exit_tree() -> void: if _off.is_valid(): _off.call()
+
+## his streak beside the crosshair: it swells at a mark and fades as its time runs out
+func _streak(dt: float) -> void:
+	var n: int = Game.feats.live()
+	streak_l.visible = n >= 3
+	if n < 3: _pop = 0.0; return
+	if _k.get("streak") != n: _k.streak = n; streak_l.text = "Streak ×%d" % n
+	_pop = maxf(0.0, _pop - dt * 1.6)
+	var s := 1.0 + 0.7 * _pop * _pop
+	streak_l.scale = Vector2(s, s)
+	streak_l.modulate = Color(1, 1, 1, clampf(Game.feats.left() * 2.2, 0.0, 1.0)).lerp(Color(1.6, 1.4, 1.0, 1), _pop)
 
 func hit(head := false, kill := false) -> void:
 	_hit = 0.22; _hs = head
@@ -103,7 +124,7 @@ func update(dt: float) -> void:
 	visible = on
 	if not on: return
 	_hit = maxf(0.0, _hit - dt); _kill = maxf(0.0, _kill - dt)
-	_gun(C)
+	_gun(C); _streak(dt)
 	var down := str(Nb.gv(C, "mode", "")) == "down"
 	# art gauge
 	var A: Variant = Nb.gv(C, "act", null)
@@ -174,6 +195,13 @@ func update(dt: float) -> void:
 ## the crosshair of a ranged weapon: red over a foe within reach, and the slow ones' reload
 func _gun(C: Node) -> void:
 	var ar: Variant = Nb.gv(C, "arms", null)
+	var pa: Variant = Nb.gv(C, "pa", null)
+	if pa is Object and pa.on():   # the automaton's gun, bow, stars or spells
+		_gun_up = true
+		_rl = 1.0 if 1.0 / pa.per() > 2.6 else clampf(1.0 - pa.fireT / pa.per(), 0.0, 1.0)
+		_tick += 1
+		if _tick % 4 == 0: _on = pa.aim_at().e != null
+		return
 	if not (ar is Object) or Nb.gv(C, "pilot", null) != null or ar.is_melee(): _on = false; _rl = 1.0; _gun_up = false; return
 	_gun_up = true
 	var RS: Dictionary = ar.ranged_stats()
