@@ -253,12 +253,19 @@ func dirt() -> Array:
 		var v := KsU.lin(hx); _dc = [v.x * 0.55, v.y * 0.55, v.z * 0.55]
 	return _dc
 
+## white water: a few bright billows thrown up, gone in half a second
+func spray(x: float, y: float, z: float, s: float, n: int) -> void:
+	var F := _fx(); if not F: return
+	for i in n: F.alpha.add(x + (randf() - 0.5) * s, y + 0.1, z + (randf() - 0.5) * s, (randf() - 0.5) * 2.4 * s, (2.2 + randf() * 2.6) * s + 0.6, (randf() - 0.5) * 2.4 * s, 0.45 + randf() * 0.25, 0.7 * s, 1.9 * s, [0.86, 0.96, 1.0], 0.42, null, 6, 0.8, 0, randf() * 6, randf() - 0.5, 0.05)
+
 ## a splash in the water
 func plop(x: float, y: float, z: float, s: float) -> void:
 	var w := _world(); var lava: bool = w != null and w.get("region") is Dictionary and bool(w.region.get("lava", false))
 	ripple(x, y + 0.03, z, 0.15, 0.6 + 0.8 * s, 0.9, [4, 1.1, 0.25] if lava else [0.78, 0.9, 1], 0.45)
 	var F := _fx(); if not F: return
-	for i in int(4 + s * 4): F.ink.add(x, y + 0.05, z, (randf() - 0.5) * 2 * s, 2 + randf() * 3 * s, (randf() - 0.5) * 2 * s, 0.55, 0.1 * s, 0.05, [0.75, 0.88, 0.95], 0.7, null, 12, 0.3, 0, randf() * 6)
+	if lava: F.sparks(x, y + 0.1, z, int(4 + s * 4), 2 + 2 * s, [4, 1.4, 0.3], 0.5, 0.08); return
+	for i in int(4 + s * 4): F.drop.add(x, y + 0.05, z, (randf() - 0.5) * 2 * s, 2 + randf() * 3 * s, (randf() - 0.5) * 2 * s, 0.55, 0.11 * s, 0.05, [0.80, 0.93, 1.0], 0.95, null, 12, 0.3, 0.05)
+	spray(x, y, z, 0.35 * s, 2)
 
 ## a body or a blow into the water: a crown of drops, a sheet of spray, rings running out. Lava spits sparks, ice throws chips.
 ## Returns false on solid ground
@@ -282,7 +289,8 @@ func splash(x: float, z: float, k := 1.0, quiet := false) -> bool:
 	var kq := sqrt(k)
 	for i in roundi(8 + 18 * k):
 		var a := randf() * TAU; var v := 0.5 + randf() * 1.9 * kq; var r := 0.35 * k * randf()
-		F.add.add(x + cos(a) * r, y + 0.05, z + sin(a) * r, cos(a) * v, (1.6 + randf() * 4.4) * kq, sin(a) * v, 0.85, 0.06 + 0.08 * randf(), 0.03, [0.55, 0.66, 0.74], 0.9, null, 13, 0.2, 0.05)
+		F.drop.add(x + cos(a) * r, y + 0.05, z + sin(a) * r, cos(a) * v, (1.6 + randf() * 4.4) * kq, sin(a) * v, 0.85, 0.08 + 0.1 * randf() * kq, 0.04, [0.80, 0.93, 1.0], 0.95, null, 13, 0.2, 0.05)
+	spray(x, y, z, 0.5 * kq, roundi(2 + 3 * kq))
 	if k > 0.45:   # the crown: thin sheets of water thrown up and out
 		var nn := roundi(9 + 4 * k)
 		for i in nn:
@@ -290,7 +298,7 @@ func splash(x: float, z: float, k := 1.0, quiet := false) -> bool:
 			for j in 7:
 				var u := j / 6.0; var r := r0 + r1 * u
 				P.append_array([x + qc * r, y + h * 4 * u * 0.62 * (1 - u * 0.62), z + s * r])
-			F.rib.add(P, 0.03 * kq, [0.4, 0.48, 0.54], 0.2 + 0.12 * randf())
+			F.rib.add(P, 0.035 * kq, [0.5, 0.6, 0.68], 0.2 + 0.12 * randf())
 	return true
 
 ## an explosion (Combat.splash): r = its blast, kind fire | blast | magic | frost | void

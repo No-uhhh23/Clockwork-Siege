@@ -32,7 +32,7 @@ var flame_b := 0.0
 var root: Node3D
 
 var add: FxPool; var star: FxPool; var burst: FxPool; var spk: FxPool; var alpha: FxPool; var petal: FxPool
-var flat: FxPool; var flat_soft: FxPool; var flame: FxPool; var imm: FxPool; var ink: FxPool; var ink_flat: FxPool
+var flat: FxPool; var flat_soft: FxPool; var flame: FxPool; var imm: FxPool; var ink: FxPool; var ink_flat: FxPool; var drop: FxPool
 var rib: FxRibbons
 var look: KsLook                # the render look: grade LUT, ink, screen overlays (scripts/fx/look.gd)
 var chunks: FxDebris; var gears: FxDebris; var keys: FxDebris; var plates: FxDebris
@@ -43,6 +43,7 @@ var b_rings: Array = []
 var lights: Array = []
 var texts: Array = []
 var _imm_n := 0
+var _sun_d := Vector3.ZERO
 var _amb_t := 0.0
 var _smk: Array = []
 var _dc := {"t": 0.0, "n": 0.0}
@@ -87,7 +88,10 @@ func init() -> void:
 	imm = FxPool.new(self, root, 4000, _tex("glint"), true)
 	ink = FxPool.new(self, root, 1600, _tex("ink"), false)
 	ink_flat = FxPool.new(self, root, 300, _tex("ink"), false, FxPool.FLAT)
-	for o in [add, spk, alpha, petal, flame, ink]: o.thin = true   # batch 33: decorative pools
+	flat.mat.render_priority = 4   # a blast front lies on the ground: under the fire and smoke
+	drop = FxPool.new(self, root, 1200, _tex("drop"), false)   # beads of water
+	imm.mat.set_shader_parameter("cover", 0.25); flat_soft.mat.set_shader_parameter("cover", 0.0)
+	for o in [add, spk, alpha, petal, flame, ink, drop]: o.thin = true   # batch 33: decorative pools
 	var geo := _geo()
 	chunks = FxDebris.new(self, root, 2400, geo.get("chunks"))
 	gears = FxDebris.new(self, root, 1200, geo.get("gears"))
@@ -120,6 +124,7 @@ func _read_tier() -> void:
 	var p := get_node_or_null("/root/Perf")
 	if p and p.has_method("q"):
 		var v = p.q("fx"); if v != null: k = float(v)
+		for o in [alpha, flame]: if o: o.mat.set_shader_parameter("soft", 0.0 if str(p.key()) == "lite" else 1.0)
 
 func _lights_cap() -> int:
 	var p := get_node_or_null("/root/Perf")
@@ -163,7 +168,7 @@ func _process(delta: float) -> void:
 func clear() -> void:
 	streaks.clear(); later.clear(); _late.clear(); b_rings.clear(); lights.clear(); _smk.clear()
 	if _nf: _nf.lights_clear()
-	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst, imm]: o.clear()
+	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst, imm]: o.clear()
 	rib.clear()
 	for o in [chunks, gears, keys, plates]: o.clear()
 	for n in ["Ground", "BlackSun", "Frac"]:
@@ -173,6 +178,10 @@ func clear() -> void:
 
 func update(dt: float) -> void:
 	now += dt
+	var W := _sys("World"); var sl = W.get("sun") if W else null   # the smoke is lit from the sun's side
+	if sl is Node3D and is_instance_valid(sl) and sl.is_inside_tree():
+		var sd: Vector3 = sl.global_basis.z
+		if not sd.is_equal_approx(_sun_d): _sun_d = sd; alpha.mat.set_shader_parameter("sun_dir", sd)
 	_run_late()
 	budget = minf(900.0, budget + dt * 900.0 * k)   # batch 33
 	if later.size():
@@ -192,7 +201,7 @@ func update(dt: float) -> void:
 	update_texts(dt)
 	update_ambient(dt)
 	look.update(dt)
-	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, flame, star, burst]: o.flush(now)
+	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst]: o.flush(now)
 	rib.flush(now)
 	for o in [chunks, gears, keys, plates]: o.flush(now)
 	imm_end()
@@ -386,7 +395,7 @@ func burn_lick(e: Object, dt: float) -> void:
 func ring(x: float, y: float, z: float, r: float, col: Variant, life := 0.5, width := 1.0) -> void:
 	if _full(2): _late.append([ring, [x, y, z, r, col, life, width]]); return
 	var c: Array = _mul(_c3(col), 2.2) if col is String else _c3(col)
-	flat.add(x, y, z, 0, 0, 0, life, r * 0.3, r * 2.0, c, 0.9 * width)
+	flat.add(x, y, z, 0, 0, 0, life, r * 0.3, r * 2.0, c, 0.7 * width)
 
 ## batch 47: a pool on the ground (lava, venom): a stained, glowing mark
 func disc(x: float, y: float, z: float, r: float, col: Variant, life := 0.4, _a := 0.6) -> void:
@@ -450,12 +459,12 @@ func beam(ax: float, ay: float, az: float, bx: float, by: float, bz: float, widt
 	for u in S: P.append_array([ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u])
 	rib.add(P, width, c, life, false, 0, null, {"S": S, "fade": fade, "fin": fin})
 
-## batch 38: rings riding a powerful beam from the muzzle to its end, swelling as they go
+## batch 38: coils of light riding a powerful beam from the muzzle to its end, swelling as they go
 func beam_ring(ax: float, ay: float, az: float, bx: float, by: float, bz: float, r: float, col: Array, o := {}) -> void:
 	if b_rings.size() >= (60 if k < 0.7 else 180): return
 	var L := Vector3(bx - ax, by - ay, bz - az).length()
 	if L < 1: return
-	b_rings.append({"ax": ax, "ay": ay, "az": az, "bx": bx, "by": by, "bz": bz, "L": L, "r": r, "col": col, "t": -float(o.get("delay", 0.0)),
+	b_rings.append({"ax": ax, "ay": ay, "az": az, "bx": bx, "by": by, "bz": bz, "L": L, "r": r, "col": col, "t": -float(o.get("delay", 0.0)), "delay": float(o.get("delay", 0.0)),
 		"speed": float(o.get("speed", 40.0)), "grow": float(o.get("grow", 0.6)), "w": float(o.get("w", 0.05))})
 
 func ring_train(ax: float, ay: float, az: float, bx: float, by: float, bz: float, p: float, col: Array, life := 0.3) -> void:
@@ -478,9 +487,9 @@ func update_beam_rings(dt: float) -> void:
 		var cx: float = g.ax + (g.bx - g.ax) * s; var cy: float = g.ay + (g.by - g.ay) * s; var cz: float = g.az + (g.bz - g.az) * s
 		var r: float = g.r * (1 + g.grow * s); var fade := minf(1.0, s * 10) * minf(1.0, (1 - s) * 4); var P: Array = []
 		for i in N + 1:
-			var a := float(i) / N * TAU; var ca := cos(a) * r; var sa := sin(a) * r
-			P.append_array([cx + ux * ca + vx * sa, cy + vy * sa, cz + uz * ca + vz * sa])
-		rib.add(P, g.w * (1 + 0.6 * s), _mul(g.col, fade), life, false, 0)
+			var a: float = float(i) / N * TAU * 1.2 + g.t * 14.0 + g.delay * 40.0; var ca := cos(a) * r; var sa := sin(a) * r; var h: float = (float(i) / N - 0.5) * r * 2.6
+			P.append_array([cx + dx * h + ux * ca + vx * sa, cy + dy * h + vy * sa, cz + dz * h + uz * ca + vz * sa])
+		rib.add(P, g.w * (1.3 + 0.6 * s), _mul(g.col, fade), life, 2, 0)   # a coil thrown forward round the beam, thin at both ends
 	b_rings = keep
 
 ## a bright slug that visibly travels from the muzzle to (bx, by, bz), leaving a fading trail
@@ -504,31 +513,33 @@ func update_streaks(dt: float) -> void:
 		if s.d < s.L: keep.append(s)
 	streaks = keep
 
+## a broken path between two points: each half is knocked aside again, half as far (2 ^ depth pieces)
+func _jag(P: Array, depth: int, rough: float) -> Array:
+	for q in depth:
+		var O: Array = [P[0], P[1], P[2]]
+		for i in range(0, P.size() - 3, 3):
+			var a := Vector3(P[i], P[i + 1], P[i + 2]); var b := Vector3(P[i + 3], P[i + 4], P[i + 5]); var amp: float = (b - a).length() * rough * (1.5 + 0.8 * q)
+			var m := a.lerp(b, 0.36 + randf() * 0.28) + Vector3(randf() - 0.5, (randf() - 0.5) * 0.6, randf() - 0.5) * amp
+			O.append_array([m.x, m.y, m.z, b.x, b.y, b.z])
+		P = O
+	return P
+
 ## jagged bolt with forks (every lightning attack)
 func bolt(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Variant = [1.6, 2.4, 4.0], width: Variant = 0.12, life := 0.16, forks := 2) -> void:
 	if not (col is Array) and width is Array: var t = col; col = width; width = t   # (width, col) as the Combat / Towers ports pass them
 	var c := _c3(col); var wd := float(width)
 	var d := Vector3(bx - ax, by - ay, bz - az).length()
-	var n := clampi(roundi(d / 1.1), 4, 18)
-	var pts: Array = []
-	var dd := maxf(d, 1e-6); var jx := (bz - az) / dd; var jz := -(bx - ax) / dd
-	for i in n + 1:
-		var t := float(i) / n; var j := 0.0 if (i == 0 or i == n) else d * 0.07 * sin(t * PI)
-		var o := (randf() - 0.5) * 2 * j
-		pts.append_array([lerpf(ax, bx, t) + jx * o + (randf() - 0.5) * j * 0.6, lerpf(ay, by, t) + (randf() - 0.5) * j, lerpf(az, bz, t) + jz * o + (randf() - 0.5) * j * 0.6])
-	var w := wd * 0.6
-	rib.add(pts, w, _mul(c, 1.3), life, false, d * 0.025)
+	var dd := maxf(d, 1e-6)
+	var pts := _jag([ax, ay, az, bx, by, bz], 3 if d < 5 else 4 if d < 22 or k < 0.7 else 5, 0.13)
+	var n := pts.size() / 3 - 1
+	rib.add(pts, wd * 0.5, _mul(c, 1.3), life, false, minf(0.12, d * 0.008))
 	light(bx, by, bz, 4 + minf(6.0, d * 0.2), c, life, 0.9); light(ax, ay, az, 2.5, c, life, 0.6)   # batch 47: it lights what it strikes
 	for f in forks:
-		var i := 1 + randi() % (n - 1)
+		var i := 1 + randi() % maxi(1, n * 3 / 4)
 		var sx: float = pts[i * 3]; var sy: float = pts[i * 3 + 1]; var sz: float = pts[i * 3 + 2]
 		var fl := d * (0.15 + randf() * 0.25)
 		var ex := sx + ((bx - ax) / dd + (randf() - 0.5) * 1.6) * fl * 0.7; var ey := sy + (randf() - 0.6) * fl * 0.8; var ez := sz + ((bz - az) / dd + (randf() - 0.5) * 1.6) * fl * 0.7
-		var fp: Array = []
-		for kq in 5:
-			var t := kq / 4.0; var j := 0.0 if kq == 0 else fl * 0.12
-			fp.append_array([lerpf(sx, ex, t) + (randf() - 0.5) * j, lerpf(sy, ey, t) + (randf() - 0.5) * j, lerpf(sz, ez, t) + (randf() - 0.5) * j])
-		rib.add(fp, w * 0.55, _mul(c, 0.9), life * 0.7, true, fl * 0.04)
+		rib.add(_jag([sx, sy, sz, ex, ey, ez], 3, 0.16), wd * 0.3, c, life * 0.85, true, minf(0.1, fl * 0.012))
 
 ## arcs crackling out of an emitter before the strike
 func crackle(x: float, y: float, z: float, col: Array = [1.6, 2.4, 4.0], n := 5, r := 2.2, life := 0.12) -> void:
@@ -546,11 +557,23 @@ func tracer(ax: float, ay: float, az: float, bx: float, by: float, bz: float, co
 	rib.add([ax, ay, az, bx, by, bz], width, col, life, true, 0)
 
 # ------------------------------------------------------------------------------------------------------------- composite effects
+## the heart of an explosion: a few billows born white hot that swell, cool from the outside in and roll up as smoke
+func _fireball(x: float, y: float, z: float, r: float, hot: Array, cold: Array, n: int, life: float) -> void:
+	for i in maxi(1, roundi(n * maxf(0.5, k))):
+		var a: float = i * 2.4 + randf(); var d := sqrt((i + 0.3) / n) * r * 0.45; var kk := 0.8 + randf() * 0.4
+		alpha.add(x + cos(a) * d, y + r * (0.1 + 0.25 * randf()), z + sin(a) * d, cos(a) * r * 1.1, r * (0.35 + randf() * 0.6) + 0.4, sin(a) * r * 1.1, life * (0.75 + randf() * 0.4),
+			r * 0.45 * kk, r * 1.05 * kk, hot, 0.72, cold, -0.5, 2.6, 0, randf() * 6, (randf() - 0.5) * 1.4, 0.03)
+
+func _dust() -> Array:
+	var g := _sys("Ground"); var c: Array = g.dirt() if g and g.has_method("dirt") else [0.1, 0.08, 0.06]
+	return [minf(0.8, c[0] * 3.2 + 0.05), minf(0.8, c[1] * 3.2 + 0.05), minf(0.8, c[2] * 3.2 + 0.05)]
+
 func explosion(x: float, y: float, z: float, r: float, kind := "fire") -> void:
 	var big := r > 3
 	if kind == "fire" or kind == "blast":
 		glow(x, y + 0.3, z, r * 1.3, [2.6, 1.5, 0.6], 0.09)   # batch 24: a short flash, the fire itself is flames
-		fire(x, y + 0.2, z, int(minf(26, 6 + r * 4)), r * 0.55, 0.55)
+		_fireball(x, y, z, r, [4.2, 1.35, 0.2], [0.17, 0.15, 0.14], roundi(minf(10, 4 + r * 1.6)), 0.95 + r * 0.06)
+		fire(x, y + 0.2, z, int(minf(12, 4 + r * 2)), r * 0.6, 0.6)
 		sparks(x, y + 0.3, z, int(minf(40, 8 + r * 6)), 6 + r * 2, [4, 2.2, 0.8], 0.6, 0.09)
 		var n := 0   # batch 47: a barrage on one spot doesn't pile its smoke into a wall
 		var i := _smk.size() - 1
@@ -560,21 +583,31 @@ func explosion(x: float, y: float, z: float, r: float, kind := "fire") -> void:
 			elif Vector2(L[0] - x, L[1] - z).length() < 5 + r: n += 1
 			i -= 1
 		_smk.append([x, z, now])
+		if n < 3:   # the front it pushes over the ground: a low skirt of dust
+			var G: Array = _dust()
+			for q in roundi(minf(12, 4 + r * 2)):
+				var a := (q + randf()) / minf(12, 4 + r * 2) * TAU; var v := r * (2.2 + randf())
+				alpha.add(x + cos(a) * r * 0.3, y + 0.15, z + sin(a) * r * 0.3, cos(a) * v, 0.5 + randf() * 0.5, sin(a) * v, 0.7 + randf() * 0.4, r * 0.2, r * 0.55, G, 0.34, null, -0.1, 3.2, 0, randf() * 6, randf() - 0.5, 0.05)
 		if _smk.size() > 48: _smk.remove_at(0)   # bounded: with the FX clock held (sims step no FX) it grew forever, ~1 ms an explosion
 		smoke(x, y + 0.4, z, maxi(1, roundi(minf(11, 3 + r * 1.6) / (1 + n * 0.8))), r * 0.52, [0.27, 0.25, 0.24], 0.46 / (1 + 0.35 * n), (1.25 + r * 0.1) / (1 + 0.1 * n))
 		ring(x, y + 0.15, z, r, [3, 1.6, 0.6], 0.38)
 	elif kind == "magic":
 		glow(x, y + 0.3, z, r * 2, [1.0, 2.4, 3.6], 0.18)
+		_fireball(x, y, z, r, [0.9, 2.8, 5.0], [0.10, 0.24, 0.42], roundi(minf(6, 2 + r)), 0.7)
 		sparks(x, y + 0.3, z, int(minf(30, 8 + r * 5)), 5 + r * 2, [1.2, 2.6, 4], 0.5, 0.08)
 		ring(x, y + 0.15, z, r, [0.8, 2.0, 3.2], 0.4)
 	elif kind == "void":   # batch 47: an implosion: everything rushes in, then a dark ring
 		for i in int(minf(16, 5 + r * 4)):
 			var a := randf() * TAU; var rr := r * (0.7 + randf() * 0.5); var h := 0.2 + randf() * 1.2
 			spk.add(x + cos(a) * rr, y + h, z + sin(a) * rr, -cos(a) * rr * 5, -h * 3, -sin(a) * rr * 5, 0.19, 0.13, 0.04, [1.7, 0.4, 3.2], 1, [0.8, 0.1, 1.6], 0, 0, 0.06)
+		_fireball(x, y, z, r * 0.8, [2.4, 0.4, 4.4], [0.07, 0.015, 0.13], roundi(minf(6, 2 + r)), 0.7)
 		light(x, y + 0.6, z, r * 2 + 1, [1.6, 0.4, 3], 0.16); star.add(x, y + 0.6, z, 0, 0, 0, 0.14, 0.5 + r * 0.5, 0.1, [1.7, 0.6, 3.2], 1); ring(x, y + 0.12, z, r * 0.9, [1.2, 0.25, 2.5], 0.28)
 	elif kind == "frost":
 		glow(x, y + 0.3, z, r * 2, [1.6, 2.4, 3.4], 0.2)
 		sparks(x, y + 0.3, z, 14, 4, [1.6, 2.6, 3.6], 0.6, 0.1)
+		for q in roundi(minf(9, 3 + r * 2)):   # a breath of freezing mist that lies along the ground
+			var a := randf() * TAU; var v := r * (1.0 + randf())
+			alpha.add(x + cos(a) * r * 0.25, y + 0.25, z + sin(a) * r * 0.25, cos(a) * v, 0.3 + randf() * 0.6, sin(a) * v, 0.9 + randf() * 0.5, r * 0.35, r * 0.8, [0.74, 0.88, 1.0], 0.36, null, 0.1, 2.4, 0, randf() * 6, randf() - 0.5, 0.06)
 		ring(x, y + 0.1, z, r, [1.2, 2.2, 3.2], 0.5)
 	if big: _shake_at(minf(1.0, r * 0.1), x, z)
 

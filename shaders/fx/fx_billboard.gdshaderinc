@@ -1,10 +1,24 @@
 // V6.2 Billboards (game.js section 11) on the GPU: the CPU writes one row per particle when it is born, the shader flies it.
 // rows: 0 = (p0, birth) 1 = (v0, life) 2 = (s0, s1, grav/drag, misc)   COLOR = c0 (rgb, alpha)   CUSTOM = (c1 rgb, rot0)
 // grav/drag = round(grav * 100) + 5000 + drag / 10;  misc = atlas cell + 4 fadeIn(0.01) + 256 stretch(0.001) + 32768 (rotV / 0.02 + 255)
+//   smoke (FX_SMOKE) picks one of four billows by its turn and keeps both colours for the pixel; fire (FX_FIRE) plays 16 frames through its life
 #include "res://shaders/fx/fx_rows.gdshaderinc"
+#if defined(FX_SMOKE) || defined(FX_FIRE)
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+uniform float soft = 1.0;   // how softly it meets the ground and walls (0 = cut hard: Lite)
+varying float v_z;
+varying float v_s;
+varying float v_t;
+#endif
+#ifdef FX_SMOKE
+uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);   // toward the sun
+varying vec3 v_c0;
+varying vec3 v_c1;
+varying vec3 v_sun;   // toward the sun, turned the way the billow is turned
+#endif
 uniform sampler2D tex : filter_linear_mipmap, repeat_disable;
 uniform float now = 0.0;
-uniform int mode = 0;   // 1 = flat (lies on the ground), 2 = 2x2 atlas, 4 = smoke (alpha eats away from the rim)
+uniform int mode = 0;   // 1 = flat (lies on the ground), 2 = fire, 4 = smoke (each has its own shader)
 varying vec4 v_col;
 varying vec2 v_uv;
 
@@ -23,7 +37,14 @@ void vertex() {
 		v_col = vec4(mix(COLOR.rgb, INSTANCE_CUSTOM.rgb, t), a);
 		float size = mix(r2.x, r2.y, t), r = INSTANCE_CUSTOM.a + rotV * age;
 		v_uv = UV;
-		if ((mode & 2) != 0) v_uv = UV * 0.5 + vec2(mod(cell, 2.0), floor(cell * 0.5 + 0.01)) * 0.5;
+#ifdef FX_FIRE
+		size = mix(r2.x, r2.y, t * 0.45) * 1.45; if (sin(r * 91.0) > 0.0) v_uv.x = 1.0 - v_uv.x;   // (it burns out by its frames, it need not shrink)
+#endif
+#ifdef FX_SMOKE
+		cell = mod(floor(INSTANCE_CUSTOM.a * 37.0), 4.0); v_uv = clamp(UV, 0.004, 0.996) * 0.5 + vec2(mod(cell, 2.0), floor(cell * 0.5 + 0.01)) * 0.5;
+		size *= 1.0 + 0.25 * (1.0 - t) * smoothstep(0.0, 0.15, t);
+		v_c0 = COLOR.rgb; v_c1 = INSTANCE_CUSTOM.rgb; vec3 sv = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz; v_sun = vec3(sv.x * cos(r) + sv.y * sin(r), -sv.x * sin(r) + sv.y * cos(r), sv.z);
+#endif
 		vec2 q = VERTEX.xy;
 		q = vec2(q.x * cos(r) - q.y * sin(r), q.x * sin(r) + q.y * cos(r));
 		if ((mode & 1) != 0) {
@@ -37,13 +58,19 @@ void vertex() {
 			mv.xy += q * size;
 			float D = max(0.1, -mv.z);   // never let a particle smother the view
 			v_col.a *= smoothstep(0.8, 3.5, D) * (1.0 - smoothstep(0.7, 1.6, size / D));
+#if defined(FX_SMOKE) || defined(FX_FIRE)
+			v_z = -mv.z; v_s = size; v_t = t;
+#endif
 			POSITION = PROJECTION_MATRIX * mv;
 		}
 	}
 }
 
-float fx_alpha(vec4 t) {
-	float a = v_col.a * t.a;
-	if ((mode & 4) != 0) { float er = 0.05 + 0.58 * (1.0 - clamp(v_col.a * 2.3, 0.0, 1.0)); a = min(1.0, v_col.a * 0.95) * smoothstep(er, er + 0.28, t.a); }
-	return a;
+#if defined(FX_SMOKE) || defined(FX_FIRE)
+// 1 in the open, 0 where the picture's own surface cuts through it
+float fx_soft(vec2 suv, mat4 inv_p) {
+	if (soft < 0.5) return 1.0;
+	vec4 p = inv_p * vec4(suv * 2.0 - 1.0, textureLod(depth_tex, suv, 0.0).r, 1.0);
+	return smoothstep(0.0, 1.0, (-p.z / p.w - v_z) / (0.06 + v_s * 0.28));
 }
+#endif

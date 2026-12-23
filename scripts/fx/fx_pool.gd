@@ -7,8 +7,10 @@ extends RefCounted
 
 const SH_ADD := preload("res://shaders/fx/fx_billboard_add.gdshader")
 const SH_MIX := preload("res://shaders/fx/fx_billboard_mix.gdshader")
+const SH_SMOKE := preload("res://shaders/fx/fx_smoke.gdshader")
+const SH_FIRE := preload("res://shaders/fx/fx_fire.gdshader")
 const FLAT := 1
-const ATLAS := 2
+const ATLAS := 2              # fire: a sheet of frames
 const SMOKE := 4
 
 var fx: Node                 # the FX autoload (now, k, pri)
@@ -36,7 +38,7 @@ static func quad() -> QuadMesh:
 
 func _init(owner: Node, parent: Node, cap_: int, tex: Texture2D, additive: bool, mode := 0, mesh: Mesh = null) -> void:
 	fx = owner; cap = cap_
-	mat = ShaderMaterial.new(); mat.shader = SH_ADD if additive else SH_MIX
+	mat = ShaderMaterial.new(); mat.shader = SH_FIRE if mode == ATLAS else SH_SMOKE if mode == SMOKE else SH_ADD if additive else SH_MIX
 	mat.set_shader_parameter("tex", tex); mat.set_shader_parameter("mode", mode)
 	order = 6 if additive else 5
 	mat.render_priority = order

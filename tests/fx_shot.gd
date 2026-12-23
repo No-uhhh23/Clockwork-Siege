@@ -57,6 +57,20 @@ func _init() -> void:
 	for i in 24:
 		FX.update(dt); await process_frame
 	root.get_texture().get_image().save_png(out.path_join("fx_b.png"))
+	# a closer look at five moments of one of each: --close
+	if "--close" in OS.get_cmdline_user_args():
+		FX.clear()
+		for q in 5:
+			var zc := -52.0
+			FX.clear(); for i in 3: FX.update(dt)
+			for p in [[-9.0, 2.2, "fire"], [-3.5, 3.4, "blast"], [2.5, 2.0, "magic"], [6.5, 2.0, "void"], [10.5, 2.0, "frost"]]:
+				FX.explosion(p[0], W.height(p[0], zc) + 0.3, zc, p[1], p[2]); GRn.blast(p[0], W.height(p[0], zc) + 0.3, zc, p[1], p[2], null)
+			FX.fire(-13.5, W.height(-13.5, zc), zc, 10, 1.3, 1.1); FX.smoke(14.5, W.height(14.5, zc) + 0.4, zc, 7, 1.6)
+			for i in [3, 9, 18, 32, 52][q]: FX.update(dt)
+			FX.bolt(-6.2, W.height(-6.2, zc) + 12, zc, -6.2, W.height(-6.2, zc) + 0.3, zc, [1.6, 2.4, 4.0], 0.13, 0.3, 3)
+			FX.beam(-14, 5.2 + W.height(0, zc), zc + 3, 14, 5.6 + W.height(0, zc), zc + 3, 0.16, [4, 1.8, 0.4], 0.5); FX.ring_train(-14, 5.2 + W.height(0, zc), zc + 3, 14, 5.6 + W.height(0, zc), zc + 3, 1.0, [4, 1.8, 0.4], 0.4)
+			for i in 6: FX.update(dt); await process_frame
+			root.get_texture().get_image().save_png(out.path_join("fx_c%d.png" % q))
 	print("ground marks ", root.get_node("Ground").n, " has_h ", root.get_node("Ground")._has_h, " vis ", root.get_node("Ground").mm.visible_instance_count if root.get_node("Ground").mm else -1)
 	print("FX SHOT saved ", out, " live: add ", FX.add.live(), " spk ", FX.spk.live(), " alpha ", FX.alpha.live(), " flame ", FX.flame.live(), " rib ", FX.rib.n, " keys ", FX.keys.n)
 	quit()

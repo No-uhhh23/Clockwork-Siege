@@ -4,6 +4,7 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform, fog_disabled;
 #include "res://shaders/fx/fx_rows.gdshaderinc"
+#include "res://shaders/ks_noise.gdshaderinc"
 uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D ks_height;   // World.H (225 x 225 from -112, 1 m), set by Ground
 uniform float now = 0.0;
@@ -35,7 +36,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 t = texture(atlas, v_uv).rgb; float n = fract(sin(dot(floor(v_w * 19.0), vec2(127.1, 311.7))) * 43758.5453);
+	vec3 t = texture(atlas, v_uv).rgb; float n = ks_noise2(v_w * 19.0);
 	float a = min(1.0, t.r * (0.86 + 0.28 * n)) * v_c.a, d = t.b * v_c.a;
 	vec3 col = mix(v_c.rgb * (0.75 + 0.5 * n), v_c.r > 0.4 ? vec3(0.8, 0.92, 1.0) : vec3(0.26, 0.2, 0.135) * (0.75 + 0.5 * n), clamp(d - a * 0.35, 0.0, 1.0));
 	float cov = max(a * 0.88, d * 0.8); vec3 gl = v_g * t.g * (0.72 + 0.28 * sin(now * 8.0 + v_w.x * 3.1 + v_w.y * 2.3));
