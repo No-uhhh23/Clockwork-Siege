@@ -11,7 +11,7 @@ const REGIONS := {"spring": LAND + ["house", "well", "cart", "field"], "autumn":
 const VARIANTS := {"rock": 4, "stones": 3, "basalt": 3, "ember": 2, "house": 3, "ruinhouse": 3, "ruinwall": 3, "banner": 2, "hut": 2, "field": 2}
 const FAR := ["basalt", "ember", "house", "hut", "ruinhouse", "ruinwall", "lantern"]
 ## what each realm builds with: timber, plaster, roof, trim (bridges' and gates' lacquer), stone, banner cloth 1 and 2, crest
-const PAL := {"spring": ["#5b3d28", "#efe6d0", "#8c7244", "#c23b26", "#8d8a84", "#b5261e", "#f1ead8", "#f1ead8"], "autumn": ["#54361f", "#ead9b8", "#86613a", "#b8371f", "#8a7f72", "#d98f1f", "#243056", "#f3e6c8"],
+const PAL := {"spring": ["#5b3d28", "#efe6d0", "#8c7244", "#a8281a", "#8d8a84", "#b5261e", "#f1ead8", "#f1ead8"], "autumn": ["#54361f", "#ead9b8", "#86613a", "#9c2a18", "#8a7f72", "#d98f1f", "#243056", "#f3e6c8"],
 	"jungle": ["#6a4c2c", "#cdbb8c", "#77703c", "#9c3322", "#6f7a62", "#d3a22c", "#1f5a4a", "#efe3bf"], "winter": ["#4a3427", "#e4e3de", "#7d6a58", "#a83226", "#868d98", "#27437e", "#eef2f8", "#eef2f8"],
 	"ruins": ["#4a4038", "#cfc6b2", "#4d5157", "#7c4a3a", "#8f897c", "#6b2f2a", "#cbbf9f", "#cbbf9f"], "ash": ["#241b19", "#4a3f3a", "#2b2524", "#3a2422", "#413a39", "#a3261a", "#1a1416", "#e8a24a"], "volcano": ["#241b19", "#4a3f3a", "#2b2524", "#3a2422", "#413a39", "#a3261a", "#1a1416", "#e8a24a"]}
 
@@ -106,34 +106,54 @@ func burnt() -> bool: return reg in ["ash", "volcano"]
 func wall(a: Vector2, b: Vector2, y0: float, y1: float, th := 0.14, broken := 0.0, gap := -1.0) -> void:
 	var L := a.distance_to(b); var K: Transform3D = B.T; var d := (b - a) / L; B.T = K * Transform3D(Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(-d.y, 0, d.x)), Vector3(a.x, y0, a.y))
 	if broken == 0.0: B.box(Vector3(L * 0.5, (y1 - y0) * 0.5, 0), Vector3(L, y1 - y0, th), 0.01); B.T = K; return
-	var P2 := PackedVector2Array(); var x := 0.0; var h := rf(1.0 - broken * 0.5, 1.0); var H := y1 - y0; var z := th * 0.5
-	while true:
-		var q := h; if gap >= 0.0: q = minf(h, 0.10 + maxf(0.0, absf(x / L - gap) - 0.07) * 4.0)
-		P2.append(Vector2(x, H * q)); if x >= L: break
-		var st := rf(0.10, 0.34) if not far else 0.6
-		if rf(0, 1) < 0.3: x = minf(L, x + 0.04); h = clampf(h + rf(-0.28, 0.24), 1.0 - broken, 1.0)   # a piece has come away
-		else: x = minf(L, x + st); h = clampf(h + rf(-0.10, 0.08), 1.0 - broken, 1.0)
-	B._new()
-	for i in P2.size() - 1:
-		var p := P2[i]; var r := P2[i + 1]
-		B.quad(Vector3(p.x, 0, z), Vector3(r.x, 0, z), Vector3(r.x, r.y, z), Vector3(p.x, p.y, z)); B.quad(Vector3(r.x, 0, -z), Vector3(p.x, 0, -z), Vector3(p.x, p.y, -z), Vector3(r.x, r.y, -z))
-	for e in [[P2[0], -1.0], [P2[-1], 1.0]]: var p: Vector2 = e[0]; var s: float = e[1]; B.quad(Vector3(p.x, 0, z * s), Vector3(p.x, 0, -z * s), Vector3(p.x, p.y, -z * s), Vector3(p.x, p.y, z * s))
-	var c: Color = B.col; var k: int = B.cls; B.mat("#8a6a4a" if not burnt() else "#3a2c26", 7, 0.98); B._new()   # the clay and straw inside
-	for i in P2.size() - 1: var p := P2[i]; var r := P2[i + 1]; B.quad(Vector3(p.x, p.y, z), Vector3(r.x, r.y, z), Vector3(r.x, r.y, -z), Vector3(p.x, p.y, -z))
+	# a mud wall crumbles in soft heaps, not like torn paper: the clay core stands a little higher than the plaster that has dropped off it, and bamboo laths stick out
+	var H := y1 - y0; var n := maxi(4, roundi(L / (0.16 if not far else 0.55))); var ph := rf(0, 40); var core := PackedVector2Array(); var skin2 := [PackedVector2Array(), PackedVector2Array()]
+	for i in n + 1:
+		var x := L * i / n; var w := 0.5 + 0.30 * sin(x * 1.9 + ph) + 0.20 * sin(x * 4.3 + ph * 2.0); var h := 1.0 - broken * smoothstep(0.25, 0.85, w)
+		if gap >= 0.0: h = minf(h, 0.12 + 0.95 * smoothstep(0.05, 0.36, absf(x / L - gap)))
+		h = clampf(h + rf(-0.018, 0.018) + 0.02 * sin(x * 13.0 + ph), 0.06, 1.0); core.append(Vector2(x, H * h))
+		for sd in 2: var drop := (0.05 + 0.20 * maxf(0.0, sin(x * 2.7 + ph + sd * 2.0)) + rf(0.0, 0.03)) * minf(1.0, (1.0 - h) * 8.0 + 0.15); skin2[sd].append(Vector2(x, maxf(0.04, H * (h - drop))))
+	var c: Color = B.col; var k: int = B.cls
+	var slab := func(Q: PackedVector2Array, z0: float, z1: float) -> void:
+		B._new()
+		for i in Q.size() - 1:
+			var p := Q[i]; var r := Q[i + 1]; var bv := minf(0.05, (z1 - z0) * 0.35)   # a rounded top
+			B.quad(Vector3(p.x, 0, z1), Vector3(r.x, 0, z1), Vector3(r.x, r.y - bv, z1), Vector3(p.x, p.y - bv, z1)); B.quad(Vector3(r.x, 0, z0), Vector3(p.x, 0, z0), Vector3(p.x, p.y - bv, z0), Vector3(r.x, r.y - bv, z0))
+			B.quad(Vector3(p.x, p.y - bv, z1), Vector3(r.x, r.y - bv, z1), Vector3(r.x, r.y, z1 - bv), Vector3(p.x, p.y, z1 - bv)); B.quad(Vector3(p.x, p.y, z1 - bv), Vector3(r.x, r.y, z1 - bv), Vector3(r.x, r.y, z0 + bv), Vector3(p.x, p.y, z0 + bv)); B.quad(Vector3(p.x, p.y, z0 + bv), Vector3(r.x, r.y, z0 + bv), Vector3(r.x, r.y - bv, z0), Vector3(p.x, p.y - bv, z0))
+		for e in [[Q[0], -1.0], [Q[-1], 1.0]]: var p: Vector2 = e[0]; var a0 := z1 if e[1] > 0 else z0; var a1 := z0 if e[1] > 0 else z1; B.quad(Vector3(p.x, 0, a0), Vector3(p.x, 0, a1), Vector3(p.x, p.y, a1), Vector3(p.x, p.y, a0))
+	B.mat("#7d6044" if not burnt() else "#3a2c26", 7, 0.98); slab.call(core, -th * 0.30, th * 0.30)
+	B.mat(c, k, 0.95); slab.call(skin2[0], th * 0.22, th * 0.5); slab.call(skin2[1], -th * 0.5, -th * 0.22)
+	if not far:
+		B.mat("#8f7a4a" if not burnt() else "#2a201c", 3, 0.85)
+		for i in range(1, core.size() - 1): if core[i].y < H * 0.86 and i % 2 == 0: B.beam(Vector3(core[i].x, core[i].y - 0.1, 0), Vector3(core[i].x + rf(-0.05, 0.05), minf(H, core[i].y + rf(0.08, 0.34)), rf(-0.03, 0.03)), 0.028, 0.028, 0.0)
 	B.mat(c, k, 0.95); B.T = K
 
 ## a paper window: its glowing sheet and lattice, w x h, facing +z at c
 func shoji(c: Vector3, w: float, h: float, nx: int, ny: int, g := 0.35, yaw := 0.0) -> void:
 	var K: Transform3D = B.T; B.T = B.T * Transform3D(Basis(Vector3.UP, yaw), c)
-	B.mat("#ffe7b4", 0, 0.9, 0.0, g); B.box(Vector3(0, 0, -0.01), Vector3(w, h, 0.02), 0.0)
+	g *= {"winter": 1.7, "autumn": 1.35, "jungle": 1.2}.get(reg, 1.0) as float; var foot := h * 0.27 if h > 1.0 else 0.0   # tall ones are doors: boards below, paper above
+	if far: B.mat("#ffd9a0", 0, 0.9, 0.0, g); B.box(Vector3(0, foot * 0.5, -0.01), Vector3(w, h - foot, 0.02), 0.0)
+	else:   # sheet by sheet: aged paper, a patched one here and there, the lamp stronger in the middle
+		for i in nx: for j in ny:
+			var u := (i + 0.5) / nx - 0.5; var v := (j + 0.5) / ny - 0.5; var lamp := g * (1.35 - 1.5 * (u * u + v * v * 0.8)); var old := rf(0, 1)
+			B.mat(Color("#ffdca6").lerp(Color("#e9b878"), old * 0.6) if old < 0.93 else Color("#fff2d8"), 0, 0.9, 0.0, lamp); B.box(Vector3(u * w, foot * 0.5 + v * (h - foot), -0.01), Vector3(w / nx, (h - foot) / ny, 0.02), 0.0)
+	if foot > 0.0: wood("#6b4a30" if not burnt() else ""); B.box(Vector3(0, -h * 0.5 + foot * 0.5, 0.0), Vector3(w, foot, 0.05), 0.0)
 	wood()
 	if not far:
+		if foot > 0.0: B.box(Vector3(0, -h * 0.5 + foot, 0.03), Vector3(w, 0.06, 0.05), 0.0)
 		for i in nx + 1: B.box(Vector3(-w / 2 + w * i / nx, 0, 0.02), Vector3(0.035 if i % nx else 0.07, h, 0.035), 0.0)
-		for i in ny + 1: B.box(Vector3(0, -h / 2 + h * i / ny, 0.02), Vector3(w, 0.035 if i % ny else 0.07, 0.03), 0.0)
+		for i in ny + 1: B.box(Vector3(0, -h / 2 + foot + (h - foot) * i / ny, 0.02), Vector3(w, 0.035 if i % ny else 0.07, 0.03), 0.0)
 	B.T = K
 
 func thatch(half: Vector2, y0: float, y1: float, rx: float) -> void:
-	B.mat(P[2], 7, 0.95); B.jit = 0.03; B.roof(half, y0, y1, rx, 0.12, 0.05, 0.30, 4 if not far else 2, 4 if not far else 1); B.jit = 0.06
+	B.jit = 0.03
+	if far: B.mat(P[2], 7, 0.95); B.roof(half, y0, y1, rx, 0.12, 0.05, 0.30, 2, 1)
+	else:   # laid in courses, each cut off square below and a little darker at its lip
+		for q in 4:
+			var t := q / 4.0; var hf := Vector2(lerpf(half.x, rx, t * 0.86), lerpf(half.y, 0.1, t * 0.86)); var y := lerpf(y0, y1, lerpf(t, t * t, 0.12) * 0.88)
+			B.mat(Color(P[2]).darkened(0.30), 7, 0.95); B.roof(hf * 0.985, y - 0.02, y1 - 0.03, rx * 0.97, 0.12, 0.05, 0.30 if q == 0 else 0.10, 1, 8)
+			B.mat(Color(P[2]).darkened(rf(0.0, 0.07)), 7, 0.95); B.roof(hf, y + 0.045, y1 + 0.02 - 0.015 * (3 - q), rx, 0.12, 0.06, 0.13 if q == 0 else 0.07, 3, 10)
+	B.jit = 0.06
 	B.mat(Color(P[2]).darkened(0.25), 7, 0.95)
 	if not far:   # the ridge: bundled straw held down by crossed poles
 		B.tube([Vector3(-rx - 0.18, y1 + 0.05, 0), Vector3(0, y1 + 0.02, 0), Vector3(rx + 0.18, y1 + 0.05, 0)], 0.2, 0.2, 8); wood()
@@ -150,12 +170,29 @@ func white(half: Vector2, y0: float, y1: float, rx: float) -> void:   # a winter
 
 func tiles(half: Vector2, y0: float, y1: float, rx: float) -> void:
 	B.mat(P[2] if reg == "ruins" else "#3f4650", 6, 0.6); B.jit = 0.03; B.roof(half, y0, y1, rx, 0.35, 0.22, 0.14, 5 if not far else 2, 6 if not far else 1); B.jit = 0.06
+	if not far: rolls(half, y0, y1, rx, 0.35, 0.22)
 	B.mat("#343a43" if reg != "ruins" else "#44474b", 5, 0.6); B.box(Vector3(0, y1 + 0.08, 0), Vector3(rx * 2.0 + 0.3, 0.26, 0.24), 0.05)
 	if not far:
 		for sx: float in [-1.0, 1.0]:
 			B.ico(Vector3(sx * (rx + 0.2), y1 + 0.18, 0), Vector3(0.16, 0.24, 0.17), 1)
 			for sz: float in [-1.0, 1.0]: B.tube([Vector3(sx * rx, y1 + 0.02, 0), Vector3(sx * lerpf(rx, half.x, 0.5), lerpf(y1, y0, 0.60), sz * half.y * 0.5), Vector3(sx * half.x * 0.99, y0 + 0.22, sz * half.y * 0.99)], 0.10, 0.08, 6)
 	if snow(): white(half, y0 + 0.05, y1 + 0.05, rx)
+
+## the round tiles that cover the joints: a roll down the slope every hand's breadth, on a roof made with Kit.roof(half, y0, y1, rx, sag, lift)
+func rolls(half: Vector2, y0: float, y1: float, rx: float, sag: float, lift: float, step := 0.27) -> void:
+	B.mat(P[2] if reg == "ruins" else "#4a525e", 6, 0.55); B.jit = 0.07
+	for ax in 2:
+		var e := half.x if ax == 0 else half.y; var n := roundi(e * 2.0 / step)
+		for i in n:
+			var p := -e + (i + 0.5) * e * 2.0 / n; var top := 1.0 if ax == 0 and absf(p) <= rx else ((half.x - absf(p)) / (half.x - rx) if ax == 0 else 1.0 - absf(p) / half.y)
+			if top < 0.08: continue
+			for sd: float in [-1.0, 1.0]:
+				var L := []
+				for j in 5:
+					var t := top * j / 4.0; var k := minf(1.0, absf(p) / lerpf(e, rx if ax == 0 else 0.02, t)); var y := lerpf(y0, y1, lerpf(t, t * t, sag)) + lift * k * k * k * (1.0 - t) * (1.0 - t) + 0.015
+					L.append(Vector3(p, y, sd * lerpf(half.y, 0.02, t)) if ax == 0 else Vector3(sd * lerpf(half.x, rx, t), y, p))
+				L[0] += (L[0] - L[1]).normalized() * 0.03; B.tube(L, 0.066, 0.058, 7)
+	B.jit = 0.06
 
 func _house() -> ArrayMesh:   # farmhouses: 0 thatch, 1 tiles with a porch roof, 2 thatch with a lean-to and a rack
 	var W := 2.2; var D := 1.45; var tp := 2.15
@@ -310,7 +347,7 @@ func ring(r0: float, r1: float, y0: float, y1: float, n := 32) -> void:
 	B.skin(g, true, false)
 
 func _gear() -> ArrayMesh:   # the wheel that lies in an empty plot and turns when it may be built on (its middle is y = 0)
-	B.jit = 0.03; B.mat("#c0903f" if not burnt() else "#8a5630", 1, 0.38, 0.9); gear(Transform3D.IDENTITY, 1.56, 0.10, 16, 0.24, 5)
+	B.jit = 0.03; B.mat("#96682a" if not burnt() else "#7a4a2a", 1, 0.5, 0.85); gear(Transform3D.IDENTITY, 1.56, 0.10, 16, 0.24, 5)
 	B.mat("#7d5524", 1, 0.45, 0.9); gear(Transform3D(Basis.IDENTITY, Vector3(0, 0.035, 0)), 0.82, 0.07, 10, 0.3, 0); B.mat("#3a3230", 1, 0.5, 0.8); B.turn(Vector3(0, -0.05, 0), [[0, 0.22], [0.14, 0.22], [0.19, 0.12]], 10)
 	return B.done(12, 0.6, 32.0)
 
@@ -384,8 +421,8 @@ func lintel(c: String) -> void:
 		var x := -3.2 + k * 0.8; var y := func(q: float) -> float: return 4.45 + 0.34 * pow(absf(q) / 3.2, 2.4)
 		B.mat(c, 2, 0.6); B.beam(Vector3(x, y.call(x), 0), Vector3(x + 0.8, y.call(x + 0.8), 0), 0.34, 0.26, 0.02); B.mat("#241d1d", 2, 0.6); B.beam(Vector3(x * 1.03, y.call(x) + 0.2, 0), Vector3((x + 0.8) * 1.03, y.call(x + 0.8) + 0.2, 0), 0.5, 0.14, 0.02)
 		if snow(): B.mat("#f3f8ff", 0); B.beam(Vector3(x * 1.02, y.call(x) + 0.33, 0), Vector3((x + 0.8) * 1.02, y.call(x + 0.8) + 0.33, 0), 0.46, 0.14, 0.05)
-	B.mat("#e6d6a4", 7, 0.95); B.tube([Vector3(-2.0, 3.35, 0.16), Vector3(-1.0, 3.12, 0.2), Vector3(0, 3.04, 0.22), Vector3(1.0, 3.12, 0.2), Vector3(2.0, 3.35, 0.16)], 0.09, 0.09, 7)   # the straw rope and its paper streamers
-	B.mat("#f7f3ea", 9); for i in 4: var x := -1.35 + i * 0.9; for k in 3: B.box(Vector3(x + (0.05 if k % 2 else -0.05), 2.95 - k * 0.17, 0.22), Vector3(0.14, 0.19, 0.012), 0.0, Vector3(0, 0, 0.25 * (1 if k % 2 else -1)))
+	B.mat("#c9b27a" if not burnt() else "#4a382a", 7, 0.95); B.tube([Vector3(-2.0, 3.35, 0.16), Vector3(-1.0, 3.12, 0.2), Vector3(0, 3.04, 0.22), Vector3(1.0, 3.12, 0.2), Vector3(2.0, 3.35, 0.16)], 0.09, 0.09, 7)   # the straw rope and its paper streamers
+	B.mat("#f0e9da" if not burnt() else "#6a5648", 9); for i in 4: var x := -1.35 + i * 0.9; for k in (3 if not burnt() else [3, 1, 2, 1][i]): B.box(Vector3(x + (0.05 if k % 2 else -0.05), 2.95 - k * 0.17, 0.22), Vector3(0.14, 0.19, 0.012), 0.0, Vector3(0, 0, 0.25 * (1 if k % 2 else -1)))
 
 func _well() -> ArrayMesh:
 	B.jit = 0.1; B.mat(P[4], 5, 0.95); for k in 3: for i in 9: wedge((i + 0.03 + k * 0.5) / 9.0 * TAU, (i + 0.97 + k * 0.5) / 9.0 * TAU, 0.68, 0.98, -0.2 + k * 0.32, 0.11 + k * 0.32, 0.04)
