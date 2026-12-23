@@ -1649,7 +1649,9 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Chains of bursts** (blood blooms: Crimson Tide, Blood Moon; Ash's explosions): every burst set off by a kill goes through `Combat.chain_burst`: 5 a step at once, 30 more wait their
   turn, so a chain rolls through the crowd instead of taking 200 ms in one step. The moon lance fires at most twice a second. Send any new "on kill, burst" effect through it.
 - Tests: `tests/muzzle_test.gd` (every shooting form and vow, by itself and by hand: heard, seen at the muzzle, does damage, marks the ground; `--part=0/4`; pictures with `--shots`),
-  `tests/shafts_test.gd` (caps and fading).
+  `tests/shafts_test.gd` (caps and fading), `tests/troop_shots_test.gd` (the 38 kinds of barracks men who shoot; `--part=0/2`).
+- **Barracks men**: a gun without `proj` in the data (teppo's line) and ninja stars played the magic "cast"; now the rifle and capStar. The lightning men's first stroke marks the ground.
+  In data/towers.json teppo's `parent` (bushi) is not the form that offers it (yari does): walk `next`, not Possess.form_path, to reach a barracks form in a test.
 
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and

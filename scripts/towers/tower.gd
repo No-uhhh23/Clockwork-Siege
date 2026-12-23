@@ -926,7 +926,7 @@ func shoot(kind: String, a: Vector3, speed: float, dmg: float, o: Dictionary = {
 	if fx.get("eliteBonus") and tg != null and KsU.size(tg) in ["L", "XL", "XXL", "BOSS"]: d *= 1 + float(fx.eliteBonus)
 	var tracer: Variant = null
 	if (possessed or volley_t > 0) and trail == null:
-		tracer = [3.4, 2.1, 0.7] if kind == "bullet" or kind == "pellet" else [0.13, 0.12, 0.1]   # (an arrow drags a breath of air, not a laser)
+		tracer = [3.4, 2.1, 0.7] if kind == "bullet" else [1.1, 0.6, 0.18] if kind == "pellet" else [0.13, 0.12, 0.1]   # (an arrow drags a breath of air, not a laser)
 	var p: Object = KsU.combat().fire({"kind": kind, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x, "ty": a.y, "tz": a.z, "target": tg, "speed": speed, "dmg": d, "dtype": st.get("dtype", "pierce"), "src": self,
 		"pierce": o.get("pierce", 1), "homing": o.get("homing", 0), "splash": st.get("splash", 0), "st": st, "fx": fx, "crit": st.get("crit"), "spread": o.get("spread", 0), "manual": o.get("manual", false), "range": o.get("range", range_() + 3),
 		"trail": trail, "spin_v": 14.0 if kind == "talisman" or kind == "shuriken" else 0.0, "end_blast": fx.get("endBlast"), "line_zap": fx.get("lineZap"), "tracer": tracer, "dir": bore_dir(), "weak": o.get("weak", false)})
