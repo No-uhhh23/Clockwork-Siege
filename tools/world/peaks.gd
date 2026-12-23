@@ -38,8 +38,10 @@ func _ring(reg: String) -> void:
 		na = NA / 2   # soft hills need fewer points
 		for i in 20:   # families of rock: a great one and one or two smaller at its side, some near and some far
 			var a := (i + R.randf_range(-0.35, 0.35)) / 20.0 * TAU; var d := R.randf_range(2380, 2680) if i % 2 else R.randf_range(2900, 3350); var c: Vector2 = Vector2(cos(a), sin(a)) * d; var big: float = R.randf_range(0.6, 1.0) * d / 2700.0
-			towers.append([c.x, c.y, 165.0 * big, 760.0 * big])
-			for q in 1 + i % 2: var o: Vector2 = Vector2(-sin(a), cos(a)) * (1.0 if (q + i) % 2 else -1.0) * R.randf_range(240, 420) * big; var k := R.randf_range(0.42, 0.72); towers.append([c.x + o.x, c.y + o.y, 165.0 * big * lerpf(k, 1.0, 0.3), 760.0 * big * k])
+			towers.append([c.x, c.y, 125.0 * big, 720.0 * big])
+			for q in 2:   # one or both shoulders grown together with the great one, the other apart
+				var k := R.randf_range(0.5, 0.86); var o: Vector2 = Vector2(-sin(a), cos(a)).rotated(R.randf_range(-0.6, 0.6)) * (1.0 if (q + i) % 2 else -1.0) * (R.randf_range(95, 135) if q == 0 or i % 3 == 0 else R.randf_range(250, 400)) * big
+				towers.append([c.x + o.x, c.y + o.y, 125.0 * big * lerpf(k, 1.0, 0.3), 720.0 * big * k])
 	const NR := 22; var H := []
 	var at := func(i: int, j: int) -> Vector2: var a := (i + 0.5 * (j % 2)) / na * TAU; var r := 2150.0 + 1650.0 * j / NR; return Vector2(cos(a) * r, sin(a) * r)
 	for j in NR + 1:
@@ -73,7 +75,7 @@ func _mesh(path: String, na: int, nr: int, at: Callable, H: Array, lava: Callabl
 
 ## one tower of limestone (t = x, z, radius, height): sheer, waisted sides with bulges and gullies, a round wooded crown, scree at its foot
 func _karst(t: Array, top: float, P: PackedVector3Array, N: PackedVector3Array, C: PackedColorArray, I: PackedInt32Array) -> void:
-	const S := 14; const V := [[0.0, 1.55], [0.1, 1.16], [0.24, 0.98], [0.45, 0.9], [0.64, 0.86], [0.78, 0.74], [0.88, 0.57], [0.95, 0.36], [0.99, 0.16], [1.0, 0.0]]
+	const S := 12; const V := [[0.0, 1.55], [0.1, 1.16], [0.24, 0.98], [0.45, 0.9], [0.64, 0.86], [0.78, 0.74], [0.88, 0.57], [0.95, 0.36], [0.99, 0.16], [1.0, 0.0]]
 	var o := P.size(); var lean: Vector2 = Vector2.from_angle(R.randf() * TAU) * t[2] * 0.22; var long := R.randf_range(0.72, 1.0); var turn := R.randf() * TAU; var sd := R.randf() * 5000.0
 	for j in V.size():
 		var u: float = V[j][0]
@@ -84,7 +86,7 @@ func _karst(t: Array, top: float, P: PackedVector3Array, N: PackedVector3Array, 
 			var r: float = t[2] * V[j][1] * (1.0 + g * 0.8 * lerpf(0.5, 1.0, side) + f * 0.2 * side)
 			var p: Vector2 = Vector2(e.x * r, e.y * r * long).rotated(turn) + lean * u * u
 			P.append(Vector3(t[0] + p.x, t[3] * u - 30.0 * (1.0 - u), t[1] + p.y)); N.append(Vector3.ZERO)
-			var wood := maxf(smoothstep(0.7, 0.9, u + g * 0.35), smoothstep(0.16, 0.42, g) * 0.8)   # woods hold on the crown and the ledges, bare cliffs between
+			var wood := maxf(smoothstep(0.5, 0.82, u + g * 0.5), smoothstep(0.08, 0.32, g) * 0.9)   # woods hold on the crown and the ledges, bare cliffs between
 			C.append(Color(clampf(0.7 + g * 0.9 + f * 0.7, 0.0, 1.0), 0.0, lerpf(1.0, 0.0, wood)))
 	for j in V.size() - 1:
 		for i in S:
