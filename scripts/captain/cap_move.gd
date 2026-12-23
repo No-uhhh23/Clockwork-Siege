@@ -209,18 +209,20 @@ func floor_at(px: float, pz: float, y: float) -> float:
 	return g
 
 ## the bare land under him (ledges, decks and boulders are climbed in a few frames; the land itself he never sinks into)
-func _land() -> float:
+func _land() -> float: return _land_at(C.x, C.z)
+func _land_at(px: float, pz: float) -> float:
 	var W: Node = C._n("World")
-	return W.height(C.x, C.z) if W and W.has_method("height") else -1e9
+	return W.height(px, pz) if W and W.has_method("height") else -1e9
 
 ## his height for this step. Returns how fast he came down when he lands, else 0
 func height(dt: float) -> float:
 	var gy := floor_at(C.x, C.z, C.y)
 	var run := Vector2(C.x - _hx, C.z - _hz).length()   # the ground covered: a dash up a slope too, not only his run
 	if run > 3.0: run = 0.0   # (put somewhere else)
+	var was := _land_at(_hx, _hz) if run > 0.5 else INF
 	_hx = C.x; _hz = C.z
 	if not C.air:
-		if C.y - gy <= maxf(0.45, run * 1.2):   # up a step or down a slope: his feet stay on it
+		if C.y - gy <= maxf(0.45, minf(run * 0.6, was - _land() + 0.2)):   # up a step or down a slope: his feet stay on it (a dash off a ledge or a very steep bank falls: it dropped him 2 m in one step)
 			C.y = move_toward(C.y, gy, maxf(6.0 * dt, run * 1.1)) if absf(gy - C.y) < 2.0 else gy   # (a ledge is climbed in a few frames, not in one)
 			C.y = maxf(C.y, minf(gy, _land()) - 0.3)   # on the steepest banks never deeper than his ankles
 			C.vy = 0.0
