@@ -133,12 +133,12 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, th := 0.14, broken := 0.
 	for i in n + 1:
 		var x := L * i / n; var j := 0
 		while j < kn.size() - 2 and kn[j + 1].x < x: j += 1
-		var u := clampf((x - kn[j].x) / (kn[j + 1].x - kn[j].x), 0.0, 1.0); var h := lerpf(kn[j].y, kn[j + 1].y, smoothstep(0.30, 0.70, u))
+		var u := clampf((x - kn[j].x) / (kn[j + 1].x - kn[j].x), 0.0, 1.0); var h := lerpf(kn[j].y, kn[j + 1].y, clampf(roundf(u * 3.0) / 3.0 + rf(-0.07, 0.07), 0.0, 1.0))   # it goes down in broken steps
 		if gap >= 0.0: h = minf(h, 0.14 + 0.95 * smoothstep(0.04, 0.42, absf(x / L - gap) + rf(-0.02, 0.02)))
-		h = clampf(h + (rf(-0.045, 0.02) if not far else 0.0), 0.06, 1.0); core.append(Vector2(x, H * h))
+		h = clampf(h + (rf(-0.075, 0.02) if not far else 0.0), 0.06, 1.0); core.append(Vector2(x, H * h))
 		for sd in 2:   # the plaster has let go in plates: its edge jumps, and hangs lower the more the wall has lost
-			if rf(0, 1) < 0.38: dr[sd] = rf(0.03, 0.20) * minf(1.0, (1.0 - h) * 5.0 + 0.25)
-			skin2[sd].append(Vector2(x, maxf(0.04, H * (h - dr[sd] - rf(0.0, 0.025)))))
+			if rf(0, 1) < 0.45: dr[sd] = rf(0.02, 0.30) * minf(1.0, (1.0 - h) * 5.0 + 0.3)
+			skin2[sd].append(Vector2(x, maxf(0.04, H * (h - dr[sd] - rf(0.0, 0.05)))))
 	var c: Color = B.col; var k: int = B.cls
 	var slab := func(Q: PackedVector2Array, z0: float, z1: float, side := 0) -> void:   # side: a skin on the core shows one side only
 		B._new()
@@ -148,10 +148,25 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, th := 0.14, broken := 0.
 			if side <= 0: B.quad(Vector3(r.x, 0, z0), Vector3(p.x, 0, z0), Vector3(p.x, p.y - bv, z0), Vector3(r.x, r.y - bv, z0)); if side == 0: B.quad(Vector3(p.x, p.y, z0 + bv), Vector3(r.x, r.y, z0 + bv), Vector3(r.x, r.y - bv, z0), Vector3(p.x, p.y - bv, z0))
 			B.quad(Vector3(p.x, p.y, z1 - bv), Vector3(r.x, r.y, z1 - bv), Vector3(r.x, r.y, z0 + bv), Vector3(p.x, p.y, z0 + bv))
 		for e in [[Q[0], -1.0], [Q[-1], 1.0]]: var p: Vector2 = e[0]; var a0 := z1 if e[1] > 0 else z0; var a1 := z0 if e[1] > 0 else z1; B.quad(Vector3(p.x, 0, a0), Vector3(p.x, 0, a1), Vector3(p.x, p.y, a1), Vector3(p.x, p.y, a0))
-	if far: B.mat(c, k, 0.95); slab.call(core, -th * 0.5, th * 0.5); B.T = K; return   # from afar: plaster only
+	if far:   # from afar: plaster, and the brown clay along the broken edge
+		var z := th * 0.5
+		for part in 2:
+			B.mat(c if part == 0 else (Color("#5e4c3a") if not burnt() else Color("#3a2c26")), k if part == 0 else 7, 0.95); B._new()
+			for i in core.size() - 1:
+				var p := core[i]; var r := core[i + 1]; var pm := maxf(0.03, p.y - 0.26 * minf(1.0, (1.0 - p.y / H) * 4.0 + 0.35)); var rm := maxf(0.03, r.y - 0.26 * minf(1.0, (1.0 - r.y / H) * 4.0 + 0.35))
+				var y0a := 0.0 if part == 0 else pm; var y0b := 0.0 if part == 0 else rm; var y1a := pm if part == 0 else p.y; var y1b := rm if part == 0 else r.y
+				B.quad(Vector3(p.x, y0a, z), Vector3(r.x, y0b, z), Vector3(r.x, y1b, z), Vector3(p.x, y1a, z)); B.quad(Vector3(r.x, y0b, -z), Vector3(p.x, y0a, -z), Vector3(p.x, y1a, -z), Vector3(r.x, y1b, -z))
+				if part == 1: B.quad(Vector3(p.x, p.y, z), Vector3(r.x, r.y, z), Vector3(r.x, r.y, -z), Vector3(p.x, p.y, -z))
+		B.mat(c, k, 0.95); B.T = K; return
 	B.mat("#5e4c3a" if not burnt() else "#3a2c26", 7, 0.98); slab.call(core, -th * 0.30, th * 0.30, 0)
 	B.mat(c, k, 0.95); slab.call(skin2[0], th * 0.22, th * 0.5, 1); slab.call(skin2[1], -th * 0.5, -th * 0.22, -1)
 	if not far:
+		B.mat("#6e5946" if not burnt() else "#3a2c26", 7, 0.98)   # where the plaster has come off the face in a plate, the clay behind it shows
+		for i in maxi(1, roundi(L / 1.3)):
+			var x := rf(0.12, 0.88) * L; var top: float = minf(minf(skin2[0][int(x / L * n)].y, skin2[1][int(x / L * n)].y), minf(skin2[0][int(x / L * n) + 1].y, skin2[1][int(x / L * n) + 1].y)); var q := rf(0.16, 0.34); if top < 0.7: continue
+			var y := rf(0.3, top - 0.25); var sg := 1.0 if i % 2 else -1.0; var z := (th * 0.5 + 0.006) * sg; var rim := []
+			for e in 9: var an := e / 9.0 * TAU; var w := q * rf(0.55, 1.15); rim.append(Vector3(x + cos(an) * w * sg * 1.2, minf(y + sin(an) * w, top - 0.04), z))
+			B._new(); for e in 9: B.tri(Vector3(x, y, z), rim[e], rim[(e + 1) % 9])
 		B.mat("#8f7a4a" if not burnt() else "#2a201c", 3, 0.85)
 		var last := Vector2(-9, 0)   # the bamboo inside the clay stands bare where the clay has fallen off it: uprights, and crosspieces lashed to them
 		for i in range(1, core.size() - 1):
