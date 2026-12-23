@@ -28,7 +28,7 @@ func look(where: String) -> void:
 			var z: Vector2i = str_to_var("Vector2i" + p[1])
 			if p[0].contains("jp") or p[0].contains("fallback"):   # Godot measures plain letters in the Japanese font at 16, whatever the scale: never drawn
 				var c0 := ts.font_get_char_from_glyph_index(F[p[0]], 16, int(p[2]) & 0xffffff)
-				if z == Vector2i(16, 0) and (c0 < 0x3000): continue
+				if z == Vector2i(16, 0) and (c0 < 0x3000 or c0 >= 0xfb00): continue
 			if ts.font_get_glyph_texture_idx(F[p[0]], Vector2i(z.x, z.y), int(p[2])) < 0: continue
 			if not miss.has(id): miss[id] = ""
 			var c := ts.font_get_char_from_glyph_index(F[p[0]], maxi(1, z.x / 64), int(p[2]) & 0xffffff)
@@ -46,6 +46,7 @@ func symbols() -> void:
 			for l in FileAccess.get_file_as_string(dir.path_join(f)).split("\n"):
 				if f.ends_with(".gd"):
 					if l.strip_edges().begins_with("#"): continue
+					if l.contains("await RenderingServer.frame_p"): fails += 1; print("  %s waits for RenderingServer.frame_post_draw: the code after it runs on the render thread (see UI.preview)" % f)
 					var c := l.rfind("   #")
 					if c > 0 and not l.substr(c).contains("\""): l = l.left(c)
 				for ch in l:
@@ -62,9 +63,10 @@ func _init() -> void:
 	quit(1 if fails else 0)
 
 func walk_all() -> void:
-	if "--big" in OS.get_cmdline_user_args(): root.size = Vector2i(3840, 2160); await create_timer(1.5).timeout
+	if "--big" in OS.get_cmdline_user_args(): root.size = Vector2i(3840, 2160); await create_timer(1.0).timeout
 	var U: Node = root.get_node("UI"); var G: Node = root.get_node("Game"); var S: Node = root.get_node("Save"); var H: Node = root.get_node("Hud")
 	var Gl = load("res://scripts/ui/ks_glyphs.gd")
+	while not Gl.idle(): await process_frame
 	print("  letters drawn in %.0f ms at scale %.3f" % [Gl.ms, Gl._z])
 	seen = snap()
 	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); current_scene = main
@@ -92,6 +94,6 @@ func walk_all() -> void:
 	H.toast("A test of the toast: 100% · ×2 → ✓"); await look("toast")
 	for q in ["castle", "weapons", "pause", "tower_choice"]:
 		if U.has_method(q) and U.get_method_argument_count(q) == 0: U.call(q); await look(q)
-	var extra: Array = Gl._sizes.keys().filter(func(s): return not (s in Gl.SIZES)); extra.sort()
-	if extra.size(): fails += 1; print("  MISSING sizes %s (drawn on demand, a stall of %.0f ms): add them to KsGlyphs.SIZES" % [extra, Gl.ms - t0])
+	var extra: Array = Gl._extra.keys(); extra.sort()
+	if extra.size(): fails += 1; print("  MISSING sizes %s (drawn on demand, a stall of %.0f ms): add them to KsGlyphs.SIZES or TITLES" % [extra, Gl.ms - t0])
 
