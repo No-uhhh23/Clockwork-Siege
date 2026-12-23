@@ -188,9 +188,10 @@ func cam_pose(t: Tower) -> Vector3:
 ## a blow of his automaton landed: the mark on the crosshair
 func hit_marker() -> void: Bus.emit("possessHit", false)
 
-func on_hit(_dmg: float, _e: Variant, dot: bool) -> void:
+func on_hit(dmg: float, e: Variant, dot: bool) -> void:
 	var t := active
 	if t == null: return
+	if e != null and Game.dares and Game.dares.id == "great": Game.dares.hurt(e, dmg)
 	if remote:
 		if not dot and elapsed - _last_hit > 0.06: _last_hit = elapsed; Bus.emit("possessHit", false)
 		return

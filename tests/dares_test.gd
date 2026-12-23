@@ -78,6 +78,13 @@ func _init() -> void:
 	ok(D.have > 0, "a real jump attack with the first weapon breaks %d of 6 (hp %s)" % [D.have, hp]); C.act = null; C.x = at.x; C.z = at.z; C.y = at.y
 	# a giant
 	set_dare("great", 6, 1); slay(foes(1)[0]); ok(not D.done, "a sheep is no giant")
+	for own in [0.1, 0.3]:   # a giant that a tower finishes
+		set_dare("great", 6, 1); var big = E.spawn("kohitsuji", B.paths[0], B.paths[0].L * 0.5, 0.0, {"hp_mul": 1000.0, "spd_mul": 0.01, "brute": true, "titan": true, "scale": 3.0})
+		var h0: float = big.hp; var tries := 0
+		while h0 - big.hp < h0 * own and tries < 900: tries += 1; E.damage(big, h0 * 0.02, "blade", C.strike_src(), {}); await process_frame
+		var mine: float = 100.0 * (h0 - big.hp) / h0; tries = 0
+		while big.alive and tries < 900: tries += 1; E.damage(big, 1e9, "blade", null, {}); await process_frame
+		ok(D.done == (own > 0.25) and not big.alive, "he took %.0f%% of a giant, a tower the rest: %s" % [mine, "counts" if D.done else "does not count"])
 	# from towers
 	var tw: Array = T.list.filter(func(t): return t.get("form"))
 	if tw.size() >= 2:

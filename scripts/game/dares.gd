@@ -9,12 +9,13 @@ extends RefCounted
 const FIRST := 4
 const PAY := 0.2        # of the gold the last wave brought
 const PAY_MIN := 20
+const SHARE := 0.25     # a giant: this much of its life by his own hand, or the last blow (among ten towers that alone would be luck)
 const DARES := {
 	"seat": ["b_towers", "Break %d foes from inside a tower"],
 	"plunge": ["a_shock", "Break %d foes with a jump attack"],
 	"hop": ["b_volley", "Break foes from %d different towers"],
 	"parry": ["b_blade", "Parry %d blows"],
-	"great": ["m_boss", "Bring down a giant yourself"],
+	"great": ["m_boss", "Help bring down the giant"],
 }
 const ORDER := ["seat", "plunge", "hop", "parry"]
 
@@ -28,6 +29,7 @@ var _wave := 0          # the wave it is for
 var _next := 0          # where ORDER goes on
 var _seats := {}        # hop: the towers he has struck from
 var _gold0 := 0.0
+var _dealt := {}        # great: giant -> what he took of its life
 var _great := false     # the last one was a giant: not twice running
 
 func _init() -> void:
@@ -46,7 +48,7 @@ func _gold() -> float: return float(Battle.stats.get("gold", 0.0))
 func text() -> String: return DARES[id][1] % need if DARES[id][1].contains("%d") else DARES[id][1]
 func icon() -> String: return DARES[id][0]
 
-func _drop() -> void: id = ""; have = 0; need = 0; pay = 0; done = false; _seats.clear()
+func _drop() -> void: id = ""; have = 0; need = 0; pay = 0; done = false; _seats.clear(); _dealt.clear()
 
 func _offer(w: int, earned := 0.0) -> void:
 	_drop()
@@ -91,6 +93,12 @@ func _broke(e: Variant, seat: Variant) -> void:
 				var A: Variant = Nb.v("Captain", "act")
 				if A is Dictionary and A.get("kind") == "plunge": _step()
 		"great": if e is Object and (e.boss or e.titan): _step()
+
+## what he did to a foe, on foot (CapSrc) or in a tower's seat (Possess.on_hit); only asked while a giant is the dare
+func hurt(e: Variant, d: float) -> void:
+	if id != "great" or done or not (e is Object) or not (e.boss or e.titan): return
+	var k: int = e.get_instance_id(); _dealt[k] = float(_dealt.get(k, 0.0)) + d
+	if _dealt[k] >= e.max_hp * SHARE: _step()
 
 func _step() -> void:
 	if done or not _live() or Battle.state != "wave" or Battle.wave != _wave: return
