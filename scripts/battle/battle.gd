@@ -375,6 +375,10 @@ func take_overcharge() -> bool:
 	od_left -= 1
 	return true
 
+## the gold a call right now would pay (0 = nothing left to win)
+func early_gold() -> int:
+	return roundi(bonus_t * (1.0 + wave * 0.15) * Waves.realm_gold(map_idx)) if state == "between" and bonus_t > 3.0 else 0
+
 ## The player presses Begin / Ready. Calling early pays tower XP and a little gold for the seconds left.
 func call_wave() -> bool:
 	if state == "prep":
@@ -392,7 +396,7 @@ func call_wave() -> bool:
 						tw.xp += bonus
 						if tw.has_method("add_kills"): tw.add_kills(k * (0.5 + wave * 0.03))
 						if tw.has_method("check_stars"): tw.check_stars()
-			var g := roundi(left * (1.0 + wave * 0.15) * Waves.realm_gold(map_idx))
+			var g := early_gold()
 			_sys_call("Loot", "add_gold", [g, 0, 0, true])
 			Bus.emit("earlyCall", bonus, g)
 		start_wave(); return true

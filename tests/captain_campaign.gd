@@ -4,11 +4,13 @@ extends SceneTree
 ## the towers, vows, gold and castle have come; at the end how far he got. Compares balance before and after a change (same --seed).
 ## Run: godot --headless --path . --script tests/captain_campaign.gd -- --realm=1 [--waves=30] [--max_time=1800] [--seed=1] [--line=blade]
 ##   [--clv=1 captain level] [--wlv=0 weapon level] [--gu=0 every gear slot's upgrade] [--gr=-1 rarity] [--rank=0] [--nocap: no captain] [--solo: no towers, a new player's first waves]
+##   [--nofeats: without Game.feats' coins and health]  [--wave=40 --siege=6: start at that wave with the siege that strong]
 ##   [--hold: the castle can't fall below half, for looking at a whole realm's income]
 ## The weapon grows as he plays: two of three Weapon Upgrades go to --line, the third to the shuriken. Always PASSes: a measuring tool.
 const DT := 1.0 / 30.0
 var C: Node; var E: Node; var B: Node; var A: Node; var S: Node
 var kills := 0
+var kt := []   # [wave, battle time] of his every kill: how long his streaks get (Game.feats)
 
 func _init() -> void:
 	await process_frame
@@ -39,8 +41,9 @@ func _init() -> void:
 			if pl.tower == null: pl.open = int(pl.get("lvl", 1)) <= B.plot_tier
 	if not C.alive(): C.spawn()
 	C.player_input = false; C.set_process(false); A.sync(); C.refresh_stats(); C.hp = C.hp_max
-	C.x = 0.0; C.z = 16.0
-	var t := 0.0; var last := 0; var spent := 0; var downs := 0; root.get_node("Bus").on("captainKill", func(_e = null, _b = null, _c = null): kills += 1)
+	C.x = 0.0; C.z = 16.0; G.feats.on = not o.has("nofeats")
+	if o.has("wave"): B.wave = int(o.wave) - 1; root.get_node("Waves").siege.P = float(o.get("siege", 6)); B.next_wave = root.get_node("Waves").make(mi, B.wave + 1)
+	var t := 0.0; var last := 0; var spent := 0; var downs := 0; root.get_node("Bus").on("captainKill", func(_e = null, _b = null, _c = null): kills += 1; kt.append([B.wave, B.total_time]))
 	var half := false; var was_down := false; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO
 	var cam := Camera3D.new(); main.add_child(cam); var tp := {}
 	var ups := []; var lv0: int = C.lv(); var low := 1.0; var xp0: float = S.data.capXp; var earned := 0.0; var gold := float(L.gold)
@@ -109,10 +112,14 @@ func _init() -> void:
 					by[nm] = by.get(nm, 0) + 1
 			print("CC HALF at wave %d t%d: %d foes, near the castle %s, captain %s %.0f m out hp %.0f%%" % [B.wave, t, E.list.size(), by, C.mode, Vector2(C.x, C.z).length(), 100.0 * C.hp / C.hp_max])
 		elif B.gate_max > 0 and B.gate / B.gate_max > 0.8: half = false
-		if B.state in ["victory", "defeat"]: break
+		if B.state in ["victory", "defeat", "breach"]: break
 	var gaps := []
 	for i in ups.size(): gaps.append(ups[i] - (ups[i - 1] if i else 0))
 	print("CC level-ups, seconds between: ", gaps)
+	for gap in [1.5, 2.0, 2.5, 3.0]:   # the longest streak of every wave if a streak lasts that long between two kills
+		var best := {}; var n := 0; var last_k := -99.0
+		for k in kt: n = n + 1 if k[1] - last_k <= gap else 1; last_k = k[1]; best[k[0]] = maxi(best.get(k[0], 0), n)
+		print("CC streak gap %.1f: %s" % [gap, " ".join(best.keys().map(func(w): return "w%d:%d" % [w, best[w]]))])
 	print("CC END realm %d %s seed %s: %s wave %d t %d low %.0f%% | captain lv %d->%d xp +%d kills %d of %d downs %d | weapon lv %s->%d | upgrades %d | gold %d" % [mi + 1, line, o.seed, B.state, B.wave, t, low * 100, L0, C.lv(), S.data.capXp - xp0, kills, B.stats.kills, downs, o.wlv, A.lv(line), spent + A.tok(), earned])
 	print("CC PASS")
 	quit()

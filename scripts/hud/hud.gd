@@ -60,6 +60,7 @@ var pings: Array = []
 var arcs: Array = []
 var _ring_p := 0.0
 var _ring_gold := false
+var ahead: HBoxContainer     # the coming wave in pictures (next_wave.gd)
 var ring: Node3D             # V6.2 RangeRing (scripts/hud/range_ring.gd)
 var rally_mode := false      # V6.2 Hud.rallyMode: the next click on the ground moves the selected barracks' squad
 var _c := {}   # last values written (V6.2 keyed its DOM writes the same way)
@@ -89,6 +90,10 @@ func _ready() -> void:
 			KsU.fx(&"sparks", [p.x, y + 0.6, p.z, 14, 6, [3.6, 2.8, 1.2], 0.8, 0.1, 1.0])
 			pings.append({"x": float(p.x), "z": float(p.z), "t": 0.0, "col": Color("#ffd27a")}))
 	HudEvents.wire(self)
+	Bus.on("earlyCall", func(_xp = null, g = 0, _c2 = null):
+		if not built or Save.data.tutorial.get("earlyCall") or Save.settings().get("autoWave"): return
+		Save.data.tutorial.earlyCall = 1
+		note("[ico=m_wave][b]Called early[/b] · +%d gold, and your towers learn faster" % int(g), "#ffd27a", 3600))
 	Bus.on("captainLevel", func(L = null, _b = null, L0 = null):
 		if not built: return
 		if L0 != null and int(L) / Captain.CAP_MARK > int(L0) / Captain.CAP_MARK:   # a landmark level
@@ -102,6 +107,12 @@ func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
 	var wd: Variant = Nb.v("Battle", "waveData")
 	if (wd is Dictionary and wd.get("surge")) or not Nb.v("Possess", "active"): banner.callv(_wave_words(int(w), wd))
 	done_hint("drum", true)
+
+## a wave is over (Game.feats): what he did in it. A weapon found waits until this has been read
+func wave_held(w: int, what: String) -> void:
+	if not built: return
+	if intro: intro.gap_t = maxf(intro.gap_t, 2.4)
+	banner("", "Wave %d held" % w, what)
 
 ## the banner a wave starts with: [jp, en, extra, cls]
 func _wave_words(w: int, wd: Variant) -> Array:
@@ -209,6 +220,8 @@ func build() -> void:
 	auto_btn.add_theme_font_size_override("font_size", 16); Kit.key_on(auto_btn, "J")
 	auto_btn.toggled.connect(func(on): Battle.set_auto(on))
 	_anchor(auto_btn, 0.5, 1, 0, -112, true); root.add_child(auto_btn)
+	ahead = preload("res://scripts/hud/next_wave.gd").new(); ahead.visible = false
+	_anchor(ahead, 0.5, 1, 0, -226, true); root.add_child(ahead)
 	# --- left: the way out, the captain
 	exit_l = Kit.on_world(Kit.rich("", 20)); exit_l.custom_minimum_size.x = 420; exit_l.visible = false
 	_anchor(exit_l, 0, 1, 18, -170); root.add_child(exit_l)
@@ -562,13 +575,17 @@ func _update_ready() -> void:
 		label = "Start boss wave" if nw is Dictionary and nw.get("boss") else "Start warlord wave" if nw is Dictionary and nw.get("warlord") else ("Start SURGE wave %d" if nw is Dictionary and nw.get("surge") else "Start wave %d") % (w + 1)
 		tot = bt / bm; bon = float(Nb.v("Battle", "bonusT", 0.0)) / maxf(1, float(Nb.v("Battle", "bonusMax", 1.0)))
 	if UI.choice_open: show = false
+	ahead.visible = show and st == "between" and field
+	if show and st == "between": ahead.show_for(int(Nb.v("Battle", "wave", 0)) + 1, Nb.v("Battle", "next_wave"))
+	# what calling now still pays, once he has found out that it does
+	var early := int(Nb.do("Battle", "early_gold", [], 0)) if Save.data.tutorial.get("earlyCall") else 0
 	var secs := "" if st == "prep" and not prep_started else Kit.fmt_time(bt)
-	var key := "%s|%s|%s|%s" % [show, label, secs, boss]
+	var key := "%s|%s|%s|%s|%d" % [show, label, secs, boss, early]
 	auto_btn.set_pressed_no_signal(bool(Save.settings().get("autoWave")))
 	if _c.get("ready") != key:
 		_c.ready = key
 		ready_btn.visible = show; auto_btn.visible = show
-		ready_l.text = "[b]%s[/b]  [key]Enter[/key]%s" % [label, "\n[color=#bdb19b][font_size=14]starts by itself in %s[/font_size][/color]" % secs if secs != "" else ""]
+		ready_l.text = "[b]%s[/b]  [key]Enter[/key]%s" % [label, ("\n[color=#ffd27a][font_size=14]now: +%d gold[/font_size][/color]" % early if early > 0 else "\n[color=#bdb19b][font_size=14]starts by itself in %s[/font_size][/color]" % secs) if secs != "" else ""]
 		ready_l.text = Kit.markup(ready_l.text, 19)
 	if show:
 		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
