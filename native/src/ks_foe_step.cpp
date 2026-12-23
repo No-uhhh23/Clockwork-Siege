@@ -362,17 +362,22 @@ struct CastleSnap {
 		base = d["base"]; walls = d["walls"]; keep_off = d["keep_off"]; segs_n = int(d["segs_n"]); holes = d["holes"]; sec = d["sec"];
 		off = d["off"]; big = d["big"];
 	}
+	static void ease_hole(Object *e, double to) {   // Castle.HOLE_EASE a step
+		double k = f(e, sn->hole_k);
+		if (k == to) return;
+		st(e, sn->hole_k, std::fabs(to - k) <= 0.06 ? to : k + (to > k ? 0.06 : -0.06));
+	}
 	double thru(Object *e, double base_) const {
 		Object *P = gv(e, sn->path);
 		double s = f(e, sn->s);
 		double sw = f(P, sn->L) - f(e, sn->wall_off) - base_;
-		st(e, sn->hole_k, clampd(1.0 - (sw - s) / 10.0, 0.0, 1.0));
+		ease_hole(e, clampd(1.0 - (sw - s) / 10.0, 0.0, 1.0));
 		if (s >= sw - 0.3) st(e, sn->in_hole, true);
 		return keep_off;
 	}
 	template <class FC> double stop_off(Object *e, const FC &C) const {
 		static const String &ON = *new String("on"), &BROKEN = *new String("broken");
-		if (walls && b(e, sn->in_hole)) return keep_off;
+		if (walls && b(e, sn->in_hole)) { ease_hole(e, 1.0); return keep_off; }
 		bool hole = false; int si = -1;
 		bool kite = C.kite;
 		if (walls && !kite && !C.boss && !C.brute && !C.train) {
@@ -381,7 +386,7 @@ struct CastleSnap {
 				hole = holes[si] != 0;
 			}
 		}
-		if (!hole) st(e, sn->hole_k, 0.0);
+		if (!hole) ease_hole(e, 0.0);
 		if (kite || b(e, sn->past_outer) || sec.is_empty()) return hole ? thru(e, base) : base;
 		if (si < 0) si = sec_idx(std::atan2(f(e, sn->z), f(e, sn->x)));
 		Dictionary s = sec[si];

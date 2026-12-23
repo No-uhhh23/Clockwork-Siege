@@ -49,9 +49,12 @@ func step(dt: float) -> void:
 		_foes(dt / n)
 		_towers(dt / n)
 		_world(dt / n)
-		_ring(d)
+		# what he ran in by comes out at once; deeper (he came down inside) over a few frames, and never on top of his own run out
+		var c := Vector2(C.x, C.z).normalized()
+		var most_out := maxf(0.0, (SHOVE * dt - d.dot(c) * _side()) / n)
+		_ring(d, most_out)
 		_slide(Vector2(C.x, C.z) - a)
-		C._wall_solid()   # (slides him by itself)
+		C._wall_solid(maxf(0.0, (SHOVE * dt - d.dot(c)) / n))   # (slides him by itself)
 	_p = Vector2(C.x, C.z); _p_t = C.sim_t
 
 ## the same for what his act moved him by after step() in this frame
@@ -60,7 +63,9 @@ func settle(dt: float) -> void:
 		step(dt)
 		if not C.air:   # and up the bank with him in the same frame
 			var gy := floor_at(C.x, C.z, C.y)
-			if gy > C.y and gy - C.y < 2.0: C.y = maxf(C.y, minf(gy, _land()) - 0.3)
+			if gy > C.y: C.y = maxf(C.y, minf(gy, _land()) - 0.3)
+		else:   # a dash into a bank in mid-air: along it, not into the hill
+			C.y = maxf(C.y, minf(floor_at(C.x, C.z, C.y), _land()) - 0.1)
 
 ## a surface pushed him by v: the part of his run that goes into it is lost, the rest carries him along it
 func _slide(v: Vector2) -> void:
@@ -158,8 +163,13 @@ func _world(dt: float) -> void:
 	var v: Vector2 = S.push(C.x, C.z, rad(), C.y)
 	if v != Vector2.ZERO: _push(v, dt)
 
+## which side of the castle's outer ring he is on: 1 outside, -1 inside
+func _side() -> float:
+	var Ca: Node = C._n("Castle")
+	return -1.0 if Ca != null and Ca.has_method("outer_r") and Vector2(C.x, C.z).length() <= Ca.outer_r() else 1.0
+
 ## the castle's outer ring: running at a standing section he vaults it; until he is up he is held at its face
-func _ring(d: Vector2) -> void:
+func _ring(d: Vector2, most_out: float) -> void:
 	var Ca: Node = C._n("Castle")
 	if Ca == null or not C._battle_on() or not (Ca.get("sec") is Array) or Ca.sec.is_empty() or not Ca.has_method("sec_idx"): return
 	var r := Vector2(C.x, C.z).length()
@@ -176,7 +186,7 @@ func _ring(d: Vector2) -> void:
 	if not C.air and d.dot(u) * side < -0.2 * d.length() and d.length() > 1e-3:
 		C.vy = sqrt(48.0 * maxf(1.2, top - 0.2 - C.y)); C.air = true; C.hop2 = false
 		C.snd("capJump" if C.pilot == null else "jump", { possessed = true })
-	var k := (R + side * th) / r
+	var k := (r + side * minf(th - absf(r - R), most_out)) / r
 	C.x *= k; C.z *= k   # (his run is kept: once he is up it carries him over)
 
 # ------------------------------------------------------------------------------------------------- what he stands on

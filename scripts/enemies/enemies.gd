@@ -933,6 +933,7 @@ func spill_kids(e: Foe, d: Dictionary) -> void:
 				c.em_t = -0.04 * k; c.em_d = SPLIT_POP.t + 0.04 * k; c.em_h = SPLIT_POP.h * maxf(0.6, rad); c.spawn_t = SPLIT_POP.s0
 				c.slow_t = e.slow_t * 0.5; c.slow_mul = e.slow_mul; c.reveal_t = e.reveal_t
 				c.wave_idx = e.wave_idx
+				c.in_hole = e.in_hole; c.past_outer = e.past_outer; c.hole_k = e.hole_k   # split open inside a breach, they go on from there (they hopped back out through the wall)
 				if e.unwind > 0.0: c.unwind = e.unwind * 0.5
 			k += 1
 
