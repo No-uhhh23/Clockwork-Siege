@@ -592,7 +592,8 @@ func overdrive() -> void:
 	KsU.call_sys("Music", &"set_overdrive", [true])
 	KsU.shake(0.8)
 	var Fx: Variant = KsU.node("FX")
-	if Fx and Fx.get("look"): Fx.look.flash = maxf(Fx.look.flash, 0.35)
+	var Sv: Variant = KsU.node("Save")
+	if Fx and Fx.get("look"): Fx.look.flash = maxf(Fx.look.flash, 0.1 if Sv and Sv.settings().get("reduceFlash", false) else 0.35)   # KsLook fades it
 	var g := _g(t, 1)
 	KsU.fx(&"ring", [t.x, t.y + 0.5, t.z, 12, [g[0] * 4, g[1] * 4, g[2] * 4], 0.8]); KsU.fx(&"glow", [t.x, t.y + 6, t.z, 16, [g[0] * 3, g[1] * 3, g[2] * 3], 0.4])
 	od_data = {"t": 0.0, "n": 0, "s": 0.0}
