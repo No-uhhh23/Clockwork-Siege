@@ -1878,6 +1878,7 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   passes between tree trunks (`KsSolids.SLIM`, `SLIM_BODY`).
 - An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
 - A breach that mends while he stands in it eases him out of the wall (`Captain._in_t`); being more than 2 m deep used to put him outside at once.
+- Open, seen by the hunts: an inu inside the castle near (-7, 1.4) (`--realm=8 --wave=20 --lv=30 --secs=70 --seed=4`, about 2 of 15 runs); a tsukiusagi 6.1 m in the air at (32.8, 31.9), realm 10 wave 42, once.
 - Known and older: a foe hammered while it is still popping out of its parent can skip once (kohitsuji, 2.6 m; `glitch_hunt --realm=9 --wave=38 --lv=55 --secs=70 --seed=55`; cause not found); now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach,ledge,mended`.
 
