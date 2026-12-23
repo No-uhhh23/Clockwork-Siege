@@ -686,7 +686,7 @@ func _check_lost(S: Dictionary, paid: int) -> void:
 	var c: Variant = S.get("checks", {}).get(map.id)
 	if not (c is Dictionary) or free: return
 	c.stats.falls = maxi(int(c.stats.get("falls", 0)), int(stats.falls)); c.stats.low = 0.0
-	c.stats.cxpPaid = int(stats.get("cxpPaid", 0)) + paid
+	c.stats.cxpPaid = maxi(int(c.stats.get("cxpPaid", 0)), int(stats.get("cxpPaid", 0)) + paid)   # (a shorter battle from wave 1 in between doesn't lower it)
 
 func _persist() -> void:
 	var sv := FoeMath.sys("Save")
