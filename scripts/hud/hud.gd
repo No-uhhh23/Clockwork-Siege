@@ -276,6 +276,11 @@ func setField(on: bool) -> void:
 	if panel and on: panel.visible = false
 	if toasts: toasts.visible = not on
 
+## a menu is open: the selection panel and the minimap step aside, or they show through it while it fades in (inside the castle
+## they stand right behind Castle Upgrades). Only their colour changes: what is shown or hidden stays _update_panel's and setField's.
+func menu_over(on: bool) -> void:
+	for c in [panel, minimap]: if c: c.modulate.a = 0.0 if on else 1.0
+
 ## a visible button of the selection panel by its V6.2 data-a name (enh, rep, castup, upall...), or null
 func ui_el(a: String) -> Control:
 	if panel == null or not panel.is_visible_in_tree(): return null

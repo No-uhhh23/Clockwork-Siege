@@ -1823,3 +1823,4 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - **Gear (U), Forge, Weapons (I)**: gear is a row a piece (level, numbers, next ability, Forge); the forge says what strikes are for.
 - `UI.overlay` draws a menu smaller when it would not fit (Interface size up to 1.6); `still` = redraw without the fade.
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
+- Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.

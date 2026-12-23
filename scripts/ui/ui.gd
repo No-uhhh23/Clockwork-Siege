@@ -96,6 +96,7 @@ func bmap() -> Dictionary:
 func clear() -> void:
 	Kit.clear(root)
 	mode = "none"
+	Nb.do("Hud", "menu_over", [false])
 
 ## a dimmed full-screen layer with a centred panel; returns the panel's VBox
 ## still: the same menu drawn again after a click (no fade, so it does not blink)
@@ -103,6 +104,7 @@ func overlay(min_w := 560, max_h := 0, still := false) -> VBoxContainer:
 	var old_y := 0
 	if still: for sc in root.find_children("*", "ScrollContainer", true, false): old_y = sc.scroll_vertical
 	clear()
+	Nb.do("Hud", "menu_over", [true])
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.015, 0.78)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
