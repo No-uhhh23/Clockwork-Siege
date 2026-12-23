@@ -727,6 +727,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
 - His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
   no pores, stubble, nostrils or full lips. Don't take it back toward realism.
+- First-person hands (Noah, Dec 23): every finger bone is its own rounded solid on a ball joint, so fingers never melt together; wraps are closed solids (`wound` in fpv.js), so skin
+  never cuts through them. The bow is held low right with its top leaning out, sling and rifle reloads further right (`CapFPV.animate`): nothing near the crosshair. Check: `captain_fpv_shots.gd`.
 - Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
 - The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
 - The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
