@@ -1555,6 +1555,27 @@ Played as a new player with rendered pictures; what changed and the rules that c
   get `DARK_FILL` in their ambient: the captain and the castle used to vanish in the castle's shadow there.
 - **Camera and the castle**: `Captain.cam_eye` keeps the eye outside the castle wall (and the outer ring); from stage ~10 every battle used to open
   inside the walls. Manning the keep cuts everything of the castle above the weapon (`cut_y` in ks_castle_holes), which stood in the sights.
+## Shooting (thread "Perfect the shooting mechanics", Dec 22-23)
+Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is on is what the shot hits, at x1, x2 and x3.
+- **Bodies** (`data/foe_bodies.json`, made by `scripts/render/foe_bodies.gd`; run it again when a foe's model changes shape): each foe's box, head sphere and
+  wind-up key. His own shots (captain's and hand-fired towers, `p.manual`) are tested against the DRAWN body in `Combat.hand_sweep`, before the common C++ step; towers'
+  own shots are unchanged. `Combat.sight(o, d, from, to)` = the first body on the crosshair's line; `CapArms.aim_point`, `Possess.aim` and the hand-fired snipers use it.
+- **Fixed**: shots carried his running speed (V6.2 did too) and missed while he strafed; a foe between the camera and his back took the aim; tall, long and flying foes were struck
+  only near the middle; headshots (x2) never counted, `Enemies.head_pos` was missing; rockets aimed at the ground behind the foe.
+- **Rate**: fast guns fired once a frame at most and dropped the remainder (twin miniguns 83% of their rate at x1, a single one 62% at x3, repeating crossbow 71% / 50%).
+  The remainder is carried now, up to 4 shots a frame: 98-102% at every speed. A new gun must do the same (`fireT` may go below 0).
+- **Click**: one made up to 0.3 s before the gun is loaded fires as soon as it is.
+- **Kick**: turns the view, never the aim; the crosshair is drawn at the aim (`FootHud.aim_at`). Rapid fire shares one kick per 0.15 s (`CapSnd.KICK_GAP`), else the view climbed 1 deg at x1, 3 at x3.
+- **Crosshair**: red over a foe in reach, ring = the reload, gold marks = hit, red = head or weak point, larger red cross = kill (`Kit.hit_mark`). No HEADSHOT word (Noah, batch 39).
+- **Power** (`tests/arms_power.gd`; it set no `aim_dir`, so ranged figures measured after recoil came in were wrong: fixed). One foe / crowd of 20, before -> now:
+  minigun lv 20 77/191 -> 97/225; twin miniguns lv 30 113/489 -> 133/526, lv 40 165/714 -> 222/813, lv 48 -> 309/1199 (set value 310/1280); long gun lv 20 67/364 -> 74/530;
+  sniper lv 30 111/958 -> 105-134/1590-1720; .50 lv 40 220/1635 -> 180-247/2250-2740, lv 48 -> 290-390/2835-3100 (set value 293/3534). Bows, slings, javelins within the usual spread.
+  To keep them there: `RANGED_POWER` bow form 3 4.3 -> 4.0, form 4 3.2 -> 2.5; the .50's torn air (`wave.k`) 0.6 -> 0.3. Repeating crossbow by hand: x1.4 at x1, x2 at x3 (its stated rate).
+- **Cost** at 400 foes (cloud): frames as before with 2-4x the shots in the air. Keep `sight` on the grid (`near`) and `bigs`; a loop over every foe took 1.1 ms a call.
+- **Test**: `tests/aim_test.gd -- --speed=1|2|3 [--part=captain|towers|bodies] [--only=bow3,rensha]` (real mouse, xvfb-run, xdotool): 14 captain weapons in both views, standing and strafing, 26 tower types
+  near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
+- Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
+
 ## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
 Noah: V6.2's exact balance may change where a measurement says so; the early sword throws no white slashes. **Don't re-export** arms_paths,
 throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` is only read by the keep's rifle.

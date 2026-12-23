@@ -1384,13 +1384,13 @@ func iai_pop(A: Dictionary) -> void:
 		if ctl: cam_push(dx, 0, dz, FEEL.iai.push); view_kick(0.0, 0.7, 0.9, 2.5)
 		_foot_hit()
 
-func _foot_hit(head := false) -> void:
+func _foot_hit(head := false, kill := false) -> void:
 	var H := _n("Hud")
 	var FH = H.get("foot") if H else null
-	if FH is Object and FH.has_method("hit"): FH.hit(head)
+	if FH is Object and FH.has_method("hit"): FH.hit(head, kill)
 
 ## one of his shots or throwables met a foe (Combat.hit_enemy): the hit marker, and its end when it dies of it is heard there too
-func shot_hit(_e, head: bool) -> void: _foot_hit(head)
+func shot_hit(e, head: bool) -> void: _foot_hit(head, not ev(e, "alive", true))
 
 ## the automaton's own blow while he leads its barracks without its rig: everything in a wide arc in front takes the hit
 func automaton_strike(A: Dictionary) -> void:

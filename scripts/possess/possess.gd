@@ -26,6 +26,7 @@ var aura_t := 0.0; var shell_rel := 1.0; var shell_smoke_t := 0.0
 var links: Array = []; var fade := 0.0
 var res := 0.0; var od_t := 0.0; var od_kind := ""; var od_data := {}
 var locks: Array = []; var lock_t := 0.0; var zoom := 0.0; var heat := 0.0; var alt_cd := 0.0; var pending_salvo := false; var salvo_hold_t := 0.0
+var shots := 0   # trigger pulls that left the tower since he climbed in (tests count them)
 var streak := 0; var last_kill_t := -9.0; var streak_mul := 1.0; var bolt_cd := 0.0
 var elapsed := 0.0; var recoil_kick := 0.0; var bob := 0.0; var _last_hit := 0.0
 var fov := 75.0   # SAVE.settings.fov, read each frame
@@ -53,9 +54,13 @@ func _look(dt: float) -> void:
 ## the tower's glow colour (lin(model.palette.glow)) times k
 static func _g(t: Tower, k: float) -> Array: return t.glow_col(k)
 
+const TAP_KEEP := 300   # ms: a click that comes a moment before the gun is loaded fires as soon as it is
+var tap_t := -9999
+var _held := false      # the trigger was down last frame
 func _input(ev: InputEvent) -> void:
 	if active and ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mdx += ev.relative.x; _mdy += ev.relative.y
+	elif active and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: tap_t = Time.get_ticks_msec()
 
 func is_on() -> bool: return active != null
 
@@ -77,7 +82,7 @@ func enter(t: Tower, opts := {}) -> void:
 	_glide()
 	active = t; remote = rem; t.remote = rem
 	for k in _keys: _keys[k] = Input.is_physical_key_pressed(k)   # the key that brought him in doesn't count as a press here
-	state = "on"
+	state = "on"; tap_t = -9999; _held = false; shots = 0
 	t.set_possessed(true)
 	links = []; res = t.res; od_t = 0; locks = []; zoom = 0; heat = 0; alt_cd = 0; streak = 0; streak_mul = 1; bolt_cd = 0; pending_salvo = false
 	od_kind = overdrive_kind(t)
@@ -313,22 +318,14 @@ func aim(max_d: float) -> Vector3:
 	var o: Vector3; var d: Vector3
 	if cam: o = cam.global_position; d = -cam.global_transform.basis.z
 	else: o = cam_pose(active); d = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-	var best: Variant = null; var bt := max_d; var wk := false
+	var S: Array = Combat.sight(o, d, 0.5, max_d, active.st.get("detect", false))
+	var best: Variant = S[0]; var bt: float = S[1]; var wk := false
 	var en := Combat.enemies()
-	var lst: Array = en.list if en and "list" in en else []
-	for e in lst:
-		if not KsU.alive(e) or KsU.g(e, &"untargetable", false): continue
-		if KsU.g(e, &"smoke", false) and KsU.f(e, &"reveal_t") <= 0 and not active.st.get("detect", false): continue
-		var c := Vector3(e.x, e.y + KsU.center(e), e.z) - o; var tt := c.dot(d)
-		if tt < 0 or tt > bt: continue
-		var r := KsU.rad(e) * KsU.f(e, &"scale", 1.0) * 0.92
-		var on_key := false
-		if en.has_method(&"key_world"):
-			var k: Variant = en.key_world(e)
-			if k is Vector3:
-				var kv: Vector3 = k - o; var kt := kv.dot(d); var kr := maxf(0.3, KsU.rad(e) * 0.35)
-				on_key = kt > 0 and (kv - d * kt).length_squared() < kr * kr
-		if (c - d * tt).length_squared() < r * r or on_key: bt = tt; best = e; wk = on_key
+	if best != null and en.has_method(&"key_world"):
+		var k: Variant = en.key_world(best)
+		if k is Vector3:
+			var kv: Vector3 = k - o; var kt := kv.dot(d); var kr := maxf(0.3, KsU.rad(best) * 0.35)
+			wk = kt > 0 and (kv - d * kt).length_squared() < kr * kr
 	var pt: Vector3
 	if best != null: pt = o + d * bt
 	else:
@@ -390,8 +387,13 @@ func update_turret(real_dt: float, dt: float) -> void:
 	var aiming: Variant = rmb and not (st.get("kind") in alt_kinds)
 	fade = KsU.damp(fade, 1.0 if aiming else 0.0, 9 if aiming else 14, real_dt)
 	_set_fade(t, 0.0 if fade < 0.02 else minf(1, fade * 1.25))
+	if not lmb and Time.get_ticks_msec() - tap_t < TAP_KEEP and st.get("kind") in ["shell", "salvo", "zone", "sky", "chain", "ray", "snipe", "bolt", "pellets"] and not st.get("spin") and not st.get("streams"): lmb = true
 	t.manual_fire = lmb
 	var ready := t.cd <= 0
+	# the part of a step the gun was ready early in is kept while the trigger is held, so it fires at its own rate at any game speed
+	_late = clampf(t.cd, -0.12 * t.rate_mul(), 0.0) if _held and lmb else 0.0
+	var was_held := _held
+	_held = lmb
 	var P := _pt(lead_point(t, pt))
 	match st.get("kind", ""):
 		"shell":
@@ -411,7 +413,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 					var cand: Variant = aim_target if aim_target != null else Combat.find(pt.x, pt.z, 4, "close", {"detect": st.get("detect", false)})
 					if cand != null: locks.append(cand); KsU.sfx("lock", {"possessed": true, "n": locks.size()})
 			locks = locks.filter(func(e): return KsU.alive(e))
-			if not lmb and t.manual_fire: pending_salvo = true
+			if not lmb and was_held and locks.size(): pending_salvo = true   # let go while it reloads: what is locked is fired on as soon as it can
 			if lmb and ready: salvo_hold_t += dt
 			var hold_fire := lmb and ready and (locks.size() >= mini(max_l, 2) or aim_target == null or salvo_hold_t > 0.25)
 			if hold_fire or (pending_salvo and ready and not lmb):
@@ -420,7 +422,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 				for i in n:
 					if locks.size(): t.salvo_q.append({"t": i * 0.05, "target": locks[i % locks.size()], "manual_pt": null})
 					else: t.salvo_q.append({"t": i * 0.05, "target": null, "manual_pt": Vector3(pt.x + (randf() - 0.5) * 4, pt.y, pt.z + (randf() - 0.5) * 4)})
-				t.cd = 1 / float(st.rate); locks = []; recoil_kick = 1; KsU.sfx("salvo", {"possessed": true})
+				t.cd = 1 / float(st.rate) + _late; locks = []; recoil_kick = 1; shots += 1; tap_t = -9999; KsU.sfx("salvo", {"possessed": true})
 		"beam":
 			beam_hits = []; beam_lmb = lmb   # batch 50: the hunter beams burn while you hold the trigger
 			if lmb:
@@ -447,7 +449,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 			bolt_cd -= dt
 			var sun: bool = t.fx.get("blackSun") != null
 			if lmb and bolt_cd <= 0:
-				bolt_cd = (0.26 if sun else 0.34) / maxf(0.5, float(st.get("rate", 1)) * t.rate_mul() / t.rate_scale)
+				bolt_cd = maxf(bolt_cd, -dt) + (0.26 if sun else 0.34) / maxf(0.5, float(st.get("rate", 1)) * t.rate_mul() / t.rate_scale)
 				var e: Variant = aim_target if KsU.alive(aim_target) else null
 				t.void_bolt(e, null if e != null else pt, float(st.dmg) * t.dmg_mul() * (0.75 if sun else 1.1) * (2.0 if weak else 1.0)); KsU.sfx("voidcast", {"possessed": true}); recoil_kick = 0.5
 			if rmb and alt_cd <= 0:
@@ -470,15 +472,17 @@ func update_turret(real_dt: float, dt: float) -> void:
 		_:
 			if st.get("streams"): aim_point = pt
 			elif st.get("spin"):
-				if lmb and t.spin_up > 0.25 and ready:
-					t.cd = 1 / (float(st.rate) * (0.25 + 0.75 * t.spin_up)); recoil_kick = 0.4; t.fire(aim_target, P)
+				var n := 0
+				while n < 4 and lmb and t.spin_up > 0.25 and t.cd <= 0:
+					t.cd = 1 / (float(st.rate) * (0.25 + 0.75 * t.spin_up)) + _late; recoil_kick = 0.4; shots += 1; t.fire(aim_target, P)
 					if od_t > 0 and od_kind == "volley": t.next_muzzle(); t.fire(aim_target, P)
-					heat = minf(1, heat + 0.008)
+					heat = minf(1, heat + 0.008); n += 1; _late = minf(0.0, t.cd)
 				if not lmb: heat = maxf(0, heat - real_dt * 0.5)
 			elif lmb and ready: _fire_now(t, P)
 
+var _late := 0.0
 func _fire_now(t: Tower, P: Dictionary) -> void:
-	t.cd = 1 / float(t.st.get("rate", 1)); recoil_kick = 1
+	t.cd = 1 / float(t.st.get("rate", 1)) + _late; recoil_kick = 1; shots += 1; tap_t = -9999
 	t.fire(aim_target, P)
 	if weak and aim_target != null: weak_fx(aim_target)
 	if od_t > 0 and od_kind == "volley":
@@ -511,6 +515,13 @@ func shell_sight(t: Tower, pt: Variant, r: float, ready: bool, real_dt: float) -
 		if pt != null: KsU.fx(&"ring", [pt.x, KsU.ground_y(pt.x, pt.z) + 0.15, pt.z, r * 0.7, [4, 2.4, 0.9], 0.22, 1])
 		KsU.fx(&"glow", [t.muzzle_x, t.muzzle_y, t.muzzle_z, 0.9, [4, 2.2, 0.8], 0.16, 0.8])
 		KsU.sfx("breechLoad", {"possessed": true})
+
+## how far the gun's reload is (0..1), for the ring round the crosshair; 1 for the quick ones
+func reload() -> float:
+	var t := active
+	if t == null or t.st.get("kind") not in ["shell", "salvo", "zone", "sky", "chain", "ray", "snipe", "bolt", "pellets"] or t.st.get("spin") or t.st.get("streams"): return 1.0
+	var r := float(t.st.get("rate", 1))
+	return 1.0 if r * t.rate_mul() > 2.6 else clampf(1.0 - t.cd * r, 0.0, 1.0)
 
 func gun_sight(t: Tower) -> bool:
 	var st := t.st

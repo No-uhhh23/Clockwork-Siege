@@ -1022,9 +1022,16 @@ func nearest_n(x: float, z: float, r: float, n: int, exclude: Variant = null, de
 ## World position of a foe's weak point (the wind-up key).
 func key_world(e: Foe) -> Vector3:
 	var k: Array = e.def.get("keyPos", [0, 1, 0])
-	var cy := cos(e.yaw)
-	var sy := sin(e.yaw)
-	return Vector3(e.x + k[0] * cy + k[2] * sy, e.y + k[1], e.z - k[0] * sy + k[2] * cy)
+	var cy := cos(e.yaw) * e.scale
+	var sy := sin(e.yaw) * e.scale
+	return Vector3(e.x + k[0] * cy + k[2] * sy, e.y + k[1] * e.scale, e.z - k[0] * sy + k[2] * cy)
+
+## The foe's head (x, y, z, radius) for his headshots (V6.2 Combat.headPos), measured from its model; null on a great boss
+func head_pos(e: Foe) -> Variant:
+	var B: Variant = FoeMath.sys("Combat").body(e)
+	if B == null or B.size() < 10 or e.boss: return null
+	var k := e.scale; var cy := cos(e.yaw); var sy := sin(e.yaw)
+	return Vector4(e.x + (sy * B[8] + cy * B[6]) * k, e.y + B[7] * k, e.z + (cy * B[8] - sy * B[6]) * k, B[9] * k)
 
 ## Model height (bounding box top) of a kind, for titans (V6.2 mobHeight).
 func mob_height(d: Dictionary) -> float:

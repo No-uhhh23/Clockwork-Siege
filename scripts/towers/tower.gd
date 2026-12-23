@@ -851,8 +851,11 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			if bore(): ap = barrel_pt(Vector3(muzzle_x, muzzle_y, muzzle_z).distance_to(ap))
 			var ad := KsU.hyp(ap.x - muzzle_x, ap.z - muzzle_z)
 			if fx.get("snipeLine") or manual:
-				var hits: Variant = C.ray(self, muzzle_x, muzzle_y, muzzle_z, ap.x - muzzle_x, ap.z - muzzle_z, range_() + 6, 0.35, 0, st.get("dtype", "pierce"), null, null, [3, 2.4, 1.4], {"y": ap.y, "d": ad, "no_fx": true})
-				var lst: Array = hits if fx.get("snipeLine") else hits.slice(0, 1)
+				var lst: Array = []
+				if fx.get("snipeLine"): lst = C.ray(self, muzzle_x, muzzle_y, muzzle_z, ap.x - muzzle_x, ap.z - muzzle_z, range_() + 6, 0.35, 0, st.get("dtype", "pierce"), null, null, [3, 2.4, 1.4], {"y": ap.y, "d": ad, "no_fx": true})
+				else:   # by hand: the first body on the line itself, not the first one below or beside it
+					var mz := Vector3(muzzle_x, muzzle_y, muzzle_z); var S: Array = C.sight(mz, (ap - mz).normalized(), 0.0, range_() * 1.6 + 12)
+					if S[0] != null: lst = [S[0]]
 				for e in lst: snipe_hit(e, dmg, weak and KsU.g(pt, &"weak") == e)
 				var last: Variant = lst[lst.size() - 1] if lst.size() else null
 				if last == null: snipe_miss(ap.x, ap.y, ap.z)
@@ -1412,7 +1415,7 @@ func update_streams(dt: float, manual: bool) -> void:
 				if tg == null: tg = target
 			if tg == null: continue
 			stream_t[i] = tg
-		stream_cd[i] = 1 / float(st.rate)
+		stream_cd[i] = 1 / float(st.rate) + (maxf(stream_cd[i], -dt * rate_mul()) if manual else 0.0)   # (by hand: its full rate at any game speed)
 		muzzle_idx = i % model.out.muzzles.size(); _set_muzzle()
 		if manual:
 			if P and P.aim_point != null: var a := _v(P.aim_point); shoot(st.proj, Vector3(a.x + (randf() - 0.5) * 0.6, a.y, a.z + (randf() - 0.5) * 0.6), sp, dmg, {"pierce": st.get("pierce", 1), "manual": true, "spread": 0.02})
