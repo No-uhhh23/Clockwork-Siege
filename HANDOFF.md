@@ -1658,6 +1658,15 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
 - **Blade in hand** (`Armory.sword_look`, `CapArms.first_blade`): the farmer's Staff until his first sword is found (or sword upgrade 5), then a
   Plain Sword, the Katana from sword upgrade 10, finer every 5. Weapon card, weapons menu and First Steps name what he really holds. (V6.2 had a
   wooden sword between the plain sword and the katana, a step back; its model w2 is unused.)
+- **Arrows** (Dec 23, Noah: "fire explosion arrows should be something you work up to"): `CapArms.BOW_STEPS`: plain arrows through three foes, Fire
+  Arrows from bow level 4 (burn, flame trail), Exploding Arrows from 7 (3 m blast at the full hit, one foe). Before, `RANGED_BURST` blew up every arrow
+  from level 0 (1.6 m, half damage). Weapon card, menu and a banner name each step (`CapArms.first_bow`). Damage a second, one foe / crowd of 20, at
+  levels 0, 4, 7: 24 / 63, 29 / 77, 33 / 105 (before 24 / 31, 28 / 33, 32 / 40); the musket at 10: 39 / 176. Realm 1 with towers to wave 14, bow in
+  hand: castle held 7 of 10 before, 7 of 10 with these arrows (4 of 10 when they went through two); the sword 10 of 10. About one upgrade every
+  two waves goes to a line, so fire comes near wave 10 and the blast near wave 16. Musket balls, sling stones and javelins keep their thinning
+  splash but no longer draw a fireball (`fx.quiet` in `Combat.splash`).
+- **His kills count for every weapon** (`Captain.credit_kill`, once a foe): `CapSrc.on_kill` was empty in the port, so bow, gun, sling and
+  throwable kills gave no captain XP (V6.2 Arms.src gave it). Bow in realm 1: level 1 at wave 14 before, 11-12 now; the sword 12-14.
 - **Early crowds** (`CapArms.SWEEP_WIDE`): a cut of the first three forms catches foes 0.75 / 0.6 / 0.35 m beyond the blade. Without it, losing the
   slashes cost the early captain a third of his XP (890-950 against 1440-1480 in realm 1 by wave 30).
 - **One growth curve** for all six lines (`CapArms.growth`): x2.71 at level 0 to x29.6 at 48 (V6.2's own ends), about +4% a level and +12% at

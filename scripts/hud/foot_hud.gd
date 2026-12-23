@@ -148,7 +148,7 @@ func update(dt: float) -> void:
 	var ar: Variant = Nb.gv(C, "arms", null)
 	if ar is Object:
 		var k: String = ar.main
-		var ak := k + str(ar.stage_idx(k)) + str(ar.blade_tier) + str(Nb.gv(C, "pilot", null) != null)
+		var ak := k + str(ar.stage(k).get("name")) + str(ar.blade_tier) + str(Nb.gv(C, "pilot", null) != null)
 		if _k.get("arms") != ak:
 			_k.arms = ak
 			Kit.clear(arms)

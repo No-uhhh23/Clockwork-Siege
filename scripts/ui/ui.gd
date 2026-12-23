@@ -543,6 +543,9 @@ func _arms_card(A: Node, S: Dictionary, k: String) -> Control:
 	var need: int = (top + 1) * A.ARMS_FORM
 	var nb := Up.next_bar("a_plus", "Next form: %s" % P.stages[top + 1].name, "at level %d" % need, float(lv - top * A.ARMS_FORM) / A.ARMS_FORM, col) if top < last \
 		else Up.next_bar("a_plus", "Final form: every level still makes it stronger", "", 1.0, col)
+	if k == "bow":   # the arrows' own steps come first: fire, then the blast
+		for st in CapArms.BOW_STEPS:
+			if lv < int(st.at): nb = Up.next_bar("a_blast" if st.has("boom") else "a_fire", "Next: %s" % st.name, "at level %d" % int(st.at), lv / float(st.at), col); break
 	var take := Kit.btn("In hand" if on else "Take it", "m_check" if on else "", func(): if A.set_main(k): _wredraw(), "", 17)
 	take.disabled = on; take.custom_minimum_size.y = 54
 	var up := Up.buy("Upgrade", c, int(S.tok), func():

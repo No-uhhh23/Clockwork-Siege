@@ -37,12 +37,25 @@ static func first_blade(t: int) -> Dictionary:
 	if t == 0: o.merge({ name = "Staff", ico = "a_staff", desc = "A farmer's staff. It will do until you find a sword. Hold LMB and release to dash straight through your foes." }, true)
 	else: o.merge({ name = "Plain Sword", ico = "a_sword", desc = "Your first sword. Upgrades sharpen every cut. Hold LMB and release to dash straight through your foes." }, true)
 	return o
+## Dec 23 (Noah: "fire explosion arrows should be something you work up to"): the bow starts with plain arrows; fire, then the blast,
+## are won with its Weapon Upgrades. `at` = the level as shown; pierce = foes an arrow goes through; burn = share of the hit a second;
+## boom = the blast's radius, boom_k its share of the hit. Before, every arrow blew up from level 0
+const BOW_STEPS := [{ at = 0, name = "Hankyu Bow", pierce = 3, desc = "A short bow. Quick, light arrows that can go through three foes. RMB draws and aims down the arrow." },
+	{ at = 4, name = "Fire Arrows", pierce = 3, burn = 0.05, desc = "The arrows burn: whoever they hit catches fire." },
+	{ at = 7, name = "Exploding Arrows", pierce = 1, burn = 0.05, boom = 3.0, boom_k = 1.0, desc = "The burning arrows burst where they land and set everyone near on fire." }]
+static func bow_step(l: int) -> int: return 2 if l >= int(BOW_STEPS[2].at) else (1 if l >= int(BOW_STEPS[1].at) else 0)
+## the bow line's first form at (shown) level l
+static func first_bow(l: int) -> Dictionary:
+	var o: Dictionary = KsData.table("arms_paths").bow.stages[0].duplicate()
+	o.merge(BOW_STEPS[bow_step(l)], true)
+	return o
 func is_melee(k: String = main) -> bool:
 	if Captain.pilot != null: return not (Captain.pa and Captain.pa.on())   # the automaton fights with its own weapon
 	return k in MELEE
 func stage_idx(k: String = main) -> int: return int(si.get(k, 0))
 func stage(k: String = main) -> Dictionary:
 	if k == "blade" and stage_idx(k) == 0: return first_blade(blade_tier)
+	if k == "bow" and stage_idx(k) == 0: return first_bow(roundi(lv_e(k) * 2.0))
 	return paths()[k].stages[clampi(stage_idx(k), 0, paths()[k].stages.size() - 1)]
 
 ## the weapon model for the carried line and form (assets/models/weapons)
@@ -456,7 +469,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 	var rx := Vector3(cos(C.yaw), 0, -sin(C.yaw))
 	var st := {}
 	if ST.get("knock"): st.knock = ST.knock
-	if ST.get("burn"): st.burn = [dmg * 0.25, 3]
+	if ST.get("burn"): st.burn = [dmg * (float(ST.burn) if ST.burn is float else 0.25), 3]
 	if ST.get("bleed"): st.bleed = [dmg * 0.12, 4, 5]
 	for i in n:
 		var sp := (i - (n - 1) / 2.0) * 0.9 * (1.0 - 0.8 * aimK)   # (aimed, a pair of javelins closes on the crosshair)
@@ -467,7 +480,10 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 			dtype = ST.get("dtype", "blast" if ST.get("splash") else "pierce"), splash_frac = 1.0 if ST.get("splash") else (0.35 if ST.get("spin") else RANGED_BURST.frac),
 			tracer = ([0.5, 2.4, 3.2] if ST.get("cyber") else [4, 3, 1.6] if ST.get("scope") else [3, 2.2, 1]) if kind == "bullet" else null,
 			trail = "krocket" if ST.get("rocket") else ("fire" if kind == "bomb" else null), fx = { rocketBoom = true } if ST.get("rocket") else {}, st = st }
-		if not RS.splash: shot.splash = float(ST.get("burst", 0.0)) if ST.get("spin") else RANGED_BURST.r
+		if not RS.splash: shot.splash = float(ST.get("burst", 0.0)) if ST.get("spin") else (float(ST.get("boom", 0.0)) if kind == "arrow" else RANGED_BURST.r)
+		if ST.get("boom"): shot.fx = { fireBoom = true }; shot.splash_frac = float(ST.boom_k)
+		elif kind == "stone" or (shot.splash > 0.0 and not ST.get("splash") and not ST.get("spin")): shot.fx = { quiet = true }   # a ball, a stone, a spear: it thins the crowd as before, without a fireball
+		if ST.get("burn") and kind == "arrow": shot.trail = "fire"
 		shot.range = float(RS.range) + 6.0
 		var combat: Node = C._n("Combat")
 		if combat and combat.has_method("fire"):
