@@ -279,8 +279,8 @@ func animate(C, k: String, rdt: float) -> void:
 	_thr_vis(false)
 	match k:
 		"bow", "yumi":
-			var G := Vector3(0.062, -0.088 - dip * 0.25, -0.52)
-			_set_w(g, G, eq(0, -0.05, 0.22))
+			var G := Vector3(0.135, -0.165 - dip * 0.25, -0.56)   # low and to the right, its top leaning out: the middle of the view stays free
+			_set_w(g, G, eq(0, -0.24, -0.2))   # turned a little, so the string clears his forearm
 			var rel := ts < 0.16 and ts >= 0.0
 			var reload := c < 0.48
 			var drawK := 0.0 if rel else (1.0 if c >= 0.88 else (0.0 if c <= 0.48 else e_io((c - 0.48) / 0.4)))
@@ -291,7 +291,7 @@ func animate(C, k: String, rdt: float) -> void:
 			if lU: lU.rotation.x = flex
 			if lL: lL.rotation.x = -flex
 			var nock_rest := wp(0, 0.025, 0.13)
-			var anchor := Vector3(-0.012, -0.082, -0.125)
+			var anchor := Vector3(0.05, -0.165, -0.17)
 			var nock := nock_rest.lerp(anchor, drawK)
 			if rel: nock.z += sin(ts * 90.0) * exp(-ts * 22.0) * 0.02
 			var tipU := g.transform * (Quaternion(Basis.from_euler(Vector3(flex, 0, 0))) * _v(mU.tip) + _v(mU.pv))
@@ -336,7 +336,7 @@ func animate(C, k: String, rdt: float) -> void:
 			var BL := 0.82
 			var rl := sst(0.1, 0.24, c) * (1.0 - sst(0.76, 0.9, c)) if not vol and c > 0.1 and c < 0.9 else 0.0
 			var kk := kick * (0.8 if vol else 1.0)
-			var p0 := Vector3(0.078 + rl * 0.025, -0.122 + kk * 0.008 - rl * 0.15 - dip * 0.25, -0.17 + kk * 0.06 - rl * 0.04)
+			var p0 := Vector3(0.078 + rl * 0.08, -0.122 + kk * 0.008 - rl * 0.2 - dip * 0.25, -0.17 + kk * 0.06 - rl * 0.04)
 			_set_w(g, p0, eq(kk * 0.16 + rl * 0.82 - dip * 0.6, 0.035 - rl * 0.2, -0.03 + rl * 0.16))
 			var serp: Node3D = _pp_("serp")
 			if serp: serp.rotation.x = 0.9 * (1.0 - sst(0.1, 0.3, ts)) if ts >= 0.0 and ts < 0.3 else 0.0
@@ -421,7 +421,7 @@ func animate(C, k: String, rdt: float) -> void:
 			var ready := clampf((c - 0.45) / 0.4, 0.0, 1.0)
 			var om := 0.0 if rel else (0.0 if c < 0.45 else lerpf(6.0, 14.0, ready))
 			theta = fmod(theta + om * dt, TAU)
-			var hand0 := Vector3(0.17, -0.08, -0.4)
+			var hand0 := Vector3(0.23, -0.135, -0.42)
 			var u1 := Vector3(0, 1, 0); var u2 := Vector3(0.55, 0, -0.84).normalized()
 			var Rr := 0.27; var rw := 0.03
 			var hp := hand0
@@ -461,9 +461,9 @@ func animate(C, k: String, rdt: float) -> void:
 			curl(AL, [0.05 + rk * 0.5, 0.15 + rk * 0.5, 0.3 + rk * 0.4, 0.4 + rk * 0.3], 0.2)
 			mz = pouch if rel else hp + Vector3(0, 0.05, -0.3)
 		"slingshot":
-			_set_w(g, Vector3(-0.062, -0.125 - dip * 0.25, -0.38), eq(0.05, 0.08, -0.12))
+			_set_w(g, Vector3(-0.07, -0.145 - dip * 0.25, -0.38), eq(0.05, 0.08, -0.12))
 			var tipA := wp(-0.043, 0.1, 0); var tipB := wp(0.043, 0.1, 0); var mid := wp(0, 0.1, 0.015)
-			var rest := mid + Vector3(0, -0.015, 0.06); var full := Vector3(0.05, -0.075, -0.2)
+			var rest := mid + Vector3(0, -0.015, 0.06); var full := Vector3(0.06, -0.11, -0.2)
 			var rel := ts >= 0.0 and ts < 0.18
 			var reload := c < 0.45
 			var drawK := 0.0 if rel or reload else (1.0 if c >= 0.88 else e_io((c - 0.45) / 0.43))

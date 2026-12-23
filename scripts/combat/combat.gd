@@ -611,12 +611,12 @@ func _rock_step(p: Object, ox: float, oy: float, oz: float) -> bool:
 	if p.shell or p.end_blast or p.splash > 2:
 		if p.shell: detonate(p, p.x, p.y, p.z)
 		elif p.end_blast: end_blast(p)
-	elif KsU.spend(1): KsU.fx(&"sparks", [ox, oy, oz, 5, 4, [2.6, 2.3, 2], 0.25, 0.06]); KsU.fx(&"smoke", [ox, oy, oz, 2, 0.4, [0.6, 0.56, 0.5], 0.4, 0.5, 0.4])
+	else: KsHitFx.rock(p.kind, ox, oy, oz, true)
 	p.alive = false
 	return true
 
 func _tracer(p: Object, ox: float, oy: float, oz: float) -> void:
-	KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09])
+	KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09, false])   # (one piece a step, end to end: tapered ones made a saw blade)
 
 ## one big foe near the step (already within reach + big_r): its hull, then the hit. false once the shot is spent
 func _big_try(p: Object, e: Variant, bx: float, bz: float, reach: float, ox: float, oy: float, oz: float, sy: float) -> bool:
@@ -682,7 +682,7 @@ func in_ground(p: Object, ox: float, oy: float, oz: float) -> void:
 		if p.land == "stick":
 			var sp := maxf(1e-3, KsU.hyp3(p.vx, p.vy, p.vz)); var sink: float = 0.16 * p.scl
 			p.x = hx + p.vx / sp * sink; p.y = hy + p.vy / sp * sink; p.z = hz + p.vz / sp * sink; p.stuck_t = 1.8; p.spin_v = 0; p.tracer = null; p.trail = null
-			if KsU.spend(1): KsU.fx(&"smoke", [hx, hy + 0.08, hz, 2, 0.3, [0.6, 0.55, 0.48], 0.4, 0.45, 0.4])
+			KsHitFx.earth(p.kind, hx, hy, hz, 1.0, p.manual, Vector3(p.vx, p.vy, p.vz))
 			return
 		if not p.splash: KsU.call_sys("Ground", &"shot", [p, hx, hz])
 		p.alive = false; return
@@ -739,11 +739,9 @@ func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
 			if not flung: KsU.s(e, &"stagger_t", maxf(KsU.f(e, &"stagger_t"), 0.2 + 0.35 * f))
 		KsU.fx(&"dir_sparks", [e.x, e.y + KsU.center(e), e.z, fl.x, 0.4, fl.y, 5, 7, [0.8, 2.6, 3.4], 0.28, 0.07])
 
-func _hit_look(kind: String, hx: float, hy: float, hz: float) -> void:
-	if kind == "orb" or kind == "talisman": KsU.fx(&"hit_spark", [hx, hy, hz, [0.6, 2.4, 2], 4])
-	elif kind == "void": KsU.fx(&"hit_spark", [hx, hy, hz, [1.8, 0.4, 3.4], 5])
-	elif kind == "blood": KsU.fx(&"hit_spark", [hx, hy, hz, [3.4, 0.15, 0.2], 5])
-	elif kind.begins_with("shard") and PROJ_GLOW.has(kind) and KsU.spend(0.5): KsU.fx(&"hit_spark", [hx, hy, hz, PROJ_GLOW[kind][1], 3])
+## spirit, void, blood and shard shots land. (KsShots.strike calls it too, for the shots it deals itself: they are never his own)
+func _hit_look(kind: String, hx: float, hy: float, hz: float, own := false, loud := true, T := 1.0) -> void:
+	if kind in ["orb", "talisman", "void", "blood"] or kind.begins_with("shard"): KsHitFx.foe(kind, hx, hy, hz, 0, 0, T, own, loud)
 
 ## a shot meets a foe. (KsShots.strike does this and Enemies.damage for a tower's plain shots: edit them together)
 func hit_enemy(p: Object, e: Variant, hx: float, hy: float, hz: float) -> float:
@@ -758,15 +756,19 @@ func hit_enemy(p: Object, e: Variant, hx: float, hy: float, hz: float) -> float:
 	if p.fx.get("burnBonus") and KsU.f(e, &"burn_t") > 0: dmg *= 1 + float(p.fx.burnBonus)
 	var head: Variant = not KsU.g(e, &"boss", false) and not p.is_child and not p.shell and p.kind != "bomb" and p.kind != "krocket" and p.manual and head_hit(e, p)
 	if head: dmg *= HEADSHOT_K
-	var dealt := damage(e, dmg, p.dtype, p.src, {"dir": dir, "crit": crit, "shred": st.get("shred", p.fx.get("shredHit", 0)), "at": Vector3(hx, hy, hz) if KsU.g(e, &"big", false) else null})
 	var his: bool = p.src is CapSrc
+	var own: bool = his or p.manual or (p.src is Tower and p.src.possessed)
+	var F := KsU.node("FX")   # (FX.impact lands the shot: it knows the body)
+	if F and "shot_kind" in F: F.shot_kind = p.kind; F.shot_own = own; F.shot_loud = not his
+	var dealt := damage(e, dmg, p.dtype, p.src, {"dir": dir, "crit": crit, "shred": st.get("shred", p.fx.get("shredHit", 0)), "at": Vector3(hx, hy, hz) if KsU.g(e, &"big", false) else null})
+	if F and "shot_kind" in F: F.shot_kind = ""; F.shot_own = false; F.shot_loud = true
 	if his: KsU.node("Captain").shot_hit(e, head)
 	if his and p.kind != "bomb" and p.kind != "krocket":   # batch 30: his own shots land with a sound
-		KsU.sfx("projHit", {"possessed": true, "x": hx, "z": hz, "k": p.kind, "size": KsU.size(e), "kill": not KsU.alive(e)})
+		KsU.sfx("projHit", {"possessed": true, "x": hx, "z": hz, "k": p.kind, "size": KsU.size(e), "kill": not KsU.alive(e), "gainK": KsHitFx.reach(hx, hz)})
 	if head: head_fx(e, hx, hy, hz, his)
 	apply_effects(e, p.src, st, p.fx, p.dtype)
 	# (metal hits spark and heavy hits splatter ink from Enemies.damage -> FX.impact)
-	_hit_look(p.kind, hx, hy, hz)
+	_hit_look(p.kind, hx, hy, hz, own, not his, _gp(p.src, 1.0))
 	# batch 10: star shards lodge and detonate a moment later (one burst per foe per volley, carrying every shard in it)
 	if p.fx.get("lodge"):
 		var L: Dictionary = p.fx.lodge; var src: Variant = p.src
@@ -992,6 +994,7 @@ func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: flo
 			else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.1, 0.16, 2 if k == 0 else 1])
 			if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
 		damage(cur, d, dtype, src, {})
+		KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), from_tower and k < 3 and bool(src.get("possessed")), k == 0)
 		if st.size(): apply_effects(cur, src, st, fx, dtype)
 		if st.get("stunAll"): stun(cur, st.stunAll)
 		px = cur.x; py = cy; pz = cur.z
@@ -1009,13 +1012,16 @@ func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L:
 	var hits: Array = ns.ray_hits(ax, ay, az, dx, dz, L, w, slope, bigs) if ns != null and native_rays else []   # (its copy: _ray_hits)
 	if hits.is_empty(): hits = _ray_hits(ax, ay, az, dx, dz, L, w, slope)
 	L = hits.pop_front()
-	var out: Array = []
+	var out: Array = []; var tick := dtype == "fire" and not (st is Dictionary)   # a beam tower's line burns every step: Tower.update_beam lands that one
 	for e in hits:
 		if dmg > 0: damage(e, dmg, dtype, src, {"shred": st.get("shred", 0) if st is Dictionary else 0})
 		if st is Dictionary and st.size(): apply_effects(e, src, st, fx if fx is Dictionary else {}, dtype)
 		KsU.fx(&"glow", [e.x, e.y + KsU.center(e), e.z, 1, colr if colr is Array else [3, 2.6, 1.6], 0.12])
+		if dmg > 0 and dtype != "melee" and not tick:
+			var vio: bool = colr is Array and colr[2] > colr[0] * 1.2   # a blue or violet ray strikes like lightning
+			KsHitFx.foe("zap" if vio else "ray", e.x, e.y + KsU.center(e), e.z, -dx, -dz, _gp(src, 1.0), out.size() < 3 and src is Object and bool(src.get("possessed")), out.is_empty())
 		out.append(e)
-	if not aim.get("no_fx", false): _ray_fx(src, ax, ay, az, dx, dz, L, slope, colr if colr is Array else [3.2, 2.8, 1.8], aim)
+	if not aim.get("no_fx", false): _ray_fx(src, ax, ay, az, dx, dz, L, slope, colr if colr is Array else [3.2, 2.8, 1.8], aim, tick or dtype == "melee")
 	return out
 
 ## how far a ray gets before the ground, then the foes it goes through, nearest first (KsShots.ray_hits is this in C++)
@@ -1041,7 +1047,7 @@ func _ray_hits(ax: float, ay: float, az: float, dx: float, dz: float, L: float, 
 	return [L] + hits.map(func(h): return h[1])
 
 ## batch 45/47: a beam that runs out of reach in the air is drawn a little past it and dies away; one that meets the ground splashes
-func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L: float, slope: float, c: Array, aim: Dictionary) -> void:
+func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L: float, slope: float, c: Array, aim: Dictionary, quiet := false) -> void:
 	var ex := ax + dx * L; var ey := ay + slope * L; var ez := az + dz * L
 	var air := ey > KsU.ground_y(ex, ez) + 0.6
 	var fade := 0.0
@@ -1063,7 +1069,7 @@ func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float
 	if not air:
 		KsU.fx(&"light", [ex, ey + 0.4, ez, 4, c, 0.15]); KsU.fx(&"sparks", [ex, ey + 0.2, ez, 5, 4, c, 0.3, 0.06])
 		var soft: bool = not (src is Object and src.get("form") and src.get("st") is Dictionary and src.st.get("kind") == "ray")
-		KsU.gnd(&"ray", [src, ex, ez, dx, dz, c, _gp(src, 1.2), {"soft": soft}])
+		KsU.gnd(&"ray", [src, ex, ez, dx, dz, c, _gp(src, 1.2), {"soft": soft, "quiet": quiet}])
 
 # ---------- ground zones ----------
 func zone(o: Dictionary) -> Dictionary:
@@ -1098,7 +1104,8 @@ func update_zones(dt: float) -> void:
 				KsU.fx(&"glow", [z.x, z.y + 2, z.z, z.r * 2.5, [5, 2, 0.5], 0.25])
 				for k in 26: KsU.fx(&"add", [z.x + (randf() - 0.5) * z.r, z.y + randf() * 1.5, z.z + (randf() - 0.5) * z.r, (randf() - 0.5) * 2, 6 + randf() * 9, (randf() - 0.5) * 2, 0.6 + randf() * 0.4, 0.9, 0.2, [4, 1.5, 0.3], 0.9, [1.5, 0.2, 0.05], 2, 1])
 				KsU.fx(&"ring", [z.x, z.y + 0.1, z.z, z.r, [3, 1.2, 0.3], 0.4])
-				KsU.shake(0.25, z.x, z.z); KsU.sfx("pillar", {"x": z.x, "z": z.z})
+				KsU.shake(0.25, z.x, z.z)
+			if z.kind == "pillar" or z.kind == "lava": KsU.sfx("pillar", {"x": z.x, "z": z.z})
 		var life: float = z.t - z.delay
 		if life >= z.dur:
 			if z.get("burst") and not z.get("burst_done", false):

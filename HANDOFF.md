@@ -727,6 +727,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
 - His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
   no pores, stubble, nostrils or full lips. Don't take it back toward realism.
+- First-person hands (Noah, Dec 23): every finger bone is its own rounded solid on a ball joint, so fingers never melt together; wraps are closed solids (`wound` in fpv.js), so skin
+  never cuts through them. The bow is held low right with its top leaning out, sling and rifle reloads further right (`CapFPV.animate`): nothing near the crosshair. Check: `captain_fpv_shots.gd`.
 - Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
 - The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
 - The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
@@ -1090,7 +1092,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   + a 33^3 colour-correction LUT that holds V6.2's whole composite (exposure, ACES Narkowicz, sat, vibrance, split tone, contrast,
   tint, lift); bloom off (Noah, batch 47). Ink outlines (shaders/fx/ink.gdshader, depth 2nd difference, medium+ tiers, setting
   `outlines`), screen overlays (shaders/fx/screen.gdshader: vignette, grain; `FX.look.possess / over / hurt / flash / fade / desat`
-  like V6.2's R.uni). Lights: V6.2 used three r149 LEGACY units, so sun energy = sunI and ambient = hemi + env exactly (the old
+  like V6.2's R.uni; `flash` and `hurt` are raised by an event and fade by themselves in KsLook._process, in real time, also on
+  pause: until Dec 23 nothing lowered them, so one overdrive washed the picture out for good; `tests/flash_test.gd`). Lights: V6.2 used three r149 LEGACY units, so sun energy = sunI and ambient = hemi + env exactly (the old
   sunI*0.55 / hemiI*0.9 fudge is gone); the sky's cubemap pass is V6.2's studio env (R.buildEnv) for reflections + sky light.
   Every lit V6.2 shader has `light()` from shaders/ks_cel.gdshaderinc (cel ramp, cool fill, rolled-off GGX, warm rim); the captain
   uses `hero` (CapRig sets a hero material: softer ramp, warm terminator band, stronger rim, heroGrade).
@@ -1630,6 +1633,20 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
 
+## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
+- **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
+  snipers were silent there, and a shot into the field or out of reach just vanished.
+- **`scripts/fx/hit_fx.gd` (KsHitFx)** is the one place for a shot's landing: `foe` / `earth` / `rock` / `fizzle` by shot kind (KIND: look, size, sound, level). Give a new
+  shot kind a row there. It draws on FX.spend's budget and each sound at most every 45 ms, so surges cost the same (10 battles against the old code: frame scripts +3%, kills and tower
+  damage within chance). What he fires himself always shows, and its sound falls off more gently with distance.
+- `FX.impact` calls it for shots (opts has `dir`), also those KsShots lands in C++. `src` there may be a man without `fx`: check before reading.
+- **Nine landing sounds**: `tools/sfx/sounds_hits.py` (hitBolt, hitSpirit, hitVoid, hitBlood, hitIce, hitZap, hitBurn, hitEarth, hitEarthBig; CC0 sources, 50 takes).
+- **Sniper trail**: `scripts/fx/fx_wisps.gd` + `shaders/fx/fx_wisp.gdshader`: ONE bending strip a shot that thins, drifts and fades, thin near the eye and the target. The old one was a row
+  of pieces with tapered ends (saw teeth). `FX.tracer` tapers by default; pass `taper = false` when pieces are laid end to end (Combat's tracers had the same fault).
+- Big foes' hits were drawn at the wrong place (`at` is a Vector3, impact only took Arrays): fixed.
+- **Test: `tests/hit_fx_test.gd`** (`-- --part=0/4`, four side by side = 20 s): every shooting tower and vow, by itself, by hand and at the bare field, must be heard and seen where it lands.
+  `--shots=dir --only=odeppo` takes pictures. shouten's rockets fly over a foe who stands still (as in V6.2) and count by their bursts.
+
 ## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
 Noah: V6.2's exact balance may change where a measurement says so; the early sword throws no white slashes. **Don't re-export** arms_paths,
 throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` is only read by the keep's rifle.
@@ -1742,6 +1759,9 @@ This section wins over older text in this file about Tab / C, the map view, vill
   script error, not false). Played from the editor, its debugger halts the game on ANY script error; the picture is still redrawn, so only shader
   motion (keys, gears) goes on. Keys of one table must be one type. `tests/tower_hop_test.gd` (~2.5 min) hops through every form and vow in a
   fight at real speed and fails on any script error (a `Logger` added with `OS.add_logger`; reuse it in other tests).
+  Same kind, same day: `Cam.show_tower` / `hold_on` compared a spot (Dictionary) with a tower (upgrade cards opened as a close-up ended: now
+  `is_same`), and a linked tower's overdrive volley called get() on a Vector3 aim point (`fire_core`), so linked guns never fired; they do now.
+  Rule: `==` between unlike types is a script error (null, int/float and String/StringName excepted): check the type first or use `is_same`.
 - **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
   towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
 ## The 100-item visual refurbish: the land (thread "Bring the visuals to AAA level", Dec 23, 2026)
