@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -223,22 +223,46 @@ func t_crowd() -> void:   # a dense crowd at the wall and on the road: how far b
 	E.clear(); B.state = "wave"
 	var ids: Array = ids_of("enemy_defs", ["S", "M", "L"]).slice(0, 8)
 	for i in 160: _foe(ids[i % ids.size()], 10.0 + (i / 6) * 1.8, (i % 6 - 2.5) * 1.1)
-	var most := 0.0; var bad := 0; var n := 0; var jumps := 0; var prev := {}
+	var most := 0.0; var bad := 0; var n := 0; var all := 0; var jumps := 0; var prev := {}
 	for f in 900:
 		B.gate = B.gate_max; _sim(1)
 		for e in E.list:
 			if prev.has(e) and e.alive and Vector2(e.x, e.z).distance_to(prev[e]) > 0.6: jumps += 1
 			prev[e] = Vector2(e.x, e.z)
-		if f % 60 == 59:
-			var L: Array = E.list.filter(func(e): return e.alive and not e.kite and not e.boss)
-			for i in L.size():
-				for j in range(i + 1, L.size()):
-					var a = L[i]; var b = L[j]; var r: float = (float(a.def.rad) * a.scale + float(b.def.rad) * b.scale) * 0.62
-					var d := Vector2(a.x - b.x, a.z - b.z).length()
-					if d < r: n += 1; most = maxf(most, 1.0 - d / r); bad += 1 if d < r * 0.5 else 0
+		if f % 60 == 59 and f > 120:   # the first 2 s: they were put down on top of each other
+			var q: Array = U.crowd._nat.state()   # the bodies the game itself keeps apart: capsules [E, ax, az, bx, bz, r, m, top, ...]
+			for i in q[0].size():
+				for j in range(i + 1, q[0].size()):
+					var a = q[0][i]; var b = q[0][j]
+					if a.boss or b.boss or a.y > q[7][j] or b.y > q[7][i]: continue
+					all += 1
+					var pp := Geometry2D.get_closest_points_between_segments(Vector2(q[1][i], q[2][i]), Vector2(q[3][i], q[4][i]), Vector2(q[1][j], q[2][j]), Vector2(q[3][j], q[4][j]))
+					var r: float = q[5][i] + q[5][j]; var d := pp[0].distance_to(pp[1])
+					if d < r: n += 1; most = maxf(most, 1.0 - d / r)
+					if d < r * 0.5:
+						bad += 1
+						if OS.get_cmdline_user_args().has("--who"): print("    %d s %s %s %.0f%% r %.1f wall %s/%s lane %.1f/%.1f sep %.1f/%.1f s %.1f/%.1f v %.1f/%.1f" % [f / 60, a.id, b.id, (1.0 - d / r) * 100, Vector2(a.x, a.z).length(), a.at_wall, b.at_wall, a.lane, b.lane, a.sep, b.sep, a.s, b.s, a.v, b.v])
 	ok(bad < n * 0.05 or bad < 40, "foes in a crowd do not stand in each other (%d touching, %d more than half inside, worst %.0f%%)" % [n, bad, most * 100])
 	ok(jumps == 0, "and none jumps (%d leaps over 0.6 m a step)" % jumps)
 	E.clear()
+
+func t_clicks() -> void:   # no click is lost: during a dodge, and while the axes are out
+	E.clear(); C.arms.set_main(C, "blade", 0); put(24.0, 0.0, PI / 2); step(5)
+	C.inp.dodge_hit = true; step(); var dod: bool = C.act != null and C.act.kind == "dodge"; step(4)
+	C.inp.atk_down = true; step(); var cut := false
+	for i in 40: step(); cut = cut or (C.act != null and C.act.kind == "cut")
+	ok(dod and cut, "a cut clicked during a dodge comes out after it")
+	step(90); var late := false
+	for i in 60: step(); late = late or (C.act != null and C.act.kind == "cut")
+	ok(not late, "and only once")
+	C.arms.set_main(C, "axe", 0); step(5); put(24.0, 0.0, PI / 2)
+	C.inp.aim_down = true; step(); var out: bool = not C.art.fly_ax.is_empty(); var ghost := false; var after := false; var n := 0
+	while not C.art.fly_ax.is_empty() and n < 300:
+		C.inp.atk_down = n % 10 == 0; step(); n += 1
+		ghost = ghost or (not C.art.fly_ax.is_empty() and C.act != null and C.act.kind == "cut")
+	after = C.act != null and C.act.kind == "cut"
+	ok(out and not ghost and after, "no cut with empty hands while the axes fly (%s); the one clicked falls as they come back (%s)" % [ghost, after])
+	C.arms.set_main(C, "blade", 0); step(5)
 
 func t_boss() -> void:
 	B.state = "wave"

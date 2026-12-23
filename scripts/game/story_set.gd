@@ -105,7 +105,7 @@ func ridges(v: bool) -> void:
 ## how far you see; the ink lines go with it
 func mist(far: float) -> void:
 	W.env.environment.fog_depth_end = far
-	if _ink: _ink.set_shader_parameter("ink_far", Vector2(minf(90.0, far * 0.3), minf(260.0, far * 0.75)))
+	if _ink: _ink.set_shader_parameter("ink_far", Vector2(minf(34.0, far * 0.3), minf(105.0, far * 0.75)))
 
 ## the sky's light on a surface as spherical harmonics: KsLook.ambient's sum on a coarser grid (a millisecond or two, once a mood)
 func _coef(n: String) -> Array:
@@ -134,7 +134,7 @@ func restore() -> void:
 	for k in _env0: e.set(k, _env0[k])
 	for k in _sun0: W.sun.set(k, _sun0[k])
 	for r: StandardMaterial3D in _ridges: r.albedo_color = Color.WHITE
-	if _ink: _ink.set_shader_parameter("ink_far", Vector2(90.0, 260.0))
+	if _ink: _ink.set_shader_parameter("ink_far", Vector2(34.0, 105.0))
 	for r in _ridge_mi: if is_instance_valid(r): r.visible = true   # (gone when another battle was started mid-story)
 	_puddles(1.0)
 	KsLook.ambient(W.region)

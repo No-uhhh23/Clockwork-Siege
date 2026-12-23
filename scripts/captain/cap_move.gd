@@ -22,6 +22,7 @@ var on_pad := false
 var _p := Vector2.ZERO    # where the last step left him
 var _p_t := -1.0          # and when
 var _out := false
+var _hx := 0.0; var _hz := 0.0   # where height() last had him
 var _soft := false       # he starts this step inside of something
 
 func _init(cap) -> void: C = cap
@@ -55,7 +56,11 @@ func step(dt: float) -> void:
 
 ## the same for what his act moved him by after step() in this frame
 func settle(dt: float) -> void:
-	if dt > 0.0 and _p_t == C.sim_t and (C.mode == "idle" or C.mode == "move") and Vector2(C.x, C.z).distance_squared_to(_p) > 1e-8: step(dt)
+	if dt > 0.0 and _p_t == C.sim_t and (C.mode == "idle" or C.mode == "move") and Vector2(C.x, C.z).distance_squared_to(_p) > 1e-8:
+		step(dt)
+		if not C.air:   # and up the bank with him in the same frame
+			var gy := floor_at(C.x, C.z, C.y)
+			if not on_pad and gy > C.y and gy - C.y < 2.0: C.y = maxf(C.y, gy - 0.3)
 
 ## a surface pushed him by v: the part of his run that goes into it is lost, the rest carries him along it
 func _slide(v: Vector2) -> void:
@@ -196,15 +201,19 @@ func floor_at(px: float, pz: float, y: float) -> float:
 ## his height for this step. Returns how fast he came down when he lands, else 0
 func height(dt: float) -> float:
 	var gy := floor_at(C.x, C.z, C.y)
+	var run := Vector2(C.x - _hx, C.z - _hz).length()   # the ground covered: a dash up a slope too, not only his run
+	if run > 3.0: run = 0.0   # (put somewhere else)
+	_hx = C.x; _hz = C.z
 	if not C.air:
-		var run := Vector2(C.mvx, C.mvz).length() * dt
 		if C.y - gy <= maxf(0.45, run * 1.2):   # up a step or down a slope: his feet stay on it
 			C.y = move_toward(C.y, gy, maxf(6.0 * dt, run * 1.1)) if absf(gy - C.y) < 2.0 else gy   # (a ledge is climbed in a few frames, not in one)
+			if not on_pad: C.y = maxf(C.y, gy - 0.3)   # on the steepest banks never deeper than his ankles
 			C.vy = 0.0
 			return 0.0
 		C.air = true; C.vy = minf(C.vy, 0.0); C.hop2 = false   # off a ledge
 	var v: float = C.vy
 	C.y += v * dt - 12.0 * dt * dt; C.vy -= 24.0 * dt   # exact under gravity: the same jump at any refresh rate
+	if v > 0.0 and C.y < gy and not on_pad and gy - C.y < STEP_UP: C.y = maxf(C.y, gy - 0.1)   # jumping up a bank: along it, not through it
 	if C.y > gy or (v > 0.0 and C.y > gy - STEP_UP): return 0.0   # (rising past a ledge's edge is not landing on it)
 	C.y = gy; C.vy = 0.0
 	return maxf(0.01, -v)

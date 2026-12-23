@@ -89,6 +89,7 @@ var ground_t := 0.0
 var jump_buf = null
 var dodge_buf = null
 var cut_buf_t = null
+var buf_dodge := false
 var idle_t := 0.0
 var ready_k := 0.0
 var hit_jolt := 0.0
@@ -169,7 +170,15 @@ func _ready() -> void:
 	cloth = CapCloth.new(self)
 	shadow = CapShadow.new(self)
 	block = CapBlock.new(self)
-	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
+	Bus.on("waveStart", func(_a = null, _b = null, _c = null):
+		throws.pouch_fill()
+		var Tw := _n("Towers")   # a wrecked automaton is back, a damaged one mended (V6.2 batch 12)
+		for t in (Tw.list if Tw else []):
+			if t.auto_dead:
+				t.auto_dead = false
+				if t.cap_unit: t.cap_unit.respawn_t = minf(t.cap_unit.respawn_t, 1.0)
+			t.auto_hp = null
+		if pilot != null: pilot.hp = pilot.hp_max)
 	Bus.on("castleShop", func(k = null, _lv = null, _c = null): if k == "racks": throws.pouch += 3)   # the new rack is filled at once
 	Bus.on("squadCommand", func(t = null, on = null, _c = null):   # Units.command / end_command: he drives the barracks' automaton while he leads
 		if on and t != null: _pilot_for(t)
@@ -534,7 +543,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		if A.has("name"): st.name = A.name
 		var bt = cmd
 		var hm := hp_max * AUTO_HP * (1.0 + 0.15 * maxf(0.0, float(ev(bt, "level", 1)) - 1.0)) * (1.0 + 0.03 * float(ev(bt, "enh", 0))) if bt != null else hp_max * AUTO_HP
-		var hp0 = ev(bt, "autoHp", null) if bt != null else null
+		var hp0 = ev(bt, "auto_hp", null) if bt != null else null
 		pilot = { id = id, grade = grade, style = R.meta.get("style", ""), arms = arms, A = A, st = st, rig = R, saved = saved, t = bt, hp_max = hm, hp = minf(hm, float(hp0)) if hp0 != null else hm }
 		rig = R
 		pa.reset()
@@ -544,9 +553,10 @@ func set_pilot(arms: String, grade := 3) -> void:
 	elif pilot != null:
 		var P: Dictionary = pilot
 		pilot = null
-		if P.t != null and P.t is Object and "autoHp" in P.t: P.t.autoHp = P.hp
+		if P.t != null and P.t is Object and "auto_hp" in P.t: P.t.auto_hp = P.hp
 		P.rig.root.queue_free()
 		rig = P.saved
+		if self.arms.weapon_id() != rig.weapon_id: rig.set_weapon(self.arms.weapon_id())   # another weapon came to hand while he drove
 		pa.reset()
 		rig.root.visible = true; rig.g.visible = true
 		act = null; _ps_on = false; body.reset()
@@ -576,8 +586,8 @@ func wreck_auto() -> void:
 	var t = P.t
 	P.hp = 0.0
 	if t != null and t is Object:
-		if "autoDead" in t: t.autoDead = true
-		if "autoHp" in t: t.autoHp = null
+		if "auto_dead" in t: t.auto_dead = true
+		if "auto_hp" in t: t.auto_hp = null
 	fx(&"explosion", [x, y + 2.0, z, 4, "blast"])
 	fx(&"sparks", [x, y + 3.0, z, 30, 10, [4, 2.2, 0.8], 0.9, 0.14, 1.2])
 	fxa(&"chunks", [x, y + 3.0, z, 3, 6, 2, 0.4, [0.3, 0.1, 0.08], 2, 14]); fxa(&"chunks", [x, y + 3.0, z, -3, 6, -2, 0.4, [0.25, 0.24, 0.24], 2, 14])
@@ -814,7 +824,9 @@ func knock_out() -> void:
 
 func respawn() -> void:
 	mode = "idle"; hp = hp_max
-	x = 0.0; z = 5.2; y = floor_at(x, z)
+	var Ca := _n("Castle")
+	x = 0.0; z = float(Ca.wall_r()) + 1.4 if Ca and _battle_on() else 5.2   # before the gate (V6.2 put him inside the wall, and he was thrown out a frame later)
+	y = floor_at(x, z); yaw = 0.0; move._p_t = -1.0
 	if rig: rig.g.visible = true
 	fx(&"ring", [x, y + 0.2, z, 3, [3, 2.4, 1], 0.6])
 	fx(&"glow", [x, y + 2.0, z, 4, [3, 2.4, 1], 0.3])
@@ -1013,7 +1025,8 @@ func update_control(real_dt: float, dt: float) -> void:
 		var k := 0.45 if guard else (CapArt.AXE.whirl.walk if whirl else (CapArt.HAM.walk if A != null and A.kind == "hamCharge" else (0.3 if charging else ((1.72 if wind_step and pilot == null else 1.5) * (1.35 if float(get_meta("surge_t", 0.0)) > sim_t and pilot == null else 1.0) if sprint else lerpf(1.0, 0.8, stance_mk)))))
 		if sprint and wind_step and pilot == null and randf() < dt * 30.0:   # Wind Step: the air streams off him
 			fxa(&"add", [x - vx * 0.6, y + 0.3 + randf() * 1.2, z - vz * 0.6, -vx * 2.0, 0.5, -vz * 2.0, 0.35, 0.25, 0.05, [1.6, 2.4, 2.6], 0.6])
-		var sp := speed * k * wade_mul()
+		var od := cmd != null and float(_n("Possess").get("od_t")) > 0.0   # leading a squad in its overdrive: faster; the automaton is a little slower
+		var sp := speed * k * wade_mul() * (1.3 if od else 1.0) * (0.95 if pilot != null else 1.0)
 		tv = Vector2(vx * sp, vz * sp)
 		if (not stance or sprint) and not charging and not whirl:
 			yaw = ang_approach(yaw, atan2(vx, vz), dt * 12.5)
@@ -1067,13 +1080,18 @@ func update_control(real_dt: float, dt: float) -> void:
 			flip_kind = "back" if kS and not kW else (("left" if kA else "right") if kA != kD and not kW and not kS else "front")
 			flip_yaw = null if flip_kind == "front" else cam_yaw
 	# LMB: cut, chain, or plunge from the air; held from rest it readies an iai draw
-	if inp.atk_down and not rng:
+	if inp.atk_down and not rng and a_ == "axe" and not art.fly_ax.is_empty(): art.fly_buf = sim_t   # batch 46: his hands are empty: the cut waits for the axes
+	elif inp.atk_down and not rng:
 		var B = act
 		if air and y - ground_y(x, z) > 0.6 and (B == null or B.kind == "pose"): start_plunge()
 		elif B == null or B.kind == "pose": start_cut(true, cam_yaw)
 		elif B.kind == "cut" and B.t > B.M.a * 0.4: buf = true
 		elif B.kind == "cut" and B.t > 0.06: cut_buf_t = sim_t
+		elif B.kind == "dodge": buf_dodge = true   # a cut clicked during the dodge comes out of it
 		elif B.kind == "hamKick": buf = true
+	if buf_dodge and (act == null or act.kind != "dodge"):
+		buf_dodge = false
+		if act == null and not rng and not air: start_cut(true, cam_yaw)
 	if cut_buf_t != null:
 		var B2 = act
 		if B2 == null or B2.kind != "cut" or sim_t - cut_buf_t > 0.3: cut_buf_t = null

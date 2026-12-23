@@ -151,6 +151,7 @@ func _apply_speed() -> void:
 ## share (x3 becomes, say, x2.5 for the worst of it) and comes back by itself. The steps are the same steps: battles don't change.
 const PACE_MS := 15.0          # a frame's scripts and steps; the rest of the 16.7 is the renderer's share
 const PACE_EVERY := 0.2        # real seconds between looks
+const PACE_TIGHT := 10.5       # that budget when frames keep coming late although the average fits (kills come in bursts): see _pc_strain
 var pace_on := DisplayServer.get_name() != "headless"   # sims and tests run at the full rate
 var _pace_n := 0               # ticks a second at most (0: no limit)
 var _pace_cap := 64            # steps one frame may run
@@ -164,6 +165,9 @@ var _pc_us := 0                # usec of steps in this frame, and how many
 var _pc_n := 0
 var _pc_c := 0.0               # smoothed ms a step / ms a frame outside the steps
 var _pc_r := 0.0
+var _pc_late := 0              # frames since the last look that took longer than a 60 Hz frame has
+var _pc_strain := 0.0          # 0..1: up within half a second of late frames, down over twenty seconds (the speed must not flutter)
+var _pc_dt := 1.0 / 60.0       # smoothed real seconds a frame
 
 func _pace_mark() -> void:
 	if _pc_t0 < 0: _pc_t0 = Time.get_ticks_usec()
@@ -176,31 +180,36 @@ func _pace_end() -> void:
 		_pc_sim += minf(sim, 2.0 * _pc_c * maxi(1, _pc_n) + 1.0) if _pc_c > 0.0 else sim
 		_pc_rest += minf(rest, 2.0 * _pc_r + 1.0) if _pc_r > 0.0 else minf(rest, 8.0)
 		_pc_steps += _pc_n; _pc_frames += 1
+		if sim + rest > 16.0: _pc_late += 1
 	_pc_t0 = -1; _pc_us = 0; _pc_n = 0
 
 func _pace_clear() -> void:
-	_pc_sim = 0.0; _pc_rest = 0.0; _pc_steps = 0; _pc_frames = 0; _pace_t = 0.0
+	_pc_sim = 0.0; _pc_rest = 0.0; _pc_steps = 0; _pc_frames = 0; _pc_late = 0; _pace_t = 0.0
 
 func _pace_look(real_dt: float) -> void:
 	_pace_t += real_dt
+	_pc_dt = lerpf(_pc_dt, clampf(real_dt, 1.0 / 240.0, 0.1), 0.05)
 	if _pace_t < PACE_EVERY: return
 	if not pace_on or not _running() or _pc_steps == 0 or _pc_frames == 0:
 		_pace_clear()
-		if _pace_n > 0 and (not pace_on or not _running()): _pace_n = 0; _pace_cap = 64; _pc_c = 0.0; _apply_speed()
+		if _pace_n > 0 and (not pace_on or not _running()): _pace_n = 0; _pace_cap = 64; _pc_c = 0.0; _pc_strain = 0.0; _apply_speed()
 		return
 	var c := _pc_sim / _pc_steps; var r := maxf(0.0, _pc_rest / _pc_frames)
+	_pc_strain = clampf(_pc_strain + (0.34 if _pc_late > 1 else 0.1 if _pc_late == 1 else -0.01), 0.0, 1.0)
 	_pace_clear()
 	# quick to see a surge grow, slow to believe it is over
 	_pc_c = c if _pc_c <= 0.0 else lerpf(_pc_c, c, 0.5 if c > _pc_c else 0.2)
 	_pc_r = r if _pc_r <= 0.0 else lerpf(_pc_r, r, 0.5 if r > _pc_r else 0.2)
 	var sp := 1 if state == "title" else speed
 	var full := roundi(_sim_rate * sp)
-	var fit := maxf(0.1, (PACE_MS - _pc_r) / maxf(0.05, _pc_c))   # steps a frame can hold
-	var n := 60 * floori(fit) if fit >= 1.0 else roundi(60.0 * fit)
-	n = maxi(n, roundi(_sim_rate * (1.0 if sp > 1 else 0.6)))   # never slower than x1 on a fast speed
+	var fit := maxf(0.1, (lerpf(PACE_MS, PACE_TIGHT, _pc_strain) - _pc_r) / maxf(0.05, _pc_c))   # steps a frame can hold
+	# whole steps a frame, or one every other frame: its two halves then fall on two frames (_step_a / _step_b), anything between would
+	# still put a whole step on some of them
+	var n := 60 * floori(fit) if fit >= 1.0 else 30
+	n = maxi(n, roundi(_sim_rate * (1.0 if sp > 1 else 0.5)))   # never slower than x1 on a fast speed
 	if n >= full: n = 0
-	elif _pace_n > 0 and absi(n - _pace_n) <= 2: n = _pace_n   # not a new rate for every flutter
-	var cap := maxi(1, floori(fit)) if n > 0 else 64
+	# steps in one frame: what this frame rate needs and what fits. More, to catch up after a hitch, would only make the next hitch
+	var cap := maxi(ceili((n if n > 0 else full) * _pc_dt + 0.5), floori(fit))
 	if n == _pace_n and cap == _pace_cap: return
 	_pace_n = n; _pace_cap = cap
 	_apply_speed()

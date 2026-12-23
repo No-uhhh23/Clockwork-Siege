@@ -793,8 +793,9 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
 - **Rare crash, cause found and worked round (Dec 22)**: Godot 4.8's sound mixer (its issue 124217; servers/audio/audio_server.cpp `_mix_step`). Changing `volume_db` or
   `bus` on a player that is sounding frees the old values about a frame later, even if the sound thread is just then copying them; when that thread is held up there, the heap is
   corrupted (signal 11, "corrupted double-linked list", "malloc(): unsorted double linked list corrupted"). The music, the horde's tread and the gun roars did that every frame.
-  **Rule: on a player that may be sounding, only `KsAu.set_vol` / `KsAu.set_bus`, and `KsAu.fading(create_tween())` for a volume tween.** Sfx calls `KsAu.settle()` first thing each
-  frame: after a change it takes the sound thread's lock once (about 0.01-0.02 ms on average in the cloud, now and then a few ms on an overloaded CPU). Proof: Godot built with
+  **Rule: on a player that may be sounding, only `KsAu.set_vol` / `KsAu.set_bus`, and `KsAu.fading(create_tween())` for a volume tween.** After a change the sound
+  thread's lock is taken once, by a small thread of its own (`KsAu.settle_ask` at both ends of a frame, `settle_wait` at the end of the next, before Godot frees
+  anything): taken on the main thread it made frames of 10-25 ms with sixty sounds playing (Dec 23). Proof: Godot built with
   AddressSanitizer and a pause put into that spot of the mixer: the captain's walk to a plot fails every time with the old code, never with the new. The pause is
   artificial, and the two crashes seen in the exported build left no trace, so that they were this bug is very likely, not certain.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
@@ -1302,12 +1303,21 @@ mark / death when it is born and nothing per frame (Chromebook first).
 ### Smooth at x1, x2 and x3 (same thread)
 - **The pace** (`Game._pace_look`, header comment there): x3 asked for up to five steps a frame in a big surge, each late frame owing the next one more
   (median 30-36 ms, worst 84). Now the cost of a step and of the rest of a frame is measured five times a second, and only as many steps a second run as fit
-  in `PACE_MS` (15 ms); the battle's clock slows by the same share and comes back by itself, never below x1 on x2 / x3. The steps are the
-  same steps, so battles don't change. Off under `--headless` (`Game.pace_on`).
+  in `PACE_MS` (15 ms, down to `PACE_TIGHT` 10.5 while frames keep coming late); the battle's clock slows by the same share and comes back by itself, never
+  below x1 on x2 / x3. Whole steps a frame, or 30 a second (half a step a frame, `_step_a` / `_step_b`). No catch-up beyond what the frame rate needs. The steps
+  are the same steps, so battles don't change. Off under `--headless` (`Game.pace_on`). Real waves (realms 1, 6, 9, 12 to wave 50) keep the full x3; 400 foes + 10 barracks
+  run at about x1.2-1.5 on x3 with p95 14 ms (cloud) instead of 21-70.
+- **Sound**: `KsAu.settle` waited on the main thread for the sound thread's lock (10-25 ms with sixty sounds): a small thread does it now, see the rare crash above.
+- **Tower blows in C++**: `Enemies.damage` first asks `KsShots.hurt` (= `land`, also the end of a plain shot): any blow of a tower nobody possesses on a common foe
+  without shell, ward or mantlet. **Edit `Enemies.damage`, `Tower.credit` and `KsShots.land` together.** `Combat.ray` searches with `KsShots.ray_hits` (copy: `_ray_hits`,
+  `native_rays = false`). Parity copies identical (realms 3, 4, 8, 9, up to 10 barracks).
+- **Hud**: `toast` / `note` build one card a frame (a boss's hoard told of twenty things in one step); the tower bar rebuilds only the slots that changed;
+  an open tower panel moves its kill count and progress in place (`tower_ui.live`) and is redrawn for prices in steps of 4%, health in steps of 5%.
 - **Menus' first opening**: `KsWarm._menus` reads every icon and key cap and draws the usual letter sizes once behind the load; `Kit.svg` keeps pictures
   (a text that named an icon read it from disk each time it was built), `Kit.markup` compiles its patterns once.
 - **`tests/smooth_play.gd`**: the real loop through realms, waves and speeds, then the menus and hops, every node timed; prints median / p95 / p99 / worst
-  and what filled the longest frames. Use with `--headless --render-thread safe` and `--warm` (sounds and pictures read early, as in play).
+  and what filled the longest frames. `--scenes=panels` = the upgrade menus, `--horde=400 --barracks=10` = the worst surge. Run it in a copy made by
+  `tools/perf/trace_copy.py <dir> <script.gd>...` and it names the functions inside each long frame. Use with `--headless --render-thread safe` and `--warm` (sounds and pictures read early, as in play).
   `tests/surge_frames.gd --speed=3 [--pace=0]` = one big surge.
 
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
@@ -1641,6 +1651,20 @@ This section wins over older text in this file about Tab / C, the map view, vill
 - GDScript trap that hid the shots: `bool(null)` and `bool(object)` are runtime errors.
 - **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
   towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
+## The 100-item visual refurbish: the land (thread "Bring the visuals to AAA level", Dec 23, 2026)
+Noah asked for a list of 100 tacky things and then "refurbish all of them ... emphasis on creativity and high quality". The list, ticked as items land:
+https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built in the land is being replaced by things made here:
+- **Plants**: `tools/world/flora.gd` (headless; ~10 s) grows 13 kinds x 2-3 shapes into `assets/world/props/<region>/<kind>_<n>[@far].res`; drawn by
+  `shaders/world/ks_flora.gdshader`: leaf cards (`assets/world/flora/leaves.png`, made by `tools/world/leaf_tex.py`) that turn to the camera but take the light of the
+  round crown they belong to, let sun through, flutter, and shrink away one by one near the camera. ~1.0-1.8k triangles near, 80-450 far.
+- **Ground**: `shaders/world/ks_ground.gdshader` reads one drawn texture (`ground.png`, `tools/world/ground_tex.py`: r turf, g earth, b stones, a clouds). Colours per
+  realm: `World.LAND`; `ks_land()` (ks_land.gdshaderinc) gives ground, meadow and the foot of every rock the same colour. style 0 turf, 1 snow, 2 burnt.
+- **Meadow**: drawn AFTER the ink outlines (render priority -99, ALPHA = 1): outlined blades looked like wire. Flowers are a second, smaller MultiMesh.
+- **Stones**: `tools/world/scenery.gd` + `kit.gd` (solids, roofs, baked shade) cut boulders, basalt, ember stones; `ks_rock.gdshader` lays moss / leaves / snow / ash on
+  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Sizes follow scripts/world/solids.gd: change both together.
+- **Pictures**: `tests/visual_tour.gd` (see its header; `--cost` = what a view costs, part by part). In the cloud set compress/mode=0 in the .import files of
+  assets/world/flora first, in a COPY of the project: llvmpipe unpacks BC7 in software and is 5x slower with it (cost figures too).
+- Cost (cloud, realm 1 walking view, high): 667k triangles against 446k before, picture time x1.6 in software. Not yet measured on the RTX 3060 Ti.
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
 trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.
@@ -1651,6 +1675,12 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   downhill, steps up to 0.65 m, falls off ledges; `floor_at()`: bridge decks, pads, boulder tops. Never write `C.x/z` past these; after a teleport set `move._p_t = -1`.
 - Soft limit at the edge of the land (V6.2's 160 m, easing over 14 m) and V6.2's "Beyond the banners" note past 87 m. The camera eye stops at big solids.
 - No foe road passes within 1 m of a solid, so foes and troops do not need them.
+- **`tests/glitch_hunt.gd`**: a messy bot player (dodges, jumps, throws, swaps weapons, hops into towers) in a real battle, with every body, relic and coin watched
+  for what must never happen (lost numbers, under the ground, inside things, jumping, stuck). `-- --realm=6 --wave=20 --lv=30 --seed=6 --secs=70`, ~15 s each.
+  Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
+  (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
+  relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
 
 ## Testing

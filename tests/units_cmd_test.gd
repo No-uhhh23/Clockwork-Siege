@@ -44,5 +44,15 @@ func _init() -> void:
 	P.exit("foot")
 	ok = ok and KsU.g(C, &"cmd") == null and KsU.g(P, &"captain_unit") == null and C.rig.g.visible and Vector2(cu.x - C.x, cu.z - C.z).length() < 0.01
 	print("step out: cmd=%s shown=%s automaton at him=%s" % [KsU.g(C, &"cmd"), C.rig.g.visible, Vector2(cu.x - C.x, cu.z - C.z).length() < 0.01])
+	# the automaton keeps its wounds and its own gun; wrecked, it is out until the next wave
+	P.enter(t); C.pilot.hp = C.pilot.hp_max * 0.4; var gun: Node = C.rig.weapon.get_child(0) if C.rig.weapon.get_child_count() else null
+	C.arms.set_main(C, "axe", 0); ok = ok and (gun == null or (is_instance_valid(gun) and gun.is_inside_tree()))
+	P.exit("foot"); var own: bool = C.rig.weapon_id == C.arms.weapon_id()
+	P.enter(t); var kept: bool = absf(C.pilot.hp / C.pilot.hp_max - 0.4) < 0.01
+	C.wreck_auto(); var out: bool = C.pilot == null and t.auto_dead and cu.dead
+	P.enter(t); var barred: bool = C.pilot == null
+	root.get_node("Bus").emit("waveStart", 2, null, null); var back: bool = not t.auto_dead and t.auto_hp == null
+	print("automaton: his axe back in hand %s, wounds kept %s, wrecked %s, barred %s, back next wave %s" % [own, kept, out, barred, back])
+	ok = ok and own and kept and out and barred and back
 	print("UNITS CMD ", "PASS" if ok else "FAIL")
 	quit(0 if ok else 1)

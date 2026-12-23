@@ -253,7 +253,7 @@ func sync_cap(t: Variant, keep_hp := false) -> void:
 	var type := cap_type_of(t)
 	if t.cap_unit and t.cap_unit.type != type: remove_cap(t)
 	if not t.cap_unit:
-		var nu := Unit.new(t, type, -1); nu.cap = true; t.cap_unit = nu; list.append(nu)
+		var nu := Unit.new(t, type, -1); nu.cap = true; t.cap_unit = nu; list.append(nu); _at_foot(nu, t)
 	var u: Unit = t.cap_unit; var U: Dictionary = st.units
 	var frac := u.hp / u.max_hp if u.max_hp > 0 else 1.0
 	u.max_hp = float(U.get("hp", 100)) * CAP_HP * float(t.hp_scale) * (1.5 if t.possessed else 1.0)
@@ -279,7 +279,7 @@ func sync_tower(t: Variant, keep_hp := false) -> void:
 	while t.units.size() > n:
 		var u: Unit = t.units.pop_back(); u.release_all(); list.erase(u)
 	while t.units.size() < n:
-		var u := Unit.new(t, type_at.call(t.units.size()), t.units.size()); t.units.append(u); list.append(u)
+		var u := Unit.new(t, type_at.call(t.units.size()), t.units.size()); t.units.append(u); list.append(u); _at_foot(u, t)
 	if not t.rally: default_rally(t)
 	var tint := _tint(t)
 	for u: Unit in t.units:
@@ -289,6 +289,11 @@ func sync_tower(t: Variant, keep_hp := false) -> void:
 		u.tint = tint
 	sync_cap(t, keep_hp)
 	layout_posts(t)
+
+## a new warrior steps out at the foot of the barracks, not in the middle of it
+func _at_foot(u: Unit, t: Variant) -> void:
+	var a: float = atan2(t.x, t.z) + (u.slot - 0.5 * (int(t.st.units.get("n", 1)) - 1)) * 0.45
+	u.x = t.x + sin(a) * (TOWER_SOLID + 0.6); u.z = t.z + cos(a) * (TOWER_SOLID + 0.6); u.yaw = a
 
 ## the squad's watch: a post just outside the tower (or where the player set the rally flag)
 func default_rally(t: Variant) -> void:
@@ -673,7 +678,8 @@ func _think(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> void:
 		u.respawn_t -= dt
 		if u.respawn_t <= 0:
 			u.dead = false; u.hp = u.max_hp; u.used_stand = false; u.spawn_t = 0.0
-			u.x = t.x + (randf() - 0.5) * 1.5; u.z = t.z + (randf() - 0.5) * 1.5; u.y = t.y
+			var ra := randf() * TAU; var rr := TOWER_SOLID + 0.6 + randf() * 0.8   # at the foot of the barracks (V6.2: inside it, shoved out a frame later)
+			u.x = t.x + sin(ra) * rr; u.z = t.z + cos(ra) * rr; u.y = t.y; u.yaw = ra
 			KsU.fx(&"smoke", [u.x, u.y + 0.3, u.z, 3, 0.8, [0.6, 0.58, 0.55], 0.4, 0.8, 0.6])
 		return
 	if u.spawn_t < 1: u.spawn_t = minf(1.0, u.spawn_t + dt * 3)
