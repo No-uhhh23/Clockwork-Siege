@@ -66,11 +66,22 @@ func _init() -> void:
 			if Sx._rip.any(func(v): return not v.possessed): near_roars += 1
 			P.enter(t, {"preserve_view": false}); P.yaw = PI / 2; P.pitch = -0.3
 			hops += 1
+			P.links = ts.filter(func(o): return o != t)   # his overdrive turns every other tower's gun on his aim (overdrive() itself is rationed)
+			P.od_t = stay * 0.7; P.od_data = {"t": 0.0, "n": 0, "s": 0.0}
+			if P.od_kind == "charge": P.spirit_charge(t)
+			for l in P.links: l.volley_t = P.od_t; l.over_t = P.od_t; l.cd = 0.0
 			await wait(stay)
 			if Sx._rip.any(func(v): return v.possessed): in_roars += 1
 			if hops % 2 == 0: P.exit("foot"); await wait(stay * 0.5)
 		process_frame.disconnect(hold)
 	P.fake_input = null; P.exit(true)
+	# a tower's cards opened while the camera still leaves a foe's (or a fallen warden's) close-up, and the other way round
+	var K := root.get_node("Cam"); var spot := {"x": 5.0, "y": 0.0, "z": 5.0, "r": 6.0, "cy": 4.0, "ly": 2.0}
+	K.show_spot(spot); K.end_show(); K.show_tower(TW.list[0])
+	var mine: bool = K.hold_on(TW.list[0], 0.1)
+	K.show_spot(spot)
+	if not mine or K.hold_on(TW.list[0], 0.1): ears.errs["close-up: the camera holds on the wrong thing"] = 1
+	K.end_show(); await wait(1.0)
 	for k in ears.errs: print("  FAIL ", k, "  x", ears.errs[k])
 	print("  %d hops, %d while other towers roared, %d into a tower that roars" % [hops, near_roars, in_roars])
 	if in_roars == 0 or near_roars == 0: print("  FAIL no hop met the rapid-fire roar")

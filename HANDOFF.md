@@ -1724,6 +1724,9 @@ This section wins over older text in this file about Tab / C, the map view, vill
   script error, not false). Played from the editor, its debugger halts the game on ANY script error; the picture is still redrawn, so only shader
   motion (keys, gears) goes on. Keys of one table must be one type. `tests/tower_hop_test.gd` (~2.5 min) hops through every form and vow in a
   fight at real speed and fails on any script error (a `Logger` added with `OS.add_logger`; reuse it in other tests).
+  Same kind, same day: `Cam.show_tower` / `hold_on` compared a spot (Dictionary) with a tower (upgrade cards opened as a close-up ended: now
+  `is_same`), and a linked tower's overdrive volley called get() on a Vector3 aim point (`fire_core`), so linked guns never fired; they do now.
+  Rule: `==` between unlike types is a script error (null, int/float and String/StringName excepted): check the type first or use `is_same`.
 - **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
   towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
 ## The 100-item visual refurbish: the land (thread "Bring the visuals to AAA level", Dec 23, 2026)
