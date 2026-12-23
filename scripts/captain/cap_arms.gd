@@ -57,6 +57,7 @@ func set_main(C, k: String, form: int = -1) -> void:
 	if not paths().has(k):
 		return
 	main = k
+	_pend.clear()   # shots of a burst still to come belong to the weapon he put away
 	if form >= 0:
 		si[k] = clampi(form, 0, paths()[k].stages.size() - 1)
 	if C.rig:

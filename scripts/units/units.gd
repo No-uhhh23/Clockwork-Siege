@@ -673,7 +673,8 @@ func _think(u: Unit, t: Variant, dt: float, volley: bool, manual: bool) -> void:
 		u.respawn_t -= dt
 		if u.respawn_t <= 0:
 			u.dead = false; u.hp = u.max_hp; u.used_stand = false; u.spawn_t = 0.0
-			u.x = t.x + (randf() - 0.5) * 1.5; u.z = t.z + (randf() - 0.5) * 1.5; u.y = t.y
+			var ra := randf() * TAU; var rr := TOWER_SOLID + 0.6 + randf() * 0.8   # at the foot of the barracks (V6.2: inside it, shoved out a frame later)
+			u.x = t.x + sin(ra) * rr; u.z = t.z + cos(ra) * rr; u.y = t.y; u.yaw = ra
 			KsU.fx(&"smoke", [u.x, u.y + 0.3, u.z, 3, 0.8, [0.6, 0.58, 0.55], 0.4, 0.8, 0.6])
 		return
 	if u.spawn_t < 1: u.spawn_t = minf(1.0, u.spawn_t + dt * 3)

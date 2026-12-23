@@ -1651,6 +1651,12 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   downhill, steps up to 0.65 m, falls off ledges; `floor_at()`: bridge decks, pads, boulder tops. Never write `C.x/z` past these; after a teleport set `move._p_t = -1`.
 - Soft limit at the edge of the land (V6.2's 160 m, easing over 14 m) and V6.2's "Beyond the banners" note past 87 m. The camera eye stops at big solids.
 - No foe road passes within 1 m of a solid, so foes and troops do not need them.
+- **`tests/glitch_hunt.gd`**: a messy bot player (dodges, jumps, throws, swaps weapons, hops into towers) in a real battle, with every body, relic and coin watched
+  for what must never happen (lost numbers, under the ground, inside things, jumping, stuck). `-- --realm=6 --wave=20 --lv=30 --seed=6 --secs=70`, ~15 s each.
+  Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
+  (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
+  relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
 
 ## Testing
