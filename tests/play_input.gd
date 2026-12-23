@@ -92,7 +92,6 @@ func rad() -> float: return Vector2(C.x, C.z).length()
 
 func t_castle() -> void:
 	var Cs: Node = root.get_node("Castle"); var wr: float = Cs.wall_r()
-	if W.plots[0].tower == null: U.tw.snooze[G.raise_tower(W.plots[0], "yagura", true)] = 1e9
 	ok(C.ctl, "starts on foot"); ok(await turns(), "the mouse turns the view")
 	await stand(1.0, wr + 9, 0, 0)
 	xd(["keydown", "w"]); await secs(1.6)
@@ -113,8 +112,6 @@ func t_castle() -> void:
 		xd(["mousemove", str(int(c.x * k.x)), str(int(c.y * k.y))]); await fr(4); await btn(1); await secs(0.3)
 		ok(U.mode == "castle", "a click opens Castle Upgrades"); await key("Escape"); await secs(0.2)
 		ok(C.in_castle() and U.mode == "none", "Esc closes it, still in the castle")
-	if W.plots[0].tower != null:
-		var g0: int = W.plots[0].tower.enh; await key("g"); await secs(0.2); ok(W.plots[0].tower.enh == g0 + 1, "G in the castle: every tower one level up")
 	await key("e"); await secs(0.4)
 	ok(C.ctl and rad() > wr + 1 and P.active == null, "E: straight back out"); ok(await turns(), "and the mouse turns the view")
 	for kk in ["q", "Escape", "f"]:
@@ -199,6 +196,9 @@ func t_menus() -> void:
 		await key("g"); await secs(0.2); ok(ut.enh == e0 + 1 and U.mode == "towermenu", "G in it: one level up")
 		await key("t"); await secs(0.2); ok(ut.mode != m0, "T: aims at others")
 	await key("u"); await secs(0.2); ok(U.mode == "none" and not paused, "U closes it"); ok(await turns(), "view turns")
+	await stand(0.0, root.get_node("Castle").wall_r() + 2, 0, 0); await key("e"); await secs(0.3)
+	var g0: int = ut.enh; await key("g"); await secs(0.2); ok(C.in_castle() and ut.enh == g0 + 1, "G in the castle: every tower one level up")
+	await key("e"); await secs(0.3); ok(C.ctl, "and out")
 	for q in [["o", "castle"], ["i", "weapons"]]:
 		await key(q[0]); await secs(0.2); ok(U.mode == q[1], q[0] + " opens " + q[1]); await key(q[0]); await secs(0.2); ok(U.mode == "none", "and closes it"); ok(await turns(), "view turns")
 	await key("Escape"); ok(U.mode == "pause", "Esc pauses"); await key("Escape"); ok(U.mode == "none" and await turns(), "and resumes, view turns")
