@@ -315,7 +315,7 @@ func _grass() -> void:   # what stands taller than the meadow: seed grass, wild 
 	var n: int = [9, 7, 8][vr]; var h: float = [0.95, 0.62, 1.15][vr]
 	for i in n:
 		var a := i * 2.39996 + rf(-0.3, 0.3); var d := Vector3(cos(a), rf(2.2, 4.5), sin(a)); var o := Vector3(cos(a), 0, sin(a)) * rf(0.02, 0.16); strip(o + Vector3(0, -0.05, 0), d, h * rf(0.65, 1.0), 0.028, 0.9, 3, -1, col(L.a), col(L.b).lerp(col(L.a), rf(0, 0.35)), 0.8, 0.3)
-	for i in ([4, 4, 5][vr] as int):
+	for i in ([3, 4, 4][vr] as int):
 		var a := i * 2.1 + 0.7; var q := rf(0.08, 0.3) if vr == 1 else rf(0.04, 0.14); var t := Vector3(cos(a) * q, h * rf(0.85, 1.15), sin(a) * q); tube([Vector3(cos(a) * q * 0.3, -0.05, sin(a) * q * 0.3), t * Vector3(0.6, 0.55, 0.6), t], 0.011, 0.008, col(L.a), col(L.b), 3)
 		if vr == 1: _flower(t, Vector3(cos(a) * 0.5, 1, sin(a) * 0.5).normalized(), col(L.f[i % 4]), i)
 		else:   # a plume of silver grass: one card, bowed one way or the other
