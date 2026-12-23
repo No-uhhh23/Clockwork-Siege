@@ -5,7 +5,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 flora_eye = vec3(0.0, -9999.0, 0.0);
-uniform sampler2D leaves : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
+uniform sampler2D leaves : filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform sampler2D bark : filter_linear_mipmap, repeat_enable, hint_default_white;   // assets/fx/tower_detail: r = wood grain
 varying vec3 v_w;
 varying vec4 v_c;                // linear colour, baked shade

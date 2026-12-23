@@ -1640,6 +1640,21 @@ This section wins over older text in this file about Tab / C, the map view, vill
 - GDScript trap that hid the shots: `bool(null)` and `bool(object)` are runtime errors.
 - **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
   towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
+## The 100-item visual refurbish: the land (thread "Bring the visuals to AAA level", Dec 23, 2026)
+Noah asked for a list of 100 tacky things and then "refurbish all of them ... emphasis on creativity and high quality". The list, ticked as items land:
+https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built in the land is being replaced by things made here:
+- **Plants**: `tools/world/flora.gd` (headless; ~10 s) grows 13 kinds x 2-3 shapes into `assets/world/props/<region>/<kind>_<n>[@far].res`; drawn by
+  `shaders/world/ks_flora.gdshader`: leaf cards (`assets/world/flora/leaves.png`, made by `tools/world/leaf_tex.py`) that turn to the camera but take the light of the
+  round crown they belong to, let sun through, flutter, and shrink away one by one near the camera. ~1.0-1.8k triangles near, 80-450 far.
+- **Ground**: `shaders/world/ks_ground.gdshader` reads one drawn texture (`ground.png`, `tools/world/ground_tex.py`: r turf, g earth, b stones, a clouds). Colours per
+  realm: `World.LAND`; `ks_land()` (ks_land.gdshaderinc) gives ground, meadow and the foot of every rock the same colour. style 0 turf, 1 snow, 2 burnt.
+- **Meadow**: drawn AFTER the ink outlines (render priority -99, ALPHA = 1): outlined blades looked like wire. Flowers are a second, smaller MultiMesh.
+- **Stones**: `tools/world/scenery.gd` + `kit.gd` (solids, roofs, baked shade) cut boulders, basalt, ember stones; `ks_rock.gdshader` lays moss / leaves / snow / ash on
+  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Sizes follow scripts/world/solids.gd: change both together.
+- **Pictures**: `tests/visual_tour.gd` (see its header; `--cost` = what a view costs, part by part). In the cloud set compress/mode=0 in the .import files of
+  assets/world/flora first, in a COPY of the project: llvmpipe unpacks BC7 in software and is 5x slower with it (cost figures too).
+- Cost (cloud, realm 1 walking view, high): 667k triangles against 446k before, picture time x1.6 in software. Not yet measured on the RTX 3060 Ti.
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

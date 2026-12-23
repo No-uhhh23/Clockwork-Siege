@@ -19,7 +19,7 @@ void vertex() {
 
 #include "res://shaders/ks_cel.gdshaderinc"
 
-vec4 tri(vec3 p, vec3 w, float s) { return texture(land_tex, p.zy * s) * w.x + texture(land_tex, p.xz * s) * w.y + texture(land_tex, p.xy * s) * w.z; }
+vec4 tri(vec3 p, vec3 w, float s) { return texture(land_far, p.zy * s) * w.x + texture(land_far, p.xz * s) * w.y + texture(land_far, p.xy * s) * w.z; }
 
 void fragment() {
 	vec3 n = normalize(v_n), w = n * n; w *= w; w /= w.x + w.y + w.z;

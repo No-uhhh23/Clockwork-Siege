@@ -68,6 +68,7 @@ var sun: DirectionalLight3D
 var env: WorldEnvironment
 var water_mat: ShaderMaterial
 var flora_mat: ShaderMaterial    # shared by every flora MultiMesh (wind + see-through)
+var ground_mats: Array[ShaderMaterial] = []
 var rock_mat: ShaderMaterial     # shared by boulders, basalt and ember stones
 var meadow                         # Meadow (scripts/world/meadow.gd): the grass round the view; null on tiers without it
 var meadow_tier := "high"
@@ -115,6 +116,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 		plots.append({"i": plots.size(), "x": q[0], "z": q[1], "y": height(q[0], q[1]) + 0.32, "lvl": 1, "open": true, "post": true, "tower": null})
 	map.plots = plots.map(func(p): return [p.x, p.z, p.lvl])
 
+	ground_mats.clear()
 	root = Node3D.new()
 	root.name = "World"
 	(parent if parent else _scene_root()).add_child(root)
@@ -526,7 +528,7 @@ func land_mat(m: ShaderMaterial) -> void:
 	var L: Array = LAND.get(region.base, LAND.spring)
 	for i in 4: m.set_shader_parameter(["land_lo", "land_hi", "land_dry", "land_rock"][i], KsU.lin(L[i]))
 	m.set_shader_parameter("land_k", L[4]); m.set_shader_parameter("style", L[5])
-	m.set_shader_parameter("land_tex", load("res://assets/world/flora/ground.png"))
+	for t in ["land_tex", "land_far"]: m.set_shader_parameter(t, load("res://assets/world/flora/ground.png"))
 
 ## a ground grid (World._gridGeometry): one vertex per grid point, smooth normals from the neighbours, colour + mud.
 func _build_grid(dir: String, g: Dictionary) -> Dictionary:
@@ -555,7 +557,7 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
-	land_mat(mat)
+	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(mi)
@@ -813,6 +815,8 @@ func _build_props() -> void:
 		var all: Array = q.pts
 		if q.kind == "grass" and posts.size():   # no tufts on a bought post's pad
 			all = all.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
+		if q.kind in ["grass", "fern"] and not q.far:   # nor growing out of a boulder
+			all = all.filter(func(t): return rock_solids.all(func(o): return Vector2(o[0] - t[0], o[1] - t[2]).length() >= o[2] * 0.95))
 		for v in meshes.size():   # the shapes of a kind share its places out in turn (the places are shuffled, so thin() may cut any of them)
 			var pts: Array = all if meshes.size() == 1 else range(v, all.size(), meshes.size()).map(func(i): return all[i])
 			if pts.is_empty(): continue
@@ -891,6 +895,7 @@ func _process(_dt: float) -> void:
 ## quality tier key (lite / low / medium / high / ultra): how much meadow grows
 func set_tier(key: String) -> void:
 	meadow_tier = key
+	for m in ground_mats: m.set_shader_parameter("fine", key not in ["lite", "low"])
 	if meadow:
 		meadow.tier(key)
 

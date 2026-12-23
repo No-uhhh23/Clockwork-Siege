@@ -98,7 +98,7 @@ func card(p: Vector3, n: Vector3, s: float, cell: int, c: Color, ao := 1.0, sway
 ## a ball (squashed by r) of core + cards. up = how much the light treats it as part of a bigger crown centred at cc
 func puff(p: Vector3, r: Vector3, cell: int, cols: Array, n: int, s: float, cc: Vector3, core: Color, under := 0.55, roll := 9.0) -> void:
 	# the core: a low dome that stops you seeing through
-	var b := P.size(); var snow := n == 0; var A := (4 if far else 6) if snow else 6 if far else 8; var B := (2 if far else 3) if snow else 4 if far else 5
+	var b := P.size(); var snow := n == 0; var A := (4 if far else 6) if snow else 5 if far else 8; var B := (2 if far else 3) if snow else 3 if far else 5
 	if not snow and far: n = maxi(5, int(n * 0.2)); s *= 1.75
 	for j in B + 1:
 		var e := j / float(B) * 0.7 * PI - 0.2 * PI if snow else (j / float(B) - 0.5) * PI
@@ -178,7 +178,7 @@ func _pine() -> void:   # a black pine as a gardener shapes it: a trunk that wan
 	for i in m + 1:
 		var t := i / float(m); tr.append(Vector3(cos(a0) * sin(t * 4.4) * bend + rf(-0.05, 0.05), -0.12 + t * H, sin(a0) * sin(t * 4.4) * bend + rf(-0.05, 0.05)))
 	tube(tr, 0.25, 0.07, bark, shade(bark, 1.15), 9, 0.24, 0.0, 0.09)
-	var pads := 7 if not far else 5; var cc := Vector3(0, H * 0.45, 0)
+	var pads := 7 if not far else 4; var cc := Vector3(0, H * 0.45, 0)
 	for i in pads:
 		var t := 0.4 + 0.6 * i / float(pads - 1); var a := a0 + i * 2.5; var from: Vector3 = tr[int(round(t * m))]; var L := lerpf(1.5, 0.0, pow((t - 0.4) / 0.6, 1.5)) * rf(0.85, 1.1)
 		var p := from + Vector3(cos(a) * L, 0.22, sin(a) * L)

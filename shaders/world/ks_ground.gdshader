@@ -6,6 +6,7 @@ shader_type spatial;
 uniform float detail = 1.0;
 uniform float puddles = 1.0;              // 0 = the hollows are dry (the opening story, where a low sun would turn one into a white patch)
 uniform int style = 0;
+uniform bool fine = true;                 // false on the lightest tiers: no close-up turf, no relief
 global uniform sampler2D ks_scorch : filter_linear;   // Ground.burn: char, heat (448 x 448 over -112..112)
 varying vec3 v_w;
 varying vec3 v_n;
@@ -13,25 +14,29 @@ varying vec3 v_n;
 #include "res://shaders/ks_noise.gdshaderinc"
 #include "res://shaders/world/ks_land.gdshaderinc"
 
-void vertex() { v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = NORMAL; }
+varying vec3 v_g;   // the open land's colour: broad clouds, so a corner's worth is plenty
+
+vec3 to_lin(vec3 cv) { cv = max(cv, vec3(0.0)); return mix(cv / 12.92, pow((cv + 0.055) / 1.055, vec3(2.4)), step(0.04045, cv)); }
+
+void vertex() { v_g = vec3(0.0); v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = NORMAL; v_g = ks_land(to_lin(COLOR.rgb), v_w.xz); }
 
 #include "res://shaders/ks_cel.gdshaderinc"
 
 float hgt(vec4 t, float mud) { return mix(style == 1 ? t.g * 0.35 : style == 2 ? t.g * 1.1 : t.r, t.g * 1.15 + t.b * 0.8, mud); }
 
 void fragment() {
-	vec3 cv = max(COLOR.rgb, vec3(0.0));   // antialiased edges read a little past the triangle: never raise a negative number
-	vec3 c = mix(cv / 12.92, pow((cv + 0.055) / 1.055, vec3(2.4)), step(0.04045, cv));
+	vec3 c = to_lin(COLOR.rgb);   // (antialiased edges read a little past the triangle: to_lin never raises a negative number)
 	vec2 p = v_w.xz; float gd = length(v_w - CAMERA_POSITION_WORLD), wet = 0.0, up = normalize(v_n).y;
-	vec4 cl = texture(land_tex, p * 0.031);                                      // clouds of 32 m: ragged edges, patches
-	vec4 t1 = texture(land_tex, p * 0.21), t2 = texture(land_tex, vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) * 0.047 + 0.3);
+	vec4 cl = texture(land_far, p * 0.031);                                      // clouds of 32 m: ragged edges, patches
+	vec4 t2 = texture(land_far, vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) * 0.047 + 0.3);
 	float nr = 1.0 - smoothstep(16.0, 70.0, gd);                                  // near: every tuft; far: the same turf four times as large
+	vec2 q1 = p * 0.21, gx = dFdx(q1), gy = dFdy(q1); vec4 t1 = t2; if (fine && nr > 0.0) t1 = textureGrad(land_tex, q1, gx, gy);
 	vec4 t = mix(t2, mix(t1, t2, 0.25), nr);
 	float mud = smoothstep(0.2, 0.62, UV2.x + (cl.a - 0.5) * 0.35 + (t.g - 0.5) * 0.3);
 	if (style == 1) mud = smoothstep(0.45, 0.8, UV2.x + (cl.a - 0.5) * 0.35 + (t.g - 0.5) * 0.3) * 0.85;
 
 	// open land
-	vec3 g = ks_land(c, p), em = vec3(0.0); float rough = UV.x;
+	vec3 g = max(v_g, vec3(0.0)), em = vec3(0.0); float rough = UV.x;
 	if (style == 0) { g *= mix(0.52, 1.42, t.r); g = mix(g, land_dry * (0.6 + 0.7 * t.r), smoothstep(0.62, 0.95, t.r) * 0.16); }
 	else if (style == 1) {
 		float dr = sin(p.x * 0.34 + p.y * 0.21 + cl.a * 9.0) * 0.5 + 0.5;       // long wind drifts
@@ -49,13 +54,16 @@ void fragment() {
 	wet = pud;
 
 	// a steep slope sheds its cover: ledges of rock
-	float led = texture(land_tex, vec2(v_w.y * 0.19, (p.x + p.y) * 0.031)).g, sl = smoothstep(0.80, 0.66, up + (cl.a - 0.5) * 0.12 + (led - 0.5) * 0.1);
-	g = mix(g, land_rock * mix(0.45, 1.35, led) * (0.85 + 0.3 * t.g), sl);
+	float sl = 0.0;
+	if (up < 0.92) {
+		float led = textureLod(land_far, vec2(v_w.y * 0.19, (p.x + p.y) * 0.031), log2(1.0 + gd * 0.12)).g; sl = smoothstep(0.80, 0.66, up + (cl.a - 0.5) * 0.12 + (led - 0.5) * 0.1);
+		g = mix(g, land_rock * mix(0.45, 1.35, led) * (0.85 + 0.3 * t.g), sl);
+	}
 
 	// relief: the same heights as a normal, fading out before it can shimmer
-	float fb = (1.0 - smoothstep(14.0, 60.0, gd));
-	if (fb > 0.0) {
-		const float EPS = 0.03; float h0 = hgt(t1, mud), hx = hgt(texture(land_tex, (p + vec2(EPS, 0.0)) * 0.21), mud), hz = hgt(texture(land_tex, (p + vec2(0.0, EPS)) * 0.21), mud);
+	float fb = (1.0 - smoothstep(10.0, 34.0, gd));
+	if (fine && fb > 0.0) {
+		const float EPS = 0.03; float h0 = hgt(t1, mud), hx = hgt(textureGrad(land_far, q1 + vec2(EPS * 0.21, 0.0), gx, gy), mud), hz = hgt(textureGrad(land_far, q1 + vec2(0.0, EPS * 0.21), gx, gy), mud);
 		vec3 dn = vec3(h0 - hx, 0.0, h0 - hz) / EPS * mix(style == 0 ? 0.022 : 0.03, 0.045, mud) * fb * (1.0 - pud);
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(dn, 0.0)).xyz);
 	}

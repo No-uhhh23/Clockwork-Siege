@@ -28,7 +28,7 @@ void vertex() {
 	vec2 mE = step(vec2(1.0), mG) * step(mG, vec2(222.0));
 	vec4 mA = texture(ma, (mG + 0.5) / 225.0);
 	float mD = distance(mW, CAMERA_POSITION_WORLD.xz), mR = distance(mW, u_mc.xy);
-	bool mFl = fract(o.w * 91.7) > u_mf.w - (textureLod(land_tex, mW * 0.013 + 0.2, 0.0).a > 0.62 ? 0.3 : -0.03);   // flowers come in drifts
+	bool mFl = COLOR.b > 0.5 && fract(o.w * 91.7) > 1.0 - 4.0 * (1.0 - u_mf.w + (textureLod(land_tex, mW * 0.013 + 0.2, 0.0).a > 0.62 ? 0.3 : -0.03));   // flowers come in drifts
 	vec2 mB = min(mG, 224.0 - mG);   // the grass thins out over the field's last metres, or it ends in a straight line
 	float mPat = textureLod(land_tex, mW * 0.031, 0.0).a, mK = step(o.w, mA.a * smoothstep(0.0, 16.0, min(mB.x, mB.y))) * mE.x * mE.y * (1.0 - smoothstep(u_mc.z * 0.34, u_mc.z * 0.49, mR)) * smoothstep(1.0, 2.6, mD);
 	if (mK <= 0.02 || (COLOR.b > 0.5 && !mFl)) {

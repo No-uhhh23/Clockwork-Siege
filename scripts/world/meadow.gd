@@ -10,7 +10,7 @@ extends RefCounted
 
 const TILE := 58.0
 const H := 0.5
-const N := {"lite": 0, "low": 0, "medium": 8000, "high": 17000, "ultra": 26000}
+const N := {"lite": 0, "low": 0, "medium": 7000, "high": 14000, "ultra": 24000}   # clumps; a fifth as many places may flower
 ## per region base: how much grows (k), flowers (colour, how rare: 0.94 = 6 clumps in 100), a dry tint and its share
 const LOOK := {
 	"spring": {"k": 1.0, "fl": "#ffe3ee", "fr": 0.93, "tint": "#d8d878", "tk": 0.12},
@@ -27,7 +27,7 @@ var mat: ShaderMaterial
 var on := true
 
 ## the clump mesh (drawn blades, single blades, flowers) and V6.2's random numbers (mulberry32(77)), which the scatter goes on drawing from
-static func _mesh() -> Array:
+static func _mesh(flowers := false) -> Array:
 	var r := KsMath.mulberry32(77)
 	var P := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var I := PackedInt32Array()
 	var v := func(x: float, y: float, z: float, c: Color, uv := Vector2(-1, -1)) -> void:
@@ -41,16 +41,17 @@ static func _mesh() -> Array:
 		var lean: float = 0.08 + r.call() * 0.42
 		var ca := cos(a); var sa := sin(a); var tint: float = r.call()
 		o = P.size()
-		if b < 2:   # a fan of forty drawn blades (the leaf atlas), crossed with another
+		if flowers: pass
+		elif b < 2:   # a fan of forty drawn blades (the leaf atlas), crossed with another
 			var hw := 0.78
 			for q in [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]]:
 				v.call(cos(b * 1.6) * q[0] * hw, q[1] * 0.92, sin(b * 1.6) * q[0] * hw, Color(q[1], tint, 0.0), Vector2(0.875 + q[0] * 0.122, 0.998 - q[1] * 0.49))
 			I.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
-		elif b < 6:   # single blades that stand out of it
+		elif b < 4:   # single blades that stand out of it
 			for q in [[0.0, -w, 0.0], [0.0, w, 0.0], [0.55, -w * 0.8, lean * 0.32], [0.55, w * 0.8, lean * 0.32], [1.0, 0.0, lean]]:
 				v.call(ca * (d + q[2]) - sa * q[1], q[0] * h, sa * (d + q[2]) + ca * q[1], Color(q[0], tint, 0.0))
 			I.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3])
-		if b == 2 or b == 3:   # flowers (only where the shader wants them): five petals round a heart
+		if flowers and (b == 2 or b == 3):   # five petals round a heart (a mesh of their own: most clumps have none)
 			var q0 := P.size(); var cx := ca * (d + lean); var cz := sa * (d + lean); var rr := 0.13 if b == 2 else 0.09
 			v.call(cx, h, cz, Color(0.55, 1, 1))
 			for k in 10:
@@ -89,6 +90,7 @@ func build(W, g: Dictionary, parent: Node3D) -> void:
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.extra_cull_margin = 16384.0
+	var fl_mi: MultiMeshInstance3D = mmi.duplicate(); fl_mi.name = "flowers"; fl_mi.multimesh = _mmf; mmi.add_child(fl_mi)
 	parent.add_child(mmi)
 	tier("high")
 
@@ -121,6 +123,7 @@ static func _field_gd(W, g: Dictionary, L: Dictionary) -> PackedByteArray:
 
 ## the clumps are the same on every map, so they are scattered once
 static var _mm: MultiMesh
+static var _mmf: MultiMesh   # their flowers, at the first fifth of the same places
 static func _clumps() -> MultiMesh:
 	if _mm: return _mm
 	var res := _mesh()
@@ -133,6 +136,7 @@ static func _clumps() -> MultiMesh:
 	mm.buffer = nat.scatter(77, 48, N.ultra, TILE) if nat else _scatter_gd(res[1], N.ultra)   # (the blades drew 48 numbers)
 	mm.custom_aabb = AABB(Vector3(-1e4, -500, -1e4), Vector3(2e4, 1000, 2e4))
 	_mm = mm
+	_mmf = mm.duplicate(); _mmf.instance_count = 0; _mmf.mesh = _mesh(true)[0]; _mmf.instance_count = N.ultra / 5; _mmf.buffer = mm.buffer.slice(0, N.ultra / 5 * 16)
 	return mm
 
 ## one MultiMesh buffer: an identity transform and the offset (x, z, turn, random) per clump (the R2 sequence)
@@ -149,7 +153,7 @@ static func _scatter_gd(r: Callable, n: int) -> PackedFloat32Array:
 func tier(key: String) -> void:
 	var n: int = N.get(key, 0)
 	on = n > 0
-	mmi.multimesh.visible_instance_count = maxi(1, n)
+	mmi.multimesh.visible_instance_count = maxi(1, n); _mmf.visible_instance_count = maxi(1, n / 5)
 	mmi.visible = on
 
 ## each frame: the tile sits ahead of the camera (round what a bird's-eye camera looks at); none from high up.
