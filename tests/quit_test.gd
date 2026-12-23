@@ -1,6 +1,6 @@
 extends SceneTree
 ## Does the game close cleanly? A fight with towers and forty foes, then quit: -- --mid in the middle of it, else after going back to the title.
-## Look at the exit code (0) as well as QUIT PASS: a crash on closing comes after it.
+## A crash on closing comes after QUIT PASS. On Linux look at the exit code too; on Windows it is 0 even then: look in the Windows event log.
 ##   godot --headless --path . --script tests/quit_test.gd [-- --mid]
 func fr(n: int) -> void: for i in n: await process_frame
 func _init() -> void:
