@@ -8,6 +8,7 @@ extends Control
 
 var EG: Dictionary = KsData.table("edge_glow")
 var MH: Dictionary = KsData.table("map_horde")
+const RIM := 15.0            # the bronze wheel round the dial (_bezel)
 var span := 91.0
 var radar := false          # V6.2 Radar (on foot): centred on the captain, turned with his view, 42 m across, top-right
 var centre := Vector2.ZERO
@@ -20,6 +21,50 @@ const SIZE_W := {"XS": 0.0, "S": 0.0, "M": 1.0, "L": 2.0, "XL": 3.0, "XXL": 4.0}
 func _ready() -> void:
 	_ev.resize(int(EG.n)); _raw.resize(int(EG.n))
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	var W := Nb.node("World")
+	if W and W.has_signal("built"): W.built.connect(func(_i): KsMapLand.pic(W))   # painted while the realm loads
+	var bz := Control.new(); bz.set_anchors_preset(Control.PRESET_FULL_RECT); bz.mouse_filter = Control.MOUSE_FILTER_IGNORE; bz.show_behind_parent = true
+	bz.draw.connect(_bezel.bind(bz)); add_child(bz)   # its own item: drawn once, not at every redraw of the foes
+
+## a bronze gear wheel with a groove and studs
+func _bezel(o: Control) -> void:
+	var c := o.size * 0.5; var R := c.x - 1.0; var n := 28; var dark := Color("#1a0f09"); var gear := PackedVector2Array()
+	for k in n:
+		for q in [[-0.28, R - 5.0], [-0.17, R], [0.17, R], [0.28, R - 5.0]]: gear.append(c + Vector2.from_angle(TAU * (k + q[0]) / n) * float(q[1]))
+	o.draw_colored_polygon(gear, dark)
+	var g2 := PackedVector2Array()
+	for p in gear: g2.append(c + (p - c) * ((R - 2.0) / R))
+	o.draw_colored_polygon(g2, Color("#8f5f22"))
+	o.draw_arc(c, R - 8.0, 0, TAU, 96, Color("#d9a040"), 4.0, true)
+	o.draw_arc(c, R - 8.6, PI * 1.02, PI * 1.72, 48, Color("#ffeeb4"), 1.6, true)
+	o.draw_arc(c, R - 8.0, PI * 0.1, PI * 0.7, 48, Color(0.3, 0.16, 0.05, 0.6), 1.6, true)
+	o.draw_arc(c, R - 11.5, 0, TAU, 96, dark, 3.0, true)
+	for k in 8:
+		var p := c + Vector2.from_angle(TAU * (k + 0.5) / 8) * (R - 8.0); o.draw_circle(p, 2.6, dark, true, -1.0, true); o.draw_circle(p, 1.7, Color("#ffe2a0"), true, -1.0, true)
+
+## the land itself, turned with the view and cut to the dial; outside the picture it is dark
+var _disc := PackedVector2Array(); var _uv := PackedVector2Array(); var _dr := 0.0
+func _land(c: Vector2, R0: float) -> void:
+	draw_circle(c, R0 + 1.0, Color("#0c1210"))
+	var t := KsMapLand.pic(Nb.node("World"))
+	if t == null: return
+	if _dr != R0:
+		_dr = R0; _disc.clear()
+		for i in 64: _disc.append(c + Vector2.from_angle(TAU * i / 64) * R0)
+	_uv.resize(64)
+	for i in 64:   # the reverse of _at
+		var rx := (c.x - _disc[i].x) / _sc; var rz := (c.y - _disc[i].y) / _sc
+		_uv[i] = (Vector2(rx * _cs + rz * _sn, rz * _cs - rx * _sn) + centre) / (KsMapLand.HALF * 2.0) + Vector2(0.5, 0.5)
+	draw_colored_polygon(_disc, KsMapLand.dim, _uv, t)   # dim enough for the marks to stand out
+
+## N E S W on the wheel, turning with the view
+func _compass(c: Vector2, R0: float) -> void:
+	var f: Font = Kit.serif_b if Kit.serif_b else get_theme_default_font()
+	for i in 4:
+		var w: Vector2 = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)][i]
+		var p := c - Vector2(w.x * _cs - w.y * _sn, w.x * _sn + w.y * _cs) * (R0 + 6.5)
+		draw_circle(p, 8.5, Color("#1a0f09"), true, -1.0, true); draw_circle(p, 7.0, Color("#b8291f") if i == 0 else Color("#3a2414"), true, -1.0, true)
+		draw_string(f, p + Vector2(-10, 5), "NESW"[i], HORIZONTAL_ALIGNMENT_CENTER, 20, 14, Color("#fff1d0"))
 
 func yaw() -> float:
 	if radar and follow == "Possess": return float(Nb.v("Possess", "yaw", 0.0)) + PI
@@ -38,7 +83,7 @@ var _hw := 0.0; var _sc := 1.0; var _cs := 1.0; var _sn := 0.0
 var _detect := false        # Battle.global_detect: veiled foes show
 func _aim_map() -> void:
 	var a := yaw() + PI
-	_hw = size.x / 2; _sc = (_hw - 6) / span
+	_hw = size.x / 2; _sc = (_hw - RIM) / span
 	_cs = cos(a); _sn = sin(a)
 	_detect = bool(Nb.v("Battle", "global_detect", false))
 
@@ -48,7 +93,7 @@ func _at(x: float, z: float) -> Vector2:
 
 func to_world(p: Vector2) -> Vector2:
 	var W := size.x
-	var sc := (W / 2 - 6) / span
+	var sc := (W / 2 - RIM) / span
 	var rx := -(p.x - W / 2) / sc; var rz := -(p.y - W / 2) / sc
 	var a := yaw() + PI
 	var cs := cos(a); var sn := sin(a)
@@ -88,18 +133,14 @@ func _draw() -> void:
 	_aim_map()
 	var W := size.x
 	var c := Vector2(W / 2, W / 2)
-	var R0 := W / 2 - 6
+	var R0 := W / 2 - RIM
 	var sc := R0 / span
+	_land(c, R0)
 	if radar:
-		draw_circle(c, R0 + 2, Color(0.45, 0.85, 1.0, 0.4))
-		draw_circle(c, R0, Color(0.03, 0.08, 0.1, 0.62))
 		draw_arc(c, 12.0 * sc, 0, TAU, 48, Color(0.45, 0.85, 1.0, 0.35), 1.0, true)   # the leap range
 		for g in Nb.v("World", "gates", []):
 			var gp := _at(float(Nb.gv(g, "x", 0.0)), float(Nb.gv(g, "z", 0.0)))
 			if (gp - c).length() < R0: draw_rect(Rect2(gp - Vector2(3, 3), Vector2(6, 6)), Color(0.67, 0.43, 0.35, 0.8))
-	else:
-		draw_circle(c, R0 + 3, Color(Kit.GOLD, 0.45))
-		draw_circle(c, R0, Color(0.04, 0.055, 0.05, 0.86))
 	# the banner line
 	var edge := float(KsData.table("play").get("edge", 66)) if KsData.table("play") is Dictionary else 66.0
 	var cc := _at(0, 0)
@@ -110,15 +151,15 @@ func _draw() -> void:
 		if not t.get("form"): continue
 		var p := _at(t.x, t.z)
 		if radar and (p - c).length() > R0 - 3: continue
-		var col := Color("#74d9ff") if t.get("possessed") else Color(0.6, 0.27, 0.23, 0.7) if t.get("broken") else Color(0.78, 0.77, 0.73, 0.6)
-		draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), col)
+		var col := Color("#74d9ff") if t.get("possessed") else Color(0.72, 0.27, 0.2) if t.get("broken") else Color(0.95, 0.9, 0.78)
+		draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), Color(0.08, 0.05, 0.03, 0.9)); draw_rect(Rect2(p - Vector2(2.8, 2.8), Vector2(5.6, 5.6)), col)
 	# the castle
-	if not radar or (cc - c).length() < R0 - 5: draw_circle(cc, 5 if radar else 7, Color("#ff5a3a") if float(Nb.v("Castle", "hitT", 0.0)) > 0 else Color(1, 0.82, 0.48, 0.85))
+	if not radar or (cc - c).length() < R0 - 5: _keep(cc, 6.5 if radar else 8.0, Color("#ff5a3a") if float(Nb.v("Castle", "hitT", 0.0)) > 0 else Color(1, 0.82, 0.48, 0.85))
 	_loot(c, R0)
 	_foes(c, R0, sc)
 	_edge_glow(c, R0)
 	if radar:
-		_radar_top(c, R0, sc)
+		_radar_top(c, R0, sc); _compass(c, R0)
 		return
 	# the captain
 	if Nb.v("Captain", "g", Nb.v("Captain", "rig")):
@@ -129,9 +170,15 @@ func _draw() -> void:
 	if H:
 		for pg in H.pings:
 			draw_arc(_at(pg.x, pg.z), 4 + pg.t * 10, 0, TAU, 24, Color(pg.col, 1.0 - pg.t / 2.0), 2)
-	# north
-	var n := _at(0, -span * 0.92)
-	draw_string(Kit.serif if Kit.serif else get_theme_default_font(), n - Vector2(4, -4), "N", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, Color(Kit.GOLD2, 0.7))
+	_compass(c, R0)
+
+## the castle: a small keep with two roofs
+func _keep(p: Vector2, r: float, col: Color) -> void:
+	for k in [1.25, 1.0]:
+		var q: float = r * k; var cc := Color(0.08, 0.05, 0.03) if k > 1.0 else col
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-q, q * 0.1), p + Vector2(0, -q * 0.55), p + Vector2(q, q * 0.1)]), cc)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-q * 0.62, -q * 0.45), p + Vector2(0, -q), p + Vector2(q * 0.62, -q * 0.45)]), cc)
+		draw_rect(Rect2(p + Vector2(-q * 0.62, 0), Vector2(q * 1.24, q * 0.8)), cc)
 
 ## V6.2 Radar.threat: 0 small fry .. 4 XXL, 5 warlord, 6 boss
 static func threat(e: Variant) -> int:

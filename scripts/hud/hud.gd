@@ -218,7 +218,7 @@ func build() -> void:
 	# --- bottom: the tower bar; right: the minimap and the selection panel
 	tbar = Kit.hbox(6); _anchor(tbar, 0.5, 1, 0, -20, true); tbar.grow_vertical = Control.GROW_DIRECTION_BEGIN; root.add_child(tbar)
 	minimap = preload("res://scripts/hud/minimap.gd").new()
-	minimap.custom_minimum_size = Vector2(230, 230)
+	minimap.custom_minimum_size = Vector2(260, 260)
 	_anchor(minimap, 1, 1, -18, -18); minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN; minimap.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(minimap)
 	vitals = preload("res://scripts/hud/vitals.gd").new()
@@ -300,14 +300,22 @@ func title_card() -> void:
 	for c in banner_l.get_children():
 		if c.has_meta("banner") and c != _pre: c.queue_free()
 	var reg: Dictionary = KsData.table("regions").get(m.region, {})
-	var v := Kit.vbox(4); v.set_meta("banner", true)   # a banner (WAVE 1, called early) takes its place
-	var a := Kit.label(m.name, 54, Kit.PAPER); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var b := Kit.label(reg.get("name", "").to_upper(), 16, Kit.GOLD2); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Kit.on_world(a); Kit.on_world(b)
-	v.add_child(a); v.add_child(b)
-	_anchor(v, 0.5, 0.3, 0, 0, true)
-	banner_l.add_child(v)
-	_fade_out(v, 3.4, 0.8)
+	# on the left, clear of the captain and what he looks at: name, a gilded rule, the kind of land
+	var v := Kit.vbox(6)   # a banner (WAVE 1, called early) takes its place
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var MU: Dictionary = KsData.table("region_ui").get(m.region, {}) if KsData.table("region_ui") is Dictionary else {}
+	v.add_child(Kit.on_world(Kit.label(m.name, 54, Kit.PAPER)))
+	var rule := TextureRect.new(); var g := Gradient.new(); g.colors = PackedColorArray([Kit.GOLD2, Color(Kit.GOLD, 0.0)]); g.offsets = PackedFloat32Array([0.35, 1.0])
+	var gt := GradientTexture2D.new(); gt.gradient = g; gt.width = 128; gt.height = 1; rule.texture = gt; rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; rule.stretch_mode = TextureRect.STRETCH_SCALE; rule.custom_minimum_size = Vector2(420, 3); v.add_child(rule)
+	v.add_child(Kit.hbox(10, [Kit.icon(MU.get("ico", "kobo"), Color("#ffe7a8"), 28), Kit.on_world(Kit.label(reg.get("name", ""), 24, Color("#ffe7a8")))]))
+	# over a soft shadow, so it reads on snow and bright grass alike
+	var box := Control.new(); box.set_meta("banner", true); box.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.position = Vector2(0, root.size.y * 0.27 if root else 280.0); box.size = Vector2(900, 220)
+	var sh := TextureRect.new(); var g2 := Gradient.new(); g2.offsets = PackedFloat32Array([0.0, 0.45, 1.0]); g2.colors = PackedColorArray([Color(0.03, 0.015, 0.01, 0.72), Color(0.03, 0.015, 0.01, 0.45), Color(0.03, 0.015, 0.01, 0.0)])
+	var gt2 := GradientTexture2D.new(); gt2.gradient = g2; gt2.fill = GradientTexture2D.FILL_RADIAL; gt2.fill_from = Vector2(0.0, 0.5); gt2.fill_to = Vector2(0.5, 0.5); gt2.width = 256; gt2.height = 256
+	sh.texture = gt2; sh.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; sh.stretch_mode = TextureRect.STRETCH_SCALE; sh.position.y = -40; sh.size = Vector2(1700, 300); sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.add_child(sh)
+	box.add_child(v); v.position = Vector2(72, 46); banner_l.add_child(box)
+	v.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC).tween_property(v, "position:x", 72.0, 0.7).from(20.0)
+	_fade_out(box, 3.4, 0.8)
 
 func _fade_out(c: CanvasItem, hold: float, fade: float) -> void:
 	c.modulate.a = 0
