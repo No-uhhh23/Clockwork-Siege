@@ -10,6 +10,8 @@ const R := preload("res://scripts/net/rival_rules.gd")
 signal over(won: bool)
 signal pack_sent(k: int)
 
+const RIVALS := [["Apprentice", 0.8, "Slow to reinforce his towers", "#9be37a"], ["Clockmaker", 1.0, "Balances towers and packs", "#ffd27a"], ["Warlord", 1.2, "Leaves few gaps", "#ff8f7a"]]
+
 var where := "alone"
 var link: KsNetLink = null
 var bot: KsRivalBot = null       # the computer rival
@@ -23,7 +25,9 @@ var him := {"share": 1.0, "n": 0, "foes": 0, "income": 0, "sent": 0}
 var coming: Array = []           # packs on their way here: {k, t, gate, from}
 var won: Variant = null
 var log_: Array = []             # a line a wave (balance runs)
-var level := "mixed"
+var skill := 1.0                 # of the computer rival
+var _worn := 1.0
+var _skill_set := false
 var _snap: Variant = null
 var _stat_t := 0.0
 var _ping_t := 0.0
@@ -34,6 +38,7 @@ var ui: KsRivalHud = null
 func setup(w: String, a: Dictionary) -> void:
 	where = w if w != "" else "alone"
 	realm = clampi(int(a.get("realm", "2")) - 1, 0, 11)
+	if a.has("skill"): skill = float(a.skill); _skill_set = true
 	_port = int(a.get("port", str(KsNet.PORT)))
 	process_mode = Node.PROCESS_MODE_PAUSABLE if where == "alone" else Node.PROCESS_MODE_ALWAYS
 	process_priority = 50
@@ -50,7 +55,10 @@ func _ready() -> void:
 
 func _when_ready() -> void:
 	while Game.state != "title" or Game._loading_up(): await get_tree().process_frame
-	begin()
+	if _skill_set: begin(); return
+	var cards := []
+	for c in RIVALS: cards.append({"name": c[0], "desc": c[2], "col": c[3], "ico": "m_castle", "tag": ""})
+	UI.choice("Rival Castles", "First castle to fall loses. Who do you face?", cards, func(i): skill = RIVALS[i][1]; begin())
 
 ## a fresh, equal start for both: nobody brings his campaign's castle, gear or level
 func begin() -> void:
@@ -67,12 +75,12 @@ func begin() -> void:
 	Bus.emit("saveSwapped")
 	Castle.sim_p = null
 	Armory._pw = null
-	n = 0; T = 0.0; clock = R.FIRST_T; won = null; coming.clear(); purse = R.Purse.new(); log_.clear()
+	n = 0; T = 0.0; clock = R.FIRST_T; won = null; _worn = 1.0; coming.clear(); purse = R.Purse.new(); log_.clear()
 	him = {"share": 1.0, "n": 0, "foes": 0, "income": roundi(R.base(1)), "sent": 0}
 	Game.start_battle(realm, null)
 	Loot.gold = R.PURSE0
 	Battle.prep_started = true; Battle.state = "between"; Battle.unlock_idx = 1; Battle.grant_rights(3)
-	if where == "alone": bot = KsRivalBot.new(level, randi())
+	if where == "alone": bot = KsRivalBot.new("mixed", randi(), skill)
 	if ui: ui.queue_free()
 	ui = KsRivalHud.new(); ui.setup(self); Hud.root.add_child(ui)
 	on = true
@@ -84,6 +92,9 @@ func step(dt: float) -> void:
 	T += dt; clock -= dt
 	Battle.between_t = maxf(3.0, clock); Battle.bonus_t = 0.0   # (the drum is the clock's)
 	Battle.hearts = Battle.CAP_HEARTS
+	_worn = minf(_worn + R.MEND / R.WAVE_T * dt, 1.0)   # the masons are slow here (Battle mends far more after a wave)
+	if my_share() > _worn: Battle.gate = _worn * Battle.gate_max
+	_worn = my_share()
 	if clock <= 0.0: _next_wave()
 	for i in range(coming.size() - 1, -1, -1):
 		var c: Dictionary = coming[i]; c.t -= dt
@@ -146,7 +157,7 @@ func _arrive(c: Dictionary) -> void:
 	var one: float = maxf(1.0, Waves.total_hp(id) * float(Battle.wave_data.hp_mul))
 	var m := 1 if c.k == 2 else clampi(roundi(want / one), 6 if c.k == 0 else 2, 36 if c.k == 0 else 10)
 	Battle.spawners.append({"id": id, "left": m, "gap": 0.22 if c.k == 0 else 0.9, "t": 0.0, "gate": c.gate, "hp_mul": float(Battle.wave_data.hp_mul) * want / (one * m),
-		"spd_mul": Battle.wave_data.spd_mul, "wave": Battle.wave, "warlord": c.k == 2})
+		"spd_mul": Battle.wave_data.spd_mul, "wave": Battle.wave, "warlord": c.k == 2, "lk": R.LEAN})
 
 # ------------------------------------------------------------------------------------------------ the wire
 func _process(delta: float) -> void:

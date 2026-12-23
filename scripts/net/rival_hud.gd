@@ -16,6 +16,8 @@ var alarm_l: Label
 var alarm_i: TextureRect
 var _alarm_t := 0.0
 var _key := ""
+var loss_l: Label                # what his castle has just lost
+var _was := 1.0; var _loss := 0.0; var _loss_t := 0.0
 
 func setup(m: KsRival) -> void: M = m
 
@@ -26,8 +28,9 @@ func _ready() -> void:
 	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_right = -16; p.offset_left = -346; p.offset_top = 64; p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(p)
 	bar = Kit.pbar(1.0, Kit.SHU2, 12); bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	loss_l = Kit.label("", 17, Color("#ff8f7a")); loss_l.custom_minimum_size.x = 46
 	line = Kit.label("", 15, Kit.DIM); mine = Kit.label("", 15, Color("#ffd27a"))
-	var v := Kit.vbox(6, [Kit.hbox(8, [Kit.icon("m_castle", Color("#ff8f7a"), 24), Kit.label("RIVAL", 17, Color("#ffb6a6")), bar]), line, HSeparator.new(), mine])
+	var v := Kit.vbox(6, [Kit.hbox(8, [Kit.icon("m_castle", Color("#ff8f7a"), 24), Kit.label("RIVAL", 17, Color("#ffb6a6")), bar, loss_l]), line, HSeparator.new(), mine])
 	for k in 3:
 		var P: Dictionary = R.PACKS[k]
 		var b := Button.new(); b.custom_minimum_size = Vector2(0, 46); b.focus_mode = Control.FOCUS_NONE
@@ -57,6 +60,11 @@ func _process(dt: float) -> void:
 	if Hud.wave_l: Hud.wave_l.text = "%d   next in %s" % [M.n, Kit.fmt_time(maxf(0.0, M.clock))]
 	var w := maxi(1, M.n)
 	bar.value = lerpf(bar.value, M.him.share * bar.max_value, minf(1.0, dt * 6.0))
+	if M.him.share < _was - 0.001: _loss += _was - M.him.share; _loss_t = 2.5
+	_was = M.him.share; _loss_t -= dt
+	loss_l.text = "-%d%%" % maxi(1, roundi(_loss * 100.0)) if _loss_t > 0.0 and _loss > 0.004 else ""
+	loss_l.modulate.a = clampf(_loss_t, 0.0, 1.0)
+	if _loss_t <= 0.0: _loss = 0.0
 	var key := "%d|%d|%d|%d|%d|%d" % [M.n, M.him.foes, M.him.income, M.purse.income(w), int(Loot.gold), M.purse.sent]
 	if key != _key:
 		_key = key

@@ -5,13 +5,13 @@ extends RefCounted
 ## the test players did in real matches (tests/rival_match.gd).
 
 const R := preload("res://scripts/net/rival_rules.gd")
-const CLEAR0 := 1.05            # waves' worth cleared a wave by the captain and unreinforced towers
-const CLEAR_K := 0.85           # more by gold: at the pace of someone who puts all he earns by himself into towers
-const CLEAR_P := 0.6
-const STAND := 0.45             # this much of a wave may stand before the walls suffer
-const BITE := 0.012             # of the castle a second for each wave's worth over that
-const MEND := 0.03              # given back a wave
-const KILLS := 0.5              # gold from foes broken, of a wave's base income, for each wave's worth
+const CLEAR0 := 6.0             # first waves' worth cleared in a wave's time by the captain and towers nobody reinforces
+const CLEAR_UP := 1.01          # growing a wave, as towers evolve by their kills and he levels
+const CLEAR_K := 1.3            # more by gold: at the pace of someone who puts all he earns by himself into towers
+const CLEAR_P := 0.7
+const STAND := 0.8              # this much of a wave may stand before the walls suffer
+const BITE := 0.008             # of the castle a second for each wave's worth over that
+const KILLS := 1.5              # gold from foes broken, of a wave's base income, for each wave's worth
 
 var purse := R.Purse.new()
 var plan: KsRivalRules.Plan
@@ -36,13 +36,15 @@ func foes() -> int: return roundi(queue * 30.0)
 func wave(w: int) -> void:
 	n = w; gold += purse.income(n); purse.wave()
 	need += R.base(n) * (1.0 + KILLS)
-	share = minf(1.0, share + MEND)
-	var L := R.swell(n) * rng.randf_range(0.92, 1.08)
+	share = minf(1.0, share + R.MEND)
+	queue *= R.swell(maxi(1, n - 1)) / R.swell(n)
+	var L := rng.randf_range(0.92, 1.08)
 	inflow = L / 20.0; in_t = 20.0
 
 func hit(k: int, _n: int) -> void: due.append([R.WARN, float(R.PACKS[k].load)])
 
-func pace() -> float: return skill * (CLEAR0 + CLEAR_K * pow(into / need, CLEAR_P) * R.swell(maxi(1, n))) / R.WAVE_T
+func pace() -> float:   # in the present wave's worth a second
+	return skill * CLEAR0 * pow(CLEAR_UP, n - 1) * (1.0 + CLEAR_K * pow(into / need, CLEAR_P)) / R.swell(maxi(1, n)) / R.WAVE_T
 
 func step(dt: float, m: Object) -> void:
 	if n < 1: return

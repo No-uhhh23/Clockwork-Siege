@@ -8,15 +8,17 @@ const WAVE_T := 45.0            # a wave every so many seconds on both sides, br
 const FIRST_T := 20.0
 const WARN := 5.0               # a pack is announced this long before it comes out of the woods
 const PACKS := [
-	{"id": "swarm", "name": "Swarm", "icon": "m_wave", "key": "X", "price": 0.45, "load": 0.22, "income": 0.16},
-	{"id": "rams", "name": "Rams", "icon": "m_ram", "key": "C", "price": 0.9, "load": 0.5, "income": 0.11},
-	{"id": "warlord", "name": "Warlord", "icon": "m_boss", "key": "N", "price": 1.7, "load": 1.0, "income": 0.07}]
+	{"id": "swarm", "name": "Swarm", "icon": "m_wave", "key": "X", "price": 0.45, "load": 0.42, "income": 0.2},
+	{"id": "rams", "name": "Rams", "icon": "m_ram", "key": "C", "price": 0.9, "load": 0.95, "income": 0.15},
+	{"id": "warlord", "name": "Warlord", "icon": "m_boss", "key": "N", "price": 1.7, "load": 1.9, "income": 0.1}]
 const REPEAT := 1.18            # each repeat of a pack costs this much more
 const REPEAT_EASE := 2.0        # repeats forgotten a wave
+const LEAN := 25.0               # foes of a pack pay the one they attack a 25th of the usual gold and experience: a pack must not feed him
 const PURSE0 := 60.0
+const MEND := 0.02               # of the castle, at most, comes back a wave: a dent lasts
 
 static func camp_wave(n: int) -> int: return 2 + 3 * (n - 1)          # which campaign wave the n-th one is: three steps at a time
-static func swell(n: int) -> float: return 1.0 + 0.10 * (n - 1)        # and bigger than there
+static func swell(n: int) -> float: return pow(1.15, n - 1)        # and bigger than there: a match should end within a quarter of an hour
 static func base(n: int) -> float: return 60.0 * pow(1.22, n - 1)      # gold a wave brings by itself
 static func price(k: int, n: int, reps: float) -> int: return roundi(PACKS[k].price * base(n) * pow(REPEAT, reps))
 static func raise_(k: int, n: int) -> float: return PACKS[k].price * base(n) * float(PACKS[k].income)
