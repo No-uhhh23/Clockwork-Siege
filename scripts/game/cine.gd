@@ -39,6 +39,9 @@ func _ready() -> void:
 
 ## the letterbox (V6.2 Cine.bars): the HUD steps aside while it is up
 func bars(v: bool) -> void:
+	if not v and _hid:   # (also when the picture is cut short: back to the title, a new battle)
+		if is_instance_valid(_hid): _hid.visible = true
+		_hid = null
 	_bars_on = v
 	Nb.do("Hud", "show_hud", [not v and bool(Nb.v("Battle", "active", false)) and not bool(Nb.v("Battle", "attract", false))])
 
@@ -49,8 +52,6 @@ func _bars_apply() -> void:
 	for b in _bars: b.visible = h > 0.5
 
 func start(mode_: String, why_: Variant) -> void:
-	if _hid and is_instance_valid(_hid): _hid.visible = true
-	_hid = null
 	on = true; t = 0.0; mode = mode_; why = why_; list = []; fx_t = 0.0
 	var G := get_parent()
 	if Nb.v("UI", "choice_open", false): Nb.do("UI", "close_choice")
@@ -146,7 +147,6 @@ func update(real_dt: float, dt: float) -> void:
 	if t >= dur:
 		on = false
 		bars(false)
-		if _hid: _hid.visible = true; _hid = null
 		var K := Nb.node("Cam")
 		if K and K.mode == "cine": K.mode = "strategic"
 		Nb.do("Battle", "defeat", [{"final": true, "why": why}])
