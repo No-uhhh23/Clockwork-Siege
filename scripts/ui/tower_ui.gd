@@ -510,7 +510,7 @@ func open_menu(t: Variant = null) -> void:
 	if t == null: t = menu_target()
 	if t == null or menu_t != null: return
 	menu_t = t
-	_menu_paused = get_tree().paused
+	_menu_paused = get_tree().paused and not (KsNet.co and KsNet.co._held_up)   # (the friend's pause is his to end)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Nb.sfx("ui")

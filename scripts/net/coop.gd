@@ -18,6 +18,7 @@ extends Node
 
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
+const FOR_GUEST := ["other", "wait", "hop", "welcome"]
 const PROTO := 1                # raise it when the messages change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
@@ -43,6 +44,7 @@ var _said_post := -1
 var _post: Variant = null       # guest: the tower or keep he is in, and until when its shots still count
 var _post_t := 0.0
 var _said_castle := 0
+var _said_walls: Array = []
 var _met := false
 var _begun := false
 var _snap: Variant = null
@@ -202,9 +204,12 @@ func _process(delta: float) -> void:
 		var B := Battle
 		link.stream(STATE, var_to_bytes([B.wave, B.state, B.gate, B.gate_max, B.between_t, B.between_max, B.bonus_t, int(Loot.gold), B.rights, B.hearts, B.stats.kills]))
 	if _rec_t <= 0.0:
-		_rec_t = 0.5; _send_towers()
+		_rec_t = 0.5
 		var h: int = Castle.P.hash()
-		if h != _said_castle: _said_castle = h; link.say("castle", Castle.P)
+		if h != _said_castle: _said_castle = h; link.say("castle", Castle.P)   # (before the towers: a new post may carry one)
+		_send_towers()
+		var w: Array = Walls.save().map(func(v): return v if v < 0 else maxf(0.1, snappedf(v, 0.1)))
+		if w != _said_walls: _said_walls = w; link.say("walls", w)
 
 ## one clock for two: while either has a menu up that stops the time, it stands still on both sides
 func _pause() -> void:
@@ -216,12 +221,15 @@ func _pause() -> void:
 	elif not paused_him and _held_up:
 		_held_up = false
 		if not own: get_tree().paused = false
+	if _was_own and not own and not paused_him and get_tree().paused and not Game.paused: get_tree().paused = false   # (a menu that put the friend's pause back as it closed)
+	_was_own = own
 	if paused_him and not own:
 		if _sign == null or not is_instance_valid(_sign):
 			_sign = Kit.label("Your ally has a menu open", 26, Kit.GOLD2); Kit.on_world(_sign); Hud.root.add_child(_sign)
 			_sign.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); _sign.grow_horizontal = Control.GROW_DIRECTION_BOTH; _sign.offset_top = 210
 	elif _sign != null and is_instance_valid(_sign): _sign.queue_free(); _sign = null
 var _held_up := false
+var _was_own := false
 var _sign: Label = null
 
 ## which tower (or the keep) this copy's captain is in
@@ -242,7 +250,7 @@ func _part() -> void:
 	live = false; _his_post(-1); mate.drop()
 	for e in _held: if e.blocker == mate: e.blocker = null
 	_held.clear(); by_id.clear(); _hits.clear()
-	paused_him = false; _said_pause = false; _said_post = -1; _post = null
+	paused_him = false; _said_pause = false; _was_own = false; _said_post = -1; _post = null
 	if _held_up: _held_up = false; if UI.mode == "none" and not UI.pause_open: get_tree().paused = false
 	if _sign != null and is_instance_valid(_sign): _sign.queue_free()
 	_sign = null
@@ -334,7 +342,7 @@ func _send_foes() -> void:
 		link.stream(FOES, b); i += m
 
 func _send_towers() -> void:
-	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent, "broken": World.plots[t.plot].tower.broken})
+	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent, "broken": World.plots[t.plot].tower.broken, "god": t.god})
 	var h := str(r)
 	if h != _recs: _recs = h; link.say("towers", r)
 
@@ -372,18 +380,20 @@ func _fits(what: String, d: Variant) -> bool:
 			var A: Array = d[1]
 			match d[0]:
 				"raise", "upgrade", "reset", "mode": return A.size() == 2 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size() and A[1] is String
-				"enhance", "repair": return A.size() == 1 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size()
+				"enhance", "repair", "god": return A.size() == 1 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size()
 				"spend": return A.size() == 1 and _num(A[0])
-			return d[0] == "drum"
+			return d[0] in ["drum", "walls"]
 	return true
 
 func _on_said(what: String, d: Variant) -> void:
 	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look"]): return
+	if not guest and what in FOR_GUEST: return
 	match what:
 		"hello":   # host: a second captain knocks
 			if not (d is int) or d != PROTO: link.say("other"); return
 			if live: _part()
-			if not _battle_on() or Battle.state in ["victory", "defeat", "breach"] or Game._loading_up(): link.say("wait", Game.state == "battle"); return
+			# (Developer's World is no place to earn things)
+			if not _battle_on() or Game.dev.on or Battle.state in ["victory", "defeat", "breach"] or Game._loading_up(): link.say("wait", Game.state == "battle"); return
 			_said_castle = Castle.P.hash()
 			link.say("welcome", {"realm": Battle.map_idx, "run": Battle.run_now(), "castle": Castle.P})
 		"other": lobby_said.emit("Your friend has another version of the game. Both need the same one.", true)
@@ -401,7 +411,7 @@ func _on_said(what: String, d: Variant) -> void:
 			if Battle.state == "wave": link.say("wave", [Battle.wave, Battle.wave_data])
 			else: link.say("prep", [Battle.wave + 1, Battle.next_wave])
 			_flush()
-			_said_castle = 0; _begun = true
+			_said_castle = 0; _said_walls = []; _begun = true
 			Hud.toast("An ally stands beside you")
 		"pause": paused_him = bool(d)
 		"post": if d is int: _his_post(d)
@@ -441,6 +451,8 @@ func _do(what: String, a: Array) -> void:
 		"enhance": if t != null: t.enhance()
 		"repair": if t != null: t.buy_repair()
 		"drum": Battle.call_wave()
+		"walls": Walls.rebuild_all()
+		"god": if t != null: Towers.ascend_god(t)
 		"reset": if t != null and not taken(t) and t != Possess.active: UI.tw.reset_tower(t, a[1])
 		"mode": if t != null and a[1] in UI.tw.TARGET_MODES: t.mode = str(a[1]); t.mode_set = true; t.target = null
 		"spend": Loot.gold = maxf(0.0, Loot.gold - maxf(0.0, a[0]))
@@ -488,7 +500,15 @@ func _tell(what: String, d: Variant) -> void:
 				Loot.lay_owed(); _bank()
 			Bus.emit("prep", d[0], d[1], Battle.between_t)
 		"towers": _towers(d)
-		"castle": Castle.sim_p = d; Castle.recalc()
+		"castle":
+			Castle.sim_p = d; Castle.recalc()
+			while World.plots.filter(func(p): return p.post).size() < Castle.posts_n(): if World.add_post() == null: break   # bought in mid-battle
+		"walls":
+			for s in Walls.segs:
+				var v: float = d[s.j]
+				if v < 0.0 and not s.hole: Walls.open(s)
+				elif v >= 0.0 and s.hole: Walls.close(s, true)
+				if v >= 0.0: s.hp = s.max * v
 		"blow":
 			var e: Variant = by_id.get(d[0])
 			if e != null and e.alive and Bosses.has_method("begin_blow"): Bosses.begin_blow(e, d[1], d[2], d[3].map(func(q): return {"x": q.x, "z": q.y}), d[4])
@@ -550,6 +570,7 @@ func _on_foes(b: PackedByteArray) -> void:
 
 func _towers(recs: Array) -> void:
 	for r in recs:
+		if r.plot >= World.plots.size(): continue
 		var t: Variant = World.plots[r.plot].tower
 		if t != null and t.form and r.path.size() and not (t.form in r.path):   # torn down and begun anew
 			if Possess.active == t: Possess.exit("foot")
@@ -560,8 +581,12 @@ func _towers(recs: Array) -> void:
 			var id: String = str(r.vow) if r.vow and t.vow != r.vow and t.form == form else form
 			if t.choose(id): Bus.emit("towerUpgraded", t, t.level); Sfx.play("upgrade", {"x": t.x, "z": t.z, "level": t.level})
 		if t.enh != r.enh or t.stars != r.stars: t.enh = r.enh; t.stars = r.stars; t.compute_stats(); t.build_modules()
+		if t.god_on and not r.god: t.lose_god()
 		t.kp = r.kp; t.spent = r.spent
 		if not t.possessed: t.mode = r.mode; t.mode_set = r.modeSet
 		if r.broken and not t.broken: t.damage_tower(1e12)
 		elif t.broken and not r.broken: t.repair(1e12)
 		if t.dur_max > 0.0 and not t.broken: t.dur = maxf(1.0, t.dur_max * r.dur / 100.0)
+	for r in recs:   # one TITAN at a time: the old one gave it up above
+		var t: Variant = World.plots[r.plot].tower if r.plot < World.plots.size() else null
+		if t != null and r.god and not t.god_on: t.god_saved = true; t.check_god(true); t.god_saved = false; if t.god_on: t.god_fx()

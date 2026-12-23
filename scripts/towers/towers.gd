@@ -111,6 +111,7 @@ func kill_pts(e: Variant) -> float:
 ## The UI's tower panel calls this from its "godyes" button (and shows Tower.god / god_cost() / ups() / GOD_AT).
 func ascend_god(t: Tower) -> bool:
 	if t == null or not t.form or not t.god or t.god_on or t.broken: return false
+	if KsNet.co and KsNet.co.ask("god", [KsU.node("World").plots.find(t.plot)]): return true
 	var c := t.god_cost()
 	var loot := KsU.node("Loot")
 	if loot and loot.has_method(&"spend") and not loot.spend(c):

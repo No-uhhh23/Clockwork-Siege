@@ -909,6 +909,7 @@ func offer_switch() -> bool:
 func switch_build(id: String) -> bool:
 	if not KEEP_TREES.has(id) or P.keep.get("tree") == null: return false
 	var sc := switch_cost()
+	if KsNet.not_his(): return false
 	if sc > 0 and not Nb.do("Loot", "spend", [sc], false): _sfx("deny"); return false
 	var K: Dictionary = P.keep
 	if K.get("picks") is Dictionary: K.picks.erase(id)
@@ -1231,6 +1232,7 @@ func buy_shop(k: String, free := false) -> bool:
 	if D.get("cap") and lv >= int(D.cap): return false
 	var c := shop_cost(k)
 	var lt := _sys("Loot")
+	if not free and KsNet.not_his(): return false
 	if not free and not (lt and lt.spend(c)):
 		_sfx("deny"); return false
 	if not (P.get("shop") is Dictionary): P.shop = {}

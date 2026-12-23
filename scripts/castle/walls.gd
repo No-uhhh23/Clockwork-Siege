@@ -54,6 +54,7 @@ func hit(j: int, dmg: float, e: Variant) -> void:
 	if j >= segs.size(): return
 	var s: Dictionary = segs[j]
 	if s.hole: return
+	if KsNet.mirror(): return   # (a co-op guest: the host says how the wall stands, KsCoop._walls)
 	s.hp -= dmg * (WALLSEG.boss if e and KsU.g(e, &"boss", false) else 1.0)
 	if s.hp <= 0.0: open(s)
 
@@ -93,6 +94,7 @@ func rebuild_all() -> bool:
 	if H.is_empty(): return false
 	var c := cost() * H.size()
 	var lt := KsU.node("Loot")
+	if KsNet.co and lt and lt.gold >= c and KsNet.co.ask("walls", []): return true
 	if not (lt and lt.spend(c)):
 		KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", ["Rebuilding the wall costs %d gold" % roundi(c)]); return false
 	for s in H: close(s, true)
@@ -113,7 +115,7 @@ func update(dt: float) -> void:
 	if segs.is_empty(): return
 	var b := _b()
 	var H := holes()
-	if H.size() and b and b.state == "wave" and not b.get("attract"):
+	if H.size() and b and b.state == "wave" and not b.get("attract") and not KsNet.mirror():
 		chk_t -= dt
 		if chk_t <= 0.0:
 			chk_t = 0.5

@@ -706,6 +706,7 @@ func offer_cost(C: Node) -> float:
 func make_offering(C: Node) -> bool:
 	if C.has_method("make_offering"): return C.make_offering()
 	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return false
+	if KsNet.not_his(): return false
 	var c := offer_cost(C)
 	if not Loot.spend(c): Nb.sfx("deny"); Nb.do("Hud", "toast", ["An offering costs %s gold" % Kit.fmt(c)]); return false
 	var mi := int(Nb.v("Battle", "mapIdx", 0)); var id: String = MAPS[clampi(mi, 0, MAPS.size() - 1)].id
@@ -728,6 +729,7 @@ func make_offering(C: Node) -> bool:
 func buy_post(C: Node) -> bool:
 	if C.has_method("buy_post"): return C.buy_post()
 	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return false
+	if KsNet.not_his(): return false
 	var n: int = C.posts_n()
 	if n >= C.POSTS_MAX: return false
 	var c: float = C.post_cost()
