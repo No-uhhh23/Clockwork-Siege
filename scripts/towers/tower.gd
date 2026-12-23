@@ -247,6 +247,7 @@ func build_modules() -> void:
 	var d := KsDress.build(self)
 	mods = d.mods; mods2 = d.mods2; mods_spin = d.spin
 	build_god()
+	if possessed: see_through(branch != "A" or remote)   # he raised it from inside
 
 # ---------- TITAN form (V6.2 batch 9/12) ----------
 ## after GOD_AT upgrades a tower may ascend (the player pays god_cost in the tower panel: Towers.ascend_god(t)); one at a time.
@@ -1509,8 +1510,18 @@ func volley_fire(dt: float) -> bool:
 	if salvo_q.size(): _salvo_step(dt)
 	return true
 
+## seen from inside: nothing of the tower may cover the crosshair. The orbiting gems and the halo go, and its own shader leaves out what is near the
+## crosshair and dissolves the rest while he aims (Possess._set_fade). Not for a barracks he leads on foot
+const SHADER := preload("res://shaders/ks_tower.gdshader")
+const INSIDE := preload("res://shaders/ks_tower_inside.gdshader")
+func see_through(on: bool) -> void:
+	if mods_spin and mods != null and is_instance_valid(mods): mods.visible = not on
+	var m: Variant = model.get("mat")
+	if m and m.shader in [SHADER, INSIDE]: m.shader = INSIDE if on else SHADER
+
 func set_possessed(on: bool) -> void:
 	possessed = on
+	see_through(on and (branch != "A" or remote))
 	compute_stats()
 	KsU.call_sys("Units", &"sync_tower", [self, true])
 

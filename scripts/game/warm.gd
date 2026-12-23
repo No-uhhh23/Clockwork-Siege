@@ -103,16 +103,20 @@ func _draw_msaa() -> void:
 	_msaa = Perf.msaa_reach().slice(1)
 	if _msaa.size(): _msaa.append(-1)
 
-## a tower's shader and vertex layout, before the first one is raised
+## a tower's shader and vertex layout, before the first one is raised; and the one it wears while he fires from inside it
 func _draw_tower() -> void:
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or DisplayServer.get_name() == "headless" or not Towers.list.is_empty(): return
-	var m := Tower.load_model("yagura", null)
-	if m.is_empty(): return
-	var dr := KsDress.new(); dr.put("gem", Vector3(0, 6, 0)); dr.node(m.group, "mods", m.mat)   # and the same shader in a MultiMesh
-	var h := Node3D.new(); h.add_child(m.root); h.scale = Vector3.ONE * 0.004
-	cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
-	_shown.append(h)
+	if cam == null or DisplayServer.get_name() == "headless": return
+	for inside in [false, true]:
+		if not inside and not Towers.list.is_empty(): continue
+		var m := Tower.load_model("yagura", null)
+		if m.is_empty(): return
+		if inside:
+			m.mat.shader = Tower.INSIDE; m.mat.set_shader_parameter("clear_r", 0.0)
+		var dr := KsDress.new(); dr.put("gem", Vector3(0, 6, 0)); dr.node(m.group, "mods", m.mat)   # and the same shader in a MultiMesh
+		var h := Node3D.new(); h.add_child(m.root); h.scale = Vector3.ONE * 0.004
+		cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
+		_shown.append(h)
 
 ## nothing left on screen that is only there to have its shaders compiled
 func drawn() -> bool: return _msaa.is_empty() and _shown.is_empty()

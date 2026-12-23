@@ -15,6 +15,17 @@
   // the same colour with another finish / glow (mult of its own), kept repaintable: TW.like(K.brass, { r: 0.5, e: 0.3, cls: 'stone', k: 0.8 (darker) })
   TW.like = (m, o = {}) => Object.assign([m[0], o.r ?? m[1], o.m ?? m[2], o.e ?? m[3] ?? 0], { slot: m.slot, cls: o.cls ?? m.cls, k: (m.k ?? 1) * (o.k ?? 1) });
   TW.dim = (m, k) => TW.like(m, { k });
+  // a polished jewel along +Y: no cut faces, a softly six-lobed body with round ends. prof: [radius, y] from the bottom up (run through smoothly);
+  // o.mats: colours along its height, bottom to top (blended); n sides, sub, lobe (0 = round), at(p, t): moves a point (to lean or bend it)
+  TW.gem = (B, prof, o = {}) => {
+    const n = o.n || 14, sub = o.sub || 3, N = prof.length, L = (N - 1) * sub, lobe = o.lobe ?? 0.05, ms = o.mats, at = (i, c) => prof[Math.max(0, Math.min(N - 1, i))][c], rows = [], ts = [];
+    const cat = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+    for (let i = 0; i <= L; i++) { const k = Math.min(N - 2, Math.floor(i / sub)), t = i / sub - k, q = (c) => cat(at(k - 1, c), at(k, c), at(k + 1, c), at(k + 2, c), t), r = Math.max(0, q(0)), y = q(1); ts.push(i / L);
+      rows.push(Array.from({ length: n }, (_, j) => { const a = j / n * Math.PI * 2, w = r * (1 + lobe * Math.cos(a * 6)), p = [Math.cos(a) * w, y, Math.sin(a) * w]; return o.at ? o.at(p, i / L) : p; })); }
+    const mix = (a, b, t) => a.slot != null ? TW.like(a, { e: (a[3] || 0) * (1 - t) + (b[3] || 0) * t, r: a[1] * (1 - t) + b[1] * t, k: 1 - t + t * (b.k ?? 1) / (a.k ?? 1) }) : TW.own(window.__ksx.mixHex(a[0], b[0], t), a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t, (a[3] || 0) * (1 - t) + (b[3] || 0) * t, a.cls);
+    let sh = null; if (ms) { B.mat(ms[0]); sh = ts.map(t => { const x = t * (ms.length - 1), k = Math.min(ms.length - 2, Math.floor(x)); return mix(ms[k], ms[k + 1], x - k); }); }
+    return B.surf(rows, { close: true, angle: 80, wear: 0, col: sh ? (i) => sh[Math.min(L, Math.floor(i / n))] : null });
+  };
   const own = (hex, r, m, e, cls) => Object.assign([hex, r, m, e], { cls });
   HD.towerFins = (F) => { F = tag(F, 'f_'); F.glowM = Object.assign([F.glow, 0.5, 0, 1], { slot: 'f_glow' }); return F; };
   HD.towerKit = (B, M, vow, K) => { tag(K, ''); tag(M, 'm_'); return HD.on ? HD.kit(B, K) : K; };
