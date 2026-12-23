@@ -536,6 +536,7 @@ func victory() -> void:
 		rec.won = true; rec.best = maxi(rec.get("best", 0), wave)
 		S.unlocked = maxi(S.get("unlocked", 1), mini(12, map_idx + 2))
 		S.run = null
+		S.get_or_add("checks", {}).erase(map.id)
 	var cxp := compute_cxp(true, first)
 	stats.cxp = cxp
 	_sys_call("Meta", "add_cxp", [cxp])
@@ -584,6 +585,7 @@ func defeat(why: Variant = null) -> void:
 	var cxp := compute_cxp(false, false)
 	stats.cxp = cxp
 	_sys_call("Meta", "add_cxp", [cxp])
+	if sv and sv.get("data") is Dictionary: _check_lost(sv.data, cxp)
 	_persist()
 	var p := FoeMath.sys("Possess")
 	if p and p.get("active") and p.has_method("exit"): p.exit(true)
@@ -619,7 +621,7 @@ func compute_cxp(won: bool, first: bool) -> int:
 		var fw := maxi(0, stats.wavesCleared - W)
 		c += fw * 22 * map_k + fw * fw * 0.6
 	c += stats.bossKills * 120 * map_k
-	return roundi(c)
+	return maxi(0, roundi(c) - int(stats.get("cxpPaid", 0)))
 
 func on_kill(e: Foe, src: Variant) -> void:
 	stats.kills += 1
@@ -669,9 +671,32 @@ func snapshot() -> void:
 		"towers": t.tower_recs() if t and t.has_method("tower_recs") else [],
 		"stats": stats.duplicate()}
 	var sv := FoeMath.sys("Save")
-	if sv and sv.get("data") is Dictionary: sv.data.run = run
+	if sv and sv.get("data") is Dictionary:
+		sv.data.run = run
+		if sword_start and not free and wave > 0 and wave % CHECK == 0: sv.data.get_or_add("checks", {})[map.id] = run.duplicate(true)
 	Bus.emit("snapshot", run)
 	_persist()
+
+## Noah, Dec 23: a lost realm may be taken up again from the last 10th wave (SAVE.checks[map id]: that wave's snapshot; a won realm drops it).
+const CHECK := 10
+## the wave a lost realm can start again from (0 = none)
+static func check_wave(id: String) -> int:
+	var c: Variant = Save.data.get("checks", {}).get(id)
+	return int(c.wave) + 1 if c is Dictionary else 0
+
+## The copy to start from: castle whole and all hearts, so nobody is caught in a battle already lost; the towers and gold of that wave.
+static func check_run(id: String) -> Dictionary:
+	var c: Dictionary = Save.data.checks[id].duplicate(true)
+	c.gate = 1e15; c.hearts = CAP_HEARTS
+	if c.get("castle") is Dictionary: c.castle.walls = null
+	return c
+
+## A defeat marks the copy: its falls and the fallen castle still count for the crests, and rank XP already paid is not paid again
+func _check_lost(S: Dictionary, paid: int) -> void:
+	var c: Variant = S.get("checks", {}).get(map.id)
+	if not (c is Dictionary) or free: return
+	c.stats.falls = maxi(int(c.stats.get("falls", 0)), int(stats.falls)); c.stats.low = 0.0
+	c.stats.cxpPaid = maxi(int(c.stats.get("cxpPaid", 0)), int(stats.get("cxpPaid", 0)) + paid)   # (a shorter battle from wave 1 in between doesn't lower it)
 
 func _persist() -> void:
 	var sv := FoeMath.sys("Save")

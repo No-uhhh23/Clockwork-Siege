@@ -57,7 +57,7 @@ func fresh_save() -> Dictionary:
 		"gear": fresh_gear(), "seen": {},
 		"codex": {"enemies": [], "forms": [], "vows": [], "intro": []},
 		"stats": {"kills": 0, "playTime": 0, "battles": 0, "wins": 0, "bossKills": 0, "possessTime": 0, "overdrives": 0, "bestFree": 0},
-		"tutorial": {}, "guide": {"done": {}}, "run": null, "capXp": 0, "created": now_ms(), "castle": fresh_castle(),
+		"tutorial": {}, "guide": {"done": {}}, "run": null, "checks": {}, "capXp": 0, "created": now_ms(), "castle": fresh_castle(),
 		"settings": st,
 	}
 
@@ -119,10 +119,14 @@ func sanitize(d: Variant) -> Dictionary:
 	if not (out.guide is Dictionary) or not (out.guide.get("done") is Dictionary): out.guide = {"done": {}}
 	if out.run != null and (not (out.run is Dictionary) or _num(out.run.get("v")) != 4):
 		out.run = null   # runs from before the castle carried over can't resume
+	var cks: Dictionary = out.checks if out.get("checks") is Dictionary else {}   # (Battle.check_wave)
+	out.checks = {}
+	for k in cks:
+		if cks[k] is Dictionary and _num(cks[k].get("v")) == 4 and cks[k].get("stats") is Dictionary and _num(cks[k].get("wave")) > 0: out.checks[k] = cks[k]
 	# batch 3: the castle grows across the whole campaign, so older campaigns start over (gear, rank and stats stay)
 	var cs: Variant = d.get("castle") if d.get("castle") is Dictionary else null
 	if cs == null:
-		out.unlocked = 1; out.maps = {}; out.run = null
+		out.unlocked = 1; out.maps = {}; out.run = null; out.checks = {}
 	var c := {"v": 1, "relics": _arr_str(cs.get("relics")) if cs else [], "buffs": {}, "works": {}, "asc": {}, "shop": {}, "seen": {}, "boon": {}, "luck": {},
 		"rlv": maxf(0.0, _num(cs.get("rlv")) if cs else 0.0)}
 	var tree: Variant = null
@@ -280,7 +284,7 @@ func ngp_k(k: String) -> float:
 
 func new_game_plus() -> void:
 	data.ngp = ngp() + 1; data.ngReady = false
-	data.unlocked = 1; data.maps = {}; data.run = null; data.capXp = 0
+	data.unlocked = 1; data.maps = {}; data.run = null; data.checks = {}; data.capXp = 0
 	data.castle = fresh_castle()
 	persist()
 	swapped()
