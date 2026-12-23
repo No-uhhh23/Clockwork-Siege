@@ -180,6 +180,20 @@ func tier() -> void:
 	if S and S.has_method("settings"): want = want and S.settings().get("outlines", true) != false
 	if is_instance_valid(_ink): _ink.visible = want
 
+## the white flash (overdrive) and the hurt flash (blows on him) are raised by one event and fade here, everywhere and in real time,
+## as in V6.2 (game loop, uFlash and uHurt). Without this one overdrive left the whole picture washed out for good.
+func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS   # a pause must not hold a flash on the screen
+
+func _process(delta: float) -> void:
+	if flash == 0.0 and hurt == 0.0: return
+	var dt := minf(0.1, delta / maxf(Engine.time_scale, 1e-3))
+	flash = KsU.damp(flash, 0.0, 6.0, dt); hurt = KsU.damp(hurt, 0.0, 3.0, dt)
+	if flash < 0.002: flash = 0.0
+	if hurt < 0.002: hurt = 0.0
+	if is_instance_valid(_scr):
+		var m: ShaderMaterial = _scr.material
+		m.set_shader_parameter("flash", flash); m.set_shader_parameter("hurt", hurt)
+
 func update(_dt: float) -> void:
 	if is_instance_valid(_ink) and _ink.visible:
 		_ink_mat.set_shader_parameter("ink_px", maxf(1.0, get_viewport().get_visible_rect().size.y / 900.0))

@@ -244,7 +244,7 @@ func show_tower(t) -> void:
 	var top: float = t.get("top", t.y + 6.0) if t is Dictionary else t.y + 6.0
 	var h := maxf(4.0, top - t.y)
 	var c := camera.position
-	var same: bool = show != null and show.t == t
+	var same: bool = show != null and is_same(show.t, t)   # (a spot's t is a Dictionary, a tower an Object: == between them is a script error)
 	show = {"t": t, "k": show.k if show != null else 0.0, "dir": 1, "a": show.a if same else atan2(c.x - t.x, c.z - t.z),
 		"r": 10.0 + h * 1.6, "cy": t.y + h * 1.15 + 3.0, "ly": t.y + h * 0.5, "fov": 46.0, "spin": 0.42, "form": true}
 
@@ -258,7 +258,7 @@ func end_show() -> void:
 	if show != null: show.dir = -1
 
 func hold_on(t, sec: float) -> bool:
-	if show == null or show.t != t: return false
+	if show == null or not is_same(show.t, t): return false
 	show.dir = 1; show.hold = sec
 	return true
 
