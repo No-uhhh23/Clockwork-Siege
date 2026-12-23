@@ -788,7 +788,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 	var kind: String = st.get("kind", "")
 	recoil = 1.0
 	if kind != "bolt" and kind != "pellets" and model.out.muzzles.size() > 1 and not mu_on: next_muzzle()
-	var wk: Variant = KsU.g(pt, &"weak") if manual else null   # the foe whose weak point he aims at, or null (bool() takes neither)
+	var wk: Variant = KsU.g(pt, &"weak") if manual and not (pt is Vector3) else null   # the foe whose weak point he aims at, or null (bool() takes neither; a linked tower's volley aims at a bare Vector3, which has no get())
 	var weak: bool = wk != null and not (wk is bool and not wk)
 	match kind:
 		"bolt", "pellets":

@@ -650,7 +650,8 @@ func rip_feed(src: Variant, name: String, o: Dictionary) -> bool:
 		s.on = false; s.n = 0
 		return false
 	s.on = true
-	var key: Variant = src if o.get("possessed", false) else "k:" + K[0]
+	# always a String: GDScript stops with an error on String == Object, and under the editor's debugger that freezes the whole game
+	var key: String = "t:%d" % (src as Object).get_instance_id() if o.get("possessed", false) else "k:" + K[0]
 	var v = null
 	for x in _rip:
 		if typeof(x.key) == typeof(key) and x.key == key: v = x   # (a tower or "k:gun": comparing the two kinds is an error)
@@ -663,7 +664,7 @@ func rip_feed(src: Variant, name: String, o: Dictionary) -> bool:
 	s.n += 1
 	return s.n % maxi(2, roundi(rate / 3.5)) != 1
 
-func _rip_open(key: Variant, kind: String, o: Dictionary):
+func _rip_open(key: String, kind: String, o: Dictionary):
 	if _rip.size() >= 9:
 		var steal = null
 		for x in _rip:
