@@ -7,6 +7,8 @@ uniform float detail = 1.0;
 uniform float puddles = 1.0;              // 0 = the hollows are dry (the opening story, where a low sun would turn one into a white patch)
 uniform int style = 0;
 uniform bool fine = true;                 // false on the lightest tiers: no close-up turf, no relief
+uniform vec3 haze = vec3(0.5);             // the air over far land: the realm's fog, but it never swallows a mountain whole (the story takes full mist: haze_k.z = 1)
+uniform vec3 haze_k = vec3(240.0, 1900.0, 0.62);   // where it begins, where it ends, the most there is
 global uniform sampler2D ks_scorch : filter_linear;   // Ground.burn: char, heat (448 x 448 over -112..112)
 varying vec3 v_w;
 varying vec3 v_n;
@@ -14,11 +16,12 @@ varying vec3 v_n;
 #include "res://shaders/ks_noise.gdshaderinc"
 #include "res://shaders/world/ks_land.gdshaderinc"
 
+varying float v_cl;  // clouds' shadows
 varying vec3 v_g;   // the open land's colour: broad clouds, so a corner's worth is plenty
 
 vec3 to_lin(vec3 cv) { cv = max(cv, vec3(0.0)); return mix(cv / 12.92, pow((cv + 0.055) / 1.055, vec3(2.4)), step(0.04045, cv)); }
 
-void vertex() { v_g = vec3(0.0); v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = NORMAL; v_g = ks_land(to_lin(COLOR.rgb), v_w.xz); }
+void vertex() { v_g = vec3(0.0); v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = NORMAL; v_g = ks_land(to_lin(COLOR.rgb), v_w.xz); v_cl = ks_cloud(v_w.xz); }
 
 #include "res://shaders/ks_cel.gdshaderinc"
 
@@ -56,8 +59,16 @@ void fragment() {
 	// a steep slope sheds its cover: ledges of rock
 	float sl = 0.0;
 	if (up < 0.92) {
-		float led = textureLod(land_far, vec2(v_w.y * 0.19, (p.x + p.y) * 0.031), log2(1.0 + gd * 0.12)).g; sl = smoothstep(0.80, 0.66, up + (cl.a - 0.5) * 0.12 + (led - 0.5) * 0.1);
-		g = mix(g, land_rock * mix(0.45, 1.35, led) * (0.85 + 0.3 * t.g), sl);
+		// (each picture is laid on from the side it faces, so a cliff shows ledges and cracks, not streaks)
+		vec3 rw = v_n * v_n; rw /= rw.x + rw.y + rw.z; const float S1 = 0.034, S2 = 0.0093;
+		vec4 r1 = texture(land_far, v_w.zy * S1) * rw.x + texture(land_far, v_w.xz * S1) * rw.y + texture(land_far, v_w.xy * S1) * rw.z;
+		vec4 r2 = texture(land_far, v_w.zy * S2 + 0.4) * rw.x + texture(land_far, v_w.xz * S2 + 0.4) * rw.y + texture(land_far, v_w.xy * S2 + 0.4) * rw.z;
+		float led = sin(v_w.y * 0.42 + r2.a * 9.0 + r1.a * 2.0) * 0.5 + 0.5; sl = smoothstep(0.80, 0.68, up + (r2.a - 0.5) * 0.3 + (r1.g - 0.5) * 0.16);
+		vec3 rc = land_rock * mix(0.40, 1.35, r1.g * 0.55 + r2.g * 0.45) * mix(0.62, 1.12, led) * mix(0.8, 1.15, r2.r);
+		rc = mix(rc, v_g, smoothstep(0.62, 0.9, led * 0.55 + r1.a * 0.35 + up * 0.35) * (style == 1 ? 0.95 : 0.55));   // snow or turf holds on along the ledges
+		g = mix(g, rc, sl);
+		vec3 rn = normalize(mix(v_n, normalize(vec3(v_n.x, 0.25, v_n.z)), 0.5) + vec3(r2.a - 0.5, (led - 0.45) * 0.9, r1.a - 0.5) * vec3(1.3, 1.0, 1.3));
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(rn, 0.0)).xyz, sl * 0.8));
 	}
 
 	// relief: the same heights as a normal, fading out before it can shimmer
@@ -92,8 +103,9 @@ void fragment() {
 		em += ks_ambient(reflect(-V, vec3(0.0, 1.0, 0.0))) * 0.3 * fr * wet;
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, wet));
 	}
+	FOG = vec4(haze, min(clamp((gd - haze_k.x) / (haze_k.y - haze_k.x), 0.0, 1.0), haze_k.z));
 	EMISSION = em;
-	ALBEDO = max(g, vec3(0.0));
+	ALBEDO = max(g, vec3(0.0)) * v_cl;
 	ROUGHNESS = mix(clamp(rough, 0.04, 1.0), 0.3, wet);
 	METALLIC = 0.0;
 	SPECULAR = 0.5;

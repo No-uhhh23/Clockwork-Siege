@@ -36,6 +36,7 @@ var _sky0 := {}
 var _env0 := {}
 var _sun0 := {}
 var _ridges: Array = []
+var _ridge0 := {}
 var _ridge_mi: Array = []
 var _paper_mat: ShaderMaterial
 var _eye_mat: ShaderMaterial
@@ -53,9 +54,12 @@ func setup(world: Node) -> void:
 	_ink = Nb.node("FX").look._ink_mat if Nb.node("FX") and Nb.node("FX").get("look") else null
 	_quad = QuadMesh.new(); _quad.size = Vector2(2, 2)
 	_skin = load("res://shaders/ks_captain.tres")
-	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): _ridges.append(mi.material_override); _ridge_mi.append(mi)
+	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): 
+		_ridge_mi.append(mi)
+		if not mi.material_override in _ridges: _ridges.append(mi.material_override)
+	for k in ["haze", "sun_dir", "sun_col"]: if _ridges.size(): _ridge0[k] = _ridges[0].get_shader_parameter(k)
 	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
-	for k in ["c_top", "c_hor", "c_env_hor", "c_sun", "sun_dir", "night", "ember"]: _sky0[k] = sm.get_shader_parameter(k)
+	for k in ["c_top", "c_hor", "c_env_hor", "c_sun", "sun_dir", "night", "ember", "mid_k", "cloud_lit", "cloud_dark"]: _sky0[k] = sm.get_shader_parameter(k)
 	_env0 = {"fog_light_color": e.fog_light_color, "fog_depth_begin": e.fog_depth_begin, "fog_depth_end": e.fog_depth_end, "adjustment_saturation": e.adjustment_saturation}
 	_sun0 = {"light_color": W.sun.light_color, "light_energy": W.sun.light_energy, "transform": W.sun.transform}
 
@@ -87,12 +91,14 @@ func mood(a: String, b := "", k := 0.0) -> void:
 	sm.set_shader_parameter("c_top", V.call(L.call("top"))); sm.set_shader_parameter("c_hor", V.call(L.call("hor"))); sm.set_shader_parameter("c_env_hor", V.call(L.call("hor")))
 	sm.set_shader_parameter("c_sun", V.call(L.call("sun")) * lerpf(1.0, 0.3, N.call("night")) * gone); sm.set_shader_parameter("sun_dir", dir)
 	sm.set_shader_parameter("night", N.call("night")); sm.set_shader_parameter("ember", N.call("ember"))
+	var day := 1.0 - 0.72 * float(N.call("night")); var cl: Color = (L.call("hor") as Color).lerp(L.call("sunc"), 0.6) * day; var cd: Color = (L.call("top") as Color).lerp(L.call("hor"), 0.45) * day   # the clouds take the hour's colours
+	sm.set_shader_parameter("mid_k", 0.0); sm.set_shader_parameter("cloud_lit", V.call(cl)); sm.set_shader_parameter("cloud_dark", V.call(cd))
 	e.fog_light_color = (L.call("fog") as Color).linear_to_srgb(); e.fog_depth_begin = N.call("near"); e.fog_depth_end = N.call("far")
 	mist(N.call("far"))
 	e.adjustment_saturation = N.call("sat")
 	W.sun.light_color = (L.call("sunc") as Color).linear_to_srgb(); W.sun.light_energy = N.call("suni") * gone
 	W.sun.look_at_from_position(dir * 160.0, Vector3.ZERO)
-	for r: StandardMaterial3D in _ridges: r.albedo_color = (L.call("ridge") as Color).linear_to_srgb()
+	for r: ShaderMaterial in _ridges: r.set_shader_parameter("tint", V.call(L.call("ridge"))); r.set_shader_parameter("tint_k", 1.0); r.set_shader_parameter("haze", V.call(L.call("hor"))); r.set_shader_parameter("sun_dir", dir); r.set_shader_parameter("sun_col", V.call(L.call("sunc")) * N.call("suni") * 0.5)
 	for r in _ridge_mi: if is_instance_valid(r): r.visible = N.call("far") > 300.0   # (nothing past the mist)
 	var s0: Array = _coef(a); var s1: Array = _coef(b if b != "" else a)
 	for i in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % i, (s0[i] as Vector3).lerp(s1[i], k))
@@ -104,7 +110,8 @@ func ridges(v: bool) -> void:
 
 ## how far you see; the ink lines go with it
 func mist(far: float) -> void:
-	W.env.environment.fog_depth_end = far
+	var e: Environment = W.env.environment; e.fog_depth_end = far; var c := e.fog_light_color.srgb_to_linear()
+	W.air(Vector3(c.r, c.g, c.b), e.fog_depth_begin, far, 1.0)
 	if _ink: _ink.set_shader_parameter("ink_far", Vector2(minf(34.0, far * 0.3), minf(105.0, far * 0.75)))
 
 ## the sky's light on a surface as spherical harmonics: KsLook.ambient's sum on a coarser grid (a millisecond or two, once a mood)
@@ -132,8 +139,11 @@ func restore() -> void:
 	var e: Environment = W.env.environment; var sm: ShaderMaterial = e.sky.sky_material
 	for k in _sky0: sm.set_shader_parameter(k, _sky0[k] if _sky0[k] != null else {"night": 0.0, "ember": 1.0}.get(k))
 	for k in _env0: e.set(k, _env0[k])
+	W.air(KsU.lin(W.region.fog.color), W.region.fog.near, W.region.fog.far)
 	for k in _sun0: W.sun.set(k, _sun0[k])
-	for r: StandardMaterial3D in _ridges: r.albedo_color = Color.WHITE
+	for r: ShaderMaterial in _ridges:
+		r.set_shader_parameter("tint_k", 0.0)
+		for k in _ridge0: r.set_shader_parameter(k, _ridge0[k])
 	if _ink: _ink.set_shader_parameter("ink_far", Vector2(34.0, 105.0))
 	for r in _ridge_mi: if is_instance_valid(r): r.visible = true   # (gone when another battle was started mid-story)
 	_puddles(1.0)

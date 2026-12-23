@@ -31,6 +31,7 @@ func _init() -> void:
 			"far": e = Vector3(-30, 3.0, 40); t = Vector3(-110, 8, 130)
 			"over": e = Vector3(0, 46, -62); t = Vector3(0, 0, 0)
 			"castle": e = Vector3(17, 5, -27); t = Vector3(0, 9, 0)
+			"peak": e = Vector3(-20, 3.0, -50); t = Vector3(-192, 60, -526) if W.region.base == "ash" else Vector3(-90, 9, -190)   # (the fire mountain)
 			"sun": e = Vector3(20, 2.6, 30); t = e + W.sun.global_basis.z * 60.0
 			"water":
 				if W.lakes.size():

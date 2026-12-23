@@ -35,6 +35,22 @@ const FLORA_SHADER := preload("res://shaders/world/ks_flora.gdshader")
 const ROCK_SHADER := preload("res://shaders/world/ks_rock.gdshader")
 const TOWER_MAT := preload("res://shaders/ks_tower.tres")
 ## the land's colours by region base (ks_land.gdshaderinc): hollows, swells, dry drifts, bare rock; how much of V6.2's paint gives way; style (ks_ground)
+## every realm's weather (shaders/world/ks_sky.gdshader): the high layer's size, how much stays clear, softness, streaks; where in the picture; clouds' lit
+## and shaded side; veil over the sun; a colour a third of the way up and how much of it; cloud shadows on the land; the heaped clouds' height, how
+## solid, turned how far round; how solid the high layer is
+const SKY := {
+	"spring": [0.16, 0.54, 0.34, 1.0, Vector2(0.1, 0.3), "#ffffff", "#8fb0de", 0.0, "#5fa2e6", 0.3, 0.30, Vector3(0.80, 1.0, 0.10), 0.22],
+	"autumn": [0.13, 0.52, 0.36, 0.9, Vector2(0.55, 0.1), "#ffeccb", "#cbb09c", 0.0, "#a9c3cc", 0.75, 0.22, Vector3(0.62, 0.95, 0.42), 0.38],
+	"jungle": [0.13, 0.48, 0.30, 0.6, Vector2(0.7, 0.6), "#fffdf0", "#86aab4", 0.15, "#7fb6b8", 0.4, 0.34, Vector3(1.05, 1.0, 0.75), 0.4],
+	"winter": [0.11, 0.48, 0.36, 1.0, Vector2(0.2, 0.8), "#ffffff", "#a9c4e8", 0.0, "#6ea4e0", 0.3, 0.16, Vector3(0.62, 0.9, 0.0), 0.6],
+	"ruins": [0.10, 0.36, 0.40, 0.12, Vector2(0.4, 0.45), "#e6e1d4", "#7c8594", 0.75, "#8b949e", 0.5, 0.26, Vector3(0.72, 0.85, 0.6), 0.75],
+	"ash": [0.13, 0.46, 0.30, 0.6, Vector2(0.85, 0.2), "#44383f", "#0f0c11", 0.0, "#2a1420", 0.5, 0.0, Vector3(0.62, 0.95, 0.3), 0.6],
+	"volcano": [0.15, 0.42, 0.30, 0.4, Vector2(0.3, 0.7), "#5e5152", "#171317", 0.0, "#3a2628", 0.5, 0.0, Vector3(0.75, 0.95, 0.85), 0.6]}
+## the mountains: foot, heights, cap, where the cap begins (0..1 of the highest), how ragged, air over everything, more air over the feet
+const PEAKS := {
+	"spring": ["#3f6a34", "#6d7a78", "#f6faff", 0.52, 0.05, 0.38, 0.35], "autumn": ["#8a4a24", "#8d6a4c", "#e8c08a", 1.3, 0.05, 0.40, 0.35],
+	"jungle": ["#2f5a34", "#66786a", "#9ab09a", 1.3, 0.1, 0.45, 0.45], "winter": ["#4c6072", "#3e4a5c", "#f4f9ff", 0.30, 0.14, 0.34, 0.30],
+	"ruins": ["#6e6248", "#8c7c62", "#b8ac90", 1.3, 0.1, 0.42, 0.35], "volcano": ["#33262a", "#4e4042", "#6a5c5a", 1.3, 0.1, 0.42, 0.5]}
 const LAND := {
 	"spring": ["#3a5a2c", "#6c8644", "#9c9054", "#857a6c", 0.74, 0], "autumn": ["#5c5a30", "#8c7446", "#96603e", "#7d6a58", 0.74, 0],
 	"jungle": ["#274a2a", "#4c7038", "#747640", "#596050", 0.78, 0], "ruins": ["#55622f", "#878c4a", "#aa9a60", "#857f72", 0.72, 0],
@@ -43,7 +59,7 @@ const LAND := {
 ## what lies on the stones of each realm (moss, fallen leaves, snow, ash) and how thick
 const COVER := {"spring": ["#5f7a36", 0.75], "autumn": ["#a8602c", 0.45], "jungle": ["#3f6a2c", 0.95], "ruins": ["#6a7440", 0.7], "winter": ["#f2f7fd", 1.0], "ash": ["#5c524c", 0.6]}
 const ROCK_KINDS := ["rock", "stones", "basalt", "ember"]
-const FLORA_KINDS := ["pine", "snowpine", "sakura", "maple", "ginkgo", "bamboo", "grass", "shrub", "deadtree", "burnt", "jtree", "palm", "fern"]
+const FLORA_KINDS := ["pine", "snowpine", "sakura", "maple", "ginkgo", "bamboo", "grass", "shrub", "deadtree", "burnt", "jtree", "palm", "fern", "reed", "lily"]
 
 var map_index := -1
 var map: Dictionary = {}          # MAPS[i] (data/maps.json) merged with the exported world.json
@@ -129,6 +145,8 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 			tgrid = r
 			_terrain_grid = g
 	_build_glb(dir + "world.glb")
+	_build_peaks()
+	_build_water()
 	_build_plot_markers()
 	_build_props()
 	solids = KsSolids.new(); solids.build(self)
@@ -484,6 +502,10 @@ func _build_env() -> void:
 	skm.set_shader_parameter("c_bot", KsU.lin(sky.get("ground", "#5d7a52")))
 	skm.set_shader_parameter("sun_dir", Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized())
 	skm.set_shader_parameter("night", 1.0 if region.base == "ash" else 0.0)
+	var wx: Array = SKY.get(region_key, SKY.spring)
+	skm.set_shader_parameter("weather", Vector4(wx[0], wx[1], wx[2], wx[3])); skm.set_shader_parameter("weather_at", wx[4]); skm.set_shader_parameter("cloud_lit", KsU.lin(wx[5])); skm.set_shader_parameter("cloud_dark", KsU.lin(wx[6]))
+	skm.set_shader_parameter("veil", wx[7]); skm.set_shader_parameter("c_mid", KsU.lin(wx[8])); skm.set_shader_parameter("mid_k", wx[9]); skm.set_shader_parameter("clouds", load("res://assets/world/flora/clouds.png")); skm.set_shader_parameter("cloud_bank", load("res://assets/world/flora/cloud_bank.png")); skm.set_shader_parameter("bank", wx[11]); skm.set_shader_parameter("high_k", wx[12])
+	if region.base == "ash": skm.set_shader_parameter("cloud_glow", Vector3(0.55, 0.12, 0.025)); skm.set_shader_parameter("c_moon", KsU.lin("#ffb089" if region_key == "ash" else "#ffe0c0")); skm.set_shader_parameter("moon_r", 0.062)
 	var sk := Sky.new()
 	sk.sky_material = skm
 	e.background_mode = Environment.BG_SKY
@@ -525,11 +547,16 @@ func _build_env() -> void:
 	var d := Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized()
 	sun.look_at_from_position(d * 160.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
 
+## the air between the camera and far land (linear colour, where it begins and ends, the most it may hide)
+func air(c: Vector3, near: float, far: float, most := 0.62) -> void:
+	for m in ground_mats: m.set_shader_parameter("haze", c); m.set_shader_parameter("haze_k", Vector3(near, far, most))
+
 ## hands a material the land's colours (the ground, the meadow)
 func land_mat(m: ShaderMaterial) -> void:
 	var L: Array = LAND.get(region.base, LAND.spring)
 	for i in 4: m.set_shader_parameter(["land_lo", "land_hi", "land_dry", "land_rock"][i], KsU.lin(L[i]))
 	m.set_shader_parameter("land_k", L[4]); m.set_shader_parameter("style", L[5])
+	m.set_shader_parameter("cloud_sh", SKY.get(region_key, SKY.spring)[10])
 	for t in ["land_tex", "land_far"]: m.set_shader_parameter(t, load("res://assets/world/flora/ground.png"))
 
 ## a ground grid (World._gridGeometry): one vertex per grid point, smooth normals from the neighbours, colour + mud.
@@ -560,6 +587,7 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
 	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat)
+	air(KsU.lin(region.fog.color), region.fog.near, region.fog.far)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(mi)
@@ -714,21 +742,11 @@ func _build_glb(path: String) -> void:
 		if wb.position.x > 110.0 or wb.end.x < -110.0 or wb.position.z > 110.0 or wb.end.z < -110.0:
 			(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm.begins_with("ridge_"):
-			var um := StandardMaterial3D.new()
-			um.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			um.vertex_color_use_as_albedo = true
-			um.vertex_color_is_srgb = true
-			um.disable_fog = true
-			um.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mi.material_override = um
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.free()   # (V6.2's paper cut-outs; _build_peaks raises real ones)
+		elif region.base == "ash" and wb.position.x < -400.0 and nm.begins_with("static"):
+			mi.free()   # (V6.2's pleated fire mountain)
 		elif nm == "water":
-			water_mat = ShaderMaterial.new()
-			water_mat.shader = WATER_SHADER
-			water_mat.set_shader_parameter("water_col", KsU.lin(region.water))
-			water_mat.set_shader_parameter("mode", 2 if region.get("lava", false) else (1 if region.get("ice", false) else 0))
-			mi.material_override = water_mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.free()   # (V6.2's surface; _build_water makes a finer one)
 		elif nm == "sigil":
 			mi.visible = false   # the template; _build_plot_markers copies it
 		else:
@@ -737,6 +755,61 @@ func _build_glb(path: String) -> void:
 				var k := int(nm.substr(4))
 				if k < plots.size():
 					plots[k].pad = mi
+
+## the mountains round the horizon, and in the fire realms the volcano with its smoke (tools/world/peaks.gd)
+func _build_peaks() -> void:
+	var reg: String = "volcano" if region.base == "ash" else region.base; var pk: Array = PEAKS.get(reg, PEAKS.spring)
+	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/world/ks_peaks.gdshader")
+	for i in 3: m.set_shader_parameter(["c_low", "c_high", "c_cap"][i], KsU.lin(pk[i]))
+	m.set_shader_parameter("cap", Vector3(pk[3], pk[4], 0.42 if reg == "winter" else 0.08)); m.set_shader_parameter("air", Vector2(pk[5], pk[6])); m.set_shader_parameter("haze", KsU.lin(region.fog.color))
+	m.set_shader_parameter("sun_col", KsU.lin(region.light.sun) * (0.45 if region.base == "ash" else 1.0)); m.set_shader_parameter("sun_dir", Vector3(region.sky.sunDir[0], region.sky.sunDir[1], region.sky.sunDir[2]).normalized())
+	m.set_shader_parameter("land_far", load("res://assets/world/flora/ground.png"))
+	if region.base == "ash": m.set_shader_parameter("amb", Vector3(2.6, 0.95, 0.6))
+	var add := func(nm: String, me: Mesh, at: Vector3) -> void:
+		var mi := MeshInstance3D.new(); mi.name = nm; mi.mesh = me; mi.material_override = m; mi.position = at; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+	add.call("ridge_0", load("res://assets/world/peaks/%s.res" % reg), Vector3.ZERO)
+	if region.base != "ash": return
+	var a := -PI / 2 - 0.35; var c := Vector3(cos(a) * 560.0, 0, sin(a) * 560.0); c.y = height(c.x, c.z) - 6.0
+	add.call("ridge_volcano", load("res://assets/world/peaks/volcano_cone.res"), c)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = QuadMesh.new(); (mm.mesh as QuadMesh).size = Vector2(2, 2)
+	const N := 34; mm.instance_count = N; var r := RandomNumberGenerator.new(); r.seed = 4
+	for i in N: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_custom_data(i, Color((i + r.randf() * 0.7) / N, r.randf(), r.randf(), r.randf_range(0.8, 1.25)))
+	var pm := ShaderMaterial.new(); pm.shader = preload("res://shaders/world/ks_plume.gdshader"); pm.set_shader_parameter("clouds", load("res://assets/world/flora/clouds.png"))
+	var pi := MultiMeshInstance3D.new(); pi.name = "ridge_smoke"; pi.multimesh = mm; pi.material_override = pm; pi.position = c + Vector3(0, 150, 0); pi.custom_aabb = AABB(Vector3(-150, -60, -250), Vector3(500, 560, 400)); pi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(pi)
+
+## the surface of every river and lake: UV = metres along / across the current, UV2.x = how fast it runs. Lava gets a few lights along its banks.
+func _build_water() -> void:
+	if water_y < -50.0: return
+	var P := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var I := PackedInt32Array(); var lamps := []
+	for rv in rivers:
+		var t := -2600.0; var n := 0; var b := P.size(); const W := 6
+		while t <= 2600.0:
+			var c := river_pt(rv, t); var d := (river_pt(rv, t + 0.5) - river_pt(rv, t - 0.5)).normalized(); var at := absf(t)
+			var hw: float = rv.w + 6.0 + KsMath.sstep(100.0, 600.0, at) * 30.0; var y := river_level(rv, t)
+			for k in W + 1:
+				var q := (k / float(W) * 2.0 - 1.0) * hw; P.append(Vector3(c.x - d.y * q, y, c.y + d.x * q)); U.append(Vector2(t, q)); U2.append(Vector2(clampf(1.15 - absf(q) / (rv.w + 1.0), 0.25, 1.0), 0))
+			if n > 0:
+				for k in W: var a := b + (n - 1) * (W + 1) + k; I.append_array([a, a + W + 1, a + 1, a + 1, a + W + 1, a + W + 2])
+			if at < 90.0 and n % 13 == 0: lamps.append(Vector3(c.x, y, c.y))
+			n += 1; t += 2.0 if at < 140.0 else (8.0 if at < 600.0 else 24.0)
+	for lk in lakes:
+		var b := P.size(); const S := 56
+		for j in 5:
+			for i in S + 1:
+				var a := i / float(S) * TAU; var r := (lake_r(lk, a) + 4.0) * j / 4.0; var v := Vector3(lk[0] + cos(a) * r, water_y, lk[1] + sin(a) * r)
+				P.append(v); U.append(Vector2(v.x, v.z)); U2.append(Vector2.ZERO)
+				if j < 4 and i < S: var q := b + j * (S + 1) + i; I.append_array([q, q + S + 1, q + 1, q + 1, q + S + 1, q + S + 2])
+		for i in 5 if lk[2] > 8.0 else 3: var a: float = i * TAU / (5 if lk[2] > 8.0 else 3); lamps.append(Vector3(lk[0] + cos(a) * lk[2] * 0.72, water_y, lk[1] + sin(a) * lk[2] * 0.72))
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); var N := PackedVector3Array(); N.resize(P.size()); N.fill(Vector3.UP)
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_INDEX] = I
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	water_mat = ShaderMaterial.new(); water_mat.shader = WATER_SHADER; water_mat.set_shader_parameter("water_col", KsU.lin(region.water))
+	water_mat.set_shader_parameter("mode", 2 if region.get("lava", false) else (1 if region.get("ice", false) else 0)); water_mat.set_shader_parameter("water_tex", load("res://assets/world/flora/water.png"))
+	var mi := MeshInstance3D.new(); mi.name = "water"; mi.mesh = m; mi.material_override = water_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+	if region.get("lava", false):
+		for p in lamps:
+			var l := OmniLight3D.new(); l.name = "lava_light"; l.light_color = Color("#ff6a24"); l.light_energy = 5.0; l.omni_range = 15.0; l.omni_attenuation = 1.3; l.light_specular = 0.2; l.position = p + Vector3(0, 1.3, 0)
+			l.distance_fade_enabled = true; l.distance_fade_begin = 90.0; l.distance_fade_length = 30.0; root.add_child(l)
 
 func _build_plot_markers() -> void:
 	for pl in plots:
@@ -824,6 +897,7 @@ func _build_props() -> void:
 			if pts.is_empty(): continue
 			props.append({"type": q.kind, "far": q.far, "mm": _scatter("props_%s_%d" % [q.key, v], q.kind, meshes[v], pts, q.shadow), "pts": pts})
 	_dress_rocks()
+	_dress_shores()
 
 func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) -> MultiMeshInstance3D:   # pts = [[x, y, z, turn, scale]]
 	var mm := MultiMesh.new()
@@ -838,8 +912,45 @@ func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) ->
 	mmi.multimesh = mm
 	mmi.material_override = flora_mat if kind in FLORA_KINDS else (rock_mat if kind in ROCK_KINDS else (TOWER_MAT if mesh is ArrayMesh and mesh.resource_path.ends_with(".res") else KS_MAT))
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if shadow and kind == "ember": mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (low and glowing: a shadow would only cost)
+	elif shadow and kind == "basalt":   # a wall of columns throws the shadow of its simpler self: same outline, a fifth of the triangles
+		var fm := load(mesh.resource_path.replace(".res", "@far.res")) as Mesh if mesh.resource_path.ends_with(".res") and not "@far" in mesh.resource_path else null
+		if fm:
+			var m2 := mm.duplicate() as MultiMesh; m2.mesh = fm; var sh := MultiMeshInstance3D.new(); sh.name = "shade"; sh.multimesh = m2; sh.material_override = mmi.material_override
+			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.add_child(sh)
 	root.add_child(mmi)
 	return mmi
+
+## what grows and lies along the water: reeds in the shallows, lilies on still lakes, stones on the banks
+func _dress_shores() -> void:
+	if water_y < -50.0: return
+	var r := RandomNumberGenerator.new(); r.seed = map_seed * 97 + 5; var put := {"reed": [], "lily": [], "stones": []}; var lava: bool = region.get("lava", false); var ice: bool = region.get("ice", false)
+	var place := func(kind: String, x: float, z: float, y: float, s: float) -> void:
+		if bridge_at(x, z, 2.5) or in_lane(x, z) or plots.any(func(p): return Vector2(p.x - x, p.z - z).length() < 3.8): return
+		put[kind].append([x, y, z, r.randf() * TAU, s])
+	# walk along every shore: spot(u, out) = the point u along it, out metres from its edge toward the land
+	var walk := func(n: int, spot: Callable, lake: bool) -> void:
+		var clump := 0.0
+		for i in n:
+			var u := (i + r.randf()) / n; clump = clampf(clump + r.randf_range(-0.5, 0.45), 0.0, 1.0); var side := -1.0 if r.randf() < 0.5 else 1.0
+			var a: Vector2 = spot.call(u, side, r.randf_range(-0.5, 0.35)); var g := height(a.x, a.y); var w := water_at(a.x, a.y)
+			if clump > 0.45 and not lava and w > -50.0 and g > w - 0.55 and g < w + 0.25: place.call("reed", a.x, a.y, g + 0.25, r.randf_range(0.75, 1.2))
+			elif g > w - 0.12 and r.randf() < (0.5 if not lava else 0.8): place.call("stones", a.x, a.y, g - 0.04, r.randf_range(1.3, 3.4))
+			if lake and not lava and not ice and r.randf() < 0.22:
+				var b: Vector2 = spot.call(u, side, r.randf_range(-3.2, -1.3)); if height(b.x, b.y) < water_y - 0.2: place.call("lily", b.x, b.y, water_y + 0.01, r.randf_range(0.8, 1.3))
+	for rv in rivers: walk.call(170, func(u: float, side: float, out: float) -> Vector2:
+		var t := lerpf(-115.0, 115.0, u); var c := river_pt(rv, t); var d := (river_pt(rv, t + 0.5) - river_pt(rv, t - 0.5)).normalized().orthogonal() * side; var y := river_level(rv, t); var e: float = rv.w * 0.6
+		while e < rv.w + 5.0 and height(c.x + d.x * e, c.y + d.y * e) < y: e += 0.2   # (out to where the bank meets the water)
+		return c + d * (e + out), false)
+	for lk in lakes: walk.call(int(lk[2] * 8.0), func(u: float, _s: float, out: float) -> Vector2: var a := u * TAU; return Vector2(lk[0], lk[1]) + Vector2(cos(a), sin(a)) * (lake_r(lk, a) + out), true)
+	_put_dress("shore", put, ["reed"])
+
+func _put_dress(nm: String, put: Dictionary, casts: Array) -> void:
+	for k in put:
+		var ms := _prop_meshes({"kind": k, "key": k, "far": false}, true)
+		for v in ms.size():
+			var pts := range(v, put[k].size(), ms.size()).map(func(i): return put[k][i])
+			if pts.size(): _scatter("%s_%s_%d" % [nm, k, v], k, ms[v], pts, k in casts)
 
 ## what gathers round a boulder: small stones, tall grass, a bush or ferns (looks only: nothing here is solid)
 func _dress_rocks() -> void:
@@ -854,11 +965,7 @@ func _dress_rocks() -> void:
 			var d: float = s[2] * r.randf_range(0.98, 1.15) + (0.35 if kind == bush else 0.05); var x: float = s[0] + cos(a) * d; var z: float = s[1] + sin(a) * d
 			if wet_at(x, z, 0.5) or plots.any(func(p): return Vector2(p.x - x, p.z - z).length() < 3.6) or rock_solids.any(func(o): return Vector2(o[0] - x, o[1] - z).length() < o[2] * 0.92): continue
 			put[kind].append([x, height(x, z) - 0.05, z, r.randf() * TAU, r.randf_range(0.7, 1.25) * (0.75 if kind == bush else 1.0)])
-	for k in put:
-		var ms := _prop_meshes({"kind": k, "key": k, "far": false}, true)
-		for v in ms.size():
-			var pts := range(v, put[k].size(), ms.size()).map(func(i): return put[k][i])
-			if pts.size(): _scatter("dress_%s_%d" % [k, v], k, ms[v], pts, k == bush)
+	_put_dress("dress", put, [bush])
 
 ## the shapes of one kind of prop: <kind>_0, _1.. (grown by tools/world/flora.gd), or V6.2's single model
 func _prop_meshes(q: Dictionary, flora: bool) -> Array:
