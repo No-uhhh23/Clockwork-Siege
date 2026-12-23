@@ -86,6 +86,17 @@ func _init() -> void:
 		await process_frame
 		if B.state == "between": break
 	await fr(3); bt = banner_text(); ok(bt.contains("WAVE 8 HELD") and not bt.contains("untouched"), "a castle that was hit gets no bonus: %s" % bt)
+	# auto-skip: the banner only where it can be read to the end
+	for sp in [1.0, 3.0]:
+		S.settings().autoWave = true; G.speed = sp; B.between_t = B.AUTO_T
+		for c in H.banner_l.get_children(): if c.has_meta("banner"): c.free()
+		H._pre = null; H.wave_held(8, "x"); ok(banner_text().contains("HELD") == (sp < 3.0), "auto-skip at x%d: %s" % [sp, "shown" if sp < 3.0 else "left out"])
+	S.settings().autoWave = false; G.speed = 1.0
+	# the drum: both the pay and the clock, and its text set no more than once a second
+	B.bonus_t = 15.0; B.between_t = 100.0; H._c.erase("ready"); H._update_ready()
+	var t1: String = H.ready_l.get_parsed_text(); ok(t1.contains("now: +") and t1.contains("1:40"), "the drum says both: %s" % t1.replace("\n", " / "))
+	B.bonus_t = 14.0; B.between_t = 99.0; H._update_ready(); ok(H.ready_l.get_parsed_text() == t1, "not set again at once")
+	OS.delay_msec(920); H._update_ready(); ok(H.ready_l.get_parsed_text() != t1, "but a second later")
 	# from a tower's seat it goes on
 	B.start_wave(); B.spawners.clear(); calm(); keep = foes(1); await fr(2)
 	F.n = 7; F.last_t = B.total_time; BusN.emit("possessKill", 1); ok(F.live() == 8, "the streak goes on inside a tower")

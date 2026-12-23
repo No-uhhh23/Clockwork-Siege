@@ -111,6 +111,7 @@ func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
 ## a wave is over (Game.feats): what he did in it. A weapon found waits until this has been read
 func wave_held(w: int, what: String) -> void:
 	if not built: return
+	if Save.settings().get("autoWave") and float(Nb.v("Battle", "betweenT", 0.0)) < 2.4 * float(Nb.v("Game", "speed", 1.0)): return   # auto-skip at x3: the next wave's banner would cut it off
 	if intro: intro.gap_t = maxf(intro.gap_t, 2.4)
 	banner("", "Wave %d held" % w, what)
 
@@ -580,13 +581,16 @@ func _update_ready() -> void:
 	# what calling now still pays, once he has found out that it does
 	var early := int(Nb.do("Battle", "early_gold", [], 0)) if Save.data.tutorial.get("earlyCall") else 0
 	var secs := "" if st == "prep" and not prep_started else Kit.fmt_time(bt)
-	var key := "%s|%s|%s|%s|%d" % [show, label, secs, boss, early]
+	var key := "%s|%s|%s" % [show, label, boss]; var nums := "%s|%d" % [secs, early]
 	auto_btn.set_pressed_no_signal(bool(Save.settings().get("autoWave")))
-	if _c.get("ready") != key:
-		_c.ready = key
+	# (the pay falls with every frame, and a rich text is not free to set: the numbers change once a second at most, at x3 too)
+	var ms := Time.get_ticks_msec()
+	if _c.get("ready") != key or (_c.get("ready_n") != nums and ms - int(_c.get("ready_ms", 0)) >= 900):
+		_c.ready = key; _c.ready_n = nums; _c.ready_ms = ms
 		ready_btn.visible = show; auto_btn.visible = show
-		ready_l.text = "[b]%s[/b]  [key]Enter[/key]%s" % [label, ("\n[color=#ffd27a][font_size=14]now: +%d gold[/font_size][/color]" % early if early > 0 else "\n[color=#bdb19b][font_size=14]starts by itself in %s[/font_size][/color]" % secs) if secs != "" else ""]
-		ready_l.text = Kit.markup(ready_l.text, 19)
+		var sub := "" if secs == "" else "[color=#bdb19b]%s[/color]" % secs if early > 0 else "[color=#bdb19b]starts by itself in %s[/color]" % secs
+		if early > 0 and sub != "": sub = "[color=#ffd27a]now: +%d gold[/color][color=#bdb19b]  ·  [/color]" % early + sub
+		ready_l.text = Kit.markup("[b]%s[/b]  [key]Enter[/key]%s" % [label, "\n[font_size=14]%s[/font_size]" % sub if sub != "" else ""], 19)
 	if show:
 		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
 		_ring_gold = bon > 0.001 or (st == "prep" and not prep_started)

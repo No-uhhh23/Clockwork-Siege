@@ -1864,6 +1864,7 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   a wave in which nothing hit the castle pays 8% of that wave's gold more. A weapon found waits 2.4 s for it.
 - Nothing of this is saved except `tutorial.earlyCall`. Tests: `tests/feats_test.gd` (headless, ~15 s), pictures `tests/feats_shots.gd` (`--map`, not `--realm`: that is the
   game's own switch), `tests/captain_campaign.gd` prints streaks and takes `--wave`, `--siege`, `--nofeats`.
+- The drum says the pay and the countdown on one line; its text changes once a second at most (`_c.ready_ms`). "Wave held" is left out when auto-skip would cut it off (x3).
 - **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
   `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
   by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
