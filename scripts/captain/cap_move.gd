@@ -60,7 +60,7 @@ func settle(dt: float) -> void:
 		step(dt)
 		if not C.air:   # and up the bank with him in the same frame
 			var gy := floor_at(C.x, C.z, C.y)
-			if not on_pad and gy > C.y and gy - C.y < 2.0: C.y = maxf(C.y, gy - 0.3)
+			if gy > C.y and gy - C.y < 2.0: C.y = maxf(C.y, minf(gy, _land()) - 0.3)
 
 ## a surface pushed him by v: the part of his run that goes into it is lost, the rest carries him along it
 func _slide(v: Vector2) -> void:
@@ -198,6 +198,11 @@ func floor_at(px: float, pz: float, y: float) -> float:
 	if S != null: g = maxf(g, S.top_at(px, pz, y))
 	return g
 
+## the bare land under him (ledges, decks and boulders are climbed in a few frames; the land itself he never sinks into)
+func _land() -> float:
+	var W: Node = C._n("World")
+	return W.height(C.x, C.z) if W and W.has_method("height") else -1e9
+
 ## his height for this step. Returns how fast he came down when he lands, else 0
 func height(dt: float) -> float:
 	var gy := floor_at(C.x, C.z, C.y)
@@ -207,13 +212,13 @@ func height(dt: float) -> float:
 	if not C.air:
 		if C.y - gy <= maxf(0.45, run * 1.2):   # up a step or down a slope: his feet stay on it
 			C.y = move_toward(C.y, gy, maxf(6.0 * dt, run * 1.1)) if absf(gy - C.y) < 2.0 else gy   # (a ledge is climbed in a few frames, not in one)
-			if not on_pad: C.y = maxf(C.y, gy - 0.3)   # on the steepest banks never deeper than his ankles
+			C.y = maxf(C.y, minf(gy, _land()) - 0.3)   # on the steepest banks never deeper than his ankles
 			C.vy = 0.0
 			return 0.0
 		C.air = true; C.vy = minf(C.vy, 0.0); C.hop2 = false   # off a ledge
 	var v: float = C.vy
 	C.y += v * dt - 12.0 * dt * dt; C.vy -= 24.0 * dt   # exact under gravity: the same jump at any refresh rate
-	if v > 0.0 and C.y < gy and not on_pad and gy - C.y < STEP_UP: C.y = maxf(C.y, gy - 0.1)   # jumping up a bank: along it, not through it
+	if v > 0.0 and C.y < gy and gy - C.y < STEP_UP: C.y = maxf(C.y, minf(gy, _land()) - 0.1)   # jumping up a bank: along it, not through it
 	if C.y > gy or (v > 0.0 and C.y > gy - STEP_UP): return 0.0   # (rising past a ledge's edge is not landing on it)
 	C.y = gy; C.vy = 0.0
 	return maxf(0.01, -v)
