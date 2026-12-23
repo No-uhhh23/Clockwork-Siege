@@ -634,6 +634,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("g_pause"): Nb.do("UI", "toggle_pause"); return _ok()
 	if ev.is_action_pressed("g_target") and sel is Tower: cycle_target(sel); return _ok()
 	if ev.is_action_pressed("g_enhance") and sel is Tower: enhance(sel); return _ok()
+	if ev.is_action_pressed("g_enhance") and sel is String and sel == "castle": Nb.do("Hud", "upgrade_all"); return _ok()   # E, G, E: in, every tower up, out
 	if ev.is_action_pressed("g_repair") and sel is Tower and sel.dur < sel.dur_max:
 		if not repair(sel): Nb.do("Sfx", "play", ["deny"])
 		return _ok()
