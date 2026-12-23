@@ -53,7 +53,7 @@ var chains: Array = []; var chain_fury := -1.0; var c_idle := 0.0   # batch 19/3
 var sun_g: Node3D = null; var sun_k := 0.0; var sun_away := 0.0; var sun_t := -1.0   # batch 47 Black Sun (KsBlackSun)
 var no_anim := false
 # barracks troops (the Units port owns these: V6.2 t.units / t.capUnit / t.rally / t.leadMul / t.autoDead / t.noEng)
-var units: Array = []; var cap_unit: Variant = null; var rally: Variant = null; var lead_mul := 1.0; var auto_dead := false; var no_eng := false
+var units: Array = []; var cap_unit: Variant = null; var rally: Variant = null; var lead_mul := 1.0; var auto_dead := false; var auto_hp: Variant = null; var no_eng := false
 var _beat := 0.0; var _arm := 0.0   # a war drum's skin struck, a trap thrower's arm swinging
 var _charge := 0.0; var _heat := 0.0; var _charge0 := NAN; var _heat0 := NAN; var _mat0: ShaderMaterial = null   # as last sent to the shader
 

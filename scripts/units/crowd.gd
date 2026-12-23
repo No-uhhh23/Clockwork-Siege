@@ -15,6 +15,7 @@ const CROWD := {"smooth": 0.25, "stepMax": 4.5, "stepR": 0.12, "press": 9, "k": 
 const SMOOTH := 0.25; const STEP_MAX := 4.5; const STEP_R := 0.12; const K := 0.6; const WIDTH := 0.62; const MIN_R := 0.32
 const CAP_R := 0.42; const PILOT_R := 1.15; const CAP_MASS := 2.2; const CAP_MAX := 3.2; const UNIT_GIVE := 0.72
 const HELD_MASS := 3.0; const WALL_MASS := 4.0; const SEP_MAX := 3.2; const FOLLOW_R := 1.2; const FOLLOW_K := 0.96
+const CAP_OUT := 14.0
 const SOFT := 0.06; const HERD := 1.5
 
 var on := true
@@ -182,7 +183,8 @@ func update(dt: float) -> void:
 			if dd < 1e-4: nx = sin(C.yaw); nz = cos(C.yaw); dd = 0.0
 			else: nx /= dd; nz /= dd
 			var pen := mm - dd; var cm := CAP_MASS * (6.0 if pilot else 1.0); var gc := 0.0 if slip else m[B] / (m[B] + cm)
-			shove(e, nx * pen * (1.0 - gc), nz * pen * (1.0 - gc), null, B)   # foes are moved out of him in full
+			var out := minf(pen * (1.0 - gc), CAP_OUT * dt)   # foes are moved out of him, quickly but in sight (V6.2: at once, up to 2 m in one frame when a dash ended inside one)
+			shove(e, nx * out, nz * out, null, B)
 			px -= nx * pen * gc * K; pz -= nz * pen * gc * K
 		var pl := sqrt(px * px + pz * pz); var mx := CAP_MAX * (1.5 if pilot else 1.0) * dt
 		if pl > 1e-5:

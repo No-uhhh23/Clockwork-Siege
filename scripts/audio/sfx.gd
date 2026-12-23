@@ -87,8 +87,18 @@ var _mini = null
 var _now := 0.0
 var _t_last := 0.0
 
+## the very end of a frame (KsAu.settle_ask)
+class _FrameEnd extends Node:
+	func _init() -> void:
+		name = "SoundEnd"; process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = (1 << 29) - 1
+	func _process(_dt: float) -> void:
+		KsAu.settle_wait(); KsAu.settle_ask()
+
+func _exit_tree() -> void: KsAu.settle_stop()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	KsAu.settle_start(); add_child(_FrameEnd.new())
 	KsAu.setup_buses()
 	_foley_lv = _table("foley_lv").duplicate()
 	for file: String in MANIFESTS:   # a later manifest replaces the same key of an earlier one
@@ -786,7 +796,7 @@ func _mini_close(_fade: float) -> void:
 
 # =====================================================================================================================
 func _process(_delta: float) -> void:
-	KsAu.settle()
+	KsAu.settle_ask()
 	_now = KsAu.now()
 	var dt := clampf(_now - _t_last, 0.001, 0.25)
 	_t_last = _now

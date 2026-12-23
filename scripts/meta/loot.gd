@@ -155,7 +155,11 @@ func _attract() -> bool: return bool(Nb.v("Battle", "attract", false))
 func _gy(x: float, z: float) -> float: return KsU.ground_y(x, z)
 func _in_field(x: float, z: float) -> Vector2:
 	var w := FoeMath.sys("World")
-	return w.in_field(x, z) if w and w.has_method("in_field") else Vector2(x, z)
+	var p: Vector2 = w.in_field(x, z) if w and w.has_method("in_field") else Vector2(x, z)
+	var Ca := FoeMath.sys("Castle")   # a foe killed in a breach drops it before the wall: once the wall is mended nobody could reach it inside
+	var r: float = Ca.wall_r() + 2.0 if Ca and Ca.has_method("wall_r") else 0.0
+	if p.length() < r: p = (p.normalized() if p.length() > 0.1 else Vector2(0, 1)) * r
+	return p
 func _fx(m: StringName, a: Array) -> void: KsU.fx(m, a)
 static func _mulc(c: Variant, k: float) -> Array:
 	if c is Vector3: return [c.x * k, c.y * k, c.z * k]   # (KsU.lin gives a Vector3; a for loop over one yields nothing)

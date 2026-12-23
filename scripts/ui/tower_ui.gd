@@ -291,11 +291,27 @@ func up_lines(t: Variant) -> Array:
 ## what of the panel depends on the purse: only whether each price can be paid, and how much is missing while it can't
 static func _purse_key(costs: Array) -> String:
 	var g := float(Loot.gold); var s := ""
-	for c in costs: s += "y" if g >= c else str(floori(g / 5.0))
+	for c in costs: s += "y" if g >= c else str(floori(g / maxf(5.0, float(c) * 0.04)))   # (how much is missing moves in steps of 4%: each redraw costs a few ms)
 	return s
+## (its kills and its way to the next form change all the time in a fight: live() moves those, the panel stands; its health in steps of 5%)
 func panel_key(t: Variant) -> String:
-	return "%d:%d:%d:%d:%s:%s:%s:%s:%s" % [t.level, t.enh, roundi(t.dur), roundi(t.prog_pct() * 50), t.mode, t.stars, t.get("god_on"), god_ask == t, god_holder(t) != null] + \
+	return "%d:%d:%d:%s:%s:%s:%s:%s:%s" % [t.level, t.enh, 21 if t.dur >= t.dur_max * 0.999 else ceili(t.dur / maxf(1.0, t.dur_max) * 20.0), t.can_upgrade(), t.mode, t.stars, t.get("god_on"), god_ask == t, god_holder(t) != null] + \
 		_purse_key([t.enhance_cost(), t.repair_cost()] + ([float(t.god_cost())] if t.get("god") and t.has_method("god_cost") else []))
+
+var _live: Dictionary = {}   # the drawn panel's moving parts: {t, kills, bar, left}
+func live(t: Variant) -> void:
+	if not is_same(_live.get("t"), t) or not is_instance_valid(_live.kills): return
+	var k: int = t.kills
+	if _live.n != k: _live.n = k; _live.kills.text = Kit.fmt(k)
+	if not is_instance_valid(_live.bar): return
+	var pct: float = t.prog_pct()
+	if absf(_live.pct - pct) < 0.002: return
+	_live.pct = pct; _live.bar.value = pct; _live.left.text = _left(t)
+
+func _left(t: Variant) -> String:
+	if t.level >= 4: return "%d%%" % roundi(t.prog_pct() * 100)
+	var k: int = t.kills_left()
+	return "%d more kill%s" % [k, "" if k == 1 else "s"]
 
 func do_enhance(t: Variant) -> bool:
 	if t.enhance(): Hud.done_hint("enhance"); return true
@@ -322,7 +338,11 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 	hv.add_child(sub)
 	var head := Kit.hbox(12, [Up.emblem("s_" + str(t.vow) if t.vow else "s_" + str(t.form) if int(T.tier) > 1 else BRANCH_ICO[T.br], bcol, 80 if in_menu else 66), hv])
 	head.tooltip_text = str(V.desc if V else T.get("desc", ""))
-	head.add_child(Up.purse(gold) if in_menu else Kit.hbox(5, [Kit.icon("t_kill", Kit.DIM, 20), Up.text(Kit.fmt(t.kills), 17, Kit.DIM)]))
+	var kl := Up.text(Kit.fmt(t.kills), 17, Kit.DIM)
+	if in_menu: kl.free(); head.add_child(Up.purse(gold))
+	else:
+		head.add_child(Kit.hbox(5, [Kit.icon("t_kill", Kit.DIM, 20), kl]))
+		_live = {"t": t, "n": int(t.kills), "kills": kl, "pct": t.prog_pct(), "bar": null, "left": null}
 	v.add_child(head)
 	# 1 · the next form: free, earned by fighting
 	var opts := Kit.hbox(6)
@@ -339,12 +359,14 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 		b.pressed.connect(func(): close_menu(true); upgrade_choice(t))
 		b.set_meta("a", "evolve"); v.add_child(b)
 	elif t.level < 4:
-		var k: int = t.kills_left()
-		var nb := Up.next_bar("t_kill", "Vow" if t.level == 3 else "Next form", "%d more kill%s" % [k, "" if k == 1 else "s"], t.prog_pct(), Kit.GOLD2, opts, sz - 1)
+		var nb := Up.next_bar("t_kill", "Vow" if t.level == 3 else "Next form", _left(t), t.prog_pct(), Kit.GOLD2, opts, sz - 1)
+		if not in_menu: _live.bar = nb.get_child(1); _live.left = nb.get_child(0).get_child(-1)
 		nb.tooltip_text = "Free, earned by fighting. Big foes count more; a hit that helps another tower's kill counts half; in a swollen horde each kill counts for less."
 		v.add_child(Up.box([nb]))
 	else:
-		v.add_child(Up.box([Up.next_bar("m_xp", "Next star: +12% damage, +3% speed", "%d%%" % roundi(t.prog_pct() * 100), t.prog_pct(), Kit.GOLD2, null, sz - 1)]))
+		var nb := Up.next_bar("m_xp", "Next star: +12% damage, +3% speed", _left(t), t.prog_pct(), Kit.GOLD2, null, sz - 1)
+		if not in_menu: _live.bar = nb.get_child(1); _live.left = nb.get_child(0).get_child(-1)
+		v.add_child(Up.box([nb]))
 	# 2 · one more upgrade, for gold
 	var ec: float = t.enhance_cost()
 	var gr := GridContainer.new(); gr.columns = 2 if in_menu else 1; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 3)

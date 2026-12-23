@@ -24,6 +24,7 @@ var fury_t := -9.0
 var rage_t := 0.0
 var whirl_cd := 0.0
 var fly_ax := []
+var fly_buf := -9.0   # a cut clicked while the axes are out: it falls as they come back
 var fis := []
 var riposte_t := 0.0
 var wave_mesh: CapWaves
@@ -84,6 +85,7 @@ func fling(e, dx: float, dz: float, dist: float, h: float, o := {}) -> bool:
 	e.s = clampf(e.s + (dx * e.tx + dz * e.tz) * D, 0.0, maxf(0.5, e.path.L - e.wall_off - 3.0))
 	e.lane0 = clampf(e.lane0 + (-dx * e.tz + dz * e.tx) * D, -2.6 - 6.0, 2.6 + 6.0)
 	e.fl_t = T; e.fl_d = T
+	e.hop_t = 0.0; e.hop_cd = maxf(e.hop_cd, T + 0.6)   # a rabbit's own hop ends here: it used to go on in the flight, and he came down on thin air
 	e.fl_r = (-1.0 if randf() < 0.5 else 1.0) * ((1.0 + floorf(randf() * 2.0)) if k >= 1.0 else (1.0 if k > 0.5 else 0.12))
 	if k > 0.5 and k < 1.0 and h < 1.3: e.fl_r *= 0.3
 	e.set_meta("fl_dmg", float(o.get("dmg", 0.0))); e.set_meta("fl_src", o.get("src")); e.set_meta("fl_kill", bool(o.get("kill", false)))
@@ -673,6 +675,10 @@ func catch_axes(quiet: bool) -> void:
 		if C.rig.weaponL: C.rig.weaponL.visible = true
 	if quiet: return
 	riposte_t = maxf(riposte_t, 1.1)   # the next cut after the catch is a sure one
+	if C.sim_t - fly_buf < 0.5 and C.ctl and (C.act == null or C.act.kind == "pose"):
+		C.start_cut(true, C.cam_yaw)
+		if C.act: C.act.fresh = false
+	fly_buf = -9.0
 	add_fury(6.0)
 	C.snd("capAxeCatch", { possessed = true, x = C.x, z = C.z }); C.view_kick(0.5, 0.0, 0.0, 1.0); C.fx(&"sparks", [C.x, C.y + 1.8, C.z, 10, 5, [3.6, 3, 1.6], 0.3, 0.07]); _shake(0.12)
 
