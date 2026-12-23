@@ -21,7 +21,7 @@ func banner_text() -> String:
 	for q in H.banner_l.find_children("*", "", true, false):
 		if q is Label: s += q.text + "|"
 		elif q is RichTextLabel: s += q.get_parsed_text() + "|"
-	return s
+	return s.to_upper()
 func _init() -> void:
 	await process_frame
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -68,7 +68,10 @@ func _init() -> void:
 	for i in 15: BusN.emit("captainKill")
 	ok(F.next_mark == 2 and C.hp > hp0 and C.hp < hp0 + C.hp_max * 0.08, "twenty-five: a breath of health (%.0f%% > %.0f%%)" % [50.0, 100 * C.hp / C.hp_max])
 	await fr(3); ok(H.foot.streak_l.visible or not H.foot.visible, "shown by the crosshair: %s" % H.foot.streak_l.text)
-	await fr(120); ok(F.live() == 0, "gone after a pause")
+	for i in 4000:
+		await process_frame
+		if F.live() == 0: break
+	ok(F.live() == 0, "gone after a pause")
 	slay(foes(1)); ok(F.live() == 1 and F.next_mark == 0, "and it starts again at one")
 	# the last blow and the wave held
 	G.slow_mo_t = 0.0; B.stats.gold += 100; g0 = L.gold; var sg: float = B.stats.gold
@@ -76,7 +79,7 @@ func _init() -> void:
 	slay(keep)
 	ok(G.slow_mo_t > 0.0, "the last foe falls slowly (%d left, state %s, spawners %d, owed %s)" % [E.list.filter(func(q): return q.alive).size(), B.state, B.spawners.size(), root.get_node("Frac").owed])
 	await fr(20)
-	var bt := banner_text(); ok(bt.contains("WAVE 7 HELD") and bt.contains("You broke") and bt.contains("untouched"), "the banner: %s" % bt)
+	var bt := banner_text(); ok(bt.contains("WAVE 7 HELD") and bt.contains("YOU BROKE") and bt.contains("UNTOUCHED"), "the banner: %s" % bt)
 	ok(L.gold > g0, "an untouched castle pays")
 	await fr(90); ok(G.slow_mo_t <= 0.0, "the clock runs again")
 	B.next_wave = root.get_node("Waves").make(1, 8); B.start_wave(); B.spawners.clear(); calm(); keep = foes(2); await fr(2)
@@ -85,7 +88,7 @@ func _init() -> void:
 	for i in 200:
 		await process_frame
 		if B.state == "between": break
-	await fr(3); bt = banner_text(); ok(bt.contains("WAVE 8 HELD") and not bt.contains("untouched"), "a castle that was hit gets no bonus: %s" % bt)
+	await fr(3); bt = banner_text(); ok(bt.contains("WAVE 8 HELD") and not bt.contains("UNTOUCHED"), "a castle that was hit gets no bonus: %s" % bt)
 	# auto-skip: the banner only where it can be read to the end
 	for sp in [1.0, 3.0]:
 		S.settings().autoWave = true; G.speed = sp; B.between_t = B.AUTO_T

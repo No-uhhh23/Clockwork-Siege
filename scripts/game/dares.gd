@@ -38,7 +38,7 @@ func _init() -> void:
 	Bus.on("waveClear", func(w = null, _b = null, _c = null):
 		var g := _gold() - _gold0
 		_drop()
-		if w != null: _offer.call_deferred(int(w) + 1, g))   # (the coming wave is made up just after this)
+		if w is int or w is float: _offer.call_deferred(int(w) + 1, g))   # (the coming wave is made up just after this)
 	Bus.on("captainKill", func(e = null, _b = null, _c = null): _broke(e, null))
 	Bus.on("possessKill", func(_n = null, e = null, _c = null): _broke(e, Nb.v("Possess", "active")))
 	Bus.on("captainParry", func(_a = null, _b = null, _c = null): if id == "parry": _step())
