@@ -1,0 +1,65 @@
+class_name KsRivalBot
+extends RefCounted
+## EXPERIMENT: the computer rival. Not a second battle: a castle on paper. Foes (measured in "waves' worth of life") queue at its walls, its
+## towers and captain clear them at a pace its gold has bought, and what stands too long batters the walls. Its numbers are fitted to what
+## the test players did in real matches (tests/rival_match.gd).
+
+const R := preload("res://scripts/net/rival_rules.gd")
+const CLEAR0 := 1.05            # waves' worth cleared a wave by the captain and unreinforced towers
+const CLEAR_K := 0.85           # more by gold: at the pace of someone who puts all he earns by himself into towers
+const CLEAR_P := 0.6
+const STAND := 0.45             # this much of a wave may stand before the walls suffer
+const BITE := 0.012             # of the castle a second for each wave's worth over that
+const MEND := 0.03              # given back a wave
+const KILLS := 0.5              # gold from foes broken, of a wave's base income, for each wave's worth
+
+var purse := R.Purse.new()
+var plan: KsRivalRules.Plan
+var gold := R.PURSE0
+var share := 1.0
+var queue := 0.0
+var inflow := 0.0               # a second, while a wave marches in
+var in_t := 0.0
+var into := 0.0                 # gold in towers
+var due: Array = []             # [t, load]
+var n := 0
+var need := 1.0                 # gold a plain guard would have put in by now
+var think := 0.0
+var skill := 1.0
+var rng := RandomNumberGenerator.new()
+
+func _init(kind := "mixed", seed_ := 1, skill_ := 1.0) -> void:
+	plan = R.Plan.new(kind, seed_); rng.seed = seed_ + 77; skill = skill_
+
+func foes() -> int: return roundi(queue * 30.0)
+
+func wave(w: int) -> void:
+	n = w; gold += purse.income(n); purse.wave()
+	need += R.base(n) * (1.0 + KILLS)
+	share = minf(1.0, share + MEND)
+	var L := R.swell(n) * rng.randf_range(0.92, 1.08)
+	inflow = L / 20.0; in_t = 20.0
+
+func hit(k: int, _n: int) -> void: due.append([R.WARN, float(R.PACKS[k].load)])
+
+func pace() -> float: return skill * (CLEAR0 + CLEAR_K * pow(into / need, CLEAR_P) * R.swell(maxi(1, n))) / R.WAVE_T
+
+func step(dt: float, m: Object) -> void:
+	if n < 1: return
+	if in_t > 0.0: in_t -= dt; queue += inflow * dt
+	for i in range(due.size() - 1, -1, -1):
+		due[i][0] -= dt
+		if due[i][0] <= 0.0: queue += due[i][1]; due.remove_at(i)
+	var c := minf(queue, pace() * dt)
+	queue -= c; gold += c * KILLS * R.base(n)
+	share -= maxf(0.0, queue - STAND) * BITE * dt
+	think -= dt
+	if think > 0.0: return
+	think = rng.randf_range(0.8, 2.2)
+	var k := plan.pick(n, share, m.my_share(), queue > STAND)
+	if k == 3:
+		var a := minf(gold, 0.35 * R.base(n))
+		if gold >= 0.2 * R.base(n): gold -= a; into += a; plan.did(3, a)
+	elif gold >= purse.price(k, n):
+		var p := purse.price(k, n)
+		gold -= p; purse.bought(k, n); plan.did(k, p); m.receive(k)

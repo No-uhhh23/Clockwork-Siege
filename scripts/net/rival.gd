@@ -1,3 +1,209 @@
 class_name KsRival
 extends Node
-func setup(_w: String, _a: Dictionary) -> void: pass
+## EXPERIMENT (branch only): Rival Castles. Two castles on the same realm, each in its own copy of the game (or the other one is the computer,
+## KsRivalBot). Waves come by the clock on both sides; the purse buys tower reinforcements or a pack of foes for the rival; the first castle
+## to fall loses. Only small messages cross the wire (a pack, "I have fallen", and twice a second how it stands), so the line hardly matters.
+## The campaign's save is laid aside while it runs, as Developer Mode does, and put back at the end: nothing from here is ever written to it.
+
+const R := preload("res://scripts/net/rival_rules.gd")
+
+signal over(won: bool)
+signal pack_sent(k: int)
+
+var where := "alone"
+var link: KsNetLink = null
+var bot: KsRivalBot = null       # the computer rival
+var realm := 0
+var n := 0                       # the wave of the match
+var clock := 0.0                 # to the next one
+var T := 0.0
+var on := false
+var purse := R.Purse.new()
+var him := {"share": 1.0, "n": 0, "foes": 0, "income": 0, "sent": 0}
+var coming: Array = []           # packs on their way here: {k, t, gate, from}
+var won: Variant = null
+var log_: Array = []             # a line a wave (balance runs)
+var level := "mixed"
+var _snap: Variant = null
+var _stat_t := 0.0
+var _ping_t := 0.0
+var _kill0 := 0
+var _port := KsNet.PORT
+var ui: KsRivalHud = null
+
+func setup(w: String, a: Dictionary) -> void:
+	where = w if w != "" else "alone"
+	realm = clampi(int(a.get("realm", "2")) - 1, 0, 11)
+	_port = int(a.get("port", str(KsNet.PORT)))
+	process_mode = Node.PROCESS_MODE_PAUSABLE if where == "alone" else Node.PROCESS_MODE_ALWAYS
+	process_priority = 50
+
+func _ready() -> void:
+	if where == "test": return   # (tests/rival_match.gd carries the messages itself)
+	if where != "alone":
+		link = KsNetLink.new(); link.name = "Link"; add_child(link)
+		link.said.connect(_on_said); link.blob.connect(_on_blob)
+		link.joined.connect(func(): if where == "host": link.say("go", realm); begin.call_deferred())
+		link.left.connect(func(): if on: Hud.toast("Your rival has left the field"); _end(true))
+		link.open(where, _port)
+	else: _when_ready()
+
+func _when_ready() -> void:
+	while Game.state != "title" or Game._loading_up(): await get_tree().process_frame
+	begin()
+
+## a fresh, equal start for both: nobody brings his campaign's castle, gear or level
+func begin() -> void:
+	if _snap == null: _snap = Save.data
+	Save.dev_on = true
+	var S: Dictionary = Save.fresh_save()
+	S.settings = (_snap.settings as Dictionary).duplicate(true)
+	S.settings.intros = false; S.settings.tips = false; S.settings.autoWave = false; S.settings.hints = false
+	S.story = {"intro": KsStory.VER}; S.unlocked = 12
+	S.castle = Castle.expected_castle(maxi(1, realm), false)
+	S.capXp = 0.0
+	for l in range(1, 6): S.capXp += Captain.cap_lv_need(l)
+	Save.data = S
+	Bus.emit("saveSwapped")
+	Castle.sim_p = null
+	Armory._pw = null
+	n = 0; T = 0.0; clock = R.FIRST_T; won = null; coming.clear(); purse = R.Purse.new(); log_.clear()
+	him = {"share": 1.0, "n": 0, "foes": 0, "income": roundi(R.base(1)), "sent": 0}
+	Game.start_battle(realm, null)
+	Loot.gold = R.PURSE0
+	Battle.prep_started = true; Battle.state = "between"; Battle.unlock_idx = 1; Battle.grant_rights(3)
+	if where == "alone": bot = KsRivalBot.new(level, randi())
+	if ui: ui.queue_free()
+	ui = KsRivalHud.new(); ui.setup(self); Hud.root.add_child(ui)
+	on = true
+
+# ------------------------------------------------------------------------------------------------ hooks in Battle (see KsNet)
+## Battle.update calls this first, once a step
+func step(dt: float) -> void:
+	if not on: return
+	T += dt; clock -= dt
+	Battle.between_t = maxf(3.0, clock); Battle.bonus_t = 0.0   # (the drum is the clock's)
+	Battle.hearts = Battle.CAP_HEARTS
+	if clock <= 0.0: _next_wave()
+	for i in range(coming.size() - 1, -1, -1):
+		var c: Dictionary = coming[i]; c.t -= dt
+		if c.t <= 0.0: coming.remove_at(i); _arrive(c)
+	_ping_t -= dt
+	if coming.size() and _ping_t <= 0.0:
+		_ping_t = 0.7
+		for c in coming: var p := Game.sector_point(c.gate); Hud.pings.append({"x": p.x, "z": p.y, "t": 0.0, "col": Color("#ff3a2a")})
+	if bot:
+		bot.step(dt, self)
+		if bot.share <= 0.0: _end(true)
+
+func _next_wave() -> void:
+	n += 1; clock = R.WAVE_T
+	if n > 1: _line()
+	Loot.add_gold(purse.income(n), 0, 0, true)
+	purse.wave()
+	Waves.siege.P = R.swell(n)
+	if Battle.state == "wave": Battle.grant_rights(1)   # the last wave still stands: the builders work all the same
+	Battle.wave = R.camp_wave(n) - 1
+	Battle.next_wave = {}
+	Battle.start_wave()
+	if bot: bot.wave(n)
+
+func hp_now() -> float: return maxf(1.0, Battle.wave_hp)
+func my_share() -> float: return clampf(Battle.gate / maxf(1.0, Battle.gate_max), 0.0, 1.0)
+
+func lost() -> void:
+	if not on: return
+	if link: link.say("fallen")
+	_end(false)
+
+# ------------------------------------------------------------------------------------------------ packs
+func can_send(k: int) -> bool: return on and n >= 1 and Loot.gold >= purse.price(k, n)
+func send(k: int) -> bool:
+	if not can_send(k): return false
+	Loot.gold -= purse.price(k, n)
+	purse.bought(k, n)
+	if bot: bot.hit(k, n)
+	if link: link.say("pack", k)
+	pack_sent.emit(k)
+	return true
+
+func receive(k: int) -> void:
+	var g: Array = Waves.active_gates(realm, maxi(1, Battle.wave))
+	coming.append({"k": k, "t": R.WARN, "gate": int(g[randi() % g.size()]) if g.size() else 0})
+	him.sent += 1; _ping_t = 0.0
+	Sfx.play("horn")
+	if ui: ui.warn(k)
+
+func _arrive(c: Dictionary) -> void:
+	var gs: Array = Battle.wave_data.get("groups", [])
+	if gs.is_empty(): return
+	var P: Dictionary = R.PACKS[c.k]
+	var by := gs.duplicate(); by = by.filter(func(g): return not bool(Enemies.traits_of(Enemies.def_of(g.id)).get("kite", false)))
+	if by.is_empty(): by = gs.duplicate()
+	by.sort_custom(func(a, b): return Waves.total_hp(a.id) < Waves.total_hp(b.id))
+	var id: String = by[0].id if c.k == 0 else by[-1].id
+	var want: float = hp_now() * P.load
+	var one: float = maxf(1.0, Waves.total_hp(id) * float(Battle.wave_data.hp_mul))
+	var m := 1 if c.k == 2 else clampi(roundi(want / one), 6 if c.k == 0 else 2, 36 if c.k == 0 else 10)
+	Battle.spawners.append({"id": id, "left": m, "gap": 0.22 if c.k == 0 else 0.9, "t": 0.0, "gate": c.gate, "hp_mul": float(Battle.wave_data.hp_mul) * want / (one * m),
+		"spd_mul": Battle.wave_data.spd_mul, "wave": Battle.wave, "warlord": c.k == 2})
+
+# ------------------------------------------------------------------------------------------------ the wire
+func _process(delta: float) -> void:
+	var dt := delta / maxf(Engine.time_scale, 1e-3)
+	if link: link.tick(dt)
+	if not on: return
+	if bot: him.share = bot.share; him.n = n; him.foes = bot.foes(); him.income = bot.purse.income(maxi(1, n))
+	if link:
+		_stat_t -= dt
+		if _stat_t <= 0.0:
+			_stat_t = 0.5
+			link.stream(0, var_to_bytes([my_share(), n, Enemies.list.size(), purse.income(maxi(1, n))]))
+	if Game.speed != 1 and where != "alone": Game.speed = 1
+
+func _on_blob(_k: int, b: PackedByteArray) -> void:
+	var a: Array = bytes_to_var(b)
+	him.share = a[0]; him.n = a[1]; him.foes = a[2]; him.income = a[3]
+func _on_said(what: String, d: Variant) -> void:
+	match what:
+		"go": realm = int(d); begin.call_deferred()
+		"pack": receive(int(d))
+		"fallen": _end(true)
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if not on or not ev.pressed or ev.echo or UI.mode != "none" or UI.choice_open: return
+	for k in 3:
+		if ev.physical_keycode == OS.find_keycode_from_string(R.PACKS[k].key):
+			Sfx.play("ui" if send(k) else "deny")
+			if ui: ui.pressed(k)
+			get_viewport().set_input_as_handled()
+
+# ------------------------------------------------------------------------------------------------ the end
+func _line() -> void:
+	log_.append({"n": n - 1, "me": snappedf(my_share(), 0.01), "him": snappedf(him.share, 0.01), "gold": int(Loot.gold), "earn": int(Battle.stats.gold), "sent": purse.sent, "extra": int(purse.extra), "foes": Enemies.list.size(),
+		"kills": Battle.stats.kills - _kill0, "towers": Towers.list.size(), "enh": Towers.list.reduce(func(a, t): return a + t.enh, 0)})
+	_kill0 = Battle.stats.kills
+
+func _end(win: bool) -> void:
+	if not on: return
+	on = false; won = win; _line()
+	Battle.state = "victory" if win else "defeat"   # (the steps stop)
+	Sfx.play("victory" if win else "defeat")
+	over.emit(win)
+	if ui: ui.result(win)
+
+func again() -> void:
+	if where == "alone": begin()
+	elif link and link.up:
+		if where == "host": link.say("go", realm); begin()
+
+## back to the title with the campaign's own save, as it was
+func leave() -> void:
+	on = false
+	Game.to_title()
+	if _snap is Dictionary: Save.data = _snap
+	_snap = null; Save.dev_on = Game.dev._was_dev_save()
+	Armory._pw = null
+	Bus.emit("saveSwapped")
+	Game.to_title()
+	KsNet.rival = null; queue_free()

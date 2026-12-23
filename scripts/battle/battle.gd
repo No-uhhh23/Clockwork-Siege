@@ -219,6 +219,7 @@ func update(dt: float) -> void:
 	if not active:
 		return
 	if KsNet.mirror(): KsNet.co.mirror_step(dt); return
+	if KsNet.rival: KsNet.rival.step(dt)
 	total_time += dt
 	stats.time += dt
 	if leak_flash > 0.0: leak_flash = maxf(0.0, leak_flash - dt)
@@ -379,6 +380,7 @@ func take_overcharge() -> bool:
 
 ## The player presses Begin / Ready. Calling early pays tower XP and a little gold for the seconds left.
 func call_wave() -> bool:
+	if KsNet.rival and KsNet.rival.on: return false   # (its waves come by the clock)
 	if KsNet.co and KsNet.co.ask("drum", []): return true
 	if state == "prep":
 		if not sword_start and not _has_tower(): return false
@@ -495,7 +497,7 @@ func wave_cleared() -> void:
 	if gate_max > 0 and not attract:
 		var m: float = Waves.siege.SURGE.mend + (c.shop_val("masons") if c.has_method("shop_val") else 0.0)
 		gate = minf(gate_max, gate + gate_max * m)
-	if not free and wave >= W:
+	if not free and wave >= W and not KsNet.rival:
 		victory(); return
 	state = "between"
 	var nxt := wave + 1
@@ -538,6 +540,7 @@ func continue_free() -> void:
 
 func defeat(why: Variant = null) -> void:
 	if KsNet.mirror(): return
+	if KsNet.rival and KsNet.rival.on: KsNet.rival.lost(); return
 	if state == "defeat": return
 	# V6.2 batch 35: the castle falls in a short cinematic first (Game.cine = BreachCine); it calls defeat({final}) at its end.
 	# Bots and the title's attract battle end at once.
@@ -574,6 +577,7 @@ func defeat(why: Variant = null) -> void:
 ## The captain fell: one heart lost; none left and the map starts over (V6.2 Captain.knockOut's part).
 func lose_heart() -> void:
 	if KsNet.mirror(): KsNet.co.link.say("fell"); return
+	if KsNet.rival and KsNet.rival.on: return   # (a fall costs him time there, not hearts)
 	if not active or attract or state == "victory" or state == "defeat": return
 	hearts = maxi(0, hearts - 1)
 	Bus.emit("heartLost", hearts)

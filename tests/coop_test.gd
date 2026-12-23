@@ -4,6 +4,7 @@ extends SceneTree
 ##   --sync: the copies wait for each other every frame (for filming, or slow machines)   --shots=N: a picture every N seconds (needs a display)
 ##   --film: every frame a jpg     --gap: leave out the fighters
 ## Each writes what it sees of every foe twice a second; tools/net/coop_compare.py says how far the two views are apart.
+const Fighter := preload("res://tests/net_fighter.gd")
 var o := {"secs": "60", "realm": "1", "wave": "5", "extra": "0", "dir": "/tmp/coop", "shots": "0", "from": "0"}
 var me := "host"; var other := "guest"; var fr := 0
 var Net: GDScript
@@ -55,7 +56,7 @@ func _init() -> void:
 		var dt: float = root.get_process_delta_time() if not o.has("sync") else 1.0 / float(o.get("fps", "60"))
 		ms.append((Time.get_ticks_usec() - t0) / 1000.0)
 		t += dt; tap -= dt; n += 1; peak = maxi(peak, E.list.size())
-		if fight: _drive(tap); if tap <= 0.0: tap = 0.17
+		if fight: Fighter.drive(C, E, tap, Vector2(N.mate.x, N.mate.z)); if tap <= 0.0: tap = 0.17
 		if me == "guest" and not built and t > 6.0:   # the guest builds a tower: the host must raise it
 			built = true
 			for pl in root.get_node("World").plots: if pl.tower == null: root.get_node("UI").tw.raise_tower(pl, "onmyo"); break
@@ -89,23 +90,3 @@ func _barrier() -> void:
 		var q := FileAccess.get_file_as_string(str(o.dir).path_join(other + ".fr"))
 		if int(q) >= fr or FileAccess.file_exists(str(o.dir).path_join(other + ".done")): break
 		OS.delay_usec(300)
-
-## the foe nearest the castle on his own side of the field, cut until it falls
-func _drive(tap: float) -> void:
-	var I: Dictionary = C.inp
-	I.atk = false; I.atk_down = false; I.move = Vector2.ZERO; I.sprint = false
-	if not C.ctl and C.alive() and C.mode in ["idle", "move"]: C.take_control()
-	var m: Vector2 = Vector2(Net.co.mate.x, Net.co.mate.z) if Net.co else Vector2(999, 999)
-	var tg = null; var bd := 1e9
-	for e in E.list:
-		if not e.alive or e.untargetable or e.kite: continue
-		var p := Vector2(e.x, e.z); var dd := p.distance_to(Vector2(C.x, C.z))
-		var k := p.length() * 0.5 + dd + (14.0 if p.distance_to(m) < dd else 0.0)
-		if dd < 4.5: k = dd - 1000.0
-		if p.length() < 70.0 and k < bd: bd = k; tg = e
-	if tg == null or C.mode == "down": return
-	var d := Vector2(tg.x - C.x, tg.z - C.z)
-	C.cam_yaw = lerp_angle(C.cam_yaw, atan2(d.x, d.y), 0.15)
-	var near: float = d.length() - float(tg.def.get("rad", 1.0)) * tg.scale
-	if near > 1.8: I.move = Vector2(0, 1); I.sprint = near > 8.0
-	if near < 3.0 and tap <= 0.0: I.atk_down = true; I.atk = true; I.atk_held = 0.0
