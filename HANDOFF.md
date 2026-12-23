@@ -1696,6 +1696,20 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - Far versions (`@far`) have no bevels (Kit.plain) and are also what throws a house's or ruin's shadow. `tests/scenery_shot.gd` shows pieces side by side.
 - V6.2's glbs for props are gone; `export_world.js` must not write assets/world/props again. world.glb still holds V6.2's bridges, banners and pads: World frees them.
 
+## The 100-item visual refurbish: castle court, battle effects, loot (items 80-92, Dec 23, 2026)
+- **Castle court**: `ks_ground.gdshader` draws raked gravel to r = 16 and a kerb of set stones round it (was a brown mud disc). Fire realms: `ks_castle_holes`
+  turns all footing stone to basalt and timber to charred wood when `ash` is on; open plots glow 0.4x there (`World.update_plots`).
+- **Breach camera** (`game/cine.gd` `_clear_view`): the captain's rig root is hidden while he stands nearer to the camera than the gap. (`rig.g` moves and is shown every frame; `rig.root` stays at the origin.)
+- **Sprites** come from `tools/fx/fx_tex.py` (python3 + numpy), not V6.2 any more: don't re-run export_fx.js for flame, puff, ring, ground_atlas, ink, petal.
+  `flame.png` = 16 frames of a small fluid simulation; `puff.png` = 4 billows with normals (RG), noise (B), body (A).
+- **Shaders**: `fx_smoke` (lit from the sun, soft against the ground, born brighter than 1 it is a fireball that cools to its second colour), `fx_fire` (covers what is behind
+  it, so it stays orange in daylight; a tint bluer than red burns in that colour), `fx_billboard_add` is premultiplied with `cover` (plain addition vanished over sunlit grass),
+  `fx_ribbon` is 2.8x as wide as asked with a heart, a body and a glow; lightning is a 16-32 piece fractal (`FX._jag`), beam rings are coils.
+- `FX.explosion`: `_fireball` + dust skirt / frost mist. New pool `FX.drop` for water. `Ground.spray` = white water. Depth softness is off on Lite.
+- **Loot**: `tools/models/loot.gd` builds coin and gems; `ks_gem.gdshader` (light bouncing inside, opaque, no probe), `ks_coin.gdshader` + relief `assets/fx/coin.png`.
+- Pictures: `tests/fx_shot.gd -- --close`, `tests/loot_shot.gd`. Cost in the cloud (llvmpipe, a frozen barrage of 36 explosions, 1280x720): within noise of the old effects
+  (180-184 ms against 164-180 ms). NOT measured on the RTX 3060 Ti.
+
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
 trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.

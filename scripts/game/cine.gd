@@ -49,6 +49,8 @@ func _bars_apply() -> void:
 	for b in _bars: b.visible = h > 0.5
 
 func start(mode_: String, why_: Variant) -> void:
+	if _hid and is_instance_valid(_hid): _hid.visible = true
+	_hid = null
 	on = true; t = 0.0; mode = mode_; why = why_; list = []; fx_t = 0.0
 	var G := get_parent()
 	if Nb.v("UI", "choice_open", false): Nb.do("UI", "close_choice")
@@ -149,15 +151,15 @@ func update(real_dt: float, dt: float) -> void:
 		if K and K.mode == "cine": K.mode = "strategic"
 		Nb.do("Battle", "defeat", [{"final": true, "why": why}])
 
-## the breach is what the picture is about: the captain steps out of it while he would stand between the camera and the gap
+## the breach is what the picture is about: the captain steps out of it while he would stand nearer to the camera than the gap
 var _hid: Node3D = null
 func _clear_view(cam: Camera3D, lk: Vector3) -> void:
 	var rig = Nb.v("Captain", "rig")
-	var g = rig.get("g") if rig else null
+	var g = rig.get("root") if rig else null   # (his body's own switch, rig.g, is thrown every frame)
 	if not (g is Node3D) or not is_instance_valid(g): return
-	var at: Vector3 = g.global_position + Vector3.UP * 1.0; var c := cam.global_position
-	var f := clampf((at - c).dot(lk - c) / maxf(0.01, (lk - c).length_squared()), 0.0, 1.0)
-	var blocks: bool = at.distance_to(c) < 3.0 or (f > 0.0 and f < 0.85 and at.distance_to(c.lerp(lk, f)) < 1.6)
+	var at: Vector3 = rig.g.global_position + Vector3.UP * 1.0; var c := cam.global_position
+	var ahead := (at - c).dot((lk - c).normalized())
+	var blocks: bool = t > 0.35 and (at.distance_to(c) < 3.0 or (ahead > 0.0 and ahead < lk.distance_to(c) * 0.75))   # (once the camera is swinging away from him)
 	if blocks: g.visible = false; _hid = g
 	elif _hid: _hid.visible = true; _hid = null
 
