@@ -39,7 +39,7 @@ var _ping_t := 0.0
 var _kill0 := 0
 var _met := false                # a friend is there and has the same game
 var _ready_me := false           # both maps must stand before the clock starts
-var _ready_him := false
+var _ready_him := false          # (cleared where "go" is said or heard: on a bad line "go" and "ready" can come in one packet, before begin)
 var _again_me := false; var _again_him := false
 var _port := KsNet.PORT
 var ui: KsRivalHud = null
@@ -77,7 +77,7 @@ func _when_ready() -> void:
 func begin() -> void:
 	if _snap == null: _snap = Save.data
 	UI.choice_open = false; UI.choice_back = Callable()
-	_ready_me = false; _ready_him = false; _again_me = false; _again_him = false
+	_ready_me = false; _again_me = false; _again_him = false
 	Save.dev_on = true
 	var S: Dictionary = Save.fresh_save()
 	S.settings = (_snap.settings as Dictionary).duplicate(true)
@@ -211,7 +211,7 @@ func _process(delta: float) -> void:
 
 func _on_blob(_k: int, b: PackedByteArray) -> void:
 	var a: Variant = bytes_to_var(b)
-	if not (a is Array) or a.size() != 5 or not a.all(func(v): return v is float or v is int): return   # (whatever comes in must not stop the game)
+	if not (a is Array) or a.size() != 5 or not a.all(func(v): return (v is float or v is int) and is_finite(v)): return   # (whatever comes in must not stop the game)
 	him.share = clampf(a[0], 0.0, 1.0); him.n = int(a[1]); him.foes = int(a[2]); him.income = int(a[3]); him.T = float(a[4])
 func _on_said(what: String, d: Variant) -> void:
 	match what:
@@ -219,14 +219,14 @@ func _on_said(what: String, d: Variant) -> void:
 			if not (d is int) or d != PROTO: lobby_said.emit("Your friend has another version of the game. Both need the same one.", true); return
 			_met = true
 			if where == "host": _go()
-		"go": if _met and where != "host" and not on and d is int: realm = clampi(d, 0, 11); begin.call_deferred()
+		"go": if _met and where != "host" and not on and d is int: _ready_him = false; realm = clampi(d, 0, 11); begin.call_deferred()
 		"ready": _ready_him = true
 		"pack": if on and d is int and d >= 0 and d < 3 and coming.size() < 40: receive(d)
 		"fallen": _end(true)
 		"again":
 			if not on and won != null: _again_him = true; _rematch()
 
-func _go() -> void: link.say("go", realm); begin.call_deferred()
+func _go() -> void: _ready_him = false; link.say("go", realm); begin.call_deferred()
 
 ## the friend's copy is gone: a match under way is won, a rematch is off
 func _gone() -> void:

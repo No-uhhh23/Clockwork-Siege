@@ -32,7 +32,7 @@ func _init() -> void:
 	UI.open_pause(); var t0: float = M.T; await wait(1.5); ok(M.T - t0 > 1.0, "the pause menu stopped the match"); UI.close_pause()
 	ok(M.T > 0 and Net.shared(), "not shared")
 	# rubbish on the wire
-	M._on_blob(0, PackedByteArray([1, 2, 3])); M._on_blob(0, var_to_bytes(["a", null, 1, 2, 3])); M._on_said("pack", null); M._on_said("pack", 99); M._on_said("go", "x"); M._on_said("nonsense", 1)
+	M._on_blob(0, var_to_bytes([NAN, 1, 1, 1, INF])); M._on_blob(0, PackedByteArray([1, 2, 3])); M._on_blob(0, var_to_bytes(["a", null, 1, 2, 3])); M._on_said("pack", null); M._on_said("pack", 99); M._on_said("go", "x"); M._on_said("nonsense", 1)
 	ok(M.on, "rubbish ended the match"); mark("fought"); await until(func(): return marked("fought"), "fought")
 	if o.me == "host": B.gate = 0.0; B.defeat()
 	await until(func(): return M.won != null, "the end", 15); ok(M.won == (o.me == "join"), "wrong winner")
