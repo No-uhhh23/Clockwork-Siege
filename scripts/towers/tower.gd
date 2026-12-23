@@ -920,6 +920,12 @@ func shoot(kind: String, a: Vector3, speed: float, dmg: float, o: Dictionary = {
 	var p: Object = KsU.combat().fire({"kind": kind, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x, "ty": a.y, "tz": a.z, "target": tg, "speed": speed, "dmg": d, "dtype": st.get("dtype", "pierce"), "src": self,
 		"pierce": o.get("pierce", 1), "homing": o.get("homing", 0), "splash": st.get("splash", 0), "st": st, "fx": fx, "crit": st.get("crit"), "spread": o.get("spread", 0), "manual": o.get("manual", false), "range": o.get("range", range_() + 3),
 		"trail": trail, "spin_v": 14.0 if kind == "talisman" or kind == "shuriken" else 0.0, "end_blast": fx.get("endBlast"), "line_zap": fx.get("lineZap"), "tracer": tracer, "dir": bore_dir(), "weak": o.get("weak", false)})
+	if p and possessed and not p.end_blast and not float(p.splash) > 0:   # (a shot that met nothing in reach)
+		var C := KsU.combat(); var lf: float = p.life
+		C.after(lf - 0.02, func(): if p.alive and p.src == self and p.kind == kind and p.ttl > lf - 0.1 and p.ttl < lf + 0.1:
+			var gy := KsU.ground_y(p.x, p.z)   # (a great spear skims over the field and goes in where it runs out)
+			if p.y < gy + 1.2: KsU.gnd(&"shot", [p, p.x, p.z])
+			else: KsHitFx.fizzle(kind, p.x, p.y, p.z))
 	return p
 
 func launch_rocket(t: Variant, pt: Variant) -> void:
@@ -944,7 +950,8 @@ func snipe_hit(e: Variant, dmg: float, weak: bool) -> void:
 	var d := dmg
 	if fx.get("eliteBonus") and KsU.size(e) in ["L", "XL", "XXL", "BOSS"]: d *= 1 + float(fx.eliteBonus)
 	KsU.combat().damage(e, d, "pierce", self, {"crit": crit, "shred": st.get("shred", 0)})
-	KsU.fx(&"sparks", [e.x, e.y + KsU.center(e), e.z, 12, 7, [4, 3, 1.6], 0.4, 0.08])
+	var bk := maxf(1e-3, KsU.hyp(muzzle_x - e.x, muzzle_z - e.z)); var bx: float = (muzzle_x - e.x) / bk; var bz: float = (muzzle_z - e.z) / bk; var br := KsU.rad(e) * 0.7
+	KsHitFx.foe("snipe", e.x + bx * br, e.y + KsU.center(e), e.z + bz * br, bx, bz, KsU.gpow(self), possessed)
 	if fx.get("chainOnHit"): var c: Dictionary = fx.chainOnHit; KsU.combat().chain(self, e, int(c.n), d * float(c.frac), float(c.r), 0.9, "magic", {}, {}, true)
 
 ## batch 47: a sniper's miss leaves a little black spot where the round met the field
@@ -957,7 +964,7 @@ func snipe_miss(px: float, py: float, pz: float) -> void:
 			if py + sl * k < KsU.ground_y(qx, qz): mx = qx; mz = qz; ok = true; break
 		if not ok: return
 	var l3 := maxf(1e-6, KsU.hyp3(dx, dy, dz))
-	KsU.gnd(&"miss", [mx, mz, KsU.gpow(self), {"vx": dx / l3, "vy": dy / l3, "vz": dz / l3}])
+	KsU.gnd(&"miss", [mx, mz, KsU.gpow(self), {"vx": dx / l3, "vy": dy / l3, "vz": dz / l3, "own": possessed}])
 
 ## the round goes on through the foe and into the ground behind it
 func snipe_through(e: Variant) -> void:
@@ -1095,6 +1102,10 @@ func update_beam(dt: float, manual: bool) -> void:
 			beam_fx(bi, a, ep, w, heat, dt)
 			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w * 1.9, [1.3, 0.42, 0.06], 0.03])   # batch 47: a tight flame jacket
 		if randf() < dt * 30: KsU.fx(&"fire", [e.x, ep.y, e.z, 1, 0.5, 0.35])
+		_burn_t -= dt
+		if _burn_t <= 0 and bi == 0:   # where it burns: the plate cracks and spits
+			_burn_t = 0.16; var bh := maxf(1e-3, KsU.hyp(a.x - e.x, a.z - e.z))
+			KsHitFx.foe("beam", e.x + (a.x - e.x) / bh * KsU.rad(e) * 0.7, ep.y, e.z + (a.z - e.z) / bh * KsU.rad(e) * 0.7, (a.x - e.x) / bh, (a.z - e.z) / bh, KsU.gpow(self), possessed)
 		# batch 47: the beam goes on through its foe and plays on the ground behind it
 		var dh := maxf(1e-6, KsU.hyp(ep.x - a.x, ep.z - a.z)); var sl := (ep.y - a.y) / dh
 		var k2 := minf(5, (ep.y - KsU.ground_y(ep.x, ep.z)) / -sl) if sl < -0.05 else 1.2
@@ -1107,7 +1118,7 @@ func update_beam(dt: float, manual: bool) -> void:
 
 ## batch 41: every beam wears a steady TRAIN of burning rings racing down it, hotter, wider and faster the longer it has burned
 ## (heat 0..1); the air along the beam catches in licks of flame (V6.2 beamFx)
-var beam_sfx_t := 0.0; var _bfx := {}; var _bph := 0
+var _burn_t := 0.0; var beam_sfx_t := 0.0; var _bfx := {}; var _bph := 0
 func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float) -> void:
 	heat = clampf(heat, 0, 1)
 	var t: float = _bfx.get(i, 0.0) - dt
@@ -1270,7 +1281,7 @@ func update_orbit(dt: float, manual: bool) -> void:
 						if st.get("burn"): KsU.combat().burn(e2, st.burn[0], st.burn[1], self)
 				KsU.fx(&"glow", [t.x, t.y + KsU.center(t), t.z, 1.6, [0.8, 2, 4], 0.15])
 				if KsU.spend(0.6): KsU.gnd(&"mark", ["scorch", t.x, t.z, 1.4 + KsU.gpow(self) * 0.3, {"life": 8, "glow": KsU.ghot("zap"), "hot": 1.4}])   # batch 47
-				KsU.fx(&"sparks", [t.x, t.y + KsU.center(t), t.z, 8, 5, [0.8, 2, 4], 0.4, 0.08])
+				KsHitFx.foe("wisp", t.x, t.y + KsU.center(t), t.z, 0, 0, KsU.gpow(self), possessed)
 				if fx.get("wispMines"): KsU.combat().zone({"kind": "wisp", "x": t.x, "z": t.z, "r": 1.4, "dur": fx.wispMines.life, "dps": float(fx.wispMines.dmg) * dmg_mul(), "dtype": "fire", "src": self})
 				w.state = "back"
 				KsU.sfx("wisp", {"x": t.x, "z": t.z})

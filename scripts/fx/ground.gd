@@ -213,16 +213,19 @@ func _src_t(p: Variant) -> float:
 ## a straight shot that met the ground (Combat.step)
 func shot(p: Variant, x: float, z: float) -> void:
 	var kk := str(KsU.g(p, &"kind", "")); var T := _src_t(p); var y := _gy(x, z); var F := _fx()
+	var own := bool(KsU.g(p, &"manual", false))   # he fired it himself
 	if _wet(x, z):
-		if F and F.spend(1): plop(x, y, z, 0.6 + float(KsU.g(p, &"radius", 0.2)))
+		if own: splash(x, z, 0.4)
+		elif F and F.spend(1): plop(x, y, z, 0.6 + float(KsU.g(p, &"radius", 0.2)))
 		return
+	KsHitFx.earth(kk, x, y, z, T, own, Vector3(float(KsU.g(p, &"vx", 0.0)), float(KsU.g(p, &"vy", 0.0)), float(KsU.g(p, &"vz", 0.0))))
 	var fast := kk == "bullet" or kk == "pellet"
-	if fast and not KsU.g(p, &"manual", false) and F and not F.spend(0.7): return
+	if fast and not own and F and not F.spend(0.7): return
 	if kk in ["bullet", "pellet", "knife", "shuriken", "stone"]:
-		mark("hole", x, z, (0.42 if fast else 0.34) + T * 0.06, {"life": 7}); kick(x, y, z, 0.5 + T * 0.12, p)
+		mark("hole", x, z, (0.42 if fast else 0.34) + T * 0.06, {"life": 7})
 		if T > 2.2 and fast and F: F.sparks(x, y + 0.1, z, 2, 4, [4, 2.2, 0.8], 0.3, 0.05)
 	elif kk in ["bolt", "arrow", "spear", "yari"]:
-		mark("hole", x, z, 1.1 if kk == "spear" else 0.55, {"life": 8, "tint": GTINT.earth}); kick(x, y, z, 1.6 if kk == "spear" else 0.7, p)
+		mark("hole", x, z, 1.1 if kk == "spear" else 0.55, {"life": 8, "tint": GTINT.earth})
 		if kk == "spear": mark("crack", x, z, 1.6 + T * 0.4, {"life": 9, "tint": GTINT.earth})
 	elif kk.begins_with("shard"):
 		var fr := kk == "shardFrost" or kk == "shard"
@@ -330,7 +333,7 @@ func miss(x: float, z: float, T := 1.0, p: Variant = null) -> void:
 	var y := _gy(x, z)
 	if _wet(x, z): plop(x, y, z, 1.3); return
 	mark("hole", x, z, 0.85 + T * 0.14, {"life": 14, "glow": GHOT.fire, "hot": 0.8}); mark("crack", x, z, 1.3 + T * 0.35, {"life": 10, "tint": GTINT.earth})
-	kick(x, y, z, 1.2 + T * 0.25, p)
+	KsHitFx.earth("snipe", x, y, z, T, bool(KsU.g(p, &"own", false)), Vector3(float(KsU.g(p, &"vx", 0.0)), float(KsU.g(p, &"vy", 0.0)), float(KsU.g(p, &"vz", 0.0))) if p != null else Vector3.ZERO)
 	var F := _fx(); if not F: return
 	F.light(x, y + 0.3, z, 3, [4, 2.6, 1.2], 0.12, 0.8)
 	F.alpha.add(x, y + 0.15, z, 0, 0.8, 0, 1.6, 0.16, 0.8, [0.16, 0.15, 0.14], 0.45, null, -0.3, 0.8, 0, randf() * 6, 0.5, 0.1)
@@ -372,6 +375,7 @@ func ray(src: Variant, x: float, z: float, dx: float, dz: float, col: Array, T: 
 	var glow = o.get("glow", (GHOT.void if col[0] > col[1] else GHOT.zap) if vio else GHOT.fire); var L := 2.6 + T * 0.9
 	mark("line", x - dx * L * 0.35, z - dz * L * 0.35, 1.1 + T * 0.25, {"rot": atan2(dz, dx), "asp": L / (1.1 + T * 0.25), "life": 8 + T * 2, "tint": GTINT.void if vio and col[0] > col[1] else GTINT.char, "glow": glow, "hot": 1 + T * 0.5})
 	burn(x, z, 0.7 + T * 0.25, 0.45, 0.0 if vio else 0.6)
+	if not o.get("quiet", false): KsHitFx.earth("zap" if vio else "ray", x, y, z, T, src is Object and bool(src.get("possessed")), Vector3(dx, 0, dz))
 	var F := _fx(); if not F: return
 	F.alpha.add(x, y + 0.2, z, 0, 1.1, 0, 1.2, 0.3, 1.1, [0.18, 0.17, 0.18], 0.45, null, -0.3, 1, 0, randf() * 6, 0.6, 0.1)
 	if T >= 0.8:
