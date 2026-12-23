@@ -1613,6 +1613,20 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
 
+## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
+- **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
+  snipers were silent there, and a shot into the field or out of reach just vanished.
+- **`scripts/fx/hit_fx.gd` (KsHitFx)** is the one place for a shot's landing: `foe` / `earth` / `rock` / `fizzle` by shot kind (KIND: look, size, sound, level). Give a new
+  shot kind a row there. It draws on FX.spend's budget and each sound at most every 45 ms, so surges cost the same (10 battles against the old code: frame scripts +3%, kills and tower
+  damage within chance). What he fires himself always shows, and its sound falls off more gently with distance.
+- `FX.impact` calls it for shots (opts has `dir`), also those KsShots lands in C++. `src` there may be a man without `fx`: check before reading.
+- **Nine landing sounds**: `tools/sfx/sounds_hits.py` (hitBolt, hitSpirit, hitVoid, hitBlood, hitIce, hitZap, hitBurn, hitEarth, hitEarthBig; CC0 sources, 50 takes).
+- **Sniper trail**: `scripts/fx/fx_wisps.gd` + `shaders/fx/fx_wisp.gdshader`: ONE bending strip a shot that thins, drifts and fades, thin near the eye and the target. The old one was a row
+  of pieces with tapered ends (saw teeth). `FX.tracer` tapers by default; pass `taper = false` when pieces are laid end to end (Combat's tracers had the same fault).
+- Big foes' hits were drawn at the wrong place (`at` is a Vector3, impact only took Arrays): fixed.
+- **Test: `tests/hit_fx_test.gd`** (`-- --part=0/4`, four side by side = 20 s): every shooting tower and vow, by itself, by hand and at the bare field, must be heard and seen where it lands.
+  `--shots=dir --only=odeppo` takes pictures. shouten's rockets fly over a foe who stands still (as in V6.2) and count by their bursts.
+
 ## Levelling and weapon power (thread "Fine-tune levelling and weapon power", Dec 22)
 Noah: V6.2's exact balance may change where a measurement says so; the early sword throws no white slashes. **Don't re-export** arms_paths,
 throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` is only read by the keep's rifle.

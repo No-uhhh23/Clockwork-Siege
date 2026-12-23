@@ -646,7 +646,6 @@ func ink_splat(x: float, y: float, z: float, dx: float, dz: float, size: float) 
 	var gx := x + dx * size * 0.7; var gz := z + dz * size * 0.7
 	if world_built(): ink_flat.add(gx, ground_y(gx, gz) + 0.05, gz, 0, 0, 0, 1.4, size * 0.45, size * 0.75, c, 0.45, c, 0, 0, 0, randf() * TAU, 0, 0)
 
-## one entry point for every direct hit on a foe (replaces the old full-body white flash)
 ## the shot whose hit is being dealt (Combat.hit_enemy): its kind, who fired it by hand. "" for blasts, blades and KsShots.strike's plain shots
 var shot_kind := ""
 var shot_own := false
@@ -658,8 +657,10 @@ func _tower_shot(src: Variant, dtype: String) -> String:
 	if st.get("kind") == "units":
 		var U: Variant = st.get("units"); var R: Variant = U.get("ranged") if U is Dictionary else null
 		return str(R.get("proj", "bullet")) if R is Dictionary else ""
-	return str(src.fx.get("proj", st.get("proj", "pellet")))
+	var fx: Variant = src.get("fx")   # (the captain and the castle's own guns have none)
+	return str(fx.get("proj", st.get("proj", "pellet"))) if fx is Dictionary else ""
 
+## one entry point for every direct hit on a foe (replaces the old full-body white flash)
 func impact(e: Object, dtype: String, dealt: float, dir: Variant = null, src: Variant = null, opts: Variant = null) -> void:
 	var real := Time.get_ticks_msec() / 1000.0
 	if real - float(e.get_meta("fx_t", -9.0)) < 0.07 or dtype == "fire": return
