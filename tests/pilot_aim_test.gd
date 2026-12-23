@@ -1,7 +1,8 @@
 extends SceneTree
 ## He leads a squad as each ranged automaton in a real battle, aims (right button) at a foe 12 m off and fires: the view must be down the sights, the
 ## foe under the crosshair, and the shots must hurt it. Leaving the automaton in mid-aim must give him his own body back.
-##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver vulkan --audio-driver Dummy --path . --script tests/pilot_aim_test.gd [-- --only=bow,rail] [--out=/tmp/shots]   (~3 min)
+##   godot --headless --fixed-fps 20 --path . --script tests/pilot_aim_test.gd [-- --only=bow,rail]   (keep --fixed-fps: without it the frames are so short that slow shots never land)
+##   Pictures: xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver vulkan --audio-driver Dummy --fixed-fps 20 --path . --script tests/pilot_aim_test.gd -- --out=/tmp/shots
 
 func btn(b: int, on: bool) -> void:
 	var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = on; e.position = Vector2(480, 270); Input.parse_input_event(e)
@@ -24,8 +25,8 @@ func _init() -> void:
 	if o.out != "": DirAccess.make_dir_recursive_absolute(o.out)
 	for a: String in o.only.split(","):
 		C.set_pilot(a, 2); E.list.clear(); G.dev.spawn("inu")
+		var e = E.list[0]; e.hp = 1e7   # before a frame passes: a shot left from the last weapon could kill it
 		await process_frame
-		var e = E.list[0]; e.hp = 1e7
 		btn(MOUSE_BUTTON_RIGHT, true); var on := 0; var ring := 0
 		for i in 44:
 			paused = false; C.hp = C.hp_max; C.pilot.hp = C.pilot.hp_max; e.stun_t = 9.0; e.kb_v = 0.0
