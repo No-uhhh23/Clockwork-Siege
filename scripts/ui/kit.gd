@@ -7,6 +7,8 @@ const INK := Color("#0c0a09"); const LAC := Color("#16110f"); const LAC2 := Colo
 const PANEL := Color(17 / 255.0, 12 / 255.0, 10 / 255.0, 0.92)
 const GOLD := Color("#d7b05a"); const GOLD2 := Color("#f3d68e"); const GOLD3 := Color("#8a6a2c")
 const SHU := Color("#b8291f"); const SHU2 := Color("#e2493a"); const PAPER := Color("#efe4cc"); const DIM := Color("#bdb19b")
+const Paint := preload("res://scripts/ui/paint.gd")
+const Frame := preload("res://scripts/ui/frame.gd")
 const JADE := Color("#53dcb8"); const SPIRIT := Color("#74d9ff"); const BAD := Color("#ff5a4a")
 
 static var theme: Theme
@@ -45,12 +47,12 @@ static func make_theme() -> Theme:
 	t.set_color("default_color", "RichTextLabel", PAPER)
 	t.set_font("bold_font", "RichTextLabel", serif_b)
 	# buttons: lacquer, gold edge; hover warms; .red / .gold variations
-	var n := _box(Color("#2a1d17"), Color(GOLD, 0.45), 1, 8, Vector4(16, 9, 16, 9))
-	n.bg_color = Color("#241913")
-	var h := _box(Color("#3d2a20"), GOLD2, 1, 8, Vector4(16, 9, 16, 9)); h.shadow_color = Color(GOLD, 0.22); h.shadow_size = 8
-	var p := _box(Color("#1c130f"), GOLD2, 1, 8, Vector4(16, 9, 16, 9))
-	var d := _box(Color("#1a1310"), Color(GOLD, 0.2), 1, 8, Vector4(16, 9, 16, 9))
-	for st in [["normal", n], ["hover", h], ["pressed", p], ["disabled", d], ["focus", _box(Color(0, 0, 0, 0), Color(GOLD2, 0.6), 1, 8)]]:
+	# (each state is seen at a glance from the couch: lit from above, a bright rim and a glow under the pointer, sunk when pressed)
+	var n := Frame.button(Color("#38271d"), Color("#1a110d"), Color(GOLD, 0.6))
+	var h := Frame.button(Color("#5c4030"), Color("#2e1e15"), GOLD2, Color(GOLD, 0.35))
+	var p := Frame.button(Color("#1a110d"), Color("#2a1c14"), GOLD2, Color(0, 0, 0, 0), true)
+	var d := Frame.button(Color("#1d1512"), Color("#15100d"), Color(GOLD, 0.18))
+	for st in [["normal", n], ["hover", h], ["pressed", p], ["disabled", d], ["focus", _focus()]]:
 		t.set_stylebox(st[0], "Button", st[1])
 	t.set_color("font_color", "Button", Color("#e8dcc2")); t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_color("font_disabled_color", "Button", Color(DIM, 0.6)); t.set_color("icon_normal_color", "Button", GOLD2)
@@ -72,12 +74,14 @@ static func make_theme() -> Theme:
 	t.set_stylebox("grabber_area", "HSlider", _box(Color(GOLD, 0.8), Color(0, 0, 0, 0), 0, 3, Vector4(0, 3, 0, 3)))
 	t.set_stylebox("grabber_area_highlight", "HSlider", _box(GOLD2, Color(0, 0, 0, 0), 0, 3, Vector4(0, 3, 0, 3)))
 	t.set_stylebox("normal", "OptionButton", n.duplicate()); t.set_stylebox("hover", "OptionButton", h.duplicate())
-	t.set_stylebox("pressed", "OptionButton", p.duplicate()); t.set_stylebox("focus", "OptionButton", _box(Color(0, 0, 0, 0), Color(GOLD2, 0.6), 1, 8))
+	t.set_stylebox("pressed", "OptionButton", p.duplicate()); t.set_stylebox("focus", "OptionButton", _focus())
 	t.set_font_size("font_size", "OptionButton", 16)
 	t.set_stylebox("panel", "PopupMenu", _box(Color("#16110f"), Color(GOLD, 0.5), 1, 6, Vector4(6, 6, 6, 6)))
 	t.set_color("font_color", "PopupMenu", PAPER); t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
 	t.set_stylebox("hover", "PopupMenu", _box(Color("#3d2a20"), Color(0, 0, 0, 0), 0, 4))
 	t.set_color("font_color", "CheckButton", PAPER)
+	for q in [["checked", "switch_on"], ["unchecked", "switch_off"], ["checked_disabled", "switch_on_dim"], ["unchecked_disabled", "switch_off_dim"]]:
+		t.set_icon(q[0], "CheckButton", load("res://assets/ui/hud/%s.svg" % q[1]))
 	t.set_stylebox("normal", "TextEdit", _box(Color("#120c0a"), Color(GOLD, 0.4), 1, 6))
 	t.set_color("font_color", "TextEdit", PAPER); t.set_font("font", "TextEdit", serif)
 	t.set_stylebox("panel", "TooltipPanel", _box(Color("#16110f"), Color(GOLD, 0.6), 1, 6, Vector4(10, 6, 10, 6)))
@@ -90,11 +94,15 @@ static func make_theme() -> Theme:
 
 static func _variant(t: Theme, name: String, bg: Color, edge: Color, hov: Color, fc: Color) -> void:
 	t.set_type_variation(name, "Button")
-	t.set_stylebox("normal", name, _box(bg, edge, 1, 8, Vector4(16, 9, 16, 9)))
-	var h := _box(hov, edge, 1, 8, Vector4(16, 9, 16, 9)); h.shadow_color = Color(edge, 0.35); h.shadow_size = 10
-	t.set_stylebox("hover", name, h)
-	t.set_stylebox("pressed", name, _box(bg.darkened(0.2), edge, 1, 8, Vector4(16, 9, 16, 9)))
+	t.set_stylebox("normal", name, Frame.button(bg.lightened(0.10), bg.darkened(0.30), edge, Color(0, 0, 0, 0), false, true))
+	t.set_stylebox("hover", name, Frame.button(hov.lightened(0.12), hov.darkened(0.22), edge.lightened(0.35), Color(edge, 0.45), false, true))
+	t.set_stylebox("pressed", name, Frame.button(bg.darkened(0.42), bg.darkened(0.12), edge, Color(0, 0, 0, 0), true, true))
 	t.set_color("font_color", name, fc); t.set_color("font_hover_color", name, fc); t.set_color("icon_normal_color", name, fc)
+
+## where the keyboard or gamepad is: a bright line round the button
+static func _focus() -> StyleBox:
+	var f := _box(Color(0, 0, 0, 0), Color(GOLD2, 0.85), 2, 7); f.corner_detail = 1; f.expand_margin_left = 3; f.expand_margin_right = 3; f.expand_margin_top = 3; f.expand_margin_bottom = 3
+	return f
 
 # ---------------- builders ----------------
 ## Small text is a size or two bigger than V6.2's: it was drawn for a monitor at arm's length, and the game is also played on a TV
@@ -105,10 +113,12 @@ static func fs(size: int) -> int:
 	KsGlyphs.need(size)
 	return size
 
-## Text that stands straight on the 3D view (no panel behind it) gets a dark edge, so it reads on bright grass and sky
-static func on_world(c: Control) -> Control:
-	c.add_theme_constant_override("outline_size", 6)
-	c.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02, 0.85))
+## Text that stands straight on the 3D view (no panel behind it) gets a soft dark plate, so it reads on bright grass and snow.
+## (An outline did that before: it ate into the thin strokes and left the letters looking hollow.) plate = false: it already lies on one.
+static func on_world(c: Control, plate := true) -> Control:
+	c.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	c.add_theme_constant_override("shadow_offset_x", 0); c.add_theme_constant_override("shadow_offset_y", 2)
+	if plate: c.clip_contents = false; Paint.Plate.under(c)
 	return c
 
 ## unit and tower ids the data uses as an icon, that V6.2 had no picture for (it drew a plain orb)
@@ -210,7 +220,7 @@ static func key_on(b: Button, k: String) -> void:
 	c.anchor_top = 0.5; c.anchor_bottom = 0.5
 	c.offset_left = x + 10; c.offset_right = x + 10 + w; c.offset_top = -c.custom_minimum_size.y / 2; c.offset_bottom = -c.offset_top
 	b.add_child(c)
-	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, x + 10 + w + (60 if b is CheckButton else 14))
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, x + 10 + w + (80 if b is CheckButton else 14))
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, c.custom_minimum_size.y + 8)
 
 static var _re_key := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
@@ -236,7 +246,7 @@ static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "
 	if ico != "": b.icon = tex(ico); b.expand_icon = false; b.add_theme_constant_override("icon_max_width", size + 7)
 	if variant != "": b.theme_type_variation = variant
 	b.add_theme_font_size_override("font_size", fs(size))
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER if ico == "" and key == "" else HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
 	if cb.is_valid(): b.pressed.connect(func(): click(cb))
 	if key != "": key_on(b, key)
@@ -275,7 +285,8 @@ static func pbar(pct: float, col: Color = GOLD, h := 6, w := 0) -> ProgressBar:
 	b.show_percentage = false
 	b.max_value = 1.0; b.step = 0.0; b.value = clampf(pct, 0, 1)
 	b.custom_minimum_size = Vector2(w, h)
-	var f := _box(col, Color(0, 0, 0, 0), 0, 3, Vector4.ZERO)
+	var f := _box(col.darkened(0.12), col.lightened(0.3), 0, 3, Vector4.ZERO)   # lit from above, on a dark bed
+	f.border_width_top = maxi(1, h / 2); f.border_blend = true
 	b.add_theme_stylebox_override("fill", f)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b

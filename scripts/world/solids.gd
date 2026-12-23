@@ -6,6 +6,8 @@ extends RefCounted
 ## [x, z, half width, half depth (0 = round), cos, sin, foot height, top height, dome (a boulder he can stand on), outer radius]
 
 const CELL := 6.0
+const SLIM := 0.45      # m: a trunk thinner than this meets only the middle of a wide body...
+const SLIM_BODY := 0.6  # ...this much of it
 const REACH := 170.0   # he turns back at World.PLAY.roam (160)
 ## per prop kind, in metres at scale 1, as agreed with the models' side (scripts/world props are built to fit inside these): a round
 ## one's radius and height, a box's half width, half depth and height (turned by rotY)
@@ -52,7 +54,7 @@ func push(x: float, z: float, rad: float, y: float) -> Vector2:
 		if y > o[6] + o[7] * (0.55 if o[8] else 0.95): continue   # over it (or up on the boulder)
 		var d := p - Vector2(o[0], o[1])
 		if o[3] == 0.0:
-			var r: float = o[2] + rad; var l := d.length()
+			var r: float = o[2] + (minf(rad, SLIM_BODY) if o[2] < SLIM else rad); var l := d.length()   # (an automaton shoulders between tree trunks: by its full width it wedged fast in a grove)
 			if l < r: p += (d / l if l > 0.001 else Vector2(1, 0)) * (r - l)
 			continue
 		var c: float = o[4]; var s: float = o[5]

@@ -404,7 +404,7 @@ func despawn() -> void:
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	if gunfx: gunfx.clear()
-	if shadow and shadow.d: shadow.d.visible = false
+	if shadow: shadow._hide()
 	rig = null; trail = null
 
 ## Change his look (1..10) or weapon; keeps where he stands
@@ -1998,16 +1998,17 @@ func _tower_glow(t) -> Array:   # lin(t.model.palette.glow)
 ## the castle wall is solid on foot (F at the wall to go in). Batch 53: a breach (Walls: a segment holed) is a way in on foot;
 ## inside, the courtyard is his (the keep stays solid) and the wall is solid from inside too except at a breach; with no breach
 ## left he can step out anywhere (he is never shut in).
-func _wall_solid() -> void:
+var _in_t := -9.0   # when he last stood in a breach or the courtyard: if it mends round him he is eased out, however deep
+func _wall_solid(most_out := INF) -> void:   # most_out: how far it may move him at once (m)
 	cap_in = false
 	var Ca := _n("Castle")
 	var B := _n("Battle")
-	if Ca == null or B == null or not B.get("active") or not ctl or (cmd != null and pilot == null): _inside = false; return
+	if Ca == null or B == null or not B.get("active") or not ctl: _inside = false; return
 	var rr := Vector2(x, z).length()
-	var wr: float = float(Ca.wall_r()) + (1.4 if pilot != null else 0.7)
+	var wr: float = float(Ca.wall_r()) + (1.4 if pilot != null or cmd != null else 0.7)
 	if rr < wr:
 		var Wl := _n("Walls")
-		var foot: bool = pilot == null and Wl != null and Wl.get("segs") != null and not Wl.segs.is_empty()
+		var foot: bool = pilot == null and cmd == null and Wl != null and Wl.get("segs") != null and not Wl.segs.is_empty()
 		var holes: Array = Wl.holes() if foot else []
 		var ang := atan2(z, x)
 		var gap := false
@@ -2015,7 +2016,7 @@ func _wall_solid() -> void:
 			if absf(angle_difference(ang, float(sg.a))) < 0.27: gap = true
 		var Ri: float = float(Wl.wall_r()) - 0.9 if foot else 0.0
 		if foot and (gap or _inside):
-			cap_in = true
+			cap_in = true; _in_t = sim_t
 			if not gap and rr > Ri and holes.size():
 				var k := Ri / maxf(rr, 0.01); x *= k; z *= k; mvx *= 0.3; mvz *= 0.3
 			var kr: float = float(Wl.keep_r()) + 0.8
@@ -2026,7 +2027,7 @@ func _wall_solid() -> void:
 			if not _inside and gap and sim_t - _breach_t > 6.0: note("[b]Through the breach[/b] · drive them out of the castle", "#ff6a4a")
 			if gap: _breach_t = sim_t
 		else:
-			var k3 := wr / maxf(rr, 0.01)
+			var k3 := (minf(wr, rr + most_out) if wr - rr < 2.0 or sim_t - _in_t < 1.0 else wr) / maxf(rr, 0.01)
 			x = (x if rr > 0.0 else 0.01) * k3; z *= k3
 			var inw := (mvx * x + mvz * z) / (wr * wr)   # only the push into the stone is lost: along the wall he runs at full speed
 			if inw < 0.0: mvx -= x * inw; mvz -= z * inw

@@ -27,7 +27,7 @@ func _init() -> void:
 	Bus.on("possessKill", func(_n = null, _b = null, _c = null): kill(true))
 	Bus.on("battleStart", func(_a = null, _b = null, _c = null): n = 0; last_t = -99.0; _wave_new())
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): _wave_new())
-	Bus.on("waveClear", func(w = null, _b = null, _c = null): _held(int(w) if w != null else 0))
+	Bus.on("waveClear", func(w = null, _b = null, _c = null): _held(int(w) if w is int or w is float else 0))
 
 func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start and Battle.state != "victory" and Battle.state != "defeat"
 

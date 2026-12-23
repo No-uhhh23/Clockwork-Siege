@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -121,13 +121,17 @@ func t_pads() -> void:
 		else: print("    pad ", pl.i, " (", pl.x, ", ", pl.z, ") y ", pl.y, ": he is at ", at(), " y ", C.y)
 	ok(on == n, "he stands on empty plots' pads, not in them (%d of %d)" % [on, n])
 
-func t_ring() -> void:   # a grown castle's outer ring: over it in a leap, never through it
+## a castle with its outer ring up
+func _grown() -> void:
 	var S := root.get_node("Save"); S.data.castle.lv = S.data.castle.get("lv", {})
 	G.dev_enter(mi)
 	G.dev.act("stg", ["=25"])
 	if C.player_input: C.player_input = false
 	C.set_process(false); G.set_physics_process(false); root.get_node("UI").clear()
 	Cs.P.works.walls = 8; Cs.rebuild_perim(true)
+
+func t_ring() -> void:   # a grown castle's outer ring: over it in a leap, never through it
+	_grown()
 	ok(Cs.sec.size() == 8 and Cs.sec[0].on, "stage 25 has an outer ring")
 	if Cs.sec.is_empty(): return
 	var over := 0; var low := 9.0; var R: float = Cs.outer_r()
@@ -227,7 +231,8 @@ func t_crowd() -> void:   # a dense crowd at the wall and on the road: how far b
 	for f in 900:
 		B.gate = B.gate_max; _sim(1)
 		for e in E.list:
-			if prev.has(e) and e.alive and Vector2(e.x, e.z).distance_to(prev[e]) > 0.6: jumps += 1
+			if prev.has(e) and e.alive and Vector2(e.x, e.z).distance_to(prev[e]) > 0.6:
+				jumps += 1; print("    leap %.2f m, %s em %.2f/%.2f sep %.2f thrust %.2f" % [Vector2(e.x, e.z).distance_to(prev[e]), e.id, e.em_t, e.em_d, e.sep, e.thrust_t])
 			prev[e] = Vector2(e.x, e.z)
 		if f % 60 == 59 and f > 120:   # the first 2 s: they were put down on top of each other
 			var q: Array = U.crowd._nat.state()   # the bodies the game itself keeps apart: capsules [E, ax, az, bx, bz, r, m, top, ...]
@@ -311,3 +316,68 @@ func ids_of(tb: String, sizes: Array = []) -> Array:
 	var T: Variant = root.get_node("KsData").table(tb)
 	for d in (T.values() if T is Dictionary else T): if sizes.is_empty() or str(d.get("size", "M")) in sizes: out.append(d.id)
 	return out
+
+func t_thrown() -> void:   # nothing throws him: down onto the castle's outer ring as a wide automaton, and touched by a foe inside a grove
+	E.clear(); C.arms.set_main(C, "blade", 0)
+	if Cs.sec.is_empty() or not Cs.sec[0].on: _grown(); C.arms.set_main(C, "blade", 0)
+	var R: float = Cs.outer_r(); var worst := 0.0; var out := 0
+	for k in 12:
+		for r: float in [R - 1.0, R - 0.3, R + 0.3, R + 1.0]:
+			var a := k * TAU / 12.0; put(sin(a) * r, cos(a) * r, a + (PI if k % 2 else 0.0)); C.pilot = _wide(k % 3 == 0)
+			C.move._p = at(); C.move._p_t = C.sim_t
+			for i in 20:
+				var p := at(); C.move.step(1.0 / 30.0); worst = maxf(worst, at().distance_to(p)); C.sim_t += 1.0 / 30.0
+			if absf(at().length() - r) > 0.2: out += 1
+	C.pilot = null
+	ok(worst < 0.5 and out > 24, "the castle's ring eases him out of the stone (%.2f m in a step at most, %d of 48 moved out)" % [worst, out])
+	var gr: Array = W.map.groves; worst = 0.0; var n := 0
+	for g in gr.slice(0, 8):
+		put(g[0], g[1], 0.0); step(20)
+		var p := at(); var e = _foe(ids_of("enemy_defs", ["S"])[0], 20.0)
+		if e == null: continue
+		e.x = p.x + 0.3; e.z = p.y; e.y = C.y; e.spawn_t = 1.0; e.age = 2.0; n += 1; U.crowd.update(1.0 / 30.0); worst = maxf(worst, at().distance_to(p)); E.clear()
+	ok(worst > 0.0 and worst < 0.3 or n == 0, "a foe that touches him in a grove does not throw him out of it (%.2f m, %d groves)" % [worst, n])
+
+func _wide(on: bool) -> Variant: return {} if on else null
+
+func t_breach() -> void:   # what splits open inside a breach goes on from there
+	E.clear(); B.state = "wave"
+	var id := ""
+	for k in E.defs: if E.defs[k].get("split") and id == "": id = k
+	var e = _foe(id, W.paths[0].L - 2.0); e.in_hole = true; e.past_outer = true; e.hole_k = 1.0
+	var had: Array = E.list.duplicate(); E.spill_kids(e, e.def); var kids: Array = E.list.filter(func(q): return not had.has(q))
+	ok(kids.size() > 0 and kids.all(func(q): return q.in_hole and q.past_outer), "the little ones of a %s that split inside a breach stay inside (%d)" % [id, kids.size()])
+	E.clear()
+
+func t_ledge() -> void:   # a dodge off a boulder or down the steepest hills: he falls, he is not set down at once (a ram's longest step is 1.75 m, CapMove follows a slope to 0.6 of it: 1.05)
+	E.clear(); C.arms.set_main(C, "blade", 0); var worst := 0.0; var n := 0   # (on foot and as an automaton, whose ram covers 1.5 m a step)
+	var tops := []
+	for s in W.solids._g.values():
+		for o in s: if o[8] and o[7] > 1.2 and o[2] > 0.8 and not tops.has(o): tops.append(o)
+	for o in tops.slice(0, 12):
+		for k in 4: worst = maxf(worst, _dive(o[0], o[1], k * TAU / 4.0, o[6] + o[7])); n += 1
+	for r: float in [100.0, 125.0, 145.0]:
+		for k in 24: worst = maxf(worst, _dive(sin(k * TAU / 24.0) * r, cos(k * TAU / 24.0) * r, k * 2.4)); n += 1
+	ok(worst < 1.1, "%d dodges off boulders and down hills: %.2f m down in one step at most" % [n, worst])
+
+func _dive(x: float, z: float, a: float, y := NAN) -> float:
+	put(x, z, a)
+	if not is_nan(y): C.y = y
+	step(3); C.inp.move = Vector2(0, 1); var w := 0.0
+	C.act = { kind = "dodge", t = 0.0, dur = 0.42, dx = sin(a), dz = cos(a), dist = 8.0, last = 0.0, ram = true, victims = {} }   # (an automaton's ram, 1.5 m a step)
+	for i in 14:
+		var p: float = C.y; C.step(1.0 / 30.0, 1.0 / 30.0); C.inp.move = Vector2(0, 1); w = maxf(w, p - C.y)
+	return w
+
+func t_mended() -> void:   # a breach mends around him: he is eased out of the stone, not thrown
+	E.clear(); C.arms.set_main(C, "blade", 0)
+	var Wl := root.get_node("Walls"); var worst := 0.0; var out := 0; var n := 0
+	if Wl.segs.is_empty(): ok(false, "the castle has wall segments"); return
+	for k in 7:
+		var sg: Dictionary = Wl.segs[k % Wl.segs.size()]; var r: float = lerpf(Wl.wall_r() - 0.45, Cs.wall_r() + 0.4, k / 6.0)
+		sg.hole = true; put(cos(sg.a) * r, sin(sg.a) * r, 0.0); step(4); if C.cap_in: n += 1
+		sg.hole = false
+		for i in 40:
+			var p := at(); C.step(1.0 / 30.0, 1.0 / 30.0); worst = maxf(worst, at().distance_to(p))
+		if at().length() > Cs.wall_r() + 0.6: out += 1
+	ok(n == 7 and out == 7 and worst < 0.5, "a breach that mends around him eases him out (%.2f m in a step at most; %d stood in it, %d of 7 got out)" % [worst, n, out])

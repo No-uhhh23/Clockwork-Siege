@@ -27,9 +27,9 @@ func setup(u: Node, nxt: int) -> void:
 	board = Control.new(); board.size = BOARD; board.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(board)
 	var m := TextureRect.new(); m.texture = load("res://assets/ui/map/land.webp"); m.size = BOARD; m.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.add_child(m)
 	_path = Curve2D.new()
-	for i in SPOTS.size():
-		var t := (SPOTS[mini(i + 1, SPOTS.size() - 1)] - SPOTS[maxi(i - 1, 0)]) / 6.0
-		_path.add_point(SPOTS[i], -t, t)
+	for i in SPOTS.size() - 1:
+		for j in 20: _path.add_point(_wind(i, j / 20.0))
+	_path.add_point(SPOTS[-1])
 	_ink = Control.new(); _ink.size = BOARD; _ink.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ink.draw.connect(_draw_road); board.add_child(_ink)
 	for i in SPOTS.size(): _node(i)
 	_card_frame()
@@ -38,6 +38,13 @@ func setup(u: Node, nxt: int) -> void:
 		var ng := Kit.btn("New Game+ %d" % (Save.ngp() + 1), "m_restart", func(): ui.ngp_ask(ui.campaign, ui.campaign), "BtnGold", 20); ng.position = Vector2(232, 968); ng.custom_minimum_size.y = 52; board.add_child(ng)
 	resized.connect(_fit); _fit()
 	pick(next_i if next_i >= 0 else open_n - 1)
+
+## the road from realm k to the next, t = 0..1: a curve through the realms that winds a little (the same sum as in campaign_map.py)
+static func _wind(k: int, t: float) -> Vector2:
+	var p0 := SPOTS[maxi(k - 1, 0)]; var p1 := SPOTS[k]; var p2 := SPOTS[k + 1]; var p3 := SPOTS[mini(k + 2, SPOTS.size() - 1)]
+	var a := p2 - p0; var b := 2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3; var c := 3.0 * p1 - p0 - 3.0 * p2 + p3
+	var v := (a + 2.0 * b * t + 3.0 * c * t * t).normalized()
+	return 0.5 * (2.0 * p1 + a * t + b * t * t + c * t * t * t) + Vector2(-v.y, v.x) * sin(PI * t) * (13.0 * sin(6.0 * t + k * 2.1) + 7.0 * sin(17.0 * t + k * 1.3))
 
 func _fit() -> void:
 	var k := minf(size.x / BOARD.x, size.y / BOARD.y)
@@ -105,7 +112,7 @@ func _draw_node(b: Button, i: int, R: float, boss: bool) -> void:
 			b.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -s - 3), q + Vector2(s + 3, 0), q + Vector2(0, s + 3), q + Vector2(-s - 3, 0)]), dark)
 			b.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -s), q + Vector2(s, 0), q + Vector2(0, s), q + Vector2(-s, 0)]), Color("#ffd24a") if full else Color("#5d5146"))
 	if won(i): _badge(b, c + Vector2(R * 0.72, -R * 0.72), "m_check", Color("#b8291f"), Color("#fff1dc"))
-	elif lock: b.draw_texture_rect(Kit.tex("m_lock"), Rect2(c - Vector2(17, 17), Vector2(34, 34)), false, Color("#d9ccb0"))
+	elif lock: _badge(b, c + Vector2(R * 0.72, -R * 0.72), "m_lock", Color("#4a3d32"), Color("#d9ccb0"))
 	if i == next_i:   # a war banner planted at the next realm
 		var p := c + Vector2(R * 0.55, -R * 0.62); var w := PackedVector2Array(); var top := p + Vector2(0, -78)
 		b.draw_line(p, top, dark, 7.0, true); b.draw_line(p, top, Color("#8a5a2a"), 3.5, true)
@@ -127,7 +134,7 @@ func play(i: int) -> void:
 # ---------------- the card ----------------
 func _card_frame() -> void:
 	var p := PanelContainer.new(); p.position = Vector2(64, 56); p.custom_minimum_size = Vector2(500, 0)
-	var sb := Kit._box(Color(0.07, 0.045, 0.032, 0.94), Color("#cf9438"), 2, 10, Vector4(18, 16, 18, 16)); sb.shadow_color = Color(0, 0, 0, 0.45); sb.shadow_size = 16
+	var sb: StyleBox = Kit.Frame.menu(Kit.Frame.GILT, Color("#b8291f"), Vector4(24, 24, 24, 20))
 	p.add_theme_stylebox_override("panel", sb); card = Kit.vbox(8); p.add_child(card); board.add_child(p)
 
 func pick(i: int) -> void:

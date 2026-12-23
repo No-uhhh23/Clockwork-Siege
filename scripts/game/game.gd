@@ -38,6 +38,7 @@ var hit_stop_t := 0.0
 var up_freeze: Variant = null   # {t, T}: a tower rebuilding itself before the camera holds time (V6.2 batch 53)
 var up_hold := false
 var feats: RefCounted            # scripts/game/feats.gd: his streak, the wave held
+var dares: RefCounted            # scripts/game/dares.gd: one small thing to try, every second wave
 var slow_mo_t := 0.0
 var slow_mo_k := 1.0
 var slow_mo_dur := 0.0
@@ -67,6 +68,7 @@ func _ready() -> void:
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
 	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
 	feats = load("res://scripts/game/feats.gd").new()
+	dares = load("res://scripts/game/dares.gd").new()
 	for h in [["SimHalfB", -200000, _half_b],
 			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()], ["PaceEnd", 1 << 29, _pace_end]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
@@ -119,12 +121,20 @@ func _loading_up() -> bool: return is_instance_valid(loading) and loading.busy()
 ## the first battle of a session starts behind the loading screen too: after an update its first frames compile shaders
 var _covered := false
 func _cover() -> void:
-	if _covered or is_instance_valid(loading) or not KsLoading.wanted(get_tree()): return
-	_covered = true
-	loading = KsLoading.new(); loading.name = "Loading"; add_child(loading)
-	warm.hold = true
+	var on := is_instance_valid(loading)
+	if not KsLoading.wanted(get_tree()) or (on and loading.realm < 0) or (_covered and not on): return
+	if not on: loading = KsLoading.new(); loading.name = "Loading"; add_child(loading)
 	loading.in_view.connect(func(): if state == "battle" and not story.on: Nb.do("Hud", "title_card"))   # its first showing passed unseen
+	if _covered: loading.uncover(); return
+	_covered = true
+	warm.hold = true
 	loading.reveal(_drawn_under(), warm)
+
+## the way into a realm: its picture is on the screen before the field is built (UI.start_battle waits for this)
+func loading_card(mi: int) -> void:
+	if is_instance_valid(loading) or not KsLoading.wanted(get_tree()): return
+	loading = KsLoading.new(); loading.name = "Loading"; loading.realm = mi; add_child(loading)
+	await loading.step(0.35)
 
 ## Every system that ticks itself in tests is stepped here instead (V6.2 SIM_SYS order).
 func _take_sim() -> void:

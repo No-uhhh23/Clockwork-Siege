@@ -189,8 +189,7 @@ func update(dt: float) -> void:
 		var pl := sqrt(px * px + pz * pz); var mx := CAP_MAX * (1.5 if pilot else 1.0) * dt
 		if pl > 1e-5:
 			var k := minf(1.0, mx / pl)
-			C.x += px * k; C.z += pz * k
-			if UN: UN.solid_push(C, cr)
+			C.x += px * k; C.z += pz * k   # (what stands there stops him in his own next step, CapMove; the troops' wider circles threw him 1 to 2 m)
 
 ## The foe-against-foe half in GDScript (the reference for KsCrowd.step_foes, and the fallback without the extension).
 func _foes(list: Array, dt: float) -> void:

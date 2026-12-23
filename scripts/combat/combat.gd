@@ -1018,6 +1018,7 @@ func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: flo
 			if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
 			else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.1, 0.16, 2 if k == 0 else 1])
 			if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
+		else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
 		damage(cur, d, dtype, src, {})
 		KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), from_tower and k < 3 and bool(src.get("possessed")), k == 0)
 		if st.size(): apply_effects(cur, src, st, fx, dtype)

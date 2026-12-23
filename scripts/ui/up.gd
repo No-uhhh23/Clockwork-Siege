@@ -101,9 +101,9 @@ static func _no_mouse(n: Node) -> void:
 static func act(ico: String, name: String, cb: Callable, key := "", col: Color = Kit.GOLD2, on := false) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_stylebox_override("normal", Kit._box(Color(col.darkened(0.75), 0.85) if on else Color(0.1, 0.07, 0.055, 0.9), Color(col, 0.8 if on else 0.3), 1, 8))
-	b.add_theme_stylebox_override("hover", Kit._box(Color(col.darkened(0.65), 0.95), col, 1, 8))
-	b.add_theme_stylebox_override("pressed", Kit._box(Color(col.darkened(0.6), 0.95), col, 1, 8))
+	b.add_theme_stylebox_override("normal", Kit.Frame.button(col.darkened(0.62) if on else Color("#33241b"), col.darkened(0.82) if on else Color("#18100c"), Color(col, 0.9 if on else 0.5)))
+	b.add_theme_stylebox_override("hover", Kit.Frame.button(col.darkened(0.5), col.darkened(0.76), col, Color(col, 0.35)))
+	b.add_theme_stylebox_override("pressed", Kit.Frame.button(col.darkened(0.85), col.darkened(0.7), col, Color(0, 0, 0, 0), true))
 	var h := Kit.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER
 	if ico != "": h.add_child(Kit.icon(ico, col, 24))
 	if name != "": h.add_child(text(name, 17, Kit.PAPER))

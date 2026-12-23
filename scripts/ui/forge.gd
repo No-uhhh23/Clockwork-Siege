@@ -28,6 +28,9 @@ var _meter: Control
 var _scene: Control
 var _piece: TextureRect
 var _ham: TextureRect
+var _glow: GradientTexture2D
+var _pic: Texture2D = load("res://assets/ui/forge/smithy.webp")
+const PIC := Vector2(1360, 600); const TOP := Vector2(680, 184); const ZOOM := 1.28   # smithy.webp, and the middle of the anvil's face in it
 var _word: Label
 var _pips: HBoxContainer
 var _head: VBoxContainer
@@ -48,15 +51,16 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH; grow_vertical = Control.GROW_DIRECTION_BOTH
 	custom_minimum_size = Vector2(680, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.05, 0.04, 0.97); sb.border_color = Color("#ff8a4a", 0.7); sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10); sb.content_margin_left = 30; sb.content_margin_right = 30; sb.content_margin_top = 22; sb.content_margin_bottom = 22
-	sb.shadow_color = Color(1, 0.45, 0.15, 0.25); sb.shadow_size = 24
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", _frame(false))
+	var g := Gradient.new(); g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)]); g.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+	_glow = GradientTexture2D.new(); _glow.gradient = g; _glow.fill = GradientTexture2D.FILL_RADIAL; _glow.fill_from = Vector2(0.5, 0.5); _glow.fill_to = Vector2(1.0, 0.5); _glow.width = 128; _glow.height = 128
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_body = Kit.vbox(10)
 	add_child(_body)
 	_start()
+
+static func _frame(master: bool) -> StyleBox:
+	return Kit.Frame.menu(Color("#ffcf6a") if master else Color("#d9823e"), Color("#ffcf6a") if master else Color("#ff6a24"), Vector4(30, 26, 30, 24))
 
 func _start() -> void:
 	Kit.clear(_body)
@@ -68,11 +72,11 @@ func _start() -> void:
 	for d in UI.gear_diffs(sl): g.add_child(d)
 	_body.add_child(g)
 	# the scene: fire, anvil, the glowing piece, the hammer, sparks
-	_scene = Control.new(); _scene.custom_minimum_size = Vector2(0, 190); _scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene = Control.new(); _scene.custom_minimum_size = Vector2(0, 300); _scene.clip_contents = true; _scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene.draw.connect(_draw_scene)
-	_piece = Kit.icon(Armory.ICO[sl], Color.WHITE, 64); _piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ham = Kit.icon("a_maul", Color("#d9cbb2"), 72); _ham.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ham.pivot_offset = Vector2(56, 60)
+	_piece = Kit.icon(Armory.ICO[sl], Color.WHITE, 92); _piece.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; _piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ham = TextureRect.new(); _ham.texture = load("res://assets/ui/forge/hammer.webp"); _ham.flip_h = true; _ham.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _ham.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ham.size = Vector2(190, 190); _ham.pivot_offset = Vector2(154, 154); _ham.rotation = -0.28
 	_word = Kit.label("", 34, Kit.GOLD2, Kit.serif_b); _word.mouse_filter = Control.MOUSE_FILTER_IGNORE; _word.modulate.a = 0
 	_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for k in [_piece, _ham, _word]: _scene.add_child(k)
@@ -82,7 +86,7 @@ func _start() -> void:
 	_body.add_child(_meter)
 	_pips = Kit.hbox(10); _pips.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in int(T.strikes):
-		var d := Panel.new(); d.custom_minimum_size = Vector2(22, 22); d.add_theme_stylebox_override("panel", _pip_box(Color(1, 1, 1, 0.08)))
+		var d := Panel.new(); d.custom_minimum_size = Vector2(24, 24); d.add_theme_stylebox_override("panel", _pip_box(Color(1, 1, 1, 0.08)))
 		_pips.add_child(d)
 	_body.add_child(_pips)
 	var msg := Kit.rich("[center]Press [key]Space[/key] or click when the spark is in the gold[/center]", 20)
@@ -131,48 +135,42 @@ func _process(dt: float) -> void:
 	if _scene:
 		var W := _scene.size.x
 		var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 6.0
-		_piece.position = Vector2(W / 2 - 32, 56) + off
-		_piece.modulate = Color(1.0, 0.75, 0.5).lerp(Color(1.6, 1.4, 1.0), heat)
-		_ham.position = Vector2(W / 2 + 24, 6) + off
+		var a := Vector2(W / 2, TOP.y * W / PIC.x * ZOOM)
+		_piece.size = Vector2(92, 92); _piece.position = a - Vector2(46, 74) + off
+		_piece.modulate = Color(1.0, 0.42, 0.16).lerp(Color(1.9, 1.5, 0.85), heat * (0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.011)))
+		_ham.position = a + Vector2(134, -22) - _ham.pivot_offset + off
 		_word.position = Vector2(0, 2); _word.size.x = W
 		_scene.queue_redraw()
 	if _meter: _meter.queue_redraw()
 
 func _draw_scene() -> void:
-	var W := _scene.size.x
-	var cx := W / 2
-	# the forge's glow
-	for i in 5:
-		_scene.draw_circle(Vector2(cx, 130), 120.0 - i * 20.0, Color(1, 0.35 + i * 0.08, 0.1, 0.04 + 0.05 * heat))
-	# the anvil (V6.2's svg path, 220x96 box)
-	var k := 1.05
-	var o := Vector2(cx - 110 * k, 110)
-	var P := PackedVector2Array()
-	for q in [[8, 10], [178, 10], [205, 14], [214, 24], [190, 30], [160, 32], [150, 52], [154, 60], [162, 64], [170, 86], [54, 86], [62, 64], [70, 60], [74, 52], [66, 32], [30, 32], [14, 26]]:
-		P.append(o + Vector2(q[0], q[1]) * Vector2(k, 0.7))
-	_scene.draw_colored_polygon(P, Color("#2a2622"))
-	_scene.draw_polyline(P + PackedVector2Array([P[0]]), Color("#4a4238"), 2, true)
-	_scene.draw_line(o + Vector2(14, 12) * Vector2(k, 0.7), o + Vector2(176, 12) * Vector2(k, 0.7), Color(1, 0.8, 0.6, 0.3), 2)
-	# hot piece glow
-	_scene.draw_circle(Vector2(cx, 88), 30, Color(1, 0.55, 0.2, 0.25 * heat))
+	var W := _scene.size.x; var k := W / PIC.x * ZOOM; var a := Vector2(W / 2, TOP.y * k); var t := Time.get_ticks_msec() * 0.001
+	var off := Vector2(0, 3.0 * _shake * sin(t * 90.0))
+	_scene.draw_texture_rect(_pic, Rect2(off + Vector2((W - PIC.x * k) * 0.5, 0), PIC * k), false)
+	var fl := 0.5 + 0.3 * sin(t * 7.3) * sin(t * 3.1) + 0.2 * sin(t * 17.0)   # the fire breathes, flares at a blow
+	_scene.draw_texture_rect(_glow, Rect2(a + Vector2(-W * 0.42, -60), Vector2(W * 0.84, 230)), false, Color(1, 0.36, 0.08, 0.16 + 0.10 * fl + 0.22 * _shake))
+	for q in [[130.0, Color(1, 0.38, 0.08, 0.55)], [70.0, Color(1, 0.72, 0.3, 0.7)]]: _scene.draw_texture_rect(_glow, Rect2(a - Vector2(q[0], q[0] * 0.8 + 26), Vector2(q[0] * 2.0, q[0] * 1.6)), false, Color(q[1], q[1].a * (0.25 + 0.75 * heat)))
+	var d := Color(0.045, 0.03, 0.022); var h := _scene.size.y   # its edges sink into the frame
+	Kit.Paint.quad(_scene, Rect2(0, 0, 60, h), Color(d, 1), Color(d, 0), Color(d, 0), Color(d, 1)); Kit.Paint.quad(_scene, Rect2(W - 60, 0, 60, h), Color(d, 0), Color(d, 1), Color(d, 1), Color(d, 0))
+	Kit.Paint.quad(_scene, Rect2(0, h - 60, W, 60), Color(d, 0), Color(d, 0), Color(d, 1), Color(d, 1)); Kit.Paint.quad(_scene, Rect2(0, 0, W, 40), Color(d, 1), Color(d, 1), Color(d, 0), Color(d, 0))
+	_scene.draw_rect(Rect2(1, 1, W - 2, h - 2), Color(Kit.Frame.GILT, 0.45), false, 2.0)
 	for s in _sparks:
-		var a: float = 1.0 - s.t / 0.75
-		_scene.draw_line(s.p, s.p - s.v * 0.025, Color(s.col, a), 2.5)
+		var u: float = 1.0 - s.t / 0.75
+		_scene.draw_line(s.p, s.p - s.v * 0.045, Color(s.col, u * 0.35), 5.0, true); _scene.draw_line(s.p, s.p - s.v * 0.035, Color(s.col, u), 2.0, true)
 
 func _draw_meter() -> void:
-	var W := _meter.size.x; var H := _meter.size.y
-	var r := Rect2(0, 8, W, H - 16)
-	_meter.draw_rect(r, Color(0.02, 0.015, 0.01, 0.9))
-	var gw := w * float(T.good)
-	_meter.draw_rect(Rect2((c - gw / 2) * W, 8, gw * W, H - 16), Color(1, 0.69, 0.38, 0.35))
-	_meter.draw_rect(Rect2((c - w / 2) * W, 8, w * W, H - 16), Color("#ffd27a"))
-	_meter.draw_rect(r, Color(1, 0.8, 0.5, 0.4), false, 1)
-	var x := p * W
-	_meter.draw_rect(Rect2(x - 3, 0, 6, H), Color("#fff4d8"))
-	_meter.draw_circle(Vector2(x, H / 2), 9, Color(1, 0.9, 0.6, 0.5))
+	var W := _meter.size.x; var H := _meter.size.y; var r := Rect2(6, 9, W - 12, H - 18)
+	Kit.Paint.bar(_meter, r, 0.0, 0.0, Color.BLACK, 0, Color("#c99a48"))
+	var X := func(q: float) -> float: return r.position.x + 6.0 + clampf(q, 0.0, 1.0) * (r.size.x - 12.0)
+	var gw := w * float(T.good); var y := r.position.y + 1.0; var h := r.size.y - 2.0
+	for z in [[gw, Color("#d9742c"), Color("#6a2a10")], [w, Color("#fff0b8"), Color("#e09a2c")]]:
+		var x0: float = X.call(c - z[0] / 2.0); var x1: float = X.call(c + z[0] / 2.0); Kit.Paint.quad(_meter, Rect2(x0, y, x1 - x0, h), z[1], z[1], z[2], z[2])
+	var x: float = X.call(p); var on := absf(p - c) <= w / 2.0
+	_meter.draw_texture_rect(_glow, Rect2(x - 30, H / 2 - 30, 60, 60), false, Color(1, 0.85, 0.5, 0.95 if on else 0.55))
+	_meter.draw_rect(Rect2(x - 2, 2, 4, H - 4), Color("#fffbe8")); Kit.Paint.gem(_meter, Vector2(x, H / 2), 9.0, Color("#fffbe8") if on else Color("#ff9a3c"))
 
 func _spark(count: int, col: Color) -> void:
-	var o := Vector2(_scene.size.x / 2, 92)
+	var o := Vector2(_scene.size.x / 2, TOP.y * _scene.size.x / PIC.x * ZOOM - 14)
 	for i in count:
 		var a := -PI * (0.1 + randf() * 0.8)
 		var v := 120.0 + randf() * 220.0
@@ -185,9 +183,10 @@ func strike() -> void:
 	var q := 2 if d <= w / 2 else 1 if d <= w * float(T.good) / 2 else 0
 	res.append(q)
 	var tw := create_tween()
-	tw.tween_property(_ham, "rotation", -0.9, 0.07)
-	tw.tween_property(_ham, "rotation", 0.25, 0.06)
-	tw.tween_property(_ham, "rotation", 0.0, 0.2)
+	tw.tween_property(_ham, "rotation", 0.10, 0.07).set_ease(Tween.EASE_OUT)   # up, down on the piece, a small rebound
+	tw.tween_property(_ham, "rotation", -0.86, 0.06).set_ease(Tween.EASE_IN)
+	tw.tween_property(_ham, "rotation", -0.2, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(_ham, "rotation", -0.28, 0.1)
 	get_tree().create_timer(0.13, true, false, true).timeout.connect(func(): _landed(q))
 
 func _landed(q: int) -> void:
@@ -236,8 +235,7 @@ func _finish(quick: bool, tq := 0, master := false) -> void:
 	var sub := "" if quick else ("%d perfect: the piece is now %.1f%% stronger for good" % [res.count(2), (Armory.temper_k(S) - 1.0) * 100.0]) if tq else "Forged, with no bonus this time"
 	_body.add_child(_header("Masterwork" if master else "Upgraded" if quick else "Forged", "%s, level %d" % [str(Armory.equipped(sl).get("name", nm)), int(S.u)], sub))
 	if master:
-		var sb: StyleBoxFlat = get_theme_stylebox("panel").duplicate(); sb.border_color = Color("#ffd27a"); sb.shadow_color = Color(1, 0.8, 0.3, 0.45)
-		add_theme_stylebox_override("panel", sb)
+		add_theme_stylebox_override("panel", _frame(true))
 	if new_look:
 		var names: Array = KsData.table("armor_set_name")
 		var row := Kit.hbox(12); row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -266,8 +264,7 @@ func _finish(quick: bool, tq := 0, master := false) -> void:
 
 func again() -> void:
 	Nb.sfx("ui")
-	var sb: StyleBoxFlat = get_theme_stylebox("panel").duplicate(); sb.border_color = Color("#ff8a4a", 0.7); sb.shadow_color = Color(1, 0.45, 0.15, 0.25)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", _frame(false))
 	_start()
 
 func close() -> void:

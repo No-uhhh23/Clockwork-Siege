@@ -1,7 +1,7 @@
 extends SceneTree
 ## Arrows, bolts and spears that missed: they stand in the field, no more than Ground.STUCK of a kind, and sink away; a storm of hits can't fill the mark ring.
 ##   godot --headless --path . --script tests/shafts_test.gd     (SHAFTS PASS / FAIL, 10 s)
-## Picture: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/shafts_test.gd -- --shots=/tmp/shots   (field.jpg: one of each, and each kind's mark)
+## Picture: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/shafts_test.gd -- --shots=/tmp/shots   (field.jpg: one of each, and each kind's mark; spills.jpg: blood and frost side by side)
 class Fake extends RefCounted:
 	var kind := ""; var vx := 0.0; var vy := 0.0; var vz := 0.0; var scl := 1.0; var src = null; var manual := true; var radius := 0.2
 
@@ -33,7 +33,13 @@ func _init() -> void:
 		for j in 36: F.update(0.0166)
 		RenderingServer.render_loop_enabled = true
 		await process_frame; await process_frame; await process_frame
-		root.get_texture().get_image().save_jpg(shots.path_join("field.jpg"), 0.92); quit(); return
+		root.get_texture().get_image().save_jpg(shots.path_join("field.jpg"), 0.92)
+		RenderingServer.render_loop_enabled = false; Gr.clear(); F.clear()
+		for j in 12: Gr.leave("blood" if j < 6 else "shard", c.x - 3.6 + (j % 6) * 1.45, c.z - 0.9 + (j / 6) * 1.9, 1.5)
+		for j in 90: F.update(0.0166)
+		RenderingServer.render_loop_enabled = true
+		await process_frame; await process_frame; await process_frame
+		root.get_texture().get_image().save_jpg(shots.path_join("spills.jpg"), 0.92); quit(); return
 	for j in 300: land.call(["arrow", "bolt", "spear"][j % 3], c.x + randf() * 8, c.z + randf() * 8)
 	for k in ["arrow", "bolt", "spear"]:
 		if Gr._shafts.get(k, {}).get("at", []).size() != Gr.STUCK: bad.append("%s: %d stand, not %d" % [k, Gr._shafts.get(k, {}).get("at", []).size(), Gr.STUCK])

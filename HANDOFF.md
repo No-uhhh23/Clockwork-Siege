@@ -1641,6 +1641,7 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Launch sounds** skyCall (lightning hammer) and wispGo (fox-fire), which were silent at the tower: `tools/sfx/sounds_hits.py`.
 - **Marks**: `Ground.leave` = the mark by shot kind; `Ground.struck` = the shot that hit a foe marks the ground behind it. Other towers' hits share 7 marks a second (STRUCK),
   so craters are not pushed out of the ring.
+- Blood has three drawings and frost two in the atlas (Ground.ALT, picked at random, stretched a little), so a row of them never looks stamped: `tools/fx/fx_tex.py atlas`.
 - **Stuck shafts**: `Ground.stick`: arrows, bolts, spears that miss stand 9 s, then sink; 40 a kind (STUCK), one draw a kind, none on Lite.
 - **Round shots** (orb, fireball, shell, pellet, bomb, great shell, boulder) are smooth bodies from `tools/models/smooth_shots.gd` (they were 20- and 80-sided dice). Rerun it if the
   V6.2 export is ever run again.
@@ -1649,7 +1650,9 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Chains of bursts** (blood blooms: Crimson Tide, Blood Moon; Ash's explosions): every burst set off by a kill goes through `Combat.chain_burst`: 5 a step at once, 30 more wait their
   turn, so a chain rolls through the crowd instead of taking 200 ms in one step. The moon lance fires at most twice a second. Send any new "on kill, burst" effect through it.
 - Tests: `tests/muzzle_test.gd` (every shooting form and vow, by itself and by hand: heard, seen at the muzzle, does damage, marks the ground; `--part=0/4`; pictures with `--shots`),
-  `tests/shafts_test.gd` (caps and fading).
+  `tests/shafts_test.gd` (caps and fading), `tests/troop_shots_test.gd` (the 38 kinds of barracks men who shoot; `--part=0/2`).
+- **Barracks men**: a gun without `proj` in the data (teppo's line) and ninja stars played the magic "cast"; now the rifle and capStar. The lightning men's first stroke marks the ground.
+  In data/towers.json teppo's `parent` (bushi) is not the form that offers it (yari does): walk `next`, not Possess.form_path, to reach a barracks form in a test.
 
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
@@ -1867,7 +1870,18 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   at once). He may change weapon while driving: the automaton keeps its gun. The camera stays under a bridge with him. Flung rabbits end their hop, so they land on the ground.
 - Cost: his movement 0.13 ms a frame with 400 foes round him. First waves alone (captain_campaign --solo, 8 seeds): held 5 of 8, before 4 of 8, so no harder.
 - A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
-- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
+- **Second round (Dec 23, after the overnight stress hunts)**. He jumped 1-1.8 m in one step near the castle for two reasons: the outer ring put him clear of its stone at once
+  when he came down inside it (`CapMove._ring`: now at `SHOVE` m/s, like `_push`), and `Crowd.update` ran the troops' `solid_push` on him whenever a foe touched him, which knows whole
+  groves as one circle (up to 5.9 m). **Only CapMove moves him out of things.** The castle wall also stops him while he leads a squad. A dash into a bank in mid-air follows it (`settle`).
+- Foes: the little ones of a foe that splits inside a breach stay inside (`spill_kids` hands on `in_hole`, `past_outer`, `hole_k`; they used to hop back out through the wall). A foe bends
+  toward a breach over half a second (`Castle.HOLE_EASE`, the same number in `ks_foe_step.cpp ease_hole`): at once, it skipped 2 m sideways. A piloted automaton
+  passes between tree trunks (`KsSolids.SLIM`, `SLIM_BODY`).
+- An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
+- A breach that mends while he stands in it eases him out of the wall (`Captain._in_t`); being more than 2 m deep used to put him outside at once.
+- Open, seen once by the critic: the captain hops 1.31 m up or down in one step during a dodge on the far hills (realm 8, about 135 m from the castle). Not looked into; `CapMove.height` lets a dash climb up to 1.1 of its step, so a long one up a steep bank could do it.
+- Open, seen by the hunts: an inu inside the castle near (-7, 1.4) (`--realm=8 --wave=20 --lv=30 --secs=70 --seed=4`, about 2 of 15 runs); a tsukiusagi 6.1 m in the air at (32.8, 31.9), realm 10 wave 42, once.
+- Known and older: a foe hammered while it is still popping out of its parent can skip once (kohitsuji, 2.6 m; `glitch_hunt --realm=9 --wave=38 --lv=55 --secs=70 --seed=55`; cause not found); now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
+- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach,ledge,mended`.
 
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
 Noah asked for rounds of improvements that make the first hour more fun, each checked by a critic. Round 1:
@@ -1886,6 +1900,74 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
 - **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
   `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
   by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
+- **Dares** (round 3; `scripts/game/dares.gd` = `Game.dares`, `scripts/hud/dare_hud.gd` under the top strip): from wave 4 on, every second wave, one small thing that changes how
+  he fights: foes from inside a tower, from 3 different towers, with a jump attack, 3 parries, or (never twice running) help bring down a giant when one comes (a quarter of its life by his own hand, or the last blow). Only what he can do
+  with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.
+  One voice at a time: hidden while First Steps, a tip or the goal line speaks. Add one: a line in DARES, ORDER, `can()`, `_offer`'s need and `_broke`. Test: `tests/dares_test.gd` (`--out=` takes pictures in a window).
+
+## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
+List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
+- scripts/ui/paint.gd draws the HUD's plates, framed bars, ribbons and gems from coloured quads (no textures). `Kit.on_world(c)` puts a soft dark
+  plate under text on the 3D view; no outlines any more (they hollowed the thin letters). `on_world(c, false)`: it already lies on a plate or panel.
+- One castle bar: the strip at the top, jade, red only under 35%. The vitals keep a hidden castle row, only for its hit pulse.
+- Boss bars: scripts/hud/boss_bar.gd. Who has one is looked up every sixth frame. A giant is named by its coming banner, then by its bar.
+- Foe bars are one picture (assets/ui/hud/foe_bar.png), hearts and switches SVGs: all from tools/ui/hud_art.py. Load them with load(), not preload:
+  an autoload that preloads a picture not yet imported doesn't compile on the first start.
+- The three fonts got their own long vowels (tools/ui/font_macrons.py). The tower bar's numbers are the plots' keys (they were the order of building: wrong keys).
+- Measured with 400 hurt foes, headless: HUD step + foe bars 1.69 ms a frame, 1.86 before.
+- Pictures: tests/hud_shots.gd (vulkan; --size=3840x2160, --only=foot,wave,fight,giant,break,tower,castle,menu,pause).
+- Known, older than this work: tests/glitch_hunt.gd --realm=12 --wave=48 --lv=80 --seed=6 finds the captain jumping 1-1.7 m in one step (6 of 6 runs
+  on godot a2686ab), and --realm=8 --wave=35 now and then a dodge under a steep slope.
+
+## The second 100: castle, buildings, birds (items 39, 80-98, same thread, Dec 23, 2026)
+Pictures: project files port/world2/castle/.
+- **Castle light**: shaders/ks_castle_holes.gdshader finds the panes by colour (#120d0b, rough 0.9) and lights them like oiled paper with lamps behind (`lamp`,
+  per realm in castle_view.gd LAMP): rooms differ, the light breathes, now and then a shape walks past. The stage files are untouched.
+- **Life round the castle**: castle_view.gd `_liven`: smoke over the forge (ks_hearth.gdshader) and pigeons that leave the roof and come back. scripts/world/birds.gd
+  (KsBirds, one MultiMesh a flock, moved in the shader) also flies a far flock over every realm. Off on Low and Lite (World.set_tier).
+- **Buildings** (tools/world/scenery.gd): thatch in courses, round tiles laid down the slope (`rolls`), shoji with lower boards and lamps, mud walls that crumble in heaps
+  with laths showing, singed ropes in the fire realms. Homes in the Fallen City stand in the same streets as their ruins (COUNTRY in world.gd).
+- **Towers**: round roof ends and lanterns with a glowing belly (tower_kit.js); no moss on plots in the fire realms (`v_wet` in ks_tower.gdshaderinc).
+
+## The second 100: menus and campaign map (items 18-31, same thread, Dec 23, 2026)
+Pictures: project files port/world2/menus/.
+- **scripts/ui/frame.gd** (`Kit.Frame`) draws every button and big menu frame sharp at any size: `Frame.button(top, foot, edge, glow, sunk, fittings)` and
+  `Frame.menu(edge, gem)`. It is a StyleBox: use it with add_theme_stylebox_override. Small cards inside a menu still use Kit._box / Up.box.
+- **scripts/ui/results.gd**: Victory and Defeat over the whole screen: `head`, `crests`, `numbers` (count up), `growth`, `buttons`; UI.victory / UI.defeat decide the facts.
+- What a player doesn't have yet is shown as a dark shape (codex, weapons, throwables, charms, relics, gear), never as a padlock with a sentence.
+- **The Forge** stands on pictures photographed from meshes: tools/ui/forge_pic.gd (needs vulkan) makes assets/ui/forge/smithy.webp and hammer.webp.
+- **Map**: tools/ui/campaign_map.py paints mountains (`massif`), rivers (`river`) and the fire mountain. The road winds by one sum that is written twice:
+  there and in KsCampaign._wind. Change both.
+- Pictures of every menu: tests/ui_shots.gd (--size=WxH, --only=victory,defeat,pause,codex,charms,weapons,forge,campaign,...).
+- Entering a realm shows its own picture over the whole screen (KsLoading.realm, Game.loading_card) while it is built, then lifts it away.
+  Test, in a window: `tests/realm_card_test.gd -- --loading` (REALM CARD PASS).
+
+## The second 100: land, water, plants, sky
+- **The jungle's horizon**: low hills (half the ring's points) with 20 families of limestone towers standing in them (`peaks.gd _karst`: pale cliffs, woods painted
+  on crowns and ledges as low land). `peaks.gd -- --only=<region>` rebuilds one ring.
+- **Open: the thin dark line along the foot of the hills** (the ink of a hill's own crest). It goes away when `ks_ground` marks its pixels (`stencil_mode write, compare_always, 1;`,
+  `render_priority` 1) and `ink.gdshader` skips them (`stencil_mode read, compare_not_equal, 1;`): commit 93557ae. Left out: 8% dearer in software Vulkan (645 to 700 ms) and never
+  timed on a real card, where a stencil write is normally close to free. Time it on one, then put it in.
+- **Compatibility renderer**: a MultiMesh with custom data but no `use_colors` gets the custom data multiplied into `COLOR`. This made the meadow black and
+  white there. The meadow keeps its blade data in UV2, the birds send white; a new instanced shader that reads `COLOR` must do one or the other.
+- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) inside the same round as before; beds, cracks, lichen are `ks_rock`'s.
+- **Water** (`ks_water`): ponds know their radius (UV2.y) and carry five carp drawn in the shader (spring, autumn, jungle), mirror dark banks low down (`bank_col`),
+  no white rim. Lava = two sizes of crust plates with fire in the gaps. Ice = few cracks of very different width.
+- **Ground** (`ks_ground`): earth frays into turf, puddles with soaked margins, shingle only round `ponds[6]`, furrows in the raked court, ash drifts in the fire realms,
+  uneven beds on cliffs, `woods`/`wood2` = the forests on the far grids (`World.WOODS`). `World._gather()` draws far trees, ferns and tall grass together into groves
+  and drifts BEFORE KsSolids reads them.
+- **Plants** (`tools/world/flora.gd`, `leaf_tex.py`): the leaf atlas is now 4 x 3 cells (1024 x 768; a cell is 1/4 x 1/3; `meadow.gd` and both shaders know it). `_flower` = one per realm.
+  Plants lower than his knee no longer thin out into dots (`see`).
+- **Sky** (`ks_sky`): the high layer lies on a lower dome (nothing rushes out of one point) and curves; the heaped clouds take their light from a blurred copy; fire realms light their smoke from below.
+- **Ruined walls** (`scenery.gd wall`): random bites, crumbling edges, clay core and bamboo lattice above the plaster.
+- **CapShadow**: a faint pool plus a dark spot under each foot that fades as it lifts.
+- **Realm pictures**: `realm_N.webp` 960 wide (cards), `view_N.webp` 1920 wide (loading card, lossy import). Reshoot after land or sky changes: `visual_tour.gd -- --views=castle --size=1920x1080`.
+- Rivers: `ks_water` lets spits of mud through where the bed is shallow, small stones are round below (`stone()`'s `low`), tall grass leans over the edge (`_dress_shores`). The court's kerb stones differ in width, some sunk.
+- **A tower rises** (`Towers._up_pose`): the old body sinks whole, the new one is screwed up out of the plot, stops at `UP_STOP` and shivers; nothing is stretched. The gold number runs up to the purse, 20 times a second.
+- **If it ever feels slow at 4K, trim the plants near the camera first** (`_grass()` in `flora.gd`: plumes and stalks per clump). Not measured on the RTX 3060 Ti.
+  400 foes, 16 towers, realm 9: 2631k triangles (before 2622k), shadows 3744k (3691k).
+- Snow on the firs: atlas cell SNOW (9), a soft pillow per bough. Snowy boulders shade blue toward their sides.
+- Cost, software Vulkan 640x360, realm 1: field 678 ms (before 677), pond 761 (855); picture +41k triangles of 920k.
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
