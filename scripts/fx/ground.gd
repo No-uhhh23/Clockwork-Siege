@@ -115,6 +115,8 @@ func clear() -> void:
 	for kk in _shafts: var S: Dictionary = _shafts[kk]; S.at.clear(); S.q = 0; S.up = 0; S.mm.visible_instance_count = 0
 
 ## a mark on the ground. o: rot, life (s), tint, glow ([r,g,b] while hot), hot (s it glows), asp (stretch along its own x), y
+## marks drawn more than once, so that ten side by side don't look stamped: their cells in the atlas
+const ALT := {"blood": [5.0, 12.0, 13.0], "frost": [6.0, 14.0]}
 func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
 	if not _built(): return
 	var B := KsU.node("Battle")
@@ -145,8 +147,8 @@ func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
 	n = maxi(n, i + 1)
 	var k := i * 16
 	buf[k] = x; buf[k + 1] = y; buf[k + 2] = z; buf[k + 3] = size
-	buf[k + 4] = float(o.rot) if o.has("rot") else randf() * TAU; buf[k + 5] = float(C.GCELL.get(kind, 0)); buf[k + 6] = now; buf[k + 7] = float(o.get("life", 12)) * (0.9 + randf() * 0.2)
-	buf[k + 8] = T[0]; buf[k + 9] = T[1]; buf[k + 10] = T[2]; buf[k + 11] = float(o.get("asp", 1))
+	buf[k + 4] = float(o.rot) if o.has("rot") else randf() * TAU; buf[k + 5] = ALT[kind][randi() % ALT[kind].size()] if ALT.has(kind) else float(C.GCELL.get(kind, 0)); buf[k + 6] = now; buf[k + 7] = float(o.get("life", 12)) * (0.9 + randf() * 0.2)
+	buf[k + 8] = T[0]; buf[k + 9] = T[1]; buf[k + 10] = T[2]; buf[k + 11] = float(o.asp) if o.has("asp") else 0.82 + randf() * 0.4 if ALT.has(kind) else 1.0
 	buf[k + 12] = float(G[0]) if G is Array else 0.0; buf[k + 13] = float(G[1]) if G is Array else 0.0; buf[k + 14] = float(G[2]) if G is Array else 0.0
 	buf[k + 15] = float(o.get("hot", 1.6)) if G is Array else 0.0
 	dirty = true

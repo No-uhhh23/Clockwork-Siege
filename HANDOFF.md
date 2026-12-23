@@ -1641,6 +1641,7 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Launch sounds** skyCall (lightning hammer) and wispGo (fox-fire), which were silent at the tower: `tools/sfx/sounds_hits.py`.
 - **Marks**: `Ground.leave` = the mark by shot kind; `Ground.struck` = the shot that hit a foe marks the ground behind it. Other towers' hits share 7 marks a second (STRUCK),
   so craters are not pushed out of the ring.
+- Blood has three drawings and frost two in the atlas (Ground.ALT, picked at random, stretched a little), so a row of them never looks stamped: `tools/fx/fx_tex.py atlas`.
 - **Stuck shafts**: `Ground.stick`: arrows, bolts, spears that miss stand 9 s, then sink; 40 a kind (STUCK), one draw a kind, none on Lite.
 - **Round shots** (orb, fireball, shell, pellet, bomb, great shell, boulder) are smooth bodies from `tools/models/smooth_shots.gd` (they were 20- and 80-sided dice). Rerun it if the
   V6.2 export is ever run again.
