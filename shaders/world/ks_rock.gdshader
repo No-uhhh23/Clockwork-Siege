@@ -41,14 +41,14 @@ void fragment() {
 	// cover: thick on what faces up, ragged at its edge, and holding on in the joints
 	float up = n.y + (a.a - 0.5) * 0.7 + (g - 0.5) * 0.35, cv = style == 1 ? smoothstep(0.42, 0.56, up) : smoothstep(0.55, 1.05, up + (1.0 - ao) * 0.35 + max(seam, crk) * 0.3);
 	cv *= cover.a * (1.0 - hot);
-	c = mix(c, cover.rgb * (style == 1 ? mix(0.92, 1.05, a.g) : mix(0.6, 1.5, b.r)), cv);
+	c = mix(c, cover.rgb * (style == 1 ? mix(vec3(0.52, 0.66, 0.88), vec3(1.0), smoothstep(0.50, 1.02, n.y + (a.a - 0.5) * 0.55 + (g - 0.5) * 0.3)) * mix(0.86, 1.04, a.g) : vec3(mix(0.6, 1.5, b.r))), cv);
 	// its foot stands in the field: soil and grass climb a hand's breadth up
 	float foot = smoothstep(0.34, 0.0, v_h + (a.a - 0.5) * 0.35 + (b.g - 0.5) * 0.12);
 	c = mix(c, ks_land(mix(land_lo, land_dry, 0.5), v_w.xz) * mix(0.5, 1.1, b.r), foot * 0.8);
 	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX), N = NORMAL; float h = (g * 0.05 + cv * (style == 1 ? 0.07 : 0.03) - max(seam, crk) * 0.07 + shade * 0.02) * smoothstep(26.0, 6.0, gd);   // relief from the height itself
 	vec3 r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1);
 	NORMAL = normalize(abs(det) * N - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * 0.5);
-	ALBEDO = c * mix(vec3(0.4, 0.38, 0.4), vec3(1.0), ao) * (style == 1 ? 1.35 : 1.0);
+	ALBEDO = c * mix(vec3(0.4, 0.38, 0.4), vec3(1.0), ao) * (style == 1 ? mix(1.35, 1.0, cv) : 1.0);
 	EMISSION = vec3(2.6, 0.52, 0.06) * hot * (0.25 + 1.4 * ck) * (0.75 + 0.25 * sin(TIME * 0.9 + v_s * 40.0 + v_w.y * 2.0));
 	ROUGHNESS = style == 1 ? mix(0.9, 0.6, cv) : 0.92; SPECULAR = 0.3; METALLIC = 0.0; AO = mix(0.45, 1.0, ao);
 	KS_AMBIENT

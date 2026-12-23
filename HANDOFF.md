@@ -1954,6 +1954,9 @@ Pictures: project files port/world2/menus/.
 - **Realm pictures**: `realm_N.webp` 960 wide (cards), `view_N.webp` 1920 wide (loading card, lossy import). Reshoot after land or sky changes: `visual_tour.gd -- --views=castle --size=1920x1080`.
 - Rivers: `ks_water` lets spits of mud through where the bed is shallow, small stones are round below (`stone()`'s `low`), tall grass leans over the edge (`_dress_shores`). The court's kerb stones differ in width, some sunk.
 - **A tower rises** (`Towers._up_pose`): the old body sinks whole, the new one is screwed up out of the plot, stops at `UP_STOP` and shivers; nothing is stretched. The gold number runs up to the purse, 20 times a second.
+- **If it ever feels slow at 4K, trim the plants near the camera first** (`_grass()` in `flora.gd`: plumes and stalks per clump). Not measured on the RTX 3060 Ti.
+  400 foes, 16 towers, realm 9: 2631k triangles (before 2622k), shadows 3744k (3691k).
+- Snow on the firs: atlas cell SNOW (9), a soft pillow per bough. Snowy boulders shade blue toward their sides.
 - Cost, software Vulkan 640x360, realm 1: field 678 ms (before 677), pond 761 (855); picture +41k triangles of 920k.
 
 ## Testing

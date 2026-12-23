@@ -12,7 +12,7 @@ const REGIONS := {
 	"jungle": ["jtree", "palm", "fern", "bamboo", "grass", "reed", "lily"], "winter": ["snowpine", "deadtree", "grass", "reed"],
 	"ruins": ["pine", "deadtree", "shrub", "grass", "reed", "lily"], "volcano": ["burnt", "grass"],
 }
-enum { BLOSSOM, NEEDLE, MAPLE, GINKGO, BROAD, BAMBOO, FROND, BLADES, PLUME }
+enum { BLOSSOM, NEEDLE, MAPLE, GINKGO, BROAD, BAMBOO, FROND, BLADES, PLUME, SNOW }
 
 var R := RandomNumberGenerator.new()
 var P: PackedVector3Array; var N: PackedVector3Array; var C: PackedColorArray; var U: PackedVector2Array; var U2: PackedVector2Array; var K: PackedFloat32Array; var I: PackedInt32Array
@@ -118,11 +118,11 @@ func puff(p: Vector3, r: Vector3, cell: int, cols: Array, n: int, s: float, cc: 
 		card(at, nn, s * rf(0.8, 1.2), cell, shade(pick(cols), lerpf(0.74, 1.08, k)), lerpf(0.55, 1.0, k), 0.35, roll)
 
 ## a bent leaf strip: root p, first direction d, length L, half width w, droop g
-func strip(p: Vector3, d: Vector3, L: float, w: float, g: float, n: int, cell: int, c: Color, c2: Color, sway := 0.5, fold := 0.25, root := 0.55) -> void:
+func strip(p: Vector3, d: Vector3, L: float, w: float, g: float, n: int, cell: int, c: Color, c2: Color, sway := 0.5, fold := 0.25) -> void:
 	var b := P.size(); var o := Vector2(cell % 4, cell / 4) * CELL if cell >= 0 else Vector2.ZERO; var ph := R.randf(); var q := p; var v := d.normalized()
 	for i in n + 1:
 		var t := i / float(n); var sd := v.cross(Vector3.UP); sd = sd.normalized() if sd.length() > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, ph * TAU); var nn := sd.cross(v).normalized()
-		var ww := w * (1.0 if cell >= 0 else (1.0 - t * t) * (root + (1.0 - root) * sin(minf(1.0, t * 2.0) * PI * 0.5)))
+		var ww := w * (1.0 if cell >= 0 else (1.0 - t * t) * (0.55 + 0.45 * sin(minf(1.0, t * 2.0) * PI * 0.5)))
 		for s in [-1.0, 1.0]:
 			_v(q + sd * s * ww + nn * absf(s) * ww * fold, nn + sd * s * 0.45 + Vector3.UP * 0.35, Color(c.lerp(c2, t), lerpf(0.5, 1.0, minf(1.0, t * 1.6))), o + Vector2(s * 0.49 + 0.5, 1.0 - t * 0.985) * CELL if cell >= 0 else Vector2(0.5 + s * 0.5, t), Vector2.ZERO, 2.0 if cell >= 0 else 2.4, ph, clampf(t * sway, 0, 1))
 		v = (v + Vector3.DOWN * g / n).normalized(); q += v * L / n
@@ -258,7 +258,7 @@ func _snowpine() -> void:   # a tall fir, every bough bowed under its own snow
 		for k in n:
 			var a := (k + tw) / float(n) * TAU + rf(-0.12, 0.12); var L := r * rf(0.88, 1.12); var d := Vector3(cos(a), rf(0.02, 0.3), sin(a)); var o := Vector3(0, y + 0.12 + rf(-0.07, 0.07), 0); var w := lerpf(0.46, 0.18, t) * (1.0 if not far else 1.5); var g := lerpf(1.0, 0.7, t)
 			strip(o, d, L, w, g, 3 if not far else 2, FROND, col("#21443a"), pick(["#3f7562", "#4a8069", "#35664f"]), 0.25, -0.35)
-			if R.randf() < 0.86: strip(o + Vector3(0, 0.06, 0), d, L * rf(0.70, 0.90), w * rf(0.50, 0.72), g, 4 if not far else 2, -1, col("#e4edf7"), col("#ffffff"), 0.25, -0.42, 0.08)   # a smooth pillow of snow on each bough, the needles standing out round it
+			if R.randf() < 0.86: strip(o + Vector3(0, 0.06, 0), d, L * rf(0.72, 0.92), w * rf(0.62, 0.85), g, 3 if not far else 2, SNOW, col("#dde8f5"), col("#ffffff"), 0.25, -0.42)   # a pillow of snow on each bough, the needles standing out round it
 
 func _bare(bark: Color, tip: Color, H: float, depth: int, snow: bool, moss := false) -> void:
 	var grow := func(self_: Callable, p: Vector3, d: Vector3, L: float, r: float, k: int) -> void:

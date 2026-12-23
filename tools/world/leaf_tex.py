@@ -97,8 +97,17 @@ def blades():
             u = k / 8; cx = x + lean * u * u; cy = 1 - L * u * (1 - 0.12 * abs(lean) * u); q = w * (1 - u ** 1.7); l.append((cx - q, cy)); r.append((cx + q, cy))
         poly(im, l + r[::-1], sh, t); poly(im, l + [((a[0] + b[0]) / 2, a[1]) for a, b in zip(l, r)][::-1], sh * 0.86, t)
     return im
+def snow():   # a pillow of snow along a bough: soft lobes, bluish at their edge and white on top, a few crumbs come loose
+    im = cell(27); B = []
+    for i in range(26):
+        u = i / 25; r = 0.27 * math.sqrt(max(0.05, 1 - (u * 0.97) ** 2.4)) * random.uniform(0.72, 1.0); B.append((0.5 + random.uniform(-0.10, 0.10) * (1 - u * 0.5), 0.86 - 0.68 * u, r))
+    ring = lambda x, y, r: [(x + math.cos(a / 24 * math.tau) * r, y + math.sin(a / 24 * math.tau) * r * 0.8) for a in range(24)]
+    for k, sh in ((1.0, 0.62), (0.86, 0.80), (0.68, 0.93), (0.45, 1.0)):
+        for x, y, r in B: poly(im, ring(x - (1 - k) * 0.05, y - (1 - k) * 0.05, r * k), sh, 0.5)
+    for i in range(9): a = random.random(); poly(im, ring(0.5 + random.choice((-1, 1)) * (0.40 - 0.12 * a), 0.85 - 0.62 * a, random.uniform(0.012, 0.03)), 0.8, 0.5)
+    return im
 out = Image.new('RGBA', (S * 4, S * 3), (0, 0, 0, 0))
-for i, f in enumerate([blossom, needles, maple, ginkgo, broad, bamboo, frond, blades, plume]):
+for i, f in enumerate([blossom, needles, maple, ginkgo, broad, bamboo, frond, blades, plume, snow]):
     im = f(); a = im.getchannel('A').resize((S, S), Image.LANCZOS)
     # the colour runs on past each leaf's edge, or a thinned-out (mipmapped) leaf gets a black rim
     sm = im.resize((S, S), Image.BOX); base = Image.new('RGBA', (S, S), (150, 128, 0, 255))
