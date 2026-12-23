@@ -2482,6 +2482,11 @@ func cam_eye() -> Vector3:
 	var up := 3.0 * (1.0 if walled else minf(1.0, back / 6.6)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8
+	if Wd and Wd.get("bridges"):
+		var b: Variant = Wd.bridge_at(x, z, 0.6)
+		if b != null and y < Wd.deck_y(b, x, z) - 1.2:   # he is down by the river: the eye stays low with him, not over the deck that hides him
+			if Wd.bridge_at(o.x, o.z, 0.8) != null: gy = maxf(Wd.height(o.x, o.z), Wd.water_at(o.x, o.z)) + 0.3
+			o.y = minf(o.y, Wd.deck_y(b, x, z) - 0.7)
 	if o.y < gy: o.y = gy
 	return o
 

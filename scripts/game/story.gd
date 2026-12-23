@@ -96,6 +96,7 @@ func dur() -> float:
 
 # ================================================================================================= in and out
 func start() -> void:
+	if on: finish()   # a battle started over the last one's opening: else its black stays up and he stays switched off
 	on = true; t = 0.0; tt = 0.0; shot = -1; _warm = -1; _hush = false; _once = {}; hold = 0.0; _asked = 0.0; _skip = 0.0; _count = LAMPS
 	_rng.seed = 41
 	for id in FILES[1]: ResourceLoader.load_threaded_request(FILES[0] % id)

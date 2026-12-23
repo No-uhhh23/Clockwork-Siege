@@ -10,8 +10,9 @@ const REACH := 170.0   # he turns back at World.PLAY.roam (160)
 ## per prop kind, in metres at scale 1, as agreed with the models' side (scripts/world props are built to fit inside these): a round
 ## one's radius and height, a box's half width, half depth and height (turned by rotY)
 const ROUND := {"pine": [0.27, 4.4], "snowpine": [0.2, 5.9], "sakura": [0.26, 4.8], "maple": [0.25, 4.5], "ginkgo": [0.22, 6.1], "deadtree": [0.22, 3.6],
-	"burnt": [0.24, 3.2], "jtree": [0.4, 9.1], "palm": [0.21, 6.0], "bamboo": [0.7, 7.1], "basalt": [1.0, 3.3], "lantern": [0.45, 2.5], "ember": [0.7, 0.6]}
-const BOX := {"house": [2.6, 2.1, 3.8], "hut": [1.9, 1.5, 4.0], "ruinhouse": [2.5, 1.9, 3.4], "ruinwall": [3.0, 0.35, 3.3]}
+	"burnt": [0.24, 3.2], "jtree": [0.4, 9.1], "palm": [0.21, 6.0], "bamboo": [0.7, 7.1], "basalt": [1.0, 3.3], "lantern": [0.45, 2.5], "ember": [0.7, 0.6], "well": [1.05, 0.9]}
+const BOX := {"house": [2.6, 2.1, 3.8], "hut": [1.9, 1.5, 4.0], "ruinhouse": [2.5, 1.9, 3.4], "ruinwall": [3.0, 0.35, 3.3],
+	"wreck": [3.4, 1.3, 3.0], "cart": [1.3, 0.8, 1.0], "jizo": [1.1, 0.3, 1.1], "hayrack": [2.6, 0.5, 1.7], "woodpile": [1.5, 0.6, 1.4]}   # (World.country)
 const ROCK_R := 0.9    # a boulder's drawn foot against World.rock_solids' radius
 const ROCK_H := 0.8
 
@@ -22,7 +23,9 @@ func build(W: Node) -> void:
 	for s in W.rock_solids:
 		var r: float = s[2] * ROCK_R
 		_add([s[0], s[1], r, 0.0, 1.0, 0.0, W.height(s[0], s[1]), s[3] * ROCK_H, true, r])
-	for p in W.map.props:
+	for p in W.map.props + W.country:
+		if p.kind == "torii":   # two posts to walk between
+			for t in p.pts: for sg: float in [-2.2, 2.2]: _add([t[0] + cos(float(t[3])) * sg * t[4], t[2] - sin(float(t[3])) * sg * t[4], 0.32 * t[4], 0.0, 1.0, 0.0, t[1], 4.0 * t[4], false, 0.32 * t[4]])
 		var k: String = p.kind
 		var R: Variant = ROUND.get(k); var B: Variant = BOX.get(k)
 		if R == null and B == null: continue

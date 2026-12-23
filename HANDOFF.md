@@ -10,7 +10,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **Captain's motion: DONE (Dec 22)**: planted feet, bending knees, a real stride, hips behind his blows (`scripts/captain/cap_body.gd`). See "Captain's motion".
-**Mechanics polish: IN PROGRESS (Dec 23)**: his body against the world is done; thick crowds, lost clicks and a full play-through are next. See "Mechanics polish".
+**Mechanics polish: DONE (Dec 23)**: a solid world, no lost clicks, a glitch-hunting bot over all 12 realms. See "Mechanics polish".
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
 **HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
@@ -1696,6 +1696,13 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - Basalt throws the shadow of its `@far` mesh. Cost against the old build (cloud, high): realm 1 looking out 656 / 650 ms, realm 12 at the lava 518 / 547 ms.
 - The opening story sets sky, clouds, mountains and far fog itself (`story_set.gd`): check `tests/story_shot.gd` after changing any of them.
 
+- **Buildings and works** (68-79): all in `tools/world/scenery.gd` (PAL = what each realm builds with), drawn by the towers' material. Houses, huts, ruins, lanterns
+  stand where V6.2 put them (raised so no wall is buried on a slope). `World._build_works()` places bridges (16 m mesh, stretched; its deck is `deck_y`'s curve) and the
+  banners; `_plot_marker` the stone pads with their bronze wheel (`plot.gear`, a child of `plot.pad`, turns when the plot is open); `_build_country()` + `COUNTRY` put shrine
+  gates, fields, wells, carts, wrecked war machines beyond the banners, off roads and water. They are solid through `World.country` (KsSolids).
+- Far versions (`@far`) have no bevels (Kit.plain) and are also what throws a house's or ruin's shadow. `tests/scenery_shot.gd` shows pieces side by side.
+- V6.2's glbs for props are gone; `export_world.js` must not write assets/world/props again. world.glb still holds V6.2's bridges, banners and pads: World frees them.
+
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
 trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.
@@ -1711,6 +1718,11 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
   (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
   relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- `tests/play_input.gd -- --only=fight --realm=N`: a real fight through real keys and mouse (Enter, W, clicks, V, Space, R, Z), with pictures (`--shots=`). For many runs at
+  once in the cloud add `--render-thread safe` (the rare text / picture crash shows often there otherwise).
+- A wrecked automaton is out until the next wave and keeps its wounds between rides (`Tower.auto_dead`, `auto_hp`; the port wrote to misspelt names, so it came back whole
+  at once). He may change weapon while driving: the automaton keeps its gun. The camera stays under a bridge with him. Flung rabbits end their hop, so they land on the ground.
+- Cost: his movement 0.13 ms a frame with 400 foes round him. First waves alone (captain_campaign --solo, 8 seeds): held 5 of 8, before 4 of 8, so no harder.
 - A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
 
