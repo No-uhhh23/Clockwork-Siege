@@ -51,7 +51,8 @@ func stone(at: Vector3, s: Vector3, top: float, div: int, tone := 0.5, cuts := 1
 	var ts := Kit.sphere(div); var hi := -9.0
 	for t in ts: for p: Vector3 in t: hi = maxf(hi, f.call(p).y)
 	B.mat(Color(tone, 0, 0)); B._new(); var K: Transform3D = B.T; B.T = B.T.translated_local(at)
-	var g := func(p: Vector3) -> Vector3: var q: Vector3 = f.call(p); return Vector3(q.x * s.x, q.y / hi * (top if q.y > 0.0 else 0.4), q.z * s.z)
+	var low := minf(0.4, s.x * 0.8)   # a small stone is round below too, not a post in the water
+	var g := func(p: Vector3) -> Vector3: var q: Vector3 = f.call(p); return Vector3(q.x * s.x, q.y / hi * (top if q.y > 0.0 else low), q.z * s.z)
 	for t in ts: B.tri(g.call(t[0]), g.call(t[1]), g.call(t[2]))
 	B.T = K
 

@@ -999,7 +999,7 @@ func _build_country() -> void:
 ## what grows and lies along the water: reeds in the shallows, lilies on still lakes, stones on the banks
 func _dress_shores() -> void:
 	if water_y < -50.0: return
-	var r := RandomNumberGenerator.new(); r.seed = map_seed * 97 + 5; var put := {"reed": [], "lily": [], "stones": []}; var lava: bool = region.get("lava", false); var ice: bool = region.get("ice", false)
+	var r := RandomNumberGenerator.new(); r.seed = map_seed * 97 + 5; var put := {"reed": [], "lily": [], "stones": [], "grass": []}; var lava: bool = region.get("lava", false); var ice: bool = region.get("ice", false)
 	var place := func(kind: String, x: float, z: float, y: float, s: float) -> void:
 		if bridge_at(x, z, 2.5) or in_lane(x, z) or plots.any(func(p): return Vector2(p.x - x, p.z - z).length() < 3.8): return
 		put[kind].append([x, y, z, r.randf() * TAU, s])
@@ -1011,6 +1011,8 @@ func _dress_shores() -> void:
 			var a: Vector2 = spot.call(u, side, r.randf_range(-0.5, 0.35)); var g := height(a.x, a.y); var w := water_at(a.x, a.y)
 			if clump > 0.45 and not lava and w > -50.0 and g > w - 0.55 and g < w + 0.25: place.call("reed", a.x, a.y, g + 0.25, r.randf_range(0.75, 1.2))
 			elif g > w - 0.12 and r.randf() < (0.5 if not lava else 0.8): place.call("stones", a.x, a.y, g - 0.04, r.randf_range(1.3, 3.4))
+			if not lava and r.randf() < 0.75 * clump:   # tall grass leans over the edge, in drifts, so the turf doesn't end in a line
+				var o: Vector2 = spot.call(u, side, r.randf_range(0.25, 1.1)); place.call("grass", o.x, o.y, height(o.x, o.y), r.randf_range(0.6, 1.0))
 			if lake and not lava and not ice and r.randf() < 0.22:
 				var b: Vector2 = spot.call(u, side, r.randf_range(-3.2, -1.3)); if height(b.x, b.y) < water_y - 0.2: place.call("lily", b.x, b.y, water_y + 0.01, r.randf_range(0.8, 1.3))
 	for rv in rivers: walk.call(170, func(u: float, side: float, out: float) -> Vector2:

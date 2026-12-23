@@ -151,7 +151,7 @@ func _broadleaf(ends: Array, r: float, flat: float, cell: int, cols: Array, core
 
 func _sakura() -> void:
 	var e := _spread(2.3 + vr * 0.2, 0.28, col("#5b4038"), col("#6f5047"), 0.24, 4 + vr % 2, 1.45, 0.62)
-	_broadleaf(e, 1.0, 0.72, BLOSSOM, ["#ffc6d5", "#ffd0dc", "#fdbccc", "#ffdbe4"], col("#dc7f9b"), 64, 0.33)
+	_broadleaf(e, 1.0, 0.72, BLOSSOM, ["#ffc6d5", "#ffd0dc", "#fdbccc", "#ffdbe4"], col("#c98aa0"), 64, 0.33)
 	if not far:   # sprays that hang from the boughs
 		for k in e:
 			for i in 5: card(k + Vector3(rf(-0.6, 0.6), rf(-0.7, -0.4), rf(-0.6, 0.6)), Vector3(rf(-1, 1), 0.2, rf(-1, 1)), 0.24, BLOSSOM, pick(["#ffc3d6", "#f9a9c4"]), 0.75, 0.9)
@@ -295,10 +295,14 @@ func _reed() -> void:   # cattails with their feet in the water
 
 func _lily() -> void:   # pads on the water, a lotus among them
 	for i in 6 + vr * 2:
-		var a := i * 2.39996 + rf(-0.2, 0.2); var c := Vector3(cos(a), 0, sin(a)) * 0.36 * sqrt(i + 0.3) * rf(0.95, 1.15) + Vector3(0, 0.02 + 0.004 * i, 0); var r := rf(0.2, 0.36); var cut := rf(0, TAU); var b := P.size(); var g: Color = pick(["#4c8a3c", "#5f9c44", "#3f7a38"])
-		_v(c, Vector3.UP, shade(g, 0.8), Vector2.ZERO, Vector2.ZERO, 3.0, 0.5, 0.0)
-		for k in 14: var e := cut + 0.22 + k / 13.0 * (TAU - 0.44); _v(c + Vector3(cos(e) * r, 0.018, sin(e) * r), Vector3(cos(e) * -0.25, 1, sin(e) * -0.25), shade(g, 1.15 if k % 2 == 0 else 1.0), Vector2.ZERO, Vector2.ZERO, 3.0, 0.5, 0.0)
-		for k in 13: I.append_array([b, b + 1 + k, b + 2 + k])
+		var a := i * 2.39996 + rf(-0.2, 0.2); var c := Vector3(cos(a), 0, sin(a)) * 0.36 * sqrt(i + 0.3) * rf(0.95, 1.15) + Vector3(0, 0.02 + 0.004 * i, 0); var r := rf(0.2, 0.36); var cut := rf(0, TAU); var b := P.size(); var g: Color = pick(["#3c7038", "#4a7d3c", "#2f6034"])
+		if i % 5 == 4: g = col("#8d8a3a")   # an old one, going yellow
+		_v(c, Vector3.UP, shade(g, 1.25), Vector2.ZERO, Vector2.ZERO, 3.0, 0.5, 0.0)
+		for q: Array in [[0.80, 0.004, 0.10], [1.0, 0.03, 0.55]]:   # the leaf with its veins, then a rim turned up, wine red underneath
+			for k in 17:
+				var e := cut + 0.16 + k / 16.0 * (TAU - 0.32); var w: float = r * q[0] * (1.0 + 0.04 * sin(k * 2.3 + i)); var sh := (1.0 if k % 2 == 0 else 0.72) if q[0] < 0.9 else 0.8
+				_v(c + Vector3(cos(e) * w, q[1], sin(e) * w), Vector3(cos(e) * -q[2], 1, sin(e) * -q[2]), shade(g, sh) if q[0] < 0.9 else shade(g.lerp(col("#7a3b30"), 0.5), sh), Vector2.ZERO, Vector2.ZERO, 3.0, 0.5, 0.0)
+		for k in 16: I.append_array([b, b + 1 + k, b + 2 + k, b + 1 + k, b + 18 + k, b + 19 + k, b + 1 + k, b + 19 + k, b + 2 + k])
 	for f in 1 + vr:
 		var c := Vector3(0.42 - f * 0.9, 0.1, 0.25 + f * 0.3); var pk := col(["#f7b6cf", "#fff2f4"][f % 2])
 		for ring in 3:

@@ -15,7 +15,7 @@ const N := {"lite": 0, "low": 0, "medium": 7000, "high": 14000, "ultra": 24000} 
 const LOOK := {
 	"spring": {"k": 1.0, "fl": "#ffe3ee", "fr": 0.93, "tint": "#d8d878", "tk": 0.12},
 	"autumn": {"k": 0.95, "fl": "#e0402a", "fr": 0.93, "tint": "#c8a850", "tk": 0.35},
-	"winter": {"k": 0.4, "fl": "#e8f0ff", "fr": 2.0, "tint": "#a89c7a", "tk": 0.45},
+	"winter": {"k": 0.4, "fl": "#e8f0ff", "fr": 2.0, "tint": "#8f7030", "tk": 1.5},
 	"jungle": {"k": 1.0, "fl": "#ff9a4a", "fr": 0.96, "tint": "#4a9030", "tk": 0.15},
 	"ruins": {"k": 0.85, "fl": "#d8d0ff", "fr": 0.95, "tint": "#b0a860", "tk": 0.3},
 	"ash": {"k": 0.35, "fl": "#ff6a30", "fr": 0.985, "tint": "#5a4a3c", "tk": 0.5},

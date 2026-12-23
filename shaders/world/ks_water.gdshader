@@ -80,6 +80,8 @@ void fragment() {
 		EMISSION = mirror(reflect(-V, wn), a.a) * (0.10 + fr) * (1.0 - snow) * (1.0 - ck);
 		ROUGHNESS = mix(0.12, 0.8, snow);
 	} else {
+		// a bank is never a ruled line: spits of mud and little bays, where the bed lies shallow
+		dep = max(0.0, dep - 0.42 * smoothstep(0.42, 0.72, texture(water_tex, v_w.xz * 0.043).a) * smoothstep(0.9, 0.2, dep));
 		vec2 f = vec2(-(0.12 + 0.75 * v_run), 0.0); float far = smoothstep(20.0, 160.0, gd);
 		vec4 a = drift(p, f * 0.10 + vec2(0.006, 0.010), 0.10, t), b = drift(p * vec2(mix(1.0, 0.55, v_run), 1.0), f * 0.28 + vec2(0.012, -0.017), 0.34, t);
 		vec2 n = ((a.rg - 0.5) * 0.36 + (b.rg - 0.5) * 0.2) * mix(1.0, 0.25, far); vec3 wn = normalize(vec3(n.x, 1.0, n.y));
