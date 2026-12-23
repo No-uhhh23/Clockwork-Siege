@@ -1,7 +1,7 @@
 extends SceneTree
 ## Raises the mountains on the horizon, one ring a region, and the fire mountain: assets/world/peaks/<region>.res, volcano_cone.res (shaders/world/ks_peaks.gdshader).
-##   godot --headless --path . --script tools/world/peaks.gd
-## spring: soft folds and one great snow-capped cone; autumn: wooded ridges behind each other; jungle: karst towers; winter: sharp alps; ruins: worn table
+##   godot --headless --path . --script tools/world/peaks.gd [-- --only=<region>]
+## spring: soft folds and one great snow-capped cone; autumn: wooded ridges behind each other; jungle: towers of limestone among low hills (_karst); winter: sharp alps; ruins: worn table
 ## mountains; volcano: black teeth.
 
 const NA := 384
@@ -10,8 +10,11 @@ var F := FastNoiseLite.new(); var G := FastNoiseLite.new(); var R := RandomNumbe
 func _init() -> void:
 	F.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; F.fractal_type = FastNoiseLite.FRACTAL_RIDGED; F.fractal_octaves = 5; F.frequency = 0.0011
 	G.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; G.fractal_type = FastNoiseLite.FRACTAL_FBM; G.fractal_octaves = 4; G.frequency = 0.0009
-	for reg in ["spring", "autumn", "jungle", "winter", "ruins", "volcano"]: _ring(reg)
-	_cone(); quit()
+	var only := ""
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = a.trim_prefix("--only=")
+	for reg in ["spring", "autumn", "jungle", "winter", "ruins", "volcano"]: if only in ["", reg]: _ring(reg)
+	if only == "": _cone()
+	quit()
 
 func _h(reg: String, x: float, z: float, s: float) -> float:   # s 0 .. 1 from the near edge to the far one
 	var r := F.get_noise_2d(x, z) * 0.5 + 0.5; var b := G.get_noise_2d(x + 900, z) * 0.5 + 0.5; var fine := F.get_noise_2d(x * 3.1, z * 3.1) * 0.5 + 0.5
@@ -22,9 +25,7 @@ func _h(reg: String, x: float, z: float, s: float) -> float:   # s 0 .. 1 from t
 		"winter": return near * (130 + 420 * pow(r, 1.5)) + far * (380 + 900 * pow(r, 1.6) * (0.55 + 0.8 * b)) + fine * 110 * (near + far) * r
 		"ruins": var t := smoothstep(0.42, 0.56, b); return near * (60 + 170 * smoothstep(0.5, 0.6, b) + 30 * r) + far * (90 + 360 * t + 60 * fine)
 		"volcano": return near * (70 + 300 * pow(r, 2.4)) + far * (150 + 620 * pow(r, 2.2)) + fine * 45 * r * (near + far)
-	var k := near * 60 + far * 110 + 60 * b * (near + far)   # jungle
-	for t in towers: var d: float = Vector2(x - t[0], z - t[1]).length() / t[2]; if d < 1.9: k = maxf(k, t[3] * (1.0 - smoothstep(0.35, 1.25, d + (fine - 0.5) * 0.35)) + 40 * (1.9 - d))
-	return k
+	return near * (50 + 90 * b) + far * (90 + 170 * b)   # jungle: low wooded hills, the towers of rock stand among them (_karst)
 
 func _fuji(x: float, z: float) -> float:
 	var a := 2.2; var d := Vector2(x - cos(a) * 3150.0, z - sin(a) * 3150.0); var r := d.length() / 1250.0; if r >= 1.0: return 0.0
@@ -32,18 +33,25 @@ func _fuji(x: float, z: float) -> float:
 
 func _ring(reg: String) -> void:
 	F.seed = hash(reg); G.seed = hash(reg) + 5; R.seed = hash(reg); towers = []
-	if reg == "jungle": for i in 74: var a := R.randf() * TAU; var d := R.randf_range(2350, 3350); towers.append([cos(a) * d, sin(a) * d, R.randf_range(75, 190), R.randf_range(230, 560) * (d / 2700.0)])
+	var na := NA
+	if reg == "jungle":
+		na = NA / 2   # soft hills need fewer points
+		for i in 20:   # families of rock: a great one and one or two smaller at its side, some near and some far
+			var a := (i + R.randf_range(-0.35, 0.35)) / 20.0 * TAU; var d := R.randf_range(2380, 2680) if i % 2 else R.randf_range(2900, 3350); var c: Vector2 = Vector2(cos(a), sin(a)) * d; var big: float = R.randf_range(0.6, 1.0) * d / 2700.0
+			towers.append([c.x, c.y, 165.0 * big, 760.0 * big])
+			for q in 1 + i % 2: var o: Vector2 = Vector2(-sin(a), cos(a)) * (1.0 if (q + i) % 2 else -1.0) * R.randf_range(240, 420) * big; var k := R.randf_range(0.42, 0.72); towers.append([c.x + o.x, c.y + o.y, 165.0 * big * lerpf(k, 1.0, 0.3), 760.0 * big * k])
 	const NR := 22; var H := []
-	var at := func(i: int, j: int) -> Vector2: var a := (i + 0.5 * (j % 2)) / NA * TAU; var r := 2150.0 + 1650.0 * j / NR; return Vector2(cos(a) * r, sin(a) * r)
+	var at := func(i: int, j: int) -> Vector2: var a := (i + 0.5 * (j % 2)) / na * TAU; var r := 2150.0 + 1650.0 * j / NR; return Vector2(cos(a) * r, sin(a) * r)
 	for j in NR + 1:
 		var row := PackedFloat32Array()
-		for i in NA: var p: Vector2 = at.call(i, j); row.append(_h(reg, p.x, p.y, j / float(NR)) - 60.0 if j > 0 else -120.0)
+		for i in na: var p: Vector2 = at.call(i, j); row.append(_h(reg, p.x, p.y, j / float(NR)) - 60.0 if j > 0 else -120.0)
 		H.append(row)
-	_mesh("res://assets/world/peaks/%s.res" % reg, NA, NR, at, H, func(_i: int, _j: int) -> float: return 0.0, 6, 22)
+	_mesh("res://assets/world/peaks/%s.res" % reg, na, NR, at, H, func(_i: int, _j: int) -> float: return 0.0, 6, 22)
 
 func _mesh(path: String, na: int, nr: int, at: Callable, H: Array, lava: Callable, rmin: int, _m: int) -> void:
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array(); var top := 1.0
 	for r in H: for h in r: top = maxf(top, h)
+	for t in towers: top = maxf(top, t[3])
 	for j in nr + 1:
 		for i in na: var p: Vector2 = at.call(i, j); P.append(Vector3(p.x, H[j][i], p.y))
 	N.resize(P.size())
@@ -59,8 +67,35 @@ func _mesh(path: String, na: int, nr: int, at: Callable, H: Array, lava: Callabl
 			var o := j * na + i; N[o] = N[o].normalized(); var m := 0.0; var q := 0   # shade: lower than its surroundings
 			for e in [[-2, 0], [2, 0], [0, -1], [0, 1], [1, 1], [-1, -1]]: var y := clampi(j + e[1], 0, nr); m += H[y][posmod(i + e[0], na)]; q += 1
 			C.append(Color(clampf(0.72 + (P[o].y - m / q) / (0.13 * top), 0.0, 1.0), lava.call(i, j), clampf(P[o].y / top, 0, 1)))
+	for t in towers: _karst(t, top, P, N, C, I)
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
 	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); ResourceSaver.save(me, path, ResourceSaver.FLAG_COMPRESS); print(path, " ", I.size() / 3, " triangles, ", roundi(top), " m")
+
+## one tower of limestone (t = x, z, radius, height): sheer, waisted sides with bulges and gullies, a round wooded crown, scree at its foot
+func _karst(t: Array, top: float, P: PackedVector3Array, N: PackedVector3Array, C: PackedColorArray, I: PackedInt32Array) -> void:
+	const S := 14; const V := [[0.0, 1.55], [0.1, 1.16], [0.24, 0.98], [0.45, 0.9], [0.64, 0.86], [0.78, 0.74], [0.88, 0.57], [0.95, 0.36], [0.99, 0.16], [1.0, 0.0]]
+	var o := P.size(); var lean: Vector2 = Vector2.from_angle(R.randf() * TAU) * t[2] * 0.22; var long := R.randf_range(0.72, 1.0); var turn := R.randf() * TAU; var sd := R.randf() * 5000.0
+	for j in V.size():
+		var u: float = V[j][0]
+		for i in S:
+			var a := (i + 0.5 * (j % 2)) / S * TAU; var e := Vector2(cos(a), sin(a))
+			var g := G.get_noise_3d(e.x * 640 + sd, u * 1000, e.y * 640) * 1.3; var f := F.get_noise_3d(e.x * 650 + sd, u * 130, e.y * 650)   # shoulders and bulges; gullies that run down
+			var side := smoothstep(1.0, 0.86, u)
+			var r: float = t[2] * V[j][1] * (1.0 + g * 0.8 * lerpf(0.5, 1.0, side) + f * 0.2 * side)
+			var p: Vector2 = Vector2(e.x * r, e.y * r * long).rotated(turn) + lean * u * u
+			P.append(Vector3(t[0] + p.x, t[3] * u - 30.0 * (1.0 - u), t[1] + p.y)); N.append(Vector3.ZERO)
+			var wood := maxf(smoothstep(0.7, 0.9, u + g * 0.35), smoothstep(0.16, 0.42, g) * 0.8)   # woods hold on the crown and the ledges, bare cliffs between
+			C.append(Color(clampf(0.7 + g * 0.9 + f * 0.7, 0.0, 1.0), 0.0, lerpf(1.0, 0.0, wood)))
+	for j in V.size() - 1:
+		for i in S:
+			var k := (i + 1) % S; var a := o + j * S + i; var b := o + j * S + k; var c := o + (j + 1) * S + i; var d := o + (j + 1) * S + k
+			for q in ([[a, b, c], [b, d, c]] if j % 2 == 0 else [[a, b, d], [a, d, c]]):
+				var n := (P[q[2]] - P[q[0]]).cross(P[q[1]] - P[q[0]])
+				if n.length_squared() < 1.0: continue
+				if n.dot(P[q[0]] + P[q[1]] + P[q[2]] - 3.0 * Vector3(t[0], t[3] * 0.3, t[1])) < 0: n = -n
+				for v in q: N[v] += n
+				I.append_array(q)
+	for i in range(o, P.size()): N[i] = N[i].normalized() if i < P.size() - S else Vector3.UP
 
 ## the fire mountain: a cone worn by gullies that fork on their way down, a broken crater full of fire, lava in five of the gullies
 func _cone() -> void:

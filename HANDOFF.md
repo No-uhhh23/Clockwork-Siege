@@ -1942,6 +1942,8 @@ Pictures: project files port/world2/menus/.
   Test, in a window: `tests/realm_card_test.gd -- --loading` (REALM CARD PASS).
 
 ## The second 100: land, water, plants, sky
+- **The jungle's horizon**: low hills (half the ring's points) with 20 families of limestone towers standing in them (`peaks.gd _karst`: pale cliffs, woods painted
+  on crowns and ledges as low land). `peaks.gd -- --only=<region>` rebuilds one ring.
 - **No ink on the ground**: `ks_ground` is drawn last of the solid things (render_priority 1) and marks its pixels in the stencil (1); `ink.gdshader` skips them.
   A line on the ground only ever came from a hill's own crest. Things standing on the ground keep theirs.
 - **Compatibility renderer**: a MultiMesh with custom data but no `use_colors` gets the custom data multiplied into `COLOR`. This made the meadow black and

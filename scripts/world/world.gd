@@ -49,7 +49,7 @@ const SKY := {
 ## the mountains: foot, heights, cap, where the cap begins (0..1 of the highest), how ragged, air over everything, more air over the feet
 const PEAKS := {
 	"spring": ["#3f6a34", "#6d7a78", "#f6faff", 0.52, 0.05, 0.38, 0.35], "autumn": ["#8a4a24", "#8d6a4c", "#e8c08a", 1.3, 0.05, 0.40, 0.35],
-	"jungle": ["#2f5a34", "#66786a", "#9ab09a", 1.3, 0.1, 0.45, 0.45], "winter": ["#4c6072", "#3e4a5c", "#f4f9ff", 0.30, 0.14, 0.34, 0.30],
+	"jungle": ["#2f5a34", "#9a9c8c", "#9ab09a", 1.3, 0.1, 0.45, 0.45], "winter": ["#4c6072", "#3e4a5c", "#f4f9ff", 0.30, 0.14, 0.34, 0.30],
 	"ruins": ["#6e6248", "#8c7c62", "#b8ac90", 1.3, 0.1, 0.42, 0.35], "volcano": ["#33262a", "#4e4042", "#6a5c5a", 1.3, 0.1, 0.42, 0.5]}
 const LAND := {
 	"spring": ["#3a5a2c", "#6c8644", "#9c9054", "#857a6c", 0.74, 0], "autumn": ["#5c5a30", "#8c7446", "#96603e", "#776e64", 0.74, 0],
