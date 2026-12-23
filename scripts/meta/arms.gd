@@ -115,7 +115,7 @@ func stage_idx(k: String) -> int:
 	return clampi(int(p), 0, top) if top >= 1 and p != null else top
 func stage(k: String) -> Dictionary: return stage_at(k, stage_idx(k))
 ## a line's form i as shown to the player: the blade's first is what is really in his hand (staff, plain sword, katana)
-func stage_at(k: String, i: int) -> Dictionary: return CapArms.first_blade(Armory.sword_look()) if k == "blade" and i == 0 else PATHS[k].stages[i]
+func stage_at(k: String, i: int) -> Dictionary: return CapArms.first_blade(Armory.sword_look()) if k == "blade" and i == 0 else CapArms.first_bow(lv(k)) if k == "bow" and i == 0 else PATHS[k].stages[i]
 func main() -> String: return str(S().main)
 func has(k: String) -> bool:
 	var A := S()
@@ -143,6 +143,9 @@ func upgrade(k: String, gold := false) -> bool:
 	var s0 := top_idx(k)
 	if not gold: A.tok = int(A.tok) - c
 	A.lv[k] = l + 1; _persist(); Bus.emit("armsUpgrade", k)
+	if k == "bow" and CapArms.bow_step(l + 1) != CapArms.bow_step(l):
+		var B: Dictionary = CapArms.BOW_STEPS[CapArms.bow_step(l + 1)]
+		Nb.do("Hud", "banner", [B.name, "Your bow grows", B.desc, "asc"])
 	var s1 := top_idx(k)
 	if s1 != s0:
 		A.pick[k] = null; Bus.emit("armsEvolve", k, s1, 0)

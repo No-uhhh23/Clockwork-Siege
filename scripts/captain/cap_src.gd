@@ -17,5 +17,6 @@ func credit(d: float, _e: Variant = null, _dot: Variant = null) -> void:
 	if b and b.get("stats") is Dictionary:
 		b.stats.dmg = float(b.stats.get("dmg", 0)) + d
 
-func on_kill(_e: Variant = null) -> void:
-	pass
+func on_kill(e: Variant = null) -> void:
+	var c := KsU.node("Captain")
+	if c and e != null: c.credit_kill(e)

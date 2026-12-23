@@ -1822,9 +1822,17 @@ func gear_dmg_mul() -> float:
 	return GF.dmg_mul() if GF and pilot == null else 1.0
 
 func on_cut(e) -> void:
-	kills += 1
 	var GF := _n("GearFX")
 	if GF: GF.kill(self, e)
+	credit_kill(e)
+
+## his experience for a kill, once a foe: his blows ask for it (on_cut) and so does his damage source (CapSrc.on_kill: shots, throws, fires),
+## which was left empty in the port, so his bow, guns and throwables earned him nothing (V6.2 Arms.src's onKill)
+func credit_kill(e) -> void:
+	if e is Object:
+		if e.has_meta(&"cap_kill"): return
+		e.set_meta(&"cap_kill", true)
+	kills += 1
 	Bus.emit("captainKill", e)
 	var B := _n("Battle")
 	if B and B.get("attract"): return

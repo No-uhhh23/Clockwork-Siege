@@ -42,6 +42,7 @@ func _init() -> void:
 	C.x = 0.0; C.z = 16.0
 	var t := 0.0; var last := 0; var spent := 0; var downs := 0; root.get_node("Bus").on("captainKill", func(_e = null, _b = null, _c = null): kills += 1)
 	var half := false; var was_down := false; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO
+	var cam := Camera3D.new(); main.add_child(cam); var tp := {}
 	var ups := []; var lv0: int = C.lv(); var low := 1.0; var xp0: float = S.data.capXp; var earned := 0.0; var gold := float(L.gold)
 	while t < float(o.max_time) and B.active and B.wave <= int(o.waves):
 		if not o.has("nocap"):
@@ -59,13 +60,20 @@ func _init() -> void:
 				var d := Vector2(tg.x - C.x, tg.z - C.z)
 				C.cam_yaw = atan2(d.x, d.y)
 				var near: float = d.length() - float(tg.def.get("rad", 1.0)) * tg.scale
-				if near > 1.8:
+				var gun: bool = line in ["bow", "sling", "spear"]   # he shoots from where he stands once a foe is within 28 m, leading it a little
+				if gun:
+					var tt: float = d.length() / 60.0
+					cam.position = Vector3(C.x, C.y + 2.2, C.z)
+					var at := Vector3(tg.x + (tg.x - float(tp.get("x", tg.x))) / DT * tt, tg.y + float(tg.def.get("center", 0.6)) * tg.scale, tg.z + (tg.z - float(tp.get("z", tg.z))) / DT * tt) if tp.get("e") == tg else Vector3(tg.x, tg.y + 0.6, tg.z)
+					cam.look_at(at); C.camera = cam; C.aim_dir = -cam.global_basis.z; tp = {e = tg, x = tg.x, z = tg.z}
+					I.aim = false; I.atk = near < 28.0
+				if near > (24.0 if gun else 1.8):
 					I.move = Vector2(0, 1); I.sprint = near > 8.0
 					stuck = stuck + DT if Vector2(C.x, C.z).distance_to(px) < 0.12 else 0.0   # held by a wall, or sliding along it
 					if stuck > 1.5: C.x += d.normalized().x * 3.0; C.z += d.normalized().y * 3.0; C.y = C.ground_y(C.x, C.z); stuck = 0.0
 				px = Vector2(C.x, C.z)
 				tap -= DT
-				if near < 3.0 and tap <= 0.0: tap = 0.17; I.atk_down = true; I.atk = true; I.atk_held = 0.0
+				if not gun and near < 3.0 and tap <= 0.0: tap = 0.17; I.atk_down = true; I.atk = true; I.atk_held = 0.0
 			C.step(DT, DT)
 			var dn: bool = C.mode == "down"
 			if dn and not was_down: downs += 1

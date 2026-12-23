@@ -932,7 +932,10 @@ func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
 		damage(e, dmg * f, dtype, src, {"shred": st.get("shred", 0)})
 		if st.size(): apply_effects(e, src, st, fxd, dtype)
 		if st.get("knock"): knock(e, float(st.knock) * f)
-	var kind := "fire" if dtype == "fire" else "void" if KsU.g(p, &"kind", "") == "void" else "magic" if dtype == "magic" else "blast"
+	if fxd.get("quiet"):   # a plain ball or stone: a puff where it lands, no fireball
+		if KsU.spend(0.5): KsU.fx(&"smoke", [x, y, z, 2, 0.35, [0.6, 0.55, 0.48], 0.4, 0.45, 0.5])
+		return
+	var kind := "fire" if dtype == "fire" or fxd.get("fireBoom") else "void" if KsU.g(p, &"kind", "") == "void" else "magic" if dtype == "magic" else "blast"
 	KsU.fx(&"explosion", [x, y, z, r, kind]); KsU.call_sys("Ground", &"blast", [x, y, z, r, kind, src])
 	KsU.sfx("boomBig" if r > 3 else "boom", {"x": x, "z": z, "r": r})
 	Bus.emit("blast", Vector3(x, y, z), r, kind)
