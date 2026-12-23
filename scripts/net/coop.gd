@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 1                # raise it when the messages change: two different games must not meet
+const PROTO := 2                # raise it when the messages change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
@@ -141,6 +141,14 @@ func boss_move(e: Foe, s: Dictionary, which: String, kind: String, at: Array) ->
 	if live and not guest: _flush(); link.say("blow", [e.uid & 0xffff, which, kind, at.map(func(q): return Vector2(q.x, q.z)), bool(s.get("rage", false))])
 	return false
 
+## an engine's move or a turn of a seal (Bosses._act). Host: tell the friend, go on. Guest: only by the host's word (true = not now)
+func boss_act(e: Foe, what: String, at: Array, n: int) -> bool:
+	if in_it and not truth: return true
+	if live and not guest: _flush(); link.say("act", [e.uid & 0xffff, what, at.map(func(t): return World.plots.find(t.plot)), n])
+	return false
+## a boss as far as it has come, for one who joins late
+const BOSS_KEYS := ["phase", "rewound", "withdraw_t", "seal_t", "seal_hits", "seal_need", "exposed_t"]
+
 ## Battle.update in the mirror: only clocks; waves and results come from the host
 func mirror_step(dt: float) -> void:
 	Battle.total_time += dt; Battle.stats.time += dt
@@ -180,6 +188,7 @@ func _process(delta: float) -> void:
 	var dt := delta / maxf(Engine.time_scale, 1e-3)
 	clock += dt
 	link.tick(dt)
+	_bank_tick(dt)
 	if not live: return
 	if not _battle_on():
 		if not guest: _part(); link.say("hop")   # the host has gone to the title
@@ -276,14 +285,27 @@ func _lay_aside() -> void:
 	Save.dev_on = true; Save.data = d
 	Bus.emit("saveSwapped")
 
+## his earnings reach the disk while the battle runs, so a crash takes a few seconds with it at most: when the game would have saved
+## (new gear, a new arm: Save.persist), and every BANK_T seconds for the rest
+const BANK_T := 5.0
+var _bank_t := BANK_T
+var _bank_due := false
+func bank_soon() -> void: _bank_due = in_it and not _banking
+func _bank_tick(dt: float) -> void:
+	if not in_it: return
+	_bank_t -= dt
+	if _bank_t <= 0.0 or (_bank_due and _bank_t < BANK_T - 1.0): _bank()
+var _banking := false
+
 ## what his captain has earned so far goes into his own save, and onto the disk
 func _bank() -> void:
 	if _snap == null: return
+	_bank_t = BANK_T; _bank_due = false; _banking = true
 	for k in EARNED: if Save.data.has(k): _snap[k] = Save.data[k].duplicate(true) if (Save.data[k] is Dictionary or Save.data[k] is Array) else Save.data[k]
 	if _intros != null: _snap.settings.intros = _intros
 	var d := Save.data; var on := Save.dev_on
 	Save.data = _snap; Save.dev_on = _dev0; Save.persist()
-	Save.data = d; Save.dev_on = on
+	Save.data = d; Save.dev_on = on; _banking = false
 var _intros: Variant = null
 
 ## out of the host's battle, his own save back; the line stays as it is
@@ -312,7 +334,8 @@ func leave() -> void:
 func _born(e: Foe) -> void: _births.append(_card(e))
 func _card(e: Foe) -> Array:
 	return [e.uid & 0xffff, e.id, Battle.paths.find(e.path), snappedf(e.s, 0.01), snappedf(e.lane0, 0.01), e.hp_mul, e.spd_mul, e.scale, e.lk,
-		int(e.warlord) | int(e.brute) << 1 | int(e.titan) << 2 | int(e.dread) << 3 | int(e.relic) << 4 | int(e.spawn_t > 0.0) << 5, e.heart_boss, e.wave_idx, snappedf(e.phase, 0.01)]
+		int(e.warlord) | int(e.brute) << 1 | int(e.titan) << 2 | int(e.dread) << 3 | int(e.relic) << 4 | int(e.spawn_t > 0.0) << 5, e.heart_boss, e.wave_idx, snappedf(e.phase, 0.01),
+		BOSS_KEYS.map(func(k): return e.boss_state[k]) if e.boss_state is Dictionary else []]
 
 func _died(e: Foe, src: Variant) -> void:
 	if live: _deaths.append([e.uid & 0xffff, src == mate.src, e.die_type])
@@ -512,6 +535,10 @@ func _tell(what: String, d: Variant) -> void:
 		"blow":
 			var e: Variant = by_id.get(d[0])
 			if e != null and e.alive and Bosses.has_method("begin_blow"): Bosses.begin_blow(e, d[1], d[2], d[3].map(func(q): return {"x": q.x, "z": q.y}), d[4])
+		"act":
+			var e: Variant = by_id.get(d[0])
+			if e != null and e.alive and e.boss_state is Dictionary:
+				Bosses.act(e, e.boss_state, d[1], d[2].map(func(i): return World.plots[i].tower if i >= 0 and i < World.plots.size() else null).filter(func(t): return t != null and t.form), d[3])
 		"victory":
 			Battle.state = "victory"
 			if d is Dictionary: Meta.add_cxp(float(d.get("cxp", 0)))
@@ -528,6 +555,9 @@ func _spawn(c: Array) -> void:
 	if e == null: return
 	e.wave_idx = c[11]; e.phase = c[12]
 	if c[10]: HeartBoss.init(e, c[10])
+	if e.boss_state is Dictionary and c[13].size() == BOSS_KEYS.size():
+		e.spd_mul = c[6]   # (Bosses.on_spawn has quickened it a second time)
+		for i in BOSS_KEYS.size(): e.boss_state[BOSS_KEYS[i]] = c[13][i]
 	e.uid = c[0]; by_id[c[0]] = e; net[e] = [e.s, e.lane0, 0.0, clock, 1.0]; _asked.erase(c[0])
 	if _early.has(c[0]): _early.erase(c[0]); stat.undone += 1
 

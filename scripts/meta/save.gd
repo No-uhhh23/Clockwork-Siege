@@ -201,6 +201,7 @@ func load_save() -> Dictionary:
 
 func persist() -> bool:
 	if dev_on:
+		if KsNet.co: KsNet.co.bank_soon()   # (a co-op guest plays on a copy: his earnings go into his own save)
 		return true
 	var s := JSON.stringify(data)
 	_mx.lock()

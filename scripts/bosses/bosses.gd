@@ -126,7 +126,7 @@ func _batter(e: Foe, k: float, n: int) -> void:
 
 func _spawn(id: String, e: Foe, s: float, lane: float, hp_k: float) -> Foe:
 	var E := _E()
-	if E == null or not E.defs.has(id): return null
+	if E == null or not E.defs.has(id) or (KsNet.co and KsNet.co.in_it): return null   # (a co-op guest: the host sends the young)
 	return E.spawn(id, e.path, maxf(0.0, s), lane, {"hp_mul": e.hp_mul * hp_k, "spd_mul": 1.0, "grown": true, "lk": e.lk})
 
 func _tower_hit(t: Object, frac: float, jam: float, jam_poss: float) -> void:
@@ -243,33 +243,18 @@ func seal(e: Foe, s: Dictionary, dt: float) -> void:
 		s.seal_t -= dt; s.ring_t -= dt
 		if s.ring_t <= 0.0:
 			s.ring_t = 0.4; _fx(&"glow", [e.x, e.y + float(e.def.get("center", 3.0)) * e.scale * 1.6, e.z, 3, [3, 2.2, 0.6], 0.3])
-		if s.seal_t <= 0.0:
-			e.hp = minf(e.max_hp, e.hp + e.max_hp * 0.04); s.seal_cd = 26.0
-			_ring(e.x, e.y + 0.3, e.z, 9, [0.8, 3, 1.4], 0.8, 1.4)
-			Bus.emit("bossSeal", e, "held")
+		if s.seal_t <= 0.0: _act(e, s, "seal_held")
 		return
 	s.seal_cd -= dt
-	if s.seal_cd <= 0.0:
-		s.seal_t = 15.0; s.seal_hits = 0; s.seal_need = SEAL_NEED.get(e.id, 4)
-		_ring(e.x, e.y + 0.3, e.z, 10, [3.6, 2.7, 0.8], 0.7, 1.6)
-		_sfx("shellClank", {"x": e.x, "z": e.z})
-		Bus.emit("bossSeal", e, "up")
+	if s.seal_cd <= 0.0: _act(e, s, "seal_up")
 
 func seal_hit(e: Foe, s: Dictionary) -> void:
 	if s.t - s.last_seal_hit < 0.22: return
-	s.last_seal_hit = s.t; s.seal_hits += 1
-	var cy: float = e.y + float(e.def.get("center", 3.0)) * e.scale
+	s.last_seal_hit = s.t
 	_fx(&"sparks", [e.x, e.y + float(e.def.get("center", 3.0)) * e.scale * 1.5, e.z, 16, 8, [4.4, 3.4, 1.4], 0.4, 0.09])
 	_sfx("parry", {"x": e.x, "z": e.z, "possessed": true})
-	if s.seal_hits < s.seal_need:
-		Bus.emit("bossSeal", e, "crack"); return
-	s.seal_t = 0.0; s.exposed_t = 7.0; s.seal_cd = 30.0
-	e.stun_t = maxf(e.stun_t, 2.5)
-	_ring(e.x, e.y + 0.3, e.z, 12, [4.4, 3.2, 1.2], 0.6, 2)
-	_fx(&"glow", [e.x, cy + float(e.def.get("center", 3.0)) * e.scale * 0.6, e.z, 8, [4.4, 3, 1.2], 0.5])
-	_sfx("bossBell", {"x": e.x, "z": e.z}); _sfx("plateBreak", {"x": e.x, "z": e.z, "possessed": true})
-	KsU.call_sys("Game", &"slow_mo", [0.3, 0.45]); _shake(0.5)
-	Bus.emit("bossSeal", e, "broken")
+	var n: int = s.seal_hits + 1
+	_act(e, s, "seal_crack" if n < s.seal_need else "seal_broken", [], n)
 
 func _is_cap_blow(src: Variant, dtype: String) -> bool:
 	return cap_hit or (KsU.g(src, &"kind") == "captain" and (dtype == "melee" or dtype == "blast"))
@@ -309,44 +294,16 @@ func _kikkosha(e: Foe, s: Dictionary, dt: float, hpf: float) -> void:
 		if s.withdraw_t <= 0.0: _fx(&"steam", [e.x, e.y + 3, e.z, 3])
 		return
 	s.withdraw_cd -= dt
-	if s.withdraw_cd <= 0.0:
-		s.withdraw_cd = 9.0; s.withdraw_t = 3.5
-		Bus.emit("bossAct", e, "withdraw"); _sfx("shellClank", {"x": e.x, "z": e.z})
-		_ring(e.x, e.y + 0.3, e.z, 6, [1.5, 1.6, 1.2], 0.5)
+	if s.withdraw_cd <= 0.0: _act(e, s, "withdraw")
 	s.brood_cd -= dt
-	if s.brood_cd <= 0.0:
-		s.brood_cd = 4.5 if hpf < 0.5 else 6.0
-		var kinds := ["ne", "ne", "ne", "kohitsuji", "kohitsuji", "hitsuji"] if hpf < 0.5 else ["ne", "ne", "ne", "ne", "kohitsuji", "kohitsuji"]
-		for i in kinds.size(): _spawn(kinds[i], e, e.s - 3.0 - i * 0.6, (1.0 if i % 2 else -1.0) * 1.4, 0.8)
-		_fx(&"smoke", [e.x, e.y + 2.3, e.z, 8, 2.5, [0.4, 0.38, 0.35], 0.5, 1.2, 1.0])
-		_sfx("hatch", {"x": e.x, "z": e.z})
+	if s.brood_cd <= 0.0: _act(e, s, "brood", [], 1 if hpf < 0.5 else 0)
 
 func _mannendokei(e: Foe, s: Dictionary, dt: float, hpf: float) -> void:
 	s.bell_cd -= dt
-	if s.bell_cd <= 0.0:
-		s.bell_cd = 8.0
-		var n := 0
-		for t in _towers():
-			if t.form and _hyp(t.x - e.x, t.z - e.z) < 22.0:
-				t.time_slow_t = 3.2; n += 1; _ring(t.x, t.y + 0.4, t.z, 3.5, [3, 2.4, 1], 0.8)
-		_ring(e.x, e.y + 0.4, e.z, 22, [3, 2.4, 1], 1.0)
-		_fx(&"glow", [e.x, e.y + 12, e.z, 8, [4, 3, 1.2], 0.3])
-		_sfx("bossBell", {"x": e.x, "z": e.z})
-		Bus.emit("bossAct", e, "bell", n)
+	if s.bell_cd <= 0.0: _act(e, s, "bell", _towers().filter(func(t): return t.form and _hyp(t.x - e.x, t.z - e.z) < 22.0))
 	var E := _E()
 	if E: E.for_radius(e.x, e.z, 10.0, func(o): if o != e: o.haste_t = 0.3)   # haste aura
-	var th := [0.75, 0.5, 0.25]
-	if s.rewound < 3 and hpf < th[s.rewound]:
-		s.rewound += 1
-		s.heal_left = e.max_hp * 0.06
-		var kinds := []
-		for k in ENGINE_KIDS:
-			var id: String = ENGINE_KID_MAP.get(k, k)
-			if E and E.defs.has(id): kinds.append(id)
-		for i in kinds.size(): _spawn(kinds[i], e, e.s - 4.0 - i * 0.7, ((i % 3) - 1) * 1.5, 0.7)
-		_ring(e.x, e.y + 0.4, e.z, 10, [1, 1.8, 3], 1.2)
-		Bus.emit("bossAct", e, "rewind")
-		_sfx("rewind", {"x": e.x, "z": e.z})
+	if s.rewound < 3 and hpf < [0.75, 0.5, 0.25][s.rewound]: _act(e, s, "rewind", [], s.rewound + 1)
 	if s.heal_left > 0.0:
 		var h := minf(s.heal_left, e.max_hp * 0.03 * dt)
 		e.hp = minf(e.max_hp, e.hp + h); s.heal_left -= h
@@ -367,38 +324,23 @@ func _kunikuzushi(e: Foe, s: Dictionary, dt: float) -> void:
 				var d := _hyp(t.x - e.x, t.z - e.z)
 				var score: float = d - t.level * 3.0 - (6.0 if t.possessed else 0.0)
 				if d < 38.0 and score < bd: bd = score; best = t
-			if best:
-				s.aim_tower = best; s.aim_t = 2.0; s.shot_cd = 7.0
-				Bus.emit("bossAct", e, "aim", best); _sfx("bossAim", {"x": e.x, "z": e.z})
-			else: s.shot_cd = 1.0
+			s.shot_cd = 1.0
+			if best: _act(e, s, "aim", [best])
 	s.smoke_cd -= dt
-	if s.smoke_cd <= 0.0:
-		s.smoke_cd = 15.0
-		var E := _E(); var until := _sim_t() + 6.0
-		if E: E.for_radius(e.x, e.z, 12.0, func(o):
-			if o != e: o.smoke = true; o.reveal_t = 0.0; o.smoke_until = until)
-		_fx(&"smoke", [e.x, e.y + 2, e.z, 30, 6, [0.2, 0.19, 0.19], 0.6, 3, 0.5])
+	if s.smoke_cd <= 0.0: _act(e, s, "smoke")
 
 func _tekkosen(e: Foe, s: Dictionary, dt: float, hpf: float) -> void:
 	var ph := 1 if hpf > 0.66 else (2 if hpf > 0.33 else 3)
-	if ph != s.phase:
-		s.phase = ph
-		Bus.emit("bossPhase", e, ph)
-		_sfx("bossRoar", {"x": e.x, "z": e.z})
-		_fx(&"explosion", [e.x, e.y + 3, e.z, 6, "fire"]); _shake(0.9)
-		if ph == 3: e.spd_mul *= 1.8
-		elif ph == 2: e.spd_mul *= 1.4
+	if ph != s.phase: _act(e, s, "phase", [], ph)
 	s.bomb_cd -= dt
 	if s.bomb_cd <= 0.0:
-		s.bomb_cd = 3.5 if ph == 3 else 5.0
 		var targets := _towers().filter(func(t): return t.form and _hyp(t.x - e.x, t.z - e.z) < 32.0)
-		for i in mini(targets.size(), ph): boss_bomb(e, targets[randi() % targets.size()])
+		var at := []
+		for i in mini(targets.size(), ph): at.append(targets[randi() % targets.size()])
+		_act(e, s, "bombs", at, ph)
 	if ph >= 2:
 		s.spawn_cd -= dt
-		if s.spawn_cd <= 0.0:
-			s.spawn_cd = 7.0
-			var kinds := ["byakko", "tengudako", "kirin"] if ph == 2 else ["tora", "tora", "tengudako", "oinoshishi"]
-			for i in kinds.size(): _spawn(kinds[i], e, e.s - 6.0 - i, ((i % 3) - 1) * 1.4, 0.6)
+		if s.spawn_cd <= 0.0: _act(e, s, "wing", [], ph)
 	if ph == 3:
 		s.fire_t -= dt
 		if s.fire_t <= 0.0:
@@ -406,6 +348,87 @@ func _tekkosen(e: Foe, s: Dictionary, dt: float, hpf: float) -> void:
 			var cb := FoeMath.sys("Combat")
 			if cb and cb.has_method("zone"): cb.zone({"kind": "fire", "x": e.x, "z": e.z, "r": 3.0, "dur": 4.0, "dps": 0.0, "src": null})
 			_fx(&"fire", [e.x, e.y + 5, e.z, 4, 1.5, 0.8])
+
+## an engine's move or a seal's turn falls due. Two players: the host's copy decides and tells the friend's (KsCoop.boss_act)
+func _act(e: Foe, s: Dictionary, what: String, at: Array = [], n := 0) -> void:
+	if KsNet.co and KsNet.co.boss_act(e, what, at, n): return
+	act(e, s, what, at, n)
+
+## the move itself, the same on both copies. at: the towers it goes for
+func act(e: Foe, s: Dictionary, what: String, at: Array, n: int) -> void:
+	match what:
+		"seal_up":
+			s.seal_t = 15.0; s.seal_hits = 0; s.seal_need = SEAL_NEED.get(e.id, 4)
+			_ring(e.x, e.y + 0.3, e.z, 10, [3.6, 2.7, 0.8], 0.7, 1.6)
+			_sfx("shellClank", {"x": e.x, "z": e.z})
+			Bus.emit("bossSeal", e, "up")
+		"seal_held":
+			s.seal_t = 0.0
+			e.hp = minf(e.max_hp, e.hp + e.max_hp * 0.04); s.seal_cd = 26.0
+			_ring(e.x, e.y + 0.3, e.z, 9, [0.8, 3, 1.4], 0.8, 1.4)
+			Bus.emit("bossSeal", e, "held")
+		"seal_crack": s.seal_hits = n; Bus.emit("bossSeal", e, "crack")
+		"seal_broken":
+			s.seal_hits = n; s.seal_t = 0.0; s.exposed_t = 7.0; s.seal_cd = 30.0
+			e.stun_t = maxf(e.stun_t, 2.5)
+			var c: float = float(e.def.get("center", 3.0)) * e.scale
+			_ring(e.x, e.y + 0.3, e.z, 12, [4.4, 3.2, 1.2], 0.6, 2)
+			_fx(&"glow", [e.x, e.y + c * 1.6, e.z, 8, [4.4, 3, 1.2], 0.5])
+			_sfx("bossBell", {"x": e.x, "z": e.z}); _sfx("plateBreak", {"x": e.x, "z": e.z, "possessed": true})
+			KsU.call_sys("Game", &"slow_mo", [0.3, 0.45]); _shake(0.5)
+			Bus.emit("bossSeal", e, "broken")
+		"withdraw":
+			s.withdraw_cd = 9.0; s.withdraw_t = 3.5
+			Bus.emit("bossAct", e, "withdraw"); _sfx("shellClank", {"x": e.x, "z": e.z})
+			_ring(e.x, e.y + 0.3, e.z, 6, [1.5, 1.6, 1.2], 0.5)
+		"brood":
+			s.brood_cd = 4.5 if n else 6.0
+			var kinds := ["ne", "ne", "ne", "kohitsuji", "kohitsuji", "hitsuji"] if n else ["ne", "ne", "ne", "ne", "kohitsuji", "kohitsuji"]
+			for i in kinds.size(): _spawn(kinds[i], e, e.s - 3.0 - i * 0.6, (1.0 if i % 2 else -1.0) * 1.4, 0.8)
+			_fx(&"smoke", [e.x, e.y + 2.3, e.z, 8, 2.5, [0.4, 0.38, 0.35], 0.5, 1.2, 1.0])
+			_sfx("hatch", {"x": e.x, "z": e.z})
+		"bell":
+			s.bell_cd = 8.0
+			for t in at: t.time_slow_t = 3.2; _ring(t.x, t.y + 0.4, t.z, 3.5, [3, 2.4, 1], 0.8)
+			_ring(e.x, e.y + 0.4, e.z, 22, [3, 2.4, 1], 1.0)
+			_fx(&"glow", [e.x, e.y + 12, e.z, 8, [4, 3, 1.2], 0.3])
+			_sfx("bossBell", {"x": e.x, "z": e.z})
+			Bus.emit("bossAct", e, "bell", at.size())
+		"rewind":
+			s.rewound = n; s.heal_left = e.max_hp * 0.06
+			var E := _E(); var kinds := []
+			for k in ENGINE_KIDS:
+				var id: String = ENGINE_KID_MAP.get(k, k)
+				if E and E.defs.has(id): kinds.append(id)
+			for i in kinds.size(): _spawn(kinds[i], e, e.s - 4.0 - i * 0.7, ((i % 3) - 1) * 1.5, 0.7)
+			_ring(e.x, e.y + 0.4, e.z, 10, [1, 1.8, 3], 1.2)
+			Bus.emit("bossAct", e, "rewind")
+			_sfx("rewind", {"x": e.x, "z": e.z})
+		"aim":
+			s.shot_cd = 7.0
+			if at.is_empty(): return
+			s.aim_tower = at[0]; s.aim_t = 2.0
+			Bus.emit("bossAct", e, "aim", at[0]); _sfx("bossAim", {"x": e.x, "z": e.z})
+		"smoke":
+			s.smoke_cd = 15.0
+			var E := _E(); var until := _sim_t() + 6.0
+			if E: E.for_radius(e.x, e.z, 12.0, func(o):
+				if o != e: o.smoke = true; o.reveal_t = 0.0; o.smoke_until = until)
+			_fx(&"smoke", [e.x, e.y + 2, e.z, 30, 6, [0.2, 0.19, 0.19], 0.6, 3, 0.5])
+		"phase":
+			s.phase = n
+			Bus.emit("bossPhase", e, n)
+			_sfx("bossRoar", {"x": e.x, "z": e.z})
+			_fx(&"explosion", [e.x, e.y + 3, e.z, 6, "fire"]); _shake(0.9)
+			if n == 3: e.spd_mul *= 1.8
+			elif n == 2: e.spd_mul *= 1.4
+		"bombs":
+			s.bomb_cd = 3.5 if n == 3 else 5.0
+			for t in at: boss_bomb(e, t)
+		"wing":
+			s.spawn_cd = 7.0
+			var kinds := ["byakko", "tengudako", "kirin"] if n == 2 else ["tora", "tora", "tengudako", "oinoshishi"]
+			for i in kinds.size(): _spawn(kinds[i], e, e.s - 6.0 - i, ((i % 3) - 1) * 1.4, 0.6)
 
 func province_shot(e: Foe, t: Object) -> void:
 	var gx := e.x; var gy := e.y + 4.0; var gz := e.z

@@ -2013,8 +2013,8 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
   same steps in between and is pulled right 15 times a second. 415 foes: about 0.4 Mbit/s, foes 0.25 m from their true place (median). `tools/net/coop.sh DIR`.
   From the title: the host plays the campaign on and the friend drops in at any time, follows into the next battle, or waits while the host is at the title (`KsLobby`, `KsNet.play_coop`).
   A tower or the keep the friend is in: his copy fires and sends the hits, the host's own one fires for show (`Tower.guest_in`). Boss blows (`Bosses.g_swing`, `kage_swing`, the quake) start by the
-  host's dice on both sides (`KsCoop.boss_move`); the four engine bosses still roll their own. A menu that stops the time stops it for both. The guest plays on a copy of his save; `EARNED` goes back
-  into his own, his campaign does not change. Raise `KsCoop.PROTO` when messages change. Tests: `T=coop_towers_test tools/net/coop_menu.sh DIR` (every kind of tower, won and lost together), `tools/net/coop_menu.sh` (`ARGS="--lag=120 --loss=10"`), `tools/net/coop.sh DIR`.
+  host's dice on both sides (`KsCoop.boss_move`); the four engine bosses' moves and every seal go through `Bosses._act` (`KsCoop.boss_act`), towers named by plot: add a move in `Bosses.act`, never roll dice there. A menu that stops the time stops it for both. The guest plays on a copy of his save; `EARNED` goes back
+  into his own, his campaign does not change. Raise `KsCoop.PROTO` when messages change. Tests: `T=coop_towers_test tools/net/coop_menu.sh DIR` (every kind of tower, won and lost together), `tools/net/coop_menu.sh` (`ARGS="--lag=120 --loss=10"`), `T=coop_bosses_test` (engine moves, seals, joining late, earnings on the disk: `KsCoop._bank_tick`, every 5 s), `tools/net/coop.sh DIR`.
   Never played between two real machines.
 - Line: ENet through Godot's own multiplayer (`net_link.gd`), port 27531, one file to swap for Steam's peer. `--lag`, `--loss` make a bad line for tests.
 - Software Vulkan draws every frame even with `render_loop_enabled = false`; `root.disable_3d = true` between pictures is what makes picture tests quick (10 min to 80 s).
