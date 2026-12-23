@@ -67,8 +67,13 @@ void fragment() {
 	if (ash > 0.5) {   // the plaster (FIN.plaster #ebe6dc) and roof tiles (FIN.tile #2f3740) the stage was built with, at any shade
 		vec3 cs = COLOR.rgb, Ps = vec3(0.9216, 0.902, 0.8627), Ts = vec3(0.1843, 0.2157, 0.251);
 		float kp = dot(cs, Ps) / dot(Ps, Ps), kt = dot(cs, Ts) / dot(Ts, Ts);
-		if (mtl < 0.05 && rgh > 0.8 && length(cs - kp * Ps) < 0.012) base = srgb_to_linear(clamp(kp * vec3(0.2275, 0.2, 0.1882), 0.0, 1.0));
+		if (mtl < 0.05 && rgh > 0.8 && kp > 0.74 && length(cs - kp * Ps) < 0.012) base = srgb_to_linear(clamp(kp * vec3(0.2275, 0.2, 0.1882), 0.0, 1.0));
 		else if (abs(mtl - 0.15) < 0.04 && abs(rgh - 0.6) < 0.05 && length(cs - kt * Ts) < 0.012) { base = srgb_to_linear(clamp(kt * vec3(0.1137, 0.1098, 0.1216), 0.0, 1.0)); rgh = 0.5; mtl = 0.2; }
+		else if (mtl < 0.1) {   // the fire realms' own stone is dark basalt (every stone of the footing, or the pale ones look like teeth), their timber is charred
+			float hi = max(cs.r, max(cs.g, cs.b)), lo = min(cs.r, min(cs.g, cs.b)), st = (hi - lo) / max(hi, 1e-3);
+			if (rgh > 0.84 && st < 0.2) base = srgb_to_linear(clamp(mix(vec3(dot(cs, vec3(0.34))), cs, 0.4) * vec3(0.50, 0.44, 0.43), 0.0, 1.0));
+			else if (st > 0.2 && cs.r >= cs.g && cs.g >= cs.b && rgh > 0.6) base = srgb_to_linear(clamp(mix(vec3(dot(cs, vec3(0.34))), cs, 0.55) * vec3(0.52, 0.46, 0.46), 0.0, 1.0));
+		}
 	}
 	float ksCH = 0.0, ksCR = -1.0;
 	vec3 alb = base;

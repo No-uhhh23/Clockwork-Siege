@@ -56,6 +56,19 @@ void fragment() {
 	g = mix(g, land_rock * 1.5 * t1.b, smoothstep(0.1, 0.3, st));
 	wet = pud;
 
+	// the castle's court: raked gravel in rings, held by a kerb of set stones
+	float cr = length(p);
+	if (detail > 0.5 && cr < 19.0) {
+		float ed = cr + (cl.a - 0.5) * 0.5, in_c = smoothstep(16.0, 15.8, cr), lum = style == 2 ? 0.2 : 1.0; vec3 sand = mix(land_rock, vec3(0.50, 0.42, 0.31), 0.62) * lum;
+		if (style == 1) sand = vec3(0.50, 0.55, 0.62);
+		float fr = clamp(1.0 - fwidth(cr) * 3.2, 0.0, 1.0), rake = sin(cr * 15.0 + (cl.a - 0.5) * 2.5) * 0.5 + 0.5;
+		vec3 gv = sand * mix(0.78, 1.16, t.g * 0.6 + t2.g * 0.4) * (1.0 + (rake - 0.5) * 0.24 * fr) * (0.9 + 0.2 * cl.a); gv = mix(gv, mc, smoothstep(0.55, 0.75, cl.a * 0.6 + t2.g * 0.4) * 0.35);
+		g = mix(g, gv, in_c); wet *= 1.0 - in_c;
+		float an = atan(p.y, p.x) * 124.0 / 6.2831853, id = floor(an), k = ks_hash2(ivec2(int(id) + 300, 7), 3u); vec2 q = vec2(fract(an) - 0.5, (cr - 16.25 - (k - 0.5) * 0.14) / 0.80);
+		float dq = length(max(abs(q) - vec2(0.27, 0.22), 0.0)), aa = clamp(fwidth(cr) * 1.6, 0.02, 0.5), ks = 1.0 - smoothstep(0.19 - aa * 0.5, 0.19 + aa * 0.5, dq), band = smoothstep(0.62, 0.40, abs(cr - 16.25));
+		g = mix(g, g * 0.45, band * (1.0 - ks) * 0.9); g = mix(g, land_rock * (style == 2 ? 0.9 : 1.35) * mix(0.72, 1.2, k) * mix(0.7, 1.25, t.g) * (1.0 - 0.35 * smoothstep(0.05, 0.19, dq)), ks * band);
+	}
+
 	// a steep slope sheds its cover: ledges of rock
 	float sl = 0.0;
 	if (up < 0.92) {

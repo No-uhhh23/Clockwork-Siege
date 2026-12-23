@@ -439,6 +439,7 @@ func in_field(x: float, z: float, m := 5.0) -> Vector2:
 
 ## World.updatePlots(t, sel): the build rings pulse on empty, open plots; the gear sigil turns.
 func update_plots(t: float, sel = null, dt := 1.0 / 60.0) -> void:
+	var gk := 0.4 if region_key == "volcano" else 1.0   # (in the dark of the fire realms the full glow burns the wheel out to white)
 	for pl in plots:
 		var ring: MeshInstance3D = pl.get("ring")
 		if ring == null:
@@ -446,7 +447,7 @@ func update_plots(t: float, sel = null, dt := 1.0 / 60.0) -> void:
 		var empty: bool = pl.tower == null
 		var target := 0.0
 		if empty:
-			target = (0.75 + 0.25 * sin(t * 3.0 + pl.i)) if pl.open else 0.12
+			target = (0.75 + 0.25 * sin(t * 3.0 + pl.i)) * gk if pl.open else 0.12
 		elif is_same(sel, pl):
 			target = 0.5
 		var rm: StandardMaterial3D = ring.material_override
@@ -458,7 +459,7 @@ func update_plots(t: float, sel = null, dt := 1.0 / 60.0) -> void:
 		ring.visible = a > 0.01
 		var sig: MeshInstance3D = pl.sigil
 		var sm: StandardMaterial3D = sig.material_override
-		var sa := (0.45 + 0.2 * sin(t * 2.0 + pl.i)) if (empty and pl.open) else 0.0
+		var sa := (0.45 + 0.2 * sin(t * 2.0 + pl.i)) * gk if (empty and pl.open) else 0.0
 		sm.albedo_color = Color(1.0, 0.784, 0.376, sa)
 		sig.rotation.y = t * 0.4
 		var gr: Node3D = pl.get("gear")
