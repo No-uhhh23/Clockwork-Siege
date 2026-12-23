@@ -39,25 +39,27 @@ const TOWER_MAT := preload("res://shaders/ks_tower.tres")
 ## and shaded side; veil over the sun; a colour a third of the way up and how much of it; cloud shadows on the land; the heaped clouds' height, how
 ## solid, turned how far round; how solid the high layer is
 const SKY := {
-	"spring": [0.16, 0.54, 0.34, 1.0, Vector2(0.1, 0.3), "#ffffff", "#8fb0de", 0.0, "#5fa2e6", 0.3, 0.30, Vector3(0.80, 1.0, 0.10), 0.22],
-	"autumn": [0.13, 0.52, 0.36, 0.9, Vector2(0.55, 0.1), "#ffeccb", "#cbb09c", 0.0, "#a9c3cc", 0.75, 0.22, Vector3(0.62, 0.95, 0.42), 0.38],
+	"spring": [0.16, 0.54, 0.34, 0.45, Vector2(0.1, 0.3), "#ffffff", "#8fb0de", 0.0, "#5fa2e6", 0.3, 0.30, Vector3(0.80, 1.0, 0.10), 0.22],
+	"autumn": [0.13, 0.52, 0.36, 0.32, Vector2(0.55, 0.1), "#ffeccb", "#cbb09c", 0.0, "#a9c3cc", 0.75, 0.22, Vector3(0.62, 0.95, 0.42), 0.38],
 	"jungle": [0.13, 0.48, 0.30, 0.6, Vector2(0.7, 0.6), "#fffdf0", "#86aab4", 0.15, "#7fb6b8", 0.4, 0.34, Vector3(1.05, 1.0, 0.75), 0.4],
-	"winter": [0.11, 0.48, 0.36, 1.0, Vector2(0.2, 0.8), "#ffffff", "#a9c4e8", 0.0, "#6ea4e0", 0.3, 0.16, Vector3(0.62, 0.9, 0.0), 0.6],
+	"winter": [0.13, 0.50, 0.36, 0.45, Vector2(0.2, 0.8), "#ffffff", "#a9c4e8", 0.0, "#6ea4e0", 0.3, 0.16, Vector3(0.62, 0.9, 0.0), 0.6],
 	"ruins": [0.10, 0.36, 0.40, 0.12, Vector2(0.4, 0.45), "#e6e1d4", "#7c8594", 0.75, "#8b949e", 0.5, 0.26, Vector3(0.72, 0.85, 0.6), 0.75],
-	"ash": [0.13, 0.46, 0.30, 0.6, Vector2(0.85, 0.2), "#44383f", "#0f0c11", 0.0, "#2a1420", 0.5, 0.0, Vector3(0.62, 0.95, 0.3), 0.6],
-	"volcano": [0.15, 0.42, 0.30, 0.4, Vector2(0.3, 0.7), "#5e5152", "#171317", 0.0, "#3a2628", 0.5, 0.0, Vector3(0.75, 0.95, 0.85), 0.6]}
+	"ash": [0.13, 0.40, 0.34, 0.45, Vector2(0.85, 0.2), "#6e5450", "#1c1214", 0.0, "#3a1a1a", 0.6, 0.0, Vector3(0.62, 0.95, 0.3), 0.85],
+	"volcano": [0.15, 0.36, 0.34, 0.35, Vector2(0.3, 0.7), "#7a625c", "#1e1615", 0.0, "#43261f", 0.6, 0.0, Vector3(0.75, 0.95, 0.85), 0.85]}
 ## the mountains: foot, heights, cap, where the cap begins (0..1 of the highest), how ragged, air over everything, more air over the feet
 const PEAKS := {
 	"spring": ["#3f6a34", "#6d7a78", "#f6faff", 0.52, 0.05, 0.38, 0.35], "autumn": ["#8a4a24", "#8d6a4c", "#e8c08a", 1.3, 0.05, 0.40, 0.35],
 	"jungle": ["#2f5a34", "#66786a", "#9ab09a", 1.3, 0.1, 0.45, 0.45], "winter": ["#4c6072", "#3e4a5c", "#f4f9ff", 0.30, 0.14, 0.34, 0.30],
 	"ruins": ["#6e6248", "#8c7c62", "#b8ac90", 1.3, 0.1, 0.42, 0.35], "volcano": ["#33262a", "#4e4042", "#6a5c5a", 1.3, 0.1, 0.42, 0.5]}
 const LAND := {
-	"spring": ["#3a5a2c", "#6c8644", "#9c9054", "#857a6c", 0.74, 0], "autumn": ["#5c5a30", "#8c7446", "#96603e", "#7d6a58", 0.74, 0],
+	"spring": ["#3a5a2c", "#6c8644", "#9c9054", "#857a6c", 0.74, 0], "autumn": ["#5c5a30", "#8c7446", "#96603e", "#776e64", 0.74, 0],
 	"jungle": ["#274a2a", "#4c7038", "#747640", "#596050", 0.78, 0], "ruins": ["#55622f", "#878c4a", "#aa9a60", "#857f72", 0.72, 0],
-	"winter": ["#a9bfd8", "#dfe8f2", "#c8d6e6", "#4f5863", 0.6, 1], "ash": ["#2b2523", "#4d423b", "#5e4a3c", "#2e2a2a", 0.7, 2],
+	"winter": ["#a9bfd8", "#dfe8f2", "#c8d6e6", "#4f5863", 0.6, 1], "ash": ["#27262a", "#454247", "#5c5653", "#303036", 0.85, 2],
 }
 ## what lies on the stones of each realm (moss, fallen leaves, snow, ash) and how thick
-const COVER := {"spring": ["#5f7a36", 0.75], "autumn": ["#a8602c", 0.45], "jungle": ["#3f6a2c", 0.95], "ruins": ["#6a7440", 0.7], "winter": ["#f2f7fd", 1.0], "ash": ["#5c524c", 0.6]}
+## the woods on the hills beyond the field: two kinds of tree, how much of the land they take (ks_ground)
+const WOODS := {"spring": ["#1f4426", "#43702e", 0.50], "autumn": ["#74240e", "#b8741a", 0.56], "jungle": ["#123a1e", "#2f6428", 0.66], "winter": ["#1d3438", "#5d7a88", 0.48], "ruins": ["#34421f", "#5f6630", 0.42]}
+const COVER := {"spring": ["#5f7a36", 0.75], "autumn": ["#8f7a34", 0.5], "jungle": ["#3f6a2c", 0.95], "ruins": ["#6a7440", 0.7], "winter": ["#f2f7fd", 1.0], "ash": ["#5c524c", 0.6]}
 const ROCK_KINDS := ["rock", "stones", "basalt", "ember"]
 const FLORA_KINDS := ["pine", "snowpine", "sakura", "maple", "ginkgo", "bamboo", "grass", "shrub", "deadtree", "burnt", "jtree", "palm", "fern", "reed", "lily"]
 
@@ -513,7 +515,7 @@ func _build_env() -> void:
 	var wx: Array = SKY.get(region_key, SKY.spring)
 	skm.set_shader_parameter("weather", Vector4(wx[0], wx[1], wx[2], wx[3])); skm.set_shader_parameter("weather_at", wx[4]); skm.set_shader_parameter("cloud_lit", KsU.lin(wx[5])); skm.set_shader_parameter("cloud_dark", KsU.lin(wx[6]))
 	skm.set_shader_parameter("veil", wx[7]); skm.set_shader_parameter("c_mid", KsU.lin(wx[8])); skm.set_shader_parameter("mid_k", wx[9]); skm.set_shader_parameter("clouds", load("res://assets/world/flora/clouds.png")); skm.set_shader_parameter("cloud_bank", load("res://assets/world/flora/cloud_bank.png")); skm.set_shader_parameter("bank", wx[11]); skm.set_shader_parameter("high_k", wx[12])
-	if region.base == "ash": skm.set_shader_parameter("cloud_glow", Vector3(0.55, 0.12, 0.025)); skm.set_shader_parameter("c_moon", KsU.lin("#ffb089" if region_key == "ash" else "#ffe0c0")); skm.set_shader_parameter("moon_r", 0.062)
+	if region.base == "ash": skm.set_shader_parameter("cloud_glow", Vector3(0.50, 0.085, 0.012)); skm.set_shader_parameter("c_moon", KsU.lin("#ffb089" if region_key == "ash" else "#ffe0c0")); skm.set_shader_parameter("moon_r", 0.062)
 	var sk := Sky.new()
 	sk.sky_material = skm
 	e.background_mode = Environment.BG_SKY
@@ -594,7 +596,10 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
-	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat)
+	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat); mat.set_shader_parameter("water_y", water_y)
+	var pd := []; for i in 6: pd.append(Vector4(lakes[i][0], lakes[i][1], lakes[i][2], 0) if i < lakes.size() else Vector4.ZERO)
+	mat.set_shader_parameter("ponds", PackedVector4Array(pd))
+	if WOODS.has(region.base) and not g.ground: var wd: Array = WOODS[region.base]; var wc := KsU.lin(wd[0]); mat.set_shader_parameter("woods", Vector4(wc.x, wc.y, wc.z, wd[2])); mat.set_shader_parameter("wood2", KsU.lin(wd[1]))
 	air(KsU.lin(region.fog.color), region.fog.near, region.fog.far)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -801,7 +806,7 @@ func _build_water() -> void:
 		for j in 5:
 			for i in S + 1:
 				var a := i / float(S) * TAU; var r := (lake_r(lk, a) + 4.0) * j / 4.0; var v := Vector3(lk[0] + cos(a) * r, water_y, lk[1] + sin(a) * r)
-				P.append(v); U.append(Vector2(v.x, v.z)); U2.append(Vector2.ZERO)
+				P.append(v); U.append(Vector2(v.x - lk[0], v.z - lk[1])); U2.append(Vector2(0, lk[2]))
 				if j < 4 and i < S: var q := b + j * (S + 1) + i; I.append_array([q, q + S + 1, q + 1, q + 1, q + S + 1, q + S + 2])
 		for i in 5 if lk[2] > 8.0 else 3: var a: float = i * TAU / (5 if lk[2] > 8.0 else 3); lamps.append(Vector3(lk[0] + cos(a) * lk[2] * 0.72, water_y, lk[1] + sin(a) * lk[2] * 0.72))
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); var N := PackedVector3Array(); N.resize(P.size()); N.fill(Vector3.UP)
@@ -809,6 +814,7 @@ func _build_water() -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	water_mat = ShaderMaterial.new(); water_mat.shader = WATER_SHADER; water_mat.set_shader_parameter("water_col", KsU.lin(region.water))
 	water_mat.set_shader_parameter("mode", 2 if region.get("lava", false) else (1 if region.get("ice", false) else 0)); water_mat.set_shader_parameter("water_tex", load("res://assets/world/flora/water.png"))
+	water_mat.set_shader_parameter("bank_col", KsU.lin(LAND.get(region.base, LAND.spring)[0]) * 0.8); water_mat.set_shader_parameter("koi", 1.0 if region.base in ["spring", "autumn", "jungle"] else 0.0)
 	var mi := MeshInstance3D.new(); mi.name = "water"; mi.mesh = m; mi.material_override = water_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
 	if region.get("lava", false):
 		for p in lamps:
@@ -873,8 +879,25 @@ func _ring_mesh(r0: float, r1: float, seg: int) -> ArrayMesh:
 	return m
 
 ## props: one MultiMesh per kind (V6.2 drew one InstancedMesh per kind; '@far' kinds are the light trees, no shadow)
+## V6.2 strewed plants evenly, one by one. Nature doesn't: the woods on the hills draw together into groves with open slopes between, ferns and tall
+## grass into drifts. Each plant moves part of the way to the heart of its patch, if there is room for it there. (Before KsSolids reads where the trunks are.)
+func _gather() -> void:
+	var walls := []
+	for q in map.props: if q.kind in ["house", "hut", "ruinhouse", "ruinwall"]: for t in q.pts: walls.append(Vector2(t[0], t[2]))
+	for q in map.props:
+		var tree: bool = q.far and q.kind in FLORA_KINDS and q.kind != "fern"
+		if not (tree or q.kind in ["fern", "grass"]): continue
+		var S := 34.0 if tree else (15.0 if q.far else 7.5); var pull := 0.62 if tree else (0.78 if q.kind == "fern" else 0.6)
+		for t in q.pts:
+			var c := Vector2(floorf(t[0] / S), floorf(t[2] / S)); var h := absi(hash(Vector3i(int(c.x), int(c.y), map_seed))); var o := Vector2(t[0], t[2])
+			if tree and h % 7 == 0: continue   # here and there a tree still stands alone
+			var n := o.lerp((c + Vector2(0.25 + 0.5 * (h % 101) / 100.0, 0.25 + 0.5 * (h / 101 % 101) / 100.0)) * S, pull * (0.7 + 0.3 * fposmod(t[3] * 7.0, 1.0)))
+			if n.length() < (134.0 if q.far else 19.0) or (n.length() > 130.0 and not q.far) or wet_at(n.x, n.y, 1.5): continue
+			if plots.any(func(p): return Vector2(p.x, p.z).distance_squared_to(n) < 13.0) or (tree and walls.any(func(w): return w.distance_squared_to(n) < 36.0)): continue
+			t[1] += height(n.x, n.y) - height(o.x, o.y); t[0] = n.x; t[2] = n.y
+
 func _build_props() -> void:
-	props = []
+	props = []; _gather()
 	flora_mat = ShaderMaterial.new()
 	flora_mat.shader = FLORA_SHADER
 	var posts := plots.filter(func(p): return p.post)
@@ -976,7 +999,7 @@ func _build_country() -> void:
 ## what grows and lies along the water: reeds in the shallows, lilies on still lakes, stones on the banks
 func _dress_shores() -> void:
 	if water_y < -50.0: return
-	var r := RandomNumberGenerator.new(); r.seed = map_seed * 97 + 5; var put := {"reed": [], "lily": [], "stones": []}; var lava: bool = region.get("lava", false); var ice: bool = region.get("ice", false)
+	var r := RandomNumberGenerator.new(); r.seed = map_seed * 97 + 5; var put := {"reed": [], "lily": [], "stones": [], "grass": []}; var lava: bool = region.get("lava", false); var ice: bool = region.get("ice", false)
 	var place := func(kind: String, x: float, z: float, y: float, s: float) -> void:
 		if bridge_at(x, z, 2.5) or in_lane(x, z) or plots.any(func(p): return Vector2(p.x - x, p.z - z).length() < 3.8): return
 		put[kind].append([x, y, z, r.randf() * TAU, s])
@@ -988,6 +1011,8 @@ func _dress_shores() -> void:
 			var a: Vector2 = spot.call(u, side, r.randf_range(-0.5, 0.35)); var g := height(a.x, a.y); var w := water_at(a.x, a.y)
 			if clump > 0.45 and not lava and w > -50.0 and g > w - 0.55 and g < w + 0.25: place.call("reed", a.x, a.y, g + 0.25, r.randf_range(0.75, 1.2))
 			elif g > w - 0.12 and r.randf() < (0.5 if not lava else 0.8): place.call("stones", a.x, a.y, g - 0.04, r.randf_range(1.3, 3.4))
+			if not lava and r.randf() < 0.75 * clump:   # tall grass leans over the edge, in drifts, so the turf doesn't end in a line
+				var o: Vector2 = spot.call(u, side, r.randf_range(0.25, 1.1)); place.call("grass", o.x, o.y, height(o.x, o.y), r.randf_range(0.6, 1.0))
 			if lake and not lava and not ice and r.randf() < 0.22:
 				var b: Vector2 = spot.call(u, side, r.randf_range(-3.2, -1.3)); if height(b.x, b.y) < water_y - 0.2: place.call("lily", b.x, b.y, water_y + 0.01, r.randf_range(0.8, 1.3))
 	for rv in rivers: walk.call(170, func(u: float, side: float, out: float) -> Vector2:

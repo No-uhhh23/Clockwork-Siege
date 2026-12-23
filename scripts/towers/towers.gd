@@ -7,7 +7,8 @@ extends Node
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
 @warning_ignore("shadowed_global_identifier") const Tower := preload("res://scripts/towers/tower.gd")
 
-const TOWER_UP := {"sink": 0.36, "rise": 0.8, "gap": 0.24, "first": 0.6, "pulse": 0.42}
+const UP_STOP := 0.6   # the part of the rise after which it stands
+const TOWER_UP := {"sink": 0.36, "rise": 0.8, "gap": 0.3, "first": 0.6, "pulse": 0.42}
 const SIEGE := {"L": [6, 14], "XL": [12, 15], "XXL": [22, 16], "BOSS": [40, 18]}
 const TOWER_HEAR_N := 4
 
@@ -352,25 +353,29 @@ func _up_pose(a: Dictionary, k: float) -> void:
 	var old: Dictionary = a.old
 	if old.size():   # the old body: a shudder, then down into the ground
 		var u := clampf(k / TOWER_UP.sink, 0, 1); var e := u * u * (3 - 2 * u); var j := (1 - e) * 0.07 * sin(k * 74)
-		var og: Node3D = old.group
-		og.position = Vector3(a.t.x + j, a.oy - a.H * 0.6 * e, a.t.z - j * 0.7)
-		og.scale = Vector3(a.osc * (1 + 0.12 * e), a.osc * maxf(0.03, 1 - 0.92 * e), a.osc * (1 + 0.12 * e))
+		(old.group as Node3D).position = Vector3(a.t.x + j, a.oy - a.H * 1.05 * e, a.t.z - j * 0.7)
 		if u >= 1: Tower.free_model(old); a.old = {}
-	# the new form: up out of the ground with a twist, a little too far, and back (a back-out curve)
-	var v := clampf((k - a.s0) / a.rise, 0, 1); var q := v - 1
-	var up := 0.0 if v <= 0 else 1 + 2.70158 * q * q * q + 1.70158 * q * q
-	var u1 := minf(1, up); var w := 0.86 + 0.14 * u1 + 0.05 * maxf(0, up - 1)
+	# the new form: whole and stiff, screwed up out of the earth as on a lift; it stops hard (_up_land) and shivers itself still
+	var v := clampf((k - a.s0) / a.rise, 0, 1); var q := clampf(v / UP_STOP, 0, 1); var up := 1 - pow(1 - q, 2.2)
+	var r := maxf(0, v - UP_STOP) / (1 - UP_STOP); var s2 := 0.03 * sin(r * 15.0) * (1 - r) * (1 - r)
 	g.visible = v > 0
-	g.position.y = a.y0 - (1 - u1) * m.topY * 0.35
-	g.scale = Vector3(sc * w, sc * maxf(0.02, up), sc * w)
-	g.rotation.y = a.ry + (1 - u1) * 0.9
+	g.position.y = a.y0 - (1 - up) * m.topY * 1.05
+	g.scale = Vector3(sc * (1 + s2 * 0.5), sc * (1 - s2), sc * (1 + s2 * 0.5))
+	g.rotation.y = a.ry + (1 - up) * 0.8
+	var step := int(q * 4)
+	if v > 0 and q < 1 and step != int(a.get("puff", -1)):   # earth thrown aside as it comes
+		a.puff = step
+		var gy := KsU.ground_y(a.t.x, a.t.z)
+		for i in 3:
+			var h := randf() * TAU
+			KsU.fx(&"smoke", [a.t.x + cos(h) * 2.4, gy + 0.3, a.t.z + sin(h) * 2.4, 2, 1.6, [0.5, 0.44, 0.35], 0.4, 1.1, 0.8])
 
 func tower_up_update(dt: float) -> void:
 	if up_list.is_empty(): return
 	for a in up_list:
 		if a.t.model != a.m or not a.t.form: _up_finish(a); a.done = true; continue
 		a.k += dt; _up_pose(a, a.k)
-		if not a.pulse and not a.landed and a.k >= a.s0 + a.rise * 0.6:
+		if not a.pulse and not a.landed and a.k >= a.s0 + a.rise * UP_STOP:
 			a.landed = true
 			_up_land(a)
 			KsU.shake(0.18, a.t.x, a.t.z); KsU.sfx("cannonBig", {"x": a.t.x, "z": a.t.z, "r": 2}); Bus.emit("towerLanded", a.t)

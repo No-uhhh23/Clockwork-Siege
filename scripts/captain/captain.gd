@@ -404,7 +404,7 @@ func despawn() -> void:
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	if gunfx: gunfx.clear()
-	if shadow and shadow.d: shadow.d.visible = false
+	if shadow: shadow._hide()
 	rig = null; trail = null
 
 ## Change his look (1..10) or weapon; keeps where he stands
