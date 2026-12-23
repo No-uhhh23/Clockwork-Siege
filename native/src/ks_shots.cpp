@@ -610,7 +610,10 @@ void KsShots::step(KsProj *p, double dt) {
 	}
 	// swept collision with foes (segment o..p). A hit runs GDScript: from then on places are read again
 	const double sx = p->x - ox, sz = p->z - oz, sy = p->y - oy, seg_l = hyp(sx, sz), radius = p->radius;
-	static thread_local std::vector<KsFoeStep::Near> near;
+	// kept per thread and never freed: MinGW runs the destructor of a thread_local after its memory is gone, a crash when the game closes
+	static thread_local std::vector<KsFoeStep::Near> *near_v = nullptr;
+	if (!near_v) near_v = new std::vector<KsFoeStep::Near>();
+	std::vector<KsFoeStep::Near> &near = *near_v;
 	near.clear();
 	Array ns;
 	if (grid) grid->near((ox + p->x) / 2, (oz + p->z) / 2, seg_l / 2 + 1.2, near);

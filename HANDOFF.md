@@ -813,6 +813,12 @@ Surges need the separate render thread (`thread_model=2`), and with it Godot 4.8
   each card picture). To read a picture back: `UI.preview._read_back`.
 - Check: `tests/glyph_test.gd` (in a window: xvfb-run, opengl3) walks the menus and a battle and fails on any letter, size or symbol that isn't drawn ahead. Run it after any UI work.
 - Proof (stock Godot, opengl3, Separate, the first 14 s of `glyph_test --menus`): the code before crashed in 6 of 24 starts, this one in 0 of 24.
+- **Crash while closing (Windows, 0xc0000005 in libksnative or ntdll, after a battle)**: MinGW runs the destructor of a `thread_local` C++ object after its memory is gone; both
+  crash addresses lie in that routine (`__cxa_thread_atexit`'s list). **In native/ never use a `thread_local` or a function's `static` with a destructor (vector, String, Array...):
+  keep a pointer that is never freed** (`static const String &X = *new String("x")`). Check: no object file of ours may name `__cxa_thread_atexit` (`nm`). `tests/quit_test.gd`
+  fights and quits; only Windows can show the crash itself.
+- The C++ library ran clean under AddressSanitizer on 49f4bc30 (native, shots, units, units_draw, battle, hand_fire, loot, game, captain, physics, interp, bosses). Its flags must
+  be put into a copy of native/SConstruct: on the scons command line they are silently ignored.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
 

@@ -102,7 +102,8 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 	bool cap_on = b(C, sn->cap_on);
 	double Ccx = f(C, sn->cx), Ccz = f(C, sn->cz), Cheat = f(C, sn->heat); bool Cfull = b(C, sn->full);
 	Array kites = C->get(sn->kites);
-	static const String XS("XS"), S_("S"), WEAVE("weave"), TURN("turn"), ZB("zb"), YB("yb"), Z0("z0"), Z1("z1");
+	// (these are never freed: at exit the engine is gone before a static String would be)
+	static const String &XS = *new String("XS"), &S_ = *new String("S"), &WEAVE = *new String("weave"), &TURN = *new String("turn"), &ZB = *new String("zb"), &YB = *new String("yb"), &Z0 = *new String("z0"), &Z1 = *new String("z1");
 	for (int ei = 0; ei < mv.size(); ei++) {
 		Object *e = mv[ei]; cur(e);
 		double rad = f(e, sn->_rad);
@@ -370,7 +371,7 @@ struct CastleSnap {
 		return keep_off;
 	}
 	template <class FC> double stop_off(Object *e, const FC &C) const {
-		static const String ON("on"), BROKEN("broken");
+		static const String &ON = *new String("on"), &BROKEN = *new String("broken");
 		if (walls && b(e, sn->in_hole)) return keep_off;
 		bool hole = false; int si = -1;
 		bool kite = C.kite;
@@ -416,7 +417,7 @@ FoeC &foe_c(Object *e, const Variant &def) {
 	FoeC &c = g_fc[e->get_instance_id()];
 	c.seen = g_fc_tick;
 	if (c.def.get_type() == Variant::DICTIONARY && UtilityFunctions::is_same(c.def, def)) return c;
-	static const String RAD("rad"), SURGE("surge"), HZ("hz"), ACC("acc"), L_("L"), XL("XL"), XXL("XXL"), GYUKI("gyuki");
+	static const String &RAD = *new String("rad"), &SURGE = *new String("surge"), &HZ = *new String("hz"), &ACC = *new String("acc"), &L_ = *new String("L"), &XL = *new String("XL"), &XXL = *new String("XXL"), &GYUKI = *new String("gyuki");
 	c.def = def;
 	Dictionary d = def;
 	c.tr = gv(e, sn->_tr); c.rad = f(e, sn->_rad); c.center = f(e, sn->_center); c.spd = f(e, sn->_spd); c.scale = f(e, sn->scale);
@@ -438,9 +439,9 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 	Array list = list_c;   // the same Array (shared): compacted in place like the GDScript loop
 	CastleSnap CS; CS.load(csnap);
 	bool boss_hook = bosses && bosses->has_method(sn->update_boss);
-	static const String FIRE("fire"), TRUE_("true"), MELEE("melee"), SMOKE("smoke"), SIZE("size"), M("M"), S_("S"), L_("L"), XL("XL"), XXL("XXL"),
-			GYUKI("gyuki"), STEAM("steam"), BURN_LICK("burn_lick"), BLEED_MOTE("bleed_mote"), ROT_MOTE("rot_mote"), DOOM("doom"), BLOW("blow"),
-			SPIDER("spiderStep"), RAMSTEP("ramStep"), RAMVOICE("ramVoice");
+	static const String &FIRE = *new String("fire"), &TRUE_ = *new String("true"), &MELEE = *new String("melee"), &SMOKE = *new String("smoke"), &SIZE = *new String("size"), &M = *new String("M"), &S_ = *new String("S"), &L_ = *new String("L"), &XL = *new String("XL"), &XXL = *new String("XXL"),
+			&GYUKI = *new String("gyuki"), &STEAM = *new String("steam"), &BURN_LICK = *new String("burn_lick"), &BLEED_MOTE = *new String("bleed_mote"), &ROT_MOTE = *new String("rot_mote"), &DOOM = *new String("doom"), &BLOW = *new String("blow"),
+			&SPIDER = *new String("spiderStep"), &RAMSTEP = *new String("ramStep"), &RAMVOICE = *new String("ramVoice");
 	Dictionary DOT; DOT["dot"] = true;
 	Dictionary DOOMO; DOOMO["doom"] = true;
 	int n = 0, n_in = 0;
