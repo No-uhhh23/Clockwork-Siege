@@ -653,7 +653,7 @@ func rip_feed(src: Variant, name: String, o: Dictionary) -> bool:
 	var key: Variant = src if o.get("possessed", false) else "k:" + K[0]
 	var v = null
 	for x in _rip:
-		if x.key == key: v = x
+		if typeof(x.key) == typeof(key) and x.key == key: v = x   # (a tower or "k:gun": comparing the two kinds is an error)
 	if v == null: v = _rip_open(key, K[0], o)
 	if v == null:
 		s.n += 1

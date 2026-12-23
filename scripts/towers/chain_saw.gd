@@ -244,4 +244,5 @@ func bite(t: Tower, c: Dictionary, fury: bool) -> void:
 			C.damage(e, KsU.f(e, &"hp") + KsU.f(e, &"plates") + 1, "true", t)
 			KsU.fx(&"ink_splat", [e.x, e.y + KsU.center(e), e.z, 1, 0, 1 + KsU.rad(e) * 0.4]); continue
 		C.damage(e, d0 * (CHAIN_K.tipK if tip else 1.0), "melee", t, {"shred": fx.get("shred", 1.4), "dir": Vector3(F.d.x, 0, F.d.z)})
+		if tip: KsHitFx.foe("chain", e.x, e.y + KsU.center(e), e.z, -F.d.x, -F.d.z, KsU.gpow(t), t.possessed)
 		if tip or randf() < 0.35: KsU.fx(&"sparks", [e.x, e.y + KsU.center(e), e.z, 5 if tip else 2, 6, cc, 0.25, 0.06])

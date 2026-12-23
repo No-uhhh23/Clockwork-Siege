@@ -34,6 +34,7 @@ var root: Node3D
 var add: FxPool; var star: FxPool; var burst: FxPool; var spk: FxPool; var alpha: FxPool; var petal: FxPool
 var flat: FxPool; var flat_soft: FxPool; var flame: FxPool; var imm: FxPool; var ink: FxPool; var ink_flat: FxPool; var drop: FxPool
 var rib: FxRibbons
+var wisps: FxWisps              # a bullet's smoke (streak)
 var look: KsLook                # the render look: grade LUT, ink, screen overlays (scripts/fx/look.gd)
 var chunks: FxDebris; var gears: FxDebris; var keys: FxDebris; var plates: FxDebris
 
@@ -84,6 +85,7 @@ func init() -> void:
 	flat = FxPool.new(self, root, 600, _tex("ring"), true, FxPool.FLAT)
 	flat_soft = FxPool.new(self, root, 600, _tex("soft"), true, FxPool.FLAT)
 	rib = FxRibbons.new(self, root, 9000)
+	wisps = FxWisps.new(root)
 	flame = FxPool.new(self, root, 3500, _tex("flame"), true, FxPool.ATLAS)
 	imm = FxPool.new(self, root, 4000, _tex("glint"), true)
 	ink = FxPool.new(self, root, 1600, _tex("ink"), false)
@@ -169,7 +171,7 @@ func clear() -> void:
 	streaks.clear(); later.clear(); _late.clear(); b_rings.clear(); lights.clear(); _smk.clear()
 	if _nf: _nf.lights_clear()
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst, imm]: o.clear()
-	rib.clear()
+	rib.clear(); wisps.clear()
 	for o in [chunks, gears, keys, plates]: o.clear()
 	for n in ["Ground", "BlackSun", "Frac"]:
 		var s := _sys(n); if s and s.has_method("clear") and n != "Frac": s.clear()
@@ -202,7 +204,7 @@ func update(dt: float) -> void:
 	update_ambient(dt)
 	look.update(dt)
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst]: o.flush(now)
-	rib.flush(now)
+	rib.flush(now); wisps.flush(now)
 	for o in [chunks, gears, keys, plates]: o.flush(now)
 	imm_end()
 	imm_start()
@@ -497,19 +499,17 @@ func streak(ax: float, ay: float, az: float, bx: float, by: float, bz: float, co
 	if not (col is Array) and speed is Array: var t = col; col = speed; speed = 180.0; width = float(t)   # (width, col) as the Towers port passes them
 	var L := Vector3(bx - ax, by - ay, bz - az).length()
 	if L < 0.1: return
-	streaks.append({"ax": ax, "ay": ay, "az": az, "bx": bx, "by": by, "bz": bz, "L": L, "d": 0.0, "col": _c3(col), "speed": float(speed), "width": width, "trail": trail})
+	streaks.append({"ax": ax, "ay": ay, "az": az, "bx": bx, "by": by, "bz": bz, "L": L, "d": 0.0, "col": _c3(col), "speed": float(speed), "width": width})
+	var c := _c3(col); var g := maxf(maxf(c[0], c[1]), maxf(c[2], 0.01))   # smoke, faintly tinted by the shot
+	wisps.add(Vector3(ax, ay, az), Vector3(bx, by, bz), 0.07 + width * 1.2, float(speed), 0.7 + trail * 1.4, [0.62 + 0.14 * c[0] / g, 0.62 + 0.14 * c[1] / g, 0.62 + 0.14 * c[2] / g], minf(0.6, 0.35 + trail * 0.4), now)
 
 func update_streaks(dt: float) -> void:
 	var keep: Array = []
 	for s in streaks:
-		var d0: float = s.d; s.d = minf(s.L, s.d + s.speed * dt)
-		var k0: float = maxf(0.0, s.d - maxf(1.5, s.speed * 0.03)) / s.L; var k1: float = s.d / s.L; var kc: float = d0 / s.L
-		var a := Vector3(lerpf(s.ax, s.bx, k0), lerpf(s.ay, s.by, k0), lerpf(s.az, s.bz, k0))
-		var b := Vector3(lerpf(s.ax, s.bx, k1), lerpf(s.ay, s.by, k1), lerpf(s.az, s.bz, k1))
-		var c := Vector3(lerpf(s.ax, s.bx, kc), lerpf(s.ay, s.by, kc), lerpf(s.az, s.bz, kc))
-		rib.add([a.x, a.y, a.z, b.x, b.y, b.z], s.width, s.col, 0.03, true, 0)
-		rib.add([c.x, c.y, c.z, b.x, b.y, b.z], s.width * 0.6, _mul(s.col, 0.35), s.trail, true, 0)
-		imm_add(b.x, b.y, b.z, s.width * 6, s.col, 0.9)
+		s.d = minf(s.L, s.d + s.speed * dt)   # the round: a short bright dash at the front of its smoke
+		var k0: float = maxf(0.0, s.d - 2.2) / s.L; var k1: float = s.d / s.L
+		rib.add([lerpf(s.bx, s.ax, 1 - k1), lerpf(s.by, s.ay, 1 - k1), lerpf(s.bz, s.az, 1 - k1), lerpf(s.ax, s.bx, k0), lerpf(s.ay, s.by, k0), lerpf(s.az, s.bz, k0)], s.width * 0.6, s.col, 0.02, true, 0)
+		imm_add(lerpf(s.ax, s.bx, k1), lerpf(s.ay, s.by, k1), lerpf(s.az, s.bz, k1), s.width * 5, s.col, 0.9)
 		if s.d < s.L: keep.append(s)
 	streaks = keep
 
@@ -553,8 +553,8 @@ func crackle(x: float, y: float, z: float, col: Array = [1.6, 2.4, 4.0], n := 5,
 		rib.add(pts, 0.05, col, life * (0.6 + randf() * 0.6), true, rr * 0.08)
 	light(x, y, z, 2 + r, col, life, 0.7)
 
-func tracer(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Array = [3, 2.2, 1.2], width := 0.05, life := 0.07) -> void:
-	rib.add([ax, ay, az, bx, by, bz], width, col, life, true, 0)
+func tracer(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Array = [3, 2.2, 1.2], width := 0.05, life := 0.07, taper := true) -> void:
+	rib.add([ax, ay, az, bx, by, bz], width, col, life, taper, 0)
 
 # ------------------------------------------------------------------------------------------------------------- composite effects
 ## the heart of an explosion: a few billows born white hot that swell, cool from the outside in and roll up as smoke
@@ -647,6 +647,19 @@ func ink_splat(x: float, y: float, z: float, dx: float, dz: float, size: float) 
 	if world_built(): ink_flat.add(gx, ground_y(gx, gz) + 0.05, gz, 0, 0, 0, 1.4, size * 0.45, size * 0.75, c, 0.45, c, 0, 0, 0, randf() * TAU, 0, 0)
 
 ## one entry point for every direct hit on a foe (replaces the old full-body white flash)
+## the shot whose hit is being dealt (Combat.hit_enemy): its kind, who fired it by hand. "" for blasts, blades and KsShots.strike's plain shots
+var shot_kind := ""
+var shot_own := false
+var shot_loud := true
+## what a tower or its barracks shoots, for the shots KsShots.strike lands itself
+func _tower_shot(src: Variant, dtype: String) -> String:
+	if not (src is Object) or dtype == "melee" or not (src.get("st") is Dictionary): return ""
+	var st: Dictionary = src.st
+	if st.get("kind") == "units":
+		var U: Variant = st.get("units"); var R: Variant = U.get("ranged") if U is Dictionary else null
+		return str(R.get("proj", "bullet")) if R is Dictionary else ""
+	return str(src.fx.get("proj", st.get("proj", "pellet")))
+
 func impact(e: Object, dtype: String, dealt: float, dir: Variant = null, src: Variant = null, opts: Variant = null) -> void:
 	var real := Time.get_ticks_msec() / 1000.0
 	if real - float(e.get_meta("fx_t", -9.0)) < 0.07 or dtype == "fire": return
@@ -660,10 +673,14 @@ func impact(e: Object, dtype: String, dealt: float, dir: Variant = null, src: Va
 	var l := maxf(1e-6, Vector2(dx, dz).length()); dx /= l; dz /= l
 	var hx: float = e.x + dx * r * 0.78; var hz: float = e.z + dz * r * 0.78; var hy: float = e.y + float(d.get("center", 0.6)) * sc + (randf() - 0.3) * r * 0.3
 	var o: Dictionary = opts if opts is Dictionary else {}
-	if o.get("at") is Array: hx = o.at[0]; hy = o.at[1]; hz = o.at[2]
+	var at: Variant = o.get("at")   # (a Vector3 from Combat: a big foe's own struck point)
+	if at is Array or at is Vector3: hx = at[0]; hy = at[1]; hz = at[2]
 	var crit := bool(o.get("crit", false))
 	var heavy := (dtype in ["blast", "melee", "pierce", "true"]) and (dealt >= maxf(36.0, e.max_hp * 0.12) or crit or dtype == "blast")
-	if dtype == "pierce" or dtype == "melee" or e.plates > 0:
+	var sk := "" if not o.has("dir") else shot_kind if shot_kind != "" else _tower_shot(src, dtype)
+	if sk != "" and dtype != "magic" and KsHitFx.KIND.has(sk):   # (magic shots land through Combat._hit_look)
+		KsHitFx.foe(sk, hx, hy, hz, dx, dz, KsU.gpow(src) if src is Object and src.get("form") else 1.0, shot_own, shot_loud)
+	elif dtype == "pierce" or dtype == "melee" or e.plates > 0:
 		var n := mini(9, 3 + roundi(sqrt(dealt) * 0.35))
 		if spend(n * 0.5): dir_sparks(hx, hy, hz, dx, 0.35, dz, n, 7 + minf(6.0, dealt * 0.04), [4.4, 3.4, 2.0] if e.plates > 0 else [4.0, 2.6, 1.2])
 	if heavy and spend(4): ink_splat(hx, hy, hz, dx, dz, clampf(0.5 + r * 0.35 + sqrt(dealt) * 0.01, 0.5, 1.9 if e.boss else 1.15))

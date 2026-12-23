@@ -6,7 +6,7 @@ from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import soundfile as sf
 import dsp, sounds
-for m in ("sounds_foes", "sounds_home"):
+for m in ("sounds_foes", "sounds_home", "sounds_hits"):
     if os.path.exists(os.path.join(HERE, m + ".py")): __import__(m)
 ROOT = os.path.join(HERE, "../../assets/sfx"); OUT = os.path.join(ROOT, "world"); MAN = os.path.join(ROOT, "sfx_world.json")
 BASE = json.load(open(os.path.join(ROOT, "sfx.json")))
