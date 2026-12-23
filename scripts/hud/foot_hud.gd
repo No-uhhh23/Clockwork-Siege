@@ -127,7 +127,7 @@ func update(dt: float) -> void:
 		var w: Dictionary = C.interact_what()
 		match w.kind:
 			"build": pr = "[key]E[/key] Build a tower" if int(Nb.v("Battle", "rights", 1)) > 0 or not Nb.v("Battle", "sword_start", true) else ""
-			"tower": pr = ("[key]E[/key] Lead the squad" if str(Nb.gv(w.t, "branch", "")) == "A" else "[key]E[/key] Climb in") + _tower_keys(w.t)
+			"tower": pr = ("Automaton wrecked · back next wave" if bool(Nb.gv(w.t, "auto_dead", false)) else "[key]E[/key] Lead the squad" if str(Nb.gv(w.t, "branch", "")) == "A" else "[key]E[/key] Climb in") + _tower_keys(w.t)
 			"castle":
 				pr = "[key]E[/key] Enter the castle"
 				if Nb.do("Castle", "keep_ready", [], false): pr += "     [key]R[/key] Man the keep"

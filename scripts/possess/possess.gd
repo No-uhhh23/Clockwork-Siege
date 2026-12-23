@@ -71,6 +71,7 @@ func enter(t: Tower, opts := {}) -> void:
 	var rem: bool = opts.get("remote", false)
 	if active == t and remote == rem: return
 	if t.broken: KsU.sfx("deny"); return
+	if t.branch == "A" and not rem and t.auto_dead: KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", ["The automaton is wrecked · back next wave"]); return
 	var cam := get_viewport().get_camera_3d()
 	if active: exit("hop")
 	_glide()

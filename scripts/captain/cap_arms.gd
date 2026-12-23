@@ -60,7 +60,7 @@ func set_main(C, k: String, form: int = -1) -> void:
 	_pend.clear()   # shots of a burst still to come belong to the weapon he put away
 	if form >= 0:
 		si[k] = clampi(form, 0, paths()[k].stages.size() - 1)
-	if C.rig:
+	if C.rig and C.pilot == null:   # (the automaton keeps its own: his is in his hands again as he climbs out)
 		C.rig.set_weapon(weapon_id())
 	if vm:
 		vm.queue_free()

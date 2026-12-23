@@ -2,7 +2,7 @@ extends SceneTree
 ## A messy player (cuts, dodges, jumps, throws, axes, bows, hops into towers and out, leads a barracks) in a real battle built by the bot,
 ## while everything on the field is watched each step for what must never happen: numbers gone wrong, bodies under the ground, inside
 ## towers, rocks or the castle, jumping, standing stuck, a captain who does not answer the keys, coins out of reach, waves that never end.
-##   godot --headless --fixed-fps 60 --path . --script tests/glitch_hunt.gd -- [--realm=1] [--wave=1 start there] [--secs=180 game time] [--seed=1] [--lv=1 captain level] [--endless]
+##   godot --headless --fixed-fps 60 --path . --script tests/glitch_hunt.gd -- [--realm=1] [--wave=1 start there] [--secs=180 game time] [--seed=1] [--lv=1 captain level] [--endless: on after the victory] [--ngp=1]
 ## Prints each kind of glitch once with where and how often, then GLITCH HUNT CLEAN / FOUND.
 const DT := 1.0 / 30.0
 var C: Node; var G: Node; var B: Node; var W: Node; var E: Node; var Cs: Node; var U: Node; var T: Node; var L: Node; var P: Node; var S: Node; var A: Node
@@ -16,7 +16,7 @@ func flag(kind: String, what: String) -> void:
 
 func _init() -> void:
 	await process_frame
-	var o := {"realm": "1", "wave": "1", "secs": "180", "seed": "1", "lv": "1"}
+	var o := {"realm": "1", "wave": "1", "secs": "180", "seed": "1", "lv": "1", "endless": "", "ngp": ""}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("="); o[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -31,6 +31,7 @@ func _init() -> void:
 	for l in ["blade", "hammer", "axe", "bow", "sling", "spear"]: S.data.arms.got[l] = 1; S.data.arms.lv[l] = int(o.lv) / 2
 	S.data.capXp = 0.0
 	for l in range(1, int(o.lv)): S.data.capXp += C.cap_lv_need(l)
+	if o.ngp != "": S.data.ngp = int(o.ngp)
 	seed(int(o.seed) * 101 + mi)
 	G.start_battle(mi)
 	for i in 4: await process_frame
@@ -48,6 +49,7 @@ func _init() -> void:
 		var c0 := Vector3(C.x, C.y, C.z); var m0: String = C.mode
 		C.step(DT, DT); G.step_sim(DT); t += DT; n += 1
 		B.gate = maxf(B.gate, B.gate_max * 0.4)
+		if B.state == "victory" and o.endless != "": B.continue_free(); G.resume_control(); print("  (endless from wave %d)" % B.wave)
 		_watch_cap(c0, m0); _watch_foes()
 		if n % 10 == 0: _watch_troops(); _watch_loot()
 		if n % 30 == 0: await process_frame   # timers, tweens, freed nodes
