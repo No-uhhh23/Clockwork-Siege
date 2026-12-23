@@ -52,11 +52,13 @@ static func far_flock(land: String, seed_: int) -> MultiMeshInstance3D:
 static func _flock(L: Array, land: String, col: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+	mm.use_colors = true   # (white: without it the Compatibility renderer feeds the custom data in as COLOR)
 	mm.mesh = _bird(); mm.instance_count = L.size()
 	var reach := 0.0
 	for i in L.size():
 		var b: Array = L[i]
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * b[1]), b[0]))
+		mm.set_instance_color(i, Color.WHITE)
 		mm.set_instance_custom_data(i, Color(b[2], b[3], b[4], b[5]))
 		reach = maxf(reach, b[2] + 30.0)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/world/ks_bird.gdshader")

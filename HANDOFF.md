@@ -1940,6 +1940,10 @@ Pictures: project files port/world2/menus/.
   Test, in a window: `tests/realm_card_test.gd -- --loading` (REALM CARD PASS).
 
 ## The second 100: land, water, plants, sky
+- **No ink on the ground**: `ks_ground` is drawn last of the solid things (render_priority 1) and marks its pixels in the stencil (1); `ink.gdshader` skips them.
+  A line on the ground only ever came from a hill's own crest. Things standing on the ground keep theirs.
+- **Compatibility renderer**: a MultiMesh with custom data but no `use_colors` gets the custom data multiplied into `COLOR`. This made the meadow black and
+  white there. The meadow keeps its blade data in UV2, the birds send white; a new instanced shader that reads `COLOR` must do one or the other.
 - **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) inside the same round as before; beds, cracks, lichen are `ks_rock`'s.
 - **Water** (`ks_water`): ponds know their radius (UV2.y) and carry five carp drawn in the shader (spring, autumn, jungle), mirror dark banks low down (`bank_col`),
   no white rim. Lava = two sizes of crust plates with fire in the gaps. Ice = few cracks of very different width.

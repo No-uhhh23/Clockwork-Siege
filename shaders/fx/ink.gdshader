@@ -3,6 +3,7 @@
 // fades into the distance haze. A full-screen quad in the transparent pass (render_priority -100: before the effects), multiplying.
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+stencil_mode read, compare_not_equal, 1;   // never on the ground itself (ks_ground writes 1): a crest is no edge, and the line ran along the foot of every hill
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float ink_px = 1.0;

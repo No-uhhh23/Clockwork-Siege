@@ -3,6 +3,7 @@
 // detail = 1 on the battlefield grid (scorch marks live there); the hills beyond get the same turf, earth and rock.
 // style: 0 turf, 1 snow (drifts, sparkle, blue hollows), 2 burnt land (cracked crust, embers in the cracks).
 shader_type spatial;
+stencil_mode write, compare_always, 1;   // marks the open ground, so the ink (shaders/fx/ink.gdshader) leaves its crests alone
 uniform float detail = 1.0;
 uniform float water_y = -999.0;            // the ponds' level: their shores are wet and pebbly just above it, their beds just below
 uniform vec4 ponds[6];                     // x, z, radius (0 = none): only their shores are shingle

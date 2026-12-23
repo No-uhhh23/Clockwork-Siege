@@ -29,9 +29,9 @@ var on := true
 ## the clump mesh (drawn blades, single blades, flowers) and V6.2's random numbers (mulberry32(77)), which the scatter goes on drawing from
 static func _mesh(flowers := false) -> Array:
 	var r := KsMath.mulberry32(77)
-	var P := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var I := PackedInt32Array()
+	var P := PackedVector3Array(); var C := PackedVector2Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
 	var v := func(x: float, y: float, z: float, c: Color, uv := Vector2(-1, -1)) -> void:
-		P.append(Vector3(x, y, z)); C.append(c); U.append(uv)
+		P.append(Vector3(x, y, z)); C.append(Vector2(c.r, 2.0 if c.b > 0.5 else c.g)); U.append(uv)   # (not as vertex colours: the Compatibility renderer multiplies those by an instance colour we don't send)
 	var o := 0
 	for b in 8:   # (always 8 rounds of 6 numbers: the scatter goes on from there)
 		var a: float = b * 2.4 + r.call() * 0.7
@@ -60,7 +60,7 @@ static func _mesh(flowers := false) -> Array:
 			for k in 10: I.append_array([q0, q0 + 1 + k, q0 + 1 + (k + 1) % 10])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	var nor := PackedVector3Array(); nor.resize(P.size()); nor.fill(Vector3.UP)
-	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_INDEX] = I
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_TEX_UV2] = C; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_INDEX] = I
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return [m, r]
