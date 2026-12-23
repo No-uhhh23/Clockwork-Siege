@@ -1939,6 +1939,21 @@ Pictures: project files port/world2/menus/.
 - Entering a realm shows its own picture over the whole screen (KsLoading.realm, Game.loading_card) while it is built, then lifts it away.
   Test, in a window: `tests/realm_card_test.gd -- --loading` (REALM CARD PASS).
 
+## The second 100: land, water, plants, sky
+- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) inside the same round as before; beds, cracks, lichen are `ks_rock`'s.
+- **Water** (`ks_water`): ponds know their radius (UV2.y) and carry five carp drawn in the shader (spring, autumn, jungle), mirror dark banks low down (`bank_col`),
+  no white rim. Lava = two sizes of crust plates with fire in the gaps. Ice = few cracks of very different width.
+- **Ground** (`ks_ground`): earth frays into turf, puddles with soaked margins, shingle only round `ponds[6]`, furrows in the raked court, ash drifts in the fire realms,
+  uneven beds on cliffs, `woods`/`wood2` = the forests on the far grids (`World.WOODS`). `World._gather()` draws far trees, ferns and tall grass together into groves
+  and drifts BEFORE KsSolids reads them.
+- **Plants** (`tools/world/flora.gd`, `leaf_tex.py`): the leaf atlas is now 4 x 3 cells (1024 x 768; a cell is 1/4 x 1/3; `meadow.gd` and both shaders know it). `_flower` = one per realm.
+  Plants lower than his knee no longer thin out into dots (`see`).
+- **Sky** (`ks_sky`): the high layer lies on a lower dome (nothing rushes out of one point) and curves; the heaped clouds take their light from a blurred copy; fire realms light their smoke from below.
+- **Ruined walls** (`scenery.gd wall`): random bites, crumbling edges, clay core and bamboo lattice above the plaster.
+- **CapShadow**: a faint pool plus a dark spot under each foot that fades as it lifts.
+- **Realm pictures**: `realm_N.webp` 960 wide (cards), `view_N.webp` 1920 wide (loading card, lossy import). Reshoot after land or sky changes: `visual_tour.gd -- --views=castle --size=1920x1080`.
+- Cost, software Vulkan 640x360, realm 1: field 678 ms (before 677), pond 761 (855); picture +41k triangles of 920k.
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

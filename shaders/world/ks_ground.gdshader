@@ -110,8 +110,8 @@ void fragment() {
 	float wood = 0.0;
 	if (woods.w > 0.0 && gd > 150.0) {
 		vec4 w1 = texture(land_far, p * 0.0017), w2 = texture(land_far, p.yx * 0.0029 + 0.3), w3 = texture(land_far, p * 0.00061 + 0.17), w4 = texture(land_far, p * 0.0105);
-		float cr1 = max(max(w1.b, w2.b), w4.g * 0.55), wd = smoothstep(0.66 - woods.w * 0.42, 0.70 - woods.w * 0.42, w3.a * 0.55 + w1.a * 0.30 + (w4.a - 0.5) * 0.18 + (1.0 - up) * 0.25) * smoothstep(150.0, 330.0, gd) * smoothstep(0.50, 0.70, up);
-		vec3 wc = mix(woods.rgb, wood2, smoothstep(0.42, 0.62, w2.a * 0.6 + w4.r * 0.4)); wc *= mix(0.35, 1.5, clamp(cr1 * 0.9 + (w4.r - 0.5) * 0.6, 0.0, 1.0));
+		float cr1 = max(max(w1.b, w2.b), w4.g * 0.55), wd = smoothstep(0.66 - woods.w * 0.42, 0.74 - woods.w * 0.42, (cr1 - 0.35) * 0.16 + (w4.r - 0.5) * 0.14 + w3.a * 0.55 + w1.a * 0.30 + (w4.a - 0.5) * 0.18 + (1.0 - up) * 0.25) * smoothstep(150.0, 330.0, gd) * smoothstep(0.50, 0.70, up);
+		vec3 wc = mix(woods.rgb, wood2, smoothstep(0.42, 0.62, w2.a * 0.6 + w4.r * 0.4)); wc *= mix(0.40, 1.55, clamp(cr1 * 0.8 + (w4.r - 0.5) * 0.9 + (w1.r - 0.5) * 0.4, 0.0, 1.0));
 		g = mix(g, wc, wd * 0.94); wood = wd;
 	}
 
