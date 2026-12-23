@@ -226,7 +226,7 @@ func launch_charge(snt: float) -> void:
 				"hp_mul": wd.hp_mul, "spd_mul": wd.get("spd_mul", 1.0) * CHARGE.speed, "wave": w, "charge": true, "lk": LEAN_K() if lk < 1.0 else 1.0})
 	sent += per * nG * picks.size()
 	charges += 1
-	Bus.emit("hordeCharge", n)
+	Bus.emit("hordeCharge", per * nG * picks.size(), charges)
 
 func LEAN_K() -> float: return W.LEAN_K
 
@@ -269,5 +269,5 @@ func end_wave(bossy: bool) -> void:
 	if f < 0.9: hold = maxi(hold, 1)
 	P = clampf(maxf(P * f, floor_at(b.map_idx, b.wave + 1)), SIEGE_MIN, SIEGE_MAX)
 	var L := level()
-	if L != lvl: Bus.emit("hordeLevel", P, L > lvl)
+	if L != lvl: Bus.emit("siegeLevel", P, L > lvl)
 	lvl = L

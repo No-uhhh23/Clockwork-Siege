@@ -754,6 +754,8 @@ func on_wave_clear(B: Node) -> void:
 		var lying: Variant = lt.relics[0] if lt and lt.get("relics") is Array and lt.relics.size() else null
 		if lying and lt.has_method("take_relic"):
 			lt.take_relic(lying); B.relic_due = 0; enshrine(str(lying.rel.id))
+			var hd := _sys("Hud")
+			if hd: hd.toast("Villagers carried a relic home", "good")
 		elif B.free or relics_behind(int(B.map_idx), int(B.wave)) > 0:
 			var id: Variant = roll_relic()
 			if id: B.relic_due = 0; enshrine(str(id))
@@ -1132,6 +1134,7 @@ func take_boon(id: String, _quiet := false) -> bool:
 	P.boon[id] = boon(id) + 1
 	recalc()
 	if B and B.active: apply_hp(old_max, 0.0)
+	if id in ["edge", "e_blade"]: KsU.call_sys("Captain", &"refresh_stats")
 	_persist()
 	if not _quiet:
 		var l := boon(id)
@@ -1209,6 +1212,13 @@ func post_cost() -> float:
 	var n := posts_n()
 	return nice_num(20000.0 + 5000.0 * n if n < 10 else (20000.0 + 5000.0 * 10) * pow(1.4, n - 10))
 
+func _refit_towers(troops: bool) -> void:
+	var tw := _sys("Towers"); if tw == null: return
+	for t in tw.list:
+		if not t.form: continue
+		t.compute_stats()
+		if troops and t.branch == "A": KsU.call_sys("Units", &"sync_tower", [t, true])
+
 func buy_shop(k: String, free := false) -> bool:
 	if not SHOP.has(k) or k == "offering" or k == "posts": return false   # offering / posts: with the field half of Loot + World posts
 	var D: Dictionary = SHOP[k]
@@ -1230,6 +1240,7 @@ func buy_shop(k: String, free := false) -> bool:
 			s.max = sec_max()
 			if s.on: s.hp = s.max * f
 	if D.get("track") == "blade": KsU.call_sys("Captain", &"refresh_stats")
+	if D.get("track") == "towers" or k in ["lookout", "drills"]: _refit_towers(k == "drills")   # the towers that stand gain it at once
 	if k == "masonry": KsU.call_sys("Walls", &"refit")
 	_persist()
 	_sync_banners()

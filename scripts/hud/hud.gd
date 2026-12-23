@@ -178,6 +178,10 @@ func build() -> void:
 	_anchor(stack, 0.5, 0, 0, 72, true); root.add_child(stack)
 	boss_col = Kit.vbox(6); boss_col.custom_minimum_size.x = 520; boss_col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(boss_col)
+	tgt_box = Kit.vbox(3); tgt_box.custom_minimum_size.x = 320; tgt_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; tgt_box.visible = false
+	tgt_l = Kit.label("", 16, Color("#ffdccb")); tgt_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; Kit.on_world(tgt_l); tgt_box.add_child(tgt_l)
+	tgt_bar = Kit.pbar(1.0, Kit.SHU2, 8); tgt_box.add_child(tgt_bar)
+	stack.add_child(tgt_box); tgt = null; _tgt_id = 0
 	goal_l = Kit.on_world(Kit.rich("", 22, Kit.PAPER)); goal_l.visible = false
 	stack.add_child(goal_l)
 	toasts = Kit.vbox(6)
@@ -203,7 +207,7 @@ func build() -> void:
 	_anchor(ready_btn, 0.5, 1, 0, -150, true); root.add_child(ready_btn)
 	auto_btn = CheckButton.new(); auto_btn.text = "Auto-skip break"
 	auto_btn.add_theme_font_size_override("font_size", 16); Kit.key_on(auto_btn, "J")
-	auto_btn.toggled.connect(func(on): if Nb.node("Battle") and Nb.node("Battle").has_method("setAuto"): Nb.do("Battle", "setAuto", [on]) else: Save.settings().autoWave = on)
+	auto_btn.toggled.connect(func(on): Battle.set_auto(on))
 	_anchor(auto_btn, 0.5, 1, 0, -112, true); root.add_child(auto_btn)
 	# --- left: the way out, the captain
 	exit_l = Kit.on_world(Kit.rich("", 20)); exit_l.custom_minimum_size.x = 420; exit_l.visible = false
@@ -501,6 +505,7 @@ func update(dt: float) -> void:
 	if not field:
 		if not _update_bar(): _update_panel()   # stepping into the castle builds both: one a frame
 	_update_boss()
+	_update_tgt(dt)
 	vitals.update(dt)
 	foot.update(dt)
 	poss.update(dt)
@@ -858,56 +863,131 @@ func castle_panel(v: VBoxContainer) -> void:
 	if wk.size(): got.add_child(Kit.rich("   ".join(wk), 16))
 	v.add_child(got)
 
-## boss bars: life, armour plates, up to BOSS_BARS stacked
+## boss bars: the great engines and giants first (the biggest on top), then warlords and titans, then the dread; armour plates as a
+## steel strip, a boss's iron seal as the blows still needed (V6.2 updateBoss / updateBossBar). The bars are built when who is on the
+## field changes; a hit only moves them.
+var _boss_ui: Array = []
 func _update_boss() -> void:
-	var bosses := []
-	for e in Nb.v("Enemies", "list", []):
-		if e is Foe:
-			var f: Foe = e
-			if (f.boss or f.warlord) and f.alive: bosses.append(e)
-		elif e.alive and (e.get("boss") or e.get("warlord")): bosses.append(e)
-	bosses = bosses.slice(0, BOSS_BARS)
-	var key := ""
-	for e in bosses: key += "%d:%d:%d|" % [e.get_instance_id() if e is Object else 0, ceili(e.hp), ceili(e.get("plates") if e.get("plates") else 0)]
-	if _c.get("boss") == key: return
-	_c.boss = key
-	Kit.clear(boss_col)
+	var bosses := []; var lords := []; var dread := []
+	for f: Foe in Enemies.list:
+		if not f.alive: continue
+		if f.boss: bosses.append(f)
+		elif f.warlord or f.titan: lords.append(f)
+		elif f.dread: dread.append(f)
+	if bosses.size() > 1: bosses.sort_custom(func(x, y): return x.max_hp > y.max_hp)
+	bosses.append_array(lords); bosses.append_array(dread)
+	if bosses.size() > BOSS_BARS: bosses.resize(BOSS_BARS)
+	var ids := bosses.map(func(e): return e.get_instance_id())
+	if _c.get("boss") != ids:
+		_c.boss = ids
+		Kit.clear(boss_col); _boss_ui = []
+		for i in bosses.size(): _boss_ui.append(_boss_bar(bosses[i], i == 0))
 	for i in bosses.size():
-		var e: Variant = bosses[i]
-		var v := Kit.vbox(3)
-		var nm := Kit.label(str(e.get("name") if e.get("name") else e.def.get("name", "Great Engine")).to_upper(), 19 if i == 0 else 14, Color("#ffdccb"))
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; Kit.on_world(nm)
-		v.add_child(nm)
-		var pl := float(e.get("plates") if e.get("plates") else 0); var plm := float(Nb.gv(e, "platesMax", 0.0))
-		if plm > 0: v.add_child(Kit.pbar(pl / plm, Color("#c9d3dc"), 6))
-		v.add_child(Kit.pbar(float(e.hp) / maxf(1, float(Nb.gv(e, "maxHp", 1.0))), Kit.SHU2, 14 if i == 0 else 8))
-		boss_col.add_child(v)
+		var e: Foe = bosses[i]; var U: Dictionary = _boss_ui[i]
+		U.hp.value = clampf(e.hp / maxf(1.0, e.max_hp), 0, 1)
+		U.pl.visible = e.plate_max > 0 and e.plates > 0
+		if U.pl.visible: U.pl.value = clampf(e.plates / e.plate_max, 0, 1)
+		var S: Variant = e.boss_state
+		var sk := ""
+		if S is Dictionary:
+			if S.get("seal_t", 0.0) > 0.0:
+				sk = "[ico=rs_seal col=#ffd27a] Seal · cut it with your blade   [color=#ffd27a]%s[/color][color=#6a5a48]%s[/color]   %d s" % ["◆".repeat(int(S.seal_hits)), "◆".repeat(maxi(0, int(S.seal_need) - int(S.seal_hits))), ceili(S.seal_t)]
+			elif S.get("exposed_t", 0.0) > 0.0: sk = "[color=#ff9a70][b]Exposed · ×1.6 damage[/b][/color]   %d s" % ceili(S.exposed_t)
+		if U.key != sk:
+			U.key = sk; U.seal.visible = sk != ""
+			if sk != "": U.seal.text = Kit.markup("[center]%s[/center]" % sk)
+
+func _boss_bar(e: Foe, first: bool) -> Dictionary:
+	var v := Kit.vbox(3)
+	var d: Dictionary = e.def
+	var own: bool = e.boss or e.heart_boss > 0 or e.dread
+	var dn := str(d.get("name", "Great Engine"))
+	var name := (e.bar_name if e.bar_name != "" else str(d.title) if d.get("title") else dn) if own else ("Titan %s" if e.titan else "Warlord %s") % dn
+	var nm := Kit.label(name.to_upper(), 19 if first else 14, Color("#ffdccb"))
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; Kit.on_world(nm)
+	v.add_child(nm)
+	var pl := Kit.pbar(1.0, Color("#c9d3dc"), 6); v.add_child(pl)
+	var hp := Kit.pbar(1.0, Color("#9c0c22") if e.dread else Kit.SHU2, 14 if first else 8); v.add_child(hp)
+	var seal := Kit.on_world(Kit.rich("", 18, Kit.PAPER)); seal.visible = false; v.add_child(seal)
+	boss_col.add_child(v)
+	return {"pl": pl, "hp": hp, "seal": seal, "key": ""}
+
+# ---------------- the foe under your blade (V6.2 updateTarget / capStruck) ----------------
+## The foe the captain last struck gets a bar of its own if it had more than TGT.secs of his full attack left in it at that moment;
+## it stays while he keeps at it and goes TGT.hold s after the last hit.
+const TGT := {"secs": 1.6, "dps": 6.5, "ranged": 1.2, "hold": 3.0}
+var tgt: Foe = null
+var _tgt_t := 0.0
+var _tgt_id := 0
+var tgt_box: VBoxContainer
+var tgt_l: Label
+var tgt_bar: ProgressBar
+
+func cap_struck(e: Foe) -> void:
+	if not built or e == null or not e.alive or e.boss or e.warlord or e.titan or e.dread or e.heart_boss > 0: return
+	if tgt != e:
+		var ranged: bool = str(Captain.arms.main) in ["bow", "sling", "spear"]
+		if e.hp < TGT.dps * maxf(1.0, Captain.dmg_base) * (TGT.ranged if ranged else 1.0) * TGT.secs: return   # breaks in a moment: no bar
+		tgt = e
+	_tgt_t = TGT.hold
+
+func _update_tgt(dt: float) -> void:
+	if tgt == null: return
+	_tgt_t = _tgt_t - dt if tgt.alive else minf(_tgt_t, 0.6) - dt
+	if _tgt_t <= 0.0 or not field:
+		tgt = null; _tgt_id = 0; tgt_box.visible = false; return
+	if _tgt_id != tgt.get_instance_id():
+		_tgt_id = tgt.get_instance_id()
+		tgt_l.text = ("Brute %s" if tgt.brute else "%s") % str(tgt.def.get("name", "")); tgt_box.visible = true
+	tgt_bar.value = clampf(tgt.hp / maxf(1.0, tgt.max_hp), 0, 1) if tgt.alive else 0.0
 
 # ---------------- overlay: HP bars over hurt foes, castle-hit arcs ----------------
 func _draw_overlay() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	_loot_arrows(cam)
-	var n := 0
-	var back := Color(0, 0, 0, 0.6); var red := Color("#ff5a3a")
-	for e in Nb.v("Enemies", "list", []):
-		var p3: Vector3; var hk: float
-		if e is Foe:
-			var f: Foe = e
-			if f.hp >= f.max_hp or not f.alive or f.boss or f.warlord or f.size == "S" or f.size == "XS": continue
-			p3 = Vector3(f.x, f.y + 2.2 * (f.scale if f.scale else 1.0), f.z); hk = f.hp / f.max_hp
-		else:
-			if not e.alive: continue
-			var mh: float = Nb.gv(e, "maxHp", 1.0)
-			if e.hp >= mh or e.get("boss") or e.get("warlord") or (e.get("def") and e.def.get("size") in ["XS", "S"]): continue
-			p3 = Vector3(e.x, float(e.get("y") if e.get("y") != null else 0.0) + 2.2 * float(e.get("scale") if e.get("scale") else 1.0), e.z); hk = e.hp / mh
+	_hp_bars(cam)
+
+## Bars over the heads of foes (V6.2 drawHpBars): any foe you or your towers are damaging, the hard ones always (more than HPB.secs of
+## his full attack), at most HPB.max, the nearest first; small foes get small ones. A pale trail shows what the last hits took.
+const HPB := {"secs": 5.0, "dps": 6.5, "max": 40, "far": 140.0, "hurt": 2.6}
+const HPB_SZ := {"XS": 0.55, "S": 0.68, "M": 0.85}
+var _hp_trail := {}
+func _hp_bars(cam: Camera3D) -> void:
+	var ref: float = HPB.secs * HPB.dps * maxf(1.0, Captain.dmg_base)
+	var o := cam.global_position; var fwd := -cam.global_basis.z; var far2: float = HPB.far * HPB.far
+	var L: Array[Foe] = []; var D := PackedFloat32Array()
+	for f: Foe in Enemies.list:
+		if f.age - f.hurt_t >= HPB.hurt and f.max_hp <= ref and not (f.brute or f.warlord or f.boss): continue
+		if not f.alive or f.boss: continue   # (a great engine has its bar at the top)
+		var dx := f.x - o.x; var dz := f.z - o.z; var d2 := dx * dx + dz * dz
+		if d2 > far2 or dx * fwd.x + dz * fwd.z < 0.0 or (f.smoke and f.reveal_t <= 0.0): continue
+		L.append(f); D.append(d2)
+	var cut := INF
+	if L.size() > HPB.max:
+		var S := D.duplicate(); S.sort(); cut = S[HPB.max - 1]
+	var trail := {}; var dt := get_process_delta_time(); var vs := hp_ov.size
+	for i in L.size():
+		if D[i] > cut: continue
+		var f := L[i]; var d: Dictionary = f.def; var sc: float = f.scale if f.scale > 0.0 else 1.0
+		var kp: Variant = d.get("keyPos")
+		var top: float = (float(kp[1]) if kp is Array and kp.size() > 1 else float(d.get("center", 1.0)) * 2.0) * sc + 0.9 * sqrt(sc)
+		var p3 := Vector3(f.x, f.y + top, f.z)
 		if cam.is_position_behind(p3): continue
 		var p := cam.unproject_position(p3)
-		var w := 26.0
-		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w, 4)), back)
-		hp_ov.draw_rect(Rect2(p - Vector2(w / 2, 0), Vector2(w * clampf(hk, 0, 1), 4)), red)
-		n += 1
-		if n > 120: break
+		if p.x < -60 or p.x > vs.x + 60 or p.y < -20 or p.y > vs.y + 20: continue
+		var id := f.get_instance_id()
+		var tr: float = _hp_trail.get(id, f.hp)
+		tr = maxf(f.hp, tr - maxf(f.max_hp * 0.35, (tr - f.hp) * 3.0) * dt); trail[id] = tr
+		var dist := sqrt(D[i]); var big := 1.25 if f.warlord or f.dread else 1.0
+		var w := clampf(70.0 * big * float(HPB_SZ.get(f.size, 1.0)) * sqrt(sc) * 26.0 / maxf(14.0, dist), 22.0, 120.0 * big); var h := clampf(w * 0.085, 3.0, 9.0)
+		var x := p.x - w / 2.0; var y := p.y - h / 2.0; var a := clampf(1.25 - dist / HPB.far, 0.35, 1.0); var mh := maxf(1.0, f.max_hp)
+		hp_ov.draw_rect(Rect2(x - 1.5, y - 1.5, w + 3, h + 3), Color(0.03, 0.016, 0.012, 0.78 * a))
+		if tr > f.hp: hp_ov.draw_rect(Rect2(x, y, w * minf(1.0, tr / mh), h), Color(1, 0.894, 0.784, 0.8 * a))
+		var col := Color("#9c0c22") if f.dread else Color("#ff7a2a") if f.warlord else Color("#d8462a") if f.brute else Color("#c83a2c")
+		hp_ov.draw_rect(Rect2(x, y, w * clampf(f.hp / mh, 0, 1), h), Color(col, a))
+		if f.plate_max > 0 and f.plates > 0: hp_ov.draw_rect(Rect2(x, y - 3.5, w * clampf(f.plates / f.plate_max, 0, 1), 2), Color(0.79, 0.83, 0.86, a))
+	_hp_trail = trail
 
 ## relics and gear off-screen get an arrow on the screen's edge (on foot too: they are worth running for), and the castle
 ## while a relic is carried (V6.2 Hud.drawOverlay / edgeArrow)

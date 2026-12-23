@@ -83,6 +83,11 @@ func _init() -> void:
 	G.speed = 3
 	check(Engine.time_scale == 3.0 and Engine.physics_ticks_per_second >= 60, "x3 speed (time_scale %.0f, %d ticks/s)" % [Engine.time_scale, Engine.physics_ticks_per_second])
 	G.speed = 1
+	check(G.up_hold and not G._running(), "time stands still while the tower rebuilds itself")
+	for i in 600:   # (real time: 1.1 s of holding, 3 s at most)
+		if not G.up_hold: break
+		await frames(1)
+	check(not G.up_hold, "and goes on again")
 	var st0: float = G.sim_t
 	B.call_wave()
 	await frames(60)

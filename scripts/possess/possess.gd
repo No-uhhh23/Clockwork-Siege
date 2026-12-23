@@ -185,15 +185,19 @@ func cam_pose(t: Tower) -> Vector3:
 	out.y = maxf(out.y, KsU.ground_y(out.x, out.z) + 1.0)
 	return out
 
+## a blow of his automaton landed: the mark on the crosshair
+func hit_marker() -> void: Bus.emit("possessHit", false)
+
 func on_hit(_dmg: float, _e: Variant, dot: bool) -> void:
 	var t := active
 	if t == null: return
 	if remote:
 		if not dot and elapsed - _last_hit > 0.06: _last_hit = elapsed; Bus.emit("possessHit", false)
 		return
-	if dot or elapsed - _last_hit < 0.06: res = minf(100, res + t.res_per_hit * 0.05); return
+	var rk := (1.0 + _pow("odRate") / 100.0) * (1.0 + 0.15 * _castle_n(&"work", "bell"))   # the banner, the Resonance Bell
+	if dot or elapsed - _last_hit < 0.06: res = minf(100, res + t.res_per_hit * 0.05 * rk); return
 	_last_hit = elapsed
-	res = minf(100, res + t.res_per_hit)
+	res = minf(100, res + t.res_per_hit * (1.25 if KsU.call_sys("Meta", &"has", ["tengu"]) else 1.0) * rk)
 	KsU.sfx("weakHit" if weak else "hitTick", {"possessed": true})
 	Bus.emit("possessHit", weak)
 
@@ -532,8 +536,14 @@ func _set_fade(t: Tower, v: float) -> void:
 
 ## the linked towers: the nearest few (2 + upgrades) stand ready to join an overcharge volley
 func link_count() -> int:
-	var a: Variant = KsU.call_sys("Armory", &"power", ["links"])
-	return 2 + (int(a) if a != null else 0)
+	return 2 + int(_pow("links")) + int(_castle_n(&"work", "bell")) + int(_castle_n(&"flag_n", "link"))
+
+func _pow(k: String) -> float:   # what his gear gives (Armory.power)
+	var a: Variant = KsU.call_sys("Armory", &"power", [k])
+	return float(a) if a != null else 0.0
+func _castle_n(fn: StringName, k: String) -> float:
+	var a: Variant = KsU.call_sys("Castle", fn, [k])
+	return float(a) if a != null else 0.0
 
 func update_links(_dt: float) -> void:
 	var tw := KsU.node("Towers")
@@ -570,7 +580,7 @@ func overdrive() -> void:
 	if B and B.has_method(&"take_overcharge") and not B.take_overcharge(): KsU.sfx("deny"); return
 	res = 0
 	var md: Variant = KsU.call_sys("Meta", &"overdrive_mul")
-	od_t = 8.0 * (float(md) if md != null else 1.0)
+	od_t = 8.0 * (float(md) if md != null else 1.0) * (1.0 + _pow("odDur") / 100.0)
 	t.over_t = od_t
 	for l in links:
 		if not l.form or l.broken: continue

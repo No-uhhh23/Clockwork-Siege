@@ -60,6 +60,9 @@ var relic_due := 0
 var asc_due := 0
 var up_frac := 0.0
 var od_left := 1
+var charms := {}                # charms from giants' chests, this battle only (V6.2 Battle.charms: Castle.charm reads them)
+var rank0 := 0                 # the commander rank and the new charms since the battle began, for the result screens
+var new_charms: Array = []
 var won_at := 0
 var wave_hp := 0.0
 var gold_k := 1.0
@@ -111,7 +114,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	started_first = false; won_at = 0
 	hearts = CAP_HEARTS; hearts_out = false
 	active = true
-	plot_tier = 1
+	plot_tier = 1; charms = {}
 	var c := castle()
 	# V6.2 batch 3: the castle is the player's; bots, sims and the title screen borrow a stand-in (sim_castle, else the castle a
 	# player would have on reaching this realm, or the player's own when it is bigger)
@@ -351,6 +354,7 @@ func open_intermission(w: int) -> void:
 
 func set_auto(on: bool) -> void:
 	_settings().autoWave = on
+	_persist()
 	auto_wave = on
 	if state == "between" and not attract:
 		var bossy := next_wave.get("boss") != null or next_wave.get("warlord") != null
@@ -359,6 +363,17 @@ func set_auto(on: bool) -> void:
 			between_t = minf(between_t, t); between_max = minf(between_max, maxf(t, between_t))
 		else:
 			between_t = PREP_MAX; between_max = PREP_MAX
+	_sys_call("Hud", "toast", ["Auto-skip on · the next wave comes %d seconds after the last one falls · [key]J[/key] turns it off" % roundi(AUTO_T) if on \
+		else "Auto-skip off · up to %d minutes between waves · [key]J[/key] turns it on" % roundi(PREP_MAX / 60.0)])
+
+## An overdrive in a tower costs one of the wave's overcharges (V6.2 batch 37b); false when none is left.
+func take_overcharge() -> bool:
+	if not sword_start or attract: return true
+	if od_left <= 0:
+		_sys_call("Hud", "toast", ["No overdrive left this wave · %d next wave" % od_charges(wave + 1)])
+		return false
+	od_left -= 1
+	return true
 
 ## The player presses Begin / Ready. Calling early pays tower XP and a little gold for the seconds left.
 func call_wave() -> bool:
@@ -583,6 +598,7 @@ func compute_cxp(won: bool, first: bool) -> int:
 
 func on_kill(e: Foe, src: Variant) -> void:
 	stats.kills += 1
+	if not attract: _life("kills", 1)
 	if e.boss or e.heart_boss or e.titan: _sys_call("Spill", "on_death", [e])   # (only these spill)
 	Waves.siege.on_death(e)
 	var c := castle()
@@ -590,6 +606,7 @@ func on_kill(e: Foe, src: Variant) -> void:
 		stats.earn = stats.get("earn", 0) + (1 if (e.boss or e.warlord or e.brute) else roundi(1.0 / e.lk))
 	if e.boss or e.warlord:
 		stats.bossKills += 1
+		if not attract: _life("bossKills", 1)
 		Bus.emit("bossDown", e)
 		raise_plot_tier()
 		if c.has_method("gain_upgrades"): c.gain_upgrades(3 if e.boss else 1, "warlord")
@@ -600,6 +617,11 @@ func on_kill(e: Foe, src: Variant) -> void:
 	# tempo / thirst feedback (war drums, muramasa)
 	var t := FoeMath.sys("Towers")
 	if t and t.has_method("on_foe_killed"): t.on_foe_killed(e, src)
+
+## the lifetime counts in the save (V6.2 SAVE.stats)
+func _life(k: String, n: float) -> void:
+	var sv := FoeMath.sys("Save")
+	if sv and sv.get("data") is Dictionary and sv.data.get("stats") is Dictionary: sv.data.stats[k] = float(sv.data.stats.get(k, 0)) + n
 
 func on_leak(e: Foe) -> void:
 	castle().batter(e)
@@ -613,7 +635,7 @@ func snapshot() -> void:
 	var vil := FoeMath.sys("Villagers")
 	var c := castle()
 	var run := {"v": 4, "map": map_idx, "wave": maxi(0, wave - 1), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
-		"castle": {"plotTier": plot_tier, "charms": {}, "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
+		"castle": {"plotTier": plot_tier, "charms": charms.duplicate(), "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
 		"siege": Waves.siege.P, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
 		"villagers": vil.total if vil and vil.get("total") != null else 1,
@@ -637,6 +659,7 @@ func restore(run: Dictionary) -> void:
 	if run.get("stats") is Dictionary: stats.merge(run.stats, true)
 	var c: Dictionary = run.get("castle", {}) if run.get("castle") is Dictionary else {}
 	plot_tier = clampi(int(c.get("plotTier", 1)), 1, 9)
+	charms = c.charms.duplicate() if c.get("charms") is Dictionary else {}
 	var cs := castle()
 	if cs.has_method("recalc"): cs.recalc()
 	gate_max = cs.max_hp()

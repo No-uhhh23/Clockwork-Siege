@@ -127,6 +127,7 @@ func offer_picks() -> bool:
 	var cards := [{"name": D.tiers[k - 1], "ico": A.aIco[k], "col": D.col, "tag": D.perks[k - 1]}, {"name": Bc.name, "ico": Bc.ico, "col": A.col, "tag": Bc.tag}]
 	KsU.node("UI").choice("The keep grows", "%s · tier %s of V · choose one" % [D.name, C().ROMAN_N[k]], cards, func(i):
 		set_pick(tr, k, "a" if i == 0 else "b")
+		KsU.call_sys("Hud", &"toast", ["%s · the keep is ready" % cards[i].name, "good"])
 		offer_picks())
 	return true
 

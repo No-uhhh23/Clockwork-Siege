@@ -5,6 +5,33 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 
 ## OPEN WORK
 
+**The port is complete (checked Dec 23, 2026 against V6.2, name by name: functions, texts, events, gear powers, castle works).** The last things
+found missing are back, see "The last gaps". What is left needs Noah, or his machines:
+- Noah's ears on the new score, and his eyes on a surge on the RTX 3060 Ti (the captain and the new towers were only measured in the cloud).
+- A Lite check on a real low-end PC.
+- His choice, only if he wants it: extra ornaments for the 21 magi and ranged barracks vows.
+- Performance ideas, not needed now: a C++ copy of the captain's hand_sweep; a blow that kills 25 foes at once is still one long frame.
+
+**Noah's choices, leave them as they are**: big kill chains land in one step, surges keep their foes, battle steps at 3x keep their length, wrecked
+automatons stay out until the next wave.
+
+Not missing, dropped in V6.2 itself or on purpose here: War Drums, Volley and the Spear Corps (off the cards since batch 35), guards hired for the wall, the
+on-foot Picker (only its attract bot used it), the Tab overview.
+
+## The last gaps (thread "Finish what the port still misses", Dec 23, 2026)
+Found by comparing names, not by playing: every `power("x")`, `work("x")`, `flag_n("x")`, Bus event and text of V6.2 looked up in the port; port functions nobody
+calls; names given to `has_method` / `Nb.v` that exist nowhere. The usual cause: a camelCase name asked of a snake_case port, which fails in silence.
+- **Bonuses that did nothing, now work** (`tests/bonus_test.gd` measures each): gear: banner aura on towers + Wide Banner, Quick Step, Wind Step's dodge, armour regeneration,
+  overdrive filling and length; castle: Quartermaster, Barracks Drills' health, Watchtowers on towers that stand, Resonance Bell; Tengu charm; charms from giants' chests; Muramasa's
+  thirst; mastery stars; faster healing at home; lifetime counts.
+- **Overdrives are limited again** as in V6.2 batch 37b: 1 a wave, one more every 5 waves, 5 at most (`Battle.take_overcharge`). With none left the gauge is kept.
+- **A tower rebuilds before your eyes**: the battle waits up to 1.1 s and eases back in (`Game.freeze_for`, `up_hold`). A test that evolves a tower must wait for `up_hold` to end.
+- **HUD**: boss bars stay (titans and dread too; armour strip, seal blows, "Exposed"), a bar for the foe he is striking (`Hud.cap_struck`), life bars on any hurt foe (nearest 40),
+  banners for the horde's charge, the last stand and an evolved weapon; toasts for the siege level, breaches, relics carried home, the keep, auto-skip. A 400-foe surge costs the same as before.
+- Events: `siegeLevel` is the siege growing or thinning; `hordeLevel` is only Perf's.
+
+## How the port was done, brief by brief (all finished; kept for its technical notes)
+
 **New score: DONE (Dec 22)**: 12 realm pieces in heat-driven layers, 3 boss pieces, new stingers. See "Score". Open: Noah's ears on it.
 
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
@@ -21,7 +48,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 tables, music) was dumped from the running original by `tools/extract/` (headless Chromium + `window.__ks`), so it matches
 V6.2 exactly and cost no hand-porting. Only runtime logic gets rewritten in GDScript. See "Port foundation" below.
 
-**Phase 2: runtime port (NEXT), in parallel threads.** Each thread owns the folders of its systems, works on its own branch off
+**Phase 2: runtime port (DONE), in parallel threads.** Each thread owns the folders of its systems, works on its own branch off
 `godot`, merges back into `godot` when its chunk is green, and updates its own section here. Order inside each: get it
 running on the shared contracts below first (stubs where a neighbour isn't done), then fill in V6.2's detail.
 1. **World + Nav + Camera** (V6.2 sections 06, 07 Nav, 07 World, 08): **chunk 1 DONE (Dec 20)**, see "World, Nav, Cam" below.

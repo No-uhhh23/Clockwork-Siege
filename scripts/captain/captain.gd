@@ -910,6 +910,8 @@ func _process(delta: float) -> void:
 	if rig == null:
 		return
 	var real_dt := delta / maxf(Engine.time_scale, 1e-3)
+	var Gm := _n("Game")
+	if Gm and Gm.get("up_hold"): return   # time stands still while a tower rebuilds itself
 	step(delta, real_dt)
 
 ## One frame (dt = game time, real_dt = wall time). Public so headless tests can step him at a fixed rate.
@@ -952,8 +954,9 @@ func step(dt: float, real_dt: float) -> void:
 		return
 	if chase and inp.move != Vector2.ZERO: take_control()   # running to a far tower by himself: any step of yours takes him back
 	if not ctl: update_ai(real_dt, dt)
-	hp = minf(hp_max, hp + (hp_max * 0.01 if sim_t - last_hurt_t > 4.0 else 0.0) * dt)
-	dash_cd -= dt
+	# he heals fast at home, slowly after 4 s without a blow; armour with regeneration heals everywhere
+	hp = minf(hp_max, hp + (_pw("regen") + (hp_max * 0.06 if in_village() else hp_max * 0.01 if sim_t - last_hurt_t > 4.0 else 0.0)) * dt)
+	dash_cd -= dt * (1.0 if pilot != null else (2.0 if wind_step else 1.0) * (1.4 if _pw("quickStep") > 0.0 else 1.0))   # Wind Step, Quick Step
 	if stomp_cd > 0.0: stomp_cd -= dt
 	if parry_t > 0.0: parry_t -= dt
 	if iframe_t > 0.0: iframe_t -= dt
@@ -1390,7 +1393,10 @@ func _foot_hit(head := false, kill := false) -> void:
 	if FH is Object and FH.has_method("hit"): FH.hit(head, kill)
 
 ## one of his shots or throwables met a foe (Combat.hit_enemy): the hit marker, and its end when it dies of it is heard there too
-func shot_hit(e, head: bool) -> void: _foot_hit(head, not ev(e, "alive", true))
+func shot_hit(e, head: bool) -> void:
+	_foot_hit(head, not ev(e, "alive", true))
+	var H := _n("Hud")
+	if H and e is Foe: H.cap_struck(e)
 
 ## the automaton's own blow while he leads its barracks without its rig: everything in a wide arc in front takes the hit
 func automaton_strike(A: Dictionary) -> void:

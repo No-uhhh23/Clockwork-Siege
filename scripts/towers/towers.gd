@@ -258,9 +258,31 @@ func update_bolts(dt: float) -> void:
 		keep.append(b)
 	bolts = keep
 
+## The captain's banner inspires the towers around him (V6.2 Towers.update: Armory auraDmg / auraRate, Wide Banner).
+func _banner() -> void:
+	var C := KsU.node("Captain"); var A := KsU.node("Armory")
+	if C == null or A == null or not (C.has_method(&"alive") and C.alive()): return
+	var ad: float = A.power("auraDmg") / 100.0; var ar: float = A.power("auraRate") / 100.0
+	if ad <= 0.0 and ar <= 0.0: return
+	var r := 22.4 if A.power("wideBanner") > 0.0 else 14.0
+	for t in list:
+		if t.form and KsU.hyp(t.x - C.x, t.z - C.z) < r: t.cap_aura_dmg = ad; t.cap_aura_rate = ar
+
+## Battle.on_kill: a Muramasa tower's own kill feeds its thirst
+func on_foe_killed(_e: Variant, src: Variant) -> void:
+	if src is Tower and src.fx.get("thirst") is Dictionary: src.thirst = minf(float(src.fx.thirst.max), src.thirst + float(src.fx.thirst.per))
+
+## a Tier III form's kills count towards its mastery stars, kept in the save (V6.2 Battle.trackMastery)
+func master(t: Tower) -> void:
+	var B := KsU.node("Battle"); var S := KsU.node("Save")
+	if B == null or not B.active or B.attract or S == null or t.level < 3: return
+	var M: Dictionary = S.data.mastery
+	M[t.form] = int(M.get(t.form, 0)) + 1
+
 func update(dt: float) -> void:
 	update_bolts(dt)
 	for t in list: t.haste = 0; t.aura_dmg = 0; t.aura_range = 0; t.cap_aura_rate = 0; t.cap_aura_dmg = 0
+	_banner()
 	# war drums: haste / damage / range to the towers in reach
 	for s in list:
 		if not (s.st.get("aura") is Dictionary) or not s.st.aura.get("haste"): continue

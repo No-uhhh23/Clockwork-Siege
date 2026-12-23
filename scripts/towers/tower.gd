@@ -216,7 +216,9 @@ static func nice_num(n: float) -> float:
 	if n < 100: return round(n / 5) * 5
 	var m := pow(10, floor(log(n) / log(10)) - 1)
 	return round(n / m) * m
-func enhance_cost() -> float: return nice_num(30 * pow(ENH_GROW, enh) * (1 + 0.15 * maxi(0, level - 1)))
+func enhance_cost() -> float:
+	var C := KsU.node("Castle")   # Quartermaster takes a share off
+	return nice_num(30 * pow(ENH_GROW, enh) * (1 + 0.15 * maxi(0, level - 1)) * (float(C.quarter_k()) if C and C.has_method(&"quarter_k") else 1.0))
 func enhance() -> bool:
 	if not form: return false
 	var c := enhance_cost()
@@ -439,11 +441,12 @@ func compute_stats() -> void:
 	var meta := _meta_mul(self)
 	dmg_scale = float(meta.dmg) * pow(1.12, stars) * (1 + 0.08 * enh) * float(ELEM_K.get(ELEM_OF.get(form, ""), 1.0)) * float(FORM_K.get(form, 1.0)) * float(FORM_BAL.get(form, 1.0))
 	hp_scale = float(meta.hp) * (1 + 0.1 * stars) * (1 + 0.05 * enh)
+	var C := KsU.node("Castle")
+	if branch == "A" and C and C.has_method(&"drill_hp_k"): hp_scale *= float(C.drill_hp_k())   # Barracks Drills
 	rate_scale = float(meta.rate) * (1 + 0.03 * stars)
 	base_range = float(st.get("range", 10)) * float(meta.range) * float(RANGE_MUL.get(st.get("kind"), RANGE_MUL.default))
 	range_gold = minf(RANGE_GOLD_CAP, RANGE_PER_G * enh)
 	base_range *= 1 + range_gold
-	var C := KsU.node("Castle")
 	if C: base_range *= 1 + float(C.shop_val("lookout"))   # batch 16: Watchtowers
 	if form == "odeppo" and vow: base_range *= SNIPER_VOW_K
 	if engineer != null and KsU.g(engineer, &"state") == "eng":
@@ -516,7 +519,7 @@ func check_stars() -> void:
 ## called by Enemies when this tower lands the killing blow
 func on_kill(e: Variant) -> void:
 	kills += 1; wave_kills += 1
-	var tw := KsU.node("Towers"); if tw: tw.kill_credit(self, e)
+	var tw := KsU.node("Towers"); if tw: tw.kill_credit(self, e); tw.master(self)
 	var P := KsU.node("Possess")
 	if possessed and P and P.active == self: P.on_kill(e)
 	var C := KsU.combat()

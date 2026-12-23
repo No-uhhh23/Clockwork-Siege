@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 	if manual: return
 	# game time (V6.2 FX.update(dt)): it holds with the battle (pause, a foe's close-up, the story), speeds with Engine.time_scale
 	var G := get_node_or_null("/root/Game")
-	if G and str(G.get("state")) == "battle" and G.has_method("_running") and not G._running(): delta = 0.0
+	if G and str(G.get("state")) == "battle" and G.has_method("_running") and not G._running() and not G.up_hold: delta = 0.0   # (a tower's rebuild: its dust still flies)
 	update(delta)
 
 func clear() -> void:

@@ -161,5 +161,22 @@ static func wire(H: Node) -> void:
 		if _attract() or t == null: return
 		var g := float(Nb.gv(back, "gold", 0.0))
 		H.toast("[color=#9be37a]↺[/color] %s raised anew%s" % [_e(tower_name(t)), " · [b][color=#ffd27a]+%d gold[/color][/b]" % roundi(g) if g > 0 else ""], "good"))
+	# the siege speaks: a second wind of the horde, the garrison's last stand, a horde that grows or thins between waves
+	on.call("hordeCharge", func(n, nth, _c):
+		if _attract(): return
+		H.banner("", "A second charge" if int(nth) > 1 else "The horde charges", "%d foes · hold the gates!" % int(n), "charge")
+		_sfx("chargeCall"); Nb.do("Music", "surge"))
+	on.call("lastStand", func(_a, _b, _c):
+		if _attract(): return
+		H.banner("", "Last stand", "The garrison rallies on the walls · drive them back!", "charge")
+		_sfx("standCall"); Nb.do("Music", "surge"))
+	on.call("siegeLevel", func(P, up, _c):
+		if not _attract(): H.toast("The horde %s · x%.1f" % ["swells" if up else "thins", float(P)]))
+	# a new form of one of his weapons
+	on.call("armsEvolve", func(k, si, _c):
+		var St: Array = KsData.table("arms_paths")[k].stages
+		var S0: Dictionary = St[int(si)]
+		H.banner(_e(S0.name), "Your weapon evolves", "The final form · any form of this line now carries its power" if int(si) == St.size() - 1 and str(k) != "blade" else _e(S0.get("desc", "")), "asc")
+		_sfx("ascend", {"level": 3 + int(si)}))
 	on.call("star", func(t, _b, _c):
 		if t != null: KsU.fx(&"text", [t.x, float(Nb.gv(t, "y", 0.0)) + 9, t.z, "★%d" % int(t.stars), "gold", 1.6]))

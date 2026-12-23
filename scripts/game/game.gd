@@ -14,7 +14,8 @@ extends Node
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
 
 const TARGET_MODES := ["first", "last", "strong", "close"]
-const TOWER_UP_EASE := [0.35, 0.25]   # V6.2 TOWER_UP.easeIn / easeK
+const TOWER_UP_EASE := [0.45, 0.06]   # V6.2 TOWER_UP.easeIn / easeK
+const TOWER_UP_HOLD := 1.1            # V6.2 TOWER_UP.hold: the view stays on a tower while it rebuilds itself
 const SIM_SYS := ["Towers", "Units", "Combat", "Bosses", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
 
 var state := "boot"          # boot | title | battle
@@ -34,6 +35,8 @@ var real_t := 0.0
 var sim_t := 0.0
 var frame_n := 0
 var hit_stop_t := 0.0
+var up_freeze: Variant = null   # {t, T}: a tower rebuilding itself before the camera holds time (V6.2 batch 53)
+var up_hold := false
 var slow_mo_t := 0.0
 var slow_mo_k := 1.0
 var slow_mo_dur := 0.0
@@ -73,8 +76,7 @@ func _ready() -> void:
 	Bus.on("relic", func(rel = null, _b = null, _c = null):
 		var B := Nb.node("Battle")
 		if B and B.active and not B.attract:
-			if B.get_meta("new_charms", null) == null: B.set_meta("new_charms", [])
-			B.get_meta("new_charms").append(rel))
+			B.new_charms.append(rel))
 	Bus.on("castleUp", func(_a = null, _b = null, _c = null): if Nb.v("Battle", "active", false): Nb.do("Captain", "onCastleUp"))
 
 ## Key actions owned by the game loop (added at run time so project.godot stays conflict-free, like Captain's)
@@ -234,7 +236,7 @@ func _running() -> bool:
 	if B == null or not B.active or paused: return false
 	if state == "battle" and _loading_up(): return false
 	if B.state == "defeat" or (B.state == "victory" and not B.attract): return false
-	if story.on: return false
+	if story.on or up_hold: return false
 	var intro: Variant = Nb.v("Hud", "intro")   # a new foe's close-up holds time (V6.2 FoeIntro.hold)
 	if intro is Object and intro.get("hold"): return false
 	return true
@@ -316,6 +318,7 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)), _sim_rate): _apply_speed()
 	if hit_stop_t > 0.0: hit_stop_t -= real_dt
 	elif slow_mo_t > 0.0: slow_mo_t -= real_dt
+	if up_freeze != null: _update_up_freeze(real_dt)
 	if state == "title": _update_attract(real_dt)
 	var gdt := real_dt * Engine.time_scale * (0.04 if hit_stop_t > 0.0 else (slow_mo_k if slow_mo_t > 0.0 else 1.0)) if _running() else 0.0
 	cine.update(real_dt, gdt)
@@ -327,6 +330,21 @@ func _process(delta: float) -> void:
 	if W and W.get("built_ok") and W.has_method("update_plots"):
 		var sel: Variant = Nb.v("Hud", "sel")
 		W.update_plots(real_t, KsU.g(sel, &"plot", sel) if sel is Object else sel)
+
+## An evolution is built before your eyes: the world, the captain and the foes stand still while the camera holds on the tower; as the
+## view turns back to him time eases in again. Never longer than 3 s (V6.2 Game.upFreeze). The tower's own animation runs on real time.
+func freeze_for(t: Object) -> void:
+	var TW := Nb.node("Towers")
+	if TW and state == "battle" and not bot.on and TW.tower_up_busy(t) and Nb.do("Cam", "hold_on", [t, TOWER_UP_HOLD], false):
+		up_freeze = {"t": t, "T": 0.0}; up_hold = true
+
+func _update_up_freeze(real_dt: float) -> void:
+	up_freeze.T += real_dt
+	var s: Variant = Nb.v("Cam", "show")
+	up_hold = s != null and is_same(s.t, up_freeze.t) and s.dir > 0 and float(s.get("hold", 0.0)) > 0.0 and up_freeze.T < 3.0 and bool(Nb.v("Battle", "active", false))
+	if up_hold: Nb.do("Towers", "tower_up_update", [real_dt]); return
+	up_freeze = null; slow_mo_t = 0.0
+	slow_mo(TOWER_UP_EASE[0], TOWER_UP_EASE[1])
 
 ## the mouse belongs to whoever drives (on foot, in a tower, on the keep) whenever no menu is up: whatever let go of it, a view that
 ## cannot be turned never lasts longer than a frame. Alt-tabbing away frees it; the first click or the window's focus takes it back.
@@ -375,7 +393,7 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	Nb.do("Perf", "on_battle")
 	Nb.do("UI", "clear")
 	get_tree().paused = false
-	paused = false; hit_stop_t = 0.0; slow_mo_t = 0.0
+	paused = false; hit_stop_t = 0.0; slow_mo_t = 0.0; up_freeze = null; up_hold = false
 	if cine.on or cine._bars_on: cine.on = false; cine.t = 0.0; cine.bars(false)
 	_leave_controls()
 	bot.on = false
@@ -384,8 +402,8 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	B.attract = false
 	Save.data.stats.battles = float(Save.data.stats.get("battles", 0)) + 1
 	Nb.do("Loot", "reset")
-	B.set_meta("new_charms", [])
-	B.set("rank0", Save.data.get("rank", 0))
+	B.new_charms = []
+	B.rank0 = int(Save.data.get("rank", 0))
 	B.start(mi, run)
 	warm.battle(mi)
 	state = "battle"
@@ -527,7 +545,7 @@ func _on_end(won: bool, info: Variant) -> void:
 	var B := Nb.node("Battle")
 	if B == null or B.attract or bot.on: return
 	var d := Dictionary(info) if info is Dictionary else {}
-	if won: d.merge({"newCharms": B.get_meta("new_charms", [])})
+	if won: d.merge({"newCharms": B.new_charms})
 	var after_cine := not won and cine.t >= cine.dur and not cine.on   # the breach cinematic already held the moment
 	get_tree().create_timer(1.6 if won else (0.05 if after_cine else 1.4)).timeout.connect(func():
 		if state != "battle": return

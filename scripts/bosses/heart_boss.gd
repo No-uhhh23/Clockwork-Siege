@@ -160,7 +160,8 @@ func _intro() -> Control:
 func _closeup(D: Dictionary) -> void:
 	var I := _intro()
 	if I == null or not I.has_method("on") or not I.on() or I.cur != null: return
-	if Nb.v("Cine", "on", false): return   # (a breach cinematic owns the camera)
+	var cine: Variant = Nb.v("Game", "cine")
+	if cine != null and cine.on: return   # (a breach cinematic owns the camera)
 	I.cur = {"id": "heart", "e": null, "heart": D, "t": 0.0, "dur": 3.8 if D.regain else 4.7}   # long enough to read the +gold
 	I._hold(true)
 	D.cine = true
