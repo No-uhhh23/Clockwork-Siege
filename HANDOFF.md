@@ -1877,7 +1877,7 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   toward a breach over half a second (`Castle.HOLE_EASE`, the same number in `ks_foe_step.cpp ease_hole`): at once, it skipped 2 m sideways. A piloted automaton
   passes between tree trunks (`KsSolids.SLIM`, `SLIM_BODY`).
 - An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
-- Known and older: now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
+- Known and older: a foe hammered while it is still popping out of its parent can skip once (kohitsuji, 2.6 m; `glitch_hunt --realm=9 --wave=38 --lv=55 --secs=70 --seed=55`; cause not found); now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach`.
 
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
