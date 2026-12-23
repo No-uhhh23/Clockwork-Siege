@@ -61,16 +61,33 @@ func _ready() -> void:
 	clickaim.offset_left = -120; clickaim.offset_right = 120; clickaim.offset_top = 40; clickaim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(clickaim)
 
-func hit(head := false) -> void:
+func hit(head := false, kill := false) -> void:
 	_hit = 0.22; _hs = head
+	if kill: _kill = 0.4
+var _kill := 0.0
+var _on := false      # a foe under the crosshair (a ranged weapon in hand)
+var _rl := 1.0        # its reload, 0..1
+var _tick := 0
+
+## where his shots go on the screen: a gun's kick turns the view, never his aim, so the crosshair stays with the aim
+func aim_at() -> Vector2:
+	var C := Nb.node("Captain"); var c := size / 2
+	if not _gun_up or C.camera == null or C.aim_dir == Vector3.ZERO: return c
+	var p: Vector3 = C.camera.global_position + C.aim_dir * 60.0
+	if C.camera.is_position_behind(p): return c
+	return c + (C.camera.unproject_position(p) / C.camera.get_viewport().get_visible_rect().size - Vector2(0.5, 0.5)) * size
+var _gun_up := false
 
 func _draw() -> void:
-	var c := size / 2
+	var c := aim_at()
 	# crosshair
-	var ch := Color(1, 0.906, 0.76, 0.85)
+	var ch := Color(1, 0.48, 0.36, 0.95) if _on else Color(1, 0.906, 0.76, 0.85)
 	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 		draw_line(c + d * 8, c + d * 14, ch, 1.6, true)
 	draw_circle(c, 1.5, ch)
+	if _rl < 0.999:   # the gun is loading: the ring fills
+		draw_arc(c, 24, 0, TAU, 48, Color(0, 0, 0, 0.35), 4, true)
+		draw_arc(c, 24, -PI / 2, -PI / 2 + TAU * _rl, 48, ch, 3, true)
 	# art gauge round the crosshair
 	if _gauge > 0.005 or _gcol.a > 0:
 		var r := 31.0 * 46.0 / 80.0 * 1.4
@@ -78,20 +95,15 @@ func _draw() -> void:
 		if _gparts:
 			for i in 3: draw_arc(c, r, -PI / 2 + TAU * i / 3 + 0.04, -PI / 2 + TAU * (i + 1) / 3 - 0.04, 16, Color(1, 1, 1, 0.08), 3, true)
 		if _gauge > 0.005: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * _gauge, 48, _gcol, 3, true)
-	# hit marker
-	if _hit > 0:
-		var a := _hit / 0.22
-		var col := Color("#ff4a24") if _hs else Color("#ffd27a")
-		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			draw_line(c + d * 6, c + d * 12, Color(col, a), 2.4, true)
-		if _hs: draw_string(Kit.serif_b if Kit.serif_b else get_theme_default_font(), c + Vector2(-60, -36), "HEADSHOT", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(col, a))
+	Kit.hit_mark(self, c, _hit, _hs, _kill)
 
 func update(dt: float) -> void:
 	var C := Nb.node("Captain")
 	var on: bool = C != null and bool(Nb.gv(C, "ctl", false)) and str(Nb.gv(C, "mode", "")) != "tower" and Nb.v("Battle", "active", false)
 	visible = on
 	if not on: return
-	_hit = maxf(0.0, _hit - dt)
+	_hit = maxf(0.0, _hit - dt); _kill = maxf(0.0, _kill - dt)
+	_gun(C)
 	var down := str(Nb.gv(C, "mode", "")) == "down"
 	# art gauge
 	var A: Variant = Nb.gv(C, "act", null)
@@ -158,6 +170,16 @@ func update(dt: float) -> void:
 			hb.add_child(vb); box.add_child(hb)
 			arms.add_child(box)
 	clickaim.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused
+
+## the crosshair of a ranged weapon: red over a foe within reach, and the slow ones' reload
+func _gun(C: Node) -> void:
+	var ar: Variant = Nb.gv(C, "arms", null)
+	if not (ar is Object) or Nb.gv(C, "pilot", null) != null or ar.is_melee(): _on = false; _rl = 1.0; _gun_up = false; return
+	_gun_up = true
+	var RS: Dictionary = ar.ranged_stats()
+	_rl = 1.0 if RS.rate > 2.6 else clampf(1.0 - ar.fireT * RS.rate, 0.0, 1.0)
+	_tick += 1
+	if _tick % 4 == 0: _on = ar.aim_point(C, RS.range).hit != null
 
 ## beside a tower: what else can be done with it from here
 func _tower_keys(t: Variant) -> String:

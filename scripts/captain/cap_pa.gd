@@ -61,7 +61,7 @@ func update(dt: float, rdt: float) -> void:
 		else: i += 1
 	var want: bool = C.inp.atk and C.ctl and not (C.act != null and C.act.kind == "dodge")
 	var sp: float = float(A.get("spin", 0.0))
-	fireT = maxf(-0.2 if sp > 0.0 and want else 0.0, fireT - dt)
+	fireT = maxf((-0.2 if sp > 0.0 else -minf(dt, 0.2)) if want else 0.0, fireT - dt)
 	spCD = maxf(0.0, spCD - dt)
 	if stormT > 0.0: stormT -= dt
 	aimK = C.damp(aimK, 1.0 if C.inp.aim and C.ctl else 0.0, 10.0, rdt)

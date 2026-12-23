@@ -1,6 +1,6 @@
 extends Control
 ## V6.2 Possess.buildHud / updateHud: the view from inside a tower. Crosshair (gold on a weak point, red on a foe), hit marker
-## and HEADSHOT (Bus possessHit(weak)), the overdrive bar (Possess.res 0-100; Space when full; the wave's charges as diamonds;
+## (Bus possessHit(weak): red on a weak point or a head, no word, as Noah asked in batch 39; larger on a kill), the reload ring, the overdrive bar (Possess.res 0-100; Space when full; the wave's charges as diamonds;
 ## "Remote" for an engineer's link), the tower's durability, the strip "Evolve U · Upgrade G", heat / spin-up, the red "castle
 ## under attack" alert, the kill streak (Bus possessKill), "Click to aim", and the radar centred on the tower.
 ## Shown while Possess.active (not for a barracks squad led on foot). Reached as Hud.poss.
@@ -85,6 +85,7 @@ func _ready() -> void:
 	add_child(hop)
 	_offs.append(Bus.on("possessHit", func(w = false, _b = null, _c = null): _hit = 0.22; _hs = bool(w)))
 	_offs.append(Bus.on("possessKill", func(n = 0, _b = null, _c = null):
+		_kill = 0.4
 		if int(n) in [10, 25, 50, 100]: Nb.sfx("unlock")
 		streak_l.scale = Vector2(1.25, 1.25); streak_l.create_tween().tween_property(streak_l, "scale", Vector2.ONE, 0.2)))
 
@@ -103,6 +104,8 @@ func _draw_od() -> void:
 	od_bar.draw_rect(Rect2(0, 0, W, H), Color(SPIRIT, 0.9 if _full else 0.6), false, 2)
 
 var _far := false
+var _kill := 0.0
+var _rl := 1.0
 func _draw() -> void:
 	var c := size / 2
 	draw_arc(c, 9, 0, TAU, 24, Color(_ch, 0.9), 1.6, true)
@@ -110,13 +113,11 @@ func _draw() -> void:
 		draw_line(c + d * 13, c + d * 20, Color(_ch, 0.9), 1.6, true)
 	draw_circle(c, 1.6, _ch)
 	if _far:   # V6.2 .far .ch::after: past the tower's reach, shots die in the air
-		draw_string(Kit.serif_b if Kit.serif_b else get_theme_default_font(), c + Vector2(-70, 38), "OUT OF RANGE", HORIZONTAL_ALIGNMENT_CENTER, 140, 11, Color("#ff8a7a"))
-	if _hit > 0:
-		var a := _hit / 0.22
-		var col := Color("#ff4a24") if _hs else Color("#ffd27a")
-		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			draw_line(c + d * 6, c + d * 12, Color(col, a), 2.4, true)
-		if _hs: draw_string(Kit.serif_b if Kit.serif_b else get_theme_default_font(), c + Vector2(-60, -36), "WEAK POINT", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(col, a))
+		draw_string(Kit.serif_b if Kit.serif_b else get_theme_default_font(), c + Vector2(-120, 46), "OUT OF RANGE", HORIZONTAL_ALIGNMENT_CENTER, 240, 18, Color("#ff8a7a"))
+	if _rl < 0.999:   # the gun is loading: the ring fills
+		draw_arc(c, 26, 0, TAU, 48, Color(0, 0, 0, 0.35), 4, true)
+		draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * _rl, 48, Color(_ch, 0.9), 3, true)
+	Kit.hit_mark(self, c, _hit, _hs, _kill)
 
 func update(dt: float) -> void:
 	var P := Nb.node("Possess")
@@ -124,7 +125,8 @@ func update(dt: float) -> void:
 	var on: bool = t != null and Nb.v("Battle", "active", false) and not (str(Nb.gv(t, "branch", "")) == "A" and not P.remote)
 	visible = on
 	if not on: return
-	_hit = maxf(0.0, _hit - dt)
+	_hit = maxf(0.0, _hit - dt); _kill = maxf(0.0, _kill - dt)
+	_rl = P.reload()
 	var remote: bool = P.remote
 	var od_t: float = P.od_t
 	var md := float(Meta.overdrive_mul()) * (1.0 + float(Armory.power("odDur")) / 100.0)

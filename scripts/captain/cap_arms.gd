@@ -195,7 +195,9 @@ func vm_family() -> String:
 
 ## per frame from Captain.update_control (ranged lines only do anything here)
 func update(C, dt: float, real_dt: float) -> void:
-	fireT = maxf(0.0, fireT - dt)
+	# the time a frame overshoots the next shot by is kept while the trigger is held: every gun fires at its own rate at any speed
+	fireT = maxf(-minf(dt, 0.2) if _firing else 0.0, fireT - dt)
+	_firing = false
 	while not _pend.is_empty() and C.sim_t >= _pend[0][0]:
 		_pend.pop_front()
 		_go(C)
@@ -209,7 +211,9 @@ func update(C, dt: float, real_dt: float) -> void:
 		sp_press = false; sp_ready = false; stab_a = {}
 		return
 	var ST := stage()
-	var want: bool = C.inp.atk and not (C.act and C.act.kind == "dodge")
+	if C.inp.atk_down: tap_t = C.real_t
+	# a click that comes a moment before the gun is ready (or in a dodge) fires as soon as it can
+	var want: bool = (C.inp.atk or (C.real_t - tap_t < TAP_KEEP and not ST.get("spin", false))) and not (C.act and C.act.kind == "dodge")
 	# batch 35: the spear line. Out of first person a TAP stabs, HOLD (CAP_HOLD) and let go hurls it (up to 0.6 s more throws
 	# harder). Aimed, every click hurls. The bayonet guns stab whatever is close in front instead of shooting it (not aiming)
 	stabT = maxf(0.0, stabT - dt)
@@ -256,8 +260,10 @@ func update(C, dt: float, real_dt: float) -> void:
 		C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, dt * (30.0 if aimK > 0.5 else 14.0))
 		if want:
 			C.combat_t = C.sim_t
-	if want and fireT <= 0.0 and (not ST.get("spin", false) or spinV > 0.55):
-		shoot(C)
+	_firing = want and C.inp.atk
+	var n := 0
+	while n < 4 and want and fireT <= 0.0 and (not ST.get("spin", false) or spinV > 0.55):
+		shoot(C); n += 1; tap_t = -9.0
 	if ST.get("rocket", false) and want and twin() and C.gunfx: C.gunfx.trigger()   # batch 47: the nest on his back
 
 ## batch 37 RELOAD_SFX: [sound, at (first person: the shot clock), at (third person: TPA's reload q), lead s]
@@ -285,7 +291,7 @@ func reload_tick(C, k: String, n: int, p: float, span: float, fp: bool) -> void:
 			_rl.done |= 1 << i
 			C.snd(e[0], { possessed = true })
 
-## Arms.aimPoint(range, 0, exact): the view ray stops at the first foe it passes through (or the ground) - no aim assist (batch 51)
+## Arms.aimPoint(range, 0, exact): the view ray stops at the first foe whose body it meets (or the ground) - no aim assist (batch 51)
 func aim_point(C, rng: float) -> Dictionary:
 	var cam: Camera3D = C.camera
 	var o: Vector3 = cam.global_position if cam else Vector3(C.x, C.y + 2.2, C.z)
@@ -298,17 +304,12 @@ func aim_point(C, rng: float) -> Dictionary:
 			tg = s
 			break
 		s += 1.5
-	var bt := [tg, null]
-	C.for_foes(C.x, C.z, rng, func(e):
-		if not e.alive: return
-		var sc: float = C.ev(e, "scale", 1.0)
-		var c: Vector3 = Vector3(e.x, e.y + C.ev(e.def, "center", 0.6) * sc, e.z) - o
-		var tt := c.dot(d)
-		if tt < 0.5 or tt > bt[0]: return
-		var r: float = C.ev(e.def, "rad", 1.0) * sc * 0.92
-		if (c - d * tt).length_squared() < r * r:
-			bt[0] = tt; bt[1] = e)
-	return { p = o + d * bt[0], hit = bt[1] }
+	# nothing between his back and the camera counts: the shot starts at him
+	var from := maxf(0.5, (Vector3(C.x, o.y, C.z) - o).dot(d))
+	var K: Node = C._n("Combat")
+	if K == null or not K.has_method("sight"): return { p = o + d * tg, hit = null }
+	var S: Array = K.sight(o, d, from, tg)
+	return { p = o + d * float(S[1]), hit = S[0] }
 
 func muzzle(C, left := false) -> Vector3:
 	if aimK > 0.5 and vm and vm.is_inside_tree() and vm.visible:
@@ -337,6 +338,10 @@ func shoot(C) -> void:
 		return
 	_go(C)
 
+const TAP_KEEP := 0.3     # s of real time
+var tap_t := -9.0         # the last click not yet answered
+var _firing := false
+# (V6.2 added his own running speed to his shots: 4 m wide of the crosshair at 30 m. They go where he aims now.)
 var _pend := []
 var _pend_q := 0.0        # how far the reload had come when that shot was called
 var side_n := 0           # batch 47: which gun of the pair fired last (1 = the left)
@@ -437,7 +442,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 	var RS := ranged_stats()
 	var aim := aim_point(C, RS.range)
 	var t: Vector3 = aim.p
-	if ST.get("shell", false):
+	if ST.get("shell", false) and not (ST.get("rocket", false) and aim.hit != null):   # (a rocket goes for the body itself)
 		t.y = C.ground_y(t.x, t.z)
 	var n := int(ST.get("n", 1))
 	var dmg: float = dk * C.dmg_base * RS.dmg * (AIM_BONUS if aimK > 0.5 else 1.0) * (1.0 + 0.45 * throw_charge if ST.get("stab") and throw_charge > 0.0 else 1.0)
@@ -453,11 +458,11 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 	if ST.get("burn"): st.burn = [dmg * 0.25, 3]
 	if ST.get("bleed"): st.bleed = [dmg * 0.12, 4, 5]
 	for i in n:
-		var sp := (i - (n - 1) / 2.0) * 0.9
+		var sp := (i - (n - 1) / 2.0) * 0.9 * (1.0 - 0.8 * aimK)   # (aimed, a pair of javelins closes on the crosshair)
 		var shot := { kind = kind, scl = ST.get("scl", 1.0), grav = 0.0 if ST.get("shell", false) or RS.pierce >= 50 else float(drop.get(kind, drop.get("g", 18))),
 			land = land.get(kind), x = m.x + rx.x * sp * 0.12, y = m.y, z = m.z + rx.z * sp * 0.12, tx = t.x + rx.x * sp, ty = t.y, tz = t.z + rx.z * sp,
 			speed = RS.speed, dmg = dmg, pierce = RS.pierce, range = RS.range, splash = RS.splash, shell = ST.get("shell", false), arc = ST.get("arc", 0.0),
-			spread = float(ST.get("spread", 0.0)) * (1.0 - aimK * 0.6), inherit = null if ST.get("shell", false) else [C.mvx, C.mvz], manual = true, crit = ST.get("crit"), wave = ST.get("wave"), src = C.src, from = "captain",   # wave: the .50's torn air (Combat waveStep)
+			spread = float(ST.get("spread", 0.0)) * (1.0 - aimK * 0.6), manual = true, crit = ST.get("crit"), wave = ST.get("wave"), src = C.src, from = "captain",   # wave: the .50's torn air (Combat waveStep)
 			dtype = ST.get("dtype", "blast" if ST.get("splash") else "pierce"), splash_frac = 1.0 if ST.get("splash") else (0.35 if ST.get("spin") else RANGED_BURST.frac),
 			tracer = ([0.5, 2.4, 3.2] if ST.get("cyber") else [4, 3, 1.6] if ST.get("scope") else [3, 2.2, 1]) if kind == "bullet" else null,
 			trail = "krocket" if ST.get("rocket") else ("fire" if kind == "bomb" else null), fx = { rocketBoom = true } if ST.get("rocket") else {}, st = st }

@@ -310,3 +310,16 @@ static func clear(n: Node) -> void:
 	for c in n.get_children():
 		n.remove_child(c)
 		c.queue_free()
+
+## the hit marker round a crosshair at c: gold on a hit, red on a head or a weak point, and for a kill a larger red cross that opens out
+## (hit runs 0.22 s down to 0, kill 0.4 s)
+static func hit_mark(on: Control, c: Vector2, hit: float, head: bool, kill: float) -> void:
+	for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		if hit > 0:
+			var a := hit / 0.22
+			on.draw_line(c + d * 6, c + d * 13, Color(0, 0, 0, 0.45 * a), 5.0, true)
+			on.draw_line(c + d * 6, c + d * 12, Color(Color("#ff4a24") if head else Color("#ffd27a"), a), 2.8, true)
+		if kill > 0:
+			var q := kill / 0.4; var r := 14.0 + 7.0 * (1.0 - q)
+			on.draw_line(c + d * r, c + d * (r + 9), Color(0, 0, 0, 0.45 * q), 6.0, true)
+			on.draw_line(c + d * r, c + d * (r + 8), Color(Color("#ff3a1a"), q), 3.6, true)

@@ -67,7 +67,7 @@ static func shot(C, sfx: String, silent := false, auto := false) -> void:
 	if not silent: C.snd(SHOT.get(sfx, sfx), { x = C.x, z = C.z, possessed = true, big = auto })
 	var R: Array = RECOIL.get(sfx, [])
 	if R.is_empty() or not C.ctl: return
-	var k := 0.6 if auto else 1.0
+	var k := 0.6 / maxf(1.0, Engine.time_scale) if auto else 1.0   # (at x3 three times the shots a second share the same kick)
 	C.view_kick(R[0] * k, randf_range(-1.0, 1.0) * R[1] * k, randf_range(-1.0, 1.0) * R[2] * k, R[3] * k)
 	C.cam_push(-sin(C.cam_yaw), 0.0, -cos(C.cam_yaw), R[4])
 	if R[5] > 0.0: C.cam_shake(R[5])
