@@ -32,6 +32,17 @@ const SKY_SHADER := preload("res://shaders/world/ks_sky.gdshader")
 const KS_MAT := preload("res://shaders/ks_vertex_pbr.tres")
 const MEADOW := preload("res://scripts/world/meadow.gd")
 const FLORA_SHADER := preload("res://shaders/world/ks_flora.gdshader")
+const ROCK_SHADER := preload("res://shaders/world/ks_rock.gdshader")
+const TOWER_MAT := preload("res://shaders/ks_tower.tres")
+## the land's colours by region base (ks_land.gdshaderinc): hollows, swells, dry drifts, bare rock; how much of V6.2's paint gives way; style (ks_ground)
+const LAND := {
+	"spring": ["#3a5a2c", "#6c8644", "#9c9054", "#857a6c", 0.74, 0], "autumn": ["#5c5a30", "#8c7446", "#96603e", "#7d6a58", 0.74, 0],
+	"jungle": ["#274a2a", "#4c7038", "#747640", "#596050", 0.78, 0], "ruins": ["#55622f", "#878c4a", "#aa9a60", "#857f72", 0.72, 0],
+	"winter": ["#a9bfd8", "#dfe8f2", "#c8d6e6", "#4f5863", 0.6, 1], "ash": ["#2b2523", "#4d423b", "#5e4a3c", "#2e2a2a", 0.7, 2],
+}
+## what lies on the stones of each realm (moss, fallen leaves, snow, ash) and how thick
+const COVER := {"spring": ["#5f7a36", 0.75], "autumn": ["#a8602c", 0.45], "jungle": ["#3f6a2c", 0.95], "ruins": ["#6a7440", 0.7], "winter": ["#f2f7fd", 1.0], "ash": ["#5c524c", 0.6]}
+const ROCK_KINDS := ["rock", "stones", "basalt", "ember"]
 const FLORA_KINDS := ["pine", "snowpine", "sakura", "maple", "ginkgo", "bamboo", "grass", "shrub", "deadtree", "burnt", "jtree", "palm", "fern"]
 
 var map_index := -1
@@ -58,6 +69,8 @@ var sun: DirectionalLight3D
 var env: WorldEnvironment
 var water_mat: ShaderMaterial
 var flora_mat: ShaderMaterial    # shared by every flora MultiMesh (wind + see-through)
+var ground_mats: Array[ShaderMaterial] = []
+var rock_mat: ShaderMaterial     # shared by boulders, basalt and ember stones
 var meadow                         # Meadow (scripts/world/meadow.gd): the grass round the view; null on tiers without it
 var meadow_tier := "high"
 
@@ -104,6 +117,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 		plots.append({"i": plots.size(), "x": q[0], "z": q[1], "y": height(q[0], q[1]) + 0.32, "lvl": 1, "open": true, "post": true, "tower": null})
 	map.plots = plots.map(func(p): return [p.x, p.z, p.lvl])
 
+	ground_mats.clear()
 	root = Node3D.new()
 	root.name = "World"
 	(parent if parent else _scene_root()).add_child(root)
@@ -511,6 +525,13 @@ func _build_env() -> void:
 	var d := Vector3(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).normalized()
 	sun.look_at_from_position(d * 160.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
 
+## hands a material the land's colours (the ground, the meadow)
+func land_mat(m: ShaderMaterial) -> void:
+	var L: Array = LAND.get(region.base, LAND.spring)
+	for i in 4: m.set_shader_parameter(["land_lo", "land_hi", "land_dry", "land_rock"][i], KsU.lin(L[i]))
+	m.set_shader_parameter("land_k", L[4]); m.set_shader_parameter("style", L[5])
+	for t in ["land_tex", "land_far"]: m.set_shader_parameter(t, load("res://assets/world/flora/ground.png"))
+
 ## a ground grid (World._gridGeometry): one vertex per grid point, smooth normals from the neighbours, colour + mud.
 func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes(dir + g.name + ".bin")
@@ -538,6 +559,7 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
+	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(mi)
@@ -783,35 +805,72 @@ func _build_props() -> void:
 	flora_mat = ShaderMaterial.new()
 	flora_mat.shader = FLORA_SHADER
 	var posts := plots.filter(func(p): return p.post)
+	flora_mat.set_shader_parameter("leaves", load("res://assets/world/flora/leaves.png"))
+	flora_mat.set_shader_parameter("bark", load("res://assets/fx/tower_detail.png"))
+	rock_mat = ShaderMaterial.new(); rock_mat.shader = ROCK_SHADER; land_mat(rock_mat)
+	var cv: Array = COVER.get(region.base, COVER.spring); var cc := KsU.lin(cv[0])
+	rock_mat.set_shader_parameter("rock_col", KsU.lin(LAND.get(region.base, LAND.spring)[3])); rock_mat.set_shader_parameter("cover", Vector4(cc.x, cc.y, cc.z, cv[1]))
 	for q in map.props:
-		var path := "res://assets/world/props/%s/%s.glb" % [region_key, q.key]
-		var ps := load(path) as PackedScene
-		if ps == null:
-			continue
-		var inst := ps.instantiate()
-		var src: MeshInstance3D = inst.find_children("*", "MeshInstance3D", true, false)[0] if inst.find_children("*", "MeshInstance3D", true, false).size() else null
-		if src == null:
-			inst.free()
-			continue
-		var pts: Array = q.pts
+		var flora: bool = q.kind in FLORA_KINDS
+		var meshes := _prop_meshes(q, flora)
+		if meshes.is_empty(): continue
+		var all: Array = q.pts
 		if q.kind == "grass" and posts.size():   # no tufts on a bought post's pad
-			pts = pts.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = src.mesh
-		mm.instance_count = pts.size()
-		for i in pts.size():
-			var t: Array = pts[i]
-			var b := Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * t[4])
-			mm.set_instance_transform(i, Transform3D(b, Vector3(t[0], t[1], t[2])))
-		inst.free()
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "props_" + q.key
-		mmi.multimesh = mm
-		mmi.material_override = flora_mat if q.kind in FLORA_KINDS else KS_MAT
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mmi)
-		props.append({"type": q.kind, "far": q.far, "mm": mmi, "pts": pts})
+			all = all.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
+		if q.kind in ["grass", "fern"] and not q.far:   # nor growing out of a boulder
+			all = all.filter(func(t): return rock_solids.all(func(o): return Vector2(o[0] - t[0], o[1] - t[2]).length() >= o[2] * 0.95))
+		for v in meshes.size():   # the shapes of a kind share its places out in turn (the places are shuffled, so thin() may cut any of them)
+			var pts: Array = all if meshes.size() == 1 else range(v, all.size(), meshes.size()).map(func(i): return all[i])
+			if pts.is_empty(): continue
+			props.append({"type": q.kind, "far": q.far, "mm": _scatter("props_%s_%d" % [q.key, v], q.kind, meshes[v], pts, q.shadow), "pts": pts})
+	_dress_rocks()
+
+func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) -> MultiMeshInstance3D:   # pts = [[x, y, z, turn, scale]]
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = pts.size()
+	for i in pts.size():
+		var t: Array = pts[i]
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * t[4]), Vector3(t[0], t[1], t[2])))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = nm
+	mmi.multimesh = mm
+	mmi.material_override = flora_mat if kind in FLORA_KINDS else (rock_mat if kind in ROCK_KINDS else (TOWER_MAT if mesh is ArrayMesh and mesh.resource_path.ends_with(".res") else KS_MAT))
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mmi)
+	return mmi
+
+## what gathers round a boulder: small stones, tall grass, a bush or ferns (looks only: nothing here is solid)
+func _dress_rocks() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = map_seed * 53 + 11
+	var bush := "fern" if region.base == "jungle" else ("shrub" if region.base in ["spring", "autumn", "ruins"] else "")
+	var put := {"stones": [], "grass": []}
+	if bush != "": put[bush] = []
+	for s in rock_solids:
+		var big: bool = s[2] > 1.4
+		for k in (9 if big else 4):
+			var kind: String = "stones" if k % 3 == 0 else (bush if k == 1 and big and bush != "" else "grass"); var a := r.randf() * TAU
+			var d: float = s[2] * r.randf_range(0.98, 1.15) + (0.35 if kind == bush else 0.05); var x: float = s[0] + cos(a) * d; var z: float = s[1] + sin(a) * d
+			if wet_at(x, z, 0.5) or plots.any(func(p): return Vector2(p.x - x, p.z - z).length() < 3.6) or rock_solids.any(func(o): return Vector2(o[0] - x, o[1] - z).length() < o[2] * 0.92): continue
+			put[kind].append([x, height(x, z) - 0.05, z, r.randf() * TAU, r.randf_range(0.7, 1.25) * (0.75 if kind == bush else 1.0)])
+	for k in put:
+		var ms := _prop_meshes({"kind": k, "key": k, "far": false}, true)
+		for v in ms.size():
+			var pts := range(v, put[k].size(), ms.size()).map(func(i): return put[k][i])
+			if pts.size(): _scatter("dress_%s_%d" % [k, v], k, ms[v], pts, k == bush)
+
+## the shapes of one kind of prop: <kind>_0, _1.. (grown by tools/world/flora.gd), or V6.2's single model
+func _prop_meshes(q: Dictionary, flora: bool) -> Array:
+	var dir := "res://assets/world/props/%s/" % region_key; var out := []; var end := "@far" if q.far else ""
+	while ResourceLoader.exists("%s%s_%d%s.res" % [dir, q.kind, out.size(), end]): out.append(load("%s%s_%d%s.res" % [dir, q.kind, out.size(), end]))
+	if flora or out.size(): return out
+	var ps := load(dir + q.key + ".glb") as PackedScene
+	if ps == null: return out
+	var inst := ps.instantiate(); var src := inst.find_children("*", "MeshInstance3D", true, false)
+	if src.size(): out.append((src[0] as MeshInstance3D).mesh)
+	inst.free()
+	return out
 
 ## per frame: the meadow tile follows the view; foliage thins between the camera and what it looks at
 func _process(_dt: float) -> void:
@@ -838,6 +897,7 @@ func _process(_dt: float) -> void:
 ## quality tier key (lite / low / medium / high / ultra): how much meadow grows
 func set_tier(key: String) -> void:
 	meadow_tier = key
+	for m in ground_mats: m.set_shader_parameter("fine", key not in ["lite", "low"])
 	if meadow:
 		meadow.tier(key)
 

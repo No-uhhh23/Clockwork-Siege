@@ -170,7 +170,15 @@ func _ready() -> void:
 	cloth = CapCloth.new(self)
 	shadow = CapShadow.new(self)
 	block = CapBlock.new(self)
-	Bus.on("waveStart", func(_a = null, _b = null, _c = null): throws.pouch_fill())
+	Bus.on("waveStart", func(_a = null, _b = null, _c = null):
+		throws.pouch_fill()
+		var Tw := _n("Towers")   # a wrecked automaton is back, a damaged one mended (V6.2 batch 12)
+		for t in (Tw.list if Tw else []):
+			if t.auto_dead:
+				t.auto_dead = false
+				if t.cap_unit: t.cap_unit.respawn_t = minf(t.cap_unit.respawn_t, 1.0)
+			t.auto_hp = null
+		if pilot != null: pilot.hp = pilot.hp_max)
 	Bus.on("castleShop", func(k = null, _lv = null, _c = null): if k == "racks": throws.pouch += 3)   # the new rack is filled at once
 	Bus.on("squadCommand", func(t = null, on = null, _c = null):   # Units.command / end_command: he drives the barracks' automaton while he leads
 		if on and t != null: _pilot_for(t)
@@ -535,7 +543,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		if A.has("name"): st.name = A.name
 		var bt = cmd
 		var hm := hp_max * AUTO_HP * (1.0 + 0.15 * maxf(0.0, float(ev(bt, "level", 1)) - 1.0)) * (1.0 + 0.03 * float(ev(bt, "enh", 0))) if bt != null else hp_max * AUTO_HP
-		var hp0 = ev(bt, "autoHp", null) if bt != null else null
+		var hp0 = ev(bt, "auto_hp", null) if bt != null else null
 		pilot = { id = id, grade = grade, style = R.meta.get("style", ""), arms = arms, A = A, st = st, rig = R, saved = saved, t = bt, hp_max = hm, hp = minf(hm, float(hp0)) if hp0 != null else hm }
 		rig = R
 		pa.reset()
@@ -545,9 +553,10 @@ func set_pilot(arms: String, grade := 3) -> void:
 	elif pilot != null:
 		var P: Dictionary = pilot
 		pilot = null
-		if P.t != null and P.t is Object and "autoHp" in P.t: P.t.autoHp = P.hp
+		if P.t != null and P.t is Object and "auto_hp" in P.t: P.t.auto_hp = P.hp
 		P.rig.root.queue_free()
 		rig = P.saved
+		if self.arms.weapon_id() != rig.weapon_id: rig.set_weapon(self.arms.weapon_id())   # another weapon came to hand while he drove
 		pa.reset()
 		rig.root.visible = true; rig.g.visible = true
 		act = null; _ps_on = false; body.reset()
@@ -577,8 +586,8 @@ func wreck_auto() -> void:
 	var t = P.t
 	P.hp = 0.0
 	if t != null and t is Object:
-		if "autoDead" in t: t.autoDead = true
-		if "autoHp" in t: t.autoHp = null
+		if "auto_dead" in t: t.auto_dead = true
+		if "auto_hp" in t: t.auto_hp = null
 	fx(&"explosion", [x, y + 2.0, z, 4, "blast"])
 	fx(&"sparks", [x, y + 3.0, z, 30, 10, [4, 2.2, 0.8], 0.9, 0.14, 1.2])
 	fxa(&"chunks", [x, y + 3.0, z, 3, 6, 2, 0.4, [0.3, 0.1, 0.08], 2, 14]); fxa(&"chunks", [x, y + 3.0, z, -3, 6, -2, 0.4, [0.25, 0.24, 0.24], 2, 14])
