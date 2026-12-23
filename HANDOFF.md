@@ -1633,6 +1633,24 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
 
+## Tower shots: muzzles, marks, stuck arrows (thread "Test and polish every tower's shots", Dec 23, 2026)
+- **`scripts/fx/muzzle_fx.gd` (KsMuzzle)** is the one place for what leaves the muzzle, by shot kind (LOOK: look, size). Give a new shot kind a row there, as in KsHitFx.KIND
+  for the landing. `Tower.muzzle_fx(kind)` calls it; call it BEFORE `next_muzzle()`, or the flash sits beside the wrong barrel. Full effect within 75 m and within
+  FX.spend's budget, else the flash alone; his own shots always show whole, with thinner smoke.
+- **`FX.muzzle` / `burst.png`** (troops, captain, every hit) was a flat ten-pointed star: redrawn in `tools/fx/fx_tex.py burst`.
+- **Launch sounds** skyCall (lightning hammer) and wispGo (fox-fire), which were silent at the tower: `tools/sfx/sounds_hits.py`.
+- **Marks**: `Ground.leave` = the mark by shot kind; `Ground.struck` = the shot that hit a foe marks the ground behind it. Other towers' hits share 7 marks a second (STRUCK),
+  so craters are not pushed out of the ring.
+- **Stuck shafts**: `Ground.stick`: arrows, bolts, spears that miss stand 9 s, then sink; 40 a kind (STUCK), one draw a kind, none on Lite.
+- **Round shots** (orb, fireball, shell, pellet, bomb, great shell, boulder) are smooth bodies from `tools/models/smooth_shots.gd` (they were 20- and 80-sided dice). Rerun it if the
+  V6.2 export is ever run again.
+- **Vow of Rebirth**: its kill sparks bred without end (1,300 fireballs in a 400-foe surge). All such towers now share about 80 at a time (Tower.SPARKS); fewer sparks carry the lost ones'
+  strength. See `tests/smooth_play.gd -- --tower=tensei`.
+- **Chains of bursts** (blood blooms: Crimson Tide, Blood Moon; Ash's explosions): every burst set off by a kill goes through `Combat.chain_burst`: 5 a step at once, 30 more wait their
+  turn, so a chain rolls through the crowd instead of taking 200 ms in one step. The moon lance fires at most twice a second. Send any new "on kill, burst" effect through it.
+- Tests: `tests/muzzle_test.gd` (every shooting form and vow, by itself and by hand: heard, seen at the muzzle, does damage, marks the ground; `--part=0/4`; pictures with `--shots`),
+  `tests/shafts_test.gd` (caps and fading).
+
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
   snipers were silent there, and a shot into the field or out of reach just vanished.

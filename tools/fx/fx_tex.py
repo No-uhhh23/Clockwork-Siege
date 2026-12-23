@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The battle effects' sprites (assets/fx/), drawn from scratch: python3 tools/fx/fx_tex.py [flame puff ring atlas ink petal drop coin]
+"""The battle effects' sprites (assets/fx/), drawn from scratch: python3 tools/fx/fx_tex.py [flame puff ring burst atlas ink petal drop coin]
  flame.png  4 x 4 frames of a real little fire: a small fluid simulation (hot gas rises, swirls and burns out); a flame plays them through its life
  puff.png   2 x 2 billows. RG = which way the surface faces (the shader lights it from the sun), B = noise that eats it away, A = body
+ burst.png  the flash of a gun or a hit
  ring.png   a blast front: a ragged lip with streaks trailing in behind it
  ground_atlas.png  4 x 4 marks. R = burnt, G = where it glows while hot, B = thrown-up earth or ice (scripts/fx/ground.gd)
  ink.png, petal.png, drop.png   a brush blot, a cherry petal with its notch and vein, a bead of water with a highlight"""
@@ -83,6 +84,15 @@ def ring():
     ln = 0.14 + 0.42 * around(a, 61, 7) ** 1.5; tail = np.clip((rr - (0.88 - ln)) / ln, 0, 1) ** 2.2 * ss(0.95, 0.9, rr) * ss(0.30, 0.72, streak); wash = 0.07 * ss(0.35, 0.9, rr) * ss(0.95, 0.88, rr)
     v = np.clip(lip * (0.10 + 0.95 * around(a, 23, 8)) + 0.95 * tail + wash, 0, 1); save('ring.png', [np.ones_like(v)] * 3 + [v])
 
+def burst():   # the flash of a hit or a gun: a ragged ball of light with a few soft uneven tongues (it was a flat ten-pointed star)
+    n = 128; r, a, x, y = polar(n); q = np.random.default_rng(31); w = a + (fbm(n, 4, 32) - 0.5) * 0.9 * ss(0.1, 0.9, r); v = np.zeros((n, n))
+    t = 0.3
+    while t < 6.5:
+        L = 0.42 + 0.5 * q.random() ** 1.4; wd = 0.16 + 0.16 * q.random(); d = np.abs((w - t + np.pi) % (2 * np.pi) - np.pi) / wd
+        v = np.maximum(v, np.exp(-d * d * (0.7 + 2.4 * r)) * np.clip(1 - r / L, 0, 1) ** 1.15 * (0.6 + 0.4 * q.random())); t += 0.45 + 0.5 * q.random()
+    core = np.exp(-(r / 0.2) ** 2) + 0.42 * np.exp(-(r / 0.42) ** 2) * (0.6 + 0.8 * fbm(n, 6, 33)); v = np.clip(core + 0.95 * v, 0, 1) * ss(1.0, 0.8, r)
+    save('burst.png', [np.ones_like(v)] * 3 + [v])
+
 def seg_d(px, py, ax, ay, bx, by):
     dx, dy = bx - ax, by - ay; t = np.clip(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1); return np.hypot(px - ax - t * dx, py - ay - t * dy), t
 def cracks(n, seed, arms, wid, reach, fork=0.5, kink=0.5):
@@ -162,4 +172,4 @@ def coin():   # the relief on a coin's face: a cog round the hole and four chara
     save('coin.png', [np.clip(gx * 0.25 + 0.5, 0, 1), np.clip(gy * 0.25 + 0.5, 0, 1), np.clip(g * 0.75 + 0.3, 0, 1), np.ones((256, 256))])
 
 if __name__ == '__main__':
-    for k in (sys.argv[1:] or ['flame', 'puff', 'ring', 'atlas', 'ink', 'petal', 'drop']): globals()[k]()
+    for k in (sys.argv[1:] or ['flame', 'puff', 'ring', 'burst', 'atlas', 'ink', 'petal', 'drop']): globals()[k]()
