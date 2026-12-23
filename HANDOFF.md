@@ -789,9 +789,13 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
 - **Test**: `tests/weapon_feel.gd` uses all 31 weapons, forms and throwables on real foes and checks each one's sounds, hit markers and kick (split it with
   `-- --only=a,b`); with `--audio` under Movie Maker it renders the real mix quickly, `--log` prints when each sound plays.
   It counts real frame time, so it is right with or without `--fixed-fps 60` (it used to need the flag: held blows ended too early without it).
-- **Open, rare crash**: in fast headless runs (`--fixed-fps 60`) Godot sometimes dies (signal 11) on a non-main thread, about 1 run in 60, any weapon.
-  Same stack twice (godot+539cb88 < 4462360 < 4465b55): a shared-text copy, probably in the audio mixer. Cause unproven: a bare project setting
-  volumes on 24 players and 300,000+ random Sfx/Ogg plays never crashed. At real speed: 24 full runs (about 50 min of play), no crash. Not yet stressed: Score voices and stingers.
+- **Rare crash, cause found and worked round (Dec 22)**: Godot 4.8's sound mixer (its issue 124217; servers/audio/audio_server.cpp `_mix_step`). Changing `volume_db` or
+  `bus` on a player that is sounding frees the old values about a frame later, even if the sound thread is just then copying them; when that thread is held up there, the heap is
+  corrupted (signal 11, "corrupted double-linked list", "malloc(): unsorted double linked list corrupted"). The music, the horde's tread and the gun roars did that every frame.
+  **Rule: on a player that may be sounding, only `KsAu.set_vol` / `KsAu.set_bus`, and `KsAu.fading(create_tween())` for a volume tween.** Sfx calls `KsAu.settle()` first thing each
+  frame: after a change it takes the sound thread's lock once (about 0.01-0.02 ms on average in the cloud, now and then a few ms on an overloaded CPU). Proof: Godot built with
+  AddressSanitizer and a pause put into that spot of the mixer: the captain's walk to a plot fails every time with the old code, never with the new. The pause is
+  artificial, and the two crashes seen in the exported build left no trace, so that they were this bug is very likely, not certain.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
