@@ -5,8 +5,9 @@ extends RefCounted
 ##   `-- --coop=host` / `-- --coop=join:192.168.1.20`      two captains at one castle (scripts/net/coop.gd)
 ##   `-- --rival=host` / `--rival=join:ADDRESS` / `--rival=alone`   castle against castle (scripts/net/rival.gd)
 const PORT := 27531
-static var co: KsCoop = null
-static var rival: KsRival = null
+## (untyped on purpose: Tower and Battle look here, and a test that compiles them before the autoloads exist must not pull coop.gd and rival.gd in)
+static var co = null
+static var rival = null
 
 static func from_args(game: Node) -> void:
 	var a := {}
@@ -14,9 +15,9 @@ static func from_args(game: Node) -> void:
 		if s.begins_with("--"):
 			var kv := s.substr(2).split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if a.has("coop"):
-		co = KsCoop.new(); co.name = "KsCoop"; co.setup(str(a.coop), a); game.get_tree().root.add_child.call_deferred(co)
+		co = load("res://scripts/net/coop.gd").new(); co.name = "KsCoop"; co.setup(str(a.coop), a); game.get_tree().root.add_child.call_deferred(co)
 	elif a.has("rival"):
-		rival = KsRival.new(); rival.name = "KsRival"; rival.setup(str(a.rival), a); game.get_tree().root.add_child.call_deferred(rival)
+		rival = load("res://scripts/net/rival.gd").new(); rival.name = "KsRival"; rival.setup(str(a.rival), a); game.get_tree().root.add_child.call_deferred(rival)
 
 ## Is this copy only a mirror of the battle (the co-op guest), outside the moments the host's word is being carried out?
 static func mirror() -> bool: return co != null and co.guest and not co.truth
