@@ -1876,7 +1876,8 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
 - Foes: the little ones of a foe that splits inside a breach stay inside (`spill_kids` hands on `in_hole`, `past_outer`, `hole_k`; they used to hop back out through the wall). A foe bends
   toward a breach over half a second (`Castle.HOLE_EASE`, the same number in `ks_foe_step.cpp ease_hole`): at once, it skipped 2 m sideways. A piloted automaton
   passes between tree trunks (`KsSolids.SLIM`, `SLIM_BODY`).
-- Known and older: about once in a few full runs of physics_test realm 4 a foe leaps a little over 0.6 m in the crowd check; now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
+- An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
+- Known and older: now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach`.
 
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)

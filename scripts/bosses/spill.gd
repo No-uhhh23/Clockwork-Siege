@@ -77,6 +77,7 @@ func burst(e: Variant, share: float, dying := false) -> int:
 		c.set_meta("spilt", true); c.wave_idx = B.wave
 		var a := randf() * TAU
 		c.em_x = e.x + cos(a) * R * 0.45; c.em_z = e.z + sin(a) * R * 0.45; c.em_y = e.y + H * (0.7 + randf() * 0.6)
+		c.x = c.em_x; c.y = c.em_y; c.z = c.em_z
 		c.em_t = -float(SPILL.gap) * i * (0.4 if dying else 1.0); c.em_d = 0.62 + randf() * 0.3
 		c.em_h = 1.6 + minf(6.0, H * 0.5) * (0.6 + randf() * 0.6); c.spawn_t = Enemies.SPLIT_POP.s0
 	st.n += n

@@ -930,6 +930,7 @@ func spill_kids(e: Foe, d: Dictionary) -> void:
 			if c:
 				c.em_x = e.x + (randf() - 0.5) * rad * 0.4; c.em_z = e.z + (randf() - 0.5) * rad * 0.4
 				c.em_y = e.y + float(d.get("center", 0.6)) * e.scale * 0.7
+				c.x = c.em_x; c.y = c.em_y; c.z = c.em_z   # there from its first step (it stood on the road for one, then skipped back)
 				c.em_t = -0.04 * k; c.em_d = SPLIT_POP.t + 0.04 * k; c.em_h = SPLIT_POP.h * maxf(0.6, rad); c.spawn_t = SPLIT_POP.s0
 				c.slow_t = e.slow_t * 0.5; c.slow_mul = e.slow_mul; c.reveal_t = e.reveal_t
 				c.wave_idx = e.wave_idx
