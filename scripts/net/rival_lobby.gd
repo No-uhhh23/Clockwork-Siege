@@ -1,0 +1,76 @@
+class_name KsRivalLobby
+extends RefCounted
+## Rival Castles with a friend: host or join. A port is opened only when the player presses one of the two buttons, and closed on the way out.
+
+const Kit := preload("res://scripts/ui/kit.gd")
+
+static func open(note := "") -> void:
+	var v := _panel("Play a friend", UI.title)
+	v.add_child(_words("Both need the same version of the game, and the same home network (or the same VPN)."))
+	if note != "": v.add_child(_words(note, Color("#ff8f7a")))
+	var host := Kit.btn("Host a match", "m_castle", _host, "BtnRed", 22); host.custom_minimum_size.y = 60; v.add_child(host)
+	var ed := LineEdit.new(); ed.name = "Address"; ed.placeholder_text = "Your friend's address, like 192.168.1.20"; ed.text = str(Save.settings().get("rivalAddr", ""))
+	ed.max_length = 60; ed.custom_minimum_size.y = 56; ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ed.add_theme_font_size_override("font_size", Kit.fs(22))
+	var go := func(): _join(ed.text.strip_edges())
+	ed.text_submitted.connect(func(_t): go.call())
+	var jb := Kit.btn("Join", "m_play", go, "", 22); jb.custom_minimum_size = Vector2(150, 56)
+	v.add_child(Kit.hbox(12, [ed, jb]))
+	v.add_child(UI.row([Kit.btn("Back  [Esc]", "", func(): UI.close_choice())]))
+
+static func _host() -> void:
+	Nb.sfx("confirm")
+	var M := _start("host")
+	var v := _panel("Waiting for your friend", _off)
+	var l := addresses()
+	v.add_child(_words("Your friend presses Join and types this address:" if l.size() < 2 else "Your friend presses Join and types one of these addresses:"))
+	var a := Kit.label("\n".join(l) if l.size() else "No network found", 34, Kit.GOLD2); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(a)
+	v.add_child(_words("If Windows asks, allow the game on private networks.", Kit.DIM))
+	v.add_child(UI.row([Kit.btn("Cancel  [Esc]", "", func(): UI.close_choice())]))
+	M.lobby_said.connect(_said)
+
+static func _join(ad: String) -> void:
+	if ad == "": Nb.sfx("deny"); return
+	Nb.sfx("confirm")
+	Save.settings().rivalAddr = ad; Save.persist()
+	var M := _start("join:" + ad)
+	var v := _panel("Looking for your friend", _off)
+	v.add_child(_words("Knocking at %s" % ad))
+	v.add_child(UI.row([Kit.btn("Cancel  [Esc]", "", func(): UI.close_choice())]))
+	M.lobby_said.connect(_said)
+	var w: WeakRef = weakref(M)
+	M.get_tree().create_timer(9.0, true, false, true).timeout.connect(func():
+		var m = w.get_ref()
+		if m and not m._met: m.lobby_said.emit("No answer from %s. Is your friend waiting as host?" % ad, true))
+
+static func _start(where: String) -> Node:
+	KsNet.play_rival(Game, where)
+	return KsNet.rival
+static func _off() -> void:
+	if KsNet.rival: KsNet.rival.leave()
+	open()
+static func _said(t: String, bad: bool) -> void:
+	if not bad or (KsNet.rival and KsNet.rival.begun()): return
+	if KsNet.rival: KsNet.rival.leave()
+	open(t)
+
+## this machine's addresses on a home network or VPN, the likeliest first
+static func addresses() -> PackedStringArray:
+	var o: Array = []
+	for a in IP.get_local_addresses():
+		var p := a.split(".")
+		if p.size() != 4: continue
+		if a.begins_with("192.168."): o.append([0, a])
+		elif a.begins_with("10."): o.append([1, a])
+		elif p[0] == "172" and int(p[1]) >= 16 and int(p[1]) < 32: o.append([2, a])
+		elif p[0] == "100" and int(p[1]) >= 64 and int(p[1]) < 128: o.append([1, a])   # (Tailscale and its like)
+	o.sort()
+	return PackedStringArray(o.slice(0, 3).map(func(x): return x[1]))
+
+static func _panel(t: String, back: Callable) -> VBoxContainer:
+	var v := UI.overlay(640); UI.mode = "choice"; UI.choice_open = true; UI._choice_n = 0; UI.choice_back = back
+	v.add_theme_constant_override("separation", 16)
+	var h := Kit.label(t, 32, Kit.PAPER, Kit.serif_b); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(h)
+	return v
+static func _words(t: String, col := Color("#e6d6b8")) -> Label:
+	var l := Kit.label(t, 20, col); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.custom_minimum_size.x = 580
+	return l

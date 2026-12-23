@@ -9,6 +9,9 @@ const R := preload("res://scripts/net/rival_rules.gd")
 
 signal over(won: bool)
 signal pack_sent(k: int)
+signal lobby_said(text: String, bad: bool)   # before a match with a friend (KsRivalLobby)
+
+const PROTO := 1                 # raise it when the messages or the numbers of a match change: two different games must not meet
 
 const RIVALS := [["Apprentice", 0.75, "Slow to reinforce towers", "#9be37a"], ["Clockmaker", 1.0, "Balances towers and packs", "#ffd27a"], ["Warlord", 1.2, "Leaves few gaps", "#ff8f7a"]]
 
@@ -28,11 +31,16 @@ var log_: Array = []             # a line a wave (balance runs)
 var skill := 1.0                 # of the computer rival
 var _worn := 1.0
 var _skill_set := false
+var gone := false                # the friend left
 var leaving := false             # on the way out (Game.to_title comes here first)
 var _snap: Variant = null
 var _stat_t := 0.0
 var _ping_t := 0.0
 var _kill0 := 0
+var _met := false                # a friend is there and has the same game
+var _ready_me := false           # both maps must stand before the clock starts
+var _ready_him := false
+var _again_me := false; var _again_him := false
 var _port := KsNet.PORT
 var ui: KsRivalHud = null
 
@@ -49,9 +57,10 @@ func _ready() -> void:
 	if where != "alone":
 		link = KsNetLink.new(); link.name = "Link"; add_child(link)
 		link.said.connect(_on_said); link.blob.connect(_on_blob)
-		link.joined.connect(func(): if where == "host": link.say("go", realm); begin.call_deferred())
-		link.left.connect(func(): if on: Hud.toast("Your rival has left the field"); _end(true))
-		link.open(where, _port)
+		link.joined.connect(func(): link.say("hi", PROTO))
+		link.left.connect(_gone); link.failed.connect(func(): lobby_said.emit("No answer from there. Is your friend waiting as host?", true))
+		var e := link.open(where, _port)
+		if e != OK: lobby_said.emit.call_deferred("The connection could not be opened (%s)." % error_string(e), true)
 	else: _when_ready()
 
 ## who to face; closing the question goes back to the title
@@ -60,12 +69,15 @@ func _when_ready() -> void:
 	if _skill_set: begin(); return
 	var cards := []
 	for c in RIVALS: cards.append({"name": c[0], "desc": c[2], "col": c[3], "ico": "m_castle", "tag": ""})
-	UI.choice("Rival Castles", "First castle to fall loses. Who do you face?", cards, func(i): skill = RIVALS[i][1]; begin())
+	UI.choice("Rival Castles", "First castle to fall loses. Who do you face?", cards, func(i): skill = RIVALS[i][1]; begin(),
+		{"label": "Play a friend", "ico": "m_rank", "go": func(): KsRivalLobby.open()})
 	UI.choice_back = leave
 
 ## a fresh, equal start for both: nobody brings his campaign's castle, gear or level
 func begin() -> void:
 	if _snap == null: _snap = Save.data
+	UI.choice_open = false; UI.choice_back = Callable()
+	_ready_me = false; _ready_him = false; _again_me = false; _again_him = false
 	Save.dev_on = true
 	var S: Dictionary = Save.fresh_save()
 	S.settings = (_snap.settings as Dictionary).duplicate(true)
@@ -93,6 +105,10 @@ func begin() -> void:
 ## Battle.update calls this first, once a step
 func step(dt: float) -> void:
 	if not on: return
+	if link:
+		if not _ready_me: _ready_me = true; link.say("ready")
+		if not _ready_him: Battle.between_t = maxf(3.0, clock); return
+		dt += clampf(float(him.get("T", 0.0)) - T - 0.25, 0.0, dt * 0.25)   # behind the friend's clock (a slow machine): this one hurries a little
 	T += dt; clock -= dt
 	Battle.between_t = maxf(3.0, clock); Battle.bonus_t = 0.0   # (the drum is the clock's)
 	Battle.hearts = Battle.CAP_HEARTS
@@ -188,17 +204,35 @@ func _process(delta: float) -> void:
 		_stat_t -= dt
 		if _stat_t <= 0.0:
 			_stat_t = 0.5
-			link.stream(0, var_to_bytes([my_share(), n, Enemies.list.size(), purse.income(maxi(1, n))]))
+			link.stream(0, var_to_bytes([my_share(), n, Enemies.list.size(), purse.income(maxi(1, n)), T]))
+		if get_tree().paused: get_tree().paused = false   # nobody can stop the friend's time: menus stay open over a running battle
+		if Game.paused: Game.paused = false
 	if Game.speed != 1 and where != "alone": Game.speed = 1
 
 func _on_blob(_k: int, b: PackedByteArray) -> void:
-	var a: Array = bytes_to_var(b)
-	him.share = a[0]; him.n = a[1]; him.foes = a[2]; him.income = a[3]
+	var a: Variant = bytes_to_var(b)
+	if not (a is Array) or a.size() != 5 or not a.all(func(v): return v is float or v is int): return   # (whatever comes in must not stop the game)
+	him.share = clampf(a[0], 0.0, 1.0); him.n = int(a[1]); him.foes = int(a[2]); him.income = int(a[3]); him.T = float(a[4])
 func _on_said(what: String, d: Variant) -> void:
 	match what:
-		"go": realm = int(d); begin.call_deferred()
-		"pack": receive(int(d))
+		"hi":
+			if not (d is int) or d != PROTO: lobby_said.emit("Your friend has another version of the game. Both need the same one.", true); return
+			_met = true
+			if where == "host": _go()
+		"go": if _met and where != "host" and not on and d is int: realm = clampi(d, 0, 11); begin.call_deferred()
+		"ready": _ready_him = true
+		"pack": if on and d is int and d >= 0 and d < 3 and coming.size() < 40: receive(d)
 		"fallen": _end(true)
+		"again":
+			if not on and won != null: _again_him = true; _rematch()
+
+func _go() -> void: link.say("go", realm); begin.call_deferred()
+
+## the friend's copy is gone: a match under way is won, a rematch is off
+func _gone() -> void:
+	if on: gone = true; _end(true)
+	elif _snap == null: lobby_said.emit("The connection was lost.", true)
+	elif ui: gone = true; ui.lost_friend()
 
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if not on or not ev.pressed or ev.echo or UI.mode != "none" or UI.choice_open: return
@@ -224,8 +258,13 @@ func _end(win: bool) -> void:
 
 func again() -> void:
 	if where == "alone": begin()
-	elif link and link.up:
-		if where == "host": link.say("go", realm); begin()
+	elif link and link.up and not on:
+		_again_me = true; link.say("again")
+		if ui: ui.waiting()
+		_rematch()
+
+func _rematch() -> void:
+	if _again_me and _again_him and where == "host": _go()
 
 ## back to the title with the campaign's own save, as it was. Only settings he changed in the pause menu come along.
 const MATCH_ONLY := ["intros", "tips", "autoWave", "hints"]
@@ -233,6 +272,7 @@ func begun() -> bool: return _snap != null
 func leave() -> void:
 	if leaving: return
 	leaving = true; on = false
+	var played := begun()
 	if ui and is_instance_valid(ui): ui.queue_free()
 	if _snap is Dictionary:
 		Game.to_title()
@@ -248,5 +288,6 @@ func leave() -> void:
 		Bus.emit("saveSwapped")
 		if changed: Save.persist()
 	KsNet.rival = null
-	Game.to_title()   # the title's numbers from his own save again
+	if played: Game.to_title()   # the title's numbers from his own save again
+	else: UI.title()
 	queue_free()

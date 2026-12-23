@@ -8,6 +8,7 @@ const R := preload("res://scripts/net/rival_rules.gd")
 
 var M: KsRival
 var strip: PanelContainer
+var again_b: Button
 var bar: ProgressBar
 var foes_l: Label                # foes at his gate
 var line: Label
@@ -97,6 +98,14 @@ func result(win: bool) -> void:
 	var p := Kit.panel(560); p.set_anchors_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var t := Kit.label("Your rival's castle has fallen" if win else "Your castle has fallen", 34, Kit.GOLD2 if win else Color("#ff8f7a")); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var s := Kit.label("%s, wave %d. You broke %d foes. Packs sent: %d, packs received: %d." % [Kit.fmt_time(M.T), M.n, Battle.stats.kills, M.purse.sent, M.him.sent], 18, Kit.DIM); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var row := Kit.hbox(14, [Kit.btn("Again", "", M.again, "BtnGold"), Kit.btn("Title", "", M.leave)]); row.alignment = BoxContainer.ALIGNMENT_CENTER
+	again_b = Kit.btn("Again", "", M.again, "BtnGold")
+	var row := Kit.hbox(14, [again_b, Kit.btn("Title", "", M.leave)]); row.alignment = BoxContainer.ALIGNMENT_CENTER
+	if M.gone: t.text = "Your rival has left the field"; again_b.visible = false
 	p.add_child(Kit.vbox(18, [t, s, row]))
 	add_child(p)
+
+## after a match with a friend: both must want another one
+func waiting() -> void:
+	if again_b: again_b.text = "Waiting for your friend"; again_b.disabled = true
+func lost_friend() -> void:
+	if again_b: again_b.text = "Your friend has left"; again_b.disabled = true

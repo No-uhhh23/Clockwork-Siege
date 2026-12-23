@@ -1,6 +1,6 @@
 class_name KsNetLink
 extends Node
-## EXPERIMENT. The wire between two copies: ENet now (home network, or a VPN); a Steam peer can take its place, as every message goes through
+## The wire between two copies: ENet now (home network, or a VPN); a Steam peer can take its place, as every message goes through
 ## Godot's MultiplayerAPI. `lag` (seconds, one way) and `loss` (0..1) make a bad line on purpose, on the game's own clock.
 
 signal joined
@@ -27,13 +27,24 @@ func open(where: String, port: int) -> Error:
 	else: e = p.create_server(port, 1)
 	if e != OK: push_warning("KsNetLink: " + error_string(e)); return e
 	multiplayer.multiplayer_peer = p
-	multiplayer.peer_connected.connect(func(_id): up = true; joined.emit())
-	multiplayer.peer_disconnected.connect(func(_id): up = false; left.emit())
-	multiplayer.server_disconnected.connect(func(): up = false; left.emit())
+	multiplayer.peer_connected.connect(_on_joined); multiplayer.peer_disconnected.connect(_on_left)   # (methods: they let go of a freed link by themselves)
+	multiplayer.server_disconnected.connect(_on_left.bind(1)); multiplayer.connection_failed.connect(_on_failed)
 	return OK
 
+signal failed
+func _on_failed() -> void: failed.emit()
+func _on_joined(id: int) -> void:
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if e and e.get_peer(id): e.get_peer(id).set_timeout(0, 12000, 25000)   # a map that loads slowly is not a lost friend
+	up = true; joined.emit()
+func _on_left(_id: int) -> void:
+	if not up: return
+	up = false; left.emit()
+
 func _exit_tree() -> void:
-	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close()
+	up = false
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 func say(what: String, data: Variant = null) -> void:
 	if not up: return

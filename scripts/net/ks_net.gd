@@ -19,10 +19,13 @@ static func from_args(game: Node) -> void:
 	elif a.has("rival"):
 		rival = load("res://scripts/net/rival.gd").new(); rival.name = "KsRival"; rival.setup(str(a.rival), a); game.get_tree().root.add_child.call_deferred(rival)
 
-## Rival Castles against the computer, from the title screen: who to face is asked first
-static func play_rival(game: Node) -> void:
+## Rival Castles from the title screen. "alone": who to face is asked first; "host" or "join:ADDRESS": KsRivalLobby
+static func play_rival(game: Node, where := "alone") -> void:
 	if rival or co: return
-	rival = load("res://scripts/net/rival.gd").new(); rival.name = "KsRival"; rival.setup("alone", {}); game.get_tree().root.add_child(rival)
+	rival = load("res://scripts/net/rival.gd").new(); rival.name = "KsRival"; rival.setup(where, {}); game.get_tree().root.add_child(rival)
+
+## another player's clock runs beside this one: nothing here may stop or slow the time
+static func shared() -> bool: return co != null or (rival != null and rival.link != null)
 
 ## Is this copy only a mirror of the battle (the co-op guest), outside the moments the host's word is being carried out?
 static func mirror() -> bool: return co != null and co.guest and not co.truth
