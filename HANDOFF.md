@@ -1935,6 +1935,8 @@ Pictures: project files port/world2/menus/.
 - **Map**: tools/ui/campaign_map.py paints mountains (`massif`), rivers (`river`) and the fire mountain. The road winds by one sum that is written twice:
   there and in KsCampaign._wind. Change both.
 - Pictures of every menu: tests/ui_shots.gd (--size=WxH, --only=victory,defeat,pause,codex,charms,weapons,forge,campaign,...).
+- Entering a realm shows its own picture over the whole screen (KsLoading.realm, Game.loading_card) while it is built, then lifts it away.
+  Test, in a window: `tests/realm_card_test.gd -- --loading` (REALM CARD PASS).
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
