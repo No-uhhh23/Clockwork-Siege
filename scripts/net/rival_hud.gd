@@ -9,6 +9,7 @@ const R := preload("res://scripts/net/rival_rules.gd")
 var M: KsRival
 var strip: PanelContainer
 var bar: ProgressBar
+var foes_l: Label                # foes at his gate
 var line: Label
 var mine: Label
 var cards: Array = []
@@ -25,27 +26,32 @@ func setup(m: KsRival) -> void: M = m
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_priority = 200
-	var p := Kit.panel(350, "Strip")
-	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_right = -16; p.offset_left = -366; p.offset_top = 272; p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var p := Kit.panel(380, "Strip")
+	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_right = -16; p.offset_left = -396; p.offset_top = 272; p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	strip = p
 	add_child(p)
-	bar = Kit.pbar(1.0, Kit.SHU2, 12); bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	loss_l = Kit.label("", 17, Color("#ff8f7a")); loss_l.custom_minimum_size.x = 46
-	line = Kit.label("", 15, Kit.DIM); mine = Kit.label("", 15, Color("#ffd27a"))
-	var v := Kit.vbox(6, [Kit.hbox(8, [Kit.icon("m_castle", Color("#ff8f7a"), 24), Kit.label("RIVAL", 17, Color("#ffb6a6")), bar, loss_l]), line, HSeparator.new(), mine])
+	bar = Kit.pbar(1.0, Kit.SHU2, 16); bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	loss_l = Kit.label("", 21, Color("#ff8f7a")); loss_l.custom_minimum_size.x = 56
+	foes_l = Kit.label("", 22); line = Kit.label("", 22, Color("#ffd27a")); mine = Kit.label("", 22, Color("#ffd27a"))
+	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var gap2 := Control.new(); gap2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := Kit.vbox(7, [Kit.hbox(8, [Kit.icon("m_castle", Color("#ff8f7a"), 28), Kit.label("RIVAL", 20, Color("#ffb6a6")), bar, loss_l]),
+		Kit.hbox(7, [Kit.icon("m_ram", Color("#ff8f7a"), 26), foes_l, gap, Kit.icon("c_purse", Color("#ffd27a"), 26), line]), HSeparator.new(),
+		Kit.hbox(7, [Kit.icon("m_castle", Color("#9be37a"), 28), Kit.label("YOU", 20, Color("#bfe8ac")), gap2, Kit.icon("c_purse", Color("#ffd27a"), 26), mine])])
 	for k in 3:
 		var P: Dictionary = R.PACKS[k]
-		var b := Button.new(); b.custom_minimum_size = Vector2(0, 46); b.focus_mode = Control.FOCUS_NONE
-		var name_ := Kit.label("Send %s" % P.name.to_lower(), 17); name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cost := Kit.label("", 18, Color("#ffd27a")); var inc := Kit.label("", 14, Color("#9be37a"))
-		var row := Kit.hbox(8, [Kit.key_cap(P.key, 28), Kit.icon(P.icon, Kit.GOLD2, 24), name_, inc, cost])
+		var b := Button.new(); b.custom_minimum_size = Vector2(0, 52); b.focus_mode = Control.FOCUS_NONE
+		var name_ := Kit.label(P.name, 22); name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cost := Kit.label("", 22, Color("#ffd27a")); var inc := Kit.label("", 20, Color("#9be37a"))
+		cost.custom_minimum_size.x = 48; cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var row := Kit.hbox(8, [Kit.key_cap(P.key, 34), Kit.icon(P.icon, Kit.GOLD2, 30), name_, Kit.icon("m_up", Color("#9be37a"), 20), inc, Kit.icon("c_purse", Color("#ffd27a"), 22), cost])
 		row.set_anchors_preset(Control.PRESET_FULL_RECT); row.offset_left = 8; row.offset_right = -10; row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(row)
 		b.pressed.connect(func(): Sfx.play("ui" if M.send(k) else "deny"); pressed(k))
 		v.add_child(b); cards.append({"b": b, "cost": cost, "inc": inc, "row": row, "f": 0.0})
 	p.add_child(v)
-	alarm = Kit.panel(0, "Strip"); alarm.anchor_left = 0.5; alarm.anchor_right = 0.5; alarm.grow_horizontal = Control.GROW_DIRECTION_BOTH; alarm.offset_top = 190
-	alarm_i = Kit.icon("m_ram", Color("#ff8f7a"), 34); alarm_l = Kit.label("", 24, Color("#ffd9cf"))
+	alarm = Kit.panel(0, "Strip"); alarm.anchor_left = 0.5; alarm.anchor_right = 0.5; alarm.grow_horizontal = Control.GROW_DIRECTION_BOTH; alarm.offset_top = 372
+	alarm_i = Kit.icon("m_ram", Color("#ff8f7a"), 40); alarm_l = Kit.label("", 28, Color("#ffd9cf"))
 	alarm.add_child(Kit.hbox(12, [alarm_i, alarm_l])); alarm.visible = false
 	add_child(alarm)
 
@@ -70,11 +76,11 @@ func _process(dt: float) -> void:
 	var key := "%d|%d|%d|%d|%d|%d" % [M.n, M.him.foes, M.him.income, M.purse.income(w), int(Loot.gold), M.purse.sent]
 	if key != _key:
 		_key = key
-		line.text = "%d foes at their gate, %d gold a wave" % [M.him.foes, M.him.income]
-		mine.text = "You earn %d gold a wave" % M.purse.income(w)
+		foes_l.text = str(M.him.foes); line.text = "%d a wave" % M.him.income
+		mine.text = "%d a wave" % M.purse.income(w)
 		for k in 3:
 			var c: Dictionary = cards[k]
-			c.cost.text = str(M.purse.price(k, w)); c.inc.text = "+%d a wave" % roundi(R.raise_(k, w))
+			c.cost.text = str(M.purse.price(k, w)); c.inc.text = "%d" % roundi(R.raise_(k, w))
 			c.row.modulate.a = 1.0 if M.can_send(k) else 0.45
 	for c in cards:
 		c.f = maxf(0.0, c.f - dt * 3.0); c.b.self_modulate = Color.WHITE.lerp(Color(1.8, 1.5, 0.9), c.f)

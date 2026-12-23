@@ -118,7 +118,21 @@ func _next_wave() -> void:
 	Battle.wave = R.camp_wave(n) - 1
 	Battle.next_wave = {}
 	Battle.start_wave()
+	_fewer()
 	if bot: bot.wave(n)
+
+## the field holds 400 foes smoothly: what would come on top of that comes as fewer, tougher ones, worth the same
+const FIELD := 380
+func _fewer() -> void:
+	var left := 0
+	for s in Battle.spawners: left += int(s.left)
+	var room := maxi(40, FIELD - Enemies.list.size())
+	if left <= room: return
+	var f := float(room) / left
+	for s in Battle.spawners:
+		var was := int(s.left)
+		if was < 2: continue
+		s.left = maxi(1, roundi(was * f)); s.hp_mul = float(s.hp_mul) * was / s.left
 
 func hp_now() -> float: return maxf(1.0, Battle.wave_hp)
 func my_share() -> float: return clampf(Battle.gate / maxf(1.0, Battle.gate_max), 0.0, 1.0)
@@ -159,6 +173,7 @@ func _arrive(c: Dictionary) -> void:
 	var m := 1 if c.k == 2 else clampi(roundi(want / one), 6 if c.k == 0 else 2, 36 if c.k == 0 else 10)
 	Battle.spawners.append({"id": id, "left": m, "gap": 0.22 if c.k == 0 else 0.9, "t": 0.0, "gate": c.gate, "hp_mul": float(Battle.wave_data.hp_mul) * want / (one * m),
 		"spd_mul": Battle.wave_data.spd_mul, "wave": Battle.wave, "warlord": c.k == 2, "lk": R.LEAN})
+	_fewer()
 
 # ------------------------------------------------------------------------------------------------ the wire
 func _process(delta: float) -> void:

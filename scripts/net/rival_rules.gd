@@ -11,8 +11,8 @@ const PACKS := [
 	{"id": "swarm", "name": "Swarm", "icon": "m_wave", "key": "X", "price": 0.45, "load": 0.42, "income": 0.2},
 	{"id": "rams", "name": "Rams", "icon": "m_ram", "key": "C", "price": 0.9, "load": 0.95, "income": 0.15},
 	{"id": "warlord", "name": "Warlord", "icon": "m_boss", "key": "N", "price": 1.7, "load": 1.9, "income": 0.1}]
-const REPEAT := 1.18            # each repeat of a pack costs this much more
-const REPEAT_EASE := 2.0        # repeats forgotten a wave
+const REPEAT := 1.3            # each repeat of a pack costs this much more
+const REPEAT_EASE := 1.2        # repeats forgotten a wave
 const LEAN := 25.0               # foes of a pack pay the one they attack a 25th of the usual gold and experience: a pack must not feed him
 const PURSE0 := 60.0
 const MEND := 0.02               # of the castle, at most, comes back a wave: a dent lasts

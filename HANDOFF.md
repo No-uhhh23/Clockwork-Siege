@@ -1919,7 +1919,7 @@ Noah chooses what of this becomes real. Nothing runs, and no network port opens,
 - **Rival Castles** (`scripts/net/rival*.gd`): each player has a field of their own; gold buys tower strength or a pack of foes for the rival, and every pack raises
   the sender's pay; first castle to fall loses. `-- --rival=alone [--skill=0.75|1|1.2]` (the computer, `KsRivalBot`, plays on paper), `--rival=host`,
   `--rival=join:ADDRESS`. X, C, N send. All numbers are in `rival_rules.gd`. The campaign's save is laid aside as in Developer Mode.
-  Balance: `tests/rival_match.gd` (whole matches without a picture, 1-2 min each), `tools/net/rival_pair.sh` (two copies), pictures `tests/rival_shots.gd`.
+  Balance (27 matches against the even computer): mixed won 5 of 9, only packs 2 of 9, only towers 2 of 9; the field is held near 400 foes. `tests/rival_match.gd` (whole matches without a picture, 1-2 min each), `tools/net/rival_pair.sh` (two copies), pictures `tests/rival_shots.gd`.
 - **Co-op proof** (`coop.gd`, `mate.gd`): two captains, one castle. `-- --coop=host`, `-- --coop=join:ADDRESS`. The host decides who is born, dies and where; the guest runs the
   same steps in between and is pulled right 15 times a second. 415 foes: about 0.4 Mbit/s, foes 0.25 m from their true place (median). `tools/net/coop.sh DIR`.
   Missing: the guest inside towers or keep, bosses' moves, a shared pause, rejoining, a menu to host and join.
