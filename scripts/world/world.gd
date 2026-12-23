@@ -170,6 +170,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	_build_nav()
 	_dress_shores(); _build_country()   # (these keep off the foes' roads, so the roads come first)
 	solids = KsSolids.new(); solids.build(self)
+	root.add_child(KsBirds.far_flock(region.get("base", "spring"), index))
 	built.emit(index)
 
 ## A tower post bought DURING a battle (V6.2 only added it at the next World.build): the next spot of world.json "posts" becomes
@@ -1058,6 +1059,7 @@ func set_tier(key: String) -> void:
 	for m in ground_mats: m.set_shader_parameter("fine", key not in ["lite", "low"])
 	if meadow:
 		meadow.tier(key)
+	KsBirds.show_all(get_tree(), key not in ["lite", "low"])
 
 ## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier); where the
 ## meadow grows, only 0.3 of the old grass tufts (batch 46). The exported points are already in V6.2's shuffled order.

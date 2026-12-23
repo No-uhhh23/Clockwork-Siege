@@ -19,6 +19,7 @@ uniform vec4 holes_b = vec4(0.0);
 uniform vec3 hole_r = vec3(0.0, 0.0, -1.0);
 uniform vec3 hole_o = vec3(0.0);
 uniform float ash = 0.0;                // 1 on ash-region maps (V6.2 castleStage: wall #3a3330, roof #1d1c1f); CastleView.build sets it
+uniform float lamp = 0.25;              // how brightly the lamps behind the paper windows show (CastleView.LAMP: 1 in the fire realms, a hint by day)
 uniform float cut_y = 1000.0;             // manning the keep's weapon: the spire, rails and halos above it would stand in the sights
 varying float v_wy;
 uniform bool own_space = false;           // the grain follows the piece (ks_castle_piece.tres: guns that turn)
@@ -67,14 +68,17 @@ void fragment() {
 	if (ash > 0.5) {   // the plaster (FIN.plaster #ebe6dc) and roof tiles (FIN.tile #2f3740) the stage was built with, at any shade
 		vec3 cs = COLOR.rgb, Ps = vec3(0.9216, 0.902, 0.8627), Ts = vec3(0.1843, 0.2157, 0.251);
 		float kp = dot(cs, Ps) / dot(Ps, Ps), kt = dot(cs, Ts) / dot(Ts, Ts);
-		if (mtl < 0.05 && rgh > 0.8 && kp > 0.74 && length(cs - kp * Ps) < 0.012) base = srgb_to_linear(clamp(kp * vec3(0.2275, 0.2, 0.1882), 0.0, 1.0));
-		else if (abs(mtl - 0.15) < 0.04 && abs(rgh - 0.6) < 0.05 && length(cs - kt * Ts) < 0.012) { base = srgb_to_linear(clamp(kt * vec3(0.1137, 0.1098, 0.1216), 0.0, 1.0)); rgh = 0.5; mtl = 0.2; }
+		if (mtl < 0.05 && rgh > 0.8 && kp > 0.74 && length(cs - kp * Ps) < 0.012) base = srgb_to_linear(clamp(kp * vec3(0.30, 0.275, 0.25), 0.0, 1.0));
+		else if (abs(mtl - 0.15) < 0.04 && abs(rgh - 0.6) < 0.05 && length(cs - kt * Ts) < 0.012) { base = srgb_to_linear(clamp(kt * vec3(0.15, 0.14, 0.155), 0.0, 1.0)); rgh = 0.5; mtl = 0.2; }
 		else if (mtl < 0.1) {   // the fire realms' own stone is dark basalt (every stone of the footing, or the pale ones look like teeth), their timber is charred
 			float hi = max(cs.r, max(cs.g, cs.b)), lo = min(cs.r, min(cs.g, cs.b)), st = (hi - lo) / max(hi, 1e-3);
-			if (rgh > 0.84 && st < 0.2) base = srgb_to_linear(clamp(mix(vec3(dot(cs, vec3(0.34))), cs, 0.4) * vec3(0.50, 0.44, 0.43), 0.0, 1.0));
+			if (rgh > 0.79 && st < 0.2) base = srgb_to_linear(clamp(mix(vec3(dot(cs, vec3(0.34))), cs, 0.4) * vec3(0.50, 0.44, 0.43) * mix(1.0, 0.56, smoothstep(0.6, 0.8, hi)), 0.0, 1.0));   // (limewashed rafter ends: sooty like the wall under them)
 			else if (st > 0.2 && cs.r >= cs.g && cs.g >= cs.b && rgh > 0.6) base = srgb_to_linear(clamp(mix(vec3(dot(cs, vec3(0.34))), cs, 0.55) * vec3(0.52, 0.46, 0.46), 0.0, 1.0));
 		}
+		else if (mtl > 0.8 && COLOR.r > COLOR.b * 1.5) base *= vec3(0.44, 0.34, 0.27);   // gold under a red sky is old bronze, not a neon sign
 	}
+	// the panes behind the window bars (V6.2's #120d0b, no other surface has it): oiled paper with a lamp behind it
+	bool pane = mtl < 0.02 && abs(rgh - 0.9) < 0.006 && COLOR.r < 0.085 && COLOR.r > COLOR.b * 1.48;
 	float ksCH = 0.0, ksCR = -1.0;
 	vec3 alb = base;
 	{
@@ -89,7 +93,7 @@ void fragment() {
 		float cL = dot(cc, vec3(0.2126, 0.7152, 0.0722)), cMx = max(cc.r, max(cc.g, cc.b)), cMn = min(cc.r, min(cc.g, cc.b)), cS = (cMx - cMn) / max(cMx, 1e-4);
 		float cRo = rgh, cMe = mtl, cFd = (1.0 - smoothstep(45.0, 150.0, length(VERTEX))) * step(0.5, detail);
 		int cK = 0;   // 1 stone, 2 plaster, 3 wood, 4 tile, 5 thatch
-		if (cMe > 0.5 || e > 0.2 || cFd <= 0.0) cK = 0;
+		if (pane || cMe > 0.5 || e > 0.2 || cFd <= 0.0) cK = 0;
 		else if (cMe > 0.1 && cMe < 0.35 && cRo > 0.4 && cRo < 0.72) cK = 4;
 		else if (cMe < 0.1 && cRo > 0.94 && cS > 0.4) cK = 5;
 		else if (cMe < 0.1 && cRo > 0.64 && cRo < 0.89 && cS > 0.4 && cc.r >= cc.g && cc.g >= cc.b) cK = 3;
@@ -148,6 +152,18 @@ void fragment() {
 	METALLIC = mix(mtl, 0.4, gild);   // as full mirrors they turn the green of the ground
 	EMISSION = base * e * emit_gain + charge_col * charge * (0.1 + min(e, 2.0) * 0.32) + vec3(1.0, 0.35, 0.08) * heat * smoothstep(0.0, 1.0, UV.y) * 0.6;
 	KS_AMBIENT   // V6.2 hemi + env-map ambient (KsLook.ambient)
+	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	IRRADIANCE.rgb = mix(IRRADIANCE.rgb, vec3(dot(IRRADIANCE.rgb, vec3(0.3, 0.55, 0.15))), 0.5 * smoothstep(0.35, -0.5, wn.y));   // grass throws light up under the eaves, not green paint
+	IRRADIANCE.rgb = mix(IRRADIANCE.rgb * 1.3, IRRADIANCE.rgb * 2.4 + vec3(0.44, 0.215, 0.095) * (0.62 - 0.38 * wn.y), ash);   // the shaded side keeps its shapes; in the fire realms the burning land lights it from below
+	if (pane) {
+		// rooms differ, lamps breathe, and now and then somebody walks past
+		vec2 pu = vec2(abs(wn.x) > abs(wn.z) ? v_cp.z : v_cp.x, v_cp.y);
+		float room = 0.35 + 0.75 * smoothstep(0.25, 0.7, ks_noise2(pu * 0.31 + floor(wn.xz * 2.0 + 0.5) * 7.0));
+		float br = 0.93 + 0.07 * sin(TIME * 2.3 + pu.x * 0.7) * sin(TIME * 1.7 + pu.y);
+		float who = 1.0 - 0.6 * smoothstep(0.80, 0.90, ks_noise2(vec2(pu.x * 0.8 - TIME * 0.35, floor(pu.y * 0.4) * 3.7)));
+		ALBEDO = vec3(0.36, 0.25, 0.14);
+		EMISSION += mix(vec3(1.0, 0.36, 0.09), vec3(1.0, 0.55, 0.20), room) * room * br * who * lamp * 1.5;
+	}
 	IRRADIANCE.rgb = mix(IRRADIANCE.rgb, vec3(dot(IRRADIANCE.rgb, vec3(0.3, 0.5, 0.2))) * vec3(1.35, 1.2, 1.05), gild * 0.85);   // ... and in shade they keep their own warm colour
 }
 

@@ -8,6 +8,8 @@ extends Node3D
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
 
 const DIR := "res://assets/castle/"
+## how brightly the castle's windows are lit in each realm (ks_castle_holes `lamp`)
+const LAMP := {"ash": 1.0, "winter": 0.55, "ruins": 0.5, "autumn": 0.4, "jungle": 0.3, "spring": 0.25}
 const KIT_FAR := 150.0
 const HOLES_MAT := preload("res://shaders/ks_castle_holes.tres")
 const PIECE_MAT := preload("res://shaders/ks_castle_piece.tres")   # the same shader without breach holes: works, outer wall, guns, weapons, ascension parts
@@ -57,7 +59,10 @@ func build(s: int, instant: bool) -> void:
 	var body := _inst(DIR + "stage_%d.scn" % s)
 	var wd := KsU.node("World")
 	var reg = wd.get("region") if wd else null
-	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]: m.set_shader_parameter(&"ash", 1.0 if reg is Dictionary and reg.get("base", "") == "ash" else 0.0)   # V6.2 castleStage's ash colours
+	var land: String = reg.get("base", "") if reg is Dictionary else ""
+	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]:
+		m.set_shader_parameter(&"ash", 1.0 if land == "ash" else 0.0)   # V6.2 castleStage's ash colours
+		m.set_shader_parameter(&"lamp", LAMP.get(land, 0.25))
 	if body:
 		g.add_child(body)
 		# the castle's own material with V6.2's KS_HOLES: a breached wall sector is cut away (Walls.push drives it)
@@ -100,6 +105,7 @@ func build(s: int, instant: bool) -> void:
 		gm.rotation.y = cn.yaw
 		gm.scale = Vector3.ONE * k
 		g.add_child(gm); _guns.append(gm)
+	_liven(land)
 	if group:
 		if instant: group.queue_free()
 		else:
@@ -116,6 +122,33 @@ func build(s: int, instant: bool) -> void:
 	_kit_full = null
 	kit_lod(true)
 	rebuild_weapon()
+
+## the forge's smoke (dark and light side) in each realm
+const SMOKE := {"ash": ["#2a2224", "#5a4642"], "ruins": ["#77787c", "#b4b4b2"], "autumn": ["#a89c98", "#e4d8c8"]}
+var _life: Node3D
+
+## a castle somebody lives in: smoke over the forge and a few birds round the roofs
+func _liven(land: String) -> void:
+	var c := C()
+	if _life: _life.queue_free()
+	_life = Node3D.new(); _life.name = "Life"; add_child(_life)
+	var f: Array = stage_meta(c.stage()).get("forgePos", [])
+	if f.size() == 3:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+		mm.mesh = QuadMesh.new(); (mm.mesh as QuadMesh).size = Vector2(2, 2)
+		mm.instance_count = 14
+		for i in 14:
+			mm.set_instance_transform(i, Transform3D.IDENTITY)
+			mm.set_instance_custom_data(i, Color(i / 14.0, fposmod(i * 0.618, 1.0), fposmod(i * 0.387, 1.0), 0.8 + fposmod(i * 0.271, 0.4)))
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/world/ks_hearth.gdshader")
+		m.set_shader_parameter(&"clouds", load("res://assets/world/flora/clouds.png"))
+		var col: Array = SMOKE.get(land, ["#9aa0aa", "#eeeeee"])
+		m.set_shader_parameter(&"smoke", KsU.lin(col[0])); m.set_shader_parameter(&"lit", KsU.lin(col[1]))
+		var mi := MultiMeshInstance3D.new(); mi.name = "smoke"; mi.multimesh = mm; mi.material_override = m
+		mi.position = Vector3(f[0], f[1], f[2]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-4, -1, -5), Vector3(14, 14, 10)); KsBirds.join(mi)
+		_life.add_child(mi)
+	_life.add_child(KsBirds.roof_flock(land, 0.0, c.top, 8.0 * c._S))
 
 func _works_piece_on(piece: String, lv: Callable) -> bool:
 	var p := piece.split("_")
