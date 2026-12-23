@@ -947,7 +947,7 @@ const COUNTRY := {
 	"autumn": [["torii", 3, false, 3.0], ["hayrack", 9, true, 2.8], ["well", 3, true, 1.3], ["cart", 4, true, 1.8], ["jizo", 5, false, 1.2], ["wreck", 3, false, 4.6]],
 	"jungle": [["torii", 4, false, 3.0], ["well", 3, true, 1.3], ["jizo", 7, false, 1.2], ["wreck", 4, false, 4.6]],
 	"winter": [["torii", 3, false, 3.0], ["woodpile", 5, true, 2.6], ["well", 2, true, 1.3], ["jizo", 6, false, 1.2], ["wreck", 3, false, 4.6]],
-	"ruins": [["ruinhouse", 7, true, 3.3], ["ruinwall", 7, true, 3.2], ["torii", 4, false, 3.0], ["cart", 6, true, 1.8], ["well", 4, true, 1.3], ["jizo", 6, false, 1.2], ["wreck", 5, false, 4.6]],
+	"ruins": [["ruinhouse", 5, true, 3.3], ["ruinwall", 5, true, 3.2], ["torii", 4, false, 3.0], ["cart", 6, true, 1.8], ["well", 4, true, 1.3], ["jizo", 6, false, 1.2], ["wreck", 5, false, 4.6]],
 	"ash": [["torii", 4, false, 3.0], ["wreck", 8, false, 4.6]], "volcano": [["torii", 4, false, 3.0], ["wreck", 8, false, 4.6]]}
 var country := []   # [{kind, pts}] as map.props has them (KsSolids reads both)
 

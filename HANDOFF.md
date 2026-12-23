@@ -1908,6 +1908,27 @@ List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). 
 - Known, older than this work: tests/glitch_hunt.gd --realm=12 --wave=48 --lv=80 --seed=6 finds the captain jumping 1-1.7 m in one step (6 of 6 runs
   on godot a2686ab), and --realm=8 --wave=35 now and then a dodge under a steep slope.
 
+## The second 100: castle, buildings, birds (items 39, 80-98, same thread, Dec 23, 2026)
+Pictures: project files port/world2/castle/.
+- **Castle light**: shaders/ks_castle_holes.gdshader finds the panes by colour (#120d0b, rough 0.9) and lights them like oiled paper with lamps behind (`lamp`,
+  per realm in castle_view.gd LAMP): rooms differ, the light breathes, now and then a shape walks past. The stage files are untouched.
+- **Life round the castle**: castle_view.gd `_liven`: smoke over the forge (ks_hearth.gdshader) and pigeons that leave the roof and come back. scripts/world/birds.gd
+  (KsBirds, one MultiMesh a flock, moved in the shader) also flies a far flock over every realm. Off on Low and Lite (World.set_tier).
+- **Buildings** (tools/world/scenery.gd): thatch in courses, round tiles laid down the slope (`rolls`), shoji with lower boards and lamps, mud walls that crumble in heaps
+  with laths showing, singed ropes in the fire realms. Homes in the Fallen City stand in the same streets as their ruins (COUNTRY in world.gd).
+- **Towers**: round roof ends and lanterns with a glowing belly (tower_kit.js); no moss on plots in the fire realms (`v_wet` in ks_tower.gdshaderinc).
+
+## The second 100: menus and campaign map (items 18-31, same thread, Dec 23, 2026)
+Pictures: project files port/world2/menus/.
+- **scripts/ui/frame.gd** (`Kit.Frame`) draws every button and big menu frame sharp at any size: `Frame.button(top, foot, edge, glow, sunk, fittings)` and
+  `Frame.menu(edge, gem)`. It is a StyleBox: use it with add_theme_stylebox_override. Small cards inside a menu still use Kit._box / Up.box.
+- **scripts/ui/results.gd**: Victory and Defeat over the whole screen: `head`, `crests`, `numbers` (count up), `growth`, `buttons`; UI.victory / UI.defeat decide the facts.
+- What a player doesn't have yet is shown as a dark shape (codex, weapons, throwables, charms, relics, gear), never as a padlock with a sentence.
+- **The Forge** stands on pictures photographed from meshes: tools/ui/forge_pic.gd (needs vulkan) makes assets/ui/forge/smithy.webp and hammer.webp.
+- **Map**: tools/ui/campaign_map.py paints mountains (`massif`), rivers (`river`) and the fire mountain. The road winds by one sum that is written twice:
+  there and in KsCampaign._wind. Change both.
+- Pictures of every menu: tests/ui_shots.gd (--size=WxH, --only=victory,defeat,pause,codex,charms,weapons,forge,campaign,...).
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

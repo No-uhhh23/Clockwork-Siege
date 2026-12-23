@@ -8,6 +8,7 @@ const PANEL := Color(17 / 255.0, 12 / 255.0, 10 / 255.0, 0.92)
 const GOLD := Color("#d7b05a"); const GOLD2 := Color("#f3d68e"); const GOLD3 := Color("#8a6a2c")
 const SHU := Color("#b8291f"); const SHU2 := Color("#e2493a"); const PAPER := Color("#efe4cc"); const DIM := Color("#bdb19b")
 const Paint := preload("res://scripts/ui/paint.gd")
+const Frame := preload("res://scripts/ui/frame.gd")
 const JADE := Color("#53dcb8"); const SPIRIT := Color("#74d9ff"); const BAD := Color("#ff5a4a")
 
 static var theme: Theme
@@ -46,12 +47,12 @@ static func make_theme() -> Theme:
 	t.set_color("default_color", "RichTextLabel", PAPER)
 	t.set_font("bold_font", "RichTextLabel", serif_b)
 	# buttons: lacquer, gold edge; hover warms; .red / .gold variations
-	var n := _box(Color("#2a1d17"), Color(GOLD, 0.45), 1, 8, Vector4(16, 9, 16, 9))
-	n.bg_color = Color("#241913")
-	var h := _box(Color("#3d2a20"), GOLD2, 1, 8, Vector4(16, 9, 16, 9)); h.shadow_color = Color(GOLD, 0.22); h.shadow_size = 8
-	var p := _box(Color("#1c130f"), GOLD2, 1, 8, Vector4(16, 9, 16, 9))
-	var d := _box(Color("#1a1310"), Color(GOLD, 0.2), 1, 8, Vector4(16, 9, 16, 9))
-	for st in [["normal", n], ["hover", h], ["pressed", p], ["disabled", d], ["focus", _box(Color(0, 0, 0, 0), Color(GOLD2, 0.6), 1, 8)]]:
+	# (each state is seen at a glance from the couch: lit from above, a bright rim and a glow under the pointer, sunk when pressed)
+	var n := Frame.button(Color("#38271d"), Color("#1a110d"), Color(GOLD, 0.6))
+	var h := Frame.button(Color("#5c4030"), Color("#2e1e15"), GOLD2, Color(GOLD, 0.35))
+	var p := Frame.button(Color("#1a110d"), Color("#2a1c14"), GOLD2, Color(0, 0, 0, 0), true)
+	var d := Frame.button(Color("#1d1512"), Color("#15100d"), Color(GOLD, 0.18))
+	for st in [["normal", n], ["hover", h], ["pressed", p], ["disabled", d], ["focus", _focus()]]:
 		t.set_stylebox(st[0], "Button", st[1])
 	t.set_color("font_color", "Button", Color("#e8dcc2")); t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_color("font_disabled_color", "Button", Color(DIM, 0.6)); t.set_color("icon_normal_color", "Button", GOLD2)
@@ -73,7 +74,7 @@ static func make_theme() -> Theme:
 	t.set_stylebox("grabber_area", "HSlider", _box(Color(GOLD, 0.8), Color(0, 0, 0, 0), 0, 3, Vector4(0, 3, 0, 3)))
 	t.set_stylebox("grabber_area_highlight", "HSlider", _box(GOLD2, Color(0, 0, 0, 0), 0, 3, Vector4(0, 3, 0, 3)))
 	t.set_stylebox("normal", "OptionButton", n.duplicate()); t.set_stylebox("hover", "OptionButton", h.duplicate())
-	t.set_stylebox("pressed", "OptionButton", p.duplicate()); t.set_stylebox("focus", "OptionButton", _box(Color(0, 0, 0, 0), Color(GOLD2, 0.6), 1, 8))
+	t.set_stylebox("pressed", "OptionButton", p.duplicate()); t.set_stylebox("focus", "OptionButton", _focus())
 	t.set_font_size("font_size", "OptionButton", 16)
 	t.set_stylebox("panel", "PopupMenu", _box(Color("#16110f"), Color(GOLD, 0.5), 1, 6, Vector4(6, 6, 6, 6)))
 	t.set_color("font_color", "PopupMenu", PAPER); t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
@@ -93,11 +94,15 @@ static func make_theme() -> Theme:
 
 static func _variant(t: Theme, name: String, bg: Color, edge: Color, hov: Color, fc: Color) -> void:
 	t.set_type_variation(name, "Button")
-	t.set_stylebox("normal", name, _box(bg, edge, 1, 8, Vector4(16, 9, 16, 9)))
-	var h := _box(hov, edge, 1, 8, Vector4(16, 9, 16, 9)); h.shadow_color = Color(edge, 0.35); h.shadow_size = 10
-	t.set_stylebox("hover", name, h)
-	t.set_stylebox("pressed", name, _box(bg.darkened(0.2), edge, 1, 8, Vector4(16, 9, 16, 9)))
+	t.set_stylebox("normal", name, Frame.button(bg.lightened(0.10), bg.darkened(0.30), edge, Color(0, 0, 0, 0), false, true))
+	t.set_stylebox("hover", name, Frame.button(hov.lightened(0.12), hov.darkened(0.22), edge.lightened(0.35), Color(edge, 0.45), false, true))
+	t.set_stylebox("pressed", name, Frame.button(bg.darkened(0.42), bg.darkened(0.12), edge, Color(0, 0, 0, 0), true, true))
 	t.set_color("font_color", name, fc); t.set_color("font_hover_color", name, fc); t.set_color("icon_normal_color", name, fc)
+
+## where the keyboard or gamepad is: a bright line round the button
+static func _focus() -> StyleBox:
+	var f := _box(Color(0, 0, 0, 0), Color(GOLD2, 0.85), 2, 7); f.corner_detail = 1; f.expand_margin_left = 3; f.expand_margin_right = 3; f.expand_margin_top = 3; f.expand_margin_bottom = 3
+	return f
 
 # ---------------- builders ----------------
 ## Small text is a size or two bigger than V6.2's: it was drawn for a monitor at arm's length, and the game is also played on a TV
@@ -241,7 +246,7 @@ static func btn(text: String, ico := "", cb: Callable = Callable(), variant := "
 	if ico != "": b.icon = tex(ico); b.expand_icon = false; b.add_theme_constant_override("icon_max_width", size + 7)
 	if variant != "": b.theme_type_variation = variant
 	b.add_theme_font_size_override("font_size", fs(size))
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER if ico == "" and key == "" else HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
 	if cb.is_valid(): b.pressed.connect(func(): click(cb))
 	if key != "": key_on(b, key)

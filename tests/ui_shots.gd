@@ -3,6 +3,7 @@ extends SceneTree
 ## xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/ui_shots.gd -- --out=shots/ui [--only=title,hud]
 var out := "shots/ui"
 var only := []
+var size := Vector2i(1920, 1080)
 
 func fake_save(S: Node) -> void:
 	S.dev_on = true
@@ -40,8 +41,9 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--only="): only = a.substr(7).split(",")
+		if a.begins_with("--size="): size = Vector2i(int(a.substr(7).get_slice("x", 0)), int(a.get_slice("x", 1)))
 	DirAccess.make_dir_recursive_absolute(out)
-	root.size = Vector2i(1920, 1080)
+	root.size = size
 	await process_frame
 	fake_save(root.get_node("Save"))
 	var U: Node = root.get_node("UI")
@@ -63,12 +65,19 @@ func _initialize() -> void:
 		await create_timer(0.8).timeout
 		await shot("forge_done")
 		f.close()
-	if want("charms"): U.relics("charms"); await shot("charms")
+	if want("charms"): U.relics("charms"); await shot("charms"); U.relics("relics"); await shot("relics")
 	if want("vows"):
 		U.vows({"form": "nagae"})
 		for i in 20: await process_frame
 		await shot("vows"); U.close_choice()
-	if want("victory"): root.get_node("Battle").map = root.get_node("Waves").MAPS[0]; U.victory({"first": true, "cxp": 1240}); await shot("victory")
+	if want("victory") or want("defeat"):
+		var B: Node = root.get_node("Battle"); B.map = root.get_node("Waves").MAPS[0]; B.wave = 50; B.stats = {"kills": 1384, "gear": 3}
+		if want("victory"): U.victory({"first": true, "cxp": 1240}); await create_timer(2.6).timeout; await shot("victory")
+		if want("defeat"): B.wave = 31; U.defeat({"cxp": 420}); await create_timer(2.0).timeout; await shot("defeat")
+	if only.has("pause"):
+		U.start_battle(0, null)
+		for i in 60: await process_frame
+		U.open_pause(); await shot("pause"); U.close_pause()
 	if only.has("battle"):   # the real thing: UI starts realm 1 through Battle, World builds it, the HUD reads it
 		U.start_battle(0, null)
 		for i in 240: await process_frame

@@ -11,12 +11,16 @@ const SLOW := 40.0     # ms: a frame over this and half as long again as the las
 signal in_view         # the screen starts to fade: what is under it is seen from here on
 
 const BAR := Vector2(420, 6)
+const REALM_BAR := Vector2(760, 14)
+
+var realm := -1         # on the way into this realm: its picture and name instead of the boot picture (UI.start_battle)
 
 var at := 0.0          # how full the bar should be, 0..1
 var frames := 0        # frames reveal() took, and the longest (tests/boot_marks.gd prints them)
 var worst := 0.0
 var _shown := 0.0
 var _fading := false
+var _age := 0.0
 var _box: Control
 var _bar: Control
 
@@ -34,19 +38,39 @@ func _ready() -> void:
 	_box = Control.new(); _box.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(_box)
 	var bg := ColorRect.new(); bg.color = ProjectSettings.get_setting("application/boot_splash/bg_color"); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_box.add_child(bg)
-	var pic := TextureRect.new(); pic.texture = load("res://assets/ui/boot_splash.png"); pic.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var pic := TextureRect.new(); pic.texture = load("res://assets/ui/boot_splash.png" if realm < 0 else "res://assets/ui/map/realm_%d.webp" % realm); pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if realm < 0 else TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_box.add_child(pic)
 	_bar = Control.new(); _bar.set_anchors_preset(Control.PRESET_FULL_RECT); _bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.draw.connect(_draw_bar); _box.add_child(_bar)
+	if realm >= 0: _realm_card()
+
+## the realm's act, name and land under its picture
+func _realm_card() -> void:
+	var UI_ := Nb.node("UI")
+	if UI_ == null: return
+	_box.theme = Kit.make_theme()
+	var M: Dictionary = UI_.MAPS[realm]; var R: Dictionary = UI_.REGION_UI.get(M.region, {})
+	var v := Kit.vbox(2); v.alignment = BoxContainer.ALIGNMENT_END; v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_bottom = -150
+	var act := Kit.label("%s  ·  realm %d" % [UI_.ACTS[realm / 3], realm + 1], 26, Kit.GOLD2)
+	var nm := Kit.label(M.name, 84, Color("#fff1d2")); var land := Kit.label(UI_.REGIONS.get(M.region, {}).get("name", ""), 26, Color("#e6d6b8"))
+	for l: Label in [act, nm, land]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	var ic := Kit.icon(R.get("ico", "m_castle"), R.get("col", "#f3d68e"), 64); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(ic); v.move_child(ic, 0)
+	_box.add_child(v)
 
 func _draw_bar() -> void:
+	if realm >= 0:   # dusk over the lower half, then a gilt bar
+		var z := _bar.size; var d := Color(0.035, 0.022, 0.016)
+		Kit.Paint.quad(_bar, Rect2(0, 0, z.x, z.y * 0.35), Color(d, 0.5), Color(d, 0.5), Color(d, 0.1), Color(d, 0.1)); Kit.Paint.quad(_bar, Rect2(0, z.y * 0.35, z.x, z.y * 0.4), Color(d, 0.1), Color(d, 0.1), Color(d, 0.82), Color(d, 0.82)); Kit.Paint.quad(_bar, Rect2(0, z.y * 0.75, z.x, z.y * 0.25), Color(d, 0.82), Color(d, 0.82), Color(d, 0.97), Color(d, 0.97))
+		Kit.Paint.bar(_bar, Rect2(Vector2((z.x - REALM_BAR.x) * 0.5, z.y - 104), REALM_BAR), _shown, 0.0, Color("#f0b85c"))
+		return
 	var k := minf(_bar.size.x / 1920.0, _bar.size.y / 1080.0)   # the picture's own scale
 	var r := Rect2(_bar.size * 0.5 + Vector2(-BAR.x * 0.5, 262.0) * k, BAR * k)
 	_bar.draw_rect(r, Color(0.94, 0.86, 0.71, 0.16))
 	_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * _shown, r.size.y)), Color(0.94, 0.72, 0.36))
 
 func _process(dt: float) -> void:
+	_age += minf(dt / maxf(0.01, Engine.time_scale), 0.1)
 	_shown = minf(at, _shown + maxf(at - _shown, 0.05) * minf(1.0, dt * 14.0))
 	_bar.queue_redraw()
 
@@ -102,6 +126,19 @@ func reveal(under: Array, warm: KsWarm = null) -> void:
 	in_view.emit()
 	var tw := create_tween(); tw.set_ignore_time_scale(true)
 	tw.tween_property(_box, "modulate:a", 0.0, 0.2)
+	await tw.finished
+	queue_free()
+
+## a realm that needs nothing compiled: the picture stays until the field stands, then fades
+func uncover() -> void:
+	get_viewport().disable_3d = false
+	await step(0.8)
+	while _age < 0.7: await get_tree().process_frame   # long enough to read the name
+	await step(1.0)
+	_fading = true
+	in_view.emit()
+	var tw := create_tween(); tw.set_ignore_time_scale(true)
+	tw.tween_property(_box, "modulate:a", 0.0, 0.35)
 	await tw.finished
 	queue_free()
 
