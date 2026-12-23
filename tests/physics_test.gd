@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -368,3 +368,16 @@ func _dive(x: float, z: float, a: float, y := NAN) -> float:
 	for i in 14:
 		var p: float = C.y; C.step(1.0 / 30.0, 1.0 / 30.0); C.inp.move = Vector2(0, 1); w = maxf(w, p - C.y)
 	return w
+
+func t_mended() -> void:   # a breach mends around him: he is eased out of the stone, not thrown
+	E.clear(); C.arms.set_main(C, "blade", 0)
+	var Wl := root.get_node("Walls"); var worst := 0.0; var out := 0; var n := 0
+	if Wl.segs.is_empty(): ok(false, "the castle has wall segments"); return
+	for k in 7:
+		var sg: Dictionary = Wl.segs[k % Wl.segs.size()]; var r: float = lerpf(Wl.wall_r() - 0.45, Cs.wall_r() + 0.4, k / 6.0)
+		sg.hole = true; put(cos(sg.a) * r, sin(sg.a) * r, 0.0); step(4); if C.cap_in: n += 1
+		sg.hole = false
+		for i in 40:
+			var p := at(); C.step(1.0 / 30.0, 1.0 / 30.0); worst = maxf(worst, at().distance_to(p))
+		if at().length() > Cs.wall_r() + 0.6: out += 1
+	ok(n == 7 and out == 7 and worst < 0.5, "a breach that mends around him eases him out (%.2f m in a step at most; %d stood in it, %d of 7 got out)" % [worst, n, out])
