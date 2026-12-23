@@ -404,7 +404,7 @@ func _toast_card(txt: String, cls: String) -> void:
 	_fade_out(p, 1.9, 0.3)
 
 func banner(jp: String, en: String, extra := "", cls := "") -> void:
-	if not banner_l or (cls == "boss" and _cine): return
+	if not banner_l or _cine: return   # (a close-up names what it shows itself)
 	for c in banner_l.get_children():
 		if c.has_meta("banner") and c != _pre: c.queue_free()
 	var v: Control
@@ -571,7 +571,7 @@ func update(dt: float) -> void:
 	if cine != _cine:
 		_cine = cine
 		if cine:   # the close-up says its name itself: the banner that announced it goes
-			for c in banner_l.get_children(): if c.get_meta("cls", "") == "boss": c.queue_free()
+			for c in banner_l.get_children(): c.queue_free()   # a name still standing there would lie over the picture
 		for ch in root.get_children():
 			if ch == intro or ch == banner_l or ch == guide or not ch is CanvasItem: continue
 			ch.create_tween().tween_property(ch, "modulate:a", 0.0 if cine else 1.0, 0.35)
@@ -629,11 +629,16 @@ func _update_ready() -> void:
 		var sub := "" if secs == "" else "[color=#bdb19b]%s[/color]" % secs if early > 0 else "[color=#bdb19b]starts by itself in %s[/color]" % secs
 		if early > 0 and sub != "": sub = "[color=#ffd27a]now: +%d gold[/color][color=#bdb19b]  ·  [/color]" % early + sub
 		ready_l.text = Kit.markup("[b]%s[/b]  [key]Enter[/key]%s" % [label, "\n[font_size=14]%s[/font_size]" % sub if sub != "" else ""], 19)
+		_fit_drum.call_deferred()
 	if show:
 		_ring_p = 0.0 if st == "prep" and not prep_started else 1.0 - clampf(tot, 0, 1)
 		_ring_gold = bon > 0.001 or (st == "prep" and not prep_started)
 		ready_btn.self_modulate = Color(1, 0.85, 0.8) if boss else Color.WHITE
 		ready_ring.queue_redraw()
+
+## the pill is as wide as what it says
+func _fit_drum() -> void:
+	ready_btn.custom_minimum_size.x = 70.0 + ready_l.get_content_width() + 30.0
 
 func _draw_ring(ring: Control) -> void:
 	var c := Vector2(28, 28)
@@ -646,7 +651,6 @@ func _draw_ring(ring: Control) -> void:
 ## one plain-English line saying what to do next, only while the player hasn't done it yet
 func _update_goal() -> void:
 	var g := ""
-	var T: Dictionary = Save.data.tutorial
 	var fld: bool = field or Nb.v("Captain", "ctl", false)
 	if Save.settings().get("hints", true) and not Nb.v("Possess", "active") and not Nb.v("Battle", "attract", false) and Nb.node("Battle"):
 		var towers: Array = Nb.v("Towers", "list", [])
@@ -658,7 +662,6 @@ func _update_goal() -> void:
 			var open: bool = int(Nb.v("Battle", "rights", 0)) > 0
 			if open: g = "Tower earned! Walk to any glowing plot and press [key]E[/key]"
 			else: g = "Break %d more foes to earn your first tower" % maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0)))
-		elif st == "prep" and not T.get("drum"): g = "Press [key]Enter[/key] to start the first wave"
 	if _c.get("goal") != g:
 		_c.goal = g
 		goal_l.visible = g != ""

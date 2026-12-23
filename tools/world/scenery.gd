@@ -109,10 +109,10 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, th := 0.14, broken := 0.
 	# a mud wall crumbles in soft heaps, not like torn paper: the clay core stands a little higher than the plaster that has dropped off it, and bamboo laths stick out
 	var H := y1 - y0; var n := maxi(4, roundi(L / (0.16 if not far else 0.55))); var ph := rf(0, 40); var core := PackedVector2Array(); var skin2 := [PackedVector2Array(), PackedVector2Array()]
 	for i in n + 1:
-		var x := L * i / n; var w := 0.5 + 0.30 * sin(x * 1.9 + ph) + 0.20 * sin(x * 4.3 + ph * 2.0); var h := 1.0 - broken * smoothstep(0.25, 0.85, w)
-		if gap >= 0.0: h = minf(h, 0.12 + 0.95 * smoothstep(0.05, 0.36, absf(x / L - gap)))
+		var x := L * i / n; var w := 0.5 + 0.36 * sin(x * 1.05 + ph) + 0.14 * sin(x * 2.6 + ph * 2.0); var h := 1.0 - broken * 0.85 * smoothstep(0.2, 0.9, w)
+		if gap >= 0.0: h = minf(h, 0.14 + 0.95 * smoothstep(0.04, 0.42, absf(x / L - gap)))
 		h = clampf(h + rf(-0.018, 0.018) + 0.02 * sin(x * 13.0 + ph), 0.06, 1.0); core.append(Vector2(x, H * h))
-		for sd in 2: var drop := (0.05 + 0.20 * maxf(0.0, sin(x * 2.7 + ph + sd * 2.0)) + rf(0.0, 0.03)) * minf(1.0, (1.0 - h) * 8.0 + 0.15); skin2[sd].append(Vector2(x, maxf(0.04, H * (h - drop))))
+		for sd in 2: var drop := (0.04 + 0.13 * maxf(0.0, sin(x * 1.7 + ph + sd * 2.0)) + rf(0.0, 0.03)) * minf(1.0, (1.0 - h) * 8.0 + 0.15); skin2[sd].append(Vector2(x, maxf(0.04, H * (h - drop))))
 	var c: Color = B.col; var k: int = B.cls
 	var slab := func(Q: PackedVector2Array, z0: float, z1: float) -> void:
 		B._new()
@@ -121,7 +121,7 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, th := 0.14, broken := 0.
 			B.quad(Vector3(p.x, 0, z1), Vector3(r.x, 0, z1), Vector3(r.x, r.y - bv, z1), Vector3(p.x, p.y - bv, z1)); B.quad(Vector3(r.x, 0, z0), Vector3(p.x, 0, z0), Vector3(p.x, p.y - bv, z0), Vector3(r.x, r.y - bv, z0))
 			B.quad(Vector3(p.x, p.y - bv, z1), Vector3(r.x, r.y - bv, z1), Vector3(r.x, r.y, z1 - bv), Vector3(p.x, p.y, z1 - bv)); B.quad(Vector3(p.x, p.y, z1 - bv), Vector3(r.x, r.y, z1 - bv), Vector3(r.x, r.y, z0 + bv), Vector3(p.x, p.y, z0 + bv)); B.quad(Vector3(p.x, p.y, z0 + bv), Vector3(r.x, r.y, z0 + bv), Vector3(r.x, r.y - bv, z0), Vector3(p.x, p.y - bv, z0))
 		for e in [[Q[0], -1.0], [Q[-1], 1.0]]: var p: Vector2 = e[0]; var a0 := z1 if e[1] > 0 else z0; var a1 := z0 if e[1] > 0 else z1; B.quad(Vector3(p.x, 0, a0), Vector3(p.x, 0, a1), Vector3(p.x, p.y, a1), Vector3(p.x, p.y, a0))
-	B.mat("#7d6044" if not burnt() else "#3a2c26", 7, 0.98); slab.call(core, -th * 0.30, th * 0.30)
+	B.mat("#5e4c3a" if not burnt() else "#3a2c26", 7, 0.98); slab.call(core, -th * 0.30, th * 0.30)
 	B.mat(c, k, 0.95); slab.call(skin2[0], th * 0.22, th * 0.5); slab.call(skin2[1], -th * 0.5, -th * 0.22)
 	if not far:
 		B.mat("#8f7a4a" if not burnt() else "#2a201c", 3, 0.85)

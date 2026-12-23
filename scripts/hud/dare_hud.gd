@@ -6,6 +6,7 @@ const STAY := 3.0   # s
 
 var _key := ""
 var _t := 0.0
+var _won := false
 var _i: TextureRect; var _l: Label; var _n: Label; var _p: Label
 
 func _init() -> void:
@@ -16,7 +17,14 @@ func _init() -> void:
 	add_child(row); _look(false)
 
 func _look(done: bool) -> void:
-	add_theme_stylebox_override("panel", Kit._box(Color(0.28, 0.19, 0.06, 0.88) if done else Color(0.06, 0.04, 0.03, 0.7), Kit.GOLD2 if done else Color(Kit.GOLD, 0.35), 1, 18, Vector4(14, 5, 14, 5)))
+	_won = done
+	var e := StyleBoxEmpty.new(); e.content_margin_left = 14; e.content_margin_right = 14; e.content_margin_top = 5; e.content_margin_bottom = 5
+	add_theme_stylebox_override("panel", e); queue_redraw()
+
+## the same soft ribbon as every other line on the picture; gold runs through it once it is done
+func _draw() -> void:
+	Kit.Paint.plate(self, Rect2(14, 5, size.x - 28, size.y - 10), true)
+	if _won: Kit.Paint.strip(self, Rect2(-50, 0, size.x + 100, size.y), Color(1.0, 0.72, 0.25, 0.28), 90, 90)
 
 ## room: nothing else is speaking there
 func update(dt: float, room: bool) -> void:

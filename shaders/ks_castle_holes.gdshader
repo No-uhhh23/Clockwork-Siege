@@ -78,6 +78,7 @@ void fragment() {
 		else if (mtl > 0.8 && COLOR.r > COLOR.b * 1.5) base *= vec3(0.44, 0.34, 0.27);   // gold under a red sky is old bronze, not a neon sign
 	}
 	// the panes behind the window bars (V6.2's #120d0b, no other surface has it): oiled paper with a lamp behind it
+	if (mtl < 0.02 && abs(rgh - 0.665) < 0.012 && COLOR.r > 0.5 && COLOR.r > COLOR.b * 1.4) base *= vec3(0.50, 0.44, 0.40);   // the ring of stakes: weathered bamboo, not gold
 	bool pane = mtl < 0.02 && abs(rgh - 0.9) < 0.006 && COLOR.r < 0.085 && COLOR.r > COLOR.b * 1.48;
 	float ksCH = 0.0, ksCR = -1.0;
 	vec3 alb = base;
@@ -125,6 +126,10 @@ void fragment() {
 			ksCR = clamp(cRo + (fib - 0.5) * 0.14, 0.35, 1.0);
 		} else if (cK == 4) {
 			cc *= 0.88 + 0.22 * cF(cUV * 1.9);
+			// kiln-fired: each tile its own grey, its lip worn pale, a fine grain
+			vec2 tq = cRoof ? cSL * vec2(3.6, 4.4) : cUV * 4.0;
+			cc *= 0.84 + 0.32 * ks_hash2(ivec2(floor(tq)), 3u);
+			float grit = cN((cRoof ? cSL : cUV) * 38.0); cc *= 0.93 + 0.14 * grit; ksCR = clamp(cRo + (grit - 0.5) * 0.25, 0.3, 1.0); ksCH = grit * 0.0012;
 			cc = mix(cc, cc * vec3(0.95, 1.05, 0.88) + vec3(0.008, 0.01, 0.004), smoothstep(0.62, 0.88, cF(cP.xz * 0.5)) * 0.4);
 		} else if (cK == 5) {
 			vec2 sl = cRoof ? cSL : cUV.yx;

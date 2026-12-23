@@ -71,6 +71,10 @@ func _init() -> void:
 		for f in E.list: if f.boss: f.hp = f.max_hp * 0.55
 		await _frames(4)
 		await _shot("giant")
+		var d: RefCounted = root.get_node("Game").dares   # with a dare under its bar, open and then won
+		d.id = d.DARES.keys()[0]; d.need = 12; d.have = 5; d.pay = 40; d.done = false; B.state = "wave"
+		for i in 4: H.dare.update(0.02, true); await process_frame
+		await _shot("dare"); d.done = true; H.dare.update(0.02, true); await _shot("dare_won"); d.id = ""
 	if want("break"):   # between waves: the drum, the coming foes, the auto-skip switch
 		B.wave = 4; B.next_wave = root.get_node("Waves").make(0, 5)
 		B.state = "between"; B.between_t = 30.0; B.between_max = 40.0

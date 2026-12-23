@@ -27,10 +27,12 @@ varying float v_y;      // height in the model
 varying float v_up;     // how far it faces up
 varying vec4 v_k0;      // metal, wood, stone, tile
 varying vec3 v_k1;      // straw, plaster, cloth
+varying flat float v_wet;   // 1 where things grow; 0 in the fire realms, whose ground lights everything: no moss there
 varying vec3 v_ax;
 varying vec3 v_ay;
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
+#include "res://shaders/ks_cel.gdshaderinc"
 #include "res://shaders/ks_mob_iron.gdshaderinc"
 
 void vertex() {
@@ -44,6 +46,7 @@ void vertex() {
 	v_obj = cls == 2.0 ? VERTEX.zxy : cls == 4.0 ? VERTEX.xzy : VERTEX;
 	v_on = cls == 2.0 ? NORMAL.zxy : cls == 4.0 ? NORMAL.xzy : NORMAL;
 	v_y = VERTEX.y; v_up = NORMAL.y;
+	v_wet = 1.0 - smoothstep(0.22, 0.32, ks_hemi_gnd.g);
 	v_ax = normalize(MODELVIEW_MATRIX[0].xyz); v_ay = normalize(MODELVIEW_MATRIX[1].xyz);
 	vec3 p = VERTEX, n = NORMAL;
 	ks_deform(vec4(0.0), p, n, CUSTOM0, CUSTOM1, -1.0, TIME);
@@ -51,7 +54,6 @@ void vertex() {
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 
-#include "res://shaders/ks_cel.gdshaderinc"
 
 void fragment() {
 #ifdef KS_INSIDE
@@ -79,9 +81,9 @@ void fragment() {
 			else if (v_k0.z > 0.5) {
 				h = d.g * 0.03; c *= mix(0.5, 0.95, d.g) * mix(0.8, 1.12, d.a);
 				float moss = smoothstep(0.58, 0.86, d.a * 0.7 + hollow * 0.35 + v_up * 0.14 + (0.9 - v_y) * 0.12);   // moss where rain sits, thickest near the ground
-				c = mix(c, vec3(0.045, 0.062, 0.018) * mix(0.7, 1.5, d.b), moss * 0.62); rough = mix(rough, 0.96, moss);
+				c = mix(c, vec3(0.045, 0.062, 0.018) * mix(0.7, 1.5, d.b), moss * 0.62 * v_wet); rough = mix(rough, 0.96, moss * v_wet);
 			}
-			else if (v_k0.w > 0.5) { h = d.b * 0.006; c *= mix(0.72, 1.24, d.a) * mix(0.9, 1.08, d.b); rough = clamp(rough + (d.a - 0.6) * 0.3, 0.2, 1.0); c = mix(c, vec3(0.05, 0.06, 0.028), smoothstep(0.7, 1.0, d.a * 0.55 + hollow * 0.6) * 0.45); }
+			else if (v_k0.w > 0.5) { h = d.b * 0.006; c *= mix(0.72, 1.24, d.a) * mix(0.9, 1.08, d.b); rough = clamp(rough + (d.a - 0.6) * 0.3, 0.2, 1.0); c = mix(c, vec3(0.05, 0.06, 0.028), v_wet * smoothstep(0.7, 1.0, d.a * 0.55 + hollow * 0.6) * 0.45); }
 			else if (v_k1.x > 0.5) { h = d.b * 0.02; c *= mix(0.55, 1.28, d.b) * mix(0.85, 1.1, d.a); }
 			else if (v_k1.y > 0.5) { h = d.b * 0.004; c *= mix(0.86, 1.05, d.a); c = mix(c, c * vec3(0.72, 0.62, 0.5), smoothstep(0.35, 0.95, hollow + d.a * 0.25)); }
 			else if (v_k1.z > 0.5) { float wv = 0.5 + 0.25 * (sin(P.x * 210.0) + sin(P.y * 210.0)); float far = smoothstep(9.0, 3.0, -VERTEX.z); c *= mix(0.93, 1.05, mix(0.5, wv, far)) * mix(0.84, 1.08, d.a); }
