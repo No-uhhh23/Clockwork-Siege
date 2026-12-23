@@ -1999,8 +1999,8 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
 ## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
-Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`). Hosting, joining and
-co-op have no menu yet: only the arguments below start them, and only then does a network port open. `KsNet.co` and `KsNet.rival` are null everywhere else.
+Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`). Co-op has no menu yet:
+only the arguments below start it. "Play a friend" (`rival_lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
 - **The campaign's save** is laid aside for a match (`KsRival.begin` / `leave`, reached through `Game.to_title`); only settings changed in the pause menu come back with him.
   `tests/rival_title_test.gd` proves it on a real save file; give it a HOME of its own.
 - **Same steps on both machines (lockstep) is ruled out**: two runs with one seed drift apart within 5-10 s, even on one machine with equal steps
