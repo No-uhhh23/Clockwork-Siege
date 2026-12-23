@@ -71,6 +71,10 @@ func _init() -> void:
 		for f in E.list: if f.boss: f.hp = f.max_hp * 0.55
 		await _frames(4)
 		await _shot("giant")
+	if want("break"):   # between waves: the drum, the coming foes, the auto-skip switch
+		B.wave = 4; B.next_wave = root.get_node("Waves").make(0, 5)
+		B.state = "between"; B.between_t = 30.0; B.between_max = 40.0
+		await _frames(30); await _shot("break"); B.state = "prep"
 	if want("tower"):
 		C.request_tower(tw, {"player": true})
 		await _secs(4.0); await _shot("tower")

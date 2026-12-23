@@ -157,7 +157,7 @@ func build() -> void:
 	root.theme = Kit.make_theme()
 	add_child(root)
 	_pre = null; _pre_w = -1
-	field = false; sel = null; _c = {}; _slots = []; pings = []; arcs = []; rally_mode = false
+	field = false; sel = null; _c = {}; _bosses = []; _boss_ui = []; _boss_scan = 0; _slots = []; pings = []; arcs = []; rally_mode = false
 	if ring == null:
 		ring = preload("res://scripts/hud/range_ring.gd").new(); add_child(ring)
 	hp_ov = Control.new(); hp_ov.set_anchors_preset(Control.PRESET_FULL_RECT); hp_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -930,7 +930,27 @@ func castle_panel(v: VBoxContainer) -> void:
 ## steel strip, a boss's iron seal as the blows still needed (V6.2 updateBoss / updateBossBar). The bars are built when who is on the
 ## field changes; a hit only moves them.
 var _boss_ui: Array = []
+var _bosses: Array = []
+var _boss_scan := 0
 func _update_boss() -> void:
+	# who has a bar is looked up in every sixth frame (the horde is hundreds strong), or at once when one of them falls; the bars move every frame
+	_boss_scan -= 1
+	if _boss_scan <= 0 or _bosses.any(func(e): return not is_instance_valid(e) or not e.alive): _boss_scan = 6; _find_bosses()
+	for i in _bosses.size():
+		var e: Foe = _bosses[i]; var U: Control = _boss_ui[i]
+		U.put(clampf(e.hp / maxf(1.0, e.max_hp), 0, 1), clampf(e.plates / e.plate_max, 0, 1) if e.plate_max > 0 else 0.0)
+		U.step(get_process_delta_time())
+		var S: Variant = e.boss_state
+		var sk := ""
+		if S is Dictionary:
+			if S.get("seal_t", 0.0) > 0.0:
+				sk = "[ico=rs_seal col=#ffd27a] Seal · cut it with your blade   [color=#ffd27a]%s[/color][color=#6a5a48]%s[/color]   %d s" % ["◆".repeat(int(S.seal_hits)), "◆".repeat(maxi(0, int(S.seal_need) - int(S.seal_hits))), ceili(S.seal_t)]
+			elif S.get("exposed_t", 0.0) > 0.0: sk = "[color=#ff9a70][b]Exposed · ×1.6 damage[/b][/color]   %d s" % ceili(S.exposed_t)
+		if U.key != sk:
+			U.key = sk; U.seal.visible = sk != ""
+			if sk != "": U.seal.text = Kit.markup("[center]%s[/center]" % sk)
+
+func _find_bosses() -> void:
 	var bosses := []; var lords := []; var dread := []
 	for f: Foe in Enemies.list:
 		if not f.alive: continue
@@ -945,19 +965,7 @@ func _update_boss() -> void:
 		_c.boss = ids
 		Kit.clear(boss_col); _boss_ui = []
 		for i in bosses.size(): _boss_ui.append(_boss_bar(bosses[i], i == 0))
-	for i in bosses.size():
-		var e: Foe = bosses[i]; var U: Control = _boss_ui[i]
-		U.put(clampf(e.hp / maxf(1.0, e.max_hp), 0, 1), clampf(e.plates / e.plate_max, 0, 1) if e.plate_max > 0 else 0.0)
-		U.step(get_process_delta_time())
-		var S: Variant = e.boss_state
-		var sk := ""
-		if S is Dictionary:
-			if S.get("seal_t", 0.0) > 0.0:
-				sk = "[ico=rs_seal col=#ffd27a] Seal · cut it with your blade   [color=#ffd27a]%s[/color][color=#6a5a48]%s[/color]   %d s" % ["◆".repeat(int(S.seal_hits)), "◆".repeat(maxi(0, int(S.seal_need) - int(S.seal_hits))), ceili(S.seal_t)]
-			elif S.get("exposed_t", 0.0) > 0.0: sk = "[color=#ff9a70][b]Exposed · ×1.6 damage[/b][/color]   %d s" % ceili(S.exposed_t)
-		if U.key != sk:
-			U.key = sk; U.seal.visible = sk != ""
-			if sk != "": U.seal.text = Kit.markup("[center]%s[/center]" % sk)
+	_bosses = bosses
 
 func _boss_bar(e: Foe, first: bool) -> Control:
 	var d: Dictionary = e.def
@@ -1021,11 +1029,12 @@ func _hp_bars(cam: Camera3D) -> void:
 	var ref: float = HPB.secs * HPB.dps * maxf(1.0, Captain.dmg_base)
 	var o := cam.global_position; var fwd := -cam.global_basis.z; var far2: float = HPB.far * HPB.far
 	var L: Array[Foe] = []; var D := PackedFloat32Array()
+	var hurt: float = HPB.hurt; var ox := o.x; var oz := o.z; var fx := fwd.x; var fz := fwd.z
 	for f: Foe in Enemies.list:
-		if f.age - f.hurt_t >= HPB.hurt and f.max_hp <= ref and not (f.brute or f.warlord or f.boss): continue
+		if f.age - f.hurt_t >= hurt and f.max_hp <= ref and not (f.brute or f.warlord or f.boss): continue
 		if not f.alive or f.boss: continue   # (a great engine has its bar at the top)
-		var dx := f.x - o.x; var dz := f.z - o.z; var d2 := dx * dx + dz * dz
-		if d2 > far2 or dx * fwd.x + dz * fwd.z < 0.0 or (f.smoke and f.reveal_t <= 0.0): continue
+		var dx := f.x - ox; var dz := f.z - oz; var d2 := dx * dx + dz * dz
+		if d2 > far2 or dx * fx + dz * fz < 0.0 or (f.smoke and f.reveal_t <= 0.0): continue
 		L.append(f); D.append(d2)
 	var cut := INF
 	if L.size() > HPB.max:

@@ -161,4 +161,5 @@ func update(dt: float) -> void:
 			R.p.position.x = sin(R.hit * 60.0) * 4.0 * (R.hit / 0.38)
 		var sb: StyleBoxFlat = R.p.get_theme_stylebox("panel")
 		sb.border_color = Color(1, 0.24, 0.16, 0.7) if R.low else Color(1, 1, 1, 0.14)
-		R.bar.queue_redraw()
+		var look := [R.f, R.ghost, R.low]
+		if R.low or R.get("look") != look: R.look = look; R.bar.queue_redraw()
