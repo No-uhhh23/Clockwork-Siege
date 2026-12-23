@@ -112,6 +112,7 @@ func clear() -> void:
 	if buf.size(): buf.fill(0.0)
 	scorch_a.fill(0); _sdirty = true; live = 0
 	ripples.clear(); _gb.clear()
+	for kk in _shafts: var S: Dictionary = _shafts[kk]; S.at.clear(); S.q = 0; S.up = 0; S.mm.visible_instance_count = 0
 
 ## a mark on the ground. o: rot, life (s), tint, glow ([r,g,b] while hot), hot (s it glows), asp (stretch along its own x), y
 func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
@@ -177,6 +178,7 @@ func step(dt: float) -> void:
 			mm.visible_instance_count = n
 		mmi.visible = n > 0
 	_ripples(dt)
+	_shaft_step(now)
 	# the burn map heals: one sixteenth of its rows each tick; uploaded at most 7 times a second
 	if not live: return
 	_up -= dt
@@ -221,22 +223,97 @@ func shot(p: Variant, x: float, z: float) -> void:
 	KsHitFx.earth(kk, x, y, z, T, own, Vector3(float(KsU.g(p, &"vx", 0.0)), float(KsU.g(p, &"vy", 0.0)), float(KsU.g(p, &"vz", 0.0))))
 	var fast := kk == "bullet" or kk == "pellet"
 	if fast and not own and F and not F.spend(0.7): return
-	if kk in ["bullet", "pellet", "knife", "shuriken", "stone"]:
-		mark("hole", x, z, (0.42 if fast else 0.34) + T * 0.06, {"life": 7})
-		if T > 2.2 and fast and F: F.sparks(x, y + 0.1, z, 2, 4, [4, 2.2, 0.8], 0.3, 0.05)
-	elif kk in ["bolt", "arrow", "spear", "yari"]:
+	leave(kk, x, z, T)
+	if kk in SHAFT: stick(kk, Vector3(x, y, z), Vector3(float(KsU.g(p, &"vx", 0.0)), float(KsU.g(p, &"vy", -1.0)), float(KsU.g(p, &"vz", 0.0))), float(KsU.g(p, &"scl", 1.0)))
+	if F == null: return
+	if fast:
+		if T > 2.2: F.sparks(x, y + 0.1, z, 2, 4, [4, 2.2, 0.8], 0.3, 0.05)
+	elif kk == "shard" or kk == "shardFrost": F.sparks(x, y + 0.15, z, 3, 4, [1.4, 2.4, 3.2], 0.3, 0.06)
+	elif kk.begins_with("shard"): F.sparks(x, y + 0.15, z, 3, 4, [3, 1.4, 0.6], 0.3, 0.06)
+	elif kk == "blood": F.sparks(x, y + 0.1, z, 4, 4, [2.6, 0.1, 0.16], 0.35, 0.07)
+
+## the mark a straight shot leaves in the earth, by its kind
+func leave(kk: String, x: float, z: float, T := 1.0) -> void:
+	var fast := kk == "bullet" or kk == "pellet"
+	if fast or kk in ["knife", "shuriken", "stone"]: mark("hole", x, z, (0.42 if fast else 0.34) + T * 0.06, {"life": 7})
+	elif kk in SHAFT:
 		mark("hole", x, z, 1.1 if kk == "spear" else 0.55, {"life": 8, "tint": GTINT.earth})
 		if kk == "spear": mark("crack", x, z, 1.6 + T * 0.4, {"life": 9, "tint": GTINT.earth})
 	elif kk.begins_with("shard"):
 		var fr := kk == "shardFrost" or kk == "shard"
 		mark("frost" if fr else "slash", x, z, 0.9 + T * 0.15, {"life": 7, "tint": GTINT.frost if fr else GTINT.char, "glow": GHOT.frost if fr else (GHOT.gold if kk == "shardStar" else GHOT.blood), "hot": 1.4})
-		if F: F.sparks(x, y + 0.15, z, 3, 4, [1.4, 2.4, 3.2] if fr else [3, 1.4, 0.6], 0.3, 0.06)
 	elif kk == "void": mark("void", x, z, 1.5 + T * 0.35, {"life": 9, "tint": GTINT.void, "glow": GHOT.void, "hot": 1.8})
-	elif kk == "blood":
-		mark("blood", x, z, 1.2 + T * 0.2, {"life": 9, "tint": GTINT.blood, "glow": GHOT.blood, "hot": 1.2})
-		if F: F.sparks(x, y + 0.1, z, 4, 4, [2.6, 0.1, 0.16], 0.35, 0.07)
+	elif kk == "blood": mark("blood", x, z, 1.2 + T * 0.2, {"life": 9, "tint": GTINT.blood, "glow": GHOT.blood, "hot": 1.2})
 	elif kk == "orb": mark("zap", x, z, 1.0 + T * 0.2, {"life": 6, "glow": [0.4, 1.8, 1.5], "hot": 1.1})
-	else: mark("hole", x, z, 0.6, {"life": 7})
+	elif kk == "talisman": mark("scorch", x, z, 0.8 + T * 0.12, {"life": 6, "glow": GHOT.fire, "hot": 0.9})
+	else: mark("hole", x, z, 0.6 + T * 0.08, {"life": 7})
+
+## a shot that struck a foe goes on into the ground behind it, or spills there. (dx, dz) = along the flight, 0 when unknown.
+## The towers' own shots share STRUCK marks a second between them, so a surge can't push the craters and scorches out of the ring
+const STRUCK := 7.0
+const MARKS := ["bullet", "pellet", "snipe", "arrow", "bolt", "spear", "yari", "orb", "talisman", "void", "blood", "shard", "shardFrost", "shardObs", "shardStar"]
+var _st_k := 3.0; var _st_t := 0.0
+func struck(kk: String, x: float, y: float, z: float, dx: float, dz: float, T: float, own: bool) -> void:
+	if kk not in MARKS: return
+	if not own:
+		var now := _now(); _st_k = minf(3.0, _st_k + maxf(0.0, now - _st_t) * STRUCK); _st_t = now
+		if _st_k < 1.0: return
+		_st_k -= 1.0
+	var h := y - _gy(x, z)
+	if h > 3.5: return   # a flier, or a giant's chest: it never came down
+	if dx == 0.0 and dz == 0.0: var a := randf() * TAU; dx = cos(a) * 0.6; dz = sin(a) * 0.6
+	var k := 0.7 + h * 0.6 + randf() * 0.7; x += dx * k + (randf() - 0.5) * 0.5; z += dz * k + (randf() - 0.5) * 0.5
+	if not _wet(x, z, 0.1): leave(kk, x, z, T * 0.7)
+
+# ---- shafts that stay in the ground ---------------------------------------------------------------------------------------------
+## an arrow, bolt or spear that missed stands in the field for a while, then sinks away. One draw per kind, a ring of STUCK places: a storm of arrows
+## replaces the oldest, it never adds to the picture
+const SHAFT := ["arrow", "bolt", "spear", "yari"]
+const STUCK := 40
+const STAND := 9.0      # seconds it stands
+const SINK := 1.2       # and it takes this long to go
+var _shafts := {}       # kind -> {mm, mmi, at: [[Transform3D, its time, its length]], q: the next place, up: how many still stand}
+func _shaft_draw(kk: String) -> Dictionary:
+	var S: Dictionary = _shafts.get(kk, {})
+	if not S.is_empty(): return S
+	var ps := KsData.model("projectiles", kk); var src: Node = ps.instantiate() if ps else null
+	var mi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0] if src else null
+	if mi == null: return {}
+	var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.mesh = mi.mesh; m.instance_count = STUCK; m.visible_instance_count = 0
+	var d := MultiMeshInstance3D.new(); d.multimesh = m; d.name = "stuck_" + kk; d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000))
+	S = {"mm": m, "mmi": d, "at": [], "q": 0, "up": 0, "len": mi.mesh.get_aabb().size.z}
+	var f := _fx(); (f.root if f and f.get("root") else self).add_child(d); src.free()
+	_shafts[kk] = S; return S
+
+func stick(kk: String, p: Vector3, v: Vector3, scl := 1.0) -> void:
+	if not _built() or _tier() == "lite" or v.length_squared() < 1e-6: return
+	var S := _shaft_draw(kk)
+	if S.is_empty(): return
+	var d := v.normalized()
+	if d.y > -0.3: d = Vector3(d.x, -0.3, d.z).normalized()   # (a flat shot still digs in: it must not lie on the grass)
+	var b := Basis.looking_at(-d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT) * Basis(Vector3.BACK, randf() * TAU)
+	var L: float = float(S.len) * scl; var X := Transform3D(b.scaled_local(Vector3.ONE * scl), p - d * L * 0.27)
+	var i: int = S.q; S.q = (i + 1) % STUCK
+	if i < S.at.size(): S.at[i] = [X, _now(), L]
+	else: S.at.append([X, _now(), L])
+	S.mm.set_instance_transform(i, X); S.mm.visible_instance_count = S.at.size(); S.mmi.visible = true; S.up = 1
+
+func _shaft_step(now: float) -> void:
+	for kk in _shafts:
+		var S: Dictionary = _shafts[kk]
+		if S.up == 0: continue
+		var up := 0; var i := 0
+		for a: Array in S.at:
+			var t: float = now - float(a[1])
+			if t < STAND + SINK + 0.3:
+				up += 1
+				if t > STAND:
+					var X: Transform3D = a[0]; X.origin += X.basis.z.normalized() * float(a[2]) * 0.85 * smoothstep(0.0, 1.0, (t - STAND) / SINK)
+					S.mm.set_instance_transform(i, X)
+			i += 1
+		S.up = up
+		if up == 0: S.at.clear(); S.q = 0; S.mm.visible_instance_count = 0; S.mmi.visible = false
 
 ## a spurt of earth where something struck: dirt clods and a little dust, thrown back along its flight
 func kick(x: float, y: float, z: float, s: float, p: Variant = null) -> void:

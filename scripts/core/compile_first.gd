@@ -61,21 +61,22 @@ var _c54: KsLoading
 var _c55: KsLook
 var _c56: KsMapLand
 var _c57: KsMath
-var _c58: KsPicSet
-var _c59: KsSolids
-var _c60: KsStory
-var _c61: KsStorySet
-var _c62: KsTake
-var _c63: KsThreat
-var _c64: KsTowerMesh
-var _c65: KsU
-var _c66: KsWarm
-var _c67: Meadow
-var _c68: Nb
-var _c69: RoyalMark
-var _c70: SiegeDirector
-var _c71: Tower
-var _c72: Unit
+var _c58: KsMuzzle
+var _c59: KsPicSet
+var _c60: KsSolids
+var _c61: KsStory
+var _c62: KsStorySet
+var _c63: KsTake
+var _c64: KsThreat
+var _c65: KsTowerMesh
+var _c66: KsU
+var _c67: KsWarm
+var _c68: Meadow
+var _c69: Nb
+var _c70: RoyalMark
+var _c71: SiegeDirector
+var _c72: Tower
+var _c73: Unit
 
 func _all() -> void:
 	var _ksdata := KsData.name

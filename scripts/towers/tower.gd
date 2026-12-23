@@ -48,7 +48,7 @@ var smoke_t := 0.0
 var enh := 0; var spent := 0.0; var dur := 0.0; var dur_max := 0.0; var broken := false; var engineer: Variant = null; var captain_in := false
 var hit_flash_t := 0.0; var face_yaw := 0.0
 var aim_err := 0.0; var aim_ok := true; var aimed_at: Variant = null; var aim_wait := 0.0; var aim_for: Variant = null; var aim_mi := 0
-var col_t := -1.0; var moon := 0
+var col_t := -1.0; var moon := 0; var moon_t := -9.0
 var chains: Array = []; var chain_fury := -1.0; var c_idle := 0.0   # batch 19/32 ChainSaw (KsChainSaw)
 var sun_g: Node3D = null; var sun_k := 0.0; var sun_away := 0.0; var sun_t := -1.0   # batch 47 Black Sun (KsBlackSun)
 var no_anim := false
@@ -517,6 +517,15 @@ func check_stars() -> void:
 	while xp >= next_xp() and gained < 5: stars += 1; gained += 1
 	if gained: compute_stats(); KsU.call_sys("Units", &"sync_tower", [self, true]); build_modules(); KsU.emit("star", self); ascend_fx(0.7); check_god()
 
+## the Vow of Rebirth's sparks breed: each kill sends 3, and each of those that kills sends 3 more. In a 400-foe surge that put 1,300 fireballs in the air and
+## held the game at 15 frames a second. All such towers share SPARKS at a time (one lives about half a second); a full sky gives one strong spark or none.
+const SPARKS := 80.0
+static var _sparks_n := 0.0; static var _sparks_t := 0.0
+static func _sparks_left(now: float, want: int) -> int:
+	_sparks_n = 0.0 if now < _sparks_t else maxf(0.0, _sparks_n - (now - _sparks_t) * SPARKS * 2.0); _sparks_t = now
+	var room := SPARKS - _sparks_n
+	return want if room >= want + SPARKS * 0.3 else 1 if room >= 1.0 else 0
+
 ## called by Enemies when this tower lands the killing blow
 func on_kill(e: Variant) -> void:
 	kills += 1; wave_kills += 1
@@ -526,13 +535,14 @@ func on_kill(e: Variant) -> void:
 	var C := KsU.combat()
 	if fx.get("explodeOnKill") and (not fx.explodeOnKill.get("needBurn") or KsU.f(e, &"burn_t") > 0 or vow == "kaijin"):
 		var b: Dictionary = fx.explodeOnKill
-		C.splash({"splash": float(b.r) + KsU.rad(e) * 0.5, "dmg": maxf(30, KsU.f(e, &"max_hp") * float(b.frac)), "dtype": "fire", "src": self, "st": {"burn": [12, 2]}}, e.x, e.y + 0.5, e.z, e)
+		C.chain_burst(C.splash.bind({"splash": float(b.r) + KsU.rad(e) * 0.5, "dmg": maxf(30, KsU.f(e, &"max_hp") * float(b.frac)), "dtype": "fire", "src": self, "st": {"burn": [12, 2]}}, e.x, e.y + 0.5, e.z, null))
 	if fx.get("killSparks"):
-		var near: Variant = C.nearest_n(e.x, e.z, 9, int(fx.killSparks), null, true)
-		for t in near: C.fire({"kind": "fireball", "x": e.x, "y": e.y + 1, "z": e.z, "target": t, "speed": 16.0, "homing": 9.0, "dmg": float(st.get("dmg", 10)) * dmg_mul() * 2.5, "dtype": "fire", "src": self, "st": {"burn": [16, 2]}, "trail": "fire", "range": 14.0})
+		var n := int(fx.killSparks); var give := _sparks_left(C.sim_t, n); var near: Variant = C.nearest_n(e.x, e.z, 9, give, null, true) if give > 0 else []
+		var pw := float(n) / give if give > 0 else 1.0; _sparks_n += near.size()   # (fewer sparks, each as strong as the ones it stands for)
+		for t in near: C.fire({"kind": "fireball", "x": e.x, "y": e.y + 1, "z": e.z, "target": t, "speed": 16.0, "homing": 9.0, "dmg": float(st.get("dmg", 10)) * dmg_mul() * 2.5 * pw, "dtype": "fire", "src": self, "st": {"burn": [16, 2]}, "trail": "fire", "range": 14.0, "scl": 1.0 + 0.15 * (pw - 1.0)})
 	if fx.get("bloodMoon") and KsU.f(e, &"bleed_n") > 0:
 		moon += 1
-		if moon >= int(fx.bloodMoon.need): moon_lance()
+		if moon >= int(fx.bloodMoon.need) and absf(C.sim_t - moon_t) > 0.5: moon_t = C.sim_t; moon_lance()   # (a lance that kills a crowd must not call the next at once)
 	if fx.get("abyssRift") and C.zones.size() < 60:
 		var A: Dictionary = fx.abyssRift
 		C.zone({"kind": "void", "x": e.x, "z": e.z, "r": A.r, "dur": A.life, "dps": float(A.dps) * dmg_mul(), "dtype": "magic", "src": self, "burst": float(st.dmg) * dmg_mul() * float(A.burst)})
@@ -816,9 +826,9 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 				elif tg != null:
 					var a: Vector3 = C.aim_at(tg) if st.get("homing") else C.lead(tg, muzzle_x, muzzle_y, muzzle_z, sp)
 					shoot(st.get("proj", "bullet"), a, sp, dmg, {"pierce": st.get("pierce", 1), "target": tg if st.get("homing") else null, "homing": st.get("homing", 0), "spread": st.get("spread", 0), "manual": manual})
-				if model.out.muzzles.size() > 1: next_muzzle()
+				if model.out.muzzles.size() > 1: muzzle_fx(st.get("proj", "bullet")); next_muzzle()   # (each barrel its own flash)
 			var pr: String = st.get("proj", "")
-			muzzle_fx(pr)
+			if model.out.muzzles.size() < 2: muzzle_fx(pr)
 			_sfx("shot" if pr == "bullet" else "bow" if pr == "arrow" or pr == "bolt" else "ballista" if pr == "spear" else "fireball" if pr == "fireball" else "voidcast" if pr == "void" else "bloodcast" if pr == "blood" else "cast")
 		"shell":
 			var shots := 2 if fx.get("twin") else 1
@@ -828,7 +838,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 					if t == null: return false
 					a = C.lead(t, muzzle_x, muzzle_y, muzzle_z, float(st.speed) * 0.8); a.y -= KsU.center(t)
 				var off := 1.6 if k and bore_dir() == null else 0.0
-				if k and not off and model.out.muzzles.size() > 1: next_muzzle()
+				if k and not off and model.out.muzzles.size() > 1: muzzle_fx(str(st.proj)); next_muzzle()
 				var gx: float = a.x + ((randf() - 0.5) * 2 * off if k else 0.0); var gz: float = a.z + ((randf() - 0.5) * 2 * off if k else 0.0)
 				C.fire({"kind": st.proj, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": gx, "ty": KsU.ground_y(gx, gz), "tz": gz, "speed": float(st.speed), "arc": float(st.get("arc", 1)), "tmin": shell_tmin(st), "shell": true, "ground": st.get("ground", false), "dir": bore_dir(),
 					"dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": float(st.splash) * (1.15 if manual else 1.0), "st": st, "fx": fx, "cluster": st.get("cluster"), "trail": "smoke" if st.proj == "bomb" else null, "spin_v": 6.0 if st.proj == "bomb" else 0.0})
@@ -916,7 +926,7 @@ func shoot(kind: String, a: Vector3, speed: float, dmg: float, o: Dictionary = {
 	if fx.get("eliteBonus") and tg != null and KsU.size(tg) in ["L", "XL", "XXL", "BOSS"]: d *= 1 + float(fx.eliteBonus)
 	var tracer: Variant = null
 	if (possessed or volley_t > 0) and trail == null:
-		tracer = [5, 3.4, 1.2] if kind == "bullet" or kind == "pellet" else [3.4, 2.8, 1.8]
+		tracer = [3.4, 2.1, 0.7] if kind == "bullet" or kind == "pellet" else [0.13, 0.12, 0.1]   # (an arrow drags a breath of air, not a laser)
 	var p: Object = KsU.combat().fire({"kind": kind, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x, "ty": a.y, "tz": a.z, "target": tg, "speed": speed, "dmg": d, "dtype": st.get("dtype", "pierce"), "src": self,
 		"pierce": o.get("pierce", 1), "homing": o.get("homing", 0), "splash": st.get("splash", 0), "st": st, "fx": fx, "crit": st.get("crit"), "spread": o.get("spread", 0), "manual": o.get("manual", false), "range": o.get("range", range_() + 3),
 		"trail": trail, "spin_v": 14.0 if kind == "talisman" or kind == "shuriken" else 0.0, "end_blast": fx.get("endBlast"), "line_zap": fx.get("lineZap"), "tracer": tracer, "dir": bore_dir(), "weak": o.get("weak", false)})
@@ -937,8 +947,8 @@ func launch_rocket(t: Variant, pt: Variant) -> void:
 	var p: Object = KsU.combat().fire({"kind": "rocket", "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x + (randf() - 0.5) * 2, "ty": a.y + 2 + randf() * 2, "tz": a.z + (randf() - 0.5) * 2, "target": t,
 		"speed": float(st.speed), "homing": float(st.get("homing", 0)), "dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": st.get("splash", 0), "st": st, "fx": fx, "trail": "rocket", "top_attack": bool(fx.get("topAttack", false)), "range": range_() + 8, "life": 4.0, "dir": bore_dir()})
 	p.splash_frac = 0.7
-	next_muzzle()
 	muzzle_fx("rocket")
+	next_muzzle()
 
 func snipe_hit(e: Variant, dmg: float, weak: bool) -> void:
 	if not KsU.alive(e): return
@@ -1129,7 +1139,7 @@ func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float) -
 	var t: float = _bfx.get(i, 0.0) - dt
 	if t > 0: _bfx[i] = t; return
 	t += 0.055 - 0.018 * heat; _bfx[i] = maxf(0.0, t)
-	if i == 0 and (_bph & 1) == 0: muzzle_fx("beam", 1.0 + 0.5 * heat)   # the mouth it pours from
+	if i == 0 and (_bph & 1) == 0: muzzle_fx("beam", 1.0 + 0.4 * heat)   # the mouth it pours from
 	_bph += 1; var pulse := 0.78 + 0.44 * absf(sin(_bph * 0.83 + i))
 	var r := (0.32 + w * 2.0) * pulse * (1 + 0.45 * heat); var bb := (0.8 + 0.35 * pulse) * (1 + 0.25 * heat)
 	KsU.fx(&"beam_ring", [a.x, a.y, a.z, b.x, b.y, b.z, r, [2.4 * bb, (0.75 + 0.55 * heat) * bb, (0.12 + 0.25 * heat) * bb], {"speed": 36 + 14 * heat, "grow": 0.3 + 0.45 * heat, "w": 0.045 + 0.04 * heat}])

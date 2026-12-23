@@ -12,7 +12,7 @@ extends RefCounted
 const LOOK := {
 	"bullet": ["powder", 0.95], "pellet": ["powder", 1.35], "snipe": ["powder", 1.7], "shell": ["cannon", 1.5], "bigshell": ["cannon", 2.3], "bomb": ["cannon", 1.7], "rocket": ["rocket", 1.0],
 	"arrow": ["string", 1.1], "bolt": ["string", 1.4], "spear": ["string", 2.3],
-	"orb": ["spirit", 1.6], "talisman": ["spirit", 1.6], "fireball": ["fire", 1.0], "pillar": ["fire", 1.6], "beam": ["fire", 0.7], "wisp": ["wisp", 0.8],
+	"orb": ["spirit", 1.6], "talisman": ["spirit", 1.6], "fireball": ["fire", 1.0], "pillar": ["fire", 1.6], "beam": ["jet", 0.8], "wisp": ["wisp", 0.8],
 	"void": ["void", 1.5], "ray": ["void", 1.8], "blood": ["blood", 1.6],
 	"shard": ["ice", 1.6], "shardFrost": ["ice", 1.6], "shardObs": ["ice", 1.6], "shardStar": ["ice", 1.6], "zap": ["zap", 1.1], "sky": ["zap", 2.0], "chain": ["steam", 1.4], "trap": ["steam", 1.1]}
 const NEAR2 := 75.0 * 75.0       # further from the eye than this: the flash alone
@@ -37,6 +37,7 @@ static func fire(kind: String, p: Vector3, d: Vector3, s := 1.0, tint: Variant =
 		"string": _string(F, p, d, s, full, tint)
 		"spirit": _spirit(F, p, d, s, full, tint)
 		"fire": _fire(F, p, d, s, full, own)
+		"jet": _jet(F, p, d, s)
 		"wisp": _wisp(F, p, s, tint)
 		"void": _void(F, p, d, s, full)
 		"blood": _blood(F, p, d, s, full)
@@ -86,8 +87,8 @@ static func _cannon(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: 
 	F.light(p.x, p.y, p.z, 4.0 + 2.2 * s, HOT, 0.14, 1.2)
 	F.star.add(p.x + d.x * 0.2, p.y + d.y * 0.2, p.z + d.z * 0.2, 0, 0, 0, 0.06, 1.1 * s, 0.6 * s, HOT, 0.9, HOT, 0, 0, 0, randf() * 1.5)
 	_tongue(F, p + d * 0.6 * s, d * 8.0 * s, 1.15 * s, 0.17, AMBER, EMBER)
-	for i in 3: _smoke(F, p + d * (0.25 + 0.3 * i) * s, d * (5.2 - 1.3 * i) * s + Vector3(0, 0.5, 0), 0.32 * s, (0.95 - 0.1 * i) * s, 0.5 + 0.1 * s, [0.36, 0.34, 0.33], 0.42 if own else 0.55, [3.4, 1.05, 0.18], 5.5)   # the fireball
-	for i in 3: _smoke(F, p + d * (0.35 + 0.4 * i) * s, d * (3.0 - 0.7 * i) * s + _side(d) * (randf() - 0.5) * 1.8 * s + Vector3(0, 0.9, 0), 0.3 * s, (1.15 - 0.1 * i) * s, 1.0 + 0.25 * s, SMOKE, 0.26 if own else 0.4, null, 3.4)   # and the smoke it leaves
+	for i in 3: _smoke(F, p + d * (0.25 + 0.3 * i) * s, d * (5.2 - 1.3 * i) * s + Vector3(0, 0.5, 0), 0.32 * s, (0.95 - 0.1 * i) * s, 0.34 + 0.08 * s, [0.36, 0.34, 0.33], 0.42 if own else 0.55, [3.4, 1.05, 0.18], 8.0)   # the fireball
+	for i in 3: _smoke(F, p + d * (0.35 + 0.4 * i) * s, d * (3.0 - 0.7 * i) * s + _side(d) * (randf() - 0.5) * 2.2 * s + Vector3(0, 0.9, 0), 0.3 * s, (1.15 - 0.1 * i) * s, (0.7 if own else 1.2) + 0.25 * s, SMOKE, 0.24 if own else 0.42, null, 7.0)   # and the smoke it leaves
 	if not full: return
 	var u := _side(d); var w := u.cross(d)
 	for k: float in [1.0, -1.0]:
@@ -118,7 +119,7 @@ static func _string(F: Node, p: Vector3, d: Vector3, s: float, full: bool, tint:
 	F.star.add(p.x, p.y, p.z, 0, 0, 0, 0.07, 0.42 * s, 0.2 * s, c, 0.7, c, 0, 0, 0, randf() * 1.5)
 	for k: float in [1.0, -1.0]:   # the air it tears open, a V behind the head
 		var a := p + d * 0.1 * s + u * 0.07 * k * s; var b := p - d * 0.55 * s + u * 0.42 * k * s
-		F.rib.add([a.x, a.y, a.z, b.x, b.y, b.z], 0.035 * s, [c[0] * 0.5, c[1] * 0.5, c[2] * 0.5], 0.09, true, 0)
+		F.rib.add([a.x, a.y, a.z, b.x, b.y, b.z], 0.022 * s, [c[0] * 0.2, c[1] * 0.2, c[2] * 0.2], 0.09, true, 0)
 	if not full: return
 	_spray(F, p, d, roundi(3 + 2 * s), 9.0, 0.35, c, 0.18, 0.06 + 0.02 * s, 4.0)
 	for i in roundi(1 + s): _smoke(F, p - d * 0.3 * s, d * (2.2 + randf()) * s + u * (randf() - 0.5) * 2.0 + Vector3(0, 0.3, 0), 0.14 * s, 0.5 * s, 0.4 + 0.12 * s, [0.72, 0.66, 0.55], 0.26)
@@ -146,6 +147,12 @@ static func _fire(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: bo
 	for i in 4: F.lick(p.x + (randf() - 0.5) * 0.5 * s, p.y + (randf() - 0.5) * 0.2, p.z + (randf() - 0.5) * 0.5 * s, (0.5 + randf() * 0.3) * s, 0.32 + randf() * 0.14, 1.0, d.x * 2.0, 0.4, d.z * 2.0)
 	_spray(F, p, d, roundi(5 + 3 * s), 6.5, 1.0, [4.2, 1.9, 0.5], 0.6, 0.08, 1.5)
 	_smoke(F, p + d * 0.3 * s, d * 1.8 + Vector3(0, 1.1, 0), 0.24 * s, 0.8 * s, 0.7, [0.17, 0.15, 0.14], 0.24 if own else 0.34, [3.4, 1.2, 0.25])
+
+## the mouth a steady beam pours from: one short tongue forward and a few sparks, again and again
+static func _jet(F: Node, p: Vector3, d: Vector3, s: float) -> void:
+	F.light(p.x, p.y, p.z, 2.6 + s, [4.4, 1.9, 0.5], 0.12, 0.9)
+	_tongue(F, p + d * 0.3 * s, d * 5.5 * s, 0.7 * s, 0.13, AMBER, EMBER)
+	_spray(F, p, d, 2, 8.0, 0.6, [4.2, 1.9, 0.5], 0.3, 0.07, 6.0)
 
 ## a fox-fire darts off: a pop of its own flame where it hung
 static func _wisp(F: Node, p: Vector3, s: float, tint: Variant) -> void:

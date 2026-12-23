@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script tests/muzzle_test.gd [-- --only=tane,oyumi] [--part=0/4]     (four side by side: about 20 s; MUZZLE PASS / FAIL)
 ## Pictures: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/muzzle_test.gd -- --shots=/tmp/shots [--forms]
 ##   <id>_side.jpg / _late.jpg = beside the muzzle 2 and 9 frames after a shot, <id>_in.jpg = from inside, <id>_ground.jpg = the field where it hit, the foe taken away
-##   (--views=side,late,in,ground picks some; --size=1920x1080)
+##   (--views=side,late,in,ground picks some; --size=1920x1080 --full = as many particles as a fast PC)
 var E: Node; var C: Node; var W: Node; var P: Node; var S: Node; var F: Node; var G: Node; var TW: Node; var Gr: Node
 var foe: Variant = null
 var fired := 0
@@ -30,7 +30,7 @@ func shot(path: String) -> void:
 	RenderingServer.render_loop_enabled = false
 
 func _init() -> void:
-	var only: Array = []; var part := [0, 1]; var shots := ""; var forms := false; var views := ["side", "late", "in", "ground"]; var size := Vector2i(640, 360)
+	var only: Array = []; var part := [0, 1]; var shots := ""; var forms := false; var views := ["side", "late", "in", "ground"]; var size := Vector2i(640, 360); var full := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="): only = Array(a.substr(7).split(","))
 		if a.begins_with("--part="): part = [int(a.substr(7).get_slice("/", 0)), int(a.substr(7).get_slice("/", 1))]
@@ -38,6 +38,7 @@ func _init() -> void:
 		if a.begins_with("--views="): views = Array(a.substr(8).split(","))
 		if a.begins_with("--size="): size = Vector2i(int(a.substr(7).get_slice("x", 0)), int(a.substr(7).get_slice("x", 1)))
 		if a == "--forms": forms = true
+		if a == "--full": full = true
 	await process_frame
 	root.add_child(load("res://scenes/main.tscn").instantiate())
 	G = root.get_node("Game"); P = root.get_node("Possess"); W = root.get_node("World"); C = root.get_node("Combat"); Gr = root.get_node("Ground")
@@ -49,6 +50,7 @@ func _init() -> void:
 	G.dev_enter(0)
 	for i in 10: await process_frame
 	if G.story.on: G.story.finish()
+	if full: F.k = 1.0
 	F.manual = true; G.set_physics_process(false); G.set_process(false); S.set_process(false)
 	root.get_node("Castle").process_mode = Node.PROCESS_MODE_DISABLED
 	var close := Camera3D.new(); root.add_child(close); close.fov = 50

@@ -60,6 +60,8 @@ static func reach(x: float, z: float) -> float:
 static func foe(kind: String, x: float, y: float, z: float, nx := 0.0, nz := 0.0, T := 1.0, own := false, loud := true) -> void:
 	var K: Array = KIND.get(kind, KIND.bullet)
 	if loud: sound(K[2], x, z, own, K[3] * (1.0 + 0.08 * T))
+	var g := KsU.node("Ground")
+	if g: g.struck(kind, x, y, z, -nx, -nz, T, own)
 	var F := _fx()
 	if F == null: return
 	var fk := _far(F, x, z)
