@@ -1869,6 +1869,24 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
 - A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
 
+## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
+Noah asked for rounds of improvements that make the first hour more fun, each checked by a critic. Round 1:
+- **What comes next** (`scripts/hud/next_wave.gd`, `Hud.ahead`): in the break, up to five kinds of the coming wave stand over the drum, great ones first (red edge), flyers with
+  a blue mark, with counts; a kind he has not met (`Save.data.codex.enemies`) is a dark shape. Red arrowheads on the minimap's rim show the sides they come from
+  (`minimap.gd _ahead`). Pictures come from one atlas (`tools/ui/foe_atlas.gd`, run it again when a foe's model changes): nothing loads in a break.
+- **Early call**: "now: +58 gold" on the drum, only after he has found out by himself that calling early pays (`tutorial.earlyCall`; the first time a note says it). `Battle.early_gold()`.
+- **Streak** (`scripts/game/feats.gd`, `Game.feats`): his own kills, on foot and in a tower's seat, no more than 1.5 s of battle time apart. At 10, 25, 50, 100 (then every
+  doubling) a taiko, a small ring, the coins within 26 m fly to him; from 25 on he mends 5-8%. Measured with a scripted captain: waves 1-2 give 5-14, wave 3's surge
+  25-50, wave 40 50-115. The tower's own streak (more damage, 2.2 s) is as it was. 12 solo runs each way: held through wave 5 in 4 with it, 5 without (no difference shown).
+- **Wave held**: the last foe of a wave falls in half a second of slow motion if it was his (not while dodging, down or under a menu), and a banner says how many he broke;
+  a wave in which nothing hit the castle pays 8% of that wave's gold more. A weapon found waits 2.4 s for it.
+- Nothing of this is saved except `tutorial.earlyCall`. Tests: `tests/feats_test.gd` (headless, ~15 s), pictures `tests/feats_shots.gd` (`--map`, not `--realm`: that is the
+  game's own switch), `tests/captain_campaign.gd` prints streaks and takes `--wave`, `--siege`, `--nofeats`.
+- The drum says the pay and the countdown on one line; its text changes once a second at most (`_c.ready_ms`). "Wave held" is left out when auto-skip would cut it off (x3).
+- **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
+  `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
+  by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

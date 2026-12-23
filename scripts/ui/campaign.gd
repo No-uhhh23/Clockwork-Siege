@@ -62,6 +62,7 @@ func _draw_road() -> void:
 
 func _region(i: int) -> Dictionary: return ui.REGION_UI.get(ui.MAPS[i].region, ui.REGION_UI.spring)
 func locked(i: int) -> bool: return i + 1 > int(Save.data.unlocked)
+func _crests(i: int) -> int: return Battle.crests_of(Save.data.maps.get(ui.MAPS[i].id, {}))
 func won(i: int) -> bool: return bool(Save.data.maps.get(ui.MAPS[i].id, {}).get("won", false))
 
 func _node(i: int) -> void:
@@ -97,6 +98,12 @@ func _draw_node(b: Button, i: int, R: float, boss: bool) -> void:
 	# number
 	var np := c + Vector2(-R * 0.72, -R * 0.72); b.draw_circle(np, 17.0, dark, true, -1.0, true); b.draw_circle(np, 14.5, metal, true, -1.0, true)
 	b.draw_string(Kit.serif_b, np + Vector2(-17, 7), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 34, 20, dark)
+	if won(i):   # its crests on the wheel's foot
+		var cr := _crests(i)
+		for k in 3:
+			var q := c + Vector2.from_angle(PI * 0.5 + (1 - k) * 0.46) * (R - 15.0); var s := 8.0; var full := cr >> k & 1 == 1
+			b.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -s - 3), q + Vector2(s + 3, 0), q + Vector2(0, s + 3), q + Vector2(-s - 3, 0)]), dark)
+			b.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -s), q + Vector2(s, 0), q + Vector2(0, s), q + Vector2(-s, 0)]), Color("#ffd24a") if full else Color("#5d5146"))
 	if won(i): _badge(b, c + Vector2(R * 0.72, -R * 0.72), "m_check", Color("#b8291f"), Color("#fff1dc"))
 	elif lock: b.draw_texture_rect(Kit.tex("m_lock"), Rect2(c - Vector2(17, 17), Vector2(34, 34)), false, Color("#d9ccb0"))
 	if i == next_i:   # a war banner planted at the next realm
@@ -140,6 +147,10 @@ func pick(i: int) -> void:
 	if rec.get("free"): info += "     [ico=m_endless] %d" % int(rec.free)
 	elif rec.get("best") and not rec.get("won"): info += "     best %d" % int(rec.best)
 	card.add_child(Kit.rich(info, 18, Kit.PAPER))
+	if not locked(i):   # the three crests: what there is still to win here
+		for k in 3:
+			var on := _crests(i) >> k & 1 == 1; var C: Array = Battle.CRESTS[k]
+			card.add_child(Kit.hbox(8, [Kit.icon(C[0], Kit.GOLD2 if on else Color("#7d7466"), 22), Kit.label(C[1], 17, Kit.PAPER if on else Kit.DIM)]))
 	if mp.get("boss"): card.add_child(Kit.rich("[color=#ff8a6a][ico=m_boss] Boss[/color]  %s" % KsData.entry("boss_defs", mp.boss).title, 18, Kit.PAPER))
 	if locked(i): card.add_child(Kit.label("Win %s to open the road here." % ui.MAPS[i - 1].name, 18, Kit.DIM))
 	else:
