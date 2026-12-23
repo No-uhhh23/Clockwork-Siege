@@ -53,7 +53,13 @@ void vertex() {
 			vec4 mv = VIEW_MATRIX * vec4(p, 1.0);
 			if (str > 0.0) {
 				vec2 d = (VIEW_MATRIX * vec4(vel, 0.0)).xy; float l = length(d);
-				if (l > 1e-4) { d /= l; vec2 n = vec2(-d.y, d.x); q = d * VERTEX.x * (1.0 + l * str) + n * VERTEX.y; }
+				if (l > 1e-4) { d /= l; vec2 n = vec2(-d.y, d.x); 
+#ifdef FX_FIRE
+					q = d * VERTEX.y * (1.0 + l * str) + n * VERTEX.x;   // (a tongue of flame points the way it is thrown)
+#else
+					q = d * VERTEX.x * (1.0 + l * str) + n * VERTEX.y;
+#endif
+				}
 			}
 			mv.xy += q * size;
 			float D = max(0.1, -mv.z);   // never let a particle smother the view

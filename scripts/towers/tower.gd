@@ -799,7 +799,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 				for i in n: shoot(fx.get("proj", st.get("proj", "pellet")), a, sp, dmg, {"spread": st.get("spread", 0.15), "pierce": st.get("pierce", 1), "manual": manual, "range": range_() + 2, "weak": weak})
 				if fx.get("stunSmall"):
 					for e in C.near(a.x, a.z, 3): if KsU.size(e) in ["XS", "S"]: C.stun(e, fx.stunSmall)
-				muzzle_fx(1.6)
+				muzzle_fx(str(fx.get("proj", st.get("proj", "pellet"))))
 				_sfx("scatter" if not st.get("proj") or st.proj == "pellet" else "shard" if st.proj == "shard" else "shot")
 				return true
 			var targets := [t]
@@ -817,7 +817,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 					shoot(st.get("proj", "bullet"), a, sp, dmg, {"pierce": st.get("pierce", 1), "target": tg if st.get("homing") else null, "homing": st.get("homing", 0), "spread": st.get("spread", 0), "manual": manual})
 				if model.out.muzzles.size() > 1: next_muzzle()
 			var pr: String = st.get("proj", "")
-			muzzle_fx(1.0 if pr == "bullet" else 0.5)
+			muzzle_fx(pr)
 			_sfx("shot" if pr == "bullet" else "bow" if pr == "arrow" or pr == "bolt" else "ballista" if pr == "spear" else "fireball" if pr == "fireball" else "voidcast" if pr == "void" else "bloodcast" if pr == "blood" else "cast")
 		"shell":
 			var shots := 2 if fx.get("twin") else 1
@@ -831,7 +831,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 				var gx: float = a.x + ((randf() - 0.5) * 2 * off if k else 0.0); var gz: float = a.z + ((randf() - 0.5) * 2 * off if k else 0.0)
 				C.fire({"kind": st.proj, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": gx, "ty": KsU.ground_y(gx, gz), "tz": gz, "speed": float(st.speed), "arc": float(st.get("arc", 1)), "tmin": shell_tmin(st), "shell": true, "ground": st.get("ground", false), "dir": bore_dir(),
 					"dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": float(st.splash) * (1.15 if manual else 1.0), "st": st, "fx": fx, "cluster": st.get("cluster"), "trail": "smoke" if st.proj == "bomb" else null, "spin_v": 6.0 if st.proj == "bomb" else 0.0})
-			muzzle_fx(3.0 if st.proj == "bigshell" else 2.0)
+			muzzle_fx(str(st.proj))
 			if possessed: KsU.shake(0.35)
 			_sfx("cannonBig" if st.proj == "bigshell" else "mortar" if st.proj == "bomb" else "cannon")
 		"salvo":
@@ -847,7 +847,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			if t == null: return false
 			C.chain(self, t, int(st.chain) + (2 if possessed else 0), dmg, float(st.chainR) * (1.2 if possessed else 1.0), float(st.falloff), st.get("dtype", "magic"), st, fx)
 			if fx.get("thunderBeast"): thunder_beast(t, dmg)
-			_sfx("zap")
+			muzzle_fx("zap"); _sfx("zap")
 		"snipe":
 			if t == null and pt == null: return false
 			var ap: Vector3 = _v(pt) if pt != null else C.aim_at(t)
@@ -868,7 +868,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			else:
 				snipe_hit(t, dmg, false); snipe_through(t)
 				KsU.fx(&"streak", [muzzle_x, muzzle_y, muzzle_z, ap.x, ap.y, ap.z, [4, 3, 1.6], 200, 0.06, 0.25])
-			muzzle_fx(2.2)
+			muzzle_fx("snipe")
 			if possessed: KsU.shake(0.25)
 			_sfx("sniper")
 		"zone":
@@ -876,8 +876,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			if a == null: return false
 			var zz: Dictionary = st.zone
 			var zn: Variant = C.zone({"kind": "lava" if vow == "kazan" else "pillar", "x": a.x, "z": a.z, "r": float(zz.r) * (1.1 if manual else 1.0), "delay": zz.get("delay", 0), "dmg_once": dmg, "burn": zz.get("burn"), "dur": zz.get("dur", 2), "dps": float(zz.get("dps", 0)) * dmg_mul(), "dtype": "fire", "src": self, "st": {}, "fx": fx})
-			KsU.fx(&"glow", [muzzle_x, muzzle_y, muzzle_z, 2, [4, 1.6, 0.4], 0.2])
-			_sfx("cast")
+			muzzle_fx("pillar"); _sfx("cast")
 		"ray":
 			var ap: Vector3 = _v(pt) if pt != null else C.aim_at(t)
 			if bore(): ap = barrel_pt(Vector3(muzzle_x, muzzle_y, muzzle_z).distance_to(ap))
@@ -891,10 +890,10 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 					if fx.get("rayStun"): C.stun(e, fx.rayStun)
 					if fx.get("doom"): C.doom(e, fx.doom, self)
 				if fx.get("reflect") and hits.size(): reflect(hits[hits.size() - 1], dmg)
-			_sfx("ray")
+			muzzle_fx("ray"); _sfx("ray")
 		"sky":
 			var p: Vector3 = Vector3(t.x, t.y, t.z) if t != null else _v(pt)
-			sky_strike(p.x, p.z, dmg, t, manual)
+			sky_call(); sky_strike(p.x, p.z, dmg, t, manual)
 			if fx.get("crossStrike"):
 				var cs: Dictionary = fx.crossStrike
 				for i in int(cs.n):
@@ -938,7 +937,7 @@ func launch_rocket(t: Variant, pt: Variant) -> void:
 		"speed": float(st.speed), "homing": float(st.get("homing", 0)), "dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": st.get("splash", 0), "st": st, "fx": fx, "trail": "rocket", "top_attack": bool(fx.get("topAttack", false)), "range": range_() + 8, "life": 4.0, "dir": bore_dir()})
 	p.splash_frac = 0.7
 	next_muzzle()
-	muzzle_fx(0.7)
+	muzzle_fx("rocket")
 
 func snipe_hit(e: Variant, dmg: float, weak: bool) -> void:
 	if not KsU.alive(e): return
@@ -980,10 +979,10 @@ func glow_col(k: float) -> Array:
 	var v := KsU.lin(str(model.get("palette", {}).get("glow", "#ffcc66")))
 	return [v.x * k, v.y * k, v.z * k]
 
-func muzzle_fx(s: float) -> void:
+## a shot of this kind (KsMuzzle.LOOK) leaves the muzzle; k scales it (a grown tower's is a little bigger)
+func muzzle_fx(kind: String, k := 1.0) -> void:
 	if model.is_empty(): return
-	var d := aim_dir()
-	KsU.fx(&"muzzle", [muzzle_x, muzzle_y, muzzle_z, d.x, d.y, d.z, s, glow_col(3) if branch == "B" else [5, 3, 1.2]])
+	KsMuzzle.fire(kind, Vector3(muzzle_x, muzzle_y, muzzle_z), aim_dir(), k * (1.0 + 0.07 * KsU.gpow(self)), glow_col(3) if branch == "B" else null, poss())
 
 var _shot := false; var flair_t := 0.0; var layer_t := 0.0
 func _sfx(name: String) -> void:
@@ -1034,6 +1033,11 @@ func ascend_fx(k := 1.0) -> void:
 		for i in int(18 * k):
 			var a := randf() * TAU
 			F.add.add(x + cos(a) * 1.8, y + randf() * top, z + sin(a) * 1.8, cos(a) * 2, 3 + randf() * 5, sin(a) * 2, 0.9, 0.22, 0.04, col, 0.9)
+
+## the hammer calls the bolt down: a stroke leaps from its head into the clouds before the great one falls
+func sky_call() -> void:
+	muzzle_fx("sky"); _sfx("skyCall")
+	KsU.fx(&"bolt", [muzzle_x, muzzle_y, muzzle_z, muzzle_x + (randf() - 0.5) * 5, muzzle_y + 26, muzzle_z + (randf() - 0.5) * 5, [2.0, 2.9, 5.2], 0.13, 0.2, 2])
 
 func sky_strike(sx: float, sz: float, dmg: float, tg: Variant, manual: bool, small := false) -> void:
 	var gy := KsU.ground_y(sx, sz)
@@ -1124,6 +1128,7 @@ func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float) -
 	var t: float = _bfx.get(i, 0.0) - dt
 	if t > 0: _bfx[i] = t; return
 	t += 0.055 - 0.018 * heat; _bfx[i] = maxf(0.0, t)
+	if i == 0 and (_bph & 1) == 0: muzzle_fx("beam", 1.0 + 0.5 * heat)   # the mouth it pours from
 	_bph += 1; var pulse := 0.78 + 0.44 * absf(sin(_bph * 0.83 + i))
 	var r := (0.32 + w * 2.0) * pulse * (1 + 0.45 * heat); var bb := (0.8 + 0.35 * pulse) * (1 + 0.25 * heat)
 	KsU.fx(&"beam_ring", [a.x, a.y, a.z, b.x, b.y, b.z, r, [2.4 * bb, (0.75 + 0.55 * heat) * bb, (0.12 + 0.25 * heat) * bb], {"speed": 36 + 14 * heat, "grow": 0.3 + 0.45 * heat, "w": 0.045 + 0.04 * heat}])
@@ -1251,6 +1256,8 @@ func update_orbit(dt: float, manual: bool) -> void:
 				elif manual and P and P.get("wisp_pt") != null: w.state = "go"; w.t = null; w.pt = P.wisp_pt; w.life = 2.0   # batch 47
 				else: tg = KsU.combat().find(x, z, range_(), mode if randf() < 0.5 else "close", {"detect": st.get("detect", false)})
 				if tg != null: w.state = "go"; w.t = tg; w.life = 2.5
+				if w.state == "go":
+					KsMuzzle.fire("wisp", Vector3(w.x, w.y, w.z), aim_dir(), 1.0, w.get("col"), poss()); _sfx("wispGo")
 		elif w.state == "go":
 			var t: Variant = w.t
 			w.life -= dt
@@ -1356,8 +1363,7 @@ func void_bolt(e: Variant, pt: Variant, dmg: float) -> void:
 		KsU.combat().fire({"kind": "void", "x": P.x + dz / l * sd, "y": P.y, "z": P.z - dx / l * sd, "tx": a.x + ((randf() - 0.5) * 0.8 if pt != null else 0.0), "ty": a.y, "tz": a.z + ((randf() - 0.5) * 0.8 if pt != null else 0.0),
 			"target": e, "homing": 7.0 if e != null else 0.0, "speed": 30.0 if sun else 26.0, "dmg": dmg / (1.4 if n > 1 else 1.0), "dtype": "magic", "src": self, "splash": 2.1 if sun else 1.4, "splash_frac": 0.7,
 			"st": {}, "fx": {}, "trail": "void", "manual": pt != null, "range": range_() + 8, "life": 3.0, "scl": 2.4 if sun else 1.8, "spin_v": 7.0, "radius": 0.4})
-	KsU.fx(&"light", [P.x, P.y, P.z, 4, [1.6, 0.4, 3], 0.12])
-	KsU.fx(&"star", [P.x, P.y, P.z, 0, 0, 0, 0.1, 2.6 if sun else 1.4, 0.5, [1.8, 0.5, 3.2], 0.9, null, 0, 0, 0, randf() * 1.5])
+	KsMuzzle.fire("void", P, (a - P).normalized() if a.distance_squared_to(P) > 0.01 else aim_dir(), 1.9 if sun else 1.25, null, poss())
 	recoil = 1
 
 ## lightning called down on bare ground (a hand-aimed chain tower with nobody under the reticle) (V6.2 chainGround)
@@ -1365,7 +1371,7 @@ func chain_ground(pt: Variant) -> void:
 	var q := _v(pt); var gy := KsU.ground_y(q.x, q.z); var T := KsU.gpow(self); var dmg := float(st.dmg) * dmg_mul(); recoil = 1
 	_shot = false
 	if model.out.muzzles.size() > 1: next_muzzle()
-	KsU.fx(&"crackle", [muzzle_x, muzzle_y, muzzle_z, [1.6, 2.6, 4.2], 5, 2.2, 0.12]); KsU.fx(&"bolt", [muzzle_x, muzzle_y, muzzle_z, q.x, gy + 0.1, q.z, [1.6, 2.6, 4.2], 0.17, 0.18, 3])
+	muzzle_fx("zap"); KsU.fx(&"bolt", [muzzle_x, muzzle_y, muzzle_z, q.x, gy + 0.1, q.z, [1.6, 2.6, 4.2], 0.17, 0.18, 3])
 	for i in 3:
 		var a := randf() * TAU; var L := 1.6 + T * 0.5 + randf()
 		var mx := q.x + cos(a) * L * 0.5; var mz := q.z + sin(a) * L * 0.5; var ex := q.x + cos(a) * L; var ez := q.z + sin(a) * L
@@ -1436,6 +1442,7 @@ func update_streams(dt: float, manual: bool) -> void:
 		else:
 			if bore() and not snap_aim(tg, null): continue
 			shoot(st.proj, KsU.combat().lead(tg, muzzle_x, muzzle_y, muzzle_z, sp), sp, dmg, {"pierce": st.get("pierce", 1)})
+		muzzle_fx(str(st.proj), 0.8)
 		if i == 0: _sfx("bow")
 		recoil = 1
 
@@ -1492,7 +1499,7 @@ func throw_trap(pt: Vector3) -> void:
 	if Fx: for i in 8: Fx.chunks.add(muzzle_x, muzzle_y, muzzle_z, (pt.x - muzzle_x) / 0.6 + (randf() - 0.5) * 3, 8, (pt.z - muzzle_z) / 0.6 + (randf() - 0.5) * 3, 0.18, [0.25, 0.24, 0.23], 1.2, 20, 0.2)
 	q.mesh = KsU.call_sys("Units", &"trap_mesh", [self, q])
 	trap_list.append(q)
-	_sfx("trap"); _arm = 1.0
+	muzzle_fx("trap"); _sfx("trap"); _arm = 1.0
 
 # ---------- linked volley (the possessed tower's overdrive turns this one's barrels toward the reticle) ----------
 func volley_fire(dt: float) -> bool:

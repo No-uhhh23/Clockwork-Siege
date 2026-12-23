@@ -474,7 +474,7 @@ func ring_train(ax: float, ay: float, az: float, bx: float, by: float, bz: float
 	for i in n: beam_ring(ax, ay, az, bx, by, bz, (0.16 + 0.07 * i) * (0.55 + 0.6 * p), _mul(col, 0.55 + 0.25 * p), {"delay": i * life * 0.11, "speed": sp, "grow": 0.5 + 0.3 * p, "w": 0.022 + 0.022 * p})
 
 func update_beam_rings(dt: float) -> void:
-	var keep: Array = []; var life := maxf(0.035, dt * 1.5); var N := 10 if k < 0.7 else 16
+	var keep: Array = []; var life := maxf(0.035, dt * 1.5); var N := 12 if k < 0.7 else 26
 	for g in b_rings:
 		g.t += dt
 		if g.t < 0: keep.append(g); continue
@@ -546,11 +546,7 @@ func crackle(x: float, y: float, z: float, col: Array = [1.6, 2.4, 4.0], n := 5,
 	for i in n:
 		var a := randf() * TAU; var e := (randf() - 0.3) * 1.2; var rr := r * (0.5 + randf() * 0.6)
 		var ex := x + cos(a) * cos(e) * rr; var ey := y + sin(e) * rr; var ez := z + sin(a) * cos(e) * rr
-		var pts: Array = []
-		for kq in 5:
-			var t := kq / 4.0; var j := 0.0 if kq == 0 else rr * 0.18
-			pts.append_array([lerpf(x, ex, t) + (randf() - 0.5) * j, lerpf(y, ey, t) + (randf() - 0.5) * j, lerpf(z, ez, t) + (randf() - 0.5) * j])
-		rib.add(pts, 0.05, col, life * (0.6 + randf() * 0.6), true, rr * 0.08)
+		rib.add(_jag([x, y, z, ex, ey, ez], 3, 0.17), 0.038, col, life * (0.6 + randf() * 0.6), true, rr * 0.03)
 	light(x, y, z, 2 + r, col, life, 0.7)
 
 func tracer(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Array = [3, 2.2, 1.2], width := 0.05, life := 0.07, taper := true) -> void:
