@@ -130,7 +130,8 @@ static func wire(H: Node) -> void:
 	on.call("bossSpawn", func(e, _b, _c):
 		if e == null or int(e.get("heart_boss")) > 0: return   # a heart warden announces itself (HeartBoss)
 		var d: Dictionary = e.def if e.get("def") is Dictionary else {}
-		var jp := "A long shadow falls" if str(e.get("id")) == "kagebo" else "A giant comes" if d.get("g") else "Boss"
+		if d.get("g") or str(e.get("id")) == "kagebo": return   # giantIncoming has just said its name, and its bar carries it
+		var jp := "Boss"
 		var nm: String = str(e.bar_name) if str(e.get("bar_name")) != "" else str(d.get("title") if d.get("title") else d.get("name", ""))
 		H.banner(jp, _e(nm), "", "boss"))
 	on.call("titanIncoming", func(L, _b, _c):

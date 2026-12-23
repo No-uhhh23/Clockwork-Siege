@@ -1894,6 +1894,20 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.
   One voice at a time: hidden while First Steps, a tip or the goal line speaks. Add one: a line in DARES, ORDER, `can()`, `_offer`'s need and `_broke`. Test: `tests/dares_test.gd` (`--out=` takes pictures in a window).
 
+## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
+List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
+- scripts/ui/paint.gd draws the HUD's plates, framed bars, ribbons and gems from coloured quads (no textures). `Kit.on_world(c)` puts a soft dark
+  plate under text on the 3D view; no outlines any more (they hollowed the thin letters). `on_world(c, false)`: it already lies on a plate or panel.
+- One castle bar: the strip at the top, jade, red only under 35%. The vitals keep a hidden castle row, only for its hit pulse.
+- Boss bars: scripts/hud/boss_bar.gd. Who has one is looked up every sixth frame. A giant is named by its coming banner, then by its bar.
+- Foe bars are one picture (assets/ui/hud/foe_bar.png), hearts and switches SVGs: all from tools/ui/hud_art.py. Load them with load(), not preload:
+  an autoload that preloads a picture not yet imported doesn't compile on the first start.
+- The three fonts got their own long vowels (tools/ui/font_macrons.py). The tower bar's numbers are the plots' keys (they were the order of building: wrong keys).
+- Measured with 400 hurt foes, headless: HUD step + foe bars 1.69 ms a frame, 1.86 before.
+- Pictures: tests/hud_shots.gd (vulkan; --size=3840x2160, --only=foot,wave,fight,giant,break,tower,castle,menu,pause).
+- Known, older than this work: tests/glitch_hunt.gd --realm=12 --wave=48 --lv=80 --seed=6 finds the captain jumping 1-1.7 m in one step (6 of 6 runs
+  on godot a2686ab), and --realm=8 --wave=35 now and then a dodge under a steep slope.
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+

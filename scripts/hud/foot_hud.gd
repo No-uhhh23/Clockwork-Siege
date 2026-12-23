@@ -11,7 +11,8 @@ var radar: Control
 var badge: PanelContainer
 var lv_l: Label
 var lv_name: RichTextLabel
-var lv_bar: ProgressBar
+var lv_bar: Control
+var _xp := 0.0
 var prompt: RichTextLabel
 var arms: HBoxContainer
 var clickaim: Label
@@ -34,24 +35,24 @@ func _ready() -> void:
 	add_child(radar)
 	# level badge (bottom-left, above the vitals)
 	badge = PanelContainer.new()
-	badge.add_theme_stylebox_override("panel", Kit._box(Color(0.04, 0.03, 0.02, 0.55), Color(1, 0.82, 0.48, 0.4), 1, 22, Vector4(5, 5, 12, 5)))
+	badge.add_theme_stylebox_override("panel", Kit._box(Color(0.04, 0.03, 0.02, 0.72), Color(1, 0.82, 0.48, 0.4), 1, 26, Vector4(6, 5, 20, 5)))
 	var h := Kit.hbox(8)
-	lv_l = Kit.label("1", 15, Color("#1b1205"), Kit.serif_b); lv_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lv_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var coin := PanelContainer.new(); coin.custom_minimum_size = Vector2(30, 30); coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	coin.add_theme_stylebox_override("panel", Kit._box(Color("#d8a33c"), Color("#ffe7a8"), 1, 15, Vector4.ZERO))
+	lv_l = Kit.label("1", 20, Color("#1b1205"), Kit.serif_b); lv_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lv_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var coin := PanelContainer.new(); coin.custom_minimum_size = Vector2(42, 42); coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin.add_theme_stylebox_override("panel", Kit._box(Color("#d8a33c"), Color("#ffe7a8"), 2, 21, Vector4.ZERO))
 	coin.add_child(lv_l)
 	var v := Kit.vbox(4)
-	lv_name = Kit.rich("", 12, Color("#ffe7c2")); lv_name.custom_minimum_size.x = 260
-	lv_bar = Kit.pbar(0.0, Kit.GOLD2, 4)
+	lv_name = Kit.rich("", 17, Color("#ffe7c2")); lv_name.autowrap_mode = TextServer.AUTOWRAP_OFF; lv_name.custom_minimum_size.x = 268
+	lv_bar = Control.new(); lv_bar.custom_minimum_size = Vector2(268, 15); lv_bar.draw.connect(func(): Kit.Paint.bar(lv_bar, Rect2(3, 4, lv_bar.size.x - 6, 7), _xp, 0.0, Color("#e8b84a")))
 	v.add_child(lv_name); v.add_child(lv_bar)
 	h.add_child(coin); h.add_child(v)
 	badge.add_child(h)
-	badge.anchor_top = 1; badge.anchor_bottom = 1; badge.offset_left = 22; badge.offset_top = -150; badge.offset_bottom = -150; badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	badge.anchor_top = 1; badge.anchor_bottom = 1; badge.offset_left = 22; badge.offset_top = -126; badge.offset_bottom = -126; badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(badge)
 	prompt = Kit.on_world(Kit.rich("", 26, Color("#ffe7c2")))
-	prompt.custom_minimum_size.x = 600
+	prompt.autowrap_mode = TextServer.AUTOWRAP_OFF
 	prompt.anchor_left = 0.5; prompt.anchor_right = 0.5; prompt.anchor_top = 0.5; prompt.anchor_bottom = 0.5
-	prompt.offset_left = -300; prompt.offset_right = 300; prompt.offset_top = 150
+	prompt.offset_left = 200; prompt.offset_top = 50   # to the right of the captain: under the crosshair it lay on his back
 	add_child(prompt)
 	arms = Kit.hbox(8)
 	arms.anchor_left = 1; arms.anchor_right = 1; arms.anchor_top = 1; arms.anchor_bottom = 1
@@ -149,14 +150,14 @@ func update(dt: float) -> void:
 		_k.lv = hk
 		var LI: Dictionary = UI.cap_level(xp)
 		lv_l.text = str(LI.lv)
-		lv_bar.value = LI.pct
+		_xp = LI.pct; lv_bar.queue_redraw()
 		var nx := _next_look()
 		var nm: String = Armory.armor_set_name()
-		lv_name.text = nm + ("  [color=#bdb19b][i]new %s look in %d upgrade%s[/i][/color]" % [nx.name, nx.n, "s" if nx.n > 1 else ""] if nx else "")
+		lv_name.text = "[b]%s[/b]" % nm + ("   [color=#cfc2aa]new %s look in %d[/color]" % [nx.name, nx.n] if nx else "")
 		badge.tooltip_text = "Captain level %d · %d / %d XP · cut foes with your own blade to level up" % [LI.lv, int(LI.into), int(LI.need)]
 	# the prompt under the crosshair
 	var pr := ""
-	if not down and C.has_method("interact_what"):
+	if not down and C.has_method("interact_what") and Nb.v("Possess", "active") == null:
 		var w: Dictionary = C.interact_what()
 		match w.kind:
 			"build": pr = "[key]E[/key] Build a tower" if int(Nb.v("Battle", "rights", 1)) > 0 or not Nb.v("Battle", "sword_start", true) else ""
@@ -164,7 +165,7 @@ func update(dt: float) -> void:
 			"castle":
 				pr = "[key]E[/key] Enter the castle"
 				if Nb.do("Castle", "keep_ready", [], false): pr += "     [key]R[/key] Man the keep"
-	if _k.get("pr") != pr: _k.pr = pr; prompt.text = "[center]%s[/center]" % Kit.markup(pr, 26) if pr != "" else ""
+	if _k.get("pr") != pr: _k.pr = pr; prompt.text = Kit.markup(pr, 26)
 	# the weapon in hand
 	var ar: Variant = Nb.gv(C, "arms", null)
 	if ar is Object:
@@ -178,15 +179,15 @@ func update(dt: float) -> void:
 			var box := PanelContainer.new()
 			box.add_theme_stylebox_override("panel", Kit._box(Color(0.055, 0.04, 0.03, 0.72), Color(Kit.GOLD, 0.35), 1, 12, Vector4(8, 6, 12, 6)))
 			var hb := Kit.hbox(8)
-			hb.add_child(Kit.icon(str(S0.get("ico", P.ico)), Color(P.col), 30))
-			var vb := Kit.vbox(0)
-			vb.add_child(Kit.label(str(S0.get("name", P.name)), 13, Kit.PAPER, Kit.serif_b))
+			hb.add_child(Kit.icon(str(S0.get("ico", P.ico)), Color(P.col), 38))
+			var vb := Kit.vbox(0); vb.alignment = BoxContainer.ALIGNMENT_CENTER
+			vb.add_child(Kit.label(str(S0.get("name", P.name)), 18, Kit.PAPER, Kit.serif_b))
 			var nm := str(S0.get("name", P.name))
 			var bits: Array = []
-			if nm != P.name: bits.append(P.name)
+			if nm != P.name and k != "blade": bits.append(P.name)   # (a staff is no katana)
 			if ar.paths().keys().filter(func(q): return Arms.has(q)).size() > 1: bits.append("[key]Z[/key] switch")
 			if bits.size():
-				var sub := Kit.rich("[color=#bdb19b]%s[/color]" % " · ".join(bits), 15); sub.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line, however long
+				var sub := Kit.rich("[color=#bdb19b]%s[/color]" % " · ".join(bits), 16); sub.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line, however long
 				vb.add_child(sub)
 			hb.add_child(vb); box.add_child(hb)
 			arms.add_child(box)

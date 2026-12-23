@@ -151,8 +151,8 @@ func _draw() -> void:
 		if not t.get("form"): continue
 		var p := _at(t.x, t.z)
 		if radar and (p - c).length() > R0 - 3: continue
-		var col := Color("#74d9ff") if t.get("possessed") else Color(0.72, 0.27, 0.2) if t.get("broken") else Color(0.95, 0.9, 0.78)
-		draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), Color(0.08, 0.05, 0.03, 0.9)); draw_rect(Rect2(p - Vector2(2.8, 2.8), Vector2(5.6, 5.6)), col)
+		var col := Color("#ffffff") if t.get("possessed") else Color(0.72, 0.27, 0.2) if t.get("broken") else Color(UI.BRANCH.get(str(Nb.gv(t, "branch", "")), {}).get("color", "#f2e6c7")).lightened(0.25)
+		_tower(p, col)
 	# the castle
 	if not radar or (cc - c).length() < R0 - 5: _keep(cc, 6.5 if radar else 8.0, Color("#ff5a3a") if float(Nb.v("Castle", "hitT", 0.0)) > 0 else Color(1, 0.82, 0.48, 0.85))
 	_loot(c, R0)
@@ -172,6 +172,17 @@ func _draw() -> void:
 		for pg in H.pings:
 			draw_arc(_at(pg.x, pg.z), 4 + pg.t * 10, 0, TAU, 24, Color(pg.col, 1.0 - pg.t / 2.0), 2)
 	_compass(c, R0)
+
+## a tower: a slim pagoda in its branch's colour (barracks, arsenal, magic), so the dial tells what stands where
+const PAGODA := [Vector2(-3, 6), Vector2(-3, 1.5), Vector2(-6, 2.5), Vector2(-3, -1), Vector2(-4.5, -1), Vector2(0, -7), Vector2(4.5, -1), Vector2(3, -1), Vector2(6, 2.5), Vector2(3, 1.5), Vector2(3, 6)]
+static var _pag := {}
+func _tower(p: Vector2, col: Color) -> void:
+	if _pag.is_empty():
+		var a := PackedVector2Array(PAGODA)
+		_pag = {"in": a, "out": Geometry2D.offset_polygon(a, 1.6)[0]}
+	draw_set_transform(p)
+	draw_colored_polygon(_pag.out, Color(0.06, 0.035, 0.02, 0.95)); draw_colored_polygon(_pag["in"], col)
+	draw_set_transform(Vector2.ZERO)
 
 ## the castle: a small keep with two roofs
 func _keep(p: Vector2, r: float, col: Color) -> void:

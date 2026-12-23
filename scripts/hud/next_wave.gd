@@ -60,10 +60,10 @@ func _chip(T: Dictionary, id: String, n: int, great: bool, met: bool) -> Control
 	if not met: r.modulate = Color(0, 0, 0, 0.88)
 	c.add_child(r)
 	if n > 1:
-		var l := Kit.on_world(Kit.label(str(n), 20, Kit.PAPER, Kit.serif_b))
+		var l := Kit.on_world(Kit.label(str(n), 20, Kit.PAPER, Kit.serif_b), false)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.size = Vector2(PX - 2, 26); l.position = Vector2(0, PX - 25)
 		c.add_child(l)
 	if KsData.entry("enemy_defs", id) is Dictionary and KsData.entry("enemy_defs", id).get("traits") is Dictionary and KsData.entry("enemy_defs", id).traits.has("kite"):   # it flies
-		var f := Kit.on_world(Kit.label("▲", 17, Color("#9fe0ff"))); f.position = Vector2(3, -2); c.add_child(f)
+		var f := Kit.on_world(Kit.label("▲", 17, Color("#9fe0ff")), false); f.position = Vector2(3, -2); c.add_child(f)
 	p.add_child(c)
 	return p
