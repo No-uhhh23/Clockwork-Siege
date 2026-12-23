@@ -85,6 +85,7 @@ func fling(e, dx: float, dz: float, dist: float, h: float, o := {}) -> bool:
 	e.s = clampf(e.s + (dx * e.tx + dz * e.tz) * D, 0.0, maxf(0.5, e.path.L - e.wall_off - 3.0))
 	e.lane0 = clampf(e.lane0 + (-dx * e.tz + dz * e.tx) * D, -2.6 - 6.0, 2.6 + 6.0)
 	e.fl_t = T; e.fl_d = T
+	e.hop_t = 0.0; e.hop_cd = maxf(e.hop_cd, T + 0.6)   # a rabbit's own hop ends here: it used to go on in the flight, and he came down on thin air
 	e.fl_r = (-1.0 if randf() < 0.5 else 1.0) * ((1.0 + floorf(randf() * 2.0)) if k >= 1.0 else (1.0 if k > 0.5 else 0.12))
 	if k > 0.5 and k < 1.0 and h < 1.3: e.fl_r *= 0.3
 	e.set_meta("fl_dmg", float(o.get("dmg", 0.0))); e.set_meta("fl_src", o.get("src")); e.set_meta("fl_kill", bool(o.get("kill", false)))
