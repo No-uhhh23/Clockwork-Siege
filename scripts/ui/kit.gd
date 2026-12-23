@@ -99,7 +99,11 @@ static func _variant(t: Theme, name: String, bg: Color, edge: Color, hov: Color,
 # ---------------- builders ----------------
 ## Small text is a size or two bigger than V6.2's: it was drawn for a monitor at arm's length, and the game is also played on a TV
 ## across the room (11 -> 14, 13 -> 15, 15 -> 16; 17 and up unchanged). Every builder below goes through it.
-static func fs(size: int) -> int: return size if size >= 17 else maxi(14, size + (2 if size < 14 else 1))
+## Its letters are drawn ahead of time (KsGlyphs).
+static func fs(size: int) -> int:
+	if size < 17: size = maxi(14, size + (2 if size < 14 else 1))
+	KsGlyphs.need(size)
+	return size
 
 ## Text that stands straight on the 3D view (no panel behind it) gets a dark edge, so it reads on bright grass and sky
 static func on_world(c: Control) -> Control:

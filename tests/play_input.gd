@@ -8,6 +8,7 @@ var C: Node; var G: Node; var P: Node; var B: Node; var K: Node; var H: Node; va
 var fails := 0
 var shots := ""
 var only: Array = []
+var realm := 1
 
 func xd(args: Array) -> void: OS.execute("xdotool", PackedStringArray(args))
 func fr(n := 3) -> void: for i in n: await process_frame
@@ -63,6 +64,7 @@ func _init() -> void:
 	await process_frame
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="): shots = a.substr(8); DirAccess.make_dir_recursive_absolute(shots)
+		if a.begins_with("--realm="): realm = int(a.substr(8))
 		if a.begins_with("--only="): only = Array(a.substr(7).split(","))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main); current_scene = main
@@ -82,7 +84,7 @@ func _init() -> void:
 	for pl in W.plots: pl.open = true
 	B.rights = 9
 	print("start: ", st(), " fps ", Engine.get_frames_per_second())
-	for n in ["castle", "towers", "barracks", "menus", "late"]:
+	for n in ["castle", "towers", "barracks", "menus", "late", "fight"]:
 		if want(n):
 			print(n); await call("t_" + n)
 	print("INPUT PASS" if fails == 0 else "INPUT FAIL (%d)" % fails)
@@ -215,3 +217,42 @@ func t_late() -> void:
 		ok(rad() < wr + 5.0, "stage %d: he reaches the wall (%.1f, wall %.1f)" % [stg, rad(), wr])
 		await key("e"); await secs(0.8); ok(C.in_castle(), "and enters"); await shot("castle_%d" % stg)
 		await key("e"); await secs(0.4); ok(C.ctl and P.active == null, "and leaves"); ok(await turns(), "view turns"); await shot("out_%d" % stg)
+
+## a real fight by hand: Enter calls the wave, he runs to the foes, cuts, dodges, jumps, throws, blocks, changes weapon (Z)
+func t_fight() -> void:
+	if realm > 1: G.dev_enter(realm - 1); await fr(20)
+	if U.choice_open: await key("Escape")
+	var Ar: Node = root.get_node("Arms"); Ar.S()
+	for l in ["blade", "hammer", "axe", "bow", "spear"]: root.get_node("Save").data.arms.got[l] = 1
+	B.between_t = 9999.0
+	await secs(1.5)   # the opening's last fade
+	await key("Return"); await secs(0.5); ok(B.state == "wave", "Enter calls the wave")
+	var E: Node = root.get_node("Enemies"); var k0: int = B.stats.kills; var t0 := Time.get_ticks_msec(); var n := 0; var cuts := 0; var arms := {}
+	var tries := 0; var hops := 0; var jumps := 0; var held := 0; var px := Vector2.ZERO
+	xd(["keydown", "w"])
+	while Time.get_ticks_msec() - t0 < 70000 and B.active:
+		n += 1
+		if U.choice_open: xd(["keyup", "w"]); await shot("choice_%d" % n); await key("1"); await secs(0.3); xd(["keydown", "w"])   # (a card came up: pick the first)
+		var tg = null; var bd := 1e9
+		for e in E.list:
+			var d: float = Vector2(e.x - C.x, e.z - C.z).length() + Vector2(e.x, e.z).length() * 0.5
+			if e.alive and d < bd: bd = d; tg = e
+		if tg and C.ctl and C.mode == "idle":   # the mouse brings the view round to it (0.0022 rad a pixel)
+			var off := angle_difference(C.cam_yaw, atan2(tg.x - C.x, tg.z - C.z)); xd(["mousemove_relative", "--", str(int(clampf(-off / 0.0022, -500, 500))), "0"]); await fr(1)
+			if Vector2(tg.x - C.x, tg.z - C.z).length() < (4.0 if C.arms.is_melee() else 45.0):
+				tries += 1 if C.arms.is_melee() else 0; await btn(1, 0.04); cuts += 1 if C.act != null and C.act.kind == "cut" else 0
+		arms[C.arms.main] = true
+		if n % 11 == 5: xd(["key", "v"]); await fr(2); hops += 1 if C.act != null and C.act.kind == "dodge" else 0
+		if n % 13 == 7: xd(["key", "space"]); await fr(3); jumps += 1 if C.air else 0
+		if n % 17 == 9: xd(["key", "r"])
+		if n % 40 == 30: await btn(3, 0.3)
+		if n % 60 == 59: xd(["key", "z"])
+		if n % 45 == 20: await shot("fight_%d_%d" % [realm, n])
+		held = held + 1 if G._running() and C.mode == "idle" and C.ctl and C.act == null and px.distance_to(Vector2(C.x, C.z)) < 0.02 and tg != null and bd > 12.0 else 0
+		if held == 60: ok(false, "he is held fast"); break
+		px = Vector2(C.x, C.z); await fr(2)
+	xd(["keyup", "w"])
+	ok(B.stats.kills > k0 + 5, "he fells foes by hand (%d), %d rounds, wave %d" % [B.stats.kills - k0, n, B.wave])
+	ok((cuts > 0 or tries < 6) and hops > 0 and jumps > 0, "cuts %d of %d clicks, dodges %d, jumps %d answer their keys" % [cuts, tries, hops, jumps])
+	ok(arms.size() > 1, "Z changes weapon: %s" % [arms.keys()])
+	await shot("fight_%d_end" % realm)

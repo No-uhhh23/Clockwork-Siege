@@ -197,7 +197,7 @@ func step(dt: float) -> void:
 	if _alive <= 0: live = 0
 	if any or _sdirty:
 		_sdirty = false
-		scorch_img.set_data(N, N, false, Image.FORMAT_RG8, scorch_a); scorch_tex.update(scorch_img)
+		scorch_img = Image.create_from_data(N, N, false, Image.FORMAT_RG8, scorch_a); scorch_tex.update(scorch_img)   # a new Image each time: the render thread may still be reading the last (KsGlyphs)
 
 # ---- what each kind of blow leaves -------------------------------------------------------------------------------------------
 ## how far along a tower is (0 a fresh first-tier tower .. 4 a vowed, much-reinforced one)

@@ -44,6 +44,7 @@ func _ready() -> void:
 	preview = preload("res://scripts/ui/preview.gd").new()
 	add_child(preview)
 	apply_scale()
+	KsGlyphs.begin()
 	sync_audio.call_deferred()
 	# the saved fullscreen choice holds from the start (not for tools, nor when the game runs inside the editor's Game tab)
 	if Save.settings().get("fullscreen", false) and not Save.dev_on and not Engine.is_embedded_in_editor(): set_fullscreen(true)
@@ -65,6 +66,7 @@ func ui_scale() -> float: return clampf(float(Save.settings().get("ui", 1)), 0.8
 ## batch 46: Interface size scales the HUD and the menus
 func apply_scale() -> void:
 	get_tree().root.content_scale_factor = ui_scale()
+	KsGlyphs.resized()
 
 func stage_tier(s: int) -> int:
 	var t := 1

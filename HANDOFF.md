@@ -10,7 +10,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **Captain's motion: DONE (Dec 22)**: planted feet, bending knees, a real stride, hips behind his blows (`scripts/captain/cap_body.gd`). See "Captain's motion".
-**Mechanics polish: IN PROGRESS (Dec 23)**: his body against the world is done; thick crowds, lost clicks and a full play-through are next. See "Mechanics polish".
+**Mechanics polish: DONE (Dec 23)**: a solid world, no lost clicks, a glitch-hunting bot over all 12 realms. See "Mechanics polish".
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
 **HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
@@ -797,8 +797,22 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
   thread's lock is taken once, by a small thread of its own (`KsAu.settle_ask` at both ends of a frame, `settle_wait` at the end of the next, before Godot frees
   anything): taken on the main thread it made frames of 10-25 ms with sixty sounds playing (Dec 23). Proof: Godot built with
   AddressSanitizer and a pause put into that spot of the mixer: the captain's walk to a plot fails every time with the old code, never with the new. The pause is
-  artificial, and the two crashes seen in the exported build left no trace, so that they were this bug is very likely, not certain.
+  artificial. A likelier cause of the crashes that were seen: "The render thread and pictures", below.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
+
+## The render thread and pictures: the rare crash (thread "Fix the rare crash in battles", Dec 23)
+
+Surges need the separate render thread (`thread_model=2`), and with it Godot 4.8 crashes now and then ("Index p_index = 0 is out of bounds (size() = 0)", "_copy_on_write()",
+"mem is null", glibc heap errors). Three things in our game set it off, all fixed; stock Godot does it too with nothing but text in new sizes.
+- **Letters.** A text that needs a letter Godot hasn't drawn at that size makes the main thread change the font's picture, while the render thread may be copying it.
+  `scripts/ui/ks_glyphs.gd` (KsGlyphs) draws every letter of every size over the first frames, while the render thread is held between two commands, and pins the window's text
+  scale to one whose letters are complete. **New UI: text made with Kit is safe at any size; add a new size to `KsGlyphs.SIZES` / `TITLES`. Sizes set another way
+  (`add_theme_font_size_override`, `[font_size=]`, `draw_string`, Label3D), new outlines, new symbols and new kanji must be in its lists.** The rules stand at its top.
+- **Our own pictures.** Never change an Image after `ImageTexture.create_from_image` / `update`: make a new Image for every update (Frac, Ground).
+- **`await RenderingServer.frame_post_draw`** goes on *on the render thread*, and the code after it then changes the scene from there. Never use it in the game (UI.preview did, for
+  each card picture). To read a picture back: `UI.preview._read_back`.
+- Check: `tests/glyph_test.gd` (in a window: xvfb-run, opengl3) walks the menus and a battle and fails on any letter, size or symbol that isn't drawn ahead. Run it after any UI work.
+- Proof (stock Godot, opengl3, Separate, the first 14 s of `glyph_test --menus`): the code before crashed in 6 of 24 starts, this one in 0 of 24.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
 
@@ -1697,6 +1711,11 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
   (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
   relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- `tests/play_input.gd -- --only=fight --realm=N`: a real fight through real keys and mouse (Enter, W, clicks, V, Space, R, Z), with pictures (`--shots=`). For many runs at
+  once in the cloud add `--render-thread safe` (the rare text / picture crash shows often there otherwise).
+- A wrecked automaton is out until the next wave and keeps its wounds between rides (`Tower.auto_dead`, `auto_hp`; the port wrote to misspelt names, so it came back whole
+  at once). He may change weapon while driving: the automaton keeps its gun. The camera stays under a bridge with him. Flung rabbits end their hop, so they land on the ground.
+- Cost: his movement 0.13 ms a frame with 400 foes round him. First waves alone (captain_campaign --solo, 8 seeds): held 5 of 8, before 4 of 8, so no harder.
 - A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
 
