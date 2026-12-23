@@ -9,6 +9,7 @@ const CREASE := 38.0
 var T := Transform3D.IDENTITY            # where the next piece goes
 var R := RandomNumberGenerator.new()
 var col := Color.WHITE; var cls := 0; var rough := 0.9; var metal := 0.0; var glow := 0.0; var jit := 0.06
+var plain := false                       # far versions: every box sharp-edged, a quarter of the triangles
 var spin := [Vector4.ZERO, Vector4.ZERO] # ks_deform's CUSTOM0 / CUSTOM1 (cloth that flaps)
 var V := PackedVector3Array(); var M := PackedInt32Array()   # corners, and per triangle the material
 var mats := []
@@ -32,7 +33,7 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, nu := 1, nv := 1) -> v
 
 ## a box with softened edges. at = its centre, s = its size, bv = the bevel (0 = sharp), e = turned by (Euler radians), nu = cuts along each side
 func box(at: Vector3, s: Vector3, bv := 0.03, e := Vector3.ZERO, cut := 0.0) -> void:
-	_new(); var K := T; T = T * Transform3D(Basis.from_euler(e), at); var h := s * 0.5; var b := minf(bv, minf(h.x, minf(h.y, h.z)) * 0.8)
+	_new(); var K := T; T = T * Transform3D(Basis.from_euler(e), at); var h := s * 0.5; var b := 0.0 if plain else minf(bv, minf(h.x, minf(h.y, h.z)) * 0.8)
 	for ax in 3:
 		var u := Vector3.ZERO; var v := Vector3.ZERO; var n := Vector3.ZERO; n[ax] = 1; u[(ax + 1) % 3] = 1; v[(ax + 2) % 3] = 1
 		var hu: float = h[(ax + 1) % 3]; var hv: float = h[(ax + 2) % 3]; var hn: float = h[ax]

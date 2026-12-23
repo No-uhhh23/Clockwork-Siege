@@ -7,6 +7,10 @@ uniform vec3 land_hi = vec3(0.2, 0.35, 0.06);      // sunny swells
 uniform vec3 land_dry = vec3(0.45, 0.38, 0.1);     // dry drifts
 uniform vec3 land_rock = vec3(0.25, 0.22, 0.19);   // what a steep slope lays bare
 uniform float land_k = 0.72;                       // how much of the painted colour gives way
+uniform float cloud_sh = 0.0;                      // how dark a cloud's shadow is
+
+// clouds pass over the land: 1 in the sun .. 1 - cloud_sh under one (soft and wide: read once a corner)
+float ks_cloud(vec2 p) { return 1.0 - cloud_sh * smoothstep(0.50, 0.66, textureLod(land_far, p * 0.0036 + vec2(TIME * 0.0038, TIME * 0.0017), 1.0).a); }
 
 // the colour of the open land at p; painted = V6.2's colour of that spot (its lights and darks still count)
 vec3 ks_land(vec3 painted, vec2 p) {

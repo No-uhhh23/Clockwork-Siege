@@ -284,22 +284,27 @@ func t_boss() -> void:
 
 func t_fling() -> void:   # a hammered foe flies in one arc, and lands on the ground where it then stands
 	E.clear(); B.state = "wave"
-	var worst := 0.0; var land := 0.0; var n := 0
+	var worst := 0.0; var land := 0.0; var n := 0; var who := ""
 	var ids: Array = ids_of("enemy_defs", ["S", "M"]).slice(0, 10)
 	for id in ids:
 		for a in [0.0, 1.6, 3.1, 4.7]:
 			var e = _foe(id, W.paths[0].L * 0.5); _sim(30)
 			if not e.alive or not C.art.fling(e, sin(a), cos(a), 5.0, 1.5): E.clear(); continue
 			n += 1; var p := Vector3(e.x, e.y, e.z); var x0 := p
+			var down := 0
 			for i in 90:
 				_sim(1)
 				if not e.alive: break
 				var q := Vector3(e.x, e.y, e.z)
 				worst = maxf(worst, Vector2(q.x - p.x, q.z - p.z).length()); p = q
-				if e.fl_t <= 0.0: land = maxf(land, absf(e.y - W.ground_y(e.x, e.z)))
+				if e.fl_t > 0.0: continue
+				down += 1
+				if down > 15: break   # (a rabbit hops on by itself later)
+				var off: float = absf(e.y - W.ground_y(e.x, e.z))
+				if off > land: land = off; who = "%s, hop %.2f" % [id, e.hop_t]
 			E.clear()
 	ok(n > 0 and worst < 0.5, "%d flung foes: %.2f m in one step at most" % [n, worst])
-	ok(land < 0.9, "and they come down on the ground (%.2f m off)" % land)
+	ok(land < 0.9, "and they come down on the ground (%.2f m off, %s)" % [land, who])
 
 func ids_of(tb: String, sizes: Array = []) -> Array:
 	var out := []

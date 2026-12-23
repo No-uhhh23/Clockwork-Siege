@@ -31,6 +31,7 @@ func _init() -> void:
 			"far": e = Vector3(-30, 3.0, 40); t = Vector3(-110, 8, 130)
 			"over": e = Vector3(0, 46, -62); t = Vector3(0, 0, 0)
 			"castle": e = Vector3(17, 5, -27); t = Vector3(0, 9, 0)
+			"peak": e = Vector3(-20, 3.0, -50); t = Vector3(-192, 60, -526) if W.region.base == "ash" else Vector3(-90, 9, -190)   # (the fire mountain)
 			"sun": e = Vector3(20, 2.6, 30); t = e + W.sun.global_basis.z * 60.0
 			"water":
 				if W.lakes.size():
@@ -41,6 +42,12 @@ func _init() -> void:
 			"rock":
 				if d.rocks.is_empty(): continue
 				var r: Array = d.rocks[0]; e = Vector3(r[0] * 0.9 + 3.0, 2.2, r[1] * 0.9); t = Vector3(r[0], 1.0, r[1])
+			"country":   # the first thing beyond the banners, seen from the field's side
+				if W.country.is_empty(): continue
+				var q: Array = W.country[-2 if W.country.size() > 1 else 0].pts[0]; var n := Vector2(q[0], q[2]).normalized(); t = Vector3(q[0], 1.2, q[2]); e = Vector3(q[0] - n.x * 11.0 + n.y * 4.0, 2.4, q[2] - n.y * 11.0 - n.x * 4.0)
+			"home":
+				var hs: Array = W.map.props.filter(func(p): return p.kind in ["house", "hut", "ruinhouse"]); if hs.is_empty(): continue
+				var q: Array = hs[0].pts[0]; var n := Vector2(q[0], q[2]).normalized(); t = Vector3(q[0], 1.6, q[2]); e = Vector3(q[0] - n.x * 13.0 + n.y * 5.0, 3.0, q[2] - n.y * 13.0 - n.x * 5.0)
 			"grove":
 				if d.groves.is_empty(): continue
 				var g: Array = d.groves[0]; var u := Vector2(g[0], g[1]).normalized(); var p := Vector2(g[0], g[1]) - u * (float(g[2]) + 8.0); e = Vector3(p.x, 2.6, p.y); t = Vector3(g[0], 3.0, g[1])
