@@ -1090,7 +1090,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   + a 33^3 colour-correction LUT that holds V6.2's whole composite (exposure, ACES Narkowicz, sat, vibrance, split tone, contrast,
   tint, lift); bloom off (Noah, batch 47). Ink outlines (shaders/fx/ink.gdshader, depth 2nd difference, medium+ tiers, setting
   `outlines`), screen overlays (shaders/fx/screen.gdshader: vignette, grain; `FX.look.possess / over / hurt / flash / fade / desat`
-  like V6.2's R.uni). Lights: V6.2 used three r149 LEGACY units, so sun energy = sunI and ambient = hemi + env exactly (the old
+  like V6.2's R.uni; `flash` and `hurt` are raised by an event and fade by themselves in KsLook._process, in real time, also on
+  pause: until Dec 23 nothing lowered them, so one overdrive washed the picture out for good; `tests/flash_test.gd`). Lights: V6.2 used three r149 LEGACY units, so sun energy = sunI and ambient = hemi + env exactly (the old
   sunI*0.55 / hemiI*0.9 fudge is gone); the sky's cubemap pass is V6.2's studio env (R.buildEnv) for reflections + sky light.
   Every lit V6.2 shader has `light()` from shaders/ks_cel.gdshaderinc (cel ramp, cool fill, rolled-off GGX, warm rim); the captain
   uses `hero` (CapRig sets a hero material: softer ramp, warm terminator band, stronger rim, heroGrade).
