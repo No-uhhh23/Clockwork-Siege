@@ -195,6 +195,13 @@ func update(dt: float) -> void:
 ## the crosshair of a ranged weapon: red over a foe within reach, and the slow ones' reload
 func _gun(C: Node) -> void:
 	var ar: Variant = Nb.gv(C, "arms", null)
+	var pa: Variant = Nb.gv(C, "pa", null)
+	if pa is Object and pa.on():   # the automaton's gun, bow, stars or spells
+		_gun_up = true
+		_rl = 1.0 if 1.0 / pa.per() > 2.6 else clampf(1.0 - pa.fireT / pa.per(), 0.0, 1.0)
+		_tick += 1
+		if _tick % 4 == 0: _on = pa.aim_at().e != null
+		return
 	if not (ar is Object) or Nb.gv(C, "pilot", null) != null or ar.is_melee(): _on = false; _rl = 1.0; _gun_up = false; return
 	_gun_up = true
 	var RS: Dictionary = ar.ranged_stats()
