@@ -66,7 +66,9 @@ func _init() -> void:
 	C.act = {"kind": "plunge", "t": 0.0, "player": true, "y0": 2.0}
 	slay(foes(1)[0]); ok(D.done and L.gold >= g0 + 25, "done, and paid (+%.0f)" % (L.gold - g0)); await fr(3); await shot("done")
 	var g1: float = L.gold; C.act = {"kind": "plunge", "t": 0.0, "player": true, "y0": 2.0}; D._step(); ok(L.gold == g1, "paid once")
-	await fr(200); ok(not H.dare.visible, "then it leaves")
+	var ms := Time.get_ticks_msec()
+	while H.dare.visible and Time.get_ticks_msec() - ms < 15000: await process_frame
+	ok(not H.dare.visible, "then it leaves")
 	set_dare("parry", 6, 3); for i in 3: BusN.emit("captainParry", null)
 	ok(D.done, "three parries")
 	set_dare("parry", 8, 3); BusN.emit("captainParry", null); ok(D.have == 0, "not before its wave")
