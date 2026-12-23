@@ -6,11 +6,11 @@ extends SceneTree
 ## Vertex layout: COLOR = sRGB colour, a = baked shade. NORMAL = the light's normal. UV = atlas / bark. UV2 = a card's corner (model units), 0 on solids.
 ##   CUSTOM0 = (what: 0 bark, 1 card that faces the camera, 2 leaf shape as modelled, 3 smooth core), phase 0..1, how far it sways, glow)
 
-const VARIANTS := {"sakura": 3, "pine": 3, "maple": 3, "ginkgo": 2, "bamboo": 2, "jtree": 3, "palm": 2, "fern": 2, "snowpine": 3, "deadtree": 3, "burnt": 2, "shrub": 3, "grass": 3}
+const VARIANTS := {"sakura": 3, "pine": 3, "maple": 3, "ginkgo": 2, "bamboo": 2, "jtree": 3, "palm": 2, "fern": 2, "snowpine": 3, "deadtree": 3, "burnt": 2, "shrub": 3, "grass": 3, "reed": 2, "lily": 2}
 const REGIONS := {
-	"spring": ["sakura", "pine", "bamboo", "shrub", "grass"], "autumn": ["maple", "ginkgo", "pine", "shrub", "grass"],
-	"jungle": ["jtree", "palm", "fern", "bamboo", "grass"], "winter": ["snowpine", "deadtree", "grass"],
-	"ruins": ["pine", "deadtree", "shrub", "grass"], "volcano": ["burnt", "grass"],
+	"spring": ["sakura", "pine", "bamboo", "shrub", "grass", "reed", "lily"], "autumn": ["maple", "ginkgo", "pine", "shrub", "grass", "reed"],
+	"jungle": ["jtree", "palm", "fern", "bamboo", "grass", "reed", "lily"], "winter": ["snowpine", "deadtree", "grass", "reed"],
+	"ruins": ["pine", "deadtree", "shrub", "grass", "reed", "lily"], "volcano": ["burnt", "grass"],
 }
 enum { BLOSSOM, NEEDLE, MAPLE, GINKGO, BROAD, BAMBOO, FROND, BLADES }
 
@@ -30,7 +30,7 @@ func _init() -> void:
 			if only.size() and not only.has(k): continue
 			var line := "%s/%s" % [r, k]
 			for v in VARIANTS[k]:
-				for f in ([false] if k in ["grass", "shrub"] or (k == "bamboo" and r == "spring") else [false, true]):
+				for f in ([false] if k in ["grass", "shrub", "reed", "lily"] or (k == "bamboo" and r == "spring") else [false, true]):
 					R.seed = hash(k) + v * 101; far = f; vr = v
 					_clear(); call("_" + k); _save("res://assets/world/props/%s/%s_%d%s.res" % [r, k, v, "@far" if f else ""])
 					line += "  %d%s:%d" % [v, "f" if f else "", I.size() / 3]
@@ -283,6 +283,26 @@ func _burnt() -> void:   # a charred trunk, split open, still burning inside
 	for i in (3 if not far else 1):   # embers in the split
 		var a := i * 2.1; var o := Vector3(cos(a), 0, sin(a)); var s := []; for k in 4: var q: Vector3 = tr[mini(k, tr.size() - 1)]; s.append(q + Vector3(0, 0.25, 0) + o * lerpf(0.24, 0.15, k / 3.0))
 		tube(s, 0.035, 0.008, col("#ff7a24"), col("#ff4a10"), 4, 0.0, 3.0, 0.0, 1.0)
+
+func _reed() -> void:   # cattails with their feet in the water
+	var L: Array = {"spring": ["#466f34", "#8aa84c", "#6b4326"], "jungle": ["#2f6a2c", "#7aa844", "#6b4326"], "autumn": ["#8a7434", "#d0b25a", "#6e3f22"], "winter": ["#8f8262", "#cdbf98", "#8a6a48"], "ruins": ["#66703a", "#a8a65c", "#5e4028"]}[reg]
+	for i in 10 + vr * 3:
+		var a := i * 2.39996 + rf(-0.3, 0.3); var o := Vector3(cos(a), 0, sin(a)) * 0.11 * sqrt(i + 1.0); strip(o + Vector3(0, -0.4, 0), Vector3(cos(a), rf(3.5, 7.0), sin(a)), rf(1.3, 2.0), 0.04, 0.5, 4, -1, col(L[0]), col(L[1]).lerp(col(L[0]), rf(0, 0.4)), 0.7, 0.2)
+	for i in 4 + vr:
+		var a := i * 2.1 + 0.4; var q := rf(0.08, 0.3); var h := rf(1.35, 1.85); var t := Vector3(cos(a) * q * 1.5, h, sin(a) * q * 1.5); tube([Vector3(cos(a) * q, -0.4, sin(a) * q), t], 0.013, 0.010, col(L[0]), col(L[1]), 3)
+		tube([t + Vector3(0, -0.02, 0), t + Vector3(0, 0.02, 0), t + Vector3(0, 0.24, 0), t + Vector3(0, 0.28, 0)], 0.042, 0.036, col(L[2]), shade(col(L[2]), 1.25), 6); tube([t + Vector3(0, 0.27, 0), t + Vector3(0, 0.42, 0)], 0.008, 0.003, col(L[1]), col(L[1]), 3)
+
+func _lily() -> void:   # pads on the water, a lotus among them
+	for i in 6 + vr * 2:
+		var a := i * 2.39996 + rf(-0.2, 0.2); var c := Vector3(cos(a), 0, sin(a)) * 0.36 * sqrt(i + 0.3) * rf(0.95, 1.15) + Vector3(0, 0.02 + 0.004 * i, 0); var r := rf(0.2, 0.36); var cut := rf(0, TAU); var b := P.size(); var g: Color = pick(["#4c8a3c", "#5f9c44", "#3f7a38"])
+		_v(c, Vector3.UP, shade(g, 0.8), Vector2.ZERO, Vector2.ZERO, 3.0, 0.5, 0.0)
+		for k in 14: var e := cut + 0.22 + k / 13.0 * (TAU - 0.44); _v(c + Vector3(cos(e) * r, 0.018, sin(e) * r), Vector3(cos(e) * -0.25, 1, sin(e) * -0.25), shade(g, 1.15 if k % 2 == 0 else 1.0), Vector2.ZERO, Vector2.ZERO, 3.0, 0.5, 0.0)
+		for k in 13: I.append_array([b, b + 1 + k, b + 2 + k])
+	for f in 1 + vr:
+		var c := Vector3(0.42 - f * 0.9, 0.1, 0.25 + f * 0.3); var pk := col(["#f7b6cf", "#fff2f4"][f % 2])
+		for ring in 3:
+			for k in 7 - ring: var a := (k + ring * 0.5) / (7.0 - ring) * TAU; strip(c + Vector3(0, -0.03 + ring * 0.02, 0), Vector3(cos(a), 0.55 + ring * 0.8, sin(a)), 0.21 - ring * 0.03, 0.055, -0.6, 2, -1, shade(pk, 0.86), pk, 0.05, 0.4)
+		puff(c + Vector3(0, 0.05, 0), Vector3(0.035, 0.03, 0.035), BLOSSOM, ["#f2c94a"], 0, 0.1, c, col("#f2c94a"))
 
 func _grass() -> void:   # what stands taller than the meadow: seed grass, wild flowers, reeds
 	var L: Dictionary = {"spring": {"a": "#4d7a34", "b": "#8fb350", "s": "#d9cf96", "f": ["#ff8fb4", "#ffffff", "#ffd75e", "#c79bff"]}, "autumn": {"a": "#7c7a34", "b": "#c9b052", "s": "#f3e6c4", "f": ["#e4482c", "#f6b23c", "#e4482c", "#fff0d0"]}, "jungle": {"a": "#2f6626", "b": "#6fa43e", "s": "#c9d48a", "f": ["#ff7a3c", "#ffcf4a", "#ff5a78", "#ffffff"]},

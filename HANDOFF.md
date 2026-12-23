@@ -1665,6 +1665,23 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - **Pictures**: `tests/visual_tour.gd` (see its header; `--cost` = what a view costs, part by part). In the cloud set compress/mode=0 in the .import files of
   assets/world/flora first, in a COPY of the project: llvmpipe unpacks BC7 in software and is 5x slower with it (cost figures too).
 - Cost (cloud, realm 1 walking view, high): 667k triangles against 446k before, picture time x1.6 in software. Not yet measured on the RTX 3060 Ti.
+- **Water, ice, lava** (items 44-56): `World._build_water()` makes the surface (UV = metres along / across the current, UV2.x = its speed); `ks_water.gdshader` reads
+  depth for shallows, foam and bottom; `water.png` from tools/world/water_tex.py. `World._dress_shores()` adds reeds, lilies, stones. Lava banks get small lights.
+- **Sky** (57-62): `World.SKY` holds each realm's weather. `cloud_bank.png` (tools/world/cloud_bank_tex.py) stores the surface direction of heaped clouds, so every
+  realm's sun lights them; `clouds.png` (cloud_tex.py) is the thin high layer, the moon's seas and the smoke. The cubemap pass (reflections) is untouched.
+- **Mountains, volcano** (63-66): `tools/world/peaks.gd` -> assets/world/peaks; `World._build_peaks()` + `World.PEAKS`; nodes are still called `ridge_*` (the story finds
+  them by that name). Far land uses its own fog (`World.air()`, `haze_k.z` = the most it hides), so hills no longer turn into flat paper. Smoke: ks_plume.
+- **Cloud shadows** (67): `ks_cloud()` in ks_land.gdshaderinc, once a corner, on ground and grass. Last number but two in `World.SKY`.
+- Basalt throws the shadow of its `@far` mesh. Cost against the old build (cloud, high): realm 1 looking out 656 / 650 ms, realm 12 at the lava 518 / 547 ms.
+- The opening story sets sky, clouds, mountains and far fog itself (`story_set.gd`): check `tests/story_shot.gd` after changing any of them.
+
+- **Buildings and works** (68-79): all in `tools/world/scenery.gd` (PAL = what each realm builds with), drawn by the towers' material. Houses, huts, ruins, lanterns
+  stand where V6.2 put them (raised so no wall is buried on a slope). `World._build_works()` places bridges (16 m mesh, stretched; its deck is `deck_y`'s curve) and the
+  banners; `_plot_marker` the stone pads with their bronze wheel (`plot.gear`, a child of `plot.pad`, turns when the plot is open); `_build_country()` + `COUNTRY` put shrine
+  gates, fields, wells, carts, wrecked war machines beyond the banners, off roads and water. They are solid through `World.country` (KsSolids).
+- Far versions (`@far`) have no bevels (Kit.plain) and are also what throws a house's or ruin's shadow. `tests/scenery_shot.gd` shows pieces side by side.
+- V6.2's glbs for props are gone; `export_world.js` must not write assets/world/props again. world.glb still holds V6.2's bridges, banners and pads: World frees them.
+
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
 trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.

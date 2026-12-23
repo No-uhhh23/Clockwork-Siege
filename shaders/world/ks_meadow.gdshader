@@ -46,6 +46,7 @@ void vertex() {
 		vec3 gcol = ks_land(mA.rgb * mA.rgb, mW), tip = mix(gcol * mix(1.0, 1.35, COLOR.g), u_mt.rgb, u_mt.w * 0.6);
 		tip *= 0.88 + 0.24 * gust;
 		v_col = COLOR.b > 0.5 ? (COLOR.r < 0.7 ? vec3(0.95, 0.62, 0.12) : u_mf.rgb * (0.8 + 0.4 * fract(o.w * 713.0))) : mix(gcol * 0.62, tip, COLOR.r);
+		v_col *= ks_cloud(mW);
 	}
 	NORMAL = vec3(0.0, 1.0, 0.0);   // both sides of a blade are lit like the ground it stands on
 }

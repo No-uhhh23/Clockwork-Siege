@@ -83,8 +83,7 @@ const OUT = process.argv[2], ONLY = process.argv.slice(3).map(Number);
     fs.writeFileSync(`${d}/h_far.bin`, Buffer.from(r.far, 'base64'));
     for (const g of r.grids) fs.writeFileSync(`${d}/${g.name}.bin`, Buffer.concat([Buffer.from(g.h, 'base64'), Buffer.from(g.c, 'base64')]));
     fs.writeFileSync(`${d}/world.json`, JSON.stringify(r.meta));
-    const pd = `${OUT}/assets/world/props/${r.meta.region}`; fs.mkdirSync(pd, { recursive: true });
-    for (const [k, g] of Object.entries(r.propGlb)) if (!done.has(r.meta.region + k)) { fs.writeFileSync(`${pd}/${k}.glb`, Buffer.from(g, 'base64')); done.add(r.meta.region + k); }
+    // (props are built by tools/world/flora.gd and scenery.gd since Dec 23: V6.2's are not written any more)
     console.log(i, r.meta.id, r.meta.region, 'glb', (Buffer.from(r.glb, 'base64').length / 1e6).toFixed(2) + 'MB', 'props', r.meta.props.map(q => q.key + ':' + q.pts.length).join(' '), 'skip', r.meta.skipped.join(','));
   }
   await b.close();
