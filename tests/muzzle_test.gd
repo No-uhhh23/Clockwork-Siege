@@ -47,6 +47,7 @@ func _init() -> void:
 	root.get_node("Bus").on("towerFire", func(_a = null, _b = null, _c = null): fired += 1)
 	for i in 10: await process_frame
 	var Sv: Node = root.get_node("Save"); Sv.data.story = {"seen": 1, "lessons": 1, "done": 1, "n": 9}; Sv.settings().hints = false; Sv.settings().tips = false
+	if shots == "": Sv.settings().quality = "high"; root.get_node("Perf").apply_settings()   # (Lite skips a third of the marks)
 	G.dev_enter(0)
 	for i in 10: await process_frame
 	if G.story.on: G.story.finish()
@@ -82,7 +83,9 @@ func _init() -> void:
 			S._q.clear(); var heard := {}; var struck := 0; var lit := -1; var flash := 0; var t_shot := 0
 			fired = 0
 			for i in 300:
-				KsMuzzle.count = 0; pin(); E.update(0.0166); pin()
+				KsMuzzle.count = 0; pin()
+				if foe: foe.set_meta("fx_t", -9.0)   # (FX.impact's 0.07 s is real time; the test runs far faster)
+				E.update(0.0166); pin()
 				if mode == "hand":
 					var cam := root.get_camera_3d(); var q := Vector3(gx, W.ground_y(gx, gz) + (KsU.center(foe) if foe else 0.0), gz)
 					if cam:
