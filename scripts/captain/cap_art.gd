@@ -24,6 +24,7 @@ var fury_t := -9.0
 var rage_t := 0.0
 var whirl_cd := 0.0
 var fly_ax := []
+var fly_buf := -9.0   # a cut clicked while the axes are out: it falls as they come back
 var fis := []
 var riposte_t := 0.0
 var wave_mesh: CapWaves
@@ -673,6 +674,10 @@ func catch_axes(quiet: bool) -> void:
 		if C.rig.weaponL: C.rig.weaponL.visible = true
 	if quiet: return
 	riposte_t = maxf(riposte_t, 1.1)   # the next cut after the catch is a sure one
+	if C.sim_t - fly_buf < 0.5 and C.ctl and (C.act == null or C.act.kind == "pose"):
+		C.start_cut(true, C.cam_yaw)
+		if C.act: C.act.fresh = false
+	fly_buf = -9.0
 	add_fury(6.0)
 	C.snd("capAxeCatch", { possessed = true, x = C.x, z = C.z }); C.view_kick(0.5, 0.0, 0.0, 1.0); C.fx(&"sparks", [C.x, C.y + 1.8, C.z, 10, 5, [3.6, 3, 1.6], 0.3, 0.07]); _shake(0.12)
 

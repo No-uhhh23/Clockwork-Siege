@@ -1,0 +1,308 @@
+extends SceneTree
+## Bodies against the world and each other, in the real game with real numbers: the captain driven through inp (as the keyboard does)
+## against rocks, groves, towers, walls, foes, bosses and the edge of the world; knocked about; jumping; foes and troops overlapping.
+##   godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd [-- --realm=1] [--only=rocks,edge,...] [--report: measure only]
+## Prints ok / FAIL a line and PHYSICS PASS / FAIL.
+const DT := 1.0 / 60.0
+var C: Node; var G: Node; var B: Node; var W: Node; var E: Node; var Cs: Node; var U: Node; var T: Node
+var fails := 0
+var only: Array = []
+var mi := 0
+
+func ok(c: bool, what: String) -> void:
+	print("  ok   " if c else "  FAIL ", what)
+	if not c: fails += 1
+func idle() -> void:
+	C.inp.move = Vector2.ZERO; C.inp.sprint = false; C.inp.atk = false; C.inp.aim = false; C._clear_hits()
+func put(x: float, z: float, yaw: float) -> void:
+	C.x = x; C.z = z; C.y = C.ground_y(x, z); C.vy = 0.0; C.air = false; C.mvx = 0.0; C.mvz = 0.0; C.kbx = 0.0; C.kbz = 0.0
+	C.act = null; C.cam_yaw = yaw; C.yaw = yaw; C._inside = false; C.mode = "idle"; C.ctl = true; C.hp = C.hp_max; C.dash_cd = 0.0; C.move._p_t = -1.0; idle()
+func step(n := 1) -> void:
+	for i in n: C.step(DT, DT)
+func at() -> Vector2: return Vector2(C.x, C.z)
+
+func _init() -> void:
+	await process_frame
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="): only = Array(a.substr(7).split(","))
+		if a.begins_with("--realm="): mi = int(a.substr(8)) - 1
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main); current_scene = main
+	for i in 4: await process_frame
+	for q in [["C", "Captain"], ["G", "Game"], ["B", "Battle"], ["W", "World"], ["E", "Enemies"], ["Cs", "Castle"], ["U", "Units"], ["T", "Towers"]]: set(q[0], root.get_node(q[1]))
+	var S := root.get_node("Save"); S.data.story = {"seen": 1, "lessons": 1, "done": 1, "n": 9}; S.settings().hints = false; S.settings().tips = false; S.settings().intros = false
+	S.data.unlocked = 12
+	G.start_battle(mi)
+	for i in 4: await process_frame
+	if G.story.on: G.story.finish()
+	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
+	if not C.alive(): C.spawn()
+	seed(7)
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks"]:
+		if only.is_empty() or n in only:
+			print(n); call("t_" + n)
+	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
+	quit(1 if fails else 0)
+
+## run him at a round solid from 8 sides; the deepest he gets into it, the biggest one-frame jump, and whether he ends up past it
+func _ram(cx: float, cz: float, r: float) -> Dictionary:
+	var deep := 0.0; var jump := 0.0; var stuck := 0
+	for k in 8:
+		var a := k * TAU / 8.0 + 0.13
+		put(cx + sin(a) * (r + 5.0), cz + cos(a) * (r + 5.0), a + PI)
+		C.inp.move = Vector2(0, 1); C.inp.sprint = true
+		for i in 150:
+			var p := at(); step(); C.inp.move = Vector2(0, 1); C.inp.sprint = true
+			jump = maxf(jump, at().distance_to(p)); deep = maxf(deep, r - at().distance_to(Vector2(cx, cz)))
+		if at().distance_to(Vector2(cx, cz) + Vector2(sin(a), cos(a)) * (r + 5.0)) < 6.0: stuck += 1
+	return {"deep": deep, "jump": jump, "stuck": stuck}
+
+func t_rocks() -> void:
+	var worst := {"deep": 0.0, "jump": 0.0, "stuck": 0}
+	for s in W.rock_solids:
+		var q := _ram(s[0], s[1], s[2] * 0.9)
+		for k in q: worst[k] = maxf(worst[k], q[k])
+	ok(worst.deep < 0.25, "he does not run through rocks (%.2f m in at worst)" % worst.deep)
+	ok(worst.jump < 0.45, "and is not thrown off them (%.2f m in a frame at most)" % worst.jump)
+
+func t_groves() -> void:   # trees, houses, ruins, basalt
+	var n := 0; var worst := 0.0; var jump := 0.0; var seen := {}; var cells: Dictionary = W.solids._g if W.get("solids") else {}
+	for c in cells:
+		for o in cells[c]:
+			if o[8] or seen.has(o) or n >= 60: continue
+			seen[o] = 1; n += 1
+			for k in 6:
+				var a := k * TAU / 6.0 + 0.2; put(o[0] + sin(a) * (o[9] + 4.0), o[1] + cos(a) * (o[9] + 4.0), a + PI); step(30)   # (out of whatever stands there)
+				for i in 70:
+					var p := at(); C.inp.move = Vector2(0, 1); C.inp.sprint = true; step(); jump = maxf(jump, at().distance_to(p))
+					var d := at() - Vector2(o[0], o[1])
+					if o[3] == 0.0: worst = maxf(worst, o[2] - d.length())
+					else: worst = maxf(worst, minf(o[2] - absf(d.x * o[4] - d.y * o[5]), o[3] - absf(d.x * o[5] + d.y * o[4])))
+	ok(n > 0, "trees, ruins and houses are solid things (%d tried of %d)" % [n, W.solids.trunks])
+	ok(worst < 0.05 and jump < 0.45, "he does not run through them (%.2f m in, %.2f m a frame at worst)" % [worst, jump])
+
+func t_dash() -> void:   # the fastest moves stop at a tower, a boulder and the wall instead of coming out behind them
+	var s: Array = W.rock_solids[0]; var bad := 0
+	for k in 8:
+		var a := k * TAU / 8.0; put(s[0] + sin(a) * (s[2] + 1.5), s[1] + cos(a) * (s[2] + 1.5), a + PI)
+		C.release_iai({"charge": 1.0, "player": true, "t": 1.0}) if C.act == null else null
+		for i in 40: step(); if at().distance_to(Vector2(s[0], s[1])) < s[2] * 0.9 - 0.02: bad += 1; break
+		if at().distance_to(Vector2(s[0], s[1])) < s[2] * 0.9: bad += 1
+	ok(bad == 0, "the iai draw does not pass through a boulder (%d of 8)" % bad)
+	bad = 0
+	var wr: float = Cs.wall_r()
+	for k in 8:
+		var a := k * TAU / 8.0 + 0.2; put(sin(a) * (wr + 2.0), cos(a) * (wr + 2.0), a + PI)
+		C.release_iai({"charge": 1.0, "player": true, "t": 1.0}); step(40)
+		if at().length() < wr + 0.6 or at().normalized().dot(Vector2(sin(a), cos(a))) < 0.3: bad += 1
+	ok(bad == 0, "nor through the castle (%d of 8)" % bad)
+
+func t_bridge() -> void:
+	if W.bridges.is_empty(): print("  (no bridge here)"); return
+	var under := 0.0; var pop := 0.0
+	for b in W.bridges:
+		for dir in [1.0, -1.0]:
+			put(b.x - b.ax * dir * (b.half + 6.0), b.z - b.az * dir * (b.half + 6.0), atan2(b.ax * dir, b.az * dir))
+			for i in 60 * 6:
+				var y0: float = C.y; C.inp.move = Vector2(0, 1); step(); pop = maxf(pop, absf(C.y - y0))
+				if W.bridge_at(C.x, C.z, -0.3): under = maxf(under, W.deck_y(b, C.x, C.z) - C.y)
+				if (at() - Vector2(b.x, b.z)).dot(Vector2(b.ax, b.az)) * dir > b.half + 5.0: break
+	ok(under < 0.1, "he crosses bridges on their decks (%.2f m under at worst)" % under)
+	ok(pop < 0.5, "and steps on and off them (%.2f m in a frame)" % pop)
+
+func t_pads() -> void:
+	var on := 0; var n := 0
+	for pl in W.plots:
+		if pl.tower != null: continue
+		n += 1; var a := atan2(pl.x, pl.z); put(pl.x + sin(a) * 6.0, pl.z + cos(a) * 6.0, a + PI)
+		for i in 90: C.cam_yaw = atan2(pl.x - C.x, pl.z - C.z); C.inp.move = Vector2(0, 1); C.inp.jump_hit = i == 40 and C.y < pl.y - 0.6; step(); if at().distance_to(Vector2(pl.x, pl.z)) < 0.6: break
+		idle(); step(30)
+		if absf(C.y - pl.y) < 0.08: on += 1
+		else: print("    pad ", pl.i, " (", pl.x, ", ", pl.z, ") y ", pl.y, ": he is at ", at(), " y ", C.y)
+	ok(on == n, "he stands on empty plots' pads, not in them (%d of %d)" % [on, n])
+
+func t_ring() -> void:   # a grown castle's outer ring: over it in a leap, never through it
+	var S := root.get_node("Save"); S.data.castle.lv = S.data.castle.get("lv", {})
+	G.dev_enter(mi)
+	G.dev.act("stg", ["=25"])
+	if C.player_input: C.player_input = false
+	C.set_process(false); G.set_physics_process(false); root.get_node("UI").clear()
+	Cs.P.works.walls = 8; Cs.rebuild_perim(true)
+	ok(Cs.sec.size() == 8 and Cs.sec[0].on, "stage 25 has an outer ring")
+	if Cs.sec.is_empty(): return
+	var over := 0; var low := 9.0; var R: float = Cs.outer_r()
+	for k in 8:
+		var a := k * TAU / 8.0 + 0.1; put(sin(a) * (R + 5.0), cos(a) * (R + 5.0), a + PI)
+		var r0 := at().length()
+		for i in 120:
+			C.inp.move = Vector2(0, 1); step(); var r := at().length()
+			if (r0 - R) * (r - R) <= 0.0 and r0 != r: low = minf(low, C.y - Cs.y)
+			r0 = r
+		if at().length() < R: over += 1
+	ok(over == 8 and low > 1.6, "he vaults it from every side (%d of 8, %.2f m up at its middle)" % [over, low])
+
+func t_towers() -> void:
+	var pl = W.plots[0]
+	pl.open = true; B.rights = 9; root.get_node("Loot").gold = 1e6
+	if pl.tower == null: G.raise_tower(pl, "yagura")
+	ok(pl.tower != null, "a tower stands")
+	if pl.tower == null: return
+	var q := _ram(pl.x, pl.z, 3.0)
+	ok(q.deep < 0.2 and q.jump < 0.45, "a tower is solid (%.2f m in, %.2f m a frame)" % [q.deep, q.jump])
+	put(pl.x + 3.3, pl.z, 0.0); C.kbx = -14.0
+	var d := 0.0
+	for i in 40: step(); d = maxf(d, 3.0 - at().distance_to(Vector2(pl.x, pl.z)))
+	ok(d < 0.1, "knocked into a tower he stops at it (%.2f m in)" % d)
+
+func t_wall() -> void:
+	var wr: float = Cs.wall_r(); var d := 0.0
+	for k in 12:
+		var a := k * TAU / 12.0; put(sin(a) * (wr + 1.2), cos(a) * (wr + 1.2), a)
+		C.kbx = -sin(a) * 16.0; C.kbz = -cos(a) * 16.0
+		for i in 40: step(); d = maxf(d, wr + 0.7 - at().length())
+	ok(d < 0.1, "knocked against the castle wall he stays outside (%.2f m in)" % d)
+
+func t_edge() -> void:
+	var far := 0.0
+	for k in 12:
+		put(sin(k * TAU / 12.0) * 60.0, cos(k * TAU / 12.0) * 60.0, k * TAU / 12.0)
+		for i in 60 * 25: C.inp.move = Vector2(0, 1); C.inp.sprint = true; step()
+		far = maxf(far, at().length())
+	ok(far < 160.5, "he can not run off the map (%.0f m out after 25 s)" % far)
+
+func t_ground() -> void:   # over hill and bank, all round: the feet follow the ground without a pop, up or down
+	var up := 0.0; var where := ""; var hops := 0; var fr := 0
+	for k in 24:
+		var a := k * TAU / 24.0
+		put(sin(a) * 14.0, cos(a) * 14.0, a + 0.35)
+		for i in 60 * 7:
+			var y0: float = C.y; var p := at(); C.inp.move = Vector2(0, 1); C.inp.sprint = true; step(); fr += 1
+			if C.mode != "idle": break
+			var mv := maxf(at().distance_to(p), 0.02)
+			if absf(C.y - y0) > up: up = absf(C.y - y0); where = "(%.1f, %.1f) %.2f m on, wade %.2f" % [C.x, C.z, mv, C.wade()]
+			if C.y > C.floor_at(C.x, C.z) + 0.12: hops += 1
+	ok(up < 0.35, "no pop in height (%.2f m in one frame at most, %s)" % [up, where])
+	ok(hops < fr * 0.02, "downhill his feet stay on the ground (off it %.1f%% of frames)" % (100.0 * hops / fr))
+
+func t_jump() -> void:
+	put(0, 30, 0); C.inp.jump_hit = true; step(); var top := 0.0; var n := 0
+	while C.air and n < 200: step(); n += 1; top = maxf(top, C.y - C.ground_y(C.x, C.z))
+	ok(top > 1.1 and top < 1.6 and n < 60, "a jump: %.2f m high, %.2f s" % [top, n * DT])
+
+func t_knock() -> void:
+	var far := 0.0
+	for k in 8:
+		var o := Vector2(sin(k * 0.785), cos(k * 0.785)) * 28.0
+		put(o.x, o.y, 0); C.kbx = 12.0; step(60); far = maxf(far, at().distance_to(o))
+	ok(far > 0.8 and far < 3.0, "a shove moves him %.2f m" % far)
+
+func _foe(id: String, s: float, lane := 0.0) -> Object: return E.spawn(id, W.paths[0], s, lane)
+func _sim(n: int) -> void:
+	for i in n: G.step_sim(DT)
+
+func t_foes() -> void:
+	E.clear(); B.state = "wave"
+	var worst := {}
+	for id in ids_of("enemy_defs"):
+		var e = _foe(id, W.paths[0].L * 0.5)
+		if e == null or e.boss or e.kite: E.clear(); continue
+		_sim(40)
+		if E.list.is_empty() or not e.alive: E.clear(); continue
+		var f := Vector2(sin(e.yaw + 1.2), cos(e.yaw + 1.2))
+		put(e.x + f.x * 7.0, e.z + f.y * 7.0, e.yaw + 1.2 + PI)
+		var deep := 0.0; var jump := 0.0
+		for i in 90:
+			var p := at(); C.cam_yaw = atan2(e.x - C.x, e.z - C.z); C.inp.move = Vector2(0, 1); C.hp = C.hp_max; step(); _sim(1)
+			var r: float = float(e.def.get("rad", 1.0)) * e.scale * 0.62
+			deep = maxf(deep, 1.0 - at().distance_to(Vector2(e.x, e.z)) / r); jump = maxf(jump, at().distance_to(p))
+		if deep > 0.35 or jump > 0.5: worst[id] = [snappedf(deep, 0.01), snappedf(jump, 0.01)]
+		E.clear()
+	ok(worst.is_empty(), "walking into each foe he neither sinks in nor is thrown (share of its radius, m a frame): %s" % str(worst))
+
+func t_crowd() -> void:   # a dense crowd at the wall and on the road: how far bodies overlap
+	E.clear(); B.state = "wave"
+	var ids: Array = ids_of("enemy_defs", ["S", "M", "L"]).slice(0, 8)
+	for i in 160: _foe(ids[i % ids.size()], 10.0 + (i / 6) * 1.8, (i % 6 - 2.5) * 1.1)
+	var most := 0.0; var bad := 0; var n := 0; var all := 0; var jumps := 0; var prev := {}
+	for f in 900:
+		B.gate = B.gate_max; _sim(1)
+		for e in E.list:
+			if prev.has(e) and e.alive and Vector2(e.x, e.z).distance_to(prev[e]) > 0.6: jumps += 1
+			prev[e] = Vector2(e.x, e.z)
+		if f % 60 == 59 and f > 120:   # the first 2 s: they were put down on top of each other
+			var q: Array = U.crowd._nat.state()   # the bodies the game itself keeps apart: capsules [E, ax, az, bx, bz, r, m, top, ...]
+			for i in q[0].size():
+				for j in range(i + 1, q[0].size()):
+					var a = q[0][i]; var b = q[0][j]
+					if a.boss or b.boss or a.y > q[7][j] or b.y > q[7][i]: continue
+					all += 1
+					var pp := Geometry2D.get_closest_points_between_segments(Vector2(q[1][i], q[2][i]), Vector2(q[3][i], q[4][i]), Vector2(q[1][j], q[2][j]), Vector2(q[3][j], q[4][j]))
+					var r: float = q[5][i] + q[5][j]; var d := pp[0].distance_to(pp[1])
+					if d < r: n += 1; most = maxf(most, 1.0 - d / r)
+					if d < r * 0.5:
+						bad += 1
+						if OS.get_cmdline_user_args().has("--who"): print("    %d s %s %s %.0f%% r %.1f wall %s/%s lane %.1f/%.1f sep %.1f/%.1f s %.1f/%.1f v %.1f/%.1f" % [f / 60, a.id, b.id, (1.0 - d / r) * 100, Vector2(a.x, a.z).length(), a.at_wall, b.at_wall, a.lane, b.lane, a.sep, b.sep, a.s, b.s, a.v, b.v])
+	ok(bad < n * 0.05 or bad < 40, "foes in a crowd do not stand in each other (%d touching, %d more than half inside, worst %.0f%%)" % [n, bad, most * 100])
+	ok(jumps == 0, "and none jumps (%d leaps over 0.6 m a step)" % jumps)
+	E.clear()
+
+func t_clicks() -> void:   # no click is lost: during a dodge, and while the axes are out
+	E.clear(); C.arms.set_main(C, "blade", 0); put(24.0, 0.0, PI / 2); step(5)
+	C.inp.dodge_hit = true; step(); var dod: bool = C.act != null and C.act.kind == "dodge"; step(4)
+	C.inp.atk_down = true; step(); var cut := false
+	for i in 40: step(); cut = cut or (C.act != null and C.act.kind == "cut")
+	ok(dod and cut, "a cut clicked during a dodge comes out after it")
+	step(90); var late := false
+	for i in 60: step(); late = late or (C.act != null and C.act.kind == "cut")
+	ok(not late, "and only once")
+	C.arms.set_main(C, "axe", 0); step(5); put(24.0, 0.0, PI / 2)
+	C.inp.aim_down = true; step(); var out: bool = not C.art.fly_ax.is_empty(); var ghost := false; var after := false; var n := 0
+	while not C.art.fly_ax.is_empty() and n < 300:
+		C.inp.atk_down = n % 10 == 0; step(); n += 1
+		ghost = ghost or (not C.art.fly_ax.is_empty() and C.act != null and C.act.kind == "cut")
+	after = C.act != null and C.act.kind == "cut"
+	ok(out and not ghost and after, "no cut with empty hands while the axes fly (%s); the one clicked falls as they come back (%s)" % [ghost, after])
+	C.arms.set_main(C, "blade", 0); step(5)
+
+func t_boss() -> void:
+	B.state = "wave"
+	var worst := {}
+	for id in ids_of("boss_defs"):
+		E.clear()
+		var e = _foe(id, W.paths[0].L * 0.55)
+		if e == null: continue
+		_sim(20)
+		var f := Vector2(sin(e.yaw + 1.3), cos(e.yaw + 1.3)); var r: float = float(e.def.get("rad", 3.0)) * e.scale
+		put(e.x + f.x * (r + 6.0), e.z + f.y * (r + 6.0), e.yaw + 1.3 + PI)
+		var near := 1e9; var jump := 0.0
+		for i in 120:
+			var p := at(); C.cam_yaw = atan2(e.x - C.x, e.z - C.z); C.inp.move = Vector2(0, 1); C.hp = C.hp_max; step()
+			near = minf(near, at().distance_to(Vector2(e.x, e.z)) / r); jump = maxf(jump, at().distance_to(p))
+		if near < 0.35 or jump > 0.6: worst[id] = [snappedf(near, 0.01), snappedf(jump, 0.01), snappedf(r, 0.1)]
+	E.clear(); root.get_node("Bosses").clear()
+	ok(worst.is_empty(), "bosses are solid (nearest / radius, m a frame, radius): %s" % str(worst))
+
+func t_fling() -> void:   # a hammered foe flies in one arc, and lands on the ground where it then stands
+	E.clear(); B.state = "wave"
+	var worst := 0.0; var land := 0.0; var n := 0
+	var ids: Array = ids_of("enemy_defs", ["S", "M"]).slice(0, 10)
+	for id in ids:
+		for a in [0.0, 1.6, 3.1, 4.7]:
+			var e = _foe(id, W.paths[0].L * 0.5); _sim(30)
+			if not e.alive or not C.art.fling(e, sin(a), cos(a), 5.0, 1.5): E.clear(); continue
+			n += 1; var p := Vector3(e.x, e.y, e.z); var x0 := p
+			for i in 90:
+				_sim(1)
+				if not e.alive: break
+				var q := Vector3(e.x, e.y, e.z)
+				worst = maxf(worst, Vector2(q.x - p.x, q.z - p.z).length()); p = q
+				if e.fl_t <= 0.0: land = maxf(land, absf(e.y - W.ground_y(e.x, e.z)))
+			E.clear()
+	ok(n > 0 and worst < 0.5, "%d flung foes: %.2f m in one step at most" % [n, worst])
+	ok(land < 0.9, "and they come down on the ground (%.2f m off)" % land)
+
+func ids_of(tb: String, sizes: Array = []) -> Array:
+	var out := []
+	var T: Variant = root.get_node("KsData").table(tb)
+	for d in (T.values() if T is Dictionary else T): if sizes.is_empty() or str(d.get("size", "M")) in sizes: out.append(d.id)
+	return out
