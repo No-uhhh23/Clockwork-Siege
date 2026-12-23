@@ -727,6 +727,8 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
 - His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
   no pores, stubble, nostrils or full lips. Don't take it back toward realism.
+- First-person hands (Noah, Dec 23): every finger bone is its own rounded solid on a ball joint, so fingers never melt together; wraps are closed solids (`wound` in fpv.js), so skin
+  never cuts through them. The bow is held low right with its top leaning out, sling and rifle reloads further right (`CapFPV.animate`): nothing near the crosshair. Check: `captain_fpv_shots.gd`.
 - Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
 - The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
 - The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
@@ -1090,7 +1092,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   + a 33^3 colour-correction LUT that holds V6.2's whole composite (exposure, ACES Narkowicz, sat, vibrance, split tone, contrast,
   tint, lift); bloom off (Noah, batch 47). Ink outlines (shaders/fx/ink.gdshader, depth 2nd difference, medium+ tiers, setting
   `outlines`), screen overlays (shaders/fx/screen.gdshader: vignette, grain; `FX.look.possess / over / hurt / flash / fade / desat`
-  like V6.2's R.uni). Lights: V6.2 used three r149 LEGACY units, so sun energy = sunI and ambient = hemi + env exactly (the old
+  like V6.2's R.uni; `flash` and `hurt` are raised by an event and fade by themselves in KsLook._process, in real time, also on
+  pause: until Dec 23 nothing lowered them, so one overdrive washed the picture out for good; `tests/flash_test.gd`). Lights: V6.2 used three r149 LEGACY units, so sun energy = sunI and ambient = hemi + env exactly (the old
   sunI*0.55 / hemiI*0.9 fudge is gone); the sky's cubemap pass is V6.2's studio env (R.buildEnv) for reflections + sky light.
   Every lit V6.2 shader has `light()` from shaders/ks_cel.gdshaderinc (cel ramp, cool fill, rolled-off GGX, warm rim); the captain
   uses `hero` (CapRig sets a hero material: softer ramp, warm terminator band, stronger rim, heroGrade).
@@ -1729,6 +1732,13 @@ This section wins over older text in this file about Tab / C, the map view, vill
   once); he lands ahead-right of a tower, still looking the way he looked. `Game._keep_mouse` takes the mouse back whenever someone drives and no
   menu is up, so a stuck view can't last. The wall only stops the push into it (it used to slow him to 2 m/s along it).
 - GDScript trap that hid the shots: `bool(null)` and `bool(object)` are runtime errors.
+- **Freeze on hopping into a tower (Dec 23, fixed)**: `Sfx.rip_feed` compared a String key with a Tower (`==` between String/int/... and Object is a
+  script error, not false). Played from the editor, its debugger halts the game on ANY script error; the picture is still redrawn, so only shader
+  motion (keys, gears) goes on. Keys of one table must be one type. `tests/tower_hop_test.gd` (~2.5 min) hops through every form and vow in a
+  fight at real speed and fails on any script error (a `Logger` added with `OS.add_logger`; reuse it in other tests).
+  Same kind, same day: `Cam.show_tower` / `hold_on` compared a spot (Dictionary) with a tower (upgrade cards opened as a close-up ended: now
+  `is_same`), and a linked tower's overdrive volley called get() on a Vector3 aim point (`fire_core`), so linked guns never fired; they do now.
+  Rule: `==` between unlike types is a script error (null, int/float and String/StringName excepted): check the type first or use `is_same`.
 - **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
   towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
 ## The 100-item visual refurbish: the land (thread "Bring the visuals to AAA level", Dec 23, 2026)
