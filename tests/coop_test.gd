@@ -2,7 +2,7 @@ extends SceneTree
 ## Two copies of the game in one battle (scripts/net/coop.gd), each captain driven by a simple fighter. Start it twice, or use tools/net/coop.sh:
 ##   --coop=host|join  [--lag=60 ms one way] [--loss=2 %] [--secs=60] [--realm=1] [--wave=5] [--extra=0 foes added at once] [--dir=/tmp/coop]
 ##   --sync: the copies wait for each other every frame (for filming, or slow machines)   --shots=N: a picture every N seconds (needs a display)
-##   --film: every frame a jpg     --gap: leave out the fighters
+##   --film: jpgs    --near: the two meet for each picture     --gap: leave out the fighters
 ## Each writes what it sees of every foe twice a second; tools/net/coop_compare.py says how far the two views are apart.
 const Fighter := preload("res://tests/net_fighter.gd")
 var o := {"secs": "60", "realm": "1", "wave": "5", "extra": "0", "dir": "/tmp/coop", "shots": "0", "from": "0"}
@@ -57,6 +57,11 @@ func _init() -> void:
 		ms.append((Time.get_ticks_usec() - t0) / 1000.0)
 		t += dt; tap -= dt; n += 1; peak = maxi(peak, E.list.size())
 		if fight: Fighter.drive(C, E, tap, Vector2(N.mate.x, N.mate.z)); if tap <= 0.0: tap = 0.17
+		if o.has("near") and shot - t < 2.5 and C.mode in ["idle", "move"]:   # for a picture: come to the ally's side and look past him at the field
+			var d := Vector2(N.mate.x - C.x, N.mate.z - C.z)
+			C.cam_yaw = lerp_angle(C.cam_yaw, atan2(d.x, d.y) + 0.12, 0.3)
+			C.inp.move = Vector2(0, 1) if d.length() > 5.5 else Vector2.ZERO; C.inp.sprint = d.length() > 9.0
+		if float(o.shots) > 0.0 and not o.has("film"): root.disable_3d = shot - t > 0.12   # (the software renderer draws every frame otherwise)
 		if me == "guest" and not built and t > 6.0:   # the guest builds a tower: the host must raise it
 			built = true
 			for pl in root.get_node("World").plots: if pl.tower == null: root.get_node("UI").tw.raise_tower(pl, "onmyo"); break
