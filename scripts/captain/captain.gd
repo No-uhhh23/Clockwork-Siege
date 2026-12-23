@@ -89,6 +89,7 @@ var ground_t := 0.0
 var jump_buf = null
 var dodge_buf = null
 var cut_buf_t = null
+var buf_dodge := false
 var idle_t := 0.0
 var ready_k := 0.0
 var hit_jolt := 0.0
@@ -103,6 +104,7 @@ var castle_from = null      # batch 42: the side he went into the castle from (p
 var it_castle := false      # interact_target found the castle wall nearer than any tower (F: in, R: the keep)
 var cap_in := false         # inside the wall through a breach (batch 53)
 var _inside := false
+var _breach_t := -99.0
 ## V6.2 Captain.g: his model root (Keep hides him by it)
 var g: Node3D:
 	get: return rig.g if rig else null
@@ -147,6 +149,7 @@ var _atk_t0 := 0.0
 var trail: CapTrail
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
 var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
+var move := CapMove.new(self)   # his body against the world: what stops him, what he stands on (cap_move.gd)
 var body := CapBody.new(self)   # his feet, knees, hips and stride (cap_body.gd); the piloted automaton's too
 var shadow: CapShadow   # V6.2 CapShadow: the contact blob under him
 var pa: CapPA   # the ranged automata, worked (cap_pa.gd)
@@ -273,9 +276,11 @@ func cut_snd(e, o: Dictionary = {}) -> void:   # V6.2 Sfx.play('cutHit', {...siz
 func ground_y(px: float, pz: float) -> float:
 	var W := _n("World")
 	if W:
+		if W.has_method("ground_y"): return W.ground_y(px, pz)   # land, the water's surface or a bridge's deck (V6.2 World.groundY)
 		if W.has_method("height"): return W.height(px, pz)
-		if W.has_method("groundY"): return W.groundY(px, pz)
 	return 0.0
+## where his own feet find the ground there: river beds, decks, pads, boulders
+func floor_at(px: float, pz: float) -> float: return move.floor_at(px, pz, y)
 
 func for_foes(px: float, pz: float, r: float, fn: Callable) -> void:
 	var E := _n("Enemies")
@@ -810,7 +815,9 @@ func knock_out() -> void:
 
 func respawn() -> void:
 	mode = "idle"; hp = hp_max
-	x = 0.0; z = 5.2; y = ground_y(x, z)
+	var Ca := _n("Castle")
+	x = 0.0; z = float(Ca.wall_r()) + 1.4 if Ca and _battle_on() else 5.2   # before the gate (V6.2 put him inside the wall, and he was thrown out a frame later)
+	y = floor_at(x, z); yaw = 0.0; move._p_t = -1.0
 	if rig: rig.g.visible = true
 	fx(&"ring", [x, y + 0.2, z, 3, [3, 2.4, 1], 0.6])
 	fx(&"glow", [x, y + 2.0, z, 4, [3, 2.4, 1], 0.3])
@@ -952,6 +959,7 @@ func step(dt: float, real_dt: float) -> void:
 	block.update(dt)
 	update_act(dt)
 	art.update(real_dt, dt)
+	move.settle(dt)   # a cut's step or a dash has moved him since: it stops at what stands there in this same frame
 	throws.update(dt)
 	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
@@ -1008,7 +1016,8 @@ func update_control(real_dt: float, dt: float) -> void:
 		var k := 0.45 if guard else (CapArt.AXE.whirl.walk if whirl else (CapArt.HAM.walk if A != null and A.kind == "hamCharge" else (0.3 if charging else ((1.72 if wind_step and pilot == null else 1.5) * (1.35 if float(get_meta("surge_t", 0.0)) > sim_t and pilot == null else 1.0) if sprint else lerpf(1.0, 0.8, stance_mk)))))
 		if sprint and wind_step and pilot == null and randf() < dt * 30.0:   # Wind Step: the air streams off him
 			fxa(&"add", [x - vx * 0.6, y + 0.3 + randf() * 1.2, z - vz * 0.6, -vx * 2.0, 0.5, -vz * 2.0, 0.35, 0.25, 0.05, [1.6, 2.4, 2.6], 0.6])
-		var sp := speed * k * wade_mul()
+		var od := cmd != null and float(_n("Possess").get("od_t")) > 0.0   # leading a squad in its overdrive: faster; the automaton is a little slower
+		var sp := speed * k * wade_mul() * (1.3 if od else 1.0) * (0.95 if pilot != null else 1.0)
 		tv = Vector2(vx * sp, vz * sp)
 		if (not stance or sprint) and not charging and not whirl:
 			yaw = ang_approach(yaw, atan2(vx, vz), dt * 12.5)
@@ -1062,13 +1071,18 @@ func update_control(real_dt: float, dt: float) -> void:
 			flip_kind = "back" if kS and not kW else (("left" if kA else "right") if kA != kD and not kW and not kS else "front")
 			flip_yaw = null if flip_kind == "front" else cam_yaw
 	# LMB: cut, chain, or plunge from the air; held from rest it readies an iai draw
-	if inp.atk_down and not rng:
+	if inp.atk_down and not rng and a_ == "axe" and not art.fly_ax.is_empty(): art.fly_buf = sim_t   # batch 46: his hands are empty: the cut waits for the axes
+	elif inp.atk_down and not rng:
 		var B = act
 		if air and y - ground_y(x, z) > 0.6 and (B == null or B.kind == "pose"): start_plunge()
 		elif B == null or B.kind == "pose": start_cut(true, cam_yaw)
 		elif B.kind == "cut" and B.t > B.M.a * 0.4: buf = true
 		elif B.kind == "cut" and B.t > 0.06: cut_buf_t = sim_t
+		elif B.kind == "dodge": buf_dodge = true   # a cut clicked during the dodge comes out of it
 		elif B.kind == "hamKick": buf = true
+	if buf_dodge and (act == null or act.kind != "dodge"):
+		buf_dodge = false
+		if act == null and not rng and not air: start_cut(true, cam_yaw)
 	if cut_buf_t != null:
 		var B2 = act
 		if B2 == null or B2.kind != "cut" or sim_t - cut_buf_t > 0.3: cut_buf_t = null
@@ -1984,7 +1998,8 @@ func _wall_solid() -> void:
 			if r2 < kr:
 				var k2 := kr / maxf(r2, 0.01)
 				x = (x if r2 > 0.0 else 0.01) * k2; z *= k2
-			if not _inside and gap: Bus.emit("note", "[b]Through the breach[/b] · drive them out of the castle")
+			if not _inside and gap and sim_t - _breach_t > 6.0: note("[b]Through the breach[/b] · drive them out of the castle", "#ff6a4a")
+			if gap: _breach_t = sim_t
 		else:
 			var k3 := wr / maxf(rr, 0.01)
 			x = (x if rr > 0.0 else 0.01) * k3; z *= k3
@@ -2191,7 +2206,7 @@ func pop_out() -> bool:
 			if Vector2(float(ev(t, "x")) - px, float(ev(t, "z")) - pz).length() < 3.2: ok = false; break
 		if ok: bx = px; bz = pz; break
 	glide(0.35)
-	x = bx; z = bz; y = ground_y(bx, bz); vy = 0.0; air = false
+	x = bx; z = bz; y = floor_at(bx, bz); vy = 0.0; air = false
 	mode = "idle"; leap = {}; in_tower = null; act = null
 	yaw = a; vyaw = a
 	rig.g.visible = true
@@ -2239,40 +2254,18 @@ func leave_tower(control: bool, quiet := false, look = null) -> void:
 # ================================================================= physics
 func physics(real_dt: float, dt: float) -> void:
 	if dt <= 0.0: return
-	# rams are heavy: shoulder past them (the iai passes straight through)
-	if act == null or act.kind != "iaiDash":
-		for_foes(x, z, 3.0, func(e):
-			if ev(e, "kite", false): return
-			var rr: float = float(ev(ev(e, "def"), "rad", 1.0)) * 0.55 * float(ev(e, "scale", 1.0)) + 0.35
-			var dv := Vector2(x - e.x, z - e.z)
-			var d := dv.length()
-			if d < rr and d > 0.01:
-				x = e.x + dv.x / d * rr; z = e.z + dv.y / d * rr)
-	for t in towers():   # a tower is solid on foot
-		if not ev(t, "form", true): continue
-		var dv := Vector2(x - float(ev(t, "x")), z - float(ev(t, "z")))
-		var d := dv.length()
-		if d < 3.0 and d > 0.01:
-			x = float(ev(t, "x")) + dv.x / d * 3.0; z = float(ev(t, "z")) + dv.y / d * 3.0
-	_wall_solid()
 	if kbx != 0.0 or kbz != 0.0:
 		var k := exp(-9.0 * dt)
 		x += kbx * dt; z += kbz * dt; kbx *= k; kbz *= k
 		if absf(kbx) + absf(kbz) < 0.05: kbx = 0.0; kbz = 0.0
 	if hit_jolt > 0.0: hit_jolt = maxf(0.0, hit_jolt - dt * 4.5)
-	var gy := ground_y(x, z)
-	if air or y > gy + 0.05:
-		var vy_in := vy
-		y += vy * dt - 12.0 * dt * dt; vy -= 24.0 * dt   # exact under gravity: the same jump at any refresh rate
-		if y <= gy:
-			y = gy; vy = 0.0
-			if air:
-				land_k = maxf(land_k, clampf(-vy_in / 11.0, 0.35, 1.0)); flip_t = null; air = false
-				_vy_in = vy_in
-				if not in_water(): fxa(&"alpha", [x, gy + 0.2, z, 0, 0.4, 0, 0.5, 0.5, 1.4, [0.6, 0.56, 0.5], 0.35, null, 0, 1, 0, randf() * 6.0, 0.3])
-				if act != null and act.kind == "plunge": plunge_land()
-	else:
-		y = gy
+	move.step(dt)
+	var down := move.height(dt)
+	if down > 0.0:
+		land_k = maxf(land_k, clampf(down / 11.0, 0.35, 1.0)); flip_t = null; air = false
+		_vy_in = -down
+		if not in_water(): fxa(&"alpha", [x, y + 0.2, z, 0, 0.4, 0, 0.5, 0.5, 1.4, [0.6, 0.56, 0.5], 0.35, null, 0, 1, 0, randf() * 6.0, 0.3])
+		if act != null and act.kind == "plunge": plunge_land()
 	# batch 47: wading: a splash as he goes in (the harder he comes down, the bigger), then rings and a kick of spray at every stride
 	var wd := wade()
 	var in0 := _wd
@@ -2475,6 +2468,8 @@ func cam_eye() -> Vector3:
 					back = maxf(0.1, k1 - 0.2); walled = true
 					break
 				k1 += 0.2
+	var Wd := _n("World")
+	if Wd and Wd.get("solids") != null: back = Wd.solids.cam_back(hx, y + 2.6, hz, dx, dz, back, 0.35 - sin(pe) * 0.5)   # and out of houses, ruins and boulders
 	var up := 3.0 * (1.0 if walled else minf(1.0, back / 6.6)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8

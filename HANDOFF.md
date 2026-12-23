@@ -10,6 +10,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **Captain's motion: DONE (Dec 22)**: planted feet, bending knees, a real stride, hips behind his blows (`scripts/captain/cap_body.gd`). See "Captain's motion".
+**Mechanics polish: IN PROGRESS (Dec 23)**: his body against the world is done; thick crowds, lost clicks and a full play-through are next. See "Mechanics polish".
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
 **HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
@@ -1641,6 +1642,24 @@ This section wins over older text in this file about Tab / C, the map view, vill
 - GDScript trap that hid the shots: `bool(null)` and `bool(object)` are runtime errors.
 - **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
   towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
+## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
+Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
+trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.
+- **`scripts/world/solids.gd`** (KsSolids, `World.solids`): a 6 m grid of what is solid, built from `World.map.props` and the rocks after `_build_props()`. Sizes are
+  a table by prop kind (`SIZE`): **a new or resized prop needs a line there**. Rocks are domes he can jump on; trunks are thin; lanterns and houses are solid.
+- **`scripts/captain/cap_move.gd`** (CapMove, `Captain.move`): all his movement on foot. `step(dt)` sweeps it in 0.35 m pieces against towers, pads, solids, the
+  castle wall, the outer ring (jump it) and foes, sliding along; `settle(dt)` after the arts, so no blow ends inside something; `height(dt)`: sticks to the ground
+  downhill, steps up to 0.65 m, falls off ledges; `floor_at()`: bridge decks, pads, boulder tops. Never write `C.x/z` past these; after a teleport set `move._p_t = -1`.
+- Soft limit at the edge of the land (V6.2's 160 m, easing over 14 m) and V6.2's "Beyond the banners" note past 87 m. The camera eye stops at big solids.
+- No foe road passes within 1 m of a solid, so foes and troops do not need them.
+- **`tests/glitch_hunt.gd`**: a messy bot player (dodges, jumps, throws, swaps weapons, hops into towers) in a real battle, with every body, relic and coin watched
+  for what must never happen (lost numbers, under the ground, inside things, jumping, stuck). `-- --realm=6 --wave=20 --lv=30 --seed=6 --secs=70`, ~15 s each.
+  Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
+  (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
+  relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- A cut clicked during a dodge comes out after it (`buf_dodge`), one clicked while the axes fly comes as they are caught (`CapArt.fly_buf`), as in V6.2.
+- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+
