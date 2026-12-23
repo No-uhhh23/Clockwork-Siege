@@ -93,8 +93,21 @@ func walk_all() -> void:
 	await look("numbers in the world")
 	H.banner("第三波", "Wave 3 · SURGE", "The horde floods in · x1.5", "charge"); await look("banner")
 	H.toast("A test of the toast: 100% · ×2 → ✓"); await look("toast")
-	for q in ["castle", "weapons", "pause", "tower_choice"]:
-		if U.has_method(q) and U.get_method_argument_count(q) == 0: U.call(q); await look(q)
+	U.close_choice()
+	for q in ["openInventory", "openWeapons", "openCastle", "controls", "open_pause"]: U.call(q); await look(q); U.close_pause()
+	var Tw: Node = U.tw; var P: Node = root.get_node("Possess"); var C: Node = root.get_node("Captain")
+	for pl in W.plots: pl.open = true
+	Tw.build(W.plots[0]); await look("build cards"); U.close_choice()
+	var tower = G.raise_tower(W.plots[0], "yagura") if W.plots[0].tower == null else W.plots[0].tower
+	if tower == null: tower = W.plots[0].tower
+	Tw.open_menu(tower); await look("tower menu"); Tw.close_menu()
+	Tw.upgrade_choice(tower); await look("upgrade cards"); U.close_choice()
+	Tw.vows(tower); await look("vow cards"); U.close_choice()
+	paused = false
+	C.x = tower.x; C.z = tower.z + 4.0; await look("on foot")
+	P.enter(tower); await create_timer(1.0).timeout; await look("in a tower")
+	for id in ["kohitsuji", "inu"]: for i in 3: G.dev.act("s", [id])
+	await create_timer(3.0).timeout; await look("a fight")
 	var extra: Array = Gl._extra.keys(); extra.sort()
 	if extra.size(): fails += 1; print("  MISSING sizes %s (drawn on demand, a stall of %.0f ms): add them to KsGlyphs.SIZES or TITLES" % [extra, Gl.ms - t0])
 

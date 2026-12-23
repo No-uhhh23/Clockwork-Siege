@@ -13,11 +13,11 @@ class_name KsGlyphs
 ## tests/glyph_test.gd walks the menus and fails when a letter, size or symbol is missing.
 
 enum { SERIF, BOLD, JAPANESE }
-const SIZES: Array[int] = [17, 16, 15, 14, 18, 19, 20, 22, 26, 30, 34]   # both serifs; drawn in this order
+const SIZES: Array[int] = [17, 16, 15, 14, 18, 19, 20, 22, 24, 26, 29, 30, 32, 34]   # both serifs; drawn in this order
 const OUTLINES: Array[int] = [0, 1, 6]                                   # 1 = a label's shadow, 6 = Kit.on_world
-const TITLES := {21: [0, 1, 6], 23: [0, 1], 28: [0, 1], 40: [0, 1], 46: [0, 1, 6, 8], 48: [0, 1, 10], 54: [0, 1, 6], 58: [0, 1, 14],
-	64: [0, 1, 12], 84: [0, 1]}                                          # upright only, but:
-const TITLES_BOLD := {21: [0, 1], 28: [0, 1]}
+const TITLES := {11: [0], 21: [0, 1, 6], 23: [0, 1], 28: [0, 1], 40: [0, 1], 46: [0, 1, 6, 8], 48: [0, 1, 10], 54: [0, 1, 6], 58: [0, 1, 14],
+	64: [0, 1, 12], 84: [0, 1]}                                          # (11: the minimap) upright only, but:
+const TITLES_BOLD := {11: [0, 3], 21: [0, 1], 23: [0, 1], 28: [0, 1]}
 const JP: Array[int] = [15, 16, 17, 34]                                  # sizes Kit.jp is used at (after Kit.fs)
 const WORLD := [[BOLD, 30, 0], [BOLD, 30, 10], [BOLD, 34, 0], [BOLD, 34, 10], [SERIF, 17, 0], [SERIF, 17, 1]]   # at scale 1: FX.text; tooltips in a window of their own
 const SYMBOLS := "°·×Ōōū–—’“”…‹›←↑→↓↺−∞⌂▲◆◇●★☆☰⚔⚠✓✕❚"
