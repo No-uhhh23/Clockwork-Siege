@@ -86,7 +86,7 @@ func launch(t: Tower, e: Variant) -> bool:
 	if L == null: return false
 	L.e = e; L.ph = "out"; L.t = 0.0; L.k = 0.0
 	t.cd = 1.0 / maxf(0.2, float(t.st.rate)) * 0.5 + (CHAIN_K.out + CHAIN_K.rip + CHAIN_K.back) / maxf(1, C.size())
-	t._sfx("hook")
+	t.muzzle_fx("chain"); t._sfx("hook")
 	return true
 
 ## batch 47: a lash at bare ground (a hand-aimed reaper): the loop bites whatever lies between
