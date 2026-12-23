@@ -177,9 +177,8 @@ func _closeup(D: Dictionary) -> void:
 		["Click to skip", 11, Kit.DIM, null]]
 	for r in rows:
 		var l := Kit.label(r[0], r[1], r[2], r[3]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if r[1] == 48: l.add_theme_color_override("font_outline_color", Color("#ff4a5e", 0.55)); l.add_theme_constant_override("outline_size", 10)
-		big.add_child(l)
-	I.add_child(big); I.big = big
+		big.add_child(Kit.on_world(l, false))
+	I.add_child(big); I.big = big; I.back(big)
 	big.modulate.a = 0.0
 	big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
 

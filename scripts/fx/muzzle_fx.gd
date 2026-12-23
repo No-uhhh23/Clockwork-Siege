@@ -14,7 +14,7 @@ const LOOK := {
 	"arrow": ["string", 1.1], "bolt": ["string", 1.4], "spear": ["string", 2.3],
 	"orb": ["spirit", 1.6], "talisman": ["spirit", 1.6], "fireball": ["fire", 1.0], "pillar": ["fire", 1.6], "beam": ["jet", 0.8], "wisp": ["wisp", 0.8],
 	"void": ["void", 1.5], "ray": ["void", 1.8], "blood": ["blood", 1.6],
-	"shard": ["ice", 1.6], "shardFrost": ["ice", 1.6], "shardObs": ["ice", 1.6], "shardStar": ["ice", 1.6], "zap": ["zap", 1.1], "sky": ["zap", 2.0], "chain": ["steam", 1.4], "trap": ["steam", 1.1]}
+	"shard": ["ice", 1.6], "shardFrost": ["ice", 1.6], "shardObs": ["ice", 1.6], "shardStar": ["ice", 1.6], "zap": ["zap", 1.1], "sky": ["zap", 2.0], "chain": ["steam", 1.4], "trap": ["steam", 1.1], "kraken": ["water", 1.5]}
 const NEAR2 := 75.0 * 75.0       # further from the eye than this: the flash alone
 const FAR2 := 150.0 * 150.0      # and beyond this nothing
 static var count := 0            # muzzles drawn so far (tests/muzzle_test.gd)
@@ -28,7 +28,7 @@ static func fire(kind: String, p: Vector3, d: Vector3, s := 1.0, tint: Variant =
 	if d2 > FAR2: return
 	count += 1
 	s *= float(L[1])
-	var full: bool = own or (d2 < NEAR2 and F.spend(3.0 + 2.0 * s))
+	var full: bool = own or (d2 < NEAR2 and _turn(F.now) and F.spend(3.0 + 2.0 * s))
 	if own: F.pri += 1
 	match str(L[0]):
 		"powder": _powder(F, p, d, s, full, own)
@@ -43,8 +43,17 @@ static func fire(kind: String, p: Vector3, d: Vector3, s := 1.0, tint: Variant =
 		"blood": _blood(F, p, d, s, full)
 		"ice": _ice(F, p, d, s, full, kind)
 		"zap": _zap(F, p, d, s, full)
+		"water": _water(F, p, d, s, full)
 		"steam": _steam(F, p, d, s, full)
 	if own: F.pri -= 1
+
+## automatic shots share FULL whole effects a second (ten towers in a surge fire sixty): the rest get the flash alone
+const FULL := 9.0
+static var _tk := 4.0; static var _tt := 0.0
+static func _turn(now: float) -> bool:
+	_tk = minf(4.0, _tk + maxf(0.0, now - _tt) * FULL); _tt = now
+	if _tk < 1.0: return false
+	_tk -= 1.0; return true
 
 static func _side(d: Vector3) -> Vector3:
 	var u := d.cross(Vector3.UP)
@@ -82,25 +91,20 @@ static func _powder(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: 
 		var v := d * (3.6 - i * 1.0) * s + u * (randf() - 0.5) * 1.6 + Vector3(0, 0.7, 0)
 		_smoke(F, p + d * (0.35 + 0.2 * i) * s, v, 0.24 * s, (0.7 + 0.2 * i) * s, 0.55 + 0.25 * s, SMOKE, a)
 
-## a great gun: a rolling ball of fire that cools to smoke, jets to both sides, a ring of smoke down the bore, the deck's dust jumping
+## a great gun: a rolling ball of fire that cools to smoke, jets to both sides
 static func _cannon(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: bool) -> void:
 	F.light(p.x, p.y, p.z, 4.0 + 2.2 * s, HOT, 0.14, 1.2)
 	F.star.add(p.x + d.x * 0.2, p.y + d.y * 0.2, p.z + d.z * 0.2, 0, 0, 0, 0.06, 1.1 * s, 0.6 * s, HOT, 0.9, HOT, 0, 0, 0, randf() * 1.5)
 	_tongue(F, p + d * 0.6 * s, d * 8.0 * s, 1.15 * s, 0.17, AMBER, EMBER)
-	for i in 3: _smoke(F, p + d * (0.25 + 0.3 * i) * s, d * (5.2 - 1.3 * i) * s + Vector3(0, 0.5, 0), 0.32 * s, (0.95 - 0.1 * i) * s, 0.34 + 0.08 * s, [0.36, 0.34, 0.33], 0.42 if own else 0.55, [3.4, 1.05, 0.18], 8.0)   # the fireball
-	for i in 3: _smoke(F, p + d * (0.35 + 0.4 * i) * s, d * (3.0 - 0.7 * i) * s + _side(d) * (randf() - 0.5) * 2.2 * s + Vector3(0, 0.9, 0), 0.3 * s, (1.15 - 0.1 * i) * s, (0.7 if own else 1.2) + 0.25 * s, SMOKE, 0.24 if own else 0.42, null, 7.0)   # and the smoke it leaves
+	for i in (4 if full else 1):   # the smoke it leaves: warm and dark, one bank that hangs together before the muzzle
+		_smoke(F, p + d * (0.3 + 0.24 * i) * s + Vector3(0, 0.06 * i * s, 0), d * (3.4 - 0.5 * i) * s + _side(d) * (randf() - 0.5) * 0.9 * s + Vector3(0, 0.7, 0), 0.42 * s, (1.2 - 0.08 * i) * s, (0.55 if own else 0.95) + 0.22 * s, [0.2, 0.188, 0.172], 0.4 if own else 0.62, null, 8.0)
+	for i in (3 if full else 0):   # and the fire in its heart, out within 0.15 s
+		_smoke(F, p + d * (0.3 + 0.24 * i) * s, d * (3.4 - 0.5 * i) * s, 0.4 * s, (0.8 - 0.1 * i) * s, 0.24, [0.27, 0.2, 0.16], 0.5 if own else 0.7, [4.4, 1.9, 0.42], 8.0)
 	if not full: return
-	var u := _side(d); var w := u.cross(d)
+	var u := _side(d)
 	for k: float in [1.0, -1.0]:
 		_tongue(F, p + (d * 0.2 + u * 0.3 * k) * s, (d * 0.5 + u * k) * 5.0 * s, 0.62 * s, 0.13, AMBER, EMBER)
-		_smoke(F, p + (d * 0.1 + u * 0.3 * k) * s, (d * 0.4 + u * k) * 3.4 * s, 0.22 * s, 0.75 * s, 0.7, SMOKE, 0.26)
 	_spray(F, p, d, roundi(7 + 4 * s), 13.0 + 3.0 * s, 0.55, HOT, 0.4, 0.1 + 0.02 * s, 13.0)
-	for i in 8:   # the smoke ring, opening as it goes
-		var a := (i + randf() * 0.4) / 8.0 * TAU; var o := u * cos(a) + w * sin(a)
-		_smoke(F, p + (d * 0.5 + o * 0.25) * s, d * 3.6 * s + o * 1.9 * s, 0.16 * s, 0.5 * s, 0.85 + randf() * 0.25, SMOKE, 0.2 if own else 0.32)
-	for i in 4:   # what the blast shakes out of the woodwork below
-		var a := randf() * TAU
-		_smoke(F, p - d * 1.1 * s + Vector3(cos(a), -0.45, sin(a)) * 0.5 * s, Vector3(cos(a) * 1.8, 0.1, sin(a) * 1.8), 0.2 * s, 0.7 * s, 0.7, [0.6, 0.53, 0.43], 0.2)
 
 ## a rocket leaves its tube: fire out of the front, more smoke than flame, and the back blast
 static func _rocket(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: bool) -> void:
@@ -220,3 +224,22 @@ static func _steam(F: Node, p: Vector3, d: Vector3, s: float, full: bool) -> voi
 	if not full: return
 	var u := _side(d)
 	for k: float in [1.0, -1.0]: _smoke(F, p - d * 0.5 * s + u * 0.25 * k * s, u * k * 2.6 * s + Vector3(0, 0.8, 0), 0.15 * s, 0.7 * s, 0.55, [0.88, 0.88, 0.9], 0.28)
+
+## the Iron Kraken lashes out of the sea: a crown of water bursts round the hooks, drops flung after them, spray hanging in the air
+static func _water(F: Node, p: Vector3, d: Vector3, s: float, full: bool) -> void:
+	var c := [0.8, 0.93, 1.0]
+	F.light(p.x, p.y, p.z, 2.8 + s, [0.7, 2.2, 2.6], 0.14, 0.8)
+	F.star.add(p.x, p.y, p.z, 0, 0, 0, 0.08, 0.8 * s, 0.3 * s, [1.6, 3.2, 3.4], 0.8, null, 0, 0, 0, randf() * 1.5)
+	_smoke(F, p + d * 0.2 * s, d * 3.0 * s + Vector3(0, 0.8, 0), 0.35 * s, 1.0 * s, 0.5, [0.8, 0.94, 1.0], 0.42, null, 5.0)
+	if not full: return
+	var u := _side(d); var w := u.cross(d)
+	for i in 6:   # the crown: thin threads curling open round the shot
+		var a := (i + randf() * 0.6) / 6.0 * TAU; var o := u * cos(a) + w * sin(a); var L := (0.4 + randf() * 0.35) * s; var P: Array = []
+		for j in 6:
+			var t := j / 5.0; var q := p + o * (0.15 + 0.75 * t) * L + d * (1.5 * t - 0.7 * t * t) * L + Vector3(0, -0.35 * t * t * L, 0)
+			P.append_array([q.x, q.y, q.z])
+		F.rib.add(P, 0.026 * s, [0.4, 0.55, 0.6], 0.12 + 0.06 * randf(), 2, 0)
+	for i in roundi(26 + 8 * s):
+		var v := (d * 1.1 + (u * (randf() - 0.5) + w * (randf() - 0.5)) * 1.7) * (3.0 + randf() * 5.0) + Vector3(0, 1.6, 0)
+		F.drop.add(p.x, p.y, p.z, v.x, v.y, v.z, 0.55 + randf() * 0.25, (0.05 + randf() * randf() * 0.13) * s, 0.03, c, 0.95, null, 13, 0.4, 0.09)
+	for i in 4: _smoke(F, p + d * 0.2 * i * s, d * (4.5 - i) * s + u * (randf() - 0.5) * 2.0 + Vector3(0, 0.6, 0), 0.35 * s, 1.05 * s, 0.55, [0.84, 0.95, 1.0], 0.4, null, 5.0)

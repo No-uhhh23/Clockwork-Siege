@@ -1641,6 +1641,7 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Launch sounds** skyCall (lightning hammer) and wispGo (fox-fire), which were silent at the tower: `tools/sfx/sounds_hits.py`.
 - **Marks**: `Ground.leave` = the mark by shot kind; `Ground.struck` = the shot that hit a foe marks the ground behind it. Other towers' hits share 7 marks a second (STRUCK),
   so craters are not pushed out of the ring.
+- Blood has three drawings and frost two in the atlas (Ground.ALT, picked at random, stretched a little), so a row of them never looks stamped: `tools/fx/fx_tex.py atlas`.
 - **Stuck shafts**: `Ground.stick`: arrows, bolts, spears that miss stand 9 s, then sink; 40 a kind (STUCK), one draw a kind, none on Lite.
 - **Round shots** (orb, fireball, shell, pellet, bomb, great shell, boulder) are smooth bodies from `tools/models/smooth_shots.gd` (they were 20- and 80-sided dice). Rerun it if the
   V6.2 export is ever run again.
@@ -1649,7 +1650,9 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Chains of bursts** (blood blooms: Crimson Tide, Blood Moon; Ash's explosions): every burst set off by a kill goes through `Combat.chain_burst`: 5 a step at once, 30 more wait their
   turn, so a chain rolls through the crowd instead of taking 200 ms in one step. The moon lance fires at most twice a second. Send any new "on kill, burst" effect through it.
 - Tests: `tests/muzzle_test.gd` (every shooting form and vow, by itself and by hand: heard, seen at the muzzle, does damage, marks the ground; `--part=0/4`; pictures with `--shots`),
-  `tests/shafts_test.gd` (caps and fading).
+  `tests/shafts_test.gd` (caps and fading), `tests/troop_shots_test.gd` (the 38 kinds of barracks men who shoot; `--part=0/2`).
+- **Barracks men**: a gun without `proj` in the data (teppo's line) and ninja stars played the magic "cast"; now the rifle and capStar. The lightning men's first stroke marks the ground.
+  In data/towers.json teppo's `parent` (bushi) is not the form that offers it (yari does): walk `next`, not Possess.form_path, to reach a barracks form in a test.
 
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
@@ -1893,6 +1896,24 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
 - **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
   `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
   by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
+- **Dares** (round 3; `scripts/game/dares.gd` = `Game.dares`, `scripts/hud/dare_hud.gd` under the top strip): from wave 4 on, every second wave, one small thing that changes how
+  he fights: foes from inside a tower, from 3 different towers, with a jump attack, 3 parries, or (never twice running) help bring down a giant when one comes (a quarter of its life by his own hand, or the last blow). Only what he can do
+  with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.
+  One voice at a time: hidden while First Steps, a tip or the goal line speaks. Add one: a line in DARES, ORDER, `can()`, `_offer`'s need and `_broke`. Test: `tests/dares_test.gd` (`--out=` takes pictures in a window).
+
+## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
+List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
+- scripts/ui/paint.gd draws the HUD's plates, framed bars, ribbons and gems from coloured quads (no textures). `Kit.on_world(c)` puts a soft dark
+  plate under text on the 3D view; no outlines any more (they hollowed the thin letters). `on_world(c, false)`: it already lies on a plate or panel.
+- One castle bar: the strip at the top, jade, red only under 35%. The vitals keep a hidden castle row, only for its hit pulse.
+- Boss bars: scripts/hud/boss_bar.gd. Who has one is looked up every sixth frame. A giant is named by its coming banner, then by its bar.
+- Foe bars are one picture (assets/ui/hud/foe_bar.png), hearts and switches SVGs: all from tools/ui/hud_art.py. Load them with load(), not preload:
+  an autoload that preloads a picture not yet imported doesn't compile on the first start.
+- The three fonts got their own long vowels (tools/ui/font_macrons.py). The tower bar's numbers are the plots' keys (they were the order of building: wrong keys).
+- Measured with 400 hurt foes, headless: HUD step + foe bars 1.69 ms a frame, 1.86 before.
+- Pictures: tests/hud_shots.gd (vulkan; --size=3840x2160, --only=foot,wave,fight,giant,break,tower,castle,menu,pause).
+- Known, older than this work: tests/glitch_hunt.gd --realm=12 --wave=48 --lv=80 --seed=6 finds the captain jumping 1-1.7 m in one step (6 of 6 runs
+  on godot a2686ab), and --realm=8 --wave=35 now and then a dodge under a steep slope.
 
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
