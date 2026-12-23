@@ -51,15 +51,34 @@ func stone(at: Vector3, s: Vector3, top: float, div: int, tone := 0.5, cuts := 1
 	var ts := Kit.sphere(div); var hi := -9.0
 	for t in ts: for p: Vector3 in t: hi = maxf(hi, f.call(p).y)
 	B.mat(Color(tone, 0, 0)); B._new(); var K: Transform3D = B.T; B.T = B.T.translated_local(at)
-	var g := func(p: Vector3) -> Vector3: var q: Vector3 = f.call(p); return Vector3(q.x * s.x, q.y / hi * (top if q.y > 0.0 else 0.4), q.z * s.z)
+	var low := minf(0.4, s.x * 0.8)   # a small stone is round below too, not a post in the water
+	var g := func(p: Vector3) -> Vector3: var q: Vector3 = f.call(p); return Vector3(q.x * s.x, q.y / hi * (top if q.y > 0.0 else low), q.z * s.z)
 	for t in ts: B.tri(g.call(t[0]), g.call(t[1]), g.call(t[2]))
 	B.T = K
 
+## a boulder, one of four builds, never one loaf with crumbs: split by frost, laid down in beds, a slab leaning on its neighbour, a broad back with
+## a shelf. All fill the round that World.rock_solids stops him at, with a crown at 0.9 he can stand on. Beds and cracks are the shader's (ks_rock).
 func _rock() -> ArrayMesh:
-	B.jit = 0.0
-	stone(Vector3.ZERO, Vector3(1.12, 1, 0.98), 0.9, 3, 0.5)
-	for i in 3 + vr % 2: var a := i * 2.2 + vr + rf(-0.3, 0.3); var q := rf(0.18, 0.42); stone(Vector3(cos(a) * (1.0 + q * 0.5), -0.03, sin(a) * (0.92 + q * 0.5)), Vector3(q * 1.2, 1, q), q * 0.8, 1 if q < 0.3 else 2, rf(0.42, 0.56), 8, 9.0)
-	return B.done(20, 1.2, 70.0)
+	B.jit = 0.0; var K: Transform3D = B.T
+	match vr:
+		0:   # frost has split it: two halves lean apart, rubble in the gap
+			B.T = K * Transform3D(Basis(Vector3.FORWARD, -0.05), Vector3(-0.42, 0, 0.02)); stone(Vector3.ZERO, Vector3(0.70, 1, 0.98), 0.92, 3, 0.52, 10, 12.0)
+			B.T = K * Transform3D(Basis(Vector3.FORWARD, 0.12) * Basis(Vector3.UP, 0.2), Vector3(0.62, 0, 0.12)); stone(Vector3.ZERO, Vector3(0.50, 1, 0.74), 0.66, 2, 0.47, 10, 11.0); B.T = K
+			stone(Vector3(0.10, -0.03, 0.72), Vector3(0.26, 1, 0.2), 0.24, 1, 0.5, 8, 11.0); stone(Vector3(0.05, -0.03, -0.80), Vector3(0.2, 1, 0.24), 0.18, 1, 0.45, 8, 11.0)
+		1:   # beds of an old sea floor, each a little off the one below
+			stone(Vector3(0.02, 0, 0), Vector3(1.16, 1, 1.02), 0.40, 3, 0.45, 11, 14.0)
+			B.T = K * Transform3D(Basis(Vector3.UP, 0.35), Vector3(-0.06, 0.32, 0.03)); stone(Vector3.ZERO, Vector3(1.04, 1, 0.88), 0.34, 3, 0.53, 11, 14.0)
+			B.T = K * Transform3D(Basis(Vector3.UP, -0.3), Vector3(0.05, 0.60, -0.04)); stone(Vector3.ZERO, Vector3(0.86, 1, 0.78), 0.30, 2, 0.48, 11, 14.0); B.T = K
+			stone(Vector3(-1.12, -0.03, 0.42), Vector3(0.34, 1, 0.26), 0.2, 1, 0.52, 8, 11.0)
+		2:   # a tall one, and a slab that came to rest against it
+			stone(Vector3(-0.16, 0, -0.06), Vector3(0.90, 1, 0.92), 0.92, 3, 0.5, 10, 13.0)
+			B.T = K * Transform3D(Basis(Vector3.UP, 0.35) * Basis(Vector3.FORWARD, -0.62), Vector3(0.86, 0.12, 0.16)); stone(Vector3.ZERO, Vector3(0.24, 1, 0.62), 0.74, 2, 0.56, 8, 14.0); B.T = K
+			stone(Vector3(-0.62, -0.03, 0.86), Vector3(0.42, 1, 0.3), 0.34, 2, 0.46, 8, 11.0); stone(Vector3(-0.18, -0.03, 1.02), Vector3(0.18, 1, 0.16), 0.15, 1, 0.55, 8, 11.0)
+		_:   # a broad back with a shelf at its side
+			stone(Vector3(0.14, 0, -0.08), Vector3(0.98, 1, 0.92), 0.90, 3, 0.48, 14, 12.0)
+			B.T = K * Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.FORWARD, 0.07), Vector3(-0.72, 0, 0.38)); stone(Vector3.ZERO, Vector3(0.66, 1, 0.52), 0.46, 2, 0.53, 9, 15.0); B.T = K
+			stone(Vector3(0.62, -0.03, 0.82), Vector3(0.24, 1, 0.3), 0.26, 1, 0.45, 8, 11.0)
+	return B.done(20, 1.2, 62.0)
 
 func _stones() -> ArrayMesh:   # what lies round a boulder and along a shore
 	B.jit = 0.0
@@ -107,27 +126,56 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, th := 0.14, broken := 0.
 	var L := a.distance_to(b); var K: Transform3D = B.T; var d := (b - a) / L; B.T = K * Transform3D(Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(-d.y, 0, d.x)), Vector3(a.x, y0, a.y))
 	if broken == 0.0: B.box(Vector3(L * 0.5, (y1 - y0) * 0.5, 0), Vector3(L, y1 - y0, th), 0.01); B.T = K; return
 	# a mud wall crumbles in soft heaps, not like torn paper: the clay core stands a little higher than the plaster that has dropped off it, and bamboo laths stick out
-	var H := y1 - y0; var n := maxi(4, roundi(L / (0.26 if not far else 0.9))); var ph := rf(0, 40); var core := PackedVector2Array(); var skin2 := [PackedVector2Array(), PackedVector2Array()]
+	# (what breaks where is chance: long stretches that held, a sudden bite, a stump. No waves. Then every edge crumbles in hand-sized bits.)
+	var H := y1 - y0; var n := maxi(4, roundi(L / (0.21 if not far else 0.9))); var core := PackedVector2Array(); var skin2 := [PackedVector2Array(), PackedVector2Array()]; var kn := []; var kx := 0.0; var up := rf(0, 1) > 0.4
+	while kx < L + 1.6: kn.append(Vector2(kx, rf(0.90, 1.0) if up else 1.0 - broken * rf(0.35, 0.92))); kx += rf(0.5, 1.5) if up else rf(0.35, 0.9); up = rf(0, 1) > (0.55 if up else 0.35)
+	var dr := [0.0, 0.0]
 	for i in n + 1:
-		var x := L * i / n; var w := 0.5 + 0.36 * sin(x * 1.05 + ph) + 0.14 * sin(x * 2.6 + ph * 2.0); var h := 1.0 - broken * 0.85 * smoothstep(0.2, 0.9, w)
-		if gap >= 0.0: h = minf(h, 0.14 + 0.95 * smoothstep(0.04, 0.42, absf(x / L - gap)))
-		h = clampf(h + rf(-0.018, 0.018) + 0.02 * sin(x * 13.0 + ph), 0.06, 1.0); core.append(Vector2(x, H * h))
-		for sd in 2: var drop := (0.04 + 0.13 * maxf(0.0, sin(x * 1.7 + ph + sd * 2.0)) + rf(0.0, 0.03)) * minf(1.0, (1.0 - h) * 8.0 + 0.15); skin2[sd].append(Vector2(x, maxf(0.04, H * (h - drop))))
+		var x := L * i / n; var j := 0
+		while j < kn.size() - 2 and kn[j + 1].x < x: j += 1
+		var u := clampf((x - kn[j].x) / (kn[j + 1].x - kn[j].x), 0.0, 1.0); var h := lerpf(kn[j].y, kn[j + 1].y, clampf(roundf(u * 3.0) / 3.0 + rf(-0.07, 0.07), 0.0, 1.0))   # it goes down in broken steps
+		if gap >= 0.0: h = minf(h, 0.14 + 0.95 * smoothstep(0.04, 0.42, absf(x / L - gap) + rf(-0.02, 0.02)))
+		h = clampf(h + (rf(-0.075, 0.02) if not far else 0.0), 0.06, 1.0); core.append(Vector2(x, H * h))
+		for sd in 2:   # the plaster has let go in plates: its edge jumps, and hangs lower the more the wall has lost
+			if rf(0, 1) < 0.45: dr[sd] = rf(0.02, 0.30) * minf(1.0, (1.0 - h) * 5.0 + 0.3)
+			skin2[sd].append(Vector2(x, maxf(0.04, H * (h - dr[sd] - rf(0.0, 0.05)))))
 	var c: Color = B.col; var k: int = B.cls
 	var slab := func(Q: PackedVector2Array, z0: float, z1: float, side := 0) -> void:   # side: a skin on the core shows one side only
 		B._new()
 		for i in Q.size() - 1:
-			var p := Q[i]; var r := Q[i + 1]; var bv := minf(0.05, (z1 - z0) * 0.35)   # a rounded top
-			if side >= 0: B.quad(Vector3(p.x, 0, z1), Vector3(r.x, 0, z1), Vector3(r.x, r.y - bv, z1), Vector3(p.x, p.y - bv, z1)); B.quad(Vector3(p.x, p.y - bv, z1), Vector3(r.x, r.y - bv, z1), Vector3(r.x, r.y, z1 - bv), Vector3(p.x, p.y, z1 - bv))
-			if side <= 0: B.quad(Vector3(r.x, 0, z0), Vector3(p.x, 0, z0), Vector3(p.x, p.y - bv, z0), Vector3(r.x, r.y - bv, z0)); B.quad(Vector3(p.x, p.y, z0 + bv), Vector3(r.x, r.y, z0 + bv), Vector3(r.x, r.y - bv, z0), Vector3(p.x, p.y - bv, z0))
+			var p := Q[i]; var r := Q[i + 1]; var bv := minf(0.05, (z1 - z0) * 0.35) if side == 0 else 0.0   # a rounded top
+			if side >= 0: B.quad(Vector3(p.x, 0, z1), Vector3(r.x, 0, z1), Vector3(r.x, r.y - bv, z1), Vector3(p.x, p.y - bv, z1)); if side == 0: B.quad(Vector3(p.x, p.y - bv, z1), Vector3(r.x, r.y - bv, z1), Vector3(r.x, r.y, z1 - bv), Vector3(p.x, p.y, z1 - bv))
+			if side <= 0: B.quad(Vector3(r.x, 0, z0), Vector3(p.x, 0, z0), Vector3(p.x, p.y - bv, z0), Vector3(r.x, r.y - bv, z0)); if side == 0: B.quad(Vector3(p.x, p.y, z0 + bv), Vector3(r.x, r.y, z0 + bv), Vector3(r.x, r.y - bv, z0), Vector3(p.x, p.y - bv, z0))
 			B.quad(Vector3(p.x, p.y, z1 - bv), Vector3(r.x, r.y, z1 - bv), Vector3(r.x, r.y, z0 + bv), Vector3(p.x, p.y, z0 + bv))
 		for e in [[Q[0], -1.0], [Q[-1], 1.0]]: var p: Vector2 = e[0]; var a0 := z1 if e[1] > 0 else z0; var a1 := z0 if e[1] > 0 else z1; B.quad(Vector3(p.x, 0, a0), Vector3(p.x, 0, a1), Vector3(p.x, p.y, a1), Vector3(p.x, p.y, a0))
-	if far: B.mat(c, k, 0.95); slab.call(core, -th * 0.5, th * 0.5); B.T = K; return   # from afar: plaster only
+	if far:   # from afar: plaster, and the brown clay along the broken edge
+		var z := th * 0.5
+		for part in 2:
+			B.mat(c if part == 0 else (Color("#5e4c3a") if not burnt() else Color("#3a2c26")), k if part == 0 else 7, 0.95); B._new()
+			for i in core.size() - 1:
+				var p := core[i]; var r := core[i + 1]; var pm := maxf(0.03, p.y - 0.26 * minf(1.0, (1.0 - p.y / H) * 4.0 + 0.35)); var rm := maxf(0.03, r.y - 0.26 * minf(1.0, (1.0 - r.y / H) * 4.0 + 0.35))
+				var y0a := 0.0 if part == 0 else pm; var y0b := 0.0 if part == 0 else rm; var y1a := pm if part == 0 else p.y; var y1b := rm if part == 0 else r.y
+				B.quad(Vector3(p.x, y0a, z), Vector3(r.x, y0b, z), Vector3(r.x, y1b, z), Vector3(p.x, y1a, z)); B.quad(Vector3(r.x, y0b, -z), Vector3(p.x, y0a, -z), Vector3(p.x, y1a, -z), Vector3(r.x, y1b, -z))
+				if part == 1: B.quad(Vector3(p.x, p.y, z), Vector3(r.x, r.y, z), Vector3(r.x, r.y, -z), Vector3(p.x, p.y, -z))
+		B.mat(c, k, 0.95); B.T = K; return
 	B.mat("#5e4c3a" if not burnt() else "#3a2c26", 7, 0.98); slab.call(core, -th * 0.30, th * 0.30, 0)
 	B.mat(c, k, 0.95); slab.call(skin2[0], th * 0.22, th * 0.5, 1); slab.call(skin2[1], -th * 0.5, -th * 0.22, -1)
 	if not far:
+		B.mat("#6e5946" if not burnt() else "#3a2c26", 7, 0.98)   # where the plaster has come off the face in a plate, the clay behind it shows
+		for i in maxi(1, roundi(L / 1.3)):
+			var x := rf(0.12, 0.88) * L; var top: float = minf(minf(skin2[0][int(x / L * n)].y, skin2[1][int(x / L * n)].y), minf(skin2[0][int(x / L * n) + 1].y, skin2[1][int(x / L * n) + 1].y)); var q := rf(0.16, 0.34); if top < 0.7: continue
+			var y := rf(0.3, top - 0.25); var sg := 1.0 if i % 2 else -1.0; var z := (th * 0.5 + 0.006) * sg; var rim := []
+			for e in 9: var an := e / 9.0 * TAU; var w := q * rf(0.55, 1.15); rim.append(Vector3(x + cos(an) * w * sg * 1.2, minf(y + sin(an) * w, top - 0.04), z))
+			B._new(); for e in 9: B.tri(Vector3(x, y, z), rim[e], rim[(e + 1) % 9])
 		B.mat("#8f7a4a" if not burnt() else "#2a201c", 3, 0.85)
-		for i in range(1, core.size() - 1): if core[i].y < H * 0.86 and i % 2 == 0: B.beam(Vector3(core[i].x, core[i].y - 0.1, 0), Vector3(core[i].x + rf(-0.05, 0.05), minf(H, core[i].y + rf(0.08, 0.34)), rf(-0.03, 0.03)), 0.028, 0.028, 0.0)
+		var last := Vector2(-9, 0)   # the bamboo inside the clay stands bare where the clay has fallen off it: uprights, and crosspieces lashed to them
+		for i in range(1, core.size() - 1):
+			if i % 2 or core[i].y > H * 0.88 or rf(0, 1) < 0.15: continue
+			var q := Vector2(core[i].x, minf(H * 0.97, core[i].y + rf(0.10, 0.42))); B.beam(Vector3(q.x, core[i].y - 0.12, 0), Vector3(q.x + rf(-0.03, 0.03), q.y, rf(-0.03, 0.03)), 0.030, 0.030, 0.0)
+			if q.x - last.x < 0.6:
+				for hh: float in [0.07, 0.24]:
+					var y := maxf(core[i].y, core[i - 2].y) + hh; if y < minf(q.y, last.y) + 0.03: B.beam(Vector3(last.x - 0.07, y, 0.02), Vector3(q.x + 0.07, y + rf(-0.02, 0.02), 0.02), 0.024, 0.024, 0.0)
+			last = q
 	B.mat(c, k, 0.95); B.T = K
 
 ## a paper window: its glowing sheet and lattice, w x h, facing +z at c

@@ -9,14 +9,15 @@ uniform sampler2D leaves : filter_linear_mipmap, repeat_disable, hint_default_wh
 uniform sampler2D bark : filter_linear_mipmap, repeat_enable, hint_default_white;   // assets/fx/tower_detail: r = wood grain
 varying vec3 v_w;
 varying vec4 v_c;                // linear colour, baked shade
+varying float v_y;               // height over its own foot
 varying flat vec4 v_k;           // what it is, phase, how far it is cleared away, glow
 varying flat vec2 v_t;           // the tree's own light / warm shift
 
 vec3 srgb_to_linear(vec3 c) { c = max(c, vec3(0.0)); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
-float see(vec3 p, vec3 eye) {    // 0..1: how much this spot is in the way
+float see(vec3 p, vec3 eye, vec2 close) {    // 0..1: how much this spot is in the way
 	vec3 fd = flora_eye - eye; float l2 = max(dot(fd, fd), 1e-3), t = clamp(dot(p - eye, fd) / l2, 0.0, 1.0), r = length(p - (eye + fd * t));
 	float s = (1.0 - smoothstep(1.4, 4.2, r)) * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.88, 1.0, t)) * step(-9000.0, flora_eye.y);
-	return max(s, 1.0 - smoothstep(1.6, 5.0, length(p - eye)));
+	return max(s, 1.0 - smoothstep(close.x, close.y, length(p - eye)));
 }
 
 void vertex() {
@@ -31,7 +32,7 @@ void vertex() {
 	vec3 p = VERTEX + off; float cl = 0.0;
 	if (what == 1.0) {
 		vec3 c = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
-		cl = see(c, CAMERA_POSITION_WORLD);
+		cl = see(c, CAMERA_POSITION_WORLD, mix(vec2(0.3, 1.0), vec2(1.6, 5.0), smoothstep(1.2, 2.2, VERTEX.y)));
 		float keep = smoothstep(cl, cl + 0.15, CUSTOM0.y * 0.93 + 0.08);   // leaves go one after the other
 		if (cl < 0.01) keep = 1.0;
 		float r = sin(TIME * (2.1 + CUSTOM0.y * 1.6) + CUSTOM0.y * 40.0) * (0.05 + 0.1 * gust) * (0.5 + sway), cr = cos(r), sr = sin(r);
@@ -45,7 +46,7 @@ void vertex() {
 	}
 	VERTEX = p;
 	v_w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
-	v_k = vec4(CUSTOM0.x * 4.0, CUSTOM0.y, 0.0, CUSTOM0.w);
+	v_k = vec4(CUSTOM0.x * 4.0, CUSTOM0.y, 0.0, CUSTOM0.w); v_y = v_w.y - o.y;
 }
 
 #include "res://shaders/ks_cel.gdshaderinc"
@@ -55,12 +56,12 @@ void fragment() {
 	if (!FRONT_FACING) n = -n;   // both sides keep the crown's own light (Godot has turned it round for the back)
 	bool leaf = what == 1.0 || (what == 2.0 && v_k.x < 2.2);
 	if (leaf) {
-		vec4 t = texture(leaves, UV); vec2 px = fwidth(UV) * vec2(1024.0, 512.0);
+		vec4 t = texture(leaves, UV); vec2 px = fwidth(UV) * vec2(1024.0, 768.0);
 		if (t.a * (1.0 + 0.16 * clamp(log2(max(max(px.x, px.y), 1.0)), 0.0, 4.0)) < 0.42) discard;   // far leaves stay as full as near ones
 		c *= mix(0.4, 1.18, t.r) * mix(0.86, 1.14, t.g);
 		c = mix(c, c * vec3(1.0, 0.72, 0.62) + vec3(0.09, 0.03, 0.0), smoothstep(0.7, 1.0, t.b) * 0.55);
 	} else {
-		float cl = see(v_w, CAMERA_POSITION_WORLD);
+		float cl = see(v_w, CAMERA_POSITION_WORLD, vec2(0.5, 1.5)) * smoothstep(0.5, 1.6, v_y);   // (what stands lower than his knee is never in the way: no pads and reeds full of dots)
 		if (cl > 0.01) { float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); if (ign < cl * 0.97) discard; }
 		if (what == 0.0) { float g = texture(bark, UV * vec2(0.5, 1.0)).r; c *= mix(0.8, 1.95, g); }
 	}

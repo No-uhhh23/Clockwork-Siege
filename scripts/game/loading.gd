@@ -38,7 +38,7 @@ func _ready() -> void:
 	_box = Control.new(); _box.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(_box)
 	var bg := ColorRect.new(); bg.color = ProjectSettings.get_setting("application/boot_splash/bg_color"); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_box.add_child(bg)
-	var pic := TextureRect.new(); pic.texture = load("res://assets/ui/boot_splash.png" if realm < 0 else "res://assets/ui/map/realm_%d.webp" % realm); pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var pic := TextureRect.new(); pic.texture = load("res://assets/ui/boot_splash.png" if realm < 0 else "res://assets/ui/map/view_%d.webp" % realm); pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if realm < 0 else TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_box.add_child(pic)
 	_bar = Control.new(); _bar.set_anchors_preset(Control.PRESET_FULL_RECT); _bar.mouse_filter = Control.MOUSE_FILTER_IGNORE

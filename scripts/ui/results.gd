@@ -93,7 +93,7 @@ func crests(defs: Array, have: int, fresh: int) -> void:
 			if S.f > 0.0: for q in 4: m.draw_circle(c, 56.0 + q * 16.0 * (1.2 - S.f), Color(1, 0.85, 0.5, 0.16 * S.f), true, -1.0, true)
 			wheel(m, c, 54.0, Color("#e8ae42") if S.on else Color("#5a4a3c"), i * 0.2, S.on, S.k)
 			var z: float = 27.0 * S.k; m.draw_texture_rect(ico, Rect2(c - Vector2(z, z), Vector2(z, z) * 2.0), false, Color("#3a1d08") if S.on else Color("#8d7c68")))
-		var l := Kit.label(defs[i][1], 20, Kit.PAPER if on else Kit.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var l := Kit.label(defs[i][1], 24, Kit.PAPER if on else Kit.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		h.add_child(Kit.vbox(4, [m, l]))
 		if new_:
 			var tw := m.create_tween(); tw.tween_interval(_at + 0.35 + 0.38 * nth); nth += 1
@@ -111,7 +111,7 @@ func numbers(rows: Array) -> void:
 		n.text = pre + Kit.fmt(v) + r[2]
 		var tw := n.create_tween(); tw.tween_interval(_at)
 		tw.tween_method(func(x: float): n.text = pre + Kit.fmt(roundf(v * x)) + r[2], 0.0, 1.0, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		var t := Kit.vbox(-4, [n, Kit.label(r[3], 18, Kit.DIM)]); t.custom_minimum_size.x = 118
+		var t := Kit.vbox(-4, [n, Kit.label(r[3], 24, Kit.DIM)]); t.custom_minimum_size.x = 150
 		var q := Kit.hbox(14, [Kit.icon(r[0], r[4], 46), t]); var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 34); pad.add_theme_constant_override("margin_right", 24); pad.add_child(q)
 		h.add_child(pad)
 	add(h)
@@ -119,9 +119,9 @@ func numbers(rows: Array) -> void:
 ## something that grew: its name, how far, a bar that fills. right = a word at the end ("Rank up")
 func growth(ico: String, name: String, sub: String, pct: float, c: Color, right := "") -> Control:
 	var n := Kit.label(name, 24, Kit.PAPER); n.size_flags_horizontal = SIZE_EXPAND_FILL
-	var top := Kit.hbox(10, [n]); if right != "": top.add_child(Kit.label(right, 22, c.lightened(0.2)))
+	var top := Kit.hbox(10, [n]); if right != "": top.add_child(Kit.label(right, 24, c.lightened(0.2)))
 	var b := Kit.pbar(0.0, c, 12); var tw := b.create_tween(); tw.tween_interval(_at + 0.2); tw.tween_property(b, "value", pct, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	var v := Kit.vbox(4, [top, b, Kit.label(sub, 18, Kit.DIM)]); v.size_flags_horizontal = SIZE_EXPAND_FILL
+	var v := Kit.vbox(4, [top, b, Kit.label(sub, 24, Kit.DIM)]); v.size_flags_horizontal = SIZE_EXPAND_FILL
 	var i := Kit.icon(ico, c, 58); i.size_flags_vertical = SIZE_SHRINK_CENTER
 	var h := Kit.hbox(18, [i, v]); h.size_flags_horizontal = SIZE_EXPAND_FILL; h.custom_minimum_size.x = 660
 	return h
@@ -131,7 +131,7 @@ static func go(pic: String, small: String, name: String, cb: Callable) -> Button
 	var b := Kit.btn("", "", cb, "BtnRed"); b.custom_minimum_size = Vector2(500, 104)
 	var t := TextureRect.new(); t.texture = load(pic); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.clip_contents = true
 	t.position = Vector2(12, 12); t.size = Vector2(150, 80); t.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(t)
-	var v := Kit.vbox(0, [Kit.label(small, 18, Color("#f0c8a8")), Kit.label(name, 30, Color("#fff1e6"))]); v.position = Vector2(182, 14); v.size = Vector2(300, 76); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(v)
+	var v := Kit.vbox(0, [Kit.label(small, 24, Color("#f0c8a8")), Kit.label(name, 30, Color("#fff1e6"))]); v.position = Vector2(182, 14); v.size = Vector2(300, 76); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(v)
 	var i := Kit.icon("m_play", Color("#ffe3c8"), 28); i.position = Vector2(454, 38); i.size = Vector2(28, 28); b.add_child(i)
 	return b
 
