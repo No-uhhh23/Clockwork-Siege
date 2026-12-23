@@ -1952,6 +1952,7 @@ Pictures: project files port/world2/menus/.
 - **Ruined walls** (`scenery.gd wall`): random bites, crumbling edges, clay core and bamboo lattice above the plaster.
 - **CapShadow**: a faint pool plus a dark spot under each foot that fades as it lifts.
 - **Realm pictures**: `realm_N.webp` 960 wide (cards), `view_N.webp` 1920 wide (loading card, lossy import). Reshoot after land or sky changes: `visual_tour.gd -- --views=castle --size=1920x1080`.
+- **A tower rises** (`Towers._up_pose`): the old body sinks whole, the new one is screwed up out of the plot, stops at `UP_STOP` and shivers; nothing is stretched. The gold number runs up to the purse, 20 times a second.
 - Cost, software Vulkan 640x360, realm 1: field 678 ms (before 677), pond 761 (855); picture +41k triangles of 920k.
 
 ## Testing

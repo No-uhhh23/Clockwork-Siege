@@ -31,6 +31,10 @@ var _asc := [0, 10]
 var wave_l: RichTextLabel
 var gold_l: Label
 var gold_pop: Label
+var _purse: Control
+var _gold_shown := 0.0   # the number runs up to the purse instead of jumping
+var _gold_kick := 0.0
+var _gold_t := 0.0
 var ready_btn: Button
 var ready_ring: Control
 var ready_l: RichTextLabel
@@ -184,8 +188,9 @@ func build() -> void:
 	row.add_child(c1)
 	wave_l = Kit.rich("", 20); wave_l.autowrap_mode = TextServer.AUTOWRAP_OFF; wave_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(Kit.hbox(7, [Kit.icon("m_wave", Kit.GOLD2, 26), Kit.label("Wave", 17, Kit.GOLD2), wave_l]))
-	gold_l = Kit.label("0", 20, Color("#ffd27a"), Kit.serif_b); gold_pop = Kit.label("", 13, Color("#9be37a"))
-	row.add_child(Kit.hbox(7, [Kit.icon("c_purse", Color("#ffd27a"), 26), gold_l, gold_pop]))
+	gold_l = Kit.label("0", 20, Color("#ffd27a"), Kit.serif_b); gold_pop = Kit.label("", 18, Color("#9be37a"), Kit.serif_b)
+	_purse = Kit.icon("c_purse", Color("#ffd27a"), 26)
+	row.add_child(Kit.hbox(7, [_purse, gold_l, gold_pop]))
 	top.add_child(row)
 	root.add_child(top)
 	# --- controls, top right
@@ -546,9 +551,18 @@ func update(dt: float) -> void:
 	# gold
 	var gv := floori(float(Nb.v("Loot", "gold", 0.0)))
 	var pop := float(Nb.v("Loot", "popAmt", Nb.v("Loot", "pop_amt", 0.0)))
-	var gkey := "%d:%d" % [gv, roundi(pop)]
-	if _c.get("gold") != gkey:
-		_c.gold = gkey; gold_l.text = Kit.fmt(gv); gold_pop.text = "+%d" % roundi(pop) if pop >= 1 else ""
+	if gv < _gold_shown or _gold_shown <= 0.0: _gold_shown = gv   # what is spent is gone at once
+	elif gv > _gold_shown:
+		_gold_kick = 1.0
+		_gold_shown = minf(gv, _gold_shown + maxf(40.0, (gv - _gold_shown) * 7.0) * dt)
+	var gkey := "%d:%d" % [floori(_gold_shown), roundi(pop)]
+	_gold_t -= dt
+	if _c.get("gold") != gkey and (_gold_t <= 0.0 or _gold_shown == gv):   # 20 times a second is as fast as anyone reads
+		_gold_t = 0.05
+		_c.gold = gkey; gold_l.text = Kit.fmt(floori(_gold_shown)); gold_pop.text = "+%s" % Kit.fmt(roundi(pop)) if pop >= 1 else ""
+	if _gold_kick > 0.0:   # the purse swells while coins drop in
+		_gold_kick = maxf(0.0, _gold_kick - dt * 4.0)
+		_purse.pivot_offset = _purse.size / 2; _purse.scale = Vector2.ONE * (1.0 + 0.18 * _gold_kick)
 	var g := Nb.node("Game")
 	var sp := int(g.get("speed")) if g and g.get("speed") != null else roundi(Engine.time_scale)
 	speed_btn.text = "%d×" % sp
