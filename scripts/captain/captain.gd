@@ -2446,13 +2446,17 @@ func nearest_foe(r: float):
 func cam_eye() -> Vector3:
 	var pe := minf(cam_pitch, 0.6)
 	var cp := cos(pe)
-	var back := 6.6
-	var sh := 0.14
+	# an automaton is a head taller: the eye rides at its height, over its right shoulder, and closes in as it aims (V6.2 camEye)
+	var pk: float = pa.aimK if pilot != null else 0.0
+	var hk := 1.45 - 0.12 * pk if pilot != null else 1.0
+	var back := 6.0 - 2.0 * pk if pilot != null else 6.6
+	var sh := 0.26 + 0.34 * pk if pilot != null else 0.14
+	var back0 := back
 	var dx := -sin(cam_yaw) * cp - cos(cam_yaw) * sh
 	var dz := -cos(cam_yaw) * cp + sin(cam_yaw) * sh
 	var hx := x
 	var hz := z
-	var hy := y + 2.6
+	var hy := y + 2.6 * hk
 	for t in towers():   # keep the camera out of tower frames: pull it in front of anything solid behind him
 		var tx: float = ev(t, "x"); var tz: float = ev(t, "z")
 		if absf(tx - hx) > 12.0 or absf(tz - hz) > 12.0: continue
@@ -2484,8 +2488,8 @@ func cam_eye() -> Vector3:
 					break
 				k1 += 0.2
 	var Wd := _n("World")
-	if Wd and Wd.get("solids") != null: back = Wd.solids.cam_back(hx, y + 2.6, hz, dx, dz, back, 0.35 - sin(pe) * 0.5)   # and out of houses, ruins and boulders
-	var up := 3.0 * (1.0 if walled else minf(1.0, back / 6.6)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
+	if Wd and Wd.get("solids") != null: back = Wd.solids.cam_back(hx, hy, hz, dx, dz, back, 0.35 - sin(pe) * 0.5)   # and out of houses, ruins and boulders
+	var up := 3.0 * hk * (1.0 if walled else minf(1.0, back / back0)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8
 	if Wd and Wd.get("bridges"):
@@ -2499,18 +2503,25 @@ func cam_eye() -> Vector3:
 func update_camera(real_dt: float) -> void:
 	if camera == null: return
 	var eye := cam_eye()
-	var lt := Vector3(x + sin(cam_yaw) * 5.0, y + 2.2 + sin(cam_pitch) * 5.0, z + cos(cam_yaw) * 5.0)
+	var lt := Vector3(x + sin(cam_yaw) * 5.0, y + (3.4 if pilot != null else 2.2) + sin(cam_pitch) * 5.0, z + cos(cam_yaw) * 5.0)
 	if cam_pitch > 0.45:   # looking up past the old limit tilts the view itself, up to straight overhead
 		var vk := smoothstep(0.45, 1.05, cam_pitch)
 		var vc := cos(cam_pitch)
 		lt = lt.lerp(eye + Vector3(sin(cam_yaw) * vc * 12.0, sin(cam_pitch) * 12.0, cos(cam_yaw) * vc * 12.0), vk)
-	var fp := smoothstep(0.0, 1.0, arms.aimK) if not arms.is_melee() else 0.0
+	var fp := smoothstep(0.0, 1.0, arms.aimK) if pilot == null and not arms.is_melee() else 0.0
 	if fp > 0.001:   # aiming a ranged weapon: first person, at his eye
 		var cp := cos(cam_pitch)
 		var fe := Vector3(x + sin(cam_yaw) * 0.3, y + FP_EYE * S(), z + cos(cam_yaw) * 0.3)
 		fe.y = maxf(fe.y, ground_y(fe.x, fe.z) + 0.6)
 		eye = eye.lerp(fe, fp)
 		lt = lt.lerp(fe + Vector3(sin(cam_yaw) * cp * 10.0, sin(cam_pitch) * 10.0, cos(cam_yaw) * cp * 10.0), fp)
+	if pilot != null:   # aiming the automaton's weapon: down its sights, the way he aims his own
+		fp = smoothstep(0.05, 1.0, pa.aimK) if pa.on() else 0.0
+		var pe: Vector3 = pa.sight(real_dt)
+		if fp > 0.001:
+			var pc := cos(cam_pitch)
+			eye = eye.lerp(pe, fp)
+			lt = lt.lerp(pe + Vector3(sin(cam_yaw) * pc * 12.0, sin(cam_pitch) * 12.0, cos(cam_yaw) * pc * 12.0), fp)
 	_cam_dip = damp(_cam_dip, -0.26 * land_k * (1.0 - fp), 16, real_dt)
 	if _cam_dip < -0.001:
 		eye.y += _cam_dip; lt.y += _cam_dip * 0.55
@@ -2529,7 +2540,8 @@ func update_camera(real_dt: float) -> void:
 	_eye_prev = eye; _eye_ok = true
 	camera.global_position = c
 	if not c.is_equal_approx(lt): camera.look_at(lt)
-	var hide := fp > 0.55
+	var hide := fp > 0.55 and pilot == null
+	if pilot != null and rig.bi.has("neck"): rig.skel.set_bone_pose_scale(rig.bi.neck, Vector3.ONE * (0.001 if fp > 0.55 else 1.0))   # its head never blocks the view
 	rig.g.visible = not hide
 	arms.view_model(self, hide, real_dt)
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0

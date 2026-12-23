@@ -1510,6 +1510,15 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### Aiming as an automaton (same thread, Dec 23)
+Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at because I am in the way. it should be like aiming as the captain." V6.2's first-person automaton aim (batch 39/48) had never been ported.
+- **`CapPA.sight()`** = where the eye sits while he aims, per weapon family (`EYE`: over the barrel, beside the rocket tube, left of the bow; for hands-only weapons before the face). It follows the body, not each kick.
+  `Captain.update_camera` slides there with `pa.aimK` and shrinks the automaton's neck bone so its head never shows. The chase view is V6.2's again too: higher and over the right shoulder.
+- Aimed, the barrel lies along the view, kicks less, the musket dips to be rammed and the rocket's feeding hand stays on the tube. The crosshair turns red on a foe and shows the reload, as for his own guns (`FootHud._gun`).
+- Fixed on the way: every shot of the storm automaton was a script error (`Combat.chain` got null), so it never hurt anything.
+- **Tests**: `tests/pilot_view.gd` (all 44 ranged automatons, looking down / level / up, firing and reloading: 0% of the middle covered), `tests/pilot_aim_test.gd` (in a real battle each of the 11 kinds aims, has the foe under the
+  crosshair and hurts it). A new ranged automaton needs both.
+
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
 What a surge sets off, made cheaper with the same look, sound and damage. 400 foes + 10 maxed towers on the cloud vCPU (scripts only, a
