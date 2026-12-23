@@ -1911,3 +1911,17 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - `UI.overlay` draws a menu smaller when it would not fit (Interface size up to 1.6); `still` = redraw without the fade.
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
+
+## EXPERIMENT, not on `godot`: two players (branch claude/project-thread-6qb07t, thread "Try out multiplayer and new modes", Dec 23, 2026)
+Noah chooses what of this becomes real. Nothing runs, and no network port opens, without the arguments below: `KsNet.co` and `KsNet.rival` stay null.
+- **Same steps on both machines (lockstep) is ruled out**: two runs with one seed drift apart within 5-10 s, even on one machine with equal steps
+  (`tests/net_step_test.gd`). So one copy decides and the other follows, or each plays its own field.
+- **Rival Castles** (`scripts/net/rival*.gd`): each player has a field of their own; gold buys tower strength or a pack of foes for the rival, and every pack raises
+  the sender's pay; first castle to fall loses. `-- --rival=alone [--skill=0.75|1|1.2]` (the computer, `KsRivalBot`, plays on paper), `--rival=host`,
+  `--rival=join:ADDRESS`. X, C, N send. All numbers are in `rival_rules.gd`. The campaign's save is laid aside as in Developer Mode.
+  Balance: `tests/rival_match.gd` (whole matches without a picture, 1-2 min each), `tools/net/rival_pair.sh` (two copies), pictures `tests/rival_shots.gd`.
+- **Co-op proof** (`coop.gd`, `mate.gd`): two captains, one castle. `-- --coop=host`, `-- --coop=join:ADDRESS`. The host decides who is born, dies and where; the guest runs the
+  same steps in between and is pulled right 15 times a second. 415 foes: about 0.4 Mbit/s, foes 0.25 m from their true place (median). `tools/net/coop.sh DIR`.
+  Missing: the guest inside towers or keep, bosses' moves, a shared pause, rejoining, a menu to host and join.
+- Line: ENet through Godot's own multiplayer (`net_link.gd`), port 27531, one file to swap for Steam's peer. `--lag`, `--loss` make a bad line for tests.
+- Software Vulkan draws every frame even with `render_loop_enabled = false`; `root.disable_3d = true` between pictures is what makes picture tests quick (10 min to 80 s).

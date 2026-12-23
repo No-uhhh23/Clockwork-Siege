@@ -34,7 +34,7 @@ func _init(kind := "mixed", seed_ := 1, skill_ := 1.0) -> void:
 func foes() -> int: return roundi(queue * 30.0)
 
 func wave(w: int) -> void:
-	n = w; gold += purse.income(n); purse.wave()
+	n = w; gold += purse.income(n) * minf(1.0, skill); purse.wave()   # (an easy rival earns less, a hard one never more)
 	need += R.base(n) * (1.0 + KILLS)
 	share = minf(1.0, share + R.MEND)
 	queue *= R.swell(maxi(1, n - 1)) / R.swell(n)
@@ -53,7 +53,7 @@ func step(dt: float, m: Object) -> void:
 		due[i][0] -= dt
 		if due[i][0] <= 0.0: queue += due[i][1]; due.remove_at(i)
 	var c := minf(queue, pace() * dt)
-	queue -= c; gold += c * KILLS * R.base(n)
+	queue -= c; gold += c * KILLS * R.base(n) * minf(1.0, skill)
 	share -= minf(0.012, maxf(0.0, queue - STAND) * BITE) * dt   # (never gone in a blink)
 	think -= dt
 	if think > 0.0: return

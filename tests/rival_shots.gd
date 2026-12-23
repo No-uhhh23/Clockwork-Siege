@@ -29,14 +29,15 @@ func _init() -> void:
 	await _pic("7_won")
 	print("SHOTS PASS"); quit()
 func _run(_M: Node, G: Node, C: Node, E: Node, t: float) -> void:
+	root.disable_3d = true   # (the software renderer draws every frame, whatever render_loop_enabled says)
 	C.set_process(false); G.paused = true; var tap := 0.0; var i := 0
 	while t > 0.0:
 		t -= 1.0 / 30.0; tap -= 1.0 / 30.0; i += 1
 		Fighter.drive(C, E, tap); if tap <= 0.0: tap = 0.17
 		C.step(1.0 / 30.0, 1.0 / 30.0); G.step_sim(1.0 / 30.0)
-		if i % 5 == 0: await process_frame
-		if i % 150 == 0: print("run ", i, " at ", Time.get_ticks_msec() / 1000.0, " foes ", E.list.size(), " load ", G._loading_up())
+		if i % 15 == 0: await process_frame
 func _pic(n: String) -> void:
+	root.disable_3d = false
 	for i in 2: await process_frame
 	RenderingServer.render_loop_enabled = true
 	for i in 2: await RenderingServer.frame_post_draw; await process_frame

@@ -7,6 +7,7 @@ extends Control
 const R := preload("res://scripts/net/rival_rules.gd")
 
 var M: KsRival
+var strip: PanelContainer
 var bar: ProgressBar
 var line: Label
 var mine: Label
@@ -24,8 +25,9 @@ func setup(m: KsRival) -> void: M = m
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_priority = 200
-	var p := Kit.panel(330, "Strip")
-	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_right = -16; p.offset_left = -346; p.offset_top = 236; p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var p := Kit.panel(350, "Strip")
+	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_right = -16; p.offset_left = -366; p.offset_top = 272; p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	strip = p
 	add_child(p)
 	bar = Kit.pbar(1.0, Kit.SHU2, 12); bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	loss_l = Kit.label("", 17, Color("#ff8f7a")); loss_l.custom_minimum_size.x = 46
@@ -84,11 +86,11 @@ func _process(dt: float) -> void:
 		if _alarm_t <= 0.0: alarm.visible = false
 
 func result(win: bool) -> void:
-	alarm.visible = false
+	alarm.visible = false; strip.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var p := Kit.panel(560); p.set_anchors_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var t := Kit.label("Your rival's castle has fallen" if win else "Your castle has fallen", 34, Kit.GOLD2 if win else Color("#ff8f7a")); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var s := Kit.label("%s, wave %d. You broke %d foes and sent %d packs. Your rival sent %d." % [Kit.fmt_time(M.T), M.n, Battle.stats.kills, M.purse.sent, M.him.sent], 18, Kit.DIM); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var s := Kit.label("%s, wave %d. You broke %d foes. Packs sent: %d, packs received: %d." % [Kit.fmt_time(M.T), M.n, Battle.stats.kills, M.purse.sent, M.him.sent], 18, Kit.DIM); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := Kit.hbox(14, [Kit.btn("Again", "", M.again, "BtnGold"), Kit.btn("Title", "", M.leave)]); row.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(Kit.vbox(18, [t, s, row]))
 	add_child(p)

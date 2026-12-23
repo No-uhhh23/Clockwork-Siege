@@ -26,7 +26,7 @@ func _match(sd: int) -> void:
 	M.begin()
 	C.set_process(false)
 	if pair == "":
-		M.bot = load("res://scripts/net/rival_bot.gd").new(str(o.foe), sd * 31 + 5)
+		M.bot = load("res://scripts/net/rival_bot.gd").new(str(o.foe), sd * 31 + 5, float(o.get("skill", "1")))
 	E.quiet = true; root.get_node("Sfx").quiet = true; root.get_node("FX").process_mode = Node.PROCESS_MODE_DISABLED   # (nobody looks or listens)
 	var kb: RefCounted = load("res://scripts/game/bot.gd").new(); kb.enable("mix", sd); kb.economy = false
 	var plan: RefCounted = Rules.Plan.new(str(o.plan), sd * 13 + (1 if o.me == "b" else 0))
