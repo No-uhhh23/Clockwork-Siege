@@ -1504,6 +1504,24 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   and chain engine still brush their mounts slightly (V6.2's did too).
 - **Open**: nothing but a frame-rate reading on the RTX 3060 Ti.
 
+### The view from inside a tower (thread "Clear the view from inside towers", Dec 23)
+Noah's picture: crystals and the tower's body over the crosshair. Two causes. While he aims (right button) the tower must dissolve, as V6.2's `uFade` did: the port set `fade`, but no
+shader read it. And the reinforcements' gems orbited across the crosshair.
+- **`Tower.see_through(on)`** (called by `set_possessed` and `build_modules`): the tower he sits in wears `ks_tower_inside.gdshader` (= `ks_tower.gdshaderinc` with `KS_INSIDE`): `fade` 0..1 dissolves it,
+  `clear_r` keeps the middle of the screen free, its shadow stays. Only that one tower: `discard` in every tower's shader would cost all of them. Its orbiting gems and halo are hidden. Warmed in `KsWarm._draw_tower`.
+- **Crystals** are polished now, no flat faces: `TW.gem(B, profile, {mats})` in `tower_kit.js`, used by `dress.js`, `S.crystal`, `VP_shards`, `VP_shardOrbit`. Keep their glow under 0.25 after `gi`: above it the
+  shader stops lighting them and they turn into one flat colour.
+- **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
+
+### Aiming as an automaton (same thread, Dec 23)
+Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at because I am in the way. it should be like aiming as the captain." V6.2's first-person automaton aim (batch 39/48) had never been ported.
+- **`CapPA.sight()`** = where the eye sits while he aims, per weapon family (`EYE`: over the barrel, beside the rocket tube, left of the bow; for hands-only weapons before the face). It follows the body, not each kick.
+  `Captain.update_camera` slides there with `pa.aimK` and shrinks the automaton's neck bone so its head never shows. The chase view is V6.2's again too: higher and over the right shoulder.
+- Aimed, the barrel lies along the view, kicks less, the musket dips to be rammed and the rocket's feeding hand stays on the tube. The crosshair turns red on a foe and shows the reload, as for his own guns (`FootHud._gun`).
+- Fixed on the way: every shot of the storm automaton was a script error (`Combat.chain` got null), so it never hurt anything.
+- **Tests**: `tests/pilot_view.gd` (all 44 ranged automatons, looking down / level / up, firing and reloading: 0% of the middle covered), `tests/pilot_aim_test.gd` (in a real battle each of the 11 kinds aims, has the foe under the
+  crosshair and hurts it). A new ranged automaton needs both.
+
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
 What a surge sets off, made cheaper with the same look, sound and damage. 400 foes + 10 maxed towers on the cloud vCPU (scripts only, a
