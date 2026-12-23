@@ -887,6 +887,22 @@ func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L:
 	var l := KsU.hyp(dx, dz); if l == 0: l = 1
 	dx /= l; dz /= l
 	var slope: float = (aim.y - ay) / aim.d if aim.get("d", 0) > 0.5 else -0.08
+	var ns := _shots_nat()
+	var hits: Array = ns.ray_hits(ax, ay, az, dx, dz, L, w, slope, bigs) if ns != null and native_rays else []   # (its copy: _ray_hits)
+	if hits.is_empty(): hits = _ray_hits(ax, ay, az, dx, dz, L, w, slope)
+	L = hits.pop_front()
+	var out: Array = []
+	for e in hits:
+		if dmg > 0: damage(e, dmg, dtype, src, {"shred": st.get("shred", 0) if st is Dictionary else 0})
+		if st is Dictionary and st.size(): apply_effects(e, src, st, fx if fx is Dictionary else {}, dtype)
+		KsU.fx(&"glow", [e.x, e.y + KsU.center(e), e.z, 1, colr if colr is Array else [3, 2.6, 1.6], 0.12])
+		out.append(e)
+	if not aim.get("no_fx", false): _ray_fx(src, ax, ay, az, dx, dz, L, slope, colr if colr is Array else [3.2, 2.8, 1.8], aim)
+	return out
+
+## how far a ray gets before the ground, then the foes it goes through, nearest first (KsShots.ray_hits is this in C++)
+var native_rays := true
+func _ray_hits(ax: float, ay: float, az: float, dx: float, dz: float, L: float, w: float, slope: float) -> Array:
 	var k := 1.0
 	while k <= L:
 		if ay + slope * k < KsU.ground_y(ax + dx * k, az + dz * k): L = maxf(2, k); break
@@ -904,15 +920,7 @@ func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L:
 		var q := hull_hit(e, ax, az, ax + dx * L, az + dz * L, w)
 		if q.size(): hits.append([q[2] * L, e])
 	hits.sort_custom(func(a, b): return a[0] < b[0])
-	var out: Array = []
-	for h in hits:
-		var e: Variant = h[1]
-		if dmg > 0: damage(e, dmg, dtype, src, {"shred": st.get("shred", 0) if st is Dictionary else 0})
-		if st is Dictionary and st.size(): apply_effects(e, src, st, fx if fx is Dictionary else {}, dtype)
-		KsU.fx(&"glow", [e.x, e.y + KsU.center(e), e.z, 1, colr if colr is Array else [3, 2.6, 1.6], 0.12])
-		out.append(e)
-	if not aim.get("no_fx", false): _ray_fx(src, ax, ay, az, dx, dz, L, slope, colr if colr is Array else [3.2, 2.8, 1.8], aim)
-	return out
+	return [L] + hits.map(func(h): return h[1])
 
 ## batch 45/47: a beam that runs out of reach in the air is drawn a little past it and dies away; one that meets the ground splashes
 func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L: float, slope: float, c: Array, aim: Dictionary) -> void:

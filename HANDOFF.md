@@ -1303,12 +1303,21 @@ mark / death when it is born and nothing per frame (Chromebook first).
 ### Smooth at x1, x2 and x3 (same thread)
 - **The pace** (`Game._pace_look`, header comment there): x3 asked for up to five steps a frame in a big surge, each late frame owing the next one more
   (median 30-36 ms, worst 84). Now the cost of a step and of the rest of a frame is measured five times a second, and only as many steps a second run as fit
-  in `PACE_MS` (15 ms); the battle's clock slows by the same share and comes back by itself, never below x1 on x2 / x3. The steps are the
-  same steps, so battles don't change. Off under `--headless` (`Game.pace_on`).
+  in `PACE_MS` (15 ms, down to `PACE_TIGHT` 10.5 while frames keep coming late); the battle's clock slows by the same share and comes back by itself, never
+  below x1 on x2 / x3. Whole steps a frame, or 30 a second (half a step a frame, `_step_a` / `_step_b`). No catch-up beyond what the frame rate needs. The steps
+  are the same steps, so battles don't change. Off under `--headless` (`Game.pace_on`). Real waves (realms 1, 6, 9, 12 to wave 50) keep the full x3; 400 foes + 10 barracks
+  run at about x1.2-1.5 on x3 with p95 14 ms (cloud) instead of 21-70.
+- **Sound**: `KsAu.settle` waited on the main thread for the sound thread's lock (10-25 ms with sixty sounds): a small thread does it now, see the rare crash above.
+- **Tower blows in C++**: `Enemies.damage` first asks `KsShots.hurt` (= `land`, also the end of a plain shot): any blow of a tower nobody possesses on a common foe
+  without shell, ward or mantlet. **Edit `Enemies.damage`, `Tower.credit` and `KsShots.land` together.** `Combat.ray` searches with `KsShots.ray_hits` (copy: `_ray_hits`,
+  `native_rays = false`). Parity copies identical (realms 3, 4, 8, 9, up to 10 barracks).
+- **Hud**: `toast` / `note` build one card a frame (a boss's hoard told of twenty things in one step); the tower bar rebuilds only the slots that changed;
+  an open tower panel moves its kill count and progress in place (`tower_ui.live`) and is redrawn for prices in steps of 4%, health in steps of 5%.
 - **Menus' first opening**: `KsWarm._menus` reads every icon and key cap and draws the usual letter sizes once behind the load; `Kit.svg` keeps pictures
   (a text that named an icon read it from disk each time it was built), `Kit.markup` compiles its patterns once.
 - **`tests/smooth_play.gd`**: the real loop through realms, waves and speeds, then the menus and hops, every node timed; prints median / p95 / p99 / worst
-  and what filled the longest frames. Use with `--headless --render-thread safe` and `--warm` (sounds and pictures read early, as in play).
+  and what filled the longest frames. `--scenes=panels` = the upgrade menus, `--horde=400 --barracks=10` = the worst surge. Run it in a copy made by
+  `tools/perf/trace_copy.py <dir> <script.gd>...` and it names the functions inside each long frame. Use with `--headless --render-thread safe` and `--warm` (sounds and pictures read early, as in play).
   `tests/surge_frames.gd --speed=3 [--pace=0]` = one big surge.
 
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)

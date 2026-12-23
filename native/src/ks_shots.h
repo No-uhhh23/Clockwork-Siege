@@ -74,6 +74,7 @@ public:
 	void look(Object *world, Object *grid, const Variant &foe_script, Object *fx);
 	void hits(Object *enemies, Object *towers, const Variant &tower_script, double now_s, double xp_mul, double xp_k, double vet_k);
 	Variant hurt(const Variant &foe, double amt, const String &dtype, const Variant &src, const Dictionary &opts);
+	Array ray_hits(double ax, double ay, double az, double dx, double dz, double L, double w, double slope, const Array &bigs);
 	void begin(Object *combat, Object *world, Object *grid, const Variant &foe_script, const Array &bigs, double big_r);
 	Variant track(const Array &list, const Variant &foe_script, Object *combat);
 	void step_one(Object *p, double dt);

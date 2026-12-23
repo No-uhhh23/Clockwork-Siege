@@ -1,4 +1,5 @@
 #include "ks_shots.h"
+#include <algorithm>
 #include "ks_foe_step.h"
 #include <godot_cpp/classes/geometry3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -69,6 +70,7 @@ void KsShots::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("look", "world", "grid", "foe_script", "fx"), &KsShots::look);
 	ClassDB::bind_method(D_METHOD("hits", "enemies", "towers", "tower_script", "now_s", "xp_mul", "xp_k", "vet_k"), &KsShots::hits);
 	ClassDB::bind_method(D_METHOD("hurt", "foe", "amount", "dtype", "src", "opts"), &KsShots::hurt);
+	ClassDB::bind_method(D_METHOD("ray_hits", "ax", "ay", "az", "dx", "dz", "length", "width", "slope", "bigs"), &KsShots::ray_hits);
 	ClassDB::bind_method(D_METHOD("begin", "combat", "world", "grid", "foe_script", "bigs", "big_r"), &KsShots::begin);
 	ClassDB::bind_method(D_METHOD("track", "list", "foe_script", "combat"), &KsShots::track);
 	ClassDB::bind_method(D_METHOD("step", "p", "dt"), &KsShots::step_one);
@@ -364,6 +366,47 @@ bool KsShots::big_try(KsProj *p, const FV &e, double bx, double bz, double reach
 	if (cy < ey - 0.3 || cy > ey + double(H[sn->y1]) + 0.5) return true;
 	strike(p, e, hx + dx * k, cy, hz + dz * k);
 	return p->alive;
+}
+
+// Combat.ray's search: how far the ray gets before the ground ([0]), then the foes it goes through, nearest first. dx, dz: a unit vector.
+// Empty: no C++ grid, Combat looks for itself
+Array KsShots::ray_hits(double ax, double ay, double az, double dx, double dz, double L, double w, double slope, const Array &big_ones) {
+	const SN &S = *sn;
+	Array out;
+	if (!grid) return out;
+	for (double k = 1.0; k <= L; k += 1.0) if (ay + slope * k < gy(ax + dx * k, az + dz * k)) { L = maxd(2, k); break; }
+	struct Hit { double t; Variant e; };
+	std::vector<Hit> hits;
+	std::vector<KsFoeStep::Near> near;
+	grid->near(ax + dx * L / 2, az + dz * L / 2, L / 2 + 1, near);
+	for (const KsFoeStep::Near &q : near) {
+		const FV e = grid->at(q.k);
+		if (gb(e, S.untargetable) || gb(e, S.big)) continue;
+		const double ex = q.x - ax, ez = q.z - az, t = ex * dx + ez * dz;
+		if (t < 0 || t > L) continue;
+		const double qx = ex - dx * t, qz = ez - dz * t, rr = w + grid->def_rad(q.k) * 0.5;
+		if (qx * qx + qz * qz > rr * rr) continue;
+		hits.push_back({ t, e.v });
+	}
+	const double x1 = ax + dx * L, z1 = az + dz * L;
+	for (int i = 0; i < big_ones.size(); i++) {
+		const FV e = big_ones[i];
+		if (!e.r || !gb(e, S.alive) || gb(e, S.untargetable)) continue;
+		const Dictionary H = hull(e);
+		const double ex = gf(e, S.x), ez = gf(e, S.z), lim = w + double(H[S.ext]) + 0.01;
+		const double tq = clampd((ex - ax) * dx + (ez - az) * dz, 0, L), nx = ax + dx * tq - ex, nz = az + dz * tq - ez;
+		if (nx * nx + nz * nz > lim * lim) continue;   // too far to touch any part of its hull
+		const double yw = gf(e, S.yaw), s = std::sin(yw), c = std::cos(yw), z0 = H[S.z0], ze = H[S.z1], rr = double(H[S.r]) + w;
+		const PackedVector3Array q = Geometry3D::get_singleton()->get_closest_points_between_segments(v3(ax, 0, az), v3(x1, 0, z1), v3(ex + s * z0, 0, ez + c * z0), v3(ex + s * ze, 0, ez + c * ze));
+		const double px = q[0].x, pz = q[0].z, ox = px - q[1].x, oz = pz - q[1].z;
+		if (ox * ox + oz * oz > rr * rr) continue;
+		const double sx = x1 - ax, sz = z1 - az, L2 = sx * sx + sz * sz;
+		hits.push_back({ (L2 > 1e-8 ? clampd(((px - ax) * sx + (pz - az) * sz) / L2, 0, 1) : 0.0) * L, e.v });
+	}
+	std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) { return a.t < b.t; });
+	out.append(L);
+	for (const Hit &h : hits) out.append(h.e);
+	return out;
 }
 
 // Tower.credit for a tower nobody possesses
