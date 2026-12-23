@@ -51,26 +51,27 @@ var _c44: KsChainSaw
 var _c45: KsCine
 var _c46: KsDevMode
 var _c47: KsDress
-var _c48: KsHordeMesh
-var _c49: KsInterp
-var _c50: KsLoading
-var _c51: KsLook
-var _c52: KsMath
-var _c53: KsPicSet
-var _c54: KsSolids
-var _c55: KsStory
-var _c56: KsStorySet
-var _c57: KsTake
-var _c58: KsThreat
-var _c59: KsTowerMesh
-var _c60: KsU
-var _c61: KsWarm
-var _c62: Meadow
-var _c63: Nb
-var _c64: RoyalMark
-var _c65: SiegeDirector
-var _c66: Tower
-var _c67: Unit
+var _c48: KsGlyphs
+var _c49: KsHordeMesh
+var _c50: KsInterp
+var _c51: KsLoading
+var _c52: KsLook
+var _c53: KsMath
+var _c54: KsPicSet
+var _c55: KsSolids
+var _c56: KsStory
+var _c57: KsStorySet
+var _c58: KsTake
+var _c59: KsThreat
+var _c60: KsTowerMesh
+var _c61: KsU
+var _c62: KsWarm
+var _c63: Meadow
+var _c64: Nb
+var _c65: RoyalMark
+var _c66: SiegeDirector
+var _c67: Tower
+var _c68: Unit
 
 func _all() -> void:
 	var _ksdata := KsData.name
