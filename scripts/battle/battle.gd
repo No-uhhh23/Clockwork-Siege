@@ -110,7 +110,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	wave = 0; harvest = 0; free = false; hold_first = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
 	Waves.dread.reset()
 	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
-	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0}
+	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0, "falls": 0, "low": 1.0}
 	started_first = false; won_at = 0
 	hearts = CAP_HEARTS; hearts_out = false
 	active = true
@@ -257,6 +257,7 @@ func update(dt: float) -> void:
 		spawners = spawners.filter(func(s): return s.left > 0)
 	check_unlocks()
 	if state == "wave":
+		if gate_max > 0.0 and gate < stats.low * gate_max: stats.low = gate / gate_max
 		_sys_call("Spill", "update", [dt])
 		wave_time += dt
 		if spawners.is_empty() and wave_time > 110.0:
@@ -504,6 +505,14 @@ func wave_cleared() -> void:
 	open_intermission(nxt)
 	Bus.emit("prep", nxt, next_wave, between_t)
 
+## the crests a realm can earn, one bit each: won, the captain never fell, the castle never below half. Kept in SAVE.maps[id].crests over all wins
+const CRESTS := [["m_rank", "Realm won"], ["m_heart", "The captain never fell"], ["m_castle", "Castle never below half"]]
+var crests_new := 0
+func crests() -> int:
+	return 1 | (2 if int(stats.falls) == 0 else 0) | (4 if float(stats.low) >= 0.5 else 0)
+static func crests_of(rec: Dictionary) -> int:   # (a realm won before there were crests has the first)
+	return int(rec.get("crests", 0)) | (1 if rec.get("won") else 0)
+
 func victory() -> void:
 	state = "victory"
 	if attract:
@@ -517,6 +526,8 @@ func victory() -> void:
 		var maps: Dictionary = S.get_or_add("maps", {})
 		var rec: Dictionary = maps.get_or_add(map.id, {"won": false, "best": 0, "free": 0})
 		first = not rec.won
+		crests_new = crests() & ~crests_of(rec)
+		rec.crests = int(rec.get("crests", 0)) | crests()
 		rec.won = true; rec.best = maxi(rec.get("best", 0), wave)
 		S.unlocked = maxi(S.get("unlocked", 1), mini(12, map_idx + 2))
 		S.run = null
@@ -575,6 +586,7 @@ func defeat(why: Variant = null) -> void:
 func lose_heart() -> void:
 	if not active or attract or state == "victory" or state == "defeat": return
 	hearts = maxi(0, hearts - 1)
+	stats.falls += 1
 	Bus.emit("heartLost", hearts)
 	if hearts <= 0 and not hearts_out:
 		hearts_out = true
@@ -661,6 +673,7 @@ func restore(run: Dictionary) -> void:
 	Waves.siege.reset(float(run.get("siege", 1.0)))
 	Waves.dread.restore(run.get("dread"))
 	if run.get("stats") is Dictionary: stats.merge(run.stats, true)
+	if wave > 0 and not (run.get("stats") is Dictionary and run.stats.has("low")): stats.low = 0.0; stats.falls = 1   # a run saved before the crests: nobody knows
 	var c: Dictionary = run.get("castle", {}) if run.get("castle") is Dictionary else {}
 	plot_tier = clampi(int(c.get("plotTier", 1)), 1, 9)
 	charms = c.charms.duplicate() if c.get("charms") is Dictionary else {}

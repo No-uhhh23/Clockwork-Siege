@@ -1122,6 +1122,7 @@ func victory(info: Dictionary) -> void:
 	chips.add_child(Kit.chip("m_xp", "+" + Kit.fmt(info.get("cxp", 0)), "rank XP", "#74d9ff"))
 	chips.add_child(Kit.chip("b_blade", "Lv %d" % cap_level(float(Save.data.capXp)).lv, "captain", "#ffe7a8"))
 	v.add_child(chips)
+	v.add_child(_res_crests())
 	v.add_child(_res_castle(false))
 	v.add_child(_res_rank())
 	if nx:
@@ -1134,6 +1135,23 @@ func victory(info: Dictionary) -> void:
 	if fin: bt.append(Kit.btn("New Game+", "m_restart", func(): ngp_ask(to_title, func(): victory(info)), "BtnGold"))
 	bt.append(Kit.btn("Campaign", "m_camp", to_title))
 	v.add_child(row(bt))
+
+## the realm's three crests: this battle's new ones pop in one after another, the ones still to win are dim
+func _res_crests() -> Control:
+	var h := Kit.hbox(10); h.alignment = BoxContainer.ALIGNMENT_CENTER
+	var have: int = Battle.crests_of(Save.data.maps.get(bmap().id, {})); var nth := 0
+	for i in 3:
+		var c: Array = Battle.CRESTS[i]; var on := have >> i & 1 == 1
+		var p := Kit.panel(0, "Chip"); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.add_child(Kit.hbox(8, [Kit.icon(c[0], Kit.GOLD2 if on else Color("#7d7466"), 30), Kit.label(c[1], 17, Kit.PAPER if on else Kit.DIM)]))
+		if not on: p.modulate.a = 0.55
+		elif int(Battle.crests_new) >> i & 1:
+			nth += 1; p.modulate = Color(1, 1, 1, 0)
+			var tw := p.create_tween(); tw.tween_interval(0.25 + 0.3 * nth)
+			tw.tween_callback(func(): p.modulate = Color(2.2, 1.9, 1.3, 1); Nb.sfx("unlock"))
+			tw.tween_property(p, "modulate", Color.WHITE, 0.6)
+		h.add_child(p)
+	return h
 
 ## info: {free: bool, hearts: bool, cxp: int}
 func defeat(info: Dictionary) -> void:
