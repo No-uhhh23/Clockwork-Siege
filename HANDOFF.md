@@ -1675,6 +1675,13 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - Basalt throws the shadow of its `@far` mesh. Cost against the old build (cloud, high): realm 1 looking out 656 / 650 ms, realm 12 at the lava 518 / 547 ms.
 - The opening story sets sky, clouds, mountains and far fog itself (`story_set.gd`): check `tests/story_shot.gd` after changing any of them.
 
+- **Buildings and works** (68-79): all in `tools/world/scenery.gd` (PAL = what each realm builds with), drawn by the towers' material. Houses, huts, ruins, lanterns
+  stand where V6.2 put them (raised so no wall is buried on a slope). `World._build_works()` places bridges (16 m mesh, stretched; its deck is `deck_y`'s curve) and the
+  banners; `_plot_marker` the stone pads with their bronze wheel (`plot.gear`, a child of `plot.pad`, turns when the plot is open); `_build_country()` + `COUNTRY` put shrine
+  gates, fields, wells, carts, wrecked war machines beyond the banners, off roads and water. They are solid through `World.country` (KsSolids).
+- Far versions (`@far`) have no bevels (Kit.plain) and are also what throws a house's or ruin's shadow. `tests/scenery_shot.gd` shows pieces side by side.
+- V6.2's glbs for props are gone; `export_world.js` must not write assets/world/props again. world.glb still holds V6.2's bridges, banners and pads: World frees them.
+
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
 trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.

@@ -149,7 +149,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	_build_water()
 	_build_plot_markers()
 	_build_props()
-	solids = KsSolids.new(); solids.build(self)
+	_build_works()
 	meadow = null
 	if not tgrid.is_empty():
 		meadow = MEADOW.new()
@@ -168,6 +168,8 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	built_ok = true
 	_g_of = g_of
 	_build_nav()
+	_dress_shores(); _build_country()   # (these keep off the foes' roads, so the roads come first)
+	solids = KsSolids.new(); solids.build(self)
 	built.emit(index)
 
 ## A tower post bought DURING a battle (V6.2 only added it at the next World.build): the next spot of world.json "posts" becomes
@@ -459,6 +461,10 @@ func update_plots(t: float, sel = null, dt := 1.0 / 60.0) -> void:
 		var sa := (0.45 + 0.2 * sin(t * 2.0 + pl.i)) if (empty and pl.open) else 0.0
 		sm.albedo_color = Color(1.0, 0.784, 0.376, sa)
 		sig.rotation.y = t * 0.4
+		var gr: Node3D = pl.get("gear")
+		if gr:   # it turns while a tower may be built here, and is gone under one
+			gr.visible = empty
+			if pl.open: gr.rotation.y = t * 0.4
 		sig.visible = sa > 0.01
 
 ## World.raycastGround: march along the ray and bisect; returns the hit point or null.
@@ -743,18 +749,14 @@ func _build_glb(path: String) -> void:
 			(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nm.begins_with("ridge_"):
 			mi.free()   # (V6.2's paper cut-outs; _build_peaks raises real ones)
-		elif region.base == "ash" and wb.position.x < -400.0 and nm.begins_with("static"):
-			mi.free()   # (V6.2's pleated fire mountain)
+		elif nm.begins_with("static") or nm.begins_with("pad_"):
+			mi.free()   # (V6.2's bridges, banners, fire mountain and pads: _build_works, _build_peaks and _plot_marker make them)
 		elif nm == "water":
 			mi.free()   # (V6.2's surface; _build_water makes a finer one)
 		elif nm == "sigil":
 			mi.visible = false   # the template; _build_plot_markers copies it
 		else:
 			mi.material_override = KS_MAT   # vertex PBR (also when the import script did not run)
-			if nm.begins_with("pad_"):
-				var k := int(nm.substr(4))
-				if k < plots.size():
-					plots[k].pad = mi
 
 ## the mountains round the horizon, and in the fire realms the volcano with its smoke (tools/world/peaks.gd)
 func _build_peaks() -> void:
@@ -815,19 +817,15 @@ func _build_plot_markers() -> void:
 	for pl in plots:
 		_plot_marker(pl)
 
-## the pad of a bought post (the map's pad model), its build ring and its turning gear glyph
+## a plot: its stone pad with a bronze wheel let into it, its build ring, and the glow that turns with the wheel (World.updatePlots)
 func _plot_marker(pl: Dictionary) -> void:
 	var tmpl: MeshInstance3D = root.find_child("sigil", true, false)
-	var pad_tmpl: MeshInstance3D = root.find_child("pad_0", true, false)
 	if _ring == null:
 		_ring = _ring_mesh(2.0, 2.45, 48)
-	if pl.post and pad_tmpl:
-		var pad := MeshInstance3D.new()
-		pad.mesh = pad_tmpl.mesh
-		pad.material_override = KS_MAT
-		pad.position = Vector3(pl.x, pl.y - 0.32, pl.z)
-		root.add_child(pad)
-		pl.pad = pad
+	for q in [["pad", 0.0], ["gear", 0.262]]:
+		var mi := MeshInstance3D.new(); mi.name = "%s_%d" % [q[0], pl.i]; mi.mesh = load("res://assets/world/props/%s/%s_0.res" % [region_key, q[0]]); mi.material_override = TOWER_MAT
+		mi.position = Vector3(pl.x, pl.y - 0.32, pl.z) if q[0] == "pad" else Vector3(0, q[1], 0); (root if q[0] == "pad" else pl.pad).add_child(mi); pl[q[0]] = mi   # (the wheel is the pad's child: hidden with it)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ring := MeshInstance3D.new()
 	ring.mesh = _ring
 	ring.material_override = _glow_mat(Color(1.0, 0.824, 0.478, 0.0))
@@ -888,16 +886,23 @@ func _build_props() -> void:
 		var meshes := _prop_meshes(q, flora)
 		if meshes.is_empty(): continue
 		var all: Array = q.pts
+		if q.kind in ["house", "hut", "ruinhouse", "ruinwall"]:   # on a slope they stand on their footing's upper side (the stone reaches down to the lower one)
+			for t in all: for c in [[2.2, 1.6], [-2.2, 1.6], [2.2, -1.6], [-2.2, -1.6]]: t[1] = maxf(t[1], height(t[0] + c[0] * t[4], t[2] + c[1] * t[4]) - 0.38 * t[4])
 		if q.kind == "grass" and posts.size():   # no tufts on a bought post's pad
 			all = all.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
 		if q.kind in ["grass", "fern"] and not q.far:   # nor growing out of a boulder
 			all = all.filter(func(t): return rock_solids.all(func(o): return Vector2(o[0] - t[0], o[1] - t[2]).length() >= o[2] * 0.95))
+		if q.far and q.kind.begins_with("ruin"):   # those he can walk up to are whole, only the ones on the hills are simple
+			var close := all.filter(func(t): return Vector2(t[0], t[2]).length() < 160.0); all = all.filter(func(t): return Vector2(t[0], t[2]).length() >= 160.0)
+			var ms := _prop_meshes({"kind": q.kind, "key": q.kind, "far": false}, false)
+			for v in ms.size():
+				var pts: Array = range(v, close.size(), ms.size()).map(func(i): return close[i])
+				if pts.size(): props.append({"type": q.kind, "far": false, "mm": _scatter("props_%s_close_%d" % [q.kind, v], q.kind, ms[v], pts, true), "pts": pts})
 		for v in meshes.size():   # the shapes of a kind share its places out in turn (the places are shuffled, so thin() may cut any of them)
 			var pts: Array = all if meshes.size() == 1 else range(v, all.size(), meshes.size()).map(func(i): return all[i])
 			if pts.is_empty(): continue
 			props.append({"type": q.kind, "far": q.far, "mm": _scatter("props_%s_%d" % [q.key, v], q.kind, meshes[v], pts, q.shadow), "pts": pts})
 	_dress_rocks()
-	_dress_shores()
 
 func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) -> MultiMeshInstance3D:   # pts = [[x, y, z, turn, scale]]
 	var mm := MultiMesh.new()
@@ -913,13 +918,58 @@ func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) ->
 	mmi.material_override = flora_mat if kind in FLORA_KINDS else (rock_mat if kind in ROCK_KINDS else (TOWER_MAT if mesh is ArrayMesh and mesh.resource_path.ends_with(".res") else KS_MAT))
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if shadow and kind == "ember": mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (low and glowing: a shadow would only cost)
-	elif shadow and kind == "basalt":   # a wall of columns throws the shadow of its simpler self: same outline, a fifth of the triangles
+	elif shadow and kind in ["basalt", "house", "hut", "ruinhouse", "ruinwall"]:   # a wall of columns, a house throws the shadow of its simpler self: same outline, a fraction of the triangles
 		var fm := load(mesh.resource_path.replace(".res", "@far.res")) as Mesh if mesh.resource_path.ends_with(".res") and not "@far" in mesh.resource_path else null
 		if fm:
 			var m2 := mm.duplicate() as MultiMesh; m2.mesh = fm; var sh := MultiMeshInstance3D.new(); sh.name = "shade"; sh.multimesh = m2; sh.material_override = mmi.material_override
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.add_child(sh)
 	root.add_child(mmi)
 	return mmi
+
+## bridges (the mesh is 16 m long, its deck's top is deck_y's curve) and the clans' banners round the field
+func _build_works() -> void:
+	var dir := "res://assets/world/props/%s/" % region_key
+	for b in bridges:
+		var mi := MeshInstance3D.new(); mi.name = "bridge"; mi.mesh = load(dir + "bridge_0.res"); mi.material_override = TOWER_MAT
+		mi.transform = Transform3D(Basis(Vector3(b.ax, 0, b.az) * (b.half / 8.0), Vector3.UP, Vector3(-b.az, 0, b.ax)), Vector3(b.x, b.y, b.z)); root.add_child(mi)
+	var put := [[], []]
+	for i in 32:
+		var a := (i + 0.5) / 32.0 * TAU; var p := Vector2(cos(a), sin(a)) * (PLAY.edge + 1.0)
+		if wet_at(p.x, p.y, 1.5) or bridge_at(p.x, p.y, 2.0) or map.spawns.any(func(s): return absf(angle_difference(atan2(s[1], s[0]), a)) < 0.07): continue
+		put[i % 2].append([p.x, height(p.x, p.y), p.y, 0.6 + sin(i * 1.7) * 0.25, 1.0 + 0.08 * sin(i * 2.9)])
+	for v in 2: _scatter("banners_%d" % v, "banner", load(dir + "banner_%d.res" % v), put[v], true)
+
+## what people left in the country beyond the banners: [kind, how many, beside a house, half its size, looks to the castle]
+const COUNTRY := {
+	"spring": [["torii", 3, false, 3.0], ["field", 5, true, 4.2], ["well", 3, true, 1.3], ["cart", 4, true, 1.8], ["jizo", 5, false, 1.2], ["wreck", 3, false, 4.6]],
+	"autumn": [["torii", 3, false, 3.0], ["hayrack", 9, true, 2.8], ["well", 3, true, 1.3], ["cart", 4, true, 1.8], ["jizo", 5, false, 1.2], ["wreck", 3, false, 4.6]],
+	"jungle": [["torii", 4, false, 3.0], ["well", 3, true, 1.3], ["jizo", 7, false, 1.2], ["wreck", 4, false, 4.6]],
+	"winter": [["torii", 3, false, 3.0], ["woodpile", 5, true, 2.6], ["well", 2, true, 1.3], ["jizo", 6, false, 1.2], ["wreck", 3, false, 4.6]],
+	"ruins": [["torii", 4, false, 3.0], ["cart", 6, true, 1.8], ["well", 4, true, 1.3], ["jizo", 6, false, 1.2], ["wreck", 5, false, 4.6]],
+	"ash": [["torii", 4, false, 3.0], ["wreck", 8, false, 4.6]], "volcano": [["torii", 4, false, 3.0], ["wreck", 8, false, 4.6]]}
+var country := []   # [{kind, pts}] as map.props has them (KsSolids reads both)
+
+func _build_country() -> void:
+	country = []; var r := RandomNumberGenerator.new(); r.seed = map_seed * 31 + 9; var homes := []; var full := []   # [x, z, radius] of what stands already
+	for p in map.props:
+		var rad: float = {"house": 3.4, "hut": 2.8, "ruinhouse": 3.2, "ruinwall": 3.2, "lantern": 0.8}.get(p.kind, 0.0 if p.kind in ["grass", "fern", "shrub"] else 1.6); if rad == 0.0: continue
+		for t in p.pts:
+			var d := Vector2(t[0], t[2]).length(); if d < 80.0 or d > 200.0: continue
+			full.append([t[0], t[2], rad * t[4]]); if p.kind in ["house", "hut", "ruinhouse"]: homes.append(t)
+	for s in rock_solids: full.append([s[0], s[1], s[2]])
+	for q in COUNTRY.get(region_key, []):
+		var pts := []; var R: float = q[3]
+		for k in q[1]:
+			for tr in 60:
+				var x: float; var z: float
+				if q[2] and homes.size() and tr < 40: var h: Array = homes[r.randi() % homes.size()]; var a := r.randf() * TAU; var d := r.randf_range(4.5, 9.0) + R; x = h[0] + cos(a) * d; z = h[2] + sin(a) * d
+				else: var a := r.randf() * TAU; var d := r.randf_range(PLAY.edge + 5.0 + R, 150.0); x = cos(a) * d; z = sin(a) * d
+				if Vector2(x, z).length() < PLAY.edge + 3.0 + R or wet_at(x, z, R + 1.0) or in_lane(x, z) or in_lane(x + R, z) or in_lane(x - R, z) or in_lane(x, z + R) or in_lane(x, z - R): continue
+				var y := height(x, z); var lo := y; var hi := y
+				for i in 6: var a := i / 6.0 * TAU; var g := height(x + cos(a) * R, z + sin(a) * R); lo = minf(lo, g); hi = maxf(hi, g)
+				if hi - lo > 0.32 * R + 0.15 or full.any(func(o): return Vector2(o[0] - x, o[1] - z).length() < o[2] + R + 0.4) or map.spawns.any(func(s): return Vector2(s[0] - x, s[1] - z).length() < 9.0): continue
+				full.append([x, z, R]); pts.append([x, lerpf(lo, y, 0.6), z, (atan2(x, z) + PI + r.randf_range(-0.3, 0.3)) if q[0] in ["torii", "jizo"] else r.randf() * TAU, r.randf_range(0.94, 1.1)]); break
+		if pts.size(): country.append({"kind": q[0], "pts": pts}); _scatter("country_" + q[0], q[0], load("res://assets/world/props/%s/%s_0.res" % [region_key, q[0]]), pts, true)
 
 ## what grows and lies along the water: reeds in the shallows, lilies on still lakes, stones on the banks
 func _dress_shores() -> void:
@@ -969,7 +1019,7 @@ func _dress_rocks() -> void:
 
 ## the shapes of one kind of prop: <kind>_0, _1.. (grown by tools/world/flora.gd), or V6.2's single model
 func _prop_meshes(q: Dictionary, flora: bool) -> Array:
-	var dir := "res://assets/world/props/%s/" % region_key; var out := []; var end := "@far" if q.far else ""
+	var dir := "res://assets/world/props/%s/" % region_key; var out := []; var end := "@far" if q.far and not q.kind in ["house", "hut", "lantern"] else ""   # (a realm has a handful of those, and he can walk up to them)
 	while ResourceLoader.exists("%s%s_%d%s.res" % [dir, q.kind, out.size(), end]): out.append(load("%s%s_%d%s.res" % [dir, q.kind, out.size(), end]))
 	if flora or out.size(): return out
 	var ps := load(dir + q.key + ".glb") as PackedScene
