@@ -481,6 +481,10 @@ func to_title(to_campaign := false) -> void:
 		dev.exit()
 		if to_campaign: Nb.do("UI", "campaign")
 		return
+	if KsNet.rival and not KsNet.rival.leaving:   # out of a Rival Castles match: his own save back
+		KsNet.rival.leave()
+		if to_campaign: Nb.do("UI", "campaign")
+		return
 	if cine.on or cine._bars_on: cine.on = false; cine.t = 0.0; cine.bars(false)
 	if story.on: story.finish()
 	_leave_controls()

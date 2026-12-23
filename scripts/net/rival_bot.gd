@@ -1,6 +1,6 @@
 class_name KsRivalBot
 extends RefCounted
-## EXPERIMENT: the computer rival. Not a second battle: a castle on paper. Foes (measured in "waves' worth of life") queue at its walls, its
+## The computer rival. Not a second battle: a castle on paper. Foes (measured in "waves' worth of life") queue at its walls, its
 ## towers and captain clear them at a pace its gold has bought, and what stands too long batters the walls. Its numbers are fitted to what
 ## the test players did in real matches (tests/rival_match.gd).
 

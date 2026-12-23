@@ -1,6 +1,6 @@
 class_name KsRival
 extends Node
-## EXPERIMENT (branch only): Rival Castles. Two castles on the same realm, each in its own copy of the game (or the other one is the computer,
+## Rival Castles. Two castles on the same realm, each in its own copy of the game (or the other one is the computer,
 ## KsRivalBot). Waves come by the clock on both sides; the purse buys tower reinforcements or a pack of foes for the rival; the first castle
 ## to fall loses. Only small messages cross the wire (a pack, "I have fallen", and twice a second how it stands), so the line hardly matters.
 ## The campaign's save is laid aside while it runs, as Developer Mode does, and put back at the end: nothing from here is ever written to it.
@@ -28,6 +28,7 @@ var log_: Array = []             # a line a wave (balance runs)
 var skill := 1.0                 # of the computer rival
 var _worn := 1.0
 var _skill_set := false
+var leaving := false             # on the way out (Game.to_title comes here first)
 var _snap: Variant = null
 var _stat_t := 0.0
 var _ping_t := 0.0
@@ -53,12 +54,14 @@ func _ready() -> void:
 		link.open(where, _port)
 	else: _when_ready()
 
+## who to face; closing the question goes back to the title
 func _when_ready() -> void:
 	while Game.state != "title" or Game._loading_up(): await get_tree().process_frame
 	if _skill_set: begin(); return
 	var cards := []
 	for c in RIVALS: cards.append({"name": c[0], "desc": c[2], "col": c[3], "ico": "m_castle", "tag": ""})
 	UI.choice("Rival Castles", "First castle to fall loses. Who do you face?", cards, func(i): skill = RIVALS[i][1]; begin())
+	UI.choice_back = leave
 
 ## a fresh, equal start for both: nobody brings his campaign's castle, gear or level
 func begin() -> void:
@@ -224,13 +227,25 @@ func again() -> void:
 	elif link and link.up:
 		if where == "host": link.say("go", realm); begin()
 
-## back to the title with the campaign's own save, as it was
+## back to the title with the campaign's own save, as it was. Only settings he changed in the pause menu come along.
+const MATCH_ONLY := ["intros", "tips", "autoWave", "hints"]
 func leave() -> void:
-	on = false
-	Game.to_title()
-	if _snap is Dictionary: Save.data = _snap
-	_snap = null; Save.dev_on = Game.dev._was_dev_save()
-	Armory._pw = null
-	Bus.emit("saveSwapped")
-	Game.to_title()
-	KsNet.rival = null; queue_free()
+	if leaving: return
+	leaving = true; on = false
+	if ui and is_instance_valid(ui): ui.queue_free()
+	if _snap is Dictionary:
+		Game.to_title()
+		var st: Dictionary = (Save.data.settings as Dictionary).duplicate(true)
+		for k in MATCH_ONLY:
+			if _snap.settings.has(k): st[k] = _snap.settings[k]
+			else: st.erase(k)
+		var changed: bool = st.hash() != _snap.settings.hash()
+		_snap.settings = st
+		Save.data = _snap; _snap = null
+		Save.dev_on = Game.dev._was_dev_save()
+		Castle.sim_p = null; Armory._pw = null
+		Bus.emit("saveSwapped")
+		if changed: Save.persist()
+	KsNet.rival = null
+	Game.to_title()   # the title's numbers from his own save again
+	queue_free()

@@ -1,6 +1,6 @@
 class_name KsRivalHud
 extends Control
-## EXPERIMENT: Rival Castles on the screen: the rival's castle and the three packs at the top right (under the radar), a warning when
+## Rival Castles on the screen: the rival's castle and the three packs at the top right (under the radar), a warning when
 ## one of his is coming, and the result.
 
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")

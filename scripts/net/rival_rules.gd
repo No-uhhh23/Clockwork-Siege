@@ -1,6 +1,6 @@
 class_name KsRivalRules
 extends RefCounted
-## EXPERIMENT: the numbers of Rival Castles, in one place for the real match, the computer rival and the balance runs (tests/rival_balance.gd).
+## The numbers of Rival Castles, in one place for the real match, the computer rival and the balance runs (tests/rival_balance.gd).
 ## The purse has two uses: reinforce the towers, or send a pack to the rival. A pack raises the sender's own income for the rest of the
 ## match, so sending is an investment that leaves his gate barer now. Prices climb with every repeat and ease again as waves pass.
 

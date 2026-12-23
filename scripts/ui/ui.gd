@@ -251,6 +251,7 @@ func title() -> void:
 	if run:
 		m.add_child(_tbtn("m_play", "Continue", "%s · wave %d" % [MAPS[int(run.map)].name, int(run.wave) + 1], func(): start_battle(int(run.map), run), "BtnRed"))
 	m.add_child(_tbtn("m_camp" if run else "m_play", "Campaign", "Every realm won" if won >= MAPS.size() else "Next: " + next_m.name, campaign, "" if run else "BtnRed", "%d/%d" % [won, MAPS.size()]))
+	m.add_child(_tbtn("x_banners", "Rival Castles", "Send foes at a rival's castle, hold your own", func(): KsNet.play_rival(Nb.node("Game"))))
 	m.add_child(_tbtn("m_armory", "Armory & Relics", "", relics))
 	m.add_child(_tbtn("m_codex", "Codex", "", codex, "", "%d/%d" % [seen, KsData.table("enemy_defs").size()]))
 	m.add_child(_tbtn("kobo", "Settings", "", func(): settings(title)))
@@ -406,7 +407,7 @@ func open_pause() -> void:
 		pic.draw_rect(Rect2(Vector2.ZERO, z), Color(Kit.GOLD, 0.6), false, 2.0))
 	var W := int(M.waves); var wv := int(Nb.v("Battle", "wave", 0))
 	var cap := Kit.vbox(2, [Kit.label("Paused", 18, Kit.GOLD2), Kit.hbox(10, [Kit.icon(MU.ico, MU.col, 30), Kit.label(M.name, 34, Kit.PAPER, Kit.serif_b)]),
-		Kit.label("Wave %d of %d" % [wv, W] if wv <= W else "Endless · wave %d" % wv, 20, Color("#e6d6b8"))])
+		Kit.label("Rival Castles · wave %d" % KsNet.rival.n if KsNet.rival else "Wave %d of %d" % [wv, W] if wv <= W else "Endless · wave %d" % wv, 20, Color("#e6d6b8"))])
 	cap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); cap.grow_vertical = Control.GROW_DIRECTION_BEGIN; cap.offset_left = 20; cap.offset_bottom = -14; pic.add_child(cap)
 	v.add_child(pic)
 	var gs := gear_strip(1.45); gs.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(gs)
@@ -418,6 +419,11 @@ func open_pause() -> void:
 	g.add_child(big.call("Weapons   [I]", "a_katana", func(): mode = "none"; openWeapons()))
 	g.add_child(big.call("Controls", "m_keys", func(): controls(open_pause)))
 	g.add_child(big.call("Settings", "kobo", func(): settings(open_pause)))
+	if KsNet.rival:
+		var R = KsNet.rival
+		if R.where == "alone": g.add_child(big.call("Restart", "m_restart", func(): confirm("Start this match again?", func(): close_pause(); R.again(), open_pause)))
+		g.add_child(big.call("Leave the match", "m_quit", func(): confirm("Leave the match? It is not saved.", func(): close_pause(); to_title(), open_pause)))
+		return
 	g.add_child(big.call("Restart", "m_restart", func(): confirm("Restart this battle from wave 1?", func():
 		Save.data.run = null; close_pause(); start_battle(int(Nb.v("Battle", "mapIdx", 0)), null), open_pause)))
 	g.add_child(big.call("Save & Quit", "m_quit", func(): close_pause(); to_title()))
@@ -987,6 +993,7 @@ func text_box(msg: String, val: String, back: Callable, imp := false) -> void:
 
 # ---------------- choice: big picture cards (build, upgrade, vows) ----------------
 ## cards: [{name, jp?, desc, col, ico? | pic: [cat, id], tag?, stats?: [[icon, name, now, after, better]], then?: [[icon, name]], cost?, dis?}]. Time stops while open; keys 1-2-3 pick.
+var choice_back := Callable()      # set after choice(): where closing it without a pick leads (a choice asked on the title)
 func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Dictionary = {}) -> void:
 	var v := overlay(mini(1500, 340 * cards.size() + 60)); mode = "choice"
 	choice_open = true
@@ -995,7 +1002,8 @@ func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Di
 	_choice_n = cards.size()
 	_choice_pick = func(i: int):
 		if cards[i].get("dis"): return
-		Nb.sfx("confirm"); close_choice(); on_pick.call(i)
+		Nb.sfx("confirm"); choice_back = Callable(); close_choice(); on_pick.call(i)
+	choice_back = Callable()
 	var hd := Up.text(ttl, 32, Kit.PAPER, true); hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hd)
 	if sub != "":
 		var s := Kit.rich("[center]%s[/center]" % sub, 18, Kit.DIM); v.add_child(s)
@@ -1063,6 +1071,8 @@ func close_choice() -> void:
 	choice_open = false
 	get_tree().paused = pause_open
 	clear()
+	var b := choice_back; choice_back = Callable()
+	if b.is_valid(): b.call()
 
 ## the vow chooser: a Tier III tower picks one of its three vows (V6.2 UI.openVows / Choice.vows)
 func vows(t: Variant, on_pick: Callable = Callable()) -> void:
