@@ -115,6 +115,8 @@ func clear() -> void:
 	for kk in _shafts: var S: Dictionary = _shafts[kk]; S.at.clear(); S.q = 0; S.up = 0; S.mm.visible_instance_count = 0
 
 ## a mark on the ground. o: rot, life (s), tint, glow ([r,g,b] while hot), hot (s it glows), asp (stretch along its own x), y
+## marks drawn more than once, so that ten side by side don't look stamped: their cells in the atlas
+const ALT := {"blood": [5.0, 12.0, 13.0], "frost": [6.0, 14.0]}
 func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
 	if not _built(): return
 	var B := KsU.node("Battle")
@@ -145,8 +147,8 @@ func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
 	n = maxi(n, i + 1)
 	var k := i * 16
 	buf[k] = x; buf[k + 1] = y; buf[k + 2] = z; buf[k + 3] = size
-	buf[k + 4] = float(o.rot) if o.has("rot") else randf() * TAU; buf[k + 5] = float(C.GCELL.get(kind, 0)); buf[k + 6] = now; buf[k + 7] = float(o.get("life", 12)) * (0.9 + randf() * 0.2)
-	buf[k + 8] = T[0]; buf[k + 9] = T[1]; buf[k + 10] = T[2]; buf[k + 11] = float(o.get("asp", 1))
+	buf[k + 4] = float(o.rot) if o.has("rot") else randf() * TAU; buf[k + 5] = ALT[kind][randi() % ALT[kind].size()] if ALT.has(kind) else float(C.GCELL.get(kind, 0)); buf[k + 6] = now; buf[k + 7] = float(o.get("life", 12)) * (0.9 + randf() * 0.2)
+	buf[k + 8] = T[0]; buf[k + 9] = T[1]; buf[k + 10] = T[2]; buf[k + 11] = float(o.asp) if o.has("asp") else 0.82 + randf() * 0.4 if ALT.has(kind) else 1.0
 	buf[k + 12] = float(G[0]) if G is Array else 0.0; buf[k + 13] = float(G[1]) if G is Array else 0.0; buf[k + 14] = float(G[2]) if G is Array else 0.0
 	buf[k + 15] = float(o.get("hot", 1.6)) if G is Array else 0.0
 	dirty = true
@@ -245,13 +247,14 @@ func leave(kk: String, x: float, z: float, T := 1.0) -> void:
 	elif kk == "void": mark("void", x, z, 1.5 + T * 0.35, {"life": 9, "tint": GTINT.void, "glow": GHOT.void, "hot": 1.8})
 	elif kk == "blood": mark("blood", x, z, 1.2 + T * 0.2, {"life": 9, "tint": GTINT.blood, "glow": GHOT.blood, "hot": 1.2})
 	elif kk == "orb": mark("zap", x, z, 1.0 + T * 0.2, {"life": 6, "glow": [0.4, 1.8, 1.5], "hot": 1.1})
+	elif kk == "zap": mark("zap", x, z, 1.1 + T * 0.2, {"life": 6, "glow": GHOT.zap, "hot": 0.8})
 	elif kk == "talisman": mark("scorch", x, z, 0.8 + T * 0.12, {"life": 6, "glow": GHOT.fire, "hot": 0.9})
 	else: mark("hole", x, z, 0.6 + T * 0.08, {"life": 7})
 
 ## a shot that struck a foe goes on into the ground behind it, or spills there. (dx, dz) = along the flight, 0 when unknown.
 ## The towers' own shots share STRUCK marks a second between them, so a surge can't push the craters and scorches out of the ring
 const STRUCK := 7.0
-const MARKS := ["bullet", "pellet", "snipe", "arrow", "bolt", "spear", "yari", "orb", "talisman", "void", "blood", "shard", "shardFrost", "shardObs", "shardStar"]
+const MARKS := ["bullet", "pellet", "snipe", "arrow", "bolt", "spear", "yari", "orb", "talisman", "void", "blood", "shard", "shardFrost", "shardObs", "shardStar", "zap"]
 var _st_k := 3.0; var _st_t := 0.0
 func struck(kk: String, x: float, y: float, z: float, dx: float, dz: float, T: float, own: bool) -> void:
 	if kk not in MARKS: return

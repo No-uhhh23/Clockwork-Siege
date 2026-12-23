@@ -124,16 +124,19 @@ def atlas():
     c, h = cracks(n, 9, 8, 0.016, 0.92, 0.75, 0.75); put(3, np.clip(c + 0.55 * h * f(8, 64) + 0.5 * ss(0.3, 0.05, r), 0, 1), np.clip(c + h * 0.5, 0, 1), 0 * r)
     sw = a + 3.2 * np.log(r + 0.12); arm = 0.5 + 0.5 * np.cos(sw * 3 + (f(4, 65) - 0.5) * 3); arm2 = 0.5 + 0.5 * np.cos(sw * 9 + (f(6, 66) - 0.5) * 5); fal = ss(0.95, 0.35, r)
     put(4, np.clip((ss(0.35, 0.8, arm) * (0.6 + 0.4 * arm2) + ss(0.35, 0.1, r)) * fal, 0, 1), np.clip(ss(0.62, 0.95, arm) * (0.4 + 0.6 * arm2) * fal * ss(0.05, 0.25, r), 0, 1), 0 * r)
-    q = np.random.default_rng(12); bl = ss(0.03, -0.03, r - 0.40 - 0.16 * (around(a, 13, 67) - 0.5) - 0.10 * (around(a, 31, 68) - 0.5))   # a spill with fingers and flung drops
-    for i in range(26):
-        t = q.random() * 6.283; d0 = 0.25; d1 = 0.45 + 0.42 * q.random() ** 1.5; w = 0.02 + 0.03 * q.random(); d, u = seg_d(x, y, np.cos(t) * d0, np.sin(t) * d0, np.cos(t) * d1, np.sin(t) * d1); thin = d - w * (1 - 0.8 * u); bl = np.maximum(bl, ss(0.012, -0.012, np.minimum(thin, np.hypot(x - np.cos(t) * d1, y - np.sin(t) * d1) - w * 0.8)))
-        t += 0.2 * (q.random() - 0.5); d2 = d1 + 0.05 + 0.12 * q.random(); bl = np.maximum(bl, ss(0.01, -0.01, np.hypot(x - np.cos(t) * d2, y - np.sin(t) * d2) - 0.018 * q.random() - 0.006))
-    put(5, bl * (0.86 + 0.14 * f(6, 69)), bl * ss(0.6, 0.75, f(7, 70)) * 0.6, 0 * r)
-    fr = np.zeros((n, n)); a6 = (a + 0.13 * (f(4, 71) - 0.5)) % (np.pi / 3) - np.pi / 6; px_, py_ = r * np.cos(a6), np.abs(r * np.sin(a6))   # a six-armed bloom of hoarfrost over a rime disc
-    fr = ss(0.022 * (1.05 - r) + 0.006, 0.002, py_) * ss(0.95, 0.9, px_)
-    for i in range(9):
-        b = 0.14 + i * 0.085; ln = 0.26 * np.sin((i + 1.5) / 10.5 * 3.14) ** 0.8; d, u = seg_d(px_, py_, b, 0, b + ln * 0.62, ln * 0.78); fr = np.maximum(fr, ss(0.013 * (1 - 0.7 * u) + 0.006, 0.001, d))
-    rime = ss(0.95, 0.25, r + (f(7, 72) - 0.5) * 0.5) * ss(0.38, 0.62, f(18, 73)); put(6, np.clip(rime * 0.5, 0, 1), fr * 0.6, np.clip(fr + rime * 0.55 + 0.4 * ss(0.4, 0, r), 0, 1))
+    def spill(k, thrown):   # a spill with fingers and flung drops, thrown more to one side than the other
+        q = np.random.default_rng(12 + k); lean = 6.283 * q.random(); far = lambda t: 1 - thrown + thrown * (0.5 + 0.5 * np.cos(t - lean)) * 1.5
+        bl = ss(0.03, -0.03, r - (0.27 + 0.1 * far(a)) - 0.24 * (around(a, 9 + 2 * k, 67 + 40 * k) - 0.5) - 0.12 * (around(a, 29 + k, 68 + 40 * k) - 0.5))
+        for i in range(24):
+            t = q.random() * 6.283; g = far(t); d0 = 0.2; d1 = min(0.86, (0.36 + 0.42 * q.random() ** 1.5) * (0.45 + 0.6 * g)); w = 0.012 + 0.03 * q.random(); d, u = seg_d(x, y, np.cos(t) * d0, np.sin(t) * d0, np.cos(t) * d1, np.sin(t) * d1); thin = d - w * (1 - 0.8 * u); bl = np.maximum(bl, ss(0.012, -0.012, np.minimum(thin, np.hypot(x - np.cos(t) * d1, y - np.sin(t) * d1) - w * 0.8)))
+            t += 0.3 * (q.random() - 0.5); d2 = min(0.93, d1 + 0.05 + 0.16 * q.random() * g); bl = np.maximum(bl, ss(0.01, -0.01, np.hypot(x - np.cos(t) * d2, y - np.sin(t) * d2) - 0.026 * q.random() - 0.004))
+        return bl * (0.86 + 0.14 * f(6, 69 + k)), bl * ss(0.6, 0.75, f(7, 70 + k)) * 0.6, 0 * r
+    put(5, *spill(0, 0.55)); put(12, *spill(1, 0.95)); put(13, *spill(2, 0.8))
+    def rime(k):   # frost creeping out through the grass: feathers that fork as they please over a patchy white bloom, no edge anywhere
+        c, h = cracks(n, 171 + k, 11 + 2 * k, 0.011, 0.8, 0.95, 0.42); c2, _ = cracks(n, 191 + k, 17, 0.006, 0.6, 0.9, 0.6); fade = ss(0.92, 0.2, r + (f(4, 72 + k) - 0.5) * 0.9)
+        bloom = fade * ss(0.36, 0.66, 0.6 * f(9, 73 + k) + 0.4 * f(30, 75 + k)); fr = np.clip(0.75 * c + 0.5 * c2 + 0.3 * h * f(24, 76 + k), 0, 1) * (0.25 + 0.75 * fade)
+        return bloom * 0.35, fr * 0.6, np.clip(fr * 0.8 + bloom * 0.62 + 0.3 * ss(0.4, 0, r) * f(12, 77 + k), 0, 1)
+    put(6, *rime(0)); put(14, *rime(1))
     c, h = cracks(n, 14, 7, 0.026, 0.92, 0.55, 0.45); put(7, c, 0.25 * h * c, np.clip(h * 0.75 * f(14, 74) * (1 - c), 0, 1))
     ex = ss(1, 0.86, np.abs(x)); wob = (f(6, 75) - 0.5) * 0.3; fur = ss(0.40, 0.12, np.abs(y + wob) / (0.55 + 0.45 * ex)) * ex; ln = f(26, 76); cr = np.abs(f(9, 77) - 0.5) * 2
     put(8, fur * (0.6 + 0.6 * ln), np.clip(ss(0.12, 0.0, np.abs(y + wob * 0.8)) * ex * (0.5 + 0.7 * ln) + fur * ss(0.14, 0.02, cr) * 0.8, 0, 1), np.clip(ss(0.35, 0.5, np.abs(y + wob)) * ss(0.85, 0.5, np.abs(y + wob)) * ex * ss(0.42, 0.62, f(15, 78)), 0, 1))

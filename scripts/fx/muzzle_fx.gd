@@ -28,7 +28,7 @@ static func fire(kind: String, p: Vector3, d: Vector3, s := 1.0, tint: Variant =
 	if d2 > FAR2: return
 	count += 1
 	s *= float(L[1])
-	var full: bool = own or (d2 < NEAR2 and F.spend(3.0 + 2.0 * s))
+	var full: bool = own or (d2 < NEAR2 and _turn(F.now) and F.spend(3.0 + 2.0 * s))
 	if own: F.pri += 1
 	match str(L[0]):
 		"powder": _powder(F, p, d, s, full, own)
@@ -45,6 +45,14 @@ static func fire(kind: String, p: Vector3, d: Vector3, s := 1.0, tint: Variant =
 		"zap": _zap(F, p, d, s, full)
 		"steam": _steam(F, p, d, s, full)
 	if own: F.pri -= 1
+
+## automatic shots share FULL whole effects a second (ten towers in a surge fire sixty): the rest get the flash alone
+const FULL := 9.0
+static var _tk := 4.0; static var _tt := 0.0
+static func _turn(now: float) -> bool:
+	_tk = minf(4.0, _tk + maxf(0.0, now - _tt) * FULL); _tt = now
+	if _tk < 1.0: return false
+	_tk -= 1.0; return true
 
 static func _side(d: Vector3) -> Vector3:
 	var u := d.cross(Vector3.UP)
@@ -87,8 +95,10 @@ static func _cannon(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: 
 	F.light(p.x, p.y, p.z, 4.0 + 2.2 * s, HOT, 0.14, 1.2)
 	F.star.add(p.x + d.x * 0.2, p.y + d.y * 0.2, p.z + d.z * 0.2, 0, 0, 0, 0.06, 1.1 * s, 0.6 * s, HOT, 0.9, HOT, 0, 0, 0, randf() * 1.5)
 	_tongue(F, p + d * 0.6 * s, d * 8.0 * s, 1.15 * s, 0.17, AMBER, EMBER)
-	for i in 3: _smoke(F, p + d * (0.25 + 0.3 * i) * s, d * (5.2 - 1.3 * i) * s + Vector3(0, 0.5, 0), 0.32 * s, (0.95 - 0.1 * i) * s, 0.34 + 0.08 * s, [0.36, 0.34, 0.33], 0.42 if own else 0.55, [3.4, 1.05, 0.18], 8.0)   # the fireball
-	for i in 3: _smoke(F, p + d * (0.35 + 0.4 * i) * s, d * (3.0 - 0.7 * i) * s + _side(d) * (randf() - 0.5) * 2.2 * s + Vector3(0, 0.9, 0), 0.3 * s, (1.15 - 0.1 * i) * s, (0.7 if own else 1.2) + 0.25 * s, SMOKE, 0.24 if own else 0.42, null, 7.0)   # and the smoke it leaves
+	for i in (4 if full else 1):   # the smoke it leaves: warm and dark, one bank that hangs together before the muzzle
+		_smoke(F, p + d * (0.3 + 0.24 * i) * s + Vector3(0, 0.06 * i * s, 0), d * (3.4 - 0.5 * i) * s + _side(d) * (randf() - 0.5) * 0.9 * s + Vector3(0, 0.7, 0), 0.42 * s, (1.2 - 0.08 * i) * s, (0.55 if own else 0.95) + 0.22 * s, [0.2, 0.188, 0.172], 0.4 if own else 0.62, null, 8.0)
+	for i in (3 if full else 0):   # and the fire in its heart, out within 0.15 s
+		_smoke(F, p + d * (0.3 + 0.24 * i) * s, d * (3.4 - 0.5 * i) * s, 0.4 * s, (0.8 - 0.1 * i) * s, 0.24, [0.27, 0.2, 0.16], 0.5 if own else 0.7, [4.4, 1.9, 0.42], 8.0)
 	if not full: return
 	var u := _side(d); var w := u.cross(d)
 	for k: float in [1.0, -1.0]:
