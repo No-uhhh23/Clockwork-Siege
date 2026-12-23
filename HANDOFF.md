@@ -80,7 +80,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
   Castle ticks it, Units.reset clears it), the Move rally tile (brief 15), tower rally saved and restored in SAVE.run tower recs.
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
-**Surge lag:** chunks 1-3 DONE (Dec 21), shots in C++ DONE (Dec 22), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
+**Surge lag:** chunks 1-3 DONE (Dec 21), shots in C++ DONE (Dec 22), see "Surge performance" and "Native extension". **x1, x2, x3:** see "Smooth at x1, x2 and x3". Wave-start spikes: see "Wave-start stutters".
 Battle effects (tower fire, particles, sounds, coins, minimap) DONE, see "Surge effects".
 Open: a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
@@ -351,13 +351,24 @@ Perf's governor is off under `--headless` (no frames to measure; sims in one fra
 (`tests/hud_fake.gd` fakes Battle/Enemies/Towers/Captain/Loot for the HUD shot).
 
 ### Tutorial: the castle chapter (thread "Enlarge key prompts and teach upgrading", Dec 22)
-- `Hud.guide` now has two parts: `first_steps` (the 7 First Steps, realm 1) and `castle_steps` (enter the castle, press Upgrade all, leap back
+- `Hud.guide` now has two parts: `first_steps` (the 5 First Steps, realm 1) and `castle_steps` (enter the castle, press Upgrade all, leap back
   out). The chapter plays once (`Save.data.story.castleLesson`), in any realm, in the first break between waves with two towers standing and
   the gold to upgrade them all in hand (`c_want()`). It replaces the old tips "castle" and "upall". Replay tips brings both parts back.
 - `Bus "upgradedAll"` fires when the Upgrade all button worked. The ring round a HUD button has z_index 1, or the panel hides it.
 - The map-view tip and every "click it on the map" text are gone; the keys are the new ones (E for everything you enter, R for the keep).
 - Inside the castle, letting go of a picked tower brings the castle's menu back (`Hud._update_panel`).
 - Test: `tests/guide_test.gd` (headless, `--fixed-fps 60`, ~20 s) plays the chapter with real key events.
+
+### What the game explains, and what it leaves to find (thread "Enlarge key prompts and teach upgrading", Dec 22)
+- Rule for any new text: the key and what it is for, one short line, the first time it matters. Left to find: parries, charged blows, plunges,
+  combos, landmark levels, relic warden hearts, calling a wave early, which tower beats which foe. One voice at a time: the goal line is silent while a lesson or tip is up.
+- First Steps is drum, sword, build, climb, fire (~40 s). It used to stay on "Climb into your tower" for good (it waited for Bus "possess",
+  nobody sends that; now "possessEnter"), which also held back every tip and the castle chapter. Check a Bus name has a sender before listening.
+- Tips added: throw (4 foes within 13 m), block (under 65% health; during First Steps the sword card says it), arms (a Weapon Upgrade in
+  hand). The castle's shop tip waits for the castle chapter (or wave 8) and a break. The first fall explains hearts once (`Hud.keys("hearts")`).
+- A foe trait's meaning is said once, on the first foe that has it (`FoeIntro.MEANS`, saved as `tutorial.trait_<id>`).
+- Pickup notes name the key only until he has used it (`Hud.guide.key_hint(tip, key)`).
+- `tests/new_player.gd` logs all a new player is told, with times. `tests/guide_test.gd` also covers First Steps from the climb on.
 
 ### Key prompts (thread "Enlarge key prompts and teach upgrading", Dec 22)
 - `[key]F[/key]` in any `Kit.markup` text draws a key cap picture, `KEY_K` (1.75) times as tall as the text; LMB / RMB / Wheel / Mouse draw a
@@ -529,8 +540,9 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   behind him. Sideways and backwards too. STAND: feet stay put in the world and step after him. FREE: air, dodge, whirlwind.
 - Blows: the hips go back and up in the wind-up, forward and down in the strike, on a spring. The chest and head are sprung as well.
 - It never touches `sample_pose` / `blade_at`: hits, damage and timing are the same as before (measured on 7 weapons, same seed).
-- Piloted automatons keep V6.2's leg code in `Captain.pose`. Cadence on foot is `6.5 + 0.55 x speed` (was 0.42).
-- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow). captain_test checks the slide and the knees.
+- The automatons he pilots move the same way (Dec 22), heavier (`CapBody.mech` = 1: slower springs, a flat wide stride, a sway, a sink at each
+  footfall via `thud()`); V6.2's leg code is gone. Their cadence is `(6.5 + 0.42 x speed) x 0.8 x sqrt(2.3 / S)`; ~0.05 ms a frame.
+- Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow, or an automaton: odachi@2). captain_test checks the slide and the knees.
 
 ## Captain + Arms (Phase 2, thread 4)
 
@@ -777,9 +789,13 @@ Every weapon the captain holds has its own swing, hit, shot, reload and arts sou
 - **Test**: `tests/weapon_feel.gd` uses all 31 weapons, forms and throwables on real foes and checks each one's sounds, hit markers and kick (split it with
   `-- --only=a,b`); with `--audio` under Movie Maker it renders the real mix quickly, `--log` prints when each sound plays.
   It counts real frame time, so it is right with or without `--fixed-fps 60` (it used to need the flag: held blows ended too early without it).
-- **Open, rare crash**: in fast headless runs (`--fixed-fps 60`) Godot sometimes dies (signal 11) on a non-main thread, about 1 run in 60, any weapon.
-  Same stack twice (godot+539cb88 < 4462360 < 4465b55): a shared-text copy, probably in the audio mixer. Cause unproven: a bare project setting
-  volumes on 24 players and 300,000+ random Sfx/Ogg plays never crashed. At real speed: 24 full runs (about 50 min of play), no crash. Not yet stressed: Score voices and stingers.
+- **Rare crash, cause found and worked round (Dec 22)**: Godot 4.8's sound mixer (its issue 124217; servers/audio/audio_server.cpp `_mix_step`). Changing `volume_db` or
+  `bus` on a player that is sounding frees the old values about a frame later, even if the sound thread is just then copying them; when that thread is held up there, the heap is
+  corrupted (signal 11, "corrupted double-linked list", "malloc(): unsorted double linked list corrupted"). The music, the horde's tread and the gun roars did that every frame.
+  **Rule: on a player that may be sounding, only `KsAu.set_vol` / `KsAu.set_bus`, and `KsAu.fading(create_tween())` for a volume tween.** Sfx calls `KsAu.settle()` first thing each
+  frame: after a change it takes the sound thread's lock once (about 0.01-0.02 ms on average in the cloud, now and then a few ms on an overloaded CPU). Proof: Godot built with
+  AddressSanitizer and a pause put into that spot of the mixer: the captain's walk to a plot fails every time with the old code, never with the new. The pause is
+  artificial, and the two crashes seen in the exported build left no trace, so that they were this bug is very likely, not certain.
 - Not judged by ear on Noah's TV: if something is too loud or soft, change its target in build_weapons.py's `@R(key, takes, loudness)`.
 
 ## Score (thread "Make the music follow the fight", Dec 22)
@@ -1141,8 +1157,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   Path.at), plus **KsFoeStep.render** (Enemies.render's per-foe loop into the KsHordeMesh slots; begin/flush stay in GDScript;
   `Enemies.native_draw`). Castle.stop_off runs natively from `Castle.stop_snap()` (re-read after every batter). Loaded via `ksnative.gdextension`,
   binaries in `bin/` (Linux .so + Windows .dll, debug + release; Godot exports the right one by itself).
-- **GDScript stays the reference and the fallback**: `Crowd.native_on`, `Enemies.native_on` / `native_p1`; with no extension
-  (`ClassDB.class_exists` false) the GDScript passes run unchanged. Any change to `Enemies._pass1/_pass2`, `Crowd._foes/body`,
+- **GDScript stays the reference**: `Crowd.native_on`, `Enemies.native_on` / `native_p1`; (since Dec 23 the extension
+  itself is required, see the end of this section). Any change to `Enemies._pass1/_pass2`, `Crowd._foes/body`,
   `Castle.stop_off` or Foe fields they use MUST be mirrored in native/src and rebuilt, then checked with
   `godot --headless --path . --script tests/native_test.gd` (same state + same RNG seed through both, every written field compared;
   PASS = max diff <= 1e-4). Same RNG call order, so sims/balance are unchanged.
@@ -1273,6 +1289,25 @@ mark / death when it is born and nothing per frame (Chromebook first).
   two builds sharing one corrupt each other). Noah's editor must be restarted once to load a new DLL (reloadable = false).
   Never run two builds of this folder side by side (Linux + Windows, debug + release): they share `.sconsign.dblite`, and one can keep an old object
   and still say it is up to date (happened Dec 22). If in doubt: `rm -rf native/obj`, build one after the other, compare md5 (DLLs differ in 6 timestamp bytes).
+
+- **Foes' and warriors' own fields in C++ (Dec 23, thread "Make every game speed smooth")**: `Foe` extends `KsFoe`, `Unit` extends `KsUnit`
+  (native/src/ks_rec.h: the fields any C++ step reads, with their starting values). GDScript uses them as before (a read ~45 ns instead of ~18), the
+  C++ steps through `KsKey` + `ks_f / ks_b / ks_set` straight from memory (~1 ns instead of ~35). A battle step in a 400-foe surge: 3.6 -> 2.2 ms (cloud).
+  **The game now needs the extension**: without bin/ the scripts don't load. The GDScript passes stay as the reference (`native_on = false`), not as a
+  fallback. A new field C++ reads goes into ks_rec.h, one only GDScript uses into the .gd. `:=` can't infer from a Variant field (`path`): name the type.
+  Checked: parity copies old/new identical on realms 2, 3, 5, 7, 10 with 0-9 barracks, native_test, shots_test and all other tests.
+  Old scripts and new bin/ (or the other way round) don't go together: update a folder's scripts/ and bin/ at once, editor and game closed.
+
+### Smooth at x1, x2 and x3 (same thread)
+- **The pace** (`Game._pace_look`, header comment there): x3 asked for up to five steps a frame in a big surge, each late frame owing the next one more
+  (median 30-36 ms, worst 84). Now the cost of a step and of the rest of a frame is measured five times a second, and only as many steps a second run as fit
+  in `PACE_MS` (15 ms); the battle's clock slows by the same share and comes back by itself, never below x1 on x2 / x3. The steps are the
+  same steps, so battles don't change. Off under `--headless` (`Game.pace_on`).
+- **Menus' first opening**: `KsWarm._menus` reads every icon and key cap and draws the usual letter sizes once behind the load; `Kit.svg` keeps pictures
+  (a text that named an icon read it from disk each time it was built), `Kit.markup` compiles its patterns once.
+- **`tests/smooth_play.gd`**: the real loop through realms, waves and speeds, then the menus and hops, every node timed; prints median / p95 / p99 / worst
+  and what filled the longest frames. Use with `--headless --render-thread safe` and `--warm` (sounds and pictures read early, as in play).
+  `tests/surge_frames.gd --speed=3 [--pace=0]` = one big surge.
 
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
 
@@ -1611,3 +1646,20 @@ This section wins over older text in this file about Tab / C, the map view, vill
   with `--rendering-driver vulkan` after `sudo apt-get install -y mesa-vulkan-drivers`: the real look, see FX section).
 - Live (Noah's PC): Ziva's MCP tools run the game, send input, screenshot it and read errors.
 - Run tests one at a time.
+
+## Upgrade menus redesigned (Dec 22-23, 2026)
+Noah: "the menus for upgrades are very well thought through/pretty". Every menu where something is upgraded now answers the same four questions in the
+same places: what it is (tinted symbol, left), what changes (now > after, gold; red when worse), what it costs (button, right: gold if payable, dark with
+"40 more" and a filling line if not), what comes next (a dim line or bar).
+- **`scripts/ui/up.gd`** (preload as `Up`): the shared pieces: `box`, `emblem`, `diff`, `buy`, `act`, `next_bar`, `purse`, `title`, `merge` (two shop lines into
+  "+15% > +20% castle health"). Use them for any new upgrade menu. Never name a static func `wrap` (a builtin wins): the wrapping label is `para`.
+- **Tower panel / U menu** (`tower_ui.gd render_panel`): next form, one upgrade with real numbers (`up_lines`), repair when hurt, TITAN, aim, orders, "Change its path".
+  `form_vals` / `compare` give the numbers on the form and vow cards; ui_test checks that every promise comes true. Numbers are the tower's own, without the
+  captain's bonus inside it. In the U menu G, R, T and O work now (before, the key caps were drawn but did nothing).
+- **Cards** (`UI.choice`): `stats` and `then` (symbols of what it grows into) are optional; the castle's ascension cards use the same card.
+- **Castle menu** (`Hud.castle_panel`): Upgrade all first (meta a = "upall", the castle lesson needs it) and **G** does it, so E, G, E is in, all up, out. The panel stands on
+  the minimap and grows up. Auto-skip is only by the drum (J). It is redrawn when a price becomes payable, at most 4 times a second, never under a pressed mouse button.
+- **Castle Upgrades (O)**: only the next hidden line of a column shows, with what opens it. Redraws keep the scroll, do not fade, and keep the bought line focused (Space buys again).
+- **Gear (U), Forge, Weapons (I)**: gear is a row a piece (level, numbers, next ability, Forge); the forge says what strikes are for.
+- `UI.overlay` draws a menu smaller when it would not fit (Interface size up to 1.6); `still` = redraw without the fade.
+- Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).

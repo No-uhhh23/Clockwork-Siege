@@ -3,8 +3,11 @@ extends Control
 ## GUIDE: small suggestion cards that react to a real battle. Never pauses or blocks: one card at a time, a gold marker on the
 ## thing it talks about (an edge arrow when it's off screen) or a pulsing ring round the HUD button to press. A tip is done for
 ## good when you do the thing (even before it shows), close it, or after it has shown twice. SAVE.guide.done = {id: 1}.
-## LESSONS ("First steps"): realm 1, wave 0, once (SAVE.story.lessons): seven steps in order, each with a progress bar,
-## passed straight through when the player is already ahead. Settings > Replay tutorial tips calls replay().
+## What a card may say: the key and what it is for, in one short line, when it matters for the first time. What a player can see or find
+## alone (parries, charged blows, plunges, combos, landmarks, which tower beats which foe) is left to find.
+## LESSONS ("First steps"): realm 1, wave 0, once (SAVE.story.lessons): five steps in order, the ones he can't start without; throwing
+## and spending gold are tips that come when a crowd or the gold is there. Passed straight through when the player is already ahead.
+## Settings > Replay tutorial tips calls replay().
 ## THE CASTLE CHAPTER, the lessons' second part, once (SAVE.story.castleLesson): enter the castle, press Upgrade all, leap back out. It
 ## waits for the first break between waves with two towers standing and the gold for all of them in hand (c_want), in any realm.
 ## Systems are read through Nb (Battle, Towers, World.plots, Possess, Captain, Loot, Castle), so tips for systems not ported
@@ -133,11 +136,39 @@ func mode() -> String:
 	if Nb.v("Captain", "ctl", false): return "foot"
 	if Nb.do("Captain", "in_castle", [], false): return "castle"
 	return ""   # leaping, knocked down: nothing to say
+## foes within r of him
+func crowd(r: float) -> int:
+	var cx := float(Nb.v("Captain", "x", 0.0)); var cz := float(Nb.v("Captain", "z", 0.0)); var n := 0
+	for e in Nb.v("Enemies", "list", []):
+		if e.alive and Vector2(e.x - cx, e.z - cz).length() < r: n += 1
+	return n
+## is this tip up now? (its reason to come may pass while he reads it)
+func showing(id: String) -> bool: return cur != null and cur.id == id
+## the castle chapter comes before the castle's shop (or it never found its moment: by wave 8 the shop doesn't wait for it)
+func _castle_taught() -> bool: return wave() >= 8 or bool(Save.data.get("story") is Dictionary and Save.data.story.get("castleLesson"))
+func pouch() -> int: return int(Nb.gv(Nb.v("Captain", "throws"), "pouch", 0))
+func throw_name() -> String:
+	var A := Nb.node("Arms")
+	return str(A.throw_name(A.S().thr)).to_lower() if A else "shuriken"
+## can what he holds block? (guns and bows can't, and the axes fly instead)
+func can_block() -> bool:
+	var a: Variant = Nb.v("Captain", "arms")
+	return a != null and a.is_melee() and str(a.main) != "axe"
 
 # ------------------------------------------------------------------ the tips (V6.2 GUIDE_TIPS) and lessons (LESSONS)
 func _defs() -> void:
 	var tri := "[ico=heisha] Soldiers  [ico=onmyo] Magic  [ico=yagura] Guns"
 	tips = [
+		{"id": "block", "ico": "m_armor", "title": "They hit back", "modes": ["foot"], "life": 14.0, "once": true,
+			"when": func(): return float(Nb.v("Captain", "hp", 1.0)) < float(Nb.v("Captain", "hpMax", 1.0)) * 0.65 and crowd(9.0) > 0 or showing("block"),
+			"text": func(_m): return "Hold %s to block · %s dodges out" % [K("RMB"), K("V")] if can_block() else "%s dodges out of a blow" % K("V"),
+			"sub": func(_m): return "A foe glints just before it strikes",
+			"done": func(): return flags.has("parry")},
+		{"id": "throw", "ico": "a_shuriken", "title": "A crowd closes in", "modes": ["foot"], "life": 16.0,
+			"when": func(): return wave() >= 1 and pouch() > 0 and (crowd(13.0) >= 4 or (showing("throw") and crowd(26.0) > 0)),
+			"text": func(_m): return "%s throws your %s" % [K("R"), throw_name()],
+			"sub": func(_m): return "Your pouch fills again every wave",
+			"done": func(): return flags.has("thrown")},
 		{"id": "move", "ico": "odachi", "title": "Fight on foot", "modes": ["foot"],
 			"when": func(): return rights() <= 0 and towers().is_empty(),
 			"text": func(_m): return "%s move · %s swing · %s sprint · %s dodge" % [K("WASD"), K("LMB"), K("Shift"), K("V")],
@@ -148,26 +179,24 @@ func _defs() -> void:
 			"done": func(): return earn() >= 4 or flags.has("built")},
 		{"id": "build", "ico": "yagura", "title": "Build a tower", "modes": ["foot"],
 			"when": func(): return rights() > 0 and not open_plots().is_empty(),
-			"text": func(m): return "Walk to any glowing plot and press %s" % K("E"),
-			"sub": func(_m): return tri + "\nAny path can be reset later",
+			"text": func(_m): return "Walk to any glowing plot and press %s" % K("E"),
+			"sub": func(_m): return tri,
 			"target": func(_m): var h := here(); return pp(near(open_plots(), h.x, h.y)),
 			"done": func(): return flags.has("built")},
 		{"id": "drum", "ico": "m_wave", "title": "Start the wave", "modes": ["foot", "castle", "tower"],
 			"when": func(): return Nb.v("Battle", "state", "") == "prep" and towers().size() > 0 and rights() <= 0,
-			"text": func(_m): return "When you are ready, press %s or click the drum below" % K("Enter"),
-			"sub": func(_m): return "It also starts by itself when its ring runs out. Calling early pays bonus gold.",
+			"text": func(_m): return "When you are ready, press %s" % K("Enter"),
 			"ui": func(_m): return Hud.ready_btn if Hud.ready_btn and Hud.ready_btn.is_visible_in_tree() else null,
 			"done": func(): return wave() >= 1},
 		{"id": "aim", "ico": "m_eye", "title": "You are in the tower", "modes": ["tower"], "life": 14.0, "once": true,
-			"text": func(_m): return "%s look · %s fire · %s aim · %s jump down" % [K("Mouse"), K("LMB"), K("RMB"), K("Q")],
-			"sub": func(_m): return "Fill the bar, then press %s for overdrive" % K("Space")},
+			"text": func(_m): return "%s look · %s fire · %s aim · %s jump down" % [K("Mouse"), K("LMB"), K("RMB"), K("Q")]},
 		{"id": "lead", "ico": "t_squad", "title": "Leading the squad", "modes": ["lead"], "life": 14.0, "once": true,
 			"text": func(_m): return "Your soldiers follow you. %s rally them to a spot" % K("RMB"),
 			"sub": func(_m): return "%s strike · %s step out of the automaton" % [K("LMB"), K("Q")]},
 		{"id": "repair", "ico": "t_wrench", "title": "A tower is damaged", "modes": ["foot", "tower"],
 			"when": func(): return towers().any(func(t): return float(Nb.gv(t, "dur", 1.0)) < float(Nb.gv(t, "durMax", 1.0)) * 0.6),
 			"text": func(m): return "Jump down with %s, then press %s next to it" % [K("Q"), K("T")] if m == "tower" else "Stand next to it and press %s to repair it" % K("T"),
-			"sub": func(_m): return "Repairs cost gold. A broken tower stops fighting.",
+			"sub": func(_m): return "A broken tower stops fighting",
 			"target": func(_m): var h := here(); return tp(near(towers().filter(func(t): return float(Nb.gv(t, "dur", 1.0)) < float(Nb.gv(t, "durMax", 1.0)) * 0.6), h.x, h.y)),
 			"done": func(): return flags.has("repair")},
 		{"id": "evolve", "ico": "m_up", "title": "Upgrade ready", "modes": ["foot", "tower"],
@@ -202,33 +231,35 @@ func _defs() -> void:
 				return "Walk up to your barracks and press %s to lead its squad" % K("E") if t != null and str(Nb.gv(t, "branch", "")) == "A" else "Walk up to a tower and press %s to climb in" % K("E"),
 			"sub": func(_m):
 				var t: Variant = near(towers(), Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0))
-				return "You step into its automaton and the soldiers follow you. With you there it levels twice as fast." if t != null and str(Nb.gv(t, "branch", "")) == "A" else "You aim and fire it yourself. With you inside it hits much harder and levels twice as fast.",
+				return "The soldiers follow you, and it levels twice as fast" if t != null and str(Nb.gv(t, "branch", "")) == "A" else "With you inside it hits much harder and levels twice as fast",
 			"target": func(_m): return tp(near(towers(), Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0))),
 			"done": func(): return flags.has("possess")},
 		{"id": "hop", "ico": "b_towers", "title": "Leap between towers", "modes": ["tower"],
 			"when": func(): return hop_t() != null,
 			"text": func(_m): return "Look at the other tower and press %s to leap to it" % K("E"),
-			"sub": func(_m): return "Its number key works too. Only towers within a leap.",
 			"target": func(_m): return tp(hop_t()),
 			"done": func(): return flags.has("hop")},
 		{"id": "gold", "ico": "rs_coin", "title": "Spend your gold", "modes": ["foot", "tower"],
 			"when": func(): return wave() >= 1 and towers().any(func(t): return gold() >= enh_cost(t)),
 			"text": func(m): return "Press %s to upgrade this tower" % K("G") if m == "tower" else "Stand at a tower and press %s to upgrade it" % K("G"),
-			"sub": func(_m): return "More damage and range every time. Gold comes from broken foes.",
 			"target": func(_m):
 				if Nb.v("Possess", "active") != null: return null
 				var h := here(); return tp(near(towers().filter(func(t): return gold() >= enh_cost(t)), h.x, h.y)),
 			"done": func(): return flags.has("enhance")},
 		{"id": "guard", "ico": "w_gate", "title": "Upgrade the castle", "modes": ["foot", "castle"],
-			"when": func(): return wave() >= 2 and Nb.node("Castle") != null and gold() >= float(Nb.do("Castle", "shopCost", ["walls"], 1e12)),
+			"when": func(): return wave() >= 2 and _castle_taught() and (Nb.v("Battle", "state", "") == "between" or mode() == "castle") and Nb.node("Castle") != null and gold() >= float(Nb.do("Castle", "shopCost", ["walls"], 1e12)),
 			"text": func(_m): return "Press %s to open [b]Castle Upgrades[/b]" % K("O"),
-			"sub": func(_m): return "Gold buys walls, guns, tower and treasury upgrades · they never run out",
+			"sub": func(_m): return "Gold buys walls, guns and more",
 			"ui": func(_m): return Hud.ui_el("castup") if castle_open() else null,
 			"done": func(): return flags.has("guard") or float(Nb.do("Castle", "shopTotal", [], 0)) > 0},
 		{"id": "gear", "ico": "m_armor", "title": "Gear found", "modes": ["foot", "tower", "castle", "lead"],
 			"when": func(): return flags.has("gearNew"),
-			"text": func(_m): return "Press %s: new gear is worn at once, and upgrade tokens are spent there" % K("U"),
+			"text": func(_m): return "You wear it already. Press %s to see it and make it stronger." % K("U"),
 			"done": func(): return flags.has("inv")},
+		{"id": "arms", "ico": "a_weaponup", "title": "Weapon Upgrade", "modes": ["foot", "tower", "castle", "lead"],
+			"when": func(): var A := Nb.node("Arms"); return A != null and A.tok() > 0,
+			"text": func(_m): return "Press %s to spend it on the weapon you like" % K("I"),
+			"done": func(): return flags.has("armsUp")},
 		{"id": "keep", "ico": "k_gun", "title": "Man the keep", "modes": ["foot", "castle", "tower"],
 			"when": func(): return bool(Nb.do("Castle", "keepReady", [], false)),
 			"text": func(m):
@@ -240,53 +271,40 @@ func _defs() -> void:
 	]
 	var unlock: Array = KsData.table("unlock_kills")
 	first_steps = [
-		{"id": "drum", "ico": "m_wave", "title": "Sound the war drum", "why": "The rams are already on the road. Meet them in the field.",
-			"keys": func(): return "%s or click the drum below" % K("Enter"),
+		{"id": "drum", "ico": "m_wave", "title": "Sound the war drum", "why": "The rams are on the road. Meet them in the field.",
+			"keys": func(): return "Press %s" % K("Enter"),
 			"ui": func(): return Hud.ready_btn if Hud.ready_btn and Hud.ready_btn.is_visible_in_tree() else null,
 			"done": func(): return wave() >= 1},
 		{"id": "sword", "ico": "odachi", "title": func(): return "Break rams with your %s" % _held(), "why": "Every ram you break pays the villagers to build.",
 			"keys": func(): return "%s move · %s swing · %s sprint · %s dodge" % [K("WASD"), K("LMB"), K("Shift"), K("V")],
 			"prog": func(): var n := int(unlock[0]) if unlock.size() else 4; return [mini(n, earn()), n],
+			"sub": func():
+				if float(Nb.v("Captain", "hp", 1.0)) < float(Nb.v("Captain", "hpMax", 1.0)) * 0.65 and can_block(): l_flags.hurt = 1; S().done.block = 1   # (the block tip, here when he needs it)
+				return "They hit back: hold %s to block" % K("RMB") if l_flags.has("hurt") else "",
 			"target": func(): return foe_p(),
 			"done": func(): return rights() > 0 or towers().size() > 0},
-		{"id": "build", "ico": "yagura", "title": "Build your first tower", "why": "A tower keeps fighting while you are busy somewhere else.",
+		{"id": "build", "ico": "yagura", "title": "Build your first tower", "why": "",
 			"keys": func(): return "Walk to a glowing plot and press %s" % K("E"),
 			"sub": func(): return tri,
 			"target": func(): var h := here(); return pp(near(open_plots(), h.x, h.y)),
 			"done": func(): return towers().size() > 0},
-		{"id": "climb", "ico": "yagura", "title": "Climb into your tower", "why": "With you inside, it hits much harder and levels twice as fast.",
+		{"id": "climb", "ico": "yagura", "title": "Climb into your tower", "why": "With you inside it hits much harder.",
 			"keys": func():
 				var t: Variant = near(towers(), Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0))
 				return "Walk up to your barracks and press %s to lead its squad" % K("E") if t != null and str(Nb.gv(t, "branch", "")) == "A" else "Walk up to it and press %s" % K("E"),
 			"target": func(): return tp(near(towers(), Nb.v("Captain", "x", 0.0), Nb.v("Captain", "z", 0.0))),
 			"done": func(): return l_flags.has("possess")},
-		{"id": "fire", "ico": "m_eye", "title": "Aim and fire it yourself", "why": "No aim help: your shot goes exactly where you aim.",
+		{"id": "fire", "ico": "m_eye", "title": "Aim and fire it yourself", "why": "",
 			"keys": func(): return "%s strike · %s rally the squad · %s step out" % [K("LMB"), K("RMB"), K("Q")] if Nb.v("Captain", "cmd") != null else "%s look · %s fire · %s aim · %s jump down" % [K("Mouse"), K("LMB"), K("RMB"), K("Q")],
 			"prog": func(): return [mini(3, floori(fire_t)), 3],
 			"done": func(): return fire_t >= 3},
-		{"id": "throw", "ico": "a_shuriken", "title": "Throw your shuriken", "why": "You get a handful each wave. Spend them when a crowd gets close: they come back at the next wave.",
-			"keys": func(): return "Jump down with %s, then %s throws" % [K("Q"), K("R")] if mode() == "tower" else "%s throw · the stars find the foes near you" % K("R"),
-			"prog": func(): return [mini(2, int(l_flags.get("thrown", 0))), 2],
-			"target": func(): return foe_p(),
-			"done": func(): return int(l_flags.get("thrown", 0)) >= 2 or wave() >= 4},
-		{"id": "gold", "ico": "rs_coin", "title": "Upgrade a tower", "why": "Gold from broken rams makes every tower stronger.",
-			"keys": func():
-				var m := mode()
-				return "Press %s to upgrade this tower" % K("G") if m == "tower" else "Stand at a tower and press %s" % K("G"),
-			"sub": func():
-				var ts := towers()
-				return "Break more rams: [b]%s[/b] gold needed" % Kit.fmt(enh_cost(ts[0])) if ts.size() and gold() < enh_cost(ts[0]) else "",
-			"target": func():
-				if Nb.v("Possess", "active") != null: return null
-				var h := here(); return tp(near(towers(), h.x, h.y)),
-			"done": func(): return l_flags.has("enhance") or wave() >= 5},
 	]
 	castle_steps = [
-		{"id": "castle", "ico": "m_castle", "title": "Enter your castle", "why": "From inside you can strengthen every tower at once.",
+		{"id": "castle", "ico": "m_castle", "title": "Enter your castle", "why": "Your purse is full. Spend it inside.",
 			"keys": _castle_way,
 			"target": func(): return wall_p() if mode() == "foot" else castle_p(),
 			"done": func(): return castle_open() or l_flags.has("upall")},
-		{"id": "upall", "ico": "m_up", "title": "Upgrade every tower", "why": "More damage and faster fire, for all of them together. Come back whenever your purse is full.",
+		{"id": "upall", "ico": "m_up", "title": "Upgrade every tower", "why": "",
 			"keys": func(): return "Click [b]Upgrade all[/b]" if castle_open() else _castle_way(),
 			"sub": func():
 				var c := bulk_cost()
@@ -294,7 +312,7 @@ func _defs() -> void:
 			"ui": func(): return Hud.ui_el("upall"),
 			"target": func(): return null if castle_open() else (wall_p() if mode() == "foot" else castle_p()),
 			"done": func(): return l_flags.has("upall")},
-		{"id": "out", "ico": "odachi", "title": "Back to the fight", "why": "In, upgrade, out: it takes a few seconds between waves.",
+		{"id": "out", "ico": "odachi", "title": "Back to the fight", "why": "",
 			"keys": func(): return "Press %s to leap back out" % K("E"),
 			"done": func(): return mode() in ["foot", "tower", "lead"]},
 	]
@@ -364,15 +382,17 @@ func _ready() -> void:
 		spot.draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -8), c + Vector2(0, 6), c + Vector2(10, -8)]), Color("#ffd27a")))
 	add_child(spot)
 	for ev in [["towerBuilt", "built"], ["villageIn", "castleIn"], ["towerUpgraded", "upgraded"], ["enhance", "enhance"], ["repaired", "repair"],
-			["towerFixed", "repair"], ["guardHired", "guard"], ["keepEnter", "keep"], ["relicPicked", "relic"], ["castleUp", "home"], ["gearFound", "gearNew"]]:
+			["towerFixed", "repair"], ["guardHired", "guard"], ["keepEnter", "keep"], ["relicPicked", "relic"], ["castleUp", "home"], ["gearFound", "gearNew"],
+			["captainThrow", "thrown"], ["captainParry", "parry"], ["armsUpgrade", "armsUp"]]:
 		_offs.append(Bus.on(ev[0], func(_a = null, _b = null, _c = null): flag(ev[1])))
-	_offs.append(Bus.on("possess", func(t = null, _b = null, _c = null):
+	_offs.append(Bus.on("possessEnter", func(t = null, _b = null, _c = null):
 		l_flags.possess = 1
 		if _pp != null and _pp != t and clock - _pp_t < 3: flag("hop")
 		flag("possess")))
 	_offs.append(Bus.on("enhance", func(_a = null, _b = null, _c = null): l_flags.enhance = 1))
+	_offs.append(Bus.on("heartLost", func(_a = null, _b = null, _c = null):   # while he is down there is time to read it (once a save)
+		if not Nb.v("Battle", "attract", false): Hud.keys("hearts", "[ico=m_heart] Every fall costs a heart. Lose all three and the map starts over.", 6.0)))
 	_offs.append(Bus.on("upgradedAll", func(_a = null, _b = null, _c = null): l_flags.upall = 1))
-	_offs.append(Bus.on("thrown", func(_a = null, _b = null, _c = null): if l_active: l_flags.thrown = int(l_flags.get("thrown", 0)) + 1))
 	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): reset()))
 
 func _exit_tree() -> void:
@@ -396,6 +416,8 @@ func on() -> bool:
 	var st := Save.settings()
 	return st.get("hints", true) != false and st.get("tips", true) != false and Nb.v("Battle", "active", false) and Nb.v("Battle", "swordStart", true) and not Nb.v("Battle", "attract", false) and not finished() and not l_active and not _l_pend and not l_want() and not c_want()
 func flag(k: String) -> void: flags[k] = 1
+## the key a pickup's note ends with, until he has used it once (after that the note is just what he got)
+func key_hint(tip: String, k: String) -> String: return "" if S().done.has(tip) else " · press %s" % K(k)
 func replay() -> void:
 	Save.data.guide = {"done": {}}
 	if Save.data.get("story") is Dictionary: Save.data.story.lessons = 0; Save.data.story.castleLesson = 0
@@ -478,7 +500,7 @@ func update(real_dt: float) -> void:
 	if gap_t > 0: gap_t -= real_dt; return
 	for t in tips:
 		if done.has(t.id) or float(snoozed.get(t.id, 0.0)) > clock: continue
-		if fits.call(t): show_tip(t); break
+		if fits.call(t) and not (t.has("done") and t.done.call()): show_tip(t); break
 
 func _spot(el: Variant) -> void:
 	if el == null or not (el is Control) or not el.is_visible_in_tree():
@@ -554,7 +576,7 @@ func l_show() -> void:
 		d.color = Kit.GOLD2 if j < l_i else Color("#fff1d6") if j == l_i else Color(1, 1, 1, 0.15)
 		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		l_dots.add_child(d)
-	l_ico.texture = Kit.tex(L.ico); l_title.text = L.title if L.title is String else L.title.call(); l_why.text = L.why
+	l_ico.texture = Kit.tex(L.ico); l_title.text = L.title if L.title is String else L.title.call(); l_why.text = L.why; l_why.visible = L.why != ""
 	_k = ""
 
 func l_render() -> void:
@@ -581,7 +603,7 @@ func l_end(skipped: bool) -> void:
 	for id in KsData.table("lesson_covers"): d[id] = 1
 	Save.persist()
 	_l_hide()
-	if not skipped: Hud.banner("First steps", "The valley is yours to hold", "Giants drop relics: carry them home to grow the castle")
+	if not skipped: Hud.banner("", "The valley is yours to hold")
 
 func _l_hide() -> void:
 	ptr.visible = false; _spot(null)

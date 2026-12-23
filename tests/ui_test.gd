@@ -64,8 +64,24 @@ func _initialize() -> void:
 				ok(root.get_node("Towers").ascend_god(n) and n.god_on, "ascended to TITAN form")
 				U.tw.god_ask = null; H._update_panel()
 				ok(H.ui_el("god") == null, "TITAN row replaces the button")
+			# what the panel and the cards promise is what the tower gets
+			root.get_node("Loot").gold = 1e12
+			for step in ["up", "form", "up", "form", "up", "vow", "up"]:
+				var want := {}
+				if step == "up":
+					for l in U.tw.up_lines(n): want[l[1]] = l[3]
+					n.enhance()
+				else:
+					n.kp = 1e6
+					var o: String = n.options()[0]
+					for l in U.tw.compare(n, n.form if step == "vow" else o, o if step == "vow" else null): want[l[1]] = l[3] if l[3] != "" else l[2]
+					n.choose(o)
+				for l in U.tw.up_lines(n): ok(want.get(l[1], l[2]) == l[2], "%s: %s promised %s, is %s (%s)" % [step, l[1], want.get(l[1]), l[2], n.form])
 			U.tw.open_menu(n)
 			ok(U.mode == "towermenu", "tower menu open")
+			var e1: int = n.enh; var ev := InputEventKey.new(); ev.physical_keycode = KEY_G; ev.pressed = true
+			U.tw._unhandled_input(ev)
+			ok(n.enh == e1 + 1 and U.mode == "towermenu", "G upgrades inside the menu, which stays open")
 			U.tw.close_menu()
 			ok(U.mode == "none", "tower menu closed")
 		# the Weapons menu and the Arms save half

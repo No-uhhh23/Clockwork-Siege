@@ -8,6 +8,7 @@ extends PanelContainer
 
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+const Up := preload("res://scripts/ui/up.gd")
 
 var T: Dictionary = KsData.table("temper")
 var sl := ""
@@ -46,10 +47,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH; grow_vertical = Control.GROW_DIRECTION_BOTH
-	custom_minimum_size = Vector2(460, 0)
+	custom_minimum_size = Vector2(680, 0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.07, 0.05, 0.04, 0.97); sb.border_color = Color("#ff8a4a", 0.7); sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10); sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 16; sb.content_margin_bottom = 16
+	sb.set_corner_radius_all(10); sb.content_margin_left = 30; sb.content_margin_right = 30; sb.content_margin_top = 22; sb.content_margin_bottom = 22
 	sb.shadow_color = Color(1, 0.45, 0.15, 0.25); sb.shadow_size = 24
 	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -62,31 +63,40 @@ func _start() -> void:
 	n = 0; res.clear(); ph = randf() * 6.0; lock = false; over = false; heat = 1.0
 	look0 = Armory.look_tier(sl)
 	var S: Dictionary = Armory.st(sl)
-	_body.add_child(_header("The Forge", "%s  +%d" % [nm, int(S.u) + 1],
-		"%d upgrade%s in hand · tempered %d (+%.1f%%)" % [int(S.tok), "" if int(S.tok) == 1 else "s", int(S.get("tq", 0)), (Armory.temper_k(S) - 1.0) * 100.0]))
+	_body.add_child(_header("The Forge", "%s, level %d" % [str(Armory.equipped(sl).get("name", nm)), int(S.u) + 1], ""))
+	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 36); g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for d in UI.gear_diffs(sl): g.add_child(d)
+	_body.add_child(g)
 	# the scene: fire, anvil, the glowing piece, the hammer, sparks
-	_scene = Control.new(); _scene.custom_minimum_size = Vector2(0, 170); _scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene = Control.new(); _scene.custom_minimum_size = Vector2(0, 190); _scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene.draw.connect(_draw_scene)
 	_piece = Kit.icon(Armory.ICO[sl], Color.WHITE, 64); _piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ham = Kit.icon("a_maul", Color("#d9cbb2"), 72); _ham.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ham.pivot_offset = Vector2(56, 60)
-	_word = Kit.label("", 26, Kit.GOLD2, Kit.serif_b); _word.mouse_filter = Control.MOUSE_FILTER_IGNORE; _word.modulate.a = 0
+	_word = Kit.label("", 34, Kit.GOLD2, Kit.serif_b); _word.mouse_filter = Control.MOUSE_FILTER_IGNORE; _word.modulate.a = 0
 	_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for k in [_piece, _ham, _word]: _scene.add_child(k)
 	_body.add_child(_scene)
-	_meter = Control.new(); _meter.custom_minimum_size = Vector2(0, 26); _meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_meter = Control.new(); _meter.custom_minimum_size = Vector2(0, 38); _meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_meter.draw.connect(_draw_meter)
 	_body.add_child(_meter)
 	_pips = Kit.hbox(10); _pips.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in int(T.strikes):
-		var d := Panel.new(); d.custom_minimum_size = Vector2(16, 16); d.add_theme_stylebox_override("panel", _pip_box(Color(1, 1, 1, 0.08)))
+		var d := Panel.new(); d.custom_minimum_size = Vector2(22, 22); d.add_theme_stylebox_override("panel", _pip_box(Color(1, 1, 1, 0.08)))
 		_pips.add_child(d)
 	_body.add_child(_pips)
-	var msg := Kit.rich("[center][color=#bdb19b]Strike when the spark crosses the gold · [key]Space[/key] or click[/color][/center]", 14)
+	var msg := Kit.rich("[center]Press [key]Space[/key] or click when the spark is in the gold[/center]", 20)
 	_body.add_child(msg)
-	var foot := Kit.hbox(18); foot.alignment = BoxContainer.ALIGNMENT_END
-	var q := Kit.btn("Quick temper", "", _quick, "", 13); q.flat = true; q.tooltip_text = "Upgrade at once, without tempering"
-	var x := Kit.btn("Cancel", "", func(): Nb.sfx("ui"); close(), "", 13); x.flat = true
+	# what the strikes are for: the upgrade is certain, the strikes are a bonus
+	var per := float(T.per) * 100.0
+	var why := "[center][color=#bdb19b]The upgrade never fails. A perfect strike makes the piece %s%% stronger for good, all %d together %s%%.%s[/color][/center]" % [str(snappedf(per, 0.01)), int(T.strikes), str(snappedf(per * int(T.master), 0.01)).trim_suffix(".0"),
+		"\nThis piece so far: +%.1f%% of %d%%" % [(Armory.temper_k(S) - 1.0) * 100.0, roundi(float(T.max) * 100)]]
+	if Armory.temper_k(S) >= 1.0 + float(T.max): why = "[center][color=#bdb19b]This piece is tempered as far as steel goes (+%d%%): skip the anvil if you like.[/color][/center]" % roundi(float(T.max) * 100)
+	_body.add_child(Kit.rich(why, 17))
+	var foot := Kit.hbox(14); foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	var q := Kit.btn("Upgrade without the anvil", "", _quick, "", 17); q.tooltip_text = "At once, with no bonus"
+	var x := Kit.btn("Not now  [Esc]", "", func(): Nb.sfx("ui"); close(), "", 17)
+	q.focus_mode = Control.FOCUS_NONE; x.focus_mode = Control.FOCUS_NONE   # Space is the hammer
 	foot.add_child(q); foot.add_child(x)
 	_body.add_child(foot)
 	_zone()
@@ -94,14 +104,16 @@ func _start() -> void:
 
 func _header(small: String, big: String, sub: String) -> VBoxContainer:
 	var h := Kit.vbox(2)
-	var a := Kit.label(small.to_upper(), 12, Color("#ff8a4a")); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var b := Kit.label(big, 26, Kit.PAPER, Kit.serif_b); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var s := Kit.label(sub, 13, Kit.DIM); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h.add_child(a); h.add_child(b); h.add_child(s)
+	var a := Kit.label(small, 19, Color("#ff8a4a")); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var b := Kit.label(big, 32, Kit.PAPER, Kit.serif_b); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var s := Kit.label(sub, 18, Kit.DIM); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_child(a); h.add_child(b)
+	if sub != "": h.add_child(s)
+	else: s.free()
 	return h
 
 static func _pip_box(col: Color) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new(); b.bg_color = col; b.set_corner_radius_all(8); b.border_color = Color(1, 0.8, 0.5, 0.35); b.set_border_width_all(1)
+	var b := StyleBoxFlat.new(); b.bg_color = col; b.set_corner_radius_all(11); b.border_color = Color(1, 0.8, 0.5, 0.35); b.set_border_width_all(1)
 	return b
 
 func _zone() -> void:
@@ -119,9 +131,9 @@ func _process(dt: float) -> void:
 	if _scene:
 		var W := _scene.size.x
 		var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 6.0
-		_piece.position = Vector2(W / 2 - 32, 46) + off
+		_piece.position = Vector2(W / 2 - 32, 56) + off
 		_piece.modulate = Color(1.0, 0.75, 0.5).lerp(Color(1.6, 1.4, 1.0), heat)
-		_ham.position = Vector2(W / 2 + 24, -4) + off
+		_ham.position = Vector2(W / 2 + 24, 6) + off
 		_word.position = Vector2(0, 2); _word.size.x = W
 		_scene.queue_redraw()
 	if _meter: _meter.queue_redraw()
@@ -131,10 +143,10 @@ func _draw_scene() -> void:
 	var cx := W / 2
 	# the forge's glow
 	for i in 5:
-		_scene.draw_circle(Vector2(cx, 120), 120.0 - i * 20.0, Color(1, 0.35 + i * 0.08, 0.1, 0.04 + 0.05 * heat))
+		_scene.draw_circle(Vector2(cx, 130), 120.0 - i * 20.0, Color(1, 0.35 + i * 0.08, 0.1, 0.04 + 0.05 * heat))
 	# the anvil (V6.2's svg path, 220x96 box)
 	var k := 1.05
-	var o := Vector2(cx - 110 * k, 100)
+	var o := Vector2(cx - 110 * k, 110)
 	var P := PackedVector2Array()
 	for q in [[8, 10], [178, 10], [205, 14], [214, 24], [190, 30], [160, 32], [150, 52], [154, 60], [162, 64], [170, 86], [54, 86], [62, 64], [70, 60], [74, 52], [66, 32], [30, 32], [14, 26]]:
 		P.append(o + Vector2(q[0], q[1]) * Vector2(k, 0.7))
@@ -142,25 +154,25 @@ func _draw_scene() -> void:
 	_scene.draw_polyline(P + PackedVector2Array([P[0]]), Color("#4a4238"), 2, true)
 	_scene.draw_line(o + Vector2(14, 12) * Vector2(k, 0.7), o + Vector2(176, 12) * Vector2(k, 0.7), Color(1, 0.8, 0.6, 0.3), 2)
 	# hot piece glow
-	_scene.draw_circle(Vector2(cx, 78), 30, Color(1, 0.55, 0.2, 0.25 * heat))
+	_scene.draw_circle(Vector2(cx, 88), 30, Color(1, 0.55, 0.2, 0.25 * heat))
 	for s in _sparks:
 		var a: float = 1.0 - s.t / 0.75
 		_scene.draw_line(s.p, s.p - s.v * 0.025, Color(s.col, a), 2.5)
 
 func _draw_meter() -> void:
 	var W := _meter.size.x; var H := _meter.size.y
-	var r := Rect2(0, 6, W, H - 12)
+	var r := Rect2(0, 8, W, H - 16)
 	_meter.draw_rect(r, Color(0.02, 0.015, 0.01, 0.9))
 	var gw := w * float(T.good)
-	_meter.draw_rect(Rect2((c - gw / 2) * W, 6, gw * W, H - 12), Color(1, 0.69, 0.38, 0.35))
-	_meter.draw_rect(Rect2((c - w / 2) * W, 6, w * W, H - 12), Color("#ffd27a"))
+	_meter.draw_rect(Rect2((c - gw / 2) * W, 8, gw * W, H - 16), Color(1, 0.69, 0.38, 0.35))
+	_meter.draw_rect(Rect2((c - w / 2) * W, 8, w * W, H - 16), Color("#ffd27a"))
 	_meter.draw_rect(r, Color(1, 0.8, 0.5, 0.4), false, 1)
 	var x := p * W
-	_meter.draw_rect(Rect2(x - 2, 0, 4, H), Color("#fff4d8"))
-	_meter.draw_circle(Vector2(x, H / 2), 6, Color(1, 0.9, 0.6, 0.5))
+	_meter.draw_rect(Rect2(x - 3, 0, 6, H), Color("#fff4d8"))
+	_meter.draw_circle(Vector2(x, H / 2), 9, Color(1, 0.9, 0.6, 0.5))
 
 func _spark(count: int, col: Color) -> void:
-	var o := Vector2(_scene.size.x / 2, 82)
+	var o := Vector2(_scene.size.x / 2, 92)
 	for i in count:
 		var a := -PI * (0.1 + randf() * 0.8)
 		var v := 120.0 + randf() * 220.0
@@ -221,8 +233,8 @@ func _finish(quick: bool, tq := 0, master := false) -> void:
 	var new_look := look > look0
 	Kit.clear(_body)
 	_scene = null; _meter = null
-	var sub := "No tempering" if quick else ("Tempered +%d · this piece +%.1f%% stronger" % [tq, (Armory.temper_k(S) - 1.0) * 100.0]) if tq else "Not tempered this time"
-	_body.add_child(_header("Masterwork" if master else "Upgraded" if quick else "Forged", "%s  +%d" % [nm, int(S.u)], sub))
+	var sub := "" if quick else ("%d perfect: the piece is now %.1f%% stronger for good" % [res.count(2), (Armory.temper_k(S) - 1.0) * 100.0]) if tq else "Forged, with no bonus this time"
+	_body.add_child(_header("Masterwork" if master else "Upgraded" if quick else "Forged", "%s, level %d" % [str(Armory.equipped(sl).get("name", nm)), int(S.u)], sub))
 	if master:
 		var sb: StyleBoxFlat = get_theme_stylebox("panel").duplicate(); sb.border_color = Color("#ffd27a"); sb.shadow_color = Color(1, 0.8, 0.3, 0.45)
 		add_theme_stylebox_override("panel", sb)
@@ -231,18 +243,25 @@ func _finish(quick: bool, tq := 0, master := false) -> void:
 		var row := Kit.hbox(12); row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(Kit.icon(Armory.ICO[sl], Kit.GOLD2, 72))
 		var v := Kit.vbox(2)
-		v.add_child(Kit.label("NEW ARMOUR LOOK", 12, Kit.DIM))
-		v.add_child(Kit.label(str(names[look]) if look < names.size() else "", 22, Kit.GOLD2, Kit.serif_b))
+		v.add_child(Kit.label("A new armour look", 18, Kit.DIM))
+		v.add_child(Kit.label(str(names[look]) if look < names.size() else "", 28, Kit.GOLD2, Kit.serif_b))
 		row.add_child(v)
 		_body.add_child(row)
 		Nb.do("Sfx", "play", ["enshrine", {}])
 	else:
 		var ic := Kit.icon(Armory.ICO[sl], Color("#ffd27a") if master else Kit.GOLD2, 96); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_body.add_child(ic)
+	# an ability woken by this very upgrade, or the next one to work for
+	var na := Armory.abil_n(sl); var AB: Array = Armory.ABIL[sl]
+	if na > 0 and int(S.u) % Armory.GEAR_PER == 0:
+		_body.add_child(Up.box([Kit.hbox(12, [Kit.icon("x_elite", Up.GOOD, 34), Kit.vbox(0, [Up.text("New ability: %s" % AB[na - 1][1], 21, Up.GOOD, true), Up.text(AB[na - 1][2], 18)])])], Kit.GOLD, true))
+	elif na < AB.size():
+		var left := (na + 1) * Armory.GEAR_PER - int(S.u)
+		var l := Up.text("%s wakes in %d more upgrade%s" % [AB[na][1], left, "" if left == 1 else "s"], 18, Kit.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _body.add_child(l)
 	var foot := Kit.hbox(12); foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	if int(S.tok) > 0 and int(S.u) < Armory.cap():
-		foot.add_child(Kit.btn("Forge again", "", again, "BtnGold"))
-	foot.add_child(Kit.btn("Done", "", func(): Nb.sfx("ui"); close()))
+		foot.add_child(Kit.btn("Forge again (%d left)  [Space]" % int(S.tok), "", again, "BtnGold", 19))
+	foot.add_child(Kit.btn("Done  [Esc]", "", func(): Nb.sfx("ui"); close(), "", 19))
 	_body.add_child(foot)
 
 func again() -> void:

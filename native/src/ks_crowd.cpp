@@ -1,4 +1,5 @@
 #include "ks_crowd.h"
+#include "ks_rec.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -17,7 +18,7 @@ const double INF_ = std::numeric_limits<double>::infinity();
 const double TAU_ = 6.28318530717958647692;
 
 struct SN {
-	StringName alive, kite, path, spawn_t, age, def, scale, _cdef, _under, _crad, _center, size, yaw, x, y, z, tx, tz,
+	KsKey alive, kite, path, spawn_t, age, def, scale, _cdef, _under, _crad, _center, size, yaw, x, y, z, tx, tz,
 			at_wall, blocker, boss, follow_v, herd_v, v, v_want, press_t, stun_t, stagger_t, uid, cdx, cdz, s, sep, lane,
 			cap, L, STEP, n, rad, z0, z1, _cache_def, dead, leap_t, held, r;
 	SN() :
@@ -29,8 +30,9 @@ struct SN {
 			dead("dead"), leap_t("leap_t"), held("held"), r("r") {}
 };
 SN *sn = nullptr;
-inline double f(Object *o, const StringName &k) { return double(o->get(k)); }
-inline bool b(Object *o, const StringName &k) { return bool(o->get(k)); }
+inline double f(Object *o, const KsKey &k) { return ks_f(o, k); }
+inline bool b(Object *o, const KsKey &k) { return ks_b(o, k); }
+template <class V> inline void st(Object *o, const KsKey &k, const V &v) { ks_set(o, k, v); }
 inline double clampd(double v, double a, double c) { return v < a ? a : (v > c ? c : v); }
 inline double smooth(double e0, double e1, double x) { double t = clampd((x - e0) / (e1 - e0), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 
@@ -45,22 +47,22 @@ void KsCrowd::_bind_methods() {
 }
 
 void KsCrowd::body(int i, Object *e) {
-	Variant d = e->get(sn->def);
-	if (!UtilityFunctions::is_same(e->get(sn->_cdef), d) && enemies) enemies->call(sn->_cache_def, e);
+	Variant d = ks_v(e, sn->def);
+	if (!UtilityFunctions::is_same(ks_v(e, sn->_cdef), d) && enemies) enemies->call(sn->_cache_def, e);
 	double sc = f(e, sn->scale);
-	Variant U = e->get(sn->_under);
+	Variant U = ks_v(e, sn->_under);
 	double rr = std::max(MIN_R, f(e, sn->_crad) * WIDTH * sc);
 	bool hasU = U.get_type() == Variant::DICTIONARY;
 	double q0 = -rr, q1 = rr;
 	if (hasU) { Dictionary Ud = U; q0 = double(Ud[String("z0")]) * sc; q1 = double(Ud[String("z1")]) * sc; }
-	if (String(e->get(sn->size)) == "XS") rr *= 0.85;
+	if (String(ks_v(e, sn->size)) == "XS") rr *= 0.85;
 	q0 = std::min(0.0, q0 + rr * 0.85); q1 = std::max(0.0, q1 - rr * 0.85);
 	double yaw = f(e, sn->yaw);
 	double sy = std::sin(yaw), cy = std::cos(yaw);
 	double ex = f(e, sn->x), ez = f(e, sn->z), ey = f(e, sn->y);
 	E[i] = e;
 	bool bl;
-	{ Variant bv = e->get(sn->blocker); bl = bv.get_type() == Variant::OBJECT && (Object *)bv != nullptr; }
+	{ Variant bv = ks_v(e, sn->blocker); bl = bv.get_type() == Variant::OBJECT && (Object *)bv != nullptr; }
 	ax[i] = float(ex + sy * q0); az[i] = float(ez + cy * q0); bx[i] = float(ex + sy * q1); bz[i] = float(ez + cy * q1); r[i] = float(rr);
 	bool aw = b(e, sn->at_wall), bs = b(e, sn->boss);
 	m[i] = float(rr * rr * (1.0 + (q1 - q0) / (2.0 * rr)) * (aw ? WALL_MASS : 1.0) * (bl ? HELD_MASS : 1.0) * (bs ? 1e6 : 1.0));
@@ -77,7 +79,7 @@ void KsCrowd::body(int i, Object *e) {
 	boss[i] = bs; at_wall[i] = aw; blocked[i] = bl;
 	v[i] = f(e, sn->v); v_want[i] = f(e, sn->v_want); press_t[i] = f(e, sn->press_t);
 	stun_t[i] = f(e, sn->stun_t); stagger_t[i] = f(e, sn->stagger_t);
-	uid[i] = int64_t(e->get(sn->uid));
+	uid[i] = int64_t(ks_v(e, sn->uid));
 }
 
 // batch 32 CAR-FOLLOWING: F follows L; (nx, nz) = F to L. Writes the follow_v / herd_v snapshots (sent to the foes at the end).
@@ -107,14 +109,14 @@ void KsCrowd::shove(Object *e, double dx, double dz, int held_by, int bi) {
 	if (std::isnan(tx)) { double yaw = f(e, sn->yaw); tx = std::sin(yaw); tz = std::cos(yaw); }
 	tx = float(tx); tz = float(tz);   // _tan() is a Vector2 (float32)
 	double al = dx * tx + dz * tz, lat = -dx * tz + dz * tx;
-	Variant pv = e->get(sn->path);
+	Variant pv = ks_v(e, sn->path);
 	Object *P = pv.get_type() == Variant::OBJECT ? (Object *)pv : nullptr;
-	if (held_by >= 0 && at_wall[held_by] && al < 0 && !b(e, sn->kite) && P) e->set(sn->press_t, 0.45);
+	if (held_by >= 0 && at_wall[held_by] && al < 0 && !b(e, sn->kite) && P) st(e, sn->press_t, 0.45);
 	double s0 = f(e, sn->s), sep0 = f(e, sn->sep), s = s0;
 	bool aw = b(e, sn->at_wall);
-	if (!aw || al < 0) { s = std::max(0.0, s0 + al); e->set(sn->s, s); }
+	if (!aw || al < 0) { s = std::max(0.0, s0 + al); st(e, sn->s, s); }
 	double sep = sep0 + lat;
-	Dictionary d = e->get(sn->def);
+	Dictionary d = ks_v(e, sn->def);
 	double lim = SEP_MAX + double(d.get(String("rad"), 1.0));
 	double lane = f(e, sn->lane);
 	sep = clampd(sep, -lim - std::max(0.0, -lane), lim + std::max(0.0, lane));
@@ -129,9 +131,9 @@ void KsCrowd::shove(Object *e, double dx, double dz, int held_by, int bi) {
 		}
 	}
 	double real = clampd(lane + sep, -c, c) - clampd(lane + sep0, -c, c), alR = s - s0;
-	e->set(sn->sep, sep);
+	st(e, sn->sep, sep);
 	double mx = tx * alR - tz * real, mz = tz * alR + tx * real;
-	e->set(sn->x, f(e, sn->x) + mx); e->set(sn->z, f(e, sn->z) + mz);
+	st(e, sn->x, f(e, sn->x) + mx); st(e, sn->z, f(e, sn->z) + mz);
 	if (bi >= 0) { ax[bi] = float(ax[bi] + mx); bx[bi] = float(bx[bi] + mx); az[bi] = float(az[bi] + mz); bz[bi] = float(bz[bi] + mz); }
 }
 
@@ -149,7 +151,7 @@ int KsCrowd::step_foes(const Array &list, double dt, Object *p_enemies) {
 	order.clear();
 	for (int li = 0; li < list.size(); li++) {
 		Object *e = list[li];
-		if (!e || !b(e, sn->alive) || b(e, sn->kite) || e->get(sn->path).get_type() != Variant::OBJECT) continue;
+		if (!e || !b(e, sn->alive) || b(e, sn->kite) || ks_v(e, sn->path).get_type() != Variant::OBJECT) continue;
 		if (f(e, sn->spawn_t) < 1.0 && f(e, sn->age) < 0.3) continue;
 		body(n, e);
 		order.emplace_back(x0[n], n);
@@ -201,8 +203,8 @@ int KsCrowd::step_foes(const Array &list, double dt, Object *p_enemies) {
 		}
 	}
 	for (int i = 0; i < n; i++) {
-		E[i]->set(sn->follow_v, follow_v[i]);
-		E[i]->set(sn->herd_v, herd_v[i]);
+		st(E[i], sn->follow_v, follow_v[i]);
+		st(E[i], sn->herd_v, herd_v[i]);
 	}
 	// the summed pushes, smoothed (batch 31: all pairs measured from the same positions, then applied together)
 	for (int i = 0; i < n; i++) {
@@ -214,7 +216,7 @@ int KsCrowd::step_foes(const Array &list, double dt, Object *p_enemies) {
 		if (al > mx) { qx *= mx / al; qz *= mx / al; }
 		cdx = l > 1e-5 ? dx - qx : 0.0; cdz = l > 1e-5 ? dz - qz : 0.0;
 		if (std::abs(cdx) + std::abs(cdz) < 1e-4) { cdx = 0.0; cdz = 0.0; }
-		e->set(sn->cdx, cdx); e->set(sn->cdz, cdz);
+		st(e, sn->cdx, cdx); st(e, sn->cdz, cdz);
 		if (al > 1e-6) shove(e, qx, qz, by[i], i);
 	}
 	return n;
@@ -243,7 +245,7 @@ void KsCrowd::step_troops(const Array &list, Object *cu) {
 			hit.push_back(B);
 		}
 		if (hit.empty()) continue;
-		const double give = Array(u->get(sn->held)).size() ? 0.45 : 0.72;
+		const double give = Array(ks_v(u, sn->held)).size() ? 0.45 : 0.72;
 		for (int B : hit) {
 			// Crowd.seg2 from a point (float32 results, like _o)
 			const double c_x = ax[B], c_z = az[B], vx = double(bx[B]) - c_x, vz = double(bz[B]) - c_z, wx = ux - c_x, wz = uz - c_z;
@@ -260,8 +262,8 @@ void KsCrowd::step_troops(const Array &list, Object *cu) {
 			ux -= nx * pen * gu; uz -= nz * pen * gu;
 			shove(e, nx * pen * (1.0 - gu), nz * pen * (1.0 - gu), -1, B);
 		}
-		if (ux != ux0) u->set(sn->x, ux);
-		if (uz != uz0) u->set(sn->z, uz);
+		if (ux != ux0) st(u, sn->x, ux);
+		if (uz != uz0) st(u, sn->z, uz);
 	}
 }
 

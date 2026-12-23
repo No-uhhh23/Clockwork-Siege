@@ -8,6 +8,7 @@
 #include "ks_load.h"
 #include "ks_interp.h"
 #include "ks_proj.h"
+#include "ks_rec.h"
 #include "ks_troops.h"
 #include "ks_shots.h"
 
@@ -15,6 +16,9 @@ using namespace godot;
 
 void initialize_ksnative(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) return;
+	GDREGISTER_ABSTRACT_CLASS(KsRec);
+	GDREGISTER_CLASS(KsFoe);
+	GDREGISTER_CLASS(KsUnit);
 	GDREGISTER_CLASS(KsCoin);
 	GDREGISTER_CLASS(KsCoins);
 	GDREGISTER_CLASS(KsCrowd);

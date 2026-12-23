@@ -90,7 +90,7 @@ func shove(e: Foe, dx: float, dz: float, held_by: Variant = null, bi := -1) -> v
 	var T := _tan(e); var tx := T.x; var tz := T.y
 	var al := dx * tx + dz * tz; var lat := -dx * tz + dz * tx
 	if held_by and held_by.at_wall and al < 0 and not e.kite and e.path: e.press_t = 0.45
-	var P := e.path; var s0 := e.s; var sep0 := e.sep
+	var P: GamePath = e.path; var s0 := e.s; var sep0 := e.sep
 	if not e.at_wall or al < 0: e.s = maxf(0.0, e.s + al)
 	var sep := sep0 + lat
 	var lim := SEP_MAX + float(e.def.get("rad", 1.0))

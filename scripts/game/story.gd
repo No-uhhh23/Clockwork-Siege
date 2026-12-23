@@ -167,7 +167,7 @@ func finish() -> void:
 	if G.camera: G.camera.attributes = _attr0
 	for p in _voices:   # the last chord rings on into the battle's own music
 		if not is_instance_valid(p): continue
-		var tw0 := create_tween(); tw0.tween_property(p, "volume_db", -60.0, 5.0 if ended and p == _score else 0.6); tw0.tween_callback(p.queue_free)
+		var tw0 := KsAu.fading(create_tween()); tw0.tween_property(p, "volume_db", -60.0, 5.0 if ended and p == _score else 0.6); tw0.tween_callback(p.queue_free)
 	_voices = []; _score = null; _bed = null
 	Nb.do("Sfx", "ambience", [str(World.region.get("ambience", ""))])
 	_quiet(false)
@@ -315,14 +315,14 @@ func sfx(n: String, o := {}) -> void:
 func _music(n: String, out := 0.5) -> void:
 	if _hush: return
 	if is_instance_valid(_score):
-		var p := _score; var tw := create_tween(); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
+		var p := _score; var tw := KsAu.fading(create_tween()); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
 	_score = _voice(n, &"MusicMix", 0.0, 1.0) if n != "" else null
 
 ## the air of the place, one at a time under everything: dawn, crickets, hush
 func _air(n: String, out := 1.5) -> void:
 	if _hush: return
 	if is_instance_valid(_bed):
-		var p := _bed; var tw := create_tween(); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
+		var p := _bed; var tw := KsAu.fading(create_tween()); tw.tween_property(p, "volume_db", -60.0, out); tw.tween_callback(p.queue_free)
 	_bed = _voice(n, &"Sfx", 7.0 if n == "dawn" else 0.0, 1.0) if n != "" else null
 
 func _voice(n: String, bus: StringName, db: float, rate: float) -> AudioStreamPlayer:
@@ -951,7 +951,7 @@ const HE := Vector2(-3.75, 3.7)    # .. and where he stops
 func _in_stand() -> void:
 	_give_lamps()
 	_music("", 1.4)
-	if is_instance_valid(_treads): var tw := create_tween(); tw.tween_property(_treads, "volume_db", -60.0, 1.1)   # nothing but wind, until the first lantern
+	if is_instance_valid(_treads): var tw := KsAu.fading(create_tween()); tw.tween_property(_treads, "volume_db", -60.0, 1.1)   # nothing but wind, until the first lantern
 	S.mood("ashdawn"); _homes(false); _all(false); staff = true
 	_lantern.n.visible = true; _lantern.power = 0.9; S.lit(_lantern, false, true)
 	S.MOODS_RT["realm"] = _realm_mood(); _bell.visible = false
