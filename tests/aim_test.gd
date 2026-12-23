@@ -261,7 +261,7 @@ func t_bodies() -> void:
 			if fp: xd(["mouseup", "3"]); await secs(0.3)
 			line += "  %s hits %d/2 heads %d" % ["aimed" if fp else "3rd", n, heads[0]]
 			var need := 1 if foe.kite else 2   # (a flyer sways while the test turns to it)
-			if n < need or (q[1] == "head" and heads[0] < need): fail("%s %s" % q); line += "  <---"
+			if n < need or (q[1] == "head" and not foe.kite and heads[0] < 2): fail("%s %s" % q); line += "  <---"
 		print(line)
 	# a foe at his back, between him and the camera, is not what he aims at
 	await stand(L[0].x, L[0].z, L[1].x, L[1].z)

@@ -92,7 +92,7 @@ func run(k: String, crowd: bool, thr: bool) -> float:
 		var tg = foes[17 if crowd else 0]
 		var c: Vector3 = Vector3(tg.x, tg.y + float(tg.def.get("center", 0.6)) * tg.scale, tg.z)
 		C.cam_yaw = atan2(tg.x - C.x, tg.z - C.z)
-		cam.position = Vector3(C.x, C.y + 2.2, C.z); cam.look_at(c); C.camera = cam
+		cam.position = Vector3(C.x, C.y + 2.2, C.z); cam.look_at(c); C.camera = cam; C.aim_dir = -cam.global_basis.z   # (Captain._process, off here, sets it in play)
 		C.iframe_t = 1.0; C.hp = C.hp_max
 		var I: Dictionary = C.inp
 		I.move = Vector2.ZERO; I.aim = rng

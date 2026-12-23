@@ -394,57 +394,76 @@ func body_ray(e: Variant, B: Array, o: Vector3, d: Vector3, pad: float) -> Vecto
 func sight(o: Vector3, d: Vector3, from: float, to: float, smoke := true) -> Array:
 	var best: Variant = null; var bt := to
 	var en := enemies(); if en == null or not ("list" in en): return [null, to]
-	for e in en.list:
-		if not e.alive or e.untargetable: continue
-		var B: Variant = body(e)
-		var c := Vector3(e.x, e.y, e.z) - o; var t := c.dot(d); var k: float = e.scale
-		var reach: float = (float(e.def.rad) * 3.0 + 1.0) * k if B == null else _reach[e.id] * k
-		if t < from - reach or t > bt + reach or (c - d * t).length_squared() > reach * reach: continue
-		if not smoke and e.smoke and e.reveal_t <= 0: continue
-		var a: float; var b: float
-		if B == null:
-			var r: float = float(e.def.rad) * k * 0.92; c.y += KsU.center(e); t = c.dot(d); var q := r * r - (c - d * t).length_squared()
-			if q <= 0: continue
-			a = t - sqrt(q); b = t + sqrt(q)
-		else:
-			var h := body_ray(e, B, o, d * to, 0.08)
-			if h.x > 1: continue
-			a = h.x * to; b = h.y * to
-		if b < from: continue
-		a = maxf(a, from) + minf((b - maxf(a, from)) * 0.5, 0.5 * k)   # past the skin, so a shot from the side of the eye still meets the body
-		if a < bt: bt = a; best = e
+	var flat := maxf(0.02, KsU.hyp(d.x, d.z)); var t0 := maxf(0.0, from - SIGHT_REACH); var seen := {}
+	var stage := 0; var lst: Array = bigs   # the big ones first, then stretch by stretch along the line, nearest first
+	while true:
+		for e in lst:
+			if not (e is Foe) or not e.alive or e.untargetable or (stage > 0 and (e.big or seen.has(e))): continue
+			if stage > 0: seen[e] = true
+			var B: Variant = body(e)
+			var c := Vector3(e.x, e.y, e.z) - o; var t := c.dot(d); var k: float = e.scale
+			var reach: float = (float(e.def.rad) * 3.0 + 1.0) * k if B == null else _reach[e.id] * k
+			if t < from - reach or t > bt + reach or (c - d * t).length_squared() > reach * reach: continue
+			if not smoke and e.smoke and e.reveal_t <= 0: continue
+			var a: float; var b: float
+			if B == null:
+				var r: float = float(e.def.rad) * k * 0.92; c.y += KsU.center(e); t = c.dot(d); var q := r * r - (c - d * t).length_squared()
+				if q <= 0: continue
+				a = t - sqrt(q); b = t + sqrt(q)
+			else:
+				var h := body_ray(e, B, o, d * to, 0.08)
+				if h.x > 1: continue
+				a = h.x * to; b = h.y * to
+			if b < from: continue
+			a = maxf(a, from) + minf((b - maxf(a, from)) * 0.5, 0.5 * k)   # past the skin, so a shot from the side of the eye still meets the body
+			if a < bt: bt = a; best = e
+		if t0 >= to + SIGHT_REACH or (stage > 0 and bt < t0 - SIGHT_REACH): break
+		var L := minf(SIGHT_STEP / flat, to + SIGHT_REACH - t0); var m := o + d * (t0 + L * 0.5)
+		lst = near(m.x, m.z, L * flat * 0.5 + SIGHT_REACH); t0 += L; stage += 1
 	return [best, bt]
+const SIGHT_REACH := 3.5   # further than any foe that is not one of the bigs reaches from its middle
+const SIGHT_STEP := 12.0   # metres of ground looked at in one go
 
 ## his shots' next step against the bodies near it, nearest first (before the common step, which skips a foe already struck)
 func hand_sweep(dt: float) -> void:
-	for i in projs.size():
-		var p: Object = projs[i]
+	var mine: Array = []; var box := AABB()
+	for p in projs:
 		if not p.manual or not p.alive or p.stuck_t > 0 or p.life <= dt or p.top_attack: continue
-		var boom: bool = p.shell and p.fx.get("rocketBoom", false)   # a rocket bursts on what it meets; lobbed shells come down where they were sent
-		if p.shell and not boom: continue
+		if p.shell and not p.fx.get("rocketBoom", false): continue   # a rocket bursts on what it meets; lobbed shells come down where they were sent
 		var o := Vector3(p.x, p.y, p.z); var v := Vector3(p.vx, p.vy - 0.5 * p.grav * dt, p.vz) * dt
-		var gy := KsU.ground_y(o.x + v.x, o.z + v.z)
-		if o.y + v.y < gy - 0.1:   # the step ends in the ground: only as far as that
-			var d0 := o.y - KsU.ground_y(o.x, o.z); v *= clampf(d0 / maxf(1e-6, d0 - (o.y + v.y - gy)), 0.0, 1.0) if d0 > 0 else 0.0
-		if v.length_squared() < 1e-6 or _rock_hit(o.x + v.x, o.y + v.y, o.z + v.z): continue
-		var met: Array = []
-		var L := v.length(); var u := v / L
-		var mx := o.x + v.x * 0.5; var mz := o.z + v.z * 0.5
-		var lst := near(mx, mz, L * 0.5 + 3.0)   # the big ones reach further: they are all looked at
-		for j in lst.size() + bigs.size():
-			var e: Variant = lst[j] if j < lst.size() else bigs[j - lst.size()]
-			if not (e is Foe) or not e.alive or e.untargetable or (e.big and j < lst.size()) or p.hit.has(e): continue
+		if v.length_squared() < 1e-6: continue
+		box = (AABB(o, Vector3.ZERO) if mine.is_empty() else box).expand(o).expand(o + v); mine.append([p, o, v])
+	if mine.is_empty(): return
+	var big: Array = []; var bp := PackedVector3Array(); var br := PackedFloat32Array()   # the big ones his shots may reach (the others come from the grid)
+	for e in bigs:
+		if not (e is Foe) or not e.alive or body(e) == null: continue
+		var at := Vector3(e.x, e.y, e.z); var r: float = _reach[e.id] * e.scale + 0.5
+		if box.grow(r).has_point(at): big.append(e); bp.append(at); br.append(r)
+	for S in mine:
+		var p: Object = S[0]; var o: Vector3 = S[1]; var v: Vector3 = S[2]; var L := v.length(); var u := v / L; var pr_: float = p.radius
+		var met: Array = []; var lst := near(o.x + v.x * 0.5, o.z + v.z * 0.5, L * 0.5 + 3.0)
+		for j in lst.size(): if lst[j].big: lst[j] = null
+		for j in bp.size():
+			var c := bp[j] - o
+			if (c - u * clampf(c.dot(u), 0.0, L)).length_squared() <= br[j] * br[j]: lst.append(big[j])
+		for e in lst:
+			if not (e is Foe) or not e.alive or e.untargetable or p.hit.has(e): continue
 			var B: Variant = body(e)
 			if B == null: continue
-			var c := Vector3(e.x, e.y, e.z) - o; var rr: float = _reach[e.id] * e.scale + p.radius
+			var c := Vector3(e.x, e.y, e.z) - o; var rr: float = _reach[e.id] * e.scale + pr_
 			if (c - u * clampf(c.dot(u), 0.0, L)).length_squared() > rr * rr: continue
-			var h := body_ray(e, B, o, v, p.radius)
+			var h := body_ray(e, B, o, v, pr_)
 			if h.x <= 1: met.append([h.x, e])
 		if met.is_empty(): continue
+		var stop := 1.0; var gy := KsU.ground_y(o.x + v.x, o.z + v.z)
+		if o.y + v.y < gy - 0.1:   # the step ends in the ground: only as far as that
+			var d0 := o.y - KsU.ground_y(o.x, o.z); stop = clampf(d0 / maxf(1e-6, d0 - (o.y + v.y - gy)), 0.0, 1.0) if d0 > 0 else 0.0
+		if stop <= 0.0 or _rock_hit(o.x + v.x * stop, o.y + v.y * stop, o.z + v.z * stop): continue
 		if met.size() > 1: met.sort_custom(func(a, b): return a[0] < b[0])
 		for m in met:
+			if m[0] > stop: break
 			var q: Vector3 = o + v * m[0]
-			if boom: detonate(p, q.x, q.y, q.z); p.alive = false; break
+			if p.shell: detonate(p, q.x, q.y, q.z); p.alive = false; break
 			p.x = o.x + v.x; p.y = o.y + v.y; p.z = o.z + v.z   # (head_hit looks back along the stretch just flown)
 			hit_enemy(p, m[1], q.x, q.y, q.z)
 			if not p.alive: break

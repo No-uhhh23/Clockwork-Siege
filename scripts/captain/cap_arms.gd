@@ -84,7 +84,7 @@ const GROW0 := 2.71
 const GROW24 := 29.6
 const FORM_STEP := 1.12   # what reaching a new form adds on top, all at once
 ## ranged damage of each form at growth 1; a form carried after a newer one is won keeps up by itself (same growth)
-const RANGED_POWER := { bow = [15.0, 5.6, 4.3, 3.2], sling = [16.0, 9.0, 5.8, 4.6, 3.0], spear = [2.9, 5.5, 4.8, 2.2, 1.35] }
+const RANGED_POWER := { bow = [15.0, 5.6, 4.0, 2.5], sling = [16.0, 9.0, 5.8, 4.6, 3.0], spear = [2.9, 5.5, 4.8, 2.2, 1.35] }
 const STAB_POWER := 2.2
 const BLADE_POWER := [1.0, 1.15, 1.3, 1.5]
 const TWIN_KAT := { dmg = 1.25, rate = 1.06, twin = 0.8 }   # V6.2 MELEE_TWINKAT: the two great katanas, per blade (V6.2 dmg 1.9: x3 in one level here)

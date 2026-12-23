@@ -62,15 +62,22 @@ static func kill(C, e) -> void:
 	var s: String = C.foe_sz(e)
 	C.snd("capKillS" if s in ["XS", "S"] else ("capKillM" if s == "M" else "capKillL"), { possessed = true, x = e.x, z = e.z })
 
+const KICK_GAP := 0.15   # s
+static var _kick_at := -1.0
+
 ## a shot leaves his weapon: its report and its kick (k scales the kick; his automaton's arms are bigger and lower)
 static func shot(C, sfx: String, silent := false, auto := false) -> void:
 	if not silent: C.snd(SHOT.get(sfx, sfx), { x = C.x, z = C.z, possessed = true, big = auto })
 	var R: Array = RECOIL.get(sfx, [])
 	if R.is_empty() or not C.ctl: return
-	var k := 0.6 / maxf(1.0, Engine.time_scale) if auto else 1.0   # (at x3 three times the shots a second share the same kick)
+	# a full kick needs KICK_GAP to come back: rapid fire shares it out, so the view shivers instead of climbing off his aim (x3 fires 72 a second)
+	var now := Time.get_ticks_usec() / 1e6
+	var room := clampf((now - _kick_at) / KICK_GAP, 0.0, 1.0); _kick_at = now
+	if room <= 0.0: return
+	var k := (0.6 if auto else 1.0) * room
 	C.view_kick(R[0] * k, randf_range(-1.0, 1.0) * R[1] * k, randf_range(-1.0, 1.0) * R[2] * k, R[3] * k)
-	C.cam_push(-sin(C.cam_yaw), 0.0, -cos(C.cam_yaw), R[4])
-	if R[5] > 0.0: C.cam_shake(R[5])
+	C.cam_push(-sin(C.cam_yaw), 0.0, -cos(C.cam_yaw), R[4] * room)
+	if R[5] > 0.0: C.cam_shake(R[5] * sqrt(room))
 
 ## the weapon or throwable in his hands changed: have its sounds ready before he uses them (called each frame)
 static var _seen := ""
