@@ -62,9 +62,10 @@ func _ready() -> void:
 	story = KsStory.new(); story.name = "Story"; add_child(story)
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
 	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
-	for h in [["SimHalfB", -200000, func(): if _b_dt >= 0.0 and frame_n != _b_frame: _flush_b()],
-			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()]]:
+	for h in [["SimHalfB", -200000, _half_b],
+			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()], ["PaceEnd", 1 << 29, _pace_end]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
+	get_tree().physics_frame.connect(_pace_mark); get_tree().process_frame.connect(_pace_mark)
 	_actions()
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
 	Bus.on("defeat", func(info = null, _b = null, _c = null): _on_end(false, info))
@@ -131,18 +132,83 @@ func _take_sim() -> void:
 
 func _apply_speed() -> void:
 	var sp := 1 if state == "title" else speed
-	Engine.time_scale = float(sp)
 	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
 	_sim_rate = hz
-	Engine.physics_ticks_per_second = clampi(roundi(hz * sp), 20, 240)
+	var n := clampi(roundi(hz * sp), 20, 240)
+	if _pace_n > 0 and _pace_n < n: n = _pace_n
+	# a step is always the same game time: when the pace holds the ticks back, the clock slows with them
+	Engine.time_scale = float(sp) if n >= roundi(hz * sp) or hz * sp < 20.0 else n / hz
+	Engine.physics_ticks_per_second = n
 	# Catch-up after a late frame: enough steps to keep real time down to 20 fps, plus one; past that the battle slows for a
 	# moment instead of piling more steps onto the next frame (8 made one hitch feed the next in big surges). Steps themselves
 	# are unchanged, so battle results are too.
-	Engine.max_physics_steps_per_frame = ceili(hz * sp / 20.0) + 1
+	Engine.max_physics_steps_per_frame = mini(ceili(hz * sp / 20.0) + 1, _pace_cap)
+
+# ================================================================================================= the pace
+## Smooth frames come before exact speed. At x3 a big surge can ask for more steps than the frames can hold: each late frame then
+## owes more steps, which makes the next one later still (five steps a frame, 70 ms frames). So the cost of a step and of the rest of
+## a frame is measured, and only as many steps a second are run as fit in PACE_MS a frame; the battle's clock slows by the same
+## share (x3 becomes, say, x2.5 for the worst of it) and comes back by itself. The steps are the same steps: battles don't change.
+const PACE_MS := 15.0          # a frame's scripts and steps; the rest of the 16.7 is the renderer's share
+const PACE_EVERY := 0.2        # real seconds between looks
+var pace_on := DisplayServer.get_name() != "headless"   # sims and tests run at the full rate
+var _pace_n := 0               # ticks a second at most (0: no limit)
+var _pace_cap := 64            # steps one frame may run
+var _pace_t := 0.0
+var _pc_sim := 0.0             # ms in steps, ms in frames outside them, steps and frames since the last look
+var _pc_rest := 0.0
+var _pc_steps := 0
+var _pc_frames := 0
+var _pc_t0 := -1
+var _pc_us := 0                # usec of steps in this frame, and how many
+var _pc_n := 0
+var _pc_c := 0.0               # smoothed ms a step / ms a frame outside the steps
+var _pc_r := 0.0
+
+func _pace_mark() -> void:
+	if _pc_t0 < 0: _pc_t0 = Time.get_ticks_usec()
+
+## a frame is over. One long frame (a menu built, a chain of kills) is no sign of a heavy battle: it counts for twice the usual at most
+func _pace_end() -> void:
+	if _pc_t0 < 0: return
+	var sim := _pc_us / 1000.0; var rest := (Time.get_ticks_usec() - _pc_t0) / 1000.0 - sim
+	if _running() and not get_tree().paused:
+		_pc_sim += minf(sim, 2.0 * _pc_c * maxi(1, _pc_n) + 1.0) if _pc_c > 0.0 else sim
+		_pc_rest += minf(rest, 2.0 * _pc_r + 1.0) if _pc_r > 0.0 else minf(rest, 8.0)
+		_pc_steps += _pc_n; _pc_frames += 1
+	_pc_t0 = -1; _pc_us = 0; _pc_n = 0
+
+func _pace_clear() -> void:
+	_pc_sim = 0.0; _pc_rest = 0.0; _pc_steps = 0; _pc_frames = 0; _pace_t = 0.0
+
+func _pace_look(real_dt: float) -> void:
+	_pace_t += real_dt
+	if _pace_t < PACE_EVERY: return
+	if not pace_on or not _running() or _pc_steps == 0 or _pc_frames == 0:
+		_pace_clear()
+		if _pace_n > 0 and (not pace_on or not _running()): _pace_n = 0; _pace_cap = 64; _pc_c = 0.0; _apply_speed()
+		return
+	var c := _pc_sim / _pc_steps; var r := maxf(0.0, _pc_rest / _pc_frames)
+	_pace_clear()
+	# quick to see a surge grow, slow to believe it is over
+	_pc_c = c if _pc_c <= 0.0 else lerpf(_pc_c, c, 0.5 if c > _pc_c else 0.2)
+	_pc_r = r if _pc_r <= 0.0 else lerpf(_pc_r, r, 0.5 if r > _pc_r else 0.2)
+	var sp := 1 if state == "title" else speed
+	var full := roundi(_sim_rate * sp)
+	var fit := maxf(0.1, (PACE_MS - _pc_r) / maxf(0.05, _pc_c))   # steps a frame can hold
+	var n := 60 * floori(fit) if fit >= 1.0 else roundi(60.0 * fit)
+	n = maxi(n, roundi(_sim_rate * (1.0 if sp > 1 else 0.6)))   # never slower than x1 on a fast speed
+	if n >= full: n = 0
+	elif _pace_n > 0 and absi(n - _pace_n) <= 2: n = _pace_n   # not a new rate for every flutter
+	var cap := maxi(1, floori(fit)) if n > 0 else 64
+	if n == _pace_n and cap == _pace_cap: return
+	_pace_n = n; _pace_cap = cap
+	_apply_speed()
 
 # ================================================================================================= the fixed step
 func _physics_process(dt: float) -> void:
 	if not _running(): return
+	var t0 := Time.get_ticks_usec()
 	var k := 1.0
 	if hit_stop_t > 0.0: k = 0.04
 	elif slow_mo_t > 0.0: k = slow_mo_k + (1.0 - slow_mo_k) * pow(1.0 - clampf(slow_mo_t / maxf(0.01, slow_mo_dur), 0, 1), 3)
@@ -152,6 +218,7 @@ func _physics_process(dt: float) -> void:
 		_step_a(dt * k)
 		_b_dt = dt * k; _b_frame = frame_n
 	else: step_sim(dt * k)
+	_pc_us += Time.get_ticks_usec() - t0; _pc_n += 1
 
 func _running() -> bool:
 	var B := Nb.node("Battle")
@@ -196,6 +263,12 @@ func _step_b(dt: float) -> void:
 	if bot.on: _guard("bot", func(): bot.update(dt, self))
 	_in_sim = false
 
+func _half_b() -> void:
+	if _b_dt < 0.0 or frame_n == _b_frame: return
+	var t0 := Time.get_ticks_usec()
+	_flush_b()
+	_pc_us += Time.get_ticks_usec() - t0
+
 func _flush_b() -> void:
 	if _b_dt < 0.0: return
 	var dt := _b_dt
@@ -227,6 +300,7 @@ func _interp_apply() -> void:
 func _process(delta: float) -> void:
 	var real_dt := minf(0.1, delta / maxf(Engine.time_scale, 1e-3))
 	real_t += real_dt; frame_n += 1
+	_pace_look(real_dt)
 	# V6.2 reads Perf.simH every frame: the horde governor (batch 51) drops the sim to 45/40/30 Hz while a big horde is on the
 	# field, and a tier change moves it too. Only speed changes used to reach the physics tick, so the governor never acted.
 	var sp := 1 if state == "title" else speed

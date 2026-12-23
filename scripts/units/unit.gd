@@ -1,86 +1,34 @@
 class_name Unit
-extends RefCounted
+extends KsUnit
 ## One barracks warrior / automaton / hound / wall guard (V6.2 section 17 `class Unit`, game.js 21914-21957), V6.2 names in
 ## snake_case. A foe's `blocker` is one of these: Enemies.update reads alive / holds / hurt / knock / release.
+## The fields the C++ steps read are KsUnit's (native/src/ks_rec.h, with their starting values). What some of them mean:
+##   r: body radius (Units.rad)
+##   t_spd: its type's speed and scale, and (automatons) whether it carries a gun (Units._new_type)
+##   lod: distance mesh drawn last frame (0 full, 1, 2)
 
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
 
 var tower: Variant          # the Tower (or Guards' post dictionary-like object)
-var type := ""
-var slot := 0
-var x := 0.0
-var y := 0.0
-var z := 0.0
-var yaw := 0.0
-var alive := true
-var hp := 1.0
-var max_hp := 1.0
 var respawn_t := 0.0
-var held: Array = []
-var atk_cd := 0.0
-var lunge_t := 0.0
-var hurt_t := 0.0
-var stand_t := 0.0
 var used_stand := false
-var target: Variant = null
-var home_x := 0.0
-var home_z := 0.0
-var home_yaw: Variant = null
-var spawn_t := 0.0
-var attacks := 0
 var dash_cd := 0.0
 var dash_t := 0.0
-var leap_t := 0.0
-var bob := 0.0
-var knock_t := 0.0
-var ranged_cd := 0.0
-var dead := false
-var death_t := 0.0
 var trail_t := 0.0
-var cap := false
-var tint := Vector3.ONE
 # steering / patrol / formation
-var vx := 0.0
-var vz := 0.0
-var pace := -1.0
-var pat_t := 0.0
-var pat_x := NAN
-var pat_z := NAN
 var prowl := false
 var fol: Dictionary = {}
 var body_e: Variant = null
 var body_a := 0.0
 var wet_t := 0.0
 var dry: Dictionary = {}
-var vault_y := 0.0
-var vaulting := false
-var spin_k := 0.0
-var fire_t := 0.0
-var hand_n := 0
 var shot_n := 0
-var sfx_n := 0
-var r := 0.0                # body radius (Units.rad)
-var t_spd := 0.0            # its type's speed and scale, and (automatons) whether it carries a gun (Units._new_type)
-var t_scl := 1.0
-var t_arms := false
 # guards
 var pa := NAN
-var dir := 1.0
 var home_a := 0.0
-var arc := 0.0
 var find_t := 0.0
 # drawing (gait)
-var gv := 0.0
-var gw := 0.0
-var gd := 0.0
 var wd := 0.0
-var ph := -1.0
-var lod := 0                 # distance mesh drawn last frame (0 full, 1, 2)
-var _gt := NAN
-var _gx := NAN
-var _gz := NAN
-var _lx := NAN
-var _lz := NAN
 
 func _init(t: Variant = null, p_type := "", p_slot := 0) -> void:
 	tower = t; type = p_type; slot = p_slot
