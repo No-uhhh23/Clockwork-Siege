@@ -10,6 +10,7 @@ you change it. The three.js original and its batch 1-53 history are one folder u
 **HD mob models: DONE (Dec 21).** All 50 foes and all 15 bosses / giants are redesigned by hand in smooth high quality. See "HD mob models". **Troops: DONE (Dec 22)**, see "HD troops".
 
 **Captain's motion: DONE (Dec 22)**: planted feet, bending knees, a real stride, hips behind his blows (`scripts/captain/cap_body.gd`). See "Captain's motion".
+**Mechanics polish: IN PROGRESS (Dec 23)**: his body against the world is done; thick crowds, lost clicks and a full play-through are next. See "Mechanics polish".
 **HD captain: DONE (Dec 22)**: every armour look, katanas, evolved blades, hammers, axes, first-person arms, cape. See "HD captain". Open: his real cost on the RTX 3060 Ti.
 
 **HD towers: DONE (Dec 22).** All bodies, tops, vow ornaments and vows rebuilt and in the game; not measured on the RTX 3060 Ti. Undecided by Noah: extra ornaments for the 21 magi and ranged barracks vows. See "HD towers".
@@ -80,7 +81,7 @@ Later wave (needs 2 and 3): **Units + Villagers**
   Castle ticks it, Units.reset clears it), the Move rally tile (brief 15), tower rally saved and restored in SAVE.run tower recs.
 
 **Wave 3, 16. Whole-game QA, balance parity, smoothness:** DONE (Dec 21), see "QA: balance, campaign, smoothness, perf" below.
-**Surge lag:** chunks 1-3 DONE (Dec 21), shots in C++ DONE (Dec 22), see "Surge performance" and "Native extension". Wave-start spikes: see "Wave-start stutters".
+**Surge lag:** chunks 1-3 DONE (Dec 21), shots in C++ DONE (Dec 22), see "Surge performance" and "Native extension". **x1, x2, x3:** see "Smooth at x1, x2 and x3". Wave-start spikes: see "Wave-start stutters".
 Battle effects (tower fire, particles, sounds, coins, minimap) DONE, see "Surge effects".
 Open: a Lite check on a real low-end PC.
 Fixed: tower shots did no damage to armoured (plated) foes (Enemies), V6.2's Interp ported (Game), HUD ready ring after Continue,
@@ -1157,8 +1158,8 @@ mark / death when it is born and nothing per frame (Chromebook first).
   Path.at), plus **KsFoeStep.render** (Enemies.render's per-foe loop into the KsHordeMesh slots; begin/flush stay in GDScript;
   `Enemies.native_draw`). Castle.stop_off runs natively from `Castle.stop_snap()` (re-read after every batter). Loaded via `ksnative.gdextension`,
   binaries in `bin/` (Linux .so + Windows .dll, debug + release; Godot exports the right one by itself).
-- **GDScript stays the reference and the fallback**: `Crowd.native_on`, `Enemies.native_on` / `native_p1`; with no extension
-  (`ClassDB.class_exists` false) the GDScript passes run unchanged. Any change to `Enemies._pass1/_pass2`, `Crowd._foes/body`,
+- **GDScript stays the reference**: `Crowd.native_on`, `Enemies.native_on` / `native_p1`; (since Dec 23 the extension
+  itself is required, see the end of this section). Any change to `Enemies._pass1/_pass2`, `Crowd._foes/body`,
   `Castle.stop_off` or Foe fields they use MUST be mirrored in native/src and rebuilt, then checked with
   `godot --headless --path . --script tests/native_test.gd` (same state + same RNG seed through both, every written field compared;
   PASS = max diff <= 1e-4). Same RNG call order, so sims/balance are unchanged.
@@ -1289,6 +1290,25 @@ mark / death when it is born and nothing per frame (Chromebook first).
   two builds sharing one corrupt each other). Noah's editor must be restarted once to load a new DLL (reloadable = false).
   Never run two builds of this folder side by side (Linux + Windows, debug + release): they share `.sconsign.dblite`, and one can keep an old object
   and still say it is up to date (happened Dec 22). If in doubt: `rm -rf native/obj`, build one after the other, compare md5 (DLLs differ in 6 timestamp bytes).
+
+- **Foes' and warriors' own fields in C++ (Dec 23, thread "Make every game speed smooth")**: `Foe` extends `KsFoe`, `Unit` extends `KsUnit`
+  (native/src/ks_rec.h: the fields any C++ step reads, with their starting values). GDScript uses them as before (a read ~45 ns instead of ~18), the
+  C++ steps through `KsKey` + `ks_f / ks_b / ks_set` straight from memory (~1 ns instead of ~35). A battle step in a 400-foe surge: 3.6 -> 2.2 ms (cloud).
+  **The game now needs the extension**: without bin/ the scripts don't load. The GDScript passes stay as the reference (`native_on = false`), not as a
+  fallback. A new field C++ reads goes into ks_rec.h, one only GDScript uses into the .gd. `:=` can't infer from a Variant field (`path`): name the type.
+  Checked: parity copies old/new identical on realms 2, 3, 5, 7, 10 with 0-9 barracks, native_test, shots_test and all other tests.
+  Old scripts and new bin/ (or the other way round) don't go together: update a folder's scripts/ and bin/ at once, editor and game closed.
+
+### Smooth at x1, x2 and x3 (same thread)
+- **The pace** (`Game._pace_look`, header comment there): x3 asked for up to five steps a frame in a big surge, each late frame owing the next one more
+  (median 30-36 ms, worst 84). Now the cost of a step and of the rest of a frame is measured five times a second, and only as many steps a second run as fit
+  in `PACE_MS` (15 ms); the battle's clock slows by the same share and comes back by itself, never below x1 on x2 / x3. The steps are the
+  same steps, so battles don't change. Off under `--headless` (`Game.pace_on`).
+- **Menus' first opening**: `KsWarm._menus` reads every icon and key cap and draws the usual letter sizes once behind the load; `Kit.svg` keeps pictures
+  (a text that named an icon read it from disk each time it was built), `Kit.markup` compiles its patterns once.
+- **`tests/smooth_play.gd`**: the real loop through realms, waves and speeds, then the menus and hops, every node timed; prints median / p95 / p99 / worst
+  and what filled the longest frames. Use with `--headless --render-thread safe` and `--warm` (sounds and pictures read early, as in play).
+  `tests/surge_frames.gd --speed=3 [--pace=0]` = one big surge.
 
 ## Drawing a horde (thread "Speed up drawing huge hordes", Dec 21)
 
@@ -1621,9 +1641,38 @@ This section wins over older text in this file about Tab / C, the map view, vill
 - GDScript trap that hid the shots: `bool(null)` and `bool(object)` are runtime errors.
 - **Tests**: `tests/play_input.gd` (xdotool, real keys and mouse; `--only=castle,towers,barracks,menus,late`), `tests/hand_fire_test.gd` (all 80
   towers fired by hand). Change keys only together with play_input: function-call tests passed while all of this was broken.
+## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
+Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
+trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.
+- **`scripts/world/solids.gd`** (KsSolids, `World.solids`): a 6 m grid of what is solid, built from `World.map.props` and the rocks after `_build_props()`. Sizes are
+  a table by prop kind (`SIZE`): **a new or resized prop needs a line there**. Rocks are domes he can jump on; trunks are thin; lanterns and houses are solid.
+- **`scripts/captain/cap_move.gd`** (CapMove, `Captain.move`): all his movement on foot. `step(dt)` sweeps it in 0.35 m pieces against towers, pads, solids, the
+  castle wall, the outer ring (jump it) and foes, sliding along; `settle(dt)` after the arts, so no blow ends inside something; `height(dt)`: sticks to the ground
+  downhill, steps up to 0.65 m, falls off ledges; `floor_at()`: bridge decks, pads, boulder tops. Never write `C.x/z` past these; after a teleport set `move._p_t = -1`.
+- Soft limit at the edge of the land (V6.2's 160 m, easing over 14 m) and V6.2's "Beyond the banners" note past 87 m. The camera eye stops at big solids.
+- No foe road passes within 1 m of a solid, so foes and troops do not need them.
+- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,boss,ring`.
+
 ## Testing
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+
   with `--rendering-driver vulkan` after `sudo apt-get install -y mesa-vulkan-drivers`: the real look, see FX section).
 - Live (Noah's PC): Ziva's MCP tools run the game, send input, screenshot it and read errors.
 - Run tests one at a time.
+
+## Upgrade menus redesigned (Dec 22-23, 2026)
+Noah: "the menus for upgrades are very well thought through/pretty". Every menu where something is upgraded now answers the same four questions in the
+same places: what it is (tinted symbol, left), what changes (now > after, gold; red when worse), what it costs (button, right: gold if payable, dark with
+"40 more" and a filling line if not), what comes next (a dim line or bar).
+- **`scripts/ui/up.gd`** (preload as `Up`): the shared pieces: `box`, `emblem`, `diff`, `buy`, `act`, `next_bar`, `purse`, `title`, `merge` (two shop lines into
+  "+15% > +20% castle health"). Use them for any new upgrade menu. Never name a static func `wrap` (a builtin wins): the wrapping label is `para`.
+- **Tower panel / U menu** (`tower_ui.gd render_panel`): next form, one upgrade with real numbers (`up_lines`), repair when hurt, TITAN, aim, orders, "Change its path".
+  `form_vals` / `compare` give the numbers on the form and vow cards; ui_test checks that every promise comes true. Numbers are the tower's own, without the
+  captain's bonus inside it. In the U menu G, R, T and O work now (before, the key caps were drawn but did nothing).
+- **Cards** (`UI.choice`): `stats` and `then` (symbols of what it grows into) are optional; the castle's ascension cards use the same card.
+- **Castle menu** (`Hud.castle_panel`): Upgrade all first (meta a = "upall", the castle lesson needs it) and **G** does it, so E, G, E is in, all up, out. The panel stands on
+  the minimap and grows up. Auto-skip is only by the drum (J). It is redrawn when a price becomes payable, at most 4 times a second, never under a pressed mouse button.
+- **Castle Upgrades (O)**: only the next hidden line of a column shows, with what opens it. Redraws keep the scroll, do not fade, and keep the bought line focused (Space buys again).
+- **Gear (U), Forge, Weapons (I)**: gear is a row a piece (level, numbers, next ability, Forge); the forge says what strikes are for.
+- `UI.overlay` draws a menu smaller when it would not fit (Interface size up to 1.6); `still` = redraw without the fade.
+- Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).

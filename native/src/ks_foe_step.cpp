@@ -1,5 +1,6 @@
 #include "ks_foe_step.h"
 #include "ks_path.h"
+#include "ks_rec.h"
 #include "ks_world.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -39,7 +40,7 @@ inline double ang_approach(double a, double b, double step) { double d = ang_dif
 
 #define SNL(X) X{ #X }
 struct SN {
-	StringName SNL(_rad), SNL(gait), SNL(_sp), SNL(train), SNL(lane), SNL(lane0), SNL(boss), SNL(kite), SNL(path), SNL(L), SNL(s),
+	KsKey SNL(_rad), SNL(gait), SNL(_sp), SNL(train), SNL(lane), SNL(lane0), SNL(boss), SNL(kite), SNL(path), SNL(L), SNL(s),
 			SNL(cap_on), SNL(blocker), SNL(cx), SNL(cz), SNL(x), SNL(z), SNL(heat), SNL(heart_boss), SNL(yaw), SNL(hunt_r), SNL(flanker),
 			SNL(full), SNL(lunge_cd), SNL(lunge_t), SNL(size), SNL(flank), SNL(weave), SNL(age), SNL(w_hz), SNL(w_ph), SNL(hole_k), SNL(sep),
 			SNL(thrust_t), SNL(tx), SNL(tz), SNL(n), SNL(STEP), SNL(y), SNL(at_wall), SNL(hmx), SNL(hmz), SNL(vxs), SNL(vzs), SNL(turn),
@@ -61,18 +62,16 @@ struct SN {
 			SNL(stop_off), SNL(stop_snap), SNL(press_t), SNL(batter), SNL(in_hole), SNL(brute), SNL(rad);
 };
 SN *sn = nullptr;
-// The foe being stepped, also as a Variant: Variant::get_named skips Object::get's method-bind call (~28 vs ~39 ns a read).
-// (a pointer: a global Variant would be built before godot-cpp is initialised, which crashes at load)
+// The foe being stepped, with its own fields within reach (KsRec)
 Object *g_co = nullptr;
-Variant *g_cv = nullptr;
-inline void cur(Object *o) { if (!g_cv) g_cv = new Variant(); g_co = o; *g_cv = o ? Variant(o) : Variant(); }
-inline Variant gv(Object *o, const StringName &k) {
-	if (o == g_co) { bool ok; return g_cv->get_named(k, ok); }
-	return o->get(k);
-}
-inline double f(Object *o, const StringName &k) { return double(gv(o, k)); }
-inline bool b(Object *o, const StringName &k) { return gv(o, k).booleanize(); }
-inline void setd(Object *o, const StringName &k, double old, double now) { if (!(old == now)) o->set(k, now); }
+KsRec *g_cr = nullptr;
+inline void cur(Object *o) { g_co = o; g_cr = ks_rec(o); }
+inline KsRec *rec(Object *o) { return o == g_co ? g_cr : ks_rec(o); }
+inline Variant gv(Object *o, const KsKey &k) { KsRec *r = rec(o); return ks_own(r, k) ? ks_get_var(r, k) : o->get(k.n); }
+inline double f(Object *o, const KsKey &k) { KsRec *r = rec(o); return ks_own(r, k) ? ks_f(r, k) : double(o->get(k.n)); }
+inline bool b(Object *o, const KsKey &k) { KsRec *r = rec(o); return ks_own(r, k) ? ks_b(r, k) : o->get(k.n).booleanize(); }
+template <class V_> inline void st(Object *o, const KsKey &k, const V_ &v) { KsRec *r = rec(o); if (ks_own(r, k)) ks_put(r, k, v); else o->set(k.n, v); }
+inline void setd(Object *o, const KsKey &k, double old, double now) { if (!(old == now)) st(o, k, now); }
 
 typedef KsWorld World;   // World.height / ground_y (native/src/ks_world.h)
 
@@ -128,7 +127,7 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 			Variant blk = gv(e, sn->blocker);
 			if (cap_on && (blk.get_type() == Variant::NIL || (blk.get_type() == Variant::OBJECT && (Object *)blk == nullptr))) {
 				double dx = Ccx - ex, dz = Ccz - ez, d2 = dx * dx + dz * dz, H = Cheat;
-				bool hb = int64_t(gv(e, sn->heart_boss)) != 0;
+				bool hb = int64_t(f(e, sn->heart_boss)) != 0;
 				double AR = hb ? 34.0 : 11.0 + 8.0 * H;
 				if (d2 < AR * AR) {
 					double fx = std::sin(eyaw), fz = std::cos(eyaw), ahead = dx * fx + dz * fz, dd = std::sqrt(d2);
@@ -181,9 +180,9 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 			double hmx = f(e, sn->hmx), hmz = f(e, sn->hmz);
 			double h0x = !std::isnan(hmx) ? hmx : o.tx * 0.01, h0z = !std::isnan(hmz) ? hmz : o.tz * 0.01;
 			hmx = h0x + (ex - px - h0x) * kk; hmz = h0z + (ez - pz - h0z) * kk;
-			e->set(sn->hmx, hmx); e->set(sn->hmz, hmz);
+			st(e, sn->hmx, hmx); st(e, sn->hmz, hmz);
 			double iv = 1.0 / std::max(1e-3, dt);
-			e->set(sn->vxs, hmx * iv); e->set(sn->vzs, hmz * iv);
+			st(e, sn->vxs, hmx * iv); st(e, sn->vzs, hmz * iv);
 			double ml = std::sqrt(hmx * hmx + hmz * hmz) / std::max(1e-3, dt);
 			double head = (ml > 0.12 && sp > 0.0) ? std::atan2(hmx * 0.6 + o.tx * ml * dt * 0.4, hmz * 0.6 + o.tz * ml * dt * 0.4) : std::atan2(o.tx, o.tz);
 			double y0 = eyaw, turn = double(G[TURN]);
@@ -200,7 +199,7 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 				lean = damp(lean, clampd(-yr * std::abs(v) * 0.05, -0.28, 0.28), 4.0, dt);
 			}
 		}
-		e->set(sn->x, ex); e->set(sn->z, ez); e->set(sn->tx, o.tx); e->set(sn->tz, o.tz);
+		st(e, sn->x, ex); st(e, sn->z, ez); st(e, sn->tx, o.tx); st(e, sn->tz, o.tz);
 		setd(e, sn->yaw, yaw0, eyaw); setd(e, sn->bend, bend0, bend); setd(e, sn->lean, lean0, lean);
 		// weight: the nose dips as it surges and lifts as it pulls up
 		double vp = f(e, sn->v_prev);
@@ -245,10 +244,10 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 		if (stun_t > 0.0 && !boss) roll = std::sin(age * 40.0) * 0.05;
 		else if (!kite) roll = lean;
 		double rear0 = f(e, sn->rear_t);
-		if (rear0 > 0.0) { pitch -= rear0 * 0.3; e->set(sn->rear_t, std::max(0.0, rear0 - dt * 4.0)); }
+		if (rear0 > 0.0) { pitch -= rear0 * 0.3; st(e, sn->rear_t, std::max(0.0, rear0 - dt * 4.0)); }
 		double fl0 = f(e, sn->flinch);
 		if (fl0 > 0.0) {
-			double fl = std::max(0.0, fl0 - dt * 5.0); e->set(sn->flinch, fl);
+			double fl = std::max(0.0, fl0 - dt * 5.0); st(e, sn->flinch, fl);
 			roll += f(e, sn->flinch_dir) * fl * 0.22; pitch += fl * 0.1;
 		}
 		// twitches, head-snaps, a shudder down the spine; the readable wind-up before each blow at the wall
@@ -264,16 +263,16 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 				double k2 = tw * tw;
 				roll += twd * k2 * 0.12; pitch += std::sin(age * 71.0) * k2 * 0.03 - k2 * 0.04;
 			}
-			e->set(sn->tw_t, tw_t); setd(e, sn->tw, tw0, tw); setd(e, sn->tw_dir, twd0, twd);
+			st(e, sn->tw_t, tw_t); setd(e, sn->tw, tw0, tw); setd(e, sn->tw_dir, twd0, twd);
 			setd(e, sn->tw_y, f(e, sn->tw_y), 0.0);
 			if (at_wall && stun_t <= 0.0 && !kite && !train) {
 				double w = 1.0 - clampd(f(e, sn->wall_t) / 0.5, 0.0, 1.0);
 				bool tele = b(e, sn->tele_w);
 				if (w > 0.0) {
-					Array st = gv(e, sn->_atk_style);
-					pitch -= w * w * double(st[0]); y += w * w * double(st[1]); roll += std::sin(age * 34.0) * w * double(st[2]);
-					if (!tele && w > 0.15) e->set(sn->tele_w, true);
-				} else if (tele) e->set(sn->tele_w, false);
+					Array sty = gv(e, sn->_atk_style);
+					pitch -= w * w * double(sty[0]); y += w * w * double(sty[1]); roll += std::sin(age * 34.0) * w * double(sty[2]);
+					if (!tele && w > 0.15) st(e, sn->tele_w, true);
+				} else if (tele) st(e, sn->tele_w, false);
 			}
 		}
 		// the attack move in progress
@@ -281,7 +280,7 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 		double atk_t0 = f(e, sn->atk_t), atk_y0 = f(e, sn->atk_y), atk_y = atk_y0;
 		if (!atk_m.is_empty() && atk_t0 < 1.0) {
 			double t = std::min(1.0, atk_t0 + dt / atk_dur(atk_m));
-			e->set(sn->atk_t, t);
+			st(e, sn->atk_t, t);
 			double s1 = std::sin(t * PI_), dr = f(e, sn->atk_dir);
 			if (atk_m == "slam") pitch -= t < 0.55 ? (std::sin(t / 0.55 * PI_ * 0.5) * 0.5) : ((1.0 - (t - 0.55) / 0.45) * 0.5 - std::sin((t - 0.55) / 0.45 * PI_) * 0.6);
 			else if (atk_m == "gore") { atk_y = dr * std::sin(t * PI_ * 2.0) * 0.5 * (1.0 - t * 0.5); roll += dr * s1 * 0.3; pitch += s1 * 0.12; }
@@ -292,7 +291,7 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 			else if (atk_m == "ram") { thrust = std::max(thrust, s1); pitch += s1 * 0.04; }
 			else if (atk_m == "grind") {
 				double on = std::min(1.0, t * 6.0) * std::min(1.0, (1.0 - t) * 5.0);
-				e->set(sn->dist, f(e, sn->dist) + dt * 16.0 * on); thrust = std::max(thrust, 0.75 * on); atk_y = std::sin(t * 90.0) * 0.04 * on;
+				st(e, sn->dist, f(e, sn->dist) + dt * 16.0 * on); thrust = std::max(thrust, 0.75 * on); atk_y = std::sin(t * 90.0) * 0.04 * on;
 				roll += std::sin(t * 77.0) * 0.06 * on; pitch -= 0.08 * on;
 			}
 			if (t >= 1.0) atk_y = 0.0;
@@ -315,7 +314,7 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 			double spp = std::sin(pitch), cpp = std::cos(pitch), cr = std::cos(roll), lift = 0.0;
 			double lmx = ex - f(e, sn->_lx), lmz = ez - f(e, sn->_lz);
 			bool fresh = train || lmx * lmx + lmz * lmz > 0.04 || std::abs(eyaw - f(e, sn->_lyaw)) > 0.04 || !approx(sc, f(e, sn->_lsc));
-			if (fresh) { e->set(sn->_lx, ex); e->set(sn->_lz, ez); e->set(sn->_lyaw, eyaw); e->set(sn->_lsc, sc); }
+			if (fresh) { st(e, sn->_lx, ex); st(e, sn->_lz, ez); st(e, sn->_lyaw, eyaw); st(e, sn->_lsc, sc); }
 			PackedFloat32Array lg = gv(e, sn->_lg);
 			const int *bs = (ulen * sc > 6.0 || train) ? UNDER_ALL : UNDER_SLICES;
 			int nb = (ulen * sc > 6.0 || train) ? 8 : 4;
@@ -327,18 +326,18 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 				double g = lg[bi];
 				if (g - wy > lift) lift = g - wy;
 			}
-			if (fresh) e->set(sn->_lg, lg);
+			if (fresh) st(e, sn->_lg, lg);
 			if (lift > 0.0) y += lift;
 		}
-		e->set(sn->pitch, pitch); setd(e, sn->roll, roll0, roll);
-		e->set(sn->y, y);
+		st(e, sn->pitch, pitch); setd(e, sn->roll, roll0, roll);
+		st(e, sn->y, y);
 		// a split child bursts out of its parent and hops to its own place on the road
 		double em_t = f(e, sn->em_t), em_d = f(e, sn->em_d);
 		if (em_t < em_d) {
-			em_t += dt; e->set(sn->em_t, em_t);
+			em_t += dt; st(e, sn->em_t, em_t);
 			double k4 = f(e, sn->fl_t) > 0.0 ? clampd(em_t / em_d, 0.0, 1.0) : smooth(0.0, 1.0, em_t / em_d);
-			e->set(sn->x, lerpd(f(e, sn->em_x), ex, k4)); e->set(sn->z, lerpd(f(e, sn->em_z), ez, k4));
-			e->set(sn->y, lerpd(f(e, sn->em_y), y, k4) + std::sin(k4 * PI_) * f(e, sn->em_h));
+			st(e, sn->x, lerpd(f(e, sn->em_x), ex, k4)); st(e, sn->z, lerpd(f(e, sn->em_z), ez, k4));
+			st(e, sn->y, lerpd(f(e, sn->em_y), y, k4) + std::sin(k4 * PI_) * f(e, sn->em_h));
 		}
 	}
 	cur(nullptr);
@@ -347,7 +346,7 @@ void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 
 // ---------------------------------------------------------------------------------------------------------------- pass 1
 namespace {
-inline Variant V(Object *o, const StringName &k) { return gv(o, k); }
+inline Variant V(Object *o, const KsKey &k) { return gv(o, k); }
 inline bool valid_obj(const Variant &v) { return v.get_type() == Variant::OBJECT && (Object *)v != nullptr; }
 inline int sec_idx(double a) { int64_t r = (int64_t)std::round(a / (TAU_ / 8.0)); int64_t m = r % 8; if (m < 0) m += 8; return int(m); }
 double size_dps(const String &s) {
@@ -366,8 +365,8 @@ struct CastleSnap {
 		Object *P = gv(e, sn->path);
 		double s = f(e, sn->s);
 		double sw = f(P, sn->L) - f(e, sn->wall_off) - base_;
-		e->set(sn->hole_k, clampd(1.0 - (sw - s) / 10.0, 0.0, 1.0));
-		if (s >= sw - 0.3) e->set(sn->in_hole, true);
+		st(e, sn->hole_k, clampd(1.0 - (sw - s) / 10.0, 0.0, 1.0));
+		if (s >= sw - 0.3) st(e, sn->in_hole, true);
 		return keep_off;
 	}
 	template <class FC> double stop_off(Object *e, const FC &C) const {
@@ -381,20 +380,20 @@ struct CastleSnap {
 				hole = holes[si] != 0;
 			}
 		}
-		if (!hole) e->set(sn->hole_k, 0.0);
+		if (!hole) st(e, sn->hole_k, 0.0);
 		if (kite || b(e, sn->past_outer) || sec.is_empty()) return hole ? thru(e, base) : base;
 		if (si < 0) si = sec_idx(std::atan2(f(e, sn->z), f(e, sn->x)));
 		Dictionary s = sec[si];
 		if (!bool(s[ON]) || bool(s[BROKEN])) {
-			e->set(sn->outer_sec, Variant());
+			st(e, sn->outer_sec, Variant());
 			return hole ? thru(e, base) : base;
 		}
 		Object *P = gv(e, sn->path);
 		if (f(e, sn->s) > f(P, sn->L) - f(e, sn->wall_off) - off + 0.8) {
-			e->set(sn->past_outer, true); e->set(sn->outer_sec, Variant());
+			st(e, sn->past_outer, true); st(e, sn->outer_sec, Variant());
 			return base;
 		}
-		e->set(sn->outer_sec, s);
+		st(e, sn->outer_sec, s);
 		return off;
 	}
 };
@@ -424,7 +423,7 @@ FoeC &foe_c(Object *e, const Variant &def) {
 	c.drad = double(d.get(RAD, 1));
 	c.kite = b(e, sn->kite); c.boss = b(e, sn->boss); c.brute = b(e, sn->brute); c.train = b(e, sn->train); c.shell = b(e, sn->_shell);
 	c.regen = b(e, sn->_regen); c.burst = b(e, sn->_burst); c.hopper = b(e, sn->_hopper); c.charger = b(e, sn->_charger);
-	c.mech = int64_t(gv(e, sn->_mech));
+	c.mech = int64_t(f(e, sn->_mech));
 	c.size = gv(e, sn->size); c.fam = gv(e, sn->_fam);
 	c.bigf = c.size == L_ || c.size == XL || c.size == XXL; c.gyuki = c.fam == GYUKI;
 	Dictionary G = gv(e, sn->gait);
@@ -457,61 +456,61 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 		// ---- pass 1 proper (Enemies._pass1)
 		const Dictionary &tr = C.tr;
 		double rad = C.rad;
-		double age = f(e, sn->age) + dt; e->set(sn->age, age);
+		double age = f(e, sn->age) + dt; st(e, sn->age, age);
 		double t;
-		if ((t = f(e, sn->spawn_t)) < 1.0) e->set(sn->spawn_t, std::min(1.0, t + dt * 3.5));
-		if ((t = f(e, sn->flash)) > 0.0) e->set(sn->flash, std::max(0.0, t - dt * 9.0));
+		if ((t = f(e, sn->spawn_t)) < 1.0) st(e, sn->spawn_t, std::min(1.0, t + dt * 3.5));
+		if ((t = f(e, sn->flash)) > 0.0) st(e, sn->flash, std::max(0.0, t - dt * 9.0));
 		if (C.shell) {
 			double tt = f(e, sn->tuck_t);
 			if (tt > 0.0) {
-				tt -= dt; e->set(sn->tuck_t, tt);
+				tt -= dt; st(e, sn->tuck_t, tt);
 				if (tt <= 0.0 && (C.size != S_ || UtilityFunctions::randf() < 0.3)) {
 					double sc = C.scale;
 					Array a; a.append(f(e, sn->x)); a.append(f(e, sn->y) + C.center * sc); a.append(f(e, sn->z)); a.append(0.4 + sc * 0.25);
 					EN->call(sn->_fx, STEAM, a);
 				}
 			}
-			if ((t = f(e, sn->tuck_cd)) > 0.0) e->set(sn->tuck_cd, t - dt);
+			if ((t = f(e, sn->tuck_cd)) > 0.0) st(e, sn->tuck_cd, t - dt);
 			tt = f(e, sn->tuck_t);
-			e->set(sn->tuck, damp(f(e, sn->tuck), tt > 0.0 ? 1.0 : 0.0, tt > 0.0 ? 16.0 : 5.0, dt));
-		} else if (f(e, sn->tuck) != 0.0) e->set(sn->tuck, 0.0);
+			st(e, sn->tuck, damp(f(e, sn->tuck), tt > 0.0 ? 1.0 : 0.0, tt > 0.0 ? 16.0 : 5.0, dt));
+		} else if (f(e, sn->tuck) != 0.0) st(e, sn->tuck, 0.0);
 		// statuses
-		if ((t = f(e, sn->slow_t)) > 0.0) { t -= dt; e->set(sn->slow_t, t); if (t <= 0.0) e->set(sn->slow_mul, 1.0); }
-		if ((t = f(e, sn->mark_t)) > 0.0) { t -= dt; e->set(sn->mark_t, t); if (t <= 0.0) e->set(sn->mark_amt, 0.0); }
-		if ((t = f(e, sn->reveal_t)) > 0.0) e->set(sn->reveal_t, t - dt);
-		if ((t = f(e, sn->haste_t)) > 0.0) e->set(sn->haste_t, t - dt);
-		if ((t = f(e, sn->smoke_until)) > 0.0 && sim_t > t) { e->set(sn->smoke, tr.get(SMOKE, false).booleanize()); e->set(sn->smoke_until, 0.0); }
+		if ((t = f(e, sn->slow_t)) > 0.0) { t -= dt; st(e, sn->slow_t, t); if (t <= 0.0) st(e, sn->slow_mul, 1.0); }
+		if ((t = f(e, sn->mark_t)) > 0.0) { t -= dt; st(e, sn->mark_t, t); if (t <= 0.0) st(e, sn->mark_amt, 0.0); }
+		if ((t = f(e, sn->reveal_t)) > 0.0) st(e, sn->reveal_t, t - dt);
+		if ((t = f(e, sn->haste_t)) > 0.0) st(e, sn->haste_t, t - dt);
+		if ((t = f(e, sn->smoke_until)) > 0.0 && sim_t > t) { st(e, sn->smoke, tr.get(SMOKE, false).booleanize()); st(e, sn->smoke_until, 0.0); }
 		if ((t = f(e, sn->burn_t)) > 0.0) {
-			e->set(sn->burn_t, t - dt);
+			st(e, sn->burn_t, t - dt);
 			EN->call(sn->damage, e, f(e, sn->burn_dps) * dt, FIRE, V(e, sn->burn_src), DOT.duplicate());
 			if (!b(e, sn->alive)) continue;
 			Array a; a.append(e); a.append(dt); EN->call(sn->_fx, BURN_LICK, a);
 		}
 		if ((t = f(e, sn->poison_t)) > 0.0) {
-			t -= dt; e->set(sn->poison_t, t);
+			t -= dt; st(e, sn->poison_t, t);
 			EN->call(sn->damage, e, f(e, sn->poison_dps) * dt, TRUE_, V(e, sn->poison_src), DOT.duplicate());
-			if (f(e, sn->poison_t) <= 0.0) e->set(sn->poison_dps, 0.0);
+			if (f(e, sn->poison_t) <= 0.0) st(e, sn->poison_dps, 0.0);
 			if (!b(e, sn->alive)) continue;
 		}
 		if ((t = f(e, sn->bleed_t)) > 0.0) {
-			e->set(sn->bleed_t, t - dt);
+			st(e, sn->bleed_t, t - dt);
 			EN->call(sn->damage, e, f(e, sn->bleed_n) * f(e, sn->bleed_per) * dt, TRUE_, V(e, sn->bleed_src), DOT.duplicate());
 			if (!b(e, sn->alive)) continue;
-			if (f(e, sn->bleed_t) <= 0.0) { e->set(sn->bleed_n, 0.0); e->set(sn->bleed_hemo, 0.0); }
+			if (f(e, sn->bleed_t) <= 0.0) { st(e, sn->bleed_n, 0.0); st(e, sn->bleed_hemo, 0.0); }
 			else { Array a; a.append(e); a.append(dt); EN->call(sn->_fx, BLEED_MOTE, a); }
 		}
 		if ((t = f(e, sn->rot_t)) > 0.0) {
-			e->set(sn->rot_t, t - dt);
+			st(e, sn->rot_t, t - dt);
 			EN->call(sn->damage, e, f(e, sn->rot_n) * f(e, sn->rot_per) * dt, TRUE_, V(e, sn->rot_src), DOT.duplicate());
 			if (!b(e, sn->alive)) continue;
-			if (f(e, sn->rot_t) <= 0.0) e->set(sn->rot_n, 0.0);
+			if (f(e, sn->rot_t) <= 0.0) st(e, sn->rot_n, 0.0);
 			else { Array a; a.append(e); a.append(dt); EN->call(sn->_fx, ROT_MOTE, a); }
 		}
 		if ((t = f(e, sn->doom_t)) > 0.0) {
-			t -= dt; e->set(sn->doom_t, t);
+			t -= dt; st(e, sn->doom_t, t);
 			if (t <= 0.0) {
 				double dv = f(e, sn->doom_acc) * f(e, sn->doom_frac);
-				e->set(sn->doom_acc, 0.0);
+				st(e, sn->doom_acc, 0.0);
 				if (dv > 0.0) {
 					EN->call(sn->damage, e, dv, TRUE_, V(e, sn->doom_src), DOOMO.duplicate());
 					Array a; a.append(e); EN->call(sn->_fx, DOOM, a);
@@ -522,21 +521,21 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 		// self-winding springs
 		if (C.regen) {
 			double hp = f(e, sn->hp), mhp = f(e, sn->max_hp);
-			if (age - f(e, sn->last_hit_t) > 2.0 && hp < mhp) e->set(sn->hp, std::min(mhp, hp + mhp * 0.025 * dt));
+			if (age - f(e, sn->last_hit_t) > 2.0 && hp < mhp) st(e, sn->hp, std::min(mhp, hp + mhp * 0.025 * dt));
 		}
 		// mechanic: re-winds nearby rams
 		int64_t mech = C.mech;
 		if (mech) {
-			t = f(e, sn->mech_t) - dt; e->set(sn->mech_t, t);
+			t = f(e, sn->mech_t) - dt; st(e, sn->mech_t, t);
 			if (t <= 0.0) {
-				e->set(sn->mech_t, 2.2);
+				st(e, sn->mech_t, 2.2);
 				double amt = mech == 2 ? 0.08 : 0.05;
 				Array near = EN->call(sn->in_radius, f(e, sn->x), f(e, sn->z), 5.5);
 				for (int k = 0; k < near.size(); k++) {
 					Object *o2 = near[k];
 					if (o2 == e) continue;
 					double hp = f(o2, sn->hp), mhp = f(o2, sn->max_hp);
-					if (hp < mhp && !b(o2, sn->boss)) o2->set(sn->hp, std::min(mhp, hp + mhp * amt));
+					if (hp < mhp && !b(o2, sn->boss)) st(o2, sn->hp, std::min(mhp, hp + mhp * amt));
 				}
 			}
 		}
@@ -546,10 +545,10 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 		// ---- movement
 		double spd = C.spd;
 		double sp = spd * f(e, sn->spd_mul) * f(e, sn->slow_mul) * (f(e, sn->haste_t) > 0.0 ? 1.4 : 1.0);
-		if ((t = f(e, sn->unwind)) > 0.0) { sp *= std::max(0.05, 1.0 - t); e->set(sn->unwind, std::max(0.0, t - dt * 0.12)); }
-		if ((t = f(e, sn->kb_heat)) > 0.0) e->set(sn->kb_heat, std::max(0.0, t - dt * 0.8));
+		if ((t = f(e, sn->unwind)) > 0.0) { sp *= std::max(0.05, 1.0 - t); st(e, sn->unwind, std::max(0.0, t - dt * 0.12)); }
+		if ((t = f(e, sn->kb_heat)) > 0.0) st(e, sn->kb_heat, std::max(0.0, t - dt * 0.8));
 		bool frenzy = b(e, sn->frenzy);
-		if (frenzy) { sp = std::max(sp, spd * 1.6); e->set(sn->kb_v, 0.0); e->set(sn->unwind, 0.0); e->set(sn->stun_t, 0.0); }
+		if (frenzy) { sp = std::max(sp, spd * 1.6); st(e, sn->kb_v, 0.0); st(e, sn->unwind, 0.0); st(e, sn->stun_t, 0.0); }
 		Object *P = gv(e, sn->path);
 		double ext_s = f(P, sn->ext_s), es = f(e, sn->s);
 		if (ext_s > 0.0 && es < ext_s) {
@@ -558,31 +557,31 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 		}
 		if (C.burst) {
 			double cd = f(e, sn->burst_cd) - dt, bt = f(e, sn->burst_t);
-			if (cd <= 0.0 && bt <= 0.0) { bt = 0.9; cd = 3.5 + UtilityFunctions::randf() * 2.5; e->set(sn->burst_t, bt); }
-			e->set(sn->burst_cd, cd);
-			if (bt > 0.0) { e->set(sn->burst_t, bt - dt); sp *= 2.6; }
+			if (cd <= 0.0 && bt <= 0.0) { bt = 0.9; cd = 3.5 + UtilityFunctions::randf() * 2.5; st(e, sn->burst_t, bt); }
+			st(e, sn->burst_cd, cd);
+			if (bt > 0.0) { st(e, sn->burst_t, bt - dt); sp *= 2.6; }
 		}
 		if (C.hopper) {
-			double cd = f(e, sn->hop_cd) - dt; e->set(sn->hop_cd, cd);
+			double cd = f(e, sn->hop_cd) - dt; st(e, sn->hop_cd, cd);
 			double ht = f(e, sn->hop_t);
-			if (ht > 0.0) { e->set(sn->hop_t, ht - dt); sp *= 1.5; }
+			if (ht > 0.0) { st(e, sn->hop_t, ht - dt); sp *= 1.5; }
 			else if (cd <= 0.0) {
-				e->set(sn->hop_t, 0.5); e->set(sn->hop_cd, 1.4 + UtilityFunctions::randf() * 0.6);
+				st(e, sn->hop_t, 0.5); st(e, sn->hop_cd, 1.4 + UtilityFunctions::randf() * 0.6);
 				Variant bl = gv(e, sn->blocker);
-				if (bl.booleanize()) { ((Object *)bl)->call(sn->release, e); e->set(sn->blocker, Variant()); }
+				if (bl.booleanize()) { ((Object *)bl)->call(sn->release, e); st(e, sn->blocker, Variant()); }
 			}
 		}
-		if ((t = f(e, sn->stun_t)) > 0.0) { e->set(sn->stun_t, t - dt); sp = 0.0; }
+		if ((t = f(e, sn->stun_t)) > 0.0) { st(e, sn->stun_t, t - dt); sp = 0.0; }
 		if (freeze) sp = 0.0;
-		if ((t = f(e, sn->stagger_t)) > 0.0) { e->set(sn->stagger_t, t - dt); sp = 0.0; }
+		if ((t = f(e, sn->stagger_t)) > 0.0) { st(e, sn->stagger_t, t - dt); sp = 0.0; }
 		{
 			Variant bl = gv(e, sn->blocker);
 			if (bl.booleanize()) {
 				Object *B = bl;
-				if (!b(B, sn->alive) || !B->call(sn->holds, e).booleanize()) e->set(sn->blocker, Variant());
+				if (!b(B, sn->alive) || !B->call(sn->holds, e).booleanize()) st(e, sn->blocker, Variant());
 				else {
 					sp = 0.0;
-					double bt = f(e, sn->block_t) + dt; e->set(sn->block_t, bt);
+					double bt = f(e, sn->block_t) + dt; st(e, sn->block_t, bt);
 					double hpm = f(e, sn->hp_mul);
 					B->call(sn->hurt, size_dps(C.size) * (hpm > 1.0 ? std::sqrt(hpm) : 1.0) * dt, e);
 					Variant cblock = cap ? cap->get(sn->block) : Variant();
@@ -590,22 +589,22 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 					if (!(valid_obj(cur) && valid_obj(cblock) && (Object *)cur == (Object *)cblock) && !(!valid_obj(cur) && !valid_obj(cblock))) {
 						double ua = f(e, sn->u_atk_t);
 						ua = (ua != 0.0 ? ua : UtilityFunctions::randf()) - dt;
-						e->set(sn->u_atk_t, ua);
-						if (ua <= 0.0) { e->set(sn->u_atk_t, 1.0 + UtilityFunctions::randf() * 0.7); EN->call(sn->attack_move, e); }
+						st(e, sn->u_atk_t, ua);
+						if (ua <= 0.0) { st(e, sn->u_atk_t, 1.0 + UtilityFunctions::randf() * 0.7); EN->call(sn->attack_move, e); }
 					}
 					cur = gv(e, sn->blocker);
-					if (cur.booleanize() && C.charger && f(e, sn->block_t) > 1.2) { ((Object *)cur)->call(sn->knock, e); e->set(sn->blocker, Variant()); }
+					if (cur.booleanize() && C.charger && f(e, sn->block_t) > 1.2) { ((Object *)cur)->call(sn->knock, e); st(e, sn->blocker, Variant()); }
 					cur = gv(e, sn->blocker);
-					if (cur.booleanize() && frenzy && f(e, sn->block_t) > 12.0) { ((Object *)cur)->call(sn->release, e); e->set(sn->blocker, Variant()); e->set(sn->block_t, 0.0); }
+					if (cur.booleanize() && frenzy && f(e, sn->block_t) > 12.0) { ((Object *)cur)->call(sn->release, e); st(e, sn->blocker, Variant()); st(e, sn->block_t, 0.0); }
 				}
 			}
 		}
 		double charm = f(e, sn->charm_t);
 		if (charm > 0.0) {
-			charm -= dt; e->set(sn->charm_t, charm); sp = -std::abs(sp) * 0.6;
-			double ct = f(e, sn->charm_tick) - dt; e->set(sn->charm_tick, ct);
+			charm -= dt; st(e, sn->charm_t, charm); sp = -std::abs(sp) * 0.6;
+			double ct = f(e, sn->charm_tick) - dt; st(e, sn->charm_tick, ct);
 			if (ct <= 0.0) {
-				e->set(sn->charm_tick, 0.4);
+				st(e, sn->charm_tick, 0.4);
 				Array near = EN->call(sn->in_radius, f(e, sn->x), f(e, sn->z), 1.6 + rad);
 				for (int k = 0; k < near.size(); k++) {
 					Object *o2 = near[k];
@@ -619,28 +618,28 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 		if (!boss && !kite) {
 			if (sp > 0.0) {
 				fwd = sp * (1.0 + C.gs * std::sin(age * C.ghz * TAU_ + f(e, sn->g_ph)));
-				if ((t = f(e, sn->lunge_t)) > 0.0) { e->set(sn->lunge_t, t - dt); fwd *= 2.2; }
+				if ((t = f(e, sn->lunge_t)) > 0.0) { st(e, sn->lunge_t, t - dt); fwd *= 2.2; }
 			}
 			bool charmed = f(e, sn->charm_t) > 0.0;
 			bool held = sp <= 0.0 && !charmed;
-			e->set(sn->v_want, sp > 0.0 ? fwd : 0.0);
+			st(e, sn->v_want, sp > 0.0 ? fwd : 0.0);
 			double herd = f(e, sn->herd_v), fol_v = f(e, sn->follow_v);
 			bool herded = herd > fwd && sp > 0.0 && !charmed;
 			if (herded) fwd = std::min(herd, sp * 1.6);
 			bool fol = fol_v < fwd && sp > 0.0 && !charmed;
 			if (fol) fwd = std::max(0.0, fol_v);
-			e->set(sn->crowd_v, fol || herded);
+			st(e, sn->crowd_v, fol || herded);
 			double v = f(e, sn->v), acc = C.gacc;
 			if (held) v = damp(v, 0.0, 16.0, dt);
 			else if (fwd > v) v = std::min(fwd, v + acc * dt);
 			else v = std::max(fwd, v - acc * 2.2 * dt);
-			e->set(sn->v, v);
+			st(e, sn->v, v);
 			if (!charmed) sp = v;
-		} else e->set(sn->v, sp);
-		if ((t = f(e, sn->kb_v)) > 0.0) { sp -= t; e->set(sn->kb_v, std::max(0.0, t - dt * 18.0)); }
-		es = std::max(0.0, f(e, sn->s) + sp * dt); e->set(sn->s, es);
-		e->set(sn->dist, f(e, sn->dist) + std::abs(sp) * dt);
-		e->set(sn->_sp, sp);
+		} else st(e, sn->v, sp);
+		if ((t = f(e, sn->kb_v)) > 0.0) { sp -= t; st(e, sn->kb_v, std::max(0.0, t - dt * 18.0)); }
+		es = std::max(0.0, f(e, sn->s) + sp * dt); st(e, sn->s, es);
+		st(e, sn->dist, f(e, sn->dist) + std::abs(sp) * dt);
+		st(e, sn->_sp, sp);
 		// sounds: heavy footfalls and growls
 		if (!boss) {
 			const String &size = C.size;
@@ -648,35 +647,35 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 			if (bigf && std::abs(sp) > 0.05) {
 				double sa = f(e, sn->step_acc) + std::abs(sp) * dt;
 				double step_len = C.gyuki ? 0.9 : (size == L_ ? 1.6 : 2.2);
-				if (sa > step_len) { e->set(sn->step_acc, 0.0); EN->call(sn->_sfx, C.gyuki ? SPIDER : RAMSTEP, e); }
-				else e->set(sn->step_acc, sa);
+				if (sa > step_len) { st(e, sn->step_acc, 0.0); EN->call(sn->_sfx, C.gyuki ? SPIDER : RAMSTEP, e); }
+				else st(e, sn->step_acc, sa);
 			}
 			double vt = f(e, sn->voice_t) - dt;
-			if (vt <= 0.0) { e->set(sn->voice_t, (bigf ? 4.0 : 7.0) + UtilityFunctions::randf() * 7.0); EN->call(sn->_sfx, RAMVOICE, e); }
-			else e->set(sn->voice_t, vt);
+			if (vt <= 0.0) { st(e, sn->voice_t, (bigf ? 4.0 : 7.0) + UtilityFunctions::randf() * 7.0); EN->call(sn->_sfx, RAMVOICE, e); }
+			else st(e, sn->voice_t, vt);
 		}
 		// at the castle wall: stop and batter it
 		double so = castle ? (CS.on ? CS.stop_off(e, C) : double(castle->call(sn->stop_off, e))) : 0.0;
 		double s_end = f(P, sn->L) - f(e, sn->wall_off) - so;
 		double press = f(e, sn->press_t);
-		if (press > 0.0) { press -= dt; e->set(sn->press_t, press); }
+		if (press > 0.0) { press -= dt; st(e, sn->press_t, press); }
 		es = f(e, sn->s);
 		bool pressing = press > 0.0 && es >= s_end - 9.0;
 		if (es >= s_end || pressing) {
-			if (es >= s_end) e->set(sn->s, s_end);
-			if (!b(e, sn->at_wall)) { e->set(sn->at_wall, true); e->set(sn->wall_t, 0.5 + UtilityFunctions::randf() * 0.5); }
-			e->set(sn->reveal_t, std::max(f(e, sn->reveal_t), 0.5));
+			if (es >= s_end) st(e, sn->s, s_end);
+			if (!b(e, sn->at_wall)) { st(e, sn->at_wall, true); st(e, sn->wall_t, 0.5 + UtilityFunctions::randf() * 0.5); }
+			st(e, sn->reveal_t, std::max(f(e, sn->reveal_t), 0.5));
 			if (f(e, sn->stun_t) <= 0.0) {
-				double wt = f(e, sn->wall_t) - dt; e->set(sn->wall_t, wt);
+				double wt = f(e, sn->wall_t) - dt; st(e, sn->wall_t, wt);
 				if (wt <= 0.0) {
-					e->set(sn->wall_t, (boss ? 1.6 : 1.3) * (0.85 + UtilityFunctions::randf() * 0.3)); e->set(sn->thrust_t, 1.0);
+					st(e, sn->wall_t, (boss ? 1.6 : 1.3) * (0.85 + UtilityFunctions::randf() * 0.3)); st(e, sn->thrust_t, 1.0);
 					if (castle) { castle->call(sn->batter, e); if (CS.on) CS.load(castle->call(sn->stop_snap)); }   // a breach changes holes / keep_off
 					if (!b(e, sn->alive)) continue;
 					if (!boss) { Array a; a.append(e); EN->call(sn->_fx, BLOW, a); EN->call(sn->attack_move, e); }
 				}
 			}
-		} else if (b(e, sn->at_wall)) e->set(sn->at_wall, false);
-		if ((t = f(e, sn->thrust_t)) > 0.0) e->set(sn->thrust_t, std::max(0.0, t - dt * 3.2));
+		} else if (b(e, sn->at_wall)) st(e, sn->at_wall, false);
+		if ((t = f(e, sn->thrust_t)) > 0.0) st(e, sn->thrust_t, std::max(0.0, t - dt * 3.2));
 		mv.append(e);
 	}
 	if (++g_fc_tick % 64 == 0)   // forget foes not seen for a while (dead)
@@ -692,7 +691,7 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 // H.begin() / H.flush() stay in GDScript. Slot buffers are taken once, written here, and handed back at the end.
 namespace {
 struct RN {
-	StringName alive{ "alive" }, boss{ "boss" }, id{ "id" }, H{ "H" }, rad{ "rad" }, tiers{ "tiers" }, k2{ "k2" }, slots{ "slots" },
+	KsKey alive{ "alive" }, boss{ "boss" }, id{ "id" }, H{ "H" }, rad{ "rad" }, tiers{ "tiers" }, k2{ "k2" }, slots{ "slots" },
 			x{ "x" }, y{ "y" }, z{ "z" }, scale{ "scale" }, size{ "size" }, _len_sz{ "_len_sz" }, _len{ "_len" }, lod{ "lod" },
 			n{ "n" }, cap{ "cap" }, buf{ "buf" }, grow{ "grow" }, spawn_t{ "spawn_t" }, yaw{ "yaw" }, tw_y{ "tw_y" }, atk_y{ "atk_y" },
 			pitch{ "pitch" }, roll{ "roll" }, dist{ "dist" }, flash{ "flash" }, burn_t{ "burn_t" }, slow_mul{ "slow_mul" },
@@ -727,7 +726,7 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 	int count = list.size();
 	for (int li = 0; li < count; li++) {
 		Object *e = list[li]; cur(e);
-		if (!gv(e, R.alive).booleanize() || (bosses_draw && gv(e, R.boss).booleanize())) continue;
+		if (!b(e, R.alive) || (bosses_draw && b(e, R.boss))) continue;
 		String id = gv(e, R.id);
 		if (first || id != last_id) {
 			first = false; last_id = id; have = false;
@@ -741,7 +740,7 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 			}
 		}
 		if (!have) continue;
-		double ex = gv(e, R.x), ey = gv(e, R.y), ez = gv(e, R.z), esc = gv(e, R.scale);
+		double ex = f(e, R.x), ey = f(e, R.y), ez = f(e, R.z), esc = f(e, R.scale);
 		int off = 0;
 		Vector3 rel = Vector3(ex, ey, ez) - cp0;
 		if (cull) {
@@ -756,11 +755,11 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 		if (cam_on && tiers > 1) {
 			String sz = gv(e, R.size);
 			double len;
-			if (String(gv(e, R._len_sz)) != sz) { e->set(R._len_sz, sz); len = EN->call(R.size_len, sz); e->set(R._len, len); }
-			else len = gv(e, R._len);
+			if (String(gv(e, R._len_sz)) != sz) { st(e, R._len_sz, sz); len = EN->call(R.size_len, sz); st(e, R._len, len); }
+			else len = f(e, R._len);
 			double dd = lod_k * clampd(len * esc * 0.5, 0.6, 3.0);
 			double d2 = rel.length_squared();
-			int el = gv(e, R.lod);
+			int el = int(f(e, R.lod));
 			double d1 = dd * (el > 0 ? 0.92 : 1.08);
 			if (d2 > d1 * d1) {
 				lod = 1;
@@ -769,7 +768,7 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 					if (d2 > d1 * d1) lod = 2;
 				}
 			}
-			e->set(R.lod, lod);
+			st(e, R.lod, lod);
 		}
 		int si = lod * 2 + off;
 		if (sidx[si] < 0) {
@@ -784,12 +783,12 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 		if (j >= W.cap) W.grow();
 		W.n = j + 1;
 		float *buf = W.w;
-		double st = gv(e, R.spawn_t);
-		double sc = (st < 1.0 ? out_back(st) : 1.0) * esc;
-		double yw = double(gv(e, R.yaw)) + double(gv(e, R.tw_y)) * 0.5 + double(gv(e, R.atk_y));
+		double grow_ = f(e, R.spawn_t);
+		double sc = (grow_ < 1.0 ? out_back(grow_) : 1.0) * esc;
+		double yw = f(e, R.yaw) + f(e, R.tw_y) * 0.5 + f(e, R.atk_y);
 		double cy = std::cos(yw) * sc, sy = std::sin(yw) * sc;
 		int o = j * STRIDE;
-		double pit = gv(e, R.pitch), rol = gv(e, R.roll);
+		double pit = f(e, R.pitch), rol = f(e, R.roll);
 		if (rol == 0.0 && pit == 0.0) {
 			buf[o] = cy; buf[o + 1] = 0.0f; buf[o + 2] = sy;
 			buf[o + 4] = 0.0f; buf[o + 5] = sc; buf[o + 6] = 0.0f;
@@ -802,19 +801,19 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 			buf[o + 8] = csp * sr - sy * cr; buf[o + 9] = sy * sr + csp * cr; buf[o + 10] = cy * cpp;
 		}
 		buf[o + 3] = ex; buf[o + 7] = ey; buf[o + 11] = ez;
-		buf[o + 16] = double(gv(e, R.dist));
+		buf[o + 16] = f(e, R.dist);
 		int64_t fx = 0;
-		double fl = gv(e, R.flash);
+		double fl = f(e, R.flash);
 		if (fl > 0.0) fx = int64_t(std::round(std::min(fl, 1.0) * 15.0));
-		if (double(gv(e, R.burn_t)) > 0.0) fx |= 16;
-		if (double(gv(e, R.slow_mul)) < 1.0 || double(gv(e, R.stun_t)) > 0.0 || double(gv(e, R.unwind)) > 0.2) fx |= 32;
-		if (double(gv(e, R.mark_amt)) > 0.0) fx |= 15 << 6;
-		else if (double(gv(e, R.charm_t)) > 0.0) fx |= 9 << 6;
-		if (gv(e, R.warlord).booleanize() || gv(e, R.brute).booleanize() || gv(e, R.heart_boss).booleanize() || gv(e, R.boss).booleanize()) fx |= 1024;
-		buf[o + 17] = std::floor(std::fmod(double(gv(e, R.phase)), 10.0) * 64.0) + 1024.0 * double(fx);
-		double tk = gv(e, R.tuck);
-		buf[o + 18] = double(int64_t(gv(e, R.hide))) + (tk > 0.01 ? std::min(0.98, tk) : 0.0);
-		buf[o + 19] = (double(gv(e, R.bend)) + double(gv(e, R.tw_y)) * 1.6) * double(gv(e, R.bend_k));
+		if (f(e, R.burn_t) > 0.0) fx |= 16;
+		if (f(e, R.slow_mul) < 1.0 || f(e, R.stun_t) > 0.0 || f(e, R.unwind) > 0.2) fx |= 32;
+		if (f(e, R.mark_amt) > 0.0) fx |= 15 << 6;
+		else if (f(e, R.charm_t) > 0.0) fx |= 9 << 6;
+		if (b(e, R.warlord) || b(e, R.brute) || b(e, R.heart_boss) || b(e, R.boss)) fx |= 1024;
+		buf[o + 17] = std::floor(std::fmod(f(e, R.phase), 10.0) * 64.0) + 1024.0 * double(fx);
+		double tk = f(e, R.tuck);
+		buf[o + 18] = double(int64_t(f(e, R.hide))) + (tk > 0.01 ? std::min(0.98, tk) : 0.0);
+		buf[o + 19] = (f(e, R.bend) + f(e, R.tw_y) * 1.6) * f(e, R.bend_k);
 	}
 	for (SlotW &W : sw) W.give();
 	cur(nullptr);
@@ -823,7 +822,7 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 // Units.render's loop (scripts/units/units.gd), the same way: the blow, the gait, which list, and one row a warrior
 namespace {
 struct UN {
-	StringName dead{ "dead" }, death_t{ "death_t" }, type{ "type" }, cap{ "cap" }, spawn_t{ "spawn_t" }, lunge_t{ "lunge_t" }, attacks{ "attacks" }, ph{ "ph" }, _gt{ "_gt" }, _gx{ "_gx" }, _gz{ "_gz" },
+	KsKey dead{ "dead" }, death_t{ "death_t" }, type{ "type" }, cap{ "cap" }, spawn_t{ "spawn_t" }, lunge_t{ "lunge_t" }, attacks{ "attacks" }, ph{ "ph" }, _gt{ "_gt" }, _gx{ "_gx" }, _gz{ "_gz" },
 			gv{ "gv" }, gw{ "gw" }, gd{ "gd" }, bob{ "bob" }, _lx{ "_lx" }, _lz{ "_lz" }, hurt_t{ "hurt_t" }, stand_t{ "stand_t" }, leap_t{ "leap_t" }, tint{ "tint" }, x{ "x" }, y{ "y" }, z{ "z" }, yaw{ "yaw" },
 			lod{ "lod" }, _led{ "_led" }, _kind{ "_kind" }, ty{ "ty" };
 	String scale{ "scale" }, acap{ "acap" };
@@ -879,33 +878,33 @@ void KsFoeStep::render_units(const Array &list, const Dictionary &kinds, Object 
 		if (dead) sc *= std::max(0.0, death_t / 0.6);
 		const double ak = 1.0 - lunge_t;
 		const double strike = lunge_t > 0 ? (ak < 0.22 ? e_out(ak / 0.22) : 1.0 - e_io((ak - 0.22) / 0.78)) : 0.0;
-		const double lunge = strike * 0.42, twist = strike * 0.32 * (int64_t(gv(u, N.attacks)) % 2 ? 1.0 : -1.0);
+		const double lunge = strike * 0.42, twist = strike * 0.32 * (int64_t(f(u, N.attacks)) % 2 ? 1.0 : -1.0);
 		double bob = 0.0, g_pitch = 0.0, g_roll = 0.0, gw = 0.0;
 		double ph0 = f(u, N.ph), gd = f(u, N.gd);
-		if (ph0 < 0) { ph0 = UtilityFunctions::randf() * 20; u->set(N.ph, ph0); }
+		if (ph0 < 0) { ph0 = UtilityFunctions::randf() * 20; st(u, N.ph, ph0); }
 		if (GT.walk) {
 			const double gt = f(u, N._gt), gx = f(u, N._gx);
 			const double gdt = std::isnan(gt) || held ? 0.0 : std::min(0.25, std::max(0.0, now - gt));
 			double mv = 0.0;
 			if (!std::isnan(gx)) { const double dx = ux - gx, dz = uz - f(u, N._gz); mv = std::sqrt(dx * dx + dz * dz); }
-			u->set(N._gx, ux); u->set(N._gz, uz); u->set(N._gt, now);
+			st(u, N._gx, ux); st(u, N._gz, uz); st(u, N._gt, now);
 			double v = f(u, N.gv);
 			if (gdt > 0) {
 				const double vi = (mv > 3 || dead) ? v : std::min(14.0, mv / gdt);
-				v += (vi - v) * std::min(1.0, gdt * 9); u->set(N.gv, v);
+				v += (vi - v) * std::min(1.0, gdt * 9); st(u, N.gv, v);
 			}
 			const double Lw = GT.len * sc, vr = v / std::max(0.2, Lw), fr = clampd(1.55 + 0.42 * vr, 1.55, 3.6);
 			const double aeff = std::asin(std::min(0.9, v / fr / (2 * Lw))), wt = clampd(aeff / GT.swing, 0, 1.3) * smooth(0.08, 0.45, v);
-			gw = f(u, N.gw); gw += (wt - gw) * std::min(1.0, gdt * 10); u->set(N.gw, gw);
-			gd += PI_ * fr * gdt * smooth(0.04, 0.3, v) / GAIT_OM; u->set(N.gd, gd);
+			gw = f(u, N.gw); gw += (wt - gw) * std::min(1.0, gdt * 10); st(u, N.gw, gw);
+			gd += PI_ * fr * gdt * smooth(0.04, 0.3, v) / GAIT_OM; st(u, N.gd, gd);
 			const double w = gw, ph = std::fmod(gd * GAIT_OM, TAU_), ha = GT.swing * std::min(w, 1.25) * std::sin(ph);
 			bob = -GT.len * (1 - std::cos(ha)) * sc + (w < 0.25 ? std::sin(now * 1.7 + ph0) * 0.006 * sc * (1 - w * 4) : 0.0);
 			g_pitch = w * 0.05 + std::max(0.0, w - 0.8) * 0.16;
 			g_roll = 0.02 * w * std::sin(ph);
 		} else {
 			const double sb = std::sin(f(u, N.bob)), lx = f(u, N._lx); bob = (std::sqrt(sb * sb + 0.02) - 0.1414) * 0.058;
-			if (!std::isnan(lx)) { const double dx = ux - lx, dz = uz - f(u, N._lz); gd += std::min(1.0, std::sqrt(dx * dx + dz * dz)) / sc; u->set(N.gd, gd); }
-			u->set(N._lx, ux); u->set(N._lz, uz);
+			if (!std::isnan(lx)) { const double dx = ux - lx, dz = uz - f(u, N._lz); gd += std::min(1.0, std::sqrt(dx * dx + dz * dz)) / sc; st(u, N.gd, gd); }
+			st(u, N._lx, ux); st(u, N._lz, uz);
 		}
 		const double pitch = g_pitch - lunge * 0.42 + (dead ? (1 - death_t / 0.6) * 1.2 : 0.0);
 		const double yw = yaw + twist, roll = (f(u, N.hurt_t) > 0 ? 0.15 : 0.0) + twist * 0.25 + g_roll;
@@ -919,10 +918,10 @@ void KsFoeStep::render_units(const Array &list, const Dictionary &kinds, Object 
 		int lod = 0;
 		if (cam_on && K.tiers > 1 && u != cap_unit) {
 			const double dd = lod_k * clampd((cap ? 2.0 : K.scale) * 0.6, 0.6, 2.5), ds = rel.length();
-			const int ul = gv(u, N.lod);
+			const int ul = int(f(u, N.lod));
 			if (ds > dd * (ul > 0 ? 0.92 : 1.08)) lod = K.tiers > 2 && ds > dd * K.k2 * (ul > 1 ? 0.92 : 1.08) ? 2 : 1;
 		}
-		u->set(N.lod, lod);
+		st(u, N.lod, lod);
 		const int s = lod * 2 + off;
 		if (K.si[s] < 0) { sw.emplace_back(); sw.back().take(K.slots[s]); K.si[s] = int(sw.size()) - 1; }
 		SlotW &W = sw[K.si[s]];
@@ -950,7 +949,7 @@ void KsFoeStep::render_units(const Array &list, const Dictionary &kinds, Object 
 // order, so every query returns the same foes in the same order as the GDScript grid.
 namespace {
 struct QN {
-	StringName alive{ "alive" }, x{ "x" }, z{ "z" }, _rad{ "_rad" }, untargetable{ "untargetable" }, smoke{ "smoke" }, reveal_t{ "reveal_t" },
+	KsKey alive{ "alive" }, x{ "x" }, z{ "z" }, _rad{ "_rad" }, untargetable{ "untargetable" }, smoke{ "smoke" }, reveal_t{ "reveal_t" },
 			kite{ "kite" }, past_outer{ "past_outer" }, at_wall{ "at_wall" }, outer_sec{ "outer_sec" }, path{ "path" }, L{ "L" }, s{ "s" },
 			hp{ "hp" }, plates{ "plates" }, boss{ "boss" }, def{ "def" }, has{ "has" }, can_aim{ "can_aim" };
 	String detect{ "detect" }, ground{ "ground" }, exclude{ "exclude" }, min_r{ "min_r" }, inner{ "inner" }, aim{ "aim" },
@@ -963,23 +962,27 @@ void KsFoeStep::grid_build(const Array &mv) {
 	if (!qn) qn = new QN();
 	if (g_cell.empty()) g_cell.resize(GW * GH);
 	for (int ci : g_used) g_cell[ci].clear();
-	g_used.clear(); g_obj.clear(); g_rad.clear(); g_var.clear();
+	g_used.clear(); g_obj.clear(); g_rad.clear(); g_var.clear(); g_rec.clear(); g_road.clear();
 	g_keep = Array();
 	int n = mv.size();
 	for (int i = 0; i < n; i++) {
-		Object *e = mv[i];
-		if (!e->get(qn->alive).booleanize()) continue;
-		int cx = int((double(e->get(qn->x)) - GX0) / GCS), cz = int((double(e->get(qn->z)) - GZ0) / GCS);
+		Object *e = mv[i]; cur(e);
+		if (!b(e, qn->alive)) continue;
+		int cx = int((f(e, qn->x) - GX0) / GCS), cz = int((f(e, qn->z) - GZ0) / GCS);
 		if (cx < 0 || cz < 0 || cx >= GW || cz >= GH) continue;
 		int ci = cz * GW + cx;
 		if (g_cell[ci].empty()) g_used.push_back(ci);
 		auto it = g_fc.find(e->get_instance_id());
-		g_rad.push_back(it != g_fc.end() ? it->second.rad : double(e->get(qn->_rad)));   // = size_rad(def): pass 1 cached it
+		g_rad.push_back(it != g_fc.end() ? it->second.rad : f(e, qn->_rad));   // = size_rad(def): pass 1 cached it
 		g_cell[ci].push_back(int(g_obj.size()));
-		g_obj.push_back(e); g_keep.append(e); g_var.push_back(mv[i]);
+		g_obj.push_back(e); g_keep.append(e); g_var.push_back(mv[i]); g_rec.push_back(g_cr);
 	}
+	cur(nullptr);
 	g_drad.assign(g_obj.size(), NAN); g_dctr.assign(g_obj.size(), NAN);
 }
+
+double KsFoeStep::kf(int k, const KsKey &n) const { KsRec *r = g_rec[k]; return ks_own(r, n) ? ks_f(r, n) : double(g_obj[k]->get(n.n)); }
+bool KsFoeStep::kb(int k, const KsKey &n) const { KsRec *r = g_rec[k]; return ks_own(r, n) ? ks_b(r, n) : g_obj[k]->get(n.n).booleanize(); }
 
 void KsFoeStep::cand(double x, double z, double r, std::vector<int> &out) {
 	if (g_cell.empty()) return;
@@ -988,9 +991,8 @@ void KsFoeStep::cand(double x, double z, double r, std::vector<int> &out) {
 	for (int cz = ra; cz <= rb; cz++)
 		for (int cx = ca; cx <= cb; cx++)
 			for (int k : g_cell[cz * GW + cx]) {
-				const Variant &e = g_var[k]; bool ok;
-				if (!e.get_named(qn->alive, ok).booleanize()) continue;
-				double dx = double(e.get_named(qn->x, ok)) - x, dz = double(e.get_named(qn->z, ok)) - z;
+				if (!kb(k, qn->alive)) continue;
+				double dx = kf(k, qn->x) - x, dz = kf(k, qn->z) - z;
 				double rr = r + g_rad[k] * 0.5;
 				if (dx * dx + dz * dz <= rr * rr) out.push_back(k);
 			}
@@ -1005,19 +1007,18 @@ void KsFoeStep::near(double x, double z, double r, std::vector<Near> &out) {
 	for (int cz = ra; cz <= rb; cz++)
 		for (int cx = ca; cx <= cb; cx++)
 			for (int k : g_cell[cz * GW + cx]) {
-				const Variant &e = g_var[k]; bool ok;
-				const double ex = e.get_named(qn->x, ok), dx = ex - x, rr = r + g_rad[k] * 0.5;
+				const double ex = kf(k, qn->x), dx = ex - x, rr = r + g_rad[k] * 0.5;
 				if (dx * dx > rr * rr) continue;
-				const double ez = e.get_named(qn->z, ok), dz = ez - z;
-				if (dx * dx + dz * dz <= rr * rr && e.get_named(qn->alive, ok).booleanize()) out.push_back({ k, ex, ez });
+				const double ez = kf(k, qn->z), dz = ez - z;
+				if (dx * dx + dz * dz <= rr * rr && kb(k, qn->alive)) out.push_back({ k, ex, ez });
 			}
 }
 double KsFoeStep::def_rad(int k) {
-	if (std::isnan(g_drad[k])) { Dictionary d = g_obj[k]->get(qn->def); g_drad[k] = d.get(String("rad"), 0.8); }
+	if (std::isnan(g_drad[k])) { Dictionary d = ks_v(g_obj[k], qn->def); g_drad[k] = d.get(String("rad"), 0.8); }
 	return g_drad[k];
 }
 double KsFoeStep::def_ctr(int k) {
-	if (std::isnan(g_dctr[k])) { Dictionary d = g_obj[k]->get(qn->def); g_dctr[k] = d.get(String("center"), 0.6); }
+	if (std::isnan(g_dctr[k])) { Dictionary d = ks_v(g_obj[k], qn->def); g_dctr[k] = d.get(String("center"), 0.6); }
 	return g_dctr[k];
 }
 
@@ -1039,12 +1040,11 @@ Array KsFoeStep::firsts(double x, double z, double rng, int k, bool detect, cons
 	std::vector<std::pair<double, int>> v;   // way left to the castle, place in the search (a tie goes to the earlier one)
 	v.reserve(ks.size());
 	for (int i = 0; i < (int)ks.size(); i++) {
-		Object *e = g_obj[ks[i]];
-		if (e->get(Q.untargetable).booleanize() || e->get(Q.kite).booleanize()) continue;
-		if (!detect && e->get(Q.smoke).booleanize() && double(e->get(Q.reveal_t)) <= 0.0) continue;
+		const int kk = ks[i];
+		if (kb(kk, Q.untargetable) || kb(kk, Q.kite)) continue;
+		if (!detect && kb(kk, Q.smoke) && kf(kk, Q.reveal_t) <= 0.0) continue;
 		if (!exclude.is_empty() && exclude.has(g_keep[ks[i]])) continue;
-		Object *P = e->get(Q.path);
-		v.emplace_back(double(P->get(Q.L)) - double(e->get(Q.s)), i);
+		v.emplace_back(road(kk) - kf(kk, Q.s), i);
 	}
 	const int m = std::min(k, (int)v.size());
 	std::partial_sort(v.begin(), v.begin() + m, v.end());
@@ -1077,6 +1077,14 @@ Variant KsFoeStep::find_plain(double x, double z, double rng, int md, bool detec
 	return k < 0 ? Variant() : g_keep[k];
 }
 
+// the length of the road a foe walks (asked of its path once a grid)
+double KsFoeStep::road(int k) {
+	Object *P = ks_v(g_obj[k], qn->path);
+	auto it = g_road.find(P);
+	if (it == g_road.end()) it = g_road.emplace(P, double(P->get(qn->L))).first;
+	return it->second;
+}
+
 int KsFoeStep::best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim) {
 	if (!qn) qn = new QN();
 	const QN &Q = *qn;
@@ -1085,26 +1093,24 @@ int KsFoeStep::best(double x, double z, double rng, int md, bool detect, bool gr
 	cand(x, z, rng, ks);
 	int bk = -1; double bv = -INFINITY;
 	for (int k : ks) {
-		const Variant &e = g_var[k]; bool ok;
-		auto v = [&](const StringName &n) { return e.get_named(n, ok); };
 		// its value first: the questions below are only asked of a foe that would win (they change nothing)
 		double val;
-		if (md == 0) { Variant P = v(Q.path); val = -(double(P.get_named(Q.L, ok)) - double(v(Q.s))); }
-		else if (md == 1) { Variant P = v(Q.path); val = double(P.get_named(Q.L, ok)) - double(v(Q.s)); }
+		if (md == 0) val = -(road(k) - kf(k, Q.s));
+		else if (md == 1) val = road(k) - kf(k, Q.s);
 		else if (md == 2) {
-			Dictionary d = v(Q.def);
-			val = double(v(Q.hp)) + double(v(Q.plates)) + (v(Q.boss).booleanize() ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
-		} else { double ex = double(v(Q.x)) - x, ez = double(v(Q.z)) - z; val = -(ex * ex + ez * ez); }
+			Dictionary d = ks_v(g_obj[k], Q.def);
+			val = kf(k, Q.hp) + kf(k, Q.plates) + (kb(k, Q.boss) ? 1e12 : 0.0) + double(d.get(Q.totalHp, d.get(Q.hp_s, Variant()))) * 0.001;
+		} else { double ex = kf(k, Q.x) - x, ez = kf(k, Q.z) - z; val = -(ex * ex + ez * ez); }
 		if (!(val > bv)) continue;
-		if (v(Q.untargetable).booleanize() || (!detect && v(Q.smoke).booleanize() && double(v(Q.reveal_t)) <= 0.0)) continue;
+		if (kb(k, Q.untargetable) || (!detect && kb(k, Q.smoke) && kf(k, Q.reveal_t) <= 0.0)) continue;
 		if (inner) {   // Enemies.at_castle
-			bool kite = v(Q.kite).booleanize();
-			bool at = !kite && (v(Q.past_outer).booleanize() || (v(Q.at_wall).booleanize() && v(Q.outer_sec).get_type() == Variant::NIL));
+			bool kite = kb(k, Q.kite);
+			bool at = !kite && (kb(k, Q.past_outer) || (kb(k, Q.at_wall) && ks_v(g_obj[k], Q.outer_sec).get_type() == Variant::NIL));
 			if (!at) continue;
 		}
-		if (ground_only && v(Q.kite).booleanize()) continue;
+		if (ground_only && kb(k, Q.kite)) continue;
 		if (ex_on && (exclude.get_type() == Variant::DICTIONARY ? Dictionary(exclude).has(g_keep[k]) : Variant(exclude).call(Q.has, g_keep[k]).booleanize())) continue;
-		if (min_r > 0.0) { double ex = double(v(Q.x)) - x, ez = double(v(Q.z)) - z; if (ex * ex + ez * ez < min_r * min_r) continue; }
+		if (min_r > 0.0) { double ex = kf(k, Q.x) - x, ez = kf(k, Q.z) - z; if (ex * ex + ez * ez < min_r * min_r) continue; }
 		if (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize()) { bv = val; bk = k; }
 	}
 	return bk;

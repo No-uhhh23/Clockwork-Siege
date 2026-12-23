@@ -116,11 +116,20 @@ const ICO_AS := {"kaen": "a_fire", "raiden": "a_shock", "raijin": "a_thunder", "
 	"teppo": "a_matchlock", "bushi": "a_katana", "shinobi": "a_shuriken"}
 
 static func tex(id: String) -> Texture2D:
-	id = ICO_AS.get(id, id)
+	var t := svg(ICO_AS.get(id, id))
+	return t if t else svg("orb")   # V6.2 ICO: an unknown id draws its orb
+
+## the picture of that name or null, kept: text that names one ([ico=id]) then doesn't read it from disk each time it is built
+static func svg(id: String) -> Texture2D:
 	if not _ico.has(id):
 		var p := "res://assets/ui/icons/%s.svg" % id
-		_ico[id] = load(p) if ResourceLoader.exists(p) else load("res://assets/ui/icons/orb.svg")   # V6.2 ICO: an unknown id draws its orb
+		_ico[id] = load(p) if ResourceLoader.exists(p) else null
 	return _ico[id]
+
+## KsWarm hands over the pictures it has read
+static func keep(dir: String, id: String, t: Texture2D) -> void:
+	if dir.ends_with("keys/"): _keys[id] = t
+	else: _ico[id] = t
 
 static func icon(id: String, col: Variant = GOLD2, px := 26) -> TextureRect:
 	var r := TextureRect.new()
@@ -204,15 +213,16 @@ static func key_on(b: Button, k: String) -> void:
 	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, x + 10 + w + (60 if b is CheckButton else 14))
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, c.custom_minimum_size.y + 8)
 
+static var _re_key := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
+static var _re_ico := RegEx.create_from_string("\\[ico=([a-z_0-9]+)(?: col=(#[0-9a-fA-F]+))?\\]")   # [ico=id] or [ico=id col=#ffb35a]
 static func markup(bb: String, size := 15) -> String:
+	if not bb.contains("["): return bb
 	size = fs(size)
-	var re := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
-	for m in re.search_all(bb): bb = bb.replace(m.get_string(), _caps(m.get_string(1), size))
-	var ri := RegEx.create_from_string("\\[ico=([a-z_0-9]+)(?: col=(#[0-9a-fA-F]+))?\\]")   # [ico=id] or [ico=id col=#ffb35a]
-	for m in ri.search_all(bb):
+	for m in _re_key.search_all(bb): bb = bb.replace(m.get_string(), _caps(m.get_string(1), size))
+	for m in _re_ico.search_all(bb):
 		var col := m.get_string(2)
 		var id := m.get_string(1)
-		if not ResourceLoader.exists("res://assets/ui/icons/%s.svg" % id): id = "orb"   # V6.2 ICO(id): an id with no picture (most tower forms) draws the orb
+		if svg(id) == null: id = "orb"   # V6.2 ICO(id): an id with no picture (most tower forms) draws the orb
 		bb = bb.replace(m.get_string(), ("[img width=%d height=%d color=%s]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, col, id]) if col != "" else "[img=%dx%d]res://assets/ui/icons/%s.svg[/img]" % [size + 4, size + 4, id])
 	return bb
 

@@ -10,7 +10,9 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <unordered_map>
 #include <vector>
+#include "ks_rec.h"
 
 namespace godot {
 
@@ -23,6 +25,11 @@ class KsFoeStep : public RefCounted {
 	std::vector<double> g_drad, g_dctr;   // def.rad and def.center, looked up when a shot first comes near
 	Array g_keep;                         // the foes inserted (kept referenced while in the grid)
 	std::vector<Object *> g_obj;
+	std::vector<KsRec *> g_rec;           // their C++ halves (null: a stand-in without one)
+	std::unordered_map<Object *, double> g_road;
+	double road(int k);
+	double kf(int k, const KsKey &n) const;
+	bool kb(int k, const KsKey &n) const;
 	std::vector<double> g_rad;
 	std::vector<std::vector<int>> g_cell;
 	std::vector<int> g_used;

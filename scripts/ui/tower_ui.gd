@@ -9,9 +9,12 @@ extends Node
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
+const Up := preload("res://scripts/ui/up.gd")
+
 const TARGET_MODES := ["first", "last", "strong", "close"]
 const TI := {"first": "t_first", "last": "t_last", "strong": "t_strong", "close": "t_close"}
 const TT := {"first": "First: the foe closest to the castle", "last": "Last: the foe furthest back", "strong": "Strong: the toughest foe in reach", "close": "Close: the foe nearest this tower"}
+const TW_ := {"first": "First", "last": "Last", "strong": "Strong", "close": "Close"}
 const SNOOZE := 20.0
 var snooze := {}          # tower -> sim time it may ask again
 var queue: Array = []     # choices waiting for the open one to close
@@ -129,13 +132,15 @@ const BRANCH_ICO := {"A": "s_barracks", "B": "s_magic", "C": "s_arsenal"}
 func build(pl: Variant) -> void:
 	var ids := ["heisha", "onmyo", "yagura"]
 	var cards := []
-	for id in ids:
-		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": KsData.table("branch")[T.br].name, "col": br_col(id), "ico": BRANCH_ICO[T.br], "desc": UI._card_desc(T.get("desc", ""))})
-	UI.choice("Raise a tower", "Choose its path", cards, func(i):
+	for id in ids: cards.append(_path_card(id, KsData.table("branch_en").get(KsData.entry("towers", id).br, "")))
+	UI.choice("Raise a tower", "It is free. Its path decides everything it can grow into.", cards, func(i):
 		_closed()
 		raise_tower(pl, ids[i]))   # (the prompt under the crosshair already says E climbs in)
 	_watch_cancel()
+
+func _path_card(id: String, tag: String) -> Dictionary:
+	var T: Dictionary = KsData.entry("towers", id)
+	return {"name": T.name, "jp": T.get("jp", ""), "tag": tag, "col": br_col(id), "ico": BRANCH_ICO[T.br], "desc": UI._card_desc(T.get("desc", "")), "stats": compare(null, id), "then": then_icos(id), "then_l": "Grows into"}
 
 func upgrade_choice(t: Variant) -> void:
 	if t == null or not t.can_upgrade(): return
@@ -145,9 +150,10 @@ func upgrade_choice(t: Variant) -> void:
 	var cards := []
 	for id in opts:
 		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": role_of(id), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", ""))})
+		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": role_of(id), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", "")),
+			"stats": compare(t, id), "then": then_icos(id), "then_l": "Later vows" if int(T.tier) >= 3 else "Grows into"})
 	_focus(t)
-	UI.choice("%s can evolve" % KsData.entry("towers", t.form).name, "Pick its next form", cards, func(i):
+	UI.choice("%s can evolve" % KsData.entry("towers", t.form).name, "It earned this by fighting: free. Pick its next form.", cards, func(i):
 		_closed()
 		upgrade(t, opts[i]))
 	_watch_cancel(t)
@@ -159,17 +165,76 @@ func vows(t: Variant) -> void:
 		upgrade(t, vid))
 	_watch_cancel(t)
 
+# ---- numbers a player can compare: what one hit does, how often, how far
+## a form's (or vow's) own numbers before anything the tower has earned
+static func form_vals(id: String, vow: Variant = null) -> Dictionary:
+	var s: Dictionary = KsData.entry("towers", id).get("st", {})
+	if vow: s = Tower.apply_mods(s, KsData.entry("vows", vow).get("mods", {}))
+	var kind := str(s.get("kind", ""))
+	var k := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(id, ""), 1.0)) * float(Tower.FORM_K.get(id, 1.0)) * float(Tower.FORM_BAL.get(id, 1.0))
+	var o := {"kind": kind, "dmg": 0.0, "rate": 0.0, "n": 0, "x": 1, "range": float(s.get("range", 10)) * float(Tower.RANGE_MUL.get(kind, Tower.RANGE_MUL.default))}
+	if kind == "units":
+		var u: Dictionary = s.get("units", {})
+		var r: Dictionary = u.get("ranged", {}) if u.get("ranged") is Dictionary else {}
+		var w := r if float(r.get("dmg", 0)) > float(u.get("dmg", 0)) else u   # what they mostly fight with
+		o.n = int(u.get("n", 1)); o.dmg = float(w.get("dmg", 0)) * (1.25 if w == u else 1.0) * k; o.rate = float(w.get("rate", 0))
+	elif kind == "traps": o.dmg = float(s.traps.dmg) * 1.3 * k
+	else:
+		o.dmg = float(s.get("dmg", 0)) * 1.3 * k; o.rate = float(s.get("rate", 0)) if kind != "aura" else 0.0
+		o.x = int(s.get("multi", s.get("streams", 1)))
+		if s.get("orbit") is Dictionary: o.rate = float(s.orbit.n) / float(s.orbit.cd)
+	if id == "odeppo" and vow: o.range *= Tower.SNIPER_VOW_K
+	return o
+
+## the tower's own strength without the captain inside, so the numbers are the same from the field, the tower and the castle
+static func own_dmg(t: Variant) -> float:
+	var P := Nb.node("Possess")
+	return t.dmg_mul() / (Tower.POSSESS_DMG * (float(P.streak_mul) if P and P.active == t else 1.0) if t.poss() else 1.0)
+static func own_rate(t: Variant) -> float: return t.rate_mul() / (Tower.POSSESS_RATE if t.poss() else 1.0)
+static func own_range(t: Variant) -> float: return t.range_() / (1.15 if t.possessed and not t.remote else 1.0)
+
+static func num(v: float) -> String: return Kit.fmt(Tower.nice_num(v)) if v >= 100 else str(roundi(v)) if v >= 10 else str(snappedf(v, 0.1))
+
+## rows for a card: [icon, name, now, after, better]. t null = a new tower: only what it will be
+static func compare(t: Variant, id: String, vow: Variant = null) -> Array:
+	var B := form_vals(id, vow)
+	var A := {}; var kd := 1.0; var kr := 1.0; var kg := 1.0; var more := 0
+	if t is Tower:
+		A = form_vals(t.form, t.vow if t.vow else null)
+		var F := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(t.form, ""), 1.0)) * float(Tower.FORM_K.get(t.form, 1.0)) * float(Tower.FORM_BAL.get(t.form, 1.0))
+		kd = own_dmg(t) / F; kr = own_rate(t); kg = own_range(t) / maxf(0.1, A.range)
+		if A.n: more = int(t.st.get("units", {}).get("n", A.n)) - int(A.n)
+	var out := []
+	var add := func(ico: String, name: String, a: float, b: float, suf := "", x := 1) -> void:
+		if b <= 0: return
+		var N := func(v: float) -> String: return str(roundi(v)) if name == "Soldiers" else num(v)
+		var bs: String = N.call(b) + (" ×%d" % x if x > 1 else "") + suf
+		if A.is_empty() or a <= 0: out.append([ico, name, bs, "", true])
+		else: out.append([ico, name, N.call(a) + (" ×%d" % A.x if A.x > 1 and suf == "" and name != "Soldiers" else "") + suf, bs, b * x >= a * A.x if suf == "" else b >= a])
+	if B.n: add.call("t_squad", "Soldiers", float(A.get("n", 0) + more) if A.get("n", 0) else 0.0, float(B.n + more))
+	add.call("rs_sword", "Damage", float(A.get("dmg", 0)) * kd, B.dmg * kd, "", B.x)
+	add.call("t_rate", "Speed", float(A.get("rate", 0)) * kr, B.rate * kr * (1.1 if t is Tower else 1.0), "/s")
+	add.call("t_range", "Range", A.get("range", 0.0) * kg, B.range * kg, " m")
+	return out
+
+## the symbols of what a form can become after this
+static func then_icos(id: String) -> Array:
+	var T: Dictionary = KsData.entry("towers", id)
+	var out := []
+	for n in (T.get("vows", []) if int(T.tier) >= 3 else T.get("next", [])):
+		var D: Dictionary = KsData.entry("vows" if int(T.tier) >= 3 else "towers", n)
+		out.append(["s_" + n, str(D.name)])
+	return out
+
 func reset_choice(t: Variant) -> void:
 	if t == null or not t.form: return
 	var v: Dictionary = t.reset_value()
 	var cur: String = str(t.branch)
 	var ids := ["heisha", "onmyo", "yagura"].filter(func(id): return t.level > 1 or KsData.entry("towers", id).br != cur)
 	var cards := []
-	for id in ids:
-		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "col": br_col(id), "ico": BRANCH_ICO[T.br], "tag": "Same base · new upgrades" if T.br == cur else KsData.table("branch_en").get(T.br, ""), "desc": UI._card_desc(T.get("desc", ""))})
+	for id in ids: cards.append(_path_card(id, "Same path, start again" if KsData.entry("towers", id).br == cur else KsData.table("branch_en").get(KsData.entry("towers", id).br, "")))
 	_focus(t)
-	UI.choice("Reset %s?" % tname(t), "%skeeps half its XP · pick its new path" % ("+%d gold back · " % v.gold if v.gold > 0 else ""), cards, func(i):
+	UI.choice("Reset %s?" % tname(t), "%sit keeps half its progress. Pick its new path." % ("You get [b][color=#ffd27a]%s gold[/color][/b] back and " % Kit.fmt(v.gold) if v.gold > 0 else ""), cards, func(i):
 		_closed()
 		var n: Variant = reset_tower(t, ids[i])
 		if n != null: Hud.select(n)
@@ -206,163 +271,158 @@ func _process(dt: float) -> void:
 		return
 
 # ------------------------------------------------------------------ the tower panel (V6.2 Hud.renderTowerPanel)
-func stat_lines(t: Variant) -> Array:
-	var st: Dictionary = t.st
+## what one more upgrade does: [icon, name, now, after]
+func up_lines(t: Variant) -> Array:
+	var V := form_vals(t.form, t.vow if t.vow else null)
+	var F := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(t.form, ""), 1.0)) * float(Tower.FORM_K.get(t.form, 1.0)) * float(Tower.FORM_BAL.get(t.form, 1.0))
+	var d: float = V.dmg * own_dmg(t) / F; var r: float = V.rate * own_rate(t); var g := own_range(t)
+	var e: int = t.enh
+	var x := " ×%d" % V.x if V.x > 1 else ""
 	var out := []
-	var dm: float = t.dmg_mul()
-	var fn := func(v: float) -> String: return Kit.fmt(Tower.nice_num(v)) if v >= 20 else str(roundi(v))
-	if st.get("kind") == "units":
-		var U: Dictionary = st.get("units", {})
-		out.append(["Squad", str(U.get("n", 0)) + (" · holds %d" % U.block if U.get("block") else "")])
-		out.append(["Strike", fn.call(float(U.get("dmg", 0)) * dm)])
-	elif st.get("kind") == "traps":
-		out.append(["Caltrops", fn.call(float(st.get("traps", {}).get("dmg", 0)) * dm)])
-	else:
-		out.append(["Damage", fn.call(float(st.get("dmg", 0)) * dm) + (" ×%d" % st.multi if st.get("multi") else " ×%d" % st.streams if st.get("streams") else "")])
-		if st.get("rate"):
-			var r: float = float(st.rate) * t.rate_mul() / (Tower.POSSESS_RATE if t.poss() else 1.0)
-			out.append(["Rate", (str(roundi(r)) if r >= 10 else str(snappedf(r, 0.1))) + "/s"])
-	out.append(["Range", "%d m" % roundi(t.range_()) + (" · +%d%%" % roundi(t.range_gold * 100) if t.range_gold else "")])
-	out.append(["Kills", Kit.fmt(t.kills)])
+	if V.n:
+		var n := int(t.st.get("units", {}).get("n", V.n))
+		var n1 := n + (mini(4, (e + 1) / 4) - mini(4, e / 4) if V.n <= 1 else mini(Tower.UNIT_GOLD_MAX, (e + 1) / 2) - mini(Tower.UNIT_GOLD_MAX, e / 2))
+		out.append(["t_squad", "Soldiers", str(n), str(n1)])
+	if d > 0: out.append(["rs_sword", "Damage", num(d) + x, num(d * (1 + 0.08 * (e + 1)) / (1 + 0.08 * e)) + x])
+	if r > 0: out.append(["t_rate", "Speed", num(r) + "/s", num(r * 1.1) + "/s"])
+	out.append(["t_range", "Range", num(g) + " m", num(g * (1 + minf(Tower.RANGE_GOLD_CAP, Tower.RANGE_PER_G * (e + 1))) / (1 + t.range_gold)) + " m"])
 	return out
 
-func _tile(ico: String, label: String, tip: String, cb: Callable, cls := "", key := "") -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(66, 62); b.focus_mode = Control.FOCUS_NONE; b.tooltip_text = tip
-	var col := Kit.GOLD2 if cls == "go" else Color("#9fd8ff") if cls == "spirit" else Kit.BAD if cls == "red" else Kit.PAPER
-	b.add_theme_stylebox_override("normal", Kit._box(Color(0.06, 0.045, 0.035, 0.9), Color(col, 0.35), 1, 10, Vector4(4, 4, 4, 4)))
-	b.add_theme_stylebox_override("hover", Kit._box(Color(0.14, 0.1, 0.07, 0.95), col, 1, 10, Vector4(4, 4, 4, 4)))
-	var v := Kit.vbox(1); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var ic := Kit.icon(ico, col, 24); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := Kit.rich("[center]%s%s[/center]" % [label, "  [key]%s[/key]" % key if key != "" else ""], 12); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(ic); v.add_child(l); b.add_child(v)
-	if cls == "dis": b.modulate.a = 0.5
-	b.pressed.connect(cb)
-	return b
+## what of the panel depends on the purse: only whether each price can be paid, and how much is missing while it can't
+static func _purse_key(costs: Array) -> String:
+	var g := float(Loot.gold); var s := ""
+	for c in costs: s += "y" if g >= c else str(floori(g / 5.0))
+	return s
+func panel_key(t: Variant) -> String:
+	return "%d:%d:%d:%d:%s:%s:%s:%s:%s" % [t.level, t.enh, roundi(t.dur), roundi(t.prog_pct() * 50), t.mode, t.stars, t.get("god_on"), god_ask == t, god_holder(t) != null] + \
+		_purse_key([t.enhance_cost(), t.repair_cost()] + ([float(t.god_cost())] if t.get("god") and t.has_method("god_cost") else []))
+
+func do_enhance(t: Variant) -> bool:
+	if t.enhance(): Hud.done_hint("enhance"); return true
+	Nb.sfx("deny"); return false
+
+func next_target(t: Variant) -> void:
+	t.mode = TARGET_MODES[(TARGET_MODES.find(t.mode) + 1) % TARGET_MODES.size()]; t.mode_set = true; t.target = null; Nb.sfx("ui")
 
 ## fills v with the panel for tower t; redraw() is called after any button's action
+## From the top: who it is; the free next form (or how far off it is); one more upgrade for gold; repair; whom it aims at; TITAN;
+## then the crew and squad orders, and reset last.
 func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := false) -> void:
+	v.add_theme_constant_override("separation", 10)
 	var T: Dictionary = KsData.entry("towers", t.form)
 	var V: Variant = KsData.entry("vows", t.vow) if t.vow else null
 	var bcol := Color(br_col(t.form))
-	# head: name, level pips (or vow stars), reinforcements
-	var pips := ("★".repeat(mini(10, t.stars)) + ("+%d" % (t.stars - 10) if t.stars > 10 else "")) if t.level >= 4 else "◆".repeat(t.level) + "◇".repeat(4 - t.level)
-	if t.level >= 4 and t.stars == 0: pips = "◆◆◆◆"
-	var head := Kit.hbox(10)
-	var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(56, 56); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	UI.preview.get_tex("vows" if t.vow else "towers", t.vow if t.vow else t.form, KsPicSet.to(pic))
-	var hv := Kit.vbox(0)
-	hv.add_child(Kit.hbox(6, [Kit.label(tname(t).replace("Vow of the ", "").replace("Vow of ", ""), 20), Kit.label(str(V.get("jp", "") if V else T.get("jp", "")), 15, bcol, Kit.jp)]))
-	hv.add_child(Kit.rich("[color=%s]%s[/color]%s" % ["#ffd27a" if t.level >= 4 else bcol.to_html(false), pips, "  [color=#ffd27a]+%d[/color]" % t.enh if t.enh else ""], 13))
-	hv.add_child(Kit.label(UI._card_desc(str(V.name)).replace("Vow of the ", "").replace("Vow of ", "") if V else role_of(t.form), 12, bcol))
-	head.add_child(pic); head.add_child(hv)
-	head.tooltip_text = str(V.desc if V else T.get("desc", ""))
-	v.add_child(head)
-	_god_row(t, v, redraw)
-	# 1 · the free upgrade, earned by fighting
-	var ready: bool = t.can_upgrade()
-	if t.level < 3 and ready:
-		var row := Kit.hbox(6)
-		var opts: Array = t.options()
-		for i in opts.size():
-			var id: String = opts[i]
-			var N: Dictionary = KsData.entry("towers", id)
-			var b := Kit.btn("%d  %s" % [i + 1, N.name], "", func():
-				if upgrade(t, id): Hud.done_hint("upgrade"); redraw.call(), "BtnGold", 13)
-			b.tooltip_text = "%s · %s\n%s" % [N.name, role_of(id), N.get("desc", "")]
-			row.add_child(b)
-		v.add_child(row)
-	elif t.level == 3 and ready:
-		v.add_child(Kit.btn("Swear a Vow", "m_relic", func(): close_menu(true); vows(t), "BtnRed", 15))
-	else:
-		var pct: float = t.prog_pct()
-		var xr := Kit.hbox(8)
-		xr.add_child(Kit.icon("m_xp" if t.level >= 4 else "m_ram", Kit.GOLD2, 18))
-		var pb := Kit.pbar(pct, Kit.GOLD2, 6); pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		xr.add_child(pb); xr.add_child(Kit.label("%d%%" % roundi(pct * 100), 12))
-		xr.tooltip_text = "Next vow star: fills as this tower fights" if t.level >= 4 else "Its %s is earned by KILLS: big foes count more, a hit that helps another tower's kill counts half, and in a swollen horde each kill counts for less" % ("vow" if t.level == 3 else "next form")
-		v.add_child(xr)
-	# 2 · actions as icon tiles
-	var tiles := Kit.hbox(6)
-	var ec: float = t.enhance_cost()
-	var kind: String = str(t.st.get("kind", ""))
-	var what := "more soldiers and war banners" if kind == "units" else "war banners and braziers" if kind in ["traps", "aura"] else "spirit gems and crystals" if str(t.branch) == "B" else "another barrel"
 	var gold := float(Loot.gold)
-	var enh := _tile("m_up", "[color=#ffd27a]%s[/color]" % Kit.fmt(ec), "Upgrade: +8%% damage, 10%% faster. Adds %s. Counts toward TITAN form." % what, func():
-		if t.enhance(): Hud.done_hint("enhance"); redraw.call()
-		else: Nb.sfx("deny"), "go" if gold >= ec else "dis", "G")
-	enh.set_meta("a", "enh"); tiles.add_child(enh)
+	var sz := 21 if in_menu else 18   # over the stopped game there is room for bigger letters
+	# who it is: symbol, name, tier (or vow stars), role
+	var hv := Kit.vbox(0); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_child(Kit.hbox(8, [Up.text(tname(t).replace("Vow of the ", "").replace("Vow of ", ""), sz + 8, Kit.PAPER, true), Kit.label(str(V.get("jp", "") if V else T.get("jp", "")), 17, bcol, Kit.jp)]))
+	var stars := "★".repeat(mini(5, t.stars)) + ("+%d" % (t.stars - 5) if t.stars > 5 else "")
+	var sub := Kit.hbox(10, [Up.text("◆".repeat(t.level) + "◇".repeat(4 - t.level) + (" " + stars if stars != "" else ""), sz - 1, Kit.GOLD2 if t.level >= 4 else bcol), Up.text(str(T.name) if V else role_of(t.form), sz - 1, Kit.DIM)])
+	hv.add_child(sub)
+	var head := Kit.hbox(12, [Up.emblem("s_" + str(t.vow) if t.vow else "s_" + str(t.form) if int(T.tier) > 1 else BRANCH_ICO[T.br], bcol, 80 if in_menu else 66), hv])
+	head.tooltip_text = str(V.desc if V else T.get("desc", ""))
+	head.add_child(Up.purse(gold) if in_menu else Kit.hbox(5, [Kit.icon("t_kill", Kit.DIM, 20), Up.text(Kit.fmt(t.kills), 17, Kit.DIM)]))
+	v.add_child(head)
+	# 1 · the next form: free, earned by fighting
+	var opts := Kit.hbox(6)
+	for id in (t.options() if t.level < 4 else []):
+		var ic := Kit.icon("s_" + str(id), Color(bcol, 0.9), 26); ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; opts.add_child(ic)
+	if t.can_upgrade():
+		var b := Button.new(); b.theme_type_variation = "BtnRed" if t.level == 3 else "BtnGold"; b.focus_mode = Control.FOCUS_NONE
+		var fg := Color("#fff1e6") if t.level == 3 else Color("#2a1a06")
+		for c in opts.get_children(): c.modulate = fg; c.custom_minimum_size = Vector2(32, 32)
+		var tx := Up.text("Swear its vow" if t.level == 3 else "Choose its next form", sz + 2, fg, true); tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tx.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+		Up.fill(b, Kit.hbox(10, [tx, opts, Kit.key_cap("U", 30)]), 0, Vector2(16, 12))
+		b.tooltip_text = "Free: this tower earned it by fighting"
+		b.pressed.connect(func(): close_menu(true); upgrade_choice(t))
+		b.set_meta("a", "evolve"); v.add_child(b)
+	elif t.level < 4:
+		var k: int = t.kills_left()
+		var nb := Up.next_bar("t_kill", "Vow" if t.level == 3 else "Next form", "%d more kill%s" % [k, "" if k == 1 else "s"], t.prog_pct(), Kit.GOLD2, opts, sz - 1)
+		nb.tooltip_text = "Free, earned by fighting. Big foes count more; a hit that helps another tower's kill counts half; in a swollen horde each kill counts for less."
+		v.add_child(Up.box([nb]))
+	else:
+		v.add_child(Up.box([Up.next_bar("m_xp", "Next star: +12% damage, +3% speed", "%d%%" % roundi(t.prog_pct() * 100), t.prog_pct(), Kit.GOLD2, null, sz - 1)]))
+	# 2 · one more upgrade, for gold
+	var ec: float = t.enhance_cost()
+	var gr := GridContainer.new(); gr.columns = 2 if in_menu else 1; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 3)
+	gr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gr.add_child(Up.diff("m_up", "Level", "+%d" % t.enh, "+%d" % (t.enh + 1), true, sz, sz * 4))
+	for s in up_lines(t): gr.add_child(Up.diff(s[0], s[1], s[2], s[3], true, sz, sz * 4))
+	var enh := Up.buy("Upgrade", ec, gold, func():
+		if do_enhance(t): redraw.call(), "G", 150, "c_purse", Up.COIN, sz + 1)
+	enh.set_meta("a", "enh"); enh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	enh.tooltip_text = "Each upgrade makes the next one dearer, and counts toward TITAN form"
+	v.add_child(Up.box([Kit.hbox(12, [gr, enh])], Kit.GOLD, gold >= ec))
+	# 3 · repair, only when it is hurt
 	var df: float = t.dur / maxf(1.0, t.dur_max)
 	if df < 0.999:
 		var rc: float = t.repair_cost()
-		var rep := _tile("t_wrench", "[color=#ffd27a]%s[/color]" % Kit.fmt(rc), "%sRepair to full (%d%% now). Towers also mend slowly between waves." % ["Broken! " if t.broken else "", roundi(df * 100)], func():
+		var col := Kit.BAD if t.broken else Color("#ffb35a")
+		var nb := Up.next_bar("t_wrench", "Broken: it can't fight" if t.broken else "Damaged", "%d%%" % roundi(df * 100), df, col, null, sz - 1); nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var rep := Up.buy("Repair", rc, gold, func():
 			if buy_repair(t): redraw.call()
-			else: Nb.sfx("deny"), "red" if t.broken else ("" if gold >= rc else "dis"), "R")
-		rep.set_meta("a", "rep"); tiles.add_child(rep)
+			else: Nb.sfx("deny"), "R", 150, "c_purse", Up.COIN, sz + 1)
+		rep.tooltip_text = "Towers also mend slowly between waves"
+		rep.set_meta("a", "rep"); v.add_child(Up.box([Kit.hbox(12, [nb, rep])], col, t.broken))
+	_god_row(t, v, redraw)
+	# 4 · whom it aims at
+	var kind: String = str(t.st.get("kind", ""))
+	if not kind in ["aura", "traps"]:
+		var tg := Kit.hbox(5, [Up.text("Aim at", 17, Kit.DIM)])
+		for m in TARGET_MODES:
+			var b := Up.act(TI[m] if in_menu else "", TW_[m], func(): t.mode = m; t.mode_set = true; t.target = null; Nb.sfx("ui"); redraw.call(), "", Kit.GOLD2, t.mode == m)
+			b.tooltip_text = TT[m]; tg.add_child(b)
+		tg.add_child(Kit.key_cap("T", 28))
+		v.add_child(tg)
+	# 5 · orders: go there, move the squad, its crew
 	if not in_menu:
+		var ord := Kit.hbox(6)
 		var C := Nb.node("Captain")
+		var squad := str(t.branch) == "A"
 		var tip := "Send the captain: he runs there and climbs in"
 		if C:
 			var d := Vector2(C.x - t.x, C.z - t.z).length()
 			if Nb.gv(C, "in_tower") == t and C.mode == "tower": tip = "You are in it: aim and fire"
 			elif C.mode == "down": tip = "The captain is down"
-			elif d <= float(Nb.gv(C, "hop_range", 18.0)): tip = "Lead the squad on foot" if str(t.branch) == "A" else "Leap in and fire it yourself"
-		var pos := _tile("t_squad" if str(t.branch) == "A" else "m_eye", "Lead" if str(t.branch) == "A" else "Take", tip, func():
-			if not Nb.do("Captain", "requestTower", [t, {"player": true}], false) and C and C.has_method("start_leap"): C.start_leap(t, true), "spirit", "E")
-		pos.set_meta("a", "possess"); tiles.add_child(pos)
-	# batch 38: villagers staff towers by themselves; this tile only keeps one away from this tower, or calls one back
-	if Nb.node("Villagers") and not in_menu:
-		var et: Button
-		if t.engineer != null:
-			et = _tile("t_eng", "✓", "Tower crew at work: repairs, +12% speed, +8% range, gathers gold, warns of big threats. Click to keep this tower without one (he goes to another).", func():
-				t.no_eng = true; Nb.do("Villagers", "unassign", [t]); Nb.sfx("ui"); redraw.call(), "go")
-		elif t.no_eng:
-			et = _tile("t_eng", "✕", "No engineer here (you sent him away). Click to let one come back.", func():
-				t.no_eng = false; Nb.do("Villagers", "assign", [t]); Nb.sfx("ui"); redraw.call())
-		else:
-			var idle: int = Nb.do("Villagers", "idle", [], []).size()
-			et = _tile("t_eng", "…", "An engineer is coming" if idle else "Every villager is busy at another tower. More come as the castle grows.", func(): Nb.sfx("deny"), "dis")
-		et.set_meta("a", "uneng" if t.engineer != null else "eng"); tiles.add_child(et)
-	# the squad's post: Move, then click the ground (Hud.rally_mode; Game sends the click to Units.set_rally)
-	if kind == "units" and not in_menu:
-		var on: bool = Hud.rally_mode
-		var rt := _tile("m_wave", "…" if on else "Move", "Click the ground where the squad should stand" if on else "Move the squad: then click the ground", func():
-			Hud.rally_mode = not Hud.rally_mode; Nb.sfx("ui"); redraw.call(), "go" if on else "")
-		rt.set_meta("a", "rally"); tiles.add_child(rt)
-	v.add_child(tiles)
-	# target modes
-	if not kind in ["aura", "traps"]:
-		var tg := Kit.hbox(4)
-		for m in TARGET_MODES:
-			var b := Button.new(); b.icon = Kit.tex(TI[m]); b.expand_icon = true; b.custom_minimum_size = Vector2(40, 32); b.tooltip_text = TT[m]
-			b.toggle_mode = true; b.button_pressed = t.mode == m; b.focus_mode = Control.FOCUS_NONE
-			b.add_theme_stylebox_override("normal", Kit._box(Color(0.06, 0.045, 0.035, 0.8), Color(Kit.GOLD, 0.25), 1, 8, Vector4(6, 3, 6, 3)))
-			b.add_theme_stylebox_override("pressed", Kit._box(Color(0.3, 0.22, 0.1, 0.9), Kit.GOLD2, 1, 8, Vector4(6, 3, 6, 3)))
-			b.pressed.connect(func(): t.mode = m; t.mode_set = true; t.target = null; Nb.sfx("ui"); redraw.call())
-			tg.add_child(b)
-		var tl := Kit.label("TARGET", 10, Kit.DIM); tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tg.add_child(tl); tg.add_child(Kit.key_cap("T", 28))
-		v.add_child(tg)
-	# stat icons
-	var SI := {"Damage": "rs_sword", "Strike": "rs_sword", "Caltrops": "rs_sword", "Rate": "t_rate", "Range": "t_range", "Kills": "t_kill", "Squad": "t_squad"}
-	var sr := Kit.hbox(12)
-	for s in stat_lines(t):
-		var c := Kit.hbox(4, [Kit.icon(SI.get(s[0], "m_xp"), Kit.DIM, 16), Kit.label(s[1], 13)])
-		c.tooltip_text = s[0]
-		sr.add_child(c)
-	v.add_child(sr)
-	# 3 · reset, last, with "sure?"
+			elif d <= float(Nb.gv(C, "hop_range", 18.0)): tip = "Lead the squad on foot" if squad else "Leap in and fire it yourself"
+		var pos := Up.act("t_squad" if squad else "m_eye", "Lead it" if squad else "Climb in", func():
+			if not Nb.do("Captain", "requestTower", [t, {"player": true}], false) and C and C.has_method("start_leap"): C.start_leap(t, true), "E", Color("#9fd8ff"))
+		pos.tooltip_text = tip; pos.set_meta("a", "possess"); ord.add_child(pos)
+		# the squad's post: Move, then click the ground (Hud.rally_mode; Game sends the click to Units.set_rally)
+		if kind == "units":
+			var on: bool = Hud.rally_mode
+			var rt := Up.act("m_wave", "Click the ground" if on else "Move", func(): Hud.rally_mode = not Hud.rally_mode; Nb.sfx("ui"); redraw.call(), "", Kit.GOLD2, on)
+			rt.tooltip_text = "Move the squad: then click the ground where it should stand"
+			rt.set_meta("a", "rally"); ord.add_child(rt)
+		# batch 38: villagers staff towers by themselves; this only keeps one away from this tower, or calls one back
+		if Nb.node("Villagers"):
+			var et: Button
+			if t.engineer != null:
+				et = Up.act("t_eng", "Crew", func(): t.no_eng = true; Nb.do("Villagers", "unassign", [t]); Nb.sfx("ui"); redraw.call(), "", Color("#9be37a"), true)
+				et.tooltip_text = "Its crew is at work: repairs, +12% speed, +8% range, gathers gold, warns of big threats. Click to send the crew to another tower."
+			elif t.no_eng:
+				et = Up.act("t_eng", "No crew", func(): t.no_eng = false; Nb.do("Villagers", "assign", [t]); Nb.sfx("ui"); redraw.call(), "", Kit.BAD)
+				et.tooltip_text = "You sent its crew away. Click to let one come back."
+			else:
+				var idle: int = Nb.do("Villagers", "idle", [], []).size()
+				et = Up.act("t_eng", "Crew coming" if idle else "No crew free", func(): Nb.sfx("deny"), "", Kit.DIM); et.modulate.a = 0.6
+				et.tooltip_text = "A villager is on the way" if idle else "Every villager is busy at another tower. More come as the castle grows."
+			et.set_meta("a", "uneng" if t.engineer != null else "eng"); ord.add_child(et)
+		v.add_child(ord)
+	# 6 · reset, last, with "sure?"
 	var rv: Dictionary = t.reset_value()
 	if reset_ask == t:
-		var ra := Kit.hbox(8)
-		ra.add_child(Kit.rich("[ico=m_restart] Reset this tower?%s" % (" [color=#ffd27a][b]+%d[/b][/color]" % rv.gold if rv.gold > 0 else ""), 13))
-		ra.add_child(Kit.btn("Yes", "", func(): reset_ask = null; Nb.sfx("ui"); close_menu(true); reset_choice(t), "BtnRed", 13))
-		ra.add_child(Kit.btn("No", "", func(): reset_ask = null; Nb.sfx("ui"); redraw.call(), "", 13))
-		v.add_child(ra)
+		var q := Up.para("Start this tower again on another path?%s" % (" %s gold back." % Kit.fmt(rv.gold) if rv.gold > 0 else ""), 17, Kit.PAPER)
+		v.add_child(Up.box([Kit.hbox(8, [q, Kit.btn("Yes", "", func(): reset_ask = null; Nb.sfx("ui"); close_menu(true); reset_choice(t), "BtnRed", 17),
+			Kit.btn("No", "", func(): reset_ask = null; Nb.sfx("ui"); redraw.call(), "", 17)])], Kit.SHU2, true))
 	else:
-		var rb := Kit.btn("Reset%s" % (" +%d" % rv.gold if rv.gold > 0 else ""), "m_restart", func(): reset_ask = t; Nb.sfx("ui"); redraw.call(), "", 12)
-		rb.flat = true; rb.tooltip_text = "Reset: pick a different path for this plot. You get back half the gold spent on it and keep half its XP. Asks first."
-		rb.size_flags_horizontal = Control.SIZE_SHRINK_END
+		var rb := Kit.btn("Change its path%s" % (" · %s gold back" % Kit.fmt(rv.gold) if rv.gold > 0 else ""), "m_restart", func(): reset_ask = t; Nb.sfx("ui"); redraw.call(), "", 16)
+		rb.flat = true; rb.modulate.a = 0.75; rb.focus_mode = Control.FOCUS_NONE
+		rb.tooltip_text = "Pick a different path for this plot. You get back half the gold spent on it and keep half its progress. Asks first."
+		rb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(rb)
 
 ## TITAN form (V6.2 batch 12): a progress bar to GOD_AT upgrades, then a big gold button with a "sure?", then the TITAN row.
@@ -382,38 +442,28 @@ func _god_row(t: Variant, v: VBoxContainer, redraw: Callable) -> void:
 	var on := bool(t.get("god_on")) if t.get("god_on") != null else false
 	var ok := bool(t.get("god")) if t.get("god") != null else false
 	if on:
-		var r := Kit.hbox(8, [Kit.icon("t_god", Kit.GOLD2, 22), Kit.label("TITAN", 15, Kit.GOLD2), Kit.label(god_name(t), 13)])
-		r.tooltip_text = "TITAN form: every few seconds it unleashes %s" % god_name(t)
-		v.add_child(r); return
+		var r := Kit.hbox(10, [Kit.icon("t_god", Kit.GOLD2, 30), Up.text("TITAN", 21, Kit.GOLD2, true), Up.para("%s every few seconds" % god_name(t), 17, Kit.PAPER)])
+		v.add_child(Up.box([r], Kit.GOLD2, true)); return
 	if not ok or not t.has_method("god_cost"):
-		var r := Kit.hbox(8)
-		r.add_child(Kit.icon("t_god", Kit.DIM, 18))
-		var pb := Kit.pbar(minf(1.0, float(ups) / gat), Kit.GOLD, 6); pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		r.add_child(pb); r.add_child(Kit.label("%d/%d" % [ups, gat], 12, Kit.DIM))
-		r.tooltip_text = "TITAN form can be chosen at %d upgrades (evolutions, reinforcements and vow stars). It gains a new power: %s." % [gat, god_name(t)]
-		v.add_child(r); return
+		var nb := Up.next_bar("t_god", "TITAN form: %s" % god_name(t), "%d of %d upgrades" % [ups, gat], minf(1.0, float(ups) / gat), Kit.GOLD, null, 20 if menu_t != null else 17)
+		nb.tooltip_text = "At %d upgrades (forms, gold upgrades and vow stars all count) this tower can become a TITAN: it unleashes %s every few seconds. Only one tower can be the TITAN." % [gat, god_name(t)]
+		v.add_child(Up.box([nb])); return
 	var gc: float = float(t.god_cost())
 	var other: Variant = god_holder(t)
 	if god_ask == t:
-		var a := Kit.hbox(8)
-		a.add_child(Kit.icon("t_god", Kit.GOLD2, 22))
-		var q := ("Move TITAN form here? [b]%s[/b] loses it." % tname(other)) if other else "Ascend this tower to TITAN form?"
-		var l := Kit.rich("%s [color=#ffd27a][b]%s[/b][/color]" % [q, Kit.fmt(gc)], 13); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		a.add_child(l)
-		a.add_child(Kit.btn("Yes", "", func():
+		var l := Up.para(("Move TITAN form here? %s loses it." % tname(other)) if other else "Make this tower your one TITAN?", 17, Kit.PAPER)
+		v.add_child(Up.box([Kit.hbox(8, [l, Up.buy("Yes", gc, float(Loot.gold), func():
 			god_ask = null
 			if not Nb.do("Towers", "ascend_god", [t], false): Nb.sfx("deny")
-			redraw.call(), "BtnGold", 13))
-		a.add_child(Kit.btn("No", "", func(): god_ask = null; Nb.sfx("ui"); redraw.call(), "", 13))
-		v.add_child(a); return
-	var b := Kit.btn("Ascend to TITAN  %s" % Kit.fmt(gc), "t_god", func():
+			redraw.call()), Kit.btn("No", "", func(): god_ask = null; Nb.sfx("ui"); redraw.call(), "", 17)])], Kit.GOLD2, true)); return
+	var b := Up.buy("Ascend", gc, float(Loot.gold), func():
 		if float(Loot.gold) < gc:
 			Nb.sfx("deny"); Nb.do("Hud", "toast", ["TITAN form costs %s gold" % Kit.fmt(gc)]); return
-		Nb.sfx("ui"); god_ask = t; redraw.call(), "BtnGold", 15)
+		Nb.sfx("ui"); god_ask = t; redraw.call(), "", 150)
 	b.set_meta("a", "god")
 	b.tooltip_text = "TITAN form: a new power every few seconds (%s). Only one tower can hold it.%s" % [god_name(t), ("\nMoves it from %s." % tname(other)) if other else ""]
-	if float(Loot.gold) < gc: b.modulate.a = 0.6
-	v.add_child(b)
+	var gt := Kit.vbox(0, [Up.text("TITAN form", 20, Kit.GOLD2, true), Up.para("%s every few seconds. One tower only." % god_name(t), 16, Kit.DIM)]); gt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(Up.box([Kit.hbox(12, [Kit.icon("t_god", Kit.GOLD2, 34), gt, b])], Kit.GOLD2, float(Loot.gold) >= gc))
 
 # ------------------------------------------------------------------ TowerMenu: U inside a tower (time stops, mouse free)
 func menu_target() -> Variant:
@@ -437,12 +487,13 @@ func open_menu(t: Variant = null) -> void:
 func _draw_menu() -> void:
 	if menu_t == null: return
 	if not menu_t.form: close_menu(); return
-	var v := UI.overlay(380)
+	var v := UI.overlay(860, 1000, UI.mode == "towermenu")
 	UI.mode = "towermenu"
 	render_panel(menu_t, v, _draw_menu, true)
-	v.add_child(UI.row([Kit.btn("Your gear", "m_armory", func(): close_menu(true); get_tree().paused = false; UI.openInventory(), "", 13),
-		Kit.btn("Castle  [O]", "m_castle", func(): close_menu(true); get_tree().paused = false; UI.openCastle(), "", 13)]))
-	v.add_child(Kit.rich("[center][color=#bdb19b]Time is stopped · [key]U[/key] or [key]Esc[/key] back to the fight[/color][/center]", 12))
+	v.add_child(UI.row([Kit.btn("Your gear", "m_armory", func(): close_menu(true); get_tree().paused = false; UI.openInventory(), "", 17),
+		Kit.btn("Castle  [O]", "m_castle", _to_castle, "", 17), Kit.btn("Back to the fight  [U]", "m_play", func(): close_menu(), "", 17)]))
+
+func _to_castle() -> void: close_menu(true); get_tree().paused = false; UI.openCastle()
 
 func close_menu(for_choice := false) -> void:
 	if menu_t == null: return
@@ -455,7 +506,18 @@ func close_menu(for_choice := false) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
 	if menu_t != null:
-		if ev.physical_keycode in [KEY_U, KEY_ESCAPE, KEY_Q, KEY_E]: close_menu(); Nb.sfx("ui"); get_viewport().set_input_as_handled()
+		if ev.physical_keycode in [KEY_U, KEY_ESCAPE, KEY_Q, KEY_E]: close_menu(); Nb.sfx("ui")
+		else:
+			var t: Variant = menu_t
+			match ev.physical_keycode:   # the same keys as on the field, so an upgrade never needs the mouse
+				KEY_G: do_enhance(t)
+				KEY_R:
+					if t.dur >= t.dur_max or not buy_repair(t): Nb.sfx("deny")
+				KEY_T: next_target(t)
+				KEY_O: _to_castle()
+				_: return
+			if menu_t != null: _draw_menu()
+		get_viewport().set_input_as_handled()
 		return
 	if ev.physical_keycode == KEY_U and not UI.choice_open and UI.mode == "none" and menu_target() != null:
 		var t: Variant = menu_target()

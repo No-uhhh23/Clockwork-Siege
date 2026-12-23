@@ -549,7 +549,7 @@ func _pass2(e: Foe, dt: float, o: GamePath.Out) -> void:
 	e.path.at(e.s - (sin(e.thrust_t * PI) * 0.6 if e.thrust_t > 0.0 else 0.0), e.lane + e.sep, o)
 	e.x = o.x; e.z = o.z; e.tx = o.tx; e.tz = o.tz
 	var y := o.y
-	var P := e.path
+	var P: GamePath = e.path
 	var fi := mini(P.n - 2, int(e.s / P.STEP))
 	var slope := 0.0
 	if P.y.size() == P.n:

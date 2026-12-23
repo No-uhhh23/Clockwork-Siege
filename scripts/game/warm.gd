@@ -3,7 +3,7 @@ extends Node
 ## Everything a battle will need, ready before it is needed, so no frame of the fight waits for a disk, a mesh build or a GPU
 ## read-back. Child of Game.
 ##   battle(mi)      behind the battle's load: the realm's foe kinds, shots, troops and pickups built at once
-##   on its own      sounds from boot on, then the models a tower / the castle / the next wave can turn into (Bus towerBuilt,
+##   on its own      the menus' letters and pictures and the sounds from boot on, then the models a tower / the castle / the next wave can turn into (Bus towerBuilt,
 ##                   towerUpgrade, castleUp, prep), read by Godot's loader threads; whatever is loaded is kept by its owner's cache
 ##   _draw_new()     draws one tiny copy of everything not yet seen, so its shaders are compiled then and not on the frame the first
 ##                   foe, shot or coin shows (a cold shader cache froze the first foe's frame for 1.8 s on an RTX 3060 Ti)
@@ -30,7 +30,8 @@ func _ready() -> void:
 	Bus.on("towerUpgrade", func(t = null, _b = null, _c = null): tower(t))
 	Bus.on("castleUp", func(_a = null, _b = null, _c = null): castle())
 	Bus.on("prep", func(_w = null, wd = null, _c = null): wave(wd); captain())
-	if DisplayServer.get_name() != "headless" or OS.get_cmdline_user_args().has("--warm"): _sounds()   # (nobody hears a headless sim)
+	if DisplayServer.get_name() != "headless" or OS.get_cmdline_user_args().has("--warm"):   # (nobody hears or sees a headless sim)
+		_menus(); _sounds()
 
 func want(path: String, then: Callable, first := false) -> void:
 	if _seen.has(path): return
@@ -39,6 +40,7 @@ func want(path: String, then: Callable, first := false) -> void:
 	else: _q.append([path, then])
 
 func _process(dt: float) -> void:
+	if _abc: _letters()
 	if hold: pass
 	elif _msaa.size():
 		var ms: int = _msaa.pop_front()
@@ -117,6 +119,30 @@ func _draw_tower() -> void:
 func drawn() -> bool: return _msaa.is_empty() and _shown.is_empty()
 
 func idle() -> bool: return _q.is_empty() and _busy.is_empty()
+
+## A letter is drawn into its font's picture the first time a size of it shows, and an icon is read from disk: a menu's worth of
+## both made its first opening a long frame. Every size the menus use is written once, a size a frame, out of sight.
+const ABC_SIZES := [14, 15, 16, 17, 18, 20, 22, 26, 28, 48]
+var _abc: Label
+var _abc_i := 0
+
+func _menus() -> void:
+	for d: String in ["res://assets/ui/icons/", "res://assets/ui/keys/"]:
+		for f in ResourceLoader.list_directory(d):
+			if f.ends_with(".svg"): want(d + f, func(t): Kit.keep(d, f.get_basename(), t))
+	Kit.make_theme()
+	_abc = Label.new()
+	var s := "·×◆◇–—’“”…↑↓"
+	for c in range(33, 127): s += String.chr(c)
+	_abc.text = s; _abc.position = Vector2(-20000, -20000); _abc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_abc)
+
+func _letters() -> void:
+	if _abc_i >= ABC_SIZES.size() * 2:
+		_abc.queue_free(); _abc = null; return
+	_abc.add_theme_font_override("font", Kit.serif_b if _abc_i % 2 else Kit.serif)
+	_abc.add_theme_font_size_override("font_size", ABC_SIZES[_abc_i / 2])
+	_abc_i += 1
 
 func _sounds() -> void:
 	for d: String in ["res://assets/sfx/", "res://assets/sfx/world/", "res://assets/sfx/weapons/", "res://assets/sfx/loops/", "res://assets/sfx/koto/", "res://assets/music/stings/"]:

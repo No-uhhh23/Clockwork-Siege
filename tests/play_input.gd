@@ -190,7 +190,15 @@ func t_menus() -> void:
 	await key("u"); await secs(0.2); ok(U.mode == "none" and not paused and C.ctl, "U closes it"); ok(await turns(), "view turns")
 	if W.plots[0].tower == null: await beside(W.plots[0]); await key("e"); await pick(3)
 	await beside(W.plots[0]); await key("u"); await secs(0.3); ok(U.mode in ["towermenu", "choice"], "U beside a tower: that tower's menu"); await shot("u_tower")
+	var ut: Variant = W.plots[0].tower
+	if U.mode == "towermenu":
+		var e0: int = ut.enh; var m0: String = ut.mode
+		await key("g"); await secs(0.2); ok(ut.enh == e0 + 1 and U.mode == "towermenu", "G in it: one level up")
+		await key("t"); await secs(0.2); ok(ut.mode != m0, "T: aims at others")
 	await key("u"); await secs(0.2); ok(U.mode == "none" and not paused, "U closes it"); ok(await turns(), "view turns")
+	await stand(0.0, root.get_node("Castle").wall_r() + 2, 0, 0); await key("e"); await secs(0.3)
+	var g0: int = ut.enh; await key("g"); await secs(0.2); ok(C.in_castle() and ut.enh == g0 + 1, "G in the castle: every tower one level up")
+	await key("e"); await secs(0.3); ok(C.ctl, "and out")
 	for q in [["o", "castle"], ["i", "weapons"]]:
 		await key(q[0]); await secs(0.2); ok(U.mode == q[1], q[0] + " opens " + q[1]); await key(q[0]); await secs(0.2); ok(U.mode == "none", "and closes it"); ok(await turns(), "view turns")
 	await key("Escape"); ok(U.mode == "pause", "Esc pauses"); await key("Escape"); ok(U.mode == "none" and await turns(), "and resumes, view turns")
