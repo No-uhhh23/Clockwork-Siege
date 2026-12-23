@@ -580,24 +580,29 @@ func repair_perim() -> void:
 			s.hp = s.max
 	view.sync_perim()
 
+## a foe bends toward a breach (hole_k, a step) in half a second: at once, it skipped 2 m sideways when a wall fell or it reached the next section
+const HOLE_EASE := 0.06
+
 ## how much farther out than the old fixed wall a ram stops: at an outer wall section, or at the castle wall
 func _thru(e: Foe, base: float) -> float:
 	var wl := _sys("Walls")
 	var sw: float = e.path.L - e.wall_off - base
-	e.hole_k = clampf(1.0 - (sw - e.s) / 10.0, 0.0, 1.0)
+	e.hole_k = move_toward(e.hole_k, clampf(1.0 - (sw - e.s) / 10.0, 0.0, 1.0), HOLE_EASE)
 	if e.s >= sw - 0.3: e.in_hole = true
 	return wl.keep_off()
 
 func stop_off(e: Foe) -> float:
 	var base := _wr - R_WALL
 	var wl := _sys("Walls")
-	if e.in_hole and wl: return wl.keep_off()
+	if e.in_hole and wl:
+		if e.hole_k < 1.0: e.hole_k = move_toward(e.hole_k, 1.0, HOLE_EASE)
+		return wl.keep_off()
 	var hole := false
 	var si := -1   # the section this foe faces (once a step per foe: this runs for every foe every step)
 	if wl and not e.kite and not e.boss and not e.brute and not e.train and float(e.def.get("rad", 1)) * e.scale <= WALLSEG.big and wl.segs.size():
 		si = sec_idx(atan2(e.z, e.x))
 		hole = wl.hole(si)
-	if not hole: e.hole_k = 0.0
+	if not hole and e.hole_k > 0.0: e.hole_k = move_toward(e.hole_k, 0.0, HOLE_EASE)
 	if e.kite or e.past_outer or sec.is_empty(): return _thru(e, base) if hole else base
 	if si < 0: si = sec_idx(atan2(e.z, e.x))
 	var s: Dictionary = sec[si]

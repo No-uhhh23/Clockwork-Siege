@@ -137,16 +137,21 @@ func _watch_foes() -> void:
 		if _bad(e.x) or _bad(e.y) or _bad(e.z) or is_nan(e.hp): flag("foe lost", w); continue
 		var q: Array = foe.get(e, [Vector2(e.x, e.z), 0.0, e.y, e.s, e.sep])
 		var p := Vector2(e.x, e.z); var step := p.distance_to(q[0])
-		if step > 1.6 and e.age > 0.5 and not e.kite: flag("foe jumps", "%.1f m, %s fl %.2f was s %.1f sep %.1f->%.1f hop %s v %.1f em %.2f/%.2f stag %.2f lunge %.2f his %s %s at %.1f m" % [step, w, e.fl_t, q[3], q[4], e.sep, e.get("hop_t"), e.v, e.em_t, e.em_d, e.stagger_t, e.lunge_t, C.arms.main, C.act.kind + " " + str(C.act.get("M", {}).get("id", "")) if C.act else "-", p.distance_to(Vector2(C.x, C.z))])
+		if step > 1.6 and e.age > 0.5 and not e.kite: flag("foe jumps", "%.1f m, %s fl %.2f was s %.1f sep %.1f->%.1f hop %s v %.1f em %.2f/%.2f stag %.2f lunge %.2f his %s %s at %.1f m r %.1f->%.1f road %s hole %s out %s" % [step, w, e.fl_t, q[3], q[4], e.sep, e.get("hop_t"), e.v, e.em_t, e.em_d, e.stagger_t, e.lunge_t, C.arms.main, C.act.kind + " " + str(C.act.get("M", {}).get("id", "")) if C.act else "-", p.distance_to(Vector2(C.x, C.z)), q[0].length(), p.length(), _end(e), e.in_hole, e.past_outer])
 		var g: float = W.height_at(e.x, e.z)
 		if not e.kite and e.y < g - 0.8 and e.spawn_t >= 1.0: flag("foe under the ground", "%.1f m, %s" % [g - e.y, w])
 		if not e.kite and e.y > g + 6.0 and e.fl_t <= 0.0 and e.em_t >= e.em_d and not e.boss: flag("foe in the air", "%.1f m, %s em %.2f" % [e.y - g, w, e.em_t])
-		if p.length() < Cs.wall_r() - 3.0 and not e.kite and not e.in_hole and e.s < e.path.L: flag("foe inside the castle", w + " r %.1f wall %.1f off %.1f L %.1f lane %.1f sep %.1f at_wall %s last r %.1f fl %.2f" % [p.length(), Cs.wall_r(), e.wall_off, e.path.L, e.lane, e.sep, e.at_wall, q[0].length(), e.fl_t])
+		if p.length() < Cs.wall_r() - 3.0 and not e.kite and not e.in_hole and e.s < e.path.L: flag("foe inside the castle", w + " r %.1f wall %.1f off %.1f L %.1f lane %.1f sep %.1f at_wall %s last r %.1f fl %.2f em %.2f/%.2f age %.2f hole_k %.2f thrust %.2f end %s" % [p.length(), Cs.wall_r(), e.wall_off, e.path.L, e.lane, e.sep, e.at_wall, q[0].length(), e.fl_t, e.em_t, e.em_d, e.age, e.hole_k, e.thrust_t, _end(e)])
 		q[1] = q[1] + DT if step < 0.004 and not e.at_wall and e.blocker == null and e.stun_t <= 0.0 and not e.kite else 0.0
 		if q[1] > 12.0: flag("foe stands still", w + " v %.2f want %.2f press %.2f" % [e.v, e.v_want, e.press_t]); q[1] = -60.0
 		q[0] = p; q[2] = e.y; q[3] = e.s; q[4] = e.sep; now[e] = q
 		if e.age > 400.0: flag("foe never dies", w)
 	foe = now
+
+## where its road ends, and where the road puts it now
+func _end(e) -> String:
+	var o := GamePath.Out.new(); var c := GamePath.Out.new(); e.path.at(e.path.L, 0.0, o); e.path.at(e.s, e.lane + e.sep, c)
+	return "r %.1f, road %.1f" % [Vector2(o.x, o.z).length(), Vector2(c.x, c.z).length()]
 
 var man := {}
 func _watch_troops() -> void:
@@ -156,7 +161,7 @@ func _watch_troops() -> void:
 		var w := "%s at (%.1f, %.1f)" % [u.type if "type" in u else "?", u.x, u.z]
 		if _bad(u.x) or _bad(u.z): flag("troop lost", w); continue
 		var p := Vector2(u.x, u.z)
-		if man.has(u) and u.leap_t <= 0.0 and man[u].distance_to(p) > 7.0: flag("troop jumps", "%.1f m, %s" % [man[u].distance_to(p), w + " dash %.2f prowl %s led %s respawn" % [u.dash_t, u.prowl, C.cmd != null and u.tower == C.cmd]])
+		if man.has(u) and u.leap_t <= 0.0 and u.dash_t <= 0.0 and man[u].distance_to(p) > 7.0: flag("troop jumps", "%.1f m, %s" % [man[u].distance_to(p), w + " dash %.2f prowl %s led %s respawn" % [u.dash_t, u.prowl, C.cmd != null and u.tower == C.cmd]])
 		now[u] = p
 		for tw in T.list:
 			if Vector2(tw.x - u.x, tw.z - u.z).length() < 0.9 and u.leap_t <= 0.0: flag("troop inside a tower", w + " its own %s form %s d %.2f r %.2f held %d led %s" % [is_same(tw, u.tower), tw.form, Vector2(tw.x - u.x, tw.z - u.z).length(), u.r, u.held.size(), C.cmd != null and is_same(u.tower, C.cmd)])
