@@ -98,8 +98,11 @@ static func _add(name: String, send: String, fx: Array) -> void:
 
 ## Volume and bus of a player that may be sounding: ALWAYS through these two (and fading() for a tween), never p.volume_db = / p.bus =.
 ## Godot 4.8 crashes otherwise, rarely (its issue 124217): each change frees the playing sound's old volumes about a frame later without asking
-## whether the sound thread is still copying them. When that thread was held up just there, the heap was corrupted. So settle() (Sfx, first
-## thing each frame) takes the sound thread's lock once after a change: whatever it was copying is finished before Godot frees it.
+## whether the sound thread is still copying them. When that thread was held up just there, the heap was corrupted. So after a change the
+## sound thread's lock is taken once: whatever it was copying is finished before Godot frees it (at the end of the next frame).
+## A small thread does the taking: with sixty sounds playing a mix holds the lock for milliseconds, and a frame that asked for it itself
+## stood still that long (10-20 ms in the cloud, in every big fight). settle_ask() = first and last thing in a frame (Sfx): asks if anything
+## changed; settle_wait() = the last thing in the next frame: by then it is nearly always long done.
 ## Setting them before play(), on a player that is not sounding, is safe as it is.
 static var _touched := false
 static var _fades: Array[Tween] = []
@@ -119,13 +122,38 @@ static func fading(tw: Tween) -> Tween:
 	_fades.append(tw)
 	return tw
 
-static func settle() -> void:
+static var _asker: Thread
+static var _ask := Semaphore.new()
+static var _got := Semaphore.new()
+static var _owed := 0
+static var _ask_end := false
+
+static func settle_start() -> void:
+	if _asker: return
+	_ask_end = false; _owed = 0
+	_asker = Thread.new()
+	_asker.start(func() -> void:
+		while true:
+			_ask.wait()
+			if _ask_end: return
+			AudioServer.lock(); AudioServer.unlock()
+			_got.post())
+
+static func settle_stop() -> void:
+	if _asker == null: return
+	_ask_end = true; _ask.post()
+	_asker.wait_to_finish(); _asker = null
+
+static func settle_ask() -> void:
 	if not _fades.is_empty():
 		_touched = true
 		_fades = _fades.filter(func(t: Tween) -> bool: return t.is_valid())
-	if not _touched: return
+	if not _touched or _asker == null: return
 	_touched = false
-	AudioServer.lock(); AudioServer.unlock()
+	_owed += 1; _ask.post()
+
+static func settle_wait() -> void:
+	while _owed > 0: _got.wait(); _owed -= 1
 
 static func set_bus_lin(name: String, lin: float) -> void:
 	var i := AudioServer.get_bus_index(name)
