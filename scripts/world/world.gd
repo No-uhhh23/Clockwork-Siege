@@ -594,7 +594,7 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	mi.name = g.name
 	mi.mesh = m
 	var mat := ShaderMaterial.new()
-	mat.shader = GROUND_SHADER; mat.render_priority = 1
+	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
 	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat); mat.set_shader_parameter("water_y", water_y)
 	var pd := []; for i in 6: pd.append(Vector4(lakes[i][0], lakes[i][1], lakes[i][2], 0) if i < lakes.size() else Vector4.ZERO)

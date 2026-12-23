@@ -1944,8 +1944,9 @@ Pictures: project files port/world2/menus/.
 ## The second 100: land, water, plants, sky
 - **The jungle's horizon**: low hills (half the ring's points) with 20 families of limestone towers standing in them (`peaks.gd _karst`: pale cliffs, woods painted
   on crowns and ledges as low land). `peaks.gd -- --only=<region>` rebuilds one ring.
-- **No ink on the ground**: `ks_ground` is drawn last of the solid things (render_priority 1) and marks its pixels in the stencil (1); `ink.gdshader` skips them.
-  A line on the ground only ever came from a hill's own crest. Things standing on the ground keep theirs.
+- **Open: the thin dark line along the foot of the hills** (the ink of a hill's own crest). It goes away when `ks_ground` marks its pixels (`stencil_mode write, compare_always, 1;`,
+  `render_priority` 1) and `ink.gdshader` skips them (`stencil_mode read, compare_not_equal, 1;`): commit 93557ae. Left out: 8% dearer in software Vulkan (645 to 700 ms) and never
+  timed on a real card, where a stencil write is normally close to free. Time it on one, then put it in.
 - **Compatibility renderer**: a MultiMesh with custom data but no `use_colors` gets the custom data multiplied into `COLOR`. This made the meadow black and
   white there. The meadow keeps its blade data in UV2, the birds send white; a new instanced shader that reads `COLOR` must do one or the other.
 - **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) inside the same round as before; beds, cracks, lichen are `ks_rock`'s.
