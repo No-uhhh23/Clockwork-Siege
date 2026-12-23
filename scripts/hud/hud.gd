@@ -12,6 +12,7 @@ extends CanvasLayer
 
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+const Up := preload("res://scripts/ui/up.gd")
 
 const BOSS_BARS := 3
 const HudEvents := preload("res://scripts/hud/hud_events.gd")
@@ -231,8 +232,12 @@ func build() -> void:
 	root.add_child(poss)
 	guide = preload("res://scripts/hud/guide.gd").new()
 	root.add_child(guide)
-	panel = Kit.panel(330); panel.visible = false
-	_anchor(panel, 1, 0.5, -18, 0); panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN; panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel = Kit.panel(480); panel.visible = false   # it stands on the minimap and grows up
+	_anchor(panel, 1, 1, -18, -262); panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN; panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var pb: StyleBoxFlat = Kit.sbox(panel); pb.content_margin_left = 18; pb.content_margin_right = 18; pb.content_margin_top = 14; pb.content_margin_bottom = 12; panel.add_theme_stylebox_override("panel", pb)
+	panel.resized.connect(func():   # taller than the room above the minimap (a big Interface size): drawn smaller, still standing on it
+		var k := minf(1.0, (root.size.y - 262 - 66) / maxf(1.0, panel.size.y))
+		panel.pivot_offset = panel.size; panel.scale = Vector2(k, k))
 	root.add_child(panel)
 	built = true
 	title_card()
@@ -618,21 +623,18 @@ func _update_bar() -> void:
 		b.pressed.connect(func(): select(tw))
 		tbar.add_child(b)
 
-var _panel_of: Variant = null   # what the panel was last built for, and when
-var _panel_ms := 0
 ## the selection panel: a tower (name, tier, stats, upgrade/repair) or the castle
 func _update_panel() -> void:
 	if sel == null and Nb.do("Captain", "in_castle", [], false): sel = "castle"   # inside, the castle's menu is what is left when a tower is let go
-	var key := str(sel) + str(floori(float(Nb.v("Loot", "gold", 0)) / 5.0))
+	var key := str(sel)
 	if sel is String and sel == "castle": key += _castle_key()
-	if sel is Object and sel.get("form") and sel is Tower: key += "%d:%d:%d:%d:%s" % [sel.level, sel.enh, roundi(sel.dur), roundi(sel.prog_pct() * 50), sel.mode] + ":%s:%s:%s:%s" % [sel.stars, sel.get("god_on"), UI.tw.god_ask == sel, UI.tw.god_holder(sel) != null] + ":%s:%s:%s:%d" % [rally_mode, sel.engineer != null, sel.no_eng, Nb.do("Villagers", "idle", [], []).size()]
+	if sel is Object and sel.get("form") and sel is Tower: key += UI.tw.panel_key(sel) + ":%s:%s:%s:%d" % [rally_mode, sel.engineer != null, sel.no_eng, Nb.do("Villagers", "idle", [], []).size()]
 	if sel == null:
 		panel.visible = false; _c.erase("panel"); return
 	if _c.get("panel") == key: return
-	# in a surge gold and the walls' health change on every frame, and building the panel costs 5-10 ms: it follows them four times
-	# a second. A pick or a purchase (they erase "panel") shows at once. Not under a held button either: its click would be lost
-	if _c.has("panel") and is_same(_panel_of, sel) and (Time.get_ticks_msec() - _panel_ms < 250 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)): return
-	_panel_of = sel; _panel_ms = Time.get_ticks_msec()
+	if _c.has("panel") and panel.visible and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and panel.get_global_rect().has_point(panel.get_global_mouse_position()): return   # a button half pressed is not taken away
+	if _c.has("panel") and Time.get_ticks_msec() - int(_c.get("panel_t", 0)) < 250: return   # gold pours in during a surge: at most four redraws a second (a click erases "panel" and shows at once)
+	_c.panel_t = Time.get_ticks_msec()
 	_c.panel = key
 	Kit.clear(panel)
 	var v := Kit.vbox(8)
@@ -657,113 +659,138 @@ func _castle_key() -> String:
 	var C := Nb.node("Castle")
 	if C == null: return ""
 	var W := Nb.node("Walls")
-	return "|%d:%d:%s:%d:%d:%s:%d:%s" % [ceili(float(Nb.v("Battle", "gate", 0.0))), C.stage(), Save.settings().get("autoWave"), W.holes().size() if W else 0,
-		C.keep_tier(), C.P.keep.get("tree"), Nb.do("Towers", "bulk", ["all"], {}).get("list", []).size(), JSON.stringify(C.P.get("asc", {})) + str(C.P.get("buffs", {}))]
+	# the purse counts only as "can it be paid" and, while it can't, how much is missing; the prices are asked again when it has moved
+	var gk := floori(float(Nb.v("Loot", "gold", 0.0)) / 5.0)
+	var A: Dictionary = Nb.do("Towers", "bulk", ["all"], {})
+	var ck := "%d:%s:%s:%s" % [gk, A.get("cost"), C.P.get("shop"), W.holes().size() if W else 0]
+	if _c.get("castle_ck") != ck:
+		_c.castle_ck = ck
+		var costs := [float(A.get("cost", 0)), float(Nb.do("Towers", "bulk", ["low"], {}).get("cost", 0)), float(W.cost()) * W.holes().size() if W else 0.0]
+		_c.castle_gk = UI.tw._purse_key(costs) + ":%s" % [_shop_now(C)]
+	return "|%d:%d:%d:%d:%s:%s:%s:%d" % [ceili(float(Nb.v("Battle", "gate", 0.0))), C.stage(), W.holes().size() if W else 0,
+		C.keep_tier(), C.P.keep.get("tree"), _c.castle_gk + str(A.get("cost")), JSON.stringify(C.P.get("asc", {})) + str(C.P.get("buffs", {})), int(Nb.v("Battle", "ascDue", 0))]
 
-## V6.2 Hud.renderCastlePanel: the castle's stage and integrity, auto-skip, reinforce all towers, the upgrades menu, the wall's
-## breaches, progress to the next tier, the keep's weapon, what has been raised, the permanent buffs, villagers, works
+## [how many castle upgrades can be bought now, what the cheapest costs]
+func _shop_now(C: Node) -> Array:
+	if not C.has_method("shop_open"): return [0, 0.0]
+	var g := float(Nb.v("Loot", "gold", 0.0)); var n := 0; var lo := INF
+	for k in KsData.table("shop_order"):
+		if k in ["posts", "offering"] or not C.SHOP.has(k) or not C.shop_open(k): continue
+		var c := float(C.shop_cost(k)); lo = minf(lo, c)
+		if g >= c: n += 1
+	return [n, lo]
+
+## every tower one level up (the panel's big button, and G in the castle menu)
+func upgrade_all(which := "all") -> void:
+	var c := float(Nb.do("Towers", "bulk", [which], {}).get("cost", 0))
+	if Nb.do("Towers", "bulk_up", [which], 0):
+		_c.erase("panel")
+		if which == "all": Bus.emit("upgradedAll")
+	else: Nb.sfx("deny"); toast("Needs %s gold" % Kit.fmt(c) if c > 0 else "No towers yet")
+
+## The castle's menu. From the top: its health; a breach, if there is one; every tower up a level (the reason to come here); the
+## castle's own upgrades; the keep's weapon; what it grows into next; what it has gained so far
 func castle_panel(v: VBoxContainer) -> void:
 	var C := Nb.node("Castle")
+	v.add_theme_constant_override("separation", 10)
 	var st := UI.castle_stage()
 	var L: Dictionary = UI.CASTLE_LV[UI.stage_tier(st)]
-	v.add_child(Kit.hbox(8, [Kit.icon("m_castle", Kit.GOLD2, 30), Kit.vbox(0, [Kit.label(L.name, 20), Kit.label("Castle stage %d of %d" % [st, UI.STAGE_MAX], 12, Kit.DIM)])]))
 	var gate := float(Nb.v("Battle", "gate", 100.0)); var gmax := maxf(1.0, float(Nb.v("Battle", "gateMax", 100.0)))
-	var gb := Kit.pbar(gate / gmax, Color("#6fd08a"), 8); gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	v.add_child(Kit.hbox(8, [gb, Kit.label(str(ceili(gate)), 14)]))
+	var hv := Kit.vbox(4, [Up.text(L.name, 25, Kit.PAPER, true), Kit.pbar(gate / gmax, Color("#6fd08a") if gate > gmax * 0.35 else Kit.BAD, 9)]); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_child(Up.text("Health %s of %s" % [Kit.fmt(ceilf(gate)), Kit.fmt(gmax)], 17, Kit.DIM))
+	v.add_child(Kit.hbox(12, [Up.emblem("m_castle", Kit.GOLD2, 66), hv]))
 	var live: bool = Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false)
 	var gold := float(Nb.v("Loot", "gold", 0.0))
-	if live:   # batch 16: auto-skip the break, right here where you spend the break
-		var on := bool(Save.settings().get("autoWave"))
-		var ab := CheckButton.new(); ab.text = "Auto-skip the break"; ab.button_pressed = on; ab.focus_mode = Control.FOCUS_NONE
-		ab.add_theme_font_size_override("font_size", 15); Kit.key_on(ab, "J")
-		ab.tooltip_text = "The next wave starts by itself after a short breath (you still get the early-call bonus)"
-		ab.toggled.connect(func(x): Nb.do("Battle", "setAuto", [x]); Nb.sfx("ui"); _c.erase("panel"))
-		ab.set_meta("a", "auto"); v.add_child(ab)
-		# batch 26: reinforce every tower at once, or just the weakest so they catch up
-		var A: Dictionary = Nb.do("Towers", "bulk", ["all"], {})
-		if A.get("list", []).size():
-			var Lo: Dictionary = Nb.do("Towers", "bulk", ["low"], {})
-			var row := Kit.hbox(6)
-			var ua := Kit.btn("Upgrade all  %s" % Kit.fmt(A.cost), "m_up", func():
-				if Nb.do("Towers", "bulk_up", ["all"], 0):
-					_c.erase("panel")
-					Bus.emit("upgradedAll")
-				else: Nb.sfx("deny"); toast("Needs %s gold" % Kit.fmt(A.cost)), "BtnGold" if gold >= A.cost else "", 13)
-			ua.tooltip_text = "Reinforce every tower once (+1 each): +8% damage and 10% faster per step"
-			ua.set_meta("a", "upall"); row.add_child(ua)
-			if Lo.get("list", []).size():
-				var ul := Kit.btn("Catch up  %s" % Kit.fmt(Lo.cost), "m_up", func():
-					if Nb.do("Towers", "bulk_up", ["low"], 0): _c.erase("panel")
-					else: Nb.sfx("deny"); toast("Needs %s gold" % Kit.fmt(Lo.cost)), "BtnGold" if gold >= Lo.cost else "", 13)
-				ul.tooltip_text = "Reinforce only the towers at the lowest level (+%d) so they catch up with the rest" % A.lo
-				ul.set_meta("a", "uplow"); row.add_child(ul)
-			v.add_child(Kit.label("TOWERS · %d standing · %s" % [A.list.size(), "levels +%d to +%d" % [A.lo, A.hi] if A.hi > A.lo else "all at +%d" % A.lo], 11, Kit.DIM))
-			v.add_child(row)
-	# batch 37b: the workshop lives in the Castle Upgrades menu (O)
-	var aff := 0
-	if C and C.has_method("shop_open"):
-		for k in KsData.table("shop_order"):
-			if C.SHOP.has(k) and C.shop_open(k) and gold >= C.shop_cost(k): aff += 1
-	var cu := Kit.btn("Castle upgrades  [O]", "m_castle", func(): Nb.do("UI", "openCastle"), "BtnGold" if aff else "", 14)
-	cu.tooltip_text = "%s · walls, guns, towers and treasury: permanent upgrades that never run out" % ("%d you can afford now" % aff if aff else "%d bought" % int(Nb.do("Castle", "shop_total", [], 0)))
-	cu.set_meta("a", "castup"); v.add_child(cu)
 	var W := Nb.node("Walls")
 	if W and live and W.holes().size():   # batch 37b
 		var H: Array = W.holes(); var c := float(W.cost()) * H.size()
-		var rb := Kit.btn("Rebuild the wall  %s" % Kit.fmt(c), "c_masonry", func():
+		var rb := Up.buy("Rebuild", c, gold, func():
 			if W.rebuild_all(): _c.erase("panel")
-			else: Nb.sfx("deny"), "BtnRed" if gold >= c else "", 13)
-		rb.tooltip_text = "%d breach%s · foes pour through. Wall up every breach at once. Engineers also mend breaches slowly during a wave." % [H.size(), "es" if H.size() > 1 else ""]
-		rb.set_meta("a", "rebuild"); v.add_child(rb)
+			else: Nb.sfx("deny"), "", 150)
+		rb.tooltip_text = "Walls up every breach at once. Engineers also mend breaches slowly during a wave."
+		rb.set_meta("a", "rebuild")
+		var tx := Kit.vbox(0, [Up.text("%d breach%s" % [H.size(), "es" if H.size() > 1 else ""], 20, Kit.PAPER, true), Up.para("Foes pour through", 17)]); tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(Up.box([Kit.hbox(12, [Kit.icon("c_masonry", "#ff8a6a", 34), tx, rb])], Kit.BAD, true))
+	if live:
+		# batch 26: reinforce every tower at once, or just the weakest so they catch up
+		var A: Dictionary = Nb.do("Towers", "bulk", ["all"], {})
+		if A.get("list", []).size():
+			var n: int = A.list.size()
+			var ua := Up.buy("Upgrade all", A.cost, gold, func(): upgrade_all(), "G")
+			ua.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ua.tooltip_text = "Every tower goes up one level"
+			ua.set_meta("a", "upall")
+			var tx := Up.text("Your tower" if n == 1 else "Your %d towers" % n, 20, Kit.PAPER, true); tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var kids := [Kit.hbox(8, [Kit.icon("b_towers", Kit.GOLD2, 26), tx, Up.text("levels +%d to +%d" % [A.lo, A.hi] if A.hi > A.lo else "level +%d" % A.lo, 17, Kit.DIM)]),
+				Kit.hbox(16, [Up.diff("rs_sword", "Damage", "", "+8%"), Up.diff("t_rate", "Speed", "", "+10%"), Up.text("each", 17, Kit.DIM)]), ua]
+			var Lo: Dictionary = Nb.do("Towers", "bulk", ["low"], {})
+			if Lo.get("list", []).size():
+				var ul := Up.buy("", Lo.cost, gold, func(): upgrade_all("low"), "", 130)
+				ul.set_meta("a", "uplow"); ul.focus_mode = Control.FOCUS_NONE
+				kids.append(Kit.hbox(10, [Up.para("Only the %s at +%d, to catch up" % ["one" if Lo.list.size() == 1 else "%d" % Lo.list.size(), A.lo], 17), ul]))
+			v.add_child(Up.box(kids, Kit.GOLD, gold >= A.cost))
+		else: v.add_child(Up.box([Kit.rich("No towers yet. On the field, stand on a glowing plot and press [key]E[/key]", 17, Kit.DIM)]))
+	# batch 37b: the workshop lives in the Castle Upgrades menu (O)
+	var now: Array = _shop_now(C) if C else [0, 0.0]
+	var cu := Button.new(); cu.focus_mode = Control.FOCUS_NONE
+	var ct := Kit.vbox(0, [Up.text("Castle upgrades", 20, Kit.PAPER, true), Up.text("%d you can buy now" % now[0] if now[0] else "The cheapest costs %s" % Kit.fmt(now[1]), 17, Up.GOOD if now[0] else Kit.DIM)]); ct.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Up.fill(cu, Kit.hbox(12, [Kit.icon("cu_walls", Kit.GOLD2, 34), ct, Kit.key_cap("O", 30)]), 0, Vector2(14, 9))
+	cu.pressed.connect(func(): Kit.click(func(): Nb.do("UI", "openCastle")))
+	cu.tooltip_text = "Walls, guns, towers and treasury: bought once, yours in every realm"
+	cu.set_meta("a", "castup"); v.add_child(cu)
 	if C == null: return
-	# progress to the next tier
-	var nt := -1
-	for a in C.TIER_AT: if a > st: nt = a; break
-	var pr := Kit.pbar(float(st - 1) / (UI.STAGE_MAX - 1), Kit.GOLD2, 5); pr.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	v.add_child(Kit.hbox(8, [pr, Kit.label("◆ %d relics%s" % [C.P.relics.size(), " · %d more to a %s" % [nt - st, UI.CASTLE_LV[UI.stage_tier(nt)].name] if nt > 0 else " · the castle is complete"], 11, Kit.DIM)]))
 	# the keep's weapon
 	var T: int = C.keep_tier()
 	var tree: Variant = C.P.keep.get("tree")
 	if T >= 1 and tree != null and C.KEEP_TREES.has(tree):
 		var D: Dictionary = C.KEEP_TREES[tree]
-		var mb := Kit.btn("Man it  [R]", "", func(): Nb.do("Keep", "enter"), "BtnSpirit", 13)
-		mb.tooltip_text = str(D.get("sync", "")); mb.set_meta("a", "man")
-		var kv := Kit.vbox(0, [Kit.label(str(Nb.do("Keep", "tier_name", [], D.get("name", ""))), 15), Kit.label("◆".repeat(T) + "◇".repeat(5 - T), 11, Color(D.get("col", "#9fdcff")))])
+		var mb := Kit.btn("Man it  [R]", "", func(): Nb.do("Keep", "enter"), "BtnSpirit", 17)
+		mb.tooltip_text = str(D.get("sync", "")); mb.set_meta("a", "man"); mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var kv := Kit.vbox(0, [Up.text(str(Nb.do("Keep", "tier_name", [], D.get("name", ""))), 19, Kit.PAPER, true), Up.text("◆".repeat(T) + "◇".repeat(5 - T), 16, Color(D.get("col", "#9fdcff")))])
 		kv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_child(Kit.hbox(8, [Kit.icon(D.get("ico", "b_keep"), Color(D.get("col", "#9fdcff")), 26), kv, mb]))
+		var kk := [Kit.hbox(10, [Kit.icon(D.get("ico", "b_keep"), Color(D.get("col", "#9fdcff")), 34), kv, mb])]
 		if C.has_method("offer_switch"):
 			var sc := float(Nb.do("Castle", "switch_cost", [], 0))
-			var sw := Kit.btn("Switch build  %s" % (Kit.fmt(sc) if sc > 0 else "· free before wave 1"), "m_restart", func():
-				if not Nb.do("Castle", "offer_switch", [], false): Nb.sfx("deny"); toast("Switching the keep’s build costs %s gold" % Kit.fmt(sc)), "", 12)
-			sw.set_meta("a", "tree"); v.add_child(sw)
+			var sw := Kit.btn("Change the keep’s weapon · %s" % (Kit.fmt(sc) + " gold" if sc > 0 else "free before wave 1"), "m_restart", func():
+				if not Nb.do("Castle", "offer_switch", [], false): Nb.sfx("deny"); toast("Switching the keep’s build costs %s gold" % Kit.fmt(sc)), "", 16)
+			sw.flat = true; sw.modulate.a = 0.75; sw.set_meta("a", "tree"); kk.append(sw)
+		v.add_child(Up.box(kk, Kit.SPIRIT))
 	elif T >= 1:
-		var tb := Kit.btn("Choose the keep’s weapon", "", func(): Nb.do("Castle", "offer_tree"), "BtnSpirit", 13)
+		var tb := Kit.btn("Choose the keep’s weapon", "b_keep", func(): Nb.do("Castle", "offer_tree"), "BtnSpirit", 19)
 		tb.set_meta("a", "tree"); v.add_child(tb)
-	else:
-		v.add_child(Kit.label("Stage %d: the keep becomes a weapon you can man." % C.KEEP_AT[1], 12, Kit.DIM))
+	# what it grows into next: a better castle by relics
+	var nt := -1; var pt := 1
+	for a in C.TIER_AT:
+		if a > st: nt = a; break
+		pt = a
+	var nx := Up.next_bar("m_relic", "Grows into a %s" % UI.CASTLE_LV[UI.stage_tier(nt)].name if nt > 0 else "The castle is complete", "%d relic%s to go" % [nt - st, "" if nt - st == 1 else "s"] if nt > 0 else "", float(st - pt) / maxf(1, nt - pt) if nt > 0 else 1.0)
+	nx.tooltip_text = "Bosses and warlords drop relics; carried home, each one is a castle stage (%d of %d)." % [st, UI.STAGE_MAX] + ("\nAt stage %d the keep becomes a weapon you can man." % C.KEEP_AT[1] if T < 1 else "")
+	v.add_child(Up.box([nx]))
 	# batch 9: what the castle has raised (ascensions + boons), as icons with their level
 	var asc := HFlowContainer.new()   # wraps: late in the game there are twenty or more
 	asc.add_theme_constant_override("h_separation", 9); asc.add_theme_constant_override("v_separation", 3)
 	for k in C.ASC:
 		var lv: int = C.asc(k)
-		if not lv and not C.asc_open(k): continue
+		if not lv: continue
 		var A: Dictionary = C.ASC[k]
-		var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [A.ico, A.col, lv], 12, Kit.PAPER if lv else Kit.DIM)
+		var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [A.ico, A.col, lv], 17)
 		r.tooltip_text = "%s %d/%d\n%s" % [A.name, lv, A.max, A.get("tip", "")]
-		if not lv: r.modulate.a = 0.45
 		r.autowrap_mode = TextServer.AUTOWRAP_OFF; asc.add_child(r)
 	if C.has_method("boon"):
 		var BO: Dictionary = KsData.table("boon")
 		for k in BO:
 			var n: int = int(C.boon(k))
 			if not n: continue
-			var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [BO[k].get("ico", "m_up"), BO[k].get("col", "#ffd27a"), n], 12)
+			var r := Kit.rich("[ico=%s col=%s][b]%d[/b]" % [BO[k].get("ico", "m_up"), BO[k].get("col", "#ffd27a"), n], 17)
 			r.tooltip_text = "%s %d/%s\n%s" % [BO[k].get("name", k), n, BO[k].get("max", "?"), BO[k].get("tip", "")]
 			r.autowrap_mode = TextServer.AUTOWRAP_OFF; asc.add_child(r)
 	var due := int(Nb.v("Battle", "ascDue", 0)); var ev: int = C.asc_every()
-	asc.add_child(Kit.label("◆".repeat(mini(due, ev)) + "◇".repeat(maxi(0, ev - due)), 11, Color("#ffd24a")))
-	asc.tooltip_text = "The castle ascends every %d waves: you choose what to raise" % ev
-	v.add_child(asc)
+	var wl := maxi(1, ev - due)
+	var cl := Up.text("Next castle card in %d wave%s" % [wl, "" if wl == 1 else "s"], 17, Color("#ffd24a")); cl.tooltip_text = "Every %d waves the castle rises and you choose what to add" % ev
+	cl.mouse_filter = Control.MOUSE_FILTER_PASS
+	var got := Kit.vbox(5, [cl])
+	if asc.get_child_count(): got.add_child(asc)
+	else: asc.free()
 	# the permanent upgrades, biggest first (V6.2 .bchips)
 	var chips := []
 	for k in C.CBUFF:
@@ -771,19 +798,17 @@ func castle_panel(v: VBoxContainer) -> void:
 		if b >= 0.5: chips.append([k, b])
 	chips.sort_custom(func(a, b): return a[1] > b[1])
 	if chips.size():
-		var cr := Kit.rich("  ".join(chips.slice(0, 8).map(func(x): return b_chip(x[0], x[1]))), 12)
+		var cr := Kit.rich("  ".join(chips.slice(0, 8).map(func(x): return b_chip(x[0], x[1]))), 17)
 		cr.tooltip_text = "%d castle upgrades · %s" % [int(C.P.get("rlv", 0)), ", ".join(chips.slice(0, 8).map(func(x): return C.CBUFF[x[0]].name))]
-		v.add_child(cr)
-	var vl := Kit.rich("[ico=t_eng] %d villagers staff your towers by themselves. More come as the castle grows." % int(Nb.v("Villagers", "total", 1)), 12, Kit.DIM)
-	vl.tooltip_text = "Engineers repair their tower, speed it up 12%, add 8% range, gather gold and warn of big threats"
-	v.add_child(vl)
+		got.add_child(cr)
 	var wk := []
 	for k in C.WORKS:
 		var n: int = C.work(k)
 		if n <= 0: continue
 		var Wd: Dictionary = C.WORKS[k]
 		wk.append("[ico=%s col=%s] %s%s" % [Wd.ico, Wd.col, Wd.name, (" %d/8" % mini(8, n)) if k in ["walls", "stakes"] else (" ×%d" % n if n > 1 else "")])
-	if wk.size(): v.add_child(Kit.rich("   ".join(wk), 12))
+	if wk.size(): got.add_child(Kit.rich("   ".join(wk), 16))
+	v.add_child(got)
 
 ## boss bars: life, armour plates, up to BOSS_BARS stacked
 func _update_boss() -> void:
