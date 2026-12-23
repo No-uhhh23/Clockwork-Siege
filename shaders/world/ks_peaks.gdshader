@@ -22,11 +22,12 @@ void vertex() { v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = NORMAL; }
 void fragment() {
 	vec3 n = normalize(v_n), w = n * n; w /= w.x + w.y + w.z; float dist = length(v_w - CAMERA_POSITION_WORLD), s = 0.0035;
 	vec4 a = texture(land_far, v_w.zy * s) * w.x + texture(land_far, v_w.xz * s) * w.y + texture(land_far, v_w.xy * s) * w.z, b = texture(land_far, v_w.xz * 0.0011);
-	float g = a.g * 0.6 + a.a * 0.4, h = COLOR.b;
-	vec3 c = mix(c_low * mix(0.55, 1.4, a.r), c_high * mix(0.6, 1.3, g), smoothstep(0.15, 0.6, h + (1.0 - n.y) * 0.55 + (g - 0.5) * 0.4));
-	float sn = smoothstep(cap.x - 0.04, cap.x + 0.08, h + (b.a - 0.5) * cap.y * 2.0 + (a.a - 0.5) * cap.y) * smoothstep(cap.z, cap.z + 0.28, n.y + (g - 0.5) * 0.5);
+	vec4 a2 = texture(land_far, v_w.zy * vec2(0.0125, 0.0032)) * w.x + texture(land_far, v_w.xz * 0.012) * w.y + texture(land_far, v_w.xy * vec2(0.0125, 0.0032)) * w.z;   // gullies and ribs: drawn out down the slope
+	float rib = a2.g * 0.55 + a2.a * 0.45, g = a.g * 0.35 + a.a * 0.25 + rib * 0.4, h = COLOR.b;
+	vec3 c = mix(c_low * mix(0.45, 1.5, a.r * 0.5 + a2.r * 0.5), c_high * mix(0.35, 1.55, smoothstep(0.25, 0.72, g)), smoothstep(0.15, 0.6, h + (1.0 - n.y) * 0.55 + (g - 0.5) * 0.4));
+	float sn = smoothstep(cap.x - 0.04, cap.x + 0.08, h + (b.a - 0.5) * cap.y * 2.0 + (a.a - 0.5) * cap.y + (rib - 0.5) * 0.22) * smoothstep(cap.z, cap.z + 0.28, n.y + (g - 0.5) * 0.5);
 	c = mix(c, c_cap, sn);
-	n = normalize(n + vec3(a.g - 0.5, 0.0, a.b * 0.5 + a.a - 0.5) * 0.7);
+	n = normalize(n + vec3(a.g - 0.5, 0.0, a.b * 0.5 + a.a - 0.5) * 0.6 + vec3(a2.g - 0.5, 0.0, a2.a - 0.5) * mix(1.5, 0.7, sn));
 	float l = clamp(dot(n, normalize(sun_dir)) * 1.15 + 0.1, 0.0, 1.0);
 	c *= (sun_col * l * 1.35 + mix(haze, vec3(0.5), 0.4) * 0.55 + amb * (0.35 + 0.65 * exp(-max(v_w.y, 0.0) * 0.012))) * mix(0.45, 1.0, COLOR.r);
 	float mist = clamp(air.x * smoothstep(300.0, 2600.0, dist) + air.y * exp(-max(v_w.y, 0.0) * 0.011), 0.0, 0.96);

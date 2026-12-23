@@ -1,5 +1,5 @@
-# The leaf atlas of the trees and plants: assets/world/flora/leaves.png, 4 x 2 cells of 256 px, each one a cluster drawn from hand-shaped leaves.
-#   0 cherry blossom  1 pine needles  2 maple  3 ginkgo  4 broad leaves  5 bamboo  6 one long frond (root at the bottom)  7 grass blades (root at the bottom)
+# The leaf atlas of the trees and plants: assets/world/flora/leaves.png, 4 x 3 cells of 256 px, each one a cluster drawn from hand-shaped leaves.
+#   0 cherry blossom  1 pine needles  2 maple  3 ginkgo  4 broad leaves  5 bamboo  6 one long frond (root at the bottom)  7 grass blades (root at the bottom)  8 a plume of silver grass
 # R = light and shade of each leaf, G = a random number per leaf (its own tint), B = the heart of a flower / a leaf's vein, A = shape
 # usage: python3 tools/world/leaf_tex.py assets/world/flora/leaves.png
 import math, random, sys
@@ -64,10 +64,15 @@ def broad():
     for x, y in spread(27, 0.34):
         a = math.atan2(y - 0.5, x - 0.5) + random.uniform(-0.7, 0.7); L = random.uniform(0.18, 0.25); leaf(im, (x - math.cos(a) * L * 0.4, y - math.sin(a) * L * 0.4), a, L, L * 0.27, random.uniform(0.4, 1.0), random.random(), random.uniform(-0.2, 0.2))
     return im
-def bamboo():
+def bamboo():   # three fine twigs, each ending in a hand of long narrow leaves that hang
     im = cell(14)
-    for i in range(30):
-        x = 0.5 + random.uniform(-0.24, 0.24); y = 0.16 + 0.44 * random.random(); a = math.pi / 2 + random.uniform(-0.95, 0.95); L = random.uniform(0.2, 0.34); leaf(im, (x, y), a, L, L * 0.085, random.uniform(0.6, 1.0), random.random(), random.uniform(-0.2, 0.2), 0.8)
+    for bx, by, ba in [(0.40, 0.10, 2.35), (0.60, 0.10, 0.80), (0.50, 0.06, 1.55), (0.50, 0.12, 2.0), (0.52, 0.14, 1.1)]:
+        ex, ey = bx + math.cos(ba) * 0.24, by + math.sin(ba) * 0.24; d = 0.004
+        poly(im, [(bx - d, by), (bx + d, by), (ex + d, ey), (ex - d, ey)], 0.45, 0.5)
+        for u, k in ((0.45, 2), (0.75, 3), (1.0, 5)):
+            px, py = bx + (ex - bx) * u, by + (ey - by) * u
+            for j in range(k):
+                a = math.pi / 2 + (ba - math.pi / 2) * 0.45 + (j - (k - 1) / 2) * 0.36 + random.uniform(-0.1, 0.1); L = random.uniform(0.24, 0.36); leaf(im, (px, py), a, L, L * 0.062, random.uniform(0.55, 1.0), random.random(), (math.pi / 2 - a) * 0.22, 0.7)
     return im
 def frond():
     im = cell(16)
@@ -75,6 +80,15 @@ def frond():
         t = i / 24; y = 0.97 - t * 0.9; L = 0.43 * math.sin(math.pi * (0.16 + 0.8 * t)) ** 0.8 + 0.03
         for s in (-1, 1): leaf(im, (0.5, y), (0 if s > 0 else math.pi) - s * (0.35 + 0.5 * t), L, 0.0185 + 0.004 * math.sin(math.pi * t), random.uniform(0.72, 1.0) * (1 if s > 0 else 0.88), random.random(), s * 0.16, 0.8)
     poly(im, [(0.488, 1), (0.496, 0.05), (0.504, 0.05), (0.512, 1)], 0.7, 0.5, 0.7); return im
+def plume():   # the head of silver grass: a bowed spine, soft threads falling off it to both sides, longest in the middle
+    im = cell(21); sp = [(0.36 + 0.34 * u ** 1.9, 0.99 - 0.90 * u) for u in [i / 40 for i in range(41)]]
+    for i in range(210):
+        u = random.random() ** 0.85; j = int(u * 39); x, y = sp[4 + int(u * 36)] if u < 1 else sp[-1]; s = random.choice((-1, 1)); L = (0.10 + 0.20 * math.sin(math.pi * min(1, u * 0.8 + 0.18))) * random.uniform(0.6, 1.1)
+        a = -math.pi / 2 + s * random.uniform(0.35, 0.95) + 0.25; pts = []; back = []; w = random.uniform(0.0062, 0.0092); q = (x, y); sh = random.uniform(0.55, 1.0); t = random.random()
+        for k in range(8):
+            pts.append((q[0] - w * (1 - k / 8), q[1])); back.append((q[0] + w * (1 - k / 8), q[1])); q = (q[0] + math.cos(a) * L / 7, q[1] + math.sin(a) * L / 7); a += s * 0.20 + 0.03
+        poly(im, pts + back[::-1], sh, t)
+    poly(im, [(x - 0.005, y) for x, y in sp] + [(x + 0.005, y) for x, y in sp][::-1], 0.6, 0.5); return im
 def blades():
     im = cell(18)
     for i in range(38):
@@ -83,8 +97,8 @@ def blades():
             u = k / 8; cx = x + lean * u * u; cy = 1 - L * u * (1 - 0.12 * abs(lean) * u); q = w * (1 - u ** 1.7); l.append((cx - q, cy)); r.append((cx + q, cy))
         poly(im, l + r[::-1], sh, t); poly(im, l + [((a[0] + b[0]) / 2, a[1]) for a, b in zip(l, r)][::-1], sh * 0.86, t)
     return im
-out = Image.new('RGBA', (S * 4, S * 2), (0, 0, 0, 0))
-for i, f in enumerate([blossom, needles, maple, ginkgo, broad, bamboo, frond, blades]):
+out = Image.new('RGBA', (S * 4, S * 3), (0, 0, 0, 0))
+for i, f in enumerate([blossom, needles, maple, ginkgo, broad, bamboo, frond, blades, plume]):
     im = f(); a = im.getchannel('A').resize((S, S), Image.LANCZOS)
     # the colour runs on past each leaf's edge, or a thinned-out (mipmapped) leaf gets a black rim
     sm = im.resize((S, S), Image.BOX); base = Image.new('RGBA', (S, S), (150, 128, 0, 255))

@@ -12,7 +12,7 @@ const REGIONS := {
 	"jungle": ["jtree", "palm", "fern", "bamboo", "grass", "reed", "lily"], "winter": ["snowpine", "deadtree", "grass", "reed"],
 	"ruins": ["pine", "deadtree", "shrub", "grass", "reed", "lily"], "volcano": ["burnt", "grass"],
 }
-enum { BLOSSOM, NEEDLE, MAPLE, GINKGO, BROAD, BAMBOO, FROND, BLADES }
+enum { BLOSSOM, NEEDLE, MAPLE, GINKGO, BROAD, BAMBOO, FROND, BLADES, PLUME }
 
 var R := RandomNumberGenerator.new()
 var P: PackedVector3Array; var N: PackedVector3Array; var C: PackedColorArray; var U: PackedVector2Array; var U2: PackedVector2Array; var K: PackedFloat32Array; var I: PackedInt32Array
@@ -87,7 +87,7 @@ func path(p: Vector3, d: Vector3, L: float, n: int, wob: float, up := 0.0) -> Ar
 		d = (d + Vector3(rf(-wob, wob), rf(-wob, wob) + up, rf(-wob, wob))).normalized(); p += d * L / n; o.append(p)
 	return o
 
-const CELL := Vector2(0.25, 0.5)
+const CELL := Vector2(0.25, 1.0 / 3.0)
 ## a leaf card at p. n = the light's normal, s = half size
 func card(p: Vector3, n: Vector3, s: float, cell: int, c: Color, ao := 1.0, sway := 0.3, roll := 9.0, asp := 1.0) -> void:
 	var b := P.size(); var a := roll if roll < 8.0 else rf(-PI, PI); var o := Vector2(cell % 4, cell / 4) * CELL; var ph := R.randf(); c.a = ao
@@ -151,7 +151,7 @@ func _broadleaf(ends: Array, r: float, flat: float, cell: int, cols: Array, core
 
 func _sakura() -> void:
 	var e := _spread(2.3 + vr * 0.2, 0.28, col("#5b4038"), col("#6f5047"), 0.24, 4 + vr % 2, 1.45, 0.62)
-	_broadleaf(e, 1.0, 0.72, BLOSSOM, ["#ffbfd0", "#ffd0dc", "#fba6bd", "#ffe4ea", "#f8b2c6"], col("#d8708f"), 56, 0.36)
+	_broadleaf(e, 1.0, 0.72, BLOSSOM, ["#ffc6d5", "#ffd0dc", "#fdbccc", "#ffdbe4"], col("#dc7f9b"), 64, 0.33)
 	if not far:   # sprays that hang from the boughs
 		for k in e:
 			for i in 5: card(k + Vector3(rf(-0.6, 0.6), rf(-0.7, -0.4), rf(-0.6, 0.6)), Vector3(rf(-1, 1), 0.2, rf(-1, 1)), 0.24, BLOSSOM, pick(["#ffc3d6", "#f9a9c4"]), 0.75, 0.9)
@@ -204,9 +204,9 @@ func _bamboo() -> void:
 		if not far:
 			for k in range(1, 7):   # the joints
 				var p: Vector3 = pts[k]; tube([p + Vector3(0, -0.035, 0), p, p + Vector3(0, 0.035, 0)], lerpf(0.075, 0.035, k / 7.0), lerpf(0.075, 0.035, k / 7.0), col("#dfe0a8"), col("#5e7a34"), 6)
-		for k in (11 if not far else 4):
-			var t := lerpf(0.42, 1.0, k / (10.0 if not far else 3.0)); var p := o + Vector3(0, t * h - 0.1, 0) + lean * t * t * 0.6; var b := rf(0, TAU); var r := rf(0.25, 0.6) * (1.25 - t * 0.7)
-			card(p + Vector3(cos(b) * r, rf(-0.1, 0.1), sin(b) * r), Vector3(cos(b), 0.9, sin(b)), rf(0.42, 0.56) * (1.0 if not far else 1.6), BAMBOO, shade(pick(["#5f8c34", "#719c3e", "#54802e", "#84a84a"]), rf(0.85, 1.1)), lerpf(0.7, 1.0, t), 0.9, rf(-0.3, 0.3))
+		for k in (15 if not far else 4):
+			var t := lerpf(0.36, 1.0, k / (14.0 if not far else 3.0)); var p := o + Vector3(0, t * h - 0.1, 0) + lean * t * t * 0.6; var b := rf(0, TAU); var r := rf(0.25, 0.6) * (1.25 - t * 0.7)
+			card(p + Vector3(cos(b) * r, rf(-0.1, 0.1), sin(b) * r), Vector3(cos(b), 0.9, sin(b)), rf(0.36, 0.52) * (1.0 if not far else 1.7), BAMBOO, shade(pick(["#5f8c34", "#719c3e", "#54802e", "#84a84a"]), rf(0.85, 1.1)), lerpf(0.7, 1.0, t), 0.9, rf(-0.3, 0.3))
 
 func _jtree() -> void:   # a rain-forest giant: buttress roots, layered umbrellas, hanging vines
 	var bark := col("#5c4a38"); var H := 7.0 + vr * 0.35; var tr := path(Vector3(0, -0.15, 0), Vector3(rf(-0.08, 0.08), 1, rf(-0.08, 0.08)), H, 7 if not far else 3, 0.07)
@@ -224,7 +224,8 @@ func _jtree() -> void:   # a rain-forest giant: buttress roots, layered umbrella
 	if not far:
 		for i in 7:
 			var e: Vector3 = ends[i % nb]; var p := e + Vector3(rf(-0.8, 0.8), -0.35, rf(-0.8, 0.8)); var L := rf(1.4, 3.6); tube([p, p + Vector3(0.05, -L * 0.5, 0.04), p + Vector3(0, -L, 0)], 0.018, 0.012, col("#4a6a30"), col("#5e7e38"), 3)
-			for k in 3: card(p + Vector3(0, -L * (0.3 + k * 0.3), 0), Vector3(0, 0.6, 1), 0.17, BROAD, col("#6a9a40"), 0.8, 0.9)
+			for k in 9:   # leaves in turn left and right, smaller toward the tip
+				var a := k * 2.4 + i; var u := (k + 0.6) / 9.0; strip(p + Vector3(0.05 * sin(u * PI), -L * u, 0), Vector3(cos(a), 0.15, sin(a)), rf(0.16, 0.24) * (1.15 - 0.5 * u), 0.055, 1.1, 2, -1, col("#3f6a2c"), pick(["#6a9a40", "#7dac48", "#5a8a38"]), 0.5, 0.25)
 
 func _palm() -> void:
 	var a0 := rf(0, TAU); var pts := []; var H := 5.2 + vr * 0.3; var m := 9 if not far else 4; var bark := col("#7a634a")
@@ -255,9 +256,9 @@ func _snowpine() -> void:   # a tall fir, every bough bowed under its own snow
 		for k in A: I.append_array([b + k, b + k + A + 1, b + k + 1, b + k + 1, b + k + A + 1, b + k + A + 2])
 		var n := maxi(5, int(lerpf(12, 6, t))) if not far else maxi(4, int(lerpf(7, 4, t)))
 		for k in n:
-			var a := (k + tw) / float(n) * TAU + rf(-0.12, 0.12); var L := r * rf(0.88, 1.12); var d := Vector3(cos(a), rf(0.02, 0.3), sin(a)); var o := Vector3(0, y + 0.12 + rf(-0.07, 0.07), 0); var w := lerpf(0.5, 0.2, t) * (1.0 if not far else 1.5); var g := lerpf(1.0, 0.7, t)
+			var a := (k + tw) / float(n) * TAU + rf(-0.12, 0.12); var L := r * rf(0.88, 1.12); var d := Vector3(cos(a), rf(0.02, 0.3), sin(a)); var o := Vector3(0, y + 0.12 + rf(-0.07, 0.07), 0); var w := lerpf(0.46, 0.18, t) * (1.0 if not far else 1.5); var g := lerpf(1.0, 0.7, t)
 			strip(o, d, L, w, g, 3 if not far else 2, FROND, col("#21443a"), pick(["#3f7562", "#4a8069", "#35664f"]), 0.25, -0.35)
-			if R.randf() < 0.86: strip(o + Vector3(0, 0.055, 0), d, L * rf(0.72, 0.93), w * rf(0.6, 0.85), g, 3 if not far else 1, FROND, col("#dfeaf6"), col("#ffffff"), 0.25, -0.3)
+			if R.randf() < 0.86: strip(o + Vector3(0, 0.06, 0), d, L * rf(0.70, 0.90), w * rf(0.50, 0.72), g, 4 if not far else 2, -1, col("#e4edf7"), col("#ffffff"), 0.25, -0.42)   # a smooth pillow of snow on each bough, the needles standing out round it
 
 func _bare(bark: Color, tip: Color, H: float, depth: int, snow: bool, moss := false) -> void:
 	var grow := func(self_: Callable, p: Vector3, d: Vector3, L: float, r: float, k: int) -> void:
@@ -285,12 +286,12 @@ func _burnt() -> void:   # a charred trunk, split open, still burning inside
 		tube(s, 0.035, 0.008, col("#ff7a24"), col("#ff4a10"), 4, 0.0, 3.0, 0.0, 1.0)
 
 func _reed() -> void:   # cattails with their feet in the water
-	var L: Array = {"spring": ["#466f34", "#8aa84c", "#6b4326"], "jungle": ["#2f6a2c", "#7aa844", "#6b4326"], "autumn": ["#8a7434", "#d0b25a", "#6e3f22"], "winter": ["#8f8262", "#cdbf98", "#8a6a48"], "ruins": ["#66703a", "#a8a65c", "#5e4028"]}[reg]
+	var L: Array = {"spring": ["#466f34", "#8aa84c", "#4a2f1f"], "jungle": ["#2f6a2c", "#7aa844", "#4a2f1f"], "autumn": ["#8a7434", "#d0b25a", "#54331f"], "winter": ["#8f8262", "#cdbf98", "#5c4633"], "ruins": ["#66703a", "#a8a65c", "#463122"]}[reg]
 	for i in 10 + vr * 3:
 		var a := i * 2.39996 + rf(-0.3, 0.3); var o := Vector3(cos(a), 0, sin(a)) * 0.11 * sqrt(i + 1.0); strip(o + Vector3(0, -0.4, 0), Vector3(cos(a), rf(3.5, 7.0), sin(a)), rf(1.3, 2.0), 0.04, 0.5, 4, -1, col(L[0]), col(L[1]).lerp(col(L[0]), rf(0, 0.4)), 0.7, 0.2)
 	for i in 4 + vr:
 		var a := i * 2.1 + 0.4; var q := rf(0.08, 0.3); var h := rf(1.35, 1.85); var t := Vector3(cos(a) * q * 1.5, h, sin(a) * q * 1.5); tube([Vector3(cos(a) * q, -0.4, sin(a) * q), t], 0.013, 0.010, col(L[0]), col(L[1]), 3)
-		tube([t + Vector3(0, -0.02, 0), t + Vector3(0, 0.02, 0), t + Vector3(0, 0.24, 0), t + Vector3(0, 0.28, 0)], 0.042, 0.036, col(L[2]), shade(col(L[2]), 1.25), 6); tube([t + Vector3(0, 0.27, 0), t + Vector3(0, 0.42, 0)], 0.008, 0.003, col(L[1]), col(L[1]), 3)
+		tube([t + Vector3(0, -0.02, 0), t + Vector3(0, 0.02, 0), t + Vector3(0, 0.19, 0), t + Vector3(0, 0.215, 0)], 0.034, 0.029, col(L[2]), shade(col(L[2]), 1.25), 6); tube([t + Vector3(0, 0.21, 0), t + Vector3(0, 0.36, 0)], 0.008, 0.003, col(L[1]), col(L[1]), 3)
 
 func _lily() -> void:   # pads on the water, a lotus among them
 	for i in 6 + vr * 2:
@@ -312,5 +313,27 @@ func _grass() -> void:   # what stands taller than the meadow: seed grass, wild 
 		var a := i * 2.39996 + rf(-0.3, 0.3); var d := Vector3(cos(a), rf(2.2, 4.5), sin(a)); var o := Vector3(cos(a), 0, sin(a)) * rf(0.02, 0.16); strip(o + Vector3(0, -0.05, 0), d, h * rf(0.65, 1.0), 0.028, 0.9, 4, -1, col(L.a), col(L.b).lerp(col(L.a), rf(0, 0.35)), 0.8, 0.3)
 	for i in ([4, 5, 5][vr] as int):
 		var a := i * 2.1 + 0.7; var q := rf(0.08, 0.3) if vr == 1 else rf(0.04, 0.14); var t := Vector3(cos(a) * q, h * rf(0.85, 1.15), sin(a) * q); tube([Vector3(cos(a) * q * 0.3, -0.05, sin(a) * q * 0.3), t * Vector3(0.6, 0.55, 0.6), t], 0.011, 0.008, col(L.a), col(L.b), 3)
-		if vr == 1: card(t, Vector3(0, 1, 0.2), rf(0.1, 0.15), BLOSSOM, col(L.f[i % 4]), 1.0, 0.7)
-		else: for k in 4: card(t + Vector3(0.012 * k, 0.04 - k * 0.055, 0), Vector3(cos(a), 1, sin(a)), 0.075, NEEDLE, shade(col(L.s), rf(0.85, 1.05)), 1.0, 0.8, 0.0, 0.6)
+		if vr == 1: _flower(t, Vector3(cos(a) * 0.5, 1, sin(a) * 0.5).normalized(), col(L.f[i % 4]), i)
+		else:   # a plume of silver grass: one card, bowed one way or the other
+			card(t + Vector3(0, 0.10, 0), Vector3(cos(a), 1, sin(a)), rf(0.19, 0.25), PLUME, shade(col(L.s), rf(0.86, 1.02)), 1.0, 0.8, rf(-0.25, 0.25), 1.0 if i % 2 else -1.0)
+
+## one flower at the end of its stalk, the realm's own: cosmos, spider lilies, hibiscus, iris; in snow the seed heads of last year; on burnt land a pod still aglow
+func _flower(t: Vector3, up: Vector3, c: Color, i: int) -> void:
+	var sd := up.cross(Vector3.RIGHT).normalized(); var fw := up.cross(sd); var a0 := rf(0, TAU)
+	var ray := func(k: float, rise: float) -> Vector3: return sd * cos(a0 + k) + fw * sin(a0 + k) + up * rise
+	match reg:
+		"autumn":   # six thin petals rolled right back, long threads standing out past them
+			for k in 6: strip(t, ray.call(k * TAU / 6, 0.9), 0.15, 0.014, 2.3, 3, -1, shade(c, 0.8), c, 0.9, 0.3)
+			for k in 5: strip(t, ray.call(k * TAU / 5 + 0.4, 1.2), 0.17, 0.004, -0.9, 2, -1, c, col("#ffd9a0"), 0.9, 0.0)
+		"winter":
+			for k in 5: var d: Vector3 = ray.call(k * TAU / 5, 1.4).normalized(); tube([t, t + d * 0.08, t + d * 0.09, t + d * 0.12], 0.004, 0.012, col("#8c8468"), col("#f4f8ff"), 4)
+		"volcano":
+			for k in 3: strip(t, ray.call(k * TAU / 3, 1.6), 0.09, 0.022, -1.2, 2, -1, col("#2c2422"), col("#4a332a"), 0.9, 0.4)
+			tube([t, t + up * 0.03, t + up * 0.055], 0.012, 0.006, col("#ff7a2a"), col("#ffb050"), 5, 0.0, 0.0, 0.0, 0.8)
+		"ruins":    # iris: three petals up, three hanging
+			for k in 3: strip(t, ray.call(k * TAU / 3, 2.6), 0.10, 0.034, -1.0, 2, -1, shade(c, 0.8), c, 0.9, 0.4); strip(t, ray.call(k * TAU / 3 + 1.05, 0.7), 0.13, 0.042, 2.2, 3, -1, col("#f2d36a"), shade(c, 0.86), 0.9, -0.2)
+		_:
+			var big := reg == "jungle"; var n := 5 if big else 8
+			for k in n: strip(t, ray.call(k * TAU / n, 0.35 if i % 2 else 0.6), 0.115 if big else 0.10, 0.044 if big else 0.026, 0.7, 2, -1, shade(c, 0.82), c.lerp(Color.WHITE, 0.12), 0.9, 0.2)
+			if big: tube([t, t + up * 0.09], 0.007, 0.010, col("#ffe9a0"), col("#ffc23a"), 4)
+			else: tube([t - up * 0.004, t + up * 0.012, t + up * 0.022], 0.026, 0.012, col("#c98a1c"), col("#f2c23a"), 6)

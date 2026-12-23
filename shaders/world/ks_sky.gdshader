@@ -48,8 +48,8 @@ void sky() {
 		c += c_hor * 0.10 * exp(-yp * 16.0);
 		if (y < 0.0) c = mix(c, c_hor, smoothstep(0.0, -0.06, y));
 		// the sun: a small hot disc in a wide warm glow
-		float day = 1.0 - night, disc = smoothstep(0.99955, 0.99972, sd);
-		c += c_sun * ((disc * 9.0 + pow(sd, 1400.0) * 3.0) * (1.0 - veil * 0.93) * day + (pow(sd, 180.0) * (0.55 + veil * 0.5) + pow(sd, 24.0) * 0.30 + pow(sd, 4.0) * 0.12) * (1.0 - night * 0.6));
+		float day = 1.0 - night, disc = smoothstep(mix(0.99962, 0.9970, veil), mix(0.99990, 0.99995, veil), sd);   // no hard rim: it burns out at its heart, and behind haze it is only the brightest place in it
+		c += c_sun * ((disc * 9.0 + pow(sd, 1400.0) * 3.0) * (1.0 - veil * 0.90) * day + (pow(sd, 180.0) * (0.55 + veil * 0.5) + pow(sd, 24.0) * 0.30 + pow(sd, 4.0) * 0.12) * (1.0 - night * 0.6));
 		if (night > 0.01) {
 			for (int k = 0; k < 2; k++) {   // stars in two sizes, thicker along a pale band across the sky
 				vec3 q = d * (k == 0 ? 150.0 : 330.0), qi = floor(q), qf = fract(q) - 0.5; float r = h1(qi), band = exp(-pow(dot(d, vec3(0.55, 0.35, -0.76)) * 4.0, 2.0));
@@ -70,21 +70,27 @@ void sky() {
 			}
 		}
 		if (y > -0.02) {
-			vec2 cp = d.xz / (y + 0.17) * weather.x + weather_at + vec2(TIME * 0.0011, TIME * 0.0005);
+			vec2 cp = d.xz / (y + 0.42) * weather.x * 1.55 + weather_at + vec2(TIME * 0.0011, TIME * 0.0005);   // (a low dome: overhead and horizon at much the same scale, so nothing rushes at him out of one point)
+			vec4 bw = textureLod(clouds, cp * 0.23 + 0.6, 1.0); cp += (vec2(bw.a, bw.r) - 0.5) * 0.34 * weather.w;                  // high wind combs the streaks into curves
 			vec2 sv = sn.xz / max(length(sn.xz), 0.01); float lod = clamp(1.2 - y * 6.0, 0.0, 1.2);
 			float dn = cloud(cp, lod), cov = smoothstep(weather.y, weather.y + weather.z, dn), rise = smoothstep(-0.01, 0.10, y);
 			if (cov * rise > 0.003) {
 				float toward = cloud(cp + sv * 0.022, lod + 1.0), thick = smoothstep(weather.y, weather.y + 0.34, dn);
 				float lit = clamp(0.60 + (dn - toward) * 5.0 - thick * 0.38 + (1.0 - cov) * 0.25, 0.0, 1.0);
 				vec3 cc = mix(cloud_dark, cloud_lit, lit) + c_sun * pow(sd, 8.0) * 0.4 * (1.0 - night * 0.7);
+				cc += cloud_glow * (0.10 + exp(-yp * 1.9)) * (0.35 + 0.9 * (1.0 - lit)) * 0.8;                                              // smoke over the burning land, red from below
 				c = mix(c, mix(c, cc, 1.0 - 0.55 * exp(-yp * 9.0)), cov * rise * high_k);
 			}
 			// the heaped clouds
 			float el = asin(clamp(y, -1.0, 1.0)) / (0.80 * bank.x);
 			if (el < 1.0 && bank.y > 0.0) {
 				vec2 uv = vec2(atan(d.x, -d.z) / PI + bank.z + TIME * 0.00035, 1.0 - clamp(el, 0.002, 0.998));
-				vec4 b = textureLod(cloud_bank, uv, clamp(log2(length(fwidth(d)) * 920.0), 0.0, 5.0));
+				float bl = clamp(log2(length(fwidth(d)) * 920.0), 0.0, 5.0); vec4 fr = textureLod(clouds, uv * vec2(9.0, 2.6) + TIME * 0.0004, 1.0);
+				uv += (vec2(fr.r, fr.a) - 0.5) * vec2(0.010, 0.022);                                   // vapour: the wind pulls their outlines about
+				vec4 b = textureLod(cloud_bank, uv, bl);
 				if (b.a > 0.004) {
+					vec4 b2 = textureLod(cloud_bank, uv, bl + 3.2); b.rgb = mix(b.rgb, b2.rgb, 0.52);     // the great masses carry the light, the small billows only trouble it
+					b.a *= smoothstep(0.0, 0.55, b.a - (1.0 - fr.g) * 0.5 * (1.0 - smoothstep(0.5, 0.95, b2.a)) + 0.10);   // edges fray into the sky
 					vec3 f = normalize(vec3(d.x, 0.0, d.z)), rt = vec3(-f.z, 0.0, f.x); vec3 l = vec3(dot(sn, rt), sn.y, -dot(sn, f)), n = vec3(b.rg * 2.0 - 1.0, 0.0); n.z = sqrt(max(0.0, 1.0 - dot(n.xy, n.xy)));
 					float lit = clamp(dot(n, l) * 0.62 + 0.40, 0.0, 1.0) * mix(0.45, 1.12, b.b); lit = mix(lit, smoothstep(0.12, 0.88, lit), 0.6);
 					vec3 cc = mix(cloud_dark, cloud_lit, lit) + mix(c_top, c_hor, 0.4) * (1.0 - lit) * 0.12 * (1.0 - night);

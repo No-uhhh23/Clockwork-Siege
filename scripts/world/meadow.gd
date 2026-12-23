@@ -45,7 +45,7 @@ static func _mesh(flowers := false) -> Array:
 		elif b < 2:   # a fan of forty drawn blades (the leaf atlas), crossed with another
 			var hw := 0.78
 			for q in [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]]:
-				v.call(cos(b * 1.6) * q[0] * hw, q[1] * 0.92, sin(b * 1.6) * q[0] * hw, Color(q[1], tint, 0.0), Vector2(0.875 + q[0] * 0.122, 0.998 - q[1] * 0.49))
+				v.call(cos(b * 1.6) * q[0] * hw, q[1] * 0.92, sin(b * 1.6) * q[0] * hw, Color(q[1], tint, 0.0), Vector2(0.875 + q[0] * 0.122, 0.6653 - q[1] * 0.3267))
 			I.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
 		elif b < 4:   # single blades that stand out of it
 			for q in [[0.0, -w, 0.0], [0.0, w, 0.0], [0.55, -w * 0.8, lean * 0.32], [0.55, w * 0.8, lean * 0.32], [1.0, 0.0, lean]]:

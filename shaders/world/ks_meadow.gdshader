@@ -56,7 +56,7 @@ void vertex() {
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // both faces lit like the ground
 	vec3 c = v_col;
-	if (UV.x > 0.0) { vec4 t = texture(leaves, UV); vec2 px = fwidth(UV) * vec2(1024.0, 512.0); if (t.a * (1.0 + 0.35 * clamp(log2(max(max(px.x, px.y), 1.0)), 0.0, 4.0)) < 0.4) discard; c *= mix(0.7, 1.2, t.g); }
+	if (UV.x > 0.0) { vec4 t = texture(leaves, UV); vec2 px = fwidth(UV) * vec2(1024.0, 768.0); if (t.a * (1.0 + 0.35 * clamp(log2(max(max(px.x, px.y), 1.0)), 0.0, 4.0)) < 0.4) discard; c *= mix(0.7, 1.2, t.g); }
 	ALBEDO = c;
 	ALPHA = 1.0;   // puts the meadow in the pass after the ink outlines (render priority -99): outlined blades looked like wire
 	ROUGHNESS = 0.95;

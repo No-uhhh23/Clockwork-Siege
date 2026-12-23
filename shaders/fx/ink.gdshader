@@ -6,7 +6,7 @@ render_mode unshaded, blend_mul, depth_draw_never, depth_test_disabled, cull_dis
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float ink_px = 1.0;
-uniform vec2 ink_far = vec2(34.0, 105.0);   // where the lines begin to fade, and are gone (the opening story draws them in with its mist)
+uniform vec2 ink_far = vec2(28.0, 72.0);   // where the lines begin to fade, and are gone (the opening story draws them in with its mist)
 
 void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
 
