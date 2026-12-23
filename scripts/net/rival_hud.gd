@@ -1,6 +1,6 @@
 class_name KsRivalHud
 extends Control
-## EXPERIMENT: Rival Castles on the screen: the rival's castle and the three packs at the top right (under the pause buttons), a warning when
+## EXPERIMENT: Rival Castles on the screen: the rival's castle and the three packs at the top right (under the radar), a warning when
 ## one of his is coming, and the result.
 
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
@@ -22,12 +22,12 @@ var _was := 1.0; var _loss := 0.0; var _loss_t := 0.0
 func setup(m: KsRival) -> void: M = m
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_priority = 200
 	var p := Kit.panel(330, "Strip")
-	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_right = -16; p.offset_left = -346; p.offset_top = 64; p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_right = -16; p.offset_left = -346; p.offset_top = 236; p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(p)
-	bar = Kit.pbar(1.0, Kit.SHU2, 12); bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar = Kit.pbar(1.0, Kit.SHU2, 12); bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	loss_l = Kit.label("", 17, Color("#ff8f7a")); loss_l.custom_minimum_size.x = 46
 	line = Kit.label("", 15, Kit.DIM); mine = Kit.label("", 15, Color("#ffd27a"))
 	var v := Kit.vbox(6, [Kit.hbox(8, [Kit.icon("m_castle", Color("#ff8f7a"), 24), Kit.label("RIVAL", 17, Color("#ffb6a6")), bar, loss_l]), line, HSeparator.new(), mine])
@@ -68,7 +68,7 @@ func _process(dt: float) -> void:
 	var key := "%d|%d|%d|%d|%d|%d" % [M.n, M.him.foes, M.him.income, M.purse.income(w), int(Loot.gold), M.purse.sent]
 	if key != _key:
 		_key = key
-		line.text = "%d foes at his gate, %d gold a wave" % [M.him.foes, M.him.income]
+		line.text = "%d foes at their gate, %d gold a wave" % [M.him.foes, M.him.income]
 		mine.text = "You earn %d gold a wave" % M.purse.income(w)
 		for k in 3:
 			var c: Dictionary = cards[k]
