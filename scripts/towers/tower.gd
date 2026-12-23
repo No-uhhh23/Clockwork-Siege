@@ -463,7 +463,10 @@ func compute_stats() -> void:
 	var rate := float(st.units.get("rate", 1)) if k == "units" else 4.0 if k == "beam" else float(st.orbit.n) / float(st.orbit.cd) if k == "orbit" else float(st.get("rate", 1))
 	res_per_hit = 100.0 / maxf(1, 22 * rate * hits_per_shot)
 
+## co-op, host's side: the friend is in here. His own copy fires it and sends what it hits, so what this one fires is only for show
+var guest_in := false
 func dmg_mul() -> float:
+	if guest_in: return 0.001
 	var P := KsU.node("Possess")
 	var pm := POSSESS_DMG * (float(P.streak_mul) if P and P.active == self else 1.0) if poss() else 1.0
 	return dmg_scale * (1 + aura_dmg + cap_aura_dmg) * pm * (1.25 if captain_in and not possessed else 1.0) * (1 + thirst) * (1.5 if over_t > 0 else 1.0) * _castle_k(&"tower_dmg")

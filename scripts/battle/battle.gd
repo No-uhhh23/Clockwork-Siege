@@ -319,7 +319,7 @@ func grant_rights(n: int) -> int:
 
 ## Spend one build right (Towers calls this when a tower is raised on an earned plot). False when none is left.
 func use_right() -> bool:
-	if KsNet.co and KsNet.co.guest: return true
+	if KsNet.co and KsNet.co.in_it: return true
 	if not sword_start: return true
 	if rights <= 0: return false
 	rights -= 1
@@ -631,7 +631,7 @@ func on_kill(e: Foe, src: Variant) -> void:
 	var c := castle()
 	if c.get("src") == null or src != c.src:
 		stats.earn = stats.get("earn", 0) + (1 if (e.boss or e.warlord or e.brute) else roundi(1.0 / e.lk))
-	if (e.boss or e.warlord) and not (KsNet.co and KsNet.co.guest):
+	if (e.boss or e.warlord) and not (KsNet.co and KsNet.co.in_it):
 		stats.bossKills += 1
 		if not attract: _life("bossKills", 1)
 		Bus.emit("bossDown", e)
@@ -656,13 +656,23 @@ func on_leak(e: Foe) -> void:
 # ------------------------------------------------------------------------------------------------- save / restore
 ## SAVE.run (v4) for resuming the map at the start of the current wave.
 func snapshot() -> void:
-	if KsNet.co and KsNet.co.guest: return   # (his save keeps his own battle)
+	if KsNet.co and KsNet.co.in_it: return   # (his save keeps his own battle)
 	if state == "victory" or state == "defeat" or attract: return
+	var run := run_now()
+	var sv := FoeMath.sys("Save")
+	if sv and sv.get("data") is Dictionary:
+		sv.data.run = run
+		if sword_start and not free and wave > 0 and wave % CHECK == 0: sv.data.get_or_add("checks", {})[map.id] = run.duplicate(true)
+	Bus.emit("snapshot", run)
+	_persist()
+
+## the battle as SAVE.run holds it (also what a friend who joins starts from: KsCoop)
+func run_now() -> Dictionary:
 	var t := FoeMath.sys("Towers")
 	var loot := FoeMath.sys("Loot")
 	var vil := FoeMath.sys("Villagers")
 	var c := castle()
-	var run := {"v": 4, "map": map_idx, "wave": maxi(0, wave - 1), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
+	return {"v": 4, "map": map_idx, "wave": maxi(0, wave - 1), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
 		"castle": {"plotTier": plot_tier, "charms": charms.duplicate(), "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
 		"siege": Waves.siege.P, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
@@ -670,12 +680,6 @@ func snapshot() -> void:
 		"guards": 0, "hearts": hearts,
 		"towers": t.tower_recs() if t and t.has_method("tower_recs") else [],
 		"stats": stats.duplicate()}
-	var sv := FoeMath.sys("Save")
-	if sv and sv.get("data") is Dictionary:
-		sv.data.run = run
-		if sword_start and not free and wave > 0 and wave % CHECK == 0: sv.data.get_or_add("checks", {})[map.id] = run.duplicate(true)
-	Bus.emit("snapshot", run)
-	_persist()
 
 ## Noah, Dec 23: a lost realm may be taken up again from the last 10th wave (SAVE.checks[map id]: that wave's snapshot; a won realm drops it).
 const CHECK := 10

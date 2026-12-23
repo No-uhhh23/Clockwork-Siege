@@ -9,7 +9,7 @@ const R := preload("res://scripts/net/rival_rules.gd")
 
 signal over(won: bool)
 signal pack_sent(k: int)
-signal lobby_said(text: String, bad: bool)   # before a match with a friend (KsRivalLobby)
+signal lobby_said(text: String, bad: bool)   # before a match with a friend (KsLobby)
 
 const PROTO := 1                 # raise it when the messages or the numbers of a match change: two different games must not meet
 
@@ -70,7 +70,7 @@ func _when_ready() -> void:
 	var cards := []
 	for c in RIVALS: cards.append({"name": c[0], "desc": c[2], "col": c[3], "ico": "m_castle", "tag": ""})
 	UI.choice("Rival Castles", "First castle to fall loses. Who do you face?", cards, func(i): skill = RIVALS[i][1]; begin(),
-		{"label": "Play a friend", "ico": "m_rank", "go": func(): KsRivalLobby.open()})
+		{"label": "Play a friend", "ico": "m_rank", "go": func(): KsLobby.open("", "rival")})
 	UI.choice_back = leave
 
 ## a fresh, equal start for both: nobody brings his campaign's castle, gear or level

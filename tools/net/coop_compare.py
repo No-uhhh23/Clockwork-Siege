@@ -3,14 +3,16 @@ import json, math, sys
 d = sys.argv[1]
 R = {w: [json.loads(l) for l in open(f"{d}/{w}.log")] for w in ("host", "guest")}
 pos, life, only_h, only_g, both, mate = [], [], 0, 0, 0, []
-for h in R["host"]:
-    g = min(R["guest"], key=lambda r: abs(r["t"] - h["t"]))
-    if abs(g["t"] - h["t"]) > 0.05: continue
-    H, G = h["foes"], g["foes"]
-    k = H.keys() & G.keys(); both += len(k); only_h += len(H.keys() - G.keys()); only_g += len(G.keys() - H.keys())
-    for u in k:
+def mix(a, b, k): return [x + (y - x) * k for x, y in zip(a, b)]
+for h in R["host"]:   # by the wall clock: the guest between his two samples around the host's one
+    a = [g for g in R["guest"] if g["wall"] <= h["wall"]]; b = [g for g in R["guest"] if g["wall"] > h["wall"]]
+    if not a or not b: continue
+    a, b = a[-1], b[0]; k = (h["wall"] - a["wall"]) / (b["wall"] - a["wall"])
+    H = h["foes"]; G = {u: mix(a["foes"][u], b["foes"][u], k) for u in a["foes"].keys() & b["foes"].keys()}
+    c = H.keys() & G.keys(); both += len(c); only_h += len(H.keys() - a["foes"].keys() - b["foes"].keys()); only_g += len(G.keys() - H.keys())
+    for u in c:
         pos.append(math.dist(H[u][:2], G[u][:2])); life.append(abs(H[u][2] - G[u][2]))
-    mate.append(math.dist(h["me"], g["mate"])); mate.append(math.dist(g["me"], h["mate"]))
+    mate.append(math.dist(h["me"], mix(a["mate"], b["mate"], k))); mate.append(math.dist(h["mate"], mix(a["me"], b["me"], k)))
 def q(a, p): a = sorted(a); return a[min(len(a) - 1, int(len(a) * p))] if a else float("nan")
 print(f"foes seen by both {both}, only host {only_h}, only guest {only_g}")
 print(f"place apart: median {q(pos,.5):.2f} m, 95% {q(pos,.95):.2f} m, worst {q(pos,1):.2f} m | life apart: median {q(life,.5)*100:.1f}%, 95% {q(life,.95)*100:.1f}%")

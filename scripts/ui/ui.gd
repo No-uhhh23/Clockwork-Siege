@@ -251,7 +251,10 @@ func title() -> void:
 	if run:
 		m.add_child(_tbtn("m_play", "Continue", "%s · wave %d" % [MAPS[int(run.map)].name, int(run.wave) + 1], func(): start_battle(int(run.map), run), "BtnRed"))
 	m.add_child(_tbtn("m_camp" if run else "m_play", "Campaign", "Every realm won" if won >= MAPS.size() else "Next: " + next_m.name, campaign, "" if run else "BtnRed", "%d/%d" % [won, MAPS.size()]))
-	m.add_child(_tbtn("x_banners", "Rival Castles", "Send foes at a rival's castle, hold your own", func(): KsNet.play_rival(Nb.node("Game"))))
+	m.add_child(_tbtn("x_banners", "Rival Castles", "Send foes at a rival's castle, hold your own", func():
+		if KsNet.co: KsNet.co.leave()   # (hosting ends)
+		KsNet.play_rival(Nb.node("Game"))))
+	m.add_child(_tbtn("m_rank", "Fight Together", KsNet.co.status() if KsNet.co else "A friend joins you in the campaign", func(): KsLobby.open("", "coop")))
 	m.add_child(_tbtn("m_armory", "Armory & Relics", "", relics))
 	m.add_child(_tbtn("m_codex", "Codex", "", codex, "", "%d/%d" % [seen, KsData.table("enemy_defs").size()]))
 	m.add_child(_tbtn("kobo", "Settings", "", func(): settings(title)))
@@ -424,6 +427,10 @@ func open_pause() -> void:
 		if R.where == "alone": g.add_child(big.call("Restart", "m_restart", func(): confirm("Start this match again?", func(): close_pause(); R.again(), open_pause)))
 		g.add_child(big.call("Leave the match", "m_quit", func(): confirm("Leave the match? It is not saved.", func(): close_pause(); to_title(), open_pause)))
 		return
+	if KsNet.co and KsNet.co.in_it:
+		g.add_child(big.call("Leave your ally", "m_quit", func(): confirm("Leave your ally's battle? What your captain earned is kept.", func(): close_pause(); to_title(), open_pause)))
+		return
+	if KsNet.co: var hl := Kit.label(KsNet.co.status(), 18, Color("#9fe8c8")); hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hl)
 	g.add_child(big.call("Restart", "m_restart", func(): confirm("Restart this battle from wave 1?", func():
 		Save.data.run = null; close_pause(); start_battle(int(Nb.v("Battle", "mapIdx", 0)), null), open_pause)))
 	g.add_child(big.call("Save & Quit", "m_quit", func(): close_pause(); to_title()))
@@ -632,6 +639,7 @@ const SHOP_GROUPS := [["walls", "Walls", "cu_g_walls", "#ffb59a"], ["guns", "Gun
 const SHOP_CHAIN := 3
 
 func openCastle() -> void:
+	if KsNet.co and KsNet.co.in_it: Nb.sfx("deny"); Nb.do("Hud", "toast", ["Your ally runs the castle"]); return
 	var st: Variant = Nb.v("Battle", "state", "")
 	if mode == "castle": close_pause(); return
 	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false) or st in ["victory", "defeat", "breach"]: return
@@ -915,7 +923,7 @@ func settings(back: Callable = Callable()) -> void:
 	_check(disp, "showFps", "Show FPS")
 	_check(disp, "reduceFlash", "Reduce flashes")
 	var bt := [Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear(), "", 18)]
-	if KsNet.rival == null:   # (a match has a throwaway save: a backup of it, or a reset, would not be the campaign's)
+	if KsNet.rival == null and not (KsNet.co and KsNet.co.in_it):   # (a match has a throwaway save: a backup of it, or a reset, would not be the campaign's)
 		bt.append_array([Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 18),
 			Kit.btn("Import save", "", func(): text_box("Paste a save code:", "", back, true), "", 18),
 			Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress (rank, gear, charms, unlocked maps)?", func():
@@ -1131,7 +1139,7 @@ func victory(info: Dictionary) -> void:
 	var st: Dictionary = Nb.v("Battle", "stats", {})
 	var B: Variant = KsData.entry("boss_defs", M.boss) if M.get("boss") else null
 	var fin: bool = mi == MAPS.size() - 1 and not Nb.v("Battle", "attract", false)
-	if fin and not Save.data.get("ngReady"):
+	if fin and not Save.data.get("ngReady") and not (KsNet.co and KsNet.co.in_it):
 		Save.data.ngReady = true; Save.persist()
 	var R := _results(true, Color("#f3c766"))
 	R.head(RU.ico, "Victory", "%d. %s" % [mi + 1, M.name] + ("  ·  %s broken" % B.name if B else ""))
@@ -1148,7 +1156,7 @@ func victory(info: Dictionary) -> void:
 	if not fin: bt.push_front(Results.go("res://assets/ui/map/realm_%d.webp" % (mi + 1), "New realm open" if info.get("first") else "Next realm", MAPS[mi + 1].name, func(): Nb.sfx("confirm"); start_battle(mi + 1, null)))
 	if fin: bt.append(Kit.btn("New Game+", "m_restart", func(): ngp_ask(to_title, func(): victory(info)), "BtnGold", 20))
 	bt.append(Kit.btn("Campaign", "m_camp", to_title, "", 20))
-	R.buttons(bt)
+	R.buttons(_co_wait() if KsNet.co and KsNet.co.in_it else bt)
 
 ## info: {free: bool, hearts: bool, cxp: int}
 func defeat(info: Dictionary) -> void:
@@ -1173,7 +1181,10 @@ func defeat(info: Dictionary) -> void:
 	R.numbers(nums)
 	_res_growth(R, true)
 	var again := Kit.btn("Start over" if cw else "Try again", "m_restart", func(): Nb.sfx("confirm"); start_battle(mi, null), "" if cw else "BtnRed", 24)
-	R.buttons(([Kit.btn("Try again from wave %d" % cw, "m_play", func(): Nb.sfx("confirm"); start_check(mi), "BtnRed", 24)] if cw else []) + [again, Kit.btn("Campaign", "m_camp", to_title, "", 24)])
+	R.buttons(_co_wait() if KsNet.co and KsNet.co.in_it else ([Kit.btn("Try again from wave %d" % cw, "m_play", func(): Nb.sfx("confirm"); start_check(mi), "BtnRed", 24)] if cw else []) + [again, Kit.btn("Campaign", "m_camp", to_title, "", 24)])
+
+## a friend's battle is over: he follows his ally into the next one, or leaves
+func _co_wait() -> Array: return [Kit.btn("Your ally chooses what comes next", "", func(): pass, "", 20), Kit.btn("Leave your ally", "m_quit", to_title, "", 20)]
 
 ## a lost realm again from its last 10th wave (Battle.check_wave)
 func start_check(mi: int) -> void:

@@ -471,6 +471,7 @@ func menace(e: Foe, s: Dictionary, dt: float) -> void:
 	s.q_cd -= dt
 	if s.q_cd > 0.0 or not on or s.sw != null or (e.at_wall and d > rr + 2.0): return
 	if d < R0 * M.r + M.near:
+		if KsNet.co and KsNet.co.boss_move(e, s, "quake", "", []): return
 		s.qk = {"t": 0.0, "w": M.wind * (0.8 if s.rage else 1.0), "ring_t": 0.0}
 		_sfx("kageWind", {"x": e.x, "z": e.z, "size": k})
 		var B := FoeMath.sys("Battle")
@@ -506,6 +507,7 @@ func kage_impact(e: Foe, side: String) -> Vector3:
 	return Vector3(x, _gy(x, z), z)
 
 func kage_swing(e: Foe, s: Dictionary, kind: String, target: Variant) -> void:
+	if KsNet.co and KsNet.co.boss_move(e, s, "kage", kind, [target] if target != null else []): return
 	var G := _G()
 	s.alt = (s.alt + 1) % 3
 	var side := "AB" if (kind == "wall" and s.alt == 0) else ("A" if randf() < 0.5 else "B")
@@ -573,6 +575,8 @@ func kage_update(e: Foe, s: Dictionary, dt: float) -> void:
 		var dx := x - e.x; var dz := z - e.z; var d := _hyp(dx, dz)
 		return d < reach and d > 2.5 * k and (dx * fx + dz * fz) / maxf(d, 1e-6) > 0.35
 	var C := _cap()
+	if KsNet.co and KsNet.co.mate_on_foot() and in_front.call(KsNet.co.mate.x, KsNet.co.mate.z):   # (the friend beside him is as good a mark)
+		kage_swing(e, s, "field", {"x": KsNet.co.mate.x, "z": KsNet.co.mate.z}); return
 	if C and _cap_on_foot(C) and in_front.call(C.x, C.z):
 		kage_swing(e, s, "field", C); return
 	var best: Variant = null; var bd := 1e9
@@ -721,6 +725,18 @@ func g_update(e: Foe, s: Dictionary, dt: float) -> void:
 		g_swing(e, s, "field", L); return
 	s.atk_cd = 0.5
 
+## a co-op guest's copy: the host's word that this boss strikes now (KsCoop.boss_move)
+func begin_blow(e: Foe, which: String, kind: String, at: Array, rage: bool) -> void:
+	var s: Variant = e.boss_state
+	if not (s is Dictionary): return
+	if rage and not s.get("rage", false): s.rage = true
+	match which:
+		"kage": if s.get("sw") == null: kage_swing(e, s, kind, at[0] if at.size() else null)
+		"g": if s.get("sw") == null: g_swing(e, s, kind, at)
+		"quake":
+			s.qk = {"t": 0.0, "w": BOSS_MENACE.wind * (0.8 if s.get("rage", false) else 1.0), "ring_t": 0.0}
+			_sfx("kageWind", {"x": e.x, "z": e.z, "size": e.scale})
+
 ## what it goes for on the march: the captain first, then towers (in reach for the melee styles, in range for the rest)
 func g_pick(e: Foe, k: float) -> Array:
 	var G: Dictionary = e.def.g; var st: String = G.style; var fx := sin(e.yaw); var fz := cos(e.yaw)
@@ -731,6 +747,9 @@ func g_pick(e: Foe, k: float) -> Array:
 		if cap_ok:
 			var d := _hyp(C.x - e.x, C.z - e.z)
 			if d < R and d > r0: L.append({"x": C.x, "z": C.z, "cap": true})
+		if KsNet.co and KsNet.co.mate_on_foot():
+			var m: KsMate = KsNet.co.mate; var d := _hyp(m.x - e.x, m.z - e.z)
+			if d < R and d > r0: L.append({"x": m.x, "z": m.z, "cap": true})
 		for t in _towers():
 			if not t.form: continue
 			var d := _hyp(t.x - e.x, t.z - e.z)
@@ -752,6 +771,7 @@ func g_pick(e: Foe, k: float) -> Array:
 		var dx := x - e.x; var dz := z - e.z; var d := _hyp(dx, dz)
 		return d < reach and (ring or (d > 2.5 * k and (dx * fx + dz * fz) / maxf(d, 1e-6) > cos_min))
 	if cap_ok and ok.call(C.x, C.z): return [{"x": C.x, "z": C.z, "cap": true}]
+	if KsNet.co and KsNet.co.mate_on_foot() and ok.call(KsNet.co.mate.x, KsNet.co.mate.z): return [{"x": KsNet.co.mate.x, "z": KsNet.co.mate.z, "cap": true}]
 	var best: Variant = null; var bd := 1e9
 	for t in _towers():
 		if not t.form or not ok.call(t.x, t.z): continue
@@ -760,6 +780,7 @@ func g_pick(e: Foe, k: float) -> Array:
 	return [{"t": best, "x": best.x, "z": best.z}] if best else []
 
 func g_swing(e: Foe, s: Dictionary, kind: String, L: Array) -> void:
+	if KsNet.co and KsNet.co.boss_move(e, s, "g", kind, L): return
 	var G: Dictionary = e.def.g; var GI := _G(); var k := e.scale; var sp := 0.62 + 0.38 * k
 	var style: String = G.get("wall", G.style) if kind == "wall" else G.style
 	var W := {"style": style, "kind": kind, "t": 0.0, "wind": float(G.get("wind", GI.wind)) * sp * (0.8 if s.rage else 1.0),

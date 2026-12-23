@@ -1,0 +1,137 @@
+extends SceneTree
+## Two captains at one castle between two real copies of the game, through the menus: hosting, waiting, the shared pause, the friend in a tower
+## and the keep, a boss's blows, leaving and coming back, the host going to the title, the guest's own save.
+##   tools/net/coop_menu.sh starts both. --me=host|join --dir=DIR --port=N
+var o := {"me": "host", "dir": "/tmp/cm"}
+var bad := []
+var G: Node; var UI: Node; var B: Node; var E: Node; var S: Node; var L: Node; var P: Node; var TW: Node; var Net: GDScript; var M: Node
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("="); o[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	await process_frame
+	S = root.get_node("Save"); S.data.story = {"intro": 99, "seen": 1, "lessons": 1, "done": 1, "n": 9}; S.data.capXp = 777.0 if o.me == "join" else 5000.0
+	S.settings().intros = false; S.settings().tips = false; S.data.guide = {"done": {}}
+	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); current_scene = main
+	G = root.get_node("Game"); UI = root.get_node("UI"); B = root.get_node("Battle"); E = root.get_node("Enemies"); L = root.get_node("Loot"); P = root.get_node("Possess"); TW = root.get_node("Towers"); Net = load("res://scripts/net/ks_net.gd")
+	root.get_node("Captain").player_input = false
+	await until(func(): return G.state == "title" and not G._loading_up(), "title", 90)
+	if o.me == "host": await host()
+	else: await join()
+	print("COOP MENU ", o.me, " ", "PASS" if bad.is_empty() else "FAIL %s" % [bad]); quit(0 if bad.is_empty() else 1)
+
+func plots() -> Array: return root.get_node("World").plots
+func set_up_field() -> void:
+	S.data.castle = root.get_node("Castle").expected_castle(4, false); S.data.castle.keep = {"tree": "gun", "picks": {"gun": {"2": "a", "3": "a", "4": "a", "5": "a"}}}
+	G.start_battle(1); root.get_node("Castle").recalc(); await frames(10)
+	for i in 3: plots()[i].open = true; G.raise_tower(plots()[i], "yagura", true)
+	B.gate_max = 1e7; B.gate = 1e7; B.hearts = 3
+
+func host() -> void:
+	press("Fight Together"); await frames(3); press("Host your campaign"); await frames(3)
+	ok(says("Your friend presses Join") or says("no home network"), "no address shown"); M = Net.co
+	ok(not Net.shared(), "alone, yet time is shared")
+	press("Choose a battle"); await frames(3); ok(UI.mode == "campaign", "no map: " + UI.mode); mark("hosting")
+	await until(func(): return marked("waits"), "guest waits")
+	await set_up_field()
+	await until(func(): return M.live, "the friend", 60); await frames(20); mark("in"); await sync("in")
+	# the clock stops for both
+	UI.open_pause(); mark("p1"); await sync("p1"); UI.close_pause(); mark("p2"); await sync("p2")
+	await until(func(): return M.paused_him and paused, "his pause here", 10); mark("p3"); await until(func(): return not paused, "his pause over", 10)
+	# he takes a tower
+	var t: Object = plots()[0].tower
+	await until(func(): return t.guest_in, "friend in a tower", 15); ok(t.dmg_mul() < 0.01, "his tower counts twice")
+	P.enter(t); ok(P.active == null, "two in one tower")
+	var at := [0, 0.0, 1e9]   # where a road passes nearest to it
+	for i in B.paths.size():
+		for q in range(0, B.paths[i].n, 8): var d: float = Vector2(B.paths[i].x[q], B.paths[i].z[q]).distance_to(Vector2(t.x, t.z)); if d < at[2]: at = [i, q * 0.25, d]
+	print("   nearest road ", at)
+	var e: Object = E.spawn("ne", B.paths[at[0]], maxf(0.0, at[1] - 4.0), 0.0, {"hp_mul": 1000.0}); var h0: float = e.hp + e.plates; write("uid", e.uid & 0xffff); mark("foe"); await sync("hit", 25)
+	await wait(0.6); print("   his tower dealt ", snappedf(h0 - e.hp - e.plates, 1), " of ", h0); ok(h0 - e.hp - e.plates > 100.0, "his tower's hits don't count: %s" % (h0 - e.hp - e.plates)); mark("ht")
+	await until(func(): return M.mate.post == root.get_node("Keep"), "friend in the keep", 15); ok(not root.get_node("Keep").enter(), "two in the keep")
+	var h1: float = e.hp + e.plates; mark("kfoe"); await sync("khit", 25); await wait(0.6); ok(h1 - e.hp - e.plates > 90.0, "the keep's hits don't count: %s" % (h1 - e.hp - e.plates)); mark("kt")
+	await until(func(): return M.mate.post == null and not t.guest_in, "friend out again", 15)
+	# gold is one purse
+	L.gold = 500.0; mark("gold"); await sync("spent"); await wait(0.5); ok(L.gold == 400.0, "his spending: %s" % L.gold)
+	# a boss
+	E.damage(e, 1e9, "true", null)
+	var bs: Object = E.spawn("raijin", B.paths[0], maxf(0.0, B.paths[0].L - 45.0), 0.0, {"hp_mul": 50.0}); write("boss", bs.uid & 0xffff); mark("boss")
+	var n := await blows(bs, 14.0); write("blows", n); mark("bn"); await sync("bn"); print("   blows here ", n, ", there ", read("blows")); ok(n >= 1 and absi(n - read("blows")) <= 1, "blows apart: %d and %s" % [n, read("blows")])
+	E.damage(bs, 1e9, "true", null)
+	# he leaves and comes back
+	mark("leave"); await until(func(): return not M.live, "he left", 15); ok(not paused and B.active and Net.co == M, "the host's battle ended too"); mark("left")
+	await until(func(): return M.live, "he is back", 60); await frames(20); mark("back"); await sync("back")
+	# the host goes to the title and into another battle
+	G.to_title(); await frames(5); ok(not M.live and Net.co == M, "hosting ended"); await sync("rest", 20)
+	G.start_battle(0); await until(func(): return M.live, "he follows", 60); mark("two"); await sync("two")
+	G.to_title(); await frames(5); press("Fight Together"); await frames(3); press("Stop hosting"); await frames(3); ok(Net.co == null, "still hosting"); mark("stop"); await sync("end", 30)
+
+func join() -> void:
+	var own: Dictionary = {"map": 0, "wave": 6, "v": 4}; S.data.run = own; S.data.maps = {"x": {"won": true}}
+	await until(func(): return marked("hosting"), "host", 90)
+	press("Fight Together"); await frames(3); root.find_children("Address", "LineEdit", true, false)[-1].text = "127.0.0.1"; press("Join")
+	await until(func(): return says("choosing a battle"), "waiting panel", 20); mark("waits"); M = Net.co
+	await until(func(): return M.live, "the battle", 60); await frames(20)
+	ok(B.map_idx == 1 and TW.list.size() == 3, "another field: %d, %d towers" % [B.map_idx, TW.list.size()]); ok(S.data.run == null and S.dev_on, "his own save is in use"); ok(UI.mode == "none", "menu open: " + UI.mode)
+	mark("in"); await sync("in")
+	await until(func(): return M.paused_him, "host's pause", 10); await frames(3); var t0: float = B.total_time; await frames(30); ok(paused and B.total_time == t0, "time runs on"); ok(says("Your ally has a menu open"), "not told why"); mark("p1")
+	await until(func(): return not paused, "pause over", 10); mark("p2"); await sync("p2")
+	UI.open_pause(); await sync("p3"); ok(find_button("Leave your ally") != null and find_button("Restart") == null, "pause menu"); UI.close_pause(); await frames(3); ok(not paused, "stuck in pause")
+	UI.openCastle(); await frames(2); ok(UI.mode == "none", "castle menu")
+	var t: Object = plots()[0].tower
+	P.enter(t); ok(P.active == t, "can't enter a tower"); await sync("foe")
+	var u := read("uid"); await until(func(): return M.by_id.has(u), "the foe"); var e: Object = M.by_id[u]
+	P.fake_input = {"lmb": true}   # his own arrows, aimed at the foe
+	for i in 240:
+		if not e.alive: break
+		var c := Vector3(e.x, e.y + 0.8, e.z) - root.get_camera_3d().global_position; P.yaw = atan2(c.x, c.z); P.pitch = asin(c.normalized().y); await process_frame
+	print("   shots ", P.shots); await wait(0.5); mark("hit"); await sync("ht"); P.fake_input = null
+	P.exit("foot"); await wait(0.3)
+	var K := root.get_node("Keep"); ok(K.enter(), "can't enter the keep"); await sync("kfoe"); E.damage(e, 500.0, "magic", K.src); mark("khit"); await sync("kt"); K.exit("foot"); await wait(2.0)
+	await sync("gold"); await until(func(): return int(L.gold) == 500, "his gold", 5); L.spend(100.0); mark("spent")
+	await sync("boss"); u = read("boss"); await until(func(): return M.by_id.has(u), "the boss"); var n := await blows(M.by_id[u], 14.0); write("blows", n); mark("bn"); await sync("bn")
+	S.data.capXp = 900.0; await sync("leave")
+	UI.open_pause(); await frames(3); G.to_title(); await frames(10)
+	ok(Net.co == null and G.state == "title" and not paused, "still in it"); ok(S.data.run == own and S.data.maps.has("x") and not S.data.maps.has("y"), "his campaign changed"); ok(S.data.capXp == 900.0, "what he earned is lost: %s" % S.data.capXp);
+	S.flush(); var f: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://karakuri.save.v1.json")); ok(f.run != null and int(f.run.wave) == 6 and f.capXp == 900.0 and f.maps.has("x") and f.settings.intros == false, "the file on the disk")
+	await sync("left"); press("Fight Together"); await frames(3); press("Join"); await until(func(): return Net.co != null and Net.co.live, "back in", 40); M = Net.co; mark("back"); await sync("back")
+	await until(func(): return says("choosing a battle"), "waiting again", 20); ok(S.data.run == own and G.state == "title", "own save while waiting"); mark("rest")
+	await until(func(): return M.live and B.map_idx == 0, "the next battle", 60); mark("two"); await sync("two")
+	await sync("stop", 40); await until(func(): return Net.co == null, "the end", 40); await frames(5); ok(G.state == "title" and S.data.run == own and (says("connection") or says("Fight Together")), "after the end"); mark("end")
+
+## how many blows it begins in `secs`
+func blows(e: Object, secs: float) -> int:
+	var n := 0; var was: Variant = null; var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < secs * 1000 and e.alive:
+		var w: Variant = e.boss_state.get("sw") if e.boss_state else null
+		if w != null and was == null: n += 1
+		was = w; await process_frame
+	return n
+
+func frames(n: int) -> void: for i in n: await process_frame
+func wait(t: float) -> void: await create_timer(t, true, false, true).timeout
+func ok(c: bool, t: String) -> void: if not c: bad.append(t); print("BAD ", o.me, ": ", t)
+func until(f: Callable, what: String, secs := 30.0) -> void:
+	var t := Time.get_ticks_msec()
+	while not f.call():
+		await process_frame
+		if Time.get_ticks_msec() - t > secs * 1000: ok(false, "waited for " + what); return
+func path(who: String, k: String) -> String: return "%s/%s.%s" % [o.dir, who, k]
+func other() -> String: return "join" if o.me == "host" else "host"
+func mark(k: String) -> void: FileAccess.open(path(o.me, k), FileAccess.WRITE).store_string("1")
+func marked(k: String) -> bool: return FileAccess.file_exists(path(other(), k))
+func sync(k: String, secs := 40.0) -> void: await until(func(): return marked(k), "mark " + k, secs)
+func write(k: String, v: int) -> void: var f := FileAccess.open(path(o.me, k + ".n"), FileAccess.WRITE); f.store_string(str(v)); f.close()
+func read(k: String) -> int: return int(FileAccess.get_file_as_string(path(other(), k + ".n")))
+func says(t: String) -> bool:
+	for l in root.find_children("*", "Label", true, false): if l.is_visible_in_tree() and not l.is_queued_for_deletion() and l.text.contains(t): return true
+	return false
+func find_button(t: String) -> Button:
+	for b in root.find_children("*", "Button", true, false):
+		if not b.is_visible_in_tree() or b.is_queued_for_deletion(): continue
+		if b.text == t: return b
+		for l in b.find_children("*", "Label", true, false): if l.text == t: return b
+	return null
+func press(t: String) -> void:
+	var b := find_button(t)
+	if b: b.pressed.emit()
+	else: ok(false, "no button " + t)

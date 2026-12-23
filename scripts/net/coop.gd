@@ -1,6 +1,6 @@
 class_name KsCoop
 extends Node
-## EXPERIMENT (branch only): two captains at one castle, over the network.
+## Two captains at one castle, over the network. From the title: KsLobby; in tests: `-- --coop=host`.
 ## The two copies can't stay in step by sharing keys (tests/net_step_test.gd: they differ within ten seconds even on one machine), so the
 ## host's battle is the truth and the guest's copy is a mirror that also plays along:
 ##   - the guest runs the same steps on the same foes (gait, attack moves, towers firing, sparks and sounds are all made there, nothing of
@@ -9,10 +9,17 @@ extends Node
 ##   - blows of the guest's captain are shown at once and sent to the host, where they count (KsMate.Src); a kill of his shows at once too,
 ##     and is undone if the host disagrees;
 ##   - each copy sends its captain's drawn pose; the foes the guest's captain holds stand still in the host's battle;
-##   - building, evolving, reinforcing and the war drum on the guest's side are asked of the host. Gold, hearts and castle are shared.
-## Not done: hopping into towers and the keep on the guest's side by the host's word (his tower fires for show), bosses' own moves (each copy
-## rolls its own dice), pausing together, leaving and coming back, a menu to host and join.
+##   - building, evolving, reinforcing and the war drum on the guest's side are asked of the host. Gold, hearts and castle are shared;
+##   - a tower or the keep the guest is in: his copy fires it and sends what it hits; the host's one goes on firing for show (Tower.guest_in);
+##   - a boss's blow begins on both sides by the host's dice (boss_move), and each copy hurts its own captain with it;
+##   - a menu that stops the time stops it for both (_pause).
+## The guest plays on a copy of his save: what his captain earned goes back into his own (EARNED), his campaign stays as it was. The host
+## may go on to another battle or the title; the guest follows or waits. He may leave and come back at any time.
 
+signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
+
+const PROTO := 1                # raise it when the messages change: two different games must not meet
+const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
 const FOE_B := 8
@@ -27,6 +34,19 @@ var mate := KsMate.new()
 var where := "host"
 var live := false               # both are in the battle
 var clock := 0.0
+var menu := false               # started from the title, not by a test's arguments
+var in_it := false              # the guest is in the host's battle (his own save is laid aside)
+var leaving := false
+var paused_him := false         # the other one has a menu up
+var _said_pause := false
+var _said_post := -1
+var _post: Variant = null       # guest: the tower or keep he is in, and until when its shots still count
+var _post_t := 0.0
+var _said_castle := 0
+var _met := false
+var _begun := false
+var _snap: Variant = null
+var _dev0 := false
 var by_id := {}                 # uid & 0xffff -> Foe
 var net := {}                   # guest: Foe -> [s, lat, speed, when, hp share]
 var stat := {"fix_s": 0.0, "fix_n": 0, "unknown": 0, "undone": 0, "early": 0, "gone": 0, "far": 0}
@@ -57,39 +77,66 @@ func _ready() -> void:
 	link.name = "Link"; add_child(link)
 	link.said.connect(_on_said); link.blob.connect(_on_blob)
 	link.left.connect(_on_left)
-	link.joined.connect(func(): if guest: link.say("hello"))
-	if link.open(where, _port) != OK: return
-	Bus.on("foeSpawn", func(e = null, _b = null, _c = null): if live and not guest: _born(e))
-	Bus.on("foeDeath", func(e = null, s = null, _c = null): if not guest: _died(e, s))
-	Bus.on("waveStart", func(w = null, wd = null, _c = null): if live and not guest: _flush(); link.say("wave", [w, wd]))
-	Bus.on("prep", func(w = null, nw = null, _c = null): if live and not guest: _flush(); link.say("prep", [w, nw]))
-	Bus.on("victory", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("victory", i))
-	Bus.on("defeat", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("defeat", i))
+	link.joined.connect(func(): if guest: link.say("hello", PROTO))
+	link.failed.connect(func(): lobby_said.emit("No answer from there. Is your friend waiting as host?", true))
+	var err := link.open(where, _port)
+	if err != OK: lobby_said.emit.call_deferred("The connection could not be opened (%s)." % error_string(err), true); return
+	_offs.append(Bus.on("foeSpawn", func(e = null, _b = null, _c = null): if live and not guest: _born(e)))
+	_offs.append(Bus.on("foeDeath", func(e = null, s = null, _c = null): if not guest: _died(e, s)))
+	_offs.append(Bus.on("waveStart", func(w = null, wd = null, _c = null): if live and not guest: _flush(); link.say("wave", [w, wd])))
+	_offs.append(Bus.on("prep", func(w = null, nw = null, _c = null): if live and not guest: _flush(); link.say("prep", [w, nw])))
+	_offs.append(Bus.on("victory", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("victory", i)))
+	_offs.append(Bus.on("defeat", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("defeat", i)))
+	_offs.append(Bus.on("gameState", func(w = null, _b = null, _c = null): if w == "battle" and live and not guest: _part(); link.say("hop")))   # on to another battle
+var _offs: Array = []
+func _exit_tree() -> void:
+	for f in _offs: if f is Callable: f.call()
+
+func begun() -> bool: return _begun
+func status() -> String:
+	return "Your ally is with you" if live else "Your ally is on the way" if link.up else "Waiting for a friend at " + (KsLobby.addresses()[0] if KsLobby.addresses().size() else "this computer")
+func mate_on_foot() -> bool: return live and mate.alive and not guest
 
 func _battle_on() -> bool: return Game.state == "battle" and Battle.active and not Battle.attract
 
 # ============================================================================================ hooks in the game (see KsNet)
 ## Enemies.damage, both sides: what this copy's captain does to a foe goes to the host
 func on_damage(e: Foe, amt: float, dtype: String, src: Variant, opts: Dictionary) -> void:
-	if not guest or truth or not live or not (src is CapSrc) or not e.alive: return
+	if not in_it or truth or not live or not e.alive: return
+	var from := -1 if src is CapSrc else -9
+	if from == -9 and _post != null and clock < _post_t:
+		if src == _post: from = World.plots.find(src.plot)
+		elif _post == Keep and src == Keep.src: from = -2
+	if from == -9: return
 	var d: Variant = opts.get("dir")
-	_hits.append([e.uid & 0xffff, amt, dtype, float(opts.get("crit", 0.0)), float(opts.get("shred", 0.0)), d if d is Vector3 else null, bool(opts.get("dot", false))])
+	_hits.append([e.uid & 0xffff, amt, dtype, float(opts.get("crit", 0.0)), float(opts.get("shred", 0.0)), d if d is Vector3 else null, bool(opts.get("dot", false)), from])
 
 ## Enemies.kill in the mirror: true = not yet, the host hasn't said so. His own kills fall at once (a wrong guess comes back: _on_foes)
 func hold_kill(e: Foe, src: Variant) -> bool:
-	if not guest or truth: return false
-	if src is CapSrc and not e.boss and not e.warlord and not e.brute and live:
+	if not in_it or truth: return false
+	if (src is CapSrc or (src != null and src == _post)) and not e.boss and not e.warlord and not e.brute and live:
 		_early[e.uid & 0xffff] = clock; stat.early += 1; return false
 	e.hp = maxf(e.hp, 0.01 * e.max_hp)
 	return true
 
 func on_shove(what: String, e: Variant, v: float) -> void:
-	if guest and mine and live and e is Foe: link.say("shove", [what, e.uid & 0xffff, v])
+	if in_it and (mine or _post != null) and live and e is Foe: link.say("shove", [what, e.uid & 0xffff, v])
 
 ## the guest asks, the host does: true = asked, don't do it here
 func ask(what: String, args: Array) -> bool:
-	if not guest or truth: return false
+	if not in_it or truth or not live: return false
 	link.say("ask", [what, args]); return true
+
+## a tower (or Keep) the other one is in
+func taken(t: Variant) -> bool: return live and t != null and mate.post == t
+
+## a boss begins a blow. Host: tell the friend, go on. Guest: only by the host's word (true = not now)
+func boss_move(e: Foe, s: Dictionary, which: String, kind: String, at: Array) -> bool:
+	if in_it and not truth:
+		s.atk_cd = maxf(float(s.get("atk_cd", 0.0)), 0.3); s.q_cd = maxf(float(s.get("q_cd", 0.0)), 0.3)
+		return true
+	if live and not guest: _flush(); link.say("blow", [e.uid & 0xffff, which, kind, at.map(func(q): return Vector2(q.x, q.z)), bool(s.get("rage", false))])
+	return false
 
 ## Battle.update in the mirror: only clocks; waves and results come from the host
 func mirror_step(dt: float) -> void:
@@ -130,7 +177,12 @@ func _process(delta: float) -> void:
 	var dt := delta / maxf(Engine.time_scale, 1e-3)
 	clock += dt
 	link.tick(dt)
-	if not live or not _battle_on(): return
+	if not live: return
+	if not _battle_on():
+		if not guest: _part(); link.say("hop")   # the host has gone to the title
+		return
+	if Game.speed != 1: Game.speed = 1
+	_pause(); _say_post()
 	mate.draw(dt)
 	_pose_t -= dt; _foe_t -= dt; _state_t -= dt; _rec_t -= dt
 	var lk := KsMate.look_of(Captain)
@@ -148,15 +200,104 @@ func _process(delta: float) -> void:
 		_state_t = 0.2
 		var B := Battle
 		link.stream(STATE, var_to_bytes([B.wave, B.state, B.gate, B.gate_max, B.between_t, B.between_max, B.bonus_t, int(Loot.gold), B.rights, B.hearts, B.stats.kills]))
-	if _rec_t <= 0.0: _rec_t = 0.5; _send_towers()
+	if _rec_t <= 0.0:
+		_rec_t = 0.5; _send_towers()
+		var h: int = Castle.P.hash()
+		if h != _said_castle: _said_castle = h; link.say("castle", Castle.P)
+
+## one clock for two: while either has a menu up that stops the time, it stands still on both sides
+func _pause() -> void:
+	var run: bool = not (Battle.state in ["victory", "defeat", "breach"])
+	var own: bool = run and (UI.mode != "none" or UI.pause_open or UI.choice_open)
+	if own != _said_pause: _said_pause = own; link.say("pause", own)
+	if not run: return
+	if paused_him and not get_tree().paused: get_tree().paused = true; _held_up = true
+	elif not paused_him and _held_up:
+		_held_up = false
+		if not own: get_tree().paused = false
+	if paused_him and not own:
+		if _sign == null or not is_instance_valid(_sign):
+			_sign = Kit.label("Your ally has a menu open", 26, Kit.GOLD2); Kit.on_world(_sign); Hud.root.add_child(_sign)
+			_sign.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); _sign.grow_horizontal = Control.GROW_DIRECTION_BOTH; _sign.offset_top = 210
+	elif _sign != null and is_instance_valid(_sign): _sign.queue_free(); _sign = null
+var _held_up := false
+var _sign: Label = null
+
+## which tower (or the keep) this copy's captain is in
+func _say_post() -> void:
+	var t: Variant = Possess.active if Possess.active != null and not Possess.remote else Keep if Keep.active else null
+	if t != null: _post = t; _post_t = clock + 1.5   # (what he shot before he left still flies)
+	elif clock >= _post_t: _post = null
+	var n := -1 if t == null else -2 if t == Keep else World.plots.find(t.plot)
+	if n != _said_post: _said_post = n; link.say("post", n)
+
+func _his_post(n: int) -> void:
+	if mate.post is Tower and is_instance_valid(mate.post): mate.post.guest_in = false
+	mate.post = Keep if n == -2 else World.plots[n].tower if n >= 0 and n < World.plots.size() else null
+	if mate.post is Tower and not guest: mate.post.guest_in = true
+
+## the two are no longer in one battle (the line may still be up)
+func _part() -> void:
+	live = false; _his_post(-1); mate.drop()
+	for e in _held: if e.blocker == mate: e.blocker = null
+	_held.clear(); by_id.clear(); _hits.clear()
+	paused_him = false; _said_pause = false; _said_post = -1; _post = null
+	if _held_up: _held_up = false; if UI.mode == "none" and not UI.pause_open: get_tree().paused = false
+	if _sign != null and is_instance_valid(_sign): _sign.queue_free()
+	_sign = null
 
 func _on_left() -> void:
-	if not live: return
-	live = false; mate.drop()
-	for e in _held: if e.blocker == mate: e.blocker = null
-	_held.clear()
-	Hud.toast("Your ally has left")
-	if guest: Game.to_title.call_deferred()
+	var was := live
+	_part()
+	if not guest:   # he may come back: the door stays open
+		if was: Hud.toast("Your ally has left. They can join again")
+		return
+	if leaving: return
+	var told := _begun
+	leave()
+	if told and menu: KsLobby.open("The connection to your ally was lost.", "coop")
+	elif not told: lobby_said.emit("The connection was lost.", true)
+
+# ============================================================================================ the guest's own save
+func _lay_aside() -> void:
+	if _snap != null: return
+	_snap = Save.data; _dev0 = Save.dev_on
+	var d: Dictionary = _snap.duplicate(true); d.run = null; d.checks = {}
+	d.settings.intros = false
+	Save.dev_on = true; Save.data = d
+	Bus.emit("saveSwapped")
+
+## what his captain has earned so far goes into his own save, and onto the disk
+func _bank() -> void:
+	if _snap == null: return
+	for k in EARNED: if Save.data.has(k): _snap[k] = Save.data[k].duplicate(true) if (Save.data[k] is Dictionary or Save.data[k] is Array) else Save.data[k]
+	if _intros != null: _snap.settings.intros = _intros
+	var d := Save.data; var on := Save.dev_on
+	Save.data = _snap; Save.dev_on = _dev0; Save.persist()
+	Save.data = d; Save.dev_on = on
+var _intros: Variant = null
+
+## out of the host's battle, his own save back; the line stays as it is
+func _rest() -> void:
+	if not in_it: return
+	_part()
+	leaving = true; Game.to_title(); leaving = false   # (Game.to_title comes to leave() otherwise)
+	_bank()
+	in_it = false
+	Save.data = _snap; Save.dev_on = _dev0; _snap = null
+	Castle.sim_p = null; Armory._pw = null
+	Bus.emit("saveSwapped")
+	Enemies.clear()
+
+## the end of it, for host and guest
+func leave() -> void:
+	if leaving: return
+	var played := in_it
+	_part(); _rest()
+	leaving = true
+	KsNet.co = null
+	if played: Game.to_title()   # (the title's numbers from his own save)
+	queue_free()
 
 # ============================================================================================ host: telling
 func _born(e: Foe) -> void: _births.append(_card(e))
@@ -192,7 +333,7 @@ func _send_foes() -> void:
 		link.stream(FOES, b); i += m
 
 func _send_towers() -> void:
-	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent})
+	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent, "broken": World.plots[t.plot].tower.broken})
 	var h := str(r)
 	if h != _recs: _recs = h; link.say("towers", r)
 
@@ -220,10 +361,18 @@ func _foe(u: int) -> Variant:
 func _on_said(what: String, d: Variant) -> void:
 	match what:
 		"hello":   # host: a second captain knocks
-			if not _battle_on(): link.say("wait"); return
-			Battle.snapshot()
-			link.say("welcome", {"realm": Battle.map_idx, "run": Save.data.run, "castle": Castle.P})
-		"wait": get_tree().create_timer(1.0).timeout.connect(func(): link.say("hello"))
+			if not (d is int) or d != PROTO: link.say("other"); return
+			if live: _part()
+			if not _battle_on() or Battle.state in ["victory", "defeat", "breach"] or Game._loading_up(): link.say("wait", Game.state == "battle"); return
+			_said_castle = Castle.P.hash()
+			link.say("welcome", {"realm": Battle.map_idx, "run": Battle.run_now(), "castle": Castle.P})
+		"other": lobby_said.emit("Your friend has another version of the game. Both need the same one.", true)
+		"wait":
+			_met = true
+			if in_it and not d: _rest()   # (between two battles he stays where he is)
+			if menu and not in_it and not _resting: _resting = true; KsLobby.waiting()
+			get_tree().create_timer(1.0).timeout.connect(_knock)
+		"hop": if guest: _part(); _knock()
 		"welcome": _enter(d)
 		"ready":   # host: he stands on the field
 			live = true; _said_look = ""; _recs = ""
@@ -232,7 +381,10 @@ func _on_said(what: String, d: Variant) -> void:
 			if Battle.state == "wave": link.say("wave", [Battle.wave, Battle.wave_data])
 			else: link.say("prep", [Battle.wave + 1, Battle.next_wave])
 			_flush()
+			_said_castle = 0; _begun = true
 			Hud.toast("An ally stands beside you")
+		"pause": paused_him = bool(d)
+		"post": if d is int: _his_post(d)
 		"look": mate.set_look(str(d), Game.scene)
 		"hits":
 			for h in d:
@@ -243,8 +395,10 @@ func _on_said(what: String, d: Variant) -> void:
 				if h[4] > 0.0: o.shred = h[4]
 				if h[5] != null: o.dir = h[5]
 				if h[6]: o.dot = true
-				if e.boss: Bosses.cap_dmg(e, h[1], h[2], mate.src, o)
-				else: Enemies.damage(e, h[1], h[2], mate.src, o)
+				var from: Variant = mate.src if h[7] == -1 else Keep.src if h[7] == -2 else World.plots[h[7]].tower if h[7] >= 0 and h[7] < World.plots.size() else null
+				if from == null: continue
+				if e.boss and h[7] == -1: Bosses.cap_dmg(e, h[1], h[2], from, o)
+				else: Enemies.damage(e, h[1], h[2], from, o)
 		"shove":
 			var e: Variant = _foe(d[1])
 			if e != null:
@@ -267,12 +421,23 @@ func _do(what: String, a: Array) -> void:
 		"enhance": if t != null: t.enhance()
 		"repair": if t != null: t.buy_repair()
 		"drum": Battle.call_wave()
+		"reset": if t != null and not taken(t) and t != Possess.active: UI.tw.reset_tower(t, a[1])
+		"mode": if t != null: t.mode = str(a[1]); t.mode_set = true; t.target = null
+		"spend": Loot.gold = maxf(0.0, Loot.gold - maxf(0.0, a[0]))
 	_rec_t = 0.0
 
 # ============================================================================================ guest
+var _resting := false
+func _knock() -> void: if link.up and not live: link.say("hello", PROTO)
+
 func _enter(d: Dictionary) -> void:
-	Castle.sim_p = d.castle
-	truth = true; Game.start_battle(int(d.realm), d.run); truth = false
+	if not (d.get("run") is Dictionary) or not (d.get("castle") is Dictionary): return
+	_met = true; _begun = true; _resting = false
+	if _intros == null: _intros = Save.settings().get("intros", true)
+	_lay_aside(); in_it = true
+	UI.choice_open = false; UI.choice_back = Callable()
+	Castle.sim_p = d.castle; Castle.recalc()
+	truth = true; Game.start_battle(clampi(int(d.realm), 0, 11), d.run); truth = false
 	Enemies.clear(); net.clear(); by_id.clear()
 	Captain.x += 2.5; Captain.z += 1.5
 	live = true; link.say("ready")
@@ -296,11 +461,22 @@ func _tell(what: String, d: Variant) -> void:
 		"prep":
 			var was: String = Battle.state
 			Battle.state = "between" if d[0] > 1 else "prep"; Battle.next_wave = d[1]; Battle.prep_started = true
-			if was == "wave": Bus.emit("waveClear", d[0] - 1)
+			if was == "wave":
+				Bus.emit("waveClear", d[0] - 1)
+				if (d[0] - 1) % 10 == 0: Loot.owe("gear")   # (what a wave held leaves on the field is for each captain: Battle.wave_cleared)
+				if (d[0] - 1) % 5 == 0: Loot.owe("arms")
+				Loot.lay_owed(); _bank()
 			Bus.emit("prep", d[0], d[1], Battle.between_t)
 		"towers": _towers(d)
-		"victory": Battle.state = "victory"; Bus.emit("victory", d)
-		"defeat": Battle.state = "defeat"; Captain.release_control(false); Bus.emit("defeat", d)
+		"castle": Castle.sim_p = d; Castle.recalc()
+		"blow":
+			var e: Variant = by_id.get(d[0])
+			if e != null and e.alive and Bosses.has_method("begin_blow"): Bosses.begin_blow(e, d[1], d[2], d[3].map(func(q): return {"x": q.x, "z": q.y}), d[4])
+		"victory":
+			Battle.state = "victory"
+			if d is Dictionary: Meta.add_cxp(float(d.get("cxp", 0)))
+			_bank(); Bus.emit("victory", d)
+		"defeat": _bank(); Battle.state = "defeat"; Captain.release_control(false); Bus.emit("defeat", d)
 	truth = false
 
 func _spawn(c: Array) -> void:
@@ -355,6 +531,9 @@ func _on_foes(b: PackedByteArray) -> void:
 func _towers(recs: Array) -> void:
 	for r in recs:
 		var t: Variant = World.plots[r.plot].tower
+		if t != null and t.form and r.path.size() and not (t.form in r.path):   # torn down and begun anew
+			if Possess.active == t: Possess.exit("foot")
+			t.destroy(); t.form = null; Towers.list.erase(t); World.plots[r.plot].tower = null; t = null
 		if t == null: Towers.restore_recs([r]); t = World.plots[r.plot].tower; Bus.emit("towerBuilt", t); Sfx.play("build", {"x": t.x, "z": t.z}); continue
 		var form: String = r.path[-1] if r.path.size() else ""
 		if t.form != form or t.vow != r.vow:
@@ -362,4 +541,7 @@ func _towers(recs: Array) -> void:
 			if t.choose(id): Bus.emit("towerUpgraded", t, t.level); Sfx.play("upgrade", {"x": t.x, "z": t.z, "level": t.level})
 		if t.enh != r.enh or t.stars != r.stars: t.enh = r.enh; t.stars = r.stars; t.compute_stats(); t.build_modules()
 		t.kp = r.kp; t.spent = r.spent
-		if t.dur_max > 0.0: t.dur = maxf(0.0, t.dur_max * r.dur / 100.0)
+		if not t.possessed: t.mode = r.mode; t.mode_set = r.modeSet
+		if r.broken and not t.broken: t.damage_tower(1e12)
+		elif t.broken and not r.broken: t.repair(1e12)
+		if t.dur_max > 0.0 and not t.broken: t.dur = maxf(1.0, t.dur_max * r.dur / 100.0)

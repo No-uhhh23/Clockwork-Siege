@@ -121,6 +121,7 @@ func addGold(v: float, x := 0.0, z := 0.0, silent := false) -> void: add_gold(v,
 func spend(v: float) -> bool:
 	if gold + 1e-6 < v: return false
 	gold -= v
+	if KsNet.co: KsNet.co.ask("spend", [v])   # (one purse for two)
 	return true
 
 # ------------------------------------------------------------------------------------------------- drops

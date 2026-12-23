@@ -183,6 +183,9 @@ func enter() -> bool:
 	var c := C()
 	if c.keep_tier() < 1:
 		KsU.sfx("deny"); return false
+	if KsNet.co and KsNet.co.live:
+		var why := "Your ally is in there" if KsNet.co.taken(self) else "Your ally has not armed the keep yet" if KsNet.co.guest and (tree() == null or pending().size()) else ""
+		if why != "": KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", [why]); return false
 	if tree() == null:
 		c.offer_tree(); return false
 	if pending().size() and not c.bot():

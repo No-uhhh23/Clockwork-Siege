@@ -19,6 +19,7 @@ var rig: CapRig
 var trail: CapTrail
 var tag: Label                 # his name over his head, on the screen like the game's other words
 var _look := ""
+var post: Variant = null       # the tower he is in (or the keep): his name stands over it
 var _q: Array = []           # [arrival, flags, transform, hips, weapon, weaponL, rotations]
 var _t := 0.0
 
@@ -80,13 +81,14 @@ func take(b: PackedByteArray) -> void:
 	var n := rig.skel.get_bone_count()
 	if b.size() < 76 + n * 8: return   # his new look is not here yet
 	var fl := b[0]
-	hp = b[1] / 255.0
 	var o := _rv(b, 2)
+	if not o.is_finite(): return
+	hp = b[1] / 255.0
 	x = o.x; y = o.y; z = o.z
 	alive = (fl & 2) != 0
 	var rot: Array[Quaternion] = []
 	for i in n: rot.append(_rq(b, 74 + i * 8))
-	var at := 74 + n * 8; var m := b.decode_u16(at)
+	var at := 74 + n * 8; var m := mini(b.decode_u16(at), 64)
 	held.clear()
 	for i in m: if b.size() >= at + 4 + i * 2: held[b.decode_u16(at + 2 + i * 2)] = true
 	full = m >= 7
@@ -123,7 +125,9 @@ func draw(dt: float) -> void:
 	if rig.cape: rig.cape.step(minf(dt, 0.05))
 	if tag and is_instance_valid(tag):
 		var cam := rig.root.get_viewport().get_camera_3d(); var top := rig.g.global_position + Vector3(0, 2.75, 0)
-		tag.visible = rig.g.visible and cam != null and not cam.is_position_behind(top) and cam.global_position.distance_to(top) < 90.0
+		if post is Tower: top = Vector3(post.x, post.y + post._top() + 1.5, post.z)
+		elif post != null: top = Vector3(0, Castle.y + 14.0, 0)
+		tag.visible = (rig.g.visible or post != null) and cam != null and not cam.is_position_behind(top) and cam.global_position.distance_to(top) < 90.0
 		if tag.visible: tag.position = Hud.root.get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(top) - Vector2(tag.size.x * 0.5, tag.size.y)
 	if trail and is_instance_valid(trail):
 		if (a[1] & 4) and rig.g.visible and not rig.w.get("ranged", false):
@@ -132,7 +136,7 @@ func draw(dt: float) -> void:
 		trail.update(_t)
 
 func drop() -> void:
-	alive = false; held.clear(); _q.clear(); _look = ""
+	alive = false; held.clear(); _q.clear(); _look = ""; post = null
 	if rig and is_instance_valid(rig.root): rig.root.queue_free()
 	if trail and is_instance_valid(trail): trail.queue_free()
 	if tag and is_instance_valid(tag): tag.queue_free()

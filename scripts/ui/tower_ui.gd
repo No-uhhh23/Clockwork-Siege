@@ -50,6 +50,9 @@ func raise_tower(pl: Variant, id: String) -> Variant:
 	return t
 
 func reset_tower(t: Variant, id: String) -> Variant:
+	if KsNet.co and KsNet.co.live and t != null:
+		if KsNet.co.taken(t): Nb.sfx("deny"); return null
+		if KsNet.co.ask("reset", [World.plots.find(t.plot), id]): return null
 	var B := Nb.node("Battle")
 	if B and (B.has_method("resetTower") or B.has_method("reset_tower")): return Nb.do("Battle", "resetTower", [t, id])
 	var T: Variant = KsData.entry("towers", id)
@@ -322,6 +325,7 @@ func do_enhance(t: Variant) -> bool:
 
 func next_target(t: Variant) -> void:
 	t.mode = TARGET_MODES[(TARGET_MODES.find(t.mode) + 1) % TARGET_MODES.size()]; t.mode_set = true; t.target = null; Nb.sfx("ui")
+	if KsNet.co: KsNet.co.ask("mode", [World.plots.find(t.plot), t.mode])
 
 ## fills v with the panel for tower t; redraw() is called after any button's action
 ## From the top: who it is; the free next form (or how far off it is); one more upgrade for gold; repair; whom it aims at; TITAN;
@@ -398,7 +402,10 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 	if not kind in ["aura", "traps"]:
 		var tg := Kit.hbox(5, [Up.text("Aim at", 17, Kit.DIM)])
 		for m in TARGET_MODES:
-			var b := Up.act(TI[m] if in_menu else "", TW_[m], func(): t.mode = m; t.mode_set = true; t.target = null; Nb.sfx("ui"); redraw.call(), "", Kit.GOLD2, t.mode == m)
+			var b := Up.act(TI[m] if in_menu else "", TW_[m], func():
+				t.mode = m; t.mode_set = true; t.target = null; Nb.sfx("ui"); redraw.call()
+				if KsNet.co: KsNet.co.ask("mode", [World.plots.find(t.plot), m])
+				, "", Kit.GOLD2, t.mode == m)
 			b.tooltip_text = TT[m]; tg.add_child(b)
 		tg.add_child(Kit.key_cap("T", 28))
 		v.add_child(tg)
