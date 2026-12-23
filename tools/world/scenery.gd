@@ -63,12 +63,12 @@ func _rock() -> ArrayMesh:
 	match vr:
 		0:   # frost has split it: two halves lean apart, rubble in the gap
 			B.T = K * Transform3D(Basis(Vector3.FORWARD, -0.05), Vector3(-0.42, 0, 0.02)); stone(Vector3.ZERO, Vector3(0.70, 1, 0.98), 0.92, 3, 0.52, 10, 12.0)
-			B.T = K * Transform3D(Basis(Vector3.FORWARD, 0.12) * Basis(Vector3.UP, 0.2), Vector3(0.62, 0, 0.12)); stone(Vector3.ZERO, Vector3(0.50, 1, 0.74), 0.66, 3, 0.47, 10, 11.0); B.T = K
+			B.T = K * Transform3D(Basis(Vector3.FORWARD, 0.12) * Basis(Vector3.UP, 0.2), Vector3(0.62, 0, 0.12)); stone(Vector3.ZERO, Vector3(0.50, 1, 0.74), 0.66, 2, 0.47, 10, 11.0); B.T = K
 			stone(Vector3(0.10, -0.03, 0.72), Vector3(0.26, 1, 0.2), 0.24, 1, 0.5, 8, 11.0); stone(Vector3(0.05, -0.03, -0.80), Vector3(0.2, 1, 0.24), 0.18, 1, 0.45, 8, 11.0)
 		1:   # beds of an old sea floor, each a little off the one below
 			stone(Vector3(0.02, 0, 0), Vector3(1.16, 1, 1.02), 0.40, 3, 0.45, 11, 14.0)
 			B.T = K * Transform3D(Basis(Vector3.UP, 0.35), Vector3(-0.06, 0.32, 0.03)); stone(Vector3.ZERO, Vector3(1.04, 1, 0.88), 0.34, 3, 0.53, 11, 14.0)
-			B.T = K * Transform3D(Basis(Vector3.UP, -0.3), Vector3(0.05, 0.60, -0.04)); stone(Vector3.ZERO, Vector3(0.86, 1, 0.78), 0.30, 3, 0.48, 11, 14.0); B.T = K
+			B.T = K * Transform3D(Basis(Vector3.UP, -0.3), Vector3(0.05, 0.60, -0.04)); stone(Vector3.ZERO, Vector3(0.86, 1, 0.78), 0.30, 2, 0.48, 11, 14.0); B.T = K
 			stone(Vector3(-1.12, -0.03, 0.42), Vector3(0.34, 1, 0.26), 0.2, 1, 0.52, 8, 11.0)
 		2:   # a tall one, and a slab that came to rest against it
 			stone(Vector3(-0.16, 0, -0.06), Vector3(0.90, 1, 0.92), 0.92, 3, 0.5, 10, 13.0)
@@ -127,7 +127,7 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, th := 0.14, broken := 0.
 	if broken == 0.0: B.box(Vector3(L * 0.5, (y1 - y0) * 0.5, 0), Vector3(L, y1 - y0, th), 0.01); B.T = K; return
 	# a mud wall crumbles in soft heaps, not like torn paper: the clay core stands a little higher than the plaster that has dropped off it, and bamboo laths stick out
 	# (what breaks where is chance: long stretches that held, a sudden bite, a stump. No waves. Then every edge crumbles in hand-sized bits.)
-	var H := y1 - y0; var n := maxi(4, roundi(L / (0.17 if not far else 0.9))); var core := PackedVector2Array(); var skin2 := [PackedVector2Array(), PackedVector2Array()]; var kn := []; var kx := 0.0; var up := rf(0, 1) > 0.4
+	var H := y1 - y0; var n := maxi(4, roundi(L / (0.21 if not far else 0.9))); var core := PackedVector2Array(); var skin2 := [PackedVector2Array(), PackedVector2Array()]; var kn := []; var kx := 0.0; var up := rf(0, 1) > 0.4
 	while kx < L + 1.6: kn.append(Vector2(kx, rf(0.90, 1.0) if up else 1.0 - broken * rf(0.35, 0.92))); kx += rf(0.5, 1.5) if up else rf(0.35, 0.9); up = rf(0, 1) > (0.55 if up else 0.35)
 	var dr := [0.0, 0.0]
 	for i in n + 1:
