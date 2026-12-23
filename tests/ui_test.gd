@@ -199,9 +199,9 @@ func _brief15(H: Node, B: Node, t: Variant) -> void:
 	var st: Array = [H.panel]
 	while st.size():
 		var n: Node = st.pop_back()
-		if n is RichTextLabel: txt += n.text
+		if n is Label or n is RichTextLabel: txt += n.text + "|"
 		st.append_array(n.get_children())
-	ok(txt.contains("w_cannon.svg"), "castle panel shows the buff chips")
+	ok(txt.contains(str(CS.CBUFF.cannon.name) + "|") and txt.contains("%|"), "castle panel names its bonuses and says how much")
 	# HUD event listeners: they toast/banner without errors
 	var Bus: Node = root.get_node("Bus")
 	var KsData: Node = root.get_node("KsData")

@@ -241,7 +241,6 @@ func start(e) -> void:
 	var k := Kit.label(_kick(e, d).to_upper(), 13, Color("#ff9f80")); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.add_child(k)
 	var nm := Kit.label(str(d.get("name", id)), 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.add_theme_color_override("font_outline_color", Color(fc, 0.55)); nm.add_theme_constant_override("outline_size", 10)
 	big.add_child(nm)
 	if boss and d.get("title"):
 		var t := Kit.label(str(d.title).to_upper(), 13, Color("#ff9f80")); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(t)
@@ -258,12 +257,21 @@ func start(e) -> void:
 	var sk := Kit.label("Click to skip", 12, Color("#e5d9c0")); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
 	add_child(big)
 	for c in big.get_children():
-		if (c is Label or c is RichTextLabel) and not c.has_theme_constant_override("outline_size"): Kit.on_world(c)   # it stands on the bare picture
+		if c is Label or c is RichTextLabel: Kit.on_world(c, false)
+	back(big)
 	big.modulate.a = 0.0
 	big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
 	Nb.do("Sfx", "play", ["ramVoice", {"x": e.x, "z": e.z, "size": "XXL" if d.get("size") == "BOSS" else d.get("size", "M"), "fam": d.get("fam", ""), "possessed": true}])
 	Nb.do("Sfx", "play", ["drum", {"possessed": true}])
 	Bus.emit("foeIntro", id)
+
+## one soft dark plate behind the whole title: it stands on the bare picture
+func back(v: Control) -> void:
+	var p := Control.new(); p.show_behind_parent = true; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.get_child(0).add_child(p)   # (under the first line: a box would lay it out as a line of its own)
+	p.draw.connect(func(): Kit.Paint.ribbon(p, p.size, Kit.Paint.DARK, Kit.SHU2))
+	var fit := func(): p.position = Vector2(-160, -22); p.size = v.size + Vector2(320, 44); p.queue_redraw()
+	v.sort_children.connect(fit); fit.call()
 
 func finish() -> void:
 	if cur == null: return
@@ -337,10 +345,10 @@ func start_find() -> bool:
 	var role := ("A new weapon line · bow to musket to minigun" if f.id == "bow" else "A new weapon line · sling to mortar to rockets" if f.id == "sling" else "A new weapon line · spear to javelins to sniper") if A.PATHS.has(f.id) else "A new throwable"
 	var k := Kit.label("WEAPON FOUND", 13, Color(col)); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(k)
 	var nm := Kit.label(A.find_name(f.id), 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.add_theme_color_override("font_outline_color", Color(Color(col), 0.55)); nm.add_theme_constant_override("outline_size", 10); big.add_child(nm)
+	big.add_child(nm)
 	var rl := Kit.label(role, 15, Color("#efe1ca")); rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(rl)
 	var sk := Kit.label("Space · skip", 11, Kit.DIM); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
-	add_child(big)
+	add_child(big); back(big)
 	big.modulate.a = 0.0; big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
 	Nb.do("Sfx", "play", ["quake", {"x": x, "z": z, "possessed": true}])
 	return true

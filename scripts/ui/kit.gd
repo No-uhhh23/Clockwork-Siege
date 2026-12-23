@@ -7,6 +7,7 @@ const INK := Color("#0c0a09"); const LAC := Color("#16110f"); const LAC2 := Colo
 const PANEL := Color(17 / 255.0, 12 / 255.0, 10 / 255.0, 0.92)
 const GOLD := Color("#d7b05a"); const GOLD2 := Color("#f3d68e"); const GOLD3 := Color("#8a6a2c")
 const SHU := Color("#b8291f"); const SHU2 := Color("#e2493a"); const PAPER := Color("#efe4cc"); const DIM := Color("#bdb19b")
+const Paint := preload("res://scripts/ui/paint.gd")
 const JADE := Color("#53dcb8"); const SPIRIT := Color("#74d9ff"); const BAD := Color("#ff5a4a")
 
 static var theme: Theme
@@ -78,6 +79,8 @@ static func make_theme() -> Theme:
 	t.set_color("font_color", "PopupMenu", PAPER); t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
 	t.set_stylebox("hover", "PopupMenu", _box(Color("#3d2a20"), Color(0, 0, 0, 0), 0, 4))
 	t.set_color("font_color", "CheckButton", PAPER)
+	for q in [["checked", "switch_on"], ["unchecked", "switch_off"], ["checked_disabled", "switch_on_dim"], ["unchecked_disabled", "switch_off_dim"]]:
+		t.set_icon(q[0], "CheckButton", load("res://assets/ui/hud/%s.svg" % q[1]))
 	t.set_stylebox("normal", "TextEdit", _box(Color("#120c0a"), Color(GOLD, 0.4), 1, 6))
 	t.set_color("font_color", "TextEdit", PAPER); t.set_font("font", "TextEdit", serif)
 	t.set_stylebox("panel", "TooltipPanel", _box(Color("#16110f"), Color(GOLD, 0.6), 1, 6, Vector4(10, 6, 10, 6)))
@@ -105,10 +108,12 @@ static func fs(size: int) -> int:
 	KsGlyphs.need(size)
 	return size
 
-## Text that stands straight on the 3D view (no panel behind it) gets a dark edge, so it reads on bright grass and sky
-static func on_world(c: Control) -> Control:
-	c.add_theme_constant_override("outline_size", 6)
-	c.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02, 0.85))
+## Text that stands straight on the 3D view (no panel behind it) gets a soft dark plate, so it reads on bright grass and snow.
+## (An outline did that before: it ate into the thin strokes and left the letters looking hollow.) plate = false: it already lies on one.
+static func on_world(c: Control, plate := true) -> Control:
+	c.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	c.add_theme_constant_override("shadow_offset_x", 0); c.add_theme_constant_override("shadow_offset_y", 2)
+	if plate: c.clip_contents = false; Paint.Plate.under(c)
 	return c
 
 ## unit and tower ids the data uses as an icon, that V6.2 had no picture for (it drew a plain orb)
@@ -210,7 +215,7 @@ static func key_on(b: Button, k: String) -> void:
 	c.anchor_top = 0.5; c.anchor_bottom = 0.5
 	c.offset_left = x + 10; c.offset_right = x + 10 + w; c.offset_top = -c.custom_minimum_size.y / 2; c.offset_bottom = -c.offset_top
 	b.add_child(c)
-	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, x + 10 + w + (60 if b is CheckButton else 14))
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, x + 10 + w + (80 if b is CheckButton else 14))
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, c.custom_minimum_size.y + 8)
 
 static var _re_key := RegEx.create_from_string("\\[key\\](.*?)\\[/key\\]")
@@ -275,7 +280,8 @@ static func pbar(pct: float, col: Color = GOLD, h := 6, w := 0) -> ProgressBar:
 	b.show_percentage = false
 	b.max_value = 1.0; b.step = 0.0; b.value = clampf(pct, 0, 1)
 	b.custom_minimum_size = Vector2(w, h)
-	var f := _box(col, Color(0, 0, 0, 0), 0, 3, Vector4.ZERO)
+	var f := _box(col.darkened(0.12), col.lightened(0.3), 0, 3, Vector4.ZERO)   # lit from above, on a dark bed
+	f.border_width_top = maxi(1, h / 2); f.border_blend = true
 	b.add_theme_stylebox_override("fill", f)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b

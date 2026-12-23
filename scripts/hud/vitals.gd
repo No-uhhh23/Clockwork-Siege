@@ -7,7 +7,9 @@ extends VBoxContainer
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
-const ROWS := [["you", "You", ["#1f8a4c", "#4fe08a"]], ["twr", "Tower", ["#1d5fa8", "#47a8ff"]], ["cas", "Castle", ["#a3260f", "#ff6a2a"]]]
+var HEART_ON: Texture2D = load("res://assets/ui/hud/heart_on.svg")
+var HEART_OFF: Texture2D = load("res://assets/ui/hud/heart_off.svg")
+const ROWS := [["you", "You", "#46c06c"], ["twr", "Tower", "#3f97ea"], ["cas", "Castle", "#4fc48a"]]   # (the castle's row is never shown: its bar is in the strip at the top. A hit on it still pulses the edge of the view)
 var rows := {}
 var prev := {}
 var hearts: HBoxContainer
@@ -28,14 +30,15 @@ func _ready() -> void:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", Kit._box(Color(0.04, 0.03, 0.02, 0.72), Color(1, 1, 1, 0.14), 1, 12, Vector4(8, 6, 12, 6)))
 		var h := Kit.hbox(10)
-		var l := Kit.label(r[1].to_upper(), 13, Color("#fff1d6")); l.custom_minimum_size.x = 64
-		var bar := Control.new(); bar.custom_minimum_size = Vector2(220, 20)
+		var l := Kit.label(r[1], 18, Color("#fff1d6"), Kit.serif_b); l.custom_minimum_size.x = 62
+		var bar := Control.new(); bar.custom_minimum_size = Vector2(250, 26)
 		bar.set_meta("k", r[0]); bar.draw.connect(_draw_bar.bind(bar))
-		var n := Kit.label("", 15, Color.WHITE, Kit.serif_b); n.custom_minimum_size.x = 86; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var n := Kit.label("", 18, Color.WHITE, Kit.serif_b); n.custom_minimum_size.x = 100; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(l); h.add_child(bar); h.add_child(n)
 		p.add_child(h); p.visible = false
 		add_child(p)
-		rows[r[0]] = {"p": p, "l": l, "bar": bar, "n": n, "f": 1.0, "ghost": 1.0, "hold": 0.0, "hit": 0.0, "low": false, "cols": r[2]}
+		rows[r[0]] = {"p": p, "l": l, "bar": bar, "n": n, "f": 1.0, "ghost": 1.0, "hold": 0.0, "hit": 0.0, "low": false, "col": r[2]}
 	_off = Bus.on("heartRegained", func(_a = null, _b = null, _c = null): _gain_t = _t; _hn = -1)
 
 var _off := Callable()
@@ -90,42 +93,23 @@ func _draw_hearts(n: int, total: int) -> void:
 	_hn = n
 	Kit.clear(hearts)
 	for i in total:
-		var c := Control.new(); c.custom_minimum_size = Vector2(30, 28)
-		var on := i < n
-		var lost := i == n and _t - _lost_t < 1.5
-		c.draw.connect(func():
-			var P := PackedVector2Array()
-			for j in 33:
-				var a := TAU * j / 32.0
-				# a heart curve, 30x28 box
-				var x := 16.0 * pow(sin(a), 3); var y := -(13.0 * cos(a) - 5.0 * cos(2 * a) - 2.0 * cos(3 * a) - cos(4 * a))
-				P.append(Vector2(15 + x * 0.88, 13 + y * 0.88))
-			if on:
-				c.draw_colored_polygon(P, Color("#e3183a"))
-				c.draw_polyline(P, Color("#ffd27a"), 2.2, true)
-				c.draw_circle(Vector2(10, 9), 3.2, Color(1, 0.7, 0.75, 0.6))
-			else:
-				c.draw_colored_polygon(P, Color(0.09, 0.05, 0.05, 0.6))
-				c.draw_polyline(P, Color(1, 0.88, 0.7, 0.32 if not lost else 0.9), 1.8, true))
+		var c := TextureRect.new(); c.custom_minimum_size = Vector2(38, 38); c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c.texture = HEART_ON if i < n else HEART_OFF
+		c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		c.tooltip_text = "%d of %d hearts: the captain loses one each time he falls. With none left the map starts over." % [n, total]
 		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		c.pivot_offset = Vector2(19, 19)
 		hearts.add_child(c)
+		if i == n and _t - _lost_t < 1.5:   # the one just lost goes out with a flash
+			c.modulate = Color(4, 2.4, 2.0); c.scale = Vector2(1.5, 1.5)
+			var tw := c.create_tween().set_parallel(); tw.tween_property(c, "modulate", Color.WHITE, 0.8); tw.tween_property(c, "scale", Vector2.ONE, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		elif i == n - 1 and _t - _gain_t < 0.5 and _gain_t > 0.0:
+			c.scale = Vector2(0.3, 0.3); c.create_tween().tween_property(c, "scale", Vector2.ONE, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 func _draw_bar(bar: Control) -> void:
 	var R: Dictionary = rows[bar.get_meta("k")]
-	var W := bar.size.x; var H := bar.size.y
-	bar.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.65))
-	bar.draw_rect(Rect2(0, 0, W * R.ghost, H), Color(1, 0.96, 0.88, 0.85))
-	var c0 := Color(R.cols[0]); var c1 := Color(R.cols[1])
-	if R.low:
-		var k := 0.5 + 0.5 * sin(_t * 9.0)
-		c0 = Color("#7a0d0a"); c1 = Color("#ff2a1f").lerp(Color("#ff8a6a"), k * 0.4)
-	var w: float = W * R.f
-	var steps := 12
-	for i in steps:
-		var x0 := w * i / steps; var x1 := w * (i + 1) / steps
-		bar.draw_rect(Rect2(x0, 0, x1 - x0 + 0.5, H), c0.lerp(c1, float(i) / steps))
-	bar.draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, 0.18), false, 1)
+	var col: Color = Kit.BAD.lerp(Color("#ff9a7a"), 0.5 + 0.5 * sin(_t * 9.0)) if R.low else Color(R.col)
+	Kit.Paint.bar(bar, Rect2(4, 5, bar.size.x - 8, bar.size.y - 10), R.f, R.ghost, col)
 
 static func hp_txt(v: float, mx: float) -> String:
 	var M := maxi(1, roundi(mx))
@@ -153,7 +137,7 @@ func update(dt: float) -> void:
 		var P: Variant = Nb.gv(C, "pilot", null)
 		var yr: Dictionary = rows.you
 		var auto := P != null and P is Object
-		yr.l.text = "AUTOMATON" if auto else "YOU"
+		yr.l.text = "Automaton" if auto else "You"
 		if auto:
 			var ph := float(Nb.gv(P, "hp", 0.0)); var pm := float(Nb.gv(P, "hpMax", 1.0))
 			set_row("you", not in_tower, ph, pm, hp_txt(ph, pm))
@@ -166,7 +150,7 @@ func update(dt: float) -> void:
 		set_row("twr", true, float(Nb.gv(t, "dur", 1.0)) if dm > 0 else 1.0, dm if dm > 0 else 1.0, hp_txt(float(Nb.gv(t, "dur", 0.0)), dm) if dm > 0 else "—")
 	else: set_row("twr", false, 0, 1, "")
 	var g := float(Nb.v("Battle", "gate", 0.0)); var gm := float(Nb.v("Battle", "gateMax", 1.0))
-	set_row("cas", true, g, gm, hp_txt(g, gm))
+	set_row("cas", true, g, gm, hp_txt(g, gm)); rows.cas.p.visible = false
 	for k in rows:
 		var R: Dictionary = rows[k]
 		if not R.p.visible: continue
