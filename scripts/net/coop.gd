@@ -358,7 +358,26 @@ func _foe(u: int) -> Variant:
 	return by_id.get(u)
 
 # ============================================================================================ small messages
+static func _num(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)
+## whatever comes in from the friend must not stop the host's battle
+func _fits(what: String, d: Variant) -> bool:
+	match what:
+		"hits": return d is Array and d.all(func(h): return h is Array and h.size() == 8 and h[0] is int and _num(h[1]) and h[1] >= 0.0 and h[2] is String and _num(h[3]) and _num(h[4]) and (h[5] == null or h[5] is Vector3 and h[5].is_finite()) and h[6] is bool and h[7] is int)
+		"shove": return d is Array and d.size() == 3 and d[0] is String and d[1] is int and _num(d[2])
+		"who": return d is Array and d.all(func(u): return u is int)
+		"look": return d is String and d.count("|") == 1
+		"ask":
+			if not (d is Array and d.size() == 2 and d[0] is String and d[1] is Array): return false
+			var A: Array = d[1]
+			match d[0]:
+				"raise", "upgrade", "reset", "mode": return A.size() == 2 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size() and A[1] is String
+				"enhance", "repair": return A.size() == 1 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size()
+				"spend": return A.size() == 1 and _num(A[0])
+			return d[0] == "drum"
+	return true
+
 func _on_said(what: String, d: Variant) -> void:
+	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look"]): return
 	match what:
 		"hello":   # host: a second captain knocks
 			if not (d is int) or d != PROTO: link.say("other"); return
@@ -416,13 +435,13 @@ func _do(what: String, a: Array) -> void:
 	var t: Variant = null
 	if a.size() and a[0] is int and a[0] < World.plots.size(): t = World.plots[a[0]].tower
 	match what:
-		"raise": UI.tw.raise_tower(World.plots[a[0]], a[1])
-		"upgrade": if t != null: UI.tw.upgrade(t, a[1])
+		"raise": if t == null and World.plots[a[0]].open and KsData.entry("towers", a[1]) != null: UI.tw.raise_tower(World.plots[a[0]], a[1])
+		"upgrade": if t != null and a[1] in t.options(): UI.tw.upgrade(t, a[1])
 		"enhance": if t != null: t.enhance()
 		"repair": if t != null: t.buy_repair()
 		"drum": Battle.call_wave()
 		"reset": if t != null and not taken(t) and t != Possess.active: UI.tw.reset_tower(t, a[1])
-		"mode": if t != null: t.mode = str(a[1]); t.mode_set = true; t.target = null
+		"mode": if t != null and a[1] in UI.tw.TARGET_MODES: t.mode = str(a[1]); t.mode_set = true; t.target = null
 		"spend": Loot.gold = maxf(0.0, Loot.gold - maxf(0.0, a[0]))
 	_rec_t = 0.0
 

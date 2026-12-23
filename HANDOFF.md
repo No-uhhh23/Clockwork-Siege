@@ -1999,8 +1999,8 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
 ## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
-Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`). Co-op has no menu yet:
-only the arguments below start it. "Play a friend" (`rival_lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
+Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`).
+"Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
 - **The campaign's save** is laid aside for a match (`KsRival.begin` / `leave`, reached through `Game.to_title`); only settings changed in the pause menu come back with him.
   `tests/rival_title_test.gd` proves it on a real save file; give it a HOME of its own.
 - **Same steps on both machines (lockstep) is ruled out**: two runs with one seed drift apart within 5-10 s, even on one machine with equal steps
@@ -2009,8 +2009,12 @@ only the arguments below start it. "Play a friend" (`rival_lobby.gd`) hosts or j
   the sender's pay; first castle to fall loses. `-- --rival=alone [--skill=0.75|1|1.2]` (the computer, `KsRivalBot`, plays on paper), `--rival=host`,
   `--rival=join:ADDRESS`. X, C, N send. All numbers are in `rival_rules.gd`. The campaign's save is laid aside as in Developer Mode.
   Balance (on the merged game of Dec 23, 17:00): against the even computer mixed won 2 of 6, only packs 3 of 6, only towers 1 of 4; easy lost 6 of 6, hard won 6 of 6. Changes to towers or waves shift it: play it again; the field is held near 400 foes. `tests/rival_match.gd` (whole matches without a picture, 1-2 min each), `tools/net/rival_pair.sh` (two copies), pictures `tests/rival_shots.gd`.
-- **Co-op proof** (`coop.gd`, `mate.gd`): two captains, one castle. `-- --coop=host`, `-- --coop=join:ADDRESS`. The host decides who is born, dies and where; the guest runs the
+- **Co-op, "Fight Together"** (`coop.gd`, `mate.gd`): two captains, one castle. `-- --coop=host`, `-- --coop=join:ADDRESS`. The host decides who is born, dies and where; the guest runs the
   same steps in between and is pulled right 15 times a second. 415 foes: about 0.4 Mbit/s, foes 0.25 m from their true place (median). `tools/net/coop.sh DIR`.
-  Missing: the guest inside towers or keep, bosses' moves, a shared pause, rejoining, a menu to host and join.
+  From the title: the host plays the campaign on and the friend drops in at any time, follows into the next battle, or waits while the host is at the title (`KsLobby`, `KsNet.play_coop`).
+  A tower or the keep the friend is in: his copy fires and sends the hits, the host's own one fires for show (`Tower.guest_in`). Boss blows (`Bosses.g_swing`, `kage_swing`, the quake) start by the
+  host's dice on both sides (`KsCoop.boss_move`); the four engine bosses still roll their own. A menu that stops the time stops it for both. The guest plays on a copy of his save; `EARNED` goes back
+  into his own, his campaign does not change. Raise `KsCoop.PROTO` when messages change. Tests: `tools/net/coop_menu.sh` (`ARGS="--lag=120 --loss=10"`), `tools/net/coop.sh DIR`.
+  Never played between two real machines.
 - Line: ENet through Godot's own multiplayer (`net_link.gd`), port 27531, one file to swap for Steam's peer. `--lag`, `--loss` make a bad line for tests.
 - Software Vulkan draws every frame even with `render_loop_enabled = false`; `root.disable_3d = true` between pictures is what makes picture tests quick (10 min to 80 s).

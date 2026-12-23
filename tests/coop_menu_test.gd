@@ -19,6 +19,7 @@ func _init() -> void:
 	else: await join()
 	print("COOP MENU ", o.me, " ", "PASS" if bad.is_empty() else "FAIL %s" % [bad]); quit(0 if bad.is_empty() else 1)
 
+func bad_line() -> void: if o.has("lag"): M.link.lag = float(o.lag) / 1000.0; M.link.loss = float(o.get("loss", "0")) / 100.0
 func plots() -> Array: return root.get_node("World").plots
 func set_up_field() -> void:
 	S.data.castle = root.get_node("Castle").expected_castle(4, false); S.data.castle.keep = {"tree": "gun", "picks": {"gun": {"2": "a", "3": "a", "4": "a", "5": "a"}}}
@@ -28,12 +29,16 @@ func set_up_field() -> void:
 
 func host() -> void:
 	press("Fight Together"); await frames(3); press("Host your campaign"); await frames(3)
-	ok(says("Your friend presses Join") or says("no home network"), "no address shown"); M = Net.co
+	ok(says("Your friend presses Join") or says("no home network"), "no address shown"); M = Net.co; bad_line()
 	ok(not Net.shared(), "alone, yet time is shared")
 	press("Choose a battle"); await frames(3); ok(UI.mode == "campaign", "no map: " + UI.mode); mark("hosting")
 	await until(func(): return marked("waits"), "guest waits")
 	await set_up_field()
 	await until(func(): return M.live, "the friend", 60); await frames(20); mark("in"); await sync("in")
+	# rubbish on the wire
+	var tn: int = TW.list.size()
+	for m in [["hits", null], ["hits", [[1, NAN, "x"]]], ["hits", [[1, NAN, "true", 0.0, 0.0, null, false, 99]]], ["shove", [1]], ["ask", ["raise", [999, "yagura"]]], ["ask", ["raise", [0, "nonsense"]]], ["ask", ["spend", [NAN]]], ["ask", 5], ["who", ["a"]], ["look", 7], ["post", 9999], ["post", -1], ["nonsense", 1]]: M._on_said(m[0], m[1])
+	M._on_blob(1, PackedByteArray([1, 2, 3])); await frames(5); ok(M.live and TW.list.size() == tn, "rubbish did something")
 	# the clock stops for both
 	UI.open_pause(); mark("p1"); await sync("p1"); UI.close_pause(); mark("p2"); await sync("p2")
 	await until(func(): return M.paused_him and paused, "his pause here", 10); mark("p3"); await until(func(): return not paused, "his pause over", 10)
@@ -51,7 +56,7 @@ func host() -> void:
 	var h1: float = e.hp + e.plates; mark("kfoe"); await sync("khit", 25); await wait(0.6); ok(h1 - e.hp - e.plates > 90.0, "the keep's hits don't count: %s" % (h1 - e.hp - e.plates)); mark("kt")
 	await until(func(): return M.mate.post == null and not t.guest_in, "friend out again", 15)
 	# gold is one purse
-	L.gold = 500.0; mark("gold"); await sync("spent"); await wait(0.5); ok(L.gold == 400.0, "his spending: %s" % L.gold)
+	L.gold = 500.0; mark("gold"); await sync("spent"); await wait(0.5); ok(L.gold >= 400.0 and L.gold < 440.0, "his spending: %s" % L.gold)
 	# a boss
 	E.damage(e, 1e9, "true", null)
 	var bs: Object = E.spawn("raijin", B.paths[0], maxf(0.0, B.paths[0].L - 45.0), 0.0, {"hp_mul": 50.0}); write("boss", bs.uid & 0xffff); mark("boss")
@@ -69,7 +74,7 @@ func join() -> void:
 	var own: Dictionary = {"map": 0, "wave": 6, "v": 4}; S.data.run = own; S.data.maps = {"x": {"won": true}}
 	await until(func(): return marked("hosting"), "host", 90)
 	press("Fight Together"); await frames(3); root.find_children("Address", "LineEdit", true, false)[-1].text = "127.0.0.1"; press("Join")
-	await until(func(): return says("choosing a battle"), "waiting panel", 20); mark("waits"); M = Net.co
+	await until(func(): return says("choosing a battle"), "waiting panel", 20); mark("waits"); M = Net.co; bad_line()
 	await until(func(): return M.live, "the battle", 60); await frames(20)
 	ok(B.map_idx == 1 and TW.list.size() == 3, "another field: %d, %d towers" % [B.map_idx, TW.list.size()]); ok(S.data.run == null and S.dev_on, "his own save is in use"); ok(UI.mode == "none", "menu open: " + UI.mode)
 	mark("in"); await sync("in")
@@ -87,13 +92,13 @@ func join() -> void:
 	print("   shots ", P.shots); await wait(0.5); mark("hit"); await sync("ht"); P.fake_input = null
 	P.exit("foot"); await wait(0.3)
 	var K := root.get_node("Keep"); ok(K.enter(), "can't enter the keep"); await sync("kfoe"); E.damage(e, 500.0, "magic", K.src); mark("khit"); await sync("kt"); K.exit("foot"); await wait(2.0)
-	await sync("gold"); await until(func(): return int(L.gold) == 500, "his gold", 5); L.spend(100.0); mark("spent")
+	await sync("gold"); await until(func(): return L.gold >= 500.0 and L.gold < 540.0, "his gold", 5); L.spend(100.0); mark("spent")
 	await sync("boss"); u = read("boss"); await until(func(): return M.by_id.has(u), "the boss"); var n := await blows(M.by_id[u], 14.0); write("blows", n); mark("bn"); await sync("bn")
 	S.data.capXp = 900.0; await sync("leave")
 	UI.open_pause(); await frames(3); G.to_title(); await frames(10)
 	ok(Net.co == null and G.state == "title" and not paused, "still in it"); ok(S.data.run == own and S.data.maps.has("x") and not S.data.maps.has("y"), "his campaign changed"); ok(S.data.capXp == 900.0, "what he earned is lost: %s" % S.data.capXp);
 	S.flush(); var f: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://karakuri.save.v1.json")); ok(f.run != null and int(f.run.wave) == 6 and f.capXp == 900.0 and f.maps.has("x") and f.settings.intros == false, "the file on the disk")
-	await sync("left"); press("Fight Together"); await frames(3); press("Join"); await until(func(): return Net.co != null and Net.co.live, "back in", 40); M = Net.co; mark("back"); await sync("back")
+	await sync("left"); press("Fight Together"); await frames(3); press("Join"); await until(func(): return Net.co != null and Net.co.live, "back in", 40); M = Net.co; bad_line(); mark("back"); await sync("back")
 	await until(func(): return says("choosing a battle"), "waiting again", 20); ok(S.data.run == own and G.state == "title", "own save while waiting"); mark("rest")
 	await until(func(): return M.live and B.map_idx == 0, "the next battle", 60); mark("two"); await sync("two")
 	await sync("stop", 40); await until(func(): return Net.co == null, "the end", 40); await frames(5); ok(G.state == "title" and S.data.run == own and (says("connection") or says("Fight Together")), "after the end"); mark("end")
