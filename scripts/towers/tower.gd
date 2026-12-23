@@ -1141,8 +1141,8 @@ func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float) -
 	t += 0.055 - 0.018 * heat; _bfx[i] = maxf(0.0, t)
 	if i == 0 and (_bph & 1) == 0: muzzle_fx("beam", 1.0 + 0.4 * heat)   # the mouth it pours from
 	_bph += 1; var pulse := 0.78 + 0.44 * absf(sin(_bph * 0.83 + i))
-	var r := (0.1 + w * 1.15) * pulse * (1 + 0.2 * heat); var bb := (0.8 + 0.35 * pulse) * (1 + 0.25 * heat)
-	KsU.fx(&"beam_ring", [a.x, a.y, a.z, b.x, b.y, b.z, r, [2.4 * bb, (0.75 + 0.55 * heat) * bb, (0.12 + 0.25 * heat) * bb], {"speed": 36 + 14 * heat, "grow": 0.25, "w": 0.024 + 0.014 * heat}])   # (held close: wide ones looked like loose wire)
+	var r := w * (0.75 + 0.25 * pulse); var bb := (0.8 + 0.35 * pulse) * (1 + 0.25 * heat)
+	KsU.fx(&"beam_ring", [a.x, a.y, a.z, b.x, b.y, b.z, r, [2.4 * bb, (0.75 + 0.55 * heat) * bb, (0.12 + 0.25 * heat) * bb], {"speed": 36 + 14 * heat, "grow": 0.0, "w": 0.024 + 0.014 * heat}])   # (they wind inside its flame jacket: any wider and they look like loose wire)
 	if poss() or KsU.spend(0.5):   # embers shaken off along it
 		var F := KsU.node("FX"); var q := a.lerp(b, 0.05 + randf() * 0.7); var bd := (b - a).normalized() * 5.0
 		if F: F.spk.add(q.x, q.y, q.z, bd.x + (randf() - 0.5) * 3.0, bd.y + randf() * 2.2, bd.z + (randf() - 0.5) * 3.0, 0.5 + randf() * 0.4, 0.085, 0.03, [4.2, 1.9, 0.5], 1, [2.6, 0.5, 0.08], 3.0, 1.6, 0.04)
