@@ -181,8 +181,9 @@ func update(dt: float) -> void:
 	alert.modulate.a = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 1000.0 * 8.0)
 	# streak
 	if P.streak and P.elapsed - P.last_kill_t > 2.2: P.streak = 0; P.streak_mul = 1.0
-	streak_l.visible = P.streak >= 3
-	if streak_l.visible: streak_l.text = "Streak ×%d" % P.streak
+	var sn: int = maxi(P.streak, Game.feats.live())   # the one he brought along from the field goes on up here
+	streak_l.visible = sn >= 3
+	if streak_l.visible: streak_l.text = "Streak ×%d" % sn
 	clickaim.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused and UI.mode == "none"
 
 func _hop_tag(P: Node, _t: Variant) -> void:

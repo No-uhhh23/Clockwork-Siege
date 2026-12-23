@@ -158,6 +158,7 @@ func _draw() -> void:
 	_loot(c, R0)
 	_foes(c, R0, sc)
 	_edge_glow(c, R0)
+	_ahead(c, R0)
 	if radar:
 		_radar_top(c, R0, sc); _compass(c, R0)
 		return
@@ -307,6 +308,23 @@ func _rim(c: Vector2, R0: float, p: Vector2, col: Color, r: float) -> bool:
 	if d.length() <= R0 - 2: return false
 	draw_circle(c + d.normalized() * (R0 - 5), r, col)
 	return true
+
+## the break: a red arrowhead on the rim for every side the next wave comes from
+func _ahead(c: Vector2, R0: float) -> void:
+	if str(Nb.v("Battle", "state", "")) != "between": return
+	var wd: Variant = Nb.v("Battle", "next_wave")
+	if not (wd is Dictionary) or wd.is_empty(): return
+	var gs := {}
+	for g in wd.get("groups", []): gs[int(g.gate)] = true
+	if wd.get("boss") != null: gs[int(wd.get("boss_gate", 0))] = true
+	var k := 1.45 * (1.0 + 0.14 * sin(Time.get_ticks_msec() / 1000.0 * 4.0))
+	for gi in gs:
+		var w: Vector2 = Game.sector_point(gi)
+		var d := (_at(w.x * 3.0, w.y * 3.0) - _at(0, 0)).normalized()   # the side it lies on, whatever he stands near
+		var p := c + d * (R0 - 14); var q := d.orthogonal()
+		var pts := PackedVector2Array([p - d * 8 * k, p + (d * 6 + q * 8) * k, p + d * 2 * k, p + (d * 6 - q * 8) * k])
+		draw_colored_polygon(pts, Color(1, 0.3, 0.16, 0.95))
+		draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.08, 0.03, 0.02, 0.9), 1.5, true)
 
 ## batch 41: the rim burns red toward the foes, brighter the more there are (eased: up fast, down slowly); _scan summed _raw
 func _edge_glow(c: Vector2, R0: float) -> void:
