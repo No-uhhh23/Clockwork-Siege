@@ -3,7 +3,7 @@ extends SceneTree
 ## sizes Godot had to add on the way: each one is a small chance of a crash with the separate render thread. Must have a window:
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --path . --script tests/glyph_test.gd [-- --big]
 ## --big: a window of 2.0 times the base size. Prints what is missing, the size to add to KsGlyphs, and GLYPH PASS / FAIL.
-## Headless has no text: there it only checks that every symbol and kanji in scripts/ and data/ is listed.
+## --menus: only the menus. Headless has no text: there it only checks that every symbol and kanji in scripts/ and data/ is listed.
 var seen := {}
 var fails := 0
 
@@ -83,6 +83,7 @@ func walk_all() -> void:
 	for q in ["gear", "charms", "vows", "castle", "arms"]: U.relics(q); await look("relics " + q)
 	U.victory({"first": true, "cxp": 1240}); await look("victory")
 	U.clear()
+	if "--menus" in OS.get_cmdline_user_args(): return
 	G.dev_enter(4); await create_timer(1.0).timeout; await look("battle")
 	var W: Node = root.get_node("World"); var T: Node = root.get_node("Towers"); var L: Node = root.get_node("Loot")
 	L.gold = 1e6
