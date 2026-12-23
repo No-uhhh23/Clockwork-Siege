@@ -33,6 +33,7 @@ var ready_ring: Control
 var ready_l: RichTextLabel
 var auto_btn: CheckButton
 var goal_l: RichTextLabel
+var dare: PanelContainer   # scripts/hud/dare_hud.gd
 var exit_l: RichTextLabel
 var cap_card: PanelContainer
 var cap_bar: ProgressBar
@@ -196,6 +197,7 @@ func build() -> void:
 	stack.add_child(tgt_box); tgt = null; _tgt_id = 0
 	goal_l = Kit.on_world(Kit.rich("", 22, Kit.PAPER)); goal_l.visible = false
 	stack.add_child(goal_l)
+	dare = preload("res://scripts/hud/dare_hud.gd").new(); stack.add_child(dare)
 	toasts = Kit.vbox(6)
 	stack.add_child(toasts)
 	banner_l = Control.new(); banner_l.set_anchors_preset(Control.PRESET_FULL_RECT); banner_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -519,6 +521,7 @@ func update(dt: float) -> void:
 	speed_btn.text = "%d×" % sp
 	_update_ready()
 	_update_goal()
+	dare.update(dt, field and not goal_l.visible and not guide.l_active and guide.cur == null and Nb.v("Battle", "state", "") in ["wave", "between"])
 	_update_captain()
 	_update_exit()
 	if not field:
