@@ -29,8 +29,12 @@ func _init() -> void:
 	step(25.0); M.send(0); ok(M.purse.sent == 1 or root.get_node("Loot").gold < 27, "no pack sent")
 	B.snapshot(); S.persist(); await settle(); ok(FileAccess.get_file_as_string(F) == file0, "the match wrote to the save file")
 	UI.open_pause(); ok(find_button("Save & Quit") == null, "Save & Quit offered in a match"); ok(find_button("Leave the match") != null, "no way out in the pause menu")
+	UI.settings(UI.open_pause)
+	for k in ["Export save", "Import save", "Reset progress"]: ok(find_button(k) == null, k + " offered in a match")
 	UI.close_pause(); await frames(2)
-	G.to_title(); await frames(5)
+	var C := root.get_node("Captain"); C.knock_out(); await frames(3); var V: Node = root.get_node("Hud").vitals
+	ok(not V.hearts.visible and B.hearts == 3, "hearts shown or lost in a match"); ok(not root.get_node("Hud").ahead.visible, "coming-foe cards without their drum")
+	G.to_title(); await frames(5); UI.settings(UI.title); ok(find_button("Export save") != null, "no Export save on the title"); UI.title()
 	ok(Net.rival == null and UI.mode == "title", "left to %s" % UI.mode); same(data0, file0, "leaving")
 	ok(root.get_node("Hud").root.find_children("*", "KsRivalHud", true, false).is_empty() and find_type("rival_hud.gd") == 0, "his panel stayed behind")
 	ok(not S.dev_on, "saving is still off")

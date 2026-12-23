@@ -66,6 +66,7 @@ func warn(k: int) -> void:
 func _process(dt: float) -> void:
 	if M == null or not M.on: return
 	if Hud.ready_btn: Hud.ready_btn.visible = false; Hud.auto_btn.visible = false
+	if Hud.ahead: Hud.ahead.visible = false   # (it belongs to the drum)
 	if Hud.wave_l: Hud.wave_l.text = "%d   next in %s" % [M.n, Kit.fmt_time(maxf(0.0, M.clock))]
 	var w := maxi(1, M.n)
 	bar.value = lerpf(bar.value, M.him.share * bar.max_value, minf(1.0, dt * 6.0))

@@ -914,13 +914,15 @@ func settings(back: Callable = Callable()) -> void:
 	_check(disp, "threat", "Enemy markers")
 	_check(disp, "showFps", "Show FPS")
 	_check(disp, "reduceFlash", "Reduce flashes")
-	v.add_child(row([Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear(), "", 18),
-		Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 18),
-		Kit.btn("Import save", "", func(): text_box("Paste a save code:", "", back, true), "", 18),
-		Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress (rank, gear, charms, unlocked maps)?", func():
-			Save.reset()
-			if Nb.v("Battle", "active", false): to_title()
-			else: title(), func(): settings(back)), "BtnRed", 18)]))
+	var bt := [Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear(), "", 18)]
+	if KsNet.rival == null:   # (a match has a throwaway save: a backup of it, or a reset, would not be the campaign's)
+		bt.append_array([Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 18),
+			Kit.btn("Import save", "", func(): text_box("Paste a save code:", "", back, true), "", 18),
+			Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress (rank, gear, charms, unlocked maps)?", func():
+				Save.reset()
+				if Nb.v("Battle", "active", false): to_title()
+				else: title(), func(): settings(back)), "BtnRed", 18)])
+	v.add_child(row(bt))
 
 func _grp(parent: Control, ico: String, name: String) -> GridContainer:
 	var p := Kit.panel(0, "Chip")

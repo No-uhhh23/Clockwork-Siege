@@ -803,7 +803,9 @@ func knock_out() -> void:
 	# batch 31: hearts per map: every fall costs one; the last gone, the map starts over
 	var B := _n("Battle")
 	var Bt := _n("Bot")
-	if B and B.get("active") and not B.get("attract") and not (Bt and Bt.get("on")) and str(B.get("state")) != "victory" and str(B.get("state")) != "defeat":
+	if B and B.get("active") and not B.get("attract") and not (Bt and Bt.get("on")) and str(B.get("state")) != "victory" and str(B.get("state")) != "defeat" and KsNet.rival:   # (Rival Castles: a fall costs time, not hearts)
+		B.lose_heart(); snd("heartSting"); toast("Down! Back on your feet soon")
+	elif B and B.get("active") and not B.get("attract") and not (Bt and Bt.get("on")) and str(B.get("state")) != "victory" and str(B.get("state")) != "defeat":
 		var h0: int = int(B.get("hearts")) if B.get("hearts") != null else 3
 		if B.has_method("lose_heart"): B.lose_heart()
 		var h1: int = int(B.get("hearts")) if B.get("hearts") != null else maxi(0, h0 - 1)
