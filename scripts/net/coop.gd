@@ -49,7 +49,7 @@ var _snap: Variant = null
 var _dev0 := false
 var by_id := {}                 # uid & 0xffff -> Foe
 var net := {}                   # guest: Foe -> [s, lat, speed, when, hp share]
-var stat := {"fix_s": 0.0, "fix_n": 0, "unknown": 0, "undone": 0, "early": 0, "gone": 0, "far": 0}
+var stat := {"fix_s": 0.0, "fix_n": 0, "unknown": 0, "undone": 0, "early": 0, "gone": 0, "far": 0, "his": 0.0}   # (his: what the friend's blows took from foes, by the host's count; on his side: what he struck with)
 var _foe_t := 0.0
 var _pose_t := 0.0
 var _state_t := 0.0
@@ -109,6 +109,7 @@ func on_damage(e: Foe, amt: float, dtype: String, src: Variant, opts: Dictionary
 		elif _post == Keep and src == Keep.src: from = -2
 	if from == -9: return
 	var d: Variant = opts.get("dir")
+	stat.his += amt
 	_hits.append([e.uid & 0xffff, amt, dtype, float(opts.get("crit", 0.0)), float(opts.get("shred", 0.0)), d if d is Vector3 else null, bool(opts.get("dot", false)), from])
 
 ## Enemies.kill in the mirror: true = not yet, the host hasn't said so. His own kills fall at once (a wrong guess comes back: _on_foes)
@@ -208,7 +209,7 @@ func _process(delta: float) -> void:
 ## one clock for two: while either has a menu up that stops the time, it stands still on both sides
 func _pause() -> void:
 	var run: bool = not (Battle.state in ["victory", "defeat", "breach"])
-	var own: bool = run and (UI.mode != "none" or UI.pause_open or UI.choice_open)
+	var own: bool = run and (UI.mode != "none" or UI.pause_open)   # (a card has a mode too; choice_open alone can be left over from the title)
 	if own != _said_pause: _said_pause = own; link.say("pause", own)
 	if not run: return
 	if paused_him and not get_tree().paused: get_tree().paused = true; _held_up = true
@@ -416,8 +417,8 @@ func _on_said(what: String, d: Variant) -> void:
 				if h[6]: o.dot = true
 				var from: Variant = mate.src if h[7] == -1 else Keep.src if h[7] == -2 else World.plots[h[7]].tower if h[7] >= 0 and h[7] < World.plots.size() else null
 				if from == null: continue
-				if e.boss and h[7] == -1: Bosses.cap_dmg(e, h[1], h[2], from, o)
-				else: Enemies.damage(e, h[1], h[2], from, o)
+				if e.boss and h[7] == -1: stat.his += Bosses.cap_dmg(e, h[1], h[2], from, o)
+				else: stat.his += Enemies.damage(e, h[1], h[2], from, o)
 		"shove":
 			var e: Variant = _foe(d[1])
 			if e != null:

@@ -50,10 +50,10 @@ func host() -> void:
 	for i in B.paths.size():
 		for q in range(0, B.paths[i].n, 8): var d: float = Vector2(B.paths[i].x[q], B.paths[i].z[q]).distance_to(Vector2(t.x, t.z)); if d < at[2]: at = [i, q * 0.25, d]
 	print("   nearest road ", at)
-	var e: Object = E.spawn("ne", B.paths[at[0]], maxf(0.0, at[1] - 4.0), 0.0, {"hp_mul": 1000.0}); var h0: float = e.hp + e.plates; write("uid", e.uid & 0xffff); mark("foe"); await sync("hit", 25)
-	await wait(0.6); print("   his tower dealt ", snappedf(h0 - e.hp - e.plates, 1), " of ", h0); ok(h0 - e.hp - e.plates > 100.0, "his tower's hits don't count: %s" % (h0 - e.hp - e.plates)); mark("ht")
+	var e: Object = E.spawn("ne", B.paths[at[0]], maxf(0.0, at[1] - 4.0), 0.0, {"hp_mul": 1000.0}); var h0: float = M.stat.his; write("uid", e.uid & 0xffff); mark("foe"); await sync("hit", 25)
+	await wait(0.6); print("   his tower dealt ", snappedf(M.stat.his - h0, 1)); ok(M.stat.his - h0 > 100.0, "his tower's hits don't count: %s" % (M.stat.his - h0)); mark("ht")
 	await until(func(): return M.mate.post == root.get_node("Keep"), "friend in the keep", 15); ok(not root.get_node("Keep").enter(), "two in the keep")
-	var h1: float = e.hp + e.plates; mark("kfoe"); await sync("khit", 25); await wait(0.6); ok(h1 - e.hp - e.plates > 90.0, "the keep's hits don't count: %s" % (h1 - e.hp - e.plates)); mark("kt")
+	var h1: float = M.stat.his; mark("kfoe"); await sync("khit", 25); await wait(0.6); ok(M.stat.his - h1 > 90.0, "the keep's hits don't count: %s" % (M.stat.his - h1)); mark("kt")
 	await until(func(): return M.mate.post == null and not t.guest_in, "friend out again", 15)
 	# gold is one purse
 	L.gold = 500.0; mark("gold"); await sync("spent"); await wait(0.5); ok(L.gold >= 400.0 and L.gold < 440.0, "his spending: %s" % L.gold)
