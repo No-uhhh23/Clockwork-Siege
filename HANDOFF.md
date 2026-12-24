@@ -1912,7 +1912,7 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.
   One voice at a time: hidden while First Steps, a tip or the goal line speaks. Add one: a line in DARES, ORDER, `can()`, `_offer`'s need and `_broke`. Test: `tests/dares_test.gd` (`--out=` takes pictures in a window).
   Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
-  right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). A friend's kill that ends the wave comes too late for the dare. Neither runs in
+  right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). With two captains the dare stays open 1.5 s after the wave (`LATE`), so a friend's blow that ends it still counts. Neither runs in
   Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
 - **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
   coin a second, and bursts into 14 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
