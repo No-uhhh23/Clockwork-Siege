@@ -65,6 +65,24 @@ func _init() -> void:
 	ok(t.has("Felled the captain") and not t.has("Gold never spent") and not t.has("Gear upgrades to forge") and not t.has("Weapon Upgrades to use"), "only who felled him")
 	await shot.call("captain")
 
+	# a boss brings the castle down (his name stands in another table than the common foes')
+	U.start_battle(1, null); await fr(20)
+	B.next_wave = root.get_node("Waves").make(1, 12); B.wave = 11; B.state = "between"; B.start_wave()
+	var boss = E.spawn("kagebo", P[0], 100.0, 0.0, {"boss": true}); ok(boss != null, "a boss stands on the field")
+	if boss: C.batter(boss)
+	ok(B.worst("castle") == ["kagebo"], "his blow is counted: %s" % B.harm.castle)
+	B.defeat({"final": true}); await end.call(); t = words.call(); print("  ", t)
+	ok(U.mode == "result" and t.has("Broke the castle") and t.has(str(boss.def.get("title") if boss.def.get("title") else boss.def.name)), "a boss: his name and picture stand there")
+	await shot.call("boss")
+	# every picture there is, foes with no picture, and a foe without a name
+	var all: Array = root.get_node("KsData").table("foe_atlas").at.keys() + ["golden", "nobody"]; var through := 0
+	for id in all:
+		for what in ["castle", "captain"]:
+			var f = load("res://scripts/enemies/foe.gd").new(); f.id = id; f.def = {}; B.harm = {"castle": {}, "captain": {}}; B.hurt_by(what, f, 100.0)
+			var box: Control = load("res://scripts/ui/results.gd").open(U.root, false, Color.WHITE); U._res_why(box, what); await fr(1); through += int(box.body.get_child_count() == 1 or root.get_node("KsData").table("foe_atlas").at.get(id) == null); box.queue_free()
+	ok(through == all.size() * 2, "all %d of them" % all.size())
+	U.clear()
+
 	# nothing known at all: no row
 	U.start_battle(1, null); await fr(20); B.wave = 2; L.gold = 0; B.defeat({"final": true}); await end.call(); t = words.call()
 	ok(t.has("The castle has fallen") and not t.has("Broke the castle"), "nothing to say, no row")

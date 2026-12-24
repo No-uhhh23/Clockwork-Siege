@@ -1209,9 +1209,9 @@ func _res_why(R: Control, what: String) -> void:
 	var kids := []
 	var foes := []
 	for id in Battle.worst(what):
-		var tex := NextWave.face(id); var d: Dictionary = KsData.entry("enemy_defs", id)
+		var tex := NextWave.face(id)
 		if tex == null: continue
-		var pic := TextureRect.new(); pic.texture = tex; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.custom_minimum_size = Vector2(76, 76); pic.tooltip_text = str(d.get("name", ""))
+		var pic := TextureRect.new(); pic.texture = tex; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.custom_minimum_size = Vector2(76, 76); pic.tooltip_text = str(Battle.harm_names.get(id, ""))
 		var plate := PanelContainer.new(); plate.add_theme_stylebox_override("panel", Kit._box(Color(0.5, 0.4, 0.29, 0.9), Color("#ff6a4a", 0.6), 1, 8, Vector4(2, 2, 2, 2)))   # (dark machines on a dark screen)
 		plate.add_child(pic); foes.append(plate)
 	if foes.size(): kids.append(_why_chip(Kit.hbox(6, foes), "Broke the castle" if what == "castle" else "Felled the captain", foes[0].get_child(0).tooltip_text, Color("#ff6a4a")))
@@ -1225,7 +1225,7 @@ func _res_why(R: Control, what: String) -> void:
 	var h := Kit.hbox(18, kids); h.alignment = BoxContainer.ALIGNMENT_CENTER; R.add(h)
 func _why_chip(pic: Control, small: String, big: String, c: Color) -> Control:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit._box(Color(0.16, 0.12, 0.1, 0.82), Color(c, 0.55), 1, 10, Vector4(14, 8, 18, 8)))
-	var t := Kit.vbox(-4, [Kit.label(big, 34 if big[0].is_valid_int() else 28, Kit.PAPER)]); t.alignment = BoxContainer.ALIGNMENT_CENTER
+	var t := Kit.vbox(-4, [Kit.label(big, 34 if big.left(1).is_valid_int() else 28, Kit.PAPER)] if big != "" else []); t.alignment = BoxContainer.ALIGNMENT_CENTER
 	t.add_child(Kit.label(small, 24, Kit.DIM)); p.add_child(Kit.hbox(12, [pic, t])); p.custom_minimum_size.y = 96
 	return p
 

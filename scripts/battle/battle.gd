@@ -48,6 +48,7 @@ var total_time := 0.0
 var leak_flash := 0.0
 var stats: Dictionary = {}
 var harm := {}   # who hurt the castle and who hurt the captain lately: {"castle": {foe id: damage}, "captain": {...}}, for the defeat screen
+var harm_names := {}   # foe id: his name
 var hearts := CAP_HEARTS
 var hearts_out := false
 var sword_start := true
@@ -112,7 +113,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	Waves.dread.reset()
 	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
 	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0, "falls": 0, "low": 1.0}
-	harm = {"castle": {}, "captain": {}}
+	harm = {"castle": {}, "captain": {}}; harm_names = {}
 	started_first = false; won_at = 0
 	hearts = CAP_HEARTS; hearts_out = false
 	active = true
@@ -563,8 +564,10 @@ func continue_free() -> void:
 	stats.cxpBanked = stats.cxp; stats.cxp = 0
 	Bus.emit("freeplay")
 
-func hurt_by(what: String, id: String, d: float) -> void:
-	if harm.has(what): harm[what][id] = float(harm[what].get(id, 0.0)) + d
+func hurt_by(what: String, e: Foe, d: float) -> void:
+	if not harm.has(what): return
+	if not harm_names.has(e.id): harm_names[e.id] = str(e.def.get("title") if e.def.get("title") else e.def.get("name", ""))   # (bosses and common foes stand in different tables; he himself knows)
+	harm[what][e.id] = float(harm[what].get(e.id, 0.0)) + d
 
 ## the foes behind most of that harm, the worst first (at most three, each with a fair share of it)
 func worst(what: String) -> Array:
