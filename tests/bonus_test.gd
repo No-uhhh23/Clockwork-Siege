@@ -107,7 +107,8 @@ func _init() -> void:
 	mur.on_kill(foe.call(mur.x + 3.0, mur.z))
 	check(int(S.data.mastery.get(mur.form, 0)) == 1, "a Tier III tower's kill counts towards its mastery")
 	# ---- announcements
-	for ev in [["hordeCharge", [40, 1], "The horde charges"], ["lastStand", [], "Last stand"], ["armsEvolve", ["bow", 1], "Your weapon evolves"], ["siegeLevel", [1.4, true], "The horde swells"]]:
+	H.field = false   # (a small swell is told inside the castle only)
+	for ev in [["hordeCharge", [40, 1], "The horde charges"], ["lastStand", [], "Last stand"], ["armsEvolve", ["bow", 1], "Your weapon evolves"], ["siegeLevel", [1.1, true], "The horde swells"]]:
 		bus.callv("emit", [ev[0]] + ev[1])
 		await process_frame
 		await process_frame
