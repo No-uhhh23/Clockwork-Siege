@@ -2118,6 +2118,10 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Wall sections that fall within 20 s share one "The wall is breached" title (`Walls.open`, `s_told`).
 - `Hud._make_room`: a title stands under the boss bars, the goal line and a told message, never on them; the small key hint stands over the drum's button.
 - Test with pictures: `tests/relic_home_test.gd` (`-- --out=DIR`).
+- Space at the anvil opened another Forge on top of the first: the button he had clicked still held the keys. The Forge now takes the focus away (`Forge._start`).
+- Closing the Forge with Esc or Space was a script error (it asked its viewport after it had left the tree), which stops a game started from the editor. Mark a key as handled
+  before anything that may take the node away. `tests/forge_keys_test.gd`.
+- Trebuchets, mortars and turrets on the castle wall stood between the eye and the captain beside the castle: `Castle._clear_view` leaves only their shadow while they are in the way. New tall pieces on the wall need `set_meta("tall", true)` (`tests/wall_view_test.gd`).
 - Burnt ground was a black hole in the lawn, worst from wave 14 on when fire troops come in: `ground_mark.gdshader` (char tint only) and `ks_ground.gdshader` now draw char
   with pale ash, patches of earth and a straw rim taken from the ground's own brightness, so it holds in snow and on the ember slopes too.
 - Gear upgrades he holds and can use stand beside his level ("3 gear upgrades [U]") until they are spent (`foot_hud.gd _to_spend`); `tests/gear_hint_test.gd`.

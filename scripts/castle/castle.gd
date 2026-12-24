@@ -1320,9 +1320,40 @@ func _later_tick(dt: float) -> void:
 			var f: Callable = _later[i][1]; _later.remove_at(i); f.call()
 		else: i += 1
 
+var _aside := {}   # instance id -> what stands aside just now
+## what stands on the wall (sky engines, wall turrets) never hides the captain: whatever lies between the eye and him leaves only its shadow
+func _clear_view() -> void:
+	var Cp := _sys("Captain"); var sky := _sys("SkyMissiles")
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var on: bool = cam != null and Cp != null and Cp.get("ctl") == true and not Cp.get("mode") in ["tower", "keep", "leap"]
+	if not on and _aside.is_empty(): return
+	var tall: Array = []
+	if sky: tall = sky.racks + sky.parts.map(func(P): return P.g)
+	if view and view.get("asc") and is_instance_valid(view.asc): tall += view.asc.get_children().filter(func(n): return n.has_meta("tall"))
+	var h := Vector2(float(Cp.x), float(Cp.z)) if on else Vector2.ZERO
+	var e := Vector2(cam.global_position.x, cam.global_position.z) if on else Vector2.ZERO
+	var now := {}
+	for n in tall:
+		if not is_instance_valid(n): continue
+		var p := Vector2(n.global_position.x, n.global_position.z)
+		var was: bool = _aside.has(n.get_instance_id())
+		var hides: bool = on and (p - h).dot(e - h) > 0.0 and Geometry2D.get_closest_point_to_segment(p, h, e).distance_to(p) < (2.0 if was else 1.6) * maxf(_k, 0.8)
+		if hides: now[n.get_instance_id()] = n
+		if hides == was: continue
+		for m: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+			if hides:
+				m.set_meta("cast0", m.cast_shadow)
+				# a part that throws no shadow is simply gone
+				if m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: m.transparency = 1.0
+				else: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			elif m.has_meta("cast0"):
+				m.cast_shadow = m.get_meta("cast0"); m.transparency = 0.0
+	_aside = now
+
 func update(dt: float) -> void:
 	_sim_t += dt
 	view.update(dt)
+	_clear_view()
 	var wl := _sys("Walls")
 	if wl and wl.has_method("update"): wl.update(dt)
 	for s in sec:
