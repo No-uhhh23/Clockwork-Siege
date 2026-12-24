@@ -169,7 +169,7 @@ func on_spawn(e: Foe) -> void:
 var _pmat := {}
 func _part_mat(own: bool) -> ShaderMaterial:
 	if not _pmat.has(own):
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/ks_mob.gdshader")
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/ks_mob_big.gdshader")
 		m.set_shader_parameter("menace", 1.0); m.set_shader_parameter("own_glow", own)
 		load("res://scripts/enemies/enemies.gd").setup_mat(m); _pmat[own] = m
 	var E := _E()
@@ -177,6 +177,19 @@ func _part_mat(own: bool) -> ShaderMaterial:
 		var d: Variant = E._mat.get_shader_parameter("detail")
 		_pmat[own].set_shader_parameter("detail", d if d != null else true)
 	return _pmat[own]
+
+## a giant he fights at its feet never hides him: what of it stands between the eye and him dissolves (ks_mob_big). Not in a close-up
+var _clear := 0.0
+var _seeing := false
+func _see_captain() -> void:
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var C := _C(); var I: Variant = KsU.g(FoeMath.sys("Hud"), &"intro", null)
+	var on: bool = cam != null and C != null and (C.get("ctl") or C.get("chase")) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null)
+	_clear = move_toward(_clear, 1.0 if on else 0.0, 0.08) if cam else 0.0
+	var at := Vector4(C.x, C.y + 1.1, C.z, _clear) if C else Vector4.ZERO
+	for own in _pmat: _pmat[own].set_shader_parameter("clear_at", at)
+	var F := FoeMath.sys("Frac")   # the pieces a fallen one breaks into are as big as houses
+	if F and F.get("mat"): F.mat.set_shader_parameter("clear_at", at if not F.big.is_empty() else Vector4.ZERO)
 
 func _make_inst(e: Foe) -> Dictionary:
 	var root := Node3D.new(); root.name = "%s_%d" % [e.id, e.uid]
@@ -207,7 +220,7 @@ func _make_inst(e: Foe) -> Dictionary:
 	mm.instance_count = 1
 	var mmi := MultiMeshInstance3D.new(); mmi.name = "body"; mmi.multimesh = mm
 	var E := _E()
-	if E and E.get("_mat"): mmi.material_override = E._mat
+	if E and E.get("_mat"): mmi.material_override = _part_mat(false)   # (the body's own instance data still says who keeps his glow)
 	mmi.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 60, 80))
 	root.add_child(mmi)
 	root.position = Vector3(e.x, e.y, e.z)
@@ -1188,6 +1201,9 @@ func g_render(e: Foe, s: Dictionary, b: Dictionary) -> void:
 # ------------------------------------------------------------------------------------------------------------------ render
 ## V6.2 Bosses.render: place every boss, pose its parts, hand dead ones to Frac (or topple them here until Frac exists).
 func render() -> void:
+	var Fr := FoeMath.sys("Frac")
+	if _seeing or not inst.is_empty(): _see_captain()
+	_seeing = not inst.is_empty() or (Fr != null and not Fr.big.is_empty())   # (once more after the last piece is gone)
 	var T := _sim_t()
 	for uid in inst.keys():
 		var b: Dictionary = inst[uid]
