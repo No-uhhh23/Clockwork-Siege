@@ -108,6 +108,8 @@ func sanitize(d: Variant) -> Dictionary:
 	var cx: Dictionary = out.codex if out.codex is Dictionary else {}
 	out.codex = {"enemies": cx.get("enemies") if cx.get("enemies") is Array else [], "forms": cx.get("forms") if cx.get("forms") is Array else [],
 		"vows": cx.get("vows") if cx.get("vows") is Array else [], "intro": _arr_str(cx.get("intro"))}
+	for id in out.codex.intro:   # until Dec 24 no foe ever got its page: those he was introduced to have been met
+		if not out.codex.enemies.has(id): out.codex.enemies.append(id)
 	var stats: Dictionary = fresh_save().stats
 	if out.stats is Dictionary:
 		for k in out.stats:

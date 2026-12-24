@@ -46,7 +46,7 @@ func _ready() -> void:
 	cards.anchor_left = 1; cards.anchor_right = 1; cards.anchor_top = 0.25; cards.anchor_bottom = 0.25
 	cards.offset_right = -18; cards.grow_horizontal = Control.GROW_DIRECTION_BEGIN; cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cards)
-	_offs.append(Bus.on("foeSpawn", func(e = null, _b = null, _c = null): want(e)))
+	_offs.append(Bus.on("foeSpawn", func(e = null, _b = null, _c = null): met(e); want(e)))
 	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): reset()))
 
 var _offs: Array = []
@@ -61,6 +61,13 @@ func _intro() -> Array:
 	var cx: Dictionary = Save.data.codex
 	if not cx.get("intro") is Array: cx.intro = []
 	return cx.intro
+
+## his codex page opens, close-ups on or off; coming foes he knows show their face over the drum (KsNextWave)
+func met(e) -> void:
+	if e == null or not Battle.active or Battle.attract: return
+	var id: String = e.id
+	if Save.data.codex.enemies.has(id): return
+	if KsData.entry("enemy_defs", id) != null or KsData.table("boss_defs").has(id): Save.codex_add("enemies", id)
 
 func want(e) -> void:
 	if e == null or not on(): return

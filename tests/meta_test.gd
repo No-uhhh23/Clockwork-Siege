@@ -19,6 +19,8 @@ func _initialize() -> void:
 	S.data = S.fresh_save()
 	ok(S.import_code(code) and int(S.data.rank) == 7 and S.data.codex.enemies.has("hare"), "import round trip")
 	ok(not S.import_code("KRKR1:nonsense"), "bad code refused")
+	S.data.codex = {"enemies": ["ne"], "forms": [], "vows": [], "intro": ["ne", "tora"]}; code = S.export_code()
+	ok(S.import_code(code) and S.data.codex.enemies == ["ne", "tora"], "foes he was introduced to have their codex page")
 	# a code made by V6.2 itself (btoa(unescape(encodeURIComponent(JSON)))) with old named gear and a Japanese name
 	var js := '{"rank":3,"cxp":10,"unlocked":4,"gear":{"owned":["kurogane","ryurin"]},"castle":{"relics":["a"],"asc":{"gun":6}},"settings":{"music":0.3},"note":"絡繰"}'
 	ok(S.import_code("KRKR1:" + Marshalls.utf8_to_base64(js)), "v6.2 code")
