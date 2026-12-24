@@ -98,6 +98,7 @@ var asc_tur_t := 0.0
 var asc_tur_i := 0
 var asc_aura_t := 0.0
 var asc_rod_t := 0.0
+var owed_ask := ""               # a castle question from a game left with it open, not yet asked again
 var _later: Array = []             # [t, Callable] (V6.2 setTimeoutGame)
 var _fx := {}
 var _fl := {}
@@ -343,7 +344,7 @@ func recalc() -> void:
 
 func reset() -> void:
 	cannon_t = [1.0, 2.0, 3.0, 1.5, 2.5, 3.5]; arrow_t = 0.0; regen_t = 0.0; hit_t = 0.0; hit_log = []; spike_t = 0.0; zap_t = 2.0
-	gained = {"relics": [], "ups": 0}; _regrow = null; _later = []
+	gained = {"relics": [], "ups": 0}; _regrow = null; _later = []; owed_ask = ""
 	bat = {"acc": 0.0, "scan_t": 0.0, "tg": []}
 	recalc()
 	rebuild(true)
@@ -882,9 +883,11 @@ func offer_tree() -> void:
 ## a game left with one of the castle's questions open asks it again, once nothing else is on the screen (Battle.restore)
 func ask_again(what: String) -> void:
 	if not what in ["cards", "works", "tree"]: return
+	owed_ask = what
 	_later.append([1.5, func():
 		var ui := _sys("UI")
 		if ui.choice_open or ui.mode != "none": ask_again(what); return
+		owed_ask = ""
 		if what == "cards": _sys("CastleCards").offer()
 		elif what == "works": offer_works()
 		else: offer_tree()])

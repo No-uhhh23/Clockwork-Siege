@@ -50,7 +50,8 @@ func _init() -> void:
 	U.start_battle(1, S.data.run); await fr(30); root.get_node("CastleCards").offer(); await fr(2); ok(U.asking == "cards", "the castle's cards are open")
 	B.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST); ok(S.data.run.get("ask") == "cards", "closed with them open"); U.close_choice()
 	run = S.data.run.duplicate(true); G.to_title(); await fr(10); ok(not S.data.run.has("ask"), "answered or put off: not asked again")
-	U.start_battle(1, run); var n := 0
+	U.start_battle(1, run); await fr(20); G.to_title(); await fr(10); ok(S.data.run.get("ask") == "cards", "left again before they were asked: still owed")
+	U.start_battle(1, S.data.run); var n := 0
 	while not U.choice_open and n < 900: await fr(1); n += 1
 	ok(U.asking == "cards", "asked again after %.1f s" % (n / 60.0)); U.close_choice()
 	G.to_title(); await fr(10)
