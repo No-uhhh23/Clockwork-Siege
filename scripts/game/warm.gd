@@ -80,20 +80,22 @@ func _draw_new() -> void:
 			if src == null or src.mesh == null or src.mesh.get_surface_count() == 0: continue
 			var mat: Material = mmi.material_override if mmi.material_override else src.mesh.surface_get_material(0)
 			var fmt: int = src.mesh.surface_get_format(0) if src.mesh is ArrayMesh else 0
-			var sh: Variant = (mat as ShaderMaterial).shader.get_rid() if mat is ShaderMaterial and mat.shader else mat
-			var key := [sh, fmt, mmi.cast_shadow, src.use_colors, src.use_custom_data]
-			if _drawn.has(key): continue
-			_drawn[key] = true
-			var mm := MultiMesh.new()
-			mm.transform_format = src.transform_format; mm.use_colors = src.use_colors; mm.use_custom_data = src.use_custom_data
-			mm.mesh = src.mesh; mm.instance_count = 1
-			mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3.ZERO))
-			var c := MultiMeshInstance3D.new()
-			c.multimesh = mm; c.material_override = mat; c.cast_shadow = mmi.cast_shadow; c.layers = mmi.layers
-			c.custom_aabb = AABB(Vector3.ONE * -2.0, Vector3.ONE * 4.0)
-			cam.add_child(c)
-			c.position = Vector3(0, -0.4, -4.0)
-			_shown.append(c)
+			# (the Colossus's own shader on a common soldier's mesh, laid out alike: he may be raised in mid-wave, long before the next look here)
+			for mt: Material in ([mat, Units._mat_big] if mat == Units._mat else [mat]):
+				var sh: Variant = (mt as ShaderMaterial).shader.get_rid() if mt is ShaderMaterial and mt.shader else mt
+				var key := [sh, fmt, mmi.cast_shadow, src.use_colors, src.use_custom_data]
+				if _drawn.has(key): continue
+				_drawn[key] = true
+				var mm := MultiMesh.new()
+				mm.transform_format = src.transform_format; mm.use_colors = src.use_colors; mm.use_custom_data = src.use_custom_data
+				mm.mesh = src.mesh; mm.instance_count = 1
+				mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3.ZERO))
+				var c := MultiMeshInstance3D.new()
+				c.multimesh = mm; c.material_override = mt; c.cast_shadow = mmi.cast_shadow; c.layers = mmi.layers
+				c.custom_aabb = AABB(Vector3.ONE * -2.0, Vector3.ONE * 4.0)
+				cam.add_child(c)
+				c.position = Vector3(0, -0.4, -4.0)
+				_shown.append(c)
 	_shown_n = DRAW_FRAMES + _msaa.size()
 
 ## Auto quality moves the MSAA setting mid-battle, and every surface on screen then needs its shaders compiled again for it (17-30
