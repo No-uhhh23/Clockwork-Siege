@@ -121,7 +121,7 @@ func resolve(D: Dictionary) -> void:
 	var hud_on: bool = Hud != null and Hud.get("root") != null
 	if D.regain and B and B.active:
 		B.regain_heart()
-		if hud_on: Hud.toast("A heart regained · %d of %d" % [B.hearts, CAP_HEARTS])
+		if hud_on: Hud.tell("A heart regained · %d of %d" % [B.hearts, CAP_HEARTS])
 		_tag(D)
 		KsU.sfx("levelUp", {"possessed": true})
 		KsU.fx(&"glow", [D.x, y, D.z, 9, [4, 0.6, 0.9], 0.7])
@@ -145,7 +145,7 @@ func resolve(D: Dictionary) -> void:
 			for i in range(c0, L.coins.size()):
 				var c: Variant = L.coins[i]; c.st = 2; c.tgt = tgt; c.half = false; c.t = 0.0
 		elif L and L.has_method("add_gold"): L.add_gold(D.gold, D.x, D.z)
-		if hud_on: Hud.toast("The heart shatters · +%d gold" % D.gold)
+		if hud_on: Hud.tell("The heart shatters · +%d gold" % D.gold)
 		_announce(D); _tag(D)
 		KsU.sfx("boomBig", {"x": D.x, "z": D.z, "possessed": true}); KsU.sfx("gearGet", {"possessed": true})
 		KsU.fx(&"glow", [D.x, y, D.z, 10, [4, 1.2, 1.4], 0.6])

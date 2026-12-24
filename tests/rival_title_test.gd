@@ -43,9 +43,9 @@ func _init() -> void:
 	ok(B.active and B.wave == 7 or B.wave == 6, "the campaign's battle goes on at wave %s" % B.wave); step(3.0); G.to_title(); await frames(5)
 	S.data = JSON.parse_string(data0); S.persist(); await settle(); data0 = JSON.stringify(S.data); file0 = FileAccess.get_file_as_string(F)
 	# won, again, lost, title; with a setting changed on the way
-	await play(2); M = Net.rival; step(22.0); M.bot.share = 0.0; step(0.2); ok(M.won == true, "not won")
-	press("Again"); await frames(5); ok(M.on and M.n == 0 and M.won == null and is_equal_approx(M.skill, 1.2), "Again did not start afresh")
-	S.settings().music = 0.123; step(22.0); B.gate = 0.0; B.defeat(); await frames(2); ok(M.won == false, "not lost")
+	await play(2); M = Net.rival; step(22.0); M.bot.share = 0.0; step(0.2); ok(M.won == true, "not won"); ok(root.get_node("Music").mode == "victory", "the win has no fanfare")
+	press("Again"); await frames(5); ok(root.get_node("Music").mode == "battle", "Again plays %s music" % root.get_node("Music").mode); ok(M.on and M.n == 0 and M.won == null and is_equal_approx(M.skill, 1.2), "Again did not start afresh")
+	S.settings().music = 0.123; step(22.0); B.gate = 0.0; B.defeat(); await frames(2); ok(M.won == false, "not lost"); ok(root.get_node("Music").mode == "defeat", "the loss has no music")
 	press("Title"); await settle()
 	ok(is_equal_approx(float(S.settings().music), 0.123), "a setting changed in the match was lost"); ok(S.settings().tips == true and S.settings().autoWave == true, "the match's own settings leaked")
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(F)); var e: Dictionary = JSON.parse_string(file0); d.settings.erase("music"); e.settings.erase("music")

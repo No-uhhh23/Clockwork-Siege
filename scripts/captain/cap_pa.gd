@@ -184,7 +184,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 			var homing: bool = e != null and not E.has("pierce")
 			_after(i * 0.04, func(): _fire_shot({ kind = "shuriken", scl = E.get("scl", A.get("scl", 1.0)), x = m.x, y = m.y, z = m.z, tx = tx, ty = ty, tz = tz,
 				speed = E.get("speed", A.speed), pierce = E.get("pierce", A.get("pierce", 1)), homing = A.get("homing", 0) if homing else 0, target = e if homing else null,
-				dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, radius = E.get("radius", 0.5), manual = true, st = { bleed = [dmg * 0.25, 3, 4] } }))
+				dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, radius = E.get("radius", 0.5), spin_v = float(E.get("spinV", 28)), manual = true, st = { bleed = [dmg * 0.25, 3, 4] } }))
 		C.snd("capStar", { x = C.x, z = C.z, possessed = true, big = true })
 	else:
 		var n: int = int(E.get("n", 1))
@@ -233,12 +233,12 @@ func special() -> void:
 	var px: float = aim.p.x
 	var pz: float = aim.p.z
 	var gy: float = C.ground_y(px, pz)
-	Bus.emit("note", sp.name)
+	C.note("[ico=%s][b]%s[/b]" % [A.get("ico", "yari"), sp.name])
 	var Cb := _cb()
 	match id:
 		"musket":
 			fireT = 0.0; fire(1.0, { n = 5, fan = 1.6 })
-			Bus.emit("squadVolley", C.cmd)   # (the barracks' gunners fire with him: Units)
+			Bus.emit("squadVolley", C.cmd)   # (heard by nobody: no form in play carries the musket)
 			C.snd("volley", { possessed = true })
 		"sniper":
 			fireT = 0.0; fire(4.0, { pierce = 99, st = { stun = [1, 1.2] }, tracer = [5, 4, 2] })
@@ -260,7 +260,7 @@ func special() -> void:
 					var a := randf() * TAU
 					var r := randf() * 6.0
 					_fire_shot({ kind = "krocket", scl = 0.6, x = m.x, y = m.y, z = m.z, tx = e.x if e != null else px + cos(a) * r, ty = (float(C.ev(e, "y", 0.0)) + 1.0) if e != null else gy,
-						tz = e.z if e != null else pz + sin(a) * r, speed = 46.0, dmg = dmg * 0.85, dtype = "blast", src = src, range = float(A.range) + 10.0, splash = 3.8, splashFrac = 1.0,
+						tz = e.z if e != null else pz + sin(a) * r, speed = 46.0, dmg = dmg * 0.85, dtype = "blast", src = src, range = float(A.range) + 10.0, splash = 3.8, splash_frac = 1.0,
 						homing = 3 if e != null else 0, target = e, trail = "krocket", fx = { rocketBoom = true }, manual = true, wob = 0.6 })
 					C.fx("glow", [m.x, m.y, m.z, 1.4, [4, 2, 0.8], 0.12])
 					C.snd("rocketLaunch", { x = C.x, z = C.z, possessed = true }))
@@ -274,7 +274,7 @@ func special() -> void:
 					var x := px + cos(a) * r
 					var z := pz + sin(a) * r
 					_fire_shot({ kind = "arrow", scl = 1.8, x = m.x, y = m.y + 0.4, z = m.z, tx = x, ty = C.ground_y(x, z), tz = z, speed = 34.0, arc = 2.2, shell = true, ground = true,
-						dmg = dmg * 0.75, dtype = "pierce", src = src, splash = 1.6, splashFrac = 0.6, manual = true }))
+						dmg = dmg * 0.75, dtype = "pierce", src = src, splash = 1.6, splash_frac = 0.6, manual = true }))
 			relT = C.sim_t
 			C.snd("volley", { possessed = true })
 		"shuriken":
@@ -298,7 +298,7 @@ func special() -> void:
 		"storm":
 			for i in 7:
 				_after(0.12 + i * 0.16, func():
-					var e = _strong_near(px, pz, 10.0)
+					var e = _strong_near(px, pz, 10.0) if i % 2 else Enemies.find(px, pz, 10.0, "close", {"detect": true})   # (V6.2: strongest and nearest in turn)
 					var a := randf() * TAU
 					var r := randf() * 6.0
 					var x: float = e.x if e != null else px + cos(a) * r

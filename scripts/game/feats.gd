@@ -12,6 +12,7 @@ const GAP := 1.5   # (measured: a first wave gives about 5, wave 10 about 50, a 
 const MARKS := [10, 25, 50, 100]       # past the last one, every doubling
 const MEND := [0.0, 0.05, 0.07, 0.08]  # of his full health
 const PULL := 26.0                     # m: the coins that come at a mark
+const HELD_MIN := 10                   # and never less than this: in the first waves the share was a coin or two, a poor thanks
 const HELD_GOLD := 0.08                # an untouched castle: this share of the gold the wave brought
 
 var on := true        # tests compare battles without it
@@ -84,7 +85,7 @@ func _held(w: int) -> void:
 	var bits: Array = ["You broke %d of %d foes" % [mini(mine, all), all]]
 	var friend: bool = KsNet.co != null and KsNet.co.in_it   # one purse for two: the host judges and pays, and tells the friend how much (KsCoop "held")
 	var g := host_paid
-	if not friend: g = roundi((float(S.get("gold", 0.0)) - gold0) * HELD_GOLD) if float(S.get("batter", 0.0)) <= batter0 else 0
+	if not friend: g = maxi(HELD_MIN, roundi((float(S.get("gold", 0.0)) - gold0) * HELD_GOLD)) if float(S.get("batter", 0.0)) <= batter0 else 0
 	if g > 0:
 		if not friend:
 			Loot.add_gold(g, 0, 0, true)

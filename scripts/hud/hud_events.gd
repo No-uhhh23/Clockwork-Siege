@@ -32,7 +32,7 @@ static func wire(H: Node) -> void:
 	# batch 12: a tower reached the TITAN count
 	on.call("godReady", func(t, _b, _c):
 		if Nb.v("Battle", "active", false) and not _attract():
-			H.toast("%s can ascend to TITAN form · [key]U[/key] beside it" % _e(tower_name(t))); _sfx("enhance", {"x": t.x, "z": t.z, "level": 20}))
+			H.tell("%s can ascend to TITAN form · [key]U[/key] beside it" % _e(tower_name(t))); _sfx("enhance", {"x": t.x, "z": t.z, "level": 20}))
 	on.call("guardHired", func(n, _b, _c):
 		if not _attract(): H.toast("[ico=w_walls][b]Wall guard hired[/b] · %s/%s walk the walls" % [n, Nb.do("Guards", "max", [], "?")], "good"))
 	# batch 3: castle upgrades after a wave, as coloured buff chips
@@ -61,7 +61,7 @@ static func wire(H: Node) -> void:
 		var D: Dictionary = C.KEEP_TREES[id]
 		var T := maxi(1, int(C.keep_tier()))
 		H.banner(_e(D.tiers[T - 1]), str(D.name), "%s · [key]R[/key] at the wall to man it" % _e(D.perks[0])))
-	on.call("outerBreach", func(_a, _b, _c): if not _attract(): H.toast("[color=#ff8a7a]⚠[/color] An outer wall has fallen", "warn"))
+	on.call("outerBreach", func(_a, _b, _c): if not _attract(): H.tell("[color=#ff8a7a]⚠[/color] An outer wall has fallen", "warn"))
 	on.call("plotsOpen", func(n, _b, _c):
 		if _attract(): return
 		var k := int(n)
@@ -73,12 +73,15 @@ static func wire(H: Node) -> void:
 		if kind == "gems": H.toast("[color=#9fe8ff]◆[/color] Warlord’s treasure: a pile of gems", "good")
 		elif kind == "charm":
 			var C: Dictionary = KsData.table("charms").get(str(id), {})
-			H.toast("[ico=%s col=%s][b][color=%s]%s[/color][/b] · %s" % [C.get("ico", "m_relic"), C.get("col", "#ffd27a"), C.get("col", "#ffd27a"), _e(C.get("name", "")), _e(C.get("txt", ""))], "good")
+			H.tell("[ico=%s col=%s][b][color=%s]%s[/color][/b] · %s" % [C.get("ico", "m_relic"), C.get("col", "#ffd27a"), C.get("col", "#ffd27a"), _e(C.get("name", "")), _e(C.get("txt", ""))], "good")
 		else: H.toast("[color=#9be37a]▲[/color] A builder’s scroll: castle upgrades", "good"))
 	on.call("relicPicked", func(r, _b, _c):
 		var rel: Variant = Nb.gv(r, "rel")
 		var C := Nb.node("Castle")
 		if rel is Dictionary and C and C.RELIC_BY.has(rel.get("id")): H.toast("[color=#ffe9a0]◆[/color] %s · %s" % [_e(rel.name), _e(relic_desc(rel))], "good"))
+	on.call("checkKept", func(w, _b, _c):   # wave 10, 20, 30...: he may take the battle up again from here
+		if not _attract(): H.tell("[ico=m_restart][b]Wave %d is safe[/b] · a lost battle can start again here" % int(w), "good")
+		if H.vitals: H.vitals._hn = -1)   # (the hearts' tooltip says so from now on)
 	on.call("blessing", func(_a, _b, _c): H.note("[b]Spirit Blessing[/b]"))
 	# batch 15: a gear line reached its next ability
 	on.call("gearAbility", func(sl, i, _c):
@@ -142,10 +145,10 @@ static func wire(H: Node) -> void:
 	on.call("bossSeal", func(_e2, what, _c):
 		if _attract(): return
 		if what == "up":
-			H.toast("Iron seal raised" if H.get_meta("seal_told", false) else "The boss raised an iron seal · towers barely scratch it · cut it with your blade", "warn")
+			H.tell("Iron seal raised" if H.get_meta("seal_told", false) else "The boss raised an iron seal · towers barely scratch it · cut it with your blade", "warn")
 			H.set_meta("seal_told", true)
 		elif what == "broken": H.banner("", "Seal broken", "Exposed · everything hits it harder", "boss")
-		elif what == "held": H.toast("The seal held · the boss mended", "warn"))
+		elif what == "held": H.tell("The seal held · the boss mended", "warn"))
 	on.call("warlordSpawn", func(e, _b, _c):
 		if e != null and Nb.v("Possess", "active") == null: H.banner("Warlord", _e(e.def.get("name", "")), "", "boss"))
 	on.call("bossDown", func(e, _b, _c):
@@ -172,7 +175,7 @@ static func wire(H: Node) -> void:
 		H.banner("", "Last stand", "The garrison rallies on the walls · drive them back!", "charge")
 		_sfx("standCall"); Nb.do("Music", "surge"))
 	on.call("siegeLevel", func(P, up, _c):
-		if not _attract(): H.toast("The horde %s · x%.1f" % ["swells" if up else "thins", float(P)]))
+		if not _attract() and not (up and float(P) > 1.15): H.toast("The horde %s · ×%.1f" % ["swells" if up else "thins", float(P)]))   # (above that the next wave's own title says it, a second later)
 	# a new form of one of his weapons
 	on.call("armsEvolve", func(k, si, _c):
 		var St: Array = KsData.table("arms_paths")[k].stages

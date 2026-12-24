@@ -268,7 +268,7 @@ func _on_left() -> void:
 	var was := live
 	_part()
 	if not guest:   # he may come back: the door stays open
-		if was: Hud.toast("Your ally has left. They can join again")
+		if was: Hud.tell("Your ally has left. They can join again")
 		return
 	if leaving: return
 	var told := _begun
@@ -438,7 +438,7 @@ func _on_said(what: String, d: Variant) -> void:
 			else: link.say("prep", [Battle.wave + 1, Battle.next_wave])
 			_flush(); link.say("dare", Game.dares.state())
 			_said_castle = 0; _said_walls = []; _begun = true
-			Hud.toast("An ally stands beside you")
+			Hud.tell("An ally stands beside you")
 		"pause": paused_him = bool(d)
 		"post": if d is int: _his_post(d)
 		"look": mate.set_look(str(d), Game.scene)
@@ -500,7 +500,7 @@ func _enter(d: Dictionary) -> void:
 	Enemies.clear(); net.clear(); by_id.clear()
 	Captain.x += 2.5; Captain.z += 1.5
 	live = true; link.say("ready")
-	Hud.toast("You stand beside your ally. Gold and towers belong to you both")
+	Hud.tell("You stand beside your ally. Gold and towers belong to you both")
 
 func _tell(what: String, d: Variant) -> void:
 	truth = true
