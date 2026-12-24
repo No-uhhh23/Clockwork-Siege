@@ -2047,3 +2047,9 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
   Never played between two real machines.
 - Line: ENet through Godot's own multiplayer (`net_link.gd`), port 27531, one file to swap for Steam's peer. `--lag`, `--loss` make a bad line for tests.
 - Software Vulkan draws every frame even with `render_loop_enabled = false`; `root.disable_3d = true` between pictures is what makes picture tests quick (10 min to 80 s).
+
+## The automaton's specials (R), checked against V6.2 (Dec 24)
+- The special's name shows again when he uses it. Arrow Rain's splash is 0.6 of the hit, not all of it. The Thunderstorm takes the strongest and the
+  nearest foe in turn, not the strongest every time.
+- `tests/pilot_special_test.gd` plays the special of all nine live ranged automatons at nine foes: each must say its name and strike.
+- The musket's Volley ("your gunners fire with you") has no listener; no form in play carries the musket, so nobody meets it.
