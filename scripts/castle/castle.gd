@@ -43,7 +43,12 @@ const WORKS := {
 	"stakes": {"name": "Spike Ring", "max": 12, "ico": "w_stakes", "col": "#c0c8d0", "desc": "Sharpened stakes at the foot of the wall. Foes in them are cut to pieces."},
 }
 const OLD_CASTLE := [170, 210, 250, 270, 280, 290, 300, 300, 300, 300, 300, 300]
-const ROMAN_N := ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII"]
+## 1 -> I. 0 and below: "" (V6.2 had a table up to XIII: from wave 42 on every castle rank read XIII)
+static func roman(n: int) -> String:
+	var o := ""
+	for r in [[100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]:
+		while n >= r[0]: o += r[1]; n -= r[0]
+	return o
 
 var ASC: Dictionary
 var CBUFF: Dictionary
@@ -857,7 +862,7 @@ func offer_works() -> void:
 	for id in opts:
 		var W: Dictionary = WORKS[id]
 		var n := work(id)
-		cards.append({"name": W.name + (" " + ROMAN_N[mini(n + 1, 13)] if n else ""), "ico": W.ico, "col": W.col, "tag": work_tag(id), "desc": W.desc})
+		cards.append({"name": W.name + (" " + roman(n + 1) if n else ""), "ico": W.ico, "col": W.col, "tag": work_tag(id), "desc": W.desc})
 	_sys("UI").choice("The castle grows", "Stage %d of %d · choose a castle work" % [stage(), STAGE_MAX], cards, func(i): choose_work(opts[i]); _sfx("confirm"))
 
 func offer_tree() -> void:
@@ -1000,7 +1005,7 @@ func asc_raise(M: Dictionary, quiet := false) -> bool:
 	if not quiet:
 		_asc_pop_fx(pop, n0)
 		var A: Dictionary = ASC[ids[0]]
-		var title := "%s %s" % [A.name, ROMAN_N[clampi(asc(ids[0]), 0, 13)]] if M.size() == 1 else str(A.name)
+		var title := "%s %s" % [A.name, roman(asc(ids[0]))] if M.size() == 1 else str(A.name)
 		if M.has("gunR") and M.has("gunF"): title = "Master Gunners"
 		asc_show(title, str(A.tip).split(". ")[0], str(A.col), asc(ids[0]))
 	for k in ids: _emit("castleAscend", k)
@@ -1144,7 +1149,7 @@ func take_boon(id: String, _quiet := false) -> bool:
 	_persist()
 	if not _quiet:
 		var l := boon(id)
-		asc_show("%s %s" % [D.name, ROMAN_N[clampi(l, 0, 13)]] if int(D.get("max", 1)) > 1 else str(D.name), str(D.get("tip", "")).split(". ")[0], str(D.get("col", "#ffd27a")), 6)
+		asc_show("%s %s" % [D.name, roman(l)] if int(D.get("max", 1)) > 1 else str(D.name), str(D.get("tip", "")).split(". ")[0], str(D.get("col", "#ffd27a")), 6)
 	var bn := _sys("Boons")
 	if bn and bn.get("t") is Dictionary and bn.t.has(id): bn.t[id] = 3.0   # it shows itself soon
 	_emit("castleBoon", id)
