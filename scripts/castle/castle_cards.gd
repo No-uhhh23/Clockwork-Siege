@@ -20,7 +20,7 @@ func _bv(k: String, d: Variant = 0) -> Variant:
 	return d if v == null else v
 func rar_def(r: String) -> Dictionary:
 	return FOUNDING if r == "founding" else KsData.table("card_rar").get(r, FOUNDING)
-func roman(n: int) -> String: return C().ROMAN_N[clampi(n, 0, 13)]
+func roman(n: int) -> String: return C().roman(n)
 func fmt(v: float) -> String: return Kit.fmt(v)
 func _banner(a: String, b: String, c: String) -> void: KsU.call_sys("Hud", &"banner", [a, b, c, "asc"])
 
