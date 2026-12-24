@@ -179,7 +179,7 @@ func near_foe(x: float, z: float):
 	var tg = null; var bd := 1e9
 	for e in E.list:
 		if not e.alive or e.untargetable: continue
-		var d := Vector2(e.x - x, e.z - z).length() + Vector2(e.x, e.z).length() * 0.4
+		var d := Vector2(e.x - x, e.z - z).length() + Vector2(e.x, e.z).length() * (0.4 if B.gate > B.gate_max * 0.8 else 3.0)   # the castle in trouble: home first
 		if d < bd: bd = d; tg = e
 	return tg
 ## walk to a point; true when there
