@@ -603,8 +603,9 @@ func update_tower(t: Variant, dt: float) -> void:
 					"splash": float(M.r), "st": {"burn": [16, 3]}, "fx": {"fireField": {"r": 2.6, "dur": 3, "dps": 30}, "rocketBoom": true}, "trail": "fire", "scl": 3.2})
 				KsU.fx(&"glow", [e.x, gy + 0.3, e.z, float(M.r) * 1.3, [4, 1.6, 0.4], 0.9])
 			else: S.meteor_t = 0.5
-	# batch 47: Vow of the Black Sun (BlackSun is the Towers / FX threads'; called if present)
-	if fx.get("unitSun") and R is Dictionary and anyone:
+	# batch 47: Vow of the Black Sun (Towers.black_sun; until Dec 24 this called a BlackSun that isn't there, and no sun ever fell)
+	var tws := FoeMath.sys("Towers") if fx.get("unitSun") else null
+	if tws and R is Dictionary and anyone:
 		var SN: Dictionary = fx.unitSun
 		S.sun_t = (float(SN.every) * 0.5 if is_nan(S.sun_t) else S.sun_t) - dt * t.rate_mul()
 		if S.sun_t <= 0:
@@ -614,7 +615,7 @@ func update_tower(t: Variant, dt: float) -> void:
 			for q: Unit in t.units: if not q.dead: u = q; break
 			if e and u:
 				S.sun_t = float(SN.every)
-				KsU.call_sys("BlackSun", &"drop", [{"src": t, "from": {"x": u.x, "y": u.y + 2, "z": u.z}, "x": e.x, "z": e.z, "r": float(SN.r) * 0.85, "dmg": float(R.dmg) * t.dmg_mul() * float(SN.mult), "k": 0.4, "fly": 0.3, "hang": 0.5, "arc": 1.2, "lift": 0.55, "small": true}])
+				tws.black_sun.drop({"src": t, "from": Vector3(u.x, u.y + 2, u.z), "x": e.x, "z": e.z, "r": float(SN.r) * 0.85, "dmg": float(R.dmg) * t.dmg_mul() * float(SN.mult), "k": 0.4, "fly": 0.3, "hang": 0.5, "arc": 1.2, "lift": 0.55, "small": true})
 				u.lunge_t = 0.5
 			else: S.sun_t = 0.5
 	if cu:
