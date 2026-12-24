@@ -1928,6 +1928,14 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
+## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
+In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take one of two cards that change how the next two waves are fought, for more gold; "Not now" changes nothing.
+- `scripts/game/omens.gd` (`KsOmens`, `Game.omens`): `OMENS` holds the five; add one with a line there. The omen travels inside the wave (`next_wave.omen`), so co-op needs nothing more than the wave itself: the host
+  chooses, both read it at `waveStart` into `KsOmenNow` (tower rate, gold, blows on the castle) and `Armory.boons.dmg` (his own blows). `KsOmenNow` stands apart because Tower is compiled before the autoloads.
+- "Few but Mighty" lowers each foe's `lk`, so gold, experience and blows on the castle add up as before. Warlords, brutes and giants are left as they are.
+- Saved in a run (`run.omen` = [id, last wave]). Never dealt to bots, tests without `ask`, or in Rival Castles and Boss Run. While it holds, its symbol stands beside the wave number.
+- Tests: `tests/omens_test.gd` (`--out=` pictures), `T=coop_omens_test tools/net/coop_menu.sh DIR`, balance: `tests/captain_campaign.gd --omen=0..4`.
+
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
 - scripts/ui/paint.gd draws the HUD's plates, framed bars, ribbons and gems from coloured quads (no textures). `Kit.on_world(c)` puts a soft dark

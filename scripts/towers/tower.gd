@@ -473,7 +473,7 @@ func dmg_mul() -> float:
 
 ## every upgrade (each gold reinforcement and each evolution) fires 10% faster
 func rate_mul() -> float:
-	return rate_scale * pow(1.1, enh + maxi(0, level - 1)) * (1 + haste + cap_aura_rate) * (POSSESS_RATE if poss() else 1.0) * (1 + tempo * 0.02) * (1.6 if over_t > 0 else 1.0) * (0.5 if time_slow_t > 0 else 1.0) * _castle_k(&"tower_rate")
+	return KsOmenNow.tower * rate_scale * pow(1.1, enh + maxi(0, level - 1)) * (1 + haste + cap_aura_rate) * (POSSESS_RATE if poss() else 1.0) * (1 + tempo * 0.02) * (1.6 if over_t > 0 else 1.0) * (0.5 if time_slow_t > 0 else 1.0) * _castle_k(&"tower_rate")
 
 ## the castle's branch buffs (V6.2 Castle.towerDmg / towerRate: CBUFF tracks + keep sync); 1 without a castle
 func _castle_k(fn: StringName) -> float:
