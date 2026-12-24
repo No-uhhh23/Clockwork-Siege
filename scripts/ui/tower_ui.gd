@@ -339,7 +339,7 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 	var sz := 21 if in_menu else 18   # over the stopped game there is room for bigger letters
 	# who it is: symbol, name, tier (or vow stars), role
 	var hv := Kit.vbox(0); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hv.add_child(Kit.hbox(8, [Up.text(tname(t).replace("Vow of the ", "").replace("Vow of ", ""), sz + 8, Kit.PAPER, true), Kit.label(str(V.get("jp", "") if V else T.get("jp", "")), 17, bcol, Kit.jp)]))
+	hv.add_child(Kit.hbox(8, [Up.text(Kit.vow_name(tname(t)), sz + 8, Kit.PAPER, true), Kit.label(str(V.get("jp", "") if V else T.get("jp", "")), 17, bcol, Kit.jp)]))
 	var stars := "★".repeat(mini(5, t.stars)) + ("+%d" % (t.stars - 5) if t.stars > 5 else "")
 	var sub := Kit.hbox(10, [Up.text("◆".repeat(t.level) + "◇".repeat(4 - t.level) + (" " + stars if stars != "" else ""), sz - 1, Kit.GOLD2 if t.level >= 4 else bcol), Up.text(str(T.name) if V else role_of(t.form), sz - 1, Kit.DIM)])
 	hv.add_child(sub)

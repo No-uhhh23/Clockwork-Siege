@@ -180,7 +180,7 @@ func t_towers(body: VBoxContainer) -> void:
 			if tier == 3:
 				for vid in T[id].get("vows", []):
 					var V: Variant = KsData.entry("vows", vid)
-					if V is Dictionary: _b(f, "· " + str(V.name).replace("Vow of the ", "").replace("Vow of ", ""), "b", [id, vid])
+					if V is Dictionary: _b(f, "· " + Kit.vow_name(str(V.name)), "b", [id, vid])
 
 func near_txt() -> String:
 	var pl: Variant = plot()
