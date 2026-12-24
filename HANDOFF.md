@@ -1878,10 +1878,15 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   passes between tree trunks (`KsSolids.SLIM`, `SLIM_BODY`).
 - An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
 - A breach that mends while he stands in it eases him out of the wall (`Captain._in_t`); being more than 2 m deep used to put him outside at once.
-- Open, seen once by the critic: the captain hops 1.31 m up or down in one step during a dodge on the far hills (realm 8, about 135 m from the castle). Not looked into; `CapMove.height` lets a dash climb up to 1.1 of its step, so a long one up a steep bank could do it.
-- Open, seen by the hunts: an inu inside the castle near (-7, 1.4) (`--realm=8 --wave=20 --lv=30 --secs=70 --seed=4`, about 2 of 15 runs); a tsukiusagi 6.1 m in the air at (32.8, 31.9), realm 10 wave 42, once.
-- Known and older: a foe hammered while it is still popping out of its parent can skip once (kohitsuji, 2.6 m; `glitch_hunt --realm=9 --wave=38 --lv=55 --secs=70 --seed=55`; cause not found); now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
-- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach,ledge,mended`.
+- **Third round (Dec 24)**. A long step (dash, automaton's charge) follows a bank only to `CapMove.STEEP` (rise 0.6 of the run): up a steeper one it gets less far (`_climb`), down it he falls. Every
+  higher floor is climbed over a few frames (over 2 m it was one). Rivers that hang over a hollow far out (2.7 to 25 m above the land, realms 2, 5, 8, 12, more than 100 m from the castle; real ones are
+  1.4 m deep at most) don't carry him (`HANGS`). Whether their water is also drawn hanging there has not been looked at.
+- `CapArt.fling` folds the crowd's push (`e.sep`) into the foe's own lane: held in a narrow pass by a push of 8 m, it was put back 2 to 4 m at once when the hammer changed its lane (it had nothing to do
+  with little ones popping out). A great foe that falls over first hands `in_hole` on through its stand-in body (`Enemies` split code), so what comes out in a breach stays in.
+- The "tsukiusagi 6 m in the air" was the hunt's own fault: it hopped on a bridge and was measured from the river bed. The hunt now measures from the deck, and lets a full iai cover 3.9 m a step.
+- Seen by the hunt and right: "held fast" where he runs straight into a nook between big ruins or rocks. Open: a spear man 31.7 m away within 10 steps, once (realm 9 wave 38, seed 74), maybe a respawn.
+- Known and older: now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
+- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach,ledge,mended,aside`.
 
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
 Noah asked for rounds of improvements that make the first hour more fun, each checked by a critic. Round 1:

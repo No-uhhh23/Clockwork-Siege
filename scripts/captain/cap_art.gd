@@ -83,7 +83,8 @@ func fling(e, dx: float, dz: float, dist: float, h: float, o := {}) -> bool:
 	var T := 2.0 * sqrt(2.0 * hh / 24.0) + 0.06
 	e.em_x = e.x; e.em_y = e.y; e.em_z = e.z; e.em_t = 0.0; e.em_d = T; e.em_h = hh
 	e.s = clampf(e.s + (dx * e.tx + dz * e.tz) * D, 0.0, maxf(0.5, e.path.L - e.wall_off - 3.0))
-	e.lane0 = clampf(e.lane0 + (-dx * e.tz + dz * e.tx) * D, -2.6 - 6.0, 2.6 + 6.0)
+	# how far the crowd had pushed it aside goes into its own lane: left in e.sep it is out of range beside the new one, and Crowd.shove put it back at once (2 to 4 m)
+	e.lane0 = clampf(e.lane0 + e.sep + (-dx * e.tz + dz * e.tx) * D, -2.6 - 6.0, 2.6 + 6.0); e.sep = 0.0
 	e.fl_t = T; e.fl_d = T
 	e.hop_t = 0.0; e.hop_cd = maxf(e.hop_cd, T + 0.6)   # a rabbit's own hop ends here: it used to go on in the flight, and he came down on thin air
 	e.fl_r = (-1.0 if randf() < 0.5 else 1.0) * ((1.0 + floorf(randf() * 2.0)) if k >= 1.0 else (1.0 if k > 0.5 else 0.12))
