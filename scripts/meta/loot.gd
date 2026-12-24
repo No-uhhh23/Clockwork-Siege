@@ -224,8 +224,8 @@ func _drop(e: Variant) -> void:
 	drop_coins(ex, ey + float(d.get("center", 0.5)), ez, value, n)
 	drop_gems(e)
 	if int(_g(e, &"heart_boss", 0)) > 0: Nb.do("HeartBoss", "drop", [e])
-	elif big: boss_loot(e)
-	if EV.attract: return
+	elif big and not (KsNet.rival is KsTrial): boss_loot(e)
+	if EV.attract or KsNet.rival is KsTrial: return   # (gear found in a trial could not be kept)
 	var drop: float = EV.drop; var rw: float = EV.xp
 	var p := 1.0 if boss else ((1.0 if _owned_n() == 0 else 0.4) if warlord else float({"XS": 0.0005, "S": 0.001, "M": 0.0025, "L": 0.008, "XL": 0.02, "XXL": 0.04}.get(sz, 0.0)) * drop / lk * rw)
 	if not big and gear_rolls >= 3: p = 0.0

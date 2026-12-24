@@ -91,6 +91,7 @@ func mark() -> void:
 			g.gap *= float(g.count) / c; g.count = c
 
 func _hold(o: Dictionary) -> void:
+	if KsNet.rival: return   # (a trial keeps its own rule there)
 	KsOmenNow.tower = float(o.get("tower", 1.0)); KsOmenNow.gold = float(o.get("gold", 1.0)); KsOmenNow.wall = float(o.get("wall", 1.0))
 	var b := float(o.get("blade", 1.0))
 	if Armory.boons.has("dmg") or b != 1.0:

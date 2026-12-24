@@ -29,6 +29,11 @@ static func play_boss_run(game: Node) -> void:
 	if rival or co: return
 	rival = load("res://scripts/net/boss_run.gd").new(); rival.name = "KsBossRun"; rival.setup("alone", {}); game.get_tree().root.add_child(rival)
 
+## a realm's trial, from its card on the campaign map (scripts/net/trial.gd)
+static func play_trial(game: Node, mi: int) -> void:
+	if rival or co: return
+	rival = load("res://scripts/net/trial.gd").new(); rival.name = "KsTrial"; rival.setup("alone", {"realm": str(mi + 1)}); game.get_tree().root.add_child(rival)
+
 ## Two captains at one castle, from the title: "host" or "join:ADDRESS" (KsLobby)
 static func play_coop(game: Node, where: String) -> void:
 	if rival or co: return

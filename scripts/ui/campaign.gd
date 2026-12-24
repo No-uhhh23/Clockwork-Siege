@@ -124,6 +124,20 @@ func _draw_node(b: Button, i: int, R: float, boss: bool) -> void:
 func _badge(b: Button, p: Vector2, ico: String, bg: Color, fg: Color) -> void:
 	b.draw_circle(p, 17.0, Color("#1c100a"), true, -1.0, true); b.draw_circle(p, 14.5, bg, true, -1.0, true); b.draw_texture_rect(Kit.tex(ico), Rect2(p - Vector2(11, 11), Vector2(22, 22)), false, fg)
 
+## a won realm's trial (KsTrial): the weapon it lends, its name and rule, and what a first win pays or the best time
+func _trial(i: int) -> Button:
+	var q: Array = KsTrial.of(i); var r := KsTrial.rec_of(Save.data, ui.MAPS[i].id); var pay: int = KsTrial.PAY[i]
+	var b := Kit.btn("", KsTrial.lent(i).ico, func():
+		if KsNet.co: KsNet.co.leave()   # (hosting ends)
+		KsNet.play_trial(Nb.node("Game"), i), "", 20)
+	b.custom_minimum_size = Vector2(0, 66); b.add_theme_constant_override("icon_max_width", 36)
+	var l := Kit.label(q[1], 15, Kit.DIM); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var v := Kit.vbox(-2, [Kit.label("Trial · " + q[0], 20, Kit.PAPER), l]); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var h := Kit.hbox(6, [v]); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 62; h.offset_right = -14; h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var right := [Kit.icon("m_check", Color("#7fd08a"), 20), Kit.label(Kit.fmt_time(r.time), 17, Kit.GOLD2)] if r.won else [Kit.label("+%d" % pay, 18, Color("#7fe8ff")), Kit.icon("a_weaponup", Color("#7fe8ff"), 22)]
+	for c: Control in right: c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(c)
+	b.add_child(h); return b
+
 ## the wave this realm can be taken up from after a defeat, 0 = none (or a battle here is still going on)
 func check_of(i: int) -> int:
 	var run: Variant = Save.data.run
@@ -174,6 +188,7 @@ func pick(i: int) -> void:
 			var k := Kit.btn("Try again from wave %d" % cw, "m_play", func(): again(i), "BtnRed", 20); k.custom_minimum_size = Vector2(0, 54); card.add_child(k)
 			b = Kit.btn("Start over", "m_restart", func(): play(i), "", 18); b.custom_minimum_size = Vector2(0, 44)
 		card.add_child(b)
+		if won(i): card.add_child(_trial(i))
 	# what you bring
 	var P: Dictionary = Save.data.castle; var st: int = ui.castle_stage()
 	var foot := "[ico=m_castle] %s, stage %d     [ico=m_relic] %d     [ico=m_up] %d" % [ui.CASTLE_LV[ui.stage_tier(st)].name, st, P.relics.size(), int(P.get("rlv", 0))]

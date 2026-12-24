@@ -46,7 +46,6 @@ const FAR := 11.0        # m past its feet: farther off than this he is shelled,
 const SHELL := {"every": 2.6, "fly": 1.0, "r": 3.6, "hurt": 0.34}
 const LINES := {         # damage a second to one foe over dmg_base at weapon levels 0, 20, 40, 48 (tests/arms_power.gd, HANDOFF "Levelling and weapon power")
 	"blade": [26, 90, 404, 524], "hammer": [26, 81, 235, 324], "axe": [24, 88, 392, 510], "bow": [19, 77, 165, 310], "sling": [18, 42, 150, 225], "spear": [17, 56, 198, 293]}
-const MELEE := ["blade", "hammer", "axe", "spear"]
 
 var i := 0               # the engine he faces, or the next one
 var foe: Foe = null
@@ -175,7 +174,7 @@ func _deal() -> void:
 	var L: Array = []
 	for k in range(1, CARDS.size()):
 		var c: Array = CARDS[k]
-		if int(took.get(c[0], 0)) >= int(c[7]) or (c[6] and not Arms.main() in MELEE): continue
+		if int(took.get(c[0], 0)) >= int(c[7]) or (c[6] and not Arms.melee(Arms.main())): continue
 		if int(c[7]) == 1 and c[5].keys().all(func(p): return not str(p).ends_with("_pct") and str(p) != "reach" and Armory.power(p) > 0.0): continue   # his gear has it already
 		L.append(k)
 	L.shuffle()
