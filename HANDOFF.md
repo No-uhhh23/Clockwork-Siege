@@ -2062,15 +2062,6 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 - Line: ENet through Godot's own multiplayer (`net_link.gd`), port 27531, one file to swap for Steam's peer. `--lag`, `--loss` make a bad line for tests.
 - Software Vulkan draws every frame even with `render_loop_enabled = false`; `root.disable_3d = true` between pictures is what makes picture tests quick (10 min to 80 s).
 
-## Trials (Dec 24, 2026, thread "Find ways to make the game more fun")
-- Every realm he has won keeps one short battle with a rule of its own (`KsTrial.TRIALS` in scripts/net/trial.gd): six waves, a warlord in the last, a lent weapon,
-  about 4 to 6 minutes. Opened from the realm's card on the campaign map (`KsCampaign._trial`); a first win pays a Weapon Upgrade (`PAY`, three for the last realm).
-- It extends KsRival like Boss Run: the campaign's save is laid aside, only `SAVE.trials[id] {won, time}` and the pay come back. Everybody brings captain level 15, the
-  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds, no Omens in it.
-- `hard` in a rule is the life of all its foes: it is what makes the twelve fair. After changes to towers, waves or weapons replay them:
-  `godot --headless --fixed-fps 60 --path . --script tests/trial_test.gd -- --trial=1..12 --seed=1 [--check]` (`--check` also proves record, pay and save).
-  The test captain is a middling one: he wins 1, 2, 3, 5, 6, 7, 8, 11 and about every second time 4, 9, 10, 12. Pictures: tests/trial_shots.gd.
-
 ## Promises the game did not keep (Dec 24, 2026, thread "Find ways to make the game more fun")
 - Every gear ability, relic, castle card, castle work, shop row, keep tier, weapon stage, throwable and vow was read against the code that runs it. Broken, and mended:
   - Lost in the port: the Great Cannon's tier III "Rockets burst into bomblets" (`Keep.fire`: `cluster`); thrown stars and rings, and the ninja automaton's, did not
