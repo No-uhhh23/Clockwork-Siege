@@ -513,6 +513,25 @@ func bank_all() -> void:
 	for g in gears.duplicate(): take_gear(g, "bank")
 func bankAll() -> void: bank_all()
 
+## leaving in a break: upgrades are taken, coins come in as the villagers bring them (half), and the relics still out are named, to lie there again
+func pack() -> Array:
+	bank_all()
+	for c in coins:
+		if c.st != 2: c.half = true
+		add_gold(maxf(1.0, c.v * 0.5 if c.half else c.v), 0.0, 0.0, true)
+	coins.clear()
+	if _nat: _nat.forget()
+	var out: Array = relics.map(func(r): return r.rel.id)
+	var on_back: Variant = carried()
+	if on_back is Dictionary: out.append(on_back.rel.id)
+	return out
+
+func unpack(run: Dictionary) -> void:
+	for id in run.get("relics", []) if run.get("relics") is Array else []:
+		if RELIC_BY.has(str(id)): drop_relic(0.0, float(Nb.do("Castle", "wall_r", [], 14.0)) + 14.0, str(id))
+	if run.get("owed") is Dictionary:
+		for k in owed: owed[k] = int(run.owed.get(k, 0)); _owed_old[k] = owed[k]
+
 func nearest_item(x: float, z: float, r: float) -> Variant:
 	var best: Variant = null; var bd := r * r
 	for it in relics + gears:

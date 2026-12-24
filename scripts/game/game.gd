@@ -497,7 +497,7 @@ func to_title(to_campaign := false) -> void:
 	if story.on: story.finish()
 	_leave_controls()
 	var B := Nb.node("Battle")
-	if B and B.active and not B.attract: B.quit()
+	if B and B.active and not B.attract: B.keep_break(); B.quit()
 	get_tree().paused = false
 	paused = false; speed = 1
 	Nb.do("Hud", "show_hud", [false])
