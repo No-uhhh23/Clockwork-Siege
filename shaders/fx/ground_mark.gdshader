@@ -37,8 +37,14 @@ void vertex() {
 
 void fragment() {
 	vec3 t = texture(atlas, v_uv).rgb; float n = ks_noise2(v_w * 19.0);
-	float a = min(1.0, t.r * (0.86 + 0.28 * n)) * v_c.a, d = t.b * v_c.a;
-	vec3 col = mix(v_c.rgb * (0.75 + 0.5 * n), v_c.r > 0.4 ? vec3(0.8, 0.92, 1.0) : vec3(0.26, 0.2, 0.135) * (0.75 + 0.5 * n), clamp(d - a * 0.35, 0.0, 1.0));
+	float a = min(1.0, t.r * (0.86 + 0.28 * n)) * v_c.a, d = t.b * v_c.a; vec3 tint = v_c.rgb;
+	float soot = 1.0 - smoothstep(0.045, 0.08, tint.r);   // burnt ground is no black hole: bare earth shows through in patches, straw at the rim, pale ash where it burnt out
+	if (soot > 0.0) {
+		float m = ks_noise2(v_w * 1.7 + 5.0) * 0.55 + ks_noise2(v_w * 5.3) * 0.45, k = smoothstep(0.1, 0.75, t.r);
+		vec3 burnt = mix(vec3(0.17, 0.125, 0.06), mix(vec3(0.062, 0.046, 0.036), vec3(0.15, 0.135, 0.118), smoothstep(0.54, 0.8, m)), k);
+		tint = mix(tint, burnt, soot); a *= 1.0 - soot * (0.12 + 0.5 * smoothstep(0.52, 0.3, m)) * (1.0 - 0.45 * k);
+	}
+	vec3 col = mix(tint * (0.75 + 0.5 * n), v_c.r > 0.4 ? vec3(0.8, 0.92, 1.0) : vec3(0.26, 0.2, 0.135) * (0.75 + 0.5 * n), clamp(d - a * 0.35, 0.0, 1.0));
 	float cov = max(a * 0.88, d * 0.8); vec3 gl = v_g * t.g * (0.72 + 0.28 * sin(now * 8.0 + v_w.x * 3.1 + v_w.y * 2.3));
 	if (cov < 0.006 && gl.r + gl.g + gl.b < 0.006) discard;
 	ALBEDO = col * cov + gl;
