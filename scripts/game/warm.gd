@@ -118,6 +118,16 @@ func _draw_tower() -> void:
 		cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
 		_shown.append(h)
 
+## the black sun's three shaders, once, while the vow that hurls it is being offered (they used to compile as the first sun fell, in the middle of a crowd)
+var _sun := false
+func _draw_sun() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if _sun or cam == null or DisplayServer.get_name() == "headless": return
+	_sun = true
+	var g: Node3D = Towers.black_sun._build()
+	g.reparent(cam, false); g.scale = Vector3.ONE * 0.004; g.position = Vector3(0, -0.4, -4.0)
+	_shown.append(g); _shown_n = DRAW_FRAMES
+
 ## nothing left on screen that is only there to have its shaders compiled
 func drawn() -> bool: return _msaa.is_empty() and _shown.is_empty()
 
@@ -150,7 +160,11 @@ func tower(t: Variant) -> void:
 	if not (d is Dictionary): return
 	if int(t.level) < 3: for id in d.get("next", []): _form(str(id))
 	elif int(t.level) == 3:
-		for id in d.get("vows", []): model("vows", str(id))
+		for id in d.get("vows", []):
+			model("vows", str(id))
+			var V: Variant = KsData.entry("vows", str(id))
+			var X: Variant = V.get("fx") if V is Dictionary else null
+			if X is Dictionary and (X.has("blackSun") or X.has("unitSun")): _draw_sun()
 		model("towers", "body_%s4" % str(d.get("br", "C")))
 
 func _form(id: String) -> void:

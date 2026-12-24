@@ -2050,3 +2050,13 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
   Never played between two real machines.
 - Line: ENet through Godot's own multiplayer (`net_link.gd`), port 27531, one file to swap for Steam's peer. `--lag`, `--loss` make a bad line for tests.
 - Software Vulkan draws every frame even with `render_loop_enabled = false`; `root.disable_3d = true` between pictures is what makes picture tests quick (10 min to 80 s).
+
+## Promises the game did not keep (Dec 24, 2026, thread "Find ways to make the game more fun")
+- Every gear ability, relic, castle card, castle work, shop row, keep tier, weapon stage, throwable and vow was read against the code that runs it. Broken, and mended:
+  - Lost in the port: the Great Cannon's tier III "Rockets burst into bomblets" (`Keep.fire`: `cluster`); thrown stars and rings, and the ninja automaton's, did not
+    spin (`Combat.fire` reads `spin_v`, they passed `spinV`; `end_blast` likewise). Keys of a shot are snake_case: a wrong one is dropped without a word.
+  - Never written, not even in V6.2: the Vow of One Shot's sure criticals. Now on any foe below half its health (`Tower.snipe_hit`).
+  - Wrong words, changed to what happens (data/gear_abil.json, gear_line.json, vows.json): Flame Wave, Twin Waves, Dragon's Breath (Noah had the fireballs taken out in V6.2),
+    vows boukoku (1.6x the radius, not twice), shouten (there are no shields), haritsuke (nothing is carried along). `tools/extract` would bring the old words back.
+- `tests/promises_test.gd` checks the first three. `tests/gear_words_test.gd` plays the same 20 s with and without every gear ability and prints what changed (noisy).
+- The black sun's shaders are drawn once while its vow is offered (`KsWarm._draw_sun`), not as the first sun falls.
