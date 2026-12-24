@@ -1121,8 +1121,9 @@ func _res_growth(R: Control, lost: bool) -> void:
 	var g: Dictionary = Nb.v("Castle", "gained", {"relics": [], "ups": 0})
 	var st := castle_stage(); var n: int = g.relics.size()
 	var r: Dictionary = Meta.rank_info(); var up: bool = int(Save.data.rank) > int(Nb.v("Battle", "rank0", Save.data.rank))
-	R.add(row([R.growth("m_castle", CASTLE_LV[stage_tier(st)].name, "Castle stage %d of %d%s" % [st, STAGE_MAX, " · kept for good" if lost and (n or g.ups) else ""], float(st) / STAGE_MAX, Kit.GOLD, "+%d stage%s" % [n, "s" if n > 1 else ""] if n else ""),
-		Control.new(), R.growth("m_rank", "Rank %d · %s" % [r.rank, r.title], "%s / %s XP to the next rank" % [Kit.fmt(r.into), Kit.fmt(r.need)], r.pct, Kit.SPIRIT, "Rank up" if up else "")]))
+	var rank: Control = R.growth("m_rank", "Rank %d · %s" % [r.rank, r.title], "%s / %s XP to the next rank" % [Kit.fmt(r.into), Kit.fmt(r.need)], r.pct, Kit.SPIRIT, "Rank up" if up else "")
+	if KsNet.co and KsNet.co.in_it: R.add(row([rank])); g = {"relics": [], "ups": 0}
+	else: R.add(row([R.growth("m_castle", CASTLE_LV[stage_tier(st)].name, "Castle stage %d of %d%s" % [st, STAGE_MAX, " · kept for good" if lost and (n or g.ups) else ""], float(st) / STAGE_MAX, Kit.GOLD, "+%d stage%s" % [n, "s" if n > 1 else ""] if n else ""), Control.new(), rank]))
 	var rr := HFlowContainer.new(); rr.alignment = FlowContainer.ALIGNMENT_CENTER; rr.add_theme_constant_override("h_separation", 12); rr.add_theme_constant_override("v_separation", 10)
 	for id in g.relics:
 		var rel := relic(id)
@@ -1145,7 +1146,8 @@ func victory(info: Dictionary) -> void:
 		Save.data.ngReady = true; Save.persist()
 	var R := _results(true, Color("#f3c766"))
 	R.head(RU.ico, "Victory", "%d. %s" % [mi + 1, M.name] + ("  ·  %s broken" % B.name if B else ""))
-	R.crests(Battle.CRESTS, Battle.crests_of(Save.data.maps.get(M.id, {})), int(Battle.crests_new))
+	var guest: bool = KsNet.co != null and KsNet.co.in_it   # (the realm and the castle are his ally's)
+	if not guest: R.crests(Battle.CRESTS, Battle.crests_of(Save.data.maps.get(M.id, {})), int(Battle.crests_new))
 	var nums := [["m_wave", int(Nb.v("Battle", "wave", 0)), "", "waves held", Color("#f3d68e")], ["m_ram", st.get("kills", 0), "", "foes broken", Color("#ff8a6a")]]
 	if st.get("gear"): nums.append(["m_armor", st.gear, "", "gear found", Color("#c9a0ff")])
 	nums.append(["m_xp", info.get("cxp", 0), "", "rank XP", Color("#74d9ff"), "+"])
@@ -1158,6 +1160,7 @@ func victory(info: Dictionary) -> void:
 	if not fin: bt.push_front(Results.go("res://assets/ui/map/realm_%d.webp" % (mi + 1), "New realm open" if info.get("first") else "Next realm", MAPS[mi + 1].name, func(): Nb.sfx("confirm"); start_battle(mi + 1, null)))
 	if fin: bt.append(Kit.btn("New Game+", "m_restart", func(): ngp_ask(to_title, func(): victory(info)), "BtnGold", 20))
 	bt.append(Kit.btn("Campaign", "m_camp", to_title, "", 20))
+	_co_note(R)
 	R.buttons(_co_wait() if KsNet.co and KsNet.co.in_it else bt)
 
 ## info: {free: bool, hearts: bool, cxp: int}
@@ -1183,10 +1186,12 @@ func defeat(info: Dictionary) -> void:
 	R.numbers(nums)
 	_res_growth(R, true)
 	var again := Kit.btn("Start over" if cw else "Try again", "m_restart", func(): Nb.sfx("confirm"); start_battle(mi, null), "" if cw else "BtnRed", 24)
+	_co_note(R)
 	R.buttons(_co_wait() if KsNet.co and KsNet.co.in_it else ([Kit.btn("Try again from wave %d" % cw, "m_play", func(): Nb.sfx("confirm"); start_check(mi), "BtnRed", 24)] if cw else []) + [again, Kit.btn("Campaign", "m_camp", to_title, "", 24)])
 
 ## a friend's battle is over: he follows his ally into the next one, or leaves
-func _co_wait() -> Array: return [Kit.btn("Your ally chooses what comes next", "", func(): pass, "", 20), Kit.btn("Leave your ally", "m_quit", to_title, "", 20)]
+func _co_wait() -> Array: return [Kit.btn("Leave your ally", "m_quit", to_title, "", 24)]
+func _co_note(R: Control) -> void: if KsNet.co and KsNet.co.in_it: var l := Kit.label("Your ally chooses what comes next, and you come along", 26, Color("#9fe8c8")); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; R.add(l)
 
 ## a lost realm again from its last 10th wave (Battle.check_wave)
 func start_check(mi: int) -> void:

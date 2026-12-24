@@ -159,6 +159,11 @@ func _draw() -> void:
 	_foes(c, R0, sc)
 	_edge_glow(c, R0)
 	_ahead(c, R0)
+	if KsNet.co and KsNet.co.live:   # the other captain; beyond the rim he shows which way
+		var m: KsMate = KsNet.co.mate; var p := _at(m.x, m.z)
+		if m.post is Tower: p = _at(m.post.x, m.post.z)
+		if (p - c).length() > R0 - 5.0: p = c + (p - c).normalized() * (R0 - 5.0)
+		draw_circle(p, 5.5, Color(0.03, 0.07, 0.06), true, -1.0, true); draw_circle(p, 4.0, Color("#7dffd0"), true, -1.0, true)
 	if radar:
 		_radar_top(c, R0, sc); _compass(c, R0)
 		return

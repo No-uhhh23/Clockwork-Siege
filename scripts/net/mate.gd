@@ -127,7 +127,7 @@ func draw(dt: float) -> void:
 		var cam := rig.root.get_viewport().get_camera_3d(); var top := rig.g.global_position + Vector3(0, 2.75, 0)
 		if post is Tower: top = Vector3(post.x, post.y + post._top() + 1.5, post.z)
 		elif post != null: top = Vector3(0, Castle.y + 14.0, 0)
-		tag.visible = (rig.g.visible or post != null) and cam != null and not cam.is_position_behind(top) and cam.global_position.distance_to(top) < 90.0
+		tag.visible = UI.mode == "none" and (rig.g.visible or post != null) and cam != null and not cam.is_position_behind(top) and cam.global_position.distance_to(top) < 90.0
 		if tag.visible: tag.position = Hud.root.get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(top) - Vector2(tag.size.x * 0.5, tag.size.y)
 	if trail and is_instance_valid(trail):
 		if (a[1] & 4) and rig.g.visible and not rig.w.get("ranged", false):

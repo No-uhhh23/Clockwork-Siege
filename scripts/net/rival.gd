@@ -6,6 +6,7 @@ extends Node
 ## The campaign's save is laid aside while it runs, as Developer Mode does, and put back at the end: nothing from here is ever written to it.
 
 const R := preload("res://scripts/net/rival_rules.gd")
+@warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
 signal over(won: bool)
 signal pack_sent(k: int)
@@ -13,7 +14,8 @@ signal lobby_said(text: String, bad: bool)   # before a match with a friend (KsL
 
 const PROTO := 1                 # raise it when the messages or the numbers of a match change: two different games must not meet
 
-const RIVALS := [["Apprentice", 0.75, "Slow to reinforce towers", "#9be37a"], ["Clockmaker", 1.0, "Balances towers and packs", "#ffd27a"], ["Warlord", 1.2, "Leaves few gaps", "#ff8f7a"]]
+const RIVALS := [["Apprentice", 0.75, "Slow to reinforce towers", "#9be37a"], ["Clockmaker", 1.0, "Balances towers and packs", "#ffd27a"], ["Shogun", 1.2, "Leaves few gaps", "#ff8f7a"]]
+const RULES := "[ico=m_castle col=#9be37a] Both castles face the same waves. The first to fall loses.\n[ico=c_purse col=#ffd27a] Gold makes your towers stronger, or sends a pack of foes to your rival's gate.\n[ico=m_up col=#9be37a] Every pack you send also raises your pay for the rest of the match."
 
 var where := "alone"
 var link: KsNetLink = null
@@ -43,6 +45,8 @@ var _ready_him := false          # (cleared where "go" is said or heard: on a ba
 var _again_me := false; var _again_him := false
 var _port := KsNet.PORT
 var ui: KsRivalHud = null
+var first := false               # his first match: a few hints on the way
+var best_new := false            # this win was his quickest against this rival
 
 func setup(w: String, a: Dictionary) -> void:
 	where = w if w != "" else "alone"
@@ -68,15 +72,20 @@ func _when_ready() -> void:
 	while Game.state != "title" or Game._loading_up(): await get_tree().process_frame
 	if _skill_set: begin(); return
 	var cards := []
-	for c in RIVALS: cards.append({"name": c[0], "desc": c[2], "col": c[3], "ico": "m_castle", "tag": ""})
-	UI.choice("Rival Castles", "First castle to fall loses. Who do you face?", cards, func(i): skill = RIVALS[i][1]; begin(),
+	var best: Dictionary = _record(Save.data).best
+	for i in RIVALS.size():
+		var c: Array = RIVALS[i]
+		cards.append({"name": c[0], "desc": c[2], "col": c[3], "ico": "m_castle", "tag": "Beaten in " + Kit.fmt_time(best[str(i)]) if best.has(str(i)) else "Not beaten yet"})
+	UI.choice("Rival Castles", "[font_size=%d]%s[/font_size]" % [Kit.fs(22), RULES], cards, func(i): skill = RIVALS[i][1]; begin(),
 		{"label": "Play a friend", "ico": "m_rank", "go": func(): KsLobby.open("", "rival")})
 	UI.choice_back = leave
 
 ## a fresh, equal start for both: nobody brings his campaign's castle, gear or level
 func begin() -> void:
 	if _snap == null: _snap = Save.data
+	if UI.mode == "result": UI.clear()
 	UI.choice_open = false; UI.choice_back = Callable()
+	first = _record(_snap).n == 0; best_new = false
 	_ready_me = false; _again_me = false; _again_him = false
 	Save.dev_on = true
 	var S: Dictionary = Save.fresh_save()
@@ -99,7 +108,6 @@ func begin() -> void:
 	if ui: ui.queue_free()
 	ui = KsRivalHud.new(); ui.setup(self); Hud.root.add_child(ui)
 	on = true
-	Hud.toast("A pack hurts your rival and raises your pay for the rest of the match")
 
 # ------------------------------------------------------------------------------------------------ hooks in Battle (see KsNet)
 ## Battle.update calls this first, once a step
@@ -170,6 +178,7 @@ func send(k: int) -> bool:
 	if bot: bot.hit(k, n)
 	if link: link.say("pack", k)
 	pack_sent.emit(k)
+	if ui: ui.sent(k)
 	return true
 
 func receive(k: int) -> void:
@@ -250,11 +259,34 @@ func _line() -> void:
 
 func _end(win: bool) -> void:
 	if not on: return
-	on = false; won = win; _line()
+	on = false; won = win
+	if win and not gone: him.share = 0.0
+	_line(); _keep(win)
 	Battle.state = "victory" if win else "defeat"   # (the steps stop)
 	Sfx.play("victory" if win else "defeat")
 	over.emit(win)
 	if ui: ui.result(win)
+
+## who stands on the other side, for the screen
+func rival_i() -> int:
+	for i in RIVALS.size(): if bot and is_equal_approx(RIVALS[i][1], skill): return i
+	return -1
+func rival_name() -> String: return RIVALS[rival_i()][0] if rival_i() >= 0 else "Rival"
+
+## matches played and the quickest win against each computer rival: the one thing a match leaves in his own save
+static func _record(d: Variant) -> Dictionary:
+	var r: Variant = d.get("rival") if d is Dictionary else null
+	var ok: bool = r is Dictionary and r.get("best") is Dictionary and (r.get("n") is float or r.get("n") is int)
+	return {"n": int(r.n), "best": r.best.duplicate()} if ok else {"n": 0, "best": {}}
+func _keep(win: bool) -> void:
+	if not (_snap is Dictionary): return
+	var r := _record(_snap); r.n += 1
+	var k := str(rival_i())
+	if win and k != "-1" and T < float(r.best.get(k, INF)): r.best[k] = snappedf(T, 0.1); best_new = true
+	_snap.rival = r
+	var d := Save.data; var was := Save.dev_on
+	Save.data = _snap; Save.dev_on = Game.dev._was_dev_save(); Save.persist()
+	Save.data = d; Save.dev_on = was
 
 func again() -> void:
 	if where == "alone": begin()
@@ -262,6 +294,11 @@ func again() -> void:
 		_again_me = true; link.say("again")
 		if ui: ui.waiting()
 		_rematch()
+
+## the choice of rivals once more
+func other() -> void:
+	var G := Game
+	leave(); KsNet.play_rival.call_deferred(G)
 
 func _rematch() -> void:
 	if _again_me and _again_him and where == "host": _go()

@@ -25,7 +25,7 @@ func _init() -> void:
 	await _run(M, G, C, E, 9.0); await _pic("5_arrived")
 	M.T = 0.0; M.n = 7; M.clock = 0.5; root.get_node("Loot").gold = 900; root.get_node("Battle").wave_hp = 1.0
 	await _run(M, G, C, E, 12.0); M.receive(2); await _run(M, G, C, E, 14.0); M.bot.share = 0.42; await _run(M, G, C, E, 0.3); await _pic("6_late")
-	M.bot.share = 0.0; await _run(M, G, C, E, 0.2); for i in 3: await process_frame
+	M.bot.share = 0.0; await _run(M, G, C, E, 0.2); await create_timer(3.0).timeout
 	await _pic("7_won")
 	print("SHOTS PASS"); quit()
 func _run(_M: Node, G: Node, C: Node, E: Node, t: float) -> void:
