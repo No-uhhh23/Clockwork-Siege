@@ -280,6 +280,12 @@ func drop_coins(x: float, y: float, z: float, value: float, n: int) -> void:
 			else: add_gold(per, x, z, true)
 			continue
 		_coin(x, y, z, per, 4.0, 3.0)
+## a heap thrown wide and high: the coins are in the air for a second before any magnet has them
+func fountain(x: float, y: float, z: float, value: float, n: int) -> void:
+	n = clampi(int(floor(minf(n, value))), 1, n)
+	if coins.size() + n > COIN_CAP - 2: drop_coins(x, y, z, value, n); return
+	for i in n:
+		_coin(x, y, z, value / n, 9.0, 5.0, 3.0); coins[-1].t = -0.75
 func dropCoins(x: float, y: float, z: float, value: float, n: int) -> void: drop_coins(x, y, z, value, n)
 
 func _gem_v(k: String, gm: float) -> float: return float(GEM_VALUE[k]) * gm * (1.0 + 0.25 * float(Nb.do("Castle", "flagN", ["gem"], 0)))

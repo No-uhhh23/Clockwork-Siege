@@ -1919,9 +1919,11 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
   right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). With two captains the dare stays open 1.5 s after the wave (`LATE`), so a friend's blow that ends it still counts. Neither runs in
   Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
-- **(Switched off in `gold_ram.gd` `on` until its looks reach the critic's 9.)** **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
-  coin a second, and bursts into 14 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
+- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
+  coin a second, and bursts into 24 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
   (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
+  Its light: `scripts/fx/ram_shine.gd` + `shaders/fx/ram_shine.gdshader` (one MultiMesh, warmed behind the loading picture): a shaft over it that steps back when he is near, glitter hanging 2.8 s over its road
+  and thrown by the burst; white heart, burnt-gold rim, looked at on realms 1, 2, 4 and 12 at 38, 16 and 7 m (Vulkan). The heap goes up through `Loot.fountain`: a second in the air before any magnet has it.
   Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says
   when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
