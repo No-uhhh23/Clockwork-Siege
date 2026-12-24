@@ -955,7 +955,7 @@ func castle_panel(v: VBoxContainer) -> void:
 	var rows := []   # [icon, colour, name, what it has reached, tooltip]
 	var chips := []
 	for k in C.CBUFF:
-		var b := float(C.bonus(k))
+		var b: float = (C.mul(k) - 1.0) * 100.0   # all of it: gold has cards of its own on top of the track
 		if b >= 0.5: chips.append([k, b])
 	chips.sort_custom(func(a, b): return a[1] > b[1])
 	for x in chips:

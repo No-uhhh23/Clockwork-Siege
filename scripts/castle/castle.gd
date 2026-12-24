@@ -1078,21 +1078,29 @@ func stat_snap() -> Dictionary:
 	for k in P.get("boon", {}): o.boons += int(P.boon[k])
 	return o
 
-## V6.2 statShow: what a card changed, in numbers (a panel in the HUD for 5 s), so even a small card is felt
-func stat_show(s0: Variant, c: Variant = null) -> void:
-	var hud := _sys("Hud")
-	if not (s0 is Dictionary) or not hud or not hud.get("built") or DisplayServer.get_name() == "headless": return
-	var s1 := stat_snap()
+## what lies between two stat_snaps, as rows [icon, colour, text]
+func stat_rows(s0: Dictionary, s1: Dictionary) -> Array:
 	var L: Array = []
-	var pct := func(a: float, b: float) -> String: return "+%d%%" % maxi(1, roundi((b / maxf(1e-6, a) - 1.0) * 100.0))
 	if s1.hp > s0.hp + 0.5: L.append(["w_gate", "#ff9a7a", "Castle health [b]%s[/b] → [b]%s[/b]" % [Kit.fmt(roundf(s0.hp)), Kit.fmt(roundf(s1.hp))]])
 	if s1.sec > s0.sec + 0.5: L.append(["w_walls", "#d9c08a", "Outer walls [b]%s[/b] → [b]%s[/b]" % [Kit.fmt(roundf(s0.sec)), Kit.fmt(roundf(s1.sec))]])
 	if s1.guns > s0.guns: L.append(["w_cannon", "#ffb35a", "Wall cannons [b]%d[/b] → [b]%d[/b]" % [s0.guns, s1.guns]])
 	for k in CBUFF:
 		if k != "hp" and float(s1["m_" + k]) > float(s0.get("m_" + k, 0.0)) + 1e-4:
-			L.append([CBUFF[k].ico, CBUFF[k].col, "%s [b]%s[/b]" % [CBUFF[k].name, pct.call(float(s0["m_" + k]), float(s1["m_" + k]))]])
+			L.append([CBUFF[k].ico, CBUFF[k].col, "%s %s" % [CBUFF[k].name, pct_step(float(s0["m_" + k]), float(s1["m_" + k]))]])
 	if s1.gold > s0.gold + 0.5: L.append(["w_treasury", "#ffd24a", "[b]+%s[/b] gold" % Kit.fmt(roundf(s1.gold - s0.gold))])
 	if s1.enh > s0.enh: L.append(["m_up", "#ff9a5a", "[b]%d[/b] tower upgrade%s, free" % [s1.enh - s0.enh, "s" if s1.enh - s0.enh > 1 else ""]])
+	return L
+## a bonus before and after, in the castle panel's own percents, so a card that says 3% adds 3 ("+34% → +37%")
+static func pct_step(a: float, b: float) -> String:
+	var p := (a - 1.0) * 100.0; var q := (b - 1.0) * 100.0
+	var f := func(v: float) -> String: return "+%d%%" % roundi(v) if roundi(p) != roundi(q) else "+%.1f%%" % v
+	return "[b]%s[/b]" % f.call(q) if p < 0.05 else "[b]%s[/b] → [b]%s[/b]" % [f.call(p), f.call(q)]
+
+## V6.2 statShow: what a card changed, in numbers (a panel in the HUD for 5 s), so even a small card is felt
+func stat_show(s0: Variant, c: Variant = null) -> void:
+	var hud := _sys("Hud")
+	if not (s0 is Dictionary) or not hud or not hud.get("built") or DisplayServer.get_name() == "headless": return
+	var L := stat_rows(s0, stat_snap())
 	if L.is_empty() and c is Dictionary and c.get("tag"): L.append([c.get("ico", "m_up"), c.get("col", "#ffd27a"), str(c.tag)])
 	if L.is_empty(): return
 	var rc := Color(str(KsData.table("card_rar").get(c.get("rar", ""), {}).get("col", "#ffd27a"))) if c is Dictionary else Color("#ffd27a")
