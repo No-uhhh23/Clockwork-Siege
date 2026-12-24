@@ -258,3 +258,4 @@ func _show(cards: Array, n: int, dice: bool, rolls: int) -> void:
 				KsU.sfx("deny"); _show(cards, n, dice, rolls); return
 			KsU.sfx("coin", {"n": cost})
 			_show(deal(n, dice), n, dice, rolls + 1)})
+	if "asking" in ui: ui.asking = "cards"

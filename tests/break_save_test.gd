@@ -46,4 +46,16 @@ func _init() -> void:
 	U.start_battle(1, S.data.run); await fr(10); L.gold = 77.0; B.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST); ok(int(S.data.run.gold) == 77, "closing the window keeps it too")
 	G.to_title(); await fr(10); var keep: Dictionary = S.data.run.duplicate(true)
 	G.dev_enter(1); await fr(30); B.wave = 3; B.state = "between"; G.to_title(); await fr(10); ok(S.data.run.hash() == keep.hash(), "the Developer's World leaves it alone")
+	# the castle's cards still open when the window closes: they come again, once
+	U.start_battle(1, S.data.run); await fr(30); root.get_node("CastleCards").offer(); await fr(2); ok(U.asking == "cards", "the castle's cards are open")
+	B.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST); ok(S.data.run.get("ask") == "cards", "closed with them open"); U.close_choice()
+	run = S.data.run.duplicate(true); G.to_title(); await fr(10); ok(not S.data.run.has("ask"), "answered or put off: not asked again")
+	U.start_battle(1, run); var n := 0
+	while not U.choice_open and n < 900: await fr(1); n += 1
+	ok(U.asking == "cards", "asked again after %.1f s" % (n / 60.0)); U.close_choice()
+	G.to_title(); await fr(10)
+	# another save read in, or everything erased, from the pause menu in a break: the battle he stood in is not written into it
+	S.data.run.wave = 29; var code: String = S.export_code(); S.data.run.wave = 7; U.start_battle(1, S.data.run); await fr(10)
+	S.import_code(code); G.to_title(); await fr(10); ok(int(S.data.run.wave) == 29, "a save read in keeps its own battle: %d" % S.data.run.wave)
+	U.start_battle(1, S.data.run); await fr(10); S.reset(); B.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST); G.to_title(); await fr(10); ok(S.data.run == null, "an erased save stays empty")
 	print("BREAK SAVE PASS" if fails == 0 else "BREAK SAVE FAIL"); quit(fails)

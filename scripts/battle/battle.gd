@@ -59,6 +59,7 @@ var unlock_idx := 0
 var rights := 0
 var plot_tier := 1
 var relic_due := 0
+var _save: Variant = null   # the save this battle belongs to (keep_break)
 var asc_due := 0
 var up_frac := 0.0
 var od_left := 1
@@ -117,6 +118,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	started_first = false; won_at = 0
 	hearts = CAP_HEARTS; hearts_out = false
 	active = true
+	_save = FoeMath.sys("Save").data if FoeMath.sys("Save") else null
 	plot_tier = 1; charms = {}
 	var c := castle()
 	# V6.2 batch 3: the castle is the player's; bots, sims and the title screen borrow a stand-in (sim_castle, else the castle a
@@ -711,12 +713,14 @@ func keep_break() -> void:
 	if not active or attract or state != "between" or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
 	var sv := FoeMath.sys("Save")
 	var G := FoeMath.sys("Game")
-	if sv == null or not (sv.get("data") is Dictionary) or (G and G.dev.on): return
+	if sv == null or not is_same(sv.get("data"), _save) or (G and G.dev.on): return   # (another save was read in, or this one erased, while he stood here)
 	if free and not (sv.data.get("run") is Dictionary): return   # won, and gone before the first endless wave: nothing to go back to
 	var loot := FoeMath.sys("Loot")
 	var lying: Array = loot.pack() if loot and loot.has_method("pack") else []
 	sv.data.run = run_now(wave); sv.data.run.relics = lying
 	if loot: sv.data.run.owed = loot.owed.duplicate()
+	var ui := FoeMath.sys("UI")
+	if ui and ui.asking != "": sv.data.run.ask = ui.asking
 	_persist()
 
 func _notification(what: int) -> void:
@@ -781,6 +785,7 @@ func restore(run: Dictionary) -> void:
 	if t and t.has_method("restore_recs"): t.restore_recs(run.get("towers", []))
 	sync_plots()
 	if loot and loot.has_method("unpack"): loot.unpack(run)
+	if run.get("ask") is String and cs.has_method("ask_again"): cs.ask_again(run.ask)
 	state = "between" if wave > 0 else "prep"
 	started_first = wave > 0
 	if wave > 0:
