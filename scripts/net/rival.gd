@@ -266,7 +266,8 @@ func _end(win: bool) -> void:
 	if win and not gone: him.share = 0.0
 	_line(); _keep(win)
 	Battle.state = "victory" if win else "defeat"   # (the steps stop)
-	Sfx.play("victory" if win else "defeat")
+	if win: Music.victory()   # (the campaign's own fanfare; there is no sound of that name)
+	else: Music.defeat()
 	over.emit(win)
 	if ui: ui.result(win)
 
