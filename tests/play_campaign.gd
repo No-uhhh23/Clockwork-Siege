@@ -84,6 +84,7 @@ func tells() -> void:
 			print("%6.1f w%d %-7s %s" % [clk, B.wave, {H.toasts: "toast", H.cards: "note", H.intro.cards: "foecard"}.get(box, "banner"), txt(c)])
 			if box == H.banner_l or box == H.cards: q.append([clk + 0.5, "said"])
 
+var hop := -1
 func _init() -> void:
 	await process_frame
 	for a in OS.get_cmdline_user_args():
@@ -117,7 +118,8 @@ func _init() -> void:
 			continue
 		if skip_story: key(KEY_ESCAPE, false); skip_story = false
 		if B.wave != tw and B.active and not B.attract:
-			if B.wave < tw: visited = -1; climbed = -1; spent = -1   # (a lost battle, taken up again)
+			if B.wave < tw: hop = -1; visited = -1; climbed = -1; spent = -1   # (a lost battle, taken up again)
+			if B.wave % 3 == 0: await press(KEY_Z)
 			tw = B.wave; q.append([clk + 7.0, "wave"]); q.append([clk + 25.0, "wave"]); q.append([clk + 50.0, "wave"])
 		if U.choice_open:
 			let_go()
@@ -148,11 +150,18 @@ func _init() -> void:
 		if not B.active or B.attract or paused: continue
 		if P.active:
 			key(KEY_W, false); key(KEY_SHIFT, false); in_t += 1 / 60.0
-			var e2 = near_foe(P.active.x, P.active.z)
+			var e2 = near_foe(P.active.x, P.active.z) if in_t <= 10.0 or hop >= B.wave else null   # (one aim at a time: he is about to leap)
 			if e2: look(e2.x, e2.y + 0.6, e2.z); mouse(1, true)
 			else: mouse(1, false)
 			if in_t > 3.0 and not seen.has("in%s" % P.active.form): seen["in%s" % P.active.form] = 1; await shot("in_" + P.active.form)
-			if in_t > 14.0 or (e2 == null and in_t > 4.0): in_t = 0.0; mouse(1, false); await press(KEY_Q)
+			if in_t > 10.0 and hop < B.wave:   # on to another tower, as the tip says
+				var o = null
+				for w in W.plots: if w.tower != null and w.tower.form and w.tower != P.active and (o == null or Vector2(w.x - P.active.x, w.z - P.active.z).length() < Vector2(o.x - P.active.x, o.z - P.active.z).length()): o = w.tower
+				if o != null:
+					mouse(1, false); look(o.x, o.y + 3.0, o.z)
+					if in_t > 11.0: hop = B.wave; var was = P.active; await shot("leap"); in_t = 0.0; await press(KEY_E); await frames_(40); print("%6.1f w%d hop %s -> %s" % [clk, B.wave, was.form, P.active.form if P.active else "none"])
+					continue
+			if in_t > 14.0 or (e2 == null and in_t > 4.0 and in_t <= 10.0): in_t = 0.0; mouse(1, false); await press(KEY_Q)
 			continue
 		if C.in_castle():
 			let_go(); in_t += 1 / 60.0
@@ -175,6 +184,7 @@ func _init() -> void:
 		await foot()
 	print("END wave %d gold %d hearts %d falls %d towers %d clock %.0f s, pictures %d, wall %d s" % [B.wave, int(L.gold), B.hearts, B.stats.get("falls", 0), G.get_node("/root/Towers").list.size(), clk, shots, (Time.get_ticks_msec() - t_wall) / 1000]); quit()
 
+func frames_(n: int) -> void: for i in n: await process_frame
 func near_foe(x: float, z: float):
 	var tg = null; var bd := 1e9
 	for e in E.list:
