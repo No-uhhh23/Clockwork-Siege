@@ -139,7 +139,9 @@ void fragment() {
 			float q = sc.r * 1.15 + (nb - 0.5) * 0.75 + (nf - 0.5) * 0.4, on = smoothstep(0.0, 0.2, sc.r);
 			float ch = smoothstep(0.24, 0.7, q) * on, dry = smoothstep(0.02, 0.34, q) * on;   // straw at the rim, char inside, paler ash where it burnt out
 			vec3 ash = mix(vec3(0.105, 0.078, 0.058) * (0.55 + 0.9 * nf), vec3(0.27, 0.25, 0.225), smoothstep(0.42, 0.72, nb * 0.6 + nf * 0.4) * 0.75);
-			g = mix(g, vec3(1.15, 0.86, 0.42) * dot(g, vec3(0.3, 0.59, 0.11)) * (0.7 + 0.5 * nf), dry * 0.7); g = mix(g, ash, ch * 0.86); wet *= 1.0 - ch;
+			float lg = dot(g, vec3(0.3, 0.59, 0.11)); ash *= min(1.0, 0.7 * lg / max(dot(ash, vec3(0.3, 0.59, 0.11)), 0.001));   // never paler than the ground it lies on
+			if (style != 2) g = mix(g, vec3(1.15, 0.86, 0.42) * lg * (0.6 + 0.4 * nf), dry * 0.7);
+			g = mix(g, ash, ch * 0.86); wet *= 1.0 - ch;
 			em += vec3(2.3, 0.5, 0.05) * sc.g * ch * smoothstep(0.34, 0.14, t1.g) * (0.65 + 0.35 * sin(TIME * 3.0 + nb * 20.0)) * 1.4;
 		}
 	}

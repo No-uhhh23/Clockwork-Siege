@@ -27,6 +27,7 @@ var buf := PackedFloat32Array()
 var dirty := false
 var scorch_a := PackedByteArray()   # V6.2 MAT.scorchA: 448 x 448 x (char, heat)
 var scorch_img: Image
+var _base := "?"; var _base_m: ShaderMaterial
 var scorch_tex: ImageTexture
 var live := 0
 var _up := 0.0
@@ -174,6 +175,8 @@ func step(dt: float) -> void:
 	var now := _now()
 	if mat:
 		mat.set_shader_parameter("now", now)
+		var w := _world(); var rk: String = str(w.region.get("base", "")) if w else ""
+		if rk != _base or mat != _base_m: _base = rk; _base_m = mat; mat.set_shader_parameter("grows", 0.0 if rk == "ash" else 1.0)
 		if dirty:
 			dirty = false
 			RenderingServer.multimesh_set_buffer(mm.get_rid(), buf)   # 12 transform floats (rows) + 4 colour (glow)
