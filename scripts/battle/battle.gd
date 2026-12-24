@@ -61,6 +61,7 @@ var plot_tier := 1
 var relic_due := 0
 var _save: Variant = null   # the save this battle belongs to (keep_break)
 var asc_due := 0
+var begun := 0                  # the last wave begun: a wave taken up again from its start has had its early call
 var up_frac := 0.0
 var od_left := 1
 var charms := {}                # charms from giants' chests, this battle only (V6.2 Battle.charms: Castle.charm reads them)
@@ -110,7 +111,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	_build_paths()
 	Enemies.clear()
 	for s in ["Combat", "FX", "Units"]: _sys_call(s, "clear")
-	wave = 0; harvest = 0; free = false; hold_first = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
+	wave = 0; begun = 0; harvest = 0; free = false; hold_first = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
 	Waves.dread.reset()
 	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
 	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0, "falls": 0, "low": 1.0}
@@ -418,7 +419,7 @@ func call_wave() -> bool:
 
 func start_wave() -> void:
 	if state == "victory" or state == "defeat": return
-	wave += 1
+	wave += 1; begun = maxi(begun, wave)
 	od_left = od_charges(wave)
 	Enemies.set_menace(map_idx, wave)
 	var W := waves_total()
@@ -698,7 +699,7 @@ func run_now(held := wave - 1) -> Dictionary:
 	var loot := FoeMath.sys("Loot")
 	var vil := FoeMath.sys("Villagers")
 	var c := castle()
-	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
+	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "begun": begun, "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
 		"castle": {"plotTier": plot_tier, "charms": charms.duplicate(), "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
 		"siege": Waves.siege.P, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
@@ -764,7 +765,7 @@ func _omens() -> Variant:
 
 func restore(run: Dictionary) -> void:
 	if int(run.get("v", 0)) != 4: return
-	wave = int(run.get("wave", 0)); free = bool(run.get("free", false))
+	wave = int(run.get("wave", 0)); begun = int(run.get("begun", 0)); free = bool(run.get("free", false))
 	Waves.siege.reset(float(run.get("siege", 1.0)))
 	Waves.dread.restore(run.get("dread"))
 	if _omens(): _omens().saved = run.omen if run.get("omen") is Array else []
@@ -792,6 +793,7 @@ func restore(run: Dictionary) -> void:
 	started_first = wave > 0
 	if wave > 0:
 		next_wave = Waves.make(map_idx, wave + 1); open_intermission(wave + 1)
+		if begun > wave: bonus_t = 0.0   # (left in the wave: calling it early was paid the first time, or passed up)
 	else:
 		between_t = 0.0; between_max = 0.0; bonus_t = 0.0; bonus_max = 1.0
 

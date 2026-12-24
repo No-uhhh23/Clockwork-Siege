@@ -8,6 +8,7 @@ extends CanvasLayer
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
 const Up := preload("res://scripts/ui/up.gd")
+const Saves := preload("res://scripts/ui/saves.gd")
 const NextWave := preload("res://scripts/hud/next_wave.gd")
 
 const ACTS := ["Act I · The Border", "Act II · The Wilds", "Act III · The Fallen Lands", "Act IV · The Fire Mountain"]
@@ -240,15 +241,20 @@ func title() -> void:
 	var won := won_count()
 	var next_m: Dictionary = MAPS[clampi(int(Save.data.unlocked), 1, MAPS.size()) - 1]
 	var seen: int = Save.data.codex.enemies.filter(func(k): return KsData.entry("enemy_defs", k) != null).size()
+	# everything over the picture is laid out on 1080 lines and drawn smaller where there are fewer (a large interface size)
+	var all := Control.new(); all.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(all)
+	var fit := func():
+		var k := minf(1.0, minf(root.size.x / 1500.0, root.size.y / 1080.0)); all.scale = Vector2(k, k); all.size = root.size / k
+	fit.call(); root.resized.connect(fit); all.tree_exiting.connect(func(): root.resized.disconnect(fit))
 	# logo
 	var logo := TextureRect.new(); logo.texture = load("res://assets/ui/logo.webp"); logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	logo.position = Vector2(84, 70); logo.size = Vector2(760, 280); logo.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (tools/ui/logo.py)
-	root.add_child(logo)
+	all.add_child(logo)
 	# menu
-	var m := Kit.vbox(10)
+	var m := Kit.vbox(8)
 	m.custom_minimum_size.x = 330
 	m.anchor_top = 1; m.anchor_bottom = 1
-	m.offset_left = 110; m.offset_bottom = -110; m.offset_top = -110
+	m.offset_left = 110; m.offset_bottom = -80; m.offset_top = -80
 	m.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	if run:
 		m.add_child(_tbtn("m_play", "Continue", "%s · wave %d" % [MAPS[int(run.map)].name, int(run.wave) + 1], func(): start_battle(int(run.map), run), "BtnRed"))
@@ -270,7 +276,8 @@ func title() -> void:
 	m.add_child(_tbtn("kobo", "Settings", "", func(): settings(title)))
 	if Nb.node("Game") and Nb.node("Game").has_method("dev_enter"):   # V6.2 batch 49: the developer's world (Game.dev)
 		m.add_child(_tbtn("x_dev", "Developer's World", "", func(): Nb.do("Game", "dev_enter")))
-	root.add_child(m)
+	all.add_child(m)
+	all.add_child(Saves.chip())
 	# what you have built: castle, relics, rank, gear, captain. A new player has none of it and sees no card of empty bars.
 	var st := castle_stage()
 	var P: Dictionary = Save.data.castle
@@ -290,7 +297,7 @@ func title() -> void:
 	pnl.anchor_left = 1; pnl.anchor_right = 1; pnl.anchor_top = 1; pnl.anchor_bottom = 1
 	pnl.offset_left = -70; pnl.offset_right = -70; pnl.offset_top = -80; pnl.offset_bottom = -80
 	pnl.grow_horizontal = Control.GROW_DIRECTION_BEGIN; pnl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(pnl)
+	all.add_child(pnl)
 
 func _rule() -> ColorRect:
 	var r := ColorRect.new(); r.color = Color(Kit.GOLD, 0.5); r.custom_minimum_size = Vector2(90, 1)
@@ -937,8 +944,8 @@ func settings(back: Callable = Callable()) -> void:
 	var bt := [Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear(), "", 18)]
 	if KsNet.rival == null and not (KsNet.co and KsNet.co.in_it):   # (a match has a throwaway save: a backup of it, or a reset, would not be the campaign's)
 		bt.append_array([Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 18),
-			Kit.btn("Import save", "", func(): text_box("Paste a save code:", "", back, true), "", 18),
-			Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress (rank, gear, charms, unlocked maps)?", func():
+			Kit.btn("Import save", "", func(): text_box("Paste a save code. It replaces the progress in %s:" % Save.title_of(Save.slot, Save.data), "", back, true), "", 18),
+			Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress in %s (rank, gear, charms, unlocked maps)? Your other save files stay." % Kit.plain(Save.title_of(Save.slot, Save.data)), func():
 				Save.reset()
 				if Nb.v("Battle", "active", false): to_title()
 				else: title(), func(): settings(back)), "BtnRed", 18)])
