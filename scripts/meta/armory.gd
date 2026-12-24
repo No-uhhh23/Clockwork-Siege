@@ -134,7 +134,7 @@ func changed() -> void:
 func _melt(msg: String) -> void:
 	var gold := 40 + 8 * maxi(1, int(Nb.v("Battle", "wave", 1)))
 	Nb.do("Loot", "add_gold", [gold, 0, 0, true])
-	Nb.do("Hud", "toast", ["%s · melted for %d gold" % [msg, gold]])
+	Nb.do("Hud", "tell", ["%s · melted for %d gold" % [msg, gold]])
 
 ## a find: "slot_rarity" unlocks that rarity (a lower one than worn becomes a token), "tok_slot" is an upgrade token
 func grant(id: String) -> bool:

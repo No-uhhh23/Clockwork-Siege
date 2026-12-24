@@ -5,6 +5,9 @@ var fails := 0
 func ok(c: bool, what: String) -> void:
 	print("  ok   " if c else "  FAIL ", what); fails += int(not c)
 func fr(n: int) -> void: for i in n: await process_frame
+func Kit_check() -> void:
+	var K: GDScript = load("res://scripts/ui/kit.gd")
+	ok(K.vow_name("Vow of a Hundred Barrels") == "A Hundred Barrels" and K.vow_name("Vow of the Inferno") == "Inferno" and K.vow_name("Vow of Ash") == "Ash", "a vow's name starts with a capital")
 func _init() -> void:
 	await process_frame
 	var out := ""
@@ -31,4 +34,16 @@ func _init() -> void:
 	await fr(5); ok(F.lv_name.get_content_width() <= F.lv_name.size.x, "the longest fits: %s, %d of %d" % [F.lv_name.get_parsed_text(), F.lv_name.get_content_width(), F.lv_name.size.x])
 	for s in slots: A.st(s).tok = 1; A.st(s).u = A.cap()
 	await fr(5); ok(not "gear upgrade" in F.lv_name.get_parsed_text(), "at the realm's limit it asks for nothing: %s" % F.lv_name.get_parsed_text())
+	# one find, one note; a vow's name starts with a capital
+	for s in slots: A.st(s).u = 0; A.st(s).tok = 0
+	Kit_check()
+	var L := root.get_node("Loot"); var C := root.get_node("Captain"); root.get_node("Battle").wave = 30
+	for k in 2:   # the first is within what the realm gives, the second over it: then it must not say he has one more
+		for c in H.cards.get_children(): c.queue_free()
+		C.x = -30.0; await fr(3); L.drop_gear(0.0, 30.0, "tok_" + slots[1]); await fr(5); C.x = L.gears[0].x; C.z = L.gears[0].z; await fr(60)
+		var said: Array = H.cards.get_children().map(func(c): return " ".join(c.find_children("*", "RichTextLabel", true, false).map(func(l): return l.get_parsed_text())))
+		var told: String = H.toasts.get_child(0).get_child(0).get_parsed_text() if H.toasts.get_child_count() and H.toasts.get_child(0).get_child_count() and H.toasts.get_child(0).get_child(0) is RichTextLabel else str(H.toasts.get_child_count())
+		if k == 0: ok(L.gears.is_empty() and A.st(slots[1]).tok == 1 and said.size() == 1 and "Upgrade +1" in said[0], "one gear upgrade picked up, one note: %s" % [said])
+		else: ok(A.st(slots[1]).tok == 1 and said.is_empty() and H.toasts.get_child_count() > 0, "one too many: no gear note, but told what became of it: %s %s" % [said, told])
+		while A.room(slots[1]) > 0: A.note_find(slots[1])
 	print("GEAR HINT PASS" if fails == 0 else "GEAR HINT FAIL"); quit(fails)
