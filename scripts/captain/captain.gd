@@ -2530,8 +2530,10 @@ var _ghosts := {}   # towers standing between the eye and him: how far each is d
 ## A tower he stands beside never hides him: whatever of it lies between the eye and him dissolves (its shadow stays), and comes back when the view is clear
 func _see_past(real_dt: float) -> void:
 	var on: bool = (ctl or chase) and camera != null and mode != "tower" and mode != "keep"
-	if not on and _ghosts.is_empty(): return
 	var c := camera.global_position if camera else Vector3.ZERO
+	var Wd := _n("World")
+	if Wd and Wd.has_method("open_bridge"): Wd.open_bridge(Wd.bridge_over(Vector3(x, y, z), c) if on else -1, real_dt)
+	if not on and _ghosts.is_empty(): return
 	var h := Vector2(x, z); var e := Vector2(c.x, c.z)
 	for t in towers():
 		if not (t is Tower) or t.model.is_empty() or not t.model.get("mat"): continue

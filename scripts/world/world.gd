@@ -250,6 +250,7 @@ func dispose() -> void:
 		root.queue_free()
 	root = null
 	built_ok = false; solids = null
+	_bridge_mi.clear(); _open_b = -1; _open_k = 0.0
 	plots = []; paths = []; gates = []; bridges = []; props = []; gate_routes = []
 	sun = null; env = null
 
@@ -1024,12 +1025,39 @@ func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) ->
 	root.add_child(mmi)
 	return mmi
 
+## The captain is down under a bridge: it opens round the middle of the screen, where he is, and closes again once he is out (its shadow stays).
+## i = which bridge (-1: none), called every frame by Captain._see_past.
+var _bridge_mi: Array[MeshInstance3D] = []
+var _open_b := -1
+var _open_k := 0.0
+var _open_mat: ShaderMaterial
+func open_bridge(i: int, real_dt: float) -> void:
+	if _open_b < 0 and i < 0: return
+	if i >= 0 and i != _open_b:
+		if _open_b >= 0: _bridge_mi[_open_b].material_override = TOWER_MAT
+		if _open_mat == null: _open_mat = TOWER_MAT.duplicate(); _open_mat.shader = Tower.INSIDE; _open_mat.set_shader_parameter("fade", 0.0)
+		_open_b = i; _open_k = 0.0; _bridge_mi[i].material_override = _open_mat
+	_open_k = move_toward(_open_k, 1.0 if i >= 0 else 0.0, real_dt * 5.0)
+	_open_mat.set_shader_parameter("clear_r", maxf(0.001, _open_k * OPEN_R))
+	if _open_k <= 0.0 and i < 0: _bridge_mi[_open_b].material_override = TOWER_MAT; _open_b = -1
+const OPEN_R := 0.42   # of the screen's height
+
+## the bridge between the eye and somebody below its deck, or -1
+func bridge_over(at: Vector3, eye: Vector3) -> int:
+	for i in bridges.size():
+		var b: Dictionary = bridges[i]
+		if Vector2(at.x - b.x, at.z - b.z).length_squared() > 400.0 or at.y > deck_y(b, at.x, at.z) - 1.2: continue
+		for q in 6:
+			var p := at.lerp(eye, q / 5.0); var dx: float = p.x - b.x; var dz: float = p.z - b.z
+			if absf(dx * b.ax + dz * b.az) <= b.half + 0.6 and absf(-dx * b.az + dz * b.ax) <= b.hw + 0.6: return i
+	return -1
+
 ## bridges (the mesh is 16 m long, its deck's top is deck_y's curve) and the clans' banners round the field
 func _build_works() -> void:
 	var dir := "res://assets/world/props/%s/" % region_key
 	for b in bridges:
 		var mi := MeshInstance3D.new(); mi.name = "bridge"; mi.mesh = load(dir + "bridge_0.res"); mi.material_override = TOWER_MAT
-		mi.transform = Transform3D(Basis(Vector3(b.ax, 0, b.az) * (b.half / 8.0), Vector3.UP, Vector3(-b.az, 0, b.ax)), Vector3(b.x, b.y, b.z)); root.add_child(mi)
+		mi.transform = Transform3D(Basis(Vector3(b.ax, 0, b.az) * (b.half / 8.0), Vector3.UP, Vector3(-b.az, 0, b.ax)), Vector3(b.x, b.y, b.z)); root.add_child(mi); _bridge_mi.append(mi)
 	var put := [[], []]
 	for i in 32:
 		var a := (i + 0.5) / 32.0 * TAU; var p := Vector2(cos(a), sin(a)) * (PLAY.edge + 1.0)

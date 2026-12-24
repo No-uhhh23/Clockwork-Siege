@@ -19,6 +19,7 @@ extends Control
 const GAP := 4.0
 const LIFE := 30.0
 const SNOOZE := 70.0
+const READ := 6.0         # s on the screen that count as read
 const FIRST := 2.5
 var tips: Array = []
 var lessons: Array = []        # the part that runs now: first_steps or castle_steps
@@ -484,6 +485,7 @@ func update(real_dt: float) -> void:
 		shown_t += real_dt
 		if t.has("done") and t.done.call(): finish(t); return
 		if busy or not fits.call(t):
+			if shown_t > READ and int(shows[t.id]) >= 2: finish(t, true); return   # he left the tower before its time was up, but had read it twice
 			cur = null; gap_t = 1; snoozed[t.id] = clock + 3; hide_card(); return
 		if shown_t > float(t.get("life", LIFE)):
 			if t.get("once", false) or int(shows[t.id]) >= 2: finish(t, true)
