@@ -1882,6 +1882,9 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   higher floor is climbed over a few frames (over 2 m it was one). Where the land falls
   away under a river's level far out (up to 25 m, realms 2, 5, 8, 10, 12, more than 100 m from the castle) the water follows it down: `World._surface` (at most `RIVER_DEEP` 1.6 m over the land; real
   beds are 1.4 m at most and keep their level) for `water_at`, `World._sheet` for the drawn sheet, whose edges always end in the ground. Before, a flat sheet with a cut edge hung there. Test: `rivers`.
+- **The seams of the far land (Dec 24)**: V6.2's rings (4, 14 and 48 m steps) only overlapped at +-220 and +-760 m, up to 5 and 19 m apart, with a jump in colour and dark ink lines along the step.
+  `World._ring_join` now joins them with a strip that shares both rings' own points (`JOIN_ROWS`), going by the land's real height up to 630 m; far_1 and far_2 begin two of their steps later
+  (`RING_INNER`). Never hard-code a ring's roughness: realms differ. Test: `land`. The thin dark line along near crests is the ink outline (`shaders/fx/ink.gdshader`), on purpose.
 - `CapArt.fling` folds the crowd's push (`e.sep`) into the foe's own lane: held in a narrow pass by a push of 8 m, it was put back 2 to 4 m at once when the hammer changed its lane (it had nothing to do
   with little ones popping out). A great foe that falls over first hands `in_hole` on through its stand-in body (`Enemies` split code), so what comes out in a breach stays in.
 - The "tsukiusagi 6 m in the air" was the hunt's own fault: it hopped on a bridge and was measured from the river bed. The hunt now measures from the deck, and lets a full iai cover 3.9 m a step.
