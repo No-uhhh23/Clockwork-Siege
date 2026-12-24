@@ -1951,6 +1951,12 @@ In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take 
 - Saved in a run (`run.omen` = [id, last wave]). Never dealt to bots, tests without `ask`, or in Rival Castles and Boss Run. While it holds, its symbol stands beside the wave number.
 - Tests: `tests/omens_test.gd` (`--out=` pictures), `T=coop_omens_test tools/net/coop_menu.sh DIR`, balance: `tests/captain_campaign.gd --omen=0..4`.
 
+## Vows that did nothing (Dec 24, 2026)
+A sweep for words in `data/*.json` that no script reads, and for calls to systems that aren't there, found two vows without their main power. `tests/vow_words_test.gd` checks both and prints the damage of each vow beside its sisters.
+- Vow of the Black Sun (weavers, `kokuu`): Units called a system named BlackSun, which is `Towers.black_sun` here, so no sun ever fell (V6.2 did it right). Damage on a crowd of 24: 1394 a second before, 1999 with it.
+- Vow of Hellfire (`gouka`): `burnSpread` was never written, not even in V6.2. `Tower._spread_fire`: every 0.6 s up to 10 foes beside a burning one catch fire (12% of the tower's blow a second, 2 s): 406 before, 736 with it.
+- Old forms no player can build (`iai`, `okarakuri`; see `forms_live.json`) still have such gaps (`dashLine`, `twinGuard`); left alone.
+
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
 - scripts/ui/paint.gd draws the HUD's plates, framed bars, ribbons and gems from coloured quads (no textures). `Kit.on_world(c)` puts a soft dark
