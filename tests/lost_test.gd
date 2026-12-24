@@ -46,7 +46,7 @@ func _init() -> void:
 	var w: Array = B.worst("castle"); ok(w.size() in [1, 2] and w[0] == "gyuki" and not w.has("kohitsuji"), "the worst first, the small one left out: %s" % [w])
 	var h0: float = B.harm.castle.gyuki; B.state = "between"; B.start_wave(); ok(is_equal_approx(B.harm.castle.gyuki, h0 * 0.4), "an older wave counts for less")
 	L.gold = 3093; A.S().tok = 9; var sl: String = F.SLOTS[0][0]; F.st(sl).tok = 2; F.st(sl).u = 0
-	B.defeat({"final": true}); await end.call()
+	B.defeat({"final": true}); var HU := root.get_node("Hud"); HU.tell("Rank 11"); await fr(2); var told: int = HU.toasts.get_child_count(); await end.call()
 	var t: Array = words.call(); print("  ", t)
 	ok(told == 1 and HU.toasts.get_child_count() == 0, "a message still standing does not lie over the screen")
 	ok(t.has("Broke the castle") and faces.call().has(root.get_node("KsData").entry("enemy_defs", "gyuki").name), "the foe that broke it stands there: %s" % [faces.call()])
