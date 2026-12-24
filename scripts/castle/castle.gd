@@ -865,6 +865,7 @@ func offer_works() -> void:
 		var n := work(id)
 		cards.append({"name": W.name + (" " + roman(n + 1) if n else ""), "ico": W.ico, "col": W.col, "tag": work_tag(id), "desc": W.desc})
 	_sys("UI").choice("The castle grows", "Stage %d of %d · choose a castle work" % [stage(), STAGE_MAX], cards, func(i): choose_work(opts[i]); _sfx("confirm"))
+	_sys("UI").set("asking", "works")
 
 func offer_tree() -> void:
 	if bot():
@@ -876,6 +877,17 @@ func offer_tree() -> void:
 		var T: Dictionary = KEEP_TREES[id]
 		cards.append({"name": T.name, "ico": T.ico, "col": T.col, "tag": T.sync})
 	_sys("UI").choice("The keep awakens", "Choose the castle’s own weapon · man it from the top of the keep", cards, func(i): set_tree(ids[i]))
+	_sys("UI").set("asking", "tree")
+
+## a game left with one of the castle's questions open asks it again, once nothing else is on the screen (Battle.restore)
+func ask_again(what: String) -> void:
+	if not what in ["cards", "works", "tree"]: return
+	_later.append([1.5, func():
+		var ui := _sys("UI")
+		if ui.choice_open or ui.mode != "none": ask_again(what); return
+		if what == "cards": _sys("CastleCards").offer()
+		elif what == "works": offer_works()
+		else: offer_tree()])
 
 func set_tree(id: String) -> void:
 	if not KEEP_TREES.has(id): return

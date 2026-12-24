@@ -19,6 +19,7 @@ var tw: Node   # the tower cards, panel and TowerMenu (tower_ui.gd)
 var choice_open := false
 var _choice_pick: Callable
 var _choice_n := 0
+var asking := ""                    # which of the castle's own questions is open ("cards", "works", "tree"): a game left with it open asks again
 
 var MAPS: Array = KsData.table("maps")
 var REGIONS: Dictionary = KsData.table("regions")
@@ -1017,7 +1018,7 @@ func text_box(msg: String, val: String, back: Callable, imp := false) -> void:
 var choice_back := Callable()      # set after choice(): where closing it without a pick leads (a choice asked on the title)
 func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Dictionary = {}) -> void:
 	var v := overlay(mini(1500, 340 * cards.size() + 60)); mode = "choice"
-	choice_open = true
+	choice_open = true; asking = ""
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_choice_n = cards.size()
@@ -1093,7 +1094,7 @@ func _card(c: Dictionary, i: int) -> Button:
 	return b
 
 func close_choice() -> void:
-	choice_open = false
+	choice_open = false; asking = ""
 	get_tree().paused = pause_open
 	clear()
 	var b := choice_back; choice_back = Callable()
