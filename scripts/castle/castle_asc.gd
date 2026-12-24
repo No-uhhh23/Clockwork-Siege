@@ -83,8 +83,9 @@ func build(c: Node, prev: Dictionary) -> void:
 	# ---- turrets, braziers, thunder rods
 	for i in c.asc("turret"):
 		var P: Dictionary = c.asc_slot("turret", i)
-		var outer := bool(P.get("outer", false))
-		_at(piece("turret"), P.a, float(P.R) - (0.0 if outer else 0.3), float(P.y) - (0.2 if outer else 0.0), k, int(P.get("sec", -1)), i >= int(prev.get("turret", 99)))
+		var outer := bool(P.get("outer", false)); var tn := piece("turret")
+		if tn: tn.set_meta("tall", true)   # (Castle._clear_view)
+		_at(tn, P.a, float(P.R) - (0.0 if outer else 0.3), float(P.y) - (0.2 if outer else 0.0), k, int(P.get("sec", -1)), i >= int(prev.get("turret", 99)))
 	var fl: int = c.asc("fire")
 	var fn := mini(16, fl * 4)
 	for i in fn:
