@@ -46,7 +46,7 @@
   "max": {
    "key": "fireWave",
    "name": "Flame Wave",
-   "desc": "Every swing throws a wave of fire"
+   "desc": "Every second swing sets the foes around you on fire"
   }
  },
  "armor": {

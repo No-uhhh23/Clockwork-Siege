@@ -960,6 +960,7 @@ func snipe_hit(e: Variant, dmg: float, weak: bool) -> void:
 	if not KsU.alive(e): return
 	var crit: Variant = KsU.combat().crit_roll(st.get("crit"))
 	if weak: crit = maxf(crit, 2.5)
+	if fx.get("snipeLine") and KsU.f(e, &"hp") < 0.5 * KsU.f(e, &"max_hp"): crit = maxf(crit, float(st.crit[1]))   # Vow of One Shot: a wounded foe is always a critical
 	if fx.get("execute") and not KsU.g(e, &"boss", false) and KsU.f(e, &"hp") / maxf(1, KsU.f(e, &"max_hp")) < float(fx.execute):
 		KsU.combat().damage(e, KsU.f(e, &"hp") + KsU.f(e, &"plates") + 1, "true", self)
 		KsU.fx(&"ink_splat", [e.x, e.y + KsU.center(e), e.z, 0, 1, 1.2 + KsU.rad(e) * 0.5]); return

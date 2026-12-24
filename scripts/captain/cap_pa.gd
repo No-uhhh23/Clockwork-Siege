@@ -184,7 +184,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 			var homing: bool = e != null and not E.has("pierce")
 			_after(i * 0.04, func(): _fire_shot({ kind = "shuriken", scl = E.get("scl", A.get("scl", 1.0)), x = m.x, y = m.y, z = m.z, tx = tx, ty = ty, tz = tz,
 				speed = E.get("speed", A.speed), pierce = E.get("pierce", A.get("pierce", 1)), homing = A.get("homing", 0) if homing else 0, target = e if homing else null,
-				dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, radius = E.get("radius", 0.5), manual = true, st = { bleed = [dmg * 0.25, 3, 4] } }))
+				dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, radius = E.get("radius", 0.5), spin_v = float(E.get("spinV", 28)), manual = true, st = { bleed = [dmg * 0.25, 3, 4] } }))
 		C.snd("capStar", { x = C.x, z = C.z, possessed = true, big = true })
 	else:
 		var n: int = int(E.get("n", 1))

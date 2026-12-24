@@ -28,12 +28,12 @@
   [
    "fireWave",
    "Flame Wave",
-   "Every swing throws a wave of fire"
+   "Every second swing sets the foes around you on fire"
   ],
   [
    "twinWave",
    "Twin Waves",
-   "Flame Wave throws two more waves in a fan"
+   "Flame Wave reaches a third farther"
   ],
   [
    "soulReap",
@@ -48,7 +48,7 @@
   [
    "dragonBreath",
    "Dragon’s Breath",
-   "Flame waves leave the ground burning"
+   "Flame Wave burns half again as hot, and longer"
   ],
   [
    "phantom",

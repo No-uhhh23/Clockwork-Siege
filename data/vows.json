@@ -1750,7 +1750,7 @@
   "form": "odeppo",
   "name": "Vow of One Shot",
   "jp": "一発必中",
-  "desc": "Every shot pierces the whole line; crits are certain against wounded foes.",
+  "desc": "Every shot pierces the whole line, and is always a critical on foes below half health.",
   "mods": {
    "dmg": "x1.5",
    "crit": "=[0.4,3]"
@@ -1880,7 +1880,7 @@
   "form": "kunikuzushi",
   "name": "Vow of the Ruined Province",
   "jp": "亡国",
-  "desc": "Shells with twice the blast radius that leave the ground burning.",
+  "desc": "Shells with a far wider blast that leave the ground burning.",
   "mods": {
    "splash": "x1.6",
    "dmg": "x1.5"
@@ -2049,7 +2049,7 @@
   "form": "bohiya",
   "name": "Vow of the Burning Sky",
   "jp": "焦天",
-  "desc": "Rockets climb high and dive, ignoring shields, and leave fire where they fall.",
+  "desc": "Rockets climb high, dive on their foes and leave fire where they fall.",
   "mods": {
    "dmg": "x1.5"
   },
@@ -2159,7 +2159,7 @@
   "form": "oishiyumi",
   "name": "Vow of the Impaler",
   "jp": "磔",
-  "desc": "Spears pin the first large foe (stun 2.5 s) and carry smaller ones along.",
+  "desc": "Spears go through every foe in their line and pin the first large one for 2.5 s.",
   "mods": {
    "dmg": "x1.5"
   },
