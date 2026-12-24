@@ -1127,6 +1127,7 @@ func _results(win: bool, col: Color) -> Control:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	clear(); mode = "result"
 	Nb.do("Hud", "menu_over", [true])
+	if Hud.toasts: for c in Hud.toasts.get_children(): c.queue_free()   # (the rank he just rose to lay over the emblem; the screen tells it itself)
 	return Results.open(root, win, col)
 
 ## what grew: the castle (with the relics carried home) and the commander's rank (with the charms won)

@@ -845,6 +845,7 @@ func _castle_key() -> String:
 		_c.castle_ck = ck
 		var costs := [float(A.get("cost", 0)), float(Nb.do("Towers", "bulk", ["low"], {}).get("cost", 0)), float(W.cost()) * W.holes().size() if W else 0.0]
 		_c.castle_gk = UI.tw._purse_key(costs) + ":%s" % [_shop_now(C)]
+		if float(Nb.v("Loot", "gold", 0.0)) < costs[0]: _c.castle_gk += ":%d" % Nb.do("Towers", "bulk", ["reach"], {}).get("list", []).size()
 	return "|%d:%d:%d:%d:%s:%s:%s:%d" % [ceili(float(Nb.v("Battle", "gate", 0.0))), C.stage(), W.holes().size() if W else 0,
 		C.keep_tier(), C.P.keep.get("tree"), _c.castle_gk + str(A.get("cost")), JSON.stringify(C.P.get("asc", {})) + str(C.P.get("buffs", {})), int(Nb.v("Battle", "ascDue", 0))]
 
@@ -858,12 +859,13 @@ func _shop_now(C: Node) -> Array:
 		if g >= c: n += 1
 	return [n, lo]
 
-## every tower one level up (the panel's big button, and G in the castle menu)
+## every tower one level up (the panel's big button, and G in the castle menu); with too little gold for all of them, as many as it reaches
 func upgrade_all(which := "all") -> void:
 	var c := float(Nb.do("Towers", "bulk", [which], {}).get("cost", 0))
+	if which == "all" and float(Nb.v("Loot", "gold", 0.0)) < c and Nb.do("Towers", "bulk", ["reach"], {}).get("list", []).size(): which = "reach"
 	if Nb.do("Towers", "bulk_up", [which], 0):
 		_c.erase("panel")
-		if which == "all": Bus.emit("upgradedAll")
+		if which != "low": Bus.emit("upgradedAll")
 	else: Nb.sfx("deny"); tell("Needs %s gold" % Kit.fmt(c) if c > 0 else "No towers yet")
 
 ## The castle's menu. From the top: its name and stage (the health is in the strip at the top); a breach, if there is one; every tower up a level (the reason to come here); the
@@ -892,19 +894,21 @@ func castle_panel(v: VBoxContainer) -> void:
 		var A: Dictionary = Nb.do("Towers", "bulk", ["all"], {})
 		if A.get("list", []).size():
 			var n: int = A.list.size()
-			var ua := Up.buy("Upgrade all", A.cost, gold, func(): upgrade_all(), "G")
+			var Re: Dictionary = Nb.do("Towers", "bulk", ["reach"], {}) if gold < float(A.cost) else {}
+			var some: int = Re.get("list", []).size()
+			var ua := Up.buy("Upgrade %d of %d" % [some, n] if some else "Upgrade all", Re.cost if some else A.cost, gold, func(): upgrade_all(), "G")
 			ua.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			ua.tooltip_text = "Every tower goes up one level"
+			ua.tooltip_text = "As many as your gold reaches, the weakest first. All %d cost %s" % [n, Kit.fmt(A.cost)] if some else "Every tower goes up one level"
 			ua.set_meta("a", "upall")
 			var tx := Up.text("Your tower" if n == 1 else "Your %d towers" % n, 20, Kit.PAPER, true); tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var kids := [Kit.hbox(8, [Kit.icon("b_towers", Kit.GOLD2, 26), tx, Up.text("levels +%d to +%d" % [A.lo, A.hi] if A.hi > A.lo else "level +%d" % A.lo, 17, Kit.DIM)]),
 				Kit.hbox(16, [Up.diff("rs_sword", "Damage", "", "+8%"), Up.diff("t_rate", "Speed", "", "+10%"), Up.text("each", 17, Kit.DIM)]), ua]
 			var Lo: Dictionary = Nb.do("Towers", "bulk", ["low"], {})
-			if Lo.get("list", []).size():
+			if Lo.get("list", []).size() and (some == 0 or some > Lo.list.size()):   # (else the big button does just that)
 				var ul := Up.buy("", Lo.cost, gold, func(): upgrade_all("low"), "", 130)
 				ul.set_meta("a", "uplow"); ul.focus_mode = Control.FOCUS_NONE
 				kids.append(Kit.hbox(10, [Up.para("Only the %s at +%d, to catch up" % ["one" if Lo.list.size() == 1 else "%d" % Lo.list.size(), A.lo], 17), ul]))
-			v.add_child(Up.box(kids, Kit.GOLD, gold >= A.cost))
+			v.add_child(Up.box(kids, Kit.GOLD, gold >= A.cost or some > 0))
 		else: v.add_child(Up.box([Kit.rich("No towers yet. On the field, stand on a glowing plot and press [key]E[/key]", 17, Kit.DIM)]))
 	# batch 37b: the workshop lives in the Castle Upgrades menu (O)
 	var now: Array = _shop_now(C) if C else [0, 0.0]

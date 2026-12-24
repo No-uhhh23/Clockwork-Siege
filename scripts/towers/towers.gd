@@ -73,7 +73,13 @@ func bulk(which: String) -> Dictionary:
 	for t in live: lo = mini(lo, t.enh); hi = maxi(hi, t.enh)
 	var L: Array = (live.filter(func(t): return t.enh == lo) if lo < hi else []) if which == "low" else live
 	var c := 0.0
-	for t in L: c += t.enhance_cost()
+	if which == "reach":   # as many as the purse reaches, the weakest first
+		var g := float(KsU.node("Loot").gold); var by := live.map(func(t): return [t.enh, t.enhance_cost(), t]); L = []
+		by.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+		for q in by:
+			if c + float(q[1]) > g: break
+			c += float(q[1]); L.append(q[2])
+	else: for t in L: c += t.enhance_cost()
 	return {"list": L, "cost": c, "lo": lo, "hi": hi}
 
 func bulk_up(which: String) -> int:

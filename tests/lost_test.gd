@@ -48,6 +48,7 @@ func _init() -> void:
 	L.gold = 3093; A.S().tok = 9; var sl: String = F.SLOTS[0][0]; F.st(sl).tok = 2; F.st(sl).u = 0
 	B.defeat({"final": true}); await end.call()
 	var t: Array = words.call(); print("  ", t)
+	ok(told == 1 and HU.toasts.get_child_count() == 0, "a message still standing does not lie over the screen")
 	ok(t.has("Broke the castle") and faces.call().has(root.get_node("KsData").entry("enemy_defs", "gyuki").name), "the foe that broke it stands there: %s" % [faces.call()])
 	ok(t.has("Gold never spent") and t.has("3,093"), "and the gold he kept"); ok(t.has("Gear upgrades to forge") and t.has("2"), "gear upgrades"); ok(t.has("Weapon Upgrades to use") and t.has("9"), "weapon upgrades")
 	await shot.call("castle")

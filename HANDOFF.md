@@ -1981,6 +1981,8 @@ Pictures: project files port/world2/menus/.
 - **scripts/ui/frame.gd** (`Kit.Frame`) draws every button and big menu frame sharp at any size: `Frame.button(top, foot, edge, glow, sunk, fittings)` and
   `Frame.menu(edge, gem)`. It is a StyleBox: use it with add_theme_stylebox_override. Small cards inside a menu still use Kit._box / Up.box.
 - **scripts/ui/results.gd**: Victory and Defeat over the whole screen: `head`, `crests`, `numbers` (count up), `growth`, `buttons`; UI.victory / UI.defeat decide the facts.
+- **"Upgrade all" with too little gold** (Dec 24): the button and G upgrade as many towers as the gold reaches, the weakest first ("Upgrade 6 of 9"; `Towers.bulk("reach")`). Before, G said
+  "Needs 8,940 gold" with 8,000 in hand, four waves in a row. Test: tests/reach_test.gd.
 - **Why a battle was lost** (`UI._res_why`, Dec 24): one row on the defeat screen, only what is true: up to three foes that did the harm (`Battle.hurt_by` from Castle.batter and
   Captain.hurt, `Battle.worst`: an older wave counts 0.4 of the next, a foe needs 30% of the worst one's harm; not saved), gold that would have bought a castle upgrade, gear upgrades the
   Forge would take (`Armory.to_forge`), Weapon Upgrades that reach for a weapon he has (`Arms.can_buy`). A co-op guest sees no foes (the host counts). Test: tests/lost_test.gd (`-- --out=DIR` pictures).
