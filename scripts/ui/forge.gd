@@ -63,6 +63,7 @@ static func _frame(master: bool) -> StyleBox:
 	return Kit.Frame.menu(Color("#ffcf6a") if master else Color("#d9823e"), Color("#ffcf6a") if master else Color("#ff6a24"), Vector4(30, 26, 30, 24))
 
 func _start() -> void:
+	if is_inside_tree(): get_viewport().gui_release_focus()   # (the Forge button he clicked kept the keys: Space opened one Forge on another instead of striking)
 	Kit.clear(_body)
 	n = 0; res.clear(); ph = randf() * 6.0; lock = false; over = false; heat = 1.0
 	look0 = Armory.look_tier(sl)
