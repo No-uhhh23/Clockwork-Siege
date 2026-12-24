@@ -17,16 +17,16 @@ func fight(C, E, path, s0: float, edge: bool) -> Dictionary:
 	p = p.normalized() * (160.0 if edge else p.length() - 4.0)
 	C.x = p.x; C.z = p.y; C.y = C.ground_y(C.x, C.z); C.ctl = true
 	var full: float = e.hp + e.plates
-	var top: float = e.s; var back := 0.0
+	var top: float = e.s; var back := 0.0; var near := 99.0
 	for q in 14 * 60:
 		if not e.alive: break
 		C.cam_yaw = atan2(e.x - C.x, e.z - C.z); C.yaw = C.cam_yaw
 		if q % 15 == 0: click(true)
 		elif q % 15 == 8: click(false)
 		await fr(1)
-		top = maxf(top, e.s); back = maxf(back, top - e.s)
+		top = maxf(top, e.s); back = maxf(back, top - e.s); near = minf(near, Vector2(e.x - C.x, e.z - C.z).length())
 	click(false)
-	return {"lost": full - (e.hp + e.plates if e.alive else 0.0), "back": back}
+	return {"lost": full - (e.hp + e.plates if e.alive else 0.0), "back": back, "near": near}
 
 func _init() -> void:
 	await process_frame
@@ -38,7 +38,7 @@ func _init() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	for i in mini(3, W.paths.size()):
 		var r: Dictionary = await fight(C, E, W.paths[i], 8.0, true)
-		ok(r.lost > 3000.0, "road %d, at the edge: his blows took %d (2,007 at most before the foes stayed in reach)" % [i, r.lost])
+		ok(r.lost > 3000.0 and r.near < 3.0, "road %d, at the edge: his blows took %d (2,007 at most before the foes stayed in reach), and it came to %.1f m" % [i, r.lost, r.near])
 	var m: Dictionary = await fight(C, E, W.paths[0], 70.0, false)
 	ok(m.lost > 3000.0 and m.back > 1.5, "in the open field: %d, thrown back %.1f m" % [m.lost, m.back])
 	print("edge_fight_test: ", "passed" if bad == 0 else "%d FAILED" % bad)
