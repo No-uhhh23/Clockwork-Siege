@@ -33,6 +33,7 @@ func _init() -> void:
 		if B.active and B.attract: break
 	BusN.emit("captainKill"); BusN.emit("possessKill", 1)
 	ok(G.feats.live() == 0, "the title's battle counts nothing")
+	ok(S.data.codex.enemies.is_empty(), "and opens no codex page")
 	S.data.story = {"intro": 2, "lessons": 1, "castleLesson": 1}; S.settings().intros = false; S.settings().autoWave = false
 	S.data.tutorial.erase("earlyCall")
 	root.get_node("UI").start_battle(1, null)
@@ -55,6 +56,7 @@ func _init() -> void:
 	ok(B.early_gold() == 0 and not B.call_wave(), "only once")
 	ok(S.data.tutorial.get("earlyCall", 0) == 1, "found")
 	await fr(5); ok(not H.ahead.visible, "the pictures leave when the wave starts")
+	ok(foes(1).size() == 1 and S.data.codex.enemies.has("kohitsuji"), "a foe he meets gets its codex page")
 	# a streak
 	B.spawners.clear(); E.clear(); calm(); var keep := foes(1)   # (an empty field would end the wave)
 	G.feats._wave_new(); L.coins.clear(); C.hp = C.hp_max * 0.5

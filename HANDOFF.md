@@ -1895,7 +1895,7 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
 Noah asked for rounds of improvements that make the first hour more fun, each checked by a critic. Round 1:
 - **What comes next** (`scripts/hud/next_wave.gd`, `Hud.ahead`): in the break, up to five kinds of the coming wave stand over the drum, great ones first (red edge), flyers with
-  a blue mark, with counts; a kind he has not met (`Save.data.codex.enemies`) is a dark shape. Red arrowheads on the minimap's rim show the sides they come from
+  a blue mark, with counts; a kind he has not met (`Save.data.codex.enemies`, filled by `FoeIntro.met` as a foe spawns; until Dec 24 nothing filled it) is a dark shape. Red arrowheads on the minimap's rim show the sides they come from
   (`minimap.gd _ahead`). Pictures come from one atlas (`tools/ui/foe_atlas.gd`, run it again when a foe's model changes): nothing loads in a break.
 - **Early call**: "now: +58 gold" on the drum, only after he has found out by himself that calling early pays (`tutorial.earlyCall`; the first time a note says it). `Battle.early_gold()`.
 - **Streak** (`scripts/game/feats.gd`, `Game.feats`): his own kills, on foot and in a tower's seat, no more than 1.5 s of battle time apart. At 10, 25, 50, 100 (then every
@@ -1931,6 +1931,12 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says
   when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
+
+## Vows that did nothing (Dec 24, 2026)
+A sweep for words in `data/*.json` that no script reads, and for calls to systems that aren't there, found two vows without their main power. `tests/vow_words_test.gd` checks both and prints the damage of each vow beside its sisters.
+- Vow of the Black Sun (weavers, `kokuu`): Units called a system named BlackSun, which is `Towers.black_sun` here, so no sun ever fell (V6.2 did it right). Damage on a crowd of 24: 1394 a second before, 1999 with it.
+- Vow of Hellfire (`gouka`): `burnSpread` was never written, not even in V6.2. `Tower._spread_fire`: every 0.6 s up to 10 foes beside a burning one catch fire (12% of the tower's blow a second, 2 s): 406 before, 736 with it.
+- Old forms no player can build (`iai`, `okarakuri`; see `forms_live.json`) still have such gaps (`dashLine`, `twinGuard`); left alone.
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
