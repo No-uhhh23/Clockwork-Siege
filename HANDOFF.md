@@ -1879,8 +1879,9 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
 - An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
 - A breach that mends while he stands in it eases him out of the wall (`Captain._in_t`); being more than 2 m deep used to put him outside at once.
 - **Third round (Dec 24)**. A long step (dash, automaton's charge) follows a bank only to `CapMove.STEEP` (rise 0.6 of the run): up a steeper one it gets less far (`_climb`), down it he falls. Every
-  higher floor is climbed over a few frames (over 2 m it was one). Rivers that hang over a hollow far out (2.7 to 25 m above the land, realms 2, 5, 8, 12, more than 100 m from the castle; real ones are
-  1.4 m deep at most) don't carry him (`HANGS`). Whether their water is also drawn hanging there has not been looked at.
+  higher floor is climbed over a few frames (over 2 m it was one). Where the land falls
+  away under a river's level far out (up to 25 m, realms 2, 5, 8, 10, 12, more than 100 m from the castle) the water follows it down: `World._surface` (at most `RIVER_DEEP` 1.6 m over the land; real
+  beds are 1.4 m at most and keep their level) for `water_at`, `World._sheet` for the drawn sheet, whose edges always end in the ground. Before, a flat sheet with a cut edge hung there. Test: `rivers`.
 - `CapArt.fling` folds the crowd's push (`e.sep`) into the foe's own lane: held in a narrow pass by a push of 8 m, it was put back 2 to 4 m at once when the hammer changed its lane (it had nothing to do
   with little ones popping out). A great foe that falls over first hands `in_hole` on through its stand-in body (`Enemies` split code), so what comes out in a breach stays in.
 - The "tsukiusagi 6 m in the air" was the hunt's own fault: it hopped on a bridge and was measured from the river bed. The hunt now measures from the deck, and lets a full iai cover 3.9 m a step.

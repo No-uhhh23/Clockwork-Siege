@@ -343,11 +343,22 @@ func river_level(rv: Dictionary, t: float) -> float:
 	var i := int(f)
 	return lerpf(wl[i], wl[i + 1], f - i)
 
+## a river's surface at a point: where the land falls away under its level (hollows far out, up to 25 m deep) it follows the land down,
+## it hung over them as a flat sheet. Real beds are 1.4 m deep at most, so they keep their level.
+const RIVER_DEEP := 1.6
+func _surface(level: float, x: float, z: float) -> float: return minf(level, height(x, z) + RIVER_DEEP)
+
+## the same for the drawn sheet, which is wider than the river (out = 0 in the river, 1 at the sheet's edge): over a hollow it thins out to the sides,
+## and its edge always ends in the ground, not in the air
+func _sheet(level: float, x: float, z: float, out: float) -> float:
+	var h := height(x, z)
+	return minf(level, h + lerpf(RIVER_DEEP, -0.5, 1.0 if out >= 1.0 else out * KsMath.sstep(RIVER_DEEP, RIVER_DEEP + 8.0, level - h)))
+
 ## World.waterAt: the water surface here, or -99 where there is none.
 func water_at(x: float, z: float) -> float:
 	for rv in rivers:
 		if river_dist(rv, x, z) < rv.w + 1.0:
-			return river_level(rv, -rv.n[1] * x + rv.n[0] * z)
+			return _surface(river_level(rv, -rv.n[1] * x + rv.n[0] * z), x, z)
 	for lk in lakes:
 		if lake_dist(lk, x, z) < 1.5:
 			return water_y
@@ -791,16 +802,16 @@ func _build_water() -> void:
 	if water_y < -50.0: return
 	var P := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var I := PackedInt32Array(); var lamps := []
 	for rv in rivers:
-		var t := -2600.0; var n := 0; var b := P.size(); const W := 6
+		var t := -2600.0; var n := 0; var b := P.size(); const W := 16
 		while t <= 2600.0:
 			var c := river_pt(rv, t); var d := (river_pt(rv, t + 0.5) - river_pt(rv, t - 0.5)).normalized(); var at := absf(t)
 			var hw: float = rv.w + 6.0 + KsMath.sstep(100.0, 600.0, at) * 30.0; var y := river_level(rv, t)
 			for k in W + 1:
-				var q := (k / float(W) * 2.0 - 1.0) * hw; P.append(Vector3(c.x - d.y * q, y, c.y + d.x * q)); U.append(Vector2(t, q)); U2.append(Vector2(clampf(1.15 - absf(q) / (rv.w + 1.0), 0.25, 1.0), 0))
+				var q := (k / float(W) * 2.0 - 1.0) * hw; var px := c.x - d.y * q; var pz := c.y + d.x * q; P.append(Vector3(px, _sheet(y, px, pz, clampf((absf(q) - rv.w - 1.0) / (hw - rv.w - 1.0), 0.0, 1.0)), pz)); U.append(Vector2(t, q)); U2.append(Vector2(clampf(1.15 - absf(q) / (rv.w + 1.0), 0.25, 1.0), 0))
 			if n > 0:
 				for k in W: var a := b + (n - 1) * (W + 1) + k; I.append_array([a, a + W + 1, a + 1, a + 1, a + W + 1, a + W + 2])
 			if at < 90.0 and n % 13 == 0: lamps.append(Vector3(c.x, y, c.y))
-			n += 1; t += 2.0 if at < 140.0 else (8.0 if at < 600.0 else 24.0)
+			n += 1; t += 2.0 if at < 300.0 else (4.0 if at < 600.0 else 24.0)
 	for lk in lakes:
 		var b := P.size(); const S := 56
 		for j in 5:
