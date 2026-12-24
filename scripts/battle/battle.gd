@@ -370,14 +370,14 @@ func set_auto(on: bool) -> void:
 			between_t = minf(between_t, t); between_max = minf(between_max, maxf(t, between_t))
 		else:
 			between_t = PREP_MAX; between_max = PREP_MAX
-	_sys_call("Hud", "toast", ["Auto-skip on · the next wave comes %d seconds after the last one falls · [key]J[/key] turns it off" % roundi(AUTO_T) if on \
+	_sys_call("Hud", "tell", ["Auto-skip on · the next wave comes %d seconds after the last one falls · [key]J[/key] turns it off" % roundi(AUTO_T) if on \
 		else "Auto-skip off · up to %d minutes between waves · [key]J[/key] turns it on" % roundi(PREP_MAX / 60.0)])
 
 ## An overdrive in a tower costs one of the wave's overcharges (V6.2 batch 37b); false when none is left.
 func take_overcharge() -> bool:
 	if not sword_start or attract: return true
 	if od_left <= 0:
-		_sys_call("Hud", "toast", ["No overdrive left this wave · %d next wave" % od_charges(wave + 1)])
+		_sys_call("Hud", "tell", ["No overdrive left this wave · %d next wave" % od_charges(wave + 1)])
 		return false
 	od_left -= 1
 	return true
@@ -668,7 +668,10 @@ func snapshot() -> void:
 	var sv := FoeMath.sys("Save")
 	if sv and sv.get("data") is Dictionary:
 		sv.data.run = run
-		if sword_start and not free and wave > 0 and wave % CHECK == 0: sv.data.get_or_add("checks", {})[map.id] = run.duplicate(true)
+		if sword_start and not free and wave > 0 and wave % CHECK == 0:
+			var fresh := check_wave(map.id) != wave
+			sv.data.get_or_add("checks", {})[map.id] = run.duplicate(true)
+			if fresh: Bus.emit("checkKept", wave)
 	Bus.emit("snapshot", run)
 	_persist()
 
@@ -693,6 +696,11 @@ const CHECK := 10
 static func check_wave(id: String) -> int:
 	var c: Variant = Save.data.get("checks", {}).get(id)
 	return int(c.wave) + 1 if c is Dictionary else 0
+
+## what the last heart costs him, in words (the hearts' own tooltip, and his last fall)
+func last_heart_words() -> String:
+	var cw := 0 if free else check_wave(map.id)
+	return "the siege ends" if free else "you can go again from wave %d" % cw if cw else "the map starts over"
 
 ## The copy to start from: castle whole and all hearts, so nobody is caught in a battle already lost; the towers and gold of that wave.
 static func check_run(id: String) -> Dictionary:

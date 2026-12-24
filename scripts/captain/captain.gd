@@ -226,7 +226,7 @@ func snd(name: String, o: Dictionary = {}) -> void:
 	if S and S.has_method("play"): S.play(name, o)
 func toast(t: String) -> void:
 	var H := _n("Hud")
-	if H and H.has_method("toast"): H.toast(t)
+	if H and H.has_method("tell"): H.tell(t)   # (his own moves: he is out in the field)
 	else: Bus.emit("toast", t)
 func note(t: String, col: Variant = "#ffd27a") -> void:
 	var H := _n("Hud")
@@ -814,7 +814,7 @@ func knock_out() -> void:
 		if V is Object and V.has_method("heart_lost"): V.heart_lost()
 		if h1 <= 0:
 			snd("defeatSting")   # batch 45: the battle is lost
-			toast("Your last heart is gone · the map starts over")
+			toast("Your last heart is gone · " + (B.last_heart_words() if B.has_method("last_heart_words") else "the map starts over"))
 		else:
 			snd("heartSting")
 			toast("A heart is lost · LAST HEART" if h1 == 1 else "A heart is lost · %d left" % h1)

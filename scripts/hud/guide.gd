@@ -391,7 +391,7 @@ func _ready() -> void:
 		flag("possess")))
 	_offs.append(Bus.on("enhance", func(_a = null, _b = null, _c = null): l_flags.enhance = 1))
 	_offs.append(Bus.on("heartLost", func(_a = null, _b = null, _c = null):   # while he is down there is time to read it (once a save)
-		if not Nb.v("Battle", "attract", false): Hud.keys("hearts", "[ico=m_heart] Every fall costs a heart. Lose all three and the map starts over.", 6.0)))
+		if not Nb.v("Battle", "attract", false): Hud.keys("hearts", "[ico=m_heart] Every fall costs a heart. Lose all three and the battle is lost.", 6.0)))
 	_offs.append(Bus.on("upgradedAll", func(_a = null, _b = null, _c = null): l_flags.upall = 1))
 	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): reset()))
 

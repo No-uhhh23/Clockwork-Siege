@@ -87,7 +87,7 @@ func _out(f: Foe) -> void:
 	if shine: shine.foe = f
 	KsU.sfx("drum", {"possessed": true, "gainK": 0.6})
 	var T: Dictionary = Save.data.tutorial
-	Nb.do("Hud", "toast", ["A golden ram is loose" if T.get("goldRam") else "A golden ram is loose. Break it before it slips away", "gold"])
+	Nb.do("Hud", "tell", ["A golden ram is loose" if T.get("goldRam") else "A golden ram is loose. Break it before it slips away", "gold"])
 	T.goldRam = 1
 
 func _burst(f: Foe) -> void:

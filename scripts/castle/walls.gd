@@ -96,10 +96,10 @@ func rebuild_all() -> bool:
 	var lt := KsU.node("Loot")
 	if KsNet.co and lt and lt.gold >= c and KsNet.co.ask("walls", []): return true
 	if not (lt and lt.spend(c)):
-		KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", ["Rebuilding the wall costs %d gold" % roundi(c)]); return false
+		KsU.sfx("deny"); KsU.call_sys("Hud", &"tell", ["Rebuilding the wall costs %d gold" % roundi(c)]); return false
 	for s in H: close(s, true)
 	KsU.sfx("enhance")
-	KsU.call_sys("Hud", &"toast", ["The breach is walled up" if H.size() == 1 else "The breaches are walled up", "good"])
+	KsU.call_sys("Hud", &"tell", ["The breach is walled up" if H.size() == 1 else "The breaches are walled up", "good"])
 	return true
 
 ## after a wave: cracked segments are patched like the castle; bots and the title screen get their holes back for free

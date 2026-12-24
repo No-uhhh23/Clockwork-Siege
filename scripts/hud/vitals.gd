@@ -96,7 +96,7 @@ func _draw_hearts(n: int, total: int) -> void:
 		var c := TextureRect.new(); c.custom_minimum_size = Vector2(38, 38); c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		c.texture = HEART_ON if i < n else HEART_OFF
 		c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		c.tooltip_text = "%d of %d hearts: the captain loses one each time he falls. With none left the map starts over." % [n, total]
+		c.tooltip_text = "%d of %d hearts: the captain loses one each time he falls. With none left %s." % [n, total, Nb.do("Battle", "last_heart_words", [], "the map starts over")]
 		c.mouse_filter = Control.MOUSE_FILTER_PASS
 		c.pivot_offset = Vector2(19, 19)
 		hearts.add_child(c)

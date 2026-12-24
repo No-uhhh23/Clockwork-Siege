@@ -76,8 +76,8 @@ func enter(t: Tower, opts := {}) -> void:
 	var rem: bool = opts.get("remote", false)
 	if active == t and remote == rem: return
 	if t.broken: KsU.sfx("deny"); return
-	if KsNet.co and KsNet.co.taken(t): KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", ["Your ally is in there"]); return
-	if t.branch == "A" and not rem and t.auto_dead: KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", ["The automaton is wrecked · back next wave"]); return
+	if KsNet.co and KsNet.co.taken(t): KsU.sfx("deny"); KsU.call_sys("Hud", &"tell", ["Your ally is in there"]); return
+	if t.branch == "A" and not rem and t.auto_dead: KsU.sfx("deny"); KsU.call_sys("Hud", &"tell", ["The automaton is wrecked · back next wave"]); return
 	var cam := get_viewport().get_camera_3d()
 	if active: exit("hop")
 	_glide()
@@ -250,7 +250,7 @@ func update(real_dt: float, dt: float) -> void:
 					if hop_to(tw): return
 					KsU.sfx("deny")
 		if _hit(KEY_G) and not t.enhance():
-			KsU.sfx("deny"); KsU.call_sys("Hud", &"toast", ["Upgrade costs %d gold" % int(t.enhance_cost())])
+			KsU.sfx("deny"); KsU.call_sys("Hud", &"tell", ["Upgrade costs %d gold" % int(t.enhance_cost())])
 		if _hit(KEY_SPACE) and not remote and res >= 100 and od_t <= 0: overdrive()
 	if not remote: update_links(real_dt)
 	if od_t > 0:
@@ -303,10 +303,10 @@ func hop_to(t2: Tower) -> bool:
 	var C := KsU.node("Captain")
 	if t2 == null or not t2.form or t2 == active or t2.broken or remote or C == null: return false
 	if not in_leap(t2):
-		KsU.call_sys("Hud", &"toast", ["Too far to leap · get out ([key]Q[/key]) and run"])
+		KsU.call_sys("Hud", &"tell", ["Too far to leap · get out ([key]Q[/key]) and run"])
 		return false
 	if t2.branch == "A" and KsU.g(t2, &"auto_dead", false):
-		KsU.call_sys("Hud", &"toast", ["The automaton is wrecked · back next wave"]); return false
+		KsU.call_sys("Hud", &"tell", ["The automaton is wrecked · back next wave"]); return false
 	exit("hop")
 	C.start_leap(t2, true)
 	return true

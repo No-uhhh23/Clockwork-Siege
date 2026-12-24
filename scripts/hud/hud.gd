@@ -7,7 +7,7 @@ extends CanvasLayer
 ##   Castle: stage() level      Loot: gold popAmt      Game: speed      Captain: g hp hpMax mode downT x z stageName() carrying
 ##   Enemies: list (x z alive hp maxHp plates boss warlord def.size def.name)   Towers: list (x z form tier possessed broken)
 ##   Cam / viewport Camera3D: yaw for the minimap; Cam.focus(x, z) on a minimap click
-## API kept from V6.2: build() show(on) setField(on) select(obj) toast(t) banner(jp, en, extra, cls) note(t, col, ms)
+## API kept from V6.2: build() show(on) setField(on) select(obj) toast(t) tell(t) banner(jp, en, extra, cls) note(t, col, ms)
 ## gearCard(id) keys(id, t, dur) doneHint(k) flashCastle() update(dt). Text takes Kit.markup ([b], [key]Q[/key], [ico=id]).
 
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
@@ -85,7 +85,7 @@ func _ready() -> void:
 		_c.erase("panel")
 		var sub := "It rises into a %s" % UI.CASTLE_LV[UI.stage_tier(int(stage))].name if new_tier else HudEvents.relic_desc(rel)
 		banner(rel.name if rel is Dictionary else "", "Castle stage %s" % stage, sub))
-	Bus.on("rankUp", func(r = null, _b = null, _c2 = null): if built: toast("[ico=m_rank][b]Rank %s[/b] · %s" % [r, Meta.rank_info().title]))
+	Bus.on("rankUp", func(r = null, _b = null, _c2 = null): if built: tell("[ico=m_rank][b]Rank %s[/b] · %s" % [r, Meta.rank_info().title]))
 	Bus.on("relic", func(c = null, _b = null, _c2 = null): if built: note("[ico=%s][b]New charm[/b] · %s" % [UI.charm_ico(c.id)[0], c.name], "#74d9ff", 3600))
 	Bus.on("castleHit", func(_e = null, _d = null, a = null): if built and a != null: arcs.append({"a": float(a), "t": 0.0}); if arcs.size() > 8: arcs.pop_front())
 	Bus.on("plotEarned", func(_pl = null, n = null, _c2 = null):
@@ -108,7 +108,7 @@ func _ready() -> void:
 		if L0 != null and int(L) / Captain.CAP_MARK > int(L0) / Captain.CAP_MARK:   # a landmark level
 			var M: Dictionary = Captain.mark_at(int(L) / Captain.CAP_MARK * Captain.CAP_MARK)
 			banner("Captain level %d" % int(L), M.name, "%s · all damage +5%%" % M.desc, "asc")
-		else: toast("[ico=b_blade][b]Captain level %s[/b] · +3%% damage, +5 health" % L))
+		else: tell("[ico=b_blade][b]Captain level %s[/b] · +3%% damage, +5 health" % L))
 	Bus.on("relicDrop", func(r = null, _b = null, _c2 = null): if built: toast("◆ Relic dropped: %s · carry it to the castle" % str(r.rel.get("name", "") if r is Dictionary and r.get("rel") is Dictionary else "")))
 
 func _on_wave_start(w = null, _b = null, _c2 = null) -> void:
@@ -310,7 +310,6 @@ func setField(on: bool) -> void:
 	if minimap: minimap.visible = not on
 	if cap_card: cap_card.visible = not on
 	if panel and on: panel.visible = false
-	if toasts: toasts.visible = not on
 
 ## a menu is open: the selection panel and the minimap step aside, or they show through it while it fades in (inside the castle
 ## they stand right behind Castle Upgrades). Only their colour changes: what is shown or hidden stays _update_panel's and setField's.
@@ -384,7 +383,12 @@ func select(obj: Variant) -> void:
 # ---------------- messages ----------------
 var _toasts: Array = []
 var _said := -1   # the frame that built a card already
+## a remark: read inside the castle, left out in the field, where the screen stays clear. What he must know there is told: tell()
 func toast(txt: String, cls := "") -> void:
+	if not field: tell(txt, cls)
+
+## why a key did nothing, a danger, a loss: shown everywhere; in the field one at a time, the newest
+func tell(txt: String, cls := "") -> void:
 	if not toasts: return
 	if _said != Engine.get_process_frames():
 		_said = Engine.get_process_frames(); _toast_card(txt, cls); return
@@ -402,13 +406,13 @@ func _toast_card(txt: String, cls: String) -> void:
 	var p := Kit.panel(0, "Strip")
 	var col: Color = {"good": Color("#9be37a"), "warn": Kit.BAD}.get(cls, Color(Kit.GOLD, 0.5))
 	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = col; p.add_theme_stylebox_override("panel", sb)
-	var r := Kit.rich("[center]%s[/center]" % txt, 15); r.custom_minimum_size.x = 420
+	var r := Kit.rich("[center]%s[/center]" % txt, 18 if field else 15); r.custom_minimum_size.x = 540 if field else 420   # (in the field he looks elsewhere: larger)
 	p.add_child(r)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	toasts.add_child(p)
-	while toasts.get_child_count() > 3:
+	while toasts.get_child_count() > (1 if field else 3):
 		var f := toasts.get_child(0); toasts.remove_child(f); f.queue_free()
-	_fade_out(p, 1.9, 0.3)
+	_fade_out(p, maxf(1.9, r.get_parsed_text().length() * 0.05), 0.3)   # (time to read it)
 
 func banner(jp: String, en: String, extra := "", cls := "") -> void:
 	if not banner_l or _cine: return   # (a close-up names what it shows itself)
@@ -830,7 +834,7 @@ func upgrade_all(which := "all") -> void:
 	if Nb.do("Towers", "bulk_up", [which], 0):
 		_c.erase("panel")
 		if which == "all": Bus.emit("upgradedAll")
-	else: Nb.sfx("deny"); toast("Needs %s gold" % Kit.fmt(c) if c > 0 else "No towers yet")
+	else: Nb.sfx("deny"); tell("Needs %s gold" % Kit.fmt(c) if c > 0 else "No towers yet")
 
 ## The castle's menu. From the top: its name and stage (the health is in the strip at the top); a breach, if there is one; every tower up a level (the reason to come here); the
 ## castle's own upgrades; the keep's weapon; what it grows into next; what it has gained so far
