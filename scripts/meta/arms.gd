@@ -108,6 +108,10 @@ func S() -> Dictionary:
 	return A
 
 func tok() -> int: return int(S().tok)
+## the Weapon Upgrades in hand, or 0 when they don't yet reach for any weapon he has
+func can_buy() -> int:
+	var t := tok()
+	return t if ORDER.any(func(k): return has(k) and line_cost(k) <= t) else 0
 func tok_n() -> int: return tok()
 func lv(k: String) -> int: return int(S().lv.get(k, 0))
 func lv_e(k: String) -> float: return lv(k) / float(ARMS_LVK)
