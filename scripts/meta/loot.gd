@@ -460,7 +460,8 @@ func take_gear(g: Dictionary, who: String) -> void:
 	var GB := Armory.gear(g.id)
 	var R0: Dictionary = Armory.RARITY[GB.rarity]
 	var st: Variant = Nb.v("Battle", "stats")
-	if Armory.grant(g.id) and st is Dictionary and not GB.get("arms", false): st.gear = int(st.get("gear", 0)) + 1
+	var got: bool = Armory.grant(g.id)   # (false: over what this realm gives; it was melted or swapped, and Armory has said so)
+	if got and st is Dictionary and not GB.get("arms", false): st.gear = int(st.get("gear", 0)) + 1
 	_fx(&"glow", [g.x, g.y + 1, g.z, 4.0, R0.glow, 0.4])
 	KsU.sfx("gearGet", {"rarity": GB.rarity})
 	if GB.token and who == "captain" and Nb.v("Hud", "built", false):
@@ -469,11 +470,9 @@ func take_gear(g: Dictionary, who: String) -> void:
 		var col: Array = R0.glow
 		_fx(&"glow", [cx, cy + 1.6, cz, 7.0, _mulc(col, 1.3), 0.6]); _fx(&"ring", [cx, cy + 0.2, cz, 4.0, col, 0.6]); _fx(&"sparks", [cx, cy + 1.5, cz, 30, 7.0, col, 0.6, 0.1])
 		if GB.get("arms", false):
-			Nb.do("Hud", "note", ["[b]+1 Weapon Upgrade[/b] · %d in hand · [key]I[/key]" % int(Nb.do("Arms", "tok_n", [], Nb.v("Arms", "tok", 1))), "#7fe8ff", 3000])
-		else:
-			Nb.do("Hud", "note", ["[b]+1 %s Upgrade[/b] · %d in hand · [key]U[/key]" % [Armory.slot_name(GB.slot), int(Armory.st(GB.slot).tok)], "#ffe08a", 3000])
+			Nb.do("Hud", "note", ["[b]+1 Weapon Upgrade[/b] · %d in hand · [key]I[/key]" % int(Nb.do("Arms", "tok_n", [], Nb.v("Arms", "tok", 1))), "#7fe8ff", 3000])   # (a gear upgrade tells itself: Hud.gear_card, on gearFound)
 	if GB.get("arms", false): Bus.emit("armsFound", who)
-	else: Bus.emit("gearFound", g.id, who)
+	elif got: Bus.emit("gearFound", g.id, who)
 
 # owed upgrades (batch 17): a wave mark owes one; the next tough foe drops it, or it is laid on the field at the next mark
 func owe(k: String) -> void: owed[k] = int(owed.get(k, 0)) + 1

@@ -2127,3 +2127,4 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Leading a squad from an upgraded barracks showed its roof and lanterns instead of the captain. A tower between the eye and him now dissolves and comes back
   (`Captain._see_past`, `Tower.ghost`, `Tower.reach`; the same shader as inside a tower). Leading a squad, the eye keeps its distance instead of being pushed up to his back.
   On foot too. `tests/see_past_test.gd` (every barracks form). His own soldiers can still stand in the way (the Colossus squad).
+- One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).

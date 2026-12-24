@@ -17,6 +17,11 @@ static var serif_b: Font
 static var jp: Font
 static var _ico := {}
 
+## a vow's name without "Vow of": "A Hundred Barrels", "Iron Rain"
+static func vow_name(s: String) -> String:
+	s = s.replace("Vow of the ", "").replace("Vow of ", "")
+	return "A" + s.substr(1) if s.begins_with("a ") else s
+
 static func _font(path: String) -> Font:
 	var f: FontFile = load(path)
 	var sys := SystemFont.new()   # Japanese flourishes come from the system's Mincho / Noto CJK
