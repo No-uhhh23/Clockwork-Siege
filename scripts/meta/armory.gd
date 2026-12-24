@@ -19,6 +19,7 @@ var TEMPER: Dictionary = KsData.table("temper")
 var FIND_AT: Array = KsData.table("armor_find_at")
 const ICO := {"weapon": "odachi", "armor": "m_armor", "helmet": "g_helm", "banner": "g_banner", "boots": "g_boots"}
 var _pw: Variant = null
+var boons := {}   # powers lent for one Boss Run, on top of the gear's (KsBossRun)
 
 func _ready() -> void:
 	Bus.on("saveSwapped", func(_a = null, _b = null, _c = null): _pw = null)
@@ -121,6 +122,7 @@ func power(key: String) -> float:
 				if a.size() > 3:
 					for k in a[3]:
 						P[k] = P.get(k, 0.0) + a[3][k]
+		for k in boons: P[k] = P.get(k, 0.0) + boons[k]
 		_pw = P
 	return float(_pw.get(key, 0.0))
 

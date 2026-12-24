@@ -254,6 +254,10 @@ func title() -> void:
 	m.add_child(_tbtn("x_banners", "Rival Castles", "Send foes at a rival's castle, hold your own", func():
 		if KsNet.co: KsNet.co.leave()   # (hosting ends)
 		KsNet.play_rival(Nb.node("Game"))))
+	var br := KsBossRun.record_of(Save.data)
+	m.add_child(_tbtn("m_boss", "Boss Run", "Best time %s" % Kit.fmt_time(br.time) if br.time > 0.0 else "Ten great engines in a row", func():
+		if KsNet.co: KsNet.co.leave()
+		KsNet.play_boss_run(Nb.node("Game")), "", "%d/%d" % [br.reach, KsBossRun.ORDER.size()] if br.reach else ""))
 	m.add_child(_tbtn("m_rank", "Fight Together", KsNet.co.status() if KsNet.co else "A friend joins you in the campaign", func(): KsLobby.open("", "coop")))
 	m.add_child(_tbtn("m_armory", "Armory & Relics", "", relics))
 	m.add_child(_tbtn("m_codex", "Codex", "", codex, "", "%d/%d" % [seen, KsData.table("enemy_defs").size()]))
@@ -410,7 +414,7 @@ func open_pause() -> void:
 		pic.draw_rect(Rect2(Vector2.ZERO, z), Color(Kit.GOLD, 0.6), false, 2.0))
 	var W := int(M.waves); var wv := int(Nb.v("Battle", "wave", 0))
 	var cap := Kit.vbox(2, [Kit.label("Paused", 18, Kit.GOLD2), Kit.hbox(10, [Kit.icon(MU.ico, MU.col, 30), Kit.label(M.name, 34, Kit.PAPER, Kit.serif_b)]),
-		Kit.label("Rival Castles · wave %d" % KsNet.rival.n if KsNet.rival else "Wave %d of %d" % [wv, W] if wv <= W else "Endless · wave %d" % wv, 20, Color("#e6d6b8"))])
+		Kit.label(KsNet.rival.title() if KsNet.rival else "Wave %d of %d" % [wv, W] if wv <= W else "Endless · wave %d" % wv, 20, Color("#e6d6b8"))])
 	cap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); cap.grow_vertical = Control.GROW_DIRECTION_BEGIN; cap.offset_left = 20; cap.offset_bottom = -14; pic.add_child(cap)
 	v.add_child(pic)
 	var gs := gear_strip(1.45); gs.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(gs)

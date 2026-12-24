@@ -187,6 +187,7 @@ func _kill_env() -> Dictionary:
 const KILLS := 3
 var _late: Array = []; var _n_step := 0; var _n_key := Vector2i(-1, 0)
 func on_kill(e: Variant, src: Variant = null) -> void:
+	if KsNet.rival is KsBossRun: return   # (nothing found in a Boss Run could be kept)
 	var key := Vector2i(Engine.get_process_frames(), _ticks)
 	if key != _n_key: _n_key = key; _n_step = 0
 	_n_step += 1

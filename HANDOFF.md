@@ -1921,6 +1921,19 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
+## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
+A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.
+- It extends `KsRival` and stands in `KsNet.rival`, so what holds for a match holds for it: the campaign's save is laid aside, no feats, dares, ram, build rights or endless. His own level, weapons
+  and gear, a castle of stage 1, no keep to sit in. No gold, loot or experience, because nothing could be kept: only `SAVE.bossrun` {n, reach, time, clean} comes back.
+- An engine's life = `SECS[i]` x what his arm does in a second as the run begins (`power()`: dmg_base x a table of weapon levels; redo `LINES` after rebalancing weapons with `tests/arms_power.gd`).
+  Engines' blows are shares of his health already, and armour under 150 is made up for: a new captain, a middling one and a very strong one take about the same time.
+- Between engines: 25% health, then one of three cards (`CARDS`; powers lent through `Armory.boons`, which sit on top of the gear's). Health back is offered when he lacks 10%. The clock rests.
+- Farther than 11 m from an engine he is shelled (`SHELL`, `_far`): a ring where he is going, a second to get aside. Without it a bow went through untouched. The castle has 5 x its life (`WALL`, `Castle.max_hp`):
+  with 160 two runs in four ended at the gate without a fall.
+- Three falls or a fallen castle end it. An engine beaten without a fall earns its heart (`clean`, a bit each, all runs together). Again starts at once.
+- Simulated (`tests/boss_run_test.gd -- --case=new|mid|high --main=.. --dodge=0..1 --seed=`): never dodging loses at the second; dodging 6 blows in 10 gets to the 3rd, 9th and through; 9 in 10 wins in
+  5:20 to 11:00 (a timid sword is the slowest). Pictures: `tests/boss_run_shots.gd`. Nobody has played it by hand yet.
+
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
 - scripts/ui/paint.gd draws the HUD's plates, framed bars, ribbons and gems from coloured quads (no textures). `Kit.on_world(c)` puts a soft dark

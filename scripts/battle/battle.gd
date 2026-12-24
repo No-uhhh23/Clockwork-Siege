@@ -597,7 +597,7 @@ func defeat(why: Variant = null) -> void:
 ## The captain fell: one heart lost; none left and the map starts over (V6.2 Captain.knockOut's part).
 func lose_heart() -> void:
 	if KsNet.mirror(): KsNet.co.link.say("fell"); return
-	if KsNet.rival and KsNet.rival.on: return   # (a fall costs him time there, not hearts)
+	if KsNet.rival and KsNet.rival.on: KsNet.rival.fell(); return   # (a fall costs him time there, not hearts)
 	if not active or attract or state == "victory" or state == "defeat": return
 	hearts = maxi(0, hearts - 1)
 	stats.falls += 1
