@@ -831,7 +831,8 @@ func knock_out() -> void:
 func respawn() -> void:
 	mode = "idle"; hp = hp_max
 	var Ca := _n("Castle")
-	x = 0.0; z = float(Ca.wall_r()) + 1.4 if Ca and _battle_on() else 5.2   # before the gate (V6.2 put him inside the wall, and he was thrown out a frame later)
+	var at := out_spot(0.0) if Ca and _battle_on() else Vector2(0, 5.2)   # before the gate (V6.2 put him inside the wall, and he was thrown out a frame later)
+	x = at.x; z = at.y
 	y = floor_at(x, z); yaw = 0.0; move._p_t = -1.0
 	if rig: rig.g.visible = true
 	fx(&"ring", [x, y + 0.2, z, 3, [3, 2.4, 1], 0.6])
@@ -2228,6 +2229,15 @@ func land_castle(L: Dictionary) -> void:
 	if H and H.has_method("select") and Ca: H.select("castle")
 	Bus.emit("villageIn")
 
+## clear ground outside the castle on side a, far enough from the wall that the eye fits behind him (a tower may stand right there)
+func out_spot(a: float) -> Vector2:
+	var r := _out_r()
+	for i in 9:
+		var aa: float = a + (0.0 if i == 0 else (1.0 if i % 2 else -1.0) * ceili(i / 2.0) * 0.12)
+		var p := Vector2(sin(aa), cos(aa)) * r
+		if not towers().any(func(t): return Vector2(float(ev(t, "x")) - p.x, float(ev(t, "z")) - p.y).length() < 3.2): return p
+	return Vector2(sin(a), cos(a)) * r
+
 ## batch 42 (Noah #13): out of the castle at once, just outside the wall on the side he came in from, facing out, in control
 func pop_out() -> bool:
 	var Pz := _n("Possess"); var K := _n("Keep")
@@ -2236,18 +2246,9 @@ func pop_out() -> bool:
 	if _n("Battle").get("state") in ["victory", "defeat"]: return false
 	var a = castle_from
 	if a == null: a = cam_yaw
-	var r := _out_r()
-	var bx := sin(a) * r; var bz := cos(a) * r
-	var W := _n("World")
-	for i in 9:   # clear ground near that side (a tower may stand right there)
-		var aa: float = a + (0.0 if i == 0 else (1.0 if i % 2 else -1.0) * ceili(i / 2.0) * 0.12)
-		var px := sin(aa) * r; var pz := cos(aa) * r
-		var ok := true
-		for t in towers():
-			if Vector2(float(ev(t, "x")) - px, float(ev(t, "z")) - pz).length() < 3.2: ok = false; break
-		if ok: bx = px; bz = pz; break
+	var at := out_spot(a)
 	glide(0.35)
-	x = bx; z = bz; y = floor_at(bx, bz); vy = 0.0; air = false
+	x = at.x; z = at.y; y = floor_at(x, z); vy = 0.0; air = false
 	mode = "idle"; leap = {}; in_tower = null; act = null
 	yaw = a; vyaw = a
 	rig.g.visible = true
