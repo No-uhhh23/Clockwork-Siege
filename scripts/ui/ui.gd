@@ -1074,7 +1074,7 @@ func _card(c: Dictionary, i: int) -> Button:
 	var nm := Kit.hbox(8, [Up.text(c.get("name", ""), 24, Kit.PAPER, true)])
 	if c.get("jp"): nm.add_child(Kit.label(c.jp, 17, col, Kit.jp))
 	v.add_child(nm)
-	if c.get("tag"): v.add_child(Up.para(c.tag, 17, col.lightened(0.25)))
+	if c.get("tag") and c.tag != c.get("desc"): v.add_child(Up.para(c.tag, 17, col.lightened(0.25)))
 	var d := Up.para(c.get("desc", ""), 17, Color("#d2c6ae"))
 	v.add_child(d)
 	# what it does to the numbers, and what it can become: both stand at the foot of the card, so the cards compare line by line
