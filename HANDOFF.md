@@ -1892,7 +1892,7 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
 Noah asked for rounds of improvements that make the first hour more fun, each checked by a critic. Round 1:
 - **What comes next** (`scripts/hud/next_wave.gd`, `Hud.ahead`): in the break, up to five kinds of the coming wave stand over the drum, great ones first (red edge), flyers with
-  a blue mark, with counts; a kind he has not met (`Save.data.codex.enemies`) is a dark shape. Red arrowheads on the minimap's rim show the sides they come from
+  a blue mark, with counts; a kind he has not met (`Save.data.codex.enemies`, filled by `FoeIntro.met` as a foe spawns; until Dec 24 nothing filled it) is a dark shape. Red arrowheads on the minimap's rim show the sides they come from
   (`minimap.gd _ahead`). Pictures come from one atlas (`tools/ui/foe_atlas.gd`, run it again when a foe's model changes): nothing loads in a break.
 - **Early call**: "now: +58 gold" on the drum, only after he has found out by himself that calling early pays (`tutorial.earlyCall`; the first time a note says it). `Battle.early_gold()`.
 - **Streak** (`scripts/game/feats.gd`, `Game.feats`): his own kills, on foot and in a tower's seat, no more than 1.5 s of battle time apart. At 10, 25, 50, 100 (then every
