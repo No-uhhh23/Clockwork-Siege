@@ -2118,3 +2118,5 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Wall sections that fall within 20 s share one "The wall is breached" title (`Walls.open`, `s_told`).
 - `Hud._make_room`: a title stands under the boss bars, the goal line and a told message, never on them; the small key hint stands over the drum's button.
 - Test with pictures: `tests/relic_home_test.gd` (`-- --out=DIR`).
+- Closing the Forge with Esc or Space was a script error (it asked its viewport after it had left the tree), which stops a game started from the editor. Mark a key as handled
+  before anything that may take the node away. `tests/forge_keys_test.gd`.
