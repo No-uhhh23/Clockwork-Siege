@@ -20,6 +20,7 @@ var _gain_t := -9.0
 var _ft := 0.0
 var _t := 0.0
 var _flash_mat: ShaderMaterial
+var loss := {}   # share of each life lost in about the last half second
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 8)
@@ -66,6 +67,7 @@ func set_row(k: String, show: bool, v: float, mx: float, label: String) -> void:
 	if p != null and p.key == key: return
 	R.n.text = label
 	R.low = f < 0.3
+	if p != null and f < p.f: loss[k] = float(loss.get(k, 0.0)) + p.f - f
 	if p != null and f < p.f - 0.004: hurt(k, p.f - f)
 	if p == null or f > R.ghost: R.ghost = f
 	R.hold = 0.25
@@ -75,14 +77,18 @@ func set_row(k: String, show: bool, v: float, mx: float, label: String) -> void:
 func hurt(k: String, amt: float) -> void:
 	rows[k].hit = 0.38
 	if k == "twr": Nb.do("Sfx", "play", ["towerHurt", {"possessed": true, "amt": amt}])
-	if k == "cas" and Nb.v("Hud", "field", false): pulse("cas")
-	if k == "you": pulse("you")
+	if k == "cas" and Nb.v("Hud", "field", false): pulse("cas", force(loss.get(k, amt), is_low(k)))
+	if k == "you": pulse("you", force(loss.get(k, amt), is_low(k)))
 
-func pulse(kind: String) -> void:
-	if Save.settings().get("reduceFlash", false) or flash == null: return
+func is_low(k: String) -> bool: return bool(rows[k].low)
+## how strong the edge glows for the share of the life lost in the last moments: a scratch a fifth, a tenth of his life the whole of it
+static func force(amt: float, low: bool) -> float: return maxf(0.7 if low else 0.0, clampf(0.17 + amt * 8.3, 0.2, 1.0))
+
+func pulse(kind: String, k := 1.0) -> void:
+	if Save.settings().get("reduceFlash", false) or flash == null or k < flash.modulate.a: return   # (a stronger one is still fading)
 	_flash_mat.set_shader_parameter("col", Color(0.86, 0.08, 0.04, 0.6) if kind == "you" else Color(1, 0.43, 0.08, 0.5))
 	_flash_mat.set_shader_parameter("inner", 0.45 if kind == "you" else 0.55)
-	flash.modulate.a = 1.0; _ft = 0.09
+	flash.modulate.a = k; _ft = 0.09
 
 func heart_lost() -> void:
 	_lost_t = _t; _hn = -1
@@ -120,6 +126,7 @@ static func hp_txt(v: float, mx: float) -> String:
 
 func update(dt: float) -> void:
 	_t += dt
+	for k in loss: loss[k] *= exp(-dt / 0.5)
 	if flash:
 		_ft -= dt
 		if _ft <= 0.0: flash.modulate.a = maxf(0.0, flash.modulate.a - dt / 0.6)
