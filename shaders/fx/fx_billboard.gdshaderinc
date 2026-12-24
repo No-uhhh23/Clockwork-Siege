@@ -18,6 +18,7 @@ varying vec3 v_sun;   // toward the sun, turned the way the billow is turned
 #endif
 uniform sampler2D tex : filter_linear_mipmap, repeat_disable;
 uniform float now = 0.0;
+uniform float most = 100.0;   // no wider than this share of its distance: a mote close by stays a point of light
 uniform int mode = 0;   // 1 = flat (lies on the ground), 2 = fire, 4 = smoke (each has its own shader)
 varying vec4 v_col;
 varying vec2 v_uv;
@@ -61,6 +62,7 @@ void vertex() {
 #endif
 				}
 			}
+			if (size > most * -mv.z) size = most * max(0.1, -mv.z);
 			mv.xy += q * size;
 			float D = max(0.1, -mv.z);   // never let a particle smother the view
 			v_col.a *= smoothstep(0.8, 3.5, D) * (1.0 - smoothstep(0.7, 1.6, size / D));
