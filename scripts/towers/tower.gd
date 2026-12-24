@@ -585,6 +585,7 @@ func update(dt: float) -> void:
 		if randf() < dt * 4: KsU.fx(&"smoke", [x, y + _top() + 1, z, 1, 1.2, [0.2, 0.2, 0.2], 0.5, 1.4, 1])
 		if kind == "hook": _chain_saw().step(self, null, 0.0, true)   # batch 32: a jammed chain engine still shows its chain (stopped)
 		if kind != "units": animate(dt); return
+	if fx.get("burnSpread"): _spread_fire(dt)
 	if kind == "units": KsU.call_sys("Units", &"update_tower", [self, dt]); update_aura_pulse(dt); animate(dt); return
 	if kind == "traps":
 		update_traps(dt)
@@ -1583,6 +1584,27 @@ func animate(dt: float) -> void:
 		if _heat != _heat0 or m != _mat0: _heat0 = _heat; m.set_shader_parameter("heat", _heat)
 		_mat0 = m
 	if vow: vow_aura(dt)
+
+## Vow of Hellfire: a foe this tower set alight passes the fire on to those beside it, a few at a time
+const FIRE_N := 10   # newly lit in one go
+var _fire_t := 0.0
+func _spread_fire(dt: float) -> void:
+	_fire_t -= dt
+	if _fire_t > 0: return
+	var S: Dictionary = fx.burnSpread; _fire_t = float(S.every)
+	var C := KsU.combat(); var left := FIRE_N; var dps := float(st.dmg) * dmg_mul() * 0.12
+	for e in C.near(x, z, range_() + 10.0):
+		if left <= 0: return
+		if KsU.f(e, &"burn_t") <= 0.0 or not is_same(KsU.g(e, &"burn_src"), self): continue
+		for o in C.near(e.x, e.z, float(S.r)):
+			if KsU.f(o, &"burn_t") > 0.0 or not KsU.alive(o): continue
+			C.burn(o, dps, 2.0, self); left -= 1
+			if KsU.spend(0.5):
+				var ey: float = e.y + KsU.center(e); var oy: float = o.y + KsU.center(o)
+				for q in 4:   # flames leap across
+					var w := (q + 1) / 4.0
+					KsU.fx(&"fire", [lerpf(e.x, o.x, w), lerpf(ey, oy, w) + sin(w * PI) * 0.8, lerpf(e.z, o.z, w), 2, 0.55 + 0.25 * w, 0.4 + 0.25 * w])
+			if left <= 0: return
 
 ## drum pulse and the vow assassin (barracks war drums; V6.2 updateAuraPulse; the haste aura is Towers.update's pre-pass)
 var pulse_t := 0.0; var assassin_t := 0.0; var aura_fx2 := 0.0
