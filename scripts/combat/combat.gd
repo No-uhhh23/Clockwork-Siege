@@ -834,6 +834,8 @@ func head_fx(e: Variant, hx: float, hy: float, hz: float, his := false) -> void:
 func knock(e: Variant, m: float) -> void:
 	if KsNet.co: KsNet.co.on_shove("knock", e, m)
 	if KsU.g(e, &"boss", false) or m <= 0: return
+	# at the end of the country the captain can go no farther: a foe struck back there would only stand out of his reach
+	if Vector2(KsU.f(e, &"x"), KsU.f(e, &"z")).length() > float(World.PLAY.roam) - 2.0: return
 	var sz := KsU.size(e)
 	var k := m * (1.4 if sz == "XS" else 1.2 if sz == "S" else 0.8 if sz == "M" else 0.45 if sz == "L" else 0.2) / (1 + KsU.f(e, &"kb_heat") * 0.6)
 	KsU.s(e, &"kb_heat", KsU.f(e, &"kb_heat") + 1)

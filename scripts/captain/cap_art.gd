@@ -77,12 +77,17 @@ func fling(e, dx: float, dz: float, dist: float, h: float, o := {}) -> bool:
 		return false
 	var k: float = FLING_K.get(sz, 0.0)
 	if k <= 0.0 or e.boss or e.warlord or e.brute or e.titan or e.heart_boss or e.kite or e.train or e.in_hole or e.fl_t > 0.0 or is_nan(e.tx) or e.path == null: return false
+	var W: Node = C._n("World")
+	var out_by: float = Vector2(e.x, e.z).length() - float(W.PLAY.roam) if W and "PLAY" in W else -INF
+	if out_by > 0.0 and not o.get("kill", false): return false   # beyond the end of the country it keeps walking: thrown again and again it would never come in
 	if e.blocker: e.blocker.release(e); e.blocker = null
 	var D := dist * k
 	var hh := maxf(0.35, h * sqrt(k))
 	var T := 2.0 * sqrt(2.0 * hh / 24.0) + 0.06
 	e.em_x = e.x; e.em_y = e.y; e.em_z = e.z; e.em_t = 0.0; e.em_d = T; e.em_h = hh
-	e.s = clampf(e.s + (dx * e.tx + dz * e.tz) * D, 0.0, maxf(0.5, e.path.L - e.wall_off - 3.0))
+	var back: float = (dx * e.tx + dz * e.tz) * D
+	if back < 0.0 and not o.get("kill", false): back = maxf(back, minf(0.0, out_by + 2.0))   # it comes down inside the country, where he can follow
+	e.s = clampf(e.s + back, 0.0, maxf(0.5, e.path.L - e.wall_off - 3.0))
 	# how far the crowd had pushed it aside goes into its own lane: left in e.sep it is out of range beside the new one, and Crowd.shove put it back at once (2 to 4 m)
 	e.lane0 = clampf(e.lane0 + e.sep + (-dx * e.tz + dz * e.tx) * D, -2.6 - 6.0, 2.6 + 6.0); e.sep = 0.0
 	e.fl_t = T; e.fl_d = T
