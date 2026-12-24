@@ -18,11 +18,11 @@ const SPEED := 5.0       # m/s: he runs 10
 const LIFE := 14.0       # of his bare blow (Captain.dmg_base): a few good hits
 const PAY := 0.4         # the heap: of the gold the last wave brought
 const PAY_MIN := 40
-const COINS := 14
+const COINS := 24
 const TRAIL := 0.012     # of the heap's worth, once a second while it runs
 const SLIP := 14.0       # m before the outermost wall it is gone
 
-var on := false          # not let out yet: its looks are being worked on (Dec 24). Tests switch it
+var on := true           # tests compare battles without it
 var e: Foe = null        # the one on the field
 var pay := 0
 var broken := 0          # tests
@@ -32,6 +32,7 @@ var _gold0 := 0.0
 var _earned := 0.0
 var _drip := 0.0
 var _glint := 0.0
+var shine: MultiMeshInstance3D = null   # its light (scripts/fx/ram_shine.gd)
 
 func _init() -> void:
 	var d: Dictionary = Enemies.def_of(AS).duplicate(true)
@@ -39,7 +40,10 @@ func _init() -> void:
 	Enemies.defs[ID] = d   # (not in the foes' table: no codex page, no wave picks it)
 	Bus.on("battleStart", func(_a = null, _b = null, _c = null):
 		e = null; _due = -1.0; _gold0 = _gold(); _earned = 0.0
-		if not Battle.attract: Enemies._kind(ID))
+		if not Battle.attract:
+			Enemies._kind(ID)
+			if shine == null: shine = load("res://scripts/fx/ram_shine.gd").new(); FX.add_child(shine)
+			shine.warm())
 	Bus.on("waveStart", func(w = null, _b = null, _c = null):
 		_gold0 = _gold(); _due = WAIT if (w is int or w is float) and _wave(int(w)) else -1.0)
 	Bus.on("waveClear", func(_w = null, _b = null, _c = null): _earned = _gold() - _gold0; _due = -1.0)
@@ -63,7 +67,8 @@ func step(dt: float) -> void:
 	if _drip <= 0.0:
 		_drip += 1.0; Loot.drop_coins(e.x, e.y + 0.8, e.z, maxf(1.0, pay * TRAIL), 1)
 	if _glint <= 0.0:
-		_glint += 0.12; KsU.fx(&"sparks", [e.x, e.y + 0.9, e.z, 1, 2.0, [4.0, 2.8, 0.8], 0.5, 0.07])
+		_glint += 0.075
+		if shine: shine.glitter(Vector3(e.x + randf_range(-0.7, 0.7), e.y + randf_range(0.4, 2.2), e.z + randf_range(-0.7, 0.7)), Vector3(0, 0.5, 0))
 	if KsNet.co and KsNet.co.in_it: return
 	if e.s > e.path.L - (Castle.outer_r() - Castle.R_WALL) - SLIP:
 		if KsNet.co and KsNet.co.live: KsNet.co.slip(e)
@@ -79,6 +84,7 @@ func let_out() -> void:
 func _out(f: Foe) -> void:
 	e = f; f.smoke = true; f.ignore_block = true; f.wave_idx = Battle.wave
 	pay = maxi(PAY_MIN, roundi(_earned * PAY)); _drip = 1.0; _glint = 0.0
+	if shine: shine.foe = f
 	KsU.sfx("drum", {"possessed": true, "gainK": 0.6})
 	var T: Dictionary = Save.data.tutorial
 	Nb.do("Hud", "toast", ["A golden ram is loose" if T.get("goldRam") else "A golden ram is loose. Break it before it slips away", "gold"])
@@ -88,7 +94,8 @@ func _burst(f: Foe) -> void:
 	if f != e: return
 	e = null; broken += 1
 	var y := f.y + 0.8
-	Loot.drop_coins(f.x, y, f.z, pay, COINS)
+	Loot.fountain(f.x, y, f.z, pay, COINS)
+	if shine: shine.burst(Vector3(f.x, y, f.z))
 	KsU.fx(&"sparks", [f.x, y, f.z, 26, 7.0, [4.0, 2.8, 0.8], 0.7, 0.1]); KsU.fx(&"ring", [f.x, f.y + 0.2, f.z, 3.0, [2.4, 1.7, 0.5], 0.45])
 	KsU.sfx("drum", {"possessed": true, "gainK": 0.9}); Bus.emit("goldRam", pay)
 
