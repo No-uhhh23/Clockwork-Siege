@@ -1557,6 +1557,28 @@ func see_through(on: bool) -> void:
 	var m: Variant = model.get("mat")
 	if m and m.shader in [SHADER, INSIDE]: m.shader = INSIDE if on else SHADER
 
+## dissolved by k, because the captain stands behind it (Captain._see_past); 0 = whole again; -1 = Possess has it now
+func ghost(k: float) -> void:
+	var m: Variant = model.get("mat")
+	if not m or not m.shader in [SHADER, INSIDE]: return
+	if k > 0.0:
+		if m.shader != INSIDE: m.shader = INSIDE; m.set_shader_parameter("clear_r", 0.001)
+		m.set_shader_parameter("fade", k)
+	else:
+		m.set_shader_parameter("clear_r", 0.1); m.set_shader_parameter("fade", 0.0)
+		if k == 0.0: m.shader = SHADER
+
+var _reach := [null, 0.0]
+## how far its walls and roofs stand out from its middle (m)
+func reach() -> float:
+	if _reach[0] != model.root:
+		var r := 2.9
+		for mi: MeshInstance3D in (model.root as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var b := mi.global_transform * mi.get_aabb()
+			r = maxf(r, maxf(maxf(b.end.x - x, x - b.position.x), maxf(b.end.z - z, z - b.position.z)))
+		_reach = [model.root, minf(r, 6.5)]
+	return _reach[1]
+
 func set_possessed(on: bool) -> void:
 	possessed = on
 	see_through(on and (branch != "A" or remote))

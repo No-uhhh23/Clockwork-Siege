@@ -2124,3 +2124,6 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Burnt ground was a black hole in the lawn, worst from wave 14 on when fire troops come in: `ground_mark.gdshader` (char tint only) and `ks_ground.gdshader` now draw char
   with pale ash, patches of earth and a straw rim taken from the ground's own brightness, so it holds in snow and on the ember slopes too.
 - Gear upgrades he holds and can use stand beside his level ("3 gear upgrades [U]") until they are spent (`foot_hud.gd _to_spend`); `tests/gear_hint_test.gd`.
+- Leading a squad from an upgraded barracks showed its roof and lanterns instead of the captain. A tower between the eye and him now dissolves and comes back
+  (`Captain._see_past`, `Tower.ghost`, `Tower.reach`; the same shader as inside a tower). Leading a squad, the eye keeps its distance instead of being pushed up to his back.
+  On foot too. `tests/see_past_test.gd` (every barracks form). His own soldiers can still stand in the way (the Colossus squad).
