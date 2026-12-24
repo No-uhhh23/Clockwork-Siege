@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 2                # raise it when the messages change: two different games must not meet
+const PROTO := 3                # raise it when the messages change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
@@ -405,6 +405,7 @@ func _fits(what: String, d: Variant) -> bool:
 				"raise", "upgrade", "reset", "mode": return A.size() == 2 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size() and A[1] is String
 				"enhance", "repair", "god": return A.size() == 1 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size()
 				"spend": return A.size() == 1 and _num(A[0])
+				"dare": return A.size() == 3 and A[0] is String and A[1] is int and A[2] is int
 			return d[0] in ["drum", "walls"]
 	return true
 
@@ -433,7 +434,7 @@ func _on_said(what: String, d: Variant) -> void:
 			for e in Enemies.list: if e.alive: _births.append(_card(e))
 			if Battle.state == "wave": link.say("wave", [Battle.wave, Battle.wave_data])
 			else: link.say("prep", [Battle.wave + 1, Battle.next_wave])
-			_flush()
+			_flush(); link.say("dare", Game.dares.state())
 			_said_castle = 0; _said_walls = []; _begun = true
 			Hud.toast("An ally stands beside you")
 		"pause": paused_him = bool(d)
@@ -478,6 +479,7 @@ func _do(what: String, a: Array) -> void:
 		"god": if t != null: Towers.ascend_god(t)
 		"reset": if t != null and not taken(t) and t != Possess.active: UI.tw.reset_tower(t, a[1])
 		"mode": if t != null and a[1] in UI.tw.TARGET_MODES: t.mode = str(a[1]); t.mode_set = true; t.target = null
+		"dare": Game.dares.step_of(a[0], a[1], a[2])
 		"spend": Loot.gold = maxf(0.0, Loot.gold - maxf(0.0, a[0]))
 	_rec_t = 0.0
 
@@ -522,6 +524,8 @@ func _tell(what: String, d: Variant) -> void:
 				if (d[0] - 1) % 5 == 0: Loot.owe("arms")
 				Loot.lay_owed(); _bank()
 			Bus.emit("prep", d[0], d[1], Battle.between_t)
+		"dare": Game.dares.show(d)
+		"held": Game.feats.host_paid = int(d)
 		"towers": _towers(d)
 		"castle":
 			Castle.sim_p = d; Castle.recalc()

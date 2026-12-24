@@ -1908,6 +1908,9 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   he fights: foes from inside a tower, from 3 different towers, with a jump attack, 3 parries, or (never twice running) help bring down a giant when one comes (a quarter of its life by his own hand, or the last blow). Only what he can do
   with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.
   One voice at a time: hidden while First Steps, a tip or the goal line speaks. Add one: a line in DARES, ORDER, `can()`, `_offer`'s need and `_broke`. Test: `tests/dares_test.gd` (`--out=` takes pictures in a window).
+  Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
+  right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). A friend's kill that ends the wave comes too late for the dare. Neither runs in
+  Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.

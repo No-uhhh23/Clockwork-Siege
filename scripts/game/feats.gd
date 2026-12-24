@@ -20,6 +20,7 @@ var best := 0         # the wave's longest
 var mine := 0         # foes he broke this wave
 var last_t := -99.0
 var next_mark := 0
+var host_paid := 0    # co-op friend: what the host paid for an untouched castle
 var kills0 := 0; var batter0 := 0.0; var gold0 := 0.0
 
 func _init() -> void:
@@ -29,7 +30,7 @@ func _init() -> void:
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): _wave_new())
 	Bus.on("waveClear", func(w = null, _b = null, _c = null): _held(int(w) if w is int or w is float else 0))
 
-func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start and Battle.state != "victory" and Battle.state != "defeat"
+func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start and KsNet.rival == null and Battle.state != "victory" and Battle.state != "defeat"
 
 func live() -> int: return n if Battle.total_time - last_t <= GAP else 0
 func left() -> float: return clampf(1.0 - (Battle.total_time - last_t) / GAP, 0.0, 1.0)
@@ -70,6 +71,7 @@ func _was_last() -> bool:
 	return not (Frac.owed > 0)
 
 func _wave_new() -> void:
+	host_paid = 0
 	best = live(); mine = 0
 	var S: Dictionary = Battle.stats
 	kills0 = int(S.get("kills", 0)); batter0 = float(S.get("batter", 0.0)); gold0 = float(S.get("gold", 0.0))
@@ -80,8 +82,13 @@ func _held(w: int) -> void:
 	var all := int(S.get("kills", 0)) - kills0
 	if all <= 0: return
 	var bits: Array = ["You broke %d of %d foes" % [mini(mine, all), all]]
-	if float(S.get("batter", 0.0)) <= batter0:
-		var g := roundi((float(S.get("gold", 0.0)) - gold0) * HELD_GOLD)
-		if g > 0: Loot.add_gold(g, 0, 0, true); bits.append("[color=#ffd27a]castle untouched, +%d gold[/color]" % g)
+	var friend: bool = KsNet.co != null and KsNet.co.in_it   # one purse for two: the host judges and pays, and tells the friend how much (KsCoop "held")
+	var g := host_paid
+	if not friend: g = roundi((float(S.get("gold", 0.0)) - gold0) * HELD_GOLD) if float(S.get("batter", 0.0)) <= batter0 else 0
+	if g > 0:
+		if not friend:
+			Loot.add_gold(g, 0, 0, true)
+			if KsNet.co and KsNet.co.live: KsNet.co.link.say("held", g)
+		bits.append("[color=#ffd27a]castle untouched, +%d gold[/color]" % g)
 	if not Battle.free and w >= Battle.waves_total(): return   # the victory screen says it all
 	Nb.do("Hud", "wave_held", [w, " · ".join(bits)])
