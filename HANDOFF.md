@@ -1914,7 +1914,7 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
   right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). With two captains the dare stays open 1.5 s after the wave (`LATE`), so a friend's blow that ends it still counts. Neither runs in
   Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
-- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
+- **(Switched off in `gold_ram.gd` `on` until its looks reach the critic's 9.)** **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
   coin a second, and bursts into 14 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
   (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
   Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says

@@ -22,7 +22,7 @@ const COINS := 14
 const TRAIL := 0.012     # of the heap's worth, once a second while it runs
 const SLIP := 14.0       # m before the outermost wall it is gone
 
-var on := true           # tests compare battles without it
+var on := false          # not let out yet: its looks are being worked on (Dec 24). Tests switch it
 var e: Foe = null        # the one on the field
 var pay := 0
 var broken := 0          # tests

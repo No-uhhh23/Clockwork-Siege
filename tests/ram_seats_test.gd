@@ -54,7 +54,7 @@ func _init() -> void:
 		await process_frame
 		if B.active and not B.attract and C.ctl: break
 	if out != "": RenderingServer.render_loop_enabled = false   # drawn only for the pictures
-	var R: RefCounted = G.gold_ram; B.gate_max = 1e9; B.gate = 1e9; var part := [0, 1]
+	var R: RefCounted = G.gold_ram; R.on = true; B.gate_max = 1e9; B.gate = 1e9; var part := [0, 1]
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--part="): part = [int(a.substr(7).get_slice("/", 0)), int(a.get_slice("/", 1))]
 	var plots: Array = root.get_node("World").plots; var at := [null, 0, 0.0, 1e9]   # the place nearest to a road, and where
 	for p in plots:

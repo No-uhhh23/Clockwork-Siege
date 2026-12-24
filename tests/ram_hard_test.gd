@@ -42,7 +42,7 @@ func _init() -> void:
 		await process_frame
 		if B.active and not B.attract and C.ctl: break
 	if out != "": RenderingServer.render_loop_enabled = false   # drawn only for the pictures
-	var R: RefCounted = G.gold_ram; var KD := root.get_node("KsData"); var V: Dictionary = KD.table("vows"); var ids := V.keys(); var plots: Array = root.get_node("World").plots
+	var R: RefCounted = G.gold_ram; R.on = true; var KD := root.get_node("KsData"); var V: Dictionary = KD.table("vows"); var ids := V.keys(); var plots: Array = root.get_node("World").plots
 	B.gate_max = 1e9; B.gate = 1e9
 	for i in 8: T.build(plots[i], P.form_path(V[ids[i * 9 + 2]].form))
 	await fr(20)

@@ -42,7 +42,7 @@ func _init() -> void:
 		await process_frame
 		if B.active and not B.attract and C.ctl: break
 	if out != "": RenderingServer.render_loop_enabled = false   # drawn only for the pictures
-	var R: RefCounted = G.gold_ram
+	var R: RefCounted = G.gold_ram; R.on = true
 	B.gate_max = 1e7; B.gate = 1e7
 	# when it comes
 	var on := range(1, 51).filter(func(w): return R._wave(w)); ok(on[0] == 5 and on.all(func(w): return w % 2 == 1 and w < 50), "waves %s" % [on])
