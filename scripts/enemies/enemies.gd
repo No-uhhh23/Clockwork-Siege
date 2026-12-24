@@ -897,6 +897,7 @@ func kill(e: Foe, src: Variant = null, opts: Dictionary = {}) -> void:
 			var L: Dictionary = fr.lie(e)
 			var S := Foe.new(); S.def = e.def; S.id = e.id; S.x = L.x; S.y = e.y; S.z = L.z; S.path = e.path; S.s = e.s; S.lane = e.lane
 			S.hp_mul = e.hp_mul; S.spd_mul = e.spd_mul; S.scale = e.scale
+			S.in_hole = e.in_hole; S.past_outer = e.past_outer; S.hole_k = e.hole_k
 			_spill_q.append({"t": sim_t + float(G[1]), "S": S, "d": d}); fr.owed = _spill_q.size(); fr.owed_t = 0.0
 	Bus.emit("foeDeath", e, src)
 

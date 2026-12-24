@@ -15,6 +15,8 @@ const TOWER_HALF := {"A": 2.15, "B": 2.05, "C": 2.08}   # V6.2 TART.half: half t
 const PAD_R := 2.82
 const STEP_UP := 0.65     # the ledge he walks up without a jump
 const SOFT_EDGE := 14.0   # m before the end of the country over which it slows him
+const STEEP := 0.6        # the steepest bank a long step follows, up or down (rise over run)
+const HANGS := 2.5
 const SHOVE := 11.0       # m/s: how fast something he is deep inside of moves him out
 
 var C
@@ -36,7 +38,7 @@ func step(dt: float) -> void:
 	var most := 14.0 if C.act != null and C.act.kind in DASHES else 3.0
 	if d.length() > most: from = to; d = Vector2.ZERO   # put there by something else
 	_edge(from, to, d)
-	to = Vector2(C.x, C.z); d = to - from
+	to = Vector2(C.x, C.z); d = _climb(from, to)
 	var n := clampi(ceili(d.length() / PIECE), 1, 24)
 	C.x = from.x; C.z = from.y
 	_soft = false
@@ -56,6 +58,14 @@ func step(dt: float) -> void:
 		_slide(Vector2(C.x, C.z) - a)
 		C._wall_solid(maxf(0.0, (SHOVE * dt - d.dot(c)) / n))   # (slides him by itself)
 	_p = Vector2(C.x, C.z); _p_t = C.sim_t
+
+## a long step (a dash, an automaton's charge) up a very steep bank gets less far: he climbs it, he does not shoot up it
+func _climb(from: Vector2, to: Vector2) -> Vector2:
+	var d := to - from; var l := d.length()
+	if l < 0.5: return d
+	var up := _land_at(to.x, to.y)
+	up = minf(up - _land_at(from.x, from.y), up - C.y + 0.3)   # (one he jumps over does not slow him)
+	return d * maxf(0.3, STEEP * l / up) if up > STEEP * l else d
 
 ## the same for what his act moved him by after step() in this frame
 func settle(dt: float) -> void:
@@ -201,6 +211,9 @@ func floor_at(px: float, pz: float, y: float) -> float:
 		g = W.height(px, pz)
 		var w: float = W.water_at(px, pz) if W.water_y > -50.0 and g < W.water_y else -99.0
 		if w > g: g = maxf(g, w - deep)
+	if b == null and g > y + 0.6 and W.water_y > -50.0:   # far out some rivers run on level over a hollow, up to 25 m above the land: he walks below, no river is really deeper than 1.4 m
+		var land: float = W.height(px, pz)
+		if g > land + 1.0 and W.water_at(px, pz) - land > HANGS and W.bridge_at(px, pz, 0.4) == null: g = land
 	var pt: float = W.pad_top_at(px, pz)
 	on_pad = pt > g and y >= pt - STEP_UP
 	if on_pad: g = pt
@@ -218,12 +231,13 @@ func _land_at(px: float, pz: float) -> float:
 func height(dt: float) -> float:
 	var gy := floor_at(C.x, C.z, C.y)
 	var run := Vector2(C.x - _hx, C.z - _hz).length()   # the ground covered: a dash up a slope too, not only his run
-	if run > 3.0: run = 0.0   # (put somewhere else)
+	var put := run > 3.0   # somewhere else
+	if put: run = 0.0
 	var was := _land_at(_hx, _hz) if run > 0.5 else INF
 	_hx = C.x; _hz = C.z
 	if not C.air:
-		if C.y - gy <= maxf(0.45, minf(run * 0.6, was - _land() + 0.2)):   # up a step or down a slope: his feet stay on it (a dash off a ledge or a very steep bank falls: it dropped him 2 m in one step)
-			C.y = move_toward(C.y, gy, maxf(6.0 * dt, run * 1.1)) if absf(gy - C.y) < 2.0 else gy   # (a ledge is climbed in a few frames, not in one)
+		if C.y - gy <= maxf(0.45, minf(minf(run * STEEP, 1.0), was - _land() + 0.2)):   # up a step or down a slope: his feet stay on it (a dash off a ledge or a very steep bank falls: it dropped him 2 m in one step)
+			C.y = move_toward(C.y, gy, maxf(6.0 * dt, run * 1.1)) if not put else gy   # (a ledge is climbed in a few frames, not in one, however high)
 			C.y = maxf(C.y, minf(gy, _land()) - 0.3)   # on the steepest banks never deeper than his ankles
 			C.vy = 0.0
 			return 0.0

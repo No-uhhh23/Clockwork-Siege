@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -347,18 +347,40 @@ func t_breach() -> void:   # what splits open inside a breach goes on from there
 	var e = _foe(id, W.paths[0].L - 2.0); e.in_hole = true; e.past_outer = true; e.hole_k = 1.0
 	var had: Array = E.list.duplicate(); E.spill_kids(e, e.def); var kids: Array = E.list.filter(func(q): return not had.has(q))
 	ok(kids.size() > 0 and kids.all(func(q): return q.in_hole and q.past_outer), "the little ones of a %s that split inside a breach stay inside (%d)" % [id, kids.size()])
+	E.clear(); var n := 0; var bad := 0; var lost := 0   # a great one falls over first, and what comes out of it stands where it stood: before the wall or in the breach
+	for k in E.defs:
+		var d: Dictionary = E.defs[k]
+		if not d.get("split") or not (str(d.get("size")) in ["L", "XL"]) or (d.get("traits") is Dictionary and d.traits.get("kite")): continue
+		for hole in [false, true]:
+			for a in 2:
+				E.clear(); B.state = "wave"; B.gate = B.gate_max
+				var g = _foe(k, W.paths[a % W.paths.size()].L - 6.0)
+				for i in 120:
+					_sim(1); if g.at_wall: break
+				if hole: g.in_hole = true; g.past_outer = true
+				var was: Array = E.list.duplicate(); E.damage(g, 1e12, "true", null)
+				for i in 150:
+					var c: Array = E.list.filter(func(q): return not was.has(q))
+					if c.size():
+						for q in c:
+							n += 1
+							if hole and not q.in_hole: lost += 1
+							if not hole and Vector2(q.x, q.z).length() < Cs.wall_r(): bad += 1
+						break
+					_sim(1)
+	ok(n > 10 and bad == 0 and lost == 0, "great foes that fall at the wall: %d little ones, %d behind the wall, %d forgot they were in a breach" % [n, bad, lost])
 	E.clear()
 
-func t_ledge() -> void:   # a dodge off a boulder or down the steepest hills: he falls, he is not set down at once (a ram's longest step is 1.75 m, CapMove follows a slope to 0.6 of it: 1.05)
+func t_ledge() -> void:   # a dodge off a boulder, up or down the steepest hills: he falls, he is not set down at once (a ram's longest step is 1.75 m, CapMove follows a slope to 0.6 of it: 1.05)
 	E.clear(); C.arms.set_main(C, "blade", 0); var worst := 0.0; var n := 0   # (on foot and as an automaton, whose ram covers 1.5 m a step)
 	var tops := []
 	for s in W.solids._g.values():
 		for o in s: if o[8] and o[7] > 1.2 and o[2] > 0.8 and not tops.has(o): tops.append(o)
 	for o in tops.slice(0, 12):
 		for k in 4: worst = maxf(worst, _dive(o[0], o[1], k * TAU / 4.0, o[6] + o[7])); n += 1
-	for r: float in [100.0, 125.0, 145.0]:
-		for k in 24: worst = maxf(worst, _dive(sin(k * TAU / 24.0) * r, cos(k * TAU / 24.0) * r, k * 2.4)); n += 1
-	ok(worst < 1.1, "%d dodges off boulders and down hills: %.2f m down in one step at most" % [n, worst])
+	for r: float in [100.0, 115.0, 130.0, 145.0]:
+		for k in 48: worst = maxf(worst, _dive(sin(k * TAU / 48.0) * r, cos(k * TAU / 48.0) * r, k * 2.4)); n += 1
+	ok(worst < 1.1, "%d dodges off boulders and down hills: %.2f m up or down in one step at most" % [n, worst])
 
 func _dive(x: float, z: float, a: float, y := NAN) -> float:
 	put(x, z, a)
@@ -366,7 +388,7 @@ func _dive(x: float, z: float, a: float, y := NAN) -> float:
 	step(3); C.inp.move = Vector2(0, 1); var w := 0.0
 	C.act = { kind = "dodge", t = 0.0, dur = 0.42, dx = sin(a), dz = cos(a), dist = 8.0, last = 0.0, ram = true, victims = {} }   # (an automaton's ram, 1.5 m a step)
 	for i in 14:
-		var p: float = C.y; C.step(1.0 / 30.0, 1.0 / 30.0); C.inp.move = Vector2(0, 1); w = maxf(w, p - C.y)
+		var p: float = C.y; C.step(1.0 / 30.0, 1.0 / 30.0); C.inp.move = Vector2(0, 1); w = maxf(w, absf(p - C.y))
 	return w
 
 func t_mended() -> void:   # a breach mends around him: he is eased out of the stone, not thrown
@@ -381,3 +403,22 @@ func t_mended() -> void:   # a breach mends around him: he is eased out of the s
 			var p := at(); C.step(1.0 / 30.0, 1.0 / 30.0); worst = maxf(worst, at().distance_to(p))
 		if at().length() > Cs.wall_r() + 0.6: out += 1
 	ok(n == 7 and out == 7 and worst < 0.5, "a breach that mends around him eases him out (%.2f m in a step at most; %d stood in it, %d of 7 got out)" % [worst, n, out])
+
+func t_aside() -> void:   # a foe held in a narrow pass by a wide push is flung across the road: it flies there, it does not skip
+	E.clear(); B.state = "wave"; var worst := 0.0; var n := 0
+	for id in ids_of("enemy_defs", ["S", "M"]).slice(0, 8):
+		for sg: float in [-1.0, 1.0]:
+			for a in 4:
+				var e = _foe(id, W.paths[0].L * 0.5); _sim(10)
+				if not e.alive: E.clear(); continue
+				e.lane0 = -sg * 8.0; e.lane = e.lane0; e.sep = sg * 8.0   # (as a narrow pass holds one whose lane is far out)
+				var t := Vector2(e.tx, e.tz).rotated(-sg * PI / 2.0 + (a - 1.5) * 0.4)
+				var o = _foe(id, e.s, 0.3 * sg); o.spawn_t = 1.0; o.age = 2.0   # (a neighbour that pushes it)
+				if not C.art.fling(e, t.x, t.y, 5.0, 1.5): E.clear(); continue
+				n += 1; var p := Vector2(e.x, e.z)
+				for i in 40:
+					_sim(1)
+					if not e.alive or e.fl_t <= 0.0: break
+					worst = maxf(worst, Vector2(e.x, e.z).distance_to(p)); p = Vector2(e.x, e.z)
+				E.clear()
+	ok(n > 20 and worst < 0.9, "%d foes flung out of a crowd: %.2f m in one step at most" % [n, worst])
