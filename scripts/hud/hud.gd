@@ -625,9 +625,10 @@ func update(dt: float) -> void:
 	if cine != _cine:
 		_cine = cine
 		if cine:   # the close-up says its name itself: the banner that announced it goes
+			vitals.flash.modulate.a = 0.0
 			for c in banner_l.get_children(): c.queue_free()   # a name still standing there would lie over the picture
 		for ch in root.get_children():
-			if ch == intro or ch == banner_l or ch == guide or not ch is CanvasItem: continue
+			if ch in [intro, banner_l, guide, vitals.flash] or not ch is CanvasItem: continue   # (the hit flash fades by itself: brought back here, the screen went red after every close-up)
 			ch.create_tween().tween_property(ch, "modulate:a", 0.0 if cine else 1.0, 0.35)
 	# V6.2's FootHud.build / destroy and Possess set the field view; here it follows the captain's control and possession
 	var f_on: bool = foot.visible or Nb.v("Possess", "active") != null
