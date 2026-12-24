@@ -116,6 +116,7 @@ func _init() -> void:
 			continue
 		if skip_story: key(KEY_ESCAPE, false); skip_story = false
 		if B.wave != tw and B.active and not B.attract:
+			if B.wave < tw: visited = -1; climbed = -1; spent = -1   # (a lost battle, taken up again)
 			tw = B.wave; q.append([clk + 7.0, "wave"]); q.append([clk + 25.0, "wave"]); q.append([clk + 50.0, "wave"])
 		if U.choice_open:
 			let_go()
@@ -124,12 +125,17 @@ func _init() -> void:
 		if U.mode != "none" and U.mode != "":
 			let_go()
 			if act > 0: continue
+			var fg: Array = U.root.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and n.get_script().resource_path.ends_with("ui/forge.gd"))
+			if fg.size():
+				if not seen.has("forge"): seen["forge"] = 1; await shot("ui_forge")
+				act = 0.35; await press(KEY_SPACE); continue
 			act = 0.8
 			var key0: String = U.mode + str(buttons().size())
 			if not seen.has(key0): seen[key0] = 1; await shot("ui_" + U.mode); say("SCREEN", U.mode + ": " + " # ".join(buttons().map(txt)).left(700))
 			var b := find_btn(["Continue", "Resume", "Try again from", "Try again", "Start over", "March", "Begin", "New campaign", "Campaign", "Play", "Willow", "Kōfu", "Kofu", "Yes", "Continue"]) if not U.mode in ["armory", "weapons", "castle", "inventory", "pause"] else null
 			if U.mode in ["armory", "weapons", "castle", "inventory"]:
-				b = find_btn(["Forge", "Upgrade +", "Upgrade", "Hire", "Build"]) if in_t < 5 else null
+				b = find_btn(["Forge", "Upgrade +", "Upgrade", "Hire", "Build"]) if in_t < 12 else null
+				if b and "more" in txt(b): b = null
 				in_t += 1.0
 			if b: print("  click ", txt(b).left(60)); await click(b)
 			else: await press(KEY_ESCAPE)
