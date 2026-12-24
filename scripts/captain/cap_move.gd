@@ -93,13 +93,20 @@ func _push(v: Vector2, dt: float) -> void:
 	if _soft and l > SHOVE * dt: v *= SHOVE * dt / l
 	C.x += v.x; C.z += v.y
 
+## how often he went beyond the banners in this battle: twice he is told, then he knows
+func _outs() -> int:
+	var B: Node = C._n("Battle")
+	if B == null: return 0
+	B.stats["outs"] = int(B.stats.get("outs", 0)) + 1
+	return B.stats.outs
+
 func _edge(from: Vector2, to: Vector2, d: Vector2) -> void:
 	var W: Node = C._n("World")
 	if W == null or not ("PLAY" in W): return
 	var lim: float = W.PLAY.roam
 	var r := to.length()
 	var out: bool = r > float(W.PLAY.edge) + 1.0
-	if out and not _out and C.ctl and C._battle_on(): C.note("[b]Beyond the banners[/b] · the arrow points to the fortress")
+	if out and not _out and C.ctl and C._battle_on() and _outs() <= 2: C.note("[b]Beyond the banners[/b] · the arrow points to the fortress")
 	_out = out
 	if r < lim - SOFT_EDGE: return
 	var r0 := from.length()

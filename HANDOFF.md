@@ -1899,7 +1899,7 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   doubling) a taiko, a small ring, the coins within 26 m fly to him; from 25 on he mends 5-8%. Measured with a scripted captain: waves 1-2 give 5-14, wave 3's surge
   25-50, wave 40 50-115. The tower's own streak (more damage, 2.2 s) is as it was. 12 solo runs each way: held through wave 5 in 4 with it, 5 without (no difference shown).
 - **Wave held**: the last foe of a wave falls in half a second of slow motion if it was his (not while dodging, down or under a menu), and a banner says how many he broke;
-  a wave in which nothing hit the castle pays 8% of that wave's gold more. A weapon found waits 2.4 s for it.
+  a wave in which nothing hit the castle pays 8% of that wave's gold more, at least 10 (`HELD_MIN`; wave 1 paid a single coin before). A weapon found waits 2.4 s for it.
 - Nothing of this is saved except `tutorial.earlyCall`. Tests: `tests/feats_test.gd` (headless, ~15 s), pictures `tests/feats_shots.gd` (`--map`, not `--realm`: that is the
   game's own switch), `tests/captain_campaign.gd` prints streaks and takes `--wave`, `--siege`, `--nofeats`.
 - The drum says the pay and the countdown on one line; its text changes once a second at most (`_c.ready_ms`). "Wave held" is left out when auto-skip would cut it off (x3).
