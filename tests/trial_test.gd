@@ -56,7 +56,9 @@ func _init() -> void:
 		if gun: shoot(C, E, steps)
 		if C.hp < C.hp_max * 0.4 and steps % 20 == 0 and randf() < float(o.dodge): C.inp.dodge_hit = true; C.inp.move = Vector2(0, -1)
 		C.step(DT, DT); G.step_sim(DT); M._process(DT); kb.update(DT, G)
-		if U.choice_open: check(false, "a card came up in a trial: %s" % [U.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)]); U.close_choice()
+		if U.choice_open:   # (a tower that can evolve asks as in any battle)
+			var said: Array = U.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+			check(str(said).contains("evolve"), "a card came up in a trial: %s" % [said]); U.close_choice()
 		low = minf(low, B.gate / maxf(1.0, B.gate_max)); peak = maxi(peak, E.list.size())
 		if B.wave != was: out += "%d%%@%d " % [low * 100, M.T]; was = B.wave; if o.has("who"): _who(E, B)
 		if steps % 300 == 0: await process_frame

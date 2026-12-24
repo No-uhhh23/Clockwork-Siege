@@ -388,7 +388,7 @@ func early_gold() -> int:
 
 ## The player presses Begin / Ready. Calling early pays tower XP and a little gold for the seconds left.
 func call_wave() -> bool:
-	if KsNet.rival and KsNet.rival.on and not (KsNet.rival is KsTrial and state == "between"): return false   # (its waves come by the clock)
+	if KsNet.rival and KsNet.rival.on and not (KsNet.rival is KsTrial and state == "between" and KsNet.rival.n < KsTrial.WAVES): return false   # (its waves come by the clock)
 	if KsNet.co and KsNet.co.ask("drum", []): return true
 	if state == "prep":
 		if not sword_start and not _has_tower(): return false
