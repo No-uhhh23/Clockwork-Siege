@@ -43,6 +43,8 @@ func _init() -> void:
 	C.x = Ca.outer_r() + 1.0; C.z = 0.0; C.y = C.ground_y(C.x, C.z); await fr(30); ok(w.call() == 1.0, "at the wall: seen through")
 	C.x = Ca.outer_r() + 30.0; C.y = C.ground_y(C.x, C.z); await fr(30); ok(w.call() == 0.0, "out in the field: the castle stands whole")
 	C.x = Ca.outer_r() + 1.0; C.y = C.ground_y(C.x, C.z); await fr(30); C.leap_castle(); await fr(90); ok(C.in_castle() and w.call() == 0.0, "and whole in the castle's own view")
+	var clear := func() -> float: var q: Variant = wall.get_shader_parameter("clear_in"); return float(q) if q != null else 0.0
+	ok(clear.call() == 0.0, "outside no house opens")
 	print("SEE GIANT PASS" if fails == 0 else "SEE GIANT FAIL"); quit(fails)
 func shot(to: String) -> void:
 	RenderingServer.render_loop_enabled = true; await fr(2); await RenderingServer.frame_post_draw
