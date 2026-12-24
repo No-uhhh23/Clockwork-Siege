@@ -3,9 +3,9 @@ extends SceneTree
 ## through the opening and the lessons into the waves. He does what the cards tell him, builds, upgrades, fights, climbs into towers. A picture at
 ## every new screen and through every wave, and a log of all he is told. A measuring tool: read the log and the pictures.
 ##   HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --path . \
-##     --script tests/play_campaign.gd -- --real-save --out=DIR [--waves=20] [--mins=60 of play]
+##     --script tests/play_campaign.gd -- --real-save --out=DIR [--waves=20] [--mins=60 of play] [--pics=260]; a HOME that holds a save goes on from there
 var H: Node; var B: Node; var C: Node; var G: Node; var E: Node; var P: Node; var L: Node; var U: Node; var W: Node; var S: Node
-var out := "/tmp/play"; var waves := 20; var mins := 60.0
+var out := "/tmp/play"; var waves := 20; var mins := 60.0; var pics := 260
 var clk := 0.0; var held := {}; var seen := {}; var last := {}; var shots := 0; var q: Array = []; var act := 0.0
 var sens := 0.002; var tw := -1; var chore_i := 0; var chore_t := 0.0; var in_t := 0.0; var visited := -1; var climbed := -1; var spent := -1; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO; var down := false; var skip_story := false; var skip := {}
 
@@ -14,7 +14,7 @@ func say(k: String, s: String) -> void:
 	last[k] = s
 	if s.strip_edges() != "": print("%6.1f w%d %-7s %s" % [clk, B.wave, k, s.replace("\n", " / ")])
 func shot(n: String) -> void:
-	if shots > 260: return
+	if shots >= pics: return
 	shots += 1
 	var ms := Time.get_ticks_msec()
 	root.scaling_3d_scale = 0.6; RenderingServer.render_loop_enabled = true
@@ -88,6 +88,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.trim_prefix("--out=")
 		if a.begins_with("--waves="): waves = int(a.trim_prefix("--waves="))
+		if a.begins_with("--pics="): pics = int(a.trim_prefix("--pics="))
 		if a == "--skip": skip_story = true
 		if a.begins_with("--mins="): mins = float(a.trim_prefix("--mins="))
 	DirAccess.make_dir_recursive_absolute(out)
@@ -126,7 +127,7 @@ func _init() -> void:
 			act = 0.8
 			var key0: String = U.mode + str(buttons().size())
 			if not seen.has(key0): seen[key0] = 1; await shot("ui_" + U.mode); say("SCREEN", U.mode + ": " + " # ".join(buttons().map(txt)).left(700))
-			var b := find_btn(["Try again from", "Try again", "Start over", "March", "Begin", "New campaign", "Campaign", "Play", "Willow", "Kōfu", "Kofu", "Yes", "Continue"]) if not U.mode in ["armory", "weapons", "castle", "inventory", "pause"] else null
+			var b := find_btn(["Continue", "Resume", "Try again from", "Try again", "Start over", "March", "Begin", "New campaign", "Campaign", "Play", "Willow", "Kōfu", "Kofu", "Yes", "Continue"]) if not U.mode in ["armory", "weapons", "castle", "inventory", "pause"] else null
 			if U.mode in ["armory", "weapons", "castle", "inventory"]:
 				b = find_btn(["Forge", "Upgrade +", "Upgrade", "Hire", "Build"]) if in_t < 5 else null
 				in_t += 1.0
@@ -208,7 +209,7 @@ func foot() -> void:
 			return
 		if spent < B.wave and calm and B.wave > 0 and act <= 0:
 			spent = B.wave; act = 1.0; in_t = 0; let_go()
-			await press(KEY_I); return
+			await press(KEY_U if "gear upgrade" in H.foot.lv_name.get_parsed_text() else KEY_I); return
 		if climbed < B.wave and B.state == "wave" and B.wave % 2 == 0 and chore("climb"):
 			for w in W.plots:
 				if w.tower != null and w.tower.form:
@@ -217,7 +218,7 @@ func foot() -> void:
 	chore_t = 0.0
 	if t == null:
 		let_go()
-		if B.state != "wave" and act <= 0: act = 3.0; await shot("before_wave"); await press(KEY_ENTER)
+		if B.state != "wave" and act <= 0: act = 3.0; await shot("before_wave") if B.wave % 3 == 0 else null; await press(KEY_ENTER)
 		return
 	var d: float = Vector2(t.x - C.x, t.z - C.z).length() - float(t.def.get("rad", 1.0)) * float(t.scale)
 	look(t.x, t.y + 0.8, t.z); key(KEY_W, d > 1.6); key(KEY_SHIFT, d > 8.0)
