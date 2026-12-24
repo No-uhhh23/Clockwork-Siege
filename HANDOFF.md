@@ -2047,3 +2047,7 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
   Never played between two real machines.
 - Line: ENet through Godot's own multiplayer (`net_link.gd`), port 27531, one file to swap for Steam's peer. `--lag`, `--loss` make a bad line for tests.
 - Software Vulkan draws every frame even with `render_loop_enabled = false`; `root.disable_3d = true` between pictures is what makes picture tests quick (10 min to 80 s).
+
+## Sounds without a name (Dec 24)
+- Rival Castles ended in silence: `Sfx.play("victory")` names no sound. A match now ends with the campaign's own music (`Music.victory / defeat`).
+- `tests/sound_names_test.gd` finds every sound played by a fixed name that is not in the list; run it after adding sounds.
