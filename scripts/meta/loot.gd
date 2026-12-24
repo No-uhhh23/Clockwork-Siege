@@ -101,7 +101,7 @@ func gold_mul() -> float:
 	return _gm
 
 func _gold_mul(w: int, mi: int) -> float:
-	return realm_gold(mi) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
+	return KsOmenNow.gold * realm_gold(mi) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
 		* float(Nb.do("Castle", "mul", ["gold"], 1.0)) * (1.0 + 0.15 * float(Nb.do("Castle", "charm", ["luck"], 0))) \
 		* (Save.ngp_k("gold") if Save.ngp_on() else 1.0) * (2.0 if w and int(Nb.v("Battle", "harvest", 0)) >= w else 1.0)
 
@@ -187,6 +187,7 @@ func _kill_env() -> Dictionary:
 const KILLS := 3
 var _late: Array = []; var _n_step := 0; var _n_key := Vector2i(-1, 0)
 func on_kill(e: Variant, src: Variant = null) -> void:
+	if KsNet.rival is KsBossRun: return   # (nothing found in a Boss Run could be kept)
 	var key := Vector2i(Engine.get_process_frames(), _ticks)
 	if key != _n_key: _n_key = key; _n_step = 0
 	_n_step += 1
@@ -223,8 +224,8 @@ func _drop(e: Variant) -> void:
 	drop_coins(ex, ey + float(d.get("center", 0.5)), ez, value, n)
 	drop_gems(e)
 	if int(_g(e, &"heart_boss", 0)) > 0: Nb.do("HeartBoss", "drop", [e])
-	elif big: boss_loot(e)
-	if EV.attract: return
+	elif big and not (KsNet.rival is KsTrial): boss_loot(e)
+	if EV.attract or KsNet.rival is KsTrial: return   # (gear found in a trial could not be kept)
 	var drop: float = EV.drop; var rw: float = EV.xp
 	var p := 1.0 if boss else ((1.0 if _owned_n() == 0 else 0.4) if warlord else float({"XS": 0.0005, "S": 0.001, "M": 0.0025, "L": 0.008, "XL": 0.02, "XXL": 0.04}.get(sz, 0.0)) * drop / lk * rw)
 	if not big and gear_rolls >= 3: p = 0.0

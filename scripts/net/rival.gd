@@ -310,6 +310,8 @@ func _rematch() -> void:
 ## back to the title with the campaign's own save, as it was. Only settings he changed in the pause menu come along.
 const MATCH_ONLY := ["intros", "tips", "autoWave", "hints"]
 func begun() -> bool: return _snap != null
+func fell() -> void: pass   # his captain was struck down (KsBossRun counts it)
+func title() -> String: return "Rival Castles · wave %d" % n
 func leave() -> void:
 	if leaving: return
 	leaving = true; on = false

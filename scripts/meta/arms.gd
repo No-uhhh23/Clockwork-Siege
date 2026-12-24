@@ -247,7 +247,7 @@ func sync() -> void:
 # ------------------------------------------------------------------------------------------------- finds (ARMS_FIND)
 ## after a wave is held: anything due in this realm (or left behind in an earlier one)
 func check(mi: int, w: int) -> void:
-	if due != null: return
+	if due != null or KsNet.rival: return
 	for f in FIND:
 		if not has(f.id) and (int(f.realm) < mi or (int(f.realm) == mi and w >= int(f.wave))): due = f; break
 	var fi: Variant = Nb.v("Hud", "intro")

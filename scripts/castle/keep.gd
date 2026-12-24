@@ -178,6 +178,7 @@ func weapon_world() -> Dictionary:
 
 # ------------------------------------------------------------------------------------------------- enter / exit
 func enter() -> bool:
+	if KsNet.rival is KsBossRun: return false   # (no hiding from an engine)
 	var b := B()
 	if not b or not b.active or b.state in ["victory", "defeat", "breach"]: return false
 	var c := C()

@@ -1841,7 +1841,7 @@ func credit_kill(e) -> void:
 	var B := _n("Battle")
 	if B and B.get("attract"): return
 	var D := _save_data()
-	if D.is_empty(): return
+	if D.is_empty() or KsNet.rival is KsBossRun or KsNet.rival is KsTrial: return   # (a level won in a Boss Run could not be kept)
 	var L0 := lv()
 	var st0 := stage
 	var gain := 0

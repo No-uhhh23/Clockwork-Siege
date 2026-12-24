@@ -241,7 +241,7 @@ func castle_hp_of(p: Dictionary) -> float:
 
 func max_hp() -> float:
 	var m := _sys("Meta")
-	return roundf(castle_hp_of(P)) + (float(m.gate_bonus()) if m and m.has_method("gate_bonus") else 0.0)
+	return (roundf(castle_hp_of(P)) + (float(m.gate_bonus()) if m and m.has_method("gate_bonus") else 0.0)) * (KsBossRun.WALL if KsNet.rival is KsBossRun else 1.0)
 
 ## V6.2 batterK: rams hit harder in later realms, in step with the castle a player has grown by then
 func batter_k_of(mi: int) -> float:
@@ -670,7 +670,7 @@ func batter(e: Foe) -> void:
 	if not e.boss: dmg = W.siege.take_batter(dmg)
 	var M := _sys("Meta")
 	if M and M.has_method("leak_mul"): dmg = M.leak_mul(dmg)
-	dmg *= gate_arm_k()
+	dmg *= gate_arm_k() * KsOmenNow.wall
 	W.siege.hit(e, dmg)
 	dmg *= open_ease(int(B.map_idx), int(B.wave))   # after the director's count: it sizes the next wave as if nothing was eased
 	var os: Variant = e.outer_sec

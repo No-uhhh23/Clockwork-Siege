@@ -133,7 +133,7 @@ func update(dt: float) -> void:
 	var hn := int(Nb.v("Battle", "hearts", total))
 	if _hn >= 0 and hn < _hn: heart_lost()
 	_draw_hearts(hn, total)
-	hearts.visible = KsNet.rival == null   # (no hearts to lose in Rival Castles)
+	hearts.visible = KsNet.rival == null or KsNet.rival is KsBossRun or KsNet.rival is KsTrial   # (no hearts to lose in Rival Castles)
 	if C:
 		var P: Variant = Nb.gv(C, "pilot", null)
 		var yr: Dictionary = rows.you

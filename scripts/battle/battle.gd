@@ -387,7 +387,7 @@ func early_gold() -> int:
 
 ## The player presses Begin / Ready. Calling early pays tower XP and a little gold for the seconds left.
 func call_wave() -> bool:
-	if KsNet.rival and KsNet.rival.on: return false   # (its waves come by the clock)
+	if KsNet.rival and KsNet.rival.on and not (KsNet.rival is KsTrial and state == "between" and KsNet.rival.n < KsTrial.WAVES): return false   # (its waves come by the clock)
 	if KsNet.co and KsNet.co.ask("drum", []): return true
 	if state == "prep":
 		if not sword_start and not _has_tower(): return false
@@ -482,13 +482,14 @@ func start_wave() -> void:
 func wave_cleared() -> void:
 	stats.wavesCleared = maxi(stats.wavesCleared, wave)
 	var loot := FoeMath.sys("Loot")
-	if not attract and loot:
+	var trial: bool = KsNet.rival is KsTrial   # (a borrowed castle: nothing grows)
+	if not attract and loot and not trial:
 		if wave % 10 == 0 and loot.has_method("owe"): loot.owe("gear")
 		if wave % 5 == 0 and loot.has_method("owe"): loot.owe("arms")
 		if loot.has_method("lay_owed"): loot.lay_owed()
 	var W := waves_total()
 	# one tower per wave held
-	if sword_start and not attract: grant_rights(mini(_plots().size(), wave + 1) - earned_total())
+	if sword_start and not attract and not trial: grant_rights(mini(_plots().size(), wave + 1) - earned_total())
 	Bus.emit("waveClear", wave)
 	Waves.siege.end_wave(wave_data.get("boss") != null or wave_data.get("warlord") != null)
 	# every wave won makes the castle a little stronger, for good
@@ -497,9 +498,10 @@ func wave_cleared() -> void:
 	var n := int(up_frac)
 	up_frac -= n
 	var c := castle()
-	if n > 0 and c.has_method("gain_upgrades"): c.gain_upgrades(n, "wave")
+	if trial: pass
+	elif n > 0 and c.has_method("gain_upgrades"): c.gain_upgrades(n, "wave")
 	if c.has_method("repair_perim"): c.repair_perim()
-	if c.has_method("on_wave_clear"): c.on_wave_clear(self)   # Walls.waveEnd, relic growth, ascension cards (V6.2 batch 7/9/37b)
+	if not trial and c.has_method("on_wave_clear"): c.on_wave_clear(self)   # Walls.waveEnd, relic growth, ascension cards (V6.2 batch 7/9/37b)
 	# masons patch the walls after every wave
 	if gate_max > 0 and not attract:
 		var m: float = Waves.siege.SURGE.mend + (c.shop_val("masons") if c.has_method("shop_val") else 0.0)
@@ -597,7 +599,7 @@ func defeat(why: Variant = null) -> void:
 ## The captain fell: one heart lost; none left and the map starts over (V6.2 Captain.knockOut's part).
 func lose_heart() -> void:
 	if KsNet.mirror(): KsNet.co.link.say("fell"); return
-	if KsNet.rival and KsNet.rival.on: return   # (a fall costs him time there, not hearts)
+	if KsNet.rival and KsNet.rival.on: KsNet.rival.fell(); return   # (a fall costs him time there, not hearts)
 	if not active or attract or state == "victory" or state == "defeat": return
 	hearts = maxi(0, hearts - 1)
 	stats.falls += 1
@@ -639,7 +641,7 @@ func on_kill(e: Foe, src: Variant) -> void:
 		if not attract: _life("bossKills", 1)
 		Bus.emit("bossDown", e)
 		raise_plot_tier()
-		if c.has_method("gain_upgrades"): c.gain_upgrades(3 if e.boss else 1, "warlord")
+		if c.has_method("gain_upgrades") and not (KsNet.rival is KsTrial): c.gain_upgrades(3 if e.boss else 1, "warlord")
 	var sf := FoeMath.sys("Sfx")
 	if sf and sf.has_method("kill"): sf.kill(e.x, e.z, e.size, e.boss)
 	var lo := FoeMath.sys("Loot")

@@ -2075,3 +2075,27 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 ## Sounds without a name (Dec 24)
 - Rival Castles ended in silence: `Sfx.play("victory")` names no sound. A match now ends with the campaign's own music (`Music.victory / defeat`).
 - `tests/sound_names_test.gd` finds every sound played by a fixed name that is not in the list; run it after adding sounds.
+
+## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
+A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.
+- It extends `KsRival` and stands in `KsNet.rival`, so what holds for a match holds for it: the campaign's save is laid aside, no feats, dares, ram, build rights or endless. His own level, weapons
+  and gear, a castle of stage 1, no keep to sit in. No gold, loot or experience, because nothing could be kept: only `SAVE.bossrun` {n, reach, time, clean} comes back.
+- An engine's life = `SECS[i]` x what his arm does in a second as the run begins (`power()`: dmg_base x a table of weapon levels; redo `LINES` after rebalancing weapons with `tests/arms_power.gd`).
+  Engines' blows are shares of his health already, and armour under 150 is made up for: a new captain, a middling one and a very strong one take about the same time.
+- Between engines: 25% health, then one of three cards (`CARDS`; powers lent through `Armory.boons`, which sit on top of the gear's). Health back is offered when he lacks 10%. The clock rests.
+- Farther than 11 m from an engine he is shelled (`SHELL`, `_far`): a ring where he is going, a second to get aside. Without it a bow went through untouched. The castle has 5 x its life (`WALL`, `Castle.max_hp`):
+  with 160 two runs in four ended at the gate without a fall.
+- Three falls or a fallen castle end it. An engine beaten without a fall earns its heart (`clean`, a bit each, all runs together). Again starts at once.
+- It opens when the first realm is won (`KsBossRun.open`; it stays open through New Game+). Engines he never met, in the campaign or in a run, stand as question marks (`met`). As an engine comes, one line says how it strikes
+  and the way out (`TELLS`), until he has broken it once in a run. The cards have pictures of their own (`assets/ui/icons/br_*.svg`).
+- Simulated (`tests/boss_run_test.gd -- --case=new|mid|high --main=.. --dodge=0..1 --seed=`): never dodging loses at the second; dodging 6 blows in 10 gets to the 3rd, 9th and through; 9 in 10 wins in
+  5:20 to 11:00 (a timid sword is the slowest). Pictures: `tests/boss_run_shots.gd`. Nobody has played it by hand yet.
+
+## Trials (Dec 24, 2026, thread "Find ways to make the game more fun")
+- Every realm he has won keeps one short battle with a rule of its own (`KsTrial.TRIALS` in scripts/net/trial.gd): six waves, a warlord in the last, a lent weapon,
+  about 4 to 6 minutes. Opened from the realm's card on the campaign map (`KsCampaign._trial`); a first win pays a Weapon Upgrade (`PAY`, three for the last realm).
+- It extends KsRival like Boss Run: the campaign's save is laid aside, only `SAVE.trials[id] {won, time}` and the pay come back. Everybody brings captain level 15, the
+  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds in it. `KsOmenNow` holds its towers' rate, gold and wall.
+- `hard` in a rule is the life of all its foes: it is what makes the twelve fair. After changes to towers, waves or weapons replay them:
+  `godot --headless --fixed-fps 60 --path . --script tests/trial_test.gd -- --trial=1..12 --seed=1 [--check]` (`--check` also proves record, pay and save).
+  The test captain is a middling one: he wins 1, 2, 3, 5, 6, 7, 8, 11 and about every second time 4, 9, 10, 12. Pictures: tests/trial_shots.gd.
