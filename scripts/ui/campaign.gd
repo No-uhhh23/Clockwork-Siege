@@ -163,7 +163,7 @@ func pick(i: int) -> void:
 	if not locked(i):   # the three crests: what there is still to win here
 		for k in 3:
 			var on := _crests(i) >> k & 1 == 1; var C: Array = Battle.CRESTS[k]
-			card.add_child(Kit.hbox(8, [Kit.icon(C[0], Kit.GOLD2 if on else Color("#7d7466"), 22), Kit.label(C[1], 17, Kit.PAPER if on else Kit.DIM)]))
+			card.add_child(Kit.hbox(8, [Kit.icon(C[0], Kit.GOLD2 if on else Color("#7d7466"), 22), Kit.label(C[1], 17, Kit.PAPER if on else Kit.DIM)] + ([] if Arms.crest_done(ui.MAPS[i].id, k) else [Kit.icon("a_weaponup", Color("#7fe8ff"), 18), Kit.label("+1", 16, Color("#7fe8ff"))])))
 	if mp.get("boss"): card.add_child(Kit.rich("[color=#ff8a6a][ico=m_boss] Boss[/color]  %s" % KsData.entry("boss_defs", mp.boss).title, 18, Kit.PAPER))
 	if locked(i): card.add_child(Kit.label("Win %s to open the road here." % ui.MAPS[i - 1].name, 18, Kit.DIM))
 	else:

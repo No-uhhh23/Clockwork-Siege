@@ -30,7 +30,9 @@ var due: Variant = null          # a find waiting for the break (WeaponFind.due)
 var _offs: Array = []
 
 func _ready() -> void:
-	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): due = null; sync.call_deferred()))
+	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null):
+		due = null; sync.call_deferred()
+		if not Battle.attract and not Save.dev_on: pay_crests.call_deferred()))
 	_offs.append(Bus.on("waveClear", func(w = null, _b = null, _c = null):
 		var B := FoeMath.sys("Battle")
 		if B and B.get("sword_start") and not B.get("attract") and not B.get("free"): check(int(B.map_idx), int(w) if (w is int or w is float) else int(B.get("wave") if B.get("wave") != null else 0))))   # a test may emit waveClear with no wave number
@@ -132,6 +134,22 @@ func _note(t: String, col: String, ms := 2400) -> void:
 func add_tok(n: int, quiet := false) -> void:
 	var A := S(); A.tok = int(A.tok) + n; _persist()
 	if not quiet: _note("[b]+%d Weapon Upgrade%s[/b] · %d in hand%s" % [n, "s" if n > 1 else "", int(A.tok), Hud.guide.key_hint("arms", "I") if Nb.v("Hud", "guide") else ""], "#7fe8ff")
+
+## every realm crest (Battle.CRESTS) pays one Weapon Upgrade, once and for good: `A.crests` = map id -> the bits already paid (kept with the arms, so
+## neither New Game+ nor a friend's battle pays them again). The crests won before this rule are paid as the next battle begins.
+var crest_paid := {}   # what the last call paid (the victory screen shows it)
+func pay_crests(quiet := false) -> int:
+	var A := S(); A.crests = _d(A.get("crests")); crest_paid = {}; var n := 0
+	for id in Save.data.maps:
+		if not (Save.data.maps[id] is Dictionary): continue
+		var had := _i(A.crests.get(id)); var fresh := Battle.crests_of(Save.data.maps[id]) & 7 & ~had
+		if fresh == 0: continue
+		A.crests[id] = had | fresh; crest_paid[id] = fresh
+		for b in 3: n += fresh >> b & 1
+	if n: add_tok(n, true)
+	if n and not quiet: _note("[b]+%d Weapon Upgrade%s[/b] for your crests · [key]I[/key]" % [n, "s" if n > 1 else ""], "#7fe8ff", 4000)
+	return n
+func crest_done(id: String, k: int) -> bool: return _i(_d(S().get("crests")).get(id)) >> k & 1 == 1
 func addTok(n: int, quiet := false) -> void: add_tok(n, quiet)
 
 func upgrade(k: String, gold := false) -> bool:

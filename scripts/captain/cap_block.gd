@@ -114,7 +114,7 @@ func update(dt: float) -> void:
 	var GR: float = FEROCITY.grab[0] + heat() * FEROCITY.grab[1]
 	C.for_foes(C.x + fx * 0.3, C.z + fz * 0.3, GR + 1.6, func(e):
 		if not (e is Foe): return   # (test grounds' stand-in foes are plain dictionaries)
-		if held.size() >= HN or e.blocker != null or e.kite or Captain.ev(e, "boss", false) or e.hop_t > 0.0 or e.fl_t > 0.0 or e.at_wall: return
+		if held.size() >= HN or e.ignore_block or e.blocker != null or e.kite or Captain.ev(e, "boss", false) or e.hop_t > 0.0 or e.fl_t > 0.0 or e.at_wall: return
 		if not Captain.ev(e, "alive", true): return
 		if Vector2(e.x - C.x - fx * 0.3, e.z - C.z - fz * 0.3).length() > GR + minf(1.6, _rad(e) * 0.6): return
 		e.blocker = self; e.block_t = 0.0; held.append(e))

@@ -65,7 +65,7 @@ func _intro() -> Array:
 func want(e) -> void:
 	if e == null or not on(): return
 	var d: Dictionary = Nb.gv(e, "def", {})
-	if d.is_empty(): return
+	if d.is_empty() or d.has("as"): return   # (the golden ram has a word of its own)
 	if Nb.gv(e, "boss", false) or int(Nb.gv(e, "heartBoss", 0)) > 0 or Nb.gv(e, "titan", false): want_boss(e); return
 	var id: String = d.id
 	if _intro().has(id) or (cur != null and cur.get("id") == id): return

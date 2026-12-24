@@ -1054,7 +1054,7 @@ func _hp_bars(cam: Camera3D) -> void:
 		if f.age - f.hurt_t >= hurt and f.max_hp <= ref and not (f.brute or f.warlord or f.boss): continue
 		if not f.alive or f.boss: continue   # (a great engine has its bar at the top)
 		var dx := f.x - ox; var dz := f.z - oz; var d2 := dx * dx + dz * dz
-		if d2 > far2 or dx * fx + dz * fz < 0.0 or (f.smoke and f.reveal_t <= 0.0): continue
+		if d2 > far2 or dx * fx + dz * fz < 0.0 or (f.smoke and f.reveal_t <= 0.0 and f.id != "golden"): continue
 		L.append(f); D.append(d2)
 	var cut := INF
 	if L.size() > HPB.max:

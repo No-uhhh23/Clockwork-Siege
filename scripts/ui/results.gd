@@ -83,7 +83,7 @@ static func wheel(on: CanvasItem, c: Vector2, R: float, metal: Color, turn: floa
 	if full: on.draw_arc(c, f - 5.0, PI * 1.12, PI * 1.72, 24, Color(1, 1, 0.92, 0.6), 2.4, true)
 
 ## the realm's three crests: this battle's new ones are struck one after another, the ones still to win are dark
-func crests(defs: Array, have: int, fresh: int) -> void:
+func crests(defs: Array, have: int, fresh: int, paid := 0) -> void:
 	var h := Kit.hbox(70); h.alignment = BoxContainer.ALIGNMENT_CENTER; var nth := 0
 	for i in defs.size():
 		var on := have >> i & 1 == 1; var new_ := on and fresh >> i & 1 == 1; var S := {"k": 1.0, "f": 0.0, "on": on and not new_}
@@ -94,7 +94,9 @@ func crests(defs: Array, have: int, fresh: int) -> void:
 			wheel(m, c, 54.0, Color("#e8ae42") if S.on else Color("#5a4a3c"), i * 0.2, S.on, S.k)
 			var z: float = 27.0 * S.k; m.draw_texture_rect(ico, Rect2(c - Vector2(z, z), Vector2(z, z) * 2.0), false, Color("#3a1d08") if S.on else Color("#8d7c68")))
 		var l := Kit.label(defs[i][1], 24, Kit.PAPER if on else Kit.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		h.add_child(Kit.vbox(4, [m, l]))
+		var kids: Array = [m, l]
+		if paid: var p := Kit.hbox(6, [Kit.icon("a_weaponup", Color("#7fe8ff"), 24), Kit.label("+1 upgrade", 20, Color("#7fe8ff"))]); p.alignment = BoxContainer.ALIGNMENT_CENTER; p.modulate.a = 1.0 if paid >> i & 1 else 0.0; kids.append(p)
+		h.add_child(Kit.vbox(4, kids))
 		if new_:
 			var tw := m.create_tween(); tw.tween_interval(_at + 0.35 + 0.38 * nth); nth += 1
 			tw.tween_callback(func(): S.on = true; Nb.sfx("unlock"))

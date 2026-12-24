@@ -556,7 +556,7 @@ func fire(pw: float, pt: Vector3) -> void:
 		var n := (8 if has(2) else 5) + T + (4 if alt(4) else 0)
 		var st := {"stunAll": 0.8} if has(4) else {}
 		var cr := 13.5 if alt(4) else 9.0
-		var e0: Variant = aim_target if aim_target and aim_target.alive else Enemies.find(pt.x, pt.z, 6.0, "close", {"detect": true})
+		var e0: Variant = aim_target if aim_target and aim_target.alive else Enemies.find_his(pt.x, pt.z, 6.0, true)
 		KsU.fx(&"bolt", [w.x, w.y + 1.0, w.z, pt.x, pt.y + 0.5, pt.z, [2.4, 3.4, 5.2], 0.35, 0.3, 4])
 		KsU.fx(&"glow", [pt.x, pt.y + 1, pt.z, 6, [2, 3, 5], 0.3])
 		if e0: Cb.chain(src, e0, n, dmg, cr, 0.85, "magic", st, {}, true)

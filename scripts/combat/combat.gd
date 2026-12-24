@@ -375,7 +375,7 @@ var _bodies := {}
 var _reach := {}   # id -> how far its body reaches from its foot, any way
 func body(e: Variant) -> Variant:   # [x0, x1, y0, y1, z0, z1, head x, y, z, r, key x, y, z, r]; neither on a great boss; null: a foe with no model (tests)
 	if _bodies.is_empty():
-		_bodies = KsU.data().table("foe_bodies")
+		_bodies = KsU.data().table("foe_bodies").duplicate(); _bodies["golden"] = _bodies["kohitsuji"]   # (the same shape, gilded)
 		for id in _bodies:
 			var b: Array = _bodies[id]; var r := Vector3(maxf(-b[0], b[1]), maxf(absf(b[2]), b[3]), maxf(-b[4], b[5])).length()
 			for i in [6, 10]: if b.size() >= i + 4: r = maxf(r, Vector3(b[i], b[i + 1], b[i + 2]).length() + b[i + 3])
@@ -420,7 +420,7 @@ func sight(o: Vector3, d: Vector3, from: float, to: float, smoke := true) -> Arr
 			var c := Vector3(e.x, e.y, e.z) - o; var t := c.dot(d); var k: float = e.scale
 			var reach: float = (float(e.def.rad) * 3.0 + 1.0) * k if B == null else _reach[e.id] * k
 			if t < from - reach or t > bt + reach or (c - d * t).length_squared() > reach * reach: continue
-			if not smoke and e.smoke and e.reveal_t <= 0: continue
+			if not smoke and e.smoke and e.reveal_t <= 0 and e.id != "golden": continue
 			var a: float; var b: float
 			if B == null:
 				var r: float = float(e.def.rad) * k * 0.92; c.y += KsU.center(e); t = c.dot(d); var q := r * r - (c - d * t).length_squared()
