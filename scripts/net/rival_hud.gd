@@ -4,6 +4,8 @@ extends Control
 ## one of his is coming, and the result.
 
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
+const Paint := preload("res://scripts/ui/paint.gd")
+const Results := preload("res://scripts/ui/results.gd")
 const R := preload("res://scripts/net/rival_rules.gd")
 
 var M: KsRival
@@ -22,9 +24,8 @@ var _key := ""
 var tip: PanelContainer          # his first match: what to do now
 var tip_l: RichTextLabel
 var _tip := ""
-var news: PanelContainer         # his own pack on its way
-var news_l: Label
-var _news: Array = []            # [pack, seconds]
+var _news: Array = []            # his own packs on their way: [pack, seconds]
+var vs: Control                  # the opening: the two castles facing each other
 var foe_l: Label
 var loss_l: Label                # what his castle has just lost
 var _was := 1.0; var _loss := 0.0; var _loss_t := 0.0
@@ -63,18 +64,41 @@ func _ready() -> void:
 	alarm_i = Kit.icon("m_ram", Color("#ff8f7a"), 40); alarm_l = Kit.label("", 28, Color("#ffd9cf"))
 	alarm.add_child(Kit.hbox(12, [alarm_i, alarm_l])); alarm.visible = false
 	add_child(alarm)
-	news = Kit.panel(0, "Strip"); news.anchor_left = 0.5; news.anchor_right = 0.5; news.grow_horizontal = Control.GROW_DIRECTION_BOTH; news.offset_top = 436
-	news_l = Kit.label("", 24, Color("#bfe8ac")); news.add_child(Kit.hbox(10, [Kit.icon("m_up", Color("#9be37a"), 28), news_l])); news.visible = false; add_child(news)
 	tip = Kit.panel(0, "Strip"); tip.anchor_left = 0.5; tip.anchor_right = 0.5; tip.grow_horizontal = Control.GROW_DIRECTION_BOTH; tip.offset_top = 436
 	tip_l = Kit.rich("", 24); tip_l.autowrap_mode = TextServer.AUTOWRAP_OFF; tip.add_child(tip_l); tip.visible = false; add_child(tip)
 
+## the opening: two castles slide in from both sides, face each other for a moment and are gone. The match runs on beneath
+const VS_T := 3.4
+func face_off() -> void:
+	vs = Control.new(); vs.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); vs.offset_top = 96; vs.offset_bottom = 350; vs.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(vs)
+	var i := M.rival_i(); var foe := Color(KsRival.RIVALS[i][3]) if i >= 0 else Color("#ff8f7a"); var ico := Kit.tex("m_castle"); var S := {"t": 0.0}
+	var words := []
+	for q in [["You", 34, Kit.PAPER], ["The " + M.rival_name() if i >= 0 else "Your friend", 34, Kit.PAPER], ["The first castle to fall loses", 26, Color("#f3d9b4")]]:
+		var l := Kit.label(q[0], q[1], q[2], Kit.serif_b); l.size = Vector2(520, 46); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vs.add_child(l); words.append(l)
+	vs.draw.connect(func():
+		var c := vs.size * 0.5; var go := ease(clampf(S.t / 0.6, 0.0, 1.0), 0.25); var hit := clampf(1.0 - (S.t - 0.6) / 0.35, 0.0, 1.0) if S.t >= 0.6 else 0.0
+		var d := Color(0.05, 0.03, 0.02)
+		for e in [-1.0, 1.0]: Paint.quad(vs, Rect2(minf(c.x, c.x + e * 760.0), 0, 760, 253), Color(d, 0.82 if e > 0 else 0.0), Color(d, 0.82 if e < 0 else 0.0), Color(d, 0.82 if e < 0 else 0.0), Color(d, 0.82 if e > 0 else 0.0))
+		for y in [0.0, 252.0]: Paint.strip(vs, Rect2(c.x - 760, y, 1520, 2), Color(Kit.GOLD, 0.9), 620, 620)
+		for e in [-1.0, 1.0]:
+			var col := Color("#9be37a") if e < 0 else foe; var p := Vector2(c.x + e * (230.0 + 620.0 * (1.0 - go) - 14.0 * hit), 86)
+			vs.draw_set_transform(p, 0.0, Vector2.ONE); Results.wheel(vs, Vector2.ZERO, 74.0, col, e * S.t * 0.35, true, 1.0)
+			vs.draw_texture_rect(ico, Rect2(-42, -44, 84, 84), false, Color(0.12, 0.07, 0.03)); vs.draw_set_transform(Vector2.ZERO)
+		if S.t > 0.6:
+			for q in 8: vs.draw_line(Vector2(c.x, 86) + Vector2.from_angle(TAU * q / 8 + 0.39) * (16.0 + 60.0 * (1.0 - hit)), Vector2(c.x, 86) + Vector2.from_angle(TAU * q / 8 + 0.39) * (40.0 + 70.0 * (1.0 - hit)), Color(1, 0.85, 0.5, hit), 4.0, true)
+			vs.draw_texture_rect(Kit.tex("b_blade"), Rect2(c.x - 34, 52, 68, 68), false, Color(1.0, 0.85, 0.55))
+		for q in 3: words[q].modulate.a = clampf((S.t - 0.45) / 0.3, 0.0, 1.0); words[q].position = Vector2(c.x + [-490.0, -30.0, -260.0][q], 164.0 if q < 2 else 205.0))
+	var tw := vs.create_tween(); tw.tween_method(func(t: float): S.t = t; vs.modulate.a = clampf(t / 0.3, 0.0, 1.0) * clampf((VS_T - t) / 0.5, 0.0, 1.0); vs.queue_redraw(), 0.0, VS_T, VS_T)
+	tw.tween_callback(func(): vs.queue_free(); vs = null)
+	get_tree().create_timer(0.6).timeout.connect(func(): if is_instance_valid(self) and vs != null: Sfx.play("parry"))
+
 func pressed(k: int) -> void: cards[k].f = 1.0
 
-func sent(k: int) -> void: _news.append([k, R.WARN])
+func sent(k: int) -> void: _news.append([k, R.WARN]); _key = ""
 
 ## his first match only: the one thing to do now, gone as soon as he has done it
 func _hint() -> String:
-	if not M.first or UI.mode != "none" or _alarm_t > 0.0 or _news.size(): return ""
+	if not M.first or UI.mode != "none" or _alarm_t > 0.0 or vs != null: return ""
 	if Towers.list.is_empty() and M.n <= 1: return "Build a tower: stand at a glowing plot and press [key]E[/key]"
 	if M.n >= 1 and M.purse.sent == 0 and M.can_send(0): return "Press [key]X[/key] to send a swarm at your rival. You then earn more every wave"
 	return ""
@@ -96,21 +120,21 @@ func _process(dt: float) -> void:
 	loss_l.text = "-%d%%" % maxi(1, roundi(_loss * 100.0)) if _loss_t > 0.0 and _loss > 0.004 else ""
 	loss_l.modulate.a = clampf(_loss_t, 0.0, 1.0)
 	if _loss_t <= 0.0: _loss = 0.0
-	var key := "%d|%d|%d|%d|%d|%d" % [M.n, M.him.foes, M.him.income, M.purse.income(w), int(Loot.gold), M.purse.sent]
+	for q in _news: q[1] -= dt * Engine.time_scale if not get_tree().paused else 0.0
+	_news = _news.filter(func(q): return q[1] > 0.0)
+	var key := "%d|%d|%d|%d|%d|%d|%s" % [M.n, M.him.foes, M.him.income, M.purse.income(w), int(Loot.gold), M.purse.sent, _news.map(func(q): return ceili(q[1]))]
 	if key != _key:
 		_key = key
-		foe_l.text = M.rival_name().to_upper(); foes_l.text = "%d at the gate" % M.him.foes; line.text = "%d a wave" % M.him.income
+		foe_l.text = M.rival_name().to_upper(); foes_l.text = "%d foe%s" % [M.him.foes, "" if M.him.foes == 1 else "s"]; line.text = "%d a wave" % M.him.income
 		mine.text = "%d a wave" % M.purse.income(w)
 		for k in 3:
 			var c: Dictionary = cards[k]
-			c.cost.text = str(M.purse.price(k, w)); c.inc.text = "+%d a wave" % roundi(M.purse.gain(k, w))
-			c.row.modulate.a = 1.0 if M.can_send(k) else 0.45
+			c.cost.text = str(M.purse.price(k, w)); var go := _news.filter(func(q): return q[0] == k)
+			c.inc.text = "there in %d" % ceili(go[0][1]) if go.size() else "+%d a wave" % roundi(M.purse.gain(k, w))
+			c.inc.modulate = Color(1.25, 1.25, 1.1) if go.size() else Color.WHITE
+			c.row.modulate.a = 1.0 if M.can_send(k) or go.size() else 0.45
 	for c in cards:
 		c.f = maxf(0.0, c.f - dt * 3.0); c.b.self_modulate = Color.WHITE.lerp(Color(1.8, 1.5, 0.9), c.f)
-	for q in _news: q[1] -= dt * Engine.time_scale if not get_tree().paused else 0.0
-	_news = _news.filter(func(q): return q[1] > 0.0)
-	news.visible = _news.size() > 0
-	if _news.size(): var P: Dictionary = R.PACKS[_news[-1][0]]; news_l.text = "Your %s %s the rival's gate in %d" % [P.name.to_lower(), "reach" if P.id == "rams" else "reaches", ceili(_news[-1][1])]
 	var h := _hint()
 	tip.visible = h != ""
 	if h != "" and h != _tip: _tip = h; tip_l.text = Kit.markup(h); tip.reset_size()
@@ -123,7 +147,7 @@ func _process(dt: float) -> void:
 
 ## the end, on the same screen a campaign battle ends on
 func result(win: bool) -> void:
-	alarm.visible = false; strip.visible = false; tip.visible = false; news.visible = false
+	alarm.visible = false; strip.visible = false; tip.visible = false;
 	var res := UI._results(win, Color("#f3c766") if win else Color("#a08c7c"))
 	var who := "Your rival's" if M.rival_i() < 0 else "The %s's" % M.rival_name()
 	res.head("m_castle", "Victory" if win else "Defeat", "Your rival has left the field" if M.gone else ("%s castle has fallen" % who if win else "Your castle has fallen") + "  ·  " + Kit.fmt_time(M.T) + ("  ·  your best time" if M.best_new else ""))

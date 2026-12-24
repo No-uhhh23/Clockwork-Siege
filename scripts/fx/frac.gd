@@ -304,7 +304,7 @@ func hue(e: Object) -> Array:
 
 ## a foe dies: true if its body is now in pieces on the field. o = {dx, dz (m/s: the way it was struck), pw, cut: Vector3/{x,y,z}, lean}
 func add(e: Object, o := {}) -> bool:
-	if not room(): return false
+	if not room() or e.id == "golden": return false   # (it bursts into coins)
 	var KK: Dictionary = K.get(e.id, {})
 	if KK.is_empty():
 		if not q.has([e.id, "lo"]): q.push_front([e.id, "lo"])

@@ -15,7 +15,9 @@ signal lobby_said(text: String, bad: bool)   # before a match with a friend (KsL
 const PROTO := 1                 # raise it when the messages or the numbers of a match change: two different games must not meet
 
 const RIVALS := [["Apprentice", 0.75, "Slow to reinforce towers", "#9be37a"], ["Clockmaker", 1.0, "Balances towers and packs", "#ffd27a"], ["Shogun", 1.2, "Leaves few gaps", "#ff8f7a"]]
-const RULES := "[ico=m_castle col=#9be37a] Both castles face the same waves. The first to fall loses.\n[ico=c_purse col=#ffd27a] Gold makes your towers stronger, or sends a pack of foes to your rival's gate.\n[ico=m_up col=#9be37a] Every pack you send also raises your pay for the rest of the match."
+const RULES := [["m_castle", "#9be37a", "Both castles face the same waves. The first to fall loses."],
+	["c_purse", "#ffd27a", "Gold makes your towers stronger, or sends a pack of foes at your rival."],
+	["m_up", "#9be37a", "Every pack you send also raises your pay for the rest of the match."]]
 
 var where := "alone"
 var link: KsNetLink = null
@@ -76,8 +78,8 @@ func _when_ready() -> void:
 	for i in RIVALS.size():
 		var c: Array = RIVALS[i]
 		cards.append({"name": c[0], "desc": c[2], "col": c[3], "ico": "m_castle", "tag": "Beaten in " + Kit.fmt_time(best[str(i)]) if best.has(str(i)) else "Not beaten yet"})
-	UI.choice("Rival Castles", "[font_size=%d]%s[/font_size]" % [Kit.fs(22), RULES], cards, func(i): skill = RIVALS[i][1]; begin(),
-		{"label": "Play a friend", "ico": "m_rank", "go": func(): KsLobby.open("", "rival")})
+	UI.choice("Rival Castles", "", cards, func(i): skill = RIVALS[i][1]; begin(),
+		{"rules": RULES, "label": "Play a friend", "ico": "m_rank", "go": func(): KsLobby.open("", "rival")})
 	UI.choice_back = leave
 
 ## a fresh, equal start for both: nobody brings his campaign's castle, gear or level
@@ -107,6 +109,7 @@ func begin() -> void:
 	if where == "alone": bot = KsRivalBot.new("mixed", randi(), skill)
 	if ui: ui.queue_free()
 	ui = KsRivalHud.new(); ui.setup(self); Hud.root.add_child(ui)
+	ui.face_off()
 	on = true
 
 # ------------------------------------------------------------------------------------------------ hooks in Battle (see KsNet)

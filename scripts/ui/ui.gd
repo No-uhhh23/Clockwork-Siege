@@ -1019,6 +1019,10 @@ func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Di
 	var hd := Up.text(ttl, 32, Kit.PAPER, true); hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hd)
 	if sub != "":
 		var s := Kit.rich("[center]%s[/center]" % sub, 18, Kit.DIM); v.add_child(s)
+	if extra.has("rules"):   # [[icon, colour, sentence], ...]: the icons in one column
+		var rl := Kit.vbox(12); rl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		for q in extra.rules: rl.add_child(Kit.hbox(14, [Kit.icon(q[0], Color(q[1]), 30), Kit.label(q[2], 22, Color("#e6d6b8"))]))
+		var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_top", 6); pad.add_theme_constant_override("margin_bottom", 14); pad.add_child(rl); v.add_child(pad)
 	var h := Kit.hbox(16); h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in cards.size():
 		h.add_child(_card(cards[i], i))
@@ -1147,7 +1151,7 @@ func victory(info: Dictionary) -> void:
 	var R := _results(true, Color("#f3c766"))
 	R.head(RU.ico, "Victory", "%d. %s" % [mi + 1, M.name] + ("  ·  %s broken" % B.name if B else ""))
 	var guest: bool = KsNet.co != null and KsNet.co.in_it   # (the realm and the castle are his ally's)
-	if not guest: R.crests(Battle.CRESTS, Battle.crests_of(Save.data.maps.get(M.id, {})), int(Battle.crests_new))
+	if not guest: R.crests(Battle.CRESTS, Battle.crests_of(Save.data.maps.get(M.id, {})), int(Battle.crests_new), int(Arms.crest_paid.get(M.id, 0)))
 	var nums := [["m_wave", int(Nb.v("Battle", "wave", 0)), "", "waves held", Color("#f3d68e")], ["m_ram", st.get("kills", 0), "", "foes broken", Color("#ff8a6a")]]
 	if st.get("gear"): nums.append(["m_armor", st.gear, "", "gear found", Color("#c9a0ff")])
 	nums.append(["m_xp", info.get("cxp", 0), "", "rank XP", Color("#74d9ff"), "+"])

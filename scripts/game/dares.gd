@@ -1,7 +1,8 @@
 extends RefCounted
 ## Dares (Dec 23, thread "Find ways to make the game more fun"; HANDOFF "Streaks, waves held, what comes next"): every second wave from FIRST on, one small
 ## thing to try that changes how he fights, for a little gold. Told in the break, so he can plan; nothing happens if he leaves it.
-## Game.dares; scripts/hud/dare_hud.gd shows it. Not saved: a battle taken up again gets its next one after the next wave.
+## Two captains (co-op) share one dare and one purse: the host picks it, counts what either does (step_of) and pays once; the friend's copy only shows
+## it (state / show) and asks for each step. Game.dares; scripts/hud/dare_hud.gd shows it. Not saved: a battle taken up again gets its next one after the next wave.
 
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
@@ -10,6 +11,7 @@ const FIRST := 4
 const PAY := 0.2        # of the gold the last wave brought
 const PAY_MIN := 20
 const SHARE := 0.25     # a giant: this much of its life by his own hand, or the last blow (among ten towers that alone would be luck)
+const LATE := 1.5       # s after a wave that the friend's last steps in it still count
 const DARES := {
 	"seat": ["b_towers", "Break %d foes from inside a tower"],
 	"plunge": ["a_shock", "Break %d foes with a jump attack"],
@@ -30,20 +32,31 @@ var _next := 0          # where ORDER goes on
 var _seats := {}        # hop: the towers he has struck from
 var _gold0 := 0.0
 var _dealt := {}        # great: giant -> what he took of its life
+var _late := []         # [the next wave, what the last one brought] while that is so
 var _great := false     # the last one was a giant: not twice running
 
 func _init() -> void:
-	Bus.on("battleStart", func(_a = null, _b = null, _c = null): _drop(); _next = 0; _gold0 = _gold())
-	Bus.on("waveStart", func(_a = null, _b = null, _c = null): _gold0 = _gold())
+	Bus.on("battleStart", func(_a = null, _b = null, _c = null): _late = []; _drop(); _next = 0; _gold0 = _gold())
+	Bus.on("waveStart", func(_a = null, _b = null, _c = null): _gold0 = _gold(); _close())
 	Bus.on("waveClear", func(w = null, _b = null, _c = null):
+		if _friend(): return   # (the host says what comes next)
 		var g := _gold() - _gold0
+		if (w is int or w is float) and id != "" and not done and KsNet.co and KsNet.co.live:
+			_late = [int(w) + 1, g]; Game.get_tree().create_timer(LATE, true, false, true).timeout.connect(_close)
+			return
 		_drop()
 		if w is int or w is float: _offer.call_deferred(int(w) + 1, g))   # (the coming wave is made up just after this)
 	Bus.on("captainKill", func(e = null, _b = null, _c = null): _broke(e, null))
 	Bus.on("possessKill", func(_n = null, e = null, _c = null): _broke(e, Nb.v("Possess", "active")))
 	Bus.on("captainParry", func(_a = null, _b = null, _c = null): if id == "parry": _step())
 
-func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start
+## two captains: the friend's last blow may have ended the wave, and his word for it is still on its way
+func _close() -> void:
+	if _late.is_empty(): return
+	var l := _late; _late = []
+	_offer(l[0], l[1])
+
+func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start and KsNet.rival == null
 func _gold() -> float: return float(Battle.stats.get("gold", 0.0))
 func text() -> String: return DARES[id][1] % need if DARES[id][1].contains("%d") else DARES[id][1]
 func icon() -> String: return DARES[id][0]
@@ -51,13 +64,14 @@ func icon() -> String: return DARES[id][0]
 func _drop() -> void: id = ""; have = 0; need = 0; pay = 0; done = false; _seats.clear(); _dealt.clear()
 
 func _offer(w: int, earned := 0.0) -> void:
-	_drop()
+	if _friend(): return   # (the host's word is on its way)
+	_drop(); _tell()
 	if not _live() or w < FIRST or w % 2 or (not Battle.free and w > Battle.waves_total()): return
 	id = _pick(w)
 	if id == "": return
 	_wave = w
 	need = {"seat": mini(30, 8 + w / 2), "plunge": mini(10, 3 + w / 8), "hop": 3, "parry": 3, "great": 1}[id]
-	pay = maxi(PAY_MIN, roundi(earned * PAY))
+	pay = maxi(PAY_MIN, roundi(earned * PAY)); _tell()
 
 ## a giant on the road comes first; else the next in turn that he can do with what he has
 func _pick(w: int) -> String:
@@ -86,8 +100,7 @@ func _towers() -> int:
 func _broke(e: Variant, seat: Variant) -> void:
 	match id:
 		"seat": if seat != null: _step()
-		"hop":
-			if seat != null and not _seats.has(seat.get_instance_id()): _seats[seat.get_instance_id()] = 1; _step()
+		"hop": if seat != null: _step(World.plots.find(seat.get("plot")))
 		"plunge":
 			if seat == null:
 				var A: Variant = Nb.v("Captain", "act")
@@ -100,11 +113,38 @@ func hurt(e: Variant, d: float) -> void:
 	var k: int = e.get_instance_id(); _dealt[k] = float(_dealt.get(k, 0.0)) + d
 	if _dealt[k] >= e.max_hp * SHARE: _step()
 
-func _step() -> void:
-	if done or not _live() or Battle.state != "wave" or Battle.wave != _wave: return
+## one step done here. at = the tower's plot ("hop": each tower counts once, whoever sits in it)
+func _step(at := -1, his := false) -> void:
+	if done or not _live() or Battle.wave != _wave or (Battle.state != "wave" and not (his and _late.size())): return
+	if id == "hop" and (at < 0 or _seats.has(at)): return
+	if id == "hop": _seats[at] = 1
+	if _friend():   # (also while the host's word is being carried out: that is when his foes fall)
+		if KsNet.co.live: KsNet.co.link.say("ask", ["dare", [id, _wave, at]])
+		return
 	have += 1
-	if have < need: return
-	done = true
-	Loot.add_gold(pay, 0, 0, true)
+	if have >= need:
+		done = true
+		Loot.add_gold(pay, 0, 0, true)
+		_ring()
+	_tell()
+
+func _ring() -> void:
 	KsU.sfx("drum", {"possessed": true, "gainK": 0.9})
 	Bus.emit("dareDone", id, pay)
+
+# ---------------------------------------------------------------- two captains
+## host: the friend did a step of this dare in this wave (a late or a wrong claim counts for nothing)
+func step_of(what: String, w: int, at: int) -> void:
+	if what == id and w == _wave and at < World.plots.size(): _step(at, true)
+
+func _friend() -> bool: return KsNet.co != null and KsNet.co.in_it
+func state() -> Array: return [id, need, have, pay, done, _wave]
+func _tell() -> void:
+	if KsNet.co and KsNet.co.live and not KsNet.co.guest: KsNet.co.link.say("dare", state())
+
+## friend: the dare as the host has it
+func show(s: Array) -> void:
+	var was: bool = done and id == s[0] and _wave == s[5]
+	if id != s[0] or _wave != s[5]: _drop()
+	id = s[0]; need = s[1]; have = s[2]; pay = s[3]; done = s[4]; _wave = s[5]
+	if done and not was: _ring()

@@ -19,6 +19,7 @@ func _init() -> void:
 		while not UI.choice_open: await process_frame
 		await _pic("1_choose"); UI._choice_pick.call(1)
 	while not M.on: await process_frame
+	await create_timer(1.3).timeout; await _pic("2_faceoff"); await create_timer(3.0).timeout
 	await _run(M, G, C, E, 5.0); await _pic("2_start")
 	await _run(M, G, C, E, 34.0); M.send(0); await _run(M, G, C, E, 1.0); await _pic("3_sent")
 	M.receive(1); await _run(M, G, C, E, 1.0); await _pic("4_warned")

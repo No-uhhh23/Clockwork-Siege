@@ -382,6 +382,7 @@ func _say(what: String, v: Variant = "") -> void:
 var _notes_t := -1e9
 func note(kind: String, t: String = "") -> void:
 	if not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return
+	if KsNet.rival and kind in ["lean", "full"]: return   # (a match says nothing of its waves' make-up)
 	if _now - _notes_t < 20000: return
 	_notes_t = _now
 	var txt: String = {"gfx": "Graphics eased to [b]%s[/b] to keep it smooth" % tier_name(t), "lean": "[b]Lean hordes[/b] from the next wave · fewer, tougher foes, same gold",

@@ -10,6 +10,7 @@ render_mode skip_vertex_transform;
 
 uniform float emit_gain = 1.0;
 uniform float menace : hint_range(0.0, 1.0) = 0.5;   // MAT.menace (Enemies.set_menace)
+uniform float gold = 0.0;                             // 1: gilded (the golden ram)
 uniform bool detail = true;                           // uDetail (off on the lowest perf tiers)
 
 uniform bool own_glow = false;                        // fx bit 11 for meshes without instance data (a boss's turning parts)
@@ -59,6 +60,10 @@ void fragment() {
 		float gl = step(0.25, glow), lm = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		vec3 toy = mix(vec3(lm), c, 1.35) * 1.4 + 0.02, grim = mix(vec3(lm), c, 0.55) * vec3(0.5, 0.43, 0.41);
 		c = mix(c, mix(toy, grim, ms), 1.0 - gl);
+	}
+	if (gold > 0.0 && glow < 0.25) {	// gilded all over; the old paint only shades it
+		float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		c = mix(c, mix(vec3(0.42, 0.2, 0.03), vec3(0.95, 0.62, 0.14), smoothstep(0.0, 0.3, l) * (0.3 + 0.7 * ao * ao)), gold); metal = mix(metal, 0.75, gold); rough = mix(rough, 0.3, gold);
 	}
 	// rounded shapes: a smoothed normal may lean past the silhouette, where the highlight maths blows up; tip it back to the eye
 	vec3 V = normalize(VIEW); { float nv = dot(NORMAL, V); if (nv < 0.08) NORMAL = normalize(NORMAL + V * (0.08 - nv)); }

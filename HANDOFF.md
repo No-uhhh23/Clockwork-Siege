@@ -1878,10 +1878,15 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   passes between tree trunks (`KsSolids.SLIM`, `SLIM_BODY`).
 - An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
 - A breach that mends while he stands in it eases him out of the wall (`Captain._in_t`); being more than 2 m deep used to put him outside at once.
-- Open, seen once by the critic: the captain hops 1.31 m up or down in one step during a dodge on the far hills (realm 8, about 135 m from the castle). Not looked into; `CapMove.height` lets a dash climb up to 1.1 of its step, so a long one up a steep bank could do it.
-- Open, seen by the hunts: an inu inside the castle near (-7, 1.4) (`--realm=8 --wave=20 --lv=30 --secs=70 --seed=4`, about 2 of 15 runs); a tsukiusagi 6.1 m in the air at (32.8, 31.9), realm 10 wave 42, once.
-- Known and older: a foe hammered while it is still popping out of its parent can skip once (kohitsuji, 2.6 m; `glitch_hunt --realm=9 --wave=38 --lv=55 --secs=70 --seed=55`; cause not found); now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
-- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach,ledge,mended`.
+- **Third round (Dec 24)**. A long step (dash, automaton's charge) follows a bank only to `CapMove.STEEP` (rise 0.6 of the run): up a steeper one it gets less far (`_climb`), down it he falls. Every
+  higher floor is climbed over a few frames (over 2 m it was one). Rivers that hang over a hollow far out (2.7 to 25 m above the land, realms 2, 5, 8, 12, more than 100 m from the castle; real ones are
+  1.4 m deep at most) don't carry him (`HANGS`). Whether their water is also drawn hanging there has not been looked at.
+- `CapArt.fling` folds the crowd's push (`e.sep`) into the foe's own lane: held in a narrow pass by a push of 8 m, it was put back 2 to 4 m at once when the hammer changed its lane (it had nothing to do
+  with little ones popping out). A great foe that falls over first hands `in_hole` on through its stand-in body (`Enemies` split code), so what comes out in a breach stays in.
+- The "tsukiusagi 6 m in the air" was the hunt's own fault: it hopped on a bridge and was measured from the river bed. The hunt now measures from the deck, and lets a full iai cover 3.9 m a step.
+- Seen by the hunt and right: "held fast" where he runs straight into a nook between big ruins or rocks. Open: a spear man 31.7 m away within 10 steps, once (realm 9 wave 38, seed 74), maybe a respawn.
+- Known and older: now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
+- Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach,ledge,mended,aside`.
 
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
 Noah asked for rounds of improvements that make the first hour more fun, each checked by a critic. Round 1:
@@ -1899,7 +1904,10 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
 - The drum says the pay and the countdown on one line; its text changes once a second at most (`_c.ready_ms`). "Wave held" is left out when auto-skip would cut it off (x3).
 - **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
   `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
-  by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
+  by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. Test: `tests/crest_test.gd`.
+  **Each pays one Weapon Upgrade, once and for good** (round 4, not Noah's own choice: easy to take out, its own commit): `Arms.pay_crests`, paid bits in `SAVE.arms.crests`, so a save code, New Game+
+  or a friend's battle never pays again; crests from before are paid as the next battle begins, with a note. What it does to a weapon: 28 upgrades in one line are level 20, with 3 more 21 (+4% power);
+  60 are level 32, with 11 more 35 (+12%); at level 48 the curve is flat.
 - **A lost realm from its last 10th wave** (Noah chose it, Dec 23): as waves 10, 20, 30, 40 begin, that wave's snapshot is also kept in `SAVE.checks[map id]`. After a defeat the
   defeat screen, the realm's card and its wheel start from it (`UI.start_check`, `Battle.check_run`): the towers and gold of then, all hearts, castle and walls whole; "Start over" is the
   second button. Rank XP already paid is taken off the next pay (`stats.cxpPaid`), the falls and the fallen castle still count for the crests. Winning drops the copy; endless keeps none.
@@ -1908,6 +1916,15 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   he fights: foes from inside a tower, from 3 different towers, with a jump attack, 3 parries, or (never twice running) help bring down a giant when one comes (a quarter of its life by his own hand, or the last blow). Only what he can do
   with his weapon and towers. Told in the break, pays 20% of the last wave's gold (20 at least), no penalty, not saved. `possessKill` now also carries the foe.
   One voice at a time: hidden while First Steps, a tip or the goal line speaks. Add one: a line in DARES, ORDER, `can()`, `_offer`'s need and `_broke`. Test: `tests/dares_test.gd` (`--out=` takes pictures in a window).
+  Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
+  right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). With two captains the dare stays open 1.5 s after the wave (`LATE`), so a friend's blow that ends it still counts. Neither runs in
+  Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
+- **(Switched off in `gold_ram.gd` `on` until its looks reach the critic's 9.)** **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
+  coin a second, and bursts into 14 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
+  (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
+  Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says
+  when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
+  Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
@@ -2003,7 +2020,7 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 "Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
 - **The campaign's save** is laid aside for a match (`KsRival.begin` / `leave`, reached through `Game.to_title`); only settings changed in the pause menu come back with him.
   `tests/rival_title_test.gd` proves it on a real save file; give it a HOME of its own.
-- What a new player sees: the rules stand over the choice of rival (`KsRival.RULES`), the first match gives two hints (`KsRivalHud._hint`), the end uses the campaign's result screen with the course of both castles. The one thing a match writes into his own save is `Save.data.rival` = {n: matches, best: {rival: seconds}} (`KsRival._keep`).
+- What a new player sees: the rules stand over the choice of rival (`KsRival.RULES`), the first match gives two hints (`KsRivalHud._hint`), a match opens with the two castles face to face (`face_off`), a pack on its way counts down on its own card, the end uses the campaign's result screen with the course of both castles. The one thing a match writes into his own save is `Save.data.rival` = {n: matches, best: {rival: seconds}} (`KsRival._keep`).
 - Co-op: the ally's life is a row in `vitals.gd`, his place a green dot on the radar; the friend's result screen leaves out the crests and the castle, which are the host's.
 - **Same steps on both machines (lockstep) is ruled out**: two runs with one seed drift apart within 5-10 s, even on one machine with equal steps
   (`tests/net_step_test.gd`). So one copy decides and the other follows, or each plays its own field.
