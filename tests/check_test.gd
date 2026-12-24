@@ -16,7 +16,7 @@ func _init() -> void:
 		if B.active and B.attract: break
 	S.dev_on = true; S.data.story = {"intro": 2, "lessons": 1, "castleLesson": 1}; S.settings().intros = false; S.settings().autoWave = false
 	S.data.erase("checks"); S.data = S.sanitize(S.data.duplicate(true)); ok(S.data.checks == {}, "an old save has none")
-	S.data.checks = {"a": 5, "b": {"v": 3}, "c": {"v": 4, "wave": 9, "stats": {}}, "d": {"v": 4, "wave": 9}}; S.data = S.sanitize(S.data.duplicate(true)); ok(S.data.checks.keys() == ["c"], "broken ones are dropped")
+	S.data.checks = {"a": 5, "b": {"v": 3}, "c": {"v": 4, "map": 0, "wave": 9, "stats": {}}, "e": {"v": 4, "map": null, "wave": 9, "stats": {}}, "d": {"v": 4, "wave": 9}}; S.data = S.sanitize(S.data.duplicate(true)); ok(S.data.checks.keys() == ["c"], "broken ones are dropped")
 	S.data.checks = {}
 	var id: String = root.get_node("Waves").MAPS[1].id; S.data.unlocked = 3
 	U.start_battle(1, null); await fr(20)
