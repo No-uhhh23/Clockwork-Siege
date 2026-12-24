@@ -921,6 +921,7 @@ func _process(delta: float) -> void:
 ## One frame (dt = game time, real_dt = wall time). Public so headless tests can step him at a fixed rate.
 func step(dt: float, real_dt: float) -> void:
 	sim_t += dt; real_t += real_dt
+	_see_past(real_dt)   # (before anything returns: up in a tower or in the castle, what had dissolved comes back)
 	_read_input()
 	if hurt_t > 0.0: hurt_t -= dt
 	else: hurt_sev = 0
@@ -2470,7 +2471,8 @@ func cam_eye() -> Vector3:
 	var hx := x
 	var hz := z
 	var hy := y + 2.6 * hk
-	for t in towers():   # keep the camera out of tower frames: pull it in front of anything solid behind him
+	for t in towers() if pilot == null else []:   # keep the camera out of tower frames: pull it in front of anything solid behind him (a squad is led from
+		# the building's own doorstep: there the building gives way instead, _see_past)
 		var tx: float = ev(t, "x"); var tz: float = ev(t, "z")
 		if absf(tx - hx) > 12.0 or absf(tz - hz) > 12.0: continue
 		var top: float = float(ev(t, "y", 0.0)) + tower_top(t) + 1.5
@@ -2512,6 +2514,27 @@ func cam_eye() -> Vector3:
 			o.y = minf(o.y, Wd.deck_y(b, x, z) - 0.7)
 	if o.y < gy: o.y = gy
 	return o
+
+var _ghosts := {}   # towers standing between the eye and him: how far each is dissolved
+## A tower he stands beside never hides him: whatever of it lies between the eye and him dissolves (its shadow stays), and comes back when the view is clear
+func _see_past(real_dt: float) -> void:
+	var on: bool = (ctl or chase) and camera != null and mode != "tower" and mode != "keep"
+	if not on and _ghosts.is_empty(): return
+	var c := camera.global_position if camera else Vector3.ZERO
+	var h := Vector2(x, z); var e := Vector2(c.x, c.z)
+	for t in towers():
+		if not (t is Tower) or t.model.is_empty() or not t.model.get("mat"): continue
+		var want := 0.0; var k: float = _ghosts.get(t, 0.0)
+		var p := Vector2(t.x, t.z)
+		if on and h.distance_squared_to(p) < 200.0:
+			var near := Geometry2D.get_closest_point_to_segment(p, h.lerp(e, 0.12), e)   # (from just behind him to the eye)
+			if near.distance_to(p) < t.reach() + (0.8 if k > 0.0 else 0.4) and (p - h).dot(e - h) > 0.0 and h.distance_to(e) > 0.8: want = 1.0
+		if want == 0.0 and k == 0.0: continue
+		k = damp(k, want, 12.0, real_dt)
+		if t.possessed and t.branch != "A": _ghosts.erase(t); t.ghost(-1.0); continue   # (Possess sees through it in its own way)
+		if want == 0.0 and k < 0.03: _ghosts.erase(t); t.ghost(0.0); continue
+		_ghosts[t] = k; t.ghost(k)
+	for t in _ghosts.keys(): if not is_instance_valid(t) or not t in towers(): _ghosts.erase(t)
 
 func update_camera(real_dt: float) -> void:
 	if camera == null: return

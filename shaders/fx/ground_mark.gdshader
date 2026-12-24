@@ -9,6 +9,7 @@ uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D ks_height;   // World.H (225 x 225 from -112, 1 m), set by Ground
 uniform float now = 0.0;
 uniform float has_h = 0.0;
+uniform float grows = 1.0;   // 0 on the ash realms' dark ground, where nothing grows and nothing burns paler than it was: plain char there
 varying vec2 v_uv;
 varying vec2 v_w;
 varying vec4 v_c;
@@ -38,7 +39,7 @@ void vertex() {
 void fragment() {
 	vec3 t = texture(atlas, v_uv).rgb; float n = ks_noise2(v_w * 19.0);
 	float a = min(1.0, t.r * (0.86 + 0.28 * n)) * v_c.a, d = t.b * v_c.a; vec3 tint = v_c.rgb;
-	float soot = 1.0 - smoothstep(0.045, 0.08, tint.r);   // burnt ground is no black hole: bare earth shows through in patches, straw at the rim, pale ash where it burnt out
+	float soot = grows * (1.0 - smoothstep(0.045, 0.08, tint.r));   // burnt ground is no black hole: bare earth shows through in patches, straw at the rim, pale ash where it burnt out
 	if (soot > 0.0) {
 		float m = ks_noise2(v_w * 1.7 + 5.0) * 0.55 + ks_noise2(v_w * 5.3) * 0.45, k = smoothstep(0.1, 0.75, t.r);
 		vec3 burnt = mix(vec3(0.17, 0.125, 0.06), mix(vec3(0.062, 0.046, 0.036), vec3(0.15, 0.135, 0.118), smoothstep(0.54, 0.8, m)), k);
