@@ -60,6 +60,7 @@ func exit() -> void:
 	leaving = true
 	close()
 	if chip: chip.queue_free(); chip = null
+	if Hud.cards: Hud.cards.offset_top = 64
 	var B := Nb.node("Battle")
 	if B: B.dev = false
 	freeze = false
@@ -127,6 +128,7 @@ func _chip_on() -> void:
 	chip.position = Vector2(12, 70)
 	chip.theme = Kit.make_theme()
 	add_child(chip)
+	if Hud.cards: Hud.cards.offset_top = 118   # (the notes begin under the chip)
 
 func draw() -> void:
 	if panel == null: return
