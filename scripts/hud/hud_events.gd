@@ -166,8 +166,12 @@ static func wire(H: Node) -> void:
 		var g := float(Nb.gv(back, "gold", 0.0))
 		H.toast("[color=#9be37a]↺[/color] %s raised anew%s" % [_e(tower_name(t)), " · [b][color=#ffd27a]+%d gold[/color][/b]" % roundi(g) if g > 0 else ""], "good"))
 	# the siege speaks: a second wind of the horde, the garrison's last stand, a horde that grows or thins between waves
+	var charge := [-99.0]   # battle time of the last one told (a deep wave sends the next 3 s later: that is one charge to him)
 	on.call("hordeCharge", func(n, nth, _c):
 		if _attract(): return
+		var now: float = KsU.g(KsU.node("Battle"), &"total_time", 0.0)
+		if now >= charge[0] and now - charge[0] < 10.0: return
+		charge[0] = now
 		H.banner("", "A second charge" if int(nth) > 1 else "The horde charges", "%d foes · hold the gates!" % int(n), "charge")
 		_sfx("chargeCall"); Nb.do("Music", "surge"))
 	on.call("lastStand", func(_a, _b, _c):
