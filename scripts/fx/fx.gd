@@ -77,6 +77,7 @@ func init() -> void:
 	if ClassDB.class_exists(&"KsFx") and native_on: _nf = ClassDB.instantiate(&"KsFx")
 	# (KsFx knows the first eleven by their place in this order)
 	add = FxPool.new(self, root, 9000, _tex("mote"), true)   # batch 47: crisp motes, stars and bursts instead of soft round glows
+	add.mat.set_shader_parameter("most", 0.12)   # (Dec 24: one near the eye was a flat pale diamond a hand wide)
 	star = FxPool.new(self, root, 900, _tex("glint"), true)
 	burst = FxPool.new(self, root, 700, _tex("burst"), true)
 	spk = FxPool.new(self, root, 5000, _tex("spark"), true)
