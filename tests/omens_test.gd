@@ -23,7 +23,7 @@ func _init() -> void:
 	var O: RefCounted = G.omens; O.ask = true; var Now: GDScript = load("res://scripts/game/omen_now.gd")
 	T.build(root.get_node("World").plots[0], load("res://scripts/possess/possess.gd").form_path("kaen"))
 	var to_break := func(w: int) -> void:   # the break after wave w
-		E.clear(); B.spawners.clear(); B.wave = w; B.state = "between"; B.next_wave = W.make(1, w + 1); B.open_intermission(w + 1); root.get_node("Bus").emit("waveClear", w); root.get_node("Bus").emit("prep", w + 1, B.next_wave, 9.0)
+		O._asked = 0; E.clear(); B.spawners.clear(); B.wave = w; B.state = "between"; B.next_wave = W.make(1, w + 1); B.open_intermission(w + 1); root.get_node("Bus").emit("waveClear", w); root.get_node("Bus").emit("prep", w + 1, B.next_wave, 9.0)
 	to_break.call(14); await fr(150); ok(not U.choice_open, "no cards before wave 15")
 	to_break.call(16); H.banner("Golden Roofs", "The castle ascends", "", "asc"); await fr(100); ok(H.banner_up() and not U.choice_open, "they wait for a title to be read")
 	for i in 120: if not U.choice_open: await fr(1)
@@ -54,6 +54,13 @@ func _init() -> void:
 	G.to_title(); await fr(5); U.start_battle(1, rec)
 	while not (B.active and not B.attract and C.ctl): await fr(1)
 	ok(B.wave == 16 and B.next_wave.get("omen") == "haste" and O.id == "haste", "a run taken up again has its omen (wave %d)" % (B.wave + 1))
+	# Save & Quit in the break before the cards came: they come when he goes on; refused, they don't come twice
+	O.id = ""; O.until = 0; to_break.call(16); O._wait = -1.0; B.start_wave(); await fr(2); rec = B.run_now().duplicate(true); ok(rec.omen == [], "saved before the cards are dealt")
+	for i in 2:
+		G.to_title(); await fr(5); U.start_battle(1, rec)
+		while not (B.active and not B.attract and C.ctl): await fr(1)
+		await fr(600); ok(U.choice_open == (i == 0), "the omen is offered when he goes on" if i == 0 else "but not again after he refused it")
+		if U.choice_open: U.close_choice(); await fr(5); B.start_wave(); await fr(2); rec = B.run_now().duplicate(true)
 	O.id = ""; G.to_title(); await fr(5); U.start_battle(1, null)
 	while not (B.active and not B.attract and C.ctl): await fr(1)
 	ok(O.id == "" and not B.next_wave.has("omen") and Now.gold == 1.0, "a new battle starts without one")
