@@ -4,6 +4,7 @@ extends SceneTree
 ## every new screen and through every wave, and a log of all he is told. A measuring tool: read the log and the pictures.
 ##   HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --path . \
 ##     --script tests/play_campaign.gd -- --real-save --out=DIR [--waves=20] [--mins=60 of play] [--pics=260]; a HOME that holds a save goes on from there
+var hurt := false
 var H: Node; var B: Node; var C: Node; var G: Node; var E: Node; var P: Node; var L: Node; var U: Node; var W: Node; var S: Node
 var out := "/tmp/play"; var waves := 20; var mins := 60.0; var pics := 260
 var clk := 0.0; var held := {}; var seen := {}; var last := {}; var shots := 0; var q: Array = []; var act := 0.0
@@ -225,6 +226,19 @@ func foot() -> void:
 	if t == null:
 		let_go()
 		if B.state != "wave" and act <= 0: act = 3.0; await shot("before_wave") if B.wave % 3 == 0 else null; await press(KEY_ENTER)
+		return
+	# badly hurt, he does what a player does: runs round the castle, away from the thick of it, until he has his breath back
+	if C.hp < C.hp_max * 0.45: hurt = true
+	elif C.hp > C.hp_max * 0.75: hurt = false
+	if hurt and B.state == "wave":
+		var fx := 0.0; var fz := 0.0
+		for q in E.in_radius(C.x, C.z, 40.0): fx += q.x - C.x; fz += q.z - C.z
+		var way := atan2(-fz, -fx) if absf(fx) + absf(fz) > 0.1 else atan2(C.z, C.x)
+		if Vector2(C.x, C.z).length() > 26.0: way = lerp_angle(way, atan2(-C.z, -C.x), 0.45)
+		mouse(1, false); look(C.x + cos(way) * 10.0, C.y + 1.0, C.z + sin(way) * 10.0)
+		var near: bool = E.in_radius(C.x, C.z, 16.0).size() > 0
+		key(KEY_W, near); key(KEY_SHIFT, near)
+		if act <= 0 and C.hp < C.hp_max * 0.4: act = 1.2; await press(KEY_V)
 		return
 	var d: float = Vector2(t.x - C.x, t.z - C.z).length() - float(t.def.get("rad", 1.0)) * float(t.scale)
 	look(t.x, t.y + 0.8, t.z); key(KEY_W, d > 1.6); key(KEY_SHIFT, d > 8.0)
