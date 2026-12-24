@@ -139,7 +139,8 @@ func _end(win: bool) -> void:
 	if not on: return
 	on = false; won = win
 	Battle.state = "victory" if win else "defeat"
-	Sfx.play("victory" if win else "defeat")
+	if win: Music.victory()
+	else: Music.defeat()
 	if win: _note_record()
 	over.emit(win)
 	if hud: hud.result(win)

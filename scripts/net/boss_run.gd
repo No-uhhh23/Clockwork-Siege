@@ -214,7 +214,8 @@ func _end(win: bool) -> void:
 	on = false; won = win; foe = null
 	if UI.choice_open: UI.close_choice()
 	Battle.state = "victory" if win else "defeat"
-	Sfx.play("victory" if win else "defeat")
+	if win: Music.victory()
+	else: Music.defeat()
 	_note_record(win)
 	over.emit(win)
 	if hud: hud.result(win)
