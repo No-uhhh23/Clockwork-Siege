@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside", "rivers", "land"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside", "rivers", "land", "coins"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -463,3 +463,24 @@ func t_land() -> void:   # the far rings of land join without a gap or a step: e
 	var off := 0.0
 	for i in 400: var a := i * TAU / 400.0; var p := Vector2(sin(a), cos(a)) * 219.9 / maxf(absf(sin(a)), absf(cos(a))); off = maxf(off, absf(W.height(p.x, p.y) - W._height_far(p.x * 1.001, p.y * 1.001)))
 	ok(off < 1.0, "and he walks over it without a step (%.2f m)" % off)
+
+func t_coins() -> void:   # foes fall beside every rock, house and tree of the field: no coin comes to rest inside one
+	var L := root.get_node("Loot"); var seen := {}; var inside := 0; var n := 0; var deep := 0.0; var far := 0.0; put(0, 0, 0)
+	for c in W.solids._g:
+		for o in W.solids._g[c]:
+			if seen.has(o) or Vector2(o[0], o[1]).length() > 100.0 or Vector2(o[0], o[1]).length() < 25.0: continue
+			seen[o] = 1; L.clear()
+			for k in 8:
+				var a := k * TAU / 8.0; var x: float = o[0] + sin(a) * (o[9] + 0.8); var z: float = o[1] + cos(a) * (o[9] + 0.8)
+				if W.solids.push(x, z, 0.35, W.height(x, z)) != Vector2.ZERO: continue   # (nobody stands and falls inside the next one)
+				for i in 3: L._coin(x, W.ground_y(x, z) + 0.8, z, 1.0, 4.0, 3.0)
+			var from: Array = L.coins.map(func(q): return Vector2(q.x, q.z)); var all: Array = L.coins.duplicate()
+			for i in 150: L._tick(DT)
+			for i in all.size():
+				var q: Object = all[i]
+				if q.st != 1: continue   # (somebody took it)
+				n += 1; far = maxf(far, from[i].distance_to(Vector2(q.x, q.z)))
+				var p: float = W.solids.push(q.x, q.z, 0.05, W.height(q.x, q.z)).length(); deep = maxf(deep, p); inside += int(p > 0.15)
+	L.clear()
+	ok(n > 200 and inside <= n / 500, "coins come to rest beside solid things, not in them (%d of %d inside, %.2f m at most)" % [inside, n, deep])
+	ok(far < 9.0, "and none is thrown far for it (%.1f m at most)" % far)

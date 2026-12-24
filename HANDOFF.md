@@ -1889,7 +1889,9 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   with little ones popping out). A great foe that falls over first hands `in_hole` on through its stand-in body (`Enemies` split code), so what comes out in a breach stays in.
 - The "tsukiusagi 6 m in the air" was the hunt's own fault: it hopped on a bridge and was measured from the river bed. The hunt now measures from the deck, and lets a full iai cover 3.9 m a step.
 - Seen by the hunt and right: "held fast" where he runs straight into a nook between big ruins or rocks. Open: a spear man 31.7 m away within 10 steps, once (realm 9 wave 38, seed 74), maybe a respawn.
-- Known and older: now and then a coin lies in a rock; native_test's own `diff()` sometimes prints a script error.
+- **Coins beside solid things (Dec 24)**: nothing kept them out (6 to 20% of those dropped beside one came to rest inside it). `Loot._past_solids` works out where a throw ends (`_slide_t`: the coin's
+  step in `KsCoins.tick` / `_coins_step` solved ahead; change the gravity or bounce there and it must follow) and aims it at the nearest free place. No random number more or less. Test: `coins`.
+- Known and older: native_test's own `diff()` sometimes prints a script error.
 - Check: `godot --headless --fixed-fps 60 --path . --script tests/physics_test.gd -- --realm=N --only=rocks,groves,dash,bridge,pads,towers,wall,edge,ground,jump,knock,foes,crowd,boss,fling,ring,clicks,thrown,breach,ledge,mended,aside`.
 
 ## Streaks, waves held, what comes next (thread "Find ways to make the game more fun", Dec 23, 2026)
