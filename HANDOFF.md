@@ -666,7 +666,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   spawn() with tier 0 (Battle.start) takes Castle.level. on_castle_up() for Game's castleUp.
 - Chunk 16: the castle and the village. interact_target() still returns a tower (or null) and sets `it_castle` when the castle
   wall is nearer: F leaps him over it into the courtyard (leap_castle, seamless + FX.streak; Hud.select(Castle), Cam.focus,
-  Bus villageIn), R there with the keep ready goes straight into Keep.enter() (else R throws). Mode "keep" idles him (Keep hides
+  Bus villageIn), R there with the keep ready and no foe upon him goes straight into Keep.enter() (else R throws; `r_keep`). Mode "keep" idles him (Keep hides
   him through Captain.g, now a property). In the village (map view) WASD walks him (village_walk, Cam.yaw-relative; the keys
   carry across the view change) and past village_out hands him back in control (villageOut). Tab/C (take_control) from inside the
   wall = pop_out: just outside on the side he came in from (castle_from), clear of towers. Q in the village: pop_out / leap_out
@@ -2129,6 +2129,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Leading a squad from an upgraded barracks showed its roof and lanterns instead of the captain. A tower between the eye and him now dissolves and comes back
   (`Captain._see_past`, `Tower.ghost`, `Tower.reach`; the same shader as inside a tower). Leading a squad, the eye keeps its distance instead of being pushed up to his back.
   On foot too. `tests/see_past_test.gd` (every barracks form). The Iron Colossus dissolves too, by his own shader (`ks_troop_big.gdshader`, `Units._see_captain`): other squads share `ks_troop` and pay nothing for it. It is compiled behind the battle's load (`KsWarm._draw_new`, `tests/warm_colossus_test.gd`).
+- R at the castle wall throws while foes are within 9 m and he has something to throw; else it mans the keep. The prompt follows the same rule (`Captain.r_keep`, `tests/r_wall_test.gd`).
 - Castle ranks and levels go on past XIII (`Castle.roman`, `tests/roman_test.gd`); the rank had stood still from wave 42 on.
 - Weapon upgrades that come together share one card that counts on (`Hud.weapon_ups`).
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).

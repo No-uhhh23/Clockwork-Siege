@@ -1112,7 +1112,7 @@ func update_control(real_dt: float, dt: float) -> void:
 			if a_ == "hammer": art.start_charge()
 			else: art.start_whirl()
 	# R: throw (no aiming: each throwable picks its own foes)
-	if inp.get("throw_hit", false) and pilot == null and not air and interact_target() == null and it_castle and _castle_ok("keep_ready"):
+	if inp.get("throw_hit", false) and pilot == null and not air and interact_target() == null and it_castle and r_keep():
 		leap_castle(null, true); inp.throw_hit = false   # batch 24: R at the castle wall: straight into the keep's weapon
 	if inp.get("throw_hit", false):
 		if pilot != null and pa.on(): pa.special()   # R with a ranged automaton: its weapon's special
@@ -1122,6 +1122,14 @@ func update_control(real_dt: float, dt: float) -> void:
 			elif B == null or B.kind == "pose" or (B.kind == "cut" and B.t >= B.M.strikeEnd): stomp_cd = 6.0; start_pilot_move(pilot.st.stomp, cam_yaw)
 		else: throws.throw_it()
 	if inp.interact_hit: interact()
+
+const R_FIGHT := 9.0
+## at the castle wall R mans the keep, unless foes are upon him and he has something to throw: then it throws, as everywhere else
+## (a throw in the thick of it used to pull him out of the fight and up to the cannon). The prompt asks here too.
+func r_keep() -> bool:
+	if not _castle_ok("keep_ready"): return false
+	var E := _n("Enemies")
+	return throws.pouch < 1 or E == null or E.in_radius(x, z, R_FIGHT).is_empty()
 
 ## what E does where he stands: {kind: "build" (pl), "tower" (t), "castle", "out" (leading a squad: step out), ""}. The prompt under
 ## the crosshair reads it too, so it always tells the truth.
