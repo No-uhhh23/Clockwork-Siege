@@ -22,6 +22,7 @@ const WHEEL_MOBS := ["grinder", "scuttlegrinder", "treadbeast"]
 const UNDER_SLICES := [0, 2, 5, 7]
 const UNDER_ALL := [0, 1, 2, 3, 4, 5, 6, 7]
 const SPLIT_POP := {"t": 0.45, "h": 0.9, "s0": 0.25}
+const GOLD := "golden"   # scripts/game/gold_ram.gd
 const STRIDE := 20   # MultiMesh floats per foe: 12 transform, 4 colour, 4 custom
 const GRID_CS := 4.0
 const GRID_X0 := -172.0
@@ -141,6 +142,7 @@ func set_menace(mi: int, w: int) -> void:
 ## Low-detail look on the lowest perf tiers (V6.2 uDetail).
 func set_detail(on: bool) -> void:
 	_mat.set_shader_parameter("detail", on)
+	if _gmat: _gmat.set_shader_parameter("detail", on)
 
 func def_of(id: String) -> Dictionary:
 	return defs.get(id, {})
@@ -148,6 +150,10 @@ func def_of(id: String) -> Dictionary:
 func traits_of(d: Dictionary) -> Dictionary:
 	var t: Variant = d.get("traits")
 	return t if t is Dictionary else {}
+
+## nobody left on the field (the golden ram doesn't count: no wave waits for it)
+func none_left() -> bool:
+	return list.is_empty() or (list.size() == 1 and list[0].id == GOLD)
 
 func size_rad(d: Dictionary) -> float:
 	if d.has("rad"):
@@ -976,7 +982,12 @@ func in_radius(x: float, z: float, r: float) -> Array:
 
 ## Target selection. mode: first | last | strong | close. opts: detect, ground, exclude (Dictionary/Array), min_r, inner, aim.
 func find(x: float, z: float, rng: float, mode: String = "first", opts: Dictionary = {}) -> Foe:
-	if _gnat: return _nat.find(x, z, rng, mode, opts)
+	if _gnat:
+		var hit: Foe = _nat.find(x, z, rng, mode, opts)
+		if hit == null or hit.id != GOLD: return hit
+		var o := opts.duplicate(); var ex: Dictionary = o.exclude.duplicate() if o.get("exclude") is Dictionary else {}
+		ex[hit] = true; o.exclude = ex   # (no tower turns from the others for the golden ram, not even one that sees veiled foes)
+		return _nat.find(x, z, rng, mode, o)
 	var best: Foe = null
 	var bv := -INF
 	var detect: bool = opts.get("detect", false)
@@ -987,7 +998,7 @@ func find(x: float, z: float, rng: float, mode: String = "first", opts: Dictiona
 	var aim: Object = opts.get("aim")
 	if aim and not aim.has_method("can_aim"): aim = null
 	for e: Foe in in_radius(x, z, rng):
-		if e.untargetable or (not detect and e.smoke and e.reveal_t <= 0.0): continue
+		if e.untargetable or e.id == GOLD or (not detect and e.smoke and e.reveal_t <= 0.0): continue
 		if inner and not at_castle(e): continue
 		if ground_only and e.kite: continue
 		if exclude != null and exclude.has(e): continue
@@ -1004,7 +1015,9 @@ func find(x: float, z: float, rng: float, mode: String = "first", opts: Dictiona
 
 ## The k foes find("first", ground, exclude) would give one after another, each left out of the next search (a squad's targets).
 func firsts(x: float, z: float, r: float, k: int, detect: bool, exclude: Dictionary) -> Array:
-	if _gnat: return _nat.firsts(x, z, r, k, detect, exclude)
+	if _gnat:
+		var got: Array = _nat.firsts(x, z, r, k, detect, exclude)
+		return got.filter(func(e): return e.id != GOLD) if detect else got
 	var ex := exclude.duplicate(); var out: Array = []; var o := {"detect": detect, "ground": true, "exclude": ex}
 	while out.size() < k:
 		var e := find(x, z, r, "first", o)
@@ -1057,15 +1070,21 @@ func _kind(id: String) -> Dictionary:
 		return _kinds[id]
 	var d: Dictionary = defs.get(id, {})
 	var cat := "bosses" if d.get("boss", false) else "enemies"
-	var mesh := _load_mesh(cat, id)
+	var mesh := _load_mesh(cat, d.get("as", id))
 	if mesh == null:
 		_kinds[id] = {}
 		return {}
-	var H := KsHordeMesh.new(root3d, id, mesh, _mat)
+	var H := KsHordeMesh.new(root3d, id, mesh, _gold_mat() if id == GOLD else _mat)
 	var K := {"H": H, "top": H.top}
 	H.casts = _casts(d)
 	_kinds[id] = K
 	return K
+
+var _gmat: ShaderMaterial
+func _gold_mat() -> ShaderMaterial:
+	if _gmat == null:
+		_gmat = _mat.duplicate(); _gmat.set_shader_parameter("gold", 1.0); _gmat.set_shader_parameter("menace", 0.0)
+	return _gmat
 
 ## Does this kind cast a shadow at the current quality? (V6.2 `casters`: all, only big foes on Low, no foes on Lite; never the smallest)
 func _casts(d: Dictionary) -> bool:

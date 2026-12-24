@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 3                # raise it when the messages change: two different games must not meet
+const PROTO := 4                # raise it when the messages change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
@@ -345,6 +345,8 @@ func _flush() -> void:
 	if _births.size(): link.say("born", _births); _births = []
 	if _deaths.size(): link.say("died", _deaths); _deaths = []
 
+func slip(e: Foe) -> void: _flush(); link.say("slip", e.uid & 0xffff)
+
 func _send_foes() -> void:
 	var L: Array = Enemies.list
 	var i := 0
@@ -525,6 +527,7 @@ func _tell(what: String, d: Variant) -> void:
 				Loot.lay_owed(); _bank()
 			Bus.emit("prep", d[0], d[1], Battle.between_t)
 		"dare": Game.dares.show(d)
+		"slip": if by_id.has(d): _remove(by_id[d])   # the golden ram got away (Game.gold_ram)
 		"held": Game.feats.host_paid = int(d)
 		"towers": _towers(d)
 		"castle":

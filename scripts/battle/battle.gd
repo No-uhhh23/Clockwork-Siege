@@ -214,6 +214,8 @@ func step(dt: float) -> void:
 	update(dt)
 	if not KsNet.mirror(): Waves.siege.update(dt)
 	Enemies.update(dt)
+	var G := FoeMath.sys("Game"); var R: Variant = G.get("gold_ram") if G else null
+	if active and R != null: R.step(dt)
 
 func update(dt: float) -> void:
 	if not active:
@@ -265,7 +267,7 @@ func update(dt: float) -> void:
 		if spawners.is_empty() and wave_time > 110.0:
 			for e in Enemies.list: e.frenzy = true
 		var fr := get_node_or_null("/root/Frac")
-		if spawners.is_empty() and Enemies.list.is_empty() and Enemies._spill_q.is_empty() and not (fr and fr.owed > 0):   # batch 47: a fallen giant may still spill its horde
+		if spawners.is_empty() and Enemies.none_left() and Enemies._spill_q.is_empty() and not (fr and fr.owed > 0):   # batch 47: a fallen giant may still spill its horde
 			wave_cleared()
 	elif dev and (state == "between" or state == "prep"):
 		between_t = maxf(between_t, 3.0); bonus_t = 0.0

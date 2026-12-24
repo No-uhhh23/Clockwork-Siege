@@ -67,7 +67,7 @@ func _last_blow() -> void:
 ## did that blow end the wave? (nobody left on the field, nobody still to come)
 func _was_last() -> bool:
 	if Battle.state != "wave" or Battle.spawners.size() or not Enemies._spill_q.is_empty() or Enemies.list.size() > 40: return false
-	for e in Enemies.list: if e.alive: return false
+	for e in Enemies.list: if e.alive and e.id != "golden": return false
 	return not (Frac.owed > 0)
 
 func _wave_new() -> void:

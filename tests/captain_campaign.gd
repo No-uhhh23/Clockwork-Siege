@@ -4,7 +4,7 @@ extends SceneTree
 ## the towers, vows, gold and castle have come; at the end how far he got. Compares balance before and after a change (same --seed).
 ## Run: godot --headless --path . --script tests/captain_campaign.gd -- --realm=1 [--waves=30] [--max_time=1800] [--seed=1] [--line=blade]
 ##   [--clv=1 captain level] [--wlv=0 weapon level] [--gu=0 every gear slot's upgrade] [--gr=-1 rarity] [--rank=0] [--nocap: no captain] [--solo: no towers, a new player's first waves]
-##   [--nofeats: without Game.feats' coins and health]  [--wave=40 --siege=6: start at that wave with the siege that strong]
+##   [--nofeats: without Game.feats' coins and health]  [--ram=off|all: no golden ram, or every one broken]  [--wave=40 --siege=6: start at that wave with the siege that strong]
 ##   [--hold: the castle can't fall below half, for looking at a whole realm's income]
 ## The weapon grows as he plays: two of three Weapon Upgrades go to --line, the third to the shuriken. Always PASSes: a measuring tool.
 const DT := 1.0 / 30.0
@@ -41,7 +41,7 @@ func _init() -> void:
 			if pl.tower == null: pl.open = int(pl.get("lvl", 1)) <= B.plot_tier
 	if not C.alive(): C.spawn()
 	C.player_input = false; C.set_process(false); A.sync(); C.refresh_stats(); C.hp = C.hp_max
-	C.x = 0.0; C.z = 16.0; G.feats.on = not o.has("nofeats")
+	C.x = 0.0; C.z = 16.0; G.feats.on = not o.has("nofeats"); G.gold_ram.on = o.get("ram", "") != "off"
 	if o.has("wave"): B.wave = int(o.wave) - 1; root.get_node("Waves").siege.P = float(o.get("siege", 6)); B.next_wave = root.get_node("Waves").make(mi, B.wave + 1)
 	var t := 0.0; var last := 0; var spent := 0; var downs := 0; root.get_node("Bus").on("captainKill", func(_e = null, _b = null, _c = null): kills += 1; kt.append([B.wave, B.total_time]))
 	var half := false; var was_down := false; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO
@@ -83,6 +83,7 @@ func _init() -> void:
 			was_down = dn
 		var g0: float = L.gold
 		G.step_sim(DT); t += DT
+		if o.get("ram", "") == "all" and G.gold_ram.e != null and G.gold_ram.e.age > 5.0: E.damage(G.gold_ram.e, 1e12, "true", C.src)
 		if o.has("hold") and B.gate_max > 0: B.gate = maxf(B.gate, B.gate_max * 0.5)
 		if L.gold > g0: earned += L.gold - g0
 		low = minf(low, B.gate / maxf(1.0, B.gate_max))

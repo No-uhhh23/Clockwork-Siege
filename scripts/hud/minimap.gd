@@ -240,7 +240,7 @@ func _scan(c: Vector2, sc: float) -> void:
 		if w > 0.0:   # batch 41: how much is coming from each side (_edge_glow)
 			var dx := ex - centre.x; var dz := ez - centre.y
 			_raw[mini(N - 1, int(fposmod(atan2(oy - (dx * _sn + dz * _cs) * _sc, ox - (dx * _cs - dz * _sn) * _sc) / TAU, 1.0) * N))] += w
-		if _hunting or th >= 2: _big.append(e); continue
+		if _hunting or th >= 2 or (e is Foe and e.id == "golden"): _big.append(e); continue
 		var k := (floori(ex / cz) + 32768) * 65536 + floori(ez / cz) + 32768
 		var i: int = _cell_of.get(k, -1)
 		if i < 0:
@@ -274,13 +274,15 @@ func _foes(c: Vector2, R0: float, sc: float) -> void:
 		glyph(p, e)
 	for e in _big:
 		var p := _at(e.x, e.z)
-		var col := Color("#ff2a1a") if e.get("boss") else Color("#ffc23a") if hunting else Color("#ff7a4a")
+		var col := Color("#ff2a1a") if e.get("boss") else Color("#ffc23a") if hunting or (e is Foe and e.id == "golden") else Color("#ff7a4a")
 		if _rim(c, R0, p, col, 5 if (e.get("boss") or e.get("warlord")) else 3.5): continue
-		if hunting: draw_arc(p, 7, 0, TAU, 20, Color("#ffc23a"), 2.2, true)
+		if hunting and not (e is Foe and e.id == "golden"): draw_arc(p, 7, 0, TAU, 20, Color("#ffc23a"), 2.2, true)
 		glyph(p, e)
 
 ## V6.2 Radar.glyph: a foe's mark by its threat (dot, triangle, diamond, ringed diamond, crown)
 func glyph(p: Vector2, e: Variant) -> void:
+	if e is Foe and e.id == "golden":   # a bright coin
+		draw_circle(p, 5.0, Color("#3a2306")); draw_circle(p, 4.0, Color("#ffcf4a")); draw_circle(p, 2.0, Color("#fff3c4")); return
 	if _hidden(e): draw_circle(p, 1.5, Color(0.67, 0.67, 0.75, 0.45)); return
 	var th := threat(e)
 	var sz: String = e.def.size if e.get("def") else "S"

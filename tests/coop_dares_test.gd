@@ -35,6 +35,10 @@ func host() -> void:
 		M.link.say("wave", [6, B.wave_data]); await wait(1.0); L.gold = 0.0
 		root.get_node("Bus").emit("waveClear", 6); print("   untouched %d: host's purse %s" % [i, L.gold]); ok(L.gold >= 80.0 and L.gold < 95.0 if i == 0 else L.gold < 1.0, "purse %s" % L.gold)
 		B.state = "between"; M.link.say("prep", [7, {"w": 7}]); write("held%d" % i, int(L.gold)); mark("held%d" % i); await sync("held%d" % i); await wait(0.5); ok(L.gold < 95.0, "paid twice: %s" % L.gold)
+	# the golden ram: he breaks one, one slips away; the same on both screens, the host's purse counts
+	var R: Object = G.gold_ram; B.wave = 9; B.state = "wave"; M.link.say("wave", [9, B.wave_data]); await wait(0.5); R._earned = 500.0; R._due = -1.0
+	root.get_node("Captain").x = 150.0; R.let_out(); ok(R.e != null, "no ram"); L.gold = 0.0; mark("ram"); await sync("ram"); await wait(0.8); ok(R.broken == 1 and R.e == null, "his blow did not break it here"); print("   the ram: host broken %d, slipped %d" % [R.broken, R.slipped])
+	R.let_out(); var r: Object = R.e; mark("ram2"); await sync("ram2"); r.s = r.path.L - 40.0; await until(func(): return R.e == null, "it slips away", 15); ok(R.slipped == 1, "slipped %d" % R.slipped); mark("slip"); await sync("slip")
 	Net.rival = self; ok(not D()._live() and not G.feats._live(), "in Rival Castles"); Net.rival = null
 	mark("end"); await sync("end")
 
@@ -54,4 +58,6 @@ func join() -> void:
 	C.x = e.x; C.z = e.z; C.act = {"kind": "plunge", "t": 0.0}; E.damage(e, 1e6, "true", C.src); await wait(0.3); C.act = null; mark("foe")
 	for i in 2:
 		await sync("held%d" % i); await wait(0.6); var g: int = G.feats.host_paid; print("   untouched %d: told %d" % [i, g]); ok(g == read("held%d" % i), "told %d" % g); ok(L.gold < 95.0, "purse %s" % L.gold); mark("held%d" % i)
+	var R: Object = G.gold_ram; await sync("ram"); await until(func(): return R.e != null, "the ram here", 5); await wait(0.6); E.damage(R.e, 1e6, "true", root.get_node("Captain").src); ok(R.e == null and R.broken == 1, "not broken here"); mark("ram")
+	await sync("ram2"); await until(func(): return R.e != null, "the next one", 5); mark("ram2"); await sync("slip"); await wait(0.5); ok(R.e == null and R.slipped == 1 and R.broken == 1, "here: broken %d, slipped %d" % [R.broken, R.slipped]); print("   the ram: friend broken %d, slipped %d" % [R.broken, R.slipped]); mark("slip")
 	await sync("end"); mark("end")
