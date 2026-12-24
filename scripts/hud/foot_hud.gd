@@ -147,7 +147,7 @@ func update(dt: float) -> void:
 	queue_redraw()
 	# level badge
 	var xp := float(Save.data.get("capXp", 0))
-	var hk := "%d:%s" % [roundi(xp), str(Save.data.gear.slots.values().map(func(q): return q.get("u", 0)))]
+	var hk := "%d:%s" % [roundi(xp), str(Save.data.gear.slots.values().map(func(q): return [q.get("u", 0), q.get("tok", 0)]))]
 	if _k.get("lv") != hk:
 		_k.lv = hk
 		var LI: Dictionary = UI.cap_level(xp)
@@ -155,7 +155,9 @@ func update(dt: float) -> void:
 		_xp = LI.pct; lv_bar.queue_redraw()
 		var nx := _next_look()
 		var nm: String = Armory.armor_set_name()
-		lv_name.text = "[b]%s[/b]" % nm + ("   [color=#cfc2aa]new %s look in %d[/color]" % [nx.name, nx.n] if nx else "")
+		var ready := _to_spend()   # (upgrades he holds and can use now come first: found ones lay unspent for whole realms)
+		lv_name.text = Kit.markup("[b]%s[/b]   [color=#ffd98a]%d gear upgrade%s[/color] [key]U[/key]" % [nm, ready, "" if ready == 1 else "s"], 17) if ready else "[b]%s[/b]" % nm + ("   [color=#cfc2aa]new %s look in %d[/color]" % [nx.name, nx.n] if nx else "")
+		lv_name.custom_minimum_size.x = maxf(268.0, lv_name.get_content_width() + 4.0)   # (a long name with two figures)
 		badge.tooltip_text = "Captain level %d · %d / %d XP · cut foes with your own blade to level up" % [LI.lv, int(LI.into), int(LI.need)]
 	# the prompt under the crosshair
 	var pr := ""
@@ -217,6 +219,13 @@ func _tower_keys(t: Variant) -> String:
 	if Nb.do("Game", "u_tower", [], null) != t: return ""
 	var up := bool(Nb.do_on(t, "canUpgrade", [], false))
 	return "     [key]U[/key] %s" % ("[color=#ffd27a]Evolve[/color]" if up else "Upgrade")
+
+func _to_spend() -> int:
+	var n := 0
+	for sl in KsData.table("gear_slots"):
+		var S: Dictionary = Armory.st(sl[0])
+		n += mini(int(S.get("tok", 0)), maxi(0, Armory.cap() - int(S.get("u", 0))))
+	return n
 
 func _next_look() -> Dictionary:
 	var best := {}
