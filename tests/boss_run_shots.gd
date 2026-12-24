@@ -12,6 +12,7 @@ func _init() -> void:
 	var S: Node = root.get_node("Save"); S.dev_on = true
 	S.data.story = {"intro": 9, "lessons": 1, "castleLesson": 1}; S.data.capXp = 6000.0; S.settings().quality = "lite"
 	S.data.bossrun = {"n": 4, "reach": 6, "time": 0.0, "clean": 0b10110}
+	if o.has("fresh"): S.data.erase("bossrun"); S.data.maps = {}   # a new player: the mode is shut, and he knows none of them
 	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); current_scene = main
 	var G := root.get_node("Game"); var C := root.get_node("Captain"); var U := root.get_node("UI"); var A := root.get_node("Arms"); var E := root.get_node("Enemies")
 	while G.state != "title" or G._loading_up(): await process_frame
@@ -25,6 +26,7 @@ func _init() -> void:
 	for k in M.i: M.splits.append(41.0 + k * 7.0)
 	M.T = 171.0
 	while M.foe == null: await process_frame
+	await _frames(75); await _shot("comes")
 	var t := 0.0
 	for i in 620:
 		t -= 1.0 / 60.0

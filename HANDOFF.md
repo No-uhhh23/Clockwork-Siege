@@ -1938,6 +1938,8 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Farther than 11 m from an engine he is shelled (`SHELL`, `_far`): a ring where he is going, a second to get aside. Without it a bow went through untouched. The castle has 5 x its life (`WALL`, `Castle.max_hp`):
   with 160 two runs in four ended at the gate without a fall.
 - Three falls or a fallen castle end it. An engine beaten without a fall earns its heart (`clean`, a bit each, all runs together). Again starts at once.
+- It opens when the first realm is won (`KsBossRun.open`; it stays open through New Game+). Engines he never met, in the campaign or in a run, stand as question marks (`met`). As an engine comes, one line says how it strikes
+  and the way out (`TELLS`), until he has broken it once in a run. The cards have pictures of their own (`assets/ui/icons/br_*.svg`).
 - Simulated (`tests/boss_run_test.gd -- --case=new|mid|high --main=.. --dodge=0..1 --seed=`): never dodging loses at the second; dodging 6 blows in 10 gets to the 3rd, 9th and through; 9 in 10 wins in
   5:20 to 11:00 (a timid sword is the slowest). Pictures: `tests/boss_run_shots.gd`. Nobody has played it by hand yet.
 

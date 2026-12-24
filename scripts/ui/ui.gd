@@ -255,9 +255,13 @@ func title() -> void:
 		if KsNet.co: KsNet.co.leave()   # (hosting ends)
 		KsNet.play_rival(Nb.node("Game"))))
 	var br := KsBossRun.record_of(Save.data)
-	m.add_child(_tbtn("m_boss", "Boss Run", "Best time %s" % Kit.fmt_time(br.time) if br.time > 0.0 else "Ten great engines in a row", func():
-		if KsNet.co: KsNet.co.leave()
-		KsNet.play_boss_run(Nb.node("Game")), "", "%d/%d" % [br.reach, KsBossRun.ORDER.size()] if br.reach else ""))
+	if KsBossRun.open(Save.data):
+		m.add_child(_tbtn("m_boss", "Boss Run", "Best time %s" % Kit.fmt_time(br.time) if br.time > 0.0 else "Ten great engines in a row", func():
+			if KsNet.co: KsNet.co.leave()
+			KsNet.play_boss_run(Nb.node("Game")), "", "%d/%d" % [br.reach, KsBossRun.ORDER.size()] if br.reach else ""))
+	else:
+		var shut := _tbtn("m_lock", "Boss Run", "Win a realm to open it", Callable()); shut.disabled = true; shut.modulate.a = 0.7
+		m.add_child(shut)
 	m.add_child(_tbtn("m_rank", "Fight Together", KsNet.co.status() if KsNet.co else "A friend joins you in the campaign", func(): KsLobby.open("", "coop")))
 	m.add_child(_tbtn("m_armory", "Armory & Relics", "", relics))
 	m.add_child(_tbtn("m_codex", "Codex", "", codex, "", "%d/%d" % [seen, KsData.table("enemy_defs").size()]))

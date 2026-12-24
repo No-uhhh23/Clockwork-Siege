@@ -16,17 +16,29 @@ const BREATH := 4.0
 const HEAL := 0.25       # of his health, as an engine falls
 ## the cards: [id, name, line, picture, colour, powers lent (Armory.power's names), melee only, times it can be taken]. pct = of what he has now
 const CARDS := [
-	["mend", "Mend", "All your health back", "x_mend", "#7fd08a", {}, false, 9],
-	["edge", "Whetstone", "+20% damage", "x_wrath", "#ff8a5a", {"dmg_pct": 0.2}, false, 2],
+	["mend", "Mend", "All your health back", "br_mend", "#7fd08a", {}, false, 9],
+	["edge", "Whetstone", "+20% damage", "br_whet", "#ff8a5a", {"dmg_pct": 0.2}, false, 2],
 	["plate", "Iron Plates", "-20% damage taken", "m_armor", "#b9c4d6", {"armor_pct": 0.25}, false, 2],
-	["glass", "Glass Blade", "+45% damage, but +30% damage taken", "a_bleed", "#ff5a6a", {"dmg_pct": 0.45, "armor_pct": -0.23}, false, 1],
-	["wind", "Wind Step", "Dodge again twice as soon", "a_gale", "#8fe0d0", {"windStep": 1.0}, false, 1],
-	["hop", "Tengu Hop", "Jump once more in the air", "rs_feather", "#c9a0ff", {"tenguHop": 1.0}, false, 1],
-	["fire", "Fire Wave", "Every second swing sets the ground ahead alight", "a_fire", "#ffa040", {"fireWave": 1.0}, true, 1],
+	["glass", "Glass Blade", "+45% damage, but +30% damage taken", "br_glass", "#ff5a6a", {"dmg_pct": 0.45, "armor_pct": -0.23}, false, 1],
+	["wind", "Wind Step", "Dodge again twice as soon", "br_wind", "#8fe0d0", {"windStep": 1.0}, false, 1],
+	["hop", "Tengu Hop", "Jump once more in the air", "br_hop", "#c9a0ff", {"tenguHop": 1.0}, false, 1],
+	["fire", "Fire Wave", "Every second swing sets the ground ahead alight", "br_fire", "#ffa040", {"fireWave": 1.0}, true, 1],
 	["burn", "Pitch", "Your hits leave a burn", "x_oil", "#e0803a", {"burn": 1.0}, false, 1],
-	["spring", "Spring Water", "Health comes back while you fight", "x_phoenix", "#7fc8ff", {"regen_pct": 0.012}, false, 1],
+	["spring", "Spring Water", "Health comes back while you fight", "br_spring", "#7fc8ff", {"regen_pct": 0.012}, false, 1],
 	["reach", "Long Arm", "Your swings reach further", "a_spear", "#e6d6a0", {"reach": 1.2}, true, 1],
-	["stand", "Rooted", "Blows no longer stagger you", "x_mountain", "#d0a878", {"unbreakable": 1.0, "ironGuard": 1.0}, false, 1]]
+	["stand", "Rooted", "Blows no longer stagger you", "br_root", "#d0a878", {"unbreakable": 1.0, "ironGuard": 1.0}, false, 1]]
+## how each strikes, and the way out: said as it comes, until he has broken it once in a run
+const TELLS := {
+	"karasu": "Its wings spread wide, then iron feathers fly: leave the red rings",
+	"wanyudo": "It rears up, then rolls straight ahead: step to the side",
+	"ushioni": "Its head draws back, then it spits venom: leave the red rings and the green pools",
+	"ozaru": "Its tail bends far back, then hurls a boulder: stay close under it",
+	"raijin": "Both drumsticks rise, then lightning falls: leave the red rings",
+	"gasha": "Both hands rise, then slam down in front of it: get behind it",
+	"kagutsu": "The door in its chest opens, then fire pours out: get to its side",
+	"mukuro": "The great sword rises, then falls in a straight line: step to the side",
+	"kikkosha": "Drawn into its shell it hardly feels a blow: cut down its brood until it comes out",
+	"tekkosen": "With each third of its life gone it marches faster and calls more beasts: finish it fast"}
 const AWAY := 62.0       # m of road between an engine and the wall as it comes
 const ARMOR := 150.0     # no captain goes in with less
 const WALL := 5.0        # the little castle holds this much longer
@@ -119,6 +131,9 @@ func _come() -> void:
 	foe = Enemies.spawn(ORDER[i], p, maxf(0.0, p.L - AWAY), 0.0, {"hp_mul": SECS[i] * arm / float(d.hp)})
 	foe.wave_idx = i + 1; n = i + 1; _t0 = T; _far_t = SHELL.every; _shells.clear(); _falls0 = falls
 	Hud.banner("", str(d.get("title", d.name)), "", "boss")
+	if hud:
+		hud.row.queue_redraw()
+		if i >= int(best.reach): hud.tell(TELLS[ORDER[i]])
 
 ## he keeps out of its reach: every few seconds a shell comes over to where he is going. A ring shows the place a second before; aside or a dodge
 func _far(dt: float) -> void:
@@ -212,6 +227,14 @@ static func record_of(d: Variant) -> Dictionary:
 	var g := func(k: String) -> float: return float(r[k]) if r.get(k) is float or r.get(k) is int else 0.0
 	return {"n": int(g.call("n")), "reach": clampi(int(g.call("reach")), 0, ORDER.size()), "time": maxf(0.0, g.call("time")), "clean": int(g.call("clean")) & 1023}
 
+## it opens when the first realm is won (and stays open: a New Game+ clears the realms)
+static func open(d: Dictionary) -> bool:
+	return record_of(d).n > 0 or int(d.get("ngp", 0)) > 0 or d.get("maps", {}).values().any(func(m): return m is Dictionary and m.get("won", false))
+
+## he has met this engine: in the campaign, in an earlier run, or in this one. The others stay strangers on the screen
+func met(k: int) -> bool:
+	return k < i or (k == i and foe != null) or (int(best.n) > 0 and k <= int(best.reach)) or (_snap is Dictionary and _snap.codex.enemies.has(ORDER[k]))
+
 static func hearts_in(bits: int) -> int:
 	var c := 0
 	for k in ORDER.size(): c += bits >> k & 1
@@ -233,6 +256,7 @@ func _process(_dt: float) -> void: pass
 func _unhandled_key_input(_ev: InputEvent) -> void: pass
 func title() -> String: return "Boss Run · %d of %d" % [mini(i + 1, ORDER.size()), ORDER.size()]
 func leave() -> void:
+	if UI.choice_open: UI.choice_back = Callable(); UI.close_choice()
 	Armory.boons.clear(); Armory._pw = null
 	if hud and is_instance_valid(hud): hud.queue_free(); hud = null
 	super.leave()
