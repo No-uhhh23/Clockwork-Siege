@@ -539,6 +539,7 @@ func victory() -> void:
 		S.unlocked = maxi(S.get("unlocked", 1), mini(12, map_idx + 2))
 		S.run = null
 		S.get_or_add("checks", {}).erase(map.id)
+	_sys_call("Arms", "pay_crests", [true])
 	var cxp := compute_cxp(true, first)
 	stats.cxp = cxp
 	_sys_call("Meta", "add_cxp", [cxp])

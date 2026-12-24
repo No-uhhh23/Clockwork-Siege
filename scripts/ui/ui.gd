@@ -1145,7 +1145,7 @@ func victory(info: Dictionary) -> void:
 		Save.data.ngReady = true; Save.persist()
 	var R := _results(true, Color("#f3c766"))
 	R.head(RU.ico, "Victory", "%d. %s" % [mi + 1, M.name] + ("  ·  %s broken" % B.name if B else ""))
-	R.crests(Battle.CRESTS, Battle.crests_of(Save.data.maps.get(M.id, {})), int(Battle.crests_new))
+	R.crests(Battle.CRESTS, Battle.crests_of(Save.data.maps.get(M.id, {})), int(Battle.crests_new), int(Arms.crest_paid.get(M.id, 0)))
 	var nums := [["m_wave", int(Nb.v("Battle", "wave", 0)), "", "waves held", Color("#f3d68e")], ["m_ram", st.get("kills", 0), "", "foes broken", Color("#ff8a6a")]]
 	if st.get("gear"): nums.append(["m_armor", st.gear, "", "gear found", Color("#c9a0ff")])
 	nums.append(["m_xp", info.get("cxp", 0), "", "rank XP", Color("#74d9ff"), "+"])

@@ -1899,7 +1899,10 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
 - The drum says the pay and the countdown on one line; its text changes once a second at most (`_c.ready_ms`). "Wave held" is left out when auto-skip would cut it off (x3).
 - **Crests** (round 2): three a realm: won, the captain never fell, the castle never below half (`Battle.CRESTS`, `crests()`, `crests_of(rec)`; one bit each in
   `Save.data.maps[id].crests`, added up over all wins; a realm won before has the first). `stats.falls` / `stats.low` keep track and travel with SAVE.run; a run saved
-  by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. They give nothing else yet. Test: `tests/crest_test.gd`.
+  by an older game can only earn the first. Shown on the campaign map (diamonds on the wheel, a list on the card) and the victory screen. Test: `tests/crest_test.gd`.
+  **Each pays one Weapon Upgrade, once and for good** (round 4, not Noah's own choice: easy to take out, its own commit): `Arms.pay_crests`, paid bits in `SAVE.arms.crests`, so a save code, New Game+
+  or a friend's battle never pays again; crests from before are paid as the next battle begins, with a note. What it does to a weapon: 28 upgrades in one line are level 20, with 3 more 21 (+4% power);
+  60 are level 32, with 11 more 35 (+12%); at level 48 the curve is flat.
 - **A lost realm from its last 10th wave** (Noah chose it, Dec 23): as waves 10, 20, 30, 40 begin, that wave's snapshot is also kept in `SAVE.checks[map id]`. After a defeat the
   defeat screen, the realm's card and its wheel start from it (`UI.start_check`, `Battle.check_run`): the towers and gold of then, all hearts, castle and walls whole; "Start over" is the
   second button. Rank XP already paid is taken off the next pay (`stats.cxpPaid`), the falls and the fallen castle still count for the crests. Winning drops the copy; endless keeps none.
