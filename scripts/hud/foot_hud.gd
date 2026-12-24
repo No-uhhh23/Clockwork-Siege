@@ -168,7 +168,7 @@ func update(dt: float) -> void:
 			"tower": pr = ("Automaton wrecked · back next wave" if bool(Nb.gv(w.t, "auto_dead", false)) else "[key]E[/key] Lead the squad" if str(Nb.gv(w.t, "branch", "")) == "A" else "[key]E[/key] Climb in") + _tower_keys(w.t)
 			"castle":
 				pr = "[key]E[/key] Enter the castle"
-				if Nb.do("Castle", "keep_ready", [], false): pr += "     [key]R[/key] Man the keep"
+				if C.has_method("r_keep") and C.r_keep(): pr += "     [key]R[/key] Man the keep"
 	if _k.get("pr") != pr: _k.pr = pr; prompt.text = Kit.markup(pr, 26)
 	# the weapon in hand
 	var ar: Variant = Nb.gv(C, "arms", null)
