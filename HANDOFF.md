@@ -2110,8 +2110,9 @@ Noah: "add multiple save files", and "make one on my save that is 2/3 way throug
   builds go on with it; 2 to 6 are `karakuri.save.v1.slotN.json`. `karakuri.slot.json` holds the one played last; if it is missing or its file is gone, the first file there is.
 - `Save.slot` changes only in `Save._go`: write, flush, then swap, so the worker never writes one campaign into another's file. Nothing changes files while `dev_on` (Developer's World, matches, a friend's battle).
 - **Settings belong to the player**: on a change of file the present ones come along. Everything else is the file's own (campaign, captain, gear, story, records of Boss Run and Trials). A new per-player value goes into `settings`.
-- The screen: `scripts/ui/saves.gd`, from the button at the title's top right. The file being played can't be erased (Reset progress does that); an erased one stays beside it on the disk as `.erased`,
-  a file that can't be read is kept as `.damaged` before a new game writes over it. Names hold plain letters only (KsGlyphs).
+- The screen: `scripts/ui/saves.gd`, from the button at the title's top right. The file being played can't be erased (Reset progress does that); an erased one stays beside it on the disk as `.erased`.
+- **A file that can't be read is never written over** (`load_save`): a whole `.tmp` beside it is used, else a new game goes into an empty place and the title says so (`Save.trouble`); one only held by another program is tried again for a second, and at the next start.
+  `sanitize` drops a battle whose map or wave is no number. Names hold plain letters only (KsGlyphs).
 - **The title at large interface sizes**: above about 1.1 its menu ran out of the top of the screen and hid Continue. It is now laid out on 1080 lines and drawn smaller where there are fewer.
 - **An early call pays once**: `run.begun` is the last wave begun. A run taken up again at the start of a wave it had begun has no early gold or tower XP left; before, Save & Quit in the wave paid it each time.
 - **The save two thirds through**: `tools/saves/make_two_thirds.gd` (realm 9 open, captain 80, castle stage 30, sword 46). Upgrades and gear follow what `progress_sim` measures a realm to pay (about 30 Weapon Upgrades,

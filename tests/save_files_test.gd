@@ -72,7 +72,26 @@ func _init() -> void:
 	DirAccess.rename_absolute(S.path_of(5), S.path_of(5) + ".tmp"); ok(S.used(5) and S.look(5).data.capXp == 800.0 and S.play(5) and S.data.capXp == 800.0, "a file cut off before its last step is found")
 	# started again
 	S.flush(); ok(S._last_slot() == 5, "the next start opens the file played last"); DirAccess.remove_absolute(S.path_of(5)); S.slot = 1; ok(S._last_slot() == 1, "or file 1 when that one is gone")
-	put(1, "broken"); S.data = S.load_save(); ok(S.data.capXp == 0 and FileAccess.get_file_as_string(S.path_of(1) + ".damaged") == "broken", "a damaged file is kept aside before a new game writes over it")
+	# a file that can't be read is never written over
+	put(1, "broken"); S.data = S.load_save(); S.persist(); S.flush()
+	ok(S.trouble == 1 and S.slot == 5 and S.data.capXp == 0 and FileAccess.get_file_as_string(S.path_of(1)) == "broken", "a damaged file stays as it is, the new game goes beside it (file %d)" % S.slot)
+	ok(S._last_slot() == 5, "and the next start opens that one"); U.title(); await fr(2)
+	ok(root.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("Save 1 can't be read")), "the title says so")
+	put(6, "x"); S.slot = 1; S.data = S.load_save(); ok(S.slot == 2 and S.data.run != null, "no empty place: the first readable file"); S.erase(6); S.erase(5)
+	S.play(4); S.persist(); S.flush(); var f4: String = FileAccess.get_file_as_string(S.path_of(4))
+	put(1, "{\"rank\": 1"); var tf := FileAccess.open(S.path_of(1) + ".tmp", FileAccess.WRITE); tf.store_string(f4); tf.close()
+	ok(S.look(1).data.capXp == 800.0, "damaged, but its last writing is whole: that one"); S.erase(1); put(1, f4)
+	FileAccess.set_unix_permissions(S.path_of(1), 0)
+	if FileAccess.open(S.path_of(1), FileAccess.READ) == null:   # (root opens everything: run it as another user to see this part)
+		S.slot = 1; S.data = S.load_save(); S.persist(); S.flush(); ok(S.slot == 5 and S.trouble == 1 and S._last_slot() == 4, "a file held by another program: played beside it, and tried again next time")
+		await press(null, "SaveFiles"); ok(S.look(1).held and not S.play(1), "it is shown as held"); await esc()
+		FileAccess.set_unix_permissions(S.path_of(1), 0x180); ok(FileAccess.get_file_as_string(S.path_of(1)) == f4, "and untouched"); S.play(4); S.erase(5)
+	else: print("  --   held file: not tried (root)")
+	FileAccess.set_unix_permissions(S.path_of(1), 0x180)
+	# battles that don't say where they are
+	for v in [null, [], {}, "3", NAN]: for k in ["map", "wave"]:
+		var r := {"v": 4, "map": 2, "wave": 9, "stats": {}}; r[k] = v; ok(S.sanitize({"rank": 1, "castle": {}, "run": r, "checks": {"kofu": r}}).run == null, "a battle with %s = %s is dropped" % [k, v])
+	put(5, JSON.stringify({"rank": 1, "castle": {}, "run": {"v": 4, "map": [], "wave": null}})); U.title(); await press(null, "SaveFiles"); await press(card(5), "Play"); ok(S.slot == 5 and U.mode == "title", "such a file is shown and played")
 	# erased progress, a code read in: only this file, and it keeps its name
 	S.play(4); var code: String = S.export_code(); S.rename(4, "Four"); S.reset(); ok(S.data.capXp == 0 and S.data.label == "Four" and file(2).run != null, "a reset touches only this file")
 	S.import_code(code); ok(S.data.capXp == 800.0, "a code read into it")

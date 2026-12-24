@@ -9,7 +9,7 @@ const W := 514.0
 
 ## the title's top right corner: which file this is
 static func chip() -> Button:
-	var b: Button = UI._tbtn("rs_scroll", Save.title_of(Save.slot, Save.data), "Change save file", open)
+	var b: Button = UI._tbtn("rs_scroll", Save.title_of(Save.slot, Save.data), "Save %d can't be read. See save files" % Save.trouble if Save.trouble else "Change save file", open)
 	b.name = "SaveFiles"
 	b.anchor_left = 1; b.anchor_right = 1; b.offset_left = -470; b.offset_right = -70; b.offset_top = 56; b.offset_bottom = 126
 	return b
@@ -39,7 +39,8 @@ static func _card(n: int) -> PanelContainer:
 		var ic := Kit.icon("m_lock" if L.bad else "rs_scroll", Color(Kit.DIM, 0.55), 64); ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(ic)
 		v.add_child(_mid(Up.text("Save %d" % n if L.bad else "Empty", 24, Kit.DIM, true)))
-		if L.bad: v.add_child(_mid(Up.text("This file can't be read", 17, Kit.BAD)))
+		if L.bad: v.add_child(_mid(Up.text("Another program is using this file" if L.held else "This file can't be read", 17, Kit.BAD)))
+		if L.held: return p
 		var b := Kit.btn("Erase" if L.bad else "New game", "" if L.bad else "m_play", _erase.bind(n, "Save %d" % n) if L.bad else _new.bind(n), "", 20)
 		b.custom_minimum_size = Vector2(220, 52); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(b)

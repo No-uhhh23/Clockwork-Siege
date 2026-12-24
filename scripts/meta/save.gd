@@ -85,6 +85,10 @@ static func _arr_str(v: Variant) -> Array:
 				out.append(x)
 	return out
 
+## a battle that says which realm and wave it is in (menus and the battle count with both)
+static func _whole(r: Dictionary) -> bool:
+	return [r.get("map"), r.get("wave")].all(func(v): return (v is int or v is float) and is_finite(float(v)) and v >= 0)
+
 ## V6.2 sanitizeSave(): fills gaps, clamps numbers, drops what can't be trusted, converts old gear.
 func sanitize(d: Variant) -> Dictionary:
 	var out := fresh_save()
@@ -126,12 +130,12 @@ func sanitize(d: Variant) -> Dictionary:
 	out.stats = stats
 	if not (out.tutorial is Dictionary): out.tutorial = {}
 	if not (out.guide is Dictionary) or not (out.guide.get("done") is Dictionary): out.guide = {"done": {}}
-	if out.run != null and (not (out.run is Dictionary) or _num(out.run.get("v")) != 4):
+	if out.run != null and (not (out.run is Dictionary) or _num(out.run.get("v")) != 4 or not _whole(out.run)):
 		out.run = null   # runs from before the castle carried over can't resume
 	var cks: Dictionary = out.checks if out.get("checks") is Dictionary else {}   # (Battle.check_wave)
 	out.checks = {}
 	for k in cks:
-		if cks[k] is Dictionary and _num(cks[k].get("v")) == 4 and cks[k].get("stats") is Dictionary and _num(cks[k].get("wave")) > 0: out.checks[k] = cks[k]
+		if cks[k] is Dictionary and _num(cks[k].get("v")) == 4 and _whole(cks[k]) and cks[k].get("stats") is Dictionary and _num(cks[k].get("wave")) > 0: out.checks[k] = cks[k]
 	# batch 3: the castle grows across the whole campaign, so older campaigns start over (gear, rank and stats stay)
 	var cs: Variant = d.get("castle") if d.get("castle") is Dictionary else null
 	if cs == null:
@@ -206,18 +210,21 @@ func convert_gear(gr: Dictionary) -> Dictionary:
 static func path_of(n: int) -> String:
 	return SAVE_PATH if n == 1 else SAVE_PATH.replace(".json", ".slot%d.json" % n)
 
-## what file n holds: a Dictionary, null when there is none, false when it can't be read
+## what file n holds: a Dictionary, null when there is none, false when it is damaged, true when it can't be opened (another program holds it)
 static func _read(n: int) -> Variant:
-	var p := path_of(n)
-	if FileAccess.file_exists(p):
-		var d: Variant = _parse(p)
-		return d if d is Dictionary else false
+	var p := path_of(n); var main := FileAccess.file_exists(p)
+	if main:
+		var f := FileAccess.open(p, FileAccess.READ)
+		if f == null: return true
+		var d: Variant = _parse(f.get_as_text())
+		if d is Dictionary: return d
 	p += ".tmp"   # (cut off between writing and renaming: the whole save is in here)
-	var t: Variant = _parse(p) if FileAccess.file_exists(p) else null
-	return t if t is Dictionary else null
-static func _parse(p: String) -> Variant:   # (JSON.parse_string reports a damaged file as an engine error)
+	var g := FileAccess.open(p, FileAccess.READ) if FileAccess.file_exists(p) else null
+	var t: Variant = _parse(g.get_as_text()) if g else null
+	return t if t is Dictionary else false if main else null
+static func _parse(t: String) -> Variant:   # (JSON.parse_string reports a damaged file as an engine error)
 	var j := JSON.new()
-	return j.data if j.parse(FileAccess.get_file_as_string(p)) == OK else null
+	return j.data if j.parse(t) == OK else null
 
 func used(n: int) -> bool:
 	return n == slot or FileAccess.file_exists(path_of(n)) or FileAccess.file_exists(path_of(n) + ".tmp")
@@ -230,10 +237,26 @@ func _last_slot() -> int:
 		for i in range(FILES, 0, -1): if used(i): n = i
 	return n
 
+## The file played last. One that can't be read is never written over: a new game goes into an empty place beside it, and the title says so.
+var trouble := 0      # the file that could not be read at the start
+var _shut := false    # nowhere to write: nothing is saved
 func load_save() -> Dictionary:
-	var d: Variant = _read(slot)
+	var d: Variant = _read(slot); var tries := 0
+	while d is bool and d and tries < 10:   # held by a backup or a virus scanner for a moment
+		OS.delay_msec(100); tries += 1; d = _read(slot)
 	if d is Dictionary: return sanitize(d)
-	if d is bool: DirAccess.copy_absolute(path_of(slot), path_of(slot) + ".damaged")   # the next save would write over it
+	if d == null: return fresh_save()
+	trouble = slot
+	push_warning("Save: can't read " + path_of(slot))
+	var to := free_slot()
+	if to:
+		slot = to
+		if not d: _put(SLOT_PATH, JSON.stringify({"slot": to}))   # (only held: the next start tries it again)
+		return fresh_save()
+	for i in range(1, FILES + 1):
+		var o: Variant = _read(i)
+		if o is Dictionary: slot = i; return sanitize(o)
+	_shut = true
 	return fresh_save()
 
 ## plain letters only: those are drawn ahead (KsGlyphs)
@@ -252,7 +275,7 @@ func title_of(n: int, d: Dictionary) -> String:
 ## for the screen: {used, bad, data, time (unix, of the last write)}
 func look(n: int) -> Dictionary:
 	var d: Variant = data if n == slot else _read(n); var p := path_of(n)
-	return {"used": used(n), "bad": used(n) and not (d is Dictionary), "data": data if n == slot else sanitize(d) if d is Dictionary else {},
+	return {"used": used(n), "held": d is bool and d, "bad": used(n) and not (d is Dictionary), "data": data if n == slot else sanitize(d) if d is Dictionary else {},
 		"time": FileAccess.get_modified_time(p) if FileAccess.file_exists(p) else 0}
 
 ## go on in file n. false: nothing changed
@@ -270,7 +293,7 @@ func _go(n: int, d: Dictionary) -> bool:
 	persist(); flush()
 	d.settings = data.settings
 	if not _put(path_of(n), JSON.stringify(d)): return false
-	slot = n; data = d
+	slot = n; data = d; trouble = 0; _shut = false
 	_put(SLOT_PATH, JSON.stringify({"slot": n}))
 	swapped()
 	return true
@@ -321,6 +344,7 @@ func persist() -> bool:
 	if dev_on:
 		if KsNet.co: KsNet.co.bank_soon()   # (a co-op guest plays on a copy: his earnings go into his own save)
 		return true
+	if _shut: return false
 	var s := JSON.stringify(data)
 	_mx.lock()
 	_pending = s
