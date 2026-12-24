@@ -30,13 +30,19 @@ func _init() -> void:
 		ok(v.w == 1.0 and Vector3(v.x, v.y, v.z).distance_to(Vector3(C.x, C.y + 1.1, C.z)) < 0.6, "%s: seen through towards him" % id)
 		if not dry:
 			await shot(out + "/%s_new.png" % id)
-			B._clear = -0.08; B._see_captain(); m.set_shader_parameter("clear_at", Vector4.ZERO); B._part_mat(true).set_shader_parameter("clear_at", Vector4.ZERO)
-			B.set_process(false); E.set_process(false); await shot(out + "/%s_old.png" % id); B.set_process(true); E.set_process(true)
+			var sp: Node = C.get_node("SeePast"); sp.set_process(false)
+			for own in B._pmat: B._pmat[own].set_shader_parameter("clear_at", Vector4.ZERO)
+			await shot(out + "/%s_old.png" % id); sp.set_process(true)
 		H.intro.start(e); await fr(30); v = m.get_shader_parameter("clear_at"); ok(v.w == 0.0, "%s: whole in its own close-up" % id); H.intro.finish(); await fr(5)
 		E.kill(e)
 		if dry or id == "kikkosha": await fr(60); continue
 		for i in 9:   # it falls round him, and round the eye
 			await fr(28); await shot(out + "/%s_fall%d.png" % [id, i])
+	# the castle does the same while he is close to it, and only then
+	var Ca := root.get_node("Castle"); var wall: ShaderMaterial = load("res://shaders/ks_castle_holes.tres"); var w := func() -> float: var q: Variant = wall.get_shader_parameter("clear_at"); return q.w if q != null else 0.0
+	C.x = Ca.outer_r() + 1.0; C.z = 0.0; C.y = C.ground_y(C.x, C.z); await fr(30); ok(w.call() == 1.0, "at the wall: seen through")
+	C.x = Ca.outer_r() + 30.0; C.y = C.ground_y(C.x, C.z); await fr(30); ok(w.call() == 0.0, "out in the field: the castle stands whole")
+	C.x = Ca.outer_r() + 1.0; C.y = C.ground_y(C.x, C.z); await fr(30); C.leap_castle(); await fr(90); ok(C.in_castle() and w.call() == 0.0, "and whole in the castle's own view")
 	print("SEE GIANT PASS" if fails == 0 else "SEE GIANT FAIL"); quit(fails)
 func shot(to: String) -> void:
 	RenderingServer.render_loop_enabled = true; await fr(2); await RenderingServer.frame_post_draw

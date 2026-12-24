@@ -26,12 +26,16 @@ var dealt: Array = []
 var saved: Array = []    # from a run taken up again: [id, until]
 var _wait := -1.0
 var _last := ""
+var _asked := 0          # the last wave the cards were dealt for: refused is refused, also after a saved game goes on
 
 func _init() -> void:
 	Bus.on("battleStart", func(_a = null, _b = null, _c = null):
-		_wait = -1.0; id = ""; until = 0; _last = ""; _hold({})
-		if saved.size() == 2 and _row(str(saved[0])).size(): id = saved[0]; until = int(saved[1]); mark()
-		saved = [])
+		_wait = -1.0; id = ""; until = 0; _last = ""; _asked = 0; _hold({})
+		if saved.size() == 2:
+			if _row(str(saved[0])).size(): id = saved[0]; until = int(saved[1]); mark()
+			else: _asked = int(saved[1])
+		saved = []
+		if Battle.state == "between" and not (KsNet.co and KsNet.co.in_it): _prep(Battle.wave + 1))   # (taken up again in the break: no "prep" comes)
 	Bus.on("waveStart", func(_w = null, wd = null, _c = null):
 		_wait = -1.0; _hold(_row(str(wd.omen))[5] if wd is Dictionary and wd.has("omen") and _row(str(wd.omen)).size() else {}))
 	Bus.on("waveClear", func(_w = null, _b = null, _c = null): _hold({}))
@@ -52,20 +56,20 @@ func _live() -> bool:
 func _prep(w: int) -> void:
 	if id != "" and w > until: _last = id; id = ""
 	if id != "": mark(); return
-	if w % 10 == AT and not (Battle.map_idx == 0 and w == AT) and (Battle.free or w <= Battle.waves_total()) and _live(): _wait = WAIT   # (the very first realm teaches first)
+	if w % 10 == AT and _asked != w and not (Battle.map_idx == 0 and w == AT) and (Battle.free or w <= Battle.waves_total()): _wait = WAIT   # (the very first realm teaches first)
 
 ## once a battle step
 func step(dt: float) -> void:
 	if _wait < 0.0: return
 	if Battle.state != "between" or Battle.wave % 10 != AT - 1: _wait = -1.0; return
-	if UI.choice_open or UI.mode != "none" or UI.pause_open or Captain.mode == "down" or Captain.in_village(): return   # one thing at a time
+	if not _live() or UI.choice_open or UI.mode != "none" or UI.pause_open or Captain.mode == "down" or Captain.in_village(): return   # one thing at a time
 	_wait = maxf(0.0, _wait - dt)
 	if _wait > 0.0 or (Hud.banner_up() and Battle.between_t > LATEST): return   # "Wave held" or a castle card's title is read first
 	_wait = -1.0; deal()
 
 func deal() -> void:
 	var L := range(OMENS.size()).filter(func(k): return OMENS[k][0] != _last and not (OMENS[k][0] in ["blade", "towers"] and Nb.v("Towers", "list", []).is_empty()))
-	L.shuffle(); dealt = L.slice(0, 2)
+	_asked = Battle.wave + 1; L.shuffle(); dealt = L.slice(0, 2)
 	UI.choice("An omen", "For the next two waves", dealt.map(func(k): var r: Array = OMENS[k]; return {"name": r[1], "desc": r[2], "ico": r[3], "col": r[4], "tag": "%+d%% gold" % roundi((float(r[5].gold) - 1.0) * 100.0)}), take)
 	UI.choice_back = _grab
 
@@ -101,4 +105,4 @@ func _hold(o: Dictionary) -> void:
 		if b != 1.0: Armory.boons.dmg = (100.0 + Armory.power("dmg")) * (b - 1.0); Armory._pw = null
 		Captain.refresh_stats()
 
-func rec() -> Array: return [id, until] if id != "" else []
+func rec() -> Array: return [id, until] if id != "" else ["", _asked] if _asked >= maxi(1, Battle.wave) else []   # (a run is saved as its wave starts)

@@ -1,0 +1,29 @@
+extends Node
+## What stands between the eye and the captain dissolves in a cone towards him (shaders/ks_see_past.gdshaderinc): great engines and giants, the
+## pieces they fall into, and the castle's walls, banners and roofs while he is close to it. A child of Captain, so it also runs while a close-up
+## holds him still: there everything stands whole.
+
+@warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+@warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
+const CASTLE := [preload("res://shaders/ks_castle_holes.tres"), preload("res://shaders/ks_castle_piece.tres")]
+const NEAR := 14.0       # m from the outer wall: farther off no part of the castle can come between
+const FADE := 5.0        # 1 / s
+var k := 0.0
+var _was := false
+var _castle := false
+
+func _process(dt: float) -> void:
+	var C: Node = get_parent(); var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var I: Variant = KsU.g(FoeMath.sys("Hud"), &"intro", null)
+	var on: bool = cam != null and (C.ctl or C.chase) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null)
+	k = move_toward(k, 1.0 if on else 0.0, dt * FADE) if cam else 0.0
+	if k == 0.0 and not _was: return
+	_was = k > 0.0
+	var at := Vector4(C.x, C.y + 1.1, C.z, k)
+	var B := FoeMath.sys("Bosses"); var F := FoeMath.sys("Frac"); var Ca := FoeMath.sys("Castle")
+	if B: for own in B._pmat: B._pmat[own].set_shader_parameter("clear_at", at)
+	if F and F.mat: F.mat.set_shader_parameter("clear_at", at if not F.big.is_empty() else Vector4.ZERO)   # (small foes' debris hides nobody)
+	var by: bool = _was and Ca != null and Vector2(C.x, C.z).length() < Ca.outer_r() + NEAR
+	if by or _castle:
+		for m: ShaderMaterial in CASTLE: m.set_shader_parameter("clear_at", at if by else Vector4.ZERO)
+	_castle = by

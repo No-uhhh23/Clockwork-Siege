@@ -84,7 +84,7 @@ func tells() -> void:
 			print("%6.1f w%d %-7s %s" % [clk, B.wave, {H.toasts: "toast", H.cards: "note", H.intro.cards: "foecard"}.get(box, "banner"), txt(c)])
 			if box == H.banner_l or box == H.cards: q.append([clk + 0.5, "said"])
 
-var hop := -1
+var hop := -1; var titan := -1; var titan_n := 0; var kills0 := -1; var kill_t := 0.0
 func _init() -> void:
 	await process_frame
 	for a in OS.get_cmdline_user_args():
@@ -117,6 +117,12 @@ func _init() -> void:
 			elif act <= 0: act = 1.4; await press(KEY_SPACE)
 			continue
 		if skip_story: key(KEY_ESCAPE, false); skip_story = false
+		var kn: int = E.list.filter(func(e): return e.alive).size()
+		if B.state != "wave" or kn != kills0: kills0 = kn; kill_t = clk
+		if clk - kill_t > 25.0:   # nothing dies: who is left, and where?
+			kill_t = clk; print("%6.1f w%d DRAGS captain %.0f %.0f %s spawners %d" % [clk, B.wave, C.x, C.z, C.mode, B.spawners.size()])
+			for e in E.list.filter(func(q): return q.alive).slice(0, 6): print("      %s at %.1f %.1f y %.1f s %.1f of %.1f hp %.0f untargetable %s" % [e.id, e.x, e.z, e.y, e.s, e.path.L if e.path else -1.0, e.hp, e.untargetable])
+			await shot("drags")
 		if B.wave != tw and B.active and not B.attract:
 			if B.wave < tw: hop = -1; visited = -1; climbed = -1; spent = -1   # (a lost battle, taken up again)
 			if B.wave % 3 == 0: await press(KEY_Z)
@@ -146,6 +152,17 @@ func _init() -> void:
 		if H.intro.cur != null:
 			let_go()
 			if act <= 0: act = 2.5; await shot("foe_" + str(H.intro.cur.id)); await press(KEY_SPACE)
+			continue
+		var tu: Object = U.tw
+		if tu != null and tu.menu_t != null:   # a tower's own menu: the TITAN form, then out
+			let_go()
+			if act > 0: continue
+			act = 1.0
+			if not seen.has("titan%d" % titan_n): seen["titan%d" % titan_n] = 1; await shot("ui_tower"); say("TOWER", " # ".join(buttons().map(txt)).left(500))
+			titan_n += 1
+			var tb := find_btn(["Yes"]) if tu.god_ask != null else find_btn(["Ascend"])
+			if tb != null and titan_n < 6: print("  click ", txt(tb).left(60)); await click(tb)
+			else: titan_n = 0; await press(KEY_ESCAPE)
 			continue
 		if not B.active or B.attract or paused: continue
 		if P.active:
@@ -225,6 +242,11 @@ func foot() -> void:
 			if w.tower != null and w.tower.form and w.tower.can_upgrade() and chore("form"):
 				if go(w.x, w.z, 6.0) and act <= 0: act = 1.0; chore_t = 0; await press(KEY_U)
 				return
+		if titan < B.wave and calm:
+			for w in W.plots:
+				if w.tower != null and w.tower.form and w.tower.get("god") and not W.plots.any(func(o): return o.tower != null and o.tower.get("god_on")) and L.gold >= w.tower.god_cost() and chore("titan"):
+					if go(w.x, w.z, 6.0) and act <= 0: act = 1.0; chore_t = 0; titan = B.wave; await press(KEY_U)
+					return
 		if (L.gold > 120 or L.carried() != null) and visited < B.wave and B.wave > 0 and calm and chore("castle"):
 			if go(0, 0, root.get_node("Castle").wall_r() + 2.5) and act <= 0: act = 1.0; chore_t = 0; visited = B.wave; chore_i = 0; await press(KEY_E)
 			return

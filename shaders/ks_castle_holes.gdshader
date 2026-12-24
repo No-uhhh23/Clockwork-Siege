@@ -26,9 +26,11 @@ uniform bool own_space = false;           // the grain follows the piece (ks_cas
 uniform float detail = 2.0;             // uDetail: 2 full (with bump), 1 no bump (low), 0 none (lite); CastleView.kit_lod sets it
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
+#include "res://shaders/ks_see_past.gdshaderinc"
 
 void vertex() {
 	v_wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	v_cap = (VIEW_MATRIX * vec4(clear_at.xyz, 1.0)).xyz;
 	vec4 I = use_instance_custom ? INSTANCE_CUSTOM : ks_inst;
 	vec3 p = VERTEX, n = NORMAL;
 	v_hide = ks_deform(I, p, n, CUSTOM0, CUSTOM1, UV2.y, TIME);
@@ -50,6 +52,8 @@ float cF(vec2 p){ return cN(p) * 0.55 + cN(p * 2.13 + 7.3) * 0.3 + cN(p * 4.37 -
 
 void fragment() {
 	if (v_hide > 0.5 || v_wy > cut_y) discard;
+	// what stands before the captain (not what he stands on)
+	if (!IN_SHADOW_PASS && clear_at.w > 0.0 && v_wy > clear_at.y - 0.7 && ks_dither(FRAGCOORD.xy) < ks_see_past(VERTEX, 0.5, 0.75)) discard;
 	float hr = length(v_cp.xz);
 	if (hole_r.z > 0.0 && hr > hole_r.x && hr < hole_r.y + 1.8) {
 		float ha = atan(v_cp.z, v_cp.x) / 0.78539816, hj = floor(ha + 0.5), hd = ha - hj, hi = mod(hj + 8.0, 8.0);

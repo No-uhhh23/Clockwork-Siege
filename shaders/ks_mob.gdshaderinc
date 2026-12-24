@@ -49,7 +49,7 @@ void vertex() {
 
 void fragment() {
 #ifdef KS_SEE_PAST
-	if (!IN_SHADOW_PASS && clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < ks_see_past(VERTEX, 0.7)) discard;
+	if (!IN_SHADOW_PASS && clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < ks_see_past(VERTEX, 0.7, 0.65)) discard;
 #endif
 	vec3 c = srgb_to_linear(COLOR.rgb);
 	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y, rough = UV.x, ao = COLOR.a;   // ao: baked by tools/models/kit.js
