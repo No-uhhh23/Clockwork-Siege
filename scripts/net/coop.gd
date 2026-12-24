@@ -327,6 +327,7 @@ func leave() -> void:
 	_part(); _rest()
 	leaving = true
 	KsNet.co = null
+	if played: Battle.state = "left"   # (his friend's battle: Battle.keep_break must not write it into his own save)
 	if played: Game.to_title()   # (the title's numbers from his own save)
 	queue_free()
 

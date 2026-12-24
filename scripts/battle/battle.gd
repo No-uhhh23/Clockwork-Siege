@@ -691,12 +691,12 @@ func snapshot() -> void:
 	_persist()
 
 ## the battle as SAVE.run holds it (also what a friend who joins starts from: KsCoop)
-func run_now() -> Dictionary:
+func run_now(held := wave - 1) -> Dictionary:
 	var t := FoeMath.sys("Towers")
 	var loot := FoeMath.sys("Loot")
 	var vil := FoeMath.sys("Villagers")
 	var c := castle()
-	return {"v": 4, "map": map_idx, "wave": maxi(0, wave - 1), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
+	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
 		"castle": {"plotTier": plot_tier, "charms": charms.duplicate(), "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
 		"siege": Waves.siege.P, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
@@ -704,6 +704,23 @@ func run_now() -> Dictionary:
 		"guards": 0, "hearts": hearts, "omen": _omens().rec() if _omens() else [],
 		"towers": t.tower_recs() if t and t.has_method("tower_recs") else [],
 		"stats": stats.duplicate()}
+
+## left in the break after a won wave: that wave, what was built since and what still lay on the field are kept (the save of a wave under way is
+## the one made as it began, and only that)
+func keep_break() -> void:
+	if not active or attract or state != "between" or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
+	var sv := FoeMath.sys("Save")
+	var G := FoeMath.sys("Game")
+	if sv == null or not (sv.get("data") is Dictionary) or (G and G.dev.on): return
+	if free and not (sv.data.get("run") is Dictionary): return   # won, and gone before the first endless wave: nothing to go back to
+	var loot := FoeMath.sys("Loot")
+	var lying: Array = loot.pack() if loot and loot.has_method("pack") else []
+	sv.data.run = run_now(wave); sv.data.run.relics = lying
+	if loot: sv.data.run.owed = loot.owed.duplicate()
+	_persist()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: keep_break()
 
 ## Noah, Dec 23: a lost realm may be taken up again from the last 10th wave (SAVE.checks[map id]: that wave's snapshot; a won realm drops it).
 const CHECK := 10
@@ -763,6 +780,7 @@ func restore(run: Dictionary) -> void:
 	var t := FoeMath.sys("Towers")
 	if t and t.has_method("restore_recs"): t.restore_recs(run.get("towers", []))
 	sync_plots()
+	if loot and loot.has_method("unpack"): loot.unpack(run)
 	state = "between" if wave > 0 else "prep"
 	started_first = wave > 0
 	if wave > 0:
