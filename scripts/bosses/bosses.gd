@@ -169,7 +169,7 @@ func on_spawn(e: Foe) -> void:
 var _pmat := {}
 func _part_mat(own: bool) -> ShaderMaterial:
 	if not _pmat.has(own):
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/ks_mob.gdshader")
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/ks_mob_big.gdshader")
 		m.set_shader_parameter("menace", 1.0); m.set_shader_parameter("own_glow", own)
 		load("res://scripts/enemies/enemies.gd").setup_mat(m); _pmat[own] = m
 	var E := _E()
@@ -207,7 +207,7 @@ func _make_inst(e: Foe) -> Dictionary:
 	mm.instance_count = 1
 	var mmi := MultiMeshInstance3D.new(); mmi.name = "body"; mmi.multimesh = mm
 	var E := _E()
-	if E and E.get("_mat"): mmi.material_override = E._mat
+	if E and E.get("_mat"): mmi.material_override = _part_mat(false)   # (the body's own instance data still says who keeps his glow)
 	mmi.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 60, 80))
 	root.add_child(mmi)
 	root.position = Vector3(e.x, e.y, e.z)

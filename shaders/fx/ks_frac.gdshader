@@ -20,6 +20,8 @@ varying vec3 v_obj;
 varying float v_flag;
 varying vec4 v_fr;
 varying vec3 v_frh;
+varying flat float v_in;   // 1: the eye is inside this piece (a giant's are as big as a house): it is not drawn
+#include "res://shaders/ks_see_past.gdshaderinc"
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
 
@@ -143,6 +145,8 @@ void vertex() {
 		p = fM * (fp - fc1) + fc1 + fDo;
 		nr = fM * (fP * nr);
 	}
+	{ float R = fRad * fs; v_in = 1.0 - smoothstep(R + 0.45, R + 0.75, length((MODELVIEW_MATRIX * vec4(fc1 + fDo, 1.0)).xyz)); }
+	v_cap = (VIEW_MATRIX * vec4(clear_at.xyz, 1.0)).xyz;
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(nr, 0.0)).xyz);
 }
@@ -155,6 +159,7 @@ float frN(vec3 p) { return ks_noise3(p); }
 
 void fragment() {
 	if (v_hide > 0.5 || v_fr.w < 0.0) discard;
+	if (!IN_SHADOW_PASS && v_in + clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < max(v_in, ks_see_past(VERTEX, -2.0, 0.85))) discard;
 	float frD = 1.0;
 	if (v_fr.z > 0.0) { frD = frN(v_obj * 4.0) * 0.6 + frN(v_obj * 11.0) * 0.4 - v_fr.z; if (frD < 0.0) discard; }
 	vec3 c = srgb_to_linear(COLOR.rgb);

@@ -162,6 +162,7 @@ var _root: Node3D
 
 func _ready() -> void:
 	CapMoves.load_all()
+	var sp: Node = preload("res://scripts/render/see_past.gd").new(); sp.name = "SeePast"; add_child(sp)   # (what stands before him dissolves)
 	art = CapArt.new(self)
 	throws = CapThrow.new(self)
 	tpa = CapTPA.new(self)
