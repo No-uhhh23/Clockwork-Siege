@@ -1526,7 +1526,7 @@ func volley_fire(dt: float) -> bool:
 	if kind in ["units", "traps", "aura", "orbit", "hook", "beam"]: return false
 	var P := KsU.node("Possess")
 	var pt := _v(P.aim_point)
-	var tgt: Variant = P.aim_target if KsU.alive(P.aim_target) else KsU.combat().find(pt.x, pt.z, 5, "close", {"detect": true})
+	var tgt: Variant = P.aim_target if KsU.alive(P.aim_target) else KsU.node("Enemies").find_his(pt.x, pt.z, 5, true)
 	var ax: float = (tgt.x if tgt != null else pt.x) - x; var az: float = (tgt.z if tgt != null else pt.z) - z
 	var dist := KsU.hyp(ax, az)
 	var laid := true

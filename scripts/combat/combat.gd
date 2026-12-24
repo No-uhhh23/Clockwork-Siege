@@ -420,7 +420,7 @@ func sight(o: Vector3, d: Vector3, from: float, to: float, smoke := true) -> Arr
 			var c := Vector3(e.x, e.y, e.z) - o; var t := c.dot(d); var k: float = e.scale
 			var reach: float = (float(e.def.rad) * 3.0 + 1.0) * k if B == null else _reach[e.id] * k
 			if t < from - reach or t > bt + reach or (c - d * t).length_squared() > reach * reach: continue
-			if not smoke and e.smoke and e.reveal_t <= 0: continue
+			if not smoke and e.smoke and e.reveal_t <= 0 and e.id != "golden": continue
 			var a: float; var b: float
 			if B == null:
 				var r: float = float(e.def.rad) * k * 0.92; c.y += KsU.center(e); t = c.dot(d); var q := r * r - (c - d * t).length_squared()

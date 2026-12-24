@@ -1013,6 +1013,14 @@ func find(x: float, z: float, rng: float, mode: String = "first", opts: Dictiona
 			bv = val; best = e
 	return best
 
+## the foe nearest to where he points from a tower's seat or the keep: here the golden ram counts, veiled or not
+func find_his(x: float, z: float, r: float, detect: bool) -> Foe:
+	var best := find(x, z, r, "close", {"detect": detect})
+	var G := FoeMath.sys("Game"); var R: Variant = G.get("gold_ram") if G else null; var g: Foe = R.e if R else null
+	if g == null or not g.alive: return best
+	var d := Vector2(g.x - x, g.z - z).length()
+	return g if d < r + 1.0 and (best == null or d < Vector2(best.x - x, best.z - z).length()) else best
+
 ## The k foes find("first", ground, exclude) would give one after another, each left out of the next search (a squad's targets).
 func firsts(x: float, z: float, r: float, k: int, detect: bool, exclude: Dictionary) -> Array:
 	if _gnat:

@@ -1919,7 +1919,7 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
   Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says
   when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
-  Tests: `tests/ram_test.gd`, `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; both `--fixed-fps 60`), the end of `T=coop_dares_test`.
+  Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.

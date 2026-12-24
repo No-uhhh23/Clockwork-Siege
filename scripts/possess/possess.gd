@@ -416,7 +416,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 				lock_t -= dt
 				if lock_t <= 0 and locks.size() < max_l:
 					lock_t = 0.1
-					var cand: Variant = aim_target if aim_target != null else Combat.find(pt.x, pt.z, 4, "close", {"detect": st.get("detect", false)})
+					var cand: Variant = aim_target if aim_target != null else Enemies.find_his(pt.x, pt.z, 4, st.get("detect", false))
 					if cand != null: locks.append(cand); KsU.sfx("lock", {"possessed": true, "n": locks.size()})
 			locks = locks.filter(func(e): return KsU.alive(e))
 			if not lmb and was_held and locks.size(): pending_salvo = true   # let go while it reloads: what is locked is fired on as soon as it can
@@ -434,7 +434,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 			if lmb:
 				var reach := t.range_() * 1.3 + 2
 				var prim: Variant = aim_target if KsU.alive(aim_target) and KsU.hyp(aim_target.x - t.muzzle_x, aim_target.z - t.muzzle_z) < reach + 2 else null
-				if prim == null: prim = Combat.find(pt.x, pt.z, 3.2, "close", {"detect": st.get("detect", false)})
+				if prim == null: prim = Enemies.find_his(pt.x, pt.z, 3.2, st.get("detect", false))
 				if prim != null: beam_hits.append(prim)
 				else:
 					var mz := Vector3(t.muzzle_x, t.muzzle_y, t.muzzle_z)
@@ -445,7 +445,7 @@ func update_turret(real_dt: float, dt: float) -> void:
 					if randf() < real_dt * 20: KsU.fx(&"fire", [pt.x, pt.y + 0.2, pt.z, 1, 0.5, 0.3])
 					if absf(q.y - KsU.ground_y(q.x, q.z)) < 1.5: KsU.gnd(&"beam", [t, q.x, q.z, real_dt, [4, 1.9, 0.45], KsU.gpow(t), {"dps": float(st.dmg) * t.dmg_mul() * 0.3}])   # batch 47
 		"orbit":
-			wisp_target = (aim_target if aim_target != null else Combat.find(pt.x, pt.z, 4, "close", {"detect": true})) if lmb else null
+			wisp_target = (aim_target if aim_target != null else Enemies.find_his(pt.x, pt.z, 4, true)) if lmb else null
 			wisp_pt = Vector3(pt.x, KsU.ground_y(pt.x, pt.z), pt.z) if lmb and wisp_target == null else null   # batch 47
 			if rmb and alt_cd <= 0:
 				alt_cd = 0.5
@@ -463,14 +463,14 @@ func update_turret(real_dt: float, dt: float) -> void:
 				if sun: t.sun_fall(pt.x, pt.z, 1.1); KsU.shake(0.2)
 				else: t.collapse(pt.x, pt.z, 4.5, float(st.dmg) * t.dmg_mul() * 8, true)
 		"hook":
-			var he: Variant = aim_target if aim_target != null else Combat.find(pt.x, pt.z, 3.5, "close", {"detect": st.get("detect", false)})
+			var he: Variant = aim_target if aim_target != null else Enemies.find_his(pt.x, pt.z, 3.5, st.get("detect", false))
 			# batch 19: LMB flings the chain at the foe under the reticle (batch 47: with nobody there it lashes the ground); RMB = Chain Fury
 			var cs: KsChainSaw = Towers.chain_saw
 			if lmb and (cs.launch(t, he) if he != null else cs.lash(t, Vector3(pt.x, pt.y, pt.z))): recoil_kick = 1; KsU.sfx("hook", {"possessed": true})
 			if rmb and alt_cd <= 0: alt_cd = 5; t.chain_fury = Combat.sim_t + 2.5; KsU.sfx("hook", {"possessed": true})
 		"zone", "sky", "chain", "ray", "cone", "snipe":
 			if lmb and ready:
-				if st.kind == "chain" and aim_target == null: aim_target = Combat.find(pt.x, pt.z, 4, "close", {"detect": true})
+				if st.kind == "chain" and aim_target == null: aim_target = Enemies.find_his(pt.x, pt.z, 4, true)
 				if st.kind == "chain" and aim_target == null: t.cd = 1 / float(st.get("rate", 1)); recoil_kick = 1; t.chain_ground(pt)   # batch 47: it struck nothing at all
 				else:
 					_fire_now(t, P)
