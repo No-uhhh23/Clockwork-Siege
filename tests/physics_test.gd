@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside", "rivers"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside", "rivers", "land"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -440,3 +440,26 @@ func t_rivers() -> void:   # far out the land falls away under a river's level: 
 		edges += 1
 		for s in 5: var p := P[k.x].lerp(P[k.y], s / 4.0); over = maxf(over, p.y - W.height(p.x, p.z))
 	ok(edges > 100 and over < 0.3, "and no edge of its water hangs in the air (%.2f m over the land at most, %d edges)" % [over, edges])
+
+func t_land() -> void:   # the far rings of land join without a gap or a step: every edge between them belongs to two triangles with one look
+	var n := {}; var look := {}; var worst := 0.0
+	for nm in ["far_0", "far_1", "far_2"]:
+		var A: Array = root.find_child(nm, true, false).mesh.surface_get_arrays(0); var P: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = A[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			for e in 3:
+				var a := (P[ix[i + e]] * 100.0).round(); var b := (P[ix[i + (e + 1) % 3]] * 100.0).round(); var k := [a, b] if a < b else [b, a]; n[k] = n.get(k, 0) + 1
+		for v in P.size():
+			var p := (P[v] * 100.0).round(); var r := maxf(absf(P[v].x), absf(P[v].z))
+			if r < 130.0 or r > 1500.0: continue
+			var c: Color = A[Mesh.ARRAY_COLOR][v]; var q := [A[Mesh.ARRAY_NORMAL][v], Vector3(c.r, c.g, c.b), A[Mesh.ARRAY_TEX_UV][v].x, A[Mesh.ARRAY_TEX_UV2][v].x]
+			if look.has(p): var o: Array = look[p]; worst = maxf(worst, maxf(maxf((o[0] - q[0]).length(), (o[1] - q[1]).length()), maxf(absf(o[2] - q[2]), absf(o[3] - q[3]))))
+			else: look[p] = q
+	var open := 0
+	for k in n:
+		var r := maxf(absf(k[0].x), absf(k[0].z)) / 100.0
+		if n[k] == 1 and r > 125.0 and r < 1500.0: open += 1   # (inside: the field's own seam; outside: the rim of the world)
+	ok(n.size() > 20000 and open == 0, "the far land has no open edge (%d of %d)" % [open, n.size()])
+	ok(worst < 0.02, "and light, colour and roughness are the same on both sides of a seam (%.3f apart at most)" % worst)
+	var off := 0.0
+	for i in 400: var a := i * TAU / 400.0; var p := Vector2(sin(a), cos(a)) * 219.9 / maxf(absf(sin(a)), absf(cos(a))); off = maxf(off, absf(W.height(p.x, p.y) - W._height_far(p.x * 1.001, p.y * 1.001)))
+	ok(off < 1.0, "and he walks over it without a step (%.2f m)" % off)

@@ -24,7 +24,7 @@ const SPAWN_HIDE := 45.0
 const PAD_TOP_R := 2.82
 const FAR_PROP_R := 135.0
 const FAR_GRID := {"x0": -640.0, "step": 4.0, "n": 320}   # World.hFarC's cache, exported filled
-const RING_INNER := {"terrain": 0.0, "far_0": 112.0, "far_1": 220.0, "far_2": 760.0}   # _buildFarTerrain's Ein per ring
+const RING_INNER := {"terrain": 0.0, "far_0": 112.0, "far_1": 262.0, "far_2": 904.0}   # _buildFarTerrain's Ein per ring; far_1 and far_2 (V6.2: 220, 760) begin two of their steps later: _ring_join fills the gap
 
 const GROUND_SHADER := preload("res://shaders/world/ks_ground.gdshader")
 const WATER_SHADER := preload("res://shaders/world/ks_water.gdshader")
@@ -141,6 +141,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	(parent if parent else _scene_root()).add_child(root)
 	_build_env()
 	var tgrid := {}
+	for g in meta.grids: _rings[g.name] = g
 	for g in meta.grids:
 		var r := _build_grid(dir, g)
 		if g.name == "terrain":
@@ -599,7 +600,10 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 		mh = j[0]; mc = j[1]
 	var arr: Array = nat.grid(mh, mc, n, x0, S, ein, FAR_R if g.name == "far_2" else 0.0, g.rough) if nat else _grid_gd(mh, mc, n, x0, S, ein, g)
 	if terrain: _seam_normals(arr, n)
-	elif g.name == "far_0": _seam_skirt(arr)
+	else:
+		if g.name == "far_0": _seam_skirt(arr)
+		else: _ring_join(arr, dir, g, HH, C)
+		if g.name != "far_2": _edge_normals(arr, HH, n, x0, S)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
@@ -679,6 +683,63 @@ func _seam_skirt(arr: Array) -> void:
 	for i in P.size():
 		if absf(P[i].x) < 110.0 and absf(P[i].z) < 110.0: P[i].y -= 2.0
 	arr[Mesh.ARRAY_VERTEX] = P
+
+# ---- the seams at +-220 m and +-760 m, where each far ring meets the next, coarser one -----------------------------------------------
+# V6.2 laid one over the other: up to 5 m apart (19 m at the outer seam), a dark step in the land with a jump in its colour. A strip joins
+# them: it starts from the finer ring's own edge points and ends in the coarser ring's, heights, colours and normals going over between.
+const JOIN_ROWS := 5
+var _rings := {}   # this realm's grids by name
+
+## the normal of a grid's point; at its border from the last slope inside (a clamped neighbour would halve it)
+static func _grid_n(H: PackedFloat32Array, n: int, S: float, i: int, j: int) -> Vector3:
+	var a := maxi(i - 1, 0); var b := mini(i + 1, n - 1); var c := maxi(j - 1, 0); var d := mini(j + 1, n - 1)
+	return Vector3((H[j * n + a] - H[j * n + b]) / (b - a), S, (H[c * n + i] - H[d * n + i]) / (d - c)).normalized()
+
+func _edge_normals(arr: Array, H: PackedFloat32Array, n: int, x0: float, S: float) -> void:
+	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var x1 := x0 + (n - 1) * S
+	for v in P.size():
+		var p := P[v]
+		if p.x <= x0 or p.z <= x0 or p.x >= x1 or p.z >= x1: N[v] = _grid_n(H, n, S, roundi((p.x - x0) / S), roundi((p.z - x0) / S))
+	arr[Mesh.ARRAY_NORMAL] = N
+
+func _ring_join(arr: Array, dir: String, g: Dictionary, H: PackedFloat32Array, C: PackedByteArray) -> void:
+	var f: Dictionary = _rings["far_0" if g.name == "far_1" else "far_1"]   # the ring inside it
+	var bytes := FileAccess.get_file_as_bytes(dir + f.name + ".bin"); var fn: int = f.nC; var fx: float = f.x0; var fs: float = f.S
+	var FH := bytes.slice(0, fn * fn * 4).to_float32_array(); var FC := bytes.slice(fn * fn * 4)
+	var n: int = g.nC; var S: float = g.S; var x0: float = g.x0; var lim: float = RING_INNER[g.name] - S
+	var lo := ceili((-lim - x0) / S); var hi := floori((lim - x0) / S); var m := hi - lo   # the coarse ring's first lines
+	var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var col: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]; var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]; var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var tri := func(a: int, b: int, c: int) -> void:   # Godot's faces are clockwise, seen from above
+		var u := P[b] - P[a]; var w := P[c] - P[a]
+		if u.x * w.z - u.z * w.x > 0.0: I.append(a); I.append(b); I.append(c)
+		else: I.append(a); I.append(c); I.append(b)
+	for s in 4:   # 0 z-, 1 z+, 2 x-, 3 x+
+		var out := P.size()   # the coarse ring's own points along this side
+		for k in m + 1:
+			var i := lo + k if s < 2 else lo if s == 2 else hi; var j := lo + k if s > 1 else lo if s == 0 else hi; var q := j * n + i
+			P.append(Vector3(x0 + i * S, H[q], x0 + j * S)); N.append(_grid_n(H, n, S, i, j)); col.append(Color(C[q * 4] / 255.0, C[q * 4 + 1] / 255.0, C[q * 4 + 2] / 255.0)); uv.append(Vector2(g.rough, 0.0)); uv2.append(Vector2(C[q * 4 + 3] / 255.0, -1.0))
+		var first := P.size()
+		for k in fn:
+			var i := k if s < 2 else 0 if s == 2 else fn - 1; var j := k if s > 1 else 0 if s == 0 else fn - 1; var q := j * fn + i
+			var p0 := Vector3(fx + i * fs, FH[q], fx + j * fs); var n0 := _grid_n(FH, fn, fs, i, j); var c0 := Color(FC[q * 4] / 255.0, FC[q * 4 + 1] / 255.0, FC[q * 4 + 2] / 255.0)
+			var t := float(k) / (fn - 1) * m; var o := mini(int(t), m - 1); var u := t - o
+			var p1 := P[out + o].lerp(P[out + o + 1], u); var n1 := N[out + o].lerp(N[out + o + 1], u); var c1 := col[out + o].lerp(col[out + o + 1], u); var m1 := lerpf(uv2[out + o].x, uv2[out + o + 1].x, u)
+			for r in JOIN_ROWS:
+				var w := float(r) / JOIN_ROWS; var p := p0.lerp(p1, w); var nn := n0.lerp(n1, w)
+				if r > 0 and maxf(absf(p.x), absf(p.z)) < 630.0:   # where the land's real height is known it goes by that, and eases over to the coarse ring's
+					var e := smoothstep(0.0, 1.0, w); p.y = lerpf(_height_far(p.x, p.z), p.y, e)
+					nn = Vector3(_height_far(p.x - 4.0, p.z) - _height_far(p.x + 4.0, p.z), 8.0, _height_far(p.x, p.z - 4.0) - _height_far(p.x, p.z + 4.0)).normalized().lerp(nn, maxf(e, 1.0 - w * JOIN_ROWS))
+				P.append(p); N.append(nn.normalized()); col.append(c0.lerp(c1, w)); uv.append(Vector2(lerpf(f.rough, g.rough, w), 0.0)); uv2.append(Vector2(lerpf(FC[q * 4 + 3] / 255.0, m1, w), -1.0))
+		for k in fn - 1:
+			for r in JOIN_ROWS - 1:
+				var a := first + k * JOIN_ROWS + r; tri.call(a, a + 1, a + JOIN_ROWS + 1); tri.call(a, a + JOIN_ROWS + 1, a + JOIN_ROWS)
+		var a := 0; var b := 0   # the last row to the coarse points: whichever line is behind goes on
+		while a < fn - 1 or b < m:
+			var va := first + a * JOIN_ROWS + JOIN_ROWS - 1
+			if b >= m or (a < fn - 1 and float(a + 1) / (fn - 1) <= float(b + 1) / m): tri.call(va, va + JOIN_ROWS, out + b); a += 1
+			else: tri.call(va, out + b, out + b + 1); b += 1
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_INDEX] = I
 
 ## the grid's mesh arrays. KsLoad.grid / grid_ny (native/src/ks_load.cpp) do the same: change both, then load_test
 func _grid_gd(HH: PackedFloat32Array, C: PackedByteArray, n: int, x0: float, S: float, ein: float, g: Dictionary) -> Array:
