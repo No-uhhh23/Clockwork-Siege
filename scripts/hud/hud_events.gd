@@ -29,10 +29,19 @@ static func tower_name(t: Variant) -> String:
 
 static func wire(H: Node) -> void:
 	var on := func(ev: String, fn: Callable): Bus.on(ev, func(a = null, b = null, c = null): if H.built: fn.call(a, b, c))
-	# batch 12: a tower reached the TITAN count
+	# batch 12: a tower reached the TITAN count. The first is told by name; those of the next 15 s share one line (a late field had eleven in half a minute)
+	var gods := {"n": 0, "wait": false}
 	on.call("godReady", func(t, _b, _c):
-		if Nb.v("Battle", "active", false) and not _attract():
-			H.tell("%s can ascend to TITAN form · [key]U[/key] beside it" % _e(tower_name(t))); _sfx("enhance", {"x": t.x, "z": t.z, "level": 20}))
+		if not Nb.v("Battle", "active", false) or _attract(): return
+		_sfx("enhance", {"x": t.x, "z": t.z, "level": 20})
+		if gods.wait: gods.n += 1; return
+		gods.wait = true; gods.n = 0
+		H.tell("%s can ascend to TITAN form · [key]U[/key] beside it" % _e(tower_name(t)))
+		var map: Variant = Nb.v("Battle", "map_idx", -1)
+		H.get_tree().create_timer(15.0, false).timeout.connect(func():
+			gods.wait = false
+			if gods.n > 0 and Nb.v("Battle", "active", false) and not _attract() and Nb.v("Battle", "map_idx", -1) == map:
+				H.tell("%d more tower%s can ascend to TITAN form · [key]U[/key] beside %s" % [gods.n, "" if gods.n == 1 else "s", "it" if gods.n == 1 else "one"])))
 	on.call("guardHired", func(n, _b, _c):
 		if not _attract(): H.toast("[ico=w_walls][b]Wall guard hired[/b] · %s/%s walk the walls" % [n, Nb.do("Guards", "max", [], "?")], "good"))
 	# batch 3: castle upgrades after a wave, as coloured buff chips
