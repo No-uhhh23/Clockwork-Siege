@@ -720,7 +720,9 @@ func keep_break() -> void:
 	sv.data.run = run_now(wave); sv.data.run.relics = lying
 	if loot: sv.data.run.owed = loot.owed.duplicate()
 	var ui := FoeMath.sys("UI")
-	if ui and ui.asking != "": sv.data.run.ask = ui.asking
+	var ask: String = ui.asking if ui else ""
+	if ask == "" and "owed_ask" in castle(): ask = castle().owed_ask
+	if ask != "": sv.data.run.ask = ask
 	_persist()
 
 func _notification(what: int) -> void:
