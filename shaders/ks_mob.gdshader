@@ -63,7 +63,7 @@ void fragment() {
 	}
 	if (gold > 0.0 && glow < 0.25) {	// gilded all over; the old paint only shades it
 		float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-		c = mix(c, mix(vec3(0.42, 0.2, 0.03), vec3(0.95, 0.62, 0.14), smoothstep(0.0, 0.3, l) * (0.3 + 0.7 * ao * ao)), gold); metal = mix(metal, 0.75, gold); rough = mix(rough, 0.3, gold);
+		c = mix(c, mix(vec3(0.16, 0.05, 0.0), vec3(0.74, 0.34, 0.03), smoothstep(0.0, 0.3, l) * (0.25 + 0.75 * ao * ao)), gold); metal = mix(metal, 0.8, gold); rough = mix(rough, 0.2, gold);
 	}
 	// rounded shapes: a smoothed normal may lean past the silhouette, where the highlight maths blows up; tip it back to the eye
 	vec3 V = normalize(VIEW); { float nv = dot(NORMAL, V); if (nv < 0.08) NORMAL = normalize(NORMAL + V * (0.08 - nv)); }
@@ -74,6 +74,7 @@ void fragment() {
 	// status rims (a thin rim of light on the silhouette, no body tint)
 	float rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), r3 = rim * rim * rim;
 	em += vec3(1.0, 0.86, 0.66) * v_fx.x * (0.05 + r3 * 1.3);
+	em += vec3(1.0, 0.8, 0.42) * gold * r3 * 1.1;   // a bright edge parts it from golden grass
 	c *= 1.0 - 0.35 * v_fx.y;
 	em += vec3(0.35, 0.65, 1.0) * v_fx.z * r3 * 0.6;
 	em += vec3(1.0, 0.15, 0.25) * v_fx.w * r3 * (0.6 + 0.2 * sin(TIME * 4.0));
