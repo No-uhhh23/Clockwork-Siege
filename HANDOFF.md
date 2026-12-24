@@ -2120,3 +2120,6 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Test with pictures: `tests/relic_home_test.gd` (`-- --out=DIR`).
 - Closing the Forge with Esc or Space was a script error (it asked its viewport after it had left the tree), which stops a game started from the editor. Mark a key as handled
   before anything that may take the node away. `tests/forge_keys_test.gd`.
+- Leading a squad from an upgraded barracks showed its roof and lanterns instead of the captain. A tower between the eye and him now dissolves and comes back
+  (`Captain._see_past`, `Tower.ghost`, `Tower.reach`; the same shader as inside a tower). Leading a squad, the eye keeps its distance instead of being pushed up to his back.
+  On foot too. `tests/see_past_test.gd` (every barracks form). His own soldiers can still stand in the way (the Colossus squad).
