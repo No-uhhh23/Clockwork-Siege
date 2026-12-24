@@ -520,7 +520,11 @@ func add_fury(v: float) -> void:
 		C.fx(&"glow", [C.x, C.y + 1.8, C.z, 6, [5, 0.6, 0.3], 0.5]); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 5, [4.5, 0.6, 0.3], 0.6, 1.5])
 		C.fx(&"sparks", [C.x, C.y + 1.6, C.z, 26, 9, [5, 1, 0.4], 0.7, 0.1])
 		C.snd("capRage", { possessed = true }); _shake(0.4); C.view_kick(0.0, 0.0, 0.0, 5.0); C._game(&"slow_mo", [0.25, 0.4])
-		C.note("[b]BLOOD RAGE[/b] · faster, harder, every bite heals", "#ff5a3a")
+		var Sv: Node = C._n("Save")   # told three times; after that the red gauge, the glow and the roar say it (it comes three times a wave)
+		var told: Dictionary = Sv.data.tutorial if Sv and Sv.get("data") is Dictionary and Sv.data.get("tutorial") is Dictionary else {}
+		if int(told.get("rage", 0)) < 3:
+			told.rage = int(told.get("rage", 0)) + 1
+			C.note("[b]BLOOD RAGE[/b] · faster, harder, every bite heals", "#ff5a3a")
 		Bus.emit("captainRage", true)
 
 ## an axe bites: the fury grows, a worn foe is finished on the spot
