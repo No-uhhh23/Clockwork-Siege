@@ -2101,3 +2101,6 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
   nothing, a danger, a loss, a level. Everything through `Captain.toast` is told. Longer messages stay longer.
 - "The map starts over" was no longer true since a lost realm can go on from its last 10th wave. The hearts' tooltip and the last fall now say which wave
   (`Battle.last_heart_words`), and wave 10, 20, 30... says once that he can start again from there (`checkKept`).
+## Sounds without a name (Dec 24)
+- Rival Castles ended in silence: `Sfx.play("victory")` names no sound. A match now ends with the campaign's own music (`Music.victory / defeat`).
+- `tests/sound_names_test.gd` finds every sound played by a fixed name that is not in the list; run it after adding sounds.
