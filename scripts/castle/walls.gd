@@ -11,6 +11,7 @@ const R_WALL := 9.6
 
 var segs: Array = []
 var chk_t := 0.0
+var s_told := -99.0      # battle time of the last "The wall is breached"
 
 func _c() -> Node: return KsU.node("Castle")
 func _b() -> Node: return KsU.node("Battle")
@@ -22,6 +23,7 @@ func max_hp() -> float:
 
 func reset() -> void:
 	var m := max_hp()
+	s_told = -99.0
 	clear_rubble()
 	segs = []
 	for j in 8: segs.append({"j": j, "a": j * TAU / 8.0, "hp": m, "max": m, "hole": false, "open": 0.0, "gate": false, "blocked": false})
@@ -75,7 +77,9 @@ func open(s: Dictionary) -> void:
 			KsU.fx(&"chunks", [cos(aa) * rr, y + randf() * H, sin(aa) * rr, (randf() - 0.5) * 7 + cos(s.a) * 3, 3 + randf() * 5, (randf() - 0.5) * 7 + sin(s.a) * 3, 0.2 + randf() * 0.3, col, 1.6, 12])
 		KsU.shake(0.7, x, z)
 		KsU.sfx("gateBreak", {"x": x, "z": z}); KsU.sfx("boomBig", {"x": x, "z": z})
-		KsU.call_sys("Hud", &"banner", ["Foes pour into the courtyard", "The wall is breached", "Rebuild it: [key]O[/key] Castle upgrades"])
+		if absf(KsU.g(_b(), &"total_time", 0.0) - s_told) > 20.0:   # (one title for sections that fall together)
+			s_told = KsU.g(_b(), &"total_time", 0.0)
+			KsU.call_sys("Hud", &"banner", ["Foes pour into the courtyard", "The wall is breached", "Rebuild it: [key]O[/key] Castle upgrades"])
 	KsU.emit("wallBreach", s)
 
 func close(s: Dictionary, paid: bool) -> void:
