@@ -172,7 +172,7 @@ static func wire(H: Node) -> void:
 		H.banner("", "Last stand", "The garrison rallies on the walls · drive them back!", "charge")
 		_sfx("standCall"); Nb.do("Music", "surge"))
 	on.call("siegeLevel", func(P, up, _c):
-		if not _attract(): H.toast("The horde %s · x%.1f" % ["swells" if up else "thins", float(P)]))
+		if not _attract() and not (up and float(P) > 1.15): H.toast("The horde %s · ×%.1f" % ["swells" if up else "thins", float(P)]))   # (above that the next wave's own title says it, a second later)
 	# a new form of one of his weapons
 	on.call("armsEvolve", func(k, si, _c):
 		var St: Array = KsData.table("arms_paths")[k].stages
