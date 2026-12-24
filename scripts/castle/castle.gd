@@ -1344,10 +1344,10 @@ func _clear_view() -> void:
 			if hides:
 				m.set_meta("cast0", m.cast_shadow)
 				# a part that throws no shadow is simply gone
-				if m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: m.transparency = 1.0
+				if m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: m.set_meta("hid", m.visible); m.visible = false
 				else: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			elif m.has_meta("cast0"):
-				m.cast_shadow = m.get_meta("cast0"); m.transparency = 0.0
+				m.cast_shadow = m.get_meta("cast0"); m.visible = m.visible or m.get_meta("hid", false); m.set_meta("hid", false)
 	_aside = now
 
 func update(dt: float) -> void:

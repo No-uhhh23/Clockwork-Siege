@@ -9,10 +9,10 @@ func ok(c: bool, t: String) -> void:
 	if not c: bad += 1
 
 func looks(n: Node) -> Array:
-	return n.find_children("*", "GeometryInstance3D", true, false).map(func(m): return [m.cast_shadow, m.transparency])
+	return n.find_children("*", "GeometryInstance3D", true, false).map(func(m): return [m.cast_shadow, m.visible])
 
 func gone(n: Node) -> bool:
-	return looks(n).all(func(q): return q[0] == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or q[1] >= 1.0)
+	return looks(n).all(func(q): return q[0] == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or not q[1])
 
 func _init() -> void:
 	await process_frame
