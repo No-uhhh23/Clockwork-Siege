@@ -352,7 +352,8 @@ func _surface(level: float, x: float, z: float) -> float: return minf(level, hei
 ## and its edge always ends in the ground, not in the air
 func _sheet(level: float, x: float, z: float, out: float) -> float:
 	var h := height(x, z)
-	return minf(level, h + lerpf(RIVER_DEEP, -0.5, 1.0 if out >= 1.0 else out * KsMath.sstep(RIVER_DEEP, RIVER_DEEP + 8.0, level - h)))
+	var y := minf(level, h + lerpf(RIVER_DEEP, -0.5, 1.0 if out >= 1.0 else out * KsMath.sstep(RIVER_DEEP, RIVER_DEEP + 8.0, level - h)))
+	return lerpf(y, level, KsMath.sstep(606.0, 638.0, maxf(absf(x), absf(z))))   # (height() knows nothing past 640 m)
 
 ## World.waterAt: the water surface here, or -99 where there is none.
 func water_at(x: float, z: float) -> float:

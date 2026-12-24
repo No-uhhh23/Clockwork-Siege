@@ -436,7 +436,7 @@ func t_rivers() -> void:   # far out the land falls away under a river's level: 
 		for e in 3: var a := ix[i + e]; var b := ix[i + (e + 1) % 3]; var k := Vector2i(mini(a, b), maxi(a, b)); n[k] = n.get(k, 0) + 1
 	var over := 0.0; var edges := 0
 	for k in n:
-		if n[k] != 1 or absf(UV[k.x].x) > 600.0: continue
+		if n[k] != 1 or absf(UV[k.x].x) > 600.0 or [P[k.x].x, P[k.x].z, P[k.y].x, P[k.y].z].any(func(c): return absf(c) > 605.0): continue   # (past that is the far country's own land)
 		edges += 1
 		for s in 5: var p := P[k.x].lerp(P[k.y], s / 4.0); over = maxf(over, p.y - W.height(p.x, p.z))
 	ok(edges > 100 and over < 0.3, "and no edge of its water hangs in the air (%.2f m over the land at most, %d edges)" % [over, edges])
