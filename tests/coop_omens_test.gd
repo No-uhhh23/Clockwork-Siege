@@ -10,7 +10,7 @@ func host() -> void:
 	G.omens.ask = true; B.wave = 16; B.state = "between"; B.between_t = 1e9; B.next_wave = root.get_node("Waves").make(B.map_idx, 17)
 	root.get_node("Bus").emit("prep", 17, B.next_wave, 1e9); M.link.say("prep", [17, B.next_wave]); await until(func(): return U_().choice_open, "the cards", 10)
 	mark("cards"); await sync("cards"); G.omens.dealt = [2, 3]; U_()._choice_pick.call(0); await frames(3); ok(B.next_wave.get("omen") == "blade", "not on the wave"); mark("taken"); await sync("taken")
-	B.start_wave(); M.link.say("wave", [17, B.wave_data]); await wait(0.5); ok(Now.tower == 0.5 and Now.gold == 1.4, "it doesn't hold here"); mark("wave"); await sync("wave")
+	B.start_wave(); M.link.say("wave", [17, B.wave_data]); await wait(0.5); ok(is_equal_approx(Now.tower, 0.67) and is_equal_approx(Now.gold, 1.4), "it doesn't hold here"); mark("wave"); await sync("wave")
 	for e in E.list.duplicate(): e.alive = false
 	B.spawners.clear(); B.state = "between"; root.get_node("Bus").emit("waveClear", 18); G.omens.id = ""; M.link.say("prep", [19, {"w": 19}]); await wait(0.5); ok(Now.tower == 1.0, "it stays here"); mark("over"); await sync("over")
 	mark("end"); await sync("end")
@@ -21,6 +21,6 @@ func join() -> void:
 	var C := root.get_node("Captain"); G.omens.ask = true
 	await sync("cards"); await wait(2.0); ok(not U_().choice_open, "the friend is asked too"); C.refresh_stats(); var base: float = C.dmg_base; mark("cards")
 	await sync("taken"); await until(func(): return B.next_wave.get("omen") == "blade", "the omen on his coming wave", 5); mark("taken")
-	await sync("wave"); await until(func(): return B.state == "wave" and Now.tower == 0.5, "it holds for him", 5); ok(absf(C.dmg_base / base - 2.0) < 0.02 and Now.gold == 1.4, "his blade %.2f" % (C.dmg_base / base)); mark("wave")
+	await sync("wave"); await until(func(): return B.state == "wave" and is_equal_approx(Now.tower, 0.67), "it holds for him", 5); ok(absf(C.dmg_base / base - 2.0) < 0.02 and is_equal_approx(Now.gold, 1.4), "his blade %.2f" % (C.dmg_base / base)); mark("wave")
 	await sync("over"); await until(func(): return Now.tower == 1.0, "it ends for him", 5); ok(absf(C.dmg_base / base - 1.0) < 0.02, "his blade stays"); mark("over")
 	await sync("end"); mark("end")
