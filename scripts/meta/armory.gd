@@ -74,6 +74,13 @@ func maxed(slot: String) -> bool: return tier(slot) >= 0 and int(st(slot).u) >= 
 func temper_k(S: Dictionary) -> float: return 1.0 + minf(TEMPER.max, TEMPER.per * float(S.get("tq", 0)))
 
 ## how far a slot can be upgraded now: 5 levels per realm reached; New Game+ keeps raising it
+## gear upgrades in hand that the Forge would take now
+func to_forge() -> int:
+	var n := 0
+	for sl in SLOTS:
+		var S := st(sl[0]); n += mini(int(S.get("tok", 0)), maxi(0, cap() - int(S.get("u", 0))))
+	return n
+
 func cap() -> int:
 	var n := Save.ngp()
 	var maps := 12

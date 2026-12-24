@@ -686,6 +686,7 @@ func batter(e: Foe) -> void:
 	if e.in_hole: dmg *= WALLSEG.inside
 	elif wl and wl.segs.size(): wl.hit(sec_idx(atan2(e.z, e.x)), dmg, e)
 	B.gate = maxf(0.0, B.gate - dmg)
+	B.hurt_by("castle", e.id, dmg)
 	B.stats.leaks += 1 if e.boss else 0
 	B.leak_flash = 1.0
 	B.stats.batter = float(B.stats.get("batter", 0.0)) + dmg

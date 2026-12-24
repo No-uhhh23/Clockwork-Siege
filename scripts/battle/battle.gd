@@ -47,6 +47,7 @@ var wave_start_t := 0.0
 var total_time := 0.0
 var leak_flash := 0.0
 var stats: Dictionary = {}
+var harm := {}   # who hurt the castle and who hurt the captain lately: {"castle": {foe id: damage}, "captain": {...}}, for the defeat screen
 var hearts := CAP_HEARTS
 var hearts_out := false
 var sword_start := true
@@ -111,6 +112,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	Waves.dread.reset()
 	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
 	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0, "falls": 0, "low": 1.0}
+	harm = {"castle": {}, "captain": {}}
 	started_first = false; won_at = 0
 	hearts = CAP_HEARTS; hearts_out = false
 	active = true
@@ -477,6 +479,7 @@ func start_wave() -> void:
 	state = "wave"; wave_time = 0.0; wave_start_t = total_time
 	gold_k = pow(Waves.vol(map_idx, wave), -Waves.ENDLESS_GOLD) if wave > W else 1.0
 	started_first = true
+	for k in harm: for id in harm[k]: harm[k][id] *= 0.4   # what broke him is mostly in this wave
 	Bus.emit("waveStart", wave, wd)
 	snapshot()
 
@@ -559,6 +562,15 @@ func continue_free() -> void:
 	next_wave = Waves.make(map_idx, wave + 1)
 	stats.cxpBanked = stats.cxp; stats.cxp = 0
 	Bus.emit("freeplay")
+
+func hurt_by(what: String, id: String, d: float) -> void:
+	if harm.has(what): harm[what][id] = float(harm[what].get(id, 0.0)) + d
+
+## the foes behind most of that harm, the worst first (at most three, each with a fair share of it)
+func worst(what: String) -> Array:
+	var h: Dictionary = harm.get(what, {}); var ids := h.keys()
+	ids.sort_custom(func(a, b): return h[a] > h[b])
+	return ids.filter(func(id): return h[id] > 0.0 and h[id] >= h[ids[0]] * 0.3).slice(0, 3)
 
 func defeat(why: Variant = null) -> void:
 	if KsNet.mirror(): return

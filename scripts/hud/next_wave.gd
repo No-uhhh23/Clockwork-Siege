@@ -49,14 +49,21 @@ func show_for(w: int, wd: Variant) -> void:
 	for k in ks.slice(0, MOST):
 		if T.at.has(k[0]): add_child(_chip(T, k[0], k[1], k[2], met.has(k[0])))
 
+## a foe's small picture (null when the atlas has none)
+static func face(id: String) -> Texture2D:
+	var T: Dictionary = KsData.table("foe_atlas")
+	if not T.at.has(id): return null
+	if _atlas == null: _atlas = load("res://assets/ui/foes/atlas.png")
+	var a := AtlasTexture.new(); a.atlas = _atlas
+	var i := int(T.at[id]); var cell := int(T.cell); var cols := int(T.cols)
+	@warning_ignore("integer_division") a.region = Rect2(i % cols * cell, i / cols * cell, cell, cell)
+	return a
+
 func _chip(T: Dictionary, id: String, n: int, great: bool, met: bool) -> Control:
 	var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_theme_stylebox_override("panel", Kit._box(Color(0.36, 0.29, 0.2, 0.82), Color("#ff6a4a") if great else Color(Kit.GOLD, 0.5), 2 if great else 1, 10, Vector4(3, 3, 3, 3)))
 	var c := Control.new(); c.custom_minimum_size = Vector2(PX, PX); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var a := AtlasTexture.new(); a.atlas = _atlas
-	var i := int(T.at[id]); var cell := int(T.cell); var cols := int(T.cols)
-	a.region = Rect2(i % cols * cell, i / cols * cell, cell, cell)
-	var r := TextureRect.new(); r.texture = a; r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.size = Vector2(PX, PX); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := TextureRect.new(); r.texture = face(id); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.size = Vector2(PX, PX); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not met: r.modulate = Color(0, 0, 0, 0.88)
 	c.add_child(r)
 	if n > 1:

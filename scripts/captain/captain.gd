@@ -747,6 +747,9 @@ func hurt(d: float, from = null) -> void:
 	if GF: m *= GF.hurt(self, d, from)   # batch 15: gear abilities (thorns, retort blast, aegis...)
 	if m <= 0.0: last_hurt_t = sim_t; combat_t = sim_t; return
 	hp -= d * m
+	if from is Foe:
+		var Ba := _n("Battle")
+		if Ba: Ba.hurt_by("captain", from.id, d * m)
 	if ctl and from != null and ev(from, "x") != null and d * m > hp_max * 0.01:
 		cam_push(x - float(from.x), 0.12, z - float(from.z), FEEL.hurt.push * clampf(d * m / (hp_max * 0.08), 0.35, 1.6))   # batch 46
 	# batch 12: armour maxed: near death, 3 s untouchable (once a minute; Last Bastion: 35 s, back to 40%)

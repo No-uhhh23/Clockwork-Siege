@@ -8,6 +8,7 @@ extends CanvasLayer
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
 const Up := preload("res://scripts/ui/up.gd")
+const NextWave := preload("res://scripts/hud/next_wave.gd")
 
 const ACTS := ["Act I · The Border", "Act II · The Wilds", "Act III · The Fallen Lands", "Act IV · The Fire Mountain"]
 var root: Control
@@ -1196,10 +1197,36 @@ func defeat(info: Dictionary) -> void:
 	nums.append(["m_ram", st.get("kills", 0), "", "foes broken", Color("#ff8a6a")])
 	nums.append(["m_xp", info.get("cxp", 0), "", "rank XP", Color("#74d9ff"), "+"])
 	R.numbers(nums)
+	_res_why(R, "captain" if info.get("hearts") else "castle")
 	_res_growth(R, true)
 	var again := Kit.btn("Start over" if cw else "Try again", "m_restart", func(): Nb.sfx("confirm"); start_battle(mi, null), "" if cw else "BtnRed", 24)
 	_co_note(R)
 	R.buttons(_co_wait() if KsNet.co and KsNet.co.in_it else ([Kit.btn("Try again from wave %d" % cw, "m_play", func(): Nb.sfx("confirm"); start_check(mi), "BtnRed", 24)] if cw else []) + [again, Kit.btn("Campaign", "m_camp", to_title, "", 24)])
+
+## why it was lost and what he can still do about it: the foes that did the harm, gold never spent, upgrades waiting. Nothing to say, no row.
+func _res_why(R: Control, what: String) -> void:
+	var kids := []
+	var foes := []
+	for id in Battle.worst(what):
+		var tex := NextWave.face(id); var d: Dictionary = KsData.entry("enemy_defs", id)
+		if tex == null: continue
+		var pic := TextureRect.new(); pic.texture = tex; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.custom_minimum_size = Vector2(76, 76); pic.tooltip_text = str(d.get("name", ""))
+		var plate := PanelContainer.new(); plate.add_theme_stylebox_override("panel", Kit._box(Color(0.5, 0.4, 0.29, 0.9), Color("#ff6a4a", 0.6), 1, 8, Vector4(2, 2, 2, 2)))   # (dark machines on a dark screen)
+		plate.add_child(pic); foes.append(plate)
+	if foes.size(): kids.append(_why_chip(Kit.hbox(6, foes), "Broke the castle" if what == "castle" else "Felled the captain", foes[0].get_child(0).tooltip_text, Color("#ff6a4a")))
+	var g: float = Loot.gold
+	if Hud._shop_now(Battle.castle())[0]: kids.append(_why_chip(Kit.icon("rs_coin", Kit.GOLD2, 46), "Gold never spent", Kit.fmt(g), Kit.GOLD))
+	var n := Armory.to_forge()
+	if n: kids.append(_why_chip(Kit.icon("cu_forge", Color("#ffb37a"), 46), "Gear upgrades to forge", str(n), Color("#ffb37a")))
+	n = Arms.can_buy()
+	if n: kids.append(_why_chip(Kit.icon("a_weaponup", Color("#7fe8ff"), 46), "Weapon Upgrades to use", str(n), Color("#7fe8ff")))
+	if kids.is_empty(): return
+	var h := Kit.hbox(18, kids); h.alignment = BoxContainer.ALIGNMENT_CENTER; R.add(h)
+func _why_chip(pic: Control, small: String, big: String, c: Color) -> Control:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit._box(Color(0.16, 0.12, 0.1, 0.82), Color(c, 0.55), 1, 10, Vector4(14, 8, 18, 8)))
+	var t := Kit.vbox(-4, [Kit.label(big, 34 if big[0].is_valid_int() else 28, Kit.PAPER)]); t.alignment = BoxContainer.ALIGNMENT_CENTER
+	t.add_child(Kit.label(small, 24, Kit.DIM)); p.add_child(Kit.hbox(12, [pic, t])); p.custom_minimum_size.y = 96
+	return p
 
 ## a friend's battle is over: he follows his ally into the next one, or leaves
 func _co_wait() -> Array: return [Kit.btn("Leave your ally", "m_quit", to_title, "", 24)]
