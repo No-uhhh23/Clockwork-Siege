@@ -534,7 +534,8 @@ func fire(pw: float, pt: Vector3) -> void:
 				bk = cradle.global_transform * Vector3(float(tb[0]), float(tb[1]), -1.4)
 			if i == 0: _m0 = m; _b0 = bk
 			var splash := (4.4 + T * 0.4) * (1.25 if alt(2) else 1.0) * (1.8 if alt(4) else 1.0) * (0.85 if n >= 4 else 1.0)
-			var shot := {"kind": "krocket", "x": m.x, "y": m.y, "z": m.z, "tx": tx, "ty": KsU.ground_y(tx, tz), "tz": tz, "speed": 62.0, "arc": 1.0, "shell": true, "dmg": dmg * per, "dtype": "blast", "src": src, "splash": splash, "st": {}, "fx": fx, "manual": true, "trail": "krocket"}
+			var shot := {"kind": "krocket", "x": m.x, "y": m.y, "z": m.z, "tx": tx, "ty": KsU.ground_y(tx, tz), "tz": tz, "speed": 62.0, "arc": 1.0, "shell": true, "dmg": dmg * per, "dtype": "blast", "src": src, "splash": splash, "st": {}, "fx": fx, "manual": true, "trail": "krocket", "wob": randf() * 6.0,
+				"cluster": [5, 0.25, 4.5] if has(3) else null}   # tier III: the rocket bursts into bomblets
 			if i == 0: Cb.fire(shot)
 			else:
 				_after(i * 0.085, func():

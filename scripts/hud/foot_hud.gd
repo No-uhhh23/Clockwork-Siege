@@ -126,6 +126,8 @@ func update(dt: float) -> void:
 	if not on: return
 	_hit = maxf(0.0, _hit - dt); _kill = maxf(0.0, _kill - dt)
 	_gun(C); _streak(dt)
+	var up := -172.0 if KsNet.co and KsNet.co.live else -126.0   # (his ally's bar stands under his own)
+	if badge.offset_bottom != up: badge.offset_top = up; badge.offset_bottom = up
 	var down := str(Nb.gv(C, "mode", "")) == "down"
 	# art gauge
 	var A: Variant = Nb.gv(C, "act", null)

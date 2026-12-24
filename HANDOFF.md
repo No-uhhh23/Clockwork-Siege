@@ -1879,8 +1879,9 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
 - An automaton's charge off a ledge or down a very steep bank falls (`CapMove.height` follows the land to 0.6 of the step; it set him down 2 m at once). Little ones start inside the foe they split from.
 - A breach that mends while he stands in it eases him out of the wall (`Captain._in_t`); being more than 2 m deep used to put him outside at once.
 - **Third round (Dec 24)**. A long step (dash, automaton's charge) follows a bank only to `CapMove.STEEP` (rise 0.6 of the run): up a steeper one it gets less far (`_climb`), down it he falls. Every
-  higher floor is climbed over a few frames (over 2 m it was one). Rivers that hang over a hollow far out (2.7 to 25 m above the land, realms 2, 5, 8, 12, more than 100 m from the castle; real ones are
-  1.4 m deep at most) don't carry him (`HANGS`). Whether their water is also drawn hanging there has not been looked at.
+  higher floor is climbed over a few frames (over 2 m it was one). Where the land falls
+  away under a river's level far out (up to 25 m, realms 2, 5, 8, 10, 12, more than 100 m from the castle) the water follows it down: `World._surface` (at most `RIVER_DEEP` 1.6 m over the land; real
+  beds are 1.4 m at most and keep their level) for `water_at`, `World._sheet` for the drawn sheet, whose edges always end in the ground. Before, a flat sheet with a cut edge hung there. Test: `rivers`.
 - `CapArt.fling` folds the crowd's push (`e.sep`) into the foe's own lane: held in a narrow pass by a push of 8 m, it was put back 2 to 4 m at once when the hammer changed its lane (it had nothing to do
   with little ones popping out). A great foe that falls over first hands `in_hole` on through its stand-in body (`Enemies` split code), so what comes out in a breach stays in.
 - The "tsukiusagi 6 m in the air" was the hunt's own fault: it hopped on a bridge and was measured from the river bed. The hunt now measures from the deck, and lets a full iai cover 3.9 m a step.
@@ -2052,6 +2053,8 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 "Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
 - **The campaign's save** is laid aside for a match (`KsRival.begin` / `leave`, reached through `Game.to_title`); only settings changed in the pause menu come back with him.
   `tests/rival_title_test.gd` proves it on a real save file; give it a HOME of its own.
+- What a new player sees: the rules stand over the choice of rival (`KsRival.RULES`), the first match gives two hints (`KsRivalHud._hint`), a match opens with the two castles face to face (`face_off`), a pack on its way counts down on its own card, the end uses the campaign's result screen with the course of both castles. The one thing a match writes into his own save is `Save.data.rival` = {n: matches, best: {rival: seconds}} (`KsRival._keep`).
+- Co-op: the ally's life is a row in `vitals.gd`, his place a green dot on the radar; the friend's result screen leaves out the crests and the castle, which are the host's.
 - **Same steps on both machines (lockstep) is ruled out**: two runs with one seed drift apart within 5-10 s, even on one machine with equal steps
   (`tests/net_step_test.gd`). So one copy decides and the other follows, or each plays its own field.
 - **Rival Castles** (`scripts/net/rival*.gd`): each player has a field of their own; gold buys tower strength or a pack of foes for the rival, and every pack raises
@@ -2076,3 +2079,13 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 - `hard` in a rule is the life of all its foes: it is what makes the twelve fair. After changes to towers, waves or weapons replay them:
   `godot --headless --fixed-fps 60 --path . --script tests/trial_test.gd -- --trial=1..12 --seed=1 [--check]` (`--check` also proves record, pay and save).
   The test captain is a middling one: he wins 1, 2, 3, 5, 6, 7, 8, 11 and about every second time 4, 9, 10, 12. Pictures: tests/trial_shots.gd.
+
+## Promises the game did not keep (Dec 24, 2026, thread "Find ways to make the game more fun")
+- Every gear ability, relic, castle card, castle work, shop row, keep tier, weapon stage, throwable and vow was read against the code that runs it. Broken, and mended:
+  - Lost in the port: the Great Cannon's tier III "Rockets burst into bomblets" (`Keep.fire`: `cluster`); thrown stars and rings, and the ninja automaton's, did not
+    spin (`Combat.fire` reads `spin_v`, they passed `spinV`; `end_blast` likewise). Keys of a shot are snake_case: a wrong one is dropped without a word.
+  - Never written, not even in V6.2: the Vow of One Shot's sure criticals. Now on any foe below half its health (`Tower.snipe_hit`).
+  - Wrong words, changed to what happens (data/gear_abil.json, gear_line.json, vows.json): Flame Wave, Twin Waves, Dragon's Breath (Noah had the fireballs taken out in V6.2),
+    vows boukoku (1.6x the radius, not twice), shouten (there are no shields), haritsuke (nothing is carried along). `tools/extract` would bring the old words back.
+- `tests/promises_test.gd` checks the first three. `tests/gear_words_test.gd` plays the same 20 s with and without every gear ability and prints what changed (noisy).
+- The black sun's shaders are drawn once while its vow is offered (`KsWarm._draw_sun`), not as the first sun falls.

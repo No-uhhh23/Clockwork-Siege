@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside", "rivers"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -422,3 +422,21 @@ func t_aside() -> void:   # a foe held in a narrow pass by a wide push is flung 
 					worst = maxf(worst, Vector2(e.x, e.z).distance_to(p)); p = Vector2(e.x, e.z)
 				E.clear()
 	ok(n > 20 and worst < 0.9, "%d foes flung out of a crowd: %.2f m in one step at most" % [n, worst])
+
+func t_rivers() -> void:   # far out the land falls away under a river's level: the water goes down with it, drawn and walked in, and its edges end in the ground
+	if W.rivers.is_empty(): print("  (no river)"); return
+	var deep := 0.0
+	for rv in W.rivers:
+		for i in 601:
+			var c: Vector2 = W.river_pt(rv, i * 2.0 - 600.0); deep = maxf(deep, W.water_at(c.x, c.y) - W.height(c.x, c.y))
+	ok(deep > 0.5 and deep < 1.7, "no river stands over a hollow (%.2f m deep at most)" % deep)
+	var A: Array = root.find_child("water", true, false).mesh.surface_get_arrays(0); var P: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var UV: PackedVector2Array = A[Mesh.ARRAY_TEX_UV]
+	var ix: PackedInt32Array = A[Mesh.ARRAY_INDEX]; var n := {}
+	for i in range(0, ix.size(), 3):
+		for e in 3: var a := ix[i + e]; var b := ix[i + (e + 1) % 3]; var k := Vector2i(mini(a, b), maxi(a, b)); n[k] = n.get(k, 0) + 1
+	var over := 0.0; var edges := 0
+	for k in n:
+		if n[k] != 1 or absf(UV[k.x].x) > 600.0 or [P[k.x].x, P[k.x].z, P[k.y].x, P[k.y].z].any(func(c): return absf(c) > 605.0): continue   # (past that is the far country's own land)
+		edges += 1
+		for s in 5: var p := P[k.x].lerp(P[k.y], s / 4.0); over = maxf(over, p.y - W.height(p.x, p.z))
+	ok(edges > 100 and over < 0.3, "and no edge of its water hangs in the air (%.2f m over the land at most, %d edges)" % [over, edges])

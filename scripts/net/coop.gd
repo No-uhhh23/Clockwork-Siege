@@ -235,7 +235,7 @@ func _pause() -> void:
 	if paused_him and not own:
 		if _sign == null or not is_instance_valid(_sign):
 			_sign = Kit.label("Your ally has a menu open", 26, Kit.GOLD2); Kit.on_world(_sign); Hud.root.add_child(_sign)
-			_sign.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); _sign.grow_horizontal = Control.GROW_DIRECTION_BOTH; _sign.offset_top = 210
+			_sign.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); _sign.grow_horizontal = Control.GROW_DIRECTION_BOTH; _sign.offset_top = 372
 	elif _sign != null and is_instance_valid(_sign): _sign.queue_free(); _sign = null
 var _held_up := false
 var _was_own := false
@@ -500,7 +500,7 @@ func _enter(d: Dictionary) -> void:
 	Enemies.clear(); net.clear(); by_id.clear()
 	Captain.x += 2.5; Captain.z += 1.5
 	live = true; link.say("ready")
-	Hud.toast("You stand beside your ally")
+	Hud.toast("You stand beside your ally. Gold and towers belong to you both")
 
 func _tell(what: String, d: Variant) -> void:
 	truth = true

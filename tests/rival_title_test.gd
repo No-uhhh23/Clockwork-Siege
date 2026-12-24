@@ -49,7 +49,13 @@ func _init() -> void:
 	press("Title"); await settle()
 	ok(is_equal_approx(float(S.settings().music), 0.123), "a setting changed in the match was lost"); ok(S.settings().tips == true and S.settings().autoWave == true, "the match's own settings leaked")
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(F)); var e: Dictionary = JSON.parse_string(file0); d.settings.erase("music"); e.settings.erase("music")
+	ok(d.get("rival") is Dictionary and int(d.rival.n) == 2 and d.rival.best.has("2") and not e.has("rival"), "the record of the two matches: %s" % d.get("rival")); d.erase("rival")
+
 	ok(JSON.stringify(d, "", true) == JSON.stringify(e, "", true), "the save file differs by more than the setting")
+	# from the end of a match to the choice of rivals, which now knows the time
+	await play(0); M = Net.rival; ok(not M.first, "hints again in the third match"); step(21.0); M.bot.share = 0.0; step(0.2); press("Another rival"); await until(func(): return UI.choice_open)
+	ok(Net.rival != null and Net.rival != M and not S.dev_on, "no new choice"); ok(root.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("Beaten in")), "no best time on the cards")
+	esc(); await frames(3); ok(Net.rival == null and UI.mode == "title", "not back at the title")
 	print("RIVAL TITLE ", "PASS" if bad.is_empty() else "FAIL %s" % [bad]); quit(0 if bad.is_empty() else 1)
 
 func play(card: int) -> void:

@@ -163,12 +163,12 @@ func throw_it() -> void:
 		var fz: float = pt.z if pt != null else m.z + cos(a) * dist
 		var shot := { kind = D.kind, look = D.get("look", ""), scl = D.get("scl", 1.0), grav = 0.0 if shell else (float(DROP.get("ring", 6)) if role == "return" else float(DROP.get("g", 18))),
 			land = null if shell else "stick", tx = fx, ty = ey, tz = fz, speed = D.get("speed", 40), pierce = D.get("pierce", 1), homing = D.get("homing", 0),
-			target = tgt if D.get("homing", 0) else null, spinV = D.get("spin", 0), dmg = dmg, dtype = D.get("dtype", "pierce"), src = C.src, range = float(D.get("range", 30)) * TK.range,
+			target = tgt if D.get("homing", 0) else null, spin_v = float(D.get("spin", 0)), dmg = dmg, dtype = D.get("dtype", "pierce"), src = C.src, range = float(D.get("range", 30)) * TK.range,
 			shell = shell, arc = D.get("arc", 0), radius = D.get("radius", 0.25 * float(D.scl) if D.has("scl") else 0.3), manual = true, st = st.duplicate(),
 			splash = float(D.splash) * (1.0 + 0.03 * mini(lv, THROW_MAX)) * PK.splash * TK.splash * blast if D.has("splash") else 0.0,
 			trail = "fire" if D.kind == "bomb" else ("zap" if D.kind == "orb" or PK.has("zap") else null) }
 		if D.has("field"): shot.fx = { fireField = { r = float(D.field.r) * PK.splash * TK.splash * blast, dur = float(D.field.dur) * float(PK.get("fieldDur", 1.0)), dps = dmg * float(D.field.dps) * float(PK.get("fieldK", 1.0)) } }
-		if PK.has("blast"): shot.endBlast = { r = PK.blast, frac = 0.9 }
+		if PK.has("blast"): shot.end_blast = { r = PK.blast, frac = 0.9 }
 		if D.has("chain"):
 			var ch: Dictionary = D.chain.duplicate(); ch.r = float(ch.r) * blast
 			shot.onBurst = func(bx, by, bz): pot_chain(bx, by, bz, dmg * float(D.chain.frac), ch, PK)
@@ -181,7 +181,7 @@ func throw_it() -> void:
 				var fl := maxf(0.2, Vector2(fx - h.x, fz - h.z).length() / float(D.speed))
 				_later.append([C.sim_t + fl, func():
 					var back := shot.duplicate(); back.x = fx; back.y = ey; back.z = fz; back.tx = C.x; back.ty = C.y + 1.2; back.tz = C.z
-					back.speed = float(D.speed) * 1.1; back.pierce = 99; back.spinV = -float(D.get("spin", 0)); back.range = Vector2(fx - C.x, fz - C.z).length() + 1.0; back.grav = 0.0
+					back.speed = float(D.speed) * 1.1; back.pierce = 99; back.spin_v = -float(D.get("spin", 0)); back.range = Vector2(fx - C.x, fz - C.z).length() + 1.0; back.grav = 0.0
 					_fire(back)])
 			if first or kind == "flick" or (kind == "fan" and i % 2 == 0): C.snd(CapSnd.THROW.get(shot_id, "capStar"), { possessed = true })
 			if first: C.view_kick(-0.4, 0.2, 0.2, 0.8)])

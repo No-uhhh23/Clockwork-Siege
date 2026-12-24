@@ -16,7 +16,6 @@ const PAD_R := 2.82
 const STEP_UP := 0.65     # the ledge he walks up without a jump
 const SOFT_EDGE := 14.0   # m before the end of the country over which it slows him
 const STEEP := 0.6        # the steepest bank a long step follows, up or down (rise over run)
-const HANGS := 2.5
 const SHOVE := 11.0       # m/s: how fast something he is deep inside of moves him out
 
 var C
@@ -211,9 +210,6 @@ func floor_at(px: float, pz: float, y: float) -> float:
 		g = W.height(px, pz)
 		var w: float = W.water_at(px, pz) if W.water_y > -50.0 and g < W.water_y else -99.0
 		if w > g: g = maxf(g, w - deep)
-	if b == null and g > y + 0.6 and W.water_y > -50.0:   # far out some rivers run on level over a hollow, up to 25 m above the land: he walks below, no river is really deeper than 1.4 m
-		var land: float = W.height(px, pz)
-		if g > land + 1.0 and W.water_at(px, pz) - land > HANGS and W.bridge_at(px, pz, 0.4) == null: g = land
 	var pt: float = W.pad_top_at(px, pz)
 	on_pad = pt > g and y >= pt - STEP_UP
 	if on_pad: g = pt
