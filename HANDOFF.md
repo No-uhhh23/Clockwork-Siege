@@ -1937,6 +1937,17 @@ A sweep for words in `data/*.json` that no script reads, and for calls to system
 - Vow of the Black Sun (weavers, `kokuu`): Units called a system named BlackSun, which is `Towers.black_sun` here, so no sun ever fell (V6.2 did it right). Damage on a crowd of 24: 1394 a second before, 1999 with it.
 - Vow of Hellfire (`gouka`): `burnSpread` was never written, not even in V6.2. `Tower._spread_fire`: every 0.6 s up to 10 foes beside a burning one catch fire (12% of the tower's blow a second, 2 s): 406 before, 736 with it.
 - Old forms no player can build (`iai`, `okarakuri`; see `forms_live.json`) still have such gaps (`dashLine`, `twinGuard`); left alone.
+## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
+In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take one of two cards that change how the next two waves are fought, for more gold; "Not now" changes nothing.
+- `scripts/game/omens.gd` (`KsOmens`, `Game.omens`): `OMENS` holds the five; add one with a line there. The omen travels inside the wave (`next_wave.omen`), so co-op needs nothing more than the wave itself: the host
+  chooses, both read it at `waveStart` into `KsOmenNow` (tower rate, gold, blows on the castle) and `Armory.boons.dmg` (his own blows). `KsOmenNow` stands apart because Tower is compiled before the autoloads.
+- "Few but Mighty" lowers each foe's `lk`, so gold, experience and blows on the castle add up as before. Warlords, brutes and giants are left as they are.
+- Saved in a run (`run.omen` = [id, last wave]). Never dealt to bots, tests without `ask`, or in Rival Castles and Boss Run. While it holds, its symbol stands beside the wave number.
+- Balance, realm 2, waves 16-18, siege 2, 10 seeds each (battles held, mean lowest castle, gold of waves 17 and 18; one card's result swings a lot between seeds):
+  none 8, 14 to 29 %, 1340; Forced March 9, 28 %, 1935; Few but Mighty 7, 14 %, 1430; Lone Blade 8, 18 %, 1540; Hour of Towers 9, 49 %, 1100 (safe, so foes
+  pay 40 % less); Paper Walls 7, 20 %, 1920. Again: `tests/captain_campaign.gd -- --realm=2 --waves=18 --wave=16 --siege=2 --clv=14 --wlv=6 --gu=3 --gr=1 --seed=N --omen=0..4`, line OMEN.
+- `ask` on Game.feats, dares, gold_ram and omens lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of the four).
+- Tests: `tests/omens_test.gd` (`--out=` pictures), `T=coop_omens_test tools/net/coop_menu.sh DIR`, balance: `tests/captain_campaign.gd --omen=0..4`.
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.

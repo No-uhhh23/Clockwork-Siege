@@ -16,6 +16,7 @@ const HELD_MIN := 10                   # and never less than this: in the first 
 const HELD_GOLD := 0.08                # an untouched castle: this share of the gold the wave brought
 
 var on := true        # tests compare battles without it
+var ask := false          # tests: also in a battle the bot builds (Battle.sword_start is off there)
 var n := 0            # the streak now
 var best := 0         # the wave's longest
 var mine := 0         # foes he broke this wave
@@ -31,7 +32,7 @@ func _init() -> void:
 	Bus.on("waveStart", func(_a = null, _b = null, _c = null): _wave_new())
 	Bus.on("waveClear", func(w = null, _b = null, _c = null): _held(int(w) if w is int or w is float else 0))
 
-func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start and KsNet.rival == null and Battle.state != "victory" and Battle.state != "defeat"
+func _live() -> bool: return on and Battle.active and not Battle.attract and (Battle.sword_start or ask) and KsNet.rival == null and Battle.state != "victory" and Battle.state != "defeat"
 
 func live() -> int: return n if Battle.total_time - last_t <= GAP else 0
 func left() -> float: return clampf(1.0 - (Battle.total_time - last_t) / GAP, 0.0, 1.0)

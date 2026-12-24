@@ -29,6 +29,7 @@ var castle_lv: Label
 var castle_n: Label
 var _asc := [0, 10]
 var wave_l: RichTextLabel
+var omen_i: Control          # the omen on this wave and the next (Game.omens)
 var gold_l: Label
 var gold_pop: Label
 var _purse: Control
@@ -188,6 +189,7 @@ func build() -> void:
 	row.add_child(c1)
 	wave_l = Kit.rich("", 20); wave_l.autowrap_mode = TextServer.AUTOWRAP_OFF; wave_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(Kit.hbox(7, [Kit.icon("m_wave", Kit.GOLD2, 26), Kit.label("Wave", 17, Kit.GOLD2), wave_l]))
+	omen_i = Kit.icon("a_gale", Kit.GOLD2, 28); omen_i.visible = false; wave_l.get_parent().add_child(omen_i)
 	gold_l = Kit.label("0", 20, Color("#ffd27a"), Kit.serif_b); gold_pop = Kit.label("", 18, Color("#9be37a"), Kit.serif_b)
 	_purse = Kit.icon("c_purse", Color("#ffd27a"), 26)
 	row.add_child(Kit.hbox(7, [_purse, gold_l, gold_pop]))
@@ -552,6 +554,10 @@ func update(dt: float) -> void:
 	var w := int(Nb.v("Battle", "wave", 0))
 	var wn := "%d[color=#bdb19b][font_size=16]∞[/font_size][/color]" % w if Nb.v("Battle", "free", false) else "%d[color=#bdb19b][font_size=16]/%d[/font_size][/color]" % [maxi(w, 0), W]
 	if _c.get("wave") != wn: _c.wave = wn; wave_l.text = wn
+	var om: String = KsOmens.shown()
+	if _c.get("omen", "") != om:
+		_c.omen = om; omen_i.visible = om != ""
+		if om != "": var r := KsOmens._row(om); omen_i.texture = Kit.tex(r[3]); omen_i.modulate = Color(r[4]); omen_i.tooltip_text = "%s: %s" % [r[1], r[2]]
 	# gold
 	var gv := floori(float(Nb.v("Loot", "gold", 0.0)))
 	var pop := float(Nb.v("Loot", "popAmt", Nb.v("Loot", "pop_amt", 0.0)))
