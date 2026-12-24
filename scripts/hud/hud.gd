@@ -483,6 +483,19 @@ func _note_card(txt: String, col: Variant, ms: int) -> void:
 		var f := cards.get_child(0); cards.remove_child(f); f.queue_free()
 	_fade_out(p, ms / 1000.0 - 0.6, 0.45)
 
+var _ups := {"n": 0, "at": -9999, "txt": ""}   # the weapon upgrades told just now
+## weapon upgrades picked up: one card that counts on while it is up (a chest or a big engine drops several; each used to stack its own)
+func weapon_ups(n: int, held: int) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_ups.at) > 3000: _ups.n = 0
+	elif cards:
+		for c in cards.get_children():
+			if c.get_meta("txt", "") == _ups.txt: cards.remove_child(c); c.queue_free()
+		_notes = _notes.filter(func(q): return q[0] != _ups.txt)
+	_ups.n += n; _ups.at = now
+	_ups.txt = "[b]+%d Weapon Upgrade%s[/b] · %d in hand · [key]I[/key]" % [_ups.n, "s" if _ups.n > 1 else "", held]
+	note(_ups.txt, "#7fe8ff", 3000)
+
 ## gear found: "Rare Boots unlocked!" (worn at once) or "Helmet Upgrade +1"
 func gear_card(id: Variant) -> void:
 	var g: Dictionary = Armory.gear(str(id))
