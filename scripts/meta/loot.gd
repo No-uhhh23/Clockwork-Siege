@@ -260,8 +260,37 @@ func _coin(x: float, y: float, z: float, v: float, vy0: float, vyr: float, spr :
 	var c: Object = ClassDB.instantiate(&"KsCoin") if _native() else Coin.new()
 	c.x = x; c.y = y; c.z = z
 	c.vx = cos(a) * sp; c.vy = vy0 + randf() * vyr; c.vz = sin(a) * sp
+	_past_solids(c)
 	c.v = v; c.ph = randf() * TAU; c.gem = gem
 	coins.append(c)
+
+## a coin that would come to rest inside a rock, a house or a tree is thrown to the nearest free place beside it instead
+const COIN_ROOM := 0.35
+func _past_solids(c: Object) -> void:
+	var S: Object = World.solids
+	if S == null: return
+	# quick: most coins fall with nothing solid near (a cell also lists what stands within 1.5 m of it). 1.4 = _slide_t's bounces, for a usual throw
+	var q0: float = c.vy * 0.1 * 1.4; var cell := Vector2i(floori((c.x + c.vx * q0) / S.CELL), floori((c.z + c.vz * q0) / S.CELL))
+	if not S._g.has(cell): return
+	var x: float = c.x; var z: float = c.z; var t := 0.0
+	for i in 2: t = _slide_t(c, x, z); x = c.x + c.vx * t; z = c.z + c.vz * t
+	if S.near(x, z).is_empty(): return
+	var p := Vector2(x, z)
+	for i in 6:   # (out of one may be into the next: ruins and columns stand close)
+		var q: Vector2 = S.push(p.x, p.y, COIN_ROOM, World.height(p.x, p.y))
+		if q.length_squared() < 0.0004:
+			if i == 0: return
+			break
+		p = p + q if i < 5 else Vector2(c.x, c.z)   # no way out: straight down
+	t = _slide_t(c, p.x, p.y); c.vx = (p.x - c.x) / t; c.vz = (p.y - c.z) / t
+
+## seconds a coin moves over the ground at its first pace until it rests at (x, z), as its step has it: it falls at 20 m/s2, each bounce
+## keeps 0.35 of its fall and 0.6 of its pace
+func _slide_t(c: Object, x: float, z: float) -> float:
+	var fall := sqrt(maxf(1.0, c.vy * c.vy + 40.0 * (c.y - _gy(x, z) - 0.28)))
+	var t: float = (c.vy + fall) / 20.0; var pace := 1.0
+	while fall > 2.0: fall *= 0.35; pace *= 0.6; t += pace * fall / 10.0
+	return t
 
 func drop_coins(x: float, y: float, z: float, value: float, n: int) -> void:
 	# batch 42 (Noah #20): never more coins than whole gold pieces
