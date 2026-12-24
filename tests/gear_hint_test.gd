@@ -46,4 +46,12 @@ func _init() -> void:
 		if k == 0: ok(L.gears.is_empty() and A.st(slots[1]).tok == 1 and said.size() == 1 and "Upgrade +1" in said[0], "one gear upgrade picked up, one note: %s" % [said])
 		else: ok(A.st(slots[1]).tok == 1 and said.is_empty() and H.toasts.get_child_count() > 0, "one too many: no gear note, but told what became of it: %s %s" % [said, told])
 		while A.room(slots[1]) > 0: A.note_find(slots[1])
+	# weapon upgrades that come together: one card that counts on; after a pause a new one starts at 1
+	var up := func() -> Array: return H.cards.get_children().filter(func(c): return not c.is_queued_for_deletion() and "Weapon Upgrade" in str(c.get_meta("txt", ""))).map(func(c): return c.get_meta("txt"))
+	for c in H.cards.get_children(): c.queue_free()
+	H._ups.at = -9999; await fr(3)
+	H.weapon_ups(1, 1); H.weapon_ups(1, 2); await fr(5); H.weapon_ups(1, 3); await fr(5)
+	ok(up.call().size() == 1 and "+3 Weapon Upgrades" in up.call()[0] and "3 in hand" in up.call()[0], "three weapon upgrades, one card: %s" % [up.call()])
+	H._ups.at = Time.get_ticks_msec() - 3500; H.weapon_ups(1, 4); await fr(5)
+	ok("+1 Weapon Upgrade[" in up.call()[-1] and "4 in hand" in up.call()[-1], "later on it counts anew: %s" % [up.call()])
 	print("GEAR HINT PASS" if fails == 0 else "GEAR HINT FAIL"); quit(fails)

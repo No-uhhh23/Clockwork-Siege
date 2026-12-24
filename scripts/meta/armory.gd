@@ -150,7 +150,7 @@ func grant(id: String) -> bool:
 			Nb.do("Hud", "note", ["Spare sword upgrade · [b]+1 Weapon Upgrade[/b]", "#7fe8ff"])
 			return false
 		if room(g.slot) <= 0:
-			_melt(slot_name(g.slot) + " upgrades for this realm are found for now"); return false
+			_melt("All %s upgrades found here" % slot_name(g.slot).to_lower()); return false
 		if int(S.r) < 0:
 			S.r = 0; changed(); Bus.emit("gearUnlock", g.slot + "_" + RAR_ORDER[0])
 		if int(S.u) + int(S.tok) >= cap():

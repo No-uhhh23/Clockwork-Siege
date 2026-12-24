@@ -470,7 +470,7 @@ func take_gear(g: Dictionary, who: String) -> void:
 		var col: Array = R0.glow
 		_fx(&"glow", [cx, cy + 1.6, cz, 7.0, _mulc(col, 1.3), 0.6]); _fx(&"ring", [cx, cy + 0.2, cz, 4.0, col, 0.6]); _fx(&"sparks", [cx, cy + 1.5, cz, 30, 7.0, col, 0.6, 0.1])
 		if GB.get("arms", false):
-			Nb.do("Hud", "note", ["[b]+1 Weapon Upgrade[/b] · %d in hand · [key]I[/key]" % int(Nb.do("Arms", "tok_n", [], Nb.v("Arms", "tok", 1))), "#7fe8ff", 3000])   # (a gear upgrade tells itself: Hud.gear_card, on gearFound)
+			Nb.do("Hud", "weapon_ups", [1, int(Nb.do("Arms", "tok_n", [], Nb.v("Arms", "tok", 1)))])   # (a gear upgrade tells itself: Hud.gear_card, on gearFound)
 	if GB.get("arms", false): Bus.emit("armsFound", who)
 	elif got: Bus.emit("gearFound", g.id, who)
 

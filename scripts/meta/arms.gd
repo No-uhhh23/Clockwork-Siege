@@ -133,7 +133,7 @@ func _note(t: String, col: String, ms := 2400) -> void:
 
 func add_tok(n: int, quiet := false) -> void:
 	var A := S(); A.tok = int(A.tok) + n; _persist()
-	if not quiet: _note("[b]+%d Weapon Upgrade%s[/b] · %d in hand%s" % [n, "s" if n > 1 else "", int(A.tok), Hud.guide.key_hint("arms", "I") if Nb.v("Hud", "guide") else ""], "#7fe8ff")
+	if not quiet: Nb.do("Hud", "weapon_ups", [n, int(A.tok)])
 
 ## every realm crest (Battle.CRESTS) pays one Weapon Upgrade, once and for good: `A.crests` = map id -> the bits already paid (kept with the arms, so
 ## neither New Game+ nor a friend's battle pays them again). The crests won before this rule are paid as the next battle begins.
