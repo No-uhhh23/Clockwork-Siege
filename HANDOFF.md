@@ -2104,6 +2104,20 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 - Rival Castles ended in silence: `Sfx.play("victory")` names no sound. A match now ends with the campaign's own music (`Music.victory / defeat`).
 - `tests/sound_names_test.gd` finds every sound played by a fixed name that is not in the list; run it after adding sounds.
 
+## Save files (Dec 24, 2026, thread "Add multiple save files")
+Noah: "add multiple save files", and "make one on my save that is 2/3 way through the game".
+- **Six files**, `Save.play / create / copy / rename / erase / look(n)`. File 1 keeps the old name (`karakuri.save.v1.json`), so the save from before is simply file 1 and older
+  builds go on with it; 2 to 6 are `karakuri.save.v1.slotN.json`. `karakuri.slot.json` holds the one played last; if it is missing or its file is gone, the first file there is.
+- `Save.slot` changes only in `Save._go`: write, flush, then swap, so the worker never writes one campaign into another's file. Nothing changes files while `dev_on` (Developer's World, matches, a friend's battle).
+- **Settings belong to the player**: on a change of file the present ones come along. Everything else is the file's own (campaign, captain, gear, story, records of Boss Run and Trials). A new per-player value goes into `settings`.
+- The screen: `scripts/ui/saves.gd`, from the button at the title's top right. The file being played can't be erased (Reset progress does that); an erased one stays beside it on the disk as `.erased`,
+  a file that can't be read is kept as `.damaged` before a new game writes over it. Names hold plain letters only (KsGlyphs).
+- **The title at large interface sizes**: above about 1.1 its menu ran out of the top of the screen and hid Continue. It is now laid out on 1080 lines and drawn smaller where there are fewer.
+- **An early call pays once**: `run.begun` is the last wave begun. A run taken up again at the start of a wave it had begun has no early gold or tower XP left; before, Save & Quit in the wave paid it each time.
+- **The save two thirds through**: `tools/saves/make_two_thirds.gd` (realm 9 open, captain 80, castle stage 30, sword 46). Upgrades and gear follow what `progress_sim` measures a realm to pay (about 30 Weapon Upgrades,
+  4 to 5 upgrades a piece of gear); the castle is `Castle.expected_castle(8)` plus shop levels, which are a guess.
+- Tests: `tests/save_files_test.gd` (real files: a HOME of its own), pictures `tests/save_files_shots.gd`.
+
 ## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
 A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.
 - It extends `KsRival` and stands in `KsNet.rival`, so what holds for a match holds for it: the campaign's save is laid aside, no feats, dares, ram, build rights or endless. His own level, weapons
