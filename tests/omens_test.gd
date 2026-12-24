@@ -13,6 +13,7 @@ func _init() -> void:
 	await process_frame
 	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); current_scene = main
 	var G := root.get_node("Game"); var B := root.get_node("Battle"); var E := root.get_node("Enemies"); var C := root.get_node("Captain"); var U := root.get_node("UI"); var S := root.get_node("Save"); var W := root.get_node("Waves"); var L := root.get_node("Loot"); var A := root.get_node("Armory"); var T := root.get_node("Towers")
+	var H := root.get_node("Hud")
 	while G.state != "title" or G._loading_up(): await fr(1)
 	S.dev_on = true; S.data.story = {"intro": 99, "lessons": 1, "castleLesson": 1}
 	for k in ["intros", "tips", "hints", "autoWave"]: S.settings()[k] = false
@@ -24,7 +25,9 @@ func _init() -> void:
 	var to_break := func(w: int) -> void:   # the break after wave w
 		E.clear(); B.spawners.clear(); B.wave = w; B.state = "between"; B.next_wave = W.make(1, w + 1); B.open_intermission(w + 1); root.get_node("Bus").emit("waveClear", w); root.get_node("Bus").emit("prep", w + 1, B.next_wave, 9.0)
 	to_break.call(14); await fr(150); ok(not U.choice_open, "no cards before wave 15")
-	to_break.call(16); await fr(150); ok(U.choice_open and O.dealt.size() == 2, "two cards before wave 17")
+	to_break.call(16); H.banner("Golden Roofs", "The castle ascends", "", "asc"); await fr(100); ok(H.banner_up() and not U.choice_open, "they wait for a title to be read")
+	for i in 120: if not U.choice_open: await fr(1)
+	ok(not H.banner_up(), "and come once it is gone"); ok(U.choice_open and O.dealt.size() == 2, "two cards before wave 17")
 	if out != "": await _shot(out, "cards")
 	U.close_choice(); await fr(150); ok(not U.choice_open and O.id == "" and not B.next_wave.has("omen"), "not now: nothing changes, and it isn't asked again")
 	var base := C.dmg_base as float

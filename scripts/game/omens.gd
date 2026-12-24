@@ -8,6 +8,7 @@ extends RefCounted
 
 const AT := 7            # of every ten waves: the first of the two (never the tenth's boss, never the ninth's surge)
 const LAST := 2          # waves it holds
+const LATEST := 1.2      # s before an auto-skipped break ends: then they come over whatever is said
 const WAIT := 1.4        # s into the break before the cards are dealt
 ## [id, name, line, picture, colour, what it does]. spd / n / hp: the foes; tower / blade: how fast towers fire, how hard he hits; wall: blows on the castle; gold: what foes pay (KsOmenNow); blade goes through Armory.boons
 const OMENS := [
@@ -58,8 +59,9 @@ func step(dt: float) -> void:
 	if _wait < 0.0: return
 	if Battle.state != "between" or Battle.wave % 10 != AT - 1: _wait = -1.0; return
 	if UI.choice_open or UI.mode != "none" or UI.pause_open or Captain.mode == "down" or Captain.in_village(): return   # one thing at a time
-	_wait -= dt
-	if _wait <= 0.0: _wait = -1.0; deal()
+	_wait = maxf(0.0, _wait - dt)
+	if _wait > 0.0 or (Hud.banner_up() and Battle.between_t > LATEST): return   # "Wave held" or a castle card's title is read first
+	_wait = -1.0; deal()
 
 func deal() -> void:
 	var L := range(OMENS.size()).filter(func(k): return OMENS[k][0] != _last and not (OMENS[k][0] in ["blade", "towers"] and Nb.v("Towers", "list", []).is_empty()))

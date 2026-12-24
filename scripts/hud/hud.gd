@@ -414,6 +414,10 @@ func _toast_card(txt: String, cls: String) -> void:
 		var f := toasts.get_child(0); toasts.remove_child(f); f.queue_free()
 	_fade_out(p, maxf(1.9, r.get_parsed_text().length() * 0.05), 0.3)   # (time to read it)
 
+## a title is on the screen (cards that come by themselves wait for it)
+func banner_up() -> bool:
+	return banner_l != null and banner_l.get_children().any(func(c): return c.visible and not c.is_queued_for_deletion() and c.has_meta("banner"))
+
 func banner(jp: String, en: String, extra := "", cls := "") -> void:
 	if not banner_l or _cine: return   # (a close-up names what it shows itself)
 	for c in banner_l.get_children():
