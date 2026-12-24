@@ -51,7 +51,7 @@ func make_flash(host: Control) -> void:
 	flash.set_anchors_preset(Control.PRESET_FULL_RECT); flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash_mat = ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; uniform vec4 col : source_color; uniform float inner = 0.45; void fragment(){ vec2 d = (UV - 0.5) * 2.0; float r = length(d) / 1.414; COLOR = vec4(col.rgb, col.a * smoothstep(inner, 1.0, r)); }"
+	sh.code = "shader_type canvas_item; uniform vec4 col : source_color; uniform float inner = 0.45; void fragment(){ vec2 d = (UV - 0.5) * 2.0; float r = length(d) / 1.414; COLOR = vec4(col.rgb, COLOR.a * col.a * smoothstep(inner, 1.0, r)); }   // (COLOR.a: how strong the blow was; left out, every blow showed whole)"
 	_flash_mat.shader = sh
 	flash.material = _flash_mat
 	flash.modulate.a = 0.0
