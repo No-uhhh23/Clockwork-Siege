@@ -320,7 +320,7 @@ V6.2's closure, so any other thread can add names to its NAMES list to export a 
 - The Forge (`scripts/ui/forge.gd`, `UI.forge(slot, name, refresh)`): the gear-upgrade anvil mini-game (3 strikes, temper,
   Masterwork, Quick temper, new armour look reveal). The armory's gear cards open it.
 - Vitals (`scripts/hud/vitals.gd`): hearts + You/Automaton, Tower, Castle bars with a trailing ghost, hit shake, damage
-  vignette. On the field (Hud.field) the minimap, captain card, toasts and selection panel step aside, as in V6.2.
+  vignette. On the field (Hud.field) the minimap, captain card and selection panel step aside, as in V6.2; of the toasts only what is told (`Hud.tell`) shows.
 - FootHud (`scripts/hud/foot_hud.gd`): crosshair + art gauge (axe fury / hammer charge, read from Captain.art), hit marker
   (`Hud.foot_hit(head)` or Bus `captainHit`(head)), the radar (minimap.gd with `radar = true`: centred on the captain,
   turned with `Captain.cam_yaw`, home arrow past the banners), level badge (`Armory.armor_set_name()`), the F prompt from
@@ -2065,3 +2065,10 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
   nearest foe in turn, not the strongest every time.
 - `tests/pilot_special_test.gd` plays the special of all nine live ranged automatons at nine foes: each must say its name and strike.
 - The musket's Volley ("your gunners fire with you") has no listener; no form in play carries the musket, so nobody meets it.
+## Messages nobody saw (Dec 24)
+- Out in the field every toast was hidden (V6.2 showed them on its overview map, which this game does not have). So a refused key gave only a sound: not
+  enough gold, too far to leap, locked plot, no overdrive left, an art still cooling; and "cut the iron seal with your blade" was never read.
+- `Hud.tell(txt, cls)` shows everywhere, in the field one at a time. `Hud.toast` stays for remarks and is left out in the field. Tell: why a key did
+  nothing, a danger, a loss, a level. Everything through `Captain.toast` is told. Longer messages stay longer.
+- "The map starts over" was no longer true since a lost realm can go on from its last 10th wave. The hearts' tooltip and the last fall now say which wave
+  (`Battle.last_heart_words`), and wave 10, 20, 30... says once that he can start again from there (`checkKept`).

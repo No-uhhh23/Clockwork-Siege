@@ -115,7 +115,7 @@ func ascend_god(t: Tower) -> bool:
 	var c := t.god_cost()
 	var loot := KsU.node("Loot")
 	if loot and loot.has_method(&"spend") and not loot.spend(c):
-		KsU.call_sys("Hud", &"toast", ["TITAN form costs %d gold" % int(c)]); return false
+		KsU.call_sys("Hud", &"tell", ["TITAN form costs %d gold" % int(c)]); return false
 	for o in list: if o != t and o.god_on: o.lose_god()
 	t.god_saved = true; t.check_god(true); t.god_saved = false
 	if not t.god_on: return false
