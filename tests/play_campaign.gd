@@ -164,6 +164,10 @@ func _init() -> void:
 					2: in_t = 0; await press(KEY_O); chore_i = 3
 					_: await press(KEY_E); chore_i = 0
 			continue
+		if C.mode == "keep":   # up at the castle's cannon by R at the wall: a few shots, then out again
+			let_go(); in_t += 1 / 60.0
+			if in_t > 6.0 and act <= 0: in_t = 0.0; act = 1.0; await press(KEY_Q)
+			continue
 		if not C.ctl:
 			if C.mode == "down" and not down: down = true; q.append([clk + 0.8, "down"])
 			let_go(); continue
