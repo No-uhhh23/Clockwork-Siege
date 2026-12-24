@@ -631,7 +631,7 @@ func enhance(t: Variant) -> bool:
 	if t == null or not t.form: return false
 	if t.enhance(): return true
 	Nb.do("Sfx", "play", ["deny"])
-	Nb.do("Hud", "toast", ["Upgrade costs %d gold" % int(t.enhance_cost())])
+	Nb.do("Hud", "tell", ["Upgrade costs %d gold" % int(t.enhance_cost())])
 	return false
 
 func _real_opts(t: Variant) -> Array:
@@ -646,10 +646,10 @@ func offer_build(pl: Variant) -> void:
 	var tw: Variant = Nb.v("UI", "tw")   # the UI port's tower cards (scripts/ui/tower_ui.gd) when present
 	if B == null or pl == null: return
 	if not bool(KsU.g(pl, &"open", false)):
-		Nb.do("Hud", "toast", ["Locked plot · opens when you break the next warlord"]); return
+		Nb.do("Hud", "tell", ["Locked plot · opens when you break the next warlord"]); return
 	if B.sword_start and B.rights <= 0:
 		var nk: int = B.next_unlock_kills()
-		Nb.do("Hud", "toast", ["Break %d more foes to earn a tower" % maxi(0, nk - int(B.stats.get("earn", 0))) if nk else "Hold this wave to earn the next tower"])
+		Nb.do("Hud", "tell", ["Break %d more foes to earn a tower" % maxi(0, nk - int(B.stats.get("earn", 0))) if nk else "Hold this wave to earn the next tower"])
 		Nb.do("Sfx", "play", ["deny"]); return
 	if tw is Object and tw.has_method("build"): tw.build(pl); return
 	var cards := []
@@ -667,7 +667,7 @@ func offer_build(pl: Variant) -> void:
 func offer_upgrade(t: Variant) -> void:
 	if t == null or not t.form: return
 	if not t.can_upgrade():
-		Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "toast", ["Not ready · this tower earns its next form by breaking foes"]); return
+		Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Not ready · this tower earns its next form by breaking foes"]); return
 	var tw: Variant = Nb.v("UI", "tw")
 	if tw is Object and tw.has_method("upgrade_choice"): tw.upgrade_choice(t); return
 	var opts := _real_opts(t)
@@ -737,14 +737,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var cur: Variant = Nb.v("Hud", "sel")
 			Nb.do("Hud", "select", [null if (cur is String and cur == "castle") else "castle"]); return _ok()
 	if ev.is_action_pressed("g_weapons") and Nb.node("UI").has_method("openWeapons"): Nb.do("Sfx", "play", ["ui"]); Nb.do("UI", "openWeapons"); return _ok()
-	if ev.is_action_pressed("g_speed"): Nb.do("Hud", "cycle_speed"); Nb.do("Hud", "toast", ["Game speed %d×" % speed]); return _ok()
+	if ev.is_action_pressed("g_speed"): Nb.do("Hud", "cycle_speed"); Nb.do("Hud", "tell", ["Game speed %d×" % speed]); return _ok()
 	if in_tower: return   # possession and the keep read their own keys
 	if on_foot:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
 			var pl: Variant = _plot_by_key(ev.physical_keycode)
 			if pl != null and pl.tower != null and pl.tower.form:
 				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: _req(pl.tower)
-				else: Nb.do("Sfx", "play", ["deny"])
+				else: Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Too far to leap · walk closer"])
 			return _ok()
 		if ev.is_action_pressed("g_enhance"):
 			var t2: Variant = C.interact_target()
@@ -753,7 +753,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.is_action_pressed("g_target"):   # T on foot: repair the tower beside him (V6.2 batch 24)
 			var t3: Variant = C.interact_target()
 			if t3 != null and t3.form and t3.dur < t3.dur_max and not repair(t3):
-				Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "toast", ["Not enough gold to repair"])
+				Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Not enough gold to repair"])
 			return _ok()
 		return
 	# the castle menu: the panel, the tower bar, the plots in view (Captain._village_key: E, Q, F out; UI: Esc)
@@ -763,7 +763,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("g_enhance") and sel is Tower: enhance(sel); return _ok()
 	if ev.is_action_pressed("g_enhance") and sel is String and sel == "castle": Nb.do("Hud", "upgrade_all"); return _ok()   # E, G, E: in, every tower up, out
 	if ev.is_action_pressed("g_repair") and sel is Tower and sel.dur < sel.dur_max:
-		if not repair(sel): Nb.do("Sfx", "play", ["deny"])
+		if not repair(sel): Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Not enough gold to repair"])
 		return _ok()
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
 		var pl: Variant = _plot_by_key(ev.physical_keycode)

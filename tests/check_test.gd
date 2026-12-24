@@ -26,7 +26,9 @@ func _init() -> void:
 	go.call(9); ok(B.check_wave(id) == 0, "nothing kept at wave 9")
 	for i in 3: T.build(W.plots[i], P.form_path(V[V.keys()[i * 9]].form))
 	L.gold = 777; B.hearts = 1; B.gate = 5.0; B.stats.wavesCleared = 9
-	go.call(10); ok(B.check_wave(id) == 10, "wave 10 is kept")
+	ok(B.last_heart_words().contains("starts over"), "before that the last heart costs the map")
+	var told := [0]; root.get_node("Bus").on("checkKept", func(w = null, _b = null, _c = null): told[0] = w * 100 + told[0] % 100 + 1)
+	go.call(10); ok(B.check_wave(id) == 10, "wave 10 is kept"); B.snapshot(); ok(told[0] == 1001 and B.last_heart_words().contains("wave 10"), "and he is told once: %s" % B.last_heart_words())
 	T.build(W.plots[3], P.form_path(V[V.keys()[0]].form)); L.gold = 5
 	go.call(14); B.stats.wavesCleared = 13; B.stats.falls = 3; ok(B.check_wave(id) == 10 and S.data.checks[id].towers.size() == 3, "and stays as it was at wave 14")
 	var x0: int = B.compute_cxp(false, false)

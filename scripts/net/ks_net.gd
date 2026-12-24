@@ -32,7 +32,7 @@ static func play_coop(game: Node, where: String) -> void:
 ## a co-op guest shares the gold but not the castle: what is bought for it must be bought by the host. True = refused
 static func not_his() -> bool:
 	if not mirror(): return false
-	Nb.sfx("deny"); Nb.do("Hud", "toast", ["Your ally runs the castle"]); return true
+	Nb.sfx("deny"); Nb.do("Hud", "tell", ["Your ally runs the castle"]); return true
 
 ## another player's clock runs beside this one: nothing here may stop or slow the time
 static func shared() -> bool: return (co != null and co.live) or (rival != null and rival.link != null)
