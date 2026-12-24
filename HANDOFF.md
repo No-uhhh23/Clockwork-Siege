@@ -1992,6 +1992,7 @@ Pictures: project files port/world2/menus/.
 - Cost, software Vulkan 640x360, realm 1: field 678 ms (before 677), pond 761 (855); picture +41k triangles of 920k.
 
 ## Testing
+- `tests/sfx_size_test.gd`: a sound's `size` may be a class ("XL") or a number. With the relic Raijin's Drum the number raised a script error every 15 s of a wave (Dec 24).
 - Headless: `godot --headless --path . --script tests/smoke_test.gd` (prints SMOKE PASS / FAIL).
 - Screenshot: `godot --path . --script tests/shots.gd -- --out=shots` (cloud: `xvfb-run ... --rendering-driver opengl3`, or Forward+
   with `--rendering-driver vulkan` after `sudo apt-get install -y mesa-vulkan-drivers`: the real look, see FX section).

@@ -415,6 +415,7 @@ func foley_key(name: String, o: Dictionary) -> String:
 	return name if _man.get(name, {}).has("lv") else ""   # the redesigned sounds (sfx_weapons, sfx_world) under their own names
 
 static func _szk(s: Variant) -> String:
+	if s is float or s is int: return "X"   # a number (V6.2 passed a giant's scale) can't be compared with a String
 	if s == "XS" or s == "S": return "S"
 	if s == "M": return "M"
 	if s == "L": return "L"
