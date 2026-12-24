@@ -280,12 +280,12 @@ func _gui_input(ev: InputEvent) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
 	var k: int = ev.keycode
-	if k == KEY_SPACE or k == KEY_ENTER or k == KEY_KP_ENTER:
+	if not k in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]: return
+	get_viewport().set_input_as_handled()   # (first: closing takes this out of the tree, and there is no viewport after that)
+	if k == KEY_ESCAPE: close()
+	else:
 		if over:
 			var S: Dictionary = Armory.st(sl)
 			if int(S.tok) > 0 and int(S.u) < Armory.cap(): again()
 			else: close()
 		else: strike()
-		get_viewport().set_input_as_handled()
-	elif k == KEY_ESCAPE:
-		close(); get_viewport().set_input_as_handled()
