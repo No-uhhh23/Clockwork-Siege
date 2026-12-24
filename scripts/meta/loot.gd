@@ -101,7 +101,7 @@ func gold_mul() -> float:
 	return _gm
 
 func _gold_mul(w: int, mi: int) -> float:
-	return realm_gold(mi) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
+	return KsOmenNow.gold * realm_gold(mi) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
 		* float(Nb.do("Castle", "mul", ["gold"], 1.0)) * (1.0 + 0.15 * float(Nb.do("Castle", "charm", ["luck"], 0))) \
 		* (Save.ngp_k("gold") if Save.ngp_on() else 1.0) * (2.0 if w and int(Nb.v("Battle", "harvest", 0)) >= w else 1.0)
 

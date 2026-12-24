@@ -670,7 +670,7 @@ func batter(e: Foe) -> void:
 	if not e.boss: dmg = W.siege.take_batter(dmg)
 	var M := _sys("Meta")
 	if M and M.has_method("leak_mul"): dmg = M.leak_mul(dmg)
-	dmg *= gate_arm_k()
+	dmg *= gate_arm_k() * KsOmenNow.wall
 	W.siege.hit(e, dmg)
 	dmg *= open_ease(int(B.map_idx), int(B.wave))   # after the director's count: it sizes the next wave as if nothing was eased
 	var os: Variant = e.outer_sec
