@@ -38,6 +38,7 @@ var _types := {}                  # type -> merged UNIT_TYPES entry + model side
 var _kinds := {}                  # type -> KsHordeMesh, or null (no model)
 var _sq := {}                     # tower -> per-squad timers (assign_t, volley_cd, meteor_t, sun_t, fy)
 var _mat: ShaderMaterial
+var _mat_big: ShaderMaterial   # the Colossus: he dissolves where he would hide the captain
 var _casters := "all"             # V6.2 Q.casters
 var _trap_mesh: Mesh
 var auto_arms := {}
@@ -74,6 +75,7 @@ func _ready() -> void:
 	_mat.shader = load("res://shaders/ks_troop.gdshader")
 	_mat.set_shader_parameter("use_instance_custom", true)
 	Enemies.setup_mat(_mat)   # the fine wear texture
+	_mat_big = _mat.duplicate(); _mat_big.shader = load("res://shaders/ks_troop_big.gdshader")
 	add_child(KsHordeMesh.LateDraw.new(render, func() -> bool: return true))
 	var perf := FoeMath.sys("Perf")
 	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {}))
@@ -1148,7 +1150,7 @@ func _kind(k: String) -> KsHordeMesh:
 	if _kinds.has(k): return _kinds[k]
 	var E := _E()
 	var mesh: Mesh = E._load_mesh("units", k) if E else null
-	var H: KsHordeMesh = KsHordeMesh.new(root3d, k, mesh, _mat) if mesh else null
+	var H: KsHordeMesh = KsHordeMesh.new(root3d, k, mesh, _mat_big if k == "colossus" else _mat) if mesh else null
 	if H: H.casts = _casts(k)
 	_kinds[k] = H
 	return H
@@ -1160,7 +1162,7 @@ func _on_tier(_key: Variant, q: Dictionary) -> void:
 	_casters = str(q.get("casters", "all"))
 	for k in _kinds: if _kinds[k]: _kinds[k].casts = _casts(k)
 	var fine := int(q.get("detail", 2)) > 0   # the fine wear, on the squads and on the automaton the captain pilots
-	for m: ShaderMaterial in [_mat, load("res://shaders/ks_troop.tres")]: m.set_shader_parameter("detail", fine)
+	for m: ShaderMaterial in [_mat, _mat_big, load("res://shaders/ks_troop.tres")]: m.set_shader_parameter("detail", fine)
 
 static func _e_out(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
 static func _e_io(t: float) -> float: t = clampf(t, 0, 1); return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
@@ -1179,11 +1181,18 @@ func _led(u: Unit) -> bool:
 	if A is Dictionary and A.get("kind") != "pose" and not is_same(A, u.get_meta(&"_act", null)): u.set_meta(&"_act", A); u.lunge_t = 1.0; u.attacks += 1
 	return false
 
+## his own Colossus never hides him: the shader dissolves the one that stands between the eye and the captain
+func _see_captain(cam: Camera3D) -> void:
+	if _kinds.get("colossus") == null: return
+	var C := _C(); var on: bool = cam != null and C != null and (C.get("ctl") or C.get("chase")) and not C.mode in ["tower", "keep"]
+	_mat_big.set_shader_parameter("clear_line", Vector4(cam.global_position.x, cam.global_position.z, C.x, C.z) if on else Vector4.ZERO)
+
 ## every live warrior into its type's MultiMesh (V6.2 Units.render, batch 28 blow, batch 34 gait, batch 44 far meshes)
 func render() -> void:
 	for k in _kinds: if _kinds[k]: _kinds[k].begin()
 	if list.is_empty() and _kinds.is_empty(): return
 	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	_see_captain(cam)
 	var V := KsHordeMesh.View.new(cam)
 	var perf := FoeMath.sys("Perf"); var E := _E()
 	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))

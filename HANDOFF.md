@@ -2126,10 +2126,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Burnt ground was a black hole in the lawn, worst from wave 14 on when fire troops come in: `ground_mark.gdshader` (char tint only) and `ks_ground.gdshader` now draw char
   with pale ash, patches of earth and a straw rim taken from the ground's own brightness, so it holds in snow and on the ember slopes too.
 - Gear upgrades he holds and can use stand beside his level ("3 gear upgrades [U]") until they are spent (`foot_hud.gd _to_spend`); `tests/gear_hint_test.gd`.
-- Space at the anvil opened another Forge on top of the first: the button he had clicked still held the keys. The Forge now takes the focus away (`Forge._start`).
-- Closing the Forge with Esc or Space was a script error (it asked its viewport after it had left the tree), which stops a game started from the editor. Mark a key as handled
-  before anything that may take the node away. `tests/forge_keys_test.gd`.
 - Leading a squad from an upgraded barracks showed its roof and lanterns instead of the captain. A tower between the eye and him now dissolves and comes back
   (`Captain._see_past`, `Tower.ghost`, `Tower.reach`; the same shader as inside a tower). Leading a squad, the eye keeps its distance instead of being pushed up to his back.
-  On foot too. `tests/see_past_test.gd` (every barracks form). His own soldiers can still stand in the way (the Colossus squad).
+  On foot too. `tests/see_past_test.gd` (every barracks form). The Iron Colossus dissolves too, by his own shader (`ks_troop_big.gdshader`, `Units._see_captain`): other squads share `ks_troop` and pay nothing for it.
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).
