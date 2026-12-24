@@ -12,10 +12,10 @@ const WAIT := 1.4        # s into the break before the cards are dealt
 ## [id, name, line, picture, colour, what it does]. spd / n / hp: the foes; tower / blade: how fast towers fire, how hard he hits; wall: blows on the castle; gold: what foes pay (KsOmenNow); blade goes through Armory.boons
 const OMENS := [
 	["haste", "Forced March", "Foes come a third faster", "g_boots", "#8fd0ff", {"spd": 1.33, "gold": 1.4}],
-	["few", "Few but Mighty", "Half as many foes, each twice as tough", "m_ram", "#ff9a5a", {"n": 0.5, "hp": 2.0, "gold": 1.3}],
-	["blade", "Lone Blade", "You hit twice as hard, towers fire half as fast", "a_katana", "#ffd27a", {"blade": 2.0, "tower": 0.5, "gold": 1.4}],
-	["towers", "Hour of Towers", "Towers fire half again as fast, you hit half as hard", "b_towers", "#7fd0c0", {"tower": 1.5, "blade": 0.5, "gold": 1.25}],
-	["walls", "Paper Walls", "Blows on the castle count double", "m_castle", "#ff6a5a", {"wall": 2.0, "gold": 1.5}]]
+	["few", "Few but Mighty", "Half as many foes, each tougher and worth two", "m_ram", "#ff9a5a", {"n": 0.5, "hp": 1.25, "gold": 1.4}],
+	["blade", "Lone Blade", "You hit twice as hard, towers fire a third slower", "a_katana", "#ffd27a", {"blade": 2.0, "tower": 0.67, "gold": 1.4}],
+	["towers", "Hour of Towers", "Towers fire half again as fast, you hit half as hard", "b_towers", "#7fd0c0", {"tower": 1.5, "blade": 0.5, "gold": 0.6}],
+	["walls", "Paper Walls", "Blows on the castle count double", "m_castle", "#ff6a5a", {"wall": 2.0, "gold": 1.6}]]
 
 var on := true           # tests compare battles without it
 var ask := false         # tests: also when nobody sits at the keys
@@ -46,7 +46,7 @@ static func _row(k: String) -> Array:
 	return []
 
 func _live() -> bool:
-	return on and Battle.active and not Battle.attract and Battle.sword_start and KsNet.rival == null and (ask or (Captain.player_input and not (Nb.v("Bot", "on", false))))
+	return on and Battle.active and not Battle.attract and KsNet.rival == null and (ask or (Battle.sword_start and Captain.player_input and not (Nb.v("Bot", "on", false))))
 
 func _prep(w: int) -> void:
 	if id != "" and w > until: _last = id; id = ""
@@ -64,7 +64,7 @@ func step(dt: float) -> void:
 func deal() -> void:
 	var L := range(OMENS.size()).filter(func(k): return OMENS[k][0] != _last and not (OMENS[k][0] in ["blade", "towers"] and Nb.v("Towers", "list", []).is_empty()))
 	L.shuffle(); dealt = L.slice(0, 2)
-	UI.choice("An omen", "For the next two waves", dealt.map(func(k): var r: Array = OMENS[k]; return {"name": r[1], "desc": r[2], "ico": r[3], "col": r[4], "tag": "+%d%% gold" % roundi((float(r[5].gold) - 1.0) * 100.0)}), take)
+	UI.choice("An omen", "For the next two waves", dealt.map(func(k): var r: Array = OMENS[k]; return {"name": r[1], "desc": r[2], "ico": r[3], "col": r[4], "tag": "%+d%% gold" % roundi((float(r[5].gold) - 1.0) * 100.0)}), take)
 	UI.choice_back = _grab
 
 func _grab() -> void:   # the mouse back to the fight

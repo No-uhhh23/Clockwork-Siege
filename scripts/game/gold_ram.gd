@@ -23,6 +23,7 @@ const TRAIL := 0.012     # of the heap's worth, once a second while it runs
 const SLIP := 14.0       # m before the outermost wall it is gone
 
 var on := true           # tests compare battles without it
+var ask := false          # tests: also in a battle the bot builds (Battle.sword_start is off there)
 var e: Foe = null        # the one on the field
 var pay := 0
 var broken := 0          # tests
@@ -52,7 +53,7 @@ func _init() -> void:
 
 func _gold() -> float: return float(Battle.stats.get("gold", 0.0))
 func _wave(w: int) -> bool: return w >= FIRST and w % EVERY == 1 and (Battle.free or w < Battle.waves_total())
-func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start and KsNet.rival == null
+func _live() -> bool: return on and Battle.active and not Battle.attract and (Battle.sword_start or ask) and KsNet.rival == null
 
 ## once a battle step, on both copies
 func step(dt: float) -> void:

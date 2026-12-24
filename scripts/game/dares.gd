@@ -22,6 +22,7 @@ const DARES := {
 const ORDER := ["seat", "plunge", "hop", "parry"]
 
 var on := true          # tests compare battles without it
+var ask := false          # tests: also in a battle the bot builds (Battle.sword_start is off there)
 var id := ""            # the dare now ("" = none)
 var need := 0
 var have := 0
@@ -56,7 +57,7 @@ func _close() -> void:
 	var l := _late; _late = []
 	_offer(l[0], l[1])
 
-func _live() -> bool: return on and Battle.active and not Battle.attract and Battle.sword_start and KsNet.rival == null
+func _live() -> bool: return on and Battle.active and not Battle.attract and (Battle.sword_start or ask) and KsNet.rival == null
 func _gold() -> float: return float(Battle.stats.get("gold", 0.0))
 func text() -> String: return DARES[id][1] % need if DARES[id][1].contains("%d") else DARES[id][1]
 func icon() -> String: return DARES[id][0]

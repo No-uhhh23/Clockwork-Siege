@@ -37,7 +37,7 @@ func _init() -> void:
 		for g in was.groups: n0 += g.count; h0 += g.count * g.get("hp_k", 1.0) * W.total_hp(g.id); g0 += g.count / float(g.get("lk", 1.0))
 		for g in B.next_wave.groups: n1 += g.count; h1 += g.count * g.get("hp_k", 1.0) * W.total_hp(g.id); g1 += g.count / float(g.get("lk", 1.0))
 		ok(B.next_wave.get("omen") == r[0] and absf(B.next_wave.spd_mul / was.spd_mul - o.get("spd", 1.0)) < 0.01, "%s is on wave 17" % r[1])
-		ok(absf(h1 / h0 - 1.0) < 0.02 and absf(g1 / g0 - 1.0) < 0.02 and (n1 < n0 * 0.75 if o.has("n") else n1 == n0), "  foes %d -> %d, their life %.2f, their worth %.2f of before" % [n0, n1, h1 / h0, g1 / g0])
+		ok(absf(h1 / h0 - float(o.get("n", 1.0)) * float(o.get("hp", 1.0))) < 0.02 and absf(g1 / g0 - 1.0) < 0.02 and (n1 < n0 * 0.75 if o.has("n") else n1 == n0), "  foes %d -> %d, their life %.2f, their worth %.2f of before" % [n0, n1, h1 / h0, g1 / g0])
 		if out != "" and k == 0: await fr(20); await _shot(out, "break")
 		var run: Dictionary = B.run_now(); ok(run.omen == [r[0], 18], "  the saved run knows it")
 		B.start_wave(); await fr(3)

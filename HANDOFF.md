@@ -1932,34 +1932,22 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
-## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
-A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.
-- It extends `KsRival` and stands in `KsNet.rival`, so what holds for a match holds for it: the campaign's save is laid aside, no feats, dares, ram, build rights or endless. His own level, weapons
-  and gear, a castle of stage 1, no keep to sit in. No gold, loot or experience, because nothing could be kept: only `SAVE.bossrun` {n, reach, time, clean} comes back.
-- An engine's life = `SECS[i]` x what his arm does in a second as the run begins (`power()`: dmg_base x a table of weapon levels; redo `LINES` after rebalancing weapons with `tests/arms_power.gd`).
-  Engines' blows are shares of his health already, and armour under 150 is made up for: a new captain, a middling one and a very strong one take about the same time.
-- Between engines: 25% health, then one of three cards (`CARDS`; powers lent through `Armory.boons`, which sit on top of the gear's). Health back is offered when he lacks 10%. The clock rests.
-- Farther than 11 m from an engine he is shelled (`SHELL`, `_far`): a ring where he is going, a second to get aside. Without it a bow went through untouched. The castle has 5 x its life (`WALL`, `Castle.max_hp`):
-  with 160 two runs in four ended at the gate without a fall.
-- Three falls or a fallen castle end it. An engine beaten without a fall earns its heart (`clean`, a bit each, all runs together). Again starts at once.
-- It opens when the first realm is won (`KsBossRun.open`; it stays open through New Game+). Engines he never met, in the campaign or in a run, stand as question marks (`met`). As an engine comes, one line says how it strikes
-  and the way out (`TELLS`), until he has broken it once in a run. The cards have pictures of their own (`assets/ui/icons/br_*.svg`).
-- Simulated (`tests/boss_run_test.gd -- --case=new|mid|high --main=.. --dodge=0..1 --seed=`): never dodging loses at the second; dodging 6 blows in 10 gets to the 3rd, 9th and through; 9 in 10 wins in
-  5:20 to 11:00 (a timid sword is the slowest). Pictures: `tests/boss_run_shots.gd`. Nobody has played it by hand yet.
-
+## Vows that did nothing (Dec 24, 2026)
+A sweep for words in `data/*.json` that no script reads, and for calls to systems that aren't there, found two vows without their main power. `tests/vow_words_test.gd` checks both and prints the damage of each vow beside its sisters.
+- Vow of the Black Sun (weavers, `kokuu`): Units called a system named BlackSun, which is `Towers.black_sun` here, so no sun ever fell (V6.2 did it right). Damage on a crowd of 24: 1394 a second before, 1999 with it.
+- Vow of Hellfire (`gouka`): `burnSpread` was never written, not even in V6.2. `Tower._spread_fire`: every 0.6 s up to 10 foes beside a burning one catch fire (12% of the tower's blow a second, 2 s): 406 before, 736 with it.
+- Old forms no player can build (`iai`, `okarakuri`; see `forms_live.json`) still have such gaps (`dashLine`, `twinGuard`); left alone.
 ## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
 In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take one of two cards that change how the next two waves are fought, for more gold; "Not now" changes nothing.
 - `scripts/game/omens.gd` (`KsOmens`, `Game.omens`): `OMENS` holds the five; add one with a line there. The omen travels inside the wave (`next_wave.omen`), so co-op needs nothing more than the wave itself: the host
   chooses, both read it at `waveStart` into `KsOmenNow` (tower rate, gold, blows on the castle) and `Armory.boons.dmg` (his own blows). `KsOmenNow` stands apart because Tower is compiled before the autoloads.
 - "Few but Mighty" lowers each foe's `lk`, so gold, experience and blows on the castle add up as before. Warlords, brutes and giants are left as they are.
 - Saved in a run (`run.omen` = [id, last wave]). Never dealt to bots, tests without `ask`, or in Rival Castles and Boss Run. While it holds, its symbol stands beside the wave number.
+- Balance, realm 2, waves 16-18, siege 2, 10 seeds each (battles held, mean lowest castle, gold of waves 17 and 18; one card's result swings a lot between seeds):
+  none 8, 14 to 29 %, 1340; Forced March 9, 28 %, 1935; Few but Mighty 7, 14 %, 1430; Lone Blade 8, 18 %, 1540; Hour of Towers 9, 49 %, 1100 (safe, so foes
+  pay 40 % less); Paper Walls 7, 20 %, 1920. Again: `tests/captain_campaign.gd -- --realm=2 --waves=18 --wave=16 --siege=2 --clv=14 --wlv=6 --gu=3 --gr=1 --seed=N --omen=0..4`, line OMEN.
+- `ask` on Game.feats, dares, gold_ram and omens lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of the four).
 - Tests: `tests/omens_test.gd` (`--out=` pictures), `T=coop_omens_test tools/net/coop_menu.sh DIR`, balance: `tests/captain_campaign.gd --omen=0..4`.
-
-## Vows that did nothing (Dec 24, 2026)
-A sweep for words in `data/*.json` that no script reads, and for calls to systems that aren't there, found two vows without their main power. `tests/vow_words_test.gd` checks both and prints the damage of each vow beside its sisters.
-- Vow of the Black Sun (weavers, `kokuu`): Units called a system named BlackSun, which is `Towers.black_sun` here, so no sun ever fell (V6.2 did it right). Damage on a crowd of 24: 1394 a second before, 1999 with it.
-- Vow of Hellfire (`gouka`): `burnSpread` was never written, not even in V6.2. `Tower._spread_fire`: every 0.6 s up to 10 foes beside a burning one catch fire (12% of the tower's blow a second, 2 s): 406 before, 736 with it.
-- Old forms no player can build (`iai`, `okarakuri`; see `forms_live.json`) still have such gaps (`dashLine`, `twinGuard`); left alone.
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
