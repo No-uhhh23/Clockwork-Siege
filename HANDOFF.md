@@ -2024,6 +2024,8 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 "Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
 - **The campaign's save** is laid aside for a match (`KsRival.begin` / `leave`, reached through `Game.to_title`); only settings changed in the pause menu come back with him.
   `tests/rival_title_test.gd` proves it on a real save file; give it a HOME of its own.
+- What a new player sees: the rules stand over the choice of rival (`KsRival.RULES`), the first match gives two hints (`KsRivalHud._hint`), a match opens with the two castles face to face (`face_off`), a pack on its way counts down on its own card, the end uses the campaign's result screen with the course of both castles. The one thing a match writes into his own save is `Save.data.rival` = {n: matches, best: {rival: seconds}} (`KsRival._keep`).
+- Co-op: the ally's life is a row in `vitals.gd`, his place a green dot on the radar; the friend's result screen leaves out the crests and the castle, which are the host's.
 - **Same steps on both machines (lockstep) is ruled out**: two runs with one seed drift apart within 5-10 s, even on one machine with equal steps
   (`tests/net_step_test.gd`). So one copy decides and the other follows, or each plays its own field.
 - **Rival Castles** (`scripts/net/rival*.gd`): each player has a field of their own; gold buys tower strength or a pack of foes for the rival, and every pack raises

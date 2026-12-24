@@ -9,7 +9,7 @@ extends VBoxContainer
 
 var HEART_ON: Texture2D = load("res://assets/ui/hud/heart_on.svg")
 var HEART_OFF: Texture2D = load("res://assets/ui/hud/heart_off.svg")
-const ROWS := [["you", "You", "#46c06c"], ["twr", "Tower", "#3f97ea"], ["cas", "Castle", "#4fc48a"]]   # (the castle's row is never shown: its bar is in the strip at the top. A hit on it still pulses the edge of the view)
+const ROWS := [["you", "You", "#46c06c"], ["ally", "Ally", "#4fb8a0"], ["twr", "Tower", "#3f97ea"], ["cas", "Castle", "#4fc48a"]]   # (the castle's row is never shown: its bar is in the strip at the top. A hit on it still pulses the edge of the view)
 var rows := {}
 var prev := {}
 var hearts: HBoxContainer
@@ -150,6 +150,10 @@ func update(dt: float) -> void:
 		var dm := float(Nb.gv(t, "durMax", 0.0))
 		set_row("twr", true, float(Nb.gv(t, "dur", 1.0)) if dm > 0 else 1.0, dm if dm > 0 else 1.0, hp_txt(float(Nb.gv(t, "dur", 0.0)), dm) if dm > 0 else "—")
 	else: set_row("twr", false, 0, 1, "")
+	if KsNet.co and KsNet.co.live:
+		var m: KsMate = KsNet.co.mate
+		set_row("ally", true, m.hp, 1.0, "in a tower" if m.post is Tower else "in the keep" if m.post != null else "fallen" if m.hp <= 0.0 else "%d%%" % ceili(m.hp * 100.0))
+	else: set_row("ally", false, 0, 1, "")
 	var g := float(Nb.v("Battle", "gate", 0.0)); var gm := float(Nb.v("Battle", "gateMax", 1.0))
 	set_row("cas", true, g, gm, hp_txt(g, gm)); rows.cas.p.visible = false
 	for k in rows:

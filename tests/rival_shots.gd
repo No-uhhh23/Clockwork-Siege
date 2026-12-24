@@ -19,13 +19,14 @@ func _init() -> void:
 		while not UI.choice_open: await process_frame
 		await _pic("1_choose"); UI._choice_pick.call(1)
 	while not M.on: await process_frame
+	await create_timer(1.3).timeout; await _pic("2_faceoff"); await create_timer(3.0).timeout
 	await _run(M, G, C, E, 5.0); await _pic("2_start")
 	await _run(M, G, C, E, 34.0); M.send(0); await _run(M, G, C, E, 1.0); await _pic("3_sent")
 	M.receive(1); await _run(M, G, C, E, 1.0); await _pic("4_warned")
 	await _run(M, G, C, E, 9.0); await _pic("5_arrived")
 	M.T = 0.0; M.n = 7; M.clock = 0.5; root.get_node("Loot").gold = 900; root.get_node("Battle").wave_hp = 1.0
 	await _run(M, G, C, E, 12.0); M.receive(2); await _run(M, G, C, E, 14.0); M.bot.share = 0.42; await _run(M, G, C, E, 0.3); await _pic("6_late")
-	M.bot.share = 0.0; await _run(M, G, C, E, 0.2); for i in 3: await process_frame
+	M.bot.share = 0.0; await _run(M, G, C, E, 0.2); await create_timer(3.0).timeout
 	await _pic("7_won")
 	print("SHOTS PASS"); quit()
 func _run(_M: Node, G: Node, C: Node, E: Node, t: float) -> void:

@@ -89,7 +89,7 @@ func _ready() -> void:
 	Bus.on("castleHit", func(_e = null, _d = null, a = null): if built and a != null: arcs.append({"a": float(a), "t": 0.0}); if arcs.size() > 8: arcs.pop_front())
 	Bus.on("plotEarned", func(_pl = null, n = null, _c2 = null):
 		if not built: return
-		if not (guide and guide.l_active): note("[ico=m_up][b]Tower earned[/b] · build it on any glowing plot", "#ffd27a", 3200)   # (First Steps says it itself)
+		if not (guide and guide.l_active) and not (KsNet.rival and KsNet.rival.first and Towers.list.is_empty()): note("[ico=m_up][b]Tower earned[/b] · build it on any glowing plot", "#ffd27a", 3200)   # (First Steps says it itself)
 		# batch 6: every empty plot flares up, and pings on the minimap
 		for p in Nb.v("World", "plots", []):
 			if p.get("tower") != null: continue
