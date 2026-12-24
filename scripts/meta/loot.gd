@@ -571,6 +571,7 @@ func _captain_pickups(dt: float) -> void:
 	if C == null or not C.has_method("alive") or not C.alive(): return
 	if C.has_method("pick_relic"): return          # the Captain port does it itself
 	var cx := float(C.x); var cz := float(C.z)
+	if carrying is Dictionary and C.has_method("in_castle") and C.in_castle(): enshrine_carried()   # (in through E: he is home as well)
 	if C.get("ctl") and C.get("mode") != "tower" and C.get("mode") != "leap":
 		if carrying is Dictionary and KsU.hyp(cx, cz) < float(Nb.do("Castle", "wall_r", [], 9.6 * 0.875)) + 0.9: enshrine_carried()
 		for r in relics.duplicate():

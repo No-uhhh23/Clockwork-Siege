@@ -519,10 +519,23 @@ func _process(dt: float) -> void:
 	if built and Nb.v("Battle", "active", false): update(dt)
 	elif ring and ring.visible: ring.visible = false
 
+## a title stands under the boss bars, the goal line and what is told, never on them; the small key hint stands over the drum's button
+func _make_room() -> void:
+	if banner_l.get_child_count():
+		var low := 0.0
+		for c: Control in toasts.get_parent().get_children():
+			if c.visible and (c != toasts or c.get_child_count()): low = maxf(low, c.global_position.y + c.size.y)
+		banner_l.position.y = maxf(banner_l.position.y, low + 26.0 - root.size.y * 0.21)
+	else: banner_l.position.y = 0.0
+	if key_l.visible:
+		var y := -334.0 if ready_btn.visible else -210.0
+		if key_l.offset_top != y: key_l.offset_bottom += y - key_l.offset_top; key_l.offset_top = y
+
 func update(dt: float) -> void:
 	if not built: return
 	t += dt
 	_pre_banner(dt)
+	_make_room()
 	var B := Nb.node("Battle")
 	var S := Save.settings()
 	fps_l.text = "%d fps · %s · %d foes" % [Engine.get_frames_per_second(), Perf.label(), Nb.v("Enemies", "list", []).size()] if S.get("showFps") else ""

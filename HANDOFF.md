@@ -2101,3 +2101,9 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - `hard` in a rule is the life of all its foes: it is what makes the twelve fair. After changes to towers, waves or weapons replay them:
   `godot --headless --fixed-fps 60 --path . --script tests/trial_test.gd -- --trial=1..12 --seed=1 [--check]` (`--check` also proves record, pay and save).
   The test captain is a middling one: he wins 1, 2, 3, 5, 6, 7, 8, 11 and about every second time 4, 9, 10, 12. Pictures: tests/trial_shots.gd.
+
+## Played with keys and mouse: waves 1 to 20 (Dec 24, 2026)
+- A relic he carries is home as soon as he goes into the castle with E; before, only walking up to the wall counted (`Loot._captain_pickups`).
+- Wall sections that fall within 20 s share one "The wall is breached" title (`Walls.open`, `s_told`).
+- `Hud._make_room`: a title stands under the boss bars, the goal line and a told message, never on them; the small key hint stands over the drum's button.
+- Test with pictures: `tests/relic_home_test.gd` (`-- --out=DIR`).
