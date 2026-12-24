@@ -2133,6 +2133,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Down under a bridge its posts and planks hid the captain in most views. The bridge now opens round the middle of the screen while he is below its deck with it between the eye and him, and closes
   again (`World.bridge_over`, `World.open_bridge`, called by `Captain._see_past`; only that bridge gets the shader with `discard`). A tip left early (he climbs out of the tower) counts as read
   once it was up twice, `Guide.READ` seconds the last time: "Leap between towers" came back every second wave. `tests/under_bridge_test.gd`.
+  "BLOOD RAGE · faster, harder" is told three times a save (`tutorial.rage`), not at every rage (47 times in waves 30 to 47); the red gauge, the glow and the roar stay.
 - Leading a squad from an upgraded barracks showed its roof and lanterns instead of the captain. A tower between the eye and him now dissolves and comes back
   (`Captain._see_past`, `Tower.ghost`, `Tower.reach`; the same shader as inside a tower). Leading a squad, the eye keeps its distance instead of being pushed up to his back.
   On foot too. `tests/see_past_test.gd` (every barracks form). The Iron Colossus dissolves too, by his own shader (`ks_troop_big.gdshader`, `Units._see_captain`): other squads share `ks_troop` and pay nothing for it. It is compiled behind the battle's load (`KsWarm._draw_new`, `tests/warm_colossus_test.gd`).

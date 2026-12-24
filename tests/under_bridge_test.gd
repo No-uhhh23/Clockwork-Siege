@@ -1,6 +1,6 @@
 extends SceneTree
 ## Down under a bridge its posts and planks hid the captain in most views: the bridge now opens round the middle of the screen (World.open_bridge).
-## Also: a tip he saw twice, but left before its time was up, does not come a third time.
+## Also what is told too often: a tip he saw twice, but left before its time was up, does not come a third time; Blood Rage is told three times.
 ##   godot --headless --fixed-fps 60 --path . --script tests/under_bridge_test.gd
 var fails := 0
 func ok(c: bool, what: String) -> void:
@@ -32,4 +32,12 @@ func _init() -> void:
 	g.S().done.erase("hop"); g.reset()
 	for i in 2: g.show_tip(t); g.shown_t = 1.0; g.update(0.016)
 	ok(not g.S().done.has("hop"), "a glimpse does not count")
+
+	# what Blood Rage does is told three times, then the gauge, the glow and the roar say it
+	var S := root.get_node("Save"); S.data.tutorial.erase("rage"); var said := 0; var raged := 0
+	for i in 6:
+		H._notes.clear(); for c in H.cards.get_children(): H.cards.remove_child(c); c.queue_free()
+		C.art.rage_t = 0.0; C.art.fury = 0.0; C.art.add_fury(100.0); raged += int(C.art.rage_t > 0.0); await fr(3)
+		if H.cards.get_child_count(): said += 1
+	ok(said == 3 and raged == 6, "Blood Rage six times, told %d times" % said)
 	print("UNDER BRIDGE PASS" if fails == 0 else "UNDER BRIDGE FAIL"); quit(fails)
