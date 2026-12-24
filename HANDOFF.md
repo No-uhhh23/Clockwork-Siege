@@ -1981,6 +1981,7 @@ Pictures: project files port/world2/menus/.
 - **scripts/ui/frame.gd** (`Kit.Frame`) draws every button and big menu frame sharp at any size: `Frame.button(top, foot, edge, glow, sunk, fittings)` and
   `Frame.menu(edge, gem)`. It is a StyleBox: use it with add_theme_stylebox_override. Small cards inside a menu still use Kit._box / Up.box.
 - **scripts/ui/results.gd**: Victory and Defeat over the whole screen: `head`, `crests`, `numbers` (count up), `growth`, `buttons`; UI.victory / UI.defeat decide the facts.
+- **What a card changed**: the note after a castle card gives the castle panel's own percents before and after ("Gold +34% → +37%" for a card that says 3%; it used to say +2%, the rise relative to all you had). `Castle.stat_rows`, `pct_step`. The panel's Gold line now holds the tithe and gold cards too. A card's tag is left out when it equals its text. Tests: `tests/card_says_test.gd`, `tests/work_cards_test.gd`.
 - **Motes** (`FX.add`, assets/fx/mote.png, Dec 24): one near the eye was a flat pale diamond a hand wide. The picture now has a bright heart and thin points, and the shader keeps a mote under 0.12 of
   its distance (`most` in fx_billboard.gdshaderinc; the other pools have no such limit). The new picture is hand-made: tools/extract/export_fx.js would write V6.2's back. Pictures: tests/mote_shots.gd.
 - **"Upgrade all" with too little gold** (Dec 24): the button and G upgrade as many towers as the gold reaches, the weakest first ("Upgrade 6 of 9"; `Towers.bulk("reach")`). Before, G said
