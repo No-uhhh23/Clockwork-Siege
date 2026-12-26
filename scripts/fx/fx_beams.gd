@@ -86,7 +86,7 @@ func _held(B: Dictionary, dt: float) -> bool:
 	var p: float = B.p; var d := (b - a) / L; var w0: float = B.layers[0][0] if B.layers.size() else 0.1
 	B.t += dt; B.next -= dt * (SPEED + 4.0 * p)
 	if B.next <= 0.0 and k >= 1.0:
-		B.next = maxf(5.0, L / float(B.most)) * GAP[B.i % GAP.size()]
+		B.next = maxf(6.5, L / float(B.most)) * GAP[B.i % GAP.size()]
 		if B.r.size() < B.most and L > 2.0: B.r.append([0.0, SIZE[B.i % SIZE.size()], randf() * TAU])
 		B.i += 1
 	var end: float = L * (1.0 - 0.6 * B.fade); var keep: Array = []

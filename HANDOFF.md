@@ -1658,7 +1658,7 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - Noah: rings stay centred round ANY beam wherever it goes, move toward the enemy, undulate; few, slow, of varying size: they show its power.
 - **`scripts/fx/fx_beams.gd` (FX.beams)**. A beam that keeps burning calls `hold(key, a, b, layers, ring colour, power, {ttl, gun})` every step; it is drawn once a frame where the
   gun points THEN, and its rings are metres along it, so nothing can trail. Never draw a burning beam with `FX.beam(..., life 0.03)` every step again: old copies fan out behind
-  it. A beam that is one flash (ray, rail) keeps `FX.beam` and calls `ring_train`: rings that stand on it and go out with it. At most 5 rings a held beam, 9-13 m/s.
+  it. A beam that is one flash (ray, rail) keeps `FX.beam` and calls `ring_train`: rings that stand on it and go out with it. At most 5 rings a held beam (a tower with three beams: 3 on its own, 2 on each hunter), 9-13 m/s.
 - `shaders/fx/fx_beam_ring.gdshader`: one instance a ring. 12 beams cost 1.1 ms a frame headless, 37 before. `beam_ring` (a coil in the world) is now only for the .50's torn air.
 - Users: update_beam, hunter_beams, possession's free beam, Combat.ray (`hold` in aim = a line beam), Void Mirror, Divine Judgment, chain pots, rail automatons, Kunikuzushi's aim.
 - Test: `tests/beam_test.gd` (each ring on its beam while he swings round, at 60/30/20 steps a second and in the running game; pictures with `--shots`).

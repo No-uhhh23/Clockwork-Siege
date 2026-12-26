@@ -1145,7 +1145,7 @@ var _burn_t := 0.0; var beam_sfx_t := 0.0; var _bfx := {}; var _bph := 0
 func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float, draw := true) -> void:
 	heat = clampf(heat, 0, 1)
 	var F := KsU.node("FX")
-	if draw and F: F.beams.hold(_beam_key(i), a, b, [[w, [4, 1.85 + 0.5 * heat, 0.4]], [w * 1.9, [1.3, 0.42, 0.06]]], [2.9, 1.0 + 0.55 * heat, 0.18 + 0.25 * heat], 0.45 + 0.75 * heat, {"ttl": _beam_ttl(dt), "gun": self if i == 0 else null})   # its heart and a tight flame jacket (batch 47)
+	if draw and F: F.beams.hold(_beam_key(i), a, b, [[w, [4, 1.85 + 0.5 * heat, 0.4]], [w * 1.9, [1.3, 0.42, 0.06]]], [2.9, 1.0 + 0.55 * heat, 0.18 + 0.25 * heat], 0.45 + 0.75 * heat, {"ttl": _beam_ttl(dt), "gun": self if i == 0 else null, "rings": 5 if int(fx.get("multiBeam", 1)) < 2 else 3 if i == 0 else 2})   # its heart and a tight flame jacket (batch 47)
 	var t: float = _bfx.get(i, 0.0) - dt
 	if t > 0: _bfx[i] = t; return
 	t += 0.055 - 0.018 * heat; _bfx[i] = maxf(0.0, t)
