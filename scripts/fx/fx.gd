@@ -34,6 +34,7 @@ var root: Node3D
 var add: FxPool; var star: FxPool; var burst: FxPool; var spk: FxPool; var alpha: FxPool; var petal: FxPool
 var flat: FxPool; var flat_soft: FxPool; var flame: FxPool; var imm: FxPool; var ink: FxPool; var ink_flat: FxPool; var drop: FxPool
 var rib: FxRibbons
+var beams: FxBeams
 var wisps: FxWisps              # a bullet's smoke (streak)
 var look: KsLook                # the render look: grade LUT, ink, screen overlays (scripts/fx/look.gd)
 var chunks: FxDebris; var gears: FxDebris; var keys: FxDebris; var plates: FxDebris
@@ -87,6 +88,7 @@ func init() -> void:
 	flat_soft = FxPool.new(self, root, 600, _tex("soft"), true, FxPool.FLAT)
 	rib = FxRibbons.new(self, root, 9000)
 	wisps = FxWisps.new(root)
+	beams = FxBeams.new(self, root)
 	flame = FxPool.new(self, root, 3500, _tex("flame"), true, FxPool.ATLAS)
 	imm = FxPool.new(self, root, 4000, _tex("glint"), true)
 	ink = FxPool.new(self, root, 1600, _tex("ink"), false)
@@ -172,7 +174,7 @@ func clear() -> void:
 	streaks.clear(); later.clear(); _late.clear(); b_rings.clear(); lights.clear(); _smk.clear()
 	if _nf: _nf.lights_clear()
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst, imm]: o.clear()
-	rib.clear(); wisps.clear()
+	rib.clear(); wisps.clear(); beams.clear()
 	for o in [chunks, gears, keys, plates]: o.clear()
 	for n in ["Ground", "BlackSun", "Frac"]:
 		var s := _sys(n); if s and s.has_method("clear") and n != "Frac": s.clear()
@@ -197,6 +199,7 @@ func update(dt: float) -> void:
 	if streaks.size(): update_streaks(dt)
 	flame_b = minf(260.0, flame_b + dt * 700.0 * k)   # batch 24: flames per second for burning foes (shared)
 	if b_rings.size(): update_beam_rings(dt)
+	beams.update(dt)
 	_lights_step(dt)
 	for n in ["Ground", "Frac"]:
 		var sy := _sys(n)
@@ -462,7 +465,7 @@ func beam(ax: float, ay: float, az: float, bx: float, by: float, bz: float, widt
 	for u in S: P.append_array([ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u])
 	rib.add(P, width, c, life, false, 0, null, {"S": S, "fade": fade, "fin": fin})
 
-## batch 38: coils of light riding a powerful beam from the muzzle to its end, swelling as they go
+## batch 38: one coil of light thrown forward from a point, swelling as it goes (the air a heavy round tears; not for beams: see beams)
 func beam_ring(ax: float, ay: float, az: float, bx: float, by: float, bz: float, r: float, col: Array, o := {}) -> void:
 	if b_rings.size() >= (60 if k < 0.7 else 180): return
 	var L := Vector3(bx - ax, by - ay, bz - az).length()
@@ -470,9 +473,9 @@ func beam_ring(ax: float, ay: float, az: float, bx: float, by: float, bz: float,
 	b_rings.append({"ax": ax, "ay": ay, "az": az, "bx": bx, "by": by, "bz": bz, "L": L, "r": r, "col": col, "t": -float(o.get("delay", 0.0)), "delay": float(o.get("delay", 0.0)),
 		"speed": float(o.get("speed", 40.0)), "grow": float(o.get("grow", 0.6)), "w": float(o.get("w", 0.05))})
 
+## the rings of a beam that is one flash: they stand round it and go out with it (a beam that keeps burning: beams.hold)
 func ring_train(ax: float, ay: float, az: float, bx: float, by: float, bz: float, p: float, col: Array, life := 0.3) -> void:
-	var L := Vector3(bx - ax, by - ay, bz - az).length(); var n := roundi(clampf(2 + 4 * p, 2, 8)); var sp := L / maxf(0.14, life * 0.6)
-	for i in n: beam_ring(ax, ay, az, bx, by, bz, (0.16 + 0.07 * i) * (0.55 + 0.6 * p), _mul(col, 0.55 + 0.25 * p), {"delay": i * life * 0.11, "speed": sp, "grow": 0.5 + 0.3 * p, "w": 0.022 + 0.022 * p})
+	beams.flash(Vector3(ax, ay, az), Vector3(bx, by, bz), col, p, life)
 
 func update_beam_rings(dt: float) -> void:
 	var keep: Array = []; var life := maxf(0.035, dt * 1.5); var N := 16 if k < 0.7 else 26

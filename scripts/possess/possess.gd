@@ -438,10 +438,8 @@ func update_turret(real_dt: float, dt: float) -> void:
 				if prim != null: beam_hits.append(prim)
 				else:
 					var mz := Vector3(t.muzzle_x, t.muzzle_y, t.muzzle_z)
-					var life := maxf(0.04, real_dt * 1.6); var wb := 0.32 * (1 + 0.22 * sin(elapsed * 31))
 					var q: Vector3 = t.barrel_pt(mz.distance_to(pt)) if t.bore() else pt   # batch 44: down the bore
-					KsU.fx(&"beam", [mz.x, mz.y, mz.z, q.x, q.y, q.z, wb, [4, 1.9, 0.45], life]); KsU.fx(&"beam", [mz.x, mz.y, mz.z, q.x, q.y, q.z, wb * 1.9, [1.3, 0.42, 0.06], life])
-					t.beam_fx(0, mz, q, 0.2, 0.5, real_dt)   # batch 41: the stream wears its rings too
+					t.beam_fx(0, mz, q, 0.26 * (1 + 0.22 * sin(elapsed * 31)), 0.5, real_dt)   # batch 41: the stream wears its rings too
 					if randf() < real_dt * 20: KsU.fx(&"fire", [pt.x, pt.y + 0.2, pt.z, 1, 0.5, 0.3])
 					if absf(q.y - KsU.ground_y(q.x, q.z)) < 1.5: KsU.gnd(&"beam", [t, q.x, q.z, real_dt, [4, 1.9, 0.45], KsU.gpow(t), {"dps": float(st.dmg) * t.dmg_mul() * 0.3}])   # batch 47
 		"orbit":

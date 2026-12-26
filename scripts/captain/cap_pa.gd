@@ -151,7 +151,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 	var kind: String = A.get("kind", "bullet")
 	var fam: String = A.get("fam", "gun")
 	if kind == "rail":
-		if Cb and Cb.has_method("ray"): Cb.ray(src, m.x, m.y, m.z, tp_.x - m.x, tp_.z - m.z, float(A.range) + 2.0, float(A.get("w", 0.6)) * float(E.get("w", 1.0)), dmg, "pierce", E.get("st", {}), null, A.get("col", [1, 2, 3]), { y = tp_.y, d = dl })
+		if Cb and Cb.has_method("ray"): Cb.ray(src, m.x, m.y, m.z, tp_.x - m.x, tp_.z - m.z, float(A.range) + 2.0, float(A.get("w", 0.6)) * float(E.get("w", 1.0)), dmg, "pierce", E.get("st", {}), null, A.get("col", [1, 2, 3]), { y = tp_.y, d = dl, rings = 1.1 if E.get("w") else 0.6 })
 		else: _fire_shot({ kind = "bullet", x = m.x, y = m.y, z = m.z, tx = tp_.x, ty = tp_.y, tz = tp_.z, speed = 300.0, pierce = 99, dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, manual = true })
 		var col: Array = A.get("col", [1, 2, 3])
 		C.fx("glow", [m.x + fx * 0.5, m.y, m.z + fz * 0.5, 1.4 if E.get("w") else 0.6, col.map(func(v): return v * 0.32), 0.1])

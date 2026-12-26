@@ -1654,6 +1654,15 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Barracks men**: a gun without `proj` in the data (teppo's line) and ninja stars played the magic "cast"; now the rifle and capStar. The lightning men's first stroke marks the ground.
   In data/towers.json teppo's `parent` (bushi) is not the form that offers it (yari does): walk `next`, not Possess.form_path, to reach a barracks form in a test.
 
+## Beams and their rings (thread "Keep rings centered around beams", Dec 26, 2026)
+- Noah: rings stay centred round ANY beam wherever it goes, move toward the enemy, undulate; few, slow, of varying size: they show its power.
+- **`scripts/fx/fx_beams.gd` (FX.beams)**. A beam that keeps burning calls `hold(key, a, b, layers, ring colour, power, {ttl, gun})` every step; it is drawn once a frame where the
+  gun points THEN, and its rings are metres along it, so nothing can trail. Never draw a burning beam with `FX.beam(..., life 0.03)` every step again: old copies fan out behind
+  it. A beam that is one flash (ray, rail) keeps `FX.beam` and calls `ring_train`: rings that stand on it and go out with it. At most 5 rings a held beam, 9-13 m/s.
+- `shaders/fx/fx_beam_ring.gdshader`: one instance a ring. 12 beams cost 1.1 ms a frame headless, 37 before. `beam_ring` (a coil in the world) is now only for the .50's torn air.
+- Users: update_beam, hunter_beams, possession's free beam, Combat.ray (`hold` in aim = a line beam), Void Mirror, Divine Judgment, chain pots, rail automatons, Kunikuzushi's aim.
+- Test: `tests/beam_test.gd` (each ring on its beam while he swings round, at 60/30/20 steps a second and in the running game; pictures with `--shots`).
+
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
   snipers were silent there, and a shot into the field or out of reach just vanished.

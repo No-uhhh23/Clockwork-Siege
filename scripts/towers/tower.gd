@@ -354,6 +354,7 @@ func god_update(dt: float) -> void:
 			C.after(i * 0.18, func():
 				if not KsU.alive(e): return
 				KsU.fx(&"beam", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 1.6, GOLD, 0.4]); KsU.fx(&"beam", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 0.6, [col.r * 4, col.g * 4, col.b * 4], 0.5])
+				KsU.fx(&"ring_train", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 2.6, GOLD, 0.5])
 				KsU.fx(&"ring", [e.x, e.y + 0.2, e.z, 4.5, GOLD, 0.6, 1.4]); KsU.fx(&"glow", [e.x, e.y + 1, e.z, 6, GOLD, 0.3])
 				KsU.fx(&"sparks", [e.x, e.y + 1, e.z, 24, 9, GOLD, 0.6, 0.12])
 				C.splash({"splash": 3.2, "dmg": total / nt, "dtype": "magic", "src": self, "st": {}, "splash_frac": 0.45, "ground": false}, e.x, e.y + 0.5, e.z, null)
@@ -901,7 +902,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			var n := int(fx.get("multiRay", 1)); var aim_d := KsU.hyp(ap.x - muzzle_x, ap.z - muzzle_z)
 			for i in n:
 				var a := base + (i - (n - 1) / 2.0) * 0.32
-				var hits: Variant = C.ray(self, muzzle_x, muzzle_y, muzzle_z, sin(a), cos(a), range_() + 4, 0.7, dmg, st.get("dtype", "magic"), st, fx, st.get("rayCol", [3.4, 3, 2]), {"y": ap.y, "d": aim_d, "rings": 0.45 + 0.2 * (level - 3) if level >= 3 else 0.0})
+				var hits: Variant = C.ray(self, muzzle_x, muzzle_y, muzzle_z, sin(a), cos(a), range_() + 4, 0.7, dmg, st.get("dtype", "magic"), st, fx, st.get("rayCol", [3.4, 3, 2]), {"y": ap.y, "d": aim_d, "rings": 0.45 + 0.2 * (level - 3) if level >= 3 else 0.3})
 				for e in hits:
 					KsU.s(e, &"reveal_t", maxf(KsU.f(e, &"reveal_t"), 4))
 					if fx.get("rayStun"): C.stun(e, fx.rayStun)
@@ -1114,15 +1115,13 @@ func update_beam(dt: float, manual: bool) -> void:
 			if bi == 0: ep = barrel_pt(d0); Fb = barrel_pt(minf(2.5, d0 * 0.3))
 			else: a = Fb; KsU.fx(&"glow", [Fb.x, Fb.y, Fb.z, 0.5, [4, 1.8, 0.4], 0.05])
 		if fx.get("lineBeam"):
-			KsU.combat().ray(self, a.x, a.y, a.z, ep.x - a.x, ep.z - a.z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - a.x, ep.z - a.z)})
+			KsU.combat().ray(self, a.x, a.y, a.z, ep.x - a.x, ep.z - a.z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - a.x, ep.z - a.z), "hold": _beam_key(bi), "power": 0.5 + 0.7 * heat, "ttl": _beam_ttl(dt), "gun": self if bi == 0 else null})
 			if fx.get("stripPlates") and KsU.f(e, &"plates") > 0: KsU.s(e, &"plates", 0.0); KsU.call_sys("Enemies", &"break_plates", [e, self])
-			beam_fx(bi, a, ep, 0.25, heat, dt)   # batch 41: the line beam wears rings too
+			beam_fx(bi, a, ep, 0.25, heat, dt, false)   # (Combat.ray draws this one and its rings)
 		else:
 			KsU.combat().damage(e, dps * dt, "fire", self, {"dot": true, "shred": st.get("shred", 0)})
 			var w := (0.12 + 0.18 * (k / float(bm.max))) * (1 + 0.22 * sin(KsU.combat().sim_t * 31 + bi * 2.1))   # batch 41: the beam throbs
-			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w, [4, 1.8 + k * 0.2, 0.4], 0.03])
 			beam_fx(bi, a, ep, w, heat, dt)
-			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w * 1.9, [1.3, 0.42, 0.06], 0.03])   # batch 47: a tight flame jacket
 		if randf() < dt * 30: KsU.fx(&"fire", [e.x, ep.y, e.z, 1, 0.5, 0.35])
 		_burn_t -= dt
 		if _burn_t <= 0 and bi == 0:   # where it burns: the plate cracks and spits
@@ -1138,20 +1137,22 @@ func update_beam(dt: float, manual: bool) -> void:
 	beam_sfx_t -= dt
 	if beam_sfx_t <= 0: beam_sfx_t = 0.5; _sfx("beam")
 
-## batch 41: every beam wears a steady TRAIN of burning rings racing down it, hotter, wider and faster the longer it has burned
-## (heat 0..1); the air along the beam catches in licks of flame (V6.2 beamFx)
+## batch 41: every beam wears burning rings, bigger and brighter the longer it has burned (heat 0..1); the air along it catches in licks
+## of flame (V6.2 beamFx). Beam and rings are held by FX.beams, which draws them where the gun points in every frame (Dec 26).
+func _beam_key(i: int) -> int: return get_instance_id() * 8 + i
+func _beam_ttl(dt: float) -> float: return maxf(0.05, dt * 1.7)   # until the next step has surely come
 var _burn_t := 0.0; var beam_sfx_t := 0.0; var _bfx := {}; var _bph := 0
-func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float) -> void:
+func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float, draw := true) -> void:
 	heat = clampf(heat, 0, 1)
+	var F := KsU.node("FX")
+	if draw and F: F.beams.hold(_beam_key(i), a, b, [[w, [4, 1.85 + 0.5 * heat, 0.4]], [w * 1.9, [1.3, 0.42, 0.06]]], [2.9, 1.0 + 0.55 * heat, 0.18 + 0.25 * heat], 0.45 + 0.75 * heat, {"ttl": _beam_ttl(dt), "gun": self if i == 0 else null})   # its heart and a tight flame jacket (batch 47)
 	var t: float = _bfx.get(i, 0.0) - dt
 	if t > 0: _bfx[i] = t; return
 	t += 0.055 - 0.018 * heat; _bfx[i] = maxf(0.0, t)
 	if i == 0 and (_bph & 1) == 0: muzzle_fx("beam", 1.0 + 0.4 * heat)   # the mouth it pours from
-	_bph += 1; var pulse := 0.78 + 0.44 * absf(sin(_bph * 0.83 + i))
-	var r := w * (0.75 + 0.25 * pulse); var bb := (0.8 + 0.35 * pulse) * (1 + 0.25 * heat)
-	KsU.fx(&"beam_ring", [a.x, a.y, a.z, b.x, b.y, b.z, r, [2.4 * bb, (0.75 + 0.55 * heat) * bb, (0.12 + 0.25 * heat) * bb], {"speed": 36 + 14 * heat, "grow": 0.0, "w": 0.024 + 0.014 * heat}])   # (they wind inside its flame jacket: any wider and they look like loose wire)
+	_bph += 1
 	if poss() or KsU.spend(0.5):   # embers shaken off along it
-		var F := KsU.node("FX"); var q := a.lerp(b, 0.05 + randf() * 0.7); var bd := (b - a).normalized() * 5.0
+		var q := a.lerp(b, 0.05 + randf() * 0.7); var bd := (b - a).normalized() * 5.0
 		if F: F.spk.add(q.x, q.y, q.z, bd.x + (randf() - 0.5) * 3.0, bd.y + randf() * 2.2, bd.z + (randf() - 0.5) * 3.0, 0.5 + randf() * 0.4, 0.085, 0.03, [4.2, 1.9, 0.5], 1, [2.6, 0.5, 0.08], 3.0, 1.6, 0.04)
 	if randf() < 0.3 + 0.3 * heat:
 		var s := 0.15 + randf() * 0.8; var p := a.lerp(b, s)
@@ -1201,8 +1202,6 @@ func hunter_beams(dt: float, n: int, prim: Variant, manual: bool) -> void:
 		for c in C.near(h.p.x, h.p.z, 1.1):
 			if c != e and KsU.alive(c) and not KsU.g(c, &"kite", false): C.damage(c, dps * dt * 0.3, "fire", self, {"dot": true})
 		var bw: float = (0.1 + 0.15 * (k / float(bm.max))) * (1 + 0.25 * sin(T * 29 + i * 2.3)) * (0.4 + 0.6 * h.on)
-		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw, [4, 1.8 + k * 0.2, 0.4], 0.03])
-		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw * 1.9, [1.3, 0.42, 0.06], 0.03])
 		KsU.fx(&"glow", [o.x, o.y, o.z, 0.35, [4, 1.8, 0.4], 0.05])
 		beam_fx(i, o, h.p, bw, (k - 1) / maxf(0.01, float(bm.max) - 1), dt)
 		if absf(h.p.y - KsU.ground_y(h.p.x, h.p.z)) < 1.6: KsU.gnd(&"beam", [self, h.p.x, h.p.z, dt, [4, 1.9, 0.45], KsU.gpow(self), {"dps": dps * 0.15}])
@@ -1237,7 +1236,8 @@ func reflect(from: Variant, dmg: float) -> void:
 		if nx.is_empty(): break
 		var e: Variant = nx[0]
 		d *= float(R0.mult)
-		KsU.fx(&"beam", [cur.x, cur.y + KsU.center(cur), cur.z, e.x, e.y + KsU.center(e), e.z, 0.14, [2.6, 0.5, 3.6], 0.14])
+		KsU.fx(&"beam", [cur.x, cur.y + KsU.center(cur), cur.z, e.x, e.y + KsU.center(e), e.z, 0.14, [2.6, 0.5, 3.6], 0.24])
+		KsU.fx(&"ring_train", [cur.x, cur.y + KsU.center(cur), cur.z, e.x, e.y + KsU.center(e), e.z, 0.3, [2.2, 0.5, 3.0], 0.24])
 		C.damage(e, d, "magic", self)
 		hit[e] = true; cur = e
 

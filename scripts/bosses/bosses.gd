@@ -313,7 +313,8 @@ func _kunikuzushi(e: Foe, s: Dictionary, dt: float) -> void:
 		s.aim_t -= dt
 		var t: Variant = s.aim_tower
 		if t and t.form:
-			_fx(&"beam", [e.x, e.y + 4, e.z, t.x, t.y + 3, t.z, 0.06, [5, 0.4, 0.2], 0.03])
+			var F := get_node_or_null("/root/FX")
+			if F: F.beams.hold(e.get_instance_id() * 8, Vector3(e.x, e.y + 4, e.z), Vector3(t.x, t.y + 3, t.z), [[0.06, [5, 0.4, 0.2]]], [3.2, 0.3, 0.15], 0.2, {"ttl": maxf(0.05, dt * 1.7)})
 			if s.aim_t <= 0.0: province_shot(e, t)
 	else:
 		s.shot_cd -= dt

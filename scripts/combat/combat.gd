@@ -1085,15 +1085,18 @@ func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float
 		var T := L + ext; ex = ax + dx * T; ey = ay + slope * T; ez = az + dz * T; fade = clampf((ext + L * 0.22) / T, 0.2, 0.55)
 	var ln := maxf(1e-6, KsU.hyp3(ex - ax, ey - ay, ez - az)); var fin := clampf(float(aim.fin) / ln, 0, 0.3) if aim.get("fin") else 0.0
 	var cm := func(m: float) -> Array: return [c[0] * m, c[1] * m, c[2] * m]
-	if aim.get("rail"):
+	if aim.has("hold"):   # a beam that burns on: one beam that follows its gun, not a new flash every step
+		var F := KsU.node("FX")
+		if F: F.beams.hold(aim.hold, Vector3(ax, ay, az), Vector3(ex, ey, ez), [[0.2, c], [0.36, cm.call(0.3)]], cm.call(0.75), float(aim.power), {"ttl": aim.ttl, "gun": aim.gun, "fade": fade, "fin": fin})
+	elif aim.get("rail"):
 		var k := float(aim.rail); var lk := 1.0 / sqrt(clampf(float(aim.get("rate", 1)), 1, 8))
 		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.03 * k, [1.05, 1.5, 2.2], 0.22 * lk, fade, fin])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.1 * k, cm.call(0.55), 0.3 * lk, fade, fin])
-		KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, k * 0.6, cm.call(0.6), 0.36 * lk])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.1 * k, cm.call(0.55), 0.34 * lk, fade, fin])
+		KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, k * 0.6, cm.call(0.6), 0.34 * lk])
 	else:
 		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.18, c, 0.14, fade, fin])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.18, fade, fin])
-		if float(aim.get("rings", 0)) > 0: KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, float(aim.rings), c, 0.24])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin])
+		if float(aim.get("rings", 0)) > 0: KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, float(aim.rings), cm.call(0.8), 0.3])
 	if not air:
 		KsU.fx(&"light", [ex, ey + 0.4, ez, 4, c, 0.15]); KsU.fx(&"sparks", [ex, ey + 0.2, ez, 5, 4, c, 0.3, 0.06])
 		var soft: bool = not (src is Object and src.get("form") and src.get("st") is Dictionary and src.st.get("kind") == "ray")

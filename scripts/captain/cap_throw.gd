@@ -206,7 +206,8 @@ func pot_chain(x: float, y: float, z: float, dmg: float, ch: Dictionary, PK: Dic
 	var p := Vector3(x, y + 0.6, z)
 	for e in L.slice(0, int(ch.n) + int(PK.get("chainN", 0))):
 		var ey: float = float(e.y) + float(C.ev(C.ev(e, "def"), "center", 0.6)) * float(C.ev(e, "scale", 1.0))
-		C.fx("beam", [p.x, p.y, p.z, e.x, ey, e.z, 0.12, [1.4, 2.6, 4.4], 0.18])
+		C.fx("beam", [p.x, p.y, p.z, e.x, ey, e.z, 0.12, [1.4, 2.6, 4.4], 0.24])
+		C.fx("ring_train", [p.x, p.y, p.z, e.x, ey, e.z, 0.3, [1.2, 2.2, 3.8], 0.24])
 		C.fx("glow", [e.x, ey, e.z, 2.2, [1.4, 2.4, 4], 0.25])
 		C._damage(e, dmg, { dtype = "magic" })
 		var K: Node = C._n("Combat")
