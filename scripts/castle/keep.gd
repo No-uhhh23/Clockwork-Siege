@@ -389,7 +389,7 @@ func update(real_dt: float, dt: float) -> void:
 	charge = clampf(1.0 - cd / cd_max, 0.0, 1.0) if cd > 0.0 else 1.0
 	if charge >= 1.0 and not _was_full and tree() in ["gun", "throne"] and state == "on": KsU.sfx("breechLoad", {"possessed": true})   # batch 32: the breech clacks shut
 	_was_full = charge >= 1.0
-	charging = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	charging = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Cam.view_off()
 	if charging and cd <= 0.0:
 		fire(1.0, pt); cd = cd_max; charge = 0.0; post_t = 0.7; last_pt = pt
 	if post_t > 0.0: post_t -= dt
@@ -682,7 +682,7 @@ func rifle_update(dt: float, pt: Vector3, fire_now := false) -> void:
 	var RS := rifle_stats(G.k, G.si, ST)
 	rifle_cd -= dt
 	charge = clampf(1.0 - rifle_cd * RS.rate, 0.0, 1.0) if rifle_cd > 0.0 else 1.0
-	charging = fire_now or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	charging = fire_now or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Cam.view_off())
 	if charging and rifle_cd <= 0.0:
 		rifle_cd = 1.0 / RS.rate
 		var ey := eye(); var m := Vector3(ey.x, ey.y - 0.35, ey.z)
@@ -739,6 +739,9 @@ func _scope_on(on: bool) -> void:
 			_scope.draw_circle(c, 2.5, Color(1, 0.3, 0.2, 0.9)))
 		_hud.add_child(_scope); _hud.move_child(_scope, 0)
 	_scope.visible = true; _scope.queue_redraw()
+
+## the view goes to a tower or the castle (Cam): the crosshair and the scope don't come along
+func view_away(k: float) -> void: if _hud: _hud.visible = k < 0.02
 
 # ------------------------------------------------------------------------------------------------- HUD (plain: crosshair, reload, name)
 func _build_hud() -> void:
