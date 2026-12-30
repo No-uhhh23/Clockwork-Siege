@@ -262,6 +262,7 @@ func _cast() -> void:
 
 ## their stage, before it is needed (KsWarm draws it once behind the battle's load)
 func ready_crew() -> void:
+	_ready_screen()
 	if S and is_instance_valid(S) and S.is_inside_tree(): return
 	S = KsStorySet.new(); S.name = "Rescuers"; C._root.add_child(S); S.props(C._n("World"))
 	for H in HANDS: S.person(H[0])
@@ -448,7 +449,7 @@ func _film(real_dt: float) -> void:
 	C._eye_ok = false
 
 # ================================================================================================= the screen
-func _screen() -> void:
+func _ready_screen() -> void:
 	if ui == null:
 		ui = CanvasLayer.new(); ui.layer = 14; add_child(ui)
 		_black = ColorRect.new(); _black.color = Color.BLACK; _black.set_anchors_preset(Control.PRESET_FULL_RECT); _black.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(_black)
@@ -456,7 +457,10 @@ func _screen() -> void:
 		_say = Kit.label("", 32, Color("#fff1d6"), Kit.serif); _who = Kit.label("", 22, Color("#e8c98a"), Kit.serif)
 		for q in [[_who, -226.0, -192.0], [_say, -198.0, -150.0]]:
 			var l: Label = q[0]; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.anchor_right = 1.0; l.anchor_top = 1.0; l.anchor_bottom = 1.0; l.offset_top = q[1]; l.offset_bottom = q[2]; ui.add_child(l)
-	ui.visible = true; _black.color.a = 0.0; _say.modulate.a = 0.0; _who.modulate.a = 0.0
+		ui.visible = false
+
+func _screen() -> void:
+	_ready_screen(); ui.visible = true; _black.color.a = 0.0; _say.modulate.a = 0.0; _who.modulate.a = 0.0
 	var w: Array = WORDS[(fall_n - 1) % WORDS.size()]
 	_say.text = w[0]; _who.text = w[1]
 

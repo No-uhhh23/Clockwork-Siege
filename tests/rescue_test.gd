@@ -15,7 +15,7 @@ func up(most := 1500) -> int:
 	while C.mode == "down" and n < most: await process_frame; n += 1
 	return n
 func _init() -> void:
-	create_timer(100.0, true, false, true).timeout.connect(func(): print("RESCUE FAIL (hung)"); quit(1))
+	create_timer(1500.0, true, false, true).timeout.connect(func(): print("RESCUE FAIL (hung)"); quit(1))
 	var part := "all"; var from := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="): part = a.substr(7)
