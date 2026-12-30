@@ -274,7 +274,9 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
 - WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro
   plays it (start_find / _find_step / _find_done: the weapon rises from cracked ground, shines, flies to his hand; 3.4 s, holds
   like a close-up, skippable), then the corner tip card. Settings intros off = granted at once with the tip. Without a HUD
-  (sims) Arms grants at once. Models `assets/models/finds/<id>.glb` (`export_models.js <out> finds`). Shot `--only=find`.
+  (sims) Arms grants at once. What rises is the real thing (Dec 30, `FoeIntro.find_model`): a weapon line's
+  first form from `weapons/` or `tpa/` (what he then holds), a throwable from `finds/`. Before, the axe and the hammer rose as a ninja star.
+  Test: `tests/find_models_test.gd` (every find; pictures with `-- --out=dir` under xvfb). Shot `--only=find`.
 - `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
   line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
   on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
@@ -630,6 +632,12 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 8: the pairs. CapRig.gun_l (the "gunL" part of r_bow_3 / r_sling_4) is laid in the left hand when extras.gunOn; Arms.twin(),
   side_n alternates the launchers, the twin miniguns fire both muzzles (TWIN_MINI rate x1.3, dmg /2.6). Muzzles and feeds come from
   assets/models/fpv/w_<key>.json (gun space, onGun as V6.2); the belts are a MultiMesh of the exported link (CapTPA._lay = AmmoBelt.lay).
+- The miniguns' empty cases (Noah, Dec 30: "fix those shells to look a bit more realistic"): `CapGunFx.case_mesh()` turns a real bottleneck case on a
+  lathe (struck primer, rim, groove, shoulder, heat-stained neck, sooty hollow) in the captain's metal shader, belt-round size (x1.6 out of first
+  person). They leave the gun's own port (`eject` in w_mini*.json; CapFPV.port_world, CapTPA.ej_w / ej_wl) sideways and low, carry his speed,
+  tumble, bounce, roll over along the slope and lie there (5 s, 96 at most, no work while at rest); in water they are gone. Never near the
+  crosshair or at his eye: `tests/brass_shot.gd` checks it (and takes the pictures). None on the lite tier. KsWarm draws one ahead.
+  Their rows go to the MultiMesh as one buffer a step (a call per case cost 4x as much): 0.25 ms with 60 in the air, in the cloud.
 - Chunk 9 (`cap_gunfx.gd` CapGunFx = Captain.gunfx): the sniper / .50 scope (CanvasLayer drawn like V6.2 .kscope, cyber variant,
   kicks), stage `zoom` narrows the camera, Brass (MultiMesh cases, skipped on Perf tier lite as V6.2), Hornets (the launchers'
   nest: targets, salvo, corkscrew homing, splash via Enemies.damage "blast"; FX as Bus "fx" muzzle/sparks/hornetBoom). The nest's
@@ -1675,6 +1683,10 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   shot kind a row there. It draws on FX.spend's budget and each sound at most every 45 ms, so surges cost the same (10 battles against the old code: frame scripts +3%, kills and tower
   damage within chance). What he fires himself always shows, and its sound falls off more gently with distance.
 - `FX.impact` calls it for shots (opts has `dir`), also those KsShots lands in C++. `src` there may be a man without `fx`: check before reading.
+- **Bullets (Noah, Dec 30: "it should look like i shot them and then there shouldn't really be any burning aftereffects")**: every minigun round (`burst` in arms_paths) went through
+  `Combat.splash` without `fx.quiet` and drew a whole fireball, flames, smoke and a glowing scorch: about 390 fireballs in 4 s for the twin miniguns. Now quiet: the splinters hurt the
+  same, `KsHitFx._lead` alone draws the hit (white glint, needle sparks back along the shot, chips, a wisp of dust, all under 0.6 s). Give any new gun shot with a splash
+  `fx.quiet`. Still fire on purpose: Fire / Exploding Arrows, fire-pots, rockets, fire towers. Test: `tests/gun_hit_test.gd` (no fireball, no flame, no burning foe; `--shots`).
 - **Nine landing sounds**: `tools/sfx/sounds_hits.py` (hitBolt, hitSpirit, hitVoid, hitBlood, hitIce, hitZap, hitBurn, hitEarth, hitEarthBig; CC0 sources, 50 takes).
 - **Sniper trail**: `scripts/fx/fx_wisps.gd` + `shaders/fx/fx_wisp.gdshader`: ONE bending strip a shot that thins, drifts and fades, thin near the eye and the target. The old one was a row
   of pieces with tapered ends (saw teeth). `FX.tracer` tapers by default; pass `taper = false` when pieces are laid end to end (Combat's tracers had the same fault).
@@ -1795,6 +1807,10 @@ This section wins over older text in this file about Tab / C, the map view, vill
   the castle, hop from tower to tower / castle under the crosshair, else hop out; in the castle menu back out, or on to the picked tower. F still works.
   Q = out, Esc = out of the castle / pause. **U** = the menu of a tower within 8.5 m, else Upgrades & Gear. **R** = the keep (at the wall
   or in the castle menu). **P** = game speed. Tab, C and H on foot do nothing.
+- **Reach (Noah, Dec 30)**: on foot, alone or leading a squad, he must stand next to a tower to get in: `Captain.foot_reach()` = 6.5 m from its centre
+  (~3 m from its wall), for E and its number key. U (8.5 m), G and T (facing it, leap range) reach as before: `interact_target(r)`. Only from inside a tower or the castle does `hop_range` (32 m + gear) count.
+  `Captain.enter_reach()` picks the right one. "Climb in" on a far tower's menu still makes him run there first. The radar's blue ring = the leap
+  range, drawn only inside a tower. Checked with real keys in play_input (30, 20, 12 and 8 m off).
 - **Hops**: `Possess.exit("hop")` keeps mouse and music and hands a squad back; `Captain.glide()` eases the view (0.3 s, control is his at
   once); he lands ahead-right of a tower, still looking the way he looked. `Game._keep_mouse` takes the mouse back whenever someone drives and no
   menu is up, so a stuck view can't last. The wall only stops the push into it (it used to slow him to 2 m/s along it).
@@ -1861,6 +1877,9 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - **Realm name** (`Hud.title_card`): on the left over a soft shadow, clear of the captain. **Radar and map** (`hud/minimap.gd`): bronze wheel (`_bezel`, its own item, drawn once),
   N E S W turning with the view, and the real land under the marks: `hud/map_land.gd` paints 113 x 113 points once per realm on `World.built` (~20 ms in the cloud, while loading).
 - **Settings** 1640 wide in three columns, no scrolling at 1080p; **Codex** cards 390 wide; text 17-22 (was 12-15).
+- **Leaving a menu** (Dec 30): Esc does what a menu's Back button does, in every menu off the title: `UI.esc_to`, set after `overlay()` (which clears it), most simply by `UI._back(to)`,
+  the Back button itself. A menu that scrolls keeps Back and its tabs in view: pass them as `overlay(..., head)` (codex, armory). In the pause menu Esc still goes straight back to the fight.
+  `tests/menu_back_test.gd` (`--real` = real mouse and keys).
 - Upgrade menus (item 100) were done by the menu redesign; looked at again in all nine pictures of `tests/upgrade_shots.gd`.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
@@ -2136,6 +2155,19 @@ Noah: "add multiple save files", and "make one on my save that is 2/3 way throug
 - **The save two thirds through**: `tools/saves/make_two_thirds.gd` (realm 9 open, captain 80, castle stage 30, sword 46). Upgrades and gear follow what `progress_sim` measures a realm to pay (about 30 Weapon Upgrades,
   4 to 5 upgrades a piece of gear); the castle is `Castle.expected_castle(8)` plus shop levels, which are a guess.
 - Tests: `tests/save_files_test.gd` (real files: a HOME of its own), pictures `tests/save_files_shots.gd`.
+
+## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
+Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
+sending it out of their middle." It was Boss Run's far shell: one orange streak from `center` for all ten.
+- **scripts/bosses/boss_shots.gd** (`Bosses.Shots`): `FAR` = per boss the kind, how many, the pose, wind / strike / rest, when in the strike it leaves (`rel`), arc, sounds; `FROM` = the point of the moving part it
+  leaves from; `LOOK` size and spin; `charge / off / trail / land` = its effects. A boss that shoots something new needs a row in FROM, FAR and LOOK and a `match` line in each effect.
+- Crow King iron feathers off both wings, Burning Wheel a small burning wheel shed off its rim, Bull-Demon venom from the mouth, Scorpion the very rock out of its bucket, Raijin a storm orb between his drumsticks,
+  Starving Bones a screaming skull in corpse fire from its jaw, Furnace Titan a gob of melt through its door, Hollow Shogun a crescent off his blade, Ankylosaur a volley of its back spikes, Walking Keep a
+  demon-faced shell from the gun on its crown (turns, kicks back). In the campaign too: feathers, venom, boulder, lightning (first leaps up from the sticks), the Keep's bombs and the Tesso-Breaker's cannon (a caged white-hot ball).
+- `Bosses.throw_shot` = one shot in flight (g_shots, drawn between steps); `Bosses.hurl(e, T, r, aim, hit)` = wind-up + shot for somebody far off, only Boss Run uses it. A stun breaks the wind-up. Rhythm, ring time, reach and
+  damage are the old ones (every 2.6 s, 1 s ring, 3.6 m, 34%): a captain who keeps away without dodging was hit by 296 of 448, before 309 of 482. Bosses that only strike close in the campaign (the Long Shadow, Rokurokubi, Kanehebi, Hour Bell...) still throw nothing there.
+- Models: tools/models/build_boss_shots.js -> assets/models/boss_shots (1 MB); warmed with their boss (KsWarm._shot). They are MultiMeshes of one, so they use the towers' shots' shader.
+- Test and pictures: tests/boss_shots_test.gd (`-- --out=DIR` under vulkan: a row a boss).
 
 ## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
 A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.

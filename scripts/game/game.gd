@@ -710,7 +710,7 @@ func u_tower() -> Variant:
 	if sel is Tower: return sel
 	var C := Nb.node("Captain")
 	if C and C.ctl and C.rig:   # beside it, not merely in leap range: anywhere else U is his own upgrades
-		var t: Variant = C.interact_target()
+		var t: Variant = C.interact_target(C.hop_range)
 		if t != null and Vector2(t.x - C.x, t.z - C.z).length() <= 8.5: return t
 	return null
 
@@ -745,15 +745,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
 			var pl: Variant = _plot_by_key(ev.physical_keycode)
 			if pl != null and pl.tower != null and pl.tower.form:
-				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: _req(pl.tower)
-				else: Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Too far to leap · walk closer"])
+				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.foot_reach(): _req(pl.tower)
+				else: Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Walk up to the tower first · you can only leap from tower to tower"])
 			return _ok()
 		if ev.is_action_pressed("g_enhance"):
-			var t2: Variant = C.interact_target()
+			var t2: Variant = C.interact_target(C.hop_range)
 			if t2 != null: enhance(t2)
 			return _ok()
 		if ev.is_action_pressed("g_target"):   # T on foot: repair the tower beside him (V6.2 batch 24)
-			var t3: Variant = C.interact_target()
+			var t3: Variant = C.interact_target(C.hop_range)
 			if t3 != null and t3.form and t3.dur < t3.dur_max and not repair(t3):
 				Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Not enough gold to repair"])
 			return _ok()

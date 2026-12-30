@@ -137,7 +137,7 @@ func _draw() -> void:
 	var sc := R0 / span
 	_land(c, R0)
 	if radar:
-		draw_arc(c, 12.0 * sc, 0, TAU, 48, Color(0.45, 0.85, 1.0, 0.35), 1.0, true)   # the leap range
+		if Nb.v("Possess", "active") != null and Nb.v("Captain", "cmd") == null: draw_arc(c, float(Nb.v("Captain", "hop_range", 18.0)) * sc, 0, TAU, 48, Color(0.45, 0.85, 1.0, 0.35), 1.0, true)   # the leap range
 		for g in Nb.v("World", "gates", []):
 			var gp := _at(float(Nb.gv(g, "x", 0.0)), float(Nb.gv(g, "z", 0.0)))
 			if (gp - c).length() < R0: draw_rect(Rect2(gp - Vector2(3, 3), Vector2(6, 6)), Color(0.67, 0.43, 0.35, 0.8))

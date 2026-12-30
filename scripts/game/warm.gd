@@ -9,6 +9,8 @@ extends Node
 ##                   foe, shot or coin shows (a cold shader cache froze the first foe's frame for 1.8 s on an RTX 3060 Ti)
 ## Foe break-apart pieces warm themselves the same way (Frac, Bus prep).
 
+const FoeIntro := preload("res://scripts/hud/foe_intro.gd")
+
 ## loader threads kept busy: the frame needs the other cores. Never all of them: a loader can wait for the main thread to take its
 ## mesh or picture, and a main thread that itself waits for a free loader then hangs for good (seen with 28 at once on 4 cores)
 static var IN_FLIGHT := clampi(OS.get_processor_count() - 2, 1, 2)
@@ -64,7 +66,7 @@ func _process(dt: float) -> void:
 		var j: Array = _q.pop_front()
 		if ResourceLoader.exists(j[0]) and ResourceLoader.load_threaded_request(j[0]) == OK: _busy.append(j)
 
-const DRAW_FROM := ["Enemies", "Units", "Combat", "Loot", "Frac", "FX", "Ground", "Bosses"]
+const DRAW_FROM := ["Captain", "Enemies", "Units", "Combat", "Loot", "Frac", "FX", "Ground", "Bosses"]
 const DRAW_FRAMES := 4
 
 func _draw_new() -> void:
@@ -199,12 +201,16 @@ func captain() -> void:
 	model("fpv", CapFPV.arms_for(t))
 	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
 	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (1 if Captain.arms.blade_tier < 1 else maxi(3, Captain.arms.blade_tier + 1)))
+	if Captain.gunfx and Perf.tier != "lite": Captain.gunfx.brass_ready()   # the miniguns' empty cases
 	var k: String = Captain.arms.main   # the next form of the line he carries
 	var n: int = Captain.arms.stage_idx(k) + 1
 	if Captain.arms.is_melee(k) and n < Captain.arms.paths()[k].stages.size(): model("weapons", ("evo%d" if k == "blade" else k + "%d") % n)
 
 ## the next wave's foes and engines, at the start of the break before it
 func wave(wd: Variant) -> void:
+	for f in Arms.FIND:   # and the weapon that rises once that wave is held
+		if not Arms.has(f.id) and (int(f.realm) < Battle.map_idx or (int(f.realm) == Battle.map_idx and int(f.wave) <= Battle.wave + 1)):
+			var src := FoeIntro.find_src(f.id); model(src[0], src[1]); break
 	if not (wd is Dictionary): return
 	var ids := {}
 	for k in ["groups", "titans", "brutes", "dread_join"]:
@@ -216,7 +222,14 @@ func wave(wd: Variant) -> void:
 	if wd.get("boss") is String: big[wd.boss] = true
 	if wd.get("giants") is Array: for g in wd.giants: if g is Dictionary: big[str(g.get("id", "kagebo"))] = true
 	for id: String in big: model("bosses", id, func(): Enemies._kind(id))
+	for id: String in big: _shot(id)
 	_draw_t = 1.5
+
+## what a boss throws (scripts/bosses/boss_shots.gd)
+func _shot(id: String) -> void:
+	var F: Variant = {"kind": "breaker"} if id == "kunikuzushi" else Bosses.Shots.FAR.get(id)
+	if F == null: return
+	model("bosses" if F.kind == "boulder" else "boss_shots", "ozaru" if F.kind == "boulder" else F.kind, func(): Bosses.Shots.mesh_of(F.kind))
 
 ## behind the battle's load (Game.start_battle)
 func battle(mi: int) -> void:

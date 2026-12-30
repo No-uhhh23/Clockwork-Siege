@@ -257,6 +257,13 @@ func _samples(mi: MeshInstance3D) -> PackedVector3Array:
 func muzzle_world(left := false) -> Vector3:
 	return global_transform * (mzL if left else mz)
 
+## where the gun throws its empty cases out (meta's "eject", gun space); null if this weapon has no port
+func port_world(left := false) -> Variant:
+	var m: Dictionary = meta.get("L" if left else "R", {})
+	var o: Node3D = p.get("gL") if left else g
+	if not m.has("eject") or o == null: return null
+	return o.global_transform * _v(m.eject)
+
 func animate(C, k: String, rdt: float) -> void:
 	var arms = C.arms
 	var RS: Dictionary = arms.ranged_stats()
