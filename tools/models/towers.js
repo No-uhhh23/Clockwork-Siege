@@ -1,5 +1,6 @@
 // Builds the HD towers. A tower is put together from pieces, so 150 towers stay small on disk and a better piece improves all that wear it:
 //   body      towers/body_<A|B|C>.js   one mesh for each branch and tier (assets/models/towers/body_A1..C4.glb), painted by the game in the tower's colours
+//   base      towers/bases_*.js       the base of one form (base_<form>.glb), worn by it and its vows; body_* only where a form has none
 //   head/gun  towers/<form>.js         the form's own top (V6.2's, smoothed, where there is no file); its vows wear the same meshes
 //   vow       towers/<vow>.js          what a vow adds (V6.2's VOW_VIS + VOW_PLUS, smoothed, where there is no file)
 //   mount     towers/mount.js          the yoke / drum / claws that carry the gun, solved by V6.2 for each tower
@@ -19,24 +20,25 @@ const NAMES = ['MB', 'THREE', 'KitB', 'TOWERS', 'VOWS', 'PALETTE', 'pm', 'HEADS_
   const tmp = `/tmp/v62_towers_${process.pid}.html`; fs.writeFileSync(tmp, html);
   const { b, p } = await open({ html: tmp, exporter: true });
   try {
+    await p.evaluate(() => { window.requestAnimationFrame = () => 0; });   // the game behind the builder stands still: several times faster
     await p.addScriptTag({ path: path.join(__dirname, '../extract/conv.js') }); await p.addScriptTag({ path: path.join(__dirname, 'kit.js') }); await p.addScriptTag({ path: path.join(__dirname, 'tower_kit.js') });
     const dir = path.join(__dirname, 'towers'), have = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3));
     for (const f of have) await p.evaluate(([n, src]) => { HD.TW.files[n] = eval(src); }, [f, fs.readFileSync(path.join(dir, f + '.js'), 'utf8')]);
     await p.evaluate(() => HD.TW.ready());
     const all = await p.evaluate(() => [Object.keys(__ksx.TOWERS), Object.keys(__ksx.VOWS)]);
     const bodies = ['A', 'B', 'C'].flatMap(b => [1, 2, 3, 4].map(t => 'body_' + b + t)), any = IDS.includes('all');
-    const jobs = [...bodies.filter(x => any || IDS.includes(x) || IDS.includes(x.slice(0, 6))).map(x => ['body', x]), ...(any || IDS.includes('dress') ? [['dress', 'dress']] : []), ...all[0].filter(x => any || IDS.includes(x)).map(x => ['tower', x]), ...all[1].filter(x => any || IDS.includes(x)).map(x => ['vow', x])];
-    const lost = IDS.filter(i => i !== 'all' && !jobs.some(j => j[1] === i || j[1].slice(0, 6) === i)); if (lost.length) throw new Error('no tower, vow or body called ' + lost);
+    const jobs = [...bodies.filter(x => any || IDS.includes(x) || IDS.includes(x.slice(0, 6))).map(x => ['body', x]), ...(await p.evaluate(() => Object.keys(HD.TW.bases()))).filter(x => any || IDS.includes('bases') || IDS.includes('base_' + x)).map(x => ['base', x]), ...(any || IDS.includes('dress') ? [['dress', 'dress']] : []), ...all[0].filter(x => any || IDS.includes(x)).map(x => ['tower', x]), ...all[1].filter(x => any || IDS.includes(x)).map(x => ['vow', x])];
+    const lost = IDS.filter(i => i !== 'all' && i !== 'bases' && !jobs.some(j => j[1] === i || 'base_' + j[1] === i || j[1].slice(0, 6) === i)); if (lost.length) throw new Error('no tower, vow or body called ' + lost);
     for (const d of ['towers', 'vows']) fs.mkdirSync(`${OUT}/${d}`, { recursive: true });
     let bad = 0;
     for (const [kind, id] of jobs) {
       const t0 = Date.now();
       try {
         const r = await p.evaluate(([kind, id, o]) => HD.TW.build(kind, id, o), [kind, id, { tol: TOL, clear: process.argv.includes('--clear') }]);
-        const f = `${OUT}/${kind === 'vow' ? 'vows' : 'towers'}/${id}`, buf = Buffer.from(r.glb, 'base64');
+        const f = `${OUT}/${kind === 'vow' ? 'vows' : 'towers'}/${kind === 'base' ? 'base_' : ''}${id}`, buf = Buffer.from(r.glb, 'base64');
         fs.writeFileSync(f + '.glb', buf); if (r.meta) fs.writeFileSync(f + '.json', JSON.stringify(r.meta));
         if (process.argv.includes('--stats')) console.log('  ' + Object.entries(r.stats).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => `${k} x${v[0]}: ${v[1]}`).join(', '));
-        console.log(`${id}${have.includes(id) || kind === 'body' || kind === 'dress' ? '' : ' (V6.2 shape)'}: ${Object.values(r.tris).reduce((a, b) => a + b, 0)} tris ${JSON.stringify(r.tris)}, ${(buf.length / 1e6).toFixed(2)} MB, ${Date.now() - t0} ms${r.note ? '\n  ' + r.note : ''}`);
+        console.log(`${kind === 'base' ? 'base_' : ''}${id}${have.includes(id) || kind === 'base' || kind === 'body' || kind === 'dress' ? '' : ' (V6.2 shape)'}: ${Object.values(r.tris).reduce((a, b) => a + b, 0)} tris ${JSON.stringify(r.tris)}, ${(buf.length / 1e6).toFixed(2)} MB, ${Date.now() - t0} ms${r.note ? '\n  ' + r.note : ''}`);
       } catch (e) { bad++; console.log('FAIL', id, String(e.stack || e).split('\n').slice(0, 4).join(' | ').slice(0, 600)); }
     }
     process.exitCode = bad ? 1 : 0;
