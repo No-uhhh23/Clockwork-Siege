@@ -54,6 +54,7 @@ var foot: Control
 var intro: Control
 var guide: Control
 var poss: Control
+var tcard: PanelContainer   # the tower he is in: name, level, kills, numbers
 var _cine := false
 var _field_auto := false
 var tbar: HBoxContainer
@@ -270,6 +271,8 @@ func build() -> void:
 	root.add_child(intro)
 	poss = preload("res://scripts/hud/poss_hud.gd").new(); poss.visible = false
 	root.add_child(poss)
+	tcard = preload("res://scripts/hud/tower_card.gd").new()
+	root.add_child(tcard)
 	guide = preload("res://scripts/hud/guide.gd").new()
 	root.add_child(guide)
 	panel = Kit.panel(480); panel.visible = false   # it stands on the minimap and grows up
@@ -314,7 +317,7 @@ func setField(on: bool) -> void:
 ## a menu is open: the selection panel and the minimap step aside, or they show through it while it fades in (inside the castle
 ## they stand right behind Castle Upgrades). Only their colour changes: what is shown or hidden stays _update_panel's and setField's.
 func menu_over(on: bool) -> void:
-	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tbar, cards, ahead, banner_l]: if c: c.modulate.a = 0.0 if on else 1.0
+	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tcard, tbar, cards, ahead, banner_l]: if c: c.modulate.a = 0.0 if on else 1.0
 
 ## a visible button of the selection panel by its V6.2 data-a name (enh, rep, castup, upall...), or null
 func ui_el(a: String) -> Control:
@@ -618,6 +621,7 @@ func update(dt: float) -> void:
 	vitals.update(dt)
 	foot.update(dt)
 	poss.update(dt)
+	tcard.update(dt)
 	intro.update(dt)
 	guide.update(dt)
 	# V6.2 #hud.cine: during a close-up everything but the intro and the banners fades out
