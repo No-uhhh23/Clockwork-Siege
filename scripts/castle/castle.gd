@@ -29,18 +29,18 @@ const SHOP_AUTO := 0.05
 const POSTS_MAX := 16
 const BOSS_MENACE := {"wall": 0.065, "wallRage": 1.25, "outer": 0.2}
 const WALLSEG := {"share": 0.16, "inside": 1.35, "closeAt": 0.4, "mend": 0.0035, "mendVil": 0.0015, "big": 1.7, "boss": 0.6}
-## V6.2 WORKS (closure-only in V6.2, so kept here)
+## V6.2 WORKS (closure-only in V6.2, so kept here). tag = what it gives, in numbers; desc = something the tag does not say (tests/card_text_test.gd)
 const WORKS := {
-	"cannon": {"name": "Keep Cannon", "max": 6, "ico": "w_cannon", "col": "#ffb35a", "desc": "A great cannon shells the strongest foe near the castle. Each one fires on its own."},
-	"archers": {"name": "Arrow Loops", "max": 6, "ico": "w_archers", "col": "#ffe07a", "desc": "More archers on the walls: faster arrows that reach farther."},
-	"hall": {"name": "Longhouse", "max": 4, "ico": "w_hall", "col": "#e8c890", "desc": "+2 villagers you can train as tower engineers."},
-	"shrine": {"name": "Mending Shrine", "max": 4, "ico": "w_shrine", "col": "#8af0b0", "desc": "The castle mends itself, and towers near it are repaired."},
-	"gate": {"name": "Iron-Banded Walls", "max": 5, "ico": "w_gate", "col": "#d0d6dc", "desc": "+30% castle integrity. Engines that batter the walls are cut."},
-	"treasury": {"name": "Treasury", "max": 4, "ico": "w_treasury", "col": "#e3bb55", "desc": "+20% gold from every foe."},
-	"bell": {"name": "Resonance Bell", "max": 3, "ico": "w_bell", "col": "#c88c48", "desc": "Overdrive links one more tower and charges 15% faster."},
-	"forge": {"name": "Captain’s Forge", "max": 5, "ico": "w_forge", "col": "#ff8a4a", "desc": "The captain deals +20% damage and gains +10 armor."},
-	"walls": {"name": "Outer Wall", "max": 12, "ico": "w_walls", "col": "#d9c08a", "desc": "A ring section of outer wall. Engines must break it before they reach the castle."},
-	"stakes": {"name": "Spike Ring", "max": 12, "ico": "w_stakes", "col": "#c0c8d0", "desc": "Sharpened stakes at the foot of the wall. Foes in them are cut to pieces."},
+	"cannon": {"name": "Keep Cannon", "max": 6, "ico": "w_cannon", "col": "#ffb35a", "tag": "+1 cannon on the keep", "desc": "It loads and fires on its own, always at the strongest foe near the castle."},
+	"archers": {"name": "Arrow Loops", "max": 6, "ico": "w_archers", "col": "#ffe07a", "tag": "Wall archers shoot faster and farther", "desc": "New loopholes all along the wall. Whoever comes closest is shot first."},
+	"hall": {"name": "Longhouse", "max": 4, "ico": "w_hall", "col": "#e8c890", "tag": "+2 villagers", "desc": "Trained as engineers, they stand at a tower, repair it and make it fire faster."},
+	"shrine": {"name": "Mending Shrine", "max": 4, "ico": "w_shrine", "col": "#8af0b0", "tag": "The castle slowly mends itself", "desc": "Its blessing reaches the nearest towers too: their damage heals while they fight."},
+	"gate": {"name": "Iron-Banded Walls", "max": 5, "ico": "w_gate", "col": "#d0d6dc", "tag": "+30% castle health", "desc": "Iron bands with sharp edges: engines hurt themselves with every blow they land."},
+	"treasury": {"name": "Treasury", "max": 4, "ico": "w_treasury", "col": "#e3bb55", "tag": "+20% gold from every foe", "desc": "A strongroom under the keep, so nothing goes missing on the way home."},
+	"bell": {"name": "Resonance Bell", "max": 3, "ico": "w_bell", "col": "#c88c48", "tag": "Overdrive: +1 linked tower, charges 15% faster", "desc": "When you fight from inside a tower, its toll calls the neighbours to join your volley."},
+	"forge": {"name": "Captain’s Forge", "max": 5, "ico": "w_forge", "col": "#ff8a4a", "tag": "Captain: +20% damage, +10 armor", "desc": "A smithy in the castle yard, lit day and night for your weapons and plates alone."},
+	"walls": {"name": "Outer Wall", "max": 12, "ico": "w_walls", "col": "#d9c08a", "tag": "", "desc": "The outer wall stands well in front of the castle and takes the blows meant for it."},
+	"stakes": {"name": "Spike Ring", "max": 12, "ico": "w_stakes", "col": "#c0c8d0", "tag": "", "desc": "Sharpened stakes in the ground outside the wall. Flyers pass over them."},
 }
 const OLD_CASTLE := [170, 210, 250, 270, 280, 290, 300, 300, 300, 300, 300, 300]
 ## 1 -> I. 0 and below: "" (V6.2 had a table up to XIII: from wave 42 on every castle rank read XIII)
@@ -852,9 +852,9 @@ func work_choices() -> Array:
 
 func work_tag(id: String) -> String:
 	var n := work(id)
-	if id == "walls": return "Section %d of 8 · engines must break it first" % (n + 1) if n < 8 else ["Stone walls · 60% stronger", "Iron-banded · stronger still", "Gold-capped · stronger still", "Gate towers · strongest"][mini(3, n - 8)]
-	if id == "stakes": return "Section %d of 8 · engines are cut" % (n + 1) if n < 8 else ["Iron tips · +40% damage", "Double rows · +40% damage", "Barbed · +40% damage", "Ward-steel · +40% damage"][mini(3, n - 8)]
-	return WORKS[id].desc
+	if id == "walls": return "Section %d of 8" % (n + 1) if n < 8 else ["Stone walls · 60% stronger", "Iron-banded · stronger still", "Gold-capped · stronger still", "Gate towers · strongest"][mini(3, n - 8)]
+	if id == "stakes": return "Section %d of 8 · cuts foes that cross it" % (n + 1) if n < 8 else ["Iron tips · +40% damage", "Double rows · +40% damage", "Barbed · +40% damage", "Ward-steel · +40% damage"][mini(3, n - 8)]
+	return WORKS[id].tag
 
 func offer_works() -> void:
 	var opts := work_choices()

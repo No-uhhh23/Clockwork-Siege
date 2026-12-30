@@ -2169,6 +2169,12 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
+## Cards never say a thing twice (Dec 30, 2026, thread "Fix repeated text on upgrade cards")
+- A choice card has two lines: the tag gives the numbers, the line under it says something the tag does not (how it works, what a higher level adds).
+- Castle cards take the second line from `CastleCards.MORE` (V6.2's tips in data/ repeat the tag; they stay for the castle panel and the banners, where they
+  stand alone). Works: `Castle.WORKS[id].tag` / `.desc`. Tower cards: `CARD_SAYS` in tower_ui.gd says what a form is good at.
+- `tests/card_text_test.gd` reads every card at every level and fails on repeats (`-- --list` prints them all). A new card needs both lines.
+
 ## What is being upgraded is seen first (thread "Show what I'm upgrading first", Dec 30, 2026)
 Noah: "make sure the camera pans over to the tower before I decide on the upgrade, not after", and the same for the castle.
 - The cause: a menu pauses the tree, and `Cam` was paused with it, so `show_tower` only moved the view once the card was picked. `Cam`'s late part now runs in a
