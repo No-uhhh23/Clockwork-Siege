@@ -205,7 +205,7 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
   the Shrine Offering wait for Loot's field half / World posts), `set_tree`. Headless or Bot: cards are picked automatically.
 - `Walls`: 8 segments, `hit`, `open` (breach), `close`, `rebuild_all`, `wave_end`, mending by engineers, `keep_off`, save/restore.
 - **Ascension parts** (`castle_asc.gd`, CastleView.asc): exported by `export_castle.js <out> asc` in their own frame (`asc.scn`: gun
-  rows / ports / nests / keep windows by farm level or epic gunL, turret, braziers, rods, iron plates, 24 ward crystals, the sky
+  rows / ports / nests / keep windows by farm level or epic gunL, turret, braziers, rods, iron plates, 24 ward spires, the sky
   engines) + `gold_<stage>.scn` (golden roofs in the castle's frame; gold_4 = one gate's lanterns, turned to each gate). Placed at
   `asc_slot()`; outer-wall parts hide with a broken section, castle-wall parts sink into a breach, the sun crest hides while the
   keep is manned, new ones pop. The ward's channel + strands are built in Godot. **Banners**: `banners.scn` (4 colours), Castle
@@ -542,7 +542,7 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   `wave` {r, core, k, fl, max, hr}, the captain's .50, tears foes beside its line: Captain.art.home_run / Enemies.fling),
   Spirit Charge and Night Parade run along World.paths like V6.2. towers_battle_test checks both overdrives.
   Chunk 4 (Dec 21): `tower_dress.gd` (class KsDress): V6.2 buildModules, what a tower wears per reinforcement / star (vpw, max 24):
-  banners, torches / braziers, standard, palisade (barracks, traps, auras), orbiting gems + crystals + halo (shrines), drums /
+  banners, torches / braziers, standard, palisade (barracks, traps, auras), orbiting blades + spires + halo (shrines), drums /
   mantlet / vents or rope + bolt boxes (guns). Since Dec 22 its pieces are HD meshes (`dress.js`). `Tower.build_modules()` runs on
   rebuild, enhance, stars, TITAN, restore. The batch-39 rotor was retired by V6.2 batch 41 (no extra barrels), so none.
   `tests/towers_shot.gd -- --set=dress` -> shots/towers_dress.png.
@@ -1543,12 +1543,30 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   and chain engine still brush their mounts slightly (V6.2's did too).
 - **Open**: nothing but a frame-rate reading on the RTX 3060 Ti.
 
+### No faces, no crystals, live fire (thread "Make towers menacing without faces", Dec 30)
+Noah: "get rid of all faces on towers ... make them look AMAZING AND MENACING without any faces ... some of them have fire but it is still. make it real fire", and "i dont like the
+look of crystals in the game. try something else". This replaces every mask, beast and jewel described above.
+- **Rules**: no animal or human face, eye, skull or mask on any tower, base, vow, ornament or card symbol, and no crystals anywhere. Never two lights side by side over a row of points,
+  two windows over a round gate, a jewel between horns, spirals on a cloud, or a ring with marks in it on a banner: all of those read as a face from afar. No hooked four-armed star
+  on a banner (it reads as a swastika); banners carry three claw slashes.
+- **Shared look**: `tools/models/towers/_war.js` (`W = TW.files._war(TW, B, K)`): blade, talons, lames (lapped plates with fire in the gaps), crest, pipe, piston, belt, magazine, thorns,
+  pedestal, chain, core, iris. `VP_mask`, `VP_eye`, `VP_teeth`, `VP_shards`, `VP_shardOrbit`, `VP_statue`, `VP_horns` keep their V6.2 names and places but draw war crests, caged fire, hooks and swords.
+  `MB.gem` in the tower builder makes an iron thorn, so V6.2's own code can't bring a crystal back.
+- **Live fire**: `TW.flame(B, root, dir, len, r, mats)` draws nothing into the model; it writes a row into the JSON's `fires`. `scripts/towers/tower_fire.gd` hangs one MultiMesh of flames
+  on each burning part (shader `shaders/towers/tower_fire.gdshader`, the shared fire look is `shaders/fx/ks_flame.gdshaderinc`). Commit the JSON files with the models.
+- **Reinforcement pieces of shrines** (`dress.js`, `tower_dress.gd`): a blade in orbit, and spires round the foot by school: `spire_fire`, `spire_storm`, `spire_void`.
+- **Castle's ward**: `assets/castle/ward.scn` (blade in an iron claw, four heights) from `tools/models/build_boss_shots.js <out> ward` + `tools/models/pack_ward.gd`; asc.scn's old ward pieces are not used.
+- **The former Shard Spire** throws steel: names "Blade Storm", "White Steel", "Black Steel", "Star Blades"; "Abyssal Eye" is "Abyssal Ray" (data/towers.json, vows.json edited by hand: keep them when exporting again).
+  Blades: `build_boss_shots.js <out> blades`. The ids and shot kinds (`shard`, `shardFrost`, ...) stay as in V6.2.
+- **Card symbols**: `tools/ui/faceless_icons.py` draws the 27 that showed a face, eye, skull or crystal.
+- **Kept**: loot gems (treasure), the heart boss's pieces, tiny jewels on the golden castle's roof; beasts and warriors that are troops, not towers.
+
 ### The view from inside a tower (thread "Clear the view from inside towers", Dec 23)
 Noah's picture: crystals and the tower's body over the crosshair. Two causes. While he aims (right button) the tower must dissolve, as V6.2's `uFade` did: the port set `fade`, but no
 shader read it. And the reinforcements' gems orbited across the crosshair.
 - **`Tower.see_through(on)`** (called by `set_possessed` and `build_modules`): the tower he sits in wears `ks_tower_inside.gdshader` (= `ks_tower.gdshaderinc` with `KS_INSIDE`): `fade` 0..1 dissolves it,
   `clear_r` keeps the middle of the screen free, its shadow stays. Only that one tower: `discard` in every tower's shader would cost all of them. Its orbiting gems and halo are hidden. Warmed in `KsWarm._draw_tower`.
-- **Crystals** are polished now, no flat faces: `TW.gem(B, profile, {mats})` in `tower_kit.js`, used by `dress.js`, `S.crystal`, `VP_shards`, `VP_shardOrbit`. Keep their glow under 0.25 after `gi`: above it the
+- (Until Dec 30; crystals are gone now) **Crystals** are polished, no flat faces: `TW.gem(B, profile, {mats})` in `tower_kit.js`, used by `dress.js`, `S.crystal`, `VP_shards`, `VP_shardOrbit`. Keep their glow under 0.25 after `gi`: above it the
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
