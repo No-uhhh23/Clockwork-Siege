@@ -487,7 +487,8 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 		shot.range = float(RS.range) + 6.0
 		var combat: Node = C._n("Combat")
 		if combat and combat.has_method("fire"):
-			combat.fire(shot)
+			var pr: Object = combat.fire(shot)
+			if pr and aimK > 0.5 and kind in ["krocket", "bomb", "bigshell", "shell"] and combat.has_method("leave_small"): combat.leave_small(pr, m)
 		else:
 			Bus.emit("captainShot", shot)
 	# the muzzle's flash, smoke and kick (V6.2 Arms.shoot's go)
