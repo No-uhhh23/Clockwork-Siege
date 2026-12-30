@@ -405,6 +405,36 @@ func _init() -> void:
 	_check(gun_on and links > 10 and nmini > 20 and xs.size() >= 2 and xr.size() >= 2 and C.rig.gun_l == null,
 		"twin guns: left gun %s, %d belt links, %d minigun rounds from %d sides, rockets from %d sides" % [gun_on, links, nmini, xs.size(), xr.size()])
 
+	# 13b. the pairs aimed (first person): each gun fires from its own muzzle and kicks; the launchers in turn
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	var aimed := {}
+	for g2 in [["bow", 3, 150], ["sling", 4, 330]]:
+		C.arms.set_main(C, g2[0], g2[1])
+		C.inp.aim = true
+		for i in 50: _tick()
+		var s5: int = S.combat.shots.size()
+		C.inp.atk = true
+		var side := [0, 0]
+		var kicks := [0.0, 0.0]   # how far each gun tips up
+		var rest := [C.arms.vm.g.rotation.x, C.arms.vm._pp_("gL").rotation.x]
+		for i in int(g2[2]):
+			_tick()
+			for j in 2: kicks[j] = maxf(kicks[j], ([C.arms.vm.g, C.arms.vm._pp_("gL")][j] as Node3D).rotation.x - rest[j])
+		var inv: Transform3D = C.camera.global_transform.affine_inverse()
+		for sh in S.combat.shots.slice(s5):
+			var q := inv * Vector3(sh.x, sh.y, sh.z)
+			if q.x > 0.05: side[0] += 1
+			elif q.x < -0.05: side[1] += 1
+		C.inp.atk = false; C.inp.aim = false
+		for i in 30: _tick()
+		aimed[g2[0]] = [side, kicks]
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	var am: Array = aimed.bow; var ar: Array = aimed.sling
+	_check(am[0][0] > 10 and am[0][0] == am[0][1] and ar[0][0] > 0 and absi(ar[0][0] - ar[0][1]) <= 1 and minf(am[1][0], am[1][1]) > 0.004 and minf(ar[1][0], ar[1][1]) > 0.05,
+		"twin guns aimed: minigun rounds right/left %s, kick %s; rockets %s, kick %s" % [am[0], am[1], ar[0], ar[1]])
+
 	# 14. the guns' extras: the sniper's scope and zoom, the minigun's brass, the hornets' nest hunting the foes
 	_revive()
 	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null

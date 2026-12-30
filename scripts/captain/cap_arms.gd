@@ -327,7 +327,7 @@ func aim_point(C, rng: float) -> Dictionary:
 
 func muzzle(C, left := false) -> Vector3:
 	if aimK > 0.5 and vm and vm.is_inside_tree() and vm.visible:
-		return vm.muzzle_world()
+		return vm.muzzle_world(left)   # (the left gun of a pair fires from its own barrels)
 	var tp = C.tpa
 	if tp and tp.root and is_instance_valid(tp.root) and tp.root.visible and C.sim_t - tp.mz_t < 0.3:   # where the weapon you see is (TPA.mzW)
 		var lag := clampf(C.sim_t - tp.mz_t, 0.0, 0.1)

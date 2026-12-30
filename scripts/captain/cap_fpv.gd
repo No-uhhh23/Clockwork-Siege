@@ -399,7 +399,7 @@ func animate(C, k: String, rdt: float) -> void:
 			for s in [1.0, -1.0]:
 				var o: Node3D = g if s > 0.0 else gL
 				if o == null: continue
-				var mine := kr if s > 0.0 else 0.0
+				var mine := kr if not rkt or (arms.side_n == 1) == (s < 0.0) else 0.0   # both miniguns kick; of the launchers, the one that fired
 				var dp := dip if s > 0.0 else 0.0
 				var sc := o.transform.basis.get_scale()
 				if rkt: o.transform = Transform3D(Basis.from_euler(Vector3(0.03 + mine * 0.18 - dp * 0.5, s * 0.075, s * 0.16)) * Basis.from_scale(sc), Vector3(s * 0.205, -0.2 + mine * 0.014 - dp * 0.3, -0.4 + mine * 0.08))
