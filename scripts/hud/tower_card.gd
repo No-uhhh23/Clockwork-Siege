@@ -88,6 +88,8 @@ func _build(t: Variant, L: Array) -> void:
 		var v := Up.text(s[2], 18, Kit.PAPER, true); _vals.append(v)
 		var c := Kit.hbox(5, [Kit.icon(s[0], Kit.DIM, 20), v]); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		st.add_child(c)
-	add_child(Kit.vbox(7, [Kit.hbox(12, [em, hv]), kr, Kit.vbox(3, [Kit.hbox(8, [what, _next]), _bar]), st]))
+	# far from the fighting keys, small and dim: begin it again (UI.tw.restart_ask asks first)
+	var again := Kit.hbox(8, [Up.text("Restart", 17, Kit.DIM), Kit.key_cap("Backspace", 24)]); again.alignment = BoxContainer.ALIGNMENT_END; again.modulate.a = 0.75
+	add_child(Kit.vbox(7, [Kit.hbox(12, [em, hv]), kr, Kit.vbox(3, [Kit.hbox(8, [what, _next]), _bar]), st, again]))
 	Up._no_mouse(self)
 	reset_size()

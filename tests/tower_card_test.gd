@@ -18,6 +18,10 @@ func _shot(n: String) -> void:
 	for i in 2: await RenderingServer.frame_post_draw; await process_frame
 	RenderingServer.render_loop_enabled = false
 	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], 0.93); print("shot ", n)
+func V0(D: Node, form: String) -> Variant:   # any vow of this form
+	var V: Dictionary = D.table("vows")
+	for k in V: if V[k].form == form: return k
+	return null
 func texts(n: Node) -> Array:
 	var o := [n.text] if n is Label and n.is_visible_in_tree() else []
 	for c in n.get_children(): o.append_array(texts(c))
@@ -52,6 +56,7 @@ func _init() -> void:
 	ok(not K.visible, "no card on foot")
 	var t: Object = T.list.filter(func(q): return q.form and q.branch != "A")[0]
 	t.kills = 1234; t.enh = 7; t.compute_stats()
+	C.x = t.x; C.z = t.z + 5.0; C.y = C.ground_y(C.x, C.z)
 	C.request_tower(t, {"player": true})
 	await _in(P, t)
 	ok(P.active == t, "he is in the tower")
@@ -69,6 +74,9 @@ func _init() -> void:
 	var u0 := Time.get_ticks_usec()
 	for i in 500: K.update(0.3)
 	print("  a look at the numbers (4 a second): %.3f ms" % ((Time.get_ticks_usec() - u0) / 500000.0))
+	var vw = t.vow; t.vow = V0(D, t.form); t.spent = 5000.0
+	U.tw.restart_ask(t); await create_timer(0.4, true).timeout; ok(U.choice_open and paused, "the question"); await _shot("sure")
+	U.close_choice(); t.vow = vw; await _frames(5)
 	root.get_node("Bus").emit("waveStart", 2, {})
 	ok(t.wave_kills == 0, "a new wave counts from nothing")
 	t.enh = 8; t.compute_stats(); H.tcard.update(0.3)
@@ -93,6 +101,7 @@ func _init() -> void:
 	var a: Variant = null
 	for q in T.list: if q.form and q.branch == "A": a = q; break
 	if a != null:
+		C.x = a.x; C.z = a.z + 5.0; C.y = C.ground_y(C.x, C.z)   # (on foot he leads only a squad he stands beside)
 		C.request_tower(a, {"player": true})
 		await _in(P, a)
 		await create_timer(1.0).timeout

@@ -49,14 +49,19 @@ func raise_tower(pl: Variant, id: String) -> Variant:
 	if not Nb.v("Battle", "attract", false): Nb.do("Sfx", "play", ["build", {"x": t.x, "z": t.z}])
 	return t
 
+## He may be in it, or lead its squad: then he steps out, the new one rises and he is back in it at once.
 func reset_tower(t: Variant, id: String) -> Variant:
+	var inside: bool = t != null and Nb.v("Possess", "active") == t
 	if KsNet.co and KsNet.co.live and t != null:
-		if KsNet.co.taken(t): Nb.sfx("deny"); return null
+		if KsNet.co.taken(t): Nb.sfx("deny"); Hud.tell("Your ally is in there"); return null
+		if inside and not Nb.v("Possess", "remote", false) and KsNet.co.guest: Possess.exit("foot"); KsNet.co._say_post(); KsNet.co.back_in = [World.plots.find(t.plot), KsNet.co.clock + 5.0]   # (the host tears down no tower with a captain in it: out first, told first)
 		if KsNet.co.ask("reset", [World.plots.find(t.plot), id]): return null
 	var B := Nb.node("Battle")
 	if B and (B.has_method("resetTower") or B.has_method("reset_tower")): return Nb.do("Battle", "resetTower", [t, id])
 	var T: Variant = KsData.entry("towers", id)
-	if t == null or not t.form or not (T is Dictionary) or int(T.tier) != 1 or Nb.v("Possess", "active") == t: return null
+	if t == null or not t.form or not (T is Dictionary) or int(T.tier) != 1: return null
+	var back_in: bool = inside and not Nb.v("Possess", "remote", false)
+	if inside: Possess.exit("foot" if back_in else "map")
 	var pl: Variant = t.plot
 	var back: Dictionary = t.reset_value()
 	var md: Variant = t.mode if t.mode_set else null
@@ -79,6 +84,7 @@ func reset_tower(t: Variant, id: String) -> Variant:
 	var st: Variant = Nb.v("Battle", "stats")
 	if st is Dictionary: st.resets = int(st.get("resets", 0)) + 1
 	Bus.emit("towerReset", n, back)
+	if back_in: Nb.do("Captain", "requestTower", [n, {"player": true}])
 	return n
 
 func upgrade(t: Variant, id: String) -> bool:
@@ -246,6 +252,38 @@ func reset_choice(t: Variant) -> void:
 		if n != null: Hud.select(n)
 		else: Nb.sfx("deny"))
 	_watch_cancel()
+
+## Backspace in a tower (the small line at the foot of its card): sure? Then the same cards as "Change its path". Yes is Y or a click, never the key that asked
+var _sure: Variant = null
+var _sure_v: Control = null   # its words: Y counts only while they stand there
+func restart_ask(t: Variant) -> void:
+	if t == null or not t.form or UI.choice_open: return
+	if KsNet.co and KsNet.co.taken(t): Nb.sfx("deny"); Hud.tell("Your ally is in there"); return
+	var rv: Dictionary = t.reset_value()
+	var v := UI.overlay(740); UI.mode = "choice"; UI.choice_open = true; UI._choice_n = 0; UI.choice_back = Callable()
+	_sure = t; _sure_v = v
+	get_tree().paused = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Nb.sfx("ui")
+	var hd := Up.text("Restart %s?" % Kit.vow_name(tname(t)), 30, Kit.PAPER, true); hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hd)
+	var lost := PackedStringArray()
+	if t.vow: lost.append("its vow")
+	if t.enh > 0: lost.append("%d upgrade%s" % [t.enh, "" if t.enh == 1 else "s"])
+	if t.kills > 0: lost.append("its kill count")
+	var q := Kit.rich("[center]Are you sure? It starts over as a first form%s.\nYou get %s, and it keeps half its progress.[/center]" % [", without " + ", ".join(lost) if lost.size() else "",
+		"[b][color=#ffd27a]%s gold[/color][/b] back" % Kit.fmt(rv.gold) if rv.gold > 0 else "no gold back"], 20, Kit.PAPER); q.custom_minimum_size.x = 700; v.add_child(q)
+	var yes := _key_btn("Yes, restart", "Y", _sure_yes, "BtnRed")
+	var no := _key_btn("No, keep it", "Esc", func(): UI.close_choice(); Bus.emit("choiceCancel"))
+	v.add_child(UI.row([yes, no]))
+
+func _key_btn(words: String, k: String, cb: Callable, look := "") -> Button:
+	var b := Button.new(); b.theme_type_variation = look; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(cb)
+	Up.fill(b, Kit.hbox(12, [Up.text(words, 20, Kit.PAPER, true), Kit.key_cap(k, 32)]), 0, Vector2(20, 10))
+	return b
+
+func _sure_yes() -> void:
+	var t: Variant = _sure; _sure = null
+	UI.close_choice()
+	if t != null and is_instance_valid(t) and t.form and Nb.v("Towers", "list", []).has(t): reset_choice(t)
+	else: Nb.sfx("deny")
 
 ## "Not now" / Esc: the tower's cards wait SNOOZE s before they ask again
 func _watch_cancel(t: Variant = null) -> void:
@@ -551,6 +589,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if menu_t != null: _draw_menu()
 		get_viewport().set_input_as_handled()
 		return
+	if ev.physical_keycode == KEY_Y and UI.choice_open and _sure != null and is_instance_valid(_sure_v) and _sure_v.is_inside_tree(): _sure_yes(); get_viewport().set_input_as_handled(); return
+	if ev.physical_keycode == KEY_BACKSPACE and Hud.tcard != null and Hud.tcard.visible and UI.mode == "none" and not UI.choice_open and not get_tree().paused and not Hud.intro.hold:
+		restart_ask(Possess.active); get_viewport().set_input_as_handled(); return
 	if ev.physical_keycode == KEY_U and not UI.choice_open and UI.mode == "none" and menu_target() != null:
 		var t: Variant = menu_target()
 		# V6.2 batch 15/24: U picks the next form when one is ready, else opens this tower's own menu

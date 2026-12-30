@@ -41,6 +41,7 @@ var leaving := false
 var paused_him := false         # the other one has a menu up
 var _said_pause := false
 var _said_post := -1
+var back_in := [-1, 0.0]       # guest: the plot whose tower he had restarted from inside, and until when the new one takes him back in
 var _post: Variant = null       # guest: the tower or keep he is in, and until when its shots still count
 var _post_t := 0.0
 var _said_castle := 0
@@ -605,6 +606,11 @@ func _on_foes(b: PackedByteArray) -> void:
 		if b[o + 7] & 2: e.stagger_t = maxf(e.stagger_t, 0.12)
 	if ask_.size(): link.say("who", ask_)
 
+func _take_back(plot: int) -> void:
+	if back_in[0] != plot: return
+	if clock < back_in[1] and Possess.active == null and not Keep.active: Nb.do("Captain", "requestTower", [World.plots[plot].tower, {"player": true}])
+	back_in = [-1, 0.0]
+
 func _towers(recs: Array) -> void:
 	for r in recs:
 		if r.plot >= World.plots.size(): continue
@@ -612,7 +618,7 @@ func _towers(recs: Array) -> void:
 		if t != null and t.form and r.path.size() and not (t.form in r.path):   # torn down and begun anew
 			if Possess.active == t: Possess.exit("foot")
 			t.destroy(); t.form = null; Towers.list.erase(t); World.plots[r.plot].tower = null; t = null
-		if t == null: Towers.restore_recs([r]); t = World.plots[r.plot].tower; Bus.emit("towerBuilt", t); Sfx.play("build", {"x": t.x, "z": t.z}); continue
+		if t == null: Towers.restore_recs([r]); t = World.plots[r.plot].tower; Bus.emit("towerBuilt", t); Sfx.play("build", {"x": t.x, "z": t.z}); _take_back(r.plot); continue
 		var form: String = r.path[-1] if r.path.size() else ""
 		if t.form != form or t.vow != r.vow:
 			var id: String = str(r.vow) if r.vow and t.vow != r.vow and t.form == form else form

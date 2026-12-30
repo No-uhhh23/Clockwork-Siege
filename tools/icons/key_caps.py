@@ -62,7 +62,7 @@ def mouse(lit):
 def main():
     os.makedirs(OUT, exist_ok=True)
     out = {c.lower(): key(c) for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'}
-    for t in ('Enter', 'Space', 'Shift', 'Tab', 'Esc', 'Ctrl', 'Alt'): out[t.lower()] = key(t)
+    for t in ('Enter', 'Space', 'Shift', 'Tab', 'Esc', 'Ctrl', 'Alt', 'Backspace'): out[t.lower()] = key(t)
     out['1-0'] = key('1–0', 84); out['backquote'] = key('`')
     for i, n in enumerate(('up', 'right', 'down', 'left')): out[n] = arrow(90 * i)
     out.update(lmb=mouse('l'), rmb=mouse('r'), wheel=mouse('w'), mouse=mouse(''))
