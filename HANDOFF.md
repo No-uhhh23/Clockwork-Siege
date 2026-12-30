@@ -1670,6 +1670,10 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   shot kind a row there. It draws on FX.spend's budget and each sound at most every 45 ms, so surges cost the same (10 battles against the old code: frame scripts +3%, kills and tower
   damage within chance). What he fires himself always shows, and its sound falls off more gently with distance.
 - `FX.impact` calls it for shots (opts has `dir`), also those KsShots lands in C++. `src` there may be a man without `fx`: check before reading.
+- **Bullets (Noah, Dec 30: "it should look like i shot them and then there shouldn't really be any burning aftereffects")**: every minigun round (`burst` in arms_paths) went through
+  `Combat.splash` without `fx.quiet` and drew a whole fireball, flames, smoke and a glowing scorch: about 390 fireballs in 4 s for the twin miniguns. Now quiet: the splinters hurt the
+  same, `KsHitFx._lead` alone draws the hit (white glint, needle sparks back along the shot, chips, a wisp of dust, all under 0.6 s). Give any new gun shot with a splash
+  `fx.quiet`. Still fire on purpose: Fire / Exploding Arrows, fire-pots, rockets, fire towers. Test: `tests/gun_hit_test.gd` (no fireball, no flame, no burning foe; `--shots`).
 - **Nine landing sounds**: `tools/sfx/sounds_hits.py` (hitBolt, hitSpirit, hitVoid, hitBlood, hitIce, hitZap, hitBurn, hitEarth, hitEarthBig; CC0 sources, 50 takes).
 - **Sniper trail**: `scripts/fx/fx_wisps.gd` + `shaders/fx/fx_wisp.gdshader`: ONE bending strip a shot that thins, drifts and fades, thin near the eye and the target. The old one was a row
   of pieces with tapered ends (saw teeth). `FX.tracer` tapers by default; pass `taper = false` when pieces are laid end to end (Combat's tracers had the same fault).
