@@ -2180,6 +2180,12 @@ Noah: "make sure the camera pans over to the tower before I decide on the upgrad
   Pass what they return as `UI.choice`'s `extra`. Cards fade in, and can be picked, only once the view is there (0.45 s; at once if it is there already).
 - After a castle choice the view stays 2 s while the part rises (`castle_done`; any key after 1 s cuts it), but only in a break; with foes on the field he has it back at once.
   A tower's rebuild is held as before, now in the middle of the screen, and it stands whole (`Tower.show_whole`: no see-through hole when he is inside it).
+- **Shooting when the cards open** (Noah, Dec 30: hands and twin miniguns stayed before the tower). His first-person hands hang on the camera, so `Cam.update_show` tells
+  `Captain.view_away(k)` and `Keep.view_away(k)` how far the view is gone, in a pause too: hands and gun sink away, his body stands there, an automaton gets its head back,
+  the keep's crosshair and scope go. Also in a foe's close-up. `Hud.menu_over` hides the threat arrows. Anything new that hangs on the camera or marks where he looks must do the same.
+- `Cam.view_off()`: true from the opening until the view is home (not in a foe's close-up). Meanwhile nothing shoots (`Captain._hush`, Possess, Keep): the trigger counts as let go,
+  a drawn spear is lowered, a half-made salvo lock forgotten. Aim stays held. If the button is still down when the view is home, he fires on; else he is still.
+  Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep` (real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
 - GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
 - Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
 

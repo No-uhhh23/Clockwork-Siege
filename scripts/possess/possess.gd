@@ -394,6 +394,9 @@ func update_turret(real_dt: float, dt: float) -> void:
 	fade = KsU.damp(fade, 1.0 if aiming else 0.0, 9 if aiming else 14, real_dt)
 	_set_fade(t, 0.0 if fade < 0.02 else minf(1, fade * 1.25))
 	if not lmb and Time.get_ticks_msec() - tap_t < TAP_KEEP and st.get("kind") in ["shell", "salvo", "zone", "sky", "chain", "ray", "snipe", "bolt", "pellets"] and not st.get("spin") and not st.get("streams"): lmb = true
+	if Cam.view_off():   # the view is away at a tower's menu: nothing is fired, locked or let loose, and nothing is owed afterwards
+		lmb = false; _held = false; tap_t = -9999; locks = []; pending_salvo = false
+		if st.get("kind") in alt_kinds: rmb = false
 	t.manual_fire = lmb
 	var ready := t.cd <= 0
 	# the part of a step the gun was ready early in is kept while the trigger is held, so it fires at its own rate at any game speed
