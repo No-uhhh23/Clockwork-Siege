@@ -228,9 +228,14 @@ func update_glide(dt: float) -> void:
 		glide = null; return
 	var e := 1.0 - pow(1.0 - k, 3.0)
 	var P := camera.position; var Q := camera.quaternion
-	camera.position = (g.a as Vector3).lerp(P, e) + Vector3(0, sin(k * PI) * g.arc, 0)
+	camera.position = _over_land((g.a as Vector3).lerp(P, e) + Vector3(0, sin(k * PI) * g.arc, 0))
 	camera.quaternion = (g.qa as Quaternion).slerp(Q, e)
 	camera.fov = lerpf(g.fov, camera.fov, e)
+
+## neither a glide's straight way nor a hard knock takes the eye under a hill
+func _over_land(p: Vector3) -> Vector3:
+	if World.built_ok: p.y = maxf(p.y, World.height(p.x, p.z) + 0.4)
+	return p
 
 func fly_to(from_pos: Vector3, from_look: Vector3, to_pos: Vector3, to_look: Vector3, dur: float, on_done := Callable(), arc := 6.0) -> void:
 	fly = {"a": from_pos, "al": from_look, "b": to_pos, "bl": to_look, "t": 0.0, "dur": dur, "on_done": on_done, "arc": arc, "fov_a": camera.fov, "fov_b": null}
@@ -343,6 +348,7 @@ func _spot_hidden(o: Dictionary, a: float) -> Vector2:
 	var R: float = Castle.outer_r(); var l := p.length()
 	var near := clampf(-p.dot(d), 0.0, r)   # (where the line of sight comes nearest to the castle's middle)
 	if (p + d * near).length() < minf(R + 1.0, l - 0.3): bad += 4.0
+	elif (Castle.asc("gun") > 0 or Castle.asc("turret") > 0) and (p + d * near).length() < minf(R + 4.0, l - 0.3): bad += 2.0   # (the wall's guns reach out that far)
 	if l < R + 0.6:   # he stands between the wall and the ring: over it
 		var pd := p.dot(d); var out := -pd + sqrt(maxf(0.0, pd * pd - l * l + (R + 0.6) * (R + 0.6)))
 		if out < r: up = clampf(o.ly + (float(Castle.y) + 3.4 - o.ly) * r / maxf(0.5, out), up, maxf(up, o.ly + r * 1.2))
@@ -451,6 +457,7 @@ func apply_shake(dt: float) -> void:
 		o.z += sin(shake_t * 2.1 + 2.0) * a * 0.25
 		shake_amp = maxf(0.0, shake_amp - dt * 2.4)
 	if o != Vector3.ZERO:
+		o = _over_land(camera.position + o) - camera.position
 		camera.position += o
 		_shk = o
 

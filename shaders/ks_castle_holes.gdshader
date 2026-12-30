@@ -27,6 +27,7 @@ uniform float detail = 2.0;             // uDetail: 2 full (with bump), 1 no bum
 
 #include "res://shaders/ks_vertex_pbr.gdshaderinc"
 #include "res://shaders/ks_see_past.gdshaderinc"
+uniform float clear_near = 0.0;   // he stands before the outer wall (1): its guns and roofs right at the eye dissolve
 uniform float clear_in = 0.0;   // he fights inside the walls (1): there the eye is among the houses, and all of the castle nearer than he is dissolves
 
 void vertex() {
@@ -55,6 +56,7 @@ void fragment() {
 	if (v_hide > 0.5 || v_wy > cut_y) discard;
 	// what stands before the captain (not what he stands on)
 	if (!IN_SHADOW_PASS && clear_at.w > 0.0 && v_wy > clear_at.y - 0.7 && ks_dither(FRAGCOORD.xy) < max(ks_see_past(VERTEX, 0.5, 0.75), clear_in * (1.0 - smoothstep(-1.6, -0.6, length(VERTEX) - length(v_cap))))) discard;
+	if (own_space && !IN_SHADOW_PASS && clear_near > 0.0 && ks_dither(FRAGCOORD.xy) < clear_near * (1.0 - smoothstep(4.0, 6.5, length(VERTEX)))) discard;   // his back to the wall: the eye is among its guns, and a gun's bed filled the view
 	float hr = length(v_cp.xz);
 	if (hole_r.z > 0.0 && hr > hole_r.x && hr < hole_r.y + 1.8) {
 		float ha = atan(v_cp.z, v_cp.x) / 0.78539816, hj = floor(ha + 0.5), hd = ha - hj, hi = mod(hj + 8.0, 8.0);

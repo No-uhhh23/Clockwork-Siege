@@ -73,7 +73,7 @@ func put(s: Array, fields: Array) -> void:
 func diff(a: Array, b: Array, fields: Array, worst: Dictionary) -> void:
 	for i in a.size():
 		for j in fields.size():
-			var x: float = float(a[i][j]); var y: float = float(b[i][j])
+			var x := num(a[i][j]); var y := num(b[i][j])   # (some fields may hold nothing)
 			if (is_inf(x) and is_inf(y)) or (is_nan(x) and is_nan(y)): continue
 			var d := absf(x - y)
 			if d > worst.get(fields[j], 0.0): worst[fields[j]] = d

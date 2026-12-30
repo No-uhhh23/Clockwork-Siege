@@ -2317,5 +2317,17 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   the eye rises over his hat instead (captain.gd, the eye's `up`).
 - **A bomb or rocket fired while aiming** covered half the view just after the shot: `Combat.leave_small`, about as wide as the barrel's mouth at first, its own size
   6 m from the eye (looks only, set in `render`). Pictures: `rocket_look.gd` in the project files' port/gate.
+- **At the wall of a big castle** the eye stood among the outer wall's guns and a gun's bed hid the field: guns, roofs and stakes within 4 to 6.5 m of the eye dissolve while
+  he stands before the outer wall (`see_past.gd` `near`, `clear_near` in ks_castle_holes.gdshader; not while aiming). Close-ups keep out of the guns too (`_spot_hidden`).
+  Pictures: port/gate/wall_guns_look.gd (`-- OUT 43`), ruin_look.gd.
+- **Empty hands**: axes thrown just before he stepped into an automaton were "caught" by the automaton, and his own weapon stayed invisible until the next throw.
+  `cap_art._fly_rig` and `cap_tpa._hid_rig` remember whose weapon was hidden. `tests/weapon_hands_test.gd`.
+- **Holes in the smoke of his own rockets**: puffs are laid all along the way since the last turn (`Combat._since_puff`) and are not thinned out for speed (`FX.pri`). Pictures:
+  port/gate/smoke_line_look.gd.
+- `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
+- Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
+  comparing an empty field.
+- **The eye under the land when he fell at the country's edge**: a glide's straight way (out of a leap) led through a hill. `Cam._over_land` keeps glides and shakes over it.
+  `tests/rescue_edge_test.gd`.
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
