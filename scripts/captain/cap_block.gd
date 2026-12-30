@@ -62,7 +62,7 @@ func update(dt: float) -> void:
 	if not alive: release_all(); return
 	for e in held:
 		var s: Dictionary = st.get(e, {})
-		if s.is_empty(): s = { blow = 0.6 + randf() * 0.7, tele = false, feint = false, feint_last = false, strike = null }; st[e] = s
+		if s.is_empty(): s = { blow = (0.45 if e is Foe and e.swarm else 0.6) + randf() * 0.7, tele = false, feint = false, feint_last = false, strike = null }; st[e] = s
 		if e.stun_t > 0.0 or e.stagger_t > 0.0: continue
 		s.blow -= dt
 		if s.blow < TELE:
@@ -90,6 +90,7 @@ func update(dt: float) -> void:
 			# batch 42: the blow LANDS when the move strikes (the slam comes down, the wheel bites), not the instant it starts
 			var hm: float = float(e.get("hp_mul")) if e.get("hp_mul") != null else 1.0
 			var dmg: float = SIZE_DPS.get(_sz(e), 16.0) * (sqrt(hm) if hm > 1.0 else 1.0) * I * FEROCITY.dmg * (1.0 + 0.35 * heat())
+			if Game.swarm: dmg = Game.swarm.blow(e, dmg)
 			var mv: String = str(e.get("atk_m")) if e.get("atk_m") != null else ""
 			var du: float = ATK_DUR.get(mv, 0.5)
 			s.strike = { t = du * 0.18, dmg = dmg / 3.0, n = 3, gap = du * 0.24 } if mv == "grind" else { t = du * float(ATK_HIT.get(mv, 0.4)), dmg = dmg, n = 1 }

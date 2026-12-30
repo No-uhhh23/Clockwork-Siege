@@ -33,6 +33,7 @@ var gate0 := 1.0
 var dep_s := 0.0
 var dep_n := 0
 var last_dep := 0.0
+var swarm_lost := 0.0   # of the castle's life, by this wave's swarm
 var bucket := -1.0
 var bucket_t := -1.0
 var T_SIEGE: Dictionary
@@ -71,8 +72,15 @@ func floor_at(mi: int, w: int) -> float:
 	return 0.75 + 0.75 * clampf((w - 1) / float(maxi(1, Wv - 1)), 0.0, 1.0)
 
 func is_surge(mi: int, w: int) -> bool:
-	if not on() or w < SURGE.from or w % int(SURGE.every) != 0: return false
+	if not on() or w < SURGE.from or w % int(SURGE.every) != 0 or _swarm_comes(mi, w): return false
 	return w < W.waves_of(mi) and not W.is_boss_wave(mi, w) and W.mid_boss(mi, w) == null and not W.dread.is_wave(mi, w)
+
+func _swarm() -> Variant:
+	var G := FoeMath.sys("Game")
+	return G.get("swarm") if G else null
+func _swarm_comes(mi: int, w: int) -> bool:   # Game.swarm: that wave has its own great rush
+	var S: Variant = _swarm()
+	return S != null and S.comes(mi, w)
 
 func wave_k(mi: int, w: int) -> float: return surge_k() if is_surge(mi, w) else 1.0
 func surge_k() -> float: return clampf(SURGE.k - 0.25 * log(maxf(1.0, P / 8.0)) / log(2.0), 1.25, SURGE.k)
@@ -107,7 +115,7 @@ var _ks := 1.0; var _ks_key := Vector3(-1, -1, -1)
 func level() -> int: return roundi(log(P) / log(1.5))
 
 func start_wave(d: Dictionary) -> void:
-	hurt = 0.0; reached = 0; near = 0; close = 0; relief = false; charges = 0; charge_t = 0.0; wd = d; stood = false; stand = 0.0; dep_s = 0.0; dep_n = 0
+	hurt = 0.0; reached = 0; near = 0; close = 0; relief = false; charges = 0; charge_t = 0.0; wd = d; stood = false; stand = 0.0; dep_s = 0.0; dep_n = 0; swarm_lost = 0.0
 	sent = 0
 	for g in d.get("groups", []): sent += int(g.count)
 	var b := _b()
@@ -117,7 +125,7 @@ func start_wave(d: Dictionary) -> void:
 ## How deep foes get before they fall (0 = edge of the field, 1 = the outer wall).
 func on_death(e: Foe) -> void:
 	var b := _b()
-	if not on() or e.boss or e.warlord or e.brute or b.state != "wave": return
+	if not on() or e.boss or e.warlord or e.brute or e.swarm or e.lead or b.state != "wave": return
 	var oR: float = b.castle().outer_r()
 	var r := Vector2(e.x, e.z).length()
 	var play_r: float = KsData.table("play").r
@@ -164,11 +172,11 @@ func hit(e: Foe, dmg: float) -> void:
 		relief = true
 		for sp in b.spawners:
 			if not sp.get("boss") and not sp.get("warlord") and sp.left > 1: sp.left = ceili(sp.left * 0.5)
-		P = clampf(P * 0.8, SIEGE_MIN, SIEGE_MAX); hold = 2
+		if b.gate + swarm_lost * b.gate_max < b.gate_max * 0.42: P = clampf(P * 0.8, SIEGE_MIN, SIEGE_MAX); hold = 2   # (what a swarm broke is not held against him)
 
 func charge_check(dt: float) -> void:
 	var b := _b()
-	if wd.is_empty() or wd.get("boss") != null or b.wave < CHARGE.fromWave or b.free: return
+	if wd.is_empty() or wd.get("boss") != null or b.wave < CHARGE.fromWave or b.free or _swarm_comes(b.map_idx, b.wave): return
 	var max_n := 2 if (P >= CHARGE.twoAt or wd.get("surge", false)) else 1
 	if charges >= max_n: return
 	charge_t -= dt
@@ -240,7 +248,7 @@ func end_wave(bossy: bool) -> void:
 	var r := reached / n
 	var z := near / n
 	var c := close / n
-	var g: float = b.gate / maxf(1.0, b.gate_max)
+	var g: float = minf(1.0, b.gate / maxf(1.0, b.gate_max) + swarm_lost)
 	var lost := maxf(0.0, gate0 - g)
 	var surge: bool = wd.get("surge", false)
 	hurt = 0.0; reached = 0; near = 0; close = 0
