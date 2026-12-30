@@ -38,6 +38,7 @@ func _initialize() -> void:
 	var rest := 0
 	for c in L.coins: if c.st == 1: rest += 1
 	ok(rest > 0 and rest >= L.coins.size() - 4, "coins land and rest (%d/%d)" % [rest, L.coins.size()])
+	await process_frame   # (drawn once a frame, not in the step)
 	ok(L._coin_mm != null and L._coin_mm.visible_instance_count > 0, "coins drawn as a MultiMesh")
 	# the captain's magnet
 	var C: Node = root.get_node("Captain") if root.has_node("Captain") else null

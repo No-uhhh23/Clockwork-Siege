@@ -13,9 +13,9 @@ extends Node
 
 const HEADSHOT_K := 2.0
 const G_SHELL := 18.0
-## V6.2 PROJ_GLOW: the glow sprite riding each projectile kind [size, colour] (drawn with FX.imm_add, not for model looks)
-const PROJ_GLOW := {"pelota": [0.25, [1.2, 1.1, 0.9]], "orb": [0.5, [0.6, 2.2, 1.8]], "fireball": [0.4, [1.5, 0.75, 0.22]], "bullet": [0.32, [2.6, 1.8, 0.8]],
-	"pellet": [0.22, [2.6, 1.5, 0.5]], "talisman": [0.4, [2.2, 0.6, 0.4]], "void": [0.6, [1.8, 0.4, 3.4]], "blood": [0.45, [3.4, 0.2, 0.3]], "shard": [0.25, [1.2, 2.6, 3.4]],
+## V6.2 PROJ_GLOW: the glow sprite riding each projectile kind [size, colour] (drawn with FX.imm_add, not for model looks; the balls of KsBall glow by themselves)
+const PROJ_GLOW := {"pelota": [0.25, [1.2, 1.1, 0.9]], "bullet": [0.32, [2.6, 1.8, 0.8]],
+	"pellet": [0.22, [2.6, 1.5, 0.5]], "talisman": [0.4, [2.2, 0.6, 0.4]], "shard": [0.25, [1.2, 2.6, 3.4]],
 	"shardFrost": [0.28, [1.6, 2.8, 3.6]], "shardObs": [0.22, [2.6, 0.3, 0.2]], "shardStar": [0.3, [3.4, 3, 1.4]], "rocket": [0.5, [3, 1.4, 0.4]], "krocket": [1.4, [4, 1.8, 0.5]],
 	"bomb": [0.3, [2.4, 1.2, 0.3]], "bigshell": [0.3, [1.5, 0.8, 0.3]]}
 
@@ -66,6 +66,7 @@ func _ready() -> void:
 		var mt := KsData.model_meta("projectiles", k)
 		if mt.has("cap"): cap = int(mt.cap)
 		_mm[k] = {"cap": cap, "mmi": null}
+	_mm["zapball"] = {"cap": 300, "mmi": null}   # (drawn by KsBall's shader: it has no model)
 
 func _process(delta: float) -> void:
 	if auto_tick: update(delta)
@@ -1281,10 +1282,11 @@ func _mesh_for(k: String) -> Dictionary:
 	if not _mm.has(k): return {}
 	var M: Dictionary = _mm[k]
 	if M.mmi == null:
-		var ps := KsData.model("projectiles", k)
+		var ball: Array = KsBall.OF.get(k, [])   # balls of fire, lightning and so on live in a shader
+		var ps: PackedScene = KsData.model("projectiles", k) if ball.is_empty() else null
 		var src: Node = ps.instantiate() if ps else null
 		var mi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0] if src else null
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mi.mesh if mi else SphereMesh.new()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = KsBall.mesh(KsBall.mat(ball[0], ball[1], false)) if ball.size() else mi.mesh if mi else SphereMesh.new()
 		mm.instance_count = M.cap; mm.visible_instance_count = 0
 		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "proj_" + k
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.extra_cull_margin = 16384
