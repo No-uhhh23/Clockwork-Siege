@@ -1574,6 +1574,23 @@ func ghost(k: float) -> void:
 		m.set_shader_parameter("clear_r", 0.1); m.set_shader_parameter("fade", 0.0)
 		if k == 0.0: m.shader = SHADER
 
+## its own menu is open (Cam.show_menu): it stands whole on the screen, whoever is in it or behind it; false: as before again
+func show_whole(on: bool) -> void:
+	var m: Variant = model.get("mat"); var inside: bool = possessed and (branch != "A" or remote)
+	if on:
+		if (m and m.shader == INSIDE) or inside: see_through(false)
+	elif inside and m and m.shader == SHADER: see_through(true)
+
+var _tall := [null, 0.0]
+## how high its highest part stands (m): guns and flags rise well above topY
+func tall() -> float:
+	if model.is_empty() or not is_instance_valid(model.root): return 8.0
+	if _tall[0] != model.root:
+		var h := float(model.get("topY", 8.0))
+		for mi: MeshInstance3D in (model.root as Node3D).find_children("*", "MeshInstance3D", true, false): h = maxf(h, (mi.global_transform * mi.get_aabb()).end.y - y)
+		_tall = [model.root, h]
+	return _tall[1]
+
 var _reach := [null, 0.0]
 ## how far its walls and roofs stand out from its middle (m)
 func reach() -> float:

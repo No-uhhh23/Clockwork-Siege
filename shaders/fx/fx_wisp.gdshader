@@ -30,9 +30,10 @@ void vertex() {
 		vec3 eye = INV_VIEW_MATRIX[3].xyz - p; float dist = length(eye); eye /= max(dist, 1e-4);
 		vec3 s = cross(q - p, eye); float sl = length(s); s = sl > 1e-5 ? s / sl : side;
 		float w = r2.x * (0.45 + 2.6 * sqrt(t)) * (0.75 + 0.9 * (wn(m * 0.35 + seed, 31.0) + 0.5) * t);
-		p += s * UV.y * w;
+		float tip = smoothstep(0.0, 4.0 + 0.35 * L * t, m - 0.5 * L * t * t);   // the end he shot from: a fine point that wears away toward the target
+		p += s * UV.y * w * tip;
 		float on = smoothstep(0.02, 0.3, length(cross(d, eye)));   // seen end-on: nothing
-		float ends = smoothstep(0.0, 2.5, m) * (1.0 - smoothstep(L - 3.5, L - 0.8, m)) * smoothstep(3.0, 11.0, dist);
+		float ends = min(1.0, tip * 2.0) * (1.0 - smoothstep(L - 3.5, L - 0.8, m)) * smoothstep(3.0, 11.0, dist);
 		v_c = vec4(COLOR.rgb, r2.w * ends * mix(0.35, 1.0, on) * (1.0 - t) * (1.0 - t));
 		v_p = vec2(m + seed * 7.0, UV.y); v_t = t;
 		POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(p, 1.0));

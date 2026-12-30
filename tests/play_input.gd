@@ -58,7 +58,7 @@ func aim_from_tower(o) -> void:
 		var c: Vector3 = root.get_camera_3d().global_position
 		P.yaw = atan2(o.x - c.x, o.z - c.z); P.pitch = 0.0; await fr(3)
 func pick(n: int) -> void:   # a card: its number key
-	await secs(0.35); await key(str(n)); await secs(0.3)
+	await secs(0.6); await key(str(n)); await secs(0.3)   # (a tower's cards wait for the view)
 
 func _init() -> void:
 	await process_frame
@@ -84,7 +84,7 @@ func _init() -> void:
 	for pl in W.plots: pl.open = true
 	B.rights = 9
 	print("start: ", st(), " fps ", Engine.get_frames_per_second())
-	for n in ["castle", "towers", "barracks", "menus", "late", "fight"]:
+	for n in ["castle", "towers", "barracks", "menus", "restart", "late", "fight"]:
 		if want(n):
 			print(n); await call("t_" + n)
 	print("INPUT PASS" if fails == 0 else "INPUT FAIL (%d)" % fails)
@@ -200,6 +200,35 @@ func t_barracks() -> void:
 	if P.castle_in_leap(): await key("e"); await secs(0.4); ok(C.in_castle(), "tower to castle"); await key("e"); await secs(0.3)
 	else: await key("q"); await secs(0.3)
 	ok(C.ctl and P.active == null, "out again"); ok(await turns(), "view turns")
+
+## Backspace in a tower: asks, No keeps everything, Yes leads to the paths, and he sits in the new tower
+func t_restart() -> void:
+	var L: Node = root.get_node("Loot"); var pl = W.plots[0]
+	if pl.tower == null: await beside(pl); await key("e"); await pick(3)
+	await beside(pl); await key("e"); await secs(0.4); var t = pl.tower
+	ok(P.active == t, "in the tower"); await shot("restart_card")
+	for i in 6: await key("g"); await fr(3)
+	ok(t.enh >= 6, "six upgrades (G)")
+	var e0: int = t.enh; var g0: float = L.gold; var back: float = t.reset_value().gold; t.kills = 77
+	await key("BackSpace"); await secs(0.3); ok(U.choice_open and paused, "Backspace asks, the game waits"); await shot("restart_ask")
+	await key("BackSpace"); await key("1"); await key("Return"); await key("space"); await secs(0.3)
+	ok(U.choice_open and pl.tower == t and t.enh == e0, "Backspace again, 1, Enter or Space say nothing")
+	await key("Escape"); await secs(0.4)
+	ok(not U.choice_open and not paused and P.active == t and t.enh == e0 and L.gold == g0, "Esc: all as before, still in it"); ok(await turns(), "view turns")
+	await key("y"); await secs(0.2); ok(pl.tower == t and not U.choice_open, "Y alone does nothing")
+	await key("BackSpace"); await secs(0.3); await key("y"); await secs(0.5); ok(U.choice_open and pl.tower == t, "Y: the paths to choose from"); await shot("restart_paths")
+	await key("Escape"); await secs(0.4); ok(pl.tower == t and P.active == t and not paused, "Esc there: nothing lost either"); ok(await turns(), "view turns")
+	await key("BackSpace"); await secs(0.3); await key("y"); await secs(0.5); await pick(1); await secs(1.5)
+	ok(pl.tower != t and pl.tower.enh == 0 and pl.tower.kills == 0, "a path picked: a new tower")
+	ok(L.gold >= g0 + back - 1.0, "half its gold is back (%d)" % back)
+	ok(P.active == pl.tower and C.ctl != null and not paused, "and he is in it"); await shot("restart_new"); ok(await turns(), "view turns")
+	if P.active and P.active.branch == "A":   # leading a squad it works too
+		var a = pl.tower
+		await key("BackSpace"); await secs(0.3); await key("y"); await secs(0.5); await pick(2); await secs(1.5)
+		ok(pl.tower != a and P.active == pl.tower, "from the head of a squad too (%s)" % pl.tower.form); ok(await turns(), "view turns")
+	await key("q"); await secs(0.4); ok(P.active == null and C.ctl, "Q: out")
+	var n = pl.tower; await key("BackSpace"); await secs(0.2); ok(pl.tower == n and not U.choice_open, "on foot Backspace does nothing")
+	await beside(pl); await key("u"); await secs(0.3); await key("u"); await secs(0.2)
 
 func t_menus() -> void:
 	await stand(0, 40, 0, 80); await key("u"); await secs(0.3); ok(U.mode == "inventory", "U in the open: Upgrades & Gear")

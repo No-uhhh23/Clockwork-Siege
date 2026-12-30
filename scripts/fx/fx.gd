@@ -452,9 +452,9 @@ func ground_arc(pts: Array, col: Array, life := 0.09, width := 0.016, branch := 
 		ground_arc([ax, ay, az, mx, ay + 0.02, mz, mx + cos(a2) * L * 0.5, ay - 0.04, mz + sin(a2) * L * 0.5], _mul(col, 0.7), life * 0.85, width * 0.62, branch, gen + 1)
 
 ## batch 45: fade > 0 = the end narrows to a point and dims away; fin > 0 = the first share swells in from the muzzle
-func beam(ax: float, ay: float, az: float, bx: float, by: float, bz: float, width: float, col: Variant, life := 0.03, fade := 0.0, fin := 0.0) -> void:
+func beam(ax: float, ay: float, az: float, bx: float, by: float, bz: float, width: float, col: Variant, life := 0.03, fade := 0.0, fin := 0.0, tip := 0.0) -> void:   # tip: the end it is shot from closes to a point (FxRibbons.add)
 	var c := _c3(col)
-	if not (fade > 0) and not (fin > 0): rib.add([ax, ay, az, bx, by, bz], width, c, life, false, 0); return
+	if not (fade > 0) and not (fin > 0): rib.add([ax, ay, az, bx, by, bz], width, c, life, false, 0, null, null, tip); return
 	var S: Array = [0.0]
 	if fin > 0: S.append_array([fin * 0.5, fin])
 	if fade > 0:
@@ -463,7 +463,7 @@ func beam(ax: float, ay: float, az: float, bx: float, by: float, bz: float, widt
 	else: S.append(1.0)
 	var P: Array = []
 	for u in S: P.append_array([ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u])
-	rib.add(P, width, c, life, false, 0, null, {"S": S, "fade": fade, "fin": fin})
+	rib.add(P, width, c, life, false, 0, null, {"S": S, "fade": fade, "fin": fin}, tip)
 
 ## batch 38: one coil of light thrown forward from a point, swelling as it goes (the air a heavy round tears; not for beams: see beams)
 func beam_ring(ax: float, ay: float, az: float, bx: float, by: float, bz: float, r: float, col: Array, o := {}) -> void:
@@ -536,7 +536,7 @@ func bolt(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col:
 	var dd := maxf(d, 1e-6)
 	var pts := _jag([ax, ay, az, bx, by, bz], 3 if d < 5 else 4 if d < 22 or k < 0.7 else 5, 0.13)
 	var n := pts.size() / 3 - 1
-	rib.add(pts, wd * 0.5, _mul(c, 1.3), life, false, minf(0.12, d * 0.008))
+	rib.add(pts, wd * 0.5, _mul(c, 1.3), life, false, minf(0.12, d * 0.008), null, null, 0.0, minf(3.0, d * 0.25))
 	light(bx, by, bz, 4 + minf(6.0, d * 0.2), c, life, 0.9); light(ax, ay, az, 2.5, c, life, 0.6)   # batch 47: it lights what it strikes
 	for f in forks:
 		var i := 1 + randi() % maxi(1, n * 3 / 4)
@@ -554,7 +554,7 @@ func crackle(x: float, y: float, z: float, col: Array = [1.6, 2.4, 4.0], n := 5,
 	light(x, y, z, 2 + r, col, life, 0.7)
 
 func tracer(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Array = [3, 2.2, 1.2], width := 0.05, life := 0.07, taper := true) -> void:
-	rib.add([ax, ay, az, bx, by, bz], width, col, life, taper, 0)
+	rib.add([ax, ay, az, bx, by, bz], width, col, life, taper, 0, null, null, 1.0)   # (a flying round's steps: rib.trail)
 
 # ------------------------------------------------------------------------------------------------------------- composite effects
 ## the heart of an explosion: a few billows born white hot that swell, cool from the outside in and roll up as smoke

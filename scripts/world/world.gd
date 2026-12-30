@@ -1158,7 +1158,9 @@ func _prop_meshes(q: Dictionary, flora: bool) -> Array:
 	return out
 
 ## per frame: the meadow tile follows the view; foliage thins between the camera and what it looks at
-func _process(_dt: float) -> void:
+func _process(_dt: float) -> void: view_moved()
+
+func view_moved() -> void:   # (Cam calls it too: a tower's menu moves the view while time stands still)
 	if not built_ok or root == null:
 		return
 	var cam := get_viewport().get_camera_3d()

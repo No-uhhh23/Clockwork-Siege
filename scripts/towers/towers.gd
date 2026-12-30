@@ -29,6 +29,7 @@ func _ready() -> void:
 	black_sun = KsBlackSun.new(fxl)
 	chain_saw = KsChainSaw.new(fxl)
 	Bus.on("towerUpgraded", _on_upgraded)
+	Bus.on("waveStart", func(_a = null, _b = null, _c = null): for t in list: t.wave_kills = 0)   # (the card in the corner tells them, scripts/hud/tower_card.gd)
 
 ## V6.2 Battle.upgrade's onLand burst: once the new form stands, its column of light and a ring (a vow: its colours, a shower, a shake)
 func _on_upgraded(t = null, _lvl = null, _c = null) -> void:

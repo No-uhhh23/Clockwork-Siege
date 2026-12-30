@@ -13,10 +13,14 @@ var inside := 0.0        # 1 while he fights within the castle wall (a breach)
 var _was := false
 var _castle := false
 
+func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS   # (a tower's or the castle's menu stops time and shows them whole)
+
 func _process(dt: float) -> void:
+	var menu := Cam.menu_shown()
+	if get_tree().paused and not menu: return
 	var C: Node = get_parent(); var cam := get_viewport().get_camera_3d() if get_viewport() else null
 	var I: Variant = KsU.g(FoeMath.sys("Hud"), &"intro", null)
-	var on: bool = cam != null and (C.ctl or C.chase) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null)
+	var on: bool = cam != null and (C.ctl or C.chase) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null) and not menu
 	k = move_toward(k, 1.0 if on else 0.0, dt * FADE) if cam else 0.0
 	if k == 0.0 and not _was: return
 	_was = k > 0.0
