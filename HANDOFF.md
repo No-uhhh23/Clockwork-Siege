@@ -2013,10 +2013,12 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
 - **The hunt**: some foes leave the road for him, on foot or in the tower he sits in (which they claw), in swarms and, 1-3 leaders, in ordinary waves (6+ in realm 1, 3+ later; not in surges). Leaders rear
   for half a second, then ram: 22% of his health, answerable by dodge, guard or parry. Off the road a foe stands at `em_x/em_z` with `em_t` 0 and `em_d` 1e6 (a split child's burst place), which
   the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life), and tires at the wall or after 28 s (`TIRE`).
-  A foe under the gun he sits at can't be hit: after 7-11 s of clawing it runs on to the castle for good (`CLAW_T`), and no hunt outlasts 42 s, so every wave ends (`danger_play.gd --ends=150`).
+  Most guns can't point at a foe close under them: after 7-11 s of clawing it runs on to the castle for good (`CLAW_T`), and no hunt outlasts 42 s, so every wave ends (`danger_play.gd --ends=150`).
 - Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.
-- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without), realm 3 wave 34, five seeds: left to the towers 33-67% of the castle lost to the swarm, with overdrive 3-30%;
-  one long run still lost 66% with it. Wave 22: 2-44% against 0-13%. On foot 12-56%, his health down 0-100%. Realm 1 waves 9 and 14: 38-42%. Cost 0.12 ms a step, worst 1.3 ms. Side by side with the version before (surge_step, best of 5): 9.0 against 9.1 ms a step.
+- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without) after towers learned to hit foes off their road (off_road_test) and HOLD went 18 -> 50
+  for it. Castle lost to the swarm, realm 3 waves 22 and 34: left to the towers 37-49% on two seeds, 10-16% on a third; with overdrive 14-38%, 7-13%. Realm 1 wave 9: 45% / 35%. Single seeds vary
+  a lot; `k` evens it out over a run. Shots lead a running hunter (`drift()`, Combat.lead). Troops' archers (C++ lead) still miss foes off the road.
+  Cost 0.12 ms a step, worst 1.3 ms (measured before that change).
 - Tests: `tests/swarm_test.gd` (SWARM PASS; `--out=DIR` pictures).
 
 ## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")

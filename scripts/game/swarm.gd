@@ -15,7 +15,7 @@ extends RefCounted
 const EVERY := 5          # waves 4, 9, 14 ...: the one before a warlord's (19 and 24 are the Dread's: there it is 22)
 const FIRST := 9          # in the first realm
 const WARN := 3.0         # s between the horn and the first of them
-const HOLD := 18.0        # s of his own killing power that one swarm's life is worth, at k = 1
+const HOLD := 50.0        # s of his own killing power that one swarm's life is worth, at k = 1
 const MOST := 420         # foes on the field, about: past that they grow stronger instead of more
 const N := [70, 260]      # one swarm
 const SPEED := 5.2        # m/s
@@ -31,7 +31,7 @@ const HUNT_R := 26.0      # m: from how far they come for him
 const HUNT_R2 := 34.0     # the swarm's
 const HUNT_LOSE := 44.0
 const HUNT_T := 14.0      # s before one gives up
-const CLAW_T := 7.0       # s one claws at his tower: under the gun it can't be hit, so then it runs on to the castle, for good
+const CLAW_T := 7.0       # s one claws at his tower: close under the gun most can't point at it, so then it runs on to the castle, for good
 const TIRE := [28.0, 1.3, 2.0]   # a leader this old, or at the wall, takes so much more harm each half second, up to so much
 const HUNT_V := 4.6       # m/s at least
 const HUNT_V2 := 7.0      # the swarm's
@@ -185,7 +185,7 @@ func _beasts() -> Array:
 
 func _send(gates: Array) -> int:
 	var mi: int = Battle.map_idx; var w: int = Battle.wave; var wd: Dictionary = Battle.wave_data; var hpm := float(wd.get("hp_mul", 1.0))
-	var pool: float = power() * HOLD * k * (0.55 if _green() else 1.0) * (1.0 + 0.3 * front)
+	var pool: float = power() * HOLD * k * (0.2 if _green() else 1.0) * (1.0 + 0.3 * front)
 	var lk: float = Waves.lean_k()
 	var most := clampi(MOST - Enemies.list.size(), 60, N[1])
 	# quick ground beasts he has met: the biggest kinds of which the swarm still is a swarm
@@ -320,7 +320,7 @@ func _hunt(dt: float) -> void:
 		var ring := (fmod(e.hunt_r * 37.0, 1.0) * 2.0 - 1.0) * 1.35 * clampf((d - 5.0) / 9.0, 0.0, 1.0)   # they come round him from both sides, not in a file
 		var tx := dx * cos(ring) - dz * sin(ring); dz = dx * sin(ring) + dz * cos(ring); dx = tx
 		if e.blocker == null and e._sp > 0.05 and d > r:
-			var v: float = maxf(e._sp, (HUNT_V2 if e.swarm or e.lead else HUNT_V) * e.slow_mul); var ok := false
+			var v: float = maxf(e._sp, (HUNT_V2 if e.swarm or e.lead else HUNT_V) * e.slow_mul); var ok := false; h.v = Vector2.ZERO
 			if e.lead and not W[3]: v = _rush(e, h, d, v, dt)
 			e.dist += maxf(0.0, v - e._sp) * dt; v *= dt   # (the legs keep up)
 			for a: float in [0.0, 0.6, -0.6, 1.2, -1.2]:   # round what stands in the way
@@ -328,9 +328,11 @@ func _hunt(dt: float) -> void:
 				var ux := dx * cos(b) - dz * sin(b); var uz := dx * sin(b) + dz * cos(b)
 				if Nav.is_blocked(e.x + ux * 0.9, e.z + uz * 0.9) and not Nav.is_blocked(e.x, e.z) and d > (7.0 if W[3] else 4.0): continue
 				if Vector2(e.x + ux * v, e.z + uz * v).length() < oR + 0.4: continue
-				e.x += ux * v; e.z += uz * v; dx = ux; dz = uz; ok = true; break
+				e.x += ux * v; e.z += uz * v; h.v = Vector2(ux, uz) * (v / maxf(1e-4, dt)); h.d = d - r; dx = ux; dz = uz; ok = true; break
 			h.stuck = 0.0 if ok else h.stuck + dt
-		elif W[3] and d <= r + 0.6: claw += 1
+		else:
+			h.v = Vector2.ZERO
+			if W[3] and d <= r + 0.6: claw += 1
 		if W[3] and d < r + 2.5:
 			h.claw = h.get("claw", 0.0) + dt
 			if h.claw > CLAW_T + e.hunt_r * 4.0: _back(e); _cool[e] = INF; continue
@@ -363,6 +365,11 @@ func _rush(e: Foe, h: Dictionary, d: float, v: float, dt: float) -> float:
 func _fits(e: Foe) -> bool:
 	return e.alive and not (e.boss or e.warlord or e.brute or e.kite or e.train or e.at_wall or e.ignore_block or e.smoke) and e.size in ["XS", "S", "M"] and e.blocker == null \
 		and e.em_t >= e.em_d and e.fl_t <= 0.0 and e.hop_t <= 0.0 and e.id != Enemies.GOLD and not hunters.has(e) and e.s > e.path.ext_s and e.s < e.path.L - 4.0 and float(_cool.get(e, 0.0)) < e.age
+
+## how far a hunter runs on in t seconds: shots at it are led (Combat.lead)
+func drift(e: Foe, t: float) -> Vector2:
+	var h: Dictionary = hunters.get(e, {}); var v: Vector2 = h.get("v", Vector2.ZERO)
+	return (v * t * 0.95).limit_length(maxf(0.0, h.get("d", 0.0)))
 
 func _call_off() -> void:
 	for e: Foe in hunters.keys(): _back(e)
