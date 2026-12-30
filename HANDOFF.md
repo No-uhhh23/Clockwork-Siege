@@ -2185,7 +2185,7 @@ Noah: "make sure the camera pans over to the tower before I decide on the upgrad
   the keep's crosshair and scope go. Also in a foe's close-up. `Hud.menu_over` hides the threat arrows. Anything new that hangs on the camera or marks where he looks must do the same.
 - `Cam.view_off()`: true from the opening until the view is home (not in a foe's close-up). Meanwhile nothing shoots (`Captain._hush`, Possess, Keep): the trigger counts as let go,
   a drawn spear is lowered, a half-made salvo lock forgotten. Aim stays held. If the button is still down when the view is home, he fires on; else he is still.
-  Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep` (real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
+  Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep|nest` (nest: shoulder rockets due after his body was swapped in a pause; any SCRIPT ERROR is a fail; real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
 - GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
 - Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
 
@@ -2264,6 +2264,19 @@ sending it out of their middle." It was Boss Run's far shell: one orange streak 
   damage are the old ones (every 2.6 s, 1 s ring, 3.6 m, 34%): a captain who keeps away without dodging was hit by 296 of 448, before 309 of 482. Bosses that only strike close in the campaign (the Long Shadow, Rokurokubi, Kanehebi, Hour Bell...) still throw nothing there.
 - Models: tools/models/build_boss_shots.js -> assets/models/boss_shots (1 MB); warmed with their boss (KsWarm._shot). They are MultiMeshes of one, so they use the towers' shots' shader.
 - Test and pictures: tests/boss_shots_test.gd (`-- --out=DIR` under vulkan: a row a boss).
+
+## Balls of fire and lightning (Dec 30, 2026, thread "Make automatons throw real fire and lightning")
+- Noah: a thrown fire ball "should be a ball of real looking fire", an electric one "a raging ball of thunder bolts" (they were smooth, shiny balls).
+- `KsBall` (scripts/fx/fx_ball.gd) + `shaders/fx/fx_ball.gdshader(inc)`: fireball, orb (spirit fire), zapball (lightning), void, blood. Combat draws them as before, one MultiMesh a kind
+  (`Combat._mesh_for`), but the mesh is a quad and the shader makes the ball from its transform alone: place, size, +Z = flight (the tail). No model, no glow sprite, no C++ change.
+  The colours of fire are the shared `ks_flame.gdshaderinc` (the towers' flames use it too): change the look of fire there, once.
+- Lightning is a `look` on an orb: the Vow of Ball Lightning (`Units.unit_shoot`, "zapball"). A new kind of ball: a row in `KsBall.OF` and a school in the shader.
+- In the hands: the pilot's two (`CapPA.PX`, the modelled flame is hidden; they shrink while he aims, or they hide the foe: tests/pilot_view.gd) and the squads'
+  (`KsHordeMesh.hands`: one extra draw a kind, fed the very rows the near bodies are drawn with, so no man is looped over). Where they sit: data/hand_balls.json, made by
+  `tools/models/hand_balls.gd`: run it again after re-exporting any mage or spell automaton. Far bodies keep the modelled flame.
+- Scraps of flame thrown off a flying ball stream back along its way (fx_billboard.gdshaderinc, FX_FIRE); they used to stand upright like a row of candles.
+- `assets/fx/flow.png` (tools/fx/fx_tex.py flow) repeats; the shader's clock wraps at 64 s, so scrolling speeds must be whole multiples of 1/64.
+- Test: tests/balls_test.gd (`--cost` under vulkan: 40 near balls add about 15% to a frame of the software renderer; not timed on the RTX 3060 Ti).
 
 ## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
 A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.

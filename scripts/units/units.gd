@@ -979,7 +979,7 @@ func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 			var a: Vector3 = CB.lead(tg, mx, my, mz, speed)
 			var off := (i - (n - 1) / 2.0) * 0.9 if n > 1 else 0.0
 			var hom: bool = R0.get("homing") or ball
-			var p: Object = CB.fire({"kind": proj, "x": mx, "y": my, "z": mz, "tx": a.x + cy * off, "ty": a.y, "tz": a.z - sy * off, "target": tg if hom else null,
+			var p: Object = CB.fire({"kind": proj, "look": "zapball" if ball else "", "x": mx, "y": my, "z": mz, "tx": a.x + cy * off, "ty": a.y, "tz": a.z - sy * off, "target": tg if hom else null,
 				"homing": float(R0.get("homing", 0)) if R0.get("homing") else (6.0 if ball else 0.0), "speed": speed, "dmg": d, "dtype": str(R0.get("dtype", "pierce")), "src": t,
 				"pierce": int(R0.get("pierce", 1)), "splash": float(R0.get("splash", 0)), "splash_frac": float(R0.get("splashFrac", 1)), "st": pst, "crit": R0.get("crit"), "spread": float(R0.get("spread", 0)),
 				"fx": {"burn": fx.get("unitShotBurn"), "explodeHit": fx.get("unitShotExplode"), "fireField": fx.get("unitFireField"), "rocketBoom": fx.get("unitBigBoom")},
@@ -1151,7 +1151,10 @@ func _kind(k: String) -> KsHordeMesh:
 	var E := _E()
 	var mesh: Mesh = E._load_mesh("units", k) if E else null
 	var H: KsHordeMesh = KsHordeMesh.new(root3d, k, mesh, _mat_big if k == "colossus" else _mat) if mesh else null
-	if H: H.casts = _casts(k)
+	if H:
+		H.casts = _casts(k)
+		var balls := KsBall.squad(k)
+		if balls: H.hold(root3d, k, balls, KsBall.squad_mat(k))
 	_kinds[k] = H
 	return H
 
