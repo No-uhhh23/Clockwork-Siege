@@ -25,7 +25,7 @@ void vertex() {
 	d -= eye * dot(d, eye); up -= eye * dot(up, eye);
 	float k = clamp(length(d), 0.0, 1.0) * (1.0 - held);
 	vec2 ax = mix(up.xy, -d.xy, smoothstep(0.12, 0.6, k)); ax = length(ax) > 1e-3 ? normalize(ax) : vec2(0.0, 1.0);
-	len = mix(1.5, school == 2 ? 2.4 : 3.6, k);
+	len = mix(1.5, school == 2 ? 2.4 : 3.1, k);
 	p = vec2(q.x * 4.4, mix(-2.1, len + 0.9, q.y + 0.5));
 	seed = fract(vec2(dot(c, vec3(0.031, 0.047, 0.023)), dot(c, vec3(-0.027, 0.019, 0.041))));   // its place, not its number: a shot that dies must not change its neighbours
 	near = smoothstep(0.25, 0.9, -cv.z);
@@ -54,9 +54,9 @@ vec2 fire(float dark) {
 	float wide = mix(1.18, 0.72, u), sheath = 1.0 - (p.y > 0.0 ? abs(x) / wide : length(vec2(x, p.y)) / 1.18);
 	float tail = sheath * (1.25 - 0.55 * u) + (lick * 0.62 + fine * 0.38 - 0.56) * (1.0 + 1.7 * u) - u * u * 0.75;
 	// the ball: its skin bulges toward the eye and rolls, dark cooler seams between bright veins, and flares break out of its rim
-	float ball = smoothstep(1.0, 0.72, r0 + (n - 0.5) * 0.55); vec2 b = p * (0.5 + 0.5 * min(1.0, r0 * r0)) + push * 0.55;
+	float ball = smoothstep(1.06, 0.80, r0 + (n - 0.5) * 0.42); vec2 b = p * (0.5 + 0.5 * min(1.0, r0 * r0)) + push * 0.55;
 	float g = texture(flow_tex, b * 0.19 + seed.yx + vec2(now * 0.0625, -now * 0.25)).g, g2 = texture(flow_tex, b * 0.40 - seed + vec2(-now * 0.125, -now * 0.4375)).r, g3 = texture(flow_tex, b * 0.62 + seed + vec2(0.0, -now * 0.625)).g;
-	float skin = (g * 0.62 + g2 * 0.42 + g3 * 0.22 - dark) * 1.35 - r0 * r0 * 0.16;
+	float skin = (g * 0.62 + g2 * 0.42 + g3 * 0.22 - dark) * 1.35 - r0 * r0 * 0.20 + 0.24 * exp(-r0 * r0 * 3.0);
 	float hot = tail * 0.74 - 0.20 * u + (fine - 0.5) * 0.45 - 0.02;
 	return vec2(max(smoothstep(0.0, 0.14, tail) * smoothstep(1.12, 0.8, u), ball), clamp(mix(hot, max(skin, hot * 0.35), ball), 0.0, 1.0));
 }

@@ -7,7 +7,7 @@ extends RefCounted
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
 
 ## Combat's kind (or look) -> [what the shader draws, the ball's radius at scale 1]
-const OF := {"fireball": [0, 0.25], "orb": [1, 0.22], "zapball": [2, 0.27], "void": [3, 0.25], "blood": [4, 0.17]}
+const OF := {"fireball": [0, 0.28], "orb": [1, 0.22], "zapball": [2, 0.27], "void": [3, 0.25], "blood": [4, 0.17]}
 const HAND := {"fire": 0, "spirit": 1, "storm": 2, "void": 3}
 
 static var _mats := {}
