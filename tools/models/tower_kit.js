@@ -179,10 +179,15 @@
     try { return f(); } finally { HD.enable(false); HD.tw = null; for (const k in old) Object.assign(X[k], old[k]); } };
   const meshOf = (B, name, ao) => { const g = B.geometry(true); HD.bakeAO(g, { dist: ao }); const m = KX.fromGeo(g, name); return [m, g.attributes.position.count / 3]; };
   const strip = (o) => { const r = {}; for (const k in o) { if (o[k] instanceof MB) continue; r[k] = o[k]; } return r; };
+  // the bases by form, and how much taller a vow's body stands (V6.2 raised the deck a little at tier 4)
+  TW.bases = () => TW._bases || (TW._bases = Object.assign({}, ...Object.keys(TW.files).filter(n => n.startsWith('bases_')).map(n => TW.files[n](TW))));
+  TW.SY = { A: 1.077, B: 1.07, C: 1.085 };
   TW.build = async (kind, id, opt) => {
     const T = THREE, tris = {}, root = new T.Object3D(); root.name = id;
     const put = (B, name, to, ao = 0.7) => { if (!B || !B.count()) return null; const [m, n] = meshOf(B, name, ao); tris[name] = n; to.add(m); return m; };
     if (kind === 'body') { const br = id[5], tier = +id[6], pal = X.PALETTE[br], B = new MB(); run(opt.tol * (tier < 3 ? 1.1 : 1.35), pal.gi, () => TW.files['body_' + br](B, X.pm(pal), tier, TW)); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
+    // a form's own base (bases_*.js), from the ground to the deck its top stands on; its vows wear it too, stretched to their height by the game
+    if (kind === 'base') { const f = X.TOWERS[id], pal = paletteOf(id, null), B = new MB(); run(opt.tol * (f.tier < 3 ? 1.1 : 1.35), pal.gi, () => { const M = X.pm(pal); TW.bases()[id](TW.files._base(TW, B, M, f)); }); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
     if (kind === 'dress') { const M = X.pm(X.PALETTE.C); HD.towerKit(new MB(), M, false, {}); let R; run(opt.tol, X.PALETTE.C.gi, () => { R = TW.files.dress(M, TW); }); for (const n in R) put(R[n], n, root, 0.4); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
     const vow = kind === 'vow' ? id : null, form = vow ? X.VOWS[vow].form : id, f = X.TOWERS[form], pal = paletteOf(form, vow), tier = vow ? 4 : f.tier;
     // V6.2's own tower first: where everything sits (mount, muzzles, eye, heights) is its word
@@ -211,7 +216,7 @@
     if (opt.clear && S) note += TW.clearance(shared ? c.formHead : head, shared ? c.formGun : gun, mount, o62, S);
     const near = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     { const m2 = (out.muzzles || []).map(m => [m[0], m[1], m[2] - pz]); if (!vow && hdForm && !near(m2.map(m => m.map(v => +v.toFixed(3))), o62.muzzles.map(m => m.map(v => +v.toFixed(3))))) note += `MUZZLES MOVED: ${JSON.stringify(m2)} but V6.2 has ${JSON.stringify(o62.muzzles)}`; }
-    delete o62.mount; const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { body: f.br + tier, gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form;
+    delete o62.mount; const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form;
     return { glb: await KX.glb(root), tris, stats: HD.stats, meta, note };
   };
   // how much of the head the gun passes through on its full swing (cells of 6 cm), for the shapes as redesigned
