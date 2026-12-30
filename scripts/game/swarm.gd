@@ -23,6 +23,7 @@ const WINDOW := 4.5       # s from its first foe to its last
 const FRONTS := 3         # how often more may follow when the front melts
 const NEAR := 12.0        # m from the outer wall: they are "at the gates"
 const OD_SOFT := 2.5     # so much more harm the swarm takes, from all he has, while an overdrive runs: that is what breaks it
+const OD_SOFT_1 := 7.0   # the first swarms: his towers are small yet, and this is where he learns it
 const MEND := 0.5
 const PAY_MIN := 40
 const PAY := 0.25         # of the last wave's gold, for breaking it
@@ -38,10 +39,11 @@ const TIRE_ALL := [40.0, 1.12, 15.0]   # and so does every one of the swarm in t
 const HUNT_V := 4.6       # m/s at least
 const HUNT_V2 := 8.0      # the swarm's
 const RUSH := [18.0, 13.0, 1.3, 4.0]   # a leader within so many m rears, then throws itself at him: m/s, s, s between
+const RING := [11.0, 9.5, 4.5, 0.35]   # first the leaders run round him, so many m off, at m/s, for s at most, to cut him off from the castle and both sides; then they rush one after another, s apart
 const LEAD := 350.0       # life of a leader in his own bare blows (Captain.dmg_base): some 5 s of his fire; they come for him and nothing else
 const LEAD_SC := 1.55
-const BLOW := 0.07         # of his health, before his armour: what a blow of the swarm's is worth at least
-const RAM := 0.22         # and of a leader that runs into him
+const BLOW := 0.045         # of his health, before his armour: what a blow of the swarm's is worth at least
+const RAM := 0.18         # and of a leader that runs into him
 const TOWER_K := 0.035    # of a tower's life a second, with a crowd clawing at it
 
 var on := true            # tests compare battles without it
@@ -65,12 +67,14 @@ var _ring: Array[float] = []
 var _best := 0.0          # the most a second over 6 s, in this wave and (a little less) the ones before
 var _tick := 0.0
 var _tire := 0.0
+var od_friend := 0.0      # Battle.total_time until which the other captain's overdrive runs
 var _soft := {}           # Foe: true, while an overdrive runs
 var _gold0 := 0.0
 var _earned := 0.0
 var _fell := 0
 var hunters := {}         # Foe: {s, t, stuck, cd}
 var _cool := {}           # Foe: when it may hunt again
+var _behind := 0.0
 var _scan := 0.0
 var _claw := 0.0
 var _beacon := 0.0
@@ -85,10 +89,11 @@ func _init() -> void:
 	Bus.on("waveClear", func(_a = null, _b = null, _c = null):
 		if up: _broken()
 		_earned = _gold() - _gold0; _clear())
+	Bus.on("overdrive", func(_t = null, _k = null, _c = null): if KsNet.co: KsNet.co.ask("od", [Possess.od_t]))   # (a friend's breaks it too)
 	Bus.on("foeDeath", func(e = null, _s = null, _c = null): if e is Foe: _died(e))
 
 func _clear() -> void:
-	hunters.clear(); _cool.clear(); _soft.clear(); up = false; front = 0; sent = 0; left = 0; at_gates = 0; _due = -1.0; _due_h = -1.0; _ring.clear(); _killed = 0.0; _sec = 0.0
+	hunters.clear(); _cool.clear(); _behind = 0.0; od_friend = 0.0; _soft.clear(); up = false; front = 0; sent = 0; left = 0; at_gates = 0; _due = -1.0; _due_h = -1.0; _ring.clear(); _killed = 0.0; _sec = 0.0
 
 func _gold() -> float: return float(Battle.stats.get("gold", 0.0))
 func _live() -> bool: return on and Battle.active and not Battle.attract and KsNet.rival == null and not KsNet.mirror() and (Battle.sword_start or ask)
@@ -226,11 +231,12 @@ func _leaders(d: Dictionary, n: int, gate: int, t: float, sw: bool) -> int:
 
 ## while an overdrive runs the swarm breaks under everything he has
 func _soften() -> void:
-	var run: bool = up and Possess.od_t > 0.0
+	var run: bool = up and (Possess.od_t > 0.0 or Battle.total_time < od_friend or (_green() and _soft.size() > 0));   # (the first ones never get over it)
+	var k_od := OD_SOFT_1 if _green() else OD_SOFT
 	if run:
-		for e: Foe in Enemies.list: if e.swarm and not _soft.has(e): _soft[e] = true; e.dmg_taken_mul *= OD_SOFT
+		for e: Foe in Enemies.list: if e.swarm and not _soft.has(e): _soft[e] = true; e.dmg_taken_mul *= k_od
 	elif _soft.size():
-		for e: Foe in _soft: e.dmg_taken_mul /= OD_SOFT
+		for e: Foe in _soft: e.dmg_taken_mul /= k_od
 		_soft.clear()
 
 ## in the waves between, one to three such hunters come alone, in mid-wave
@@ -274,7 +280,7 @@ func _dust() -> void:
 ## the castle groans but does not fall to one swarm alone: the more of it they broke, the slower they break the rest
 func spare() -> float:
 	var full := 0.15 if _green() else 0.32
-	return clampf(1.0 - (lost - full) / 0.3, 0.08, 1.0)
+	return clampf(1.0 - (lost - full) / 0.3, 0.08, 1.0) * (1.0 if _soft.is_empty() else 0.2 if _green() else 0.7)   # (under an overdrive they falter)
 
 func _broken() -> void:
 	up = false
@@ -293,7 +299,7 @@ func _broken() -> void:
 ## what a foe's blow at him does (CapBlock): a swarm's small beasts would else be scratches to a grown captain
 func blow(e: Object, dmg: float) -> float:
 	if not (e is Foe and (e.swarm or e.lead)): return dmg
-	var b: float = Captain.hp_max * BLOW * (1.7 if e.lead else 1.0)
+	var b: float = Captain.hp_max * BLOW * (1.7 if e.lead else 1.0) / (1.0 + Captain.block.held.size() / 17.0)   # (held by many he still has some seconds to break out)
 	return clampf(dmg, b, b * 2.0)
 
 func _want() -> Variant:   # where he can be come at: [x, z, how near they get, the tower]
@@ -313,7 +319,7 @@ func _hunt(dt: float) -> void:
 	_scan -= dt
 	if _scan <= 0.0 and (Battle.wave > 3 or Battle.map_idx > 0):
 		_scan = 0.3
-		var cap := (4 if W[3] else roundi(4.0 + 7.0 * heat)) + ((18 if W[3] else roundi(26.0 + 14.0 * heat)) if up else 0)
+		var cap := (4 if W[3] else roundi(4.0 + 7.0 * heat)) + ((18 if W[3] else roundi(18.0 + 10.0 * heat)) if up else 0)
 		if hunters.size() < cap:
 			for e: Foe in Enemies.in_radius(W[0], W[1], HUNT_R2):
 				if hunters.size() >= cap: break
@@ -336,7 +342,12 @@ func _hunt(dt: float) -> void:
 		var tx := dx * cos(ring) - dz * sin(ring); dz = dx * sin(ring) + dz * cos(ring); dx = tx
 		if e.blocker == null and e._sp > 0.05 and d > r:
 			var v: float = maxf(e._sp, (HUNT_V2 if e.swarm or e.lead else HUNT_V) * e.slow_mul); var ok := false; h.v = Vector2.ZERO
-			if e.lead and not W[3]: v = _rush(e, h, d, v, dt)
+			if e.lead and not W[3]:
+				var go: Variant = _circle(e, h, d, dt)
+				if go is Vector2: v = maxf(v, RING[1] * e.slow_mul); dx = go.x; dz = go.y
+				else:
+					v = _rush(e, h, d, v, dt)
+					if v > HUNT_V2 * 1.2: dx = W[0] - e.x; dz = W[1] - e.z; var l0 := maxf(1e-4, sqrt(dx * dx + dz * dz)); dx /= l0; dz /= l0   # (a rush goes straight)
 			e.dist += maxf(0.0, v - e._sp) * dt; v *= dt   # (the legs keep up)
 			for a: float in [0.0, 0.6, -0.6, 1.2, -1.2]:   # round what stands in the way
 				var b: float = a if e.hunt_r * 100.0 - floorf(e.hunt_r * 100.0) < 0.5 else -a
@@ -345,6 +356,7 @@ func _hunt(dt: float) -> void:
 				if Vector2(e.x + ux * v, e.z + uz * v).length() < oR + 0.4: continue
 				e.x += ux * v; e.z += uz * v; h.v = Vector2(ux, uz) * (v / maxf(1e-4, dt)); h.d = d - r; dx = ux; dz = uz; ok = true; break
 			h.stuck = 0.0 if ok else h.stuck + dt
+			if not ok and h.has("ct"): h.ct = INF; h.stuck = 0.0   # (no way round: then from here)
 		else:
 			h.v = Vector2.ZERO
 			if W[3] and d <= r + 0.6: claw += 1
@@ -364,6 +376,25 @@ func _hunt(dt: float) -> void:
 		for e: Foe in hunters:
 			if e.alive and randf() < 0.4 and Vector2(e.x - W[0], e.z - W[1]).length() < W[2] + e._rad * e.scale * 0.7 + 0.6: Enemies.attack_move(e)
 
+## a leader's place in the ring round him, and the way there (null: it stands there, or has taken long enough). The first of them comes between him and the
+## castle, the next to either side, so that whoever backs away backs into one
+func _circle(e: Foe, h: Dictionary, d: float, dt: float) -> Variant:
+	if h.get("rush", 0.0) > 0.0 or h.has("rear") or d > HUNT_R: return null
+	if not h.has("ct"):
+		h.ct = 0.0; var used := {}
+		for o: Foe in hunters: if o.lead and hunters[o].has("slot"): used[hunters[o].slot] = true
+		h.slot = 0
+		while used.has(h.slot): h.slot += 1
+	h.ct += dt
+	if h.ct > RING[2]: return null
+	var a := atan2(e.x - Captain.x, e.z - Captain.z)
+	var want: float = atan2(-Captain.x, -Captain.z) + ceilf(h.slot * 0.5) * (1.1 if h.slot % 2 else -1.1)
+	var off := wrapf(want - a, -PI, PI)
+	if absf(off) < 0.4 and d < RING[0] + 4.0:
+		h.ct = INF; h.hold = RING[3] * (h.slot % 5); return null
+	a += clampf(off, -0.7, 0.7); var R: float = maxf(RING[0], d - 5.0) if absf(off) > 0.5 else RING[0]
+	return Vector2(Captain.x + sin(a) * R - e.x, Captain.z + cos(a) * R - e.z).normalized()
+
 ## a leader's rush: it rears for half a second (that is his to see and dodge), then comes faster than he can back away
 func _rush(e: Foe, h: Dictionary, d: float, v: float, dt: float) -> float:
 	var q: float = h.get("rush", 0.0) - dt
@@ -372,9 +403,12 @@ func _rush(e: Foe, h: Dictionary, d: float, v: float, dt: float) -> float:
 	if q > 0.0: return v
 	if q > -0.5:
 		if d > RUSH[0]: h.rush = 0.0; return v
-		if not h.has("rear"): h.rear = true; KsU.sfx("tele", {"x": e.x, "z": e.z, "possessed": true}); KsU.fx(&"glow", [e.x, e.y + 1.6, e.z, 2.4, [4, 2.2, 0.8], 0.3])
+		if not h.has("rear"):
+			h.rear = true; KsU.sfx("tele", {"x": e.x, "z": e.z, "possessed": true}); KsU.fx(&"glow", [e.x, e.y + 1.6, e.z, 2.4, [4, 2.2, 0.8], 0.3])
+			if KsNet.co == null and Vector2(e.x - Captain.x, e.z - Captain.z).normalized().dot(Vector2(sin(Captain.cam_yaw), cos(Captain.cam_yaw))) < 0.1 and Battle.total_time > _behind: _behind = Battle.total_time + 9.0; Bus.emit("behind")
+		if h.get("hold", 0.0) > 0.0: h.hold -= dt; h.rush = -0.001   # (they come one after another: each can be dodged)
 		e.rear_t = maxf(e.rear_t, 0.9); return 0.0
-	h.erase("rear"); h.rush = RUSH[2] + RUSH[3]
+	h.erase("rear"); h.erase("ct"); h.erase("slot"); h.rush = RUSH[2] + RUSH[3]
 	return RUSH[1] * e.slow_mul
 
 func _fits(e: Foe) -> bool:

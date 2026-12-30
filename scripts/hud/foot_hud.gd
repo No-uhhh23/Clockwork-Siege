@@ -147,7 +147,7 @@ func update(dt: float) -> void:
 	queue_redraw()
 	# level badge
 	var xp := float(Save.data.get("capXp", 0))
-	var hk := "%d:%s" % [roundi(xp), str(Save.data.gear.slots.values().map(func(q): return [q.get("u", 0), q.get("tok", 0)]))]
+	var hk := "%d:%s" % [roundi(xp), str(Save.data.gear.slots.values().map(func(q): return [q.get("u", 0), q.get("tok", 0), q.get("r", -1)]))]
 	if _k.get("lv") != hk:
 		_k.lv = hk
 		var LI: Dictionary = UI.cap_level(xp)

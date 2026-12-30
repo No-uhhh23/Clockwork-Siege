@@ -196,6 +196,9 @@ static func wire(H: Node) -> void:
 		if _attract(): return
 		H.banner("", "Swarm broken", "+%d gold · the masons are at the wall" % int(g) if int(g) > 0 else "The masons are at the wall", "asc")
 		_sfx("drum"))
+	on.call("behind", func(_a, _b, _c):
+		if _attract(): return
+		H.tell("Behind you!", "warn"))
 	on.call("hunters", func(_a, _b, _c):
 		if _attract(): return
 		H.tell("Hunters · they come for you, not the castle", "warn"); _sfx("hornConch"))
