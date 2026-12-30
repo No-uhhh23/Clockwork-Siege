@@ -40,7 +40,7 @@ func _init() -> void:
 	name = "FPV"   # wear() gives it his arms
 
 ## his arms, dressed as his armour is (tools/models/captain/fpv.js); tiers with the same sleeves and guards share a pair
-const ARMS := [0, 0, 2, 2, 4, 5, 5, 7, 7, 9, 10, 11, 12]
+const ARMS := [0, 2, 2, 3, 4, 5, 5, 7, 7, 9, 10, 11, 12]
 static func arms_for(tier: int) -> String: return "arms%d" % ARMS[clampi(tier, 0, 12)]
 func wear(tier: int) -> void:
 	var id := arms_for(tier)

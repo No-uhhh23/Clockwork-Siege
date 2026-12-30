@@ -52,6 +52,44 @@ static func portrait_id(C) -> String:
 	if C == null: return "t0:w0"
 	return "%s:%s" % [C._look_key if C._look_key != "" else "t%d" % STAGE_LOOK[clampi(C.stage, 0, 10)], C.arms.weapon_id()]
 
+## his gear's tiers [armour, helmet, boots, banner] as a look's name, and back: "t3" when all agree, else "t3-1-2-0"
+static func look_id(T: Array) -> String:
+	return "t%d" % T[0] if T[1] == T[0] and T[2] == T[0] and T[3] == T[0] else "t%d-%d-%d-%d" % T
+static func look_tiers(id: String) -> Array[int]:
+	var o: Array[int] = []
+	for p in id.trim_prefix("t").split("-"): o.append(clampi(p.to_int(), 0, 12))
+	while o.size() < 4: o.append(o[0])
+	return o
+
+## Each look is four meshes on one skeleton (body, head, legs, banner: tools/models/captain/build.js). Put the piece of another tier in
+## place of this one's; its skin finds the bones by name, so it follows this body.
+func _swap_piece(part: String, t: int, sk: Skeleton3D, own: Dictionary) -> void:
+	var old := sk.get_node_or_null(part) as MeshInstance3D
+	if old: sk.remove_child(old); old.queue_free()
+	var got := _get_model("looks", "t%d" % t)
+	if got[0] == null: return
+	var from: Skeleton3D = got[0].get_node("g/Skeleton3D")
+	var mi := from.get_node_or_null(part) as MeshInstance3D
+	if mi:
+		var sn: Skin = mi.skin.duplicate()   # its joints, looked up on this body
+		for i in sn.get_bind_count():
+			var n := String(sn.get_bind_name(i))
+			if n == "": n = from.get_bone_name(sn.get_bind_bone(i))
+			# (a body without a banner has no joint for one)
+			if part == "banner" and n.begins_with("hangs.ban") and sk.find_bone(n) < 0:
+				var b := from.find_bone(n)
+				sk.add_bone(n)
+				var k := sk.find_bone(n)
+				sk.set_bone_parent(k, sk.find_bone(from.get_bone_name(from.get_bone_parent(b))))
+				sk.set_bone_rest(k, from.get_bone_rest(b)); sk.reset_bone_pose(k)
+			sn.set_bind_name(i, n if sk.find_bone(n) >= 0 else "hips")   # (a joint only the other body has, a plate or the cape: none of this piece hangs on it)
+		mi.owner = null; from.remove_child(mi); mi.name = part
+		if part == "banner":   # as far off his back as this body's armour and cape need
+			var dz := float(own.get("ban", 0.0)) - float(got[1].get("ban", 0.0))
+			for i in sn.get_bind_count(): sn.set_bind_pose(i, sn.get_bind_pose(i) * Transform3D(Basis(), Vector3(0, 0, dz)))
+		sk.add_child(mi); mi.skin = sn; mi.skeleton = NodePath("..")
+	got[0].free()
+
 ## a model and its notes: [node, meta]; from from_dir when a test has put one there
 static func _get_model(cat: String, id: String) -> Array:
 	var f := from_dir.path_join(id + ".glb")
@@ -75,9 +113,12 @@ func load_look(stage_: int, weapon_id_: String = "", cat := "captain", id := "")
 	if cat == "captain":   # no gear to go by: the armour look nearest his stage
 		cat = "looks"
 		id = "t%d" % STAGE_LOOK[stage]
-	var got := _get_model(cat, id)
+	var T: Array[int] = look_tiers(id) if cat == "looks" else ([] as Array[int])
+	var got := _get_model(cat, "t%d" % T[0] if T else id)
 	root = got[0]
 	meta = got[1]
+	if T:
+		for i in 3: if T[i + 1] != T[0]: _swap_piece(["head", "legs", "banner"][i], T[i + 1], root.get_node("g/Skeleton3D"), meta)
 	bi = {}; rest = {}
 	if cat == "looks":   # V6.2 KS_HERO: the captain's own cel light, rim and albedo grade (shaders/ks_cel.gdshaderinc)
 		if _hero_mat == null:

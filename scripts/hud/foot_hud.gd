@@ -227,7 +227,7 @@ func _next_look() -> Dictionary:
 	var best := {}
 	for sl in KsData.table("gear_slots"):
 		var S: Dictionary = Armory.st(sl[0])
-		if Armory.look_tier(sl[0]) >= 12: continue
-		var n: int = Armory.GEAR_PER - (int(S.get("u", 0)) % Armory.GEAR_PER)
+		if Armory.shown_tier(sl[0]) >= 12 or int(S.get("r", -1)) < 0: continue
+		var n: int = Armory.to_next_look(sl[0])
 		if best.is_empty() or n < best.n: best = {"name": str(sl[1]).to_lower(), "n": n}
 	return best

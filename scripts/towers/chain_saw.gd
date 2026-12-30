@@ -239,7 +239,7 @@ func bite(t: Tower, c: Dictionary, fury: bool) -> void:
 		if not KsU.alive(e) or KsU.g(e, &"kite", false): continue
 		var q := clampf(((e.x - M.x) * sx + (e.z - M.z) * sz) / L2, 0, 1)
 		if KsU.hyp(e.x - (M.x + sx * q), e.z - (M.z + sz * q)) > CHAIN_K.hw + 0.25 + KsU.rad(e) * 0.6: continue
-		var tip: bool = is_same(e, c.e)   # (c.e may be the bare ground he aims at, a Dictionary: == with a foe is a script error)
+		var tip: bool = is_same(e, c.e)   # c.e may be a point on the ground (lash): a foe == a Dictionary is an error
 		if fx.get("reap") and not KsU.g(e, &"boss", false) and not KsU.g(e, &"warlord", false) and KsU.f(e, &"hp") / maxf(1, KsU.f(e, &"max_hp", 1)) < float(fx.reap):
 			C.damage(e, KsU.f(e, &"hp") + KsU.f(e, &"plates") + 1, "true", t)
 			KsU.fx(&"ink_splat", [e.x, e.y + KsU.center(e), e.z, 1, 0, 1 + KsU.rad(e) * 0.4]); continue
