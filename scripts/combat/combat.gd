@@ -218,6 +218,8 @@ func track_bigs() -> void:
 func new_proj() -> Object: return ClassDB.instantiate(&"KsProj") if ClassDB.class_exists(&"KsProj") else Proj.new()
 
 func fire(o: Dictionary) -> Object:
+	if o.get("trail") is String and (o.trail == "rocket" or o.trail == "smoke") and (o.get("manual", false) or (o.get("src") is Object and o.src.get("possessed"))):
+		o.trail = "own_" + o.trail   # what he fires himself: smoke that starts as a fine point (_trail; KsFx draws the plain kinds)
 	if native_on and _nat_shots():
 		var q: Object = _ns.fire(o)   # null: one of the rarer kinds
 		if q: return q
@@ -673,6 +675,11 @@ func _trail(p: Object) -> void:
 			var sz: float = 0.5 * p.scl
 			F.lick(p.x, p.y - sz * 0.3, p.z, sz, 0.22 + randf() * 0.1, 1, -p.vx * 0.15, -0.6, -p.vz * 0.15)
 			if randf() < 0.5: F.lick(p.x, p.y - sz * 0.3, p.z, sz * 0.7, 0.3, 0.8, -p.vx * 0.3, -0.6, -p.vz * 0.3)
+		"own_rocket", "own_smoke":
+			var rk: bool = p.trail == "own_rocket"; var g: float = 0.15 + 0.85 * smoothstep(0.0, 9.0, p.ttl * p.speed)
+			if rk: F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.35, 0.05, [4, 1.6, 0.4], 0.9)
+			for q in 2:   # two puffs a turn: they close up into one line
+				F.alpha.add(p.x - p.vx * 0.015 * q, p.y - p.vy * 0.015 * q, p.z - p.vz * 0.015 * q, 0, 0.35, 0, (0.75 if rk else 0.85) * (0.4 + 0.6 * g), 0.18 * g, 0.62 * g, [0.55, 0.53, 0.5], 0.4, null, 0, 1, 0, randf() * 6, 1)
 		"smoke": F.alpha.add(p.x, p.y, p.z, 0, 0.4, 0, 0.8, 0.15, 0.6, [0.5, 0.48, 0.46], 0.35, null, 0, 1, 0, randf() * 6, 1)
 		"krocket":
 			var l := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var bx: float = p.x - p.vx / l * 1.3; var by: float = p.y - p.vy / l * 1.3; var bz: float = p.z - p.vz / l * 1.3

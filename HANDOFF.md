@@ -1669,7 +1669,8 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   little after the shot and wears through; z < 0 = one step of a flying round (`rib.trail(a, b, width, col, life, old, out, delay)`): each end has its own age, so the steps make ONE tail.
   Any NEW shot line must use one of the two; `FxRibbons.open_at` is the shader's curve in GDScript (rings), keep them equal.
 - Held beams come out of a point and close from the mouth when they go out (0.11 s). Lightning swells out of a point (`mouth`). Sniper smoke and big rockets' smoke start as a fine point too.
-- Not done: the small smoke of tower and troop rockets (drawn in C++, KsFx.trail).
+- Rockets and smoking shells he fires himself from a tower use the trail kinds `own_rocket` / `own_smoke` (Combat.fire renames them, Combat._trail draws them). What towers and
+  troops fire by themselves keeps the plain kinds, drawn in C++ (KsFx.trail).
 - Test: `tests/trail_tip_test.gd` (also at x2 and x3 steps a frame; pictures from a stride aside with `--shots`).
 
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
