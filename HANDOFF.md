@@ -835,6 +835,21 @@ energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard)
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Untuned by ear: check on Noah's PC.
 
+### The battle from afar (thread "Make swarms and distant towers audible", Dec 30, 2026)
+Noah: "currently, enemy swarms are silent. you should be able to hear the enemies and the towers all firing in the distance, though sound should be proportional to distance".
+Why it was silent: inside a tower only that tower sounded and elsewhere the 4 nearest (V6.2 batch 37), and `Sfx.space` falls so fast that 120 foes at 60-130 m were 14-30 dB under the music.
+- `scripts/audio/field.gd` (KsField, `Sfx.field`): one count of the field every 0.25 s over at most 90 foes, and from it
+  **packs** (a 10 s loop per family of beasts, `assets/sfx/crowd`, the 4 families that weigh most, each where its foes are), the **tread** (horde_feet / horde_iron) and **single
+  calls and footfalls** of real foes, nearer ones oftener. Fewer than 5-16 foes are no pack: they are heard one by one.
+- **Law**: `KsField.gain`: full to 12 m, then (12 / d)^0.8, gone at 190-280 m. `Sfx._carry` gives it to tower shots, blasts (`FAR_TOO`) and foes' calls; it never makes anything softer than
+  `space` does, and has no jump (tested metre by metre). Beyond 14 m a shot is of class "far": its own allowance (`FAR_RATE`) and voice count, so it never costs a near sound its place.
+- **Buses**: Far_p*_a* -> Far (the effects' volume) -> FarMix (its own compressor, +2.5 dB; steps back under horns like SfxMix) -> Master.
+- `Tower._sfx`: every tower sounds; `Towers.hears` now only says which get their full sound (added layers). `Sfx.far_room()` is asked before a far shot is queued.
+- Measured (dB K-weighted over 120 Hz, in a tower, host of 120; before -> now): 90 m -52 -> -30, 60 m -44 -> -26; music -21. Towers alone with foes at 60 m: -41 -> -31.
+- Cost: about +0.2 ms a frame of Sfx with 400 foes in the cloud (1.2 -> 1.4), longest frames the same. **Never start an Ogg loop at an offset**: the seek takes 4 ms, a start 0.6.
+- Make the loops: `tools/sfx/crowd.py` (from the v_* takes). Tests: `tests/far_sound_test.gd` (FAR PASS); levels: `tests/far_sound.tscn` + `tools/sfx/far_levels.py`.
+  Knobs: `PACK_G`, `TREAD_G`, `TOWER_G`, `BLAST_G`, `FALL`. Not judged by ear yet.
+
 ### Weapon feel and weapon sounds (thread "Make every weapon satisfying to use", Dec 22)
 Every weapon the captain holds has its own swing, hit, shot, reload and arts sounds (89 keys, 317 takes) and its own kick.
 - **Which sound**: `scripts/captain/cap_snd.gd` (CapSnd). `voice(C)` = Stick, Bok, Kat, Evo, Axe, Ham or Auto (his automaton); `swing / hit / kill / shot`
