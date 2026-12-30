@@ -115,7 +115,7 @@ func build(c: Node, prev: Dictionary) -> void:
 			else:
 				R = 8.4 * c._S + 0.12; yy = c.wall_h - 1.35 * k; cc = k
 			_at(piece("iron"), b, R, yy, cc, i if on else -1, i >= int(prev.get("iron", 99)))
-	# ---- the spirit ward: crystals evenly round one circle outside the outer wall, a glowing channel, strands between them
+	# ---- the spirit ward: blade spires evenly round one circle outside the outer wall, a glowing channel, strands between them
 	var wl: int = c.asc("ward")
 	if wl > 0: _ward(c, wl)
 	# ---- golden roofs (in the castle's frame, per stage)
@@ -151,7 +151,7 @@ func _inst_gold(s: int) -> Node3D:
 	add_child(n)
 	return n
 
-## V6.2 wardOrder: the oldest crystal first, each next one into the widest gap
+## V6.2 wardOrder: the oldest spire first, each next one into the widest gap
 static func ward_order(N: int) -> Array:
 	var o: Array = []
 	var free := {}
@@ -169,6 +169,18 @@ static func ward_order(N: int) -> Array:
 		o.append(best); free.erase(best)
 	return o
 
+## one of the four ward spires (assets/castle/ward.scn, tools/models/build_boss_shots.js): V6.2 had crystals here, Noah wants none
+static var _spires := {}
+static func _spire(wb: int) -> MeshInstance3D:
+	if _spires.is_empty():
+		var ps := load(DIR + "ward.scn") as PackedScene
+		if ps == null: return null
+		var s := ps.instantiate()
+		for q: MeshInstance3D in s.get_children(): _spires[str(q.name)] = q.mesh
+		s.free()
+	var n := MeshInstance3D.new(); n.mesh = _spires.get("ward_%d" % wb)
+	return n
+
 func _ward(c: Node, wl: int) -> void:
 	var rw: float = c.outer_r() + 2.4
 	var N := 6 + 2 * maxi(1, wl)
@@ -183,9 +195,9 @@ func _ward(c: Node, wl: int) -> void:
 		var x := cos(a) * rw
 		var z := sin(a) * rw
 		var yy := KsU.ground_y(x, z) - cy
-		var n := piece("ward_%d_%d" % [wb, s % 6])
+		var n := _spire(wb)
 		if n:
-			n.position = Vector3(x, yy - 0.12, z); n.rotation.y = -(a - 0.2); add_child(n)
+			n.position = Vector3(x, yy - 0.12, z); n.rotation.y = -a; add_child(n)
 		tops.append([at, Vector3(x, yy + 0.62 + up * 0.75, z)])
 	tops.sort_custom(func(p, q): return p[0] < q[0])
 	# the channel (a bright line on the ground between two stone kerbs) and the strands of light, as one mesh

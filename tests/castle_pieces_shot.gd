@@ -60,9 +60,9 @@ func _piece(p: String) -> Node3D:
 				part.position = Vector3(sin(i * 0.5) * 0.9, cos(i * 0.4) * 0.5, z)
 				z -= 1.75 if i == 0 else 1.02 * maxf(0.4, 1.0 - i * 0.03)
 		return r
-	var lib := (load("res://assets/castle/asc.scn") as PackedScene).instantiate()
+	var lib := (load("res://assets/castle/%s.scn" % ("ward" if p.begins_with("asc:ward_") else "asc")) as PackedScene).instantiate()
 	var v := lib.find_child(p.trim_prefix("asc:"), true, false) as Node3D
 	if v == null: return null
-	var dup := v.duplicate() as Node3D
+	var dup := Node3D.new(); dup.add_child(v.duplicate())
 	lib.free()
 	return dup

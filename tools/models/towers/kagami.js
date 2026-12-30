@@ -1,4 +1,4 @@
-// Abyssal Eye: no eye at all but what takes its place: a drill of five twisted black blades thrust out through an iris of nine shutter blades, violet fire pouring round their edges, held in
+// Abyssal Ray (V6.2: Abyssal Eye): a drill of five twisted black blades thrust out through an iris of nine shutter blades, violet fire pouring round their edges, held in
 // a heavy ring with hooks standing off it; iron ribs clasp it from behind and trail their roots.
 (c, TW) => {
   const { M, head: B, gun: G, out } = c, X = window.__ks.B16, K = X.towerKit(B, M, c.tier >= 4), L = X.towerKit(G, M, c.tier >= 4), S = TW.files.spirit(TW, B, K), F = TW.files.spirit(TW, G, L), Z = TW.files._war(TW, G, L), H2 = Math.PI / 2, TAU = Math.PI * 2, own = TW.own, glow = (k, d = 1) => TW.like(M.glow, { e: M.glow[3] * k, k: d });

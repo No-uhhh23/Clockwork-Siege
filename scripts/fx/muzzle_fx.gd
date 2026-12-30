@@ -194,7 +194,7 @@ static func _blood(F: Node, p: Vector3, d: Vector3, s: float, full: bool) -> voi
 		F.ink.add(p.x, p.y, p.z, v.x, v.y + 1.0, v.z, 0.5 + randf() * 0.2, (0.1 + randf() * 0.1) * s, 0.04, [0.46, 0.012, 0.022], 0.95, [0.22, 0.005, 0.01], 13, 0.6, 0.03, randf() * 6)
 	_spray(F, p, d, 4, 7.0, 0.6, c, 0.3, 0.09)
 
-## the spire looses its shards: splinters of ice and a breath of frost that hangs in front of it (obsidian and stars keep their own colour)
+## the wheel looses its blades: cold sparks off the steel and a gust of white air hanging in front of it (black and gold blades keep their own colour)
 static func _ice(F: Node, p: Vector3, d: Vector3, s: float, full: bool, kind: String) -> void:
 	var c: Array = [3.4, 0.8, 0.4] if kind == "shardObs" else [4.2, 3.4, 1.4] if kind == "shardStar" else [1.6, 3.0, 4.2]
 	var m: Array = [0.2, 0.16, 0.17] if kind == "shardObs" else [0.95, 0.88, 0.66] if kind == "shardStar" else [0.78, 0.9, 1.0]

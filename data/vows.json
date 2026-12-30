@@ -1346,9 +1346,9 @@
  },
  "kamikaze": {
   "form": "fujin",
-  "name": "Vow of Frostglass",
-  "jp": "霜硝",
-  "desc": "Glacial shards that shatter on impact into a spray of splinters, with frequent critical hits.",
+  "name": "Vow of White Steel",
+  "jp": "霜刃",
+  "desc": "Blades of ice-cold steel that burst on impact into a spray of splinters, with frequent critical hits.",
   "mods": {
    "dmg": "x1.8",
    "multi": "=8",
@@ -1373,9 +1373,9 @@
  },
  "tatsumaki": {
   "form": "fujin",
-  "name": "Vow of Obsidian",
-  "jp": "黒曜",
-  "desc": "Black volcanic glass: shards cut three times deeper (bleed stacks to 14) and shear iron plates.",
+  "name": "Vow of Black Steel",
+  "jp": "黒刃",
+  "desc": "Steel forged in a volcano: blades cut three times deeper (bleed stacks to 14) and shear iron plates.",
   "mods": {
    "dmg": "x1.5",
    "multi": "=8",
@@ -1396,9 +1396,9 @@
  },
  "kamaitachi": {
   "form": "fujin",
-  "name": "Vow of the Star Shards",
-  "jp": "星片",
-  "desc": "Shards of fallen stars lodge in foes and detonate a moment later in bursts of starlight.",
+  "name": "Vow of the Star Blades",
+  "jp": "星刃",
+  "desc": "Blades forged from fallen stars lodge in foes and detonate a moment later in bursts of starlight.",
   "mods": {
    "dmg": "x1.6",
    "rate": "x1.3"
@@ -1620,7 +1620,7 @@
   "form": "kagami",
   "name": "Vow of the Three Shadows",
   "jp": "三影",
-  "desc": "Two more eyes open: the ray splits into three.",
+  "desc": "Two more rifts open: the ray splits into three.",
   "mods": {
    "dmg": "x1.3"
   },

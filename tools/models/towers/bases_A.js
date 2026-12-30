@@ -23,7 +23,7 @@
     for (const [y, r] of [[0.86, 1.72], [3.42, 1.75]]) { N.rev(C.bone, [[r - 0.1, y - 0.13], [r + 0.05, y - 0.13], [r + 0.05, y + 0.13], [r - 0.1, y + 0.13]], 40, { open: true }); B.mat(F.trim); for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; B.rivet([Math.sin(a) * (r + 0.04), y, Math.cos(a) * (r + 0.04)], [Math.sin(a) * 9, y, Math.cos(a) * 9], 0.055); } }
     { const P = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * TAU; P.push(i % 2 ? [Math.sin(a) * 1.9, 3.2, Math.cos(a) * 1.9] : [Math.sin(a) * 1.88, 1.08, Math.cos(a) * 1.88]); } B.mat(N.H.rope); for (let i = 0; i < 32; i++) { const a = P[i], b = P[i + 1], m = [0, 1, 2].map(k => (a[k] + b[k]) / 2), l = Math.hypot(m[0], m[2]); B.sweep([a, [m[0] / l * 2.13, m[1], m[2] / l * 2.13], b], 0.034, { sub: 3, n: 5 }); } }
     N.ring(4, (q) => { const r = q ? 0.74 : 0.0; if (!q) return; B.push().t(0, 2.12, 1.86).rx(N.H2); B.mat(C.nightW); B.revolve([[r * 0.9, 0], [r * 1.12, 0.25], [r, 0.52]], 26, { open: true }); B.mat(C.bone); B.revolve([[r * 1.02, 0.45], [r * 1.04, 0.56], [r * 0.94, 0.6], [0, 0.6]], 26, { open: true, angle: 40 }); B.mat(F.trim); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; B.rivet([Math.cos(a) * r * 1.03, 0.5, Math.sin(a) * r * 1.03], [Math.cos(a) * 9, 0.5, Math.sin(a) * 9], 0.036); } B.push().t(0, 0.6, 0); A.tomoe(r * 0.72, F.lac); B.pop(); B.pop(); });
-    N.door(2.02, 0.95, 1.5, { y: 0.3, frame: F.beam }); B.mat(F.trim); B.push().t(0, 2.55, 2.12).rx(0.1).torus(0.3, 0.05).pop();
+    N.door(2.02, 0.95, 1.5, { y: 0.3, frame: F.beam });
     for (const s of [-1, 1]) { N.post(F.beam, [s * 1.0, 0, 2.55], [s * 1.0, 2.5, 2.5], 0.07); T.lantern(s * 1.0, 2.45, 2.62, 1.2, F); }
     N.struts(3.4, Y - 0.15, 1.4, 1.66, F.beam, 0.15); N.deck(Y, W); N.rail(Y, W); };
   // Great Blades: a crag cleft by four giant swords
@@ -49,7 +49,7 @@
     T.ishigaki(1.95, 1.5, 0.1, 1.5, { mats: [C.rock, C.rockD, F.stone], size: 0.75, seed: 12, sag: 0.3, skip: (q, a, v) => !q && Math.abs(a) < 0.75 });
     B.mat(C.white); T.box(0, 2.45, 0, 2.7, 1.95, 2.7, 0.03); N.ring(4, (q) => { B.mat(F.beam); T.box(1.36, 2.45, 1.36, 0.17, 1.95, 0.17, 0.02); T.box(0, 1.56, 1.37, 2.85, 0.16, 0.14, 0.02); T.box(0, 3.4, 1.37, 2.85, 0.14, 0.14, 0.02); if (q) { // a round moon window
         B.push().t(0, 2.5, 1.36).rx(N.H2); B.mat(F.beam); B.tube(0.62, 0.5, 0.14, 30); B.mat(F.paper); B.revolve([[0.52, 0.02], [0, 0.021]], 26, { open: true, wear: 0 }); B.pop(); B.mat(F.beam); for (const x of [-0.25, 0, 0.25]) T.box(x, 2.5, 1.4, 0.03, 1.0 - Math.abs(x) * 0.7, 0.03, 0.004); T.box(0, 2.62, 1.4, 1.0, 0.03, 0.03, 0.004); } });
-    for (const s of [-1, 1]) { B.push().t(s * 0.62, 2.72, 1.36); T.window(0.8, 0.72, { frame: F.beam, paper: F.paper, nx: 3, ny: 3, f: 0.06 }); B.pop(); }
+    B.push().t(0, 2.72, 1.36); T.window(2.1, 0.62, { frame: F.beam, paper: F.paper, nx: 9, ny: 2, f: 0.06 }); B.pop();   // one long window: two over the round gate made a face
     B.push().t(0, 1.05, 1.74).rx(N.H2); B.mat(C.white); B.revolve([[1.0, -0.4], [1.06, -0.4], [1.06, 0.12], [0.78, 0.12], [0.78, -0.4]], 36, { open: true }); B.mat(F.beam); B.push().t(0, 0.13, 0).torus(0.8, 0.045).pop(); B.mat(C.black); B.revolve([[0.79, 0.0], [0, 0.001]], 30, { open: true, wear: 0 }); B.pop(); T.lantern(0, 1.72, 1.9, 1.1, F, false);
     for (let i = 0; i < 4; i++) { B.mat(N.dim(H.stone, 0.9)); B.push().t(0.08 * (i % 2 ? 1 : -1), 0.19, 1.92 + i * 0.22).s(1.5, 0.35, 0.8).sphere(0.15).pop(); }
     // the tree leans round the corner and up past the deck

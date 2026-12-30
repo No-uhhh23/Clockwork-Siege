@@ -1,4 +1,4 @@
-// Shard Spire: the wind's own engine. A great iron hoop holds two wheels of scythe blades turning against each other round a howling hub; torn streams of
+// Blade Storm (V6.2: Shard Spire): the wind's own engine. A great iron hoop holds two wheels of scythe blades turning against each other round a howling hub; torn streams of
 // wind are dragged through it, and a rack of spare blades stands round its foot, driven into the rock.
 (c, TW) => {
   HD.tol *= 1.25; const { M, head: B, gun: G, out } = c, X = window.__ks.B16, K = X.towerKit(B, M, c.tier >= 4), L = X.towerKit(G, M, c.tier >= 4), T = TW.shapes(B), W = TW.files._war(TW, B, K), Z = TW.files._war(TW, G, L), TAU = Math.PI * 2, own = TW.own, H2 = Math.PI / 2, C = Math.cos, S = Math.sin;
