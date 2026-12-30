@@ -2015,10 +2015,10 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
   the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life), and tires at the wall or after 28 s (`TIRE`).
   Most guns can't point at a foe close under them: after 7-11 s of clawing it runs on to the castle for good (`CLAW_T`), and no hunt outlasts 42 s, so every wave ends (`danger_play.gd --ends=150`).
 - Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.
-- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without) after towers learned to hit foes off their road (off_road_test) and HOLD went 18 -> 50
-  for it. Castle lost to the swarm, realm 3 waves 22 and 34: left to the towers 37-49% on two seeds, 10-16% on a third; with overdrive 14-38%, 7-13%. Realm 1 wave 9: 45% / 35%. Single seeds vary
-  a lot; `k` evens it out over a run. Shots lead a running hunter (`drift()`, Combat.lead). Troops' archers (C++ lead) still miss foes off the road.
-  Cost 0.12 ms a step, worst 1.3 ms (measured before that change).
+- **Overdrive breaks it**: while one runs, the swarm takes 2.5 times the harm from everything (`OD_SOFT`, `_soften`). **It tires**: once 40 s old each takes ever more harm (`TIRE_ALL`), so no siege of minutes.
+- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without) after towers learned to hit foes off their road (off_road_test; HOLD went 18 -> 65 for it).
+  Castle lost to the swarm, realm 3 waves 22, 34 and realm 6 wave 29, three seeds each: seated without overdrive 48% on average (16-62), with it 25% (6-49), on foot 37% (20-48). Longest wave 113 s.
+  Single seeds vary a lot; `k` evens it out over a run. Shots lead a running hunter (`drift()`, Combat.lead). Troops' archers (C++ lead) still miss foes off the road.
 - Tests: `tests/swarm_test.gd` (SWARM PASS; `--out=DIR` pictures).
 
 ## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")

@@ -15,13 +15,14 @@ extends RefCounted
 const EVERY := 5          # waves 4, 9, 14 ...: the one before a warlord's (19 and 24 are the Dread's: there it is 22)
 const FIRST := 9          # in the first realm
 const WARN := 3.0         # s between the horn and the first of them
-const HOLD := 50.0        # s of his own killing power that one swarm's life is worth, at k = 1
+const HOLD := 65.0        # s of his own killing power that one swarm's life is worth, at k = 1
 const MOST := 420         # foes on the field, about: past that they grow stronger instead of more
 const N := [70, 260]      # one swarm
 const SPEED := 5.2        # m/s
 const WINDOW := 4.5       # s from its first foe to its last
 const FRONTS := 3         # how often more may follow when the front melts
 const NEAR := 12.0        # m from the outer wall: they are "at the gates"
+const OD_SOFT := 2.5     # so much more harm the swarm takes, from all he has, while an overdrive runs: that is what breaks it
 const MEND := 0.5
 const PAY_MIN := 40
 const PAY := 0.25         # of the last wave's gold, for breaking it
@@ -33,12 +34,13 @@ const HUNT_LOSE := 44.0
 const HUNT_T := 14.0      # s before one gives up
 const CLAW_T := 7.0       # s one claws at his tower: close under the gun most can't point at it, so then it runs on to the castle, for good
 const TIRE := [28.0, 1.3, 2.0]   # a leader this old, or at the wall, takes so much more harm each half second, up to so much
+const TIRE_ALL := [40.0, 1.12, 15.0]   # and so does every one of the swarm in time: a rush that has not won by then breaks, no siege of minutes
 const HUNT_V := 4.6       # m/s at least
-const HUNT_V2 := 7.0      # the swarm's
+const HUNT_V2 := 8.0      # the swarm's
 const RUSH := [18.0, 13.0, 1.3, 4.0]   # a leader within so many m rears, then throws itself at him: m/s, s, s between
 const LEAD := 350.0       # life of a leader in his own bare blows (Captain.dmg_base): some 5 s of his fire; they come for him and nothing else
 const LEAD_SC := 1.55
-const BLOW := 0.055        # of his health, before his armour: what a blow of the swarm's is worth at least
+const BLOW := 0.07         # of his health, before his armour: what a blow of the swarm's is worth at least
 const RAM := 0.22         # and of a leader that runs into him
 const TOWER_K := 0.035    # of a tower's life a second, with a crowd clawing at it
 
@@ -63,6 +65,7 @@ var _ring: Array[float] = []
 var _best := 0.0          # the most a second over 6 s, in this wave and (a little less) the ones before
 var _tick := 0.0
 var _tire := 0.0
+var _soft := {}           # Foe: true, while an overdrive runs
 var _gold0 := 0.0
 var _earned := 0.0
 var _fell := 0
@@ -85,7 +88,7 @@ func _init() -> void:
 	Bus.on("foeDeath", func(e = null, _s = null, _c = null): if e is Foe: _died(e))
 
 func _clear() -> void:
-	hunters.clear(); _cool.clear(); up = false; front = 0; sent = 0; left = 0; at_gates = 0; _due = -1.0; _due_h = -1.0; _ring.clear(); _killed = 0.0; _sec = 0.0
+	hunters.clear(); _cool.clear(); _soft.clear(); up = false; front = 0; sent = 0; left = 0; at_gates = 0; _due = -1.0; _due_h = -1.0; _ring.clear(); _killed = 0.0; _sec = 0.0
 
 func _gold() -> float: return float(Battle.stats.get("gold", 0.0))
 func _live() -> bool: return on and Battle.active and not Battle.attract and KsNet.rival == null and not KsNet.mirror() and (Battle.sword_start or ask)
@@ -98,7 +101,7 @@ func comes(mi: int, w: int) -> bool: return _live() and at(mi, w)
 
 # ------------------------------------------------------------------------------------------------- the swarm
 func _died(e: Foe) -> void:
-	hunters.erase(e); _cool.erase(e)
+	hunters.erase(e); _cool.erase(e); _soft.erase(e)
 	if e.swarm: left -= 1
 	if not (e.boss or e.warlord or e.brute) and Possess.od_t <= 0.0: _killed += e.max_hp + e.plate_max
 
@@ -132,10 +135,13 @@ func step(dt: float) -> void:
 		_due_h -= dt
 		if _due_h <= 0.0: _hunters()
 	if up: _press(dt)
+	_soften()
 	_tire -= dt
-	if _tire <= 0.0:
+	if _tire <= 0.0 and _soft.is_empty():
 		_tire = 0.5
-		for e: Foe in Enemies.list: if e.lead and (e.at_wall or e.age > TIRE[0]): e.dmg_taken_mul = minf(TIRE[2], e.dmg_taken_mul * TIRE[1])
+		for e: Foe in Enemies.list:
+			if e.lead and (e.at_wall or e.age > TIRE[0]): e.dmg_taken_mul = maxf(e.dmg_taken_mul, minf(TIRE[2], e.dmg_taken_mul * TIRE[1]))
+			if e.swarm and e.age > TIRE_ALL[0]: e.dmg_taken_mul = minf(TIRE_ALL[2], e.dmg_taken_mul * TIRE_ALL[1])
 	_hunt(dt)
 
 func _early() -> bool:   # most of the wave is out and thinned, or it has gone on for long enough
@@ -185,7 +191,7 @@ func _beasts() -> Array:
 
 func _send(gates: Array) -> int:
 	var mi: int = Battle.map_idx; var w: int = Battle.wave; var wd: Dictionary = Battle.wave_data; var hpm := float(wd.get("hp_mul", 1.0))
-	var pool: float = power() * HOLD * k * (0.2 if _green() else 1.0) * (1.0 + 0.3 * front)
+	var pool: float = power() * HOLD * k * (0.155 if _green() else 1.0) * (1.0 + 0.3 * front)
 	var lk: float = Waves.lean_k()
 	var most := clampi(MOST - Enemies.list.size(), 60, N[1])
 	# quick ground beasts he has met: the biggest kinds of which the swarm still is a swarm
@@ -206,7 +212,7 @@ func _send(gates: Array) -> int:
 				"spd_mul": clampf(SPEED / float(d.speed), 1.0, 2.4), "wave": w, "charge": true, "swarm": true, "lk": lk})
 			out += per
 	# its leaders
-	out += _leaders(picks[0], 2 + mini(2, int(w / 15.0)) + (1 if front else 0), gates[0], (WARN if front == 0 else 0.6) + 0.5, true)
+	out += _leaders(picks[0], 2 + mini(4, int(w / 11.0)) + (1 if front else 0), gates[0], (WARN if front == 0 else 0.6) + 0.5, true)
 	sent += out; left += out
 	return out
 
@@ -214,9 +220,18 @@ func _send(gates: Array) -> int:
 func _leaders(d: Dictionary, n: int, gate: int, t: float, sw: bool) -> int:
 	var hpm := float(Battle.wave_data.get("hp_mul", 1.0))
 	Battle.spawners.append({"id": d.id, "left": n, "gap": 0.7, "t": t, "gate": gate, "hp_mul": hpm * 2.0,
-		"tough": minf(1.0, hpm * 2.0 * float(d.hp) / (float(Captain.dmg_base) * LEAD * (1.0 if sw else 0.5))),   # (less harm taken, not more life: a foe's blows grow with its life)
+		"tough": minf(1.0, hpm * 2.0 * float(d.hp) / (float(Captain.dmg_base) * LEAD * (1.0 + Battle.wave / 25.0) * (1.0 if sw else 0.5))),   # (less harm taken, not more life: a foe's blows grow with its life)
 		"spd_mul": clampf(SPEED * 1.1 / float(d.speed), 1.0, 2.6), "wave": Battle.wave, "charge": true, "swarm": sw, "lead": true, "scale": LEAD_SC, "lk": 1.0})
 	return n
+
+## while an overdrive runs the swarm breaks under everything he has
+func _soften() -> void:
+	var run: bool = up and Possess.od_t > 0.0
+	if run:
+		for e: Foe in Enemies.list: if e.swarm and not _soft.has(e): _soft[e] = true; e.dmg_taken_mul *= OD_SOFT
+	elif _soft.size():
+		for e: Foe in _soft: e.dmg_taken_mul /= OD_SOFT
+		_soft.clear()
 
 ## in the waves between, one to three such hunters come alone, in mid-wave
 func _hunters() -> void:
@@ -298,7 +313,7 @@ func _hunt(dt: float) -> void:
 	_scan -= dt
 	if _scan <= 0.0 and (Battle.wave > 3 or Battle.map_idx > 0):
 		_scan = 0.3
-		var cap := (4 if W[3] else roundi(4.0 + 7.0 * heat)) + (roundi(16.0 + 14.0 * heat) if up else 0)
+		var cap := (4 if W[3] else roundi(4.0 + 7.0 * heat)) + ((18 if W[3] else roundi(26.0 + 14.0 * heat)) if up else 0)
 		if hunters.size() < cap:
 			for e: Foe in Enemies.in_radius(W[0], W[1], HUNT_R2):
 				if hunters.size() >= cap: break
