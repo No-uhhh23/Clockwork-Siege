@@ -267,8 +267,9 @@ func restart_ask(t: Variant) -> void:
 	var lost := PackedStringArray()
 	if t.vow: lost.append("its vow")
 	if t.enh > 0: lost.append("%d upgrade%s" % [t.enh, "" if t.enh == 1 else "s"])
-	if t.kills > 0: lost.append("its kill count")
-	var q := Kit.rich("[center]Are you sure? It starts over as a first form%s.\nYou get %s, and it keeps half its progress.[/center]" % [", without " + ", ".join(lost) if lost.size() else "",
+	if t.kills > 0: lost.append("%s kill%s" % [Kit.fmt(t.kills), "" if t.kills == 1 else "s"])
+	var what := ", ".join(lost.slice(0, -1)) + " and " + lost[-1] if lost.size() > 1 else "".join(lost)
+	var q := Kit.rich("[center]Are you sure? It starts over as a first form.\n%sYou get %s, and it keeps half its progress.[/center]" % ["It loses %s.\n" % what if what != "" else "",
 		"[b][color=#ffd27a]%s gold[/color][/b] back" % Kit.fmt(rv.gold) if rv.gold > 0 else "no gold back"], 20, Kit.PAPER); q.custom_minimum_size.x = 700; v.add_child(q)
 	var yes := _key_btn("Yes, restart", "Y", _sure_yes, "BtnRed")
 	var no := _key_btn("No, keep it", "Esc", func(): UI.close_choice(); Bus.emit("choiceCancel"))
