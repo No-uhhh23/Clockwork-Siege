@@ -20,9 +20,9 @@ func _init() -> void:
 	m.vertex_color_use_as_albedo = true
 	material_override = m
 
-func push(b: Vector3, tp: Vector3, t: float) -> void:
-	_pts.append([b, tp, t])
-	if _pts.size() > 96:
+func push(b: Vector3, tp: Vector3, t: float, k := 1.0) -> void:   # k = its strength (the axes' smear swells in and out)
+	_pts.append([b, tp, t, k])
+	if _pts.size() > 160:
 		_pts.pop_front()
 
 func clear() -> void:
@@ -41,7 +41,7 @@ func update(now: float) -> void:
 		for band in [[0.0, 0.82, 0.0, 0.5], [0.82, 1.0, 0.5, 1.0]]:   # from, to (0 = the haft's end of the smear, 1 = the edge), their strength
 			_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 			for p in _pts:
-				var a := clampf(1.0 - (now - p[2]) / rich, 0.0, 1.0)
+				var a: float = clampf(1.0 - (now - p[2]) / rich, 0.0, 1.0) * p[3]
 				var root_: Vector3 = p[1].lerp(p[0], smoothstep(0.0, 0.7, a))
 				_im.surface_set_color(Color(col.r, col.g, col.b, band[2] * a * a))
 				_im.surface_add_vertex(root_.lerp(p[1], band[0]))

@@ -12,7 +12,7 @@ extends RefCounted
 @warning_ignore("shadowed_global_identifier") const CapMoves := preload("res://scripts/captain/cap_moves.gd")
 @warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
 
-const STEP := 0.018   # s between baked poses
+const STEP := 0.01   # s between baked poses
 const LEAD := 0.035   # s the hips and chest run ahead of the hands
 const BODY := ["hipY", "hipYaw", "hipPitch", "spYaw", "spPitch", "spRoll", "lt", "lk", "rt", "rk", "la", "ra", "headPitch", "bdUp"]
 
@@ -80,8 +80,8 @@ static func _build() -> void:
 		[0.24, [-0.22, 1.8, 0.02], [-0.32, 0.76, -0.56], [LF, { spYaw = 0.78, hipYaw = 0.32, spPitch = -0.28, spRoll = -0.1, hipY = 0.04, headPitch = -0.15 }]]])
 	for v in [["fell", 1.7, 0.2, 0.3], ["fellR", 3.2, 0.2, 0.46]]:   # the leap that buries it
 		_bake(v[0], { a = v[2], r = 0.4, dmg = 2.8, step = v[1], hit = [0.06, 0.19], heavy = 1, end = 1, heave = 0.9, quake = { r = 4.6, dmg = 2.9 }, quake_t = 0.175 }, [
-			[0.0, [-0.06, 1.82, -0.06], [-0.08, 0.42, -0.9], [TUCK, { spPitch = -0.34, hipY = 0.02, bdUp = v[3] * 0.8, headPitch = 0.1 }]],
-			[0.06, [-0.02, 1.88, -0.1], [-0.02, 0.2, -0.98], [TUCK, { spPitch = -0.46, hipY = 0.04, bdUp = v[3], headPitch = 0.12 }]],
+			[0.0, [-0.06, 1.82, -0.06], [-0.08, 0.42, -0.9], [TUCK, { spPitch = -0.34, hipY = 0.02, bdUp = v[3] * 0.8, headPitch = 0.1 }], [0.0, 0.9, 0.42]],   # (the edge already looks where the blow will go: it must not flip on the way)
+			[0.06, [-0.02, 1.88, -0.1], [-0.02, 0.2, -0.98], [TUCK, { spPitch = -0.46, hipY = 0.04, bdUp = v[3], headPitch = 0.12 }], [0.0, 0.98, 0.2]],
 			[0.1, [0.0, 1.84, 0.24], [0.0, 0.98, 0.18], [LF, { spPitch = -0.1, hipY = -0.04, bdUp = v[3] * 0.8 }]],
 			[0.13, [0.0, 1.42, 0.54], [0.0, 0.36, 0.93], [LOW, { spPitch = 0.32, hipY = -0.18, bdUp = v[3] * 0.4 }]],
 			[0.16, [0.0, 0.86, 0.6], [0.0, -0.42, 0.9], [LOW, { spPitch = 0.68, hipY = -0.34, bdUp = 0.0 }]],
@@ -127,8 +127,8 @@ static func _build() -> void:
 		[0.23, [-0.54, 1.56, -0.1], [-0.66, 0.55, -0.5], [LF, { spYaw = 1.02, hipYaw = 0.42, spPitch = -0.16, spRoll = -0.16, hipY = -0.05 }], null, [-0.1, 1.4, 0.36], [-0.88, 0.45, 0.1]]])
 	for v in [["doom", 1.8, 0.2, 0.32], ["doomR", 3.4, 0.2, 0.5]]:   # both axes, from as high as he can get them
 		_bake(v[0], { a = v[2], r = 0.4, dmg = 1.8, step = v[1], hit = [0.06, 0.19], heavy = 1, end = 1, heave = 0.9, quake = { r = 5.0, dmg = 3.7 }, quake_t = 0.175 }, [
-			[0.0, [-0.24, 1.8, -0.08], [-0.2, 0.42, -0.88], [TUCK, { spPitch = -0.36, hipY = 0.02, bdUp = v[3] * 0.8, headPitch = 0.1 }], null, [0.24, 1.8, -0.08], [0.2, 0.42, -0.88]],
-			[0.06, [-0.22, 1.84, -0.12], [-0.14, 0.2, -0.97], [TUCK, { spPitch = -0.48, hipY = 0.04, bdUp = v[3], headPitch = 0.12 }], null, [0.22, 1.84, -0.12], [0.14, 0.2, -0.97]],
+			[0.0, [-0.24, 1.8, -0.08], [-0.2, 0.42, -0.88], [TUCK, { spPitch = -0.36, hipY = 0.02, bdUp = v[3] * 0.8, headPitch = 0.1 }], [0.0, 0.9, 0.42], [0.24, 1.8, -0.08], [0.2, 0.42, -0.88], [0.0, 0.9, 0.42]],
+			[0.06, [-0.22, 1.84, -0.12], [-0.14, 0.2, -0.97], [TUCK, { spPitch = -0.48, hipY = 0.04, bdUp = v[3], headPitch = 0.12 }], [0.0, 0.98, 0.2], [0.22, 1.84, -0.12], [0.14, 0.2, -0.97], [0.0, 0.98, 0.2]],
 			[0.1, [-0.2, 1.8, 0.22], [-0.06, 0.98, 0.18], [LF, { spPitch = -0.1, hipY = -0.04, bdUp = v[3] * 0.8 }], null, [0.2, 1.8, 0.22], [0.06, 0.98, 0.18]],
 			[0.13, [-0.18, 1.4, 0.52], [0.0, 0.36, 0.93], [LOW, { spPitch = 0.34, hipY = -0.18, bdUp = v[3] * 0.4 }], null, [0.18, 1.4, 0.52], [0.0, 0.36, 0.93]],
 			[0.16, [-0.18, 0.86, 0.58], [0.04, -0.42, 0.9], [LOW, { spPitch = 0.7, hipY = -0.34, bdUp = 0.0 }], null, [0.18, 0.86, 0.58], [-0.04, -0.42, 0.9]],
