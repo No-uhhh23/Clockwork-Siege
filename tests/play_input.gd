@@ -135,6 +135,18 @@ func t_towers() -> void:
 	await key("e"); ok(U.choice_open, "E at a plot opens the tower cards"); await shot("build_cards"); await pick(3)
 	ok(a0.tower != null and a0.tower.form == names[3], "a gun tower stands"); ok(C.ctl and await turns(), "back on foot, view turns")
 	if b0 != null: await beside(b0); await key("e"); await pick(2); ok(b0.tower != null, "a second one beside it")
+	# on foot he must stand next to a tower: from further off nothing offers it, and neither E nor its number takes him in
+	var num: int = W.plots.find(a0) + 1
+	for d in [30.0, 20.0, 12.0, 8.0]:
+		await beside(a0, d)
+		if G.near_plot() != null: continue   # (another plot there: E builds)
+		ok(not H.foot.prompt.text.contains("Climb in"), "%.0f m off: no prompt to climb in" % d)
+		if C.interact_what().kind == "":   # (not the castle's wall)
+			await key("e"); await secs(0.3); ok(P.active == null and C.mode != "tower" and C.ctl, "%.0f m off: E does not take him in" % d)
+		if num <= 9: await key(str(num)); await secs(0.3); ok(P.active == null and C.mode != "tower" and C.ctl, "%.0f m off: nor does its number" % d)
+	await beside(a0, 8.0)
+	if G.near_plot() == null: ok(G.u_tower() == a0.tower and H.foot.prompt.text.contains("U"), "8 m off: U still opens its menu, and the prompt says so")
+	await beside(a0, 12.0); ok(C.interact_target(C.hop_range) == a0.tower, "12 m off: G and T still reach it")
 	for pl in [a0, b0]:
 		if pl == null or pl.tower == null: continue
 		await beside(pl); await key("e"); await secs(0.35)
@@ -174,7 +186,9 @@ func t_barracks() -> void:
 	ok(P.active == Bk and C.cmd == Bk and C.ctl, "tower to barracks: leading its squad"); ok(await turns(), "view turns"); await shot("squad")
 	var x0 := Vector2(C.x, C.z); xd(["keydown", "w"]); await secs(0.8); xd(["keyup", "w"]); ok(Vector2(C.x, C.z).distance_to(x0) > 2, "he runs with them")
 	await btn(1); ok(C.act != null, "LMB strikes"); await secs(0.6)
-	await stand(b.x + (a.x - b.x) * 0.35, b.z + (a.z - b.z) * 0.35, a.x, a.z); await key("e"); await secs(0.4)
+	await stand(b.x + (a.x - b.x) * 0.35, b.z + (a.z - b.z) * 0.35, a.x, a.z)
+	if Vector2(C.x - a.x, C.z - a.z).length() > 9.0: ok(C.interact_what().get("t") != a.tower and not P.in_leap(T), "with a squad too: not from afar")
+	await beside(a); await key("e"); await secs(0.4)
 	ok(P.active == T and C.cmd == null and C.pilot == null and not C.rig.g.visible, "barracks to tower (pilot %s, body shown %s)" % [C.pilot != null, C.rig.g.visible]); ok(await turns(), "view turns")
 	await aim_from_tower(b); await fr(4); await key("e"); await secs(0.4); ok(C.cmd == Bk, "and back")
 	await key("q"); await secs(0.4); ok(P.active == null and C.cmd == null and C.ctl and C.pilot == null, "Q: out into the fight"); ok(await turns(), "view turns")

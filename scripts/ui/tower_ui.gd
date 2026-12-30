@@ -432,7 +432,7 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 			var d := Vector2(C.x - t.x, C.z - t.z).length()
 			if Nb.gv(C, "in_tower") == t and C.mode == "tower": tip = "You are in it: aim and fire"
 			elif C.mode == "down": tip = "The captain is down"
-			elif d <= float(Nb.gv(C, "hop_range", 18.0)): tip = "Lead the squad on foot" if squad else "Leap in and fire it yourself"
+			elif d <= float(C.enter_reach() if C.has_method("enter_reach") else 18.0): tip = "Lead the squad on foot" if squad else "Leap in and fire it yourself"
 		var pos := Up.act("t_squad" if squad else "m_eye", "Lead it" if squad else "Climb in", func():
 			if not Nb.do("Captain", "requestTower", [t, {"player": true}], false) and C and C.has_method("start_leap"): C.start_leap(t, true), "E", Color("#9fd8ff"))
 		pos.tooltip_text = tip; pos.set_meta("a", "possess"); ord.add_child(pos)
@@ -533,7 +533,7 @@ func open_menu(t: Variant = null) -> void:
 func _draw_menu() -> void:
 	if menu_t == null: return
 	if not menu_t.form: close_menu(); return
-	var v := UI.overlay(860, 1000, UI.mode == "towermenu", _menu_at.get("beside", false), _menu_at.get("wait", 0.0) * 0.6)
+	var v := UI.overlay(860, 1000, UI.mode == "towermenu", [], _menu_at.get("beside", false), _menu_at.get("wait", 0.0) * 0.6)
 	UI.mode = "towermenu"
 	render_panel(menu_t, v, _draw_menu, true)
 	v.add_child(UI.row([Kit.btn("Your gear", "m_armory", func(): close_menu(true); get_tree().paused = false; UI.openInventory(), "", 17),
