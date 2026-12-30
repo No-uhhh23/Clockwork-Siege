@@ -151,7 +151,10 @@ func _towers(dt: float) -> void:
 			var a: float = float(C.ev(t, "face_yaw", 0.0)) if br == "A" else 0.0
 			var c := cos(a); var s := sin(a); var h: float = TOWER_HALF[br] * float(m.get("tsc", 1.32)) + 0.3 + wide
 			var q := Vector2(d.x * c - d.y * s, d.x * s + d.y * c)
-			if absf(q.x) >= h or absf(q.y) >= h: continue
+			var round_r: float = float(m.get("foot_r", 99.0)) + big   # a round base: no wall of air at the square's corners
+			if absf(q.x) >= h or absf(q.y) >= h or l >= round_r: continue
+			if round_r - l < h - maxf(absf(q.x), absf(q.y)):
+				_push(d / l * (round_r - l), dt); continue
 			var o := q
 			if absf(q.x) > absf(q.y): o.x = h if q.x >= 0.0 else -h
 			else: o.y = h if q.y >= 0.0 else -h

@@ -1,5 +1,6 @@
-// how much further out than its kind's wall a broad base keeps the captain (m; cap_move.gd _towers). A new base: how far it stands out past the wall there + 0.2
-const FOOT = {bohiya: 0.27, enjutsu: 0.11, fujin: 0.24, hiyatai: 0.38, hoo: 0.15, inugami: 0.42, kagami: 0.51, kagutsuchi: 0.66, kikanju: 0.22, kitsunebi: 0.51, kunikuzushi: 0.74, kyuba: 0.1, ofuda: 0.22, raijutsu: 0.1, sanpatsu: 0.34, sogeki: 0.15, tetsubishi: 0.14, tetsuhau: 0.45, tokiyomi: 0.33, yari: 0.49};
+// a broad base, [foot, foot_r]: how much further out than its kind's wall it stops the captain, and the round limit past which he is left alone
+// (m; cap_move.gd _towers). A new base: how far it stands out past the wall there + 0.2, and its drawn radius + 0.3
+const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], hiyatai: [0.38, 3.88], hoo: [0.15, 3.45], inugami: [0.42, 4.02], kagami: [0.51, 3.76], kagutsuchi: [0.66, 3.93], kikanju: [0.22, 4.29], kitsunebi: [0.51, 4.5], kunikuzushi: [0.74, 4.04], kyuba: [0.1, 3.26], ofuda: [0.22, 4.05], raijutsu: [0.1, 3.59], sanpatsu: [0.34, 3.95], sogeki: [0.15, 3.75], tetsubishi: [0.14, 3.62], tetsuhau: [0.45, 4.26], tokiyomi: [0.33, 3.47], yari: [0.49, 3.59]};
 // Clockwork Siege: the towers' half of the HD kit (runs in the V6.2 page after kit.js, see towers.js): named colours the game repaints for every
 // vow, surface classes (iron, wood, stone, tile...) for shaders/ks_tower.gdshader, the shapes buildings are made of, and the assembly.
 (() => {
@@ -218,7 +219,8 @@ const FOOT = {bohiya: 0.27, enjutsu: 0.11, fujin: 0.24, hiyatai: 0.38, hoo: 0.15
     if (opt.clear && S) note += TW.clearance(shared ? c.formHead : head, shared ? c.formGun : gun, mount, o62, S);
     const near = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     { const m2 = (out.muzzles || []).map(m => [m[0], m[1], m[2] - pz]); if (!vow && hdForm && !near(m2.map(m => m.map(v => +v.toFixed(3))), o62.muzzles.map(m => m.map(v => +v.toFixed(3))))) note += `MUZZLES MOVED: ${JSON.stringify(m2)} but V6.2 has ${JSON.stringify(o62.muzzles)}`; }
-    delete o62.mount; const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { ...(FOOT[form] ? { foot: FOOT[form] } : {}), body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form;
+    delete o62.mount; const wider = (v, m) => +((v - m) * (vow ? v62.tsc / 1.3176 : 1) + m).toFixed(2);   // vows are drawn larger than their form
+    const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { ...(FOOT[form] ? { foot: wider(FOOT[form][0], 0.2), foot_r: wider(FOOT[form][1], 0.3) } : {}), body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form;
     return { glb: await KX.glb(root), tris, stats: HD.stats, meta, note };
   };
   // how much of the head the gun passes through on its full swing (cells of 6 cm), for the shapes as redesigned
