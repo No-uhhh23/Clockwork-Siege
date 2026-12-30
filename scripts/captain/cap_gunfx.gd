@@ -209,7 +209,7 @@ func _fly(h: Dictionary, dt: float) -> bool:
 	else:
 		if not h.lit:
 			h.lit = true
-			h.pp = h.p
+			h.pp = h.p; h.pt = h.t; h.out = 0.0
 			if C.fx_spend(0.5): C.fx("sparks", [h.p.x, h.p.y, h.p.z, 4, 5.0, [4, 2.2, 0.8], 0.25, 0.05])
 		var dv: Vector3 = h.tp - h.p
 		var dl := maxf(dv.length(), 1e-3)
@@ -241,7 +241,9 @@ func _fly(h: Dictionary, dt: float) -> bool:
 	if h.sm <= 0.0 and h.lit:   # its trail: a hot thread and puffs of smoke
 		h.sm = 0.016
 		var b: Vector3 = h.p - h.vel.normalized() * 0.3
-		C.fxa("rib", [[h.pp.x, h.pp.y, h.pp.z, b.x, b.y, b.z], 0.06, [1.9, 0.8, 0.22], 0.2, true, 0.0])
+		var F: Node = C._n("FX")
+		if F: F.rib.trail(h.pp, b, 0.06, [1.9, 0.8, 0.22], 0.24, h.t - h.pt, h.out)
+		h.out += h.pp.distance_to(b); h.pt = h.t
 		h.pp = b
 		h.sn += 1
 		if h.sn % 3 == 0 and C.fx_spend(0.4):
