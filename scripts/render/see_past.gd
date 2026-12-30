@@ -23,19 +23,21 @@ func _process(dt: float) -> void:
 	var I: Variant = KsU.g(FoeMath.sys("Hud"), &"intro", null)
 	var seen: bool = C.rescue != null and C.rescue.on
 	_part_horde(seen)
-	var on: bool = cam != null and (C.ctl or C.chase or seen) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null) and not menu
+	# a weapon found in the castle's courtyard: the garden, the houses and the wall make room for its close-up too
+	var find: bool = I != null and I.cur != null and I.cur.id == "find" and Vector2(I.cur.x, I.cur.z).length() < Castle.wall_r()
+	var on: bool = cam != null and (C.ctl or C.chase or seen or find) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null or find) and not menu
 	k = move_toward(k, 1.0 if on else 0.0, dt * FADE) if cam else 0.0
 	if k == 0.0 and not _was: return
 	_was = k > 0.0
-	var at := Vector4(C.x, C.y + 1.1, C.z, k)
+	var at := Vector4(I.cur.x, I.cur.y + 0.9, I.cur.z, k) if find else Vector4(C.x, C.y + 1.1, C.z, k)
 	var B := FoeMath.sys("Bosses"); var F := FoeMath.sys("Frac"); var Ca := FoeMath.sys("Castle")
 	if B: for own in B._pmat: B._pmat[own].set_shader_parameter("clear_at", at)
 	if _horde:   # over 1: those who stand on him make room (ks_mob.gdshaderinc)
 		_room = move_toward(_room, 1.0, dt * 1.4); FoeMath.sys("Enemies")._mat.set_shader_parameter("clear_at", Vector4(at.x, at.y, at.z, at.w * (1.0 + _room)))
 	if F and F.mat: F.mat.set_shader_parameter("clear_at", at if not F.big.is_empty() else Vector4.ZERO)   # (small foes' debris hides nobody)
 	var by: bool = _was and Ca != null and Vector2(C.x, C.z).length() < Ca.outer_r() + NEAR
-	inside = move_toward(inside, k if by and Vector2(C.x, C.z).length() < Ca.wall_r() + 0.5 else 0.0, dt * FADE)
-	near = move_toward(near, k if by and (int(Ca.work("walls")) == 0 or Vector2(C.x, C.z).length() > Ca.outer_r()) and cam != null and cam.global_position.distance_to(Vector3(C.x, C.y + 1.1, C.z)) > 1.6 else 0.0, dt * FADE)   # (not down the sights: the eye is his own)
+	inside = move_toward(inside, k if by and Vector2(at.x, at.z).length() < Ca.wall_r() + 0.5 else 0.0, dt * FADE)
+	near = move_toward(near, k if by and (int(Ca.work("walls")) == 0 or Vector2(at.x, at.z).length() > Ca.outer_r()) and cam != null and cam.global_position.distance_to(Vector3(C.x, C.y + 1.1, C.z)) > 1.6 else 0.0, dt * FADE)   # (not down the sights: the eye is his own)
 	if by or _castle:
 		for m: ShaderMaterial in CASTLE: m.set_shader_parameter("clear_at", at if by else Vector4.ZERO); m.set_shader_parameter("clear_in", inside if by else 0.0); m.set_shader_parameter("clear_near", near if by else 0.0)
 	_castle = by
