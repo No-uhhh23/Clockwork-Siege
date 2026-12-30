@@ -101,6 +101,9 @@ func _draw_new() -> void:
 				cam.add_child(c)
 				c.position = Vector3(0, -0.4, -4.0)
 				_shown.append(c)
+	if not _drawn.has("relic"):   # the light round a relic (KsRelicCarry): not a MultiMesh, and first seen when a boss falls
+		_drawn["relic"] = true
+		var h := KsRelicCarry.halo([1.0, 0.8, 0.3]); h.scale = Vector3.ONE * 0.004; cam.add_child(h); h.position = Vector3(0, -0.4, -4.0); _shown.append(h)
 	_shown_n = DRAW_FRAMES + _msaa.size()
 
 ## Auto quality moves the MSAA setting mid-battle, and every surface on screen then needs its shaders compiled again for it (17-30
