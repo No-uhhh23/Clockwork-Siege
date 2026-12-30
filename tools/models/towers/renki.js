@@ -1,14 +1,10 @@
-// Repeater Battery, the mantis: a jade-lacquered praying mantis on the deck, wings folded; its spined arms hold two repeating crossbows, a third lies
-// along its back under the triangle head.
+// Repeater Battery: three repeating crossbows in green lacquer under four tall scythes that arch over them, a great geared magazine turning behind; the
+// frame stands on six sprung steel legs hooked over the deck.
 (c, TW) => {
-  const { M, head: B, gun: G, out } = c, X = window.__ks.B16, U = TW.files._guns(TW), K = X.towerKit(B, M), L = X.towerKit(G, M), Q = TW.shapes(G), H = TW.H, H2 = Math.PI / 2; HD.tol *= 1.3;
-  const jade = TW.own('#3f6a34', 0.34, 0.4, 0, 'metal'), jadeL = TW.own('#7d9a4c', 0.4, 0.35, 0, 'metal'), jadeD = TW.own('#24421f', 0.36, 0.4, 0, 'metal'), eye = TW.own('#7aff9a', 0.3, 0, 0.7, 'plain');
-  const y = U.deck(B, K, 0.96, 0.22, { ks: 0.4 });
-  // ---- the body: a segmented abdomen under leaf wings, a raised waist, four walking legs braced on the rim
-  B.mat(jadeL); B.sweep([[0, y + 0.3, 0.2], [0, y + 0.2, -0.1], [0, y + 0.15, -0.45], [0, y + 0.22, -0.82], [0, y + 0.34, -1.04]], [0.13, 0.2, 0.23, 0.15, 0.02], { sub: 3, n: 12 }); B.mat(jade); for (let i = 0; i < 4; i++) { const z = -0.02 - i * 0.2; B.shell([0, y + 0.18 + (i === 3 ? 0.03 : 0), z], [0.25 - i * 0.012, 0.22, 0.17], -118, 118, -52, 40, 0.022, { out: 0.006, rim: 0.9 }); }
-  for (const s of [-1, 1]) { U.feather(B, K, jade, [s * 0.1, y + 0.4, 0.08], [s * 0.14, 0.02, -1], [s * 0.45, 1, 0], 1.12, 0.36, 0.06, { k: 0.5, st: 7 }); U.feather(B, K, jadeL, [s * 0.16, y + 0.36, 0.02], [s * 0.36, 0.0, -1], [s * 0.7, 1, 0], 0.94, 0.3, 0.05, { k: 0.5, st: 6 }); B.mat(K.brass); B.sweep([[s * 0.1, y + 0.435, 0.08], [s * 0.18, y + 0.47, -0.4], [s * 0.25, y + 0.5, -0.98]], [0.018, 0.014, 0.004], { sub: 2, n: 5 });
-    for (const [z0, kx, kz, fx, fz] of [[0.14, 0.52, 0.3, 0.78, 0.46], [-0.08, 0.56, -0.28, 0.82, -0.36]]) { B.mat(jade); B.sweep([[s * 0.12, y + 0.26, z0], [s * kx * 0.6, y + 0.42, (z0 + kz) / 2], [s * kx, y + 0.44, kz]], [0.05, 0.062, 0.04], { sub: 3, n: 7 }); B.mat(K.brass); K.ball(s * kx, y + 0.44, kz, 0.052); B.mat(jadeD); B.sweep([[s * kx, y + 0.44, kz], [s * (kx + fx) / 2 + s * 0.05, y + 0.26, (kz + fz) / 2], [s * fx, y + 0.03, fz]], [0.036, 0.032, 0.016], { sub: 3, n: 6 }); B.mat(K.spike); K.horn([s * fx, y + 0.03, fz], [s * 1, -0.1, (fz - kz) * 2], 0.13, 0.02, 0.4, [0, -1, 0]); } }
-  B.mat(K.dark); B.revolve(HD.fillet([[0, y], [0.2, y], [0.17, y + 0.2], [0, y + 0.22]], 0.03), 16, { angle: 46 });
+  const { M, head: B, gun: G, out } = c, X = window.__ks.B16, U = TW.files._guns(TW), K = X.towerKit(B, M), L = X.towerKit(G, M), W = TW.files._war(TW, B, K), Z = TW.files._war(TW, G, L), Q = TW.shapes(G), H = TW.H, H2 = Math.PI / 2, TAU = Math.PI * 2; void [Q, H, H2, TAU, Z, W]; HD.tol *= 1.3;
+  const jade = TW.own('#3f6a34', 0.34, 0.4, 0, 'metal'), jadeD = TW.own('#24421f', 0.36, 0.4, 0, 'metal');
+  const y = U.deck(B, K, 0.96, 0.22, { ks: 0.4 }); W.pedestal(y, 0.42, 0.44);
+  for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU, s = Math.sin(a), q = Math.cos(a), p = (r, h) => [s * r, y + h, q * r]; for (const k of [0, 1]) W.blade([p(0.3, 0.3 - k * 0.07), p(0.66, 0.44 - k * 0.09), p(0.98, 0.2 - k * 0.05), p(1.1, -0.14)], 0.17 - k * 0.03, [q, 0, -s], { m: k ? K.steel : jade, th: 0.035, base: 0.9 }); B.mat(K.brass); B.push().t(...p(0.68, 0.4)).sphere(0.06).pop(); }
   // ---- one repeating crossbow at (x, y): dark stock, jade limbs edged in steel, a box of bolts with its lever
   out.muzzles = [];
   for (let i = 0; i < 3; i++) { const x = (i - 1) * 0.55, h = i === 1 ? 0.3 : 0; G.push().t(x, h, 0);
@@ -20,14 +16,9 @@
     G.pop(); out.muzzles.push([x, h, 1.0]); }
   // the bar that binds them
   G.mat(L.dark); for (const s of [-1, 1]) G.sweep([[s * 0.55, -0.08, 0.3], [s * 0.3, 0.0, 0.3], [0, 0.17, 0.3]], 0.045, { sub: 3, n: 8 }); G.mat(L.brass); for (const s of [-1, 1]) { G.push().t(s * 0.55, -0.03, 0.3).rz(H2).torus(0.1, 0.022).pop(); L.seg([s * 0.62, -0.02, 0.3], [s * 0.94, 0, 0.3], 0.05); }
-  // ---- the mantis's neck and arms
-  G.mat(jade); G.sculpt([{ s: [[0, 0.12, -0.42], [0, 0.42, -0.2], 0.12, 0.09] }, { s: [[0, 0.42, -0.2], [0, 0.66, 0.05], 0.09, 0.075], k: 0.05 }, { b: [[0, 0.44, -0.22], [0.15, 0.13, 0.13]], k: 0.06 }], { cell: 0.05 }); G.mat(jadeD); for (const t of [0.15, 0.4, 0.65, 0.88]) { U.to(G, [0, 0.12 + t * 0.54, -0.42 + t * 0.47], [0, 0.75, 0.66]); G.torus(0.118 - t * 0.03, 0.014); G.pop(); }
-  for (const s of [-1, 1]) { G.mat(jade); G.sweep([[s * 0.1, 0.42, -0.2], [s * 0.36, 0.5, -0.32], [s * 0.66, 0.36, -0.28]], [0.06, 0.075, 0.055], { sub: 3, n: 8 }); G.mat(L.brass); L.ball(s * 0.66, 0.36, -0.28, 0.07); G.mat(jade); G.sweep([[s * 0.66, 0.36, -0.28], [s * 0.76, 0.36, 0.05], [s * 0.72, 0.24, 0.36]], [0.06, 0.09, 0.05], { sub: 3, n: 8, flat: [0.7, 1.2] }); G.mat(L.brass); L.ball(s * 0.72, 0.24, 0.36, 0.055); G.mat(jadeL); G.sweep([[s * 0.72, 0.24, 0.36], [s * 0.7, 0.13, 0.14], [s * 0.62, 0.05, -0.06]], [0.048, 0.04, 0.012], { sub: 3, n: 7 });
-    G.mat(L.spike); for (let i = 0; i < 5; i++) { const t = i / 4; L.horn([s * (0.745 - Math.abs(t - 0.5) * 0.06), 0.29 - t * 0.06, -0.16 + t * 0.46], [-s * 0.25, -1, 0.15], 0.1, 0.017, 0.2, [0, 0, 1]); } }
-  // ---- the head: a wide heart-shaped face, eyes like lamps, jointed jaws, a crest, long feelers
-  G.mat(jade); G.sculpt([{ b: [[0, 0.8, 0.1], [0.27, 0.13, 0.15]] }, { s: [[0, 0.78, 0.14], [0, 0.58, 0.32], 0.15, 0.055], k: 0.08 }, { b: [[0.25, 0.86, 0.1], [0.12, 0.12, 0.13]], mir: true, k: 0.06 }, { b: [[0, 0.9, 0.12], [0.1, 0.07, 0.09]], k: 0.05 }], { cell: 0.042 });
-  for (const s of [-1, 1]) { U.to(G, [s * 0.31, 0.88, 0.13], [s * 0.75, 0.35, 0.75]); G.mat(L.brass); G.push().s(1, 1, 1.25).torus(0.128, 0.022).pop(); G.mat(eye); G.push().s(1, 0.72, 1.25).sphere(0.128).pop(); G.mat(U.black); G.push().t(-s * 0.02, 0.085, 0.02).s(1, 0.4, 1).sphere(0.03).pop(); G.pop();
-    G.mat(jadeD); G.sweep([[s * 0.07, 0.955, 0.16], [s * 0.2, 1.3, 0.24], [s * 0.42, 1.52, 0.1], [s * 0.62, 1.56, -0.22]], [0.022, 0.015, 0.011, 0.003], { sub: 4, n: 5 }); G.mat(L.spike); G.sweep([[s * 0.05, 0.6, 0.33], [s * 0.115, 0.52, 0.42], [s * 0.03, 0.44, 0.45]], [0.034, 0.028, 0.003], { sub: 3, n: 6 }); G.mat(jadeL); G.push().t(s * 0.05, 0.89, 0.215).sphere(0.026).pop(); G.mat(L.brass); G.sweep([[s * 0.04, 0.72, 0.29], [s * 0.13, 0.78, 0.25], [s * 0.2, 0.9, 0.2]], [0.006, 0.014, 0.006], { sub: 2, n: 5 }); }
-  G.mat(L.brass); G.push().t(0, 0.8, 0.285).rx(0.5).s(0.6, 1, 0.35).sphere(0.055).pop();
+  // ---- the scythes: a jointed arm out from the frame, a long blade hooked forward over the bows
+  for (const s of [-1, 1]) for (const [x, z, h, l] of [[0.34, -0.2, 0.62, 1.0], [0.74, -0.26, 0.5, 0.86]]) { G.mat(jadeD); G.sweep([[s * 0.3, 0.06, -0.12], [s * x, h * 0.55, z - 0.16], [s * x * 1.1, h, z]], [0.06, 0.07, 0.055], { sub: 3, n: 8, flat: [0.8, 1.2] }); G.mat(L.brass); L.ball(s * x * 1.1, h, z, 0.075); Z.blade([[s * x * 1.1, h, z], [s * x * 1.24, h + 0.34 * l, z + 0.22 * l], [s * x * 1.24, h + 0.4 * l, z + 0.72 * l], [s * x * 1.1, h + 0.08 * l, z + 1.16 * l]], 0.22 * l, [1, 0, 0], { m: jade, th: 0.05, pow: 0.6 }); }
+  // the magazine wheel: bolts standing round a geared drum
+  G.push().t(0, 0.3, -0.42); U.gear(G, L, [0, 0, -0.16], [0, 0, -1], 0.42, 0.7, L.brass, 14); G.push().rx(H2); G.mat(L.dark); G.revolve(HD.fillet([[0, -0.14], [0.36, -0.14], [0.36, 0.14], [0, 0.14]], 0.02), 26, { angle: 40 }); G.mat(L.ember); G.push().t(0, 0, 0).torus(0.355, 0.03).pop(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; G.push().t(Math.cos(a) * 0.29, 0.14, Math.sin(a) * 0.29); G.mat(L.steel); G.revolve([[0.03, 0], [0.036, 0.05], [0, 0.17]], 5, { open: true, angle: 25 }); G.pop(); } G.pop(); G.pop();
   out.gunY = 0.85; out.eye = [0, 1.35, -1.6];
 }

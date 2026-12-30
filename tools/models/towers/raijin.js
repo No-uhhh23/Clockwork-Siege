@@ -1,7 +1,7 @@
-// Thunder Drums: the thunder god's ring of eight lacquered drums turning round him, joined by a gilt hoop; his red face, hair on end as bolts, before a
-// ball of storm that spits lightning at the drums.
+// Thunder Drums: a ring of eight lacquered war drums on a gilt hoop turning round a ball of storm; the storm is held in a cage of two crossed, three-pronged
+// thunderbolts of black iron and spits lightning at the drums.
 (c, TW) => {
-  HD.tol *= 1.4; const { M, head: B, gun: G, out } = c, X = window.__ks.B16, K = X.towerKit(B, M, c.tier >= 4), L = X.towerKit(G, M, c.tier >= 4), F = TW.files.spirit(TW, G, L), TAU = Math.PI * 2, own = TW.own, H2 = Math.PI / 2;
+  HD.tol *= 1.4; const { M, head: B, gun: G, out } = c, X = window.__ks.B16, K = X.towerKit(B, M, c.tier >= 4), L = X.towerKit(G, M, c.tier >= 4), F = TW.files.spirit(TW, G, L), Z = TW.files._war(TW, G, L), TAU = Math.PI * 2, own = TW.own, H2 = Math.PI / 2;
   const gold = own('#a5742a', 0.3, 1, 0, 'metal'), skin = own('#b0a07e', 0.7, 0, 0, 'plain'), ink = own('#16100e', 0.6, 0, 0, 'plain');
   B.push().t(0, 0.9, 0); B.spin(0, 0, 0, 0, 1, 0, 0, 0.9);
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; B.push().t(Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2).ry(-a).rz(H2);
@@ -16,6 +16,8 @@
   const deep = own('#1d3f86', 0.3, 0, 0.5, 'plain'), hot = own('#bfe9ff', 0.4, 0, 1.2, 'plain'); G.mat(deep); G.push().sphere(0.34).pop();
   G.spin(0, 0, 0, 0, 1, 0.3, 0, 1.5); for (let k = 0; k < 7; k++) { const P = []; for (let i = 0; i <= 6; i++) { const e = -1.2 + i * 0.4, a = k * 0.9 + (i % 2 ? 0.16 : -0.16); P.push([Math.cos(e) * Math.cos(a) * 0.35, Math.sin(e) * 0.35, Math.cos(e) * Math.sin(a) * 0.35]); } G.mat(hot); G.sweep(P, 0.014, { sub: 1, n: 4, wear: 0 }); }
   G.spin(0, 0, 0, 0, 1, 0, 0, -0.7); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; F.zigzag([Math.cos(a) * 0.3, -0.05, Math.sin(a) * 0.3 - 0.05], [Math.cos(a + 0.2) * 1.0, -0.62 + (i % 2) * 0.35, Math.sin(a + 0.2) * 1.0], 6, 0.08, 0.026, hot, i + 3); } G.nospin();
-  F.mask('raijin', [0, 0.02, 0.38], 1.12, { face: own('#a02a1a', 0.36, 0.05, 0, 'plain'), shade: own('#5e120e', 0.4, 0.05, 0, 'plain'), lip: own('#4a0e0c', 0.4, 0, 0, 'plain'), eye: own('#e8f8ff', 0.3, 0, 1.6, 'plain') });
+  // the thunderbolts: iron hafts through the storm, prongs closing on its light at both ends, all bound by a toothed ring
+  for (const [rz, rx] of [[0, H2], [0, 0], [H2, 0]]) for (const e of [1, -1]) { G.push().rx(rx).rz(rz); if (e < 0) G.rx(Math.PI); G.mat(L.brass); G.revolve(HD.fillet([[0.05, 0.3], [0.13, 0.36], [0.07, 0.42], [0.12, 0.47], [0.04, 0.52]], 0.01), 14, { open: true, angle: 44 }); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4, q = (r, h) => [Math.cos(a) * r, h, Math.sin(a) * r]; Z.blade([q(0.07, 0.46), q(0.24, 0.58), q(0.2, 0.84), q(0.02, 1.02)], 0.1, [-Math.sin(a), 0, Math.cos(a)], { m: L.dark, th: 0.05 }); } G.mat(hot); G.push().t(0, 0.7, 0).sphere(0.075).pop(); G.pop(); }
+  G.mat(L.iron); for (const r of [0, H2]) G.push().rz(r).torus(0.42, 0.04).pop(); G.mat(L.brass); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; G.push().t(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45).sphere(0.03).pop(); }
   out.gunY = 1.8; out.float = true; out.muzzles = [[0, -0.15, 0.8]]; out.eye = [0, 0.6, -2.1];
 }

@@ -3,7 +3,7 @@
 (c, TW) => {
   const { M, head: B, gun: G, out } = c, X = window.__ks.B16, U = TW.files._guns(TW), K = X.towerKit(B, M), L = X.towerKit(G, M), W = TW.files._war(TW, B, K), Z = TW.files._war(TW, G, L), Q = TW.shapes(G), H2 = Math.PI / 2, TAU = Math.PI * 2; HD.tol *= 1.25;
   const y = U.deck(B, K, 0.98, 0.26, { ks: 0.4 }); W.thorns(12, 0.98, 0.3, 0.42, 0.13);
-  W.pedestal(y, 0.32, 0.46); for (const s of [-1, 1]) { W.piston([s * 0.72, y + 0.02, 0.3], [s * 0.34, y + 0.36, 0.08], 0.07); W.piston([s * 0.72, y + 0.02, -0.4], [s * 0.34, y + 0.36, -0.12], 0.07); }
+  W.pedestal(y, 1.0, 0.5); for (const s of [-1, 1]) { W.piston([s * 0.72, y + 0.02, 0.3], [s * 0.36, y + 0.92, 0.1], 0.07); W.piston([s * 0.72, y + 0.02, -0.4], [s * 0.36, y + 0.92, -0.14], 0.07); }
   // spent shells heaped on the deck
   B.mat(K.brass); for (let i = 0; i < 16; i++) { const a = 0.25 + i * 0.37, r = 0.7 + (i % 3) * 0.09; B.push().t(Math.sin(a) * r * (i % 2 ? 1 : -1), y + 0.05, Math.cos(a * 0.7) * 0.55 + 0.1).ry(i * 1.9).rz(H2); B.revolve([[0.03, 0], [0.034, 0.02], [0.03, 0.17], [0.024, 0.17], [0.024, 0.05]], 7, { open: true, angle: 40 }); B.pop(); }
   // the motor and its armour
