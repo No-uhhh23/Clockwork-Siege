@@ -144,6 +144,9 @@ func t_towers() -> void:
 		if C.interact_what().kind == "":   # (not the castle's wall)
 			await key("e"); await secs(0.3); ok(P.active == null and C.mode != "tower" and C.ctl, "%.0f m off: E does not take him in" % d)
 		if num <= 9: await key(str(num)); await secs(0.3); ok(P.active == null and C.mode != "tower" and C.ctl, "%.0f m off: nor does its number" % d)
+	await beside(a0, 8.0)
+	if G.near_plot() == null: ok(G.u_tower() == a0.tower and H.foot.prompt.text.contains("U"), "8 m off: U still opens its menu, and the prompt says so")
+	await beside(a0, 12.0); ok(C.interact_target(C.hop_range) == a0.tower, "12 m off: G and T still reach it")
 	for pl in [a0, b0]:
 		if pl == null or pl.tower == null: continue
 		await beside(pl); await key("e"); await secs(0.35)

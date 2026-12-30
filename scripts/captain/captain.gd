@@ -1161,8 +1161,9 @@ func interact() -> void:
 func foot_reach() -> float: return FOOT_REACH + (0.6 if pilot != null else 0.0)   # (the automaton's bulk keeps it further out)
 func enter_reach() -> float: return hop_range if (mode == "tower" and in_tower != null) or in_castle() else foot_reach()
 
-func interact_target():
-	var reach_ := foot_reach()
+## the tower he faces or stands beside, within r (0: near enough to get in; the upgrade and repair keys reach further)
+func interact_target(r_ := 0.0):
+	var reach_ := r_ if r_ > 0.0 else foot_reach()
 	var best = null
 	var bs := 1e9
 	var fx := sin(cam_yaw)
@@ -1174,7 +1175,8 @@ func interact_target():
 		var d := Vector2(dx, dz).length()
 		if d > reach_: continue
 		var facing := (dx * fx + dz * fz) / maxf(d, 0.01)
-		var s := d - facing * 3.0
+		if facing < 0.5 and d > 7.5: continue
+		var s := d - facing * 3.0 - (facing * 20.0 if d > 7.5 else 0.0)
 		if s < bs: bs = s; best = t
 	# the castle is entered like a tower: walk up to the wall and press F (R: the keep's weapon)
 	it_castle = false

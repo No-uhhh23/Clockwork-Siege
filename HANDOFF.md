@@ -1791,7 +1791,7 @@ This section wins over older text in this file about Tab / C, the map view, vill
   Q = out, Esc = out of the castle / pause. **U** = the menu of a tower within 8.5 m, else Upgrades & Gear. **R** = the keep (at the wall
   or in the castle menu). **P** = game speed. Tab, C and H on foot do nothing.
 - **Reach (Noah, Dec 30)**: on foot, alone or leading a squad, he must stand next to a tower to get in: `Captain.foot_reach()` = 6.5 m from its centre
-  (~3 m from its wall), for E, its number key, and U / G / T too. Only from inside a tower or the castle does `hop_range` (32 m + gear) count.
+  (~3 m from its wall), for E and its number key. U (8.5 m), G and T (facing it, leap range) reach as before: `interact_target(r)`. Only from inside a tower or the castle does `hop_range` (32 m + gear) count.
   `Captain.enter_reach()` picks the right one. "Climb in" on a far tower's menu still makes him run there first. The radar's blue ring = the leap
   range, drawn only inside a tower. Checked with real keys in play_input (30, 20, 12 and 8 m off).
 - **Hops**: `Possess.exit("hop")` keeps mouse and music and hands a squad back; `Captain.glide()` eases the view (0.3 s, control is his at
