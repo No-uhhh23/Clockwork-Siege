@@ -7,7 +7,7 @@ extends SceneTree
 var H: Node; var B: Node; var C: Node; var G: Node; var E: Node; var P: Node; var L: Node; var U: Node; var W: Node; var S: Node
 var out := "/tmp/play"; var waves := 20; var mins := 60.0
 var clk := 0.0; var held := {}; var seen := {}; var last := {}; var shots := 0; var q: Array = []; var act := 0.0
-var sens := 0.002; var tw := -1; var chore_i := 0; var chore_t := 0.0; var in_t := 0.0; var visited := -1; var climbed := -1; var spent := -1; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO; var down := false; var skip_story := false; var skip := {}
+var sens := 0.002; var tw := -1; var chore_i := 0; var chore_t := 0.0; var in_t := 0.0; var visited := -1; var climbed := -1; var spent := -1; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO; var down := false; var skip_story := false; var skip := {}; var go_t := 0.0; var go_at := Vector2.ZERO
 
 var realm := 0; var from := 1; var lv := 30
 ## a later realm with the arms, castle and towers of that point, begun as the campaign map begins it
@@ -89,7 +89,7 @@ func find_btn(words: Array) -> Control:
 		for b in L2: if txt(b).to_lower().contains(w.to_lower()): return b
 	return null
 func let_go() -> void:
-	for k in [KEY_W, KEY_SHIFT, KEY_S]: key(k, false)
+	for k in [KEY_W, KEY_SHIFT, KEY_S, KEY_A, KEY_D, KEY_SPACE]: key(k, false)
 	mouse(1, false); mouse(2, false)
 func tells() -> void:
 	var g: Node = H.guide
@@ -201,7 +201,12 @@ func near_foe(x: float, z: float):
 func go(x: float, z: float, r: float) -> bool:
 	var d := Vector2(x - C.x, z - C.z).length()
 	var off := look(x, C.y + 1.5, z)
-	if d < r and off < 0.3: key(KEY_W, false); key(KEY_SHIFT, false); return true
+	if d < r and off < 0.3: let_go(); return true
+	# held by a tower or a boulder in his way: he steps aside and jumps, as a person does
+	if clk - go_t > 1.5:
+		var at := Vector2(C.x, C.z); var held_up: bool = clk - go_t < 3.0 and at.distance_to(go_at) < 0.8 and d > r and off < 0.9
+		key(KEY_A, held_up and int(clk) % 4 < 2); key(KEY_D, held_up and int(clk) % 4 >= 2); key(KEY_SPACE, held_up)
+		go_t = clk; go_at = at
 	key(KEY_W, off < 0.9 and d > r * 0.6); key(KEY_SHIFT, d > 12.0); mouse(1, false); mouse(2, false)
 	chore_t += 1 / 60.0
 	return false
@@ -221,7 +226,7 @@ func foot() -> void:
 					await shot("build"); await press([KEY_3, KEY_1, KEY_2][W.plots.filter(func(p): return p.tower != null).size() % 3])
 			return
 		for r in L.relics:
-			if chore("relic"):
+			if L.carried() == null and chore("relic"):   # (one at a time)
 				go(r.x, r.z, 0.5); return
 		for r in L.gears:
 			if chore("gear"):

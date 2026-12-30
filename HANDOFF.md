@@ -835,6 +835,21 @@ energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard)
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Untuned by ear: check on Noah's PC.
 
+### The battle from afar (thread "Make swarms and distant towers audible", Dec 30, 2026)
+Noah: "currently, enemy swarms are silent. you should be able to hear the enemies and the towers all firing in the distance, though sound should be proportional to distance".
+Why it was silent: inside a tower only that tower sounded and elsewhere the 4 nearest (V6.2 batch 37), and `Sfx.space` falls so fast that 120 foes at 60-130 m were 14-30 dB under the music.
+- `scripts/audio/field.gd` (KsField, `Sfx.field`): one count of the field every 0.25 s over at most 90 foes, and from it
+  **packs** (a 10 s loop per family of beasts, `assets/sfx/crowd`, the 4 families that weigh most, each where its foes are), the **tread** (horde_feet / horde_iron) and **single
+  calls and footfalls** of real foes, nearer ones oftener. Fewer than 5-16 foes are no pack: they are heard one by one.
+- **Law**: `KsField.gain`: full to 12 m, then (12 / d)^0.8, gone at 190-280 m. `Sfx._carry` gives it to tower shots, blasts (`FAR_TOO`) and foes' calls; it never makes anything softer than
+  `space` does, and has no jump (tested metre by metre). Beyond 14 m a shot is of class "far": its own allowance (`FAR_RATE`) and voice count, so it never costs a near sound its place.
+- **Buses**: Far_p*_a* -> Far (the effects' volume) -> FarMix (its own compressor, +2.5 dB; steps back under horns like SfxMix) -> Master.
+- `Tower._sfx`: every tower sounds; `Towers.hears` now only says which get their full sound (added layers). `Sfx.far_room()` is asked before a far shot is queued.
+- Measured (dB K-weighted over 120 Hz, in a tower, host of 120; before -> now): 90 m -52 -> -30, 60 m -44 -> -26; music -21. Towers alone with foes at 60 m: -41 -> -31.
+- Cost: about +0.2 ms a frame of Sfx with 400 foes in the cloud (1.2 -> 1.4), longest frames the same. **Never start an Ogg loop at an offset**: the seek takes 4 ms, a start 0.6.
+- Make the loops: `tools/sfx/crowd.py` (from the v_* takes; the snakes are a dry scale rattle, because their takes were breathy and Noah wants no hiss). Tests: `tests/far_sound_test.gd` (FAR PASS); levels: `tests/far_sound.tscn` + `tools/sfx/far_levels.py`.
+  Knobs: `PACK_G`, `TREAD_G`, `TOWER_G`, `BLAST_G`, `FALL`. Not judged by ear yet.
+
 ### Weapon feel and weapon sounds (thread "Make every weapon satisfying to use", Dec 22)
 Every weapon the captain holds has its own swing, hit, shot, reload and arts sounds (89 keys, 317 takes) and its own kick.
 - **Which sound**: `scripts/captain/cap_snd.gd` (CapSnd). `voice(C)` = Stick, Bok, Kat, Evo, Axe, Ham or Auto (his automaton); `swing / hit / kill / shot`
@@ -2183,6 +2198,12 @@ Noah: "make sure the camera pans over to the tower before I decide on the upgrad
   Pass what they return as `UI.choice`'s `extra`. Cards fade in, and can be picked, only once the view is there (0.45 s; at once if it is there already).
 - After a castle choice the view stays 2 s while the part rises (`castle_done`; any key after 1 s cuts it), but only in a break; with foes on the field he has it back at once.
   A tower's rebuild is held as before, now in the middle of the screen, and it stands whole (`Tower.show_whole`: no see-through hole when he is inside it).
+- **Shooting when the cards open** (Noah, Dec 30: hands and twin miniguns stayed before the tower). His first-person hands hang on the camera, so `Cam.update_show` tells
+  `Captain.view_away(k)` and `Keep.view_away(k)` how far the view is gone, in a pause too: hands and gun sink away, his body stands there, an automaton gets its head back,
+  the keep's crosshair and scope go. Also in a foe's close-up. `Hud.menu_over` hides the threat arrows. Anything new that hangs on the camera or marks where he looks must do the same.
+- `Cam.view_off()`: true from the opening until the view is home (not in a foe's close-up). Meanwhile nothing shoots (`Captain._hush`, Possess, Keep): the trigger counts as let go,
+  a drawn spear is lowered, a half-made salvo lock forgotten. Aim stays held. If the button is still down when the view is home, he fires on; else he is still.
+  Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep` (real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
 - GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
 - Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
 
@@ -2342,6 +2363,8 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` starts the key-and-mouse player in a later realm.
 - **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
   the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
+- **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and
+  `SeePast` stays on for it, round the find. Test: the last lines of `closeup_view_test`; pictures `port/gate/find_look.gd`.
 - **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
   vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
 - **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.

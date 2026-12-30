@@ -1036,11 +1036,14 @@ func _sfx(name: String) -> void:
 	KsU.call_sys("Music", &"fire", [self])
 	KsU.emit("towerFire", self, name)
 	var tw := KsU.node("Towers")
-	if not possessed and tw and not tw.hears(self): return   # batch 37: only the nearest few towers (inside a tower: only that one)
-	var o := {"x": x, "z": z, "tower": self, "possessed": possessed}
+	var far: bool = not possessed and tw != null and not tw.hears(self)   # batch 37: in full only the nearest few towers (inside a tower: only that one); the rest from afar (KsField)
+	if far and KsU.node("Battle").attract: return
+	var o := {"x": x, "z": z, "tower": self, "possessed": possessed, "far": far}
 	var S := KsU.node("Sfx")
 	if S and S.has_method(&"rip_feed") and S.rip_feed(self, name, o): return
+	if far and S and not S.far_room(): return
 	KsU.sfx(name, o)
+	if far: return
 	# batch 9: higher tiers, vows and TITAN form add weight under the shot (a sub thump, the vow's element, a gold blare)
 	var now: float = KsU.combat().sim_t
 	if (level >= 3 or vpw() >= 6) and layer_t <= now:
