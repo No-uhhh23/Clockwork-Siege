@@ -322,7 +322,7 @@ func _carry(dt: float) -> void:
 	if not _home:
 		_hand.n.visible = u > RUN; _girl.n.visible = u > RUN; _lamp.n.visible = u > RUN
 		if u <= RUN: return
-		var post := body + _dir * (1.0 + 0.72) * sc; var gpost := body + side * 1.15 + _dir * 0.5
+		var post := body + _dir * (1.0 + 0.72) * sc; var gpost := body + side * 1.15 - _dir * 0.35   # (beside his belly: nearer his head the one who carries hides her)
 		if u < GRAB:
 			var q := (u - RUN) / (GRAB - RUN); q = 1.0 - pow(1.0 - q, 1.35)
 			var a := post + _dir * 6.4 + side * 0.4; var b := gpost + _dir * 7.0 + side * 0.9
@@ -331,7 +331,7 @@ func _carry(dt: float) -> void:
 			_haul(post, body); _girl.clear(); _girl.n.visible = true
 			var w := 1.0 if u > PULL else 0.0
 			S.stride(_girl, u * 3.0, 0.75 * w); _girl.b("spine", Vector3(0.24, 0, 0)); _girl.b("head", Vector3(0.12, 0.0, 0))
-			_face_to(_girl, gpost + _dir * 0.25 * sin(u * 2.0) * w, body + _dir * 0.9)
+			_face_to(_girl, gpost + _dir * 0.25 * sin(u * 2.0) * w, body + _dir * 0.3)
 			reach(_girl, "R" if _side > 0 else "L", _body_pt("spine", Vector3(0, 0.3, 0.12)))
 		var lh := "L" if _side > 0 else "R"
 		_girl.b("uarm" + lh, Vector3(-1.35, 0, 0.2 if lh == "L" else -0.2)); _girl.b("farm" + lh, Vector3(-0.35, 0, 0)); _lamp_at(_girl, lh)

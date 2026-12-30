@@ -29,7 +29,8 @@ func _process(dt: float) -> void:
 	var at := Vector4(C.x, C.y + 1.1, C.z, k)
 	var B := FoeMath.sys("Bosses"); var F := FoeMath.sys("Frac"); var Ca := FoeMath.sys("Castle")
 	if B: for own in B._pmat: B._pmat[own].set_shader_parameter("clear_at", at)
-	if _horde: FoeMath.sys("Enemies")._mat.set_shader_parameter("clear_at", at)
+	if _horde:   # over 1: those who stand on him make room (ks_mob.gdshaderinc)
+		_room = move_toward(_room, 1.0, dt * 1.4); FoeMath.sys("Enemies")._mat.set_shader_parameter("clear_at", Vector4(at.x, at.y, at.z, at.w * (1.0 + _room)))
 	if F and F.mat: F.mat.set_shader_parameter("clear_at", at if not F.big.is_empty() else Vector4.ZERO)   # (small foes' debris hides nobody)
 	var by: bool = _was and Ca != null and Vector2(C.x, C.z).length() < Ca.outer_r() + NEAR
 	inside = move_toward(inside, k if by and Vector2(C.x, C.z).length() < Ca.wall_r() + 0.5 else 0.0, dt * FADE)
@@ -40,8 +41,9 @@ func _process(dt: float) -> void:
 ## his fall is watched through the crowd that struck him down (CapRescue): for those seconds the common foes wear the giants' shader, which can
 ## dissolve. All the rest of the time they must not: `discard` slows a horde down. (KsWarm has compiled it for their meshes.)
 var _horde := false
+var _room := 0.0
 func _part_horde(want: bool) -> void:
 	if want == _horde: return
 	var E := FoeMath.sys("Enemies")
 	if E == null or E.get("_mat") == null: return
-	_horde = want; E._mat.shader = load("res://shaders/ks_mob_big.gdshader" if want else "res://shaders/ks_mob.gdshader")
+	_horde = want; _room = 0.0; E._mat.shader = load("res://shaders/ks_mob_big.gdshader" if want else "res://shaders/ks_mob.gdshader")
