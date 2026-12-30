@@ -1374,8 +1374,10 @@ func quake(A, Q: Dictionary, off: float) -> void:
 			if sz != "BOSS" and sz != "XL" and sz != "XXL": e.stagger_t = maxf(e.stagger_t, 0.45)
 			e.flinch = 1.0
 		if not ev(e, "alive", true): on_cut(e))
-	fx(&"ring", [cx, gy + 0.15, cz, qr, [3, 2.4, 1.4], 0.45, 1.6])
-	fx(&"ring", [cx, gy + 0.2, cz, qr * 0.55, [3.4, 3, 2.4], 0.28])
+	if axe_: fx(&"ring", [cx, gy + 0.15, cz, qr * 0.5, [1.1, 0.85, 0.5], 0.24, 0.8])   # small and gone at once: the axe in the ground is the picture
+	else:
+		fx(&"ring", [cx, gy + 0.15, cz, qr, [3, 2.4, 1.4], 0.45, 1.6])
+		fx(&"ring", [cx, gy + 0.2, cz, qr * 0.55, [3.4, 3, 2.4], 0.28])
 	var wet := ground_splash(cx, cz, 1.4)
 	if not wet:
 		for i in 14:
@@ -1687,15 +1689,16 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 		TL.col = Color(1.22 * br, 1.25 * br, 1.36 * br)
 		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.col = TL.col
 	var axe: bool = A.kind == "cut" and M.id == "axe"
-	if axe: n = maxi(n, 7); art.axe_trail()
+	if axe: n = maxi(n, 10); art.axe_trail()
 	for i in range(1, n + 1):
 		var t := t0 + (t1 - t0) * i / n
 		var bt := blade_at(A, t)
 		var k := -0.35 if axe else (0.62 if rig.w.get("pole", false) else 0.5)
 		var at := sim_t - (t1 - t) / sp
-		trail.push(bt[0].lerp(bt[1], k), bt[1], at)
+		var sk := smoothstep(M.hitT0 - 0.02, M.hitT0 + 0.035, t) * (1.0 - smoothstep(M.hitT1 - 0.03, M.hitT1 + 0.05, t)) if axe else 1.0
+		trail.push(bt[0].lerp(bt[1], k), bt[1], at, sk)
 		if axe and rig.weaponL and trail_l:
-			var bl := blade_at(A, t, true); trail_l.push(bl[0].lerp(bl[1], k), bl[1], at)
+			var bl := blade_at(A, t, true); trail_l.push(bl[0].lerp(bl[1], k), bl[1], at, sk)
 		if TL:
 			TL.push(bt[1], at)
 			if rig.weaponL: tip_line_l.push(blade_at(A, t, true)[1], at)
@@ -2047,6 +2050,7 @@ func _tower_glow(t) -> Array:   # lin(t.model.palette.glow)
 ## inside, the courtyard is his (the keep stays solid) and the wall is solid from inside too except at a breach; with no breach
 ## left he can step out anywhere (he is never shut in).
 var _in_t := -9.0   # when he last stood in a breach or the courtyard: if it mends round him he is eased out, however deep
+var _gap_a := -9.0   # and which one (its angle)
 func _wall_solid(most_out := INF) -> void:   # most_out: how far it may move him at once (m)
 	cap_in = false
 	var Ca := _n("Castle")
@@ -2061,7 +2065,13 @@ func _wall_solid(most_out := INF) -> void:   # most_out: how far it may move him
 		var ang := atan2(z, x)
 		var gap := false
 		for sg in holes:
-			if absf(angle_difference(ang, float(sg.a))) < 0.27: gap = true
+			if absf(angle_difference(ang, float(sg.a))) < 0.27: gap = true; _gap_a = float(sg.a)
+			elif not _inside and _gap_a == float(sg.a) and sim_t - _in_t < 0.1 and wr - rr > 0.5:   # sideways into the breach's cheek: it stops him (it used to shove him out through the stone)
+				ang = _gap_a + clampf(angle_difference(_gap_a, ang), -0.265, 0.265); gap = true
+				x = cos(ang) * rr; z = sin(ang) * rr
+				var tx := -sin(ang); var tz := cos(ang); var kt := mvx * tx + mvz * tz
+				if kt * angle_difference(_gap_a, ang) > 0.0: mvx -= tx * kt; mvz -= tz * kt
+			if gap: break
 		var Ri: float = float(Wl.wall_r()) - 0.9 if foot else 0.0
 		if foot and (gap or _inside):
 			cap_in = true; _in_t = sim_t

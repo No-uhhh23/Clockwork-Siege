@@ -309,11 +309,59 @@ func _hidden(t, a: float, r: float, cy: float, ly: float) -> float:
 			if World.height(q.x, q.y) > lerpf(ly, cy, i / 5.0) - 0.5: bad += 1.0; break
 	return bad
 
-## the same glide-in-and-circle on any spot: o = {x, y, z, r, cy, ly, fov, spin, center, in_s}
+## the same glide-in-and-circle on any spot: o = {x, y, z, r, cy, ly, fov, spin, center, in_s; secs = how long it circles, off = an angle it stays
+## off (somebody stands there)}. With secs the circle starts and turns so that the castle, a tower, a hill, a boulder or a house never gets in between
 func show_spot(o: Dictionary) -> void:
 	var c := camera.position
-	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": o.get("a", atan2(c.x - o.x, c.z - o.z)),
-		"r": o.r, "cy": o.cy, "ly": o.ly, "fov": o.get("fov", 42.0), "spin": o.get("spin", 0.24), "center": o.get("center", false), "in_s": o.get("in_s", 0.9), "form": true}
+	var a: float = o.get("a", atan2(c.x - o.x, c.z - o.z)); var spin: float = o.get("spin", 0.24); var cy: float = o.cy
+	if o.has("secs"):
+		var f := _clear_arc(o, a, spin); a = f[0]; spin = f[1]; cy = f[2]
+	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": a, "spot": o.has("secs"),
+		"r": o.r, "cy": cy, "ly": o.ly, "fov": o.get("fov", 42.0), "spin": spin, "center": o.get("center", false), "in_s": o.get("in_s", 0.9), "form": true}
+	if show.spot and _through(c, Vector3(o.x + sin(a) * o.r, cy, o.z + cos(a) * o.r)): show.k = 1.0   # (a cut: a glide would go through the castle)
+
+## the start nearest to a, the turn and the eye's height that keep the view on o free for all of o.secs: [a, spin, cy]
+func _clear_arc(o: Dictionary, a: float, spin: float) -> Array:
+	var best := [a, spin, o.cy]; var least := INF
+	for k: float in [1.0, 0.5, 0.2]:
+		for i in 24:
+			var b := a + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 24.0
+			for sg: float in [1.0, -1.0]:
+				var bad := 0.0; var up: float = o.cy
+				for j in 6:
+					var h := _spot_hidden(o, b + spin * sg * k * o.secs * j / 5.0)
+					bad += h.x; up = maxf(up, h.y)
+					if bad >= least: break
+				if bad < least: least = bad; best = [b, spin * sg * k, up]
+				if bad <= 0.0: return best
+	return best
+
+## x = how much stands between the spot and an eye at this angle, y = how high that eye must be to look over the castle's outer ring
+func _spot_hidden(o: Dictionary, a: float) -> Vector2:
+	var p := Vector2(o.x, o.z); var d := Vector2(sin(a), cos(a)); var r: float = o.r; var bad := 0.0; var up: float = o.cy
+	if o.has("off") and absf(angle_difference(a, o.off)) < 0.7: bad += 3.0
+	var R: float = Castle.outer_r(); var l := p.length()
+	var near := clampf(-p.dot(d), 0.0, r)   # (where the line of sight comes nearest to the castle's middle)
+	if (p + d * near).length() < minf(R + 1.0, l - 0.3): bad += 4.0
+	if l < R + 0.6:   # he stands between the wall and the ring: over it
+		var pd := p.dot(d); var out := -pd + sqrt(maxf(0.0, pd * pd - l * l + (R + 0.6) * (R + 0.6)))
+		if out < r: up = clampf(o.ly + (float(Castle.y) + 3.4 - o.ly) * r / maxf(0.5, out), up, maxf(up, o.ly + r * 1.2))
+	for t in Towers.list:
+		var q := Vector2(t.x, t.z); var g := clampf((q - p).dot(d), 0.0, r)
+		if g > 1.5 and (p + d * g).distance_to(q) < 3.6 and lerpf(o.ly, up, g / r) < t.y + 7.0: bad += 2.0
+	if World.built_ok:
+		for i in range(1, 6):
+			var q := p + d * r * i / 5.0
+			if World.height(q.x, q.y) > lerpf(o.ly, up, i / 5.0) - 0.3: bad += 1.0; break
+		if World.get("solids") != null and World.solids.cam_back(p.x, o.ly, p.y, d.x, d.y, r, (up - o.ly) / r) < r: bad += 1.0
+	return Vector2(bad, up)
+
+## does the straight way from a to b lead through the castle?
+func _through(a: Vector3, b: Vector3) -> bool:
+	var p := Vector2(a.x, a.z); var d := Vector2(b.x, b.z) - p; var l := d.length()
+	if l < 0.5: return false
+	var k := clampf(-p.dot(d) / (l * l), 0.0, 1.0)
+	return (p + d * k).length() < Castle.wall_r() + 0.5 and lerpf(a.y, b.y, k) < float(Castle.y) + float(Castle.top)
 
 func end_show() -> void:
 	if show != null: show.dir = -1
@@ -333,6 +381,7 @@ func update_show(dt: float) -> void:
 		if s.hold <= 0.0: s.dir = -1
 	s.k = clampf(s.k + dt * s.dir / (s.get("in_s", 0.9) if s.dir > 0 else 0.55), 0.0, 1.0)
 	if s.get("menu", false) and s.t is Tower: s.t.show_whole(s.dir > 0 or s.k > 0.5)
+	if s.dir < 0 and s.get("spot", false) and s.k > 0.0 and _through(camera.position, Vector3(s.t.x + sin(s.a) * s.r, s.cy, s.t.z + cos(s.a) * s.r)): s.k = 0.0   # (and a cut back)
 	if s.dir < 0 and s.k <= 0.0:
 		show = null; return
 	s.a += dt * s.get("spin", 0.42)
