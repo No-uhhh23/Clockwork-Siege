@@ -291,11 +291,11 @@ func aim_castle() -> bool:
 	var c := Vector3(0, KsU.f(Ca, &"y") + 3, 0) - cam.global_position; var tt := c.dot(d)
 	return tt >= 2 and (c - d * tt).length() < Ca.wall_r() + 2
 
-## within a leap of where he really is?
+## within a leap of the tower he is in; at the head of a squad he is on foot, so it must be right beside him
 func in_leap(t2: Tower) -> bool:
 	var C := KsU.node("Captain"); var squad: bool = active.branch == "A"
 	var fx: float = KsU.f(C, &"x") if squad else active.x; var fz: float = KsU.f(C, &"z") if squad else active.z
-	return KsU.hyp(t2.x - fx, t2.z - fz) <= KsU.f(C, &"hop_range", 18.0)
+	return KsU.hyp(t2.x - fx, t2.z - fz) <= (C.foot_reach() if squad else KsU.f(C, &"hop_range", 18.0))
 func castle_in_leap() -> bool: return KsU.hyp(active.x, active.z) - KsU.node("Castle").wall_r() <= KsU.f(KsU.node("Captain"), &"hop_range", 18.0)
 
 ## seamless leap to a tower within reach of where the captain really is; false when it can't be done
@@ -303,7 +303,7 @@ func hop_to(t2: Tower) -> bool:
 	var C := KsU.node("Captain")
 	if t2 == null or not t2.form or t2 == active or t2.broken or remote or C == null: return false
 	if not in_leap(t2):
-		KsU.call_sys("Hud", &"tell", ["Too far to leap · get out ([key]Q[/key]) and run"])
+		KsU.call_sys("Hud", &"tell", ["Walk up to the tower first" if active.branch == "A" else "Too far to leap · get out ([key]Q[/key]) and run"])
 		return false
 	if t2.branch == "A" and KsU.g(t2, &"auto_dead", false):
 		KsU.call_sys("Hud", &"tell", ["The automaton is wrecked · back next wave"]); return false
