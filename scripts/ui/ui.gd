@@ -103,32 +103,45 @@ func clear() -> void:
 
 ## a dimmed full-screen layer with a centred panel; returns the panel's VBox
 ## still: the same menu drawn again after a click (no fade, so it does not blink)
-func overlay(min_w := 560, max_h := 0, still := false) -> VBoxContainer:
+## beside: a menu about a tower: it stands on the right and the tower on the left stays in plain sight (beside_free: how much of the width
+## is left); wait: seconds before it fades in
+const BESIDE := 0.63     # of the screen's width, at the most
+var _beside: Control
+func beside_free() -> float:
+	if not is_instance_valid(_beside) or root.size.x < 1.0: return 1.0 - BESIDE
+	return 1.0 - (_beside.get_combined_minimum_size().x * _beside.get_parent().scale.x + 28.0) / root.size.x
+
+func overlay(min_w := 560, max_h := 0, still := false, beside := false, wait := 0.0) -> VBoxContainer:
 	var old_y := 0
 	if still: for sc in root.find_children("*", "ScrollContainer", true, false): old_y = sc.scroll_vertical
 	clear()
 	Nb.do("Hud", "menu_over", [true])
+	if not beside: Cam.end_menu()   # (another menu after a tower's: the view goes home)
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.015, 0.78)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if beside:
+		dim.color = Color.WHITE; dim.material = _side_dim()
 	root.add_child(dim)
-	var cc := CenterContainer.new()
+	var cc: Container = HBoxContainer.new() if beside else CenterContainer.new()
+	if beside: (cc as HBoxContainer).alignment = BoxContainer.ALIGNMENT_END
 	root.add_child(cc)
 	var p := Kit.panel(min_w)
 	p.add_theme_stylebox_override("panel", Kit.Frame.menu())
 	cc.add_child(p)
+	if beside: p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _beside = p
 	var v := Kit.vbox(12)
 	# a menu wider (or, without a scroll bar, taller) than the screen is drawn smaller: Interface size goes up to 1.6
 	var fit := func():
 		var see := root.size; var need := p.get_combined_minimum_size()
-		var k := minf(1.0, (see.x - 24) / maxf(1, need.x))
+		var k := minf(1.0, (see.x * BESIDE if beside else see.x - 24) / maxf(1, need.x))
 		if max_h <= 0: k = minf(k, (see.y - 24) / maxf(1, need.y))
-		cc.scale = Vector2(k, k); cc.position = Vector2.ZERO; cc.size = see / k
+		cc.scale = Vector2(k, k); cc.position = Vector2.ZERO; cc.size = (see - Vector2(28, 0) if beside else see) / k
 	p.minimum_size_changed.connect(fit)
 	root.resized.connect(fit); cc.tree_exiting.connect(func(): root.resized.disconnect(fit))
 	if max_h > 0:
 		var sc := ScrollContainer.new()
-		var cap := mini(max_h, int(get_viewport().get_visible_rect().size.y / minf(1.0, (get_viewport().get_visible_rect().size.x - 24) / (min_w + 50.0))) - 60)
+		var cap := mini(max_h, int(get_viewport().get_visible_rect().size.y / minf(1.0, (get_viewport().get_visible_rect().size.x * BESIDE if beside else get_viewport().get_visible_rect().size.x - 24) / (min_w + 50.0))) - 60)
 		sc.custom_minimum_size = Vector2(min_w, 0)
 		v.minimum_size_changed.connect(func(): sc.custom_minimum_size.y = minf(v.get_combined_minimum_size().y, cap))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -141,8 +154,20 @@ func overlay(min_w := 560, max_h := 0, still := false) -> VBoxContainer:
 	fit.call()
 	if still: return v
 	p.modulate.a = 0.0
-	create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(p, "modulate:a", 1.0, 0.18)
+	dim.modulate.a = 0.0 if wait > 0.0 else 1.0
+	var tw_ := p.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale()
+	tw_.tween_property(p, "modulate:a", 1.0, 0.18).set_delay(wait)
+	if wait > 0.0: tw_.parallel().tween_property(dim, "modulate:a", 1.0, 0.18).set_delay(wait)
 	return v
+
+## dark behind the menu, clear over the tower
+static var _side_mat: ShaderMaterial
+static func _side_dim() -> ShaderMaterial:
+	if _side_mat == null:
+		var sh := Shader.new()
+		sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(0.03, 0.02, 0.015, mix(0.0, 0.72, smoothstep(0.2, 0.62, UV.x))); }"
+		_side_mat = ShaderMaterial.new(); _side_mat.shader = sh
+	return _side_mat
 
 var _still := false   # a menu being redrawn after a click: no fade
 
@@ -218,7 +243,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		mode = "none"; openCastle(); get_viewport().set_input_as_handled()
 	elif choice_open and ev is InputEventKey and ev.pressed and not ev.echo:
 		var n: int = ev.keycode - KEY_1
-		if n >= 0 and n < _choice_n:
+		if n >= 0 and n < _choice_n and Time.get_ticks_msec() < _choice_from: get_viewport().set_input_as_handled()
+		elif n >= 0 and n < _choice_n:
 			_choice_pick.call(n)
 			get_viewport().set_input_as_handled()
 
@@ -458,7 +484,7 @@ func open_pause() -> void:
 func close_pause() -> void:
 	pause_open = false
 	get_tree().paused = false
-	clear()
+	clear(); Cam.end_menu()
 	if Nb.v("Possess", "active") or Nb.v("Captain", "ctl", false) or Nb.v("Keep", "active", false):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -667,7 +693,8 @@ func openCastle() -> void:
 	if gd is Object and gd.has_method("flag"): gd.flag("guard")
 	get_tree().paused = true; pause_open = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var v := overlay(1780, 1000, _still); mode = "castle"
+	var o: Dictionary = tw.castle_first()   # the castle stands beside its upgrades
+	var v := overlay(1140, 1000, _still, o.get("beside", false), o.get("wait", 0.0) * 0.6); mode = "castle"
 	castle_body(v, C)
 
 func open_castle() -> void: openCastle()
@@ -789,7 +816,7 @@ func castle_body(v: VBoxContainer, C: Node) -> void:
 			if W.rebuild_all(): _credraw()
 			else: Nb.sfx("deny"), "", 180)])], Kit.BAD, true))
 	var rows: Dictionary = KsData.table("shop_rows")
-	var grid := HBoxContainer.new(); grid.add_theme_constant_override("separation", 14)
+	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 16); grid.add_theme_constant_override("v_separation", 18)
 	for G in SHOP_GROUPS:
 		var gc := Color(G[3])
 		var col := Kit.vbox(7); col.size_flags_horizontal = Control.SIZE_EXPAND_FILL; col.size_flags_stretch_ratio = 1.0; col.custom_minimum_size.x = 250
@@ -1022,9 +1049,15 @@ func text_box(msg: String, val: String, back: Callable, imp := false) -> void:
 
 # ---------------- choice: big picture cards (build, upgrade, vows) ----------------
 ## cards: [{name, jp?, desc, col, ico? | pic: [cat, id], tag?, stats?: [[icon, name, now, after, better]], then?: [[icon, name]], cost?, dis?}]. Time stops while open; keys 1-2-3 pick.
+var _choice_from := 0              # ms: number keys pick from then on
 var choice_back := Callable()      # set after choice(): where closing it without a pick leads (a choice asked on the title)
 func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Dictionary = {}) -> void:
-	var v := overlay(mini(1500, 340 * cards.size() + 60)); mode = "choice"
+	var wait: float = extra.get("wait", 0.0)   # a tower's cards: the view goes to the tower first, and nothing is picked before it is there
+	var v := overlay(mini(1500, 340 * cards.size() + 60), 0, false, extra.get("beside", false), wait); mode = "choice"
+	_choice_from = Time.get_ticks_msec() + int(wait * 1000.0)
+	if wait > 0.0:
+		var hold := Control.new(); hold.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(hold)   # (keeps clicks off the unseen cards)
+		hold.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale().tween_callback(hold.queue_free).set_delay(wait)
 	choice_open = true; asking = ""
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1103,12 +1136,12 @@ func _card(c: Dictionary, i: int) -> Button:
 func close_choice() -> void:
 	choice_open = false; asking = ""
 	get_tree().paused = pause_open
-	clear()
+	clear(); Cam.end_menu()
 	var b := choice_back; choice_back = Callable()
 	if b.is_valid(): b.call()
 
 ## the vow chooser: a Tier III tower picks one of its three vows (V6.2 UI.openVows / Choice.vows)
-func vows(t: Variant, on_pick: Callable = Callable()) -> void:
+func vows(t: Variant, on_pick: Callable = Callable(), extra: Dictionary = {}) -> void:
 	var form: String = t.get("form") if t else ""
 	var T: Variant = KsData.entry("towers", form)
 	if not (T is Dictionary) or not T.get("vows"): return
@@ -1122,7 +1155,7 @@ func vows(t: Variant, on_pick: Callable = Callable()) -> void:
 	choice("Swear a Vow", "%s takes its last form. A vow is for good." % T.name, cards, func(i):
 		Save.codex_add("vows", T.vows[i])
 		if on_pick.is_valid(): on_pick.call(T.vows[i])
-		else: Nb.do("Towers", "swearVow", [t, T.vows[i]]))
+		else: Nb.do("Towers", "swearVow", [t, T.vows[i]]), extra)
 
 static func _card_desc(d: String) -> String:
 	return RegEx.create_from_string("\\s*\\([^)]*\\)").sub(d, "", true).strip_edges()

@@ -58,7 +58,7 @@ func aim_from_tower(o) -> void:
 		var c: Vector3 = root.get_camera_3d().global_position
 		P.yaw = atan2(o.x - c.x, o.z - c.z); P.pitch = 0.0; await fr(3)
 func pick(n: int) -> void:   # a card: its number key
-	await secs(0.35); await key(str(n)); await secs(0.3)
+	await secs(0.6); await key(str(n)); await secs(0.3)   # (a tower's cards wait for the view)
 
 func _init() -> void:
 	await process_frame

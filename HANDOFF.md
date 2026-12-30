@@ -2068,6 +2068,20 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
+## What is being upgraded is seen first (thread "Show what I'm upgrading first", Dec 30, 2026)
+Noah: "make sure the camera pans over to the tower before I decide on the upgrade, not after", and the same for the castle.
+- The cause: a menu pauses the tree, and `Cam` was paused with it, so `show_tower` only moved the view once the card was picked. `Cam`'s late part now runs in a
+  pause too (`_late_paused`), but only for a `show_menu` close-up: it starts each frame from `_base` (the view as the captain or the tower left it).
+- **`Cam.show_menu(t, free)`**: 0.6 s to a side from which neither the castle, another tower nor a hill hides it (`_clear_side`), then a slow sway. `t` is a Tower or `Cam.THE_CASTLE`.
+  Distance from `Tower.tall()` (the real mesh height: guns stand far above topY). `Cam.end_menu()` / `end_show()` turn back; any other `UI.overlay` does it by itself.
+- **Menus stand beside it**: `UI.overlay(..., beside, wait)` puts the panel on the right (at most `BESIDE` of the width) and darkens only that side. Tower menu (U), form cards,
+  vows, reset: `tower_ui._focus(t)`. Castle Upgrades (O, now 2 x 2 columns), ascension cards, works, keep weapon, keep tiers, switch: `tower_ui.castle_first()`.
+  Pass what they return as `UI.choice`'s `extra`. Cards fade in, and can be picked, only once the view is there (0.45 s; at once if it is there already).
+- After a castle choice the view stays 2 s while the part rises (`castle_done`; any key after 1 s cuts it), but only in a break; with foes on the field he has it back at once.
+  A tower's rebuild is held as before, now in the middle of the screen, and it stands whole (`Tower.show_whole`: no see-through hole when he is inside it).
+- GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
+- Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
+
 ## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
 Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`).
 "Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
