@@ -31,6 +31,8 @@ const HUNT_R := 26.0      # m: from how far they come for him
 const HUNT_R2 := 34.0     # the swarm's
 const HUNT_LOSE := 44.0
 const HUNT_T := 14.0      # s before one gives up
+const CLAW_T := 7.0       # s one claws at his tower: under the gun it can't be hit, so then it runs on to the castle, for good
+const TIRE := [28.0, 1.3, 2.0]   # a leader this old, or at the wall, takes so much more harm each half second, up to so much
 const HUNT_V := 4.6       # m/s at least
 const HUNT_V2 := 7.0      # the swarm's
 const RUSH := [18.0, 13.0, 1.3, 4.0]   # a leader within so many m rears, then throws itself at him: m/s, s, s between
@@ -60,6 +62,7 @@ var _sec := 0.0
 var _ring: Array[float] = []
 var _best := 0.0          # the most a second over 6 s, in this wave and (a little less) the ones before
 var _tick := 0.0
+var _tire := 0.0
 var _gold0 := 0.0
 var _earned := 0.0
 var _fell := 0
@@ -129,6 +132,10 @@ func step(dt: float) -> void:
 		_due_h -= dt
 		if _due_h <= 0.0: _hunters()
 	if up: _press(dt)
+	_tire -= dt
+	if _tire <= 0.0:
+		_tire = 0.5
+		for e: Foe in Enemies.list: if e.lead and (e.at_wall or e.age > TIRE[0]): e.dmg_taken_mul = minf(TIRE[2], e.dmg_taken_mul * TIRE[1])
 	_hunt(dt)
 
 func _early() -> bool:   # most of the wave is out and thinned, or it has gone on for long enough
@@ -306,6 +313,7 @@ func _hunt(dt: float) -> void:
 		h.t += dt
 		var dx: float = W[0] - e.x; var dz: float = W[1] - e.z; var d := maxf(1e-4, sqrt(dx * dx + dz * dz))
 		if e.fl_t > 0.0 or e.charm_t > 0.0 or d > HUNT_LOSE or h.stuck > 1.2 or (h.t > HUNT_T and e.blocker == null and d > 5.0): _back(e); continue
+		if h.t > HUNT_T * 3.0: _back(e); _cool[e] = INF; continue   # (whatever holds it there: a wave must end)
 		e.s = h.s
 		var r: float = W[2] + e._rad * e.scale * 0.7
 		dx /= d; dz /= d
@@ -323,6 +331,9 @@ func _hunt(dt: float) -> void:
 				e.x += ux * v; e.z += uz * v; dx = ux; dz = uz; ok = true; break
 			h.stuck = 0.0 if ok else h.stuck + dt
 		elif W[3] and d <= r + 0.6: claw += 1
+		if W[3] and d < r + 2.5:
+			h.claw = h.get("claw", 0.0) + dt
+			if h.claw > CLAW_T + e.hunt_r * 4.0: _back(e); _cool[e] = INF; continue
 		if h.get("rush", 0.0) > RUSH[3] and d < r + 0.9:   # it runs into him: the blow a dodge, a parry or the guard can answer
 			h.rush = RUSH[3]; e.thrust_t = 1.0; Enemies.attack_move(e); Captain.block.blow_lands(e, Captain.hp_max * RAM)
 		e.y = KsU.ground_y(e.x, e.z)

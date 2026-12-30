@@ -2012,7 +2012,8 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
   so one swarm alone does not end a run. Half of what they broke is mended, and it pays 25% of the last wave's gold. The siege director leaves their harm and depth out of its count.
 - **The hunt**: some foes leave the road for him, on foot or in the tower he sits in (which they claw), in swarms and, 1-3 leaders, in ordinary waves (6+ in realm 1, 3+ later; not in surges). Leaders rear
   for half a second, then ram: 22% of his health, answerable by dodge, guard or parry. Off the road a foe stands at `em_x/em_z` with `em_t` 0 and `em_d` 1e6 (a split child's burst place), which
-  the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life).
+  the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life), and tires at the wall or after 28 s (`TIRE`).
+  A foe under the gun he sits at can't be hit: after 7-11 s of clawing it runs on to the castle for good (`CLAW_T`), and no hunt outlasts 42 s, so every wave ends (`danger_play.gd --ends=150`).
 - Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.
 - Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without), realm 3 wave 34, five seeds: left to the towers 33-67% of the castle lost to the swarm, with overdrive 3-30%;
   one long run still lost 66% with it. Wave 22: 2-44% against 0-13%. On foot 12-56%, his health down 0-100%. Realm 1 waves 9 and 14: 38-42%. Cost 0.12 ms a step, worst 1.3 ms. Side by side with the version before (surge_step, best of 5): 9.0 against 9.1 ms a step.

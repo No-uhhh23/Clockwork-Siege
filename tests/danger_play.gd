@@ -3,7 +3,8 @@ extends SceneTree
 ## towers as that wave would have them stand on the plots, and the captain either fires his weapon at the foe nearest the castle or sits in his strongest tower,
 ## aims well and lets go of its overcharge. Prints, for each wave: foes sent, most alive, most within 12 m of the wall, castle and captain at their lowest.
 ## godot --headless --path . --fixed-fps 60 --script tests/danger_play.gd -- [--realm=3 --wave=22 --n=4 --siege=6 --seed=1] [--line=bow --wlv=22 --clv=21] [--enh=3 --towers=8]
-##   [--out=22: he starts on a road, that many m from the wall] [--seat: in a tower] [--od: with its overcharge] [--idle: he does nothing] [--swarm=0: without Game.swarm] [--nohunt] [--k=1: how strong the first swarm is]
+##   [--out=22: he starts on a road, that many m from the wall] [--seat: in a tower] [--od: with its overcharge] [--idle: he does nothing] [--swarm=0: without Game.swarm] [--nohunt] [--ends=150 --n=1: ENDS PASS if the wave is over by then]
+##   [--k=1: how strong the first swarm is]
 const DT := 1.0 / 30.0
 var o := {"realm": "3", "wave": "22", "n": "4", "siege": "6", "seed": "1", "line": "bow", "wlv": "22", "clv": "21", "enh": "3", "towers": "8"}
 var B: Node; var C: Node; var E: Node; var P: Node; var TW: Node; var W: Node; var G: Node
@@ -47,7 +48,7 @@ func _init() -> void:
 	if cam == null: cam = Camera3D.new(); main.add_child(cam); cam.make_current()
 	var last := w0; var R := _row(); var t := 0.0; var ods := 0; var tp := {}; var see := 0.0; var face := 0.0; var was: float = C.hp; var dps := []; var us := []; var bus := root.get_node("Bus")
 	var said := []; for ev in ["swarm", "swarmBroken"]: bus.on(ev, func(a = null, b = null, _c = null): said.append("%s@%.0f(%s,%s)" % [ev, t, a, b]))
-	while t < 600.0 and B.active and B.wave < w0 + int(o.n):
+	while t < float(o.get("ends", "600")) and B.active and B.wave < w0 + int(o.n):
 		var tg: Object = null; var bd := 1e9; var near := 0; var oR: float = B.castle().outer_r()
 		for e in E.list:
 			if not e.alive or e.untargetable: continue
@@ -101,6 +102,7 @@ func _init() -> void:
 			if B.state in ["breach", "defeat", "victory"]: break
 		R.sent = maxi(R.sent, W.siege.sent) if B.state == "wave" else R.sent
 		R.P = W.siege.P if B.state == "wave" else R.P
+	if o.has("ends"): print("ENDS ", "PASS" if B.wave > w0 or B.state != "wave" else "FAIL: %d foes left, %d hunting" % [E.list.size(), G.swarm.hunters.size()])
 	print("DP END wave %d state %s t %.0f" % [B.wave, B.state, t])
 	quit()
 

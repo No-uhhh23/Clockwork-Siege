@@ -76,6 +76,7 @@ func _init() -> void:
 	for i in 10: var f: Foe = E.spawn("inu", nr.p, clampf(nr.s - 12.0 - i * 0.5, nr.p.ext_s + 1.0, nr.p.L - 6.0), 0.0, {"hp_mul": 1e6, "spd_mul": 1.0, "grown": true}); f.hunt_r = 0.0; f.swarm = true
 	var d0: float = tw.dur; await fr(420)
 	ok(tw.dur < d0 and tw.dur > 0.0, "they claw at the tower he sits in: %.0f of %.0f left" % [tw.dur, d0]); await shot("tower")
+	await fr(420); ok(Sw.hunters.is_empty() and E.list.size() >= 10, "and run on after a while: %d still there" % Sw.hunters.size())
 	Sw.up = false; Sw.left = 0; P.exit("foot"); C.mode = "idle"; await fr(20)
 	# --- a whole swarm
 	Sw.k = 1.0; await wave(9); ok(Sw._due > 0.0, "it is due in wave 9"); quiet(); one("kohitsuji", 60.0, false).s = p.ext_s; tw.res = 0.0; B.od_left = 0; Sw._earned = 400.0
