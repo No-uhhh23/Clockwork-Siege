@@ -68,8 +68,14 @@ static func pack(C: Node) -> PackedByteArray:
 	var T := R.g.transform
 	_v3(b, 2, T.origin); _qt(b, 14, T.basis.get_rotation_quaternion())
 	_v3(b, 22, R.skel.get_bone_pose_position(R.bi.hips))
-	_v3(b, 34, R.weapon.position); _qt(b, 46, R.weapon.basis.get_rotation_quaternion())
-	if R.weaponL: _v3(b, 54, R.weaponL.position); _qt(b, 66, R.weaponL.basis.get_rotation_quaternion())
+	var wr := R.weapon.transform; var wl := R.weaponL.transform if R.weaponL else Transform3D()
+	if C.art and C.art._fly_rig == R:   # thrown axes: the friend sees them out there, not still in his hands
+		for f in C.art.fly_ax:
+			var at: Transform3D = R.g.global_transform.affine_inverse() * f.g.get_child(0).global_transform
+			if f.s < 0: wl = at
+			else: wr = at
+	_v3(b, 34, wr.origin); _qt(b, 46, wr.basis.get_rotation_quaternion())
+	if R.weaponL: _v3(b, 54, wl.origin); _qt(b, 66, wl.basis.get_rotation_quaternion())
 	for i in n: _qt(b, 74 + i * 8, R.skel.get_bone_pose_rotation(i))
 	var H: Array = C.block.held if C.block else []
 	b.encode_u16(74 + n * 8, H.size())

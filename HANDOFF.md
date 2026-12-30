@@ -2316,6 +2316,10 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 - **A freeze in the chain sickle tower**: with him in the seat and the chain thrown at bare ground, the first bite compared a foe with the
   ground point (a Dictionary) by `==`, a script error (chain_saw.gd). Use `is_same` where a target can be such a point; `lash` makes the only one.
   `tests/chain_ground_test.gd`.
+- **Odd aiming**: `tests/odd_aim_test.gd` holds the trigger of all 80 towers and vows at foes at the tower's foot, near, at the edge, at bare ground, the
+  castle, the sky and another tower, with both triggers, the overcharge, foes that vanish, an upgrade, leaving and selling in mid-shot. A foe right under a
+  high gun can't be hit; the crosshair says so (`Possess.far`), and wherever it says he can be hit, he is.
+- **A friend's thrown axes** (co-op) stayed in his hands on the other screen: `KsMate.pack` now sends where they fly. `tests/coop_axes_test.gd`.
 - `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
 - Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
   comparing an empty field.
