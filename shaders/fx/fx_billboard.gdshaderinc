@@ -49,7 +49,8 @@ void vertex() {
 		vec2 q = VERTEX.xy;
 		q = vec2(q.x * cos(r) - q.y * sin(r), q.x * sin(r) + q.y * cos(r));
 #ifdef FX_FIRE
-		if (str == 0.0 && length(r1.xz) > 1.8) { str = 0.0005; size *= 0.42; }   // a flame off a flying fireball streams back along its way, a scrap of it; it doesn't stand upright like a candle
+		bool scrap = false;
+		if (str == 0.0 && length(r1.xz) > 1.8) { str = 0.0005; size *= 0.55; scrap = true; }   // a flame off a flying fireball streams back along its way, a scrap of it; it doesn't stand upright like a candle
 #endif
 		if ((mode & 1) != 0) {
 			POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(p + vec3(q.x, 0.0, q.y) * size, 1.0));
@@ -71,6 +72,9 @@ void vertex() {
 			v_col.a *= smoothstep(0.8, 3.5, D) * (1.0 - smoothstep(0.7, 1.6, size / D));
 #if defined(FX_SMOKE) || defined(FX_FIRE)
 			v_z = -mv.z; v_s = size; v_t = t;
+#ifdef FX_FIRE
+			if (scrap) v_t = 0.66 + 0.2 * t;   // only the flame's last, torn frames: the young ones are round at the foot
+#endif
 #endif
 			POSITION = PROJECTION_MATRIX * mv;
 		}

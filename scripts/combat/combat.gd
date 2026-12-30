@@ -218,7 +218,13 @@ func track_bigs() -> void:
 # ---------- projectile spawn ----------
 func new_proj() -> Object: return ClassDB.instantiate(&"KsProj") if ClassDB.class_exists(&"KsProj") else Proj.new()
 
+## a cannon's round without a trail of its own burns its way there (_trail); the rifled great shell turns as it flies
+const SHELL_TRAIL := {"shell": "hot_shell", "bigshell": "hot_bigshell", "bomb": "hot_bomb"}
+
 func fire(o: Dictionary) -> Object:
+	if o.get("trail") == null and o.get("shell", false) and SHELL_TRAIL.has(o.get("kind")):
+		o.trail = SHELL_TRAIL[o.kind]
+		if o.kind == "bigshell" and not o.get("spin_v"): o.spin_v = 9.0
 	if o.get("trail") is String and (o.trail == "rocket" or o.trail == "smoke") and (o.get("manual", false) or (o.get("src") is Object and o.src.get("possessed"))):
 		o.trail = "own_" + o.trail   # what he fires himself: smoke that starts as a fine point (_trail; KsFx draws the plain kinds)
 	if native_on and _nat_shots():
@@ -695,6 +701,7 @@ func _trail(p: Object) -> void:
 			for q in n:
 				var b := gone * q / n; var g := 0.15 + 0.85 * smoothstep(0.0, 9.0, far - b * p.speed)
 				F.alpha.add(p.x - p.vx * b, p.y - p.vy * b, p.z - p.vz * b, 0, 0.35, 0, (0.75 if rk else 0.85) * (0.4 + 0.6 * g), 0.18 * g, 0.62 * g, [0.55, 0.53, 0.5], 0.4, null, 0, 1, 0, randf() * 6, 1)
+		"hot_shell", "hot_bigshell", "hot_bomb": _shell_trail(F, p)
 		"smoke": F.alpha.add(p.x, p.y, p.z, 0, 0.4, 0, 0.8, 0.15, 0.6, [0.5, 0.48, 0.46], 0.35, null, 0, 1, 0, randf() * 6, 1)
 		"krocket":
 			var l := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var bx: float = p.x - p.vx / l * 1.3; var by: float = p.y - p.vy / l * 1.3; var bz: float = p.z - p.vz / l * 1.3
@@ -713,6 +720,28 @@ func _trail(p: Object) -> void:
 		"void": F.add.add(p.x, p.y, p.z, (randf() - 0.5) * 0.6, (randf() - 0.5) * 0.6, (randf() - 0.5) * 0.6, 0.35, 0.34, 0.04, [1.6, 0.35, 3], 0.7)
 		"blood": F.add.add(p.x, p.y, p.z, 0, -1.2, 0, 0.4, 0.16, 0.04, [3, 0.12, 0.15], 0.8)
 		"zap": F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.2, 0.25, 0.05, [1, 2, 4], 0.8)
+	if own: F.pri -= 1
+
+## what a cannon's round leaves in the air: smoke still lit by the fire where it is born, embers falling out of it.
+## All of it begins as a fine point at the mouth, and that end is gone first. (The fire on the shell itself is part of its mesh: shell_fire.gdshader.)
+const _HOT_SMOKE := [2.6, 0.85, 0.16]; const _COLD_SMOKE := [0.3, 0.285, 0.27]; const _EMBER := [5.0, 2.4, 0.6]; const _EMBER_END := [2.4, 0.5, 0.08]
+func _shell_trail(F: Object, p: Object) -> void:
+	var gone := _since_puff(p); var at := Vector3(p.x, p.y, p.z); var v := Vector3(p.vx, p.vy, p.vz); var sp := maxf(1e-3, v.length()); var far: float = p.ttl * sp
+	var own: bool = p.manual or (p.src != null and p.src.get("possessed") == true)
+	var d2 := at.distance_squared_to(F._cam_pos())
+	if not own and (d2 > 8100.0 or not F.spend(1.0)): return
+	var big: float = p.scl * (1.0 if p.trail == "hot_bigshell" else 0.72)
+	if p.kind == "bomb": at += Basis.looking_at(-v / sp, Vector3.UP if absf(v.y) < 0.99 * sp else Vector3.RIGHT) * Vector3(-sin(p.spin_a), cos(p.spin_a), 0) * 0.47 * p.scl   # (from its fuse: a corkscrew)
+	else: at -= v / sp * 0.3 * p.scl
+	if own: F.pri += 1
+	var n := clampi(ceili(gone * sp / (0.26 * big)), 1, 6) if own else 2 if d2 < 1600.0 else 1   # (a surge has thirty in the air: fewer, larger puffs)
+	if not own: big *= 1.25
+	for q in n:
+		var b := gone * (q + randf() * 0.5) / n; var g := 0.12 + 0.88 * smoothstep(0.0, 4.5, far - b * sp); var o := at - v * b
+		F.alpha.add(o.x, o.y, o.z, v.x * 0.05 + (randf() - 0.5) * 0.5 * g, 0.35 + randf() * 0.3, v.z * 0.05 + (randf() - 0.5) * 0.5 * g, (0.45 + 0.6 * g) * (0.8 + 0.35 * randf()), 0.42 * g * big, (0.85 + 0.35 * randf()) * g * big, _HOT_SMOKE, 0.62, _COLD_SMOKE, 0, 1, 0, randf() * 6, 1)
+	if own or (d2 < 1600.0 and randf() < 0.5):
+		var e := v * 0.45 + Vector3(randf() - 0.5, randf() - 0.3, randf() - 0.5) * 4.0
+		F.spk.add(at.x, at.y, at.z, e.x, e.y, e.z, 0.35 + randf() * 0.35, 0.09 * big, 0.03, _EMBER, 1, _EMBER_END, 9.0, 1.4, 0.04)
 	if own: F.pri -= 1
 
 ## V6.2 `src && src.form ? Ground.pow(src) : d`

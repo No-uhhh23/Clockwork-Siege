@@ -854,7 +854,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 				if k and not off and model.out.muzzles.size() > 1: muzzle_fx(str(st.proj)); next_muzzle()
 				var gx: float = a.x + ((randf() - 0.5) * 2 * off if k else 0.0); var gz: float = a.z + ((randf() - 0.5) * 2 * off if k else 0.0)
 				C.fire({"kind": st.proj, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": gx, "ty": KsU.ground_y(gx, gz), "tz": gz, "speed": float(st.speed), "arc": float(st.get("arc", 1)), "tmin": shell_tmin(st), "shell": true, "ground": st.get("ground", false), "dir": bore_dir(),
-					"dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": float(st.splash) * (1.15 if manual else 1.0), "st": st, "fx": fx, "cluster": st.get("cluster"), "trail": "smoke" if st.proj == "bomb" else null, "spin_v": 6.0 if st.proj == "bomb" else 0.0})
+					"dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": float(st.splash) * (1.15 if manual else 1.0), "st": st, "fx": fx, "cluster": st.get("cluster"), "spin_v": 6.0 if st.proj == "bomb" else 0.0, "scl": 1.9 if vow == "tentsui" else 1.0})   # (Heaven's Fall: one colossal bomb)
 			muzzle_fx(str(st.proj))
 			if possessed: KsU.shake(0.35)
 			_sfx("cannonBig" if st.proj == "bigshell" else "mortar" if st.proj == "bomb" else "cannon")

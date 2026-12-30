@@ -62,7 +62,7 @@ var _coin_mm: MultiMesh
 var _gem_mm := {}
 var _mesh := {}                       # loot model meshes by key
 var _outline := {}                    # inverted hulls for tok / arms
-var _carry_node: Node3D
+var carry: KsRelicCarry               # the relic beside him (it places itself on every drawn frame)
 var _offs: Array = []
 
 func _ready() -> void:
@@ -421,6 +421,7 @@ func drop_relic(x: float, z: float, id: String) -> void:
 	if _attract() or Nb.v("Bot", "on", false): enshrine(id); return
 	var r := {"x": x, "z": z, "y": y, "rel": rel, "t": 0.0, "node": _model("relics", id)}
 	if r.node: (r.node as Node3D).position = Vector3(x, y + 1.4, z)
+	_halo(r)
 	relics.append(r)
 	_fx(&"glow", [x, y + 2, z, 8.0, rel.glow, 0.6]); _fx(&"ring", [x, y + 0.2, z, 6.0, rel.glow, 0.9])
 	KsU.sfx("relicDrop", {"x": x, "z": z})
@@ -574,15 +575,19 @@ func drop_carried() -> void:
 	_set_carry(null)
 	var f := _in_field(float(C.x) if C else 0.0, float(C.z) if C else 0.0)
 	r.x = f.x; r.z = f.y; r.y = _gy(f.x, f.y); r.t = 0.0
-	r.node = _model("relics", r.rel.id)
+	r.node = _model("relics", r.rel.id); _halo(r)
 	relics.append(r)
+
+func _halo(r: Dictionary) -> void:
+	r.halo = null
+	if r.node: r.halo = KsRelicCarry.halo(r.rel.glow); r.halo.scale = Vector3.ONE * 2.6; r.node.add_child(r.halo)
 
 func _set_carry(r: Variant) -> void:
 	carrying = r
-	if _carry_node: _carry_node.queue_free(); _carry_node = null
+	if carry: carry.queue_free(); carry = null
 	if r is Dictionary:
-		_carry_node = _model("relics", r.rel.id)
-		if _carry_node: _carry_node.scale = Vector3.ONE * 0.7
+		var ps := KsData.model("relics", r.rel.id)
+		if ps: carry = KsRelicCarry.new(ps.instantiate(), r.rel.glow); _layer.add_child(carry)
 
 func _captain_pickups(dt: float) -> void:
 	var C := FoeMath.sys("Captain")
@@ -596,16 +601,27 @@ func _captain_pickups(dt: float) -> void:
 			if not (carrying is Dictionary) and KsU.hyp(r.x - cx, r.z - cz) < 2.6: pick_relic(r)
 		for g in gears.duplicate():
 			if KsU.hyp(g.x - cx, g.z - cz) < 2.6: take_gear(g, "captain")
-	if _carry_node:
-		var yaw := float(C.get("yaw") if C.get("yaw") != null else 0.0)
-		_carry_node.position = Vector3(cx - sin(yaw) * 0.5, float(C.y) + 3.9 + sin(real_t * 3) * 0.12, cz - cos(yaw) * 0.5)
-		_carry_node.rotation.y += dt * 1.5
-		var p := _carry_node.position
-		_fx(&"imm_add", [p.x, p.y, p.z, 2.2, _mulc(carrying.rel.glow, 0.5), 0.8])
 
 # ------------------------------------------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
 	if auto_tick: _tick(dt)
+	_draw_field(dt)
+
+## What lies on the field is drawn on every frame, not in the battle's step: FX forgets its immediate glows after each frame, so a glow added in a
+## step was missing on every frame without one and blinked (worst at the horde governor's 30 Hz)
+var _draw_t := 0.0
+func _draw_field(dt: float) -> void:
+	_draw_t += dt
+	for r in relics:
+		if r.node:
+			r.node.position.y = r.y + 1.3 + sin((_draw_t + r.x) * 2.0) * 0.25
+			r.node.rotation.y += dt * 1.2
+			if r.get("halo"): ((r.halo as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("now", _draw_t)
+		for k in 6: _fx(&"imm_add", [r.x, r.y + 0.6 + k * 2.2, r.z, 1.6 - k * 0.15, _mulc(r.rel.glow, 0.5 - k * 0.06), 0.7])
+	for g in gears:
+		if g.line or g.tok: continue
+		for k in 5: _fx(&"imm_add", [g.x, g.y + 0.5 + k * 1.8, g.z, 1.1 - k * 0.12, _mulc(Armory.RARITY[Armory.gear(g.id).rarity].glow, 0.45 - k * 0.06), 0.7])
+	if not coins.is_empty() or (_coin_mm and _coin_mm.visible_instance_count): render()
 
 ## stepped by Game's fixed sim step (SIM_SYS): from then on Loot stops ticking itself
 func update(dt: float) -> void:
@@ -619,9 +635,7 @@ func _tick(dt: float) -> void:
 		pop_t -= dt
 		if pop_t <= 0: popAmt = 0.0
 	coin_sfx_t = maxf(0.0, coin_sfx_t - dt * 14)
-	if coins.is_empty() and relics.is_empty() and gears.is_empty() and carrying == null:
-		if _coin_mm and _coin_mm.visible_instance_count: render()
-		return
+	if coins.is_empty() and relics.is_empty() and gears.is_empty() and carrying == null: return
 	# magnets: the captain on foot, the tower he occupies, engineer towers
 	var mags := []
 	var C := FoeMath.sys("Captain")
@@ -641,13 +655,7 @@ func _tick(dt: float) -> void:
 		for m in mags: own.append(m.o); mp.append_array([m.x, m.z, m.r * m.r])
 		_nat.tick(coins, dt, self, FoeMath.sys("World"), mp, own, C)
 	else: _coins_step(dt, mags, C)
-	# relics: bob, spin, a pillar of light
-	for r in relics:
-		r.t += dt
-		if r.node:
-			r.node.position.y = r.y + 1.3 + sin(r.t * 2) * 0.25
-			r.node.rotation.y += dt * 1.2
-		for k in 6: _fx(&"imm_add", [r.x, r.y + 0.6 + k * 2.2, r.z, 1.6 - k * 0.15, _mulc(r.rel.glow, 0.5 - k * 0.06), 0.7])
+	for r in relics: r.t += dt   # (relics bob and spin in _draw_field)
 	# gear: bob (the planted sword stays planted), breathing outline, engineers sweep it up
 	for g in gears.duplicate():
 		g.t += dt
@@ -656,12 +664,9 @@ func _tick(dt: float) -> void:
 			g.node.rotation.y += dt * 0.8
 			g.node.position.y = g.y if GB.get("arms", false) else g.y + 0.05 + absf(sin(g.t * 2.4)) * 0.08
 		if g.line: ((g.line as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = g.line_col * (0.8 + 0.25 * sin(g.t * 3))
-		elif not g.tok:
-			for k in 5: _fx(&"imm_add", [g.x, g.y + 0.5 + k * 1.8, g.z, 1.1 - k * 0.12, _mulc(Armory.RARITY[GB.rarity].glow, 0.45 - k * 0.06), 0.7])
 		for t in tl:
 			if t.engineer != null and t.form and KsU.hyp(t.x - g.x, t.z - g.z) < ENG_LOOT_R: take_gear(g, "engineer"); break
 	_captain_pickups(dt)
-	render()
 
 ## the coins' step in GDScript (the reference of KsCoins.tick): fly, bounce, rest, home on a magnet, bank
 func _coins_step(dt: float, mags: Array, C: Node) -> void:
