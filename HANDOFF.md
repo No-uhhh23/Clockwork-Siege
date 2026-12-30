@@ -574,6 +574,22 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   footfall via `thud()`); V6.2's leg code is gone. Their cadence is `(6.5 + 0.42 x speed) x 0.8 x sqrt(2.3 / S)`; ~0.05 ms a frame.
 - Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow, or an automaton: odachi@2). captain_test checks the slide and the knees.
 
+## The axes' blows (Dec 30, Noah: "make it feel badass ... god of war")
+
+- `scripts/captain/cap_axe.gd` (CapAxe) replaced the random axe flurry of `cap_dual.gd` (which keeps only the twin katanas). Each blow is a row of
+  keys [seconds, hand, blade, body, (left hand, left blade)], run through by a smooth curve and baked once into a CapMoves move. The rule for every
+  blow: coil and hold, ~0.1 s of strike, then a follow-through that is the next blow's coil. The body runs `LEAD` ahead of the hands.
+- Chains of four, one of two at random: hew, rip, reaper (a full turn), fell / hook, riser, hew, fell; twins: onetwo, scissor, cyclone, doom /
+  tandem, back, scissor, doom. fell and doom leap (bdUp) and bury the axe: `Captain.quake` (it skips whom the axe itself hit) + `CapArt.axe_buried`.
+  A click out of a sprint, first of a chain, is that leap from further off (fellR, doomR).
+- Weight: `FEEL.axe/axeH.bite` = seconds the blade sticks in the first foe of a swing (only his own swing slows, so it works in co-op too), on top of
+  the short hit pause; `CapArt.axe_spray` throws sparks and splinters the way the blow goes. `CapTrail.rich` = the broad smear, one for each hand,
+  redder as the fury fills. Thrown: hurl, reach, catch (pose acts with an `M`). New ready stance `CapAxe.guard()`.
+- Damage a second matches the old flurry (tests/arms_power.gd --lines=axe; one foe / crowd): lv 0 26/167 -> 25/143, lv 20 88/610 -> 100/546,
+  lv 30 177/929 -> 187/911, lv 48 509/2635 -> 490/2274. After changing a time or a dmg, measure again.
+- Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
+  The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
+
 ## Captain + Arms (Phase 2, thread 4)
 
 Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
@@ -605,7 +621,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
   BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
   (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
-- Chunk 3 (`cap_dual.gd` CapDual): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
+- Chunk 3 (`cap_dual.gd` CapDual; the axes' part replaced by CapAxe, Dec 30): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
   weave, cross, hack, spin, low, rise) and the twin katanas' TwinCuts (cross / chase / guard, both down for Kabuto-wari). The twin
   katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
   copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
@@ -638,6 +654,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   tumble, bounce, roll over along the slope and lie there (5 s, 96 at most, no work while at rest); in water they are gone. Never near the
   crosshair or at his eye: `tests/brass_shot.gd` checks it (and takes the pictures). None on the lite tier. KsWarm draws one ahead.
   Their rows go to the MultiMesh as one buffer a step (a call per case cost 4x as much): 0.25 ms with 60 in the air, in the cloud.
+  Aimed (Dec 30): CapArms.muzzle(C, left) hands `left` on to CapFPV.muzzle_world, and each gun that fires kicks; before, every aimed shot left the right gun. captain_test 13b, pictures: tests/twin_aim_shot.gd.
 - Chunk 9 (`cap_gunfx.gd` CapGunFx = Captain.gunfx): the sniper / .50 scope (CanvasLayer drawn like V6.2 .kscope, cyber variant,
   kicks), stage `zoom` narrows the camera, Brass (MultiMesh cases, skipped on Perf tier lite as V6.2), Hornets (the launchers'
   nest: targets, salvo, corkscrew homing, splash via Enemies.damage "blast"; FX as Bus "fx" muzzle/sparks/hornetBoom). The nest's
@@ -1481,7 +1498,12 @@ All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the
 ## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
 
 Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
-- **Pieces**: `Tower.load_model` puts a tower together: the branch's body for its tier (`body_A1`..`body_C4`), the form's head + gun, a vow's own extras,
+- **A base of its own for every tower (Dec 30, thread "Make every tower's base unique")**: Noah: the lower halves inside a type looked alike; each should match its
+  firepower without copying the gun (long range = sniper tower, electric = tesla coils). All 45 tier-2/3 forms now have `base_<form>.scn`, worn by their three vows too
+  (stretched a little in height, sidecar `hd.sy`); tier 1 keeps `body_A1/B1/C1`, the shared `body_*2-4` are gone. Tops, muzzles and heights are the same, so play is
+  unchanged. Builders: `tools/models/towers/bases_2.js` (tier 2), `bases_A.js`, `bases_B.js`, `bases_C.js`, shared shapes `_base.js`. On 21 towers at 60 m a tower
+  draws on average 8.5k picture + 8.8k shadow triangles (18.3k + 15.6k before), the same number of draws; 16 towers among 400 foes (`draw_profile`, realm 9): 208k picture + 67k shadow (458k + 116k before). Pictures: project files port/towers/bases/.
+- **Pieces**: `Tower.load_model` puts a tower together: the form's base (`hd.body`: `body_A1` or `base_<form>`), the form's head + gun, a vow's own extras,
   all in one material `shaders/ks_tower.tres`. One mesh serves every palette: vertices carry a colour *name* (UV2.y = 100 + surface * 64 + slot), the
   sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
 - **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
@@ -2115,6 +2137,20 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
+## What is being upgraded is seen first (thread "Show what I'm upgrading first", Dec 30, 2026)
+Noah: "make sure the camera pans over to the tower before I decide on the upgrade, not after", and the same for the castle.
+- The cause: a menu pauses the tree, and `Cam` was paused with it, so `show_tower` only moved the view once the card was picked. `Cam`'s late part now runs in a
+  pause too (`_late_paused`), but only for a `show_menu` close-up: it starts each frame from `_base` (the view as the captain or the tower left it).
+- **`Cam.show_menu(t, free)`**: 0.6 s to a side from which neither the castle, another tower nor a hill hides it (`_clear_side`), then a slow sway. `t` is a Tower or `Cam.THE_CASTLE`.
+  Distance from `Tower.tall()` (the real mesh height: guns stand far above topY). `Cam.end_menu()` / `end_show()` turn back; any other `UI.overlay` does it by itself.
+- **Menus stand beside it**: `UI.overlay(..., beside, wait)` puts the panel on the right (at most `BESIDE` of the width) and darkens only that side. Tower menu (U), form cards,
+  vows, reset: `tower_ui._focus(t)`. Castle Upgrades (O, now 2 x 2 columns), ascension cards, works, keep weapon, keep tiers, switch: `tower_ui.castle_first()`.
+  Pass what they return as `UI.choice`'s `extra`. Cards fade in, and can be picked, only once the view is there (0.45 s; at once if it is there already).
+- After a castle choice the view stays 2 s while the part rises (`castle_done`; any key after 1 s cuts it), but only in a break; with foes on the field he has it back at once.
+  A tower's rebuild is held as before, now in the middle of the screen, and it stands whole (`Tower.show_whole`: no see-through hole when he is inside it).
+- GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
+- Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
+
 ## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
 Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`).
 "Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
@@ -2239,3 +2275,15 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Castle ranks and levels go on past XIII (`Castle.roman`, `tests/roman_test.gd`); the rank had stood still from wave 42 on.
 - Weapon upgrades that come together share one card that counts on (`Hud.weapon_ups`).
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).
+
+## The tower he is in: its card (Dec 30, 2026, thread "Show tower stats while inside")
+- `scripts/hud/tower_card.gd` (`Hud.tcard`), bottom right while `Possess.active` is a tower, squads he leads on foot too (there it stands above his weapon): symbol, name, tier,
+  "Level +n", vow stars; kills in all and this wave; how far the next form, vow or star is; soldiers, damage, speed, range from `UI.tw.up_lines`, so the card and the U menu always agree
+  (the tower's own numbers, without the captain's bonus). The kill count moves at once, the rest 4 times a second (about 0.05 ms a look).
+- `Tower.wave_kills` now starts at nothing with every wave (`Towers`, Bus waveStart); it was never set back. In co-op the host's kill counts reach the friend's copy (`Coop._send_towers`,
+  steps of 5; an older copy without them still works).
+- Restart (Noah: a small key, out of the way, that asks): Backspace while the card is up, `UI.tw.restart_ask(t)`. It says what is lost and what comes back; yes is Y or a click (Backspace
+  again, Enter, Space and numbers do nothing), Esc is no; then the path cards of "Change its path" (`reset_choice`), where Esc still loses nothing. `reset_tower` now works from inside a tower
+  or at the head of a squad: he steps out, the new tower rises, he is back in it. Before, "Change its path" in the U menu was refused from inside. Co-op: refused while the ally is in it;
+  the friend steps out first, the host rebuilds, and he is taken back in (`Coop.back_in`). Tests: `play_input.gd --only=restart` (real keys), `T=coop_restart_test tools/net/coop_menu.sh DIR`.
+- Test: `tests/tower_card_test.gd` (every form and vow; `-- --out=DIR [--size=1280x720 --ui=1.6]` under xvfb for pictures).
