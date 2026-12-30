@@ -108,7 +108,7 @@
   D.anjutsu = (N) => { const { B, T, C, F, TAU } = N, rn = N.mulberry32(4); N.earth(2.5, C.rockD, 0.1); N.rock(C.obsid, 0, 1.2, (t) => 1.75 - 0.75 * t, { seed: 5, amp: 0.16, rows: 5, n: 20, angle: 20 });
     for (let i = 0; i < 13; i++) { const a = 0.5 + i / 13 * (TAU - 1), r = 1.35 + (i % 3) * 0.3, h = 1.7 - (i % 3) * 0.45 + rn() * 0.4; N.shard([Math.sin(a) * r, 0.05, Math.cos(a) * r], [Math.sin(a) * 0.42, 1, Math.cos(a) * 0.42], 0.24 + rn() * 0.08, h, C.obsid, i % 3 === 1 ? N.dim(C.violet, 0.75) : C.obsid); }
     B.mat(C.void); B.push().t(0, 1.98, 0).sphere(0.62).pop(); B.mat(C.violet); B.push().t(0, 1.98, 0).rx(0.35).torus(0.86, 0.045).pop(); B.push().t(0, 1.98, 0).rx(-0.5).rz(0.4).torus(1.02, 0.028).pop();
-    N.ring(5, (i) => N.S.tongue([[0, 1.2, 0.3], [0.25, 1.6, 0.75], [-0.1, 2.3, 0.8], [0.1, 2.8, 0.35]], [0.02, 0.07, 0.06, 0], [C.violet, N.dim(C.violet, 0.5)], { n: 5 }));
+    N.ring(5, (i) => N.S.flame([[0, 1.2, 0.5], [0.1, 2.6, 0.6]], [0.13], C.violet));
     for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 1.35 + (i % 3) * 0.25; B.push().t(Math.sin(a) * r, 1.6 + (i % 4) * 0.27, Math.cos(a) * r).rz(a).rx(i); N.S.crystal(0.11, 0.36, { base: C.obsid, tip: C.violet }); B.pop(); }
     B.push().t(0, 3.75, 0).rx(Math.PI); N.rock(C.obsid, 0, 1.15, (t) => 1.72 - 1.35 * t * t, { seed: 9, amp: 0.13, rows: 5, n: 20, angle: 20 }); B.pop();
     N.ring(7, (i) => N.shard([0, 3.6, 1.1], [0, -1, 0.35 + (i % 2) * 0.3], 0.22, 1.15 - (i % 2) * 0.3, C.obsid, C.violet), 0.3); N.ring(4, () => N.chain(K_dark(N), [0, 0.75, 2.05], [0, 3.72, 1.72], 0.13), Math.PI / 4);

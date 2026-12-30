@@ -17,6 +17,9 @@ static func part(n: String) -> Mesh:
 		s.free()
 	return _parts.get(n)
 
+## what burns on a piece (a torch, a brazier)
+static func fires_of(n: String) -> Array: return Tower._meta("towers", "dress", from).get("fires", {}).get(n, [])
+
 var at: Dictionary = {}   # piece -> Array[Transform3D]
 func put(n: String, p: Vector3, b := Basis()) -> void:
 	if not at.has(n): at[n] = []
@@ -29,6 +32,7 @@ func node(parent: Node3D, name: String, mat: Material) -> Node3D:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = part(n); mm.instance_count = at[n].size()
 		for i in at[n].size(): mm.set_instance_transform(i, at[n][i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; g.add_child(mi)
+		TowerFire.light(g, fires_of(n), Color(1, 0.5, 0.2), at[n])
 	parent.add_child(g)
 	return g
 

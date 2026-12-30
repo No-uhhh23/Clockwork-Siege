@@ -164,6 +164,7 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 		var n: Node3D = grp.find_child(k, true, false); if n == null: continue
 		m[k] = n
 		if k == "drum": n.position.z = float(m.out.get("drumZ", n.position.z))
+	_burn(m, meta, hd, f if hd.has("form") else "", from)
 	# one material per tower: its colours, and its own charge / heat glow
 	var mat := _mat_of("res://shaders/ks_tower.tres" if hd.size() else "res://shaders/ks_vertex_pbr.tres")
 	if hd.size():
@@ -173,6 +174,26 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	KsTowerMesh.use(root, mat)
 	m.mat = mat
 	return m
+
+## the live fires of all the pieces it is put together from (TowerFire). m.fires: the ones on its head and gun, out while he looks through them
+static func _burn(m: Dictionary, meta: Dictionary, hd: Dictionary, form_: String, from: String) -> void:
+	var glow := Color(str(m.palette.get("glow", "#ff8a2a"))); var up: Array[Node3D] = []
+	var lists := [[meta.get("fires", {}), 1.0]]
+	if hd.has("body"): lists.append([_meta("towers", body_file(str(hd.body)), from).get("fires", {}), float(hd.get("sy", 1.0))])
+	if form_ != "": lists.append([_meta("towers", form_, from).get("fires", {}), 1.0])
+	for L in lists:
+		for n: String in L[0]:
+			var on: Node3D = m.gunG if n.begins_with("gun") else m.headG if n.begins_with("head") or n == "mount" else m.group
+			var fi := TowerFire.light(on, L[0][n], glow, [Transform3D()], L[1])
+			if fi and on != m.group: up.append(fi)
+	m.fires = up
+
+static func _meta(cat: String, id: String, from: String) -> Dictionary:
+	var p := "%s/%s/%s.json" % [from, cat, id]
+	if from != "" and FileAccess.file_exists("%s/%s/%s.glb" % [from, cat, id]):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p)) if FileAccess.file_exists(p) else null
+		return d if d is Dictionary else {}
+	return KsU.data().model_meta(cat, id)
 
 ## "A1" = a branch's body for a tier, "nagae" = the form's own base
 static func body_file(b: String) -> String: return ("body_" if b.length() == 2 else "base_") + b
@@ -1562,6 +1583,10 @@ func see_through(on: bool) -> void:
 	if mods_spin and mods != null and is_instance_valid(mods): mods.visible = not on
 	var m: Variant = model.get("mat")
 	if m and m.shader in [SHADER, INSIDE]: m.shader = INSIDE if on else SHADER
+	_fires(not on)
+
+func _fires(on: bool) -> void:
+	for f in model.get("fires", []): if is_instance_valid(f): f.visible = on
 
 ## dissolved by k, because the captain stands behind it (Captain._see_past); 0 = whole again; -1 = Possess has it now
 func ghost(k: float) -> void:
@@ -1569,10 +1594,10 @@ func ghost(k: float) -> void:
 	if not m or not m.shader in [SHADER, INSIDE]: return
 	if k > 0.0:
 		if m.shader != INSIDE: m.shader = INSIDE; m.set_shader_parameter("clear_r", 0.001)
-		m.set_shader_parameter("fade", k)
+		m.set_shader_parameter("fade", k); _fires(k < 0.3)
 	else:
 		m.set_shader_parameter("clear_r", 0.1); m.set_shader_parameter("fade", 0.0)
-		if k == 0.0: m.shader = SHADER
+		if k == 0.0: m.shader = SHADER; _fires(true)
 
 ## its own menu is open (Cam.show_menu): it stands whole on the screen, whoever is in it or behind it; false: as before again
 func show_whole(on: bool) -> void:

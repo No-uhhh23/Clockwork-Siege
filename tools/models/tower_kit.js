@@ -161,11 +161,18 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
     T.turntable = (r, h, m, t, o = {}) => { B.mat(m); B.revolve(HD.fillet([[0, 0], [r * 1.08, 0], [r * 1.1, h * 0.3], [r * 0.98, h * 0.42], [r * 0.95, h], [0, h]], h * 0.16), HD.sides(r * S(), 20, 44), { angle: 46 }); B.mat(t); for (const y of o.rings || [0.36]) B.push().t(0, h * y, 0).torus(r * 1.03, h * 0.075).pop(); const n = o.studs ?? 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, s = Math.sin(a), c = Math.cos(a); B.rivet([s * r * 0.965, h * 0.7, c * r * 0.965], [s * r * 1.2, h * 0.7, c * r * 1.2], o.sr || 0.034); } return T; };
     // a cheek plate (side of a gun carriage) in the yz plane at x: outline pts [[z, y]...], thick t, edge raised
     T.cheek = (x, pts, t, m, trim) => { const p = HD.fillet(pts, 0.09, 3, true); B.mat(m); B.push().t(x, 0, 0).ry(-H2).extrude(p, t).pop(); if (trim) { B.mat(trim); const s = Math.sign(x) || 1, c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]); B.sweep(p.map(q => [x + s * t * 0.5, c[1] + (q[1] - c[1]) * 0.9, c[0] + (q[0] - c[0]) * 0.9]), 0.018, { loop: true, sub: 1, n: 5 }); } return T; };
-    // a small carved flame / torch fire
-    T.fire = (x, y, z, h, m, m2) => { B.push().t(x, y, z); B.mat(m); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + x, c = Math.cos(a) * h * 0.13, s = Math.sin(a) * h * 0.13; B.sweep([[c, 0, s], [c * 1.5, h * 0.3, s * 1.5], [c * 0.4, h * 0.62, s * 0.7], [c * 0.9, h * (0.8 + 0.2 * (i === 1)), s * 0.3]], [h * 0.12, h * 0.17, h * 0.09, h * 0.004], { sub: 2, n: 7, wear: 0 }); } if (m2) { B.mat(m2); B.sweep([[0, 0, 0], [0, h * 0.3, 0], [0, h * 0.66, 0]], [h * 0.1, h * 0.13, h * 0.01], { sub: 2, n: 7, wear: 0 }); } B.pop(); return T; };
+    // a torch's or a brazier's fire standing at (x, y, z), h high. Not a shape: a live flame (TW.flame)
+    T.fire = (x, y, z, h, m) => { TW.flame(B, [x, y - h * 0.06, z], [0, 1, 0], h * 1.45, h * 0.42, m); return T; };
     return T;
   };
   TW.own = own; TW.shapes = kitT;
+  // Fire is never sculpted: a builder says where it burns, and the game draws it alive (scripts/towers/tower_fire.gd, shaders/towers/tower_fire.gdshader).
+  // B: the mesh it belongs to (it moves with that mesh); p: its root, d: which way it blows, h: how long, r: how wide (half), in the current space.
+  // m: a material: warm colours burn as real fire, others in that colour, the tower's glow in the tower's colour. o.lift: 0..1 how far its tip turns up to the sky (0.6)
+  TW.flame = (B, p, d, h, r, m, o = {}) => { const e = B.m.elements, at = (v, w) => [0, 1, 2].map(i => e[i] * v[0] + e[4 + i] * v[1] + e[8 + i] * v[2] + e[12 + i] * w), l = Math.hypot(...d) || 1, q = at(d.map(v => v / l * h), 0), k = Math.cbrt(Math.abs(B.m.determinant())); let c = 0;
+    if (Array.isArray(m) && Array.isArray(m[0])) m = m[Math.floor(m.length / 2)];
+    if (m && m.slot) c = /glow|eye/.test(m.slot) ? 1 : 0; else if (m && typeof m[0] === 'string') { const n = parseInt(m[0].slice(1), 16), R = n >> 16, G = (n >> 8) & 255, L = n & 255; if (!(R > G * 1.15 && R > L * 1.5)) c = m[0]; }
+    const f = v => +v.toFixed(3); (B.fires = B.fires || []).push([...at(p, 1).map(f), ...q.map(f), f(r * k), f(o.lift ?? 0.6), c]); };
   // fixed colours (V6.2 HUMBLE) with their surfaces
   TW.H = { wood: own('#6a4326', 0.84, 0, 0, 'wood'), woodD: own('#452b18', 0.86, 0, 0, 'wood'), woodL: own('#8a6040', 0.82, 0, 0, 'wood'), end: own('#a8804e', 0.9, 0, 0, 'plain'), rope: own('#93733f', 0.95, 0, 0, 'straw'), dirt: own('#5a4630', 0.95, 0, 0, 'stone'),
     straw: own('#a08041', 0.96, 0, 0, 'straw'), strawD: own('#79592c', 0.96, 0, 0, 'straw'), stone: own('#8f897d', 0.92, 0, 0, 'stone'), stoneD: own('#6f6a61', 0.93, 0, 0, 'stone'), moss: own('#46562a', 0.97, 0, 0, 'straw'), paper: own('#efe6d2', 0.9, 0, 0.12, 'plain'), skin: own('#e8dcc0', 0.75, 0, 0, 'plain'), steel: own('#9aa0a4', 0.34, 1, 0, 'metal') };
@@ -186,12 +193,13 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
   TW.bases = () => TW._bases || (TW._bases = Object.assign({}, ...Object.keys(TW.files).filter(n => n.startsWith('bases_')).map(n => TW.files[n](TW))));
   TW.SY = { A: 1.077, B: 1.07, C: 1.085 };
   TW.build = async (kind, id, opt) => {
-    const T = THREE, tris = {}, root = new T.Object3D(); root.name = id;
-    const put = (B, name, to, ao = 0.7) => { if (!B || !B.count()) return null; const [m, n] = meshOf(B, name, ao); tris[name] = n; to.add(m); return m; };
-    if (kind === 'body') { const br = id[5], tier = +id[6], pal = X.PALETTE[br], B = new MB(); run(opt.tol * (tier < 3 ? 1.1 : 1.35), pal.gi, () => TW.files['body_' + br](B, X.pm(pal), tier, TW)); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
+    const T = THREE, tris = {}, fires = {}, root = new T.Object3D(); root.name = id;
+    const put = (B, name, to, ao = 0.7) => { if (!B || !B.count()) return null; const [m, n] = meshOf(B, name, ao); tris[name] = n; if (B.fires) fires[name] = B.fires; to.add(m); return m; };
+    const burn = () => Object.keys(fires).length ? { fires } : undefined;
+    if (kind === 'body') { const br = id[5], tier = +id[6], pal = X.PALETTE[br], B = new MB(); run(opt.tol * (tier < 3 ? 1.1 : 1.35), pal.gi, () => TW.files['body_' + br](B, X.pm(pal), tier, TW)); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
     // a form's own base (bases_*.js), from the ground to the deck its top stands on; its vows wear it too, stretched to their height by the game
-    if (kind === 'base') { const f = X.TOWERS[id], pal = paletteOf(id, null), B = new MB(); run(opt.tol * (f.tier < 3 ? 1.1 : 1.35), pal.gi, () => { const M = X.pm(pal); TW.bases()[id](TW.files._base(TW, B, M, f)); }); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
-    if (kind === 'dress') { const M = X.pm(X.PALETTE.C); HD.towerKit(new MB(), M, false, {}); let R; run(opt.tol, X.PALETTE.C.gi, () => { R = TW.files.dress(M, TW); }); for (const n in R) put(R[n], n, root, 0.4); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
+    if (kind === 'base') { const f = X.TOWERS[id], pal = paletteOf(id, null), B = new MB(); run(opt.tol * (f.tier < 3 ? 1.1 : 1.35), pal.gi, () => { const M = X.pm(pal); TW.bases()[id](TW.files._base(TW, B, M, f)); }); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
+    if (kind === 'dress') { const M = X.pm(X.PALETTE.C); HD.towerKit(new MB(), M, false, {}); let R; run(opt.tol, X.PALETTE.C.gi, () => { R = TW.files.dress(M, TW); }); for (const n in R) put(R[n], n, root, 0.4); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
     const vow = kind === 'vow' ? id : null, form = vow ? X.VOWS[vow].form : id, f = X.TOWERS[form], pal = paletteOf(form, vow), tier = vow ? 4 : f.tier;
     // V6.2's own tower first: where everything sits (mount, muzzles, eye, heights) is its word
     const v62 = X.buildTowerModel(form, vow), S = X.MOUNT_FIT.get(form + '|' + (vow || '')) || null, o62 = strip(v62.out);
@@ -220,7 +228,7 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
     const near = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     { const m2 = (out.muzzles || []).map(m => [m[0], m[1], m[2] - pz]); if (!vow && hdForm && !near(m2.map(m => m.map(v => +v.toFixed(3))), o62.muzzles.map(m => m.map(v => +v.toFixed(3))))) note += `MUZZLES MOVED: ${JSON.stringify(m2)} but V6.2 has ${JSON.stringify(o62.muzzles)}`; }
     delete o62.mount; const wider = (v, m) => +((v - m) * (vow ? v62.tsc / 1.3176 : 1) + m).toFixed(2);   // vows are drawn larger than their form
-    const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { ...(FOOT[form] ? { foot: wider(FOOT[form][0], 0.2), foot_r: wider(FOOT[form][1], 0.3) } : {}), body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form;
+    const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { ...(FOOT[form] ? { foot: wider(FOOT[form][0], 0.2), foot_r: wider(FOOT[form][1], 0.3) } : {}), body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form; if (pz) for (const n of ['gun', 'gun_x']) for (const q of fires[n] || []) q[2] = +(q[2] - pz).toFixed(3); if (burn()) meta.fires = fires;
     return { glb: await KX.glb(root), tris, stats: HD.stats, meta, note };
   };
   // how much of the head the gun passes through on its full swing (cells of 6 cm), for the shapes as redesigned

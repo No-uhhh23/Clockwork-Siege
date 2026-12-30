@@ -15,7 +15,7 @@
   G.spin(0, 0, 0, 0, 1, 0, 0, -0.9); G.push().t(0, -0.42, 0); F.blaze(0.95, 0.46, 7, F.FIRE, { seed: 9, w: 0.32, twist: -1.0 }); G.pop();
   // the ring of nozzles: little flared bells on a gilt band, each breathing a flame out and round
   G.spin(0, 0, 0, 0, 1, 0, 0, 2.0); G.mat(L.brass); G.torus(0.74, 0.026); G.push().t(0, -0.07, 0).torus(0.72, 0.012).pop();
-  for (let i = 0; i < 6; i++) { G.push().ry(i / 6 * TAU).t(0.74, 0, 0).ry(0.6).rz(0.35); G.push().rz(-H2); G.mat(L.dark); G.revolve(HD.fillet([[0, -0.13], [0.05, -0.12], [0.062, -0.04], [0.05, 0.03], [0.09, 0.15], [0.065, 0.15], [0.035, 0.05], [0, 0.05]], 0.01), 12, { angle: 44 }); G.mat(L.brass); for (const [y, r] of [[-0.03, 0.066], [0.148, 0.084]]) G.push().t(0, y, 0).torus(r, 0.013).pop(); G.pop(); F.tongue([[0.1, 0, 0], [0.2, 0.02, 0.01], [0.3, 0.1, 0.05], [0.33, 0.24, 0.13]], [0.035, 0.062, 0.045, 0], F.FIRE.slice(0, 3), { n: 6, sub: 2 }); G.pop(); }
+  for (let i = 0; i < 6; i++) { G.push().ry(i / 6 * TAU).t(0.74, 0, 0).ry(0.6).rz(0.35); G.push().rz(-H2); G.mat(L.dark); G.revolve(HD.fillet([[0, -0.13], [0.05, -0.12], [0.062, -0.04], [0.05, 0.03], [0.09, 0.15], [0.065, 0.15], [0.035, 0.05], [0, 0.05]], 0.01), 12, { angle: 44 }); G.mat(L.brass); for (const [y, r] of [[-0.03, 0.066], [0.148, 0.084]]) G.push().t(0, y, 0).torus(r, 0.013).pop(); G.pop(); F.flame([[0.13, 0, 0], [0.42, 0.06, 0.02]], [0.06], F.FIRE); G.pop(); }
   G.nospin();
   out.gunY = 1.32; out.float = true; out.muzzles = [[0, 0, 0.5]]; out.eye = [0, 0.8, -1.7];
 }

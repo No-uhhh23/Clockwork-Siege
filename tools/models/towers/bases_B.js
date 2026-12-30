@@ -70,7 +70,7 @@
     // the hole, its burning rim, two rings of bronze turning about it
     B.mat(C.void); B.push().t(0, 2.75, 0).sphere(1.0).pop(); for (const [rx, rz, R, w, m] of [[0.25, 0.1, 1.25, 0.07, C.violet], [0.25, 0.1, 1.42, 0.035, TW.dim(C.violet, 0.6)], [0.25, 0.1, 1.12, 0.05, C.violet]]) { B.mat(m); B.push().t(0, 2.75, 0).rx(rx).rz(rz).s(1, 0.35, 1).torus(R, w * 1.6).pop(); }
     B.spin(0, 2.75, 0, 0, 1, 0, 0, 0.35); B.mat(F.trim); B.push().t(0, 2.75, 0).rx(1.2).tube(1.72, 1.6, 0.12, 40).pop(); B.nospin(); B.spin(0, 2.75, 0, 0, 1, 0, 0, -0.5); B.mat(F.iron); B.push().t(0, 2.75, 0).rx(1.75).rz(0.5).tube(1.55, 1.46, 0.09, 40).pop(); B.nospin();
-    N.ring(3, () => N.S.tongue([[0, 3.6, 0.35], [0.55, 4.4, 0.35], [-0.1, 5.3, 0.45], [0.05, 6.4, 0]], [0.12, 0.13, 0.08, 0], [C.violet, TW.dim(C.violet, 0.5)], { n: 6 }));
+    N.ring(3, () => N.S.flame([[0, 3.6, 0.35], [0.05, 5.8, 0.2]], [0.2], C.violet));
     B.spin(0, 0, 0, 0, 1, 0, 0, 0.22); for (let i = 0; i < 16; i++) { const a = i * 1.05, y = 3.9 + i * 0.165, r = 1.5 - i * 0.075; B.push().t(Math.sin(a) * r, y, Math.cos(a) * r).rx(i * 1.3).rz(i * 0.7); B.mat(i % 3 ? st : stD); T.slab(0.36 - i * 0.012, 0.22, 0.28, 0.03); B.pop(); } B.nospin(); };
   // Abyssal Eye: arms out of the deep, wound into a pillar, eyes along them
   D.kagami = (N) => { const { B, F, C, K, TAU, lerp } = N, skin = TW.own('#3a2350', 0.32, 0.05, 0, 'plain'), belly = TW.own('#8a5a86', 0.4, 0, 0.02, 'plain'), U = TW.files._guns(TW); N.earth(2.55, C.rockD, 0.08); B.mat(TW.own('#0d1622', 0.12, 0.1, 0, 'plain')); B.push().t(0, 0.1, 0); B.revolve([[2.1, 0], [0, 0.05]], 36, { open: true, wear: 0 }); B.pop();
