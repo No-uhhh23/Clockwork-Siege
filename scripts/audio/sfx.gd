@@ -44,6 +44,10 @@ const WARM_PRE := ["kill", "step", "hit", "cut", "v_"]
 ## warnings and calls that must be heard over any surge: on their own bus (SfxCall), past the battle's compressor, while the battle steps back
 const CALLS := ["hornWave", "hornConch", "hornWave2", "hornGreat", "hornHorde", "hornBoss", "hornWar", "dreadCall", "heartCall", "standCall", "bossRoar",
 	"towerBreak", "gateBreak"]
+## the battle from afar (KsField): shots a second and burst, on their own allowance; the foes' calls (V6.2: 3.5 a second, 2 at once)
+const FAR_RATE := [11.0, 4.0]
+const VOICE_RATE := [8.0, 3.0]
+const FAR_TOO := ["boom", "boomBig", "thunder"]   # what lands far off is heard as far as the shot
 const CALL_BED := 0.6                # the battle's level under a call
 const CALL_SEC := 1.4
 const STORM := {"tau": 1.5, "start": 4.0, "dim": 10.0}
@@ -57,6 +61,7 @@ var n_played := 0                   # every play() call so far (Kit.btn reads it
 var quiet := false                  # set while many towers reinforce at once (one sound for them all)
 var duck_cur := 1.0                 # the music's SFX duck (Music reads it)
 var streak := 0
+var field := KsField.new(self)      # the foes' packs and tread, and how far-off things are heard
 var stats := {"played": 0, "skipped": 0, "merged": 0}
 var last_played := ""
 
@@ -110,6 +115,8 @@ func _ready() -> void:
 			if m[k] is Dictionary and m[k].has("lv"): _foley_lv[k] = m[k].lv
 	_rate = _table("sfx_rate")
 	_cls = _table("sfx_cls")
+	_rate = _rate.merged({"far": FAR_RATE, "voice": VOICE_RATE}, true)
+	_cls = _cls.merged({"far": 4.5})   # after the near fight and the kills, before voices and steps
 	_aud = _table("aud")
 	_sting_seq = _table("sting_seq")
 	_rip_rates = _man.get("rip:rates", {}).get("rates", [])
@@ -163,6 +170,7 @@ func apply_volumes() -> void:
 	KsAu.set_bus_lin("Sfx", settings.sfx)
 	KsAu.set_bus_lin("SfxOwn", settings.sfx)
 	KsAu.set_bus_lin("SfxCall", settings.sfx)
+	KsAu.set_bus_lin("Far", settings.sfx)
 	KsAu.set_bus_lin("Amb", settings.ambience * 0.6)
 
 ## Where the ears are: the captain on foot, the tower you are in, the middle of the map view (V6.2 Sfx.listener).
@@ -210,6 +218,22 @@ func space(o: Dictionary, name: String = "") -> Dictionary:
 	if dd > 0.5 and rl > 0.0: pan = clampf((dx * r.x / rl + dz * r.z / rl) / dd * 0.85, -0.85, 0.85)
 	return {"pan": pan, "g": g, "d": dd}
 
+## the same by the gentler law for what is meant to be heard from afar (never softer than by the other); far: through the Far buses
+func _space_far(sp: Dictionary, k: float, far: bool) -> Dictionary:
+	return {"pan": sp.pan, "g": maxf(sp.g, minf(1.0, KsField.gain(sp.d, _ref()) * k)), "d": sp.d, "far": far}
+
+func _ref() -> float: return (_ear if not _ear.is_empty() else _ears()).ref
+
+## a tower's shot (o.tower), a blast or a foe's call carries across the field; too far off for the full sound it is a "far" one, and so is
+## the shot of a tower that is not among the few heard in full (o.far, Towers.hears)
+func _carry(it: Dictionary) -> void:
+	var o: Dictionary = it.o
+	var tw: bool = o.has("tower")
+	if o.get("possessed", false) or not (tw or it.cls == "voice" or it.name in FAR_TOO): return
+	var far: bool = o.get("far", false) or it.sp.d > _ref() * KsField.FAR_AT
+	it.sp = _space_far(it.sp, KsField.TOWER_G if tw else 1.0 if it.cls == "voice" else KsField.BLAST_G, far)
+	if far and it.cls != "voice": it.cls = "far"
+
 ## Big moments push the music down for a beat so they land (never deeper than 0.75, at most one duck every 3 s).
 func duck(sec: float, depth: float = 0.55) -> void:
 	var t := KsAu.now()
@@ -242,7 +266,12 @@ func play(name: String, o: Dictionary = {}) -> void:
 		stats.skipped += 1
 		return
 	_q.append({"name": name, "o": o})
+	if o.get("far", false): _far_n += 1
 	if name == "zap" or name == "spellStorm": _storm += 1.0
+
+## is there room for one more far shot? With forty towers most have none: asked before the shot is even queued (Tower._sfx)
+func far_room() -> bool: return float(_tok.get("far", 1.0)) - _far_n >= 1.0
+var _far_n := 0
 
 ## A foe dies (V6.2 Sfx.kill: kills queue like every other sound, class 'kill').
 func kill(x: float, z: float, size: String, boss: bool = false) -> void:
@@ -257,6 +286,7 @@ func _cls_of(name: String, o: Dictionary) -> String:
 	return "big" if name in SFX_BIG else "fight"
 
 func _flush(dt: float) -> void:
+	_far_n = 0
 	var kA: float = _aud.get(settings.aud, _aud.get("full", {})).get("rateK", 1.0)
 	for k in _rate:
 		var r: Array = _rate[k]
@@ -281,6 +311,7 @@ func _flush(dt: float) -> void:
 		it.n = 1
 		it.cls = _cls_of(it.name, o)
 		it.sp = space(o, it.name)
+		_carry(it)
 		if it.sp.g <= 0.03: continue
 		it.w = it.sp.g * float(SFX_SZW.get(o.get("size"), 1.0)) * (2.0 if it.name in SFX_BIG else 1.0)
 		seen[k] = it
@@ -300,7 +331,7 @@ func _flush(dt: float) -> void:
 	_dens += (go.size() / maxf(0.008, dt) - _dens) * minf(1.0, dt * 3.0)
 	var dk := 1.0 / sqrt(1.0 + maxf(0.0, _dens - 8.0) / 10.0)   # (V6.2: from 20 a second on; a surge ran the bus compressor 15 dB deep)
 	for it in go:
-		it.dk = dk if it.cls in ["fight", "kill", "step", "voice"] else 1.0
+		it.dk = dk if it.cls in ["fight", "kill", "step"] else 1.0
 		_go.append(it)
 	_run_go()
 
@@ -346,11 +377,12 @@ func _fire(it: Dictionary, dk: float) -> void:
 	var fk := foley_key(name, o)
 	if fk != "" and _man.has(fk):
 		var L: Array = _foley_lv.get(fk, _foley_lv.get("_", [0.2, 0.06, 6, 0.1, 0.04]))
-		if not _allow("fo:" + fk, (2 if o.get("possessed", false) else 1) * int(L[2]), float(L[3])): return
+		var far: bool = it.sp.get("far", false)   # (far shots have their own count, so they never cost a near one its place)
+		if not _allow(("fa:" if far else "fo:") + fk, (2 if o.get("possessed", false) else 1) * (int(L[2]) + (1 if name == "ramVoice" else 0)), float(L[3])): return
 		var pitch := (1.0 + randf_range(-1, 1) * float(L[4])) * (0.9 if o.get("big", false) else 1.0)
 		var g := float(it.sp.g) * (1.15 if o.get("possessed", false) else 1.0) * float(o.get("gainK", 1.0)) * mul
 		var own: bool = o.get("possessed", false) and _man[fk].get("dir", "") == "weapons" and it.sp.d < 20.0
-		if _start(fk, g, pitch, it.sp, &"SfxOwn" if own else &"") and it.sp.g > 0.45:
+		if _start(fk, g, pitch, it.sp, &"SfxOwn" if own else &"") and it.sp.g > 0.45 and not far:
 			var dkf: Variant = FOLEY_DUCK.get(fk, _man[fk].get("duck"))
 			if dkf != null: duck(dkf[0], dkf[1])
 		return
@@ -359,7 +391,7 @@ func _fire(it: Dictionary, dk: float) -> void:
 	if e == null:
 		return
 	var lim: Variant = e.get("lim")
-	if lim != null and not _allow(String(lim[0]), int(lim[2] if o.get("possessed", false) and lim[2] != null else lim[1]), float(lim[3])):
+	if lim != null and not _allow(("fa:" if it.sp.get("far", false) else "") + String(lim[0]), int(lim[2] if o.get("possessed", false) and lim[2] != null else lim[1]), float(lim[3])):
 		return
 	var sp: Dictionary = it.sp
 	if e.get("center", false): sp = {"pan": 0.0, "g": 1.0, "d": 0.0}
@@ -367,7 +399,7 @@ func _fire(it: Dictionary, dk: float) -> void:
 	var g2 := float(sp.g) * (float(e.get("pk", 1.2)) if o.get("possessed", false) else 1.0) * float(o.get("gainK", 1.0)) * mul
 	if _start(key, g2, 1.0 + randf_range(-1, 1) * 0.035 * (0.75 if o.get("heavy", false) and name == "pwLayer" else 1.0), sp):
 		var dkk: Variant = e.get("duck")
-		if dkk != null and (e.get("center", false) or e.get("nofall", false) or sp.g > 0.45): duck(dkk[0], dkk[1])
+		if dkk != null and (e.get("center", false) or e.get("nofall", false) or sp.g > 0.45) and not sp.get("far", false): duck(dkk[0], dkk[1])
 
 ## The work itself under a music sting: "<name>+" is the hammer, the pawl or the stone you hear with an upgrade, a vow, a new wall.
 func _under_sting(key: String, o: Dictionary, sp: Dictionary) -> void:
@@ -465,7 +497,7 @@ func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName
 	p.stream = s
 	var call: bool = key in CALLS and sp.g >= 0.3
 	if call: _bed_t = _now + CALL_SEC
-	p.bus = &"SfxCall" if call else bus if bus != &"" else KsAu.sfx_bus(sp.pan, sp.d)
+	p.bus = &"SfxCall" if call else bus if bus != &"" else KsAu.far_bus(sp.pan, sp.d) if sp.get("far", false) else KsAu.sfx_bus(sp.pan, sp.d)
 	p.volume_db = KsAu.db(float(e.g[i]) * g)
 	p.pitch_scale = pitch
 	p.play()
@@ -479,7 +511,7 @@ func _bed_step(dt: float) -> void:
 	var want := CALL_BED if _bed_t > _now else 1.0
 	if absf(_bed - want) < 0.002: return
 	_bed = KsAu.approach(_bed, want, 0.05 if want < _bed else 0.5, dt)
-	KsAu.set_bus_lin("SfxMix", _bed)
+	KsAu.set_bus_lin("SfxMix", _bed); KsAu.set_bus_lin("FarMix", _bed)
 
 func _take_path(key: String, i: int) -> String:
 	var d: String = _man[key].get("dir", "")
@@ -569,63 +601,6 @@ func _ambience(dt: float) -> void:
 	if _amb.rare <= 0.0:
 		_amb.rare = 22.0 + randf() * 30.0
 		_nature("amb_%s_rare" % _amb.cur)
-
-# =====================================================================================================================
-# the host on the march: two loops (many feet; heavy tread and iron) that swell with how many foes are near and on the move
-# =====================================================================================================================
-const HORDE_G := 0.34
-const HORDE_LOOK := 0.25             # seconds between counts
-const HORDE_MAX := 90                # foes looked at in one count (an even sample of the list)
-const HORDE_BIG := {"L": 3.0, "XL": 6.0, "XXL": 9.0}
-var _horde := {"t": 0.0, "want": [0.0, 0.0], "vol": [0.0, 0.0], "p": [], "pan": 0.0, "d": 0.0}
-var _foes: Node
-
-func _horde_step(dt: float) -> void:
-	_horde.t -= dt
-	if _horde.t <= 0.0:
-		_horde.t = HORDE_LOOK
-		_horde_count()
-	for i in 2:
-		_horde.vol[i] = KsAu.approach(_horde.vol[i], _horde.want[i], 0.7, dt)
-		var on: bool = _horde.vol[i] > 0.004
-		if on and _horde.p.is_empty():
-			for f in ["feet", "iron"]:
-				var np := AudioStreamPlayer.new()
-				np.stream = _loop("horde_" + f)
-				add_child(np)
-				_horde.p.append(np)
-		if _horde.p.is_empty(): continue
-		var p: AudioStreamPlayer = _horde.p[i]
-		if on:
-			KsAu.set_vol(p, KsAu.db(_horde.vol[i] * float(_man.get("horde:" + ["feet", "iron"][i], {"g": [1.0]}).g[0])))
-			if not p.playing:
-				p.bus = KsAu.sfx_bus(_horde.pan, _horde.d)
-				p.play(randf() * 5.0)
-		elif p.playing: p.stop()
-
-func _horde_count() -> void:
-	_horde.want = [0.0, 0.0]
-	if quiet or get_tree().paused: return
-	if _foes == null: _foes = get_node_or_null("/root/Enemies")
-	if _foes == null or _foes.list.is_empty(): return
-	var L: Array = _foes.list
-	var ear := _ears()
-	var ex: float = ear.pos.x
-	var ez: float = ear.pos.z
-	var ref2: float = pow(ear.ref * 1.6, 2.0)
-	var step := maxi(1, ceili(L.size() / float(HORDE_MAX)))
-	var feet := 0.0
-	var iron := 0.0
-	for i in range(randi() % step, L.size(), step):
-		var e = L[i]
-		if not e.alive or absf(e._sp) < 0.05: continue
-		var dx: float = e.x - ex
-		var dz: float = e.z - ez
-		var g := 1.0 / (1.0 + (dx * dx + dz * dz) / ref2)
-		if HORDE_BIG.has(e.size): iron += g * HORDE_BIG[e.size]
-		feet += g
-	# loudness grows with the root of the crowd: a dozen is a patter, four hundred near you is thunder in the ground
-	_horde.want = [HORDE_G * clampf(sqrt(feet * step) / 12.0 - 0.12, 0.0, 1.0), HORDE_G * clampf(sqrt(iron * step) / 14.0 - 0.1, 0.0, 1.0)]
 
 # =====================================================================================================================
 # Rip: the rapid-fire roar. When a tower fires faster than single shots can be told apart, the shots melt into one
@@ -721,6 +696,7 @@ func _rip_update() -> void:
 			sum += m.rate
 			var o := {} if m.x == null else {"x": m.x, "z": m.z}
 			var sp := space(o)
+			if not v.possessed: sp = _space_far(sp, KsField.TOWER_G, sp.d > _ref() * KsField.FAR_AT)
 			if best == null or sp.g > best.g: best = sp
 		if v.members.is_empty():
 			_rip_close(v)
@@ -737,7 +713,7 @@ func _rip_update() -> void:
 			if _rip_rates[i] <= r: lo = i
 		var hi := mini(lo + 1, _rip_rates.size() - 1)
 		var w := 0.0 if hi == lo else clampf(log(r / _rip_rates[lo]) / log(float(_rip_rates[hi]) / _rip_rates[lo]), 0.0, 1.0)
-		var bus := KsAu.sfx_bus(sp.pan, sp.d)
+		var bus := KsAu.far_bus(sp.pan, sp.d) if sp.get("far", false) else KsAu.sfx_bus(sp.pan, sp.d)
 		for j in 2:
 			var p: AudioStreamPlayer = v.p[j]
 			var rung: int = _rip_rates[lo if j == 0 else hi]
@@ -810,7 +786,7 @@ func _process(_delta: float) -> void:
 	_bed_step(dt)
 	_wave_clock()
 	_ambience(dt)
-	_horde_step(dt)
+	field.step(dt)
 	_rip_update()
 	if _mini != null and _now - _mini.last > 0.2: _mini_close(0.25)
 

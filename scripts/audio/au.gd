@@ -3,6 +3,7 @@ class_name KsAu
 ##   Score  (music voices; low-pass, level x score duck x SFX duck) --+
 ##   Stingers (slices of the playing track, koto figures) ------------+--> MusicMix (its own limiter) --> Master
 ##   Sfx_p<pan>_a<air>  (one per pan step x distance low-pass) --> Sfx --+
+##   Far_p<pan>_a<air> (the battle from afar: KsField) --> Far --> FarMix (its own compressor) --> Master
 ##   Amb (region life) ---------------------------------------------------+--> SfxMix (bus compressor + limiter) --> Master
 ## Master carries the master volume and V6.2's final soft clip (a hard limiter here). The music never shares a compressor
 ## with the SFX (batch 23: "THE MUSIC NEVER CUTS OUT"), so a wall of explosions can't squash it.
@@ -10,6 +11,10 @@ class_name KsAu
 
 const PANS := [-0.85, -0.55, -0.25, 0.0, 0.25, 0.55, 0.85]
 const AIR := [20500.0, 5200.0, 2200.0, 950.0]   # V6.2's air: 14000 * (AUD_AIR / d)^1.7 Hz, clamped 650..14000, in four steps
+
+const FAR_PANS := [-0.75, -0.4, 0.0, 0.4, 0.75]   # the Far buses: fewer steps, and the highs go more slowly than V6.2's (a TV plays little under 200 Hz)
+const FAR_AIR := [20500.0, 4200.0, 2200.0]
+const FAR_AIR_AT := [28.0, 85.0]
 
 ## V6.2's audio clock: real seconds, untouched by game speed, pause or frame drops.
 ## Under Movie Maker (--write-movie) the audio is mixed frame by frame, so the clock follows the frames instead.
@@ -66,6 +71,24 @@ static func setup_buses() -> void:
 		var ap := AudioEffectPanner.new()
 		ap.pan = side[1]
 		_add(side[0], "Amb", [ap])
+	# the battle from afar (KsField): past the battle's compressor, which would push it under whatever is near; a gentle one of its own
+	var far_trim := AudioEffectAmplify.new()
+	far_trim.volume_db = 2.5
+	_add("FarMix", "Master", [_comp(-20.0, 2.5, 20.0, 300.0), far_trim])
+	_add("Far", "FarMix", [])
+	for pi in FAR_PANS.size():
+		for ai in FAR_AIR.size():
+			var fx: Array = []
+			if absf(FAR_PANS[pi]) > 0.01:
+				var p := AudioEffectPanner.new()
+				p.pan = FAR_PANS[pi]
+				fx.append(p)
+			if ai > 0:
+				var f := AudioEffectLowPassFilter.new()
+				f.cutoff_hz = FAR_AIR[ai]
+				f.resonance = 0.5
+				fx.append(f)
+			_add("Far_p%d_a%d" % [pi, ai], "Far", fx)
 	for pi in PANS.size():
 		for ai in AIR.size():
 			var fx: Array = []
@@ -174,6 +197,12 @@ static func sfx_bus(pan: float, d: float) -> StringName:
 		var f := clampf(14000.0 * pow(20.0 / d, 1.7), 650.0, 14000.0)
 		ai = 1 if f > 3600.0 else 2 if f > 1400.0 else 3
 	return StringName(bus_name(pi, ai))
+
+static func far_bus(pan: float, d: float) -> StringName:
+	var pi := 0
+	for i in FAR_PANS.size():
+		if absf(FAR_PANS[i] - pan) < absf(FAR_PANS[pi] - pan): pi = i
+	return StringName("Far_p%d_a%d" % [pi, 0 if d < FAR_AIR_AT[0] else 1 if d < FAR_AIR_AT[1] else 2])
 
 ## The nature bus for a call at pan p: left, middle or right (no low-pass, the takes are recorded far off).
 static func amb_bus(p: float) -> StringName:

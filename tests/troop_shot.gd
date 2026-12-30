@@ -56,6 +56,9 @@ func _init() -> void:
 			mm.set_instance_transform(0, Transform3D.IDENTITY); mm.set_instance_color(0, Color.WHITE)
 			mm.set_instance_custom_data(0, Color(float(o.walk), roundf(float(o.stride) * 64.0) * 512.0, minf(0.999, float(o.strike)), 0.0))
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; nd = mi; holder.add_child(nd); nd.position.y = 60.0
+			var balls := KsBall.squad(id) if int(o.lod) == 0 else null
+			if balls:   # what burns in his hands
+				var hm: MultiMesh = mm.duplicate(); hm.mesh = balls; var h := MultiMeshInstance3D.new(); h.multimesh = hm; h.material_override = KsBall.squad_mat(id); nd.add_child(h); KsBall.step(5.3)
 		var hh := bb.end.y; var R := maxf(hh, 1.0) * 0.62 if o.fit == "1" else 1.45
 		var c := Vector3(0, 60.0 + hh * (float(o.focus) if float(o.focus) > 0 else 0.5), 0.0)
 		if float(o.focus) <= 0: c += Vector3(bb.get_center().x, 0, bb.get_center().z) * 0.5
