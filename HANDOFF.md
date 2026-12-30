@@ -2313,6 +2313,9 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   `cap_art._fly_rig` and `cap_tpa._hid_rig` remember whose weapon was hidden. `tests/weapon_hands_test.gd`.
 - **Holes in the smoke of his own rockets**: puffs are laid all along the way since the last turn (`Combat._since_puff`) and are not thinned out for speed (`FX.pri`). Pictures:
   port/gate/smoke_line_look.gd.
+- **A freeze in the chain sickle tower**: with him in the seat and the chain thrown at bare ground, the first bite compared a foe with the
+  ground point (a Dictionary) by `==`, a script error (chain_saw.gd). Use `is_same` where a target can be such a point; `lash` makes the only one.
+  `tests/chain_ground_test.gd`.
 - `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
 - Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
   comparing an empty field.
