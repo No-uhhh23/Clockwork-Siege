@@ -228,9 +228,14 @@ func update_glide(dt: float) -> void:
 		glide = null; return
 	var e := 1.0 - pow(1.0 - k, 3.0)
 	var P := camera.position; var Q := camera.quaternion
-	camera.position = (g.a as Vector3).lerp(P, e) + Vector3(0, sin(k * PI) * g.arc, 0)
+	camera.position = _over_land((g.a as Vector3).lerp(P, e) + Vector3(0, sin(k * PI) * g.arc, 0))
 	camera.quaternion = (g.qa as Quaternion).slerp(Q, e)
 	camera.fov = lerpf(g.fov, camera.fov, e)
+
+## neither a glide's straight way nor a hard knock takes the eye under a hill
+func _over_land(p: Vector3) -> Vector3:
+	if World.built_ok: p.y = maxf(p.y, World.height(p.x, p.z) + 0.4)
+	return p
 
 func fly_to(from_pos: Vector3, from_look: Vector3, to_pos: Vector3, to_look: Vector3, dur: float, on_done := Callable(), arc := 6.0) -> void:
 	fly = {"a": from_pos, "al": from_look, "b": to_pos, "bl": to_look, "t": 0.0, "dur": dur, "on_done": on_done, "arc": arc, "fov_a": camera.fov, "fov_b": null}
@@ -452,6 +457,7 @@ func apply_shake(dt: float) -> void:
 		o.z += sin(shake_t * 2.1 + 2.0) * a * 0.25
 		shake_amp = maxf(0.0, shake_amp - dt * 2.4)
 	if o != Vector3.ZERO:
+		o = _over_land(camera.position + o) - camera.position
 		camera.position += o
 		_shk = o
 

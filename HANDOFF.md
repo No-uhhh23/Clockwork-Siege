@@ -2309,5 +2309,7 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 - `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
 - Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
   comparing an empty field.
+- **The eye under the land when he fell at the country's edge**: a glide's straight way (out of a leap) led through a hill. `Cam._over_land` keeps glides and shakes over it.
+  `tests/rescue_edge_test.gd`.
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
