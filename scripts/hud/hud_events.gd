@@ -186,7 +186,6 @@ static func wire(H: Node) -> void:
 	# Game.swarm: the horn, each front behind the first, and its end; the tower whose overdrive can break it glows on the radar and in the field
 	on.call("swarm", func(n, nth, _c):
 		if _attract(): return
-		if KsNet.mirror(): Battle.od_left = maxi(Battle.od_left, 1)
 		H.banner("", "The swarm" if int(nth) == 1 else "And more behind it", "%d foes at a run · overdrive breaks them" % int(n) if int(nth) == 1 else "%d more" % int(n), "charge")
 		_sfx("chargeCall"); Nb.do("Music", "surge")
 		var t: Variant = Game.swarm.strongest() if Game.swarm else null

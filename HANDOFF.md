@@ -2008,7 +2008,7 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
   `k` learns from each one (`_broken`) and is saved with the run (`run.swarm`). First swarms (`_green()`: realm 1 below wave 20, others below 10) are half as strong.
 - **Fair**: the strongest tower's overdrive is filled to 70 and the wave has a use of it; that tower glows and pings. `spare()`: past 32% of the castle (15% for the first ones) their blows weaken,
   so one swarm alone does not end a run. Half of what they broke is mended, and it pays 25% of the last wave's gold. The siege director leaves their harm and depth out of its count.
-- **The hunt**: some foes leave the road for him, on foot or in the tower he sits in (which they claw), in swarms and, 1-3 leaders, in ordinary waves (6+ in realm 1, 3+ later). Leaders rear
+- **The hunt**: some foes leave the road for him, on foot or in the tower he sits in (which they claw), in swarms and, 1-3 leaders, in ordinary waves (6+ in realm 1, 3+ later; not in surges). Leaders rear
   for half a second, then ram: 22% of his health, answerable by dodge, guard or parry. Off the road a foe stands at `em_x/em_z` with `em_t` 0 and `em_d` 1e6 (a split child's burst place), which
   the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life).
 - Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.

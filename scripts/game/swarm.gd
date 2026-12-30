@@ -23,6 +23,7 @@ const WINDOW := 4.5       # s from its first foe to its last
 const FRONTS := 3         # how often more may follow when the front melts
 const NEAR := 12.0        # m from the outer wall: they are "at the gates"
 const MEND := 0.5
+const PAY_MIN := 40
 const PAY := 0.25         # of the last wave's gold, for breaking it
 const RES := 70.0         # how full the strongest tower's overdrive is when the horn sounds
 
@@ -73,7 +74,7 @@ func _init() -> void:
 	Bus.on("battleStart", func(_a = null, _b = null, _c = null): _clear(); _best = 0.0; _earned = 0.0; _gold0 = _gold())
 	Bus.on("waveStart", func(w = null, _b = null, _c = null):
 		_clear(); _best *= 0.85; _gold0 = _gold(); _wave = int(w) if (w is int or w is float) else 0
-		_due_h = randf_range(12.0, 24.0) if _live() and _wave >= (6 if Battle.map_idx == 0 else 3) and not at(Battle.map_idx, _wave) and not Waves.is_boss_wave(Battle.map_idx, _wave) else -1.0
+		_due_h = randf_range(12.0, 24.0) if _live() and _wave >= (6 if Battle.map_idx == 0 else 3) and not at(Battle.map_idx, _wave) and not Waves.is_boss_wave(Battle.map_idx, _wave) and not Waves.siege.is_surge(Battle.map_idx, _wave) else -1.0   # (a surge is enough by itself)
 		_due = 13.0 if _live() and at(Battle.map_idx, _wave) else -1.0)
 	Bus.on("waveClear", func(_a = null, _b = null, _c = null):
 		if up: _broken()
@@ -206,7 +207,7 @@ func _send(gates: Array) -> int:
 func _leaders(d: Dictionary, n: int, gate: int, t: float, sw: bool) -> int:
 	var hpm := float(Battle.wave_data.get("hp_mul", 1.0))
 	Battle.spawners.append({"id": d.id, "left": n, "gap": 0.7, "t": t, "gate": gate, "hp_mul": hpm * 2.0,
-		"tough": minf(1.0, hpm * 2.0 * float(d.hp) / (float(Captain.dmg_base) * LEAD)),   # (less harm taken, not more life: a foe's blows grow with its life)
+		"tough": minf(1.0, hpm * 2.0 * float(d.hp) / (float(Captain.dmg_base) * LEAD * (1.0 if sw else 0.5))),   # (less harm taken, not more life: a foe's blows grow with its life)
 		"spd_mul": clampf(SPEED * 1.1 / float(d.speed), 1.0, 2.6), "wave": Battle.wave, "charge": true, "swarm": sw, "lead": true, "scale": LEAD_SC, "lk": 1.0})
 	return n
 
@@ -261,7 +262,7 @@ func _broken() -> void:
 	k = clampf(k * (0.8 if lost > 0.5 or fell else 0.95 if lost > 0.35 else 1.05 if lost > 0.12 else 1.2 if reach > 0.3 else 1.4), 0.5, 40.0)
 	if Battle.state in ["breach", "defeat"]: return
 	if lost > 0.0: Battle.gate = minf(Battle.gate_max, Battle.gate + Battle.gate_max * lost * MEND)
-	var g := roundi(_earned * PAY)
+	var g := maxi(PAY_MIN, roundi(_earned * PAY))
 	if g > 0: Loot.add_gold(g, 0, 0, true)
 	Bus.emit("swarmBroken", sent, g)
 	if KsNet.co and KsNet.co.live: KsNet.co.link.say("swarmBroken", [sent, g])

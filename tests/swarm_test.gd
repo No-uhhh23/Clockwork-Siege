@@ -1,7 +1,7 @@
 extends SceneTree
 ## Game.swarm: the swarm comes, is sized and paid, its foes and hunters leave the road for him, ram him, claw at his tower and find the road again.
 ## godot --headless --path . --fixed-fps 60 --script tests/swarm_test.gd        ->  SWARM PASS / FAIL
-## Pictures: xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver vulkan --audio-driver Dummy --path . --fixed-fps 60 --script tests/swarm_test.gd -- --out=DIR [--map=3]
+## Pictures: xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --audio-driver Dummy --path . --fixed-fps 60 --script tests/swarm_test.gd -- --out=DIR [--map=3]
 var fails := 0
 var B: Node; var C: Node; var E: Node; var G: Node; var P: Node; var W: Node; var S: Node; var Sw: RefCounted; var bus: Node; var out := ""; var map := 3
 var told := {}
