@@ -139,9 +139,12 @@ func _init() -> void:
 	_check(up_ok, "every weapon level is stronger than the one before")
 	C.arms.lv["blade"] = 0.0
 
-	# 5. leap: face the tower, F: in; F again: out
+	# 5. leap: face the tower, F: in, but only from beside it; F again: out
 	var t: Dictionary = S.tower_stub.list[0]
 	C.x = t.x + 10; C.z = t.z - 8; C.y = 0
+	C.cam_yaw = atan2(t.x - C.x, t.z - C.z)
+	_check(C.interact_target() == null and C.interact_what().kind != "tower", "from 13 m off on foot the tower is out of reach")
+	C.x = t.x + 4; C.z = t.z - 4
 	C.cam_yaw = atan2(t.x - C.x, t.z - C.z)
 	C.inp.interact_hit = true
 	_tick()

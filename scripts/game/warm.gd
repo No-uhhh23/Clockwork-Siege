@@ -9,6 +9,8 @@ extends Node
 ##                   foe, shot or coin shows (a cold shader cache froze the first foe's frame for 1.8 s on an RTX 3060 Ti)
 ## Foe break-apart pieces warm themselves the same way (Frac, Bus prep).
 
+const FoeIntro := preload("res://scripts/hud/foe_intro.gd")
+
 ## loader threads kept busy: the frame needs the other cores. Never all of them: a loader can wait for the main thread to take its
 ## mesh or picture, and a main thread that itself waits for a free loader then hangs for good (seen with 28 at once on 4 cores)
 static var IN_FLIGHT := clampi(OS.get_processor_count() - 2, 1, 2)
@@ -206,6 +208,9 @@ func captain() -> void:
 
 ## the next wave's foes and engines, at the start of the break before it
 func wave(wd: Variant) -> void:
+	for f in Arms.FIND:   # and the weapon that rises once that wave is held
+		if not Arms.has(f.id) and (int(f.realm) < Battle.map_idx or (int(f.realm) == Battle.map_idx and int(f.wave) <= Battle.wave + 1)):
+			var src := FoeIntro.find_src(f.id); model(src[0], src[1]); break
 	if not (wd is Dictionary): return
 	var ids := {}
 	for k in ["groups", "titans", "brutes", "dread_join"]:

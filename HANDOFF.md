@@ -274,7 +274,9 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
 - WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro
   plays it (start_find / _find_step / _find_done: the weapon rises from cracked ground, shines, flies to his hand; 3.4 s, holds
   like a close-up, skippable), then the corner tip card. Settings intros off = granted at once with the tip. Without a HUD
-  (sims) Arms grants at once. Models `assets/models/finds/<id>.glb` (`export_models.js <out> finds`). Shot `--only=find`.
+  (sims) Arms grants at once. What rises is the real thing (Dec 30, `FoeIntro.find_model`): a weapon line's
+  first form from `weapons/` or `tpa/` (what he then holds), a throwable from `finds/`. Before, the axe and the hammer rose as a ninja star.
+  Test: `tests/find_models_test.gd` (every find; pictures with `-- --out=dir` under xvfb). Shot `--only=find`.
 - `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
   line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
   on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
@@ -1796,6 +1798,10 @@ This section wins over older text in this file about Tab / C, the map view, vill
   the castle, hop from tower to tower / castle under the crosshair, else hop out; in the castle menu back out, or on to the picked tower. F still works.
   Q = out, Esc = out of the castle / pause. **U** = the menu of a tower within 8.5 m, else Upgrades & Gear. **R** = the keep (at the wall
   or in the castle menu). **P** = game speed. Tab, C and H on foot do nothing.
+- **Reach (Noah, Dec 30)**: on foot, alone or leading a squad, he must stand next to a tower to get in: `Captain.foot_reach()` = 6.5 m from its centre
+  (~3 m from its wall), for E and its number key. U (8.5 m), G and T (facing it, leap range) reach as before: `interact_target(r)`. Only from inside a tower or the castle does `hop_range` (32 m + gear) count.
+  `Captain.enter_reach()` picks the right one. "Climb in" on a far tower's menu still makes him run there first. The radar's blue ring = the leap
+  range, drawn only inside a tower. Checked with real keys in play_input (30, 20, 12 and 8 m off).
 - **Hops**: `Possess.exit("hop")` keeps mouse and music and hands a squad back; `Captain.glide()` eases the view (0.3 s, control is his at
   once); he lands ahead-right of a tower, still looking the way he looked. `Game._keep_mouse` takes the mouse back whenever someone drives and no
   menu is up, so a stuck view can't last. The wall only stops the push into it (it used to slow him to 2 m/s along it).
@@ -1862,6 +1868,9 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - **Realm name** (`Hud.title_card`): on the left over a soft shadow, clear of the captain. **Radar and map** (`hud/minimap.gd`): bronze wheel (`_bezel`, its own item, drawn once),
   N E S W turning with the view, and the real land under the marks: `hud/map_land.gd` paints 113 x 113 points once per realm on `World.built` (~20 ms in the cloud, while loading).
 - **Settings** 1640 wide in three columns, no scrolling at 1080p; **Codex** cards 390 wide; text 17-22 (was 12-15).
+- **Leaving a menu** (Dec 30): Esc does what a menu's Back button does, in every menu off the title: `UI.esc_to`, set after `overlay()` (which clears it), most simply by `UI._back(to)`,
+  the Back button itself. A menu that scrolls keeps Back and its tabs in view: pass them as `overlay(..., head)` (codex, armory). In the pause menu Esc still goes straight back to the fight.
+  `tests/menu_back_test.gd` (`--real` = real mouse and keys).
 - Upgrade menus (item 100) were done by the menu redesign; looked at again in all nine pictures of `tests/upgrade_shots.gd`.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
@@ -2000,6 +2009,7 @@ Pictures: project files port/world2/menus/.
   knock does nothing within 2 m of it (`Combat.knock`) and a fling comes down inside it (`CapArt.fling`; one already beyond is not flung at all and walks on in), so they stay within his reach. Before, an
   armoured ushi stood behind the edge for minutes and took about a quarter of his blows. `tests/edge_fight_test.gd`.
 - **Nothing hides the captain** (`scripts/render/see_past.gd`, a child of Captain; `shaders/ks_see_past.gdshaderinc`): great engines and giants (`ks_mob_big` = `ks_mob.gdshaderinc` + `KS_SEE_PAST`; the horde keeps `ks_mob`, without `discard`), the pieces they fall into (`ks_frac`; a piece the eye is inside of is not drawn) and, while he is near it, the castle (`ks_castle_holes`: walls, fence, braziers, banners, roofs; never what he stands on) dissolve in a cone from the eye to him. Shadows stay. While he fights inside the walls (a breach) the eye stands among the houses, so all of the castle nearer to it than he is dissolves (`clear_in`; pictures: `tests/breach_view_shots.gd`). Not in a close-up, a tower, the keep or the castle's own view. `Warm` draws the giants' shader early. Pictures and check: `tests/see_giant_shots.gd`.
+- **A giant he aims at stands whole** (Dec 30): when aiming, the eye is his own and his chest lies below it, so `ks_see_past` counted all that rose above the eye as standing between them: 58-94% of a boss was gone in the aim view, in every mode and down an automaton's sights, and parts of the castle too. What lies on the far side of the eye from him is now always drawn. `tests/aim_giant_test.gd` (`--part=run`: the ten engines in Boss Run; `--part=field`: giants, automaton, castle) counts the missing pixels.
 - **Up again after a fall:** `Captain.respawn` uses `out_spot` (as `pop_out` does): 9 m out from the wall, clear of towers; right at the wall the eye had to stand over his hat. Towers that can ascend to TITAN form within 15 s of the first share one line (`hud_events`, `godReady`). Test: `tests/up_again_test.gd`.
 - **The red edge tells how hard a blow was** (`vitals.gd`, `force`): a scratch a fifth, a tenth of his life within half a second the whole, at least 0.7 when he is low. It was always the whole, so in a late crowd the screen was red at 99% health. The castle's orange edge follows the same rule. Test: `tests/red_edge_test.gd`.
 - **Save & Quit in a break** (or closing the window) keeps the wave just won: `Battle.keep_break` saves the run with that wave, the towers built since, coins at half as the villagers bring them, upgrades taken, relics still out (`run.relics`, laid before the gate again) and owed upgrades (`run.owed`) and an open castle question (`run.ask`, `UI.asking`, asked again). A battle only ever saves into the save it began with (`Battle._save`: import and reset in the pause menu replace it). Before, he went back to the save made as the won wave began, and the castle upgrades of that wave could be won twice. Leaving in a wave still goes back to its start. Test: `tests/break_save_test.gd`.

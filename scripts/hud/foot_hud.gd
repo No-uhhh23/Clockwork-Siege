@@ -166,6 +166,9 @@ func update(dt: float) -> void:
 		match w.kind:
 			"build": pr = "[key]E[/key] Build a tower" if int(Nb.v("Battle", "rights", 1)) > 0 or not Nb.v("Battle", "sword_start", true) else ""
 			"tower": pr = ("Automaton wrecked · back next wave" if bool(Nb.gv(w.t, "auto_dead", false)) else "[key]E[/key] Lead the squad" if str(Nb.gv(w.t, "branch", "")) == "A" else "[key]E[/key] Climb in") + _tower_keys(w.t)
+			"":   # a step too far to climb in, near enough for its menu
+				var ut: Variant = Nb.do("Game", "u_tower", [], null)
+				if ut != null: pr = _tower_keys(ut).strip_edges()
 			"castle":
 				pr = "[key]E[/key] Enter the castle"
 				if C.has_method("r_keep") and C.r_keep(): pr += "     [key]R[/key] Man the keep"
