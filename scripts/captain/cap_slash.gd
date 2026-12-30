@@ -7,7 +7,7 @@ extends MeshInstance3D
 const SH := preload("res://shaders/fx/cap_slash.gdshader")
 const A := 1.12              # as in the shader
 const OPEN := 0.09           # s in which it opens to its full width
-const FADE := 0.2            # s it takes to blow away, still flying
+const FADE := 0.32           # s it takes to blow away, still flying
 const LOOKS := [             # by the sword's form: heart, body, deep
 	[Color(1, 1, 1), Color(0.62, 0.95, 1.0), Color(0.05, 0.3, 0.42)],
 	[Color(1, 1, 1), Color(0.5, 0.93, 1.0), Color(0.02, 0.27, 0.42)],

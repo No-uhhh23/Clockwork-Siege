@@ -62,8 +62,8 @@ func update(now: float, cam: Vector3) -> void:
 		var f := clampf(1.0 - (now - p.at) / life, 0.0, 1.0)
 		var head := minf(1.0, (m - 1 - i) * 0.34 + 0.3)   # the newest end tapers into the tip itself
 		var tail := minf(1.0, (i - from) / 12.0)
-		side[i] = s * (0.0 if p.z0 else 2.1 * w * pow(f, 0.55) * head * (0.15 + 0.85 * tail) / l)
-		lit[i] = f * f * tail
+		side[i] = s * (0.0 if p.z0 else 2.7 * w * pow(f, 0.55) * head * (0.15 + 0.85 * tail) / l)
+		lit[i] = 1.4 * f * f * tail
 	for sd: float in [1.0, -1.0]:   # brightest along its middle, nothing at its rims: light, not a painted band
 		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for i in m:
