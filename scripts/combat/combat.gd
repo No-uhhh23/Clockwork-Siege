@@ -1245,8 +1245,22 @@ func _mesh_for(k: String) -> Dictionary:
 		if src: src.free()
 	return M
 
+## a rocket, bomb or shell he fires from the eye: a metre before it, it filled half the view. It leaves about as wide as the barrel's mouth and is
+## itself 6 m from the eye (set where it is drawn, so it is right between two steps too)
+var _leaving := []   # [shot, its own size, age, the muzzle]
+func leave_small(p: Object, from: Vector3) -> void: _leaving.append([p, float(p.scl), 0.0, from])
+func _leave_step() -> void:
+	for i in range(_leaving.size() - 1, -1, -1):
+		var q: Array = _leaving[i]; var p: Object = q[0]
+		if not is_instance_valid(p) or not p.alive or p.ttl < q[2]: _leaving.remove_at(i); continue   # (gone, or already another shot)
+		q[2] = p.ttl
+		var k := clampf((Vector3(p.x, p.y, p.z).distance_to(q[3]) + 0.9) / 6.0, 0.15, 1.0)
+		p.scl = q[1] * k
+		if k >= 1.0: _leaving.remove_at(i)
+
 func render() -> void:
 	if not is_inside_tree(): return
+	if not _leaving.is_empty(): _leave_step()
 	if _shots_nat() and KsU.node("FX") and KsU.node("FX").get("_nf"): _ns.draw(); return
 	for k in _mm: _mm[k].n = 0
 	var F: Variant = KsU.node("FX")

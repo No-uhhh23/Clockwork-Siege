@@ -42,6 +42,9 @@ func want(path: String, then: Callable, first := false) -> void:
 	else: _q.append([path, then])
 
 func _process(dt: float) -> void:
+	if _after_crew > 0 and not hold and _msaa.is_empty():
+		_after_crew -= 1
+		if _after_crew == 0 and Captain.rescue: Captain.rescue.tiny_over()
 	if hold: pass
 	elif _msaa.size():
 		var ms: int = _msaa.pop_front()
@@ -132,8 +135,19 @@ func _draw_sun() -> void:
 	g.reparent(cam, false); g.scale = Vector3.ONE * 0.004; g.position = Vector3(0, -0.4, -4.0)
 	_shown.append(g); _shown_n = DRAW_FRAMES
 
+## the villagers who fetch him when he falls (CapRescue): their stage is built behind the load and drawn once, so his fall is no long frame
+func _draw_crew() -> void:
+	if DisplayServer.get_name() == "headless" or Captain.rig == null: return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	if Captain.rescue == null: Captain.rescue = CapRescue.new(Captain); Captain.add_child(Captain.rescue)
+	Captain.rescue.ready_crew(); Captain.rescue.show_tiny(cam)
+	_after_crew = DRAW_FRAMES
+
+var _after_crew := 0
+
 ## nothing left on screen that is only there to have its shaders compiled
-func drawn() -> bool: return _msaa.is_empty() and _shown.is_empty()
+func drawn() -> bool: return _msaa.is_empty() and _shown.is_empty() and _after_crew == 0
 
 func idle() -> bool: return _q.is_empty() and _busy.is_empty()
 
@@ -252,4 +266,4 @@ func battle(mi: int) -> void:
 	_draw_t = 0.0; _drawn.clear()
 	for n in _shown: if is_instance_valid(n): n.queue_free()
 	_shown.clear()
-	_draw_msaa(); _draw_new(); _draw_tower()
+	_draw_msaa(); _draw_new(); _draw_tower(); _draw_crew()

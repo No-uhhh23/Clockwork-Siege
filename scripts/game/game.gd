@@ -151,8 +151,12 @@ func _take_sim() -> void:
 		if s and s.get("auto_tick") != null: s.auto_tick = false
 	_apply_speed()
 
+## x1 / x2 / x3; the title, and the captain's fall (CapRescue: a scene to be seen), always run at x1
+func _sp() -> int: return 1 if state == "title" or (Captain.rescue != null and Captain.rescue.on) else speed
+
+var _sp_was := 1
 func _apply_speed() -> void:
-	var sp := 1 if state == "title" else speed
+	var sp := _sp(); _sp_was = sp
 	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
 	_sim_rate = hz
 	var n := clampi(roundi(hz * sp), 20, 240)
@@ -221,7 +225,7 @@ func _pace_look(real_dt: float) -> void:
 	# quick to see a surge grow, slow to believe it is over
 	_pc_c = c if _pc_c <= 0.0 else lerpf(_pc_c, c, 0.5 if c > _pc_c else 0.2)
 	_pc_r = r if _pc_r <= 0.0 else lerpf(_pc_r, r, 0.5 if r > _pc_r else 0.2)
-	var sp := 1 if state == "title" else speed
+	var sp := _sp()
 	var full := roundi(_sim_rate * sp)
 	var fit := maxf(0.1, (lerpf(PACE_MS, PACE_TIGHT, _pc_strain) - _pc_r) / maxf(0.05, _pc_c))   # steps a frame can hold
 	# whole steps a frame, or one every other frame: its two halves then fall on two frames (_step_a / _step_b), anything between would
@@ -333,8 +337,8 @@ func _process(delta: float) -> void:
 	_pace_look(real_dt)
 	# V6.2 reads Perf.simH every frame: the horde governor (batch 51) drops the sim to 45/40/30 Hz while a big horde is on the
 	# field, and a tier change moves it too. Only speed changes used to reach the physics tick, so the governor never acted.
-	var sp := 1 if state == "title" else speed
-	if not is_equal_approx(float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)), _sim_rate): _apply_speed()
+	var sp := _sp()
+	if sp != _sp_was or not is_equal_approx(float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)), _sim_rate): _apply_speed()
 	if hit_stop_t > 0.0: hit_stop_t -= real_dt
 	elif slow_mo_t > 0.0: slow_mo_t -= real_dt
 	if up_freeze != null: _update_up_freeze(real_dt)

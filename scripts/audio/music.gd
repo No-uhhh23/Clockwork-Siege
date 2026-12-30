@@ -525,6 +525,12 @@ func _slice(name: String, at: float, gain: float = 1.0) -> bool:
 	_book(at, KsAu.take("res://assets/music/stings/%s.ogg" % name), float(e.g) * gain, pow(2.0, semis / 12.0))
 	return true
 
+## The captain is down: his lament (assets/music/stings/fallen*.ogg) with the battle's score far under it
+func fallen(name: String, sec: float) -> void:
+	if held or REC.is_empty() or REC.O == null: return
+	var now := KsAu.now() + 0.01
+	_slice(name, now); duck(now, sec, 0.07)
+
 ## A game sound that is a stinger in V6.2 (STING_SEQ): play it on the beat. False = not a stinger / no music yet.
 func sting(name: String) -> bool:
 	var seq: Variant = _table("sting_seq")

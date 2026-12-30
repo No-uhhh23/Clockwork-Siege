@@ -17,7 +17,7 @@ func _init() -> void:
 	G.dev_enter(1); await fr(40); G.dev.close()
 	for st in [1, 18, 50]:
 		Ca.castle_stage(st, {"walls": 3} if st > 1 else {}); await fr(5)
-		C.knock_out(); ok(C.mode == "down", "stage %d: he falls" % st)
+		root.get_node("Battle").hearts = 3; C.knock_out(); ok(C.mode == "down", "stage %d: he falls" % st)
 		var n := 0
 		while C.mode == "down" and n < 1200: await fr(1); n += 1
 		await fr(60)

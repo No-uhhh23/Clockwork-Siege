@@ -78,6 +78,7 @@ var iframe_t := 0.0
 var parry_t := 0.0
 var hurt_t := 0.0
 var down_t := 0.0
+var rescue: CapRescue       # what is seen of it: his fall, the village dragging him home (cap_rescue.gd)
 var combat_t := -9.0
 var last_hurt_t := -9.0
 var land_k := 0.0
@@ -394,6 +395,7 @@ func stay_home() -> void:
 	hp = hp_max; mode = "idle"
 
 func despawn() -> void:
+	if rescue: rescue.clear()
 	if pilot != null: set_pilot("")
 	if rig and rig.root: rig.root.queue_free()
 	if trail: trail.queue_free()
@@ -812,36 +814,44 @@ func knock_out() -> void:
 	# batch 31: hearts per map: every fall costs one; the last gone, the map starts over
 	var B := _n("Battle")
 	var Bt := _n("Bot")
-	if B and B.get("active") and not B.get("attract") and not (Bt and Bt.get("on")) and str(B.get("state")) != "victory" and str(B.get("state")) != "defeat" and KsNet.rival:   # (Rival Castles: a fall costs time, not hearts)
-		B.lose_heart(); snd("heartSting"); toast("Down! Back on your feet soon")
-	elif B and B.get("active") and not B.get("attract") and not (Bt and Bt.get("on")) and str(B.get("state")) != "victory" and str(B.get("state")) != "defeat":
-		var h0: int = int(B.get("hearts")) if B.get("hearts") != null else 3
-		if B.has_method("lose_heart"): B.lose_heart()
-		var h1: int = int(B.get("hearts")) if B.get("hearts") != null else maxi(0, h0 - 1)
-		var H := _n("Hud")
-		var V = H.get("vitals") if H else null
-		if V is Object and V.has_method("heart_lost"): V.heart_lost()
-		if h1 <= 0:
-			snd("defeatSting")   # batch 45: the battle is lost
-			toast("Your last heart is gone · " + (B.last_heart_words() if B.has_method("last_heart_words") else "the map starts over"))
+	var counts: bool = B and B.get("active") and not B.get("attract") and not (Bt and Bt.get("on")) and str(B.get("state")) != "victory" and str(B.get("state")) != "defeat"
+	var watched := ctl and counts   # someone sees him fall
+	var hearts_here := counts and (KsNet.rival == null or KsNet.rival is KsBossRun or KsNet.rival is KsTrial)
+	var left := 3
+	if counts:
+		var h0: int = int(B.hearts)
+		B.lose_heart()
+		left = maxi(0, h0 - 1) if KsNet.mirror() else int(B.hearts)   # (the host counts, and tells a guest a moment later)
+		if not hearts_here:   # (Rival Castles: a fall costs time, not hearts)
+			snd("heartSting"); toast("Down! Back on your feet soon")
 		else:
-			snd("heartSting")
-			toast("A heart is lost · LAST HEART" if h1 == 1 else "A heart is lost · %d left" % h1)
+			var H := _n("Hud")
+			var V = H.get("vitals") if H else null
+			if V is Object and V.has_method("heart_lost"): V.heart_lost()
+			if left <= 0:
+				if not watched: snd("defeatSting")   # batch 45: the battle is lost
+				toast("Your last heart is gone · " + str(B.last_heart_words()))
+			else:
+				if not watched: snd("heartSting")
+				toast("A heart is lost · LAST HEART" if left == 1 else "A heart is lost · %d left" % left)
 	hp = 0.0; mode = "down"; down_t = CAP_RESPAWN; act = null; order = null
 	if block: block.release_all()
-	fx(&"smoke", [x, y + 1.0, z, 8, 1.6, [0.4, 0.38, 0.35], 0.5, 1.4, 1])
-	snd("capDown", { x = x, z = z })
+	if rescue == null: rescue = CapRescue.new(self); add_child(rescue)
+	rescue.begin(watched, hearts_here, left)
 	Bus.emit("captainDown")
 
 func respawn() -> void:
 	mode = "idle"; hp = hp_max
+	_ps_on = false; iframe_t = maxf(iframe_t, 1.0)   # (a moment to find his feet)
 	var Ca := _n("Castle")
+	var seen: bool = rescue != null and rescue.on
+	if rescue: rescue.stop(true)
 	var at := out_spot(0.0) if Ca and _battle_on() else Vector2(0, 5.2)   # before the gate (V6.2 put him inside the wall, and he was thrown out a frame later)
 	x = at.x; z = at.y
-	y = floor_at(x, z); yaw = 0.0; move._p_t = -1.0
+	y = floor_at(x, z); yaw = 0.0; vyaw = 0.0; vy = 0.0; air = false; move._p_t = -1.0
+	if ctl: cam_yaw = 0.0; cam_pitch = -0.25; _eye_ok = false
 	if rig: rig.g.visible = true
-	fx(&"ring", [x, y + 0.2, z, 3, [3, 2.4, 1], 0.6])
-	fx(&"glow", [x, y + 2.0, z, 4, [3, 2.4, 1], 0.3])
+	if not seen: fx(&"ring", [x, y + 0.2, z, 3, [3, 2.4, 1], 0.6]); fx(&"glow", [x, y + 2.0, z, 4, [3, 2.4, 1], 0.3])
 	Bus.emit("captainUp")
 
 # ================================================================= control
@@ -943,10 +953,11 @@ func step(dt: float, real_dt: float) -> void:
 	else: beat_t = 0.0
 	if mode == "down":
 		down_t -= dt
-		rig.g.rotation.x = damp(rig.g.rotation.x, -1.45, 8, real_dt)
-		if down_t <= 0.0: respawn()
+		if down_t <= 0.0 and not rescue.last: respawn()   # (the last heart: he stays where he fell)
+		else: rescue.step(dt, real_dt)
 		_clear_hits()
 		return
+	if rescue: rescue.after(dt)
 	if mode == "tower":
 		var t = in_tower
 		x = ev(t, "x", x); z = ev(t, "z", z); y = ev(t, "y", y)
@@ -2562,6 +2573,7 @@ func cam_eye() -> Vector3:
 	var Wd := _n("World")
 	if Wd and Wd.get("solids") != null: back = Wd.solids.cam_back(hx, hy, hz, dx, dz, back, 0.35 - sin(pe) * 0.5)   # and out of houses, ruins and boulders
 	var up := 3.0 * hk * (1.0 if walled else minf(1.0, back / back0)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
+	if not walled and back < back0: up = maxf(up, lerpf(3.0, 2.25, clampf(back - 0.3, 0.0, 1.0)) * hk)   # right up against a house or a ruin: over his shoulder, not at his hips; closer still, over his head
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8
 	if Wd and Wd.get("bridges"):
