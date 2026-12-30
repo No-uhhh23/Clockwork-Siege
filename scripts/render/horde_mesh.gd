@@ -32,6 +32,7 @@ var top := 1.0                     # height of the model
 var casts := true                  # this kind casts shadows at the current quality
 var pics: Array[MultiMeshInstance3D] = []
 var shads: Array[MultiMeshInstance3D] = []
+var hands: MultiMeshInstance3D = null   # what burns in the hands of the near ones (magi: Units._kind, KsBall)
 
 func _init(parent: Node3D, nm: String, mesh: Mesh, mat: Material) -> void:
 	var bb := mesh.get_aabb()
@@ -70,6 +71,11 @@ func _mmi(parent: Node3D, nm: String, mesh: Mesh, mat: Material) -> MultiMeshIns
 	parent.add_child(mmi)
 	return mmi
 
+## balls in their hands, drawn with the same rows as the near bodies
+func hold(parent: Node3D, nm: String, mesh: Mesh, mat: Material) -> void:
+	hands = _mmi(parent, nm + "_hands", mesh, mat); hands.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hands.multimesh.custom_aabb = pics[0].multimesh.custom_aabb
+
 func begin() -> void:
 	for s in slots: s.n = 0
 
@@ -80,6 +86,7 @@ func flush() -> void:
 	for t in tiers:
 		var V := slots[t * 2]; var O := slots[t * 2 + 1]
 		_send(pics[t], V.buf, V.n)
+		if t == 0 and hands: _send(hands, V.buf, V.n)
 		if not casts or V.n + O.n == 0:
 			shads[t].visible = false
 			continue

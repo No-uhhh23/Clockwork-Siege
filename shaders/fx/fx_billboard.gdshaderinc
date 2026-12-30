@@ -48,6 +48,9 @@ void vertex() {
 #endif
 		vec2 q = VERTEX.xy;
 		q = vec2(q.x * cos(r) - q.y * sin(r), q.x * sin(r) + q.y * cos(r));
+#ifdef FX_FIRE
+		if (str == 0.0 && length(r1.xz) > 1.8) { str = 0.0005; size *= 0.42; }   // a flame off a flying fireball streams back along its way, a scrap of it; it doesn't stand upright like a candle
+#endif
 		if ((mode & 1) != 0) {
 			POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(p + vec3(q.x, 0.0, q.y) * size, 1.0));
 		} else {

@@ -208,7 +208,7 @@ func update(dt: float) -> void:
 	update_ambient(dt)
 	look.update(dt)
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst]: o.flush(now)
-	rib.flush(now); wisps.flush(now)
+	rib.flush(now); wisps.flush(now); KsBall.step(now)
 	for o in [chunks, gears, keys, plates]: o.flush(now)
 	imm_end()
 	imm_start()
