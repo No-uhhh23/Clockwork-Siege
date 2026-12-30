@@ -344,7 +344,8 @@ func start_find() -> bool:
 	var col: String = A.find_col(f.id)
 	cur = {"id": "find", "find": f, "e": null, "t": 0.0, "dur": 3.4, "x": x, "y": y, "z": z, "tgt": tgt, "sc": sc, "col": col}
 	_hold(true)
-	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55}])
+	# the circle starts a good way round from him (he stands behind the find, at fy + PI) and turns further off, so he never hides it
+	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"a": fy + PI + 1.2, "x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55}])
 	if big: big.queue_free()
 	big = Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85

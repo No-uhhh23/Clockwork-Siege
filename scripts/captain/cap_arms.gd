@@ -482,7 +482,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 			trail = "krocket" if ST.get("rocket") else ("fire" if kind == "bomb" else null), fx = { rocketBoom = true } if ST.get("rocket") else {}, st = st }
 		if not RS.splash: shot.splash = float(ST.get("burst", 0.0)) if ST.get("spin") else (float(ST.get("boom", 0.0)) if kind == "arrow" else RANGED_BURST.r)
 		if ST.get("boom"): shot.fx = { fireBoom = true }; shot.splash_frac = float(ST.boom_k)
-		elif kind == "stone" or (shot.splash > 0.0 and not ST.get("splash") and not ST.get("spin")): shot.fx = { quiet = true }   # a ball, a stone, a spear: it thins the crowd as before, without a fireball
+		elif kind == "stone" or (shot.splash > 0.0 and not ST.get("splash")): shot.fx = { quiet = true }   # a ball, a stone, a spear, a minigun's round: it thins the crowd as before, without a fireball
 		if ST.get("burn") and kind == "arrow": shot.trail = "fire"
 		shot.range = float(RS.range) + 6.0
 		var combat: Node = C._n("Combat")

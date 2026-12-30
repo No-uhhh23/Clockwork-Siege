@@ -632,6 +632,12 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 8: the pairs. CapRig.gun_l (the "gunL" part of r_bow_3 / r_sling_4) is laid in the left hand when extras.gunOn; Arms.twin(),
   side_n alternates the launchers, the twin miniguns fire both muzzles (TWIN_MINI rate x1.3, dmg /2.6). Muzzles and feeds come from
   assets/models/fpv/w_<key>.json (gun space, onGun as V6.2); the belts are a MultiMesh of the exported link (CapTPA._lay = AmmoBelt.lay).
+- The miniguns' empty cases (Noah, Dec 30: "fix those shells to look a bit more realistic"): `CapGunFx.case_mesh()` turns a real bottleneck case on a
+  lathe (struck primer, rim, groove, shoulder, heat-stained neck, sooty hollow) in the captain's metal shader, belt-round size (x1.6 out of first
+  person). They leave the gun's own port (`eject` in w_mini*.json; CapFPV.port_world, CapTPA.ej_w / ej_wl) sideways and low, carry his speed,
+  tumble, bounce, roll over along the slope and lie there (5 s, 96 at most, no work while at rest); in water they are gone. Never near the
+  crosshair or at his eye: `tests/brass_shot.gd` checks it (and takes the pictures). None on the lite tier. KsWarm draws one ahead.
+  Their rows go to the MultiMesh as one buffer a step (a call per case cost 4x as much): 0.25 ms with 60 in the air, in the cloud.
 - Chunk 9 (`cap_gunfx.gd` CapGunFx = Captain.gunfx): the sniper / .50 scope (CanvasLayer drawn like V6.2 .kscope, cyber variant,
   kicks), stage `zoom` narrows the camera, Brass (MultiMesh cases, skipped on Perf tier lite as V6.2), Hornets (the launchers'
   nest: targets, salvo, corkscrew homing, splash via Enemies.damage "blast"; FX as Bus "fx" muzzle/sparks/hornetBoom). The nest's
@@ -1672,6 +1678,10 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   shot kind a row there. It draws on FX.spend's budget and each sound at most every 45 ms, so surges cost the same (10 battles against the old code: frame scripts +3%, kills and tower
   damage within chance). What he fires himself always shows, and its sound falls off more gently with distance.
 - `FX.impact` calls it for shots (opts has `dir`), also those KsShots lands in C++. `src` there may be a man without `fx`: check before reading.
+- **Bullets (Noah, Dec 30: "it should look like i shot them and then there shouldn't really be any burning aftereffects")**: every minigun round (`burst` in arms_paths) went through
+  `Combat.splash` without `fx.quiet` and drew a whole fireball, flames, smoke and a glowing scorch: about 390 fireballs in 4 s for the twin miniguns. Now quiet: the splinters hurt the
+  same, `KsHitFx._lead` alone draws the hit (white glint, needle sparks back along the shot, chips, a wisp of dust, all under 0.6 s). Give any new gun shot with a splash
+  `fx.quiet`. Still fire on purpose: Fire / Exploding Arrows, fire-pots, rockets, fire towers. Test: `tests/gun_hit_test.gd` (no fireball, no flame, no burning foe; `--shots`).
 - **Nine landing sounds**: `tools/sfx/sounds_hits.py` (hitBolt, hitSpirit, hitVoid, hitBlood, hitIce, hitZap, hitBurn, hitEarth, hitEarthBig; CC0 sources, 50 takes).
 - **Sniper trail**: `scripts/fx/fx_wisps.gd` + `shaders/fx/fx_wisp.gdshader`: ONE bending strip a shot that thins, drifts and fades, thin near the eye and the target. The old one was a row
   of pieces with tapered ends (saw teeth). `FX.tracer` tapers by default; pass `taper = false` when pieces are laid end to end (Combat's tracers had the same fault).
