@@ -2290,5 +2290,10 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
   Pictures: port/gate/wall_guns_look.gd (`-- OUT 43`), ruin_look.gd.
 - **Empty hands**: axes thrown just before he stepped into an automaton were "caught" by the automaton, and his own weapon stayed invisible until the next throw.
   `cap_art._fly_rig` and `cap_tpa._hid_rig` remember whose weapon was hidden. `tests/weapon_hands_test.gd`.
+- **Holes in the smoke of his own rockets**: puffs are laid all along the way since the last turn (`Combat._since_puff`) and are not thinned out for speed (`FX.pri`). Pictures:
+  port/gate/smoke_line_look.gd.
+- `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
+- Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
+  comparing an empty field.
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
