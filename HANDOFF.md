@@ -592,6 +592,18 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
+## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
+- Hold and let go with the Wind Edge or later: `CapArms.swing_slash` throws a `CapSlash` (scripts/captain/cap_slash.gd, shaders/fx/cap_slash.gdshader), no longer
+  a Combat shot with the flat white model. It flies, cuts and is drawn in one place, so what is seen is what is hit. Jade, gold, blue, crimson by form; Heaven Splitters throw two, crossed.
+- Tip to tip 8.4 m at level 10, 13.2 m at 40 (was 3.4 and 8.9; foes more than ~1.5 m off its middle were never even looked for). Same damage a foe and same reach;
+  it cuts 10 / 18 / 25 / 60 foes (was 7 / 12 / 17 / no limit) and then breaks up. Slower: 24 + level/4 m/s instead of 30 + 0.3 x level.
+- arms_power --hold, crowd of 20 (old -> new): lv 10 242 -> 261, lv 20 176 -> 244, lv 30 342 -> 423, lv 40 829 -> 926. One foe: unchanged.
+- At most AT_ONCE (10) foes are dealt with a frame, the rest in the next ones (a hundred deaths at once were a 10 ms frame).
+- It steps at the top of `Captain.step`, so it flies on when he hops into a tower. Its shader is drawn once behind the load (`KsWarm._draw_slash`).
+- The thin white line of the blade's tip (`CapTipLine`) was a zigzag in a dash: all of a frame's points stood where he ended up. Now they lie along his way (`Captain._from`),
+  and the line is soft-edged and runs out to a point.
+- Tests: `tests/slash_test.gd`; film: `tests/slash_film.gd -- --form=1..4`. Clip: port/captain/dash-slash/.
+
 ## Captain + Arms (Phase 2, thread 4)
 
 Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
