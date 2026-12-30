@@ -367,7 +367,7 @@ func _send_foes() -> void:
 		link.stream(FOES, b); i += m
 
 func _send_towers() -> void:
-	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent, "broken": World.plots[t.plot].tower.broken, "god": t.god})
+	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "kills": int(t.kills / 5) * 5, "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent, "broken": World.plots[t.plot].tower.broken, "god": t.god})
 	var h := str(r)
 	if h != _recs: _recs = h; link.say("towers", r)
 
@@ -620,6 +620,8 @@ func _towers(recs: Array) -> void:
 		if t.enh != r.enh or t.stars != r.stars: t.enh = r.enh; t.stars = r.stars; t.compute_stats(); t.build_modules()
 		if t.god_on and not r.god: t.lose_god()
 		t.kp = r.kp; t.spent = r.spent
+		var more := int(r.get("kills", 0)) - int(t.kills)   # (his own count runs ahead of the host's word, never behind it)
+		if more > 0: t.kills += more; t.wave_kills += more
 		if not t.possessed: t.mode = r.mode; t.mode_set = r.modeSet
 		if r.broken and not t.broken: t.damage_tower(1e12)
 		elif t.broken and not r.broken: t.repair(1e12)

@@ -2179,3 +2179,11 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Castle ranks and levels go on past XIII (`Castle.roman`, `tests/roman_test.gd`); the rank had stood still from wave 42 on.
 - Weapon upgrades that come together share one card that counts on (`Hud.weapon_ups`).
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).
+
+## The tower he is in: its card (Dec 30, 2026, thread "Show tower stats while inside")
+- `scripts/hud/tower_card.gd` (`Hud.tcard`), bottom right while `Possess.active` is a tower, squads he leads on foot too (there it stands above his weapon): symbol, name, tier,
+  "Level +n", vow stars; kills in all and this wave; how far the next form, vow or star is; soldiers, damage, speed, range from `UI.tw.up_lines`, so the card and the U menu always agree
+  (the tower's own numbers, without the captain's bonus). The kill count moves at once, the rest 4 times a second (about 0.05 ms a look).
+- `Tower.wave_kills` now starts at nothing with every wave (`Towers`, Bus waveStart); it was never set back. In co-op the host's kill counts reach the friend's copy (`Coop._send_towers`,
+  steps of 5; an older copy without them still works).
+- Test: `tests/tower_card_test.gd` (every form and vow; `-- --out=DIR [--size=1280x720 --ui=1.6]` under xvfb for pictures).
