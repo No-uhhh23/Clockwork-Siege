@@ -121,6 +121,15 @@ static func role_of(id: String) -> String:
 	var T: Variant = KsData.entry("towers", id)
 	if not (T is Dictionary): return ""
 	return str(T.get("role", KsData.table("role2").get(id, "")))
+## the line over a card's description: what the form is good at. role_of and V6.2's branch lines say the description again for these
+const CARD_SAYS := {
+	"heisha": "Soldiers · buy time for the rest", "onmyo": "Magic · fire, storm and darkness", "bushi": "Melee path · holds the road", "mahou": "Magic path · fire, storm and void", "kyuba": "Ranged path",
+	"kaen": "Strong against crowds", "raiden": "Strong against groups", "shiki": "Strong against tough foes", "tane": "Steady damage", "ozutsu": "Strong against groups", "oyumi": "Strong against columns",
+	"odachi": "Strong against crowds", "enjutsu": "Strong against groups", "raijutsu": "Strong against groups", "anjutsu": "Strong against tough foes", "denjiho": "Strong against columns",
+	"kagutsuchi": "Strong against groups", "hoo": "Strong against giants", "raijin": "Strong against groups", "fujin": "Strong against groups", "ofuda": "Strong against crowds", "tokiyomi": "Strong against slow foes",
+	"kagami": "Strong against columns", "sanpatsu": "Strong against crowds", "bohiya": "Strong against crowds", "renki": "Strong against many small foes", "oishiyumi": "Strong against columns", "kusarigama": "Strong against crowds"}
+static func card_says(id: String, tag: String) -> String: return CARD_SAYS.get(id, tag)
+
 static func br_col(id: String) -> String:
 	var T: Variant = KsData.entry("towers", id)
 	return str(KsData.table("branch").get(T.br, {}).get("color", "#d7b05a")) if T is Dictionary else "#d7b05a"
@@ -157,11 +166,13 @@ const BRANCH_ICO := {"A": "s_barracks", "B": "s_magic", "C": "s_arsenal"}
 func build(pl: Variant) -> void:
 	var ids := ["heisha", "onmyo", "yagura"]
 	var cards := []
-	for id in ids: cards.append(_path_card(id, KsData.table("branch_en").get(KsData.entry("towers", id).br, "")))
+	for id in ids: cards.append(_path_card(id, path_says(id)))
 	UI.choice("Raise a tower", "It is free. Its path decides everything it can grow into.", cards, func(i):
 		_closed()
 		raise_tower(pl, ids[i]))   # (the prompt under the crosshair already says E climbs in)
 	_watch_cancel()
+
+static func path_says(id: String) -> String: return card_says(id, KsData.table("branch_en").get(KsData.entry("towers", id).br, ""))
 
 func _path_card(id: String, tag: String) -> Dictionary:
 	var T: Dictionary = KsData.entry("towers", id)
@@ -175,7 +186,7 @@ func upgrade_choice(t: Variant) -> void:
 	var cards := []
 	for id in opts:
 		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": role_of(id), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", "")),
+		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": card_says(id, role_of(id)), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", "")),
 			"stats": compare(t, id), "then": then_icos(id), "then_l": "Later vows" if int(T.tier) >= 3 else "Grows into"})
 	var o := _focus(t)
 	UI.choice("%s can evolve" % KsData.entry("towers", t.form).name, "It earned this by fighting: free. Pick its next form.", cards, func(i):
@@ -257,7 +268,7 @@ func reset_choice(t: Variant) -> void:
 	var cur: String = str(t.branch)
 	var ids := ["heisha", "onmyo", "yagura"].filter(func(id): return t.level > 1 or KsData.entry("towers", id).br != cur)
 	var cards := []
-	for id in ids: cards.append(_path_card(id, "Same path, start again" if KsData.entry("towers", id).br == cur else KsData.table("branch_en").get(KsData.entry("towers", id).br, "")))
+	for id in ids: cards.append(_path_card(id, "Same path, start again" if KsData.entry("towers", id).br == cur else path_says(id)))
 	var o := _focus(t)
 	UI.choice("Reset %s?" % tname(t), "%sit keeps half its progress. Pick its new path." % ("You get [b][color=#ffd27a]%s gold[/color][/b] back and " % Kit.fmt(v.gold) if v.gold > 0 else ""), cards, func(i):
 		_closed()

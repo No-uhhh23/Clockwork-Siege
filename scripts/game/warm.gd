@@ -89,6 +89,7 @@ func _draw_new() -> void:
 			for mt: Material in ([mat, Units._mat_big] if mat == Units._mat else [mat, Bosses._part_mat(false)] if mat == Enemies._mat else [mat]):
 				var sh: Variant = (mt as ShaderMaterial).shader.get_rid() if mt is ShaderMaterial and mt.shader else mt
 				var key := [sh, fmt, mmi.cast_shadow, src.use_colors, src.use_custom_data]
+				if not mmi.material_override and src.mesh.get_surface_count() > 1: var m2 := src.mesh.surface_get_material(1); key.append(m2.shader.get_rid() if m2 is ShaderMaterial and m2.shader else m2)   # (a cannon shell's fire)
 				if _drawn.has(key): continue
 				_drawn[key] = true
 				var mm := MultiMesh.new()
@@ -96,11 +97,14 @@ func _draw_new() -> void:
 				mm.mesh = src.mesh; mm.instance_count = 1
 				mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3.ZERO))
 				var c := MultiMeshInstance3D.new()
-				c.multimesh = mm; c.material_override = mt; c.cast_shadow = mmi.cast_shadow; c.layers = mmi.layers
+				c.multimesh = mm; c.material_override = mt if mmi.material_override or mt != mat else null; c.cast_shadow = mmi.cast_shadow; c.layers = mmi.layers
 				c.custom_aabb = AABB(Vector3.ONE * -2.0, Vector3.ONE * 4.0)
 				cam.add_child(c)
 				c.position = Vector3(0, -0.4, -4.0)
 				_shown.append(c)
+	if not _drawn.has("relic"):   # the light round a relic (KsRelicCarry): not a MultiMesh, and first seen when a boss falls
+		_drawn["relic"] = true
+		var h := KsRelicCarry.halo([1.0, 0.8, 0.3]); h.scale = Vector3.ONE * 0.004; cam.add_child(h); h.position = Vector3(0, -0.4, -4.0); _shown.append(h)
 	_shown_n = DRAW_FRAMES + _msaa.size()
 
 ## Auto quality moves the MSAA setting mid-battle, and every surface on screen then needs its shaders compiled again for it (17-30

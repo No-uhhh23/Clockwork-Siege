@@ -12,6 +12,67 @@ const FOUNDING := {"name": "Foundation", "col": "#e6c58c", "w": 0}
 var last := {}          # families dealt last time (a set)
 var _work: Callable
 
+## A card has two lines: the tag gives the numbers, the line under it says something the tag does not (how it works, what it looks like,
+## what a higher level adds). V6.2's tips repeat the tag, so the cards take their second line from here: id: line, or id: [tag, line].
+## The tips stay in data/ for the castle panel and the banners, where they stand alone. tests/card_text_test.gd reads every card.
+const MORE := {
+	"asc": {
+		"gun": "They stand in the gaps of the wall and fire at any engine in reach. A long row of them earns long guns and snipers.",
+		"turret": ["+1 wall turret", "Turret archers loose three arrows at a time at the closest foe."],
+		"fire": ["Beacon fires burn foes near the walls", "Braziers blaze along the parapet. Every level burns hotter."],
+		"ward": ["Sears every foe near the castle", "A ring of spirit light around the walls, wider and stronger with every level."],
+		"gold": "Gold leaf spreads over the roofs and gates, for all the land to see.",
+		"rod": ["+1 thunder rod", "Each one throws lightning at a foe near the castle and stuns it for a moment. The more there are, the more often they strike."],
+		"iron": ["+8% castle health", "Spiked iron plates on one side of the wall. Engines that batter the castle are cut by them."],
+		"gunR": "Longer, rifled barrels. The snipers at the windows get them too.",
+		"gunF": "Drilled crews. The snipers at the windows learn it too.",
+		"gunD": "Heavier iron shot. The snipers at the windows load it too."},
+	"shop": {
+		"walls": "Another course of stone, all the way round.",
+		"outer": "For every section that stands, and every one still to come.",
+		"masonry": "Engineers mend the holes faster too.",
+		"masons": "They climb the scaffolds as soon as the last foe has fallen.",
+		"gatearm": "Thick iron plating where the rams strike.",
+		"fangs": "They bite back at whoever batters the castle.",
+		"spikes": "Fresh points for the stakes outside the wall.",
+		"loops": "It counts for the wall turrets as well.",
+		"keep": "The thunder rods on the wall strike harder with it.",
+		"reload": "Worth most when you man the great weapon yourself.",
+		"arsenal": "Better powder, steel and charms for every crew.",
+		"lookout": "Watchers on the roofs call out foes before the crews can see them.",
+		"veteran": "Their next form comes sooner.",
+		"quarter": "Spare parts lie sorted and ready, so less goes to waste.",
+		"drills": "It holds for every squad your Barracks send out.",
+		"forge": "Fresh steel from the castle’s own anvil.",
+		"chest": "It adds to the Treasury and the Golden Roofs.",
+		"racks": "Whatever you throw is back in your pouch at the next one.",
+		"purse": "It counts from the next battle on."},
+	"boon": {
+		"dragon": "It sleeps coiled around the keep between flights. Each level: hotter fire, shorter sleep.",
+		"storm": "The sky darkens again and again through a wave. Each level: five more bolts, and a shorter wait.",
+		"phoenix": ["The castle rises again when it falls", "Back to 60% health, in a blast of fire that sweeps the walls clear. Once a battle for every level."],
+		"comet": "It leaves a crater, and what survives it burns. Each level: a wider blast, and a shorter wait.",
+		"drums": "The drums on the wall never stop, in this battle or any after it.",
+		"edge": "An oath sworn before the whole garrison. It holds in every battle from now on.",
+		"grit": "The masons set every stone deeper. It stays that way for good.",
+		"tithe": "The villages send their rice tithe up the road, now and in every battle to come.",
+		"oil": "Cauldrons on the parapet tip over where the crowd is thickest. Each level: more oil, and a shorter wait.",
+		"volley": "The whole garrison shoots over the walls at once. Each level: five more arrows, and a shorter wait.",
+		"bell": "The sound rolls out from the keep like a wave. Each level: farther, harder and sooner.",
+		"banners": "The allied clans fly their colours over the field, in this battle and all to come.",
+		"kami": "It crosses the land from one end to the other. Each level: a deeper cut, and a shorter wait.",
+		"e_wrath": "That is the dragon, the storm, the stars, the bell, the oil, the arrows and the wind: all that you own.",
+		"e_mountain": "Iron is poured over the stone until the walls stand like a cliff.",
+		"e_mint": "The castle strikes its own koban, stamped with your crest.",
+		"e_standard": "The shogun’s own colours fly over the field, and no crew wants to be seen resting.",
+		"e_blade": "The shogun’s own sword is given into your keeping.",
+		"e_stars": "The sky breaks open over the thickest crowds. Each level: bigger blasts, and a shorter wait."}}
+
+## [tag, second line] of a card
+func said(kind: String, id: String, tag: String, tip: String) -> Array:
+	var m: Variant = MORE[kind].get(id, tip)
+	return m if m is Array else [tag, m]
+
 func C() -> Node: return KsU.node("Castle")
 func B() -> Node: return KsU.node("Battle")
 func _bv(k: String, d: Variant = 0) -> Variant:
@@ -38,14 +99,15 @@ func pool() -> Array:
 	var can := func(id: String, n := 1) -> bool: return c.asc(id) + n <= int(ASC[id].max)
 	var asc := func(id: String, n: int, over := {}) -> Dictionary:
 		var A: Dictionary = ASC[id]
-		var d := {"ico": A.ico, "col": A.col, "name": "%s %s" % [A.name, roman(c.asc(id) + n)], "tag": A.get("tag", ""), "desc": A.get("tip", ""), "fam": id, "take": func(q): return c.ascend(id, q, n)}
+		var L := said("asc", id, A.get("tag", ""), A.get("tip", ""))
+		var d := {"ico": A.ico, "col": A.col, "name": "%s %s" % [A.name, roman(c.asc(id) + n)], "tag": L[0], "desc": L[1], "fam": id, "take": func(q): return c.ascend(id, q, n)}
 		d.merge(over, true); return d
 	var shop := func(k: String) -> Dictionary:
 		var D: Dictionary = SHOP[k]
 		var n: int = c.shop(k) + 2
 		var ui := KsU.node("UI")
 		var line: String = ui.shop_line(c, k, n) if ui and ui.has_method("shop_line") else ""
-		return {"ico": D.get("ico", ""), "col": D.get("col", "#d7b05a"), "name": "%s %s" % [D.name, roman(n)], "tag": line, "desc": D.get("tip", ""), "shop": k,
+		return {"ico": D.get("ico", ""), "col": D.get("col", "#d7b05a"), "name": "%s %s" % [D.name, roman(n)], "tag": line, "desc": said("shop", k, line, D.get("tip", ""))[1], "shop": k,
 			"take": func(q):
 				for i in 2: c.buy_shop(k, true)
 				if not q: _banner("%s %s" % [D.name, roman(n)], "The castle grows", D.get("tip", ""))}
@@ -59,7 +121,8 @@ func pool() -> Array:
 	var boon := func(id: String) -> Dictionary:
 		var D: Dictionary = BOON[id]
 		var l: int = c.boon(id) + 1
-		return {"ico": D.ico, "col": D.col, "name": "%s %s" % [D.name, roman(l)] if int(D.max) > 1 and l > 1 else D.name, "tag": D.tag, "desc": D.tip, "take": func(q): return c.take_boon(id, q)}
+		var L := said("boon", id, D.tag, D.tip)
+		return {"ico": D.ico, "col": D.col, "name": "%s %s" % [D.name, roman(l)] if int(D.max) > 1 and l > 1 else D.name, "tag": L[0], "desc": L[1], "take": func(q): return c.take_boon(id, q)}
 	var once := func(name: String, tag: String, ico: String, col: String, desc: String, take: Callable) -> Dictionary:
 		return {"ico": ico, "col": col, "name": name, "tag": tag, "desc": desc, "take": func(q):
 			take.call(q)
@@ -80,8 +143,8 @@ func pool() -> Array:
 	for id in c.WORKS:
 		if id != "walls" and c.work(id) < int(c.WORKS[id].max): add.call("rare", 0.5 if id == "stakes" else 0.45, "work:" + id, work.call(id))
 	var g := cart_gold()
-	add.call("rare", 0.8, "cart", once.call("Treasure Cart", "+%s gold, now" % fmt(g), "w_treasury", "#ffd24a", "A cart of gold rolls in at the gate.", func(_q): _gold(g)))
-	add.call("rare", 0.5, "dice", once.call("Loaded Dice", "Next time: four cards, and better ones", "x_dice", "#9be37a", "The next deal shows four cards, with far better odds of epics and legendaries.", func(_q):
+	add.call("rare", 0.8, "cart", once.call("Treasure Cart", "+%s gold, now" % fmt(g), "w_treasury", "#ffd24a", "A cart rolls in at the gate, heavy on its axles.", func(_q): _gold(g)))
+	add.call("rare", 0.5, "dice", once.call("Loaded Dice", "Next time: four cards, and better ones", "x_dice", "#9be37a", "Epics and legendaries come up far more often in that deal.", func(_q):
 		var L: Dictionary = c.P.get("luck", {}) if c.P.get("luck") is Dictionary else {}
 		L.dice = 1; c.P.luck = L; c._persist()))
 	if SHOP.has("missiles"):
@@ -89,7 +152,7 @@ func pool() -> Array:
 		add.call("rare", 0.4, "shop:missiles", ms)
 	if c.asc("gun") >= 8 and ["gunR", "gunF", "gunD"].any(func(k): return can.call(k)):
 		add.call("rare", 0.3, "gunX", asc.call("gunR", 1, {"ico": "w_cannon", "col": "#ffc88a", "name": "Master Gunners %s" % roman(maxi(c.asc("gunR"), maxi(c.asc("gunF"), c.asc("gunD"))) + 1),
-			"tag": "Wall cannons: +15% reach and damage, 12% faster", "desc": "Every wall cannon reaches further, fires faster and hits harder.", "fam": "cannon",
+			"tag": "Wall cannons: +15% reach and damage, 12% faster", "desc": "Old hands take over the wall’s guns, and the snipers at the windows learn from them.", "fam": "cannon",
 			"take": func(q): return c.asc_raise({"gunR": 1, "gunF": 1, "gunD": 1}, q)}))
 	# epic
 	for id in ["turret", "ward", "rod"]:
@@ -100,11 +163,11 @@ func pool() -> Array:
 		add.call("epic", 0.35, "gun5", asc.call("gun", n, {"name": "Broadside", "tag": "%d wall cannons at once" % (n * 2), "fam": "cannon"}))
 	for id in ["comet", "drums", "edge"]:
 		if c.boon(id) < int(BOON[id].max): add.call("epic", 1.0, "boon:" + id, boon.call(id))
-	add.call("epic", 0.8, "harvest", once.call("Harvest Moon", "Twice the gold for 3 waves", "x_moon", "#ffe08a", "Every foe is worth twice as much gold for the next three waves.", func(_q):
+	add.call("epic", 0.8, "harvest", once.call("Harvest Moon", "Twice the gold for 3 waves", "x_moon", "#ffe08a", "The moon hangs low and golden over the field, and every purse is heavier.", func(_q):
 		if b: b.set("harvest", maxi(int(_bv("harvest", 0)), int(_bv("wave", 0))) + 3)))
 	var T := KsU.node("Towers")
 	if T and T.list.any(func(t): return t.form):
-		add.call("epic", 0.8, "smiths", once.call("Master Smiths", "Every tower is reinforced, free", "w_forge", "#ff9a5a", "Every tower on the field is reinforced once, for nothing.", func(_q):
+		add.call("epic", 0.8, "smiths", once.call("Master Smiths", "Every tower is reinforced, free", "w_forge", "#ff9a5a", "The best smiths of the land climb them all in one night. Broken towers are left out.", func(_q):
 			for t in T.list:
 				if t.form and not t.broken:
 					t.enh += 1; t.compute_stats()
@@ -120,13 +183,13 @@ func pool() -> Array:
 		for k in ks: M[k] = 1
 		add.call("legendary", 0.8, "crown", once.call("Crown of the Shogun", "One more of everything", "rs_crown", "#ffd24a", "A turret, braziers, the ward, gold roofs, a thunder rod and an iron bastion: all of them rise at once.", func(_q): c.asc_raise(M, true)))
 	var hg := cart_gold() * 5
-	add.call("legendary", 0.6, "hoard", once.call("The Dragon’s Hoard", "+%s gold, now" % fmt(hg), "c_purse", "#ffd24a", "A mountain of gold.", func(_q): _gold(hg)))
+	add.call("legendary", 0.6, "hoard", once.call("The Dragon’s Hoard", "+%s gold, now" % fmt(hg), "c_purse", "#ffd24a", "What a dragon gathered in a hundred years: five carts could not carry it.", func(_q): _gold(hg)))
 	# batch 49: the new cards (and Elite, from the seventh realm)
 	for id in ["grit", "tithe"]:
 		if c.boon(id) < int(BOON[id].max): add.call("common", 0.9, "boon:" + id, boon.call(id))
 	var Wl := KsU.node("Walls")
 	if b and b.active and float(b.gate_max) > 0 and (float(b.gate) < float(b.gate_max) * 0.85 or (Wl and Wl.holes().size())):
-		add.call("common", 0.7, "mend", once.call("Masons’ Night", "The walls are made whole", "x_mend", "#c8e0b8", "Through the night the masons mend everything: the castle back to full health and every breach closed.", func(_q):
+		add.call("common", 0.7, "mend", once.call("Masons’ Night", "Full castle health, every breach closed", "x_mend", "#c8e0b8", "The masons work by lantern light until the walls look new.", func(_q):
 			b.gate = b.gate_max
 			if Wl:
 				for sg in Wl.holes(): Wl.close(sg, true)
