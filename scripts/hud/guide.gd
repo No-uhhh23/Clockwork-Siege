@@ -175,7 +175,7 @@ func _defs() -> void:
 			"text": func(_m): return "%s move · %s swing · %s sprint · %s dodge" % [K("WASD"), K("LMB"), K("Shift"), K("V")],
 			"sub": func(_m):
 				var nk := int(Nb.do("Battle", "nextUnlockKills", [], 0))
-				return "Break [b]%d[/b] more foes to earn your first tower" % maxi(0, nk - earn()) if nk else "",
+				return "Break [b]%d[/b] more foe%s to earn your first tower" % [maxi(0, nk - earn()), "" if nk - earn() == 1 else "s"] if nk else "",
 			"target": func(_m): return foe_p(),
 			"done": func(): return earn() >= 4 or flags.has("built")},
 		{"id": "build", "ico": "yagura", "title": "Build a tower", "modes": ["foot"],

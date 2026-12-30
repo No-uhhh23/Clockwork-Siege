@@ -386,6 +386,8 @@ func import_code(code: String) -> bool:
 	var s := code.strip_edges()
 	if s.begins_with("KRKR1:"):
 		s = s.substr(6)
+	for w in [" ", "\n", "\r", "\t"]: s = s.replace(w, "")   # (a code sent through a chat may come in several lines)
+	if s == "" or s.length() % 4 or RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$").search(s) == null: return false   # (not a code at all: the engine would log an error)
 	var txt := Marshalls.base64_to_raw(s).get_string_from_utf8()
 	var j := JSON.new()
 	var d: Variant = j.data if txt != "" and j.parse(txt) == OK else null

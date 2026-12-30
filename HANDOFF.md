@@ -574,6 +574,24 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   footfall via `thud()`); V6.2's leg code is gone. Their cadence is `(6.5 + 0.42 x speed) x 0.8 x sqrt(2.3 / S)`; ~0.05 ms a frame.
 - Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow, or an automaton: odachi@2). captain_test checks the slide and the knees.
 
+## The axes' blows (Dec 30, Noah: "make it feel badass ... god of war")
+
+- `scripts/captain/cap_axe.gd` (CapAxe) replaced the random axe flurry of `cap_dual.gd` (which keeps only the twin katanas). Each blow is a row of
+  keys [seconds, hand, blade, body, (left hand, left blade)], run through by a smooth curve and baked once into a CapMoves move. The rule for every
+  blow: coil and hold, ~0.1 s of strike, then a follow-through that is the next blow's coil. The body runs `LEAD` ahead of the hands.
+- Chains of four, one of two at random: hew, rip, reaper (a full turn), fell / hook, riser, hew, fell; twins: onetwo, scissor, cyclone, doom /
+  tandem, back, scissor, doom. fell and doom leap (bdUp) and bury the axe: `Captain.quake` (it skips whom the axe itself hit) + `CapArt.axe_buried`.
+  A click out of a sprint, first of a chain, is that leap from further off (fellR, doomR).
+- Weight: `FEEL.axe/axeH.bite` = seconds the blade sticks in the first foe of a swing (only his own swing slows, so it works in co-op too), on top of
+  the short hit pause; `CapArt.axe_spray` throws sparks and splinters the way the blow goes. `CapTrail.rich` = the broad smear, one for each hand,
+  redder as the fury fills. Thrown: hurl, reach, catch (pose acts with an `M`). New ready stance `CapAxe.guard()`.
+- An edge without a key looks the way the head travels: give a coil that swings back before the blow its own edge (fell, doom), or the axe flips
+  over at the top. The smear swells and fades with the blow (`push`'s `k`); an axe's quake has one small faint ring, so the buried axe stays in sight.
+- Damage a second matches the old flurry (tests/arms_power.gd --lines=axe; one foe / crowd): lv 0 26/167 -> 25/143, lv 20 88/610 -> 100/546,
+  lv 30 177/929 -> 187/911, lv 48 509/2635 -> 490/2274. After changing a time or a dmg, measure again.
+- Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
+  The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
+
 ## Captain + Arms (Phase 2, thread 4)
 
 Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
@@ -605,7 +623,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
   BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
   (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
-- Chunk 3 (`cap_dual.gd` CapDual): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
+- Chunk 3 (`cap_dual.gd` CapDual; the axes' part replaced by CapAxe, Dec 30): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
   weave, cross, hack, spin, low, rise) and the twin katanas' TwinCuts (cross / chase / guard, both down for Kabuto-wari). The twin
   katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
   copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
@@ -2254,3 +2272,14 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
   or at the head of a squad: he steps out, the new tower rises, he is back in it. Before, "Change its path" in the U menu was refused from inside. Co-op: refused while the ally is in it;
   the friend steps out first, the host rebuilds, and he is taken back in (`Coop.back_in`). Tests: `play_input.gd --only=restart` (real keys), `T=coop_restart_test tools/net/coop_menu.sh DIR`.
 - Test: `tests/tower_card_test.gd` (every form and vow; `-- --out=DIR [--size=1280x720 --ui=1.6]` under xvfb for pictures).
+
+## Play-testing everything (Dec 30, 2026, thread "Play-test everything and fix bugs")
+- `tests/key_monkey.gd`: presses any key and any button with real events over the title, menus, modes and battles (`-- --from=title|dev|1..12 --wave= --lv= --seed= --secs=`),
+  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` starts the key-and-mouse player in a later realm.
+- **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
+  the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
+- **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
+  vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
+- **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.
+- A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
+- Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.

@@ -122,10 +122,10 @@ func _watch_cap(c0: Vector3, m0: String) -> void:
 	act_was = C.act
 	if act_t > 6.0: flag("captain's move never ends", where); act_t = 0.0
 	still_t = still_t + DT if C.inp.move != Vector2.ZERO and step < 0.01 and C.act == null else 0.0
-	if still_t > 3.0: flag("captain held fast", where + " wants yaw %.2f" % C.cam_yaw); still_t = 0.0; idea = 0.0; plan = "wander"
+	if still_t > 3.0: flag("captain held fast", where + " wants yaw %.2f plan %s ctl %s cmd %s mv (%.2f, %.2f) inp %s near %s solids %s pilot %s tower %s plot %s" % [C.cam_yaw, plan, C.ctl, C.cmd != null, C.mvx, C.mvz, C.inp.move, E.list.filter(func(e): return e.alive and Vector2(e.x - C.x, e.z - C.z).length() < 3.0).map(func(e): return "%s %.1f,%.1f" % [e.id, e.x - C.x, e.z - C.z]), W.solids.near(C.x, C.z).filter(func(o): return Vector2(o[0] - C.x, o[1] - C.z).length() < o[9] + 2.0).map(func(o): return "%.2f,%.2f r %.2f h %.1f" % [o[0] - C.x, o[1] - C.z, o[2], o[7]]), C.pilot != null, T.list.map(func(q): return snappedf(Vector2(q.x - C.x, q.z - C.z).length(), 0.1)).min(), W.plots.map(func(q): return snappedf(Vector2(q.x - C.x, q.z - C.z).length(), 0.1)).min()]); still_t = 0.0; idea = 0.0; plan = "wander"
 	for tw in T.list:
 		if C.cmd != tw and at.y < tw.y + 2.0 and Vector2(tw.x - at.x, tw.z - at.z).length() < 1.4: flag("captain inside a tower", where)
-	if not C.cap_in and Vector2(at.x, at.z).length() < Cs.wall_r() - 0.8 and at.y < 3.0: flag("captain inside the castle", where)
+	if not C.cap_in and Vector2(at.x, at.z).length() < Cs.wall_r() - 0.8 and at.y < 3.0: flag("captain inside the castle", where + " r %.2f wall %.2f was %s mode %s inside %s in_t %.2f holes %s ctl %s cmd %s pilot %s air %s plan %s" % [Vector2(at.x, at.z).length(), Cs.wall_r(), c0, m0, C._inside, C.sim_t - C._in_t, root.get_node("Walls").holes().map(func(g): return snappedf(g.a, 0.01)), C.ctl, C.cmd != null, C.pilot != null, C.air, plan])
 
 var foe := {}   # foe -> [pos, still time, wall time]
 func _watch_foes() -> void:

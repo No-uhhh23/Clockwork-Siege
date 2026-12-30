@@ -238,7 +238,7 @@ func start(e) -> void:
 	var r0 := maxf(5 + rad * (2.5 if boss else 3.3), fit_d)
 	var y := float(Nb.gv(e, "y", 0.0))
 	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": e.x, "y": y, "z": e.z, "r": r0, "cy": y + H * 0.55 + 1.2, "ly": y + H * 0.48, "fov": 42.0,
-		"spin": 0.78 * minf(1.0, 14.0 / r0) if boss else 1.15, "center": true, "in_s": 0.6}])
+		"spin": 0.78 * minf(1.0, 14.0 / r0) if boss else 1.15, "center": true, "in_s": 0.6, "secs": cur.dur + 0.4}])
 	# the title: name, size, traits, a line of lore
 	if big: big.queue_free()
 	var fc := Color(d.col[2]) if d.get("col") is Array and d.col.size() > 2 else Color("#ff6a3a")
@@ -345,7 +345,7 @@ func start_find() -> bool:
 	cur = {"id": "find", "find": f, "e": null, "t": 0.0, "dur": 3.4, "x": x, "y": y, "z": z, "tgt": tgt, "sc": sc, "col": col}
 	_hold(true)
 	# the circle starts a good way round from him (he stands behind the find, at fy + PI) and turns further off, so he never hides it
-	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"a": fy + PI + 1.2, "x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55}])
+	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"a": fy + PI + 1.2, "x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55, "secs": 3.6, "off": fy + PI}])
 	if big: big.queue_free()
 	big = Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85
