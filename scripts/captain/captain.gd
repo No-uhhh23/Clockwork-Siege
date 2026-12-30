@@ -15,7 +15,8 @@ extends Node
 @warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
 @warning_ignore("shadowed_global_identifier") const CapSnd := preload("res://scripts/captain/cap_snd.gd")
 
-const HOP_RANGE := 32.0
+const HOP_RANGE := 32.0    # a leap from a tower (or the castle) to a tower
+const FOOT_REACH := 6.5    # on foot he must stand next to a tower to get in (its centre; its walls are ~3 m out)
 const CAP_SCALE := 1.5
 const FP_EYE := 1.62
 const CAM_UP := 1.56
@@ -1156,7 +1157,13 @@ func interact() -> void:
 		"out": _n("Possess").exit("foot")
 		_: snd("deny", {})
 
-func interact_target():
+## how near a tower's centre he must be to get in: on foot (alone or leading a squad) next to it, from another tower a leap
+func foot_reach() -> float: return FOOT_REACH + (0.6 if pilot != null else 0.0)   # (the automaton's bulk keeps it further out)
+func enter_reach() -> float: return hop_range if (mode == "tower" and in_tower != null) or in_castle() else foot_reach()
+
+## the tower he faces or stands beside, within r (0: near enough to get in; the upgrade and repair keys reach further)
+func interact_target(r_ := 0.0):
+	var reach_ := r_ if r_ > 0.0 else foot_reach()
 	var best = null
 	var bs := 1e9
 	var fx := sin(cam_yaw)
@@ -1166,7 +1173,7 @@ func interact_target():
 		var dx: float = ev(t, "x") - x
 		var dz: float = ev(t, "z") - z
 		var d := Vector2(dx, dz).length()
-		if d > hop_range: continue
+		if d > reach_: continue
 		var facing := (dx * fx + dz * fz) / maxf(d, 0.01)
 		if facing < 0.5 and d > 7.5: continue
 		var s := d - facing * 3.0 - (facing * 20.0 if d > 7.5 else 0.0)
@@ -2061,7 +2068,8 @@ func move_to(px: float, pz: float, kind := "move", target = null) -> bool:
 func go_home() -> bool: return move_to(0.0, 5.2, "home")
 func fetch(item) -> bool: return move_to(float(ev(item, "x")), float(ev(item, "z")), "fetch", item)
 
-## the heart of hopping: close towers by a quick leap, far ones by running (the view follows when the player asked)
+## the heart of hopping: from a tower or the castle a leap, on foot only the tower beside him; any other by running there (the view
+## follows when the player asked)
 func request_tower(t, opts := {}) -> bool:
 	if t == null or not ev(t, "form", true) or rig == null: return false
 	if mode == "down": snd("deny", {}); return false
@@ -2072,8 +2080,9 @@ func request_tower(t, opts := {}) -> bool:
 	if cmd == t: return true
 	var fx_: float = float(ev(in_tower, "x")) if mode == "tower" and in_tower != null else x
 	var fz_: float = float(ev(in_tower, "z")) if mode == "tower" and in_tower != null else z
+	var reach_ := enter_reach()
 	if in_castle(): pop_out()   # from the castle menu he starts at the wall
-	if Vector2(float(ev(t, "x")) - fx_, float(ev(t, "z")) - fz_).length() <= hop_range:
+	if Vector2(float(ev(t, "x")) - fx_, float(ev(t, "z")) - fz_).length() <= reach_:
 		start_leap(t, opts.get("player", false)); return true
 	if Pz and Pz.get("active") and not Pz.get("remote"): Pz.exit("hop")
 	if mode == "tower": leave_tower(false)
@@ -2110,7 +2119,7 @@ func update_ai(_real_dt: float, dt: float) -> void:
 		var tz: float = float(ev(o.target, "z")) if o.kind == "tower" else o.z
 		var dv := Vector2(tx - x, tz - z)
 		var d := dv.length()
-		if o.kind == "tower" and d < 7.0 and not busy:
+		if o.kind == "tower" and d < foot_reach() and not busy:
 			var pl: bool = o.player or chase
 			chase = false; order = null
 			start_leap(o.target, pl); return
