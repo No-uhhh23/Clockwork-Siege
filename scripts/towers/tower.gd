@@ -1590,6 +1590,10 @@ func see_through(on: bool) -> void:
 
 func _fires(on: bool) -> void:
 	for f in model.get("fires", []): if is_instance_valid(f): f.visible = on
+	# and those of the spires round its foot: with the iron cut away near the crosshair, their flames were left hanging there
+	for g: Variant in [mods, mods2]:
+		if is_instance_valid(g):
+			for c in g.get_children(): if str(c.name).begins_with("fire"): c.visible = on
 
 ## dissolved by k, because the captain stands behind it (Captain._see_past); 0 = whole again; -1 = Possess has it now
 func ghost(k: float) -> void:
