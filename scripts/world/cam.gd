@@ -384,9 +384,18 @@ func hold_on(t, sec: float) -> bool:
 	show.dir = 1; show.hold = sec
 	return true
 
+## the view is away from whoever plays, on its way there or back, for a menu or a tower that rebuilds itself: nobody shoots meanwhile. (A foe's
+## close-up is not meant: the fight goes on behind it)
+func view_off() -> bool: return show != null and not (show.t is Dictionary and not show.t.has("castle"))
+
 func update_show(dt: float) -> void:
+	if show == null: return
+	_show_step(dt)
+	var k: float = show.k if show != null else 0.0
+	Captain.view_away(k); Keep.view_away(k)   # (his hands and gun hang on the camera, the keep's sights on the screen: they stay behind)
+
+func _show_step(dt: float) -> void:
 	var s = show
-	if s == null: return
 	if s.get("hold", 0.0) > 0.0 and s.dir > 0:
 		s.hold -= dt
 		s.held = s.get("held", 0.0) + dt

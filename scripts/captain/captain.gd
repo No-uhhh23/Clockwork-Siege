@@ -936,13 +936,43 @@ func _process(delta: float) -> void:
 	if Gm and Gm.get("up_hold"): return   # time stands still while a tower rebuilds itself
 	if KsNet.co: KsNet.co.mine = true
 	step(delta, real_dt)
+	if _hushed: inp.atk = true   # (the button is still down: only this step did not see it)
 	if KsNet.co: KsNet.co.mine = false
+
+## while the view is away at a tower or the castle (Cam.view_off) he doesn't shoot: the trigger counts as let go, and a spear drawn back is
+## lowered, not thrown. Aiming goes on, so the sights are where they were; if the button is still down when the view is back, he fires again
+var view_off := false
+var _hushed := false
+func _hush() -> void:
+	var K := _n("Cam")
+	view_off = K != null and K.has_method("view_off") and K.view_off()
+	_hushed = false
+	if not view_off or not ctl or (arms.is_melee() if pilot == null else not pa.on()): return
+	_hushed = inp.atk
+	inp.atk = false; inp.atk_down = false
+	arms.tap_t = -9.0; arms.sp_press = false; arms.sp_ready = false; arms.throw_buf = 0.0; arms.stab_buf = 0.0
+
+## the close-up of a tower or a foe is k of the way there: his hands and gun hang on the camera and would come along, so they sink out of view
+## and his body stands there again (an automaton gets its head back). Runs after his own update_camera, and in a pause
+var fp_on := false   # the last step looked through his eyes, or down the automaton's sights
+func view_away(k: float) -> void:
+	if not fp_on or not ctl or rig == null: return
+	var far := k > 0.4
+	if pilot != null:
+		if rig.bi.has("neck"): rig.skel.set_bone_pose_scale(rig.bi.neck, Vector3.ONE * (1.0 if far else 0.001))
+		return
+	rig.g.visible = far
+	if arms.vm:
+		arms.vm.visible = arms.vm.W != null and k < 0.3
+		arms.vm.position = arms.vm.home + Vector3.DOWN * smoothstep(0.0, 0.3, k) * 1.1
 
 ## One frame (dt = game time, real_dt = wall time). Public so headless tests can step him at a fixed rate.
 func step(dt: float, real_dt: float) -> void:
 	sim_t += dt; real_t += real_dt
 	_see_past(real_dt)   # (before anything returns: up in a tower or in the castle, what had dissolved comes back)
 	_read_input()
+	_hush()
+	fp_on = false
 	if hurt_t > 0.0: hurt_t -= dt
 	else: hurt_sev = 0
 	# batch 52: low on health, on foot and in control, his heart pounds (faster the lower he is)
@@ -2651,6 +2681,7 @@ func update_camera(real_dt: float) -> void:
 	if pilot != null and rig.bi.has("neck"): rig.skel.set_bone_pose_scale(rig.bi.neck, Vector3.ONE * (0.001 if fp > 0.55 else 1.0))   # its head never blocks the view
 	rig.g.visible = not hide
 	arms.view_model(self, hide, real_dt)
+	fp_on = fp > 0.55
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
 	var f0 := float(opts_().get("fov", 75.0)) - 4.0 + 6.0 * sprk * (1.0 - arms.aimK)
 	var zst = arms.stage() if not arms.is_melee() else {}
