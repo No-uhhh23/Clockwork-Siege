@@ -2263,6 +2263,5 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
   vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
 - **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.
-- His aimed rockets, bombs and shells leave small and are themselves 20 m out (`CapArms._leaving`): for a frame a Dragon Launcher rocket filled the view.
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
