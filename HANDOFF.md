@@ -1573,6 +1573,8 @@ look of crystals in the game. try something else". This replaces every mask, bea
 - **Castle's ward**: `assets/castle/ward.scn` (blade in an iron claw, four heights) from `tools/models/build_boss_shots.js <out> ward` + `tools/models/pack_ward.gd`; asc.scn's old ward pieces are not used.
 - **The former Shard Spire** throws steel: names "Blade Storm", "White Steel", "Black Steel", "Star Blades"; "Abyssal Eye" is "Abyssal Ray" (data/towers.json, vows.json edited by hand: keep them when exporting again).
   Blades: `build_boss_shots.js <out> blades`. The ids and shot kinds (`shard`, `shardFrost`, ...) stay as in V6.2.
+- Two round muzzles side by side also read as eyes: Otomo's second barrel rides over the first. The clockwork workshop holds a forge press, no figure. A flame can't follow a part that
+  `B.spin` turns: let it hang still. `tests/first_fire_test.gd` (vulkan): first burning towers mid-wave compile nothing; ward pictures at 1/4/7/10.
 - **Card symbols**: `tools/ui/faceless_icons.py` draws the 27 that showed a face, eye, skull or crystal.
 - **Kept**: loot gems (treasure), the heart boss's pieces, tiny jewels on the golden castle's roof; beasts and warriors that are troops, not towers.
 
