@@ -630,7 +630,6 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   knock + stagger), a hold cocks it back (sp_ready, throw_charge up to +45% dmg) and letting go hurls it on the whip; the bayonet guns
   stab what is close instead of shooting. TPA reads stab_t0 / sp_ready / throw_charge.
 - Chunk 8: the pairs. CapRig.gun_l (the "gunL" part of r_bow_3 / r_sling_4) is laid in the left hand when extras.gunOn; Arms.twin(),
-  Aimed (Dec 30): CapArms.muzzle(C, left) hands `left` on to CapFPV.muzzle_world, and each gun that fires kicks; before, every aimed shot left the right gun. captain_test 13b, pictures: tests/twin_aim_shot.gd.
   side_n alternates the launchers, the twin miniguns fire both muzzles (TWIN_MINI rate x1.3, dmg /2.6). Muzzles and feeds come from
   assets/models/fpv/w_<key>.json (gun space, onGun as V6.2); the belts are a MultiMesh of the exported link (CapTPA._lay = AmmoBelt.lay).
 - The miniguns' empty cases (Noah, Dec 30: "fix those shells to look a bit more realistic"): `CapGunFx.case_mesh()` turns a real bottleneck case on a
@@ -639,6 +638,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   tumble, bounce, roll over along the slope and lie there (5 s, 96 at most, no work while at rest); in water they are gone. Never near the
   crosshair or at his eye: `tests/brass_shot.gd` checks it (and takes the pictures). None on the lite tier. KsWarm draws one ahead.
   Their rows go to the MultiMesh as one buffer a step (a call per case cost 4x as much): 0.25 ms with 60 in the air, in the cloud.
+  Aimed (Dec 30): CapArms.muzzle(C, left) hands `left` on to CapFPV.muzzle_world, and each gun that fires kicks; before, every aimed shot left the right gun. captain_test 13b, pictures: tests/twin_aim_shot.gd.
 - Chunk 9 (`cap_gunfx.gd` CapGunFx = Captain.gunfx): the sniper / .50 scope (CanvasLayer drawn like V6.2 .kscope, cyber variant,
   kicks), stage `zoom` narrows the camera, Brass (MultiMesh cases, skipped on Perf tier lite as V6.2), Hornets (the launchers'
   nest: targets, salvo, corkscrew homing, splash via Enemies.damage "blast"; FX as Bus "fx" muzzle/sparks/hornetBoom). The nest's
