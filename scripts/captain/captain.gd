@@ -2573,6 +2573,7 @@ func cam_eye() -> Vector3:
 	var Wd := _n("World")
 	if Wd and Wd.get("solids") != null: back = Wd.solids.cam_back(hx, hy, hz, dx, dz, back, 0.35 - sin(pe) * 0.5)   # and out of houses, ruins and boulders
 	var up := 3.0 * hk * (1.0 if walled else minf(1.0, back / back0)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
+	if not walled and back < back0: up = maxf(up, lerpf(3.0, 2.25, clampf(back - 0.3, 0.0, 1.0)) * hk)   # right up against a house or a ruin: over his shoulder, not at his hips; closer still, over his head
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8
 	if Wd and Wd.get("bridges"):

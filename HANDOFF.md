@@ -1502,7 +1502,7 @@ All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the
 Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
 - **A base of its own for every tower (Dec 30, thread "Make every tower's base unique")**: Noah: the lower halves inside a type looked alike; each should match its
   firepower without copying the gun (long range = sniper tower, electric = tesla coils). All 45 tier-2/3 forms now have `base_<form>.scn`, worn by their three vows too
-  (stretched a little in height, sidecar `hd.sy`); tier 1 keeps `body_A1/B1/C1`, the shared `body_*2-4` are gone. Tops, muzzles and heights are the same, so play is
+  (stretched a little in height, sidecar `hd.sy`); tier 1 keeps `body_A1/B1/C1`, the shared `body_*2-4` are gone. Broad bases also set `hd.foot`: how much further out their wall stops the captain, and `hd.foot_r`, the round limit that cuts its corners (`cap_move.gd _towers`). Tops, muzzles and heights are the same, so play is
   unchanged. Builders: `tools/models/towers/bases_2.js` (tier 2), `bases_A.js`, `bases_B.js`, `bases_C.js`, shared shapes `_base.js`. On 21 towers at 60 m a tower
   draws on average 8.5k picture + 8.8k shadow triangles (18.3k + 15.6k before), the same number of draws; 16 towers among 400 foes (`draw_profile`, realm 9): 208k picture + 67k shadow (458k + 116k before). Pictures: project files port/towers/bases/.
 - **Pieces**: `Tower.load_model` puts a tower together: the form's base (`hd.body`: `body_A1` or `base_<form>`), the form's head + gun, a vow's own extras,
@@ -2295,5 +2295,9 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 - **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
   vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
 - **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.
+- **His back to a house or a ruin**: the camera's shortest distance (1.2 m) put the eye inside the wall behind him. `Solids.cam_back` now goes down to 0.12 m and
+  the eye rises over his hat instead (captain.gd, the eye's `up`).
+- **A bomb or rocket fired while aiming** covered half the view just after the shot: `Combat.leave_small`, about as wide as the barrel's mouth at first, its own size
+  6 m from the eye (looks only, set in `render`). Pictures: `rocket_look.gd` in the project files' port/gate.
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.

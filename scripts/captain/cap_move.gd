@@ -206,20 +206,24 @@ func _towers(dt: float) -> void:
 		if absf(d.x) > 6.5 or absf(d.y) > 6.5: continue
 		var l := d.length()
 		var m = C.ev(t, "model"); var br := str(C.ev(t, "branch", ""))
+		var wide: float = big + (float(m.get("foot", 0.0)) if m is Dictionary else 0.0)   # a base broader than its kind keeps him further out
 		if int(C.ev(t, "level", 1)) >= 3 and TOWER_HALF.has(br) and m is Dictionary:   # a square building: he goes round its walls
 			var a: float = float(C.ev(t, "face_yaw", 0.0)) if br == "A" else 0.0
-			var c := cos(a); var s := sin(a); var h: float = TOWER_HALF[br] * float(m.get("tsc", 1.32)) + 0.3 + big
+			var c := cos(a); var s := sin(a); var h: float = TOWER_HALF[br] * float(m.get("tsc", 1.32)) + 0.3 + wide
 			var q := Vector2(d.x * c - d.y * s, d.x * s + d.y * c)
-			if absf(q.x) >= h or absf(q.y) >= h: continue
+			var round_r: float = float(m.get("foot_r", 99.0)) + big   # a round base: no wall of air at the square's corners
+			if absf(q.x) >= h or absf(q.y) >= h or l >= round_r: continue
+			if round_r - l < h - maxf(absf(q.x), absf(q.y)):
+				_push(d / l * (round_r - l), dt); continue
 			var o := q
 			if absf(q.x) > absf(q.y): o.x = h if q.x >= 0.0 else -h
 			else: o.y = h if q.y >= 0.0 else -h
 			o -= q
 			_hop_off(W, h - maxf(absf(q.x), absf(q.y)))
 			_push(Vector2(o.x * c + o.y * s, -o.x * s + o.y * c), dt)
-		elif l < TOWER_R + big:
-			_hop_off(W, TOWER_R + big - l)
-			_push((d / l if l > 0.01 else Vector2(1, 0)) * (TOWER_R + big - l), dt)
+		elif l < TOWER_R + wide:
+			_hop_off(W, TOWER_R + wide - l)
+			_push((d / l if l > 0.01 else Vector2(1, 0)) * (TOWER_R + wide - l), dt)
 	if W == null or not ("plots" in W): return
 	for pl in W.plots:   # an empty plot's pad: a step up he walks onto, or a ledge he must jump to
 		if pl.tower != null: continue
