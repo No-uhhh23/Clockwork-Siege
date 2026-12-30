@@ -10,7 +10,7 @@
     B.mat(beam); T.box(0.78, 0.65, 0.78, 0.15, 1.16, 0.15, 0.03); T.box(0, 0.19, 0.8, 1.6, 0.1, 0.1, 0.02); T.box(0, 1.13, 0.8, 1.6, 0.12, 0.11, 0.02); B.mat(K.brass); for (const s of [-1, 1]) { B.push().t(s * 0.74, 1.13, 0.865).rx(H2).cyl(0.045, 0.05, 0.025, 10).pop(); }
     B.pop(); }
   // the front: a wide barred slit, red light between its iron bars
-  B.mat(own('#060505', 0.9, 0, 0, 'plain')); T.box(0, 0.64, 0.79, 1.0, 0.36, 0.04, 0.005); B.mat(red); for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.135, h = i % 2 ? 0.1 : 0.145; B.surf([[[x, 0.645 - h, 0.82], [x, 0.645, 0.82], [x, 0.645 + h, 0.82]], [[x + 0.026, 0.645 - h, 0.822], [x + 0.034, 0.645, 0.822], [x + 0.026, 0.645 + h, 0.822]]].map((q, k) => k ? q : q.map(p => [p[0] - (p[1] === 0.645 ? 0.034 : 0.026), p[1], p[2]])), { open: true, two: true, wear: 0 }); }
+  B.mat(own('#060505', 0.9, 0, 0, 'plain')); T.box(0, 0.64, 0.79, 1.0, 0.36, 0.04, 0.005); B.mat(red); for (let i = 0; i < 7; i++) T.box((i - 3) * 0.135, 0.645, 0.812, 0.062, i % 2 ? 0.2 : 0.29, 0.03, 0.006);
   B.mat(beam); for (const y of [0.44, 0.85]) T.box(0, y, 0.82, 1.16, 0.07, 0.1, 0.015); for (const s of [-1, 1]) T.box(s * 0.53, 0.645, 0.82, 0.07, 0.42, 0.1, 0.015); B.mat(K.dark); for (const s of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) T.box(s * 0.135, 0.645, 0.845, 0.022, 0.36, 0.02, 0.005); B.mat(K.brass); for (const s of [-1, 1]) for (const y of [0.44, 0.85]) B.rivet([s * 0.53, y, 0.87], [s * 0.53, y, 9], 0.028);
   B.mat(K.dark); T.box(0, 0.3, 0.8, 1.3, 0.05, 0.03, 0.008);
   // side walls: a round window with a star for its lattice, kunai hung in a row; the back carries coiled rope and a grappling hook

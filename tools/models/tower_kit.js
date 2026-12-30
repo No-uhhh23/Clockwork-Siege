@@ -19,7 +19,7 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
   TW.like = (m, o = {}) => Object.assign([m[0], o.r ?? m[1], o.m ?? m[2], o.e ?? m[3] ?? 0], { slot: m.slot, cls: o.cls ?? m.cls, k: (m.k ?? 1) * (o.k ?? 1) });
   TW.dim = (m, k) => TW.like(m, { k });
   // V6.2's cut crystals, wherever its own code still sets one (extras a vow keeps, the ring of a gate): an iron thorn instead. Noah wants no crystals
-  MB.prototype.gem = function (r, h) { return this.mat(Object.assign(['#2a2220', 0.4, 0.85, 0], { cls: 'metal' })).thorn(r * 0.75, h * 2.1); };
+  const noGem = function (r, h) { return this.mat(Object.assign(['#2a2220', 0.4, 0.85, 0], { cls: 'metal' })).thorn(r * 0.75, h * 2.1, true); };
   // a polished jewel along +Y: no cut faces, a softly six-lobed body with round ends. prof: [radius, y] from the bottom up (run through smoothly);
   // o.mats: colours along its height, bottom to top (blended); n sides, sub, lobe (0 = round), at(p, t): moves a point (to lean or bend it)
   TW.gem = (B, prof, o = {}) => {
@@ -187,7 +187,7 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
     o[s] = c.map(v => +v.toFixed(5)); } return SLOTS.map(s => o[s]); };
   let towerKitRaw = null; TW.ready = () => { const HK = HD.towerKit; towerKitRaw = (B, M, vow) => { const t = HD.tw; HD.tw = null; try { return X.TART && window.__ks.B16.towerKit(B, M, vow); } finally { HD.tw = t; } }; void HK; };
   const old = { VP: { ...X.VP }, GART: { ...X.GART }, TP: { ...X.TP } };
-  const run = (tol, gi, f) => { HD.u = 1; HD.tol = tol; HD.stats = {}; HD.tw = { gi }; HD.enable(true); // parts/<name>.js would go here: redesigned library parts replace V6.2's
+  const run = (tol, gi, f) => { HD.u = 1; HD.tol = tol; HD.stats = {}; HD.tw = { gi }; HD.enable(true); MB.prototype.gem = noGem; // parts/<name>.js would go here: redesigned library parts replace V6.2's
     for (const n in TW.files) { const m = /^(VP|GART|TP)_(\w+)$/.exec(n); if (m) X[m[1]][m[2]] = (...a) => TW.files[n](TW, ...a); }
     try { return f(); } finally { HD.enable(false); HD.tw = null; for (const k in old) Object.assign(X[k], old[k]); } };
   const meshOf = (B, name, ao) => { const g = B.geometry(true); HD.bakeAO(g, { dist: ao }); const m = KX.fromGeo(g, name); return [m, g.attributes.position.count / 3]; };
