@@ -2140,7 +2140,7 @@ sending it out of their middle." It was Boss Run's far shell: one orange streak 
   Starving Bones a screaming skull in corpse fire from its jaw, Furnace Titan a gob of melt through its door, Hollow Shogun a crescent off his blade, Ankylosaur a volley of its back spikes, Walking Keep a
   demon-faced shell from the gun on its crown (turns, kicks back). In the campaign too: feathers, venom, boulder, lightning (first leaps up from the sticks), the Keep's bombs and the Tesso-Breaker's cannon (a caged white-hot ball).
 - `Bosses.throw_shot` = one shot in flight (g_shots, drawn between steps); `Bosses.hurl(e, T, r, aim, hit)` = wind-up + shot for somebody far off, only Boss Run uses it. A stun breaks the wind-up. Rhythm, ring time, reach and
-  damage are the old ones (every 2.6 s, 1 s ring, 3.6 m, 34%). Bosses that only strike close in the campaign (the Long Shadow, Rokurokubi, Kanehebi, Hour Bell...) still throw nothing there.
+  damage are the old ones (every 2.6 s, 1 s ring, 3.6 m, 34%): a captain who keeps away without dodging was hit by 296 of 448, before 309 of 482. Bosses that only strike close in the campaign (the Long Shadow, Rokurokubi, Kanehebi, Hour Bell...) still throw nothing there.
 - Models: tools/models/build_boss_shots.js -> assets/models/boss_shots (1 MB); warmed with their boss (KsWarm._shot). They are MultiMeshes of one, so they use the towers' shots' shader.
 - Test and pictures: tests/boss_shots_test.gd (`-- --out=DIR` under vulkan: a row a boss).
 
