@@ -574,6 +574,24 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   footfall via `thud()`); V6.2's leg code is gone. Their cadence is `(6.5 + 0.42 x speed) x 0.8 x sqrt(2.3 / S)`; ~0.05 ms a frame.
 - Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow, or an automaton: odachi@2). captain_test checks the slide and the knees.
 
+## The axes' blows (Dec 30, Noah: "make it feel badass ... god of war")
+
+- `scripts/captain/cap_axe.gd` (CapAxe) replaced the random axe flurry of `cap_dual.gd` (which keeps only the twin katanas). Each blow is a row of
+  keys [seconds, hand, blade, body, (left hand, left blade)], run through by a smooth curve and baked once into a CapMoves move. The rule for every
+  blow: coil and hold, ~0.1 s of strike, then a follow-through that is the next blow's coil. The body runs `LEAD` ahead of the hands.
+- Chains of four, one of two at random: hew, rip, reaper (a full turn), fell / hook, riser, hew, fell; twins: onetwo, scissor, cyclone, doom /
+  tandem, back, scissor, doom. fell and doom leap (bdUp) and bury the axe: `Captain.quake` (it skips whom the axe itself hit) + `CapArt.axe_buried`.
+  A click out of a sprint, first of a chain, is that leap from further off (fellR, doomR).
+- Weight: `FEEL.axe/axeH.bite` = seconds the blade sticks in the first foe of a swing (only his own swing slows, so it works in co-op too), on top of
+  the short hit pause; `CapArt.axe_spray` throws sparks and splinters the way the blow goes. `CapTrail.rich` = the broad smear, one for each hand,
+  redder as the fury fills. Thrown: hurl, reach, catch (pose acts with an `M`). New ready stance `CapAxe.guard()`.
+- An edge without a key looks the way the head travels: give a coil that swings back before the blow its own edge (fell, doom), or the axe flips
+  over at the top. The smear swells and fades with the blow (`push`'s `k`); an axe's quake has one small faint ring, so the buried axe stays in sight.
+- Damage a second matches the old flurry (tests/arms_power.gd --lines=axe; one foe / crowd): lv 0 26/167 -> 25/143, lv 20 88/610 -> 100/546,
+  lv 30 177/929 -> 187/911, lv 48 509/2635 -> 490/2274. After changing a time or a dmg, measure again.
+- Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
+  The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
+
 ## Captain + Arms (Phase 2, thread 4)
 
 Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files: `cap_pose.gd` (CapPose: V6.2 capPose/capQuat/lerp),
@@ -605,7 +623,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
   BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
   (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
-- Chunk 3 (`cap_dual.gd` CapDual): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
+- Chunk 3 (`cap_dual.gd` CapDual; the axes' part replaced by CapAxe, Dec 30): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
   weave, cross, hack, spin, low, rise) and the twin katanas' TwinCuts (cross / chase / guard, both down for Kabuto-wari). The twin
   katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
   copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
@@ -1489,7 +1507,12 @@ All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the
 ## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
 
 Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
-- **Pieces**: `Tower.load_model` puts a tower together: the branch's body for its tier (`body_A1`..`body_C4`), the form's head + gun, a vow's own extras,
+- **A base of its own for every tower (Dec 30, thread "Make every tower's base unique")**: Noah: the lower halves inside a type looked alike; each should match its
+  firepower without copying the gun (long range = sniper tower, electric = tesla coils). All 45 tier-2/3 forms now have `base_<form>.scn`, worn by their three vows too
+  (stretched a little in height, sidecar `hd.sy`); tier 1 keeps `body_A1/B1/C1`, the shared `body_*2-4` are gone. Broad bases also set `hd.foot`: how much further out their wall stops the captain, and `hd.foot_r`, the round limit that cuts its corners (`cap_move.gd _towers`). Tops, muzzles and heights are the same, so play is
+  unchanged. Builders: `tools/models/towers/bases_2.js` (tier 2), `bases_A.js`, `bases_B.js`, `bases_C.js`, shared shapes `_base.js`. On 21 towers at 60 m a tower
+  draws on average 8.5k picture + 8.8k shadow triangles (18.3k + 15.6k before), the same number of draws; 16 towers among 400 foes (`draw_profile`, realm 9): 208k picture + 67k shadow (458k + 116k before). Pictures: project files port/towers/bases/.
+- **Pieces**: `Tower.load_model` puts a tower together: the form's base (`hd.body`: `body_A1` or `base_<form>`), the form's head + gun, a vow's own extras,
   all in one material `shaders/ks_tower.tres`. One mesh serves every palette: vertices carry a colour *name* (UV2.y = 100 + surface * 64 + slot), the
   sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
 - **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
@@ -2106,6 +2129,20 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
+## What is being upgraded is seen first (thread "Show what I'm upgrading first", Dec 30, 2026)
+Noah: "make sure the camera pans over to the tower before I decide on the upgrade, not after", and the same for the castle.
+- The cause: a menu pauses the tree, and `Cam` was paused with it, so `show_tower` only moved the view once the card was picked. `Cam`'s late part now runs in a
+  pause too (`_late_paused`), but only for a `show_menu` close-up: it starts each frame from `_base` (the view as the captain or the tower left it).
+- **`Cam.show_menu(t, free)`**: 0.6 s to a side from which neither the castle, another tower nor a hill hides it (`_clear_side`), then a slow sway. `t` is a Tower or `Cam.THE_CASTLE`.
+  Distance from `Tower.tall()` (the real mesh height: guns stand far above topY). `Cam.end_menu()` / `end_show()` turn back; any other `UI.overlay` does it by itself.
+- **Menus stand beside it**: `UI.overlay(..., beside, wait)` puts the panel on the right (at most `BESIDE` of the width) and darkens only that side. Tower menu (U), form cards,
+  vows, reset: `tower_ui._focus(t)`. Castle Upgrades (O, now 2 x 2 columns), ascension cards, works, keep weapon, keep tiers, switch: `tower_ui.castle_first()`.
+  Pass what they return as `UI.choice`'s `extra`. Cards fade in, and can be picked, only once the view is there (0.45 s; at once if it is there already).
+- After a castle choice the view stays 2 s while the part rises (`castle_done`; any key after 1 s cuts it), but only in a break; with foes on the field he has it back at once.
+  A tower's rebuild is held as before, now in the middle of the screen, and it stands whole (`Tower.show_whole`: no see-through hole when he is inside it).
+- GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
+- Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
+
 ## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
 Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`).
 "Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
@@ -2231,6 +2268,20 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Weapon upgrades that come together share one card that counts on (`Hud.weapon_ups`).
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).
 
+## When the captain falls (Dec 30, 2026, thread "Make dying a dramatic rescue")
+Noah: death music, a heart that disappears, someone from the village who drags the body back to base to heal.
+- `scripts/captain/cap_rescue.gd` (Captain.rescue) fills the 7 s he was out anyway (`CAP_RESPAWN`; the times inside scale with it): he sinks on his
+  sword, a large heart cracks and falls out of its frame, two of the village (KsStorySet's people; who comes changes with each fall) run in with
+  firecrackers that shove the foes, drag him, dark, laid down before the castle, healed, up. The battle goes on, at x1 while the scene is up
+  (`Game._sp`). The last heart: they kneel, the lantern goes out, the defeat stands over that picture. Nobody watching (bots, ctl off): no scene.
+- The eye goes through `Captain.cam_eye`, so walls stop it and it ends exactly where the game's camera is. For those seconds the horde's material
+  wears ks_mob_big (`see_past._part_horde`): foes in the way, and those within 3-4.6 m of him (clear_at.w over 1), dissolve. Never leave that on:
+  `discard` slows a horde.
+- Music: assets/music/stings/fallen1..3, fallen_last (tools/music/fallen.py; the heart breaks at its BREAK, 1.45 s, keep both equal); Music.fallen ducks the score.
+- KsWarm draws the villagers once behind the load (`_draw_crew`). Co-op: a friend's copy sees one villager drag him (KsMate flag 8, no PROTO change).
+- Tests: tests/rescue_test.gd (rules, and falls in all realms), tests/rescue_shots.gd (pictures at given seconds), T=coop_rescue_test tools/net/coop.sh DIR.
+- Not checked: loudness by ear, a real graphics card.
+
 ## The tower he is in: its card (Dec 30, 2026, thread "Show tower stats while inside")
 - `scripts/hud/tower_card.gd` (`Hud.tcard`), bottom right while `Possess.active` is a tower, squads he leads on foot too (there it stands above his weapon): symbol, name, tier,
   "Level +n", vow stars; kills in all and this wave; how far the next form, vow or star is; soldiers, damage, speed, range from `UI.tw.up_lines`, so the card and the U menu always agree
@@ -2242,3 +2293,30 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
   or at the head of a squad: he steps out, the new tower rises, he is back in it. Before, "Change its path" in the U menu was refused from inside. Co-op: refused while the ally is in it;
   the friend steps out first, the host rebuilds, and he is taken back in (`Coop.back_in`). Tests: `play_input.gd --only=restart` (real keys), `T=coop_restart_test tools/net/coop_menu.sh DIR`.
 - Test: `tests/tower_card_test.gd` (every form and vow; `-- --out=DIR [--size=1280x720 --ui=1.6]` under xvfb for pictures).
+
+## Play-testing everything (Dec 30, 2026, thread "Play-test everything and fix bugs")
+- `tests/key_monkey.gd`: presses any key and any button with real events over the title, menus, modes and battles (`-- --from=title|dev|1..12 --wave= --lv= --seed= --secs=`),
+  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` starts the key-and-mouse player in a later realm.
+- **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
+  the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
+- **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
+  vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
+- **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.
+- **His back to a house or a ruin**: the camera's shortest distance (1.2 m) put the eye inside the wall behind him. `Solids.cam_back` now goes down to 0.12 m and
+  the eye rises over his hat instead (captain.gd, the eye's `up`).
+- **A bomb or rocket fired while aiming** covered half the view just after the shot: `Combat.leave_small`, about as wide as the barrel's mouth at first, its own size
+  6 m from the eye (looks only, set in `render`). Pictures: `rocket_look.gd` in the project files' port/gate.
+- **At the wall of a big castle** the eye stood among the outer wall's guns and a gun's bed hid the field: guns, roofs and stakes within 4 to 6.5 m of the eye dissolve while
+  he stands before the outer wall (`see_past.gd` `near`, `clear_near` in ks_castle_holes.gdshader; not while aiming). Close-ups keep out of the guns too (`_spot_hidden`).
+  Pictures: port/gate/wall_guns_look.gd (`-- OUT 43`), ruin_look.gd.
+- **Empty hands**: axes thrown just before he stepped into an automaton were "caught" by the automaton, and his own weapon stayed invisible until the next throw.
+  `cap_art._fly_rig` and `cap_tpa._hid_rig` remember whose weapon was hidden. `tests/weapon_hands_test.gd`.
+- **Holes in the smoke of his own rockets**: puffs are laid all along the way since the last turn (`Combat._since_puff`) and are not thinned out for speed (`FX.pri`). Pictures:
+  port/gate/smoke_line_look.gd.
+- `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
+- Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
+  comparing an empty field.
+- **The eye under the land when he fell at the country's edge**: a glide's straight way (out of a leap) led through a hill. `Cam._over_land` keeps glides and shakes over it.
+  `tests/rescue_edge_test.gd`.
+- A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
+- Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.

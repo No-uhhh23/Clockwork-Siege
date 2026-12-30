@@ -53,7 +53,7 @@ var rod_a = null
 var rod_b := Vector3.ZERO
 var ldir := Vector3.UP
 var stab_t0 := -9.0
-var _hid_weapon := false
+var _hid_weapon := false; var _hid_rig = null   # (whose weapon: his, or the automaton's he drives)
 var _carry := {}
 var ej_w := Vector3.ZERO    # the miniguns' ports, where the empty cases leave (right, left gun)
 var ej_wl := Vector3.ZERO
@@ -198,9 +198,8 @@ func hide() -> void:
 	for a in att.values():
 		if is_instance_valid(a): a.visible = false
 	left_held = false
-	if _hid_weapon and C.rig:
-		C.rig.weapon.visible = true
-		_hid_weapon = false
+	if _hid_weapon and _hid_rig and is_instance_valid(_hid_rig.weapon): _hid_rig.weapon.visible = true
+	_hid_weapon = false; _hid_rig = null
 
 func _v(o: Dictionary, k: String, d := Vector3.ZERO) -> Vector3:
 	var a = o.get(k)
@@ -563,7 +562,8 @@ func post() -> void:
 	var show_w: bool = not own and not st.get("gone", false)
 	if R.weapon.visible != show_w:
 		R.weapon.visible = show_w
-	_hid_weapon = not show_w
+	if _hid_rig and _hid_rig != R and is_instance_valid(_hid_rig.weapon): _hid_rig.weapon.visible = true
+	_hid_weapon = not show_w; _hid_rig = R if _hid_weapon else null
 	var mz = null
 	if left_held:
 		var sh := k == "slingshot"

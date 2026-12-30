@@ -317,7 +317,7 @@ func setField(on: bool) -> void:
 ## a menu is open: the selection panel and the minimap step aside, or they show through it while it fades in (inside the castle
 ## they stand right behind Castle Upgrades). Only their colour changes: what is shown or hidden stays _update_panel's and setField's.
 func menu_over(on: bool) -> void:
-	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tcard, tbar, cards, ahead]: if c: c.modulate.a = 0.0 if on else 1.0
+	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tcard, tbar, cards, ahead, banner_l]: if c: c.modulate.a = 0.0 if on else 1.0
 
 ## a visible button of the selection panel by its V6.2 data-a name (enh, rep, castup, upall...), or null
 func ui_el(a: String) -> Control:
@@ -720,7 +720,7 @@ func _update_goal() -> void:
 		elif not any:
 			var open: bool = int(Nb.v("Battle", "rights", 0)) > 0
 			if open: g = "Tower earned! Walk to any glowing plot and press [key]E[/key]"
-			else: g = "Break %d more foes to earn your first tower" % maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0)))
+			else: var lk := maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0))); g = "Break %d more foe%s to earn your first tower" % [lk, "" if lk == 1 else "s"]
 	if _c.get("goal") != g:
 		_c.goal = g
 		goal_l.visible = g != ""

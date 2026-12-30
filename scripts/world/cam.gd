@@ -52,11 +52,14 @@ func attach(cam: Camera3D = null) -> Camera3D:
 ## (V6.2's order). In one part the captain wrote over the close-ups, which then circled half-way between him and the foe.
 class _Late extends Node:
 	var cam: Node
-	func _process(dt: float) -> void: cam._late(dt)
+	func _process(dt: float) -> void:
+		if get_tree().paused: cam._late_paused(dt)
+		else: cam._late(dt)
 
 func _ready() -> void:
 	var l := _Late.new(); l.name = "CamLate"; l.cam = self
 	l.process_priority = 150   # after the keep's view (100)
+	l.process_mode = Node.PROCESS_MODE_ALWAYS   # (a tower's menu stops time, and the view must still go to the tower)
 	add_child(l)
 
 func _live() -> bool: return not manual and camera != null and is_instance_valid(camera)
@@ -72,8 +75,19 @@ func _process(dt: float) -> void:
 func _late(dt: float) -> void:
 	if not _live(): return
 	update_glide(dt)
+	_base = camera.transform; _base_fov = camera.fov
 	update_show(dt)
 	apply_shake(dt)
+
+## A tower's menu or cards are up and time stands still: nobody else moves the camera, so the close-up runs on alone, over the view it
+## left from (else the lerp would start from its own last frame). Any other close-up waits with the world, as before.
+var _base := Transform3D(); var _base_fov := 42.0
+func _late_paused(dt: float) -> void:
+	if not _live() or show == null or not show.get("menu", false) or mode == "fly": return
+	_shk = Vector3.ZERO
+	camera.transform = _base; camera.fov = _base_fov
+	update_show(minf(dt / maxf(0.01, Engine.time_scale), 0.05))   # (the clock of the menu, not of the game's speed)
+	World.view_moved()
 
 func _physics_process(_dt: float) -> void:
 	if _live(): unshake()   # a step's shots go where you aim, not where the last frame's shake pointed
@@ -214,9 +228,14 @@ func update_glide(dt: float) -> void:
 		glide = null; return
 	var e := 1.0 - pow(1.0 - k, 3.0)
 	var P := camera.position; var Q := camera.quaternion
-	camera.position = (g.a as Vector3).lerp(P, e) + Vector3(0, sin(k * PI) * g.arc, 0)
+	camera.position = _over_land((g.a as Vector3).lerp(P, e) + Vector3(0, sin(k * PI) * g.arc, 0))
 	camera.quaternion = (g.qa as Quaternion).slerp(Q, e)
 	camera.fov = lerpf(g.fov, camera.fov, e)
+
+## neither a glide's straight way nor a hard knock takes the eye under a hill
+func _over_land(p: Vector3) -> Vector3:
+	if World.built_ok: p.y = maxf(p.y, World.height(p.x, p.z) + 0.4)
+	return p
 
 func fly_to(from_pos: Vector3, from_look: Vector3, to_pos: Vector3, to_look: Vector3, dur: float, on_done := Callable(), arc := 6.0) -> void:
 	fly = {"a": from_pos, "al": from_look, "b": to_pos, "bl": to_look, "t": 0.0, "dur": dur, "on_done": on_done, "arc": arc, "fov_a": camera.fov, "fov_b": null}
@@ -248,11 +267,107 @@ func show_tower(t) -> void:
 	show = {"t": t, "k": show.k if show != null else 0.0, "dir": 1, "a": show.a if same else atan2(c.x - t.x, c.z - t.z),
 		"r": 10.0 + h * 1.6, "cy": t.y + h * 1.15 + 3.0, "ly": t.y + h * 0.5, "fov": 46.0, "spin": 0.42, "form": true}
 
-## the same glide-in-and-circle on any spot: o = {x, y, z, r, cy, ly, fov, spin, center, in_s}
+## the same close-up behind a tower's own menu: quicker, on a side nothing stands in front of, swaying instead of circling, and with the
+## tower in the middle of what the menu leaves free. free(): the share of the screen's width left of the menu
+const THE_CASTLE := {"castle": true, "x": 0.0, "y": 0.0, "z": 0.0}   # (the castle as something show_menu can show)
+func show_menu(t, free: Callable) -> void:
+	var was: bool = show != null and is_same(show.t, t) and show.get("menu", false)
+	if was: show.dir = 1; show.hold = 0.0; show.free = free; return
+	show_tower(t)
+	var f := _frame_of(t)
+	show.merge({"menu": true, "free": free, "r": f.x, "cy": f.y, "ly": f.z, "in_s": 0.6, "spin": 0.0, "sway": 0.0, "ox": 0.0, "side": 1.0}, true)
+	show.a = _clear_side(t, show.a, f.x, f.y, f.z); show.a0 = show.a
+	Castle._clear_view()   # (what steps aside for the captain on the castle's wall stands again)
+
+func menu_shown() -> bool: return show != null and show.get("menu", false) and show.dir > 0
+func end_menu() -> void: if menu_shown(): show.dir = -1; show.hold = 0.0
+
+## how far off, how high and at what height to look, so the whole tower is in view: x = distance, y = the eye's height, z = the point looked at
+func _frame_of(t) -> Vector3:
+	if t is Dictionary:
+		var ch := maxf(8.0, float(Castle.top)); var cy := float(Castle.y)
+		var cr := maxf(Castle.outer_r() * 3.7, ch * 1.6) + 6.0
+		return Vector3(cr, cy + ch * 0.45 + cr * 0.42, cy + ch * 0.42)
+	var h := clampf(t.tall(), 5.0, 26.0) if t is Tower else 8.0
+	return Vector3(9.0 + h * 1.35, t.y + h * 0.75 + 3.0, t.y + h * 0.5)
+
+## the angle nearest to a from which nothing hides the tower: not the castle, another tower or a hill
+func _clear_side(t, a: float, r: float, cy: float, ly: float) -> float:
+	var best := a; var least := INF
+	for i in 24:
+		var b := a + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 24.0
+		var bad := 0.0
+		for sw in [-0.3, 0.0, 0.3]: bad += _hidden(t, b + sw, r, cy, ly)
+		if bad <= 0.0: return b
+		if bad < least: least = bad; best = b
+	return best
+
+func _hidden(t, a: float, r: float, cy: float, ly: float) -> float:
+	var p := Vector2(t.x, t.z); var d := Vector2(sin(a), cos(a)); var bad := 0.0
+	var gap := func(c: Vector2) -> float: return (p + d * clampf((c - p).dot(d), 0.0, r)).distance_to(c)
+	if t is Dictionary: pass   # (nothing but a hill hides the castle)
+	elif gap.call(Vector2.ZERO) < Castle.outer_r() + 1.0 and p.length() > Castle.outer_r() + 1.0: bad += 2.0
+	if not t is Dictionary: for o in Towers.list: if not is_same(o, t) and gap.call(Vector2(o.x, o.z)) < 4.5: bad += 1.0
+	if World.built_ok:
+		for i in range(1, 6):
+			var q := p + d * r * i / 5.0
+			if World.height(q.x, q.y) > lerpf(ly, cy, i / 5.0) - 0.5: bad += 1.0; break
+	return bad
+
+## the same glide-in-and-circle on any spot: o = {x, y, z, r, cy, ly, fov, spin, center, in_s; secs = how long it circles, off = an angle it stays
+## off (somebody stands there)}. With secs the circle starts and turns so that the castle, a tower, a hill, a boulder or a house never gets in between
 func show_spot(o: Dictionary) -> void:
 	var c := camera.position
-	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": o.get("a", atan2(c.x - o.x, c.z - o.z)),
-		"r": o.r, "cy": o.cy, "ly": o.ly, "fov": o.get("fov", 42.0), "spin": o.get("spin", 0.24), "center": o.get("center", false), "in_s": o.get("in_s", 0.9), "form": true}
+	var a: float = o.get("a", atan2(c.x - o.x, c.z - o.z)); var spin: float = o.get("spin", 0.24); var cy: float = o.cy
+	if o.has("secs"):
+		var f := _clear_arc(o, a, spin); a = f[0]; spin = f[1]; cy = f[2]
+	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": a, "spot": o.has("secs"),
+		"r": o.r, "cy": cy, "ly": o.ly, "fov": o.get("fov", 42.0), "spin": spin, "center": o.get("center", false), "in_s": o.get("in_s", 0.9), "form": true}
+	if show.spot and _through(c, Vector3(o.x + sin(a) * o.r, cy, o.z + cos(a) * o.r)): show.k = 1.0   # (a cut: a glide would go through the castle)
+
+## the start nearest to a, the turn and the eye's height that keep the view on o free for all of o.secs: [a, spin, cy]
+func _clear_arc(o: Dictionary, a: float, spin: float) -> Array:
+	var best := [a, spin, o.cy]; var least := INF
+	for k: float in [1.0, 0.5, 0.2]:
+		for i in 24:
+			var b := a + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 24.0
+			for sg: float in [1.0, -1.0]:
+				var bad := 0.0; var up: float = o.cy
+				for j in 6:
+					var h := _spot_hidden(o, b + spin * sg * k * o.secs * j / 5.0)
+					bad += h.x; up = maxf(up, h.y)
+					if bad >= least: break
+				if bad < least: least = bad; best = [b, spin * sg * k, up]
+				if bad <= 0.0: return best
+	return best
+
+## x = how much stands between the spot and an eye at this angle, y = how high that eye must be to look over the castle's outer ring
+func _spot_hidden(o: Dictionary, a: float) -> Vector2:
+	var p := Vector2(o.x, o.z); var d := Vector2(sin(a), cos(a)); var r: float = o.r; var bad := 0.0; var up: float = o.cy
+	if o.has("off") and absf(angle_difference(a, o.off)) < 0.7: bad += 3.0
+	var R: float = Castle.outer_r(); var l := p.length()
+	var near := clampf(-p.dot(d), 0.0, r)   # (where the line of sight comes nearest to the castle's middle)
+	if (p + d * near).length() < minf(R + 1.0, l - 0.3): bad += 4.0
+	elif (Castle.asc("gun") > 0 or Castle.asc("turret") > 0) and (p + d * near).length() < minf(R + 4.0, l - 0.3): bad += 2.0   # (the wall's guns reach out that far)
+	if l < R + 0.6:   # he stands between the wall and the ring: over it
+		var pd := p.dot(d); var out := -pd + sqrt(maxf(0.0, pd * pd - l * l + (R + 0.6) * (R + 0.6)))
+		if out < r: up = clampf(o.ly + (float(Castle.y) + 3.4 - o.ly) * r / maxf(0.5, out), up, maxf(up, o.ly + r * 1.2))
+	for t in Towers.list:
+		var q := Vector2(t.x, t.z); var g := clampf((q - p).dot(d), 0.0, r)
+		if g > 1.5 and (p + d * g).distance_to(q) < 3.6 and lerpf(o.ly, up, g / r) < t.y + 7.0: bad += 2.0
+	if World.built_ok:
+		for i in range(1, 6):
+			var q := p + d * r * i / 5.0
+			if World.height(q.x, q.y) > lerpf(o.ly, up, i / 5.0) - 0.3: bad += 1.0; break
+		if World.get("solids") != null and World.solids.cam_back(p.x, o.ly, p.y, d.x, d.y, r, (up - o.ly) / r) < r: bad += 1.0
+	return Vector2(bad, up)
+
+## does the straight way from a to b lead through the castle?
+func _through(a: Vector3, b: Vector3) -> bool:
+	var p := Vector2(a.x, a.z); var d := Vector2(b.x, b.z) - p; var l := d.length()
+	if l < 0.5: return false
+	var k := clampf(-p.dot(d) / (l * l), 0.0, 1.0)
+	return (p + d * k).length() < Castle.wall_r() + 0.5 and lerpf(a.y, b.y, k) < float(Castle.y) + float(Castle.top)
 
 func end_show() -> void:
 	if show != null: show.dir = -1
@@ -267,17 +382,32 @@ func update_show(dt: float) -> void:
 	if s == null: return
 	if s.get("hold", 0.0) > 0.0 and s.dir > 0:
 		s.hold -= dt
+		s.held = s.get("held", 0.0) + dt
+		if s.t is Dictionary and s.t.has("castle") and s.held > 1.0 and (Input.is_anything_pressed()): s.hold = 0.0   # (he wants to go on)
 		if s.hold <= 0.0: s.dir = -1
 	s.k = clampf(s.k + dt * s.dir / (s.get("in_s", 0.9) if s.dir > 0 else 0.55), 0.0, 1.0)
+	if s.get("menu", false) and s.t is Tower: s.t.show_whole(s.dir > 0 or s.k > 0.5)
+	if s.dir < 0 and s.get("spot", false) and s.k > 0.0 and _through(camera.position, Vector3(s.t.x + sin(s.a) * s.r, s.cy, s.t.z + cos(s.a) * s.r)): s.k = 0.0   # (and a cut back)
 	if s.dir < 0 and s.k <= 0.0:
 		show = null; return
 	s.a += dt * s.get("spin", 0.42)
+	if s.get("menu", false):
+		if s.k >= 1.0: s.sway += dt
+		s.a = s.a0 + sin(s.sway * 0.35) * 0.3
+		var f := _frame_of(s.t)   # (it may have grown a new form meanwhile)
+		s.r = _damp(s.r, f.x, 4.0, dt); s.cy = _damp(s.cy, f.y, 4.0, dt); s.ly = _damp(s.ly, f.z, 4.0, dt)
 	var t = s.t
 	var px: float = t.x + sin(s.a) * s.r; var pz: float = t.z + cos(s.a) * s.r
 	var o := Transform3D(Basis(), Vector3(px, maxf(s.cy, (World.height(px, pz) if World.built_ok else 0.0) + 2.5), pz))
 	o = o.looking_at(Vector3(t.x, s.ly, t.z), Vector3.UP)
 	# look a little below the tower so it sits in the upper half, clear of the cards
-	if not s.get("center", false):
+	if s.get("menu", false):   # beside the menu; in the middle of the screen again while it rebuilds itself, once the menu is gone
+		var open: bool = s.dir > 0 and s.get("hold", 0.0) <= 0.0
+		if open: s.ox = 1.0 - clampf(float(s.free.call()), 0.2, 1.0)
+		if s.dir > 0: s.side = move_toward(s.side, 1.0 if open else 0.0, dt / 0.35)
+		var v := camera.get_viewport().get_visible_rect().size
+		o.basis = o.basis * Basis(Vector3.UP, -atan(s.ox * smoothstep(0.0, 1.0, s.side) * tan(s.fov * DEG / 2.0) * v.x / maxf(1.0, v.y)))
+	elif not s.get("center", false):
 		o.basis = o.basis * Basis(Vector3.RIGHT, -atan(0.3 * tan(s.fov * DEG / 2.0)))
 	var e := _in_out_cubic(s.k)
 	camera.position = camera.position.lerp(o.origin, e)
@@ -327,6 +457,7 @@ func apply_shake(dt: float) -> void:
 		o.z += sin(shake_t * 2.1 + 2.0) * a * 0.25
 		shake_amp = maxf(0.0, shake_amp - dt * 2.4)
 	if o != Vector3.ZERO:
+		o = _over_land(camera.position + o) - camera.position
 		camera.position += o
 		_shk = o
 

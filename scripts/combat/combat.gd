@@ -666,27 +666,40 @@ func _rock_hit(x: float, y: float, z: float) -> bool:
 		if dx * dx + dz * dz < r[2] * r[2] and y < float(r[3]): return true
 	return false
 
+## s flown since this shot's last puff (its own table: the native shots have no field for it)
+var _puff_at := {}
+func _since_puff(p: Object) -> float:
+	var i := p.get_instance_id(); var last: float = _puff_at.get(i, 0.0); _puff_at[i] = p.ttl
+	return p.ttl - last if last <= p.ttl else p.ttl   # (a shot out of the pool starts anew)
+
 ## V6.2's projectile trails (every 0.03 s)
 func _trail(p: Object) -> void:
 	var F: Variant = KsU.node("FX")
 	if F == null: return
+	var own: bool = p.manual and F.get("pri") != null
+	if own: F.pri += 1   # (what he fires himself: thinned out for speed, its smoke had holes)
 	match str(p.trail):
 		"fire":
 			var sz: float = 0.5 * p.scl
 			F.lick(p.x, p.y - sz * 0.3, p.z, sz, 0.22 + randf() * 0.1, 1, -p.vx * 0.15, -0.6, -p.vz * 0.15)
 			if randf() < 0.5: F.lick(p.x, p.y - sz * 0.3, p.z, sz * 0.7, 0.3, 0.8, -p.vx * 0.3, -0.6, -p.vz * 0.3)
 		"own_rocket", "own_smoke":
-			var rk: bool = p.trail == "own_rocket"; var g: float = 0.15 + 0.85 * smoothstep(0.0, 9.0, p.ttl * p.speed)
+			var rk: bool = p.trail == "own_rocket"; var far: float = p.ttl * p.speed; var gone := _since_puff(p)
+			var n := clampi(ceili(gone * p.speed / 0.3), 1, 8)   # puffs all along the way since the last turn: one line, without gaps
 			if rk: F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.35, 0.05, [4, 1.6, 0.4], 0.9)
-			for q in 2:   # two puffs a turn: they close up into one line
-				F.alpha.add(p.x - p.vx * 0.015 * q, p.y - p.vy * 0.015 * q, p.z - p.vz * 0.015 * q, 0, 0.35, 0, (0.75 if rk else 0.85) * (0.4 + 0.6 * g), 0.18 * g, 0.62 * g, [0.55, 0.53, 0.5], 0.4, null, 0, 1, 0, randf() * 6, 1)
+			for q in n:
+				var b := gone * q / n; var g := 0.15 + 0.85 * smoothstep(0.0, 9.0, far - b * p.speed)
+				F.alpha.add(p.x - p.vx * b, p.y - p.vy * b, p.z - p.vz * b, 0, 0.35, 0, (0.75 if rk else 0.85) * (0.4 + 0.6 * g), 0.18 * g, 0.62 * g, [0.55, 0.53, 0.5], 0.4, null, 0, 1, 0, randf() * 6, 1)
 		"smoke": F.alpha.add(p.x, p.y, p.z, 0, 0.4, 0, 0.8, 0.15, 0.6, [0.5, 0.48, 0.46], 0.35, null, 0, 1, 0, randf() * 6, 1)
 		"krocket":
 			var l := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var bx: float = p.x - p.vx / l * 1.3; var by: float = p.y - p.vy / l * 1.3; var bz: float = p.z - p.vz / l * 1.3
 			F.add.add(bx, by, bz, -p.vx * 0.08, -p.vy * 0.08, -p.vz * 0.08, 0.16, 0.9, 0.2, [5, 2.2, 0.5], 1)
 			F.add.add(bx, by, bz, 0, 0, 0, 0.1, 0.5, 0.1, [6, 5, 3], 1)
-			var g: float = 0.15 + 0.85 * smoothstep(0.0, 0.2, p.ttl)   # the smoke grows out of a fine point where it was fired, and that end is gone first
-			F.alpha.add(bx, by, bz, (randf() - 0.5) * 0.8 * g, 0.5, (randf() - 0.5) * 0.8 * g, 0.7 + 0.9 * g, 0.5 * g, 1.9 * g, [0.62, 0.6, 0.58], 0.42, null, 0, 1, 0, randf() * 6, 1)
+			var gone := _since_puff(p)
+			var n := clampi(ceili(gone * l / (0.5 if p.ttl < 0.2 else 0.8)), 1, 6)   # the smoke grows out of a fine point where it was fired, and that end is gone first
+			for q in n:
+				var b := gone * q / n; var g := 0.15 + 0.85 * smoothstep(0.0, 0.2, p.ttl - b)
+				F.alpha.add(bx - p.vx * b, by - p.vy * b, bz - p.vz * b, (randf() - 0.5) * 0.8 * g, 0.5, (randf() - 0.5) * 0.8 * g, 0.7 + 0.9 * g, 0.5 * g, 1.9 * g, [0.62, 0.6, 0.58], 0.42, null, 0, 1, 0, randf() * 6, 1)
 		"rocket":
 			F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.35, 0.05, [4, 1.6, 0.4], 0.9)
 			F.alpha.add(p.x, p.y, p.z, 0, 0.3, 0, 0.7, 0.12, 0.5, [0.55, 0.53, 0.5], 0.3, null, 0, 1, 0, randf() * 6, 1)
@@ -695,6 +708,7 @@ func _trail(p: Object) -> void:
 		"void": F.add.add(p.x, p.y, p.z, (randf() - 0.5) * 0.6, (randf() - 0.5) * 0.6, (randf() - 0.5) * 0.6, 0.35, 0.34, 0.04, [1.6, 0.35, 3], 0.7)
 		"blood": F.add.add(p.x, p.y, p.z, 0, -1.2, 0, 0.4, 0.16, 0.04, [3, 0.12, 0.15], 0.8)
 		"zap": F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.2, 0.25, 0.05, [1, 2, 4], 0.8)
+	if own: F.pri -= 1
 
 ## V6.2 `src && src.form ? Ground.pow(src) : d`
 func _gp(src: Variant, d: float) -> float:
@@ -1245,8 +1259,22 @@ func _mesh_for(k: String) -> Dictionary:
 		if src: src.free()
 	return M
 
+## a rocket, bomb or shell he fires from the eye: a metre before it, it filled half the view. It leaves about as wide as the barrel's mouth and is
+## itself 6 m from the eye (set where it is drawn, so it is right between two steps too)
+var _leaving := []   # [shot, its own size, age, the muzzle]
+func leave_small(p: Object, from: Vector3) -> void: _leaving.append([p, float(p.scl), 0.0, from])
+func _leave_step() -> void:
+	for i in range(_leaving.size() - 1, -1, -1):
+		var q: Array = _leaving[i]; var p: Object = q[0]
+		if not is_instance_valid(p) or not p.alive or p.ttl < q[2]: _leaving.remove_at(i); continue   # (gone, or already another shot)
+		q[2] = p.ttl
+		var k := clampf((Vector3(p.x, p.y, p.z).distance_to(q[3]) + 0.9) / 6.0, 0.15, 1.0)
+		p.scl = q[1] * k
+		if k >= 1.0: _leaving.remove_at(i)
+
 func render() -> void:
 	if not is_inside_tree(): return
+	if not _leaving.is_empty(): _leave_step()
 	if _shots_nat() and KsU.node("FX") and KsU.node("FX").get("_nf"): _ns.draw(); return
 	for k in _mm: _mm[k].n = 0
 	var F: Variant = KsU.node("FX")
