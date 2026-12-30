@@ -2014,8 +2014,8 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
   for half a second, then ram: 22% of his health, answerable by dodge, guard or parry. Off the road a foe stands at `em_x/em_z` with `em_t` 0 and `em_d` 1e6 (a split child's burst place), which
   the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life).
 - Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.
-- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without): realm 3 wave 22, left to towers 44% / 2% of the castle lost, with overdrive 13% / 0%;
-  wave 34, 43% against 3%. On foot 12-56%, his health down 0-100%. Realm 1 waves 9 and 14: 38-42%. Cost 0.12 ms a step, worst 1.3 ms.
+- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without), realm 3 wave 34, five seeds: left to the towers 33-67% of the castle lost to the swarm, with overdrive 3-30%;
+  one long run still lost 66% with it. Wave 22: 2-44% against 0-13%. On foot 12-56%, his health down 0-100%. Realm 1 waves 9 and 14: 38-42%. Cost 0.12 ms a step, worst 1.3 ms. Side by side with the version before (surge_step, best of 5): 9.0 against 9.1 ms a step.
 - Tests: `tests/swarm_test.gd` (SWARM PASS; `--out=DIR` pictures).
 
 ## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
