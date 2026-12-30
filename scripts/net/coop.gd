@@ -407,6 +407,7 @@ func _fits(what: String, d: Variant) -> bool:
 			match d[0]:
 				"raise", "upgrade", "reset", "mode": return A.size() == 2 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size() and A[1] is String
 				"enhance", "repair", "god": return A.size() == 1 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size()
+				"od": return A.size() == 1 and _num(A[0])
 				"spend": return A.size() == 1 and _num(A[0])
 				"dare": return A.size() == 3 and A[0] is String and A[1] is int and A[2] is int
 			return d[0] in ["drum", "walls"]
@@ -483,6 +484,7 @@ func _do(what: String, a: Array) -> void:
 		"reset": if t != null and not taken(t) and t != Possess.active: UI.tw.reset_tower(t, a[1])
 		"mode": if t != null and a[1] in UI.tw.TARGET_MODES: t.mode = str(a[1]); t.mode_set = true; t.target = null
 		"dare": Game.dares.step_of(a[0], a[1], a[2])
+		"od": if Game.swarm: Game.swarm.od_friend = Battle.total_time + clampf(a[0], 0.0, 30.0)
 		"spend": Loot.gold = maxf(0.0, Loot.gold - maxf(0.0, a[0]))
 	_rec_t = 0.0
 

@@ -3,7 +3,7 @@ extends SceneTree
 ## towers as that wave would have them stand on the plots, and the captain either fires his weapon at the foe nearest the castle or sits in his strongest tower,
 ## aims well and lets go of its overcharge. Prints, for each wave: foes sent, most alive, most within 12 m of the wall, castle and captain at their lowest.
 ## godot --headless --path . --fixed-fps 60 --script tests/danger_play.gd -- [--realm=3 --wave=22 --n=4 --siege=6 --seed=1] [--line=bow --wlv=22 --clv=21] [--enh=3 --towers=8]
-##   [--out=22: he starts on a road, that many m from the wall] [--seat: in a tower] [--od: with its overcharge] [--idle: he does nothing] [--swarm=0: without Game.swarm] [--nohunt] [--ends=150 --n=1: ENDS PASS if the wave is over by then]
+##   [--out=22: he starts on a road, that many m from the wall] [--seat: in a tower] [--od: with its overcharge] [--dodge: he rolls away from two rushes in three] [--idle: he does nothing] [--swarm=0: without Game.swarm] [--nohunt] [--ends=150 --n=1: ENDS PASS if the wave is over by then]
 ##   [--k=1: how strong the first swarm is]
 const DT := 1.0 / 30.0
 var o := {"realm": "3", "wave": "22", "n": "4", "siege": "6", "seed": "1", "line": "bow", "wlv": "22", "clv": "21", "enh": "3", "towers": "8"}
@@ -84,6 +84,15 @@ func _init() -> void:
 				I.atk = d.length() < 45.0 and absf(wrapf(face - want, -PI, PI)) < 0.25
 				if d.length() > 40.0: I.move = Vector2(0, 1)
 				elif d.length() < 9.0: I.move = Vector2(0.6, -1)   # he backs off and strafes, as a player does
+			I.dodge_hit = false
+			if o.has("dodge"):   # two rushes in three he sees coming, and rolls aside; held by a crowd, he rolls out
+				if C.block.held.size() >= 6 and fmod(t, 1.0) < DT: I.dodge_hit = true; I.move = Vector2(0, -1)
+				for e in G.swarm.hunters:
+					var h: Dictionary = G.swarm.hunters[e]
+					if h.get("rush", 0.0) > G.swarm.RUSH[3] and Vector2(e.x - C.x, e.z - C.z).length() < 4.5 and not h.has("seen"):
+						h.seen = true
+						if randf() < 0.67: I.dodge_hit = true; I.move = Vector2(1 if randf() < 0.5 else -1, 0)
+					elif h.get("rush", 0.0) <= G.swarm.RUSH[3]: h.erase("seen")
 			C.step(DT, DT)
 		var h0 := 0.0
 		var u := Time.get_ticks_usec(); G.step_sim(DT); us.append((Time.get_ticks_usec() - u) / 1000.0); t += DT
