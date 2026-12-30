@@ -1,4 +1,4 @@
-// Rocket Troopers: six iron-hooped launch tubes in a cranked cradle, a fat red rocket grinning out of each; spare rockets in a crate at its feet.
+// Rocket Troopers: six iron-hooped launch tubes in a cranked cradle, a fat red rocket with a barbed steel nose in each; spare rockets in a crate at its feet.
 (c, TW) => {
   HD.tol *= 1.7; const { M, head: B, out } = c, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2;
   const tube = own('#4c4f2a', 0.55, 0.35, 0, 'metal'), tubeD = own('#3a3c22', 0.6, 0.35, 0, 'metal'), red = own('#a3281a', 0.42, 0.1, 0, 'plain'), cream = own('#d8c49a', 0.6, 0, 0, 'plain'), gm = own('#33302e', 0.38, 0.9, 0, 'metal'), black = own('#070505', 0.95, 0, 0, 'plain');
@@ -7,9 +7,9 @@
   // the carriage: two cheeks, a toothed quadrant and its hand wheel
   for (const s of [-1, 1]) { T.cheek(s * 0.36, [[-0.32, 0.3], [0.32, 0.3], [0.24, 0.62], [0.12, 1.08], [0.05, 1.2], [-0.12, 1.2], [-0.18, 1.08], [-0.24, 0.62]], 0.09, gm, K.brass); B.mat(K.brass); B.push().t(s * 0.43, 1.08, -0.03).rz(H2); B.revolve(HD.fillet([[0, -0.05], [0.12, -0.05], [0.12, 0.05], [0, 0.05]], 0.015), 18, { angle: 45 }); B.pop(); }
   B.mat(gm); T.box(0, 0.5, 0, 0.66, 0.1, 0.2, 0.02); K.tgear(0.5, 0.62, 0.0, 0.19, 'x', 0.7, K.brass, 0.06); K.tgear(0.5, 0.86, 0.12, 0.09, 'x', -1.4, K.rust, 0.06, false); B.mat(K.steel); B.push().t(-0.5, 0.72, 0).rz(H2).torus(0.17, 0.02).pop(); for (let i = 0; i < 2; i++) { B.push().t(-0.5, 0.72, 0).rx(i * H2); B.cyl(0.013, 0.013, 0.33, 6); B.pop(); } B.push().t(-0.45, 0.72, 0).rz(H2).cyl(0.04, 0.04, 0.12, 10).pop();
-  // one rocket along +z, its nose at z = 0: ogive warhead with a shark's grin, brass tip, cream band
+  // one rocket along +z, its nose at z = 0: ogive warhead, barbs, brass tip, cream band
   const rocket = (len, face) => { B.push().rx(H2); B.mat(red); B.revolve([[0.105, -0.3], [0.112, -0.24], [0.112, -0.16], [0.095, -0.07], [0.058, 0.02], [0.03, 0.06]], 14, { open: true, angle: 60 }); B.mat(K.brass); B.revolve([[0.03, 0.058], [0.036, 0.066], [0.022, 0.1], [0, 0.125]], 10, { open: true, angle: 60 }); B.mat(cream); B.revolve([[0.108, -0.36], [0.113, -0.35], [0.113, -0.3], [0.105, -0.295]], 14, { open: true, angle: 40 }); if (len > 0.4) { B.mat(tubeD); B.revolve([[0.09, -len], [0.1, -0.36]], 12, { open: true }); B.mat(K.dark); B.revolve([[0.05, -len + 0.02], [0.085, -len - 0.06], [0.09, -len]], 12, { open: true, angle: 40 }); } B.pop();
-    if (face) for (const s of [-1, 1]) { B.mat(cream); B.push().t(s * 0.055, 0.05, -0.075).rz(s * 0.55).s(1.35, 0.75, 0.8).sphere(0.036).pop(); B.mat(black); B.push().t(s * 0.05, 0.053, -0.045).sphere(0.014).pop(); }
+    if (face) { B.mat(K.steel); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5, q = (r, z) => [Math.cos(a) * r, Math.sin(a) * r, z]; B.sweep([q(0.02, 0.16), q(0.05, 0.08), q(0.1, 0.0), q(0.15, -0.07)], [0.012, 0.022, 0.018, 0.002], { sub: 2, n: 5 }); } }
     if (len > 0.4) { B.mat(red); for (let i = 0; i < 4; i++) { B.push().rz(i * H2 + 0.78); B.surf([[[0.09, 0.008, -len + 0.22], [0.09, -0.008, -len + 0.22]], [[0.2, 0.006, -len + 0.05], [0.2, -0.006, -len + 0.05]], [[0.2, 0.006, -len - 0.05], [0.2, -0.006, -len - 0.05]], [[0.09, 0.008, -len], [0.09, -0.008, -len]]], { close: true, two: true, angle: 25 }); B.pop(); } } };
   // the rack, tilted up at the sky
   B.push().t(0, 1.4, 0.02).rx(-0.6);

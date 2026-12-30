@@ -10,7 +10,6 @@
   for (let i = 0; i < 26; i++) { const r = 0.68 * Math.sqrt((i + 0.5) / 26), a = i * 2.4; B.mat(i % 4 === 1 ? own('#ff7a1c', 0.6, 0, 0.9, 'plain') : own('#1c1410', 0.9, 0, 0, 'plain')); B.push().t(Math.sin(a) * r, 0.58 + (0.7 - r) * 0.09, Math.cos(a) * r).ry(i).rz(i * 1.7); TW.shapes(B).slab(0.15, 0.1, 0.13, 0.035); B.pop(); }
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.5; B.push().t(Math.sin(a) * 0.45, 0.58, Math.cos(a) * 0.45); S.blaze(0.34, 0.1, 2, S.FIRE.slice(1), { seed: i + 2 }); B.pop(); }
   // the fire itself: a white-gold heart, tongues winding up round it, an outer ring licking the other way
-  G.mat(own('#ffe9a8', 0.5, 0, 1.5, 'plain')); G.push().t(0, -0.04, 0).s(1, 1.25, 1).sphere(0.2).pop();
   G.spin(0, 0, 0, 0, 1, 0, 0, 1.6); G.push().t(0, -0.36, 0); F.blaze(1.1, 0.3, 5, F.FIRE.slice(0, 3), { seed: 4, w: 0.5 }); G.pop();
   G.spin(0, 0, 0, 0, 1, 0, 0, -0.9); G.push().t(0, -0.42, 0); F.blaze(0.95, 0.46, 7, F.FIRE, { seed: 9, w: 0.32, twist: -1.0 }); G.pop();
   // the ring of nozzles: little flared bells on a gilt band, each breathing a flame out and round

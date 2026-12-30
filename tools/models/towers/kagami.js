@@ -1,8 +1,8 @@
-// Abyssal Eye: no eye at all but what takes its place: a black star caught in an iris of nine shutter blades, violet fire pouring round their edges, held in
+// Abyssal Eye: no eye at all but what takes its place: a drill of five twisted black blades thrust out through an iris of nine shutter blades, violet fire pouring round their edges, held in
 // a heavy ring with hooks standing off it; iron ribs clasp it from behind and trail their roots.
 (c, TW) => {
   const { M, head: B, gun: G, out } = c, X = window.__ks.B16, K = X.towerKit(B, M, c.tier >= 4), L = X.towerKit(G, M, c.tier >= 4), S = TW.files.spirit(TW, B, K), F = TW.files.spirit(TW, G, L), Z = TW.files._war(TW, G, L), H2 = Math.PI / 2, TAU = Math.PI * 2, own = TW.own, glow = (k, d = 1) => TW.like(M.glow, { e: M.glow[3] * k, k: d });
-  Z.iris(0.84, 9, glow(0.55), { hole: 0.3, w: 0.42 }); G.mat(own('#050208', 0.2, 0.2, 0, 'plain')); G.push().t(0, 0, 0.08).sphere(0.27).pop(); G.mat(glow(0.9)); G.push().t(0, 0, 0.1).rx(H2).torus(0.3, 0.022).pop();
+  Z.iris(0.84, 9, glow(0.55), { hole: 0.3, w: 0.42 }); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, q = (r, d, z) => [Math.cos(a + d) * r, Math.sin(a + d) * r, z]; Z.blade([q(0.3, 0, -0.02), q(0.26, 0.5, 0.2), q(0.13, 1.1, 0.42), q(0.01, 1.7, 0.72)], 0.2, [0, 0, 1], { m: L.dark, th: 0.07, base: 1 }); }
   // a second, turning ring of teeth, and long hooks off the rim, longest at the top
   G.spin(0, 0, 0, 0, 0, 1, 0, 0.7); G.mat(L.dark); G.push().t(0, 0, -0.16).rx(H2).gearRing(1.08, 0.9, 24, 0.08, 0.1).pop(); G.nospin();
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, up = 0.5 + 0.5 * Math.sin(a), l = 0.3 + 0.42 * up, q = (r, d, z) => [Math.cos(a + d) * r, Math.sin(a + d) * r, z]; Z.blade([q(0.94, 0, -0.02), q(0.94 + l * 0.45, 0.05, 0.02), q(0.94 + l * 0.85, 0.17, 0.12), q(0.94 + l, 0.32, 0.3)], 0.2, [0, 0, 1], { th: 0.06 }); }

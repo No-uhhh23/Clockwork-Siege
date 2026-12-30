@@ -1,5 +1,4 @@
-// Snipers: a braced lookout on tall legs. A long rifle rests on its rail, its glass eye shining; a cloth screen hides the marksman, a clockwork
-// hawk keeps watch from its perch.
+// Snipers: a braced lookout on tall legs. A long rifle rests on its rail, its glass eye shining; a cloth screen hides the marksman.
 (c, TW) => {
   HD.tol *= 1.6; const { M, head: B, out } = c, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2, gm = own('#33302e', 0.36, 0.9, 0, 'metal'), glass = own('#8ac8ff', 0.2, 0, 1.6, 'plain');
   Q.deck(2.0, 0.0, 9); Q.bags({ r: 0.95, n: 11, y: 0.14, seed: 14, holes: [2, 6] });
@@ -20,9 +19,8 @@
   B.push().t(0, 0.045, 0); T.barrel(0.034, -0.15, 1.5, { mat: gm, band: K.brass, oct: true, flare: 1.15, bore: 0.5, bands: [0.36, 0.52], bw: 0.03, knob: false }); B.mat(gm); B.push().t(0, 0, 1.5).rx(H2); B.revolve(HD.fillet([[0.035, -0.02], [0.058, -0.01], [0.058, 0.13], [0.03, 0.14]], 0.008), 12, { open: true, angle: 40 }); B.pop(); B.mat(K.steel); B.sweep([[0.03, 0, -0.1], [0.1, 0.01, -0.12], [0.12, -0.03, -0.12]], [0.014, 0.012, 0.02], { sub: 2, n: 6 }); B.pop();
   B.push().t(0, 0.15, 0.1).rx(H2); B.mat(K.brass); B.revolve(HD.fillet([[0.03, -0.24], [0.045, -0.24], [0.045, -0.14], [0.03, -0.1], [0.03, 0.12], [0.056, 0.18], [0.06, 0.28], [0.048, 0.28]], 0.008), 14, { open: true, angle: 40 }); B.mat(glass); B.push().t(0, 0.265, 0).cyl(0.05, 0.05, 0.01, 12).pop(); B.push().t(0, -0.23, 0).cyl(0.036, 0.036, 0.01, 10).pop(); B.pop(); B.mat(gm); for (const z of [0.0, 0.18]) T.box(0, 0.1, z, 0.03, 0.09, 0.04, 0.006);
   B.mat(gm); for (const s of [-1, 1]) B.sweep([[0, 0, 0.62], [s * 0.1, -0.12, 0.64], [s * 0.15, -0.2, 0.62]], [0.016, 0.014, 0.018], { sub: 2, n: 6 }); T.lash([0, 0, 0.62], [0, 0, 1], 0.045, 3, 0.012, H.rope); B.mat(TW.like(M.cloth, { k: 0.8 })); B.push().t(0, 0, 0); T.cloth(-0.045, -0.02, 0.86, 0.2, 0.3, H2, TW.like(M.cloth, { k: 0.8 }), { torn: 0.4, out: 0.2 }); B.pop(); B.pop();
-  // the hawk on its perch
-  B.push().t(-0.5, 2.94, 0.3); B.mat(K.woodD); T.log([0, -0.3, 0], [0, 0.18, 0], 0.028, 0.024, { n: 7 }); T.log([-0.14, 0.18, 0], [0.14, 0.18, 0], 0.022, 0.022, { n: 6, end: H.end }); B.push().t(0, 0.2, 0).ry(0.25); const bz = own('#7a4f24', 0.4, 0.95, 0, 'metal'); B.mat(bz); B.sculpt([{ b: [[0, 0.17, 0], [0.095, 0.15, 0.1], [0.35, 0, 0]] }, { b: [[0, 0.33, 0.055], [0.07, 0.068, 0.075]], k: 0.05 }, { s: [[0, 0.07, -0.08], [0, -0.13, -0.17], 0.05, 0.035], k: 0.05 }], { cell: 0.03 });
-  B.mat(K.brass); B.sweep([[0, 0.335, 0.11], [0, 0.33, 0.165], [0, 0.29, 0.18]], [0.03, 0.024, 0.003], { sub: 3, n: 7 }); for (const s of [-1, 1]) { B.mat(glass); B.push().t(s * 0.048, 0.35, 0.1).sphere(0.02).pop(); for (let i = 0; i < 4; i++) { B.mat(i % 2 ? K.rust : K.brass); B.sweep([[s * 0.09, 0.25 - i * 0.03, 0.02 - i * 0.02], [s * (0.13 - i * 0.008), 0.14 - i * 0.025, -0.04 - i * 0.02], [s * (0.075 - i * 0.01), -0.06 - i * 0.02, -0.13 - i * 0.015]], [0.02, 0.045, 0.006], { sub: 3, n: 6, flat: [0.4, 1.2] }); } B.mat(K.brass); B.sweep([[s * 0.04, 0.05, 0.02], [s * 0.045, 0.0, 0.045], [s * 0.045, -0.03, 0.03]], [0.02, 0.014, 0.012], { sub: 2, n: 6 }); } B.pop(); B.pop();
+  // a rack of spare long blades
+  { const W = TW.files._war(TW, B, K); for (let i = 0; i < 3; i++) W.blade([[-0.56, 2.66, 0.1 + i * 0.14], [-0.58, 3.0, 0.1 + i * 0.14], [-0.54, 3.5 - i * 0.08, 0.12 + i * 0.14]], 0.1, [1, 0, 0], { th: 0.03, two: true }); }
   for (const s of [-1, 1]) Q.banner(s * 1.1, -1.0, 2.6, 0.48);
   out.static = true;
 }

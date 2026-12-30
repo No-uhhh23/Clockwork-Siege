@@ -1,4 +1,4 @@
-// Iga: the great star of the clan turns under a watching eye.
+// Iga: the great star of the clan turns under a caged fire.
 (k, TW) => {
   const X = window.__ksx, VP = X.VP, { M, head: B } = k, Q = TW.files.barracks_kit(TW, B, M), { K, T, H } = Q, own = TW.own, TAU = Math.PI * 2, H2 = Math.PI / 2; HD.tol *= 1.4; void [VP, T, H, own, TAU, H2, K];
   // what V6.2 sets on the tower's body stays as it was; its top is new

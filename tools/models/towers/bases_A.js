@@ -38,7 +38,7 @@
     for (const x of [-1, 1]) for (const z of [-1, 1]) { B.mat(C.nightW); T.log([x * 1.3, 0, z * 1.3], [x * 0.95, 1.5, z * 0.95], 0.13, 0.12); B.mat(C.rockD); T.boulder(x * 1.32, 0.12, z * 1.32, 0.3, 1.2, 0.7, 1, x + z * 2 + 5); }
     N.ring(4, () => { B.mat(C.nightW); T.beam([-1.15, 0.45, 1.16], [0.95, 1.4, 0.98], 0.09, 0.09); T.beam([1.15, 0.45, 1.16], [-0.95, 1.4, 0.98], 0.09, 0.09); });
     B.mat(C.nightW); T.box(0, 1.55, 0, 2.5, 0.16, 2.5, 0.02); T.box(0, 2.1, 0, 1.9, 1.1, 1.9, 0.02); T.box(0, 3.2, 0, 2.2, 1.2, 2.2, 0.02);
-    N.ring(4, (q) => { for (const [y, w] of [[2.08, 0.97], [3.3, 1.12]]) { B.push().t(0, y, w); T.boards(w * 2, 0.8, 7, C.nightW, { dir: 'v', d: 0.05, seed: q + 3 }); B.pop(); B.mat(TW.own('#d3200e', 0.6, 0, 0.9, 'plain')); for (const s of [-1, 1]) T.box(s * 0.42, y + 0.16, w + 0.02, 0.44, 0.055, 0.03, 0.008); } });
+    N.ring(4, (q) => { for (const [y, w] of [[2.08, 0.97], [3.3, 1.12]]) { B.push().t(0, y, w); T.boards(w * 2, 0.8, 7, C.nightW, { dir: 'v', d: 0.05, seed: q + 3 }); B.pop(); B.mat(TW.own('#d3200e', 0.6, 0, 0.9, 'plain')); for (const x of [-0.66, -0.33, 0, 0.33, 0.66]) T.box(x, y + 0.06, w + 0.02, 0.05, 0.42, 0.03, 0.008); } });
     T.roof(Object.assign({ ex: 1.95, tx: 1.05, y: 2.5, h: 0.42, lift: 0.34, wall: 1.0, cols: 11, rows: 4 }, R)); 
     { const Q = TW.files.barracks_kit(TW, B, N.M); for (const [x, y, z, ry, s] of [[0, 3.22, 1.2, 0, 0.42], [1.2, 3.0, 0.3, N.H2, 0.3], [-1.2, 3.2, -0.2, -N.H2, 0.36]]) { B.push().t(x, y, z).ry(ry).rx(N.H2).ry(0.4); Q.star(s); B.pop(); } }
     B.mat(H.rope); B.sweep([[0.75, 3.7, 1.35], [0.8, 2.7, 1.75], [0.72, 1.6, 1.7], [0.86, 0.1, 1.95]], 0.035, { sub: 4, n: 6 }); for (const y of [0.5, 1, 1.5, 2, 2.6]) B.push().t(0.8, y, 1.78).sphere(0.075).pop();
@@ -65,7 +65,7 @@
       B.mat(K.iron); B.sweep([[0, 2.0, 2.34], [0, 2.7, 2.42], [0, 3.3, 2.3]], [0.24, 0.3, 0.2], { sub: 3, n: 12 }); B.mat(F.trim); B.push().t(0, 3.22, 2.32).torus(0.23, 0.05).pop(); B.mat(K.dark); T.box(0, 3.5, 2.2, 0.62, 0.3, 0.44, 0.08); for (const s of [-1.5, -0.5, 0.5, 1.5]) B.sweep([[s * 0.16, 3.52, 2.34], [s * 0.18, 3.82, 2.42], [s * 0.17, 4.1, 2.28], [s * 0.16, 4.12, 2.05]], [0.09, 0.085, 0.075, 0.055], { sub: 3, n: 8 }); }, Math.PI / 4);
     // the furnace door in front, dials and pipes round the sides
     B.push().t(0, 1.12, 1.4).rx(N.H2); B.mat(K.dark); B.tube(0.52, 0.36, 0.26, 24); B.mat(C.lava); B.revolve([[0.38, 0.02], [0, 0.021]], 24, { open: true, wear: 0 }); B.pop(); B.mat(K.dark); for (const x of [-0.18, 0, 0.18]) T.box(x, 1.12, 1.5, 0.05, 0.7, 0.05, 0.01);
-    for (const s of [-1, 1]) { K.tgear(s * 1.46, 2.02, 0.1, 0.6, 'x', s * 0.45, F.trim, 0.13); K.tgear(s * 1.46, 1.3, 0.62, 0.36, 'x', -s * 0.75, F.iron, 0.12); B.mat(C.copper); B.sweep([[s * 0.5, 0.5, -1.5], [s * 0.52, 1.4, -1.62], [s * 0.9, 2.2, -1.36], [s * 0.86, 3.4, -1.3]], 0.1, { sub: 4, n: 9 }); B.push().t(s * 0.62, 2.15, 1.34).ry(s * 0.45).rx(N.H2); B.mat(F.trim); B.tube(0.23, 0.18, 0.12, 18); B.mat(C.bone); B.revolve([[0.19, 0.03], [0, 0.031]], 18, { open: true, wear: 0 }); B.pop(); }
+    for (const s of [-1, 1]) { K.tgear(s * 1.46, 2.02, 0.1, 0.6, 'x', s * 0.45, F.trim, 0.13); K.tgear(s * 1.46, 1.3, 0.62, 0.36, 'x', -s * 0.75, F.iron, 0.12); B.mat(C.copper); B.sweep([[s * 0.5, 0.5, -1.5], [s * 0.52, 1.4, -1.62], [s * 0.9, 2.2, -1.36], [s * 0.86, 3.4, -1.3]], 0.1, { sub: 4, n: 9 }); if (s > 0) B.push().t(0, 2.35, 1.38).ry(-0.45); else B.push().t(0, -9, 0); B.push().ry(s * 0.45).rx(N.H2); B.mat(F.trim); B.tube(0.23, 0.18, 0.12, 18); B.mat(C.bone); B.revolve([[0.19, 0.03], [0, 0.031]], 18, { open: true, wear: 0 }); B.pop(); B.pop(); }
     N.rev(F.iron, [[0.2, 2.6], [0.17, 4.9], [0.27, 5.0], [0.27, 5.14], [0.15, 5.14]], 14, { x: -0.3, z: -1.95, open: true }); B.mat(F.iron); K.seg([-0.3, 2.65, -1.95], [-0.3, 2.65, -1.2], 0.19, 0.19); N.deck(Y, W, { m: K.iron, beam: K.dark }); };
   // Caltrop Engine: the whole tower is one great caltrop, a hopper of iron stars at its neck
   D.tetsubishi = (N) => { const { B, T, F, K, C, S } = N, Q = TW.files.barracks_kit(TW, B, N.M); N.earth(2.6, C.sand, 0.08);
@@ -79,16 +79,16 @@
     for (const [x, y, z, s] of [[0, 1.2, 1.5, 0.2], [0.14, 0.85, 1.85, 0.2], [-0.14, 0.62, 2.0, 0.18], [0.1, 0.2, 2.45, 0.2], [-0.3, 0.2, 2.5, 0.22], [0.6, 0.2, 2.35, 0.2], [-0.9, 0.18, 2.2, 0.2], [2.3, 0.18, 0.4, 0.24], [-2.3, 0.18, -0.3, 0.24], [0.4, 0.18, -2.3, 0.24], [2.0, 0.16, -0.7, 0.18], [-2.0, 0.16, 0.7, 0.18]]) Q.caltrop(x, y, z, s, x * 7 + z);
     N.struts(2.9, Y - 0.2, 0.9, 1.62, F.beam, 0.13, [-0.9, 0.9]); N.deck(Y, W, { m: F.board }); N.rail(Y, W); };
   const A_band = (N, p, d, r, t) => { N.A.at(p, d, () => N.B.push().torus(r, t).pop()); };
-  // War Hounds: a rocky den, bars over the caves, eyes in the dark, bones at the door
+  // War Hounds: a rocky den, bars over the caves, bones at the door
   D.inugami = (N) => { const { B, T, F, C, H, K } = N; N.earth(2.6); N.rock(C.rock, 0, 2.55, (t) => 2.25 - 0.55 * t * t, { seed: 8, m2: C.rockD, amp: 0.1, rows: 7 });
     const cave = (w, h, bars) => { B.push().t(0, 0.05, 2.22); B.mat(C.black); B.push().t(0, h * 0.46, -0.1).s(w, h, 0.5).sphere(0.52).pop(); for (let i = 0; i < 7; i++) { const a = (i + 0.5) / 7 * Math.PI; B.mat(TW.dim(i % 2 ? C.rock : C.rockD, 0.95)); T.boulder(Math.cos(a) * w * 0.62, h * 0.36 + Math.sin(a) * h * 0.64, 0.02, 0.3, 1.1, 0.9, 1, i + 3); }
-      if (bars) { B.mat(F.iron); for (let i = -2; i <= 2; i++) T.box(i * w * 0.19, h * 0.45, 0.22, 0.055, h * 0.95, 0.055, 0.014); T.box(0, h * 0.5, 0.24, w, 0.08, 0.06, 0.014); } B.mat(TW.own('#ffb52a', 0.5, 0, 1.2, 'plain')); for (const s of [-1, 1]) B.push().t(s * 0.14, h * 0.42, 0.15).rz(s * 0.4).s(1.7, 0.7, 0.6).sphere(0.055).pop(); B.pop(); };
+      if (bars) { B.mat(F.iron); for (let i = -2; i <= 2; i++) T.box(i * w * 0.19, h * 0.45, 0.22, 0.055, h * 0.95, 0.055, 0.014); T.box(0, h * 0.5, 0.24, w, 0.08, 0.06, 0.014); } B.pop(); };
     cave(1.3, 1.6, false); for (const a of [N.H2, Math.PI, -N.H2]) { B.push().ry(a); cave(1.15, 1.25, true); B.pop(); }
     N.ring(4, () => { const Z = 1.52; for (let k = 0; k < 4; k++) { B.mat(TW.dim(H.wood, 0.75 + N.rnd() * 0.3)); T.log([-1.75, 2.5 + k * 0.3, Z], [1.75, 2.5 + k * 0.3, Z], 0.16, 0.16, { n: 9, end: H.end }); } // claw marks
       B.mat(H.end); for (const x of [-0.12, 0.06, 0.24]) B.sweep([[x + 0.12, 3.5, Z + 0.15], [x, 3.0, Z + 0.17], [x - 0.12, 2.6, Z + 0.15]], [0.008, 0.035, 0.006], { sub: 2, n: 4 }); });
-    // chains, bones, a skull
+    // chains and bones
     for (const s of [-1, 1]) { N.post(H.woodD, [s * 1.15, 0, 2.45], [s * 1.1, 1.0, 2.42], 0.09); N.chain(C.steel, [s * 1.1, 0.8, 2.45], [s * 1.75, 0.12, 2.35], 0.1, 0.1); }
-    B.mat(C.bone); for (const [x, z, a] of [[-0.75, 2.5, 0.4], [0.7, 2.62, -0.7], [1.95, 1.6, 1.2], [-2.0, 1.55, 2]]) { B.push().t(x, 0.17, z).ry(a); K.seg([-0.2, 0, 0], [0.2, 0, 0], 0.035, 0.035); for (const s of [-1, 1]) for (const w of [-1, 1]) K.ball(s * 0.22, 0, w * 0.045, 0.052); B.pop(); } B.push().t(-0.35, 0.22, 2.68).s(1, 0.9, 1.1).sphere(0.15).pop(); B.push().t(-0.35, 0.16, 2.82).s(0.75, 0.6, 1.2).sphere(0.1).pop();
+    B.mat(C.bone); for (const [x, z, a] of [[-0.75, 2.5, 0.4], [0.7, 2.62, -0.7], [1.95, 1.6, 1.2], [-2.0, 1.55, 2]]) { B.push().t(x, 0.17, z).ry(a); K.seg([-0.2, 0, 0], [0.2, 0, 0], 0.035, 0.035); for (const s of [-1, 1]) for (const w of [-1, 1]) K.ball(s * 0.22, 0, w * 0.045, 0.052); B.pop(); }
     N.deck(Y, W); N.rail(Y, W); };
   // Pyromancers: stepped black rock split by fire, a furnace mouth in each side
   D.enjutsu = (N) => { const { B, T, F, C, K } = N; const st = [[0, 1.05, 2.2, 2.05], [1.17, 2.05, 1.9, 1.75], [2.17, 3.0, 1.62, 1.5]];
@@ -104,12 +104,12 @@
     N.ring(4, () => { N.tesla(0, 0.42, 2.12, 4.05, 0.27); N.arc([0, 3.85, 1.75], [0.3, 2.5, 1.12], 3, 0.055, 0.2); B.mat(K.dark); B.sweep([[0.2, 0.6, 2.0], [0.32, 0.72, 1.7], [0.1, 0.8, 1.35]], 0.07, { sub: 3, n: 7 }); }, Math.PI / 4);
     N.ring(2, () => { N.arc([1.4, 4.35, 1.4], [-1.4, 4.35, 1.4], 9, 0.045, 0.24); });
     N.door(2.02, 0.85, 1.25, { y: 0.2, frame: K.iron }); N.deck(Y, W - 0.12, { round: true }); };
-  // Void Weavers: a crown of black glass torn in two, darkness burning in the gap
+  // Void Weavers: a crown of black blades torn in two, darkness burning in the gap
   D.anjutsu = (N) => { const { B, T, C, F, TAU } = N, rn = N.mulberry32(4); N.earth(2.5, C.rockD, 0.1); N.rock(C.obsid, 0, 1.2, (t) => 1.75 - 0.75 * t, { seed: 5, amp: 0.16, rows: 5, n: 20, angle: 20 });
     for (let i = 0; i < 13; i++) { const a = 0.5 + i / 13 * (TAU - 1), r = 1.35 + (i % 3) * 0.3, h = 1.7 - (i % 3) * 0.45 + rn() * 0.4; N.shard([Math.sin(a) * r, 0.05, Math.cos(a) * r], [Math.sin(a) * 0.42, 1, Math.cos(a) * 0.42], 0.24 + rn() * 0.08, h, C.obsid, i % 3 === 1 ? N.dim(C.violet, 0.75) : C.obsid); }
     B.mat(C.void); B.push().t(0, 1.98, 0).sphere(0.62).pop(); B.mat(C.violet); B.push().t(0, 1.98, 0).rx(0.35).torus(0.86, 0.045).pop(); B.push().t(0, 1.98, 0).rx(-0.5).rz(0.4).torus(1.02, 0.028).pop();
     N.ring(5, (i) => N.S.flame([[0, 1.2, 0.5], [0.1, 2.6, 0.6]], [0.13], C.violet));
-    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 1.35 + (i % 3) * 0.25; B.push().t(Math.sin(a) * r, 1.6 + (i % 4) * 0.27, Math.cos(a) * r).rz(a).rx(i); N.S.crystal(0.11, 0.36, { base: C.obsid, tip: C.violet }); B.pop(); }
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 1.35 + (i % 3) * 0.25; B.push().t(Math.sin(a) * r, 1.6 + (i % 4) * 0.27, Math.cos(a) * r).rz(a).rx(i); N.shard([0, -0.2, 0], [0, 1, 0], 0.1, 0.5, C.obsid, C.violet); B.pop(); }
     B.push().t(0, 3.75, 0).rx(Math.PI); N.rock(C.obsid, 0, 1.15, (t) => 1.72 - 1.35 * t * t, { seed: 9, amp: 0.13, rows: 5, n: 20, angle: 20 }); B.pop();
     N.ring(7, (i) => N.shard([0, 3.6, 1.1], [0, -1, 0.35 + (i % 2) * 0.3], 0.22, 1.15 - (i % 2) * 0.3, C.obsid, C.violet), 0.3); N.ring(4, () => N.chain(K_dark(N), [0, 0.75, 2.05], [0, 3.72, 1.72], 0.13), Math.PI / 4);
     N.ring(5, (i) => { B.mat(C.violet); B.sweep([[0.1, 0.18, 1.6], [-0.1, 0.13, 2.0], [0.12, 0.09, 2.4]], [0.05, 0.04, 0.01], { sub: 2, n: 4, wear: 0 }); }, 0.2); N.deck(Y, W, { m: C.obsid, beam: C.obsid, rim: K_dark(N), round: true }); };

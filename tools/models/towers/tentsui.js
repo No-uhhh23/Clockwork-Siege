@@ -1,4 +1,4 @@
-// Vow of Heaven's Fall: a burning star jammed in the toad's jaws, another chained on the deck behind.
+// Vow of Heaven's Fall: a burning star jammed in the muzzle, another chained on the deck behind.
 (k, TW) => {
   const { M, head: B, gun: G } = k, U = TW.files._guns(TW), { at, VP } = U, K = U.kit(B, k), L = U.kit(G, k), H2 = Math.PI / 2, TAU = Math.PI * 2;
   U.meteor(G, M.glow, [0, 0, 1.0], 0.7, 1.3, 34); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, x = Math.sin(a), y = Math.cos(a); TW.flame(G, [x * 0.5, y * 0.5, 0.95], [x * 0.6, y * 0.6 + 0.35, -0.75], 0.95 + 0.15 * (i % 3), 0.24, L.fire); }

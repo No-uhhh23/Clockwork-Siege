@@ -1,4 +1,4 @@
-// Vow of Iron Rain: a battle-scarred iron gun shield round the drum, an oni glaring over it, spikes all round.
+// Vow of Iron Rain: a battle-scarred iron gun shield round the drum, a spiked war crest over it, spikes all round.
 (k, TW) => {
   HD.tol *= 1.3;
   const { M, head: B, gun: G } = k, U = TW.files._guns(TW), { at, VP } = U, L = U.kit(G, k), H2 = Math.PI / 2, TAU = Math.PI * 2;

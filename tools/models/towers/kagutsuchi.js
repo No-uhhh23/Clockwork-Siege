@@ -12,7 +12,7 @@
   // two gilt ring handles, front and back
   for (const z of [-1, 1]) { B.mat(K.brass); B.push().t(0, 0.72, z * 1.09).s(1, 1, 0.6).sphere(0.12).pop(); B.push().t(0, 0.58, z * 1.16).rx(H2 - z * 0.12).torus(0.15, 0.026).pop(); }
   // the heart: molten rock in a cage of ribs, and a fire over all of it
-  { const lava = own('#ff5a12', 0.6, 0, 0.9, 'plain'), hot = own('#ffc050', 0.5, 0, 1.2, 'plain'); U.meteor(G, hot, [0, 0, 0], 0.42, 2.2, 30); void lava; }
+  { const lava = own('#ff5a12', 0.6, 0, 0.9, 'plain'), hot = own('#ffc050', 0.5, 0, 1.2, 'plain'); G.mat(lava); G.push().sphere(0.34).pop(); void hot; }
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, q = (e, r) => [Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, Math.cos(a) * Math.cos(e) * r]; G.mat(i % 2 ? L.dark : L.iron); G.sweep([q(-1.4, 0.56), q(-0.8, 0.58), q(-0.1, 0.6), q(0.55, 0.62), q(0.95, 0.7), q(1.1, 0.95)], [0.05, 0.065, 0.075, 0.065, 0.045, 0.003], { sub: 3, n: 8, flat: [0.75, 1.3] }); if (i % 2 === 0) Z.blade([q(-0.05, 0.6), q(0.02, 0.78), q(0.2, 0.92), q(0.45, 1.04)], 0.17, [Math.cos(a), 0, -Math.sin(a)], { th: 0.055 }); }
   G.mat(L.brass); for (const e of [-0.75, 0.5]) G.push().t(0, Math.sin(e) * 0.61, 0).torus(Math.cos(e) * 0.63, 0.035).pop();
   TW.flame(G, [0, -0.4, 0], [0, 1, 0], 1.9, 0.62, F.FIRE); TW.flame(G, [0.16, -0.2, 0.2], [0.1, 1, 0], 1.25, 0.4, F.FIRE); TW.flame(G, [-0.2, -0.2, -0.1], [-0.12, 1, 0], 1.4, 0.42, F.FIRE);

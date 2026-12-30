@@ -120,7 +120,7 @@ func _draw_tower() -> void:
 		if m.is_empty(): return
 		if inside:
 			m.mat.shader = Tower.INSIDE; m.mat.set_shader_parameter("clear_r", 0.0)
-		var dr := KsDress.new(); dr.put("gem", Vector3(0, 6, 0)); dr.node(m.group, "mods", m.mat)   # and the same shader in a MultiMesh
+		var dr := KsDress.new(); dr.put("spire_fire", Vector3(0, 6, 0)); dr.node(m.group, "mods", m.mat)   # the same shader in a MultiMesh, and the live fire (TowerFire)
 		var h := Node3D.new(); h.add_child(m.root); h.scale = Vector3.ONE * 0.004
 		cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
 		_shown.append(h)
@@ -189,7 +189,7 @@ func _form(id: String) -> void:
 	var d: Variant = KsData.entry("towers", id)
 	var hd: Dictionary = KsData.model_meta("towers", id).get("hd", {})
 	if hd.has("body"): model("towers", Tower.body_file(str(hd.body)))
-	model("towers", "dress", func(): KsDress.part("gem"))
+	model("towers", "dress", func(): KsDress.part("blade"))
 	var u: Variant = d.get("st", {}).get("units") if d is Dictionary else null
 	if u is Dictionary and u.get("type") is String: _troop(u.type)
 

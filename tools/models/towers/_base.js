@@ -7,7 +7,7 @@
   const N = { B, M, K, F, T, H, A, S, own, TAU, lerp, H2, rnd, mulberry32, dim: TW.dim, like: TW.like, R2: Math.SQRT2 };
   N.C = { copper: own('#6b3319', 0.36, 1, 0, 'metal'), brick: own('#7d3c28', 0.9, 0, 0, 'stone'), brickD: own('#5a2a1e', 0.92, 0, 0, 'stone'), basalt: own('#2e2a29', 0.85, 0, 0, 'stone'), basaltL: own('#46403d', 0.88, 0, 0, 'stone'),
     lava: own('#ff5210', 0.6, 0, 0.95, 'plain'), hot: own('#ffa030', 0.6, 0, 1.15, 'plain'), white: own('#b4ad9d', 0.85, 0, 0, 'plain'), rune: own('#4fd8b4', 0.5, 0, 1.3, 'plain'), hemp: own('#6b5430', 0.95, 0, 0, 'straw'), china: own('#a89f8c', 0.35, 0, 0, 'plain'), black: own('#16120f', 0.6, 0, 0, 'plain'), void: own('#0b0713', 0.35, 0, 0, 'plain'),
-    obsid: own('#1c1528', 0.2, 0.15, 0, 'plain'), violet: own('#8a35ff', 0.5, 0, 0.95, 'plain'), spark: own('#74d4ff', 0.5, 0, 1.2, 'plain'), ice: own('#2f7ba6', 0.16, 0, 0.08, 'plain'), iceL: own('#8fd2ea', 0.16, 0, 0.2, 'plain'), bamboo: own('#4c5e26', 0.55, 0, 0, 'wood'), bambooL: own('#69743a', 0.55, 0, 0, 'wood'),
+    obsid: own('#241d30', 0.36, 0.8, 0, 'metal'), violet: own('#8a35ff', 0.5, 0, 0.95, 'plain'), spark: own('#74d4ff', 0.5, 0, 1.2, 'plain'), ice: own('#2f7ba6', 0.16, 0, 0.08, 'plain'), iceL: own('#8fd2ea', 0.16, 0, 0.2, 'plain'), bamboo: own('#4c5e26', 0.55, 0, 0, 'wood'), bambooL: own('#69743a', 0.55, 0, 0, 'wood'),
     leaf: own('#2f4620', 0.9, 0, 0, 'cloth'), red: own('#8e2318', 0.5, 0, 0, 'plain'), bone: own('#a39674', 0.55, 0, 0, 'plain'), night: own('#20222c', 0.6, 0, 0, 'tile'), nightW: own('#1a1718', 0.7, 0, 0, 'wood'), blood: own('#a00c18', 0.18, 0, 0.35, 'plain'), sand: own('#a08f68', 0.95, 0, 0, 'cloth'), steel: own('#6d747b', 0.35, 1, 0, 'metal'), gun: own('#34363a', 0.4, 0.9, 0, 'metal'), pink: own('#d98aa4', 0.9, 0, 0.04, 'cloth'), rock: own('#6b645b', 0.93, 0, 0, 'stone'), rockD: own('#4d4842', 0.94, 0, 0, 'stone') };
   // n things in a ring, each drawn facing +z
   N.ring = (n, g, a0 = 0) => { for (let i = 0; i < n; i++) { B.push().ry(a0 + i / n * TAU); g(i); B.pop(); } };
@@ -25,8 +25,9 @@
     else N.ring(4, () => { B.mat(rim); T.box(0, y - 0.06, hw + 0.02, hw * 2 + 0.1, 0.25, 0.07, 0.02); B.mat(tr); for (let i = 0; i < 7; i++) B.rivet([(i - 3) * hw * 0.29, y - 0.05, hw + 0.05], [(i - 3) * hw * 0.29, y - 0.05, 9], 0.036); }); };
   // a low rail round a barracks' square deck: capped corner posts, two bars
   N.rail = (y, hw, o = {}) => N.ring(4, () => { B.mat(o.m || F.beam); T.box(hw - 0.06, y + 0.2, hw - 0.06, 0.19, 0.62, 0.19, 0.03); T.box(0, y + 0.36, hw - 0.06, hw * 2 - 0.2, 0.09, 0.09, 0.02); T.box(0, y + 0.19, hw - 0.06, hw * 2 - 0.2, 0.05, 0.05, 0.012); for (const x of [-0.6, 0, 0.6]) T.box(x, y + 0.2, hw - 0.06, 0.09, 0.34, 0.09, 0.016); N.rev(o.trim || F.trim, [[0.12, 0], [0.135, 0.05], [0.06, 0.09], [0.1, 0.17], [0.06, 0.27], [0, 0.34]], 10, { x: hw - 0.06, y: y + 0.5, z: hw - 0.06, open: true }); });
-  // a hard, pointed shard of ice or glass at p along d, softly edged
-  N.shard = (p, d, r, h, base, tip) => A.at(p, d, () => TW.gem(B, [[0.7 * r, -0.05 * h], [0.95 * r, 0.12 * h], [r, 0.3 * h], [0.86 * r, 0.62 * h], [0.4 * r, 0.86 * h], [0, h]], { n: 12, sub: 2, lobe: 0.13, mats: [TW.dim(base, 0.55), base, base, tip] }), rnd() * 3);
+  // a great curved blade of dark iron standing at p along d (these were crystals): r wide, h long, its edge the colour of tip
+  const W = N.W = TW.files._war(TW, B, K);
+  N.shard = (p, d, r, h, base, tip, o = {}) => A.at(p, d, () => W.blade([[0, -0.06 * h, 0], [r * 0.5, 0.35 * h, 0], [r * 0.35, 0.72 * h, 0], [-r * 0.5, h, 0]], r * 1.9, [0, 0, 1], { m: base, e: tip, th: r * 0.6, base: 0.8, st: 7 }), o.spin ?? rnd() * 6.3);
   // brackets holding a deck out over a slimmer body: from half width a at y0 to b at y1
   N.struts = (y0, y1, a, b, m, w = 0.12, xs = [-0.8, 0, 0.8]) => { B.mat(m); N.ring(4, () => { for (const x of xs) T.beam([x * a, y0, a], [x * b, y1, b], w, w); }); };
   // the race a gun turns on
@@ -43,8 +44,7 @@
     N.coil(N.C.copper, x, z, y + h * 0.21, y + h * 0.76, r, r * 0.62, o.turns || 11, 16); N.rev(K.brass, [[r * 0.5, y + h * 0.75], [r * 0.95, y + h * 0.77], [r * 0.95, y + h * 0.79], [r * 0.4, y + h * 0.81], [r * 0.3, y + h * 0.85]], 16, { x, z, open: true });
     B.mat(N.C.steel); B.push().t(x, y + h * 0.87, z).torus(r * 1.7, r * 0.5).pop(); B.push().t(x, y + h * 0.87, z).s(1, 0.4, 1).sphere(r * 1.5).pop(); K.seg([x, y + h * 0.86, z], [x, y + h * 0.95, z], r * 0.2, r * 0.2); B.push().t(x, y + h * 0.98, z).sphere(r * 0.6).pop(); B.mat(g); B.push().t(x, y + h * 0.8, z).torus(r * 0.95, r * 0.14).pop(); };
   N.arc = (a, b, seed = 1, w = 0.03, amp = 0.16, m) => S.zigzag(a, b, 6, amp, w, m || N.C.spark, seed, false);
-  // a polished crystal at p leaning along d
-  N.crys = (p, d, r, h, base, tip) => A.at(p, d, () => S.crystal(r, h, { base, tip }));
+  N.crys = (p, d, r, h, base, tip) => N.shard(p, d, r, h, base, tip);
   N.fire = (x, y, z, h, r, n = 5) => { B.push().t(x, y, z); S.blaze(h, r, n); B.pop(); };
   // a chain of oval links through pts (straight runs)
   N.chain = (m, a, b, r = 0.09, sag = 0) => { B.mat(m); const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.round(L / (r * 1.75))); let p = a; for (let i = 0; i < n; i++) { const t = (i + 1) / n, q = [0, 1, 2].map(k => lerp(a[k], b[k], t) - (k === 1 ? Math.sin(t * Math.PI) * sag : 0)), c = p.map((v, k) => (v + q[k]) / 2); A.at(c, q.map((v, k) => v - p[k]), () => { B.ry(i % 2 ? H2 : 0).rx(H2).s(0.72, 1, 1.25).torus(r * 0.85, r * 0.22); }); p = q; } };
