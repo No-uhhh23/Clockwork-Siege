@@ -175,6 +175,7 @@ func _in_g(o: Node3D, at: Vector3, q: Quaternion) -> void:
 	o.transform = Transform3D(gi.basis.get_rotation_quaternion() * q, gi * at)
 
 # ================================================================= per frame
+var home := Vector3.ZERO   # where it hangs when nothing pushes it aside (Captain.view_away)
 func update(C, real_dt: float) -> void:
 	var arms = C.arms
 	var k := key_for(arms.main, arms.stage_idx())
@@ -197,6 +198,7 @@ func update(C, real_dt: float) -> void:
 	animate(C, k, real_dt)
 	for s in ["R", "L"]: solve(A[s])
 	guard(C, real_dt)
+	home = position
 
 ## every mesh of the rig: no shadow, and drawn in front of the world (the shader's ks_fpv: V6.2's own depth pass)
 static func _fpv_mark(n: Node) -> void:

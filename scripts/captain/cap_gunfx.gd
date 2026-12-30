@@ -305,8 +305,8 @@ func trigger() -> void:
 func _launch(e, dmg: float, sk: float, i: int) -> void:
 	var v: Vector3
 	var d: Vector3
-	var back: Node3D = C.tpa.M.get("back") if C.tpa else null
-	if back and is_instance_valid(back) and back.is_inside_tree():   # out of a cell of the nest (the cells' own spots weren't exported: spread over its top)
+	var back = C.tpa.M.get("back") if C.tpa else null   # (untyped: the nest may be gone with the body it hung on, and a typed variable stops the game on a freed one)
+	if is_instance_valid(back) and back.is_inside_tree():   # out of a cell of the nest (the cells' own spots weren't exported: spread over its top)
 		var cells := [Vector3(-0.08, 0.16, 0.0), Vector3(0.08, 0.16, 0.0), Vector3(-0.08, 0.06, -0.04), Vector3(0.08, 0.06, -0.04)]
 		v = back.global_transform * cells[hornet_c % cells.size()]
 		hornet_c += 1
