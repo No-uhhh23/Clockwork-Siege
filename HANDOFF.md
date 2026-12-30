@@ -2329,5 +2329,8 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   comparing an empty field.
 - **The eye under the land when he fell at the country's edge**: a glide's straight way (out of a leap) led through a hill. `Cam._over_land` keeps glides and shakes over it.
   `tests/rescue_edge_test.gd`.
+- **Shots at the road instead of the foe**: `Combat.lead` gave the place on the road for a foe's `s`. A foe off its road (`em_t < em_d`: thrown, burst out of another, hunting) was never
+  hit by 11 of 26 towers, and a slow shell at a foe held by the wall landed inside the castle (Ozutsu 52 damage in 12 s, now 704). Now it aims at the foe itself then.
+  `tests/off_road_test.gd`, port/gate/wall_hit.gd. Still open: the troops' own copy in C++ (`KsShots::lead`, ks_shots.cpp).
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
