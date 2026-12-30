@@ -16,16 +16,28 @@ var _castle := false
 func _process(dt: float) -> void:
 	var C: Node = get_parent(); var cam := get_viewport().get_camera_3d() if get_viewport() else null
 	var I: Variant = KsU.g(FoeMath.sys("Hud"), &"intro", null)
-	var on: bool = cam != null and (C.ctl or C.chase) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null)
+	var seen: bool = C.rescue != null and C.rescue.on
+	_part_horde(seen)
+	var on: bool = cam != null and (C.ctl or C.chase or seen) and not C.mode in ["tower", "keep"] and (I == null or I.cur == null)
 	k = move_toward(k, 1.0 if on else 0.0, dt * FADE) if cam else 0.0
 	if k == 0.0 and not _was: return
 	_was = k > 0.0
 	var at := Vector4(C.x, C.y + 1.1, C.z, k)
 	var B := FoeMath.sys("Bosses"); var F := FoeMath.sys("Frac"); var Ca := FoeMath.sys("Castle")
 	if B: for own in B._pmat: B._pmat[own].set_shader_parameter("clear_at", at)
+	if _horde: FoeMath.sys("Enemies")._mat.set_shader_parameter("clear_at", at)
 	if F and F.mat: F.mat.set_shader_parameter("clear_at", at if not F.big.is_empty() else Vector4.ZERO)   # (small foes' debris hides nobody)
 	var by: bool = _was and Ca != null and Vector2(C.x, C.z).length() < Ca.outer_r() + NEAR
 	inside = move_toward(inside, k if by and Vector2(C.x, C.z).length() < Ca.wall_r() + 0.5 else 0.0, dt * FADE)
 	if by or _castle:
 		for m: ShaderMaterial in CASTLE: m.set_shader_parameter("clear_at", at if by else Vector4.ZERO); m.set_shader_parameter("clear_in", inside if by else 0.0)
 	_castle = by
+
+## his fall is watched through the crowd that struck him down (CapRescue): for those seconds the common foes wear the giants' shader, which can
+## dissolve. All the rest of the time they must not: `discard` slows a horde down. (KsWarm has compiled it for their meshes.)
+var _horde := false
+func _part_horde(want: bool) -> void:
+	if want == _horde: return
+	var E := FoeMath.sys("Enemies")
+	if E == null or E.get("_mat") == null: return
+	_horde = want; E._mat.shader = load("res://shaders/ks_mob_big.gdshader" if want else "res://shaders/ks_mob.gdshader")
