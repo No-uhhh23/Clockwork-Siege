@@ -2023,7 +2023,7 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
   Most guns can't point at a foe close under them: after 7-11 s of clawing it runs on to the castle for good (`CLAW_T`), and no hunt outlasts 42 s, so every wave ends (`danger_play.gd --ends=150`).
 - **The ring** (second round, Dec 30): a leader first runs round him (`_circle`, `RING`): the first between him and the castle, the next to either side; then they rear and rush one after another,
   0.35 s apart, so each can be dodged. One that rears behind his back says "Behind you!" (Bus "behind", at most every 9 s). A crowd that holds him strikes softer the bigger it is.
-  A gunner who backs away and rolls (`danger_play.gd --line=minigun --out=25 --dodge`): felled in 4 of 18 swarms in realms 3 and 6, before the ring 0; most of the others end nearly unhurt.
+  A gunner who backs away and rolls (`danger_play.gd --line=minigun --out=25 --dodge`): felled in 4 of 18 swarms in realms 3 and 6 (not measured the same way before the ring); most of the others end nearly unhurt.
 - First swarms: one overdrive breaks them for good (`OD_SOFT_1`, `_soften`, `spare`): realm 1 wave 9 costs 42% of the castle without, 9-23% with it.
 - Co-op: a friend's overdrive counts too (ask "od", `od_friend`).
 - Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.
