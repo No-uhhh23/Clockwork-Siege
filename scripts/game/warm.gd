@@ -195,11 +195,12 @@ func castle() -> void:
 ## the armour look, first-person arms and katana he may grow into mid-battle (a look takes 0.1 s to read), and the arms he aims with now
 func captain() -> void:
 	if Captain._look_key == "": return
-	var t := int(Captain._look_key.substr(1))
-	model("looks", Captain._look_key)   # (the title leaves him out: Captain.stay_home)
+	var T := CapRig.look_tiers(Captain._look_key); var t := T[0]
+	for q in T: model("looks", "t%d" % q)   # (the title leaves him out: Captain.stay_home)
 	model("weapons", str(Captain.arms.weapon_id()))
 	model("fpv", CapFPV.arms_for(t))
-	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
+	for q in T: if q < 12: model("looks", "t%d" % (q + 1))
+	if t < 12: model("fpv", CapFPV.arms_for(t + 1))
 	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (1 if Captain.arms.blade_tier < 1 else maxi(3, Captain.arms.blade_tier + 1)))
 	if Captain.gunfx and Perf.tier != "lite": Captain.gunfx.brass_ready()   # the miniguns' empty cases
 	var k: String = Captain.arms.main   # the next form of the line he carries

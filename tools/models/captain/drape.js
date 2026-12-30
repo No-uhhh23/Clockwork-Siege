@@ -53,7 +53,7 @@
   };
 
   const banner = (S, o) => {
-    const L = o.L, BN = L.banner; if (!BN || !o.b['hangs.ban']) return; const back = backR(o), k = BN.k || 1, two = !!BN.two, hi = /gear/.test(BN.mon) && k >= 1.08, over = L.cape || L.haori, pz = -(back(0.3) + (over ? 0.062 : 0.03)), B = H.mb(), G = m.gold(), Y = y => y, lq = m.lacq('#17120f'), P = o.b['hangs.ban'];
+    const L = o.L, BN = L.banner, back = backR(o); o.meta.ban = -(back(0.3) + (L.cape || L.haori ? 0.062 : 0.03)); if (!BN || !o.b['hangs.ban']) return; const k = BN.k || 1, two = !!BN.two, hi = /gear/.test(BN.mon) && k >= 1.08, over = L.cape || L.haori, pz = -(back(0.3) + (over ? 0.062 : 0.03)), B = H.mb(), G = m.gold(), Y = y => y, lq = m.lacq('#17120f'), P = o.b['hangs.ban'];
     // the socket and clasp on his back, with their straps
     B.use(lq); B.push().t(0, over ? 0.16 : 0.03, pz + 0.006).box(two ? 0.12 : 0.056, 0.13, 0.036).pop(); B.push().t(0, 0.35, pz + 0.004).box(two ? 0.2 : 0.09, 0.032, 0.034).pop(); B.use(hi || o.tier >= 5 ? G : m.iron('#8d8880', 0.33)); for (const y of over ? [0.105, 0.215] : [-0.025, 0.085]) B.push().t(0, y, pz + 0.006).box(two ? 0.124 : 0.06, 0.01, 0.04).pop(); for (const s of [-1, 1]) B.push().t(s * (two ? 0.088 : 0.034), 0.35, pz - 0.0135).rx(PI / 2).cyl(0.007, 0.007, 0.006, 14).pop();
     if (!over) { B.use(m.leather('#2a1a14')); for (const s of [-1, 1]) { B.sweep([[s * 0.03, 0.35, pz + 0.014], [s * 0.08, 0.41, pz * 0.8], [s * 0.105, 0.462, pz * 0.35]], 0.006, { n: 7, sub: 4 }); B.sweep([[s * 0.026, 0.02, pz + 0.014], [s * 0.09, 0.0, pz * 0.86], [s * 0.15, 0.0, pz * 0.3]], 0.006, { n: 7, sub: 4 }); } }
@@ -74,5 +74,5 @@
     }
     S.kit(F, 'hangs.ban');
   };
-  H.drape = (S, o) => { if (o.L.cape || o.L.haori) cape(S, o); banner(S, o); };
+  H.drape = (S, o) => { if (o.L.cape || o.L.haori) cape(S, o); S.tag('body'); banner(S, o); S.tag('banner'); };
 })();

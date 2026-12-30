@@ -452,6 +452,8 @@ func refresh_stats(rebuild = false) -> void:
 			if _root: _root.add_child(rig.root)
 			rig.g.visible = vis
 			_ps_on = false
+			var Gm := _n("Game")
+			if Gm and Gm.get("warm"): Gm.warm.captain()   # the looks one step on from this one, before he buys them
 
 ## the castle rose a level mid-battle: his base tier, a fresh look floor, full health
 func on_castle_up() -> void:
@@ -504,14 +506,12 @@ func sync_blade() -> bool:
 	arms.blade_tier = t
 	return true
 
-## batch 16: in a battle his look is his armour's (assets/models/looks/t<N>: every slot at tier N; N = the armour-weighted average
-## of the five slots' look tiers, as capLookSets weighs his build). "" = no Armory or look_from_gear off: the stage looks.
+## batch 16: in a battle his look is his gear's, slot by slot: "t3" (every slot at tier 3) or "t<armour>-<helmet>-<boots>-<banner>" (CapRig
+## puts it together from assets/models/looks). "" = no Armory or look_from_gear off: the stage looks.
 func gear_look() -> String:
 	var Ar := _n("Armory")
-	if not look_from_gear or Ar == null or not Ar.has_method("look_tier"): return ""
-	var n: float = 2.0 * Ar.look_tier("armor") + Ar.look_tier("boots") + Ar.look_tier("helmet") + Ar.look_tier("weapon") + Ar.look_tier("banner")
-	var t := clampi(roundi(n / 6.0), 0, 12)
-	return "t%d" % t if ResourceLoader.exists(KsU.mpath("res://assets/models/looks/t%d.glb" % t)) else ""
+	if not look_from_gear or Ar == null or not Ar.has_method("shown_tier"): return ""
+	return CapRig.look_id([Ar.shown_tier("armor"), Ar.shown_tier("helmet"), Ar.shown_tier("boots"), Ar.shown_tier("banner")])
 
 func armor_mul() -> float: return 100.0 / (100.0 + armor + (CMD_ARMOR if cmd != null else 0.0)) * (0.5 if cmd != null else 1.0)
 func S() -> float: return float(pilot.rig.meta.get("S", 2.0)) if pilot != null else CAP_SCALE

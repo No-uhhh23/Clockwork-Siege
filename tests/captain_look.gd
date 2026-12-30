@@ -29,7 +29,7 @@ func _init() -> void:
 	var looks: PackedStringArray = o.looks.split(","); var views: PackedStringArray = o.views.split(",")
 	var sheet := Image.create(W0 * views.size(), H0 * looks.size(), false, Image.FORMAT_RGB8)
 	for r in looks.size():
-		var rig = CR.new(); var i := int(looks[r].substr(1))
+		var rig = CR.new(); var i: int = CR.look_tiers(looks[r])[0]
 		rig.load_look(5, o.weapon if o.weapon != "" else "w%d" % i, "looks", looks[r]); holder.add_child(rig.root)
 		var tris := 0
 		for mi in rig.root.find_children("*", "MeshInstance3D", true, false): for s in mi.mesh.get_surface_count(): tris += mi.mesh.surface_get_array_index_len(s) / 3

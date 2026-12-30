@@ -665,7 +665,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
   Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
 - Chunk 15: armour looks + stats + level. `export_models.js <out> looks` -> assets/models/looks/t0..t12 (capLookSets with all five
-  slots at tier N; meta.tiers). Captain.gear_look() picks t<round((2*armor+boots+helmet+weapon+banner)/6)> from Armory.look_tier
+  slots at tier N; meta.tiers). Captain.gear_look() (since Dec 30 slot by slot, see HD captain) from Armory.shown_tier
   (V6.2 builds every mix; this is the nearest uniform set). `look_from_gear` (on; the captain test scene turns it off) and
   refresh_stats(rebuild) swaps the look when it changes (Armory.changed passes true; "force" from on_castle_up). refresh_stats is
   V6.2's whole: Armory.power (hp, hpPct, armor, dmg, speed, windStep, magnet, leap, reach), forge, Castle flag_n capHp/magnet/leap,
@@ -730,8 +730,15 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ### HD captain (Dec 22): his models are ours now, not V6.2's
+- **What he buys is what he wears (Dec 30, Noah: three maps of armour upgrades and nothing to see).** Each look is four meshes on one skeleton:
+  `body` (skin, clothes, chest and shoulder armour, cape), `head` (face, hair, helmet), `legs` (trousers, shin guards, shoes), `banner`. `Captain.gear_look()`
+  gives `t3` or `t<armour>-<helmet>-<boots>-<banner>`; `CapRig.load_look` takes the armour's look and swaps in the other slots' pieces (`_swap_piece`, joints
+  found by name). `Armory.shown_tier(slot)`: the first piece shows at once, each step's look comes with its FIRST upgrade (1, 6, 11...), the title
+  (`armor_set_name`) is the armour's. The blade keeps `look_tier`. V6.2's looks 0-4 are overridden in tools/models/captain/build.js: farmer, leather, leather + steel,
+  steel, blue steel. He is seen from behind, mostly in shade: judge new armour with the `back` and `game` views and in play. A piece hides and shades
+  only itself (`Skin.tag`, `finish({slots})`), so any mixture holds. Co-op PROTO 5 (his joints changed). Test: tests/gear_look_test.gd.
 - Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks`
-  t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
+  t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), ten pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
   `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
 - His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
