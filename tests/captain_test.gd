@@ -454,7 +454,7 @@ func _init() -> void:
 	for i in 90: _tick()
 	if perf: perf.tier = tier0
 	C.inp.atk = false
-	var cases: int = C.gunfx.brass.multimesh.visible_instance_count if C.gunfx.brass else 0
+	var cases: int = C.gunfx.cases.filter(func(o): return o.t >= 0.0).size()
 	C.arms.set_main(C, "sling", 4)
 	_revive()
 	var hp_sum := 0.0

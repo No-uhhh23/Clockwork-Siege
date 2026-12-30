@@ -55,6 +55,8 @@ var ldir := Vector3.UP
 var stab_t0 := -9.0
 var _hid_weapon := false
 var _carry := {}
+var ej_w := Vector3.ZERO    # the miniguns' ports, where the empty cases leave (right, left gun)
+var ej_wl := Vector3.ZERO
 var mz_wl := Vector3.ZERO
 var belts := []
 var belt_ph := 0.0
@@ -644,6 +646,9 @@ func post() -> void:
 		mz = on_gun.call(R.weapon, tw.get("R", {}).get("mz"))
 		var gl: Node3D = R.gun_l if R.gun_l and R.gun_l.visible else R.weapon
 		mz_wl = R.to_world(on_gun.call(gl, tw.get("L", tw.get("R", {})).get("mz")))
+		if not rkt:
+			ej_w = R.to_world(on_gun.call(R.weapon, tw.get("R", {}).get("eject")))
+			ej_wl = R.to_world(on_gun.call(gl, tw.get("L", tw.get("R", {})).get("eject")))
 		if belts.size() and M.has("back"):   # a belt from each drum on his back to its gun's feed
 			var o: Array = M.get("meta", {}).get("packP", {}).get("out", [0.235, 0, -0.135])
 			for i in belts.size():

@@ -35,6 +35,7 @@ func _initialize() -> void:
 	for f in A.FIND:
 		var id: String = f.id
 		if only.size() and not only.has(id): continue
+		C.yaw = [0.0, 1.6, 3.1, -1.6][seen.size() % 4]   # whichever way he looks
 		A.S().got.erase(id); A.S().own.erase(id)
 		if A.PATHS.has(id): A.S().lv[id] = 0
 		if grown: A.S().lv.blade = 26
@@ -54,7 +55,13 @@ func _initialize() -> void:
 			var held: String = "%s0" % id if A.melee(id) else "r_%s_0" % id
 			ok(src[1] == held, "%s: rises as %s, he holds %s" % [id, src[1], held])
 		if f.main: ok(FI.big.get_children().any(func(l): return l is Label and l.text.contains("new weapon line · " + {"spear": "spear", "hammer": "club"}.get(id, id))), "%s: the line below its name is about it" % id)
-		while FI.cur != null and FI.cur.t < 2.1: await process_frame
+		var cam: Camera3D = root.get_node("Cam").camera; var near := 9.0
+		while FI.cur != null and FI.cur.t < 2.1:
+			await process_frame
+			if FI.cur != null and FI.cur.t > 0.8:   # the camera is there: how far he stands from the line between it and the find
+				var e := Vector2(cam.global_position.x, cam.global_position.z); var w := Vector2(FI.cur.x, FI.cur.z)
+				var q := Vector2(C.x, C.z); near = minf(near, q.distance_to(Geometry2D.get_closest_point_to_segment(q, e, w)))
+		ok(near > 1.0, "%s: he stands clear of the view (%.2f m)" % [id, near])
 		var box := AABB(); var first := true
 		for mi: MeshInstance3D in FI.find_node.find_children("*", "MeshInstance3D", true, false):
 			var b := mi.global_transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
