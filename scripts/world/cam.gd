@@ -319,9 +319,16 @@ func _hidden(t, a: float, r: float, cy: float, ly: float) -> float:
 func show_spot(o: Dictionary) -> void:
 	var c := camera.position
 	var a: float = o.get("a", atan2(c.x - o.x, c.z - o.z)); var spin: float = o.get("spin", 0.24); var cy: float = o.cy
-	if o.has("secs"):
+	var yard: bool = o.has("secs") and o.has("off") and Vector2(o.x, o.z).length() < Castle.wall_r()
+	if yard:
+		# a find in the castle's courtyard: no circle fits between keep and wall. The eye goes close and looks down past his shoulder, on the side where
+		# there is more room; what still stands in between dissolves (SeePast)
+		o = o.duplicate(); o.r = 4.2; cy = o.ly + 3.0; a = o.off + 0.75; spin = 0.12
+		var room := func(b: float) -> float: return absf(Vector2(o.x + sin(b) * o.r, o.z + cos(b) * o.r).length() - Castle.wall_r() * 0.72)
+		if room.call(o.off - 0.75) < room.call(a): a = o.off - 0.75; spin = -spin
+	elif o.has("secs"):
 		var f := _clear_arc(o, a, spin); a = f[0]; spin = f[1]; cy = f[2]
-	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": a, "spot": o.has("secs"),
+	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": a, "spot": o.has("secs") and not (yard and Vector2(c.x - o.x, c.z - o.z).length() < 12.0),   # (within the courtyard he may glide)
 		"r": o.r, "cy": cy, "ly": o.ly, "fov": o.get("fov", 42.0), "spin": spin, "center": o.get("center", false), "in_s": o.get("in_s", 0.9), "form": true}
 	if show.spot and _through(c, Vector3(o.x + sin(a) * o.r, cy, o.z + cos(a) * o.r)): show.k = 1.0   # (a cut: a glide would go through the castle)
 

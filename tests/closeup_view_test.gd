@@ -43,5 +43,19 @@ func _init() -> void:
 		ok(steps > 1000 and castle == 0 and hid <= steps / 100, "realm %d: %d of %d moments with the eye in the castle, %d with something before it" % [mi + 1, castle, steps, hid])
 		ok(among <= steps / 50, "the eye is not among the wall's guns (%d)" % among)
 		ok(glide == 0, "and it never glides through the castle (%d)" % glide)
+		# a find in the courtyard: the eye stays close, never behind him, and what stands between dissolves
+		var FI = root.get_node("Hud").intro; var SP := C.get_node("SeePast"); var near := 0; var past := 0; var open := 0; var m := 0
+		for n in 16:
+			var ang := n * TAU / 16.0; var r: float = Cs.wall_r() - R.randf_range(1.5, 3.0); var x := cos(ang) * r; var z := sin(ang) * r; var y: float = W.height(x, z); var fy := R.randf() * TAU
+			K.show = null; K.camera.position = Vector3(x - sin(fy) * 7.0, y + 4.0, z - cos(fy) * 7.0); C.mode = "idle"; C.x = x - sin(fy) * 2.2; C.z = z - cos(fy) * 2.2; C.y = y
+			FI.cur = {"id": "find", "x": x, "y": y, "z": z, "t": 0.0}; SP.k = 0.0; SP.inside = 0.0
+			K.show_spot({"x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "spin": 0.55, "center": true, "in_s": 0.55, "secs": 3.6, "a": fy + PI + 1.2, "off": fy + PI})
+			for i in 100:
+				K.update_show(1.0 / 30.0); SP._process(1.0 / 30.0)
+				if K.show.k < 1.0: continue
+				var e: Vector3 = K.camera.position; m += 1
+				near += int(Vector2(e.x - x, e.z - z).length() < 4.5); past += int(absf(angle_difference(atan2(e.x - x, e.z - z), fy + PI)) > 0.7); open += int(SP.k >= 1.0 and SP.inside >= 1.0)
+		ok(m > 1000 and near == m and past == m and open == m, "a find in the courtyard: %d moments, %d close, %d past his shoulder, %d with the castle making room" % [m, near, past, open])
+		FI.cur = null
 		K.show = null; G.set_process(true); G.to_title(); await process_frame
 	print("CLOSEUP PASS" if fails == 0 else "CLOSEUP FAIL (%d)" % fails); quit(fails)
