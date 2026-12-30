@@ -66,7 +66,7 @@ func _process(dt: float) -> void:
 		var j: Array = _q.pop_front()
 		if ResourceLoader.exists(j[0]) and ResourceLoader.load_threaded_request(j[0]) == OK: _busy.append(j)
 
-const DRAW_FROM := ["Enemies", "Units", "Combat", "Loot", "Frac", "FX", "Ground", "Bosses"]
+const DRAW_FROM := ["Captain", "Enemies", "Units", "Combat", "Loot", "Frac", "FX", "Ground", "Bosses"]
 const DRAW_FRAMES := 4
 
 func _draw_new() -> void:
@@ -201,6 +201,7 @@ func captain() -> void:
 	model("fpv", CapFPV.arms_for(t))
 	if t < 12: model("looks", "t%d" % (t + 1)); model("fpv", CapFPV.arms_for(t + 1))
 	if Captain.arms.blade_tier < 12: model("weapons", "w%d" % (1 if Captain.arms.blade_tier < 1 else maxi(3, Captain.arms.blade_tier + 1)))
+	if Captain.gunfx and Perf.tier != "lite": Captain.gunfx.brass_ready()   # the miniguns' empty cases
 	var k: String = Captain.arms.main   # the next form of the line he carries
 	var n: int = Captain.arms.stage_idx(k) + 1
 	if Captain.arms.is_melee(k) and n < Captain.arms.paths()[k].stages.size(): model("weapons", ("evo%d" if k == "blade" else k + "%d") % n)
