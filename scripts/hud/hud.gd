@@ -317,7 +317,7 @@ func setField(on: bool) -> void:
 ## a menu is open: the selection panel and the minimap step aside, or they show through it while it fades in (inside the castle
 ## they stand right behind Castle Upgrades). Only their colour changes: what is shown or hidden stays _update_panel's and setField's.
 func menu_over(on: bool) -> void:
-	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tcard, tbar, cards, ahead]: if c: c.modulate.a = 0.0 if on else 1.0
+	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tcard, tbar, cards, ahead, banner_l]: if c: c.modulate.a = 0.0 if on else 1.0
 
 ## a visible button of the selection panel by its V6.2 data-a name (enh, rep, castup, upall...), or null
 func ui_el(a: String) -> Control:

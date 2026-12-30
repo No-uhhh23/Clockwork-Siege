@@ -20,6 +20,7 @@ var trail: CapTrail
 var tag: Label                 # his name over his head, on the screen like the game's other words
 var _look := ""
 var post: Variant = null       # the tower he is in (or the keep): his name stands over it
+var help: KsStorySet           # who drags him home when he falls (CapRescue in his own copy; here only the one with his hands on him)
 var _q: Array = []           # [arrival, flags, transform, hips, weapon, weaponL, rotations]
 var _t := 0.0
 
@@ -62,6 +63,7 @@ static func pack(C: Node) -> PackedByteArray:
 	if R.g.visible and C.mode != "tower" and C.mode != "keep": fl |= 1
 	if C.alive() and C.mode in ["idle", "move"]: fl |= 2
 	if C.act != null and C.act.kind in ["cut", "seq", "iaiDash", "iaiZan"]: fl |= 4
+	if C.rescue and C.rescue.hauled(): fl |= 8
 	b[0] = fl; b[1] = clampi(roundi(255.0 * C.hp / maxf(1.0, C.hp_max)), 0, 255)
 	var T := R.g.transform
 	_v3(b, 2, T.origin); _qt(b, 14, T.basis.get_rotation_quaternion())
@@ -104,6 +106,7 @@ func set_look(s: String, parent: Node3D) -> void:
 	if p[0] != "": rig.load_look(5, p[1], "looks", p[0])
 	else: rig.load_look(5, p[1])
 	parent.add_child(rig.root); rig.root.name = "Mate"
+	if help == null or not is_instance_valid(help): help = KsStorySet.new(); parent.add_child(help); help.props(World); help.person("farmer"); help.visible = false
 	if trail == null or not is_instance_valid(trail): trail = CapTrail.new(); parent.add_child(trail)
 	if tag == null or not is_instance_valid(tag):
 		tag = Kit.label("Ally", 19, Color("#9fe8c8")); Kit.on_world(tag); Hud.root.add_child(tag); Hud.root.move_child(tag, 0)
@@ -122,6 +125,12 @@ func draw(dt: float) -> void:
 	if rig.weaponL: rig.weaponL.position = a[7].lerp(b[7], k); rig.weaponL.basis = Basis(a[8].slerp(b[8], k))
 	for i in a[9].size(): rig.skel.set_bone_pose_rotation(i, a[9][i].slerp(b[9][i], k))
 	rig.skel.set_bone_pose_position(rig.bi.hips, a[4].lerp(b[4], k))
+	if help and is_instance_valid(help):
+		help.visible = (a[1] & 8) != 0 and rig.g.visible
+		if help.visible:
+			var gb := rig.g.basis; var f := Vector2(gb.z.x - gb.y.x, gb.z.z - gb.y.z).normalized()   # the way his feet point, however far he leans back
+			var hd: Vector3 = rig.g.transform * rig.skel.get_bone_global_pose(rig.bi.hips).origin; var p := Vector2(hd.x, hd.z) - f * 1.69 * rig.scl / 1.5
+			CapRescue.bend(help, help.people.farmer, Vector3(p.x, World.floor_y(p.x, p.y, 1.3, hd.y + 0.4), p.y), atan2(f.x, f.y), 1.0, 1.0, _t, _arm("armL.up", 0.03), _arm("armR.up", -0.03))
 	if rig.cape: rig.cape.step(minf(dt, 0.05))
 	if tag and is_instance_valid(tag):
 		var cam := rig.root.get_viewport().get_camera_3d(); var top := rig.g.global_position + Vector3(0, 2.75, 0)
@@ -135,9 +144,12 @@ func draw(dt: float) -> void:
 			trail.push(W * Vector3(0, float(rig.w.get("base", 0.1)), 0), W * Vector3(0, float(rig.w.get("tip", 0.9)), 0), _t)
 		trail.update(_t)
 
+func _arm(bone: String, dx: float) -> Vector3: return rig.g.transform * (rig.skel.get_bone_global_pose(rig.bi[bone]) * Vector3(dx, -0.05, 0))
+
 func drop() -> void:
 	alive = false; held.clear(); _q.clear(); _look = ""; post = null
 	if rig and is_instance_valid(rig.root): rig.root.queue_free()
 	if trail and is_instance_valid(trail): trail.queue_free()
 	if tag and is_instance_valid(tag): tag.queue_free()
-	rig = null; trail = null; tag = null
+	if help and is_instance_valid(help): help.queue_free()
+	rig = null; trail = null; tag = null; help = null

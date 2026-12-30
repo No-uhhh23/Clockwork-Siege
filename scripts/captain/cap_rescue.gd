@@ -369,16 +369,22 @@ func _carry(dt: float) -> void:
 
 ## the one who carries: bent over him, both hands under his arms (k 1), or straightening up (k 0)
 func _haul(p: Vector2, body: Vector2, k := 1.0) -> void:
-	var Q := _hand; Q.clear(); Q.n.visible = true
-	var w := (1.0 if u > PULL and not _home else 0.0); var gr := sm(GRAB, GRAB + 0.25, u) * k
-	S.stride(Q, -u * 2.2 * 2.0, 0.6 * w, false)
-	Q.b("hips", Vector3(0.35 * gr, 0, 0), Vector3(0, -0.11 * gr + 0.015 * sin(u * 4.4 * TAU) * w, -0.05 * gr))
+	var gr := sm(GRAB, GRAB + 0.25, u) * k; _hand.n.visible = true
+	bend(S, _hand, _g3(p), atan2(body.x - p.x, body.y - p.y), gr, 1.0 if u > PULL and not _home else 0.0, u, _body_pt("armL.up", Vector3(0.03, -0.05, 0)), _body_pt("armR.up", Vector3(-0.03, -0.05, 0)))
+
+## (KsMate draws the friend's helper with it too) al, ar: under his arms
+static func bend(set_: KsStorySet, Q: KsStorySet.Puppet, p: Vector3, yaw: float, gr: float, w: float, t: float, al: Vector3, ar: Vector3) -> void:
+	Q.clear()
+	set_.stride(Q, -t * 2.2 * 2.0, 0.6 * w, false)
+	Q.b("hips", Vector3(0.35 * gr, 0, 0), Vector3(0, -0.11 * gr + 0.015 * sin(t * 4.4 * TAU) * w, -0.05 * gr))
 	for sd in ["L", "R"]: if w == 0.0: Q.b("leg" + sd, Vector3(-0.7 * gr, 0, 0)); Q.b("shin" + sd, Vector3(0.85 * gr, 0, 0))
-	Q.b("spine", Vector3(0.75 * gr + 0.05 * sin(u * 2.2 * TAU) * w, 0, 0)); Q.b("head", Vector3(-0.45 * gr, 0, 0))
-	_face_to(Q, p, body)
-	if gr > 0.02:
-		reach(Q, "R", _body_pt("armL.up", Vector3(0.03, -0.05, 0))); reach(Q, "L", _body_pt("armR.up", Vector3(-0.03, -0.05, 0)))
+	Q.b("spine", Vector3(0.75 * gr + 0.05 * sin(t * 2.2 * TAU) * w, 0, 0)); Q.b("head", Vector3(-0.45 * gr, 0, 0))
+	Q.at(p, yaw)
+	if gr > 0.02: reach(Q, "R", al); reach(Q, "L", ar)
 	else: Q.b("uarmL", Vector3(-0.35, 0, 0.12)); Q.b("uarmR", Vector3(-0.35, 0, -0.12)); Q.b("farmL", Vector3(-0.7, 0, 0)); Q.b("farmR", Vector3(-0.7, 0, 0))
+
+## is he being dragged just now (what a friend's copy is told)
+func hauled() -> bool: return on and not last and u > GRAB + 0.1 and u < CUT
 
 ## a string of firecrackers: noise, sparks, smoke, and the foes round him give way for a moment
 func _crackers() -> void:

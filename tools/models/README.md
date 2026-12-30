@@ -77,7 +77,8 @@ A tower is put together from pieces, so 150 towers stay small on disk (41 MB) an
 
 | Piece | File | Worn by |
 |---|---|---|
-| body | `towers/body_A|B|C.js`, meshes `body_A1`..`body_C4` | every tower of that branch and tier (DONE) |
+| body, tier 1 | `towers/body_A|B|C.js`, meshes `body_A1`, `B1`, `C1` | heisha, onmyo, yagura |
+| base, tier 2 and 3 | `towers/bases_2|A|B|C.js` (shapes: `_base.js`), meshes `base_<form>` | that form and its three vows (`hd.body`, `hd.sy`) (DONE) |
 | head + gun | `towers/<form>.js` | the form, and its three vows (`meta.hd.form`: the game takes the form's meshes) |
 | what a vow adds | `towers/<vow>.js`; without one V6.2's `VOW_VIS` + `VOW_PLUS`, smoothed | that vow |
 | the parts vows are made of | `towers/VP_<name>.js`, `GART_<name>.js`, `TP_<name>.js`: `(TW, B, M, o) => {...}`, V6.2's own arguments after TW | every vow that uses `VP.<name>` (V6.2 line 18261 on). 50 `VP_*` and 3 `TP_*` are DONE; `B.det` is set on the base, as in V6.2, so a part can tell that it rings a square body |
@@ -87,7 +88,8 @@ A tower is put together from pieces, so 150 towers stay small on disk (41 MB) an
 ```
 node tools/models/towers.js /tmp/hd nagae,tetsugaki,benkei,kushizashi --stats --clear     # ~/v62.html as above; a form AND its vows together
 xvfb-run -a godot --rendering-driver vulkan --path . --script tests/tower_shot.gd -- --ids=nagae,benkei --from=/tmp/hd --out=/tmp/shots --name=new
-      # --from needs the body in the same folder: build body_A3,body_A4 (or B / C) and dress into it once. No --from = the game's own ("before").
+      # --from takes what is in that folder and the game's own piece for the rest. No --from = the game's own ("before").
+node tools/models/towers.js /tmp/hd base_nagae,base_raijin      # bases only (`bases`: all 45); then copy, import and pack as below
       # --part=head closer; --dress=24, --god: decorations; --cost --dist=60: triangles and draws at about play distance
 cp /tmp/hd/towers/<form>.* assets/models/towers/; cp /tmp/hd/vows/<its vows>.* assets/models/vows/
 godot --headless --path . --import; godot --headless --path . --script scripts/render/models_pack.gd -- --cats=towers,vows

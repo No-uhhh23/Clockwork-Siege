@@ -128,7 +128,8 @@ func offer_picks() -> bool:
 	KsU.node("UI").choice("The keep grows", "%s · tier %s of V · choose one" % [D.name, C().roman(k)], cards, func(i):
 		set_pick(tr, k, "a" if i == 0 else "b")
 		KsU.call_sys("Hud", &"toast", ["%s · the keep is ready" % cards[i].name, "good"])
-		offer_picks())
+		UI.tw.castle_done()
+		offer_picks(), UI.tw.castle_first())
 	return true
 
 func reset() -> void:

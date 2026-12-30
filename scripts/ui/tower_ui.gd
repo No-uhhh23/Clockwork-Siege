@@ -24,6 +24,7 @@ const GOD_AT := 25
 const GOD_NAME := {"A": "Titan's Roar", "B": "Divine Judgment", "C": "Heaven's Barrage"}
 var menu_t: Variant = null
 var _menu_paused := false
+var _menu_at := {}   # where the U menu stands (_focus)
 var _clock := 0.0
 
 func _ready() -> void:
@@ -134,8 +135,20 @@ func _closed() -> void:
 		var f: Callable = queue.pop_front()
 		get_tree().create_timer(0.16, true, false, true).timeout.connect(func(): if UI.choice_open: queue.push_front(f) else: f.call())
 
-func _focus(t: Variant) -> void:
-	if t != null and Nb.v("Cam", "camera") != null and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false): Nb.do("Cam", "show_tower", [t])
+## the view goes to the tower before anything is chosen for it (Noah: "make sure the camera pans over to the tower before I decide on the
+## upgrade, not after"), and its menu stands beside it. Returns what UI.choice needs: the cards come up once the view is there
+const PAN := 0.45
+func castle_first() -> Dictionary: return _focus(Cam.THE_CASTLE)
+## a castle choice is taken: in a break the view stays while the new part rises; with foes on the field he gets it back at once
+func castle_done() -> void:
+	if Nb.v("Battle", "state", "") in ["prep", "between"]: Cam.hold_on(Cam.THE_CASTLE, 2.0)
+
+func _focus(t: Variant) -> Dictionary:
+	if t == null or Nb.v("Cam", "camera") == null or not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return {}
+	var s: Variant = Cam.show
+	var there: float = s.k if s != null and is_same(s.t, t) else 0.0
+	Cam.show_menu(t, UI.beside_free)
+	return {"beside": true, "wait": PAN * (1.0 - there)}
 
 ## every tower card shows what the choice does as one flat symbol, never a picture of the model: these three for the paths,
 ## s_<id> for each later form and vow (tools/icons/tower_symbols.py draws them)
@@ -164,17 +177,17 @@ func upgrade_choice(t: Variant) -> void:
 		var T: Dictionary = KsData.entry("towers", id)
 		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": role_of(id), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", "")),
 			"stats": compare(t, id), "then": then_icos(id), "then_l": "Later vows" if int(T.tier) >= 3 else "Grows into"})
-	_focus(t)
+	var o := _focus(t)
 	UI.choice("%s can evolve" % KsData.entry("towers", t.form).name, "It earned this by fighting: free. Pick its next form.", cards, func(i):
 		_closed()
-		upgrade(t, opts[i]))
+		upgrade(t, opts[i]), o)
 	_watch_cancel(t)
 
 func vows(t: Variant) -> void:
-	_focus(t)
+	var o := _focus(t)
 	UI.vows(t, func(vid):
 		_closed()
-		upgrade(t, vid))
+		upgrade(t, vid), o)
 	_watch_cancel(t)
 
 # ---- numbers a player can compare: what one hit does, how often, how far
@@ -245,12 +258,12 @@ func reset_choice(t: Variant) -> void:
 	var ids := ["heisha", "onmyo", "yagura"].filter(func(id): return t.level > 1 or KsData.entry("towers", id).br != cur)
 	var cards := []
 	for id in ids: cards.append(_path_card(id, "Same path, start again" if KsData.entry("towers", id).br == cur else KsData.table("branch_en").get(KsData.entry("towers", id).br, "")))
-	_focus(t)
+	var o := _focus(t)
 	UI.choice("Reset %s?" % tname(t), "%sit keeps half its progress. Pick its new path." % ("You get [b][color=#ffd27a]%s gold[/color][/b] back and " % Kit.fmt(v.gold) if v.gold > 0 else ""), cards, func(i):
 		_closed()
 		var n: Variant = reset_tower(t, ids[i])
 		if n != null: Hud.select(n)
-		else: Nb.sfx("deny"))
+		else: Nb.sfx("deny"), o)
 	_watch_cancel()
 
 ## Backspace in a tower (the small line at the foot of its card): sure? Then the same cards as "Change its path". Yes is Y or a click, never the key that asked
@@ -553,12 +566,13 @@ func open_menu(t: Variant = null) -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Nb.sfx("ui")
+	_menu_at = _focus(t)
 	_draw_menu()
 
 func _draw_menu() -> void:
 	if menu_t == null: return
 	if not menu_t.form: close_menu(); return
-	var v := UI.overlay(860, 1000, UI.mode == "towermenu")
+	var v := UI.overlay(860, 1000, UI.mode == "towermenu", [], _menu_at.get("beside", false), _menu_at.get("wait", 0.0) * 0.6)
 	UI.mode = "towermenu"
 	render_panel(menu_t, v, _draw_menu, true)
 	v.add_child(UI.row([Kit.btn("Your gear", "m_armory", func(): close_menu(true); get_tree().paused = false; UI.openInventory(), "", 17),
@@ -570,6 +584,7 @@ func close_menu(for_choice := false) -> void:
 	if menu_t == null: return
 	menu_t = null
 	UI.clear()
+	Nb.do("Cam", "end_show")   # (the tower's own cards, if they come next, take the view back at once)
 	if for_choice: return
 	get_tree().paused = _menu_paused
 	if Nb.v("Possess", "active") != null or Nb.v("Captain", "ctl", false): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

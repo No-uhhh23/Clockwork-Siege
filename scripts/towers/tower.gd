@@ -142,7 +142,7 @@ static func _mat_of(path: String) -> ShaderMaterial:
 static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	var cat := "vows" if v else "towers"; var id: String = v if v else f
 	var root := _scene(cat, id, from); if root == null: return {}
-	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/%s.json" % [from, cat, id])) if from != "" else KsU.data().model_meta(cat, id)
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/%s.json" % [from, cat, id])) if from != "" and FileAccess.file_exists("%s/%s/%s.json" % [from, cat, id]) else KsU.data().model_meta(cat, id)
 	var grp: Node3D = root.find_child("group", true, false); if grp == null: grp = root
 	var m := {"root": root, "group": grp, "headG": root.find_child("headG", true, false), "gunG": root.find_child("gunG", true, false), "out": meta.get("out", {}),
 		"topY": float(meta.get("topY", 6.0)), "gunYW": float(meta.get("gunYW", 1.0)), "palette": meta.get("palette", {}), "tsc": float(meta.get("tsc", TOWER_SCALE)), "headK": float(meta.get("headK", 1.0))}
@@ -152,7 +152,10 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	m.base_gun_pos = (m.gunG as Node3D).position
 	# put together from pieces (tools/models/towers.js): the branch's body for this tier, and for a vow the head and gun of its form
 	var hd: Dictionary = meta.get("hd", {})
-	if hd.has("body"): _pieces(_scene("towers", "body_" + str(hd.body), from), {"body": grp})
+	if hd.has("body"):
+		_pieces(_scene("towers", body_file(str(hd.body)), from), {"body": grp})
+		var bd: Node3D = grp.get_node_or_null("body") if hd.has("sy") else null
+		if bd: bd.scale.y = float(hd.sy)   # a vow stands a little taller on its form's base
 	if hd.has("form"):
 		_pieces(_scene("towers", hd.form, from), {"head": m.headG, "drumMesh": m.headG, "arm": m.headG, "gun": m.gunG, "drum": m.gunG})
 		var pz := float(m.out.get("pivotZ", 0.0))
@@ -171,8 +174,11 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	m.mat = mat
 	return m
 
+## "A1" = a branch's body for a tier, "nagae" = the form's own base
+static func body_file(b: String) -> String: return ("body_" if b.length() == 2 else "base_") + b
+
 static func _scene(cat: String, id: String, from: String) -> Node3D:
-	if from != "":
+	if from != "" and FileAccess.file_exists("%s/%s/%s.glb" % [from, cat, id]):   # (what the folder lacks is the game's own)
 		var doc := GLTFDocument.new(); var gs := GLTFState.new()
 		return doc.generate_scene(gs) as Node3D if doc.append_from_file("%s/%s/%s.glb" % [from, cat, id], gs) == OK else null
 	var ps: Variant = KsU.data().model(cat, id)
@@ -1567,6 +1573,23 @@ func ghost(k: float) -> void:
 	else:
 		m.set_shader_parameter("clear_r", 0.1); m.set_shader_parameter("fade", 0.0)
 		if k == 0.0: m.shader = SHADER
+
+## its own menu is open (Cam.show_menu): it stands whole on the screen, whoever is in it or behind it; false: as before again
+func show_whole(on: bool) -> void:
+	var m: Variant = model.get("mat"); var inside: bool = possessed and (branch != "A" or remote)
+	if on:
+		if (m and m.shader == INSIDE) or inside: see_through(false)
+	elif inside and m and m.shader == SHADER: see_through(true)
+
+var _tall := [null, 0.0]
+## how high its highest part stands (m): guns and flags rise well above topY
+func tall() -> float:
+	if model.is_empty() or not is_instance_valid(model.root): return 8.0
+	if _tall[0] != model.root:
+		var h := float(model.get("topY", 8.0))
+		for mi: MeshInstance3D in (model.root as Node3D).find_children("*", "MeshInstance3D", true, false): h = maxf(h, (mi.global_transform * mi.get_aabb()).end.y - y)
+		_tall = [model.root, h]
+	return _tall[1]
 
 var _reach := [null, 0.0]
 ## how far its walls and roofs stand out from its middle (m)
