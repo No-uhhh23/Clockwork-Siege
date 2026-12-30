@@ -131,6 +131,7 @@ func _wave_words(w: int, wd: Variant) -> Array:
 	var jp := "第%s波" % Kit.jp_num(w) if w < 100 else ""   # V6.2 jpNum: the wave in kanji, a small flourish
 	if wd is Dictionary and wd.get("surge"):
 		return [jp, "Wave %s · Surge" % w, "The horde floods in · ×%.1f" % (P * float(Sg.surge_k() if Sg != null else 1.0)), "charge"]
+	if Game.swarm and Game.swarm.comes(int(Nb.v("Battle", "map_idx", 0)), w): return [jp, "Wave %s · A swarm gathers" % w, "Stay near your best tower", "charge"]
 	return [jp, ("Endless wave %s" if Nb.v("Battle", "free", false) else "Wave %s") % w, "Horde ×%.1f" % P if Sg != null and Sg.on() and P > 1.15 else "", ""]
 
 ## Lays out the coming wave's banner a second into the break: shaping its text (the kanji come from a system font) takes 3-9 ms,

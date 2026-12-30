@@ -527,6 +527,7 @@ func _tell(what: String, d: Variant) -> void:
 				Loot.lay_owed(); _bank()
 			Bus.emit("prep", d[0], d[1], Battle.between_t)
 		"dare": Game.dares.show(d)
+		"swarm", "swarmBroken": Bus.emit(what, d[0], d[1])   # Game.swarm: the guest's horn and banner
 		"slip": if by_id.has(d): _remove(by_id[d])   # the golden ram got away (Game.gold_ram)
 		"held": Game.feats.host_paid = int(d)
 		"towers": _towers(d)

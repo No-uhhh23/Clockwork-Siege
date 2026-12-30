@@ -38,6 +38,7 @@ var hit_stop_t := 0.0
 var up_freeze: Variant = null   # {t, T}: a tower rebuilding itself before the camera holds time (V6.2 batch 53)
 var up_hold := false
 var feats: RefCounted            # scripts/game/feats.gd: his streak, the wave held
+var swarm: RefCounted            # scripts/game/swarm.gd: the great swarms, and foes that leave the road for him
 var gold_ram: RefCounted         # scripts/game/gold_ram.gd: the gilded runaway, every fourth wave
 var omens: RefCounted            # scripts/game/omens.gd: a card before every seventh wave of ten
 var dares: RefCounted            # scripts/game/dares.gd: one small thing to try, every second wave
@@ -73,6 +74,7 @@ func _ready() -> void:
 	dares = load("res://scripts/game/dares.gd").new()
 	omens = load("res://scripts/game/omens.gd").new()
 	gold_ram = load("res://scripts/game/gold_ram.gd").new()
+	swarm = load("res://scripts/game/swarm.gd").new()
 	for h in [["SimHalfB", -200000, _half_b],
 			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()], ["PaceEnd", 1 << 29, _pace_end]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)

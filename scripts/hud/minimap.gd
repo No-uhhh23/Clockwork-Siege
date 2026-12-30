@@ -175,6 +175,7 @@ func _draw() -> void:
 	var H := Nb.node("Hud")
 	if H:
 		for pg in H.pings:
+			if pg.t < 0.0: continue   # (its turn has not come yet)
 			draw_arc(_at(pg.x, pg.z), 4 + pg.t * 10, 0, TAU, 24, Color(pg.col, 1.0 - pg.t / 2.0), 2)
 	_compass(c, R0)
 
