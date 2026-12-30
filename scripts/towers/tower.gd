@@ -145,7 +145,7 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/%s.json" % [from, cat, id])) if from != "" and FileAccess.file_exists("%s/%s/%s.json" % [from, cat, id]) else KsU.data().model_meta(cat, id)
 	var grp: Node3D = root.find_child("group", true, false); if grp == null: grp = root
 	var m := {"root": root, "group": grp, "headG": root.find_child("headG", true, false), "gunG": root.find_child("gunG", true, false), "out": meta.get("out", {}),
-		"topY": float(meta.get("topY", 6.0)), "gunYW": float(meta.get("gunYW", 1.0)), "palette": meta.get("palette", {}), "tsc": float(meta.get("tsc", TOWER_SCALE)), "headK": float(meta.get("headK", 1.0))}
+		"topY": float(meta.get("topY", 6.0)), "gunYW": float(meta.get("gunYW", 1.0)), "palette": meta.get("palette", {}), "tsc": float(meta.get("tsc", TOWER_SCALE)), "foot": float(meta.get("hd", {}).get("foot", 0.0)), "headK": float(meta.get("headK", 1.0))}
 	if m.headG == null: m.headG = grp
 	if m.gunG == null: m.gunG = m.headG
 	if not m.out.has("muzzles") or m.out.muzzles.is_empty(): m.out.muzzles = [[0, 0, 1]]
