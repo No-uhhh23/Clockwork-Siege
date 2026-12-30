@@ -3,11 +3,34 @@ extends SceneTree
 ## through the opening and the lessons into the waves. He does what the cards tell him, builds, upgrades, fights, climbs into towers. A picture at
 ## every new screen and through every wave, and a log of all he is told. A measuring tool: read the log and the pictures.
 ##   HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --path . \
-##     --script tests/play_campaign.gd -- --real-save --out=DIR [--waves=20] [--mins=60 of play]
+##     --script tests/play_campaign.gd -- --real-save --out=DIR [--waves=20] [--mins=60 of play] [--realm=7 --wave=12 --lv=40: straight into a later realm, kitted out as he would be]
 var H: Node; var B: Node; var C: Node; var G: Node; var E: Node; var P: Node; var L: Node; var U: Node; var W: Node; var S: Node
 var out := "/tmp/play"; var waves := 20; var mins := 60.0
 var clk := 0.0; var held := {}; var seen := {}; var last := {}; var shots := 0; var q: Array = []; var act := 0.0
 var sens := 0.002; var tw := -1; var chore_i := 0; var chore_t := 0.0; var in_t := 0.0; var visited := -1; var climbed := -1; var spent := -1; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO; var down := false; var skip_story := false; var skip := {}
+
+var realm := 0; var from := 1; var lv := 30
+## a later realm with the arms, castle and towers of that point, begun as the campaign map begins it
+func _later() -> void:
+	S.data.story = {"intro": 99, "seen": 1, "lessons": 1, "done": 1, "n": 9}; S.data.unlocked = realm
+	var A: Node = root.get_node("Arms"); A.S()
+	for l in ["blade", "hammer", "axe", "bow", "sling", "spear"]: S.data.arms.got[l] = 1; S.data.arms.lv[l] = maxi(1, lv / 2)
+	S.data.capXp = 0.0
+	for l in range(1, lv): S.data.capXp += C.cap_lv_need(l)
+	S.data.castle = root.get_node("Castle").expected_castle(realm - 1, false)
+	G.start_battle(realm - 1)
+	for i in 30: await process_frame
+	var br := ["A", "B", "C"]; var T: Node = root.get_node("Towers")
+	if from > 1:
+		G.set_physics_process(false); G.bot.enable("random", realm * 7 + from); B.wave = from - 1; L.gold += 300.0 * from
+		for pl in W.plots: if pl.tower == null: pl.open = int(pl.get("lvl", 1)) <= B.plot_tier
+		for i in 400:
+			G.step_sim(1 / 30.0)
+			if i % 30 == 0: await process_frame   # (the bot puts up its towers)
+		G.bot.on = false
+		G.set_physics_process(true); B.gate = B.gate_max
+	waves += from - 1
+	print("REALM %d wave %d, towers %d, castle stage %d" % [realm, B.wave, T.list.size(), root.get_node("Castle").stage()])
 
 func say(k: String, s: String) -> void:
 	if last.get(k) == s: return
@@ -89,6 +112,9 @@ func _init() -> void:
 		if a.begins_with("--out="): out = a.trim_prefix("--out=")
 		if a.begins_with("--waves="): waves = int(a.trim_prefix("--waves="))
 		if a == "--skip": skip_story = true
+		if a.begins_with("--realm="): realm = int(a.trim_prefix("--realm="))
+		if a.begins_with("--wave="): from = int(a.trim_prefix("--wave="))
+		if a.begins_with("--lv="): lv = int(a.trim_prefix("--lv="))
 		if a.begins_with("--mins="): mins = float(a.trim_prefix("--mins="))
 	DirAccess.make_dir_recursive_absolute(out)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -100,6 +126,7 @@ func _init() -> void:
 	S.settings().quality = "low"
 	for i in 240: await process_frame
 	print("mouse ", Input.mouse_mode, " window ", root.size, " realms ", S.data.unlocked); await shot("title")
+	if realm > 0: await _later()
 	var t_wall := Time.get_ticks_msec()
 	while clk < mins * 60.0 and Time.get_ticks_msec() - t_wall < 6900000:
 		await process_frame
