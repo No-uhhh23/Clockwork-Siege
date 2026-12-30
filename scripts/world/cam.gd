@@ -343,6 +343,7 @@ func _spot_hidden(o: Dictionary, a: float) -> Vector2:
 	var R: float = Castle.outer_r(); var l := p.length()
 	var near := clampf(-p.dot(d), 0.0, r)   # (where the line of sight comes nearest to the castle's middle)
 	if (p + d * near).length() < minf(R + 1.0, l - 0.3): bad += 4.0
+	elif (Castle.asc("gun") > 0 or Castle.asc("turret") > 0) and (p + d * near).length() < minf(R + 4.0, l - 0.3): bad += 2.0   # (the wall's guns reach out that far)
 	if l < R + 0.6:   # he stands between the wall and the ring: over it
 		var pd := p.dot(d); var out := -pd + sqrt(maxf(0.0, pd * pd - l * l + (R + 0.6) * (R + 0.6)))
 		if out < r: up = clampf(o.ly + (float(Castle.y) + 3.4 - o.ly) * r / maxf(0.5, out), up, maxf(up, o.ly + r * 1.2))

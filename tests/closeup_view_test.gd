@@ -15,7 +15,7 @@ func _init() -> void:
 		if G.story.on: G.story.finish()
 		G.set_physics_process(false); G.set_process(false)
 		for pl in W.plots.slice(0, 6): pl.open = true; G.raise_tower(pl, "yagura", true)
-		var R := RandomNumberGenerator.new(); R.seed = 5 + mi; var hid := 0; var castle := 0; var steps := 0; var glide := 0
+		var R := RandomNumberGenerator.new(); R.seed = 5 + mi; var hid := 0; var castle := 0; var steps := 0; var glide := 0; var among := 0; Cs.P.asc["gun"] = 24
 		for n in 60:
 			var ang := R.randf() * TAU; var r: float = Cs.wall_r() + (R.randf_range(0.8, 3.0) if n % 3 == 0 else R.randf_range(3.5, 8.0) if n % 3 == 1 else R.randf_range(8.0, 60.0))
 			var x := cos(ang) * r; var z := sin(ang) * r; var y: float = W.height(x, z); var find: bool = n % 2 == 0
@@ -34,12 +34,14 @@ func _init() -> void:
 					continue
 				if er < Cs.outer_r() + 0.3 and r > Cs.outer_r() + 0.6: castle += 1; continue
 				var p := Vector2(x, z); var d := Vector2(e.x, e.z) - p
+				if r > Cs.outer_r() + 4.5 and er < Cs.outer_r() + 3.5: among += 1
 				for q in 12:
 					var u := p + d * (q + 1) / 12.0
 					if u.length() < Cs.wall_r() - 0.2: hid += 1; break
 					if W.height(u.x, u.y) > lerpf(o.ly, e.y, (q + 1) / 12.0): hid += 1; break
-		print("  realm ", mi + 1, " castle r ", Cs.wall_r())
+		print("  realm ", mi + 1, " castle r ", Cs.wall_r(), " guns ", Cs.asc("gun"), " moments with the eye among them ", among)
 		ok(steps > 1000 and castle == 0 and hid <= steps / 100, "realm %d: %d of %d moments with the eye in the castle, %d with something before it" % [mi + 1, castle, steps, hid])
+		ok(among <= steps / 50, "the eye is not among the wall's guns (%d)" % among)
 		ok(glide == 0, "and it never glides through the castle (%d)" % glide)
 		K.show = null; G.set_process(true); G.to_title(); await process_frame
 	print("CLOSEUP PASS" if fails == 0 else "CLOSEUP FAIL (%d)" % fails); quit(fails)

@@ -10,6 +10,7 @@ const NEAR := 14.0       # m from the outer wall: farther off no part of the cas
 const FADE := 5.0        # 1 / s
 var k := 0.0
 var inside := 0.0        # 1 while he fights within the castle wall (a breach)
+var near := 0.0          # 1 while he is close to the castle, outside its outer wall: the eye may be among the wall's guns
 var _was := false
 var _castle := false
 
@@ -30,6 +31,7 @@ func _process(dt: float) -> void:
 	if F and F.mat: F.mat.set_shader_parameter("clear_at", at if not F.big.is_empty() else Vector4.ZERO)   # (small foes' debris hides nobody)
 	var by: bool = _was and Ca != null and Vector2(C.x, C.z).length() < Ca.outer_r() + NEAR
 	inside = move_toward(inside, k if by and Vector2(C.x, C.z).length() < Ca.wall_r() + 0.5 else 0.0, dt * FADE)
+	near = move_toward(near, k if by and (int(Ca.work("walls")) == 0 or Vector2(C.x, C.z).length() > Ca.outer_r()) and cam != null and cam.global_position.distance_to(Vector3(C.x, C.y + 1.1, C.z)) > 1.6 else 0.0, dt * FADE)   # (not down the sights: the eye is his own)
 	if by or _castle:
-		for m: ShaderMaterial in CASTLE: m.set_shader_parameter("clear_at", at if by else Vector4.ZERO); m.set_shader_parameter("clear_in", inside if by else 0.0)
+		for m: ShaderMaterial in CASTLE: m.set_shader_parameter("clear_at", at if by else Vector4.ZERO); m.set_shader_parameter("clear_in", inside if by else 0.0); m.set_shader_parameter("clear_near", near if by else 0.0)
 	_castle = by
