@@ -252,10 +252,10 @@ func _show(cards: Array, n: int, dice: bool, rolls: int) -> void:
 	var sub := ("Loaded dice · choose one" if dice else "Choose one" + (" · legendary chance next time %d%%" % ch if ch > 0 else "")) + (" · Elite cards in the deck" if odds(false).elite > 0 else "")
 	var view: Array = cards.map(func(q): return {"name": q.name, "ico": q.get("ico", ""), "rar": q.rar, "col": rar_def(q.rar).col, "tag": "%s · %s" % [rar_def(q.rar).name, q.get("tag", "")], "desc": q.get("desc", "")})
 	var rank := roman(maxi(1, roundi(float(_bv("wave", 3)) / c.ASC_EVERY)))
-	ui.choice("The castle ascends · Rank %s" % rank, sub, view, func(i: int): take(cards[i], false),
-		{"label": "Deal again · %s gold" % fmt(cost), "dis": gold < cost, "go": func():
+	ui.choice("The castle ascends · Rank %s" % rank, sub, view, func(i: int): UI.tw.castle_done(); take(cards[i], false),
+		UI.tw.castle_first().merged({"label": "Deal again · %s gold" % fmt(cost), "dis": gold < cost, "go": func():
 			if not KsU.call_sys("Loot", &"spend", [cost]):
 				KsU.sfx("deny"); _show(cards, n, dice, rolls); return
 			KsU.sfx("coin", {"n": cost})
-			_show(deal(n, dice), n, dice, rolls + 1)})
+			_show(deal(n, dice), n, dice, rolls + 1)}))
 	if "asking" in ui: ui.asking = "cards"
