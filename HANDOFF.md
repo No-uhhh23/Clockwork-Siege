@@ -847,7 +847,7 @@ Why it was silent: inside a tower only that tower sounded and elsewhere the 4 ne
 - `Tower._sfx`: every tower sounds; `Towers.hears` now only says which get their full sound (added layers). `Sfx.far_room()` is asked before a far shot is queued.
 - Measured (dB K-weighted over 120 Hz, in a tower, host of 120; before -> now): 90 m -52 -> -30, 60 m -44 -> -26; music -21. Towers alone with foes at 60 m: -41 -> -31.
 - Cost: about +0.2 ms a frame of Sfx with 400 foes in the cloud (1.2 -> 1.4), longest frames the same. **Never start an Ogg loop at an offset**: the seek takes 4 ms, a start 0.6.
-- Make the loops: `tools/sfx/crowd.py` (from the v_* takes). Tests: `tests/far_sound_test.gd` (FAR PASS); levels: `tests/far_sound.tscn` + `tools/sfx/far_levels.py`.
+- Make the loops: `tools/sfx/crowd.py` (from the v_* takes; the snakes are a dry scale rattle, because their takes were breathy and Noah wants no hiss). Tests: `tests/far_sound_test.gd` (FAR PASS); levels: `tests/far_sound.tscn` + `tools/sfx/far_levels.py`.
   Knobs: `PACK_G`, `TREAD_G`, `TOWER_G`, `BLAST_G`, `FALL`. Not judged by ear yet.
 
 ### Weapon feel and weapon sounds (thread "Make every weapon satisfying to use", Dec 22)

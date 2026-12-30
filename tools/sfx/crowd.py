@@ -8,8 +8,16 @@ import dsp
 from build import MAN, OUT, ROOT
 L = 10.0
 # family: (calls in the loop, seconds kept of each, treble cut)
-FAM = {"ram": (26, 1.3, 4200), "hound": (26, 1.1, 4200), "horse": (22, 1.4, 4000), "roar": (17, 1.8, 3600), "caw": (20, 1.2, 4500), "hiss": (15, 0.9, 2600),
+FAM = {"ram": (26, 1.3, 4200), "hound": (26, 1.1, 4200), "horse": (22, 1.4, 4000), "roar": (17, 1.8, 3600), "caw": (20, 1.2, 4500), "hiss": (20, 0.9, 3400),
     "chatter": (24, 1.0, 4500), "squeak": (26, 0.8, 5000), "grunt": (24, 1.2, 3600), "bellow": (10, 2.6, 3000), "moan": (13, 2.4, 3200), "creak": (20, 1.3, 3800)}
+
+def rattle():
+    """a snake's dry scales: a run of short ticks that quickens, then slows; no breath in it"""
+    k = int(dsp.ru(9, 16)); t = 0.0; L = []
+    for j in range(k):
+        L.append((dsp.modal([dsp.ru(620, 760), dsp.ru(1350, 1600), dsp.ru(2300, 2700)], [0.02, 0.012, 0.006]), dsp.ru(0.5, 1.0) * np.sin(np.pi * (j + 1) / (k + 1)), t))
+        t += dsp.ru(0.03, 0.045) * (1.5 - np.sin(np.pi * j / k))
+    return dsp.mix(*L)
 
 def loop(fam):
     calls, keep, cut = FAM[fam]; dsp.seed(zlib.crc32(("crowd" + fam).encode())); T = []
@@ -17,6 +25,9 @@ def loop(fam):
         p = os.path.join(OUT, "v_%s.%d.ogg" % (fam, i))
         if not os.path.exists(p): break
         x = dsp.load(p); T.append(x / np.sqrt((dsp.kweight(x) ** 2).mean()))
+    if fam == "hiss":   # (the breath of the takes only faintly, under the rattle)
+        def level_(x): return x / np.sqrt((dsp.kweight(x) ** 2).mean())
+        T = [dsp.mix((level_(rattle()), 1.0), (dsp.lp(t, 1200, 2), 0.3)) for t in T for _ in range(3)]
     N = dsp.n(L); y = np.zeros((N, 2)); last = -1
     for c in range(calls):   # spread evenly with a wide wobble, so it swells and thins but never stops; no take twice running
         i = int(dsp.rng.integers(len(T))); i = (i + 1) % len(T) if i == last else i; last = i

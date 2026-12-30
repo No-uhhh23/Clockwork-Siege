@@ -1,5 +1,5 @@
 extends SceneTree
-## The battle from afar (KsField): godot --headless --path . --script tests/far_sound_test.gd   -> FAR PASS / FAIL. Levels as heard: tests/far_sound.gd.
+## The battle from afar (KsField): godot --headless --path . --script tests/far_sound_test.gd   -> FAR PASS / FAIL (never with --fixed-fps: it waits in real seconds). Levels as heard: tests/far_sound.gd.
 var bad := 0
 func check(ok: bool, what: String) -> void:
 	if not ok: bad += 1; print("  - ", what)
