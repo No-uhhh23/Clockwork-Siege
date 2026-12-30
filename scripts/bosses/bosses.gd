@@ -15,6 +15,7 @@ extends Node
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
 @warning_ignore("shadowed_global_identifier") const Foe := preload("res://scripts/enemies/foe.gd")
 @warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
+const Shots := preload("res://scripts/bosses/boss_shots.gd")
 
 const SEAL_NEED := {"kikkosha": 3, "mannendokei": 4, "kunikuzushi": 5, "tekkosen": 6, "kagebo": 5,
 	"gasha": 5, "daidara": 5, "nio": 5, "raijin": 5, "kagutsu": 5, "karasu": 5, "ushioni": 5, "mukuro": 5, "ozaru": 5, "wanyudo": 5}
@@ -36,8 +37,7 @@ var manual := false              # tests call g_tick(dt) / render() themselves
 var root3d: Node3D
 var _timers: Array = []          # V6.2 setTimeoutGame: [t_left, Callable], ticked on sim time
 var _meta: Dictionary = {}       # id -> sidecar parts
-var _shot_mesh: Dictionary = {}
-var _shot_mat: Dictionary = {}
+var shot_mesh: Dictionary = {}   # kind -> Mesh (boss_shots.gd)
 var _body: Dictionary = {}       # id -> body Mesh
 
 func _ready() -> void:
@@ -62,6 +62,7 @@ func update(dt: float) -> void: g_tick(dt)
 func _process(dt: float) -> void:
 	if inst.size() or falls.size(): render()
 	if falls.size(): _fall_step(dt)
+	if g_shots.size(): _draw_shots()
 	marks.step(dt)
 
 # ------------------------------------------------------------------------------------------------------------------ helpers
@@ -157,7 +158,8 @@ func on_spawn(e: Foe) -> void:
 	e.boss_state = {"t": 0.0, "withdraw_t": 0.0, "withdraw_cd": 8.0, "brood_cd": 5.0, "bell_cd": 7.0, "rewound": 0, "shot_cd": 6.0, "aim_t": 0.0,
 		"aim_tower": null, "smoke_cd": 10.0, "phase": 1, "bomb_cd": 5.0, "spawn_cd": 6.0, "fire_t": 0.0, "intro": 2.5,
 		"seal_t": 0.0, "seal_cd": 14.0, "exposed_t": 0.0, "ring_t": 0.0, "seal_hits": 0, "seal_need": 4, "last_seal_hit": -9.0,
-		"heal_left": 0.0, "rage": false, "qk": null, "q_cd": 2.0, "sw": null, "shade": false, "look": 0.0, "lean_v": 0.0, "yaw_v": 0.0}
+		"heal_left": 0.0, "rage": false, "qk": null, "q_cd": 2.0, "sw": null, "shade": false, "look": 0.0, "lean_v": 0.0, "yaw_v": 0.0,
+		"hurl": null, "gun_to": null, "gun_t": 0.0, "kick": 0.0}
 	if e.id == "kagebo": kage_spawn(e, b)
 	elif e.def.has("g"): g_spawn(e, b)
 	else: e.spd_mul *= BOSS_MENACE.spd   # batch 52: the engines come on faster
@@ -280,6 +282,7 @@ func update_boss(e: Foe, dt: float) -> void:
 	seal(e, s, dt)
 	var hpf := e.hp / maxf(1.0, e.max_hp)
 	menace(e, s, dt)
+	hurl_step(e, s, dt)
 	if e.def.has("g"): g_update(e, s, dt)
 	match e.id:
 		"kagebo": kage_update(e, s, dt)
@@ -314,7 +317,7 @@ func _kunikuzushi(e: Foe, s: Dictionary, dt: float) -> void:
 		var t: Variant = s.aim_tower
 		if t and t.form:
 			var F := get_node_or_null("/root/FX")
-			if F: F.beams.hold(e.get_instance_id() * 8, Vector3(e.x, e.y + 4, e.z), Vector3(t.x, t.y + 3, t.z), [[0.06, [5, 0.4, 0.2]]], [3.2, 0.3, 0.15], 0.2, {"ttl": maxf(0.05, dt * 1.7)})
+			if F: F.beams.hold(e.get_instance_id() * 8, muzzles(e)[0], Vector3(t.x, t.y + 3, t.z), [[0.06, [5, 0.4, 0.2]]], [3.2, 0.3, 0.15], 0.2, {"ttl": maxf(0.05, dt * 1.7)})
 			if s.aim_t <= 0.0: province_shot(e, t)
 	else:
 		s.shot_cd -= dt
@@ -425,32 +428,107 @@ func act(e: Foe, s: Dictionary, what: String, at: Array, n: int) -> void:
 			elif n == 2: e.spd_mul *= 1.4
 		"bombs":
 			s.bomb_cd = 3.5 if n == 3 else 5.0
-			for t in at: boss_bomb(e, t)
+			for i in at.size(): _gun_at(e, at[i], i * 0.7)   # the great gun on its crown swings to each in turn
 		"wing":
 			s.spawn_cd = 7.0
 			var kinds := ["byakko", "tengudako", "kirin"] if n == 2 else ["tora", "tora", "tengudako", "oinoshishi"]
 			for i in kinds.size(): _spawn(kinds[i], e, e.s - 6.0 - i, ((i % 3) - 1) * 1.4, 0.6)
 
 func province_shot(e: Foe, t: Object) -> void:
-	var gx := e.x; var gy := e.y + 4.0; var gz := e.z
-	_fx(&"muzzle", [gx, gy, gz, (t.x - gx) * 0.05, 0.1, (t.z - gz) * 0.05, 5, [6, 3, 1]])
-	_line(&"tracer", [gx, gy, gz, t.x, t.y + 3, t.z], [6, 3, 1], 0.4, 0.25)
-	after(0.25, func():
-		_fx(&"explosion", [t.x, t.y + 3, t.z, 4, "fire"])
-		if t.form: t.jam_t = 1.5 if t.possessed else 4.0; t.damage_tower(t.dur_max * 0.35)
-		_shake(0.8)
-		_sfx("boomBig", {"x": t.x, "z": t.z, "size": 5}))
+	var o: Vector3 = muzzles(e)[0]; var to := Vector3(t.x, t.y + 3, t.z)
+	e.boss_state.kick = 1.0
+	_line(&"tracer", [o.x, o.y, o.z, to.x, to.y, to.z], [6, 3, 1], 0.4, 0.25)
+	throw_shot(e, "breaker", e.scale, o, to, 0.25, 0.0, 2.6, {"ring": false, "hit": func():
+		if t.form: t.jam_t = 1.5 if t.possessed else 4.0; t.damage_tower(t.dur_max * 0.35)})
 	_sfx("cannonBig", {"x": e.x, "z": e.z})
 
+## the keep's gun turns to a tower, then fires (sim time; nothing comes if the keep falls first)
+func _gun_at(e: Foe, t: Object, wait: float) -> void:
+	var uid := e.uid
+	var live := func() -> bool: return e.alive and e.uid == uid and e.boss_state is Dictionary
+	after(wait, func(): if live.call(): e.boss_state.gun_to = Vector2(t.x, t.z); e.boss_state.gun_t = 1.2)
+	after(wait + 0.6, func(): if live.call() and t.form: boss_bomb(e, t))
+
 func boss_bomb(e: Foe, t: Object) -> void:
-	var sx := e.x + (randf() - 0.5) * 4.0; var sz := e.z + (randf() - 0.5) * 4.0
-	var cb := FoeMath.sys("Combat")
-	if cb and cb.has_method("fire"):
-		cb.fire({"kind": "bomb", "x": sx, "y": e.y + 4.0, "z": sz, "tx": t.x, "ty": t.y + 1.0, "tz": t.z, "speed": 14.0, "arc": 1.6, "shell": true,
-			"dmg": 0.0, "dtype": "blast", "src": null, "splash": 0.1, "trail": "smoke", "spin_v": 6.0})
-	var T := maxf(0.35, _hyp(t.x - sx, t.z - sz) / 14.0) * 1.6
-	after(T, func():
-		if t.form: t.jam_t = maxf(t.jam_t, 1.0 if t.possessed else 2.5); t.damage_tower(t.dur_max * 0.18))
+	var o: Vector3 = muzzles(e)[0]
+	e.boss_state.kick = 1.0
+	throw_shot(e, "shell", e.scale, o, Vector3(t.x, t.y + 1.0, t.z), maxf(0.35, _hyp(t.x - e.x, t.z - e.z) / 14.0) * 1.2, 4.0, 2.4, {"ring": false, "hit": func():
+		if t.form: t.jam_t = maxf(t.jam_t, 1.0 if t.possessed else 2.5); t.damage_tower(t.dur_max * 0.18)})
+	_sfx("cannonBig", {"x": e.x, "z": e.z})
+
+# --------------------------------------------------------------------------------------- the shots: where they leave, the send-off
+## the places on its body this boss's shots leave from (Shots.FROM), as it stands in its pose now
+func muzzles(e: Foe) -> Array:
+	var b: Variant = inst.get(e.uid); var out := []
+	var on: bool = b is Dictionary and (b.root as Node3D).is_inside_tree() and (b.root as Node3D).position.distance_squared_to(Vector3(e.x, e.y, e.z)) < 16.0
+	for f in Shots.FROM.get(e.id, [["", 0.0, float(e.def.get("center", 3.0)), 0.0]]):
+		var n: Node3D = b.parts.get(f[0], b.root if f[0] == "" else null) if on else null
+		if n and f[0] != "rock": out.append(n.global_transform * Vector3(f[1], f[2], f[3]))
+		elif n: out.append(n.global_position)   # (the rock shrinks to nothing when the bucket is empty)
+		else:   # not drawn (yet): where that part rests
+			var p: Array = _meta.get(e.id, {}).get(f[0], [0.0, 0.0, 0.0])
+			out.append(g_local(e, [f[1] + p[0], f[2] + p[1], f[3] + p[2]], e.scale))
+	if e.id == "raijin": out = [(out[0] + out[1]) * 0.5]   # between the two sticks
+	return out
+
+## one shot on its way: T seconds, H metres above the straight line at the middle. o: hit (called as it lands; else the giants' own blow), ring
+## (the red ring under it), lead (false = one of a volley that only looks the part), pool (venom that stays), mul
+func throw_shot(e: Foe, kind: String, k: float, from: Vector3, to: Vector3, T: float, H: float, r: float, o := {}) -> void:
+	var n := Shots.node(kind, k); root3d.add_child(n)
+	var m := {"kind": kind, "e": e, "k": k, "a": from, "b": to, "at": from, "was": from, "frame": -1, "T": T, "H": H, "t": 0.0, "ring_t": 0.0, "fx_t": 0.0, "r": r, "mul": 1.0,
+		"ring": true, "lead": true, "pool": false, "hit": null, "mesh": n}
+	m.merge(o, true)
+	g_shots.append(m)
+	n.transform = Transform3D(Shots.basis_of(kind, _shot_dir(m, 0.0), 0.0, float(n.get_meta(&"s")) * Shots.grown(kind, 0.0)), from)
+	Shots.off(kind, from, _shot_dir(m, 0.0), k)
+
+func _shot_dir(m: Dictionary, s: float) -> Vector3: return m.b - m.a + Vector3(0, 4.0 * m.H * (1.0 - 2.0 * s), 0)
+
+## drawn between the last two steps, like everything else that moves
+func _draw_shots() -> void:
+	var f := Engine.get_physics_interpolation_fraction()
+	for m in g_shots:
+		var n: Node3D = m.mesh
+		n.transform = Transform3D(Shots.basis_of(m.kind, _shot_dir(m, minf(1.0, m.t / m.T)), m.t, float(n.get_meta(&"s")) * Shots.grown(m.kind, m.t)), (m.was as Vector3).lerp(m.at, f))
+
+## a shot at somebody far off, with its own wind-up (Boss Run). aim: called as it leaves, gives the spot (Vector3); hit: called as it lands there.
+## false = it is busy with something else
+func hurl(e: Foe, T: float, r: float, aim: Callable, hit: Callable) -> bool:
+	var s: Variant = e.boss_state
+	if not (s is Dictionary) or not Shots.FAR.has(e.id) or s.hurl != null or s.sw != null or s.qk != null or e.stun_t > 0.0 or e.at_wall: return false
+	var F: Dictionary = Shots.FAR[e.id]
+	s.hurl = {"style": F.style, "kind": "hurl", "t": 0.0, "wind": F.wind, "strike": F.strike, "rec": F.rec, "yaw": e.yaw, "loosed": false, "fx_t": 0.0, "hold_s": e.s, "T": T, "r": r, "aim": aim, "on": hit}
+	_sfx(F.sfx[0], {"x": e.x, "z": e.z, "size": "XXL"})
+	return true
+
+func hurl_step(e: Foe, s: Dictionary, dt: float) -> void:
+	s.gun_t = maxf(0.0, s.gun_t - dt)
+	var W: Variant = s.hurl
+	if not (W is Dictionary): return
+	if e.stun_t > 0.0: s.hurl = null; return   # struck out of it
+	var F: Dictionary = Shots.FAR[e.id]; var k := e.scale; var C := _C()
+	W.t += dt
+	if not W.loosed and C:
+		var a := atan2(C.x - e.x, C.z - e.z)
+		if F.turn: W.yaw = a
+		s.gun_to = Vector2(C.x, C.z); s.gun_t = 0.6
+	if F.turn and absf(KsU.ang_diff(W.yaw, e.yaw)) > 0.9 and W.t < W.wind + W.strike: e.s = W.hold_s; e.v = 0.0   # turned round to him: it stands meanwhile
+	else: W.hold_s = e.s
+	if not W.loosed:
+		W.fx_t -= dt
+		if W.fx_t <= 0.0:
+			W.fx_t = 0.06
+			for o in muzzles(e).slice(0, 2): Shots.charge(F.kind, o, _sat(W.t / W.wind), k)
+		if W.t >= W.wind + F.rel * W.strike:
+			W.loosed = true; s.kick = 1.0
+			var to: Vector3 = W.aim.call(); var from := muzzles(e)
+			for i in int(F.n):
+				var q := to; var lead := i == 0
+				if not lead:
+					var a := (i + randf() * 0.5) / float(F.n - 1) * TAU; q.x += sin(a) * W.r * 0.62; q.z += cos(a) * W.r * 0.62; q.y = _gy(q.x, q.z)
+				throw_shot(e, F.kind, k, from[i % from.size()], q, W.T if lead else W.T * (0.9 + 0.13 * randf()), F.arc, W.r, {"hit": W.on if lead else Callable(), "ring": lead, "lead": lead})
+			_sfx(F.sfx[1], {"x": e.x, "z": e.z, "size": "XXL"})
+	if W.t >= W.wind + W.strike + W.rec: s.hurl = null
 
 # ------------------------------------------------------------------------------------------------- batch 52: BOSS_MENACE
 ## What makes every boss dangerous to stand near: trampling, the shockwave at its feet, and its rage under half its life.
@@ -493,7 +571,7 @@ func menace(e: Foe, s: Dictionary, dt: float) -> void:
 			_shake(1.0, e.x, e.z); _sfx("kageSlam", {"x": e.x, "z": e.z, "size": k})
 		return
 	s.q_cd -= dt
-	if s.q_cd > 0.0 or not on or s.sw != null or (e.at_wall and d > rr + 2.0): return
+	if s.q_cd > 0.0 or not on or s.sw != null or s.hurl != null or (e.at_wall and d > rr + 2.0): return
 	if d < R0 * M.r + M.near:
 		if KsNet.co and KsNet.co.boss_move(e, s, "quake", "", []): return
 		s.qk = {"t": 0.0, "w": M.wind * (0.8 if s.rage else 1.0), "ring_t": 0.0}
@@ -727,12 +805,12 @@ func g_update(e: Foe, s: Dictionary, dt: float) -> void:
 			W.hold_s = ns
 		e.s = W.hold_s; e.v = 0.0   # planted while it swings
 		var shot: bool = W.style == "feathers" or W.style == "venom" or W.style == "throw"
-		if (not W.hit and W.t < tE and not shot) or (not W.loosed and W.t < tS):
+		if (not W.hit and W.t < tE and not shot) or (shot and not W.loosed):
 			W.ring_t -= dt
 			if W.ring_t <= 0.0:
 				W.ring_t = 0.22; g_warn(e, W, _sat(W.t / tE), k)
 		if W.style == "breath" and W.t >= tS and W.t < tE: g_breath(e, W, dt, k)
-		if not W.loosed and W.t >= tS and shot:
+		if not W.loosed and shot and W.t >= tS + W.strike * float(Shots.FAR[e.id].rel):   # as the wing, the head or the tail comes through
 			W.loosed = true; g_loose(e, W, k)
 		if not W.hit and W.t >= tE:
 			W.hit = true; g_strike(e, W, k)
@@ -741,7 +819,7 @@ func g_update(e: Foe, s: Dictionary, dt: float) -> void:
 			s.atk_cd = ((float(G.get("wallCD", GI.wallCD)) * (0.85 + randf() * 0.3)) if e.at_wall else (float(G.get("fieldCD", GI.fieldCD)) * (0.8 + randf() * 0.4))) * (BOSS_MENACE.rageK if s.rage else 1.0)
 		return
 	s.atk_cd -= dt
-	if s.atk_cd > 0.0 or e.stun_t > 0.0 or s.qk != null: return
+	if s.atk_cd > 0.0 or e.stun_t > 0.0 or s.qk != null or s.hurl != null: return
 	if e.at_wall:
 		g_swing(e, s, "wall", []); return
 	var L := g_pick(e, k)
@@ -915,8 +993,9 @@ func g_strike(e: Foe, W: Dictionary, k: float) -> void:
 			_ring(q.x, y + 0.2, q.z, r * 1.3, [1.6, 2.4, 5], 0.5, 1.4)
 			_fx(&"smoke", [q.x, y + 0.4, q.z, 5, r * 0.7, [0.3, 0.3, 0.34], 0.5, 1.4, 1.0])
 			g_hit_at(e, {"kind": "c", "x": q.x, "z": q.z, "r": r}, float(G.get("mulEach", 0.55)), k)
-		var o := g_local(e, [0.0, 21.0, -3.6], k)
+		var o: Vector3 = muzzles(e)[0]   # he calls it down: it leaps up from between his sticks first
 		_line(&"bolt", [o.x, o.y, o.z, o.x + (randf() - 0.5) * 8, o.y + 26, o.z + (randf() - 0.5) * 8], [2.2, 3.2, 6], 0.25, 0.3, [2])
+		Shots.off("thunder", o, Vector3.UP, k)
 		_sfx("thunder", {"x": e.x, "z": e.z, "size": 5}); _shake(0.45, e.x, e.z)
 		if W.kind == "wall": g_wall(e, k, int(G.get("wallN", 1)))
 		Bus.emit("bossAct", e, st)
@@ -975,58 +1054,28 @@ func g_breath(e: Foe, W: Dictionary, dt: float, k: float) -> void:
 			if cb and cb.has_method("zone"): cb.zone({"kind": "fire", "x": x, "z": z, "r": 2.0 * k + 1.0, "dur": 2.2, "dps": 0.0, "src": null})
 		if W.ticks == 1: _shake(0.4, A.x, A.z)
 
-## the shots (boulder, venom, feathers) leave at the top of the swing for the ringed spots
+## the shots (boulder, venom, feathers) leave with the swing for the ringed spots
 func g_loose(e: Foe, W: Dictionary, k: float) -> void:
 	var G: Dictionary = e.def.g; var st: String = W.style; var o := g_local(e, G.get("hand", [0, 15, 2]), k); var r := g_shot_r(e, k)
+	var from := muzzles(e); var n := 0; var kind: String = Shots.FAR[e.id].kind
 	for q in W.pts:
 		var d := _hyp(q.x - o.x, q.z - o.z); var y1 := _gy(q.x, q.z)
 		var T := clampf(0.9 + d / 32.0, 1.0, 2.0) if st == "throw" else (clampf(0.7 + d / 40.0, 0.8, 1.5) if st == "venom" else clampf(0.35 + d / 70.0, 0.45, 0.85))
 		var H := 1.5 + d * 0.05 if st == "feathers" else 5.0 + d * 0.22
-		var ox := (randf() - 0.5) * 16.0 * k if st == "feathers" else 0.0; var oy := (randf() - 0.3) * 3.0 * k if st == "feathers" else 0.0
-		g_shots.append({"kind": st, "e": e, "k": k, "x0": o.x + ox * cos(e.yaw), "y0": o.y + oy, "z0": o.z - ox * sin(e.yaw), "x1": q.x, "y1": y1, "z1": q.z,
-			"x": o.x, "y": o.y, "z": o.z, "T": T, "H": H, "t": 0.0, "ring_t": 0.0, "r": r, "mul": float(G.get("mulEach", G.get("mul", 1.0))), "mesh": g_shot_mesh(st, k)})
+		throw_shot(e, kind, k, from[n % from.size()], Vector3(q.x, y1, q.z), T, H, r, {"mul": float(G.get("mulEach", G.get("mul", 1.0))), "pool": st == "venom"}); n += 1
+		if st == "feathers":   # a second quill beside it
+			var a := randf() * TAU
+			throw_shot(e, kind, k * 0.8, from[(n + 2) % from.size()], Vector3(q.x + sin(a) * r * 0.6, y1, q.z + cos(a) * r * 0.6), T * 1.06, H, r, {"ring": false, "lead": false})
 	_sfx("trebLaunch" if st == "throw" else ("gust" if st == "venom" else "volley"), {"x": o.x, "z": o.z, "size": 4})
 	if st == "feathers": _sfx("gust", {"x": o.x, "z": o.z, "size": 4})
 
-func g_shot_mesh(kind: String, k: float) -> Node3D:
-	if not _shot_mesh.has(kind):
-		var mesh: Mesh = null
-		if kind == "throw":
-			var ps := KsData.model("projectiles", "boulder")
-			if ps:
-				var n := ps.instantiate(); var mis := n.find_children("*", "MeshInstance3D", true, false)
-				if mis.size(): mesh = (mis[0] as MeshInstance3D).mesh
-				n.free()
-		if mesh == null:
-			var m := StandardMaterial3D.new()
-			if kind == "venom":
-				var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 10; sm.rings = 6; mesh = sm
-				m.albedo_color = Color("#9aff3a"); m.emission_enabled = true; m.emission = Color("#9aff3a"); m.emission_energy_multiplier = 2.0; m.roughness = 0.4
-			else:   # an iron feather: a dark shaft with a steel point (+z forward)
-				var bm := PrismMesh.new(); bm.size = Vector3(0.36, 2.4, 0.06); mesh = bm
-				m.albedo_color = Color("#1c1c24"); m.metallic = 0.6; m.roughness = 0.45
-			_shot_mat[kind] = m
-		_shot_mesh[kind] = mesh
-	var mi := MeshInstance3D.new(); mi.mesh = _shot_mesh[kind]
-	if _shot_mat.has(kind): mi.material_override = _shot_mat[kind]
-	mi.scale = Vector3.ONE * ((3.6 * k + 0.8) if kind == "throw" else ((1.8 * k + 0.6) if kind == "venom" else (1.4 * k + 0.6)))
-	root3d.add_child(mi)
-	return mi
-
 func g_land(m: Dictionary) -> void:
-	var k: float = m.k; var x: float = m.x1; var z: float = m.z1; var y: float = m.y1; var r: float = m.r
-	if m.kind == "throw":
-		_ring(x, y + 0.2, z, r * 1.7, [0.7, 0.6, 0.5], 0.7, 1.6); _fx(&"smoke", [x, y + 0.6, z, 14, r * 0.9, [0.45, 0.4, 0.35], 0.55, 2.2, 1.4])
-		for i in 16: _fx(&"chunks", [x, y + 0.5, z, (randf() - 0.5) * 12 * k, 4 + randf() * 9 * k, (randf() - 0.5) * 12 * k, 0.3 + randf() * 0.6 * k, [0.42, 0.4, 0.37], 2, 8])
-		_shake(0.7, x, z); _sfx("siegeHit", {"x": x, "z": z, "size": 5}); _sfx("boomBig", {"x": x, "z": z, "size": 4})
-	elif m.kind == "venom":
-		_fx(&"disc", [x, y + 0.06, z, r * 1.2, [1.2, 3.2, 0.5], 0.8, 0.7])
-		g_pools.append({"e": m.e, "k": k, "x": x, "y": y, "z": z, "r": r * 1.1, "t": 0.0, "dur": 5.0, "tick": 0.5, "fx_t": 0.0, "dps": 0.08, "mark": marks.add(x, y + 0.08, z, r * 1.1, [0.9, 2.6, 0.4], 5.0, true)})
-		_sfx("siegeHit", {"x": x, "z": z, "size": 3})
-	else:
-		_fx(&"sparks", [x, y + 0.5, z, 10, 6, [3, 2.8, 2.4], 0.35, 0.08]); _fx(&"smoke", [x, y + 0.4, z, 4, r * 0.6, [0.4, 0.36, 0.33], 0.5, 1.2, 0.8])
-		_sfx("siegeHit", {"x": x, "z": z, "size": 2})
-	g_hit_at(m.e, {"kind": "c", "x": x, "z": z, "r": r}, m.mul, k)
+	var p: Vector3 = m.b
+	Shots.land(m.kind, p.x, p.y, p.z, m.r, m.k, _shot_dir(m, 1.0).normalized(), m.lead)
+	if not m.lead: return
+	if m.pool: g_pools.append({"e": m.e, "k": m.k, "x": p.x, "y": p.y, "z": p.z, "r": m.r * 1.1, "t": 0.0, "dur": 5.0, "tick": 0.5, "fx_t": 0.0, "dps": 0.08, "mark": marks.add(p.x, p.y + 0.08, p.z, m.r * 1.1, [0.9, 2.6, 0.4], 5.0, true)})
+	if m.hit is Callable: m.hit.call()
+	else: g_hit_at(m.e, {"kind": "c", "x": p.x, "z": p.z, "r": m.r}, m.mul, m.k)
 
 ## the shots in flight, the venom pools and the sim-time timers (V6.2 Game.stepSim 'giants')
 func g_tick(dt: float) -> void:
@@ -1041,25 +1090,19 @@ func g_tick(dt: float) -> void:
 		for fn in due: fn.call()
 	if g_shots.is_empty() and g_pools.is_empty(): return
 	var n := 0
-	for m in g_shots:
+	var now := Engine.get_physics_frames()
+	var fly := g_shots; g_shots = []   # (a blow may end the fight and clear them: it finds the list whole)
+	for m in fly:
+		if m.frame != now: m.frame = now; m.was = m.at
 		m.t += dt
-		var s := minf(1.0, m.t / m.T); var px: float = m.x; var py: float = m.y; var pz: float = m.z
-		m.x = lerpf(m.x0, m.x1, s); m.z = lerpf(m.z0, m.z1, s); m.y = lerpf(m.y0, m.y1, s) + 4.0 * m.H * s * (1.0 - s)
-		m.ring_t -= dt
-		if m.ring_t <= 0.0: m.ring_t = 0.22; _ring(m.x1, m.y1 + 0.15, m.z1, m.r * (1.5 - 0.5 * s), GIANT_RED, 0.3)
-		var mesh: Node3D = m.mesh
-		if mesh:
-			mesh.position = Vector3(m.x, m.y, m.z)
-			if m.kind == "feathers":
-				var v := Vector3(m.x - px, m.y - py, m.z - pz)
-				if v.length_squared() > 1e-8: mesh.look_at(mesh.position + v, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT); mesh.rotate_object_local(Vector3.RIGHT, -PI / 2)
-			else: mesh.rotation.x += dt * 3.0; mesh.rotation.z += dt * 2.0
-		if s >= 1.0:
-			g_land(m)
-			if mesh: mesh.queue_free()
-			continue
-		g_shots[n] = m; n += 1
-	g_shots.resize(n)
+		var s := minf(1.0, m.t / m.T); m.at = (m.a as Vector3).lerp(m.b, s) + Vector3(0, 4.0 * m.H * s * (1.0 - s), 0)
+		if m.ring:
+			m.ring_t -= dt
+			if m.ring_t <= 0.0: m.ring_t = 0.22; _ring(m.b.x, m.b.y + 0.15, m.b.z, m.r * (1.5 - 0.5 * s), GIANT_RED, 0.3)
+		m.fx_t -= dt
+		if m.fx_t <= 0.0: m.fx_t = 0.045; Shots.trail(m.kind, m.at.x, m.at.y, m.at.z, m.k)
+		if s < 1.0: g_shots.append(m)
+		else: m.mesh.queue_free(); g_land(m)
 	var q := 0
 	for p in g_pools:   # venom pools eat whatever stands in them
 		p.t += dt
@@ -1100,6 +1143,8 @@ func g_pose(e: Foe, s: Dictionary, P: Dictionary, A: Dictionary) -> float:
 			var a1 := -0.3 * u1; var a2 := -0.3 * u2; var f1 := -0.16 * u1; var f2 := -0.16 * u2
 			var sk := 0.08 + sin(T * 0.6 + uid) * 0.05; var jw := 0.22 + sin(T * 1.3 + uid) * 0.06
 			if W: a1 = _mix(u, 0, -2.0, 0.32); a2 = a1; f1 = _mix(u, 0, -1.1, 0.2); f2 = f1; lean = _mix(u, 0, -0.1, 0.16); sk = _mix(u, 0.05, -0.5, 0.3); jw = _mix(u, 0.22, 0.75, 0.05)
+			if W and W.style == "scream":   # the skull draws back, gulping, then lunges with its jaw wide
+				a1 = -0.3 * u1; a2 = -0.3 * u2; f1 = -0.16 * u1; f2 = -0.16 * u2; lean = _mix(u, 0, -0.12, 0.12); sk = _mix(u, 0.05, -0.65, 0.12); jw = 0.95 * _sat(p * 1.2) if ph == 1 else (0.95 if ph == 2 else lerpf(0.95, 0.22, p))
 			_rot(P, "arm1", a1, 0, 0); _rot(P, "arm2", a2, 0, 0); _rot(P, "fore1", f1, 0, 0); _rot(P, "fore2", f2, 0, 0)
 			_rot(P, "skull", sk, s.look * 0.8, sin(T * 0.4 + uid) * 0.06); _rot(P, "jaw", jw, 0, 0)
 		"daidara":   # the neck sways, hunting; the blow draws the head up and back, then drags it low across the front
@@ -1128,6 +1173,7 @@ func g_pose(e: Foe, s: Dictionary, P: Dictionary, A: Dictionary) -> float:
 				if ph == 1: d = _ease(p); lean = -0.08 * d
 				elif ph == 2: d = 1.0; lean = 0.06
 				else: d = 1.0 - _ease(p); lean = 0.06 * (1.0 - p)
+			if W and W.style == "slag": lean = _mix(u, 0, -0.16, 0.2)   # it heaves the gob out with its whole belly
 			_rot(P, "door", 0, -1.9 * d, 0)
 		"karasu":   # wings folded down and back; spread wide on the wind-up; beaten forward to throw the feathers
 			var fold := [-1.2, 0.38]; var open := [0.15, -0.1]; var bt := [-0.25, -0.85]
@@ -1179,11 +1225,12 @@ func g_pose(e: Foe, s: Dictionary, P: Dictionary, A: Dictionary) -> float:
 
 func g_render(e: Foe, s: Dictionary, b: Dictionary) -> void:
 	var G: Dictionary = e.def.g
-	var A := g_curve(s.sw); A.W = s.sw; A.walk = (e.dist / e.scale) * float(G.get("om", PI / 6.0)); A.T = _sim_t()
+	var W: Variant = s.sw if s.sw is Dictionary else s.hurl
+	var A := g_curve(W); A.W = W; A.walk = (e.dist / e.scale) * float(G.get("om", PI / 6.0)); A.T = _sim_t()
 	_look(e, s)
 	var lean := g_pose(e, s, b.parts, A)
 	s.lean_v = KsU.damp(s.lean_v, lean, 12.0, 1.0 / 60.0)
-	s.yaw_v = KsU.damp(s.yaw_v, KsU.ang_diff(s.sw.yaw, e.yaw) if (s.sw is Dictionary and A.ph < 3) else 0.0, 6.0, 1.0 / 60.0)
+	s.yaw_v = KsU.damp(s.yaw_v, KsU.ang_diff(W.yaw, e.yaw) if (W is Dictionary and A.ph < 3) else 0.0, 6.0, 1.0 / 60.0)
 	b.root.rotation.x += s.lean_v; b.root.rotation.y += s.yaw_v   # turned toward the blow (sw.yaw)
 
 # ------------------------------------------------------------------------------------------------------------------ render
@@ -1213,16 +1260,30 @@ func render() -> void:
 		buf[16] = e.dist / e.scale; buf[17] = 1024.0 * fx; buf[18] = float(e.hide); buf[19] = 0.0   # no bend (bosses twisted when shot)
 		RenderingServer.multimesh_set_buffer(b.mm.get_rid(), buf)
 		var P: Dictionary = b.parts
-		if P.has("head"): P.head.position.z = KsU.damp(P.head.position.z, 4.4 - (2.6 if s.withdraw_t > 0.0 else 0.0), 6.0, 1.0 / 60.0)
+		if P.has("head"): P.head.position.z = KsU.damp(P.head.position.z, 4.4 - (2.6 if s.withdraw_t > 0.0 or (s.hurl is Dictionary and not s.hurl.loosed) else 0.0), 6.0, 1.0 / 60.0)
 		if P.has("pendulum"): P.pendulum.rotation.z = sin(T * 2.2) * 0.5
 		if P.has("gun"):
 			var t: Variant = s.aim_tower
 			if t and s.aim_t > 0.0: P.gun.rotation.y = KsU.ang_lerp(P.gun.rotation.y, atan2(t.x - e.x, t.z - e.z) - e.yaw, 0.1)
 			else: P.gun.rotation.y = KsU.ang_lerp(P.gun.rotation.y, 0.0, 0.05)
-		if P.has("turret"): P.turret.rotation.y = sin(T * 0.5) * 0.8
+			_kick(e, s, P.gun, "gun", 1.1)
+		if P.has("turret"):   # it looks about, and swings to whoever it is going to fire at
+			var g: Variant = s.gun_to if s.gun_t > 0.0 else null
+			P.turret.rotation.y = KsU.ang_lerp(P.turret.rotation.y, atan2(g.x - e.x, g.y - e.z) - e.yaw if g != null else sin(T * 0.5) * 0.8, 0.13 if g != null else 0.05)
+			_kick(e, s, P.turret, "turret", 1.0)
+			root.rotation.x -= 0.05 * s.kick * cos(P.turret.rotation.y)
+		if e.id == "kikkosha" and s.hurl is Dictionary:   # it crouches on its legs, then bucks and the spikes fly off its back
+			var u: float = g_curve(s.hurl).u
+			root.scale.y *= _mix(u, 1.0, 0.8, 1.1); root.rotation.x += _mix(u, 0.0, 0.07, -0.1)
 		if s.withdraw_t > 0.0 and randf() < 0.3: _fx(&"steam", [e.x + (randf() - 0.5) * 6, e.y + 2, e.z + (randf() - 0.5) * 6, 0.5])
 		if e.id == "tekkosen" and randf() < 0.3:
 			_fx(&"smoke", [e.x + sin(e.yaw) * 3 + (1.6 if randf() < 0.5 else -1.6), e.y + 9, e.z + cos(e.yaw) * 3, 1, 1.4, [0.15, 0.14, 0.14], 0.5, 2, 2])
+
+## a gun kicks back along its barrel as it fires, and runs out again
+func _kick(e: Foe, s: Dictionary, n: Node3D, part: String, far: float) -> void:
+	var p: Array = _meta[e.id][part]; var a := n.rotation.y
+	n.position = Vector3(p[0] - sin(a) * s.kick * far, p[1], p[2] - cos(a) * s.kick * far)
+	s.kick = KsU.damp(s.kick, 0.0, 7.0, 1.0 / 60.0)
 
 ## batch 47: a dead boss falls to its knees, topples over and breaks open. Frac (FX thread) owns the real fracture: it gets the
 ## body in the pose it died in via Frac.boss(b); until then the body topples here and sinks away.

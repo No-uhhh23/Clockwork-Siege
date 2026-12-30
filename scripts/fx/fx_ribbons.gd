@@ -52,14 +52,23 @@ static func beam_b(s: float, B: Dictionary) -> float:
 	var fin: float = B.get("fin", 0.0); var fade: float = B.get("fade", 0.0)
 	return (0.12 + 0.88 * s / fin if fin > 0 and s < fin else 1.0) * (pow(maxf(0.0, (1.0 - s) / fade), 1.4) if fade > 0 and s > 1.0 - fade else 1.0)
 
+## how open a flash is s metres from the mouth, u = its age 0 .. 1 (the shader's v_tip.x): 0 at the point it closes to
+static func open_at(s: float, L: float, u: float) -> float: return clampf((s - L * 0.1 * u * sqrt(u)) / (minf(1.1, L * 0.3) + L * 0.14 * u), 0.0, 1.0)
+
+## tip > 0: a shot's line: its first end closes to a point that runs after the shot (tip = how far that has gone already, 1 = at the mouth, 2 = all the way:
+## for a beam drawn anew every frame). mouth > 0: metres over which lightning swells out of its first point.
 ## pts: flat array [x,y,z,...]; width; col linear [r,g,b]; life (V6.2 rib.add). ex: only its delay is kept.
-func add(pts: Array, width: float, col: Array, life: float, taper: Variant = true, jitter := 0.0, ex = null, bm = null) -> void:
+func add(pts: Array, width: float, col: Array, life: float, taper: Variant = true, jitter := 0.0, ex = null, bm = null, tip := 0.0, mouth := 0.0) -> void:
 	var m := pts.size() / 3
 	if m < 2: return
 	var delay: float = float(ex.get("delay", 0.0)) if ex is Dictionary else 0.0
 	var seed := float(randi() % 1000)
 	var cr: bool = typeof(taper) == TYPE_INT and taper == 2
 	var tp: bool = bool(taper)
+	var run := 0.0; var whole := 0.0; var gone := 0.0
+	if tip > 0.0 and jitter <= 0.0:
+		for j in m - 1: whole += _len(pts, j)
+		gone = maxf(0.0, tip - 1.0) * whole
 	for j in m - 1:
 		var f0 := 1.0; var f1 := 1.0; var k0 := 1.0; var k1 := 1.0
 		if bm is Dictionary:
@@ -73,7 +82,20 @@ func add(pts: Array, width: float, col: Array, life: float, taper: Variant = tru
 		if jitter > 0:
 			if j > 0: fl += 1.0
 			if j + 1 < m - 1: fl += 2.0
+			if mouth > 0.0 and run < mouth:
+				var g0 := run / mouth; run += _len(pts, j); var g1 := minf(1.0, run / mouth)
+				f0 *= g0; f1 *= g1; k0 *= sqrt(g0); k1 *= sqrt(g1)
+		elif whole > 0.0:
+			seg(pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2], pts[j * 3 + 3], pts[j * 3 + 4], pts[j * 3 + 5], width * f0, width * f1, col, life, k0, k1, 0.0, run - gone, j, whole, delay)
+			run += _len(pts, j); continue
 		seg(pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2], pts[j * 3 + 3], pts[j * 3 + 4], pts[j * 3 + 5], width * f0, width * f1, col, life, k0, k1, jitter, seed, j, fl, delay)
+
+static func _len(p: Array, j: int) -> float: return Vector3(p[j * 3 + 3] - p[j * 3], p[j * 3 + 4] - p[j * 3 + 1], p[j * 3 + 5] - p[j * 3 + 2]).length()
+
+## one step of a flying round's trail. The steps lie end to end and make ONE tail that narrows to a point: `old` = seconds the first end is older than
+## the second, `out` = metres from the mouth to the first end, delay = when this step was, against FX.now
+func trail(a: Vector3, b: Vector3, width: float, col: Array, life: float, old: float, out: float, delay := 0.0) -> void:
+	seg(a.x, a.y, a.z, b.x, b.y, b.z, width, width, col, life, 1.0, 1.0, 0.0, out, 0, -maxf(old, 1e-4), delay)
 
 func seg(ax: float, ay: float, az: float, bx: float, by: float, bz: float, w0: float, w1: float, col: Array, life: float,
 		k0 := 1.0, k1 := 1.0, jitter := 0.0, seed := 0.0, j := 0, flags := 0.0, delay := 0.0) -> void:

@@ -1672,6 +1672,16 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - Users: update_beam, hunter_beams, possession's free beam, Combat.ray (`hold` in aim = a line beam), Void Mirror, Divine Judgment, chain pots, rail automatons, Kunikuzushi's aim.
 - Test: `tests/beam_test.gd` (each ring on its beam while he swings round, at 60/30/20 steps a second and in the running game; pictures with `--shots`).
 
+## Shots close to a point (thread "Taper shot trails to a point", Dec 30, 2026)
+- Noah: a trail may stay where the shot happened, but its end by the shooter must close to a fine point and evaporate, never stand there flat when he has stepped aside.
+- `fx_ribbon.gdshader` does it from CUSTOM.xz of a ribbon without jitter: z > 0 = a flash (`FX.beam(..., fade, fin, tip = 1.0)`, `rib.add(..., tip)`): the point starts at the mouth, runs a
+  little after the shot and wears through; z < 0 = one step of a flying round (`rib.trail(a, b, width, col, life, old, out, delay)`): each end has its own age, so the steps make ONE tail.
+  Any NEW shot line must use one of the two; `FxRibbons.open_at` is the shader's curve in GDScript (rings), keep them equal.
+- Held beams come out of a point and close from the mouth when they go out (0.11 s). Lightning swells out of a point (`mouth`). Sniper smoke and big rockets' smoke start as a fine point too.
+- Rockets and smoking shells he fires himself from a tower use the trail kinds `own_rocket` / `own_smoke` (Combat.fire renames them, Combat._trail draws them). What towers and
+  troops fire by themselves keeps the plain kinds, drawn in C++ (KsFx.trail).
+- Test: `tests/trail_tip_test.gd` (also at x2 and x3 steps a frame; pictures from a stride aside with `--shots`).
+
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
   snipers were silent there, and a shot into the field or out of reach just vanished.
@@ -2151,6 +2161,19 @@ Noah: "add multiple save files", and "make one on my save that is 2/3 way throug
 - **The save two thirds through**: `tools/saves/make_two_thirds.gd` (realm 9 open, captain 80, castle stage 30, sword 46). Upgrades and gear follow what `progress_sim` measures a realm to pay (about 30 Weapon Upgrades,
   4 to 5 upgrades a piece of gear); the castle is `Castle.expected_castle(8)` plus shop levels, which are a guess.
 - Tests: `tests/save_files_test.gd` (real files: a HOME of its own), pictures `tests/save_files_shots.gd`.
+
+## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
+Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
+sending it out of their middle." It was Boss Run's far shell: one orange streak from `center` for all ten.
+- **scripts/bosses/boss_shots.gd** (`Bosses.Shots`): `FAR` = per boss the kind, how many, the pose, wind / strike / rest, when in the strike it leaves (`rel`), arc, sounds; `FROM` = the point of the moving part it
+  leaves from; `LOOK` size and spin; `charge / off / trail / land` = its effects. A boss that shoots something new needs a row in FROM, FAR and LOOK and a `match` line in each effect.
+- Crow King iron feathers off both wings, Burning Wheel a small burning wheel shed off its rim, Bull-Demon venom from the mouth, Scorpion the very rock out of its bucket, Raijin a storm orb between his drumsticks,
+  Starving Bones a screaming skull in corpse fire from its jaw, Furnace Titan a gob of melt through its door, Hollow Shogun a crescent off his blade, Ankylosaur a volley of its back spikes, Walking Keep a
+  demon-faced shell from the gun on its crown (turns, kicks back). In the campaign too: feathers, venom, boulder, lightning (first leaps up from the sticks), the Keep's bombs and the Tesso-Breaker's cannon (a caged white-hot ball).
+- `Bosses.throw_shot` = one shot in flight (g_shots, drawn between steps); `Bosses.hurl(e, T, r, aim, hit)` = wind-up + shot for somebody far off, only Boss Run uses it. A stun breaks the wind-up. Rhythm, ring time, reach and
+  damage are the old ones (every 2.6 s, 1 s ring, 3.6 m, 34%): a captain who keeps away without dodging was hit by 296 of 448, before 309 of 482. Bosses that only strike close in the campaign (the Long Shadow, Rokurokubi, Kanehebi, Hour Bell...) still throw nothing there.
+- Models: tools/models/build_boss_shots.js -> assets/models/boss_shots (1 MB); warmed with their boss (KsWarm._shot). They are MultiMeshes of one, so they use the towers' shots' shader.
+- Test and pictures: tests/boss_shots_test.gd (`-- --out=DIR` under vulkan: a row a boss).
 
 ## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
 A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.

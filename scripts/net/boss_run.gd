@@ -42,7 +42,7 @@ const TELLS := {
 const AWAY := 62.0       # m of road between an engine and the wall as it comes
 const ARMOR := 150.0     # no captain goes in with less
 const WALL := 5.0        # the little castle holds this much longer
-const FAR := 11.0        # m past its feet: farther off than this he is shelled, so a bow is no free pass
+const FAR := 11.0        # m past its feet: farther off than this it throws at him, so a bow is no free pass
 const SHELL := {"every": 2.6, "fly": 1.0, "r": 3.6, "hurt": 0.34}
 const LINES := {         # damage a second to one foe over dmg_base at weapon levels 0, 20, 40, 48 (tests/arms_power.gd, HANDOFF "Levelling and weapon power")
 	"blade": [26, 90, 404, 524], "hammer": [26, 81, 235, 324], "axe": [24, 88, 392, 510], "bow": [19, 77, 165, 310], "sling": [18, 42, 150, 225], "spear": [17, 56, 198, 293]}
@@ -63,6 +63,8 @@ var _deal_t := -1.0
 var _shells: Array = []
 var _far_t := 0.0
 var _was := Vector2.ZERO
+var _pace := Vector2.ZERO   # his speed over the ground
+var _last := Vector3.ZERO # where the shot in the air comes down (one at a time: every > fly)
 var _end_t := -1.0       # the last heart is gone: this long he still lies there
 var _falls0 := 0
 var _t0 := 0.0
@@ -134,28 +136,28 @@ func _come() -> void:
 		hud.row.queue_redraw()
 		if i >= int(best.reach): hud.tell(TELLS[ORDER[i]])
 
-## he keeps out of its reach: every few seconds a shell comes over to where he is going. A ring shows the place a second before; aside or a dodge
+## he keeps out of its reach: every few seconds it throws what is its own (Bosses.hurl, boss_shots.gd) to where he is going. The wind-up shows
+## it, then a ring shows the place for a second: aside or a dodge
 func _far(dt: float) -> void:
-	var at := Vector2(Captain.x, Captain.z); var go := (at - _was) / maxf(dt, 1e-3); _was = at
+	var at := Vector2(Captain.x, Captain.z); _pace = (at - _was) / maxf(dt, 1e-3); _was = at
 	for s in _shells.duplicate():
-		s.t -= dt; s.ring -= dt
-		if s.ring <= 0.0:
-			s.ring = 0.2; FX.ring(s.p.x, s.p.y + 0.2, s.p.z, SHELL.r * (0.6 + 0.5 * s.t / SHELL.fly), [3.6, 0.5, 0.25], 0.3)
-		if s.t > 0.0: continue
-		_shells.erase(s)
-		FX.explosion(s.p.x, s.p.y + 0.4, s.p.z, SHELL.r * 0.8); Ground.mark("crack", s.p.x, s.p.z, SHELL.r * 0.8, {"life": 12})
-		Sfx.play("siegeHit", {"x": s.p.x, "z": s.p.z, "size": "XL"})
-		if at.distance_to(Vector2(s.p.x, s.p.z)) < SHELL.r and Captain.alive(): Captain.hurt(Captain.hp_max * SHELL.hurt, foe)
+		s.t -= dt
+		if s.t <= -0.1: _shells.erase(s)
 	if not Captain.alive() or foe.stun_t > 0.0 or at.distance_to(Vector2(foe.x, foe.z)) < float(foe.def.get("rad", 3.0)) * foe.scale + FAR:
 		_far_t = maxf(_far_t, SHELL.every * 0.7); return
 	_far_t -= dt
 	if _far_t > 0.0: return
-	_far_t = SHELL.every
-	var to := at + go.limit_length(12.0) * SHELL.fly * randf_range(0.5, 1.0)
-	var p := Vector3(to.x, KsU.ground_y(to.x, to.y), to.y); var top := Vector3(foe.x, foe.y + float(foe.def.get("center", 3.0)) * foe.scale * 1.5, foe.z)
-	_shells.append({"p": p, "t": SHELL.fly, "ring": 0.0})
-	FX.muzzle(top.x, top.y, top.z, 0.0, 1.0, 0.0, 2.0); FX.streak(top.x, top.y, top.z, p.x, p.y, p.z, [5, 2.4, 0.8], top.distance_to(p) / SHELL.fly, 0.22, 0.6)
-	Sfx.play("kageWind", {"x": foe.x, "z": foe.z, "size": "XXL"})
+	if Bosses.hurl(foe, SHELL.fly, SHELL.r, _aim, _hit.bind(foe)): _far_t = SHELL.every
+
+func _aim() -> Vector3:
+	var to := Vector2(Captain.x, Captain.z) + _pace.limit_length(12.0) * SHELL.fly * randf_range(0.5, 1.0)
+	var p := Vector3(to.x, KsU.ground_y(to.x, to.y), to.y)
+	_shells.append({"p": p, "t": SHELL.fly}); _last = p
+	return p
+
+func _hit(f: Foe) -> void:
+	if not on or foe != f or not f.alive: return   # it fell while its shot was in the air
+	if Vector2(Captain.x - _last.x, Captain.z - _last.z).length() < SHELL.r and Captain.alive(): Captain.hurt(Captain.hp_max * SHELL.hurt, foe)
 
 func _down() -> void:
 	_shells.clear()

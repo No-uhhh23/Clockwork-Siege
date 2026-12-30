@@ -218,6 +218,8 @@ func track_bigs() -> void:
 func new_proj() -> Object: return ClassDB.instantiate(&"KsProj") if ClassDB.class_exists(&"KsProj") else Proj.new()
 
 func fire(o: Dictionary) -> Object:
+	if o.get("trail") is String and (o.trail == "rocket" or o.trail == "smoke") and (o.get("manual", false) or (o.get("src") is Object and o.src.get("possessed"))):
+		o.trail = "own_" + o.trail   # what he fires himself: smoke that starts as a fine point (_trail; KsFx draws the plain kinds)
 	if native_on and _nat_shots():
 		var q: Object = _ns.fire(o)   # null: one of the rarer kinds
 		if q: return q
@@ -335,7 +337,7 @@ func _path_out() -> Variant:
 	return _po
 
 func update(dt: float) -> void:
-	sim_t += dt
+	sim_t += dt; _dt = dt
 	_chain_step()
 	if _timers.size():
 		var due: Array = []; var keep: Array = []
@@ -632,7 +634,15 @@ func _rock_step(p: Object, ox: float, oy: float, oz: float) -> bool:
 	return true
 
 func _tracer(p: Object, ox: float, oy: float, oz: float) -> void:
-	KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09, false])   # (one piece a step, end to end: tapered ones made a saw blade)
+	var F := KsU.node("FX")
+	if F == null: return
+	var off: float = F.now - sim_t   # the steps' own times on FX's clock, exactly a step apart, so the pieces' ends meet in one smooth tail
+	if F.now != _tr_now:   # (looked at once a frame: at x3 several steps fall in one)
+		_tr_now = F.now
+		if absf(off - _tr_off) > maxf(0.04, _dt * 1.5): _tr_off = off
+	var a := Vector3(ox, oy, oz); var b := Vector3(p.x, p.y, p.z)
+	F.rib.trail(a, b, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, p.tracer, 0.11, _dt, maxf(0.0, p.ttl - _dt) * p.speed, _tr_off - off)
+var _tr_off := 0.0; var _tr_now := -1.0; var _dt := 1.0 / 60
 
 ## one big foe near the step (already within reach + big_r): its hull, then the hit. false once the shot is spent
 func _big_try(p: Object, e: Variant, bx: float, bz: float, reach: float, ox: float, oy: float, oz: float, sy: float) -> bool:
@@ -665,12 +675,18 @@ func _trail(p: Object) -> void:
 			var sz: float = 0.5 * p.scl
 			F.lick(p.x, p.y - sz * 0.3, p.z, sz, 0.22 + randf() * 0.1, 1, -p.vx * 0.15, -0.6, -p.vz * 0.15)
 			if randf() < 0.5: F.lick(p.x, p.y - sz * 0.3, p.z, sz * 0.7, 0.3, 0.8, -p.vx * 0.3, -0.6, -p.vz * 0.3)
+		"own_rocket", "own_smoke":
+			var rk: bool = p.trail == "own_rocket"; var g: float = 0.15 + 0.85 * smoothstep(0.0, 9.0, p.ttl * p.speed)
+			if rk: F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.35, 0.05, [4, 1.6, 0.4], 0.9)
+			for q in 2:   # two puffs a turn: they close up into one line
+				F.alpha.add(p.x - p.vx * 0.015 * q, p.y - p.vy * 0.015 * q, p.z - p.vz * 0.015 * q, 0, 0.35, 0, (0.75 if rk else 0.85) * (0.4 + 0.6 * g), 0.18 * g, 0.62 * g, [0.55, 0.53, 0.5], 0.4, null, 0, 1, 0, randf() * 6, 1)
 		"smoke": F.alpha.add(p.x, p.y, p.z, 0, 0.4, 0, 0.8, 0.15, 0.6, [0.5, 0.48, 0.46], 0.35, null, 0, 1, 0, randf() * 6, 1)
 		"krocket":
 			var l := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var bx: float = p.x - p.vx / l * 1.3; var by: float = p.y - p.vy / l * 1.3; var bz: float = p.z - p.vz / l * 1.3
 			F.add.add(bx, by, bz, -p.vx * 0.08, -p.vy * 0.08, -p.vz * 0.08, 0.16, 0.9, 0.2, [5, 2.2, 0.5], 1)
 			F.add.add(bx, by, bz, 0, 0, 0, 0.1, 0.5, 0.1, [6, 5, 3], 1)
-			F.alpha.add(bx, by, bz, (randf() - 0.5) * 0.8, 0.5, (randf() - 0.5) * 0.8, 1.6, 0.5, 1.9, [0.62, 0.6, 0.58], 0.42, null, 0, 1, 0, randf() * 6, 1)
+			var g: float = 0.15 + 0.85 * smoothstep(0.0, 0.2, p.ttl)   # the smoke grows out of a fine point where it was fired, and that end is gone first
+			F.alpha.add(bx, by, bz, (randf() - 0.5) * 0.8 * g, 0.5, (randf() - 0.5) * 0.8 * g, 0.7 + 0.9 * g, 0.5 * g, 1.9 * g, [0.62, 0.6, 0.58], 0.42, null, 0, 1, 0, randf() * 6, 1)
 		"rocket":
 			F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.35, 0.05, [4, 1.6, 0.4], 0.9)
 			F.alpha.add(p.x, p.y, p.z, 0, 0.3, 0, 0.7, 0.12, 0.5, [0.55, 0.53, 0.5], 0.3, null, 0, 1, 0, randf() * 6, 1)
@@ -1090,12 +1106,12 @@ func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float
 		if F: F.beams.hold(aim.hold, Vector3(ax, ay, az), Vector3(ex, ey, ez), [[0.2, c], [0.36, cm.call(0.3)]], cm.call(0.75), float(aim.power), {"ttl": aim.ttl, "gun": aim.gun, "fade": fade, "fin": fin})
 	elif aim.get("rail"):
 		var k := float(aim.rail); var lk := 1.0 / sqrt(clampf(float(aim.get("rate", 1)), 1, 8))
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.03 * k, [1.05, 1.5, 2.2], 0.22 * lk, fade, fin])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.1 * k, cm.call(0.55), 0.34 * lk, fade, fin])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.03 * k, [1.05, 1.5, 2.2], 0.22 * lk, fade, fin, 1.0])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.1 * k, cm.call(0.55), 0.34 * lk, fade, fin, 1.0])
 		KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, k * 0.6, cm.call(0.6), 0.34 * lk])
 	else:
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.18, c, 0.14, fade, fin])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.18, c, 0.14, fade, fin, 1.0])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin, 1.0])
 		if float(aim.get("rings", 0)) > 0: KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, float(aim.rings), cm.call(0.8), 0.3])
 	if not air:
 		KsU.fx(&"light", [ex, ey + 0.4, ez, 4, c, 0.15]); KsU.fx(&"sparks", [ex, ey + 0.2, ez, 5, 4, c, 0.3, 0.06])

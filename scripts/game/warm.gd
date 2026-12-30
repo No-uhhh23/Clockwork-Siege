@@ -222,7 +222,14 @@ func wave(wd: Variant) -> void:
 	if wd.get("boss") is String: big[wd.boss] = true
 	if wd.get("giants") is Array: for g in wd.giants: if g is Dictionary: big[str(g.get("id", "kagebo"))] = true
 	for id: String in big: model("bosses", id, func(): Enemies._kind(id))
+	for id: String in big: _shot(id)
 	_draw_t = 1.5
+
+## what a boss throws (scripts/bosses/boss_shots.gd)
+func _shot(id: String) -> void:
+	var F: Variant = {"kind": "breaker"} if id == "kunikuzushi" else Bosses.Shots.FAR.get(id)
+	if F == null: return
+	model("bosses" if F.kind == "boulder" else "boss_shots", "ozaru" if F.kind == "boulder" else F.kind, func(): Bosses.Shots.mesh_of(F.kind))
 
 ## behind the battle's load (Game.start_battle)
 func battle(mi: int) -> void:
