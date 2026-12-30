@@ -2022,6 +2022,7 @@ func _tower_glow(t) -> Array:   # lin(t.model.palette.glow)
 ## inside, the courtyard is his (the keep stays solid) and the wall is solid from inside too except at a breach; with no breach
 ## left he can step out anywhere (he is never shut in).
 var _in_t := -9.0   # when he last stood in a breach or the courtyard: if it mends round him he is eased out, however deep
+var _gap_a := -9.0   # and which one (its angle)
 func _wall_solid(most_out := INF) -> void:   # most_out: how far it may move him at once (m)
 	cap_in = false
 	var Ca := _n("Castle")
@@ -2036,7 +2037,13 @@ func _wall_solid(most_out := INF) -> void:   # most_out: how far it may move him
 		var ang := atan2(z, x)
 		var gap := false
 		for sg in holes:
-			if absf(angle_difference(ang, float(sg.a))) < 0.27: gap = true
+			if absf(angle_difference(ang, float(sg.a))) < 0.27: gap = true; _gap_a = float(sg.a)
+			elif not _inside and _gap_a == float(sg.a) and sim_t - _in_t < 0.1 and wr - rr > 0.5:   # sideways into the breach's cheek: it stops him (it used to shove him out through the stone)
+				ang = _gap_a + clampf(angle_difference(_gap_a, ang), -0.265, 0.265); gap = true
+				x = cos(ang) * rr; z = sin(ang) * rr
+				var tx := -sin(ang); var tz := cos(ang); var kt := mvx * tx + mvz * tz
+				if kt * angle_difference(_gap_a, ang) > 0.0: mvx -= tx * kt; mvz -= tz * kt
+			if gap: break
 		var Ri: float = float(Wl.wall_r()) - 0.9 if foot else 0.0
 		if foot and (gap or _inside):
 			cap_in = true; _in_t = sim_t

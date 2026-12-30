@@ -209,6 +209,7 @@ func vm_family() -> String:
 
 ## per frame from Captain.update_control (ranged lines only do anything here)
 func update(C, dt: float, real_dt: float) -> void:
+	if not _leaving.is_empty(): _leave_step()
 	# the time a frame overshoots the next shot by is kept while the trigger is held: every gun fires at its own rate at any speed
 	fireT = maxf(-minf(dt, 0.2) if _firing else 0.0, fireT - dt)
 	_firing = false
@@ -358,6 +359,18 @@ var _firing := false
 # (V6.2 added his own running speed to his shots: 4 m wide of the crosshair at 30 m. They go where he aims now.)
 var _pend := []
 var _pend_q := 0.0        # how far the reload had come when that shot was called
+const BULKY := ["krocket", "bomb", "bigshell", "shell"]
+var _leaving := []        # what he fired from the eye, [shot, its own size, age, from where]: a rocket passing a metre before the eye filled the view, so it leaves small and is itself 20 m out
+
+func _leave_step() -> void:
+	for i in range(_leaving.size() - 1, -1, -1):
+		var q: Array = _leaving[i]; var p: Object = q[0]
+		if not is_instance_valid(p) or not p.alive or p.ttl < q[2]: _leaving.remove_at(i); continue   # (gone, or already another shot)
+		q[2] = p.ttl
+		var k := clampf((Vector3(p.x, p.y, p.z).distance_to(q[3]) - 7.0) / 13.0, 0.12, 1.0)
+		p.scl = q[1] * k
+		if k >= 1.0: _leaving.remove_at(i)
+
 var side_n := 0           # batch 47: which gun of the pair fired last (1 = the left)
 const RANGED_BURST := { r = 1.6, frac = 0.5 }   # V6.2: half damage within 1.6 m so a shot thins a crowd
 const TWIN_MINI := { rate = 1.3, dmg = 1.0 / 2.6 }
@@ -487,7 +500,8 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 		shot.range = float(RS.range) + 6.0
 		var combat: Node = C._n("Combat")
 		if combat and combat.has_method("fire"):
-			combat.fire(shot)
+			var pr: Object = combat.fire(shot)
+			if pr and aimK > 0.5 and kind in BULKY: _leaving.append([pr, float(pr.scl), 0.0, m]); pr.scl *= 0.12
 		else:
 			Bus.emit("captainShot", shot)
 	# the muzzle's flash, smoke and kick (V6.2 Arms.shoot's go)
