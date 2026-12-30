@@ -305,6 +305,10 @@ func lead(e: Variant, ox: float, oy: float, oz: float, speed: float) -> Vector3:
 	if e is Foe and e.path != null:   # the same sums, read straight from a real foe (every aiming tower, every step)
 		var q: Foe = e; var tt := sqrt((q.x - ox) * (q.x - ox) + (q.z - oz) * (q.z - oz)) / speed
 		if q.blocker or q.stun_t > 0: tt = 0
+		if q.em_t < q.em_d or q.at_wall:   # off the road (thrown, burst out of another, hunting him) or held by the wall: where it really is, not where the road would have it
+			var a0 := aim_at(q)
+			if Game.swarm and tt > 0.0 and Game.swarm.hunters.has(q): var dr: Vector2 = Game.swarm.drift(q, tt); a0.x += dr.x; a0.z += dr.y   # (a hunter runs: ahead of it)
+			return a0
 		var ps: GamePath.Out = _path_out()
 		q.path.at(q.s + float(q.def.get("speed", 0.0)) * q.spd_mul * q.slow_mul * (2.6 if q.burst_t > 0 else 1.0) * tt * 0.95, q.lane, ps)
 		var v := Vector3(ps.x, ps.y, ps.z); var h: float = q.y if q.kite else v.y

@@ -147,6 +147,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	for s in ["Loot", "Villagers", "Guards"]: _sys_call(s, "reset")
 	_sys_call("Captain", "stay_home" if title else "spawn")
 	Waves.siege.reset(1.2)
+	if _swarm(): _swarm().k = 1.0
 	if resume is Dictionary: restore(resume)
 	od_left = od_charges(maxi(1, wave))
 	next_wave = Waves.make(map_idx, wave + 1)
@@ -219,8 +220,10 @@ func _physics_process(dt: float) -> void:
 func step(dt: float) -> void:
 	update(dt)
 	if not KsNet.mirror(): Waves.siege.update(dt)
+	var G := FoeMath.sys("Game"); var R: Variant = G.get("gold_ram") if G else null; var Sw: Variant = G.get("swarm") if G else null
+	if Sw != null: Sw.pre()
 	Enemies.update(dt)
-	var G := FoeMath.sys("Game"); var R: Variant = G.get("gold_ram") if G else null
+	if active and Sw != null: Sw.step(dt)
 	if active and R != null: R.step(dt)
 	if active and _omens(): _omens().step(dt)
 
@@ -247,6 +250,7 @@ func update(dt: float) -> void:
 					opts.brute = true; opts.scale = sp.scale
 					if sp.get("titan"): opts.titan = true
 					if sp.get("dread"): opts.dread = true
+				if sp.get("lead"): opts.scale = sp.scale
 				if sp.get("boss") and sp.get("scale"): opts.scale = sp.scale
 				if sp.get("heart"): opts.warlord = true; opts.relic = false; opts.scale = sp.scale; opts.heart = sp.heart
 				var back := 1e9
@@ -260,6 +264,8 @@ func update(dt: float) -> void:
 				if e:
 					e.wave_idx = sp.wave
 					if sp.get("charge"): e.rush = true
+					if sp.get("lead"): e.lead = true; e.hunt_r = 0.0; e.sg = 7; e.dmg_taken_mul = sp.tough
+					if sp.get("swarm"): e.swarm = true; e.sg = 7   # (the siege director does not count it)
 					if sp.get("boss"): e.relic = false
 					if sp.get("warlord"): Bus.emit("warlordSpawn", e)
 					if sp.get("heart"): _sys_call("HeartBoss", "init", [e, sp.heart])
@@ -701,7 +707,7 @@ func run_now(held := wave - 1) -> Dictionary:
 	var c := castle()
 	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "begun": begun, "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
 		"castle": {"plotTier": plot_tier, "charms": charms.duplicate(), "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
-		"siege": Waves.siege.P, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
+		"siege": Waves.siege.P, "swarm": _swarm().k if _swarm() else 1.0, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
 		"villagers": vil.total if vil and vil.get("total") != null else 1,
 		"guards": 0, "hearts": hearts, "omen": _omens().rec() if _omens() else [],
@@ -759,6 +765,10 @@ func _persist() -> void:
 	var sv := FoeMath.sys("Save")
 	if sv and sv.has_method("persist"): sv.persist()
 
+func _swarm() -> Variant:
+	var G := FoeMath.sys("Game")
+	return G.get("swarm") if G else null
+
 func _omens() -> Variant:
 	var G := FoeMath.sys("Game")
 	return G.get("omens") if G else null
@@ -768,6 +778,7 @@ func restore(run: Dictionary) -> void:
 	wave = int(run.get("wave", 0)); begun = int(run.get("begun", 0)); free = bool(run.get("free", false))
 	Waves.siege.reset(float(run.get("siege", 1.0)))
 	Waves.dread.restore(run.get("dread"))
+	if _swarm(): _swarm().k = clampf(float(run.get("swarm", 1.0)), 0.5, 40.0)
 	if _omens(): _omens().saved = run.omen if run.get("omen") is Array else []
 	if run.get("stats") is Dictionary: stats.merge(run.stats, true)
 	if wave > 0 and not (run.get("stats") is Dictionary and run.stats.has("low")): stats.low = 0.0; stats.falls = 1   # a run saved before the crests: nobody knows

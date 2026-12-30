@@ -183,6 +183,22 @@ static func wire(H: Node) -> void:
 		charge[0] = now
 		H.banner("", "A second charge" if int(nth) > 1 else "The horde charges", "%d foes · hold the gates!" % int(n), "charge")
 		_sfx("chargeCall"); Nb.do("Music", "surge"))
+	# Game.swarm: the horn, each front behind the first, and its end; the tower whose overdrive can break it glows on the radar and in the field
+	on.call("swarm", func(n, nth, _c):
+		if _attract(): return
+		H.banner("", "The swarm" if int(nth) == 1 else "And more behind it", "%d foes at a run · overdrive breaks them" % int(n) if int(nth) == 1 else "%d more" % int(n), "charge")
+		_sfx("chargeCall"); Nb.do("Music", "surge")
+		var t: Variant = Game.swarm.strongest() if Game.swarm else null
+		if t == null or int(nth) > 1: return
+		if Possess.active != t: H.tell("[ico=m_up]%s is all but charged · get in and press [key]Space[/key]" % _e(tower_name(t)), "gold")
+		for i in 3: H.pings.append({"x": float(t.x), "z": float(t.z), "t": -0.6 * i, "col": Color("#7fe0ff")}))
+	on.call("swarmBroken", func(_n, g, _c):
+		if _attract(): return
+		H.banner("", "Swarm broken", "+%d gold · the masons are at the wall" % int(g) if int(g) > 0 else "The masons are at the wall", "asc")
+		_sfx("drum"))
+	on.call("hunters", func(_a, _b, _c):
+		if _attract(): return
+		H.tell("Hunters · they come for you, not the castle", "warn"); _sfx("hornConch"))
 	on.call("lastStand", func(_a, _b, _c):
 		if _attract(): return
 		H.banner("", "Last stand", "The garrison rallies on the walls · drive them back!", "charge")

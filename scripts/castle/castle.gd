@@ -686,7 +686,9 @@ func batter(e: Foe) -> void:
 	var wl := _sys("Walls")
 	if e.in_hole: dmg *= WALLSEG.inside
 	elif wl and wl.segs.size(): wl.hit(sec_idx(atan2(e.z, e.x)), dmg, e)
+	if e.swarm and Game.swarm: dmg *= Game.swarm.spare()
 	B.gate = maxf(0.0, B.gate - dmg)
+	if e.swarm: W.siege.swarm_lost += dmg / B.gate_max   # (Game.swarm, and the director leaves it out)
 	B.hurt_by("castle", e, dmg)
 	B.stats.leaks += 1 if e.boss else 0
 	B.leak_flash = 1.0
