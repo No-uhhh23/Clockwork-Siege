@@ -3,7 +3,7 @@ extends SceneTree
 ## and the aim button are held down (as real mouse buttons) while a tower's cards open, with every ranged weapon, as an automaton, in towers and on
 ## the keep. While the view is away: no hands, no gun, no sights, no shot, no gun noise; his body stands there. Back: all of it as it was; he
 ## fires on if the button is still down, and is still if it was let go behind the menu.
-##   godot --headless --fixed-fps 60 --path . --script tests/fire_menu_test.gd -- --part=foot|auto|tower|keep [--only=bow3,...] [--out=DIR (pictures: xvfb-run, opengl3)]
+##   godot --headless --fixed-fps 60 --path . --script tests/fire_menu_test.gd -- --part=foot|auto|tower|keep|nest [--only=bow3,...] [--out=DIR (pictures: xvfb-run, opengl3)]
 var fails := 0
 var out := ""
 var part := "foot"
@@ -85,6 +85,28 @@ func esc() -> void:
 	for d in [true, false]:
 		var e := InputEventKey.new(); e.keycode = KEY_ESCAPE; e.physical_keycode = KEY_ESCAPE; e.pressed = d; root.push_input(e); await fr(1)
 
+## the twin guns' shoulder rockets leave one after another. A pause falls between them (the gear menu) and in it he gets another body, so the nest on the
+## old one's back is freed: the next rocket starts before the new nest is built
+func nest() -> void:
+	C.look_from_gear = false; C.arms.set_main(C, "bow", 3); await fr(30)
+	var X = C.gunfx; var gone := 0
+	for r in 5:
+		G.dev.spawn("grunt" if root.get_node("Enemies").defs.has("grunt") else root.get_node("Enemies").defs.keys()[0])
+		var e = root.get_node("Enemies").list[-1]; C.x = e.x + 12.0; C.z = e.z; C.hp = C.hp_max; C.mode = "foot"; await fr(2)
+		X.hornet_t = 0.0; X.hornets.clear(); X.hornet_c = 0; X.trigger()
+		var due: int = X._later.size(); ok(due > 1, "volley %d: rockets are waiting (%d)" % [r, due])
+		var guard := 0; var left := 0
+		while X._later.size() and guard < 200:
+			guard += 1; var n: int = X._later.size()
+			if X._later[0][0] - C.sim_t < 0.016:   # due in the next step
+				paused = true; C.set_look(1 + guard % 9); await fr(3)
+				if not is_instance_valid(C.tpa.M.get("back")): gone += 1
+				paused = false
+			await process_frame
+			left += n - X._later.size()
+		ok(left == due, "volley %d: all of them went" % r); await fr(60)
+	ok(gone > 0, "the nest was gone when rockets left (%d times)" % gone); print("  rockets due with the nest gone: ", gone)
+
 func want(n: String) -> bool: return only.is_empty() or n in only
 
 func _init() -> void:
@@ -152,4 +174,5 @@ func _init() -> void:
 				if r: Ke.toggle_rifle(); await fr(30)
 				await run("keep_rifle" if r else "keep", false, true); await run("keep_rifle" if r else "keep", true, true)
 				Ke.exit("foot"); await fr(60)
+		"nest": await nest()
 	print("FIRE MENU ", part, " PASS" if fails == 0 else " FAIL %d" % fails); quit(mini(1, fails))

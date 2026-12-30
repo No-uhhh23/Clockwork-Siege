@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The battle effects' sprites (assets/fx/), drawn from scratch: python3 tools/fx/fx_tex.py [flame puff ring burst atlas ink petal drop coin]
+"""The battle effects' sprites (assets/fx/), drawn from scratch: python3 tools/fx/fx_tex.py [flame flow puff ring burst atlas ink petal drop coin]
  flame.png  4 x 4 frames of a real little fire: a small fluid simulation (hot gas rises, swirls and burns out); a flame plays them through its life
+ flow.png   what fire and lightning made in a shader are stirred with (shaders/fx/ks_flame.gdshaderinc); it repeats. R = billows, G = veins, B = slow swells
  puff.png   2 x 2 billows. RG = which way the surface faces (the shader lights it from the sun), B = noise that eats it away, A = body
  burst.png  the flash of a gun or a hit
  ring.png   a blast front: a ragged lip with streaks trailing in behind it
@@ -34,6 +35,13 @@ def save(name, chans):
 def samp(f, y, x):
     h, w = f.shape; x = np.clip(x, 0, w - 1.001); y = np.clip(y, 0, h - 1.001); i = y.astype(int); j = x.astype(int); a = y - i; b = x - j
     return (f[i, j] * (1 - b) + f[i, j + 1] * b) * (1 - a) + (f[i + 1, j] * (1 - b) + f[i + 1, j + 1] * b) * a
+
+def flow():
+    n = 256; X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    def even(f): r = np.argsort(np.argsort(f.ravel())).reshape(f.shape) / f.size; return 0.55 * r + 0.45 * (f - f.min()) / np.ptp(f)   # as much dark as light
+    def bent(f, a, k): return f[(Y + ((a - 0.5) * k).astype(int)) % n, (X + ((np.roll(a, 77, 1) - 0.5) * k).astype(int)) % n]   # folded over itself, still seamless
+    a = fbm(n, 4, 301); b = fbm(n, 4, 419)
+    save('flow.png', [even(bent(a, fbm(n, 3, 77, 3), 70)), even(1 - np.abs(2 * even(bent(b, fbm(n, 3, 91, 3), 90)) - 1)) ** 1.5, even(fbm(n, 3, 555, 3)), np.ones((n, n))])
 
 def flame():
     W = 128; T = np.zeros((W, W)); u = np.zeros((W, W)); v = np.zeros((W, W)); Y, X = np.mgrid[0:W, 0:W].astype(float); shots = []; N = 190; dt = 1.0

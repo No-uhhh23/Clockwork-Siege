@@ -1747,6 +1747,18 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   troops fire by themselves keeps the plain kinds, drawn in C++ (KsFx.trail).
 - Test: `tests/trail_tip_test.gd` (also at x2 and x3 steps a frame; pictures from a stride aside with `--shots`).
 
+## Cannon shells (thread "Make cannon shells look cooler", Dec 30, 2026)
+- Noah, inside a Province-Breaker: "shells shot out of cannons could look cooler". They were bare black drums and balls, seen from behind, with nothing in the air after them.
+- **Models** `tools/models/smooth_shots.gd` (rerun it for all; commit only what you changed): `bigshell` = blued steel, gold lines, brass studs that show it turning, a base with six burning
+  vents round a hot heart (his side of it); `shell` = red-hot iron under broken scale; `bomb` = a glazed pot in a rope net whose fuse burns.
+- **Fire on the shell** = the mesh's SECOND surface (`shaders/fx/shell_fire.gdshader` on the shared `ks_flame.gdshaderinc`): a tail along the flight, and from behind flames round the rim.
+  No script, no draw list: whatever draws the projectile draws it. KsWarm draws both surfaces ahead.
+- **Behind it**: `Combat.fire` gives a cannon round without a trail of its own `hot_shell` / `hot_bigshell` / `hot_bomb` (SHELL_TRAIL), `Combat._shell_trail` draws it: smoke lit where it is born, embers,
+  a fine point at the mouth. Not his own: 2 puffs a turn within 40 m, 1 beyond, none past 90 m, on FX.spend (about 28 us a call in the cloud).
+- **Muzzle**: `KsMuzzle._cannon` is a fireball rolling open with a few short tongues. The two even side jets and the long forward tongue were a flat cross over the view from the seat.
+- Vow of Heaven's Fall throws its "one colossal bomb" 1.9 x as large now (looks only).
+- Test: `tests/shell_look.gd` (each gun form and vows: fire on it, smoke behind it, smoke gone again; pictures with `--shots`, seat = zoomed view from the tower).
+
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
   snipers were silent there, and a shot into the field or out of reach just vanished.
@@ -2189,6 +2201,12 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
+## Cards never say a thing twice (Dec 30, 2026, thread "Fix repeated text on upgrade cards")
+- A choice card has two lines: the tag gives the numbers, the line under it says something the tag does not (how it works, what a higher level adds).
+- Castle cards take the second line from `CastleCards.MORE` (V6.2's tips in data/ repeat the tag; they stay for the castle panel and the banners, where they
+  stand alone). Works: `Castle.WORKS[id].tag` / `.desc`. Tower cards: `CARD_SAYS` in tower_ui.gd says what a form is good at.
+- `tests/card_text_test.gd` reads every card at every level and fails on repeats (`-- --list` prints them all). A new card needs both lines.
+
 ## What is being upgraded is seen first (thread "Show what I'm upgrading first", Dec 30, 2026)
 Noah: "make sure the camera pans over to the tower before I decide on the upgrade, not after", and the same for the castle.
 - The cause: a menu pauses the tree, and `Cam` was paused with it, so `show_tower` only moved the view once the card was picked. `Cam`'s late part now runs in a
@@ -2205,7 +2223,7 @@ Noah: "make sure the camera pans over to the tower before I decide on the upgrad
   the keep's crosshair and scope go. Also in a foe's close-up. `Hud.menu_over` hides the threat arrows. Anything new that hangs on the camera or marks where he looks must do the same.
 - `Cam.view_off()`: true from the opening until the view is home (not in a foe's close-up). Meanwhile nothing shoots (`Captain._hush`, Possess, Keep): the trigger counts as let go,
   a drawn spear is lowered, a half-made salvo lock forgotten. Aim stays held. If the button is still down when the view is home, he fires on; else he is still.
-  Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep` (real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
+  Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep|nest` (nest: shoulder rockets due after his body was swapped in a pause; any SCRIPT ERROR is a fail; real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
 - GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
 - Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
 
@@ -2285,6 +2303,19 @@ sending it out of their middle." It was Boss Run's far shell: one orange streak 
 - Models: tools/models/build_boss_shots.js -> assets/models/boss_shots (1 MB); warmed with their boss (KsWarm._shot). They are MultiMeshes of one, so they use the towers' shots' shader.
 - Test and pictures: tests/boss_shots_test.gd (`-- --out=DIR` under vulkan: a row a boss).
 
+## Balls of fire and lightning (Dec 30, 2026, thread "Make automatons throw real fire and lightning")
+- Noah: a thrown fire ball "should be a ball of real looking fire", an electric one "a raging ball of thunder bolts" (they were smooth, shiny balls).
+- `KsBall` (scripts/fx/fx_ball.gd) + `shaders/fx/fx_ball.gdshader(inc)`: fireball, orb (spirit fire), zapball (lightning), void, blood. Combat draws them as before, one MultiMesh a kind
+  (`Combat._mesh_for`), but the mesh is a quad and the shader makes the ball from its transform alone: place, size, +Z = flight (the tail). No model, no glow sprite, no C++ change.
+  The colours of fire are the shared `ks_flame.gdshaderinc` (the towers' flames use it too): change the look of fire there, once.
+- Lightning is a `look` on an orb: the Vow of Ball Lightning (`Units.unit_shoot`, "zapball"). A new kind of ball: a row in `KsBall.OF` and a school in the shader.
+- In the hands: the pilot's two (`CapPA.PX`, the modelled flame is hidden; they shrink while he aims, or they hide the foe: tests/pilot_view.gd) and the squads'
+  (`KsHordeMesh.hands`: one extra draw a kind, fed the very rows the near bodies are drawn with, so no man is looped over). Where they sit: data/hand_balls.json, made by
+  `tools/models/hand_balls.gd`: run it again after re-exporting any mage or spell automaton. Far bodies keep the modelled flame.
+- Scraps of flame thrown off a flying ball stream back along its way (fx_billboard.gdshaderinc, FX_FIRE); they used to stand upright like a row of candles.
+- `assets/fx/flow.png` (tools/fx/fx_tex.py flow) repeats; the shader's clock wraps at 64 s, so scrolling speeds must be whole multiples of 1/64.
+- Test: tests/balls_test.gd (`--cost` under vulkan: 40 near balls add about 15% to a frame of the software renderer; not timed on the RTX 3060 Ti).
+
 ## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
 A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.
 - It extends `KsRival` and stands in `KsNet.rival`, so what holds for a match holds for it: the campaign's save is laid aside, no feats, dares, ram, build rights or endless. His own level, weapons
@@ -2317,6 +2348,8 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Space at the anvil opened another Forge on top of the first: the button he had clicked still held the keys. The Forge now takes the focus away (`Forge._start`).
 - Closing the Forge with Esc or Space was a script error (it asked its viewport after it had left the tree), which stops a game started from the editor. Mark a key as handled
   before anything that may take the node away. `tests/forge_keys_test.gd`.
+- The Forge keeps one speed at x1, x2 and x3 (Dec 30): its spark, sparks and hammer run on real time (`delta / Engine.time_scale`, tweens with
+  `set_ignore_time_scale`); the battle's speed is untouched. Any other timed mini-game must do the same. `tests/forge_speed_test.gd`.
 - Trebuchets, mortars and turrets on the castle wall stood between the eye and the captain beside the castle: `Castle._clear_view` leaves only their shadow while they are in the way. New tall pieces on the wall need `set_meta("tall", true)` (`tests/wall_view_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).
 - Burnt ground was a black hole in the lawn, worst from wave 14 on when fire troops come in: `ground_mark.gdshader` (char tint only) and `ks_ground.gdshader` now draw char
@@ -2367,6 +2400,10 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
 - **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and
   `SeePast` stays on for it, round the find. Test: the last lines of `closeup_view_test`; pictures `port/gate/find_look.gd`.
+- **A wave that does not end** (seen once, realm 12 wave 39, castle stage 50): he sat in the keep's weapon and did nothing; some dozen foes stood at the breach for 14 minutes, too weak for a castle that mends itself, too tough for
+  towers that hardly reach them there. It ended a second after he came out. A stalemate of an idle player, not a freeze; left as it is. If a player ever reports it: let foes tire late in a wave, as the swarm's do (`TIRE_ALL`).
+- Realms 10, 11 and 12 played whole, in parts, with the swarms in (`play_campaign`, real keys): all won, no script error. Realm 10 lost wave 50 once, realm 11 wave 49 once (begun again there with a smaller castle).
+  Inside the walls in realm 11 it is almost black with opengl3 (all play pictures), dim but readable with Forward+: look with vulkan before calling it a fault.
 - **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
   vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
 - **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.
@@ -2402,3 +2439,13 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   `tests/off_road_test.gd`, port/gate/wall_hit.gd. Still open: the troops' own copy in C++ (`KsShots::lead`, ks_shots.cpp).
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
+
+## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
+- **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
+  light was missing on 45 of 90 frames; the relic itself moved only in steps, and aiming in first person left it out of the view, above and behind his eyes.
+- **Rule**: whatever calls `FX.imm_add` must do it on every drawn frame (`_process`), never in `update()` (the step). Loot's coins, gems, gear and relics now do (`Loot._draw_field`).
+  Still called from a step, not looked at: possess.gd 638 / 667, towers.gd 254, tower.gd 1334, sky_missiles.gd 279.
+- `scripts/meta/relic_carry.gd` (`KsRelicCarry`) places it after the camera has settled (priority 160): over his left shoulder, one turn in 8 s, turning with his view; aiming or looking
+  up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
+- Its light: `shaders/fx/relic_light.gdshader` (also on relics lying on the field), warmed in `KsWarm._draw_new`.
+- `tests/relic_carry_test.gd` (`-- --map=1..12 --id=<relic> --out=DIR` for pictures): every drawn frame on foot, turning, running, aiming twin miniguns, as an automaton, in and out of a tower.

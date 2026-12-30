@@ -353,7 +353,11 @@ func PX() -> Dictionary:
 			var lt: Transform3D = n.transform
 			n.reparent(R.g, false)
 			n.set_meta("bone", R.bi.get(ba.bone_name, -1)); n.set_meta("lt", lt)
-		if k.begins_with("glow_"): gl.append(n)
+		if k.begins_with("glow_"):
+			gl.append(n)
+			if KsBall.HAND.has(A.get("id", "")):   # what burns in his hand is alive: the still model goes
+				for mi in n.find_children("*", "MeshInstance3D", true, false): mi.visible = false
+				var b := KsBall.in_hand(KsBall.HAND[A.id], 0.07); b.name = "ball"; b.position = Vector3(0, 0.0, 0.055); n.add_child(b)
 		else: _px[k] = n
 	gl.sort_custom(func(a, b): return String(a.name) < String(b.name))
 	if not gl.is_empty(): _px.glow = gl
@@ -500,7 +504,7 @@ func post() -> void:
 		var gl: Array = X.glow
 		for i in gl.size():
 			var hot: bool = A.get("fam", "") == "chain" or ((castN % 2 == 1) == (i == 0))
-			gl[i].scale = Vector3.ONE * (1.0 + 0.15 * sin(T * 7.0 + i * 2.0) + (0.9 * f if hot else 0.0))
+			gl[i].scale = Vector3.ONE * (1.0 + 0.15 * sin(T * 7.0 + i * 2.0) + (lerpf(0.9, 0.1, aimK) * f if hot else 0.0)) * lerpf(1.0, 0.5, aimK)   # aimed, a hand comes up before the eye: a small ball there, or it hides the foe
 	if X.has("bow") and X.has("strA"):   # PX.root sits at g's origin: everything here is in g space
 		var B: Dictionary = X.bow
 		var wt: Transform3D = R.weapon.transform
