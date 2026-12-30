@@ -167,12 +167,12 @@ func tower(t: Variant) -> void:
 			var V: Variant = KsData.entry("vows", str(id))
 			var X: Variant = V.get("fx") if V is Dictionary else null
 			if X is Dictionary and (X.has("blackSun") or X.has("unitSun")): _draw_sun()
-		model("towers", "body_%s4" % str(d.get("br", "C")))
 
 func _form(id: String) -> void:
 	model("towers", id)
 	var d: Variant = KsData.entry("towers", id)
-	if d is Dictionary: model("towers", "body_%s%d" % [str(d.get("br", "C")), int(d.get("tier", 1))])
+	var hd: Dictionary = KsData.model_meta("towers", id).get("hd", {})
+	if hd.has("body"): model("towers", Tower.body_file(str(hd.body)))
 	model("towers", "dress", func(): KsDress.part("gem"))
 	var u: Variant = d.get("st", {}).get("units") if d is Dictionary else null
 	if u is Dictionary and u.get("type") is String: _troop(u.type)
