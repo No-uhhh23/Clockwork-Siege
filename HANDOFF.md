@@ -2288,5 +2288,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - **At the wall of a big castle** the eye stood among the outer wall's guns and a gun's bed hid the field: guns, roofs and stakes within 4 to 6.5 m of the eye dissolve while
   he stands before the outer wall (`see_past.gd` `near`, `clear_near` in ks_castle_holes.gdshader; not while aiming). Close-ups keep out of the guns too (`_spot_hidden`).
   Pictures: port/gate/wall_guns_look.gd (`-- OUT 43`), ruin_look.gd.
+- **Empty hands**: axes thrown just before he stepped into an automaton were "caught" by the automaton, and his own weapon stayed invisible until the next throw.
+  `cap_art._fly_rig` and `cap_tpa._hid_rig` remember whose weapon was hidden. `tests/weapon_hands_test.gd`.
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.

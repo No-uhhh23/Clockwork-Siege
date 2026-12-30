@@ -24,6 +24,7 @@ var fury_t := -9.0
 var rage_t := 0.0
 var whirl_cd := 0.0
 var fly_ax := []
+var _fly_rig = null   # whose hands threw them: he may have stepped into an automaton's body before they are back
 var fly_buf := -9.0   # a cut clicked while the axes are out: it falls as they come back
 var fis := []
 var riposte_t := 0.0
@@ -652,7 +653,7 @@ func throw_axes() -> void:
 		g.scale = Vector3.ONE * C.rig.scl
 		C._root.add_child(g)
 		fly_ax.append({ g = g, s = s, t = 0.0, yaw = aim, rr = rr, x0 = C.x, z0 = C.z, y0 = C.y + 1.5, hitO = {}, hitI = {}, px = C.x, pz = C.z, ax = C.x, az = C.z })
-	C.rig.weapon.visible = false
+	C.rig.weapon.visible = false; _fly_rig = C.rig
 	if C.rig.weaponL: C.rig.weaponL.visible = false
 	C.snd("capAxeThrow", { possessed = true, x = C.x, z = C.z }); _shake(0.14); C.view_kick(-0.6, 0.0, 0.0, 1.5)
 
@@ -712,9 +713,10 @@ func fly_step(dt: float) -> void:
 func catch_axes(quiet: bool) -> void:
 	for f in fly_ax: f.g.queue_free()
 	fly_ax.clear()
-	if C.rig:
-		C.rig.weapon.visible = true
-		if C.rig.weaponL: C.rig.weaponL.visible = true
+	if _fly_rig and is_instance_valid(_fly_rig.weapon):
+		_fly_rig.weapon.visible = true
+		if _fly_rig.weaponL: _fly_rig.weaponL.visible = true
+	_fly_rig = null
 	if quiet: return
 	riposte_t = maxf(riposte_t, 1.1)   # the next cut after the catch is a sure one
 	if (C.act == null or C.act.kind == "pose") and C.ctl:

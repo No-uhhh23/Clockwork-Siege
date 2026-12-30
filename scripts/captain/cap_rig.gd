@@ -146,7 +146,7 @@ func set_weapon(id: String) -> void:
 		w = { kind = "ranged", pole = false, gR = 0.0, gL = 0.34, base = 0.0, tip = 0.9, ranged = true, path = m.path }
 	if w.get("twin", false) or w.get("twinKat", false):
 		weaponL = weapon.duplicate()
-		weaponL.name = "weaponL"
+		weaponL.name = "weaponL"; weaponL.visible = true   # (the bow before it may have hidden the hand's weapon)
 		g.add_child(weaponL)
 
 ## what moves by itself on an HD look, after the pose: the cape and the clockwork
