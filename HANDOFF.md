@@ -2223,3 +2223,15 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Castle ranks and levels go on past XIII (`Castle.roman`, `tests/roman_test.gd`); the rank had stood still from wave 42 on.
 - Weapon upgrades that come together share one card that counts on (`Hud.weapon_ups`).
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).
+
+## The tower he is in: its card (Dec 30, 2026, thread "Show tower stats while inside")
+- `scripts/hud/tower_card.gd` (`Hud.tcard`), bottom right while `Possess.active` is a tower, squads he leads on foot too (there it stands above his weapon): symbol, name, tier,
+  "Level +n", vow stars; kills in all and this wave; how far the next form, vow or star is; soldiers, damage, speed, range from `UI.tw.up_lines`, so the card and the U menu always agree
+  (the tower's own numbers, without the captain's bonus). The kill count moves at once, the rest 4 times a second (about 0.05 ms a look).
+- `Tower.wave_kills` now starts at nothing with every wave (`Towers`, Bus waveStart); it was never set back. In co-op the host's kill counts reach the friend's copy (`Coop._send_towers`,
+  steps of 5; an older copy without them still works).
+- Restart (Noah: a small key, out of the way, that asks): Backspace while the card is up, `UI.tw.restart_ask(t)`. It says what is lost and what comes back; yes is Y or a click (Backspace
+  again, Enter, Space and numbers do nothing), Esc is no; then the path cards of "Change its path" (`reset_choice`), where Esc still loses nothing. `reset_tower` now works from inside a tower
+  or at the head of a squad: he steps out, the new tower rises, he is back in it. Before, "Change its path" in the U menu was refused from inside. Co-op: refused while the ally is in it;
+  the friend steps out first, the host rebuilds, and he is taken back in (`Coop.back_in`). Tests: `play_input.gd --only=restart` (real keys), `T=coop_restart_test tools/net/coop_menu.sh DIR`.
+- Test: `tests/tower_card_test.gd` (every form and vow; `-- --out=DIR [--size=1280x720 --ui=1.6]` under xvfb for pictures).
