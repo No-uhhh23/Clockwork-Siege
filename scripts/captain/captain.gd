@@ -25,11 +25,11 @@ const CAP_TIER := [null, { name = "Village Captain", armor = 0, hp = 120, dmg = 
 	{ name = "Lacquered Samurai", armor = 16, hp = 210, dmg = 42 }, { name = "Castle General", armor = 24, hp = 270, dmg = 54 },
 	{ name = "Horned Warlord", armor = 32, hp = 340, dmg = 68 }, { name = "Clockwork Shōgun", armor = 42, hp = 420, dmg = 84 }]
 const CAP_STAGE_BASE := [0, 1, 3, 4, 6, 8, 9]
-const FEEL := {   # push = the camera knocked that many metres the way the blow goes (Cam.push)
+const FEEL := {   # push = the camera knocked that many metres the way the blow goes (Cam.push); bite = s the blade sticks in the first foe it meets
 	stick = { stop = 0.035, shake = 0.09, push = 0.025 }, bokken = { stop = 0.05, shake = 0.14, push = 0.04 },
 	evo = { stop = 0.05, shake = 0.15, push = 0.045 }, stab = { stop = 0.045, shake = 0.12, push = 0.06 },
 	cut = { stop = 0.045, shake = 0.12, push = 0.03 }, crit = { stop = 0.07, shake = 0.12, push = 0.06 }, cutH = { stop = 0.085, shake = 0.32, push = 0.1 },
-	axe = { stop = 0.02, shake = 0.1, push = 0.03 }, axeH = { stop = 0.05, shake = 0.3, push = 0.11, flash = 2.2, col = [3, 0.9, 0.4] },
+	axe = { stop = 0.03, bite = 0.05, shake = 0.2, push = 0.07, flash = 1.2, col = [2.2, 1.3, 0.7] }, axeH = { stop = 0.06, bite = 0.07, shake = 0.4, push = 0.13, flash = 2.2, col = [3, 0.9, 0.4] },
 	hammer = { stop = 0.055, shake = 0.4, push = 0.14, flash = 2.6, col = [3, 2.3, 1.2] }, slam = { stop = 0.07, shake = 0.6, push = 0.18, flash = 3.6, col = [3.4, 2.4, 1.1] },
 	hurt = { push = 0.1 }, parry = { stop = 0.07, shake = 0.22, push = 0.08 }, quake = { shake = 0.55, push = 0.16 }, iai = { push = 0.14 } }
 
@@ -148,6 +148,7 @@ var _eye_ok := false
 var _cam_dip := 0.0
 var _atk_t0 := 0.0
 var trail: CapTrail
+var trail_l: CapTrail         # the left axe's
 var throws: CapThrow   # R: the throwables (cap_throw.gd)
 var cloth: CapCloth   # cape, sode, scabbard, banner, tassets on springs (cap_cloth.gd)
 var move := CapMove.new(self)   # his body against the world: what stops him, what he stands on (cap_move.gd)
@@ -364,6 +365,7 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 	parent.add_child(rig.root)
 	trail = CapTrail.new()
 	parent.add_child(trail)
+	trail_l = CapTrail.new(); parent.add_child(trail_l)
 	art.wave_mesh = CapWaves.new()
 	parent.add_child(art.wave_mesh)
 	tip_line = CapTipLine.new(); parent.add_child(tip_line)
@@ -395,6 +397,7 @@ func despawn() -> void:
 	if pilot != null: set_pilot("")
 	if rig and rig.root: rig.root.queue_free()
 	if trail: trail.queue_free()
+	if trail_l: trail_l.queue_free()
 	for n_ in [tip_line, tip_line_l, rocks]:
 		if n_ and is_instance_valid(n_): n_.queue_free()
 	tip_line = null; tip_line_l = null; rocks = null
@@ -407,7 +410,7 @@ func despawn() -> void:
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	if gunfx: gunfx.clear()
 	if shadow: shadow._hide()
-	rig = null; trail = null
+	rig = null; trail = null; trail_l = null
 
 ## Change his look (1..10) or weapon; keeps where he stands
 func set_look(stage_: int) -> void:
@@ -551,7 +554,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		pa.reset()
 		saved.g.visible = true   # (Units hid his own body while no automaton rig existed; the saved rig is hidden by its root)
 		act = null; combo_n = 0; _ps_on = false; body.reset()
-		if trail: trail.clear()
+		if trail: trail.clear(); trail_l.clear()
 	elif pilot != null:
 		var P: Dictionary = pilot
 		pilot = null
@@ -562,7 +565,7 @@ func set_pilot(arms: String, grade := 3) -> void:
 		pa.reset()
 		rig.root.visible = true; rig.g.visible = true
 		act = null; _ps_on = false; body.reset()
-		if trail: trail.clear()
+		if trail: trail.clear(); trail_l.clear()
 
 ## V6.2 autoGrade: the automaton grows with its barracks
 static func auto_grade(t) -> int:
@@ -657,6 +660,7 @@ func stance_pose() -> CapPose:
 	var C := CapMoves.CP
 	if w.get("pole", false): return C.pGuard
 	if rig.weaponL: return C.kkGuard if w.get("twinKat", false) else C.axGuard
+	if w.get("kind", "") == "axe": return CapAxe.guard()
 	return C.hmGuard if w.get("heavy", false) else C.guard
 func carry_pose() -> CapPose:
 	var w := rig.w
@@ -986,7 +990,7 @@ func step(dt: float, real_dt: float) -> void:
 	throws.update(dt)
 	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
-	if trail: trail.update(sim_t)
+	if trail: trail.update(sim_t); trail_l.update(sim_t)
 	var cam_p := _cam_pos()
 	if tip_line: tip_line.update(sim_t, cam_p); tip_line_l.update(sim_t, cam_p)
 	if rocks: rocks.update(dt)
@@ -1223,10 +1227,10 @@ func start_pilot_move(id: String, aim_yaw = null) -> void:
 func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	var set_ := move_set()
 	if combo_t <= 0.0 and (act == null or act.kind != "cut"): combo_n = 0
-	# batch 47/48: the double flurry (axes, twin axes) and the twin katanas write each cut on the spot
-	var dual: bool = rig.weaponL != null or set_ == CapMoves.MOVES.axe
+	# the axes' own chains (CapAxe); batch 47/48: the twin katanas write each cut on the spot
+	var axes: bool = set_ == CapMoves.MOVES.axe or set_ == CapMoves.MOVES.twin
+	var dual: bool = rig.weaponL != null and not axes
 	var flurry: bool = set_ == CapMoves.MOVES.katana and not dual
-	var dmode := 2 if set_ == CapMoves.MOVES.katana else (1 if set_ == CapMoves.MOVES.twin else 0)
 	var r := cut_reach()
 	var tgt = pick_target(aim_yaw if aim_yaw != null else yaw, 1.3 if player else 3.2, r + 4.5)
 	var idx: int
@@ -1234,9 +1238,15 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	var low_t := false
 	if tgt != null and not ev(tgt, "boss", false):
 		low_t = float(ev(ev(tgt, "def"), "center", 0.6)) * float(ev(tgt, "scale", 1.0)) < 0.75
-	if dual:
+	if axes:
+		idx = combo_n
+		M = CapAxe.next(idx == 0, idx, rig.weaponL != null, player and idx == 0 and sprinting and not air)
+		combo_n = 0 if M.has("end") else idx + 1
+		if player and M.has("heave"): snd("capHeave", { possessed = true, x = x, z = z, gainK = 0.55 * float(M.heave) })
+		if player and M.has("end"): view_kick(0.5, 0.0, 0.0, -2.0)   # the view draws in as he leaps
+	elif dual:
 		idx = 0 if fin else combo_n
-		M = CapDual.twin_next(idx == 0 and not fin, low_t, fin, set_) if dmode == 2 else CapDual.next(idx == 0 and not fin, low_t, dmode, fin, P, air)
+		M = CapDual.twin_next(idx == 0 and not fin, low_t, fin, set_)
 		combo_n = 0 if fin else idx + 1
 	elif flurry:
 		idx = 0 if fin else combo_n
@@ -1259,8 +1269,8 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 	var bonus := 2.2 if art.riposte_t > 0.0 else (1.6 if perfect_t > 0.0 else 0.0)
 	if player and pilot == null and bonus > 0.0: snd("capRiposte", { possessed = true })
 	art.riposte_t = 0.0; perfect_t = 0.0
-	act = { kind = "cut", M = M, idx = idx, last = fin if flurry or dual else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
-		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if (flurry or (dual and dmode == 2)) and not fin else 0, echoed = false, bonus = bonus }
+	act = { kind = "cut", M = M, idx = idx, last = M.has("end") if axes else fin if flurry or dual else (false if set_ == CapMoves.MOVES.hammer else idx == set_.size() - 1), t = 0.0, hits = {}, first = true, player = player,
+		tgt = tgt, step = stp, quaked = false, fresh = player and idx == 0 and not fin and M.get("id", "") != "hrip", sfx = false, flN = (idx + 1) if (flurry or dual) and not fin else 0, echoed = false, bonus = bonus }
 	buf = false; combat_t = sim_t
 	var GF := _n("GearFX")
 	if player and GF: GF.swing(self, float(aim_yaw) if aim_yaw != null else yaw)   # batch 15: Shockcut
@@ -1350,9 +1360,10 @@ func quake(A, Q: Dictionary, off: float) -> void:
 	var gy := ground_y(cx, cz)
 	var dmg: float = dmg_base * float(Q.dmg) * dmg_mul() * (arms.own_edge(self) if A != null and A.get("player", false) else 1.0)   # Dec 22: his own quakes grow with the weapon
 	var qr: float = float(Q.r)
+	var axe_: bool = A != null and A.has("M") and A.M.has("crack")
 	var Cb := _n("Combat")
 	for_foes(cx, cz, qr + 2.0, func(e):
-		if ev(e, "kite", false) or not ev(e, "alive", true): return
+		if ev(e, "kite", false) or not ev(e, "alive", true) or (axe_ and A.hits.has(e)): return   # (the axe itself has had them)
 		var d := Vector2(e.x - cx, e.z - cz).length()
 		if d > qr + float(ev(ev(e, "def"), "rad", 1.0)) * 0.5: return
 		var l := d if d > 0.0 else 1.0
@@ -1470,7 +1481,10 @@ func update_act(dt: float) -> void:
 	var A = act
 	if A == null or dt <= 0.0: return
 	var t_prev: float = A.t
-	A.t += dt * (spd_mul() if A.kind == "cut" else 1.0)
+	var adv := dt
+	if A.get("bite", 0.0) > 0.0:   # the axe is stuck in what it bit: for a moment only his weight moves
+		var held := minf(dt, A.bite); A.bite -= held; adv -= held * 0.92
+	A.t += adv * (spd_mul() if A.kind == "cut" else 1.0)
 	var fx := sin(yaw)
 	var fz := cos(yaw)
 	match A.kind:
@@ -1492,7 +1506,8 @@ func update_act(dt: float) -> void:
 			if M.get("turn", 0.0) and A.t > M.hitT0 and t_prev < M.hitT1:
 				var a0 := clampf(t_prev, M.hitT0, M.hitT1)
 				var a1 := clampf(A.t, M.hitT0, M.hitT1)
-				yaw += float(M.turn) * (a1 - a0) / (M.hitT1 - M.hitT0)
+				if M.id == "axe": yaw += float(M.turn) * (CapMoves.e_io((a1 - M.hitT0) / (M.hitT1 - M.hitT0)) - CapMoves.e_io((a0 - M.hitT0) / (M.hitT1 - M.hitT0)))   # the weight gathers speed
+				else: yaw += float(M.turn) * (a1 - a0) / (M.hitT1 - M.hitT0)
 				if pilot != null:
 					if randf() < 0.5: fx(&"steam", [x, y + 2.5, z, 1])
 				else: vyaw = yaw
@@ -1511,7 +1526,7 @@ func update_act(dt: float) -> void:
 			if A.t > M.hitT0 - 0.005 and t_prev < M.hitT1:
 				sweep(A, maxf(t_prev, M.hitT0 - 0.005), minf(A.t, M.hitT1))
 			if cmd != null and pilot == null and not A.get("autoHit", false) and A.t >= M.hitT0: A.autoHit = true; automaton_strike(A)
-			if A.t > M.a * 0.5 and t_prev < M.strikeEnd + 0.05:
+			if A.t > (M.hitT0 - 0.02 if M.id == "axe" else M.a * 0.5) and t_prev < (M.hitT1 + 0.05 if M.id == "axe" else M.strikeEnd + 0.05):
 				trail_samples(A, t_prev, A.t)
 			if not A.echoed and A.t >= M.hitT1 + 0.03:
 				A.echoed = true; art.echo(A)   # the katana's white slashes fly out
@@ -1524,9 +1539,10 @@ func update_act(dt: float) -> void:
 				if A.t >= M.segT[qa] + M.segs[qa].d:
 					A.quaked = true
 					quake(A, M.quake, 1.9)
+					if M.has("crack"): art.axe_buried(M)
 			if M.get("kick") and A.t >= M.strikeEnd and not air:
 				art.start_kick(A); return
-			var chain_at: float = M.strikeEnd + M.r * 0.6 if A.last else M.strikeEnd
+			var chain_at: float = M.strikeEnd + M.r * (0.3 if M.id == "axe" else 0.6) if A.last else M.strikeEnd
 			if buf and A.t >= chain_at:
 				start_cut(A.player, cam_yaw if ctl else null); return
 			if A.flN >= CapMoves.FLURRY.minFin and not buf and A.t >= M.strikeEnd + CapMoves.FLURRY.grace:
@@ -1611,6 +1627,7 @@ func sample_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 		"hamKick": return _kick_pose(A, t, out)
 		"whirl": return out.lerp_from(_start, C.sp1 if rig.weaponL else C.sw1, CapMoves.ease_k(CapMoves.Ez.OUT, sat(t / 0.12)))
 		"pose":
+			if A.has("M"): return CapMoves.sample(A.M, t, _start, _base, out)   # the axes thrown, awaited and caught
 			var env := minf(1.0, t / float(A.get("inT", 0.06))) * (1.0 - sat((t - (A.dur - 0.14)) / 0.14))
 			return out.lerp_from(_base, A.pose, CapMoves.e_io(env))
 	return out.copy_from(_base)
@@ -1669,12 +1686,16 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 		var br := 1.0 + 0.8 * kk
 		TL.col = Color(1.22 * br, 1.25 * br, 1.36 * br)
 		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.col = TL.col
+	var axe: bool = A.kind == "cut" and M.id == "axe"
+	if axe: n = maxi(n, 7); art.axe_trail()
 	for i in range(1, n + 1):
 		var t := t0 + (t1 - t0) * i / n
 		var bt := blade_at(A, t)
-		var k := 0.62 if rig.w.get("pole", false) else 0.5
+		var k := -0.35 if axe else (0.62 if rig.w.get("pole", false) else 0.5)
 		var at := sim_t - (t1 - t) / sp
 		trail.push(bt[0].lerp(bt[1], k), bt[1], at)
+		if axe and rig.weaponL and trail_l:
+			var bl := blade_at(A, t, true); trail_l.push(bl[0].lerp(bl[1], k), bl[1], at)
 		if TL:
 			TL.push(bt[1], at)
 			if rig.weaponL: tip_line_l.push(blade_at(A, t, true)[1], at)
@@ -1726,6 +1747,7 @@ func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3, left := 
 			var h2 := seg_seg(pt_prev, tp, a0, a1)
 			if h2.d > rr: return
 			h = h2
+		if left and A.M.has("two") and hits.is_empty(): A.first = true   # the second axe lands a blow of its own
 		hits[e] = true; _hit_l = left
 		cut_hit(A, e, h, tp, pt_prev); _hit_l = false)
 
@@ -1825,6 +1847,9 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 			var fk := ("slam" if M.get("slam") else "hammer") if ML == "hammer" else (("axeH" if M.get("heavy") else "axe") if ML == "axe" else ("cutH" if M.get("heavy", 0) else ("crit" if crit > 0.0 else str({ Stick = "stick", Bok = "bokken", Evo = "evo" }.get(CapSnd.voice(self), "cut")))))
 			var F: Dictionary = FEEL[fk]
 			var felled: bool = not ev(e, "alive", true)
+			if ML == "axe":
+				A.bite = float(F.bite) * (0.6 if felled and sz in ["XS", "S"] else 1.0)
+				art.axe_spray(px, py, pz, mv, bool(M.get("heavy", 0)))
 			_game(&"hit_stop", [minf(0.12, F.stop + (0.035 if felled and not (sz in ["XS", "S", "M"]) else (0.01 if felled else 0.0)))]); cam_shake(F.shake)
 			if ctl:
 				cam_push(mx, my * 0.5, mz, F.push)
@@ -1967,7 +1992,7 @@ func start_leap(t, player := false) -> void:
 	mode = "leap"; act = null
 	rig.g.visible = true
 	yaw = atan2(bx - x, bz - z)
-	if trail: trail.clear()
+	if trail: trail.clear(); trail_l.clear()
 	Bus.emit("captainLeap", t)
 	snd("leap", { x = x, z = z })
 	fx(&"ring", [x, ground_y(x, z) + 0.2, z, 2.2, [2.6, 2.2, 1.4], 0.4])
