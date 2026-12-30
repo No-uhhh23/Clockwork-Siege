@@ -1671,6 +1671,16 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - Users: update_beam, hunter_beams, possession's free beam, Combat.ray (`hold` in aim = a line beam), Void Mirror, Divine Judgment, chain pots, rail automatons, Kunikuzushi's aim.
 - Test: `tests/beam_test.gd` (each ring on its beam while he swings round, at 60/30/20 steps a second and in the running game; pictures with `--shots`).
 
+## Shots close to a point (thread "Taper shot trails to a point", Dec 30, 2026)
+- Noah: a trail may stay where the shot happened, but its end by the shooter must close to a fine point and evaporate, never stand there flat when he has stepped aside.
+- `fx_ribbon.gdshader` does it from CUSTOM.xz of a ribbon without jitter: z > 0 = a flash (`FX.beam(..., fade, fin, tip = 1.0)`, `rib.add(..., tip)`): the point starts at the mouth, runs a
+  little after the shot and wears through; z < 0 = one step of a flying round (`rib.trail(a, b, width, col, life, old, out, delay)`): each end has its own age, so the steps make ONE tail.
+  Any NEW shot line must use one of the two; `FxRibbons.open_at` is the shader's curve in GDScript (rings), keep them equal.
+- Held beams come out of a point and close from the mouth when they go out (0.11 s). Lightning swells out of a point (`mouth`). Sniper smoke and big rockets' smoke start as a fine point too.
+- Rockets and smoking shells he fires himself from a tower use the trail kinds `own_rocket` / `own_smoke` (Combat.fire renames them, Combat._trail draws them). What towers and
+  troops fire by themselves keeps the plain kinds, drawn in C++ (KsFx.trail).
+- Test: `tests/trail_tip_test.gd` (also at x2 and x3 steps a frame; pictures from a stride aside with `--shots`).
+
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
   snipers were silent there, and a shot into the field or out of reach just vanished.
