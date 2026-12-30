@@ -2347,6 +2347,10 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
 - **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and
   `SeePast` stays on for it, round the find. Test: the last lines of `closeup_view_test`; pictures `port/gate/find_look.gd`.
+- **A wave that does not end** (seen once, realm 12 wave 39, castle stage 50): he sat in the keep's weapon and did nothing; some dozen foes stood at the breach for 14 minutes, too weak for a castle that mends itself, too tough for
+  towers that hardly reach them there. It ended a second after he came out. A stalemate of an idle player, not a freeze; left as it is. If a player ever reports it: let foes tire late in a wave, as the swarm's do (`TIRE_ALL`).
+- Realms 10, 11 and 12 played whole, in parts, with the swarms in (`play_campaign`, real keys): all won, no script error. Realm 10 lost wave 50 once, realm 11 wave 49 once (begun again there with a smaller castle).
+  Inside the walls in realm 11 it is almost black with opengl3 (all play pictures), dim but readable with Forward+: look with vulkan before calling it a fault.
 - **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
   vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
 - **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.

@@ -183,6 +183,11 @@ func _init() -> void:
 					2: in_t = 0; await press(KEY_O); chore_i = 3
 					_: await press(KEY_E); chore_i = 0
 			continue
+		if C.mode == "keep":   # at the castle's own weapon: a while of firing, then out again (left idle here, a wave once stood still for 14 minutes)
+			in_t += 1 / 60.0; var e3 = near_foe(0.0, 0.0)
+			if e3: look(e3.x, e3.y + 0.6, e3.z); mouse(1, true)
+			if in_t > 14.0 or (e3 == null and in_t > 4.0): in_t = 0.0; mouse(1, false); await press(KEY_Q)
+			continue
 		if not C.ctl:
 			if C.mode == "down" and not down: down = true; q.append([clk + 0.8, "down"])
 			let_go(); continue
