@@ -13,7 +13,7 @@ const SIZE := [1.0, 0.5, 0.76, 0.38, 0.9, 0.6]   # by turns
 const GAP := [1.0, 0.72, 1.2, 0.8, 1.1]
 const SPEED := 9.0          # m/s at the mouth, + 4 at full power
 const MOST := 5             # rings on one beam
-const OUT := 0.07           # s a beam takes to go out
+const OUT := 0.11           # s a beam takes to go out
 
 var fx: Node
 var mm: MultiMesh
@@ -69,7 +69,7 @@ func update(dt: float) -> void:
 		var u: float = f.t / f.life; var d: Vector3 = (f.b - f.a) / f.L; var c: float = minf(1.0, (1.0 - u) * 1.6)
 		for i in int(f.n):
 			var s: float = f.L * (0.12 + 0.62 * i / f.n) + SPEED * f.t
-			if s < f.L: _ring(f.a + d * s, d, (0.2 + SIZE[(f.i + i) % SIZE.size()] * (0.36 + 0.44 * f.p)) * (0.55 + 0.6 * sqrt(u)), 0.03 + 0.024 * f.p, f.t * 9.0 + i * 2.1, f.col, c * 0.7)
+			if s < f.L: _ring(f.a + d * s, d, (0.2 + SIZE[(f.i + i) % SIZE.size()] * (0.36 + 0.44 * f.p)) * (0.55 + 0.6 * sqrt(u)), 0.03 + 0.024 * f.p, f.t * 9.0 + i * 2.1, f.col, c * 0.7 * FxRibbons.open_at(s, f.L, u))
 	flashes = keep
 	mm.visible_instance_count = n; mmi.visible = n > 0
 
@@ -82,7 +82,7 @@ func _held(B: Dictionary, dt: float) -> bool:
 		var d0 := a.distance_to(b); a = Vector3(B.gun.muzzle_x, B.gun.muzzle_y, B.gun.muzzle_z); b = B.gun.barrel_pt(d0)
 	var L := a.distance_to(b)
 	if L < 0.3: return true
-	for l in B.layers: fx.beam(a.x, a.y, a.z, b.x, b.y, b.z, l[0] * (0.4 + 0.6 * k), [l[1][0] * k, l[1][1] * k, l[1][2] * k], 0.001, B.fade, B.fin)
+	for l in B.layers: fx.beam(a.x, a.y, a.z, b.x, b.y, b.z, l[0] * (0.4 + 0.6 * k), [l[1][0] * k, l[1][1] * k, l[1][2] * k], 0.001, B.fade, B.fin, 1.0 + 0.35 * (1.0 - k))   # out of a point at the mouth; when it goes out, the point runs down it
 	var p: float = B.p; var d := (b - a) / L; var w0: float = B.layers[0][0] if B.layers.size() else 0.1
 	B.t += dt; B.next -= dt * (SPEED + 4.0 * p)
 	if B.next <= 0.0 and k >= 1.0:
@@ -98,7 +98,7 @@ func _held(B: Dictionary, dt: float) -> bool:
 		keep.append(q)
 		var s: float = q[0]; var grow := smoothstep(-0.6, 4.0, s); var swell := 1.0 + 0.16 * sin(s * 0.85 - B.t * 5.0 + q[2])   # the wave runs along the beam
 		var r: float = (w0 * 1.6 + q[1] * (0.42 + 0.38 * p)) * grow * swell
-		_ring(a + d * s, d, r, (0.03 + 0.04 * q[1]) * (0.8 + 0.4 * p), B.t * 4.5 + q[2], B.col, k * minf(1.0, s * 0.8) * clampf((end - s) / (0.2 * L if B.fade > 0.0 else 0.8), 0.0, 1.0))
+		_ring(a + d * s, d, r, (0.03 + 0.04 * q[1]) * (0.8 + 0.4 * p), B.t * 4.5 + q[2], B.col, k * clampf((s - 0.35 * L * (1.0 - k)) * 0.8, 0.0, 1.0) * clampf((end - s) / (0.2 * L if B.fade > 0.0 else 0.8), 0.0, 1.0))
 	B.r = keep
 	return true
 

@@ -312,7 +312,7 @@ func _hidden(t, a: float, r: float, cy: float, ly: float) -> float:
 ## the same glide-in-and-circle on any spot: o = {x, y, z, r, cy, ly, fov, spin, center, in_s}
 func show_spot(o: Dictionary) -> void:
 	var c := camera.position
-	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": atan2(c.x - o.x, c.z - o.z),
+	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": o.get("a", atan2(c.x - o.x, c.z - o.z)),
 		"r": o.r, "cy": o.cy, "ly": o.ly, "fov": o.get("fov", 42.0), "spin": o.get("spin", 0.24), "center": o.get("center", false), "in_s": o.get("in_s", 0.9), "form": true}
 
 func end_show() -> void:

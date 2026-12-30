@@ -4,7 +4,11 @@ extends RefCounted
 ## the miniguns (Brass) and the hornets' nest on the launchers' back (Hornets: little missiles that hunt the foes around him).
 
 const HORNET := { every = 1.7, n = 4, perLv = 12, nMax = 9, r = 52.0, dmg = 0.17, splash = 2.6, pop = 13.0, v = 46.0, acc = 80.0, turn = 5.0, life = 4.6 }
-const BRASS_N := 48
+const BRASS_N := 96
+const CASE_L := 0.072      # an empty case in his hands' first-person scale (the belt's own rounds), m
+const CASE_R := 0.0095
+const CASE_FAR := 1.6      # out of first person they are seen from metres away
+const CASE_LIFE := 5.0     # s, most of them spent lying on the ground
 
 var C
 # ---- scope
@@ -15,8 +19,22 @@ var scope_cyber := false
 var scope_kick := 0.0
 # ---- brass
 var brass: MultiMeshInstance3D
-var cases := []
+var cases: Array[Case] = []
+## one empty case (typed: the pair of guns keeps 60 in the air)
+class Case:
+	var t := -1.0             # its age; < 0: free
+	var p := Vector3.ZERO
+	var v := Vector3.ZERO
+	var q := Basis.IDENTITY   # how it lies in the air, turning about ax at w rad/s
+	var ax := Vector3.UP
+	var w := 0.0
+	var k := 1.0              # size
+	var low := 0.0            # above this height there is no ground to meet
+	var n := 0                # bounces
+	var lie := -1.0           # s since it came down for good; it rolls over into `to`
+	var to := Basis.IDENTITY
 var brass_i := 0
+var _cb := PackedFloat32Array()   # the MultiMesh's rows: sent once a step, not case by case
 var brass_live := 0.0
 # ---- hornets
 var hornets := []
@@ -31,6 +49,8 @@ func _init(captain) -> void:
 func clear() -> void:
 	hornets.clear(); hornet_t = 0.0; _later.clear()
 	for o in cases: o.t = -1.0
+	brass_live = 0.0; _cb.fill(0.0)
+	if brass and is_instance_valid(brass): brass.multimesh.visible_instance_count = 0
 	if scope_layer: scope_layer.visible = false
 
 # ================================================================= the scope
@@ -74,64 +94,176 @@ func scope(ST: Dictionary, rdt: float) -> void:
 	if scope_layer.visible: scope_ui.queue_redraw()
 
 # ================================================================= the empty cases
+## A spent bottleneck case, turned on a lathe: a struck primer in its head, rim, extractor groove, a body that narrows a little, shoulder,
+## neck stained by the heat, a thin lip and a sooty hollow inside. Along +Y, its mouth up, CASE_L long; the captain's own metal shader.
+## strips of [height, radius, colour, roughness, metal, shade, kind]: smooth along a strip, a crisp edge between two
+static func case_mesh() -> ArrayMesh:
+	var br := Color8(196, 141, 70)
+	var pol := Color8(208, 154, 80)
+	var hot := Color8(142, 92, 66)
+	var soot := Color8(52, 40, 32)
+	var hole := Color8(20, 15, 12)
+	var nick := Color8(176, 164, 146)
+	var strips := [
+		[[0.028, 0.0, nick, 0.4, 0.9, 0.7, 13.0], [0.024, 0.12, nick, 0.4, 0.9, 0.75, 13.0], [0.012, 0.18, nick, 0.35, 0.9, 1.0, 13.0], [0.012, 0.36, nick, 0.35, 0.9, 1.0, 13.0]],
+		[[0.012, 0.36, soot, 0.7, 0.4, 0.3, 5.0], [0.03, 0.39, soot, 0.7, 0.4, 0.2, 5.0], [0.006, 0.43, soot, 0.7, 0.4, 0.4, 5.0]],
+		[[0.006, 0.43, br, 0.32, 1.0, 0.9, 6.0], [0.0, 0.5, pol, 0.3, 1.0, 1.0, 6.0], [0.0, 0.9, pol, 0.3, 1.0, 1.0, 6.0]],
+		[[0.0, 0.9, pol, 0.26, 1.0, 1.0, 6.0], [0.006, 0.97, pol, 0.26, 1.0, 1.0, 6.0], [0.018, 1.0, pol, 0.26, 1.0, 1.0, 6.0], [0.05, 1.0, pol, 0.26, 1.0, 1.0, 6.0]],
+		[[0.05, 1.0, br, 0.4, 1.0, 0.8, 6.0], [0.056, 0.82, br, 0.45, 1.0, 0.35, 6.0], [0.09, 0.82, br, 0.45, 1.0, 0.4, 6.0], [0.12, 0.985, br, 0.35, 1.0, 0.9, 6.0]],
+		[[0.12, 0.985, br, 0.28, 1.0, 1.0, 6.0], [0.4, 0.965, pol, 0.25, 1.0, 1.0, 6.0], [0.66, 0.94, br, 0.28, 1.0, 1.0, 6.0], [0.715, 0.925, br.lerp(hot, 0.4), 0.32, 1.0, 1.0, 6.0],
+			[0.74, 0.88, br.lerp(hot, 0.7), 0.34, 1.0, 1.0, 6.0], [0.79, 0.73, hot, 0.36, 1.0, 0.95, 6.0], [0.815, 0.685, hot, 0.36, 1.0, 0.9, 6.0], [0.84, 0.675, hot, 0.36, 1.0, 0.95, 6.0],
+			[0.95, 0.672, hot.lerp(soot, 0.35), 0.42, 1.0, 1.0, 6.0], [0.99, 0.67, hot.lerp(soot, 0.6), 0.48, 0.9, 1.0, 6.0]],
+		[[0.99, 0.67, pol, 0.35, 1.0, 1.0, 6.0], [1.0, 0.64, pol, 0.35, 1.0, 1.0, 6.0], [0.996, 0.585, soot, 0.6, 0.6, 0.7, 5.0]],
+		[[0.996, 0.585, soot, 0.8, 0.3, 0.6, 0.0], [0.9, 0.58, hole, 0.95, 0.0, 0.25, 0.0], [0.7, 0.57, hole, 0.95, 0.0, 0.05, 0.0], [0.66, 0.0, hole, 0.95, 0.0, 0.0, 0.0]]]
+	const N := 20
+	var V := PackedVector3Array(); var Nm := PackedVector3Array(); var Co := PackedColorArray()
+	var U := PackedVector2Array(); var U2 := PackedVector2Array(); var Cu := PackedFloat32Array(); var Ix := PackedInt32Array()
+	for st: Array in strips:
+		var base := V.size()
+		for i in st.size():
+			var r: Array = st[i]
+			var t := Vector2.ZERO   # along the outline (radius, height)
+			if i > 0: t += Vector2((r[1] - st[i - 1][1]) * CASE_R, (r[0] - st[i - 1][0]) * CASE_L).normalized()
+			if i < st.size() - 1: t += Vector2((st[i + 1][1] - r[1]) * CASE_R, (st[i + 1][0] - r[0]) * CASE_L).normalized()
+			t = t.normalized()
+			for k in N + 1:
+				var a := TAU * k / N
+				var o := Vector3(cos(a), 0, sin(a))
+				var p := o * (float(r[1]) * CASE_R) + Vector3(0, (float(r[0]) - 0.5) * CASE_L, 0)
+				V.append(p); Nm.append((o * t.y - Vector3(0, t.x, 0)).normalized())
+				var c: Color = r[2]
+				c.a = r[5]
+				Co.append(c); U.append(Vector2(r[3], r[4])); U2.append(Vector2(0, r[6]))
+				Cu.append_array([p.x * 5.0, p.y * 5.0, p.z * 5.0, 0.0])   # (the grain drawn finer: he is large, a case is small)
+		for i in st.size() - 1:
+			for k in N:
+				var q := base + i * (N + 1) + k
+				Ix.append_array([q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1])
+	var A := []
+	A.resize(Mesh.ARRAY_MAX)
+	A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_NORMAL] = Nm; A[Mesh.ARRAY_COLOR] = Co; A[Mesh.ARRAY_TEX_UV] = U; A[Mesh.ARRAY_TEX_UV2] = U2
+	A[Mesh.ARRAY_CUSTOM0] = Cu; A[Mesh.ARRAY_INDEX] = Ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	m.surface_set_material(0, load("res://shaders/ks_captain.tres"))
+	return m
+
+## the cases' mesh and slots, made before the first shot needs them (KsWarm.captain draws them once)
+func brass_ready() -> void:
+	if brass != null and is_instance_valid(brass): return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = case_mesh()
+	mm.instance_count = BRASS_N
+	mm.visible_instance_count = 0
+	_cb.resize(BRASS_N * 12)
+	brass = MultiMeshInstance3D.new()
+	brass.multimesh = mm
+	brass.top_level = true
+	brass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	C.add_child(brass)
+	while cases.size() < BRASS_N: cases.append(Case.new())
+
+## where a gun lets its cases go: the port on its inner flank, as it lies in his hands now
+func _port(mz: Vector3, left: bool, aimed: bool) -> Vector3:
+	var A = C.arms
+	if aimed and A.vm and A.vm.is_inside_tree() and A.vm.visible:
+		var v = A.vm.port_world(left)
+		if v != null: return v
+	var tp = C.tpa
+	if not aimed and tp and C.sim_t - tp.mz_t < 0.3 and tp.ej_w != Vector3.ZERO: return tp.ej_wl if left else tp.ej_w
+	var s := 1.0 if left else -1.0
+	var bk := 0.75 if aimed else 1.15
+	return Vector3(mz.x - sin(C.yaw) * bk - cos(C.yaw) * s * 0.1, mz.y + 0.05, mz.z - cos(C.yaw) * bk + sin(C.yaw) * s * 0.1)
+
 func eject(mz: Vector3, left: bool) -> void:
 	var P: Node = C._n("Perf")
 	if P and str(P.get("tier")) == "lite": return
-	if brass == null or not is_instance_valid(brass):
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.026; cyl.bottom_radius = 0.028; cyl.height = 0.15; cyl.radial_segments = 7; cyl.rings = 0
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color8(196, 146, 62); m.metallic = 1.0; m.roughness = 0.28
-		cyl.material = m
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = cyl
-		mm.instance_count = BRASS_N
-		mm.visible_instance_count = 0
-		brass = MultiMeshInstance3D.new()
-		brass.multimesh = mm
-		brass.top_level = true
-		C.add_child(brass)
-		while cases.size() < BRASS_N: cases.append({ t = -1.0 })
+	brass_ready()
 	brass_i = (brass_i + 1) % BRASS_N
-	var o: Dictionary = cases[brass_i]
-	var s := 1.0 if left else -1.0
-	var fx: float = sin(C.yaw)
-	var fz: float = cos(C.yaw)
-	var rx: float = cos(C.yaw)
-	var rz: float = -sin(C.yaw)   # (rx, rz): his left; the port is on each gun's inner flank
-	var bk := 0.75 if C.arms.aimK > 0.5 else 1.15
-	o.x = mz.x - fx * bk - rx * s * 0.1; o.y = mz.y + 0.05; o.z = mz.z - fz * bk - rz * s * 0.1
-	var v := 2.2 + randf() * 1.4
-	o.vx = -rx * s * v * 0.6 - fx * 0.8 + C.mvx * 0.6; o.vy = 2.4 + randf() * 1.6; o.vz = -rz * s * v * 0.6 - fz * 0.8 + C.mvz * 0.6
-	o.a = randf() * 6.0; o.b = randf() * 6.0; o.w = 12.0 + randf() * 16.0; o.t = 0.0; o.n = 0
-	brass_live = 1.8
+	var o := cases[brass_i]
+	var aimed: bool = C.arms.aimK > 0.5
+	var yaw: float = C.cam_yaw if aimed else C.yaw
+	var f := Vector3(sin(yaw), 0, cos(yaw))
+	var side := Vector3(cos(yaw), 0, -sin(yaw)) * (-1.0 if left else 1.0)   # away from the gun, over its inner flank
+	var p := _port(mz, left, aimed)
+	o.p = p
+	# flicked out sideways and a little ahead, low: in first person they arc under the crosshair and never come back at his eye
+	var v := side * randf_range(1.3, 2.1) + f * (randf_range(0.5, 1.1) if aimed else randf_range(-0.5, 0.3)) + Vector3(C.mvx, 0, C.mvz)
+	v.y = randf_range(0.7, 1.3) if aimed else randf_range(1.5, 2.6)
+	o.v = v
+	# it leaves lying along the barrel, mouth ahead, and tumbles end over end (the port's edge catches its mouth), wobbling a little
+	o.q = Basis(f.cross(Vector3.UP), f, Vector3.UP) * Basis(Vector3.UP, randf() * TAU)
+	o.ax = (Vector3.UP * randf_range(0.5, 1.0) * (1.0 if left else -1.0) + side * randf_range(-0.5, 0.5) + f * randf_range(-0.35, 0.35)).normalized()
+	o.w = randf_range(14.0, 26.0)
+	o.low = C.ground_y(p.x, p.z) + 0.7
+	o.k = 1.0 if aimed else CASE_FAR
+	o.t = 0.0; o.n = 0; o.lie = -1.0
+	brass_live = CASE_LIFE + 0.1
+
+func _case_put(i: int, o: Case, k: float) -> void:
+	k = maxf(k * o.k, 1e-4)
+	var q := o.q
+	var b := i * 12
+	_cb[b] = q.x.x * k; _cb[b + 1] = q.y.x * k; _cb[b + 2] = q.z.x * k; _cb[b + 3] = o.p.x
+	_cb[b + 4] = q.x.y * k; _cb[b + 5] = q.y.y * k; _cb[b + 6] = q.z.y * k; _cb[b + 7] = o.p.y
+	_cb[b + 8] = q.x.z * k; _cb[b + 9] = q.y.z * k; _cb[b + 10] = q.z.z * k; _cb[b + 11] = o.p.z
 
 func _brass_step(dt: float) -> void:
 	if brass == null or not is_instance_valid(brass): return
 	if brass_live <= 0.0:
 		brass.multimesh.visible_instance_count = 0
 		return
+	if dt <= 0.0: return
 	brass_live -= dt
-	var k := 0
-	for o in cases:
+	var eye: Vector3 = C.camera.global_position if C.camera and C.arms.aimK > 0.5 else Vector3(0, 1e6, 0)
+	var W: Node = C._n("World")
+	for i in BRASS_N:
+		var o := cases[i]
 		if o.t < 0.0: continue
 		o.t += dt
-		if o.t > 1.7: o.t = -1.0; continue
-		o.vy -= 15.0 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt
-		var gy: float = C.ground_y(o.x, o.z) + 0.04
-		if o.y < gy:
-			o.y = gy
-			if o.n < 2 and o.vy < -1.0:
-				o.n += 1; o.vy *= -0.4; o.vx *= 0.5; o.vz *= 0.5; o.w *= 0.5
-			else:
-				o.n += 1; o.vx = 0.0; o.vy = 0.0; o.vz = 0.0; o.w = 0.0
-		o.a += o.w * dt; o.b += o.w * 0.7 * dt
-		var sc: float = maxf(0.01, (1.7 - o.t) / 0.3) if o.t > 1.4 else 1.0
-		var b := Basis.from_euler(Vector3(o.a + PI / 2, o.b, 0)).scaled(Vector3.ONE * sc)
-		brass.multimesh.set_instance_transform(k, Transform3D(b, Vector3(o.x, o.y, o.z)))
-		k += 1
-	brass.multimesh.visible_instance_count = k
+		if o.t > CASE_LIFE:
+			o.t = -1.0
+			_case_put(i, o, 0.0)
+			continue
+		if o.lie >= 0.15:   # at rest: nothing to work out until it goes
+			if o.t > CASE_LIFE - 0.4: _case_put(i, o, (CASE_LIFE - o.t) / 0.4)
+			continue
+		if o.lie >= 0.0:   # rolling over onto its side
+			o.lie += dt
+			o.q = o.q.slerp(o.to, clampf(o.lie / 0.15, 0.0, 1.0)).orthonormalized()
+			_case_put(i, o, 1.0)
+			continue
+		o.v.y -= 11.0 * dt
+		var p := o.p + o.v * dt
+		if p.y < o.low:   # (higher up there is nothing to meet yet)
+			var g: float = C.ground_y(p.x, p.z)
+			if p.y < g + CASE_R * o.k:
+				p.y = g + CASE_R * o.k
+				if W and W.has_method("water_at") and g < W.water_at(p.x, p.z) + 0.02:   # into the river: gone under
+					o.t = CASE_LIFE
+					continue
+				_case_lands(o, p)
+		o.p = p
+		o.q = (Basis(o.ax, o.w * dt) * o.q).orthonormalized()
+		# one that comes up against his eye would fill the view: it shrinks away
+		_case_put(i, o, smoothstep(0.14, 0.28, eye.distance_to(p)))
+	brass.multimesh.buffer = _cb
+	brass.multimesh.visible_instance_count = BRASS_N
+
+func _case_lands(o: Case, p: Vector3) -> void:
+	o.n += 1
+	if o.n < 3 and o.v.y < -0.8:
+		o.v = Vector3(o.v.x * 0.5, o.v.y * -randf_range(0.25, 0.42), o.v.z * 0.5)
+		o.w *= randf_range(0.4, 0.8)
+		o.ax = (o.ax + Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))).normalized()
+		return
+	const E := 0.2   # it comes to lie along the slope
+	var up := Vector3(C.ground_y(p.x - E, p.z) - C.ground_y(p.x + E, p.z), 2.0 * E, C.ground_y(p.x, p.z - E) - C.ground_y(p.x, p.z + E)).normalized()
+	var y := o.q.y - up * o.q.y.dot(up)
+	y = y.normalized() if y.length_squared() > 1e-3 else up.cross(Vector3(0, 0, 1)).normalized()
+	o.to = Basis(y.cross(up), y, up)
+	o.lie = 0.0
 
 # ================================================================= the hornets
 func _targets() -> Array:
@@ -209,7 +341,7 @@ func _fly(h: Dictionary, dt: float) -> bool:
 	else:
 		if not h.lit:
 			h.lit = true
-			h.pp = h.p
+			h.pp = h.p; h.pt = h.t; h.out = 0.0
 			if C.fx_spend(0.5): C.fx("sparks", [h.p.x, h.p.y, h.p.z, 4, 5.0, [4, 2.2, 0.8], 0.25, 0.05])
 		var dv: Vector3 = h.tp - h.p
 		var dl := maxf(dv.length(), 1e-3)
@@ -241,7 +373,9 @@ func _fly(h: Dictionary, dt: float) -> bool:
 	if h.sm <= 0.0 and h.lit:   # its trail: a hot thread and puffs of smoke
 		h.sm = 0.016
 		var b: Vector3 = h.p - h.vel.normalized() * 0.3
-		C.fxa("rib", [[h.pp.x, h.pp.y, h.pp.z, b.x, b.y, b.z], 0.06, [1.9, 0.8, 0.22], 0.2, true, 0.0])
+		var F: Node = C._n("FX")
+		if F: F.rib.trail(h.pp, b, 0.06, [1.9, 0.8, 0.22], 0.24, h.t - h.pt, h.out)
+		h.out += h.pp.distance_to(b); h.pt = h.t
 		h.pp = b
 		h.sn += 1
 		if h.sn % 3 == 0 and C.fx_spend(0.4):
