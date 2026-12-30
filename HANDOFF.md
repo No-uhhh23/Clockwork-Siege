@@ -1712,6 +1712,18 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   troops fire by themselves keeps the plain kinds, drawn in C++ (KsFx.trail).
 - Test: `tests/trail_tip_test.gd` (also at x2 and x3 steps a frame; pictures from a stride aside with `--shots`).
 
+## Cannon shells (thread "Make cannon shells look cooler", Dec 30, 2026)
+- Noah, inside a Province-Breaker: "shells shot out of cannons could look cooler". They were bare black drums and balls, seen from behind, with nothing in the air after them.
+- **Models** `tools/models/smooth_shots.gd` (rerun it for all; commit only what you changed): `bigshell` = blued steel, gold lines, brass studs that show it turning, a base with six burning
+  vents round a hot heart (his side of it); `shell` = red-hot iron under broken scale; `bomb` = a glazed pot in a rope net whose fuse burns.
+- **Fire on the shell** = the mesh's SECOND surface (`shaders/fx/shell_fire.gdshader` on the shared `ks_flame.gdshaderinc`): a tail along the flight, and from behind flames round the rim.
+  No script, no draw list: whatever draws the projectile draws it. KsWarm draws both surfaces ahead.
+- **Behind it**: `Combat.fire` gives a cannon round without a trail of its own `hot_shell` / `hot_bigshell` / `hot_bomb` (SHELL_TRAIL), `Combat._shell_trail` draws it: smoke lit where it is born, embers,
+  a fine point at the mouth. Not his own: 2 puffs a turn within 40 m, 1 beyond, none past 90 m, on FX.spend (about 28 us a call in the cloud).
+- **Muzzle**: `KsMuzzle._cannon` is a fireball rolling open with a few short tongues. The two even side jets and the long forward tongue were a flat cross over the view from the seat.
+- Vow of Heaven's Fall throws its "one colossal bomb" 1.9 x as large now (looks only).
+- Test: `tests/shell_look.gd` (each gun form and vows: fire on it, smoke behind it, smoke gone again; pictures with `--shots`, seat = zoomed view from the tower).
+
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
   snipers were silent there, and a shot into the field or out of reach just vanished.

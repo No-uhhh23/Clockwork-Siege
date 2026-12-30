@@ -14,20 +14,83 @@ func _init() -> void:
 	var spirit := ["2fb99a", 0.4, 0.0, 1.5]; var heart := ["8ff0d8", 0.4, 0.0, 2.0]
 	turned(drop(0.2, 0.34, spirit, heart), 18); save("orb")
 	turned(drop(0.2, 0.3, ["ff8a2a", 0.4, 0.0, 2.4], ["ffd27a", 0.4, 0.0, 3.2]), 18); save("fireball")
-	turned(ball(0.24, 14, IRON), 22); save("shell")
+	hot_shot(); save("shell")
 	turned(ball(0.051, 6, ["ffb849", 0.4, 0.0, 5.0]), 8); save("pellet")
-	# the bomb: a paper ball bound with rope, its fuse burning on top
-	turned(ball(0.34, 14, ["b8936a", 0.6, 0.0, 0.0]), 24)
-	for a: float in [0.0, PI / 2]: hoop(0.342, 0.026, Basis(Vector3.UP, a), ["5a3c22", 0.85, 0.0, 0.0])
-	hoop(0.342, 0.026, Basis(Vector3.RIGHT, PI / 2), ["5a3c22", 0.85, 0.0, 0.0])
-	turned(ball(0.05, 6, ["ffb849", 0.4, 0.0, 6.0]), 8, Vector3(0, 0.381, 0)); save("bomb")
-	# the great shell: a turned iron body, two brass driving bands, a long brass nose
-	var S := [[-0.4, 0.0, IRON], [-0.4, 0.25, IRON], [-0.375, 0.29, IRON], [-0.33, 0.305, IRON]]
-	S += [[-0.33, 0.32, BRASS], [-0.25, 0.32, BRASS], [-0.25, 0.302, IRON], [-0.2, 0.302, IRON], [-0.2, 0.32, BRASS], [-0.14, 0.32, BRASS], [-0.14, 0.305, IRON], [0.2, 0.305, IRON], [0.27, 0.298, IRON]]
-	for i in 9: var u := i / 8.0; S.append([0.27 + 0.405 * u, 0.298 * sqrt(1.0 - pow(u, 1.8)), BRASS])
-	turned(S, 24); save("bigshell")
+	tetsuhau(); save("bomb")
+	siege_shell(); save("bigshell")
 	turned(ball(0.5, 14, ["7d776d", 0.95, 0.0, 0.0]), 22, Vector3.ZERO, 0.13); save("boulder")
 	quit()
+
+## the Great Cannon's round: iron heated in the forge before it is loaded. Glowing behind, where the powder burned it, under a broken crust of scale; dark iron in front
+func hot_shot() -> void:
+	turned(ball(0.24, 26, IRON), 40)
+	for i in V.size():
+		var u := V[i] / 0.24; var q := u * 5.5
+		var n := sin(q.x * 1.3 + 1.7 * sin(q.y * 1.1 + 0.6)) * sin(q.y * 1.7 + 1.4 * sin(q.z * 1.3)) + 0.6 * sin(q.z * 2.3 + q.x * 1.9 + 2.0) * sin(q.y * 2.9 - q.x)
+		var h := clampf(0.42 - u.z * 0.75 - n * 0.55, 0.0, 1.0)   # 0 = cold iron, 1 = yellow-hot
+		var c := Color("4a413b").lerp(Color("c22c08"), smoothstep(0.25, 0.5, h)).lerp(Color("ff9a30"), smoothstep(0.55, 1.0, h))
+		C[i] = c; U[i] = Vector2(0.5, 0.75 * (1.0 - smoothstep(0.2, 0.5, h))); U2[i] = Vector2(2.4 * smoothstep(0.3, 1.0, h), -1)
+	fire(Vector3(0, 0, -0.05), 1.15, 0.25, 0.21, 0.4)
+
+## the Bomb Mortar's tetsuhau: a dark glazed pot in a net of straw rope, an iron collar, and a fuse that spits fire as it turns over
+func tetsuhau() -> void:
+	var GLAZE := ["5a3426", 0.28, 0.1, 0.0]; var ROPE := ["b98d50", 0.9, 0.0, 0.0]; var STEEL := ["6f675f", 0.4, 0.7, 0.0]
+	turned(ball(0.33, 18, GLAZE), 32)
+	hoop(0.335, 0.024, Basis(Vector3.RIGHT, PI / 2), ROPE)
+	for a: float in [0.0, PI / 4, PI / 2, PI * 0.75]: hoop(0.335, 0.017, Basis(Vector3.UP, a), ROPE)
+	for y: float in [-0.19, 0.19]: ring_at(y, sqrt(0.335 * 0.335 - y * y), 0.015, ROPE)
+	ring_at(0.322, 0.085, 0.034, STEEL)
+	for k in 5: turned(ball(0.026, 6, ["8a6a40", 0.9, 0.0, 0.0]), 8, Vector3(0.012 * sin(k * 1.4), 0.34 + 0.026 * k, 0.012 * cos(k * 1.4)))
+	turned(ball(0.045, 8, ["ffb849", 0.4, 0.0, 5.0]), 12, Vector3(0, 0.475, 0))
+	fire(Vector3(0, 0.475, 0), 0.95, 0.17, 0.2, 0.18)
+
+## the Province-Breaker's great shell: blued steel cut with gold, three rows of brass studs that ride the rifling (they show it spinning), a stepped brass
+## fuse in front, and behind, where its gunner sees it, a brass base with six vents burning round a white-hot heart
+func siege_shell() -> void:
+	var STEEL := ["59606b", 0.34, 0.6, 0.0]; var DARK := ["3a3d45", 0.45, 0.6, 0.0]; var GOLD := ["d9a54a", 0.28, 0.9, 0.0]; var COPPER := ["b5663a", 0.35, 0.85, 0.0]
+	var EMBER := ["ff6a1a", 0.4, 0.0, 3.4]; var CORE := ["ffc860", 0.4, 0.0, 4.5]
+	var S := [[-0.33, 0.0, CORE], [-0.335, 0.085, CORE], [-0.345, 0.085, EMBER], [-0.4, 0.115, EMBER], [-0.4, 0.115, GOLD], [-0.425, 0.13, GOLD], [-0.425, 0.15, GOLD], [-0.4, 0.165, GOLD]]
+	S += [[-0.4, 0.165, DARK], [-0.4, 0.262, DARK], [-0.4, 0.262, COPPER], [-0.415, 0.275, COPPER], [-0.405, 0.3, COPPER], [-0.375, 0.318, COPPER], [-0.32, 0.32, COPPER], [-0.31, 0.306, COPPER]]
+	S += [[-0.31, 0.306, STEEL], [-0.235, 0.306, STEEL], [-0.235, 0.313, GOLD], [-0.215, 0.313, GOLD], [-0.215, 0.306, STEEL], [0.15, 0.306, STEEL], [0.15, 0.313, GOLD], [0.17, 0.313, GOLD], [0.17, 0.306, STEEL]]
+	for i in 10: var u := i / 9.0; S.append([0.17 + 0.33 * u, 0.306 - 0.166 * pow(u, 1.9), STEEL])
+	S += [[0.5, 0.15, GOLD], [0.53, 0.15, GOLD], [0.54, 0.125, GOLD], [0.6, 0.115, GOLD], [0.6, 0.095, COPPER], [0.65, 0.085, COPPER], [0.65, 0.07, GOLD], [0.7, 0.05, GOLD], [0.715, 0.0, GOLD]]
+	turned(S, 40)
+	for k in 6:   # the vents
+		var a := TAU * k / 6; var o := Vector3(cos(a), sin(a), 0) * 0.213
+		turned([[-0.408, 0.0, CORE], [-0.406, 0.02, CORE], [-0.401, 0.034, EMBER]], 12, o)
+		ring_z(o + Vector3(0, 0, -0.402), 0.038, 0.009, GOLD)
+	for r in 3:   # the studs, set along the twist of the rifling
+		for k in 8:
+			var a := TAU * k / 8 + r * 0.2; var o := Vector3(cos(a), sin(a), 0)
+			stud(o * 0.304 + Vector3(0, 0, -0.13 + r * 0.115), o, 0.032, GOLD)
+	fire(Vector3(0, 0, -0.38), 1.9, 0.34, 0.32, 0.62)
+
+func ring_at(y: float, r: float, w: float, part: Array) -> void:
+	var n := V.size(); hoop(r, w, Basis(Vector3.RIGHT, PI / 2), part)
+	for i in range(n, V.size()): V[i] += Vector3(0, y, 0)
+func ring_z(at: Vector3, r: float, w: float, part: Array) -> void:
+	var n := V.size(); hoop(r, w, Basis(), part)
+	for i in range(n, V.size()): V[i] += at
+## a round-headed stud standing on a side: a dome along o
+func stud(at: Vector3, o: Vector3, r: float, part: Array) -> void:
+	var n := V.size(); var P := []
+	for i in 5: var a := PI / 2 + PI / 2 * i / 4.0; P.append([-r * 0.55 * cos(a), r * sin(a), part])
+	turned(P, 10); var B := Basis(Vector3.BACK.cross(o).normalized(), Vector3.BACK, o)
+	for i in range(n, V.size()): V[i] = B * V[i] + at; N[i] = B * N[i]; var t := B * Vector3(T[i * 4], T[i * 4 + 1], T[i * 4 + 2]); T[i * 4] = t.x; T[i * 4 + 1] = t.y; T[i * 4 + 2] = t.z
+
+## the fire it drags (shaders/fx/shell_fire.gdshader): a tail len long and w to each side from `at`; from behind a fire out to R round a body of radius rim
+var _fire := []
+func fire(at: Vector3, len: float, w: float, rim: float, R: float) -> void: _fire = [at, len, w, minf(rim, R * 0.9), R]
+func add_fire(m: ArrayMesh) -> void:
+	var v := PackedVector3Array(); var u := PackedVector2Array(); var u2 := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
+	for y in 9: for x: float in [-1.0, 1.0]: v.append(_fire[0]); u.append(Vector2(x, y / 8.0)); u2.append(Vector2(_fire[1], _fire[2])); c.append(Color(1, 1, 1, 0))
+	for y in 8: var a := y * 2; ix.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: v.append(_fire[0]); u.append(q); u2.append(Vector2(_fire[3] / _fire[4], _fire[4])); c.append(Color(1, 1, 1, 1))
+	ix.append_array([18, 19, 20, 19, 21, 20])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = u2; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/fx/shell_fire.gdshader"); mat.render_priority = 5
+	m.surface_set_material(1, mat); m.surface_set_name(1, "fire"); _fire = []
 
 static func ball(r: float, n: int, part: Array) -> Array:
 	var P := []
@@ -92,6 +155,7 @@ func save(name: String) -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if old.surface_get_format(0) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES else 0)
 	m.surface_set_material(0, old.surface_get_material(0)); m.surface_set_name(0, "ks"); m.resource_name = old.resource_name
 	print("%-9s %4d vertices (was %d), %d triangles, turned inside out: %d, format %s, size %s" % [name, V.size(), old.surface_get_array_len(0), I.size() / 3, bad, "same" if m.surface_get_format(0) == old.surface_get_format(0) else "OTHER", m.get_aabb().size])
+	if _fire: add_fire(m)
 	mi.mesh = m
 	var out := PackedScene.new(); out.pack(root); ResourceSaver.save(out, DIR + name + ".scn", ResourceSaver.FLAG_COMPRESS)
 	V.clear(); N.clear(); C.clear(); U.clear(); U2.clear(); T.clear(); I.clear()
