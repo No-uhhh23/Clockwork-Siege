@@ -188,6 +188,14 @@ func update(dt: float) -> void:
 
 func _hop_tag(P: Node, _t: Variant) -> void:
 	var txt := ""; var at: Variant = null
+	if Captain.cmd != null and not P.remote:   # leading a squad he is on foot: only what he stands next to
+		var w: Dictionary = Captain.interact_what()
+		if w.kind == "tower":
+			txt = "[key]E[/key] Lead this squad" if str(w.t.branch) == "A" else "[key]E[/key] Climb in"
+			at = Cam.to_screen(w.t.x, w.t.y + w.t._top() + 1.5, w.t.z)
+		elif w.kind == "castle":
+			txt = "[key]E[/key] Enter the castle"; at = Cam.to_screen(0, float(Castle.y) + float(Castle.top) + 2, 0)
+		_show_hop(txt, at); return
 	var tt: Variant = P.aim_tower() if not P.remote else null
 	if tt != null:
 		txt = "[key]E[/key] Leap here" if P.in_leap(tt) else "[color=#bdb19b]Too far to leap[/color]"
@@ -195,6 +203,9 @@ func _hop_tag(P: Node, _t: Variant) -> void:
 	elif not P.remote and P.aim_castle():
 		txt = "[key]E[/key] Enter the castle" if P.castle_in_leap() else "[color=#bdb19b]Castle too far to leap[/color]"
 		at = Cam.to_screen(0, float(Castle.y) + float(Castle.top) + 2, 0)
+	_show_hop(txt, at)
+
+func _show_hop(txt: String, at: Variant) -> void:
 	hop.visible = txt != "" and at != null
 	if not hop.visible: return
 	if _k.get("hop") != txt: _k.hop = txt; hop.text = Kit.markup("[center]%s[/center]" % txt, 26)
