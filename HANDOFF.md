@@ -585,6 +585,8 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Weight: `FEEL.axe/axeH.bite` = seconds the blade sticks in the first foe of a swing (only his own swing slows, so it works in co-op too), on top of
   the short hit pause; `CapArt.axe_spray` throws sparks and splinters the way the blow goes. `CapTrail.rich` = the broad smear, one for each hand,
   redder as the fury fills. Thrown: hurl, reach, catch (pose acts with an `M`). New ready stance `CapAxe.guard()`.
+- An edge without a key looks the way the head travels: give a coil that swings back before the blow its own edge (fell, doom), or the axe flips
+  over at the top. The smear swells and fades with the blow (`push`'s `k`); an axe's quake has one small faint ring, so the buried axe stays in sight.
 - Damage a second matches the old flurry (tests/arms_power.gd --lines=axe; one foe / crowd): lv 0 26/167 -> 25/143, lv 20 88/610 -> 100/546,
   lv 30 177/929 -> 187/911, lv 48 509/2635 -> 490/2274. After changing a time or a dmg, measure again.
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
@@ -1500,7 +1502,7 @@ All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the
 Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
 - **A base of its own for every tower (Dec 30, thread "Make every tower's base unique")**: Noah: the lower halves inside a type looked alike; each should match its
   firepower without copying the gun (long range = sniper tower, electric = tesla coils). All 45 tier-2/3 forms now have `base_<form>.scn`, worn by their three vows too
-  (stretched a little in height, sidecar `hd.sy`); tier 1 keeps `body_A1/B1/C1`, the shared `body_*2-4` are gone. Tops, muzzles and heights are the same, so play is
+  (stretched a little in height, sidecar `hd.sy`); tier 1 keeps `body_A1/B1/C1`, the shared `body_*2-4` are gone. Broad bases also set `hd.foot`: how much further out their wall stops the captain, and `hd.foot_r`, the round limit that cuts its corners (`cap_move.gd _towers`). Tops, muzzles and heights are the same, so play is
   unchanged. Builders: `tools/models/towers/bases_2.js` (tier 2), `bases_A.js`, `bases_B.js`, `bases_C.js`, shared shapes `_base.js`. On 21 towers at 60 m a tower
   draws on average 8.5k picture + 8.8k shadow triangles (18.3k + 15.6k before), the same number of draws; 16 towers among 400 foes (`draw_profile`, realm 9): 208k picture + 67k shadow (458k + 116k before). Pictures: project files port/towers/bases/.
 - **Pieces**: `Tower.load_model` puts a tower together: the form's base (`hd.body`: `body_A1` or `base_<form>`), the form's head + gun, a vow's own extras,
