@@ -720,7 +720,7 @@ func _update_goal() -> void:
 		elif not any:
 			var open: bool = int(Nb.v("Battle", "rights", 0)) > 0
 			if open: g = "Tower earned! Walk to any glowing plot and press [key]E[/key]"
-			else: g = "Break %d more foes to earn your first tower" % maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0)))
+			else: var lk := maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0))); g = "Break %d more foe%s to earn your first tower" % [lk, "" if lk == 1 else "s"]
 	if _c.get("goal") != g:
 		_c.goal = g
 		goal_l.visible = g != ""

@@ -655,7 +655,7 @@ func offer_build(pl: Variant) -> void:
 		Nb.do("Hud", "tell", ["Locked plot · opens when you break the next warlord"]); return
 	if B.sword_start and B.rights <= 0:
 		var nk: int = B.next_unlock_kills()
-		Nb.do("Hud", "tell", ["Break %d more foes to earn a tower" % maxi(0, nk - int(B.stats.get("earn", 0))) if nk else "Hold this wave to earn the next tower"])
+		Nb.do("Hud", "tell", ["Break %d more foe%s to earn a tower" % [maxi(0, nk - int(B.stats.get("earn", 0))), "" if nk - int(B.stats.get("earn", 0)) == 1 else "s"] if nk else "Hold this wave to earn the next tower"])
 		Nb.do("Sfx", "play", ["deny"]); return
 	if tw is Object and tw.has_method("build"): tw.build(pl); return
 	var cards := []
