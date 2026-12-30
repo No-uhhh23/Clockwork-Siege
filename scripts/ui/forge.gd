@@ -126,7 +126,7 @@ func _zone() -> void:
 	w = float(T.z0) - n * float(T.zStep)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = minf(dt / maxf(0.01, Engine.time_scale), 0.05)   # the anvil keeps its own time: x2 / x3 speed the battle, never the spark
 	if not lock and not over: ph += dt * (float(T.w0) + n * float(T.wStep))
 	p = 0.5 + 0.5 * sin(ph)
 	for s in _sparks:
@@ -183,7 +183,7 @@ func strike() -> void:
 	var d := absf(p - c)
 	var q := 2 if d <= w / 2 else 1 if d <= w * float(T.good) / 2 else 0
 	res.append(q)
-	var tw := create_tween()
+	var tw := create_tween().set_ignore_time_scale()
 	tw.tween_property(_ham, "rotation", 0.10, 0.07).set_ease(Tween.EASE_OUT)   # up, down on the piece, a small rebound
 	tw.tween_property(_ham, "rotation", -0.86, 0.06).set_ease(Tween.EASE_IN)
 	tw.tween_property(_ham, "rotation", -0.2, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -197,7 +197,7 @@ func _landed(q: int) -> void:
 	_word.text = "Perfect!" if q == 2 else "Good" if q == 1 else "Glancing"
 	_word.add_theme_color_override("font_color", Color("#ffe7a0") if q == 2 else Color("#ffb060") if q == 1 else Kit.DIM)
 	_word.modulate.a = 1.0; _word.scale = Vector2(1.25, 1.25); _word.pivot_offset = Vector2(_word.size.x / 2, 16)
-	var tw := create_tween(); tw.tween_property(_word, "scale", Vector2.ONE, 0.2); tw.tween_interval(0.35); tw.tween_property(_word, "modulate:a", 0.0, 0.3)
+	var tw := create_tween().set_ignore_time_scale(); tw.tween_property(_word, "scale", Vector2.ONE, 0.2); tw.tween_interval(0.35); tw.tween_property(_word, "modulate:a", 0.0, 0.3)
 	if n < _pips.get_child_count():
 		(_pips.get_child(n) as Panel).add_theme_stylebox_override("panel", _pip_box(Color("#ffd27a") if q == 2 else Color("#ff9a50") if q == 1 else Color(0.5, 0.45, 0.4)))
 	Nb.do("Sfx", "play", ["enhance", {"level": 10 + n * 8 + q * 6}])

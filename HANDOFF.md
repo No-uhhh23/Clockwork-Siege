@@ -2297,6 +2297,8 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Space at the anvil opened another Forge on top of the first: the button he had clicked still held the keys. The Forge now takes the focus away (`Forge._start`).
 - Closing the Forge with Esc or Space was a script error (it asked its viewport after it had left the tree), which stops a game started from the editor. Mark a key as handled
   before anything that may take the node away. `tests/forge_keys_test.gd`.
+- The Forge keeps one speed at x1, x2 and x3 (Dec 30): its spark, sparks and hammer run on real time (`delta / Engine.time_scale`, tweens with
+  `set_ignore_time_scale`); the battle's speed is untouched. Any other timed mini-game must do the same. `tests/forge_speed_test.gd`.
 - Trebuchets, mortars and turrets on the castle wall stood between the eye and the captain beside the castle: `Castle._clear_view` leaves only their shadow while they are in the way. New tall pieces on the wall need `set_meta("tall", true)` (`tests/wall_view_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).
 - Burnt ground was a black hole in the lawn, worst from wave 14 on when fire troops come in: `ground_mark.gdshader` (char tint only) and `ks_ground.gdshader` now draw char
