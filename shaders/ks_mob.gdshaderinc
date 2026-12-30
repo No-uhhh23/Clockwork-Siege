@@ -23,11 +23,13 @@ varying vec3 v_ax;      // the model's x and y axes in view space (z = their cro
 varying vec3 v_ay;
 #ifdef KS_SEE_PAST
 #include "res://shaders/ks_see_past.gdshaderinc"
+varying flat float v_room;   // clear_at.w over 1 (his rescue, KsSeePast._part_horde): foes who stand on the spot are gone altogether, shadow and all
 #endif
 
 void vertex() {
 #ifdef KS_SEE_PAST
 	v_cap = (VIEW_MATRIX * vec4(clear_at.xyz, 1.0)).xyz;
+	v_room = clamp(clear_at.w - 1.0, 0.0, 1.0) * (1.0 - smoothstep(3.0, 4.6, distance(MODEL_MATRIX[3].xz, clear_at.xz)));
 #endif
 	vec4 I = INSTANCE_CUSTOM;
 	float code = floor(I.y / 1024.0);
@@ -49,7 +51,7 @@ void vertex() {
 
 void fragment() {
 #ifdef KS_SEE_PAST
-	if (!IN_SHADOW_PASS && clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < ks_see_past(VERTEX, 0.7, 0.65)) discard;
+	if (clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < max(v_room, IN_SHADOW_PASS ? 0.0 : ks_see_past(VERTEX, 0.7, 0.65))) discard;
 #endif
 	vec3 c = srgb_to_linear(COLOR.rgb);
 	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y, rough = UV.x, ao = COLOR.a;   // ao: baked by tools/models/kit.js

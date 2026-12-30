@@ -2261,6 +2261,20 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Weapon upgrades that come together share one card that counts on (`Hud.weapon_ups`).
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).
 
+## When the captain falls (Dec 30, 2026, thread "Make dying a dramatic rescue")
+Noah: death music, a heart that disappears, someone from the village who drags the body back to base to heal.
+- `scripts/captain/cap_rescue.gd` (Captain.rescue) fills the 7 s he was out anyway (`CAP_RESPAWN`; the times inside scale with it): he sinks on his
+  sword, a large heart cracks and falls out of its frame, two of the village (KsStorySet's people; who comes changes with each fall) run in with
+  firecrackers that shove the foes, drag him, dark, laid down before the castle, healed, up. The battle goes on, at x1 while the scene is up
+  (`Game._sp`). The last heart: they kneel, the lantern goes out, the defeat stands over that picture. Nobody watching (bots, ctl off): no scene.
+- The eye goes through `Captain.cam_eye`, so walls stop it and it ends exactly where the game's camera is. For those seconds the horde's material
+  wears ks_mob_big (`see_past._part_horde`): foes in the way, and those within 3-4.6 m of him (clear_at.w over 1), dissolve. Never leave that on:
+  `discard` slows a horde.
+- Music: assets/music/stings/fallen1..3, fallen_last (tools/music/fallen.py; the heart breaks at its BREAK, 1.45 s, keep both equal); Music.fallen ducks the score.
+- KsWarm draws the villagers once behind the load (`_draw_crew`). Co-op: a friend's copy sees one villager drag him (KsMate flag 8, no PROTO change).
+- Tests: tests/rescue_test.gd (rules, and falls in all realms), tests/rescue_shots.gd (pictures at given seconds), T=coop_rescue_test tools/net/coop.sh DIR.
+- Not checked: loudness by ear, a real graphics card.
+
 ## The tower he is in: its card (Dec 30, 2026, thread "Show tower stats while inside")
 - `scripts/hud/tower_card.gd` (`Hud.tcard`), bottom right while `Possess.active` is a tower, squads he leads on foot too (there it stands above his weapon): symbol, name, tier,
   "Level +n", vow stars; kills in all and this wave; how far the next form, vow or star is; soldiers, damage, speed, range from `UI.tw.up_lines`, so the card and the U menu always agree

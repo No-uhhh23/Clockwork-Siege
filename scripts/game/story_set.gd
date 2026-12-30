@@ -46,14 +46,18 @@ var _t := 0.0
 var _ink: ShaderMaterial      # the ink lines: they go into the mist with what they outline
 static var _skin: ShaderMaterial
 
-func setup(world: Node) -> void:
+## what people and lanterns are made of (all that CapRescue needs of this stage)
+func props(world: Node) -> void:
 	W = world
 	_paper_mat = ShaderMaterial.new(); _paper_mat.shader = GLOW; _paper_mat.set_shader_parameter("ribs", 7.0)
 	_eye_mat = ShaderMaterial.new(); _eye_mat.shader = GLOW; _eye_mat.set_shader_parameter("eye", 1.0)
 	_halo_mat = ShaderMaterial.new(); _halo_mat.shader = HALO; _halo_mat.render_priority = 2
-	_ink = Nb.node("FX").look._ink_mat if Nb.node("FX") and Nb.node("FX").get("look") else null
 	_quad = QuadMesh.new(); _quad.size = Vector2(2, 2)
 	_skin = load("res://shaders/ks_captain.tres")
+
+func setup(world: Node) -> void:
+	props(world)
+	_ink = Nb.node("FX").look._ink_mat if Nb.node("FX") and Nb.node("FX").get("look") else null
 	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): 
 		_ridge_mi.append(mi)
 		if not mi.material_override in _ridges: _ridges.append(mi.material_override)
