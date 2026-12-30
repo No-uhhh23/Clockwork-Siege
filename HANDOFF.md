@@ -2345,6 +2345,10 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   castle, the sky and another tower, with both triggers, the overcharge, foes that vanish, an upgrade, leaving and selling in mid-shot. A foe right under a
   high gun can't be hit; the crosshair says so (`Possess.far`), and wherever it says he can be hit, he is.
 - **A friend's thrown axes** (co-op) stayed in his hands on the other screen: `KsMate.pack` now sends where they fly. `tests/coop_axes_test.gd`.
+- **Troops' shots at a foe off its road** (thrown, hunting, clawing) or held by the wall: `KsShots::lead` (C++) aimed at the road, about 3.7 m beside it. Off the
+  road it now asks `Combat.lead`, at the wall it aims at the foe itself. All four libraries in bin/ rebuilt (godot-cpp 7d69bf2, api 4.8). `tests/troop_aim_test.gd`.
+- **The dash far out**: 6,960 full and part dashes in 12 realms gave 3 hops of 0.55 to 0.71 m, all in realm 2 over a crest of the land, where his feet follow the
+  ground. The 1.47 m once seen in a hunt did not come back; no cause found, left as it is.
 - `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
 - Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
   comparing an empty field.

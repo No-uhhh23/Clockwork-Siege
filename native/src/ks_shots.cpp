@@ -22,7 +22,7 @@ inline double rnd() { return UtilityFunctions::randf(); }
 
 #define SNL(X) X{ #X }
 struct SN {
-	KsKey SNL(alive), SNL(scale), SNL(boss), SNL(def), SNL(_hsc), SNL(_hboss), SNL(_hdef), SNL(_hbig), SNL(_hull), SNL(big), SNL(_hull_foe),
+	KsKey SNL(alive), SNL(scale), SNL(boss), SNL(def), SNL(_hsc), SNL(_hboss), SNL(_hdef), SNL(_hbig), SNL(_hull), SNL(big), SNL(_hull_foe), SNL(em_t), SNL(em_d), SNL(at_wall), SNL(lead),
 			SNL(x), SNL(y), SNL(z), SNL(yaw), SNL(untargetable), SNL(smoke), SNL(reveal_t), SNL(detonate), SNL(end_blast), SNL(_home), SNL(wave_step), SNL(_rock_step),
 			SNL(_trail), SNL(_tracer), SNL(hit_enemy), SNL(_big_try), SNL(in_ground), SNL(near), SNL(_model_info), SNL(path), SNL(blocker), SNL(stun_t), SNL(s), SNL(lane),
 			SNL(spd_mul), SNL(slow_mul), SNL(burst_t), SNL(kite), SNL(hp), SNL(max_hp), SNL(dmg_mul), SNL(hand_n), SNL(sfx_n), SNL(lunge_t), SNL(_shot_sfx), SNL(_shot_glow),
@@ -158,6 +158,8 @@ Vector3 KsShots::aim(const FV &e) {
 
 // Combat.lead for a Foe on a road
 Vector3 KsShots::lead(const FV &e, double ox, double oy, double oz, double speed) {
+	if (gf(e, sn->em_t) < gf(e, sn->em_d)) return C->call(sn->lead, e, ox, oy, oz, speed);   // off the road: where it is (a hunter: ahead of its run)
+	if (gb(e, sn->at_wall)) return aim(e);   // held by the wall: it stands where it stands
 	const double qx = gf(e, sn->x), qz = gf(e, sn->z), qy = gf(e, sn->y);
 	double tt = std::sqrt((qx - ox) * (qx - ox) + (qz - oz) * (qz - oz)) / speed;
 	Variant bl = g(e, sn->blocker);
