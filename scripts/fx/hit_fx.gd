@@ -17,7 +17,7 @@ const KIND := {
 	"shard": ["ice", 0.9, "hitIce", 0.9], "shardFrost": ["ice", 1.0, "hitIce", 1.0], "shardObs": ["obs", 1.0, "hitIce", 1.0], "shardStar": ["star", 1.0, "hitIce", 1.0],
 	"zap": ["zap", 1.25, "hitZap", 1.0], "ray": ["burn", 1.2, "hitBurn", 1.0], "beam": ["burn", 0.8, "hitBurn", 0.7], "wisp": ["wisp", 1.0, "hitBurn", 0.8]}
 ## look -> the colour of its flash and sparks (linear, HDR)
-const COL := {"wood": [4.2, 2.9, 1.4], "iron": [4.4, 3.4, 2.0], "lead": [5.2, 2.9, 1.0], "spirit": [0.7, 3.0, 2.5], "paper": [3.4, 0.9, 0.5], "void": [2.1, 0.5, 4.0], "blood": [3.6, 0.2, 0.25],
+const COL := {"wood": [4.2, 2.9, 1.4], "iron": [4.4, 3.4, 2.0], "lead": [5.4, 4.5, 3.0], "spirit": [0.7, 3.0, 2.5], "paper": [3.4, 0.9, 0.5], "void": [2.1, 0.5, 4.0], "blood": [3.6, 0.2, 0.25],
 	"ice": [1.6, 3.0, 4.0], "obs": [3.4, 0.7, 0.4], "star": [4.2, 3.5, 1.5], "zap": [1.8, 2.9, 4.8], "burn": [4.6, 2.2, 0.6], "wisp": [0.6, 1.9, 5.0]}
 ## the puff it leaves
 const PUFF := {"wood": [0.5, 0.44, 0.36], "iron": [0.42, 0.4, 0.38], "lead": [0.4, 0.37, 0.34], "spirit": [0.3, 0.95, 0.8], "paper": [0.8, 0.45, 0.35], "void": [0.26, 0.08, 0.5], "blood": [0.4, 0.02, 0.03],
@@ -77,6 +77,7 @@ static func foe(kind: String, x: float, y: float, z: float, nx := 0.0, nz := 0.0
 static func _burst(F: Node, look: String, x: float, y: float, z: float, nx: float, nz: float, s: float, own: bool) -> void:
 	var c: Array = COL[look]; var p: Array = PUFF[look]
 	var ps := minf(s, 1.0 + (s - 1.0) * 0.4)   # the puff never grows with the hit so far that it hides the foe
+	if look == "lead": _lead(F, x, y, z, nx, nz, s, ps, own); return
 	F.burst.add(x, y, z, 0, 0, 0, 0.09, 0.55 * s, 1.25 * s, c, 1, c, 0, 0, 0, randf() * TAU)   # the flash
 	if own or s > 1.5: F.light(x, y, z, 2.0 + 1.6 * s, c, 0.12, 0.8)
 	F.alpha.add(x + nx * 0.1, y, z + nz * 0.1, nx * 1.2, 0.7, nz * 1.2, 0.36, 0.26 * ps, 0.78 * ps, p, 0.4, null, -0.2, 2.0, 0, randf() * 6, randf() - 0.5, 0.04)
@@ -106,6 +107,16 @@ static func _burst(F: Node, look: String, x: float, y: float, z: float, nx: floa
 			for i in 3:
 				var a := randf() * TAU
 				F.add.add(x, y, z, cos(a) * 1.6, 0.4 + randf() * 1.6, sin(a) * 1.6, 0.45, 0.3 * s, 0.05, c, 0.9, null, -0.6, 1.6)
+
+## a bullet on iron (Noah, Dec 30: "it should look like i shot them", nothing that burns): a white-hot glint no bigger than the hole, a hard spray of
+## needle sparks back along the shot, a chip or two knocked off, a wisp of dust. All of it is over in a third of a second, and nothing here is a flame
+static func _lead(F: Node, x: float, y: float, z: float, nx: float, nz: float, s: float, ps: float, own: bool) -> void:
+	var c: Array = COL.lead
+	F.burst.add(x + nx * 0.06, y, z + nz * 0.06, 0, 0, 0, 0.05, 0.5 * s, 0.75 * s, c, 1, c, 0, 0, 0, randf() * TAU)
+	if own: F.light(x + nx * 0.3, y, z + nz * 0.3, 1.4 + 0.8 * s, c, 0.05, 0.5)
+	F.dir_sparks(x, y, z, nx * 1.3, 0.25, nz * 1.3, roundi(6 + 5 * s), 9.0 + 4.0 * s, c, 0.24, 0.09 + 0.045 * s)
+	for i in (2 if own else 1): F.chunks.add(x, y, z, nx * 3.2 + (randf() - 0.5) * 4, 1.6 + randf() * 2.8, nz * 3.2 + (randf() - 0.5) * 4, 0.03 + randf() * 0.035 * s, [0.2, 0.19, 0.18], 0.55, 15)
+	F.alpha.add(x + nx * 0.12, y, z + nz * 0.12, nx * 2.2, 0.35, nz * 2.2, 0.26, 0.12 * ps, 0.5 * ps, PUFF.lead, 0.22, null, -0.1, 3.0, 0, randf() * 6, randf() - 0.5, 0.02)
 
 ## a shot meets the field: a flash of its own colour, earth thrown up and dust hanging over the grass (Ground lays the mark itself)
 static func earth(kind: String, x: float, y: float, z: float, T := 1.0, own := false, v := Vector3.ZERO) -> void:
