@@ -135,6 +135,12 @@ func _draw_sun() -> void:
 	g.reparent(cam, false); g.scale = Vector3.ONE * 0.004; g.position = Vector3(0, -0.4, -4.0)
 	_shown.append(g); _shown_n = DRAW_FRAMES
 
+## the shader of the slash his charged dash throws (CapSlash)
+func _draw_slash() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or DisplayServer.get_name() == "headless": return
+	var S: Node3D = CapArms.Slash.new(); cam.add_child(S); _shown.append(S)
+
 ## the villagers who fetch him when he falls (CapRescue): their stage is built behind the load and drawn once, so his fall is no long frame
 func _draw_crew() -> void:
 	if DisplayServer.get_name() == "headless" or Captain.rig == null: return
@@ -267,4 +273,4 @@ func battle(mi: int) -> void:
 	_draw_t = 0.0; _drawn.clear()
 	for n in _shown: if is_instance_valid(n): n.queue_free()
 	_shown.clear()
-	_draw_msaa(); _draw_new(); _draw_tower(); _draw_crew()
+	_draw_msaa(); _draw_new(); _draw_tower(); _draw_slash(); _draw_crew()

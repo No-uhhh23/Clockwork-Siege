@@ -190,6 +190,21 @@ static func _smooth(P: Array, sub: int) -> Array:
 	o.append(P[n - 1])
 	return o
 
+## the charged dash's slash (CapSlash): its own step, drawing and cuts
+var slashes := []
+func fly_slash(o: Dictionary) -> void:
+	if C._root == null or not is_instance_valid(C._root): return
+	var S: Node3D = CapArms.Slash.new(C, o); C._root.add_child(S); slashes.append(S)
+func clear_slashes() -> void:
+	for S in slashes: if is_instance_valid(S): S.queue_free()
+	slashes.clear()
+
+func step_slashes(dt: float) -> void:
+	for i in range(slashes.size() - 1, -1, -1):
+		var S = slashes[i]
+		if not is_instance_valid(S): slashes.remove_at(i)
+		elif not S.step(dt): S.queue_free(); slashes.remove_at(i)
+
 func update_waves(dt: float) -> void:
 	var draw := []
 	for j in range(waves.size() - 1, -1, -1):

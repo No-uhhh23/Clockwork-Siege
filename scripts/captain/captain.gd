@@ -407,7 +407,7 @@ func despawn() -> void:
 	if throws and throws.held and is_instance_valid(throws.held): throws.held.queue_free()
 	if throws: throws.held = null
 	if art:
-		art.catch_axes(true); art.waves.clear(); art.fis.clear()
+		art.catch_axes(true); art.waves.clear(); art.clear_slashes(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	if gunfx: gunfx.clear()
@@ -988,6 +988,7 @@ func step(dt: float, real_dt: float) -> void:
 		_clear_hits()
 		return
 	if rescue: rescue.after(dt)
+	art.step_slashes(dt)   # (it flies on though he hops into a tower)
 	if mode == "tower":
 		var t = in_tower
 		x = ev(t, "x", x); z = ev(t, "z", z); y = ev(t, "y", y)
@@ -1530,6 +1531,7 @@ func update_act(dt: float) -> void:
 	A.t += adv * (spd_mul() if A.kind == "cut" else 1.0)
 	var fx := sin(yaw)
 	var fz := cos(yaw)
+	_from = Vector3(x, y, z)
 	match A.kind:
 		"cut":
 			var M: Dictionary = A.M
@@ -1715,6 +1717,9 @@ func _cam_pos() -> Vector3:
 	var c: Camera3D = camera if camera and is_instance_valid(camera) else (get_viewport().get_camera_3d() if is_inside_tree() else null)
 	return c.global_position if c else Vector3(x, y + 6.0, z + 10.0)
 
+## where he stood as this step of his move began: the blade's path between two frames runs along the way he went (Dec 30: all of a frame's
+## points stood where he ended up, so a dash of a metre a frame drew its white line as a zigzag)
+var _from := Vector3.ZERO
 func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 	if trail == null: return
 	var M = A.get("M")
@@ -1731,24 +1736,26 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.col = TL.col
 	var axe: bool = A.kind == "cut" and M.id == "axe"
 	if axe: n = maxi(n, 10); art.axe_trail()
+	var way := _from - Vector3(x, y, z)
+	if way.length_squared() > 16.0: way = Vector3.ZERO
 	for i in range(1, n + 1):
 		var t := t0 + (t1 - t0) * i / n
-		var bt := blade_at(A, t)
+		var bt := blade_at(A, t); var off := way * (1.0 - float(i) / n); bt[0] += off; bt[1] += off
 		var k := -0.35 if axe else (0.62 if rig.w.get("pole", false) else 0.5)
 		var at := sim_t - (t1 - t) / sp
 		var sk := smoothstep(M.hitT0 - 0.02, M.hitT0 + 0.035, t) * (1.0 - smoothstep(M.hitT1 - 0.03, M.hitT1 + 0.05, t)) if axe else 1.0
 		trail.push(bt[0].lerp(bt[1], k), bt[1], at, sk)
 		if axe and rig.weaponL and trail_l:
-			var bl := blade_at(A, t, true); trail_l.push(bl[0].lerp(bl[1], k), bl[1], at, sk)
+			var bl := blade_at(A, t, true); bl[0] += off; bl[1] += off; trail_l.push(bl[0].lerp(bl[1], k), bl[1], at, sk)
 		if TL:
 			TL.push(bt[1], at)
-			if rig.weaponL: tip_line_l.push(blade_at(A, t, true)[1], at)
+			if rig.weaponL: tip_line_l.push(blade_at(A, t, true)[1] + off, at)
 		if A.kind == "cut" and t >= M.hitT0 - 0.04 and t <= M.hitT1 + 0.03:   # the arc the echoes are cut from
 			if not A.has("tipP"): A.tipP = []
 			A.tipP.append(bt[1])
 			if rig.weaponL and rig.w.get("twinKat", false):
 				if not A.has("tipPL"): A.tipPL = []
-				A.tipPL.append(blade_at(A, t, true)[1])
+				A.tipPL.append(blade_at(A, t, true)[1] + off)
 
 func sweep(A: Dictionary, t0: float, t1: float) -> void:
 	var M: Dictionary = A.M

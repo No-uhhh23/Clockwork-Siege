@@ -138,29 +138,32 @@ func sweep_wide() -> float:
 ## the edge on blows that aren't cuts (the dash, the plunge, the quake): his own only, not an automaton's or a squad's
 func own_edge(C) -> float: return edge_mul() if C.pilot == null and C.cmd == null else 1.0
 
+## w = half its width, m
 func slash_of(l: float) -> Dictionary:
 	var L := minf(l, 24.0)
 	var x := maxf(0.0, l - 24.0)
 	var P := pow(1.06, x) if x > 0.0 else 1.0
-	return { w = (1.8 + L * 0.42) * (1.0 + minf(0.5, 0.008 * x)), range = (9.0 + L * 0.85) * (1.0 + minf(0.6, 0.01 * x)), pierce = 99 if L >= 20 else 2 + int(floor(L)),
-		dmg = (0.45 + L * 0.035) * P, col = [4, 1.2, 0.9] if L >= 20 else ([1.6, 2.4, 4.2] if L >= 15 else ([3.6, 3, 1.4] if L >= 10 else [2.6, 3.2, 3.6])) }
+	return { w = (3.4 + L * 0.16) * (1.0 + minf(0.5, 0.008 * x)), range = (9.0 + L * 0.85) * (1.0 + minf(0.6, 0.01 * x)), pierce = 60 if L >= 20 else int(1.5 * (2.0 + floorf(L))),
+		dmg = (0.45 + L * 0.035) * P }
 
-## batch 20: thrown only by the charged iai dash (ch = charge 0..1): a crescent a blade's edge thick, flying low along the ground.
-## Dec 22 (Noah: the slashes come later): a plain sword throws nothing; the dash's slash is won with the Wind Edge (level 10)
+## batch 20: thrown only by the charged iai dash (ch = charge 0..1): a wide crescent flying low along the ground (CapSlash: flight, cuts and look).
+## Dec 22 (Noah: the slashes come later): a plain sword throws nothing; the dash's slash is won with the Wind Edge (level 10).
+## Dec 30 (Noah: "wider"): 8.4 m from tip to tip at level 10, 13.2 m at 40 (it was 3.4 and 8.9, and cut only 3 m of that)
+const Slash := preload("res://scripts/captain/cap_slash.gd")
 func swing_slash(C, yaw_: float, ch := 1.0) -> void:
 	var l := lv_e(melee_line())
 	if main != "blade" or stage_idx("blade") < 1 or C.pilot != null or C.cmd != null: return
 	var L := slash_of(l)
 	C.fx_after(0.05, func():
-		var fx := sin(yaw_)
-		var fz := cos(yaw_)
-		var y: float = C.y + 0.95
-		var shot := { kind = "slash", scl = L.w, sy = 1, x = C.x + fx, y = y, z = C.z + fz, tx = C.x + fx * (L.range + 1.0), ty = y, tz = C.z + fz * (L.range + 1.0),
-			speed = 30.0 + l * 0.6, pierce = L.pierce, radius = L.w * 0.45, dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch),
-			dtype = "pierce", src = C.src, range = L.range, hug = 0.95, st = {}, from = "captain" }   # batch 39: the dash slash follows the sword's power
-		var cb: Node = C._n("Combat")
-		if cb and cb.has_method("fire"): cb.fire(shot)
-		else: Bus.emit("captainShot", shot)
+		if C.rig == null or C.art == null: return
+		var Cb: Node = C._n("Combat")
+		var p: Object = Cb.new_proj() if Cb and Cb.has_method("new_proj") else null
+		if p:   # what it hits with: a Combat shot that never flies itself
+			p.kind = "slash"; p.dtype = "pierce"; p.src = C.src; p.speed = 24.0 + l * 0.5; p.vx = sin(yaw_) * p.speed; p.vz = cos(yaw_) * p.speed; p.alive = true
+		var o := { x = C.x + sin(yaw_), z = C.z + cos(yaw_), dx = sin(yaw_), dz = cos(yaw_), w = L.w * (0.8 + 0.2 * ch), range = L.range, speed = 24.0 + l * 0.5, form = stage_idx("blade"),
+			dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch), full = L.pierce, shot = p, roll = 0.7 if stage_idx("blade") < 4 else 1.7, cuts = p != null }   # batch 39: the dash slash follows the sword's power
+		C.art.fly_slash(o)
+		if stage_idx("blade") >= 4: o = o.duplicate(); o.roll = -o.roll; o.w *= 0.9; o.cuts = false; C.art.fly_slash(o)   # the pair: two, crossed
 		C.snd("capWave", { x = C.x, z = C.z, possessed = true, big = l >= 10 }))
 
 ## Arms.rangedStats at level lv: the shared growth x the form's own power; levels inside a form quicken the hands a little (3% each,
