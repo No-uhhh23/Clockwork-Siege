@@ -274,7 +274,9 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
 - WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro
   plays it (start_find / _find_step / _find_done: the weapon rises from cracked ground, shines, flies to his hand; 3.4 s, holds
   like a close-up, skippable), then the corner tip card. Settings intros off = granted at once with the tip. Without a HUD
-  (sims) Arms grants at once. Models `assets/models/finds/<id>.glb` (`export_models.js <out> finds`). Shot `--only=find`.
+  (sims) Arms grants at once. What rises is the real thing (Dec 30, `FoeIntro.find_model`): a weapon line's
+  first form from `weapons/` or `tpa/` (what he then holds), a throwable from `finds/`. Before, the axe and the hammer rose as a ninja star.
+  Test: `tests/find_models_test.gd` (every find; pictures with `-- --out=dir` under xvfb). Shot `--only=find`.
 - `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
   line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
   on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
