@@ -19,6 +19,7 @@ func _init() -> void:
 	await fr(10); G.dev_enter(0); await fr(30)
 	var F: Control = H.foot; var slots: Array = A.SLOTS.map(func(q): return q[0])
 	for s in slots: A.st(s).tok = 0; A.st(s).u = 0
+	A.st(slots[-1]).r = 0   # (only what he wears has a next look)
 	await fr(5); ok("look in" in F.lv_name.get_parsed_text() and not "gear upgrade" in F.lv_name.get_parsed_text(), "none in hand: %s" % F.lv_name.get_parsed_text())
 	A.st(slots[0]).tok = 1; await fr(5); ok("1 gear upgrade " in F.lv_name.get_parsed_text(), "one: %s" % F.lv_name.get_parsed_text())
 	A.st(slots[1]).tok = 2; await fr(5); ok("3 gear upgrades" in F.lv_name.get_parsed_text(), "three: %s" % F.lv_name.get_parsed_text())
@@ -30,7 +31,7 @@ func _init() -> void:
 		await RenderingServer.frame_post_draw
 		await process_frame
 		root.get_texture().get_image().save_jpg(out)
-	for s in slots: A.st(s).u = A.cap() - 5; A.st(s).tok = 5
+	for s in slots: A.st(s).r = 0; A.st(s).u = A.cap() - 5; A.st(s).tok = 5
 	await fr(5); ok(F.lv_name.get_content_width() <= F.lv_name.size.x, "the longest fits: %s, %d of %d" % [F.lv_name.get_parsed_text(), F.lv_name.get_content_width(), F.lv_name.size.x])
 	for s in slots: A.st(s).tok = 1; A.st(s).u = A.cap()
 	await fr(5); ok(not "gear upgrade" in F.lv_name.get_parsed_text(), "at the realm's limit it asks for nothing: %s" % F.lv_name.get_parsed_text())
