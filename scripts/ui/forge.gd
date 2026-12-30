@@ -3,7 +3,7 @@ extends PanelContainer
 ## V6.2 batch 51, THE FORGE: spending a gear upgrade means forging it. The piece glows on the anvil; strike three times as the
 ## spark crosses the gold (Space / Enter / click). The gold narrows and the spark quickens strike by strike. The upgrade always
 ## lands; each perfect strike tempers the piece +1, all three perfect is a Masterwork (+4). TEMPER: 0.25 % a point, max +15 %.
-## "Quick temper" upgrades at once, without tempering. A new armour look (every GEAR_PER upgrades) is unveiled at the end.
+## "Quick temper" upgrades at once, without tempering. A new armour look (the first upgrade of every GEAR_PER) is unveiled at the end.
 ## Use: Forge.open(host, slot, name, done) from any Control; done() runs when it closes.
 
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
@@ -66,7 +66,7 @@ func _start() -> void:
 	if is_inside_tree(): get_viewport().gui_release_focus()   # (the Forge button he clicked kept the keys: Space opened one Forge on another instead of striking)
 	Kit.clear(_body)
 	n = 0; res.clear(); ph = randf() * 6.0; lock = false; over = false; heat = 1.0
-	look0 = Armory.look_tier(sl)
+	look0 = Armory.shown_tier(sl)
 	var S: Dictionary = Armory.st(sl)
 	_body.add_child(_header("The Forge", "%s, level %d" % [str(Armory.equipped(sl).get("name", nm)), int(S.u) + 1], ""))
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 36); g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -229,7 +229,7 @@ func _quick() -> void:
 func _finish(quick: bool, tq := 0, master := false) -> void:
 	over = true; lock = true; heat = 0.0
 	var S: Dictionary = Armory.st(sl)
-	var look := Armory.look_tier(sl)
+	var look := Armory.shown_tier(sl)
 	var new_look := look > look0
 	Kit.clear(_body)
 	_scene = null; _meter = null

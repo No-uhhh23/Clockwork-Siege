@@ -103,5 +103,8 @@ void light() {
 	} else if (k == 4) {   // lacquer: a thin clear coat over the colour
 		float s = ks_ggx(NORMAL, VIEW, LIGHT, 0.15, vh); SPECULAR_LIGHT += c * (0.04 + 0.96 * pow(1.0 - vh, 5.0)) * s / (1.0 + s * 0.25) * max(ndl, 0.0) * 0.9;
 	} else if (k == 2 || k == 3 || k == 11) SPECULAR_LIGHT += c * ALBEDO * pow(1.0 - nv, 3.0) * smoothstep(-0.2, 0.6, ndl) * (k == 2 ? 0.2 : 0.35);   // nap and silk catch light at the edges
-	else if (k == 8) { float h = dot(normalize(LIGHT + VIEW), normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); SPECULAR_LIGHT += c * vec3(0.02, 0.014, 0.011) * pow(max(0.0, sqrt(1.0 - h * h)), 40.0) * smoothstep(-0.1, 0.5, ndl); }
+	else if (k == 8) {   // hair: one band of light across the locks (along the strand = up, laid on the surface)
+		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec3 st = normalize(up - NORMAL * dot(up, NORMAL) + vec3(1e-5)); float h = dot(normalize(LIGHT + VIEW), st);
+		SPECULAR_LIGHT += c * vec3(0.013, 0.0105, 0.010) * pow(max(0.0, sqrt(max(0.0, 1.0 - h * h))), 60.0) * smoothstep(-0.1, 0.5, ndl);
+	}
 }
