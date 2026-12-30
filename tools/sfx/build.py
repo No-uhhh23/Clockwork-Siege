@@ -40,6 +40,6 @@ if __name__ == "__main__":
         e = {"n": len(r), "g": [x[2] for x in r], "dur": [x[3] for x in r], "dir": "world"}
         e.update({f: BASE[k][f] for f in FLAGS if k in BASE and BASE[k].get(f) is not None}); e.update(s["o"])
         man[k] = e
-    man = {k: man[k] for k in sorted(man) if k in sounds.SOUNDS or k.startswith(("rip:", "horde:"))}
+    man = {k: man[k] for k in sorted(man) if k in sounds.SOUNDS or k.startswith(("rip:", "horde:", "crowd:"))}
     open(MAN, "w").write("{\n" + ",\n".join("%s:%s" % (json.dumps(k), json.dumps(v, separators=(",", ":"))) for k, v in man.items()) + "\n}\n")
     print("rendered %d sounds, %d takes" % (len(keys), len(R)))
