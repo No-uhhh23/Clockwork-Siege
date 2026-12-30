@@ -212,7 +212,7 @@ func update(C, dt: float, real_dt: float) -> void:
 	# the time a frame overshoots the next shot by is kept while the trigger is held: every gun fires at its own rate at any speed
 	fireT = maxf(-minf(dt, 0.2) if _firing else 0.0, fireT - dt)
 	_firing = false
-	while not _pend.is_empty() and C.sim_t >= _pend[0][0]:
+	while not C.view_off and not _pend.is_empty() and C.sim_t >= _pend[0][0]:
 		_pend.pop_front()
 		_go(C)
 	kick = maxf(0.0, kick - real_dt * 7.0)
