@@ -1977,6 +1977,23 @@ A sweep for words in `data/*.json` that no script reads, and for calls to system
 - Vow of the Black Sun (weavers, `kokuu`): Units called a system named BlackSun, which is `Towers.black_sun` here, so no sun ever fell (V6.2 did it right). Damage on a crowd of 24: 1394 a second before, 1999 with it.
 - Vow of Hellfire (`gouka`): `burnSpread` was never written, not even in V6.2. `Tower._spread_fire`: every 0.6 s up to 10 foes beside a burning one catch fire (12% of the tower's blow a second, 2 s): 406 before, 736 with it.
 - Old forms no player can build (`iai`, `okarakuri`; see `forms_live.json`) still have such gaps (`dashLine`, `twinGuard`); left alone.
+## The swarm and the hunt (thread "Make enemy swarms feel overwhelming", Dec 30, 2026)
+Noah: "I played for almost an hour and never felt like I was really in danger ... it doesn't mean the castle needs to be broken in more ... swarms that almost overwhelm you
+and make you pull out the best tower's overcharge". Measured before: in whole waves 22-24 and 32-34 the captain lost 0-2% of his health, because foes walk past him.
+- `scripts/game/swarm.gd` (`Game.swarm`, stepped by `Battle.step`: `pre()` before the foes, `step()` after). All numbers are constants at its top.
+- **The swarm**: waves 9, 14, 22, 29, 34, 39, 44, 49 of realm 1, from wave 4 in later realms (`at()`; never with a boss, mid-boss, Dread, giant). Mid-wave horn, then 70-260 quick
+  beasts in 4.5 s. Size = what he really kills a second (`power()`: best 6 s without overdrive, or his towers' dps) x HOLD x `k`. If the first front melts far out, up to two more come.
+  `k` learns from each one (`_broken`) and is saved with the run (`run.swarm`). First swarms (`_green()`: realm 1 below wave 20, others below 10) are half as strong.
+- **Fair**: the strongest tower's overdrive is filled to 70 and the wave has a use of it; that tower glows and pings. `spare()`: past 32% of the castle (15% for the first ones) their blows weaken,
+  so one swarm alone does not end a run. Half of what they broke is mended, and it pays 25% of the last wave's gold. The siege director leaves their harm and depth out of its count.
+- **The hunt**: some foes leave the road for him, on foot or in the tower he sits in (which they claw), in swarms and, 1-3 leaders, in ordinary waves (6+ in realm 1, 3+ later). Leaders rear
+  for half a second, then ram: 22% of his health, answerable by dodge, guard or parry. Off the road a foe stands at `em_x/em_z` with `em_t` 0 and `em_d` 1e6 (a split child's burst place), which
+  the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life).
+- Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.
+- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without): realm 3 wave 22, left to towers 44% / 2% of the castle lost, with overdrive 13% / 0%;
+  wave 34, 43% against 3%. On foot 12-56%, his health down 0-100%. Realm 1 waves 9 and 14: 38-42%. Cost 0.12 ms a step, worst 1.3 ms.
+- Tests: `tests/swarm_test.gd` (SWARM PASS; `--out=DIR` pictures).
+
 ## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
 In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take one of two cards that change how the next two waves are fought, for more gold; "Not now" changes nothing.
 - `scripts/game/omens.gd` (`KsOmens`, `Game.omens`): `OMENS` holds the five; add one with a line there. The omen travels inside the wave (`next_wave.omen`), so co-op needs nothing more than the wave itself: the host

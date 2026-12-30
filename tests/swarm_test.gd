@@ -11,6 +11,8 @@ func ok(c: bool, what: String) -> void:
 func fr(n: int) -> void: for i in n: await process_frame
 func shot(n: String) -> void:
 	if out == "": return
+	var FX := root.get_node("FX")
+	for i in 8: await fr(3); FX.update(0.05)   # (each step of the effects costs a second on the software renderer: only these)
 	RenderingServer.render_loop_enabled = true
 	for i in 3: await process_frame
 	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], 0.9); print("SHOT ", n)
@@ -25,21 +27,21 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6); DirAccess.make_dir_recursive_absolute(out)
 		if a.begins_with("--map="): map = int(a.substr(6))
-	root.size = Vector2i(320, 180) if out == "" else Vector2i(1920, 1080)
+	root.size = Vector2i(320, 180) if out == "" else Vector2i(1280, 720)
 	var main: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(main); current_scene = main
 	B = root.get_node("Battle"); C = root.get_node("Captain"); E = root.get_node("Enemies"); G = root.get_node("Game"); P = root.get_node("Possess"); W = root.get_node("Waves"); S = root.get_node("Save"); bus = root.get_node("Bus")
 	for i in 3000:
 		await process_frame
 		if B.active and B.attract: break
 	Sw = G.swarm
-	if out != "": RenderingServer.render_loop_enabled = false   # (needs --fixed-fps; shot() switches it on)
+	if out != "": root.get_node("FX").manual = true; RenderingServer.render_loop_enabled = false   # (needs --fixed-fps; shot() switches it on)
 	ok(not Sw.comes(map - 1, 9), "no swarm in the battle behind the title")
 	S.data.story = {"intro": 2, "lessons": 1, "castleLesson": 1}; S.settings().intros = false; S.settings().tips = false; S.settings().autoWave = false; S.data.unlocked = 12
 	root.get_node("UI").start_battle(map - 1, null)
 	for i in 3000:
 		await process_frame
 		if B.active and not B.attract and C.ctl: break
-	if out != "": RenderingServer.render_loop_enabled = false; root.size = Vector2i(1920, 1080)
+	if out != "": RenderingServer.render_loop_enabled = false; root.size = Vector2i(1280, 720)
 	G.dares.on = false; G.omens.on = false; G.gold_ram.on = false; seed(11)
 	for ev in ["swarm", "swarmBroken", "hunters"]: bus.on(ev, func(a = null, _b = null, _c = null): told[ev] = told.get(ev, 0) + 1; told[ev + "_n"] = a)
 	ok(range(1, 51).filter(func(w): return Sw.at(0, w)) == [9, 14, 22, 29, 34, 39, 44, 49], "its waves in the first realm")
