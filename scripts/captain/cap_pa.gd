@@ -344,9 +344,10 @@ func PX() -> Dictionary:
 	if R == null or R.root == null: return {}
 	if _px_root == R.root: return _px
 	_px = {}; _px_root = R.root
-	var gl := []
+	var gl := []; var sl := []
 	for n in R.g.find_children("PX_*", "", true, false):
 		var k := String(n.name).substr(3)
+		if k.begins_with("sleeve_"): sl.append(n); continue   # (it stays on its forearm)
 		var ba = n.get_parent()
 		if ba is BoneAttachment3D:   # a prop on a hand: carried by hand in post() (the attachment lagged the solved pose)
 			var lt: Transform3D = n.transform
@@ -360,6 +361,7 @@ func PX() -> Dictionary:
 		else: _px[k] = n
 	gl.sort_custom(func(a, b): return String(a.name) < String(b.name))
 	if not gl.is_empty(): _px.glow = gl
+	if not sl.is_empty(): _px.sleeves = sl
 	var pm: Dictionary = R.meta.get("px", {})
 	if pm.has("bow"): _px.bow = pm.bow
 	return _px
@@ -494,6 +496,7 @@ func post() -> void:
 		if X.has(k): _follow(R, X[k])
 	if X.has("glow"):
 		_cup(R)
+		for n in X.get("sleeves", []): n.scale = Vector3.ONE.lerp(Vector3(0.94, 0.4, 0.72), aimK)   # aimed, his wide sleeves are drawn up to the elbow: they hid the hands
 		for n in X.glow: _follow(R, n)
 	if X.has("barrels"): X.barrels.rotation.y = spinA
 	if X.has("loaded"): X.loaded.visible = loaded
