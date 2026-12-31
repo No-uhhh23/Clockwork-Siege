@@ -3,7 +3,7 @@
 //     multiplied by gi: the game repaints one mesh for every tower and vow (Tower.load_model sets pal / gi). slot 63: COLOR is the colour itself.
 //   class = what it is made of: 0 plain, 1 metal, 2-4 wood with its grain along x / y / z, 5 stone, 6 roof tile, 7 straw, 8 plaster, 9 cloth.
 //   COLOR.a = baked shade. Spinning parts as in ks_vertex_pbr.
-// Included by ks_tower.gdshader and ks_tower_inside.gdshader (KS_INSIDE: the one tower the captain fires from, see Tower.see_through).
+// Included by ks_tower.gdshader, ks_spikes.gdshader (KS_SPIKES: the ring outside the castle wall) and ks_tower_inside.gdshader (KS_INSIDE: the one tower the captain fires from, see Tower.see_through).
 
 uniform float emit_gain = 1.0;
 uniform vec3 charge_col : source_color = vec3(1.0, 0.8, 0.3);
@@ -17,6 +17,12 @@ uniform sampler2D tower_tex : repeat_enable, filter_linear_mipmap_anisotropic, h
 #ifdef KS_INSIDE
 uniform float fade = 0.0;               // 1 = dissolved: he aims with the right mouse button (V6.2 uFade)
 uniform float clear_r = 0.1;            // nothing of the tower is drawn this near the crosshair (part of the screen's height)
+#endif
+
+#ifdef KS_SPIKES
+#include "res://shaders/ks_see_past.gdshaderinc"
+uniform float clear_near = 0.0;         // he stands before the outer wall (1): what is right at the eye dissolves
+uniform float clear_in = 0.0;           // he fights inside the walls (1)
 #endif
 
 varying vec3 v_c;       // the painted colour, linear
@@ -45,6 +51,14 @@ void vertex() {
 	v_k1 = vec3(cls == 7.0 ? 1.0 : 0.0, cls == 8.0 ? 1.0 : 0.0, cls == 9.0 ? 1.0 : 0.0);
 	v_obj = cls == 2.0 ? VERTEX.zxy : cls == 4.0 ? VERTEX.xzy : VERTEX;
 	v_on = cls == 2.0 ? NORMAL.zxy : cls == 4.0 ? NORMAL.xzy : NORMAL;
+#ifdef KS_SPIKES
+	v_cap = (VIEW_MATRIX * vec4(clear_at.xyz, 1.0)).xyz;
+	if (cls == 10.0) {   // the stakes lean out over the rail: their grain runs up them (class 10, tools/castle/spikes.js)
+		v_k0.y = 1.0;
+		v_obj = vec3(VERTEX.x, dot(VERTEX.yz, vec2(0.67, 0.742)), dot(VERTEX.yz, vec2(-0.742, 0.67)));
+		v_on = vec3(NORMAL.x, dot(NORMAL.yz, vec2(0.67, 0.742)), dot(NORMAL.yz, vec2(-0.742, 0.67)));
+	}
+#endif
 	v_y = VERTEX.y; v_up = NORMAL.y;
 	v_wet = 1.0 - smoothstep(0.22, 0.32, ks_hemi_gnd.g);
 	v_ax = normalize(MODELVIEW_MATRIX[0].xyz); v_ay = normalize(MODELVIEW_MATRIX[1].xyz);
@@ -61,6 +75,9 @@ void fragment() {
 		float gone = max(fade, 1.0 - smoothstep(clear_r, clear_r * 1.7, length((SCREEN_UV - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0))));
 		if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < gone) discard;
 	}
+#endif
+#ifdef KS_SPIKES
+	if (!IN_SHADOW_PASS && clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < max(max(ks_see_past(VERTEX, 0.5, 0.75), clear_near * (1.0 - smoothstep(1.6, 2.8, length(VERTEX)))), clear_in * (1.0 - smoothstep(-1.6, -0.6, length(VERTEX) - length(v_cap))))) discard;
 #endif
 	vec3 c = v_c, P = v_obj, on = normalize(v_on), N0 = NORMAL;
 	float rough = UV.x, metal = UV.y, ao = COLOR.a, glow = v_e, lit = 1.0 - step(0.25, glow);

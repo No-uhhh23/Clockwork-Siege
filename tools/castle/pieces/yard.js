@@ -145,14 +145,7 @@
       for (let q = 0; q < 4; q++) { const v = (i * 4 + q * 3) % LOGS; B.push().t(-seg / 2 + (q + 0.5) * seg / 4, -0.05, 0).ry(i * 2.1 + q); stake(B, H[v], Math.min(0.225, seg / 7.6), v); B.pop(); }
       CK.share(B, 'outrail|' + seg.toFixed(2), 1, (K, b) => { b.mat('woodDark'); for (const y of [1.35, 0.55]) { b.sweep([[-seg / 2 - 0.08, y, -0.29], [seg / 2 + 0.08, y, -0.29]], 0.075, { n: 8 }); } b.mat(['#b89c62', 0.95, 0, 0]); for (const g of [-1, 1]) for (const y of [1.35, 0.55]) b.push().t(-seg / 8 + g * 0.03, y, -0.27).rz(PI / 2 + g * 0.35).torus(0.1, 0.02, 9, 4).pop(); });
       B.pop(); } };
-  // the stakes in front of it: hewn points lashed in pairs; iron-shod from grade 1, blue steel at grade 4
-  CB.spikes = function (B, a, wr, g) {   // hundreds of them stand round the wall: few sides, soft shading
-    const half = TAU / 16, rows = g >= 2 ? 2 : 1, n = 11, tip = g >= 4 ? ['#bfe8ff', 0.2, 1, 1.4] : g >= 1 ? 'iron' : ['#c9a878', 0.8, 0, 0], t0 = HD.tol, o = { n: 5, sub: 1, caps: 'none' }; HD.tol = 0.05;
-    for (let row = 0; row < rows; row++) { const r = wr + 0.7 + row * 0.75; for (let i = 0; i < n; i++) { const aa = a - half + (i + 0.5 + row * 0.5) / n * 2 * half; B.push().t(cos(aa) * r, 0.35, sin(aa) * r).ry(-aa + PI / 2);
-      for (const off of [-0.18, 0.18]) { const R = 1 + 0.12 * sin(i * 5.1 + off * 9), x = off * 0.9; B.mat(g >= 1 ? 'woodDark' : 'woodLight').sweep([[off * 1.25, -0.52, -0.44], [x, 0.42 * R, 0.4 * R]], [0.1, 0.075], o);
-        B.mat(tip).sweep([[x, 0.36 * R, 0.34 * R], [x, 0.48 * R, 0.46 * R], [x, 0.44 * R + 0.36, 0.42 * R + 0.34]], [0.1, 0.09, 0.004], o); if (g >= 3) B.mat('iron').sweep([[off, 0.1, 0.08], [off * 1.1, 0.34, -0.02]], [0.05, 0.004], o); }
-      B.mat(g >= 2 ? 'iron' : ['#b89c62', 0.95, 0, 0]).sweep([[-0.32, 0.02, 0.03], [0.32, 0.02, 0.03]], 0.035, o); B.pop(); } }
-    HD.tol = t0; };
+  // (the spike ring in front of it: tools/castle/spikes.js)
 
   // ------------------------------------------------ the bell pavilion
   CK.piece('shoro', 0.85, (b, K) => {

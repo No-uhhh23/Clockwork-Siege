@@ -79,6 +79,7 @@ func _draw_new() -> void:
 	if cam == null: return
 	var from: Array = [Enemies.root3d, Units.root3d]   # (both live under the battle scene, not under their autoload)
 	for nm in DRAW_FROM: from.append(Nb.node(nm))
+	if Castle.view and Castle.view.perim: from.append(Castle.view.perim.get_node_or_null("SpikeRing"))   # (its sections stay hidden until they are bought)
 	for r: Variant in from:
 		if not (r is Node): continue
 		for mmi: MultiMeshInstance3D in r.find_children("*", "MultiMeshInstance3D", true, false):
