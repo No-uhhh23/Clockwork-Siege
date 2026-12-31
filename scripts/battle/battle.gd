@@ -225,7 +225,6 @@ func step(dt: float) -> void:
 	Enemies.update(dt)
 	if active and Sw != null: Sw.step(dt)
 	if active and R != null: R.step(dt)
-	if active and _omens(): _omens().step(dt)
 
 func update(dt: float) -> void:
 	if not active:
@@ -432,7 +431,7 @@ func start_wave() -> void:
 	if wave > W: free = true
 	var wd: Dictionary = next_wave if next_wave.get("w") == wave else Waves.make(map_idx, wave)
 	# lean hordes switched during the break: compose again with the current setting
-	if not wd.has("omen") and wd.groups.size() and wd.groups.any(func(g): return g.get("lk", 1.0) < 1.0) != (Waves.lean_k() < 1.0):
+	if wd.groups.size() and wd.groups.any(func(g): return g.get("lk", 1.0) < 1.0) != (Waves.lean_k() < 1.0):
 		wd = Waves.make(map_idx, wave)
 	next_wave = {}
 	wave_data = wd
@@ -710,7 +709,7 @@ func run_now(held := wave - 1) -> Dictionary:
 		"siege": Waves.siege.P, "swarm": _swarm().k if _swarm() else 1.0, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
 		"villagers": vil.total if vil and vil.get("total") != null else 1,
-		"guards": 0, "hearts": hearts, "omen": _omens().rec() if _omens() else [],
+		"guards": 0, "hearts": hearts,
 		"towers": t.tower_recs() if t and t.has_method("tower_recs") else [],
 		"stats": stats.duplicate()}
 
@@ -769,17 +768,12 @@ func _swarm() -> Variant:
 	var G := FoeMath.sys("Game")
 	return G.get("swarm") if G else null
 
-func _omens() -> Variant:
-	var G := FoeMath.sys("Game")
-	return G.get("omens") if G else null
-
 func restore(run: Dictionary) -> void:
 	if int(run.get("v", 0)) != 4: return
 	wave = int(run.get("wave", 0)); begun = int(run.get("begun", 0)); free = bool(run.get("free", false))
 	Waves.siege.reset(float(run.get("siege", 1.0)))
 	Waves.dread.restore(run.get("dread"))
 	if _swarm(): _swarm().k = clampf(float(run.get("swarm", 1.0)), 0.5, 40.0)
-	if _omens(): _omens().saved = run.omen if run.get("omen") is Array else []
 	if run.get("stats") is Dictionary: stats.merge(run.stats, true)
 	if wave > 0 and not (run.get("stats") is Dictionary and run.stats.has("low")): stats.low = 0.0; stats.falls = 1   # a run saved before the crests: nobody knows
 	var c: Dictionary = run.get("castle", {}) if run.get("castle") is Dictionary else {}

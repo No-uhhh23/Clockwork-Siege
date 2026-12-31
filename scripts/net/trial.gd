@@ -78,7 +78,7 @@ func begin() -> void:
 	Battle.prep_started = true; Battle.state = "between"; Battle.unlock_idx = 1; Battle.next_wave = {}
 	Loot.gold = PURSE
 	if int(R.rights) > 0: Battle.grant_rights(int(R.rights))
-	KsOmenNow.tower = float(R.get("rate", 1.0)); KsOmenNow.wall = float(R.get("wall", 1.0))
+	KsTrialNow.tower = float(R.get("rate", 1.0)); KsTrialNow.wall = float(R.get("wall", 1.0))
 	if Captain.armor < ARMOR: Armory.boons.armor = ARMOR - Captain.armor
 	Armory._pw = null; Captain.refresh_stats()
 	var k := ARM / KsBossRun.power(Captain, Arms) * float(R.get("blade", 1.0))
@@ -127,7 +127,7 @@ func step(dt: float) -> void:
 		if _made != n + 1: _prep(BREAK)
 	elif Battle.state == "wave" and n < WAVES and rule().has("clock") and Battle.wave_time >= float(rule().clock):   # the next one comes, broken or not
 		Battle.next_wave = make(n + 1); _made = n + 1; Battle.start_wave()
-	KsOmenNow.gold = 0.6 * Waves.gold_at(1, FROM + n) * Loot.realm_gold(1) / maxf(0.01, Waves.gold_at(realm, maxi(1, n)) * Loot.realm_gold(realm))   # as much as in the second realm
+	KsTrialNow.gold = 0.6 * Waves.gold_at(1, FROM + n) * Loot.realm_gold(1) / maxf(0.01, Waves.gold_at(realm, maxi(1, n)) * Loot.realm_gold(realm))   # as much as in the second realm
 
 func fell() -> void:
 	if not on: return
@@ -162,6 +162,6 @@ func _process(_dt: float) -> void: pass
 func _unhandled_key_input(_ev: InputEvent) -> void: pass
 func title() -> String: return "%s · wave %d of %d" % [TRIALS[realm][0], maxi(1, n), WAVES]
 func leave() -> void:
-	Armory.boons.clear(); Armory._pw = null; KsOmenNow.tower = 1.0; KsOmenNow.gold = 1.0; KsOmenNow.wall = 1.0
+	Armory.boons.clear(); Armory._pw = null; KsTrialNow.tower = 1.0; KsTrialNow.gold = 1.0; KsTrialNow.wall = 1.0
 	if hud and is_instance_valid(hud): hud.queue_free(); hud = null
 	super.leave()
