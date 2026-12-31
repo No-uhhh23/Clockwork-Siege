@@ -142,12 +142,12 @@ void fragment() {
 					float pu = cUV.x / 1.12 + 0.5, pd = (fract(pu) - 0.5) * 1.12, pa = abs(pd), aa = fwidth(cUV.x) * 0.75;
 					float edge = smoothstep(0.095 - aa, 0.105, pa) * (1.0 - smoothstep(0.135, 0.145 + aa, pa));
 					rib = -sign(pd) * edge;
-					cc *= 1.0 - mix(0.28, 0.46, far) * smoothstep(0.12, 0.14 + aa, pa) * (1.0 - smoothstep(0.14, 0.34, pa));   // shade gathers beside a pillar
+					cc *= 1.0 - mix(0.28, 0.46, far) * (detail > 1.0 ? 1.0 : 0.4) * smoothstep(0.12, 0.14 + aa, pa) * (1.0 - smoothstep(0.14, 0.34, pa));   // shade gathers beside a pillar
 					cc *= 1.0 + mix(0.06, 0.16, far) * (1.0 - smoothstep(0.10, 0.12 + aa, pa));
 					if (pa > 0.12) cc *= 0.90 + 0.14 * ks_hash2(ivec2(int(floor(pu + 0.5)), int(floor(cP.y / 3.0))), 5u);
 				}
 				cc *= 1.0 + mix(0.46, 0.62, far) * tone;
-				float run = cFlat ? 0.0 : smoothstep(0.02, -0.40, wide + 0.25 * tone - 0.16 * sh);
+				float run = cFlat ? 0.0 : smoothstep(0.02, -0.40, wide + 0.25 * tone - 0.16 * sh) * (detail > 1.0 ? 1.0 : 0.5);   // (without the relief the marks stand alone and read as stripes)
 				cc *= mix(vec3(1.0), mix(vec3(0.86, 0.845, 0.81), vec3(0.74, 0.70, 0.64), max(sh, far * 0.45)), run);
 				cc = mix(cc, cc * vec3(0.80, 0.77, 0.70), (1.0 - smoothstep(0.0, 1.5, cP.y + 1.2 * tone)) * 0.7);   // splashed earth at its foot
 				bump *= 1.0 + 0.9 * far;
@@ -158,7 +158,7 @@ void fragment() {
 			} else if (cK == 4) {
 				// smoked tile (ibushi): silvery, each patch of the kiln its own shade; near black it hid its own shapes
 				float slate = 1.0 - smoothstep(0.52, 0.66, cS);   // (golden and glazed green roofs keep their colour)
-				cc = mix(cc, mix(cc, vec3(cL), 0.35) * 1.75, slate);
+				cc = mix(cc, mix(cc, vec3(cL), 0.35) * mix(1.75, 1.3, ash), slate);
 				cc *= 1.0 + 0.75 * tone + mix(0.7, 1.5, slate) * wide;
 				cc *= mix(vec3(1.0), vec3(1.14, 1.0, 0.86), smoothstep(-0.05, -0.35, wide));
 				cc = mix(cc, cc * vec3(0.95, 1.05, 0.88) + vec3(0.008, 0.01, 0.004), smoothstep(0.1, 0.5, wide) * 0.4);   // lichen
