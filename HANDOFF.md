@@ -1609,6 +1609,8 @@ look of crystals in the game. try something else". This replaces every mask, bea
   one part as one MultiMesh of soft cards (`shaders/towers/tower_smoke.gdshader`; storm = lightning flickering inside, rise = it climbs and thins out). They hide with the fires while he aims
   from inside. `VP_cloud`, `VP_smokeRing`, the Thunder Drums' base and Kokuen's exhausts use it. Cloud's software renderer, tower filling a 640x360 picture: +7 ms on 23 for a smoking
   tower, nothing for lava; not timed on a real card.
+  `VP_spikeRing` low on a base draws clutches of hooked fangs breaking out of the ground. The yard's pines and cherry trees get needles and ragged edges in `ks_castle_holes.gdshader`
+  (known by their colours; off on lite graphics).
 - **Reinforcement pieces of shrines** (`dress.js`, `tower_dress.gd`): a blade in orbit, and spires round the foot by school: `spire_fire`, `spire_storm`, `spire_void`.
 - **Castle's ward**: `assets/castle/ward.scn` (blade in an iron claw, four heights) from `tools/models/build_boss_shots.js <out> ward` + `tools/models/pack_ward.gd`; asc.scn's old ward pieces are not used.
 - **The former Shard Spire** throws steel: names "Blade Storm", "White Steel", "Black Steel", "Star Blades"; "Abyssal Eye" is "Abyssal Ray" (data/towers.json, vows.json edited by hand: keep them when exporting again).
