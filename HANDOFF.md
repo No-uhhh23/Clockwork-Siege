@@ -1666,7 +1666,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
 - **Aim: `KsFoeStep.lays`** is `Tower._lays` in C++, from the numbers `Tower._lay()` gives the search (find opts.lay). Edit the three together. `tests/aim_search_test.gd`.
 - **Also in C++**: `Enemies.nearest_n`, a splash that only hurts (`KsShots.splash_hurt`), wards / mantlets / shells in `KsShots.hurt`, the big foes looked up once a step.
 - **Salvo**: rockets whose foe has died share one new search for 0.15 s (`Tower._re_t`).
-- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3. Under 30 frames a second the clock slows instead of piling up steps.
+- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3. Under 30 frames a second the clock slows instead of piling up steps. With another player the old limit stays: two clocks must keep together.
 - The minimap draws 15 times a second instead of 30 with more than 160 foes.
 - **Battles are the same**: `tools/perf/parity.sh`, 300 steps, every step equal, with blasts, trails and the salvo's shared search switched off in both copies
   (effects and battle share one stream of random numbers; the shared search is the one thing that can change a battle).
