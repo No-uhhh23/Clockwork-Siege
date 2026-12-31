@@ -680,6 +680,7 @@ func _loop(file: String) -> AudioStreamWAV:
 
 func _rip_update() -> void:
 	for v in _rip.duplicate():
+		if not KsAu.small_now and v.p[0].playing: continue   # (one that sounds: every 50 ms, with KsAu.set_vol's small steps)
 		if v.fade >= 0.0:   # closing: fade out, then free
 			var k: float = clampf(1.0 - (_now - v.fade_t) / maxf(0.01, v.fade), 0.0, 1.0)
 			for p in v.p: KsAu.set_vol(p, KsAu.db(v.vol * k * float(p.get_meta("w", 0.0))))
@@ -733,16 +734,17 @@ func _rip_update() -> void:
 # and the motor + barrels; it spins up and winds down, brass casings tinkle when you let go. No budget can drop it.
 # =====================================================================================================================
 ## Every frame while a rotary gun is in hand: spin 0..1, firing true/false.
-func mini_drive(key: String, spin: float, firing: bool, dt: float, heavy: bool = false) -> void:
+## four: the four miniguns, a second pair of barrels a fourth lower under the first
+func mini_drive(key: String, spin: float, firing: bool, dt: float, heavy: bool = false, four: bool = false) -> void:
 	if spin < 0.015 and not firing:
 		_mini_close(0.2)
 		return
-	if _mini == null or _mini.key != key:
+	if _mini == null or _mini.key != key or _mini.two != four:
 		_mini_close(0.05)
-		_mini = {"key": key, "heavy": heavy, "fireT": 0.0, "last": _now, "f": null, "m": null, "fg": 0.0, "mg": 0.0, "fr": 0.8, "mr": 0.3, "out": 0.0}
-		for nm in ["f", "m"]:
+		_mini = {"key": key, "heavy": heavy, "fireT": 0.0, "last": _now, "f": null, "m": null, "fg": 0.0, "mg": 0.0, "fr": 0.8, "mr": 0.3, "out": 0.0, "two": four}
+		for nm in ["f", "m", "f2"] if four else ["f", "m"]:
 			var p := AudioStreamPlayer.new()
-			p.stream = _loop("mini_fire" if nm == "f" else "mini_mot")
+			p.stream = _loop("mini_mot" if nm == "m" else "mini_fire")
 			p.bus = &"Sfx"
 			p.volume_db = -80.0
 			add_child(p)
@@ -758,6 +760,9 @@ func mini_drive(key: String, spin: float, firing: bool, dt: float, heavy: bool =
 	v.out = KsAu.approach(v.out, 1.0, 0.02, dt)
 	v.f.pitch_scale = maxf(0.05, v.fr); v.m.pitch_scale = maxf(0.05, v.mr)
 	KsAu.set_vol(v.f, KsAu.db(v.fg * v.out)); KsAu.set_vol(v.m, KsAu.db(v.mg * v.out))
+	if four:   # (the first a little lower too: together as loud as the pair and a half)
+		v.f.pitch_scale = maxf(0.05, v.fr * 0.96); v.f2.pitch_scale = maxf(0.05, v.fr * 0.72)
+		KsAu.set_vol(v.f2, KsAu.db(v.fg * v.out * 0.8))
 	if firing: v.fireT += dt
 	elif v.fireT > 0.0:
 		if v.fireT > 0.4: _start("miniCasings", 1.0, 1.0, {"pan": 0.15, "g": 1.0, "d": 0.0})
@@ -766,7 +771,7 @@ func mini_drive(key: String, spin: float, firing: bool, dt: float, heavy: bool =
 func _mini_close(_fade: float) -> void:
 	if _mini == null: return
 	if _mini.fireT > 0.4: _start("miniCasings", 1.0, 1.0, {"pan": 0.15, "g": 1.0, "d": 0.0})
-	for nm in ["f", "m"]:
+	for nm in ["f", "m", "f2"] if _mini.two else ["f", "m"]:
 		var p: AudioStreamPlayer = _mini[nm]
 		var tw := KsAu.fading(create_tween())
 		tw.tween_property(p, "volume_db", -80.0, maxf(0.05, _fade))

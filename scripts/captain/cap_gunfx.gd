@@ -165,8 +165,9 @@ func brass_ready() -> void:
 	while cases.size() < BRASS_N: cases.append(Case.new())
 
 ## where a gun lets its cases go: the port on its inner flank, as it lies in his hands now
-func _port(mz: Vector3, left: bool, aimed: bool) -> Vector3:
+func _port(mz: Vector3, left: bool, aimed: bool, sh := false) -> Vector3:
 	var A = C.arms
+	if sh and C.tpa: return C.tpa.ej_s[int(left)]
 	if aimed and A.vm and A.vm.is_inside_tree() and A.vm.visible:
 		var v = A.vm.port_world(left)
 		if v != null: return v
@@ -176,7 +177,7 @@ func _port(mz: Vector3, left: bool, aimed: bool) -> Vector3:
 	var bk := 0.75 if aimed else 1.15
 	return Vector3(mz.x - sin(C.yaw) * bk - cos(C.yaw) * s * 0.1, mz.y + 0.05, mz.z - cos(C.yaw) * bk + sin(C.yaw) * s * 0.1)
 
-func eject(mz: Vector3, left: bool) -> void:
+func eject(mz: Vector3, left: bool, sh := false) -> void:
 	var P: Node = C._n("Perf")
 	if P and str(P.get("tier")) == "lite": return
 	brass_ready()
@@ -185,12 +186,15 @@ func eject(mz: Vector3, left: bool) -> void:
 	var aimed: bool = C.arms.aimK > 0.5
 	var yaw: float = C.cam_yaw if aimed else C.yaw
 	var f := Vector3(sin(yaw), 0, cos(yaw))
-	var side := Vector3(cos(yaw), 0, -sin(yaw)) * (-1.0 if left else 1.0)   # away from the gun, over its inner flank
-	var p := _port(mz, left, aimed)
+	var side := Vector3(cos(yaw), 0, -sin(yaw)) * (-1.0 if left != sh else 1.0)   # away from the gun, over its inner flank (the shoulders' guns: outward, clear of his head)
+	var p := _port(mz, left, aimed, sh)
 	o.p = p
 	# flicked out sideways and a little ahead, low: in first person they arc under the crosshair and never come back at his eye
 	var v := side * randf_range(1.3, 2.1) + f * (randf_range(0.5, 1.1) if aimed else randf_range(-0.5, 0.3)) + Vector3(C.mvx, 0, C.mvz)
 	v.y = randf_range(0.7, 1.3) if aimed else randf_range(1.5, 2.6)
+	if aimed and not sh and C.arms.twin(): v += f * 0.5 + Vector3.DOWN * 0.25   # a pair's cases cross under his eye: well ahead of it
+	if sh and aimed:   # a shoulder gun's port is beside his eye: out and back over the shoulder, falling at once
+		o.p += side * 0.12; v += side * 0.9 - f * 1.4; v.y = randf_range(-0.2, 0.4)
 	o.v = v
 	# it leaves lying along the barrel, mouth ahead, and tumbles end over end (the port's edge catches its mouth), wobbling a little
 	o.q = Basis(f.cross(Vector3.UP), f, Vector3.UP) * Basis(Vector3.UP, randf() * TAU)

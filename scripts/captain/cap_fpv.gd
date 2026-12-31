@@ -11,7 +11,7 @@ extends Node3D
 ## the shader's ks_fpv instance flag (the rig's depth squeezed in front of the world, so it never clips into a wall).
 
 const ARM := { up = 0.36, fore = 0.32, shR = Vector3(0.17, -0.27, 0.1), shL = Vector3(-0.17, -0.27, 0.1), grip = Vector3(-0.028, 0, -0.07) }
-const TPA_KEYS := { bow = ["bow", "musket", "mini1", "mini"], sling = ["sling", "slingshot", "chistera", "mortar", "rocket"],
+const TPA_KEYS := { bow = ["bow", "musket", "mini1", "mini", "quad"], sling = ["sling", "slingshot", "chistera", "mortar", "rocket"],
 	spear = ["javelin", "arquebus", "longgun", "sniper", "rail50"] }
 
 var A := {}          # R / L: { side, up, fore, hand, skel, wrist, q, hk }
@@ -79,7 +79,7 @@ static func key_for(k: String, si: int) -> String:
 func build_weapon(k: String) -> void:
 	if W: W.queue_free()
 	W = null; g = null; ex = null; p = {}; meta = {}
-	var path := KsU.mpath("res://assets/models/fpv/w_%s.glb" % k)
+	var path := KsU.mpath("res://assets/models/fpv/w_%s.glb" % CapTPA.SAME.get(k, k))
 	if not ResourceLoader.exists(path): return
 	var s: Node3D = (load(path) as PackedScene).instantiate()
 	W = s
@@ -88,6 +88,7 @@ func build_weapon(k: String) -> void:
 	ex = s.find_child("ex", true, false)
 	for n in s.find_children("*", "Node3D", true, false):
 		if not p.has(n.name): p[n.name] = n
+	if k == "quad": _shoulders()
 	_fpv_mark(s)
 	_samp.clear()
 	var mp := path.get_basename() + ".json"
@@ -256,8 +257,17 @@ func _samples(mi: MeshInstance3D) -> PackedVector3Array:
 	_samp[mi] = out
 	return out
 
-func muzzle_world(left := false) -> Vector3:
-	return global_transform * (mzL if left else mz)
+func muzzle_world(left := false, sh := false) -> Vector3:
+	return global_transform * (mz_s[int(left)] if sh else mzL if left else mz)
+
+## the bow line's last form: the two guns over his shoulders come in at the upper corners of the view
+var mz_s: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _hot: ShaderMaterial
+func _shoulders() -> void:
+	_hot = null
+	for i in 2:
+		var o: Node3D = (g if i == 0 else _pp_("gL")).duplicate(); o.name = "gS%d" % i
+		ex.add_child(o); p["gS%d" % i] = o
 
 ## where the gun throws its empty cases out (meta's "eject", gun space); null if this weapon has no port
 func port_world(left := false) -> Variant:
@@ -399,16 +409,17 @@ func animate(C, k: String, rdt: float) -> void:
 			mz = g.transform * (_v(meta.R.mz) if meta.has("R") and meta.R.has("mz") else Vector3(0, 0, -0.6))
 			grip(AR, wp(0, 0, 0), wd(-1, 0, 0), wd(0, 1, 0.25)); curl(AR, [0.72 if want else 0.45, 0.92, 0.95, 0.97], 0.7)
 			grip(AL, wp(-0.062, -0.085, -0.13), wd(0.35, -1, 0), wd(-0.7, 0.7, 0)); curl(AL, 0.6, 0.45)
-		"mini", "rocket":
+		"mini", "rocket", "quad":
 			var rkt := k == "rocket"
 			var fire: bool = not rkt and want and arms.spinV > 0.55
 			var sh := 0.0035 if fire else 0.0
 			var kr := (kick if rkt else (exp(-ts * 26.0) * 0.35 if fire else 0.0)) if ts >= 0.0 else 0.0
 			var gL: Node3D = _pp_("gL")
+			var four := k == "quad"
 			for s in [1.0, -1.0]:
 				var o: Node3D = g if s > 0.0 else gL
 				if o == null: continue
-				var mine := kr if not rkt or (arms.side_n == 1) == (s < 0.0) else 0.0   # both miniguns kick; of the launchers, the one that fired
+				var mine := kr if not (rkt or four) or (arms.side_n == 1) == (s < 0.0) else 0.0   # both miniguns kick; of the launchers and of the four, the one that fired
 				var dp := dip if s > 0.0 else 0.0
 				var sc := o.transform.basis.get_scale()
 				if rkt: o.transform = Transform3D(Basis.from_euler(Vector3(0.03 + mine * 0.18 - dp * 0.5, s * 0.075, s * 0.16)) * Basis.from_scale(sc), Vector3(s * 0.205, -0.2 + mine * 0.014 - dp * 0.3, -0.4 + mine * 0.08))
@@ -425,6 +436,19 @@ func animate(C, k: String, rdt: float) -> void:
 				var mzl: Vector3 = _v(meta[side_k].mz) if meta.has(side_k) and meta[side_k].has("mz") else Vector3(0, 0, -0.5)
 				if s > 0.0: mz = ot * mzl
 				else: mzL = ot * mzl
+				if not four: continue
+				var i := 0 if s > 0.0 else 1
+				var o2: Node3D = p["gS%d" % i]
+				var m2 := kr if (arms.side_n == 1) == (s > 0.0) else 0.0   # (fires with the other hand's)
+				var up := 1.0 - smoothstep(0.0, 1.0, clampf(arms.aimK, 0.0, 1.0))   # they swing down into view as he aims
+				o2.transform = Transform3D(Basis.from_euler(Vector3(-0.2 + up * 0.7 + m2 * 0.03, s * 0.24, s * 0.35)) * 0.86, Vector3(s * 0.56 + randf_range(-0.5, 0.5) * sh, 0.41 + up * 0.25 + randf_range(-0.5, 0.5) * sh, -0.12 + m2 * 0.035))
+				_spin_bar(o2, arms, s)
+				mz_s[i] = o2.transform * mzl
+				if C.rig and C.rig.quad:   # the barrels glow with the ones on his body, softer: they fill far more of the view
+					if _hot == null:
+						_hot = C.rig.quad.hot.duplicate()
+						for n in ["R_bar", "L_bar"]: for b in W.find_children(n, "", true, false): C.rig.quad.glow(b, _hot)
+					_hot.set_shader_parameter(&"heat", C.rig.quad.heat * C.rig.quad.heat * 0.6)
 		"sling":
 			var rel := ts >= 0.0 and ts < 0.3
 			var ready := clampf((c - 0.45) / 0.4, 0.0, 1.0)

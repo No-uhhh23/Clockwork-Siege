@@ -15,7 +15,7 @@ struct SN {
 			pat_t{ "pat_t" }, pat_x{ "pat_x" }, pat_z{ "pat_z" }, target{ "target" }, kite{ "kite" }, hop_t{ "hop_t" }, boss{ "boss" }, charm_t{ "charm_t" }, smoke{ "smoke" }, big{ "big" }, def{ "def" },
 			scale{ "scale" }, path{ "path" }, s{ "s" }, lane{ "lane" }, slot{ "slot" }, vx{ "vx" }, vz{ "vz" }, pace{ "pace" }, vault_y{ "vault_y" }, spin_k{ "spin_k" }, fire_t{ "fire_t" },
 			t_spd{ "t_spd" }, t_scl{ "t_scl" }, t_arms{ "t_arms" }, tx{ "tx" }, tz{ "tz" }, cap_w{ "cap" }, L{ "L" }, STEP{ "STEP" }, n{ "n" }, rivers{ "rivers" }, lakes{ "lakes" },
-			_new_patrol{ "_new_patrol" }, _reach{ "_reach" }, _hold_more{ "_hold_more" }, _big_spot{ "_big_spot" }, _outer_push{ "_outer_push_u" };
+			_new_patrol{ "_new_patrol" }, _reach{ "_reach" }, _hold_more{ "_hold_more" }, _big_spot{ "_big_spot" }, _outer_push{ "_outer_push_u" }, follow_spot{ "follow_spot" };
 	String rad_s{ "rad" };
 	KsKey x{ "x" }, z{ "z" }, yaw{ "yaw" }, r{ "r" }, dead{ "dead" }, leap_t{ "leap_t" }, cap{ "cap" }, held{ "held" }, vaulting{ "vaulting" }, rad{ "rad" };
 };
@@ -160,11 +160,12 @@ void KsTroops::squad(const PackedFloat64Array &a) {
 	Q.cx = g(); Q.cz = g(); Q.r0 = g(); Q.rate = g(); Q.u_rate = g(); Q.reach = g(); Q.reach_in = g(); Q.aoe = g(); Q.standoff = g(); Q.spd_k = g();
 	Q.block = int(g()); Q.ranged = g() != 0; Q.volley_kind = g() != 0; Q.volley = g() != 0; Q.r_range = g(); Q.r_spin = g(); Q.busy = g() != 0;
 	Q.cap_near = g() != 0; Q.medic = g(); Q.cap_x = g(); Q.cap_z = g();
+	Q.lead = int(g()); Q.lx = g(); Q.lz = g(); Q.lyaw = g(); Q.plot = g();
 }
 
 static inline Object *obj(const Variant &v) { return v.get_type() == Variant::OBJECT ? (Object *)v : nullptr; }
 
-// Units._think for a living warrior or automaton that nobody leads: timers, holding foes, where to go, walking, facing.
+// Units._think for a living warrior or automaton: timers, holding foes, where to go, walking, facing.
 // -1: not one of those, nothing touched, the GDScript does it. Else bits: 1 it may shoot or strike now (Units._act), 2 near the captain
 // with squad(): what its warriors shoot with. R: the ranged numbers, or null
 void KsTroops::weapon(Object *shots, Object *t, const Variant &R, const Dictionary &T, const Dictionary &fx, bool detect, const Dictionary &spd) {
@@ -199,11 +200,17 @@ int KsTroops::think(Object *u, double dt) {
 		if (!b(e, S.alive) || obj(ks_v(e, S.blocker)) != u) held.remove_at(i);
 	}
 	const int block_cap = cap ? 2 : Q.block;
+	const bool led = Q.lead == 1, roam = !cap && Q.lead == 0;
+	double hx, hz;   // where it stands when there is nobody to fight
+	if (led) { Vector2 p = units->call(S.follow_spot, u, A.t); hx = p.x; hz = p.y; }
+	else if (Q.lead == 2) { hx = Q.lx; hz = Q.lz; }
+	else if (Q.lead == 3) { const double ra = double(int(ks_v(u, S.slot))) * 2.4 + Q.plot * 1.3; hx = Q.lx + std::cos(ra) * 2.4; hz = Q.lz + std::sin(ra) * 2.4; }
+	else { hx = f(u, S.home_x); hz = f(u, S.home_z); }
 	const double pat_t = f(u, S.pat_t) - dt;
 	st(u, S.pat_t, pat_t);
 	double pat_x = f(u, S.pat_x);
 	if (pat_t <= 0 || std::isnan(pat_x)) { units->call(S._new_patrol, u); pat_x = f(u, S.pat_x); }
-	double gx = cap ? f(u, S.home_x) : pat_x, gz = cap ? f(u, S.home_z) : f(u, S.pat_z);
+	double gx = roam ? pat_x : hx, gz = roam ? f(u, S.pat_z) : hz;
 	Variant tv;   // (keeps the foe alive while this runs)
 	if (held.size()) tv = held[0];
 	else { tv = ks_v(u, S.target); Object *q = obj(tv); if (!q || !b(q, S.alive)) tv = Variant(); }
@@ -261,10 +268,10 @@ int KsTroops::think(Object *u, double dt) {
 			else { const double k = (dT - rg * 0.82) / dT; gx = x + (ex - x) * k; gz = z + (ez - z) * k; }
 		}
 	}
-	const double sp = t_spd * Q.spd_k * (tgt && !holds ? 1.15 : 1.0) * (!cap && !tgt ? 0.7 : 1.0);
+	const double sp = t_spd * Q.spd_k * (tgt && !holds ? (led ? 1.45 : 1.15) : 1.0) * (led && !tgt && hyp(gx - x, gz - z) > 4 ? 1.7 : 1.0) * (roam && !tgt ? 0.7 : 1.0);
 	double vel = 0.0, vx = 0.0, vz = 0.0;
 	if (knock_t <= 0) {   // Units.steer
-		const double stop_r = tgt ? 0.08 : 0.15, dx = gx - x, dz = gz - z, d = hyp(dx, dz);
+		const double stop_r = tgt ? 0.08 : (led ? 0.55 : 0.15), dx = gx - x, dz = gz - z, d = hyp(dx, dz);
 		double pace = f(u, S.pace);
 		if (pace < 0) { pace = 0.9 + UtilityFunctions::randf() * 0.2; st(u, S.pace, pace); }
 		double wx = 0.0, wz = 0.0;
@@ -287,6 +294,7 @@ int KsTroops::think(Object *u, double dt) {
 	double face;
 	if (tgt) face = std::atan2(ex - x, ez - z);
 	else if (vel > 0.6) face = std::atan2(vx, vz);
+	else if (led) face = Q.lyaw;
 	else { Variant hy = ks_v(u, S.home_yaw); face = hy.get_type() == Variant::NIL ? yaw : double(hy); }
 	const double step = dt * 10, dd = UtilityFunctions::wrapf(face - yaw, -PI_, PI_);   // KsU.ang_approach
 	st(u, S.yaw, std::abs(dd) <= step ? face : yaw + (dd > 0 ? 1.0 : (dd < 0 ? -1.0 : 0.0)) * step);
@@ -302,14 +310,7 @@ int KsTroops::think(Object *u, double dt) {
 		if (fire_t > 0) st(u, S.fire_t, fire_t - dt);
 	}
 	const int near = near_cap ? 2 : 0;
-	if (A.shots && !cap && !Q.busy && !(Q.ranged && Q.volley)) {   // Units._act for a common warrior: its shot, then whether anything is near enough to strike
-		if (own && ranged_cd <= 0) {
-			const double k = Q.r_spin != 0.0 ? 0.18 + 0.82 * f(u, S.spin_k) : 1.0;
-			const int r = A.shots->shoot(u, A.t, A.R, A.T, A.fx, A.detect, A.spd, units);
-			if (r < 0) return 1 | near;
-			if (r) { st(u, S.ranged_cd, 1.0 / (A.rate * k)); st(u, S.fire_t, 0.6); }
-			else st(u, S.ranged_cd, 0.2);
-		}
+	auto blow = [&]() -> int {   // is anything near enough to strike?
 		if (atk_cd > 0) return near;
 		Variant v2 = held.size() ? Variant(held[0]) : ks_v(u, S.target);
 		Object *q = obj(v2);
@@ -318,6 +319,23 @@ int KsTroops::think(Object *u, double dt) {
 		if (A.shots->grid->best(x, z, arm + 0.6, 3, A.detect, true, Variant(), 0.0, false, nullptr) >= 0) return 4 | near;
 		st(u, S.atk_cd, 0.1);
 		return near;
+	};
+	if (A.shots && !cap && !Q.busy && !(Q.ranged && Q.volley)) {   // Units._act for a common warrior: its shot, then whether anything is near enough to strike
+		if (own && ranged_cd <= 0) {
+			const double k = Q.r_spin != 0.0 ? 0.18 + 0.82 * f(u, S.spin_k) : 1.0;
+			const int r = A.shots->shoot(u, A.t, A.R, A.T, A.fx, A.detect, A.spd, units);
+			if (r < 0) return 1 | near;
+			if (r) { st(u, S.ranged_cd, 1.0 / (A.rate * k)); st(u, S.fire_t, 0.6); }
+			else st(u, S.ranged_cd, 0.2);
+		}
+		return blow();
+	}
+	if (A.shots && cap && !Q.busy) {   // ... and for an automaton: only a foe in reach of its weapon needs the GDScript
+		if (shoots && ranged_cd <= 0) {
+			if (A.shots->grid->find_plain(x, z, Q.r_range, KsFoeStep::mode_of(A.R.get("target", "first")), A.detect, Variant()).get_type() != Variant::NIL) return 1 | near;
+			st(u, S.ranged_cd, 0.25);
+		}
+		return blow();
 	}
 	const bool act = atk_cd <= 0 || Q.busy || (Q.ranged && Q.volley) || (ranged_cd <= 0 && (own || (cap && shoots)));
 	return (act ? 1 : 0) | near;

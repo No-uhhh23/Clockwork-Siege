@@ -26,6 +26,13 @@ func _init() -> void:
 	ok(absf(d.work.avg - 6.6) < 0.11 and absf(d.work.mid - 5.25) < 0.26 and absf(d.work.p95 - 20.25) < 0.26 and d.work.over12 == 10.0, "work")
 	ok(d.gap.over17 == 10.0 and d.any_over12 == 10.0, "gap")
 	ok(d.by_foes["100"][0] == 900 and d.by_foes["500"][2] == 100.0 and d.worst.foes == 520 and d.worst.work > 19.0, "by foes, worst")
+	ok(d.jolts.is_empty(), "no long frame, no jolt")
+	for i in 200: now += 16600; L.add(5.0, 16.6, 100, now)
+	root.get_node("Bus").emit("towerUpgraded"); root.get_node("KsData").late.append("units/acap_test"); now += 160000; L.add(120.0, 160.0, 100, now)
+	for i in 9: now += 50000; L.add(5.0, 50.0, 100, now)
+	L.close(); r = rows(P); var J: Array = r[1].jolts; print("JOLT ", J[0])
+	ok(r.size() == 2 and J.size() == L.JOLTS and J[0].work == 120.0 and absf(J[0].at - 3.5) < 0.11 and J[0].after.has("towerUpgraded") and J[0].read == ["units/acap_test"] and J[1].read.is_empty(), "a long frame says what came before it")
+	DirAccess.remove_absolute(P); L._write(JSON.stringify(d))
 	for i in 50: L.add(5.0, 16.6, 100, now)
 	L.close(); ok(rows(P).size() == 1, "a short stretch is dropped")
 	G.speed = 2

@@ -273,13 +273,15 @@ Variant KsShots::fire(const Dictionary &o) {
 // in reach; 1: fired
 int KsShots::shoot(Object *u, Object *t, const Dictionary &R0, const Dictionary &T, const Dictionary &tfx, bool detect, const Dictionary &spd, Object *units) {
 	const SN &S = *sn;
-	if (!grid || !fx || db(tfx, S.u_cone) || db(tfx, S.u_flame)) return -1;
+	if (!grid || !fx) return -1;
+	bool own = db(tfx, S.u_cone) || db(tfx, S.u_flame);   // a cone, a chain, a rail: the GDScript's, once there is a foe to shoot at
 	const Variant kindv = dg(R0, S.o_kind);
-	if (kindv.booleanize()) { const String k = kindv; if (k == S.chain || k == S.rail) return -1; }
+	if (kindv.booleanize()) { const String k = kindv; own = own || k == S.chain || k == S.rail; }
 	const FV uv = Variant(u);
 	const double ux = gf(uv, S.x), uz = gf(uv, S.z), uy = gf(uv, S.y), range = R0[S.range];
 	const FV tg = grid->find_plain(ux, uz, range, KsFoeStep::mode_of(R0.get(S.target, S.first)), detect, Variant());
 	if (tg.v.get_type() == Variant::NIL) return 0;
+	if (own) return -1;
 	double d = double(R0[S.dmg]) * double(t->call(S.dmg_mul));
 	const double yaw = std::atan2(gf(tg, S.x) - ux, gf(tg, S.z) - uz);
 	gs(uv, S.yaw, yaw);

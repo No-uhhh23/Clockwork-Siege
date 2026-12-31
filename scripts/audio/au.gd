@@ -128,15 +128,20 @@ static func _add(name: String, send: String, fx: Array) -> void:
 ## changed; settle_wait() = the last thing in the next frame: by then it is nearly always long done.
 ## Setting them before play(), on a player that is not sounding, is safe as it is.
 static var _touched := false
+static var small_now := true     # this frame lets the small steps through (settle_wait sets it, by the clock: a slow machine has few frames)
+static var _small_t := 0
 static var _fades: Array[Tween] = []
 
 static func set_vol(p: AudioStreamPlayer, v: float) -> void:
-	if absf(p.volume_db - v) < 0.03: return   # (nobody hears that; a steady voice costs nothing)
+	# Each frame that changes a volume may stand still for one mix (settle_wait, 9-20 ms at worst in the cloud), so the small steps of all voices
+	# go together, in one frame every 50 ms (the mixer glides from the old volume to the new one). A real jump (6 dB) goes at once.
+	var d := absf(p.volume_db - v)
+	if d < 0.25 or (d < 6.0 and not small_now and p.playing): return
 	p.volume_db = v
 	_touched = true
 
 static func set_bus(p: AudioStreamPlayer, b: StringName) -> void:
-	if p.bus == b: return
+	if p.bus == b or (not small_now and p.playing): return
 	p.bus = b
 	_touched = true
 
@@ -177,6 +182,8 @@ static func settle_ask() -> void:
 
 static func settle_wait() -> void:
 	while _owed > 0: _got.wait(); _owed -= 1
+	var now := Time.get_ticks_msec(); small_now = now - _small_t >= 45   # (three frames at 60, two at 30)
+	if small_now: _small_t = now
 
 static func set_bus_lin(name: String, lin: float) -> void:
 	var i := AudioServer.get_bus_index(name)

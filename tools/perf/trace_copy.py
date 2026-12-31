@@ -21,7 +21,7 @@ static func add(k: StringName, t0: int) -> void:
 	us[k] = int(us.get(k, 0)) + Time.get_ticks_usec() - t0; n[k] = int(n.get(k, 0)) + 1
 ''')
 
-HEAD = re.compile(r'^(static )?func (\w+)\((.*)\)( -> ([\w.\[\], ]+))?:(.*)$')
+HEAD = re.compile(r'^(static )?func (\w+)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)( -> ([\w.\[\], ]+))?:(.*)$')
 
 
 def names(args):

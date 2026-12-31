@@ -121,7 +121,7 @@ func find(x: float, z: float, r: float, mode: String, opts: Dictionary = {}) -> 
 func clear() -> void:
 	bigs.clear(); big_r = 0.0
 	for p in projs: pool.append(p)
-	projs.clear(); zones.clear(); hooks.clear(); _timers.clear(); _chain.clear()
+	projs.clear(); zones.clear(); hooks.clear(); _timers.clear(); _chain.clear(); _hops.clear()
 	CombatLines.clear()
 	for k in _mm: if _mm[k].mmi: (_mm[k].mmi as MultiMeshInstance3D).multimesh.visible_instance_count = 0
 
@@ -349,7 +349,7 @@ func _path_out() -> Variant:
 
 func update(dt: float) -> void:
 	sim_t += dt; _dt = dt
-	_chain_step()
+	_chain_step(); _hop_step(dt)
 	if _timers.size():
 		var due: Array = []; var keep: Array = []
 		for tm in _timers:
@@ -1075,35 +1075,56 @@ func end_blast(p: Object) -> void:
 
 # ---------- instant attacks ----------
 ## chain lightning: first target e0, hop n times within r
-func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: float, dtype: String, st: Dictionary, fx: Dictionary, no_first_fx := false) -> int:
-	var hit := {}
-	var cur: Variant = e0
+## It leaps as it is drawn, 0.03 s a foe: each one is struck when the arc reaches it, and looks for the next from there. (Six kills in
+## one step were 5 ms of a frame. KsU.spread off: all at once.)
+const HOP_T := 0.03
+var _hops: Array[Dictionary] = []
+func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: float, dtype: String, st: Dictionary, fx: Dictionary, no_first_fx := false) -> void:
+	if e0 == null or n < 1: return
 	var from_tower: Variant = src is Object and "muzzle_x" in src
 	var px: float = src.muzzle_x if from_tower else e0.x; var py: float = src.muzzle_y if from_tower else e0.y + 3; var pz: float = src.muzzle_z if from_tower else e0.z
-	var d := dmg
 	# the arc crackles out of the emitter, then snaps onto the first foe and leaps on from there
 	var crackle: bool = from_tower and not no_first_fx and src.get("model") != null
 	var big: bool = crackle and (bool(src.get("possessed")) or KsU.f(src, &"over_t") > 0)
 	if crackle: KsU.fx(&"crackle", [px, py, pz, [1.6, 2.6, 4.2], 7 if big else 4, 2.8 if big else 1.8, 0.16 if big else 0.1])
-	for k in n:
-		if cur == null: break
-		hit[cur] = true
-		var cy: float = cur.y + float(KsU.dk(cur, "center", 0.6))
-		if not (no_first_fx and k == 0):
-			var a := [px, py, pz, cur.x, cy, cur.z]; var delay := 0.06 if k == 0 and big else k * 0.03
-			if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
-			else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.1, 0.16, 2 if k == 0 else 1])
-			if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
-		else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
-		damage(cur, d, dtype, src, {})
-		KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), from_tower and k < 3 and bool(src.get("possessed")), k == 0)
-		if st.size(): apply_effects(cur, src, st, fx, dtype)
-		if st.get("stunAll"): stun(cur, st.stunAll)
-		px = cur.x; py = cy; pz = cur.z
-		d *= falloff
-		var nx := nearest_n(cur.x, cur.z, r, 1, hit, true)
-		cur = nx[0] if nx.size() else null
-	return hit.size()
+	var q := {"src": src, "k": 0, "n": n, "d": dmg, "r": r, "fall": falloff, "dtype": dtype, "st": st, "fx": fx, "plain": no_first_fx, "tower": from_tower, "big": big, "hit": {}, "x": px, "y": py, "z": pz, "t": HOP_T}
+	_hop(q, e0)
+	if KsU.spread:
+		if n > 1: _hops.append(q)
+		return
+	while q.k < n and _hop_on(q): pass
+
+## the arc's next foe, from where it stands; none in reach: it ends
+func _hop_on(q: Dictionary) -> bool:
+	var nx := nearest_n(q.x, q.z, q.r, 1, q.hit, true)
+	if nx.is_empty(): return false
+	_hop(q, nx[0]); return true
+
+func _hop_step(dt: float) -> void:
+	if _hops.is_empty(): return
+	var L := _hops; _hops = []   # (a kill may set off another chain)
+	for q in L:
+		q.t -= dt
+		var on: bool = not (q.src is Object) or is_instance_valid(q.src)
+		while on and q.t <= 1e-6 and q.k < q.n: q.t += HOP_T; on = _hop_on(q)
+		if on and q.k < q.n: _hops.append(q)
+
+func _hop(q: Dictionary, cur: Variant) -> void:
+	var src: Variant = q.src; var k: int = q.k; var big: bool = q.big; var dtype: String = q.dtype; var st: Dictionary = q.st
+	q.hit[cur] = true; q.k = k + 1
+	var cy: float = cur.y + float(KsU.dk(cur, "center", 0.6))
+	if not (q.plain and k == 0):
+		var a := [q.x, q.y, q.z, cur.x, cy, cur.z]; var delay: float = 0.06 if k == 0 and big else 0.0 if KsU.spread else k * HOP_T
+		if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
+		else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.11, 0.16 if k == 0 else 0.18, 2 if k == 0 else 1])
+		if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
+	else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
+	var x: float = cur.x; var z: float = cur.z
+	damage(cur, q.d, dtype, src, {})
+	KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), q.tower and k < 3 and bool(src.get("possessed")), k == 0)
+	if st.size(): apply_effects(cur, src, st, q.fx, dtype)
+	if st.get("stunAll"): stun(cur, st.stunAll)
+	q.x = x; q.y = cy; q.z = z; q.d *= q.fall
 
 ## straight ray from (ax,ay,az) along (dx,dz), length L, width w: hits all foes along it (aim {y, d}: the slope; rail, rings, no_fx)
 func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L: float, w: float, dmg: float, dtype: String, st: Variant, fx: Variant, colr: Variant, aim: Dictionary = {}) -> Array:
