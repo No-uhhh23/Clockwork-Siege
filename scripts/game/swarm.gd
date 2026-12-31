@@ -15,10 +15,11 @@ extends RefCounted
 const EVERY := 5          # waves 4, 9, 14 ...: the one before a warlord's (19 and 24 are the Dread's: there it is 22)
 const FIRST := 9          # in the first realm
 const WARN := 3.0         # s between the horn and the first of them
-const HOLD := 65.0        # s of his own killing power that one swarm's life is worth, at k = 1
+const HOLD := 105.0       # s of his own killing power that one swarm's life is worth, at k = 1
 const MOST := 560         # foes on the field, about
 const N := [150, 480, 12.0]   # one swarm: in wave 9, and from wave 40 on; a realm further counts as so many waves. His power sets their life, never their number
 const AS := 0.55          # they are worth (gold, XP, blows at the wall) what so big a part of them was before Dec 31, when Noah asked for more: the rest is only number
+const CROWD := [0.07, 0.1]   # crowd(): for each m of blast squared, for each foe a chain leaps to
 const SPEED := 5.2        # m/s
 const WINDOW := 5.0       # s from its first foe to its last
 const FRONTS := 3         # how often more may follow when the front melts
@@ -67,6 +68,7 @@ var _sec := 0.0
 var _ring: Array[float] = []
 var _best := 0.0          # the most a second over 6 s, in this wave and (a little less) the ones before
 var _tick := 0.0
+var _od := false          # an overdrive ran against this one
 var _tire := 0.0
 var od_friend := 0.0      # Battle.total_time until which the other captain's overdrive runs
 var _soft := {}           # Foe: true, while an overdrive runs
@@ -111,10 +113,23 @@ func _died(e: Foe) -> void:
 	if e.swarm: left -= 1
 	if not (e.boss or e.warlord or e.brute) and Possess.od_t <= 0.0: _killed += e.max_hp + e.plate_max
 
+## a tower's paper strength counts one foe a shot; in a swarm its blast, chain or field reaches many
+static func crowd(t: Object) -> float:
+	var st: Dictionary = t.st; var f := 1.0; var r := float(st.get("splash", 0.0))
+	for x in [["zone", "r"], ["bloom", "r"], ["orbit", "burst"]]:
+		if st.get(x[0]) is Dictionary: r = maxf(r, float(st[x[0]].get(x[1], 0.0)))
+	f += minf(3.0, CROWD[0] * r * r)
+	var c: Variant = st.get("chain")
+	if c is float or c is int: f += CROWD[1] * c
+	if st.get("orbit") is Dictionary: f *= maxf(1.0, float(st.orbit.get("n", 4.0)) / 4.0)
+	if st.get("aura") is Dictionary: f *= 2.0
+	if st.get("cluster"): f *= 1.3
+	return f
+
 ## what he and his towers can kill a second
 func power() -> float:
 	var s := 0.0
-	for t in Towers.list: if t.form and not t.broken: s += t.god_dps()
+	for t in Towers.list: if t.form and not t.broken: s += t.god_dps() * crowd(t)
 	return maxf(maxf(_best, s * 0.8), 25.0)
 
 func _measure(dt: float) -> void:
@@ -160,7 +175,7 @@ func _early() -> bool:   # most of the wave is out and thinned, or it has gone o
 func call_in() -> void:
 	var g := _fronts(); var n := _send(g)
 	if n <= 0: return
-	if not up: _fell = int(Battle.stats.falls)
+	if not up: _fell = int(Battle.stats.falls); _od = false
 	up = true; front += 1
 	Bus.emit("swarm", n, front, g)
 	if KsNet.co and KsNet.co.live: KsNet.co.link.say("swarm", [n, front])
@@ -197,7 +212,7 @@ func _beasts() -> Array:
 
 func _send(gates: Array) -> int:
 	var mi: int = Battle.map_idx; var w: int = Battle.wave; var wd: Dictionary = Battle.wave_data; var hpm := float(wd.get("hp_mul", 1.0))
-	var pool: float = power() * HOLD * k * (0.155 if _green() else 1.0) * (1.0 + 0.3 * front)
+	var pool: float = power() * HOLD * k * (0.1 if _green() else 1.0) * (1.0 + 0.3 * front)
 	var lk: float = Waves.lean_k()
 	var most := clampi(MOST - Enemies.list.size(), 90, N[1])
 	var n := mini(most, roundi(lerpf(N[0], N[1], clampf((w + mi * N[2] - 9.0) / 31.0, 0.0, 1.0))))
@@ -236,6 +251,7 @@ func _soften() -> void:
 	var run: bool = up and (Possess.od_t > 0.0 or Battle.total_time < od_friend or (_green() and _soft.size() > 0));   # (the first ones never get over it)
 	var k_od := OD_SOFT_1 if _green() else OD_SOFT * (1.6 if Battle.map_idx == 0 and Battle.wave < 30 else 1.0)
 	if run:
+		_od = true
 		for e: Foe in Enemies.list: if e.swarm and not _soft.has(e): _soft[e] = true; e.dmg_taken_mul *= k_od
 	elif _soft.size():
 		for e: Foe in _soft: e.dmg_taken_mul /= k_od
@@ -289,7 +305,7 @@ func _broken() -> void:
 	var reach := at_gates / maxf(1.0, sent); var fell := int(Battle.stats.falls) > _fell
 	log_.append({"w": Battle.wave, "n": sent, "k": k, "front": front, "reach": reach, "lost": lost, "fell": fell})
 	# the next one: he should lose about a quarter to a half of the castle if he leaves it to the towers, and little if he meets it well
-	k = clampf(k * (0.8 if lost > 0.5 or fell else 0.95 if lost > 0.35 else 1.05 if lost > 0.12 else 1.2 if reach > 0.3 else 1.4), 0.5, 40.0)
+	k = clampf(k * (0.8 if lost > 0.5 or fell else 0.95 if lost > 0.35 else 1.05 if lost > 0.12 or _od else 1.35 if lost > 0.04 else 1.6), 0.5, 40.0)   # (one that an overdrive broke did what it is for)
 	if Battle.state in ["breach", "defeat"]: return
 	if lost > 0.0: Battle.gate = minf(Battle.gate_max, Battle.gate + Battle.gate_max * lost * MEND)
 	var g := maxi(PAY_MIN, roundi(_earned * PAY))
