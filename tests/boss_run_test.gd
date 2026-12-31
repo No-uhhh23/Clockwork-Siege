@@ -84,8 +84,9 @@ func _init() -> void:
 		for i in 260: C.step(DT, DT); G.step_sim(DT)
 		check(M.foe != null and M.foe.alive, "the first engine comes")
 		for i in 3: C.knock_out(); C.step(DT, DT)
-		for i in 200: await process_frame
-		check(not M.on and M.won == false, "three falls end a run")
+		var third := Time.get_ticks_msec()   # (it ends 1.6 s of the game's own time after the third: frames say nothing when it runs without --fixed-fps)
+		while M.on and Time.get_ticks_msec() - third < 10000: await process_frame
+		check(not M.on and M.won == false and M.falls == 3, "three falls end a run")
 	M.leave()
 	for i in 5: await process_frame
 	check(Net.rival == null and G.state == "title", "back at the title")
