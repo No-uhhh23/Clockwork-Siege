@@ -529,7 +529,7 @@ func pack() -> Array:
 
 func unpack(run: Dictionary) -> void:
 	for id in run.get("relics", []) if run.get("relics") is Array else []:
-		if RELIC_BY.has(str(id)): drop_relic(0.0, float(Nb.do("Castle", "wall_r", [], 14.0)) + 14.0, str(id))
+		if RELIC_BY.has(str(id)) and not _castle_relics().has(str(id)): drop_relic(0.0, float(Nb.do("Castle", "wall_r", [], 14.0)) + 14.0, str(id))
 	if run.get("owed") is Dictionary:
 		for k in owed: owed[k] = int(run.owed.get(k, 0)); _owed_old[k] = owed[k]
 

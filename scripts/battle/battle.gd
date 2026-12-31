@@ -553,8 +553,8 @@ func victory() -> void:
 		rec.crests = int(rec.get("crests", 0)) | crests()
 		rec.won = true; rec.best = maxi(rec.get("best", 0), wave)
 		S.unlocked = maxi(S.get("unlocked", 1), mini(12, map_idx + 2))
-		S.run = null
 		S.get_or_add("checks", {}).erase(map.id)
+		if not (KsNet.co and KsNet.co.in_it): _drop_run(S); _runs(S)[map.id] = won_run()
 	_sys_call("Arms", "pay_crests", [true])
 	var cxp := compute_cxp(true, first)
 	stats.cxp = cxp
@@ -610,7 +610,7 @@ func defeat(why: Variant = null) -> void:
 		var rec: Dictionary = maps.get_or_add(map.id, {"won": false, "best": 0, "free": 0})
 		rec.best = maxi(rec.get("best", 0), wave)
 		if free: rec.free = maxi(rec.get("free", 0), wave)
-		S.run = null
+		_drop_run(S)
 	_sys_call("Loot", "bank_all")
 	var cxp := compute_cxp(false, false)
 	stats.cxp = cxp
@@ -691,7 +691,7 @@ func snapshot() -> void:
 	var run := run_now()
 	var sv := FoeMath.sys("Save")
 	if sv and sv.get("data") is Dictionary:
-		sv.data.run = run
+		_put_run(sv.data, run)
 		if sword_start and not free and wave > 0 and wave % CHECK == 0:
 			var fresh := check_wave(map.id) != wave
 			sv.data.get_or_add("checks", {})[map.id] = run.duplicate(true)
@@ -705,7 +705,7 @@ func run_now(held := wave - 1) -> Dictionary:
 	var loot := FoeMath.sys("Loot")
 	var vil := FoeMath.sys("Villagers")
 	var c := castle()
-	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "begun": begun, "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
+	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "begun": begun, "gate": gate, "gateMax": gate_max, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
 		"castle": {"plotTier": plot_tier, "charms": charms.duplicate(), "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
 		"siege": Waves.siege.P, "swarm": _swarm().k if _swarm() else 1.0, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
@@ -714,26 +714,75 @@ func run_now(held := wave - 1) -> Dictionary:
 		"towers": t.tower_recs() if t and t.has_method("tower_recs") else [],
 		"stats": stats.duplicate()}
 
-## left in the break after a won wave: that wave, what was built since and what still lay on the field are kept (the save of a wave under way is
+## A won realm goes on where it was left: the endless waves after its last one, with these towers, this gold and these hearts.
+func won_run() -> Dictionary:
+	var run := run_now(wave); run.free = true
+	run.stats.cxpBanked = stats.cxp; run.stats.cxp = 0
+	return run
+
+## left in the break after a won wave, or from the victory screen: that wave, what was built since and what still lay on the field are kept (the save of a wave under way is
 ## the one made as it began, and only that)
 func keep_break() -> void:
-	if not active or attract or state != "between" or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
+	if not active or attract or not (state in ["between", "victory"]) or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
 	var sv := FoeMath.sys("Save")
 	var G := FoeMath.sys("Game")
 	if sv == null or not is_same(sv.get("data"), _save) or (G and G.dev.on): return   # (another save was read in, or this one erased, while he stood here)
-	if free and not (sv.data.get("run") is Dictionary): return   # won, and gone before the first endless wave: nothing to go back to
+	var won := state == "victory"
+	if (won or free) and run_of(map_idx, sv.data) == null: return   # (New Game+ was begun from the victory screen: this battle belongs to the last game)
 	var loot := FoeMath.sys("Loot")
 	var lying: Array = loot.pack() if loot and loot.has_method("pack") else []
-	sv.data.run = run_now(wave); sv.data.run.relics = lying
-	if loot: sv.data.run.owed = loot.owed.duplicate()
+	var run := won_run() if won else run_now(wave)
+	run.relics = lying
+	if loot: run.owed = loot.owed.duplicate()
 	var ui := FoeMath.sys("UI")
 	var ask: String = ui.asking if ui else ""
 	if ask == "" and "owed_ask" in castle(): ask = castle().owed_ask
-	if ask != "": sv.data.run.ask = ask
+	if ask != "": run.ask = ask
+	if won: _runs(sv.data)[map.id] = run
+	else: _put_run(sv.data, run)
 	_persist()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: keep_break()
+
+# ---------------- one battle kept for every realm (Noah, Dec 31: leave a won realm, move on, come back and go on where it was left)
+# SAVE.run is the battle played last. SAVE.runs[map id] holds the others, laid aside; a realm is never in both.
+static func _runs(S: Dictionary) -> Dictionary:
+	if not (S.get("runs") is Dictionary): S.runs = {}
+	return S.runs
+
+## the battle kept for realm i, or null
+static func run_of(i: int, S: Dictionary = Save.data) -> Variant:
+	var r: Variant = S.get("run")
+	if r is Dictionary and int(r.get("map", -1)) == i: return r
+	r = _runs(S).get(Waves.MAPS[i].id)
+	return r if r is Dictionary and int(r.get("map", -1)) == i else null
+
+## what the title's Continue takes up: the battle played last, else the newest one laid aside in a realm not yet won
+static func last_run(S: Dictionary = Save.data) -> Variant:
+	var r: Variant = S.get("run")
+	if r is Dictionary and int(r.get("map", -1)) in range(Waves.MAPS.size()): return r
+	var best: Variant = null
+	for c in _runs(S).values():
+		if c is Dictionary and not c.get("free", false) and (best == null or float(c.get("t", 0)) > float(best.get("t", 0))): best = c
+	return best
+
+## Realm i begins, with `run` or from wave 1: any other battle is laid aside. Starting over takes the kept battle's place only as wave 1 begins.
+static func take_up(i: int, run: Variant, S: Dictionary = Save.data) -> void:
+	var was: Variant = S.get("run")
+	if was is Dictionary and not is_same(was, run) and int(was.get("map", -1)) in range(Waves.MAPS.size()): _runs(S)[Waves.MAPS[int(was.map)].id] = was
+	S.run = run
+	if run is Dictionary: _runs(S).erase(Waves.MAPS[i].id)
+
+func _put_run(S: Dictionary, run: Dictionary) -> void:
+	take_up(map_idx, run, S)
+	if free:   # (left alive, an endless siege has its best too)
+		var rec: Dictionary = S.get_or_add("maps", {}).get_or_add(map.id, {"won": true, "best": 0, "free": 0})
+		rec.free = maxi(int(rec.get("free", 0)), int(run.wave))
+
+func _drop_run(S: Dictionary) -> void:
+	if S.get("run") is Dictionary and int(S.run.get("map", -1)) == map_idx: S.run = null
+	_runs(S).erase(map.id)
 
 ## Noah, Dec 23: a lost realm may be taken up again from the last 10th wave (SAVE.checks[map id]: that wave's snapshot; a won realm drops it).
 const CHECK := 10
@@ -788,7 +837,9 @@ func restore(run: Dictionary) -> void:
 	var cs := castle()
 	if cs.has_method("recalc"): cs.recalc()
 	gate_max = cs.max_hp()
-	gate = clampf(float(run.get("gate", gate_max)), 1.0, gate_max)
+	gate = float(run.get("gate", gate_max))
+	if float(run.get("gateMax", 0.0)) > 0.0: gate *= gate_max / float(run.gateMax)   # the castle grew elsewhere meanwhile: as whole as it was left
+	gate = clampf(gate, 1.0, gate_max)
 	if cs.has_method("walls_restore") and c.get("walls") != null: cs.walls_restore(c.walls)
 	relic_due = int(c.get("relicDue", 0)); asc_due = int(c.get("ascDue", 0))
 	rights = int(c.get("rights", 0)); unlock_idx = int(c.get("earnIdx", 0))

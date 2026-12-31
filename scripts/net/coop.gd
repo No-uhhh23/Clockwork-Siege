@@ -281,7 +281,7 @@ func _on_left() -> void:
 func _lay_aside() -> void:
 	if _snap != null: return
 	_snap = Save.data; _dev0 = Save.dev_on
-	var d: Dictionary = _snap.duplicate(true); d.run = null; d.checks = {}
+	var d: Dictionary = _snap.duplicate(true); d.run = null; d.runs = {}; d.checks = {}
 	d.settings.intros = false
 	Save.dev_on = true; Save.data = d
 	Bus.emit("saveSwapped")

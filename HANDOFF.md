@@ -2305,6 +2305,18 @@ Noah: "add multiple save files", and "make one on my save that is 2/3 way throug
   4 to 5 upgrades a piece of gear); the castle is `Castle.expected_castle(8)` plus shop levels, which are a guess.
 - Tests: `tests/save_files_test.gd` (real files: a HOME of its own), pictures `tests/save_files_shots.gd`.
 
+## One battle kept for every realm (Dec 31, 2026, thread "Return to campaign maps where I left off")
+Noah: leave a level after beating it, move on to the next map, come back and continue where it was left (if the castle never fell), or restart it, keeping every castle upgrade.
+- **Where**: `SAVE.run` is still the battle played last; `SAVE.runs[map id]` holds the others, laid aside, in the same shape (v4). A realm is never in both. Only `Battle.take_up / _put_run / _drop_run` move them
+  (`Game.start_battle` calls `take_up`); read with `Battle.run_of(i)`, the title's Continue with `Battle.last_run()` (the last battle, else the newest one in a realm not yet won). Unfinished realms are kept the same way.
+- **A won realm**: `victory()` keeps the battle as its endless waves would begin (`won_run`: `free`), and leaving the victory screen saves it once more with the coins that were still flying (`keep_break`). A defeat drops it; the last-10th-wave rule is as it was.
+- **Restart** = `start_battle(i, null)` after a question (`UI.restart_ask`). The old battle goes only as wave 1 begins, so leaving before that loses nothing.
+- **The castle belongs to all realms**: a battle taken up again has today's castle, as whole in per cent as it was left (`run.gateMax`). A relic that lay in a kept battle and was found elsewhere since is not laid out again.
+- Old saves: nothing to convert; realms won before this have no battle to go back to ("Play again"). New Game+, a save without a castle, Boss Run and a co-op guest's copy start with none.
+- Screens: green mark on a realm's wheel, Continue + Restart side by side on its card (a taller card would lie over realm 2), one line on the victory screen. The campaign map also ran off the screen at larger interface sizes (its size stayed 0); fixed.
+- Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before).
+- Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
+
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
 Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
 sending it out of their middle." It was Boss Run's far shell: one orange streak from `center` for all ten.
