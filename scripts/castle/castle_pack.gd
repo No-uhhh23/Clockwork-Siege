@@ -2,7 +2,7 @@ extends SceneTree
 ## Packs the castle GLBs that tools/extract/export_castle.js wrote into compressed Godot scenes (assets/castle/*.scn): vertex
 ## attributes compressed (16-bit positions / octahedral normals / 16-bit UVs), the file zstd-compressed. ~5x smaller than the GLBs,
 ## so all 50 relic stages fit in the repo. Every surface gets shaders/ks_castle_piece.tres (the castle shader without the breach holes).
-## The perimeter files keep sector 0 only (wall_0_*, and spikes_0 split out of the merged ring by angle): the other 7 sectors are
+## The perimeter files keep sector 0 only (wall_0_*; the spike ring is its own model, tools/castle/spikes.js): the other 7 sectors are
 ## the same section turned, so CastleView draws turned copies (~8x smaller). Works are kept at the WORKS_AT stages only.
 ## usage: godot --headless --path . --script scripts/castle/castle_pack.gd -- --src=/tmp/cexp/castle [--only=stage_50,perim_0_1]
 
@@ -67,13 +67,7 @@ func _init() -> void:
 			if is_perim and String(mi.name).begins_with("wall_") and not String(mi.name).begins_with("wall_0_"): continue
 			var xf: Transform3D = (mi as Node3D).global_transform if mi.is_inside_tree() else _world_xf(mi, scene)
 			if String(mi.name) == "kit": kit_xf = xf
-			if String(mi.name) == "spikes":
-				var parts := _split_sectors(mi.mesh)
-				for j in parts.size():
-					if parts[j] == null or (is_perim and j > 0): continue
-					_add(root, "spikes_%d" % j, parts[j], xf)
-			else:
-				_add(root, String(mi.name), _compress(mi.mesh), xf)
+			_add(root, String(mi.name), _compress(mi.mesh), xf)
 		scene.free()
 		if base.begins_with("stage_"): _add_protos(root, _json(src + "/" + base + ".json").get("protos"), kit_xf, "")
 		if base.begins_with("works_") or is_perim:
@@ -134,8 +128,7 @@ func _add(root: Node3D, nm: String, mesh: Mesh, xf: Transform3D) -> void:
 	m.name = nm
 	m.mesh = mesh
 	m.transform = xf
-	if nm.ends_with("kit_det") or nm.begins_with("spikes"):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if nm.ends_with("kit_det") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if nm.ends_with("kit_det"): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(m)
 	m.owner = root
 
@@ -164,26 +157,3 @@ func _compress(src: Mesh) -> ArrayMesh:
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, KS_MAT, "", flags)
 	im.generate_lods(60.0, 25.0, [])   # distance meshes: the renderer picks one by its size on screen, for the picture and the shadows
 	return im.get_mesh()
-
-## the spike ring as 8 meshes, one per 45-degree sector (by each triangle's centre), like V6.2's spikeOn[j]
-func _split_sectors(src: Mesh) -> Array:
-	var arr := src.surface_get_arrays(0)
-	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-	var lists: Array = []
-	for j in 8: lists.append(PackedInt32Array())
-	for t in range(0, idx.size(), 3):
-		var c := (v[idx[t]] + v[idx[t + 1]] + v[idx[t + 2]]) / 3.0
-		var j := posmod(roundi(atan2(c.z, c.x) / (TAU / 8.0)), 8)
-		lists[j].append(idx[t]); lists[j].append(idx[t + 1]); lists[j].append(idx[t + 2])
-	var out: Array = []
-	for j in 8:
-		if lists[j].is_empty(): out.append(null); continue
-		var a2 := arr.duplicate()
-		a2[Mesh.ARRAY_INDEX] = lists[j]
-		var m := ArrayMesh.new()
-		var tmp := ArrayMesh.new()
-		tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
-		m = _compress(tmp)
-		out.append(m)
-	return out

@@ -5,7 +5,7 @@ extends Node
 
 @warning_ignore("shadowed_global_identifier") const FoeMath := preload("res://scripts/enemies/foe_math.gd")
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
-const CASTLE := [preload("res://shaders/ks_castle_holes.tres"), preload("res://shaders/ks_castle_piece.tres")]
+const CASTLE := [preload("res://shaders/ks_castle_holes.tres"), preload("res://shaders/ks_castle_piece.tres"), preload("res://shaders/ks_spikes.tres")]
 const NEAR := 14.0       # m from the outer wall: farther off no part of the castle can come between
 const FADE := 5.0        # 1 / s
 var k := 0.0
