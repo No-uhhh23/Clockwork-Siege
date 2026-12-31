@@ -986,6 +986,8 @@ func _build_props() -> void:
 		var meshes := _prop_meshes(q, flora)
 		if meshes.is_empty(): continue
 		var all: Array = q.pts; _footings(q.kind, all)
+		if q.far and (KsSolids.ROUND.has(q.kind) or KsSolids.BOX.has(q.kind)):   # those he can walk up to come first in the list, and thin() leaves them all: he ran into trunks nobody had drawn
+			all = all.filter(_in_reach) + all.filter(func(t): return not _in_reach(t))
 		if q.kind == "grass" and posts.size():   # no tufts on a bought post's pad
 			all = all.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
 		if q.kind in ["grass", "fern"] and not q.far:   # nor growing out of a boulder
@@ -1168,6 +1170,8 @@ func _dress_rocks() -> void:
 			put[kind].append([x, height(x, z) - 0.05, z, r.randf() * TAU, r.randf_range(0.7, 1.25) * (0.75 if kind == bush else 1.0)])
 	_put_dress("dress", put, [bush])
 
+static func _in_reach(t: Array) -> bool: return Vector2(t[0], t[2]).length() <= KsSolids.REACH
+
 ## the shapes of one kind of prop: <kind>_0, _1.. (grown by tools/world/flora.gd), or V6.2's single model
 func _prop_meshes(q: Dictionary, flora: bool) -> Array:
 	var dir := "res://assets/world/props/%s/" % region_key; var out := []; var end := "@far" if q.far and not q.kind in ["house", "hut", "lantern"] else ""   # (a realm has a handful of those, and he can walk up to them)
@@ -1231,4 +1235,7 @@ func thin(flora_k: float, far_k: float) -> void:
 		var mm: MultiMesh = p.mm.multimesh
 		var k := 1.0 if p.type in ["house", "hut"] else far_k if p.far else (flora_k * (tuft if p.type == "grass" else 1.0) if p.type in ["grass", "fern"] else 1.0)
 		var n := maxi(1, int(round(mm.instance_count * k))) if k < 1.0 else -1
+		if n > 0 and p.far and p.type not in ["grass", "fern"]:
+			if not p.has("near"): p.near = p.pts.filter(_in_reach).size() if KsSolids.ROUND.has(p.type) or KsSolids.BOX.has(p.type) or p.type == "terrace" else 0
+			n = maxi(n, p.near)
 		if mm.visible_instance_count != n: mm.visible_instance_count = n
