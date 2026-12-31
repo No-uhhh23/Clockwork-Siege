@@ -18,6 +18,7 @@ const TOWER_UP_EASE := [0.45, 0.06]   # V6.2 TOWER_UP.easeIn / easeK
 const TOWER_UP_HOLD := 1.1            # V6.2 TOWER_UP.hold: the view stays on a tower while it rebuilds itself
 const SIM_SYS := ["Towers", "Units", "Combat", "Bosses", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
 
+var speed_log: Node             # each wave's speed, in a small file on this computer
 var state := "boot"          # boot | title | battle
 var speed := 1:
 	set(v): speed = clampi(v, 1, 3); _apply_speed()
@@ -77,6 +78,7 @@ func _ready() -> void:
 			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()], ["PaceEnd", 1 << 29, _pace_end]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
 	get_tree().physics_frame.connect(_pace_mark); get_tree().process_frame.connect(_pace_mark)
+	speed_log = preload("res://scripts/ui/speed_log.gd").new(); speed_log.name = "SpeedLog"; add_child(speed_log)
 	_actions()
 	KsNet.from_args(self)
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))

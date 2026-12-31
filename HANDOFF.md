@@ -1679,6 +1679,16 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   600 mixed 11.9 / 22.3, 39%; ten Hornet Nests 14.5 / 24.7, 76%; great cannons 10.8 / 18.0, 24%. So 80 fps on average, not in every frame, and not with ten Hornet Nests.
 - Tools: `tests/blast_look.gd` (the same battle in pictures), `surge_frames.gd --towers=a,b --hp=10`.
 
+### Speed log: how fast real battles run (Dec 31, 2026)
+- `scripts/ui/speed_log.gd` (a child of Game) writes one line of JSON a wave to `user://speed_log.jsonl`; on Noah's PC that is
+  `%APPDATA%\Godot\app_userdata\Clockwork Siege\speed_log.jsonl`. It never leaves the computer and stays under about 200 KB (the older half goes). So Noah's own play
+  gives the numbers and nobody opens test windows on his screen. Not recorded: the title's battle, menus, pauses, another window in front, headless runs.
+- A line: wave, speed, foes (average, most), `work` (the main thread's own ms a frame, not hidden by vsync), `gap` (frame to frame, what he sees), render thread and
+  card, share of frames over 12.5 ms, the same by number of foes, the slowest half second with the towers standing then, graphics level, scale, window, GPU.
+  A new wave or speed or graphics level starts a new line; under 120 frames none is written.
+- The card's time is read every tenth frame, and an idling card reads high. `any_over12` counts a frame if work, render thread or card was over 12.5 ms.
+- Cost: 2 us a frame, 0.3 ms when a line is written. Test: `tests/speed_log_test.gd`. Table: `tools/perf/speed_log.py FILE`.
+
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 
 - `tests/hitch_test.gd -- [--realm] [--waves=1,5,10] [--secs] [--ms=4] [--draw=N] [--warm]`: one-off spikes (surge_profile = steady cost). Plays the
