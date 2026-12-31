@@ -2316,7 +2316,13 @@ Noah: leave a level after beating it, move on to the next map, come back and con
 - Screens: green mark on a realm's wheel, Continue + Restart side by side on its card (a taller card would lie over realm 2), one line on the victory screen. The campaign map also ran off the screen at larger interface sizes (its size stayed 0); fixed.
 - Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before). That pay counts the realm's 50 waves again, though the victory paid them
   (realm 1: 880, then 800 for falling in wave 51), the same after Keep going as after coming back, and as in V6.2: `cxpBanked` is written but never read; `cxpPaid` is what `compute_cxp` takes off. Left as it was.
+- **A timer belongs to its battle** (`Battle.nth`): the last heart's 1.6 s and the pause before the victory / defeat screen ran on into whatever battle he had opened since, and the first of them could lose a kept
+  battle of another realm. Anything new that waits and then ends, wins or shows a battle must compare `nth`.
+  Holds for Trials, Boss Run, Rival Castles and co-op as well, going in and coming out (`port/gate/mode_end.gd`; a joining friend: `tests/coop_end_test.gd`, two copies).
+- A dread wave's foes were counted once more every time the battle was taken up before it (5, 6, 7, 8 of them): the run now says which wave was counted (`dread.k`).
 - Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
+- Attacked on real files, Dec 31: `port/gate/kept_attack.gd` (random steps over six files from the two-thirds save; after each one nothing else may have changed) and `endless_attack.gd` (a realm won, left, taken up
+  again, then up to wave 203, closed and opened every third wave), both with `-- --real-save --sandbox-home --two=JSON` and a HOME of their own.
 
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
 Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just

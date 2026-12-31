@@ -87,6 +87,20 @@ func _init() -> void:
 	S.data.checks = {b: {"v": 4, "map": 1, "wave": 9, "castle": {}, "towers": [], "stats": {}}}
 	U.start_check(1); await fr(10); ok(B.map_idx == 1 and B.wave == 9 and S.data.runs.has(a), "a lost realm tried again leaves realm 1's battle alone")
 
+	print("in another battle before the last one's end is told")
+	var secs := func(t: float) -> void: await create_timer(t).timeout
+	U.start_battle(0, null); await fr(10); begin.call(0, 50); B.stats.wavesCleared = 50; B.victory(); await fr(5); U.start_battle(1, null); await fr(10); begin.call(1, 7)
+	B.hearts = 1; B.lose_heart(); G.to_title(true); await fr(3); U.start_battle(0, B.run_of(0)); await fr(3); await secs.call(2.0)
+	ok(B.active and B.map_idx == 0 and not B.state in ["breach", "defeat"] and B.run_of(0) != null, "the last heart fell in realm 2: realm 1's battle goes on (%s)" % B.state)
+	begin.call(0, 50); B.victory(); await fr(3); U.start_battle(1, null); await fr(5); await secs.call(2.0)
+	ok(B.map_idx == 1 and U.mode != "result", "won in realm 1: no victory screen over realm 2 (%s)" % U.mode)
+
+	print("the dread foes of a wave, left before it and come back to")
+	var Wa: Node = root.get_node("Waves"); var dw := range(8, 40).filter(func(w): return Wa.dread.is_wave(1, w)); var wd: int = dw[0]
+	U.start_battle(1, null); await fr(10); raise.call(3); B.wave = wd - 1; B.state = "between"; B.next_wave = Wa.make(1, wd); await fr(2); var n := [int(B.next_wave.dread.n)]
+	for i in 3: G.to_title(); await fr(5); U.start_battle(1, B.run_of(1)); await fr(5); n.append(int(B.next_wave.dread.n))
+	ok(n == [n[0], n[0], n[0], n[0]], "as many after every return: %s" % [n])
+
 	print("New Game+ from the victory screen")
 	U.start_battle(0, null); await fr(10); begin.call(0, 50); B.victory(); await fr(5); S.new_game_plus(); G.to_title(); await fr(10); ok(S.data.runs == {} and S.data.run == null, "nothing of the old game comes along")
 

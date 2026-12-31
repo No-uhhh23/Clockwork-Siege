@@ -581,8 +581,9 @@ func _on_end(won: bool, info: Variant) -> void:
 	var d := Dictionary(info) if info is Dictionary else {}
 	if won: d.merge({"newCharms": B.new_charms})
 	var after_cine := not won and cine.t >= cine.dur and not cine.on   # the breach cinematic already held the moment
+	var mine: int = B.nth
 	get_tree().create_timer(1.6 if won else (0.05 if after_cine else 1.4)).timeout.connect(func():
-		if state != "battle": return
+		if state != "battle" or B.nth != mine: return   # (he may be in another battle by now)
 		_leave_controls()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if won: Nb.do("UI", "victory", [d])

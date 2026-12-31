@@ -60,6 +60,7 @@ var rights := 0
 var plot_tier := 1
 var relic_due := 0
 var _save: Variant = null   # the save this battle belongs to (keep_break)
+var nth := 0                # which battle since the game was opened: what was started in one (a timer) must not end the next
 var asc_due := 0
 var begun := 0                  # the last wave begun: a wave taken up again from its start has had its early call
 var up_frac := 0.0
@@ -118,7 +119,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	harm = {"castle": {}, "captain": {}}; harm_names = {}
 	started_first = false; won_at = 0
 	hearts = CAP_HEARTS; hearts_out = false
-	active = true
+	active = true; nth += 1
 	_save = FoeMath.sys("Save").data if FoeMath.sys("Save") else null
 	plot_tier = 1; charms = {}
 	var c := castle()
@@ -630,8 +631,9 @@ func lose_heart() -> void:
 	Bus.emit("heartLost", hearts)
 	if hearts <= 0 and not hearts_out:
 		hearts_out = true
+		var mine := nth
 		get_tree().create_timer(1.6).timeout.connect(func():
-			if active and state != "victory": defeat({"hearts": true}))
+			if nth == mine and active and state != "victory": defeat({"hearts": true}))
 
 ## A heart warden broken: a lost heart comes back (Bus 'heartRegained'); with all three full it is gold (Loot's part).
 func regain_heart() -> bool:
