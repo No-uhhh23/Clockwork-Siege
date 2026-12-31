@@ -183,14 +183,16 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 ## the live fires of all the pieces it is put together from (TowerFire). m.fires: the ones on its head and gun, out while he looks through them
 static func _burn(m: Dictionary, meta: Dictionary, hd: Dictionary, form_: String, from: String) -> void:
 	var glow := Color(str(m.palette.get("glow", "#ff8a2a"))); var up: Array[Node3D] = []
-	var lists := [[meta.get("fires", {}), 1.0]]
-	if hd.has("body"): lists.append([_meta("towers", body_file(str(hd.body)), from).get("fires", {}), float(hd.get("sy", 1.0))])
-	if form_ != "": lists.append([_meta("towers", form_, from).get("fires", {}), 1.0])
+	var lists := [[meta, 1.0]]
+	if hd.has("body"): lists.append([_meta("towers", body_file(str(hd.body)), from), float(hd.get("sy", 1.0))])
+	if form_ != "": lists.append([_meta("towers", form_, from), 1.0])
 	for L in lists:
-		for n: String in L[0]:
-			var on: Node3D = m.gunG if n.begins_with("gun") else m.headG if n.begins_with("head") or n == "mount" else m.group
-			var fi := TowerFire.light(on, L[0][n], glow, [Transform3D()], L[1])
-			if fi and on != m.group: up.append(fi)
+		for what: String in ["fires", "smokes"]:
+			var by: Dictionary = L[0].get(what, {})
+			for n: String in by:
+				var on: Node3D = m.gunG if n.begins_with("gun") else m.headG if n.begins_with("head") or n == "mount" else m.group
+				var fi := TowerFire.light(on, by[n], glow, [Transform3D()], L[1]) if what == "fires" else TowerFire.smoke(on, by[n], L[1])
+				if fi and on != m.group: up.append(fi)
 	m.fires = up
 
 static func _meta(cat: String, id: String, from: String) -> Dictionary:

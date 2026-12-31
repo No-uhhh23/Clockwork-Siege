@@ -4,9 +4,12 @@ class_name TowerFire extends RefCounted
 ## A fire is [root x y z, blown to x y z, half width, lift, colour]: colour 0 = real fire, 1 = the tower's own glow, "#rrggbb" = that colour.
 
 const SHADER := preload("res://shaders/towers/tower_fire.gdshader")
+const SMOKE := preload("res://shaders/towers/tower_smoke.gdshader")
 const FAR := 170.0   # farther than this a flame is a speck
 static var _mat: ShaderMaterial
+static var _smoke: ShaderMaterial
 static var _quad: ArrayMesh
+static var _card: QuadMesh
 
 static func mat() -> ShaderMaterial:
 	if _mat == null: _mat = ShaderMaterial.new(); _mat.shader = SHADER; _mat.render_priority = 1
@@ -47,5 +50,23 @@ static func light(parent: Node3D, fires: Array, glow: Color, at: Array = [Transf
 			box = b if n == 0 else box.merge(b); n += 1
 	var mi := MultiMeshInstance3D.new(); mi.name = "fire"; mi.multimesh = mm; mi.material_override = mat(); mi.custom_aabb = box
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = FAR
+	parent.add_child(mi)
+	return mi
+
+## smoke and thunderclouds, told the same way (JSON "smokes", TW.smoke): [x y z, radius, squash, climbs, lightning 0..1, "#rrggbb"], one soft card each
+static func smoke(parent: Node3D, puffs: Array, stretch := 1.0) -> MultiMeshInstance3D:
+	if puffs.is_empty(): return null
+	if _smoke == null:
+		_smoke = ShaderMaterial.new(); _smoke.shader = SMOKE
+		_card = QuadMesh.new(); _card.size = Vector2(2, 2)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _card; mm.instance_count = puffs.size()
+	var box := AABB()
+	for i in puffs.size():
+		var f: Array = puffs[i]; var p := Vector3(f[0], float(f[1]) * stretch, f[2]); var r := float(f[3])
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), p)); mm.set_instance_color(i, Color(str(f[7])).srgb_to_linear())
+		mm.set_instance_custom_data(i, Color(fposmod(i * 0.618 + p.x * 0.37, 1.0), float(f[5]), float(f[6]), float(f[4])))
+		var b := AABB(p - Vector3.ONE * r * 1.7, Vector3.ONE * r * 3.4); b.size.y += float(f[5]); box = b if i == 0 else box.merge(b)
+	var mi := MultiMeshInstance3D.new(); mi.name = "fire_smoke"; mi.multimesh = mm; mi.material_override = _smoke; mi.custom_aabb = box
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = FAR * 2.0
 	parent.add_child(mi)
 	return mi

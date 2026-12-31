@@ -1603,6 +1603,12 @@ look of crystals in the game. try something else". This replaces every mask, bea
   `MB.gem` in the tower builder makes an iron thorn, so V6.2's own code can't bring a crystal back.
 - **Live fire**: `TW.flame(B, root, dir, len, r, mats)` draws nothing into the model; it writes a row into the JSON's `fires`. `scripts/towers/tower_fire.gd` hangs one MultiMesh of flames
   on each burning part (shader `shaders/towers/tower_fire.gdshader`, the shared fire look is `shaders/fx/ks_flame.gdshaderinc`). Commit the JSON files with the models.
+- **Living lava, light and smoke** (Dec 31): what glows or smokes on a tower moves. In `shaders/ks_tower.gdshaderinc`, lava (recognised by its own oranges at glow 0.8..1.05: `C.lava`
+  in `_base.js` and its like) creeps downhill under a dark crust (`ks_lava`), and every other part with a glow of 0.25 or more has light drifting through it; both are off with `detail`
+  (low graphics). Smoke and thunderclouds are never sculpted: `TW.smoke(B, middle, r, colour, { k, rise, storm })` writes a row into the JSON's `smokes`; `TowerFire.smoke` draws the rows of
+  one part as one MultiMesh of soft cards (`shaders/towers/tower_smoke.gdshader`; storm = lightning flickering inside, rise = it climbs and thins out). They hide with the fires while he aims
+  from inside. `VP_cloud`, `VP_smokeRing`, the Thunder Drums' base and Kokuen's exhausts use it. Cloud's software renderer, tower filling a 640x360 picture: +7 ms on 23 for a smoking
+  tower, nothing for lava; not timed on a real card.
 - **Reinforcement pieces of shrines** (`dress.js`, `tower_dress.gd`): a blade in orbit, and spires round the foot by school: `spire_fire`, `spire_storm`, `spire_void`.
 - **Castle's ward**: `assets/castle/ward.scn` (blade in an iron claw, four heights) from `tools/models/build_boss_shots.js <out> ward` + `tools/models/pack_ward.gd`; asc.scn's old ward pieces are not used.
 - **The former Shard Spire** throws steel: names "Blade Storm", "White Steel", "Black Steel", "Star Blades"; "Abyssal Eye" is "Abyssal Ray" (data/towers.json, vows.json edited by hand: keep them when exporting again).

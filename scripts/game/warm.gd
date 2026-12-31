@@ -134,6 +134,7 @@ func _draw_tower() -> void:
 		if inside:
 			m.mat.shader = Tower.INSIDE; m.mat.set_shader_parameter("clear_r", 0.0)
 		var dr := KsDress.new(); dr.put("spire_fire", Vector3(0, 6, 0)); dr.node(m.group, "mods", m.mat)   # the same shader in a MultiMesh, and the live fire (TowerFire)
+		TowerFire.smoke(m.group, [[0, 6, 0, 0.5, 0.8, 0.5, 1, "#4c505a"]])
 		var h := Node3D.new(); h.add_child(m.root); h.scale = Vector3.ONE * 0.004
 		cam.add_child(h); h.position = Vector3(0, -0.4, -4.0)
 		_shown.append(h)
