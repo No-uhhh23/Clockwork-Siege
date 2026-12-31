@@ -183,6 +183,7 @@ func _ready() -> void:
 				if t.cap_unit: t.cap_unit.respawn_t = minf(t.cap_unit.respawn_t, 1.0)
 			t.auto_hp = null
 		if pilot != null: pilot.hp = pilot.hp_max)
+	Bus.on("victory", func(_a = null, _b = null, _c = null): if rescue: rescue.last = false)   # won in the second of his last fall: he rises again (a guest hears of it here too)
 	Bus.on("castleShop", func(k = null, _lv = null, _c = null): if k == "racks": throws.pouch += 3)   # the new rack is filled at once
 	Bus.on("squadCommand", func(t = null, on = null, _c = null):   # Units.command / end_command: he drives the barracks' automaton while he leads
 		if on and t != null: _pilot_for(t)
@@ -623,7 +624,6 @@ func wreck_auto() -> void:
 	if u is Object and u.has_method("die") and not ev(u, "dead", false): u.die()
 	iframe_t = maxf(iframe_t, 1.5); vy = 7.0; air = true
 	toast("Automaton destroyed · back next wave")
-	Bus.emit("autoWrecked", t)
 
 ## Enemies.update calls this when a foe he flung comes down (V6.2 Captain.flungLand)
 func flung_land(e) -> void: art.flung_land(e)

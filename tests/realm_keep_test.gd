@@ -95,7 +95,9 @@ func _init() -> void:
 	var left: Variant = B.run_of(1); ok(left != null and int(left.hearts) == 1, "last heart lost, then closed: kept with %s hearts" % (left.hearts if left else "no battle"))
 	B.snapshot(); left = B.run_of(1); ok(left != null and int(left.hearts) == 1, "and the next wave's save the same: %s" % (left.hearts if left else "no battle"))
 	# the last heart lost in the second he wins: he has won, with one heart, and can still lose the endless waves
-	U.start_battle(1, null); await fr(5); begin.call(1, 50); B.hearts = 1; B.stats.wavesCleared = 50; B.lose_heart(); B.victory(); await fr(3); U.clear(); B.continue_free(); await secs.call(2.0)
+	var Cp: Node = root.get_node("Captain")
+	U.start_battle(1, null); await fr(5); await secs.call(0.5); begin.call(1, 50); B.hearts = 1; B.stats.wavesCleared = 50; Cp.iframe_t = 0.0; Cp.knock_out(); var fell: bool = Cp.mode == "down" and Cp.rescue.last
+	B.victory(); ok(fell and not Cp.rescue.last, "really fallen for the last time: the win lets him rise"); await fr(3); U.clear(); B.continue_free(); await secs.call(2.0)
 	ok(B.hearts == 1 and not B.hearts_out and not B.state in ["breach", "defeat"], "won as he fell: %d hearts, %s" % [B.hearts, B.state]); B.lose_heart(); await secs.call(2.0)
 	ok(B.state in ["breach", "defeat"], "the next fall in the endless waves loses: %s" % B.state); G.to_title(true); await fr(5)
 	B.hearts = 1; B.lose_heart(); G.to_title(true); await fr(3); U.start_battle(0, B.run_of(0)); await fr(3); await secs.call(2.0)
