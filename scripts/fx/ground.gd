@@ -237,6 +237,41 @@ func shot(p: Variant, x: float, z: float) -> void:
 	elif kk.begins_with("shard"): F.sparks(x, y + 0.15, z, 3, 4, [3, 1.4, 0.6], 0.3, 0.06)
 	elif kk == "blood": F.sparks(x, y + 0.1, z, 4, 4, [2.6, 0.1, 0.16], 0.35, 0.07)
 
+## the .50's round goes into the earth (v = its flight): a furrow ripped open along its line, a deep crater, cracks far round it that glow for some
+## seconds, and a tall spout of earth. Two or three at once is all there ever is: one shot in two seconds
+func rail(x: float, z: float, v: Vector3) -> void:
+	var y := _gy(x, z); var F := _fx(); var d := v.normalized(); var hl := maxf(1e-3, Vector2(d.x, d.z).length()); var ux := d.x / hl; var uz := d.z / hl
+	if _wet(x, z):
+		splash(x, z, 1.6); spray(x, y, z, 1.6, 10)
+		for i in 3: ripple(x, y + 0.05, z, 0.4, 5.0 + i * 1.5, 1.0 + i * 0.25, [0.6, 0.8, 0.95], 0.5, i * 0.12)
+		return
+	var hot := [0.5, 1.9, 2.9]; var skid := clampf(hl * hl, 0.0, 1.0)   # a steep shot digs, a flat one ploughs
+	var len_ := 3.0 + 5.0 * skid
+	if hl > 0.35: mark("line", x - ux * len_ * 0.36, z - uz * len_ * 0.36, 2.2, {"rot": atan2(uz, ux), "asp": len_ / 2.2, "life": 22, "tint": GTINT.earth, "glow": hot, "hot": 2.6})
+	# (their sizes lie so far apart that mark() does not take one for an older one of the same spot: it renews those)
+	mark("crater", x, z, 8.6, {"life": 26, "tint": GTINT.char, "glow": hot, "hot": 3.2})
+	mark("crack", x + ux * 0.4, z + uz * 0.4, 11.0, {"life": 24, "tint": GTINT.char})
+	mark("lava", x + ux * 0.2, z + uz * 0.2, 4.5, {"life": 24, "tint": GTINT.char, "glow": hot, "hot": 4.5})
+	burn(x, z, 3.0, 0.9, 0.0)   # the grass is blown off the crater and singed along the furrow
+	if hl > 0.35: for i in 5: burn(x - ux * len_ * 0.17 * i, z - uz * len_ * 0.17 * i, 1.0, 0.6, 0.0)
+	KsHitFx.sound("hitEarthBig", x, z, true, 1.0)
+	if F == null: return
+	F.pri += 1
+	var G := dirt(); var g: float = (G[0] + G[1] + G[2]) * 0.9; var D := [G[0] * 0.9 + g * 0.75, G[1] * 0.9 + g * 0.66, G[2] * 0.9 + g * 0.55]   # dry dust, paler than the earth it comes from
+	for i in 18:   # the spout: up, and on along the flight
+		var h := i / 17.0; var a := randf() * TAU; var w := (0.5 + randf() * 1.3) * (1.0 - h * 0.45)
+		F.alpha.add(x + cos(a) * w * 0.4, y + 0.2, z + sin(a) * w * 0.4, ux * (1.0 + h) + cos(a) * w, 2.0 + h * 8.0, uz * (1.0 + h) + sin(a) * w, 0.8 + h * 0.5 + randf() * 0.3, 0.35, 1.3 + randf() * 1.1, D, 0.4, null, 5.0, 1.0, 0, randf() * 6)
+	for i in 8:   # and dust running out over the ground
+		var a := TAU * i / 8.0 + randf() * 0.5
+		F.alpha.add(x + cos(a) * 0.7, y + 0.25, z + sin(a) * 0.7, cos(a) * 4.5, 0.5, sin(a) * 4.5, 1.1, 0.5, 1.8, D, 0.42, null, 0, 2.2, 0, randf() * 6)
+	for i in 22:   # clods
+		var a := randf() * TAU; var o := 1.0 + randf() * 3.4
+		F.ink.add(x, y + 0.15, z, ux * 1.6 + cos(a) * o, 4.0 + randf() * 6.5, uz * 1.6 + sin(a) * o, 1.0, 0.14 + randf() * 0.2, 0.1, G, 0.95, G, 13, 0.3, 0, randf() * 6)
+	F.sparks(x, y + 0.2, z, 14, 9, [0.8, 2.6, 3.4], 0.5, 0.09, 0.9)
+	F.ring(x, y + 0.12, z, 3.6, [0.5, 1.6, 2.1], 0.35); F.light(x, y + 1.0, z, 9, hot, 0.25, 1.0)
+	F.pri -= 1
+	F._shake_at(0.22, x, z)
+
 ## the mark a straight shot leaves in the earth, by its kind
 func leave(kk: String, x: float, z: float, T := 1.0) -> void:
 	var fast := kk == "bullet" or kk == "pellet"

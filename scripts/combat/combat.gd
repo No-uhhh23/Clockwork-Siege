@@ -13,6 +13,9 @@ extends Node
 
 const HEADSHOT_K := 2.0
 const G_SHELL := 18.0
+## his rifles' rounds (manual bullets that go through everything) carry this pierce, and it never runs down (hit_enemy): 50 and more is the towers' great
+## bolts, which are levelled out by what they strike and skim over the ground (step, KsShots.step). In a rifle that looked like a bounce (Noah, Dec 31)
+const THROUGH := 49
 ## V6.2 PROJ_GLOW: the glow sprite riding each projectile kind [size, colour] (drawn with FX.imm_add, not for model looks; the balls of KsBall glow by themselves)
 const PROJ_GLOW := {"pelota": [0.25, [1.2, 1.1, 0.9]], "bullet": [0.32, [2.6, 1.8, 0.8]],
 	"pellet": [0.22, [2.6, 1.5, 0.5]], "talisman": [0.4, [2.2, 0.6, 0.4]], "shard": [0.25, [1.2, 2.6, 3.4]],
@@ -222,6 +225,8 @@ func new_proj() -> Object: return ClassDB.instantiate(&"KsProj") if ClassDB.clas
 const SHELL_TRAIL := {"shell": "hot_shell", "bigshell": "hot_bigshell", "bomb": "hot_bomb"}
 
 func fire(o: Dictionary) -> Object:
+	if o.get("manual", false) and o.get("kind") == "bullet" and int(o.get("pierce", 1)) >= THROUGH: o.pierce = THROUGH
+	if o.get("wave") is Dictionary: o.radius = float(o.wave.get("core", 0.25))   # the .50 strikes all that comes this near its line, whichever side
 	if o.get("trail") == null and o.get("shell", false) and SHELL_TRAIL.has(o.get("kind")):
 		o.trail = SHELL_TRAIL[o.kind]
 		if o.kind == "bigshell" and not o.get("spin_v"): o.spin_v = 9.0
@@ -467,11 +472,11 @@ func hand_sweep(dt: float) -> void:
 	var big: Array = []; var bp := PackedVector3Array(); var br := PackedFloat32Array()   # the big ones his shots may reach (the others come from the grid)
 	for e in bigs:
 		if not (e is Foe) or not e.alive or body(e) == null: continue
-		var at := Vector3(e.x, e.y, e.z); var r: float = _reach[e.id] * e.scale + 0.5
+		var at := Vector3(e.x, e.y, e.z); var r: float = _reach[e.id] * e.scale + 1.25
 		if box.grow(r).has_point(at): big.append(e); bp.append(at); br.append(r)
 	for S in mine:
 		var p: Object = S[0]; var o: Vector3 = S[1]; var v: Vector3 = S[2]; var L := v.length(); var u := v / L; var pr_: float = p.radius
-		var met: Array = []; var lst := near(o.x + v.x * 0.5, o.z + v.z * 0.5, L * 0.5 + 3.0)
+		var met: Array = []; var lst := near(o.x + v.x * 0.5, o.z + v.z * 0.5, L * 0.5 + 2.75 + pr_)
 		for j in lst.size(): if lst[j].big: lst[j] = null
 		for j in bp.size():
 			var c := bp[j] - o
@@ -494,10 +499,18 @@ func hand_sweep(dt: float) -> void:
 			if m[0] > stop: break
 			var q: Vector3 = o + v * m[0]
 			if p.shell: detonate(p, q.x, q.y, q.z); p.alive = false; break
+			if pr_ > 0.6: q = _graze(m[1], o, v, q)
 			p.x = o.x + v.x; p.y = o.y + v.y; p.z = o.z + v.z   # (head_hit looks back along the stretch just flown)
 			hit_enemy(p, m[1], q.x, q.y, q.z)
 			if not p.alive: break
 			p.x = o.x; p.y = o.y; p.z = o.z
+
+## where a wide round (the .50) marks a foe: where its line goes through the body, or else on the side of the body nearest to the line
+func _graze(e: Variant, o: Vector3, v: Vector3, q: Vector3) -> Vector3:
+	var h := body_ray(e, body(e), o, v, 0.1)
+	if h.x <= 1: return o + v * h.x
+	var c := Vector3(e.x, e.y + KsU.center(e), e.z); var n := o + v * clampf((c - o).dot(v) / v.length_squared(), 0.0, 1.0)
+	return c + (n - c).limit_length(KsU.rad(e) * 0.8) if n.distance_squared_to(c) < q.distance_squared_to(c) + 4.0 else q
 
 ## the C++ step (native/src/ks_shots.cpp, KsShots) when the extension is there and Enemies is the real one. native_on off: GDScript
 var native_on := true
@@ -768,6 +781,7 @@ func in_ground(p: Object, ox: float, oy: float, oz: float) -> void:
 		if not p.splash: KsU.call_sys("Ground", &"shot", [p, hx, hz])
 		p.alive = false; return
 	if p.splash: splash(p, p.x, p.y, p.z, null)
+	elif p.wave != null: KsU.call_sys("Ground", &"rail", [p.x, p.z, Vector3(p.vx, p.vy, p.vz)])
 	else: KsU.call_sys("Ground", &"shot", [p, p.x, p.z])
 	p.alive = false
 
@@ -783,14 +797,18 @@ func head_hit(e: Variant, p: Object) -> bool:
 	var vl := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var u := Vector3(p.vx, p.vy, p.vz) / vl
 	var d := Vector3(H.x - p.x, H.y - p.y, H.z - p.z); var t := d.dot(u)
 	if t < -(vl * 0.07 + H.w + 1.5) or t > H.w + 0.6: return false
-	var r: Variant = H.w * 1.1 + p.radius * 0.5
+	var r: Variant = H.w * 1.1 + minf(p.radius, 0.25) * 0.5   # (the .50 is wide, a headshot is not)
 	return (d - u * t).length_squared() <= r * r
 
 ## batch 50 (the captain's Siegebreaker .50, o.wave = {r, core, k, fl, max, hr}): the air the round drags tears into every foe
 ## within r of its line (once each, at most max a shot): k of the round's damage at the line (x0.4 at the edge), thrown aside fl m;
 ## a killing share outside the core throws the foe away like a hammer home run (at most hr a shot)
 func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
-	var W: Dictionary = p.wave; var sx: float = p.x - ox; var sz: float = p.z - oz; var L := KsU.hyp(sx, sz)
+	var W: Dictionary = p.wave; var sx: float = p.x - ox; var sz: float = p.z - oz; var py: float = p.y
+	var g1 := py - KsU.ground_y(p.x, p.z)
+	if g1 < 0.0:   # this step ends in the ground: the air is torn only as far as that
+		var g0 := oy - KsU.ground_y(ox, oz); var f := clampf(g0 / maxf(1e-6, g0 - g1), 0.0, 1.0); sx *= f; sz *= f; py = lerpf(oy, py, f)
+	var L := KsU.hyp(sx, sz)
 	if L < 1e-4: return
 	var ux: float = sx / L; var uz: float = sz / L; var R := float(W.r)
 	W.run += L; W.ring_d -= L
@@ -799,14 +817,14 @@ func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
 		KsU.fx(&"beam_ring", [p.x, p.y, p.z, p.x + p.vx * k, p.y + p.vy * k, p.z + p.vz * k, 0.24, [0.3, 1.5, 2.0], {"speed": 3.2, "grow": 5, "w": 0.026}])
 	if W.n >= int(W.max): return
 	var E := enemies(); var cap: Variant = KsU.node("Captain"); var art: Variant = cap.get("art") if cap else null
-	for e in near((ox + p.x) / 2, (oz + p.z) / 2, L / 2 + R + 3):
+	for e in near(ox + sx / 2, oz + sz / 2, L / 2 + R + 3):
 		if W.n >= int(W.max): break
 		if not KsU.alive(e) or KsU.g(e, &"kite", false) or KsU.f(e, &"fl_t") > 0 or KsU.g(e, &"untargetable", false) or p.wave_hit.has(e): continue
 		var rx: float = e.x - ox; var rz: float = e.z - oz; var t: float = rx * ux + rz * uz
 		if t < -1 or t > L + 1: continue
 		var lat: float = -rx * uz + rz * ux; var d := maxf(0, absf(lat) - KsU.rad(e))
 		if d > R: continue
-		var hy: float = oy + (p.y - oy) * clampf(t / L, 0, 1); var top: float = e.y + KsU.center(e) * 2
+		var hy: float = oy + (py - oy) * clampf(t / L, 0, 1); var top: float = e.y + KsU.center(e) * 2
 		if hy > top + R * 0.6 or hy < e.y - R * 0.6: continue
 		p.wave_hit[e] = true; W.n += 1
 		var f := 1 - 0.6 * d / R; var dmg: float = p.dmg * float(W.k) * f; var sg := 1.0 if lat >= 0 else -1.0
@@ -879,7 +897,7 @@ func hit_enemy(p: Object, e: Variant, hx: float, hy: float, hz: float) -> float:
 	if st.get("knock") or p.fx.get("knockOnHit"): knock(e, float(st.get("knock", 0)) * (1.5 if p.manual else 1.0))
 	if p.pierce >= 50 and p.homing <= 0:
 		p.vy = 0; var l := maxf(1e-6, KsU.hyp(p.vx, p.vz)); p.vx = p.vx / l * p.speed; p.vz = p.vz / l * p.speed
-	p.pierce -= 1
+	if not (p.pierce == THROUGH and p.manual and p.kind == "bullet"): p.pierce -= 1
 	if p.pierce <= 0:
 		if p.end_blast: end_blast(p)
 		p.alive = false
