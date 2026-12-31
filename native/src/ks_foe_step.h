@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <vector>
 #include "ks_rec.h"
+#include "ks_world.h"
 
 namespace godot {
 
@@ -30,6 +31,8 @@ class KsFoeStep : public RefCounted {
 	double road(int k);
 	double kf(int k, const KsKey &n) const;
 	bool kb(int k, const KsKey &n) const;
+	KsWorld gw; PackedFloat64Array lay;   // the land of the last step, the asking tower's mount (find)
+	bool lays(int k, const double *L);
 	std::vector<double> g_rad;
 	std::vector<std::vector<int>> g_cell;
 	std::vector<int> g_used;
@@ -55,6 +58,7 @@ public:
 	void grid_build(const Array &mv);
 	Array in_radius(double x, double z, double r);
 	Array firsts(double x, double z, double rng, int k, bool detect, const Dictionary &exclude);
+	Array nearest_n(double x, double z, double r, int n, const Variant &exclude, bool detect);
 	Variant find(double x, double z, double rng, const String &mode, const Dictionary &opts);
 	void render_units(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool held, double now, Object *cap_unit, double sword_sc, const Dictionary &gait, Object *units);
 	void render(const Array &list, const Dictionary &kinds, Object *view, double lod_k, bool cam_on, bool bosses_draw, Object *enemies);

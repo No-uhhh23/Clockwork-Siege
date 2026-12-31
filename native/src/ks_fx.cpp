@@ -23,7 +23,8 @@ void KsFx::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_" #N), &KsFx::get_##N); \
 	ClassDB::bind_method(D_METHOD("set_" #N, "v"), &KsFx::set_##N); \
 	ADD_PROPERTY(PropertyInfo(T, #N), "set_" #N, "get_" #N)
-	P_(Variant::FLOAT, now); P_(Variant::FLOAT, k); P_(Variant::INT, pri); P_(Variant::INT, lights_cap);
+	P_(Variant::FLOAT, now); P_(Variant::FLOAT, k); P_(Variant::INT, pri); P_(Variant::INT, lights_cap); P_(Variant::VECTOR3, eye);
+	ClassDB::bind_method(D_METHOD("blast", "x", "y", "z", "r", "kind", "heap", "dust"), &KsFx::blast);
 	ClassDB::bind_method(D_METHOD("pool", "rid", "cap", "thin"), &KsFx::pool);
 	ClassDB::bind_method(D_METHOD("set_thin", "id", "on"), &KsFx::set_thin);
 	ClassDB::bind_method(D_METHOD("live", "id"), &KsFx::live);
@@ -194,8 +195,127 @@ void KsFx::lick(double x, double y, double z, double s, double life, double kk, 
 			{ 1.25 * kk, 0.92 * kk, 0.62 * kk }, 0.72, { 0.85 * kk, 0.26 * kk, 0.07 * kk }, -2.4, 1.3, 0, (d - 0.5) * 0.3, (e - 0.5) * 0.7, 0.14, double(t));
 }
 
-// Combat._trail
-bool KsFx::trail(const String &kind, double x, double y, double z, double vx, double vy, double vz, double scl) {
+// ---------- blasts (FX.explosion for "fire", "blast", "magic" and "void") ----------
+// A blast drawn whole is FX.explosion's, puff for puff. One is worth its fifty particles; the racks of a Hornet Nest set off two hundred a second,
+// and then they filled the smoke pool (4000 soft puffs, each blended over the last), hid each other and took the frame rate with them. So only
+// FULL a second are drawn whole, MID more with a third of the particles, each larger, and the rest are a burst of fire and one puff of smoke.
+// One tower's blasts, a cannon's, his own (pri) and the great ones (r >= 3) never notice.
+void KsFx::puff(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, const KsCol &c, double a, const KsCol &c2, double grav, double drag, double turn, double fade_in) {
+	const double r = rnd(), t = rnd();
+	put(ALPHA, x, y, z, vx, vy, vz, life, s0, s1, c, a, c2, grav, drag, 0, r * 6, (t - 0.5) * turn, fade_in);
+}
+void KsFx::fireball(double x, double y, double z, double r, const KsCol &hot, const KsCol &cold, double n, double life, double big) {
+	const int m = std::max<int>(1, int(roundi(n * std::max(0.5, k))));
+	for (int i = 0; i < m; i++) {
+		const double a = i * 2.4 + rnd(), d = std::sqrt((i + 0.3) / n) * r * 0.45, kk = (0.8 + rnd() * 0.4) * big, ca = std::cos(a), sa = std::sin(a), h = rnd(), v = rnd(), l = rnd();
+		puff(x + ca * d, y + r * (0.1 + 0.25 * h), z + sa * d, ca * r * 1.1, r * (0.35 + v * 0.6) + 0.4, sa * r * 1.1, life * (0.75 + l * 0.4), r * 0.45 * kk, r * 1.05 * kk, hot, 0.72, cold, -0.5, 2.6, 1.4, 0.03);
+	}
+}
+void KsFx::sparks(double x, double y, double z, int n, double speed, const KsCol &c, double life, double size) {
+	for (int i = 0; i < n; i++) {
+		const double a = rnd() * TAU_, e = (rnd() - 0.2) * 1.4, sp = speed * (0.4 + rnd() * 0.8), l = rnd(), ce = std::cos(e);
+		put(SPK, x, y, z, std::cos(a) * ce * sp, std::sin(e) * sp + 0.4 * speed, std::sin(a) * ce * sp, life * (0.6 + l * 0.6), size, size * 0.4, c, 1, c, 14, 1.2, 0.06);
+	}
+}
+void KsFx::smoke(double x, double y, double z, int n, double size, const KsCol &c, double a, double life, double rise) {
+	for (int i = 0; i < n; i++) {
+		const double px = rnd(), py = rnd(), pz = rnd(), vx = rnd(), vy = rnd(), vz = rnd(), l = rnd(), g = rnd();
+		puff(x + (px - 0.5) * size * 0.6, y + py * size * 0.3, z + (pz - 0.5) * size * 0.6, (vx - 0.5) * 1.2, rise * (0.5 + vy), (vz - 0.5) * 1.2, life * (0.7 + l * 0.6), size * 0.6, size * (1.4 + g), c, a * 0.72, c, -0.3, 1.2, 1.5, 0.12);
+	}
+}
+void KsFx::glow(double x, double y, double z, double size, const KsCol &c, double life, bool lit) {
+	if (lit) lightc(x, y, z, 1.8 + size * 1.25, c, std::max(0.1, std::min(0.6, life)), 1);
+	const double s = std::min(3.2, 0.35 + size * 0.34), r = rnd(), t = rnd();
+	if (size > 0.3) put(STAR, x, y, z, 0, 0, 0, std::min(0.26, life), s, s * 0.25, c, 1, c, 0, 0, 0, r * 1.57, (t - 0.5) * 3);
+}
+void KsFx::ring(double x, double y, double z, double r, const KsCol &c, double life) { put(FLAT, x, y, z, 0, 0, 0, life, r * 0.3, r * 2.0, c, 0.7, c); }
+
+int KsFx::blast(double x, double y, double z, double r, int kind, int heap, const Array &dust) {
+	const double FULL = 14, FULL_MAX = 8, MID = 36, MID_MAX = 12;
+	const double dt = std::max(0.0, now - tk_t); tk_t = now;
+	tk_full = std::min(FULL_MAX, tk_full + dt * FULL); tk_mid = std::min(MID_MAX, tk_mid + dt * MID);
+	const double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d2 = dx * dx + dy * dy + dz * dz;
+	int lv = 0;
+	if (pri || (r >= 3.0 && tk_full > -4.0)) lv = 2;   // (a great one takes its turn from the small)
+	else if (tk_full >= 1.0 && d2 < 110.0 * 110.0) lv = 2;
+	else if (r >= 3.0 || (tk_mid >= 1.0 && d2 < 170.0 * 170.0)) lv = 1;
+	if (!pri) { if (lv == 2) tk_full -= 1.0; else if (lv == 1) tk_mid = std::max(-4.0, tk_mid - 1.0); }
+	const double share = lv == 2 ? 1.0 : lv == 1 ? 0.36 : 0.2, big = lv == 2 ? 1.0 : lv == 1 ? 1.3 : 1.4;
+	auto few = [&](double n) { return std::max<int>(1, int(roundi(n * share))); };
+	if (kind == 1) {
+		const KsCol c = { 0.8, 2.0, 3.2 };
+		glow(x, y + 0.3, z, r * 2, { 1.0, 2.4, 3.6 }, 0.18, lv > 0);
+		fireball(x, y, z, r, { 0.9, 2.8, 5.0 }, { 0.10, 0.24, 0.42 }, few(std::min(6.0, 2 + r)), 0.7, big);
+		sparks(x, y + 0.3, z, few(std::floor(std::min(30.0, 8 + r * 5))), 5 + r * 2, { 1.2, 2.6, 4 }, 0.5, 0.08);
+		if (lv) ring(x, y + 0.15, z, r, c, 0.4);
+		return lv;
+	}
+	if (kind == 2) {
+		const int m = few(std::floor(std::min(16.0, 5 + r * 4)));
+		for (int i = 0; i < m; i++) {
+			const double a = rnd() * TAU_, rr = r * (0.7 + rnd() * 0.5), h = 0.2 + rnd() * 1.2, ca = std::cos(a), sa = std::sin(a);
+			put(SPK, x + ca * rr, y + h, z + sa * rr, -ca * rr * 5, -h * 3, -sa * rr * 5, 0.19, 0.13, 0.04, { 1.7, 0.4, 3.2 }, 1, { 0.8, 0.1, 1.6 }, 0, 0, 0.06);
+		}
+		fireball(x, y, z, r * 0.8, { 2.4, 0.4, 4.4 }, { 0.07, 0.015, 0.13 }, few(std::min(6.0, 2 + r)), 0.7, big);
+		if (lv) lightc(x, y + 0.6, z, r * 2 + 1, { 1.6, 0.4, 3 }, 0.16, 1);
+		const KsCol c = { 1.7, 0.6, 3.2 };
+		put(STAR, x, y + 0.6, z, 0, 0, 0, 0.14, 0.5 + r * 0.5, 0.1, c, 1, c);
+		if (lv) ring(x, y + 0.12, z, r * 0.9, { 1.2, 0.25, 2.5 }, 0.28);
+		return lv;
+	}
+	glow(x, y + 0.3, z, r * 1.3, { 2.6, 1.5, 0.6 }, 0.09, lv > 0);
+	fireball(x, y, z, r, { 4.2, 1.35, 0.2 }, { 0.17, 0.15, 0.14 }, few(roundi(std::min(10.0, 4 + r * 1.6))), 0.95 + r * 0.06, big);
+	// FX.fire(x, y + 0.2, z, n, r * 0.6, 0.6)
+	int n = few(std::floor(std::min(12.0, 4 + r * 2)));
+	if (P[FLAME].cap - live(FLAME) < 40) n = std::min(n, 1);
+	const double fs = r * 0.6 * big;
+	for (int i = 0; i < n; i++) {
+		const double a = rnd(), b = rnd(), c = rnd(), d = rnd(), e = rnd();
+		lick(x + (a - 0.5) * fs * 0.9, y + 0.2 + b * fs * 0.2, z + (c - 0.5) * fs * 0.9, fs * (0.8 + d * 0.55), 0.6 * (0.6 + e * 0.55), 1, 0, 0, 0);
+	}
+	if (lv == 2) {
+		const double yy = y + 0.2;
+		for (int i = 0; i < (n + 4) / 5; i++) {
+			const double a = rnd(), b = rnd(), vx = rnd(), vy = rnd(), vz = rnd(), l = rnd();
+			put(SPK, x + (a - 0.5) * fs, yy + fs * 0.3, z + (b - 0.5) * fs, (vx - 0.5) * 1.6, 1.6 + vy * 2.4, (vz - 0.5) * 1.6, 0.7 + l * 0.7, 0.07, 0.03, { 2.4, 1.0, 0.25 }, 1, { 1.2, 0.2, 0.03 }, -0.4, 0.9, 0.03);
+		}
+		for (int i = 0; i < (n + 5) / 6; i++) {
+			const double a = rnd(), b = rnd(), c = rnd(), vx = rnd(), vy = rnd(), vz = rnd();
+			puff(x + (a - 0.5) * fs * 0.6, yy + fs * (0.7 + b * 0.4), z + (c - 0.5) * fs * 0.6, (vx - 0.5) * 0.6, 0.9 + vy * 0.8, (vz - 0.5) * 0.6, 0.6 * 2.4 + 0.4, fs * 0.45, fs * 1.5, { 0.13, 0.115, 0.105 }, 0.32, { 0.2, 0.19, 0.18 }, -0.3, 0.9, 0.8, 0.35);
+		}
+	}
+	sparks(x, y + 0.3, z, few(std::floor(std::min(40.0, 8 + r * 6))), 6 + r * 2, { 4, 2.2, 0.8 }, 0.6, 0.09);
+	if (heap < 3 && lv) {   // the front it pushes over the ground: a low skirt of dust
+		const KsCol G = col3(dust); const double m0 = std::min(12.0, 4 + r * 2); const int m = few(m0); const double w = lv == 2 ? 1.0 : 1.7;
+		for (int q = 0; q < m; q++) {
+			const double a = (q + rnd()) / m * TAU_, v = r * (2.2 + rnd()), ca = std::cos(a), sa = std::sin(a), vy = rnd(), l = rnd();
+			puff(x + ca * r * 0.3, y + 0.15, z + sa * r * 0.3, ca * v, 0.5 + vy * 0.5, sa * v, 0.7 + l * 0.4, r * 0.2 * w, r * 0.55 * w, G, 0.34, G, -0.1, 3.2, 1.0, 0.05);
+		}
+	}
+	smoke(x, y + 0.4, z, few(roundi(std::min(11.0, 3 + r * 1.6) / (1 + heap * 0.8))), r * 0.52 * big, { 0.27, 0.25, 0.24 }, 0.46 / (1 + 0.35 * heap), (1.25 + r * 0.1) / (1 + 0.1 * heap), 1.2);
+	if (lv) ring(x, y + 0.15, z, r, { 3, 1.6, 0.6 }, 0.38);
+	return lv;
+}
+
+// A rocket's or a smoking shell's tail costs two particles every step it flies. A few dozen rockets keep theirs whole; past MANY in the air those farther
+// than NEAR leave a puff every second or third step, larger, and a streak of fire instead of a row of sparks (no gaps)
+double KsFx::trail_gap(const String &kind, double x, double y, double z) const {
+	const int64_t MANY = 40; const double NEAR2 = 26.0 * 26.0;
+	if (flying <= MANY || (kind != "rocket" && kind != "smoke")) return 0.03;
+	const double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d2 = dx * dx + dy * dy + dz * dz;
+	if (d2 < NEAR2 && flying < 160) return 0.03;
+	return flying > 120 || d2 > 70.0 * 70.0 ? 0.095 : 0.062;
+}
+
+// Combat._trail. gap > 0.04: a thinned one (trail_gap), ttl = how long the shot has flown
+bool KsFx::trail(const String &kind, double x, double y, double z, double vx, double vy, double vz, double scl, double ttl, double gap) {
+	if (gap > 0.04 && (kind == "rocket" || kind == "smoke")) {
+		const bool rk = kind == "rocket"; const double r = rnd(), w = gap > 0.08 ? 1.75 : 1.4;
+		if (rk) { const double b = std::min(gap + 0.012, ttl), sp = std::sqrt(vx * vx + vy * vy + vz * vz); sega(RIB, x - vx * b, y - vy * b, z - vz * b, x - vx * 0.012, y - vy * 0.012, z - vz * 0.012, 0.075, 0.075, { 3.2, 1.2, 0.3 }, 0.16, 0.8, 0.8, 0, std::max(0.0, ttl - b) * sp, 0, -std::max(b, 1e-4), 0); }
+		const KsCol c = rk ? KsCol{ 0.55, 0.53, 0.5 } : KsCol{ 0.5, 0.48, 0.46 };
+		put(ALPHA, x, y, z, 0, 0.35, 0, 0.75, 0.14 * w, 0.55 * w, c, rk ? 0.3 : 0.35, c, 0, 1, 0, r * 6, 1);
+		return true;
+	}
 	auto mote = [&](double ax, double ay, double az, double life, double s0, double s1, KsCol c, double a) { put(ADD, x, y, z, ax, ay, az, life, s0, s1, c, a, c); };
 	if (kind == "fire") {
 		const double sz = 0.5 * scl, l = 0.22 + rnd() * 0.1;

@@ -721,7 +721,8 @@ func _pass3(e: Foe, dt: float, towers: Node, cap: Node) -> void:
 			if not e.alive: return
 	# heavy rams, warlords and kites attack towers and the captain
 	if (e.kite or e.boss or e.warlord or e.size == "L" or e.size == "XL" or e.size == "XXL") and towers and towers.has_method("siege_tick"):
-		towers.siege_tick(e, dt)
+		if e.siege_t > dt and not e.kite: e.siege_t -= dt   # (all siege_tick would do: a heavy horde asks it two hundred times a step)
+		else: towers.siege_tick(e, dt)
 	# grid insert
 	if _gnat: return
 	var cx := int((e.x - GRID_X0) / GRID_CS)
@@ -1036,6 +1037,7 @@ func firsts(x: float, z: float, r: float, k: int, detect: bool, exclude: Diction
 
 ## Nearest n foes (for chains).
 func nearest_n(x: float, z: float, r: float, n: int, exclude: Variant = null, detect := false) -> Array:
+	if _gnat and (exclude == null or exclude is Dictionary or exclude is Array): return _nat.nearest_n(x, z, r, n, exclude, detect)
 	var arr: Array = []
 	for e: Foe in in_radius(x, z, r):
 		if exclude != null and exclude.has(e): continue

@@ -721,11 +721,9 @@ func can_aim(e: Variant) -> bool:
 	if not bore(): return true
 	return _lays(e) if e is Foe else aim_sol(e, null, false, fire_mi()).ok
 ## aim_sol(e, null, false, fire_mi()).ok without building the answer: a search asks it of every foe that would win. Keep the two alike.
+## In play the search does it in C++ (KsFoeStep.lays, native/src/ks_foe_step.cpp) from the numbers _lay hands it: edit all three together.
 func _lays(e: Foe) -> bool:
-	if not is_same(model, _lm):
-		_lm = model; var o: Dictionary = model.out
-		_lk = float(model.tsc) * float(model.headK); _lz = float(o.get("pivotZ", 0)) * _lk
-		_lp0 = float(o.get("pitchMin", -0.6)); _lp1 = float(o.get("pitchMax", _mount().dn))
+	if not is_same(model, _lm): _lay_model()
 	var kind: String = st.get("kind", "")
 	var a := Vector3(e.x, e.y + KsU.center(e), e.z)
 	var dx := a.x - x; var dz := a.z - z; var dh := maxf(0.01, sqrt(dx * dx + dz * dz)); var b := atan2(dx, dz)
@@ -744,6 +742,19 @@ func _lays(e: Foe) -> bool:
 		pt = (asin(ey / R) if R > absf(ey) + 0.05 else 0.0) - atan2(w, u)
 	return pt >= _lp0 - 0.02 and pt <= _lp1 + 0.02
 var _lm := {}; var _lk := 1.0; var _lz := 0.0; var _lp0 := 0.0; var _lp1 := 0.0
+func _lay_model() -> void:
+	_lm = model; var o: Dictionary = model.out
+	_lk = float(model.tsc) * float(model.headK); _lz = float(o.get("pivotZ", 0)) * _lk
+	_lp0 = float(o.get("pitchMin", -0.6)); _lp1 = float(o.get("pitchMax", _mount().dn))
+## what KsFoeStep.lays reads: x, z, the muzzle's place across and up, the pivot, the least and greatest pitch, the pivot's height, 0 straight / 1 shell / 2 any
+## pitch / 3 any way at all, then shell_t's numbers
+func _lay() -> PackedFloat64Array:
+	if not bore(): return PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 1, 1, 0])
+	if not is_same(model, _lm): _lay_model()
+	var kind: String = st.get("kind", ""); var mi := fire_mi(); var ex := 0.0; var ey := 0.0; var pm: Variant = model.out.get("pitchMax")
+	if mi >= 0: var mz: Array = model.out.muzzles[mi % model.out.muzzles.size()]; ex = mz[0] * _lk; ey = mz[1] * _lk
+	return PackedFloat64Array([x, z, ex, ey, _lz, _lp0, _lp1, y - 0.32 + model.topY + model.gunYW, 2 if kind == "salvo" and fx.get("topAttack") else 1 if kind == "shell" else 0,
+		shell_tmin(st), float(st.get("speed", 30)), float(st.get("arc", 1)), NAN if pm == null else float(pm)])
 func can_aim_pt(pt: Variant) -> bool: return not bore() or aim_sol(null, pt, false, fire_mi()).ok
 func fire_mi() -> int:
 	var n: int = model.out.muzzles.size(); var k: String = st.get("kind", "")
@@ -786,12 +797,12 @@ func can_see(e: Variant) -> bool:
 
 func acquire() -> Variant:
 	var md: String = st.target if st.get("target") and mode == "first" and not mode_set else mode
-	var k: String = st.get("kind", "")
+	var k: String = st.get("kind", ""); var lay := _lay()
 	var en: Variant = KsU.combat().enemies()
 	if en and KsU.f(en, &"at_castle_n") > 0 and k != "aura" and k != "orbit":
-		var c: Variant = KsU.combat().find(x, z, range_() * CASTLE_COVER, "first", {"detect": true, "ground": st.get("ground", false), "min_r": st.get("minR", 0), "inner": true, "aim": self})
+		var c: Variant = KsU.combat().find(x, z, range_() * CASTLE_COVER, "first", {"detect": true, "ground": st.get("ground", false), "min_r": st.get("minR", 0), "inner": true, "aim": self, "lay": lay})
 		if c != null: return c
-	var t: Variant = KsU.combat().find(x, z, range_(), md, {"detect": st.get("detect", false), "ground": st.get("ground", false), "min_r": st.get("minR", 0), "aim": self})
+	var t: Variant = KsU.combat().find(x, z, range_(), md, {"detect": st.get("detect", false), "ground": st.get("ground", false), "min_r": st.get("minR", 0), "aim": self, "lay": lay})
 	# the aim filter lives on the Enemies side (find opts.aim); if it doesn't apply it, re-check here
 	if t != null and not can_aim(t): return null
 	return t
@@ -972,10 +983,14 @@ func shoot(kind: String, a: Vector3, speed: float, dmg: float, o: Dictionary = {
 			else: KsHitFx.fizzle(kind, p.x, p.y, p.z))
 	return p
 
+var _re_t: Variant = null; var _re_at := -9.0
 func launch_rocket(t: Variant, pt: Variant) -> void:
 	var dmg := float(st.dmg) * dmg_mul()
 	if t == null and pt == null: t = acquire(); if t == null: return
-	if t != null and not KsU.alive(t): t = acquire()
+	if t != null and not KsU.alive(t):   # its foe is gone: the rack's next ones follow it to the new one (a search for every rocket was a third of a salvo's cost)
+		var now := KsU.combat().sim_t as float
+		if not KsU.alive(_re_t) or now - _re_at > 0.15 or now < _re_at: _re_t = acquire(); _re_at = now
+		t = _re_t
 	if t == null and pt == null: return
 	var a: Vector3 = _v(pt) if pt != null else KsU.combat().aim_at(t)
 	var p: Object = KsU.combat().fire({"kind": "rocket", "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x + (randf() - 0.5) * 2, "ty": a.y + 2 + randf() * 2, "tz": a.z + (randf() - 0.5) * 2, "target": t,
@@ -1482,7 +1497,7 @@ func update_streams(dt: float, manual: bool) -> void:
 			if tg == null:
 				var ex := {}
 				for s in stream_t: if s != null: ex[s] = true
-				tg = KsU.combat().find(x, z, range_(), "close" if i % 2 else mode, {"detect": st.get("detect", false), "exclude": ex, "aim": self})
+				tg = KsU.combat().find(x, z, range_(), "close" if i % 2 else mode, {"detect": st.get("detect", false), "exclude": ex, "aim": self, "lay": _lay()})
 				if tg == null: tg = target
 			if tg == null: continue
 			stream_t[i] = tg

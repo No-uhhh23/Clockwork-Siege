@@ -183,6 +183,7 @@ func clear() -> void:
 
 func update(dt: float) -> void:
 	now += dt
+	if _nf: _nf.eye = _cam_pos()
 	var W := _sys("World"); var sl = W.get("sun") if W else null   # the smoke is lit from the sun's side
 	if sl is Node3D and is_instance_valid(sl) and sl.is_inside_tree():
 		var sd: Vector3 = sl.global_basis.z
@@ -568,27 +569,42 @@ func _dust() -> Array:
 	var g := _sys("Ground"); var c: Array = g.dirt() if g and g.has_method("dirt") else [0.1, 0.08, 0.06]
 	return [minf(0.8, c[0] * 3.2 + 0.05), minf(0.8, c[1] * 3.2 + 0.05), minf(0.8, c[2] * 3.2 + 0.05)]
 
+## batch 47: a barrage on one spot doesn't pile its smoke into a wall: how many blasts went off round here in the last 1.3 s (this one is noted too)
+func _heap(x: float, z: float, r: float) -> int:
+	var n := 0; var m := (5.0 + r) * (5.0 + r); var i := _smk.size() - 1
+	while i >= 0:
+		var L: Vector3 = _smk[i]
+		if now - L.z > 1.3 or L.z > now: _smk.remove_at(i)
+		elif (L.x - x) * (L.x - x) + (L.y - z) * (L.y - z) < m: n += 1
+		i -= 1
+	_smk.append(Vector3(x, z, now))
+	if _smk.size() > 48: _smk.remove_at(0)   # bounded: with the FX clock held (sims step no FX) it grew forever, ~1 ms an explosion
+	return n
+
+## In play KsFx.blast draws the common kinds: the same particles while there are few blasts, fewer and larger ones when dozens go off a second
+## (the racks of a Hornet Nest). What follows is its reference and draws frost. blast_lv = how whole the last one was: 2, 1 or 0 (Ground.blast)
+var native_blast := true
+var blast_lv := 2
+const BLAST := {"fire": 0, "blast": 0, "magic": 1, "void": 2}
 func explosion(x: float, y: float, z: float, r: float, kind := "fire") -> void:
 	var big := r > 3
+	blast_lv = 2
+	if _nf and native_blast and BLAST.has(kind):
+		var b: int = BLAST[kind]
+		blast_lv = _nf.blast(x, y, z, r, b, _heap(x, z, r) if b == 0 else 0, _dust())
+		if big: _shake_at(minf(1.0, r * 0.1), x, z)
+		return
 	if kind == "fire" or kind == "blast":
 		glow(x, y + 0.3, z, r * 1.3, [2.6, 1.5, 0.6], 0.09)   # batch 24: a short flash, the fire itself is flames
 		_fireball(x, y, z, r, [4.2, 1.35, 0.2], [0.17, 0.15, 0.14], roundi(minf(10, 4 + r * 1.6)), 0.95 + r * 0.06)
 		fire(x, y + 0.2, z, int(minf(12, 4 + r * 2)), r * 0.6, 0.6)
 		sparks(x, y + 0.3, z, int(minf(40, 8 + r * 6)), 6 + r * 2, [4, 2.2, 0.8], 0.6, 0.09)
-		var n := 0   # batch 47: a barrage on one spot doesn't pile its smoke into a wall
-		var i := _smk.size() - 1
-		while i >= 0:
-			var L: Array = _smk[i]
-			if now - L[2] > 1.3 or L[2] > now: _smk.remove_at(i)
-			elif Vector2(L[0] - x, L[1] - z).length() < 5 + r: n += 1
-			i -= 1
-		_smk.append([x, z, now])
+		var n := _heap(x, z, r)
 		if n < 3:   # the front it pushes over the ground: a low skirt of dust
 			var G: Array = _dust()
 			for q in roundi(minf(12, 4 + r * 2)):
 				var a := (q + randf()) / minf(12, 4 + r * 2) * TAU; var v := r * (2.2 + randf())
 				alpha.add(x + cos(a) * r * 0.3, y + 0.15, z + sin(a) * r * 0.3, cos(a) * v, 0.5 + randf() * 0.5, sin(a) * v, 0.7 + randf() * 0.4, r * 0.2, r * 0.55, G, 0.34, null, -0.1, 3.2, 0, randf() * 6, randf() - 0.5, 0.05)
-		if _smk.size() > 48: _smk.remove_at(0)   # bounded: with the FX clock held (sims step no FX) it grew forever, ~1 ms an explosion
 		smoke(x, y + 0.4, z, maxi(1, roundi(minf(11, 3 + r * 1.6) / (1 + n * 0.8))), r * 0.52, [0.27, 0.25, 0.24], 0.46 / (1 + 0.35 * n), (1.25 + r * 0.1) / (1 + 0.1 * n))
 		ring(x, y + 0.15, z, r, [3, 1.6, 0.6], 0.38)
 	elif kind == "magic":
