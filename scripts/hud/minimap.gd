@@ -113,11 +113,13 @@ func _gui_input(ev: InputEvent) -> void:
 
 ## the strategic map: Hud asks every frame, it is drawn HZ times a second (V6.2 drew it 12 times a second)
 const HZ := 30.0
+const HORDE := 160   # with more foes than this on the field: half as often (it is the dearest picture on the screen then)
+var _many := 0
 var _mt := 0.0
 var _glow_dt := 0.0
 func tick(dt: float) -> void:
 	_mt -= dt; _glow_dt += dt
-	if _mt <= 0.0: _mt = maxf(_mt + 1.0 / HZ, 0.0); queue_redraw()
+	if _mt <= 0.0: _mt = maxf(_mt + (1.0 / HZ if _many < HORDE else 2.0 / HZ), 0.0); queue_redraw()
 
 func _process(dt: float) -> void:
 	if not radar or not is_visible_in_tree(): return
@@ -219,6 +221,7 @@ var _big: Array = []
 var _hunting := false
 
 func _scan(c: Vector2, sc: float) -> void:
+	_many = Nb.v("Enemies", "list", []).size()
 	_cell_of.clear(); _cn.clear(); _cx.clear(); _cz.clear(); _cl.clear(); _big.clear()
 	_raw.fill(0)
 	var Th: Variant = Nb.v("Game", "threat")

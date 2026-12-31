@@ -16,8 +16,8 @@ const EVERY := 5          # waves 4, 9, 14 ...: the one before a warlord's (19 a
 const FIRST := 9          # in the first realm
 const WARN := 3.0         # s between the horn and the first of them
 const HOLD := 105.0       # s of his own killing power that one swarm's life is worth, at k = 1
-const MOST := 560         # foes on the field, about
-const N := [150, 480, 12.0]   # one swarm: in wave 9, and from wave 40 on; a realm further counts as so many waves. His power sets their life, never their number
+const MOST := 500         # foes on the field, about
+const N := [150, 450, 12.0]   # one swarm: in wave 9, and from wave 40 on; a realm further counts as so many waves. His power sets their life, never their number
 const AS := 0.55          # they are worth (gold, XP, blows at the wall) what so big a part of them was before Dec 31, when Noah asked for more: the rest is only number
 const ALONE := 0.25        # crowd() of the better towers that strike one foe a shot
 const CROWD := [0.07, 0.1]   # crowd(): for each m of blast squared, for each foe a chain leaps to

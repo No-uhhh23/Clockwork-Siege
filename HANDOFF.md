@@ -1653,6 +1653,27 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   (credit() is the largest single piece).
 - Parity runs: surge_fx_profile now seeds before start_battle. The first wave used to be drawn unseeded and gave 1 of 4 checksums at random.
 
+## 500 foes and the heavy towers (thread "Run 500 enemies above 80 fps", Dec 31, 2026)
+Noah: "the game lags when too many enemies are out currently, and when certain towers are present like the cannon tower that shoots a bunch of seeking missiles."
+- **What it was.** (1) Every rocket drew a whole explosion (about 50 particles, 22 of them big soft smoke) and a puff every step: ten Hornet Nests set off ~200 a second,
+  filled the smoke pool and covered the screen many times over. (2) A cannon whose foes are all under its barrel asked `can_aim` of every foe on the field, up to 20 ms
+  a search. (3) A late frame owed 2-3 battle steps, which made the next one later still.
+- **Blasts: `KsFx.blast`** (native/src/ks_fx.cpp; `FX.explosion` is its reference and still draws frost). The first ones of a second (FULL 14 a second, 8 saved up)
+  are drawn whole, the next (MID 36) with a third of the particles, each larger, the rest as one burst of fire and one puff. His own (`FX.pri`) are always whole, great
+  ones (r >= 3) whole or middling, never small. So one cannon, or a few, look exactly as before. `FX.blast_lv` (2 / 1 / 0) tells `Ground.blast` how much to leave on the ground.
+- **Trails: `KsFx.trail_gap`**: with more than 40 shots in the air the far rockets and smoking shells puff every 2nd-3rd step, larger, with a short streak of fire
+  between (no gaps). His own shots have other trail kinds and never change.
+- **Aim: `KsFoeStep.lays`** is `Tower._lays` in C++, from the numbers `Tower._lay()` gives the search (find opts.lay). Edit the three together. `tests/aim_search_test.gd`.
+- **Also in C++**: `Enemies.nearest_n`, a splash that only hurts (`KsShots.splash_hurt`), wards / mantlets / shells in `KsShots.hurt`, the big foes looked up once a step.
+- **Salvo**: rockets whose foe has died share one new search for 0.15 s (`Tower._re_t`).
+- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3. Under 30 frames a second the clock slows instead of piling up steps. With another player the old limit stays: two clocks must keep together.
+- The minimap draws 15 times a second instead of 30 with more than 160 foes.
+- **Battles are the same**: `tools/perf/parity.sh`, 300 steps, every step equal, with blasts, trails and the salvo's shared search switched off in both copies
+  (effects and battle share one stream of random numbers; the shared search is the one thing that can change a battle).
+- **Measured** (cloud, one busy machine, old and new side by side, 500 foes, ten towers, `tests/surge_frames.gd --hp=10 --towers=...`; p95 in ms): ten Hornet Nests 125 -> 44,
+  all four rocket towers 29 -> 22, great cannons 54 -> 25, fire and time 41 -> 34, a mixed field 31 -> 29, a mixed field of 600 66 -> 38. Never timed on a real card.
+- Tools: `tests/blast_look.gd` (the same battle in pictures), `surge_frames.gd --towers=a,b --hp=10`.
+
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 
 - `tests/hitch_test.gd -- [--realm] [--waves=1,5,10] [--secs] [--ms=4] [--draw=N] [--warm]`: one-off spikes (surge_profile = steady cost). Plays the
@@ -2078,7 +2099,7 @@ A sweep for words in `data/*.json` that no script reads, and for calls to system
 Noah: "I played for almost an hour and never felt like I was really in danger ... it doesn't mean the castle needs to be broken in more ... swarms that almost overwhelm you
 and make you pull out the best tower's overcharge". Measured before: in whole waves 22-24 and 32-34 the captain lost 0-2% of his health, because foes walk past him.
 - `scripts/game/swarm.gd` (`Game.swarm`, stepped by `Battle.step`: `pre()` before the foes, `step()` after). All numbers are constants at its top.
-- **Bigger since Dec 31** (Noah: "it feels like enemies don't swarm in as big of numbers as they could"): 150 in wave 9 rising to 480 from wave 40 (`N`; a realm counts as 12 waves), about 560 on the field
+- **Bigger since Dec 31** (Noah: "it feels like enemies don't swarm in as big of numbers as they could"): 150 in wave 9 rising to 450 from wave 40 (`N`; a realm counts as 12 waves), about 500 on the field
   (`MOST`), from two sides once he has seen the first. His power sets their life (`hp_k`), never their number, and each is worth `AS` of what it was (gold, XP, blows at the wall, by `lk`), so the
   danger stays as measured below. Lean hordes (weak machines) still halve the number.
 - **On the stronger magic and cannon towers** (Dec 31): `power()` multiplies each tower's paper strength by `crowd()`: more for blast, chain, field and orbit (they hit many at once), `ALONE` 0.25

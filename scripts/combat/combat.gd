@@ -456,7 +456,8 @@ const SIGHT_STEP := 12.0   # metres of ground looked at in one go
 ## his shots' next step against the bodies near it, nearest first (before the common step, which skips a foe already struck)
 func hand_sweep(dt: float) -> void:
 	var mine: Array = []; var box := AABB()
-	for p in projs:
+	var ns := _shots_nat()
+	for p in (projs if ns == null else ns.manuals()):   # (only his own: hundreds of others may be in the air)
 		if not p.manual or not p.alive or p.stuck_t > 0 or p.life <= dt or p.top_attack: continue
 		if p.shell and not p.fx.get("rocketBoom", false): continue   # a rocket bursts on what it meets; lobbed shells come down where they were sent
 		var o := Vector3(p.x, p.y, p.z); var v := Vector3(p.vx, p.vy - 0.5 * p.grav * dt, p.vz) * dt
@@ -1011,12 +1012,19 @@ func _bloom(at: Vector3, rad: float, center: float, max_hp: float, t: Variant) -
 		if nx.size(): fire({"kind": "blood", "x": at.x, "y": at.y + 1.0, "z": at.z, "target": nx[0], "speed": 26.0, "homing": 10.0, "dmg": base * 2, "dtype": "magic", "src": t, "st": {"bleed": t.st.get("bleed")}, "trail": "blood", "range": 14.0})
 	KsU.sfx("bloom", {"x": at.x, "z": at.z})
 
+const ST_FX := ["burn", "slow", "bleed", "rot", "mark", "stun", "zap", "seal", "knock"]   # apply_effects' keys, in a tower's st and in its fx
+const FX_FX := ["burn", "poison", "exorcise", "charm"]
 ## p: a Proj or a dictionary with splash, dmg, dtype, src, st, fx, splash_frac, ground, kind
 func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
 	var r := float(KsU.g(p, &"splash", 0.0)); var dmg := float(KsU.g(p, &"dmg", 0.0)) * float(KsU.g(p, &"splash_frac", 1.0))
 	var st: Dictionary = KsU.g(p, &"st", {}); var fxd: Dictionary = KsU.g(p, &"fx", {}); var src: Variant = KsU.g(p, &"src")
 	var dtype: String = KsU.g(p, &"dtype", "blast"); var gnd: bool = KsU.g(p, &"ground", false)
-	for e in near(x, z, r):
+	var more := false   # does it do anything but hurt? (what apply_effects and the knock below look for)
+	for k in ST_FX: if st.get(k): more = true; break
+	if not more and st.size():
+		for k in FX_FX: if fxd.get(k): more = true; break
+	if not more and KsNet.co == null and _ns and E and "_hurt" in E and E._hurt == _ns and src is Tower: _ns.splash_hurt(near(x, z, r), direct, x, z, r, dmg, dtype, src, st.get("shred", 0), gnd)
+	else: for e in near(x, z, r):
 		if e == direct or (gnd and KsU.g(e, &"kite", false)): continue
 		var f := 1 - 0.5 * (KsU.hyp(e.x - x, e.z - z) / (r + 0.01))
 		damage(e, dmg * f, dtype, src, {"shred": st.get("shred", 0)})
@@ -1026,7 +1034,9 @@ func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
 		if KsU.g(p, &"kind", "") != "bullet" and KsU.spend(0.5): KsU.fx(&"smoke", [x, y, z, 2, 0.35, [0.6, 0.55, 0.48], 0.4, 0.45, 0.5])
 		return
 	var kind := "fire" if dtype == "fire" or fxd.get("fireBoom") else "void" if KsU.g(p, &"kind", "") == "void" else "magic" if dtype == "magic" else "blast"
-	KsU.fx(&"explosion", [x, y, z, r, kind]); KsU.call_sys("Ground", &"blast", [x, y, z, r, kind, src])
+	KsU.fx(&"explosion", [x, y, z, r, kind])
+	var F := KsU.node("FX")
+	KsU.call_sys("Ground", &"blast", [x, y, z, r, kind, src, F.blast_lv if F and "blast_lv" in F else 2])
 	KsU.sfx("boomBig" if r > 3 else "boom", {"x": x, "z": z, "r": r})
 	Bus.emit("blast", Vector3(x, y, z), r, kind)
 

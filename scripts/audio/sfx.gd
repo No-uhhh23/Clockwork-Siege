@@ -302,8 +302,9 @@ func _flush(dt: float) -> void:
 	_ear = _ears()   # one look for the whole batch
 	for it in q:
 		var o: Dictionary = it.o
-		var k := "%s|%s%s%s|%d|%d,%d" % [it.name, o.get("k", ""), o.get("size", ""), o.get("fam", ""), 1 if o.get("possessed", false) else 0,
-			roundi(float(o.get("x", 0)) / 25.0), roundi(float(o.get("z", 0)) / 25.0)]
+		# (one number instead of a line of text: a surge asks for a hundred sounds a frame)
+		var k := Vector4i(hash(it.name), hash(o.get("k", "")) * 31 + hash(o.get("size", "")) * 17 + hash(o.get("fam", "")) + (1 if o.get("possessed", false) else 0),
+			roundi(float(o.get("x", 0)) / 25.0), roundi(float(o.get("z", 0)) / 25.0))
 		if seen.has(k):
 			seen[k].n += 1
 			stats.merged += 1
