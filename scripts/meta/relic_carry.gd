@@ -51,6 +51,7 @@ func lit() -> bool: return is_visible_in_tree() and light.is_visible_in_tree() a
 func _process(dt: float) -> void:
 	var rdt := minf(0.1, dt / maxf(Engine.time_scale, 1e-3))
 	var C := Captain; var cam: Camera3D = C.camera
+	if C.rig == null or not is_instance_valid(C.rig.root) or C.rig.skel == null: visible = false; return   # (he has left the field, to the title, and the relic goes a frame later)
 	_t += rdt; _a = fposmod(_a + SPIN * rdt, TAU)
 	var fp := 0.0
 	if C.pilot == null: fp = smoothstep(0.0, 1.0, C.arms.aimK) if not C.arms.is_melee() else 0.0

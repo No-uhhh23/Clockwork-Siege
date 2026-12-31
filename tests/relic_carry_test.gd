@@ -69,6 +69,18 @@ func _init() -> void:
 		else: ok(false, "no tower to try")
 	L.drop_carried()
 	ok(L.relics.size() == 1 and L.carried() == null, "going down he drops it")
+	# leaving for the title with a relic in hand (a script error here stopped the game: his body is gone a frame before the relic)
+	if L.relics.size(): L.pick_relic(L.relics[0])
+	for i in 10: await process_frame
+	ok(L.carried() != null, "he carries it again")
+	G.to_title()
+	for i in 20: await process_frame
+	ok(C.rig == null or L.carried() == null or not L.carry.visible, "at the title no relic hangs in the air")
+	G.dev_enter(1)
+	for i in 40: await process_frame
+	L.drop_relic(C.x + 1.0, C.z, str(L.RELIC_BY.keys()[1]))
+	for i in 30: await process_frame
+	ok(L.carried() != null and L.carry.lit(), "and in the next battle he carries one as before")
 	print("RELIC CARRY ", "PASS" if fails == 0 else "FAIL"); quit(fails)
 
 ## right above his head in every look, clear of his hat and banner, and never on the crosshair, wherever he looks
