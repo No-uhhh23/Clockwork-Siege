@@ -135,7 +135,7 @@ func _init() -> void:
 	match part:
 		"foot":
 			C.look_from_gear = false
-			for it in [["bow", 0], ["bow", 1], ["bow", 2], ["bow", 3], ["sling", 0], ["sling", 1], ["sling", 2], ["sling", 3], ["sling", 4], ["spear", 0], ["spear", 1], ["spear", 2], ["spear", 3], ["spear", 4]]:
+			for it in [["bow", 0], ["bow", 1], ["bow", 2], ["bow", 3], ["bow", 4], ["sling", 0], ["sling", 1], ["sling", 2], ["sling", 3], ["sling", 4], ["spear", 0], ["spear", 1], ["spear", 2], ["spear", 3], ["spear", 4]]:
 				var n := "%s%d" % it
 				if it[1] >= C.arms.paths()[it[0]].stages.size() or not want(n): continue
 				C.arms.set_main(C, it[0], it[1]); await fr(30)

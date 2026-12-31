@@ -248,7 +248,8 @@ func captain() -> void:
 	if Captain.gunfx and Perf.tier != "lite": Captain.gunfx.brass_ready()   # the miniguns' empty cases
 	var k: String = Captain.arms.main   # the next form of the line he carries
 	var n: int = Captain.arms.stage_idx(k) + 1
-	if Captain.arms.is_melee(k) and n < Captain.arms.paths()[k].stages.size(): model("weapons", ("evo%d" if k == "blade" else k + "%d") % n)
+	if Captain.arms.paths().has(k) and n < Captain.arms.paths()[k].stages.size():
+		model("weapons", ("evo%d" % n if k == "blade" else k + str(n)) if Captain.arms.is_melee(k) else "r_%s_%d" % [k, n])
 
 ## the next wave's foes and engines, at the start of the break before it
 func wave(wd: Variant) -> void:

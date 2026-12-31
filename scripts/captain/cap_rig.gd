@@ -21,6 +21,8 @@ var skel: Skeleton3D
 var weapon: Node3D
 var weaponL: Node3D
 var gun_l: Node3D         # batch 47: the pairs' left gun (twin miniguns / launchers), laid in his left hand by apply
+var quad = null           # the bow line's last form: the two guns over his shoulders (cap_quad.gd)
+const Quad := preload("res://scripts/captain/cap_quad.gd")
 var w := {}               # wInfo: kind, pole, heavy, twin, twinKat, gR, gL, base, tip, glow
 var meta := {}
 var look := {}
@@ -166,9 +168,11 @@ func set_weapon(id: String) -> void:
 	if gun_l:
 		gun_l.queue_free()
 		gun_l = null
+	if quad: quad.free_nodes(); quad = null
 	var inst: Node3D = got[0]
 	if m.has("hd"): skin(inst)
 	var src: Node3D = inst.get_child(0)
+	var yoke: Node3D = null
 	for part in src.get_children():
 		if part.name == "weapon" or part.name == "tpa":
 			for c in part.get_children():
@@ -180,6 +184,8 @@ func set_weapon(id: String) -> void:
 			part.reparent(g, false)
 			gun_l = part
 			gun_l.visible = false
+		elif part.name == "yoke": yoke = part
+	if yoke: src.remove_child(yoke); quad = Quad.new(self, yoke)
 	inst.free()
 	if m.has("w"):
 		w = m.w.duplicate()
@@ -315,6 +321,7 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 			if bi.has(s):
 				var side: int = arms.R.up if rest[s].x < 0 else arms.L.up
 				skel.set_bone_pose_rotation(bi[s], Quaternion.IDENTITY.slerp(skel.get_bone_pose_rotation(side), 0.35))
+	if quad: quad.follow()
 
 var _swing := Quaternion.IDENTITY
 ## how a shoulder turns for its upper arm: the plain swing from hanging down (kept in _swing) with a third of the arm's own twist.

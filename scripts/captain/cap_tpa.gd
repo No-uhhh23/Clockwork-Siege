@@ -8,14 +8,14 @@ extends RefCounted
 
 @warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
 
-const KEYS := { bow = ["bow", "musket", "mini1", "mini"], sling = ["sling", "slingshot", "chistera", "mortar", "rocket"],
+const KEYS := { bow = ["bow", "musket", "mini1", "mini", "quad"], sling = ["sling", "slingshot", "chistera", "mortar", "rocket"],
 	spear = ["javelin", "arquebus", "longgun", "sniper", "rail50"] }
 const POLE_R := Vector3(-0.75, -0.5, -0.4)
 const POLE_DRAW := Vector3(-0.45, 0.32, -0.83)    # the drawing elbow rides up and back (spine space)
 const POLE_SLING := Vector3(-0.9, 0.25, -0.25)    # the whirling arm's elbow points out to the side
 const CHI_BALL := Vector3(0, 0.684, 0.204)
 const RAIL50_S := 1.16
-const KK := { musket = 1.0, volley = 0.8, mini = 0.0, mini1 = 0.0, mortar = 1.3, rocket = 1.1, arquebus = 1.0, longgun = 1.05, sniper = 0.9, rail50 = 1.1 }
+const KK := { musket = 1.0, volley = 0.8, mini = 0.0, mini1 = 0.0, quad = 0.0, mortar = 1.3, rocket = 1.1, arquebus = 1.0, longgun = 1.05, sniper = 0.9, rail50 = 1.1 }
 const MZ_OFF := { musket = [0, 1.02, -0.04], volley = [0, 1.02, -0.04], mortar = [0, 0.6, 0], arquebus = [0, 1.02, -0.04], longgun = [0, 1.26, -0.04],
 	sniper = [0, 1.4, -0.026], rail50 = [0, 1.62, -0.035], spear = [0, 0.3, 0], javelin = [0, 0.22, 0] }
 
@@ -57,11 +57,14 @@ var _hid_weapon := false; var _hid_rig = null   # (whose weapon: his, or the aut
 var _carry := {}
 var ej_w := Vector3.ZERO    # the miniguns' ports, where the empty cases leave (right, left gun)
 var ej_wl := Vector3.ZERO
+var mz_s: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   # the guns over his shoulders: muzzles and ports (right, left)
+var ej_s: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var mz_wl := Vector3.ZERO
 var belts := []
 var belt_ph := 0.0
 const BELT_N := 34
-const TWIN_S := { mini = 1.08, mini1 = 1.12, rocket = 1.04 }
+const SAME := { quad = "mini" }   # the four miniguns wear the pair's pack and belts
+const TWIN_S := { mini = 1.08, quad = 1.08, mini1 = 1.12, rocket = 1.04 }
 
 func _init(captain) -> void:
 	C = captain
@@ -138,7 +141,7 @@ func build(k: String) -> void:
 	dispose()
 	key = k; rel_t = -99.0; hold = 0.3; draw_k = 0.0
 	var R = C.rig
-	var path := KsU.mpath("res://assets/models/tpa/%s.glb" % k)
+	var path := KsU.mpath("res://assets/models/tpa/%s.glb" % SAME.get(k, k))
 	if R == null or not ResourceLoader.exists(path): return
 	var inst: Node3D = (load(path) as PackedScene).instantiate()
 	var top: Node3D = inst.get_child(0) if inst.get_child_count() == 1 and inst.get_child(0).name.begins_with("tpa_") else inst
@@ -160,7 +163,7 @@ func build(k: String) -> void:
 		att[b] = a
 	inst.free()
 	_index(root)
-	var js := "res://assets/models/tpa/%s.json" % k
+	var js := "res://assets/models/tpa/%s.json" % SAME.get(k, k)
 	if FileAccess.file_exists(js):
 		var meta = JSON.parse_string(FileAccess.get_file_as_string(js))
 		if meta is Dictionary: M.meta = meta
@@ -176,8 +179,12 @@ func build(k: String) -> void:
 			mi.multimesh = mm
 			root.add_child(mi)
 			belts.append(mi)
-	var fj := "res://assets/models/fpv/w_%s.json" % k   # the pairs' muzzles and feeds (gun space, from the FPV export)
-	if k in ["mini", "mini1", "rocket"] and FileAccess.file_exists(fj):
+	if k == "quad":   # and one to each gun over his shoulders
+		for i in belts.size():
+			var mi: MultiMeshInstance3D = belts[i].duplicate(); mi.multimesh = belts[i].multimesh.duplicate()
+			root.add_child(mi); belts.append(mi)
+	var fj := "res://assets/models/fpv/w_%s.json" % SAME.get(k, k)   # the pairs' muzzles and feeds (gun space, from the FPV export)
+	if TWIN_S.has(k) and FileAccess.file_exists(fj):
 		var tw = JSON.parse_string(FileAccess.get_file_as_string(fj))
 		if tw is Dictionary: M.twin = tw
 
@@ -350,7 +357,7 @@ func update(dt: float, _real_dt: float) -> void:
 		if rk < 0.3: st.ball = true
 	elif k == "spear" or k == "javelin":
 		_spear(T, pr, ap, breathe, dt)
-	elif k == "mini" or k == "rocket":
+	elif k == "mini" or k == "rocket" or k == "quad":
 		var rkt := k == "rocket"
 		var ts: float = T - A.shot_t
 		var kick := smoothstep(0.0, 0.025, ts) * exp(-ts * (6.5 if rkt else 22.0)) if ts >= 0.0 and ts < 0.6 else 0.0
@@ -634,7 +641,7 @@ func post() -> void:
 		mz = p
 	elif k == "chistera":
 		mz = R.weapon.transform * CHI_BALL
-	elif k == "mini" or k == "rocket" or k == "mini1":
+	elif TWIN_S.has(k):
 		var tw: Dictionary = M.get("twin", {})
 		var S: float = TWIN_S[k]
 		var rkt := k == "rocket"
@@ -651,7 +658,7 @@ func post() -> void:
 			ej_wl = R.to_world(on_gun.call(gl, tw.get("L", tw.get("R", {})).get("eject")))
 		if belts.size() and M.has("back"):   # a belt from each drum on his back to its gun's feed
 			var o: Array = M.get("meta", {}).get("packP", {}).get("out", [0.235, 0, -0.135])
-			for i in belts.size():
+			for i in mini(2, belts.size()):
 				var sg := 1.0 if i else -1.0   # i = 0: his right (char -x)
 				var wg: Node3D = gl if i else R.weapon
 				var feed = tw.get("L" if i else "R", {}).get("feed")
@@ -661,6 +668,7 @@ func post() -> void:
 				var c := d + Vector3(sg * 0.2, -0.22, -0.1)
 				belts[i].visible = i == 0 or (R.gun_l != null and R.gun_l.visible)
 				_lay(belts[i], a, b, c, d, belt_ph, Vector3(0, 0, 1))
+		if R.quad: _shoulders(R, tw, S)
 	else:
 		if MZ_OFF.has(k):
 			var o: Array = MZ_OFF[k]
@@ -680,7 +688,33 @@ func post() -> void:
 			if rr.visible: rr.transform = Transform3D(Basis(_arc(Vector3.UP, ldir)), fistL)
 	if mz != null:
 		mz_w = R.to_world(mz); mz_t = C.sim_t
-	if not k in ["mini", "rocket", "mini1"]: mz_wl = mz_w
+	if not TWIN_S.has(k): mz_wl = mz_w
+
+## the bow line's last form: the guns over his shoulders are laid on his aim, their muzzles read, their belts hung from the drums
+func _shoulders(R, tw: Dictionary, S: float) -> void:
+	var A = C.arms
+	var dt := clampf(C.sim_t - _sh_t, 0.0, 0.1); _sh_t = C.sim_t
+	var ts: float = C.sim_t - A.shot_t
+	var k := exp(-ts * 22.0) * smoothstep(0.0, 0.02, ts) if ts >= 0.0 and ts < 0.5 else 0.0
+	var firing: bool = C.ctl and C.inp.atk and A.spinV > 0.55
+	# (left hand and right shoulder fire together, then the other two: CapArms.QUAD)
+	R.quad.aim(C.ready_k, aim_pitch(), [k if A.side_n == 1 else 0.0, k if A.side_n == 0 else 0.0], A.spinA, firing, dt)
+	if not firing and R.quad.heat > 0.3 and randf() < dt * 16.0:   # let go, the hot barrels steam
+		var v: Vector3 = A.muzzle(C, randf() < 0.5, randf() < 0.5)
+		C.fx("steam", [v.x, v.y, v.z, 0.3 if A.aimK <= 0.5 else 0.12])
+	var o: Array = M.get("meta", {}).get("packP", {}).get("out", [0.235, 0, -0.135])
+	for i in 2:
+		var T: Dictionary = tw.get("L" if i else "R", {})
+		var pt := func(k2: String) -> Vector3:
+			var a := _v(T, k2) * S
+			return R.quad.on_gun(i, Vector3(-a.x, -a.z, -a.y))
+		mz_s[i] = R.to_world(pt.call("mz")); ej_s[i] = R.to_world(pt.call("eject"))
+		if belts.size() < 4 or not M.has("back"): continue
+		var sg := 1.0 if i else -1.0
+		var a := _bone_pt("spine", M.back, Vector3(sg * float(o[0]), float(o[1]) + 0.06, float(o[2]) - 0.03))
+		var d: Vector3 = pt.call("feed")
+		_lay(belts[2 + i], a, a + Vector3(sg * 0.17, 0.06, -0.05), d + Vector3(sg * 0.15, -0.12, -0.06), d, belt_ph, Vector3(0, 0, 1))
+var _sh_t := 0.0
 
 ## V6.2 AmmoBelt.lay: the links along a cubic from a (the drum) to d (the gun), controls b and c; ph: how far they have crept on
 func _lay(mi: MultiMeshInstance3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ph: float, nose: Vector3) -> void:
