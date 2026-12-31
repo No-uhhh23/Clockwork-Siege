@@ -44,8 +44,8 @@ static func _bar(gun: Node3D) -> Node3D:
 	for c in gun.get_children(): if not c is MeshInstance3D: return c
 	return null
 
-func glow(b: Node3D) -> void:
-	if b: for m in b.find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).material_override = hot
+func glow(b: Node3D, mat := hot) -> void:
+	if b: for m in b.find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).material_override = mat
 
 func free_nodes() -> void:
 	if is_instance_valid(att): att.queue_free()
