@@ -176,6 +176,10 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
     if (Array.isArray(m) && Array.isArray(m[0])) m = m[Math.floor(m.length / 2)];
     if (m && m.slot) c = /glow|eye/.test(m.slot) ? 1 : 0; else if (m && typeof m[0] === 'string') { const n = parseInt(m[0].slice(1), 16), R = n >> 16, G = (n >> 8) & 255, L = n & 255; if (!(R > G * 1.15 && R > L * 1.5)) c = m[0]; }
     const f = v => +v.toFixed(3); (B.fires = B.fires || []).push([...at(p, 1).map(f), ...q.map(f), f(r * k), f(o.lift ?? 0.6), c]); };
+  // Smoke isn't sculpted either: soft billows the game draws alive (tower_fire.gd smoke, tower_smoke.gdshader). p: its middle, r: radius, c: '#rrggbb' or a material.
+  // o.k: squashed 0..1 (0.8), o.rise: it climbs that high, thins out and starts again, o.storm: lightning inside 0..1
+  TW.smoke = (B, p, r, c, o = {}) => { const e = B.m.elements, k = Math.cbrt(Math.abs(B.m.determinant())), f = v => +v.toFixed(3);
+    (B.smokes = B.smokes || []).push([...[0, 1, 2].map(i => f(e[i] * p[0] + e[4 + i] * p[1] + e[8 + i] * p[2] + e[12 + i])), f(r * k), o.k ?? 0.8, f((o.rise || 0) * k), o.storm || 0, Array.isArray(c) ? c[0] : c]); };
   // fixed colours (V6.2 HUMBLE) with their surfaces
   TW.H = { wood: own('#6a4326', 0.84, 0, 0, 'wood'), woodD: own('#452b18', 0.86, 0, 0, 'wood'), woodL: own('#8a6040', 0.82, 0, 0, 'wood'), end: own('#a8804e', 0.9, 0, 0, 'plain'), rope: own('#93733f', 0.95, 0, 0, 'straw'), dirt: own('#5a4630', 0.95, 0, 0, 'stone'),
     straw: own('#a08041', 0.96, 0, 0, 'straw'), strawD: own('#79592c', 0.96, 0, 0, 'straw'), stone: own('#8f897d', 0.92, 0, 0, 'stone'), stoneD: own('#6f6a61', 0.93, 0, 0, 'stone'), moss: own('#46562a', 0.97, 0, 0, 'straw'), paper: own('#efe6d2', 0.9, 0, 0.12, 'plain'), skin: own('#e8dcc0', 0.75, 0, 0, 'plain'), steel: own('#9aa0a4', 0.34, 1, 0, 'metal') };
@@ -196,9 +200,9 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
   TW.bases = () => TW._bases || (TW._bases = Object.assign({}, ...Object.keys(TW.files).filter(n => n.startsWith('bases_')).map(n => TW.files[n](TW))));
   TW.SY = { A: 1.077, B: 1.07, C: 1.085 };
   TW.build = async (kind, id, opt) => {
-    const T = THREE, tris = {}, fires = {}, root = new T.Object3D(); root.name = id;
-    const put = (B, name, to, ao = 0.7) => { if (!B || !B.count()) return null; const [m, n] = meshOf(B, name, ao); tris[name] = n; if (B.fires) fires[name] = B.fires; to.add(m); return m; };
-    const burn = () => Object.keys(fires).length ? { fires } : undefined;
+    const T = THREE, tris = {}, fires = {}, smokes = {}, root = new T.Object3D(); root.name = id;
+    const put = (B, name, to, ao = 0.7) => { if (B && B.fires) fires[name] = B.fires; if (B && B.smokes) smokes[name] = B.smokes; if (!B || !B.count()) return null; const [m, n] = meshOf(B, name, ao); tris[name] = n; to.add(m); return m; };
+    const burn = () => { const m = { ...(Object.keys(fires).length ? { fires } : {}), ...(Object.keys(smokes).length ? { smokes } : {}) }; return Object.keys(m).length ? m : undefined; };
     if (kind === 'body') { const br = id[5], tier = +id[6], pal = X.PALETTE[br], B = new MB(); run(opt.tol * (tier < 3 ? 1.1 : 1.35), pal.gi, () => TW.files['body_' + br](B, X.pm(pal), tier, TW)); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
     // a form's own base (bases_*.js), from the ground to the deck its top stands on; its vows wear it too, stretched to their height by the game
     if (kind === 'base') { const f = X.TOWERS[id], pal = paletteOf(id, null), B = new MB(); run(opt.tol * (f.tier < 3 ? 1.1 : 1.35), pal.gi, () => { const M = X.pm(pal); TW.bases()[id](TW.files._base(TW, B, M, f)); }); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
@@ -231,7 +235,7 @@ const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], 
     const near = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     { const m2 = (out.muzzles || []).map(m => [m[0], m[1], m[2] - pz]); if (!vow && hdForm && !near(m2.map(m => m.map(v => +v.toFixed(3))), o62.muzzles.map(m => m.map(v => +v.toFixed(3))))) note += `MUZZLES MOVED: ${JSON.stringify(m2)} but V6.2 has ${JSON.stringify(o62.muzzles)}`; }
     delete o62.mount; const wider = (v, m) => +((v - m) * (vow ? v62.tsc / 1.3176 : 1) + m).toFixed(2);   // vows are drawn larger than their form
-    const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { ...(FOOT[form] ? { foot: wider(FOOT[form][0], 0.2), foot_r: wider(FOOT[form][1], 0.3) } : {}), body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form; if (pz) for (const n of ['gun', 'gun_x']) for (const q of fires[n] || []) q[2] = +(q[2] - pz).toFixed(3); if (burn()) meta.fires = fires;
+    const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { ...(FOOT[form] ? { foot: wider(FOOT[form][0], 0.2), foot_r: wider(FOOT[form][1], 0.3) } : {}), body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form; if (pz) for (const n of ['gun', 'gun_x']) for (const q of [...fires[n] || [], ...smokes[n] || []]) q[2] = +(q[2] - pz).toFixed(3); Object.assign(meta, burn());
     return { glb: await KX.glb(root), tris, stats: HD.stats, meta, note };
   };
   // how much of the head the gun passes through on its full swing (cells of 6 cm), for the shapes as redesigned

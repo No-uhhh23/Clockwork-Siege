@@ -46,7 +46,8 @@
     N.rev(wh, [[0.7, 1.35], [1.05, 1.5], [1.2, 1.9], [1.2, 3.1]], 32, { open: true }); N.rev(red, [[1.2, 3.1], [1.2, 3.75], [1.12, 4.4], [1.3, 4.92], [0, 4.95]], 32, { open: true }); for (const y of [1.92, 3.1, 4.35]) { const r = y > 4 ? 1.12 : 1.2; N.rev(F.trim, [[r - 0.03, y - 0.07], [r + 0.05, y - 0.06], [r + 0.05, y + 0.06], [r - 0.03, y + 0.07]], 32, { open: true }); K.rivets(y, r + 0.05, 22, 0.034); }
     for (const y of [2.12, 2.42]) N.rev(red, [[1.19, y], [1.225, y + 0.01], [1.225, y + 0.13], [1.19, y + 0.14]], 32, { open: true });
     N.ring(4, () => { B.mat(red); B.push().ry(-N.H2).extrude(HD.fillet([[1.12, 2.9], [1.12, 1.55], [1.75, 0.3], [2.35, 0.3], [2.25, 1.2]], 0.1, 3, true), 0.17).pop(); B.mat(F.trim); B.sweep([[0, 2.92, 1.14], [0, 2.1, 1.72], [0, 1.22, 2.27], [0, 0.35, 2.36]], 0.06, { sub: 2, n: 7 }); }, Math.PI / 4);
-    N.ring(4, (q) => { B.push().t(0, 3.55, 1.17).rx(N.H2); B.mat(F.trim); B.tube(0.33, 0.24, 0.16, 22); B.mat(q ? F.paper : F.glowM); B.revolve([[0.25, 0.03], [0, 0.05]], 20, { open: true, wear: 0 }); B.pop(); });
+    // slits between ribs all round it (four round portholes looked like a pair of eyes from every corner)
+    N.ring(8, () => { B.push().t(0, 3.55, 1.19); B.mat(F.trim); T.box(0, 0.31, 0, 0.26, 0.07, 0.1, 0.02); T.box(0, -0.31, 0, 0.26, 0.07, 0.1, 0.02); for (const q of [-1, 1]) T.box(q * 0.1, 0, 0, 0.06, 0.6, 0.1, 0.02); B.mat(F.glowM); T.box(0, 0, 0, 0.15, 0.58, 0.04, 0.01); B.pop(); }, Math.PI / 8);
     // the ladder and hatch
     B.mat(F.iron); for (const s of [-1, 1]) K.seg([s * 0.2, 0.3, 1.75], [s * 0.2, 2.0, 1.26], 0.03, 0.03); for (let i = 1; i < 7; i++) K.seg([-0.2, 0.3 + i * 0.25, 1.75 - i * 0.073], [0.2, 0.3 + i * 0.25, 1.75 - i * 0.073], 0.022, 0.022); B.push().t(0, 2.5, 1.2); T.boards(0.6, 0.85, 3, K.plate2, { dir: 'v', d: 0.08, seed: 4 }); B.pop();
     N.struts(4.55, 4.98, 1.05, 1.5, red, 0.13); N.deck(Y, 1.64, { round: true }); N.race(Y + 0.08); };

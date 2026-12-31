@@ -33,6 +33,7 @@ varying float v_y;      // height in the model
 varying float v_up;     // how far it faces up
 varying vec4 v_k0;      // metal, wood, stone, tile
 varying vec3 v_k1;      // straw, plaster, cloth
+varying float v_lava;   // molten rock (its own two oranges, C.lava in tools/models/towers/_base.js and kagutsuchi.js / kazan.js)
 varying flat float v_wet;   // 1 where things grow; 0 in the fire realms, whose ground lights everything: no moss there
 varying vec3 v_ax;
 varying vec3 v_ay;
@@ -47,6 +48,7 @@ void vertex() {
 	bool named = slot < 37;
 	v_c = named ? k * 4.0 * pal[slot] : k;
 	v_e = UV2.x * (named ? gi : 1.0);
+	v_lava = !named && UV2.x > 0.8 && UV2.x < 1.05 && k.r > 0.5 && k.g > 0.04 && k.g < 0.16 && k.b < 0.03 ? 1.0 : 0.0;
 	v_k0 = vec4(cls == 1.0 ? 1.0 : 0.0, cls > 1.5 && cls < 4.5 ? 1.0 : 0.0, cls == 5.0 ? 1.0 : 0.0, cls == 6.0 ? 1.0 : 0.0);
 	v_k1 = vec3(cls == 7.0 ? 1.0 : 0.0, cls == 8.0 ? 1.0 : 0.0, cls == 9.0 ? 1.0 : 0.0);
 	v_obj = cls == 2.0 ? VERTEX.zxy : cls == 4.0 ? VERTEX.xzy : VERTEX;
@@ -68,6 +70,17 @@ void vertex() {
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 
+
+// molten rock: it creeps down what is steep and drifts on what lies flat; dark crust floats on it, torn open along bright seams. heat 0 crust .. 1 seam
+float ks_lava(vec3 P, vec3 on, sampler2D tex) {
+	vec3 w = on * on; w *= w; w /= w.x + w.y + w.z;
+	vec3 a = vec3(P.x, P.y * 0.55 + TIME * 0.05, P.z) * 0.33; vec2 f = P.xz * 0.35 + vec2(sin(TIME * 0.11), cos(TIME * 0.09)) * 0.03;
+	float big = texture(tex, a.zy + 0.17).a * w.x + texture(tex, f).a * w.y + texture(tex, a.xy + 0.53).a * w.z;
+	a = vec3(P.x, P.y * 0.6 + TIME * 0.085, P.z) * 0.95; f = P.xz * 0.95 - vec2(TIME * 0.006, 0.0) + big * 0.12;
+	float small = texture(tex, a.zy + big * 0.12).a * w.x + texture(tex, f).a * w.y + texture(tex, a.xy + big * 0.12).a * w.z;
+	float seam = 1.0 - abs(small * 2.0 - 1.0);   // thin bright lines where two plates part
+	return clamp(smoothstep(0.58, 0.16, big * 0.6 + small * 0.4) * 0.8 + pow(seam, 7.0) * 0.42 * smoothstep(0.95, 0.4, big), 0.0, 1.0);
+}
 
 void fragment() {
 #ifdef KS_INSIDE
@@ -120,6 +133,22 @@ void fragment() {
 	{	// polished metal and lacquer mirror the sky and the field
 		vec3 R = (INV_VIEW_MATRIX * vec4(reflect(-V, N0), 0.0)).xyz; float gl = 1.0 - clamp(rough, 0.0, 1.0);
 		em += ks_ambient(R) * mix(vec3(0.03), c, metal) * (0.45 + 1.5 * gl) * ao * (0.75 + 0.75 * smoothstep(0.1, 0.7, R.y)) * lit;
+	}
+	if (v_lava > 0.5 && detail) {
+		float hot = ks_lava(P, normalize(v_on), tower_tex) * (0.92 + 0.08 * sin(TIME * 1.3 + P.x * 1.7 + P.z));
+		vec3 l = mix(vec3(0.05, 0.004, 0.0), vec3(0.95, 0.1, 0.004), smoothstep(0.0, 0.3, hot));
+		l = mix(l, vec3(1.4, 0.38, 0.02), smoothstep(0.28, 0.58, hot)); l = mix(l, vec3(1.7, 0.95, 0.24), smoothstep(0.6, 1.0, hot));
+		em = l * emit_gain + charge_col * charge * 0.3;
+		c = vec3(0.035, 0.022, 0.02); glow = 0.0; rough = 0.8; metal = 0.0;
+	} else if (lit < 0.5 && detail) {
+		// anything else that glows is alive too: veins of light drift through a deeper body of the same colour, brighter towards its rim
+		vec3 w2 = on * on; w2 /= w2.x + w2.y + w2.z; vec3 e = P * 0.42 + vec3(0.0, -TIME * 0.045, TIME * 0.02);
+		float n1 = texture(tower_tex, e.zy + 0.21).a * w2.x + texture(tower_tex, e.xz + 0.37).a * w2.y + texture(tower_tex, e.xy + 0.63).a * w2.z;
+		e = P * 1.1 + n1 * 0.22 + vec3(0.0, -TIME * 0.09, 0.0);
+		float n2 = texture(tower_tex, e.zy).a * w2.x + texture(tower_tex, e.xz).a * w2.y + texture(tower_tex, e.xy).a * w2.z;
+		float vein = pow(1.0 - abs(n2 * 2.0 - 1.0), 4.0), live = clamp(n1 * 0.6 + vein * 0.55 + r3 * 0.5, 0.0, 1.0);
+		float hi = max(v_c.r, max(v_c.g, v_c.b)) + 0.0001; vec3 deep = v_c * pow(v_c / hi, vec3(0.8));
+		em = em - v_c * glow * emit_gain + mix(deep * 0.4, mix(v_c, vec3(hi), 0.12) * 1.2, live) * glow * emit_gain;
 	}
 	ALBEDO = c * (1.0 - 0.6 * min(1.0, glow));
 	ROUGHNESS = clamp(rough, 0.12, 1.0);
