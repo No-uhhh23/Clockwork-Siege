@@ -604,7 +604,7 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   and the line is soft-edged and runs out to a point.
 - On a slope that line (and every blade's trail) was still a stair, jumps up to 0.46 m uphill: the ground lifts him between two steps of a move. Each step's points now
   start at the height the last ones were laid at (`Captain._tr_y`). `slash_test` dashes up and down realm 12's steepest hills at 144, 60 and 30 steps a second.
-- Known, as in V6.2: the held dash is only readied out of a normal cut. A press that begins with a plunge or a finisher does not go on into it, however long it is held.
+- Known, left alone (not compared with V6.2): the held dash is only readied out of a normal cut. A press that begins with a plunge or a finisher does not go on into it, however long it is held.
 - Tests: `tests/slash_test.gd`; film: `tests/slash_film.gd -- --form=1..4`. Clip: port/captain/dash-slash/.
 
 ## Captain + Arms (Phase 2, thread 4)
