@@ -208,7 +208,7 @@
     const k = 1 + 0.17 * o.M, G = -0.05, c0 = H.hex(o.skin), red = H.hex('#a8482f');
     for (const s of [-1, 1]) {
       const f = new H.Field(0.008), q = (x, y, z) => [x * k, G + (y - G) * k, z * k], cap = (a, b, ra, rb, kk = 0.005) => f.cap(q(...a), q(...b), ra * k, rb * k, { k: kk, asym: true }), ell = (c, r, rot, kk = 0.008) => f.ell(q(...c), r.map(v => v * k), rot, { k: kk, asym: true });
-      cap([0, 0.004, 0], [0, -0.004, -0.004], 0.0265, 0.0235, 0.012);   // the wrist is a ball about the joint, never cut away or shaded dark, so a bent wrist shows no gap
+      cap([0, 0.004, 0], [0, -0.004, -0.004], gl ? 0.0265 : 0.0222, gl ? 0.0235 : 0.0225, 0.012);   // the wrist is a ball about the joint, never cut away or shaded dark, so a bent wrist shows no gap
        ell([0.002, -0.026, -0.0205], [0.036, 0.034, 0.0125], [0.12, 0, 0], 0.014); ell([0.004, -0.045, -0.0275], [0.036, 0.017, 0.0095], [0.2, 0, 0], 0.01);
       ell([0.023, -0.022, -0.003], [0.0145, 0.024, 0.0165], [0.35, 0, -0.35], 0.012); ell([-0.021, -0.026, -0.006], [0.013, 0.026, 0.014], null, 0.012);
       const FN = [[0.0285, 1.0, 0.0098], [0.0098, 1.06, 0.0103], [-0.0092, 1.0, 0.0099], [-0.0272, 0.88, 0.0088]];

@@ -80,8 +80,6 @@ func update(dt: float, rdt: float) -> void:
 func muzzle(hand := "") -> Vector3:
 	var R = C.rig
 	var fam: String = A.get("fam", "gun")
-	if fam == "cast" or fam == "chain":
-		return R.to_world(R.skel.get_bone_global_pose(R.arms["L" if hand == "L" else "R"].hand) * Vector3(0, -0.08, 0.03))
 	if fam == "cast" or fam == "chain": return R.to_world(R.skel.get_bone_global_pose(R.arms["L" if hand == "L" else "R"].hand) * BALL)
 	if fam == "throw": return R.to_world(R.skel.get_bone_global_pose(R.arms.R.hand) * Vector3(0, -0.1, 0.06))
 	var X := PX()

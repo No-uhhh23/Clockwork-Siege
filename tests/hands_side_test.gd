@@ -15,7 +15,22 @@ func _init() -> void:
 				if v: print("%s/%s %s: %d points, %.3f" % [dir, f, s, pts.size(), k])
 				if pts.size() < 50 or (k <= 0.0 if s == "R" else k >= 0.0): bad.append("%s/%s %s" % [dir, f.get_basename(), s])
 			root_n.free()
+	await _muzzles(bad)
 	print("HANDS SIDE %s: %d hands, wrong: %s" % ["PASS" if bad.is_empty() and n > 0 else "FAIL", n, bad]); quit(0 if bad.is_empty() else 1)
+
+## a caster's shot leaves from the middle of the ball in the hand that throws it (which breathes by a centimetre or two)
+func _muzzles(bad: Array) -> void:
+	await process_frame
+	var S: Node = (load("res://scenes/captain/captain_test.tscn") as PackedScene).instantiate(); S.playable = false; root.add_child(S)
+	await process_frame
+	var C = root.get_node("Captain"); C.set_process(false); C.ctl = true
+	for id in ["storm", "fire", "spirit", "void"]: for g in 4:
+		C.set_pilot(id, g)
+		for i in 40: C.step(1 / 60.0, 1 / 60.0)
+		var gl: Array = C.pa.PX().glow
+		for i in 2:
+			var d: float = C.pa.muzzle("R" if i == 0 else "L").distance_to((gl[i].get_node("ball") as Node3D).global_position)
+			if d > 0.05: bad.append("%s@%d %s: the shot leaves %.2f m from the ball" % [id, g, "R" if i == 0 else "L", d])
 
 ## > 0 a right hand, < 0 a left one, in the hand bone's space (fingers down -Y)
 func _side(pts: PackedVector3Array) -> float:
