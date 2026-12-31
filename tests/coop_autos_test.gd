@@ -6,6 +6,9 @@ func ok(c: bool, w: String) -> void: print("COOP ok   " if c else "COOP BAD ", m
 func _mark(k: String) -> void: FileAccess.open(str(o.dir).path_join(me + "." + k), FileAccess.WRITE).store_string("1")
 func _wait(k: String) -> void:
 	while not FileAccess.file_exists(str(o.dir).path_join(("join" if me == "host" else "host") + "." + k)): await process_frame
+func _till(f: Callable) -> void:   # (frames are no clock without a screen)
+	var t0 := Time.get_ticks_msec()
+	while not f.call() and Time.get_ticks_msec() - t0 < 3000: await process_frame
 func _init() -> void:
 	for a in OS.get_cmdline_user_args(): var kv := a.trim_prefix("--").split("="); o[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	me = str(o.coop); await process_frame
@@ -61,10 +64,21 @@ func _squad() -> void:
 		for i in 60: await process_frame
 		ok(C.pilot != null and P.active == tw, "leads the barracks as %s" % (C.pilot.id if C.pilot else "nobody")); C.x += 6.0
 		_mark("led"); await _wait("seen"); P.exit("foot"); _mark("left"); await _wait("back")
+		P.enter(tw); await _wait("both"); await _till(func(): return P.active == null)
+		ok(P.active == null and C.pilot == null and U.ally != null, "both at once in one barracks: the host has it, he stands on foot"); _mark("out"); await _wait("free"); await _till(func(): return not N.taken(tw))
+		P.enter(tw); for i in 60: await process_frame
+		C.wreck_auto(); _mark("wreck"); await _wait("host_wreck"); await _till(func(): return tw.auto_dead)
+		P.enter(tw); ok(tw.auto_dead and P.active == null, "the one the host wrecked is out here too"); _mark("done")
 	else:
-		await _wait("led"); for i in 90: await process_frame
+		await _wait("led"); await _till(func(): return N.mate.rig.meta.has("arms") and U.ally != null and Vector2(tw.cap_unit.x - N.mate.x, tw.cap_unit.z - N.mate.z).length() < 1.0)
 		var u: Object = tw.cap_unit; var M: Object = N.mate
 		ok(U.ally == M and str(M.rig.meta.get("arms", {}).get("id", "")) != "" and Vector2(u.x - M.x, u.z - M.z).length() < 1.5, "sees him at the squad's head as %s, its own automaton %.1f m from him, not drawn" % [M.rig.meta.get("arms", {}).get("id", "a man"), Vector2(u.x - M.x, u.z - M.z).length()])
-		_mark("seen"); await _wait("left"); for i in 90: await process_frame
-		ok(U.ally == null and not M.rig.meta.has("arms") and not u.dead, "the automaton is back at its post, he on foot"); _mark("back")
+		_mark("seen"); await _wait("left"); await _till(func(): return U.ally == null and not N.mate.rig.meta.has("arms"))
+		ok(U.ally == null and not M.rig.meta.has("arms") and not u.dead, "the automaton is back at its post, he on foot")
+		var tk: Variant = M.post; M.post = null; P.enter(tw); _mark("back"); for i in 90: await process_frame   # (as if his word that he is in were still on its way)
+		ok(P.active == tw and C.pilot != null, "in the same barracks as he"); _mark("both"); await _wait("out"); ok(P.active == tw, "and keeps it")
+		P.exit("foot"); _mark("free"); await _wait("wreck"); await _till(func(): return tw.auto_dead)
+		P.enter(tw); ok(tw.auto_dead and u.dead and P.active == null, "the automaton he wrecked is out here too"); C.set_pilot("")
+		root.get_node("Bus").emit("waveStart", 1, {}); ok(not tw.auto_dead, "back with the next wave"); await _till(func(): return not N.taken(tw)); P.enter(tw); for i in 30: await process_frame
+		C.wreck_auto(); _mark("host_wreck"); await _wait("done")
 	print("COOP %s %s" % ["PASS" if fails == 0 else "FAIL", me]); _mark("over"); await _wait("over"); quit(fails)
