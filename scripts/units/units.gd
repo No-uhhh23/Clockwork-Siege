@@ -1200,7 +1200,7 @@ func render() -> void:
 	_see_captain(cam)
 	var V := KsHordeMesh.View.new(cam)
 	var perf := FoeMath.sys("Perf"); var E := _E()
-	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
+	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 5.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
 	var held := get_tree().paused   # a paused battle seen from a moving camera: no steps to read a gait from
 	var now := Time.get_ticks_msec() / 1000.0 if draw_t < 0 else draw_t

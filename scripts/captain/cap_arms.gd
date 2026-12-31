@@ -138,6 +138,24 @@ func sweep_wide() -> float:
 ## the edge on blows that aren't cuts (the dash, the plunge, the quake): his own only, not an automaton's or a squad's
 func own_edge(C) -> float: return edge_mul() if C.pilot == null and C.cmd == null else 1.0
 
+## What one ordinary hit of the weapon in his hand does: the weakest plain cut of its chain, one arrow, one round of a minigun. No luck, no aiming
+## bonus, no charge, and not the automaton's or a squad's. Hud hides the life bar of foes that one such hit kills (Hud.one_hit).
+## plate: what it does to armour plates, as Enemies.damage has it.
+func plain_hit(C) -> Dictionary:
+	if is_melee():
+		var MK: Dictionary = C.art.melee_k() if C.art else {}
+		var pair: bool = MK.has("twin")
+		var k: float = CapMoves.FLURRY.dmg
+		if main == "hammer": k = 1.4   # data/moves.json "hammer", hsweep
+		elif main == "axe": k = 0.88 if pair else 1.35   # CapAxe "onetwo" / "hew"
+		elif pair: k *= minf(CapDual.TWIN.solo, CapDual.TWIN.both)
+		if pair: k *= minf(1.0, float(MK.twin))   # the left one is the lighter, and now and then lands first
+		return { dmg = C.dmg_base * k * edge_mul() * float(MK.get("dmg", 1.0)), dtype = "melee", plate = 1.25 * 1.6 }
+	var ST := stage()
+	var dt: String = ST.get("dtype", "blast" if ST.get("splash") else "pierce")
+	var k := 1.0 / 2.6 if twin() and ST.get("spin", false) else (0.4 if ST.get("shell", false) else 1.0)   # (_go: a pair of miniguns; Combat.splash: a blast at its rim, a big foe's middle a little outside)
+	return { dmg = C.dmg_base * ranged_stats().dmg * k, dtype = dt, plate = 0.3 if dt == "pierce" else (1.25 if dt == "blast" else 1.0) }
+
 ## w = half its width, m
 func slash_of(l: float) -> Dictionary:
 	var L := minf(l, 24.0)

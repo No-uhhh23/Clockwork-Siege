@@ -118,6 +118,7 @@ func _draw() -> void:
 		draw_arc(c, 26, 0, TAU, 48, Color(0, 0, 0, 0.35), 4, true)
 		draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * _rl, 48, Color(_ch, 0.9), 3, true)
 	Kit.hit_mark(self, c, _hit, _hs, _kill)
+	if Possess.scoped() and Possess.zoom > 0.6: KsScope.draw_tag(self, c, Possess.snipe_fov)
 
 func update(dt: float) -> void:
 	var P := Nb.node("Possess")
