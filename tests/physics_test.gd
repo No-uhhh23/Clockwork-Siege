@@ -393,7 +393,7 @@ func _dive(x: float, z: float, a: float, y := NAN) -> float:
 
 func t_pocket() -> void:   # a ring of trees or boulders with no way out: he vaults out of it, on foot and as wide as an automaton; a nook he can walk out of holds him as before
 	E.clear(); C.arms.set_main(C, "blade", 0)
-	var N := 1000; var n := 0; var shut := 0; var free := {}; var seen := {}; var most := 0.0; var bad := []
+	var N := 1000; var n := 0; var shut := 0; var free := {}; var seen := {}; var most := 0.0; var most_at := Vector2.ZERO; var bad := []
 	for i in N: for j in N:
 		var x := -150.0 + i * 0.3; var z := -150.0 + j * 0.3
 		if W.solids.near(x, z).size() < 2 or W.solids.push(x, z, 0.45, W.height_at(x, z)).length() < 0.02: free[Vector2i(i, j)] = 1
@@ -412,11 +412,11 @@ func t_pocket() -> void:   # a ring of trees or boulders with no way out: he vau
 		for a in 4:   # (he tries every way in turn)
 			C.cam_yaw = a * TAU / 4.0
 			for i in 90:
-				var b := at(); C.inp.move = Vector2(0, 1); step(); most = maxf(most, at().distance_to(b))
+				var b := at(); C.inp.move = Vector2(0, 1); step(); if at().distance_to(b) > most: most = at().distance_to(b); most_at = b
 			if at().distance_to(from) > 2.0: break
 		C.inp.move = Vector2.ZERO; step(30)
 		if at().distance_to(from) < 1.5: shut += 1; bad.append("(%.1f, %.1f)" % [from.x, from.y])
-	print("  ", n, " pockets ", bad.slice(0, 6))
+	print("  ", n, " pockets ", bad.slice(0, 6), " widest step at ", most_at)
 	ok(shut == 0 and most < 0.6, "he gets out of every place that is shut all round (%d of %d held him, %.2f m in a step at most)" % [shut, n, most])
 
 func t_cheek() -> void:   # in a breach's passage he runs along the wall's own thickness: its cheek stops him, it does not shove him out through the stone

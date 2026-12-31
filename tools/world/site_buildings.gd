@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --path . --script tools/world/site_buildings.gd -- [--map=N] [--dry]
 
 const TALL := 2.3    # nobody builds a cottage on a terrace taller than this (times its scale): such a place is left out (2.5 m at most where he can walk up to it)
-var W: Node; var grids := {}; var routes: Array = []
+var W: Node; var grids := {}; var routes: Array = []; var trees: Array = []
 
 func _init() -> void:
 	var only := -1; var dry := "--dry" in OS.get_cmdline_user_args()
@@ -23,6 +23,7 @@ func _map(id: String, dry: bool) -> void:
 	for g in d.grids: var f := FileAccess.open("res://assets/world/%s/%s.bin" % [id, g.name], FileAccess.READ); grids[g.name] = [f.get_buffer(int(g.nC) * int(g.nC) * 4).to_float32_array(), int(g.nC), float(g.x0), float(g.S)]
 	routes = []
 	for rt in root.get_node("Nav").routes: for k in range(0, rt.pts.size(), 2): routes.append(rt.pts[k])
+	trees = []; for p in W.map.props: if KsSolids.ROUND.has(p.kind): for t in p.pts: trees.append(Vector2(t[0], t[2]))
 	var all := []; var from := 0
 	for p in d.props: if KsFooting.HALF.has(p.kind): for t in p.pts: all.append([p.kind, t, Vector2(t[0], t[2])])
 	if all.is_empty(): return
@@ -42,9 +43,10 @@ func _map(id: String, dry: bool) -> void:
 				if q > 0 or a != t0[3]:
 					if _wet(e[0], t) or _road(e[0], t) < road - 0.01: continue
 					if W.plots.any(func(p): return Vector2(p.x - x, p.z - z).length() < 3.2 + 2.6 * s) or W.rock_solids.any(func(r): return Vector2(r[0] - x, r[1] - z).length() < r[2] + 2.0 * s): continue
+				for w: Vector2 in trees: if (w - Vector2(x, z)).length_squared() < 50.0: c += maxf(0.0, 1.1 - _off(e[0], t, w)) * 1.5   # (no trunk in its walls, nor a nook between them)
 				for j in all.size():
 					if j == i or gone.has(j) or (all[j][2] - Vector2(x, z)).length_squared() > 170.0: continue
-					c += _over(e[0], t, all[j][0], all[j][1]) * 2.5
+					c += _over(e[0], t, all[j][0], all[j][1], 1.6) * (1.5 if far else 4.0)   # (room for him to walk between)
 				if c < bc: bc = c; best = t
 		if best[0] != t0[0] or best[3] != t0[3]: moved += 1
 		best[0] = snappedf(best[0], 0.001); best[2] = snappedf(best[2], 0.001); best[3] = snappedf(fposmod(best[3], TAU), 0.0001); var tall := KsFooting.fit(e[0], best, _g)
@@ -52,9 +54,9 @@ func _map(id: String, dry: bool) -> void:
 		if into > 0.3 or tall > TALL or (not far and tall * s > 2.5): gone.append(i); all[i][2] = Vector2(1e6, 1e6); continue
 		after += tall * s; worst = maxf(worst, tall * s); near = maxf(near, 0.0 if far else tall * s); if tall > 1.5: cut += 1
 		all[i][1] = best; all[i][2] = Vector2(best[0], best[2])
-	var over := 0
+	var over := 0; var wood := 0; for e in all: for w in trees: if e[2].x < 1e5 and e[2].distance_squared_to(w) < 50.0 and _off(e[0], e[1], w) < 0.0: wood += 1
 	for i in all.size(): for j in i: if not gone.has(i) and not gone.has(j) and (all[i][2] - all[j][2]).length_squared() < 100.0 and _over(all[i][0], all[i][1], all[j][0], all[j][1]) > 0.12: over += 1
-	print("SITE %s: %d buildings, %d moved or turned, %d left out; land under them fell %.1f m, their terraces stand %.1f m (tallest %.1f, near %.1f), %d over 1.5; %d pairs in each other" % [id, all.size(), moved, gone.size(), before / all.size(), after / maxi(1, all.size() - gone.size()), worst, near, cut, over])
+	print("SITE %s: %d buildings, %d moved or turned, %d left out; land under them fell %.1f m, their terraces stand %.1f m (tallest %.1f, near %.1f), %d over 1.5; %d pairs in each other, %d trees in them" % [id, all.size(), moved, gone.size(), before / all.size(), after / maxi(1, all.size() - gone.size()), worst, near, cut, over, wood])
 	if dry: return
 	var i := 0
 	for p in d.props:   # only these lists of places change in the file
@@ -99,9 +101,13 @@ func _road(kind: String, t: Array) -> float:   # to the nearest road's middle, f
 		best = minf(best, Vector2(maxf(0.0, absf(x * c - z * n) - H.x), maxf(0.0, absf(x * n + z * c) - H.y)).length())
 	return best
 
-func _over(k0: String, t0: Array, k1: String, t1: Array) -> float:   # how far two stand in each other, metres (0 = clear)
+func _off(kind: String, t: Array, w: Vector2) -> float:   # how far a spot is from its walls (less than 0: inside)
+	var c := cos(float(t[3])); var n := sin(float(t[3])); var x: float = w.x - t[0]; var z: float = w.y - t[2]; var a: float = absf(x * c - z * n) - KsFooting.HALF[kind].x * t[4]; var b: float = absf(x * n + z * c) - KsFooting.HALF[kind].y * t[4]
+	return maxf(a, b) if a < 0.0 or b < 0.0 else Vector2(a, b).length()
+
+func _over(k0: String, t0: Array, k1: String, t1: Array, gap := 0.3) -> float:   # how far two stand in each other or nearer than gap, metres (0 = clear)
 	var A: Vector2 = KsFooting.HALF[k0] * t0[4]; var B: Vector2 = KsFooting.HALF[k1] * t1[4]; var d := Vector2(t1[0] - t0[0], t1[2] - t0[2]); var least := INF
 	var a0 := Vector2(cos(float(t0[3])), -sin(float(t0[3]))); var a1 := Vector2(sin(float(t0[3])), cos(float(t0[3]))); var b0 := Vector2(cos(float(t1[3])), -sin(float(t1[3]))); var b1 := Vector2(sin(float(t1[3])), cos(float(t1[3])))
 	for ax: Vector2 in [a0, a1, b0, b1]:
-		least = minf(least, absf(a0.dot(ax)) * A.x + absf(a1.dot(ax)) * A.y + absf(b0.dot(ax)) * B.x + absf(b1.dot(ax)) * B.y + 0.3 - absf(d.dot(ax))); if least <= 0.0: return 0.0
+		least = minf(least, absf(a0.dot(ax)) * A.x + absf(a1.dot(ax)) * A.y + absf(b0.dot(ax)) * B.x + absf(b1.dot(ax)) * B.y + gap - absf(d.dot(ax))); if least <= 0.0: return 0.0
 	return least
