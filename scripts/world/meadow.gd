@@ -150,8 +150,11 @@ static func _scatter_gd(r: Callable, n: int) -> PackedFloat32Array:
 	return out
 
 ## how much grows on this quality tier (none on lite and low)
-func tier(key: String) -> void:
-	var n: int = N.get(key, 0)
+func tier(key: String) -> void: grow(N.get(key, 0))
+
+var n_on := 0
+func grow(n: int) -> void:
+	n_on = n
 	on = n > 0
 	mmi.multimesh.visible_instance_count = maxi(1, n); _mmf.visible_instance_count = maxi(1, n / 5)
 	mmi.visible = on

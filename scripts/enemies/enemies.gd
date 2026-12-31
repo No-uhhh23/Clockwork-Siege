@@ -106,7 +106,8 @@ func init() -> void:
 	add_child(KsHordeMesh.LateDraw.new(render, func() -> bool: return bool(KsU.g(FoeMath.sys("Battle"), &"active", false))))
 	Bus.on("perfTier", func(k = null, q = null, _c = null): _on_tier(k, q))
 	var perf := FoeMath.sys("Perf")
-	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {}))
+	Bus.on("perfLook", func(L = null, _b = null, _c = null): _on_look(L))
+	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {})); _on_look(perf.look)
 	ready_ = true
 
 ## Move the foes' meshes under a battle scene (V6.2 attach).
@@ -140,7 +141,7 @@ func set_menace(mi: int, w: int) -> void:
 	_mat.set_shader_parameter("menace", menace)
 
 ## Low-detail look on the lowest perf tiers (V6.2 uDetail).
-func set_detail(on: bool) -> void:
+func set_detail(on: float) -> void:
 	_mat.set_shader_parameter("detail", on)
 	if _gmat: _gmat.set_shader_parameter("detail", on)
 
@@ -1102,14 +1103,16 @@ func _casts(d: Dictionary) -> bool:
 	var sz: String = d.get("size", "M")
 	return sz != "XS" and (_casters == "all" or (_casters == "big" and sz in ["L", "XL", "XXL"]))
 
-## Quality tier changed (Bus "perfTier"): shadow casters, iron detail and how far the full meshes reach (V6.2 casters / detail / lodD).
+## Quality tier changed (Bus "perfTier"): shadow casters and the light meshes of the lowest ones (V6.2 casters).
 func _on_tier(_key: Variant, q: Dictionary) -> void:
 	_casters = str(q.get("casters", "all"))
-	set_detail(int(q.get("detail", 2)) > 0)
-	lod_d = minf(40.0, float(q.get("lodD", 40)))
 	KsHordeMesh.light = str(_key) in ["lite", "low"]   # HD models: their lighter mesh even up close
 	for k in _kinds:
 		if not _kinds[k].is_empty(): _kinds[k].H.set_near(); _kinds[k].H.casts = _casts(defs.get(k, {}))
+
+## the parts of a tier that move bit by bit (Bus "perfLook"): iron detail and how far the full meshes reach (V6.2 detail / lodD)
+func _on_look(L: Dictionary) -> void:
+	set_detail(L.wear); lod_d = L.lodD
 
 ## One Mesh for an exported model (merges the glb's MeshInstances, baking their transforms, if there are several).
 func _load_mesh(cat: String, id: String) -> Mesh:

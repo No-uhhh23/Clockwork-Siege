@@ -99,7 +99,7 @@ void fragment() {
 		float cFw = max(max(fwidth(cUV.x), fwidth(cUV.y)), 1e-4);
 		vec3 cc = alb;
 		float cL = dot(cc, vec3(0.2126, 0.7152, 0.0722)), cMx = max(cc.r, max(cc.g, cc.b)), cMn = min(cc.r, min(cc.g, cc.b)), cS = (cMx - cMn) / max(cMx, 1e-4);
-		float cRo = rgh, cMe = mtl, cFd = (1.0 - smoothstep(45.0, 150.0, length(VERTEX))) * step(0.5, detail);
+		float cRo = rgh, cMe = mtl, cFd = (1.0 - smoothstep(45.0, 150.0, length(VERTEX))) * clamp(detail, 0.0, 1.0);
 		int cK = 0;   // 1 stone, 2 plaster, 3 wood, 4 tile, 5 thatch
 		if (pane || cMe > 0.5 || e > 0.2 || cFd <= 0.0) cK = 0;
 		else if (cMe > 0.1 && cMe < 0.35 && cRo > 0.4 && cRo < 0.72) cK = 4;
@@ -147,11 +147,11 @@ void fragment() {
 		if (cK > 0) alb = mix(alb, cc, cFd);
 		ksCH *= cFd;
 	}
-	if (detail > 1.5) {   // the stones, tiles and grain stand out of the surface (V6.2 normal_fragment_maps, KS_CASTLE)
+	if (detail > 1.0) {   // the stones, tiles and grain stand out of the surface (V6.2 normal_fragment_maps, KS_CASTLE)
 		vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX), nn = NORMAL;
 		vec3 r1 = cross(dpy, nn), r2 = cross(nn, dpx);
 		float det = dot(dpx, r1);
-		vec3 grad = sign(det) * (dFdx(ksCH) * r1 + dFdy(ksCH) * r2);
+		vec3 grad = sign(det) * (dFdx(ksCH) * r1 + dFdy(ksCH) * r2) * min(detail - 1.0, 1.0);
 		vec3 nb = abs(det) * nn - grad; float nl = length(nb);
 		if (nl > 1e-12) NORMAL = nb / nl;   // a sliver seen edge on has no slope: normalizing nothing gave stray black dots
 	}

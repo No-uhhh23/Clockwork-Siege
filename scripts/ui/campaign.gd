@@ -22,7 +22,7 @@ var nodes: Array[Button] = []
 
 func setup(u: Node, nxt: int) -> void:
 	ui = u; next_i = nxt; open_n = mini(int(Save.data.unlocked), SPOTS.size())
-	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP   # (already in the tree: with the anchors alone its size stayed 0 and the map never fitted a larger interface size)
 	var back := ColorRect.new(); back.color = Color("#120b08"); back.set_anchors_preset(Control.PRESET_FULL_RECT); back.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(back)
 	board = Control.new(); board.size = BOARD; board.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(board)
 	var m := TextureRect.new(); m.texture = load("res://assets/ui/map/land.webp"); m.size = BOARD; m.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.add_child(m)
@@ -113,6 +113,7 @@ func _draw_node(b: Button, i: int, R: float, boss: bool) -> void:
 			b.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -s), q + Vector2(s, 0), q + Vector2(0, s), q + Vector2(-s, 0)]), Color("#ffd24a") if full else Color("#5d5146"))
 	if won(i): _badge(b, c + Vector2(R * 0.72, -R * 0.72), "m_check", Color("#b8291f"), Color("#fff1dc"))
 	elif lock: _badge(b, c + Vector2(R * 0.72, -R * 0.72), "m_lock", Color("#4a3d32"), Color("#d9ccb0"))
+	if run_of(i): _badge(b, c + Vector2(R * 0.98, R * 0.12), "m_play", Color("#2f6b46"), Color("#eafff0"))   # a battle waits here
 	if i == next_i:   # a war banner planted at the next realm
 		var p := c + Vector2(R * 0.55, -R * 0.62); var w := PackedVector2Array(); var top := p + Vector2(0, -78)
 		b.draw_line(p, top, dark, 7.0, true); b.draw_line(p, top, Color("#8a5a2a"), 3.5, true)
@@ -138,18 +139,18 @@ func _trial(i: int) -> Button:
 	for c: Control in right: c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(c)
 	b.add_child(h); return b
 
+## the battle left here, to go on with (null = none)
+func run_of(i: int) -> Variant: return null if locked(i) else Battle.run_of(i)
+
 ## the wave this realm can be taken up from after a defeat, 0 = none (or a battle here is still going on)
 func check_of(i: int) -> int:
-	var run: Variant = Save.data.run
-	return 0 if locked(i) or (run is Dictionary and int(run.get("map", -1)) == i) else Battle.check_wave(ui.MAPS[i].id)
+	return 0 if locked(i) or run_of(i) else Battle.check_wave(ui.MAPS[i].id)
 func again(i: int) -> void: Nb.sfx("confirm"); ui.start_check(i)
 
 func play(i: int) -> void:
 	if locked(i): return
 	Nb.sfx("confirm")
-	var run: Variant = Save.data.run
-	if run is Dictionary and int(run.get("map", -1)) != i: Save.data.run = null
-	ui.start_battle(i, Save.data.run if Save.data.run is Dictionary else null)
+	ui.start_battle(i, run_of(i))
 
 # ---------------- the card ----------------
 func _card_frame() -> void:
@@ -165,7 +166,7 @@ func pick(i: int) -> void:
 	for c in card.get_children(): card.remove_child(c); c.queue_free()
 	var mp: Dictionary = ui.MAPS[i]; var MU := _region(i); var mc := Color(MU.col); var rec: Dictionary = Save.data.maps.get(mp.id, {})
 	var pic := TextureRect.new(); pic.texture = load("res://assets/ui/map/realm_%d.webp" % i); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.custom_minimum_size = Vector2(464, 190); pic.modulate = Color(0.4, 0.4, 0.45) if locked(i) else Color.WHITE; pic.clip_contents = true; card.add_child(pic)
+	pic.custom_minimum_size = Vector2(464, 160 if won(i) else 190); pic.modulate = Color(0.4, 0.4, 0.45) if locked(i) else Color.WHITE; pic.clip_contents = true; card.add_child(pic)
 	card.add_child(Kit.label("%s  ·  realm %d" % [ui.ACTS[i / 3], i + 1], 17, Kit.GOLD2))
 	card.add_child(Kit.label(mp.name, 34, Kit.PAPER, Kit.serif_b))
 	card.add_child(Kit.hbox(8, [Kit.icon(MU.ico, mc, 24), Kit.label(ui.REGIONS.get(mp.region, {}).get("name", ""), 18, mc.lightened(0.25))]))
@@ -181,13 +182,16 @@ func pick(i: int) -> void:
 	if mp.get("boss"): card.add_child(Kit.rich("[color=#ff8a6a][ico=m_boss] Boss[/color]  %s" % KsData.entry("boss_defs", mp.boss).title, 18, Kit.PAPER))
 	if locked(i): card.add_child(Kit.label("Win %s to open the road here." % ui.MAPS[i - 1].name, 18, Kit.DIM))
 	else:
-		var run: Variant = Save.data.run; var go := run is Dictionary and int(run.get("map", -1)) == i
+		var run: Variant = run_of(i); var go := run is Dictionary
 		var b := Kit.btn("Continue at wave %d" % (int(run.wave) + 1) if go else "Play again" if won(i) else "March out", "m_play", func(): play(i), "BtnRed", 20); b.custom_minimum_size = Vector2(0, 54)
 		var cw := check_of(i)   # lost here: from the last 10th wave, or all over
 		if cw:
 			var k := Kit.btn("Try again from wave %d" % cw, "m_play", func(): again(i), "BtnRed", 20); k.custom_minimum_size = Vector2(0, 54); card.add_child(k)
 			b = Kit.btn("Start over", "m_restart", func(): play(i), "", 18); b.custom_minimum_size = Vector2(0, 44)
-		card.add_child(b)
+		if go:   # side by side: a taller card would lie over realm 2's wheel
+			var k := Kit.btn("Restart", "m_restart", func(): ui.restart_ask(i), "", 20); k.custom_minimum_size = Vector2(150, 54); k.tooltip_text = "From wave 1. Your castle keeps every upgrade"
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; card.add_child(Kit.hbox(8, [b, k]))
+		else: card.add_child(b)
 		if won(i): card.add_child(_trial(i))
 	# what you bring
 	var P: Dictionary = Save.data.castle; var st: int = ui.castle_stage()

@@ -64,7 +64,7 @@ func fresh_save() -> Dictionary:
 		"gear": fresh_gear(), "seen": {},
 		"codex": {"enemies": [], "forms": [], "vows": [], "intro": []},
 		"stats": {"kills": 0, "playTime": 0, "battles": 0, "wins": 0, "bossKills": 0, "possessTime": 0, "overdrives": 0, "bestFree": 0},
-		"tutorial": {}, "guide": {"done": {}}, "run": null, "checks": {}, "capXp": 0, "created": now_ms(), "castle": fresh_castle(),
+		"tutorial": {}, "guide": {"done": {}}, "run": null, "runs": {}, "checks": {}, "capXp": 0, "created": now_ms(), "castle": fresh_castle(),
 		"settings": st,
 	}
 
@@ -136,10 +136,14 @@ func sanitize(d: Variant) -> Dictionary:
 	out.checks = {}
 	for k in cks:
 		if cks[k] is Dictionary and _num(cks[k].get("v")) == 4 and _whole(cks[k]) and cks[k].get("stats") is Dictionary and _num(cks[k].get("wave")) > 0: out.checks[k] = cks[k]
+	var rs: Dictionary = out.runs if out.get("runs") is Dictionary else {}   # (Battle.run_of: one battle a realm, laid aside)
+	out.runs = {}
+	for k in rs:
+		if k is String and rs[k] is Dictionary and _num(rs[k].get("v")) == 4 and _whole(rs[k]) and rs[k].map < 12: out.runs[k] = rs[k]
 	# batch 3: the castle grows across the whole campaign, so older campaigns start over (gear, rank and stats stay)
 	var cs: Variant = d.get("castle") if d.get("castle") is Dictionary else null
 	if cs == null:
-		out.unlocked = 1; out.maps = {}; out.run = null; out.checks = {}
+		out.unlocked = 1; out.maps = {}; out.run = null; out.runs = {}; out.checks = {}
 	var c := {"v": 1, "relics": _arr_str(cs.get("relics")) if cs else [], "buffs": {}, "works": {}, "asc": {}, "shop": {}, "seen": {}, "boon": {}, "luck": {},
 		"rlv": maxf(0.0, _num(cs.get("rlv")) if cs else 0.0)}
 	var tree: Variant = null
@@ -425,7 +429,7 @@ func ngp_k(k: String) -> float:
 
 func new_game_plus() -> void:
 	data.ngp = ngp() + 1; data.ngReady = false
-	data.unlocked = 1; data.maps = {}; data.run = null; data.checks = {}; data.capXp = 0
+	data.unlocked = 1; data.maps = {}; data.run = null; data.runs = {}; data.checks = {}; data.capXp = 0
 	data.castle = fresh_castle()
 	persist()
 	swapped()

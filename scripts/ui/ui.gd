@@ -273,7 +273,7 @@ func title() -> void:
 		root.add_child(_turntable())
 	root.add_child(bg)
 	var rank: Dictionary = Meta.rank_info()
-	var run: Variant = Save.data.run if Save.data.run is Dictionary and int(Save.data.run.get("map", -1)) < MAPS.size() else null
+	var run: Variant = Battle.last_run()
 	var won := won_count()
 	var next_m: Dictionary = MAPS[clampi(int(Save.data.unlocked), 1, MAPS.size()) - 1]
 	var seen: int = Save.data.codex.enemies.filter(func(k): return KsData.entry("enemy_defs", k) != null).size()
@@ -428,7 +428,7 @@ func _turntable() -> Control:
 	return svc
 
 # ---------------- campaign ----------------
-func campaign() -> void:
+func campaign(at := -1) -> void:   # at: the realm whose card is open
 	clear(); mode = "campaign"; esc_to = title
 	var next_i := -1
 	for i in mini(int(Save.data.unlocked), MAPS.size()):
@@ -436,6 +436,12 @@ func campaign() -> void:
 			next_i = i; break
 	Nb.do("Music", "want_map", [next_i if next_i >= 0 else mini(int(Save.data.unlocked), MAPS.size()) - 1])
 	var m := KsCampaign.new(); root.add_child(m); m.setup(self, next_i)
+	if at >= 0: m.pick(at)
+
+## the battle left in realm i is given up for a new one: asked first (here, not on the map: the question takes the map's place)
+func restart_ask(i: int) -> void:
+	confirm("Restart %s from wave 1? The battle you left at wave %d is lost, with its towers and gold. Your castle keeps every upgrade." % [MAPS[i].name, int(Battle.run_of(i).wave) + 1],
+		func(): Nb.sfx("confirm"); start_battle(i, null), campaign.bind(i))
 
 func ngp_ask(done: Callable, back: Callable) -> void:
 	confirm("Start New Game+ %d? Realms, the castle and your captain level start over. You keep gear, weapons, rank and charms. Foes get tougher; gold comes twice as fast." % (Save.ngp() + 1),
@@ -484,8 +490,8 @@ func open_pause() -> void:
 		g.add_child(big.call("Leave your ally", "m_quit", func(): confirm("Leave your ally's battle? What your captain earned is kept.", func(): close_pause(); to_title(), open_pause)))
 		return
 	if KsNet.co: var hl := Kit.label(KsNet.co.status(), 18, Color("#9fe8c8")); hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hl)
-	g.add_child(big.call("Restart", "m_restart", func(): confirm("Restart this battle from wave 1?", func():
-		Save.data.run = null; close_pause(); start_battle(int(Nb.v("Battle", "mapIdx", 0)), null), open_pause)))
+	g.add_child(big.call("Restart", "m_restart", func(): confirm("Restart this battle from wave 1? Its towers and gold are lost. Your castle keeps every upgrade.", func():
+		close_pause(); start_battle(int(Nb.v("Battle", "mapIdx", 0)), null), open_pause)))
 	g.add_child(big.call("Save & Quit", "m_quit", func(): close_pause(); to_title()))
 	if st == "wave":   # the save is the one made as the wave began
 		var l := Kit.label("Continue picks up at the start of this wave", 17, Kit.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1230,11 +1236,14 @@ func victory(info: Dictionary) -> void:
 	if fin:
 		var f := Kit.rich("[ico=m_boss] [b]The Last Castle has fallen.[/b]\nNew Game+ %d: back to realm 1 and captain level 1 · keep your gear, weapons and rank · foes tougher, more of them, harder blows · gold twice as fast" % (Save.ngp() + 1), 14); f.custom_minimum_size.x = 1100; f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; R.add(f)
 	var bt := [Kit.btn("Keep going · endless", "m_endless", func(): Nb.sfx("confirm"); clear(); Nb.do("Battle", "continueFree"); Nb.do("Game", "resumeControl"), "BtnRed" if fin else "", 20)]
-	if not fin: bt.push_front(Results.go("res://assets/ui/map/realm_%d.webp" % (mi + 1), "New realm open" if info.get("first") else "Next realm", MAPS[mi + 1].name, func(): Nb.sfx("confirm"); start_battle(mi + 1, null)))
+	if not fin:
+		var kept: Variant = Battle.run_of(mi + 1)   # (left there earlier: he goes on with it)
+		bt.push_front(Results.go("res://assets/ui/map/realm_%d.webp" % (mi + 1), "Continue at wave %d" % (int(kept.wave) + 1) if kept else "New realm open" if info.get("first") else "Next realm", MAPS[mi + 1].name, func(): Nb.sfx("confirm"); start_battle(mi + 1, kept)))
 	if fin: bt.append(Kit.btn("New Game+", "m_restart", func(): ngp_ask(to_title, func(): victory(info)), "BtnGold", 20))
 	bt.append(Kit.btn("Campaign", "m_camp", to_title, "", 20))
 	_co_note(R)
-	R.buttons(_co_wait() if KsNet.co and KsNet.co.in_it else bt)
+	R.buttons(_co_wait() if guest else bt)
+	if not guest: var kl := Kit.label("This battle is kept as it stands. Come back to it from the campaign map whenever you like.", 24, Kit.DIM); kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; R.add(kl)
 
 ## info: {free: bool, hearts: bool, cxp: int}
 func defeat(info: Dictionary) -> void:
@@ -1294,8 +1303,7 @@ func _co_note(R: Control) -> void: if KsNet.co and KsNet.co.in_it: var l := Kit.
 
 ## a lost realm again from its last 10th wave (Battle.check_wave)
 func start_check(mi: int) -> void:
-	Save.data.run = Battle.check_run(MAPS[mi].id)
-	start_battle(mi, Save.data.run)
+	start_battle(mi, Battle.check_run(MAPS[mi].id))
 
 # ---------------- codex ----------------
 func codex(tab := "enemies") -> void:

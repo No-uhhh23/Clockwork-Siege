@@ -291,7 +291,7 @@ func kit_lod(force := false) -> void:
 	var far := cam != null and cam.global_position.length_squared() > KIT_FAR * KIT_FAR
 	var hl: int = int(perf.get("hl")) if perf and perf.get("hl") != null else 0
 	var full := key != "lite" and key != "low" and not far and hl < 2
-	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]: m.set_shader_parameter(&"detail", {"lite": 0.0, "low": 1.0}.get(key, 2.0))   # V6.2 Q.detail (KS_CASTLE surfaces)
+	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]: m.set_shader_parameter(&"detail", perf.look.castle if perf else 2.0)   # V6.2 Q.detail (KS_CASTLE surfaces)
 	if not force and full == _kit_full: return
 	_kit_full = full
 	for G in [group, old_group, perim]:
@@ -302,7 +302,8 @@ func kit_lod(force := false) -> void:
 func update(dt: float) -> void:
 	var c := C()
 	_lod_t -= dt
-	if _lod_t <= 0.0:
+	var pf := KsU.node("Perf")
+	if _lod_t <= 0.0 or (pf and pf.gliding()):
 		_lod_t = 0.5; kit_lod()
 	if asc and is_instance_valid(asc): asc.tick(c, dt)
 	if rise_t < 1.0 and group:

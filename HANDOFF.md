@@ -1849,6 +1849,10 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   | bow | 12/20 -> 19/35 | 50/128 -> 77/198 | 87/379 -> 165/700 | 158/617 -> 310/1280 |
   | sling | 10/17 -> 18/27 | 22/212 -> 42/304 | 39/371 -> 150/1461 | 60/506 -> 225/1931 |
   | spear | 18/153 -> 17/128 | 45/248 -> 56/378 | 156/1548 -> 198/1978 | 290/1402 -> 293/3534 |
+- **Fire-Pot Mortar's wider blast** (Dec 31, Noah: "more splash damage / a wider area of effect"): `splash` 3.6 -> 5.4 m (x2.25 the ground) in
+  `arms_paths.json`; half the damage still reaches the edge, base damage unchanged. Fireball, dust ring and burn mark follow the same number.
+  Damage a second / dmg_base (`arms_power`), one foe / crowd of 20: level 30 70 / 506 -> 71 / 806, level 39 97 / 700 -> 99 / 1101; the Dragon
+  Launchers at 40 (5.6 m, 145 / 1153) stay the step up. Test: `tests/firepot_test.gd` (who is hurt = the blast drawn; `--shots`, `--splash=3.6` = before).
 - **Past level 48** ranged lines grow too (V6.2 `prestige`; the port had left it out, so a level-96 bow did 157 where the sword did 6200).
   An older form carried after a newer one is won keeps the newest one's power, melee and ranged (V6.2's formPow rule, also missing).
 - **Dash, plunge and quake** of his own scale with the weapon (`own_edge`): the charged dash did the same 4.5 at every level; now 10.5 -> 114.
@@ -2319,6 +2323,25 @@ Noah: "add multiple save files", and "make one on my save that is 2/3 way throug
   4 to 5 upgrades a piece of gear); the castle is `Castle.expected_castle(8)` plus shop levels, which are a guess.
 - Tests: `tests/save_files_test.gd` (real files: a HOME of its own), pictures `tests/save_files_shots.gd`.
 
+## One battle kept for every realm (Dec 31, 2026, thread "Return to campaign maps where I left off")
+Noah: leave a level after beating it, move on to the next map, come back and continue where it was left (if the castle never fell), or restart it, keeping every castle upgrade.
+- **Where**: `SAVE.run` is still the battle played last; `SAVE.runs[map id]` holds the others, laid aside, in the same shape (v4). A realm is never in both. Only `Battle.take_up / _put_run / _drop_run` move them
+  (`Game.start_battle` calls `take_up`); read with `Battle.run_of(i)`, the title's Continue with `Battle.last_run()` (the last battle, else the newest one in a realm not yet won). Unfinished realms are kept the same way.
+- **A won realm**: `victory()` keeps the battle as its endless waves would begin (`won_run`: `free`), and leaving the victory screen saves it once more with the coins that were still flying (`keep_break`). A defeat drops it; the last-10th-wave rule is as it was.
+- **Restart** = `start_battle(i, null)` after a question (`UI.restart_ask`). The old battle goes only as wave 1 begins, so leaving before that loses nothing.
+- **The castle belongs to all realms**: a battle taken up again has today's castle, as whole in per cent as it was left (`run.gateMax`). A relic that lay in a kept battle and was found elsewhere since is not laid out again.
+- Old saves: nothing to convert; realms won before this have no battle to go back to ("Play again"). New Game+, a save without a castle, Boss Run and a co-op guest's copy start with none.
+- Screens: green mark on a realm's wheel, Continue + Restart side by side on its card (a taller card would lie over realm 2), one line on the victory screen. The campaign map also ran off the screen at larger interface sizes (its size stayed 0); fixed.
+- Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before). That pay counts the realm's 50 waves again, though the victory paid them
+  (realm 1: 880, then 800 for falling in wave 51), the same after Keep going as after coming back, and as in V6.2: `cxpBanked` is written but never read; `cxpPaid` is what `compute_cxp` takes off. Left as it was.
+- **A timer belongs to its battle** (`Battle.nth`): the last heart's 1.6 s and the pause before the victory / defeat screen ran on into whatever battle he had opened since, and the first of them could lose a kept
+  battle of another realm. Anything new that waits and then ends, wins or shows a battle must compare `nth`.
+  Holds for Trials, Boss Run, Rival Castles and co-op as well, going in and coming out (`port/gate/mode_end.gd`; a joining friend: `tests/coop_end_test.gd`, two copies).
+- A dread wave's foes were counted once more every time the battle was taken up before it (5, 6, 7, 8 of them): the run now says which wave was counted (`dread.k`).
+- Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
+- Attacked on real files, Dec 31: `port/gate/kept_attack.gd` (random steps over six files from the two-thirds save; after each one nothing else may have changed) and `endless_attack.gd` (a realm won, left, taken up
+  again, then up to wave 203, closed and opened every third wave), both with `-- --real-save --sandbox-home --two=JSON` and a HOME of their own.
+
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
 Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
 sending it out of their middle." It was Boss Run's far shell: one orange streak from `center` for all ten.
@@ -2478,3 +2501,20 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
 - Its light: `shaders/fx/relic_light.gdshader` (also on relics lying on the field), warmed in `KsWarm._draw_new`.
 - `tests/relic_carry_test.gd` (`-- --map=1..12 --id=<relic> --out=DIR` for pictures): every drawn frame on foot, turning, running, aiming twin miniguns, as an automaton, in and out of a tower.
+
+## Auto graphics climb back, and glide (Dec 31, 2026, thread "Raise graphics back up automatically")
+- Why Auto never came back up: `Perf` took `Performance.TIME_PROCESS` as the processor's work. That is the worst frame of the last second and holds the wait for
+  the screen (RenderingServer.sync), ~16 ms at 60 Hz, so "under 9 ms" never came true; every lag also counted as the processor's fault, so tiers fell where a little
+  less resolution would have done. Now `Perf.gauge` times the main thread itself (first physics step to last _process), and the render thread reads its own and the
+  card's time (`call_on_render_thread`, no sync). Decisions stop while another window has the focus.
+- Climbing: 3 s steady = a tenth more resolution, 6 s = a tier (10 s when the card's reading doesn't say yes: an idling card clocks down and reads high). Past the
+  best tier this card is known for (Ultra) only when its reading says it fits. A climb that lags turns back at once and waits 20, 40, 80 s .. 5 min, unless the horde
+  of that moment is mostly gone (`blocked`). A new tier starts with the pixels of the old one, then resolution climbs by itself.
+- The glide: `Perf.look` (numbers) moves over 2.4 s up, 0.7 s down; Bus "perfLook" hands it to World.on_look (grass, far woods, meadow, ground), Enemies / Units
+  (`detail` is a float in ks_mob, ks_troop, ks_ground now), FxLook (`ink_k`), CastleView. Resolution in steps of 4.5% at most. MSAA, shadow size and casters can only
+  switch: one at a time (`_cuts`). Settings and a battle's start still apply at once (`apply_tier`). A level picked by hand never moves.
+- KsWarm draws what Low leaves out (ink, meadow, birds) with each MSAA setting behind the load, so a climb compiles nothing.
+- `tests/perf_climb_test.gd -- [--v]`: a made-up machine (seconds, headless). Never timed on a real card: what one new buffer size costs on an RTX 3060 Ti is a guess.
+- `tests/perf_glide_test.gd` (`--fixed-fps 60`): after a glide everything must stand exactly as after a hard `apply_tier`. A new part of a tier: put it in `look_of`,
+  let its system listen to "perfLook", and add it to that test's `snap` (the first version left the whole world behind: World did not listen).
+- Sound detail (Auto) still only steps down.

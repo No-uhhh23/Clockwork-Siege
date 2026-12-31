@@ -425,7 +425,9 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	bot.on = false
 	var B := Nb.node("Battle")
 	if B == null: return
+	if B.active and not B.attract and B.state == "victory": B.keep_break()   # on from the victory screen: the won battle stays as it stands
 	B.attract = false
+	if not (KsNet.co and KsNet.co.in_it): B.take_up(mi, run)
 	Save.data.stats.battles = float(Save.data.stats.get("battles", 0)) + 1
 	Nb.do("Loot", "reset")
 	B.new_charms = []
@@ -581,8 +583,9 @@ func _on_end(won: bool, info: Variant) -> void:
 	var d := Dictionary(info) if info is Dictionary else {}
 	if won: d.merge({"newCharms": B.new_charms})
 	var after_cine := not won and cine.t >= cine.dur and not cine.on   # the breach cinematic already held the moment
+	var mine: int = B.nth
 	get_tree().create_timer(1.6 if won else (0.05 if after_cine else 1.4)).timeout.connect(func():
-		if state != "battle": return
+		if state != "battle" or B.nth != mine: return   # (he may be in another battle by now)
 		_leave_controls()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if won: Nb.do("UI", "victory", [d])

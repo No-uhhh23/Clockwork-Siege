@@ -67,6 +67,7 @@ func _ready() -> void:
 	if bus and bus.has_method("on"):
 		bus.on("fx", _on_bus_fx)
 		bus.on("perfTier", func(_a = null, _b = null, _c = null): _read_tier(); look.tier())
+		bus.on("perfLook", func(_a = null, _b = null, _c = null): look.tier())
 
 func _tex(n: String) -> Texture2D:
 	return load(TEXD + n + ".png")
