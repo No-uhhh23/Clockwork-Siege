@@ -98,7 +98,7 @@ const GROW0 := 2.71
 const GROW24 := 29.6
 const FORM_STEP := 1.12   # what reaching a new form adds on top, all at once
 ## ranged damage of each form at growth 1; a form carried after a newer one is won keeps up by itself (same growth)
-const RANGED_POWER := { bow = [15.0, 5.6, 4.0, 2.5], sling = [16.0, 9.0, 5.8, 4.6, 3.0], spear = [2.9, 5.5, 4.8, 2.2, 1.35] }
+const RANGED_POWER := { bow = [15.0, 5.6, 4.0, 2.5, 4.1], sling = [16.0, 9.0, 5.8, 4.6, 3.0], spear = [2.9, 5.5, 4.8, 2.2, 1.35] }
 const STAB_POWER := 2.2
 const BLADE_POWER := [1.0, 1.15, 1.3, 1.5]
 const TWIN_KAT := { dmg = 1.25, rate = 1.06, twin = 0.8 }   # V6.2 MELEE_TWINKAT: the two great katanas, per blade (V6.2 dmg 1.9: x3 in one level here)
@@ -123,8 +123,8 @@ static func prestige(l: float) -> Dictionary:
 	return { dmg = pow(ARMS_LV_G, x), rate = g.call(P.rate), range = g.call(P.range), splash = g.call(P.splash), speed = g.call(P.speed), pierce = int(floorf(x / float(P.pierceEvery))) }
 
 ## the melee edge: every cut, slam and chop of his own is multiplied by it
-func edge_mul() -> float:
-	var l := lv_e(melee_line())
+func edge_mul(k: String = melee_line()) -> float:
+	var l := lv_e(k)
 	var P := prestige(l)
 	return growth(l) * float(P.dmg) * float(P.rate)
 
@@ -138,29 +138,50 @@ func sweep_wide() -> float:
 ## the edge on blows that aren't cuts (the dash, the plunge, the quake): his own only, not an automaton's or a squad's
 func own_edge(C) -> float: return edge_mul() if C.pilot == null and C.cmd == null else 1.0
 
+## What one ordinary hit of the weapon in his hand does: the weakest plain cut of its chain, one arrow, one round of a minigun. No luck, no aiming
+## bonus, no charge, and not the automaton's or a squad's. Hud hides the life bar of foes that one such hit kills (Hud.one_hit).
+## plate: what it does to armour plates, as Enemies.damage has it.
+func plain_hit(C) -> Dictionary:
+	if main in MELEE:   # (not is_melee(), twin() or melee_line(): while he leads an automaton those speak of ITS weapon)
+		var MK: Dictionary = TWIN_KAT if main == "blade" and stage_idx() >= 4 else C.art.melee_k() if C.art else {}
+		var pair: bool = MK.has("twin")
+		var k: float = CapMoves.FLURRY.dmg
+		if main == "hammer": k = 1.4   # data/moves.json "hammer", hsweep
+		elif main == "axe": k = 0.88 if pair else 1.35   # CapAxe "onetwo" / "hew"
+		elif pair: k *= minf(CapDual.TWIN.solo, CapDual.TWIN.both)
+		if pair: k *= minf(1.0, float(MK.twin))   # the left one is the lighter, and now and then lands first
+		return { dmg = C.dmg_base * k * edge_mul(main) * float(MK.get("dmg", 1.0)), dtype = "melee", plate = 1.25 * 1.6 }
+	var ST := stage()
+	var dt: String = ST.get("dtype", "blast" if ST.get("splash") else "pierce")
+	var k := 1.0 / 2.6 if stage_idx() >= 3 and ST.get("spin", false) else (0.4 if ST.get("shell", false) else 1.0)   # (_go: a pair of miniguns; Combat.splash: a blast at its rim, a big foe's middle a little outside)
+	return { dmg = C.dmg_base * ranged_stats().dmg * k, dtype = dt, plate = (0.3 if dt == "pierce" else (1.25 if dt == "blast" else 1.0)) * float(ST.get("shred", 1.0)) }
+
+## w = half its width, m
 func slash_of(l: float) -> Dictionary:
 	var L := minf(l, 24.0)
 	var x := maxf(0.0, l - 24.0)
 	var P := pow(1.06, x) if x > 0.0 else 1.0
-	return { w = (1.8 + L * 0.42) * (1.0 + minf(0.5, 0.008 * x)), range = (9.0 + L * 0.85) * (1.0 + minf(0.6, 0.01 * x)), pierce = 99 if L >= 20 else 2 + int(floor(L)),
-		dmg = (0.45 + L * 0.035) * P, col = [4, 1.2, 0.9] if L >= 20 else ([1.6, 2.4, 4.2] if L >= 15 else ([3.6, 3, 1.4] if L >= 10 else [2.6, 3.2, 3.6])) }
+	return { w = (3.4 + L * 0.16) * (1.0 + minf(0.5, 0.008 * x)), range = (9.0 + L * 0.85) * (1.0 + minf(0.6, 0.01 * x)), pierce = 60 if L >= 20 else int(1.5 * (2.0 + floorf(L))),
+		dmg = (0.45 + L * 0.035) * P }
 
-## batch 20: thrown only by the charged iai dash (ch = charge 0..1): a crescent a blade's edge thick, flying low along the ground.
-## Dec 22 (Noah: the slashes come later): a plain sword throws nothing; the dash's slash is won with the Wind Edge (level 10)
+## batch 20: thrown only by the charged iai dash (ch = charge 0..1): a wide crescent flying low along the ground (CapSlash: flight, cuts and look).
+## Dec 22 (Noah: the slashes come later): a plain sword throws nothing; the dash's slash is won with the Wind Edge (level 10).
+## Dec 30 (Noah: "wider"): 8.4 m from tip to tip at level 10, 13.2 m at 40 (it was 3.4 and 8.9, and cut only 3 m of that)
+const Slash := preload("res://scripts/captain/cap_slash.gd")
 func swing_slash(C, yaw_: float, ch := 1.0) -> void:
 	var l := lv_e(melee_line())
 	if main != "blade" or stage_idx("blade") < 1 or C.pilot != null or C.cmd != null: return
 	var L := slash_of(l)
 	C.fx_after(0.05, func():
-		var fx := sin(yaw_)
-		var fz := cos(yaw_)
-		var y: float = C.y + 0.95
-		var shot := { kind = "slash", scl = L.w, sy = 1, x = C.x + fx, y = y, z = C.z + fz, tx = C.x + fx * (L.range + 1.0), ty = y, tz = C.z + fz * (L.range + 1.0),
-			speed = 30.0 + l * 0.6, pierce = L.pierce, radius = L.w * 0.45, dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch),
-			dtype = "pierce", src = C.src, range = L.range, hug = 0.95, st = {}, from = "captain" }   # batch 39: the dash slash follows the sword's power
-		var cb: Node = C._n("Combat")
-		if cb and cb.has_method("fire"): cb.fire(shot)
-		else: Bus.emit("captainShot", shot)
+		if C.rig == null or C.art == null: return
+		var Cb: Node = C._n("Combat")
+		var p: Object = Cb.new_proj() if Cb and Cb.has_method("new_proj") else null
+		if p:   # what it hits with: a Combat shot that never flies itself
+			p.kind = "slash"; p.dtype = "pierce"; p.src = C.src; p.speed = 24.0 + l * 0.5; p.vx = sin(yaw_) * p.speed; p.vz = cos(yaw_) * p.speed; p.alive = true
+		var o := { x = C.x + sin(yaw_), z = C.z + cos(yaw_), dx = sin(yaw_), dz = cos(yaw_), w = L.w * (0.8 + 0.2 * ch), range = L.range, speed = 24.0 + l * 0.5, form = stage_idx("blade"),
+			dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch), full = L.pierce, shot = p, roll = 0.7 if stage_idx("blade") < 4 else 1.7, cuts = p != null }   # batch 39: the dash slash follows the sword's power
+		C.art.fly_slash(o)
+		if stage_idx("blade") >= 4: o = o.duplicate(); o.roll = -o.roll; o.w *= 0.9; o.cuts = false; C.art.fly_slash(o)   # the pair: two, crossed
 		C.snd("capWave", { x = C.x, z = C.z, possessed = true, big = l >= 10 }))
 
 ## Arms.rangedStats at level lv: the shared growth x the form's own power; levels inside a form quicken the hands a little (3% each,
@@ -212,7 +233,7 @@ func update(C, dt: float, real_dt: float) -> void:
 	# the time a frame overshoots the next shot by is kept while the trigger is held: every gun fires at its own rate at any speed
 	fireT = maxf(-minf(dt, 0.2) if _firing else 0.0, fireT - dt)
 	_firing = false
-	while not _pend.is_empty() and C.sim_t >= _pend[0][0]:
+	while not C.view_off and not _pend.is_empty() and C.sim_t >= _pend[0][0]:
 		_pend.pop_front()
 		_go(C)
 	kick = maxf(0.0, kick - real_dt * 7.0)
@@ -257,10 +278,10 @@ func update(C, dt: float, real_dt: float) -> void:
 		stab(C, ST)
 		return
 	if not stab_a.is_empty(): return   # the bayonet is out: no shot until it comes back
-	spinV = Captain.damp(spinV, 1.0 if want and ST.get("spin", false) else 0.0, 2.2 if want else 1.4, dt)
+	spinV = Captain.damp(spinV, 1.0 if want and ST.get("spin", false) else 0.0, float(ST.get("wind", 2.2)) if want else 1.4, dt)
 	if ST.get("spin", false):   # batch 35: the real minigun voice
 		var S: Node = C._n("Sfx")
-		if S and S.has_method("mini_drive"): S.mini_drive("cap", spinV, want and spinV > 0.55, real_dt)
+		if S and S.has_method("mini_drive"): S.mini_drive("cap", spinV, want and spinV > 0.55, real_dt, false, ST.get("guns", 0) == 4)
 	else:   # batch 37: the reload's sounds, on the clock of the hands you see
 		var tp = C.tpa
 		var rate: float = maxf(0.3, ranged_stats().rate)
@@ -325,13 +346,14 @@ func aim_point(C, rng: float) -> Dictionary:
 	var S: Array = K.sight(o, d, from, tg)
 	return { p = o + d * float(S[1]), hit = S[0] }
 
-func muzzle(C, left := false) -> Vector3:
+## sh: the gun over that shoulder (the four miniguns) instead of the one in that hand
+func muzzle(C, left := false, sh := false) -> Vector3:
 	if aimK > 0.5 and vm and vm.is_inside_tree() and vm.visible:
-		return vm.muzzle_world()
+		return vm.muzzle_world(left, sh)   # (the left gun of a pair fires from its own barrels)
 	var tp = C.tpa
 	if tp and tp.root and is_instance_valid(tp.root) and tp.root.visible and C.sim_t - tp.mz_t < 0.3:   # where the weapon you see is (TPA.mzW)
 		var lag := clampf(C.sim_t - tp.mz_t, 0.0, 0.1)
-		return (tp.mz_wl if left else tp.mz_w) + Vector3(C.mvx, 0, C.mvz) * lag
+		return (tp.mz_s[int(left)] if sh else tp.mz_wl if left else tp.mz_w) + Vector3(C.mvx, 0, C.mvz) * lag
 	var f := Vector3(sin(C.yaw), 0, cos(C.yaw))
 	var r := Vector3(cos(C.yaw), 0, -sin(C.yaw))
 	return Vector3(C.x, C.y + 1.55, C.z) + f * 1.1 - r * 0.25
@@ -361,6 +383,9 @@ var _pend_q := 0.0        # how far the reload had come when that shot was calle
 var side_n := 0           # batch 47: which gun of the pair fired last (1 = the left)
 const RANGED_BURST := { r = 1.6, frac = 0.5 }   # V6.2: half damage within 1.6 m so a shot thins a crowd
 const TWIN_MINI := { rate = 1.3, dmg = 1.0 / 2.6 }
+## Dec 31 (Noah: "2 more miniguns that go over your shoulders. You should feel like you are melting enemies"): four guns, two of them at every
+## turn of the drums: his right hand with the left shoulder, then the other two. So there are no more rounds in the air than the pair's.
+func quad() -> bool: return main == "bow" and stage().get("guns", 0) == 4 and not is_melee()
 var stabT := 0.0          # the stab's cooldown
 var stab_a := {}          # the thrust under way {t, hit, S, mul, bleed}
 var sp_press := false
@@ -435,26 +460,29 @@ func _stab_hit(C) -> void:
 		C.cam_shake(F.shake); C.cam_push(fx, 0.0, fz, F.push); C.view_kick(-0.3, 0.0, 0.0, 1.5)
 		C._foot_hit()
 
-## batch 47: the last form of the bow and the sling lines is a pair (a minigun / a launcher in each hand)
-func twin() -> bool: return (main == "bow" or main == "sling") and stage_idx() == paths()[main].stages.size() - 1 and not is_melee()
+## batch 47: the last forms of the bow and the sling lines are pairs (a minigun / a launcher in each hand; the four miniguns too)
+func twin() -> bool: return ((main == "bow" and stage_idx() >= 3) or (main == "sling" and stage_idx() >= 4)) and not is_melee()
 
 func _go(C) -> void:
 	var ST := stage()
 	var tw := twin()
 	var both: bool = tw and ST.get("spin", false)
 	if both:
+		var aim := aim_point(C, ranged_stats().range)
+		var q := quad()
 		for sd in [false, true]:
-			var m := muzzle(C, sd)
-			_go_from(C, ST, m, 1.0 / 2.6)
-			if C.gunfx: C.gunfx.eject(m, sd)
+			var sh: bool = q and sd != (side_n == 1)
+			var m := muzzle(C, sd, sh)
+			_go_from(C, ST, m, 1.0 / 2.6, aim)
+			if C.gunfx and not (sh and aimK > 0.5): C.gunfx.eject(m, sd, sh)   # (aimed, the shoulders' cases fall behind his eye)
 	else:
 		var m := muzzle(C, tw and side_n == 1)
 		_go_from(C, ST, m, 1.0)
 		if ST.get("spin", false) and C.gunfx: C.gunfx.eject(m, false)   # batch 53: the one minigun throws its cases too
 
-func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
+func _go_from(C, ST: Dictionary, m: Vector3, dk: float, aim := {}) -> void:
 	var RS := ranged_stats()
-	var aim := aim_point(C, RS.range)
+	if aim.is_empty(): aim = aim_point(C, RS.range)
 	var t: Vector3 = aim.p
 	if ST.get("shell", false) and not (ST.get("rocket", false) and aim.hit != null):   # (a rocket goes for the body itself)
 		t.y = C.ground_y(t.x, t.z)
@@ -471,6 +499,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 	if ST.get("knock"): st.knock = ST.knock
 	if ST.get("burn"): st.burn = [dmg * (float(ST.burn) if ST.burn is float else 0.25), 3]
 	if ST.get("bleed"): st.bleed = [dmg * 0.12, 4, 5]
+	if ST.get("shred"): st.shred = float(ST.shred)
 	for i in n:
 		var sp := (i - (n - 1) / 2.0) * 0.9 * (1.0 - 0.8 * aimK)   # (aimed, a pair of javelins closes on the crosshair)
 		var shot := { kind = kind, scl = ST.get("scl", 1.0), grav = 0.0 if ST.get("shell", false) or RS.pierce >= 50 else float(drop.get(kind, drop.get("g", 18))),
@@ -482,12 +511,13 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 			trail = "krocket" if ST.get("rocket") else ("fire" if kind == "bomb" else null), fx = { rocketBoom = true } if ST.get("rocket") else {}, st = st }
 		if not RS.splash: shot.splash = float(ST.get("burst", 0.0)) if ST.get("spin") else (float(ST.get("boom", 0.0)) if kind == "arrow" else RANGED_BURST.r)
 		if ST.get("boom"): shot.fx = { fireBoom = true }; shot.splash_frac = float(ST.boom_k)
-		elif kind == "stone" or (shot.splash > 0.0 and not ST.get("splash") and not ST.get("spin")): shot.fx = { quiet = true }   # a ball, a stone, a spear: it thins the crowd as before, without a fireball
+		elif kind == "stone" or (shot.splash > 0.0 and not ST.get("splash")): shot.fx = { quiet = true }   # a ball, a stone, a spear, a minigun's round: it thins the crowd as before, without a fireball
 		if ST.get("burn") and kind == "arrow": shot.trail = "fire"
 		shot.range = float(RS.range) + 6.0
 		var combat: Node = C._n("Combat")
 		if combat and combat.has_method("fire"):
-			combat.fire(shot)
+			var pr: Object = combat.fire(shot)
+			if pr and aimK > 0.5 and kind in ["krocket", "bomb", "bigshell", "shell"] and combat.has_method("leave_small"): combat.leave_small(pr, m)
 		else:
 			Bus.emit("captainShot", shot)
 	# the muzzle's flash, smoke and kick (V6.2 Arms.shoot's go)
@@ -503,7 +533,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float) -> void:
 		C.fx("smoke", [m.x - fx * 2.0, m.y, m.z - fz * 2.0, 2, 0.6, [0.55, 0.52, 0.5], 0.35, 0.7, 0.8])
 		C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.7 if tp else 0.7])
 		if tp: C.fx("muzzle", [m.x - fx * 1.75, m.y, m.z - fz * 1.75, -fx, 0.05, -fz, 1.2])
-	CapSnd.shot(C, ST.get("sfx", "shot"), ST.get("spin", false))   # batch 35: the minigun's voice is MiniRoar's
+	CapSnd.shot(C, "storm" if ST.get("guns") else ST.get("sfx", "shot"), ST.get("spin", false))   # batch 35: the minigun's voice is MiniRoar's
 
 ## batch 50: the Siegebreaker's report: white-cyan flash, the brake's side blasts, a shock ring, dust round him, a hard kick, then steam
 func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool) -> void:
@@ -539,5 +569,5 @@ func view_model(C, on: bool, real_dt: float) -> void:
 		vm = CapFPV.new()   # V6.2 FPV: his own forearms and hands working the weapon
 		cam.add_child(vm)
 	vm.visible = true
-	vm.wear(int(String(C._look_key).substr(1)) if C._look_key != "" else CapRig.STAGE_LOOK[clampi(C.stage, 0, 10)])
+	vm.wear(CapRig.look_tiers(C._look_key)[0] if C._look_key != "" else CapRig.STAGE_LOOK[clampi(C.stage, 0, 10)])
 	vm.update(C, real_dt)

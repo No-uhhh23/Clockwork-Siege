@@ -29,7 +29,7 @@ func _init() -> void:
 		var warm := 3.0; var dt := 1.0 / 60.0
 		var at := 0.0
 		for i in int(SIM / dt):
-			stub.step(dt); C.update(dt); TW.update(dt)
+			stub.step(dt); C.update(dt); TW.update(dt); t.xp = 0.0   # (a star earned on the way would raise the sum it is held against)
 			if i * dt < warm: at = stub.total
 		var dps: float = (stub.total - at) / (SIM - warm)
 		var k: String = st.kind

@@ -1,6 +1,7 @@
-// A thunderhead: soft billows joined in one shape, a flat dark belly, spiral curls of gold, short bolts under it. o: r, seed, mat
+// A thunderhead: live billows (TW.smoke), a darker flat belly, lightning flickering inside, short bolts under it. o: r, seed, mat
 (TW, B, M, o = {}) => {
-  const r = o.r || 1.6, rng = window.__ksx.mulberry32(o.seed || 9), P = [], C = Math.cos, S = Math.sin; for (let i = 0; i < 11; i++) { const a = i * 2.4, d = r * 0.8 * Math.sqrt(i / 11), q = r * (0.42 - 0.17 * i / 11 + rng() * 0.1); P.push({ b: [[C(a) * d, (rng() - 0.3) * r * 0.2, S(a) * d], [q, q * 0.74, q]], k: r * 0.08 }); } P.push({ b: [[0, 0, 0], [r * 0.85, r * 0.2, r * 0.85]], k: r * 0.12 });
-  B.mat(o.mat ? Object.assign(o.mat.slice(), { cls: 'cloth' }) : TW.own('#343a4a', 0.95, 0, 0, 'cloth')); B.sculpt(P, { cell: r * 0.13, wear: 0 }); B.mat(M.metal); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.4, R = r * 0.98, Q = []; for (let k = 0; k <= 12; k++) { const t = k / 12, b = t * 8.5, q = r * 0.2 * (1 - t * 0.82); Q.push([C(a) * R - S(a) * C(b) * q, S(b) * q, S(a) * R + C(a) * C(b) * q]); } B.sweep(Q, (t) => 0.028 * r * (0.5 + 0.7 * S(Math.PI * Math.min(1, t + 0.15))), { sub: 1, n: 5 }); }
+  const r = o.r || 1.6, rng = window.__ksx.mulberry32(o.seed || 9), C = Math.cos, S = Math.sin, m = o.mat || '#343a4a';
+  for (let i = 0; i < 6; i++) { const a = i * 1.05, d = r * 0.58; TW.smoke(B, [C(a) * d, -r * 0.08, S(a) * d], r * 0.52, m, { k: 0.55, storm: 0.8 }); }
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, d = r * 0.74 * Math.sqrt(i / 9), q = r * (0.56 - 0.2 * i / 9 + rng() * 0.1); TW.smoke(B, [C(a) * d, r * (0.2 - 0.16 * i / 9 + rng() * 0.08), S(a) * d], q, m, { k: 0.8, storm: i % 2 ? 0.5 : 1 }); }
   B.mat(M.glow); for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.3, d = r * 0.5, Q = [[C(a) * d, -r * 0.15, S(a) * d]]; for (let k = 1; k < 6; k++) Q.push([C(a) * d + (k % 2 ? 0.1 : -0.08) * r, -r * (0.15 + k * 0.13), S(a) * d + (rng() - 0.5) * 0.12 * r]); B.sweep(Q, (t) => 0.035 * r * (1 - t) + 0.004, { sub: 1, n: 4, wear: 0 }); }
 }

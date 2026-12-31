@@ -38,6 +38,8 @@ private:
 	Array bigs, projs, pool;
 	Dictionary ao;                // Combat._ao
 	double big_r = 0.0;
+	double hide_a = 1.0, hide_b = 1.0;   // what a ward, a mantlet or a shell leaves of the next blow (hurt -> land)
+	std::vector<FV> big_v;        // bigs, looked up once (every shot asks where every one of them is)
 	Object *E = nullptr, *Tw = nullptr;   // Enemies, Towers
 	Variant tower_script;
 	double now_s = 0, xp_mul = 1, xp_k = 1, vet_k = 1;   // the clock hits are throttled by; Tower.credit's shares, the same for a whole step
@@ -74,6 +76,8 @@ public:
 	void look(Object *world, Object *grid, const Variant &foe_script, Object *fx);
 	void hits(Object *enemies, Object *towers, const Variant &tower_script, double now_s, double xp_mul, double xp_k, double vet_k);
 	Variant hurt(const Variant &foe, double amt, const String &dtype, const Variant &src, const Dictionary &opts);
+	Array manuals() const;
+	void splash_hurt(const Array &near, const Variant &direct, double x, double z, double r, double dmg, const String &dtype, const Variant &src, const Variant &shred, bool gnd);
 	Array ray_hits(double ax, double ay, double az, double dx, double dz, double L, double w, double slope, const Array &bigs);
 	void begin(Object *combat, Object *world, Object *grid, const Variant &foe_script, const Array &bigs, double big_r);
 	Variant track(const Array &list, const Variant &foe_script, Object *combat);

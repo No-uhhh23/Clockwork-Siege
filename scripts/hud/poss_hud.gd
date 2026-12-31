@@ -118,6 +118,7 @@ func _draw() -> void:
 		draw_arc(c, 26, 0, TAU, 48, Color(0, 0, 0, 0.35), 4, true)
 		draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * _rl, 48, Color(_ch, 0.9), 3, true)
 	Kit.hit_mark(self, c, _hit, _hs, _kill)
+	if Possess.scoped() and Possess.zoom > 0.6: KsScope.draw_tag(self, c, Possess.snipe_fov)
 
 func update(dt: float) -> void:
 	var P := Nb.node("Possess")
@@ -188,6 +189,14 @@ func update(dt: float) -> void:
 
 func _hop_tag(P: Node, _t: Variant) -> void:
 	var txt := ""; var at: Variant = null
+	if Captain.cmd != null and not P.remote:   # leading a squad he is on foot: only what he stands next to
+		var w: Dictionary = Captain.interact_what()
+		if w.kind == "tower":
+			txt = "[key]E[/key] Lead this squad" if str(w.t.branch) == "A" else "[key]E[/key] Climb in"
+			at = Cam.to_screen(w.t.x, w.t.y + w.t._top() + 1.5, w.t.z)
+		elif w.kind == "castle":
+			txt = "[key]E[/key] Enter the castle"; at = Cam.to_screen(0, float(Castle.y) + float(Castle.top) + 2, 0)
+		_show_hop(txt, at); return
 	var tt: Variant = P.aim_tower() if not P.remote else null
 	if tt != null:
 		txt = "[key]E[/key] Leap here" if P.in_leap(tt) else "[color=#bdb19b]Too far to leap[/color]"
@@ -195,6 +204,9 @@ func _hop_tag(P: Node, _t: Variant) -> void:
 	elif not P.remote and P.aim_castle():
 		txt = "[key]E[/key] Enter the castle" if P.castle_in_leap() else "[color=#bdb19b]Castle too far to leap[/color]"
 		at = Cam.to_screen(0, float(Castle.y) + float(Castle.top) + 2, 0)
+	_show_hop(txt, at)
+
+func _show_hop(txt: String, at: Variant) -> void:
 	hop.visible = txt != "" and at != null
 	if not hop.visible: return
 	if _k.get("hop") != txt: _k.hop = txt; hop.text = Kit.markup("[center]%s[/center]" % txt, 26)

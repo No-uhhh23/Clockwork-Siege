@@ -80,6 +80,7 @@ func walk_all() -> void:
 	d.run = {"v": 4, "map": 4, "wave": 17}
 	for q in ["title", "campaign", "settings", "codex", "stats"]:
 		if U.has_method(q): U.call(q); await look(q)
+	U.Saves.open(); await look("save files"); U.Saves._rename(1, "Save 1"); await look("save name"); U.choice_open = false
 	for q in ["gear", "charms", "vows", "castle", "arms"]: U.relics(q); await look("relics " + q)
 	U.victory({"first": true, "cxp": 1240}); await look("victory")
 	U.clear()

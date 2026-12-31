@@ -139,9 +139,12 @@ func _init() -> void:
 	_check(up_ok, "every weapon level is stronger than the one before")
 	C.arms.lv["blade"] = 0.0
 
-	# 5. leap: face the tower, F: in; F again: out
+	# 5. leap: face the tower, F: in, but only from beside it; F again: out
 	var t: Dictionary = S.tower_stub.list[0]
 	C.x = t.x + 10; C.z = t.z - 8; C.y = 0
+	C.cam_yaw = atan2(t.x - C.x, t.z - C.z)
+	_check(C.interact_target() == null and C.interact_what().kind != "tower", "from 13 m off on foot the tower is out of reach")
+	C.x = t.x + 4; C.z = t.z - 4
 	C.cam_yaw = atan2(t.x - C.x, t.z - C.z)
 	C.inp.interact_hit = true
 	_tick()
@@ -402,6 +405,65 @@ func _init() -> void:
 	_check(gun_on and links > 10 and nmini > 20 and xs.size() >= 2 and xr.size() >= 2 and C.rig.gun_l == null,
 		"twin guns: left gun %s, %d belt links, %d minigun rounds from %d sides, rockets from %d sides" % [gun_on, links, nmini, xs.size(), xr.size()])
 
+	# 13b. the pairs aimed (first person): each gun fires from its own muzzle and kicks; the launchers in turn
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	var aimed := {}
+	for g2 in [["bow", 3, 150], ["sling", 4, 330]]:
+		C.arms.set_main(C, g2[0], g2[1])
+		C.inp.aim = true
+		for i in 50: _tick()
+		var s5: int = S.combat.shots.size()
+		C.inp.atk = true
+		var side := [0, 0]
+		var kicks := [0.0, 0.0]   # how far each gun tips up
+		var rest := [C.arms.vm.g.rotation.x, C.arms.vm._pp_("gL").rotation.x]
+		for i in int(g2[2]):
+			_tick()
+			for j in 2: kicks[j] = maxf(kicks[j], ([C.arms.vm.g, C.arms.vm._pp_("gL")][j] as Node3D).rotation.x - rest[j])
+		var inv: Transform3D = C.camera.global_transform.affine_inverse()
+		for sh in S.combat.shots.slice(s5):
+			var q := inv * Vector3(sh.x, sh.y, sh.z)
+			if q.x > 0.05: side[0] += 1
+			elif q.x < -0.05: side[1] += 1
+		C.inp.atk = false; C.inp.aim = false
+		for i in 30: _tick()
+		aimed[g2[0]] = [side, kicks]
+	C.arms.set_main(C, "blade", 0)
+	_tick()
+	var am: Array = aimed.bow; var ar: Array = aimed.sling
+	_check(am[0][0] > 10 and am[0][0] == am[0][1] and ar[0][0] > 0 and absi(ar[0][0] - ar[0][1]) <= 1 and minf(am[1][0], am[1][1]) > 0.004 and minf(ar[1][0], ar[1][1]) > 0.05,
+		"twin guns aimed: minigun rounds right/left %s, kick %s; rockets %s, kick %s" % [am[0], am[1], ar[0], ar[1]])
+
+	# 13c. the four miniguns: from the hip and aimed, all four fire evenly from their own muzzles; at x3 no round is lost; put away, nothing stays behind
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	C.arms.set_main(C, "bow", 4)
+	var four := []
+	for aim4 in [false, true]:
+		C.inp.aim = aim4
+		for i in 60: _tick()
+		C.inp.atk = true
+		for i in 60: _tick()
+		var s6: int = S.combat.shots.size()
+		for i in 120: _tick()
+		C.inp.atk = false
+		var at := [0, 0, 0, 0]   # right, left hand; right, left shoulder
+		var inv4: Transform3D = C.camera.global_transform.affine_inverse() if aim4 else Transform3D(Basis(Vector3.UP, C.yaw + PI), Vector3(C.x, C.y + 1.95, C.z)).affine_inverse()
+		for sh in S.combat.shots.slice(s6):
+			var q := inv4 * Vector3(sh.x, sh.y, sh.z)
+			at[(0 if q.x > 0.0 else 1) + (2 if q.y > 0.0 else 0)] += 1
+		four.append([at, S.combat.shots.size() - s6])
+	C.inp.aim = false
+	var want4: float = C.arms.ranged_stats().rate * 1.3 * 2.0 * 2.0   # two rounds a turn, 2 s
+	var yokes: int = C.rig.skel.find_children("yoke*", "BoneAttachment3D", true, false).size()
+	C.arms.set_main(C, "blade", 0)
+	for i in 30: _tick()
+	await process_frame
+	var left4: int = C.rig.g.find_children("shoulder*", "Node3D", false, false).size()
+	_check(four.all(func(o): return o[0].min() > 20 and o[0].max() - o[0].min() <= 2 and absf(o[1] - want4) <= 6.0) and yokes == 1 and left4 == 0 and C.rig.quad == null,
+		"four miniguns: from the hip %s, aimed %s (right, left hand, right, left shoulder; %.0f rounds wanted), %d yoke, %d left behind" % [four[0], four[1], want4, yokes, left4])
+
 	# 14. the guns' extras: the sniper's scope and zoom, the minigun's brass, the hornets' nest hunting the foes
 	_revive()
 	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
@@ -421,7 +483,7 @@ func _init() -> void:
 	for i in 90: _tick()
 	if perf: perf.tier = tier0
 	C.inp.atk = false
-	var cases: int = C.gunfx.brass.multimesh.visible_instance_count if C.gunfx.brass else 0
+	var cases: int = C.gunfx.cases.filter(func(o): return o.t >= 0.0).size()
 	C.arms.set_main(C, "sling", 4)
 	_revive()
 	var hp_sum := 0.0

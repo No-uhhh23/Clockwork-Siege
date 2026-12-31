@@ -267,7 +267,7 @@ func comet(l: int) -> float:
 	KsU.sfx("whoosh", {"x": ox, "z": oz})
 	return maxf(9.0, 22.0 - l * 2)
 
-## the star: a dark rock with glowing crystals (V6.2 builds it once; a sphere with an emissive skin stands in)
+## the star: a dark rock with a glowing skin (V6.2 had crystals in it; Noah wants none)
 func _star() -> Mesh:
 	if _star_mesh: return _star_mesh
 	var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 12; s.rings = 6

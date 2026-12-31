@@ -178,16 +178,35 @@ buckets instead of 7, and the keep weapons' turntables + the golden sun crest ar
 `shaders/ks_castle_piece.tres` (`own_space`: the grain follows the piece). Cost, 400 foes + castle in view (`draw_profile.gd --view=siege
 --stage=N`): stage 30 picture 1,648k -> 1,727k triangles, shadows 2,150k -> 2,198k; stage 50 1,779k -> 1,995k, shadows 2,337k -> 2,740k;
 on Low, stage 50 picture 1,247k -> 1,178k, shadows 1,282k -> 1,318k. Outer-wall plaster now darkens on ash maps like the rest of the castle.
+**Spike ring (Dec 31, thread "Make the wall spikes look awesome"):** Noah: the old stakes were flat black arrows with their bases sunk in the stones; "The spikes should look
+SOOOO AWESOME". Now one carpenter's bay per grade (`assets/castle/spikes.scn`, meshes g0..g4: hewn oak | forged spearheads | + a low row of fangs | barbed, chained |
+ward-steel in gold), built by `tools/castle/spikes.js` with the towers' kit, packed by `tools/castle/spikes_pack.gd` with three hand-built distance shapes (Godot's own
+reducer tears thin blades). `CastleView._build_spikes` stands 5-6 bays in each eighth as one MultiMesh per section, on the ground, 1.12 m outside the wall's middle, clear of the
+stones; section on / off as before (`spike_on`). Damage and its strip are unchanged. `perim_*.scn` hold the wall only (2.8 MB less). Material `shaders/ks_spikes.tres` = the tower
+shader + KS_SPIKES (dissolves before the eye, driven by SeePast; KsWarm draws it once). Cost beside the wall: picture +1 to 2%, shadows +1 to 3%, 6 draws more.
+The near shape has 20+ sided rings and round barbs (critic: no angular iron up close); picture +1.1 to 2.4%, shadows +1.2 to 4.1% triangles against the old spikes.
+Look: `tests/spikes_shot.gd`; test: `tests/spikes_test.gd` (needs a renderer, see its head).
 **Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
 once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 281 pieces, 20 MB since the HD castle); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
 and the stage .scn draws them as MultiMeshInstance3D `kitp_<id>` / `kit_det_p_<id>` (stages 79 MB -> 17.5 MB). Pack kitp first. CastleView
 treats them like `kit` / `kit_det` (GeometryInstance3D). Files: `stage_<1..50>.scn` (nodes `body`, `kit`, `kit_det` = the castle
 kit's fine relief, hidden on lite/low / past 150 m / horde governor) + `stage_<s>.json` (wallH, top, weaponAt, shrine, gates in
 radians, keepSpec, cannon slots, sniper windows, vents, pillars), `works_<s>.scn` at 16 stages (pieces `<work>_<n>_body/kit/kit_det`;
-CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*` + `spikes_0`, 4 radius
+CastleView shows the ones the castle has), `perim_<b>_<m>.scn` (sector 0 of the outer wall `wall_0_*`, 4 radius
 buckets x material 0..4; CastleView turns 7 copies and scales to the stage's radius), `gun_farm_<1..3>` / `gun_epic` (works cannons).
 Ash-region colours are not exported: `ks_castle_holes.gdshader` swaps FIN.plaster -> #3a3330 and FIN.tile -> #1d1c1f at any shade
 when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6.2 castleStage did. `castle_shots.gd --map=10` shows it.
+
+**Castle surfaces (Dec 31, thread "Make the castle textures higher quality")**: plaster, stone, timber, tile and gold come from one painted map,
+`assets/fx/castle_surf.webp` (Texture2DArray, 5 layers of 1024 px: slope in RG, tone in B, hollows in A), made by `tools/world/castle_surf.py`
+and read twice in `ks_castle_holes.gdshader` (its own size + a far larger look, so no repeat shows). It replaced per-pixel noise. The white: not
+pure white any more (it burnt out in the sun), warm shade under eaves and at feet amplified from the shade already in the vertex colours, rain
+marks gather there, broad patches grow with distance. Straight walls of the castle body get shallow plastered pillars every 1.12 m with bays of
+slightly different white (drawn in the shader; not on round or turned walls, nor the outer wall). Roof tiles are silvery smoked slate, 1.75 x lighter;
+golden and green tiles keep their colour (`slate`). Judge from the castle menu's distance too: fine relief vanishes there. Speckle on turrets was the texture plane flipping at 45 degrees. Banners are left
+out by their faint glow (e > 0.05). In the castle body (not `own_space`) the timber grain is weak, because beams lie as often as they stand.
+Cost, whole frame in the cloud: +11% with the compressed map, but +1-2% (noise) with the same map uncompressed: software decodes BC7 slowly,
+graphics cards do it in hardware. Not timed on a real card.
 
 **Autoloads**: `Castle` (`scripts/castle/castle.gd`), `Walls` (`walls.gd`). V6.2 names in snake_case, every number kept.
 - Profile = `Save.data.castle` (V6.2 SAVE.castle; `sim_p` overrides it for previews/sims: `castle_stage(s, works, tree)`,
@@ -205,7 +224,7 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
   the Shrine Offering wait for Loot's field half / World posts), `set_tree`. Headless or Bot: cards are picked automatically.
 - `Walls`: 8 segments, `hit`, `open` (breach), `close`, `rebuild_all`, `wave_end`, mending by engineers, `keep_off`, save/restore.
 - **Ascension parts** (`castle_asc.gd`, CastleView.asc): exported by `export_castle.js <out> asc` in their own frame (`asc.scn`: gun
-  rows / ports / nests / keep windows by farm level or epic gunL, turret, braziers, rods, iron plates, 24 ward crystals, the sky
+  rows / ports / nests / keep windows by farm level or epic gunL, turret, braziers, rods, iron plates, 24 ward spires, the sky
   engines) + `gold_<stage>.scn` (golden roofs in the castle's frame; gold_4 = one gate's lanterns, turned to each gate). Placed at
   `asc_slot()`; outer-wall parts hide with a broken section, castle-wall parts sink into a breach, the sun crest hides while the
   keep is manned, new ones pop. The ward's channel + strands are built in Godot. **Banners**: `banners.scn` (4 colours), Castle
@@ -274,7 +293,9 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
 - WeaponFind (chunk 7, in `scripts/hud/foe_intro.gd`): Arms.check() marks a find due after a held wave; at the break FoeIntro
   plays it (start_find / _find_step / _find_done: the weapon rises from cracked ground, shines, flies to his hand; 3.4 s, holds
   like a close-up, skippable), then the corner tip card. Settings intros off = granted at once with the tip. Without a HUD
-  (sims) Arms grants at once. Models `assets/models/finds/<id>.glb` (`export_models.js <out> finds`). Shot `--only=find`.
+  (sims) Arms grants at once. What rises is the real thing (Dec 30, `FoeIntro.find_model`): a weapon line's
+  first form from `weapons/` or `tpa/` (what he then holds), a throwable from `finds/`. Before, the axe and the hammer rose as a ninja star.
+  Test: `tests/find_models_test.gd` (every find; pictures with `-- --out=dir` under xvfb). Shot `--only=find`.
 - `Arms` (`scripts/meta/arms.gd`, chunk 5): V6.2 Arms' SAVE half (Save.data.arms, V6.2-compatible): Weapon Upgrade tokens,
   line levels (ARMS_LVK scale), forms (top_idx / stage_idx / pick_form), finds (ARMS_FIND: check() on waveClear, realm_won()
   on victory), throwables (own / tlv / thr, unlock, equip_throw, up_throw), set_main / cycle. sync() pushes it into the
@@ -540,7 +561,7 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   `wave` {r, core, k, fl, max, hr}, the captain's .50, tears foes beside its line: Captain.art.home_run / Enemies.fling),
   Spirit Charge and Night Parade run along World.paths like V6.2. towers_battle_test checks both overdrives.
   Chunk 4 (Dec 21): `tower_dress.gd` (class KsDress): V6.2 buildModules, what a tower wears per reinforcement / star (vpw, max 24):
-  banners, torches / braziers, standard, palisade (barracks, traps, auras), orbiting gems + crystals + halo (shrines), drums /
+  banners, torches / braziers, standard, palisade (barracks, traps, auras), orbiting blades + spires + halo (shrines), drums /
   mantlet / vents or rope + bolt boxes (guns). Since Dec 22 its pieces are HD meshes (`dress.js`). `Tower.build_modules()` runs on
   rebuild, enhance, stars, TITAN, restore. The batch-39 rotor was retired by V6.2 batch 41 (no extra barrels), so none.
   `tests/towers_shot.gd -- --set=dress` -> shots/towers_dress.png.
@@ -571,6 +592,39 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - The automatons he pilots move the same way (Dec 22), heavier (`CapBody.mech` = 1: slower springs, a flat wide stride, a sway, a sink at each
   footfall via `thud()`); V6.2's leg code is gone. Their cadence is `(6.5 + 0.42 x speed) x 0.8 x sqrt(2.3 / S)`; ~0.05 ms a frame.
 - Film it: `tests/captain_motion.gd` (parts run, strafe, cuts, hammer, axe, bow, or an automaton: odachi@2). captain_test checks the slide and the knees.
+
+## The axes' blows (Dec 30, Noah: "make it feel badass ... god of war")
+
+- `scripts/captain/cap_axe.gd` (CapAxe) replaced the random axe flurry of `cap_dual.gd` (which keeps only the twin katanas). Each blow is a row of
+  keys [seconds, hand, blade, body, (left hand, left blade)], run through by a smooth curve and baked once into a CapMoves move. The rule for every
+  blow: coil and hold, ~0.1 s of strike, then a follow-through that is the next blow's coil. The body runs `LEAD` ahead of the hands.
+- Chains of four, one of two at random: hew, rip, reaper (a full turn), fell / hook, riser, hew, fell; twins: onetwo, scissor, cyclone, doom /
+  tandem, back, scissor, doom. fell and doom leap (bdUp) and bury the axe: `Captain.quake` (it skips whom the axe itself hit) + `CapArt.axe_buried`.
+  A click out of a sprint, first of a chain, is that leap from further off (fellR, doomR).
+- Weight: `FEEL.axe/axeH.bite` = seconds the blade sticks in the first foe of a swing (only his own swing slows, so it works in co-op too), on top of
+  the short hit pause; `CapArt.axe_spray` throws sparks and splinters the way the blow goes. `CapTrail.rich` = the broad smear, one for each hand,
+  redder as the fury fills. Thrown: hurl, reach, catch (pose acts with an `M`). New ready stance `CapAxe.guard()`.
+- An edge without a key looks the way the head travels: give a coil that swings back before the blow its own edge (fell, doom), or the axe flips
+  over at the top. The smear swells and fades with the blow (`push`'s `k`); an axe's quake has one small faint ring, so the buried axe stays in sight.
+- Damage a second matches the old flurry (tests/arms_power.gd --lines=axe; one foe / crowd): lv 0 26/167 -> 25/143, lv 20 88/610 -> 100/546,
+  lv 30 177/929 -> 187/911, lv 48 509/2635 -> 490/2274. After changing a time or a dmg, measure again.
+- Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
+  The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
+
+## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
+- Hold and let go with the Wind Edge or later: `CapArms.swing_slash` throws a `CapSlash` (scripts/captain/cap_slash.gd, shaders/fx/cap_slash.gdshader), no longer
+  a Combat shot with the flat white model. It flies, cuts and is drawn in one place, so what is seen is what is hit. Jade, gold, blue, crimson by form; Heaven Splitters throw two, crossed.
+- Tip to tip 8.4 m at level 10, 13.2 m at 40 (was 3.4 and 8.9; foes more than ~1.5 m off its middle were never even looked for). Same damage a foe and same reach;
+  it cuts 10 / 18 / 25 / 60 foes (was 7 / 12 / 17 / no limit) and then breaks up. Slower: 24 + level/4 m/s instead of 30 + 0.3 x level.
+- arms_power --hold, crowd of 20 (old -> new): lv 10 242 -> 261, lv 20 176 -> 244, lv 30 342 -> 423, lv 40 829 -> 926. One foe: unchanged.
+- At most AT_ONCE (10) foes are dealt with a frame, the rest in the next ones (a hundred deaths at once were a 10 ms frame).
+- It steps at the top of `Captain.step`, so it flies on when he hops into a tower. Its shader is drawn once behind the load (`KsWarm._draw_slash`).
+- The thin white line of the blade's tip (`CapTipLine`) was a zigzag in a dash: all of a frame's points stood where he ended up. Now they lie along his way (`Captain._from`),
+  and the line is soft-edged and runs out to a point.
+- On a slope that line (and every blade's trail) was still a stair, jumps up to 0.46 m uphill: the ground lifts him between two steps of a move. Each step's points now
+  start at the height the last ones were laid at (`Captain._tr_y`). `slash_test` dashes up and down realm 12's steepest hills at 144, 60 and 30 steps a second.
+- Known, left alone (not compared with V6.2): the held dash is only readied out of a normal cut. A press that begins with a plunge or a finisher does not go on into it, however long it is held.
+- Tests: `tests/slash_test.gd`; film: `tests/slash_film.gd -- --form=1..4`. Clip: port/captain/dash-slash/.
 
 ## Captain + Arms (Phase 2, thread 4)
 
@@ -603,7 +657,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   Visual extras go out as `Bus "fx"(kind, {x,y,z,r,lv})`: ring, slam, spike (FX thread draws them). Bus captainRage(on).
   BUG FIXED: CapMoves had `static func ease()`, which inside the class resolved to Godot's global ease(), so every keyed move
   (Kabuto, iai, hammer/axe sets) snapped between keys in chunk 1; renamed `ease_k`. Never name a function after a GDScript builtin.
-- Chunk 3 (`cap_dual.gd` CapDual): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
+- Chunk 3 (`cap_dual.gd` CapDual; the axes' part replaced by CapAxe, Dec 30): the double flurry (one axe, twin axes: every click writes a fresh cut on the spot: one,
   weave, cross, hack, spin, low, rise) and the twin katanas' TwinCuts (cross / chase / guard, both down for Kabuto-wari). The twin
   katana look is weapon `evo4t` (Arms has no twin-katana form yet: `Captain.rig.set_weapon("evo4t")`). Fixed: swapping to a twin
   copied the old weapon into the left hand (children now leave the tree before the copy). Checked: the musket's left hand hangs free
@@ -630,6 +684,13 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - Chunk 8: the pairs. CapRig.gun_l (the "gunL" part of r_bow_3 / r_sling_4) is laid in the left hand when extras.gunOn; Arms.twin(),
   side_n alternates the launchers, the twin miniguns fire both muzzles (TWIN_MINI rate x1.3, dmg /2.6). Muzzles and feeds come from
   assets/models/fpv/w_<key>.json (gun space, onGun as V6.2); the belts are a MultiMesh of the exported link (CapTPA._lay = AmmoBelt.lay).
+- The miniguns' empty cases (Noah, Dec 30: "fix those shells to look a bit more realistic"): `CapGunFx.case_mesh()` turns a real bottleneck case on a
+  lathe (struck primer, rim, groove, shoulder, heat-stained neck, sooty hollow) in the captain's metal shader, belt-round size (x1.6 out of first
+  person). They leave the gun's own port (`eject` in w_mini*.json; CapFPV.port_world, CapTPA.ej_w / ej_wl) sideways and low, carry his speed,
+  tumble, bounce, roll over along the slope and lie there (5 s, 96 at most, no work while at rest); in water they are gone. Never near the
+  crosshair or at his eye: `tests/brass_shot.gd` checks it (and takes the pictures). None on the lite tier. KsWarm draws one ahead.
+  Their rows go to the MultiMesh as one buffer a step (a call per case cost 4x as much): 0.25 ms with 60 in the air, in the cloud.
+  Aimed (Dec 30): CapArms.muzzle(C, left) hands `left` on to CapFPV.muzzle_world, and each gun that fires kicks; before, every aimed shot left the right gun. captain_test 13b, pictures: tests/twin_aim_shot.gd.
 - Chunk 9 (`cap_gunfx.gd` CapGunFx = Captain.gunfx): the sniper / .50 scope (CanvasLayer drawn like V6.2 .kscope, cyber variant,
   kicks), stage `zoom` narrows the camera, Brass (MultiMesh cases, skipped on Perf tier lite as V6.2), Hornets (the launchers'
   nest: targets, salvo, corkscrew homing, splash via Enemies.damage "blast"; FX as Bus "fx" muzzle/sparks/hornetBoom). The nest's
@@ -656,7 +717,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   on the ground's slope, flat on a pad); shows only while Battle.active unless `shadow.always` (the captain test scene sets it).
   Castle Throwing Racks: CapThrow.pouch_max() = POUCH.max + 3 x Castle.shop("racks") (<= 15), and Bus castleShop "racks" adds 3 at once.
 - Chunk 15: armour looks + stats + level. `export_models.js <out> looks` -> assets/models/looks/t0..t12 (capLookSets with all five
-  slots at tier N; meta.tiers). Captain.gear_look() picks t<round((2*armor+boots+helmet+weapon+banner)/6)> from Armory.look_tier
+  slots at tier N; meta.tiers). Captain.gear_look() (since Dec 30 slot by slot, see HD captain) from Armory.shown_tier
   (V6.2 builds every mix; this is the nearest uniform set). `look_from_gear` (on; the captain test scene turns it off) and
   refresh_stats(rebuild) swaps the look when it changes (Armory.changed passes true; "force" from on_castle_up). refresh_stats is
   V6.2's whole: Armory.power (hp, hpPct, armor, dmg, speed, windStep, magnet, leap, reach), forge, Castle flag_n capHp/magnet/leap,
@@ -721,8 +782,15 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   shots, waves, hammer charge/leap/fling + kick chain, axe fury/whirl/throw+catch, twins, throws, third-person bow/sling/musket, spear stab + held throw, twin guns, scope/brass/hornets, cloth, pilot). On a real map with a horde: `tests/captain_battle_shot.gd`. Shots: `xvfb-run -a godot --rendering-driver opengl3 --path . --script tests/captain_shots.gd -- --out=shots/captain`.
 
 ### HD captain (Dec 22): his models are ours now, not V6.2's
+- **What he buys is what he wears (Dec 30, Noah: three maps of armour upgrades and nothing to see).** Each look is four meshes on one skeleton:
+  `body` (skin, clothes, chest and shoulder armour, cape), `head` (face, hair, helmet), `legs` (trousers, shin guards, shoes), `banner`. `Captain.gear_look()`
+  gives `t3` or `t<armour>-<helmet>-<boots>-<banner>`; `CapRig.load_look` takes the armour's look and swaps in the other slots' pieces (`_swap_piece`, joints
+  found by name). `Armory.shown_tier(slot)`: the first piece shows at once, each step's look comes with its FIRST upgrade (1, 6, 11...), the title
+  (`armor_set_name`) is the armour's. The blade keeps `look_tier`. V6.2's looks 0-4 are overridden in tools/models/captain/build.js: farmer, leather, leather + steel,
+  steel, blue steel. He is seen from behind, mostly in shade: judge new armour with the `back` and `game` views and in play. A piece hides and shades
+  only itself (`Skin.tag`, `finish({slots})`), so any mixture holds. Co-op PROTO 5 (his joints changed). Test: tests/gear_look_test.gd.
 - Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks`
-  t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), nine pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
+  t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), ten pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
   `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
 - His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
@@ -800,6 +868,21 @@ energy under 120 Hz, so clicks, coins, repairs and spells could hardly be heard)
 - Known gaps: d > 1 (bosses: "drums pushed") is O x d, not H + d(O - H) (no inverted stems in Godot; a P = O - H stem per track
   would fix it, ~2 MB each). Sounds start on the frame, not on the sim sub-step (V6.2's jitter buffer). Rip roars crossfade baked
   rate rungs instead of a live LFO. Untuned by ear: check on Noah's PC.
+
+### The battle from afar (thread "Make swarms and distant towers audible", Dec 30, 2026)
+Noah: "currently, enemy swarms are silent. you should be able to hear the enemies and the towers all firing in the distance, though sound should be proportional to distance".
+Why it was silent: inside a tower only that tower sounded and elsewhere the 4 nearest (V6.2 batch 37), and `Sfx.space` falls so fast that 120 foes at 60-130 m were 14-30 dB under the music.
+- `scripts/audio/field.gd` (KsField, `Sfx.field`): one count of the field every 0.25 s over at most 90 foes, and from it
+  **packs** (a 10 s loop per family of beasts, `assets/sfx/crowd`, the 4 families that weigh most, each where its foes are), the **tread** (horde_feet / horde_iron) and **single
+  calls and footfalls** of real foes, nearer ones oftener. Fewer than 5-16 foes are no pack: they are heard one by one.
+- **Law**: `KsField.gain`: full to 12 m, then (12 / d)^0.8, gone at 190-280 m. `Sfx._carry` gives it to tower shots, blasts (`FAR_TOO`) and foes' calls; it never makes anything softer than
+  `space` does, and has no jump (tested metre by metre). Beyond 14 m a shot is of class "far": its own allowance (`FAR_RATE`) and voice count, so it never costs a near sound its place.
+- **Buses**: Far_p*_a* -> Far (the effects' volume) -> FarMix (its own compressor, +2.5 dB; steps back under horns like SfxMix) -> Master.
+- `Tower._sfx`: every tower sounds; `Towers.hears` now only says which get their full sound (added layers). `Sfx.far_room()` is asked before a far shot is queued.
+- Measured (dB K-weighted over 120 Hz, in a tower, host of 120; before -> now): 90 m -52 -> -30, 60 m -44 -> -26; music -21. Towers alone with foes at 60 m: -41 -> -31.
+- Cost: about +0.2 ms a frame of Sfx with 400 foes in the cloud (1.2 -> 1.4), longest frames the same. **Never start an Ogg loop at an offset**: the seek takes 4 ms, a start 0.6.
+- Make the loops: `tools/sfx/crowd.py` (from the v_* takes; the snakes are a dry scale rattle, because their takes were breathy and Noah wants no hiss). Tests: `tests/far_sound_test.gd` (FAR PASS); levels: `tests/far_sound.tscn` + `tools/sfx/far_levels.py`.
+  Knobs: `PACK_G`, `TREAD_G`, `TOWER_G`, `BLAST_G`, `FALL`. Not judged by ear yet.
 
 ### Weapon feel and weapon sounds (thread "Make every weapon satisfying to use", Dec 22)
 Every weapon the captain holds has its own swing, hit, shot, reload and arts sounds (89 keys, 317 takes) and its own kick.
@@ -1473,7 +1556,12 @@ All 20 barracks warriors, the 17 automatons at 4 grades (68) and the 68 rigs the
 ## HD towers (thread "Make the towers and their guns look amazing", Dec 22)
 
 Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `tools/models/README.md`, "Towers and their guns".**
-- **Pieces**: `Tower.load_model` puts a tower together: the branch's body for its tier (`body_A1`..`body_C4`), the form's head + gun, a vow's own extras,
+- **A base of its own for every tower (Dec 30, thread "Make every tower's base unique")**: Noah: the lower halves inside a type looked alike; each should match its
+  firepower without copying the gun (long range = sniper tower, electric = tesla coils). All 45 tier-2/3 forms now have `base_<form>.scn`, worn by their three vows too
+  (stretched a little in height, sidecar `hd.sy`); tier 1 keeps `body_A1/B1/C1`, the shared `body_*2-4` are gone. Broad bases also set `hd.foot`: how much further out their wall stops the captain, and `hd.foot_r`, the round limit that cuts its corners (`cap_move.gd _towers`). Tops, muzzles and heights are the same, so play is
+  unchanged. Builders: `tools/models/towers/bases_2.js` (tier 2), `bases_A.js`, `bases_B.js`, `bases_C.js`, shared shapes `_base.js`. On 21 towers at 60 m a tower
+  draws on average 8.5k picture + 8.8k shadow triangles (18.3k + 15.6k before), the same number of draws; 16 towers among 400 foes (`draw_profile`, realm 9): 208k picture + 67k shadow (458k + 116k before). Pictures: project files port/towers/bases/.
+- **Pieces**: `Tower.load_model` puts a tower together: the form's base (`hd.body`: `body_A1` or `base_<form>`), the form's head + gun, a vow's own extras,
   all in one material `shaders/ks_tower.tres`. One mesh serves every palette: vertices carry a colour *name* (UV2.y = 100 + surface * 64 + slot), the
   sidecar's `hd.paint` holds the colours. So never instance a tower's .scn on its own: go through `Tower.load_model`.
 - **Done**: all 12 bodies, the mount, all decorations + the TITAN crown (`dress.js`, one MultiMesh per kind), tops of heisha, onmyo, yagura, tane, ozutsu, oyumi.
@@ -1504,12 +1592,38 @@ Noah: towers and guns as amazing as the redesigned mobs. **How to make one: `too
   and chain engine still brush their mounts slightly (V6.2's did too).
 - **Open**: nothing but a frame-rate reading on the RTX 3060 Ti.
 
+### No faces, no crystals, live fire (thread "Make towers menacing without faces", Dec 30)
+Noah: "get rid of all faces on towers ... make them look AMAZING AND MENACING without any faces ... some of them have fire but it is still. make it real fire", and "i dont like the
+look of crystals in the game. try something else". This replaces every mask, beast and jewel described above.
+- **Rules**: no animal or human face, eye, skull or mask on any tower, base, vow, ornament or card symbol, and no crystals anywhere. Never two lights side by side over a row of points,
+  two windows over a round gate, a jewel between horns, spirals on a cloud, or a ring with marks in it on a banner: all of those read as a face from afar. No hooked four-armed star
+  on a banner (it reads as a swastika); banners carry three claw slashes.
+- **Shared look**: `tools/models/towers/_war.js` (`W = TW.files._war(TW, B, K)`): blade, talons, lames (lapped plates with fire in the gaps), crest, pipe, piston, belt, magazine, thorns,
+  pedestal, chain, core, iris. `VP_mask`, `VP_eye`, `VP_teeth`, `VP_shards`, `VP_shardOrbit`, `VP_statue`, `VP_horns` keep their V6.2 names and places but draw war crests, caged fire, hooks and swords.
+  `MB.gem` in the tower builder makes an iron thorn, so V6.2's own code can't bring a crystal back.
+- **Live fire**: `TW.flame(B, root, dir, len, r, mats)` draws nothing into the model; it writes a row into the JSON's `fires`. `scripts/towers/tower_fire.gd` hangs one MultiMesh of flames
+  on each burning part (shader `shaders/towers/tower_fire.gdshader`, the shared fire look is `shaders/fx/ks_flame.gdshaderinc`). Commit the JSON files with the models.
+- **Living lava, light and smoke** (Dec 31): what glows or smokes on a tower moves. In `shaders/ks_tower.gdshaderinc`, lava (recognised by its own oranges at glow 0.8..1.05: `C.lava`
+  in `_base.js` and its like) creeps downhill under a dark crust (`ks_lava`), and every other part with a glow of 0.25 or more has light drifting through it; both are off with `detail`
+  (low graphics). Smoke and thunderclouds are never sculpted: `TW.smoke(B, middle, r, colour, { k, rise, storm })` writes a row into the JSON's `smokes`; `TowerFire.smoke` draws the rows of
+  one part as one MultiMesh of soft cards (`shaders/towers/tower_smoke.gdshader`; storm = lightning flickering inside, rise = it climbs and thins out). They hide with the fires while he aims
+  from inside. `VP_cloud`, `VP_smokeRing`, the Thunder Drums' base and Kokuen's exhausts use it. Cloud's software renderer, tower filling a 640x360 picture: +7 ms on 23 for a smoking
+  tower, nothing for lava; not timed on a real card.
+- **Reinforcement pieces of shrines** (`dress.js`, `tower_dress.gd`): a blade in orbit, and spires round the foot by school: `spire_fire`, `spire_storm`, `spire_void`.
+- **Castle's ward**: `assets/castle/ward.scn` (blade in an iron claw, four heights) from `tools/models/build_boss_shots.js <out> ward` + `tools/models/pack_ward.gd`; asc.scn's old ward pieces are not used.
+- **The former Shard Spire** throws steel: names "Blade Storm", "White Steel", "Black Steel", "Star Blades"; "Abyssal Eye" is "Abyssal Ray" (data/towers.json, vows.json edited by hand: keep them when exporting again).
+  Blades: `build_boss_shots.js <out> blades`. The ids and shot kinds (`shard`, `shardFrost`, ...) stay as in V6.2.
+- Two round muzzles side by side also read as eyes: Otomo's second barrel rides over the first. The clockwork workshop holds a forge press, no figure. A flame can't follow a part that
+  `B.spin` turns: let it hang still. `tests/first_fire_test.gd` (vulkan): first burning towers mid-wave compile nothing; ward pictures at 1/4/7/10.
+- **Card symbols**: `tools/ui/faceless_icons.py` draws the 27 that showed a face, eye, skull or crystal.
+- **Kept**: loot gems (treasure), the heart boss's pieces, tiny jewels on the golden castle's roof; beasts and warriors that are troops, not towers.
+
 ### The view from inside a tower (thread "Clear the view from inside towers", Dec 23)
 Noah's picture: crystals and the tower's body over the crosshair. Two causes. While he aims (right button) the tower must dissolve, as V6.2's `uFade` did: the port set `fade`, but no
 shader read it. And the reinforcements' gems orbited across the crosshair.
 - **`Tower.see_through(on)`** (called by `set_possessed` and `build_modules`): the tower he sits in wears `ks_tower_inside.gdshader` (= `ks_tower.gdshaderinc` with `KS_INSIDE`): `fade` 0..1 dissolves it,
   `clear_r` keeps the middle of the screen free, its shadow stays. Only that one tower: `discard` in every tower's shader would cost all of them. Its orbiting gems and halo are hidden. Warmed in `KsWarm._draw_tower`.
-- **Crystals** are polished now, no flat faces: `TW.gem(B, profile, {mats})` in `tower_kit.js`, used by `dress.js`, `S.crystal`, `VP_shards`, `VP_shardOrbit`. Keep their glow under 0.25 after `gi`: above it the
+- (Until Dec 30; crystals are gone now) **Crystals** are polished, no flat faces: `TW.gem(B, profile, {mats})` in `tower_kit.js`, used by `dress.js`, `S.crystal`, `VP_shards`, `VP_shardOrbit`. Keep their glow under 0.25 after `gi`: above it the
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
@@ -1563,6 +1677,60 @@ sim step in every frame): 32.6 -> 21.7 ms a frame; Combat 13.3 -> 4.4, Sfx 1.5 -
   1.6 -> 1.45 ms, near the noise); the C++ queries gave the big cut (2.0 -> 1.4 in the lead's profile). What is left is spread thin
   (credit() is the largest single piece).
 - Parity runs: surge_fx_profile now seeds before start_battle. The first wave used to be drawn unseeded and gave 1 of 4 checksums at random.
+
+## 500 foes and the heavy towers (thread "Run 500 enemies above 80 fps", Dec 31, 2026)
+Noah: "the game lags when too many enemies are out currently, and when certain towers are present like the cannon tower that shoots a bunch of seeking missiles."
+- **What it was.** (1) Every rocket drew a whole explosion (about 50 particles, 22 of them big soft smoke) and a puff every step: ten Hornet Nests set off ~200 a second,
+  filled the smoke pool and covered the screen many times over. (2) A cannon whose foes are all under its barrel asked `can_aim` of every foe on the field, up to 20 ms
+  a search. (3) A late frame owed 2-3 battle steps, which made the next one later still.
+- **Blasts: `KsFx.blast`** (native/src/ks_fx.cpp; `FX.explosion` is its reference and still draws frost). The first ones of a second (FULL 14 a second, 8 saved up)
+  are drawn whole, the next (MID 36) with a third of the particles, each larger, the rest as one burst of fire and one puff. His own (`FX.pri`) are always whole, great
+  ones (r >= 3) whole or middling, never small. So one cannon, or a few, look exactly as before. `FX.blast_lv` (2 / 1 / 0) tells `Ground.blast` how much to leave on the ground.
+- **Trails: `KsFx.trail_gap`**: with more than 40 shots in the air the far rockets and smoking shells puff every 2nd-3rd step, larger, with a short streak of fire
+  between (no gaps). His own shots have other trail kinds and never change.
+- **Aim: `KsFoeStep.lays`** is `Tower._lays` in C++, from the numbers `Tower._lay()` gives the search (find opts.lay). Edit the three together. `tests/aim_search_test.gd`.
+- **Also in C++**: `Enemies.nearest_n`, a splash that only hurts (`KsShots.splash_hurt`), wards / mantlets / shells in `KsShots.hurt`, the big foes looked up once a step.
+- **The screen and the score** (`KsHud`, native/src/ks_hud.cpp): the radar's scan and its dots, which foes get a life bar, and the horde's weight for the music went over every
+  foe in GDScript; the same answers now cost a third to a tenth. `minimap.gd _scan` and `music.gd _auto_feed` keep the GDScript for lists with stand-ins; edit both.
+  `tests/hud_loops_test.gd` compares them. `KsFoeStep.render` looks a kind's mesh up once a frame, and `ks_rec` knows a foe by its type instead of a dynamic_cast.
+- **Salvo**: rockets whose foe has died share one new search for 0.15 s (`Tower._re_t`).
+- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3.  With another player the old limit stays: two clocks must keep together. Under 30 frames a second the clock slows instead of piling up steps.
+- The minimap draws 15 times a second instead of 30 with more than 160 foes.
+- **Battles are the same**: `tools/perf/parity.sh`, 300 steps, every step equal, with blasts, trails and the salvo's shared search switched off in both copies
+  (effects and battle share one stream of random numbers; the shared search is the one thing that can change a battle).
+- **Measured** (cloud, one busy machine, old and new side by side, 500 foes, ten towers, `tests/surge_frames.gd --hp=10 --towers=...`; p95 in ms): ten Hornet Nests 125 -> 44,
+  all four rocket towers 29 -> 22, great cannons 54 -> 25, fire and time 41 -> 34, a mixed field 31 -> 29, a mixed field of 600 66 -> 38. Never timed on a real card.
+- **With everything in** (34dcf03: stronger towers, bigger swarms; cloud, alone, one run each, CPU only, nothing drawn; median / p95 ms, share of frames over 12.5 ms): 500 mixed 11.0 / 23.4, 33%;
+  600 mixed 11.9 / 22.3, 39%; ten Hornet Nests 14.5 / 24.7, 76%; great cannons 10.8 / 18.0, 24%. So 80 fps on average, not in every frame, and not with ten Hornet Nests.
+- Tools: `tests/blast_look.gd` (the same battle in pictures), `surge_frames.gd --towers=a,b --hp=10`.
+
+### Second round, from the captain's own play (45 waves, realm 4, Dec 31, 2026)
+- The record: 7-8 ms of work a frame on average, but 10-22% of frames over 12.5 ms with 200-500 foes; worst were the waves with w % 5 == 4 (the big swarm, `Swarm.EVERY`)
+  and the ones with 75-135 shots in the air (the Rocket Troopers' overcharge is an arrow storm). `tests/smooth_play.gd` rebuilds that field:
+  `--towers=ippatsu,kokuu,ryuga,... --enh=23 --line=sling --drive=2 --waves=49 --realms=4 --warm` (`--drive=N`: he sits in the tower on plot N, overcharging).
+  Cloud, old and new side by side, wave 49 driving the Rocket Troopers: p95 17.6 -> 12.8 ms, frames over 12.5 ms 335 -> 87 of 1500. Runs differ a lot: a second pair gave 13.7 -> 13.4 and 160 -> 126,
+  the critic's two (a lighter field) 9.7 / 7.9 -> 7.4 / 6.4. At x3 no clear gain. Not yet timed on his PC.
+- **Every squad thinks in C++, however it is led** (`KsTroops.think`): leading a squad, rallying it, an overcharge in ANY barracks tower or a royal order used to
+  send all 85 troops of the field back to GDScript (3-10 ms a frame). `Units._squad_nat` now passes whom the squad follows. `_think` stays the reference;
+  `tests/troops_lead_test.gd` compares every field of every warrior, five ways of being led. A magus, railgunner or automaton with no foe in reach no longer goes through GDScript either.
+- **Chain lightning strikes when the arc arrives** (`Combat._hops`, 0.03 s a foe, as it was always drawn): six kills in one step were 5 ms. `KsU.spread` off = all at once.
+- **Sound**: a frame that changes a volume or bus may wait for one whole mix (9-20 ms in the cloud). `KsAu.set_vol` / `set_bus` let small changes through once every 50 ms.
+- **Single hitches**: an evolving barracks read its new automaton (`acap_*`) from disk on the main thread; the castle its next wall, cannon, banners, gold. `KsWarm._auto` / `castle` fetch them ahead.
+  Check: strace the main thread for `openat` after the battle is ready. `KsData.late` lists models read too late.
+- The rest of that evening (realm 5): single frames of 147, 165 and 186 ms in waves 10, 15 and 16, all work inside one frame while towers were evolving; that fits the automatons read
+  from disk, not proven. Wave 22 had half a second at 34 ms a frame (204 foes, 72 shots); a cloud rebuild of that field does not show it.
+- Not explained: one gap of 586 ms (wave 18), 87 ms (wave 42), mostly outside the scripts. The speed log now writes `jolts` (frames over 30 ms, up to 6 a wave: what had just happened,
+  shader pipelines made, models read late), so the next long play can tell.
+
+### Speed log: how fast real battles run (Dec 31, 2026)
+- `scripts/ui/speed_log.gd` (a child of Game) writes one line of JSON a wave to `user://speed_log.jsonl`; on Noah's PC that is
+  `%APPDATA%\Godot\app_userdata\Clockwork Siege\speed_log.jsonl`. It never leaves the computer and stays under about 200 KB (the older half goes). So Noah's own play
+  gives the numbers and nobody opens test windows on his screen. Not recorded: the title's battle, menus, pauses, another window in front, headless runs.
+- A line: wave, speed, foes (average, most), `work` (the main thread's own ms a frame, not hidden by vsync), `gap` (frame to frame, what he sees), render thread and
+  card, share of frames over 12.5 ms, the same by number of foes, the slowest half second with the towers standing then, graphics level, scale, window, GPU.
+  A new wave or speed or graphics level starts a new line; under 120 frames none is written.
+- The card's time is read every tenth frame, and an idling card reads high. `any_over12` counts a frame if work, render thread or card was over 12.5 ms.
+- Cost: 2 us a frame, 0.3 ms when a line is written. Test: `tests/speed_log_test.gd`. Table: `tools/perf/speed_log.py FILE`.
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 
@@ -1654,6 +1822,37 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Barracks men**: a gun without `proj` in the data (teppo's line) and ninja stars played the magic "cast"; now the rifle and capStar. The lightning men's first stroke marks the ground.
   In data/towers.json teppo's `parent` (bushi) is not the form that offers it (yari does): walk `next`, not Possess.form_path, to reach a barracks form in a test.
 
+## Beams and their rings (thread "Keep rings centered around beams", Dec 26, 2026)
+- Noah: rings stay centred round ANY beam wherever it goes, move toward the enemy, undulate; few, slow, of varying size: they show its power.
+- **`scripts/fx/fx_beams.gd` (FX.beams)**. A beam that keeps burning calls `hold(key, a, b, layers, ring colour, power, {ttl, gun})` every step; it is drawn once a frame where the
+  gun points THEN, and its rings are metres along it, so nothing can trail. Never draw a burning beam with `FX.beam(..., life 0.03)` every step again: old copies fan out behind
+  it. A beam that is one flash (ray, rail) keeps `FX.beam` and calls `ring_train`: rings that stand on it and go out with it. At most 5 rings a held beam (a tower with three beams: 3 on its own, 2 on each hunter), 9-13 m/s.
+- `shaders/fx/fx_beam_ring.gdshader`: one instance a ring. 12 beams cost 1.1 ms a frame headless, 37 before. `beam_ring` (a coil in the world) is now only for the .50's torn air.
+- Users: update_beam, hunter_beams, possession's free beam, Combat.ray (`hold` in aim = a line beam), Void Mirror, Divine Judgment, chain pots, rail automatons, Kunikuzushi's aim.
+- Test: `tests/beam_test.gd` (each ring on its beam while he swings round, at 60/30/20 steps a second and in the running game; pictures with `--shots`).
+
+## Shots close to a point (thread "Taper shot trails to a point", Dec 30, 2026)
+- Noah: a trail may stay where the shot happened, but its end by the shooter must close to a fine point and evaporate, never stand there flat when he has stepped aside.
+- `fx_ribbon.gdshader` does it from CUSTOM.xz of a ribbon without jitter: z > 0 = a flash (`FX.beam(..., fade, fin, tip = 1.0)`, `rib.add(..., tip)`): the point starts at the mouth, runs a
+  little after the shot and wears through; z < 0 = one step of a flying round (`rib.trail(a, b, width, col, life, old, out, delay)`): each end has its own age, so the steps make ONE tail.
+  Any NEW shot line must use one of the two; `FxRibbons.open_at` is the shader's curve in GDScript (rings), keep them equal.
+- Held beams come out of a point and close from the mouth when they go out (0.11 s). Lightning swells out of a point (`mouth`). Sniper smoke and big rockets' smoke start as a fine point too.
+- Rockets and smoking shells he fires himself from a tower use the trail kinds `own_rocket` / `own_smoke` (Combat.fire renames them, Combat._trail draws them). What towers and
+  troops fire by themselves keeps the plain kinds, drawn in C++ (KsFx.trail).
+- Test: `tests/trail_tip_test.gd` (also at x2 and x3 steps a frame; pictures from a stride aside with `--shots`).
+
+## Cannon shells (thread "Make cannon shells look cooler", Dec 30, 2026)
+- Noah, inside a Province-Breaker: "shells shot out of cannons could look cooler". They were bare black drums and balls, seen from behind, with nothing in the air after them.
+- **Models** `tools/models/smooth_shots.gd` (rerun it for all; commit only what you changed): `bigshell` = blued steel, gold lines, brass studs that show it turning, a base with six burning
+  vents round a hot heart (his side of it); `shell` = red-hot iron under broken scale; `bomb` = a glazed pot in a rope net whose fuse burns.
+- **Fire on the shell** = the mesh's SECOND surface (`shaders/fx/shell_fire.gdshader` on the shared `ks_flame.gdshaderinc`): a tail along the flight, and from behind flames round the rim.
+  No script, no draw list: whatever draws the projectile draws it. KsWarm draws both surfaces ahead.
+- **Behind it**: `Combat.fire` gives a cannon round without a trail of its own `hot_shell` / `hot_bigshell` / `hot_bomb` (SHELL_TRAIL), `Combat._shell_trail` draws it: smoke lit where it is born, embers,
+  a fine point at the mouth. Not his own: 2 puffs a turn within 40 m, 1 beyond, none past 90 m, on FX.spend (about 28 us a call in the cloud).
+- **Muzzle**: `KsMuzzle._cannon` is a fireball rolling open with a few short tongues. The two even side jets and the long forward tongue were a flat cross over the view from the seat.
+- Vow of Heaven's Fall throws its "one colossal bomb" 1.9 x as large now (looks only).
+- Test: `tests/shell_look.gd` (each gun form and vows: fire on it, smoke behind it, smoke gone again; pictures with `--shots`, seat = zoomed view from the tower).
+
 ## Hits and misses, heard and seen (thread "Add missing hit sounds and effects", Dec 23, 2026)
 - **Before**: only blades, arrows from the captain, shells, rockets and thunder sounded where they landed. A tower's bolts, bullets, orbs, void, blood, shards, rays, lightning and
   snipers were silent there, and a shot into the field or out of reach just vanished.
@@ -1661,6 +1860,10 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   shot kind a row there. It draws on FX.spend's budget and each sound at most every 45 ms, so surges cost the same (10 battles against the old code: frame scripts +3%, kills and tower
   damage within chance). What he fires himself always shows, and its sound falls off more gently with distance.
 - `FX.impact` calls it for shots (opts has `dir`), also those KsShots lands in C++. `src` there may be a man without `fx`: check before reading.
+- **Bullets (Noah, Dec 30: "it should look like i shot them and then there shouldn't really be any burning aftereffects")**: every minigun round (`burst` in arms_paths) went through
+  `Combat.splash` without `fx.quiet` and drew a whole fireball, flames, smoke and a glowing scorch: about 390 fireballs in 4 s for the twin miniguns. Now quiet: the splinters hurt the
+  same, `KsHitFx._lead` alone draws the hit (white glint, needle sparks back along the shot, chips, a wisp of dust, all under 0.6 s). Give any new gun shot with a splash
+  `fx.quiet`. Still fire on purpose: Fire / Exploding Arrows, fire-pots, rockets, fire towers. Test: `tests/gun_hit_test.gd` (no fireball, no flame, no burning foe; `--shots`).
 - **Nine landing sounds**: `tools/sfx/sounds_hits.py` (hitBolt, hitSpirit, hitVoid, hitBlood, hitIce, hitZap, hitBurn, hitEarth, hitEarthBig; CC0 sources, 50 takes).
 - **Sniper trail**: `scripts/fx/fx_wisps.gd` + `shaders/fx/fx_wisp.gdshader`: ONE bending strip a shot that thins, drifts and fades, thin near the eye and the target. The old one was a row
   of pieces with tapered ends (saw teeth). `FX.tracer` tapers by default; pass `taper = false` when pieces are laid end to end (Combat's tracers had the same fault).
@@ -1704,6 +1907,10 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   | bow | 12/20 -> 19/35 | 50/128 -> 77/198 | 87/379 -> 165/700 | 158/617 -> 310/1280 |
   | sling | 10/17 -> 18/27 | 22/212 -> 42/304 | 39/371 -> 150/1461 | 60/506 -> 225/1931 |
   | spear | 18/153 -> 17/128 | 45/248 -> 56/378 | 156/1548 -> 198/1978 | 290/1402 -> 293/3534 |
+- **Fire-Pot Mortar's wider blast** (Dec 31, Noah: "more splash damage / a wider area of effect"): `splash` 3.6 -> 5.4 m (x2.25 the ground) in
+  `arms_paths.json`; half the damage still reaches the edge, base damage unchanged. Fireball, dust ring and burn mark follow the same number.
+  Damage a second / dmg_base (`arms_power`), one foe / crowd of 20: level 30 70 / 506 -> 71 / 806, level 39 97 / 700 -> 99 / 1101; the Dragon
+  Launchers at 40 (5.6 m, 145 / 1153) stay the step up. Test: `tests/firepot_test.gd` (who is hurt = the blast drawn; `--shots`, `--splash=3.6` = before).
 - **Past level 48** ranged lines grow too (V6.2 `prestige`; the port had left it out, so a level-96 bow did 157 where the sword did 6200).
   An older form carried after a newer one is won keeps the newest one's power, melee and ranged (V6.2's formPow rule, also missing).
 - **Dash, plunge and quake** of his own scale with the weapon (`own_edge`): the charged dash did the same 4.5 at every level; now 10.5 -> 114.
@@ -1781,6 +1988,10 @@ This section wins over older text in this file about Tab / C, the map view, vill
   the castle, hop from tower to tower / castle under the crosshair, else hop out; in the castle menu back out, or on to the picked tower. F still works.
   Q = out, Esc = out of the castle / pause. **U** = the menu of a tower within 8.5 m, else Upgrades & Gear. **R** = the keep (at the wall
   or in the castle menu). **P** = game speed. Tab, C and H on foot do nothing.
+- **Reach (Noah, Dec 30)**: on foot, alone or leading a squad, he must stand next to a tower to get in: `Captain.foot_reach()` = 6.5 m from its centre
+  (~3 m from its wall), for E and its number key. U (8.5 m), G and T (facing it, leap range) reach as before: `interact_target(r)`. Only from inside a tower or the castle does `hop_range` (32 m + gear) count.
+  `Captain.enter_reach()` picks the right one. "Climb in" on a far tower's menu still makes him run there first. The radar's blue ring = the leap
+  range, drawn only inside a tower. Checked with real keys in play_input (30, 20, 12 and 8 m off).
 - **Hops**: `Possess.exit("hop")` keeps mouse and music and hands a squad back; `Captain.glide()` eases the view (0.3 s, control is his at
   once); he lands ahead-right of a tower, still looking the way he looked. `Game._keep_mouse` takes the mouse back whenever someone drives and no
   menu is up, so a stuck view can't last. The wall only stops the push into it (it used to slow him to 2 m/s along it).
@@ -1847,6 +2058,9 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - **Realm name** (`Hud.title_card`): on the left over a soft shadow, clear of the captain. **Radar and map** (`hud/minimap.gd`): bronze wheel (`_bezel`, its own item, drawn once),
   N E S W turning with the view, and the real land under the marks: `hud/map_land.gd` paints 113 x 113 points once per realm on `World.built` (~20 ms in the cloud, while loading).
 - **Settings** 1640 wide in three columns, no scrolling at 1080p; **Codex** cards 390 wide; text 17-22 (was 12-15).
+- **Leaving a menu** (Dec 30): Esc does what a menu's Back button does, in every menu off the title: `UI.esc_to`, set after `overlay()` (which clears it), most simply by `UI._back(to)`,
+  the Back button itself. A menu that scrolls keeps Back and its tabs in view: pass them as `overlay(..., head)` (codex, armory). In the pause menu Esc still goes straight back to the fight.
+  `tests/menu_back_test.gd` (`--real` = real mouse and keys).
 - Upgrade menus (item 100) were done by the menu redesign; looked at again in all nine pictures of `tests/upgrade_shots.gd`.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
@@ -1939,18 +2153,43 @@ A sweep for words in `data/*.json` that no script reads, and for calls to system
 - Vow of the Black Sun (weavers, `kokuu`): Units called a system named BlackSun, which is `Towers.black_sun` here, so no sun ever fell (V6.2 did it right). Damage on a crowd of 24: 1394 a second before, 1999 with it.
 - Vow of Hellfire (`gouka`): `burnSpread` was never written, not even in V6.2. `Tower._spread_fire`: every 0.6 s up to 10 foes beside a burning one catch fire (12% of the tower's blow a second, 2 s): 406 before, 736 with it.
 - Old forms no player can build (`iai`, `okarakuri`; see `forms_live.json`) still have such gaps (`dashLine`, `twinGuard`); left alone.
-## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
-In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take one of two cards that change how the next two waves are fought, for more gold; "Not now" changes nothing.
-- `scripts/game/omens.gd` (`KsOmens`, `Game.omens`): `OMENS` holds the five; add one with a line there. The omen travels inside the wave (`next_wave.omen`), so co-op needs nothing more than the wave itself: the host
-  chooses, both read it at `waveStart` into `KsOmenNow` (tower rate, gold, blows on the castle) and `Armory.boons.dmg` (his own blows). `KsOmenNow` stands apart because Tower is compiled before the autoloads.
-- The cards wait until a title ("Wave held", "The castle ascends") has gone (`Hud.banner_up`), except in the last 1.2 s of an auto-skipped break.
-- "Few but Mighty" lowers each foe's `lk`, so gold, experience and blows on the castle add up as before. Warlords, brutes and giants are left as they are.
-- Saved in a run (`run.omen` = [id, last wave]). Never dealt to bots, tests without `ask`, or in Rival Castles and Boss Run. While it holds, its symbol stands beside the wave number.
-- Balance, realm 2, waves 16-18, siege 2, 10 seeds each (battles held, mean lowest castle, gold of waves 17 and 18; one card's result swings a lot between seeds):
-  none 8, 14 to 29 %, 1340; Forced March 9, 28 %, 1935; Few but Mighty 7, 14 %, 1430; Lone Blade 8, 18 %, 1540; Hour of Towers 9, 49 %, 1100 (safe, so foes
-  pay 40 % less); Paper Walls 7, 20 %, 1920. Again: `tests/captain_campaign.gd -- --realm=2 --waves=18 --wave=16 --siege=2 --clv=14 --wlv=6 --gu=3 --gr=1 --seed=N --omen=0..4`, line OMEN.
-- `ask` on Game.feats, dares, gold_ram and omens lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of the four).
-- Tests: `tests/omens_test.gd` (`--out=` pictures), `T=coop_omens_test tools/net/coop_menu.sh DIR`, balance: `tests/captain_campaign.gd --omen=0..4`.
+## The swarm and the hunt (thread "Make enemy swarms feel overwhelming", Dec 30, 2026)
+Noah: "I played for almost an hour and never felt like I was really in danger ... it doesn't mean the castle needs to be broken in more ... swarms that almost overwhelm you
+and make you pull out the best tower's overcharge". Measured before: in whole waves 22-24 and 32-34 the captain lost 0-2% of his health, because foes walk past him.
+- `scripts/game/swarm.gd` (`Game.swarm`, stepped by `Battle.step`: `pre()` before the foes, `step()` after). All numbers are constants at its top.
+- **Bigger since Dec 31** (Noah: "it feels like enemies don't swarm in as big of numbers as they could"): 150 in wave 9 rising to 450 from wave 40 (`N`; a realm counts as 12 waves), about 500 on the field
+  (`MOST`), from two sides once he has seen the first. His power sets their life (`hp_k`), never their number, and each is worth `AS` of what it was (gold, XP, blows at the wall, by `lk`), so the
+  danger stays as measured below. Lean hordes (weak machines) still halve the number.
+- **On the stronger magic and cannon towers** (Dec 31): `power()` multiplies each tower's paper strength by `crowd()`: more for blast, chain, field and orbit (they hit many at once), `ALONE` 0.25
+  for better towers that hit one foe a shot (overkill). Seated in the best tower, no overdrive, a swarm costs: mixed castles 20-45%, castles of arrow and gun towers 36-53%; with overdrive 0-21% and 19-29%.
+  One hard case: realm 3 wave 34 with only guns, where the wave itself also reaches the wall, leaves 5-22% of the castle (54-71% without the swarm). Try `danger_play.gd -- --kinds=pierce,melee`.
+- **The swarm**: waves 9, 14, 22, 29, 34, 39, 44, 49 of realm 1, from wave 4 in later realms (`at()`; never with a boss, mid-boss, Dread, giant). Mid-wave horn, then quick
+  beasts in 5 s. Size = what he really kills a second (`power()`: best 6 s without overdrive, or his towers' dps) x HOLD x `k`. If the first front melts far out, up to two more come.
+  `k` learns from each one (`_broken`) and is saved with the run (`run.swarm`). First swarms (`_green()`: realm 1 below wave 20, others below 10) are half as strong.
+- **Fair**: the strongest tower's overdrive is filled to 70 and the wave has a use of it; that tower glows and pings. `spare()`: past 25% of the castle (15% for the first ones), and once it is below 60%, their blows weaken,
+  so one swarm alone does not end a run. Half of what they broke is mended, and it pays 25% of the last wave's gold. The siege director leaves their harm and depth out of its count.
+- **The hunt**: some foes leave the road for him, on foot or in the tower he sits in (which they claw), in swarms and, 1-3 leaders, in ordinary waves (6+ in realm 1, 3+ later; not in surges). Leaders rear
+  for half a second, then ram: 22% of his health, answerable by dodge, guard or parry. Off the road a foe stands at `em_x/em_z` with `em_t` 0 and `em_d` 1e6 (a split child's burst place), which
+  the C++ passes honour, so `native/` is untouched. `_back()` puts it on the nearest road place. A leader is tough by `dmg_taken_mul`, not `hp_mul` (blows grow with life), and tires at the wall or after 28 s (`TIRE`).
+  Most guns can't point at a foe close under them: after 7-11 s of clawing it runs on to the castle for good (`CLAW_T`), and no hunt outlasts 42 s, so every wave ends (`danger_play.gd --ends=150`).
+- **The ring** (second round, Dec 30): a leader first runs round him (`_circle`, `RING`): the first between him and the castle, the next to either side; then they rear and rush one after another,
+  0.35 s apart, so each can be dodged. One that rears behind his back says "Behind you!" (Bus "behind", at most every 9 s). A crowd that holds him strikes softer the bigger it is.
+  A gunner who backs away and rolls (`danger_play.gd --line=minigun --out=25 --dodge`): felled in 4 of 18 swarms in realms 3 and 6 (not measured the same way before the ring); most of the others end nearly unhurt.
+- First swarms: one overdrive breaks them for good (`OD_SOFT_1`, `_soften`, `spare`): realm 1 wave 9 costs 42% of the castle without, 9-23% with it.
+- Co-op: a friend's overdrive counts too (ask "od", `od_friend`).
+- Not in Rival Castles, Trials, the title. Co-op: the host sends swarms and tells the guest; no hunt there yet.
+- **Overdrive breaks it**: while one runs, the swarm takes 2.5 times the harm from everything (`OD_SOFT`, `_soften`). **It tires**: once 40 s old each takes ever more harm (`TIRE_ALL`), so no siege of minutes.
+- Measured with `tests/danger_play.gd` (a player with human turning speed and sway; `--perfect` without) after towers learned to hit foes off their road (off_road_test; HOLD went 18 -> 65 for it).
+  Castle lost to the swarm, realm 3 waves 22, 34 and realm 6 wave 29, three seeds each: seated without overdrive 48% on average (16-62), with it 25% (6-49), on foot 37% (20-48). Longest wave 113 s.
+  Single seeds vary a lot; `k` evens it out over a run. Shots lead a running hunter (`drift()`, Combat.lead). Troops' archers (C++ lead) still miss foes off the road.
+- Tests: `tests/swarm_test.gd` (SWARM PASS; `--out=DIR` pictures).
+
+## Omens: removed (Dec 31, 2026, Noah: "i dont like the bad omen decisions. get rid of those")
+The two cards in the break before waves 7, 17, 27 ... and all they did are gone (Dec 24 to 31; last on godot at f315da8a). Don't bring back choices between waves that make the next ones worse.
+- An old save with `run.omen` still loads: the key is ignored and the wave is an ordinary one. Test: `tests/old_omen_save_test.gd`.
+- What was `KsOmenNow` is now `KsTrialNow` (`scripts/net/trial_now.gd`): only a Trial's rule uses it (tower rate, gold, blows on the castle).
+- Co-op version (`KsCoop.PROTO`) is 6: both PCs need the same build.
+- `ask` on Game.feats, dares and gold_ram lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of them).
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
@@ -1958,6 +2197,10 @@ List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). 
   plate under text on the 3D view; no outlines any more (they hollowed the thin letters). `on_world(c, false)`: it already lies on a plate or panel.
 - One castle bar: the strip at the top, jade, red only under 35%. The vitals keep a hidden castle row, only for its hit pulse.
 - Boss bars: scripts/hud/boss_bar.gd. Who has one is looked up every sixth frame. A giant is named by its coming banner, then by its bar.
+- **No bar on foes that die in one hit** (Noah, Dec 31): `Hud.one_hit` compares a foe's full life and armour with `CapArms.plain_hit`, one ordinary hit of the weapon in his
+  hand (weakest cut of the chain, one arrow, one minigun round, a blast at its rim; no luck, no aim bonus). Bosses, titans, warlords, brutes, hunters and mantlets keep
+  theirs. It is always his own weapon: while he leads an automaton `is_melee()`, `twin()` and `melee_line()` speak of the automaton's, so `plain_hit` must not ask them (that froze the game).
+  A new weapon or a changed chain: `tests/one_hit_test.gd` checks with real blows, every line and form, that whatever has no bar dies of the first one.
 - Foe bars are one picture (assets/ui/hud/foe_bar.png), hearts and switches SVGs: all from tools/ui/hud_art.py. Load them with load(), not preload:
   an autoload that preloads a picture not yet imported doesn't compile on the first start.
 - The three fonts got their own long vowels (tools/ui/font_macrons.py). The tower bar's numbers are the plots' keys (they were the order of building: wrong keys).
@@ -1985,10 +2228,10 @@ Pictures: project files port/world2/menus/.
   knock does nothing within 2 m of it (`Combat.knock`) and a fling comes down inside it (`CapArt.fling`; one already beyond is not flung at all and walks on in), so they stay within his reach. Before, an
   armoured ushi stood behind the edge for minutes and took about a quarter of his blows. `tests/edge_fight_test.gd`.
 - **Nothing hides the captain** (`scripts/render/see_past.gd`, a child of Captain; `shaders/ks_see_past.gdshaderinc`): great engines and giants (`ks_mob_big` = `ks_mob.gdshaderinc` + `KS_SEE_PAST`; the horde keeps `ks_mob`, without `discard`), the pieces they fall into (`ks_frac`; a piece the eye is inside of is not drawn) and, while he is near it, the castle (`ks_castle_holes`: walls, fence, braziers, banners, roofs; never what he stands on) dissolve in a cone from the eye to him. Shadows stay. While he fights inside the walls (a breach) the eye stands among the houses, so all of the castle nearer to it than he is dissolves (`clear_in`; pictures: `tests/breach_view_shots.gd`). Not in a close-up, a tower, the keep or the castle's own view. `Warm` draws the giants' shader early. Pictures and check: `tests/see_giant_shots.gd`.
+- **A giant he aims at stands whole** (Dec 30): when aiming, the eye is his own and his chest lies below it, so `ks_see_past` counted all that rose above the eye as standing between them: 58-94% of a boss was gone in the aim view, in every mode and down an automaton's sights, and parts of the castle too. What lies on the far side of the eye from him is now always drawn. `tests/aim_giant_test.gd` (`--part=run`: the ten engines in Boss Run; `--part=field`: giants, automaton, castle) counts the missing pixels.
 - **Up again after a fall:** `Captain.respawn` uses `out_spot` (as `pop_out` does): 9 m out from the wall, clear of towers; right at the wall the eye had to stand over his hat. Towers that can ascend to TITAN form within 15 s of the first share one line (`hud_events`, `godReady`). Test: `tests/up_again_test.gd`.
 - **The red edge tells how hard a blow was** (`vitals.gd`, `force`): a scratch a fifth, a tenth of his life within half a second the whole, at least 0.7 when he is low. It was always the whole, so in a late crowd the screen was red at 99% health. The castle's orange edge follows the same rule. Test: `tests/red_edge_test.gd`.
 - **Save & Quit in a break** (or closing the window) keeps the wave just won: `Battle.keep_break` saves the run with that wave, the towers built since, coins at half as the villagers bring them, upgrades taken, relics still out (`run.relics`, laid before the gate again) and owed upgrades (`run.owed`) and an open castle question (`run.ask`, `UI.asking`, asked again). A battle only ever saves into the save it began with (`Battle._save`: import and reset in the pause menu replace it). Before, he went back to the save made as the won wave began, and the castle upgrades of that wave could be won twice. Leaving in a wave still goes back to its start. Test: `tests/break_save_test.gd`.
-- **Omens after Save & Quit**: a run taken up again in the break sends no "prep", so no omen was offered before that wave. `KsOmens` now looks for itself at "battleStart"; a refused omen is remembered in the saved run (`run.omen = ["", wave]`) and not offered twice.
 - **No red after a close-up** (`Hud`, the "cine" loop): bringing the HUD back after a new foe's close-up also faded in the hit flash (`vitals.flash`), so the screen went fully red as if he had been hit. It is left out of that loop now; anything else under `Hud.root` that keeps its own alpha must be too. Test: `tests/after_closeup_test.gd`.
 - **What a card changed**: the note after a castle card gives the castle panel's own percents before and after ("Gold +34% → +37%" for a card that says 3%; it used to say +2%, the rise relative to all you had). `Castle.stat_rows`, `pct_step`. The panel's Gold line now holds the tithe and gold cards too. A card's tag is left out when it equals its text. Tests: `tests/card_says_test.gd`, `tests/work_cards_test.gd`.
 - **Motes** (`FX.add`, assets/fx/mote.png, Dec 24): one near the eye was a flat pale diamond a hand wide. The picture now has a bright heart and thin points, and the shader keeps a mote under 0.12 of
@@ -2059,6 +2302,32 @@ same places: what it is (tinted symbol, left), what changes (now > after, gold; 
 - Pictures of all of them: `tests/upgrade_shots.gd` (`--size=3840x2160`, `--only=...`).
 - Dec 23: while any menu is open the selection panel and the minimap are clear (`Hud.menu_over`, called by `UI.overlay`/`UI.clear`); before, they showed through a menu while it faded in.
 
+## Cards never say a thing twice (Dec 30, 2026, thread "Fix repeated text on upgrade cards")
+- A choice card has two lines: the tag gives the numbers, the line under it says something the tag does not (how it works, what a higher level adds).
+- Castle cards take the second line from `CastleCards.MORE` (V6.2's tips in data/ repeat the tag; they stay for the castle panel and the banners, where they
+  stand alone). Works: `Castle.WORKS[id].tag` / `.desc`. Tower cards: `CARD_SAYS` in tower_ui.gd says what a form is good at.
+- `tests/card_text_test.gd` reads every card at every level and fails on repeats (`-- --list` prints them all). A new card needs both lines.
+
+## What is being upgraded is seen first (thread "Show what I'm upgrading first", Dec 30, 2026)
+Noah: "make sure the camera pans over to the tower before I decide on the upgrade, not after", and the same for the castle.
+- The cause: a menu pauses the tree, and `Cam` was paused with it, so `show_tower` only moved the view once the card was picked. `Cam`'s late part now runs in a
+  pause too (`_late_paused`), but only for a `show_menu` close-up: it starts each frame from `_base` (the view as the captain or the tower left it).
+- **`Cam.show_menu(t, free)`**: 0.6 s to a side from which neither the castle, another tower nor a hill hides it (`_clear_side`), then a slow sway. `t` is a Tower or `Cam.THE_CASTLE`.
+  Distance from `Tower.tall()` (the real mesh height: guns stand far above topY). `Cam.end_menu()` / `end_show()` turn back; any other `UI.overlay` does it by itself.
+- **Menus stand beside it**: `UI.overlay(..., beside, wait)` puts the panel on the right (at most `BESIDE` of the width) and darkens only that side. Tower menu (U), form cards,
+  vows, reset: `tower_ui._focus(t)`. Castle Upgrades (O, now 2 x 2 columns), ascension cards, works, keep weapon, keep tiers, switch: `tower_ui.castle_first()`.
+  Pass what they return as `UI.choice`'s `extra`. Cards fade in, and can be picked, only once the view is there (0.45 s; at once if it is there already).
+- After a castle choice the view stays 2 s while the part rises (`castle_done`; any key after 1 s cuts it), but only in a break; with foes on the field he has it back at once.
+  A tower's rebuild is held as before, now in the middle of the screen, and it stands whole (`Tower.show_whole`: no see-through hole when he is inside it).
+- **Shooting when the cards open** (Noah, Dec 30: hands and twin miniguns stayed before the tower). His first-person hands hang on the camera, so `Cam.update_show` tells
+  `Captain.view_away(k)` and `Keep.view_away(k)` how far the view is gone, in a pause too: hands and gun sink away, his body stands there, an automaton gets its head back,
+  the keep's crosshair and scope go. Also in a foe's close-up. `Hud.menu_over` hides the threat arrows. Anything new that hangs on the camera or marks where he looks must do the same.
+- `Cam.view_off()`: true from the opening until the view is home (not in a foe's close-up). Meanwhile nothing shoots (`Captain._hush`, Possess, Keep): the trigger counts as let go,
+  a drawn spear is lowered, a half-made salvo lock forgotten. Aim stays held. If the button is still down when the view is home, he fires on; else he is still.
+  Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep|nest` (nest: shoulder rockets due after his body was swapped in a pause; any SCRIPT ERROR is a fail; real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
+- GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
+- Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
+
 ## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
 Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`).
 "Play a friend" (`lobby.gd`) hosts or joins; a port opens only then. In a friend match nothing stops the time (`KsNet.shared()`), both clocks are kept together, and `PROTO` must be raised when messages or match numbers change. Test: `tools/net/rival_friend.sh`. `KsNet.co` and `KsNet.rival` are null everywhere else.
@@ -2107,6 +2376,66 @@ Noah chose: Rival Castles first (title-screen button, then a menu to play a frie
 - Rival Castles ended in silence: `Sfx.play("victory")` names no sound. A match now ends with the campaign's own music (`Music.victory / defeat`).
 - `tests/sound_names_test.gd` finds every sound played by a fixed name that is not in the list; run it after adding sounds.
 
+## Save files (Dec 24, 2026, thread "Add multiple save files")
+Noah: "add multiple save files", and "make one on my save that is 2/3 way through the game".
+- **Six files**, `Save.play / create / copy / rename / erase / look(n)`. File 1 keeps the old name (`karakuri.save.v1.json`), so the save from before is simply file 1 and older
+  builds go on with it; 2 to 6 are `karakuri.save.v1.slotN.json`. `karakuri.slot.json` holds the one played last; if it is missing or its file is gone, the first file there is.
+- `Save.slot` changes only in `Save._go`: write, flush, then swap, so the worker never writes one campaign into another's file. Nothing changes files while `dev_on` (Developer's World, matches, a friend's battle).
+- **Settings belong to the player**: on a change of file the present ones come along. Everything else is the file's own (campaign, captain, gear, story, records of Boss Run and Trials). A new per-player value goes into `settings`.
+- The screen: `scripts/ui/saves.gd`, from the button at the title's top right. The file being played can't be erased (Reset progress does that); an erased one stays beside it on the disk as `.erased`.
+- **A file that can't be read is never written over** (`load_save`): a whole `.tmp` beside it is used, else a new game goes into an empty place and the title says so (`Save.trouble`); one only held by another program is tried again for a second, and at the next start.
+  `sanitize` drops a battle whose map or wave is no number. Names hold plain letters only (KsGlyphs).
+- **The title at large interface sizes**: above about 1.1 its menu ran out of the top of the screen and hid Continue. It is now laid out on 1080 lines and drawn smaller where there are fewer.
+- **An early call pays once**: `run.begun` is the last wave begun. A run taken up again at the start of a wave it had begun has no early gold or tower XP left; before, Save & Quit in the wave paid it each time.
+- **The save two thirds through**: `tools/saves/make_two_thirds.gd` (realm 9 open, captain 80, castle stage 30, sword 46). Upgrades and gear follow what `progress_sim` measures a realm to pay (about 30 Weapon Upgrades,
+  4 to 5 upgrades a piece of gear); the castle is `Castle.expected_castle(8)` plus shop levels, which are a guess.
+- Tests: `tests/save_files_test.gd` (real files: a HOME of its own), pictures `tests/save_files_shots.gd`.
+
+## One battle kept for every realm (Dec 31, 2026, thread "Return to campaign maps where I left off")
+Noah: leave a level after beating it, move on to the next map, come back and continue where it was left (if the castle never fell), or restart it, keeping every castle upgrade.
+- **Where**: `SAVE.run` is still the battle played last; `SAVE.runs[map id]` holds the others, laid aside, in the same shape (v4). A realm is never in both. Only `Battle.take_up / _put_run / _drop_run` move them
+  (`Game.start_battle` calls `take_up`); read with `Battle.run_of(i)`, the title's Continue with `Battle.last_run()` (the last battle, else the newest one in a realm not yet won). Unfinished realms are kept the same way.
+- **A won realm**: `victory()` keeps the battle as its endless waves would begin (`won_run`: `free`), and leaving the victory screen saves it once more with the coins that were still flying (`keep_break`). A defeat drops it; the last-10th-wave rule is as it was.
+- **Restart** = `start_battle(i, null)` after a question (`UI.restart_ask`). The old battle goes only as wave 1 begins, so leaving before that loses nothing.
+- **The castle belongs to all realms**: a battle taken up again has today's castle, as whole in per cent as it was left (`run.gateMax`). A relic that lay in a kept battle and was found elsewhere since is not laid out again.
+- Old saves: nothing to convert; realms won before this have no battle to go back to ("Play again"). New Game+, a save without a castle, Boss Run and a co-op guest's copy start with none.
+- Screens: green mark on a realm's wheel, Continue + Restart side by side on its card (a taller card would lie over realm 2), one line on the victory screen. The campaign map also ran off the screen at larger interface sizes (its size stayed 0); fixed.
+- Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before). That pay counts the realm's 50 waves again, though the victory paid them
+  (realm 1: 880, then 800 for falling in wave 51), the same after Keep going as after coming back, and as in V6.2: `cxpBanked` is written but never read; `cxpPaid` is what `compute_cxp` takes off. Left as it was.
+- **A timer belongs to its battle** (`Battle.nth`): the last heart's 1.6 s and the pause before the victory / defeat screen ran on into whatever battle he had opened since, and the first of them could lose a kept
+  battle of another realm. Anything new that waits and then ends, wins or shows a battle must compare `nth`.
+  Holds for Trials, Boss Run, Rival Castles and co-op as well, going in and coming out (`port/gate/mode_end.gd`; a joining friend: `tests/coop_end_test.gd`, two copies).
+- A dread wave's foes were counted once more every time the battle was taken up before it (5, 6, 7, 8 of them): the run now says which wave was counted (`dread.k`).
+- Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
+- Attacked on real files, Dec 31: `port/gate/kept_attack.gd` (random steps over six files from the two-thirds save; after each one nothing else may have changed) and `endless_attack.gd` (a realm won, left, taken up
+  again, then up to wave 203, closed and opened every third wave), both with `-- --real-save --sandbox-home --two=JSON` and a HOME of their own.
+
+## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
+Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
+sending it out of their middle." It was Boss Run's far shell: one orange streak from `center` for all ten.
+- **scripts/bosses/boss_shots.gd** (`Bosses.Shots`): `FAR` = per boss the kind, how many, the pose, wind / strike / rest, when in the strike it leaves (`rel`), arc, sounds; `FROM` = the point of the moving part it
+  leaves from; `LOOK` size and spin; `charge / off / trail / land` = its effects. A boss that shoots something new needs a row in FROM, FAR and LOOK and a `match` line in each effect.
+- Crow King iron feathers off both wings, Burning Wheel a small burning wheel shed off its rim, Bull-Demon venom from the mouth, Scorpion the very rock out of its bucket, Raijin a storm orb between his drumsticks,
+  Starving Bones a screaming skull in corpse fire from its jaw, Furnace Titan a gob of melt through its door, Hollow Shogun a crescent off his blade, Ankylosaur a volley of its back spikes, Walking Keep a
+  demon-faced shell from the gun on its crown (turns, kicks back). In the campaign too: feathers, venom, boulder, lightning (first leaps up from the sticks), the Keep's bombs and the Tesso-Breaker's cannon (a caged white-hot ball).
+- `Bosses.throw_shot` = one shot in flight (g_shots, drawn between steps); `Bosses.hurl(e, T, r, aim, hit)` = wind-up + shot for somebody far off, only Boss Run uses it. A stun breaks the wind-up. Rhythm, ring time, reach and
+  damage are the old ones (every 2.6 s, 1 s ring, 3.6 m, 34%): a captain who keeps away without dodging was hit by 296 of 448, before 309 of 482. Bosses that only strike close in the campaign (the Long Shadow, Rokurokubi, Kanehebi, Hour Bell...) still throw nothing there.
+- Models: tools/models/build_boss_shots.js -> assets/models/boss_shots (1 MB); warmed with their boss (KsWarm._shot). They are MultiMeshes of one, so they use the towers' shots' shader.
+- Test and pictures: tests/boss_shots_test.gd (`-- --out=DIR` under vulkan: a row a boss).
+
+## Balls of fire and lightning (Dec 30, 2026, thread "Make automatons throw real fire and lightning")
+- Noah: a thrown fire ball "should be a ball of real looking fire", an electric one "a raging ball of thunder bolts" (they were smooth, shiny balls).
+- `KsBall` (scripts/fx/fx_ball.gd) + `shaders/fx/fx_ball.gdshader(inc)`: fireball, orb (spirit fire), zapball (lightning), void, blood. Combat draws them as before, one MultiMesh a kind
+  (`Combat._mesh_for`), but the mesh is a quad and the shader makes the ball from its transform alone: place, size, +Z = flight (the tail). No model, no glow sprite, no C++ change.
+  The colours of fire are the shared `ks_flame.gdshaderinc` (the towers' flames use it too): change the look of fire there, once.
+- Lightning is a `look` on an orb: the Vow of Ball Lightning (`Units.unit_shoot`, "zapball"). A new kind of ball: a row in `KsBall.OF` and a school in the shader.
+- In the hands: the pilot's two (`CapPA.PX`, the modelled flame is hidden; they shrink while he aims, or they hide the foe: tests/pilot_view.gd) and the squads'
+  (`KsHordeMesh.hands`: one extra draw a kind, fed the very rows the near bodies are drawn with, so no man is looped over). Where they sit: data/hand_balls.json, made by
+  `tools/models/hand_balls.gd`: run it again after re-exporting any mage or spell automaton. Far bodies keep the modelled flame.
+- Scraps of flame thrown off a flying ball stream back along its way (fx_billboard.gdshaderinc, FX_FIRE); they used to stand upright like a row of candles.
+- `assets/fx/flow.png` (tools/fx/fx_tex.py flow) repeats; the shader's clock wraps at 64 s, so scrolling speeds must be whole multiples of 1/64.
+- Test: tests/balls_test.gd (`--cost` under vulkan: 40 near balls add about 15% to a frame of the software renderer; not timed on the RTX 3060 Ti).
+
 ## Boss Run (Dec 24, 2026, thread "Find ways to make the game more fun")
 A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, `scripts/hud/boss_run_hud.gd`): the ten great engines one after another on realm 1's field, 5 to 8 minutes.
 - It extends `KsRival` and stands in `KsNet.rival`, so what holds for a match holds for it: the campaign's save is laid aside, no feats, dares, ram, build rights or endless. His own level, weapons
@@ -2126,7 +2455,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Every realm he has won keeps one short battle with a rule of its own (`KsTrial.TRIALS` in scripts/net/trial.gd): six waves, a warlord in the last, a lent weapon,
   about 4 to 6 minutes. Opened from the realm's card on the campaign map (`KsCampaign._trial`); a first win pays a Weapon Upgrade (`PAY`, three for the last realm).
 - It extends KsRival like Boss Run: the campaign's save is laid aside, only `SAVE.trials[id] {won, time}` and the pay come back. Everybody brings captain level 15, the
-  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds in it. `KsOmenNow` holds its towers' rate, gold and wall.
+  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds in it. `KsTrialNow` holds its towers' rate, gold and wall.
 - `hard` in a rule is the life of all its foes: it is what makes the twelve fair. After changes to towers, waves or weapons replay them:
   `godot --headless --fixed-fps 60 --path . --script tests/trial_test.gd -- --trial=1..12 --seed=1 [--check]` (`--check` also proves record, pay and save).
   The test captain is a middling one: he wins 1, 2, 3, 5, 6, 7, 8, 11 and about every second time 4, 9, 10, 12. Pictures: tests/trial_shots.gd.
@@ -2139,6 +2468,8 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Space at the anvil opened another Forge on top of the first: the button he had clicked still held the keys. The Forge now takes the focus away (`Forge._start`).
 - Closing the Forge with Esc or Space was a script error (it asked its viewport after it had left the tree), which stops a game started from the editor. Mark a key as handled
   before anything that may take the node away. `tests/forge_keys_test.gd`.
+- The Forge keeps one speed at x1, x2 and x3 (Dec 30): its spark, sparks and hammer run on real time (`delta / Engine.time_scale`, tweens with
+  `set_ignore_time_scale`); the battle's speed is untouched. Any other timed mini-game must do the same. `tests/forge_speed_test.gd`.
 - Trebuchets, mortars and turrets on the castle wall stood between the eye and the captain beside the castle: `Castle._clear_view` leaves only their shadow while they are in the way. New tall pieces on the wall need `set_meta("tall", true)` (`tests/wall_view_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).
 - Burnt ground was a black hole in the lawn, worst from wave 14 on when fire troops come in: `ground_mark.gdshader` (char tint only) and `ks_ground.gdshader` now draw char
@@ -2155,3 +2486,165 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Castle ranks and levels go on past XIII (`Castle.roman`, `tests/roman_test.gd`); the rank had stood still from wave 42 on.
 - Weapon upgrades that come together share one card that counts on (`Hud.weapon_ups`).
 - One gear upgrade picked up gives one note (`Hud.gear_card`); one over the realm's allowance says it was melted or swapped (`Hud.tell`), no longer "Upgrade +1" (`Loot.take_gear`).
+
+## When the captain falls (Dec 30, 2026, thread "Make dying a dramatic rescue")
+Noah: death music, a heart that disappears, someone from the village who drags the body back to base to heal.
+- `scripts/captain/cap_rescue.gd` (Captain.rescue) fills the 7 s he was out anyway (`CAP_RESPAWN`; the times inside scale with it): he sinks on his
+  sword, a large heart cracks and falls out of its frame, two of the village (KsStorySet's people; who comes changes with each fall) run in with
+  firecrackers that shove the foes, drag him, dark, laid down before the castle, healed, up. The battle goes on, at x1 while the scene is up
+  (`Game._sp`). The last heart: they kneel, the lantern goes out, the defeat stands over that picture. Nobody watching (bots, ctl off): no scene.
+- The eye goes through `Captain.cam_eye`, so walls stop it and it ends exactly where the game's camera is. For those seconds the horde's material
+  wears ks_mob_big (`see_past._part_horde`): foes in the way, and those within 3-4.6 m of him (clear_at.w over 1), dissolve. Never leave that on:
+  `discard` slows a horde.
+- Music: assets/music/stings/fallen1..3, fallen_last (tools/music/fallen.py; the heart breaks at its BREAK, 1.45 s, keep both equal); Music.fallen ducks the score.
+- KsWarm draws the villagers once behind the load (`_draw_crew`). Co-op: a friend's copy sees one villager drag him (KsMate flag 8, no PROTO change).
+- Tests: tests/rescue_test.gd (rules, and falls in all realms), tests/rescue_shots.gd (pictures at given seconds), T=coop_rescue_test tools/net/coop.sh DIR.
+- Not checked: loudness by ear, a real graphics card.
+
+## The tower he is in: its card (Dec 30, 2026, thread "Show tower stats while inside")
+- `scripts/hud/tower_card.gd` (`Hud.tcard`), bottom right while `Possess.active` is a tower, squads he leads on foot too (there it stands above his weapon): symbol, name, tier,
+  "Level +n", vow stars; kills in all and this wave; how far the next form, vow or star is; soldiers, damage, speed, range from `UI.tw.up_lines`, so the card and the U menu always agree
+  (the tower's own numbers, without the captain's bonus). The kill count moves at once, the rest 4 times a second (about 0.05 ms a look).
+- `Tower.wave_kills` now starts at nothing with every wave (`Towers`, Bus waveStart); it was never set back. In co-op the host's kill counts reach the friend's copy (`Coop._send_towers`,
+  steps of 5; an older copy without them still works).
+- Restart (Noah: a small key, out of the way, that asks): Backspace while the card is up, `UI.tw.restart_ask(t)`. It says what is lost and what comes back; yes is Y or a click (Backspace
+  again, Enter, Space and numbers do nothing), Esc is no; then the path cards of "Change its path" (`reset_choice`), where Esc still loses nothing. `reset_tower` now works from inside a tower
+  or at the head of a squad: he steps out, the new tower rises, he is back in it. Before, "Change its path" in the U menu was refused from inside. Co-op: refused while the ally is in it;
+  the friend steps out first, the host rebuilds, and he is taken back in (`Coop.back_in`). Tests: `play_input.gd --only=restart` (real keys), `T=coop_restart_test tools/net/coop_menu.sh DIR`.
+- Test: `tests/tower_card_test.gd` (every form and vow; `-- --out=DIR [--size=1280x720 --ui=1.6]` under xvfb for pictures).
+
+## Play-testing everything (Dec 30, 2026, thread "Play-test everything and fix bugs")
+- `tests/key_monkey.gd`: presses any key and any button with real events over the title, menus, modes and battles (`-- --from=title|dev|1..12 --wave= --lv= --seed= --secs=`),
+  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot; `--forms=bohiya,tetsuhau`: these kinds on every plot) starts the key-and-mouse player in a later realm.
+- **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
+  the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
+- **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and
+  `SeePast` stays on for it, round the find. Test: the last lines of `closeup_view_test`; pictures `port/gate/find_look.gd`.
+- **A wave that does not end** (seen once, realm 12 wave 39, castle stage 50): he sat in the keep's weapon and did nothing; some dozen foes stood at the breach for 14 minutes, too weak for a castle that mends itself, too tough for
+  towers that hardly reach them there. It ended a second after he came out. A stalemate of an idle player, not a freeze; left as it is. If a player ever reports it: let foes tire late in a wave, as the swarm's do (`TIRE_ALL`).
+- Realms 10, 11 and 12 played whole, in parts, with the swarms in (`play_campaign`, real keys): all won, no script error. Realm 10 lost wave 50 once, realm 11 wave 49 once (begun again there with a smaller castle).
+  Inside the walls in realm 11 it is almost black with opengl3 (all play pictures), dim but readable with Forward+: look with vulkan before calling it a fault.
+- **Shut in**: rings of trees and boulders (31 in 12 realms) have no way out; a dash or a blow put him inside and there he stayed. `CapMove._free_him`: 0.6 s of pushing in vain, a small flood fill (`_pocket`), and he
+  vaults out, his own way first. A nook he can walk out of does nothing. Test: `physics_test --only=pocket`.
+- **A breach's cheek**: running sideways in the passage took him into the stone, which then shoved him out through the wall ("captain inside the castle" in the hunts). It stops him now (`_wall_solid`, `_gap_a`). Test: `cheek`.
+- **His back to a house or a ruin**: the camera's shortest distance (1.2 m) put the eye inside the wall behind him. `Solids.cam_back` now goes down to 0.12 m and
+  the eye rises over his hat instead (captain.gd, the eye's `up`).
+- **A bomb or rocket fired while aiming** covered half the view just after the shot: `Combat.leave_small`, about as wide as the barrel's mouth at first, its own size
+  6 m from the eye (looks only, set in `render`). Pictures: `rocket_look.gd` in the project files' port/gate.
+- **At the wall of a big castle** the eye stood among the outer wall's guns and a gun's bed hid the field: guns, roofs and stakes within 4 to 6.5 m of the eye dissolve while
+  he stands before the outer wall (`see_past.gd` `near`, `clear_near` in ks_castle_holes.gdshader; not while aiming). Close-ups keep out of the guns too (`_spot_hidden`).
+  Pictures: port/gate/wall_guns_look.gd (`-- OUT 43`), ruin_look.gd.
+- **Empty hands**: axes thrown just before he stepped into an automaton were "caught" by the automaton, and his own weapon stayed invisible until the next throw.
+  `cap_art._fly_rig` and `cap_tpa._hid_rig` remember whose weapon was hidden. `tests/weapon_hands_test.gd`.
+- **Holes in the smoke of his own rockets**: puffs are laid all along the way since the last turn (`Combat._since_puff`) and are not thinned out for speed (`FX.pri`). Pictures:
+  port/gate/smoke_line_look.gd.
+- **A freeze in the chain sickle tower**: with him in the seat and the chain thrown at bare ground, the first bite compared a foe with the
+  ground point (a Dictionary) by `==`, a script error (chain_saw.gd). Use `is_same` where a target can be such a point; `lash` makes the only one.
+  `tests/chain_ground_test.gd`.
+- **Odd aiming**: `tests/odd_aim_test.gd` holds the trigger of all 80 towers and vows at foes at the tower's foot, near, at the edge, at bare ground, the
+  castle, the sky and another tower, with both triggers, the overcharge, foes that vanish, an upgrade, leaving and selling in mid-shot. A foe right under a
+  high gun can't be hit; the crosshair says so (`Possess.far`), and wherever it says he can be hit, he is.
+- **A friend's thrown axes** (co-op) stayed in his hands on the other screen: `KsMate.pack` now sends where they fly. `tests/coop_axes_test.gd`.
+- **Troops' shots at a foe off its road** (thrown, hunting, clawing) or held by the wall: `KsShots::lead` (C++) aimed at the road, about 3.7 m beside it. Off the
+  road it now asks `Combat.lead`, at the wall it aims at the foe itself. All four libraries in bin/ rebuilt (godot-cpp 7d69bf2, api 4.8). `tests/troop_aim_test.gd`.
+- **The dash far out**: 6,960 full and part dashes in 12 realms gave 3 hops of 0.55 to 0.71 m, all in realm 2 over a crest of the land, where his feet follow the
+  ground. The 1.47 m once seen in a hunt did not come back; no cause found, left as it is.
+- `tests/auto_walkup_test.gd`: leading as an automaton he gets up to and into all 48 forms from two sides, and out again.
+- Not faults: `ks_captain.tres` "Parse Error" in the smoke test comes after its PASS (it quits while models still load); native_test's "float constructor" was the test
+  comparing an empty field.
+- **The eye under the land when he fell at the country's edge**: a glide's straight way (out of a leap) led through a hill. `Cam._over_land` keeps glides and shakes over it.
+  `tests/rescue_edge_test.gd`.
+- **Shots at the road instead of the foe**: `Combat.lead` gave the place on the road for a foe's `s`. A foe off its road (`em_t < em_d`: thrown, burst out of another, hunting) was never
+  hit by 11 of 26 towers, and a slow shell at a foe held by the wall landed inside the castle (Ozutsu 52 damage in 12 s, now 704). Now it aims at the foe itself then.
+  `tests/off_road_test.gd`, port/gate/wall_hit.gd. Still open: the troops' own copy in C++ (`KsShots::lead`, ks_shots.cpp).
+- A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
+- Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
+
+## Magic and cannon towers made strong (Dec 31, 2026, thread "Boost magic and cannon towers")
+Noah: "magic towers need a huge boost, and cannon towers need a massive boost". Every form and vow of branch B and of the Great Cannon's line; the guns, bows and Barracks are as before.
+- **Measured with `tests/tower_power.gd`** (four of a kind among a real wave's foes, topped up as they fall; runs vary by 20% and more, use two seeds). Before, cannons were overkill: a Province-Breaker shell
+  did 348 to rams with 15-56 life, one at a time, every 3 s. More damage alone changed little, so they fire faster, burst wider and choose better. Medians against before: cannons x2 in a crowd, x4 against
+  huge foes (Province-Breaker x3.8 / x3.9, Bomb Mortar x1.8 / x5.2); magic x1.9 in a crowd, x2.7 against huge foes. Weakest gain: vows that were already far ahead (Rebirth, Void Mirror, White and Black Steel, x1.2-1.4 in a crowd).
+- Damage: `Tower.POWER` (`Tower.form_k(form)` is a form's whole factor; the cards use it too). Rate, blast, chain, number of shots: `data/towers.json`, `data/vows.json` (hand-tuned now: `tools/extract` would bring V6.2's back).
+- **Bugs behind it**: the Vow of Black Powder's barrel only tips -0.2..0.3, so as a lobbing mortar it could aim at a third of its reach; it fires flat now (`arc` 1). Shells were led by 1.25 x distance / speed whatever their
+  real flight (`Tower.shell_lead` uses the real one). The fire and smoke a shell leaves (`fireField`, `smokeField`) never grew with the tower; they do now.
+- **`Tower.thickest`**: a cannon picks, of the front foe and up to 7 others in reach, the one whose neighbourhood loses the most life, and keeps it until it has fired. Not when the player chose its targets.
+- Divine Judgment: 4% of a foe's life a bolt instead of 8%, because bolts fall 2.3 times as often. Rockets: more damage rather than more rockets (they cost the most to draw).
+- **Swarms** (`danger_play.gd`, seated, no overdrive, three seeds): realm 1 wave 9 costs about the same (41% before, 43% now), realm 3 wave 22 53% before, 29% now, realm 6 wave 34 59% before, 1% now with `k` 1; with `k` 1.7, where easy swarms
+  push it, 17%. All towers there are magic or arsenal, so it is the strongest case. `god_dps()` does not see blast size, bomblets, chain length, wisps, or more than 4 shots at once: a swarm sized by it comes out small for cannons, Thunder Drums, Fox-Fire, Blade Storm.
+- Battle step with 400 foes (`tower_cost.gd`): mean of all towers 11.3 -> 11.7 ms, the dearest 17.6 -> 18.3. `KsCoop.PROTO` 7, `KsRival.PROTO` 2: both PCs need the same version. Tests: `tests/cannon_test.gd` (CANNON PASS).
+
+## The wheel zooms the sniper rifles (Dec 31, 2026, thread "Add scroll zoom to sniper rifles")
+Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch = x1.25 in or out; not aiming, or with any other weapon, the wheel does what it did before.
+- **`scripts/captain/ks_scope.gd` (`KsScope`)** holds it for all of them: each rifle starts at its own old zoom and keeps the one he left it at until the game closes. Limits, in x of a 75 degree view: his
+  Clockwork Sniper and .50, also on the keep, 2.5-16 (`SCOPE`; further out his hand comes into the lens), sniper towers 1.5-16 (`TOWER`), the Rifled Long Gun and the automaton's Long Rifle 1.5-6 (`SIGHTS`, the barrel stays in view).
+- Who asks: `Captain.scope_of()` (on foot and as an automaton), `Possess.scoped()` / `snipe_fov`, `Keep.update`. A new scoped weapon needs `zoom` (its fov) and `scope` in its data, no more. On the keep, not aiming, the wheel still zooms the view.
+- The turn of the mouse and the kick slow with the zoom beyond a 10 degree view (`KsScope.slow`). Foes' and troops' level of detail follows the view down to 5 degrees (it stopped at 8).
+- Fixed on the way: an automaton's Long Rifle did not zoom at all while the captain's own weapon was a zooming rifle.
+- The zoom and, for the first notches, the wheel's picture stand left of the crosshair (`KsScope.draw_tag`).
+- **Test** (real mouse): `tests/scope_test.gd -- --only=long,sniper,fifty,auto,tower,keep,bow [--shots=DIR]`, about a minute; the parts run side by side.
+
+## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")
+Noah: "add a 5th, that will go last. this one will have 2 more miniguns that go over your shoulders. You should feel like you are melting enemies with this."
+Read as four guns in all: the pair in his hands and two on steel arms over his shoulders. Won at bow line level 40; the older forms can still be picked.
+- **Numbers** (`data/arms_paths.json` bow stage 5, `CapArms.RANGED_POWER.bow[4]` 4.1): 28.6 rounds a second a gun (all four 114), pierce 5, 78 m, spin-up in
+  about 0.3 s (`wind` 3.4), each round strips plate three times as fast (`shred`). `arms_power.gd`, one foe / crowd: level 39 pair 199 / 761, level 40 437 / 2945,
+  level 48 611 / 4390 (at 40 the blade 335 / 1809, spear 130 / 2085). Boss Run evens it out (`boss_run.gd` FOUR), so he does not walk through it.
+- **Firing**: `_go` fires right hand + left shoulder, then left hand + right shoulder (`side_n`), all at one aim point, so the four streams meet on the crosshair.
+  `quad()` = this form; `twin()` means "two in the hands" and holds for the pair AND the four: never read it as "the last stage" (that broke the pair once).
+- **The shoulder guns** (`scripts/captain/cap_quad.gd`, his body and a friend's copy; `cap_tpa.gd` / `cap_fpv.gd` `_shoulders()`): at rest they stand up over his
+  back, a trigger swings them down; kick, spin, glowing barrels, steam after a long burst. In first person they sit in the upper corners, clear of the crosshair.
+  Model `r_bow_4.scn` from `tools/models/quad_miniguns.gd` (r_bow_3's guns and a yoke); its PIVOT must equal the one in cap_quad.gd.
+- **Sound**: `Sfx.mini_drive(..., four)` lays a second, lower loop under the pair's; `CapSnd` "storm" recoil. Not judged by ear yet.
+- **Cost** (`tests/quad_horde.gd`, 500 foes, cloud, x1): median 15.6 ms against 14.3 for the pair, p95 27.0 against 21.2, with four times the foes felled; x3 no dearer.
+- `Warm.captain` now loads the next form of a ranged line ahead too (before, only blades), so growing into it does not stutter.
+- **Co-op version 8** (`KsCoop.PROTO`): both PCs need the same build.
+- Tests: `quad_shot.gd` (pictures), `quad_horde.gd` (cost, kills), `quad_save_test.gd` (saves, unlock, swaps, friend, Weapons screen), captain_test 13c (every gun fires,
+  hip and aimed), aim_test bow4 (real mouse, x1/x2/x3: all hits, 98-101% of the rate).
+
+## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
+- **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
+  light was missing on 45 of 90 frames; the relic itself moved only in steps, and aiming in first person left it out of the view, above and behind his eyes.
+- **Rule**: whatever calls `FX.imm_add` must do it on every drawn frame (`_process`), never in `update()` (the step). Loot's coins, gems, gear and relics now do (`Loot._draw_field`).
+  Still called from a step, not looked at: possess.gd 638 / 667, towers.gd 254, tower.gd 1334, sky_missiles.gd 279.
+- `scripts/meta/relic_carry.gd` (`KsRelicCarry`) places it after the camera has settled (priority 160): right above his head (Noah, Dec 31: "doesnt hover above head directly"), just clear of his hat and of the
+  banner on his back whatever he wears (`_top` measures the look), and rising a little when it would touch the crosshair; one turn in 8 s, turning with his view; aiming or looking up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
+- Its light: `shaders/fx/relic_light.gdshader` (also on relics lying on the field), warmed in `KsWarm._draw_new`.
+- `tests/relic_carry_test.gd` (`-- --map=1..12 --id=<relic> --out=DIR` for pictures): every drawn frame on foot, turning, running, aiming twin miniguns, as an automaton, in and out of a tower.
+
+## Auto graphics climb back, and glide (Dec 31, 2026, thread "Raise graphics back up automatically")
+- Why Auto never came back up: `Perf` took `Performance.TIME_PROCESS` as the processor's work. That is the worst frame of the last second and holds the wait for
+  the screen (RenderingServer.sync), ~16 ms at 60 Hz, so "under 9 ms" never came true; every lag also counted as the processor's fault, so tiers fell where a little
+  less resolution would have done. Now `Perf.gauge` times the main thread itself (first physics step to last _process), and the render thread reads its own and the
+  card's time (`call_on_render_thread`, no sync). Decisions stop while another window has the focus.
+- Climbing: 3 s steady = a tenth more resolution, 6 s = a tier (10 s when the card's reading doesn't say yes: an idling card clocks down and reads high). Past the
+  best tier this card is known for (Ultra) only when its reading says it fits. A climb that lags turns back at once and waits 20, 40, 80 s .. 5 min, unless the horde
+  of that moment is mostly gone (`blocked`). A new tier starts with the pixels of the old one, then resolution climbs by itself.
+- The glide: `Perf.look` (numbers) moves over 2.4 s up, 0.7 s down; Bus "perfLook" hands it to World.on_look (grass, far woods, meadow, ground), Enemies / Units
+  (`detail` is a float in ks_mob, ks_troop, ks_ground now), FxLook (`ink_k`), CastleView. Resolution in steps of 4.5% at most. MSAA, shadow size and casters can only
+  switch: one at a time (`_cuts`). Settings and a battle's start still apply at once (`apply_tier`). A level picked by hand never moves.
+- KsWarm draws what Low leaves out (ink, meadow, birds) with each MSAA setting behind the load, so a climb compiles nothing.
+- `tests/perf_climb_test.gd -- [--v]`: a made-up machine (seconds, headless). Never timed on a real card: what one new buffer size costs on an RTX 3060 Ti is a guess.
+- `tests/perf_glide_test.gd` (`--fixed-fps 60`): after a glide everything must stand exactly as after a hard `apply_tier`. A new part of a tier: put it in `look_of`,
+  let its system listen to "perfLook", and add it to that test's `snap` (the first version left the whole world behind: World did not listen).
+- Sound detail (Auto) still only steps down.
+
+## Hands: which is left, which is right (Dec 31, 2026, thread "Fix the Tempest automaton's hands")
+Noah, driving a Tempest: "the thumbs are on the wrong side of the hands". Both hands of every automaton (driven and in the squads) were swapped, some warriors' too, and the captain's
+right fist was a second left one.
+- **Rule** (hand space: fingers -Y, palm +Z): a left hand has its thumb at +X, a right hand at -X. `T.fist(sd)` / `T.cupHand(sd)` in `tools/models/troops/parts.js`: sd = -1 left, +1 right.
+  The IK lays +X up the haft for both hands, so a right fist on a weapon is the left one turned over in z (`T.flipZ`; the captain: `zs` in body.js and wear.js), thumb still toward the blade.
+- `tests/hands_side_test.gd` reads thumb and palm off every automaton and look of the captain. Run it after any rebuild of them.
+- **Casters** (Tempest, fire, spirit, void) have their own open hand, `T.cupHand`: jointed fingers with bent plates, a domed back, a round cuff, cupped about the ball. `CapPA._cup` turns both, one the
+  mirror of the other: palms up at rest, palm forward in the throw; aimed they stay low, or they hide the foe (`tests/pilot_view.gd`). The ball's place, `CapPA.BALL`, must equal `T.BALL`.
+  After rebuilding the squads' casters rerun `tools/models/hand_balls.gd`.
+  Their wide sleeves (driven ones only) are meshes of their own, `PX_sleeve_0/1`, over a plated forearm: `CapPA.post` draws them back to the elbow while he aims, or they hide the hands.
+
+## Terraces under houses and ruins (Noah, Dec 31, 2026: "make sure these abandoned buildings have foundations that make sense")
+- They stood on one box of fixed depth: on a slope about 400 of 975 hung in the air. Now each stands on a dry-stone terrace cut to its own hill: `scripts/world/footing.gd`
+  (KsFooting: sizes, `fit`, `block`), one mesh a kind (`tools/world/scenery.gd _bases` -> assets/world/props/base), `shaders/world/ks_footing.gdshader` pulls the four corners down
+  to the land by the instance's custom data and draws the stones. The house meshes keep only their floor.
+- A placed building in world.json is `[x, y, z, turn, scale, d0..d3]` (d = depth of the terrace's corners). `tools/world/site_buildings.gd` writes them: it turns a building's long
+  side along the hill, moves it a few metres where that helps (never nearer to a road, water, plot or rock, off the trees that grew through its walls) and leaves out the 47 of 975 that no terrace under 2.3 m could carry or that stood
+  in each other. It measures the land as DRAWN (beyond 220 m that is coarser than `height()`). Run it from the V6.2 places (git history) if the land changes. `COUNTRY` ruins are fitted at load.
+- Solid with their terraces (KsSolids). Shadows come from the plain 18-triangle mesh. Test: `tests/footing_test.gd` (all realms, ~15 s).

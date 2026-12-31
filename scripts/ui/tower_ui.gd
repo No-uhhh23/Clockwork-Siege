@@ -24,6 +24,7 @@ const GOD_AT := 25
 const GOD_NAME := {"A": "Titan's Roar", "B": "Divine Judgment", "C": "Heaven's Barrage"}
 var menu_t: Variant = null
 var _menu_paused := false
+var _menu_at := {}   # where the U menu stands (_focus)
 var _clock := 0.0
 
 func _ready() -> void:
@@ -49,14 +50,19 @@ func raise_tower(pl: Variant, id: String) -> Variant:
 	if not Nb.v("Battle", "attract", false): Nb.do("Sfx", "play", ["build", {"x": t.x, "z": t.z}])
 	return t
 
+## He may be in it, or lead its squad: then he steps out, the new one rises and he is back in it at once.
 func reset_tower(t: Variant, id: String) -> Variant:
+	var inside: bool = t != null and Nb.v("Possess", "active") == t
 	if KsNet.co and KsNet.co.live and t != null:
-		if KsNet.co.taken(t): Nb.sfx("deny"); return null
+		if KsNet.co.taken(t): Nb.sfx("deny"); Hud.tell("Your ally is in there"); return null
+		if inside and not Nb.v("Possess", "remote", false) and KsNet.co.guest: Possess.exit("foot"); KsNet.co._say_post(); KsNet.co.back_in = [World.plots.find(t.plot), KsNet.co.clock + 5.0]   # (the host tears down no tower with a captain in it: out first, told first)
 		if KsNet.co.ask("reset", [World.plots.find(t.plot), id]): return null
 	var B := Nb.node("Battle")
 	if B and (B.has_method("resetTower") or B.has_method("reset_tower")): return Nb.do("Battle", "resetTower", [t, id])
 	var T: Variant = KsData.entry("towers", id)
-	if t == null or not t.form or not (T is Dictionary) or int(T.tier) != 1 or Nb.v("Possess", "active") == t: return null
+	if t == null or not t.form or not (T is Dictionary) or int(T.tier) != 1: return null
+	var back_in: bool = inside and not Nb.v("Possess", "remote", false)
+	if inside: Possess.exit("foot" if back_in else "map")
 	var pl: Variant = t.plot
 	var back: Dictionary = t.reset_value()
 	var md: Variant = t.mode if t.mode_set else null
@@ -79,6 +85,7 @@ func reset_tower(t: Variant, id: String) -> Variant:
 	var st: Variant = Nb.v("Battle", "stats")
 	if st is Dictionary: st.resets = int(st.get("resets", 0)) + 1
 	Bus.emit("towerReset", n, back)
+	if back_in: Nb.do("Captain", "requestTower", [n, {"player": true}])
 	return n
 
 func upgrade(t: Variant, id: String) -> bool:
@@ -114,6 +121,15 @@ static func role_of(id: String) -> String:
 	var T: Variant = KsData.entry("towers", id)
 	if not (T is Dictionary): return ""
 	return str(T.get("role", KsData.table("role2").get(id, "")))
+## the line over a card's description: what the form is good at. role_of and V6.2's branch lines say the description again for these
+const CARD_SAYS := {
+	"heisha": "Soldiers · buy time for the rest", "onmyo": "Magic · fire, storm and darkness", "bushi": "Melee path · holds the road", "mahou": "Magic path · fire, storm and void", "kyuba": "Ranged path",
+	"kaen": "Strong against crowds", "raiden": "Strong against groups", "shiki": "Strong against tough foes", "tane": "Steady damage", "ozutsu": "Strong against groups", "oyumi": "Strong against columns",
+	"odachi": "Strong against crowds", "enjutsu": "Strong against groups", "raijutsu": "Strong against groups", "anjutsu": "Strong against tough foes", "denjiho": "Strong against columns",
+	"kagutsuchi": "Strong against groups", "hoo": "Strong against giants", "raijin": "Strong against groups", "fujin": "Strong against groups", "ofuda": "Strong against crowds", "tokiyomi": "Strong against slow foes",
+	"kagami": "Strong against columns", "sanpatsu": "Strong against crowds", "bohiya": "Strong against crowds", "renki": "Strong against many small foes", "oishiyumi": "Strong against columns", "kusarigama": "Strong against crowds"}
+static func card_says(id: String, tag: String) -> String: return CARD_SAYS.get(id, tag)
+
 static func br_col(id: String) -> String:
 	var T: Variant = KsData.entry("towers", id)
 	return str(KsData.table("branch").get(T.br, {}).get("color", "#d7b05a")) if T is Dictionary else "#d7b05a"
@@ -128,8 +144,20 @@ func _closed() -> void:
 		var f: Callable = queue.pop_front()
 		get_tree().create_timer(0.16, true, false, true).timeout.connect(func(): if UI.choice_open: queue.push_front(f) else: f.call())
 
-func _focus(t: Variant) -> void:
-	if t != null and Nb.v("Cam", "camera") != null and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false): Nb.do("Cam", "show_tower", [t])
+## the view goes to the tower before anything is chosen for it (Noah: "make sure the camera pans over to the tower before I decide on the
+## upgrade, not after"), and its menu stands beside it. Returns what UI.choice needs: the cards come up once the view is there
+const PAN := 0.45
+func castle_first() -> Dictionary: return _focus(Cam.THE_CASTLE)
+## a castle choice is taken: in a break the view stays while the new part rises; with foes on the field he gets it back at once
+func castle_done() -> void:
+	if Nb.v("Battle", "state", "") in ["prep", "between"]: Cam.hold_on(Cam.THE_CASTLE, 2.0)
+
+func _focus(t: Variant) -> Dictionary:
+	if t == null or Nb.v("Cam", "camera") == null or not Nb.v("Battle", "active", false) or Nb.v("Battle", "attract", false): return {}
+	var s: Variant = Cam.show
+	var there: float = s.k if s != null and is_same(s.t, t) else 0.0
+	Cam.show_menu(t, UI.beside_free)
+	return {"beside": true, "wait": PAN * (1.0 - there)}
 
 ## every tower card shows what the choice does as one flat symbol, never a picture of the model: these three for the paths,
 ## s_<id> for each later form and vow (tools/icons/tower_symbols.py draws them)
@@ -138,11 +166,13 @@ const BRANCH_ICO := {"A": "s_barracks", "B": "s_magic", "C": "s_arsenal"}
 func build(pl: Variant) -> void:
 	var ids := ["heisha", "onmyo", "yagura"]
 	var cards := []
-	for id in ids: cards.append(_path_card(id, KsData.table("branch_en").get(KsData.entry("towers", id).br, "")))
+	for id in ids: cards.append(_path_card(id, path_says(id)))
 	UI.choice("Raise a tower", "It is free. Its path decides everything it can grow into.", cards, func(i):
 		_closed()
 		raise_tower(pl, ids[i]))   # (the prompt under the crosshair already says E climbs in)
 	_watch_cancel()
+
+static func path_says(id: String) -> String: return card_says(id, KsData.table("branch_en").get(KsData.entry("towers", id).br, ""))
 
 func _path_card(id: String, tag: String) -> Dictionary:
 	var T: Dictionary = KsData.entry("towers", id)
@@ -156,19 +186,19 @@ func upgrade_choice(t: Variant) -> void:
 	var cards := []
 	for id in opts:
 		var T: Dictionary = KsData.entry("towers", id)
-		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": role_of(id), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", "")),
+		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": card_says(id, role_of(id)), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", "")),
 			"stats": compare(t, id), "then": then_icos(id), "then_l": "Later vows" if int(T.tier) >= 3 else "Grows into"})
-	_focus(t)
+	var o := _focus(t)
 	UI.choice("%s can evolve" % KsData.entry("towers", t.form).name, "It earned this by fighting: free. Pick its next form.", cards, func(i):
 		_closed()
-		upgrade(t, opts[i]))
+		upgrade(t, opts[i]), o)
 	_watch_cancel(t)
 
 func vows(t: Variant) -> void:
-	_focus(t)
+	var o := _focus(t)
 	UI.vows(t, func(vid):
 		_closed()
-		upgrade(t, vid))
+		upgrade(t, vid), o)
 	_watch_cancel(t)
 
 # ---- numbers a player can compare: what one hit does, how often, how far
@@ -177,7 +207,7 @@ static func form_vals(id: String, vow: Variant = null) -> Dictionary:
 	var s: Dictionary = KsData.entry("towers", id).get("st", {})
 	if vow: s = Tower.apply_mods(s, KsData.entry("vows", vow).get("mods", {}))
 	var kind := str(s.get("kind", ""))
-	var k := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(id, ""), 1.0)) * float(Tower.FORM_K.get(id, 1.0)) * float(Tower.FORM_BAL.get(id, 1.0))
+	var k := Tower.form_k(str(id))
 	var o := {"kind": kind, "dmg": 0.0, "rate": 0.0, "n": 0, "x": 1, "range": float(s.get("range", 10)) * float(Tower.RANGE_MUL.get(kind, Tower.RANGE_MUL.default))}
 	if kind == "units":
 		var u: Dictionary = s.get("units", {})
@@ -207,7 +237,7 @@ static func compare(t: Variant, id: String, vow: Variant = null) -> Array:
 	var A := {}; var kd := 1.0; var kr := 1.0; var kg := 1.0; var more := 0
 	if t is Tower:
 		A = form_vals(t.form, t.vow if t.vow else null)
-		var F := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(t.form, ""), 1.0)) * float(Tower.FORM_K.get(t.form, 1.0)) * float(Tower.FORM_BAL.get(t.form, 1.0))
+		var F := Tower.form_k(str(t.form))
 		kd = own_dmg(t) / F; kr = own_rate(t); kg = own_range(t) / maxf(0.1, A.range)
 		if A.n: more = int(t.st.get("units", {}).get("n", A.n)) - int(A.n)
 	var out := []
@@ -238,14 +268,47 @@ func reset_choice(t: Variant) -> void:
 	var cur: String = str(t.branch)
 	var ids := ["heisha", "onmyo", "yagura"].filter(func(id): return t.level > 1 or KsData.entry("towers", id).br != cur)
 	var cards := []
-	for id in ids: cards.append(_path_card(id, "Same path, start again" if KsData.entry("towers", id).br == cur else KsData.table("branch_en").get(KsData.entry("towers", id).br, "")))
-	_focus(t)
+	for id in ids: cards.append(_path_card(id, "Same path, start again" if KsData.entry("towers", id).br == cur else path_says(id)))
+	var o := _focus(t)
 	UI.choice("Reset %s?" % tname(t), "%sit keeps half its progress. Pick its new path." % ("You get [b][color=#ffd27a]%s gold[/color][/b] back and " % Kit.fmt(v.gold) if v.gold > 0 else ""), cards, func(i):
 		_closed()
 		var n: Variant = reset_tower(t, ids[i])
 		if n != null: Hud.select(n)
-		else: Nb.sfx("deny"))
+		else: Nb.sfx("deny"), o)
 	_watch_cancel()
+
+## Backspace in a tower (the small line at the foot of its card): sure? Then the same cards as "Change its path". Yes is Y or a click, never the key that asked
+var _sure: Variant = null
+var _sure_v: Control = null   # its words: Y counts only while they stand there
+func restart_ask(t: Variant) -> void:
+	if t == null or not t.form or UI.choice_open: return
+	if KsNet.co and KsNet.co.taken(t): Nb.sfx("deny"); Hud.tell("Your ally is in there"); return
+	var rv: Dictionary = t.reset_value()
+	var v := UI.overlay(740); UI.mode = "choice"; UI.choice_open = true; UI._choice_n = 0; UI.choice_back = Callable()
+	_sure = t; _sure_v = v
+	get_tree().paused = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Nb.sfx("ui")
+	var hd := Up.text("Restart %s?" % Kit.vow_name(tname(t)), 30, Kit.PAPER, true); hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hd)
+	var lost := PackedStringArray()
+	if t.vow: lost.append("its vow")
+	if t.enh > 0: lost.append("%d upgrade%s" % [t.enh, "" if t.enh == 1 else "s"])
+	if t.kills > 0: lost.append("%s kill%s" % [Kit.fmt(t.kills), "" if t.kills == 1 else "s"])
+	var what := ", ".join(lost.slice(0, -1)) + " and " + lost[-1] if lost.size() > 1 else "".join(lost)
+	var q := Kit.rich("[center]Are you sure? It starts over as a first form.\n%sYou get %s, and it keeps half its progress.[/center]" % ["It loses %s.\n" % what if what != "" else "",
+		"[b][color=#ffd27a]%s gold[/color][/b] back" % Kit.fmt(rv.gold) if rv.gold > 0 else "no gold back"], 20, Kit.PAPER); q.custom_minimum_size.x = 700; v.add_child(q)
+	var yes := _key_btn("Yes, restart", "Y", _sure_yes, "BtnRed")
+	var no := _key_btn("No, keep it", "Esc", func(): UI.close_choice(); Bus.emit("choiceCancel"))
+	v.add_child(UI.row([yes, no]))
+
+func _key_btn(words: String, k: String, cb: Callable, look := "") -> Button:
+	var b := Button.new(); b.theme_type_variation = look; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(cb)
+	Up.fill(b, Kit.hbox(12, [Up.text(words, 20, Kit.PAPER, true), Kit.key_cap(k, 32)]), 0, Vector2(20, 10))
+	return b
+
+func _sure_yes() -> void:
+	var t: Variant = _sure; _sure = null
+	UI.close_choice()
+	if t != null and is_instance_valid(t) and t.form and Nb.v("Towers", "list", []).has(t): reset_choice(t)
+	else: Nb.sfx("deny")
 
 ## "Not now" / Esc: the tower's cards wait SNOOZE s before they ask again
 func _watch_cancel(t: Variant = null) -> void:
@@ -280,7 +343,7 @@ func _process(dt: float) -> void:
 ## what one more upgrade does: [icon, name, now, after]
 func up_lines(t: Variant) -> Array:
 	var V := form_vals(t.form, t.vow if t.vow else null)
-	var F := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(t.form, ""), 1.0)) * float(Tower.FORM_K.get(t.form, 1.0)) * float(Tower.FORM_BAL.get(t.form, 1.0))
+	var F := Tower.form_k(str(t.form))
 	var d: float = V.dmg * own_dmg(t) / F; var r: float = V.rate * own_rate(t); var g := own_range(t)
 	var e: int = t.enh
 	var x := " ×%d" % V.x if V.x > 1 else ""
@@ -419,7 +482,7 @@ func render_panel(t: Variant, v: VBoxContainer, redraw: Callable, in_menu := fal
 			var d := Vector2(C.x - t.x, C.z - t.z).length()
 			if Nb.gv(C, "in_tower") == t and C.mode == "tower": tip = "You are in it: aim and fire"
 			elif C.mode == "down": tip = "The captain is down"
-			elif d <= float(Nb.gv(C, "hop_range", 18.0)): tip = "Lead the squad on foot" if squad else "Leap in and fire it yourself"
+			elif d <= float(C.enter_reach() if C.has_method("enter_reach") else 18.0): tip = "Lead the squad on foot" if squad else "Leap in and fire it yourself"
 		var pos := Up.act("t_squad" if squad else "m_eye", "Lead it" if squad else "Climb in", func():
 			if not Nb.do("Captain", "requestTower", [t, {"player": true}], false) and C and C.has_method("start_leap"): C.start_leap(t, true), "E", Color("#9fd8ff"))
 		pos.tooltip_text = tip; pos.set_meta("a", "possess"); ord.add_child(pos)
@@ -514,12 +577,13 @@ func open_menu(t: Variant = null) -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Nb.sfx("ui")
+	_menu_at = _focus(t)
 	_draw_menu()
 
 func _draw_menu() -> void:
 	if menu_t == null: return
 	if not menu_t.form: close_menu(); return
-	var v := UI.overlay(860, 1000, UI.mode == "towermenu")
+	var v := UI.overlay(860, 1000, UI.mode == "towermenu", [], _menu_at.get("beside", false), _menu_at.get("wait", 0.0) * 0.6)
 	UI.mode = "towermenu"
 	render_panel(menu_t, v, _draw_menu, true)
 	v.add_child(UI.row([Kit.btn("Your gear", "m_armory", func(): close_menu(true); get_tree().paused = false; UI.openInventory(), "", 17),
@@ -531,6 +595,7 @@ func close_menu(for_choice := false) -> void:
 	if menu_t == null: return
 	menu_t = null
 	UI.clear()
+	Nb.do("Cam", "end_show")   # (the tower's own cards, if they come next, take the view back at once)
 	if for_choice: return
 	get_tree().paused = _menu_paused
 	if Nb.v("Possess", "active") != null or Nb.v("Captain", "ctl", false): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -551,6 +616,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if menu_t != null: _draw_menu()
 		get_viewport().set_input_as_handled()
 		return
+	if ev.physical_keycode == KEY_Y and UI.choice_open and _sure != null and is_instance_valid(_sure_v) and _sure_v.is_inside_tree(): _sure_yes(); get_viewport().set_input_as_handled(); return
+	if ev.physical_keycode == KEY_BACKSPACE and Hud.tcard != null and Hud.tcard.visible and UI.mode == "none" and not UI.choice_open and not get_tree().paused and not Hud.intro.hold:
+		restart_ask(Possess.active); get_viewport().set_input_as_handled(); return
 	if ev.physical_keycode == KEY_U and not UI.choice_open and UI.mode == "none" and menu_target() != null:
 		var t: Variant = menu_target()
 		# V6.2 batch 15/24: U picks the next form when one is ready, else opens this tower's own menu

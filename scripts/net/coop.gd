@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 4                # raise it when the messages change: two different games must not meet
+const PROTO := 8                # raise it when the messages or the captain's joints change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
@@ -41,6 +41,7 @@ var leaving := false
 var paused_him := false         # the other one has a menu up
 var _said_pause := false
 var _said_post := -1
+var back_in := [-1, 0.0]       # guest: the plot whose tower he had restarted from inside, and until when the new one takes him back in
 var _post: Variant = null       # guest: the tower or keep he is in, and until when its shots still count
 var _post_t := 0.0
 var _said_castle := 0
@@ -280,7 +281,7 @@ func _on_left() -> void:
 func _lay_aside() -> void:
 	if _snap != null: return
 	_snap = Save.data; _dev0 = Save.dev_on
-	var d: Dictionary = _snap.duplicate(true); d.run = null; d.checks = {}
+	var d: Dictionary = _snap.duplicate(true); d.run = null; d.runs = {}; d.checks = {}
 	d.settings.intros = false
 	Save.dev_on = true; Save.data = d
 	Bus.emit("saveSwapped")
@@ -367,7 +368,7 @@ func _send_foes() -> void:
 		link.stream(FOES, b); i += m
 
 func _send_towers() -> void:
-	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent, "broken": World.plots[t.plot].tower.broken, "god": t.god})
+	var r: Array = Towers.tower_recs().map(func(t): return {"plot": t.plot, "path": t.path, "vow": t.vow, "stars": t.stars, "enh": t.enh, "kp": float(int(t.kp / 5.0) * 5), "kills": int(t.kills / 5) * 5, "mode": t.mode, "modeSet": t.modeSet, "rally": t.rally, "dur": int(t.dur / 10.0) * 10, "spent": t.spent, "broken": World.plots[t.plot].tower.broken, "god": t.god})
 	var h := str(r)
 	if h != _recs: _recs = h; link.say("towers", r)
 
@@ -406,6 +407,7 @@ func _fits(what: String, d: Variant) -> bool:
 			match d[0]:
 				"raise", "upgrade", "reset", "mode": return A.size() == 2 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size() and A[1] is String
 				"enhance", "repair", "god": return A.size() == 1 and A[0] is int and A[0] >= 0 and A[0] < World.plots.size()
+				"od": return A.size() == 1 and _num(A[0])
 				"spend": return A.size() == 1 and _num(A[0])
 				"dare": return A.size() == 3 and A[0] is String and A[1] is int and A[2] is int
 			return d[0] in ["drum", "walls"]
@@ -482,6 +484,7 @@ func _do(what: String, a: Array) -> void:
 		"reset": if t != null and not taken(t) and t != Possess.active: UI.tw.reset_tower(t, a[1])
 		"mode": if t != null and a[1] in UI.tw.TARGET_MODES: t.mode = str(a[1]); t.mode_set = true; t.target = null
 		"dare": Game.dares.step_of(a[0], a[1], a[2])
+		"od": if Game.swarm: Game.swarm.od_friend = Battle.total_time + clampf(a[0], 0.0, 30.0)
 		"spend": Loot.gold = maxf(0.0, Loot.gold - maxf(0.0, a[0]))
 	_rec_t = 0.0
 
@@ -527,6 +530,9 @@ func _tell(what: String, d: Variant) -> void:
 				Loot.lay_owed(); _bank()
 			Bus.emit("prep", d[0], d[1], Battle.between_t)
 		"dare": Game.dares.show(d)
+		"swarm", "swarmBroken":
+			if what == "swarm" and int(d[1]) == 1: Battle.od_left = maxi(Battle.od_left, 1)
+			Bus.emit(what, d[0], d[1])   # Game.swarm: the guest's horn and banner
 		"slip": if by_id.has(d): _remove(by_id[d])   # the golden ram got away (Game.gold_ram)
 		"held": Game.feats.host_paid = int(d)
 		"towers": _towers(d)
@@ -605,6 +611,11 @@ func _on_foes(b: PackedByteArray) -> void:
 		if b[o + 7] & 2: e.stagger_t = maxf(e.stagger_t, 0.12)
 	if ask_.size(): link.say("who", ask_)
 
+func _take_back(plot: int) -> void:
+	if back_in[0] != plot: return
+	if clock < back_in[1] and Possess.active == null and not Keep.active: Nb.do("Captain", "requestTower", [World.plots[plot].tower, {"player": true}])
+	back_in = [-1, 0.0]
+
 func _towers(recs: Array) -> void:
 	for r in recs:
 		if r.plot >= World.plots.size(): continue
@@ -612,7 +623,7 @@ func _towers(recs: Array) -> void:
 		if t != null and t.form and r.path.size() and not (t.form in r.path):   # torn down and begun anew
 			if Possess.active == t: Possess.exit("foot")
 			t.destroy(); t.form = null; Towers.list.erase(t); World.plots[r.plot].tower = null; t = null
-		if t == null: Towers.restore_recs([r]); t = World.plots[r.plot].tower; Bus.emit("towerBuilt", t); Sfx.play("build", {"x": t.x, "z": t.z}); continue
+		if t == null: Towers.restore_recs([r]); t = World.plots[r.plot].tower; Bus.emit("towerBuilt", t); Sfx.play("build", {"x": t.x, "z": t.z}); _take_back(r.plot); continue
 		var form: String = r.path[-1] if r.path.size() else ""
 		if t.form != form or t.vow != r.vow:
 			var id: String = str(r.vow) if r.vow and t.vow != r.vow and t.form == form else form
@@ -620,6 +631,8 @@ func _towers(recs: Array) -> void:
 		if t.enh != r.enh or t.stars != r.stars: t.enh = r.enh; t.stars = r.stars; t.compute_stats(); t.build_modules()
 		if t.god_on and not r.god: t.lose_god()
 		t.kp = r.kp; t.spent = r.spent
+		var more := int(r.get("kills", 0)) - int(t.kills)   # (his own count runs ahead of the host's word, never behind it)
+		if more > 0: t.kills += more; t.wave_kills += more
 		if not t.possessed: t.mode = r.mode; t.mode_set = r.modeSet
 		if r.broken and not t.broken: t.damage_tower(1e12)
 		elif t.broken and not r.broken: t.repair(1e12)

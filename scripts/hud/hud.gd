@@ -29,7 +29,6 @@ var castle_lv: Label
 var castle_n: Label
 var _asc := [0, 10]
 var wave_l: RichTextLabel
-var omen_i: Control          # the omen on this wave and the next (Game.omens)
 var gold_l: Label
 var gold_pop: Label
 var _purse: Control
@@ -54,6 +53,7 @@ var foot: Control
 var intro: Control
 var guide: Control
 var poss: Control
+var tcard: PanelContainer   # the tower he is in: name, level, kills, numbers
 var _cine := false
 var _field_auto := false
 var tbar: HBoxContainer
@@ -131,6 +131,7 @@ func _wave_words(w: int, wd: Variant) -> Array:
 	var jp := "第%s波" % Kit.jp_num(w) if w < 100 else ""   # V6.2 jpNum: the wave in kanji, a small flourish
 	if wd is Dictionary and wd.get("surge"):
 		return [jp, "Wave %s · Surge" % w, "The horde floods in · ×%.1f" % (P * float(Sg.surge_k() if Sg != null else 1.0)), "charge"]
+	if Game.swarm and Game.swarm.comes(int(Nb.v("Battle", "map_idx", 0)), w): return [jp, "Wave %s · A swarm gathers" % w, "Stay near your best tower", "charge"]
 	return [jp, ("Endless wave %s" if Nb.v("Battle", "free", false) else "Wave %s") % w, "Horde ×%.1f" % P if Sg != null and Sg.on() and P > 1.15 else "", ""]
 
 ## Lays out the coming wave's banner a second into the break: shaping its text (the kanji come from a system font) takes 3-9 ms,
@@ -189,7 +190,6 @@ func build() -> void:
 	row.add_child(c1)
 	wave_l = Kit.rich("", 20); wave_l.autowrap_mode = TextServer.AUTOWRAP_OFF; wave_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(Kit.hbox(7, [Kit.icon("m_wave", Kit.GOLD2, 26), Kit.label("Wave", 17, Kit.GOLD2), wave_l]))
-	omen_i = Kit.icon("a_gale", Kit.GOLD2, 28); omen_i.visible = false; wave_l.get_parent().add_child(omen_i)
 	gold_l = Kit.label("0", 20, Color("#ffd27a"), Kit.serif_b); gold_pop = Kit.label("", 18, Color("#9be37a"), Kit.serif_b)
 	_purse = Kit.icon("c_purse", Color("#ffd27a"), 26)
 	row.add_child(Kit.hbox(7, [_purse, gold_l, gold_pop]))
@@ -270,6 +270,8 @@ func build() -> void:
 	root.add_child(intro)
 	poss = preload("res://scripts/hud/poss_hud.gd").new(); poss.visible = false
 	root.add_child(poss)
+	tcard = preload("res://scripts/hud/tower_card.gd").new()
+	root.add_child(tcard)
 	guide = preload("res://scripts/hud/guide.gd").new()
 	root.add_child(guide)
 	panel = Kit.panel(480); panel.visible = false   # it stands on the minimap and grows up
@@ -314,7 +316,9 @@ func setField(on: bool) -> void:
 ## a menu is open: the selection panel and the minimap step aside, or they show through it while it fades in (inside the castle
 ## they stand right behind Castle Upgrades). Only their colour changes: what is shown or hidden stays _update_panel's and setField's.
 func menu_over(on: bool) -> void:
-	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tbar, cards, ahead]: if c: c.modulate.a = 0.0 if on else 1.0
+	for c in [panel, minimap, boss_col, tgt_box, goal_l, key_l, exit_l, ready_btn, auto_btn, cap_card, vitals, foot, poss, tcard, tbar, cards, ahead, banner_l]: if c: c.modulate.a = 0.0 if on else 1.0
+	var th: Variant = Nb.v("Game", "threat")   # (the red arrows and boss marks at the edges point from where he stood)
+	if th is Object and th.cv: th.cv.visible = not on
 
 ## a visible button of the selection panel by its V6.2 data-a name (enh, rep, castup, upall...), or null
 func ui_el(a: String) -> Control:
@@ -414,9 +418,6 @@ func _toast_card(txt: String, cls: String) -> void:
 		var f := toasts.get_child(0); toasts.remove_child(f); f.queue_free()
 	_fade_out(p, maxf(1.9, r.get_parsed_text().length() * 0.05), 0.3)   # (time to read it)
 
-## a title is on the screen (cards that come by themselves wait for it)
-func banner_up() -> bool:
-	return banner_l != null and banner_l.get_children().any(func(c): return c.visible and not c.is_queued_for_deletion() and c.has_meta("banner"))
 
 func banner(jp: String, en: String, extra := "", cls := "") -> void:
 	if not banner_l or _cine: return   # (a close-up names what it shows itself)
@@ -584,10 +585,6 @@ func update(dt: float) -> void:
 	var w := int(Nb.v("Battle", "wave", 0))
 	var wn := "%d[color=#bdb19b][font_size=16]∞[/font_size][/color]" % w if Nb.v("Battle", "free", false) else "%d[color=#bdb19b][font_size=16]/%d[/font_size][/color]" % [maxi(w, 0), W]
 	if _c.get("wave") != wn: _c.wave = wn; wave_l.text = wn
-	var om: String = KsOmens.shown()
-	if _c.get("omen", "") != om:
-		_c.omen = om; omen_i.visible = om != ""
-		if om != "": var r := KsOmens._row(om); omen_i.texture = Kit.tex(r[3]); omen_i.modulate = Color(r[4]); omen_i.tooltip_text = "%s: %s" % [r[1], r[2]]
 	# gold
 	var gv := floori(float(Nb.v("Loot", "gold", 0.0)))
 	var pop := float(Nb.v("Loot", "popAmt", Nb.v("Loot", "pop_amt", 0.0)))
@@ -618,6 +615,7 @@ func update(dt: float) -> void:
 	vitals.update(dt)
 	foot.update(dt)
 	poss.update(dt)
+	tcard.update(dt)
 	intro.update(dt)
 	guide.update(dt)
 	# V6.2 #hud.cine: during a close-up everything but the intro and the banners fades out
@@ -716,7 +714,7 @@ func _update_goal() -> void:
 		elif not any:
 			var open: bool = int(Nb.v("Battle", "rights", 0)) > 0
 			if open: g = "Tower earned! Walk to any glowing plot and press [key]E[/key]"
-			else: g = "Break %d more foes to earn your first tower" % maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0)))
+			else: var lk := maxi(1, int(Nb.do("Battle", "nextUnlockKills", [], 0)) - int(Nb.v("Battle", "stats", {}).get("earn", 0))); g = "Break %d more foe%s to earn your first tower" % [lk, "" if lk == 1 else "s"]
 	if _c.get("goal") != g:
 		_c.goal = g
 		goal_l.visible = g != ""
@@ -1059,6 +1057,7 @@ var _tgt_f := 1.0; var _tgt_g := 1.0   # what is left of it, and the pale trail
 func cap_struck(e: Foe) -> void:
 	if not built or e == null or not e.alive or e.boss or e.warlord or e.titan or e.dread or e.heart_boss > 0: return
 	if tgt != e:
+		if one_hit(e, Captain.arms.plain_hit(Captain)): return
 		var ranged: bool = str(Captain.arms.main) in ["bow", "sling", "spear"]
 		if e.hp < TGT.dps * maxf(1.0, Captain.dmg_base) * (TGT.ranged if ranged else 1.0) * TGT.secs: return   # breaks in a moment: no bar
 		tgt = e
@@ -1086,28 +1085,18 @@ func _draw_overlay() -> void:
 
 ## Bars over the heads of foes (V6.2 drawHpBars): any foe you or your towers are damaging, the hard ones always (more than HPB.secs of
 ## his full attack), at most HPB.max, the nearest first; small foes get small ones. A pale trail shows what the last hits took.
+## Noah, Dec 31, 2026: "mobs that are small enough to kill in 1 hit do not need a health bar": none for foes that a plain hit of his weapon kills
+## from full life (one_hit), so more kinds lose theirs as he grows stronger.
 const HPB := {"secs": 5.0, "dps": 6.5, "max": 40, "far": 140.0, "hurt": 2.6}
 var FOE_BAR: Texture2D = load("res://assets/ui/hud/foe_bar.png")
 const HPB_SZ := {"XS": 0.55, "S": 0.68, "M": 0.85}
 var _hp_trail := {}
 func _hp_bars(cam: Camera3D) -> void:
-	var ref: float = HPB.secs * HPB.dps * maxf(1.0, Captain.dmg_base)
-	var o := cam.global_position; var fwd := -cam.global_basis.z; var far2: float = HPB.far * HPB.far
-	var L: Array[Foe] = []; var D := PackedFloat32Array()
-	var hurt: float = HPB.hurt; var ox := o.x; var oz := o.z; var fx := fwd.x; var fz := fwd.z
-	for f: Foe in Enemies.list:
-		if f.age - f.hurt_t >= hurt and f.max_hp <= ref and not (f.brute or f.warlord or f.boss): continue
-		if not f.alive or f.boss: continue   # (a great engine has its bar at the top)
-		var dx := f.x - ox; var dz := f.z - oz; var d2 := dx * dx + dz * dz
-		if d2 > far2 or dx * fx + dz * fz < 0.0 or (f.smoke and f.reveal_t <= 0.0 and f.id != "golden"): continue
-		L.append(f); D.append(d2)
-	var cut := INF
-	if L.size() > HPB.max:
-		var S := D.duplicate(); S.sort(); cut = S[HPB.max - 1]
+	var who := bar_foes(cam.global_position, -cam.global_basis.z)
+	var L: Array = who[0]; var D: PackedFloat32Array = who[1]
 	var trail := {}; var dt := get_process_delta_time(); var vs := hp_ov.size
 	for i in L.size():
-		if D[i] > cut: continue
-		var f := L[i]; var d: Dictionary = f.def; var sc: float = f.scale if f.scale > 0.0 else 1.0
+		var f: Foe = L[i]; var d: Dictionary = f.def; var sc: float = f.scale if f.scale > 0.0 else 1.0
 		var kp: Variant = d.get("keyPos")
 		var top: float = (float(kp[1]) if kp is Array and kp.size() > 1 else float(d.get("center", 1.0)) * 2.0) * sc + 0.9 * sqrt(sc)
 		var p3 := Vector3(f.x, f.y + top, f.z)
@@ -1131,6 +1120,41 @@ func _hp_bars(cam: Camera3D) -> void:
 			var f3 := clampf(f.plates / f.plate_max, 0, 1)
 			hp_ov.draw_texture_rect_region(FOE_BAR, Rect2(x, fl.position.y - h * 0.75, w * f3, h * 0.5), Rect2(10, 40, 236.0 * f3, 16), Color(0.84, 0.88, 0.92, a))
 	_hp_trail = trail
+
+## Who gets one, seen from o along fwd: the nearest (a great engine has its bar at the top). Gives [foes, distances squared]
+func bar_foes(o: Vector3, fwd: Vector3) -> Array:
+	var ref: float = HPB.secs * HPB.dps * maxf(1.0, Captain.dmg_base); var most := int(HPB.max)
+	var eye := PackedFloat64Array([o.x, o.z, fwd.x, fwd.z]); var hit: Dictionary = Captain.arms.plain_hit(Captain)
+	var got := KsHud.bars(Enemies.list, eye, HPB.far * HPB.far, HPB.hurt, ref, most)
+	var keep := _barred(got[0], got[1], hit)
+	if got[0].size() < most or keep[0].size() == got[0].size(): return keep
+	# small fry took places among the nearest: look at more of them, and give the places to those that need a bar (not at all 500: that costs)
+	got = KsHud.bars(Enemies.list, eye, HPB.far * HPB.far, HPB.hurt, ref, most * 4)
+	keep = _barred(got[0], got[1], hit)
+	if keep[0].size() <= most: return keep
+	var S: PackedFloat32Array = keep[1].duplicate(); S.sort(); var cut := S[most - 1]
+	var l2 := []; var d2 := PackedFloat32Array()
+	for i in keep[0].size():
+		if keep[1][i] <= cut: l2.append(keep[0][i]); d2.append(keep[1][i])
+	return [l2, d2]
+
+## the ones of L (squared distances D) that need a bar
+func _barred(L: Array, D: PackedFloat32Array, hit: Dictionary) -> Array:
+	var l2 := []; var d2 := PackedFloat32Array()
+	for i in L.size():
+		if not one_hit(L[i], hit): l2.append(L[i]); d2.append(D[i])
+	return [l2, d2]
+
+## Would one plain hit (CapArms.plain_hit) kill this foe from full life, armour and all? Judged by its full life, so a bar never comes or goes while a
+## foe is being hurt. The hard ones always keep theirs, and so does a mantlet (its shield turns most of a hit from the front).
+static func one_hit(e: Foe, hit: Dictionary) -> bool:
+	if e.max_hp > hit.dmg or e.boss or e.warlord or e.brute or e.titan or e.dread or e.lead or e.heart_boss > 0: return false
+	var dmg: float = hit.dmg * minf(1.0, e.dmg_taken_mul)
+	var tr: Variant = e.def.get("traits")
+	if tr is Dictionary:
+		if tr.get("mantlet", false): return false
+		if tr.get("warded", false) and (hit.dtype == "fire" or hit.dtype == "magic"): dmg *= 0.35
+	return e.max_hp + e.plate_max / float(hit.plate) <= dmg
 
 ## relics and gear off-screen get an arrow on the screen's edge (on foot too: they are worth running for), and the castle
 ## while a relic is carried (V6.2 Hud.drawOverlay / edgeArrow)

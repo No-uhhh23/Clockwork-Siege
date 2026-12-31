@@ -118,6 +118,10 @@ func _draw() -> void:
 			for i in 3: draw_arc(c, r, -PI / 2 + TAU * i / 3 + 0.04, -PI / 2 + TAU * (i + 1) / 3 - 0.04, 16, Color(1, 1, 1, 0.08), 3, true)
 		if _gauge > 0.005: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * _gauge, 48, _gcol, 3, true)
 	Kit.hit_mark(self, c, _hit, _hs, _kill)
+	var C := Nb.node("Captain")
+	if C and C.has_method("scope_of") and C.scope_k() > 0.62 and C.camera:
+		var z: Array = C.scope_of()
+		if z.size(): KsScope.draw_tag(self, size / 2, KsScope.fov(z[0], z[1], z[2], 0.0))
 
 func update(dt: float) -> void:
 	var C := Nb.node("Captain")
@@ -147,7 +151,7 @@ func update(dt: float) -> void:
 	queue_redraw()
 	# level badge
 	var xp := float(Save.data.get("capXp", 0))
-	var hk := "%d:%s" % [roundi(xp), str(Save.data.gear.slots.values().map(func(q): return [q.get("u", 0), q.get("tok", 0)]))]
+	var hk := "%d:%s" % [roundi(xp), str(Save.data.gear.slots.values().map(func(q): return [q.get("u", 0), q.get("tok", 0), q.get("r", -1)]))]
 	if _k.get("lv") != hk:
 		_k.lv = hk
 		var LI: Dictionary = UI.cap_level(xp)
@@ -166,6 +170,9 @@ func update(dt: float) -> void:
 		match w.kind:
 			"build": pr = "[key]E[/key] Build a tower" if int(Nb.v("Battle", "rights", 1)) > 0 or not Nb.v("Battle", "sword_start", true) else ""
 			"tower": pr = ("Automaton wrecked · back next wave" if bool(Nb.gv(w.t, "auto_dead", false)) else "[key]E[/key] Lead the squad" if str(Nb.gv(w.t, "branch", "")) == "A" else "[key]E[/key] Climb in") + _tower_keys(w.t)
+			"":   # a step too far to climb in, near enough for its menu
+				var ut: Variant = Nb.do("Game", "u_tower", [], null)
+				if ut != null: pr = _tower_keys(ut).strip_edges()
 			"castle":
 				pr = "[key]E[/key] Enter the castle"
 				if C.has_method("r_keep") and C.r_keep(): pr += "     [key]R[/key] Man the keep"
@@ -224,7 +231,7 @@ func _next_look() -> Dictionary:
 	var best := {}
 	for sl in KsData.table("gear_slots"):
 		var S: Dictionary = Armory.st(sl[0])
-		if Armory.look_tier(sl[0]) >= 12: continue
-		var n: int = Armory.GEAR_PER - (int(S.get("u", 0)) % Armory.GEAR_PER)
+		if Armory.shown_tier(sl[0]) >= 12 or int(S.get("r", -1)) < 0: continue
+		var n: int = Armory.to_next_look(sl[0])
 		if best.is_empty() or n < best.n: best = {"name": str(sl[1]).to_lower(), "n": n}
 	return best

@@ -3,7 +3,7 @@ extends PanelContainer
 ## V6.2 batch 51, THE FORGE: spending a gear upgrade means forging it. The piece glows on the anvil; strike three times as the
 ## spark crosses the gold (Space / Enter / click). The gold narrows and the spark quickens strike by strike. The upgrade always
 ## lands; each perfect strike tempers the piece +1, all three perfect is a Masterwork (+4). TEMPER: 0.25 % a point, max +15 %.
-## "Quick temper" upgrades at once, without tempering. A new armour look (every GEAR_PER upgrades) is unveiled at the end.
+## "Quick temper" upgrades at once, without tempering. A new armour look (the first upgrade of every GEAR_PER) is unveiled at the end.
 ## Use: Forge.open(host, slot, name, done) from any Control; done() runs when it closes.
 
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
@@ -66,7 +66,7 @@ func _start() -> void:
 	if is_inside_tree(): get_viewport().gui_release_focus()   # (the Forge button he clicked kept the keys: Space opened one Forge on another instead of striking)
 	Kit.clear(_body)
 	n = 0; res.clear(); ph = randf() * 6.0; lock = false; over = false; heat = 1.0
-	look0 = Armory.look_tier(sl)
+	look0 = Armory.shown_tier(sl)
 	var S: Dictionary = Armory.st(sl)
 	_body.add_child(_header("The Forge", "%s, level %d" % [str(Armory.equipped(sl).get("name", nm)), int(S.u) + 1], ""))
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 36); g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -126,7 +126,7 @@ func _zone() -> void:
 	w = float(T.z0) - n * float(T.zStep)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = minf(dt / maxf(0.01, Engine.time_scale), 0.05)   # the anvil keeps its own time: x2 / x3 speed the battle, never the spark
 	if not lock and not over: ph += dt * (float(T.w0) + n * float(T.wStep))
 	p = 0.5 + 0.5 * sin(ph)
 	for s in _sparks:
@@ -183,7 +183,7 @@ func strike() -> void:
 	var d := absf(p - c)
 	var q := 2 if d <= w / 2 else 1 if d <= w * float(T.good) / 2 else 0
 	res.append(q)
-	var tw := create_tween()
+	var tw := create_tween().set_ignore_time_scale()
 	tw.tween_property(_ham, "rotation", 0.10, 0.07).set_ease(Tween.EASE_OUT)   # up, down on the piece, a small rebound
 	tw.tween_property(_ham, "rotation", -0.86, 0.06).set_ease(Tween.EASE_IN)
 	tw.tween_property(_ham, "rotation", -0.2, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -197,7 +197,7 @@ func _landed(q: int) -> void:
 	_word.text = "Perfect!" if q == 2 else "Good" if q == 1 else "Glancing"
 	_word.add_theme_color_override("font_color", Color("#ffe7a0") if q == 2 else Color("#ffb060") if q == 1 else Kit.DIM)
 	_word.modulate.a = 1.0; _word.scale = Vector2(1.25, 1.25); _word.pivot_offset = Vector2(_word.size.x / 2, 16)
-	var tw := create_tween(); tw.tween_property(_word, "scale", Vector2.ONE, 0.2); tw.tween_interval(0.35); tw.tween_property(_word, "modulate:a", 0.0, 0.3)
+	var tw := create_tween().set_ignore_time_scale(); tw.tween_property(_word, "scale", Vector2.ONE, 0.2); tw.tween_interval(0.35); tw.tween_property(_word, "modulate:a", 0.0, 0.3)
 	if n < _pips.get_child_count():
 		(_pips.get_child(n) as Panel).add_theme_stylebox_override("panel", _pip_box(Color("#ffd27a") if q == 2 else Color("#ff9a50") if q == 1 else Color(0.5, 0.45, 0.4)))
 	Nb.do("Sfx", "play", ["enhance", {"level": 10 + n * 8 + q * 6}])
@@ -229,7 +229,7 @@ func _quick() -> void:
 func _finish(quick: bool, tq := 0, master := false) -> void:
 	over = true; lock = true; heat = 0.0
 	var S: Dictionary = Armory.st(sl)
-	var look := Armory.look_tier(sl)
+	var look := Armory.shown_tier(sl)
 	var new_look := look > look0
 	Kit.clear(_body)
 	_scene = null; _meter = null

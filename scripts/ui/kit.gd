@@ -156,6 +156,9 @@ static func icon(id: String, col: Variant = GOLD2, px := 26) -> TextureRect:
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
+## text a player typed, safe inside rich text
+static func plain(t: String) -> String: return t.replace("[", "[lb]")
+
 static func label(text: String, size := 17, col: Variant = PAPER, font: Font = null) -> Label:
 	var l := Label.new()
 	l.text = text

@@ -18,10 +18,10 @@
     rows.unshift(rows[0].map(() => path[0].toArray())); if (!Array.isArray(mats[0])) mats = [mats]; const m = mats.length, shades = path.map((_, i) => { const x = clamp(i / (L - 1) / (o.end ?? 1), 0, 1) * (m - 1), k = Math.min(m - 2, Math.floor(x)); return m > 1 ? mix(mats[k], mats[k + 1], x - k) : mats[0]; }); B.mat(mats[0]);
     return B.surf(rows, { close: true, angle: 80, wear: o.wear ?? 0, col: m > 1 ? (i) => shades[Math.max(0, Math.floor(i / n) - 1)] : null });
   };
-  // a fire standing at the current origin: h high, r wide, n tongues, each licking up and curling over
-  S.blaze = (h, r, n, mats = S.FIRE, o = {}) => { const rn = mulberry32(o.seed || 3);
-    for (let i = 0; i < n; i++) { const a = i / n * TAU + rn() * 0.5, k = (i % 2 ? 0.72 : 1) * (0.86 + rn() * 0.28), tw = (o.twist ?? 0.9) * (0.7 + rn() * 0.6), q = (rr, y, t) => [Math.cos(a + tw * t) * r * rr, y * h * k, Math.sin(a + tw * t) * r * rr], w = r * (o.w ?? 0.36) * (0.85 + rn() * 0.3);
-      S.tongue([q(0.2, -0.06, -0.2), q(0.88, 0.2, 0.25), q(0.9, 0.48, 0.6), q(0.42, 0.74, 0.95), q(0.62, 1, 1.25)], [w * 0.12, w * 0.95, w * 0.8, w * 0.42, 0], mats, { n: 6, sub: h < 0.6 ? 2 : 3, up: [Math.cos(a), 0, Math.sin(a)] }); } return S; };
+  // a fire standing at the current origin: h high, r wide, as n sculpted tongues once made it. Live flames now (TW.flame): one, or a few side by side in a wide bowl
+  S.blaze = (h, r, n, mats = S.FIRE, o = {}) => { const rn = mulberry32(o.seed || 3), k = n > 5 ? 3 : 1; TW.flame(B, [0, -0.05 * h, 0], [0, 1, 0], h * 1.35, r * 1.25, mats, o); for (let i = 1; i < k; i++) { const a = i * 2.4 + rn() * 2; TW.flame(B, [Math.cos(a) * r * 0.5, -0.05 * h, Math.sin(a) * r * 0.5], [Math.cos(a) * 0.12, 1, Math.sin(a) * 0.12], h * (0.75 + rn() * 0.25), r * 0.8, mats, o); } return S; };
+  // a tongue of fire from the first to the last of pts, thickest R: what S.tongue is to hair
+  S.flame = (pts, R, mats = S.FIRE, o = {}) => { const a = pts[0], b = pts[pts.length - 1], d = b.map((v, i) => v - a[i]); TW.flame(B, a, d, Math.hypot(...d) * 1.25, Math.max(...R) * 1.9, mats, o); return S; };
   // a polished crystal along +Y from the origin: round-edged, a long point, a short foot; o.base, o.tip: its colour, and the one it turns to at the tip
   S.crystal = (r, h, o = {}) => { const f = o.foot ?? 0.12, P = f ? [[0, -f * h], [0.8 * r, 0]] : [[0.86 * r, 0]]; return TW.gem(B, [...P, [r, h * 0.3], [0.82 * r, h * 0.66], [0.38 * r, h * 0.92], [0, h]], { n: 12, sub: h < 0.5 ? 2 : 3, lobe: 0.07, mats: o.tip ? [TW.dim(o.base, 0.6), o.base, o.base, o.tip] : null }); };
   // a bolt of lightning through pts, thin and sharp-cornered

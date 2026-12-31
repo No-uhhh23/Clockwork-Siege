@@ -38,5 +38,7 @@ func _init() -> void:
 	L.gold = 1e7; H._c.erase("panel"); await fr(20); s0 = sum.call(); ok(word.call().contains("Upgrade all"), "rich: Upgrade all"); await key(KEY_G); ok(sum.call() == s0 + n, "all of them")
 	# the button follows the purse as it fills
 	L.gold = 1.0; await fr(30); L.gold = float(T.bulk("low").cost) + 5.0 if T.bulk("low").list.size() else float(T.list[0].enhance_cost()) + 5.0; await fr(40)
+	var t1 := Time.get_ticks_msec()   # (the panel redraws four times a second of the real clock, which --fixed-fps outruns)
+	while Time.get_ticks_msec() - t1 < 400: await process_frame
 	ok(word.call().contains(" of %d" % n), "gold comes in: the button follows (%s)" % word.call())
 	print("REACH PASS" if fails == 0 else "REACH FAIL"); quit(fails)

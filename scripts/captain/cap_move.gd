@@ -26,6 +26,9 @@ var _out := false
 var _hx := 0.0; var _hz := 0.0   # where height() last had him
 var _soft := false       # he starts this step inside of something
 
+var _held := 0.0; var _anchor := Vector2.ZERO   # how long he has pushed without getting away from there (s)
+var _vault := {}         # on his way out of a pocket: {from, to, t, T}
+
 func _init(cap) -> void: C = cap
 
 func rad() -> float: return 1.25 if C.pilot != null else 0.45
@@ -36,6 +39,14 @@ func step(dt: float) -> void:
 	var d := to - from
 	var most := 14.0 if C.act != null and C.act.kind in DASHES else 3.0
 	if d.length() > most: from = to; d = Vector2.ZERO   # put there by something else
+	if not _vault.is_empty():
+		_vault.t += dt; var u := minf(1.0, _vault.t / _vault.T)
+		if d == Vector2.ZERO and to.distance_to(_p) > 3.0 or C.mode != "idle" and C.mode != "move": _vault = {}   # (put somewhere else)
+		else:
+			var v: Vector2 = (_vault.from as Vector2).lerp(_vault.to, u)
+			C.x = v.x; C.z = v.y; _p = v; _p_t = C.sim_t
+			if u >= 1.0: _vault = {}
+			return
 	_edge(from, to, d)
 	to = Vector2(C.x, C.z); d = _climb(from, to)
 	var n := clampi(ceili(d.length() / PIECE), 1, 24)
@@ -57,6 +68,55 @@ func step(dt: float) -> void:
 		_slide(Vector2(C.x, C.z) - a)
 		C._wall_solid(maxf(0.0, (SHOVE * dt - d.dot(c)) / n))   # (slides him by itself)
 	_p = Vector2(C.x, C.z); _p_t = C.sim_t
+	if (C.inp.move == Vector2.ZERO and C.mode != "move") or C.air or _p.distance_to(_anchor) > 0.25: _anchor = _p; _held = minf(_held + dt, 0.0)
+	elif C.act == null: _held += dt
+	if _held > HELD: _held = -1.5; _free_him()   # (and not asked again for a while: he may just be leaning on a house)
+
+# trees, boulders and houses here and there stand in a ring with no way through (31 such pockets in 12 realms), and a dash or a blow can put him inside
+const HELD := 0.6        # s of pushing in vain before he looks whether there is a way out at all
+const POCKET := 110       # cells of 0.3 m: a free place smaller than this (10 m2) with no way out is a pocket
+
+func _open(p: Vector2, foot: float) -> bool:
+	var W: Node = C._n("World"); var S = W.get("solids") if W else null
+	if S != null and S.push(p.x, p.y, rad(), foot).length() > 0.02: return false
+	for t in _tw:
+		if p.distance_to(t) < TOWER_R + (0.6 if C.pilot != null else 0.0): return false
+	return true
+var _tw: Array[Vector2] = []   # the towers about him
+
+## the free cells round p he can walk to, or {} if there are more than POCKET of them
+func _pocket(p: Vector2, foot: float) -> Dictionary:
+	var seen := {Vector2i.ZERO: true}; var q: Array[Vector2i] = [Vector2i.ZERO]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for k: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var n := c + k
+			if seen.has(n) or not _open(p + Vector2(n) * 0.3, foot): continue
+			seen[n] = true; q.append(n)
+			if seen.size() > POCKET: return {}
+	return seen
+
+## he is shut in: he vaults out, the way he is pushing if there is a place, else the nearest
+func _free_him() -> void:
+	var p := Vector2(C.x, C.z); var foot: float = C.y
+	_tw.clear()
+	for t in C.towers():
+		var at := Vector2(float(C.ev(t, "x")), float(C.ev(t, "z")))
+		if C.ev(t, "form", true) and at.distance_to(p) < 24.0: _tw.append(at)
+	if p.length() < 14.0 or _pocket(p, foot).is_empty(): return
+	var wish: float = C.cam_yaw + atan2(C.inp.move.x, C.inp.move.y) if C.inp.move != Vector2.ZERO else C.yaw
+	for i in 34:
+		var r := 1.2 + i * 0.3
+		for k in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8]:
+			if absi(k) > 2 + i: continue   # (his own way first)
+			var a: float = wish + k * TAU / 16.0; var to := p + Vector2(sin(a), cos(a)) * r
+			var g := floor_at(to.x, to.y, foot)
+			if absf(g - foot) > 2.0 or not _open(to, g) or not _pocket(to, g).is_empty(): continue
+			var T := clampf(r / 6.0, 0.5, 0.9)
+			_vault = {"from": p, "to": to, "t": 0.0, "T": T}
+			C.vy = 12.0 * T + maxf(0.0, g - foot) / T; C.air = true; C.hop2 = false; C.act = null; C.mvx = 0.0; C.mvz = 0.0
+			C.snd("capJump" if C.pilot == null else "jump", { possessed = true })
+			return
 
 ## a long step (a dash, an automaton's charge) up a very steep bank gets less far: he climbs it, he does not shoot up it
 func _climb(from: Vector2, to: Vector2) -> Vector2:
@@ -146,20 +206,24 @@ func _towers(dt: float) -> void:
 		if absf(d.x) > 6.5 or absf(d.y) > 6.5: continue
 		var l := d.length()
 		var m = C.ev(t, "model"); var br := str(C.ev(t, "branch", ""))
+		var wide: float = big + (float(m.get("foot", 0.0)) if m is Dictionary else 0.0)   # a base broader than its kind keeps him further out
 		if int(C.ev(t, "level", 1)) >= 3 and TOWER_HALF.has(br) and m is Dictionary:   # a square building: he goes round its walls
 			var a: float = float(C.ev(t, "face_yaw", 0.0)) if br == "A" else 0.0
-			var c := cos(a); var s := sin(a); var h: float = TOWER_HALF[br] * float(m.get("tsc", 1.32)) + 0.3 + big
+			var c := cos(a); var s := sin(a); var h: float = TOWER_HALF[br] * float(m.get("tsc", 1.32)) + 0.3 + wide
 			var q := Vector2(d.x * c - d.y * s, d.x * s + d.y * c)
-			if absf(q.x) >= h or absf(q.y) >= h: continue
+			var round_r: float = float(m.get("foot_r", 99.0)) + big   # a round base: no wall of air at the square's corners
+			if absf(q.x) >= h or absf(q.y) >= h or l >= round_r: continue
+			if round_r - l < h - maxf(absf(q.x), absf(q.y)):
+				_push(d / l * (round_r - l), dt); continue
 			var o := q
 			if absf(q.x) > absf(q.y): o.x = h if q.x >= 0.0 else -h
 			else: o.y = h if q.y >= 0.0 else -h
 			o -= q
 			_hop_off(W, h - maxf(absf(q.x), absf(q.y)))
 			_push(Vector2(o.x * c + o.y * s, -o.x * s + o.y * c), dt)
-		elif l < TOWER_R + big:
-			_hop_off(W, TOWER_R + big - l)
-			_push((d / l if l > 0.01 else Vector2(1, 0)) * (TOWER_R + big - l), dt)
+		elif l < TOWER_R + wide:
+			_hop_off(W, TOWER_R + wide - l)
+			_push((d / l if l > 0.01 else Vector2(1, 0)) * (TOWER_R + wide - l), dt)
 	if W == null or not ("plots" in W): return
 	for pl in W.plots:   # an empty plot's pad: a step up he walks onto, or a ledge he must jump to
 		if pl.tower != null: continue

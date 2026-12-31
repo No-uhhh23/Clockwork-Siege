@@ -175,7 +175,7 @@ func _defs() -> void:
 			"text": func(_m): return "%s move · %s swing · %s sprint · %s dodge" % [K("WASD"), K("LMB"), K("Shift"), K("V")],
 			"sub": func(_m):
 				var nk := int(Nb.do("Battle", "nextUnlockKills", [], 0))
-				return "Break [b]%d[/b] more foes to earn your first tower" % maxi(0, nk - earn()) if nk else "",
+				return "Break [b]%d[/b] more foe%s to earn your first tower" % [maxi(0, nk - earn()), "" if nk - earn() == 1 else "s"] if nk else "",
 			"target": func(_m): return foe_p(),
 			"done": func(): return earn() >= 4 or flags.has("built")},
 		{"id": "build", "ico": "yagura", "title": "Build a tower", "modes": ["foot"],
@@ -391,8 +391,8 @@ func _ready() -> void:
 		if _pp != null and _pp != t and clock - _pp_t < 3: flag("hop")
 		flag("possess")))
 	_offs.append(Bus.on("enhance", func(_a = null, _b = null, _c = null): l_flags.enhance = 1))
-	_offs.append(Bus.on("heartLost", func(_a = null, _b = null, _c = null):   # while he is down there is time to read it (once a save)
-		if not Nb.v("Battle", "attract", false): Hud.keys("hearts", "[ico=m_heart] Every fall costs a heart. Lose all three and the battle is lost.", 6.0)))
+	_offs.append(Bus.on("captainUp", func(_a = null, _b = null, _c = null):   # on his feet again, with the hearts back in view (once a save)
+		if not Nb.v("Battle", "attract", false) and int(Nb.v("Battle", "hearts", 3)) < int(Nb.v("Battle", "capHearts", 3)): Hud.keys("hearts", "[ico=m_heart] Every fall costs a heart. Lose all three and the battle is lost.", 6.0)))
 	_offs.append(Bus.on("upgradedAll", func(_a = null, _b = null, _c = null): l_flags.upall = 1))
 	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): reset()))
 

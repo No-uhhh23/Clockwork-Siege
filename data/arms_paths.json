@@ -91,6 +91,24 @@
     "spin": true,
     "sfx": "shot",
     "desc": "A belt-fed minigun in each hand, fed from the drums on your back. Hold to spin up and mow the horde down: every round punches through three foes."
+   },
+   {
+    "name": "Four Storms",
+    "ico": "a_quadmini",
+    "kind": "bullet",
+    "dmg": 0.39,
+    "rate": 22,
+    "speed": 120,
+    "pierce": 5,
+    "burst": 1.7,
+    "range": 78,
+    "spread": 0.035,
+    "spin": true,
+    "wind": 3.4,
+    "guns": 4,
+    "shred": 3,
+    "sfx": "shot",
+    "desc": "Four miniguns: one in each hand and two on steel arms over your shoulders. They spin up fast, chew through armour, and every round tears through five foes. Whatever you look at melts."
    }
   ]
  },
@@ -147,12 +165,12 @@
     "speed": 30,
     "shell": true,
     "arc": 1.1,
-    "splash": 3.6,
+    "splash": 5.4,
     "dtype": "fire",
     "range": 60,
     "sfx": "mortar",
     "burn": true,
-    "desc": "Lobbed fire-pots burst in flames."
+    "desc": "Lobbed fire-pots burst wide and set a whole crowd alight."
    },
    {
     "name": "Dragon Launchers",
@@ -239,7 +257,7 @@
      "w": 0.8,
      "n": 2
     },
-    "desc": "A long rifled gun: far, true and hard-hitting. RMB looks down its sights. Bayonet up close."
+    "desc": "A long rifled gun: far, true and hard-hitting. RMB looks down its sights, the wheel zooms. Bayonet up close."
    },
    {
     "name": "Clockwork Sniper",
@@ -257,7 +275,7 @@
      2.5
     ],
     "sfx": "sniperRifle",
-    "desc": "A scoped clockwork rifle. RMB = the scope. Every shot goes through every foe in its line."
+    "desc": "A scoped clockwork rifle. RMB = the scope, the wheel zooms. Every shot goes through every foe in its line."
    },
    {
     "name": "Siegebreaker .50",
@@ -284,7 +302,7 @@
      "max": 40,
      "hr": 12
     },
-    "desc": "A .50 rail rifle on a harness. RMB = the scope. The round tears through every foe in its line, and the air it drags rips apart and throws aside whatever stands near it."
+    "desc": "A .50 rail rifle on a harness. RMB = the scope, the wheel zooms. The round tears through every foe in its line, and the air it drags rips apart and throws aside whatever stands near it."
    }
   ]
  },

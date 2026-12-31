@@ -5,6 +5,7 @@
 #include "ks_crowd.h"
 #include "ks_foe_step.h"
 #include "ks_fx.h"
+#include "ks_hud.h"
 #include "ks_load.h"
 #include "ks_interp.h"
 #include "ks_proj.h"
@@ -24,6 +25,7 @@ void initialize_ksnative(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(KsCrowd);
 	GDREGISTER_CLASS(KsFoeStep);
 	GDREGISTER_CLASS(KsFx);
+	GDREGISTER_CLASS(KsHud);
 	GDREGISTER_CLASS(KsProj);
 	GDREGISTER_CLASS(KsInterpN);
 	GDREGISTER_CLASS(KsShots);

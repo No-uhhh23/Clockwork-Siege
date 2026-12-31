@@ -24,6 +24,7 @@ var fury_t := -9.0
 var rage_t := 0.0
 var whirl_cd := 0.0
 var fly_ax := []
+var _fly_rig = null   # whose hands threw them: he may have stepped into an automaton's body before they are back
 var fly_buf := -9.0   # a cut clicked while the axes are out: it falls as they come back
 var fis := []
 var riposte_t := 0.0
@@ -188,6 +189,21 @@ static func _smooth(P: Array, sub: int) -> Array:
 			o.append(0.5 * (2.0 * p1 + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
 	o.append(P[n - 1])
 	return o
+
+## the charged dash's slash (CapSlash): its own step, drawing and cuts
+var slashes := []
+func fly_slash(o: Dictionary) -> void:
+	if C._root == null or not is_instance_valid(C._root): return
+	var S: Node3D = CapArms.Slash.new(C, o); C._root.add_child(S); slashes.append(S)
+func clear_slashes() -> void:
+	for S in slashes: if is_instance_valid(S): S.queue_free()
+	slashes.clear()
+
+func step_slashes(dt: float) -> void:
+	for i in range(slashes.size() - 1, -1, -1):
+		var S = slashes[i]
+		if not is_instance_valid(S): slashes.remove_at(i)
+		elif not S.step(dt): S.queue_free(); slashes.remove_at(i)
 
 func update_waves(dt: float) -> void:
 	var draw := []
@@ -547,6 +563,30 @@ func axe_bite(e, _dmg: float) -> void:
 				CapSnd.kill(C, e)
 				C.art_kill(e); add_fury(AXE.kill)
 
+## the axes' smear: a broad arc of steel that reddens as the fury fills. Set at each cut (every other weapon keeps the thin one)
+func axe_trail() -> void:
+	var f := 1.0 if rage_t > 0.0 else fury / 100.0
+	var c := Color(1.0, 0.92, 0.8).lerp(Color(2.4, 0.5, 0.2), f * f)
+	for t in [C.trail, C.trail_l]:
+		if t: t.rich = 0.2; t.col = c
+
+## what an axe throws up where it bites, the way it goes: sparks, and splinters off the wood
+func axe_spray(x: float, y: float, z: float, d: Vector3, heavy: bool) -> void:
+	if not C.fx_spend(2): return
+	C.fx(&"dir_sparks", [x, y, z, d.x, d.y + 0.25, d.z, 18 if heavy else 11, 13.0 if heavy else 9.0, [4.0, 2.2, 0.9], 0.38, 0.09])
+	for i in 7 if heavy else 4:
+		var s := randf_range(3.0, 8.0) * (1.3 if heavy else 1.0)
+		C.fxa(&"chunks", [x, y, z, d.x * s + randf_range(-1.6, 1.6), maxf(0.0, d.y) * s + randf_range(1.5, 4.5), d.z * s + randf_range(-1.6, 1.6), randf_range(0.06, 0.15), [0.36, 0.24, 0.14], 1.0, 12])
+
+## the leap comes down: the axe goes into the ground to the haft (the shock and the dust are Captain.quake's)
+func axe_buried(M: Dictionary) -> void:
+	var x: float = C.x + sin(C.yaw) * 1.9; var z: float = C.z + cos(C.yaw) * 1.9
+	var y: float = C.ground_y(x, z)
+	if C.rocks and C.world_built(): C.rocks.add_crack(x, z, float(M.quake.r) * 0.85, 0.5 if rage_t > 0.0 else 0.15)
+	C.fx(&"dir_sparks", [x, y + 0.2, z, 0.0, 1.0, 0.0, 16, 9, [4.0, 2.4, 1.0], 0.4, 0.09])
+	C.snd("capSlam1", { x = x, z = z, possessed = true, gainK = 0.8 })
+	_shake(0.55); C.view_kick(-1.5, 0.0, 0.0, 3.0); C.cam_push(0.0, -1.0, 0.0, 0.12)
+
 func start_whirl() -> void:
 	C._start.copy_from(C.P)
 	C.act = { kind = "whirl", t = 0.0, left = AXE.whirl.t, total = 0.0, tick = 0.0, wt = 0.0, player = true }
@@ -559,10 +599,13 @@ func whirl_step(A: Dictionary, dt: float) -> void:
 	var y0: float = C.yaw
 	A.left -= dt; A.total += dt
 	C.combat_t = C.sim_t
-	for i in range(1, 5):   # the trail through the spin, four steps a frame
-		C.yaw = y0 + sp * dt * i / 4.0
-		var bt: Array = C.blade_at(A, A.t)
-		if C.trail: C.trail.push(bt[0].lerp(bt[1], 0.4), bt[1], C.sim_t - dt * (4 - i) / 4.0)
+	axe_trail()
+	for i in range(1, 7):   # the trail through the spin, six steps a frame
+		C.yaw = y0 + sp * dt * i / 6.0
+		for left in ([false, true] if C.rig.weaponL else [false]):
+			var bt: Array = C.blade_at(A, A.t, left)
+			var tr: CapTrail = C.trail_l if left else C.trail
+			if tr: tr.push(bt[0].lerp(bt[1], -0.35), bt[1], C.sim_t - dt * (6 - i) / 6.0)
 	C.vyaw = C.yaw
 	A.wt -= dt * sp
 	if A.wt <= 0.0:
@@ -616,7 +659,7 @@ func throw_axes() -> void:
 	var rr: float = clampf(Vector2(t.x - C.x, t.z - C.z).length() + 3.0, 6.0, W.r) if t != null else W.r
 	C.yaw = aim; C.combat_t = C.sim_t
 	C._start.copy_from(C.P)
-	C.act = { kind = "pose", pose = CapMoves.CP.tx1 if C.rig.weaponL else CapMoves.CP.kesa1, t = 0.0, dur = 0.3, inT = 0.05 }
+	C.act = { kind = "pose", M = CapAxe.blow("hurl2" if C.rig.weaponL else "hurl"), t = 0.0, dur = 0.4 }
 	for s in ([-1, 1] if C.rig.weaponL else [1]):
 		var g: Node3D = Node3D.new()
 		var m: Node3D = C.rig.weapon.duplicate()
@@ -625,7 +668,7 @@ func throw_axes() -> void:
 		g.scale = Vector3.ONE * C.rig.scl
 		C._root.add_child(g)
 		fly_ax.append({ g = g, s = s, t = 0.0, yaw = aim, rr = rr, x0 = C.x, z0 = C.z, y0 = C.y + 1.5, hitO = {}, hitI = {}, px = C.x, pz = C.z, ax = C.x, az = C.z })
-	C.rig.weapon.visible = false
+	C.rig.weapon.visible = false; _fly_rig = C.rig
 	if C.rig.weaponL: C.rig.weaponL.visible = false
 	C.snd("capAxeThrow", { possessed = true, x = C.x, z = C.z }); _shake(0.14); C.view_kick(-0.6, 0.0, 0.0, 1.5)
 
@@ -655,7 +698,7 @@ func fly_step(dt: float) -> void:
 		f.hd = hd if not f.has("hd") else C.ang_approach(f.hd, hd, dt * 16.0)
 		f.g.position = Vector3(x, y, z)
 		f.g.basis = Basis.from_euler(Vector3(f.t * 21.0, f.hd, f.s * 0.28), EULER_ORDER_YZX).scaled(Vector3.ONE * C.rig.scl)
-		C.fxa(&"rib", [[f.px, f.get("py", y), f.pz, x, y, z], 0.14, [1.6, 0.35, 0.2] if rage_t > 0.0 else [0.7, 0.68, 0.64], 0.16, true])
+		C.fxa(&"rib", [[f.px, f.get("py", y), f.pz, x, y, z], 0.08, [1.6, 0.35, 0.2] if rage_t > 0.0 else [0.5, 0.48, 0.44], 0.16, true])
 		var H: Dictionary = f.hitO if q < 1.0 else f.hitI
 		var dmg := art_dmg(W.dmg) * (1.0 if f.s < 0 else float(MK.get("twin", 1.0)))
 		var a := Vector3(f.px, 0, f.pz); var b := Vector3(x, 0, z)
@@ -671,6 +714,11 @@ func fly_step(dt: float) -> void:
 			C.fx(&"sparks", [e.x, y, e.z, 6, 6, [3.6, 2, 1], 0.3, 0.07])
 			axe_bite(e, dmg))
 		f.px = x; f.pz = z; f.py = y
+	var far := 0.0   # s until the last one is home: his open hand goes out for it
+	for f in fly_ax: far = maxf(far, 2.0 * W.t * (0.7 + 0.3 * f.rr / W.r) - f.t)
+	if far > 0.0 and far < 0.2 and C.act == null and not C.air:
+		C._start.copy_from(C.P)
+		C.act = { kind = "pose", M = CapAxe.blow("reach2" if C.rig.weaponL else "reach"), t = 0.0, dur = 0.4 }
 	if back:
 		for f in fly_ax.duplicate():
 			if f.get("done", false):
@@ -680,17 +728,21 @@ func fly_step(dt: float) -> void:
 func catch_axes(quiet: bool) -> void:
 	for f in fly_ax: f.g.queue_free()
 	fly_ax.clear()
-	if C.rig:
-		C.rig.weapon.visible = true
-		if C.rig.weaponL: C.rig.weaponL.visible = true
+	if _fly_rig and is_instance_valid(_fly_rig.weapon):
+		_fly_rig.weapon.visible = true
+		if _fly_rig.weaponL: _fly_rig.weaponL.visible = true
+	_fly_rig = null
 	if quiet: return
 	riposte_t = maxf(riposte_t, 1.1)   # the next cut after the catch is a sure one
+	if (C.act == null or C.act.kind == "pose") and C.ctl:
+		C._start.copy_from(C.P)
+		C.act = { kind = "pose", M = CapAxe.blow("catch2" if C.rig.weaponL else "catch"), t = 0.0, dur = 0.4 }
 	if C.sim_t - fly_buf < 0.5 and C.ctl and (C.act == null or C.act.kind == "pose"):
 		C.start_cut(true, C.cam_yaw)
 		if C.act: C.act.fresh = false
 	fly_buf = -9.0
 	add_fury(6.0)
-	C.snd("capAxeCatch", { possessed = true, x = C.x, z = C.z }); C.view_kick(0.5, 0.0, 0.0, 1.0); C.fx(&"sparks", [C.x, C.y + 1.8, C.z, 10, 5, [3.6, 3, 1.6], 0.3, 0.07]); _shake(0.12)
+	C.snd("capAxeCatch", { possessed = true, x = C.x, z = C.z }); C.view_kick(0.5, 0.0, 0.0, 1.0); C.fx(&"sparks", [C.x, C.y + 1.8, C.z, 10, 5, [3.6, 3, 1.6], 0.3, 0.07]); _shake(0.24); C.cam_push(-sin(C.cam_yaw), 0.0, -cos(C.cam_yaw), 0.09)
 
 ## every frame: the fury cools, the rage runs out, the axes fly, the ground breaks, the waves cut
 func update(_real_dt: float, dt: float) -> void:

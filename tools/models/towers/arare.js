@@ -1,4 +1,4 @@
-// Vow of the Hailstorm: a fanged second bell packed with shot tubes, a riveted hopper heaped with iron hail.
+// Vow of the Hailstorm: a second bell ringed with hooks packed with shot tubes, a riveted hopper heaped with iron hail.
 (k, TW) => {
   HD.tol *= 1.4;
   const { M, head: B, gun: G } = k, U = TW.files._guns(TW), { at, VP } = U, K = U.kit(B, k), L = U.kit(G, k), H2 = Math.PI / 2, TAU = Math.PI * 2;

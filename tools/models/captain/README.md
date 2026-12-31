@@ -3,6 +3,9 @@
 `node tools/models/build_captain.js <outDir> [ids] [--rays=24] [--err=] [--naked]` builds, in V6.2's page (needs `tools/extract` set up, `KS_HTML` or
 the path in lib.js, and `npm i --no-save meshoptimizer` in tools/extract):
 - `t0`..`t12`: his thirteen armour looks -> assets/models/looks
+  Each holds four meshes, `body`, `head`, `legs`, `banner`, one per gear slot, so that a helmet of one tier sits on the armour of another (`S.tag(slot)` after each part in `H.dress`; what a new
+  part belongs to must be tagged). Look at mixtures too: `tests/captain_look.gd -- --looks=t3-1-2-0` (armour-helmet-boots-banner).
+  V6.2's first five looks are replaced at the top of `build.js`; the young face (`H.solid`, `H.addFace`) hardens with `o.m`.
 - `w3`..`w12`: the katanas that go with them -> assets/models/weapons (stick, wooden swords and guns are still V6.2's)
 - `evo1`..`evo4`, `evo4t` (the nodachi's twin): the evolved blades; `hammer0`..`4`, `axe0`..`4` -> assets/models/weapons (sizes and grip points come from the .json already there)
 - `arms0,2,4,5,7,9,10,11,12`: his arms in first person -> assets/models/fpv (which tier wears which pair: `CapFPV.ARMS`)

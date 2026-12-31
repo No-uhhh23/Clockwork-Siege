@@ -21,6 +21,8 @@ var skel: Skeleton3D
 var weapon: Node3D
 var weaponL: Node3D
 var gun_l: Node3D         # batch 47: the pairs' left gun (twin miniguns / launchers), laid in his left hand by apply
+var quad = null           # the bow line's last form: the two guns over his shoulders (cap_quad.gd)
+const Quad := preload("res://scripts/captain/cap_quad.gd")
 var w := {}               # wInfo: kind, pole, heavy, twin, twinKat, gR, gL, base, tip, glow
 var meta := {}
 var look := {}
@@ -52,6 +54,44 @@ static func portrait_id(C) -> String:
 	if C == null: return "t0:w0"
 	return "%s:%s" % [C._look_key if C._look_key != "" else "t%d" % STAGE_LOOK[clampi(C.stage, 0, 10)], C.arms.weapon_id()]
 
+## his gear's tiers [armour, helmet, boots, banner] as a look's name, and back: "t3" when all agree, else "t3-1-2-0"
+static func look_id(T: Array) -> String:
+	return "t%d" % T[0] if T[1] == T[0] and T[2] == T[0] and T[3] == T[0] else "t%d-%d-%d-%d" % T
+static func look_tiers(id: String) -> Array[int]:
+	var o: Array[int] = []
+	for p in id.trim_prefix("t").split("-"): o.append(clampi(p.to_int(), 0, 12))
+	while o.size() < 4: o.append(o[0])
+	return o
+
+## Each look is four meshes on one skeleton (body, head, legs, banner: tools/models/captain/build.js). Put the piece of another tier in
+## place of this one's; its skin finds the bones by name, so it follows this body.
+func _swap_piece(part: String, t: int, sk: Skeleton3D, own: Dictionary) -> void:
+	var old := sk.get_node_or_null(part) as MeshInstance3D
+	if old: sk.remove_child(old); old.queue_free()
+	var got := _get_model("looks", "t%d" % t)
+	if got[0] == null: return
+	var from: Skeleton3D = got[0].get_node("g/Skeleton3D")
+	var mi := from.get_node_or_null(part) as MeshInstance3D
+	if mi:
+		var sn: Skin = mi.skin.duplicate()   # its joints, looked up on this body
+		for i in sn.get_bind_count():
+			var n := String(sn.get_bind_name(i))
+			if n == "": n = from.get_bone_name(sn.get_bind_bone(i))
+			# (a body without a banner has no joint for one)
+			if part == "banner" and n.begins_with("hangs.ban") and sk.find_bone(n) < 0:
+				var b := from.find_bone(n)
+				sk.add_bone(n)
+				var k := sk.find_bone(n)
+				sk.set_bone_parent(k, sk.find_bone(from.get_bone_name(from.get_bone_parent(b))))
+				sk.set_bone_rest(k, from.get_bone_rest(b)); sk.reset_bone_pose(k)
+			sn.set_bind_name(i, n if sk.find_bone(n) >= 0 else "hips")   # (a joint only the other body has, a plate or the cape: none of this piece hangs on it)
+		mi.owner = null; from.remove_child(mi); mi.name = part
+		if part == "banner":   # as far off his back as this body's armour and cape need
+			var dz := float(own.get("ban", 0.0)) - float(got[1].get("ban", 0.0))
+			for i in sn.get_bind_count(): sn.set_bind_pose(i, sn.get_bind_pose(i) * Transform3D(Basis(), Vector3(0, 0, dz)))
+		sk.add_child(mi); mi.skin = sn; mi.skeleton = NodePath("..")
+	got[0].free()
+
 ## a model and its notes: [node, meta]; from from_dir when a test has put one there
 static func _get_model(cat: String, id: String) -> Array:
 	var f := from_dir.path_join(id + ".glb")
@@ -75,9 +115,12 @@ func load_look(stage_: int, weapon_id_: String = "", cat := "captain", id := "")
 	if cat == "captain":   # no gear to go by: the armour look nearest his stage
 		cat = "looks"
 		id = "t%d" % STAGE_LOOK[stage]
-	var got := _get_model(cat, id)
+	var T: Array[int] = look_tiers(id) if cat == "looks" else ([] as Array[int])
+	var got := _get_model(cat, "t%d" % T[0] if T else id)
 	root = got[0]
 	meta = got[1]
+	if T:
+		for i in 3: if T[i + 1] != T[0]: _swap_piece(["head", "legs", "banner"][i], T[i + 1], root.get_node("g/Skeleton3D"), meta)
 	bi = {}; rest = {}
 	if cat == "looks":   # V6.2 KS_HERO: the captain's own cel light, rim and albedo grade (shaders/ks_cel.gdshaderinc)
 		if _hero_mat == null:
@@ -125,9 +168,11 @@ func set_weapon(id: String) -> void:
 	if gun_l:
 		gun_l.queue_free()
 		gun_l = null
+	if quad: quad.free_nodes(); quad = null
 	var inst: Node3D = got[0]
 	if m.has("hd"): skin(inst)
 	var src: Node3D = inst.get_child(0)
+	var yoke: Node3D = null
 	for part in src.get_children():
 		if part.name == "weapon" or part.name == "tpa":
 			for c in part.get_children():
@@ -139,6 +184,8 @@ func set_weapon(id: String) -> void:
 			part.reparent(g, false)
 			gun_l = part
 			gun_l.visible = false
+		elif part.name == "yoke": yoke = part
+	if yoke: src.remove_child(yoke); quad = Quad.new(self, yoke)
 	inst.free()
 	if m.has("w"):
 		w = m.w.duplicate()
@@ -146,7 +193,7 @@ func set_weapon(id: String) -> void:
 		w = { kind = "ranged", pole = false, gR = 0.0, gL = 0.34, base = 0.0, tip = 0.9, ranged = true, path = m.path }
 	if w.get("twin", false) or w.get("twinKat", false):
 		weaponL = weapon.duplicate()
-		weaponL.name = "weaponL"
+		weaponL.name = "weaponL"; weaponL.visible = true   # (the bow before it may have hidden the hand's weapon)
 		g.add_child(weaponL)
 
 ## what moves by itself on an HD look, after the pose: the cape and the clockwork
@@ -274,6 +321,7 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 			if bi.has(s):
 				var side: int = arms.R.up if rest[s].x < 0 else arms.L.up
 				skel.set_bone_pose_rotation(bi[s], Quaternion.IDENTITY.slerp(skel.get_bone_pose_rotation(side), 0.35))
+	if quad: quad.follow()
 
 var _swing := Quaternion.IDENTITY
 ## how a shoulder turns for its upper arm: the plain swing from hanging down (kept in _swing) with a third of the arm's own twist.

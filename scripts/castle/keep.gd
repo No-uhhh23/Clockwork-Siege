@@ -128,7 +128,8 @@ func offer_picks() -> bool:
 	KsU.node("UI").choice("The keep grows", "%s · tier %s of V · choose one" % [D.name, C().roman(k)], cards, func(i):
 		set_pick(tr, k, "a" if i == 0 else "b")
 		KsU.call_sys("Hud", &"toast", ["%s · the keep is ready" % cards[i].name, "good"])
-		offer_picks())
+		UI.tw.castle_done()
+		offer_picks(), UI.tw.castle_first())
 	return true
 
 func reset() -> void:
@@ -304,8 +305,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev is InputEventMouseMotion:
 			_mdx += ev.relative.x; _mdy += ev.relative.y
 		elif ev is InputEventMouseButton and ev.pressed:
-			if ev.button_index == MOUSE_BUTTON_WHEEL_UP: _wheel -= 120.0
-			elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: _wheel += 120.0
+			_wheel -= 120.0 * KsScope.notches(ev)
 		elif ev is InputEventKey and ev.pressed and not ev.echo:
 			_hits[ev.physical_keycode] = true
 		return
@@ -339,7 +339,7 @@ func update(real_dt: float, dt: float) -> void:
 		exit(true); return
 	var S: Dictionary = KsU.call_sys("Save", &"settings") if KsU.node("Save") and KsU.node("Save").has_method("settings") else {}
 	if dt > 0.0:
-		var sens := 0.0022 * float(S.get("sens", 1.0)) * maxf(0.22, fov_now / float(S.get("fov", 75.0)))
+		var sens := 0.0022 * float(S.get("sens", 1.0)) * maxf(KsScope.slow(0.22, fov_now), fov_now / float(S.get("fov", 75.0)))
 		yaw -= _mdx * sens
 		pitch -= _mdy * sens * (-1.0 if S.get("invertY") else 1.0)
 		pitch = clampf(pitch, -1.05 if tree() == "gun" else -1.15, CAM_UP)
@@ -368,7 +368,6 @@ func update(real_dt: float, dt: float) -> void:
 	_cam = get_viewport().get_camera_3d()
 	if _cam:
 		zoom = KsU.damp(zoom, 1.0 if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) else 0.0, 12.0, real_dt)
-		if _wheel != 0.0: wz = clampf(wz - _wheel * 0.0011, 0.0, 1.0)
 		var e := eye()
 		_cam.global_position = e
 		var d := dir()
@@ -376,8 +375,13 @@ func update(real_dt: float, dt: float) -> void:
 		var fov0 := float(S.get("fov", 75.0))
 		var rz: Variant = rifle_gun().ST if rifle else null   # batch 39: your own rifle's sights / scope zoom further
 		var zk := 0.8
-		if rz != null: zk = maxf(0.8, fov0 / float(rz.zoom) - 1.0) if rz.get("zoom") else 1.4
+		if rz != null and not rz.has("zoom"): zk = 1.4
+		var scp: bool = rz != null and rz.has("zoom")
+		if scp and zoom > 0.5:   # the wheel turns the rifle's scope while he looks down it, else the view
+			if _wheel != 0.0: KsScope.turn(str(rz.name), -_wheel / 120.0, float(rz.zoom), KsScope.limits(rz))
+		elif _wheel != 0.0: wz = clampf(wz - _wheel * 0.0011, 0.0, 1.0)
 		fov_now = fov0 / (1.0 + 1.7 * wz) / (1.0 + zk * zoom)
+		if scp: fov_now = 1.0 / lerpf((1.0 + 1.7 * wz) / fov0, 1.0 / KsScope.fov(str(rz.name), float(rz.zoom), KsScope.limits(rz), real_dt), zoom)
 		_cam.fov = fov_now
 	if dt <= 0.0: return
 	var pt := aim(INF_RANGE)
@@ -388,7 +392,7 @@ func update(real_dt: float, dt: float) -> void:
 	charge = clampf(1.0 - cd / cd_max, 0.0, 1.0) if cd > 0.0 else 1.0
 	if charge >= 1.0 and not _was_full and tree() in ["gun", "throne"] and state == "on": KsU.sfx("breechLoad", {"possessed": true})   # batch 32: the breech clacks shut
 	_was_full = charge >= 1.0
-	charging = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	charging = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Cam.view_off()
 	if charging and cd <= 0.0:
 		fire(1.0, pt); cd = cd_max; charge = 0.0; post_t = 0.7; last_pt = pt
 	if post_t > 0.0: post_t -= dt
@@ -681,7 +685,7 @@ func rifle_update(dt: float, pt: Vector3, fire_now := false) -> void:
 	var RS := rifle_stats(G.k, G.si, ST)
 	rifle_cd -= dt
 	charge = clampf(1.0 - rifle_cd * RS.rate, 0.0, 1.0) if rifle_cd > 0.0 else 1.0
-	charging = fire_now or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	charging = fire_now or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Cam.view_off())
 	if charging and rifle_cd <= 0.0:
 		rifle_cd = 1.0 / RS.rate
 		var ey := eye(); var m := Vector3(ey.x, ey.y - 0.35, ey.z)
@@ -735,9 +739,13 @@ func _scope_on(on: bool) -> void:
 			_scope.draw_arc(c, r, 0, TAU, 96, Color(0, 0, 0, 1), 6.0)
 			var lc := Color(0.05, 0.05, 0.05, 0.85)
 			_scope.draw_line(Vector2(c.x - r, c.y), Vector2(c.x + r, c.y), lc, 1.5); _scope.draw_line(Vector2(c.x, c.y - r), Vector2(c.x, c.y + r), lc, 1.5)
-			_scope.draw_circle(c, 2.5, Color(1, 0.3, 0.2, 0.9)))
+			_scope.draw_circle(c, 2.5, Color(1, 0.3, 0.2, 0.9))
+			KsScope.draw_tag(_scope, c, fov_now))
 		_hud.add_child(_scope); _hud.move_child(_scope, 0)
 	_scope.visible = true; _scope.queue_redraw()
+
+## the view goes to a tower or the castle (Cam): the crosshair and the scope don't come along
+func view_away(k: float) -> void: if _hud: _hud.visible = k < 0.02
 
 # ------------------------------------------------------------------------------------------------- HUD (plain: crosshair, reload, name)
 func _build_hud() -> void:

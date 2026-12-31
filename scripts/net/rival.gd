@@ -12,7 +12,7 @@ signal over(won: bool)
 signal pack_sent(k: int)
 signal lobby_said(text: String, bad: bool)   # before a match with a friend (KsLobby)
 
-const PROTO := 1                 # raise it when the messages or the numbers of a match change: two different games must not meet
+const PROTO := 2                 # raise it when the messages or the numbers of a match change: two different games must not meet
 
 const RIVALS := [["Apprentice", 0.75, "Slow to reinforce towers", "#9be37a"], ["Clockmaker", 1.0, "Balances towers and packs", "#ffd27a"], ["Shogun", 1.2, "Leaves few gaps", "#ff8f7a"]]
 const RULES := [["m_castle", "#9be37a", "Both castles face the same waves. The first to fall loses."],

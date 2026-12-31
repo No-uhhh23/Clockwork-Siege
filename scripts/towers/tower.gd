@@ -27,6 +27,11 @@ const RANGE_MUL := {"default": 1.5, "snipe": 1.25, "sky": 1.3, "units": 1.9, "au
 const FORM_K := {"yagura": 1.85, "tane": 1.85, "ozutsu": 1.4, "oyumi": 1.55, "kikanju": 1.5, "hiyatai": 1.25, "rensha": 3.1, "odeppo": 1.25, "sanpatsu": 5, "kunikuzushi": 1.8, "tetsuhau": 3.5, "bohiya": 1.35, "renki": 1.15, "oishiyumi": 2.1, "kusarigama": 5}
 const ELEM_K := {"fire": 1.2, "dark": 1.15, "magiFire": 1.65, "magiDark": 2.2}
 const FORM_BAL := {"onmyo": 1.31, "kaen": 1.35, "raiden": 1.25, "ozutsu": 1.44, "oyumi": 1.08, "hiyatai": 1.4, "raijin": 1.28, "fujin": 1.22, "ikazuchi": 1.11, "ofuda": 1.24, "kagami": 1.87, "odeppo": 1.09, "bohiya": 1.18, "oishiyumi": 1.33}
+## Noah, Dec 31, 2026: "magic towers need a huge boost, and cannon towers need a massive boost". Damage on top of V6.2's; measured with tests/tower_power.gd.
+const POWER := {"onmyo": 1.8, "kaen": 2.0, "raiden": 1.8, "shiki": 1.7, "kagutsuchi": 1.8, "kitsunebi": 2.0, "hoo": 2.6, "raijin": 1.8, "fujin": 2.0, "ikazuchi": 1.5, "ofuda": 1.7, "tokiyomi": 2.3, "kagami": 2.0,
+	"ozutsu": 2.6, "kunikuzushi": 2.8, "tetsuhau": 2.6, "bohiya": 3.4}
+## a form's whole damage factor, before anything the tower has earned
+static func form_k(f: String) -> float: return float(ELEM_K.get(ELEM_OF.get(f, ""), 1.0)) * float(FORM_K.get(f, 1.0)) * float(FORM_BAL.get(f, 1.0)) * float(POWER.get(f, 1.0))
 const ELEM_OF := {"kaen": "fire", "kagutsuchi": "fire", "kitsunebi": "fire", "hoo": "fire", "enjutsu": "magiFire", "shiki": "dark", "ofuda": "dark", "tokiyomi": "dark", "kagami": "dark", "anjutsu": "magiDark"}
 const AIM_BORE := {"bolt": 1, "pellets": 1, "shell": 1, "salvo": 1, "snipe": 1, "ray": 1, "cone": 1, "chain": 1, "beam": 1, "hook": 1}
 
@@ -142,17 +147,20 @@ static func _mat_of(path: String) -> ShaderMaterial:
 static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	var cat := "vows" if v else "towers"; var id: String = v if v else f
 	var root := _scene(cat, id, from); if root == null: return {}
-	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/%s.json" % [from, cat, id])) if from != "" else KsU.data().model_meta(cat, id)
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/%s.json" % [from, cat, id])) if from != "" and FileAccess.file_exists("%s/%s/%s.json" % [from, cat, id]) else KsU.data().model_meta(cat, id)
 	var grp: Node3D = root.find_child("group", true, false); if grp == null: grp = root
 	var m := {"root": root, "group": grp, "headG": root.find_child("headG", true, false), "gunG": root.find_child("gunG", true, false), "out": meta.get("out", {}),
-		"topY": float(meta.get("topY", 6.0)), "gunYW": float(meta.get("gunYW", 1.0)), "palette": meta.get("palette", {}), "tsc": float(meta.get("tsc", TOWER_SCALE)), "headK": float(meta.get("headK", 1.0))}
+		"topY": float(meta.get("topY", 6.0)), "gunYW": float(meta.get("gunYW", 1.0)), "palette": meta.get("palette", {}), "tsc": float(meta.get("tsc", TOWER_SCALE)), "foot": float(meta.get("hd", {}).get("foot", 0.0)), "foot_r": float(meta.get("hd", {}).get("foot_r", 99.0)), "headK": float(meta.get("headK", 1.0))}
 	if m.headG == null: m.headG = grp
 	if m.gunG == null: m.gunG = m.headG
 	if not m.out.has("muzzles") or m.out.muzzles.is_empty(): m.out.muzzles = [[0, 0, 1]]
 	m.base_gun_pos = (m.gunG as Node3D).position
 	# put together from pieces (tools/models/towers.js): the branch's body for this tier, and for a vow the head and gun of its form
 	var hd: Dictionary = meta.get("hd", {})
-	if hd.has("body"): _pieces(_scene("towers", "body_" + str(hd.body), from), {"body": grp})
+	if hd.has("body"):
+		_pieces(_scene("towers", body_file(str(hd.body)), from), {"body": grp})
+		var bd: Node3D = grp.get_node_or_null("body") if hd.has("sy") else null
+		if bd: bd.scale.y = float(hd.sy)   # a vow stands a little taller on its form's base
 	if hd.has("form"):
 		_pieces(_scene("towers", hd.form, from), {"head": m.headG, "drumMesh": m.headG, "arm": m.headG, "gun": m.gunG, "drum": m.gunG})
 		var pz := float(m.out.get("pivotZ", 0.0))
@@ -161,6 +169,7 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 		var n: Node3D = grp.find_child(k, true, false); if n == null: continue
 		m[k] = n
 		if k == "drum": n.position.z = float(m.out.get("drumZ", n.position.z))
+	_burn(m, meta, hd, f if hd.has("form") else "", from)
 	# one material per tower: its colours, and its own charge / heat glow
 	var mat := _mat_of("res://shaders/ks_tower.tres" if hd.size() else "res://shaders/ks_vertex_pbr.tres")
 	if hd.size():
@@ -171,8 +180,33 @@ static func load_model(f: String, v: Variant, from := "") -> Dictionary:
 	m.mat = mat
 	return m
 
+## the live fires of all the pieces it is put together from (TowerFire). m.fires: the ones on its head and gun, out while he looks through them
+static func _burn(m: Dictionary, meta: Dictionary, hd: Dictionary, form_: String, from: String) -> void:
+	var glow := Color(str(m.palette.get("glow", "#ff8a2a"))); var up: Array[Node3D] = []
+	var lists := [[meta, 1.0]]
+	if hd.has("body"): lists.append([_meta("towers", body_file(str(hd.body)), from), float(hd.get("sy", 1.0))])
+	if form_ != "": lists.append([_meta("towers", form_, from), 1.0])
+	for L in lists:
+		for what: String in ["fires", "smokes"]:
+			var by: Dictionary = L[0].get(what, {})
+			for n: String in by:
+				var on: Node3D = m.gunG if n.begins_with("gun") else m.headG if n.begins_with("head") or n == "mount" else m.group
+				var fi := TowerFire.light(on, by[n], glow, [Transform3D()], L[1]) if what == "fires" else TowerFire.smoke(on, by[n], L[1])
+				if fi and on != m.group: up.append(fi)
+	m.fires = up
+
+static func _meta(cat: String, id: String, from: String) -> Dictionary:
+	var p := "%s/%s/%s.json" % [from, cat, id]
+	if from != "" and FileAccess.file_exists("%s/%s/%s.glb" % [from, cat, id]):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p)) if FileAccess.file_exists(p) else null
+		return d if d is Dictionary else {}
+	return KsU.data().model_meta(cat, id)
+
+## "A1" = a branch's body for a tier, "nagae" = the form's own base
+static func body_file(b: String) -> String: return ("body_" if b.length() == 2 else "base_") + b
+
 static func _scene(cat: String, id: String, from: String) -> Node3D:
-	if from != "":
+	if from != "" and FileAccess.file_exists("%s/%s/%s.glb" % [from, cat, id]):   # (what the folder lacks is the game's own)
 		var doc := GLTFDocument.new(); var gs := GLTFState.new()
 		return doc.generate_scene(gs) as Node3D if doc.append_from_file("%s/%s/%s.glb" % [from, cat, id], gs) == OK else null
 	var ps: Variant = KsU.data().model(cat, id)
@@ -354,6 +388,7 @@ func god_update(dt: float) -> void:
 			C.after(i * 0.18, func():
 				if not KsU.alive(e): return
 				KsU.fx(&"beam", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 1.6, GOLD, 0.4]); KsU.fx(&"beam", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 0.6, [col.r * 4, col.g * 4, col.b * 4], 0.5])
+				KsU.fx(&"ring_train", [e.x, e.y + 40, e.z, e.x, e.y, e.z, 2.6, GOLD, 0.5])
 				KsU.fx(&"ring", [e.x, e.y + 0.2, e.z, 4.5, GOLD, 0.6, 1.4]); KsU.fx(&"glow", [e.x, e.y + 1, e.z, 6, GOLD, 0.3])
 				KsU.fx(&"sparks", [e.x, e.y + 1, e.z, 24, 9, GOLD, 0.6, 0.12])
 				C.splash({"splash": 3.2, "dmg": total / nt, "dtype": "magic", "src": self, "st": {}, "splash_frac": 0.45, "ground": false}, e.x, e.y + 0.5, e.z, null)
@@ -442,7 +477,8 @@ func compute_stats() -> void:
 		st.units.n = int(st.units.get("n", 1)) + (mini(4, enh / 4) if one else mini(UNIT_GOLD_MAX, enh / 2)) + mini(2, stars / 3) + (1 if god_on else 0)
 		st.units.respawn = float(st.units.get("respawn", 7)) * maxf(0.4, pow(0.92, enh))
 	var meta := _meta_mul(self)
-	dmg_scale = float(meta.dmg) * pow(1.12, stars) * (1 + 0.08 * enh) * float(ELEM_K.get(ELEM_OF.get(form, ""), 1.0)) * float(FORM_K.get(form, 1.0)) * float(FORM_BAL.get(form, 1.0))
+	dmg_scale = float(meta.dmg) * pow(1.12, stars) * (1 + 0.08 * enh) * form_k(str(form))
+	for k in ["fireField", "smokeField"]: if fx.get(k) is Dictionary: fx[k].dps = float(fx[k].dps) * dmg_scale   # the fire and smoke a shell leaves grow with the tower too
 	hp_scale = float(meta.hp) * (1 + 0.1 * stars) * (1 + 0.05 * enh)
 	var C := KsU.node("Castle")
 	if branch == "A" and C and C.has_method(&"drill_hp_k"): hp_scale *= float(C.drill_hp_k())   # Barracks Drills
@@ -473,7 +509,7 @@ func dmg_mul() -> float:
 
 ## every upgrade (each gold reinforcement and each evolution) fires 10% faster
 func rate_mul() -> float:
-	return KsOmenNow.tower * rate_scale * pow(1.1, enh + maxi(0, level - 1)) * (1 + haste + cap_aura_rate) * (POSSESS_RATE if poss() else 1.0) * (1 + tempo * 0.02) * (1.6 if over_t > 0 else 1.0) * (0.5 if time_slow_t > 0 else 1.0) * _castle_k(&"tower_rate")
+	return KsTrialNow.tower * rate_scale * pow(1.1, enh + maxi(0, level - 1)) * (1 + haste + cap_aura_rate) * (POSSESS_RATE if poss() else 1.0) * (1 + tempo * 0.02) * (1.6 if over_t > 0 else 1.0) * (0.5 if time_slow_t > 0 else 1.0) * _castle_k(&"tower_rate")
 
 ## the castle's branch buffs (V6.2 Castle.towerDmg / towerRate: CBUFF tracks + keep sync); 1 without a castle
 func _castle_k(fn: StringName) -> float:
@@ -659,6 +695,15 @@ static func shell_t(s: Dictionary, u: float, dy: float, pm: Variant) -> float:
 		if q > T * T: T = sqrt(q)
 	return T
 
+## where a foe will be when a lobbed shell comes down: led by the time the shell really flies. (V6.2 led every shell by 1.25 x distance / speed, while a mortar's
+## bomb flies 1.6 x and a cannon's 1 x: cannons fell ahead of walking foes and mortars behind them.)
+func shell_lead(e: Variant) -> Vector3:
+	var C := KsU.combat(); var a: Vector3 = C.aim_at(e); var d := maxf(0.05, KsU.hyp(e.x - muzzle_x, e.z - muzzle_z))
+	for i in 3:
+		var T := shell_t(st, KsU.hyp(a.x - muzzle_x, a.z - muzzle_z), KsU.ground_y(a.x, a.z) - muzzle_y, model.out.get("pitchMax"))
+		a = C.lead(e, muzzle_x, muzzle_y, muzzle_z, d / T)
+	return a
+
 ## where the barrel must point (yaw; pitch + = down) for this tower's shot to reach e (led) or the point pt; ok: the mount can lay it
 func aim_sol(e: Variant, pt: Variant, lead := true, mi := -1) -> Dictionary:
 	var o: Dictionary = model.out; var M := _mount()
@@ -666,7 +711,8 @@ func aim_sol(e: Variant, pt: Variant, lead := true, mi := -1) -> Dictionary:
 	var a: Vector3
 	var kind: String = st.get("kind", "")
 	if pt != null: a = Vector3(pt.x, pt.y, pt.z)
-	elif lead and (kind == "bolt" or kind == "pellets" or kind == "shell") and not st.get("homing"): a = KsU.combat().lead(e, muzzle_x, muzzle_y, muzzle_z, float(st.get("speed", 40)) * (0.8 if kind == "shell" else 1.0))
+	elif lead and kind == "shell": a = shell_lead(e)
+	elif lead and (kind == "bolt" or kind == "pellets") and not st.get("homing"): a = KsU.combat().lead(e, muzzle_x, muzzle_y, muzzle_z, float(st.get("speed", 40)))
 	else: a = Vector3(e.x, e.y + KsU.center(e), e.z)
 	var S := {"x": a.x, "y": a.y, "z": a.z}
 	var dx := a.x - x; var dz := a.z - z; var Dh := maxf(0.01, KsU.hyp(dx, dz)); var b := atan2(dx, dz)
@@ -693,11 +739,9 @@ func can_aim(e: Variant) -> bool:
 	if not bore(): return true
 	return _lays(e) if e is Foe else aim_sol(e, null, false, fire_mi()).ok
 ## aim_sol(e, null, false, fire_mi()).ok without building the answer: a search asks it of every foe that would win. Keep the two alike.
+## In play the search does it in C++ (KsFoeStep.lays, native/src/ks_foe_step.cpp) from the numbers _lay hands it: edit all three together.
 func _lays(e: Foe) -> bool:
-	if not is_same(model, _lm):
-		_lm = model; var o: Dictionary = model.out
-		_lk = float(model.tsc) * float(model.headK); _lz = float(o.get("pivotZ", 0)) * _lk
-		_lp0 = float(o.get("pitchMin", -0.6)); _lp1 = float(o.get("pitchMax", _mount().dn))
+	if not is_same(model, _lm): _lay_model()
 	var kind: String = st.get("kind", "")
 	var a := Vector3(e.x, e.y + KsU.center(e), e.z)
 	var dx := a.x - x; var dz := a.z - z; var dh := maxf(0.01, sqrt(dx * dx + dz * dz)); var b := atan2(dx, dz)
@@ -716,6 +760,19 @@ func _lays(e: Foe) -> bool:
 		pt = (asin(ey / R) if R > absf(ey) + 0.05 else 0.0) - atan2(w, u)
 	return pt >= _lp0 - 0.02 and pt <= _lp1 + 0.02
 var _lm := {}; var _lk := 1.0; var _lz := 0.0; var _lp0 := 0.0; var _lp1 := 0.0
+func _lay_model() -> void:
+	_lm = model; var o: Dictionary = model.out
+	_lk = float(model.tsc) * float(model.headK); _lz = float(o.get("pivotZ", 0)) * _lk
+	_lp0 = float(o.get("pitchMin", -0.6)); _lp1 = float(o.get("pitchMax", _mount().dn))
+## what KsFoeStep.lays reads: x, z, the muzzle's place across and up, the pivot, the least and greatest pitch, the pivot's height, 0 straight / 1 shell / 2 any
+## pitch / 3 any way at all, then shell_t's numbers
+func _lay() -> PackedFloat64Array:
+	if not bore(): return PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 1, 1, 0])
+	if not is_same(model, _lm): _lay_model()
+	var kind: String = st.get("kind", ""); var mi := fire_mi(); var ex := 0.0; var ey := 0.0; var pm: Variant = model.out.get("pitchMax")
+	if mi >= 0: var mz: Array = model.out.muzzles[mi % model.out.muzzles.size()]; ex = mz[0] * _lk; ey = mz[1] * _lk
+	return PackedFloat64Array([x, z, ex, ey, _lz, _lp0, _lp1, y - 0.32 + model.topY + model.gunYW, 2 if kind == "salvo" and fx.get("topAttack") else 1 if kind == "shell" else 0,
+		shell_tmin(st), float(st.get("speed", 30)), float(st.get("arc", 1)), NAN if pm == null else float(pm)])
 func can_aim_pt(pt: Variant) -> bool: return not bore() or aim_sol(null, pt, false, fire_mi()).ok
 func fire_mi() -> int:
 	var n: int = model.out.muzzles.size(); var k: String = st.get("kind", "")
@@ -758,15 +815,38 @@ func can_see(e: Variant) -> bool:
 
 func acquire() -> Variant:
 	var md: String = st.target if st.get("target") and mode == "first" and not mode_set else mode
-	var k: String = st.get("kind", "")
+	var k: String = st.get("kind", ""); var lay := _lay()
 	var en: Variant = KsU.combat().enemies()
 	if en and KsU.f(en, &"at_castle_n") > 0 and k != "aura" and k != "orbit":
-		var c: Variant = KsU.combat().find(x, z, range_() * CASTLE_COVER, "first", {"detect": true, "ground": st.get("ground", false), "min_r": st.get("minR", 0), "inner": true, "aim": self})
-		if c != null: return c
-	var t: Variant = KsU.combat().find(x, z, range_(), md, {"detect": st.get("detect", false), "ground": st.get("ground", false), "min_r": st.get("minR", 0), "aim": self})
+		var c: Variant = KsU.combat().find(x, z, range_() * CASTLE_COVER, "first", {"detect": true, "ground": st.get("ground", false), "min_r": st.get("minR", 0), "inner": true, "aim": self, "lay": lay})
+		if c != null: return thickest(c) if k == "shell" and md == "first" and not mode_set else c
+	var t: Variant = KsU.combat().find(x, z, range_(), md, {"detect": st.get("detect", false), "ground": st.get("ground", false), "min_r": st.get("minR", 0), "aim": self, "lay": lay})
+	if k == "shell" and t != null and md == "first" and not mode_set: return thickest(t)
 	# the aim filter lives on the Enemies side (find opts.aim); if it doesn't apply it, re-check here
 	if t != null and not can_aim(t): return null
 	return t
+
+## a cannon shoots where its blast does the most: of the front foe and a few others in reach, the one whose neighbourhood would lose the most life (a foe with less left
+## than the shell does counts for what it has left). It keeps that foe until the shot is away. Before, every cannon fired at the front foe, often one ram on its own
+## that died before the shells came down. Only while the player has not chosen its targets himself.
+const LOB_LOOKS := 7
+var _lob: Variant = null
+func thickest(front: Variant) -> Variant:
+	if KsU.alive(_lob) and at_castle(_lob) == at_castle(front) and in_range(_lob): return _lob
+	var C := KsU.combat(); var r := float(st.splash); var dmg := float(st.dmg) * dmg_mul(); var inner := at_castle(front)
+	var all: Array = C.near(x, z, range_() * (CASTLE_COVER if inner else 1.0)); var best: Variant = front; var bv := -1.0
+	for i in mini(LOB_LOOKS, all.size()) + 1:
+		var e: Variant = front if i == 0 else all[randi() % all.size()]
+		if KsU.g(e, &"kite", false) or KsU.g(e, &"untargetable", false) or at_castle(e) != inner or (i > 0 and not in_range(e)): continue
+		var v := 0.0
+		for o in C.near(e.x, e.z, r):
+			if o is Foe:
+				var q: Foe = o
+				if not q.kite: v += minf(q.hp + q.plates, dmg)
+			else: v += dmg
+		if v > bv: bv = v; best = e
+	_lob = best
+	return best
 
 func update_matrices() -> void:
 	if model.is_empty(): return
@@ -837,17 +917,18 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			if model.out.muzzles.size() < 2: muzzle_fx(pr)
 			_sfx("shot" if pr == "bullet" else "bow" if pr == "arrow" or pr == "bolt" else "ballista" if pr == "spear" else "fireball" if pr == "fireball" else "voidcast" if pr == "void" else "bloodcast" if pr == "blood" else "cast")
 		"shell":
+			_lob = null
 			var shots := 2 if fx.get("twin") else 1
 			for k in shots:
 				var a: Variant = _v(pt) if pt != null else null
 				if a == null:
 					if t == null: return false
-					a = C.lead(t, muzzle_x, muzzle_y, muzzle_z, float(st.speed) * 0.8); a.y -= KsU.center(t)
+					a = shell_lead(t); a.y -= KsU.center(t)
 				var off := 1.6 if k and bore_dir() == null else 0.0
 				if k and not off and model.out.muzzles.size() > 1: muzzle_fx(str(st.proj)); next_muzzle()
 				var gx: float = a.x + ((randf() - 0.5) * 2 * off if k else 0.0); var gz: float = a.z + ((randf() - 0.5) * 2 * off if k else 0.0)
 				C.fire({"kind": st.proj, "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": gx, "ty": KsU.ground_y(gx, gz), "tz": gz, "speed": float(st.speed), "arc": float(st.get("arc", 1)), "tmin": shell_tmin(st), "shell": true, "ground": st.get("ground", false), "dir": bore_dir(),
-					"dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": float(st.splash) * (1.15 if manual else 1.0), "st": st, "fx": fx, "cluster": st.get("cluster"), "trail": "smoke" if st.proj == "bomb" else null, "spin_v": 6.0 if st.proj == "bomb" else 0.0})
+					"dmg": dmg, "dtype": st.get("dtype", "blast"), "src": self, "splash": float(st.splash) * (1.15 if manual else 1.0), "st": st, "fx": fx, "cluster": st.get("cluster"), "spin_v": 6.0 if st.proj == "bomb" else 0.0, "scl": 1.9 if vow == "tentsui" else 1.0})   # (Heaven's Fall: one colossal bomb)
 			muzzle_fx(str(st.proj))
 			if possessed: KsU.shake(0.35)
 			_sfx("cannonBig" if st.proj == "bigshell" else "mortar" if st.proj == "bomb" else "cannon")
@@ -901,7 +982,7 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			var n := int(fx.get("multiRay", 1)); var aim_d := KsU.hyp(ap.x - muzzle_x, ap.z - muzzle_z)
 			for i in n:
 				var a := base + (i - (n - 1) / 2.0) * 0.32
-				var hits: Variant = C.ray(self, muzzle_x, muzzle_y, muzzle_z, sin(a), cos(a), range_() + 4, 0.7, dmg, st.get("dtype", "magic"), st, fx, st.get("rayCol", [3.4, 3, 2]), {"y": ap.y, "d": aim_d, "rings": 0.45 + 0.2 * (level - 3) if level >= 3 else 0.0})
+				var hits: Variant = C.ray(self, muzzle_x, muzzle_y, muzzle_z, sin(a), cos(a), range_() + 4, 0.7, dmg, st.get("dtype", "magic"), st, fx, st.get("rayCol", [3.4, 3, 2]), {"y": ap.y, "d": aim_d, "rings": 0.45 + 0.2 * (level - 3) if level >= 3 else 0.3})
 				for e in hits:
 					KsU.s(e, &"reveal_t", maxf(KsU.f(e, &"reveal_t"), 4))
 					if fx.get("rayStun"): C.stun(e, fx.rayStun)
@@ -944,10 +1025,14 @@ func shoot(kind: String, a: Vector3, speed: float, dmg: float, o: Dictionary = {
 			else: KsHitFx.fizzle(kind, p.x, p.y, p.z))
 	return p
 
+var _re_t: Variant = null; var _re_at := -9.0
 func launch_rocket(t: Variant, pt: Variant) -> void:
 	var dmg := float(st.dmg) * dmg_mul()
 	if t == null and pt == null: t = acquire(); if t == null: return
-	if t != null and not KsU.alive(t): t = acquire()
+	if t != null and not KsU.alive(t):   # its foe is gone: the rack's next ones follow it to the new one (a search for every rocket was a third of a salvo's cost)
+		var now := KsU.combat().sim_t as float
+		if not KsU.alive(_re_t) or now - _re_at > 0.15 or now < _re_at: _re_t = acquire(); _re_at = now
+		t = _re_t
 	if t == null and pt == null: return
 	var a: Vector3 = _v(pt) if pt != null else KsU.combat().aim_at(t)
 	var p: Object = KsU.combat().fire({"kind": "rocket", "x": muzzle_x, "y": muzzle_y, "z": muzzle_z, "tx": a.x + (randf() - 0.5) * 2, "ty": a.y + 2 + randf() * 2, "tz": a.z + (randf() - 0.5) * 2, "target": t,
@@ -1008,11 +1093,14 @@ func _sfx(name: String) -> void:
 	KsU.call_sys("Music", &"fire", [self])
 	KsU.emit("towerFire", self, name)
 	var tw := KsU.node("Towers")
-	if not possessed and tw and not tw.hears(self): return   # batch 37: only the nearest few towers (inside a tower: only that one)
-	var o := {"x": x, "z": z, "tower": self, "possessed": possessed}
+	var far: bool = not possessed and tw != null and not tw.hears(self)   # batch 37: in full only the nearest few towers (inside a tower: only that one); the rest from afar (KsField)
+	if far and KsU.node("Battle").attract: return
+	var o := {"x": x, "z": z, "tower": self, "possessed": possessed, "far": far}
 	var S := KsU.node("Sfx")
 	if S and S.has_method(&"rip_feed") and S.rip_feed(self, name, o): return
+	if far and S and not S.far_room(): return
 	KsU.sfx(name, o)
+	if far: return
 	# batch 9: higher tiers, vows and TITAN form add weight under the shot (a sub thump, the vow's element, a gold blare)
 	var now: float = KsU.combat().sim_t
 	if (level >= 3 or vpw() >= 6) and layer_t <= now:
@@ -1114,15 +1202,13 @@ func update_beam(dt: float, manual: bool) -> void:
 			if bi == 0: ep = barrel_pt(d0); Fb = barrel_pt(minf(2.5, d0 * 0.3))
 			else: a = Fb; KsU.fx(&"glow", [Fb.x, Fb.y, Fb.z, 0.5, [4, 1.8, 0.4], 0.05])
 		if fx.get("lineBeam"):
-			KsU.combat().ray(self, a.x, a.y, a.z, ep.x - a.x, ep.z - a.z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - a.x, ep.z - a.z)})
+			KsU.combat().ray(self, a.x, a.y, a.z, ep.x - a.x, ep.z - a.z, range_() + 2, 0.6, dps * dt, "fire", null, null, [4, 2.4, 1], {"y": ep.y, "d": KsU.hyp(ep.x - a.x, ep.z - a.z), "hold": _beam_key(bi), "power": 0.5 + 0.7 * heat, "ttl": _beam_ttl(dt), "gun": self if bi == 0 else null})
 			if fx.get("stripPlates") and KsU.f(e, &"plates") > 0: KsU.s(e, &"plates", 0.0); KsU.call_sys("Enemies", &"break_plates", [e, self])
-			beam_fx(bi, a, ep, 0.25, heat, dt)   # batch 41: the line beam wears rings too
+			beam_fx(bi, a, ep, 0.25, heat, dt, false)   # (Combat.ray draws this one and its rings)
 		else:
 			KsU.combat().damage(e, dps * dt, "fire", self, {"dot": true, "shred": st.get("shred", 0)})
 			var w := (0.12 + 0.18 * (k / float(bm.max))) * (1 + 0.22 * sin(KsU.combat().sim_t * 31 + bi * 2.1))   # batch 41: the beam throbs
-			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w, [4, 1.8 + k * 0.2, 0.4], 0.03])
 			beam_fx(bi, a, ep, w, heat, dt)
-			KsU.fx(&"beam", [a.x, a.y, a.z, ep.x, ep.y, ep.z, w * 1.9, [1.3, 0.42, 0.06], 0.03])   # batch 47: a tight flame jacket
 		if randf() < dt * 30: KsU.fx(&"fire", [e.x, ep.y, e.z, 1, 0.5, 0.35])
 		_burn_t -= dt
 		if _burn_t <= 0 and bi == 0:   # where it burns: the plate cracks and spits
@@ -1138,20 +1224,22 @@ func update_beam(dt: float, manual: bool) -> void:
 	beam_sfx_t -= dt
 	if beam_sfx_t <= 0: beam_sfx_t = 0.5; _sfx("beam")
 
-## batch 41: every beam wears a steady TRAIN of burning rings racing down it, hotter, wider and faster the longer it has burned
-## (heat 0..1); the air along the beam catches in licks of flame (V6.2 beamFx)
+## batch 41: every beam wears burning rings, bigger and brighter the longer it has burned (heat 0..1); the air along it catches in licks
+## of flame (V6.2 beamFx). Beam and rings are held by FX.beams, which draws them where the gun points in every frame (Dec 26).
+func _beam_key(i: int) -> int: return get_instance_id() * 8 + i
+func _beam_ttl(dt: float) -> float: return maxf(0.05, dt * 1.7)   # until the next step has surely come
 var _burn_t := 0.0; var beam_sfx_t := 0.0; var _bfx := {}; var _bph := 0
-func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float) -> void:
+func beam_fx(i: int, a: Vector3, b: Vector3, w: float, heat: float, dt: float, draw := true) -> void:
 	heat = clampf(heat, 0, 1)
+	var F := KsU.node("FX")
+	if draw and F: F.beams.hold(_beam_key(i), a, b, [[w, [4, 1.85 + 0.5 * heat, 0.4]], [w * 1.9, [1.3, 0.42, 0.06]]], [2.9, 1.0 + 0.55 * heat, 0.18 + 0.25 * heat], 0.45 + 0.75 * heat, {"ttl": _beam_ttl(dt), "gun": self if i == 0 else null, "rings": 5 if int(fx.get("multiBeam", 1)) < 2 else 3 if i == 0 else 2})   # its heart and a tight flame jacket (batch 47)
 	var t: float = _bfx.get(i, 0.0) - dt
 	if t > 0: _bfx[i] = t; return
 	t += 0.055 - 0.018 * heat; _bfx[i] = maxf(0.0, t)
 	if i == 0 and (_bph & 1) == 0: muzzle_fx("beam", 1.0 + 0.4 * heat)   # the mouth it pours from
-	_bph += 1; var pulse := 0.78 + 0.44 * absf(sin(_bph * 0.83 + i))
-	var r := w * (0.75 + 0.25 * pulse); var bb := (0.8 + 0.35 * pulse) * (1 + 0.25 * heat)
-	KsU.fx(&"beam_ring", [a.x, a.y, a.z, b.x, b.y, b.z, r, [2.4 * bb, (0.75 + 0.55 * heat) * bb, (0.12 + 0.25 * heat) * bb], {"speed": 36 + 14 * heat, "grow": 0.0, "w": 0.024 + 0.014 * heat}])   # (they wind inside its flame jacket: any wider and they look like loose wire)
+	_bph += 1
 	if poss() or KsU.spend(0.5):   # embers shaken off along it
-		var F := KsU.node("FX"); var q := a.lerp(b, 0.05 + randf() * 0.7); var bd := (b - a).normalized() * 5.0
+		var q := a.lerp(b, 0.05 + randf() * 0.7); var bd := (b - a).normalized() * 5.0
 		if F: F.spk.add(q.x, q.y, q.z, bd.x + (randf() - 0.5) * 3.0, bd.y + randf() * 2.2, bd.z + (randf() - 0.5) * 3.0, 0.5 + randf() * 0.4, 0.085, 0.03, [4.2, 1.9, 0.5], 1, [2.6, 0.5, 0.08], 3.0, 1.6, 0.04)
 	if randf() < 0.3 + 0.3 * heat:
 		var s := 0.15 + randf() * 0.8; var p := a.lerp(b, s)
@@ -1201,8 +1289,6 @@ func hunter_beams(dt: float, n: int, prim: Variant, manual: bool) -> void:
 		for c in C.near(h.p.x, h.p.z, 1.1):
 			if c != e and KsU.alive(c) and not KsU.g(c, &"kite", false): C.damage(c, dps * dt * 0.3, "fire", self, {"dot": true})
 		var bw: float = (0.1 + 0.15 * (k / float(bm.max))) * (1 + 0.25 * sin(T * 29 + i * 2.3)) * (0.4 + 0.6 * h.on)
-		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw, [4, 1.8 + k * 0.2, 0.4], 0.03])
-		KsU.fx(&"beam", [o.x, o.y, o.z, h.p.x, h.p.y, h.p.z, bw * 1.9, [1.3, 0.42, 0.06], 0.03])
 		KsU.fx(&"glow", [o.x, o.y, o.z, 0.35, [4, 1.8, 0.4], 0.05])
 		beam_fx(i, o, h.p, bw, (k - 1) / maxf(0.01, float(bm.max) - 1), dt)
 		if absf(h.p.y - KsU.ground_y(h.p.x, h.p.z)) < 1.6: KsU.gnd(&"beam", [self, h.p.x, h.p.z, dt, [4, 1.9, 0.45], KsU.gpow(self), {"dps": dps * 0.15}])
@@ -1237,7 +1323,8 @@ func reflect(from: Variant, dmg: float) -> void:
 		if nx.is_empty(): break
 		var e: Variant = nx[0]
 		d *= float(R0.mult)
-		KsU.fx(&"beam", [cur.x, cur.y + KsU.center(cur), cur.z, e.x, e.y + KsU.center(e), e.z, 0.14, [2.6, 0.5, 3.6], 0.14])
+		KsU.fx(&"beam", [cur.x, cur.y + KsU.center(cur), cur.z, e.x, e.y + KsU.center(e), e.z, 0.14, [2.6, 0.5, 3.6], 0.24])
+		KsU.fx(&"ring_train", [cur.x, cur.y + KsU.center(cur), cur.z, e.x, e.y + KsU.center(e), e.z, 0.3, [2.2, 0.5, 3.0], 0.24])
 		C.damage(e, d, "magic", self)
 		hit[e] = true; cur = e
 
@@ -1452,7 +1539,7 @@ func update_streams(dt: float, manual: bool) -> void:
 			if tg == null:
 				var ex := {}
 				for s in stream_t: if s != null: ex[s] = true
-				tg = KsU.combat().find(x, z, range_(), "close" if i % 2 else mode, {"detect": st.get("detect", false), "exclude": ex, "aim": self})
+				tg = KsU.combat().find(x, z, range_(), "close" if i % 2 else mode, {"detect": st.get("detect", false), "exclude": ex, "aim": self, "lay": _lay()})
 				if tg == null: tg = target
 			if tg == null: continue
 			stream_t[i] = tg
@@ -1556,6 +1643,14 @@ func see_through(on: bool) -> void:
 	if mods_spin and mods != null and is_instance_valid(mods): mods.visible = not on
 	var m: Variant = model.get("mat")
 	if m and m.shader in [SHADER, INSIDE]: m.shader = INSIDE if on else SHADER
+	_fires(not on)
+
+func _fires(on: bool) -> void:
+	for f in model.get("fires", []): if is_instance_valid(f): f.visible = on
+	# and those of the spires round its foot: with the iron cut away near the crosshair, their flames were left hanging there
+	for g: Variant in [mods, mods2]:
+		if is_instance_valid(g):
+			for c in g.get_children(): if str(c.name).begins_with("fire"): c.visible = on
 
 ## dissolved by k, because the captain stands behind it (Captain._see_past); 0 = whole again; -1 = Possess has it now
 func ghost(k: float) -> void:
@@ -1563,10 +1658,27 @@ func ghost(k: float) -> void:
 	if not m or not m.shader in [SHADER, INSIDE]: return
 	if k > 0.0:
 		if m.shader != INSIDE: m.shader = INSIDE; m.set_shader_parameter("clear_r", 0.001)
-		m.set_shader_parameter("fade", k)
+		m.set_shader_parameter("fade", k); _fires(k < 0.3)
 	else:
 		m.set_shader_parameter("clear_r", 0.1); m.set_shader_parameter("fade", 0.0)
-		if k == 0.0: m.shader = SHADER
+		if k == 0.0: m.shader = SHADER; _fires(true)
+
+## its own menu is open (Cam.show_menu): it stands whole on the screen, whoever is in it or behind it; false: as before again
+func show_whole(on: bool) -> void:
+	var m: Variant = model.get("mat"); var inside: bool = possessed and (branch != "A" or remote)
+	if on:
+		if (m and m.shader == INSIDE) or inside: see_through(false)
+	elif inside and m and m.shader == SHADER: see_through(true)
+
+var _tall := [null, 0.0]
+## how high its highest part stands (m): guns and flags rise well above topY
+func tall() -> float:
+	if model.is_empty() or not is_instance_valid(model.root): return 8.0
+	if _tall[0] != model.root:
+		var h := float(model.get("topY", 8.0))
+		for mi: MeshInstance3D in (model.root as Node3D).find_children("*", "MeshInstance3D", true, false): h = maxf(h, (mi.global_transform * mi.get_aabb()).end.y - y)
+		_tall = [model.root, h]
+	return _tall[1]
 
 var _reach := [null, 0.0]
 ## how far its walls and roofs stand out from its middle (m)

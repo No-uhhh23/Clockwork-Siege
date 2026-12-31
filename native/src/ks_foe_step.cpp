@@ -89,6 +89,7 @@ void KsFoeStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("grid_build", "mv"), &KsFoeStep::grid_build);
 	ClassDB::bind_method(D_METHOD("in_radius", "x", "z", "r"), &KsFoeStep::in_radius);
 	ClassDB::bind_method(D_METHOD("firsts", "x", "z", "rng", "k", "detect", "exclude"), &KsFoeStep::firsts);
+	ClassDB::bind_method(D_METHOD("nearest_n", "x", "z", "r", "n", "exclude", "detect"), &KsFoeStep::nearest_n);
 	ClassDB::bind_method(D_METHOD("find", "x", "z", "rng", "mode", "opts"), &KsFoeStep::find);
 	ClassDB::bind_method(D_METHOD("render_units", "list", "kinds", "view", "lod_k", "cam_on", "held", "now", "cap_unit", "sword_sc", "gait", "units"), &KsFoeStep::render_units);
 	ClassDB::bind_method(D_METHOD("render", "list", "kinds", "view", "lod_k", "cam_on", "bosses_draw", "enemies"), &KsFoeStep::render);
@@ -97,7 +98,7 @@ void KsFoeStep::_bind_methods() {
 
 void KsFoeStep::pass2(const Array &mv, double dt, Object *C, Object *world) {
 	if (!sn) sn = new SN();
-	World W; W.load(world);
+	World W; W.load(world); gw = W;
 	std::unordered_map<Object *, Path> paths;
 	bool cap_on = b(C, sn->cap_on);
 	double Ccx = f(C, sn->cx), Ccz = f(C, sn->cz), Cheat = f(C, sn->heat); bool Cfull = b(C, sn->full);
@@ -726,26 +727,28 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 	double cx = view->get(R.cx), sx = view->get(R.sx), cyy = view->get(R.cy), syy = view->get(R.sy);
 	std::vector<SlotW> sw;                         // every slot taken this frame
 	std::unordered_map<uint64_t, int> sw_at;      // Slot instance id -> sw index
-	String last_id; bool first = true;
-	Array slots; int tiers = 1; double reach = 1.0, k2 = 2.0; bool have = false;
-	int sidx[6] = { -1, -1, -1, -1, -1, -1 };     // this kind's slots in sw
+	// what a kind's horde mesh says, asked once a frame each: a mixed horde changes kind at nearly every foe
+	struct Kd { bool have = false; double reach = 1.0, k2 = 2.0; int tiers = 1; Array slots; int sidx[6] = { -1, -1, -1, -1, -1, -1 }; };
+	std::unordered_map<uint32_t, Kd> kd;
+	String last_id; Kd *q = nullptr;
 	int count = list.size();
 	for (int li = 0; li < count; li++) {
 		Object *e = list[li]; cur(e);
 		if (!b(e, R.alive) || (bosses_draw && b(e, R.boss))) continue;
 		String id = gv(e, R.id);
-		if (first || id != last_id) {
-			first = false; last_id = id; have = false;
-			Variant k0 = kinds.get(id, Variant());
+		if (!q || id != last_id) {
+			last_id = id;
+			auto kt = kd.try_emplace(id.hash());
+			q = &kt.first->second;
+			Variant k0 = kt.second ? kinds.get(id, Variant()) : Variant();
 			if (k0.get_type() == Variant::DICTIONARY && !Dictionary(k0).is_empty()) {
 				Object *H = Dictionary(k0).get(String("H"), Variant());   // k0.H (String keys)
-				if (H) {
-					have = true; reach = H->get(R.rad); tiers = H->get(R.tiers); k2 = H->get(R.k2); slots = H->get(R.slots);
-					for (int i = 0; i < 6; i++) sidx[i] = -1;
-				}
+				if (H) { q->have = true; q->reach = H->get(R.rad); q->tiers = H->get(R.tiers); q->k2 = H->get(R.k2); q->slots = H->get(R.slots); }
 			}
 		}
-		if (!have) continue;
+		if (!q->have) continue;
+		const double reach = q->reach, k2 = q->k2; const int tiers = q->tiers;
+		Array &slots = q->slots; int *sidx = q->sidx;
 		double ex = f(e, R.x), ey = f(e, R.y), ez = f(e, R.z), esc = f(e, R.scale);
 		int off = 0;
 		Vector3 rel = Vector3(ex, ey, ez) - cp0;
@@ -955,9 +958,9 @@ void KsFoeStep::render_units(const Array &list, const Dictionary &kinds, Object 
 // order, so every query returns the same foes in the same order as the GDScript grid.
 namespace {
 struct QN {
-	KsKey alive{ "alive" }, x{ "x" }, z{ "z" }, _rad{ "_rad" }, untargetable{ "untargetable" }, smoke{ "smoke" }, reveal_t{ "reveal_t" },
+	KsKey alive{ "alive" }, x{ "x" }, y{ "y" }, z{ "z" }, _rad{ "_rad" }, untargetable{ "untargetable" }, smoke{ "smoke" }, reveal_t{ "reveal_t" },
 			kite{ "kite" }, past_outer{ "past_outer" }, at_wall{ "at_wall" }, outer_sec{ "outer_sec" }, path{ "path" }, L{ "L" }, s{ "s" },
-			hp{ "hp" }, plates{ "plates" }, boss{ "boss" }, def{ "def" }, has{ "has" }, can_aim{ "can_aim" };
+			hp{ "hp" }, plates{ "plates" }, boss{ "boss" }, def{ "def" }, has{ "has" }, can_aim{ "can_aim" }, scale{ "scale" };
 	String detect{ "detect" }, ground{ "ground" }, exclude{ "exclude" }, min_r{ "min_r" }, inner{ "inner" }, aim{ "aim" },
 			totalHp{ "totalHp" }, hp_s{ "hp" }, first{ "first" }, last{ "last" }, strong{ "strong" };
 };
@@ -1059,6 +1062,30 @@ Array KsFoeStep::firsts(double x, double z, double rng, int k, bool detect, cons
 	return out;
 }
 
+// Enemies.nearest_n: a lightning's next jump, a bloom's next foe. exclude: a dictionary or an array of foes, or null
+Array KsFoeStep::nearest_n(double x, double z, double r, int n, const Variant &exclude, bool detect) {
+	if (!qn) qn = new QN();
+	const QN &Q = *qn;
+	std::vector<int> ks;
+	cand(x, z, r, ks);
+	const bool dict = exclude.get_type() == Variant::DICTIONARY, arr = exclude.get_type() == Variant::ARRAY;
+	const Dictionary xd = dict ? Dictionary(exclude) : Dictionary(); const Array xa = arr ? Array(exclude) : Array();
+	std::vector<std::pair<double, int>> v;
+	v.reserve(ks.size());
+	for (int i = 0; i < (int)ks.size(); i++) {
+		const int k = ks[i];
+		if (kb(k, Q.untargetable) || (!detect && kb(k, Q.smoke) && kf(k, Q.reveal_t) <= 0.0)) continue;
+		if (dict ? xd.has(g_keep[k]) : arr && xa.has(g_keep[k])) continue;
+		const double dx = kf(k, Q.x) - x, dz = kf(k, Q.z) - z;
+		v.emplace_back(dx * dx + dz * dz, i);   // (a tie goes to the earlier one)
+	}
+	const int m = std::max(0, std::min(n, (int)v.size()));
+	std::partial_sort(v.begin(), v.begin() + m, v.end());
+	Array out;
+	for (int i = 0; i < m; i++) out.append(g_keep[ks[v[i].second]]);
+	return out;
+}
+
 Variant KsFoeStep::find(double x, double z, double rng, const String &mode, const Dictionary &opts) {
 	if (!qn) qn = new QN();
 	const QN &Q = *qn;
@@ -1069,7 +1096,11 @@ Variant KsFoeStep::find(double x, double z, double rng, const String &mode, cons
 	Variant aimv = opts.get(Q.aim, Variant());
 	Object *aim = aimv.get_type() == Variant::OBJECT ? (Object *)aimv : nullptr;
 	if (aim && !aim->has_method(Q.can_aim)) aim = nullptr;
+	Variant lv = opts.get(String("lay"), Variant());
+	lay = PackedFloat64Array();
+	if (gw.w && lv.get_type() == Variant::PACKED_FLOAT64_ARRAY) lay = lv;
 	int k = best(x, z, rng, mode_of(mode), detect, ground_only, exclude, min_r, inner, aim);
+	lay = PackedFloat64Array();
 	return k < 0 ? Variant() : g_keep[k];
 }
 
@@ -1091,10 +1122,33 @@ double KsFoeStep::road(int k) {
 	return it->second;
 }
 
+// Tower._lays: can the mount be laid on foe k? L = Tower._lay(). A cannon whose foes are all under its barrel asked it of every one of them
+bool KsFoeStep::lays(int k, const double *L) {
+	if (L[8] >= 3) return true;
+	const double ax = float(kf(k, qn->x)), az = float(kf(k, qn->z)), ay = float(kf(k, qn->y) + def_ctr(k) * kf(k, qn->scale));
+	const double dx = ax - L[0], dz = az - L[1], dh = std::max(0.01, std::sqrt(dx * dx + dz * dz)), b = std::atan2(dx, dz), ex = L[2], ey = L[3];
+	const double yw = dh > std::abs(ex) + 0.05 ? b - std::asin(ex / dh) : b;
+	const double u = dh * std::cos(yw - b) - L[4];
+	if (!(u > 0.05)) return false;
+	if (L[8] == 2) return true;
+	const double py = L[7]; double pt = 0.0;
+	if (L[8] == 1) {
+		const double gy = gw.ground_y(ax, az), dy = gy - py, pm = L[12];
+		double T = std::max(L[9], u / L[10]) * L[11];   // Tower.shell_t
+		if (!std::isnan(pm) && pm < 0.5) { const double q = (u * std::tan(0.03 - pm) - dy) / 9; if (q > T * T) T = std::sqrt(q); }
+		pt = -std::atan2((gy - py + 9 * T * T) / T, u / T);
+	} else {
+		const double w = ay - py, R = std::sqrt(u * u + w * w);
+		pt = (R > std::abs(ey) + 0.05 ? std::asin(ey / R) : 0.0) - std::atan2(w, u);
+	}
+	return pt >= L[5] - 0.02 && pt <= L[6] + 0.02;
+}
+
 int KsFoeStep::best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim) {
 	if (!qn) qn = new QN();
 	const QN &Q = *qn;
 	const bool ex_on = exclude.get_type() != Variant::NIL;
+	const double *LP = lay.size() >= 13 ? lay.ptr() : nullptr;
 	std::vector<int> ks;
 	cand(x, z, rng, ks);
 	int bk = -1; double bv = -INFINITY;
@@ -1117,7 +1171,7 @@ int KsFoeStep::best(double x, double z, double rng, int md, bool detect, bool gr
 		if (ground_only && kb(k, Q.kite)) continue;
 		if (ex_on && (exclude.get_type() == Variant::DICTIONARY ? Dictionary(exclude).has(g_keep[k]) : Variant(exclude).call(Q.has, g_keep[k]).booleanize())) continue;
 		if (min_r > 0.0) { double ex = kf(k, Q.x) - x, ez = kf(k, Q.z) - z; if (ex * ex + ez * ez < min_r * min_r) continue; }
-		if (aim == nullptr || aim->call(Q.can_aim, g_keep[k]).booleanize()) { bv = val; bk = k; }
+		if (aim == nullptr || (LP ? lays(k, LP) : aim->call(Q.can_aim, g_keep[k]).booleanize())) { bv = val; bk = k; }
 	}
 	return bk;
 }

@@ -13,9 +13,9 @@ extends Node
 
 const HEADSHOT_K := 2.0
 const G_SHELL := 18.0
-## V6.2 PROJ_GLOW: the glow sprite riding each projectile kind [size, colour] (drawn with FX.imm_add, not for model looks)
-const PROJ_GLOW := {"pelota": [0.25, [1.2, 1.1, 0.9]], "orb": [0.5, [0.6, 2.2, 1.8]], "fireball": [0.4, [1.5, 0.75, 0.22]], "bullet": [0.32, [2.6, 1.8, 0.8]],
-	"pellet": [0.22, [2.6, 1.5, 0.5]], "talisman": [0.4, [2.2, 0.6, 0.4]], "void": [0.6, [1.8, 0.4, 3.4]], "blood": [0.45, [3.4, 0.2, 0.3]], "shard": [0.25, [1.2, 2.6, 3.4]],
+## V6.2 PROJ_GLOW: the glow sprite riding each projectile kind [size, colour] (drawn with FX.imm_add, not for model looks; the balls of KsBall glow by themselves)
+const PROJ_GLOW := {"pelota": [0.25, [1.2, 1.1, 0.9]], "bullet": [0.32, [2.6, 1.8, 0.8]],
+	"pellet": [0.22, [2.6, 1.5, 0.5]], "talisman": [0.4, [2.2, 0.6, 0.4]], "shard": [0.25, [1.2, 2.6, 3.4]],
 	"shardFrost": [0.28, [1.6, 2.8, 3.6]], "shardObs": [0.22, [2.6, 0.3, 0.2]], "shardStar": [0.3, [3.4, 3, 1.4]], "rocket": [0.5, [3, 1.4, 0.4]], "krocket": [1.4, [4, 1.8, 0.5]],
 	"bomb": [0.3, [2.4, 1.2, 0.3]], "bigshell": [0.3, [1.5, 0.8, 0.3]]}
 
@@ -66,6 +66,7 @@ func _ready() -> void:
 		var mt := KsData.model_meta("projectiles", k)
 		if mt.has("cap"): cap = int(mt.cap)
 		_mm[k] = {"cap": cap, "mmi": null}
+	_mm["zapball"] = {"cap": 300, "mmi": null}   # (drawn by KsBall's shader: it has no model)
 
 func _process(delta: float) -> void:
 	if auto_tick: update(delta)
@@ -120,7 +121,7 @@ func find(x: float, z: float, r: float, mode: String, opts: Dictionary = {}) -> 
 func clear() -> void:
 	bigs.clear(); big_r = 0.0
 	for p in projs: pool.append(p)
-	projs.clear(); zones.clear(); hooks.clear(); _timers.clear(); _chain.clear()
+	projs.clear(); zones.clear(); hooks.clear(); _timers.clear(); _chain.clear(); _hops.clear()
 	CombatLines.clear()
 	for k in _mm: if _mm[k].mmi: (_mm[k].mmi as MultiMeshInstance3D).multimesh.visible_instance_count = 0
 
@@ -217,7 +218,15 @@ func track_bigs() -> void:
 # ---------- projectile spawn ----------
 func new_proj() -> Object: return ClassDB.instantiate(&"KsProj") if ClassDB.class_exists(&"KsProj") else Proj.new()
 
+## a cannon's round without a trail of its own burns its way there (_trail); the rifled great shell turns as it flies
+const SHELL_TRAIL := {"shell": "hot_shell", "bigshell": "hot_bigshell", "bomb": "hot_bomb"}
+
 func fire(o: Dictionary) -> Object:
+	if o.get("trail") == null and o.get("shell", false) and SHELL_TRAIL.has(o.get("kind")):
+		o.trail = SHELL_TRAIL[o.kind]
+		if o.kind == "bigshell" and not o.get("spin_v"): o.spin_v = 9.0
+	if o.get("trail") is String and (o.trail == "rocket" or o.trail == "smoke") and (o.get("manual", false) or (o.get("src") is Object and o.src.get("possessed"))):
+		o.trail = "own_" + o.trail   # what he fires himself: smoke that starts as a fine point (_trail; KsFx draws the plain kinds)
 	if native_on and _nat_shots():
 		var q: Object = _ns.fire(o)   # null: one of the rarer kinds
 		if q: return q
@@ -303,6 +312,10 @@ func lead(e: Variant, ox: float, oy: float, oz: float, speed: float) -> Vector3:
 	if e is Foe and e.path != null:   # the same sums, read straight from a real foe (every aiming tower, every step)
 		var q: Foe = e; var tt := sqrt((q.x - ox) * (q.x - ox) + (q.z - oz) * (q.z - oz)) / speed
 		if q.blocker or q.stun_t > 0: tt = 0
+		if q.em_t < q.em_d or q.at_wall:   # off the road (thrown, burst out of another, hunting him) or held by the wall: where it really is, not where the road would have it
+			var a0 := aim_at(q)
+			if Game.swarm and tt > 0.0 and Game.swarm.hunters.has(q): var dr: Vector2 = Game.swarm.drift(q, tt); a0.x += dr.x; a0.z += dr.y   # (a hunter runs: ahead of it)
+			return a0
 		var ps: GamePath.Out = _path_out()
 		q.path.at(q.s + float(q.def.get("speed", 0.0)) * q.spd_mul * q.slow_mul * (2.6 if q.burst_t > 0 else 1.0) * tt * 0.95, q.lane, ps)
 		var v := Vector3(ps.x, ps.y, ps.z); var h: float = q.y if q.kite else v.y
@@ -335,8 +348,8 @@ func _path_out() -> Variant:
 	return _po
 
 func update(dt: float) -> void:
-	sim_t += dt
-	_chain_step()
+	sim_t += dt; _dt = dt
+	_chain_step(); _hop_step(dt)
 	if _timers.size():
 		var due: Array = []; var keep: Array = []
 		for tm in _timers:
@@ -443,7 +456,8 @@ const SIGHT_STEP := 12.0   # metres of ground looked at in one go
 ## his shots' next step against the bodies near it, nearest first (before the common step, which skips a foe already struck)
 func hand_sweep(dt: float) -> void:
 	var mine: Array = []; var box := AABB()
-	for p in projs:
+	var ns := _shots_nat()
+	for p in (projs if ns == null else ns.manuals()):   # (only his own: hundreds of others may be in the air)
 		if not p.manual or not p.alive or p.stuck_t > 0 or p.life <= dt or p.top_attack: continue
 		if p.shell and not p.fx.get("rocketBoom", false): continue   # a rocket bursts on what it meets; lobbed shells come down where they were sent
 		var o := Vector3(p.x, p.y, p.z); var v := Vector3(p.vx, p.vy - 0.5 * p.grav * dt, p.vz) * dt
@@ -632,7 +646,15 @@ func _rock_step(p: Object, ox: float, oy: float, oz: float) -> bool:
 	return true
 
 func _tracer(p: Object, ox: float, oy: float, oz: float) -> void:
-	KsU.fx(&"tracer", [ox, oy, oz, p.x, p.y, p.z, p.tracer, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, 0.09, false])   # (one piece a step, end to end: tapered ones made a saw blade)
+	var F := KsU.node("FX")
+	if F == null: return
+	var off: float = F.now - sim_t   # the steps' own times on FX's clock, exactly a step apart, so the pieces' ends meet in one smooth tail
+	if F.now != _tr_now:   # (looked at once a frame: at x3 several steps fall in one)
+		_tr_now = F.now
+		if absf(off - _tr_off) > maxf(0.04, _dt * 1.5): _tr_off = off
+	var a := Vector3(ox, oy, oz); var b := Vector3(p.x, p.y, p.z)
+	F.rib.trail(a, b, 0.06 if p.kind == "bullet" or p.kind == "pellet" else 0.045, p.tracer, 0.11, _dt, maxf(0.0, p.ttl - _dt) * p.speed, _tr_off - off)
+var _tr_off := 0.0; var _tr_now := -1.0; var _dt := 1.0 / 60
 
 ## one big foe near the step (already within reach + big_r): its hull, then the hit. false once the shot is spent
 func _big_try(p: Object, e: Variant, bx: float, bz: float, reach: float, ox: float, oy: float, oz: float, sy: float) -> bool:
@@ -656,21 +678,41 @@ func _rock_hit(x: float, y: float, z: float) -> bool:
 		if dx * dx + dz * dz < r[2] * r[2] and y < float(r[3]): return true
 	return false
 
+## s flown since this shot's last puff (its own table: the native shots have no field for it)
+var _puff_at := {}
+func _since_puff(p: Object) -> float:
+	var i := p.get_instance_id(); var last: float = _puff_at.get(i, 0.0); _puff_at[i] = p.ttl
+	return p.ttl - last if last <= p.ttl else p.ttl   # (a shot out of the pool starts anew)
+
 ## V6.2's projectile trails (every 0.03 s)
 func _trail(p: Object) -> void:
 	var F: Variant = KsU.node("FX")
 	if F == null: return
+	var own: bool = p.manual and F.get("pri") != null
+	if own: F.pri += 1   # (what he fires himself: thinned out for speed, its smoke had holes)
 	match str(p.trail):
 		"fire":
 			var sz: float = 0.5 * p.scl
 			F.lick(p.x, p.y - sz * 0.3, p.z, sz, 0.22 + randf() * 0.1, 1, -p.vx * 0.15, -0.6, -p.vz * 0.15)
 			if randf() < 0.5: F.lick(p.x, p.y - sz * 0.3, p.z, sz * 0.7, 0.3, 0.8, -p.vx * 0.3, -0.6, -p.vz * 0.3)
+		"own_rocket", "own_smoke":
+			var rk: bool = p.trail == "own_rocket"; var far: float = p.ttl * p.speed; var gone := _since_puff(p)
+			var n := clampi(ceili(gone * p.speed / 0.3), 1, 8)   # puffs all along the way since the last turn: one line, without gaps
+			if rk: F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.35, 0.05, [4, 1.6, 0.4], 0.9)
+			for q in n:
+				var b := gone * q / n; var g := 0.15 + 0.85 * smoothstep(0.0, 9.0, far - b * p.speed)
+				F.alpha.add(p.x - p.vx * b, p.y - p.vy * b, p.z - p.vz * b, 0, 0.35, 0, (0.75 if rk else 0.85) * (0.4 + 0.6 * g), 0.18 * g, 0.62 * g, [0.55, 0.53, 0.5], 0.4, null, 0, 1, 0, randf() * 6, 1)
+		"hot_shell", "hot_bigshell", "hot_bomb": _shell_trail(F, p)
 		"smoke": F.alpha.add(p.x, p.y, p.z, 0, 0.4, 0, 0.8, 0.15, 0.6, [0.5, 0.48, 0.46], 0.35, null, 0, 1, 0, randf() * 6, 1)
 		"krocket":
 			var l := maxf(1e-6, KsU.hyp3(p.vx, p.vy, p.vz)); var bx: float = p.x - p.vx / l * 1.3; var by: float = p.y - p.vy / l * 1.3; var bz: float = p.z - p.vz / l * 1.3
 			F.add.add(bx, by, bz, -p.vx * 0.08, -p.vy * 0.08, -p.vz * 0.08, 0.16, 0.9, 0.2, [5, 2.2, 0.5], 1)
 			F.add.add(bx, by, bz, 0, 0, 0, 0.1, 0.5, 0.1, [6, 5, 3], 1)
-			F.alpha.add(bx, by, bz, (randf() - 0.5) * 0.8, 0.5, (randf() - 0.5) * 0.8, 1.6, 0.5, 1.9, [0.62, 0.6, 0.58], 0.42, null, 0, 1, 0, randf() * 6, 1)
+			var gone := _since_puff(p)
+			var n := clampi(ceili(gone * l / (0.5 if p.ttl < 0.2 else 0.8)), 1, 6)   # the smoke grows out of a fine point where it was fired, and that end is gone first
+			for q in n:
+				var b := gone * q / n; var g := 0.15 + 0.85 * smoothstep(0.0, 0.2, p.ttl - b)
+				F.alpha.add(bx - p.vx * b, by - p.vy * b, bz - p.vz * b, (randf() - 0.5) * 0.8 * g, 0.5, (randf() - 0.5) * 0.8 * g, 0.7 + 0.9 * g, 0.5 * g, 1.9 * g, [0.62, 0.6, 0.58], 0.42, null, 0, 1, 0, randf() * 6, 1)
 		"rocket":
 			F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.35, 0.05, [4, 1.6, 0.4], 0.9)
 			F.alpha.add(p.x, p.y, p.z, 0, 0.3, 0, 0.7, 0.12, 0.5, [0.55, 0.53, 0.5], 0.3, null, 0, 1, 0, randf() * 6, 1)
@@ -679,6 +721,29 @@ func _trail(p: Object) -> void:
 		"void": F.add.add(p.x, p.y, p.z, (randf() - 0.5) * 0.6, (randf() - 0.5) * 0.6, (randf() - 0.5) * 0.6, 0.35, 0.34, 0.04, [1.6, 0.35, 3], 0.7)
 		"blood": F.add.add(p.x, p.y, p.z, 0, -1.2, 0, 0.4, 0.16, 0.04, [3, 0.12, 0.15], 0.8)
 		"zap": F.add.add(p.x, p.y, p.z, 0, 0, 0, 0.2, 0.25, 0.05, [1, 2, 4], 0.8)
+	if own: F.pri -= 1
+
+## what a cannon's round leaves in the air: smoke still lit by the fire where it is born, embers falling out of it.
+## All of it begins as a fine point at the mouth, and that end is gone first. (The fire on the shell itself is part of its mesh: shell_fire.gdshader.)
+const _HOT_SMOKE := [2.6, 0.85, 0.16]; const _COLD_SMOKE := [0.3, 0.285, 0.27]; const _EMBER := [5.0, 2.4, 0.6]; const _EMBER_END := [2.4, 0.5, 0.08]
+func _shell_trail(F: Object, p: Object) -> void:
+	var gone := _since_puff(p); var at := Vector3(p.x, p.y, p.z); var v := Vector3(p.vx, p.vy, p.vz); var sp := maxf(1e-3, v.length()); var far: float = p.ttl * sp
+	var own: bool = p.manual or (p.src != null and p.src.get("possessed") == true)
+	var d2 := at.distance_squared_to(F._cam_pos())
+	if not own and (d2 > 8100.0 or not F.spend(1.0)): return
+	var big: float = p.scl * (1.0 if p.trail == "hot_bigshell" else 0.72)
+	if p.kind == "bomb": at += Basis.looking_at(-v / sp, Vector3.UP if absf(v.y) < 0.99 * sp else Vector3.RIGHT) * Vector3(-sin(p.spin_a), cos(p.spin_a), 0) * 0.47 * p.scl   # (from its fuse: a corkscrew)
+	else: at -= v / sp * 0.3 * p.scl
+	if own: F.pri += 1
+	var n := clampi(ceili(gone * sp / (0.26 * big)), 1, 6) if own else 2 if d2 < 1600.0 else 1   # (a surge has thirty in the air: fewer, larger puffs)
+	if not own: big *= 1.25
+	for q in n:
+		var b := gone * (q + randf() * 0.5) / n; var g := 0.12 + 0.88 * smoothstep(0.0, 4.5, far - b * sp); var o := at - v * b
+		F.alpha.add(o.x, o.y, o.z, v.x * 0.05 + (randf() - 0.5) * 0.5 * g, 0.35 + randf() * 0.3, v.z * 0.05 + (randf() - 0.5) * 0.5 * g, (0.45 + 0.6 * g) * (0.8 + 0.35 * randf()), 0.42 * g * big, (0.85 + 0.35 * randf()) * g * big, _HOT_SMOKE, 0.62, _COLD_SMOKE, 0, 1, 0, randf() * 6, 1)
+	if own or (d2 < 1600.0 and randf() < 0.5):
+		var e := v * 0.45 + Vector3(randf() - 0.5, randf() - 0.3, randf() - 0.5) * 4.0
+		F.spk.add(at.x, at.y, at.z, e.x, e.y, e.z, 0.35 + randf() * 0.35, 0.09 * big, 0.03, _EMBER, 1, _EMBER_END, 9.0, 1.4, 0.04)
+	if own: F.pri -= 1
 
 ## V6.2 `src && src.form ? Ground.pow(src) : d`
 func _gp(src: Variant, d: float) -> float:
@@ -947,22 +1012,31 @@ func _bloom(at: Vector3, rad: float, center: float, max_hp: float, t: Variant) -
 		if nx.size(): fire({"kind": "blood", "x": at.x, "y": at.y + 1.0, "z": at.z, "target": nx[0], "speed": 26.0, "homing": 10.0, "dmg": base * 2, "dtype": "magic", "src": t, "st": {"bleed": t.st.get("bleed")}, "trail": "blood", "range": 14.0})
 	KsU.sfx("bloom", {"x": at.x, "z": at.z})
 
+const ST_FX := ["burn", "slow", "bleed", "rot", "mark", "stun", "zap", "seal", "knock"]   # apply_effects' keys, in a tower's st and in its fx
+const FX_FX := ["burn", "poison", "exorcise", "charm"]
 ## p: a Proj or a dictionary with splash, dmg, dtype, src, st, fx, splash_frac, ground, kind
 func splash(p: Variant, x: float, y: float, z: float, direct: Variant) -> void:
 	var r := float(KsU.g(p, &"splash", 0.0)); var dmg := float(KsU.g(p, &"dmg", 0.0)) * float(KsU.g(p, &"splash_frac", 1.0))
 	var st: Dictionary = KsU.g(p, &"st", {}); var fxd: Dictionary = KsU.g(p, &"fx", {}); var src: Variant = KsU.g(p, &"src")
 	var dtype: String = KsU.g(p, &"dtype", "blast"); var gnd: bool = KsU.g(p, &"ground", false)
-	for e in near(x, z, r):
+	var more := false   # does it do anything but hurt? (what apply_effects and the knock below look for)
+	for k in ST_FX: if st.get(k): more = true; break
+	if not more and st.size():
+		for k in FX_FX: if fxd.get(k): more = true; break
+	if not more and KsNet.co == null and _ns and E and "_hurt" in E and E._hurt == _ns and src is Tower: _ns.splash_hurt(near(x, z, r), direct, x, z, r, dmg, dtype, src, st.get("shred", 0), gnd)
+	else: for e in near(x, z, r):
 		if e == direct or (gnd and KsU.g(e, &"kite", false)): continue
 		var f := 1 - 0.5 * (KsU.hyp(e.x - x, e.z - z) / (r + 0.01))
 		damage(e, dmg * f, dtype, src, {"shred": st.get("shred", 0)})
 		if st.size(): apply_effects(e, src, st, fxd, dtype)
 		if st.get("knock"): knock(e, float(st.knock) * f)
-	if fxd.get("quiet"):   # a plain ball or stone: a puff where it lands, no fireball
-		if KsU.spend(0.5): KsU.fx(&"smoke", [x, y, z, 2, 0.35, [0.6, 0.55, 0.48], 0.4, 0.45, 0.5])
+	if fxd.get("quiet"):   # a plain ball or stone: a puff where it lands, no fireball (a bullet's landing is KsHitFx's alone)
+		if KsU.g(p, &"kind", "") != "bullet" and KsU.spend(0.5): KsU.fx(&"smoke", [x, y, z, 2, 0.35, [0.6, 0.55, 0.48], 0.4, 0.45, 0.5])
 		return
 	var kind := "fire" if dtype == "fire" or fxd.get("fireBoom") else "void" if KsU.g(p, &"kind", "") == "void" else "magic" if dtype == "magic" else "blast"
-	KsU.fx(&"explosion", [x, y, z, r, kind]); KsU.call_sys("Ground", &"blast", [x, y, z, r, kind, src])
+	KsU.fx(&"explosion", [x, y, z, r, kind])
+	var F := KsU.node("FX")
+	KsU.call_sys("Ground", &"blast", [x, y, z, r, kind, src, F.blast_lv if F and "blast_lv" in F else 2])
 	KsU.sfx("boomBig" if r > 3 else "boom", {"x": x, "z": z, "r": r})
 	Bus.emit("blast", Vector3(x, y, z), r, kind)
 
@@ -1001,35 +1075,56 @@ func end_blast(p: Object) -> void:
 
 # ---------- instant attacks ----------
 ## chain lightning: first target e0, hop n times within r
-func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: float, dtype: String, st: Dictionary, fx: Dictionary, no_first_fx := false) -> int:
-	var hit := {}
-	var cur: Variant = e0
+## It leaps as it is drawn, 0.03 s a foe: each one is struck when the arc reaches it, and looks for the next from there. (Six kills in
+## one step were 5 ms of a frame. KsU.spread off: all at once.)
+const HOP_T := 0.03
+var _hops: Array[Dictionary] = []
+func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: float, dtype: String, st: Dictionary, fx: Dictionary, no_first_fx := false) -> void:
+	if e0 == null or n < 1: return
 	var from_tower: Variant = src is Object and "muzzle_x" in src
 	var px: float = src.muzzle_x if from_tower else e0.x; var py: float = src.muzzle_y if from_tower else e0.y + 3; var pz: float = src.muzzle_z if from_tower else e0.z
-	var d := dmg
 	# the arc crackles out of the emitter, then snaps onto the first foe and leaps on from there
 	var crackle: bool = from_tower and not no_first_fx and src.get("model") != null
 	var big: bool = crackle and (bool(src.get("possessed")) or KsU.f(src, &"over_t") > 0)
 	if crackle: KsU.fx(&"crackle", [px, py, pz, [1.6, 2.6, 4.2], 7 if big else 4, 2.8 if big else 1.8, 0.16 if big else 0.1])
-	for k in n:
-		if cur == null: break
-		hit[cur] = true
-		var cy: float = cur.y + float(KsU.dk(cur, "center", 0.6))
-		if not (no_first_fx and k == 0):
-			var a := [px, py, pz, cur.x, cy, cur.z]; var delay := 0.06 if k == 0 and big else k * 0.03
-			if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
-			else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.1, 0.16, 2 if k == 0 else 1])
-			if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
-		else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
-		damage(cur, d, dtype, src, {})
-		KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), from_tower and k < 3 and bool(src.get("possessed")), k == 0)
-		if st.size(): apply_effects(cur, src, st, fx, dtype)
-		if st.get("stunAll"): stun(cur, st.stunAll)
-		px = cur.x; py = cy; pz = cur.z
-		d *= falloff
-		var nx := nearest_n(cur.x, cur.z, r, 1, hit, true)
-		cur = nx[0] if nx.size() else null
-	return hit.size()
+	var q := {"src": src, "k": 0, "n": n, "d": dmg, "r": r, "fall": falloff, "dtype": dtype, "st": st, "fx": fx, "plain": no_first_fx, "tower": from_tower, "big": big, "hit": {}, "x": px, "y": py, "z": pz, "t": HOP_T}
+	_hop(q, e0)
+	if KsU.spread:
+		if n > 1: _hops.append(q)
+		return
+	while q.k < n and _hop_on(q): pass
+
+## the arc's next foe, from where it stands; none in reach: it ends
+func _hop_on(q: Dictionary) -> bool:
+	var nx := nearest_n(q.x, q.z, q.r, 1, q.hit, true)
+	if nx.is_empty(): return false
+	_hop(q, nx[0]); return true
+
+func _hop_step(dt: float) -> void:
+	if _hops.is_empty(): return
+	var L := _hops; _hops = []   # (a kill may set off another chain)
+	for q in L:
+		q.t -= dt
+		var on: bool = not (q.src is Object) or is_instance_valid(q.src)
+		while on and q.t <= 1e-6 and q.k < q.n: q.t += HOP_T; on = _hop_on(q)
+		if on and q.k < q.n: _hops.append(q)
+
+func _hop(q: Dictionary, cur: Variant) -> void:
+	var src: Variant = q.src; var k: int = q.k; var big: bool = q.big; var dtype: String = q.dtype; var st: Dictionary = q.st
+	q.hit[cur] = true; q.k = k + 1
+	var cy: float = cur.y + float(KsU.dk(cur, "center", 0.6))
+	if not (q.plain and k == 0):
+		var a := [q.x, q.y, q.z, cur.x, cy, cur.z]; var delay: float = 0.06 if k == 0 and big else 0.0 if KsU.spread else k * HOP_T
+		if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
+		else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.11, 0.16 if k == 0 else 0.18, 2 if k == 0 else 1])
+		if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
+	else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
+	var x: float = cur.x; var z: float = cur.z
+	damage(cur, q.d, dtype, src, {})
+	KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), q.tower and k < 3 and bool(src.get("possessed")), k == 0)
+	if st.size(): apply_effects(cur, src, st, q.fx, dtype)
+	if st.get("stunAll"): stun(cur, st.stunAll)
+	q.x = x; q.y = cy; q.z = z; q.d *= q.fall
 
 ## straight ray from (ax,ay,az) along (dx,dz), length L, width w: hits all foes along it (aim {y, d}: the slope; rail, rings, no_fx)
 func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L: float, w: float, dmg: float, dtype: String, st: Variant, fx: Variant, colr: Variant, aim: Dictionary = {}) -> Array:
@@ -1085,15 +1180,18 @@ func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float
 		var T := L + ext; ex = ax + dx * T; ey = ay + slope * T; ez = az + dz * T; fade = clampf((ext + L * 0.22) / T, 0.2, 0.55)
 	var ln := maxf(1e-6, KsU.hyp3(ex - ax, ey - ay, ez - az)); var fin := clampf(float(aim.fin) / ln, 0, 0.3) if aim.get("fin") else 0.0
 	var cm := func(m: float) -> Array: return [c[0] * m, c[1] * m, c[2] * m]
-	if aim.get("rail"):
+	if aim.has("hold"):   # a beam that burns on: one beam that follows its gun, not a new flash every step
+		var F := KsU.node("FX")
+		if F: F.beams.hold(aim.hold, Vector3(ax, ay, az), Vector3(ex, ey, ez), [[0.2, c], [0.36, cm.call(0.3)]], cm.call(0.75), float(aim.power), {"ttl": aim.ttl, "gun": aim.gun, "fade": fade, "fin": fin})
+	elif aim.get("rail"):
 		var k := float(aim.rail); var lk := 1.0 / sqrt(clampf(float(aim.get("rate", 1)), 1, 8))
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.03 * k, [1.05, 1.5, 2.2], 0.22 * lk, fade, fin])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.1 * k, cm.call(0.55), 0.3 * lk, fade, fin])
-		KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, k * 0.6, cm.call(0.6), 0.36 * lk])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.03 * k, [1.05, 1.5, 2.2], 0.22 * lk, fade, fin, 1.0])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.1 * k, cm.call(0.55), 0.34 * lk, fade, fin, 1.0])
+		KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, k * 0.6, cm.call(0.6), 0.34 * lk])
 	else:
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.18, c, 0.14, fade, fin])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.18, fade, fin])
-		if float(aim.get("rings", 0)) > 0: KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, float(aim.rings), c, 0.24])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.18, c, 0.14, fade, fin, 1.0])
+		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin, 1.0])
+		if float(aim.get("rings", 0)) > 0: KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, float(aim.rings), cm.call(0.8), 0.3])
 	if not air:
 		KsU.fx(&"light", [ex, ey + 0.4, ez, 4, c, 0.15]); KsU.fx(&"sparks", [ex, ey + 0.2, ez, 5, 4, c, 0.3, 0.06])
 		var soft: bool = not (src is Object and src.get("form") and src.get("st") is Dictionary and src.st.get("kind") == "ray")
@@ -1215,10 +1313,11 @@ func _mesh_for(k: String) -> Dictionary:
 	if not _mm.has(k): return {}
 	var M: Dictionary = _mm[k]
 	if M.mmi == null:
-		var ps := KsData.model("projectiles", k)
+		var ball: Array = KsBall.OF.get(k, [])   # balls of fire, lightning and so on live in a shader
+		var ps: PackedScene = KsData.model("projectiles", k) if ball.is_empty() else null
 		var src: Node = ps.instantiate() if ps else null
 		var mi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0] if src else null
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mi.mesh if mi else SphereMesh.new()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = KsBall.mesh(KsBall.mat(ball[0], ball[1], false)) if ball.size() else mi.mesh if mi else SphereMesh.new()
 		mm.instance_count = M.cap; mm.visible_instance_count = 0
 		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = "proj_" + k
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.extra_cull_margin = 16384
@@ -1226,8 +1325,22 @@ func _mesh_for(k: String) -> Dictionary:
 		if src: src.free()
 	return M
 
+## a rocket, bomb or shell he fires from the eye: a metre before it, it filled half the view. It leaves about as wide as the barrel's mouth and is
+## itself 6 m from the eye (set where it is drawn, so it is right between two steps too)
+var _leaving := []   # [shot, its own size, age, the muzzle]
+func leave_small(p: Object, from: Vector3) -> void: _leaving.append([p, float(p.scl), 0.0, from])
+func _leave_step() -> void:
+	for i in range(_leaving.size() - 1, -1, -1):
+		var q: Array = _leaving[i]; var p: Object = q[0]
+		if not is_instance_valid(p) or not p.alive or p.ttl < q[2]: _leaving.remove_at(i); continue   # (gone, or already another shot)
+		q[2] = p.ttl
+		var k := clampf((Vector3(p.x, p.y, p.z).distance_to(q[3]) + 0.9) / 6.0, 0.15, 1.0)
+		p.scl = q[1] * k
+		if k >= 1.0: _leaving.remove_at(i)
+
 func render() -> void:
 	if not is_inside_tree(): return
+	if not _leaving.is_empty(): _leave_step()
 	if _shots_nat() and KsU.node("FX") and KsU.node("FX").get("_nf"): _ns.draw(); return
 	for k in _mm: _mm[k].n = 0
 	var F: Variant = KsU.node("FX")

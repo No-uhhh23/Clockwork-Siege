@@ -38,7 +38,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); G.set_physics_process(false); B.between_t = 9999.0
 	if not C.alive(): C.spawn()
 	seed(7)
-	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "aside", "rivers", "land", "coins"]:
+	for n in ["rocks", "groves", "dash", "bridge", "pads", "towers", "wall", "edge", "ground", "jump", "knock", "foes", "crowd", "boss", "fling", "ring", "clicks", "thrown", "breach", "ledge", "mended", "cheek", "pocket", "aside", "rivers", "land", "coins"]:
 		if only.is_empty() or n in only:
 			print(n); call("t_" + n)
 	print("PHYSICS PASS" if fails == 0 else "PHYSICS FAIL (%d)" % fails)
@@ -390,6 +390,48 @@ func _dive(x: float, z: float, a: float, y := NAN) -> float:
 	for i in 14:
 		var p: float = C.y; C.step(1.0 / 30.0, 1.0 / 30.0); C.inp.move = Vector2(0, 1); w = maxf(w, absf(p - C.y))
 	return w
+
+func t_pocket() -> void:   # a ring of trees or boulders with no way out: he vaults out of it, on foot and as wide as an automaton; a nook he can walk out of holds him as before
+	E.clear(); C.arms.set_main(C, "blade", 0)
+	var N := 1000; var n := 0; var shut := 0; var free := {}; var seen := {}; var most := 0.0; var most_at := Vector2.ZERO; var bad := []
+	for i in N: for j in N:
+		var x := -150.0 + i * 0.3; var z := -150.0 + j * 0.3
+		if W.solids.near(x, z).size() < 2 or W.solids.push(x, z, 0.45, W.height_at(x, z)).length() < 0.02: free[Vector2i(i, j)] = 1
+	for c: Vector2i in free:
+		if seen.has(c): continue
+		var q: Array[Vector2i] = [c]; seen[c] = 1; var cells: Array[Vector2i] = []
+		while not q.is_empty():
+			var u: Vector2i = q.pop_back(); cells.append(u)
+			for k in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+				if free.has(u + k) and not seen.has(u + k): seen[u + k] = 1; q.append(u + k)
+		if cells.size() > 100: continue
+		var m: Vector2i = cells[cells.size() / 2]; var p0 := Vector2(-150 + m.x * 0.3, -150 + m.y * 0.3)
+		if p0.length() < 16.0 or p0.length() > 140.0: continue
+		n += 1
+		put(p0.x, p0.y, 0.0); step(6); var from := at()
+		for a in 4:   # (he tries every way in turn)
+			C.cam_yaw = a * TAU / 4.0
+			for i in 90:
+				var b := at(); C.inp.move = Vector2(0, 1); step(); if at().distance_to(b) > most: most = at().distance_to(b); most_at = b
+			if at().distance_to(from) > 2.0: break
+		C.inp.move = Vector2.ZERO; step(30)
+		if at().distance_to(from) < 1.5: shut += 1; bad.append("(%.1f, %.1f)" % [from.x, from.y])
+	print("  ", n, " pockets ", bad.slice(0, 6), " widest step at ", most_at)
+	ok(shut == 0 and most < 0.6, "he gets out of every place that is shut all round (%d of %d held him, %.2f m in a step at most)" % [shut, n, most])
+
+func t_cheek() -> void:   # in a breach's passage he runs along the wall's own thickness: its cheek stops him, it does not shove him out through the stone
+	E.clear(); C.arms.set_main(C, "blade", 0)
+	var Wl := root.get_node("Walls"); var n := 0; var stone := 0; var worst := 0.0
+	if Wl.segs.is_empty(): ok(false, "the castle has wall segments"); return
+	for k in 12:
+		var sg: Dictionary = Wl.segs[k % Wl.segs.size()]; var r: float = lerpf(Wl.wall_r() - 0.3, Cs.wall_r() - 0.2, (k % 6) / 5.0); var side := 1.0 if k < 6 else -1.0
+		sg.hole = true; put(cos(sg.a) * r, sin(sg.a) * r, 0.0); step(4); n += int(C.cap_in)
+		for i in 40:
+			C.cam_yaw = atan2(-sin(sg.a) * side, cos(sg.a) * side); C.inp.move = Vector2(0, 1)   # (along the wall)
+			var p := at(); C.step(1.0 / 30.0, 1.0 / 30.0); worst = maxf(worst, at().distance_to(p))
+			if not C.cap_in and at().length() < Cs.wall_r() - 0.2: stone += 1
+		C.inp.move = Vector2.ZERO; sg.hole = false; put(0.0, Cs.wall_r() + 8.0, 0.0); step(4)
+	ok(n == 12 and stone == 0 and worst < 0.5, "he does not run into the stone beside a breach (%d steps in it, %.2f m in a step at most; %d of 12 stood in one)" % [stone, worst, n])
 
 func t_mended() -> void:   # a breach mends around him: he is eased out of the stone, not thrown
 	E.clear(); C.arms.set_main(C, "blade", 0)

@@ -61,6 +61,13 @@ func _input(ev: InputEvent) -> void:
 	if active and ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mdx += ev.relative.x; _mdy += ev.relative.y
 	elif active and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: tap_t = Time.get_ticks_msec()
+	elif scoped() and zoom > 0.5 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var n := KsScope.notches(ev)
+		if n != 0.0: KsScope.turn("tower", n, SNIPE_FOV, KsScope.TOWER)
+
+const SNIPE_FOV := 22.0
+var snipe_fov := SNIPE_FOV   # what the sniper tower's scope shows now (the wheel turns it)
+func scoped() -> bool: return active != null and active.st.get("kind") == "snipe"
 
 func is_on() -> bool: return active != null
 
@@ -222,7 +229,7 @@ func update(real_dt: float, dt: float) -> void:
 	_mdx = 0; _mdy = 0
 	var Sv := KsU.node("Save"); var So: Dictionary = Sv.settings() if Sv and Sv.has_method(&"settings") else {}
 	fov = float(So.get("fov", 75.0))
-	var s := 0.0022 * float(So.get("sens", 1.0)) * (0.45 if zoom > 0.5 else 1.0)
+	var s := 0.0022 * float(So.get("sens", 1.0)) * ((0.45 * snipe_fov / SNIPE_FOV if scoped() else 0.45) if zoom > 0.5 else 1.0)
 	yaw -= mdx * s; pitch -= mdy * s * (-1.0 if So.get("invertY") else 1.0)
 	pitch = clampf(pitch, -1.25, CAM_UP)
 	if fi == null:
@@ -291,11 +298,11 @@ func aim_castle() -> bool:
 	var c := Vector3(0, KsU.f(Ca, &"y") + 3, 0) - cam.global_position; var tt := c.dot(d)
 	return tt >= 2 and (c - d * tt).length() < Ca.wall_r() + 2
 
-## within a leap of where he really is?
+## within a leap of the tower he is in; at the head of a squad he is on foot, so it must be right beside him
 func in_leap(t2: Tower) -> bool:
 	var C := KsU.node("Captain"); var squad: bool = active.branch == "A"
 	var fx: float = KsU.f(C, &"x") if squad else active.x; var fz: float = KsU.f(C, &"z") if squad else active.z
-	return KsU.hyp(t2.x - fx, t2.z - fz) <= KsU.f(C, &"hop_range", 18.0)
+	return KsU.hyp(t2.x - fx, t2.z - fz) <= (C.foot_reach() if squad else KsU.f(C, &"hop_range", 18.0))
 func castle_in_leap() -> bool: return KsU.hyp(active.x, active.z) - KsU.node("Castle").wall_r() <= KsU.f(KsU.node("Captain"), &"hop_range", 18.0)
 
 ## seamless leap to a tower within reach of where the captain really is; false when it can't be done
@@ -303,7 +310,7 @@ func hop_to(t2: Tower) -> bool:
 	var C := KsU.node("Captain")
 	if t2 == null or not t2.form or t2 == active or t2.broken or remote or C == null: return false
 	if not in_leap(t2):
-		KsU.call_sys("Hud", &"tell", ["Too far to leap · get out ([key]Q[/key]) and run"])
+		KsU.call_sys("Hud", &"tell", ["Walk up to the tower first" if active.branch == "A" else "Too far to leap · get out ([key]Q[/key]) and run"])
 		return false
 	if t2.branch == "A" and KsU.g(t2, &"auto_dead", false):
 		KsU.call_sys("Hud", &"tell", ["The automaton is wrecked · back next wave"]); return false
@@ -378,7 +385,8 @@ func update_turret(real_dt: float, dt: float) -> void:
 		var lp := pitch + kick * 0.03
 		cam.global_position = eye
 		cam.look_at(eye + Vector3(sin(yaw) * cos(lp), sin(lp), cos(yaw) * cos(lp)) * 20, Vector3.UP)
-		var zf := 22.0 if st.get("kind") == "snipe" else fov / 2.3 if gun_sight(t) else fov / 1.6
+		if scoped(): snipe_fov = KsScope.fov("tower", SNIPE_FOV, KsScope.TOWER, real_dt)
+		var zf := snipe_fov if scoped() else fov / 2.3 if gun_sight(t) else fov / 1.6
 		cam.fov = lerpf(fov, zf, zoom) + (6.0 if od_t > 0 else 0.0)
 	var rng := t.range_() * 1.6 + 6
 	var pt := aim(rng)
@@ -394,6 +402,9 @@ func update_turret(real_dt: float, dt: float) -> void:
 	fade = KsU.damp(fade, 1.0 if aiming else 0.0, 9 if aiming else 14, real_dt)
 	_set_fade(t, 0.0 if fade < 0.02 else minf(1, fade * 1.25))
 	if not lmb and Time.get_ticks_msec() - tap_t < TAP_KEEP and st.get("kind") in ["shell", "salvo", "zone", "sky", "chain", "ray", "snipe", "bolt", "pellets"] and not st.get("spin") and not st.get("streams"): lmb = true
+	if Cam.view_off():   # the view is away at a tower's menu: nothing is fired, locked or let loose, and nothing is owed afterwards
+		lmb = false; _held = false; tap_t = -9999; locks = []; pending_salvo = false
+		if st.get("kind") in alt_kinds: rmb = false
 	t.manual_fire = lmb
 	var ready := t.cd <= 0
 	# the part of a step the gun was ready early in is kept while the trigger is held, so it fires at its own rate at any game speed
@@ -438,10 +449,8 @@ func update_turret(real_dt: float, dt: float) -> void:
 				if prim != null: beam_hits.append(prim)
 				else:
 					var mz := Vector3(t.muzzle_x, t.muzzle_y, t.muzzle_z)
-					var life := maxf(0.04, real_dt * 1.6); var wb := 0.32 * (1 + 0.22 * sin(elapsed * 31))
 					var q: Vector3 = t.barrel_pt(mz.distance_to(pt)) if t.bore() else pt   # batch 44: down the bore
-					KsU.fx(&"beam", [mz.x, mz.y, mz.z, q.x, q.y, q.z, wb, [4, 1.9, 0.45], life]); KsU.fx(&"beam", [mz.x, mz.y, mz.z, q.x, q.y, q.z, wb * 1.9, [1.3, 0.42, 0.06], life])
-					t.beam_fx(0, mz, q, 0.2, 0.5, real_dt)   # batch 41: the stream wears its rings too
+					t.beam_fx(0, mz, q, 0.26 * (1 + 0.22 * sin(elapsed * 31)), 0.5, real_dt)   # batch 41: the stream wears its rings too
 					if randf() < real_dt * 20: KsU.fx(&"fire", [pt.x, pt.y + 0.2, pt.z, 1, 0.5, 0.3])
 					if absf(q.y - KsU.ground_y(q.x, q.z)) < 1.5: KsU.gnd(&"beam", [t, q.x, q.z, real_dt, [4, 1.9, 0.45], KsU.gpow(t), {"dps": float(st.dmg) * t.dmg_mul() * 0.3}])   # batch 47
 		"orbit":

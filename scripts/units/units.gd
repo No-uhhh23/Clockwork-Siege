@@ -78,10 +78,11 @@ func _ready() -> void:
 	_mat_big = _mat.duplicate(); _mat_big.shader = load("res://shaders/ks_troop_big.gdshader")
 	add_child(KsHordeMesh.LateDraw.new(render, func() -> bool: return true))
 	var perf := FoeMath.sys("Perf")
-	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {}))
+	if perf: _on_tier(null, perf.QUALITY.get(perf.key(), {})); _on_look(perf.look)
 	var bus := KsU.node("Bus")
 	if bus:
 		bus.on("perfTier", func(k = null, q = null, _c = null): _on_tier(k, q))
+		bus.on("perfLook", func(L = null, _b = null, _c = null): _on_look(L))
 		bus.on("possessCommand", func(t = null, _b = null, _c = null): command(t))
 		bus.on("possessExit", func(t = null, _b = null, _c = null): if t != null and _cmd() == t: end_command(t))
 
@@ -518,17 +519,20 @@ func _squad(t: Variant) -> void:
 	_q_hymn = 1.3 if AR and AR.power("hymn") > 0 else 1.0
 	_q_over = t.over_t > 0; _q_slow = t.time_slow_t > 0; _q_tempo = t.tempo
 	_q_rate = t.rate_mul()
-	_q_nat = _fast and _q_ro == null and not _q_led and not _q_rov
+	_q_nat = _fast
 	_q_roam = true if st.units.get("roam") else false
 	if _q_nat: _squad_nat(t, st.units)
 
 ## the same numbers for KsTroops.think, in KsTroops.squad's order
 func _squad_nat(t: Variant, U: Dictionary) -> void:
-	var R: Variant = U.get("ranged"); var rg := R is Dictionary; var C := _C(); var fx: Dictionary = t.fx
+	var R: Variant = U.get("ranged"); var rg := R is Dictionary; var C := _C(); var fx: Dictionary = t.fx; var P := _P()
+	# whom it follows (_think's order): a royal order, the captain's rally point (only the squad he sits with: the others stay native too), himself
+	var ld := 3 if _q_ro else (2 if _q_rov and t.possessed and P.active == t else (1 if _q_led and not _q_rov else 0)); var at: Variant = _q_ro if ld == 3 else (_q_rov if ld == 2 else null)
 	_nat.squad(PackedFloat64Array([_q_c.x, _q_c.z, _q_r0, _q_rate, float(U.get("rate", 1)), float(U.get("reach", 1.6)), 0.0,
 		float(U.aoe) if U.get("aoe") else 0.0, float(U.standoff) if U.get("standoff") else 0.0, 1.3 if t.possessed else 1.0, int(U.get("block", 0)),
 		1.0 if rg else 0.0, 1.0 if rg and R.get("volley") else 0.0, 1.0 if _q_volley else 0.0, float(R.range) if rg else 0.0, float(R.spin) if rg and R.get("spin") else 0.0,
-		1.0 if fx.get("flameAura") or fx.get("steamCone") else 0.0, 1.0 if _q_cap else 0.0, _q_medic, C.x if _q_cap else 0.0, C.z if _q_cap else 0.0]))
+		1.0 if fx.get("flameAura") or fx.get("steamCone") else 0.0, 1.0 if _q_cap else 0.0, _q_medic, C.x if _q_cap else 0.0, C.z if _q_cap else 0.0,
+		float(ld), at.x if at else 0.0, at.z if at else 0.0, C.yaw if ld == 1 else 0.0, float(KsU.g(t.plot, &"i", 0)) if ld == 3 else 0.0]))
 	_nat.weapon(_q_shots, t, R, ty(U.type), fx, _q_det, SPD)
 
 ## Unit.t_spd / t_scl / t_arms, once a unit
@@ -979,7 +983,7 @@ func unit_shoot(u: Unit, t: Variant, R0: Dictionary) -> bool:
 			var a: Vector3 = CB.lead(tg, mx, my, mz, speed)
 			var off := (i - (n - 1) / 2.0) * 0.9 if n > 1 else 0.0
 			var hom: bool = R0.get("homing") or ball
-			var p: Object = CB.fire({"kind": proj, "x": mx, "y": my, "z": mz, "tx": a.x + cy * off, "ty": a.y, "tz": a.z - sy * off, "target": tg if hom else null,
+			var p: Object = CB.fire({"kind": proj, "look": "zapball" if ball else "", "x": mx, "y": my, "z": mz, "tx": a.x + cy * off, "ty": a.y, "tz": a.z - sy * off, "target": tg if hom else null,
 				"homing": float(R0.get("homing", 0)) if R0.get("homing") else (6.0 if ball else 0.0), "speed": speed, "dmg": d, "dtype": str(R0.get("dtype", "pierce")), "src": t,
 				"pierce": int(R0.get("pierce", 1)), "splash": float(R0.get("splash", 0)), "splash_frac": float(R0.get("splashFrac", 1)), "st": pst, "crit": R0.get("crit"), "spread": float(R0.get("spread", 0)),
 				"fx": {"burn": fx.get("unitShotBurn"), "explodeHit": fx.get("unitShotExplode"), "fireField": fx.get("unitFireField"), "rocketBoom": fx.get("unitBigBoom")},
@@ -1151,7 +1155,10 @@ func _kind(k: String) -> KsHordeMesh:
 	var E := _E()
 	var mesh: Mesh = E._load_mesh("units", k) if E else null
 	var H: KsHordeMesh = KsHordeMesh.new(root3d, k, mesh, _mat_big if k == "colossus" else _mat) if mesh else null
-	if H: H.casts = _casts(k)
+	if H:
+		H.casts = _casts(k)
+		var balls := KsBall.squad(k)
+		if balls: H.hold(root3d, k, balls, KsBall.squad_mat(k))
 	_kinds[k] = H
 	return H
 
@@ -1161,8 +1168,9 @@ func _casts(k: String) -> bool: return _casters == "all" or (_casters == "big" a
 func _on_tier(_key: Variant, q: Dictionary) -> void:
 	_casters = str(q.get("casters", "all"))
 	for k in _kinds: if _kinds[k]: _kinds[k].casts = _casts(k)
-	var fine := int(q.get("detail", 2)) > 0   # the fine wear, on the squads and on the automaton the captain pilots
-	for m: ShaderMaterial in [_mat, _mat_big, load("res://shaders/ks_troop.tres")]: m.set_shader_parameter("detail", fine)
+
+func _on_look(L: Dictionary) -> void:   # the fine wear, on the squads and on the automaton the captain pilots
+	for m: ShaderMaterial in [_mat, _mat_big, load("res://shaders/ks_troop.tres")]: m.set_shader_parameter("detail", L.wear)
 
 static func _e_out(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
 static func _e_io(t: float) -> float: t = clampf(t, 0, 1); return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
@@ -1195,7 +1203,7 @@ func render() -> void:
 	_see_captain(cam)
 	var V := KsHordeMesh.View.new(cam)
 	var perf := FoeMath.sys("Perf"); var E := _E()
-	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
+	var lod_k: float = (E.lod_d if E else 40.0) * (70.0 / clampf(cam.fov if cam else 70.0, 5.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
 	var held := get_tree().paused   # a paused battle seen from a moving camera: no steps to read a gait from
 	var now := Time.get_ticks_msec() / 1000.0 if draw_t < 0 else draw_t

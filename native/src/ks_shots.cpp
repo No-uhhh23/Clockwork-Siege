@@ -22,13 +22,13 @@ inline double rnd() { return UtilityFunctions::randf(); }
 
 #define SNL(X) X{ #X }
 struct SN {
-	KsKey SNL(alive), SNL(scale), SNL(boss), SNL(def), SNL(_hsc), SNL(_hboss), SNL(_hdef), SNL(_hbig), SNL(_hull), SNL(big), SNL(_hull_foe),
+	KsKey SNL(alive), SNL(scale), SNL(boss), SNL(def), SNL(_hsc), SNL(_hboss), SNL(_hdef), SNL(_hbig), SNL(_hull), SNL(big), SNL(_hull_foe), SNL(em_t), SNL(em_d), SNL(at_wall), SNL(lead),
 			SNL(x), SNL(y), SNL(z), SNL(yaw), SNL(untargetable), SNL(smoke), SNL(reveal_t), SNL(detonate), SNL(end_blast), SNL(_home), SNL(wave_step), SNL(_rock_step),
 			SNL(_trail), SNL(_tracer), SNL(hit_enemy), SNL(_big_try), SNL(in_ground), SNL(near), SNL(_model_info), SNL(path), SNL(blocker), SNL(stun_t), SNL(s), SNL(lane),
 			SNL(spd_mul), SNL(slow_mul), SNL(burst_t), SNL(kite), SNL(hp), SNL(max_hp), SNL(dmg_mul), SNL(hand_n), SNL(sfx_n), SNL(lunge_t), SNL(_shot_sfx), SNL(_shot_glow),
 			SNL(warlord), SNL(brute), SNL(dmg_taken_mul), SNL(mark_amt), SNL(bleed_hemo), SNL(bleed_n), SNL(plates), SNL(plate_max), SNL(hide), SNL(hurt_t), SNL(age), SNL(flash), SNL(last_hit_t),
 			SNL(recoil), SNL(doom_t), SNL(doom_acc), SNL(last_src), SNL(die_type), SNL(kill), SNL(break_plates), SNL(_fx), SNL(fx_t), SNL(possessed), SNL(over_t), SNL(level), SNL(max_level), SNL(xp),
-			SNL(t_ast), SNL(share_pool), SNL(dmg_total), SNL(res), SNL(res_per_hit), SNL(check_stars), SNL(credit), SNL(apply_effects), SNL(_hit_look), splash_m{ "splash" };
+			SNL(t_ast), SNL(share_pool), SNL(dmg_total), SNL(res), SNL(res_per_hit), SNL(check_stars), SNL(credit), SNL(apply_effects), SNL(_hit_look), SNL(tuck_t), SNL(tuck_cd), splash_m{ "splash" };
 	String center{ "center" }, rad{ "rad" }, detect{ "detect" }, z0{ "z0" }, z1{ "z1" }, y1{ "y1" }, r{ "r" }, ext{ "ext" }, e{ "e" }, a{ "a" }, l{ "l" }, h{ "h" }, speed_s{ "speed" };
 	// Combat.fire's options, then a barracks weapon's numbers and its tower's effects
 	String o_kind{ "kind" }, o_x{ "x" }, o_y{ "y" }, o_z{ "z" }, src{ "src" }, dmg{ "dmg" }, dtype{ "dtype" }, pierce{ "pierce" }, homing{ "homing" }, target{ "target" }, splash{ "splash" },
@@ -40,12 +40,13 @@ struct SN {
 			shred{ "shred" }, mark{ "mark" }, bleed{ "bleed" }, slow{ "slow" }, rate{ "rate" }, volley{ "volley" }, sfx{ "sfx" }, frac{ "frac" }, u_exec{ "unitExecute" }, u_cone{ "unitShotCone" }, u_flame{ "unitFlame" },
 			u_mark{ "unitMark" }, u_blood{ "unitBlood" }, u_burn{ "unitShotBurn" }, u_expl{ "unitShotExplode" }, u_field{ "unitFireField" }, u_boom{ "unitBigBoom" }, u_slow{ "unitShotSlow" }, u_sun{ "unitSun" },
 			f_burn{ "burn" }, f_expl{ "explodeHit" }, f_field{ "fireField" }, f_boom{ "rocketBoom" };
-	String shell_s{ "shell" }, traits{ "traits" }, warded{ "warded" }, mantlet{ "mantlet" }, knock{ "knock" }, at{ "at" }, dot{ "dot" }, doom{ "doom" }, fx_dir{ "fx_dir" }, burnBonus{ "burnBonus" }, shredHit{ "shredHit" };
+	String shell_s{ "shell" }, traits{ "traits" }, warded{ "warded" }, mantlet{ "mantlet" }, knock{ "knock" }, at{ "at" }, dot{ "dot" }, doom{ "doom" }, fx_dir{ "fx_dir" }, burnBonus{ "burnBonus" }, shredHit{ "shredHit" }, exorcise{ "exorcise" };
 	// what a hit leaves to Combat.hit_enemy, and what apply_effects would find
 	String odd[7] = { "burnBonus", "lodge", "ricochet", "chainOnHit", "fragment", "pin", "knockOnHit" }, laid[4] = { "burn", "poison", "exorcise", "charm" };
 	String impact{ "impact" }, plate_chip{ "plate_chip" }, magic{ "magic" }, fire{ "fire" };
 	String pierce_v{ "pierce" }, blast{ "blast" }, first{ "first" }, empty;
 };
+const double SHELL_K = 0.35;   // Enemies.SHELL.k
 SN *sn = nullptr;
 inline Variant g(const Variant &o, const KsKey &k) { bool ok; return o.get_named(k.n, ok); }
 inline double gf(const Variant &o, const KsKey &k) { return double(g(o, k)); }
@@ -70,6 +71,8 @@ void KsShots::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("look", "world", "grid", "foe_script", "fx"), &KsShots::look);
 	ClassDB::bind_method(D_METHOD("hits", "enemies", "towers", "tower_script", "now_s", "xp_mul", "xp_k", "vet_k"), &KsShots::hits);
 	ClassDB::bind_method(D_METHOD("hurt", "foe", "amount", "dtype", "src", "opts"), &KsShots::hurt);
+	ClassDB::bind_method(D_METHOD("manuals"), &KsShots::manuals);
+	ClassDB::bind_method(D_METHOD("splash_hurt", "near", "direct", "x", "z", "r", "dmg", "dtype", "src", "shred", "gnd"), &KsShots::splash_hurt);
 	ClassDB::bind_method(D_METHOD("ray_hits", "ax", "ay", "az", "dx", "dz", "length", "width", "slope", "bigs"), &KsShots::ray_hits);
 	ClassDB::bind_method(D_METHOD("begin", "combat", "world", "grid", "foe_script", "bigs", "big_r"), &KsShots::begin);
 	ClassDB::bind_method(D_METHOD("track", "list", "foe_script", "combat"), &KsShots::track);
@@ -97,6 +100,8 @@ void KsShots::hits(Object *en, Object *tw, const Variant &ts, double now, double
 
 void KsShots::begin(Object *combat, Object *world, Object *grid_obj, const Variant &fs, const Array &bg, double br) {
 	C = combat; bigs = bg; big_r = br;
+	big_v.clear(); big_v.reserve(bigs.size());
+	for (int i = 0; i < bigs.size(); i++) big_v.emplace_back(bigs[i]);
 	look(world, grid_obj, fs, fx);
 }
 
@@ -158,6 +163,8 @@ Vector3 KsShots::aim(const FV &e) {
 
 // Combat.lead for a Foe on a road
 Vector3 KsShots::lead(const FV &e, double ox, double oy, double oz, double speed) {
+	if (gf(e, sn->em_t) < gf(e, sn->em_d)) return C->call(sn->lead, e, ox, oy, oz, speed);   // off the road: where it is (a hunter: ahead of its run)
+	if (gb(e, sn->at_wall)) return aim(e);   // held by the wall: it stands where it stands
 	const double qx = gf(e, sn->x), qz = gf(e, sn->z), qy = gf(e, sn->y);
 	double tt = std::sqrt((qx - ox) * (qx - ox) + (qz - oz) * (qz - oz)) / speed;
 	Variant bl = g(e, sn->blocker);
@@ -266,13 +273,15 @@ Variant KsShots::fire(const Dictionary &o) {
 // in reach; 1: fired
 int KsShots::shoot(Object *u, Object *t, const Dictionary &R0, const Dictionary &T, const Dictionary &tfx, bool detect, const Dictionary &spd, Object *units) {
 	const SN &S = *sn;
-	if (!grid || !fx || db(tfx, S.u_cone) || db(tfx, S.u_flame)) return -1;
+	if (!grid || !fx) return -1;
+	bool own = db(tfx, S.u_cone) || db(tfx, S.u_flame);   // a cone, a chain, a rail: the GDScript's, once there is a foe to shoot at
 	const Variant kindv = dg(R0, S.o_kind);
-	if (kindv.booleanize()) { const String k = kindv; if (k == S.chain || k == S.rail) return -1; }
+	if (kindv.booleanize()) { const String k = kindv; own = own || k == S.chain || k == S.rail; }
 	const FV uv = Variant(u);
 	const double ux = gf(uv, S.x), uz = gf(uv, S.z), uy = gf(uv, S.y), range = R0[S.range];
 	const FV tg = grid->find_plain(ux, uz, range, KsFoeStep::mode_of(R0.get(S.target, S.first)), detect, Variant());
 	if (tg.v.get_type() == Variant::NIL) return 0;
+	if (own) return -1;
 	double d = double(R0[S.dmg]) * double(t->call(S.dmg_mul));
 	const double yaw = std::atan2(gf(tg, S.x) - ux, gf(tg, S.z) - uz);
 	gs(uv, S.yaw, yaw);
@@ -444,8 +453,10 @@ double KsShots::land(const FV &e, Object *t, const Variant &src, double amt, con
 	const SN &S = *sn;
 	const double hemo = gf(e, S.bleed_hemo);
 	double m = gf(e, S.dmg_taken_mul) * (1.0 + gf(e, S.mark_amt)) * (hemo != 0.0 ? 1.0 + mind(0.6, hemo * gf(e, S.bleed_n)) : 1.0);
+	m *= hide_a;
 	if (crit > 0.0) m *= crit;
-	double a = amt * m, dealt = 0.0;
+	double a = amt * (m * hide_b), dealt = 0.0;
+	hide_a = hide_b = 1.0;
 	const double plates = gf(e, S.plates);
 	if (plates > 0.0 && dtype != "true") {
 		double pm = dtype == S.pierce ? 0.3 : (dtype == S.blast || dtype == "melee" ? 1.25 : 1.0);
@@ -491,9 +502,44 @@ Variant KsShots::hurt(const Variant &foe_v, double amt, const String &dtype, con
 	if (!t || t->get_script() != tower_script || gb(src, sn->possessed)) return Variant();
 	const SN &S = *sn;
 	const FV e(foe_v);
-	if (!e.r || !gb(e, S.alive) || gb(e, S.boss) || gb(e, S.warlord) || gb(e, S.brute) || !bare(e)) return Variant();
+	if (!e.r || !gb(e, S.alive) || gb(e, S.boss) || gb(e, S.warlord) || gb(e, S.brute)) return Variant();
 	Dictionary opts = p_opts;
+	hide_a = hide_b = 1.0;
+	if (!bare(e)) {   // wards, mantlets and shells: what they take off a blow. One that makes a shell-back tuck in is Enemies.damage's
+		const Dictionary d = g(e, S.def); const Variant tr = dg(d, S.traits); const bool magic = dtype == S.magic || dtype == S.fire;
+		if (tr.get_type() == Variant::DICTIONARY) {
+			const Dictionary q = tr;
+			if (magic && db(q, S.warded)) hide_a *= db(opts, S.exorcise) ? 3.0 : 0.35;
+			if (!magic && dtype != "true" && db(q, S.mantlet) && opts.has(S.dir)) {
+				const Vector3 v = opts[S.dir]; const double yw = gf(e, S.yaw);
+				if (v.x * std::sin(yw) + v.z * std::cos(yw) < -0.35) hide_a *= 0.25;
+			}
+		}
+		if (db(d, S.shell_s) && dtype != "true") {
+			if (gf(e, S.tuck_t) > 0.0) hide_b = SHELL_K;
+			else if (!(gf(e, S.tuck_cd) > 0.0) && !db(opts, S.dot)) { hide_a = 1.0; return Variant(); }
+		}
+	}
 	return land(e, t, src, amt, dtype, df(opts, S.crit, 0.0), df(opts, S.shred, 0.0), db(opts, S.dot), db(opts, S.doom), opts, nullptr, 0, 0, 0);
+}
+
+Array KsShots::manuals() const {   // the shots he fired himself, in order (Combat.hand_sweep)
+	Array out;
+	for (int i = 0; i < projs.size(); i++) { const Variant v = projs[i]; const KsProj *p = Object::cast_to<KsProj>((Object *)v); if (p && p->manual) out.append(v); }
+	return out;
+}
+
+// Combat.splash's blows when they do nothing but hurt: the same foes in the same order, the out of the ordinary ones by Combat.damage
+void KsShots::splash_hurt(const Array &near, const Variant &direct, double x, double z, double r, double dmg, const String &dtype, const Variant &src, const Variant &shred, bool gnd) {
+	const SN &S = *sn;
+	Object *skip = direct.get_type() == Variant::OBJECT ? (Object *)direct : nullptr;
+	for (int i = 0; i < near.size(); i++) {
+		const Variant v = near[i]; const FV e(v);
+		if ((skip && (Object *)v == skip) || (gnd && gb(e, S.kite))) continue;
+		const double f = 1 - 0.5 * (hyp(gf(e, S.x) - x, gf(e, S.z) - z) / (r + 0.01));
+		Dictionary o; o[S.shred] = shred;
+		if (hurt(v, dmg * f, dtype, src, o).get_type() == Variant::NIL) C->call("damage", v, dmg * f, dtype, src, o);
+	}
 }
 
 // Combat.hit_enemy + Enemies.damage for a tower's plain shot on a common foe. Everything out of the ordinary (the captain's shots, a
@@ -537,6 +583,7 @@ void KsShots::step_one(Object *o, double dt) { if (!sn) sn = new SN(); KsProj *p
 // Combat.update's loop: every shot flies one step, the spent ones go back to the pool
 void KsShots::run(double dt) {
 	int n = 0;
+	if (fx) fx->flying = projs.size();
 	for (int i = 0; i < projs.size(); i++) {   // (grows as it goes: a bomb's bomblets, a ricochet, a kill's sparks are shot by the shots themselves)
 		Ref<KsProj> p = projs[i];
 		if (p->alive) step(p.ptr(), dt);
@@ -580,7 +627,11 @@ void KsShots::step(KsProj *p, double dt) {
 	if (p->manual && p->ttl > 0.03 && bool(C->call(sn->_rock_step, p, ox, oy, oz))) return;
 	if (p->trail.booleanize()) {
 		p->trail_t -= dt;
-		if (p->trail_t <= 0) { p->trail_t = 0.03; if (!fx || !fx->trail(p->trail, p->x, p->y, p->z, p->vx, p->vy, p->vz, p->scl)) C->call(sn->_trail, p); }
+		if (p->trail_t <= 0) {
+			const String tk = p->trail;
+			p->trail_t = fx ? fx->trail_gap(tk, p->x, p->y, p->z) : 0.03;
+			if (!fx || !fx->trail(tk, p->x, p->y, p->z, p->vx, p->vy, p->vz, p->scl, p->ttl, p->trail_t)) C->call(sn->_trail, p);
+		}
 	}
 	if (p->tracer.booleanize()) C->call(sn->_tracer, p, ox, oy, oz);
 	if (shell) {
@@ -638,10 +689,10 @@ void KsShots::step(KsProj *p, double dt) {
 		strike(p, e, cx, cy, cz);
 		struck = true;
 	}
-	if (p->alive && bigs.size()) {
+	if (p->alive && !big_v.empty()) {
 		const double mx = (ox + p->x) / 2, mz = (oz + p->z) / 2, reach = hyp(p->x - ox, p->z - oz) / 2 + radius + 0.01, far2 = (reach + big_r) * (reach + big_r);
-		for (int i = 0; i < bigs.size(); i++) {
-			const FV e = bigs[i];
+		for (size_t i = 0; i < big_v.size(); i++) {
+			const FV &e = big_v[i];
 			const double bx = gf(e, sn->x) - mx, bz = gf(e, sn->z) - mz;
 			if (bx * bx + bz * bz > far2) continue;
 			if (!gb(e, sn->alive) || gb(e, sn->untargetable)) continue;

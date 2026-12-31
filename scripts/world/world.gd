@@ -88,6 +88,7 @@ var env: WorldEnvironment
 var water_mat: ShaderMaterial
 var flora_mat: ShaderMaterial    # shared by every flora MultiMesh (wind + see-through)
 var ground_mats: Array[ShaderMaterial] = []
+var foot_mat: ShaderMaterial     # the terraces under houses and ruins
 var rock_mat: ShaderMaterial     # shared by boulders, basalt and ember stones
 var meadow                         # Meadow (scripts/world/meadow.gd): the grass round the view; null on tiers without it
 var meadow_tier := "high"
@@ -613,7 +614,7 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
-	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat); mat.set_shader_parameter("water_y", water_y)
+	land_mat(mat); mat.set_shader_parameter("fine", 0.0 if meadow_tier in ["lite", "low"] else 1.0); ground_mats.append(mat); mat.set_shader_parameter("water_y", water_y)
 	var pd := []; for i in 6: pd.append(Vector4(lakes[i][0], lakes[i][1], lakes[i][2], 0) if i < lakes.size() else Vector4.ZERO)
 	mat.set_shader_parameter("ponds", PackedVector4Array(pd))
 	if WOODS.has(region.base) and not g.ground: var wd: Array = WOODS[region.base]; var wc := KsU.lin(wd[0]); mat.set_shader_parameter("woods", Vector4(wc.x, wc.y, wc.z, wd[2])); mat.set_shader_parameter("wood2", KsU.lin(wd[1]))
@@ -977,16 +978,14 @@ func _build_props() -> void:
 	var posts := plots.filter(func(p): return p.post)
 	flora_mat.set_shader_parameter("leaves", load("res://assets/world/flora/leaves.png"))
 	flora_mat.set_shader_parameter("bark", load("res://assets/fx/tower_detail.png"))
-	rock_mat = ShaderMaterial.new(); rock_mat.shader = ROCK_SHADER; land_mat(rock_mat)
+	foot_mat = null; rock_mat = ShaderMaterial.new(); rock_mat.shader = ROCK_SHADER; land_mat(rock_mat)
 	var cv: Array = COVER.get(region.base, COVER.spring); var cc := KsU.lin(cv[0])
 	rock_mat.set_shader_parameter("rock_col", KsU.lin(LAND.get(region.base, LAND.spring)[3])); rock_mat.set_shader_parameter("cover", Vector4(cc.x, cc.y, cc.z, cv[1]))
 	for q in map.props:
 		var flora: bool = q.kind in FLORA_KINDS
 		var meshes := _prop_meshes(q, flora)
 		if meshes.is_empty(): continue
-		var all: Array = q.pts
-		if q.kind in ["house", "hut", "ruinhouse", "ruinwall"]:   # on a slope they stand on their footing's upper side (the stone reaches down to the lower one)
-			for t in all: for c in [[2.2, 1.6], [-2.2, 1.6], [2.2, -1.6], [-2.2, -1.6]]: t[1] = maxf(t[1], height(t[0] + c[0] * t[4], t[2] + c[1] * t[4]) - 0.38 * t[4])
+		var all: Array = q.pts; _footings(q.kind, all)
 		if q.kind == "grass" and posts.size():   # no tufts on a bought post's pad
 			all = all.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
 		if q.kind in ["grass", "fern"] and not q.far:   # nor growing out of a boulder
@@ -996,11 +995,11 @@ func _build_props() -> void:
 			var ms := _prop_meshes({"kind": q.kind, "key": q.kind, "far": false}, false)
 			for v in ms.size():
 				var pts: Array = range(v, close.size(), ms.size()).map(func(i): return close[i])
-				if pts.size(): props.append({"type": q.kind, "far": false, "mm": _scatter("props_%s_close_%d" % [q.kind, v], q.kind, ms[v], pts, true), "pts": pts})
+				if pts.size(): props.append({"type": q.kind, "far": false, "mm": _scatter("props_%s_close_%d" % [q.kind, v], q.kind, ms[v], pts, true), "pts": pts}); _terraces("terrace_%s_close_%d" % [q.kind, v], q.kind, pts, false, true)
 		for v in meshes.size():   # the shapes of a kind share its places out in turn (the places are shuffled, so thin() may cut any of them)
 			var pts: Array = all if meshes.size() == 1 else range(v, all.size(), meshes.size()).map(func(i): return all[i])
 			if pts.is_empty(): continue
-			props.append({"type": q.kind, "far": q.far, "mm": _scatter("props_%s_%d" % [q.key, v], q.kind, meshes[v], pts, q.shadow), "pts": pts})
+			props.append({"type": q.kind, "far": q.far, "mm": _scatter("props_%s_%d" % [q.key, v], q.kind, meshes[v], pts, q.shadow), "pts": pts}); _terraces("terrace_%s_%d" % [q.key, v], q.kind, pts, q.far and q.kind != "house", true if q.kind == "house" else q.shadow)
 	_dress_rocks()
 
 func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) -> MultiMeshInstance3D:   # pts = [[x, y, z, turn, scale]]
@@ -1024,6 +1023,28 @@ func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) ->
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.add_child(sh)
 	root.add_child(mmi)
 	return mmi
+
+## terraces for houses and ruins that tools/world/site_buildings.gd has not cut to the land beforehand
+func _footings(kind: String, pts: Array) -> void:
+	if not KsFooting.has(kind): return
+	for t in pts: if t.size() < 9: KsFooting.fit(kind, t, func(x: float, z: float) -> Vector2: var h := height(x, z); return Vector2(h, h))
+
+## the terraces under pts, houses or ruins that stand as KsFooting.fit left them (same order as theirs, so thin() leaves out both together)
+func _terraces(nm: String, kind: String, pts: Array, far: bool, shadow: bool) -> void:
+	if not KsFooting.has(kind): return
+	if foot_mat == null:
+		foot_mat = rock_mat.duplicate(); foot_mat.shader = KsFooting.SHADER
+	var mmi: MultiMeshInstance3D
+	for shade: bool in ([false, true] if shadow else [false]):   # (its shadow is that of the plain one: the stones along the rim would only cost)
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true   # (colours: without them the Compatibility renderer multiplies the custom data into COLOR)
+		mm.mesh = load("res://assets/world/props/base/%s%s.res" % [kind, "@far" if far or shade else ""]); mm.instance_count = pts.size()
+		for i in pts.size():
+			var t: Array = pts[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * t[4]), Vector3(t[0], t[1], t[2]))); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(t[5], t[6], t[7], t[8]))
+		var mi := MultiMeshInstance3D.new(); mi.name = nm; mi.multimesh = mm; mi.material_override = foot_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if shade: mi.name = "shade"; mmi.add_child(mi)
+		else: mmi = mi; root.add_child(mi)
+	props.append({"type": "terrace", "far": far, "mm": mmi, "pts": pts})
 
 ## The captain is down under a bridge: it opens round the middle of the screen, where he is, and closes again once he is out (its shadow stays).
 ## i = which bridge (-1: none), called every frame by Captain._see_past.
@@ -1095,6 +1116,8 @@ func _build_country() -> void:
 				for i in 6: var a := i / 6.0 * TAU; var g := height(x + cos(a) * R, z + sin(a) * R); lo = minf(lo, g); hi = maxf(hi, g)
 				if hi - lo > 0.32 * R + 0.15 or full.any(func(o): return Vector2(o[0] - x, o[1] - z).length() < o[2] + R + 0.4) or map.spawns.any(func(s): return Vector2(s[0] - x, s[1] - z).length() < 9.0): continue
 				full.append([x, z, R]); pts.append([x, lerpf(lo, y, 0.6), z, (atan2(x, z) + PI + r.randf_range(-0.3, 0.3)) if q[0] in ["torii", "jizo"] else r.randf() * TAU, r.randf_range(0.94, 1.1)]); break
+		_footings(q[0], pts)
+		if pts.size(): _terraces("terrace_country_" + q[0], q[0], pts, false, true)
 		if pts.size(): country.append({"kind": q[0], "pts": pts}); _scatter("country_" + q[0], q[0], load("res://assets/world/props/%s/%s_0.res" % [region_key, q[0]]), pts, true)
 
 ## what grows and lies along the water: reeds in the shallows, lilies on still lakes, stones on the banks
@@ -1158,7 +1181,9 @@ func _prop_meshes(q: Dictionary, flora: bool) -> Array:
 	return out
 
 ## per frame: the meadow tile follows the view; foliage thins between the camera and what it looks at
-func _process(_dt: float) -> void:
+func _process(_dt: float) -> void: view_moved()
+
+func view_moved() -> void:   # (Cam calls it too: a tower's menu moves the view while time stands still)
 	if not built_ok or root == null:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -1179,21 +1204,31 @@ func _process(_dt: float) -> void:
 			eye = Vector3(C.tx, height(C.tx, C.tz) + 1.0, C.tz)
 		flora_mat.set_shader_parameter("flora_eye", eye)
 
-## quality tier key (lite / low / medium / high / ultra): how much meadow grows
+func _ready() -> void:
+	var bus := get_node_or_null("/root/Bus")
+	if bus == null: return
+	bus.on("perfTier", func(k = null, _b = null, _c = null): set_tier(str(k)))
+	bus.on("perfLook", func(L = null, _b = null, _c = null): if built_ok and L != null: on_look(L))
+
+## quality tier key (lite / low / medium / high / ultra): what can only switch (Bus "perfTier"); on_look has the rest
 func set_tier(key: String) -> void:
 	meadow_tier = key
-	for m in ground_mats: m.set_shader_parameter("fine", key not in ["lite", "low"])
-	if meadow:
-		meadow.tier(key)
 	KsBirds.show_all(get_tree(), key not in ["lite", "low"])
+
+## the same between two tiers, bit by bit (Bus "perfLook", Perf.look)
+func on_look(L: Dictionary) -> void:
+	for m in ground_mats: m.set_shader_parameter("fine", L.fine)
+	if meadow: meadow.grow(int(L.meadow))
+	thin(L.flora, L.far)
 
 ## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier); where the
 ## meadow grows, only 0.3 of the old grass tufts (batch 46). The exported points are already in V6.2's shuffled order.
 var _thin_k := Vector2(1, 1)
 func thin(flora_k: float, far_k: float) -> void:
 	_thin_k = Vector2(flora_k, far_k)
-	var tuft := 0.3 if meadow and meadow.on else 1.0
+	var tuft := lerpf(1.0, 0.3, clampf(meadow.n_on / 7000.0, 0.0, 1.0)) if meadow else 1.0   # (7000: the medium tier's meadow)
 	for p in props:
 		var mm: MultiMesh = p.mm.multimesh
 		var k := far_k if p.far else (flora_k * (tuft if p.type == "grass" else 1.0) if p.type in ["grass", "fern"] else 1.0)
-		mm.visible_instance_count = maxi(1, int(round(mm.instance_count * k))) if k < 1.0 else -1
+		var n := maxi(1, int(round(mm.instance_count * k))) if k < 1.0 else -1
+		if mm.visible_instance_count != n: mm.visible_instance_count = n

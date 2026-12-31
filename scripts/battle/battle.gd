@@ -60,7 +60,9 @@ var rights := 0
 var plot_tier := 1
 var relic_due := 0
 var _save: Variant = null   # the save this battle belongs to (keep_break)
+var nth := 0                # which battle since the game was opened: what was started in one (a timer) must not end the next
 var asc_due := 0
+var begun := 0                  # the last wave begun: a wave taken up again from its start has had its early call
 var up_frac := 0.0
 var od_left := 1
 var charms := {}                # charms from giants' chests, this battle only (V6.2 Battle.charms: Castle.charm reads them)
@@ -110,14 +112,14 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	_build_paths()
 	Enemies.clear()
 	for s in ["Combat", "FX", "Units"]: _sys_call(s, "clear")
-	wave = 0; harvest = 0; free = false; hold_first = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
+	wave = 0; begun = 0; harvest = 0; free = false; hold_first = false; spawners = []; state = "prep"; between_t = 0.0; between_max = 0.0; next_wave = {}; wave_data = {}
 	Waves.dread.reset()
 	prep_started = false; bonus_t = 0.0; bonus_max = 1.0
 	stats = {"kills": 0, "earn": 0, "leaks": 0, "dmg": 0, "bossKills": 0, "time": 0.0, "possessTime": 0, "overdrives": 0, "upgrades": 0, "cxp": 0, "wavesCleared": 0, "gold": 0, "relics": 0, "gear": 0, "batter": 0.0, "falls": 0, "low": 1.0}
 	harm = {"castle": {}, "captain": {}}; harm_names = {}
 	started_first = false; won_at = 0
 	hearts = CAP_HEARTS; hearts_out = false
-	active = true
+	active = true; nth += 1
 	_save = FoeMath.sys("Save").data if FoeMath.sys("Save") else null
 	plot_tier = 1; charms = {}
 	var c := castle()
@@ -146,6 +148,7 @@ func start(mi: int, resume: Variant = null, title := false) -> void:   # title: 
 	for s in ["Loot", "Villagers", "Guards"]: _sys_call(s, "reset")
 	_sys_call("Captain", "stay_home" if title else "spawn")
 	Waves.siege.reset(1.2)
+	if _swarm(): _swarm().k = 1.0
 	if resume is Dictionary: restore(resume)
 	od_left = od_charges(maxi(1, wave))
 	next_wave = Waves.make(map_idx, wave + 1)
@@ -218,10 +221,11 @@ func _physics_process(dt: float) -> void:
 func step(dt: float) -> void:
 	update(dt)
 	if not KsNet.mirror(): Waves.siege.update(dt)
+	var G := FoeMath.sys("Game"); var R: Variant = G.get("gold_ram") if G else null; var Sw: Variant = G.get("swarm") if G else null
+	if Sw != null: Sw.pre()
 	Enemies.update(dt)
-	var G := FoeMath.sys("Game"); var R: Variant = G.get("gold_ram") if G else null
+	if active and Sw != null: Sw.step(dt)
 	if active and R != null: R.step(dt)
-	if active and _omens(): _omens().step(dt)
 
 func update(dt: float) -> void:
 	if not active:
@@ -246,6 +250,7 @@ func update(dt: float) -> void:
 					opts.brute = true; opts.scale = sp.scale
 					if sp.get("titan"): opts.titan = true
 					if sp.get("dread"): opts.dread = true
+				if sp.get("lead"): opts.scale = sp.scale
 				if sp.get("boss") and sp.get("scale"): opts.scale = sp.scale
 				if sp.get("heart"): opts.warlord = true; opts.relic = false; opts.scale = sp.scale; opts.heart = sp.heart
 				var back := 1e9
@@ -259,6 +264,8 @@ func update(dt: float) -> void:
 				if e:
 					e.wave_idx = sp.wave
 					if sp.get("charge"): e.rush = true
+					if sp.get("lead"): e.lead = true; e.hunt_r = 0.0; e.sg = 7; e.dmg_taken_mul = sp.tough
+					if sp.get("swarm"): e.swarm = true; e.sg = 7   # (the siege director does not count it)
 					if sp.get("boss"): e.relic = false
 					if sp.get("warlord"): Bus.emit("warlordSpawn", e)
 					if sp.get("heart"): _sys_call("HeartBoss", "init", [e, sp.heart])
@@ -418,14 +425,14 @@ func call_wave() -> bool:
 
 func start_wave() -> void:
 	if state == "victory" or state == "defeat": return
-	wave += 1
+	wave += 1; begun = maxi(begun, wave)
 	od_left = od_charges(wave)
 	Enemies.set_menace(map_idx, wave)
 	var W := waves_total()
 	if wave > W: free = true
 	var wd: Dictionary = next_wave if next_wave.get("w") == wave else Waves.make(map_idx, wave)
 	# lean hordes switched during the break: compose again with the current setting
-	if not wd.has("omen") and wd.groups.size() and wd.groups.any(func(g): return g.get("lk", 1.0) < 1.0) != (Waves.lean_k() < 1.0):
+	if wd.groups.size() and wd.groups.any(func(g): return g.get("lk", 1.0) < 1.0) != (Waves.lean_k() < 1.0):
 		wd = Waves.make(map_idx, wave)
 	next_wave = {}
 	wave_data = wd
@@ -546,11 +553,11 @@ func victory() -> void:
 		rec.crests = int(rec.get("crests", 0)) | crests()
 		rec.won = true; rec.best = maxi(rec.get("best", 0), wave)
 		S.unlocked = maxi(S.get("unlocked", 1), mini(12, map_idx + 2))
-		S.run = null
 		S.get_or_add("checks", {}).erase(map.id)
 	_sys_call("Arms", "pay_crests", [true])
 	var cxp := compute_cxp(true, first)
 	stats.cxp = cxp
+	if sv and sv.get("data") is Dictionary and not (KsNet.co and KsNet.co.in_it): _drop_run(sv.data); _runs(sv.data)[map.id] = won_run()   # (after the rank XP: the kept battle says what was paid)
 	_sys_call("Meta", "add_cxp", [cxp])
 	_persist()
 	Bus.emit("victory", {"first": first, "cxp": cxp})
@@ -603,7 +610,7 @@ func defeat(why: Variant = null) -> void:
 		var rec: Dictionary = maps.get_or_add(map.id, {"won": false, "best": 0, "free": 0})
 		rec.best = maxi(rec.get("best", 0), wave)
 		if free: rec.free = maxi(rec.get("free", 0), wave)
-		S.run = null
+		_drop_run(S)
 	_sys_call("Loot", "bank_all")
 	var cxp := compute_cxp(false, false)
 	stats.cxp = cxp
@@ -624,8 +631,9 @@ func lose_heart() -> void:
 	Bus.emit("heartLost", hearts)
 	if hearts <= 0 and not hearts_out:
 		hearts_out = true
+		var mine := nth
 		get_tree().create_timer(1.6).timeout.connect(func():
-			if active and state != "victory": defeat({"hearts": true}))
+			if nth == mine and active and state != "victory": defeat({"hearts": true}))
 
 ## A heart warden broken: a lost heart comes back (Bus 'heartRegained'); with all three full it is gold (Loot's part).
 func regain_heart() -> bool:
@@ -684,7 +692,7 @@ func snapshot() -> void:
 	var run := run_now()
 	var sv := FoeMath.sys("Save")
 	if sv and sv.get("data") is Dictionary:
-		sv.data.run = run
+		_put_run(sv.data, run)
 		if sword_start and not free and wave > 0 and wave % CHECK == 0:
 			var fresh := check_wave(map.id) != wave
 			sv.data.get_or_add("checks", {})[map.id] = run.duplicate(true)
@@ -698,35 +706,84 @@ func run_now(held := wave - 1) -> Dictionary:
 	var loot := FoeMath.sys("Loot")
 	var vil := FoeMath.sys("Villagers")
 	var c := castle()
-	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "gate": gate, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
+	return {"v": 4, "map": map_idx, "wave": maxi(0, held), "begun": begun, "gate": gate, "gateMax": gate_max, "free": free, "t": int(Time.get_unix_time_from_system() * 1000),
 		"castle": {"plotTier": plot_tier, "charms": charms.duplicate(), "rights": rights, "earnIdx": unlock_idx, "relicDue": relic_due, "ascDue": asc_due, "walls": c.walls_save() if c.has_method("walls_save") else null},
-		"siege": Waves.siege.P, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
+		"siege": Waves.siege.P, "swarm": _swarm().k if _swarm() else 1.0, "siegeCeil": Waves.siege.ceil_, "dread": Waves.dread.save(),
 		"gold": int(loot.gold) if loot and loot.get("gold") != null else 0,
 		"villagers": vil.total if vil and vil.get("total") != null else 1,
-		"guards": 0, "hearts": hearts, "omen": _omens().rec() if _omens() else [],
+		"guards": 0, "hearts": hearts,
 		"towers": t.tower_recs() if t and t.has_method("tower_recs") else [],
 		"stats": stats.duplicate()}
 
-## left in the break after a won wave: that wave, what was built since and what still lay on the field are kept (the save of a wave under way is
+## A won realm goes on where it was left: the endless waves after its last one, with these towers, this gold and these hearts.
+func won_run() -> Dictionary:
+	var run := run_now(wave); run.free = true
+	run.stats.cxpBanked = stats.cxp; run.stats.cxp = 0
+	return run
+
+## left in the break after a won wave, or from the victory screen: that wave, what was built since and what still lay on the field are kept (the save of a wave under way is
 ## the one made as it began, and only that)
 func keep_break() -> void:
-	if not active or attract or state != "between" or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
+	if not active or attract or not (state in ["between", "victory"]) or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
 	var sv := FoeMath.sys("Save")
 	var G := FoeMath.sys("Game")
 	if sv == null or not is_same(sv.get("data"), _save) or (G and G.dev.on): return   # (another save was read in, or this one erased, while he stood here)
-	if free and not (sv.data.get("run") is Dictionary): return   # won, and gone before the first endless wave: nothing to go back to
+	var won := state == "victory"
+	if (won or free) and run_of(map_idx, sv.data) == null: return   # (New Game+ was begun from the victory screen: this battle belongs to the last game)
 	var loot := FoeMath.sys("Loot")
 	var lying: Array = loot.pack() if loot and loot.has_method("pack") else []
-	sv.data.run = run_now(wave); sv.data.run.relics = lying
-	if loot: sv.data.run.owed = loot.owed.duplicate()
+	var run := won_run() if won else run_now(wave)
+	run.relics = lying
+	if loot: run.owed = loot.owed.duplicate()
 	var ui := FoeMath.sys("UI")
 	var ask: String = ui.asking if ui else ""
 	if ask == "" and "owed_ask" in castle(): ask = castle().owed_ask
-	if ask != "": sv.data.run.ask = ask
+	if ask != "": run.ask = ask
+	if won: _runs(sv.data)[map.id] = run
+	else: _put_run(sv.data, run)
 	_persist()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: keep_break()
+
+# ---------------- one battle kept for every realm (Noah, Dec 31: leave a won realm, move on, come back and go on where it was left)
+# SAVE.run is the battle played last. SAVE.runs[map id] holds the others, laid aside; a realm is never in both.
+static func _runs(S: Dictionary) -> Dictionary:
+	if not (S.get("runs") is Dictionary): S.runs = {}
+	return S.runs
+
+## the battle kept for realm i, or null
+static func run_of(i: int, S: Dictionary = Save.data) -> Variant:
+	var r: Variant = S.get("run")
+	if r is Dictionary and int(r.get("map", -1)) == i: return r
+	r = _runs(S).get(Waves.MAPS[i].id)
+	return r if r is Dictionary and int(r.get("map", -1)) == i else null
+
+## what the title's Continue takes up: the battle played last, else the newest one laid aside in a realm not yet won
+static func last_run(S: Dictionary = Save.data) -> Variant:
+	var r: Variant = S.get("run")
+	if r is Dictionary and int(r.get("map", -1)) in range(Waves.MAPS.size()): return r
+	var best: Variant = null
+	for c in _runs(S).values():
+		if c is Dictionary and not c.get("free", false) and (best == null or float(c.get("t", 0)) > float(best.get("t", 0))): best = c
+	return best
+
+## Realm i begins, with `run` or from wave 1: any other battle is laid aside. Starting over takes the kept battle's place only as wave 1 begins.
+static func take_up(i: int, run: Variant, S: Dictionary = Save.data) -> void:
+	var was: Variant = S.get("run")
+	if was is Dictionary and not is_same(was, run) and int(was.get("map", -1)) in range(Waves.MAPS.size()): _runs(S)[Waves.MAPS[int(was.map)].id] = was
+	S.run = run
+	if run is Dictionary: _runs(S).erase(Waves.MAPS[i].id)
+
+func _put_run(S: Dictionary, run: Dictionary) -> void:
+	take_up(map_idx, run, S)
+	if free:   # (left alive, an endless siege has its best too)
+		var rec: Dictionary = S.get_or_add("maps", {}).get_or_add(map.id, {"won": true, "best": 0, "free": 0})
+		rec.free = maxi(int(rec.get("free", 0)), int(run.wave))
+
+func _drop_run(S: Dictionary) -> void:
+	if S.get("run") is Dictionary and int(S.run.get("map", -1)) == map_idx: S.run = null
+	_runs(S).erase(map.id)
 
 ## Noah, Dec 23: a lost realm may be taken up again from the last 10th wave (SAVE.checks[map id]: that wave's snapshot; a won realm drops it).
 const CHECK := 10
@@ -758,16 +815,16 @@ func _persist() -> void:
 	var sv := FoeMath.sys("Save")
 	if sv and sv.has_method("persist"): sv.persist()
 
-func _omens() -> Variant:
+func _swarm() -> Variant:
 	var G := FoeMath.sys("Game")
-	return G.get("omens") if G else null
+	return G.get("swarm") if G else null
 
 func restore(run: Dictionary) -> void:
 	if int(run.get("v", 0)) != 4: return
-	wave = int(run.get("wave", 0)); free = bool(run.get("free", false))
+	wave = int(run.get("wave", 0)); begun = int(run.get("begun", 0)); free = bool(run.get("free", false))
 	Waves.siege.reset(float(run.get("siege", 1.0)))
 	Waves.dread.restore(run.get("dread"))
-	if _omens(): _omens().saved = run.omen if run.get("omen") is Array else []
+	if _swarm(): _swarm().k = clampf(float(run.get("swarm", 1.0)), 0.5, 40.0)
 	if run.get("stats") is Dictionary: stats.merge(run.stats, true)
 	if wave > 0 and not (run.get("stats") is Dictionary and run.stats.has("low")): stats.low = 0.0; stats.falls = 1   # a run saved before the crests: nobody knows
 	var c: Dictionary = run.get("castle", {}) if run.get("castle") is Dictionary else {}
@@ -776,7 +833,9 @@ func restore(run: Dictionary) -> void:
 	var cs := castle()
 	if cs.has_method("recalc"): cs.recalc()
 	gate_max = cs.max_hp()
-	gate = clampf(float(run.get("gate", gate_max)), 1.0, gate_max)
+	gate = float(run.get("gate", gate_max))
+	if float(run.get("gateMax", 0.0)) > 0.0: gate *= gate_max / float(run.gateMax)   # the castle grew elsewhere meanwhile: as whole as it was left
+	gate = clampf(gate, 1.0, gate_max)
 	if cs.has_method("walls_restore") and c.get("walls") != null: cs.walls_restore(c.walls)
 	relic_due = int(c.get("relicDue", 0)); asc_due = int(c.get("ascDue", 0))
 	rights = int(c.get("rights", 0)); unlock_idx = int(c.get("earnIdx", 0))
@@ -792,6 +851,7 @@ func restore(run: Dictionary) -> void:
 	started_first = wave > 0
 	if wave > 0:
 		next_wave = Waves.make(map_idx, wave + 1); open_intermission(wave + 1)
+		if begun > wave: bonus_t = 0.0   # (left in the wave: calling it early was paid the first time, or passed up)
 	else:
 		between_t = 0.0; between_max = 0.0; bonus_t = 0.0; bonus_max = 1.0
 

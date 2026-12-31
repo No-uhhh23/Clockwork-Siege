@@ -238,7 +238,7 @@ func start(e) -> void:
 	var r0 := maxf(5 + rad * (2.5 if boss else 3.3), fit_d)
 	var y := float(Nb.gv(e, "y", 0.0))
 	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": e.x, "y": y, "z": e.z, "r": r0, "cy": y + H * 0.55 + 1.2, "ly": y + H * 0.48, "fov": 42.0,
-		"spin": 0.78 * minf(1.0, 14.0 / r0) if boss else 1.15, "center": true, "in_s": 0.6}])
+		"spin": 0.78 * minf(1.0, 14.0 / r0) if boss else 1.15, "center": true, "in_s": 0.6, "secs": cur.dur + 0.4}])
 	# the title: name, size, traits, a line of lore
 	if big: big.queue_free()
 	var fc := Color(d.col[2]) if d.get("col") is Array and d.col.size() > 2 else Color("#ff6a3a")
@@ -322,7 +322,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 # ------------------------------------------------------------------------------------------------- WeaponFind (V6.2 batch 40)
 ## After the wave in ARMS_FIND, at the start of the break: the ground cracks in front of the captain, the weapon rises out of
 ## the dirt glowing and turning, then flies into his hand (3.4 s, held like a foe close-up, Space / click skips). Then a small
-## card in the corner says how to use it. Models: assets/models/finds/<id>.glb (WeaponFind.geo, export_models.js finds).
+## card in the corner says how to use it. What rises is the very thing he gets (find_model), never a stand-in.
 func start_find() -> bool:
 	var A := Nb.node("Arms")
 	var f: Variant = A.due if A else null
@@ -335,21 +335,23 @@ func start_find() -> bool:
 	var fy: float = float(C.get("yaw")) if foot and C.get("yaw") != null else atan2(-bx, -bz)
 	var x := bx + sin(fy) * (2.2 if foot else 4.0); var z := bz + cos(fy) * (2.2 if foot else 4.0); var y := KsU.ground_y(x, z)
 	var tgt := Vector3(C.x, C.y + 1.3, C.z) if foot else Vector3(bx, (float(base.y) if base != null and base.get("y") != null else KsU.ground_y(bx, bz)) + 4.0, bz)
-	var sc: float = {"fuuma": 2.4, "chakram": 1.8, "spear": 0.7, "bow": 1.3}.get(f.id, 1.6)
-	var ps := KsData.model("finds", f.id)
-	if ps:
-		find_node = ps.instantiate()
+	var sc: float = {"fuuma": 3.2, "chakram": 2.3, "spear": 1.35, "bow": 1.6, "sling": 2.2, "hammer": 1.4, "axe": 1.7, "kunai": 2.2}.get(f.id, 1.6)
+	if tip_el: tip_el.queue_free(); tip_el = null   # the last find's card
+	find_node = find_model(f.id)
+	if find_node:
 		(Nb.node("World").get("root") if Nb.node("World") and Nb.node("World").get("root") else get_tree().root).add_child(find_node)
 		find_node.position = Vector3(x, y - 0.5, z); find_node.scale = Vector3.ONE * sc
 	var col: String = A.find_col(f.id)
 	cur = {"id": "find", "find": f, "e": null, "t": 0.0, "dur": 3.4, "x": x, "y": y, "z": z, "tgt": tgt, "sc": sc, "col": col}
 	_hold(true)
-	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55}])
+	# the circle starts a good way round from him (he stands behind the find, at fy + PI) and turns further off, so he never hides it
+	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"a": fy + PI + 1.2, "x": x, "y": y, "z": z, "r": 6.5, "cy": y + 2.6, "ly": y + 0.9, "fov": 40.0, "spin": 0.55, "center": true, "in_s": 0.55, "secs": 3.6, "off": fy + PI}])
 	if big: big.queue_free()
 	big = Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85
 	big.grow_horizontal = Control.GROW_DIRECTION_BOTH; big.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var role := ("A new weapon line · bow to musket to minigun" if f.id == "bow" else "A new weapon line · sling to mortar to rockets" if f.id == "sling" else "A new weapon line · spear to javelins to sniper") if A.PATHS.has(f.id) else "A new throwable"
+	var role := "A new weapon line · " + str({"bow": "bow to musket to minigun", "sling": "sling to mortar to rockets", "spear": "spear to javelins to sniper",
+		"axe": "axe to masakari to twin war axes", "hammer": "club to mallet to great warhammer"}.get(f.id, "")) if A.PATHS.has(f.id) else "A new throwable"
 	var k := Kit.label("WEAPON FOUND", 13, Color(col)); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(k)
 	var nm := Kit.label(A.find_name(f.id), 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.add_child(nm)
@@ -359,6 +361,53 @@ func start_find() -> bool:
 	big.modulate.a = 0.0; big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
 	Nb.do("Sfx", "play", ["quake", {"x": x, "z": z, "possessed": true}])
 	return true
+
+## the find as it stands in the air, centred on its own middle: a weapon line's first form is the model he will hold (weapons/, tpa/ for the
+## bow and the sling, whose string and cords are laid here), a throwable the one he throws (finds/). Discs and the kunai stand up to be seen.
+static func find_model(id: String) -> Node3D:
+	var src := find_src(id)
+	var ps := KsData.model(src[0], src[1])
+	if ps == null: return null
+	var top := Node3D.new(); var n: Node3D = ps.instantiate(); top.add_child(n)
+	if KsData.model_meta(src[0], src[1]).has("hd"): CapRig.skin(n)
+	match id:
+		"bow":
+			var M := KsData.model_meta("tpa", "bow"); var tips := []
+			for k in ["limbU", "limbL"]: tips.append(Vector3(M[k].pv[0] + M[k].tip[0], M[k].pv[1] + M[k].tip[1], M[k].pv[2] + M[k].tip[2]))
+			var nock := Vector3(0, 0.0, tips[0].z)
+			_rod(n, "strA", nock, tips[0]); _rod(n, "strB", nock, tips[1])
+			_part(n, "arrow").position = nock
+		"sling":
+			_rod(n, "cA", Vector3(0, 0, 0.055), Vector3(0, 0.62, 0.17), 1.6); _rod(n, "cB", Vector3(0, 0, -0.055), Vector3(0, 0.62, -0.17), 1.6)
+			_part(n, "stone").position = Vector3(0, 0.03, 0)
+		"chakram", "fuuma": n.rotation.x = PI / 2
+		"kunai": n.rotation.x = -PI / 2
+	for k in ["arrow2", "hips", "spine"]:   # what hangs on his body, not on the weapon
+		var o := _part(n, k)
+		if o: o.get_parent().remove_child(o); o.free()
+	var box := AABB(); var first := true
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D.IDENTITY; var q: Node = mi
+		while q != top: t = (q as Node3D).transform * t; q = q.get_parent()
+		if mi.name == &"arrow": continue   # the bow turns about its own middle
+		var b := t * mi.get_aabb()
+		box = b if first else box.merge(b); first = false
+	n.position -= box.get_center()
+	return top
+
+## which model a find is: [category, id]
+static func find_src(id: String) -> Array:
+	match id:
+		"axe", "hammer": return ["weapons", id + "0"]
+		"spear": return ["weapons", "r_spear_0"]
+		"bow", "sling": return ["tpa", id]
+	return ["finds", id]
+
+static func _part(n: Node, nm: String) -> Node3D: return n.find_child(nm, true, false) as Node3D
+## a cord 1 long along Y, laid from a to b
+static func _rod(n: Node, nm: String, a: Vector3, b: Vector3, thick := 1.0) -> void:
+	var d := b - a
+	_part(n, nm).transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(thick, d.length(), thick)), a)
 
 static func _sat(v: float) -> float: return clampf(v, 0.0, 1.0)
 static func _out_cubic(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
@@ -406,6 +455,7 @@ func tip(f: Dictionary) -> void:
 	var sb: StyleBoxFlat = Kit.sbox(p); sb.border_color = col; sb.set_corner_radius_all(8); p.add_theme_stylebox_override("panel", sb)
 	var how: String = str(f.get("how", "")).replace('<span class="key">', "[key]").replace("</span>", "[/key]")
 	var body := Kit.vbox(2, [Kit.label(A.find_name(f.id), 17, Color("#fff3da")), Kit.rich(how, 13), Kit.rich("[color=#bdb19b]Level it up in Weapons [key]I[/key][/color]", 12)])
+	if f.main and A.top_idx(f.id) > 0: body.add_child(Kit.rich("[color=#bdb19b]It has grown to your level: already the [b]%s[/b][/color]" % A.stage(f.id).name, 12))   # (Arms.line_floor)
 	body.custom_minimum_size.x = 300
 	p.add_child(Kit.hbox(10, [Kit.icon(A.find_ico(f.id), col, 40), body]))
 	p.anchor_left = 0.5; p.anchor_right = 0.5; p.anchor_top = 0.68; p.anchor_bottom = 0.68

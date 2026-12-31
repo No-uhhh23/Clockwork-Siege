@@ -1158,7 +1158,7 @@
   "desc": "The nine-tailed fox: nine wisps with double damage.",
   "mods": {
    "orbit.n": "=9",
-   "dmg": "x2"
+   "dmg": "x2.4"
   },
   "fin": "foxWhite",
   "aura": "ghost",
@@ -1333,7 +1333,7 @@
   "desc": "Each hop adds 30% damage instead of losing it.",
   "mods": {
    "falloff": "=1.3",
-   "chain": "=10"
+   "chain": "=14"
   },
   "fin": "copperCoil",
   "aura": "lightning",
@@ -1346,12 +1346,12 @@
  },
  "kamikaze": {
   "form": "fujin",
-  "name": "Vow of Frostglass",
-  "jp": "霜硝",
-  "desc": "Glacial shards that shatter on impact into a spray of splinters, with frequent critical hits.",
+  "name": "Vow of White Steel",
+  "jp": "霜刃",
+  "desc": "Blades of ice-cold steel that burst on impact into a spray of splinters, with frequent critical hits.",
   "mods": {
    "dmg": "x1.8",
-   "multi": "=8",
+   "multi": "=11",
    "crit": "=[0.25,2.5]"
   },
   "fx": {
@@ -1373,12 +1373,12 @@
  },
  "tatsumaki": {
   "form": "fujin",
-  "name": "Vow of Obsidian",
-  "jp": "黒曜",
-  "desc": "Black volcanic glass: shards cut three times deeper (bleed stacks to 14) and shear iron plates.",
+  "name": "Vow of Black Steel",
+  "jp": "黒刃",
+  "desc": "Steel forged in a volcano: blades cut three times deeper (bleed stacks to 14) and shear iron plates.",
   "mods": {
    "dmg": "x1.5",
-   "multi": "=8",
+   "multi": "=11",
    "bleed": "=[12,4,14]"
   },
   "fx": {
@@ -1396,9 +1396,9 @@
  },
  "kamaitachi": {
   "form": "fujin",
-  "name": "Vow of the Star Shards",
-  "jp": "星片",
-  "desc": "Shards of fallen stars lodge in foes and detonate a moment later in bursts of starlight.",
+  "name": "Vow of the Star Blades",
+  "jp": "星刃",
+  "desc": "Blades forged from fallen stars lodge in foes and detonate a moment later in bursts of starlight.",
   "mods": {
    "dmg": "x1.6",
    "rate": "x1.3"
@@ -1450,7 +1450,7 @@
   "jp": "黒雷",
   "desc": "A permanent storm: bolts fall four times as often.",
   "mods": {
-   "rate": "x4",
+   "rate": "x3",
    "dmg": "x0.55"
   },
   "fin": "blackStorm",
@@ -1466,12 +1466,12 @@
   "form": "ikazuchi",
   "name": "Vow of Divine Judgment",
   "jp": "天罰",
-  "desc": "Each bolt also deals 8% of the target’s maximum health — the bane of giants.",
+  "desc": "Each bolt also deals 4% of the target’s maximum health — the bane of giants.",
   "mods": {
    "dmg": "x1.2"
   },
   "fx": {
-   "pctMaxHp": 0.08
+   "pctMaxHp": 0.04
   },
   "fin": "judgmentWhite",
   "aura": "gold",
@@ -1620,7 +1620,7 @@
   "form": "kagami",
   "name": "Vow of the Three Shadows",
   "jp": "三影",
-  "desc": "Two more eyes open: the ray splits into three.",
+  "desc": "Two more rifts open: the ray splits into three.",
   "mods": {
    "dmg": "x1.3"
   },
@@ -1882,7 +1882,7 @@
   "jp": "亡国",
   "desc": "Shells with a far wider blast that leave the ground burning.",
   "mods": {
-   "splash": "x1.6",
+   "splash": "x1.35",
    "dmg": "x1.5"
   },
   "fx": {
@@ -1969,7 +1969,9 @@
   "jp": "黒煙",
   "desc": "Bombs leave choking black clouds that eat at every foe inside.",
   "mods": {
-   "dmg": "x1.3"
+   "dmg": "x1.3",
+   "arc": "=1",
+   "speed": "x1.2"
   },
   "fx": {
    "smokeField": {
@@ -1995,7 +1997,7 @@
   "desc": "One colossal meteor-bomb: enormous blast, slower.",
   "mods": {
    "dmg": "x5",
-   "splash": "x2.4",
+   "splash": "x1.8",
    "rate": "x0.55",
    "cluster.0": "=0"
   },
@@ -2015,7 +2017,7 @@
   "desc": "Like the Ming \"fire dragon\" rocket: salvos of twelve with bigger blasts.",
   "mods": {
    "multi": "=12",
-   "splash": "x1.5"
+   "splash": "x1.2"
   },
   "fin": "dragonRed",
   "aura": "embers",
@@ -2033,8 +2035,8 @@
   "desc": "A hive launcher of thirty-two tiny seeking rockets.",
   "mods": {
    "multi": "=32",
-   "dmg": "x0.6",
-   "rate": "x1.2"
+   "dmg": "x0.9",
+   "rate": "x0.8"
   },
   "fin": "hiveBrass",
   "aura": "sparks",

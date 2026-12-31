@@ -35,6 +35,9 @@ func build(W: Node) -> void:
 			if Vector2(t[0], t[2]).length() > REACH: continue
 			var sc: float = t[4]
 			if R: _add([t[0], t[2], R[0] * sc, 0.0, 1.0, 0.0, t[1], R[1] * sc, k == "ember", R[0] * sc]); trunks += 1
+			elif KsFooting.has(k) and t.size() > 8:   # with the terrace it stands on, which is wider where the land falls away
+				var q := KsFooting.block(k, t); var c := cos(float(t[3])); var s := sin(float(t[3])); var hx := maxf(q[2], B[0]) * sc; var hz := maxf(q[3], B[1]) * sc
+				_add([t[0] + (q[0] * c + q[1] * s) * sc, t[2] + (q[1] * c - q[0] * s) * sc, hx, hz, c, s, t[1], B[2] * sc, false, Vector2(hx, hz).length()])
 			else: _add([t[0], t[2], B[0] * sc, B[1] * sc, cos(float(t[3])), sin(float(t[3])), t[1], B[2] * sc, false, Vector2(B[0], B[1]).length() * sc])
 
 func _add(o: Array) -> void:
@@ -79,15 +82,15 @@ func top_at(x: float, z: float, y: float) -> float:
 
 ## how far back from (x, z) along the ground direction (dx, dz) the camera can go: rise = its height over y0 at each metre back
 func cam_back(x: float, y0: float, z: float, dx: float, dz: float, back: float, rise: float) -> float:
-	var k := 0.6
+	var k := 0.2
 	while k <= back:
 		var px := x + dx * k; var pz := z + dz * k; var py := y0 + rise * k
 		for o in near(px, pz):
 			if o[7] < 1.5 or o[2] < 0.5 or py > o[6] + o[7] + 0.3: continue   # (trees fade out of the way by themselves)
 			var d := Vector2(px - o[0], pz - o[1])
-			var ins: bool
-			if o[3] == 0.0: ins = d.length() < o[2] + 0.35
-			else: ins = absf(d.x * o[4] - d.y * o[5]) < o[2] + 0.35 and absf(d.x * o[5] + d.y * o[4]) < o[3] + 0.35
-			if ins: return maxf(1.2, k - 0.4)
-		k += 0.3
+			var ins: bool; var m := 0.22 if k < 1.4 else 0.35   # (his back to a wall: the eye fits between; it used to stand inside the house)
+			if o[3] == 0.0: ins = d.length() < o[2] + m
+			else: ins = absf(d.x * o[4] - d.y * o[5]) < o[2] + m and absf(d.x * o[5] + d.y * o[4]) < o[3] + m
+			if ins: return maxf(0.12, k - (0.2 if k < 1.4 else 0.4))
+		k += 0.2
 	return back

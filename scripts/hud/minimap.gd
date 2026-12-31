@@ -113,11 +113,13 @@ func _gui_input(ev: InputEvent) -> void:
 
 ## the strategic map: Hud asks every frame, it is drawn HZ times a second (V6.2 drew it 12 times a second)
 const HZ := 30.0
+const HORDE := 160   # with more foes than this on the field: half as often (it is the dearest picture on the screen then)
+var _many := 0
 var _mt := 0.0
 var _glow_dt := 0.0
 func tick(dt: float) -> void:
 	_mt -= dt; _glow_dt += dt
-	if _mt <= 0.0: _mt = maxf(_mt + 1.0 / HZ, 0.0); queue_redraw()
+	if _mt <= 0.0: _mt = maxf(_mt + (1.0 / HZ if _many < HORDE else 2.0 / HZ), 0.0); queue_redraw()
 
 func _process(dt: float) -> void:
 	if not radar or not is_visible_in_tree(): return
@@ -137,7 +139,7 @@ func _draw() -> void:
 	var sc := R0 / span
 	_land(c, R0)
 	if radar:
-		draw_arc(c, 12.0 * sc, 0, TAU, 48, Color(0.45, 0.85, 1.0, 0.35), 1.0, true)   # the leap range
+		if Nb.v("Possess", "active") != null and Nb.v("Captain", "cmd") == null: draw_arc(c, float(Nb.v("Captain", "hop_range", 18.0)) * sc, 0, TAU, 48, Color(0.45, 0.85, 1.0, 0.35), 1.0, true)   # the leap range
 		for g in Nb.v("World", "gates", []):
 			var gp := _at(float(Nb.gv(g, "x", 0.0)), float(Nb.gv(g, "z", 0.0)))
 			if (gp - c).length() < R0: draw_rect(Rect2(gp - Vector2(3, 3), Vector2(6, 6)), Color(0.67, 0.43, 0.35, 0.8))
@@ -175,6 +177,7 @@ func _draw() -> void:
 	var H := Nb.node("Hud")
 	if H:
 		for pg in H.pings:
+			if pg.t < 0.0: continue   # (its turn has not come yet)
 			draw_arc(_at(pg.x, pg.z), 4 + pg.t * 10, 0, TAU, 24, Color(pg.col, 1.0 - pg.t / 2.0), 2)
 	_compass(c, R0)
 
@@ -215,9 +218,16 @@ func _hidden(e: Variant) -> bool:
 var _cell_of := {}                    # square -> index in the arrays below
 var _cn := PackedInt32Array(); var _cx := PackedFloat64Array(); var _cz := PackedFloat64Array(); var _cl: Array[Array] = []
 var _big: Array = []
+var _lone: Array = []                 # small foes of no patch, when KsHud did the scan
+var plain := false                    # a test: scan in GDScript
 var _hunting := false
 
+func _view(c: Vector2) -> PackedFloat64Array:
+	return PackedFloat64Array([_hw, centre.x, centre.y, _cs, _sn, _sc, c.x, c.y])
+
 func _scan(c: Vector2, sc: float) -> void:
+	_many = Nb.v("Enemies", "list", []).size()
+	_lone = []
 	_cell_of.clear(); _cn.clear(); _cx.clear(); _cz.clear(); _cl.clear(); _big.clear()
 	_raw.fill(0)
 	var Th: Variant = Nb.v("Game", "threat")
@@ -228,6 +238,11 @@ func _scan(c: Vector2, sc: float) -> void:
 	var WT: Dictionary = EG.w
 	var wb := float(EG.boss); var ww := float(EG.warlord)
 	var ox := _hw - c.x; var oy := _hw - c.y
+	if not plain:   # the same in C++ (KsHud.scan): the lone foes come out sorted already
+		var got := KsHud.scan(Nb.v("Enemies", "list", []), _view(c), WT, wb, ww, N, cz, least, _detect, _hunting)
+		if not got.is_empty():
+			_cn = got[0]; _cx = got[1]; _cz = got[2]; _lone = got[3]; _big = got[4]; _raw = got[5]
+			return
 	for e in Nb.v("Enemies", "list", []):
 		if not e.alive: continue
 		var ex: float; var ez: float; var th: int; var w := 0.0
@@ -273,6 +288,7 @@ func _foes(c: Vector2, R0: float, sc: float) -> void:
 		draw_circle(p, r * 0.35, Color(1, 0.27, 0.16, 0.95))
 		draw_string_outline(f, p + Vector2(-r, 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, 3, Color(0.12, 0.02, 0.01, 0.9))
 		draw_string(f, p + Vector2(-r, 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, Color("#fff4e8"))
+	if not _lone.is_empty(): KsHud.dots(self, _lone, _view(c), R0, _detect)
 	for e in lone:
 		var p := _at(e.x, e.z)
 		if (p - c).length() > R0: continue

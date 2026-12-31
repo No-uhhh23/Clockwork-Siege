@@ -8,7 +8,7 @@
 uniform float emit_gain = 1.0;
 uniform float menace : hint_range(0.0, 1.0) = 0.5;   // MAT.menace (Enemies.set_menace)
 uniform float gold = 0.0;                             // 1: gilded (the golden ram)
-uniform bool detail = true;                           // uDetail (off on the lowest perf tiers)
+uniform float detail = 1.0;                           // uDetail (off on the lowest perf tiers)
 
 uniform bool own_glow = false;                        // fx bit 11 for meshes without instance data (a boss's turning parts)
 
@@ -23,11 +23,13 @@ varying vec3 v_ax;      // the model's x and y axes in view space (z = their cro
 varying vec3 v_ay;
 #ifdef KS_SEE_PAST
 #include "res://shaders/ks_see_past.gdshaderinc"
+varying flat float v_room;   // clear_at.w over 1 (his rescue, KsSeePast._part_horde): foes who stand on the spot are gone altogether, shadow and all
 #endif
 
 void vertex() {
 #ifdef KS_SEE_PAST
 	v_cap = (VIEW_MATRIX * vec4(clear_at.xyz, 1.0)).xyz;
+	v_room = clamp(clear_at.w - 1.0, 0.0, 1.0) * (1.0 - smoothstep(3.0, 4.6, distance(MODEL_MATRIX[3].xz, clear_at.xz)));
 #endif
 	vec4 I = INSTANCE_CUSTOM;
 	float code = floor(I.y / 1024.0);
@@ -49,18 +51,19 @@ void vertex() {
 
 void fragment() {
 #ifdef KS_SEE_PAST
-	if (!IN_SHADOW_PASS && clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < ks_see_past(VERTEX, 0.7, 0.65)) discard;
+	if (clear_at.w > 0.0 && ks_dither(FRAGCOORD.xy) < max(v_room, IN_SHADOW_PASS ? 0.0 : ks_see_past(VERTEX, 0.7, 0.65))) discard;
 #endif
 	vec3 c = srgb_to_linear(COLOR.rgb);
 	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y, rough = UV.x, ao = COLOR.a;   // ao: baked by tools/models/kit.js
 	float men = max(menace, v_flag.x), ms = smoothstep(0.0, 1.0, men);
 	vec3 P = v_obj;
 	float met = smoothstep(0.3, 0.7, metal) * (1.0 - step(0.25, glow));
-	if (!detail) c *= mix(0.72, 1.0, smoothstep(-0.1, 0.9, P.y));
-	else {
-		mat3 mv = mat3(v_ax, v_ay, cross(v_ax, v_ay));
-		NORMAL = normalize(NORMAL + mv * ks_iron(P, NORMAL * mv, ao, met, ms, c, rough, metal));
-	}
+	vec3 c_far = c * mix(0.72, 1.0, smoothstep(-0.1, 0.9, P.y));
+	if (detail > 0.0) {
+		mat3 mv = mat3(v_ax, v_ay, cross(v_ax, v_ay)); float r0 = rough, m0 = metal;
+		NORMAL = normalize(NORMAL + mv * ks_iron(P, NORMAL * mv, ao, met, ms, c, rough, metal) * detail);
+		c = mix(c_far, c, detail); rough = mix(r0, rough, detail); metal = mix(m0, metal, detail);
+	} else c = c_far;
 	c *= mix(vec3(0.42, 0.36, 0.34), vec3(1.0), ao);
 	{	// the paint: menace 0 = bright painted tin toys, 1 = soot-black iron with a dried-blood cast (glowing parts keep their colour)
 		float gl = step(0.25, glow), lm = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -85,7 +88,7 @@ void fragment() {
 	em += vec3(0.35, 0.65, 1.0) * v_fx.z * r3 * 0.6;
 	em += vec3(1.0, 0.15, 0.25) * v_fx.w * r3 * (0.6 + 0.2 * sin(TIME * 4.0));
 	em += vec3(0.5, 0.05, 0.015) * r3 * 0.3 * smoothstep(0.6, 1.0, men);
-	if (detail) em += (vec3(0.5, 0.58, 0.72) * 0.05 + c * 0.09) * r3 * ao * (1.0 - step(0.25, glow));   // a soft sky rim: the body reads round
+	em += detail * (vec3(0.5, 0.58, 0.72) * 0.05 + c * 0.09) * r3 * ao * (1.0 - step(0.25, glow));   // a soft sky rim: the body reads round
 	{	// polished iron and brass mirror the sky and the field (V6.2's env map, from the look's own ambient globals)
 		vec3 R = (INV_VIEW_MATRIX * vec4(reflect(-V, NORMAL), 0.0)).xyz;
 		float gl = 1.0 - clamp(rough, 0.0, 1.0);

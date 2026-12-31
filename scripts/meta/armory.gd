@@ -98,17 +98,19 @@ func sword_look() -> int:
 	if t < 2: return 1 if t == 1 or tier("weapon") >= 0 else 0
 	return maxi(3, t)
 func look_tier(slot: String) -> int: return clampi(int(st(slot).get("u", 0)) / GEAR_PER, 0, 12)
-## V6.2 armorSetName(): the captain's armour set, from the summed look tiers of his gear
+## the look he wears in a slot (0..12): the first piece shows at once, and each step's look comes with its FIRST upgrade, not its last
+## (Noah, Dec 30: three maps of armour upgrades and nothing to see). The blade keeps V6.2's steps (sword_look)
+func shown_tier(slot: String) -> int:
+	if slot == "weapon": return look_tier(slot)
+	return 0 if tier(slot) < 0 else clampi(ceili(float(st(slot).get("u", 0)) / GEAR_PER), 1, 12)
+## upgrades until that slot looks different
+func to_next_look(slot: String) -> int:
+	var u := int(st(slot).get("u", 0))
+	return GEAR_PER - u % GEAR_PER if slot == "weapon" else GEAR_PER * shown_tier(slot) + 1 - u
+## his title: the armour he has on, by name (V6.2 averaged the five slots, so he stayed a Peasant in iron)
 func armor_set_name() -> String:
-	var n := 0
-	for s in SLOTS: n += look_tier(s[0])
 	var N: Array = KsData.table("armor_set_name")
-	return str(N[clampi(roundi(n / 5.0), 0, N.size() - 1)])
-
-func look_tiers() -> Dictionary:
-	var o := {}
-	for s in SLOTS: o[s[0]] = look_tier(s[0])
-	return o
+	return str(N[clampi(shown_tier("armor"), 0, N.size() - 1)])
 
 ## summed powers of the worn gear (+1 for each awake ability, plus its passive stats), cached until something changes
 func power(key: String) -> float:

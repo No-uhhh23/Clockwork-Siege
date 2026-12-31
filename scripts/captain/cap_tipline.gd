@@ -43,19 +43,30 @@ func update(now: float, cam: Vector3) -> void:
 	_im.clear_surfaces()
 	var m := pts.size()
 	if m < 2: return
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	# the hand's path eased (a dash that ends in a cut turned a hard corner), each swing by itself; its oldest end runs out to a point
+	var P := PackedVector3Array(); P.resize(m)
+	for i in m: P[i] = pts[i].p
+	for k in 3:
+		var Q := P.duplicate()
+		for i in range(1, m - 1):
+			if not (pts[i].z0 or pts[i - 1].z0 or pts[i + 1].z0): P[i] = Q[i] * 0.4 + (Q[i - 1] + Q[i + 1]) * 0.3
+	var from := 0
+	var side := PackedVector3Array(); side.resize(m)
+	var lit := PackedFloat32Array(); lit.resize(m)
 	for i in m:
 		var p: Dictionary = pts[i]
-		var a: Vector3 = pts[maxi(0, i - 1)].p
-		var b: Vector3 = pts[mini(m - 1, i + 1)].p
-		var s := (b - a).cross(cam - p.p)
+		if p.z0: from = i
+		var s := (P[mini(m - 1, i + 1)] - P[maxi(0, i - 1)]).cross(cam - P[i])
 		var l := s.length()
 		if l < 1e-6: l = 1.0
 		var f := clampf(1.0 - (now - p.at) / life, 0.0, 1.0)
 		var head := minf(1.0, (m - 1 - i) * 0.34 + 0.3)   # the newest end tapers into the tip itself
-		var ww := 0.0 if p.z0 else w * pow(f, 0.55) * head / l
-		var k := f * f
-		var c := Color(col.r * k, col.g * k, col.b * k, 1.0)
-		_im.surface_set_color(c); _im.surface_add_vertex(p.p + s * ww)
-		_im.surface_set_color(c); _im.surface_add_vertex(p.p - s * ww)
-	_im.surface_end()
+		var tail := minf(1.0, (i - from) / 12.0)
+		side[i] = s * (0.0 if p.z0 else 2.7 * w * pow(f, 0.55) * head * (0.15 + 0.85 * tail) / l)
+		lit[i] = 1.4 * f * f * tail
+	for sd: float in [1.0, -1.0]:   # brightest along its middle, nothing at its rims: light, not a painted band
+		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in m:
+			_im.surface_set_color(Color(col.r * lit[i], col.g * lit[i], col.b * lit[i], 1.0)); _im.surface_add_vertex(P[i])
+			_im.surface_set_color(Color(0, 0, 0, 1)); _im.surface_add_vertex(P[i] + side[i] * sd)
+		_im.surface_end()

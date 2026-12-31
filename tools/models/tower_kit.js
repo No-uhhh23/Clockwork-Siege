@@ -1,3 +1,6 @@
+// a broad base, [foot, foot_r]: how much further out than its kind's wall it stops the captain, and the round limit past which he is left alone
+// (m; cap_move.gd _towers). A new base: how far it stands out past the wall there + 0.2, and its drawn radius + 0.3
+const FOOT = {bohiya: [0.27, 3.67], enjutsu: [0.11, 3.85], fujin: [0.24, 3.57], hiyatai: [0.38, 3.88], hoo: [0.15, 3.45], inugami: [0.42, 4.02], kagami: [0.51, 3.76], kagutsuchi: [0.66, 3.93], kikanju: [0.22, 4.29], kitsunebi: [0.51, 4.5], kunikuzushi: [0.74, 4.04], kyuba: [0.1, 3.26], ofuda: [0.22, 4.05], raijutsu: [0.1, 3.59], sanpatsu: [0.34, 3.95], sogeki: [0.15, 3.75], tetsubishi: [0.14, 3.62], tetsuhau: [0.45, 4.26], tokiyomi: [0.33, 3.47], yari: [0.49, 3.59]};
 // Clockwork Siege: the towers' half of the HD kit (runs in the V6.2 page after kit.js, see towers.js): named colours the game repaints for every
 // vow, surface classes (iron, wood, stone, tile...) for shaders/ks_tower.gdshader, the shapes buildings are made of, and the assembly.
 (() => {
@@ -15,6 +18,8 @@
   // the same colour with another finish / glow (mult of its own), kept repaintable: TW.like(K.brass, { r: 0.5, e: 0.3, cls: 'stone', k: 0.8 (darker) })
   TW.like = (m, o = {}) => Object.assign([m[0], o.r ?? m[1], o.m ?? m[2], o.e ?? m[3] ?? 0], { slot: m.slot, cls: o.cls ?? m.cls, k: (m.k ?? 1) * (o.k ?? 1) });
   TW.dim = (m, k) => TW.like(m, { k });
+  // V6.2's cut crystals, wherever its own code still sets one (extras a vow keeps, the ring of a gate): an iron thorn instead. Noah wants no crystals
+  const noGem = function (r, h) { return this.mat(Object.assign(['#2a2220', 0.4, 0.85, 0], { cls: 'metal' })).thorn(r * 0.75, h * 2.1, true); };
   // a polished jewel along +Y: no cut faces, a softly six-lobed body with round ends. prof: [radius, y] from the bottom up (run through smoothly);
   // o.mats: colours along its height, bottom to top (blended); n sides, sub, lobe (0 = round), at(p, t): moves a point (to lean or bend it)
   TW.gem = (B, prof, o = {}) => {
@@ -141,9 +146,10 @@
       B.mat(F.iron); B.sweep([[x, y, z], [x, y - 0.13 * s, z]], 0.011 * s, { n: 5 }); B.mat(own('#2a1d16', 0.6, 0.2, 0)); for (const [yy, r] of [[-0.14, 0.09], [-0.52, 0.08]]) B.push().t(x, y + yy * s, z).cyl(r * s, r * s, 0.05 * s, 16).pop();
       const rows = [], n = 20; for (let i = 0; i <= 12; i++) { const t = i / 12, r = (0.085 + 0.075 * Math.pow(Math.sin(t * Math.PI), 0.6)) * (i % 2 ? 0.94 : 1.02) * s; rows.push(Array.from({ length: n }, (_, j) => [x + Math.cos(j / n * TAU) * r, y + (-0.5 + t * 0.35) * s, z + Math.sin(j / n * TAU) * r])); } B.mat(g); B.surf(rows, { close: true, open: true, wear: 0, angle: 80, col: (i) => { const j = Math.floor(i / n); return j > 2 && j < 9 ? hot : null; } }); B.mat(F.trim); B.push().t(x, y - 0.6 * s, z).thorn(0.024 * s, 0.12 * s, true).pop(); B.nospin(); return T; };
     // a cloth hung from its top edge: from (x, y, z), w wide along direction a (radians about y), drop h, blown out by o.out; m, a mark in o.mon at the middle
-    T.cloth = (x, y, z, w, h, a, m, o = {}) => { const c = Math.cos(a), s = Math.sin(a), rr = mulberry32(((x * 97 + y * 13 + z * 31) * 1000) | 0), n = o.n || 8, tear = Array.from({ length: n + 1 }, () => rr()), k = rr() * 6, out = o.out ?? 0.12, pt = (u, v, up = 0) => { const q = (u - 0.5) * w * (1 - 0.05 * v), hem = 1 - (o.torn ?? 0.08) * tear[Math.round(u * n)], f = Math.sin(u * 6.5 + v * 2.2 + k) * w * 0.045 * (0.25 + v) + out * v * v * h * 0.3 + up; return [x + q * c + f * s, y - v * h * hem, z - q * s + f * c]; };
+    T.cloth = (x, y, z, w, h, a, m, o = {}) => { const c = Math.cos(a), s = Math.sin(a), rr = mulberry32(((x * 97 + y * 13 + z * 31) * 1000) | 0), n = o.n || 8, tear = Array.from({ length: n + 1 }, () => rr()), k = rr() * 6, out = o.out ?? 0.12, pt = (u, v, up = 0) => { const q = (u - 0.5) * w * (1 - 0.05 * v), j = clamp(Math.floor(u * n + 1e-6), 0, n - 1), hem = 1 - (o.torn ?? 0.08) * lerp(tear[j], tear[j + 1], u * n - j), f = Math.sin(u * 6.5 + v * 2.2 + k) * w * 0.045 * (0.25 + v) + out * v * v * h * 0.3 + up; return [x + q * c + f * s, y - v * h * hem, z - q * s + f * c]; };
       if (o.swing !== false) X.swingT(B, x, y, z, c, 0, -s, 0.07, 1.3 + Math.abs(x * 7 % 1), x > 0); B.mat(m); B.sheet(n, 7, (u, v) => pt(u, v), { col: o.hem ? (i) => (Math.floor(i / (n + 1)) >= 6 ? o.hem : null) : null });
-      if (o.mon) for (const sd of [1, -1]) { B.mat(o.mon); const r = Math.min(w, h) * (o.monR || 0.26), rows = []; for (const [k2, d] of [[1, 0.004], [0.8, 0.02], [0.62, 0.004]]) rows.push(Array.from({ length: 20 }, (_, i) => { const t = i / 20 * TAU; return pt(0.5 + Math.cos(t) * r * k2 / w, 0.42 + Math.sin(t) * r * k2 / h, d * sd); })); B.surf(rows, { close: true, two: true, wear: 0 }); for (let i = 0; i < 3; i++) { const t = i / 3 * TAU + 0.5, q = [0, 0.12, 0.24, 0.36].map(e => pt(0.5 + Math.cos(t + e * 5) * r * (0.12 + e) / w, 0.42 + Math.sin(t + e * 5) * r * (0.12 + e) / h, 0.012 * sd)); B.sweep(q, [r * 0.17, r * 0.13, r * 0.07, r * 0.01], { sub: 2, n: 5, flat: [1, 0.3] }); } }
+      // the mark: three claw slashes torn slantwise across it. (A ring with commas in it read as a face from afar; never use hooked four-armed stars)
+      if (o.mon) for (const sd of [1, -1]) { B.mat(o.mon); const r = Math.min(w, h) * (o.monR || 0.26) * 1.2; for (let i = -1; i <= 1; i++) { const L = i ? 0.86 : 1.15, rows = [[], [], []]; for (let k = 0; k <= 7; k++) { const t = k / 7, e = (t * 2 - 1) * L, x = i * 0.52 + 0.34 * -e + 0.12 * (1 - e * e), wd = 0.15 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94) ** 0.7), 0.8) + 0.004; [-1, 0, 1].forEach((q, n) => rows[n].push(pt(0.5 + (x + q * wd) * r / w, 0.42 + e * r / h, (q ? 0.008 : 0.024) * sd))); } B.surf(rows, { open: true, two: true, wear: 0 }); } }
       if (o.swing !== false) B.nospin(); return T; };
     // a cast gun barrel along +z from z0 to z1, bore r (the outside at the middle): breech knob, fillets, reinforcing rings, a swelling muzzle you can see down.
     // o: mat, band, flare, knob, bands [0..1...], oct (eight-sided like a matchlock's), bore (0..1 of r), inlay (material: a wave of inlay round it)
@@ -158,11 +164,22 @@
     T.turntable = (r, h, m, t, o = {}) => { B.mat(m); B.revolve(HD.fillet([[0, 0], [r * 1.08, 0], [r * 1.1, h * 0.3], [r * 0.98, h * 0.42], [r * 0.95, h], [0, h]], h * 0.16), HD.sides(r * S(), 20, 44), { angle: 46 }); B.mat(t); for (const y of o.rings || [0.36]) B.push().t(0, h * y, 0).torus(r * 1.03, h * 0.075).pop(); const n = o.studs ?? 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, s = Math.sin(a), c = Math.cos(a); B.rivet([s * r * 0.965, h * 0.7, c * r * 0.965], [s * r * 1.2, h * 0.7, c * r * 1.2], o.sr || 0.034); } return T; };
     // a cheek plate (side of a gun carriage) in the yz plane at x: outline pts [[z, y]...], thick t, edge raised
     T.cheek = (x, pts, t, m, trim) => { const p = HD.fillet(pts, 0.09, 3, true); B.mat(m); B.push().t(x, 0, 0).ry(-H2).extrude(p, t).pop(); if (trim) { B.mat(trim); const s = Math.sign(x) || 1, c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]); B.sweep(p.map(q => [x + s * t * 0.5, c[1] + (q[1] - c[1]) * 0.9, c[0] + (q[0] - c[0]) * 0.9]), 0.018, { loop: true, sub: 1, n: 5 }); } return T; };
-    // a small carved flame / torch fire
-    T.fire = (x, y, z, h, m, m2) => { B.push().t(x, y, z); B.mat(m); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + x, c = Math.cos(a) * h * 0.13, s = Math.sin(a) * h * 0.13; B.sweep([[c, 0, s], [c * 1.5, h * 0.3, s * 1.5], [c * 0.4, h * 0.62, s * 0.7], [c * 0.9, h * (0.8 + 0.2 * (i === 1)), s * 0.3]], [h * 0.12, h * 0.17, h * 0.09, h * 0.004], { sub: 2, n: 7, wear: 0 }); } if (m2) { B.mat(m2); B.sweep([[0, 0, 0], [0, h * 0.3, 0], [0, h * 0.66, 0]], [h * 0.1, h * 0.13, h * 0.01], { sub: 2, n: 7, wear: 0 }); } B.pop(); return T; };
+    // a torch's or a brazier's fire standing at (x, y, z), h high. Not a shape: a live flame (TW.flame)
+    T.fire = (x, y, z, h, m) => { TW.flame(B, [x, y - h * 0.06, z], [0, 1, 0], h * 1.45, h * 0.42, m); return T; };
     return T;
   };
   TW.own = own; TW.shapes = kitT;
+  // Fire is never sculpted: a builder says where it burns, and the game draws it alive (scripts/towers/tower_fire.gd, shaders/towers/tower_fire.gdshader).
+  // B: the mesh it belongs to (it moves with that mesh); p: its root, d: which way it blows, h: how long, r: how wide (half), in the current space.
+  // m: a material: warm colours burn as real fire, others in that colour, the tower's glow in the tower's colour. o.lift: 0..1 how far its tip turns up to the sky (0.6)
+  TW.flame = (B, p, d, h, r, m, o = {}) => { const e = B.m.elements, at = (v, w) => [0, 1, 2].map(i => e[i] * v[0] + e[4 + i] * v[1] + e[8 + i] * v[2] + e[12 + i] * w), l = Math.hypot(...d) || 1, q = at(d.map(v => v / l * h), 0), k = Math.cbrt(Math.abs(B.m.determinant())); let c = 0;
+    if (Array.isArray(m) && Array.isArray(m[0])) m = m[Math.floor(m.length / 2)];
+    if (m && m.slot) c = /glow|eye/.test(m.slot) ? 1 : 0; else if (m && typeof m[0] === 'string') { const n = parseInt(m[0].slice(1), 16), R = n >> 16, G = (n >> 8) & 255, L = n & 255; if (!(R > G * 1.15 && R > L * 1.5)) c = m[0]; }
+    const f = v => +v.toFixed(3); (B.fires = B.fires || []).push([...at(p, 1).map(f), ...q.map(f), f(r * k), f(o.lift ?? 0.6), c]); };
+  // Smoke isn't sculpted either: soft billows the game draws alive (tower_fire.gd smoke, tower_smoke.gdshader). p: its middle, r: radius, c: '#rrggbb' or a material.
+  // o.k: squashed 0..1 (0.8), o.rise: it climbs that high, thins out and starts again, o.storm: lightning inside 0..1
+  TW.smoke = (B, p, r, c, o = {}) => { const e = B.m.elements, k = Math.cbrt(Math.abs(B.m.determinant())), f = v => +v.toFixed(3);
+    (B.smokes = B.smokes || []).push([...[0, 1, 2].map(i => f(e[i] * p[0] + e[4 + i] * p[1] + e[8 + i] * p[2] + e[12 + i])), f(r * k), o.k ?? 0.8, f((o.rise || 0) * k), o.storm || 0, Array.isArray(c) ? c[0] : c]); };
   // fixed colours (V6.2 HUMBLE) with their surfaces
   TW.H = { wood: own('#6a4326', 0.84, 0, 0, 'wood'), woodD: own('#452b18', 0.86, 0, 0, 'wood'), woodL: own('#8a6040', 0.82, 0, 0, 'wood'), end: own('#a8804e', 0.9, 0, 0, 'plain'), rope: own('#93733f', 0.95, 0, 0, 'straw'), dirt: own('#5a4630', 0.95, 0, 0, 'stone'),
     straw: own('#a08041', 0.96, 0, 0, 'straw'), strawD: own('#79592c', 0.96, 0, 0, 'straw'), stone: own('#8f897d', 0.92, 0, 0, 'stone'), stoneD: own('#6f6a61', 0.93, 0, 0, 'stone'), moss: own('#46562a', 0.97, 0, 0, 'straw'), paper: own('#efe6d2', 0.9, 0, 0.12, 'plain'), skin: own('#e8dcc0', 0.75, 0, 0, 'plain'), steel: own('#9aa0a4', 0.34, 1, 0, 'metal') };
@@ -174,16 +191,22 @@
     o[s] = c.map(v => +v.toFixed(5)); } return SLOTS.map(s => o[s]); };
   let towerKitRaw = null; TW.ready = () => { const HK = HD.towerKit; towerKitRaw = (B, M, vow) => { const t = HD.tw; HD.tw = null; try { return X.TART && window.__ks.B16.towerKit(B, M, vow); } finally { HD.tw = t; } }; void HK; };
   const old = { VP: { ...X.VP }, GART: { ...X.GART }, TP: { ...X.TP } };
-  const run = (tol, gi, f) => { HD.u = 1; HD.tol = tol; HD.stats = {}; HD.tw = { gi }; HD.enable(true); // parts/<name>.js would go here: redesigned library parts replace V6.2's
+  const run = (tol, gi, f) => { HD.u = 1; HD.tol = tol; HD.stats = {}; HD.tw = { gi }; HD.enable(true); MB.prototype.gem = noGem; // parts/<name>.js would go here: redesigned library parts replace V6.2's
     for (const n in TW.files) { const m = /^(VP|GART|TP)_(\w+)$/.exec(n); if (m) X[m[1]][m[2]] = (...a) => TW.files[n](TW, ...a); }
     try { return f(); } finally { HD.enable(false); HD.tw = null; for (const k in old) Object.assign(X[k], old[k]); } };
   const meshOf = (B, name, ao) => { const g = B.geometry(true); HD.bakeAO(g, { dist: ao }); const m = KX.fromGeo(g, name); return [m, g.attributes.position.count / 3]; };
   const strip = (o) => { const r = {}; for (const k in o) { if (o[k] instanceof MB) continue; r[k] = o[k]; } return r; };
+  // the bases by form, and how much taller a vow's body stands (V6.2 raised the deck a little at tier 4)
+  TW.bases = () => TW._bases || (TW._bases = Object.assign({}, ...Object.keys(TW.files).filter(n => n.startsWith('bases_')).map(n => TW.files[n](TW))));
+  TW.SY = { A: 1.077, B: 1.07, C: 1.085 };
   TW.build = async (kind, id, opt) => {
-    const T = THREE, tris = {}, root = new T.Object3D(); root.name = id;
-    const put = (B, name, to, ao = 0.7) => { if (!B || !B.count()) return null; const [m, n] = meshOf(B, name, ao); tris[name] = n; to.add(m); return m; };
-    if (kind === 'body') { const br = id[5], tier = +id[6], pal = X.PALETTE[br], B = new MB(); run(opt.tol * (tier < 3 ? 1.1 : 1.35), pal.gi, () => TW.files['body_' + br](B, X.pm(pal), tier, TW)); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
-    if (kind === 'dress') { const M = X.pm(X.PALETTE.C); HD.towerKit(new MB(), M, false, {}); let R; run(opt.tol, X.PALETTE.C.gi, () => { R = TW.files.dress(M, TW); }); for (const n in R) put(R[n], n, root, 0.4); return { glb: await KX.glb(root), tris, stats: HD.stats }; }
+    const T = THREE, tris = {}, fires = {}, smokes = {}, root = new T.Object3D(); root.name = id;
+    const put = (B, name, to, ao = 0.7) => { if (B && B.fires) fires[name] = B.fires; if (B && B.smokes) smokes[name] = B.smokes; if (!B || !B.count()) return null; const [m, n] = meshOf(B, name, ao); tris[name] = n; to.add(m); return m; };
+    const burn = () => { const m = { ...(Object.keys(fires).length ? { fires } : {}), ...(Object.keys(smokes).length ? { smokes } : {}) }; return Object.keys(m).length ? m : undefined; };
+    if (kind === 'body') { const br = id[5], tier = +id[6], pal = X.PALETTE[br], B = new MB(); run(opt.tol * (tier < 3 ? 1.1 : 1.35), pal.gi, () => TW.files['body_' + br](B, X.pm(pal), tier, TW)); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
+    // a form's own base (bases_*.js), from the ground to the deck its top stands on; its vows wear it too, stretched to their height by the game
+    if (kind === 'base') { const f = X.TOWERS[id], pal = paletteOf(id, null), B = new MB(); run(opt.tol * (f.tier < 3 ? 1.1 : 1.35), pal.gi, () => { const M = X.pm(pal); TW.bases()[id](TW.files._base(TW, B, M, f)); }); put(B, 'body', root, 0.9); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
+    if (kind === 'dress') { const M = X.pm(X.PALETTE.C); HD.towerKit(new MB(), M, false, {}); let R; run(opt.tol, X.PALETTE.C.gi, () => { R = TW.files.dress(M, TW); }); for (const n in R) put(R[n], n, root, 0.4); return { glb: await KX.glb(root), tris, stats: HD.stats, meta: burn() }; }
     const vow = kind === 'vow' ? id : null, form = vow ? X.VOWS[vow].form : id, f = X.TOWERS[form], pal = paletteOf(form, vow), tier = vow ? 4 : f.tier;
     // V6.2's own tower first: where everything sits (mount, muzzles, eye, heights) is its word
     const v62 = X.buildTowerModel(form, vow), S = X.MOUNT_FIT.get(form + '|' + (vow || '')) || null, o62 = strip(v62.out);
@@ -211,7 +234,8 @@
     if (opt.clear && S) note += TW.clearance(shared ? c.formHead : head, shared ? c.formGun : gun, mount, o62, S);
     const near = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     { const m2 = (out.muzzles || []).map(m => [m[0], m[1], m[2] - pz]); if (!vow && hdForm && !near(m2.map(m => m.map(v => +v.toFixed(3))), o62.muzzles.map(m => m.map(v => +v.toFixed(3))))) note += `MUZZLES MOVED: ${JSON.stringify(m2)} but V6.2 has ${JSON.stringify(o62.muzzles)}`; }
-    delete o62.mount; const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { body: f.br + tier, gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form;
+    delete o62.mount; const wider = (v, m) => +((v - m) * (vow ? v62.tsc / 1.3176 : 1) + m).toFixed(2);   // vows are drawn larger than their form
+    const meta = Object.assign(vow ? { form } : {}, { out: o62, topY: v62.topY, gunYW: v62.gunYW, palette: pal, tsc: v62.tsc, tier, headK: v62.headK, hd: { ...(FOOT[form] ? { foot: wider(FOOT[form][0], 0.2), foot_r: wider(FOOT[form][1], 0.3) } : {}), body: TW.bases()[form] ? form : f.br + tier, ...(vow && TW.bases()[form] ? { sy: TW.SY[f.br] } : {}), gi: pal.gi, paint: paint(pal, f.br, tier >= 4) } }); if (shared) meta.hd.form = form; if (pz) for (const n of ['gun', 'gun_x']) for (const q of [...fires[n] || [], ...smokes[n] || []]) q[2] = +(q[2] - pz).toFixed(3); Object.assign(meta, burn());
     return { glb: await KX.glb(root), tris, stats: HD.stats, meta, note };
   };
   // how much of the head the gun passes through on its full swing (cells of 6 cm), for the shapes as redesigned

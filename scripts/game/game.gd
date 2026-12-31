@@ -18,6 +18,7 @@ const TOWER_UP_EASE := [0.45, 0.06]   # V6.2 TOWER_UP.easeIn / easeK
 const TOWER_UP_HOLD := 1.1            # V6.2 TOWER_UP.hold: the view stays on a tower while it rebuilds itself
 const SIM_SYS := ["Towers", "Units", "Combat", "Bosses", "Castle", "Loot", "Villagers", "Meta"]   # Units = separate + unstick + Crowd + Guards
 
+var speed_log: Node             # each wave's speed, in a small file on this computer
 var state := "boot"          # boot | title | battle
 var speed := 1:
 	set(v): speed = clampi(v, 1, 3); _apply_speed()
@@ -38,8 +39,8 @@ var hit_stop_t := 0.0
 var up_freeze: Variant = null   # {t, T}: a tower rebuilding itself before the camera holds time (V6.2 batch 53)
 var up_hold := false
 var feats: RefCounted            # scripts/game/feats.gd: his streak, the wave held
+var swarm: RefCounted            # scripts/game/swarm.gd: the great swarms, and foes that leave the road for him
 var gold_ram: RefCounted         # scripts/game/gold_ram.gd: the gilded runaway, every fourth wave
-var omens: RefCounted            # scripts/game/omens.gd: a card before every seventh wave of ten
 var dares: RefCounted            # scripts/game/dares.gd: one small thing to try, every second wave
 var slow_mo_t := 0.0
 var slow_mo_k := 1.0
@@ -71,12 +72,13 @@ func _ready() -> void:
 	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
 	feats = load("res://scripts/game/feats.gd").new()
 	dares = load("res://scripts/game/dares.gd").new()
-	omens = load("res://scripts/game/omens.gd").new()
 	gold_ram = load("res://scripts/game/gold_ram.gd").new()
+	swarm = load("res://scripts/game/swarm.gd").new()
 	for h in [["SimHalfB", -200000, _half_b],
 			["InterpApply", -100000, _interp_apply], ["InterpRestore", 100000, func(): interp.restore()], ["PaceEnd", 1 << 29, _pace_end]]:
 		var n := _FrameHook.new(); n.name = h[0]; n.process_priority = h[1]; n.f = h[2]; add_child(n)
 	get_tree().physics_frame.connect(_pace_mark); get_tree().process_frame.connect(_pace_mark)
+	speed_log = preload("res://scripts/ui/speed_log.gd").new(); speed_log.name = "SpeedLog"; add_child(speed_log)
 	_actions()
 	KsNet.from_args(self)
 	Bus.on("victory", func(info = null, _b = null, _c = null): _on_end(true, info))
@@ -149,8 +151,12 @@ func _take_sim() -> void:
 		if s and s.get("auto_tick") != null: s.auto_tick = false
 	_apply_speed()
 
+## x1 / x2 / x3; the title, and the captain's fall (CapRescue: a scene to be seen), always run at x1
+func _sp() -> int: return 1 if state == "title" or (Captain.rescue != null and Captain.rescue.on) else speed
+
+var _sp_was := 1
 func _apply_speed() -> void:
-	var sp := 1 if state == "title" else speed
+	var sp := _sp(); _sp_was = sp
 	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
 	_sim_rate = hz
 	var n := clampi(roundi(hz * sp), 20, 240)
@@ -219,7 +225,7 @@ func _pace_look(real_dt: float) -> void:
 	# quick to see a surge grow, slow to believe it is over
 	_pc_c = c if _pc_c <= 0.0 else lerpf(_pc_c, c, 0.5 if c > _pc_c else 0.2)
 	_pc_r = r if _pc_r <= 0.0 else lerpf(_pc_r, r, 0.5 if r > _pc_r else 0.2)
-	var sp := 1 if state == "title" else speed
+	var sp := _sp()
 	var full := roundi(_sim_rate * sp)
 	var fit := maxf(0.1, (lerpf(PACE_MS, PACE_TIGHT, _pc_strain) - _pc_r) / maxf(0.05, _pc_c))   # steps a frame can hold
 	# whole steps a frame, or one every other frame: its two halves then fall on two frames (_step_a / _step_b), anything between would
@@ -228,7 +234,9 @@ func _pace_look(real_dt: float) -> void:
 	n = maxi(n, roundi(_sim_rate * (1.0 if sp > 1 else 0.5)))   # never slower than x1 on a fast speed
 	if n >= full: n = 0
 	# steps in one frame: what this frame rate needs and what fits. More, to catch up after a hitch, would only make the next hitch
-	var cap := maxi(ceili((n if n > 0 else full) * _pc_dt + 0.5), floori(fit))
+	# one later still, and three steps in one frame is what a surge's worst frames were made of: so under 60 frames a second the battle's clock
+	# gives way, never the frames (at x1 one step a frame, whatever came before). Not with another player: his clock runs on
+	var cap := maxi(ceili((n if n > 0 else full) * (_pc_dt if KsNet.shared() else minf(_pc_dt, 1.0 / 60.0)) + 0.5), floori(fit))
 	if n == _pace_n and cap == _pace_cap: return
 	_pace_n = n; _pace_cap = cap
 	_apply_speed()
@@ -331,8 +339,8 @@ func _process(delta: float) -> void:
 	_pace_look(real_dt)
 	# V6.2 reads Perf.simH every frame: the horde governor (batch 51) drops the sim to 45/40/30 Hz while a big horde is on the
 	# field, and a tier change moves it too. Only speed changes used to reach the physics tick, so the governor never acted.
-	var sp := 1 if state == "title" else speed
-	if not is_equal_approx(float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)), _sim_rate): _apply_speed()
+	var sp := _sp()
+	if sp != _sp_was or not is_equal_approx(float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)), _sim_rate): _apply_speed()
 	if hit_stop_t > 0.0: hit_stop_t -= real_dt
 	elif slow_mo_t > 0.0: slow_mo_t -= real_dt
 	if up_freeze != null: _update_up_freeze(real_dt)
@@ -419,7 +427,9 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	bot.on = false
 	var B := Nb.node("Battle")
 	if B == null: return
+	if B.active and not B.attract and B.state == "victory": B.keep_break()   # on from the victory screen: the won battle stays as it stands
 	B.attract = false
+	if not (KsNet.co and KsNet.co.in_it): B.take_up(mi, run)
 	Save.data.stats.battles = float(Save.data.stats.get("battles", 0)) + 1
 	Nb.do("Loot", "reset")
 	B.new_charms = []
@@ -575,8 +585,9 @@ func _on_end(won: bool, info: Variant) -> void:
 	var d := Dictionary(info) if info is Dictionary else {}
 	if won: d.merge({"newCharms": B.new_charms})
 	var after_cine := not won and cine.t >= cine.dur and not cine.on   # the breach cinematic already held the moment
+	var mine: int = B.nth
 	get_tree().create_timer(1.6 if won else (0.05 if after_cine else 1.4)).timeout.connect(func():
-		if state != "battle": return
+		if state != "battle" or B.nth != mine: return   # (he may be in another battle by now)
 		_leave_controls()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if won: Nb.do("UI", "victory", [d])
@@ -651,7 +662,7 @@ func offer_build(pl: Variant) -> void:
 		Nb.do("Hud", "tell", ["Locked plot · opens when you break the next warlord"]); return
 	if B.sword_start and B.rights <= 0:
 		var nk: int = B.next_unlock_kills()
-		Nb.do("Hud", "tell", ["Break %d more foes to earn a tower" % maxi(0, nk - int(B.stats.get("earn", 0))) if nk else "Hold this wave to earn the next tower"])
+		Nb.do("Hud", "tell", ["Break %d more foe%s to earn a tower" % [maxi(0, nk - int(B.stats.get("earn", 0))), "" if nk - int(B.stats.get("earn", 0)) == 1 else "s"] if nk else "Hold this wave to earn the next tower"])
 		Nb.do("Sfx", "play", ["deny"]); return
 	if tw is Object and tw.has_method("build"): tw.build(pl); return
 	var cards := []
@@ -710,7 +721,7 @@ func u_tower() -> Variant:
 	if sel is Tower: return sel
 	var C := Nb.node("Captain")
 	if C and C.ctl and C.rig:   # beside it, not merely in leap range: anywhere else U is his own upgrades
-		var t: Variant = C.interact_target()
+		var t: Variant = C.interact_target(C.hop_range)
 		if t != null and Vector2(t.x - C.x, t.z - C.z).length() <= 8.5: return t
 	return null
 
@@ -745,15 +756,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9:
 			var pl: Variant = _plot_by_key(ev.physical_keycode)
 			if pl != null and pl.tower != null and pl.tower.form:
-				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.hop_range: _req(pl.tower)
-				else: Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Too far to leap · walk closer"])
+				if Vector2(pl.tower.x - C.x, pl.tower.z - C.z).length() <= C.foot_reach(): _req(pl.tower)
+				else: Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Walk up to the tower first · you can only leap from tower to tower"])
 			return _ok()
 		if ev.is_action_pressed("g_enhance"):
-			var t2: Variant = C.interact_target()
+			var t2: Variant = C.interact_target(C.hop_range)
 			if t2 != null: enhance(t2)
 			return _ok()
 		if ev.is_action_pressed("g_target"):   # T on foot: repair the tower beside him (V6.2 batch 24)
-			var t3: Variant = C.interact_target()
+			var t3: Variant = C.interact_target(C.hop_range)
 			if t3 != null and t3.form and t3.dur < t3.dur_max and not repair(t3):
 				Nb.do("Sfx", "play", ["deny"]); Nb.do("Hud", "tell", ["Not enough gold to repair"])
 			return _ok()

@@ -95,15 +95,22 @@ static func _powder(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: 
 static func _cannon(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: bool) -> void:
 	F.light(p.x, p.y, p.z, 4.0 + 2.2 * s, HOT, 0.14, 1.2)
 	F.star.add(p.x + d.x * 0.2, p.y + d.y * 0.2, p.z + d.z * 0.2, 0, 0, 0, 0.06, 1.1 * s, 0.6 * s, HOT, 0.9, HOT, 0, 0, 0, randf() * 1.5)
-	_tongue(F, p + d * 0.6 * s, d * 8.0 * s, 1.15 * s, 0.17, AMBER, EMBER)
+	# (stretched along the way they fly: from the seat right behind the barrel a long one stood on the picture as a pillar)
+	if own: _tongue(F, p + d * 1.1 * s, d * 9.0, 0.8 * s, 0.12, AMBER, EMBER)
+	else: _tongue(F, p + d * 0.6 * s, d * 8.0 * s, 1.15 * s, 0.17, AMBER, EMBER)
 	for i in (4 if full else 1):   # the smoke it leaves: warm and dark, one bank that hangs together before the muzzle
 		_smoke(F, p + d * (0.3 + 0.24 * i) * s + Vector3(0, 0.06 * i * s, 0), d * (3.4 - 0.5 * i) * s + _side(d) * (randf() - 0.5) * 0.9 * s + Vector3(0, 0.7, 0), 0.42 * s, (1.2 - 0.08 * i) * s, (0.55 if own else 0.95) + 0.22 * s, [0.2, 0.188, 0.172], 0.4 if own else 0.62, null, 8.0)
 	for i in (3 if full else 0):   # and the fire in its heart, out within 0.15 s
 		_smoke(F, p + d * (0.3 + 0.24 * i) * s, d * (3.4 - 0.5 * i) * s, 0.4 * s, (0.8 - 0.1 * i) * s, 0.24, [0.27, 0.2, 0.16], 0.5 if own else 0.7, [4.4, 1.9, 0.42], 8.0)
 	if not full: return
 	var u := _side(d)
-	for k: float in [1.0, -1.0]:
-		_tongue(F, p + (d * 0.2 + u * 0.3 * k) * s, (d * 0.5 + u * k) * 5.0 * s, 0.62 * s, 0.13, AMBER, EMBER)
+	# a fireball rolling open round the mouth, a few short tongues tearing out of it. (Two even jets to the sides made a flat cross, arms as wide as the
+	# view: Noah's picture of Dec 30, 2026. A flame of this pool is a long teardrop: keep them few, small and uneven here, or they are arms again)
+	var w := u.cross(d); var a0 := randf() * TAU
+	for i in 7:
+		var a := a0 + (i + randf() * 0.8) / 7.0 * TAU; var o := u * cos(a) + w * sin(a); var z := 0.6 + randf() * 0.6
+		_smoke(F, p + (d * (0.15 + randf() * 0.5) + o * 0.12) * s, (d * 1.7 + o * 1.15) * 2.2 * s * z, 0.3 * s, (0.62 if own else 0.8) * s * z, 0.18 + randf() * 0.12, [0.3, 0.16, 0.1], 0.72 if own else 0.85, [2.5 + randf() * 1.6, 0.75 + randf() * 0.65, 0.12], 8.0)
+		if i % 3 == 0: _tongue(F, p + (d * 0.5 + o * 0.35) * s, (d * 1.4 + o) * 2.0 * s * z, 0.34 * s * z, 0.08 + randf() * 0.05, AMBER, EMBER)
 	_spray(F, p, d, roundi(7 + 4 * s), 13.0 + 3.0 * s, 0.55, HOT, 0.4, 0.1 + 0.02 * s, 13.0)
 
 ## a rocket leaves its tube: fire out of the front, more smoke than flame, and the back blast
@@ -194,7 +201,7 @@ static func _blood(F: Node, p: Vector3, d: Vector3, s: float, full: bool) -> voi
 		F.ink.add(p.x, p.y, p.z, v.x, v.y + 1.0, v.z, 0.5 + randf() * 0.2, (0.1 + randf() * 0.1) * s, 0.04, [0.46, 0.012, 0.022], 0.95, [0.22, 0.005, 0.01], 13, 0.6, 0.03, randf() * 6)
 	_spray(F, p, d, 4, 7.0, 0.6, c, 0.3, 0.09)
 
-## the spire looses its shards: splinters of ice and a breath of frost that hangs in front of it (obsidian and stars keep their own colour)
+## the wheel looses its blades: cold sparks off the steel and a gust of white air hanging in front of it (black and gold blades keep their own colour)
 static func _ice(F: Node, p: Vector3, d: Vector3, s: float, full: bool, kind: String) -> void:
 	var c: Array = [3.4, 0.8, 0.4] if kind == "shardObs" else [4.2, 3.4, 1.4] if kind == "shardStar" else [1.6, 3.0, 4.2]
 	var m: Array = [0.2, 0.16, 0.17] if kind == "shardObs" else [0.95, 0.88, 0.66] if kind == "shardStar" else [0.78, 0.9, 1.0]

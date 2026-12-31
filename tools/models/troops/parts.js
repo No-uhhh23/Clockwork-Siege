@@ -105,10 +105,36 @@ HD.troop = (B, M) => {
   // a fist round a grip that runs along x through (0, -0.075, 0.035). sd: +1 / -1, where the thumb is not. o.open: fingers spread (casters)
   T.fist = (sd, o = {}) => { B.mat(M.glove); B.push().t(0, -0.038, 0.004).box(0.084, 0.078, 0.046, 0.02).pop();
     const rows = o.open ? [[0, 0], [0.006, -0.045], [0.02, -0.085], [0.045, -0.108]] : [[0, 0], [0.004, -0.032], [0.036, -0.046], [0.062, -0.026], [0.056, 0.0]];
-    for (let k = 0; k < 4; k++) { const x = (k - 1.5) * 0.0215, e = 1 - Math.abs(k - 1.4) * 0.07, sp = o.open ? (k - 1.5) * 0.012 : 0; B.sweep(rows.map(([z, y], i) => [x + sp * i, -0.062 + y * e, 0.002 + z * e]), [0.0125, 0.0125, 0.0115, 0.0095, 0.008].slice(0, rows.length), { sub: 1, n: 6, wear: 0.3 }); }
-    B.sweep(o.open ? [[-sd * 0.038, -0.03, 0.012], [-sd * 0.062, -0.05, 0.034], [-sd * 0.07, -0.078, 0.05]] : [[-sd * 0.036, -0.03, 0.014], [-sd * 0.05, -0.056, 0.04], [-sd * 0.028, -0.066, 0.068]], [0.0155, 0.0145, 0.0105], { sub: 2, n: 6 });
+    for (let k = 0; k < 4; k++) { const x = (k - 1.5) * 0.0215, e = 1 - Math.abs(k - 1.4) * 0.07, sp = o.open ? (k - 1.5) * 0.012 : 0; B.sweep(rows.map(([z, y], i) => [x + sp * i, -0.062 + y * e, 0.002 + z * e]), [0.0125, 0.0125, 0.0115, 0.0095, 0.008].slice(0, rows.length), { sub: o.lite === false ? 3 : 1, n: o.lite === false ? 11 : 6, wear: 0.3 }); }
+    B.sweep(o.open ? [[-sd * 0.038, -0.03, 0.012], [-sd * 0.062, -0.05, 0.034], [-sd * 0.07, -0.078, 0.05]] : [[-sd * 0.036, -0.03, 0.014], [-sd * 0.05, -0.056, 0.04], [-sd * 0.028, -0.066, 0.068]], [0.0155, 0.0145, 0.0105], { sub: o.lite === false ? 4 : 2, n: o.lite === false ? 12 : 6 });
     B.mat(o.plate || M.lac); T.plate((u, v) => { const x = (u - 0.5) * 0.092; return [x, 0.012 - v * 0.082, -0.027 + x * x * 5.5 - 0.004 * v]; }, 4, 3, 0.007, { c: [0, -0.03, 0.05], edge: 'all', er: 0.0042 });
-    B.mat(M.trim); T.ring(0.012, 0.05, 0.043, 0.0085, 0, { n: 12 }); return T; };
+    B.mat(M.trim); T.ring(0.012, 0.05, 0.043, 0.0085, 0, o.lite === false ? { n: 28, m: 9 } : { n: 12 }); return T; };
+  // Which hand is it? In a hand's own space the fingers hang down -Y and the palm looks along +Z, so a LEFT hand has its thumb at +X and a RIGHT hand at -X:
+  // sd = -1 for the left, +1 for the right (Noah, Dec 31: they were swapped). A right fist that must keep its thumb up the haft (+X) is a left one
+  // turned over: T.flipZ(() => T.fist(-1)), its palm then looks along -Z. Only where B's own matrix is still plain.
+  T.flipZ = (f) => { const i0 = B.P.length; f(); for (let i = i0; i < B.P.length; i += 3) { B.P[i + 2] *= -1; B.N[i + 2] *= -1; } for (let i = i0; i < B.P.length; i += 9) for (const a of [B.P, B.N, B.C, B.F]) for (let c = 3; c < 6; c++) { const x = a[i + c]; a[i + c] = a[i + c + 3]; a[i + c + 3] = x; } return T; };
+  // a caster's open hand, cupped round the ball it holds (centre BALL): a full palm, four jointed fingers and a thumb that close about the ball, bent
+  // plates on their backs, a domed back plate and a round flared cuff. Seen from close up in first person. o.lite: for the squads, no finger plates
+  T.BALL = [0, -0.088, 0.088];
+  T.cupHand = (sd, o = {}) => { const pl = o.plate || M.lac, C = Math.cos, S = Math.sin, PI = Math.PI, th = -sd;
+    B.mat(M.glove); B.sculpt([{ q: [[0, -0.052, 0.002], [0.045, 0.045, 0.0185], 0.017] }, { b: [[th * 0.026, -0.036, 0.013], [0.021, 0.03, 0.017]], k: 0.014 }, { b: [[-th * 0.03, -0.046, 0.011], [0.014, 0.032, 0.014]], k: 0.014 }, { b: [[0, -0.09, 0.006], [0.044, 0.014, 0.015]], k: 0.012 }, { s: [[0, 0.02, 0], [0, -0.02, 0], 0.034, 0.036], k: 0.016 }], { cell: o.lite ? 0.016 : 0.0085, wear: 0.2 });
+    // one limb of bones from p: lens, angles (0 = straight on, + = toward the palm), side = its lean, r0 -> r1
+    const limb = (p, lens, ang, dir, r0, r1, plates) => { const pts = [p], n = lens.length; for (let i = 0; i < n; i++) { const q = pts[i], d = dir(ang[i]); pts.push(q.map((v, c) => v + d[c] * lens[i])); }
+      const R = (i) => lerp(r0, r1, i / n);
+      B.mat(M.glove); for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], m = a.map((v, c) => (v + b[c]) / 2); B.sweep([a, m, b], [R(i), R(i + 0.5) * 0.97, R(i + 1)], { sub: o.lite ? 1 : 2, n: o.lite ? 7 : 12, wear: 0.15 }); if (i && !o.lite) T.ball(...a, R(i) * 1.05); }
+      if (!plates) return;
+      for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); d.divideScalar(l); const f = dir(ang[i] + 0.15), z = V(...f).addScaledVector(d, -V(...f).dot(d)).normalize(), x = V().crossVectors(z, d);   // z: the way it closes
+        B.mat(pl); T.plate((u, v) => { const t = (u - 0.5) * 2.15 * (1 - 0.16 * Math.pow(Math.abs(v * 2 - 1), 3)), r = R(i + v) + 0.0012 + 0.0016 * S(v * PI), al = lerp(i ? 0.1 : 0.16, i === n - 1 ? 0.86 : 0.94, v) * l; return [0, 1, 2].map(c => a[c] + d.getComponent(c) * al + x.getComponent(c) * S(t) * r + z.getComponent(c) * -C(t) * r); }, 8, 5, 0.0022, { c: a.map((v, c) => (v + b[c]) / 2), rim: 0.3 }); } };
+    // index (k 0, by the thumb) to little finger
+    for (let k = 0; k < 4; k++) { const e = [0.93, 1, 0.94, 0.77][k], x = th * (1.5 - k) * 0.0238, lean = th * (1.5 - k) * 0.075, w = [0.0118, 0.012, 0.0115, 0.0102][k];
+      limb([x, -0.091 + Math.abs(k - 1.2) * 0.0035, 0.0045], [0.041 * e, 0.03 * e, 0.024 * e], [0.38 + k * 0.05, 0.95 + k * 0.06, 1.42 + k * 0.06], (a) => { const q = [S(lean) * C(a), -C(lean) * C(a), S(a)]; return q; }, w, w * 0.76, !o.lite); }
+    // the thumb stands off to the side and comes round to meet them
+    limb([th * 0.036, -0.026, 0.012], [0.034, 0.031, 0.025], [0, 0.4, 0.8], (a) => { const g = 0.95 - a * 0.95, y = -0.5 - a * 0.22, z = 0.42 + a * 0.62, l = Math.hypot(g, y, z); return [th * g / l, y / l, z / l]; }, 0.0142, 0.0108, !o.lite);
+    // the back of the hand, domed, its lower edge cut to the knuckles
+    B.mat(pl); T.plate((u, v) => { const x = (u - 0.5) * 2, w = lerp(0.041, 0.049, v) * (1 - 0.13 * Math.pow(v, 6)); return [x * w, 0.004 - v * (0.097 - 0.019 * x * x), -0.0185 - 0.0105 * (1 - x * x) * (0.55 + 0.45 * S(v * PI)) + 0.014 * Math.pow(Math.abs(x), 3)]; }, o.lite ? 6 : 12, o.lite ? 3 : 7, 0.0045, { c: [0, -0.045, 0.03], edge: 'all', er: 0.0032 });
+    // the cuff: a round bell over the wrist
+    B.mat(pl); T.trunk([[-0.014, 0.0455, 0.037], [0.0, 0.0445, 0.0375], [0.02, 0.046, 0.041], [0.044, 0.0515, 0.048], [0.066, 0.0595, 0.0565]], { n: o.lite ? 14 : 30, open: true, two: true, angle: 70 }); B.mat(M.trim); T.ring(-0.014, 0.046, 0.0375, 0.0045, 0, { n: o.lite ? 14 : 30, m: o.lite ? 5 : 8 }); T.ring(0.067, 0.06, 0.057, 0.0055, 0, { n: o.lite ? 14 : 30, m: o.lite ? 5 : 8 });
+    return T; };
   // the shoulder shield: a deep curved panel of lames. s: side. o: n, h, spikes, r (its curve)
   T.sode = (s, o = {}) => { const h = o.h || 0.23, r = o.r || 0.135, n = o.n || 4;
     B.mat(M.dark); B.push().t(s * -0.012, -0.012, 0).s(1, 0.85, 1.05).sphere(0.076).pop();

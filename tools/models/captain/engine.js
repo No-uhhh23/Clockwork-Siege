@@ -75,7 +75,7 @@ window.HERO = (() => {
   // ------------------------------------------------------------------------------------------------ the skin being built
   // bones: { name: [x, y, z] } in the rest pose; A(name) turns a rest-pose point of the arm chain into the A-pose
   class Skin {
-    constructor(bones, order) { this.b = bones; this.order = order; this.idx = Object.fromEntries(order.map((n, i) => [n, i])); this.P = []; this.N = []; this.C = []; this.M = []; this.G = []; this.R = []; this.S = []; this.F = []; this.FL = [];
+    constructor(bones, order) { this.b = bones; this.order = order; this.idx = Object.fromEntries(order.map((n, i) => [n, i])); this.P = []; this.N = []; this.C = []; this.M = []; this.G = []; this.R = []; this.S = []; this.F = []; this.FL = []; this.FT = []; this.slot = 'body';
       this.mA = {}; for (const n of order) { const sd = n === 'sodes.0' || n === 'sodes.1', s = sd ? (bones[n][0] < 0 ? -1 : 1) : n.startsWith('armR') ? -1 : n.startsWith('armL') ? 1 : 0; this.mA[n] = new THREE.Matrix4(); if (s) { const o = sd ? bones[n] : bones[(s < 0 ? 'armR' : 'armL') + '.up']; this.mA[n].makeTranslation(o[0], o[1], o[2]).multiply(new THREE.Matrix4().makeRotationZ(s * H.TH * (sd ? 0.55 : 1))).multiply(new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2])); } } }
     blend(w) { const e = new Float64Array(16); let t = 0; for (const [n, k] of w) t += k; for (const [n, k] of w) { const m = this.mA[n].elements; for (let i = 0; i < 16; i++) e[i] += m[i] * k / t; } return new THREE.Matrix4().fromArray(e); }
     vert(p, n, m, w, wave, rp) { if (!(Math.abs(p[0] + p[1] + p[2] + n[0] + n[1] + n[2]) < 99)) throw new Error('not a number in ' + JSON.stringify([p, n, w])); let sum = 0; w = w.filter(q => q[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4); for (const q of w) sum += q[1]; w = w.map(q => [this.idx[q[0]], q[1] / sum]); this.P.push(p); this.N.push(n); this.C.push(m); this.S.push(w); this.G.push(wave || 0); this.R.push(rp || null); return this.P.length - 1; }
@@ -95,16 +95,23 @@ window.HERO = (() => {
       }
       for (let i = 0; i < g; i += 3) if (ids[i] !== ids[i + 1] && ids[i + 1] !== ids[i + 2] && ids[i] !== ids[i + 2]) { this.F.push(mx < 0 ? [ids[i], ids[i + 2], ids[i + 1]] : [ids[i], ids[i + 1], ids[i + 2]]); this.FL.push(0); } return this;
     }
-    // shade baked in the A-pose, hidden skin and cloth cut away; returns the finished geometry
+    // which gear slot the faces made since the last call belong to (body, head, legs, banner): each becomes a mesh of its own, so that a
+    // helmet can sit on any armour. by(centre) may pick the slot face by face
+    tag(slot, by) { for (let i = this.FT.length; i < this.F.length; i++) { const f = this.F[i]; this.FT.push(by ? by([0, 1, 2].map(c => (this.P[f[0]][c] + this.P[f[1]][c] + this.P[f[2]][c]) / 3)) : slot); } return this; }
+    // shade baked in the A-pose, hidden skin and cloth cut away; returns the finished geometry, or with o.slots { slot: geometry }
     finish(o = {}) {
       const n = this.F.length, soup = new Float32Array(n * 9), sn = new Float32Array(n * 9), pb = new Float32Array(n * 9), v = V(), nm = new THREE.Matrix3(), AP = [], AN = [], nameOf = this.order;
       this.P.forEach((p, i) => { const m = this.blend(this.S[i].map(([b, k]) => [nameOf[b], k])); AP.push(v.set(...p).applyMatrix4(m).toArray()); nm.setFromMatrix4(m); AN.push(v.set(...this.N[i]).applyMatrix3(nm).normalize().toArray()); });
       this.F.forEach((f, t) => { for (let q = 0; q < 3; q++) for (let c = 0; c < 3; c++) { soup[t * 9 + q * 3 + c] = AP[f[q]][c]; sn[t * 9 + q * 3 + c] = AN[f[q]][c]; } for (let q = 0; q < 3; q++) pb[t * 9 + q * 3 + 2] = this.C[f[q]][3]; });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(soup, 3)); g.setAttribute('normal', new THREE.BufferAttribute(sn, 3)); g.setAttribute('pbr', new THREE.BufferAttribute(pb, 3));
-      const tol = HD.tol; HD.tol = 0.0012; HD.bakeAO(g, { dist: o.dist || 0.16, rays: o.rays || 24 }); HD.tol = tol; const a = g.attributes.ao.array, ao = new Float32Array(this.P.length).fill(1);
+      const tol = HD.tol, bake = (g) => { HD.tol = 0.0012; HD.bakeAO(g, { dist: o.dist || 0.16, rays: o.rays || 24 }); HD.tol = tol; return g.attributes.ao.array; }; const a = bake(g), ao = new Float32Array(this.P.length).fill(1);
       this.F.forEach((f, t) => { for (let q = 0; q < 3; q++) ao[f[q]] = a[t * 3 + q]; });
+      // a slot hides and shades itself only: what lies under another slot's piece must look right without it too (half the shade stays)
+      if (o.slots) { this.tag('body'); for (const sl of new Set(this.FT)) { const T = []; this.FT.forEach((s, t) => { if (s === sl) T.push(t); }); const g2 = new THREE.BufferGeometry(); for (const [k, src] of [['position', soup], ['normal', sn], ['pbr', pb]]) { const b = new Float32Array(T.length * 9); T.forEach((t, i) => b.set(src.subarray(t * 9, t * 9 + 9), i * 9)); g2.setAttribute(k, new THREE.BufferAttribute(b, 3)); } const a2 = bake(g2); T.forEach((t, i) => { for (let q = 0; q < 3; q++) { const v = this.F[t][q], own = a2[i * 3 + q]; ao[v] = own < 0.075 ? own : Math.max(0.08, own * 0.5 + 0.5 * Math.min(own, a[t * 3 + q])); } }); } }
       if (o.ao) for (let i = 0; i < ao.length; i++) ao[i] = o.ao(this.P[i], ao[i]);   // (a shade that must not be there, e.g. an eye's on lids that can close)
-      const keep = this.F.filter((f, t) => !(this.FL[t] && ao[f[0]] < 0.075 && ao[f[1]] < 0.075 && ao[f[2]] < 0.075)), map = new Int32Array(this.P.length).fill(-1), ord = []; let idx = new Uint32Array(keep.length * 3);
+      if (this.bare) for (const i of this.bare) ao[i] = Math.max(ao[i], 0.7);   // (a wrist, inside the sleeve only while it is straight)
+      const pack = (sl) => {
+      const keep = this.F.filter((f, t) => (!sl || this.FT[t] === sl) && !(this.FL[t] && ao[f[0]] < 0.075 && ao[f[1]] < 0.075 && ao[f[2]] < 0.075)), map = new Int32Array(this.P.length).fill(-1), ord = []; let idx = new Uint32Array(keep.length * 3);
       keep.forEach((f, t) => { for (let q = 0; q < 3; q++) { let j = map[f[q]]; if (j < 0) { j = map[f[q]] = ord.length; ord.push(f[q]); } idx[t * 3 + q] = j; } });
       // fewer triangles where the shape is plain: positions within a third of a millimetre, creases, colours and materials kept
       if (o.err !== 0) {
@@ -119,6 +126,8 @@ window.HERO = (() => {
       const snap = (a, q) => { for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * q) / q; }; snap(A.position, 4096); snap(A.uv, 64); snap(A.uv2, 64); 
       for (let i = 0; i < A.skinWeight.length; i += 4) { let big = i, sum = 0; for (let k = i; k < i + 4; k++) { const w = Math.round(A.skinWeight[k] * 255); A.skinWeight[k] = w / 255; if (!w) A.skinIndex[k] = 0; sum += w; if (A.skinWeight[k] > A.skinWeight[big]) big = k; } A.skinWeight[big] += (255 - sum) / 255; }
       const out = new THREE.BufferGeometry(); for (const [k, s] of Object.entries({ position: 3, normal: 3, color: 4, uv: 2, uv2: 2, uv3: 2, uv4: 2, skinIndex: 4, skinWeight: 4 })) out.setAttribute(k, new THREE.BufferAttribute(A[k], s)); out.setIndex(new THREE.BufferAttribute(idx, 1)); out.userData.ksConv = true; out.userData.cut = n - keep.length; return out;
+      };
+      return o.slots ? Object.fromEntries([...new Set(this.FT)].map(s => [s, pack(s)])) : pack();
     }
   }
   H.Skin = Skin;

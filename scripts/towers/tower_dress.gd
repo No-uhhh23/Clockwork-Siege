@@ -1,7 +1,8 @@
 class_name KsDress extends RefCounted
 ## V6.2 Tower.buildModules (batch 9/28/41/44): what a tower wears grows with every reinforcement and vow star (vpw, max 24).
 ## Barracks / traps / auras: war banners ring the plot, torches or braziers, a great standard, a palisade. Shrines (branch B):
-## spirit gems orbit the head (they turn), crystals rise round the shrine, a gold halo. Guns (branch C): only the barrel is dressed
+## spirit blades wheel round the head, spires rise round the shrine (hooked iron with live fire,
+## storm rods, or black blades, by its school; they were gems and crystals until Noah asked for none, Dec 30, 2026), a gold halo. Guns (branch C): only the barrel is dressed
 ## (rope and bolt boxes on a tier-1 crossbow; ammo drums at +4, a mantlet at +8, heat vents at +16). The places are V6.2's; the pieces are
 ## the meshes of assets/models/towers/dress.glb (tools/models/towers/dress.js), one MultiMesh per kind, in the tower's own material.
 ## (The batch-39 rotor was retired in V6.2 batch 41, so there is none.)
@@ -17,6 +18,9 @@ static func part(n: String) -> Mesh:
 		s.free()
 	return _parts.get(n)
 
+## what burns on a piece (a torch, a brazier)
+static func fires_of(n: String) -> Array: return Tower._meta("towers", "dress", from).get("fires", {}).get(n, [])
+
 var at: Dictionary = {}   # piece -> Array[Transform3D]
 func put(n: String, p: Vector3, b := Basis()) -> void:
 	if not at.has(n): at[n] = []
@@ -29,8 +33,14 @@ func node(parent: Node3D, name: String, mat: Material) -> Node3D:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = part(n); mm.instance_count = at[n].size()
 		for i in at[n].size(): mm.set_instance_transform(i, at[n][i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; g.add_child(mi)
+		TowerFire.light(g, fires_of(n), Color(1, 0.5, 0.2), at[n])
 	parent.add_child(g)
 	return g
+
+## what stands round a shrine: its school's own spire
+static func school(t: Tower) -> String: return "spire_fire" if FIRE.has(t.form) else "spire_storm" if STORM.has(t.form) else "spire_void"
+const FIRE := ["kaen", "kagutsuchi", "kitsunebi", "hoo"]
+const STORM := ["raiden", "raijin", "fujin", "ikazuchi"]
 
 static func _tilt(x: float, z: float) -> Basis: return Basis(Vector3(0, 0, 1), x) * Basis(Vector3(1, 0, 0), z)
 
@@ -58,16 +68,17 @@ static func build(t: Tower, force := -1) -> Dictionary:
 					var a := (i / 18.0) * TAU
 					B2.put("stake", Vector3(cos(a) * 3.9, -0.05, sin(a) * 3.9), _tilt(-cos(a) * 0.25, sin(a) * 0.25) * Basis(Vector3.UP, i * 2.1))
 		elif t.branch == "B":
-			# spirit gems orbit the head (two rings), then great crystals rise from the ground around the shrine
+			# spirit blades wheel round the head (two rings), then spires of the shrine's own school rise from the ground around it
+			var spire := school(t)
 			var ng := mini(12, P)
 			for i in ng:
 				var ring := 0 if i < 6 else 1; var k := i - 6 if ring else i; var cnt := maxi(1, ng - 6) if ring else mini(6, ng)
 				var a := (float(k) / cnt) * TAU + ring * 0.5; var r := float(out.get("gemR", 1.5)) + ring * 0.6
 				var y := float(out.get("gunY", 1)) + 0.4 + ring * 0.7 + sin(a * 2) * 0.2   # batch 44: outside an aiming core's swing
-				B.put("gem", Vector3(cos(a) * r, y, sin(a) * r), Basis(Vector3.UP, -a).scaled(Vector3.ONE * (1.1 + ring * 0.3)))
+				B.put("blade", Vector3(cos(a) * r, y, sin(a) * r), Basis(Vector3.UP, -a).scaled(Vector3.ONE * (1.1 + ring * 0.3)))
 			for i in mini(8, P / 2):
 				var a := (i / 8.0) * TAU + 0.2; var h := 1.1 + (i % 3) * 0.45 + P * 0.04; var rr := 2.7 + (i % 2) * 0.35
-				B2.put("crystal", Vector3(cos(a) * rr, 0, sin(a) * rr), _tilt(-cos(a) * 0.12, sin(a) * 0.12) * Basis(Vector3.UP, i * 2.4).scaled(Vector3(1, h, 1)))
+				B2.put(spire, Vector3(cos(a) * rr, 0, sin(a) * rr), _tilt(-cos(a) * 0.12, sin(a) * 0.12) * Basis(Vector3.UP, i * 2.4).scaled(Vector3(1, h, 1)))
 			if P >= 15 and t.level > 1: B.put("halo", Vector3(0, float(out.get("gunY", 1)) + float(out.get("haloY", 1.6)), 0))
 		else:
 			# the gun's own barrel only (batch 41), dressed as it grows

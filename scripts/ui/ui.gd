@@ -8,6 +8,7 @@ extends CanvasLayer
 @warning_ignore("shadowed_global_identifier") const Kit := preload("res://scripts/ui/kit.gd")
 
 const Up := preload("res://scripts/ui/up.gd")
+const Saves := preload("res://scripts/ui/saves.gd")
 const NextWave := preload("res://scripts/hud/next_wave.gd")
 
 const ACTS := ["Act I · The Border", "Act II · The Wilds", "Act III · The Fallen Lands", "Act IV · The Fire Mountain"]
@@ -17,6 +18,7 @@ var pause_open := false
 var preview: Node
 var tw: Node   # the tower cards, panel and TowerMenu (tower_ui.gd)
 var choice_open := false
+var esc_to := Callable()            # where Esc leads from a menu with a Back button outside a battle (set after overlay(), gone with the menu)
 var _choice_pick: Callable
 var _choice_n := 0
 var asking := ""                    # which of the castle's own questions is open ("cards", "works", "tree"): a game left with it open asks again
@@ -97,53 +99,86 @@ func bmap() -> Dictionary:
 
 func clear() -> void:
 	Kit.clear(root)
-	mode = "none"
+	mode = "none"; esc_to = Callable()
 	Nb.do("Hud", "menu_over", [false])
 
 ## a dimmed full-screen layer with a centred panel; returns the panel's VBox
 ## still: the same menu drawn again after a click (no fade, so it does not blink)
-func overlay(min_w := 560, max_h := 0, still := false) -> VBoxContainer:
+## beside: a menu about a tower: it stands on the right and the tower on the left stays in plain sight (beside_free: how much of the width
+## is left); wait: seconds before it fades in
+const BESIDE := 0.63     # of the screen's width, at the most
+var _beside: Control
+func beside_free() -> float:
+	if not is_instance_valid(_beside) or root.size.x < 1.0: return 1.0 - BESIDE
+	return 1.0 - (_beside.get_combined_minimum_size().x * _beside.get_parent().scale.x + 28.0) / root.size.x
+
+## head: rows that stay put above the part that scrolls (needs max_h)
+func overlay(min_w := 560, max_h := 0, still := false, head: Array = [], beside := false, wait := 0.0) -> VBoxContainer:
 	var old_y := 0
 	if still: for sc in root.find_children("*", "ScrollContainer", true, false): old_y = sc.scroll_vertical
 	clear()
 	Nb.do("Hud", "menu_over", [true])
+	if not beside: Cam.end_menu()   # (another menu after a tower's: the view goes home)
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.015, 0.78)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if beside:
+		dim.color = Color.WHITE; dim.material = _side_dim()
 	root.add_child(dim)
-	var cc := CenterContainer.new()
+	var cc: Container = HBoxContainer.new() if beside else CenterContainer.new()
+	if beside: (cc as HBoxContainer).alignment = BoxContainer.ALIGNMENT_END
 	root.add_child(cc)
 	var p := Kit.panel(min_w)
 	p.add_theme_stylebox_override("panel", Kit.Frame.menu())
 	cc.add_child(p)
+	if beside: p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _beside = p
 	var v := Kit.vbox(12)
 	# a menu wider (or, without a scroll bar, taller) than the screen is drawn smaller: Interface size goes up to 1.6
 	var fit := func():
 		var see := root.size; var need := p.get_combined_minimum_size()
-		var k := minf(1.0, (see.x - 24) / maxf(1, need.x))
+		var k := minf(1.0, (see.x * BESIDE if beside else see.x - 24) / maxf(1, need.x))
 		if max_h <= 0: k = minf(k, (see.y - 24) / maxf(1, need.y))
-		cc.scale = Vector2(k, k); cc.position = Vector2.ZERO; cc.size = see / k
+		cc.scale = Vector2(k, k); cc.position = Vector2.ZERO; cc.size = (see - Vector2(28, 0) if beside else see) / k
 	p.minimum_size_changed.connect(fit)
 	root.resized.connect(fit); cc.tree_exiting.connect(func(): root.resized.disconnect(fit))
 	if max_h > 0:
 		var sc := ScrollContainer.new()
-		var cap := mini(max_h, int(get_viewport().get_visible_rect().size.y / minf(1.0, (get_viewport().get_visible_rect().size.x - 24) / (min_w + 50.0))) - 60)
+		var cap := mini(max_h, int(get_viewport().get_visible_rect().size.y / minf(1.0, (get_viewport().get_visible_rect().size.x * BESIDE if beside else get_viewport().get_visible_rect().size.x - 24) / (min_w + 50.0))) - 60)
 		sc.custom_minimum_size = Vector2(min_w, 0)
-		v.minimum_size_changed.connect(func(): sc.custom_minimum_size.y = minf(v.get_combined_minimum_size().y, cap))
+		var top := Kit.vbox(12, head) if head else null
+		v.minimum_size_changed.connect(func(): sc.custom_minimum_size.y = minf(v.get_combined_minimum_size().y, cap - head.reduce(func(h, c): return h + c.get_combined_minimum_size().y + 12, 0.0)))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc.add_child(v)
-		p.add_child(sc)
+		if top: top.add_child(sc); p.add_child(top)
+		else: p.add_child(sc)
 		if old_y: (func(): if is_instance_valid(sc): sc.scroll_vertical = old_y).call_deferred()
 	else:
 		p.add_child(v)
 	fit.call()
 	if still: return v
 	p.modulate.a = 0.0
-	create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(p, "modulate:a", 1.0, 0.18)
+	dim.modulate.a = 0.0 if wait > 0.0 else 1.0
+	var tw_ := p.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale()
+	tw_.tween_property(p, "modulate:a", 1.0, 0.18).set_delay(wait)
+	if wait > 0.0: tw_.parallel().tween_property(dim, "modulate:a", 1.0, 0.18).set_delay(wait)
 	return v
 
+## dark behind the menu, clear over the tower
+static var _side_mat: ShaderMaterial
+static func _side_dim() -> ShaderMaterial:
+	if _side_mat == null:
+		var sh := Shader.new()
+		sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(0.03, 0.02, 0.015, mix(0.0, 0.72, smoothstep(0.2, 0.62, UV.x))); }"
+		_side_mat = ShaderMaterial.new(); _side_mat.shader = sh
+	return _side_mat
+
 var _still := false   # a menu being redrawn after a click: no fade
+
+## a menu's Back button; outside a battle Esc does the same (in the pause menu Esc goes straight back to the fight)
+func _back(to: Callable) -> Button:
+	esc_to = to
+	return Kit.btn("Back" if pause_open else "Back  [Esc]", "", to, "", 20)
 
 func row(kids: Array, align := BoxContainer.ALIGNMENT_CENTER) -> HBoxContainer:
 	var h := Kit.hbox(10, kids)
@@ -189,6 +224,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("ui_cancel"):
 		if choice_open: close_choice(); Bus.emit("choiceCancel")   # V6.2: Esc = decide later
 		elif pause_open: close_pause()
+		elif esc_to.is_valid(): Nb.sfx("ui"); esc_to.call()
 		elif Nb.v("Battle", "active", false) and mode == "none" and Nb.do("Captain", "esc_village", [], false): pass   # V6.2: Esc in the village pops him out
 		elif Nb.v("Battle", "active", false) and mode == "none": open_pause()
 		else: return
@@ -217,7 +253,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		mode = "none"; openCastle(); get_viewport().set_input_as_handled()
 	elif choice_open and ev is InputEventKey and ev.pressed and not ev.echo:
 		var n: int = ev.keycode - KEY_1
-		if n >= 0 and n < _choice_n:
+		if n >= 0 and n < _choice_n and Time.get_ticks_msec() < _choice_from: get_viewport().set_input_as_handled()
+		elif n >= 0 and n < _choice_n:
 			_choice_pick.call(n)
 			get_viewport().set_input_as_handled()
 
@@ -236,19 +273,24 @@ func title() -> void:
 		root.add_child(_turntable())
 	root.add_child(bg)
 	var rank: Dictionary = Meta.rank_info()
-	var run: Variant = Save.data.run if Save.data.run is Dictionary and int(Save.data.run.get("map", -1)) < MAPS.size() else null
+	var run: Variant = Battle.last_run()
 	var won := won_count()
 	var next_m: Dictionary = MAPS[clampi(int(Save.data.unlocked), 1, MAPS.size()) - 1]
 	var seen: int = Save.data.codex.enemies.filter(func(k): return KsData.entry("enemy_defs", k) != null).size()
+	# everything over the picture is laid out on 1080 lines and drawn smaller where there are fewer (a large interface size)
+	var all := Control.new(); all.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(all)
+	var fit := func():
+		var k := minf(1.0, minf(root.size.x / 1500.0, root.size.y / 1080.0)); all.scale = Vector2(k, k); all.size = root.size / k
+	fit.call(); root.resized.connect(fit); all.tree_exiting.connect(func(): root.resized.disconnect(fit))
 	# logo
 	var logo := TextureRect.new(); logo.texture = load("res://assets/ui/logo.webp"); logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	logo.position = Vector2(84, 70); logo.size = Vector2(760, 280); logo.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (tools/ui/logo.py)
-	root.add_child(logo)
+	all.add_child(logo)
 	# menu
-	var m := Kit.vbox(10)
+	var m := Kit.vbox(8)
 	m.custom_minimum_size.x = 330
 	m.anchor_top = 1; m.anchor_bottom = 1
-	m.offset_left = 110; m.offset_bottom = -110; m.offset_top = -110
+	m.offset_left = 110; m.offset_bottom = -80; m.offset_top = -80
 	m.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	if run:
 		m.add_child(_tbtn("m_play", "Continue", "%s · wave %d" % [MAPS[int(run.map)].name, int(run.wave) + 1], func(): start_battle(int(run.map), run), "BtnRed"))
@@ -270,7 +312,8 @@ func title() -> void:
 	m.add_child(_tbtn("kobo", "Settings", "", func(): settings(title)))
 	if Nb.node("Game") and Nb.node("Game").has_method("dev_enter"):   # V6.2 batch 49: the developer's world (Game.dev)
 		m.add_child(_tbtn("x_dev", "Developer's World", "", func(): Nb.do("Game", "dev_enter")))
-	root.add_child(m)
+	all.add_child(m)
+	all.add_child(Saves.chip())
 	# what you have built: castle, relics, rank, gear, captain. A new player has none of it and sees no card of empty bars.
 	var st := castle_stage()
 	var P: Dictionary = Save.data.castle
@@ -290,7 +333,7 @@ func title() -> void:
 	pnl.anchor_left = 1; pnl.anchor_right = 1; pnl.anchor_top = 1; pnl.anchor_bottom = 1
 	pnl.offset_left = -70; pnl.offset_right = -70; pnl.offset_top = -80; pnl.offset_bottom = -80
 	pnl.grow_horizontal = Control.GROW_DIRECTION_BEGIN; pnl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(pnl)
+	all.add_child(pnl)
 
 func _rule() -> ColorRect:
 	var r := ColorRect.new(); r.color = Color(Kit.GOLD, 0.5); r.custom_minimum_size = Vector2(90, 1)
@@ -385,14 +428,20 @@ func _turntable() -> Control:
 	return svc
 
 # ---------------- campaign ----------------
-func campaign() -> void:
-	clear(); mode = "campaign"
+func campaign(at := -1) -> void:   # at: the realm whose card is open
+	clear(); mode = "campaign"; esc_to = title
 	var next_i := -1
 	for i in mini(int(Save.data.unlocked), MAPS.size()):
 		if not Save.data.maps.get(MAPS[i].id, {}).get("won", false):
 			next_i = i; break
 	Nb.do("Music", "want_map", [next_i if next_i >= 0 else mini(int(Save.data.unlocked), MAPS.size()) - 1])
 	var m := KsCampaign.new(); root.add_child(m); m.setup(self, next_i)
+	if at >= 0: m.pick(at)
+
+## the battle left in realm i is given up for a new one: asked first (here, not on the map: the question takes the map's place)
+func restart_ask(i: int) -> void:
+	confirm("Restart %s from wave 1? The battle you left at wave %d is lost, with its towers and gold. Your castle keeps every upgrade." % [MAPS[i].name, int(Battle.run_of(i).wave) + 1],
+		func(): Nb.sfx("confirm"); start_battle(i, null), campaign.bind(i))
 
 func ngp_ask(done: Callable, back: Callable) -> void:
 	confirm("Start New Game+ %d? Realms, the castle and your captain level start over. You keep gear, weapons, rank and charms. Foes get tougher; gold comes twice as fast." % (Save.ngp() + 1),
@@ -441,8 +490,8 @@ func open_pause() -> void:
 		g.add_child(big.call("Leave your ally", "m_quit", func(): confirm("Leave your ally's battle? What your captain earned is kept.", func(): close_pause(); to_title(), open_pause)))
 		return
 	if KsNet.co: var hl := Kit.label(KsNet.co.status(), 18, Color("#9fe8c8")); hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(hl)
-	g.add_child(big.call("Restart", "m_restart", func(): confirm("Restart this battle from wave 1?", func():
-		Save.data.run = null; close_pause(); start_battle(int(Nb.v("Battle", "mapIdx", 0)), null), open_pause)))
+	g.add_child(big.call("Restart", "m_restart", func(): confirm("Restart this battle from wave 1? Its towers and gold are lost. Your castle keeps every upgrade.", func():
+		close_pause(); start_battle(int(Nb.v("Battle", "mapIdx", 0)), null), open_pause)))
 	g.add_child(big.call("Save & Quit", "m_quit", func(): close_pause(); to_title()))
 	if st == "wave":   # the save is the one made as the wave began
 		var l := Kit.label("Continue picks up at the start of this wave", 17, Kit.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -451,7 +500,7 @@ func open_pause() -> void:
 func close_pause() -> void:
 	pause_open = false
 	get_tree().paused = false
-	clear()
+	clear(); Cam.end_menu()
 	if Nb.v("Possess", "active") or Nb.v("Captain", "ctl", false) or Nb.v("Keep", "active", false):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -660,7 +709,8 @@ func openCastle() -> void:
 	if gd is Object and gd.has_method("flag"): gd.flag("guard")
 	get_tree().paused = true; pause_open = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var v := overlay(1780, 1000, _still); mode = "castle"
+	var o: Dictionary = tw.castle_first()   # the castle stands beside its upgrades
+	var v := overlay(1140, 1000, _still, [], o.get("beside", false), o.get("wait", 0.0) * 0.6); mode = "castle"
 	castle_body(v, C)
 
 func open_castle() -> void: openCastle()
@@ -782,7 +832,7 @@ func castle_body(v: VBoxContainer, C: Node) -> void:
 			if W.rebuild_all(): _credraw()
 			else: Nb.sfx("deny"), "", 180)])], Kit.BAD, true))
 	var rows: Dictionary = KsData.table("shop_rows")
-	var grid := HBoxContainer.new(); grid.add_theme_constant_override("separation", 14)
+	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 16); grid.add_theme_constant_override("v_separation", 18)
 	for G in SHOP_GROUPS:
 		var gc := Color(G[3])
 		var col := Kit.vbox(7); col.size_flags_horizontal = Control.SIZE_EXPAND_FILL; col.size_flags_stretch_ratio = 1.0; col.custom_minimum_size.x = 250
@@ -857,8 +907,8 @@ func controls(back: Callable = Callable()) -> void:
 	var v := overlay(760, 860); mode = "controls"
 	v.add_child(Kit.h2("Controls"))
 	var groups := [
-		["On foot", [["W A S D", "Move"], ["LMB", "Attack: keep clicking to combo, hold for a charged strike"], ["RMB", "Block; tap just as a foe strikes to parry"], ["Shift", "Sprint (hold)"], ["V", "Dodge roll"], ["Space", "Jump (cut in the air to plunge)"], ["E", "Build a tower on a plot · climb into a tower · lead a barracks · enter the castle"], ["Z", "Switch weapon"], ["R", "Throw your throwable · at the castle wall: man the keep’s weapon"], ["B", "War call (with a maxed banner)"], ["U", "Upgrades: the tower beside you, else your gear, level and stats"], ["G T", "Beside a tower: strengthen it with gold · repair it"], ["1–0", "Leap to a nearby tower"]]],
-		["In a tower", [["LMB", "Fire"], ["RMB", "Aim (the tower fades away)"], ["Space", "Overdrive: linked towers fire where you aim (1 a wave, +1 every 5 waves)"], ["E", "Leap to the tower or castle you look at; look elsewhere and you hop out"], ["1–0 H", "Leap to that tower · to the castle"], ["U G", "This tower’s menu · strengthen it with gold"], ["Q", "Hop out"]]],
+		["On foot", [["W A S D", "Move"], ["LMB", "Attack: keep clicking to combo, hold for a charged strike"], ["RMB", "Block; tap just as a foe strikes to parry"], ["Shift", "Sprint (hold)"], ["V", "Dodge roll"], ["Space", "Jump (cut in the air to plunge)"], ["E", "Build a tower on a plot · climb into a tower you stand next to · lead a barracks · enter the castle"], ["Wheel", "Zoom a rifle in and out while you aim"], ["Z", "Switch weapon"], ["R", "Throw your throwable · at the castle wall: man the keep’s weapon"], ["B", "War call (with a maxed banner)"], ["U", "Upgrades: the tower beside you, else your gear, level and stats"], ["G T", "Beside a tower: strengthen it with gold · repair it"], ["1–0", "Climb into the tower beside you"]]],
+		["In a tower", [["LMB", "Fire"], ["RMB", "Aim (the tower fades away)"], ["Wheel", "Zoom a sniper’s scope in and out while you aim"], ["Space", "Overdrive: linked towers fire where you aim (1 a wave, +1 every 5 waves)"], ["E", "Leap to the tower or castle you look at; look elsewhere and you hop out"], ["1–0 H", "Leap to that tower · to the castle"], ["U G", "This tower’s menu · strengthen it with gold"], ["Q", "Hop out"], ["Backspace", "Restart this tower on a new path (asks first)"]]],
 		["In the castle", [["E", "Back out to fight, or to the tower you picked"], ["1–0", "Pick a tower"], ["G R T", "The picked tower: strengthen · repair · change target"], ["R", "Man the keep’s weapon"]]],
 		["Anywhere in battle", [["O I", "Castle upgrades · weapons"], ["Enter", "Start the next wave"], ["J P", "Auto-skip the break · game speed"], ["Esc", "Pause"]]]]
 	for g in groups:
@@ -871,13 +921,14 @@ func controls(back: Callable = Callable()) -> void:
 			grid.add_child(kl)
 			grid.add_child(Kit.label(k[1], 15, Kit.PAPER))
 		v.add_child(grid)
-	v.add_child(row([Kit.btn("Back", "", func(): back.call() if back.is_valid() else clear())]))
+	v.add_child(row([_back(back if back.is_valid() else clear)]))
 
 func confirm(msg: String, yes: Callable, no: Callable = Callable()) -> void:
 	var v := overlay(520)
 	var l := Kit.rich("[center]%s[/center]" % msg, 17); l.custom_minimum_size.x = 480
 	v.add_child(l)
 	v.add_child(row([Kit.btn("Yes", "", yes, "BtnRed"), Kit.btn("No", "", func(): no.call() if no.is_valid() else clear())]))
+	esc_to = no if no.is_valid() else clear
 
 # ---------------- settings ----------------
 func settings(back: Callable = Callable()) -> void:
@@ -934,11 +985,13 @@ func settings(back: Callable = Callable()) -> void:
 	_check(disp, "threat", "Enemy markers")
 	_check(disp, "showFps", "Show FPS")
 	_check(disp, "reduceFlash", "Reduce flashes")
-	var bt := [Kit.btn("Done", "", func(): Save.persist(); back.call() if back.is_valid() else clear(), "", 18)]
+	var done := func(): Save.persist(); back.call() if back.is_valid() else clear()
+	esc_to = done
+	var bt := [Kit.btn("Done" if pause_open else "Done  [Esc]", "", done, "", 18)]
 	if KsNet.rival == null and not (KsNet.co and KsNet.co.in_it):   # (a match has a throwaway save: a backup of it, or a reset, would not be the campaign's)
 		bt.append_array([Kit.btn("Export save", "", func(): text_box("Copy this code to keep a backup of your progress:", Save.export_code(), back), "", 18),
-			Kit.btn("Import save", "", func(): text_box("Paste a save code:", "", back, true), "", 18),
-			Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress (rank, gear, charms, unlocked maps)?", func():
+			Kit.btn("Import save", "", func(): text_box("Paste a save code. It replaces the progress in %s:" % Save.title_of(Save.slot, Save.data), "", back, true), "", 18),
+			Kit.btn("Reset progress", "", func(): confirm("Erase ALL progress in %s (rank, gear, charms, unlocked maps)? Your other save files stay." % Kit.plain(Save.title_of(Save.slot, Save.data)), func():
 				Save.reset()
 				if Nb.v("Battle", "active", false): to_title()
 				else: title(), func(): settings(back)), "BtnRed", 18)])
@@ -1003,6 +1056,11 @@ func text_box(msg: String, val: String, back: Callable, imp := false) -> void:
 	ta.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	ta.add_theme_font_size_override("font_size", 12)
 	v.add_child(ta)
+	ta.gui_input.connect(func(e: InputEvent):   # (with text selected a TextEdit keeps Esc for itself)
+		if not e.is_action_pressed("ui_cancel"): return
+		ta.accept_event()
+		if pause_open: close_pause()
+		else: Nb.sfx("ui"); esc_to.call())
 	ta.grab_focus.call_deferred(); ta.select_all.call_deferred()
 	if not imp and DisplayServer.get_name() != "headless": DisplayServer.clipboard_set(val)
 	var kids := []
@@ -1010,14 +1068,20 @@ func text_box(msg: String, val: String, back: Callable, imp := false) -> void:
 		kids.append(Kit.btn("Import", "", func():
 			if Save.import_code(ta.text): Meta.sync(); toast_msg("Save imported."); to_title()
 			else: ta.add_theme_stylebox_override("normal", Kit._box(Color("#120c0a"), Kit.BAD, 2, 6)), "BtnRed"))
-	kids.append(Kit.btn("Back", "", func(): settings(back)))
+	kids.append(_back(func(): settings(back)))
 	v.add_child(row(kids))
 
 # ---------------- choice: big picture cards (build, upgrade, vows) ----------------
 ## cards: [{name, jp?, desc, col, ico? | pic: [cat, id], tag?, stats?: [[icon, name, now, after, better]], then?: [[icon, name]], cost?, dis?}]. Time stops while open; keys 1-2-3 pick.
+var _choice_from := 0              # ms: number keys pick from then on
 var choice_back := Callable()      # set after choice(): where closing it without a pick leads (a choice asked on the title)
 func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Dictionary = {}) -> void:
-	var v := overlay(mini(1500, 340 * cards.size() + 60)); mode = "choice"
+	var wait: float = extra.get("wait", 0.0)   # a tower's cards: the view goes to the tower first, and nothing is picked before it is there
+	var v := overlay(mini(1500, 340 * cards.size() + 60), 0, false, [], extra.get("beside", false), wait); mode = "choice"
+	_choice_from = Time.get_ticks_msec() + int(wait * 1000.0)
+	if wait > 0.0:
+		var hold := Control.new(); hold.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(hold)   # (keeps clicks off the unseen cards)
+		hold.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale().tween_callback(hold.queue_free).set_delay(wait)
 	choice_open = true; asking = ""
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1096,12 +1160,12 @@ func _card(c: Dictionary, i: int) -> Button:
 func close_choice() -> void:
 	choice_open = false; asking = ""
 	get_tree().paused = pause_open
-	clear()
+	clear(); Cam.end_menu()
 	var b := choice_back; choice_back = Callable()
 	if b.is_valid(): b.call()
 
 ## the vow chooser: a Tier III tower picks one of its three vows (V6.2 UI.openVows / Choice.vows)
-func vows(t: Variant, on_pick: Callable = Callable()) -> void:
+func vows(t: Variant, on_pick: Callable = Callable(), extra: Dictionary = {}) -> void:
 	var form: String = t.get("form") if t else ""
 	var T: Variant = KsData.entry("towers", form)
 	if not (T is Dictionary) or not T.get("vows"): return
@@ -1115,7 +1179,7 @@ func vows(t: Variant, on_pick: Callable = Callable()) -> void:
 	choice("Swear a Vow", "%s takes its last form. A vow is for good." % T.name, cards, func(i):
 		Save.codex_add("vows", T.vows[i])
 		if on_pick.is_valid(): on_pick.call(T.vows[i])
-		else: Nb.do("Towers", "swearVow", [t, T.vows[i]]))
+		else: Nb.do("Towers", "swearVow", [t, T.vows[i]]), extra)
 
 static func _card_desc(d: String) -> String:
 	return RegEx.create_from_string("\\s*\\([^)]*\\)").sub(d, "", true).strip_edges()
@@ -1172,11 +1236,14 @@ func victory(info: Dictionary) -> void:
 	if fin:
 		var f := Kit.rich("[ico=m_boss] [b]The Last Castle has fallen.[/b]\nNew Game+ %d: back to realm 1 and captain level 1 · keep your gear, weapons and rank · foes tougher, more of them, harder blows · gold twice as fast" % (Save.ngp() + 1), 14); f.custom_minimum_size.x = 1100; f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; R.add(f)
 	var bt := [Kit.btn("Keep going · endless", "m_endless", func(): Nb.sfx("confirm"); clear(); Nb.do("Battle", "continueFree"); Nb.do("Game", "resumeControl"), "BtnRed" if fin else "", 20)]
-	if not fin: bt.push_front(Results.go("res://assets/ui/map/realm_%d.webp" % (mi + 1), "New realm open" if info.get("first") else "Next realm", MAPS[mi + 1].name, func(): Nb.sfx("confirm"); start_battle(mi + 1, null)))
+	if not fin:
+		var kept: Variant = Battle.run_of(mi + 1)   # (left there earlier: he goes on with it)
+		bt.push_front(Results.go("res://assets/ui/map/realm_%d.webp" % (mi + 1), "Continue at wave %d" % (int(kept.wave) + 1) if kept else "New realm open" if info.get("first") else "Next realm", MAPS[mi + 1].name, func(): Nb.sfx("confirm"); start_battle(mi + 1, kept)))
 	if fin: bt.append(Kit.btn("New Game+", "m_restart", func(): ngp_ask(to_title, func(): victory(info)), "BtnGold", 20))
 	bt.append(Kit.btn("Campaign", "m_camp", to_title, "", 20))
 	_co_note(R)
-	R.buttons(_co_wait() if KsNet.co and KsNet.co.in_it else bt)
+	R.buttons(_co_wait() if guest else bt)
+	if not guest: var kl := Kit.label("This battle is kept as it stands. Come back to it from the campaign map whenever you like.", 24, Kit.DIM); kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; R.add(kl)
 
 ## info: {free: bool, hearts: bool, cxp: int}
 func defeat(info: Dictionary) -> void:
@@ -1236,13 +1303,10 @@ func _co_note(R: Control) -> void: if KsNet.co and KsNet.co.in_it: var l := Kit.
 
 ## a lost realm again from its last 10th wave (Battle.check_wave)
 func start_check(mi: int) -> void:
-	Save.data.run = Battle.check_run(MAPS[mi].id)
-	start_battle(mi, Save.data.run)
+	start_battle(mi, Battle.check_run(MAPS[mi].id))
 
 # ---------------- codex ----------------
 func codex(tab := "enemies") -> void:
-	var v := overlay(1640, 980); mode = "codex"
-	v.add_child(Kit.h2("Codex"))
 	var C: Dictionary = Save.data.codex
 	var EN: Array = KsData.table("enemy_defs")
 	var TW: Dictionary = KsData.table("towers")
@@ -1256,10 +1320,9 @@ func codex(tab := "enemies") -> void:
 	for t in [["enemies", "Engines"], ["bosses", "Great Engines"], ["towers", "Towers"], ["vows", "Vows"]]:
 		var b := Kit.btn(t[1] + ("  " + counts[t[0]] if counts.has(t[0]) else ""), "", func(): codex(t[0]), "BtnGold" if t[0] == tab else "", 20)
 		tabs.add_child(b)
-	v.add_child(tabs)
-	var lead := Kit.label({"enemies": "Meet an engine in battle to fill in its page.", "bosses": "Face a great engine to fill in its page.", "towers": "Raise a tower of that form to fill in its page.", "vows": "Swear a vow to fill in its page."}[tab], 18, Kit.DIM)
-	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(lead)
+	# the way out and the tabs stay put while the pages scroll
+	var hint: String = {"enemies": "Meet an engine in battle to fill in its page.", "bosses": "Face a great engine to fill in its page.", "towers": "Raise a tower of that form to fill in its page.", "vows": "Swear a vow to fill in its page."}[tab]
+	var v := overlay(1640, 980, false, [Up.title("m_codex", "Codex", hint, _back(title)), tabs]); mode = "codex"; esc_to = title   # (overlay clears it)
 	var grid := GridContainer.new(); grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 10); grid.add_theme_constant_override("v_separation", 10)
 	v.add_child(grid)
@@ -1301,7 +1364,6 @@ func codex(tab := "enemies") -> void:
 					if not live.has(f) and not seen: continue
 					var V: Dictionary = KsData.entry("vows", vid)
 					grid.add_child(_centry(seen, "vows", vid, pal.get(V.get("fin", ""), {}).get("glow", "#d7b05a"), V.name, TW[f].name, V.get("desc", "")))
-	v.add_child(row([Kit.btn("Back", "", title)]))
 
 func _centry(seen: bool, cat: String, id: String, col: Variant, name: String, sub: String, lore: String, badge := "", span := 1) -> PanelContainer:
 	var p := Kit.panel(0, "Chip")
@@ -1412,13 +1474,11 @@ func forge(slot: String, name: String, refresh: Callable = Callable()) -> Forge:
 	return f
 
 func relics(tab := "gear", back: Callable = Callable()) -> void:
-	var v := overlay(1400 if tab == "gear" else 1620, 980); mode = "relics"
 	if not back.is_valid(): back = title
-	v.add_child(Kit.h2("Armory"))
 	var tabs := Kit.hbox(6); tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	for t in [["gear", "Captain's Gear", "m_armor"], ["charms", "Commander Charms", "m_rank"], ["relics", "Castle Relics", "m_relic"]]:
 		tabs.add_child(Kit.btn(t[1], t[2], func(): relics(t[0], back), "BtnGold" if t[0] == tab else "", 19))
-	v.add_child(tabs)
+	var v := overlay(1400 if tab == "gear" else 1620, 980, false, [Up.title("m_armory", "Armory", "", _back(back)), tabs]); mode = "relics"; esc_to = back   # (overlay clears it)
 	match tab:
 		"gear":
 			var cl := cap_level(float(Save.data.capXp))
@@ -1460,4 +1520,3 @@ func relics(tab := "gear", back: Callable = Callable()) -> void:
 					tl.tooltip_text = lore.get(rel.id, "") if own else ""
 					fl.add_child(tl)
 				v.add_child(fl)
-	v.add_child(row([Kit.btn("Back", "", back)]))

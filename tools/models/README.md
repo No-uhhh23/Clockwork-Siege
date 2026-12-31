@@ -77,7 +77,8 @@ A tower is put together from pieces, so 150 towers stay small on disk (41 MB) an
 
 | Piece | File | Worn by |
 |---|---|---|
-| body | `towers/body_A|B|C.js`, meshes `body_A1`..`body_C4` | every tower of that branch and tier (DONE) |
+| body, tier 1 | `towers/body_A|B|C.js`, meshes `body_A1`, `B1`, `C1` | heisha, onmyo, yagura |
+| base, tier 2 and 3 | `towers/bases_2|A|B|C.js` (shapes: `_base.js`), meshes `base_<form>` | that form and its three vows (`hd.body`, `hd.sy`) (DONE) |
 | head + gun | `towers/<form>.js` | the form, and its three vows (`meta.hd.form`: the game takes the form's meshes) |
 | what a vow adds | `towers/<vow>.js`; without one V6.2's `VOW_VIS` + `VOW_PLUS`, smoothed | that vow |
 | the parts vows are made of | `towers/VP_<name>.js`, `GART_<name>.js`, `TP_<name>.js`: `(TW, B, M, o) => {...}`, V6.2's own arguments after TW | every vow that uses `VP.<name>` (V6.2 line 18261 on). 50 `VP_*` and 3 `TP_*` are DONE; `B.det` is set on the base, as in V6.2, so a part can tell that it rings a square body |
@@ -87,7 +88,8 @@ A tower is put together from pieces, so 150 towers stay small on disk (41 MB) an
 ```
 node tools/models/towers.js /tmp/hd nagae,tetsugaki,benkei,kushizashi --stats --clear     # ~/v62.html as above; a form AND its vows together
 xvfb-run -a godot --rendering-driver vulkan --path . --script tests/tower_shot.gd -- --ids=nagae,benkei --from=/tmp/hd --out=/tmp/shots --name=new
-      # --from needs the body in the same folder: build body_A3,body_A4 (or B / C) and dress into it once. No --from = the game's own ("before").
+      # --from takes what is in that folder and the game's own piece for the rest. No --from = the game's own ("before").
+node tools/models/towers.js /tmp/hd base_nagae,base_raijin      # bases only (`bases`: all 45); then copy, import and pack as below
       # --part=head closer; --dress=24, --god: decorations; --cost --dist=60: triangles and draws at about play distance
 cp /tmp/hd/towers/<form>.* assets/models/towers/; cp /tmp/hd/vows/<its vows>.* assets/models/vows/
 godot --headless --path . --import; godot --headless --path . --script scripts/render/models_pack.gd -- --cats=towers,vows
@@ -99,6 +101,10 @@ Then `tests/towers_test.gd -- --vows` (84/84) and `tests/towers_battle_test.gd`;
 float, recoil, drum / drumY / armMesh. Those are gameplay; the builder prints MUZZLES MOVED if they differ. Do not build the yoke or the turret
 ring: mount.js adds them. `--clear` tells whether the swinging gun cuts its head; keep the head low (under gunY - 0.4) near the middle.
 A vow file or VP part must keep its place and reach; V6.2 built vows onto the form's old head, so look at all three vows of a form you redesign.
+
+**No faces, eyes, skulls or crystals on towers** (Noah, Dec 30, 2026; HANDOFF "No faces, no crystals, live fire"). Menace comes from `W = TW.files._war(TW, B, K)` (`_war.js`): `W.blade`,
+`W.talons`, `W.lames`, `W.crest`, `W.pipe`, `W.piston`, `W.thorns`, `W.chain`, `W.iris` ... Fire is always live: `TW.flame(B, root, dir, len, r, mats)` or `T.fire`, never a modelled flame.
+Look at every new top from 40 m: two round things over a row of points are a face. The beast parts below (`U.eyes`, `U.teeth`, `S.mask`) are left for foes only.
 
 Beasts and guns for any top: `U = TW.files._guns(TW)` (`_guns.js`): `U.eyes` (a negative `lid` scowls), `U.teeth`, `U.lock`, `U.scale`, `U.feather`, `U.gear`, `U.hoop`, `U.tube`, `U.meteor`, `U.bow`, `U.spear`.
 

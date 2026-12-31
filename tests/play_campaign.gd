@@ -3,19 +3,41 @@ extends SceneTree
 ## through the opening and the lessons into the waves. He does what the cards tell him, builds, upgrades, fights, climbs into towers. A picture at
 ## every new screen and through every wave, and a log of all he is told. A measuring tool: read the log and the pictures.
 ##   HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --path . \
-##     --script tests/play_campaign.gd -- --real-save --out=DIR [--waves=20] [--mins=60 of play] [--pics=260]; a HOME that holds a save goes on from there
-var hurt := false
+##     --script tests/play_campaign.gd -- --real-save --out=DIR [--waves=20] [--mins=60 of play] [--realm=7 --wave=12 --lv=40: straight into a later realm, kitted out as he would be]
 var H: Node; var B: Node; var C: Node; var G: Node; var E: Node; var P: Node; var L: Node; var U: Node; var W: Node; var S: Node
-var out := "/tmp/play"; var waves := 20; var mins := 60.0; var pics := 260
+var out := "/tmp/play"; var waves := 20; var mins := 60.0
 var clk := 0.0; var held := {}; var seen := {}; var last := {}; var shots := 0; var q: Array = []; var act := 0.0
-var sens := 0.002; var tw := -1; var chore_i := 0; var chore_t := 0.0; var in_t := 0.0; var visited := -1; var climbed := -1; var spent := -1; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO; var down := false; var skip_story := false; var skip := {}
+var sens := 0.002; var tw := -1; var chore_i := 0; var chore_t := 0.0; var in_t := 0.0; var visited := -1; var climbed := -1; var spent := -1; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO; var down := false; var skip_story := false; var skip := {}; var go_t := 0.0; var go_at := Vector2.ZERO
+
+var realm := 0; var from := 1; var lv := 30
+## a later realm with the arms, castle and towers of that point, begun as the campaign map begins it
+func _later() -> void:
+	S.data.story = {"intro": 99, "seen": 1, "lessons": 1, "done": 1, "n": 9}; S.data.unlocked = realm
+	var A: Node = root.get_node("Arms"); A.S()
+	for l in ["blade", "hammer", "axe", "bow", "sling", "spear"]: S.data.arms.got[l] = 1; S.data.arms.lv[l] = maxi(1, lv / 2)
+	S.data.capXp = 0.0
+	for l in range(1, lv): S.data.capXp += C.cap_lv_need(l)
+	S.data.castle = root.get_node("Castle").expected_castle(realm - 1, false)
+	G.start_battle(realm - 1)
+	for i in 30: await process_frame
+	var br := ["A", "B", "C"]; var T: Node = root.get_node("Towers")
+	if from > 1:
+		G.set_physics_process(false); G.bot.enable("random", realm * 7 + from); B.wave = from - 1; L.gold += 300.0 * from
+		for pl in W.plots: if pl.tower == null: pl.open = int(pl.get("lvl", 1)) <= B.plot_tier
+		for i in 400:
+			G.step_sim(1 / 30.0)
+			if i % 30 == 0: await process_frame   # (the bot puts up its towers)
+		G.bot.on = false
+		G.set_physics_process(true); B.gate = B.gate_max
+	waves += from - 1
+	print("REALM %d wave %d, towers %d, castle stage %d" % [realm, B.wave, T.list.size(), root.get_node("Castle").stage()])
 
 func say(k: String, s: String) -> void:
 	if last.get(k) == s: return
 	last[k] = s
 	if s.strip_edges() != "": print("%6.1f w%d %-7s %s" % [clk, B.wave, k, s.replace("\n", " / ")])
 func shot(n: String) -> void:
-	if shots >= pics: return
+	if shots > 260: return
 	shots += 1
 	var ms := Time.get_ticks_msec()
 	root.scaling_3d_scale = 0.6; RenderingServer.render_loop_enabled = true
@@ -67,7 +89,7 @@ func find_btn(words: Array) -> Control:
 		for b in L2: if txt(b).to_lower().contains(w.to_lower()): return b
 	return null
 func let_go() -> void:
-	for k in [KEY_W, KEY_SHIFT, KEY_S]: key(k, false)
+	for k in [KEY_W, KEY_SHIFT, KEY_S, KEY_A, KEY_D, KEY_SPACE]: key(k, false)
 	mouse(1, false); mouse(2, false)
 func tells() -> void:
 	var g: Node = H.guide
@@ -84,14 +106,15 @@ func tells() -> void:
 			print("%6.1f w%d %-7s %s" % [clk, B.wave, {H.toasts: "toast", H.cards: "note", H.intro.cards: "foecard"}.get(box, "banner"), txt(c)])
 			if box == H.banner_l or box == H.cards: q.append([clk + 0.5, "said"])
 
-var hop := -1; var titan := -1; var titan_n := 0; var kills0 := -1; var kill_t := 0.0
 func _init() -> void:
 	await process_frame
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.trim_prefix("--out=")
 		if a.begins_with("--waves="): waves = int(a.trim_prefix("--waves="))
-		if a.begins_with("--pics="): pics = int(a.trim_prefix("--pics="))
 		if a == "--skip": skip_story = true
+		if a.begins_with("--realm="): realm = int(a.trim_prefix("--realm="))
+		if a.begins_with("--wave="): from = int(a.trim_prefix("--wave="))
+		if a.begins_with("--lv="): lv = int(a.trim_prefix("--lv="))
 		if a.begins_with("--mins="): mins = float(a.trim_prefix("--mins="))
 	DirAccess.make_dir_recursive_absolute(out)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -103,6 +126,20 @@ func _init() -> void:
 	S.settings().quality = "low"
 	for i in 240: await process_frame
 	print("mouse ", Input.mouse_mode, " window ", root.size, " realms ", S.data.unlocked); await shot("title")
+	if realm > 0: await _later()
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--speed="): for i in int(a.substr(8)) - 1: await press(KEY_P); await press(KEY_SHIFT)
+	if "--fill" in OS.get_cmdline_user_args():   # a grown tower on every plot, each of another kind
+		for pl in W.plots: pl.open = true
+		G.dev.act("fill"); await process_frame
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--forms="):   # these kinds, one after another, on every plot
+		var fs := a.substr(8).split(","); var k := 0
+		for pl in W.plots:
+			pl.open = true
+			if pl.tower != null: continue
+			var vs: Array = root.get_node("KsData").table("towers")[fs[k % fs.size()]].get("vows", [])
+			G.dev.build(fs[k % fs.size()], vs[k % vs.size()] if vs.size() else null, pl, true); k += 1
+		await process_frame
+	print("SPEED ", G.speed, " towers ", root.get_node("Towers").list.map(func(t): return t.form))
 	var t_wall := Time.get_ticks_msec()
 	while clk < mins * 60.0 and Time.get_ticks_msec() - t_wall < 6900000:
 		await process_frame
@@ -117,15 +154,7 @@ func _init() -> void:
 			elif act <= 0: act = 1.4; await press(KEY_SPACE)
 			continue
 		if skip_story: key(KEY_ESCAPE, false); skip_story = false
-		var kn: int = E.list.filter(func(e): return e.alive).size()
-		if B.state != "wave" or kn != kills0: kills0 = kn; kill_t = clk
-		if clk - kill_t > 25.0:   # nothing dies: who is left, and where?
-			kill_t = clk; print("%6.1f w%d DRAGS captain %.0f %.0f %s spawners %d" % [clk, B.wave, C.x, C.z, C.mode, B.spawners.size()])
-			for e in E.list.filter(func(q): return q.alive).slice(0, 6): print("      %s at %.1f %.1f y %.1f s %.1f of %.1f hp %.0f untargetable %s" % [e.id, e.x, e.z, e.y, e.s, e.path.L if e.path else -1.0, e.hp, e.untargetable])
-			await shot("drags")
 		if B.wave != tw and B.active and not B.attract:
-			if B.wave < tw: hop = -1; visited = -1; climbed = -1; spent = -1   # (a lost battle, taken up again)
-			if B.wave % 3 == 0: await press(KEY_Z)
 			tw = B.wave; q.append([clk + 7.0, "wave"]); q.append([clk + 25.0, "wave"]); q.append([clk + 50.0, "wave"])
 		if U.choice_open:
 			let_go()
@@ -134,17 +163,12 @@ func _init() -> void:
 		if U.mode != "none" and U.mode != "":
 			let_go()
 			if act > 0: continue
-			var fg: Array = U.root.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and n.get_script().resource_path.ends_with("ui/forge.gd"))
-			if fg.size():
-				if not seen.has("forge"): seen["forge"] = 1; await shot("ui_forge")
-				act = 0.35; await press(KEY_SPACE); continue
 			act = 0.8
 			var key0: String = U.mode + str(buttons().size())
 			if not seen.has(key0): seen[key0] = 1; await shot("ui_" + U.mode); say("SCREEN", U.mode + ": " + " # ".join(buttons().map(txt)).left(700))
-			var b := find_btn(["Continue", "Resume", "Try again from", "Try again", "Start over", "March", "Begin", "New campaign", "Campaign", "Play", "Willow", "Kōfu", "Kofu", "Yes", "Continue"]) if not U.mode in ["armory", "weapons", "castle", "inventory", "pause"] else null
+			var b := find_btn(["Try again from", "Try again", "Start over", "March", "Begin", "New campaign", "Campaign", "Play", "Willow", "Kōfu", "Kofu", "Yes", "Continue"]) if not U.mode in ["armory", "weapons", "castle", "inventory", "pause"] else null
 			if U.mode in ["armory", "weapons", "castle", "inventory"]:
-				b = find_btn(["Forge", "Upgrade +", "Upgrade", "Hire", "Build"]) if in_t < 12 else null
-				if b and "more" in txt(b): b = null
+				b = find_btn(["Forge", "Upgrade +", "Upgrade", "Hire", "Build"]) if in_t < 5 else null
 				in_t += 1.0
 			if b: print("  click ", txt(b).left(60)); await click(b)
 			else: await press(KEY_ESCAPE)
@@ -153,32 +177,14 @@ func _init() -> void:
 			let_go()
 			if act <= 0: act = 2.5; await shot("foe_" + str(H.intro.cur.id)); await press(KEY_SPACE)
 			continue
-		var tu: Object = U.tw
-		if tu != null and tu.menu_t != null:   # a tower's own menu: the TITAN form, then out
-			let_go()
-			if act > 0: continue
-			act = 1.0
-			if not seen.has("titan%d" % titan_n): seen["titan%d" % titan_n] = 1; await shot("ui_tower"); say("TOWER", " # ".join(buttons().map(txt)).left(500))
-			titan_n += 1
-			var tb := find_btn(["Yes"]) if tu.god_ask != null else find_btn(["Ascend"])
-			if tb != null and titan_n < 6: print("  click ", txt(tb).left(60)); await click(tb)
-			else: titan_n = 0; await press(KEY_ESCAPE)
-			continue
 		if not B.active or B.attract or paused: continue
 		if P.active:
 			key(KEY_W, false); key(KEY_SHIFT, false); in_t += 1 / 60.0
-			var e2 = near_foe(P.active.x, P.active.z) if in_t <= 10.0 or hop >= B.wave else null   # (one aim at a time: he is about to leap)
+			var e2 = near_foe(P.active.x, P.active.z)
 			if e2: look(e2.x, e2.y + 0.6, e2.z); mouse(1, true)
 			else: mouse(1, false)
 			if in_t > 3.0 and not seen.has("in%s" % P.active.form): seen["in%s" % P.active.form] = 1; await shot("in_" + P.active.form)
-			if in_t > 10.0 and hop < B.wave:   # on to another tower, as the tip says
-				var o = null
-				for w in W.plots: if w.tower != null and w.tower.form and w.tower != P.active and (o == null or Vector2(w.x - P.active.x, w.z - P.active.z).length() < Vector2(o.x - P.active.x, o.z - P.active.z).length()): o = w.tower
-				if o != null:
-					mouse(1, false); look(o.x, o.y + 3.0, o.z)
-					if in_t > 11.0: hop = B.wave; var was = P.active; await shot("leap"); in_t = 0.0; await press(KEY_E); await frames_(40); print("%6.1f w%d hop %s -> %s" % [clk, B.wave, was.form, P.active.form if P.active else "none"])
-					continue
-			if in_t > 14.0 or (e2 == null and in_t > 4.0 and in_t <= 10.0): in_t = 0.0; mouse(1, false); await press(KEY_Q)
+			if in_t > 14.0 or (e2 == null and in_t > 4.0): in_t = 0.0; mouse(1, false); await press(KEY_Q)
 			continue
 		if C.in_castle():
 			let_go(); in_t += 1 / 60.0
@@ -190,9 +196,10 @@ func _init() -> void:
 					2: in_t = 0; await press(KEY_O); chore_i = 3
 					_: await press(KEY_E); chore_i = 0
 			continue
-		if C.mode == "keep":   # up at the castle's cannon by R at the wall: a few shots, then out again
-			let_go(); in_t += 1 / 60.0
-			if in_t > 6.0 and act <= 0: in_t = 0.0; act = 1.0; await press(KEY_Q)
+		if C.mode == "keep":   # at the castle's own weapon: a while of firing, then out again (left idle here, a wave once stood still for 14 minutes)
+			in_t += 1 / 60.0; var e3 = near_foe(0.0, 0.0)
+			if e3: look(e3.x, e3.y + 0.6, e3.z); mouse(1, true)
+			if in_t > 14.0 or (e3 == null and in_t > 4.0): in_t = 0.0; mouse(1, false); await press(KEY_Q)
 			continue
 		if not C.ctl:
 			if C.mode == "down" and not down: down = true; q.append([clk + 0.8, "down"])
@@ -201,19 +208,23 @@ func _init() -> void:
 		await foot()
 	print("END wave %d gold %d hearts %d falls %d towers %d clock %.0f s, pictures %d, wall %d s" % [B.wave, int(L.gold), B.hearts, B.stats.get("falls", 0), G.get_node("/root/Towers").list.size(), clk, shots, (Time.get_ticks_msec() - t_wall) / 1000]); quit()
 
-func frames_(n: int) -> void: for i in n: await process_frame
 func near_foe(x: float, z: float):
 	var tg = null; var bd := 1e9
 	for e in E.list:
 		if not e.alive or e.untargetable: continue
-		var d := Vector2(e.x - x, e.z - z).length() + Vector2(e.x, e.z).length() * (0.4 if B.gate > B.gate_max * 0.8 else 3.0)   # the castle in trouble: home first
+		var d := Vector2(e.x - x, e.z - z).length() + Vector2(e.x, e.z).length() * 0.4
 		if d < bd: bd = d; tg = e
 	return tg
 ## walk to a point; true when there
 func go(x: float, z: float, r: float) -> bool:
 	var d := Vector2(x - C.x, z - C.z).length()
 	var off := look(x, C.y + 1.5, z)
-	if d < r and off < 0.3: key(KEY_W, false); key(KEY_SHIFT, false); return true
+	if d < r and off < 0.3: let_go(); return true
+	# held by a tower or a boulder in his way: he steps aside and jumps, as a person does
+	if clk - go_t > 1.5:
+		var at := Vector2(C.x, C.z); var held_up: bool = clk - go_t < 3.0 and at.distance_to(go_at) < 0.8 and d > r and off < 0.9
+		key(KEY_A, held_up and int(clk) % 4 < 2); key(KEY_D, held_up and int(clk) % 4 >= 2); key(KEY_SPACE, held_up)
+		go_t = clk; go_at = at
 	key(KEY_W, off < 0.9 and d > r * 0.6); key(KEY_SHIFT, d > 12.0); mouse(1, false); mouse(2, false)
 	chore_t += 1 / 60.0
 	return false
@@ -233,7 +244,7 @@ func foot() -> void:
 					await shot("build"); await press([KEY_3, KEY_1, KEY_2][W.plots.filter(func(p): return p.tower != null).size() % 3])
 			return
 		for r in L.relics:
-			if chore("relic"):
+			if L.carried() == null and chore("relic"):   # (one at a time)
 				go(r.x, r.z, 0.5); return
 		for r in L.gears:
 			if chore("gear"):
@@ -242,17 +253,12 @@ func foot() -> void:
 			if w.tower != null and w.tower.form and w.tower.can_upgrade() and chore("form"):
 				if go(w.x, w.z, 6.0) and act <= 0: act = 1.0; chore_t = 0; await press(KEY_U)
 				return
-		if titan < B.wave and calm:
-			for w in W.plots:
-				if w.tower != null and w.tower.form and w.tower.get("god") and not W.plots.any(func(o): return o.tower != null and o.tower.get("god_on")) and L.gold >= w.tower.god_cost() and chore("titan"):
-					if go(w.x, w.z, 6.0) and act <= 0: act = 1.0; chore_t = 0; titan = B.wave; await press(KEY_U)
-					return
 		if (L.gold > 120 or L.carried() != null) and visited < B.wave and B.wave > 0 and calm and chore("castle"):
 			if go(0, 0, root.get_node("Castle").wall_r() + 2.5) and act <= 0: act = 1.0; chore_t = 0; visited = B.wave; chore_i = 0; await press(KEY_E)
 			return
 		if spent < B.wave and calm and B.wave > 0 and act <= 0:
 			spent = B.wave; act = 1.0; in_t = 0; let_go()
-			await press(KEY_U if "gear upgrade" in H.foot.lv_name.get_parsed_text() else KEY_I); return
+			await press(KEY_I); return
 		if climbed < B.wave and B.state == "wave" and B.wave % 2 == 0 and chore("climb"):
 			for w in W.plots:
 				if w.tower != null and w.tower.form:
@@ -261,20 +267,7 @@ func foot() -> void:
 	chore_t = 0.0
 	if t == null:
 		let_go()
-		if B.state != "wave" and act <= 0: act = 3.0; await shot("before_wave") if B.wave % 3 == 0 else null; await press(KEY_ENTER)
-		return
-	# badly hurt, he does what a player does: runs round the castle, away from the thick of it, until he has his breath back
-	if C.hp < C.hp_max * 0.45: hurt = true
-	elif C.hp > C.hp_max * 0.75: hurt = false
-	if hurt and B.state == "wave":
-		var fx := 0.0; var fz := 0.0
-		for q in E.in_radius(C.x, C.z, 40.0): fx += q.x - C.x; fz += q.z - C.z
-		var way := atan2(-fz, -fx) if absf(fx) + absf(fz) > 0.1 else atan2(C.z, C.x)
-		if Vector2(C.x, C.z).length() > 26.0: way = lerp_angle(way, atan2(-C.z, -C.x), 0.45)
-		mouse(1, false); look(C.x + cos(way) * 10.0, C.y + 1.0, C.z + sin(way) * 10.0)
-		var near: bool = E.in_radius(C.x, C.z, 16.0).size() > 0
-		key(KEY_W, near); key(KEY_SHIFT, near)
-		if act <= 0 and C.hp < C.hp_max * 0.4: act = 1.2; await press(KEY_V)
+		if B.state != "wave" and act <= 0: act = 3.0; await shot("before_wave"); await press(KEY_ENTER)
 		return
 	var d: float = Vector2(t.x - C.x, t.z - C.z).length() - float(t.def.get("rad", 1.0)) * float(t.scale)
 	look(t.x, t.y + 0.8, t.z); key(KEY_W, d > 1.6); key(KEY_SHIFT, d > 8.0)

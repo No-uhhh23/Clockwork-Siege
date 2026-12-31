@@ -60,7 +60,9 @@ func start(mode_: String, why_: Variant) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Nb.do("Music", "defeat")
 	if mode == "hearts":
-		dur = 2.4
+		dur = 3.0   # (CapRescue films it: the village comes, too late)
+		var Kh := Nb.node("Cam")
+		if Kh: Kh.mode = "cine"
 		G.slow_mo(2.2, 0.3)
 		bars(true)
 		return
@@ -148,7 +150,7 @@ func update(real_dt: float, dt: float) -> void:
 		on = false
 		bars(false)
 		var K := Nb.node("Cam")
-		if K and K.mode == "cine": K.mode = "strategic"
+		if K and K.mode == "cine" and mode != "hearts": K.mode = "strategic"   # (the last heart: the results stand over that picture)
 		Nb.do("Battle", "defeat", [{"final": true, "why": why}])
 
 ## the breach is what the picture is about: the captain steps out of it while he would stand nearer to the camera than the gap
