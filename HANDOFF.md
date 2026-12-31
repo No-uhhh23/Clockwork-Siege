@@ -2582,4 +2582,4 @@ Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch
 - A placed building in world.json is `[x, y, z, turn, scale, d0..d3]` (d = depth of the terrace's corners). `tools/world/site_buildings.gd` writes them: it turns a building's long
   side along the hill, moves it a few metres where that helps (never nearer to a road, water, plot or rock, off the trees that grew through its walls) and leaves out the 47 of 975 that no terrace under 2.3 m could carry or that stood
   in each other. It measures the land as DRAWN (beyond 220 m that is coarser than `height()`). Run it from the V6.2 places (git history) if the land changes. `COUNTRY` ruins are fitted at load.
-- Solid with their terraces (KsSolids). Shadows come from the plain 10-triangle mesh. Test: `tests/footing_test.gd` (all realms, ~15 s).
+- Solid with their terraces (KsSolids). Shadows come from the plain 18-triangle mesh. Test: `tests/footing_test.gd` (all realms, ~15 s).

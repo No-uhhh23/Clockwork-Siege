@@ -48,7 +48,7 @@ func _bases() -> void:
 			var add := func(p: Vector3, n: Vector3, u: Vector2) -> void: P3.append(p); N3.append(n); U.append(u); U2.append(H)
 			var rows := 1 if f else 4
 			for sd in 4:   # four walls, each straight down here: the shader leans them
-				var n: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][sd]; var r := Vector3(n.z, 0, -n.x); var hw := H.x if sd % 2 == 0 else H.y; var o := n * (H.y if sd % 2 == 0 else H.x); var cols := 1 if f else maxi(1, roundi(hw * 1.2))
+				var n: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][sd]; var r := Vector3(n.z, 0, -n.x); var hw := H.x if sd % 2 == 0 else H.y; var o := n * (H.y if sd % 2 == 0 else H.x); var cols := 2 if f else 2 * maxi(1, roundi(hw * 0.6))   # (even: the shader needs a corner in the middle of each side)
 				for i in cols: for j in rows:
 					var c := []; for q: Vector2 in [Vector2(i, j + 1), Vector2(i + 1, j + 1), Vector2(i + 1, j), Vector2(i, j)]: c.append([o + r * hw * (q.x / cols * 2.0 - 1.0) + Vector3(0, T, 0), n, Vector2(sd * 11.0, q.y / rows)])
 					for q: int in [0, 2, 1, 0, 3, 2]: add.callv(c[q])
