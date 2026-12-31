@@ -24,8 +24,8 @@ func _init() -> void:
 		for i in 90: await process_frame
 		C._take(); C.x = 16.0 if who == me else 22.0; C.z = 26.0 if who == me else 30.0; C.cam_yaw = 0.9
 		for i in 60: await process_frame
+		var h: int = B.hearts   # (before the other may fall)
 		_mark("r1" + who); await _wait("r1" + who)
-		var h: int = B.hearts
 		if who == me:
 			C.iframe_t = 0.0; C.knock_out(); ok(C.rescue.on, "falls")
 			while C.mode == "down": await process_frame

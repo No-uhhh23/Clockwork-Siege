@@ -610,6 +610,7 @@ func wreck_auto() -> void:
 	if t != null and t is Object:
 		if "auto_dead" in t: t.auto_dead = true
 		if "auto_hp" in t: t.auto_hp = null
+		Bus.emit("autoWrecked", t)
 	fx(&"explosion", [x, y + 2.0, z, 4, "blast"])
 	fx(&"sparks", [x, y + 3.0, z, 30, 10, [4, 2.2, 0.8], 0.9, 0.14, 1.2])
 	fxa(&"chunks", [x, y + 3.0, z, 3, 6, 2, 0.4, [0.3, 0.1, 0.08], 2, 14]); fxa(&"chunks", [x, y + 3.0, z, -3, 6, -2, 0.4, [0.25, 0.24, 0.24], 2, 14])
