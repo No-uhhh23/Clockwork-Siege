@@ -2455,6 +2455,20 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 - A save code pasted in several lines loads; a wrong one no longer logs an engine error. "1 more foe".
 - Not a fault: "Cannot set a buffer on a Multimesh" (World._scatter, `duplicate()`) is only printed with `--headless`, whose MultiMeshes have no buffer; with a real renderer the copy is right.
 
+## Magic and cannon towers made strong (Dec 31, 2026, thread "Boost magic and cannon towers")
+Noah: "magic towers need a huge boost, and cannon towers need a massive boost". Every form and vow of branch B and of the Great Cannon's line; the guns, bows and Barracks are as before.
+- **Measured with `tests/tower_power.gd`** (four of a kind among a real wave's foes, topped up as they fall; runs vary by 20% and more, use two seeds). Before, cannons were overkill: a Province-Breaker shell
+  did 348 to rams with 15-56 life, one at a time, every 3 s. More damage alone changed little, so they fire faster, burst wider and choose better. Medians against before: cannons x2 in a crowd, x4 against
+  huge foes (Province-Breaker x3.8 / x3.9, Bomb Mortar x1.8 / x5.2); magic x1.9 in a crowd, x2.7 against huge foes. Weakest gain: vows that were already far ahead (Rebirth, Void Mirror, White and Black Steel, x1.2-1.4 in a crowd).
+- Damage: `Tower.POWER` (`Tower.form_k(form)` is a form's whole factor; the cards use it too). Rate, blast, chain, number of shots: `data/towers.json`, `data/vows.json` (hand-tuned now: `tools/extract` would bring V6.2's back).
+- **Bugs behind it**: the Vow of Black Powder's barrel only tips -0.2..0.3, so as a lobbing mortar it could aim at a third of its reach; it fires flat now (`arc` 1). Shells were led by 1.25 x distance / speed whatever their
+  real flight (`Tower.shell_lead` uses the real one). The fire and smoke a shell leaves (`fireField`, `smokeField`) never grew with the tower; they do now.
+- **`Tower.thickest`**: a cannon picks, of the front foe and up to 7 others in reach, the one whose neighbourhood loses the most life, and keeps it until it has fired. Not when the player chose its targets.
+- Divine Judgment: 4% of a foe's life a bolt instead of 8%, because bolts fall 2.3 times as often. Rockets: more damage rather than more rockets (they cost the most to draw).
+- **Swarms** (`danger_play.gd`, seated, no overdrive, three seeds): realm 1 wave 9 costs about the same (41% before, 43% now), realm 3 wave 22 53% before, 29% now, realm 6 wave 34 59% before, 1% now with `k` 1; with `k` 1.7, where easy swarms
+  push it, 17%. All towers there are magic or arsenal, so it is the strongest case. `god_dps()` does not see blast size, bomblets, chain length, wisps, or more than 4 shots at once: a swarm sized by it comes out small for cannons, Thunder Drums, Fox-Fire, Blade Storm.
+- Battle step with 400 foes (`tower_cost.gd`): mean of all towers 11.3 -> 11.7 ms, the dearest 17.6 -> 18.3. `KsCoop.PROTO` 6, `KsRival.PROTO` 2: both PCs need the same version. Tests: `tests/cannon_test.gd` (CANNON PASS).
+
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
   light was missing on 45 of 90 frames; the relic itself moved only in steps, and aiming in first person left it out of the view, above and behind his eyes.

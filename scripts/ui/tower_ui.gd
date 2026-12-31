@@ -207,7 +207,7 @@ static func form_vals(id: String, vow: Variant = null) -> Dictionary:
 	var s: Dictionary = KsData.entry("towers", id).get("st", {})
 	if vow: s = Tower.apply_mods(s, KsData.entry("vows", vow).get("mods", {}))
 	var kind := str(s.get("kind", ""))
-	var k := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(id, ""), 1.0)) * float(Tower.FORM_K.get(id, 1.0)) * float(Tower.FORM_BAL.get(id, 1.0))
+	var k := Tower.form_k(str(id))
 	var o := {"kind": kind, "dmg": 0.0, "rate": 0.0, "n": 0, "x": 1, "range": float(s.get("range", 10)) * float(Tower.RANGE_MUL.get(kind, Tower.RANGE_MUL.default))}
 	if kind == "units":
 		var u: Dictionary = s.get("units", {})
@@ -237,7 +237,7 @@ static func compare(t: Variant, id: String, vow: Variant = null) -> Array:
 	var A := {}; var kd := 1.0; var kr := 1.0; var kg := 1.0; var more := 0
 	if t is Tower:
 		A = form_vals(t.form, t.vow if t.vow else null)
-		var F := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(t.form, ""), 1.0)) * float(Tower.FORM_K.get(t.form, 1.0)) * float(Tower.FORM_BAL.get(t.form, 1.0))
+		var F := Tower.form_k(str(t.form))
 		kd = own_dmg(t) / F; kr = own_rate(t); kg = own_range(t) / maxf(0.1, A.range)
 		if A.n: more = int(t.st.get("units", {}).get("n", A.n)) - int(A.n)
 	var out := []
@@ -343,7 +343,7 @@ func _process(dt: float) -> void:
 ## what one more upgrade does: [icon, name, now, after]
 func up_lines(t: Variant) -> Array:
 	var V := form_vals(t.form, t.vow if t.vow else null)
-	var F := float(Tower.ELEM_K.get(Tower.ELEM_OF.get(t.form, ""), 1.0)) * float(Tower.FORM_K.get(t.form, 1.0)) * float(Tower.FORM_BAL.get(t.form, 1.0))
+	var F := Tower.form_k(str(t.form))
 	var d: float = V.dmg * own_dmg(t) / F; var r: float = V.rate * own_rate(t); var g := own_range(t)
 	var e: int = t.enh
 	var x := " ×%d" % V.x if V.x > 1 else ""
