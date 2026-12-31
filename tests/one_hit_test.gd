@@ -35,6 +35,7 @@ func _init() -> void:
 				want(r[0] >= 4, "%s lv %d %s: too few hits (%d)" % [k, lv, id, r[0]]); want(r[1] == 0, "%s lv %d %s: %d foes without a bar outlived a hit" % [k, lv, id, r[1]])
 			print("%-6s lv %2d %-22s hit %8.1f%s" % [k, lv, A.stage(k).name, hit.dmg, line])
 	who()
+	await led()
 	print("ONE HIT ", "PASS" if bad == 0 else "FAIL")
 	quit(int(bad > 0))
 
@@ -129,3 +130,23 @@ func who() -> void:
 	u = Time.get_ticks_usec()
 	for i in 200: H.bar_foes(o, fwd)
 	print("none hurt: %.3f ms" % ((Time.get_ticks_usec() - u) / 200000.0))
+
+## Leading any automaton, with any weapon of his own: the hit is still his own weapon's, the same as on foot, and the life bars are drawn without an error
+## (Dec 31: with a melee weapon in his hand and a ranged automaton led, a script error a frame froze the game)
+func led() -> void:
+	var n := 0; var o := Vector3(C.x, C.y + 3.0, C.z)
+	E.clear()
+	for i in 6: E.spawn("kohitsuji", B.path_for(0), B.path_for(0).L * 0.45, i - 3.0, {"brute": i == 0}).hurt_t = 99.0
+	for k in A.ORDER:
+		for lv in [0, 48]:
+			C.set_pilot(""); S.data.arms.lv[k] = lv; S.data.arms.main = k; A.sync(); C.refresh_stats()
+			var foot: Dictionary = C.arms.plain_hit(C)
+			for a in root.get_node("KsData").table("auto_arms"):
+				C.set_pilot(a, 3); n += 1
+				if C.pilot == null: want(false, "no automaton " + a); continue
+				var h: Dictionary = C.arms.plain_hit(C)
+				want(h.has("dmg") and is_equal_approx(h.dmg, foot.dmg) and h.plate == foot.plate, "%s lv %d leading %s: %s, on foot %s" % [k, lv, a, h, foot])
+				want(H.bar_foes(o, Vector3(E.list[0].x - o.x, 0, E.list[0].z - o.z).normalized()).size() == 2, "no bars leading " + a)
+	C.set_pilot("")
+	want(n > 100, "too few automatons (%d)" % n)
+	print("leading an automaton: %d pairs" % n)

@@ -197,6 +197,17 @@ buckets x material 0..4; CastleView turns 7 copies and scales to the stage's rad
 Ash-region colours are not exported: `ks_castle_holes.gdshader` swaps FIN.plaster -> #3a3330 and FIN.tile -> #1d1c1f at any shade
 when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6.2 castleStage did. `castle_shots.gd --map=10` shows it.
 
+**Castle surfaces (Dec 31, thread "Make the castle textures higher quality")**: plaster, stone, timber, tile and gold come from one painted map,
+`assets/fx/castle_surf.webp` (Texture2DArray, 5 layers of 1024 px: slope in RG, tone in B, hollows in A), made by `tools/world/castle_surf.py`
+and read twice in `ks_castle_holes.gdshader` (its own size + a far larger look, so no repeat shows). It replaced per-pixel noise. The white: not
+pure white any more (it burnt out in the sun), warm shade under eaves and at feet amplified from the shade already in the vertex colours, rain
+marks gather there, broad patches grow with distance. Straight walls of the castle body get shallow plastered pillars every 1.12 m with bays of
+slightly different white (drawn in the shader; not on round or turned walls, nor the outer wall). Roof tiles are silvery smoked slate, 1.75 x lighter;
+golden and green tiles keep their colour (`slate`). Judge from the castle menu's distance too: fine relief vanishes there. Speckle on turrets was the texture plane flipping at 45 degrees. Banners are left
+out by their faint glow (e > 0.05). In the castle body (not `own_space`) the timber grain is weak, because beams lie as often as they stand.
+Cost, whole frame in the cloud: +11% with the compressed map, but +1-2% (noise) with the same map uncompressed: software decodes BC7 slowly,
+graphics cards do it in hardware. Not timed on a real card.
+
 **Autoloads**: `Castle` (`scripts/castle/castle.gd`), `Walls` (`walls.gd`). V6.2 names in snake_case, every number kept.
 - Profile = `Save.data.castle` (V6.2 SAVE.castle; `sim_p` overrides it for previews/sims: `castle_stage(s, works, tree)`,
   `expected_castle(mi, showcase)`). `stage()`, `level` (tier 1-6), `keep_tier()`, `work(id)`, `asc(k)`, `boon(k)`, `shop(k)`,
@@ -2164,7 +2175,8 @@ List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). 
 - Boss bars: scripts/hud/boss_bar.gd. Who has one is looked up every sixth frame. A giant is named by its coming banner, then by its bar.
 - **No bar on foes that die in one hit** (Noah, Dec 31): `Hud.one_hit` compares a foe's full life and armour with `CapArms.plain_hit`, one ordinary hit of the weapon in his
   hand (weakest cut of the chain, one arrow, one minigun round, a blast at its rim; no luck, no aim bonus). Bosses, titans, warlords, brutes, hunters and mantlets keep
-  theirs. A new weapon or a changed chain: `tests/one_hit_test.gd` checks with real blows, every line and form, that whatever has no bar dies of the first one.
+  theirs. It is always his own weapon: while he leads an automaton `is_melee()`, `twin()` and `melee_line()` speak of the automaton's, so `plain_hit` must not ask them (that froze the game).
+  A new weapon or a changed chain: `tests/one_hit_test.gd` checks with real blows, every line and form, that whatever has no bar dies of the first one.
 - Foe bars are one picture (assets/ui/hud/foe_bar.png), hearts and switches SVGs: all from tools/ui/hud_art.py. Load them with load(), not preload:
   an autoload that preloads a picture not yet imported doesn't compile on the first start.
 - The three fonts got their own long vowels (tools/ui/font_macrons.py). The tower bar's numbers are the plots' keys (they were the order of building: wrong keys).

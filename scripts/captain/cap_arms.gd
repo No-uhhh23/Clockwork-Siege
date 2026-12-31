@@ -123,8 +123,8 @@ static func prestige(l: float) -> Dictionary:
 	return { dmg = pow(ARMS_LV_G, x), rate = g.call(P.rate), range = g.call(P.range), splash = g.call(P.splash), speed = g.call(P.speed), pierce = int(floorf(x / float(P.pierceEvery))) }
 
 ## the melee edge: every cut, slam and chop of his own is multiplied by it
-func edge_mul() -> float:
-	var l := lv_e(melee_line())
+func edge_mul(k: String = melee_line()) -> float:
+	var l := lv_e(k)
 	var P := prestige(l)
 	return growth(l) * float(P.dmg) * float(P.rate)
 
@@ -142,19 +142,19 @@ func own_edge(C) -> float: return edge_mul() if C.pilot == null and C.cmd == nul
 ## bonus, no charge, and not the automaton's or a squad's. Hud hides the life bar of foes that one such hit kills (Hud.one_hit).
 ## plate: what it does to armour plates, as Enemies.damage has it.
 func plain_hit(C) -> Dictionary:
-	if is_melee():
-		var MK: Dictionary = C.art.melee_k() if C.art else {}
+	if main in MELEE:   # (not is_melee(), twin() or melee_line(): while he leads an automaton those speak of ITS weapon)
+		var MK: Dictionary = TWIN_KAT if main == "blade" and stage_idx() >= 4 else C.art.melee_k() if C.art else {}
 		var pair: bool = MK.has("twin")
 		var k: float = CapMoves.FLURRY.dmg
 		if main == "hammer": k = 1.4   # data/moves.json "hammer", hsweep
 		elif main == "axe": k = 0.88 if pair else 1.35   # CapAxe "onetwo" / "hew"
 		elif pair: k *= minf(CapDual.TWIN.solo, CapDual.TWIN.both)
 		if pair: k *= minf(1.0, float(MK.twin))   # the left one is the lighter, and now and then lands first
-		return { dmg = C.dmg_base * k * edge_mul() * float(MK.get("dmg", 1.0)), dtype = "melee", plate = 1.25 * 1.6 }
+		return { dmg = C.dmg_base * k * edge_mul(main) * float(MK.get("dmg", 1.0)), dtype = "melee", plate = 1.25 * 1.6 }
 	var ST := stage()
 	var dt: String = ST.get("dtype", "blast" if ST.get("splash") else "pierce")
-	var k := 1.0 / 2.6 if twin() and ST.get("spin", false) else (0.4 if ST.get("shell", false) else 1.0)   # (_go: a pair of miniguns; Combat.splash: a blast at its rim, a big foe's middle a little outside)
-	return { dmg = C.dmg_base * ranged_stats().dmg * k, dtype = dt, plate = 0.3 if dt == "pierce" else (1.25 if dt == "blast" else 1.0) }
+	var k := 1.0 / 2.6 if stage_idx() >= 3 and ST.get("spin", false) else (0.4 if ST.get("shell", false) else 1.0)   # (_go: a pair of miniguns; Combat.splash: a blast at its rim, a big foe's middle a little outside)
+	return { dmg = C.dmg_base * ranged_stats().dmg * k, dtype = dt, plate = (0.3 if dt == "pierce" else (1.25 if dt == "blast" else 1.0)) * float(ST.get("shred", 1.0)) }
 
 ## w = half its width, m
 func slash_of(l: float) -> Dictionary:
