@@ -23,6 +23,15 @@ var _was := 0                   # when the last recorded frame ended (0: the one
 var _wave := 0; var _speed := 1; var _level := ""; var _map := 0; var _net := false   # what the stretch is about, from its first frame: by the time it is written, another battle may be on
 var _hn := 0; var _hs := 0.0; var _ht := 0                    # the half second being counted
 var _worst := {}; var _worst_ms := 0.0
+# the single long frames of a wave, a few, each with what had just happened: events of the last half second, models read in mid-battle, shader pipelines made
+const JOLT := 30.0              # ms of work; or half as much again between two frames
+const JOLTS := 6
+const TELL := ["towerBuilt", "towerUpgraded", "towerUpgrade", "enhance", "star", "godForm", "castleUp", "castleShop", "relicEnshrined", "relicDrop", "gearFound", "gearUpgrade", "armsFound", "armsEvolve",
+	"captainLevel", "captainPromoted", "captainDown", "captainUp", "possessEnter", "possessExit", "overdrive", "squadCommand", "swarm", "hunters", "titanIncoming", "giantIncoming", "warlordSpawn", "bossSpawn",
+	"bossDown", "heartSpawn", "wallBreach", "towerBroken", "perfTier", "waveStart", "treasure", "foeIntro"]
+var jolts: Array = []
+var _told: Array = []           # [usec, event], the newest last
+var _pipes := 0; var _since := 0
 var _focus := true
 
 func _init() -> void:
@@ -33,6 +42,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(DisplayServer.get_name() != "headless")
+	for ev: String in TELL: Bus.on(ev, func(_a = null, _b = null, _c = null): _tell(ev))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: _focus = false
@@ -52,15 +62,34 @@ func _process(_dt: float) -> void:
 	_was = now
 	add(Perf.gauge.work, gap, foes, now)
 
+func _tell(ev: String) -> void:
+	if _told.size() and _told[-1][1] == ev: _told.pop_back()
+	_told.append([Time.get_ticks_usec(), ev])
+	if _told.size() > 12: _told.pop_front()
+
+func _made() -> int:
+	var n := 0
+	for i in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]:
+		n += RenderingServer.get_rendering_info(i)
+	return n
+
+func _jolt(work: float, gap: float, foes: int, now: int) -> void:
+	var p := _made(); var real := Time.get_ticks_usec()
+	jolts.append({"at": snappedf((now - _since) / 1e6, 0.1), "gap": snappedf(gap, 0.1), "work": snappedf(work, 0.1), "foes": foes, "pipes": p - _pipes,   # (made since the last jolt or the wave's start)
+		"after": _told.filter(func(q): return real - q[0] < 500000 + int(gap * 1000.0)).map(func(q): return q[1]), "read": KsData.late.slice(-6)})
+	_pipes = p; KsData.late.clear()
+
 func add(work: float, gap: float, foes: int, now: int) -> void:
 	if Battle.wave != _wave or Game.speed != _speed or Perf.key() != _level or Battle.map_idx != _map or KsNet.shared() != _net:
 		if _n > 0: close()
 		_wave = Battle.wave; _speed = Game.speed; _level = Perf.key(); _map = Battle.map_idx; _net = KsNet.shared(); _ht = now
+	if _n == 0: _since = now; _pipes = _made(); KsData.late.clear()
 	_n += 1; _ws += work; _gs += gap; _foes += foes
 	_work[mini(int(work / BIN), COLS - 1)] += 1; _gap[mini(int(gap / BIN), COLS - 1)] += 1
 	if work > _wm: _wm = work
 	if gap > _gm: _gm = gap
 	if foes > _foe_m: _foe_m = foes
+	if (work > JOLT or gap > JOLT * 1.5) and jolts.size() < JOLTS: _jolt(work, gap, foes, now)
 	var g: Perf.Gauge = Perf.gauge
 	_rs += g.rend; _cs += g.card
 	if g.card > _cm: _cm = g.card
@@ -107,13 +136,13 @@ func close() -> void:
 			"work": {"avg": snappedf(_ws / _n, 0.1), "mid": at(_work, _n, 0.5), "p95": at(_work, _n, 0.95), "max": snappedf(_wm, 0.1), "over12": pc.call(over(_work, GOAL))},
 			"gap": {"avg": snappedf(_gs / _n, 0.1), "mid": at(_gap, _n, 0.5), "p95": at(_gap, _n, 0.95), "max": snappedf(_gm, 0.1), "over17": pc.call(over(_gap, 17.5))},
 			"rend": snappedf(_rs / _n, 0.1), "card": [snappedf(_cs / _n, 0.1), snappedf(_cm, 0.1)], "any_over12": pc.call(_any),
-			"by_foes": by, "worst": _worst,
+			"by_foes": by, "worst": _worst, "jolts": jolts,
 			"gfx": _level, "auto": Perf.is_auto(), "scale": snappedf(Perf.res_scale(), 0.01), "window": [w.size.x, w.size.y] if w else [],
 			"hz": roundi(maxf(0.0, hz)) if is_finite(hz) else 0, "vsync": int(DisplayServer.window_get_vsync_mode()), "gpu": Perf.gpu, "driver": RenderingServer.get_current_rendering_driver_name()}
 		_write(JSON.stringify(line))
 	_n = 0; _ws = 0.0; _gs = 0.0; _wm = 0.0; _gm = 0.0; _rs = 0.0; _cs = 0.0; _cm = 0.0; _any = 0; _foes = 0; _foe_m = 0
 	_work.fill(0); _gap.fill(0); _bn.fill(0); _bs.fill(0.0); _bo.fill(0)
-	_hn = 0; _hs = 0.0; _worst = {}; _worst_ms = 0.0
+	_hn = 0; _hs = 0.0; _worst = {}; _worst_ms = 0.0; jolts = []
 
 func _write(s: String) -> void:
 	var f := FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) else FileAccess.open(path, FileAccess.WRITE)

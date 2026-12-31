@@ -131,6 +131,7 @@ func draw(dt: float) -> void:
 	if rig.weaponL: rig.weaponL.position = a[7].lerp(b[7], k); rig.weaponL.basis = Basis(a[8].slerp(b[8], k))
 	for i in a[9].size(): rig.skel.set_bone_pose_rotation(i, a[9][i].slerp(b[9][i], k))
 	rig.skel.set_bone_pose_position(rig.bi.hips, a[4].lerp(b[4], k))
+	if rig.quad: rig.quad.follow()
 	if help and is_instance_valid(help):
 		help.visible = (a[1] & 8) != 0 and rig.g.visible
 		if help.visible:

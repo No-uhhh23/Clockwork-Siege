@@ -29,7 +29,8 @@ protected:
 	Object *units = nullptr, *enemies = nullptr;
 	struct Squad {
 		double cx, cz, r0, rate, u_rate, reach, reach_in, aoe, standoff, spd_k, r_range, r_spin, medic, cap_x, cap_z;
-		int block;
+		int block, lead;   // lead: whom the squad follows (0 nobody, 1 the captain, 2 his rally point, 3 a royal order)
+		double lx, lz, lyaw, plot;   // that point, the captain's facing, the plot's number
 		bool cap_near, ranged, volley_kind, volley, busy;
 	} Q = {};
 	// the squad's weapon: its tower, numbers, unit type, the tower's effects (weapon(); shots null: GDScript shoots and strikes)
