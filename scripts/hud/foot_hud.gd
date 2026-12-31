@@ -118,6 +118,10 @@ func _draw() -> void:
 			for i in 3: draw_arc(c, r, -PI / 2 + TAU * i / 3 + 0.04, -PI / 2 + TAU * (i + 1) / 3 - 0.04, 16, Color(1, 1, 1, 0.08), 3, true)
 		if _gauge > 0.005: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * _gauge, 48, _gcol, 3, true)
 	Kit.hit_mark(self, c, _hit, _hs, _kill)
+	var C := Nb.node("Captain")
+	if C and C.has_method("scope_of") and C.scope_k() > 0.62 and C.camera:
+		var z: Array = C.scope_of()
+		if z.size(): KsScope.draw_tag(self, size / 2, KsScope.fov(z[0], z[1], z[2], 0.0))
 
 func update(dt: float) -> void:
 	var C := Nb.node("Captain")

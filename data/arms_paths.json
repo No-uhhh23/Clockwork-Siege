@@ -239,7 +239,7 @@
      "w": 0.8,
      "n": 2
     },
-    "desc": "A long rifled gun: far, true and hard-hitting. RMB looks down its sights. Bayonet up close."
+    "desc": "A long rifled gun: far, true and hard-hitting. RMB looks down its sights, the wheel zooms. Bayonet up close."
    },
    {
     "name": "Clockwork Sniper",
@@ -257,7 +257,7 @@
      2.5
     ],
     "sfx": "sniperRifle",
-    "desc": "A scoped clockwork rifle. RMB = the scope. Every shot goes through every foe in its line."
+    "desc": "A scoped clockwork rifle. RMB = the scope, the wheel zooms. Every shot goes through every foe in its line."
    },
    {
     "name": "Siegebreaker .50",
@@ -284,7 +284,7 @@
      "max": 40,
      "hr": 12
     },
-    "desc": "A .50 rail rifle on a harness. RMB = the scope. The round tears through every foe in its line, and the air it drags rips apart and throws aside whatever stands near it."
+    "desc": "A .50 rail rifle on a harness. RMB = the scope, the wheel zooms. The round tears through every foe in its line, and the air it drags rips apart and throws aside whatever stands near it."
    }
   ]
  },

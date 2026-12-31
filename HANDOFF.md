@@ -2537,6 +2537,16 @@ Noah: "magic towers need a huge boost, and cannon towers need a massive boost". 
   push it, 17%. All towers there are magic or arsenal, so it is the strongest case. `god_dps()` does not see blast size, bomblets, chain length, wisps, or more than 4 shots at once: a swarm sized by it comes out small for cannons, Thunder Drums, Fox-Fire, Blade Storm.
 - Battle step with 400 foes (`tower_cost.gd`): mean of all towers 11.3 -> 11.7 ms, the dearest 17.6 -> 18.3. `KsCoop.PROTO` 7, `KsRival.PROTO` 2: both PCs need the same version. Tests: `tests/cannon_test.gd` (CANNON PASS).
 
+## The wheel zooms the sniper rifles (Dec 31, 2026, thread "Add scroll zoom to sniper rifles")
+Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch = x1.25 in or out; not aiming, or with any other weapon, the wheel does what it did before.
+- **`scripts/captain/ks_scope.gd` (`KsScope`)** holds it for all of them: each rifle starts at its own old zoom and keeps the one he left it at until the game closes. Limits, in x of a 75 degree view: his
+  Clockwork Sniper and .50, also on the keep, 2.5-16 (`SCOPE`; further out his hand comes into the lens), sniper towers 1.5-16 (`TOWER`), the Rifled Long Gun and the automaton's Long Rifle 1.5-6 (`SIGHTS`, the barrel stays in view).
+- Who asks: `Captain.scope_of()` (on foot and as an automaton), `Possess.scoped()` / `snipe_fov`, `Keep.update`. A new scoped weapon needs `zoom` (its fov) and `scope` in its data, no more. On the keep, not aiming, the wheel still zooms the view.
+- The turn of the mouse and the kick slow with the zoom beyond a 10 degree view (`KsScope.slow`). Foes' and troops' level of detail follows the view down to 5 degrees (it stopped at 8).
+- Fixed on the way: an automaton's Long Rifle did not zoom at all while the captain's own weapon was a zooming rifle.
+- The zoom and, for the first notches, the wheel's picture stand left of the crosshair (`KsScope.draw_tag`).
+- **Test** (real mouse): `tests/scope_test.gd -- --only=long,sniper,fifty,auto,tower,keep,bow [--shots=DIR]`, about a minute; the parts run side by side.
+
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
   light was missing on 45 of 90 frames; the relic itself moved only in steps, and aiming in first person left it out of the view, above and behind his eyes.
