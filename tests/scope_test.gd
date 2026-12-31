@@ -6,7 +6,7 @@ extends SceneTree
 ## Prints ok / FAIL a line and SCOPE PASS / FAIL. The parts can run side by side.
 
 var C: Node; var G: Node; var P: Node; var B: Node; var W: Node; var E: Node; var K: Node; var Cs: Node; var Cb: Node
-var fails := 0; var only: Array = []; var shots := ""; var foe: Variant = null
+var fails := 0; var only: Array = []; var shots := ""; var foe: Variant = null; var done := false
 
 func xd(a: Array) -> void: OS.execute("xdotool", PackedStringArray(a))
 func fr(n := 1) -> void: for i in n: await process_frame
@@ -84,31 +84,31 @@ func own(line: String, i: int) -> void:
 	var q := Vector3(sin(a) * (r + 30.0), 0, cos(a) * (r + 30.0)); q.y = C.ground_y(q.x, q.z)
 	await put(q); await secs(0.4)
 
-func t_long() -> void: await own("spear", _stage("Rifled Long Gun")); await rifle("long", 32.0, KsScope.SIGHTS, func(): return C.arms.fireT <= 0.0)
-func t_sniper() -> void: await own("spear", _stage("Clockwork Sniper")); await rifle("sniper", 11.0, KsScope.SCOPE, func(): return C.arms.fireT <= 0.0)
-func t_fifty() -> void: await own("spear", _stage("Siegebreaker .50")); await rifle("fifty", 10.0, KsScope.SCOPE, func(): return C.arms.fireT <= 0.0)
+func t_long() -> void: await own("spear", _stage("Rifled Long Gun")); await rifle("long", 32.0, KsScope.SIGHTS, func(): return C.arms.fireT <= 0.0); done = true
+func t_sniper() -> void: await own("spear", _stage("Clockwork Sniper")); await rifle("sniper", 11.0, KsScope.SCOPE, func(): return C.arms.fireT <= 0.0); done = true
+func t_fifty() -> void: await own("spear", _stage("Siegebreaker .50")); await rifle("fifty", 10.0, KsScope.SCOPE, func(): return C.arms.fireT <= 0.0); done = true
 func _stage(n: String) -> int:
 	var S: Array = C.arms.paths().spear.stages
 	for i in S.size(): if S[i].name == n: return i
 	return -1
 func t_bow() -> void:
 	await own("bow", 1); xd(["mousedown", "3"]); await secs(1.2); var f := fov()
-	await wheel(5); ok(absf(fov() - f) < 0.5, "a bow: the wheel does nothing (%.1f -> %.1f)" % [f, fov()]); xd(["mouseup", "3"])
+	await wheel(5); ok(absf(fov() - f) < 0.5, "a bow: the wheel does nothing (%.1f -> %.1f)" % [f, fov()]); xd(["mouseup", "3"]); done = true
 func t_auto() -> void:
 	await own("spear", _stage("Clockwork Sniper"))   # (his own scoped rifle on his back must not get in the way)
 	var pl = W.plots[0]; pl.open = true; P.enter(G.raise_tower(pl, "heisha", true)); await fr(10)
 	C.set_pilot("sniper", 2); await fr(5)
 	var a := atan2(C.x, C.z); var q := Vector3(C.x + sin(a) * 25.0, 0, C.z + cos(a) * 25.0); q.y = C.ground_y(q.x, q.z); await put(q)
-	await rifle("auto", 41.0, KsScope.SIGHTS, func(): return C.pa.fireT <= 0.0)
+	await rifle("auto", 41.0, KsScope.SIGHTS, func(): return C.pa.fireT <= 0.0); done = true
 func t_tower() -> void:
 	var id := ""; var T: Dictionary = root.get_node("KsData").table("towers")
 	for k in T: if T[k].get("st", {}).get("kind") == "snipe" or str(T[k].get("role", "")).begins_with("Sniper"): if T[k].br != "A": id = k
 	print("  tower ", id)
-	var pl = W.plots[0]; pl.open = true; var t = G.raise_tower(pl, P.form_path(id)[0], true); t.no_anim = true
+	var pl = W.plots[1]; pl.open = true; var t = G.raise_tower(pl, P.form_path(id)[0], true); t.no_anim = true
 	for f in P.form_path(id).slice(1): t.choose(f, false)
 	C.x = pl.x + 3; C.z = pl.z; P.enter(t); await secs(0.4)
 	var a := atan2(t.x, t.z); var q := Vector3(t.x + sin(a) * 32.0, 0, t.z + cos(a) * 32.0); q.y = C.ground_y(q.x, q.z); await put(q)
-	await rifle("tower", 22.0, KsScope.TOWER, func(): return t.cd <= 0.0)
+	await rifle("tower", 22.0, KsScope.TOWER, func(): return t.cd <= 0.0); done = true
 func t_keep() -> void:
 	Cs.process_mode = Node.PROCESS_MODE_INHERIT
 	var A := root.get_node("Arms"); A.grant("spear"); A.S().lv["spear"] = 400; Cs.set_stage(50); Cs.P.keep.tree = "gun"; Cs.P.keep.picks = {"gun": {"1": "a", "2": "a", "3": "a", "4": "a", "5": "a"}}; await fr(5)
@@ -125,7 +125,7 @@ func t_keep() -> void:
 	var hp0: float = foe.hp; xd(["mousedown", "1"]); await secs(0.1); xd(["mouseup", "1"]); await secs(1.0); ok(foe.hp < hp0, "keep: the shot hits")
 	await wheel(-24); ok(absf(KsScope.x_of(fov()) - KsScope.SCOPE.x) < 0.1, "keep: out to %.1fx" % KsScope.x_of(fov())); await shot("keep_3")
 	xd(["mouseup", "3"]); await secs(1.0); var h := fov(); ok(h > 60.0, "keep: letting go gives the view back (%.1f)" % h)
-	await wheel(4); ok(fov() < h - 5.0, "keep, not aiming: the wheel still zooms the view (%.1f)" % fov())
+	await wheel(4); ok(fov() < h - 5.0, "keep, not aiming: the wheel still zooms the view (%.1f)" % fov()); done = true
 
 func _init() -> void:
 	await process_frame
@@ -148,5 +148,5 @@ func _init() -> void:
 	Cs.process_mode = Node.PROCESS_MODE_DISABLED
 	pin()
 	for n in ["long", "sniper", "fifty", "auto", "tower", "keep", "bow"]:
-		if only.is_empty() or n in only: print(n); await call("t_" + n)
+		if only.is_empty() or n in only: print(n); done = false; await call("t_" + n); ok(done, "%s ran to its end" % n)   # (a script error stops a part without a word)
 	print("SCOPE PASS" if fails == 0 else "SCOPE FAIL (%d)" % fails); quit(1 if fails else 0)
