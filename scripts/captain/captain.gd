@@ -1720,6 +1720,7 @@ func _cam_pos() -> Vector3:
 ## where he stood as this step of his move began: the blade's path between two frames runs along the way he went (Dec 30: all of a frame's
 ## points stood where he ended up, so a dash of a metre a frame drew its white line as a zigzag)
 var _from := Vector3.ZERO
+var _tr_y := 0.0; var _tr_t := -9.0   # the height the last points were laid at, and when: the ground moves him between two steps, and on a slope the line was a stair
 func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 	if trail == null: return
 	var M = A.get("M")
@@ -1737,6 +1738,8 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 	var axe: bool = A.kind == "cut" and M.id == "axe"
 	if axe: n = maxi(n, 10); art.axe_trail()
 	var way := _from - Vector3(x, y, z)
+	if sim_t - _tr_t < 0.07: way.y = _tr_y - y
+	_tr_y = y; _tr_t = sim_t
 	if way.length_squared() > 16.0: way = Vector3.ZERO
 	for i in range(1, n + 1):
 		var t := t0 + (t1 - t0) * i / n

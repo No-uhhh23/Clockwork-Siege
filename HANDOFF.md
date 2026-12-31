@@ -602,6 +602,9 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - It steps at the top of `Captain.step`, so it flies on when he hops into a tower. Its shader is drawn once behind the load (`KsWarm._draw_slash`).
 - The thin white line of the blade's tip (`CapTipLine`) was a zigzag in a dash: all of a frame's points stood where he ended up. Now they lie along his way (`Captain._from`),
   and the line is soft-edged and runs out to a point.
+- On a slope that line (and every blade's trail) was still a stair, jumps up to 0.46 m uphill: the ground lifts him between two steps of a move. Each step's points now
+  start at the height the last ones were laid at (`Captain._tr_y`). `slash_test` dashes up and down realm 12's steepest hills at 144, 60 and 30 steps a second.
+- Known, as in V6.2: the held dash is only readied out of a normal cut. A press that begins with a plunge or a finisher does not go on into it, however long it is held.
 - Tests: `tests/slash_test.gd`; film: `tests/slash_film.gd -- --form=1..4`. Clip: port/captain/dash-slash/.
 
 ## Captain + Arms (Phase 2, thread 4)
@@ -2407,7 +2410,7 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 
 ## Play-testing everything (Dec 30, 2026, thread "Play-test everything and fix bugs")
 - `tests/key_monkey.gd`: presses any key and any button with real events over the title, menus, modes and battles (`-- --from=title|dev|1..12 --wave= --lv= --seed= --secs=`),
-  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` starts the key-and-mouse player in a later realm.
+  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot) starts the key-and-mouse player in a later realm.
 - **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
   the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
 - **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and

@@ -127,6 +127,11 @@ func _init() -> void:
 	for i in 240: await process_frame
 	print("mouse ", Input.mouse_mode, " window ", root.size, " realms ", S.data.unlocked); await shot("title")
 	if realm > 0: await _later()
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--speed="): for i in int(a.substr(8)) - 1: await press(KEY_P); await press(KEY_SHIFT)
+	if "--fill" in OS.get_cmdline_user_args():   # a grown tower on every plot, each of another kind
+		for pl in W.plots: pl.open = true
+		G.dev.act("fill"); await process_frame
+	print("SPEED ", G.speed, " towers ", root.get_node("Towers").list.map(func(t): return t.form))
 	var t_wall := Time.get_ticks_msec()
 	while clk < mins * 60.0 and Time.get_ticks_msec() - t_wall < 6900000:
 		await process_frame

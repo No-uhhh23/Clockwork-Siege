@@ -61,6 +61,26 @@ func _init() -> void:
 	for k in 8: root.get_node("FX").update(1.0 / 60.0)
 	ok(C.art.slashes.size() == 2, "the heavenly pair throws two"); C.despawn()
 	ok(C.art.slashes.is_empty(), "none is left when he is gone")
+	# up and down a hill: each step's points go on from the height the last step's ended at (else the line is a stair)
+	G.start_battle(11); C.player_input = false; E.clear(); A.sync()
+	var hill := []
+	for i in 72:
+		var p := Vector2(sin(i * TAU / 72), cos(i * TAU / 72)) * (45.0 + 3.0 * (i % 9)); hill.append([C.ground_y(p.x, p.y + 14.0) - C.ground_y(p.x, p.y + 4.0), p])
+	hill.sort_custom(func(u, v): return u[0] < v[0])
+	for h in [hill[0], hill[71]]:
+		for hz: float in [144.0, 60.0, 30.0]:
+			C.act = null; C.mode = "idle"; C.ctl = true; C.x = h[1].x; C.z = h[1].y; C.y = C.ground_y(C.x, C.z); C.cam_yaw = 0.0; C.yaw = 0.0; C.tip_line.clear()
+			var stair := 0.0; var steps := 0; var tip := 0.0
+			for k in int(1.6 * hz):
+				var I: Dictionary = C.inp; var t := k / hz; I.atk_down = k == 2; I.atk = k >= 2 and t < 0.92; I.atk_held = t if I.atk else 0.0
+				var dash: bool = C.act != null and C.act.kind == "iaiDash"
+				C.step(1.0 / hz, 1.0 / hz)
+				if not dash or C.act == null: continue
+				# the nine points of this step: the last at the tip, the first a ninth of the way on from where the last step left it
+				var q: Array = C.tip_line.pts; var end: float = q[-1].p.y; steps += 1
+				if steps > 2 and q.size() > 9: stair = maxf(stair, absf(q[-9].p.y - tip) - absf(end - tip) * 0.5)
+				tip = end
+			ok(steps > 3 and stair < 0.06, "a dash over %.1f m of hill at %d steps a second: no stair in the tip's line (%.2f m, %d steps)" % [h[0], int(hz), stair, steps])
 	print("SLASH %s" % ("PASS" if bad == 0 else "FAIL %d" % bad)); quit(1 if bad else 0)
 func _shot(C: Node, d: Vector2) -> Object:
 	var p: Object = root.get_node("Combat").new_proj(); p.kind = "slash"; p.dtype = "pierce"; p.src = C.src; p.speed = 30.0; p.vx = d.x * 30.0; p.vz = d.y * 30.0; p.alive = true
