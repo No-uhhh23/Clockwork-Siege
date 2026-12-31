@@ -441,12 +441,14 @@ func animate(C, k: String, rdt: float) -> void:
 				var o2: Node3D = p["gS%d" % i]
 				var m2 := kr if (arms.side_n == 1) == (s > 0.0) else 0.0   # (fires with the other hand's)
 				var up := 1.0 - smoothstep(0.0, 1.0, clampf(arms.aimK, 0.0, 1.0))   # they swing down into view as he aims
-				o2.transform = Transform3D(Basis.from_euler(Vector3(-0.2 + up * 0.7 + m2 * 0.03, s * 0.24, s * 0.35)), Vector3(s * 0.55 + randf_range(-0.5, 0.5) * sh, 0.4 + up * 0.25 + randf_range(-0.5, 0.5) * sh, -0.12 + m2 * 0.035))
+				o2.transform = Transform3D(Basis.from_euler(Vector3(-0.2 + up * 0.7 + m2 * 0.03, s * 0.24, s * 0.35)) * 0.86, Vector3(s * 0.56 + randf_range(-0.5, 0.5) * sh, 0.41 + up * 0.25 + randf_range(-0.5, 0.5) * sh, -0.12 + m2 * 0.035))
 				_spin_bar(o2, arms, s)
 				mz_s[i] = o2.transform * mzl
-				if C.rig and C.rig.quad and _hot != C.rig.quad.hot:   # the barrels glow with the ones on his body
-					_hot = C.rig.quad.hot
-					for n in ["R_bar", "L_bar"]: for b in W.find_children(n, "", true, false): C.rig.quad.glow(b)
+				if C.rig and C.rig.quad:   # the barrels glow with the ones on his body, softer: they fill far more of the view
+					if _hot == null:
+						_hot = C.rig.quad.hot.duplicate()
+						for n in ["R_bar", "L_bar"]: for b in W.find_children(n, "", true, false): C.rig.quad.glow(b, _hot)
+					_hot.set_shader_parameter(&"heat", C.rig.quad.heat * C.rig.quad.heat * 0.6)
 		"sling":
 			var rel := ts >= 0.0 and ts < 0.3
 			var ready := clampf((c - 0.45) / 0.4, 0.0, 1.0)
