@@ -1828,6 +1828,10 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   | bow | 12/20 -> 19/35 | 50/128 -> 77/198 | 87/379 -> 165/700 | 158/617 -> 310/1280 |
   | sling | 10/17 -> 18/27 | 22/212 -> 42/304 | 39/371 -> 150/1461 | 60/506 -> 225/1931 |
   | spear | 18/153 -> 17/128 | 45/248 -> 56/378 | 156/1548 -> 198/1978 | 290/1402 -> 293/3534 |
+- **Fire-Pot Mortar's wider blast** (Dec 31, Noah: "more splash damage / a wider area of effect"): `splash` 3.6 -> 5.4 m (x2.25 the ground) in
+  `arms_paths.json`; half the damage still reaches the edge, base damage unchanged. Fireball, dust ring and burn mark follow the same number.
+  Damage a second / dmg_base (`arms_power`), one foe / crowd of 20: level 30 70 / 506 -> 71 / 806, level 39 97 / 700 -> 99 / 1101; the Dragon
+  Launchers at 40 (5.6 m, 145 / 1153) stay the step up. Test: `tests/firepot_test.gd` (who is hurt = the blast drawn; `--shots`, `--splash=3.6` = before).
 - **Past level 48** ranged lines grow too (V6.2 `prestige`; the port had left it out, so a level-96 bow did 157 where the sword did 6200).
   An older form carried after a newer one is won keeps the newest one's power, melee and ranged (V6.2's formPow rule, also missing).
 - **Dash, plunge and quake** of his own scale with the weapon (`own_edge`): the charged dash did the same 4.5 at every level; now 10.5 -> 114.
