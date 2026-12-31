@@ -1,12 +1,12 @@
 // Exports the castle's looks from V6.2 (section 20 CASTLE): every relic stage 1..50, the castle works' dressing, the cannon
-// turntables, the outer wall sections and the spike ring, and the keep weapons. GLBs go to <outDir>/castle/ (NOT the Godot project:
+// turntables, the outer wall sections, and the keep weapons. GLBs go to <outDir>/castle/ (NOT the Godot project:
 // tools/castle_pack.gd turns them into compressed Godot scenes in assets/castle/, ~5x smaller than the GLBs).
 // usage: node export_castle.js <outDir> [stages|works|perim|guns|keep|boons|asc|gold|banners ...] [--ash]
 //   stage_<s>.glb       nodes body (shapes + spin parts), kit (the castle kit's shapes), kit_det (its fine relief, hidden on low tiers)
 //   stage_<s>.json      wallH, top, weaponAt, shrine, vents, pillars, gates, keepSpec, wr, S, k, cannons (works slots), sniper windows
 //   works_<s>.glb       meshes <piece>_body / _kit / _kit_det per works piece: cannon_1..6 (timber platforms, tiers 1-2), bell, forge, shrine_1..4, gate_1..5,
 //                       treasury_1, treasury_3, hall_2 (each shows when the castle has that many levels of the work)
-//   perim_<b>_<m>.glb   the outer wall's 8 sections + the spike ring at stage bucket b (see perim.json), material / grade m 0..4
+//   perim_<b>_<m>.glb   the outer wall's 8 sections at stage bucket b (see perim.json), material m 0..4
 //   gun_farm_<L>.glb / gun_epic.glb   the works cannon on its turntable (Castle.ensureCannonMeshes)
 const fs = require('fs'); const { openCastle } = require('../castle/open');   // V6.2's page with the HD castle kit (tools/castle/) in it
 const OUT = process.argv[2] + '/castle', ARGS = process.argv.slice(3), ASH = ARGS.includes('--ash');
@@ -124,9 +124,9 @@ const SUF = ASH ? '_ash' : '';
     if (r.works) { save('works_' + s + SUF, r.works); fs.writeFileSync(`${OUT}/works_${s}.protos.json`, JSON.stringify(r.wp)); }   // which shared pieces each work copies
     process.stdout.write(s + ' ');
   }
-  // ---- outer wall + spike ring: V6.2's own rebuildPerim with every section standing, at 7 stages (the ring widens with the stage) ----
-  // perim_<b>_<m>.glb: nodes wall_<j>_body/kit/kit_det for the 8 sections (j = sector, angle j*45 deg), spikes (all 8 sections merged;
-  // the packer splits it by sector). m = wall material / spike grade 0..4 (works walls / stakes = 8 + m).
+  // ---- outer wall: V6.2's own rebuildPerim with every section standing, at 7 stages (the ring widens with the stage) ----
+  // perim_<b>_<m>.glb: nodes wall_<j>_body/kit/kit_det for the 8 sections (j = sector, angle j*45 deg), m = wall material 0..4 (work walls = 8 + m).
+  // The spike ring is a model of its own: tools/castle/spikes.js
   if (want('perim')) {
     const r = await p.evaluate(async (BK) => {   // PERIM=0,3: only those radius buckets, and perim.json is left as it is
       const C = K.Castle, out = { files: {}, meta: { stages: [1, 17, 33, 50], radii: [], stageR: [] } };
@@ -134,13 +134,12 @@ const SUF = ASH ? '_ash' : '';
       for (let bi = 0; bi < out.meta.stages.length; bi++) {
         if (BK && !BK.includes(bi)) continue;
         for (let m = 0; m <= 4; m++) {
-          K.castleStage(out.meta.stages[bi], { walls: 8 + m, stakes: 8 + m }, null);
+          K.castleStage(out.meta.stages[bi], { walls: 8 + m }, null);
           if (!m) out.meta.radii.push(C.outerR());
           C.order = [0, 1, 2, 3, 4, 5, 6, 7]; window.PREC = true; C.rebuildPerim(true); window.PREC = null; const share = {};
           const root = new KX.T.Object3D(); root.name = 'perim';
           C.sec.forEach((sc, j) => { if (!sc.mesh) return; const pr = window.stripKit(sc.mesh); if (j) return; share.wall_0 = pr;   /* the other sections are turned copies of this one */ const n = XC.split({ children: [sc.mesh].concat(sc.mesh.children) }, 'wall_' + j);
             for (const ch of n.children.slice()) { ch.name = 'wall_' + j + '_' + ch.name; root.add(ch); } });
-          const sp = C.perimG.children.find(o => !C.sec.some(sc => sc.mesh === o)); if (sp) { const m2 = new KX.T.Mesh(sp.geometry, sp.material); m2.name = 'spikes'; root.add(m2); }
           out.files[`perim_${bi}_${m}`] = await XC.glb(root); (out.protos = out.protos || {})[`perim_${bi}_${m}`] = share;
         }
       }

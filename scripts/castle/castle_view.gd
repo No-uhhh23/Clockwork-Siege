@@ -179,49 +179,83 @@ func build_perim() -> void:
 		if perim == null: return
 		_fan_out(perim)
 		add_child(perim)
-	# the spike ring uses its own grade: rebuild if it differs from the wall material
-	var sk := maxi(0, c.work("stakes") - 8)
 	var sscale: float = R / float(radii[bi])
 	perim.scale = Vector3(sscale, 1, sscale)
-	perim.set_meta("spike_g", sk)
-	if sk != c.wall_mat():
-		var sp := _inst(DIR + "perim_%d_%d.scn" % [bi, sk])
-		var old := perim.get_node_or_null("SpikeRing")
-		if old: old.free()
-		if sp:
-			sp.name = "SpikeRing"
-			for ch in sp.get_children():
-				if String(ch.name).begins_with("wall_"): ch.free()
-			_fan_out(sp)
-			perim.add_child(sp)
+	_build_spikes(R)
 	sync_perim()
 	kit_lod(true)   # a new wall starts with its relief on: hide it again on Low
+
+## the spike ring: bays of one timber frame with its stakes (assets/castle/spikes.scn, a mesh per grade), five or six side by side in each
+## eighth, each on the ground where it stands. They keep clear of the foot of the wall's stones
+const SPIKES := preload("res://assets/castle/spikes.scn")
+const SPIKES_MAT := preload("res://shaders/ks_spikes.tres")
+const SPIKES_OUT := 1.12   # m outside the wall's middle
+const BAY := 2.15          # m, as modelled
+static var _bays: Array[Mesh] = []
+func _build_spikes(R: float) -> void:
+	var c := C()
+	if _bays.is_empty():
+		var s := SPIKES.instantiate()
+		for g in 5: _bays.append((s.get_node("g%d" % g) as MeshInstance3D).mesh)
+		s.free()
+	var g: int = clampi(c.work("stakes") - 8, 0, 4)
+	var wd := KsU.node("World")
+	var land: String = str(wd.map.get("id", "")) if wd and wd.get("map") is Dictionary else ""
+	var key := "%d %.3f %s" % [g, R, land]
+	var old := perim.get_node_or_null("SpikeRing")
+	if old:
+		if old.get_meta("key") == key: return
+		old.free()
+	var ring := Node3D.new(); ring.name = "SpikeRing"; ring.set_meta("key", key)
+	ring.scale = Vector3(1.0 / perim.scale.x, 1, 1.0 / perim.scale.z)   # the wall is stretched out to its radius, the bays are not
+	var r := R + SPIKES_OUT
+	var n := roundi(r * TAU / 8.0 / BAY)
+	var w := 2.0 * r * tan(TAU / 16.0 / n) / BAY
+	for j in 8:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _bays[g]
+		mm.instance_count = n
+		for i in n:
+			var a := (j + (i + 0.5) / n - 0.5) * TAU / 8.0
+			var o := Vector3(cos(a), 0, sin(a))
+			var side := Vector3.UP.cross(o)
+			var y := 0.0
+			if wd and wd.has_method("ground_y"):   # its feet are dug in: the lowest of the ground under it
+				y = INF
+				for q in [-0.8, 0.8]: for d in [0.1, 0.9]:
+					var p: Vector3 = o * (r + d) + side * q
+					y = minf(y, wd.ground_y(p.x, p.z) - position.y)
+			mm.set_instance_transform(i, Transform3D(Basis(side * w, Vector3.UP, o), o * r + Vector3(0, y, 0)))
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "spikes_%d" % j
+		mi.multimesh = mm
+		ring.add_child(mi)
+	perim.add_child(ring)
 
 ## the packed perimeter holds sector 0 only: turned copies make the other 7 (sector j stands at angle j*45 deg)
 static func _fan_out(n: Node3D) -> void:
 	for ch in n.get_children():
 		var nm := String(ch.name)
-		if not (nm.begins_with("wall_0_") or nm == "spikes_0"): continue
+		if not nm.begins_with("wall_0_"): continue
 		for j in range(1, 8):
 			var d: Node3D = ch.duplicate()
-			d.name = nm.replace("_0", "_%d" % j) if nm == "spikes_0" else "wall_%d_%s" % [j, nm.substr(7)]
+			d.name = "wall_%d_%s" % [j, nm.substr(7)]
 			d.transform = Transform3D(Basis(Vector3.UP, -j * TAU / 8.0), Vector3.ZERO) * (ch as Node3D).transform
 			n.add_child(d)
 
 func sync_perim() -> void:
 	var c := C()
 	if perim == null: return
-	var own_spikes := perim.get_node_or_null("SpikeRing")
 	for ch in perim.get_children():
 		var nm := String(ch.name)
 		if nm.begins_with("wall_"):
 			var j := int(nm.split("_")[1])
 			var s: Dictionary = c.sec[j] if j < c.sec.size() else {}
 			ch.visible = not s.is_empty() and s.on and not s.broken
-		elif nm.begins_with("spikes_"):
-			ch.visible = own_spikes == null and _spike_on(c, int(nm.split("_")[1]))
-	if own_spikes:
-		for ch in own_spikes.get_children():
+	var ring := perim.get_node_or_null("SpikeRing")
+	if ring:
+		for ch in ring.get_children():
 			ch.visible = _spike_on(c, int(String(ch.name).split("_")[1]))
 
 func _spike_on(c: Node, j: int) -> bool: return j < c.spike_on.size() and c.spike_on[j]
@@ -292,6 +326,7 @@ func kit_lod(force := false) -> void:
 	var hl: int = int(perf.get("hl")) if perf and perf.get("hl") != null else 0
 	var full := key != "lite" and key != "low" and not far and hl < 2
 	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]: m.set_shader_parameter(&"detail", perf.look.castle if perf else 2.0)   # V6.2 Q.detail (KS_CASTLE surfaces)
+	SPIKES_MAT.set_shader_parameter(&"detail", perf == null or perf.look.castle > 0.5)
 	if not force and full == _kit_full: return
 	_kit_full = full
 	for G in [group, old_group, perim]:
