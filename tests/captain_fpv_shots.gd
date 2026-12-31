@@ -24,7 +24,7 @@ func _init() -> void:
 	C.set_process(false)
 	C.x = 0; C.z = -6; C.yaw = 0; C.cam_yaw = 0
 	S.cam.current = true
-	var list := [["bow", 0], ["bow", 1], ["bow", 2], ["bow", 3], ["sling", 0], ["sling", 1], ["sling", 2], ["sling", 3], ["sling", 4], ["spear", 0], ["spear", 1], ["spear", 2]]
+	var list := [["bow", 0], ["bow", 1], ["bow", 2], ["bow", 3], ["bow", 4], ["sling", 0], ["sling", 1], ["sling", 2], ["sling", 3], ["sling", 4], ["spear", 0], ["spear", 1], ["spear", 2]]
 	C._look_key = "t%d" % tier
 	for it in list:
 		if not only.is_empty() and not "%s%d" % it in only: continue

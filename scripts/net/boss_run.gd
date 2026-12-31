@@ -46,6 +46,7 @@ const FAR := 11.0        # m past its feet: farther off than this it throws at h
 const SHELL := {"every": 2.6, "fly": 1.0, "r": 3.6, "hurt": 0.34}
 const LINES := {         # damage a second to one foe over dmg_base at weapon levels 0, 20, 40, 48 (tests/arms_power.gd, HANDOFF "Levelling and weapon power")
 	"blade": [26, 90, 404, 524], "hammer": [26, 81, 235, 324], "axe": [24, 88, 392, 510], "bow": [19, 77, 165, 310], "sling": [18, 42, 150, 225], "spear": [17, 56, 198, 293]}
+const FOUR := [437.0, 611.0]   # the bow line from level 40 on: the four miniguns, twice the pair
 
 var i := 0               # the engine he faces, or the next one
 var foe: Foe = null
@@ -80,6 +81,7 @@ static func power(C: Node, A: Node) -> float:
 	var L: Array = LINES.get(A.main(), LINES.blade); var l: float = A.lv(A.main())
 	var k := 0 if l < 20.0 else 1 if l < 40.0 else 2; var x: Array = [0.0, 20.0, 40.0, 48.0]
 	var f := clampf((l - x[k]) / (x[k + 1] - x[k]), 0.0, 1.0)
+	if k == 2 and A.main() == "bow": L = [0, 0] + FOUR
 	return C.dmg_base * float(L[k]) * pow(float(L[k + 1]) / L[k], f)
 
 func begin() -> void:
