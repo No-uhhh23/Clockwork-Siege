@@ -1679,6 +1679,21 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   600 mixed 11.9 / 22.3, 39%; ten Hornet Nests 14.5 / 24.7, 76%; great cannons 10.8 / 18.0, 24%. So 80 fps on average, not in every frame, and not with ten Hornet Nests.
 - Tools: `tests/blast_look.gd` (the same battle in pictures), `surge_frames.gd --towers=a,b --hp=10`.
 
+### Second round, from the captain's own play (45 waves, realm 4, Dec 31, 2026)
+- The record: 7-8 ms of work a frame on average, but 10-22% of frames over 12.5 ms with 200-500 foes; worst were the waves with w % 5 == 4 (the big swarm, `Swarm.EVERY`)
+  and the ones with 75-135 shots in the air (the Rocket Troopers' overcharge is an arrow storm). `tests/smooth_play.gd` rebuilds that field:
+  `--towers=ippatsu,kokuu,ryuga,... --enh=23 --line=sling --drive=2 --waves=49 --realms=4 --warm` (`--drive=N`: he sits in the tower on plot N, overcharging).
+  Cloud, old and new side by side, wave 49 driving the Rocket Troopers: p95 17.6 -> 12.8 ms, frames over 12.5 ms 335 -> 87 of 1500.
+- **Every squad thinks in C++, however it is led** (`KsTroops.think`): leading a squad, rallying it, an overcharge in ANY barracks tower or a royal order used to
+  send all 85 troops of the field back to GDScript (3-10 ms a frame). `Units._squad_nat` now passes whom the squad follows. `_think` stays the reference;
+  `tests/troops_lead_test.gd` compares every field of every warrior, five ways of being led. A magus, railgunner or automaton with no foe in reach no longer goes through GDScript either.
+- **Chain lightning strikes when the arc arrives** (`Combat._hops`, 0.03 s a foe, as it was always drawn): six kills in one step were 5 ms. `KsU.spread` off = all at once.
+- **Sound**: a frame that changes a volume or bus may wait for one whole mix (9-20 ms in the cloud). `KsAu.set_vol` / `set_bus` let small changes through one frame in four.
+- **Single hitches**: an evolving barracks read its new automaton (`acap_*`) from disk on the main thread; the castle its next wall, cannon, banners, gold. `KsWarm._auto` / `castle` fetch them ahead.
+  Check: strace the main thread for `openat` after the battle is ready. `KsData.late` lists models read too late.
+- Not explained: one gap of 586 ms (wave 18), 87 ms (wave 42), mostly outside the scripts. The speed log now writes `jolts` (frames over 30 ms, up to 6 a wave: what had just happened,
+  shader pipelines made, models read late), so the next long play can tell.
+
 ### Speed log: how fast real battles run (Dec 31, 2026)
 - `scripts/ui/speed_log.gd` (a child of Game) writes one line of JSON a wave to `user://speed_log.jsonl`; on Noah's PC that is
   `%APPDATA%\Godot\app_userdata\Clockwork Siege\speed_log.jsonl`. It never leaves the computer and stays under about 200 KB (the older half goes). So Noah's own play

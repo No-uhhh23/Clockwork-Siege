@@ -18,3 +18,6 @@ for r in rows:
         b = bands.setdefault((int(k), r["speed"]), [0, 0.0, 0.0]); b[0] += n; b[1] += n * avg; b[2] += n * over
 print("\nfoes     speed  frames   work a frame   over 12.5 ms")
 for (k, sp), (n, t, o) in sorted(bands.items()): print(f"{k:>3}-{k + 99:<4} x{sp} {n:>8} {t / n:>9.1f} ms {o / n:>12.1f}%")
+print("\nsingle long frames: wave, seconds in, gap / work ms, foes, new pipelines, what came just before, models read in mid-battle")
+for r in rows:
+    for j in r.get("jolts", []): print(f'{r["t"]} w{r["wave"]:<3} {j["at"]:>6} s {j["gap"]:>6}/{j["work"]:<6} {j["foes"]:>4} foes {j["pipes"]:>3} pipes  {" ".join(j["after"])}  {" ".join(j["read"])}')

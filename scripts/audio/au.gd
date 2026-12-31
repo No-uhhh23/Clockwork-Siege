@@ -131,12 +131,15 @@ static var _touched := false
 static var _fades: Array[Tween] = []
 
 static func set_vol(p: AudioStreamPlayer, v: float) -> void:
-	if absf(p.volume_db - v) < 0.03: return   # (nobody hears that; a steady voice costs nothing)
+	# Each frame that changes a volume may stand still for one mix (settle_wait, 9-20 ms at worst in the cloud), so the small steps of all voices
+	# go together, one frame in four (the mixer glides from the old volume to the new one). A real jump (6 dB) goes at once.
+	var d := absf(p.volume_db - v)
+	if d < 0.25 or (d < 6.0 and Engine.get_process_frames() & 3 and p.playing): return
 	p.volume_db = v
 	_touched = true
 
 static func set_bus(p: AudioStreamPlayer, b: StringName) -> void:
-	if p.bus == b: return
+	if p.bus == b or (Engine.get_process_frames() & 3 and p.playing): return
 	p.bus = b
 	_touched = true
 

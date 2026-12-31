@@ -7,6 +7,7 @@ extends SceneTree
 ## --barracks=N: the first N plots hold barracks (each evolved along another line; --vow=1: up to a vow) instead of guns.
 ## --line=kikanju (or a vow, renka): every barracks holds that kind. Every 100 steps it prints how much is lying about.
 ## --troops=gd: the troops' own GDScript instead of KsTroops (the same battle either way, compare in a parity copy).
+## --lead=led|rally|royal: he leads the first barracks on foot, rallies it on himself (as an overcharge does), or calls every squad.
 ## --chain=N: every so many steps the N foes nearest one of them bleed at 1 hp and it is killed: a blood-bloom chain, timed as "~chain".
 ## Also prints the tower damage, kills, shots and sounds, so a speed change that alters play shows up.
 
@@ -23,7 +24,7 @@ func horde(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
-	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12; var chain := 0; var every := 20; var barracks := 0; var vow := false; var line := ""
+	var n := 300; var steps := 600; var realm := 3; var hz := 60.0; var sd := 7; var tier := "high"; var enh := 12; var chain := 0; var every := 20; var barracks := 0; var vow := false; var line := ""; var lead := ""
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -37,6 +38,7 @@ func _init() -> void:
 			"enh": enh = int(kv[1])
 			"barracks": barracks = int(kv[1])
 			"line": line = kv[1]
+			"lead": lead = kv[1]
 			"vow": vow = kv[1] == "1"
 			"troops": root.get_node("Units").native_on = kv[1] != "gd"
 			"chain": chain = int(kv[1])
@@ -104,6 +106,7 @@ func _init() -> void:
 	var links := 0; var chains := 0
 	for step in steps:
 		horde(n)
+		if lead: _lead(lead, TW.list[0], step)
 		if step % 100 == 99: _pile(step, tab)
 		if chain and step % every == every / 2:
 			var kc: int = B.stats.kills
@@ -185,3 +188,11 @@ func _pile(step: int, tab: Dictionary) -> void:
 		for q in a: m += q
 		c.append("%s %.1f" % [k, m / a.size() / 1000.0])
 	print("PILE %d: %s | shots %d | %s | nodes %d objs %d" % [step + 1, ", ".join(c), C.projs.size(), ", ".join(o), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT)])
+
+## he walks round the first barracks and leads its squad (Captain.cmd, Possess.active), rallies it on himself, or every squad runs to him
+func _lead(how: String, t: Tower, step: int) -> void:
+	var Cp := root.get_node("Captain"); var P := root.get_node("Possess"); var U := root.get_node("Units")
+	Cp.x = t.x + sin(step * 0.01) * 9.0; Cp.z = t.z + cos(step * 0.01) * 9.0; Cp.yaw = step * 0.013
+	if how == "royal": U.royal = {"x": Cp.x, "z": Cp.z, "t": 15.0, "mul": 1.5, "r": 12.0, "follow": true}; return
+	KsU.s(Cp, &"cmd", t); P.active = t; t.possessed = true
+	KsU.s(P, &"rally_override", {"x": Cp.x, "z": Cp.z} if how == "rally" else null)

@@ -30,12 +30,17 @@ func entry(name: String, id: String) -> Variant:
 	return null
 
 ## Model scene for an exported V6.2 model: category is towers, vows, enemies, bosses, units, captain, relics.
+## models nobody had asked for ahead of time: the frame that wanted them read them from disk (the speed log names them beside a long frame)
+var late: Array = []
+
 func model(category: String, id: String) -> PackedScene:
 	var path := KsU.mpath("res://assets/models/%s/%s.glb" % [category, id])
 	if not _models.has(path):
 		var ps := load(path) as PackedScene
 		if ps == null: return null
 		_models[path] = ps
+		late.append(category + "/" + id)
+		if late.size() > 40: late = late.slice(20)
 	return _models[path]
 
 func put_model(path: String, ps: Variant) -> void:

@@ -3,12 +3,12 @@ extends SceneTree
 ## realms and waves, with towers and barracks as a player would have them, then the menus and the hops (castle, towers) in mid-wave.
 ## Prints one line a scene (median, p95, p99, worst, frames over --limit) and names what filled the longest frames.
 ##   godot --headless --render-thread safe --path . --script tests/smooth_play.gd -- [--realms=1,5,9] [--waves=5,20,35,50] [--speeds=1,2,3] [--secs=6]
-##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops,panels] [--horde=400: the field kept that full] [--barracks=10: that many of the towers] [--tower=tensei: a form or vow on the first plot] [--quality=high] [--seed=1]
+##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops,panels] [--horde=400: the field kept that full] [--barracks=10: that many of the towers] [--towers=odeppo,odeppo,hiyatai: exactly these] [--enh=23] [--line=sling: he fires that weapon] [--drive=2: he drives the tower on that plot, overcharging] [--tower=tensei: a form or vow on the first plot] [--quality=high] [--seed=1]
 ## Which functions filled a long frame: run it in a copy made by tools/perf/trace_copy.py.
 ## Headless times are scripts only (no drawing). A scene's first second (the wave being set up by the test) is left out.
 
-var G: Node; var B: Node; var E: Node; var C: Node; var PF: Node; var U: Node
-var limit := 16.7; var show := 4; var horde := 0; var barracks := 0; var tower := ""; var _hi := 0
+var G: Node; var B: Node; var E: Node; var C: Node; var PF: Node; var U: Node; var Cb: Node
+var limit := 16.7; var show := 4; var horde := 0; var barracks := 0; var tower := ""; var towers: Array = []; var enh := -1; var line := ""; var drive := -1; var _tg: Variant = null; var _hi := 0
 const KINDS := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi"]
 var drv: _Drive
 var rec := []          # a frame: [ms, {name: usec}, note]
@@ -59,7 +59,7 @@ func _end() -> void:
 			var us: Dictionary = trace.us; var ks: Array = us.keys(); ks.sort_custom(func(p, q): return us[p] > us[q])
 			tr = ks.slice(0, 24).map(func(k): return "%s %.1f (%d)" % [k, us[k] / 1000.0, trace.n[k]])
 		trace.us = {}; trace.n = {}
-	rec.append([ms, d, note, tr]); note = ""
+	rec.append([ms, d, note + " (%d foes, %d shots)" % [E.list.size(), Cb.projs.size()], tr]); note = ""
 
 func report(name: String) -> void:
 	if rec.is_empty(): return
@@ -75,6 +75,39 @@ func report(name: String) -> void:
 		if r[3].size(): print("PLAY          in: " + ", ".join(r[3]))
 	rec.clear()
 
+## he sits in the tower on plot --drive, fires at the foe nearest it and lets its overcharge go again and again
+func _pilot(dt: float) -> void:
+	var P: Node = root.get_node("Possess"); var W := root.get_node("World"); var t: Variant = W.plots[drive].tower
+	if t == null: return
+	C.hp = C.hp_max
+	if P.active != t: C.mode = "tower"; P.enter(t); return
+	C.x = t.x; C.z = t.z
+	if _tg == null or not _tg.alive or _tg.untargetable:
+		_tg = null; var bd: float = (t.range_() * 1.3) ** 2
+		for e in E.list:
+			var d2: float = (e.x - t.x) ** 2 + (e.z - t.z) ** 2
+			if e.alive and not e.untargetable and d2 < bd: bd = d2; _tg = e
+	if _tg:
+		var c: Vector3 = Vector3(_tg.x, _tg.y + 0.6, _tg.z) - P.cam_pose(t); P.yaw = atan2(c.x, c.z); P.pitch = asin(c.normalized().y)
+		P.res = 100.0
+		if P.od_t <= 0.0: B.od_left = 3; P.overdrive(); note += " overcharge"
+	P.fake_input = {"lmb": _tg != null and Engine.get_process_frames() % 40 < 34}
+
+
+## he stands his ground and fires as fast as his weapon lets him
+func _fire() -> void:
+	if C.mode == "down" or not C.ctl: C.inp.atk = false; return
+	C.hp = C.hp_max
+	if _tg == null or not _tg.alive or _tg.untargetable:
+		_tg = null; var bd := 45.0 * 45.0
+		for e in E.list:
+			var d2: float = (e.x - C.x) ** 2 + (e.z - C.z) ** 2
+			if e.alive and not e.untargetable and d2 < bd: bd = d2; _tg = e
+	C.inp.atk = _tg != null; C.inp.atk_down = C.inp.atk and Engine.get_process_frames() % 40 == 0
+	if _tg == null: return
+	var dx: float = _tg.x - C.x; var dz: float = _tg.z - C.z
+	C.cam_yaw = atan2(dx, dz); C.cam_pitch = atan2(_tg.y + 0.5 - C.y - 1.8, sqrt(dx * dx + dz * dz))
+
 func frames(secs: float) -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < secs * 1000.0:
@@ -84,6 +117,8 @@ func frames(secs: float) -> void:
 			for i in mini(40, horde - E.list.size()):
 				var p: GamePath = B.paths[_hi % B.paths.size()]
 				E.spawn(KINDS[_hi % KINDS.size()], p, p.ext_s + randf_range(-4.0, 60.0), randf_range(-2.6, 2.6), {"grown": true}); _hi += 1
+		if drive >= 0: _pilot(root.get_process_delta_time())
+		elif line: _fire()
 		PF.horde_step(root.get_process_delta_time() / maxf(Engine.time_scale, 0.01))
 		await process_frame
 
@@ -106,15 +141,22 @@ func _init() -> void:
 			"seed": sd = int(kv[1])
 			"horde": horde = int(kv[1])
 			"barracks": barracks = int(kv[1])
+			"enh": enh = int(kv[1])
+			"line": line = kv[1]   # (he fires that weapon, at level 40, at the foe nearest him)
+			"drive": drive = int(kv[1])   # (he sits in the tower on that plot, its overcharge going off again and again)
+			"towers": towers = Array(kv[1].split(","))   # (just these, one a plot, as a speed log names them)
 			"tower": tower = kv[1]   # (a form or vow that stands on the first plot)
 	seed(sd)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main); current_scene = main
 	for i in 5: await process_frame
-	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies"); C = root.get_node("Captain"); PF = root.get_node("Perf"); U = root.get_node("UI")
+	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies"); C = root.get_node("Captain"); PF = root.get_node("Perf"); U = root.get_node("UI"); Cb = root.get_node("Combat")
 	var S := root.get_node("Save")
 	S.data.story = {"intro": 2, "seen": 1, "lessons": 1, "done": 1, "n": 9}
 	S.settings().intros = false; S.settings().tips = false; S.settings().hints = false; S.settings().quality = q
+	if line:
+		var A: Node = root.get_node("Arms"); A.S(); S.data.arms.got[line] = 1; S.data.arms.main = line; S.data.arms.lv[line] = 40; S.data.capXp = 0.0
+		for l in range(1, 40): S.data.capXp += C.cap_lv_need(l)
 	PF.apply_settings()
 	Engine.max_fps = 60; G.pace_on = true; G.prof_on = true
 	drv = _Drive.new(); drv.t = self; root.add_child(drv)
@@ -126,6 +168,7 @@ func _init() -> void:
 		for i in 900:
 			await process_frame
 			if i > 60 and G.warm.idle(): break
+		if line: C.player_input = false; root.get_node("Arms").sync(); C.refresh_stats(); C.x = 0.0; C.z = root.get_node("Castle").wall_r() + 6.0; C.y = C.ground_y(C.x, C.z)
 		var W := root.get_node("World")
 		for w: int in waves:
 			await _setup(W, w)
@@ -143,6 +186,12 @@ func _init() -> void:
 ## the towers a player has by wave w: one a few waves, their form and level growing
 func _setup(W: Node, w: int) -> void:
 	var brs := ["yagura", "heisha", "onmyo"]
+	if towers.size():
+		for i in mini(W.plots.size(), towers.size()):
+			var pl: Variant = W.plots[i]; pl.open = true
+			if pl.tower == null: G.raise_tower(pl, "yagura", true)
+			var t: Variant = _named(pl, towers[i]); t.enh = enh if enh >= 0 else mini(12, w / 4); t.stars = 20 if enh > 12 else 0; t.compute_stats()
+		await frames(0.5); return
 	var want := mini(W.plots.size(), maxi(2 + w / 4, barracks))
 	for i in want:
 		var pl: Variant = W.plots[i]; pl.open = true

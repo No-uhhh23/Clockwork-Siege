@@ -519,17 +519,20 @@ func _squad(t: Variant) -> void:
 	_q_hymn = 1.3 if AR and AR.power("hymn") > 0 else 1.0
 	_q_over = t.over_t > 0; _q_slow = t.time_slow_t > 0; _q_tempo = t.tempo
 	_q_rate = t.rate_mul()
-	_q_nat = _fast and _q_ro == null and not _q_led and not _q_rov
+	_q_nat = _fast
 	_q_roam = true if st.units.get("roam") else false
 	if _q_nat: _squad_nat(t, st.units)
 
 ## the same numbers for KsTroops.think, in KsTroops.squad's order
 func _squad_nat(t: Variant, U: Dictionary) -> void:
-	var R: Variant = U.get("ranged"); var rg := R is Dictionary; var C := _C(); var fx: Dictionary = t.fx
+	var R: Variant = U.get("ranged"); var rg := R is Dictionary; var C := _C(); var fx: Dictionary = t.fx; var P := _P()
+	# whom it follows (_think's order): a royal order, the captain's rally point (only the squad he sits with: the others stay native too), himself
+	var ld := 3 if _q_ro else (2 if _q_rov and t.possessed and P.active == t else (1 if _q_led and not _q_rov else 0)); var at: Variant = _q_ro if ld == 3 else (_q_rov if ld == 2 else null)
 	_nat.squad(PackedFloat64Array([_q_c.x, _q_c.z, _q_r0, _q_rate, float(U.get("rate", 1)), float(U.get("reach", 1.6)), 0.0,
 		float(U.aoe) if U.get("aoe") else 0.0, float(U.standoff) if U.get("standoff") else 0.0, 1.3 if t.possessed else 1.0, int(U.get("block", 0)),
 		1.0 if rg else 0.0, 1.0 if rg and R.get("volley") else 0.0, 1.0 if _q_volley else 0.0, float(R.range) if rg else 0.0, float(R.spin) if rg and R.get("spin") else 0.0,
-		1.0 if fx.get("flameAura") or fx.get("steamCone") else 0.0, 1.0 if _q_cap else 0.0, _q_medic, C.x if _q_cap else 0.0, C.z if _q_cap else 0.0]))
+		1.0 if fx.get("flameAura") or fx.get("steamCone") else 0.0, 1.0 if _q_cap else 0.0, _q_medic, C.x if _q_cap else 0.0, C.z if _q_cap else 0.0,
+		float(ld), at.x if at else 0.0, at.z if at else 0.0, C.yaw if ld == 1 else 0.0, float(KsU.g(t.plot, &"i", 0)) if ld == 3 else 0.0]))
 	_nat.weapon(_q_shots, t, R, ty(U.type), fx, _q_det, SPD)
 
 ## Unit.t_spd / t_scl / t_arms, once a unit

@@ -194,6 +194,7 @@ func tower(t: Variant) -> void:
 	if not (t is Object) or not t.has_method("def"): return
 	var d: Variant = t.def()
 	if not (d is Dictionary): return
+	if t.st.get("units") is Dictionary and int(t.level) >= 3: _auto(str(t.form), 2 if int(t.level) == 3 else 3)
 	if int(t.level) < 3: for id in d.get("next", []): _form(str(id))
 	elif int(t.level) == 3:
 		for id in d.get("vows", []):
@@ -210,6 +211,10 @@ func _form(id: String) -> void:
 	model("towers", "dress", func(): KsDress.part("blade"))
 	var u: Variant = d.get("st", {}).get("units") if d is Dictionary else null
 	if u is Dictionary and u.get("type") is String: _troop(u.type)
+	if u is Dictionary: _auto(id, 1 if d.has("vows") else 0)
+
+## the automaton that leads a squad of this form (Units.cap_type_of) at a grade: a new one at each evolution, vow and at full strength
+func _auto(form: String, g: int) -> void: _troop("acap_" + str(Units.form_arms.get(form, "spear")) + ("@%d" % g if g < 3 else ""))
 
 func _troop(k: String) -> void:
 	model("units", k, func(): if Units._kind(k): Units.ty(k))
@@ -220,8 +225,13 @@ func castle() -> void:
 	if c == null or not c.has_method("stage"): return
 	var s: int = c.stage() + 1
 	for p in _castle.keys(): _castle.erase(p); _seen.erase(p)
-	for f in ["stage_%d", "works_%d"]:
-		var p: String = "res://assets/castle/" + f % s + ".scn"
+	var fs: Array = ["stage_%d" % s, "works_%d" % s, "gold_%d" % s, "banners"]
+	# and its next cannon, the next wall of this ring and this wall on the next ring (CastleView.build, build_perim)
+	fs.append("gun_epic" if c.level >= 3 else "gun_farm_%d" % (c.level + 1))
+	var pm: String = c.view.perim_scene_key if c.get("view") else ""
+	if pm != "": var q := pm.split("_"); fs.append("perim_%s_%d" % [q[0], int(q[1]) + 1]); fs.append("perim_%d_%s" % [int(q[0]) + 1, q[1]])
+	for f: String in fs:
+		var p := "res://assets/castle/" + f + ".scn"
 		want(p, func(ps): _castle[p] = ps, true)
 
 ## the armour look, first-person arms and katana he may grow into mid-battle (a look takes 0.1 s to read), and the arms he aims with now
