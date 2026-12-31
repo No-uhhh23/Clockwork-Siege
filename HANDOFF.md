@@ -2081,10 +2081,13 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
 - **Bigger since Dec 31** (Noah: "it feels like enemies don't swarm in as big of numbers as they could"): 150 in wave 9 rising to 480 from wave 40 (`N`; a realm counts as 12 waves), about 560 on the field
   (`MOST`), from two sides once he has seen the first. His power sets their life (`hp_k`), never their number, and each is worth `AS` of what it was (gold, XP, blows at the wall, by `lk`), so the
   danger stays as measured below. Lean hordes (weak machines) still halve the number.
+- **On the stronger magic and cannon towers** (Dec 31): `power()` multiplies each tower's paper strength by `crowd()`: more for blast, chain, field and orbit (they hit many at once), `ALONE` 0.25
+  for better towers that hit one foe a shot (overkill). Seated in the best tower, no overdrive, a swarm costs: mixed castles 20-45%, castles of arrow and gun towers 36-53%; with overdrive 0-21% and 19-29%.
+  One hard case: realm 3 wave 34 with only guns, where the wave itself also reaches the wall, leaves 5-22% of the castle (54-71% without the swarm). Try `danger_play.gd -- --kinds=pierce,melee`.
 - **The swarm**: waves 9, 14, 22, 29, 34, 39, 44, 49 of realm 1, from wave 4 in later realms (`at()`; never with a boss, mid-boss, Dread, giant). Mid-wave horn, then quick
   beasts in 5 s. Size = what he really kills a second (`power()`: best 6 s without overdrive, or his towers' dps) x HOLD x `k`. If the first front melts far out, up to two more come.
   `k` learns from each one (`_broken`) and is saved with the run (`run.swarm`). First swarms (`_green()`: realm 1 below wave 20, others below 10) are half as strong.
-- **Fair**: the strongest tower's overdrive is filled to 70 and the wave has a use of it; that tower glows and pings. `spare()`: past 32% of the castle (15% for the first ones) their blows weaken,
+- **Fair**: the strongest tower's overdrive is filled to 70 and the wave has a use of it; that tower glows and pings. `spare()`: past 25% of the castle (15% for the first ones), and once it is below 60%, their blows weaken,
   so one swarm alone does not end a run. Half of what they broke is mended, and it pays 25% of the last wave's gold. The siege director leaves their harm and depth out of its count.
 - **The hunt**: some foes leave the road for him, on foot or in the tower he sits in (which they claw), in swarms and, 1-3 leaders, in ordinary waves (6+ in realm 1, 3+ later; not in surges). Leaders rear
   for half a second, then ram: 22% of his health, answerable by dodge, guard or parry. Off the road a foe stands at `em_x/em_z` with `em_t` 0 and `em_d` 1e6 (a split child's burst place), which

@@ -35,6 +35,7 @@ func _init() -> void:
 	var tier := 3 if w0 >= 20 else 2 if w0 >= 10 else 1
 	var forms := T.keys().filter(func(k): return T[k] is Dictionary and int(T[k].get("tier", 0)) == tier and T[k].get("br", "") != "A" and P.form_path(k).size() == tier and T.has(P.form_path(k)[0]))
 	forms = forms.filter(func(k): return P.form_path(k)[0] in ["yagura", "onmyo"])
+	if o.has("kinds"): forms = forms.filter(func(k): return T[k].get("st") is Dictionary and T[k].st.get("dtype", "") in o.kinds.split(","))   # --kinds=pierce,melee: only such towers (a castle of arrows and guns)
 	forms.shuffle(); var n := 0
 	for pl in root.get_node("World").plots:
 		if n >= int(o.towers): break

@@ -19,6 +19,7 @@ const HOLD := 105.0       # s of his own killing power that one swarm's life is 
 const MOST := 560         # foes on the field, about
 const N := [150, 480, 12.0]   # one swarm: in wave 9, and from wave 40 on; a realm further counts as so many waves. His power sets their life, never their number
 const AS := 0.55          # they are worth (gold, XP, blows at the wall) what so big a part of them was before Dec 31, when Noah asked for more: the rest is only number
+const ALONE := 0.25        # crowd() of the better towers that strike one foe a shot
 const CROWD := [0.07, 0.1]   # crowd(): for each m of blast squared, for each foe a chain leaps to
 const SPEED := 5.2        # m/s
 const WINDOW := 5.0       # s from its first foe to its last
@@ -124,6 +125,7 @@ static func crowd(t: Object) -> float:
 	if st.get("orbit") is Dictionary: f *= maxf(1.0, float(st.orbit.get("n", 4.0)) / 4.0)
 	if st.get("aura") is Dictionary: f *= 2.0
 	if st.get("cluster"): f *= 1.3
+	if f <= 1.0 and int(KsData.table("towers")[t.form].get("tier", 1)) > 1: return ALONE   # arrows and guns: a strong shot is wasted on one small foe
 	return f
 
 ## what he and his towers can kill a second
@@ -297,8 +299,8 @@ func _dust() -> void:
 
 ## the castle groans but does not fall to one swarm alone: the more of it they broke, the slower they break the rest
 func spare() -> float:
-	var full := 0.15 if _green() else 0.32
-	return clampf(1.0 - (lost - full) / 0.3, 0.08, 1.0) * (1.0 if _soft.is_empty() else 0.2 if _green() else 0.7)   # (under an overdrive they falter)
+	var full := 0.15 if _green() else 0.25
+	return clampf(1.0 - (lost - full) / 0.28, 0.02, 1.0) * clampf(Battle.gate / maxf(1.0, Battle.gate_max) / 0.6, 0.05, 1.0) * (1.0 if _soft.is_empty() else 0.2 if _green() else 0.7)   # (under an overdrive they falter)
 
 func _broken() -> void:
 	up = false
