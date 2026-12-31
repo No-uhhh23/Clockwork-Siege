@@ -88,6 +88,7 @@ var env: WorldEnvironment
 var water_mat: ShaderMaterial
 var flora_mat: ShaderMaterial    # shared by every flora MultiMesh (wind + see-through)
 var ground_mats: Array[ShaderMaterial] = []
+var foot_mat: ShaderMaterial     # the terraces under houses and ruins
 var rock_mat: ShaderMaterial     # shared by boulders, basalt and ember stones
 var meadow                         # Meadow (scripts/world/meadow.gd): the grass round the view; null on tiers without it
 var meadow_tier := "high"
@@ -977,16 +978,14 @@ func _build_props() -> void:
 	var posts := plots.filter(func(p): return p.post)
 	flora_mat.set_shader_parameter("leaves", load("res://assets/world/flora/leaves.png"))
 	flora_mat.set_shader_parameter("bark", load("res://assets/fx/tower_detail.png"))
-	rock_mat = ShaderMaterial.new(); rock_mat.shader = ROCK_SHADER; land_mat(rock_mat)
+	foot_mat = null; rock_mat = ShaderMaterial.new(); rock_mat.shader = ROCK_SHADER; land_mat(rock_mat)
 	var cv: Array = COVER.get(region.base, COVER.spring); var cc := KsU.lin(cv[0])
 	rock_mat.set_shader_parameter("rock_col", KsU.lin(LAND.get(region.base, LAND.spring)[3])); rock_mat.set_shader_parameter("cover", Vector4(cc.x, cc.y, cc.z, cv[1]))
 	for q in map.props:
 		var flora: bool = q.kind in FLORA_KINDS
 		var meshes := _prop_meshes(q, flora)
 		if meshes.is_empty(): continue
-		var all: Array = q.pts
-		if q.kind in ["house", "hut", "ruinhouse", "ruinwall"]:   # on a slope they stand on their footing's upper side (the stone reaches down to the lower one)
-			for t in all: for c in [[2.2, 1.6], [-2.2, 1.6], [2.2, -1.6], [-2.2, -1.6]]: t[1] = maxf(t[1], height(t[0] + c[0] * t[4], t[2] + c[1] * t[4]) - 0.38 * t[4])
+		var all: Array = q.pts; _footings(q.kind, all)
 		if q.kind == "grass" and posts.size():   # no tufts on a bought post's pad
 			all = all.filter(func(t): return posts.all(func(p): return Vector2(p.x - t[0], p.z - t[2]).length() >= 4.0))
 		if q.kind in ["grass", "fern"] and not q.far:   # nor growing out of a boulder
@@ -996,11 +995,11 @@ func _build_props() -> void:
 			var ms := _prop_meshes({"kind": q.kind, "key": q.kind, "far": false}, false)
 			for v in ms.size():
 				var pts: Array = range(v, close.size(), ms.size()).map(func(i): return close[i])
-				if pts.size(): props.append({"type": q.kind, "far": false, "mm": _scatter("props_%s_close_%d" % [q.kind, v], q.kind, ms[v], pts, true), "pts": pts})
+				if pts.size(): props.append({"type": q.kind, "far": false, "mm": _scatter("props_%s_close_%d" % [q.kind, v], q.kind, ms[v], pts, true), "pts": pts}); _terraces("terrace_%s_close_%d" % [q.kind, v], q.kind, pts, false, true)
 		for v in meshes.size():   # the shapes of a kind share its places out in turn (the places are shuffled, so thin() may cut any of them)
 			var pts: Array = all if meshes.size() == 1 else range(v, all.size(), meshes.size()).map(func(i): return all[i])
 			if pts.is_empty(): continue
-			props.append({"type": q.kind, "far": q.far, "mm": _scatter("props_%s_%d" % [q.key, v], q.kind, meshes[v], pts, q.shadow), "pts": pts})
+			props.append({"type": q.kind, "far": q.far, "mm": _scatter("props_%s_%d" % [q.key, v], q.kind, meshes[v], pts, q.shadow), "pts": pts}); _terraces("terrace_%s_%d" % [q.key, v], q.kind, pts, q.far and q.kind != "house", true if q.kind == "house" else q.shadow)
 	_dress_rocks()
 
 func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) -> MultiMeshInstance3D:   # pts = [[x, y, z, turn, scale]]
@@ -1024,6 +1023,28 @@ func _scatter(nm: String, kind: String, mesh: Mesh, pts: Array, shadow: bool) ->
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.add_child(sh)
 	root.add_child(mmi)
 	return mmi
+
+## terraces for houses and ruins that tools/world/site_buildings.gd has not cut to the land beforehand
+func _footings(kind: String, pts: Array) -> void:
+	if not KsFooting.has(kind): return
+	for t in pts: if t.size() < 9: KsFooting.fit(kind, t, func(x: float, z: float) -> Vector2: var h := height(x, z); return Vector2(h, h))
+
+## the terraces under pts, houses or ruins that stand as KsFooting.fit left them (same order as theirs, so thin() leaves out both together)
+func _terraces(nm: String, kind: String, pts: Array, far: bool, shadow: bool) -> void:
+	if not KsFooting.has(kind): return
+	if foot_mat == null:
+		foot_mat = rock_mat.duplicate(); foot_mat.shader = KsFooting.SHADER
+	var mmi: MultiMeshInstance3D
+	for shade: bool in ([false, true] if shadow else [false]):   # (its shadow is that of the plain one: the stones along the rim would only cost)
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true   # (colours: without them the Compatibility renderer multiplies the custom data into COLOR)
+		mm.mesh = load("res://assets/world/props/base/%s%s.res" % [kind, "@far" if far or shade else ""]); mm.instance_count = pts.size()
+		for i in pts.size():
+			var t: Array = pts[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * t[4]), Vector3(t[0], t[1], t[2]))); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(t[5], t[6], t[7], t[8]))
+		var mi := MultiMeshInstance3D.new(); mi.name = nm; mi.multimesh = mm; mi.material_override = foot_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if shade: mi.name = "shade"; mmi.add_child(mi)
+		else: mmi = mi; root.add_child(mi)
+	props.append({"type": "terrace", "far": far, "mm": mmi, "pts": pts})
 
 ## The captain is down under a bridge: it opens round the middle of the screen, where he is, and closes again once he is out (its shadow stays).
 ## i = which bridge (-1: none), called every frame by Captain._see_past.
@@ -1095,6 +1116,8 @@ func _build_country() -> void:
 				for i in 6: var a := i / 6.0 * TAU; var g := height(x + cos(a) * R, z + sin(a) * R); lo = minf(lo, g); hi = maxf(hi, g)
 				if hi - lo > 0.32 * R + 0.15 or full.any(func(o): return Vector2(o[0] - x, o[1] - z).length() < o[2] + R + 0.4) or map.spawns.any(func(s): return Vector2(s[0] - x, s[1] - z).length() < 9.0): continue
 				full.append([x, z, R]); pts.append([x, lerpf(lo, y, 0.6), z, (atan2(x, z) + PI + r.randf_range(-0.3, 0.3)) if q[0] in ["torii", "jizo"] else r.randf() * TAU, r.randf_range(0.94, 1.1)]); break
+		_footings(q[0], pts)
+		if pts.size(): _terraces("terrace_country_" + q[0], q[0], pts, false, true)
 		if pts.size(): country.append({"kind": q[0], "pts": pts}); _scatter("country_" + q[0], q[0], load("res://assets/world/props/%s/%s_0.res" % [region_key, q[0]]), pts, true)
 
 ## what grows and lies along the water: reeds in the shallows, lilies on still lakes, stones on the banks

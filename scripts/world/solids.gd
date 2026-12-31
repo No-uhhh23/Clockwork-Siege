@@ -35,6 +35,9 @@ func build(W: Node) -> void:
 			if Vector2(t[0], t[2]).length() > REACH: continue
 			var sc: float = t[4]
 			if R: _add([t[0], t[2], R[0] * sc, 0.0, 1.0, 0.0, t[1], R[1] * sc, k == "ember", R[0] * sc]); trunks += 1
+			elif KsFooting.has(k) and t.size() > 8:   # with the terrace it stands on, which is wider where the land falls away
+				var q := KsFooting.block(k, t); var c := cos(float(t[3])); var s := sin(float(t[3])); var hx := maxf(q[2], B[0]) * sc; var hz := maxf(q[3], B[1]) * sc
+				_add([t[0] + (q[0] * c + q[1] * s) * sc, t[2] + (q[1] * c - q[0] * s) * sc, hx, hz, c, s, t[1], B[2] * sc, false, Vector2(hx, hz).length()])
 			else: _add([t[0], t[2], B[0] * sc, B[1] * sc, cos(float(t[3])), sin(float(t[3])), t[1], B[2] * sc, false, Vector2(B[0], B[1]).length() * sc])
 
 func _add(o: Array) -> void:

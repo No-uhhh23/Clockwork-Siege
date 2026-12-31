@@ -35,7 +35,43 @@ func _init() -> void:
 					var m: ArrayMesh = call("_" + k); ResourceSaver.save(m, "res://assets/world/props/%s/%s_%d%s.res" % [r, k, v, "@far" if f else ""], ResourceSaver.FLAG_COMPRESS)
 					line += "  %d%s:%d" % [v, "f" if f else "", m.surface_get_array_index_len(0) / 3]
 			print(line)
+	if (only.is_empty() or only.has("base")) and rg == "": _bases()
 	quit()
+
+## the terraces under houses and ruins (scripts/world/footing.gd, drawn by shaders/world/ks_footing.gdshader, which has the vertex layout), for all realms
+func _bases() -> void:
+	DirAccess.make_dir_recursive_absolute("res://assets/world/props/base")
+	for k: String in KsFooting.HALF:
+		if not KsFooting.has(k): continue
+		for f in [false, true]:
+			var H: Vector2 = KsFooting.HALF[k]; var P3 := PackedVector3Array(); var N3 := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var T := KsFooting.TOP
+			var add := func(p: Vector3, n: Vector3, u: Vector2) -> void: P3.append(p); N3.append(n); U.append(u); U2.append(H)
+			var rows := 1 if f else 4
+			for sd in 4:   # four walls, each straight down here: the shader leans them
+				var n: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][sd]; var r := Vector3(n.z, 0, -n.x); var hw := H.x if sd % 2 == 0 else H.y; var o := n * (H.y if sd % 2 == 0 else H.x); var cols := 1 if f else maxi(1, roundi(hw * 1.2))
+				for i in cols: for j in rows:
+					var c := []; for q: Vector2 in [Vector2(i, j + 1), Vector2(i + 1, j + 1), Vector2(i + 1, j), Vector2(i, j)]: c.append([o + r * hw * (q.x / cols * 2.0 - 1.0) + Vector3(0, T, 0), n, Vector2(sd * 11.0, q.y / rows)])
+					for q: int in [0, 2, 1, 0, 3, 2]: add.callv(c[q])
+			for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]: add.call(Vector3(q.x * H.x, T - (0.0 if f else 0.05), q.y * H.y), Vector3.UP, Vector2(0, -0.45))
+			if not f:   # flat stones laid along the rim
+				B = Kit.new(); B.R.seed = hash(k)
+				for sd in 4:
+					var n: Vector3 = [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)][sd]; var r := Vector3(n.z, 0, -n.x); var hw := H.x if sd % 2 == 0 else H.y; var o := n * (H.y if sd % 2 == 0 else H.x); var x := -hw - 0.05
+					while x < hw - 0.30:
+						var L := minf(rf(0.42, 0.78), hw + 0.05 - x - (0.28 if sd % 2 else 0.0)); if hw - x - L < 0.3: L = hw + 0.05 - x
+						var y := T + rf(-0.015, 0.025); var g := []; var z0 := -0.30 + rf(-0.03, 0.03); var z1 := 0.06 + rf(-0.02, 0.035); var tw := rf(-0.02, 0.02)
+						for e in [[y - 0.17, 0.0], [y - 0.045, 0.0], [y, 0.035]]:
+							var ring := PackedVector3Array()
+							for q: Vector2 in [Vector2(x + 0.012 + e[1], z1 - e[1] + tw), Vector2(x + L - 0.012 - e[1], z1 - e[1] - tw), Vector2(x + L - 0.012 - e[1], z0), Vector2(x + 0.012 + e[1], z0)]: ring.append(o + r * q.x + n * q.y + Vector3(0, e[0], 0))
+							g.append(ring)
+						B.V = PackedVector3Array(); B._new(); B.skin(g, true, false); var l: PackedVector3Array = g[2]; B.tri(l[0], l[1], l[2]); B.tri(l[0], l[2], l[3]); var sh := rf(0.25, 0.8)
+						for i in range(0, B.V.size(), 3):
+							var fn: Vector3 = (B.V[i + 1] - B.V[i]).cross(B.V[i + 2] - B.V[i]).normalized()
+							for q: int in [0, 2, 1]: add.call(B.V[i + q], fn, Vector2(0, -sh))
+						x += L
+			var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = P3; ar[Mesh.ARRAY_NORMAL] = N3; ar[Mesh.ARRAY_TEX_UV] = U; ar[Mesh.ARRAY_TEX_UV2] = U2
+			var st := SurfaceTool.new(); st.create_from_arrays(ar); st.index(); var m := st.commit(); m.custom_aabb = AABB(Vector3(-H.x - 1.5, -4, -H.y - 1.5), Vector3(H.x * 2 + 3, 4.5, H.y * 2 + 3))
+			ResourceSaver.save(m, "res://assets/world/props/base/%s%s.res" % [k, "@far" if f else ""], ResourceSaver.FLAG_COMPRESS); print("base/%s%s:%d" % [k, "@far" if f else "", P3.size() / 3])
 
 func rf(a: float, b: float) -> float: return B.R.randf_range(a, b)
 
@@ -246,10 +282,10 @@ func rolls(half: Vector2, y0: float, y1: float, rx: float, sag: float, lift: flo
 
 func _house() -> ArrayMesh:   # farmhouses: 0 thatch, 1 tiles with a porch roof, 2 thatch with a lean-to and a rack
 	var W := 2.2; var D := 1.45; var tp := 2.15
-	B.mat(P[4], 5, 0.95); B.box(Vector3(0, -0.6, 0), Vector3(W * 2 + 0.3, 2.08, D * 2 + 0.3), 0.06)
+	B.mat(P[4], 5, 0.95); B.box(Vector3(0, 0.12, 0), Vector3(W * 2 + 0.3, 0.64, D * 2 + 0.3), 0.06)
 	if not far: for i in 12: var a := i / 12.0 * TAU; B.ico(Vector3(clampf(cos(a) * 3.4, -W - 0.2, W + 0.2), 0.08, clampf(sin(a) * 2.8, -D - 0.2, D + 0.2)), Vector3(0.28, 0.24, 0.24), 1)
 	wood("#7a5636" if not burnt() else "", 2); B.box(Vector3(0, 0.50, 0.28), Vector3(W * 2 + 0.5, 0.10, D * 2 + 1.0), 0.02)
-	if not far: for x in 4: wood(); B.beam(Vector3(-W + x * W * 2 / 3.0, -1.4, D + 0.66), Vector3(-W + x * W * 2 / 3.0, 0.46, D + 0.66), 0.12, 0.12)
+	if not far: for x in 4: wood(); B.beam(Vector3(-W + x * W * 2 / 3.0, 0.1, D + 0.66), Vector3(-W + x * W * 2 / 3.0, 0.46, D + 0.66), 0.12, 0.12)
 	B.mat(P[1], 8, 0.95); B.box(Vector3(0, 1.3, 0), Vector3(W * 2, 1.6, D * 2), 0.0)
 	wood()
 	for x in (4 if not far else 2):   # the frame
@@ -284,7 +320,7 @@ func paper(at: Vector3, r: float) -> void:   # a paper lantern
 func _hut() -> ArrayMesh:   # on stilts, woven walls, a steep palm roof
 	wood("#7b5a34", 3)
 	for x: float in [-1.35, 0.0, 1.35]:
-		for z: float in [-1.0, 1.0]: B.tube([Vector3(x * 1.08, -1.6, z * 1.08), Vector3(x, 2.5, z)], 0.10, 0.08, 7)
+		for z: float in [-1.0, 1.0]: B.tube([Vector3(x * 1.12, -2.6, z * 1.12), Vector3(x, 2.5, z)], 0.10, 0.08, 7)
 	B.mat("#94763f", 2); for i in (9 if not far else 1): B.beam(Vector3(-1.75, 0.98, -1.25 + i * 0.31) if not far else Vector3(-1.75, 0.98, 0), Vector3(1.75, 0.98, -1.25 + i * 0.31) if not far else Vector3(1.75, 0.98, 0), 0.29 if not far else 2.7, 0.07, 0.01)
 	B.mat(P[1], 7, 0.95); B.box(Vector3(0, 1.72, -0.12), Vector3(2.7, 1.4, 1.8), 0.02)
 	if not far:
@@ -302,10 +338,10 @@ func _hut() -> ArrayMesh:   # on stilts, woven walls, a steep palm roof
 	return B.done(18 if not far else 8, 1.8, 38.0)
 
 func rubble(n: int, r: Vector2, c: Color, q := 0.3) -> void:
-	B.mat(c, 5, 0.95); for i in n: var s := rf(0.4, 1.0) * q; B.box(Vector3(rf(-r.x, r.x), s * 0.3, rf(-r.y, r.y)), Vector3(s * 1.5, s, s * 1.1), 0.04, Vector3(rf(-0.4, 0.4), rf(0, 3), rf(-0.4, 0.4)))
+	B.mat(c, 5, 0.95); for i in n: var s := rf(0.4, 1.0) * q; B.box(Vector3(rf(-r.x, r.x), s * 0.3 + (0.3 if r.y < 1.0 else 0.0), rf(-r.y, r.y)), Vector3(s * 1.5, s, s * 1.1), 0.04, Vector3(rf(-0.4, 0.4), rf(0, 3), rf(-0.4, 0.4)))
 
 func _ruinhouse() -> ArrayMesh:   # burnt out long ago: ragged walls, bare rafters, a piece of roof come down
-	var W := 2.15; var D := 1.6; B.mat(P[4], 5, 0.95); B.box(Vector3(0, -0.5, 0), Vector3(W * 2 + 0.35, 1.7, D * 2 + 0.35), 0.06); var q := [0.75, 0.45, 0.6][vr] as float
+	var W := 2.15; var D := 1.6; B.mat(P[4], 5, 0.95); B.box(Vector3(0, 0.0, 0), Vector3(W * 2 + 0.35, 0.7, D * 2 + 0.35), 0.06); var q := [0.75, 0.45, 0.6][vr] as float
 	B.mat(P[1], 8, 0.95); wall(Vector2(-W, -D), Vector2(W, -D), 0.3, 2.5, 0.18, q); wall(Vector2(-W, D), Vector2(-W, -D), 0.3, 2.5, 0.18, q, 0.5 if vr == 1 else -1.0); wall(Vector2(W, -D), Vector2(W, D), 0.3, 2.3, 0.18, 0.85); wall(Vector2(W, D), Vector2(-W, D), 0.3, 1.9, 0.18, 0.9, 0.45)
 	var ch := "#2c2420"; wood(ch)
 	for c: Vector2 in [Vector2(-W, -D), Vector2(W, -D), Vector2(-W, D), Vector2(W, D), Vector2(0, -D)]: B.beam(Vector3(c.x, 0.2, c.y), Vector3(c.x + rf(-0.15, 0.15), rf(1.6, 2.9), c.y + rf(-0.12, 0.12)), 0.18, 0.18, 0.02)
@@ -317,11 +353,11 @@ func _ruinhouse() -> ArrayMesh:   # burnt out long ago: ragged walls, bare rafte
 	if far: B.box(Vector3.ZERO, Vector3(2.5, 0.09, 1.4), 0.0)
 	else: for i in 5: for j in (3 if vr != 2 else 2): if rf(0, 1) > 0.18: B.box(Vector3((i - 2) * 0.5, rf(-0.02, 0.03), (j - 1) * 0.5), Vector3(0.52, 0.09, 0.53), 0.0)
 	B.T = K
-	if not far: rubble(8, Vector2(W * 0.85, D * 0.8), Color(P[1]).darkened(0.12), 0.34); rubble(5, Vector2(2.6, 2.1), Color(P[2]), 0.22)
+	if not far: rubble(8, Vector2(W * 0.85, D * 0.8), Color(P[1]).darkened(0.12), 0.34); rubble(5, Vector2(2.2, 1.65), Color(P[2]), 0.22)
 	return B.done(18 if not far else 8, 2.0, 36.0)
 
 func _ruinwall() -> ArrayMesh:   # an estate's wall: plaster on field stones under a little roof of tiles, breached
-	B.mat(P[4], 5, 0.95); B.box(Vector3(0, -0.4, 0), Vector3(6.0, 1.9, 0.7), 0.05)
+	B.mat(P[4], 5, 0.95); B.box(Vector3(0, 0.1, 0), Vector3(6.0, 0.9, 0.7), 0.05)
 	if not far: for i in 22: B.ico(Vector3(-2.85 + (i / 2) * 0.57, 0.1 + rf(0, 0.36), 0.3 * (1 if i % 2 else -1)), Vector3(rf(0.24, 0.33), rf(0.18, 0.25), 0.12), 1)
 	var br := [0.75, 0.2, 0.5][vr] as float; B.mat(P[1], 8, 0.95); wall(Vector2(-2.95, 0), Vector2(2.95, 0), 0.5, 2.45, 0.5, 0.55, br); wood(); 
 	for i in 4: var x := -2.9 + i * 1.93; if absf(x / 5.9 + 0.5 - br) > 0.12: B.beam(Vector3(x, 0.4, 0), Vector3(x + rf(-0.05, 0.05), 2.5, 0), 0.2, 0.56, 0.02)
@@ -329,7 +365,7 @@ func _ruinwall() -> ArrayMesh:   # an estate's wall: plaster on field stones und
 		var x := -2.75 + i * 0.5; if absf(x / 5.9 + 0.5 - br) < 0.2 or (sin(i * 2.7 + vr) < -0.4): continue
 		for sz: float in [-1.0, 1.0]: B.mat(P[2], 6, 0.7); B.box(Vector3(x, 2.62 + rf(-0.02, 0.02), sz * 0.24), Vector3(0.51, 0.09, 0.62), 0.0, Vector3(0.5 * sz, 0, rf(-0.03, 0.03)))
 		B.mat("#44474b", 5); B.box(Vector3(x, 2.82, 0), Vector3(0.51, 0.16, 0.2), 0.0)
-	if not far: B.T = Transform3D(Basis.IDENTITY, Vector3((br - 0.5) * 5.9, 0, 0)); rubble(9, Vector2(0.9, 0.9), Color(P[1]).darkened(0.1), 0.4); rubble(6, Vector2(1.2, 1.1), Color(P[2]), 0.25)
+	if not far: B.T = Transform3D(Basis.IDENTITY, Vector3((br - 0.5) * 5.9, 0, 0)); rubble(9, Vector2(0.9, 0.22), Color(P[1]).darkened(0.1), 0.36); rubble(6, Vector2(1.2, 0.3), Color(P[2]), 0.22)
 	return B.done(18 if not far else 8, 1.8, 36.0)
 
 func _lantern() -> ArrayMesh:   # a garden lantern of carved stone

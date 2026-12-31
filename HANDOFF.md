@@ -2566,3 +2566,12 @@ Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch
 - `tests/perf_glide_test.gd` (`--fixed-fps 60`): after a glide everything must stand exactly as after a hard `apply_tier`. A new part of a tier: put it in `look_of`,
   let its system listen to "perfLook", and add it to that test's `snap` (the first version left the whole world behind: World did not listen).
 - Sound detail (Auto) still only steps down.
+
+## Terraces under houses and ruins (Noah, Dec 31, 2026: "make sure these abandoned buildings have foundations that make sense")
+- They stood on one box of fixed depth: on a slope about 400 of 940 hung in the air. Now each stands on a dry-stone terrace cut to its own hill: `scripts/world/footing.gd`
+  (KsFooting: sizes, `fit`, `block`), one mesh a kind (`tools/world/scenery.gd _bases` -> assets/world/props/base), `shaders/world/ks_footing.gdshader` pulls the four corners down
+  to the land by the instance's custom data and draws the stones. The house meshes keep only their floor.
+- A placed building in world.json is `[x, y, z, turn, scale, d0..d3]` (d = depth of the terrace's corners). `tools/world/site_buildings.gd` writes them: it turns a building's long
+  side along the hill, moves it a few metres where that helps (never nearer to a road, water, plot or rock) and leaves out the 35 of 965 that no terrace under 2.3 m could carry or that stood
+  in each other. It measures the land as DRAWN (beyond 220 m that is coarser than `height()`). Run it from the V6.2 places (git history) if the land changes. `COUNTRY` ruins are fitted at load.
+- Solid with their terraces (KsSolids). Shadows come from the plain 10-triangle mesh. Test: `tests/footing_test.gd` (all realms, ~15 s).
