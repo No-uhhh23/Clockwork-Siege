@@ -30,7 +30,7 @@ func _init() -> void:
 		if realm != sg[0]:
 			realm = sg[0]; G.start_battle(realm, null)
 			for i in 10: await process_frame
-			G.dares.on = false; G.omens.on = false; G.gold_ram.on = false; G.swarm.on = false; C.player_input = false; C.set_process(false)
+			G.dares.on = false; G.gold_ram.on = false; G.swarm.on = false; C.player_input = false; C.set_process(false)
 		var res := {}; var kps := 0.0
 		for f in FIELD:
 			seed(int(o.seed) * 100 + 7)
