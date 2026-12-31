@@ -1,7 +1,7 @@
 // The body of ks_troop.gdshader and ks_troop_big.gdshader (what it is: see there).
 uniform float emit_gain = 1.0;
 uniform bool use_instance_custom = false;
-uniform bool detail = true;                  // off on the lowest perf tiers
+uniform float detail = 1.0;                  // off on the lowest perf tiers
 instance uniform vec4 ks_inst = vec4(0.0);   // same layout as INSTANCE_CUSTOM, for plain MeshInstance3D
 
 varying vec3 v_obj;     // model-space position (the wear rides with the body)
@@ -43,17 +43,17 @@ void fragment() {
 	vec3 c = srgb_to_linear(COLOR.rgb);
 	float glow = UV.x >= 0.0 ? UV2.x : 0.0, metal = UV.y, rough = UV.x, ao = COLOR.a;
 	float lit = step(0.25, glow), met = smoothstep(0.3, 0.7, metal) * (1.0 - lit);
-	if (detail) {
+	if (detail > 0.0) {
 		mat3 mv = mat3(v_ax, v_ay, cross(v_ax, v_ay));
-		vec3 c0 = c;
+		vec3 c0 = c; float r0 = rough, m0 = metal;
 		vec3 bump = ks_iron(v_obj + vec3(0.0, 1.0, 0.0), NORMAL * mv, ao, met, 0.25, c, rough, metal);   // (raised a metre: no mud on the parts of a rig, whose origins are its joints)
-		NORMAL = normalize(NORMAL + mv * bump * 0.6);
-		c = mix(c, c0, lit);
+		NORMAL = normalize(NORMAL + mv * bump * 0.6 * detail);
+		c = mix(c0, c, detail * (1.0 - lit)); rough = mix(r0, rough, detail); metal = mix(m0, metal, detail);
 	}
 	c *= mix(vec3(0.4, 0.35, 0.36), vec3(1.0), ao);
 	vec3 V = normalize(VIEW); { float nv = dot(NORMAL, V); if (nv < 0.08) NORMAL = normalize(NORMAL + V * (0.08 - nv)); }
 	vec3 em = c * glow * emit_gain;
-	if (detail) { float r = 1.0 - clamp(dot(NORMAL, V), 0.0, 1.0); em += (vec3(0.5, 0.58, 0.72) * 0.05 + c * 0.12) * r * r * r * ao * (1.0 - lit); }   // a soft sky rim: the body reads round
+	if (detail > 0.0) { float r = 1.0 - clamp(dot(NORMAL, V), 0.0, 1.0); em += (vec3(0.5, 0.58, 0.72) * 0.05 + c * 0.12) * detail * r * r * r * ao * (1.0 - lit); }   // a soft sky rim: the body reads round
 	{	// polished lacquer, iron and brass mirror the sky and the field
 		vec3 R = (INV_VIEW_MATRIX * vec4(reflect(-V, NORMAL), 0.0)).xyz;
 		em += ks_ambient(R) * mix(vec3(0.04), c, metal) * (0.45 + 1.5 * (1.0 - clamp(rough, 0.0, 1.0))) * ao * (0.75 + 0.75 * smoothstep(0.1, 0.7, R.y)) * (1.0 - lit);

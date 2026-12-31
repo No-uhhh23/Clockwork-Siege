@@ -175,10 +175,12 @@ func attach(root: Node, e: Environment = null) -> void:
 ## the tier's ink (V6.2 QUALITY.ink: medium and up; the outlines setting can turn it off)
 func tier() -> void:
 	var P := get_node_or_null("/root/Perf")
-	var want := ink_on and (bool(P.q("ink")) if P and P.has_method("q") else true)
+	var k: float = P.look.ink if P and P.get("look") else 1.0   # (it fades in and out between two tiers)
+	var want := ink_on and k > 0.0
 	var S := get_node_or_null("/root/Save")
 	if S and S.has_method("settings"): want = want and S.settings().get("outlines", true) != false
-	if is_instance_valid(_ink): _ink.visible = want
+	if is_instance_valid(_ink):
+		_ink.visible = want; _ink_mat.set_shader_parameter("ink_k", k)
 
 ## the white flash (overdrive) and the hurt flash (blows on him) are raised by one event and fade here, everywhere and in real time,
 ## as in V6.2 (game loop, uFlash and uHurt). Without this one overdrive left the whole picture washed out for good.

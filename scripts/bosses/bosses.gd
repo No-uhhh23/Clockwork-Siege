@@ -177,7 +177,7 @@ func _part_mat(own: bool) -> ShaderMaterial:
 	var E := _E()
 	if E and E.get("_mat"):
 		var d: Variant = E._mat.get_shader_parameter("detail")
-		_pmat[own].set_shader_parameter("detail", d if d != null else true)
+		_pmat[own].set_shader_parameter("detail", d if d != null else 1.0)
 	return _pmat[own]
 
 func _make_inst(e: Foe) -> Dictionary:
