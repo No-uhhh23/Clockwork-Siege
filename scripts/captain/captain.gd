@@ -209,6 +209,21 @@ func _actions() -> void:
 			mb.button_index = MOUSE_BUTTON_LEFT if a == "cap_attack" else MOUSE_BUTTON_RIGHT
 			InputMap.action_add_event(a, mb)
 
+## the rifle he looks down now, for the wheel (KsScope): [key, its own fov, KsScope limits], or [] for any other weapon
+func scope_of() -> Array:
+	if pilot != null: return ["auto_" + str(pa.A.id), float(opts_().get("fov", 75.0)) - 4.0 - float(pa.A.zoom), KsScope.SIGHTS] if pa.on() and pa.A.has("zoom") else []
+	if arms.is_melee(): return []
+	var ST: Dictionary = arms.stage()
+	return [str(ST.name), float(ST.zoom), KsScope.limits(ST)] if ST.has("zoom") else []
+func scope_k() -> float: return pa.aimK if pilot != null else arms.aimK
+
+func _input(e: InputEvent) -> void:   # (before any panel under the hidden mouse can take the wheel)
+	if not ctl or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return
+	var n := KsScope.notches(e)
+	if n == 0.0 or scope_k() < 0.5: return
+	var z := scope_of()
+	if z.size(): KsScope.turn(z[0], n, z[1], z[2])
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mdx += e.relative.x
@@ -723,7 +738,7 @@ func _view_kick_step(real_dt: float) -> void:
 	_vk = (_vk + q * h) * ex
 	_vkv = (_vkv - q * (KICK_W * h)) * ex
 	if _vk.length_squared() < 1e-6 and _vkv.length_squared() < 1e-3: _vk = Vector4.ZERO; _vkv = Vector4.ZERO
-	var z := deg_to_rad(clampf(camera.fov / 71.0, 0.2, 1.0))   # through a scope the same kick would throw the view off the field
+	var z := deg_to_rad(clampf(camera.fov / 71.0, KsScope.slow(0.2, camera.fov), 1.0))   # through a scope the same kick would throw the view off the field
 	camera.rotate_object_local(Vector3.RIGHT, _vk.x * z)
 	camera.rotate_object_local(Vector3.UP, _vk.y * z)
 	camera.rotate_object_local(Vector3.BACK, _vk.z * z)
@@ -1045,7 +1060,7 @@ func step(dt: float, real_dt: float) -> void:
 
 func update_control(real_dt: float, dt: float) -> void:
 	var So := opts_()
-	var sens := 0.0022 * float(So.get("sens", 1.0)) * (maxf(0.2, camera.fov / 60.0) if camera and arms.aimK > 0.3 and camera.fov < 50 else 1.0)
+	var sens := 0.0022 * float(So.get("sens", 1.0)) * (maxf(KsScope.slow(0.2, camera.fov), camera.fov / 60.0) if camera and maxf(arms.aimK, scope_k()) > 0.3 and camera.fov < 50 else 1.0)
 	cam_yaw -= inp.look.x * sens
 	cam_pitch = clampf(cam_pitch - inp.look.y * sens * (-1.0 if So.get("invertY") else 1.0), -1.0, CAM_UP)
 	if dt <= 0.0: return
@@ -2694,7 +2709,7 @@ func update_camera(real_dt: float) -> void:
 	fp_on = fp > 0.55
 	var sprk := 1.0 if sprinting and Vector2(mvx, mvz).length() > 7.0 else 0.0
 	var f0 := float(opts_().get("fov", 75.0)) - 4.0 + 6.0 * sprk * (1.0 - arms.aimK)
-	var zst = arms.stage() if not arms.is_melee() else {}
+	var zs := scope_of(); var zk := scope_k()
 	if _vk_fov != 0.0: camera.fov -= _vk_fov; _vk_fov = 0.0
-	camera.fov = damp(camera.fov, lerpf(f0, float(zst.zoom), arms.aimK) if zst.has("zoom") else f0 - arms.aimK * 16.0 - (pa.aimK * float(pa.A.get("zoom", 14)) if pilot != null and pa.on() else 0.0), 6, real_dt)   # batch 35: the long gun's sights and the scope zoom further
+	camera.fov = damp(camera.fov, lerpf(f0, KsScope.fov(zs[0], zs[1], zs[2], real_dt), zk) if zs.size() else f0 - arms.aimK * 16.0 - (pa.aimK * float(pa.A.get("zoom", 14)) if pilot != null and pa.on() else 0.0), 18.0 if zs.size() and zk > 0.97 else 6.0, real_dt)   # batch 35: the long gun's sights and the scope zoom further
 	_view_kick_step(real_dt)

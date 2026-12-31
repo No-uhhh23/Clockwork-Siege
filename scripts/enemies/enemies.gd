@@ -1175,7 +1175,7 @@ func render() -> void:
 	var cx := V.cx; var sx := V.sx; var cyy := V.cy; var syy := V.sy
 	var cull := V.on
 	var perf := FoeMath.sys("Perf")
-	var lod_k: float = lod_d * (70.0 / clampf(cam.fov if cam else 70.0, 8.0, 120.0))
+	var lod_k: float = lod_d * (70.0 / clampf(cam.fov if cam else 70.0, 5.0, 120.0))
 	if perf and perf.has_method("horde_lod"): lod_k *= perf.horde_lod()
 	if native_on and native_draw and _native():   # the same loop in C++ (KsFoeStep.render)
 		_nat.render(list, _kinds, V, lod_k, cam != null, bosses_draw, self)

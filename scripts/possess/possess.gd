@@ -61,6 +61,13 @@ func _input(ev: InputEvent) -> void:
 	if active and ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mdx += ev.relative.x; _mdy += ev.relative.y
 	elif active and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: tap_t = Time.get_ticks_msec()
+	elif scoped() and zoom > 0.5 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var n := KsScope.notches(ev)
+		if n != 0.0: KsScope.turn("tower", n, SNIPE_FOV, KsScope.TOWER)
+
+const SNIPE_FOV := 22.0
+var snipe_fov := SNIPE_FOV   # what the sniper tower's scope shows now (the wheel turns it)
+func scoped() -> bool: return active != null and active.st.get("kind") == "snipe"
 
 func is_on() -> bool: return active != null
 
@@ -222,7 +229,7 @@ func update(real_dt: float, dt: float) -> void:
 	_mdx = 0; _mdy = 0
 	var Sv := KsU.node("Save"); var So: Dictionary = Sv.settings() if Sv and Sv.has_method(&"settings") else {}
 	fov = float(So.get("fov", 75.0))
-	var s := 0.0022 * float(So.get("sens", 1.0)) * (0.45 if zoom > 0.5 else 1.0)
+	var s := 0.0022 * float(So.get("sens", 1.0)) * ((0.45 * snipe_fov / SNIPE_FOV if scoped() else 0.45) if zoom > 0.5 else 1.0)
 	yaw -= mdx * s; pitch -= mdy * s * (-1.0 if So.get("invertY") else 1.0)
 	pitch = clampf(pitch, -1.25, CAM_UP)
 	if fi == null:
@@ -378,7 +385,8 @@ func update_turret(real_dt: float, dt: float) -> void:
 		var lp := pitch + kick * 0.03
 		cam.global_position = eye
 		cam.look_at(eye + Vector3(sin(yaw) * cos(lp), sin(lp), cos(yaw) * cos(lp)) * 20, Vector3.UP)
-		var zf := 22.0 if st.get("kind") == "snipe" else fov / 2.3 if gun_sight(t) else fov / 1.6
+		if scoped(): snipe_fov = KsScope.fov("tower", SNIPE_FOV, KsScope.TOWER, real_dt)
+		var zf := snipe_fov if scoped() else fov / 2.3 if gun_sight(t) else fov / 1.6
 		cam.fov = lerpf(fov, zf, zoom) + (6.0 if od_t > 0 else 0.0)
 	var rng := t.range_() * 1.6 + 6
 	var pt := aim(rng)
