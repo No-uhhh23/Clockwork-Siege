@@ -2307,7 +2307,8 @@ Noah: leave a level after beating it, move on to the next map, come back and con
 - **The castle belongs to all realms**: a battle taken up again has today's castle, as whole in per cent as it was left (`run.gateMax`). A relic that lay in a kept battle and was found elsewhere since is not laid out again.
 - Old saves: nothing to convert; realms won before this have no battle to go back to ("Play again"). New Game+, a save without a castle, Boss Run and a co-op guest's copy start with none.
 - Screens: green mark on a realm's wheel, Continue + Restart side by side on its card (a taller card would lie over realm 2), one line on the victory screen. The campaign map also ran off the screen at larger interface sizes (its size stayed 0); fixed.
-- Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before).
+- Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before). That pay counts the realm's 50 waves again, though the victory paid them
+  (realm 1: 880, then 800 for falling in wave 51), the same after Keep going as after coming back, and as in V6.2: `cxpBanked` is written but never read; `cxpPaid` is what `compute_cxp` takes off. Left as it was.
 - Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
 
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")

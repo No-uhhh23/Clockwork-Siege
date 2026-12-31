@@ -75,6 +75,12 @@ func _init() -> void:
 	begin.call(1, 5); B.defeat({"final": true}); await fr(5); ok(B.run_of(1) == null and S.data.runs.has(a), "realm 2 has nothing to go on with, realm 1 is not touched")
 	U.start_battle(0, B.run_of(0)); await fr(10); begin.call(0, 53); B.defeat({"final": true}); await fr(5); ok(B.run_of(0) == null and int(S.data.maps[a].free) == 53, "lost in the endless waves: gone too")
 
+	print("rank XP")
+	U.start_battle(0, null); await fr(10); begin.call(0, 50); B.stats.wavesCleared = 50; B.victory(); var paid: int = B.stats.cxp
+	ok(paid > 0 and int(S.data.runs[a].stats.cxpBanked) == paid, "the kept battle says at once what was paid: %d" % paid)
+	await fr(5); G.to_title(); await fr(10); U.start_battle(0, B.run_of(0)); await fr(10); begin.call(0, 51); B.defeat({"final": true}); print("  lost in wave 51 after coming back: %d rank XP" % B.stats.cxp); await fr(5)
+	U.start_battle(0, null); await fr(10); begin.call(0, 50); B.stats.wavesCleared = 50; B.victory(); await fr(5); B.continue_free(); begin.call(0, 51); B.defeat({"final": true}); print("  lost in wave 51 after Keep going: %d rank XP" % B.stats.cxp); await fr(5)
+
 	print("keep going, then leave")
 	U.start_battle(0, null); await fr(10); begin.call(0, 50); B.stats.wavesCleared = 50; B.victory(); await fr(5); B.continue_free(); L.gold = 321; G.to_title(); await fr(10)
 	ok(int(B.run_of(0).wave) == 50 and int(B.run_of(0).gold) == 321 and int(B.last_run().map) == 0, "left before the first endless wave: kept")

@@ -553,10 +553,10 @@ func victory() -> void:
 		rec.won = true; rec.best = maxi(rec.get("best", 0), wave)
 		S.unlocked = maxi(S.get("unlocked", 1), mini(12, map_idx + 2))
 		S.get_or_add("checks", {}).erase(map.id)
-		if not (KsNet.co and KsNet.co.in_it): _drop_run(S); _runs(S)[map.id] = won_run()
 	_sys_call("Arms", "pay_crests", [true])
 	var cxp := compute_cxp(true, first)
 	stats.cxp = cxp
+	if sv and sv.get("data") is Dictionary and not (KsNet.co and KsNet.co.in_it): _drop_run(sv.data); _runs(sv.data)[map.id] = won_run()   # (after the rank XP: the kept battle says what was paid)
 	_sys_call("Meta", "add_cxp", [cxp])
 	_persist()
 	Bus.emit("victory", {"first": first, "cxp": cxp})
