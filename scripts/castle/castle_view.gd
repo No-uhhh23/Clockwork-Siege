@@ -302,7 +302,8 @@ func kit_lod(force := false) -> void:
 func update(dt: float) -> void:
 	var c := C()
 	_lod_t -= dt
-	if _lod_t <= 0.0 or Perf.gliding():
+	var pf := KsU.node("Perf")
+	if _lod_t <= 0.0 or (pf and pf.gliding()):
 		_lod_t = 0.5; kit_lod()
 	if asc and is_instance_valid(asc): asc.tick(c, dt)
 	if rise_t < 1.0 and group:

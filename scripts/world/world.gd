@@ -1181,12 +1181,15 @@ func view_moved() -> void:   # (Cam calls it too: a tower's menu moves the view 
 			eye = Vector3(C.tx, height(C.tx, C.tz) + 1.0, C.tz)
 		flora_mat.set_shader_parameter("flora_eye", eye)
 
-## quality tier key (lite / low / medium / high / ultra): how much meadow grows
+func _ready() -> void:
+	var bus := get_node_or_null("/root/Bus")
+	if bus == null: return
+	bus.on("perfTier", func(k = null, _b = null, _c = null): set_tier(str(k)))
+	bus.on("perfLook", func(L = null, _b = null, _c = null): if built_ok and L != null: on_look(L))
+
+## quality tier key (lite / low / medium / high / ultra): what can only switch (Bus "perfTier"); on_look has the rest
 func set_tier(key: String) -> void:
 	meadow_tier = key
-	for m in ground_mats: m.set_shader_parameter("fine", 0.0 if key in ["lite", "low"] else 1.0)
-	if meadow:
-		meadow.tier(key)
 	KsBirds.show_all(get_tree(), key not in ["lite", "low"])
 
 ## the same between two tiers, bit by bit (Bus "perfLook", Perf.look)

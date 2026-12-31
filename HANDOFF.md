@@ -2478,4 +2478,6 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   switch: one at a time (`_cuts`). Settings and a battle's start still apply at once (`apply_tier`). A level picked by hand never moves.
 - KsWarm draws what Low leaves out (ink, meadow, birds) with each MSAA setting behind the load, so a climb compiles nothing.
 - `tests/perf_climb_test.gd -- [--v]`: a made-up machine (seconds, headless). Never timed on a real card: what one new buffer size costs on an RTX 3060 Ti is a guess.
+- `tests/perf_glide_test.gd` (`--fixed-fps 60`): after a glide everything must stand exactly as after a hard `apply_tier`. A new part of a tier: put it in `look_of`,
+  let its system listen to "perfLook", and add it to that test's `snap` (the first version left the whole world behind: World did not listen).
 - Sound detail (Auto) still only steps down.
