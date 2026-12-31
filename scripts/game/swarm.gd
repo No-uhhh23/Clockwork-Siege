@@ -15,11 +15,14 @@ extends RefCounted
 const EVERY := 5          # waves 4, 9, 14 ...: the one before a warlord's (19 and 24 are the Dread's: there it is 22)
 const FIRST := 9          # in the first realm
 const WARN := 3.0         # s between the horn and the first of them
-const HOLD := 65.0        # s of his own killing power that one swarm's life is worth, at k = 1
-const MOST := 420         # foes on the field, about: past that they grow stronger instead of more
-const N := [70, 260]      # one swarm
+const HOLD := 105.0       # s of his own killing power that one swarm's life is worth, at k = 1
+const MOST := 500         # foes on the field, about
+const N := [150, 450, 12.0]   # one swarm: in wave 9, and from wave 40 on; a realm further counts as so many waves. His power sets their life, never their number
+const AS := 0.55          # they are worth (gold, XP, blows at the wall) what so big a part of them was before Dec 31, when Noah asked for more: the rest is only number
+const ALONE := 0.25        # crowd() of the better towers that strike one foe a shot
+const CROWD := [0.07, 0.1]   # crowd(): for each m of blast squared, for each foe a chain leaps to
 const SPEED := 5.2        # m/s
-const WINDOW := 4.5       # s from its first foe to its last
+const WINDOW := 5.0       # s from its first foe to its last
 const FRONTS := 3         # how often more may follow when the front melts
 const NEAR := 12.0        # m from the outer wall: they are "at the gates"
 const OD_SOFT := 2.5     # so much more harm the swarm takes, from all he has, while an overdrive runs: that is what breaks it
@@ -66,6 +69,7 @@ var _sec := 0.0
 var _ring: Array[float] = []
 var _best := 0.0          # the most a second over 6 s, in this wave and (a little less) the ones before
 var _tick := 0.0
+var _od := false          # an overdrive ran against this one
 var _tire := 0.0
 var od_friend := 0.0      # Battle.total_time until which the other captain's overdrive runs
 var _soft := {}           # Foe: true, while an overdrive runs
@@ -110,10 +114,24 @@ func _died(e: Foe) -> void:
 	if e.swarm: left -= 1
 	if not (e.boss or e.warlord or e.brute) and Possess.od_t <= 0.0: _killed += e.max_hp + e.plate_max
 
+## a tower's paper strength counts one foe a shot; in a swarm its blast, chain or field reaches many
+static func crowd(t: Object) -> float:
+	var st: Dictionary = t.st; var f := 1.0; var r := float(st.get("splash", 0.0))
+	for x in [["zone", "r"], ["bloom", "r"], ["orbit", "burst"]]:
+		if st.get(x[0]) is Dictionary: r = maxf(r, float(st[x[0]].get(x[1], 0.0)))
+	f += minf(3.0, CROWD[0] * r * r)
+	var c: Variant = st.get("chain")
+	if c is float or c is int: f += CROWD[1] * c
+	if st.get("orbit") is Dictionary: f *= maxf(1.0, float(st.orbit.get("n", 4.0)) / 4.0)
+	if st.get("aura") is Dictionary: f *= 2.0
+	if st.get("cluster"): f *= 1.3
+	if f <= 1.0 and int(KsData.table("towers")[t.form].get("tier", 1)) > 1: return ALONE   # arrows and guns: a strong shot is wasted on one small foe
+	return f
+
 ## what he and his towers can kill a second
 func power() -> float:
 	var s := 0.0
-	for t in Towers.list: if t.form and not t.broken: s += t.god_dps()
+	for t in Towers.list: if t.form and not t.broken: s += t.god_dps() * crowd(t)
 	return maxf(maxf(_best, s * 0.8), 25.0)
 
 func _measure(dt: float) -> void:
@@ -159,7 +177,7 @@ func _early() -> bool:   # most of the wave is out and thinned, or it has gone o
 func call_in() -> void:
 	var g := _fronts(); var n := _send(g)
 	if n <= 0: return
-	if not up: _fell = int(Battle.stats.falls)
+	if not up: _fell = int(Battle.stats.falls); _od = false
 	up = true; front += 1
 	Bus.emit("swarm", n, front, g)
 	if KsNet.co and KsNet.co.live: KsNet.co.link.say("swarm", [n, front])
@@ -185,7 +203,7 @@ func _fronts() -> Array:   # the side he stands on, and more as it grows
 		near[i] = INF
 		for p in Battle.gate_routes[int(i) % Battle.gate_routes.size()]: near[i] = minf(near[i], Battle.paths[int(p)].nearest(Captain.x, Captain.z).d)
 	if front == 0: g.sort_custom(func(a, b): return near[a] < near[b])
-	return g.slice(0, clampi(1 + int(k * (0.8 + 0.5 * front)), 1, 3))
+	return g.slice(0, clampi((1 if Battle.wave + Battle.map_idx * N[2] < 14 else 2) + int(k * 0.5 * front), 1, 3))   # (from two sides once he has seen the first)
 
 ## the quick ground beasts he has met, the biggest first
 func _beasts() -> Array:
@@ -196,19 +214,20 @@ func _beasts() -> Array:
 
 func _send(gates: Array) -> int:
 	var mi: int = Battle.map_idx; var w: int = Battle.wave; var wd: Dictionary = Battle.wave_data; var hpm := float(wd.get("hp_mul", 1.0))
-	var pool: float = power() * HOLD * k * (0.155 if _green() else 1.0) * (1.0 + 0.3 * front)
+	var pool: float = power() * HOLD * k * (0.1 if _green() else 1.0) * (1.0 + 0.3 * front)
 	var lk: float = Waves.lean_k()
-	var most := clampi(MOST - Enemies.list.size(), 60, N[1])
-	# quick ground beasts he has met: the biggest kinds of which the swarm still is a swarm
+	var most := clampi(MOST - Enemies.list.size(), 90, N[1])
+	var n := mini(most, roundi(lerpf(N[0], N[1], clampf((w + mi * N[2] - 9.0) / 31.0, 0.0, 1.0))))
+	if front: n = roundi(n * 0.7)
+	# quick ground beasts he has met: the biggest kinds of which so many still are no more than he can be asked to kill
 	var L: Array = _beasts(); if L.is_empty(): return 0
-	var fit := L.filter(func(d): return d.totalHp * hpm * most * 0.8 <= pool)
+	var fit := L.filter(func(d): return d.totalHp * hpm * n * 0.45 <= pool)
 	var picks: Array = (fit if fit.size() else L.slice(-1)).slice(0, 3)
 	var mean := 0.0
 	for d in picks: mean += float(d.totalHp) * hpm / picks.size()
-	var n := clampi(roundi(pool / mean), int(N[0] * (0.6 if w < 12 and mi == 0 else 1.0)), mini(most, 150) if _green() else most)
-	var hp_k := clampf(pool / (n * mean), 0.4, 12.0)
+	var hp_k := clampf(pool / (n * mean), 0.25, 12.0)
 	var out := 0
-	n = maxi(20, roundi(n * lk)); hp_k /= lk
+	n = maxi(20, roundi(n * lk)); hp_k /= lk; lk /= AS
 	var per := maxi(1, roundi(n / float(gates.size() * picks.size())))
 	for g in gates.size():
 		for q in picks.size():
@@ -232,8 +251,9 @@ func _leaders(d: Dictionary, n: int, gate: int, t: float, sw: bool) -> int:
 ## while an overdrive runs the swarm breaks under everything he has
 func _soften() -> void:
 	var run: bool = up and (Possess.od_t > 0.0 or Battle.total_time < od_friend or (_green() and _soft.size() > 0));   # (the first ones never get over it)
-	var k_od := OD_SOFT_1 if _green() else OD_SOFT
+	var k_od := OD_SOFT_1 if _green() else OD_SOFT * (1.6 if Battle.map_idx == 0 and Battle.wave < 30 else 1.0)
 	if run:
+		_od = true
 		for e: Foe in Enemies.list: if e.swarm and not _soft.has(e): _soft[e] = true; e.dmg_taken_mul *= k_od
 	elif _soft.size():
 		for e: Foe in _soft: e.dmg_taken_mul /= k_od
@@ -279,15 +299,15 @@ func _dust() -> void:
 
 ## the castle groans but does not fall to one swarm alone: the more of it they broke, the slower they break the rest
 func spare() -> float:
-	var full := 0.15 if _green() else 0.32
-	return clampf(1.0 - (lost - full) / 0.3, 0.08, 1.0) * (1.0 if _soft.is_empty() else 0.2 if _green() else 0.7)   # (under an overdrive they falter)
+	var full := 0.15 if _green() else 0.25
+	return clampf(1.0 - (lost - full) / 0.28, 0.02, 1.0) * clampf(Battle.gate / maxf(1.0, Battle.gate_max) / 0.6, 0.05, 1.0) * (1.0 if _soft.is_empty() else 0.2 if _green() else 0.7)   # (under an overdrive they falter)
 
 func _broken() -> void:
 	up = false
 	var reach := at_gates / maxf(1.0, sent); var fell := int(Battle.stats.falls) > _fell
 	log_.append({"w": Battle.wave, "n": sent, "k": k, "front": front, "reach": reach, "lost": lost, "fell": fell})
 	# the next one: he should lose about a quarter to a half of the castle if he leaves it to the towers, and little if he meets it well
-	k = clampf(k * (0.8 if lost > 0.5 or fell else 0.95 if lost > 0.35 else 1.05 if lost > 0.12 else 1.2 if reach > 0.3 else 1.4), 0.5, 40.0)
+	k = clampf(k * (0.8 if lost > 0.5 or fell else 0.95 if lost > 0.35 else 1.05 if lost > 0.12 or _od else 1.35 if lost > 0.04 else 1.6), 0.5, 40.0)   # (one that an overdrive broke did what it is for)
 	if Battle.state in ["breach", "defeat"]: return
 	if lost > 0.0: Battle.gate = minf(Battle.gate_max, Battle.gate + Battle.gate_max * lost * MEND)
 	var g := maxi(PAY_MIN, roundi(_earned * PAY))

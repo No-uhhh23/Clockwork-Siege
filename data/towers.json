@@ -41,10 +41,10 @@
    "kind": "bolt",
    "proj": "orb",
    "range": 11.5,
-   "rate": 0.95,
+   "rate": 1.8,
    "dmg": 14,
    "dtype": "magic",
-   "speed": 20,
+   "speed": 28,
    "homing": 7
   },
   "id": "onmyo"
@@ -260,12 +260,12 @@
    "kind": "bolt",
    "proj": "fireball",
    "range": 12,
-   "rate": 0.9,
+   "rate": 1.5,
    "dmg": 20,
    "dtype": "fire",
    "speed": 19,
    "homing": 5,
-   "splash": 1.9,
+   "splash": 2.9,
    "burn": [
     9,
     2.5
@@ -284,16 +284,16 @@
    "fujin",
    "ikazuchi"
   ],
-  "desc": "Lightning that leaps between three foes.",
+  "desc": "Lightning that leaps between six foes.",
   "st": {
    "kind": "chain",
    "range": 12.5,
-   "rate": 0.85,
+   "rate": 1.2,
    "dmg": 24,
    "dtype": "magic",
-   "chain": 3,
+   "chain": 6,
    "chainR": 5.5,
-   "falloff": 0.85
+   "falloff": 0.92
   },
   "id": "raiden"
  },
@@ -314,12 +314,12 @@
    "kind": "bolt",
    "proj": "void",
    "range": 13,
-   "rate": 1.25,
+   "rate": 1.7,
    "dmg": 15,
    "dtype": "magic",
    "speed": 19,
    "homing": 8,
-   "multi": 2,
+   "multi": 3,
    "rot": [
     5,
     3,
@@ -372,11 +372,11 @@
    "kind": "shell",
    "proj": "shell",
    "range": 13.5,
-   "rate": 0.7,
+   "rate": 1.4,
    "dmg": 26,
    "dtype": "blast",
    "speed": 26,
-   "splash": 2.6,
+   "splash": 4.4,
    "ground": true
   },
   "id": "ozutsu"
@@ -1012,11 +1012,11 @@
   "st": {
    "kind": "zone",
    "range": 14,
-   "rate": 0.55,
+   "rate": 0.95,
    "dmg": 72,
    "dtype": "fire",
    "zone": {
-    "r": 3.1,
+    "r": 4.2,
     "delay": 0.45,
     "dur": 3,
     "dps": 16,
@@ -1040,17 +1040,17 @@
   "name": "Fox-Fire",
   "jp": "狐火",
   "role": "Multi-target",
-  "desc": "Six fox-fire wisps orbit the shrine and pounce on foes, then return.",
+  "desc": "Eight fox-fire wisps orbit the shrine and pounce on foes, then return.",
   "st": {
    "kind": "orbit",
    "range": 12.5,
    "dmg": 30,
    "dtype": "fire",
    "orbit": {
-    "n": 6,
-    "cd": 0.55,
+    "n": 8,
+    "cd": 0.3,
     "speed": 40,
-    "burst": 2.2
+    "burst": 3.2
    },
    "burn": [
     12,
@@ -1074,11 +1074,11 @@
   "desc": "A continuous beam of phoenix fire that grows hotter the longer it holds a target. Melts plates.",
   "st": {
    "kind": "beam",
-   "range": 12.5,
+   "range": 15,
    "dmg": 36,
    "dtype": "fire",
    "beam": {
-    "ramp": 2,
+    "ramp": 0.8,
     "max": 6
    },
    "shred": 2
@@ -1097,14 +1097,14 @@
   "name": "Thunder Drums",
   "jp": "雷神",
   "role": "Chain",
-  "desc": "Raijin’s ring of drums. Lightning chains through eight foes and may stun.",
+  "desc": "Raijin’s ring of drums. Lightning chains through twelve foes and may stun.",
   "st": {
    "kind": "chain",
    "range": 14,
-   "rate": 0.78,
+   "rate": 1.2,
    "dmg": 42,
    "dtype": "magic",
-   "chain": 8,
+   "chain": 12,
    "chainR": 6.5,
    "falloff": 0.92,
    "stun": [
@@ -1127,18 +1127,18 @@
   "jp": "刃",
   "role": "Blade storm",
   "pal": "shardB",
-  "desc": "A wheel of scythes howls in its iron hoop and hurls fans of razor blades. Blades pierce two foes and leave them bleeding.",
+  "desc": "A wheel of scythes howls in its iron hoop and hurls fans of razor blades. Blades pierce three foes and leave them bleeding.",
   "st": {
    "kind": "pellets",
    "proj": "shard",
    "range": 13,
-   "rate": 1.05,
+   "rate": 1.5,
    "dmg": 15,
    "dtype": "magic",
-   "multi": 6,
+   "multi": 8,
    "spread": 0.2,
    "speed": 58,
-   "pierce": 2,
+   "pierce": 3,
    "bleed": [
     4,
     3,
@@ -1163,11 +1163,11 @@
   "st": {
    "kind": "sky",
    "range": 19,
-   "rate": 0.32,
+   "rate": 0.75,
    "dmg": 270,
    "dtype": "magic",
-   "splash": 2.2,
-   "splashFrac": 0.25,
+   "splash": 4,
+   "splashFrac": 0.6,
    "detect": true,
    "target": "strong"
   },
@@ -1191,12 +1191,12 @@
    "kind": "bolt",
    "proj": "blood",
    "range": 13.5,
-   "rate": 1,
+   "rate": 1.4,
    "dmg": 18,
    "dtype": "magic",
    "speed": 24,
    "homing": 9,
-   "multi": 3,
+   "multi": 4,
    "bleed": [
     5,
     4,
@@ -1227,7 +1227,7 @@
   "desc": "Tears a hole into the dark. Every foe inside burns with void (it grows the longer they stay) and every 3 s the rift collapses on the thickest crowd.",
   "st": {
    "kind": "aura",
-   "range": 10.5,
+   "range": 12,
    "rate": 1,
    "dmg": 30,
    "dtype": "magic",
@@ -1235,7 +1235,7 @@
     "ramp": 9,
     "collapse": {
      "every": 3,
-     "r": 3.2,
+     "r": 4.2,
      "mult": 3.2
     }
    }
@@ -1259,7 +1259,7 @@
   "st": {
    "kind": "ray",
    "range": 16,
-   "rate": 1.05,
+   "rate": 1.7,
    "dmg": 52,
    "dtype": "magic",
    "detect": true,
@@ -1374,11 +1374,11 @@
    "kind": "shell",
    "proj": "bigshell",
    "range": 16,
-   "rate": 0.33,
+   "rate": 0.75,
    "dmg": 120,
    "dtype": "blast",
    "speed": 30,
-   "splash": 4.6,
+   "splash": 7.4,
    "ground": true
   },
   "vows": [
@@ -1401,12 +1401,12 @@
    "proj": "bomb",
    "range": 22,
    "minR": 5,
-   "rate": 0.5,
+   "rate": 1.3,
    "dmg": 42,
    "dtype": "blast",
-   "speed": 20,
+   "speed": 36,
    "arc": 1.6,
-   "splash": 2.5,
+   "splash": 5,
    "cluster": [
     6,
     0.5,
@@ -1433,13 +1433,13 @@
    "kind": "salvo",
    "proj": "rocket",
    "range": 16,
-   "rate": 0.5,
+   "rate": 0.7,
    "dmg": 24,
    "dtype": "blast",
    "speed": 24,
    "homing": 4,
    "multi": 6,
-   "splash": 1.7
+   "splash": 2.8
   },
   "vows": [
    "karyu",
