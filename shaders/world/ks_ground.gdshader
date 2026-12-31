@@ -10,7 +10,7 @@ uniform vec4 woods = vec4(0.0);            // the far hills' trees (linear) and 
 uniform vec3 wood2 = vec3(0.1);            // the second kind among them
 uniform float puddles = 1.0;              // 0 = the hollows are dry (the opening story, where a low sun would turn one into a white patch)
 uniform int style = 0;
-uniform bool fine = true;                 // false on the lightest tiers: no close-up turf, no relief
+uniform float fine = 1.0;                 // 0 on the lightest tiers: no close-up turf, no relief
 uniform vec3 haze = vec3(0.5);             // the air over far land: the realm's fog, but it never swallows a mountain whole (the story takes full mist: haze_k.z = 1)
 uniform vec3 haze_k = vec3(240.0, 1900.0, 0.62);   // where it begins, where it ends, the most there is
 global uniform sampler2D ks_scorch : filter_linear;   // Ground.burn: char, heat (448 x 448 over -112..112)
@@ -40,7 +40,7 @@ void fragment() {
 	vec4 cl = texture(land_far, p * 0.031);                                      // clouds of 32 m: ragged edges, patches
 	vec4 t2 = texture(land_far, vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) * 0.047 + 0.3);
 	float nr = 1.0 - smoothstep(16.0, 70.0, gd);                                  // near: every tuft; far: the same turf four times as large
-	vec2 q1 = p * 0.21, gx = dFdx(q1), gy = dFdy(q1); vec4 t1 = t2; if (fine && nr > 0.0) t1 = textureGrad(land_tex, q1, gx, gy);
+	vec2 q1 = p * 0.21, gx = dFdx(q1), gy = dFdy(q1); vec4 t1 = t2; if (fine > 0.0 && nr > 0.0) t1 = mix(t2, textureGrad(land_tex, q1, gx, gy), fine);
 	vec4 t = mix(t2, mix(t1, t2, 0.25), nr);
 	float mud = smoothstep(0.34, 0.54, UV2.x + ((cl.a - 0.5) * 0.85 + (t2.a - 0.5) * 0.45 + (t.r - 0.5) * 0.30) * smoothstep(0.05, 0.30, UV2.x));   // turf reaches in, tongues of earth reach out: no round stains
 	float over = v_w.y - water_y, shore = v_sh > 0.0 ? smoothstep(0.55, 0.12, over + (cl.a - 0.5) * 0.5 + (t.g - 0.5) * 0.2) * smoothstep(0.0, 0.6, v_sh + (t2.a - 0.5) * 0.5) : 0.0; if (style == 0) mud = max(mud, shore);
@@ -117,9 +117,9 @@ void fragment() {
 
 	// relief: the same heights as a normal, fading out before it can shimmer
 	float fb = (1.0 - smoothstep(10.0, 34.0, gd));
-	if (fine && fb > 0.0) {
+	if (fine > 0.0 && fb > 0.0) {
 		const float EPS = 0.03; float h0 = hgt(t1, mud), hx = hgt(textureGrad(land_far, q1 + vec2(EPS * 0.21, 0.0), gx, gy), mud), hz = hgt(textureGrad(land_far, q1 + vec2(0.0, EPS * 0.21), gx, gy), mud);
-		vec3 dn = vec3(h0 - hx, 0.0, h0 - hz) / EPS * mix(style == 0 ? 0.022 : 0.03, 0.045, mud) * fb * (1.0 - pud);
+		vec3 dn = vec3(h0 - hx, 0.0, h0 - hz) / EPS * mix(style == 0 ? 0.022 : 0.03, 0.045, mud) * fb * fine * (1.0 - pud);
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(dn, 0.0)).xyz);
 	}
 
