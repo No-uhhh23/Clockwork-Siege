@@ -2154,6 +2154,9 @@ List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). 
   plate under text on the 3D view; no outlines any more (they hollowed the thin letters). `on_world(c, false)`: it already lies on a plate or panel.
 - One castle bar: the strip at the top, jade, red only under 35%. The vitals keep a hidden castle row, only for its hit pulse.
 - Boss bars: scripts/hud/boss_bar.gd. Who has one is looked up every sixth frame. A giant is named by its coming banner, then by its bar.
+- **No bar on foes that die in one hit** (Noah, Dec 31): `Hud.one_hit` compares a foe's full life and armour with `CapArms.plain_hit`, one ordinary hit of the weapon in his
+  hand (weakest cut of the chain, one arrow, one minigun round, a blast at its rim; no luck, no aim bonus). Bosses, titans, warlords, brutes, hunters and mantlets keep
+  theirs. A new weapon or a changed chain: `tests/one_hit_test.gd` checks with real blows, every line and form, that whatever has no bar dies of the first one.
 - Foe bars are one picture (assets/ui/hud/foe_bar.png), hearts and switches SVGs: all from tools/ui/hud_art.py. Load them with load(), not preload:
   an autoload that preloads a picture not yet imported doesn't compile on the first start.
 - The three fonts got their own long vowels (tools/ui/font_macrons.py). The tower bar's numbers are the plots' keys (they were the order of building: wrong keys).
