@@ -2571,8 +2571,8 @@ Read as four guns in all: the pair in his hands and two on steel arms over his s
   light was missing on 45 of 90 frames; the relic itself moved only in steps, and aiming in first person left it out of the view, above and behind his eyes.
 - **Rule**: whatever calls `FX.imm_add` must do it on every drawn frame (`_process`), never in `update()` (the step). Loot's coins, gems, gear and relics now do (`Loot._draw_field`).
   Still called from a step, not looked at: possess.gd 638 / 667, towers.gd 254, tower.gd 1334, sky_missiles.gd 279.
-- `scripts/meta/relic_carry.gd` (`KsRelicCarry`) places it after the camera has settled (priority 160): over his left shoulder, one turn in 8 s, turning with his view; aiming or looking
-  up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
+- `scripts/meta/relic_carry.gd` (`KsRelicCarry`) places it after the camera has settled (priority 160): right above his head (Noah, Dec 31: "doesnt hover above head directly"), just clear of his hat and of the
+  banner on his back whatever he wears (`_top` measures the look), and rising a little when it would touch the crosshair; one turn in 8 s, turning with his view; aiming or looking up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
 - Its light: `shaders/fx/relic_light.gdshader` (also on relics lying on the field), warmed in `KsWarm._draw_new`.
 - `tests/relic_carry_test.gd` (`-- --map=1..12 --id=<relic> --out=DIR` for pictures): every drawn frame on foot, turning, running, aiming twin miniguns, as an automaton, in and out of a tower.
 
