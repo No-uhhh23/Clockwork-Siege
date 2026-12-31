@@ -2477,7 +2477,7 @@ Noah: "magic towers need a huge boost, and cannon towers need a massive boost". 
 - Divine Judgment: 4% of a foe's life a bolt instead of 8%, because bolts fall 2.3 times as often. Rockets: more damage rather than more rockets (they cost the most to draw).
 - **Swarms** (`danger_play.gd`, seated, no overdrive, three seeds): realm 1 wave 9 costs about the same (41% before, 43% now), realm 3 wave 22 53% before, 29% now, realm 6 wave 34 59% before, 1% now with `k` 1; with `k` 1.7, where easy swarms
   push it, 17%. All towers there are magic or arsenal, so it is the strongest case. `god_dps()` does not see blast size, bomblets, chain length, wisps, or more than 4 shots at once: a swarm sized by it comes out small for cannons, Thunder Drums, Fox-Fire, Blade Storm.
-- Battle step with 400 foes (`tower_cost.gd`): mean of all towers 11.3 -> 11.7 ms, the dearest 17.6 -> 18.3. `KsCoop.PROTO` 6, `KsRival.PROTO` 2: both PCs need the same version. Tests: `tests/cannon_test.gd` (CANNON PASS).
+- Battle step with 400 foes (`tower_cost.gd`): mean of all towers 11.3 -> 11.7 ms, the dearest 17.6 -> 18.3. `KsCoop.PROTO` 7, `KsRival.PROTO` 2: both PCs need the same version. Tests: `tests/cannon_test.gd` (CANNON PASS).
 
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
