@@ -388,14 +388,16 @@ func splash(x: float, z: float, k := 1.0, quiet := false) -> bool:
 	return true
 
 ## an explosion (Combat.splash): r = its blast, kind fire | blast | magic | frost | void
-func blast(x: float, y: float, z: float, r: float, kind: String, src: Variant = null) -> void:
+## lv = how whole FX.explosion drew it (blast_lv): one of dozens a second leaves one small mark, and not every one does
+func blast(x: float, y: float, z: float, r: float, kind: String, src: Variant = null, lv := 2) -> void:
+	if lv == 0 and randf() > 0.3: return
 	if absf(y - _gy(x, z)) > 1.6 + r * 0.35: return   # in the air
 	if _wet(x, z): plop(x, _gy(x, z), z, 1 + r * 0.6); return
 	var T := pow_of(src) if src is Object and src.get("form") != null else 1.2
 	if kind == "void": mark("void", x, z, r * 1.5, {"life": 8, "tint": GTINT.void, "glow": GHOT.void, "hot": 1.5}); return
 	if kind == "magic": mark("zap", x, z, r * 1.6, {"life": 8, "glow": [0.5, 1.6, 2.4], "hot": 1.2}); return
 	if kind == "frost": mark("frost", x, z, r * 1.6, {"life": 8, "tint": GTINT.frost, "glow": GHOT.frost, "hot": 1.5}); return
-	if r < 1.5: mark("scorch", x, z, r * 1.9, {"life": 9, "glow": GHOT.fire, "hot": 1.2}); return
+	if r < 1.5 or lv < 2: mark("scorch", x, z, r * 1.9, {"life": 9, "glow": GHOT.fire, "hot": 1.2}); return
 	mark("crater" if kind == "blast" else "scorch", x, z, r * (1.75 if kind == "blast" else 2.1), {"life": 14 + T * 2, "tint": GTINT.earth if kind == "blast" else GTINT.char, "glow": GHOT.fire, "hot": 2 + T * 0.6})
 	if kind == "blast" and r > 2: mark("scorch", x, z, r * 2.3, {"life": 12})
 	if T > 2.4 or r > 4: mark("lava", x, z, r * 1.3, {"life": 10 + T, "glow": GHOT.lava, "hot": 4 + T})

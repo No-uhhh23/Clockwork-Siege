@@ -2,24 +2,27 @@ extends SceneTree
 ## Real game loop in a surge: per-frame CPU (process + physics) with the step split in two (--split=1) or not.
 ##   godot --headless --path . --script tests/surge_frames.gd -- [--n=400] [--frames=600] [--split=1] [--hl=3] [--fps=60] [--speed=1|2|3] [--pace=0: every step run, however late the frame]
 ##     [--barracks=10: the first N plots hold barracks, each sworn to another vow] [--win=300: a report every so many frames, each on its own]
+##     [--towers=hachinosu,ozutsu: these forms / vows by turns on every plot instead of the usual mix]
+##     [--hp=8: foes that much tougher, so they die at a real late wave's pace (20-40 a second) and not 200 a second]
 ##     [--hide=units|fx|loot|foes: that is simulated but not drawn, so two runs show what drawing it costs]
 ## Setup as tests/surge_fx_profile.gd (a tower on every plot firing into an N-foe horde topped up as it dies), then the
 ## real loop runs (Game's own physics tick, every node's _process) and each frame's process + physics CPU is recorded.
 
 var G: Node; var B: Node; var E: Node
 const KINDS := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi"]
-var _i := 0
+var _i := 0; var _hp := 1.0
 
 func horde(n: int) -> void:
 	var guard := 0
 	while E.list.size() < n and guard < n * 2:
 		var p: GamePath = B.paths[_i % B.paths.size()]
-		E.spawn(KINDS[_i % KINDS.size()], p, p.ext_s + randf_range(-4.0, 60.0), randf_range(-2.6, 2.6), {"grown": true})
+		var e: Foe = E.spawn(KINDS[_i % KINDS.size()], p, p.ext_s + randf_range(-4.0, 60.0), randf_range(-2.6, 2.6), {"grown": true})
+		if e and _hp != 1.0: e.hp *= _hp; e.max_hp *= _hp
 		_i += 1; guard += 1
 
 func _init() -> void:
 	await process_frame
-	var n := 400; var frames := 600; var realm := 3; var sd := 7; var tier := "high"; var enh := 12; var split := 1; var hl := 3; var fps := 60; var barracks := 0; var win := 300; var hide := ""; var speed := 1; var pace := 1
+	var n := 400; var frames := 600; var realm := 3; var sd := 7; var tier := "high"; var enh := 12; var split := 1; var hl := 3; var fps := 60; var barracks := 0; var win := 300; var hide := ""; var speed := 1; var pace := 1; var only: Array = []
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() < 2: continue
@@ -28,6 +31,8 @@ func _init() -> void:
 			"barracks": barracks = int(kv[1])
 			"win": win = int(kv[1])
 			"hide": hide = kv[1]
+			"hp": _hp = float(kv[1])
+			"towers": only = Array(kv[1].split(","))
 			"frames": frames = int(kv[1])
 			"realm": realm = int(kv[1])
 			"seed": sd = int(kv[1])
@@ -65,6 +70,10 @@ func _init() -> void:
 				if opts.is_empty(): break
 				t.kp = 1e5; t.choose(opts[[bi, bi / 3, bi][lv] % opts.size()], false)
 			bi += 1; t.enh = enh; t.compute_stats(); continue
+		if only.size():
+			var id: String = only[bi % only.size()]; var V: Dictionary = root.get_node("KsData").table("vows"); bi += 1; t.kp = 1e5
+			for f in root.get_node("Possess").form_path(V[id].form if V.has(id) else id) + ([id] if V.has(id) else []): t.choose(f, false)
+			t.enh = enh; t.compute_stats(); continue
 		t.choose(roots[bi % roots.size()], false); bi += 1
 		for lv in 3:
 			var opts: Array = t.options().filter(func(id): return T.has(id) and T[id].st.kind != "units")
@@ -134,6 +143,7 @@ func report(what: String, split: int, hz: float, fps: int) -> void:
 			var simt := 0.0; var bits := []
 			for k in ks: simt += sum[k] / cnt; bits.append("%s %.1f" % [k, sum[k] / cnt])
 			print("FRAMES [%s] %s: frame %.1f ms = sim %.1f (%s) + rest %.1f; %.1f kills, %.2f sim steps a frame" % [what, band[0], tot / cnt, simt, ", ".join(bits.slice(0, 7)), tot / cnt - simt, float(kn) / cnt, float(sn) / cnt])
+	print("FRAMES [%s] over 12.5 ms (80 fps): %.1f%% of frames; %.0f kills a second" % [what, 100.0 * s.filter(func(v): return v > 12.5).size() / frames, Array(kills).reduce(func(a, b): return a + b, 0) / maxf(0.01, Array(steps).reduce(func(a, b): return a + b, 0) * _dt)])
 	print("FRAMES [%s] split=%d sim %.0f Hz, %d frames at max %d fps, %d foes: CPU a frame mean %.2f  median %.2f  p95 %.2f  p99 %.2f  max %.2f ms; over 16.7 ms: %d" % [what, split, hz, frames, fps, E.count, mean, s[s.size() / 2], s[int(s.size() * 0.95)], s[int(s.size() * 0.99)], s[-1], over])
 	if DisplayServer.get_name() != "headless":
 		var w := Array(wall); w.sort(); var rc := Array(rcpu); rc.sort()

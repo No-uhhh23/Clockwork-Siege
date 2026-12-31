@@ -19,6 +19,14 @@ class KsFx : public RefCounted {
 	std::vector<Pool> P;
 	std::vector<Light> lights;
 	int imm_n = 0;
+	double tk_full = 8, tk_mid = 12, tk_t = 0;   // blast: how many whole and middling ones may still be drawn just now
+
+	void puff(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, const KsCol &c, double a, const KsCol &c2, double grav, double drag, double turn, double fade_in);
+	void fireball(double x, double y, double z, double r, const KsCol &hot, const KsCol &cold, double n, double life, double big);
+	void sparks(double x, double y, double z, int n, double speed, const KsCol &c, double life, double size);
+	void smoke(double x, double y, double z, int n, double size, const KsCol &c, double a, double life, double rise);
+	void glow(double x, double y, double z, double size, const KsCol &c, double life, bool lit);
+	void ring(double x, double y, double z, double r, const KsCol &c, double life);
 
 protected:
 	static void _bind_methods();
@@ -27,6 +35,10 @@ public:
 	enum { ADD, STAR, BURST, SPK, ALPHA, PETAL, FLAT, FLAT_SOFT, RIB, FLAME, IMM };   // the order FX.init makes them in
 	double now = 0, k = 1;
 	int64_t pri = 0, lights_cap = 0;
+	int64_t flying = 0;   // shots in the air (KsShots.run): past MANY of them the far ones' smoke is thinned out
+	Vector3 eye;
+	Vector3 get_eye() const { return eye; }
+	void set_eye(const Vector3 &v) { eye = v; }
 	double get_now() const { return now; }
 	void set_now(double v) { now = v; }
 	double get_k() const { return k; }
@@ -62,7 +74,9 @@ public:
 	void immc(double x, double y, double z, double size, const KsCol &c, double a);
 	void lightc(double x, double y, double z, double r, const KsCol &c, double life, double a);
 	void lick(double x, double y, double z, double s, double life, double kk, double vx, double vy, double vz);
-	bool trail(const String &kind, double x, double y, double z, double vx, double vy, double vz, double scl);   // false: not one of these
+	bool trail(const String &kind, double x, double y, double z, double vx, double vy, double vz, double scl, double ttl = 1.0, double gap = 0.0);   // false: not one of these
+	double trail_gap(const String &kind, double x, double y, double z) const;   // seconds to this shot's next puff
+	int blast(double x, double y, double z, double r, int kind, int heap, const Array &dust);   // 2: drawn whole, 1: middling, 0: small
 };
 
 } // namespace godot

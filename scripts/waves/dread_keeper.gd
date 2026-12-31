@@ -11,20 +11,21 @@ var met: Dictionary = {}
 var reps: Dictionary = {}
 var _k := ""
 var _r: Variant = null
+var _was := ""   # the wave whose dread was already counted when the battle was left: made up again, it is no meeting more
 
 func _init(waves: Node) -> void:
 	W = waves
 
 func reset() -> void:
-	cur = null; hp_of = {}; met = {}; reps = {}; _k = ""; _r = null
+	cur = null; hp_of = {}; met = {}; reps = {}; _k = ""; _r = null; _was = ""
 
 func save() -> Dictionary:
-	return {"cur": cur, "hpOf": hp_of.duplicate(), "met": met.duplicate(), "reps": reps.duplicate()}
+	return {"cur": cur, "hpOf": hp_of.duplicate(), "met": met.duplicate(), "reps": reps.duplicate(), "k": _k if _k != "" else _was}
 
 func restore(o: Variant) -> void:
 	reset()
 	if o is Dictionary:
-		cur = o.get("cur"); hp_of = o.get("hpOf", {}).duplicate(); met = o.get("met", {}).duplicate(); reps = o.get("reps", {}).duplicate()
+		cur = o.get("cur"); hp_of = o.get("hpOf", {}).duplicate(); met = o.get("met", {}).duplicate(); reps = o.get("reps", {}).duplicate(); _was = str(o.get("k", ""))
 
 func _busy(mi: int, x: int) -> bool:
 	var Wv: int = W.waves_of(mi)
@@ -82,6 +83,8 @@ func pick(mi: int, w: int, Dd: float, hpW: float, wave_hp: float) -> Variant:
 		if not met.has(id): met[id] = w
 		hp_of[id] = maxf(maxf(want, norm.call(d) * 1.2), hp_of.get(id, 0.0))
 	var dd: Dictionary = W.ENEMY[id]
+	if key == _was and float(reps.get(id, 0)) > 0.0: reps[id] = int(reps[id]) - 1
+	_was = ""
 	var n := clampi(int(D.n0) + int(mi / 4) + int(reps.get(id, 0)), int(D.n0), int(D.nMax))
 	reps[id] = int(reps.get(id, 0)) + 1
 	_k = key
