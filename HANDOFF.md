@@ -1699,6 +1699,8 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
 - **Sound**: a frame that changes a volume or bus may wait for one whole mix (9-20 ms in the cloud). `KsAu.set_vol` / `set_bus` let small changes through one frame in four.
 - **Single hitches**: an evolving barracks read its new automaton (`acap_*`) from disk on the main thread; the castle its next wall, cannon, banners, gold. `KsWarm._auto` / `castle` fetch them ahead.
   Check: strace the main thread for `openat` after the battle is ready. `KsData.late` lists models read too late.
+- The rest of that evening (realm 5): single frames of 147, 165 and 186 ms in waves 10, 15 and 16, all work inside one frame while towers were evolving; that fits the automatons read
+  from disk, not proven. Wave 22 had half a second at 34 ms a frame (204 foes, 72 shots); a cloud rebuild of that field does not show it.
 - Not explained: one gap of 586 ms (wave 18), 87 ms (wave 42), mostly outside the scripts. The speed log now writes `jolts` (frames over 30 ms, up to 6 a wave: what had just happened,
   shader pipelines made, models read late), so the next long play can tell.
 
