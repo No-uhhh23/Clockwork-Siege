@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 8                # raise it when the messages or the captain's joints change: two different games must not meet
+const PROTO := 9                # raise it when the messages or the captain's joints change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
@@ -254,6 +254,7 @@ func _his_post(n: int) -> void:
 	if mate.post is Tower and is_instance_valid(mate.post): mate.post.guest_in = false
 	mate.post = Keep if n == -2 else World.plots[n].tower if n >= 0 and n < World.plots.size() else null
 	if mate.post is Tower and not guest: mate.post.guest_in = true
+	Units.ally = mate if mate.post is Tower and mate.post.branch == "A" else null
 
 ## the two are no longer in one battle (the line may still be up)
 func _part() -> void:
