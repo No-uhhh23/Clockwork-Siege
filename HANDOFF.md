@@ -2458,7 +2458,7 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 
 ## Play-testing everything (Dec 30, 2026, thread "Play-test everything and fix bugs")
 - `tests/key_monkey.gd`: presses any key and any button with real events over the title, menus, modes and battles (`-- --from=title|dev|1..12 --wave= --lv= --seed= --secs=`),
-  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot) starts the key-and-mouse player in a later realm.
+  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot; `--forms=bohiya,tetsuhau`: these kinds on every plot) starts the key-and-mouse player in a later realm.
 - **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
   the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
 - **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and

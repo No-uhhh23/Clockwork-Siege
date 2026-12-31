@@ -131,6 +131,14 @@ func _init() -> void:
 	if "--fill" in OS.get_cmdline_user_args():   # a grown tower on every plot, each of another kind
 		for pl in W.plots: pl.open = true
 		G.dev.act("fill"); await process_frame
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--forms="):   # these kinds, one after another, on every plot
+		var fs := a.substr(8).split(","); var k := 0
+		for pl in W.plots:
+			pl.open = true
+			if pl.tower != null: continue
+			var vs: Array = root.get_node("KsData").table("towers")[fs[k % fs.size()]].get("vows", [])
+			G.dev.build(fs[k % fs.size()], vs[k % vs.size()] if vs.size() else null, pl, true); k += 1
+		await process_frame
 	print("SPEED ", G.speed, " towers ", root.get_node("Towers").list.map(func(t): return t.form))
 	var t_wall := Time.get_ticks_msec()
 	while clk < mins * 60.0 and Time.get_ticks_msec() - t_wall < 6900000:
