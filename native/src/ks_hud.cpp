@@ -58,7 +58,7 @@ Array KsHud::scan(const Array &list, const PackedFloat64Array &view, const Dicti
 			if (w > 0.0) {
 				const double dx = f->x - mx, dz = f->z - mz;
 				double u = Math::fposmod(std::atan2(oy - (dx * sn + dz * cs) * sc, ox - (dx * cs - dz * sn) * sc) / 6.2831853071795864769252867666, 1.0);
-				float &r = raw[std::min(N - 1, int(u * N))]; r = float(double(r) + w);
+				float &r = raw[std::clamp(int(u * N), 0, N - 1)]; r = float(double(r) + w);
 			}
 		}
 		if (hunting || th >= 2 || f->id == GOLD) { big.append(list[i]); continue; }
