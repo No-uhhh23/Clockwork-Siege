@@ -49,6 +49,7 @@ func _process(dt: float) -> void:
 	elif _msaa.size():
 		var ms: int = _msaa.pop_front()
 		get_viewport().msaa_3d = ms if ms >= 0 else Perf.msaa_of(Perf.key())   # -1, the last one: back to the tier's own
+		if Perf.key() in ["lite", "low"]: _hidden(ms >= 0)
 	if hold: pass
 	elif _shown.size():
 		_shown_n -= 1
@@ -113,6 +114,13 @@ func _draw_msaa() -> void:
 	if DisplayServer.get_name() == "headless": return
 	_msaa = Perf.msaa_reach().slice(1)
 	if _msaa.size(): _msaa.append(-1)
+
+## what the lowest tiers leave out (the ink, the meadow, the birds) is drawn with each of those settings too, or a climb would stop to compile it
+func _hidden(show: bool) -> void:
+	KsBirds.show_all(get_tree(), show)
+	if World.meadow: World.meadow.mmi.visible = show; World.meadow.mmi.multimesh.visible_instance_count = 1
+	if is_instance_valid(FX.look._ink) and show: FX.look._ink_mat.set_shader_parameter("ink_k", 0.0); FX.look._ink.visible = true
+	elif not show: FX.look.tier()
 
 ## a tower's shader and vertex layout, before the first one is raised; and the one it wears while he fires from inside it
 func _draw_tower() -> void:

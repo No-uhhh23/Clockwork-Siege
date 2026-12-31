@@ -2464,3 +2464,18 @@ Noah: death music, a heart that disappears, someone from the village who drags t
   up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
 - Its light: `shaders/fx/relic_light.gdshader` (also on relics lying on the field), warmed in `KsWarm._draw_new`.
 - `tests/relic_carry_test.gd` (`-- --map=1..12 --id=<relic> --out=DIR` for pictures): every drawn frame on foot, turning, running, aiming twin miniguns, as an automaton, in and out of a tower.
+
+## Auto graphics climb back, and glide (Dec 31, 2026, thread "Raise graphics back up automatically")
+- Why Auto never came back up: `Perf` took `Performance.TIME_PROCESS` as the processor's work. That is the worst frame of the last second and holds the wait for
+  the screen (RenderingServer.sync), ~16 ms at 60 Hz, so "under 9 ms" never came true; every lag also counted as the processor's fault, so tiers fell where a little
+  less resolution would have done. Now `Perf.gauge` times the main thread itself (first physics step to last _process), and the render thread reads its own and the
+  card's time (`call_on_render_thread`, no sync). Decisions stop while another window has the focus.
+- Climbing: 3 s steady = a tenth more resolution, 6 s = a tier (10 s when the card's reading doesn't say yes: an idling card clocks down and reads high). Past the
+  best tier this card is known for (Ultra) only when its reading says it fits. A climb that lags turns back at once and waits 20, 40, 80 s .. 5 min, unless the horde
+  of that moment is mostly gone (`blocked`). A new tier starts with the pixels of the old one, then resolution climbs by itself.
+- The glide: `Perf.look` (numbers) moves over 2.4 s up, 0.7 s down; Bus "perfLook" hands it to World.on_look (grass, far woods, meadow, ground), Enemies / Units
+  (`detail` is a float in ks_mob, ks_troop, ks_ground now), FxLook (`ink_k`), CastleView. Resolution in steps of 4.5% at most. MSAA, shadow size and casters can only
+  switch: one at a time (`_cuts`). Settings and a battle's start still apply at once (`apply_tier`). A level picked by hand never moves.
+- KsWarm draws what Low leaves out (ink, meadow, birds) with each MSAA setting behind the load, so a climb compiles nothing.
+- `tests/perf_climb_test.gd -- [--v]`: a made-up machine (seconds, headless). Never timed on a real card: what one new buffer size costs on an RTX 3060 Ti is a guess.
+- Sound detail (Auto) still only steps down.

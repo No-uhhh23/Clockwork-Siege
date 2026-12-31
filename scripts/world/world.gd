@@ -613,7 +613,7 @@ func _build_grid(dir: String, g: Dictionary) -> Dictionary:
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("detail", 1.0 if g.ground else 0.0)
-	land_mat(mat); mat.set_shader_parameter("fine", meadow_tier not in ["lite", "low"]); ground_mats.append(mat); mat.set_shader_parameter("water_y", water_y)
+	land_mat(mat); mat.set_shader_parameter("fine", 0.0 if meadow_tier in ["lite", "low"] else 1.0); ground_mats.append(mat); mat.set_shader_parameter("water_y", water_y)
 	var pd := []; for i in 6: pd.append(Vector4(lakes[i][0], lakes[i][1], lakes[i][2], 0) if i < lakes.size() else Vector4.ZERO)
 	mat.set_shader_parameter("ponds", PackedVector4Array(pd))
 	if WOODS.has(region.base) and not g.ground: var wd: Array = WOODS[region.base]; var wc := KsU.lin(wd[0]); mat.set_shader_parameter("woods", Vector4(wc.x, wc.y, wc.z, wd[2])); mat.set_shader_parameter("wood2", KsU.lin(wd[1]))
@@ -1184,18 +1184,25 @@ func view_moved() -> void:   # (Cam calls it too: a tower's menu moves the view 
 ## quality tier key (lite / low / medium / high / ultra): how much meadow grows
 func set_tier(key: String) -> void:
 	meadow_tier = key
-	for m in ground_mats: m.set_shader_parameter("fine", key not in ["lite", "low"])
+	for m in ground_mats: m.set_shader_parameter("fine", 0.0 if key in ["lite", "low"] else 1.0)
 	if meadow:
 		meadow.tier(key)
 	KsBirds.show_all(get_tree(), key not in ["lite", "low"])
+
+## the same between two tiers, bit by bit (Bus "perfLook", Perf.look)
+func on_look(L: Dictionary) -> void:
+	for m in ground_mats: m.set_shader_parameter("fine", L.fine)
+	if meadow: meadow.grow(int(L.meadow))
+	thin(L.flora, L.far)
 
 ## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier); where the
 ## meadow grows, only 0.3 of the old grass tufts (batch 46). The exported points are already in V6.2's shuffled order.
 var _thin_k := Vector2(1, 1)
 func thin(flora_k: float, far_k: float) -> void:
 	_thin_k = Vector2(flora_k, far_k)
-	var tuft := 0.3 if meadow and meadow.on else 1.0
+	var tuft := lerpf(1.0, 0.3, clampf(meadow.n_on / 7000.0, 0.0, 1.0)) if meadow else 1.0   # (7000: the medium tier's meadow)
 	for p in props:
 		var mm: MultiMesh = p.mm.multimesh
 		var k := far_k if p.far else (flora_k * (tuft if p.type == "grass" else 1.0) if p.type in ["grass", "fern"] else 1.0)
-		mm.visible_instance_count = maxi(1, int(round(mm.instance_count * k))) if k < 1.0 else -1
+		var n := maxi(1, int(round(mm.instance_count * k))) if k < 1.0 else -1
+		if mm.visible_instance_count != n: mm.visible_instance_count = n
