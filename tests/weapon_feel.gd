@@ -24,6 +24,8 @@ const SEGS := [
 	["bow", 2.6, ["bow", 0], "fire", ["capBow", "rlQuiver", "rlNock", "rlDraw"]],
 	["musket", 3.0, ["bow", 1], "aim", ["capMusket", "rlPowder", "rlRam", "rlCock"]],
 	["minigun", 3.4, ["bow", 2], "aim", []],
+	["twinmini", 3.4, ["bow", 3], "aim", []],
+	["fourmini", 3.4, ["bow", 4], "aim", []],
 	["sling", 2.8, ["sling", 0], "fire", ["capSling", "rlPouch"]],
 	["slingshot", 2.4, ["sling", 1], "fire", ["capSlingshot", "rlBand"]],
 	["chistera", 2.4, ["sling", 2], "fire", ["capChistera", "rlBall"]],
@@ -49,7 +51,7 @@ class Ear extends Node:
 		if log_f0 >= 0: print("SND %.2f %s" % [Engine.get_process_frames() / 60.0, n])
 		if not real._man.has(real.foley_key(n, o)) and not real._man.has(real.synth_key(n, o)) and not real._sting_seq.has(n): heard["?" + n] = 1
 		real.play(n, o)
-	func mini_drive(k, s, f, dt, h := false) -> void: real.mini_drive(k, s, f, dt, h)
+	func mini_drive(k, s, f, dt, h := false, four := false) -> void: real.mini_drive(k, s, f, dt, h, four)
 	func set_listener(p: Vector3, r: Vector3, ref := 9.0) -> void: real.set_listener(p, r, ref)
 	func warm_keys(k: Array) -> void: real.warm_keys(k)
 
@@ -151,7 +153,7 @@ func _seg(sg: Array) -> void:
 	for k in sg[4]: if not ear.heard.has(k): miss.append(k)
 	for k: String in ear.heard: if k.begins_with("?"): miss.append("no such sound: " + k.substr(1))
 	# (the unaimed bow may honestly miss a walking foe; the aimed guns may not)
-	if how in ["fire", "aim"] and not marked and sg[0] in ["musket", "minigun", "longgun", "sniper", "siege50"]: miss.append("no hit marker")
+	if how in ["fire", "aim"] and not marked and sg[0] in ["musket", "minigun", "twinmini", "fourmini", "longgun", "sniper", "siege50"]: miss.append("no hit marker")
 	if top > 9.0: miss.append("view kicks %.1f degrees" % top)
 	if not C.ctl or C.mode != "idle": print("   state: ctl %s mode %s paused %s battle %s hp %s" % [C.ctl, C.mode, paused, root.get_node("Battle").get("state"), root.get_node("Battle").get("active")])
 	print("%s %s: kick %.1f deg, %s%s" % ["ok  " if miss.is_empty() else "FAIL", sg[0], top, ear.heard, "" if miss.is_empty() else "  MISSING " + str(miss)])

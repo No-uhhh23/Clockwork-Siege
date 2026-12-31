@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --path . --script tests/gun_hit_test.gd [-- --only=bow20]                       (seconds; GUN HIT PASS / FAIL)
 ## Pictures: xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver vulkan --audio-driver Dummy --path . --script tests/gun_hit_test.gd -- --shots=/tmp/shots --only=bow20 [--foe=komainu]
 const DT := 1.0 / 60.0
-const GUNS := [["bow", 10], ["bow", 20], ["bow", 30], ["spear", 10], ["spear", 20], ["spear", 30], ["spear", 40]]
+const GUNS := [["bow", 10], ["bow", 20], ["bow", 30], ["bow", 40], ["spear", 10], ["spear", 20], ["spear", 30], ["spear", 40]]
 var blasts := 0
 
 func snap(dir: String, nm: String) -> void:

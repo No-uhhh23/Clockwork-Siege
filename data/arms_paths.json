@@ -91,6 +91,24 @@
     "spin": true,
     "sfx": "shot",
     "desc": "A belt-fed minigun in each hand, fed from the drums on your back. Hold to spin up and mow the horde down: every round punches through three foes."
+   },
+   {
+    "name": "Four Storms",
+    "ico": "a_quadmini",
+    "kind": "bullet",
+    "dmg": 0.39,
+    "rate": 22,
+    "speed": 120,
+    "pierce": 5,
+    "burst": 1.7,
+    "range": 78,
+    "spread": 0.035,
+    "spin": true,
+    "wind": 3.4,
+    "guns": 4,
+    "shred": 3,
+    "sfx": "shot",
+    "desc": "Four miniguns: one in each hand and two on steel arms over your shoulders. They spin up fast, chew through armour, and every round tears through five foes. Whatever you look at melts."
    }
   ]
  },

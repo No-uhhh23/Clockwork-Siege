@@ -15,12 +15,13 @@ const RECOIL := {
 	bow = [0.35, 0.1, 0.0, -0.8, 0.02, 0.0], musket = [1.9, 0.5, 0.5, 2.6, 0.1, 0.17], rifle = [1.7, 0.35, 0.4, 2.4, 0.1, 0.15],
 	sniperRifle = [2.4, 0.4, 0.5, 3.2, 0.12, 0.2], siege50 = [3.6, 0.7, 0.9, 5.0, 0.2, 0.3], mortar = [2.2, 0.4, 0.5, 2.6, 0.12, 0.18],
 	rocketLaunch = [1.5, 0.6, 0.6, 2.4, 0.09, 0.17], slingRel = [-0.4, 0.2, 0.3, 0.8, 0.02, 0.0], slingshotRel = [0.4, 0.15, 0.0, -0.6, 0.02, 0.0],
-	chisteraRel = [-0.5, 0.3, 0.5, 1.0, 0.03, 0.05], spearThrow = [-0.7, 0.2, 0.4, 1.2, 0.04, 0.05], shot = [0.16, 0.16, 0.12, 0.25, 0.012, 0.05] }
+	chisteraRel = [-0.5, 0.3, 0.5, 1.0, 0.03, 0.05], spearThrow = [-0.7, 0.2, 0.4, 1.2, 0.04, 0.05], shot = [0.16, 0.16, 0.12, 0.25, 0.012, 0.05],
+	storm = [0.2, 0.2, 0.2, 0.45, 0.022, 0.085] }   # the four miniguns
 const THROW := { shuriken = "capStar", kunai = "capKnife", horoku = "capLob", thunder = "capLob", chakram = "capChak", fuuma = "capFuma" }
 
 ## the reload sounds and the hit of each ranged line's forms (warmed with it)
 const LINE := {
-	bow = [["capBow", "rlQuiver", "rlNock", "rlDraw", "hitArrow"], ["capMusket", "rlPowder", "rlRam", "rlCock", "hitBullet"], ["hitBullet"], ["hitBullet"]],
+	bow = [["capBow", "rlQuiver", "rlNock", "rlDraw", "hitArrow"], ["capMusket", "rlPowder", "rlRam", "rlCock", "hitBullet"], ["hitBullet"], ["hitBullet"], ["hitBullet"]],
 	sling = [["capSling", "rlPouch", "hitStone"], ["capSlingshot", "rlPouch", "rlBand", "hitStone"], ["capChistera", "rlBall", "hitPelota"],
 		["capMortar", "rlPouch", "rlPot"], ["capRocket", "rlTurn"]],
 	spear = [["capSpear", "rlSpear", "hitArrow", "capSwSpear", "capHitSpear"], ["capMusket", "rlPowder", "rlRam", "rlCock", "hitBullet", "capSwSpear", "capHitSpear"],

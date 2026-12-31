@@ -29,7 +29,9 @@ func _init() -> void:
 	await _go("one_running", 2, true, Vector2(0, 1))
 	await _go("pair_aimed", 3, true, Vector2.ZERO)
 	await _go("pair_third", 3, false, Vector2.ZERO)
-	if ran != 4: fails.append("only %d of 4 parts ran" % ran)
+	await _go("four_aimed", 4, true, Vector2.ZERO)
+	await _go("four_third", 4, false, Vector2.ZERO)
+	if ran != 6: fails.append("only %d of 6 parts ran" % ran)
 	print("BRASS PASS" if fails.is_empty() else "BRASS FAIL: " + ", ".join(fails))
 	quit(0 if fails.is_empty() else 1)
 

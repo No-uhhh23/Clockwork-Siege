@@ -80,23 +80,24 @@ var _c73: KsRival
 var _c74: KsRivalBot
 var _c75: KsRivalHud
 var _c76: KsRivalRules
-var _c77: KsSolids
-var _c78: KsStory
-var _c79: KsStorySet
-var _c80: KsTake
-var _c81: KsThreat
-var _c82: KsTowerMesh
-var _c83: KsTrial
-var _c84: KsTrialNow
-var _c85: KsU
-var _c86: KsWarm
-var _c87: Meadow
-var _c88: Nb
-var _c89: RoyalMark
-var _c90: SiegeDirector
-var _c91: Tower
-var _c92: TowerFire
-var _c93: Unit
+var _c77: KsScope
+var _c78: KsSolids
+var _c79: KsStory
+var _c80: KsStorySet
+var _c81: KsTake
+var _c82: KsThreat
+var _c83: KsTowerMesh
+var _c84: KsTrial
+var _c85: KsTrialNow
+var _c86: KsU
+var _c87: KsWarm
+var _c88: Meadow
+var _c89: Nb
+var _c90: RoyalMark
+var _c91: SiegeDirector
+var _c92: Tower
+var _c93: TowerFire
+var _c94: Unit
 
 func _all() -> void:
 	var _ksdata := KsData.name

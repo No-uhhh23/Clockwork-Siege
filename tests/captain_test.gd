@@ -435,6 +435,35 @@ func _init() -> void:
 	_check(am[0][0] > 10 and am[0][0] == am[0][1] and ar[0][0] > 0 and absi(ar[0][0] - ar[0][1]) <= 1 and minf(am[1][0], am[1][1]) > 0.004 and minf(ar[1][0], ar[1][1]) > 0.05,
 		"twin guns aimed: minigun rounds right/left %s, kick %s; rockets %s, kick %s" % [am[0], am[1], ar[0], ar[1]])
 
+	# 13c. the four miniguns: from the hip and aimed, all four fire evenly from their own muzzles; at x3 no round is lost; put away, nothing stays behind
+	_revive()
+	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null
+	C.arms.set_main(C, "bow", 4)
+	var four := []
+	for aim4 in [false, true]:
+		C.inp.aim = aim4
+		for i in 60: _tick()
+		C.inp.atk = true
+		for i in 60: _tick()
+		var s6: int = S.combat.shots.size()
+		for i in 120: _tick()
+		C.inp.atk = false
+		var at := [0, 0, 0, 0]   # right, left hand; right, left shoulder
+		var inv4: Transform3D = C.camera.global_transform.affine_inverse() if aim4 else Transform3D(Basis(Vector3.UP, C.yaw + PI), Vector3(C.x, C.y + 1.95, C.z)).affine_inverse()
+		for sh in S.combat.shots.slice(s6):
+			var q := inv4 * Vector3(sh.x, sh.y, sh.z)
+			at[(0 if q.x > 0.0 else 1) + (2 if q.y > 0.0 else 0)] += 1
+		four.append([at, S.combat.shots.size() - s6])
+	C.inp.aim = false
+	var want4: float = C.arms.ranged_stats().rate * 1.3 * 2.0 * 2.0   # two rounds a turn, 2 s
+	var yokes: int = C.rig.skel.find_children("yoke*", "BoneAttachment3D", true, false).size()
+	C.arms.set_main(C, "blade", 0)
+	for i in 30: _tick()
+	await process_frame
+	var left4: int = C.rig.g.find_children("shoulder*", "Node3D", false, false).size()
+	_check(four.all(func(o): return o[0].min() > 20 and o[0].max() - o[0].min() <= 2 and absf(o[1] - want4) <= 6.0) and yokes == 1 and left4 == 0 and C.rig.quad == null,
+		"four miniguns: from the hip %s, aimed %s (right, left hand, right, left shoulder; %.0f rounds wanted), %d yoke, %d left behind" % [four[0], four[1], want4, yokes, left4])
+
 	# 14. the guns' extras: the sniper's scope and zoom, the minigun's brass, the hornets' nest hunting the foes
 	_revive()
 	C.x = 0; C.z = 0; C.yaw = 0; C.cam_yaw = 0; C.act = null

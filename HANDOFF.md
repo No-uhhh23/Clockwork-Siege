@@ -2559,13 +2559,31 @@ Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch
 - The zoom and, for the first notches, the wheel's picture stand left of the crosshair (`KsScope.draw_tag`).
 - **Test** (real mouse): `tests/scope_test.gd -- --only=long,sniper,fifty,auto,tower,keep,bow [--shots=DIR]`, about a minute; the parts run side by side.
 
+## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")
+Noah: "add a 5th, that will go last. this one will have 2 more miniguns that go over your shoulders. You should feel like you are melting enemies with this."
+Read as four guns in all: the pair in his hands and two on steel arms over his shoulders. Won at bow line level 40; the older forms can still be picked.
+- **Numbers** (`data/arms_paths.json` bow stage 5, `CapArms.RANGED_POWER.bow[4]` 4.1): 28.6 rounds a second a gun (all four 114), pierce 5, 78 m, spin-up in
+  about 0.3 s (`wind` 3.4), each round strips plate three times as fast (`shred`). `arms_power.gd`, one foe / crowd: level 39 pair 199 / 761, level 40 437 / 2945,
+  level 48 611 / 4390 (at 40 the blade 335 / 1809, spear 130 / 2085). Boss Run evens it out (`boss_run.gd` FOUR), so he does not walk through it.
+- **Firing**: `_go` fires right hand + left shoulder, then left hand + right shoulder (`side_n`), all at one aim point, so the four streams meet on the crosshair.
+  `quad()` = this form; `twin()` means "two in the hands" and holds for the pair AND the four: never read it as "the last stage" (that broke the pair once).
+- **The shoulder guns** (`scripts/captain/cap_quad.gd`, his body and a friend's copy; `cap_tpa.gd` / `cap_fpv.gd` `_shoulders()`): at rest they stand up over his
+  back, a trigger swings them down; kick, spin, glowing barrels, steam after a long burst. In first person they sit in the upper corners, clear of the crosshair.
+  Model `r_bow_4.scn` from `tools/models/quad_miniguns.gd` (r_bow_3's guns and a yoke); its PIVOT must equal the one in cap_quad.gd.
+- **Sound**: `Sfx.mini_drive(..., four)` lays a second, lower loop under the pair's; `CapSnd` "storm" recoil. Not judged by ear yet.
+- **Cost** (`tests/quad_horde.gd`, 500 foes, cloud, x1): median 15.6 ms against 14.3 for the pair, p95 27.0 against 21.2, with four times the foes felled; x3 no dearer.
+- `Warm.captain` now loads the next form of a ranged line ahead too (before, only blades), so growing into it does not stutter.
+- **Co-op version 8** (`KsCoop.PROTO`): both PCs need the same build.
+- Tests: `quad_shot.gd` (pictures), `quad_horde.gd` (cost, kills), `quad_save_test.gd` (saves, unlock, swaps, friend, Weapons screen), captain_test 13c (every gun fires,
+  hip and aimed), aim_test bow4 (real mouse, x1/x2/x3: all hits, 98-101% of the rate).
+
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
   light was missing on 45 of 90 frames; the relic itself moved only in steps, and aiming in first person left it out of the view, above and behind his eyes.
 - **Rule**: whatever calls `FX.imm_add` must do it on every drawn frame (`_process`), never in `update()` (the step). Loot's coins, gems, gear and relics now do (`Loot._draw_field`).
   Still called from a step, not looked at: possess.gd 638 / 667, towers.gd 254, tower.gd 1334, sky_missiles.gd 279.
-- `scripts/meta/relic_carry.gd` (`KsRelicCarry`) places it after the camera has settled (priority 160): over his left shoulder, one turn in 8 s, turning with his view; aiming or looking
-  up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
+- `scripts/meta/relic_carry.gd` (`KsRelicCarry`) places it after the camera has settled (priority 160): right above his head (Noah, Dec 31: "doesnt hover above head directly"), just clear of his hat and of the
+  banner on his back whatever he wears (`_top` measures the look), and rising a little when it would touch the crosshair; one turn in 8 s, turning with his view; aiming or looking up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
 - Its light: `shaders/fx/relic_light.gdshader` (also on relics lying on the field), warmed in `KsWarm._draw_new`.
 - `tests/relic_carry_test.gd` (`-- --map=1..12 --id=<relic> --out=DIR` for pictures): every drawn frame on foot, turning, running, aiming twin miniguns, as an automaton, in and out of a tower.
 
