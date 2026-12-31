@@ -147,12 +147,12 @@
     "speed": 30,
     "shell": true,
     "arc": 1.1,
-    "splash": 3.6,
+    "splash": 5.4,
     "dtype": "fire",
     "range": 60,
     "sfx": "mortar",
     "burn": true,
-    "desc": "Lobbed fire-pots burst in flames."
+    "desc": "Lobbed fire-pots burst wide and set a whole crowd alight."
    },
    {
     "name": "Dragon Launchers",
