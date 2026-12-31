@@ -2509,7 +2509,7 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 
 ## Play-testing everything (Dec 30, 2026, thread "Play-test everything and fix bugs")
 - `tests/key_monkey.gd`: presses any key and any button with real events over the title, menus, modes and battles (`-- --from=title|dev|1..12 --wave= --lv= --seed= --secs=`),
-  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot; `--forms=bohiya,tetsuhau`: these kinds on every plot) starts the key-and-mouse player in a later realm.
+  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot; `--forms=bohiya,tetsuhau`: these kinds on every plot; `--line=bow`: he fights as a gunner with that line's last form) starts the key-and-mouse player in a later realm.
 - **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
   the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
 - **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and
@@ -2538,6 +2538,10 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 - **Odd aiming**: `tests/odd_aim_test.gd` holds the trigger of all 80 towers and vows at foes at the tower's foot, near, at the edge, at bare ground, the
   castle, the sky and another tower, with both triggers, the overcharge, foes that vanish, an upgrade, leaving and selling in mid-shot. A foe right under a
   high gun can't be hit; the crosshair says so (`Possess.far`), and wherever it says he can be hit, he is.
+- **A friend's automaton** (co-op, Dec 31): on the other screen he was a plain man, with the squad's own automaton standing beside him. `KsMate.look_of` now names the automaton he drives
+  (`pilot:storm@3|`), `_px` gives it its burning hands and bowstring (an automaton's own moving parts are CapPA's, on his copy only), and `Units.ally` takes the squad's own one off the
+  field while he leads it. A pose is taken only if its length fits the body (automatons have more joints). Not sent: barrels turning, the arrow on the string, the casters' sleeves drawn back.
+  **Co-op version 9**: both PCs need the same build. Test: `T=coop_autos_test tools/net/coop.sh DIR`; picture: port/gate/mate_look.gd.
 - **A friend's thrown axes** (co-op) stayed in his hands on the other screen: `KsMate.pack` now sends where they fly. `tests/coop_axes_test.gd`.
 - **Troops' shots at a foe off its road** (thrown, hunting, clawing) or held by the wall: `KsShots::lead` (C++) aimed at the road, about 3.7 m beside it. Off the
   road it now asks `Combat.lead`, at the wall it aims at the foe itself. All four libraries in bin/ rebuilt (godot-cpp 7d69bf2, api 4.8). `tests/troop_aim_test.gd`.
@@ -2592,7 +2596,7 @@ Read as four guns in all: the pair in his hands and two on steel arms over his s
 - **Sound**: `Sfx.mini_drive(..., four)` lays a second, lower loop under the pair's; `CapSnd` "storm" recoil. Not judged by ear yet.
 - **Cost** (`tests/quad_horde.gd`, 500 foes, cloud, x1): median 15.6 ms against 14.3 for the pair, p95 27.0 against 21.2, with four times the foes felled; x3 no dearer.
 - `Warm.captain` now loads the next form of a ranged line ahead too (before, only blades), so growing into it does not stutter.
-- **Co-op version 8** (`KsCoop.PROTO`): both PCs need the same build.
+- Co-op version (`KsCoop.PROTO`) was 8 with this, 9 since the friend's automatons (below).
 - Tests: `quad_shot.gd` (pictures), `quad_horde.gd` (cost, kills), `quad_save_test.gd` (saves, unlock, swaps, friend, Weapons screen), captain_test 13c (every gun fires,
   hip and aimed), aim_test bow4 (real mouse, x1/x2/x3: all hits, 98-101% of the rate).
 

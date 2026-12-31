@@ -52,7 +52,9 @@ static func _v3(b: PackedByteArray, o: int, v: Vector3) -> void:
 	b.encode_float(o, v.x); b.encode_float(o + 4, v.y); b.encode_float(o + 8, v.z)
 static func _rv(b: PackedByteArray, o: int) -> Vector3: return Vector3(b.decode_float(o), b.decode_float(o + 4), b.decode_float(o + 8))
 
-static func look_of(C: Node) -> String: return "" if C.rig == null else "%s|%s" % [str(C._look_key), C.rig.weapon_id]
+static func look_of(C: Node) -> String:   # (driving an automaton: that one)
+	if C.rig == null: return ""
+	return "pilot:%s|" % C.pilot.id if C.pilot != null else "%s|%s" % [str(C._look_key), C.rig.weapon_id]
 
 static func pack(C: Node) -> PackedByteArray:
 	var R: CapRig = C.rig
@@ -77,17 +79,16 @@ static func pack(C: Node) -> PackedByteArray:
 	_v3(b, 34, wr.origin); _qt(b, 46, wr.basis.get_rotation_quaternion())
 	if R.weaponL: _v3(b, 54, wl.origin); _qt(b, 66, wl.basis.get_rotation_quaternion())
 	for i in n: _qt(b, 74 + i * 8, R.skel.get_bone_pose_rotation(i))
-	var H: Array = C.block.held if C.block else []
+	var H: Array = C.block.held.filter(func(e): return e is Foe) if C.block else []
 	b.encode_u16(74 + n * 8, H.size())
-	for e in H:
-		if e is Foe: var u := PackedByteArray([0, 0]); u.encode_u16(0, e.uid & 0xffff); b.append_array(u)
+	for e in H: var u := PackedByteArray([0, 0]); u.encode_u16(0, e.uid & 0xffff); b.append_array(u)
 	return b
 
 # ---------------------------------------------------------------- what arrives
 func take(b: PackedByteArray) -> void:
 	if rig == null or b.size() < 76: return
 	var n := rig.skel.get_bone_count()
-	if b.size() < 76 + n * 8: return   # his new look is not here yet
+	if b.size() < 76 + n * 8 or b.size() != 76 + n * 8 + b.decode_u16(74 + n * 8) * 2: return   # another body's pose (an automaton has more joints): his new look is not here yet
 	var fl := b[0]
 	var o := _rv(b, 2)
 	if not o.is_finite(): return
@@ -109,13 +110,27 @@ func set_look(s: String, parent: Node3D) -> void:
 	var p := s.split("|")
 	if rig == null: rig = CapRig.new()
 	_q.clear()
-	if p[0] != "": rig.load_look(5, p[1], "looks", p[0])
+	if p[0].begins_with("pilot:"): rig.load_look(1, "", "pilot", p[0].substr(6))
+	elif p[0] != "": rig.load_look(5, p[1], "looks", p[0])
 	else: rig.load_look(5, p[1])
 	parent.add_child(rig.root); rig.root.name = "Mate"
+	if p[0].begins_with("pilot:"): _px(p[0].substr(6).get_slice("@", 0))
+	else: _bow = {}
 	if help == null or not is_instance_valid(help): help = KsStorySet.new(); parent.add_child(help); help.props(World); help.person("farmer"); help.visible = false
 	if trail == null or not is_instance_valid(trail): trail = CapTrail.new(); parent.add_child(trail)
 	if tag == null or not is_instance_valid(tag):
 		tag = Kit.label("Ally", 19, Color("#9fe8c8")); Kit.on_world(tag); Hud.root.add_child(tag); Hud.root.move_child(tag, 0)
+
+## the parts of an automaton that CapPA moves in his own copy: here the balls burn in a caster's hands and the bow has its string (not drawn, no arrow on it)
+var _bow := {}
+func _px(arms: String) -> void:
+	_bow = {}; var X := {}
+	for n: Node3D in rig.g.find_children("PX_*", "", true, false):
+		var k := String(n.name).substr(3); X[k] = n
+		if k.begins_with("glow_") and KsBall.HAND.has(arms):
+			for mi in n.find_children("*", "MeshInstance3D", true, false): mi.visible = false
+			var b := KsBall.in_hand(KsBall.HAND[arms], 0.07); b.position = CapPA.BALL - n.position; n.add_child(b)
+	if X.has("strA") and rig.meta.get("px", {}).has("bow"): _bow = rig.meta.px.bow.duplicate(); _bow.merge(X); X.root.visible = true; X.arrow.visible = false
 
 func draw(dt: float) -> void:
 	_t += dt
@@ -132,6 +147,9 @@ func draw(dt: float) -> void:
 	for i in a[9].size(): rig.skel.set_bone_pose_rotation(i, a[9][i].slerp(b[9][i], k))
 	rig.skel.set_bone_pose_position(rig.bi.hips, a[4].lerp(b[4], k))
 	if rig.quad: rig.quad.follow()
+	if _bow:
+		var wt := rig.weapon.transform; var up := wt * Vector3(0, _bow.LU, -_bow.bh); var lo := wt * Vector3(0, -_bow.LL, -_bow.bh); var mid := up.lerp(lo, 0.5)
+		CapPA._rod(_bow.strA, up, mid); CapPA._rod(_bow.strB, lo, mid)
 	if help and is_instance_valid(help):
 		help.visible = (a[1] & 8) != 0 and rig.g.visible
 		if help.visible:
