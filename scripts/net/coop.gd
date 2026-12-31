@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 5                # raise it when the messages or the captain's joints change: two different games must not meet
+const PROTO := 6                # raise it when the messages or the captain's joints change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
