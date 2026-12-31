@@ -1675,6 +1675,8 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   (effects and battle share one stream of random numbers; the shared search is the one thing that can change a battle).
 - **Measured** (cloud, one busy machine, old and new side by side, 500 foes, ten towers, `tests/surge_frames.gd --hp=10 --towers=...`; p95 in ms): ten Hornet Nests 125 -> 44,
   all four rocket towers 29 -> 22, great cannons 54 -> 25, fire and time 41 -> 34, a mixed field 31 -> 29, a mixed field of 600 66 -> 38. Never timed on a real card.
+- **With everything in** (34dcf03: stronger towers, bigger swarms; cloud, alone, one run each, CPU only, nothing drawn; median / p95 ms, share of frames over 12.5 ms): 500 mixed 11.0 / 23.4, 33%;
+  600 mixed 11.9 / 22.3, 39%; ten Hornet Nests 14.5 / 24.7, 76%; great cannons 10.8 / 18.0, 24%. So 80 fps on average, not in every frame, and not with ten Hornet Nests.
 - Tools: `tests/blast_look.gd` (the same battle in pictures), `surge_frames.gd --towers=a,b --hp=10`.
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
