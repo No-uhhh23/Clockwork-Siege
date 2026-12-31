@@ -2574,3 +2574,13 @@ Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch
 - `tests/perf_glide_test.gd` (`--fixed-fps 60`): after a glide everything must stand exactly as after a hard `apply_tier`. A new part of a tier: put it in `look_of`,
   let its system listen to "perfLook", and add it to that test's `snap` (the first version left the whole world behind: World did not listen).
 - Sound detail (Auto) still only steps down.
+
+## Hands: which is left, which is right (Dec 31, 2026, thread "Fix the Tempest automaton's hands")
+Noah, driving a Tempest: "the thumbs are on the wrong side of the hands". Both hands of every automaton (driven and in the squads) were swapped, some warriors' too, and the captain's
+right fist was a second left one.
+- **Rule** (hand space: fingers -Y, palm +Z): a left hand has its thumb at +X, a right hand at -X. `T.fist(sd)` / `T.cupHand(sd)` in `tools/models/troops/parts.js`: sd = -1 left, +1 right.
+  The IK lays +X up the haft for both hands, so a right fist on a weapon is the left one turned over in z (`T.flipZ`; the captain: `zs` in body.js and wear.js), thumb still toward the blade.
+- `tests/hands_side_test.gd` reads thumb and palm off every automaton and look of the captain. Run it after any rebuild of them.
+- **Casters** (Tempest, fire, spirit, void) have their own open hand, `T.cupHand`: jointed fingers with bent plates, a domed back, a round cuff, cupped about the ball. `CapPA._cup` turns both, one the
+  mirror of the other: palms up at rest, palm forward in the throw; aimed they stay low, or they hide the foe (`tests/pilot_view.gd`). The ball's place, `CapPA.BALL`, must equal `T.BALL`.
+  After rebuilding the squads' casters rerun `tools/models/hand_balls.gd`.

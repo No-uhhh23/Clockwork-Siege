@@ -82,6 +82,7 @@ func muzzle(hand := "") -> Vector3:
 	var fam: String = A.get("fam", "gun")
 	if fam == "cast" or fam == "chain":
 		return R.to_world(R.skel.get_bone_global_pose(R.arms["L" if hand == "L" else "R"].hand) * Vector3(0, -0.08, 0.03))
+	if fam == "cast" or fam == "chain": return R.to_world(R.skel.get_bone_global_pose(R.arms["L" if hand == "L" else "R"].hand) * BALL)
 	if fam == "throw": return R.to_world(R.skel.get_bone_global_pose(R.arms.R.hand) * Vector3(0, -0.1, 0.06))
 	var X := PX()
 	if fam == "bow" and X.has("arrow") and X.has("bow"):
@@ -339,7 +340,7 @@ func _strong_near(x: float, z: float, r: float):
 
 # ---------------------------------------------------------------- PX: the parts PA animates
 ## barrels (minigun), loaded + rocketL (rocket tube), root / strA / strB / arrow / quiver (bow), held (stars), rod (musket),
-## glow (the casters' hands). The bow's tips and arrow length are in the pilot's meta (px.bow).
+## glow (the casters' hands; _cup turns those). The bow's tips and arrow length are in the pilot's meta (px.bow).
 func PX() -> Dictionary:
 	var R = C.rig
 	if R == null or R.root == null: return {}
@@ -357,7 +358,7 @@ func PX() -> Dictionary:
 			gl.append(n)
 			if KsBall.HAND.has(A.get("id", "")):   # what burns in his hand is alive: the still model goes
 				for mi in n.find_children("*", "MeshInstance3D", true, false): mi.visible = false
-				var b := KsBall.in_hand(KsBall.HAND[A.id], 0.07); b.name = "ball"; b.position = Vector3(0, 0.0, 0.055); n.add_child(b)
+				var b := KsBall.in_hand(KsBall.HAND[A.id], 0.07); b.name = "ball"; b.position = BALL - n.get_meta("lt").origin; n.add_child(b)
 		else: _px[k] = n
 	gl.sort_custom(func(a, b): return String(a.name) < String(b.name))
 	if not gl.is_empty(): _px.glow = gl
@@ -392,7 +393,7 @@ func pose() -> void:
 	if kick > 0.0 and (fam == "gun" or fam == "rocket" or fam == "mini"):
 		tp.h.z -= 0.075 * rk_ * kick; tp.h.y += 0.02 * rk_ * kick; _pitch(tp, lerpf(0.2, 0.06, aimK) * rk_ * kick); tp.spPitch -= 0.06 * rk_ * kick
 		if fam == "rocket": tp.hipY -= 0.03 * rk_; tp.lk += 0.12 * rk_; tp.rk += 0.12 * rk_
-	bowSt.hand = false; bowSt.arrow = false
+	bowSt.hand = false; bowSt.arrow = false; push[0] = 0.0; push[1] = 0.0
 	var X := PX()
 	match fam:
 		"gun":   # reload between shots: the musket is rammed, the rifle's bolt worked, the rail cannon's cell slapped in
@@ -467,9 +468,10 @@ func pose() -> void:
 			var tt := tr / 0.32
 			var env := ((_eout(tt / 0.35) if tt < 0.35 else 1.0 - _eio((tt - 0.35) / 0.65)) if tr >= 0.0 and tt < 1.0 else 0.0)
 			var R1 := castN % 2 == 1
+			push[0 if R1 else 1] = env
 			var thr: Vector3 = tp.h if R1 else tp.free
 			var oth: Vector3 = tp.free if R1 else tp.h
-			thr.z += 0.32 * env; thr.y += 0.07 * env; thr.x += (0.06 if R1 else -0.06) * env; oth.z -= 0.06 * env
+			thr.z += 0.32 * env; thr.y += lerpf(0.07, -0.01, aimK) * env; thr.x += (0.06 if R1 else -0.06) * env; oth.z -= 0.06 * env
 			if R1: tp.h = thr; tp.free = oth
 			else: tp.free = thr; tp.h = oth
 			tp.spYaw += (-0.2 if R1 else 0.2) * env; tp.spPitch += 0.05 * env
@@ -477,7 +479,8 @@ func pose() -> void:
 		"chain":
 			var tt := tr / 0.35
 			var env := ((_eout(tt / 0.3) if tt < 0.3 else 1.0 - _eio((tt - 0.3) / 0.7)) if tr >= 0.0 and tt < 1.0 else 0.0)
-			tp.h.z += 0.3 * env; tp.free.z += 0.3 * env; tp.h.y += 0.1 * env; tp.free.y += 0.1 * env; tp.h.x += 0.07 * env; tp.free.x -= 0.07 * env; tp.spPitch += 0.06 * env
+			push[0] = env; push[1] = env
+			tp.h.z += 0.3 * env; tp.free.z += 0.3 * env; tp.h.y += lerpf(0.1, -0.01, aimK) * env; tp.free.y += lerpf(0.1, -0.01, aimK) * env; tp.h.x += 0.07 * env; tp.free.x -= 0.07 * env; tp.spPitch += 0.06 * env
 			if sk > 0.0: tp.h.y += 0.45 * sk; tp.free.y += 0.45 * sk; tp.spPitch -= 0.15 * sk
 	if sk > 0.0 and (fam == "gun" or fam == "rocket" or fam == "mini"):
 		_pitch(tp, (0.45 if id == "rocket" else 0.12) * sk); tp.spPitch -= 0.06 * sk
@@ -492,6 +495,7 @@ func post() -> void:
 	for k in ["rocketL", "rod"]:
 		if X.has(k): _follow(R, X[k])
 	if X.has("glow"):
+		_cup(R)
 		for n in X.glow: _follow(R, n)
 	if X.has("barrels"): X.barrels.rotation.y = spinA
 	if X.has("loaded"): X.loaded.visible = loaded
@@ -522,6 +526,20 @@ func post() -> void:
 			var dir := grip - nk
 			if dir.length_squared() < 1e-6: dir = Vector3(0, 0, 1)
 			X.arrow.transform = Transform3D(Basis(_arc(Vector3(0, 0, -1), dir.normalized())), nk)
+
+## The casters' open hands, one the mirror of the other: at rest and ready the palms are turned up under the ball they hold, and the hand that throws
+## comes up behind it, palm forward (aimed, before his eye, it stays low and flat: tests/pilot_view.gd). (The right hand used to close round V6.2's unseen weapon while the left hung off its forearm, so they never matched.)
+const BALL := Vector3(0, -0.088, 0.088)   # the ball's middle in a hand's own space: T.BALL in tools/models/troops/parts.js
+var push := [0.0, 0.0]                    # how far each hand (right, left) is into its throw
+func _cup(R) -> void:
+	R.arm("R", R.weapon.transform.origin, null, R.POLE_R)   # the wrist where the pose wants it, as the left one's
+	for i in 2:
+		var A_: Dictionary = R.arms["R" if i == 0 else "L"]; var s := 1.0 if i == 0 else -1.0   # s: toward the middle
+		var p: float = push[i]
+		var f := Vector3(0.3 * s, 0.42, 0.86).lerp(Vector3(0.12 * s, lerpf(0.93, 0.5, aimK), lerpf(0.34, 0.86, aimK)), p).normalized()    # the way the fingers point
+		var n := Vector3(0.42 * s, 0.86, -0.3).lerp(Vector3(0.05 * s, lerpf(-0.3, -0.86, aimK), lerpf(0.95, 0.5, aimK)), p)   # the way the palm looks
+		n = (n - f * n.dot(f)).normalized()
+		R.skel.set_bone_pose_rotation(A_.hand, R.skel.get_bone_global_pose(A_.fore).basis.get_rotation_quaternion().inverse() * Basis(-f.cross(n), -f, n).get_rotation_quaternion())
 
 static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 	if a.dot(b) < -0.9999: return Quaternion(Vector3.UP, PI)

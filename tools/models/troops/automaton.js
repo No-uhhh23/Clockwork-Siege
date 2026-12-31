@@ -19,7 +19,8 @@
       else { T.cuirass({ grille: g >= 3 ? 1.05 : 0, cords: g >= 1 ? 22 : 0, rivets: g >= 1, lames: g ? 4 : 3 }); if (g >= 1) T.gorget(); }
       if (g === 0 && !mage) { B.mat(M.cloth2); B.sweep([[0.15, 0.44, 0.09], [0.07, 0.33, 0.185], [-0.05, 0.18, 0.182], [-0.15, 0.03, 0.11]], 0.034, { flat: [1, 0.26], sub: 3, n: 8, up: [0.5, 0.5, 0.7], wear: 0 }); }
       if (g === 1 || g === 2) { if (!mage) T.mon([0, 0.325, T.tor(0.325, 0, 0.026)[2]], [0, 0, 1], g === 1 ? 0.04 : 0.05, g === 1 ? M.trim : M.gold); }
-      if (g >= 3) { T.gear(0, 0.405, 0.172, 0.052, 0.018, 2.2, M.gold, 9); T.stacks(); }
+      if (g >= 3) { { const q = HD.tol; if (ao) HD.tol *= 0.12; T.gear(0, 0.405, 0.172, 0.052, 0.018, 2.2, M.gold, 9); HD.tol = q; }   // (the pilot looks down on it from close up: rounded teeth)
+        T.stacks(); }
       T.key(0.3, -0.172, 0.085 + 0.02 * g, { rate: 1.6 });
     });
     R.sodes.forEach((p, i) => put(p, g === 0 ? null : (B, T) => { const s = i ? 1 : -1; B.push().t(-s * 0.045, -0.03, 0).rz(s * 0.16).s(1.02); T.sode(s, { n: g === 1 ? 2 : 4, h: g === 1 ? 0.14 : 0.23, spikes: g >= 3 && (armsId === 'nodachi' || armsId === 'mallet' || armsId === 'minigun') ? 0.12 : 0, lip: g >= 3 ? M.trim : undefined }); B.pop(); }));
@@ -27,7 +28,7 @@
       if (H === 'kabuto') T.kabuto({ horns: g >= 3 ? (armsId === 'nodachi' ? 1.3 : 1.05) : 0, crest: g >= 2 ? 'gear' : 'disc', oni: g >= 3 && armsId === 'nodachi' ? 0.8 : 0 }); else T.jingasa({ flat: H === 'flat' }); });
     for (const A of [R.armR, R.armL]) { put(A.up, (B, T) => { if (mage) return T.upper({ robe: true }); T.upper(); });
       put(A.fore, (B, T) => { if (mage) { B.mat(M.under); B.sweep([[0, 0, 0], [0, -0.12, 0], [0, -0.25, 0]], [0.05, 0.05, 0.036], { sub: 1, n: 9, wear: 0 }); T.sleeve([0, 0.01, 0], [0, -0.225, -0.022], 0.09, 0.14); if (g >= 2) { B.mat(M.trim); T.ring(-0.24, 0.046, 0.042, 0.008, 0, { n: 12 }); } } else T.vambrace({ m: g === 0 ? M.lac2 : M.lac }); });
-      put(A.hand, (B, T) => T.fist(A.side, { open: mage, plate: g === 0 ? M.iron : M.lac })); }
+      put(A.hand, (B, T) => { const o = { plate: g === 0 ? M.iron : M.lac, lite: !ao }; if (mage) T.cupHand(-A.side, o); else if (A.side > 0) T.fist(-1, o); else T.flipZ(() => T.fist(-1, o)); }); }
     for (const L of [R.legR, R.legL]) { put(L.thigh, (B, T) => T.thigh({ plate: g >= 1 && !mage })); put(L.shin, (B, T) => T.shin({ spike: g >= 3 && armsId === 'nodachi' ? 0.06 : 0 })); put(L.foot, (B, T) => { B.push().t(0, 0.0, 0); T.foot(); B.pop(); }); }
     // ---- what it carries: V6.2's lengths and grips (R.w), so the pilot's blows, aim and muzzles stay true
     put(R.weapon, mage ? null : (B, T, W) => {
@@ -44,8 +45,8 @@
     put(PX.rocketL, (B, T, W) => { B.push().t(0, 0.13, 0); W.shell({ body: true }); B.pop(); });
     put(PX.rod, (B) => { B.mat(M.wood); B.sweep([[0, -0.45, 0], [0, 0.45, 0]], 0.008, { n: 6 }); B.mat(M.trim); B.push().t(0, 0.45, 0).cyl(0.013, 0.013, 0.03, 8).pop(); });
     if (PX.arrow) { const B = new MB(), T = HD.troopArms(B, M, HD.troop(B, M)); T.arm.arrow(PX.arrowL); PX.arrow.geometry.dispose(); PX.arrow.geometry = B.geometry(true); }
-    if (PX.glow) PX.glow.forEach(s => put(s, (B, T, W) => { B.push().t(0, -0.02, 0.055); W.spell({ spirit: 'spirit', fire: 'fire', storm: 'storm', void: 'void' }[armsId], 0.062); B.pop(); }));
-    if (AR.fam === 'chain') for (const A of [R.armR, R.armL]) for (const s of A.fore.children.filter(o => !o.isMesh && o !== A.hand)) put(s, (B, T) => { B.mat(M.copper); for (let k = 0; k < 3; k++) T.ring(-0.02 - k * 0.032, 0.058, 0.058, 0.008, 0, { n: 14 }); });
+    if (PX.glow) PX.glow.forEach(s => put(s, (B, T, W) => { B.push().t(T.BALL[0], T.BALL[1] + 0.06, T.BALL[2] - 0.02); W.spell({ spirit: 'spirit', fire: 'fire', storm: 'storm', void: 'void' }[armsId], 0.062); B.pop(); }));
+    if (AR.fam === 'chain') for (const A of [R.armR, R.armL]) for (const s of A.fore.children.filter(o => !o.isMesh && o !== A.hand)) put(s, (B, T) => { B.mat(M.copper); for (let k = 0; k < 3; k++) T.ring(-0.02 - k * 0.032, 0.058, 0.058, 0.008, 0, ao ? { n: 30, m: 9 } : { n: 14 }); });
     if (armsId === 'shuriken') for (const s of R.g.children.filter(o => !o.isMesh && o !== R.weapon && o !== R.hips && o.children.length === 1 && o.children[0].isMesh)) put(s, (B, T, W) => { B.push().t(0.2, 0.95, 0.09).rx(-1.9).rz(0.12).s(1.05); W.kama(); B.pop(); for (let k = 0; k < 3; k++) { B.push().t(-0.1 + k * 0.1, 1.24 + k * 0.05, -0.175 - (k % 2) * 0.012); W.star(0.085); B.pop(); } });
     return R;
   };

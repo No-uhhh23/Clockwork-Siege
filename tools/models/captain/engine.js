@@ -109,6 +109,7 @@ window.HERO = (() => {
       // a slot hides and shades itself only: what lies under another slot's piece must look right without it too (half the shade stays)
       if (o.slots) { this.tag('body'); for (const sl of new Set(this.FT)) { const T = []; this.FT.forEach((s, t) => { if (s === sl) T.push(t); }); const g2 = new THREE.BufferGeometry(); for (const [k, src] of [['position', soup], ['normal', sn], ['pbr', pb]]) { const b = new Float32Array(T.length * 9); T.forEach((t, i) => b.set(src.subarray(t * 9, t * 9 + 9), i * 9)); g2.setAttribute(k, new THREE.BufferAttribute(b, 3)); } const a2 = bake(g2); T.forEach((t, i) => { for (let q = 0; q < 3; q++) { const v = this.F[t][q], own = a2[i * 3 + q]; ao[v] = own < 0.075 ? own : Math.max(0.08, own * 0.5 + 0.5 * Math.min(own, a[t * 3 + q])); } }); } }
       if (o.ao) for (let i = 0; i < ao.length; i++) ao[i] = o.ao(this.P[i], ao[i]);   // (a shade that must not be there, e.g. an eye's on lids that can close)
+      if (this.bare) for (const i of this.bare) ao[i] = Math.max(ao[i], 0.7);   // (a wrist, inside the sleeve only while it is straight)
       const pack = (sl) => {
       const keep = this.F.filter((f, t) => (!sl || this.FT[t] === sl) && !(this.FL[t] && ao[f[0]] < 0.075 && ao[f[1]] < 0.075 && ao[f[2]] < 0.075)), map = new Int32Array(this.P.length).fill(-1), ord = []; let idx = new Uint32Array(keep.length * 3);
       keep.forEach((f, t) => { for (let q = 0; q < 3; q++) { let j = map[f[q]]; if (j < 0) { j = map[f[q]] = ord.length; ord.push(f[q]); } idx[t * 3 + q] = j; } });

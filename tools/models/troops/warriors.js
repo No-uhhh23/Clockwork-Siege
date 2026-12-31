@@ -36,7 +36,7 @@
       spin(); limb(S.toArray(), E.toArray(), [0, 0.2, 1], 0.28, 1.1, () => T.upper({ robe: sleeve })); if (!sleeve) limb(E.toArray(), w.toArray(), [s, 0, 0.4], 0.26, 1.12, () => T.vambrace());
       // the hand: haft along its x, palm toward `palm`
       const y = open ? E.clone().sub(w).normalize() : w.clone().sub(g).normalize(); let x = open ? V(1, 0, 0) : A.clone(); x.addScaledVector(y, -x.dot(y)).normalize(); let z = V().crossVectors(x, y); if (z.dot(V(...palm)) < 0) { x.negate(); z.negate(); }
-      B.push(); if (open) B.t(...w.toArray()); else { const off = V().addScaledVector(y, -0.075 * k).addScaledVector(z, 0.036 * k); B.t(g.x - off.x, g.y - off.y, g.z - off.z); } B.m.multiply(new THREE.Matrix4().makeBasis(x, y, z)); B.s(k); T.fist(s * Math.sign(x.x || 1), { open }); B.pop();
+      B.push(); if (open) B.t(...w.toArray()); else { const off = V().addScaledVector(y, -0.075 * k).addScaledVector(z, 0.036 * k); B.t(g.x - off.x, g.y - off.y, g.z - off.z); } B.m.multiply(new THREE.Matrix4().makeBasis(x, y, z)); B.s(k); T.fist(-s, { open }); B.pop();
       if (sleeve) T.sleeve(E.toArray(), w.toArray(), 0.098, 0.24); return { w, E }; };
     const still = () => B.nospin(), walk = (s, amp) => () => armSwing(B, 1.3, 0, amp, s < 0), sode = (s) => { B.nospin(); if (o.robe) return; B.push().t(s * 0.3, 1.31, 0).rz(s * 0.13).s(1.2, 1.12, 1.2); T.sode(s, { spikes: o.spikes }); B.pop(); };
     const fist = (s, x = 0.4, z = 0.2) => arm(s, [s * x, 0.88, z], [0, 0.35, 1], { spin: walk(s, 0.26) });

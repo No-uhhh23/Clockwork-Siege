@@ -208,18 +208,20 @@
     const k = 1 + 0.17 * o.M, G = -0.05, c0 = H.hex(o.skin), red = H.hex('#a8482f');
     for (const s of [-1, 1]) {
       const f = new H.Field(0.008), q = (x, y, z) => [x * k, G + (y - G) * k, z * k], cap = (a, b, ra, rb, kk = 0.005) => f.cap(q(...a), q(...b), ra * k, rb * k, { k: kk, asym: true }), ell = (c, r, rot, kk = 0.008) => f.ell(q(...c), r.map(v => v * k), rot, { k: kk, asym: true });
-      cap([0, 0.03, -0.001], [0, -0.004, -0.004], 0.021, 0.023, 0.012); ell([0.002, -0.026, -0.0205], [0.036, 0.034, 0.0125], [0.12, 0, 0], 0.014); ell([0.004, -0.045, -0.0275], [0.036, 0.017, 0.0095], [0.2, 0, 0], 0.01);
+      cap([0, 0.004, 0], [0, -0.004, -0.004], 0.0265, 0.0235, 0.012);   // the wrist is a ball about the joint, never cut away or shaded dark, so a bent wrist shows no gap
+       ell([0.002, -0.026, -0.0205], [0.036, 0.034, 0.0125], [0.12, 0, 0], 0.014); ell([0.004, -0.045, -0.0275], [0.036, 0.017, 0.0095], [0.2, 0, 0], 0.01);
       ell([0.023, -0.022, -0.003], [0.0145, 0.024, 0.0165], [0.35, 0, -0.35], 0.012); ell([-0.021, -0.026, -0.006], [0.013, 0.026, 0.014], null, 0.012);
       const FN = [[0.0285, 1.0, 0.0098], [0.0098, 1.06, 0.0103], [-0.0092, 1.0, 0.0099], [-0.0272, 0.88, 0.0088]];
       for (const [x, l, r] of FN) { const a = [x * 1.02, -0.054, -0.0315], b = [x * 0.98, -0.054 - 0.0335 * l, -0.0215], c = [x * 0.95, -0.0545 - 0.0285 * l, 0.0155], d = [x * 0.93, -0.0555, 0.0268];
         ell(a, [r * 1.06, r * 1.08, r * 1.06], null, 0.004); cap(a, b, r * 1.0, r * 0.95, 0.0035); ell(b, [r * 1.02, r * 1.0, r * 1.04], null, 0.0035); cap(b, c, r * 0.95, r * 0.88, 0.003); ell(c, [r * 0.93, r * 0.94, r * 0.94], null, 0.003); cap(c, d, r * 0.86, r * 0.8, 0.003); }
       cap([0.028, -0.014, 0.004], [0.0365, -0.036, 0.024], 0.0135, 0.0112, 0.008); ell([0.0365, -0.0365, 0.0245], [0.0112, 0.0112, 0.0112], null, 0.004); cap([0.0365, -0.0365, 0.0245], [0.021, -0.057, 0.0372], 0.0104, 0.0098, 0.004); cap([0.021, -0.057, 0.0372], [0.0065, -0.066, 0.0382], 0.0098, 0.0086, 0.004);
-      const M = f.mesh(0.0034, [-0.062, -0.13, -0.066], [0.062, 0.03, 0.068]), at = S.b['arm' + (s > 0 ? 'L' : 'R') + '.hand'], bn = 'arm' + (s > 0 ? 'L' : 'R');
-      // the hand is not mirrored: the thumb always lies toward the blade
-      const base = S.P.length; M.P.forEach((p, i) => { let c = c0; const z = H.noise(p[0] * 120 + 9, p[1] * 120, p[2] * 120), kn = p[2] < -0.01 && p[1] < -0.045 ? 1 : 0; c = H.mix(c, red, 0.1 + 0.22 * kn * z + 0.12 * z); S.vert([p[0] + at[0], p[1] + at[1], p[2] + at[2]], M.N[i], gl ? gl : [c, 0.5, 0, 0, K.skin], [[bn + '.hand', 1]], 0); });
-      for (const t of M.F) { S.F.push([base + t[0], base + t[1], base + t[2]]); S.FL.push(1); }
+      const M = f.mesh(0.0034, [-0.062, -0.13, -0.066], [0.062, 0.045, 0.068]), at = S.b['arm' + (s > 0 ? 'L' : 'R') + '.hand'], bn = 'arm' + (s > 0 ? 'L' : 'R');
+      // the thumb always lies toward the blade, so the right hand is the left one turned over (z), not mirrored across: its palm looks the other way
+      const zs = s; if (zs < 0) { for (const p of M.P) p[2] *= -1; for (const n of M.N) n[2] *= -1; for (const t of M.F) { const x = t[1]; t[1] = t[2]; t[2] = x; } }
+      const base = S.P.length; M.P.forEach((p, i) => { let c = c0; const z = H.noise(p[0] * 120 + 9, p[1] * 120, p[2] * 120), kn = p[2] * zs < -0.01 && p[1] < -0.045 ? 1 : 0; c = H.mix(c, red, 0.1 + 0.22 * kn * z + 0.12 * z); S.vert([p[0] + at[0], p[1] + at[1], p[2] + at[2]], M.N[i], gl ? gl : [c, 0.5, 0, 0, K.skin], [[bn + '.hand', 1]], 0); if (p[1] > -0.032) (S.bare ||= new Set()).add(base + i); });
+      for (const t of M.F) { S.F.push([base + t[0], base + t[1], base + t[2]]); S.FL.push(0); }
       // nails
-      if (!gl) { const B = H.mb(); B.use([shade(o.skin, 1.25), 0.3, 0, 0, K.plain]); for (const [x, l, r] of FN) { B.push().t(...q(x * 0.93, -0.0515, 0.0345)).rx(-0.15).s(1, 1, 0.35); B.sphere(r * 0.6 * k, 1); B.pop(); } S.kit(B, bn + '.hand'); }
+      if (!gl) { const B = H.mb(); B.use([shade(o.skin, 1.25), 0.3, 0, 0, K.plain]); for (const [x, l, r] of FN) { B.push().t(...q(x * 0.93, -0.0515, 0.0345 * zs)).rx(-0.15 * zs).s(1, 1, 0.35); B.sphere(r * 0.6 * k, 1); B.pop(); } S.kit(B, bn + '.hand'); }
     }
   };
   H.EYE = EYE; H.ER = ER;
