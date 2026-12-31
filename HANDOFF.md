@@ -193,7 +193,9 @@ when uniform `ash` is 1 (CastleView.build sets it from World.region.base), as V6
 `assets/fx/castle_surf.webp` (Texture2DArray, 5 layers of 1024 px: slope in RG, tone in B, hollows in A), made by `tools/world/castle_surf.py`
 and read twice in `ks_castle_holes.gdshader` (its own size + a far larger look, so no repeat shows). It replaced per-pixel noise. The white: not
 pure white any more (it burnt out in the sun), warm shade under eaves and at feet amplified from the shade already in the vertex colours, rain
-marks gather there, broad patches grow with distance. Speckle on turrets was the texture plane flipping at 45 degrees. Banners are left
+marks gather there, broad patches grow with distance. Straight walls of the castle body get shallow plastered pillars every 1.12 m with bays of
+slightly different white (drawn in the shader; not on round or turned walls, nor the outer wall). Roof tiles are silvery smoked slate, 1.75 x lighter;
+golden and green tiles keep their colour (`slate`). Judge from the castle menu's distance too: fine relief vanishes there. Speckle on turrets was the texture plane flipping at 45 degrees. Banners are left
 out by their faint glow (e > 0.05). In the castle body (not `own_space`) the timber grain is weak, because beams lie as often as they stand.
 Cost, whole frame in the cloud: +11% with the compressed map, but +1-2% (noise) with the same map uncompressed: software decodes BC7 slowly,
 graphics cards do it in hardware. Not timed on a real card.

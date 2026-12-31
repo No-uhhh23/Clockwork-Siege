@@ -116,7 +116,7 @@ void fragment() {
 			cc *= (0.68 + 0.46 * stl) * (0.84 + 0.3 * bund);
 		} else if (cK > 0) {
 			// q: where on the map; big: how much larger the second look at it is; bump: how deep the relief reads
-			vec2 q = cUV * 0.25, big = vec2(0.23, 0.19); float bump = 1.0, layer = 0.0;
+			vec2 q = cUV * 0.25, big = vec2(0.23, 0.19); float bump = 1.0, layer = 0.0, rib = 0.0;
 			if (cK == 1) { q = cUV * 0.5; layer = 1.0; bump = 0.8; }
 			else if (cK == 2) { big = vec2(0.9, 0.085); bump = 1.25; }   // drawn long: where rain has run down the wall
 			else if (cK == 3) { q = cUV * vec2(0.8333, 0.2083); big = vec2(0.31, 0.27); layer = 2.0; bump = own_space ? 1.0 : 0.4; }
@@ -136,9 +136,17 @@ void fragment() {
 				// drawn deeper and warmer, and the rain marks gather in it. From afar the fine relief melts away, so the broad patches carry the wall.
 				float far = smoothstep(14.0, 45.0, length(VERTEX));
 				float sh = limed || cRo < 0.89 ? 0.0 : clamp((1.0 - cL / 0.785) * 2.5, 0.0, 1.0);
-				cc *= vec3(0.80, 0.775, 0.725);   // (pure white burnt out in the sun and took every trace of the trowel with it)
-				cc *= mix(vec3(1.0), vec3(0.70, 0.655, 0.60), sh);
-				cc *= 1.0 + mix(0.34, 0.62, far) * tone;
+				cc *= mix(vec3(0.65, 0.625, 0.57), vec3(0.68, 0.65, 0.59), far);   // (pure white burnt out in the sun and took every trace of the trowel with it)
+				cc *= mix(vec3(1.0), mix(vec3(0.70, 0.655, 0.60), vec3(0.50, 0.46, 0.42), far), sh);
+				if (!own_space && cNo.y < 0.2 && max(abs(cNo.x), abs(cNo.z)) > 0.995) {   // (the outer wall has pillars of its own) the timber frame under the lime: shallow pillars, and each bay between them limed on its own day
+					float pu = cUV.x / 1.12 + 0.5, pd = (fract(pu) - 0.5) * 1.12, pa = abs(pd), aa = fwidth(cUV.x) * 0.75;
+					float edge = smoothstep(0.095 - aa, 0.105, pa) * (1.0 - smoothstep(0.135, 0.145 + aa, pa));
+					rib = -sign(pd) * edge;
+					cc *= 1.0 - mix(0.28, 0.46, far) * smoothstep(0.12, 0.14 + aa, pa) * (1.0 - smoothstep(0.14, 0.34, pa));   // shade gathers beside a pillar
+					cc *= 1.0 + mix(0.06, 0.16, far) * (1.0 - smoothstep(0.10, 0.12 + aa, pa));
+					if (pa > 0.12) cc *= 0.90 + 0.14 * ks_hash2(ivec2(int(floor(pu + 0.5)), int(floor(cP.y / 3.0))), 5u);
+				}
+				cc *= 1.0 + mix(0.46, 0.62, far) * tone;
 				float run = cFlat ? 0.0 : smoothstep(0.02, -0.40, wide + 0.25 * tone - 0.16 * sh);
 				cc *= mix(vec3(1.0), mix(vec3(0.86, 0.845, 0.81), vec3(0.74, 0.70, 0.64), max(sh, far * 0.45)), run);
 				cc = mix(cc, cc * vec3(0.80, 0.77, 0.70), (1.0 - smoothstep(0.0, 1.5, cP.y + 1.2 * tone)) * 0.7);   // splashed earth at its foot
@@ -148,7 +156,11 @@ void fragment() {
 				cc *= 1.0 + (own_space ? 1.1 : 0.5) * tone + 0.45 * wide;   // (the castle's beams lie as often as they stand: a strong grain would run across them)
 				ksCR = clamp(cRo - 0.5 * tone, 0.35, 1.0);
 			} else if (cK == 4) {
-				cc *= 1.0 + 0.75 * tone + 0.9 * wide;
+				// smoked tile (ibushi): silvery, each patch of the kiln its own shade; near black it hid its own shapes
+				float slate = 1.0 - smoothstep(0.52, 0.66, cS);   // (golden and glazed green roofs keep their colour)
+				cc = mix(cc, mix(cc, vec3(cL), 0.35) * 1.75, slate);
+				cc *= 1.0 + 0.75 * tone + mix(0.7, 1.5, slate) * wide;
+				cc *= mix(vec3(1.0), vec3(1.14, 1.0, 0.86), smoothstep(-0.05, -0.35, wide));
 				cc = mix(cc, cc * vec3(0.95, 1.05, 0.88) + vec3(0.008, 0.01, 0.004), smoothstep(0.1, 0.5, wide) * 0.4);   // lichen
 				ksCR = clamp(cRo - 0.6 * tone, 0.3, 1.0);
 			} else {
@@ -161,6 +173,7 @@ void fragment() {
 				float det = dot(dFdx(VERTEX), r1);
 				vec3 gu = r1 * qx.x + r2 * qy.x, gv = r1 * qx.y + r2 * qy.y;
 				vec2 sl = (t.rg * 2.0 - 1.0) * bump * cFd * min(detail - 1.0, 1.0) * sign(det);
+				sl.x += rib * 1.1 * cFd * sign(det);
 				vec3 nb = NORMAL - gu * sl.x / max(length(gu), 1e-9) - gv * sl.y / max(length(gv), 1e-9);
 				float nl = length(nb); if (nl > 1e-6) NORMAL = nb / nl;   // a sliver seen edge on has no slope: normalizing nothing gave stray black dots
 			}
