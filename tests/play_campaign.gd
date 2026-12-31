@@ -9,7 +9,7 @@ var out := "/tmp/play"; var waves := 20; var mins := 60.0
 var clk := 0.0; var held := {}; var seen := {}; var last := {}; var shots := 0; var q: Array = []; var act := 0.0
 var sens := 0.002; var tw := -1; var chore_i := 0; var chore_t := 0.0; var in_t := 0.0; var visited := -1; var climbed := -1; var spent := -1; var tap := 0.0; var stuck := 0.0; var px := Vector2.ZERO; var down := false; var skip_story := false; var skip := {}; var go_t := 0.0; var go_at := Vector2.ZERO
 
-var realm := 0; var from := 1; var lv := 30
+var realm := 0; var from := 1; var lv := 30; var line := ""   # --line=bow: he shoots with that line (at its last form) from where he stands
 ## a later realm with the arms, castle and towers of that point, begun as the campaign map begins it
 func _later() -> void:
 	S.data.story = {"intro": 99, "seen": 1, "lessons": 1, "done": 1, "n": 9}; S.data.unlocked = realm
@@ -17,6 +17,7 @@ func _later() -> void:
 	for l in ["blade", "hammer", "axe", "bow", "sling", "spear"]: S.data.arms.got[l] = 1; S.data.arms.lv[l] = maxi(1, lv / 2)
 	S.data.capXp = 0.0
 	for l in range(1, lv): S.data.capXp += C.cap_lv_need(l)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--line="): line = a.substr(7); S.data.arms.main = line; S.data.arms.lv[line] = maxi(lv / 2, 40)
 	S.data.castle = root.get_node("Castle").expected_castle(realm - 1, false)
 	G.start_battle(realm - 1)
 	for i in 30: await process_frame
@@ -270,6 +271,10 @@ func foot() -> void:
 		if B.state != "wave" and act <= 0: act = 3.0; await shot("before_wave"); await press(KEY_ENTER)
 		return
 	var d: float = Vector2(t.x - C.x, t.z - C.z).length() - float(t.def.get("rad", 1.0)) * float(t.scale)
+	if line in ["bow", "sling", "spear"]:
+		look(t.x, t.y + 0.8, t.z); key(KEY_SHIFT, false); key(KEY_W, d > 28.0); key(KEY_S, d < 7.0); mouse(2, d > 14.0); mouse(1, d < 34.0)
+		if C.hp < C.hp_max * 0.4 and act <= 0: act = 1.2; await press(KEY_V)
+		return
 	look(t.x, t.y + 0.8, t.z); key(KEY_W, d > 1.6); key(KEY_SHIFT, d > 8.0)
 	if d < 3.2 and tap <= 0: tap = 0.24; mouse(1, true)
 	elif tap < 0.12: mouse(1, false)

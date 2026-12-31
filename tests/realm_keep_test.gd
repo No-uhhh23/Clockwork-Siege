@@ -90,6 +90,16 @@ func _init() -> void:
 	print("in another battle before the last one's end is told")
 	var secs := func(t: float) -> void: await create_timer(t).timeout
 	U.start_battle(0, null); await fr(10); begin.call(0, 50); B.stats.wavesCleared = 50; B.victory(); await fr(5); U.start_battle(1, null); await fr(10); begin.call(1, 7)
+	# his last heart lost in the break: closing the game or going to the title in that second does not give all three back
+	U.start_battle(1, null); await fr(5); await secs.call(0.3); B.hearts = 1; begin.call(1, 12); await fr(3); B.snapshot(); B.state = "between"; B.lose_heart(); B.keep_break()
+	var left: Variant = B.run_of(1); ok(left != null and int(left.hearts) == 1, "last heart lost, then closed: kept with %s hearts" % (left.hearts if left else "no battle"))
+	B.snapshot(); left = B.run_of(1); ok(left != null and int(left.hearts) == 1, "and the next wave's save the same: %s" % (left.hearts if left else "no battle"))
+	# the last heart lost in the second he wins: he has won, with one heart, and can still lose the endless waves
+	var Cp: Node = root.get_node("Captain")
+	U.start_battle(1, null); await fr(5); await secs.call(0.5); begin.call(1, 50); B.hearts = 1; B.stats.wavesCleared = 50; Cp.iframe_t = 0.0; Cp.knock_out(); var fell: bool = Cp.mode == "down" and Cp.rescue.last
+	B.victory(); ok(fell and not Cp.rescue.last, "really fallen for the last time: the win lets him rise"); await fr(3); U.clear(); B.continue_free(); await secs.call(2.0)
+	ok(B.hearts == 1 and not B.hearts_out and not B.state in ["breach", "defeat"], "won as he fell: %d hearts, %s" % [B.hearts, B.state]); B.lose_heart(); await secs.call(2.0)
+	ok(B.state in ["breach", "defeat"], "the next fall in the endless waves loses: %s" % B.state); G.to_title(true); await fr(5)
 	B.hearts = 1; B.lose_heart(); G.to_title(true); await fr(3); U.start_battle(0, B.run_of(0)); await fr(3); await secs.call(2.0)
 	ok(B.active and B.map_idx == 0 and not B.state in ["breach", "defeat"] and B.run_of(0) != null, "the last heart fell in realm 2: realm 1's battle goes on (%s)" % B.state)
 	begin.call(0, 50); B.victory(); await fr(3); U.start_battle(1, null); await fr(5); await secs.call(2.0)

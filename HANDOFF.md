@@ -1609,6 +1609,8 @@ look of crystals in the game. try something else". This replaces every mask, bea
   one part as one MultiMesh of soft cards (`shaders/towers/tower_smoke.gdshader`; storm = lightning flickering inside, rise = it climbs and thins out). They hide with the fires while he aims
   from inside. `VP_cloud`, `VP_smokeRing`, the Thunder Drums' base and Kokuen's exhausts use it. Cloud's software renderer, tower filling a 640x360 picture: +7 ms on 23 for a smoking
   tower, nothing for lava; not timed on a real card.
+  `VP_spikeRing` low on a base draws clutches of hooked fangs breaking out of the ground. The yard's pines and cherry trees get needles and ragged edges in `ks_castle_holes.gdshader`
+  (known by their colours; off on lite graphics).
 - **Reinforcement pieces of shrines** (`dress.js`, `tower_dress.gd`): a blade in orbit, and spires round the foot by school: `spire_fire`, `spire_storm`, `spire_void`.
 - **Castle's ward**: `assets/castle/ward.scn` (blade in an iron claw, four heights) from `tools/models/build_boss_shots.js <out> ward` + `tools/models/pack_ward.gd`; asc.scn's old ward pieces are not used.
 - **The former Shard Spire** throws steel: names "Blade Storm", "White Steel", "Black Steel", "Star Blades"; "Abyssal Eye" is "Abyssal Ray" (data/towers.json, vows.json edited by hand: keep them when exporting again).
@@ -2398,6 +2400,8 @@ Noah: leave a level after beating it, move on to the next map, come back and con
 - **A won realm**: `victory()` keeps the battle as its endless waves would begin (`won_run`: `free`), and leaving the victory screen saves it once more with the coins that were still flying (`keep_break`). A defeat drops it; the last-10th-wave rule is as it was.
 - **Restart** = `start_battle(i, null)` after a question (`UI.restart_ask`). The old battle goes only as wave 1 begins, so leaving before that loses nothing.
 - **The castle belongs to all realms**: a battle taken up again has today's castle, as whole in per cent as it was left (`run.gateMax`). A relic that lay in a kept battle and was found elsewhere since is not laid out again.
+- The second between his last heart and the defeat (`Battle.hearts_out`): nothing is saved then, so what was kept before stays (it used to give all three hearts back). Won in that second: he stands
+  on one heart and can still lose the endless waves.
 - Old saves: nothing to convert; realms won before this have no battle to go back to ("Play again"). New Game+, a save without a castle, Boss Run and a co-op guest's copy start with none.
 - Screens: green mark on a realm's wheel, Continue + Restart side by side on its card (a taller card would lie over realm 2), one line on the victory screen. The campaign map also ran off the screen at larger interface sizes (its size stayed 0); fixed.
 - Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before). That pay counts the realm's 50 waves again, though the victory paid them
@@ -2515,7 +2519,7 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 
 ## Play-testing everything (Dec 30, 2026, thread "Play-test everything and fix bugs")
 - `tests/key_monkey.gd`: presses any key and any button with real events over the title, menus, modes and battles (`-- --from=title|dev|1..12 --wave= --lv= --seed= --secs=`),
-  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot; `--forms=bohiya,tetsuhau`: these kinds on every plot) starts the key-and-mouse player in a later realm.
+  every engine error and every place nobody can leave is printed with the last things pressed. `tests/play_campaign.gd -- --realm=9 --wave=14 --lv=45 --waves=3` (`--speed=3`: at 3x; `--fill`: a grown tower on every plot; `--forms=bohiya,tetsuhau`: these kinds on every plot; `--line=bow`: he fights as a gunner with that line's last form) starts the key-and-mouse player in a later realm.
 - **Close-ups** (`Cam.show_spot` with `secs`): the eye went into the castle for about one moment in seven when a new foe or a found weapon stood near it. `_clear_arc` picks the start and the turn that stay clear of
   the castle, towers, hills, boulders and houses for the whole circle, looks over the outer ring, and where a glide would cross the castle it cuts. `tests/closeup_view_test.gd`.
 - **A weapon found in the courtyard** (he is inside the walls when the wave ends): the close-up's circle went through wall, beams and garden trees. `Cam.show_spot` now glides close, past his shoulder, and
@@ -2544,6 +2548,11 @@ Noah: death music, a heart that disappears, someone from the village who drags t
 - **Odd aiming**: `tests/odd_aim_test.gd` holds the trigger of all 80 towers and vows at foes at the tower's foot, near, at the edge, at bare ground, the
   castle, the sky and another tower, with both triggers, the overcharge, foes that vanish, an upgrade, leaving and selling in mid-shot. A foe right under a
   high gun can't be hit; the crosshair says so (`Possess.far`), and wherever it says he can be hit, he is.
+- **A friend's automaton** (co-op, Dec 31): on the other screen he was a plain man, with the squad's own automaton standing beside him. `KsMate.look_of` now names the automaton he drives
+  (`pilot:storm@3|`), `_px` gives it its burning hands and bowstring (an automaton's own moving parts are CapPA's, on his copy only), and `Units.ally` takes the squad's own one off the
+  field while he leads it. A pose is taken only if its length fits the body (automatons have more joints). Not sent: barrels turning, the arrow on the string, the casters' sleeves drawn back.
+  A wrecked automaton is out until the next wave on both sides (message "wreck"; Bus "autoWrecked"). Both pressing E on one barracks or tower at once: the host has it, the guest steps out (`_his_post`).
+  **Co-op version 9**: both PCs need the same build. Test: `T=coop_autos_test tools/net/coop.sh DIR`; picture: port/gate/mate_look.gd.
 - **A friend's thrown axes** (co-op) stayed in his hands on the other screen: `KsMate.pack` now sends where they fly. `tests/coop_axes_test.gd`.
 - **Troops' shots at a foe off its road** (thrown, hunting, clawing) or held by the wall: `KsShots::lead` (C++) aimed at the road, about 3.7 m beside it. Off the
   road it now asks `Combat.lead`, at the wall it aims at the foe itself. All four libraries in bin/ rebuilt (godot-cpp 7d69bf2, api 4.8). `tests/troop_aim_test.gd`.
@@ -2598,7 +2607,7 @@ Read as four guns in all: the pair in his hands and two on steel arms over his s
 - **Sound**: `Sfx.mini_drive(..., four)` lays a second, lower loop under the pair's; `CapSnd` "storm" recoil. Not judged by ear yet.
 - **Cost** (`tests/quad_horde.gd`, 500 foes, cloud, x1): median 15.6 ms against 14.3 for the pair, p95 27.0 against 21.2, with four times the foes felled; x3 no dearer.
 - `Warm.captain` now loads the next form of a ranged line ahead too (before, only blades), so growing into it does not stutter.
-- **Co-op version 8** (`KsCoop.PROTO`): both PCs need the same build.
+- Co-op version (`KsCoop.PROTO`) was 8 with this, 9 since the friend's automatons (below).
 - Tests: `quad_shot.gd` (pictures), `quad_horde.gd` (cost, kills), `quad_save_test.gd` (saves, unlock, swaps, friend, Weapons screen), captain_test 13c (every gun fires,
   hip and aimed), aim_test bow4 (real mouse, x1/x2/x3: all hits, 98-101% of the rate).
 

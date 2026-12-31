@@ -178,6 +178,18 @@ void fragment() {
 				float nl = length(nb); if (nl > 1e-6) NORMAL = nb / nl;   // a sliver seen edge on has no slope: normalizing nothing gave stray black dots
 			}
 		}
+		// the yard's clipped pines and cherry trees: tufts of needles or blossom instead of a smooth green pill, ragged at the edge
+		bool pine = cMe < 0.1 && cRo > 0.885 && cc.g > cc.r * 1.6 && cc.g > cc.b * 1.3 && e < 0.01;
+		if (cFd > 0.0 && (pine || (cMe < 0.1 && cRo > 0.84 && e > 0.04 && e < 0.17 && cc.b > cc.g * 1.2 && cc.r > cc.b * 1.15 && cL > 0.25))) {
+			vec3 q = cP * 13.0, on = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, s1 = normalize(cross(on, vec3(0.31, 0.12, 0.94))), s2 = cross(on, s1);
+			float t = ks_noise3(q), fine = ks_noise3(cP * (pine ? vec3(52.0, 24.0, 52.0) : vec3(38.0))), tuft = t * 0.62 + fine * 0.38;
+			float tx = ks_noise3(q + s1 * 0.45) - t, ty = ks_noise3(q + s2 * 0.45) - t;
+			if (!IN_SHADOW_PASS && dot(NORMAL, normalize(VIEW)) < (tuft - 0.30) * 0.85 * cFd) discard;
+			vec3 nb = on - (s1 * tx + s2 * ty) * 2.0 * cFd;
+			NORMAL = normalize((VIEW_MATRIX * vec4(nb, 0.0)).xyz);
+			cc *= mix(pine ? 0.3 : 0.62, 1.5, smoothstep(0.22, 0.75, tuft)); if (pine) cc = mix(cc, vec3(cL), 0.22) * mix(vec3(1.15, 0.78, 0.7), vec3(1.9, 1.0, 0.55), smoothstep(0.42, 0.8, tuft));   // new needles are yellower
+			alb = mix(alb, cc, cFd); ksCR = 0.95;
+		}
 		if (cK > 0) alb = mix(alb, max(cc, vec3(0.0)), cFd);
 	}
 	if (!(dot(NORMAL, NORMAL) > 0.25)) NORMAL = vec3(0.0, 0.0, 1.0);   // (or not a number)

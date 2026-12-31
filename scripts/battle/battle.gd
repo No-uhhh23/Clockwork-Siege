@@ -541,6 +541,7 @@ func victory() -> void:
 	if attract:
 		Bus.emit("attractEnd"); return
 	won_at = wave
+	if hearts_out: hearts_out = false; hearts = maxi(1, hearts)   # won in the second he fell for the last time: he stands on his last heart
 	_sys_call("Loot", "bank_all")
 	var first := true
 	var sv := FoeMath.sys("Save")
@@ -633,7 +634,7 @@ func lose_heart() -> void:
 		hearts_out = true
 		var mine := nth
 		get_tree().create_timer(1.6).timeout.connect(func():
-			if nth == mine and active and state != "victory": defeat({"hearts": true}))
+			if nth == mine and active and hearts_out and state != "victory": defeat({"hearts": true}))
 
 ## A heart warden broken: a lost heart comes back (Bus 'heartRegained'); with all three full it is gold (Loot's part).
 func regain_heart() -> bool:
@@ -688,7 +689,7 @@ func on_leak(e: Foe) -> void:
 ## SAVE.run (v4) for resuming the map at the start of the current wave.
 func snapshot() -> void:
 	if KsNet.co and KsNet.co.in_it: return   # (his save keeps his own battle)
-	if state == "victory" or state == "defeat" or attract: return
+	if state == "victory" or state == "defeat" or attract or hearts_out: return   # (his last heart is gone and defeat is a second away: what was kept before stays)
 	var run := run_now()
 	var sv := FoeMath.sys("Save")
 	if sv and sv.get("data") is Dictionary:
@@ -724,7 +725,7 @@ func won_run() -> Dictionary:
 ## left in the break after a won wave, or from the victory screen: that wave, what was built since and what still lay on the field are kept (the save of a wave under way is
 ## the one made as it began, and only that)
 func keep_break() -> void:
-	if not active or attract or not (state in ["between", "victory"]) or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
+	if not active or attract or hearts_out or not (state in ["between", "victory"]) or wave < 1 or KsNet.rival or (KsNet.co and KsNet.co.in_it): return
 	var sv := FoeMath.sys("Save")
 	var G := FoeMath.sys("Game")
 	if sv == null or not is_same(sv.get("data"), _save) or (G and G.dev.on): return   # (another save was read in, or this one erased, while he stood here)

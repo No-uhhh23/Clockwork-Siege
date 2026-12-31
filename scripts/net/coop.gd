@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 8                # raise it when the messages or the captain's joints change: two different games must not meet
+const PROTO := 9                # raise it when the messages or the captain's joints change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
@@ -86,6 +86,7 @@ func _ready() -> void:
 	if err != OK: lobby_said.emit.call_deferred("The connection could not be opened (%s)." % error_string(err), true); return
 	_offs.append(Bus.on("foeSpawn", func(e = null, _b = null, _c = null): if live and not guest: _born(e)))
 	_offs.append(Bus.on("foeDeath", func(e = null, s = null, _c = null): if not guest: _died(e, s)))
+	_offs.append(Bus.on("autoWrecked", func(t = null, _b = null, _c = null): if live: link.say("wreck", World.plots.find(t.plot))))
 	_offs.append(Bus.on("waveStart", func(w = null, wd = null, _c = null): if live and not guest: _flush(); link.say("wave", [w, wd])))
 	_offs.append(Bus.on("prep", func(w = null, nw = null, _c = null): if live and not guest: _flush(); link.say("prep", [w, nw])))
 	_offs.append(Bus.on("victory", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("victory", i)))
@@ -254,6 +255,9 @@ func _his_post(n: int) -> void:
 	if mate.post is Tower and is_instance_valid(mate.post): mate.post.guest_in = false
 	mate.post = Keep if n == -2 else World.plots[n].tower if n >= 0 and n < World.plots.size() else null
 	if mate.post is Tower and not guest: mate.post.guest_in = true
+	if guest and mate.post is Tower and Possess.active == mate.post and not Possess.remote:   # both pressed E at once: the host has it
+		Possess.exit("foot"); Hud.tell("Your ally is in there")
+	Units.ally = mate if mate.post is Tower and mate.post.branch == "A" else null
 
 ## the two are no longer in one battle (the line may still be up)
 func _part() -> void:
@@ -400,6 +404,7 @@ func _fits(what: String, d: Variant) -> bool:
 		"hits": return d is Array and d.all(func(h): return h is Array and h.size() == 8 and h[0] is int and _num(h[1]) and h[1] >= 0.0 and h[2] is String and _num(h[3]) and _num(h[4]) and (h[5] == null or h[5] is Vector3 and h[5].is_finite()) and h[6] is bool and h[7] is int)
 		"shove": return d is Array and d.size() == 3 and d[0] is String and d[1] is int and _num(d[2])
 		"who": return d is Array and d.all(func(u): return u is int)
+		"wreck": return d is int and d >= 0 and d < World.plots.size()
 		"look": return d is String and d.count("|") == 1
 		"ask":
 			if not (d is Array and d.size() == 2 and d[0] is String and d[1] is Array): return false
@@ -414,7 +419,7 @@ func _fits(what: String, d: Variant) -> bool:
 	return true
 
 func _on_said(what: String, d: Variant) -> void:
-	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look"]): return
+	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look", "wreck"]): return
 	if not guest and what in FOR_GUEST: return
 	match what:
 		"hello":   # host: a second captain knocks
@@ -444,6 +449,11 @@ func _on_said(what: String, d: Variant) -> void:
 		"pause": paused_him = bool(d)
 		"post": if d is int: _his_post(d)
 		"look": mate.set_look(str(d), Game.scene)
+		"wreck":   # the automaton he drove is wrecked: here too it is out until the next wave
+			var t: Variant = World.plots[d].tower
+			if t != null and t.branch == "A" and Possess.active != t:
+				t.auto_dead = true; t.auto_hp = null
+				if t.cap_unit and not t.cap_unit.dead: t.cap_unit.die()
 		"hits":
 			for h in d:
 				var e: Variant = _foe(h[0])

@@ -24,8 +24,8 @@ func _init() -> void:
 		for i in 90: await process_frame
 		C._take(); C.x = 16.0 if who == me else 22.0; C.z = 26.0 if who == me else 30.0; C.cam_yaw = 0.9
 		for i in 60: await process_frame
+		var h: int = B.hearts   # (before the other may fall)
 		_mark("r1" + who); await _wait("r1" + who)
-		var h: int = B.hearts
 		if who == me:
 			C.iframe_t = 0.0; C.knock_out(); ok(C.rescue.on, "falls")
 			while C.mode == "down": await process_frame
@@ -44,4 +44,19 @@ func _init() -> void:
 			ok(not N.mate.help.visible, "helper gone"); ok((C.rescue == null or not C.rescue.on) and C.mode != "down", "own picture untouched")
 			ok(B.hearts == h - 1, "one heart for both (%d)" % B.hearts)
 		_mark("r2" + who); await _wait("r2" + who)
+	# the guest falls for the last time and the host wins in that second: both have won, and the guest rises again
+	if me == "host": B.hearts = 1
+	while B.hearts != 1: await process_frame
+	_mark("one"); await _wait("one")
+	if me == "join":
+		C.iframe_t = 0.0; C.knock_out(); ok(C.mode == "down" and C.rescue.last, "falls for the last time"); _mark("last")
+		while B.state != "victory": await process_frame
+		var t0 := Time.get_ticks_msec()
+		while C.mode == "down" and Time.get_ticks_msec() - t0 < 15000: await process_frame
+		ok(C.mode != "down" and C.alive(), "the host won: he is up again (%s)" % C.mode)
+	else:
+		await _wait("last")
+		while not B.hearts_out: await process_frame
+		B.victory(); ok(B.hearts == 1 and not B.hearts_out, "won on one heart")
+	_mark("won"); await _wait("won")
 	print("COOP %s %s" % ["PASS" if fails == 0 else "FAIL", me]); _mark("over"); await _wait("over"); quit(fails)

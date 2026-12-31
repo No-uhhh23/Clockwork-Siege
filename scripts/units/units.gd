@@ -582,7 +582,8 @@ func update_tower(t: Variant, dt: float) -> void:
 			var rx: float = t.rally.x if t.rally else t.x; var rz: float = t.rally.z if t.rally else t.z
 			if E.find(rx, rz, float(R.range), "first", {"detect": st.get("detect", false)}): volley = true; S.volley_cd = 1.0 / float(R.rate)
 	var cu: Unit = t.cap_unit
-	var cap_in: bool = cu != null and _captain_unit() == cu
+	var al: KsMate = ally if ally and ally.post == t else null
+	var cap_in: bool = cu != null and (al != null or _captain_unit() == cu)
 	t.lead_mul = LEAD_CMD if (C and KsU.g(C, &"cmd") == t) else (LEAD_MUL if cu and not cu.dead and not cap_in else 1.0)
 	var cap_free: bool = cu != null and not cap_in
 	if led(t): S.fy = C.yaw if is_nan(S.fy) else KsU.ang_approach(S.fy, C.yaw, dt * 1.7)
@@ -625,7 +626,8 @@ func update_tower(t: Variant, dt: float) -> void:
 				u.lunge_t = 0.5
 			else: S.sun_t = 0.5
 	if cu:
-		if cap_in: cu.x = C.x; cu.z = C.z; cu.y = C.y; cu.yaw = C.yaw; cu.release_all()
+		if al: cu.x = al.x; cu.z = al.z; cu.y = al.y; cu.release_all()
+		elif cap_in: cu.x = C.x; cu.z = C.z; cu.y = C.y; cu.yaw = C.yaw; cu.release_all()
 		else:
 			var px := cu.x; var pz := cu.z; var dd := cu.dead
 			if _q_volley: _q_volley = false; _squad(t)   # (the volley is the warriors')
@@ -1176,6 +1178,7 @@ static func _e_out(t: float) -> float: return 1.0 - pow(1.0 - t, 3)
 static func _e_io(t: float) -> float: t = clampf(t, 0, 1); return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
 
 var native_draw := true
+var ally: KsMate = null       # co-op: the friend, while he drives a squad's automaton (his own body is drawn by KsMate)
 var draw_t := -1.0           # a test's own clock for the gait (seconds)
 var _draw_nat: Object = null
 
@@ -1199,6 +1202,7 @@ func _see_captain(cam: Camera3D) -> void:
 func render() -> void:
 	for k in _kinds: if _kinds[k]: _kinds[k].begin()
 	if list.is_empty() and _kinds.is_empty(): return
+	var L: Array = list if ally == null else list.filter(func(q): return not (q.cap and q.tower == ally.post))
 	var cam := get_viewport().get_camera_3d() if get_viewport() else null
 	_see_captain(cam)
 	var V := KsHordeMesh.View.new(cam)
@@ -1211,10 +1215,10 @@ func render() -> void:
 	var sword_sc := float(ty("sword").scale) * 2.0
 	if native_on and native_draw and _nat:   # the same loop in C++ (KsFoeStep.render_units): mirror any change
 		if _draw_nat == null: _draw_nat = ClassDB.instantiate(&"KsFoeStep")
-		_draw_nat.render_units(list, _kinds, V, lod_k, cam != null, held, now, cu, sword_sc, gait, self)
+		_draw_nat.render_units(L, _kinds, V, lod_k, cam != null, held, now, cu, sword_sc, gait, self)
 		for k in _kinds: if _kinds[k]: _kinds[k].flush()
 		return
-	for u: Unit in list:
+	for u: Unit in L:
 		if u.dead and u.death_t <= 0: continue
 		if cu == u and _led(u): continue
 		var H := _kind(u.type)
