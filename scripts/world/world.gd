@@ -1222,13 +1222,13 @@ func on_look(L: Dictionary) -> void:
 	thin(L.flora, L.far)
 
 ## quality tiers: draw only a share of the grass and the far woods (V6.2 Perf.applyWorld: flora / far per tier); where the
-## meadow grows, only 0.3 of the old grass tufts (batch 46). The exported points are already in V6.2's shuffled order.
+## meadow grows, only 0.3 of the old grass tufts (batch 46). Houses and huts always stay (a realm has a handful, and their terraces were left standing empty). The exported points are already in V6.2's shuffled order.
 var _thin_k := Vector2(1, 1)
 func thin(flora_k: float, far_k: float) -> void:
 	_thin_k = Vector2(flora_k, far_k)
 	var tuft := lerpf(1.0, 0.3, clampf(meadow.n_on / 7000.0, 0.0, 1.0)) if meadow else 1.0   # (7000: the medium tier's meadow)
 	for p in props:
 		var mm: MultiMesh = p.mm.multimesh
-		var k := far_k if p.far else (flora_k * (tuft if p.type == "grass" else 1.0) if p.type in ["grass", "fern"] else 1.0)
+		var k := 1.0 if p.type in ["house", "hut"] else far_k if p.far else (flora_k * (tuft if p.type == "grass" else 1.0) if p.type in ["grass", "fern"] else 1.0)
 		var n := maxi(1, int(round(mm.instance_count * k))) if k < 1.0 else -1
 		if mm.visible_instance_count != n: mm.visible_instance_count = n
