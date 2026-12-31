@@ -16,10 +16,11 @@ const EVERY := 5          # waves 4, 9, 14 ...: the one before a warlord's (19 a
 const FIRST := 9          # in the first realm
 const WARN := 3.0         # s between the horn and the first of them
 const HOLD := 65.0        # s of his own killing power that one swarm's life is worth, at k = 1
-const MOST := 420         # foes on the field, about: past that they grow stronger instead of more
-const N := [70, 260]      # one swarm
+const MOST := 560         # foes on the field, about
+const N := [150, 480, 12.0]   # one swarm: in wave 9, and from wave 40 on; a realm further counts as so many waves. His power sets their life, never their number
+const AS := 0.55          # they are worth (gold, XP, blows at the wall) what so big a part of them was before Dec 31, when Noah asked for more: the rest is only number
 const SPEED := 5.2        # m/s
-const WINDOW := 4.5       # s from its first foe to its last
+const WINDOW := 5.0       # s from its first foe to its last
 const FRONTS := 3         # how often more may follow when the front melts
 const NEAR := 12.0        # m from the outer wall: they are "at the gates"
 const OD_SOFT := 2.5     # so much more harm the swarm takes, from all he has, while an overdrive runs: that is what breaks it
@@ -185,7 +186,7 @@ func _fronts() -> Array:   # the side he stands on, and more as it grows
 		near[i] = INF
 		for p in Battle.gate_routes[int(i) % Battle.gate_routes.size()]: near[i] = minf(near[i], Battle.paths[int(p)].nearest(Captain.x, Captain.z).d)
 	if front == 0: g.sort_custom(func(a, b): return near[a] < near[b])
-	return g.slice(0, clampi(1 + int(k * (0.8 + 0.5 * front)), 1, 3))
+	return g.slice(0, clampi((1 if Battle.wave + Battle.map_idx * N[2] < 14 else 2) + int(k * 0.5 * front), 1, 3))   # (from two sides once he has seen the first)
 
 ## the quick ground beasts he has met, the biggest first
 func _beasts() -> Array:
@@ -198,17 +199,18 @@ func _send(gates: Array) -> int:
 	var mi: int = Battle.map_idx; var w: int = Battle.wave; var wd: Dictionary = Battle.wave_data; var hpm := float(wd.get("hp_mul", 1.0))
 	var pool: float = power() * HOLD * k * (0.155 if _green() else 1.0) * (1.0 + 0.3 * front)
 	var lk: float = Waves.lean_k()
-	var most := clampi(MOST - Enemies.list.size(), 60, N[1])
-	# quick ground beasts he has met: the biggest kinds of which the swarm still is a swarm
+	var most := clampi(MOST - Enemies.list.size(), 90, N[1])
+	var n := mini(most, roundi(lerpf(N[0], N[1], clampf((w + mi * N[2] - 9.0) / 31.0, 0.0, 1.0))))
+	if front: n = roundi(n * 0.7)
+	# quick ground beasts he has met: the biggest kinds of which so many still are no more than he can be asked to kill
 	var L: Array = _beasts(); if L.is_empty(): return 0
-	var fit := L.filter(func(d): return d.totalHp * hpm * most * 0.8 <= pool)
+	var fit := L.filter(func(d): return d.totalHp * hpm * n * 0.45 <= pool)
 	var picks: Array = (fit if fit.size() else L.slice(-1)).slice(0, 3)
 	var mean := 0.0
 	for d in picks: mean += float(d.totalHp) * hpm / picks.size()
-	var n := clampi(roundi(pool / mean), int(N[0] * (0.6 if w < 12 and mi == 0 else 1.0)), mini(most, 150) if _green() else most)
-	var hp_k := clampf(pool / (n * mean), 0.4, 12.0)
+	var hp_k := clampf(pool / (n * mean), 0.25, 12.0)
 	var out := 0
-	n = maxi(20, roundi(n * lk)); hp_k /= lk
+	n = maxi(20, roundi(n * lk)); hp_k /= lk; lk /= AS
 	var per := maxi(1, roundi(n / float(gates.size() * picks.size())))
 	for g in gates.size():
 		for q in picks.size():
@@ -232,7 +234,7 @@ func _leaders(d: Dictionary, n: int, gate: int, t: float, sw: bool) -> int:
 ## while an overdrive runs the swarm breaks under everything he has
 func _soften() -> void:
 	var run: bool = up and (Possess.od_t > 0.0 or Battle.total_time < od_friend or (_green() and _soft.size() > 0));   # (the first ones never get over it)
-	var k_od := OD_SOFT_1 if _green() else OD_SOFT
+	var k_od := OD_SOFT_1 if _green() else OD_SOFT * (1.6 if Battle.map_idx == 0 and Battle.wave < 30 else 1.0)
 	if run:
 		for e: Foe in Enemies.list: if e.swarm and not _soft.has(e): _soft[e] = true; e.dmg_taken_mul *= k_od
 	elif _soft.size():

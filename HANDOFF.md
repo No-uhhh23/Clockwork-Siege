@@ -2074,8 +2074,11 @@ A sweep for words in `data/*.json` that no script reads, and for calls to system
 Noah: "I played for almost an hour and never felt like I was really in danger ... it doesn't mean the castle needs to be broken in more ... swarms that almost overwhelm you
 and make you pull out the best tower's overcharge". Measured before: in whole waves 22-24 and 32-34 the captain lost 0-2% of his health, because foes walk past him.
 - `scripts/game/swarm.gd` (`Game.swarm`, stepped by `Battle.step`: `pre()` before the foes, `step()` after). All numbers are constants at its top.
-- **The swarm**: waves 9, 14, 22, 29, 34, 39, 44, 49 of realm 1, from wave 4 in later realms (`at()`; never with a boss, mid-boss, Dread, giant). Mid-wave horn, then 70-260 quick
-  beasts in 4.5 s. Size = what he really kills a second (`power()`: best 6 s without overdrive, or his towers' dps) x HOLD x `k`. If the first front melts far out, up to two more come.
+- **Bigger since Dec 31** (Noah: "it feels like enemies don't swarm in as big of numbers as they could"): 150 in wave 9 rising to 480 from wave 40 (`N`; a realm counts as 12 waves), about 560 on the field
+  (`MOST`), from two sides once he has seen the first. His power sets their life (`hp_k`), never their number, and each is worth `AS` of what it was (gold, XP, blows at the wall, by `lk`), so the
+  danger stays as measured below. Lean hordes (weak machines) still halve the number.
+- **The swarm**: waves 9, 14, 22, 29, 34, 39, 44, 49 of realm 1, from wave 4 in later realms (`at()`; never with a boss, mid-boss, Dread, giant). Mid-wave horn, then quick
+  beasts in 5 s. Size = what he really kills a second (`power()`: best 6 s without overdrive, or his towers' dps) x HOLD x `k`. If the first front melts far out, up to two more come.
   `k` learns from each one (`_broken`) and is saved with the run (`run.swarm`). First swarms (`_green()`: realm 1 below wave 20, others below 10) are half as strong.
 - **Fair**: the strongest tower's overdrive is filled to 70 and the wave has a use of it; that tower glows and pings. `spare()`: past 32% of the castle (15% for the first ones) their blows weaken,
   so one swarm alone does not end a run. Half of what they broke is mended, and it pays 25% of the last wave's gold. The siege director leaves their harm and depth out of its count.
