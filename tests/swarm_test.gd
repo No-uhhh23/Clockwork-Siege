@@ -42,7 +42,7 @@ func _init() -> void:
 		await process_frame
 		if B.active and not B.attract and C.ctl: break
 	if out != "": RenderingServer.render_loop_enabled = false; root.size = Vector2i(1280, 720)
-	G.dares.on = false; G.omens.on = false; G.gold_ram.on = false; seed(11)
+	G.dares.on = false; G.gold_ram.on = false; seed(11)
 	for ev in ["swarm", "swarmBroken", "hunters"]: bus.on(ev, func(a = null, _b = null, _c = null): told[ev] = told.get(ev, 0) + 1; told[ev + "_n"] = a)
 	ok(range(1, 51).filter(func(w): return Sw.at(0, w)) == [9, 14, 22, 29, 34, 39, 44, 49], "its waves in the first realm")
 	ok(not W.siege.is_surge(map - 1, 9) and W.siege.is_surge(map - 1, 3), "a swarm's wave is not a surge as well")

@@ -2095,18 +2095,12 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
   Single seeds vary a lot; `k` evens it out over a run. Shots lead a running hunter (`drift()`, Combat.lead). Troops' archers (C++ lead) still miss foes off the road.
 - Tests: `tests/swarm_test.gd` (SWARM PASS; `--out=DIR` pictures).
 
-## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
-In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take one of two cards that change how the next two waves are fought, for more gold; "Not now" changes nothing.
-- `scripts/game/omens.gd` (`KsOmens`, `Game.omens`): `OMENS` holds the five; add one with a line there. The omen travels inside the wave (`next_wave.omen`), so co-op needs nothing more than the wave itself: the host
-  chooses, both read it at `waveStart` into `KsOmenNow` (tower rate, gold, blows on the castle) and `Armory.boons.dmg` (his own blows). `KsOmenNow` stands apart because Tower is compiled before the autoloads.
-- The cards wait until a title ("Wave held", "The castle ascends") has gone (`Hud.banner_up`), except in the last 1.2 s of an auto-skipped break.
-- "Few but Mighty" lowers each foe's `lk`, so gold, experience and blows on the castle add up as before. Warlords, brutes and giants are left as they are.
-- Saved in a run (`run.omen` = [id, last wave]). Never dealt to bots, tests without `ask`, or in Rival Castles and Boss Run. While it holds, its symbol stands beside the wave number.
-- Balance, realm 2, waves 16-18, siege 2, 10 seeds each (battles held, mean lowest castle, gold of waves 17 and 18; one card's result swings a lot between seeds):
-  none 8, 14 to 29 %, 1340; Forced March 9, 28 %, 1935; Few but Mighty 7, 14 %, 1430; Lone Blade 8, 18 %, 1540; Hour of Towers 9, 49 %, 1100 (safe, so foes
-  pay 40 % less); Paper Walls 7, 20 %, 1920. Again: `tests/captain_campaign.gd -- --realm=2 --waves=18 --wave=16 --siege=2 --clv=14 --wlv=6 --gu=3 --gr=1 --seed=N --omen=0..4`, line OMEN.
-- `ask` on Game.feats, dares, gold_ram and omens lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of the four).
-- Tests: `tests/omens_test.gd` (`--out=` pictures), `T=coop_omens_test tools/net/coop_menu.sh DIR`, balance: `tests/captain_campaign.gd --omen=0..4`.
+## Omens: removed (Dec 31, 2026, Noah: "i dont like the bad omen decisions. get rid of those")
+The two cards in the break before waves 7, 17, 27 ... and all they did are gone (Dec 24 to 31; last on godot at f315da8a). Don't bring back choices between waves that make the next ones worse.
+- An old save with `run.omen` still loads: the key is ignored and the wave is an ordinary one. Test: `tests/old_omen_save_test.gd`.
+- What was `KsOmenNow` is now `KsTrialNow` (`scripts/net/trial_now.gd`): only a Trial's rule uses it (tower rate, gold, blows on the castle).
+- Co-op version (`KsCoop.PROTO`) is 6: both PCs need the same build.
+- `ask` on Game.feats, dares and gold_ram lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of them).
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
@@ -2145,7 +2139,6 @@ Pictures: project files port/world2/menus/.
 - **Up again after a fall:** `Captain.respawn` uses `out_spot` (as `pop_out` does): 9 m out from the wall, clear of towers; right at the wall the eye had to stand over his hat. Towers that can ascend to TITAN form within 15 s of the first share one line (`hud_events`, `godReady`). Test: `tests/up_again_test.gd`.
 - **The red edge tells how hard a blow was** (`vitals.gd`, `force`): a scratch a fifth, a tenth of his life within half a second the whole, at least 0.7 when he is low. It was always the whole, so in a late crowd the screen was red at 99% health. The castle's orange edge follows the same rule. Test: `tests/red_edge_test.gd`.
 - **Save & Quit in a break** (or closing the window) keeps the wave just won: `Battle.keep_break` saves the run with that wave, the towers built since, coins at half as the villagers bring them, upgrades taken, relics still out (`run.relics`, laid before the gate again) and owed upgrades (`run.owed`) and an open castle question (`run.ask`, `UI.asking`, asked again). A battle only ever saves into the save it began with (`Battle._save`: import and reset in the pause menu replace it). Before, he went back to the save made as the won wave began, and the castle upgrades of that wave could be won twice. Leaving in a wave still goes back to its start. Test: `tests/break_save_test.gd`.
-- **Omens after Save & Quit**: a run taken up again in the break sends no "prep", so no omen was offered before that wave. `KsOmens` now looks for itself at "battleStart"; a refused omen is remembered in the saved run (`run.omen = ["", wave]`) and not offered twice.
 - **No red after a close-up** (`Hud`, the "cine" loop): bringing the HUD back after a new foe's close-up also faded in the hit flash (`vitals.flash`), so the screen went fully red as if he had been hit. It is left out of that loop now; anything else under `Hud.root` that keeps its own alpha must be too. Test: `tests/after_closeup_test.gd`.
 - **What a card changed**: the note after a castle card gives the castle panel's own percents before and after ("Gold +34% → +37%" for a card that says 3%; it used to say +2%, the rise relative to all you had). `Castle.stat_rows`, `pct_step`. The panel's Gold line now holds the tithe and gold cards too. A card's tag is left out when it equals its text. Tests: `tests/card_says_test.gd`, `tests/work_cards_test.gd`.
 - **Motes** (`FX.add`, assets/fx/mote.png, Dec 24): one near the eye was a flat pale diamond a hand wide. The picture now has a bright heart and thin points, and the shader keeps a mote under 0.12 of
@@ -2350,7 +2343,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Every realm he has won keeps one short battle with a rule of its own (`KsTrial.TRIALS` in scripts/net/trial.gd): six waves, a warlord in the last, a lent weapon,
   about 4 to 6 minutes. Opened from the realm's card on the campaign map (`KsCampaign._trial`); a first win pays a Weapon Upgrade (`PAY`, three for the last realm).
 - It extends KsRival like Boss Run: the campaign's save is laid aside, only `SAVE.trials[id] {won, time}` and the pay come back. Everybody brings captain level 15, the
-  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds in it. `KsOmenNow` holds its towers' rate, gold and wall.
+  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds in it. `KsTrialNow` holds its towers' rate, gold and wall.
 - `hard` in a rule is the life of all its foes: it is what makes the twelve fair. After changes to towers, waves or weapons replay them:
   `godot --headless --fixed-fps 60 --path . --script tests/trial_test.gd -- --trial=1..12 --seed=1 [--check]` (`--check` also proves record, pay and save).
   The test captain is a middling one: he wins 1, 2, 3, 5, 6, 7, 8, 11 and about every second time 4, 9, 10, 12. Pictures: tests/trial_shots.gd.

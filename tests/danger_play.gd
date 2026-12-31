@@ -30,7 +30,7 @@ func _init() -> void:
 	C.player_input = false; C.set_process(false); A.sync(); C.refresh_stats(); C.hp = C.hp_max; C.x = 0.0; C.z = 16.0
 	if o.has("out"):   # he stands on a road that far from the wall
 		var p: GamePath = B.paths[0]; var q := p.at(p.L - float(o.out), 3.0, GamePath.Out.new()); C.x = q.x; C.z = q.z
-	G.dares.on = false; G.omens.on = false; G.gold_ram.on = false; G.swarm.on = o.get("swarm", "1") != "0"; G.swarm.k = float(o.get("k", "1")); G.swarm.hunt_on = not o.has("nohunt")
+	G.dares.on = false; G.gold_ram.on = false; G.swarm.on = o.get("swarm", "1") != "0"; G.swarm.k = float(o.get("k", "1")); G.swarm.hunt_on = not o.has("nohunt")
 	# the towers a player has by then: tier 2 from wave 10, tier 3 from 20
 	var tier := 3 if w0 >= 20 else 2 if w0 >= 10 else 1
 	var forms := T.keys().filter(func(k): return T[k] is Dictionary and int(T[k].get("tier", 0)) == tier and T[k].get("br", "") != "A" and P.form_path(k).size() == tier and T.has(P.form_path(k)[0]))
