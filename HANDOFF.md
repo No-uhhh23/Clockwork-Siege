@@ -1702,7 +1702,8 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
 - The record: 7-8 ms of work a frame on average, but 10-22% of frames over 12.5 ms with 200-500 foes; worst were the waves with w % 5 == 4 (the big swarm, `Swarm.EVERY`)
   and the ones with 75-135 shots in the air (the Rocket Troopers' overcharge is an arrow storm). `tests/smooth_play.gd` rebuilds that field:
   `--towers=ippatsu,kokuu,ryuga,... --enh=23 --line=sling --drive=2 --waves=49 --realms=4 --warm` (`--drive=N`: he sits in the tower on plot N, overcharging).
-  Cloud, old and new side by side, wave 49 driving the Rocket Troopers: p95 17.6 -> 12.8 ms, frames over 12.5 ms 335 -> 87 of 1500.
+  Cloud, old and new side by side, wave 49 driving the Rocket Troopers: p95 17.6 -> 12.8 ms, frames over 12.5 ms 335 -> 87 of 1500. Runs differ a lot: a second pair gave 13.7 -> 13.4 and 160 -> 126,
+  the critic's two (a lighter field) 9.7 / 7.9 -> 7.4 / 6.4. At x3 no clear gain. Not yet timed on his PC.
 - **Every squad thinks in C++, however it is led** (`KsTroops.think`): leading a squad, rallying it, an overcharge in ANY barracks tower or a royal order used to
   send all 85 troops of the field back to GDScript (3-10 ms a frame). `Units._squad_nat` now passes whom the squad follows. `_think` stays the reference;
   `tests/troops_lead_test.gd` compares every field of every warrior, five ways of being led. A magus, railgunner or automaton with no foe in reach no longer goes through GDScript either.
