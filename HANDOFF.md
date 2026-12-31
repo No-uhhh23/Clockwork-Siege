@@ -2632,3 +2632,12 @@ right fist was a second left one.
 - **Casters** (Tempest, fire, spirit, void) have their own open hand, `T.cupHand`: jointed fingers with bent plates, a domed back, a round cuff, cupped about the ball. `CapPA._cup` turns both, one the
   mirror of the other: palms up at rest, palm forward in the throw; aimed they stay low, or they hide the foe (`tests/pilot_view.gd`). The ball's place, `CapPA.BALL`, must equal `T.BALL`.
   After rebuilding the squads' casters rerun `tools/models/hand_balls.gd`.
+
+## Terraces under houses and ruins (Noah, Dec 31, 2026: "make sure these abandoned buildings have foundations that make sense")
+- They stood on one box of fixed depth: on a slope about 400 of 975 hung in the air. Now each stands on a dry-stone terrace cut to its own hill: `scripts/world/footing.gd`
+  (KsFooting: sizes, `fit`, `block`), one mesh a kind (`tools/world/scenery.gd _bases` -> assets/world/props/base), `shaders/world/ks_footing.gdshader` pulls the four corners down
+  to the land by the instance's custom data and draws the stones. The house meshes keep only their floor.
+- A placed building in world.json is `[x, y, z, turn, scale, d0..d3]` (d = depth of the terrace's corners). `tools/world/site_buildings.gd` writes them: it turns a building's long
+  side along the hill, moves it a few metres where that helps (never nearer to a road, water, plot or rock, off the trees that grew through its walls) and leaves out the 47 of 975 that no terrace under 2.3 m could carry or that stood
+  in each other. It measures the land as DRAWN (beyond 220 m that is coarser than `height()`). Run it from the V6.2 places (git history) if the land changes. `COUNTRY` ruins are fitted at load.
+- Solid with their terraces (KsSolids). Shadows come from the plain 18-triangle mesh. Test: `tests/footing_test.gd` (all realms, ~15 s).
