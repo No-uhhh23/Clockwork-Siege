@@ -680,7 +680,7 @@ func _loop(file: String) -> AudioStreamWAV:
 
 func _rip_update() -> void:
 	for v in _rip.duplicate():
-		if Engine.get_process_frames() & 3 and v.p[0].playing: continue   # (one that sounds: one frame in four, with KsAu.set_vol's small steps)
+		if not KsAu.small_now and v.p[0].playing: continue   # (one that sounds: every 50 ms, with KsAu.set_vol's small steps)
 		if v.fade >= 0.0:   # closing: fade out, then free
 			var k: float = clampf(1.0 - (_now - v.fade_t) / maxf(0.01, v.fade), 0.0, 1.0)
 			for p in v.p: KsAu.set_vol(p, KsAu.db(v.vol * k * float(p.get_meta("w", 0.0))))

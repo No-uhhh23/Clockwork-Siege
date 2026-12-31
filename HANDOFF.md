@@ -1707,7 +1707,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   send all 85 troops of the field back to GDScript (3-10 ms a frame). `Units._squad_nat` now passes whom the squad follows. `_think` stays the reference;
   `tests/troops_lead_test.gd` compares every field of every warrior, five ways of being led. A magus, railgunner or automaton with no foe in reach no longer goes through GDScript either.
 - **Chain lightning strikes when the arc arrives** (`Combat._hops`, 0.03 s a foe, as it was always drawn): six kills in one step were 5 ms. `KsU.spread` off = all at once.
-- **Sound**: a frame that changes a volume or bus may wait for one whole mix (9-20 ms in the cloud). `KsAu.set_vol` / `set_bus` let small changes through one frame in four.
+- **Sound**: a frame that changes a volume or bus may wait for one whole mix (9-20 ms in the cloud). `KsAu.set_vol` / `set_bus` let small changes through once every 50 ms.
 - **Single hitches**: an evolving barracks read its new automaton (`acap_*`) from disk on the main thread; the castle its next wall, cannon, banners, gold. `KsWarm._auto` / `castle` fetch them ahead.
   Check: strace the main thread for `openat` after the battle is ready. `KsData.late` lists models read too late.
 - The rest of that evening (realm 5): single frames of 147, 165 and 186 ms in waves 10, 15 and 16, all work inside one frame while towers were evolving; that fits the automatons read
