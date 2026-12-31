@@ -32,6 +32,10 @@ func _init() -> void:
 	for i in 200: now += 16600; L.add(5.0, 16.6, 100, now)
 	G.speed = 1; now += 16600; L.add(5.0, 16.6, 100, now)
 	ok(rows(P).size() == 2 and rows(P)[1].speed == 2, "a new speed starts a new line"); L.close()
+	var m0: int = B.map_idx; B.map_idx = m0 + 3
+	for i in 200: now += 16600; L.add(5.0, 16.6, 100, now)
+	B.map_idx = m0; now += 16600; L.add(5.0, 16.6, 100, now)
+	ok(rows(P).size() == 3 and rows(P)[2].map == m0 + 3 and rows(P)[2].frames == 200, "another realm on the same wave: a new line, each with its own map"); L.close()
 	var u := Time.get_ticks_usec(); for i in 20000: now += 16600; L.add(5.0, 16.6, 400, now)
 	var each := (Time.get_ticks_usec() - u) / 20000.0; u = Time.get_ticks_usec(); L.close(); var shut := (Time.get_ticks_usec() - u) / 1000.0
 	print("COST %.2f us a frame, %.2f ms at a wave's end" % [each, shut]); ok(each < 30.0 and shut < 5.0, "cost")

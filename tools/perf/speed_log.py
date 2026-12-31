@@ -2,7 +2,12 @@
 """speed_log.py FILE: the game's own record of real battles (scripts/ui/speed_log.gd), one line a wave, then frame work by number of foes.
 On Noah's PC: %APPDATA%\\Godot\\app_userdata\\Clockwork Siege\\speed_log.jsonl"""
 import json, sys
-rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+rows, broken = [], 0
+for l in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    try:
+        r = json.loads(l); r["work"], r["by_foes"]; rows.append(r)
+    except (ValueError, KeyError, TypeError): broken += bool(l.strip())
+if broken: print(broken, "damaged lines skipped")
 print("when                 map wave x  foes avg/max  work avg/mid/p95/max  >12.5   gap avg/p95   card avg  gfx     slowest half second")
 bands = {}
 for r in rows:

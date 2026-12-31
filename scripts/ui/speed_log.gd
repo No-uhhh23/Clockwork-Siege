@@ -20,7 +20,7 @@ var _bn := PackedInt32Array(); var _bs := PackedFloat64Array(); var _bo := Packe
 var _n := 0; var _ws := 0.0; var _gs := 0.0; var _wm := 0.0; var _gm := 0.0
 var _rs := 0.0; var _cs := 0.0; var _cm := 0.0; var _any := 0; var _foes := 0; var _foe_m := 0
 var _was := 0                   # when the last recorded frame ended (0: the one before was not recorded)
-var _wave := 0; var _speed := 1; var _level := ""
+var _wave := 0; var _speed := 1; var _level := ""; var _map := 0; var _net := false   # what the stretch is about, from its first frame: by the time it is written, another battle may be on
 var _hn := 0; var _hs := 0.0; var _ht := 0                    # the half second being counted
 var _worst := {}; var _worst_ms := 0.0
 var _focus := true
@@ -53,9 +53,9 @@ func _process(_dt: float) -> void:
 	add(Perf.gauge.work, gap, foes, now)
 
 func add(work: float, gap: float, foes: int, now: int) -> void:
-	if Battle.wave != _wave or Game.speed != _speed or Perf.key() != _level:
+	if Battle.wave != _wave or Game.speed != _speed or Perf.key() != _level or Battle.map_idx != _map or KsNet.shared() != _net:
 		if _n > 0: close()
-		_wave = Battle.wave; _speed = Game.speed; _level = Perf.key(); _ht = now
+		_wave = Battle.wave; _speed = Game.speed; _level = Perf.key(); _map = Battle.map_idx; _net = KsNet.shared(); _ht = now
 	_n += 1; _ws += work; _gs += gap; _foes += foes
 	_work[mini(int(work / BIN), COLS - 1)] += 1; _gap[mini(int(gap / BIN), COLS - 1)] += 1
 	if work > _wm: _wm = work
@@ -100,15 +100,16 @@ func close() -> void:
 		var pc := func(k: int) -> float: return snappedf(100.0 * k / _n, 0.1)
 		var by := {}
 		for i in BANDS: if _bn[i] >= 30: by[str(i * 100)] = [_bn[i], snappedf(_bs[i] / _bn[i], 0.1), snappedf(100.0 * _bo[i] / _bn[i], 0.1)]
+		var hz := DisplayServer.screen_get_refresh_rate()   # (0: unknown)
 		var w := get_window() if is_inside_tree() else null
-		line = {"t": Time.get_datetime_string_from_system(), "map": Battle.map_idx, "wave": _wave, "speed": _speed, "net": KsNet.shared(), "frames": _n,
+		line = {"t": Time.get_datetime_string_from_system(), "map": _map, "wave": _wave, "speed": _speed, "net": _net, "frames": _n,
 			"foes": [roundi(float(_foes) / _n), _foe_m],
 			"work": {"avg": snappedf(_ws / _n, 0.1), "mid": at(_work, _n, 0.5), "p95": at(_work, _n, 0.95), "max": snappedf(_wm, 0.1), "over12": pc.call(over(_work, GOAL))},
 			"gap": {"avg": snappedf(_gs / _n, 0.1), "mid": at(_gap, _n, 0.5), "p95": at(_gap, _n, 0.95), "max": snappedf(_gm, 0.1), "over17": pc.call(over(_gap, 17.5))},
 			"rend": snappedf(_rs / _n, 0.1), "card": [snappedf(_cs / _n, 0.1), snappedf(_cm, 0.1)], "any_over12": pc.call(_any),
 			"by_foes": by, "worst": _worst,
 			"gfx": _level, "auto": Perf.is_auto(), "scale": snappedf(Perf.res_scale(), 0.01), "window": [w.size.x, w.size.y] if w else [],
-			"hz": roundi(DisplayServer.screen_get_refresh_rate()), "vsync": int(DisplayServer.window_get_vsync_mode()), "gpu": Perf.gpu, "driver": RenderingServer.get_current_rendering_driver_name()}
+			"hz": roundi(maxf(0.0, hz)) if is_finite(hz) else 0, "vsync": int(DisplayServer.window_get_vsync_mode()), "gpu": Perf.gpu, "driver": RenderingServer.get_current_rendering_driver_name()}
 		_write(JSON.stringify(line))
 	_n = 0; _ws = 0.0; _gs = 0.0; _wm = 0.0; _gm = 0.0; _rs = 0.0; _cs = 0.0; _cm = 0.0; _any = 0; _foes = 0; _foe_m = 0
 	_work.fill(0); _gap.fill(0); _bn.fill(0); _bs.fill(0.0); _bo.fill(0)
