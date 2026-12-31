@@ -789,9 +789,10 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   (`armor_set_name`) is the armour's. The blade keeps `look_tier`. V6.2's looks 0-4 are overridden in tools/models/captain/build.js: farmer, leather, leather + steel,
   steel, blue steel. He is seen from behind, mostly in shade: judge new armour with the `back` and `game` views and in play. A piece hides and shades
   only itself (`Skin.tag`, `finish({slots})`), so any mixture holds. Co-op PROTO 5 (his joints changed). Test: tests/gear_look_test.gd.
-- Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks` (`t10`'s tengu mask has a hooked hawk's bill since Dec 31, not the long straight nose.)
+- Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks`
   t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), ten pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
   `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
+- `t10`'s tengu mask has a hooked hawk's bill since Dec 31, not the long straight nose.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
 - His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
   no pores, stubble, nostrils or full lips. Don't take it back toward realism.
