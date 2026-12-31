@@ -5,6 +5,7 @@
 // KsKey: a field's name that also knows its place in both classes. ks_f / ks_b / ks_v / ks_set take any object: a foe's or warrior's
 // own field directly, everything else (paths, towers, a test's stand-in) through Object::get / set.
 // A new field that C++ should read: add it here (with its starting value) instead of in the .gd.
+#include <typeinfo>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -119,7 +120,12 @@ struct KsKey {
 	operator const StringName &() const { return n; }
 };
 
-inline KsRec *ks_rec(Object *o) { return o ? dynamic_cast<KsRec *>(o) : nullptr; }
+// nearly every object asked about is exactly a foe or a warrior: told by its type, ten times cheaper than a dynamic_cast (which was a quarter of a foe's cost)
+inline KsRec *ks_rec(Object *o) {
+	if (!o) return nullptr;
+	const std::type_info *t = &typeid(*o);
+	return t == &typeid(KsFoe) || t == &typeid(KsUnit) ? static_cast<KsRec *>(o) : dynamic_cast<KsRec *>(o);
+}
 inline KsRec *ks_rec(const Variant &v) { return v.get_type() == Variant::OBJECT ? ks_rec((Object *)v) : nullptr; }
 
 template <class T> inline T &ks_at(KsRec *r, int32_t at) { return *reinterpret_cast<T *>(reinterpret_cast<char *>(r) + at); }

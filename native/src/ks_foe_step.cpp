@@ -727,26 +727,28 @@ void KsFoeStep::render(const Array &list, const Dictionary &kinds, Object *view,
 	double cx = view->get(R.cx), sx = view->get(R.sx), cyy = view->get(R.cy), syy = view->get(R.sy);
 	std::vector<SlotW> sw;                         // every slot taken this frame
 	std::unordered_map<uint64_t, int> sw_at;      // Slot instance id -> sw index
-	String last_id; bool first = true;
-	Array slots; int tiers = 1; double reach = 1.0, k2 = 2.0; bool have = false;
-	int sidx[6] = { -1, -1, -1, -1, -1, -1 };     // this kind's slots in sw
+	// what a kind's horde mesh says, asked once a frame each: a mixed horde changes kind at nearly every foe
+	struct Kd { bool have = false; double reach = 1.0, k2 = 2.0; int tiers = 1; Array slots; int sidx[6] = { -1, -1, -1, -1, -1, -1 }; };
+	std::unordered_map<uint32_t, Kd> kd;
+	String last_id; Kd *q = nullptr;
 	int count = list.size();
 	for (int li = 0; li < count; li++) {
 		Object *e = list[li]; cur(e);
 		if (!b(e, R.alive) || (bosses_draw && b(e, R.boss))) continue;
 		String id = gv(e, R.id);
-		if (first || id != last_id) {
-			first = false; last_id = id; have = false;
-			Variant k0 = kinds.get(id, Variant());
+		if (!q || id != last_id) {
+			last_id = id;
+			auto kt = kd.try_emplace(id.hash());
+			q = &kt.first->second;
+			Variant k0 = kt.second ? kinds.get(id, Variant()) : Variant();
 			if (k0.get_type() == Variant::DICTIONARY && !Dictionary(k0).is_empty()) {
 				Object *H = Dictionary(k0).get(String("H"), Variant());   // k0.H (String keys)
-				if (H) {
-					have = true; reach = H->get(R.rad); tiers = H->get(R.tiers); k2 = H->get(R.k2); slots = H->get(R.slots);
-					for (int i = 0; i < 6; i++) sidx[i] = -1;
-				}
+				if (H) { q->have = true; q->reach = H->get(R.rad); q->tiers = H->get(R.tiers); q->k2 = H->get(R.k2); q->slots = H->get(R.slots); }
 			}
 		}
-		if (!have) continue;
+		if (!q->have) continue;
+		const double reach = q->reach, k2 = q->k2; const int tiers = q->tiers;
+		Array &slots = q->slots; int *sidx = q->sidx;
 		double ex = f(e, R.x), ey = f(e, R.y), ez = f(e, R.z), esc = f(e, R.scale);
 		int off = 0;
 		Vector3 rel = Vector3(ex, ey, ez) - cp0;

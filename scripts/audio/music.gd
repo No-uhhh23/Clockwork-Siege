@@ -782,7 +782,11 @@ func _auto_feed() -> void:
 	var warlord := false
 	var bf: Variant = null
 	var e2 := _edge * _edge
-	for e in E.list:
+	var got: Array = KsHud.weigh(E.list, e2, MUS_W)
+	if not got.is_empty():
+		feed.threat = got[0]; feed.wall = got[1]; feed.warlord = got[2]; feed.boss_frac = got[3]
+		return
+	for e in E.list:   # (a stand-in in a test)
 		if not e.alive: continue
 		if e.at_wall: wall += 1
 		if e.warlord: warlord = true

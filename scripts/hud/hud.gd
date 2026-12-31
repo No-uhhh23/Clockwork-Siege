@@ -1091,21 +1091,11 @@ var _hp_trail := {}
 func _hp_bars(cam: Camera3D) -> void:
 	var ref: float = HPB.secs * HPB.dps * maxf(1.0, Captain.dmg_base)
 	var o := cam.global_position; var fwd := -cam.global_basis.z; var far2: float = HPB.far * HPB.far
-	var L: Array[Foe] = []; var D := PackedFloat32Array()
-	var hurt: float = HPB.hurt; var ox := o.x; var oz := o.z; var fx := fwd.x; var fz := fwd.z
-	for f: Foe in Enemies.list:
-		if f.age - f.hurt_t >= hurt and f.max_hp <= ref and not (f.brute or f.warlord or f.boss): continue
-		if not f.alive or f.boss: continue   # (a great engine has its bar at the top)
-		var dx := f.x - ox; var dz := f.z - oz; var d2 := dx * dx + dz * dz
-		if d2 > far2 or dx * fx + dz * fz < 0.0 or (f.smoke and f.reveal_t <= 0.0 and f.id != "golden"): continue
-		L.append(f); D.append(d2)
-	var cut := INF
-	if L.size() > HPB.max:
-		var S := D.duplicate(); S.sort(); cut = S[HPB.max - 1]
+	var got := KsHud.bars(Enemies.list, PackedFloat64Array([o.x, o.z, fwd.x, fwd.z]), far2, HPB.hurt, ref, int(HPB.max))   # (who gets one: the nearest, a great engine has its bar at the top)
+	var L: Array = got[0]; var D: PackedFloat32Array = got[1]
 	var trail := {}; var dt := get_process_delta_time(); var vs := hp_ov.size
 	for i in L.size():
-		if D[i] > cut: continue
-		var f := L[i]; var d: Dictionary = f.def; var sc: float = f.scale if f.scale > 0.0 else 1.0
+		var f: Foe = L[i]; var d: Dictionary = f.def; var sc: float = f.scale if f.scale > 0.0 else 1.0
 		var kp: Variant = d.get("keyPos")
 		var top: float = (float(kp[1]) if kp is Array and kp.size() > 1 else float(d.get("center", 1.0)) * 2.0) * sc + 0.9 * sqrt(sc)
 		var p3 := Vector3(f.x, f.y + top, f.z)

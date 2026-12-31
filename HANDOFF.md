@@ -1665,8 +1665,11 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   between (no gaps). His own shots have other trail kinds and never change.
 - **Aim: `KsFoeStep.lays`** is `Tower._lays` in C++, from the numbers `Tower._lay()` gives the search (find opts.lay). Edit the three together. `tests/aim_search_test.gd`.
 - **Also in C++**: `Enemies.nearest_n`, a splash that only hurts (`KsShots.splash_hurt`), wards / mantlets / shells in `KsShots.hurt`, the big foes looked up once a step.
+- **The screen and the score** (`KsHud`, native/src/ks_hud.cpp): the radar's scan and its dots, which foes get a life bar, and the horde's weight for the music went over every
+  foe in GDScript; the same answers now cost a third to a tenth. `minimap.gd _scan` and `music.gd _auto_feed` keep the GDScript for lists with stand-ins; edit both.
+  `tests/hud_loops_test.gd` compares them. `KsFoeStep.render` looks a kind's mesh up once a frame, and `ks_rec` knows a foe by its type instead of a dynamic_cast.
 - **Salvo**: rockets whose foe has died share one new search for 0.15 s (`Tower._re_t`).
-- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3. Under 30 frames a second the clock slows instead of piling up steps.
+- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3.  With another player the old limit stays: two clocks must keep together. Under 30 frames a second the clock slows instead of piling up steps.
 - The minimap draws 15 times a second instead of 30 with more than 160 foes.
 - **Battles are the same**: `tools/perf/parity.sh`, 300 steps, every step equal, with blasts, trails and the salvo's shared search switched off in both copies
   (effects and battle share one stream of random numbers; the shared search is the one thing that can change a battle).

@@ -218,10 +218,16 @@ func _hidden(e: Variant) -> bool:
 var _cell_of := {}                    # square -> index in the arrays below
 var _cn := PackedInt32Array(); var _cx := PackedFloat64Array(); var _cz := PackedFloat64Array(); var _cl: Array[Array] = []
 var _big: Array = []
+var _lone: Array = []                 # small foes of no patch, when KsHud did the scan
+var plain := false                    # a test: scan in GDScript
 var _hunting := false
+
+func _view(c: Vector2) -> PackedFloat64Array:
+	return PackedFloat64Array([_hw, centre.x, centre.y, _cs, _sn, _sc, c.x, c.y])
 
 func _scan(c: Vector2, sc: float) -> void:
 	_many = Nb.v("Enemies", "list", []).size()
+	_lone = []
 	_cell_of.clear(); _cn.clear(); _cx.clear(); _cz.clear(); _cl.clear(); _big.clear()
 	_raw.fill(0)
 	var Th: Variant = Nb.v("Game", "threat")
@@ -232,6 +238,11 @@ func _scan(c: Vector2, sc: float) -> void:
 	var WT: Dictionary = EG.w
 	var wb := float(EG.boss); var ww := float(EG.warlord)
 	var ox := _hw - c.x; var oy := _hw - c.y
+	if not plain:   # the same in C++ (KsHud.scan): the lone foes come out sorted already
+		var got := KsHud.scan(Nb.v("Enemies", "list", []), _view(c), WT, wb, ww, N, cz, least, _detect, _hunting)
+		if not got.is_empty():
+			_cn = got[0]; _cx = got[1]; _cz = got[2]; _lone = got[3]; _big = got[4]; _raw = got[5]
+			return
 	for e in Nb.v("Enemies", "list", []):
 		if not e.alive: continue
 		var ex: float; var ez: float; var th: int; var w := 0.0
@@ -277,6 +288,7 @@ func _foes(c: Vector2, R0: float, sc: float) -> void:
 		draw_circle(p, r * 0.35, Color(1, 0.27, 0.16, 0.95))
 		draw_string_outline(f, p + Vector2(-r, 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, 3, Color(0.12, 0.02, 0.01, 0.9))
 		draw_string(f, p + Vector2(-r, 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 11, Color("#fff4e8"))
+	if not _lone.is_empty(): KsHud.dots(self, _lone, _view(c), R0, _detect)
 	for e in lone:
 		var p := _at(e.x, e.z)
 		if (p - c).length() > R0: continue

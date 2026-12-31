@@ -233,8 +233,8 @@ func _pace_look(real_dt: float) -> void:
 	if n >= full: n = 0
 	# steps in one frame: what this frame rate needs and what fits. More, to catch up after a hitch, would only make the next hitch
 	# one later still, and three steps in one frame is what a surge's worst frames were made of: so under 60 frames a second the battle's clock
-	# gives way, never the frames (at x1 one step a frame, whatever came before)
-	var cap := maxi(ceili((n if n > 0 else full) * minf(_pc_dt, 1.0 / 60.0) + 0.5), floori(fit))
+	# gives way, never the frames (at x1 one step a frame, whatever came before). Not with another player: his clock runs on
+	var cap := maxi(ceili((n if n > 0 else full) * (_pc_dt if KsNet.shared() else minf(_pc_dt, 1.0 / 60.0)) + 0.5), floori(fit))
 	if n == _pace_n and cap == _pace_cap: return
 	_pace_n = n; _pace_cap = cap
 	_apply_speed()
