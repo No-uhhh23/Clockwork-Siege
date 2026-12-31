@@ -47,6 +47,7 @@ func _init() -> void:
 	ok(C.arms.aimK > 0.9, "he really aims")
 	Input.action_release("cap_aim")
 	for i in 60: await process_frame
+	await _over_head()
 	C.set_pilot("minigun")   # as an automaton, and aiming its gun
 	for i in 40: await process_frame
 	await _look("automaton", func(_i): pass)
@@ -70,6 +71,37 @@ func _init() -> void:
 	ok(L.relics.size() == 1 and L.carried() == null, "going down he drops it")
 	print("RELIC CARRY ", "PASS" if fails == 0 else "FAIL"); quit(fails)
 
+## right above his head in every look, clear of his hat and banner, and never on the crosshair, wherever he looks
+func _over_head() -> void:
+	if not "carry" in L: return
+	C.set_process(true)
+	for t in [2, 3, 4, 6, 7, 9, 10, 11, 12, 0, 1, 5, 8]:
+		C._look_key = "t%d" % t; C.rig.load_look(C.stage, C.arms.weapon_id(), "looks", C._look_key); if C._root: C._root.add_child(C.rig.root)
+		C.cam_pitch = -0.1; C.cam_yaw = 0.6 + PI * 0.25 * t
+		for i in 50: await process_frame
+		var nk: Vector3 = C.rig.skel.global_transform * C.rig.skel.get_bone_global_pose(C.rig.bi.neck).origin
+		var p: Vector3 = L.carry.global_position; var r: float = 0.42
+		var top := 0.0
+		for m in C.rig.root.find_children("*", "MeshInstance3D", true, false): if m.name in ["head", "banner"]: top = maxf(top, m.get_aabb().end.y * C.rig.scl)
+		ok(Vector2(p.x - nk.x, p.z - nk.z).length() < 0.12, "look %d: %.0f cm beside the middle of his head" % [t, Vector2(p.x - nk.x, p.z - nk.z).length() * 100.0])
+		ok(p.y - r > C.y + top and p.y - r < C.y + top + 0.4, "look %d: %.0f cm above his hat and banner" % [t, (p.y - r - C.y - top) * 100.0])
+		if t in [0, 1, 5, 8, 11]: await shot("look%d" % t)
+	for t in [0, 8]: await _pitches(t)
+	C.cam_pitch = 0.05
+
+func _pitches(t: int) -> void:
+	C._look_key = "t%d" % t; C.rig.load_look(C.stage, C.arms.weapon_id(), "looks", C._look_key); C._root.add_child(C.rig.root)
+	var H := root.get_visible_rect().size.y; var worst := INF; var wp := 0.0
+	for k in 70:
+		C.cam_pitch = -0.6 + k * 0.025
+		for i in 12: await process_frame
+		var cam: Camera3D = C.camera; var q := cam.unproject_position(L.carry.global_position)
+		var px: float = H * 0.5 / tan(deg_to_rad(cam.fov * 0.5)) / cam.global_position.distance_to(L.carry.global_position) * L.carry.scale.x * L.carry._r
+		var gap := q.distance_to(root.get_visible_rect().size * 0.5) - px   # (the relic itself; its ring is thin light)
+		if gap < worst: worst = gap; wp = C.cam_pitch
+		if k in [4, 20, 34, 40, 46, 52]: await shot("look%d_pitch%d" % [t, k])
+	ok(worst > 25.0, "look %d: its edge stays %.0f px of 1080 from the crosshair at the least (looking %.2f)" % [t, worst * 1080.0 / H, wp])
+
 func _yaw(n: Node3D) -> float: return ((n.pivot if "pivot" in n else n) as Node3D).global_rotation.y - C.cam_yaw   # as he sees it
 
 func _look(what: String, each: Callable, own := false) -> void:
@@ -82,7 +114,7 @@ func _look(what: String, each: Callable, own := false) -> void:
 		var cam: Camera3D = C.camera
 		if not "carry" in L: dark += int(F.imm.shown == 0)
 		else: dark += int(not L.carry.lit())
-		gone += int(not nd.is_visible_in_tree() or cam.is_position_behind(nd.global_position) or not Rect2(0, 0, 1280, 720).has_point(cam.unproject_position(nd.global_position)))
+		gone += int(not nd.is_visible_in_tree() or cam.is_position_behind(nd.global_position) or not root.get_visible_rect().has_point(cam.unproject_position(nd.global_position)))
 		var p := cam.unproject_position(nd.global_position)
 		if not own and C.arms.aimK < 0.5 and C.cam_pitch < 0.4:   # beside him: where it is from him, as the view is turned (1 = 1 cm); its height by itself, softer than his own steps
 			var d := (nd.global_position - Vector3(C.x, 0.0, C.z)).rotated(Vector3.UP, -C.cam_yaw) * 100.0
