@@ -72,7 +72,7 @@ func _init() -> void:
 		check(Net.rival == null and G.state == "title", "back at the title")
 		check(A.tok() == tok0 + M.PAY[mi] if is_instance_valid(M) else A.tok() > tok0, "a Weapon Upgrade came home (%d to %d)" % [tok0, A.tok()])
 		S.data.erase("trials"); S.data.arms.tok = tok0; check(var_to_str(S.data) == before, "the campaign's save is as it was")
-		var N: Script = load("res://scripts/game/omen_now.gd"); check(N.tower == 1.0 and N.wall == 1.0 and N.gold == 1.0 and root.get_node("Armory").boons.is_empty(), "the rule is gone")
+		var N: Script = load("res://scripts/net/trial_now.gd"); check(N.tower == 1.0 and N.wall == 1.0 and N.gold == 1.0 and root.get_node("Armory").boons.is_empty(), "the rule is gone")
 		U.campaign(); await process_frame; check(U.mode == "campaign", "the map opens")
 	print("TRIAL ", "PASS" if bad == 0 else "FAIL"); quit(bad)
 func KsBossRunPower(C: Node, A: Node) -> float: return load("res://scripts/net/boss_run.gd").power(C, A)
