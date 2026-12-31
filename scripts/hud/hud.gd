@@ -1057,6 +1057,7 @@ var _tgt_f := 1.0; var _tgt_g := 1.0   # what is left of it, and the pale trail
 func cap_struck(e: Foe) -> void:
 	if not built or e == null or not e.alive or e.boss or e.warlord or e.titan or e.dread or e.heart_boss > 0: return
 	if tgt != e:
+		if one_hit(e, Captain.arms.plain_hit(Captain)): return
 		var ranged: bool = str(Captain.arms.main) in ["bow", "sling", "spear"]
 		if e.hp < TGT.dps * maxf(1.0, Captain.dmg_base) * (TGT.ranged if ranged else 1.0) * TGT.secs: return   # breaks in a moment: no bar
 		tgt = e
@@ -1084,15 +1085,15 @@ func _draw_overlay() -> void:
 
 ## Bars over the heads of foes (V6.2 drawHpBars): any foe you or your towers are damaging, the hard ones always (more than HPB.secs of
 ## his full attack), at most HPB.max, the nearest first; small foes get small ones. A pale trail shows what the last hits took.
+## Noah, Dec 31, 2026: "mobs that are small enough to kill in 1 hit do not need a health bar": none for foes that a plain hit of his weapon kills
+## from full life (one_hit), so more kinds lose theirs as he grows stronger.
 const HPB := {"secs": 5.0, "dps": 6.5, "max": 40, "far": 140.0, "hurt": 2.6}
 var FOE_BAR: Texture2D = load("res://assets/ui/hud/foe_bar.png")
 const HPB_SZ := {"XS": 0.55, "S": 0.68, "M": 0.85}
 var _hp_trail := {}
 func _hp_bars(cam: Camera3D) -> void:
-	var ref: float = HPB.secs * HPB.dps * maxf(1.0, Captain.dmg_base)
-	var o := cam.global_position; var fwd := -cam.global_basis.z; var far2: float = HPB.far * HPB.far
-	var got := KsHud.bars(Enemies.list, PackedFloat64Array([o.x, o.z, fwd.x, fwd.z]), far2, HPB.hurt, ref, int(HPB.max))   # (who gets one: the nearest, a great engine has its bar at the top)
-	var L: Array = got[0]; var D: PackedFloat32Array = got[1]
+	var who := bar_foes(cam.global_position, -cam.global_basis.z)
+	var L: Array = who[0]; var D: PackedFloat32Array = who[1]
 	var trail := {}; var dt := get_process_delta_time(); var vs := hp_ov.size
 	for i in L.size():
 		var f: Foe = L[i]; var d: Dictionary = f.def; var sc: float = f.scale if f.scale > 0.0 else 1.0
@@ -1119,6 +1120,41 @@ func _hp_bars(cam: Camera3D) -> void:
 			var f3 := clampf(f.plates / f.plate_max, 0, 1)
 			hp_ov.draw_texture_rect_region(FOE_BAR, Rect2(x, fl.position.y - h * 0.75, w * f3, h * 0.5), Rect2(10, 40, 236.0 * f3, 16), Color(0.84, 0.88, 0.92, a))
 	_hp_trail = trail
+
+## Who gets one, seen from o along fwd: the nearest (a great engine has its bar at the top). Gives [foes, distances squared]
+func bar_foes(o: Vector3, fwd: Vector3) -> Array:
+	var ref: float = HPB.secs * HPB.dps * maxf(1.0, Captain.dmg_base); var most := int(HPB.max)
+	var eye := PackedFloat64Array([o.x, o.z, fwd.x, fwd.z]); var hit: Dictionary = Captain.arms.plain_hit(Captain)
+	var got := KsHud.bars(Enemies.list, eye, HPB.far * HPB.far, HPB.hurt, ref, most)
+	var keep := _barred(got[0], got[1], hit)
+	if got[0].size() < most or keep[0].size() == got[0].size(): return keep
+	# small fry took places among the nearest: look at more of them, and give the places to those that need a bar (not at all 500: that costs)
+	got = KsHud.bars(Enemies.list, eye, HPB.far * HPB.far, HPB.hurt, ref, most * 4)
+	keep = _barred(got[0], got[1], hit)
+	if keep[0].size() <= most: return keep
+	var S: PackedFloat32Array = keep[1].duplicate(); S.sort(); var cut := S[most - 1]
+	var l2 := []; var d2 := PackedFloat32Array()
+	for i in keep[0].size():
+		if keep[1][i] <= cut: l2.append(keep[0][i]); d2.append(keep[1][i])
+	return [l2, d2]
+
+## the ones of L (squared distances D) that need a bar
+func _barred(L: Array, D: PackedFloat32Array, hit: Dictionary) -> Array:
+	var l2 := []; var d2 := PackedFloat32Array()
+	for i in L.size():
+		if not one_hit(L[i], hit): l2.append(L[i]); d2.append(D[i])
+	return [l2, d2]
+
+## Would one plain hit (CapArms.plain_hit) kill this foe from full life, armour and all? Judged by its full life, so a bar never comes or goes while a
+## foe is being hurt. The hard ones always keep theirs, and so does a mantlet (its shield turns most of a hit from the front).
+static func one_hit(e: Foe, hit: Dictionary) -> bool:
+	if e.max_hp > hit.dmg or e.boss or e.warlord or e.brute or e.titan or e.dread or e.lead or e.heart_boss > 0: return false
+	var dmg: float = hit.dmg * minf(1.0, e.dmg_taken_mul)
+	var tr: Variant = e.def.get("traits")
+	if tr is Dictionary:
+		if tr.get("mantlet", false): return false
+		if tr.get("warded", false) and (hit.dtype == "fire" or hit.dtype == "magic"): dmg *= 0.35
+	return e.max_hp + e.plate_max / float(hit.plate) <= dmg
 
 ## relics and gear off-screen get an arrow on the screen's edge (on foot too: they are worth running for), and the castle
 ## while a relic is carried (V6.2 Hud.drawOverlay / edgeArrow)
