@@ -101,7 +101,7 @@ func gold_mul() -> float:
 	return _gm
 
 func _gold_mul(w: int, mi: int) -> float:
-	return KsOmenNow.gold * realm_gold(mi) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
+	return KsTrialNow.gold * realm_gold(mi) * (1.0 + 0.2 * float(Nb.do("Castle", "work", ["treasury"], 0)) + Armory.power("gold") / 100.0) \
 		* float(Nb.do("Castle", "mul", ["gold"], 1.0)) * (1.0 + 0.15 * float(Nb.do("Castle", "charm", ["luck"], 0))) \
 		* (Save.ngp_k("gold") if Save.ngp_on() else 1.0) * (2.0 if w and int(Nb.v("Battle", "harvest", 0)) >= w else 1.0)
 
@@ -529,7 +529,7 @@ func pack() -> Array:
 
 func unpack(run: Dictionary) -> void:
 	for id in run.get("relics", []) if run.get("relics") is Array else []:
-		if RELIC_BY.has(str(id)): drop_relic(0.0, float(Nb.do("Castle", "wall_r", [], 14.0)) + 14.0, str(id))
+		if RELIC_BY.has(str(id)) and not _castle_relics().has(str(id)): drop_relic(0.0, float(Nb.do("Castle", "wall_r", [], 14.0)) + 14.0, str(id))
 	if run.get("owed") is Dictionary:
 		for k in owed: owed[k] = int(run.owed.get(k, 0)); _owed_old[k] = owed[k]
 

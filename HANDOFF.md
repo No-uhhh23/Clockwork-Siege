@@ -1828,6 +1828,10 @@ throws or throw_perks from V6.2: they hold tuned values now. V6.2's `ranged_k` i
   | bow | 12/20 -> 19/35 | 50/128 -> 77/198 | 87/379 -> 165/700 | 158/617 -> 310/1280 |
   | sling | 10/17 -> 18/27 | 22/212 -> 42/304 | 39/371 -> 150/1461 | 60/506 -> 225/1931 |
   | spear | 18/153 -> 17/128 | 45/248 -> 56/378 | 156/1548 -> 198/1978 | 290/1402 -> 293/3534 |
+- **Fire-Pot Mortar's wider blast** (Dec 31, Noah: "more splash damage / a wider area of effect"): `splash` 3.6 -> 5.4 m (x2.25 the ground) in
+  `arms_paths.json`; half the damage still reaches the edge, base damage unchanged. Fireball, dust ring and burn mark follow the same number.
+  Damage a second / dmg_base (`arms_power`), one foe / crowd of 20: level 30 70 / 506 -> 71 / 806, level 39 97 / 700 -> 99 / 1101; the Dragon
+  Launchers at 40 (5.6 m, 145 / 1153) stay the step up. Test: `tests/firepot_test.gd` (who is hurt = the blast drawn; `--shots`, `--splash=3.6` = before).
 - **Past level 48** ranged lines grow too (V6.2 `prestige`; the port had left it out, so a level-96 bow did 157 where the sword did 6200).
   An older form carried after a newer one is won keeps the newest one's power, melee and ranged (V6.2's formPow rule, also missing).
 - **Dash, plunge and quake** of his own scale with the weapon (`own_edge`): the charged dash did the same 4.5 at every level; now 10.5 -> 114.
@@ -2095,18 +2099,12 @@ and make you pull out the best tower's overcharge". Measured before: in whole wa
   Single seeds vary a lot; `k` evens it out over a run. Shots lead a running hunter (`drift()`, Combat.lead). Troops' archers (C++ lead) still miss foes off the road.
 - Tests: `tests/swarm_test.gd` (SWARM PASS; `--out=DIR` pictures).
 
-## Omens (Dec 24, 2026, thread "Find ways to make the game more fun")
-In the break before waves 7, 17, 27, 37, 47 (not wave 7 of realm 1) he may take one of two cards that change how the next two waves are fought, for more gold; "Not now" changes nothing.
-- `scripts/game/omens.gd` (`KsOmens`, `Game.omens`): `OMENS` holds the five; add one with a line there. The omen travels inside the wave (`next_wave.omen`), so co-op needs nothing more than the wave itself: the host
-  chooses, both read it at `waveStart` into `KsOmenNow` (tower rate, gold, blows on the castle) and `Armory.boons.dmg` (his own blows). `KsOmenNow` stands apart because Tower is compiled before the autoloads.
-- The cards wait until a title ("Wave held", "The castle ascends") has gone (`Hud.banner_up`), except in the last 1.2 s of an auto-skipped break.
-- "Few but Mighty" lowers each foe's `lk`, so gold, experience and blows on the castle add up as before. Warlords, brutes and giants are left as they are.
-- Saved in a run (`run.omen` = [id, last wave]). Never dealt to bots, tests without `ask`, or in Rival Castles and Boss Run. While it holds, its symbol stands beside the wave number.
-- Balance, realm 2, waves 16-18, siege 2, 10 seeds each (battles held, mean lowest castle, gold of waves 17 and 18; one card's result swings a lot between seeds):
-  none 8, 14 to 29 %, 1340; Forced March 9, 28 %, 1935; Few but Mighty 7, 14 %, 1430; Lone Blade 8, 18 %, 1540; Hour of Towers 9, 49 %, 1100 (safe, so foes
-  pay 40 % less); Paper Walls 7, 20 %, 1920. Again: `tests/captain_campaign.gd -- --realm=2 --waves=18 --wave=16 --siege=2 --clv=14 --wlv=6 --gu=3 --gr=1 --seed=N --omen=0..4`, line OMEN.
-- `ask` on Game.feats, dares, gold_ram and omens lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of the four).
-- Tests: `tests/omens_test.gd` (`--out=` pictures), `T=coop_omens_test tools/net/coop_menu.sh DIR`, balance: `tests/captain_campaign.gd --omen=0..4`.
+## Omens: removed (Dec 31, 2026, Noah: "i dont like the bad omen decisions. get rid of those")
+The two cards in the break before waves 7, 17, 27 ... and all they did are gone (Dec 24 to 31; last on godot at f315da8a). Don't bring back choices between waves that make the next ones worse.
+- An old save with `run.omen` still loads: the key is ignored and the wave is an ordinary one. Test: `tests/old_omen_save_test.gd`.
+- What was `KsOmenNow` is now `KsTrialNow` (`scripts/net/trial_now.gd`): only a Trial's rule uses it (tower rate, gold, blows on the castle).
+- Co-op version (`KsCoop.PROTO`) is 6: both PCs need the same build.
+- `ask` on Game.feats, dares and gold_ram lets them run in a battle the bot builds; captain_campaign sets it (before Dec 24, 09:30 its runs held none of them).
 
 ## The second 100: battle screen (items 1-17, thread "Fix 100 more tacky things", Dec 23, 2026)
 List: https://claude.ai/artifact/EYnnkgxtLLQFd1wuKcYuQr (ticked when in godot). Pictures: project files port/world2/battle/.
@@ -2145,7 +2143,6 @@ Pictures: project files port/world2/menus/.
 - **Up again after a fall:** `Captain.respawn` uses `out_spot` (as `pop_out` does): 9 m out from the wall, clear of towers; right at the wall the eye had to stand over his hat. Towers that can ascend to TITAN form within 15 s of the first share one line (`hud_events`, `godReady`). Test: `tests/up_again_test.gd`.
 - **The red edge tells how hard a blow was** (`vitals.gd`, `force`): a scratch a fifth, a tenth of his life within half a second the whole, at least 0.7 when he is low. It was always the whole, so in a late crowd the screen was red at 99% health. The castle's orange edge follows the same rule. Test: `tests/red_edge_test.gd`.
 - **Save & Quit in a break** (or closing the window) keeps the wave just won: `Battle.keep_break` saves the run with that wave, the towers built since, coins at half as the villagers bring them, upgrades taken, relics still out (`run.relics`, laid before the gate again) and owed upgrades (`run.owed`) and an open castle question (`run.ask`, `UI.asking`, asked again). A battle only ever saves into the save it began with (`Battle._save`: import and reset in the pause menu replace it). Before, he went back to the save made as the won wave began, and the castle upgrades of that wave could be won twice. Leaving in a wave still goes back to its start. Test: `tests/break_save_test.gd`.
-- **Omens after Save & Quit**: a run taken up again in the break sends no "prep", so no omen was offered before that wave. `KsOmens` now looks for itself at "battleStart"; a refused omen is remembered in the saved run (`run.omen = ["", wave]`) and not offered twice.
 - **No red after a close-up** (`Hud`, the "cine" loop): bringing the HUD back after a new foe's close-up also faded in the hit flash (`vitals.flash`), so the screen went fully red as if he had been hit. It is left out of that loop now; anything else under `Hud.root` that keeps its own alpha must be too. Test: `tests/after_closeup_test.gd`.
 - **What a card changed**: the note after a castle card gives the castle panel's own percents before and after ("Gold +34% → +37%" for a card that says 3%; it used to say +2%, the rise relative to all you had). `Castle.stat_rows`, `pct_step`. The panel's Gold line now holds the tithe and gold cards too. A card's tag is left out when it equals its text. Tests: `tests/card_says_test.gd`, `tests/work_cards_test.gd`.
 - **Motes** (`FX.add`, assets/fx/mote.png, Dec 24): one near the eye was a flat pale diamond a hand wide. The picture now has a bright heart and thin points, and the shader keeps a mote under 0.12 of
@@ -2305,6 +2302,19 @@ Noah: "add multiple save files", and "make one on my save that is 2/3 way throug
   4 to 5 upgrades a piece of gear); the castle is `Castle.expected_castle(8)` plus shop levels, which are a guess.
 - Tests: `tests/save_files_test.gd` (real files: a HOME of its own), pictures `tests/save_files_shots.gd`.
 
+## One battle kept for every realm (Dec 31, 2026, thread "Return to campaign maps where I left off")
+Noah: leave a level after beating it, move on to the next map, come back and continue where it was left (if the castle never fell), or restart it, keeping every castle upgrade.
+- **Where**: `SAVE.run` is still the battle played last; `SAVE.runs[map id]` holds the others, laid aside, in the same shape (v4). A realm is never in both. Only `Battle.take_up / _put_run / _drop_run` move them
+  (`Game.start_battle` calls `take_up`); read with `Battle.run_of(i)`, the title's Continue with `Battle.last_run()` (the last battle, else the newest one in a realm not yet won). Unfinished realms are kept the same way.
+- **A won realm**: `victory()` keeps the battle as its endless waves would begin (`won_run`: `free`), and leaving the victory screen saves it once more with the coins that were still flying (`keep_break`). A defeat drops it; the last-10th-wave rule is as it was.
+- **Restart** = `start_battle(i, null)` after a question (`UI.restart_ask`). The old battle goes only as wave 1 begins, so leaving before that loses nothing.
+- **The castle belongs to all realms**: a battle taken up again has today's castle, as whole in per cent as it was left (`run.gateMax`). A relic that lay in a kept battle and was found elsewhere since is not laid out again.
+- Old saves: nothing to convert; realms won before this have no battle to go back to ("Play again"). New Game+, a save without a castle, Boss Run and a co-op guest's copy start with none.
+- Screens: green mark on a realm's wheel, Continue + Restart side by side on its card (a taller card would lie over realm 2), one line on the victory screen. The campaign map also ran off the screen at larger interface sizes (its size stayed 0); fixed.
+- Twelve full battles are about 30 kB of save, 1.1 ms to write in the cloud. Known: rank XP of an endless siege is paid when the castle falls, so a restart gives it up (as before). That pay counts the realm's 50 waves again, though the victory paid them
+  (realm 1: 880, then 800 for falling in wave 51), the same after Keep going as after coming back, and as in V6.2: `cxpBanked` is written but never read; `cxpPaid` is what `compute_cxp` takes off. Left as it was.
+- Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
+
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
 Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
 sending it out of their middle." It was Boss Run's far shell: one orange streak from `center` for all ten.
@@ -2350,7 +2360,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - Every realm he has won keeps one short battle with a rule of its own (`KsTrial.TRIALS` in scripts/net/trial.gd): six waves, a warlord in the last, a lent weapon,
   about 4 to 6 minutes. Opened from the realm's card on the campaign map (`KsCampaign._trial`); a first win pays a Weapon Upgrade (`PAY`, three for the last realm).
 - It extends KsRival like Boss Run: the campaign's save is laid aside, only `SAVE.trials[id] {won, time}` and the pay come back. Everybody brings captain level 15, the
-  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds in it. `KsOmenNow` holds its towers' rate, gold and wall.
+  same castle and a weapon of the same strength (`ARM`), so a trial never gets easy with his level. No loot, no castle growth, no finds in it. `KsTrialNow` holds its towers' rate, gold and wall.
 - `hard` in a rule is the life of all its foes: it is what makes the twelve fair. After changes to towers, waves or weapons replay them:
   `godot --headless --fixed-fps 60 --path . --script tests/trial_test.gd -- --trial=1..12 --seed=1 [--check]` (`--check` also proves record, pay and save).
   The test captain is a middling one: he wins 1, 2, 3, 5, 6, 7, 8, 11 and about every second time 4, 9, 10, 12. Pictures: tests/trial_shots.gd.
@@ -2478,3 +2488,20 @@ Noah: "magic towers need a huge boost, and cannon towers need a massive boost". 
   up, at the upper left of the view, drawn in front of the world as his hands are (`ks_fpv`), the same size at every zoom. Inside a tower it is put away.
 - Its light: `shaders/fx/relic_light.gdshader` (also on relics lying on the field), warmed in `KsWarm._draw_new`.
 - `tests/relic_carry_test.gd` (`-- --map=1..12 --id=<relic> --out=DIR` for pictures): every drawn frame on foot, turning, running, aiming twin miniguns, as an automaton, in and out of a tower.
+
+## Auto graphics climb back, and glide (Dec 31, 2026, thread "Raise graphics back up automatically")
+- Why Auto never came back up: `Perf` took `Performance.TIME_PROCESS` as the processor's work. That is the worst frame of the last second and holds the wait for
+  the screen (RenderingServer.sync), ~16 ms at 60 Hz, so "under 9 ms" never came true; every lag also counted as the processor's fault, so tiers fell where a little
+  less resolution would have done. Now `Perf.gauge` times the main thread itself (first physics step to last _process), and the render thread reads its own and the
+  card's time (`call_on_render_thread`, no sync). Decisions stop while another window has the focus.
+- Climbing: 3 s steady = a tenth more resolution, 6 s = a tier (10 s when the card's reading doesn't say yes: an idling card clocks down and reads high). Past the
+  best tier this card is known for (Ultra) only when its reading says it fits. A climb that lags turns back at once and waits 20, 40, 80 s .. 5 min, unless the horde
+  of that moment is mostly gone (`blocked`). A new tier starts with the pixels of the old one, then resolution climbs by itself.
+- The glide: `Perf.look` (numbers) moves over 2.4 s up, 0.7 s down; Bus "perfLook" hands it to World.on_look (grass, far woods, meadow, ground), Enemies / Units
+  (`detail` is a float in ks_mob, ks_troop, ks_ground now), FxLook (`ink_k`), CastleView. Resolution in steps of 4.5% at most. MSAA, shadow size and casters can only
+  switch: one at a time (`_cuts`). Settings and a battle's start still apply at once (`apply_tier`). A level picked by hand never moves.
+- KsWarm draws what Low leaves out (ink, meadow, birds) with each MSAA setting behind the load, so a climb compiles nothing.
+- `tests/perf_climb_test.gd -- [--v]`: a made-up machine (seconds, headless). Never timed on a real card: what one new buffer size costs on an RTX 3060 Ti is a guess.
+- `tests/perf_glide_test.gd` (`--fixed-fps 60`): after a glide everything must stand exactly as after a hard `apply_tier`. A new part of a tier: put it in `look_of`,
+  let its system listen to "perfLook", and add it to that test's `snap` (the first version left the whole world behind: World did not listen).
+- Sound detail (Auto) still only steps down.

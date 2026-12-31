@@ -49,7 +49,7 @@ static func _card(n: int) -> PanelContainer:
 	# the realm he is in: its picture, the file's name, how far he is
 	var maps: Array = UI.MAPS
 	var won: int = maps.filter(func(m): return d.maps.get(m.id) is Dictionary and d.maps[m.id].get("won", false)).size()
-	var run: Variant = d.run if d.run is Dictionary and int(d.run.get("map", -1)) in range(maps.size()) else null
+	var run: Variant = Battle.last_run(d)
 	var at := int(run.map) if run else clampi(int(d.unlocked), 1, maps.size()) - 1
 	var pic := TextureRect.new(); pic.texture = load("res://assets/ui/map/realm_%d.webp" % at)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

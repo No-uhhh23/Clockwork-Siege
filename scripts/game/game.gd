@@ -40,7 +40,6 @@ var up_hold := false
 var feats: RefCounted            # scripts/game/feats.gd: his streak, the wave held
 var swarm: RefCounted            # scripts/game/swarm.gd: the great swarms, and foes that leave the road for him
 var gold_ram: RefCounted         # scripts/game/gold_ram.gd: the gilded runaway, every fourth wave
-var omens: RefCounted            # scripts/game/omens.gd: a card before every seventh wave of ten
 var dares: RefCounted            # scripts/game/dares.gd: one small thing to try, every second wave
 var slow_mo_t := 0.0
 var slow_mo_k := 1.0
@@ -72,7 +71,6 @@ func _ready() -> void:
 	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
 	feats = load("res://scripts/game/feats.gd").new()
 	dares = load("res://scripts/game/dares.gd").new()
-	omens = load("res://scripts/game/omens.gd").new()
 	gold_ram = load("res://scripts/game/gold_ram.gd").new()
 	swarm = load("res://scripts/game/swarm.gd").new()
 	for h in [["SimHalfB", -200000, _half_b],
@@ -425,7 +423,9 @@ func start_battle(mi: int, run: Variant = null) -> void:
 	bot.on = false
 	var B := Nb.node("Battle")
 	if B == null: return
+	if B.active and not B.attract and B.state == "victory": B.keep_break()   # on from the victory screen: the won battle stays as it stands
 	B.attract = false
+	if not (KsNet.co and KsNet.co.in_it): B.take_up(mi, run)
 	Save.data.stats.battles = float(Save.data.stats.get("battles", 0)) + 1
 	Nb.do("Loot", "reset")
 	B.new_charms = []

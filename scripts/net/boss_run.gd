@@ -88,7 +88,7 @@ func begin() -> void:
 	Save.dev_on = true
 	var S: Dictionary = (_snap as Dictionary).duplicate(true)
 	S.settings.intros = false; S.settings.tips = false; S.settings.autoWave = false; S.settings.hints = false
-	S.story = {"intro": KsStory.VER}; S.run = null; S.checks = {}; S.castle = Save.fresh_castle(); S.ngp = 0
+	S.story = {"intro": KsStory.VER}; S.run = null; S.runs = {}; S.checks = {}; S.castle = Save.fresh_castle(); S.ngp = 0
 	Save.data = S
 	Bus.emit("saveSwapped"); Castle.sim_p = null; Armory._pw = null
 	i = 0; foe = null; breath = FIRST_BREATH; falls = 0; splits.clear(); T = 0.0; won = null; record = false; n = 0; clean = 0; took.clear(); dealt.clear(); _deal_t = -1.0; _end_t = -1.0
