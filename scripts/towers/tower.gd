@@ -27,6 +27,11 @@ const RANGE_MUL := {"default": 1.5, "snipe": 1.25, "sky": 1.3, "units": 1.9, "au
 const FORM_K := {"yagura": 1.85, "tane": 1.85, "ozutsu": 1.4, "oyumi": 1.55, "kikanju": 1.5, "hiyatai": 1.25, "rensha": 3.1, "odeppo": 1.25, "sanpatsu": 5, "kunikuzushi": 1.8, "tetsuhau": 3.5, "bohiya": 1.35, "renki": 1.15, "oishiyumi": 2.1, "kusarigama": 5}
 const ELEM_K := {"fire": 1.2, "dark": 1.15, "magiFire": 1.65, "magiDark": 2.2}
 const FORM_BAL := {"onmyo": 1.31, "kaen": 1.35, "raiden": 1.25, "ozutsu": 1.44, "oyumi": 1.08, "hiyatai": 1.4, "raijin": 1.28, "fujin": 1.22, "ikazuchi": 1.11, "ofuda": 1.24, "kagami": 1.87, "odeppo": 1.09, "bohiya": 1.18, "oishiyumi": 1.33}
+## Noah, Dec 31, 2026: "magic towers need a huge boost, and cannon towers need a massive boost". Damage on top of V6.2's; measured with tests/tower_power.gd.
+const POWER := {"onmyo": 1.8, "kaen": 2.0, "raiden": 1.8, "shiki": 1.7, "kagutsuchi": 1.8, "kitsunebi": 2.0, "hoo": 2.6, "raijin": 1.8, "fujin": 2.0, "ikazuchi": 1.5, "ofuda": 1.7, "tokiyomi": 2.3, "kagami": 2.0,
+	"ozutsu": 2.6, "kunikuzushi": 2.8, "tetsuhau": 2.6, "bohiya": 3.4}
+## a form's whole damage factor, before anything the tower has earned
+static func form_k(f: String) -> float: return float(ELEM_K.get(ELEM_OF.get(f, ""), 1.0)) * float(FORM_K.get(f, 1.0)) * float(FORM_BAL.get(f, 1.0)) * float(POWER.get(f, 1.0))
 const ELEM_OF := {"kaen": "fire", "kagutsuchi": "fire", "kitsunebi": "fire", "hoo": "fire", "enjutsu": "magiFire", "shiki": "dark", "ofuda": "dark", "tokiyomi": "dark", "kagami": "dark", "anjutsu": "magiDark"}
 const AIM_BORE := {"bolt": 1, "pellets": 1, "shell": 1, "salvo": 1, "snipe": 1, "ray": 1, "cone": 1, "chain": 1, "beam": 1, "hook": 1}
 
@@ -470,7 +475,8 @@ func compute_stats() -> void:
 		st.units.n = int(st.units.get("n", 1)) + (mini(4, enh / 4) if one else mini(UNIT_GOLD_MAX, enh / 2)) + mini(2, stars / 3) + (1 if god_on else 0)
 		st.units.respawn = float(st.units.get("respawn", 7)) * maxf(0.4, pow(0.92, enh))
 	var meta := _meta_mul(self)
-	dmg_scale = float(meta.dmg) * pow(1.12, stars) * (1 + 0.08 * enh) * float(ELEM_K.get(ELEM_OF.get(form, ""), 1.0)) * float(FORM_K.get(form, 1.0)) * float(FORM_BAL.get(form, 1.0))
+	dmg_scale = float(meta.dmg) * pow(1.12, stars) * (1 + 0.08 * enh) * form_k(str(form))
+	for k in ["fireField", "smokeField"]: if fx.get(k) is Dictionary: fx[k].dps = float(fx[k].dps) * dmg_scale   # the fire and smoke a shell leaves grow with the tower too
 	hp_scale = float(meta.hp) * (1 + 0.1 * stars) * (1 + 0.05 * enh)
 	var C := KsU.node("Castle")
 	if branch == "A" and C and C.has_method(&"drill_hp_k"): hp_scale *= float(C.drill_hp_k())   # Barracks Drills
@@ -687,6 +693,15 @@ static func shell_t(s: Dictionary, u: float, dy: float, pm: Variant) -> float:
 		if q > T * T: T = sqrt(q)
 	return T
 
+## where a foe will be when a lobbed shell comes down: led by the time the shell really flies. (V6.2 led every shell by 1.25 x distance / speed, while a mortar's
+## bomb flies 1.6 x and a cannon's 1 x: cannons fell ahead of walking foes and mortars behind them.)
+func shell_lead(e: Variant) -> Vector3:
+	var C := KsU.combat(); var a: Vector3 = C.aim_at(e); var d := maxf(0.05, KsU.hyp(e.x - muzzle_x, e.z - muzzle_z))
+	for i in 3:
+		var T := shell_t(st, KsU.hyp(a.x - muzzle_x, a.z - muzzle_z), KsU.ground_y(a.x, a.z) - muzzle_y, model.out.get("pitchMax"))
+		a = C.lead(e, muzzle_x, muzzle_y, muzzle_z, d / T)
+	return a
+
 ## where the barrel must point (yaw; pitch + = down) for this tower's shot to reach e (led) or the point pt; ok: the mount can lay it
 func aim_sol(e: Variant, pt: Variant, lead := true, mi := -1) -> Dictionary:
 	var o: Dictionary = model.out; var M := _mount()
@@ -694,7 +709,8 @@ func aim_sol(e: Variant, pt: Variant, lead := true, mi := -1) -> Dictionary:
 	var a: Vector3
 	var kind: String = st.get("kind", "")
 	if pt != null: a = Vector3(pt.x, pt.y, pt.z)
-	elif lead and (kind == "bolt" or kind == "pellets" or kind == "shell") and not st.get("homing"): a = KsU.combat().lead(e, muzzle_x, muzzle_y, muzzle_z, float(st.get("speed", 40)) * (0.8 if kind == "shell" else 1.0))
+	elif lead and kind == "shell": a = shell_lead(e)
+	elif lead and (kind == "bolt" or kind == "pellets") and not st.get("homing"): a = KsU.combat().lead(e, muzzle_x, muzzle_y, muzzle_z, float(st.get("speed", 40)))
 	else: a = Vector3(e.x, e.y + KsU.center(e), e.z)
 	var S := {"x": a.x, "y": a.y, "z": a.z}
 	var dx := a.x - x; var dz := a.z - z; var Dh := maxf(0.01, KsU.hyp(dx, dz)); var b := atan2(dx, dz)
@@ -790,11 +806,34 @@ func acquire() -> Variant:
 	var en: Variant = KsU.combat().enemies()
 	if en and KsU.f(en, &"at_castle_n") > 0 and k != "aura" and k != "orbit":
 		var c: Variant = KsU.combat().find(x, z, range_() * CASTLE_COVER, "first", {"detect": true, "ground": st.get("ground", false), "min_r": st.get("minR", 0), "inner": true, "aim": self})
-		if c != null: return c
+		if c != null: return thickest(c) if k == "shell" and md == "first" and not mode_set else c
 	var t: Variant = KsU.combat().find(x, z, range_(), md, {"detect": st.get("detect", false), "ground": st.get("ground", false), "min_r": st.get("minR", 0), "aim": self})
+	if k == "shell" and t != null and md == "first" and not mode_set: return thickest(t)
 	# the aim filter lives on the Enemies side (find opts.aim); if it doesn't apply it, re-check here
 	if t != null and not can_aim(t): return null
 	return t
+
+## a cannon shoots where its blast does the most: of the front foe and a few others in reach, the one whose neighbourhood would lose the most life (a foe with less left
+## than the shell does counts for what it has left). It keeps that foe until the shot is away. Before, every cannon fired at the front foe, often one ram on its own
+## that died before the shells came down. Only while the player has not chosen its targets himself.
+const LOB_LOOKS := 7
+var _lob: Variant = null
+func thickest(front: Variant) -> Variant:
+	if KsU.alive(_lob) and at_castle(_lob) == at_castle(front) and in_range(_lob): return _lob
+	var C := KsU.combat(); var r := float(st.splash); var dmg := float(st.dmg) * dmg_mul(); var inner := at_castle(front)
+	var all: Array = C.near(x, z, range_() * (CASTLE_COVER if inner else 1.0)); var best: Variant = front; var bv := -1.0
+	for i in mini(LOB_LOOKS, all.size()) + 1:
+		var e: Variant = front if i == 0 else all[randi() % all.size()]
+		if KsU.g(e, &"kite", false) or KsU.g(e, &"untargetable", false) or at_castle(e) != inner or (i > 0 and not in_range(e)): continue
+		var v := 0.0
+		for o in C.near(e.x, e.z, r):
+			if o is Foe:
+				var q: Foe = o
+				if not q.kite: v += minf(q.hp + q.plates, dmg)
+			else: v += dmg
+		if v > bv: bv = v; best = e
+	_lob = best
+	return best
 
 func update_matrices() -> void:
 	if model.is_empty(): return
@@ -865,12 +904,13 @@ func fire_core(t: Variant, pt: Variant, mu_on := false) -> bool:
 			if model.out.muzzles.size() < 2: muzzle_fx(pr)
 			_sfx("shot" if pr == "bullet" else "bow" if pr == "arrow" or pr == "bolt" else "ballista" if pr == "spear" else "fireball" if pr == "fireball" else "voidcast" if pr == "void" else "bloodcast" if pr == "blood" else "cast")
 		"shell":
+			_lob = null
 			var shots := 2 if fx.get("twin") else 1
 			for k in shots:
 				var a: Variant = _v(pt) if pt != null else null
 				if a == null:
 					if t == null: return false
-					a = C.lead(t, muzzle_x, muzzle_y, muzzle_z, float(st.speed) * 0.8); a.y -= KsU.center(t)
+					a = shell_lead(t); a.y -= KsU.center(t)
 				var off := 1.6 if k and bore_dir() == null else 0.0
 				if k and not off and model.out.muzzles.size() > 1: muzzle_fx(str(st.proj)); next_muzzle()
 				var gx: float = a.x + ((randf() - 0.5) * 2 * off if k else 0.0); var gz: float = a.z + ((randf() - 0.5) * 2 * off if k else 0.0)
