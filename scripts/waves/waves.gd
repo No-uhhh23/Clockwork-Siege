@@ -22,7 +22,7 @@ const MID_BOSS_K := 0.45
 ## The realm's own boss at its last wave carries at least this share of the wave's hit points (less what the giants beside him carry), as the
 ## giants do with GIANT.share. Without it his strength ignored how far the siege had grown: realm 3's boss had 20k at wave 50, its giant at
 ## wave 38 had 270k. His escort is already cut to 40% of a normal wave. Not in V6.2.
-const BOSS_SHARE := [0.5, 0.35]   # alone, at least beside giants
+const BOSS_SHARE := [0.6, 0.42]   # alone, at least beside giants
 const FOE_FRESH := 10
 const EARLY_SHARE := 0.12
 const HEART_EVERY := 10
@@ -210,6 +210,27 @@ func giant_rot(mi: int, j: int) -> String:
 	var home := giant_home(mi)
 	var o := giants_met(mi).filter(func(id): return id != home)
 	return o[(o.size() - 1 - j % o.size() + o.size()) % o.size()] if o.size() else home
+
+## who comes on a titan wave: the real titans in the order he meets them, a few more with every realm, never one that has a wave of its own in this
+## realm (the realm's giant, the wave-25 engine, the boss of the last wave, the guest of wave 38)
+const TITANS := ["kagebo", "gasha", "daidara", "kikkosha", "nio", "raijin", "kagutsu", "mannendokei", "karasu", "ushioni", "mukuro", "kunikuzushi", "ozaru", "wanyudo", "tekkosen"]
+func titans_of(mi: int, w: int, n: int) -> Array:
+	var W := waves_of(mi)
+	var own := [giant_home(mi), MAPS[mi].get("boss"), mid_boss(mi, roundi(W / 2.0))]
+	if mi >= 1: own.append(giant_rot(mi, 0))
+	if mi >= 9: own.append(giant_rot(mi, 1))
+	var L := TITANS.slice(0, mini(TITANS.size(), 3 + roundi(mi * 1.35))).filter(func(id): return not own.has(id))
+	if L.is_empty(): L = [giant_home(mi)]
+	var at: int = TITAN.waves.find(float(w))
+	if at < 0: at = int((w - W) / 10)   # (the endless waves go on through all of them)
+	var o := []
+	for i in n: o.append(L[(mi * 3 + at + i) % L.size()])
+	return o
+
+## how big it comes: the giants as their realm has them, the engines (half as tall as they are long) in their own full size
+func titan_scale(id: String, mi: int) -> float:
+	if KsData.table("boss_defs")[id].has("g") or id == "kagebo": return GIANT.shadeAt[clampi(mi, 0, GIANT.shadeAt.size() - 1)]
+	return GIANT.engine[id]
 
 func band_n(w: int) -> int:
 	return clampi(roundi(1 + w / float(BAND.per)), 2, int(BAND.max))
@@ -431,13 +452,20 @@ func _make0(mi: int, w: int, opts: Dictionary) -> Dictionary:
 		var met := giants_met(mi)
 		var j := int((w - W) / 10)
 		for i in 1 + int((w - W) / 40): glist.append([met[(j + i * 3) % met.size()], GIANT.risen])
+	# the titan waves (Noah, Jan 1, 2027: the real titans come, no more ordinary foes blown up)
+	var nT := 0
+	if free: nT = (1 + int((w - W) / 30)) if (w - W) % 10 == 7 else 0
+	elif TITAN.waves.has(float(w)) and w < W and (mi > 0 or w >= int(TITAN.waves[1])):
+		nT = 2 if (w == int(TITAN.waves[2]) and mi >= 3) else 1
+	if nT and not opts.get("no_titan", false):
+		for id in titans_of(mi, w, nT): glist.append([id, titan_scale(id, mi) * (float(GIANT.risen) if free else 1.0)])
 	if glist.size():
 		var whp: float = wave_hp_of.call(1.0)
 		giants = []
 		for it in glist:
 			var sh: float = GIANT.shareFull if it[1] >= GIANT.full else GIANT.share
 			g_share += sh
-			giants.append({"id": it[0], "scale": it[1], "hp": maxf(whp * sh, float(BOSS_DEFS[it[0]].hp) * (hpm / hp_at(mi)) * GIANT.hpK * pow(it[1], 1.2) * sqrt(vl))})
+			giants.append({"id": it[0], "scale": it[1], "hp": maxf(whp * sh, minf(10000.0, float(BOSS_DEFS[it[0]].hp)) * (hpm / hp_at(mi)) * GIANT.hpK * pow(it[1], 1.2) * sqrt(vl))})
 		g_share = minf(0.45, g_share)
 	var boss_floor: float = wave_hp_of.call(1.0) * maxf(BOSS_SHARE[1], BOSS_SHARE[0] - g_share) if boss != null and not free and w == W else 0.0
 	# the warband's brutes
@@ -479,35 +507,10 @@ func _make0(mi: int, w: int, opts: Dictionary) -> Dictionary:
 				brutes.append({"id": d.id, "hp_mul": hp / d.totalHp, "scale": bsc})
 				spent += hp
 			b_share = minf(BIG_HP.shareMax, spent / whp)
-	# titans: met ground foes blown up to a giant's height
-	var titans: Variant = null
-	var t_share := 0.0
-	var nT := 0
-	if free: nT = (1 + int((w - W) / 30)) if (w - W) % 10 == 7 else 0
-	elif TITAN.waves.has(float(w)) and w < W and (mi > 0 or w >= int(TITAN.waves[1])):
-		nT = 2 if (w == int(TITAN.waves[2]) and mi >= 3) else 1
-	if nT and not opts.get("no_titan", false):
-		var ground := roster(Dd).filter(func(d): return not is_air_or_smoke(d) and not Enemies.TRAIN_MOBS.has(d.model))
-		var old := ground.filter(func(d): return not _fresh.has(d.id))
-		if old.size(): ground = old
-		if ground.size():
-			ground.sort_custom(func(a, b): return a.totalHp > b.totalHp)
-			var pool := ground.slice(0, mini(5, ground.size()))
-			var whp: float = wave_hp_of.call(1.0)
-			titans = []
-			for i in nT:
-				var d: Dictionary = pool.pop_at(randi() % pool.size()) if pool.size() else ground[0]
-				var k := clampf(TITAN.h / Enemies.mob_height(d), TITAN.minK, TITAN.maxK)
-				var norm: float = d.totalHp * hpW
-				var top := norm * big_hp_k(k)
-				titans.append({"id": d.id, "scale": k, "hp_mul": maxf(maxf(whp * TITAN.share, norm * minf(8.0, big_hp_k(k))), minf(top, whp * 0.3)) / d.totalHp})
-			var ts := 0.0
-			for t in titans: ts += t.hp_mul * total_hp(t.id)
-			t_share = minf(0.4, ts / maxf(1.0, whp))
 	# the Dread
 	var dr: Variant = null
 	var dr_join: Variant = null
-	if not opts.get("no_dread", false) and boss == null and warlord == null and giants == null and titans == null:
+	if not opts.get("no_dread", false) and boss == null and warlord == null and giants == null:
 		if dread.is_wave(mi, w):
 			var ghp := 0.0
 			for g in groups: ghp += g.count * total_hp(g.id) * g.get("hp_k", 1.0)
@@ -516,8 +519,8 @@ func _make0(mi: int, w: int, opts: Dictionary) -> Dictionary:
 				for g in groups: g.count = maxi(1, roundi(g.count * DREAD.escort))
 		else:
 			dr_join = dread.join(mi, w)
-	if g_share or t_share:
-		for g in groups: g.count = maxi(1, roundi(g.count * (1.0 - g_share - t_share)))
+	if g_share:
+		for g in groups: g.count = maxi(1, roundi(g.count * (1.0 - g_share)))
 	if boss != null:
 		for g in groups: g.count = maxi(1, roundi(g.count * (0.7 if free else 0.4) * (1.0 - b_share)))
 	elif warlord != null:
@@ -537,7 +540,7 @@ func _make0(mi: int, w: int, opts: Dictionary) -> Dictionary:
 		if not all_gates.has(hg): all_gates.append(hg)
 	_sk = 1.0; _d0 = NAN
 	return {"groups": groups, "theme": res.theme, "boss": boss, "boss_k": boss_k, "warlord": warlord, "heart": heart, "brutes": brutes, "b_share": b_share,
-		"giants": giants, "titans": titans, "dread": dr, "dread_join": dr_join, "boss_gate": b_gate, "gates": all_gates, "hp_mul": hpW,
+		"giants": giants, "titans": null, "dread": dr, "dread_join": dr_join, "boss_gate": b_gate, "gates": all_gates, "hp_mul": hpW,
 		"boss_hp": hpm / hp_at(mi), "boss_floor": boss_floor, "spd_mul": spd_mul(mi, w), "w": w, "surge": surge_k > 1.0}
 
 # ------------------------------------------------------------------------------------------------- compose (the organic wave)

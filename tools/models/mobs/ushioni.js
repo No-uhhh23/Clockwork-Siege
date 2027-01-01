@@ -1,7 +1,7 @@
 // The Bull-Demon: an ox-headed spider-crab under a ridged, spined shell, six armoured legs, a clockwork gear and venom stacks on its back.
 // Part: ox (the head, which rears back to spit).
 (MB, kitFor, HD, X) => {
-  HD.tol *= 1.3; const B = new MB(), K = kitFor(B), M = X.USH_M, { swingD, swingT, gLerp3, lerp } = X, TAU = Math.PI * 2, PI = Math.PI, om = PI / 4.6;
+  HD.tol *= 1.3; const B = new MB(), K = kitFor(B), M = { ...X.USH_M, gum: ['#2c0806', 0.5, 0.1, 0.05], hide: ['#33201a', 0.75, 0.1, 0], horn: ['#a3957a', 0.5, 0.1, 0] }, { swingD, swingT, gLerp3, lerp } = X, TAU = Math.PI * 2, PI = Math.PI, om = PI / 4.6;
   // ---- six long legs in lapped shell, brass knees, hooked claws
   for (const [z, ph, rch] of [[4.2, 0, 9.5], [0.4, 1, 10.5], [-3.8, 0, 9.0]]) for (const s of [-1, 1]) {
     const hip = [s * 4.2, 10.6, z], kn = [s * 9.6, 15.6, z * 1.3 + 0.6], ft = [s * (4.2 + rch), 0, z * 1.6 + (z > 1 ? 2.4 : z < -1 ? -2 : 0.4)], sh = (f, o, u = 0) => { const p = gLerp3(kn, ft, f); return [p[0] + s * o, p[1] + u, p[2]]; }, th = (f, u) => { const p = gLerp3(hip, kn, f); return [p[0] - s * u * 0.45, p[1] + u, p[2]]; };
@@ -28,17 +28,24 @@
   // ---- the neck and its mane
   B.mat(M.hide); B.sculpt([{ s: [[0, 10.4, 3.4], [0, 10.7, 6.6], 2.7, 2.1] }, { b: [[0, 12.0, 4.4], [1.9, 1.4, 2.0]], k: 0.8 }], { cell: 0.42 });
   for (let l = 0; l < 3; l++) for (let i = 0; i < 18; i++) { const a = (i + l * 0.33) / 18 * TAU, c = Math.cos(a), d = Math.sin(a), Rr = 2.25 - l * 0.1, z = 4.7 + l * 0.75, L = 2.8 + ((i * 5 + l) % 4) * 0.35 + (d < 0 ? 0.8 : 0); B.mat(M.fur); B.sweep([[c * Rr, 10.8 + d * Rr * 0.95, z], [c * (Rr + L * 0.38), 10.8 + d * (Rr + L * 0.34) + 0.1, z - L * 0.12], [c * (Rr + L * 0.6), 10.8 + d * (Rr + L * 0.5) - L * 0.28, z - L * 0.42]], [0.3, 0.44, 0.02], { sub: 3, n: 6, wear: 0.1 }); }
+  // ---- what it has caught hangs in cages under its belly; venom shows in the seams of its shell; spears that did not help
+  for (const [x, z, L, r] of [[1.7, 1.2, 0.8, 0.8], [-1.9, -0.8, 1.5, 0.85], [0.6, -3.2, 0.9, 0.75]]) K.gibbet([x, 7.6, z], L, r, { chain: M.iron, iron: M.iron, bone: M.hornD, hole: M.mouth, ry: x, eye: r > 0.8 ? M.venom : null });
+  for (const [x, y, z, d, L] of [[2.4, 12.2, 0.6, [0.6, 1, 0.3], 3.6], [-2.8, 12.0, -1.6, [-0.8, 1, -0.2], 4.0], [1.2, 12.4, -4.0, [0.3, 1, -0.8], 3.4], [-1.0, 12.8, 1.2, [-0.2, 1, 0.5], 3.2]]) K.stuck([x, y, z], d, L, 0.1, M.hornD, M.shellR);
   // ======== the ox head
   const O = new MB(), Q = kitFor(O);
-  O.mat(M.hide); O.sculpt([
-    { b: [[0, 0.7, 1.5], [2.15, 2.0, 2.3]] }, { s: [[0, 0.7, 2.2], [0, 0.0, 4.6], 1.65, 1.2], k: 0.6 }, { b: [[0, -0.05, 4.75], [1.55, 1.05, 0.95]], k: 0.35 }, { b: [[1.35, 1.75, 2.75], [0.85, 0.42, 0.85], [0.2, 0.3, 0.4]], mir: true, k: 0.22 }, { s: [[0, 2.1, 2.0], [0, 0.9, 4.4], 0.5, 0.35], k: 0.35 }, { b: [[1.5, 0.1, 2.6], [0.65, 0.95, 1.1]], mir: true, k: 0.35 },
-    { s: [[1.7, 1.8, 0.8], [2.3, 2.1, 0.6], 0.95, 0.85], mir: true, k: 0.25 }, { b: [[0.68, 0.25, 5.45], [0.4, 0.42, 0.35], [0, 0, 0.3]], mir: true, k: 0.12 }, { b: [[0.7, 0.2, 5.75], [0.24, 0.26, 0.35], [0, 0, 0.5]], mir: true, cut: true, k: 0.07, m: M.mouth }, { b: [[1.45, 1.2, 3.1], [0.5, 0.32, 0.55], [0, 0.4, 0.3]], mir: true, cut: true, k: 0.08, m: M.mouth },
-    { b: [[0, -0.95, 4.3], [1.25, 0.4, 1.9]], cut: true, k: 0.12, m: M.mouth }, { s: [[1.0, 0.9, 4.2], [1.3, 0.35, 4.3], 0.07, 0.07], mir: true, cut: true, k: 0.1 }, { s: [[0.85, 1.1, 3.8], [1.25, 0.6, 3.85], 0.07, 0.07], mir: true, cut: true, k: 0.1 },
-  ], { cell: 0.18, base: true });
-  O.sculpt([{ s: [[1.2, -1.1, 1.8], [0.75, -1.85, 4.6], 0.5, 0.42], mir: true }, { b: [[0, -1.9, 4.55], [1.05, 0.42, 0.8]], k: 0.35 }, { b: [[0, -1.75, 3.2], [1.0, 0.45, 1.5]], k: 0.35 }, { b: [[0, -1.35, 3.9], [0.72, 0.35, 1.2]], cut: true, k: 0.12, m: M.gum }], { cell: 0.19, base: true });
-  O.mat(M.horn); for (const s of [-1, 1]) { Q.horn([s * 0.85, -0.65, 5.05], [s * 0.1, -1, 0.1], 1.05, 0.2, 0.2); Q.horn([s * 0.85, -1.6, 4.95], [s * 0.25, 1, 0.15], 1.35, 0.22, 0.25, [0, 0, 1]); for (let i = 0; i < 4; i++) { Q.horn([s * (0.95 + i * 0.05), -0.7, 4.5 - i * 0.45], [0, -1, 0], 0.5, 0.14, 0.1); Q.horn([s * (0.78 + i * 0.05), -1.5, 4.45 - i * 0.45], [0, 1, 0], 0.45, 0.13, 0.1); } } for (let i = 0; i < 5; i++) { Q.horn([(i - 2) * 0.28, -0.65, 5.35], [0, -1, 0.05], 0.36, 0.13, 0.1); Q.horn([(i - 2) * 0.27, -1.6, 5.15], [0, 1, 0.05], 0.33, 0.12, 0.1); }
-  O.mat(M.gum); O.sweep([[0, -1.35, 2.8], [0, -1.15, 4.4], [0, -1.6, 5.6], [0.15, -2.4, 5.9]], [0.5, 0.45, 0.38, 0.06], { sub: 4, flat: [1.2, 0.45] });
-  O.mat(M.brass); O.push().t(0, -0.75, 5.75).rx(1.25).torus(0.72, 0.15).pop(); for (const s of [-1, 1]) { O.mat(M.eye); O.push().t(s * 1.5, 1.2, 3.0).ry(s * 0.45).rz(s * 0.3).s(1.35, 0.85, 0.9).sphere(0.34).pop(); O.mat(M.mouth); O.push().t(s * 1.62, 1.2, 3.28).ry(s * 0.45).s(0.35, 1.05, 0.5).sphere(0.2).pop(); }
+  // half of it is skull: the hide has rotted off brow and muzzle, eight eyes burn in the sockets, and the jaw splits in two
+  const bn = ['#9b8c6e', 0.6, 0, 0], hole = ['#090605', 0.9, 0, 0];
+  O.mat(bn); O.sculpt([
+    { b: [[0, 0.75, 1.5], [2.1, 1.95, 2.3]], m: M.hide }, { s: [[0, 0.95, 2.4], [0, 0.25, 4.9], 1.45, 0.95], k: 0.5 }, { s: [[0, 0.2, 4.8], [0, 0.0, 5.5], 0.95, 0.85], k: 0.3 }, { s: [[0.35, 1.75, 3.9], [2.0, 2.35, 2.0], 0.42, 0.38], mir: true, k: 0.16 }, { s: [[0, 2.2, 1.9], [0, 1.15, 4.6], 0.36, 0.26], k: 0.3 }, { s: [[1.9, 0.4, 2.0], [1.15, -0.2, 4.1], 0.42, 0.3], mir: true, k: 0.2 },
+    { s: [[1.7, 1.8, 0.8], [2.3, 2.1, 0.6], 0.95, 0.85], mir: true, k: 0.25, m: M.hide }, { b: [[0.45, 0.35, 5.75], [0.34, 0.55, 0.75], [0, 0, 0.3]], mir: true, cut: true, k: 0.06, m: hole }, { b: [[1.4, 1.25, 3.15], [0.78, 0.52, 0.8], [0, 0.4, 0.42]], mir: true, cut: true, k: 0.06, m: hole }, { b: [[1.5, 0.35, 3.0], [0.5, 0.28, 0.6], [0, 0.3, 0.2]], mir: true, cut: true, k: 0.06, m: M.gum },
+    { b: [[0, -0.95, 4.3], [1.2, 0.5, 2.1]], cut: true, k: 0.1, m: M.mouth }, { s: [[-0.7, 2.5, 2.0], [-0.2, 1.4, 4.4], 0.08, 0.05], cut: true, k: 0.03, m: hole },
+  ], { cell: 0.16, base: true });
+  for (const s of [-1, 1]) O.sculpt([{ s: [[s * 1.5, -0.8, 1.7], [s * 1.25, -2.3, 4.2], 0.5, 0.4] }, { s: [[s * 1.25, -2.3, 4.2], [s * 0.72, -2.55, 5.5], 0.38, 0.22], k: 0.2, m: bn }, { b: [[s * 0.85, -2.0, 3.4], [0.5, 0.25, 1.3]], k: 0.25, m: M.gum }], { cell: 0.17, base: true });
+  O.mat(M.venomD); O.push().t(0, -1.1, 2.4).s(1.05, 0.7, 0.5).sphere(1).pop();
+  O.mat(M.horn); for (const s of [-1, 1]) { Q.horn([s * 0.72, -0.5, 5.35], [s * 0.1, -1, 0.25], 1.9, 0.22, 0.25); Q.horn([s * 0.72, -2.5, 5.35], [s * 0.25, 1, 0.5], 1.7, 0.2, 0.3); for (let i = 0; i < 7; i++) { const L = 0.62 + (i * 3 % 4) * 0.13; Q.horn([s * (0.92 + i * 0.06), -0.55, 4.9 - i * 0.4], [0, -1, 0.05], L, 0.13, 0.12); Q.horn([s * (0.95 + i * 0.05), -2.25 + i * 0.16, 4.75 - i * 0.4], [-s * 0.15, 1, 0], L, 0.12, 0.12); } } for (let i = 0; i < 5; i++) Q.horn([(i - 2) * 0.28, -0.55, 5.6], [0, -1, 0.1], 0.5 + (i % 2) * 0.2, 0.11, 0.1);
+  O.mat(M.gum); O.sweep([[0, -1.45, 2.8], [0, -1.35, 4.4], [0, -2.0, 5.9], [0.2, -3.2, 6.3]], [0.46, 0.4, 0.32, 0.04], { sub: 4, flat: [1.2, 0.45] });
+  O.mat(M.eye); for (const s of [-1, 1]) for (const [x, y, z, r] of [[1.38, 1.27, 2.95, 0.26], [1.72, 1.45, 2.75, 0.14], [1.05, 1.12, 3.25, 0.13], [0.62, 2.0, 3.45, 0.11]]) Q.ball(s * x, y, z, r);
+  for (const s of [-1, 1]) Q.gash([[s * 0.95, 2.2, 3.0], [s * 1.3, 2.5, 2.3], [s * 1.0, 2.75, 1.6], [s * 1.4, 2.6, 0.9]], 0.06, M.venom, 3 + s);
   // ears, forelock, beard
   for (const s of [-1, 1]) { O.mat(M.hide); O.sweep([[s * 1.8, 1.0, 0.8], [s * 2.8, 0.85, 0.7], [s * 3.7, 0.2, 0.9]], [0.3, 0.62, 0.05], { sub: 4, flat: [1, 0.35] }); O.mat(M.brass); O.push().t(s * 2.9, 0.35, 0.85).torus(0.32, 0.07).pop(); }
   O.mat(M.fur); for (let i = 0; i < 13; i++) { const x = (i - 6) * 0.26, L = 1.7 - Math.abs(i - 6) * 0.12; O.sweep([[x, 2.55 - x * x * 0.1, 1.3], [x * 1.15, 2.75 - x * x * 0.1, 2.3], [x * 1.25, 2.3 - L * 0.4, 2.6 + L * 0.4]], [0.3, 0.34, 0.02], { sub: 3, n: 6, wear: 0.1 }); } for (let i = 0; i < 7; i++) Q.horn([(i - 3) * 0.24, -2.2, 4.4 - Math.abs(i - 3) * 0.2], [(i - 3) * 0.1, -1, 0.1], 1.6 - Math.abs(i - 3) * 0.2, 0.22, 0.2);

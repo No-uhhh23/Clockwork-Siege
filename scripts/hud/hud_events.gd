@@ -146,10 +146,6 @@ static func wire(H: Node) -> void:
 		var jp := "Boss"
 		var nm: String = str(e.bar_name) if str(e.get("bar_name")) != "" else str(d.get("title") if d.get("title") else d.get("name", ""))
 		H.banner(jp, _e(nm), "", "boss"))
-	on.call("titanIncoming", func(L, _b, _c):
-		if not (L is Array) or L.is_empty(): return
-		var names: Array = L.map(func(t): return str(KsData.table("enemy").get(str(t.get("id")), {}).get("name", t.get("id"))))
-		H.banner("", "TITANS" if L.size() > 1 else "A TITAN", "%s · grown to a giant’s height · it breaks walls like one" % _e(" and ".join(names)), "boss"))
 	# batch 8: the seal tells you once what to do, then the boss bar carries it
 	on.call("bossSeal", func(_e2, what, _c):
 		if _attract(): return

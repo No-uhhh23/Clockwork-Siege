@@ -47,8 +47,17 @@
       for (let i = 0; i < n; i++) { const x0 = -w + cuts[i] * 2 * w, x1 = -w + cuts[i + 1] * 2 * w; B.mat([stone, stoneB, stoneC][Math.floor(rnd() * 3)]); B.push().t((x0 + x1) / 2, y, w - 0.14 + rnd() * 0.07).rx(-tilt * -1).box(x1 - x0 - 0.06, 0.73, 0.5, 0.045).pop(); } } B.pop(); }
   B.mat(K.iron); B.push().t(0, 7.0, 0).box(10.1, 0.55, 10.1, 0.18).pop(); B.push().t(0, 10.2, 0).box(8.7, 0.3, 8.7, 0.1).pop(); B.mat(K.brass); for (let f = 0; f < 4; f++) { B.push().ry(f * PI / 2); for (let i = 0; i < 12; i++) { const x = -4.6 + i * 9.2 / 11; B.rivet([x, 7.0, 5.04], [x, 7.0, 9], 0.12); } B.pop(); }
   B.mat(K.fire); B.push().t(0, 6.72, 0).box(4.0, 0.1, 4.0).pop();
-  // the gate is a mouth: a furnace grate under an iron lip with fangs
-  K.grille(0, 8.15, 5.0, 3.2, 1.15, 7, 0.24); B.mat(K.iron); B.sweep([[-2.0, 8.7, 4.8], [0, 9.0, 5.2], [2.0, 8.7, 4.8]], [0.2, 0.28, 0.2], { sub: 5 }); B.mat(K.bone); for (let i = 0; i < 8; i++) { const x = -1.6 + i * 3.2 / 7; K.horn([x, 8.82 - Math.abs(x) * 0.08, 5.24 - Math.abs(x) * 0.1], [0, -1, 0.15], i % 7 === 0 ? 0.75 : 0.45, 0.13, 0.1); }
+  // the gate is a mouth: the stones have torn open from corner to corner over the furnace, and two windows of fire have become eyes
+  const hole = ['#0a0706', 0.9, 0, 0], bn = ['#a39474', 0.55, 0, 0], hot = ['#ff6a1a', 0.5, 0, 4.4];
+  B.mat(hole); B.sculpt([{ b: [[0, 8.05, 4.45], [2.9, 0.95, 0.75]] }, { s: [[2.2, 8.2, 4.5], [3.7, 9.0, 4.2], 0.5, 0.12], mir: true, k: 0.2 }], { cell: 0.16, base: true });
+  B.mat(hot); B.sculpt([{ b: [[0, 7.95, 4.72], [2.25, 0.62, 0.62]] }, { s: [[1.8, 8.15, 4.75], [2.9, 8.65, 4.52], 0.34, 0.08], mir: true, k: 0.15 }], { cell: 0.15, base: true });
+  B.mat(K.iron); B.sculpt([{ s: [[0.0, 8.95, 5.15], [2.1, 9.1, 4.95], 0.3, 0.26], mir: true }, { s: [[2.1, 9.1, 4.95], [3.9, 9.75, 4.4], 0.26, 0.12], mir: true, k: 0.1 }, { s: [[0.0, 7.05, 5.45], [2.4, 7.25, 5.2], 0.34, 0.28], mir: true, k: 0.1 }, { s: [[2.4, 7.25, 5.2], [3.9, 8.5, 4.65], 0.28, 0.12], mir: true, k: 0.1 }, { s: [[0.35, 9.45, 4.95], [2.75, 10.45, 4.35], 0.3, 0.28], mir: true, k: 0.1 }], { cell: 0.15, base: true });
+  B.mat(bn); for (let i = 0; i < 15; i++) { const f = (i - 7) / 7, x = f * 2.75, L = 0.8 + ((i * 5) % 4) * 0.16 + (Math.abs(i - 7) === 4 ? 0.6 : 0); K.horn([x, 8.9 + f * f * 0.3, 5.25 - f * f * 0.35], [f * 0.08, -1, 0.1], L, 0.17, 0.12); K.horn([x, 7.2 + f * f * 0.45, 5.5 - f * f * 0.4], [f * 0.1, 1, 0.05], L * 0.8, 0.16, 0.12); } for (const s of [-1, 1]) K.horn([s * 2.6, 7.3, 5.4], [s * 0.5, 0.9, 0.5], 2.5, 0.34, 0.4, [0, 1, 0]);
+  B.mat(['#ffd070', 0.3, 0, 7]); for (const s of [-1, 1]) B.push().t(s * 1.75, 9.62, 4.55).rz(s * 0.4).s(2.6, 0.72, 0.9).sphere(0.3).pop();
+  for (let f = 0; f < 4; f++) { B.push().ry(f * PI / 2); for (const s of [-1, 1]) K.gash([[s * 3.9, 9.9, 4.3], [s * 3.5, 9.3, 4.55], [s * 3.95, 8.6, 4.72], [s * 3.6, 7.8, 4.95]], 0.08, hot, f * 3 + s); B.pop(); }
+  // its garrison: heads on the corner spikes and along the eaves, cages under the roofs
+  for (let f = 0; f < 4; f++) { B.push().ry(f * PI / 2); for (let i = 0; i < 6; i++) K.skullet([(i - 2.5) * 0.95, 10.62, 4.32], 0.42, (i - 2.5) * 0.06, 0.1, i % 2 ? bn : ['#62543f', 0.7, 0, 0], { cell: 0.24, hole, eye: f === 0 && i % 5 === 0 ? hot : null }); K.gibbet([4.3, 12.9, 4.3], 1.5 + (f % 2) * 0.9, 0.62, { chain: K.iron, iron: K.dark, bone: bn, hole, ry: 0.7, eye: f % 2 ? hot : null }); B.pop(); }
+  for (const [x, y, z, d, L] of [[2.6, 13.6, 2.6, [0.6, 1, 0.5], 3.2], [-3.0, 13.3, 1.2, [-0.8, 1, 0.3], 3.6], [1.0, 13.7, -3.0, [0.3, 1, -0.8], 3.4], [-4.3, 9.0, 3.0, [-1, 0.35, 0.3], 2.8]]) K.stuck([x, y, z], d, L, 0.085);
   B.mat(K.spike); for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) { const w = wAt(7.5 + k * 0.95); K.horn([sx * w, 7.5 + k * 0.95, sz * w], [sx, 0.15, sz], 1.45 - k * 0.22, 0.28, 0.3, [0, 1, 0]); }
   K.stack(-3.55, 10.2, -3.55, 0.52, 4.6).stack(3.55, 10.2, -3.55, 0.46, 3.9);
   // ---- the two lower tiers

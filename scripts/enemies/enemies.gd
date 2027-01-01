@@ -1074,7 +1074,7 @@ func mob_height(d: Dictionary) -> float:
 	var id: String = d.id
 	if not _heights.has(id):
 		var K := _kind(id)
-		_heights[id] = maxf(0.3, K.top) if K else maxf(0.3, float(d.get("center", 0.6)) * 2.2)
+		_heights[id] = Bosses.top_of(id) if d.get("boss", false) else maxf(0.3, K.top) if K else maxf(0.3, float(d.get("center", 0.6)) * 2.2)
 	return _heights[id]
 
 # ---------------------------------------------------------------------------------------------------------------- rendering
@@ -1086,6 +1086,9 @@ func _kind(id: String) -> Dictionary:
 	if _kinds.has(id):
 		return _kinds[id]
 	var d: Dictionary = defs.get(id, {})
+	if d.get("boss", false) and Bosses.has_method("render"):   # Bosses draws them, part by part: making their 100k triangles one mesh here took a whole frame
+		_kinds[id] = {}
+		return {}
 	var cat := "bosses" if d.get("boss", false) else "enemies"
 	var mesh := _load_mesh(cat, d.get("as", id))
 	if mesh == null:
