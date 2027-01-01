@@ -1,53 +1,104 @@
 # The heaped clouds that stand round the horizon (4096 x 1024, wraps sideways; half a turn of the sky): assets/world/flora/cloud_bank.png, read by
-# shaders/world/ks_sky.gdshader. Every cloud is a pile of a few hundred balls growing on balls; what is kept is the lie of its surface, so each
-# realm's sun can light it.   RG = which way the surface faces (right, up)   B = open to the light 1 .. deep in a fold 0   A = cloud
-# usage: python3 tools/world/cloud_bank_tex.py assets/world/flora/cloud_bank.png
+# shaders/world/ks_sky.gdshader. Piles of balls growing on balls fill a real block of cloud, billows on billows are carved out of it, and the sun is sent
+# through it from the right, the left, above and behind the onlooker. What is kept lets every realm's own sun light it:
+# RG = how much brighter it is when the sun stands right / high (0.5 = no difference)   B = its light whatever the sun's side   A = cloud
+# usage: python3 tools/world/cloud_bank_tex.py assets/world/flora/cloud_bank.png      (needs numpy, numba, pillow; a minute or so, 6 GB)
 import sys
 import numpy as np
+from numba import njit, prange
 from PIL import Image
-from scipy.ndimage import gaussian_filter
-W, H = 4096, 1024; rng = np.random.default_rng(31)
+from cloud_deck_tex import worley, value
+W, H, Z = 4096, 1024, 104; DZ = 7.0; rng = np.random.default_rng(31)     # Z slices of DZ pixels, the nearest first
 
-def noise(h, w, cell, octaves=3):
-    out = np.zeros((h, w), np.float32); amp = 1.0
-    for _ in range(octaves):
-        g = rng.random((h // cell + 3, w // cell + 3)).astype(np.float32); y = np.arange(h) / cell; x = np.arange(w) / cell; yi = y.astype(int); xi = x.astype(int); fy = (y - yi)[:, None]; fx = (x - xi)[None]; fy = fy * fy * (3 - 2 * fy); fx = fx * fx * (3 - 2 * fx)
-        out += amp * ((g[yi][:, xi] * (1 - fx) + g[yi][:, xi + 1] * fx) * (1 - fy) + (g[yi + 1][:, xi] * (1 - fx) + g[yi + 1][:, xi + 1] * fx) * fy - 0.5); amp *= 0.5; cell = max(2, cell // 2)
-    return out
-
-def cloud(w, h, tower):   # a picture of one cloud: w wide, h high (pixels)
-    pad = 30; IW = int(w + pad * 2); IH = int(h + pad * 2); base = IH - pad; Z = np.full((IH, IW), -1e9, np.float32); balls = []
-    n = max(5, int(w / h * 5)); tops = [(rng.uniform(0.2, 0.8), rng.uniform(0.6, 1.0)) for _ in range(tower)]
-    for i in range(n):   # the body: big balls along the base, highest under the towers
-        u = (i + rng.random()) / n; e = np.sin(np.pi * u) ** 0.7; k = max([0.30] + [t * np.exp(-((u - c) / 0.17) ** 2) for c, t in tops]) * e; r = h * rng.uniform(0.15, 0.24) * (0.45 + 0.55 * e); y = r * 0.6
+def heap(x0, base, w, h, z0, towers):   # one cloud as balls (x, y up, z, r): big ones along its foot, highest under its towers, smaller ones budding from them
+    balls = []; n = max(5, int(w / h * 5)); tops = [(rng.uniform(0.2, 0.8), rng.uniform(0.65, 1.0)) for _ in range(towers)]
+    for i in range(n):
+        u = (i + rng.random()) / n; e = np.sin(np.pi * u) ** 0.7; k = max([0.28] + [t * np.exp(-((u - c) / 0.23) ** 2) for c, t in tops]) * e; r = h * rng.uniform(0.15, 0.23) * (0.45 + 0.55 * e); y = r * 0.5
         while True:
-            balls.append((pad + w * u + rng.uniform(-0.3, 0.3) * r, base - y, rng.uniform(-0.3, 0.3) * r, r)); y += r * rng.uniform(0.7, 1.0)
+            balls.append((x0 + w * (u - 0.5) + rng.uniform(-0.3, 0.3) * r, base + y, z0 + rng.uniform(-0.35, 0.35) * r, r)); y += r * rng.uniform(0.6, 0.9)
             if y + r * 0.6 > h * k: break
-            r *= rng.uniform(0.84, 0.99)
-    for gen, count in ((0, 9), (1, 5), (2, 4)):   # smaller ones bud from them, mostly on top
+            r = max(r * rng.uniform(0.86, 0.98), h * 0.085)
+    for count in (9, 4):
         new = []
-        for (x, y, z, r) in balls[-1400:]:
+        for (x, y, z, r) in balls[-700:]:
             for _ in range(count):
-                a = rng.uniform(0, np.pi) if rng.random() < 0.85 else rng.uniform(0, 2 * np.pi); el = rng.uniform(-0.1, 1.2); q = r * rng.uniform(0.30, 0.52)
-                if q > 3.0: new.append((x + np.cos(a) * np.cos(el) * r * 0.9, y - np.sin(a) * np.cos(el) * r * 0.9, z + np.sin(el) * r * 0.9, q))
-        balls += new if len(new) < 5000 else [new[i] for i in rng.choice(len(new), 5000, False)]
-    for (x, y, z, r) in balls:
-        x0, x1, y0, y1 = int(max(0, x - r)), int(min(IW, x + r + 1)), int(max(0, y - r)), int(min(IH, y + r + 1))
-        if x1 <= x0 or y1 <= y0: continue
-        yy, xx = np.ogrid[y0:y1, x0:x1]; d = r * r - (xx - x) ** 2 - (yy - y) ** 2; s = Z[y0:y1, x0:x1]; np.maximum(s, np.where(d > 0, z + np.sqrt(np.maximum(d, 0)), -1e9), out=s)
-    m = (Z > -1e8).astype(np.float32); far = Z[Z > -1e8].min(); Z = np.where(m > 0, Z, far); fz = noise(IH, IW, 22, 4); Zs = gaussian_filter(Z, 2.6) + fz * 5.0
-    gy, gx = np.gradient(Zs); nx, ny, nz = -gx, gy, np.full_like(gx, 1.1); ln = np.sqrt(nx * nx + ny * ny + nz * nz); nx, ny = nx / ln, ny / ln
-    big = gaussian_filter(Z, h * 0.09); gy, gx = np.gradient(big); l2 = np.sqrt(gx * gx + gy * gy + 0.6); nx = nx * 0.62 + -gx / l2 * 0.38; ny = ny * 0.62 + gy / l2 * 0.38
-    ao = np.clip(0.62 + (Zs - gaussian_filter(Zs, 9)) / 16 + (Zs - gaussian_filter(Zs, 30)) / 60, 0, 1)
-    up = np.clip((base - np.arange(IH)[:, None]) / h, 0, 1); ao = ao * (0.35 + 0.65 * np.clip(up * 2.2, 0, 1))
-    A = np.clip(gaussian_filter(m, 2.2) * 1.7 - 0.45 + fz * 0.25 * (1 - gaussian_filter(m, 5)), 0, 1); A *= np.clip((up - 0.015 + fz * 0.10) * 9, 0, 1)   # the base dissolves
-    return np.stack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, ao, A], -1), base
+                a = rng.uniform(0, np.pi) if rng.random() < 0.85 else rng.uniform(0, 2 * np.pi); el = rng.uniform(-0.5, 1.2); q = r * rng.uniform(0.34, 0.56)
+                if q > 7.0: new.append((x + np.cos(a) * np.cos(el) * r * 0.85, y + np.sin(a) * np.cos(el) * r * 0.85, z - np.sin(el) * r * 0.85, q))
+        balls += new
+    return [(*b, base) for b in balls]
 
-C = np.zeros((H, W, 4), np.float32); C[..., :3] = 0.5
-for size, count, lift in ((120, 17, 34), (230, 7, 80), (420, 3, 130), (640, 2, 150)):   # small far ones first
-    order = rng.permutation(count)
-    for k in order:
-        h = size * rng.uniform(0.7, 1.15); w = h * rng.uniform(1.7, 3.6 if size < 400 else 2.3); P, base = cloud(w, h, int(rng.integers(1, 4))); ph, pw = P.shape[:2]; x = int((k + rng.uniform(0.1, 0.9)) / count * W); y = H - int(lift * rng.uniform(0.5, 1.3)) - base
-        ys = max(0, -y); P = P[ys:min(ph, H - y)]; y = max(0, y); xs = (x + np.arange(pw)) % W; a = P[..., 3:]; D = C[y:y + len(P)][:, xs]
-        D[..., :3] = D[..., :3] * (1 - a) + P[..., :3] * a; D[..., 3:] = D[..., 3:] + a * (1 - D[..., 3:]); C[y:y + len(P), xs] = D
-Image.fromarray((np.clip(C, 0, 1) * 255).round().astype(np.uint8), 'RGBA').save(sys.argv[1])
+@njit(parallel=True, fastmath=True)
+def fill(B, W, H, Z, DZ):               # how deep inside the nearest ball each cell lies, in pixels; F = the height of its cloud's foot
+    S = np.full((Z, H, W), -99.0, np.float32); F = np.zeros((Z, H, W), np.float32)
+    for q in prange(Z):
+        z = (q + 0.5) * DZ
+        for m in range(len(B)):
+            bx, by, bz, r, foot = B[m]; rr = r + 14.0; d2 = rr * rr - (z - bz) ** 2
+            if d2 <= 0: continue
+            e = np.sqrt(d2)
+            for j in range(max(0, int(by - e)), min(H, int(by + e) + 1)):
+                f2 = d2 - (j - by) ** 2
+                if f2 <= 0: continue
+                f = np.sqrt(f2)
+                for i in range(int(bx - f), int(bx + f) + 1):
+                    v = r - np.sqrt((i - bx) ** 2 + (j - by) ** 2 + (z - bz) ** 2); a = i % W
+                    if v > S[q, j, a]: S[q, j, a] = v; F[q, j, a] = foot
+    return S, F
+
+@njit(parallel=True, fastmath=True)
+def carve(S, F, DZ):
+    Z, H, W = S.shape
+    for j in prange(H):
+        for q in range(Z):
+            for i in range(W):
+                s = S[q, j, i]
+                if s < -14.0: S[q, j, i] = 0.0; continue
+                x = i / W; y = j / W; z = q * DZ / W
+                wx = (value(x * 64, y * 64, z * 64, 64, 50) - 0.5) * 0.006; wy = (value(x * 64, y * 64, z * 64, 64, 60) - 0.5) * 0.006; x += wx; y += wy
+                if s < 46.0:            # (deeper in nobody sees the billows)
+                    b = worley(x * 72, y * 72, z * 72, 72, 1); c = worley(x * 160, y * 160, z * 160, 160, 5); d = worley(x * 340, y * 340, z * 340, 340, 9); e = worley(x * 700, y * 700, z * 700, 700, 13)
+                    s += (b - 0.52) * 30.0 + (c - 0.50) * 17.0 + (d - 0.50) * 9.0 + (e - 0.5) * 4.5
+                up = j - F[q, j, i] + (value(x * 90, y * 90, z * 90, 90, 70) - 0.5) * 46.0
+                S[q, j, i] = min(1.0, max(0.0, s / 9.0)) * min(1.0, max(0.0, up / 42.0))    # the foot dissolves
+    return S
+
+@njit(parallel=True, fastmath=True)
+def shade(D, dx, dz, ext):              # row by row from the top: what stands between each cell and the sun
+    Z, H, W = D.shape; T = np.zeros_like(D); fx = int(np.floor(dx)); ax = dx - fx; fz = int(np.floor(dz)); az = dz - fz
+    for j in range(H - 2, -1, -1):
+        for q in prange(Z):
+            q0 = q + fz; q1 = q0 + 1
+            for i in range(W):
+                a = (i + fx) % W; b = (a + 1) % W; t = 0.0
+                if 0 <= q0 < Z: t += ((T[q0, j + 1, a] + D[q0, j + 1, a] * ext) * (1 - ax) + (T[q0, j + 1, b] + D[q0, j + 1, b] * ext) * ax) * (1 - az)
+                if az > 0 and 0 <= q1 < Z: t += ((T[q1, j + 1, a] + D[q1, j + 1, a] * ext) * (1 - ax) + (T[q1, j + 1, b] + D[q1, j + 1, b] * ext) * ax) * az
+                T[q, j, i] = t
+    return T
+
+@njit(parallel=True, fastmath=True)
+def look(D, T, ext):
+    Z, H, W = D.shape; L = np.zeros((H, W), np.float32); A = np.zeros((H, W), np.float32)
+    for j in prange(H):
+        for i in range(W):
+            tr = 1.0; s = 0.0
+            for q in range(Z):
+                d = D[q, j, i]
+                if d <= 0.0: continue
+                e = np.exp(-d * ext); t = T[q, j, i]; l = 0.52 * np.exp(-t) + 0.30 * np.exp(-t * 0.28) + 0.18 * np.exp(-t * 0.06); s += tr * (1 - e) * l; tr *= e
+                if tr < 0.004: break
+            L[j, i] = s / max(1e-4, 1 - tr); A[j, i] = 1 - tr
+    return L, A
+
+if __name__ == "__main__":
+    B = []
+    for size, count, lift, deep in ((120, 19, 20, 0.90), (230, 9, 40, 0.76), (420, 5, 60, 0.58), (640, 2, 80, 0.43)):   # the small ones farthest off
+        order = rng.permutation(count)
+        for k in order:
+            h = size * rng.uniform(0.75, 1.15); w = h * rng.uniform(1.7, 3.4 if size < 400 else 2.3); B += heap((k + rng.uniform(0.1, 0.9)) / count * W, lift * rng.uniform(0.5, 1.3), w, h, deep * Z * DZ, int(rng.integers(1, 4)))
+    B = np.array(B, np.float64); print(len(B), "balls"); S, F = fill(B, W, H, Z, DZ); D = carve(S, F, DZ); del F
+    V = 0.085 * DZ; E = 0.034; R = {}
+    for nm, dx, dz in (("right", 1.0, 0.0), ("left", -1.0, 0.0), ("up", 0.0, 0.0), ("front", 0.0, -1.0 / DZ)): R[nm], A = look(D, shade(D, dx, dz, E * (1.0 if nm == "up" else 1.35)), V)
+    M = (R["right"] + R["left"]) * 0.25 + R["up"] * 0.15 + R["front"] * 0.35; gx = (R["right"] - R["left"]) * 0.5; gy = R["up"] - (R["right"] + R["left"] + R["front"]) / 3
+    m = A > 0.1; lo, hi = np.percentile(M[m], (1, 98)); print("light %.2f..%.2f side %.2f up %.2f cover %.2f" % (lo, hi, np.percentile(np.abs(gx[m]), 98), np.percentile(np.abs(gy[m]), 98), m.mean()))
+    M = np.where(A > 1e-4, np.clip((M - lo) / (hi - lo), 0, 1), 1.0); k = 0.5 / np.percentile(np.abs(gx[m]), 99.7); gx = np.where(A > 1e-4, gx, 0); gy = np.where(A > 1e-4, gy, 0)
+    Image.fromarray((np.clip(np.stack([0.5 + gx * k, 0.5 + gy * k, M, A], -1)[::-1], 0, 1) * 255).round().astype(np.uint8), 'RGBA').save(sys.argv[1])
