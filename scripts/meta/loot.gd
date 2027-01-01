@@ -174,12 +174,14 @@ var _env := {}; var _env_key := Vector4i(-1, 0, 0, 0); var _env_p := -1.0
 func _kill_env() -> Dictionary:
 	var W := FoeMath.sys("Waves"); var p: float = W.siege.mul() if W and W.get("siege") else 1.0
 	var mi := _mi(); var w := _wave()
-	var key := Vector4i(Engine.get_process_frames(), _ticks, w, mi)
+	# (in a surge something falls every step: eight of them share it)
+	var key := Vector4i(Engine.get_process_frames() >> 3, _ticks >> 3, w, mi) if KsU.spread else Vector4i(Engine.get_process_frames(), _ticks, w, mi)
 	if key != _env_key or p != _env_p:
 		_env_key = key; _env_p = p
 		var wv := maxi(1, w)
 		_env = {"gold": _reward("gold"), "xp": _reward(), "gold_at": _gold_at(mi, wv), "late": _late_gold(mi, wv), "drop": _horde("drop", 0.4),
-			"free": bool(Nb.v("Battle", "free", false)), "gk": float(Nb.v("Battle", "goldK", 1.0)), "attract": _attract()}
+			"free": bool(Nb.v("Battle", "free", false)), "gk": float(Nb.v("Battle", "goldK", 1.0)), "attract": _attract(), "gm": gold_mul(),
+			"gem": _reward("gold") * _gold_at(mi, wv)}
 	return _env
 
 ## At most KILLS drops are laid out in one step; when a chain of blasts kills more at once the rest fall over the next steps
@@ -199,6 +201,9 @@ func _run_late(all := false) -> void:
 	var q := _late; _late = q.slice(n)
 	for i in n: _drop(q[i])
 
+const P_GEAR := {"XS": 0.0005, "S": 0.001, "M": 0.0025, "L": 0.008, "XL": 0.02, "XXL": 0.04}
+const P_ARMS := {"M": 0.003, "L": 0.018, "XL": 0.05, "XXL": 0.1}
+const P_TOK := {"M": 0.003, "L": 0.012, "XL": 0.035, "XXL": 0.07}
 func _drop(e: Variant) -> void:
 	var EV := _kill_env()
 	var d: Dictionary; var boss: bool; var warlord: bool; var brute: bool; var titan: bool; var rush: bool
@@ -213,21 +218,21 @@ func _drop(e: Variant) -> void:
 		ex = float(_g(e, &"x", 0.0)); ey = float(_g(e, &"y", 0.0)); ez = float(_g(e, &"z", 0.0))
 	var big := boss or warlord
 	if lk <= 0: lk = 1.0
-	var mi := _mi()
+	var mi := _env_key.w
 	var BAND: Dictionary = KsData.table("band"); var TITAN: Dictionary = KsData.table("titan")
 	var w := 60.0 if boss else float(d.get("weight", 1)) * (8.0 if warlord else float(BAND.gold) * float(TITAN.gold) if titan else float(BAND.gold) if brute else 1.0)
 	var gk: float = EV.gk if EV.free and int(_g(e, &"wave_idx", 0)) > _waves_total(mi) else 1.0
-	var value: float = EV.late * w * 1.6 * gold_mul() * gk
+	var value: float = EV.late * w * 1.6 * EV.gm * gk
 	if not (big or brute):
 		value *= EV.gold_at * EV.gold * (float(KsData.table("charge").gold) if rush else 1.0) * (float(KsData.table("spill").gold) if _b(e, &"spilt") else 1.0) / lk
 	var n := 16 if boss else 12 if warlord else 1 if sz in ["XS", "S"] else 2 if sz == "M" else 3 if sz == "L" else 5 if sz == "XL" else 8
 	drop_coins(ex, ey + float(d.get("center", 0.5)), ez, value, n)
-	drop_gems(e)
+	if big or not (sz == "S" or sz == "XS"): drop_gems(e)   # (the little ones carry none)
 	if int(_g(e, &"heart_boss", 0)) > 0: Nb.do("HeartBoss", "drop", [e])
 	elif big and not (KsNet.rival is KsTrial): boss_loot(e)
 	if EV.attract or KsNet.rival is KsTrial: return   # (gear found in a trial could not be kept)
 	var drop: float = EV.drop; var rw: float = EV.xp
-	var p := 1.0 if boss else ((1.0 if _owned_n() == 0 else 0.4) if warlord else float({"XS": 0.0005, "S": 0.001, "M": 0.0025, "L": 0.008, "XL": 0.02, "XXL": 0.04}.get(sz, 0.0)) * drop / lk * rw)
+	var p := 1.0 if boss else ((1.0 if _owned_n() == 0 else 0.4) if warlord else float(P_GEAR.get(sz, 0.0)) * drop / lk * rw)
 	if not big and gear_rolls >= 3: p = 0.0
 	if p > 0 and randf() < p:
 		drop_gear(ex, ez, Armory.roll(big, mi))
@@ -237,12 +242,12 @@ func _drop(e: Variant) -> void:
 		var t0 := Armory.token_for()
 		if t0 != "": drop_gear(ex, ez, t0); owed.gear -= 1
 	if hard and int(owed.arms) > 0: drop_gear(ex - 0.8, ez + 0.8, "tok_arms"); owed.arms -= 1
-	var pa := 3.0 if boss else 2.0 if warlord else (float({"M": 0.003, "L": 0.018, "XL": 0.05, "XXL": 0.1}.get(sz, 0.0)) * drop / lk * rw if arms_wave < 2 else 0.0)
+	var pa := 3.0 if boss else 2.0 if warlord else (float(P_ARMS.get(sz, 0.0)) * drop / lk * rw if arms_wave < 2 else 0.0)
 	if pa >= 1:
 		for i in int(pa): drop_gear(ex + cos(i * 2.1) * 1.6, ez + sin(i * 2.1) * 1.6, "tok_arms")
 	elif pa > 0 and randf() < pa:
 		arms_wave += 1; drop_gear(ex, ez - 1, "tok_arms")
-	var pt := 1.0 if big else float({"M": 0.003, "L": 0.012, "XL": 0.035, "XXL": 0.07}.get(sz, 0.0)) * drop / lk * rw
+	var pt := 1.0 if big else float(P_TOK.get(sz, 0.0)) * drop / lk * rw
 	if pt > 0 and randf() < pt:
 		var t1 := Armory.token_for()
 		if t1 != "": drop_gear(ex + 1, ez + 1, t1)
@@ -326,26 +331,24 @@ func dropCoins(x: float, y: float, z: float, value: float, n: int) -> void: drop
 
 func _gem_v(k: String, gm: float) -> float: return float(GEM_VALUE[k]) * gm * (1.0 + 0.25 * float(Nb.do("Castle", "flagN", ["gem"], 0)))
 
+const GEM_KIND: Array[String] = ["ruby", "sapphire", "emerald", "diamond"]   # the order they are rolled in
+const GEM_ROLL := {"M": [0.05, 0.015], "L": [0.15, 0.08, 0.04, 0.01], "XL": [0.15, 0.2, 0.16, 0.06], "XXL": [0.25, 0.3, 0.28, 0.14]}
 func drop_gems(e: Variant) -> void:
 	if e is Foe and not (e.boss or e.warlord) and (e.size == "S" or e.size == "XS"): return   # (the little ones carry none)
 	var d: Dictionary = _g(e, &"def", {})
-	var gm := gold_mul(); var y := float(_g(e, &"y", 0.0)) + float(d.get("center", 0.5))
+	var EV := _kill_env(); var gm: float = EV.gm; var y := float(_g(e, &"y", 0.0)) + float(d.get("center", 0.5))
 	var ex := float(_g(e, &"x", 0.0)); var ez := float(_g(e, &"z", 0.0))
 	var boss := _b(e, &"boss"); var warlord := _b(e, &"warlord")
 	var out: Array[String] = []
 	var glk := 1.0 if boss or warlord else maxf(1e-6, float(_g(e, &"lk", 1.0)))
-	var gk0 := 1.0 if boss or warlord else float(_kill_env().gold_at) * float(_kill_env().gold)
+	var gk0 := 1.0 if boss or warlord else float(EV.gem)
 	var gk := gk0 / glk; var gr := sqrt(gk0) / glk
-	var roll := func(p: float, k: String) -> void:
-		if randf() < p * (gk if k == "ruby" else gr): out.append(k)
 	if boss: out.assign(["diamond", "diamond", "diamond", "diamond", "emerald", "emerald", "emerald", "sapphire", "sapphire", "sapphire", "ruby", "ruby"])
 	elif warlord: out.assign(["diamond", "emerald", "emerald", "sapphire", "ruby"])
 	else:
-		match str(_g(e, &"size", d.get("size", "M"))):
-			"M": roll.call(0.05, "ruby"); roll.call(0.015, "sapphire")
-			"L": roll.call(0.15, "ruby"); roll.call(0.08, "sapphire"); roll.call(0.04, "emerald"); roll.call(0.01, "diamond")
-			"XL": roll.call(0.15, "ruby"); roll.call(0.2, "sapphire"); roll.call(0.16, "emerald"); roll.call(0.06, "diamond")
-			"XXL": roll.call(0.25, "ruby"); roll.call(0.3, "sapphire"); roll.call(0.28, "emerald"); roll.call(0.14, "diamond")
+		var R: Array = GEM_ROLL.get(str(_g(e, &"size", d.get("size", "M"))), [])
+		for i in R.size():
+			if randf() < float(R[i]) * (gk if i == 0 else gr): out.append(GEM_KIND[i])
 	for k in out:
 		_coin(ex, y, ez, _gem_v(k, gm), 5.0, 3.0, 2.5, k)
 		if k != "ruby" and KsU.spend(2): _fx(&"glow", [ex, y + 1, ez, 5.0 if k == "diamond" else 3.5, _mulc(GEM_GLOW[k], 1.5), 0.5])

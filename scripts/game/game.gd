@@ -176,15 +176,16 @@ func _apply_speed() -> void:
 # ================================================================================================= the pace
 ## The battle's clock always runs at the speed he chose (Noah, Jan 1: big fights must not go into slow motion). When steps and frames together no
 ## longer fit, the work gives way, not the clock: at x1 the steps become longer (30 a second instead of 60-40, what the horde governor does
-## with 260 foes anyway; foes and shots are drawn between steps, so they move as smoothly). x2 / x3 run 25 a game second, 20 at the very worst.
+## with 260 foes anyway; foes and shots are drawn between steps, so they move as smoothly). x2 / x3 run 25 a game second, 20 in a great crowd.
 ## The cost of a step and of the rest of a frame is measured five times a second.
 const PACE_MS := 15.0          # a frame's scripts and steps; the rest of the 16.7 is the renderer's share
 const PACE_FLOOR := 30.0         # a frame at x2 / x3 in the worst of a crowd
+const PACE_EVEN := 16.0         # a frame with two steps at x3: past this the steps go to one a frame
 const PACE_EVERY := 0.2        # real seconds between looks
 const PACE_TIGHT := 10.5       # that budget when frames keep coming late although the average fits (kills come in bursts): see _pc_strain
 var pace_on := DisplayServer.get_name() != "headless"   # sims and tests run at the full rate
 const PACE_HZ := 30.0          # steps a game second when they are long
-const PACE_HZ_FAST := 20.0     # ... and at x2 / x3 (25 otherwise), only when even the frames of PACE_FLOOR can't hold them all
+const PACE_HZ_FAST := 20.0     # ... and at x2 / x3 (25 otherwise): when even the frames of PACE_FLOOR can't hold them all, and at x3 in a crowd (PACE_EVEN)
 var _pace_long := false        # long steps now
 var _pace_cap := 64            # steps one frame may run
 var _pace_t := 0.0
@@ -239,6 +240,8 @@ func _pace_look(real_dt: float) -> void:
 	var most := maxi(1, floori((PACE_FLOOR - _pc_r) / maxf(0.05, _pc_c)))   # steps in the longest frame allowed at x2 / x3
 	var back := 1.3 if _pace_long else 1.0
 	var long := fit < need * back if sp == 1 else most * 1000.0 / maxf(16.7, _pc_r + most * _pc_c) < need * 60.0 * back
+	# x3 takes 75 steps a second: one frame in four holds two. Where those no longer fit the screen's 16.7 ms, 60 a second are one in each
+	if sp > 2 and not long: long = (_pc_r + 2.0 * _pc_c) * back > PACE_EVEN
 	# steps in one frame: what this frame rate needs to keep real time, one more for a late frame, and as many as fit. A single hitch
 	# beyond that is not caught up (piling its steps onto the next frame would make that one late too); a low frame rate always is
 	var hz := minf(_sim_rate, _long_hz(sp)) if long else _sim_rate

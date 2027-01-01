@@ -429,6 +429,22 @@ window.HD = (() => {
     // a hanging strip of torn cloth: from (x, y, z) down L, folded and blown toward `out` (x, z), w wide, turned by `ry`
     K.strip = (x, y, z, w, L, m = K.cloth, o = {}) => { const rr = mulberry32(((x * 97 + y * 13 + z * 31 + L * 7) * 1000) | 0), k = rr() * 6, n = 5, tear = Array.from({ length: n + 1 }, (_, i) => (i % 2 ? 0.86 : 1) - rr() * 0.12), [ox, oz] = o.out || [0, 0], c = Math.cos(o.ry || 0), s = Math.sin(o.ry || 0); B.mat(m);
       B.sheet(n, 6, (u, v) => { const h = v * tear[Math.round(u * n)], a = (u - 0.5) * w * (1 - v * 0.12), f = Math.sin(u * 7 + v * 2.4 + k) * w * 0.1 * (0.35 + v); return [x + a * c + f * s + ox * v * v, y - h * L, z - a * s + f * c + oz * v * v]; }); return K; };
+    // ---------------------------------------------------------------- what titans carry with them
+    // a dead man's skull, r wide, looking along +Z turned by ry and tipped by rx; `eye`: a light left in its sockets
+    K.skullet = (p, r, ry = 0, rx = 0, m = K.bone, o = {}) => { B.push().t(...p).ry(ry).rx(rx).s(r, r, r); B.mat(m);
+      B.sculpt([{ b: [[0, 0.28, -0.05], [0.74, 0.72, 0.9]] }, { b: [[0, -0.28, 0.5], [0.46, 0.46, 0.4]], k: 0.2 }, { b: [[0.46, -0.12, 0.5], [0.2, 0.14, 0.3]], mir: true, k: 0.1 },
+        { b: [[0.3, 0.06, 0.86], [0.23, 0.21, 0.34], [0, 0, 0.25]], mir: true, cut: true, k: 0.05, m: o.hole || ['#0c0a08', 0.9, 0, 0] }, { b: [[0, -0.24, 0.92], [0.09, 0.15, 0.2]], cut: true, k: 0.03, m: o.hole || ['#0c0a08', 0.9, 0, 0] }, { b: [[0, -0.66, 0.9], [0.34, 0.06, 0.4]], cut: true, k: 0.04, m: o.hole || ['#0c0a08', 0.9, 0, 0] }], { cell: o.cell || 0.17, base: true });
+      if (o.eye) { B.mat(o.eye); for (const s of [-1, 1]) K.ball(s * 0.3, 0.05, 0.7, 0.09); } B.pop(); return K; };
+    // a spear or arrow broken off in its hide: from p outward along d
+    K.stuck = (p, d, len, r, m = ['#3a2a1c', 0.8, 0, 0], rag = K.cloth) => { const l = Math.hypot(...d) || 1, q = (t, j = 0) => [p[0] + d[0] / l * len * t + j, p[1] + d[1] / l * len * t, p[2] + d[2] / l * len * t]; B.mat(m); B.sweep([q(-0.1), q(0.5, r * 0.4), q(0.96)], [r, r * 0.92, r * 0.85], { sub: 1, n: 6 }); B.sweep([q(0.94), q(1.05, r * 0.8)], [r * 0.7, r * 0.05], { sub: 1, n: 5 });
+      B.mat(K.dark); B.sweep([q(0.0), q(0.06)], r * 1.5, { sub: 1, n: 7 }); if (rag) K.strip(...q(0.72), len * 0.2, len * 0.42, rag, { out: [d[0] / l * 0.2, d[2] / l * 0.2 - len * 0.1] }); return K; };
+    // a crack with fire in it: jagged through pts, with side cracks
+    K.gash = (pts, r, hot, seed = 1) => { const rr = mulberry32(seed * 977), j = r * 2.2; B.mat(hot); const P = pts.map((p, i) => i && i < pts.length - 1 ? [p[0] + (rr() - 0.5) * j, p[1] + (rr() - 0.5) * j, p[2]] : p); B.sweep(P, t => r * (0.15 + 0.85 * Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.03))), { sub: 1, n: 5, wear: 0 });
+      for (let i = 1; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), s = i % 2 ? 1 : -1; B.sweep([a, [a[0] + s * L * 0.3, a[1] + (b[1] - a[1]) * 0.25, a[2] + (b[2] - a[2]) * 0.25 - r * 0.6], [a[0] + s * L * 0.5, a[1] + (b[1] - a[1]) * 0.65, a[2] + (b[2] - a[2]) * 0.6 - r * 1.4]], [r * 0.6, r * 0.4, r * 0.04], { sub: 1, n: 5, wear: 0 }); } return K; };
+    // a cage on a chain with what is left of someone in it
+    K.gibbet = (p, L, r, o = {}) => { const y = p[1] - L - r * 1.7; B.mat(o.chain || K.iron); K.chain(p, [p[0], p[1] - L, p[2]], Math.max(3, Math.round(L / (r * 0.9))), r * 0.14); B.mat(o.iron || K.dark);
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); B.sweep([[p[0], y + r * 1.7, p[2]], [p[0] + c * r * 0.75, y + r * 1.05, p[2] + s * r * 0.75], [p[0] + c * r, y, p[2] + s * r], [p[0] + c * r * 0.62, y - r * 1.1, p[2] + s * r * 0.62], [p[0], y - r * 1.5, p[2]]], r * 0.075, { sub: 2, n: 5 }); }
+      for (const [h, k] of [[0.75, 0.9], [-0.4, 0.94]]) B.push().t(p[0], y + r * h, p[2]).rx(0).torus(r * k, r * 0.07).pop(); K.skullet([p[0], y - r * 0.15, p[2] + r * 0.1], r * 0.55, o.ry || 0.3, 0.35, o.bone || K.bone, o); return K; };
     // ---------------------------------------------------------------- armoured beasts (shell-backs)
     // what follows pulls back into the body when the beast is struck (V6.2 SHELL_PART); end it with B.setPart(-1)
     K.tuck = (d) => { B.setPart(40 + clamp(Math.round(d * 10), 1, 60)); return K; };

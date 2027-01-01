@@ -24,10 +24,11 @@
     { b: [[0, 6.1, -0.5], [1.3, 0.8, 1.1]], k: 0.4 },
   ], { cell: 0.17, base: true });
   // the face: lidded eyes, a grated mouth behind iron lips, fangs
-  K.grille(0, 4.25, 2.1, 1.7, 0.85, 6, 0.14);
-  B.mat(K.rust); B.sweep([[-1.1, 4.8, 1.9], [0, 5.0, 2.18], [1.1, 4.8, 1.9]], [0.17, 0.24, 0.17], { sub: 5 }); B.sweep([[-1.1, 3.75, 1.82], [0, 3.55, 2.15], [1.1, 3.75, 1.82]], [0.19, 0.28, 0.19], { sub: 5 });
-  B.mat(K.bone); for (let i = 0; i < 7; i++) { const x = -0.84 + i * 0.28, big = i % 6 === 0 ? 1.5 : 1; K.horn([x, 3.72, 2.14 - x * x * 0.12], [0, 1, 0.25], 0.34 * big, 0.1, 0.1); }
-  K.lens(0.62, 5.38, 1.72, 0.29, [0.25, 0.1, 1], { lid: 0.32 });
+  const hole = ['#0a0807', 0.9, 0, 0], hot = ['#ff6a1a', 0.5, 0, 4.2], bn = ['#9d8d6c', 0.6, 0, 0];
+  B.mat(K.iron); B.sculpt([{ s: [[0.15, 5.0, 2.62], [1.55, 5.75, 1.55], 0.34, 0.28], mir: true }, { b: [[0, 4.95, 2.3], [0.5, 0.5, 0.5]], k: 0.2 }, { s: [[1.5, 4.9, 1.6], [1.15, 3.1, 1.95], 0.36, 0.34], mir: true, k: 0.2, m: K.rust }, { q: [[0, 2.95, 2.1], [1.1, 0.26, 0.5], 0.2], k: 0.2, m: K.rust }, { b: [[0.72, 4.95, 2.35], [0.5, 0.17, 0.5], [0, 0.2, 0.42]], mir: true, cut: true, k: 0.05, m: hole }], { cell: 0.11, base: true });
+  B.mat(hot); B.push().t(0, 3.95, 1.78).s(1.15, 0.72, 0.22).sphere(1).pop(); B.mat(['#ffd070', 0.3, 0, 7]); for (const s of [-1, 1]) B.push().t(s * 0.74, 4.97, 2.12).rz(s * 0.42).s(2.0, 0.6, 0.9).sphere(0.13).pop();
+  B.mat(bn); for (let i = 0; i < 11; i++) { const f = (i - 5) / 5, x = f * 1.02, z = 2.42 - f * f * 0.38, L = 0.62 + ((i * 5) % 4) * 0.13 + (Math.abs(i - 5) === 3 ? 0.35 : 0); K.horn([x, 4.72 - f * f * 0.08, z], [f * 0.08, -1, 0.08], L, 0.1, 0.12); K.horn([x * 0.95, 3.1, z + 0.05], [f * 0.1, 1, 0.1], L * 0.85, 0.095, 0.12); } for (const s of [-1, 1]) K.horn([s * 1.15, 3.05, 2.2], [s * 0.6, 0.7, 0.5], 1.35, 0.17, 0.4, [0, 1, 0]);
+  for (const s of [-1, 1]) { K.gash([[s * 1.45, 5.5, 1.75], [s * 1.75, 5.0, 1.6], [s * 1.6, 4.4, 1.85], [s * 1.85, 3.8, 1.55]], 0.055, hot, 3 + s); K.gash([[s * 2.5, 6.5, 0.95], [s * 2.85, 6.0, 1.18], [s * 2.6, 5.4, 1.22], [s * 2.9, 4.95, 1.0]], 0.055, hot, 7 + s); }
   B.mat(K.rust); for (const s of [-1, 1]) B.shell([0, 4.6, 0], [2.42, 1.95, 1.9], s > 0 ? 62 : -112, s > 0 ? 112 : -62, -32, 48, 0.1, { out: 0.02, rim: 0.8, rivets: [4, 4], riv: K.brass, rr: 0.075 });
   K.ropeBand(0, 5.75, -0.05, 2.3, 1.75, 0, 'y').ropeBand(0, 3.35, 0.05, 2.12, 1.62, 0, 'y');
   // boulder shoulders, each under a lapped iron cap of thorns
@@ -63,6 +64,9 @@
   B.mat(K.brass); B.sweep([0, 0.25, 0.5, 0.75, 1].map(u => roof(u, 0.5, 0.18)), 0.15, { sub: 3 }); for (const s of [0, 1]) { const p = roof(s, 0.5, 0.25), d = s * 2 - 1; K.horn(p, [d * 0.6, 1, 0], 0.7, 0.16, 0.5, [-d, 0, 0]); }
   K.banner(-2.3, 6.3, -1.7, 5.8, 1.6).banner(2.3, 6.3, -1.7, 5.3, 1.5, K.clothD);
   mobKey(B, 0, 6.4, -1.9, 1.5, -0.6);
+  // ---- one cage for every hour it has struck, hung from its eaves; a row of heads along the beam
+  for (const [x, z, L, r] of [[2.75, 0.9, 0.9, 0.5], [-2.75, 0.9, 1.5, 0.55], [2.6, -1.5, 1.6, 0.5], [-2.6, -1.5, 0.8, 0.48]]) K.gibbet([x, 12.1, z], L, r, { chain: K.iron, iron: K.dark, bone: bn, hole, ry: x * 0.3, eye: r > 0.5 ? hot : null });
+  for (let i = 0; i < 7; i++) K.skullet([(i - 3) * 0.62, 11.35 - Math.abs(i - 3) * 0.03, 1.45], 0.33, (i - 3) * 0.14, 0.12, bn, { cell: 0.22, hole, eye: i === 3 ? hot : null });
   // ---- the great bell: a flared temple bell with bands, bosses, a glowing hour-ring and a clapper
   const bell = [[1.72, 0.12], [1.98, 0], [2.06, 0.12], [1.9, 0.34], [1.64, 0.8], [1.5, 1.6], [1.4, 2.5], [1.22, 3.0], [0.8, 3.36], [0, 3.5]];
   F.push().t(0, -4.3, 0); F.mat(P.iron); F.revolve(HD.fillet(bell, 0.12, 3), 44, { open: true, angle: 60 }); F.mat(P.dark); F.revolve([[0, 3.2], [1.1, 2.8], [1.34, 1.6], [1.5, 0.8], [1.74, 0.12]], 32, { open: true, angle: 70 });

@@ -9,7 +9,7 @@ func fr(n := 1) -> void:
 	for i in n:
 		if t: t.xp = 0.0; t.kp = 0.0   # (no upgrade card, which stops the clock)
 		await process_frame
-		if paused: print("  PAUSED"); paused = false
+		if paused: root.get_node("UI").close_choice(); paused = false   # (a vow's cards)
 func arg(k: String, d: String) -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--%s=" % k): return a.get_slice("=", 1)
 	return d

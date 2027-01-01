@@ -21,7 +21,7 @@ func _init() -> void:
 	for id in ["nio", "kikkosha", "daidara"]:
 		if not E.defs.has(id): print("  no ", id); continue
 		var p: Object = Bt.paths[0]
-		var e: Object = E.spawn(id, p, p.L * 0.5, 0.0, {"scale": 0.8 if id != "kikkosha" else 0.0, "hp_mul": 40.0, "spd_mul": 0.001}); await fr(4)
+		var e: Object = E.spawn(id, p, p.L * 0.5, 0.0, {"scale": 1.0 if id != "kikkosha" else 0.0, "hp_mul": 40.0, "spd_mul": 0.001}); await fr(4)
 		if e == null or B.inst.is_empty(): print("  not a giant: ", id); continue
 		var set_him := func() -> void:   # he stands before it and looks away from it, so it is between the eye and him
 			C.x = e.x + sin(e.yaw) * 5.0; C.z = e.z + cos(e.yaw) * 5.0; C.y = C.ground_y(C.x, C.z); C.cam_yaw = e.yaw; C.hp = C.hp_max
