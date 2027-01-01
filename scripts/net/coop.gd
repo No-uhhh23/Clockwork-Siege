@@ -19,7 +19,7 @@ extends Node
 signal lobby_said(text: String, bad: bool)   # before the first battle (KsLobby)
 
 const FOR_GUEST := ["other", "wait", "hop", "welcome"]
-const PROTO := 9                # raise it when the messages or the captain's joints change: two different games must not meet
+const PROTO := 10               # raise it when the messages or the captain's joints change: two different games must not meet
 const EARNED := ["capXp", "gear", "arms", "codex", "mastery", "stats", "cxp", "rank", "relics", "settings"]
 const FOE_HZ := 15.0
 const POSE_HZ := 20.0
@@ -119,7 +119,7 @@ func on_damage(e: Foe, amt: float, dtype: String, src: Variant, opts: Dictionary
 ## Enemies.kill in the mirror: true = not yet, the host hasn't said so. His own kills fall at once (a wrong guess comes back: _on_foes)
 func hold_kill(e: Foe, src: Variant) -> bool:
 	if not in_it or truth: return false
-	if (src is CapSrc or (src != null and src == _post)) and not e.boss and not e.warlord and not e.brute and live:
+	if (src is CapSrc or (src != null and src == _post)) and not e.boss and not e.warlord and not e.brute and e.id != Enemies.GOLD and live:
 		_early[e.uid & 0xffff] = clock; stat.early += 1; return false
 	e.hp = maxf(e.hp, 0.01 * e.max_hp)
 	return true
@@ -611,7 +611,7 @@ func _on_foes(b: PackedByteArray) -> void:
 			continue
 		var s := b.decode_u16(o + 2) / 100.0; var n: Array = net[e]
 		var gap := maxf(0.02, clock - n[3])
-		n[2] = lerpf(n[2], clampf((s - n[0]) / gap, -12.0, 12.0), 0.4); n[0] = s; n[1] = b.decode_s16(o + 4) / 100.0; n[3] = clock
+		n[2] = lerpf(n[2], clampf((s - n[0]) / gap, -18.0, 18.0), 0.4); n[0] = s; n[1] = b.decode_s16(o + 4) / 100.0; n[3] = clock
 		var share := b[o + 6] / 255.0; var tot: float = e.max_hp + e.plate_max; var now: float = e.hp + e.plates
 		n[4] = share
 		var want := share * tot

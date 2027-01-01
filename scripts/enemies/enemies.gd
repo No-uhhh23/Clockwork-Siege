@@ -815,6 +815,10 @@ func damage(e: Foe, amt: float, dtype: String, src: Variant = null, opts: Dictio
 		e.cap_pool = minf(tot * 0.12, e.cap_pool + maxf(0.0, e.age - e.cap_at) * tot / T); e.cap_at = e.age
 		if a > e.cap_pool: a = maxf(0.0, e.cap_pool)
 		e.cap_pool -= a
+	elif e.id == GOLD and Game.gold_ram.e == e:   # so does the golden ram, and towers left to themselves hardly scratch it
+		var R: RefCounted = Game.gold_ram; a *= R.share(src)
+		e.cap_pool = e.max_hp * R.POOL if e.cap_pool == -1.0 else minf(e.max_hp * R.POOL, e.cap_pool + maxf(0.0, e.age - e.cap_at) * e.max_hp / R.MIN_T); e.cap_at = e.age
+		a = clampf(a, 0.0, maxf(0.0, e.cap_pool)); e.cap_pool -= a
 	var dealt := 0.0
 	# plates absorb first
 	if e.plates > 0.0 and dtype != "true":

@@ -2142,13 +2142,19 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
   right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). With two captains the dare stays open 1.5 s after the wave (`LATE`), so a friend's blow that ends it still counts. Neither runs in
   Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
-- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
-  coin a second, and bursts into 24 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
-  (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
+- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. Changed Jan 1, 2027 (Noah: "easy to kill", "it should be
+  fast and have a lot of health and eventually drive away. but it should carry a ton of wealth"); all numbers are constants at its top:
+  - It drives at 12 m/s (before 5; he runs 10, sprints 15), up and down the last 55-80 m before the walls for 46 s, then makes off the way it came: about 58 s on the field. `_drive` moves it along its road, both ways
+    (the foes' own step only knows the way to the castle, so `spd_mul` stands on speed 0 and `step` turns it round).
+  - Life: 12 s of his best line's fire on a foe that stands still (`edge()`: from tests/arms_power.gd, x2 every 11 weapon levels), lost at a set pace like a boss's: 10% in one blow, all of it in 15 s at the quickest
+    (`Enemies.damage`). Towers nobody sits in do a quarter of their harm to it. Before, its life was 14 bare blows: gone within a second or two of the first hit with every weapon.
+  - It carries 2x the gold of the last wave (before 0.4x; 160 at least). At 3/4, 1/2 and 1/4 of its life a spill of 15% flies off it, it reels for 1.1 s and bolts at 16.5 m/s; the rest is the heap, a third of it gems.
+  - Measured with `tests/ram_chase.gd` (a bot that does nothing else, all six lines at weapon level 0, 20, 40): broken after 18-38 s, before 4-9 s. 8 towers alone leave it 95-100% of its life.
+  Nothing waits for it (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
   Its light: `scripts/fx/ram_shine.gd` + `shaders/fx/ram_shine.gdshader` (one MultiMesh, warmed behind the loading picture): a shaft over it that steps back when he is near, glitter hanging 2.8 s over its road
   and thrown by the burst; white heart, burnt-gold rim, looked at on realms 1, 2, 4 and 12 at 38, 16 and 7 m (Vulkan). The heap goes up through `Loot.fountain`: a second in the air before any magnet has it.
   Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says
-  when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
+  when it slips away; a friend's blows count, the host says when it breaks (co-op version 10). Not in Rival Castles. Gold with the old pay over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
 ## Vows that did nothing (Dec 24, 2026)
