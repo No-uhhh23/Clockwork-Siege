@@ -1704,6 +1704,8 @@ they have: `WOOD`. `take()` in KsSolids frees his way. Foes walk round no trees,
 (`tests/fell_cost.gd`), so it is his tool, not a balance change. Ten falling trees add about 15 draw calls. Together: message "tree", the other copy shows the same fall, only the copy
 where it was felled hurts foes; versions without the message let it pass, so PROTO stays. Tests: `fell_test.gd`, `T=coop_trees_test tools/net/coop_menu.sh DIR`; film: `fell_film.gd`
 (`--view=own --how=blade|blow|all --map= --kind=`). New sounds treeCrack, treeFall (tools/sfx/sounds_fest.py). Not checked: a real card, the sounds by ear.
+An automaton he drives pushes trees over by walking into them (`KsFell.lean`, called by Captain.physics): the trunk bends, creaks and goes the way he is going; let go early, it springs back. `LEAN` and his
+speed set how long it takes. Film: `lean_film.gd`.
 A crown gives way with one soft bounce as it lands (`GIVE`). Its dark core (ks_flora, what 3) is not drawn on a tree that lies, nor where its leaves are cleared away: both left bare black balls.
 
 ### A won realm is celebrated (Jan 1, 2027)
