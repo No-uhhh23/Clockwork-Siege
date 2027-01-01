@@ -1200,6 +1200,24 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - tests/look_shot.gd takes `--nograss` (hides the meadow) for look comparisons. castle_test's stub-vs-real castle check is random
   (rerun before blaming).
 
+## How foes go down (thread "Make enemy deaths look natural", Jan 1, 2027)
+
+Noah: "I dont like the animation where things crunch in half ... They should just fall to the ground (their legs give out underneath them), and do the
+breakapart animation ... no falling over 90* unless you are tall and not wide ... make sure that they cant fall through the ground of the map."
+- V6.2's falls (STY: topple, tuck, curl, splay, slump ...; small foes' "last moments") squashed the lower third of the body, folded snakes double and
+  tipped spiders on their side. All gone; their numbers in data/fx_consts.json (STY, pool, styleOf, styleT, curl, vars, varW, flat, giant) are unused.
+- **Now** `Frac.plan(e, dx, dz)` settles each death once: 1 "sink" (legs slide out from their own hips, the body drops on its belly; small side wheels
+  break off their axles and lie flat), 2 "over" (knees buckle or it kneels, then it tips like a tree, pushed by the blow, exactly as far as the ground
+  under it), 3 flyers lose their lift. Then the old break-apart where it lies. A blast still bursts about a third of its small victims at once; the
+  captain's blades still cut small foes through.
+- Who may fall over is a list, OVER in `scripts/render/frac_fall.gd`: uma, tinder, stalker, kirin, marauder, golem, ushi (the bell), and the bosses
+  kagebo, kagutsu, karasu, mukuro, raijin, mannendokei, tekkosen, wanyudo (on its side). Everyone else sinks. That script measures each kind
+  (hips, belly, edges) from its baked pieces into `data/frac_fall.json`: **run it after frac_bake.gd** or for a new kind.
+- The pose is `frPose` in shaders/fx/ks_frac.gdshader (10 texels a death now): the body is solid; any limb whose end would go into the ground turns up
+  at its own joint. Every corner of a body still whole is kept above World.H (`ks_height`; water and bridge decks as a height from the CPU), and pieces
+  land on the ground where they are, not on a guessed slope.
+- Look: `tests/death_film.gd -- --ids=ne,golem,nio [--spot=steep|bridge|water] [--way=0|1|2]`, a row per kind, a column per moment.
+
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
   brighter and scarier as they toughen. Don't call every enemy a ram.

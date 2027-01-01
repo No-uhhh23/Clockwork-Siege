@@ -753,11 +753,15 @@ func death_crowd() -> float:
 func ram_death(e: Object, src: Variant = null, _opts: Variant = null) -> void:
 	var d: Dictionary = e.def; var sc: float = e.scale; var r: float = float(d.get("rad", 1.0)) * sc; var cy: float = e.y + float(d.get("center", 0.6)) * sc; var big := r > 1.4
 	var Fr := _sys("Frac"); var fr_on: bool = Fr != null and bool(Fr.get("on"))
-	var G: Variant = Fr.fall(e) if fr_on else null
-	var crowd := death_crowd(); var lean: bool = G == null and not e.boss and r < 1.4 and crowd > float(C.get("DEATH_CROWD", {}).get("free", 8))
 	var dx := 0.0; var dz := 0.0
 	if src is Object and _gv(src, "x") != null:
 		var ax: float = e.x - float(src.x); var az: float = e.z - float(src.z); var l := maxf(1e-6, Vector2(ax, az).length()); dx = ax / l * 1.5; dz = az / l * 1.5
+	var cap := _sys("Captain"); var W = _gv(cap, "blow") if cap else null
+	if W is Dictionary and W.get("src") == src: dx = W.get("dx", dx); dz = W.get("dz", dz)
+	else: W = null
+	if fr_on: Fr.plan(e, dx, dz)   # the way it goes down, pushed along by the blow
+	var G: Variant = Fr.fall(e) if fr_on else null
+	var crowd := death_crowd(); var lean: bool = G == null and not e.boss and r < 1.4 and crowd > float(C.get("DEATH_CROWD", {}).get("free", 8))
 	if lean:   # batch 51: one of many at once
 		if fr_on: Fr.add(e, {"dx": dx, "dz": dz, "pw": 0.85, "lean": true})
 		if spend(2):
@@ -765,9 +769,6 @@ func ram_death(e: Object, src: Variant = null, _opts: Variant = null) -> void:
 			if randf() < 0.35: smoke(e.x, cy, e.z, 1, 0.4 + r * 0.3, [0.07, 0.05, 0.045], 0.5, 0.7, 1.1)
 		if randf() < 0.15: keys.add(e.x, cy + r * 0.4, e.z, (randf() - 0.5) * 2, 5 + r, (randf() - 0.5) * 2, maxf(0.3, r * 0.4), [1.0, 0.72, 0.28], 2.0, 22, 0.4)
 		return
-	var cap := _sys("Captain"); var W = _gv(cap, "blow") if cap else null
-	if W is Dictionary and W.get("src") == src: dx = W.get("dx", dx); dz = W.get("dz", dz)
-	else: W = null
 	var shown: bool = e.boss or (fr_on and Fr.add(e, {"dx": dx, "dz": dz, "pw": W.get("pw", 1.0) if W else 1.0, "cut": W.get("cut") if W else null}))
 	var cols: Array = _cols.get(e.id, [])
 	if cols.is_empty():
@@ -781,7 +782,7 @@ func ram_death(e: Object, src: Variant = null, _opts: Variant = null) -> void:
 				var y := ground_y(x, z)
 				keys.add(x, y + 0.8, z, 0, 8, 0, maxf(0.5, r * 0.4), [1.0, 0.72, 0.28], 2.4, 18, 0.45)
 				if r > 2: explosion(x, y + 0.8, z, r * 0.9, "fire")
-			Fr.fall_fx({"x": e.x, "z": e.z, "yaw": e.yaw}, G, r, float(d.get("center", 0.6)) * 2 * sc, open_fn, Fr.lie(e))
+			Fr.fall_fx({"x": e.x, "z": e.z}, G, r, open_fn, Fr.lie(e))
 		return
 	var n := 0 if shown else roundi(1 + r * 1.2)   # too many at once (or not ready yet): a few plates
 	if not spend(2 + n):
