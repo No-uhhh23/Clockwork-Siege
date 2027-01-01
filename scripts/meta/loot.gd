@@ -316,6 +316,12 @@ func fountain(x: float, y: float, z: float, value: float, n: int) -> void:
 	if coins.size() + n > COIN_CAP - 2: drop_coins(x, y, z, value, n); return
 	for i in n:
 		_coin(x, y, z, value / n, 9.0, 5.0, 3.0); coins[-1].t = -0.75
+## the same with gems that share `value` by what their kind is worth
+func fountain_gems(x: float, y: float, z: float, value: float, kinds: Array) -> void:
+	if coins.size() + kinds.size() > COIN_CAP - 2: drop_coins(x, y, z, value, kinds.size()); return
+	var sum := 0.0
+	for k: String in kinds: sum += float(GEM_VALUE[k])
+	for k: String in kinds: _coin(x, y, z, value * float(GEM_VALUE[k]) / sum, 8.0, 5.0, 3.0, k); coins[-1].t = -0.75
 func dropCoins(x: float, y: float, z: float, value: float, n: int) -> void: drop_coins(x, y, z, value, n)
 
 func _gem_v(k: String, gm: float) -> float: return float(GEM_VALUE[k]) * gm * (1.0 + 0.25 * float(Nb.do("Castle", "flagN", ["gem"], 0)))
