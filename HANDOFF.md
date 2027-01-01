@@ -1810,6 +1810,7 @@ the musket, the mortar and the javelin were held level whatever he looked at, th
 - **`scripts/captain/cap_track.gd`** (one in `CapTPA`, one in `CapPA`): the point the crosshair is on (`CapArms.aim_point`, looked up every third frame, its distance glides) in his body's space; `from(p)` = the way
   from a hand to it, `lay` = a weapon laid along it, `round_` = a point of the pose carried round his shoulders. Every barrel, arrow, javelin, tube and shoulder gun lies on that line; the mortar's lies where its shell leaves (`lob_pitch`).
   Chest and head lean with it. To the side the arms follow 0.6 rad; the body turns the rest when he fires, or stands still in a fight (`CapArms.face_aim`).
+  When he whirls round, the arms come after the body (`_k` and `yaw` move at a limited rate): else the barrel swept 40 deg in a frame.
 - **Ready**: a gun, bow or javelin now stays up and on the crosshair while he stands, walks or runs; only a sprint lowers it (`Captain.gun_up`). Before, it dropped to a carry pose with the muzzle up 3 s after a shot.
   The sling and the chistera have nothing to point and still hang until he fights. The old muzzle-loaders still go muzzle-up while they are rammed.
 - Muzzle flash, shock ring and brake blasts leave along the barrel. First person is as it was.

@@ -15,6 +15,7 @@ var off := 0.0                       # how far the view looks aside of his body
 var _inv := 1.0 / 30.0               # 1 / the distance along the view: glides when the crosshair slips off a foe onto the field far behind
 var _to := 1.0 / 30.0
 var _n := 0
+var _k := 1.0
 
 func step(C, rng: float, real_dt: float) -> void:
 	var S: float = C.S()
@@ -32,9 +33,10 @@ func step(C, rng: float, real_dt: float) -> void:
 	var v := far - chest
 	var flat := Vector2(v.x, v.z).length()
 	off = angle_difference(C.vyaw, atan2(v.x, v.z)) if flat > 0.5 else 0.0
-	var k := 1.0 - smoothstep(1.2, 2.0, absf(off))   # he runs toward the eye: the gun looks where he runs
+	_k = move_toward(_k, 1.0 - smoothstep(1.2, 2.0, absf(off)), 5.0 * real_dt)   # he runs toward the eye: the gun looks where he runs
+	var k := _k
 	pitch = clampf(atan2(v.y, maxf(flat, 0.5)), DOWN, UP) * k
-	yaw = clampf(off, -SIDE, SIDE) * k
+	yaw = move_toward(yaw, clampf(off, -SIDE, SIDE) * k, 8.0 * real_dt)   # (he whirls round: the arms come after the body, they do not add their own swing to it)
 	at = CHEST + ray(pitch, yaw) * maxf(3.0, v.length()) / S
 
 static func ray(p: float, y: float) -> Vector3: return Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p))
