@@ -2560,6 +2560,8 @@ cinimatic and horrifying ... bigger, more detailed, scarier, and difficult to de
 - **The ridge** is looked for in slices of 1.5 ms a frame before it starts (`scouted`): near the boss's road, land that hides it, open sky behind, no tree, house or banner in the
   way. At the end the boss walks on from that ridge. Camera: `Cam.film`, called last in `Cam._late`. Storm: `shaders/fx/titan_dread.gdshader` (things that burn keep their light), warmed by KsWarm.
 - **Roars**: `tools/sfx/sounds_foes.py` builds `roar_<id>` for all 15, plus `titanDread` and `titanStep`. Used at the entrance, at each phase, in rage.
+- **Roar and picture together**: `cry` in `T` = seconds from the start of a roar to its full force; the roar starts that much before the cut, so it peaks as the mouth opens (`HIT`).
+  The music is held at 0.14 meanwhile (`Music.duck`, `Music.unduck` in `finish()`). `rear` in `T`: engines that cannot open a throat lift their front and slam it down with the roar.
 - **Looks** (all 15, `tools/models/mobs/<id>.js`): new faces (maws with fire behind crooked teeth, heavy brows, tusks, glowing wounds) and trophies of old battles (skulls, stuck spears, torn banners,
   cages, chains) from new helpers in `tools/models/kit.js`: `skullet, stuck, gash, gibbet`. 75k to 125k triangles, with 3 to 9 LODs; the numbers the game reads (`<id>.json`) did not change. In the close-up
   a lamp (`lamp` in `T`: dark iron much, pale bone little; on its own light layer, so it shines on the titan alone) and an outline in the storm's colour (`edge` in the shader) show its shape;
