@@ -63,9 +63,9 @@ void fragment() {
 		c = mix(c, c * vec3(1.0, 0.72, 0.62) + vec3(0.09, 0.03, 0.0), smoothstep(0.7, 1.0, t.b) * 0.55);
 		c = mix(c, vec3(dot(c, vec3(0.25, 0.6, 0.15))), 0.4 * dusk) * (1.0 - 0.28 * dusk);
 	} else {
-		float cl = see(v_w, CAMERA_POSITION_WORLD, what == 3.0 ? vec2(1.6, 5.0) : vec2(0.5, 1.5)) * smoothstep(0.5, 1.6, v_y);
-		if (what == 3.0) cl = min(1.0, cl * 2.2);   // (what stands lower than his knee is never in the way: no pads and reeds full of dots)
-		if (cl > 0.01) { float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); if (ign < cl * 0.97) discard; }
+		float cl = what == 3.0 ? see(v_w, CAMERA_POSITION_WORLD, mix(vec2(0.5, 1.3), vec2(1.6, 5.0), smoothstep(1.2, 2.2, v_y))) : see(v_w, CAMERA_POSITION_WORLD, vec2(0.5, 1.5)) * smoothstep(0.5, 1.6, v_y);   // (a core goes wherever its leaves go, low bushes too, or a bare black ball is left)
+		if (what == 3.0) cl = max(min(1.0, cl * 2.2), 1.05 * smoothstep(0.75, 0.35, normalize(MODEL_MATRIX[1].xyz).y));   // (a felled tree shows its crown from below, where no leaves cover the core: it goes as the tree tips over. What stands lower than his knee is never in the way: no pads and reeds full of dots)
+		if (cl > 0.01) { float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); if (ign < (cl > 1.0 ? cl : cl * 0.97)) discard; }
 		if (what == 0.0) { float g = texture(bark, UV * vec2(0.5, 1.0)).r; c *= mix(0.8, 1.95, g); }
 	}
 	c *= v_t.x; c *= vec3(1.0 + v_t.y, 1.0, 1.0 - v_t.y);

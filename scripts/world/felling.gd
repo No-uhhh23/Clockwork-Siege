@@ -12,6 +12,7 @@ const WOOD := {"pine": [2.2, 0.10, "#3f6a3a", 1.0], "snowpine": [2.2, 0.10, "#e9
 	"bamboo": [1.1, 0.05, "#8fb04a", 0.9], "deadtree": [1.3, 0.12, "", 0.0], "burnt": [1.1, 0.10, "", 0.0], "jtree": [4.0, 0.13, "#3f7a35", 1.6], "palm": [1.9, 0.06, "#5f9a3c", 0.8]}
 const REACH := 96.0        # m from the castle: further out nobody fights
 const CELL := 8.0
+const GIVE := {"sakura": 0.25, "maple": 0.25, "ginkgo": 0.24, "jtree": 0.28, "pine": 0.18, "snowpine": 0.18, "palm": 0.15}   # how much of its breadth a crown gives under its own weight once it is down
 const AT_ONCE := 10        # lying on the field at most; the oldest goes sooner
 const LIE := 11.0          # s it lies there
 const SINK := 2.4          # s it takes to go
@@ -100,7 +101,7 @@ func _fell(T: Dictionary, way: Vector2, own: bool, cut_at: float, far := false) 
 	# how far down it can go: the crown keeps it up, the land under it rises or falls
 	var tip: Vector2 = Vector2(T.at.x, T.at.z) + way * T.h * 0.75; var rise: float = W.height(tip.x, tip.y) - T.at.y - cut_at
 	var down := clampf(PI / 2 - atan2(rise, T.h * 0.75) - float(WOOD[T.kind][1]), 0.9, 1.9)
-	falling.append({"T": T, "mi": mi, "a": 0.04, "w": 0.42, "down": down, "axis": Vector3(way.y, 0, -way.x), "way": way, "t": 0.0, "own": own, "far": far, "hit": false, "cut": cut_at, "lie": -1.0})
+	falling.append({"T": T, "mi": mi, "a": 0.04, "w": 0.42, "down": down, "axis": Vector3(way.y, 0, -way.x), "way": way, "t": 0.0, "own": own, "far": far, "hit": false, "sq": 0.0, "sv": 0.0, "cut": cut_at, "lie": -1.0})
 	_put_stump(T, cut_at); _snd("treeCrack", T.at, clampf(T.h / 6.0, 0.6, 1.3)); _chips(T, T.at + Vector3(0, cut_at, 0), way)
 	var lying := falling.filter(func(q): return q.lie >= 0.0)
 	if falling.size() > AT_ONCE and lying.size(): lying[0].lie = maxf(lying[0].lie, LIE)
@@ -122,7 +123,10 @@ func step(dt: float) -> void:
 		else:
 			q.lie += dt
 			if q.lie > LIE + SINK: q.mi.queue_free(); q.mi = null; continue
-		var pv: Vector3 = T.at + Vector3(0, q.cut, 0); var R := Basis(q.axis, q.a)
+		if q.hit and GIVE.has(T.kind) and q.lie < 2.0:   # the crown gives way with one soft bounce, flatter and a little wider, and lets the trunk down
+			var n := ceili(dt / 0.02); for i in n: q.sv += ((1.0 - q.sq) * 150.0 - q.sv * 15.0) * dt / n; q.sq += q.sv * dt / n
+		var pv: Vector3 = T.at + Vector3(0, q.cut, 0); var g: float = GIVE.get(T.kind, 0.0) * q.sq; var R := Basis(q.axis, q.a + g * float(WOOD[T.kind][1]) * 1.1)
+		if g > 0.0: var F := Basis(q.axis, (R * Vector3.UP).normalized(), q.axis.cross((R * Vector3.UP).normalized())); R = F * Basis.from_scale(Vector3(1.0 + g * 0.3, 1.0, 1.0 - g)) * F.transposed() * R
 		q.mi.transform = Transform3D(R * T.b, pv + R * (T.at - pv))
 		if q.lie > LIE: q.mi.position.y -= pow((q.lie - LIE) / SINK, 2.0) * (1.2 + T.h * 0.16)
 	falling = falling.filter(func(q): return q.mi != null)

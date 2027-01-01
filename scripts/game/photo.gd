@@ -51,6 +51,10 @@ func open() -> void:
 	Hud.show_hud(false); Cam.photo = true
 	_at = cam.global_position; var e := cam.global_basis.get_euler(); _yaw = e.y; _pitch = e.x; _roll = 0.0; _fov = cam.fov; _gfov = maxf(cam.fov, 45.0); _v = Vector3.ZERO; _look_by = Vector2.ZERO   # (opened through a scope, the lens widens: nobody can fly at eight times)
 	_stand_back(true)
+	if Captain.fp_on and Captain.ctl:   # opened behind his own eyes: a few steps back and to the side, so that he is in the picture (nearer where a wall or a rock stands)
+		var b := cam.global_basis; var back := 5.0 if Captain.pilot != null else 3.2; var S: KsSolids = World.solids
+		if S: back = S.cam_back(_at.x, _at.y, _at.z, b.z.x, b.z.z, back, 0.2)
+		_at = _room(_at + Vector3(b.z.x, 0, b.z.z).normalized() * back + Vector3(b.x.x, 0, b.x.z).normalized() * 0.25 * back + Vector3.UP * 0.25)
 	hour = clampf(float(_was.hour), 1.0, 75.0); look = 0; blur = 0; _busy = false; _frames = 0
 	if _bar == null: _build()
 	_apply(); _bar.visible = true; _bar.modulate.a = 1.0; _flash.color.a = 0.0; _said.modulate.a = 0.0
