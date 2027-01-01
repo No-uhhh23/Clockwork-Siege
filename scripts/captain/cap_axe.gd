@@ -162,7 +162,10 @@ static func _build() -> void:
 			[0.17, [-0.46, 1.36, 0.02], [-0.45, 0.85, -0.2], [LF, { spYaw = 0.05 if w[1] else 0.75, hipYaw = 0.0 if w[1] else 0.3, spPitch = 0.02, hipY = -0.24 }], [0.2, 0.1, 1.0], [0.46, 1.36, 0.02], [0.45, 0.85, -0.2], [-0.2, 0.1, 1.0]]])
 
 # ------------------------------------------------------------------ keys -> a move
-static func _bake(id: String, o: Dictionary, K: Array) -> void:
+static func _bake(id: String, o: Dictionary, K: Array) -> void: _made[id] = make(id, o, K)
+
+## line: whose blow it is (M.id): "axe", or "hammer" (CapHam)
+static func make(id: String, o: Dictionary, K: Array, line := "axe") -> Dictionary:
 	var two: bool = K[0].size() > 5
 	var P := []   # the keys as numbers: hand, blade, edge, left hand, left blade, left edge, body
 	for k in K:
@@ -184,8 +187,8 @@ static func _bake(id: String, o: Dictionary, K: Array) -> void:
 		p.L = 0.0 if two or o.get("open", 0) else 1.0
 		for kk in BODY: p.set(kk, _body(P, kk, minf(T, t + LEAD) if kk != "bdUp" and i > 0 else t))
 		keys.append(p)
-	var M := { id = "axe", name = id.capitalize(), kind = id, from = keys[0], a = o.a, r = o.r, dmg = o.dmg, step = o.step, wide = o.get("wide", 0), turn = o.get("turn", 0.0), soft = 1 }
-	for k in ["heavy", "fling", "end", "heave", "two"]:
+	var M := { id = line, name = id.capitalize(), kind = id, from = keys[0], a = o.a, r = o.r, dmg = o.dmg, step = o.step, wide = o.get("wide", 0), turn = o.get("turn", 0.0), soft = 1 }
+	for k in ["heavy", "fling", "end", "heave", "two", "slam", "kick"]:
 		if o.has(k): M[k] = o[k]
 	var segs := []
 	for i in range(1, n + 1): segs.append({ to = keys[i], d = T / n, ez = CapMoves.Ez.LINEAR })
@@ -194,7 +197,7 @@ static func _bake(id: String, o: Dictionary, K: Array) -> void:
 	M.hitT0 = o.a + o.hit[0]; M.hitT1 = o.a + o.hit[1]
 	if o.has("multi_t"): M.multi = [int(o.multi_t / (T / n))]
 	if o.has("quake"): M.quake = o.quake.duplicate(); M.quake.at = clampi(ceili(o.quake_t / (T / n)) - 1, 0, n - 1); M.crack = 1
-	_made[id] = M
+	return M
 
 static func _v(a) -> Vector3: return Vector3(a[0], a[1], a[2])
 

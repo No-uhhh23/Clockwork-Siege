@@ -259,6 +259,19 @@ def _(r, i):   # he leaps with it
     x = whoosh(r, .6, [(0, 150), (.3, 520), (1, 200)], [(0, 0), (.22, 1), (.6, .4), (1, 0)], .7, .3)
     return mix((x, 0, 0), (clip(S1 + 'slam_03.ogg', .9), -7, 0), (clip(SW + '3.wav', .4, trim=False), 0, .05))
 
+@R('capJet', 3, -21.5, voices=2, win=.2, press=6, size=.9, wet=-15, bal=(.2, .4))
+def _(r, i):   # the four engines of the Great Warhammer catch: a growl of fast small explosions that climbs, then coughs out (all made here; no hiss)
+    t = .5; a = np.arange(n_(t)) / SR
+    L = [(thump(210, 85, .05), -4, 0), (crack(r, .003, (700, 3000)), -12, 0)]
+    for j in range(4):   # one engine each, a little out of step
+        f = (74 + 9 * j) * jit(r, .05) * (1 + .7 * np.minimum(a / .16, 1) - .5 * np.maximum(0, a - .24) / .26)
+        ph = np.cumsum(f * (1 + .05 * np.interp(a, np.arange(0, t + .01, .01), r.standard_normal(len(np.arange(0, t + .01, .01)))))) / SR
+        pop = np.exp(-(ph % 1.0) * 7.0) - .14
+        x = bp(st(sat(pop[:, None], 3.0)), 130, 2400) + .55 * bp(st(pop[:, None]), 500 + 90 * j, 1500 + 120 * j)
+        e = np.interp(a, [0, .025, .2, .3, t], [0, 1, .85, .35, 0])
+        L.append((x / np.abs(x).max() * e[:, None], -3, .006 * j, [-.5, .5, -.25, .25][j]))
+    return mix(*L)
+
 @R('capHomer', 3, -13.5, voices=2, win=.1, press=7, size=1.3, wet=-13, duck=[.3, .8], o=.25)
 def _(r, i):   # out of the park: the crack of it, then the machine whistling away
     w = whoosh(r, .9, [(0, 1900), (1, 620)], [(0, 0), (.1, .8), (.4, .5), (1, 0)], .12)

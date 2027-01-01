@@ -155,6 +155,10 @@ func _draw_slash() -> void:
 	if cam == null or DisplayServer.get_name() == "headless": return
 	var S: Node3D = CapArms.Slash.new(); cam.add_child(S); _shown.append(S)
 	var L := CapBlade.new(); cam.add_child(L); _shown.append(L)   # and the line his blade leaves
+	var J := HamJets.new(); cam.add_child(J); _shown.append(J)   # the Great Warhammer's engines
+	var W := cam.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(0, -0.4, -4.0))
+	J.power = 1.0
+	for i in 2: J.update(W, 1.0, i / 60.0, 1.0 / 60.0, cam.global_position)
 
 ## the Dragon Launchers' own shader, as soon as they are his or the next form of his sling line (ks_dragon.gdshader)
 func _draw_dragon(ps: PackedScene) -> void:
