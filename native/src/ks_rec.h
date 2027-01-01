@@ -60,7 +60,8 @@ inline PackedFloat32Array ks_zeros(int n) { PackedFloat32Array a; a.resize(n); a
 	X(String, _len_sz, STRING, String()) X(double, _spd, FLOAT, 0.0) X(bool, _shell, BOOL, false) X(String, _fam, STRING, String()) X(bool, _regen, BOOL, false) \
 	X(int64_t, _mech, INT, 0) X(bool, _burst, BOOL, false) X(bool, _hopper, BOOL, false) X(bool, _charger, BOOL, false) X(Array, _atk_style, ARRAY, KS_ARR3) \
 	X(Variant, _under, NIL, Variant()) X(double, _under_len, FLOAT, 0.0) X(double, _sp, FLOAT, 0.0) X(PackedFloat32Array, _lg, PACKED_FLOAT32_ARRAY, ks_zeros(8)) \
-	X(double, _lx, FLOAT, INFINITY) X(double, _lz, FLOAT, INFINITY) X(double, _lyaw, FLOAT, 0.0) X(double, _lsc, FLOAT, 0.0)
+	X(double, _lx, FLOAT, INFINITY) X(double, _lz, FLOAT, INFINITY) X(double, _lyaw, FLOAT, 0.0) X(double, _lsc, FLOAT, 0.0) \
+	X(double, fx_fl, FLOAT, 0.0) X(double, fx_t, FLOAT, -9.0) X(double, siege_t, FLOAT, 2.0) X(bool, _siege, BOOL, false)
 
 #define KS_UNIT_FIELDS(X) \
 	X(String, type, STRING, String()) X(int64_t, slot, INT, 0) X(double, x, FLOAT, 0.0) X(double, y, FLOAT, 0.0) X(double, z, FLOAT, 0.0) X(double, yaw, FLOAT, 0.0) \

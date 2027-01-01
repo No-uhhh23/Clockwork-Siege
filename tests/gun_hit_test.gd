@@ -70,7 +70,7 @@ func _init() -> void:
 			for q in pins: q[0].s = q[1]; q[0].lane0 = q[2]; q[0].stun_t = 9.0; q[0].kb_v = 0.0
 			paused = false
 			OS.delay_msec(4)   # (FX.impact limits a foe's hits by the real clock)
-			for e in E.list: e.set_meta("fx_t", -9.0)
+			for e in E.list: e.fx_t = -9.0
 			flames = maxi(flames, F.flame.live())
 			burnt = burnt or foe.burn_t > 0.0 or by.burn_t > 0.0
 			t += DT

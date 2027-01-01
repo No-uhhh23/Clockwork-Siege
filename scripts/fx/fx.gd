@@ -280,6 +280,7 @@ func imm_end() -> void:
 # ------------------------------------------------------------------------------------------------------------- building blocks
 func sparks(x: float, y: float, z: float, n: int, speed: float, col: Array, life := 0.45, size := 0.12, up := 0.4) -> void:
 	if _full(n): _late.append([sparks, [x, y, z, n, speed, col, life, size, up]]); return
+	if _nf: _nf.sparks(x, y, z, n, speed, col, life, size, up); return
 	for i in n:
 		var a := randf() * TAU; var e := (randf() - 0.2) * 1.4
 		var sp := speed * (0.4 + randf() * 0.8)
@@ -351,6 +352,7 @@ func lights_out() -> void:
 
 func smoke(x: float, y: float, z: float, n: int, size: float, col: Array = [0.35, 0.33, 0.32], a := 0.5, life := 1.6, rise := 1.2) -> void:
 	if _full(n): _late.append([smoke, [x, y, z, n, size, col, a, life, rise]]); return
+	if _nf: _nf.smoke(x, y, z, n, size, col, a, life, rise); return
 	a *= 0.72
 	for i in n:
 		alpha.add(x + (randf() - 0.5) * size * 0.6, y + randf() * size * 0.3, z + (randf() - 0.5) * size * 0.6,
@@ -377,23 +379,30 @@ func lick_c(x: float, y: float, z: float, s: float, life: float, c: Array, kk :=
 ## a burning foe: flames lick up its body (call every frame while e.burn_t > 0; budgeted by flame_b)
 ## V6.2 Enemies.update inline: a bleeding foe drips red, a rotting one gives off violet motes
 func bleed_mote(e: Object, dt: float) -> void:
-	var d: Dictionary = e.def
-	if randf() < dt * (1.0 + float(e.bleed_n) * 0.5) and spend(0.3):
-		var r := float(d.get("rad", 1.0))
+	if randf() < dt * (1.0 + float(e.bleed_n) * 0.5): bleed_drop(e)
+## (KsFoeStep.pass1 throws the dice itself and asks only for the drop)
+func bleed_drop(e: Object) -> void:
+	if spend(0.3):
+		var d: Dictionary = e.def; var r := float(d.get("rad", 1.0))
 		add.add(e.x + (randf() - 0.5) * r, e.y + float(d.get("center", 0.6)), e.z + (randf() - 0.5) * r, 0, -2.2, 0, 0.6, 0.16, 0.05, [3, 0.1, 0.12], 0.9)
 
 func rot_mote(e: Object, dt: float) -> void:
-	var d: Dictionary = e.def
-	if randf() < dt * (1.0 + float(e.rot_n) * 0.5) and spend(0.3):
-		var r := float(d.get("rad", 1.0))
+	if randf() < dt * (1.0 + float(e.rot_n) * 0.5): rot_drop(e)
+func rot_drop(e: Object) -> void:
+	if spend(0.3):
+		var d: Dictionary = e.def; var r := float(d.get("rad", 1.0))
 		add.add(e.x + (randf() - 0.5) * r, e.y + float(d.get("center", 0.6)) * 1.4, e.z + (randf() - 0.5) * r, 0, 1.1, 0, 0.7, 0.22, 0.04, [1.5, 0.3, 2.8], 0.8)
 
 func burn_lick(e: Object, dt: float) -> void:
 	var d: Dictionary = e.def
 	var sc: float = float(e.scale) * float(d.get("rad", 1.0)); var rate := 7.0 + sc * 5.0
-	var fl: float = e.get_meta("fx_fl", 0.0) + dt * rate
-	if fl < 1.0: e.set_meta("fx_fl", fl); return
-	e.set_meta("fx_fl", fl - 1.0)
+	var fl: float = e.fx_fl + dt * rate
+	if fl < 1.0: e.fx_fl = fl; return
+	e.fx_fl = fl - 1.0
+	burn_tongue(e)
+## (KsFoeStep.pass1 counts for itself and asks only for the tongue)
+func burn_tongue(e: Object) -> void:
+	var d: Dictionary = e.def; var sc: float = float(e.scale) * float(d.get("rad", 1.0))
 	if flame_b < 1 or flame.live() > flame.cap - 200: return
 	flame_b -= 1
 	var h: float = float(d.get("center", 0.8)) * float(e.scale); var r := sc * 0.55
@@ -644,6 +653,7 @@ func hit_spark(x: float, y: float, z: float, col: Array = [4, 2.6, 1.2], n := 5)
 ## metal hits: a tight fan of streaking sparks thrown back off the struck plate
 func dir_sparks(x: float, y: float, z: float, nx: float, ny: float, nz: float, n: int, speed: float, col: Array, life := 0.3, size := 0.13) -> void:
 	if _full(n): _late.append([dir_sparks, [x, y, z, nx, ny, nz, n, speed, col, life, size]]); return
+	if _nf: _nf.dir_sparks(x, y, z, nx, ny, nz, n, speed, col, life, size); return
 	var c2 := [col[0] * 0.8, col[1] * 0.35, col[2] * 0.1]
 	for i in n:
 		var rx := nx + (randf() - 0.5) * 1.0; var ry := ny + randf() * 0.7; var rz := nz + (randf() - 0.5) * 1.0
@@ -680,8 +690,9 @@ func _tower_shot(src: Variant, dtype: String) -> String:
 ## one entry point for every direct hit on a foe (replaces the old full-body white flash)
 func impact(e: Object, dtype: String, dealt: float, dir: Variant = null, src: Variant = null, opts: Variant = null) -> void:
 	var real := Time.get_ticks_msec() / 1000.0
-	if real - float(e.get_meta("fx_t", -9.0)) < 0.07 or dtype == "fire": return
-	e.set_meta("fx_t", real)
+	if real - float(e.fx_t if e is Foe else e.get_meta("fx_t", -9.0)) < 0.07 or dtype == "fire": return
+	if e is Foe: e.fx_t = real
+	else: e.set_meta("fx_t", real)
 	var d: Dictionary = e.def; var sc: float = e.scale; var r: float = float(d.get("rad", 1.0)) * sc
 	var dx: float; var dz: float
 	if dir is Vector3 or dir is Vector2: dx = -dir.x; dz = -(dir.z if dir is Vector3 else dir.y)
@@ -759,8 +770,9 @@ func ram_death(e: Object, src: Variant = null, _opts: Variant = null) -> void:
 	var cap := _sys("Captain"); var W = _gv(cap, "blow") if cap else null
 	if W is Dictionary and W.get("src") == src: dx = W.get("dx", dx); dz = W.get("dz", dz)
 	else: W = null
-	if fr_on: Fr.plan(e, dx, dz)   # the way it goes down, pushed along by the blow
-	var G: Variant = Fr.fall(e) if fr_on else null
+	# the way it goes down, pushed along by the blow (one nobody sees needs none: Frac.add settles it when it is drawn)
+	if fr_on and not KsU.spread: Fr.plan(e, dx, dz)
+	var G: Variant = Fr.fall(e, dx, dz) if fr_on else null
 	var crowd := death_crowd(); var lean: bool = G == null and not e.boss and r < 1.4 and crowd > float(C.get("DEATH_CROWD", {}).get("free", 8))
 	if lean:   # batch 51: one of many at once
 		if fr_on: Fr.add(e, {"dx": dx, "dz": dz, "pw": 0.85, "lean": true})
