@@ -42,6 +42,7 @@ var hour := -1.0          # what is on the screen now
 var _nth := -1             # the battle it belongs to
 var _fresh := 0.0         # s it has just begun: the modes set their waves a moment later
 var _pace := 0.0
+const WET := {"spring": Vector3(0.12, 0.15, 0.19), "winter": Vector3.ZERO, "ash": Vector3(0.46, 0.155, 0.045)}   # the light on wet foes in a storm (ks_mob)
 var gloom := 0.0          # bad weather (KsWeather): 0 clear .. 1 a closed grey sky
 var spark := 0.0          # lightning, for a few frames
 var held := false         # the opening story has the light
@@ -160,7 +161,7 @@ func show(h: float) -> void:
 	_sky.set_shader_parameter("weather", Vector4(_wx.x, lerpf(_wx.y, 0.05, gloom), _wx.z, _wx.w)); _sky.set_shader_parameter("closed", minf(1.0, gloom * (1.8 if W.region.base == "ash" else 1.0))); _sky.set_shader_parameter("veil", lerpf(_veil, 1.0, gloom))
 	var fog: Vector3 = V.call("fog"); _env.fog_light_color = _srgb(fog); var snow: bool = W.region.base == "winter"
 	var near: float = _air.x * (1.0 - gloom * (0.97 if snow else 0.6)); var far: float = _air.y * (1.0 - gloom * (0.90 if snow else 0.62)); W.air(fog, near, far, lerpf(0.62, 0.86, gloom)); _env.fog_depth_begin = near; _env.fog_depth_end = far
-	var light: Vector3 = V.call("light"); var i: float = lerpf(a.i, b.i, k) * dim * (1.0 - 0.6 * gloom) * (1.0 + spark * 0.9)
+	var light: Vector3 = V.call("light"); var i: float = lerpf(a.i, b.i, k) * dim * (1.0 - 0.5 * gloom) * (1.0 + spark * 0.9)
 	var low := maxf(el, minf(SUN_LOW, _keys[0].own_el))
 	W.sun.light_color = _srgb(light); W.sun.light_energy = i; W.sun.look_at_from_position(_dir(az, low) * 160.0, Vector3.ZERO)
 	# a low sun throws the shadows of the first hills (a point every 4 m) on their own far slopes in big jagged steps: they shade by their slope alone then
@@ -168,11 +169,12 @@ func show(h: float) -> void:
 	CastleView.lamps = lerpf(a.lamps, b.lamps, k); W.flora_mat.set_shader_parameter("dusk", CastleView.lamps); CastleView.lamp(W.region.base)
 	for m in W.get_tree().get_nodes_in_group(&"hearth_smoke"): m.material_override.set_shader_parameter(&"day", light.lerp(Vector3.ONE, 0.4) * clampf(i / float(W.region.light.sunI), 0.25, 1.0))
 	for r: ShaderMaterial in _ridges: r.set_shader_parameter("haze", fog.lerp(V.call("hor"), 0.3)); r.set_shader_parameter("sun_dir", dir); r.set_shader_parameter("sun_col", light * i / float(W.region.light.sunI) * (0.45 if W.region.base == "ash" else 1.0))
-	var dull: float = gloom * (0.1 if W.region.base in ["ash", "winter"] else 0.26)   # how much darker the shade gets
+	var dull: float = gloom * (0.06 if W.region.base in ["ash", "winter"] else 0.18)   # how much darker the shade gets
 	var fill := lerpf(a.fill, b.fill, k); var hk: float = float(W.region.light.hemiI) * fill; var own: Vector3 = KsLook.DARK_FILL if W.region.base == "ash" else Vector3.ZERO
 	for q in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % q, (KsLook.sh_realm[q] + (a.sh[q] as Vector3).lerp(b.sh[q], k)) * (1.0 - dull + 0.35 * spark))
 	var hs: Vector3 = V.call("hs") * hk * (1.0 - dull + 0.3 * spark); var hg: Vector3 = V.call("hg") * hk * (1.0 - dull)
 	RenderingServer.global_shader_parameter_set("ks_hemi_sky", hs + own); RenderingServer.global_shader_parameter_set("ks_hemi_gnd", hg + own * 0.7)
+	RenderingServer.global_shader_parameter_set("ks_storm", WET.get(W.region.base, WET.spring) * gloom * (1.0 + spark))
 	_env.ambient_light_color = _srgb(hg.lerp(hs, 0.75))
 
 static func _srgb(c: Vector3) -> Color: return Color(c.x, c.y, c.z).linear_to_srgb()

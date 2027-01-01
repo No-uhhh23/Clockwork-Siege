@@ -60,7 +60,7 @@ func step(dt: float, B: Node) -> void:
 	_mi.visible = k > 0.01; _t = fmod(_t + dt, 3600.0); _mat.set_shader_parameter("clock", _t); _mat.set_shader_parameter("amount", smoothstep(0.1, 0.9, k)); _mi.multimesh.visible_instance_count = int(DROPS * float(SHARE.get(W.meadow_tier, 0.8)) * smoothstep(0.05, 0.85, k))
 	if kind == "rain": _splash(dt); _hush(k)
 	_lightning(dt)
-	var g: float = smoothstep(0.0, 0.75, k) * float(GLOOM[kind]); var D: Variant = W.day
+	var g: float = smoothstep(0.0, 0.75, k) * float(GLOOM[kind]) * (0.8 if W.region_key == "jungle" else 1.0); var D: Variant = W.day
 	if D and (absf(g - _shown) > 0.004 or flash > 0.0 or (g == 0.0 and _shown > 0.0)):
 		_shown = g; D.gloom = g; D.spark = flash; if D.hour > 0.0: D.show(D.hour)
 	flash = maxf(0.0, flash - dt * 5.0)

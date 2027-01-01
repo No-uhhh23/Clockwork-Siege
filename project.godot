@@ -133,6 +133,10 @@ ks_hemi_gnd={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+ks_storm={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 ks_amb_on={
 "type": "float",
 "value": 0.0

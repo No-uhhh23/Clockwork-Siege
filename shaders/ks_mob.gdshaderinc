@@ -6,6 +6,7 @@
 // INSTANCE_CUSTOM: x = distance walked, y = floor(phase * 64) + 1024 * fx bits, z = hide bits + tuck, w = spine bend.
 // fx bits: 0-3 hit flash (/15), 4 burning, 5 slowed/stunned, 6-9 marked (/15), 10 full menace, 11 keeps its own glow colour.
 uniform float emit_gain = 1.0;
+global uniform vec3 ks_storm;                         // bad weather's light on wet iron (KsDaylight, from KsWeather): 0 = fair
 uniform float menace : hint_range(0.0, 1.0) = 0.5;   // MAT.menace (Enemies.set_menace)
 uniform float gold = 0.0;                             // 1: gilded (the golden ram)
 uniform float detail = 1.0;                           // uDetail (off on the lowest perf tiers)
@@ -89,6 +90,7 @@ void fragment() {
 	em += vec3(1.0, 0.15, 0.25) * v_fx.w * r3 * (0.6 + 0.2 * sin(TIME * 4.0));
 	em += vec3(0.5, 0.05, 0.015) * r3 * 0.3 * smoothstep(0.6, 1.0, men);
 	em += detail * (vec3(0.5, 0.58, 0.72) * 0.05 + c * 0.09) * r3 * ao * (1.0 - step(0.25, glow));   // a soft sky rim: the body reads round
+	em += ks_storm * (r3 * 1.6 + 0.09 * smoothstep(0.3, 1.0, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y)) * (1.0 - step(0.25, glow));   // wet, in a storm: a cold edge and shine from above part them from the dark land
 	{	// polished iron and brass mirror the sky and the field (V6.2's env map, from the look's own ambient globals)
 		vec3 R = (INV_VIEW_MATRIX * vec4(reflect(-V, NORMAL), 0.0)).xyz;
 		float gl = 1.0 - clamp(rough, 0.0, 1.0);
