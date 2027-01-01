@@ -1,72 +1,84 @@
 class_name CapTipLine
-extends MeshInstance3D
-## V6.2 TipLine (batch 36, game.js ~39649): the katana tip's thin white line, a camera-facing additive strip through the tip's
-## recent path that tapers into the tip itself and fades over `life` s. A new swing starts its own line (a zero-width join).
-## Longer, brighter and wider with a finer blade (Captain.trail_samples sets life / w / col from katana_k). Two per captain
-## (the right hand's and, with twin katanas, the left's).
+extends Node3D
+## The line the katana's tip leaves (V6.2 TipLine, batch 36; redrawn Jan 1, Noah: "thinner", "no abrupt endings, only trail off to fine points"). Every cut is a
+## stroke of its own, drawn by a CapBlade: it hangs in the air a moment, whole, then drains from its old end into its tip. Where the blade turns
+## back on itself a new stroke starts, so a corner is two points meeting and never a bend. Longer, brighter and wider with a finer blade
+## (Captain.trail_samples sets life / w / form). Two per captain (the right hand's and, with twin katanas, the left's), and one for the dash's lines of speed.
 
-var n := 260
-var pts: Array = []   # {p: Vector3, at: float, z0: bool}
+const MOST := 8               # strokes at once
+const RAW := 120              # points to a stroke
+const SHORT := 1.6            # m: what is shorter than this is no cut but the blade turning, and is not drawn
+
+var pts: Array = []           # the last points laid, { p, at } (tests)
 var life := 0.34
-var w := 0.026
-var col := Color(1.25, 1.27, 1.36)
-var _im := ImmediateMesh.new()
+var w := 0.03
+var form := 1
+var power := 1.0
+var peel := 0.22
+var _on := []                 # strokes: { P, I, at, key, dir, done, blade, dirty, L, w, life, form, power, peel }
+var _free: Array[CapBlade] = []
 
-func _init(n_ := 260) -> void:
-	n = n_
-	mesh = _im
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	m.no_depth_test = false
-	m.render_priority = 9
-	material_override = m
+func push(p: Vector3, now: float, inward := Vector3.ZERO, key: Variant = null) -> void:
+	var S: Variant = null
+	for i in range(_on.size() - 1, -1, -1):
+		if not _on[i].done and is_same(_on[i].key, key): S = _on[i]; break
+	if S != null and now - S.at > 0.07: S.done = true; S = null
+	if S != null:
+		var d: Vector3 = p - S.P[S.P.size() - 1]; var l := d.length()
+		if l < 0.015: return
+		d /= l
+		if S.P.size() > 1 and d.dot(S.dir) < CapBlade.CORNER:   # it turns back: a corner
+			var q: Vector3 = S.P[S.P.size() - 1]; var qi: Vector3 = S.I[S.I.size() - 1]
+			S.done = true; S = _open(key); S.P.append(q); S.I.append(qi); S.dir = d
+		else: S.dir = (S.dir + (d - S.dir) * (1.0 - exp(-l / CapBlade.TURN))).normalized()
+	else:
+		S = _open(key)
+	S.P.append(p); S.I.append(inward); S.at = now; S.dirty = true
+	if S.P.size() == 2 and S.dir == Vector3.ZERO: S.dir = (S.P[1] - S.P[0]).normalized()
+	if S.P.size() >= RAW: S.done = true
+	pts.append({ p = p, at = now })
+	while pts.size() > 260: pts.pop_front()
 
-func push(p: Vector3, now: float) -> void:
-	var L = pts[pts.size() - 1] if pts.size() else null
-	if L != null and absf(L.p.x - p.x) + absf(L.p.y - p.y) + absf(L.p.z - p.z) < 0.015: return
-	# a new swing starts its own line: a zero-width join keeps it from being tied to the last one
-	if L != null and now - L.at > 0.07:
-		pts.append({ p = L.p, at = L.at, z0 = true }); pts.append({ p = p, at = now, z0 = true })
-	pts.append({ p = p, at = now, z0 = false })
-	while pts.size() > n: pts.pop_front()
+func _open(key: Variant) -> Dictionary:
+	if _on.size() >= MOST: _drop(0)
+	var b: CapBlade = _free.pop_back() if _free.size() else null
+	if b == null: b = CapBlade.new(); add_child(b)
+	b.visible = false; b.look(form); b.mat.set_shader_parameter("seed", randf() * 50.0)
+	var S := { P = PackedVector3Array(), I = PackedVector3Array(), at = 0.0, key = key, dir = Vector3.ZERO, done = false, blade = b, dirty = false, L = 0.0, w = w, life = life, power = power, peel = peel }
+	_on.append(S)
+	return S
+
+func _drop(i: int) -> void:
+	var S: Dictionary = _on[i]; _on.remove_at(i)
+	S.blade.visible = false; _free.append(S.blade)
+
+## the cut is over: its line no longer hangs on the blade
+func end(key: Variant = null) -> void:
+	for S in _on: if key == null or is_same(S.key, key): S.done = true
 
 func clear() -> void:
-	pts.clear(); _im.clear_surfaces()
+	pts.clear()
+	while _on.size(): _drop(0)
 
-func update(now: float, cam: Vector3) -> void:
+func update(now: float) -> void:
 	while pts.size() and now - pts[0].at > life: pts.pop_front()
-	_im.clear_surfaces()
-	var m := pts.size()
-	if m < 2: return
-	# the hand's path eased (a dash that ends in a cut turned a hard corner), each swing by itself; its oldest end runs out to a point
-	var P := PackedVector3Array(); P.resize(m)
-	for i in m: P[i] = pts[i].p
-	for k in 3:
-		var Q := P.duplicate()
-		for i in range(1, m - 1):
-			if not (pts[i].z0 or pts[i - 1].z0 or pts[i + 1].z0): P[i] = Q[i] * 0.4 + (Q[i - 1] + Q[i + 1]) * 0.3
-	var from := 0
-	var side := PackedVector3Array(); side.resize(m)
-	var lit := PackedFloat32Array(); lit.resize(m)
-	for i in m:
-		var p: Dictionary = pts[i]
-		if p.z0: from = i
-		var s := (P[mini(m - 1, i + 1)] - P[maxi(0, i - 1)]).cross(cam - P[i])
-		var l := s.length()
-		if l < 1e-6: l = 1.0
-		var f := clampf(1.0 - (now - p.at) / life, 0.0, 1.0)
-		var head := minf(1.0, (m - 1 - i) * 0.34 + 0.3)   # the newest end tapers into the tip itself
-		var tail := minf(1.0, (i - from) / 12.0)
-		side[i] = s * (0.0 if p.z0 else 2.7 * w * pow(f, 0.55) * head * (0.15 + 0.85 * tail) / l)
-		lit[i] = 1.4 * f * f * tail
-	for sd: float in [1.0, -1.0]:   # brightest along its middle, nothing at its rims: light, not a painted band
-		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for i in m:
-			_im.surface_set_color(Color(col.r * lit[i], col.g * lit[i], col.b * lit[i], 1.0)); _im.surface_add_vertex(P[i])
-			_im.surface_set_color(Color(0, 0, 0, 1)); _im.surface_add_vertex(P[i] + side[i] * sd)
-		_im.surface_end()
+	for i in range(_on.size() - 1, -1, -1):
+		var S: Dictionary = _on[i]; var age: float = now - S.at
+		if age > 0.05: S.done = true
+		if age >= S.life or age < -1.0: _drop(i); continue
+		if S.P.size() < 3: continue
+		var b: CapBlade = S.blade
+		if S.dirty:
+			S.dirty = false
+			var R := CapBlade.even(S.P, S.I, 2); R = CapBlade.unhook(R[0], R[1], R[2])
+			if float(R[2]) > SHORT: R = CapBlade.even(R[0], R[1], 4)
+			S.L = R[2]; b.path(R[0], R[1], S.L)
+		var L: float = S.L
+		if L < SHORT: b.visible = false; continue
+		b.visible = true
+		var f := clampf(age / S.life, 0.0, 1.0); var gone := L * smoothstep(0.12, 1.0, f); var left := L - gone
+		var m := b.mat
+		m.set_shader_parameter("open", Vector4(gone, L, minf(left * 0.62, 3.2), minf(left * (0.36 + 0.2 * minf(1.0, age / 0.1)), 2.2)))
+		m.set_shader_parameter("width", S.w * minf(1.0, left / 2.4)); m.set_shader_parameter("power", S.power * (1.0 - 0.45 * f))
+		m.set_shader_parameter("peel", S.peel * (0.7 + 0.9 * f) * smoothstep(1.6, 4.5, left))   # (no hairs on a short line: it looked like a feather)
+		m.set_shader_parameter("lead", clampf(1.0 - age / 0.12, 0.0, 1.0))

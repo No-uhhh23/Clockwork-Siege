@@ -614,6 +614,34 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
+## The blades' lines of light (Jan 1, Noah: "thinner (they are foggy and thick) ... no abrupt endings, only trail off to fine points ... soooo amazing")
+- One line = one `CapBlade` (scripts/captain/cap_blade.gd, shaders/fx/cap_blade.gdshader): 32 points, a white-hot razor edge in a rim of the form's colour (`CapSlash.LOOKS`), four
+  hairlines that leave it and come back. Everything about its shape is done in the shader, so a laid line costs a few uniforms a frame. Both ends always close to a needle
+  (`open` = from, to, and how long each end takes to close, in m along the path as it was laid: never past `len`, or the end is cut off blunt).
+- `CapTipLine` (the swing): one stroke a cut, only the strike itself; where the blade turns back a new stroke starts; stretches under 1.6 m are not drawn, and short ones carry no hairs (they looked like feathers). It hangs whole, then drains into its tip.
+- `CapWaves` (the cuts that fly out): the swing's longest clean sweep (`CapBlade.sweep_of`) flies out over the lie of the land, in one even fan (narrower the steeper the cut), and closes from both ends. `CapBlade.unhook` drops
+  what bends tighter than 0.8 m: a small hook flew out as a great "7". What is drawn is what cuts (`CapArt.update_waves`).
+- **Every** cut of the Storm Cleaver and the Heaven Splitters flies now. Before, a click that came before the strike's end + 0.03 s started the next cut and the slashes were never thrown.
+  `WAVE_FORM` weakens them for it: arms_power (one foe / crowd of 20) lv 30 188 / 872 -> 198 / 950, lv 40 379 / 1619 -> 375 / 1784.
+- The dash's four lines of speed are strokes too (`Captain.speed_lines`), no longer dashes; the cut through each foe he dashed past ends in points.
+- Lines lie at least 0.3 m over the ground and are drawn 0.9 m nearer for the depth test only: grass chopped them into dashes.
+- Film: `tests/blade_film.gd` (`--dash` = the held dash). Test: `tests/blade_lines_test.gd` (`-- 4` = one form). In both, set the sword's level in Save and `Arms.sync()`, or the form falls back.
+
+## The hammer's blows and its rocket engines (Jan 1, Noah: "4 mini rocket engines ... whenever it swings", "make the swing to kick animation cooler")
+
+- `scripts/captain/cap_ham.gd` (CapHam): key poses baked by `CapAxe.make(.., "hammer")`, a chain of three: sweep, gyre (a full turn that ends with the hammer
+  overhead), fall (a leaping slam), then the vault (`hamKick`, `CapHam.vault`): a front somersault over the planted hammer, both boots into the foe, and the
+  hammer torn out behind him straight into `sweepR`. `KV` = the body's keys; BOOTS, TEAR, VAULT = its times. The old hsweep/hback/hfall in moves.json are
+  only the reach and the line's identity now. While the head is planted (`P.bdW`) the rig's keep-out push leaves the hammer alone.
+- `gr` in CapPose = the right hand slid up the haft. A full turn (`turn`) keeps his first way of travel (`A.way`).
+- `scripts/captain/ham_jets.gd` (HamJets) + `shaders/fx/ham_jet.gdshader`: the plumes of the Great Warhammer (`hammer4`, the only one with nozzles). Gas is laid in
+  the world between frames, so the four plumes sweep behind the head. `CapArt._throttle` says how hard they burn in each act (also the charged leap and the
+  plunge); sound `capJet`, synthesised. About 0.5 ms a frame at full burn on a cloud CPU, nothing when out. A co-op friend does not see them yet.
+- The big dust cloud of the slam hid the kick: now `_dust_out`, low and outward. Rings of hammer4 are fire-coloured.
+- Damage a second against the old chain (arms_power --lines=hammer; one / crowd): lv 0 27/163 -> 25/173, lv 20 87/596 -> 84/612, lv 30 134/1107 -> 137/1106,
+  lv 48 324/3328 -> 352/3002. `plain_hit` in cap_arms.gd must equal the sweep's dmg.
+- Checks: `tests/ham_test.gd`; films `tests/ham_film.gd` (test ground), `tests/ham_battle_film.gd` (real battle, vulkan).
+
 ## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
 - **Flat (Jan 1, 2027, Noah: "curved and flat against the ground, not up and curved like a rainbow. It should glide across the ground").** The crescent lies half a metre over
   the field, bow forward, horns swept back (`SAG` 0.82 of half its width), its sheet deep (up to ~6 m) so it reads from the low play camera; 9 x 4 points of the field's height bend
@@ -1199,6 +1227,24 @@ mark / death when it is born and nothing per frame (Chromebook first).
   main thread waits on it: it deadlocks. Frac reads boss/foe meshes on the main thread and only cuts on workers.
 - tests/look_shot.gd takes `--nograss` (hides the meadow) for look comparisons. castle_test's stub-vs-real castle check is random
   (rerun before blaming).
+
+## How foes go down (thread "Make enemy deaths look natural", Jan 1, 2027)
+
+Noah: "I dont like the animation where things crunch in half ... They should just fall to the ground (their legs give out underneath them), and do the
+breakapart animation ... no falling over 90* unless you are tall and not wide ... make sure that they cant fall through the ground of the map."
+- V6.2's falls (STY: topple, tuck, curl, splay, slump ...; small foes' "last moments") squashed the lower third of the body, folded snakes double and
+  tipped spiders on their side. All gone; their numbers in data/fx_consts.json (STY, pool, styleOf, styleT, curl, vars, varW, flat, giant) are unused.
+- **Now** `Frac.plan(e, dx, dz)` settles each death once: 1 "sink" (legs slide out from their own hips, the body drops on its belly; small side wheels
+  break off their axles and lie flat), 2 "over" (knees buckle or it kneels, then it tips like a tree, pushed by the blow, exactly as far as the ground
+  under it; never over a bridge's rail or a cliff: `_holds` tries the other ways, else it sinks), 3 flyers lose their lift. Then the old break-apart where it lies. A blast still bursts about a third of its small victims at once; the
+  captain's blades still cut small foes through.
+- Who may fall over is a list, OVER in `scripts/render/frac_fall.gd`: uma, tinder, stalker, kirin, marauder, golem, ushi (the bell), and the bosses
+  kagebo, kagutsu, karasu, mukuro, raijin, mannendokei, tekkosen, wanyudo (on its side). Everyone else sinks. That script measures each kind
+  (hips, belly, edges) from its baked pieces into `data/frac_fall.json`: **run it after frac_bake.gd** or for a new kind.
+- The pose is `frPose` in shaders/fx/ks_frac.gdshader (10 texels a death now): the body is solid; any limb whose end would go into the ground turns up
+  at its own joint. Every corner of a body still whole is kept above World.H (`ks_height`; water and bridge decks as a height from the CPU), and pieces
+  land on the ground where they are, not on a guessed slope.
+- Look: `tests/death_film.gd -- --ids=ne,golem,nio [--spot=steep|bridge|water] [--way=0|1|2]`, a row per kind, a column per moment.
 
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
@@ -2109,6 +2155,10 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - Not changed: shots, grass, foes and troops still use the plain round `World.rock_solids`.
 - Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
   automaton; now 0.06 m at most.
+
+## Foes at sharp bends (Jan 1, 2027)
+- A foe beside the middle of its road swung round a sharp bend up to 5 m for a metre of road (a boar in realm 12: 1.8 m in one step); 24 of 205 roads in realms 2, 4, 5, 8, 10, 12 had such a bend.
+  `GamePath._ease` spreads the turn of the direction over about 6 m; the road's middle, its length and both ends stay. Worst now 2.4. Test: `tests/road_bend_test.gd`.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,

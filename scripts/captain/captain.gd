@@ -387,6 +387,8 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 	parent.add_child(art.wave_mesh)
 	tip_line = CapTipLine.new(); parent.add_child(tip_line)
 	tip_line_l = CapTipLine.new(); parent.add_child(tip_line_l)
+	speed_lines = CapTipLine.new(); parent.add_child(speed_lines)
+	speed_lines.form = -1; speed_lines.life = 0.26; speed_lines.w = 0.02; speed_lines.power = 0.6; speed_lines.peel = 0.0
 	rocks = CapRocks.new(self); parent.add_child(rocks)
 	refresh_stats()
 	hp = hp_max
@@ -416,15 +418,16 @@ func despawn() -> void:
 	if rig and rig.root: rig.root.queue_free()
 	if trail: trail.queue_free()
 	if trail_l: trail_l.queue_free()
-	for n_ in [tip_line, tip_line_l, rocks]:
+	for n_ in [tip_line, tip_line_l, speed_lines, rocks]:
 		if n_ and is_instance_valid(n_): n_.queue_free()
-	tip_line = null; tip_line_l = null; rocks = null
+	tip_line = null; tip_line_l = null; speed_lines = null; rocks = null
 	if block: block.release_all()
 	if throws and throws.held and is_instance_valid(throws.held): throws.held.queue_free()
 	if throws: throws.held = null
 	if art:
-		art.catch_axes(true); art.waves.clear(); art.clear_slashes(); art.fis.clear()
+		art.catch_axes(true); art.clear_waves(); art.clear_slashes(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
+		if art.jets: art.jets.queue_free(); art.jets = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	if gunfx: gunfx.clear()
 	if shadow: shadow._hide()
@@ -696,6 +699,7 @@ var beat_t := 0.0
 var perfect_t := 0.0
 var tip_line: CapTipLine     # batch 36: the katana tip's white line (and the left katana's)
 var tip_line_l: CapTipLine
+var speed_lines: CapTipLine  # the dash's lines of speed
 var rocks: CapRocks          # batch 46: the hammer's rock spikes and ground cracks
 var block: CapBlock   # foes pinned on him strike in telegraphed blows (V6.2 Captain.block / updateBlock)
 var blow = null   # batch 47: the blow in progress (FX.ram_death reads it when it kills): {src, dx, dz, pw, cut}
@@ -1049,8 +1053,8 @@ func step(dt: float, real_dt: float) -> void:
 	gunfx.update(dt, real_dt)
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t); trail_l.update(sim_t)
-	var cam_p := _cam_pos()
-	if tip_line: tip_line.update(sim_t, cam_p); tip_line_l.update(sim_t, cam_p)
+	art.ham_burn(dt, _cam_pos())
+	if tip_line: tip_line.update(sim_t); tip_line_l.update(sim_t); speed_lines.update(sim_t)
 	if rocks: rocks.update(dt)
 	if ctl or chase: update_camera(real_dt)
 	if ctl: CapSnd.watch(self)
@@ -1282,7 +1286,7 @@ func start_pilot_move(id: String, aim_yaw = null) -> void:
 	if M.get("turn"): fx(&"steam", [x, y + 3.0, z, 3])
 	else: fx(&"ring", [x, y + 0.2, z, 3, [3, 2, 1], 0.35])
 
-func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
+func start_cut(player: bool, aim_yaw = null, fin := false, torn := false) -> void:   # torn: out of the hammer's vault (CapHam)
 	var set_ := move_set()
 	if combo_t <= 0.0 and (act == null or act.kind != "cut"): combo_n = 0
 	# the axes' own chains (CapAxe); batch 47/48: the twin katanas write each cut on the spot
@@ -1314,9 +1318,10 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 		M = set_[3] if fin else CapMoves.flurry_next(idx == 0, low)
 		combo_n = 0 if fin else idx + 1
 	else:
-		idx = combo_n % set_.size()
-		M = set_[idx]
+		idx = combo_n % (3 if set_ == CapMoves.MOVES.hammer else set_.size())
+		M = CapHam.next(idx, torn) if set_ == CapMoves.MOVES.hammer else set_[idx]
 		combo_n = idx + 1
+		if player and M.has("heave"): snd("capHeave", { possessed = true, x = x, z = z, gainK = 0.55 * float(M.heave) })
 	if tgt != null: yaw = ang_approach(aim_yaw if aim_yaw != null else yaw, atan2(tgt.x - x, tgt.z - z), 1.4 if player else 3.2)
 	elif aim_yaw != null: yaw = aim_yaw
 	var stp: float = M.step * 0.45
@@ -1474,7 +1479,7 @@ func iai_pop(A: Dictionary) -> void:
 		var ey: float = e.y + float(ev(ev(e, "def"), "center", 0.6)) * float(ev(e, "scale", 1.0))
 		var r: float = float(ev(ev(e, "def"), "rad", 1.0)) * float(ev(e, "scale", 1.0)) + 0.6
 		# a long white cut through the body, tilted like the draw
-		fxa(&"rib", [[e.x - dz * r, ey + 0.35, e.z + dx * r, e.x, ey, e.z, e.x + dz * r, ey - 0.35, e.z - dx * r], 0.055, [2.8, 2.6, 2.3], 0.2, true])
+		fxa(&"rib", [[e.x - dz * r, ey + 0.35, e.z + dx * r, e.x, ey, e.z, e.x + dz * r, ey - 0.35, e.z - dx * r], 0.055, [2.8, 2.6, 2.3], 0.2, 2])
 		fx(&"ink_splat", [e.x, ey, e.z, -dz, dx, clampf(0.8 + r * 0.4, 0.8, 2.6)])
 		if not ev(e, "alive", true): on_cut(e)
 	if n: snd("capIaiCut", { possessed = true, x = x, z = z })
@@ -1567,7 +1572,7 @@ func update_act(dt: float) -> void:
 			if M.get("turn", 0.0) and A.t > M.hitT0 and t_prev < M.hitT1:
 				var a0 := clampf(t_prev, M.hitT0, M.hitT1)
 				var a1 := clampf(A.t, M.hitT0, M.hitT1)
-				if M.id == "axe": yaw += float(M.turn) * (CapMoves.e_io((a1 - M.hitT0) / (M.hitT1 - M.hitT0)) - CapMoves.e_io((a0 - M.hitT0) / (M.hitT1 - M.hitT0)))   # the weight gathers speed
+				if M.has("soft"): yaw += float(M.turn) * (CapMoves.e_io((a1 - M.hitT0) / (M.hitT1 - M.hitT0)) - CapMoves.e_io((a0 - M.hitT0) / (M.hitT1 - M.hitT0)))   # the weight gathers speed
 				else: yaw += float(M.turn) * (a1 - a0) / (M.hitT1 - M.hitT0)
 				if pilot != null:
 					if randf() < 0.5: fx(&"steam", [x, y + 2.5, z, 1])
@@ -1577,6 +1582,9 @@ func update_act(dt: float) -> void:
 				var k0 := CapMoves.e_io(sat(t_prev / M.strikeEnd))
 				var k1 := CapMoves.e_io(sat(A.t / M.strikeEnd))
 				var d: float = (k1 - k0) * A.step
+				if M.id == "hammer" and M.get("turn", 0.0):   # the gyre carries him the way he set out, not the way he faces as he spins
+					if not A.has("way"): A.way = yaw
+					fx = sin(A.way); fz = cos(A.way)
 				x += fx * d; z += fz * d
 			if A.tgt != null and ev(A.tgt, "alive", true) and A.t < M.hitT0:
 				yaw = ang_approach(yaw, atan2(A.tgt.x - x, A.tgt.z - z), dt * 6.0)
@@ -1587,14 +1595,13 @@ func update_act(dt: float) -> void:
 			if A.t > M.hitT0 - 0.005 and t_prev < M.hitT1:
 				sweep(A, maxf(t_prev, M.hitT0 - 0.005), minf(A.t, M.hitT1))
 			if cmd != null and pilot == null and not A.get("autoHit", false) and A.t >= M.hitT0: A.autoHit = true; automaton_strike(A)
-			if A.t > (M.hitT0 - 0.02 if M.id == "axe" else M.a * 0.5) and t_prev < (M.hitT1 + 0.05 if M.id == "axe" else M.strikeEnd + 0.05):
+			if A.t > (M.hitT0 - 0.02 if M.has("soft") else M.a * 0.5) and t_prev < (M.hitT1 + 0.05 if M.has("soft") else M.strikeEnd + 0.05):
 				trail_samples(A, t_prev, A.t)
-			if not A.echoed and A.t >= M.hitT1 + 0.03:
-				A.echoed = true; art.echo(A)   # the katana's white slashes fly out
+			if not A.echoed and A.t >= M.hitT1 + 0.03: art.echo(A)   # the katana's white slashes fly out
 			if M.get("hopUp") and not A.get("hopped", false) and A.t >= M.a * 0.6 and not air:
 				A.hopped = true; vy = float(M.hopUp); air = true
 			if M.get("slam") and not A.quaked and A.t >= M.hitT1:
-				A.quaked = true; art.ham_slam(0, 1.5)
+				A.quaked = true; art.ham_slam(0, 2.0)
 			if M.get("quake") and not A.quaked:
 				var qa: int = int(M.quake.at)
 				if A.t >= M.segT[qa] + M.segs[qa].d:
@@ -1605,6 +1612,7 @@ func update_act(dt: float) -> void:
 				art.start_kick(A); return
 			var chain_at: float = M.strikeEnd + M.r * (0.3 if M.id == "axe" else 0.6) if A.last else M.strikeEnd
 			if buf and A.t >= chain_at:
+				if not A.echoed and A.has("tipP"): art.echo(A)   # (the next click cuts this one short: until Jan 1 its slashes never flew)
 				start_cut(A.player, cam_yaw if ctl else null); return
 			if A.flN >= CapMoves.FLURRY.minFin and not buf and A.t >= M.strikeEnd + CapMoves.FLURRY.grace:
 				start_cut(A.player, cam_yaw if ctl else null, true); return
@@ -1626,7 +1634,7 @@ func update_act(dt: float) -> void:
 			if not ctl or not inp.atk or A.t > 3.0: release_iai(A)
 		"iaiDash":
 			var k := CapMoves.ease_k(CapMoves.Ez.OUT, sat(A.t / A.dur))
-			var d2: float = (k - A.last) * A.dist
+			var d2: float = (k - A.last) * A.dist; var k_was: float = A.last
 			A.last = k
 			var o := Vector2(x, z)
 			x += fx * d2; z += fz * d2
@@ -1638,8 +1646,11 @@ func update_act(dt: float) -> void:
 				if h.d < rr: A.victims[e] = true)
 			var rx := cos(yaw)
 			var rz := -sin(yaw)
-			for sh in [[-0.5, 0.7], [0.42, 1.25], [-0.2, 1.9], [0.6, 2.3]]:   # batch 47: lines of speed
-				fxa(&"rib", [[o.x + rx * sh[0], y + sh[1], o.y + rz * sh[0], x + rx * sh[0], y + sh[1], z + rz * sh[0]], 0.022, [0.75, 0.78, 0.85], 0.16, true])
+			if speed_lines:   # batch 47: lines of speed, each one long stroke to a point at both ends
+				for i in 4:
+					var sh: Vector2 = [Vector2(-0.5, 0.7), Vector2(0.42, 1.25), Vector2(-0.2, 1.9), Vector2(0.6, 2.3)][i]
+					if k_was <= 0.0: speed_lines.push(Vector3(o.x + rx * sh.x, _from.y + sh.y, o.y + rz * sh.x), sim_t - dt, Vector3.ZERO, i)
+					for q: float in [0.34, 0.67, 1.0]: speed_lines.push(Vector3(lerpf(o.x, x, q) + rx * sh.x, lerpf(_from.y, y, q) + sh.y, lerpf(o.y, z, q) + rz * sh.x), sim_t, Vector3.ZERO, i)
 			trail_samples(A, t_prev, A.t)
 			if A.t >= A.dur: A.kind = "iaiZan"
 		"iaiZan":
@@ -1693,23 +1704,12 @@ func sample_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 			return out.lerp_from(_base, A.pose, CapMoves.e_io(env))
 	return out.copy_from(_base)
 
-## over the hammer: knees up, both feet drive out, he lands low; the hammer's head stays where it bit and the haft swings over with his hand
+## head over heels across the planted hammer and out of it with both boots (CapHam.vault): its head stays where it bit
 func _kick_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
-	var C := CapMoves.CP
-	var k := sat(t / A.dur)
-	if k < 0.34: out.lerp_from(_start, C.hVault, CapMoves.e_io(k / 0.34))
-	elif k < 0.5: out.lerp_from(C.hVault, C.hKick, CapMoves.ease_k(CapMoves.Ez.IN, (k - 0.34) / 0.16))
-	elif k < 0.66: out.copy_from(C.hKick)
-	else: out.lerp_from(C.hKick, C.hLand, CapMoves.e_io((k - 0.66) / 0.34))
 	var Sc := S()
 	var c := cos(yaw); var s := sin(yaw)
 	var dx: float = A.hx - x; var dz: float = A.hz - z
-	var b := Vector3((dx * c - dz * s) / Sc - out.h.x, (A.hy - y) / Sc - out.h.y, (dx * s + dz * c) / Sc - out.h.z).normalized()
-	var q := CapPose.quat(b, Vector3(0.2, 0.5, 0.8 if b.z > 0.0 else -0.8))
-	out.q = (_start.q.slerp(q, CapMoves.e_io(k / 0.12)) if k < 0.12 else q)
-	if k > 0.74: out.q = out.q.slerp(C.hLand.q, CapMoves.e_io((k - 0.74) / 0.26))
-	out.bdW = 1.0
-	return out
+	return CapHam.vault(_start, t, Vector3((dx * c - dz * s) / Sc, (A.hy - y) / Sc, (dx * s + dz * c) / Sc), float(rig.w.get("tip", 1.0)) - 0.2, Sc, out)
 
 func spd_mul() -> float:
 	return (1.0 + (stage - 1) * 0.012) * float(art.melee_k().get("rate", 1.0)) * art.fury_rate()
@@ -1747,37 +1747,53 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 	var TL: CapTipLine = tip_line if kk >= 0.0 else null
 	var heavy: bool = A.kind == "cut" and M.get("heavy", 0)
 	if TL:
-		TL.life = 0.3 + 0.26 * kk + (0.06 if heavy else 0.0); TL.w = (0.024 + 0.03 * kk) * (1.25 if heavy else 1.0)
-		var br := 1.0 + 0.8 * kk
-		TL.col = Color(1.22 * br, 1.25 * br, 1.36 * br)
-		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.col = TL.col
-	var axe: bool = A.kind == "cut" and M.id == "axe"
-	if axe: n = maxi(n, 10); art.axe_trail()
+		TL.life = 0.32 + 0.2 * kk + (0.06 if heavy else 0.0); TL.w = (0.05 + 0.032 * kk) * (1.2 if heavy else 1.0)
+		TL.form = clampi(arms.stage_idx("blade"), 0, 4); TL.peel = 0.15 + 0.4 * kk
+		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.form = TL.form; tip_line_l.peel = TL.peel
+	var axe: bool = A.kind == "cut" and M.has("soft")   # (the axes and the hammer: a broad smear)
+	if axe:
+		n = maxi(n, 10)
+		if M.id == "hammer": art.ham_trail()
+		else: art.axe_trail()
 	var way := _from - Vector3(x, y, z)
 	if sim_t - _tr_t < 0.07: way.y = _tr_y - y
 	_tr_y = y; _tr_t = sim_t
 	if way.length_squared() > 16.0: way = Vector3.ZERO
+	var y1 := yaw; var round_: bool = axe and M.get("turn", 0.0) != 0.0
 	for i in range(1, n + 1):
 		var t := t0 + (t1 - t0) * i / n
+		if round_: yaw = y1 + _turn_back(M, t, t1)
 		var bt := blade_at(A, t); var off := way * (1.0 - float(i) / n); bt[0] += off; bt[1] += off
 		var k := -0.35 if axe else (0.62 if rig.w.get("pole", false) else 0.5)
 		var at := sim_t - (t1 - t) / sp
 		var sk := smoothstep(M.hitT0 - 0.02, M.hitT0 + 0.035, t) * (1.0 - smoothstep(M.hitT1 - 0.03, M.hitT1 + 0.05, t)) if axe else 1.0
-		trail.push(bt[0].lerp(bt[1], k), bt[1], at, sk)
+		if TL == null: trail.push(bt[0].lerp(bt[1], k), bt[1], at, sk)   # (the line and its hairs are the whole of a fine katana's trail: no grey smear behind them)
 		if axe and rig.weaponL and trail_l:
 			var bl := blade_at(A, t, true); bl[0] += off; bl[1] += off; trail_l.push(bl[0].lerp(bl[1], k), bl[1], at, sk)
 		if TL:
-			TL.push(bt[1], at)
-			if rig.weaponL: tip_line_l.push(blade_at(A, t, true)[1] + off, at)
+			# a cut's line is the stroke itself, one clean arc: not the blade being brought round for it
+			if A.kind != "cut" or t >= M.hitT0 - 0.02:
+				TL.push(_over_ground(bt[1]), at, (bt[0] - bt[1]).normalized(), A.M)
+				if rig.weaponL: var b2 := blade_at(A, t, true); tip_line_l.push(_over_ground(b2[1] + off), at, (b2[0] - b2[1]).normalized(), A.M)
 		if A.kind == "cut" and t >= M.hitT0 - 0.04 and t <= M.hitT1 + 0.03:   # the arc the echoes are cut from
 			if not A.has("tipP"): A.tipP = []
 			A.tipP.append(bt[1])
 			if rig.weaponL and rig.w.get("twinKat", false):
 				if not A.has("tipPL"): A.tipPL = []
 				A.tipPL.append(blade_at(A, t, true)[1] + off)
+	yaw = y1
+
+## how far short of t1's his turn still is at time t of a blow that spins him: the path of the blade between two frames runs round with him
+func _turn_back(M: Dictionary, t: float, t1: float) -> float:
+	var w: float = M.hitT1 - M.hitT0
+	return float(M.turn) * (CapMoves.e_io(sat((t - M.hitT0) / w)) - CapMoves.e_io(sat((t1 - M.hitT0) / w)))
+
+## where a long blade dips into the field its line skims over the grass: run into the ground it was cut off short
+func _over_ground(p: Vector3) -> Vector3: return Vector3(p.x, maxf(p.y, ground_y(p.x, p.z) + 0.3), p.z)
 
 func sweep(A: Dictionary, t0: float, t1: float) -> void:
 	var M: Dictionary = A.M
+	var y1 := yaw; var round_: bool = M.has("soft") and M.get("turn", 0.0) != 0.0
 	if M.get("multi"):   # a move with several strikes in it may cut the same foe again
 		if not A.has("mult"): A.mult = {}
 		for si in M.multi:
@@ -1791,7 +1807,10 @@ func sweep(A: Dictionary, t0: float, t1: float) -> void:
 	for side in sides:
 		var pt = null
 		for i in n + 1:
-			var bt := blade_at(A, t0 + (t1 - t0) * i / n, side == 1)
+			var t := t0 + (t1 - t0) * i / n
+			if round_: yaw = y1 + _turn_back(M, t, t1)
+			var bt := blade_at(A, t, side == 1)
+			yaw = y1
 			if pt != null: cut_test(A, bt[0], bt[1], pt, side == 1)
 			pt = bt[1]
 
