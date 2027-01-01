@@ -6,6 +6,7 @@ uniform vec3 c_low = vec3(0.1, 0.16, 0.08);
 uniform vec3 c_high = vec3(0.3, 0.3, 0.33);
 uniform vec3 c_cap = vec3(0.9, 0.94, 1.0);
 uniform vec3 cap = vec3(0.6, 0.12, 0.34);  // where the snow (or ash) begins, how ragged, how flat a place must be to hold it
+uniform float storm = 0.0;                 // bad weather: they stand behind rain or driving snow
 uniform vec3 haze = vec3(0.4, 0.6, 0.8);   // the air between
 uniform vec2 air = vec2(0.45, 0.35);       // how much of it lies over everything; how much more over the feet
 uniform vec3 sun_col = vec3(1.0, 0.95, 0.85);
@@ -31,7 +32,7 @@ void fragment() {
 	float l = clamp(dot(n, normalize(sun_dir)) * 1.15 + 0.1, 0.0, 1.0);
 	c *= (sun_col * l * 1.35 + mix(haze, vec3(0.5), 0.4) * 0.55 + amb * (0.35 + 0.65 * exp(-max(v_w.y, 0.0) * 0.012))) * mix(0.45, 1.0, COLOR.r);
 	float mist = clamp(air.x * smoothstep(300.0, 2600.0, dist) + air.y * exp(-max(v_w.y, 0.0) * 0.011), 0.0, 0.96);
-	c = mix(c, haze, mist);
+	c = mix(c, haze, mix(mist, 1.0, storm));
 	if (COLOR.g > 0.01) {
 		vec4 f = texture(land_far, vec2((v_w.x + v_w.z) * 0.022, (v_w.y + TIME * 1.4) * 0.006)); float hot = COLOR.g * smoothstep(0.85, 0.3, f.g + (1.0 - COLOR.g) * 0.4);
 		c += vec3(0.5, 0.09, 0.012) * COLOR.g;

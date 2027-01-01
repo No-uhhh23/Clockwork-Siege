@@ -158,9 +158,9 @@ func show(h: float) -> void:
 	_sky.set_shader_parameter("c_sun", V.call("sun") * dim * (1.0 if W.region.base == "ash" else lerpf(1.0, 0.3, night))); _sky.set_shader_parameter("sun_dir", dir); _sky.set_shader_parameter("c_moon", V.call("moon"))
 	_sky.set_shader_parameter("mid_k", lerpf(a.mid_k, b.mid_k, k)); _sky.set_shader_parameter("night", night); _sky.set_shader_parameter("ember", 1.0 if W.region.base == "ash" else 0.0)
 	_sky.set_shader_parameter("cloud_lit", V.call("lit")); _sky.set_shader_parameter("cloud_dark", V.call("dark"))
-	_sky.set_shader_parameter("weather", Vector4(_wx.x, lerpf(_wx.y, 0.05, gloom), _wx.z, _wx.w)); _sky.set_shader_parameter("closed", minf(1.0, gloom * (1.8 if W.region.base == "ash" else 1.0))); _sky.set_shader_parameter("veil", lerpf(_veil, 1.0, gloom))
+	_sky.set_shader_parameter("weather", Vector4(_wx.x, lerpf(_wx.y, 0.05, gloom), _wx.z, _wx.w)); _sky.set_shader_parameter("closed", minf(1.0, gloom * (1.8 if W.region.base == "ash" else 1.0))); _sky.set_shader_parameter("murk", gloom * 0.95 if W.region.base == "winter" else 0.0); _sky.set_shader_parameter("veil", lerpf(_veil, 1.0, gloom))
 	var fog: Vector3 = V.call("fog"); _env.fog_light_color = _srgb(fog); var snow: bool = W.region.base == "winter"
-	var near: float = _air.x * (1.0 - gloom * (0.97 if snow else 0.6)); var far: float = _air.y * (1.0 - gloom * (0.90 if snow else 0.62)); W.air(fog, near, far, lerpf(0.62, 0.86, gloom)); _env.fog_depth_begin = near; _env.fog_depth_end = far
+	var near: float = _air.x * (1.0 - gloom * (0.97 if snow else 0.6)); var far: float = _air.y * (1.0 - gloom * (0.92 if snow else 0.62)); W.air(fog, near, far, lerpf(0.62, 0.86, gloom)); _env.fog_depth_begin = near; _env.fog_depth_end = far
 	var light: Vector3 = V.call("light"); var i: float = lerpf(a.i, b.i, k) * dim * (1.0 - 0.5 * gloom) * (1.0 + spark * 0.9)
 	var low := maxf(el, minf(SUN_LOW, _keys[0].own_el))
 	W.sun.light_color = _srgb(light); W.sun.light_energy = i; W.sun.look_at_from_position(_dir(az, low) * 160.0, Vector3.ZERO)
@@ -168,7 +168,7 @@ func show(h: float) -> void:
 	if _hills: _hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if low > _keys[0].own_el - 0.02 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	CastleView.lamps = lerpf(a.lamps, b.lamps, k); W.flora_mat.set_shader_parameter("dusk", CastleView.lamps); CastleView.lamp(W.region.base)
 	for m in W.get_tree().get_nodes_in_group(&"hearth_smoke"): m.material_override.set_shader_parameter(&"day", light.lerp(Vector3.ONE, 0.4) * clampf(i / float(W.region.light.sunI), 0.25, 1.0))
-	for r: ShaderMaterial in _ridges: r.set_shader_parameter("haze", fog.lerp(V.call("hor"), 0.3)); r.set_shader_parameter("sun_dir", dir); r.set_shader_parameter("sun_col", light * i / float(W.region.light.sunI) * (0.45 if W.region.base == "ash" else 1.0))
+	for r: ShaderMaterial in _ridges: r.set_shader_parameter("haze", fog.lerp(V.call("hor"), 0.3)); r.set_shader_parameter("storm", gloom * (0.8 if snow else 0.4)); r.set_shader_parameter("sun_dir", dir); r.set_shader_parameter("sun_col", light * i / float(W.region.light.sunI) * (0.45 if W.region.base == "ash" else 1.0))
 	var dull: float = gloom * (0.06 if W.region.base in ["ash", "winter"] else 0.18)   # how much darker the shade gets
 	var fill := lerpf(a.fill, b.fill, k); var hk: float = float(W.region.light.hemiI) * fill; var own: Vector3 = KsLook.DARK_FILL if W.region.base == "ash" else Vector3.ZERO
 	for q in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % q, (KsLook.sh_realm[q] + (a.sh[q] as Vector3).lerp(b.sh[q], k)) * (1.0 - dull + 0.35 * spark))
