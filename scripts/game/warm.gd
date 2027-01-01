@@ -154,6 +154,10 @@ func _draw_slash() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or DisplayServer.get_name() == "headless": return
 	var S: Node3D = CapArms.Slash.new(); cam.add_child(S); _shown.append(S)
+	var J := HamJets.new(); cam.add_child(J); _shown.append(J)   # the Great Warhammer's engines
+	var W := cam.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(0, -0.4, -4.0))
+	J.power = 1.0
+	for i in 2: J.update(W, 1.0, i / 60.0, 1.0 / 60.0, cam.global_position)
 
 ## the villagers who fetch him when he falls (CapRescue): their stage is built behind the load and drawn once, so his fall is no long frame
 func _draw_crew() -> void:

@@ -614,6 +614,21 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
+## The hammer's blows and its rocket engines (Jan 1, Noah: "4 mini rocket engines ... whenever it swings", "make the swing to kick animation cooler")
+
+- `scripts/captain/cap_ham.gd` (CapHam): key poses baked by `CapAxe.make(.., "hammer")`, a chain of three: sweep, gyre (a full turn that ends with the hammer
+  overhead), fall (a leaping slam), then the vault (`hamKick`, `CapHam.vault`): a front somersault over the planted hammer, both boots into the foe, and the
+  hammer torn out behind him straight into `sweepR`. `KV` = the body's keys; BOOTS, TEAR, VAULT = its times. The old hsweep/hback/hfall in moves.json are
+  only the reach and the line's identity now. While the head is planted (`P.bdW`) the rig's keep-out push leaves the hammer alone.
+- `gr` in CapPose = the right hand slid up the haft. A full turn (`turn`) keeps his first way of travel (`A.way`).
+- `scripts/captain/ham_jets.gd` (HamJets) + `shaders/fx/ham_jet.gdshader`: the plumes of the Great Warhammer (`hammer4`, the only one with nozzles). Gas is laid in
+  the world between frames, so the four plumes sweep behind the head. `CapArt._throttle` says how hard they burn in each act (also the charged leap and the
+  plunge); sound `capJet`, synthesised. About 0.5 ms a frame at full burn on a cloud CPU, nothing when out. A co-op friend does not see them yet.
+- The big dust cloud of the slam hid the kick: now `_dust_out`, low and outward. Rings of hammer4 are fire-coloured.
+- Damage a second against the old chain (arms_power --lines=hammer; one / crowd): lv 0 27/163 -> 25/173, lv 20 87/596 -> 84/612, lv 30 134/1107 -> 137/1106,
+  lv 48 324/3328 -> 352/3002. `plain_hit` in cap_arms.gd must equal the sweep's dmg.
+- Checks: `tests/ham_test.gd`; films `tests/ham_film.gd` (test ground), `tests/ham_battle_film.gd` (real battle, vulkan).
+
 ## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
 - Hold and let go with the Wind Edge or later: `CapArms.swing_slash` throws a `CapSlash` (scripts/captain/cap_slash.gd, shaders/fx/cap_slash.gdshader), no longer
   a Combat shot with the flat white model. It flies, cuts and is drawn in one place, so what is seen is what is hit. Jade, gold, blue, crimson by form; Heaven Splitters throw two, crossed.

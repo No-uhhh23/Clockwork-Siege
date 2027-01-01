@@ -146,7 +146,7 @@ func plain_hit(C) -> Dictionary:
 		var MK: Dictionary = TWIN_KAT if main == "blade" and stage_idx() >= 4 else C.art.melee_k() if C.art else {}
 		var pair: bool = MK.has("twin")
 		var k: float = CapMoves.FLURRY.dmg
-		if main == "hammer": k = 1.4   # data/moves.json "hammer", hsweep
+		if main == "hammer": k = 1.75   # CapHam "sweep", its weakest
 		elif main == "axe": k = 0.88 if pair else 1.35   # CapAxe "onetwo" / "hew"
 		elif pair: k *= minf(CapDual.TWIN.solo, CapDual.TWIN.both)
 		if pair: k *= minf(1.0, float(MK.twin))   # the left one is the lighter, and now and then lands first
