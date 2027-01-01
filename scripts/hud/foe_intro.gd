@@ -28,6 +28,8 @@ var boss_types := {}
 var boss_seen := {}
 var cards: VBoxContainer
 var big: VBoxContainer
+var hint: Label              # a titan's entrance: "Click to skip", small, from SKIP_AT on
+const SKIP_AT := 2.0
 var bars: Array[ColorRect] = []
 var _frozen: Array = []
 var film: Node               # TitanFilm: a real boss comes up over a hill
@@ -276,7 +278,14 @@ func _title(e, d: Dictionary, id: String, boss: bool, wait := 0.0) -> void:
 			var wl := Kit.label(why, 22, Kit.GOLD2); wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(wl)
 		if d.get("lore"):
 			var l := Kit.rich("[center]%s[/center]" % d.lore, 17, Color("#fbf0dc")); l.custom_minimum_size.x = 720; big.add_child(l)
-	var sk := Kit.label("Click to skip", 12, Color("#e5d9c0")); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
+	var sk := Kit.label("Click to skip", 12, Color("#e5d9c0")); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if wait <= 0.0: big.add_child(sk)
+	else:
+		if is_instance_valid(hint): hint.queue_free()
+		hint = sk; sk.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(sk); Kit.on_world(sk, false)
+		sk.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); sk.grow_horizontal = Control.GROW_DIRECTION_BEGIN; sk.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		sk.offset_right = -28; sk.offset_bottom = -20; sk.modulate.a = 0.0
+		var ht := sk.create_tween(); ht.tween_interval(SKIP_AT); ht.tween_property(sk, "modulate:a", 0.8, 0.3)
 	add_child(big)
 	for c in big.get_children():
 		if c is Label or c is RichTextLabel: Kit.on_world(c, false)
@@ -300,6 +309,8 @@ func finish() -> void:
 	cur = null; gap_t = 1.4
 	if was.id == "find": _find_done(was)
 	film.finish()
+	if is_instance_valid(hint): hint.queue_free()
+	hint = null
 	_hold(false)
 	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "end_show")
 	if big:
@@ -330,8 +341,13 @@ func reset() -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if cur == null or not hold or cur.t <= 0.6: return
-	var skip: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or \
-		(ev is InputEventKey and ev.pressed and ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE])
+	var hit: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or \
+		(ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode in [KEY_SPACE, KEY_ENTER])
+	var skip: bool = hit or (ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE)
+	if hit and film.boss != null:   # he may still be swinging his sword: only a press after a pause counts, and none before "Click to skip" shows
+		var calm: bool = cur.t - float(cur.get("hit", -9.0)) > 0.5
+		cur.hit = cur.t
+		if cur.t < SKIP_AT or (not calm and cur.t < SKIP_AT + 1.5): skip = false; get_viewport().set_input_as_handled()
 	if skip:
 		finish(); get_viewport().set_input_as_handled()
 

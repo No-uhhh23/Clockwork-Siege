@@ -188,8 +188,8 @@ def _(i):   # the starved giant: an empty chest drawing itself up into one long 
 @titan("gasha", 3.8)
 def _(i):   # the bones: teeth chatter faster and faster, then the jaw drops open on a dry shriek
     teeth = mix(*[(clack(ru(0.62, 0.8)), 0.5 + 0.03 * k, 1.05 * (1 - (1 - k / 17) ** 1.7)) for k in range(17)])
-    x = throat([(CR + "scream_01", 0.62, 0, 1.0), (C2 + "monster_17", 0.6, 0, 0.8), (CR + "roar_02", 0.55, 0, 0.8)], 0.9, 155, 2.5, 31, 0.5)
-    return mix((teeth, 0.85), (bend(x, 1.1, 0.8), 1.0, 1.0), (floor_(2.0)[0], 0.3, 1.0), (rec(BF + "rock_breaking_01", 0.7), 0.35, 1.0))
+    x = lp(throat([(CR + "scream_01", 0.62, 0, 1.0), (C2 + "monster_17", 0.6, 0, 0.8), (CR + "roar_02", 0.55, 0, 0.8)], 0.9, 155, 2.5, 31, 0.5), 1300, 3)
+    return mix((lp(teeth, 2600), 0.95), (bend(x, 1.1, 0.8), 1.0, 1.0), (floor_(2.0)[0], 0.3, 1.0), (lp(rec(BF + "rock_breaking_01", 0.7), 1500), 0.35, 1.0))
 @titan("daidara", 4.0)
 def _(i):   # the mask on its long neck: a woman's wail that climbs too far and breaks in the throat
     a = bend(throat([("peacock-scream/peacockscream", 0.55, 0, 1.0), (C2 + "human_0%d" % (4 + i), 0.6, 0, 0.5), (CR + "hurt_05", 0.5, 0, 0.5)], 0.9, 262, 2.4, 0, 0, 2.2, 0.45, 0.25, 0.7), 0.6, 1.35)
@@ -203,6 +203,7 @@ def _(i):   # the shell beast: two short bellows like a battering ram, its plate
 def _(i):   # the serpent: a rattle winding up in its throat, then the strike
     r = mix(*[(clack(ru(1.0, 1.25)), 0.22 + 0.022 * k, 1.2 * (k / 30) ** 0.72) for k in range(30)])
     x = throat([(C2 + "monster_14", 0.5, 0, 1.0), (CR + "monster_01", 0.55, 0, 0.9), (CR + "roar_01", 0.5, 0, 0.8)], 0.85, 116, 2.4, 44, 0.6)
+    x = lp(x, 1500, 3); r = lp(r, 3500)
     return mix((r, 0.9), (bend(x, 0.75, 1.1), 1.1, 1.15), (floor_(2.0, 120, 50)[0], 0.35, 1.15))
 @titan("raijin", 4.2)
 def _(i):   # the drummer: he laughs, each laugh a blow on the great drum, and the last one splits the sky
@@ -240,6 +241,7 @@ def _(i):   # the rat engine: a giant rat's squeal over a boiler running up too 
 def _(i):   # the scorpion: plates clicking like a thousand knives, then one grating screech as the tail locks back
     cl = mix(*[(clack(ru(1.1, 1.7)), ru(0.25, 0.6), ru(0, 1.5)) for k in range(36)])
     x = throat([(C2 + "alien_09", 0.5, 0, 1.0), (CR + "roar_02", 0.6, 0, 0.9), ("small-dino-raspy-calls/small_dino_raspy_calls", 0.55, 1.0 + 2 * i, 0.8)], 0.8, 138, 2.3, 52, 0.6, 3.0)
+    x = lp(x, 1700, 3); cl = lp(cl, 3800)
     return mix((cl, 0.55), (x, 1.1, 1.0), (rec(K5 + "creak2", 0.36), 0.6, 0.5), (rec(MW + "metal_close_01", 0.5), 0.8, 1.0), (floor_(1.9)[0], 0.3, 1.0))
 @titan("wanyudo", 3.8)
 def _(i):   # the burning wheel: a man's scream turning round and round, coming nearer with every turn

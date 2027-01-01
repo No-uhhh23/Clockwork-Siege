@@ -61,8 +61,22 @@ func _init() -> void:
 	var mk := func(id: String) -> Foe: return E.spawn(id, B.paths[0], 50.0, 0.0, {"scale": 1.0})
 	var e1: Foe = mk.call("raijin"); await fr(100)
 	await wait.call()
-	await fr(50); var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; root.push_input(ev); await fr(3)
+	var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true
+	# still swinging his sword as it starts: five presses a second do not skip it, one after a pause does, and the titan stands there
+	var last := -1.0
+	while F.boss != null and F.t < 2.3:
+		if F.t - last > 0.2: last = F.t; root.push_input(ev.duplicate())
+		await fr(1)
+	ok(F.boss != null, "presses of a fight going on do not skip it")
+	while F.boss != null and F.t < 2.9: await fr(1)
+	root.push_input(ev); await fr(3)
 	ok(F.boss == null and not H.intro.hold and E.root3d.visible, "a click skips it")
+	ok(Bo.inst[e1.uid].root.visible, "the titan is there after the skip")
+	for at in [[0.8, KEY_ESCAPE], [2.05, KEY_SPACE]]:   # while it is still behind the hill
+		E.kill(e1); await fr(90); e1 = mk.call("raijin"); await fr(100); await wait.call()
+		while F.boss != null and F.t < at[0]: await fr(1)
+		var ky := InputEventKey.new(); ky.keycode = at[1]; ky.physical_keycode = at[1]; ky.pressed = true; root.push_input(ky); await fr(3)
+		ok(F.boss == null and Bo.inst[e1.uid].root.visible, "skipped at %.1f s it is there" % at[0])
 	# two at once: one after the other
 	E.kill(e1); await fr(90); var a: Foe = mk.call("gasha"); var b2: Foe = mk.call("nio"); var met := {}
 	for k in 1600:
