@@ -129,12 +129,10 @@ func update(real_dt: float) -> void:
 	var A := Nb.node("Arms")
 	if A and A.due != null and gap_t <= 0 and Nb.v("Battle", "active", false) and not Nb.v("Battle", "attract", false) and Nb.v("Battle", "state", "") == "between" \
 			and not get_tree().paused and UI.mode == "none" and not UI.get("pause_open") and not Nb.v("UI", "choice_open", false) and not Nb.v("Keep", "active", false):
-		if not on():
-			var f: Dictionary = A.due; A.due = null
-			if A.grant(f.id):
-				if f.main: A.set_main(f.id)
-				tip(f)
+		if not on(): _give(A)
+		elif _in_castle(): _wait_out = true   # (roofs, lanterns and guns all round him in there: it rises when he steps out)
 		elif start_find(): return
+	elif A and A.due != null and _wait_out and Nb.v("Battle", "state", "") == "wave": _give(A)   # he called the next wave from inside: it is his without the scene
 	if queue.is_empty() or gap_t > 0: return
 	if not on() or get_tree().paused or UI.mode != "none" or UI.get("pause_open"): return
 	if Nb.v("Battle", "state", "") in ["breach", "victory", "defeat"]: return
@@ -159,6 +157,18 @@ func update(real_dt: float) -> void:
 		if x != cam: card(x.e)
 	if cam != null: cam_at = real_t; start(cam.e)
 	else: cam_at = maxf(cam_at, real_t - float(FC.gap) + 15.0)   # cards just went up: no close-up for another 15 s either
+
+var _wait_out := false   # a find waits for him to leave the castle
+func _in_castle() -> bool:
+	var C := Nb.node("Captain")
+	return C != null and C.has_method("in_castle") and (C.in_castle() or C.alive() and C.get("mode") != "tower" and Vector2(C.x, C.z).length() < Castle.wall_r() + 0.2)
+
+## a find without its scene
+func _give(A: Node) -> void:
+	var f: Dictionary = A.due; A.due = null; _wait_out = false
+	if A.grant(f.id):
+		if f.main: A.set_main(f.id)
+		tip(f)
 
 func traits(d: Dictionary) -> Array:
 	var o := []
@@ -359,6 +369,7 @@ func start_find() -> bool:
 	var A := Nb.node("Arms")
 	var f: Variant = A.due if A else null
 	if A: A.due = null
+	_wait_out = false
 	if not (f is Dictionary) or A.has(f.id): return false
 	var C := Nb.node("Captain")
 	var foot: bool = C != null and C.has_method("alive") and C.alive() and C.get("mode") != "tower"

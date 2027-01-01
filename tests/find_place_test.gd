@@ -41,6 +41,19 @@ func _init() -> void:
 			if W.solids.cam_back(c.x, c.y + 0.9, c.z, d.x / l, d.y / l, l, (e.y - c.y - 0.9) / l) < l - 0.5: why += " hidden from the eye"
 			if why != "": bad += 1; print("BAD realm %d he %.1f %.1f: %s" % [realm, C.x, C.z, why])
 			H.intro.finish(); await fr(40)
+	# a find due while he is in the castle waits until he steps out; calls he the next wave from inside, it is his without the scene
+	var Ba := root.get_node("Battle"); var U := root.get_node("UI")
+	S.data.arms.own.erase("horoku"); S.data.arms.own.erase("chakram"); Ba.sword_start = true; S.settings().intros = true; Ba.state = "between"; Ba.set("between_t", 60.0); C.x = 0.0; C.z = K.outer_r() + 6.0; C.y = C.ground_y(C.x, C.z); await fr(30)
+	C.leap_castle(); await fr(90)
+	var inside: bool = C.in_castle(); A.due = {"id": "horoku", "main": false}; await fr(150)
+	if not inside or H.intro.cur != null or A.due == null: bad += 1; print("BAD in the castle %s: the find did not wait (cur %s due %s has %s on %s state %s)" % [inside, H.intro.cur, A.due, A.has("horoku"), H.intro.on(), Ba.state])
+	C.pop_out(); var saw := false
+	for k in 240: await fr(); saw = saw or H.intro.cur != null and H.intro.cur.id == "find"
+	if not saw or C.in_castle(): bad += 1; print("BAD it never came when he stepped out")
+	if H.intro.cur != null: H.intro.finish()
+	await fr(60); C.leap_castle(); await fr(90); A.due = {"id": "chakram", "main": false}; await fr(60); Ba.state = "wave"; await fr(60)
+	if not A.has("chakram") or H.intro.cur != null: bad += 1; print("BAD the next wave called from inside: not given")
+	Ba.state = "between"; C.pop_out(); await fr(60); S.settings().intros = false
 	# a new foe's close-up with a house between him and it: the eye cuts to it, it does not glide through the rooms
 	var seen := 0; var E := root.get_node("Enemies")
 	for realm in realms:
