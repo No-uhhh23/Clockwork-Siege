@@ -247,7 +247,7 @@ func _rumble(dt: float, k: float) -> void:
 	if _fx_t > 0.0: return
 	_fx_t = 0.07; var w: float = d.wide * boss.scale * 1.6
 	var p := _at(1.0, randf_range(-w, w))
-	KsU.fx(&"smoke", [p.x, p.y + 0.3, p.z, 1, 1.6, [0.2, 0.18, 0.17], 0.4 * k, 1.6, 1.0]); KsU.fx(&"sparks", [p.x, p.y + 0.3, p.z, 2, 3.5, [0.25, 0.2, 0.15], 0.8, 0.16, 1.2])
+	KsU.fx(&"smoke", [p.x, p.y + 0.3, p.z, 1, 1.6, [0.1, 0.09, 0.085], 0.4 * k, 1.6, 1.0]); KsU.fx(&"sparks", [p.x, p.y + 0.3, p.z, 2, 3.5, [0.25, 0.2, 0.15], 0.8, 0.16, 1.2])
 	Cam.shake(0.05)
 
 func _tread(k: float, H: float) -> void:
@@ -256,7 +256,7 @@ func _tread(k: float, H: float) -> void:
 	var w: float = d.wide * boss.scale
 	KsU.fx(&"with_pri", [func():
 		for i in 7:
-			var p := _at(1.5, randf_range(-w, w)); KsU.fx(&"smoke", [p.x, p.y + 0.6, p.z, 2, 2.6, [0.2, 0.18, 0.17], 0.5, 1.7, 1.6])
+			var p := _at(1.5, randf_range(-w, w)); KsU.fx(&"smoke", [p.x, p.y + 0.6, p.z, 2, 2.6, [0.1, 0.09, 0.085], 0.45, 1.7, 1.6])
 		var q := _at(0.0); KsU.fx(&"sparks", [q.x, q.y + 0.6, q.z, 26, 9.0, [0.3, 0.24, 0.18], 1.0, 0.24, 1.6])])
 	if H > 0.0 and k >= 1.0: KsU.fx(&"ring", [_at(0.0).x, _at(0.0).y + 0.3, _at(0.0).z, w * 1.8, [0.5, 0.42, 0.36], 0.7])
 
@@ -273,13 +273,15 @@ func _breathe(dt: float, loud: bool) -> void:
 	match str(d.fx):
 		"fire", "ember":
 			KsU.fx(&"sparks", [any.x, any.y, any.z, 4 if loud else 2, 5.0, [5.0, 2.0, 0.5], 1.4, 0.13, 1.4])
-			if loud and d.fx == "fire": KsU.fx(&"fire", [m.x + f.x * 2, m.y, m.z + f.z * 2, 2, 1.6 * e.scale + 0.6, 0.7])
+			if loud and d.fx == "fire" and not d.has("rear"): KsU.fx(&"fire", [m.x - f.x * 2.5 * e.scale, m.y + clampf(float(d.top) - float(d.face[0]), 2.2, 4.0) * e.scale, m.z - f.z * 2.5 * e.scale, 2, 2.0 * e.scale + 0.6, 0.7])   # behind the crown, never across the eyes
 		"storm":
 			if randf() < (0.35 if loud else 0.05):
 				var a := m + Vector3(randf_range(-r, r) * 2.0, 16, randf_range(-r, r) * 2.0); KsU.fx(&"bolt", [a.x, a.y, a.z, any.x, any.y, any.z, [1.6, 2.4, 5.0], 0.13, 0.2]); _flash = maxf(_flash, 0.7)
 		"feathers", "ash": KsU.fx(&"sparks", [any.x, any.y + 3.0, any.z, 3, 4.0, [0.02, 0.018, 0.02], 1.8, 0.34, 0.3])
 		_: KsU.fx(&"sparks", [any.x, any.y, any.z, 2, 2.6, hot, 1.5, 0.15, 0.8])
-	if loud: KsU.fx(&"smoke", [m.x + f.x * 2, m.y - 0.6, m.z + f.z * 2, 2, 1.8, [0.16 + g[0] * 0.2, 0.15 + g[1] * 0.2, 0.15 + g[2] * 0.2], 0.3, 1.1, 0.8])
+	if loud and t < HILL + CLIMB + HIT + 1.1:   # its breath: out of both corners of the mouth and down, never across the eyes
+		var sd := (1.0 if randf() < 0.5 else -1.0) * float(d.wide) * e.scale * 0.15
+		KsU.fx(&"smoke", [m.x + f.x * 1.5 - f.z * sd, m.y - 1.0, m.z + f.z * 1.5 + f.x * sd, 1, 0.8, [0.16 + g[0] * 0.2, 0.15 + g[1] * 0.2, 0.15 + g[2] * 0.2], 0.22, 0.55, -2.5])
 
 # ---------------------------------------------------------------------------------------------------------- where it stands
 ## Bosses.render: the filmed titan's root, in place of its place on the road
