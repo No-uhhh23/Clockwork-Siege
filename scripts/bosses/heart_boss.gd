@@ -166,7 +166,7 @@ func _closeup(D: Dictionary) -> void:
 	I._hold(true)
 	D.cine = true
 	if Nb.v("Cam", "camera") != null:
-		Nb.do("Cam", "show_spot", [{"x": D.x, "y": D.y0, "z": D.z, "r": 6.2, "cy": D.y0 + 2.6, "ly": D.y0 + 1.8, "fov": 42.0, "spin": 0.95, "center": true, "in_s": 0.5}])
+		Nb.do("Cam", "show_spot", [{"x": D.x, "y": D.y0, "z": D.z, "r": 6.2, "cy": D.y0 + 2.6, "ly": D.y0 + 1.8, "fov": 42.0, "spin": 0.95, "center": true, "in_s": 0.5, "secs": I.cur.dur}])   # (secs: the circle is chosen free of castle, towers and houses)
 	if I.big: I.big.queue_free()
 	var B: Node = FoeMath.sys("Battle")
 	var big := Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE

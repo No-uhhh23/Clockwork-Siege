@@ -376,6 +376,7 @@ func start_find() -> bool:
 	var fy: float = float(C.get("yaw")) if foot and C.get("yaw") != null else atan2(-bx, -bz)
 	if base != null:
 		var way := find_way(Vector2(bx, bz), fy, 2.2 if foot else 4.0, base)
+		if foot and not _in_sight(bx + sin(way) * 2.2, bz + cos(way) * 2.2): A.due = f; gap_t = 0.5; return false   # (deep among tall stones: it waits until he steps out)
 		if foot and way != fy: C.yaw = way   # (he turns to it)
 		fy = way
 	var x := bx + sin(fy) * (2.2 if foot else 4.0); var z := bz + cos(fy) * (2.2 if foot else 4.0); var y := KsU.ground_y(x, z)
@@ -406,6 +407,19 @@ func start_find() -> bool:
 	big.modulate.a = 0.0; big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
 	Nb.do("Sfx", "play", ["quake", {"x": x, "z": z, "possessed": true}])
 	return true
+
+## is that spot free, and can an eye 6.5 m off see it past the stones and houses, from somewhere and for a little while (two neighbouring angles of 24)?
+func _in_sight(x: float, z: float) -> bool:
+	var S: Object = World.solids
+	if S == null: return true
+	var y := KsU.ground_y(x, z); var was := false
+	if S.deep(x, z, 0.5, y) > 0.2: return false   # (it would rise in a stone)
+	for i in 25:
+		var a := i * TAU / 24.0; var d := Vector2(sin(a), cos(a)); var e := Vector2(x, z) + d * 6.5
+		var free: bool = S.cam_back(x, y + 0.9, z, d.x, d.y, 6.5, 1.7 / 6.5) >= 6.5 and S.deep(e.x, e.y, 0.3, y + 2.6) <= 0.0
+		if free and was: return true
+		was = free
+	return false
 
 ## the way nearest to fy in which the ground r metres from p is free: a find rises out of the earth, not inside a boulder, a house, a tower or the castle's wall
 func find_way(p: Vector2, fy: float, r: float, from: Object = null) -> float:
