@@ -1,32 +1,34 @@
 class_name CapWaves
-extends MeshInstance3D
-## The katana's flying white waves (KWAVE): each a crescent strip through the smoothed path of the blade's tip, flying out from him.
+extends Node3D
+## The katana's flying cuts (KWAVE): the line his blade has just drawn leaves it and flies out from him, over the lie of the land. It opens wide, then closes from both
+## ends into its middle. Each is a CapBlade; CapArt.update_waves moves them and makes them cut.
 
-var _im := ImmediateMesh.new()
+const MOST := 24
+var _free: Array[CapBlade] = []
+var _n := 0
 
-func _init() -> void:
-	mesh = _im
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	material_override = m
+## a line for one cut: P its path, from `hub`, `rise` how the field climbs under each point; null when too many are out
+func open(P: PackedVector3Array, hub: Vector3, rise: PackedVector4Array, length: float, form: int) -> CapBlade:
+	var b: CapBlade = _free.pop_back() if _free.size() else null
+	if b == null:
+		if _n >= MOST: return null
+		b = CapBlade.new(); add_child(b); _n += 1
+	var I := PackedVector3Array(); I.resize(CapBlade.N)
+	for i in CapBlade.N: I[i] = Vector3(hub.x - P[i].x, 0.0, hub.z - P[i].z).normalized()
+	b.visible = false; b.look(form); b.path(P, I, length)
+	var m := b.mat
+	m.set_shader_parameter("hub", hub); m.set_shader_parameter("gnd", rise); m.set_shader_parameter("seed", randf() * 50.0); m.set_shader_parameter("lead", 0.0)
+	return b
 
-## lines: [[points, width, colour], ...] (a vertical ribbon along each polyline, brightest in its middle)
-func draw(lines: Array) -> void:
-	_im.clear_surfaces()
-	for L in lines:
-		var pts: Array = L[0]
-		if pts.size() < 2: continue
-		var w: float = L[1]
-		var c: Color = L[2]
-		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for i in pts.size():
-			var end := 1.0 - absf(2.0 * i / (pts.size() - 1) - 1.0)
-			_im.surface_set_color(Color(c.r, c.g, c.b, clampf(end * 1.6, 0.0, 1.0) * 0.8))
-			_im.surface_add_vertex(pts[i] + Vector3(0, w * end, 0))
-			_im.surface_add_vertex(pts[i] - Vector3(0, w * end, 0))
-		_im.surface_end()
+## f = its age 0 .. 1, fly = m flown
+func draw(b: CapBlade, f: float, fly: float, length: float, w: float, power: float) -> void:
+	var m := b.mat; var shut := length * 0.5 * pow(maxf(0.0, (f - 0.3) / 0.7), 1.7) * 0.96; var left := length - 2.0 * shut
+	b.visible = true
+	m.set_shader_parameter("fly", fly); m.set_shader_parameter("far", maxf(f, 1e-4))
+	m.set_shader_parameter("open", Vector4(shut, length - shut, left * 0.5, left * 0.5))
+	m.set_shader_parameter("width", w * minf(1.0, left / 1.4)); m.set_shader_parameter("peel", 0.3 + 2.2 * f)
+	m.set_shader_parameter("power", power * minf(1.0, f / 0.08 + 0.3) * (1.0 - 0.5 * f * f))
+
+func close(b: CapBlade) -> void:
+	if b == null or not is_instance_valid(b): return
+	b.visible = false; _free.append(b)

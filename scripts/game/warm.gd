@@ -154,6 +154,7 @@ func _draw_slash() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or DisplayServer.get_name() == "headless": return
 	var S: Node3D = CapArms.Slash.new(); cam.add_child(S); _shown.append(S)
+	var L := CapBlade.new(); cam.add_child(L); _shown.append(L)   # and the line his blade leaves
 
 ## the villagers who fetch him when he falls (CapRescue): their stage is built behind the load and drawn once, so his fall is no long frame
 func _draw_crew() -> void:

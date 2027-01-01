@@ -9,7 +9,9 @@ extends RefCounted
 
 @warning_ignore("shadowed_global_identifier") const CapMoves := preload("res://scripts/captain/cap_moves.gd")
 
-const KWAVE := { v = 24.0, life = 0.36, gap = 0.035, sub = 6, dmg = 0.5, k0 = 0.3 }
+const KWAVE := { v = 24.0, life = 0.36, gap = 0.035, dmg = 0.5, k0 = 0.3 }
+## the flying cuts' share by the sword's form. Until Jan 1 a quick next click lost them, so only the last of a flurry flew; now every cut's does, each weaker
+const WAVE_FORM := [1.0, 1.0, 1.0, 0.35, 0.3]
 const HAM := { t = [0.3, 0.85, 1.5], r = [3.2, 4.8, 6.6, 8.6], dmg = [0.9, 2.6, 4.6, 7.6], leap = [0, 4, 8, 12], vy = [0, 7.5, 9.5, 11.5],
 	fd = [1.6, 2.4, 3.6, 5], fh = [1.2, 1.8, 2.6, 3.6], walk = 0.55, fis = { n = 11, gap = 1.9, r = 2.3, dmg = 2.2 }, bounce = 10.5 }
 const AXE := { gain = 2.0, kill = 4.0, hold = 2.6, decay = 16.0, rate = 0.35, rageT = 7.0, rageRate = 1.55, rageDmg = 1.25, heal = 0.012, exec = 0.2,
@@ -149,6 +151,8 @@ func katana_k() -> float:
 const SLASHES := [0, 0, 0, 1, 2]
 
 func echo(A: Dictionary) -> void:
+	if A.echoed: return
+	A.echoed = true
 	var k0 := katana_k()
 	if k0 < 0.0: return
 	for key in ["tipP", "tipPL"]:
@@ -158,37 +162,37 @@ func echo(A: Dictionary) -> void:
 			if key == "tipP" and A.get("player", false): C.snd("capWave", { possessed = true, x = C.x, z = C.z, gainK = 0.4 + 0.3 * k0 })
 
 func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
-	var P := P0
-	var st := maxi(1, ceili(P0.size() / 18.0))
-	if st > 1:
-		P = []
-		for i in range(0, P0.size(), st): P.append(P0[i])
-		if (P0.size() - 1) % st: P.append(P0[P0.size() - 1])
-	var pts := _smooth(P, KWAVE.sub)
 	var M: Dictionary = A.get("M", {})
 	var form: int = clampi(C.arms.stage_idx("blade"), 0, 4)
 	var n: int = SLASHES[form] + (1 if M.get("heavy", 0) and form >= 2 else 0) - (twin if M.get("heavy", 0) else 0)
 	if n <= 0: return
-	var br := 0.95 + 0.75 * k
-	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * (0.7 + 0.3 * k)
+	var raw := CapBlade.sweep_of(PackedVector3Array(P0))
+	if raw.size() < 4: return
+	for i in raw.size(): raw[i] = C._over_ground(raw[i]) + Vector3(0, 0.12, 0)
+	var R := CapBlade.even(raw, raw, 3); R = CapBlade.even(R[0], R[0], 5)   # (it grows tenfold as it flies: a corner of a hand's width would be one of a metre)
+	var P: PackedVector3Array = R[0]; var n_ := CapBlade.N
+	var life: float = KWAVE.life + 0.1 * k; var v: float = KWAVE.v * (1 + 0.3 * k)
+	# how the field climbs on each point's way out: it flies over the land, not into the hill
+	var rise := PackedVector4Array(); rise.resize(n_)
+	for i in range(0, n_ + 1, 2):
+		i = mini(i, n_ - 1)
+		var q := P[i]; var d := Vector2(q.x - C.x, q.z - C.z); d *= v * life * 0.25 / maxf(0.25, d.length())
+		var g: float = C.ground_y(q.x, q.z); var y := Vector4.ZERO
+		for j in 4: y[j] = C.ground_y(q.x + d.x * (j + 1), q.z + d.y * (j + 1)) - g
+		rise[i] = y
+	for i in range(1, n_ - 1, 2): rise[i] = (rise[i - 1] + rise[i + 1]) * 0.5
+	for e in 3:
+		var was := rise.duplicate()
+		for i in range(1, n_ - 1): rise[i] = was[i] * 0.5 + (was[i - 1] + was[i + 1]) * 0.25
+	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * WAVE_FORM[form] * (0.7 + 0.3 * k)
 	var hits: Dictionary = A.get("hits", {}).duplicate()
 	for i in n:
-		waves.append({ cx = C.x, cz = C.z, pts = pts, t = -KWAVE.gap * i, life = KWAVE.life + 0.1 * k + 0.04 * i, v = KWAVE.v * (1 + 0.3 * k) * (1 - 0.1 * i),
-			w = (0.034 + 0.05 * k) * (1 + 0.18 * i), col = Color(1.45 * br, 1.52 * br, 1.8 * br), dy = 0.07 * i, cut = i == 0, hits = hits, dmg = dmg, player = A.get("player", true) })
+		waves.append({ cx = C.x, cz = C.z, pts = P, rise = rise, len = R[2], form = form, blade = null, t = -KWAVE.gap * i, life = life + 0.04 * i, v = v * (1 - 0.1 * i),
+			w = (0.04 + 0.06 * k) * (1.0 - 0.4 * i), pw = 1.0 - 0.35 * i, dy = 0.07 * i, cut = i == 0, hits = hits, dmg = dmg, player = A.get("player", true) })
 
-## Catmull-Rom through the points, sub per span, the ends kept (smoothPts)
-static func _smooth(P: Array, sub: int) -> Array:
-	var n := P.size()
-	if n < 3: return P.duplicate()
-	var o := []
-	for i in n - 1:
-		var p0: Vector3 = P[maxi(i - 1, 0)]; var p1: Vector3 = P[i]; var p2: Vector3 = P[i + 1]; var p3: Vector3 = P[mini(i + 2, n - 1)]
-		for s in sub:
-			var t := float(s) / sub
-			var t2 := t * t; var t3 := t2 * t
-			o.append(0.5 * (2.0 * p1 + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
-	o.append(P[n - 1])
-	return o
+func clear_waves() -> void:
+	if wave_mesh: for w in waves: wave_mesh.close(w.blade)
+	waves.clear()
 
 ## the charged dash's slash (CapSlash): its own step, drawing and cuts
 var slashes := []
@@ -206,32 +210,33 @@ func step_slashes(dt: float) -> void:
 		elif not S.step(dt): S.queue_free(); slashes.remove_at(i)
 
 func update_waves(dt: float) -> void:
-	var draw := []
 	for j in range(waves.size() - 1, -1, -1):
 		var w: Dictionary = waves[j]
 		w.t += dt
 		if w.t >= w.life:
+			if wave_mesh: wave_mesh.close(w.blade)
 			waves.remove_at(j); continue
 		if w.t < 0.0: continue
-		var f: float = w.t / w.life
-		var out := []
+		var f: float = w.t / w.life; var fly: float = w.v * w.t
+		if wave_mesh:
+			if w.blade == null: w.blade = wave_mesh.open(w.pts, Vector3(w.cx, 0.0, w.cz), w.rise, w.len, w.form)
+			if w.blade != null: wave_mesh.draw(w.blade, f, fly, w.len, w.w, w.pw)
+		if not w.cut or dt <= 0.0: continue
+		var P: PackedVector3Array = w.pts; var R: PackedVector4Array = w.rise; var q4 := minf(f, 1.0) * 4.0; var j4 := mini(int(q4), 3); var out := PackedVector3Array(); out.resize(P.size())
 		var r_max := 0.0
-		for p in w.pts:
-			var d := Vector2(p.x - w.cx, p.z - w.cz)
-			var r := d.length()
-			if r < 0.25: d = Vector2(sin(C.yaw), cos(C.yaw)) * 0.25
-			var s: float = (maxf(0.25, r) + w.v * w.t) / maxf(0.25, r)
-			out.append(Vector3(w.cx + d.x * s, p.y + w.dy - f * 0.25, w.cz + d.y * s))
-			r_max = maxf(r_max, maxf(0.25, r) * s)
-		draw.append([out, w.w * (1.0 + 0.6 * f), w.col * pow(1.0 - f, 0.7)])
-		if not w.cut: continue
+		for i in P.size():   # as in the shader
+			var p := P[i]; var dx: float = p.x - w.cx; var dz: float = p.z - w.cz; var r := maxf(0.25, sqrt(dx * dx + dz * dz)); var s := fly / r
+			out[i] = Vector3(p.x + dx * s, p.y + w.dy + lerpf(R[i][j4 - 1] if j4 else 0.0, R[i][j4], q4 - j4), p.z + dz * s)
+			r_max = maxf(r_max, r + fly)
 		C.for_foes(w.cx, w.cz, r_max + 3.0, func(e):
 			if not _ev(e, "alive", true) or w.hits.has(e): return
 			var rr := _rad(e) * 0.85 + 0.6
-			var top: float = e.y + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0)) * 2.0 + 1.0
-			for q in out:
-				if (q.x - e.x) * (q.x - e.x) + (q.z - e.z) * (q.z - e.z) > rr * rr: continue
-				if q.y < e.y - 1.2 or q.y > top: continue
+			var ey: float = e.y; var top: float = ey + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0)) * 2.0 + 1.0
+			var c := Vector3(e.x, 0, e.z)
+			for i in out.size() - 1:
+				var a := out[i]; var b := out[i + 1] - a; var l := b.x * b.x + b.z * b.z
+				var q := a + b * clampf(((c.x - a.x) * b.x + (c.z - a.z) * b.z) / maxf(l, 1e-6), 0.0, 1.0)
+				if (q.x - c.x) * (q.x - c.x) + (q.z - c.z) * (q.z - c.z) > rr * rr or q.y < ey - 1.2 or q.y > top: continue
 				w.hits[e] = true
 				C.set_blow(C.strike_src(), (q.x - w.cx) * 0.25, (q.z - w.cz) * 0.25, 1.0, { x = (randf() - 0.5) * 0.7, y = 1.0, z = (randf() - 0.5) * 0.7 })
 				C._damage(e, w.dmg, { shred = 1.2 }); C.blow = null
@@ -239,7 +244,6 @@ func update_waves(dt: float) -> void:
 				if w.player and randf() < 0.5: C.snd("hitSlash", { possessed = true, x = e.x, z = e.z })
 				if not _ev(e, "alive", true): C.art_kill(e)
 				return)
-	if wave_mesh: wave_mesh.draw(draw)
 
 # ================================================================= the hammer
 func start_charge() -> void:
