@@ -17,7 +17,7 @@ var _castle := false
 func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS   # (a tower's or the castle's menu stops time and shows them whole)
 
 func _process(dt: float) -> void:
-	var menu := Cam.menu_shown()
+	var menu := Cam.menu_shown() or Cam.photo
 	if get_tree().paused and not menu: return
 	var C: Node = get_parent(); var cam := get_viewport().get_camera_3d() if get_viewport() else null
 	var I: Variant = KsU.g(FoeMath.sys("Hud"), &"intro", null)
