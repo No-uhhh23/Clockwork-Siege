@@ -5,6 +5,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 flora_eye = vec3(0.0, -9999.0, 0.0);
+uniform float dusk = 0.0;   // World.day: 1 = the light among the leaves is that of a red or a moonlit sky
 uniform sampler2D leaves : filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform sampler2D bark : filter_linear_mipmap, repeat_enable, hint_default_white;   // assets/fx/tower_detail: r = wood grain
 varying vec3 v_w;
@@ -60,6 +61,7 @@ void fragment() {
 		if (t.a * (1.0 + 0.16 * clamp(log2(max(max(px.x, px.y), 1.0)), 0.0, 4.0)) < 0.42) discard;   // far leaves stay as full as near ones
 		c *= mix(0.4, 1.18, t.r) * mix(0.86, 1.14, t.g);
 		c = mix(c, c * vec3(1.0, 0.72, 0.62) + vec3(0.09, 0.03, 0.0), smoothstep(0.7, 1.0, t.b) * 0.55);
+		c = mix(c, vec3(dot(c, vec3(0.25, 0.6, 0.15))), 0.4 * dusk) * (1.0 - 0.28 * dusk);
 	} else {
 		float cl = see(v_w, CAMERA_POSITION_WORLD, vec2(0.5, 1.5)) * smoothstep(0.5, 1.6, v_y);   // (what stands lower than his knee is never in the way: no pads and reeds full of dots)
 		if (cl > 0.01) { float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); if (ign < cl * 0.97) discard; }
@@ -72,7 +74,7 @@ void fragment() {
 	BACKLIGHT = leaf ? c * 0.55 : vec3(0.0);
 	EMISSION = v_c.rgb * v_k.w * 2.6;
 	KS_AMBIENT
-	IRRADIANCE.rgb = mix(IRRADIANCE.rgb, vec3(dot(IRRADIANCE.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.08, 1.0, 0.9), 0.65) * mix(0.6, 1.15, ao);   // light among leaves is not sky blue
+	IRRADIANCE.rgb = mix(IRRADIANCE.rgb, vec3(dot(IRRADIANCE.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.08, 1.0, 0.9), 0.65 * (1.0 - dusk)) * mix(0.6, 1.15, ao);   // light among leaves is not sky blue (by day)
 }
 
 void light() {

@@ -33,15 +33,34 @@ func _init() -> void:
 		ok(not nan and low > 0.36 and dim > 0.05 and jump < 0.06, "%s: two days and nights (lowest %.2f, dimmest %.2f, biggest step %.3f)" % [r.base, low, dim, jump])
 	# waves
 	B.start(0); var D: Variant = W.day; B.wave = 19; B.state = "wave"; D.step(0.1, B); ok(absf(D.hour - 19.0) < 1e-3, "taken up at wave 19: %.2f at once" % D.hour)
-	for i in 50: D.step(0.1, B)
+	for i in 50: D.step(0.05, B)
 	ok(absf(D.hour - 19.0) < 1e-3, "still while the wave is fought")
 	B.state = "between"; var t := 0.0
 	while absf(D.hour - 20.0) > 1e-3 and t < 30.0: D.step(0.05, B); t += 0.05
 	ok(t > 1.0 and t < 6.0, "the break carries it on in %.1f s" % t)
-	B.wave = 50; B.state = "victory"; D.step(0.1, B); ok(absf(D.hour - 50.0) < 1e-3, "blood-red at the last wave")
-	B.wave = 153; B.state = "wave"; D.step(0.1, B); ok(absf(D.hour - 153.0) < 1e-3, "endless waves go on")
+	B.wave = 50; B.state = "wave"; D.step(0.1, B); ok(absf(D.hour - 50.0) < 1e-3, "blood-red at the last wave"); B.state = "victory"; t = 0.0
+	while absf(D.hour - 57.0) > 1e-3 and t < 30.0: D.step(0.05, B); t += 0.05
+	ok(t > 4.0 and t < 9.0, "won: night falls in %.1f s" % t)
+	B.wave = 153; B.state = "wave"; D.step(0.1, B); ok(absf(D.hour - 159.0) < 1e-3, "endless waves go on")
 	ok(absf(D.of_wave(6, 6) - 50.0) < 1e-4 and absf(D.of_wave(1, 6) - 1.0) < 1e-4, "a Trial's six waves are a whole day")
-	B.attract = true; B.wave = 9; D.step(0.1, B); ok(absf(D.hour - 153.0) < 1e-3, "nothing behind the title"); B.attract = false
+	# the short modes: a Trial's six waves with their breaks, its end and a lost one, and Boss Run's: the light only ever glides
+	var N: GDScript = load("res://scripts/net/ks_net.gd"); var had: Variant = N.rival
+	for M: Array in [["a Trial", load("res://scripts/net/trial.gd").new(), 6], ["Boss Run", load("res://scripts/net/boss_run.gd").new(), 10]]:
+		for end in ["victory", "defeat"]:
+			B.start(0); D = W.day; D.step(0.016, B); N.rival = M[1]; M[1].on = true; var most := 0.0; var late := 0.0
+			for i in 70: D.step(0.016, B)
+			var go := func(s: float) -> float:
+				var m := 0.0
+				for i in int(s * 60.0): var h0: float = D.hour; D.step(1.0 / 60.0, B); m = maxf(m, absf(D.hour - h0))
+				return m
+			for w in range(1, int(M[2]) + 1):
+				B.wave = w; B.state = "wave"; most = maxf(most, go.call(3.0)); late = maxf(late, absf(D.hour - D.of_wave(w, int(M[2]))))
+				if w < int(M[2]): B.state = "between"; most = maxf(most, go.call(8.0))
+			var h1: float = D.hour; M[1].on = false; B.state = end; most = maxf(most, go.call(12.0))
+			ok(most <= 0.05 and late < 0.05 and absf(h1 - 50.0) < 0.01 and absf(D.hour - (57.0 if end == "victory" else 50.0)) < 0.01, "%s to its %s: biggest step %.3f h, in time within %.2f h, %.1f then %.1f" % [M[0], end, most, late, h1, D.hour])
+			N.rival = had
+		M[1].free()
+	B.attract = true; B.wave = 9; var hb: float = D.hour; D.step(0.1, B); ok(absf(D.hour - hb) < 1e-3, "nothing behind the title"); B.attract = false
 	# the story
 	B.start(0); D = W.day; D.step(0.1, B); var morning: Transform3D = W.sun.transform; var sky: ShaderMaterial = W.env.environment.sky.sky_material; var top: Vector3 = sky.get_shader_parameter("c_top")
 	var S: Node3D = load("res://scripts/game/story_set.gd").new(); root.add_child(S); S.setup(W); S.mood("night"); D.step(0.1, B)

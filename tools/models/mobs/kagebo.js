@@ -2,6 +2,7 @@
 // jaw, horns swept back. Parts: skull, armA / armB (shoulder), foreA / foreB (elbow, with the mallet).
 (MB, kitFor, HD, X) => {
   const B = new MB(), K = kitFor(B), M = X.KAGE_MAT, { swingD, swingT, mobKey, KAGE_ARM, lerp } = X, TAU = Math.PI * 2, PI = Math.PI, om = PI / 6.6;
+  const ash0 = ['#7d7468', 0.62, 0.15, 0];
   // ---- legs: wasted thighs, bare knee joints, a tendon rod behind the shin, long clawed feet
   for (const s of [-1, 1]) {
     const hip = [s * 1.05, 10.5, -0.2], kn = [s * 1.32, 5.6, 1.05], an = [s * 1.22, 1.15, -0.55];
@@ -39,18 +40,31 @@
   }
   B.mat(M.black); B.sweep([[0, 18.2, 0.6], [0, 18.9, 1.0], [0, 19.75, 2.05]], [0.3, 0.22, 0.22], { sub: 4 }); B.mat(M.iron); for (let i = 1; i < 5; i++) { B.push().t(0, 18.25 + i * 0.32, 0.65 + i * i * 0.055 + i * 0.05).rx(0.6).torus(0.24, 0.085).pop(); }
   mobKey(B, 0, 16.4, -1.1, 1.7, -PI / 2 - 0.35);
+  // ---- fire shows through the cracks in its iron; its dead hang from its shoulders; old spears stand in its back
+  for (const s of [-1, 1]) {
+    K.gash([[s * 1.36, 5.05, 1.3], [s * 1.42, 4.3, 0.74], [s * 1.28, 3.5, 0.42], [s * 1.34, 2.7, 0.0]], 0.075, M.ember, 3 + s);
+    K.gash([[s * 1.3, 9.9, 0.42], [s * 1.52, 9.2, 0.82], [s * 1.34, 8.5, 1.22], [s * 1.5, 7.6, 1.28]], 0.07, M.ember, 8 + s);
+    K.gash([[s * 0.35, 18.5, 0.78], [s * 0.95, 18.35, 0.82], [s * 1.5, 18.1, 1.0]], 0.06, M.ember, 12 + s);
+    K.gibbet([s * 3.0, 17.3, -0.3], 1.5, 0.62, { chain: M.iron, iron: M.spike, bone: ash0, hole: M.black, ry: s * 0.6, eye: M.ember }); K.gibbet([s * 2.2, 17.4, -1.1], 3.6, 0.55, { chain: M.iron, iron: M.spike, bone: ash0, hole: M.black, ry: s * 2.2 });
+  }
+  for (const [x, y, d, L] of [[0.9, 17.6, [0.5, 1, -0.9], 4.4], [-1.2, 17.2, [-0.6, 0.9, -0.8], 5.0], [0.3, 14.6, [0.25, 0.6, -1], 3.8], [-0.5, 13.0, [-0.5, 0.4, -1], 3.2], [1.3, 16.0, [0.9, 0.5, -0.8], 3.4]]) K.stuck([x, y, -0.7], d, L, 0.075, M.rope, M.cloth);
+  for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.5; K.skullet([Math.sin(a) * 1.02, 10.15 - Math.cos(a) * 0.15, 0.1 + Math.cos(a) * 0.62], 0.29, a, 0.1, ash0, { cell: 0.24, hole: M.black, eye: i === 3 ? M.ember : null }); }
   // ======== the skull
-  const S = new MB(), Q = kitFor(S); S.push().s(1.65, 1.65, 1.65);
+  const S = new MB(), Q = kitFor(S); S.push().s(2.0, 2.0, 2.0);
   S.mat(M.black); S.sculpt([{ b: [[0, 0.95, 0.12], [0.58, 0.82, 0.85]] }, { b: [[0, 0.35, 0.3], [0.42, 0.5, 0.5]], k: 0.15 }], { cell: 0.075, base: true });
-  S.mat(M.ash); S.sculpt([
-    { b: [[0, 0.72, 0.78], [0.5, 0.82, 0.38]] }, { b: [[0, 1.28, 0.82], [0.46, 0.2, 0.36], [0.25, 0, 0]], k: 0.08, m: M.ashD }, { b: [[0.34, 0.5, 0.88], [0.17, 0.2, 0.22]], mir: true, k: 0.1 }, { s: [[0, 1.12, 1.12], [0, 0.55, 1.2], 0.06, 0.1], k: 0.08 }, { q: [[0, 0.24, 0.98], [0.26, 0.12, 0.15], 0.07], k: 0.1 },
-    { b: [[0.22, 0.82, 1.18], [0.165, 0.12, 0.16], [0, 0, 0.3]], mir: true, cut: true, k: 0.04, m: M.black }, { b: [[0.15, 1.12, 1.14], [0.07, 0.055, 0.1]], mir: true, cut: true, k: 0.02, m: M.black }, { b: [[0.055, 0.46, 1.28], [0.035, 0.08, 0.1], [0, 0, 0.25]], mir: true, cut: true, k: 0.02, m: M.black }, { b: [[0, 1.3, 1.16], [0.07, 0.06, 0.08]], cut: true, k: 0.02, m: M.black },
-  ], { cell: 0.045, base: true });
-  S.mat(M.eye); for (const s of [-1, 1]) { Q.ball(s * 0.21, 0.82, 1.08, 0.075); Q.ball(s * 0.15, 1.12, 1.09, 0.042); } Q.ball(0, 1.3, 1.12, 0.045);
-  S.mat(M.glow); S.sweep([[0.1, 1.5, 0.98], [0.04, 1.22, 1.17], [0.11, 0.98, 1.17], [0.07, 0.72, 1.2], [0.2, 0.5, 1.12], [0.16, 0.26, 1.12]], 0.022, { sub: 2, n: 5, wear: 0 });
-  S.mat(M.ember); Q.ball(0, 0.02, 0.88, 1, 0.27, 0.2, 0.2);
-  S.mat(M.black); S.sculpt([{ s: [[0.34, 0.2, 0.5], [0.2, -0.5, 0.98], 0.13, 0.11], mir: true }, { b: [[0, -0.6, 1.02], [0.24, 0.17, 0.17]], k: 0.1 }, { b: [[0, -0.85, 1.06], [0.1, 0.18, 0.1]], k: 0.08 }], { cell: 0.055, base: true });
-  S.mat(M.spike); for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.066, c = Math.abs(i - 4); Q.horn([x, 0.2, 1.08 - c * 0.018], [0, -1, 0.08], 0.36 - c * 0.03, 0.034, 0.15); Q.horn([x * 0.9, -0.48, 1.08 - c * 0.02], [0, 1, 0.1], 0.28 - c * 0.025, 0.03, 0.12); }
+  // a long ash face eaten hollow: slanted sockets under a split brow, and a jaw that has dropped to its chest over a throat of fire
+  const ash = ['#7d7468', 0.62, 0.15, 0];
+  S.mat(ash); S.sculpt([
+    { b: [[0, 0.82, 0.76], [0.52, 0.8, 0.4]] }, { s: [[0.06, 1.13, 1.16], [0.46, 1.42, 0.86], 0.11, 0.09], mir: true, k: 0.05 }, { b: [[0.37, 0.6, 0.86], [0.15, 0.12, 0.26], [0, 0, 0.35]], mir: true, k: 0.07 }, { s: [[0, 1.12, 1.14], [0, 0.62, 1.22], 0.05, 0.08], k: 0.07 }, { q: [[0, 0.3, 0.98], [0.27, 0.1, 0.16], 0.06], k: 0.1, m: M.ashD },
+    { b: [[0.235, 0.9, 1.18], [0.2, 0.125, 0.3], [0, 0, 0.5]], mir: true, cut: true, k: 0.025, m: M.black }, { b: [[0.17, 1.28, 1.12], [0.085, 0.05, 0.14], [0, 0, 0.5]], mir: true, cut: true, k: 0.02, m: M.black }, { b: [[0.06, 0.5, 1.3], [0.045, 0.1, 0.13], [0, 0, 0.25]], mir: true, cut: true, k: 0.02, m: M.black },
+    { b: [[0, 1.5, 1.1], [0.08, 0.06, 0.1]], cut: true, k: 0.02, m: M.black }, { b: [[0.4, 0.32, 0.88], [0.1, 0.2, 0.22], [0, 0, 0.2]], mir: true, cut: true, k: 0.03, m: M.black }, { s: [[-0.3, 1.66, 0.72], [-0.12, 1.3, 1.06], 0.035, 0.03], cut: true, k: 0.015, m: M.black },
+  ], { cell: 0.038, base: true });
+  S.mat(M.eye); for (const s of [-1, 1]) { S.push().t(s * 0.225, 0.88, 0.985).rz(s * 0.5).s(1.5, 0.6, 0.8).sphere(0.05).pop(); Q.ball(s * 0.165, 1.27, 1.02, 0.026); } Q.ball(0, 1.5, 1.035, 0.03);
+  S.mat(M.glow); S.sweep([[-0.3, 1.66, 0.74], [-0.2, 1.48, 0.95], [-0.12, 1.3, 1.1]], 0.02, { sub: 2, n: 5, wear: 0 }); for (const s of [-1, 1]) S.sweep([[s * 0.24, 0.8, 1.1], [s * 0.29, 0.62, 1.13], [s * 0.25, 0.44, 1.13]], t => 0.024 * (1 - t) + 0.005, { sub: 2, n: 5, wear: 0 });
+  S.mat(M.ember); S.sculpt([{ b: [[0, -0.2, 0.7], [0.27, 0.5, 0.24]] }, { b: [[0, -0.5, 0.82], [0.2, 0.2, 0.2]], k: 0.1 }], { cell: 0.08, base: true });
+  S.mat(M.black); S.sculpt([{ s: [[0.4, 0.3, 0.5], [0.27, -0.85, 0.98], 0.12, 0.1], mir: true }, { b: [[0, -0.98, 1.05], [0.3, 0.16, 0.19]], k: 0.1 }, { s: [[0, -1.0, 1.1], [0, -1.5, 1.28], 0.13, 0.02], k: 0.08 }], { cell: 0.05, base: true });
+  S.mat(M.ashD); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const t = (i + 0.5) / 4; S.sweep([[s * (0.4 - t * 0.1), 0.25, 0.62 + t * 0.3], [s * (0.42 - t * 0.12), -0.2, 0.7 + t * 0.28], [s * (0.36 - t * 0.08), -0.6 - t * 0.15, 0.76 + t * 0.2]], 0.022, { sub: 2, n: 5, wear: 0 }); }
+  S.mat(M.spike); for (let i = 0; i < 11; i++) { const f = (i - 5) / 5, x = f * 0.27, z = 1.1 - f * f * 0.14, L = 0.4 + ((i * 5) % 4) * 0.07 + (Math.abs(i - 5) === 3 ? 0.2 : 0); Q.horn([x, 0.24, z], [f * 0.1, -1, 0.1], L, 0.03, 0.15); Q.horn([x * 0.95, -0.9, z + 0.02], [f * 0.15, 1, 0.12], L * 0.85, 0.028, 0.12); }
   S.mat(M.black); for (const s of [-1, 1]) { const pts = [[0.3, 1.4, 0.3], [0.78, 2.1, -0.2], [1.12, 3.0, -0.95], [1.15, 3.95, -1.95], [0.9, 4.5, -2.9], [0.5, 4.6, -3.7]].map(p => [s * p[0], p[1], p[2]]); S.sweep(pts, t => 0.27 * (1 - t) * (1 + 0.06 * Math.sin(t * 90)) + 0.012, { sub: 7, wear: 0.9 }); }
   S.mat(M.spike); for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.32; Q.horn([Math.sin(a) * 0.4, 1.62, 0.1 - Math.abs(a) * 0.2], [Math.sin(a) * 0.5, 1, -0.3], 0.95 - Math.abs(i - 2) * 0.18, 0.07, 0.35); }
   S.mat(M.clothB); for (let i = 0; i < 11; i++) { const a = (i - 5) * 0.2, L = 2.4 + ((i * 7) % 4) * 0.5, x = Math.sin(a); S.sweep([[x * 0.42, 1.3, -0.35], [x * 0.62, 0.7, -0.85], [x * 0.6, 1.15 - L * 0.65, -0.8], [x * 0.78, 1.15 - L, -1.0 - Math.cos(a) * 0.2]], [0.08, 0.1, 0.07, 0.01], { sub: 3, n: 5 }); }
@@ -73,6 +87,7 @@
     F.push().t(...m).rx(PI / 2); F.mat(M.soot); F.revolve(HD.fillet([[0, -1.72], [1.16, -1.72], [1.3, -1.5], [1.18, 0], [1.3, 1.5], [1.16, 1.72], [0, 1.72]], 0.1, 3), 36, { angle: 50 });
     F.mat(M.iron); for (const y of [-1.42, 0, 1.42]) { F.push().t(0, y, 0); F.revolve(HD.fillet([[1.1, -0.2], [1.38, -0.2], [1.44, 0], [1.38, 0.2], [1.1, 0.2]], 0.05, 1), 36, { angle: 45 }); F.pop(); } F.mat(M.heat); for (const y of [-0.72, 0.72]) F.push().t(0, y, 0).torus(1.24, 0.06).pop(); F.mat(M.spike); for (const y of [-1.42, 1.42]) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; F.rivet([Math.cos(a) * 1.41, y, Math.sin(a) * 1.41], [Math.cos(a) * 3, y, Math.sin(a) * 3], 0.075); } F.pop();
     F.mat(M.spike); for (const z of [-1, 1]) { KF.horn([0, m[1], m[2] + z * 1.68], [0, 0, z], 0.95, 0.27, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; KF.horn([Math.cos(a) * 0.76, m[1] + Math.sin(a) * 0.76, m[2] + z * 1.68], [Math.cos(a) * 0.35, Math.sin(a) * 0.35, z], 0.62, 0.16, 0.05); } } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; KF.horn([Math.cos(a) * 1.4, m[1] + Math.sin(a) * 1.4, m[2]], [Math.cos(a), Math.sin(a), 0], 0.72, 0.15, 0.1); }
+    KF.gash([[0.1, -0.2, 0.34], [-0.1, -0.7, 0.5], [0.12, -1.15, 0.56]], 0.06, M.ember, 5);
     return F;
   };
   return { body: B, parts: { skull: [S, [0, 19.75, 2.05]], armA: [arm(), [...sh]], armB: [arm(), [-sh[0], sh[1], sh[2]]], foreA: [fore(), [sh[0] + E[0], sh[1] + E[1], sh[2] + E[2]]], foreB: [fore(), [-sh[0] + E[0], sh[1] + E[1], sh[2] + E[2]]] } };

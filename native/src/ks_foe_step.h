@@ -39,6 +39,7 @@ class KsFoeStep : public RefCounted {
 	void cand(double x, double z, double r, std::vector<int> &out);
 protected:
 	static void _bind_methods();
+	Object *dots = nullptr;               // KsShots while its blows count (Enemies._hurt): a tower's burning, venom and bleeding goes straight there
 
 public:
 	int best(double x, double z, double rng, int md, bool detect, bool ground_only, const Variant &exclude, double min_r, bool inner, Object *aim);
@@ -55,7 +56,9 @@ public:
 	void pass2(const Array &mv, double dt, Object *ctx, Object *world);
 	Array pt();
 	// Enemies' spatial grid and its queries (Enemies.in_radius / find): same cells, same insert order, same tests.
+	void set_dots(Object *o) { dots = o; }
 	void grid_build(const Array &mv);
+	Array siege_due(const Array &mv, double dt, bool towers);
 	Array in_radius(double x, double z, double r);
 	Array firsts(double x, double z, double rng, int k, bool detect, const Dictionary &exclude);
 	Array nearest_n(double x, double z, double r, int n, const Variant &exclude, bool detect);

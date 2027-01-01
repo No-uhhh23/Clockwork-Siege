@@ -206,7 +206,9 @@ func _jobs() -> void:
 func row(v: Array) -> int:
 	if free.is_empty(): return -1
 	var i: int = free.pop_back()
-	for k in TX * 4: D[i * TX * 4 + k] = float(v[k]) if k < v.size() else 0.0
+	var o := i * TX * 4; var n := mini(v.size(), TX * 4)
+	for k in n: D[o + k] = v[k]
+	for k in range(n, TX * 4): D[o + k] = 0.0
 	dirty = true
 	return i
 
@@ -287,12 +289,14 @@ func _plan(id: String, sc: float, fly: bool, at: Vector3, b: Basis, dx: float, d
 
 ## a giant's fall (it goes down with a crash, and what it carries spills out when it breaks open): [its knees or belly are down, it breaks
 ## open] seconds after its death; null for the others
-func fall(e: Object) -> Variant:
+func fall(e: Object, dx := 0.0, dz := 0.0) -> Variant:
+	if e is Foe and not (e.boss or e.titan or e.heart_boss or e.warlord or e.brute) and not GREAT.has(e.def.get("size", "M")): return null   # (nearly all of them)
 	var s := str(e.def.get("size", "M"))
 	if _g(e, "kite", false) or e.def.get("kite", false): return null
 	if not (e.boss or _g(e, "titan", false) or _g(e, "heart_boss", false) or _g(e, "warlord", false) or _g(e, "brute", false) or s == "XL" or s == "XXL"): return null
-	var p := plan(e)
+	var p := plan(e, dx, dz)
 	return [p.air + p.tf, p.tb]
+const GREAT := {"XL": true, "XXL": true}
 
 ## the way it was going when it died, and the blow, as a slide (m/s, world)
 func slide_of(e: Object, dx: float, dz: float) -> Array:
@@ -350,7 +354,7 @@ func add(e: Object, o := {}) -> bool:
 	var seed := randf() * 10
 	var cutv = o.get("cut")
 	var is_cut: bool = cutv != null and Fv == null and drop < 1.5
-	var p := plan(e)
+	var p := plan(e, float(o.get("dx", 0.0)), float(o.get("dz", 0.0)))
 	var how: int = 0 if is_cut or (Fv == null and dtp == "blast" and randf() < 0.35) else p.how   # 0: blown apart where it stands
 	var tb: float = p.tb if how else 0.08
 	var sl := slide_of(e, float(o.get("dx", 0.0)), float(o.get("dz", 0.0))); var slK := 0.5 if is_cut else 1.0
@@ -378,8 +382,10 @@ func add(e: Object, o := {}) -> bool:
 	return put.call(2 if Fv != null else 0, 0.0, [gx1, gz1, H, p.tl])
 
 func _basis(e: Object) -> Basis:
-	var yw := float(e.yaw) + float(_g(e, "tw_y", 0.0)) * 0.5 + float(_g(e, "atk_y", 0.0))
-	var cy := cos(yw); var sy := sin(yw); var cp := cos(float(_g(e, "pitch", 0.0))); var sp := sin(float(_g(e, "pitch", 0.0))); var cr := cos(float(_g(e, "roll", 0.0))); var sr := sin(float(_g(e, "roll", 0.0)))
+	var yw: float; var pt: float; var rl: float
+	if e is Foe: yw = e.yaw + e.tw_y * 0.5 + e.atk_y; pt = e.pitch; rl = e.roll
+	else: yw = float(e.yaw) + float(_g(e, "tw_y", 0.0)) * 0.5 + float(_g(e, "atk_y", 0.0)); pt = float(_g(e, "pitch", 0.0)); rl = float(_g(e, "roll", 0.0))
+	var cy := cos(yw); var sy := sin(yw); var cp := cos(pt); var sp := sin(pt); var cr := cos(rl); var sr := sin(rl)
 	return Basis(Vector3(cy * cr + sy * sp * sr, cp * sr, -sy * cr + cy * sp * sr), Vector3(-cy * sr + sy * sp * cr, cp * cr, sy * sr + cy * sp * cr), Vector3(sy * cp, -sp, cy * cp))
 
 ## the body's pose at death (V6.2 Frac.mat) + its animation state, into instance j

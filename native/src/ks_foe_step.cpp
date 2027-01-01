@@ -1,6 +1,7 @@
 #include "ks_foe_step.h"
 #include "ks_path.h"
 #include "ks_rec.h"
+#include "ks_shots.h"
 #include "ks_world.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -59,7 +60,7 @@ struct SN {
 			SNL(_burst), SNL(burst_cd), SNL(_hopper), SNL(hop_cd), SNL(release), SNL(holds), SNL(stagger_t), SNL(block_t), SNL(hurt), SNL(hp_mul),
 			SNL(block), SNL(u_atk_t), SNL(attack_move), SNL(_charger), SNL(knock), SNL(charm_t), SNL(charm_tick), SNL(last_src), SNL(surge), SNL(hz),
 			SNL(acc), SNL(g_ph), SNL(herd_v), SNL(follow_v), SNL(v_want), SNL(step_acc), SNL(_fam), SNL(_sfx), SNL(voice_t), SNL(wall_off),
-			SNL(stop_off), SNL(stop_snap), SNL(press_t), SNL(batter), SNL(in_hole), SNL(brute), SNL(rad);
+			SNL(stop_off), SNL(stop_snap), SNL(press_t), SNL(batter), SNL(in_hole), SNL(brute), SNL(rad), SNL(quiet), SNL(fx_fl), SNL(siege_t), SNL(_siege);
 };
 SN *sn = nullptr;
 // The foe being stepped, with its own fields within reach (KsRec)
@@ -86,6 +87,8 @@ double atk_dur(const String &m) {
 
 void KsFoeStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pass1", "list", "dt", "sim_t", "freeze", "enemies", "castle", "csnap", "bosses", "cap", "mv"), &KsFoeStep::pass1);
+	ClassDB::bind_method(D_METHOD("set_dots", "shots"), &KsFoeStep::set_dots);
+	ClassDB::bind_method(D_METHOD("siege_due", "mv", "dt", "towers"), &KsFoeStep::siege_due);
 	ClassDB::bind_method(D_METHOD("grid_build", "mv"), &KsFoeStep::grid_build);
 	ClassDB::bind_method(D_METHOD("in_radius", "x", "z", "r"), &KsFoeStep::in_radius);
 	ClassDB::bind_method(D_METHOD("firsts", "x", "z", "rng", "k", "detect", "exclude"), &KsFoeStep::firsts);
@@ -446,10 +449,17 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 	CastleSnap CS; CS.load(csnap);
 	bool boss_hook = bosses && bosses->has_method(sn->update_boss);
 	static const String &FIRE = *new String("fire"), &TRUE_ = *new String("true"), &MELEE = *new String("melee"), &SMOKE = *new String("smoke"), &SIZE = *new String("size"), &M = *new String("M"), &S_ = *new String("S"), &L_ = *new String("L"), &XL = *new String("XL"), &XXL = *new String("XXL"),
-			&GYUKI = *new String("gyuki"), &STEAM = *new String("steam"), &BURN_LICK = *new String("burn_lick"), &BLEED_MOTE = *new String("bleed_mote"), &ROT_MOTE = *new String("rot_mote"), &DOOM = *new String("doom"), &BLOW = *new String("blow"),
+			&GYUKI = *new String("gyuki"), &STEAM = *new String("steam"), &BURN_LICK = *new String("burn_tongue"), &BLEED_DROP = *new String("bleed_drop"), &ROT_DROP = *new String("rot_drop"), &DOOM = *new String("doom"), &BLOW = *new String("blow"),
 			&SPIDER = *new String("spiderStep"), &RAMSTEP = *new String("ramStep"), &RAMVOICE = *new String("ramVoice");
 	Dictionary DOT; DOT["dot"] = true;
 	Dictionary DOOMO; DOOMO["doom"] = true;
+	// Enemies.damage for a wound that goes on: its first lines (KsShots.hurt), and only what that leaves alone by GDScript
+	KsShots *ks = Object::cast_to<KsShots>(dots);
+	auto wound = [&](Object *e, double amt, const String &type, const Variant &src) {
+		if (ks && ks->hurt(e, amt, type, src, DOT).get_type() != Variant::NIL) return;
+		EN->call(sn->damage, e, amt, type, src, DOT.duplicate());
+	};
+	const bool show = !b(EN, sn->quiet);
 	int n = 0, n_in = 0;
 	int count = list.size();
 	for (int li = 0; li < count; li++) {
@@ -489,29 +499,33 @@ PackedInt32Array KsFoeStep::pass1(const Array &list_c, double dt, double sim_t, 
 		if ((t = f(e, sn->smoke_until)) > 0.0 && sim_t > t) { st(e, sn->smoke, tr.get(SMOKE, false).booleanize()); st(e, sn->smoke_until, 0.0); }
 		if ((t = f(e, sn->burn_t)) > 0.0) {
 			st(e, sn->burn_t, t - dt);
-			EN->call(sn->damage, e, f(e, sn->burn_dps) * dt, FIRE, V(e, sn->burn_src), DOT.duplicate());
+			wound(e, f(e, sn->burn_dps) * dt, FIRE, V(e, sn->burn_src));
 			if (!b(e, sn->alive)) continue;
-			Array a; a.append(e); a.append(dt); EN->call(sn->_fx, BURN_LICK, a);
+			if (show) {   // FX.burn_lick
+				const double fl = f(e, sn->fx_fl) + dt * (7.0 + C.scale * C.drad * 5.0);
+				st(e, sn->fx_fl, fl < 1.0 ? fl : fl - 1.0);
+				if (!(fl < 1.0)) { Array a; a.append(e); EN->call(sn->_fx, BURN_LICK, a); }
+			}
 		}
 		if ((t = f(e, sn->poison_t)) > 0.0) {
 			t -= dt; st(e, sn->poison_t, t);
-			EN->call(sn->damage, e, f(e, sn->poison_dps) * dt, TRUE_, V(e, sn->poison_src), DOT.duplicate());
+			wound(e, f(e, sn->poison_dps) * dt, TRUE_, V(e, sn->poison_src));
 			if (f(e, sn->poison_t) <= 0.0) st(e, sn->poison_dps, 0.0);
 			if (!b(e, sn->alive)) continue;
 		}
 		if ((t = f(e, sn->bleed_t)) > 0.0) {
 			st(e, sn->bleed_t, t - dt);
-			EN->call(sn->damage, e, f(e, sn->bleed_n) * f(e, sn->bleed_per) * dt, TRUE_, V(e, sn->bleed_src), DOT.duplicate());
+			wound(e, f(e, sn->bleed_n) * f(e, sn->bleed_per) * dt, TRUE_, V(e, sn->bleed_src));
 			if (!b(e, sn->alive)) continue;
 			if (f(e, sn->bleed_t) <= 0.0) { st(e, sn->bleed_n, 0.0); st(e, sn->bleed_hemo, 0.0); }
-			else { Array a; a.append(e); a.append(dt); EN->call(sn->_fx, BLEED_MOTE, a); }
+			else if (show && UtilityFunctions::randf() < dt * (1.0 + f(e, sn->bleed_n) * 0.5)) { Array a; a.append(e); EN->call(sn->_fx, BLEED_DROP, a); }   // FX.bleed_mote
 		}
 		if ((t = f(e, sn->rot_t)) > 0.0) {
 			st(e, sn->rot_t, t - dt);
-			EN->call(sn->damage, e, f(e, sn->rot_n) * f(e, sn->rot_per) * dt, TRUE_, V(e, sn->rot_src), DOT.duplicate());
+			wound(e, f(e, sn->rot_n) * f(e, sn->rot_per) * dt, TRUE_, V(e, sn->rot_src));
 			if (!b(e, sn->alive)) continue;
 			if (f(e, sn->rot_t) <= 0.0) st(e, sn->rot_n, 0.0);
-			else { Array a; a.append(e); a.append(dt); EN->call(sn->_fx, ROT_MOTE, a); }
+			else if (show && UtilityFunctions::randf() < dt * (1.0 + f(e, sn->rot_n) * 0.5)) { Array a; a.append(e); EN->call(sn->_fx, ROT_DROP, a); }   // FX.rot_mote
 		}
 		if ((t = f(e, sn->doom_t)) > 0.0) {
 			t -= dt; st(e, sn->doom_t, t);
@@ -966,6 +980,26 @@ struct QN {
 };
 QN *qn = nullptr;
 } // namespace
+
+// Enemies._pass3 for those who only wait for their next bolt at a tower (their clock runs down); the others are handed back for it, in order
+Array KsFoeStep::siege_due(const Array &mv, double dt, bool towers) {
+	if (!sn) sn = new SN();
+	Array out;
+	for (int i = 0; i < mv.size(); i++) {
+		Object *e = mv[i]; cur(e);
+		const bool flung = f(e, sn->fl_t) > 0.0;
+		if (!flung && !b(e, sn->_siege)) continue;
+		if (!b(e, sn->alive)) continue;
+		if (!flung && !b(e, sn->kite)) {
+			if (!towers) continue;
+			const double t = f(e, sn->siege_t);
+			if (t > dt) { st(e, sn->siege_t, t - dt); continue; }
+		}
+		out.append(mv[i]);
+	}
+	cur(nullptr);
+	return out;
+}
 
 void KsFoeStep::grid_build(const Array &mv) {
 	if (!qn) qn = new QN();

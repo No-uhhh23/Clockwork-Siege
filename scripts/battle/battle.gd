@@ -254,7 +254,6 @@ func update(dt: float) -> void:
 				if sp.get("warlord"): opts.warlord = true; opts.relic = sp.get("relic", false); opts.scale = 1.4
 				if sp.get("brute"):
 					opts.brute = true; opts.scale = sp.scale
-					if sp.get("titan"): opts.titan = true
 					if sp.get("dread"): opts.dread = true
 				if sp.get("lead"): opts.scale = sp.scale
 				if sp.get("boss") and sp.get("scale"): opts.scale = sp.scale
@@ -272,7 +271,7 @@ func update(dt: float) -> void:
 					if sp.get("charge"): e.rush = true
 					if sp.get("lead"): e.lead = true; e.hunt_r = 0.0; e.sg = 7; e.dmg_taken_mul = sp.tough
 					if sp.get("swarm"): e.swarm = true; e.sg = 7   # (the siege director does not count it)
-					if sp.get("boss"): e.relic = false
+					if sp.get("boss"): e.relic = false; e.dmg_taken_mul *= float(Waves.GIANT.tough[clampi(map_idx, 0, Waves.GIANT.tough.size() - 1)])   # (toughness, not life: its blows grow with its life)
 					if sp.get("warlord"): Bus.emit("warlordSpawn", e)
 					if sp.get("heart"): _sys_call("HeartBoss", "init", [e, sp.heart])
 				sp.left -= 1
@@ -460,7 +459,7 @@ func start_wave() -> void:
 				spawners.append({"id": J.id, "left": 1, "gap": 1.0, "t": 8.0 + i * 3.0 + randf() * 6.0, "gate": gs[(i + 2) % gs.size()], "hp_mul": J.hp_mul, "spd_mul": wd.spd_mul * DR.spd, "wave": wave, "brute": true, "dread": true, "scale": J.scale})
 	var trim: Dictionary = KsData.table("boss_hp_trim")
 	if wd.boss != null:
-		spawners.append({"id": wd.boss, "left": 1, "gap": 1.0, "t": 6.0, "gate": wd.boss_gate, "hp_mul": maxf(wd.boss_hp * trim.get(wd.boss, 1.0) * wd.boss_k, float(wd.get("boss_floor", 0.0)) / float(Waves.BOSS_DEFS[wd.boss].hp)), "spd_mul": 1.0, "wave": wave, "boss": true})
+		spawners.append({"id": wd.boss, "left": 1, "gap": 1.0, "t": 6.0, "gate": wd.boss_gate, "hp_mul": maxf(wd.boss_hp * trim.get(wd.boss, 1.0) * wd.boss_k, float(wd.get("boss_floor", 0.0)) / float(Waves.BOSS_DEFS[wd.boss].hp)), "spd_mul": 1.0, "wave": wave, "boss": true, "scale": Waves.GIANT.engine.get(wd.boss, 1.0)})
 		Bus.emit("bossIncoming", wd.boss, wd.boss_gate)
 	elif wd.warlord != null:
 		var wl: Dictionary = wd.warlord
@@ -482,12 +481,6 @@ func start_wave() -> void:
 			var gate_i: int = g0 if i == 0 else gs[(maxi(0, gs.find(g0)) + i) % gs.size()]
 			spawners.append({"id": b.id, "left": 1, "gap": 1.0, "t": 3.0 + i * 2.2, "gate": gate_i, "hp_mul": b.hp_mul, "spd_mul": wd.spd_mul * Waves.BAND.spd, "wave": wave, "brute": true, "scale": b.scale})
 			i += 1
-	if wd.titans != null:
-		var i := 0
-		for t in wd.titans:
-			spawners.append({"id": t.id, "left": 1, "gap": 1.0, "t": 6.0 + i * 5.0, "gate": gs[(i * 2 + 2) % gs.size()], "hp_mul": t.hp_mul, "spd_mul": wd.spd_mul * Waves.TITAN.spd, "wave": wave, "brute": true, "titan": true, "scale": t.scale})
-			i += 1
-		Bus.emit("titanIncoming", wd.titans)
 	if wd.heart != null and sword_start and not attract:
 		var H: Dictionary = wd.heart
 		spawners.append({"id": H.id, "left": 1, "gap": 1.0, "t": 10.0, "gate": H.gate, "hp_mul": H.hp_mul, "spd_mul": 1.0, "wave": wave, "heart": H.n, "scale": H.scale})

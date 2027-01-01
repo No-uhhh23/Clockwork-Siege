@@ -57,14 +57,23 @@
     }
     B.nospin();
   }
+  B.push().t(0, 18.5, 2.0).s(1.24, 1.24, 1.24).t(0, -17.0, -1.2);
   // ---- the head: a squat iron hood over a furnace grin
   B.mat(M.soot); B.push().t(0, 17.1, 1.2); B.revolve([[1.9, -0.6], [2.0, 0], [1.6, 0.8]], 28, { open: true }); B.pop();
   B.mat(M.iron); B.sculpt([
-    { b: [[0, 17.8, 1.6], [2.3, 1.75, 2.2]] }, { q: [[0, 17.0, 2.7], [1.55, 0.75, 1.0], 0.4], k: 0.4 }, { b: [[0.95, 18.35, 3.35], [1.05, 0.3, 0.65], [0.2, 0.25, 0.3]], mir: true, k: 0.18, m: M.ironL }, { b: [[0, 18.0, 3.7], [0.35, 0.65, 0.35]], k: 0.2, m: M.ironL }, { b: [[1.6, 17.3, 2.7], [0.5, 0.6, 0.8]], mir: true, k: 0.25, m: M.ironL },
-    { b: [[0.95, 17.85, 3.65], [0.62, 0.22, 0.6], [0, 0.2, 0.28]], mir: true, cut: true, k: 0.08, m: M.hole }, { q: [[0, 16.95, 3.85], [1.25, 0.36, 0.55], 0.2], cut: true, k: 0.08, m: M.hole },
-  ], { cell: 0.145, base: true });
-  B.mat(M.moltenY); for (const s of [-1, 1]) B.push().t(s * 0.95, 17.84, 3.4).rz(s * 0.28).s(2.3, 0.72, 1).sphere(0.21).pop(); B.mat(M.molten); B.push().t(0, 16.95, 3.38).s(1.15, 0.33, 0.12).sphere(1).pop(); B.mat(M.iron); for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.33, z = 3.72 - x * x * 0.1; B.sweep([[x, 17.35, z], [x, 16.95, z + 0.08], [x, 16.55, z]], 0.085, { sub: 1, n: 6 }); }
+    { b: [[0, 17.85, 1.6], [2.25, 1.7, 2.1]] }, { q: [[0, 17.25, 2.75], [1.45, 0.5, 0.95], 0.35], k: 0.4 }, { s: [[0.2, 18.1, 4.05], [2.1, 19.0, 2.75], 0.42, 0.34], mir: true, k: 0.14, m: M.ironL }, { s: [[0, 18.3, 3.8], [0, 17.45, 4.15], 0.3, 0.42], k: 0.16, m: M.ironL }, { b: [[1.65, 17.45, 2.8], [0.5, 0.45, 0.85]], mir: true, k: 0.2, m: M.ironL },
+    { s: [[1.75, 17.2, 1.9], [1.15, 15.35, 3.5], 0.5, 0.42], mir: true, k: 0.2 }, { b: [[0, 15.2, 3.65], [1.2, 0.5, 0.65]], k: 0.25, m: M.ironL }, { b: [[0.95, 17.95, 3.75], [0.78, 0.26, 0.85], [0, 0.2, 0.45]], mir: true, cut: true, k: 0.06, m: M.hole }, { q: [[0, 16.3, 3.6], [1.3, 0.72, 0.95], 0.3], cut: true, k: 0.08, m: M.hole }, { b: [[0.28, 17.3, 4.5], [0.12, 0.1, 0.2]], mir: true, cut: true, k: 0.03, m: M.hole },
+  ], { cell: 0.13, base: true });
+  B.mat(M.moltenY); for (const s of [-1, 1]) B.push().t(s * 0.95, 17.9, 3.3).rz(s * 0.45).s(2.3, 0.6, 1).sphere(0.17).pop(); B.mat(M.molten); B.push().t(0, 16.25, 3.0).s(1.15, 0.72, 0.2).sphere(1).pop();
+  for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.42, L = 0.9 + (i * 3 % 4) * 0.35; B.mat(M.molten); B.sweep([[x, 15.55, 4.1], [x, 15.45 - L * 0.5, 4.28], [x, 15.4 - L, 4.24]], [0.16, 0.07, 0.17], { sub: 3, n: 7, wear: 0 }); }
+  B.mat(M.rivet); for (let i = 0; i < 9; i++) { const f = (i - 4) / 4, x = f * 1.15, z = 4.1 - f * f * 0.5, L = 0.75 + (i % 2) * 0.28; K.horn([x, 16.98, z], [0, -1, 0.1], L, 0.15, 0.12); K.horn([x * 0.95, 15.55, z + 0.05], [f * 0.1, 1, 0.1], L * 0.9, 0.15, 0.12); } for (const s of [-1, 1]) K.horn([s * 1.35, 15.5, 3.85], [s * 0.7, 0.6, 0.6], 2.3, 0.28, 0.45, [0, 1, 0]);
+  for (const s of [-1, 1]) K.gash([[s * 1.9, 18.9, 2.6], [s * 2.15, 18.2, 2.65], [s * 1.95, 17.6, 3.2], [s * 1.75, 16.9, 3.4]], 0.07, M.molten, 5 + s);
   B.mat(M.iron); B.shell([0, 17.8, 1.6], [2.35, 1.8, 2.25], -13, 13, -80, 50, 0.24, { rivets: [2, 7], riv: M.rivet, rr: 0.13 }); for (const s of [-1, 1]) { B.mat(M.copper); B.push().t(s * 2.15, 18.0, 1.4).rz(s * PI / 2); B.revolve([[0, 0.25], [0.65, 0.2], [0.7, -0.15], [0.3, -0.35], [0, -0.35]], 20); B.pop(); B.mat(M.ironL); B.sweep([[s * 1.6, 18.9, 1.5], [s * 2.7, 19.5, 1.35], [s * 3.3, 20.7, 1.5], [s * 3.0, 21.9, 2.1]], t => 0.5 * (1 - t) * (1 + 0.06 * Math.sin(t * 60)) + 0.01, { sub: 6, wear: 1 }); }
+  B.pop();
+  // ---- a ridge of iron thorns on its shoulders, the burnt dead heaped between them, cages over the coals
+  for (const s of [-1, 1]) { B.mat(M.rivet); for (let i = 0; i < 5; i++) { const a = 0.15 + i * 0.3; K.horn([s * (5.1 + Math.sin(a) * 1.9), 15.6 + Math.cos(a) * 1.7, 0.2 + (i % 2 ? 1.0 : -0.8)], [s * Math.sin(a), Math.cos(a), 0.1], 2.3 - i * 0.22, 0.32, 0.3); }
+    for (let i = 0; i < 6; i++) K.skullet([s * (3.2 + (i % 3) * 0.62), 16.75 + (i > 2 ? 0.62 : 0) - (i % 3) * 0.1, 2.5 - (i % 3) * 0.5 - (i > 2 ? 0.3 : 0)], 0.56, s * (0.4 + i * 0.7), (i % 3 - 1) * 0.2, i % 2 ? M.clay : ['#8b7c62', 0.7, 0, 0], { cell: 0.2, hole: M.hole, eye: i % 2 ? null : M.molten });
+    K.gibbet([s * 5.9, 8.9, 2.4], 0.7, 0.85, { chain: M.ironL, iron: M.iron, bone: ['#8b7c62', 0.7, 0, 0], hole: M.hole, ry: s * 0.4, eye: M.molten }); }
   // ---- the sacred rope round the waist, slag ladles on chains, paper streamers half burnt
   B.mat(M.rope); K.ropeBand(0, 6.85, 0, 4.75, 4.75, 0, 'y'); K.ropeBand(0, 6.5, 0, 4.3, 4.3, 0.1, 'y');
   for (let i = 0; i < 6; i++) { const a = [-0.95, -0.35, 0.35, 0.95, 2.5, -2.5][i], x = Math.sin(a) * 4.75, z = Math.cos(a) * 4.75; swingT(B, x, 6.8, z, 1, 0, 0, 0.12, 1.5 + i * 0.3, i % 2); B.mat(M.iron); K.chain([x, 6.8, z], [x, 4.7, z], 6, 0.12); B.mat(M.iron); B.push().t(x, 4.3, z); B.revolve(HD.fillet([[0, -0.45], [0.35, -0.42], [0.52, -0.1], [0.58, 0.25], [0.48, 0.25], [0.4, 0]], 0.05, 2), 18, { open: true, angle: 45 }); B.pop(); B.mat(M.molten); K.ball(x, 4.42, z, 0.47, 1, 0.3, 1); B.nospin(); }

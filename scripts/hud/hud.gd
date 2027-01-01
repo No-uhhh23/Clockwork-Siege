@@ -287,7 +287,7 @@ func build() -> void:
 ## pin a control to an anchor point (ax, ay in 0..1) at an offset; centred = grow both ways horizontally
 func _anchor(c: Control, ax: float, ay: float, ox: float, oy: float, centred := false) -> void:
 	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay
-	c.offset_left = ox; c.offset_right = ox; c.offset_top = oy; c.offset_bottom = oy
+	c.offset_left = ox; c.offset_right = ox; c.offset_top = oy; c.offset_bottom = oy; c.set_meta("pin_x", ox)
 	if centred: c.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	elif ax >= 1: c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	if ay >= 1: c.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -642,11 +642,14 @@ func update(dt: float) -> void:
 	if st == "victory" or st == "defeat": ring.visible = false
 	else: ring.update(t)
 
+## shakes a control about the place it was pinned to (_anchor). Blows come faster than a shake lasts: the running one plays out, and its offsets, not its
+## position, move, so neither a second blow nor a wider number can leave it standing beside its place.
 func _shake(c: Control) -> void:
-	var tw := c.create_tween()
-	var x := c.position.x
-	for i in 4: tw.tween_property(c, "position:x", x + (6 if i % 2 == 0 else -6), 0.04)
-	tw.tween_property(c, "position:x", x, 0.04)
+	if c.has_meta("shaking") and (c.get_meta("shaking") as Tween).is_running(): return
+	var x: float = c.get_meta("pin_x", 0.0); var tw := c.create_tween(); c.set_meta("shaking", tw)
+	var put := func(d: float) -> void: c.offset_left = x + d; c.offset_right = x + d
+	var at := 0.0
+	for d in [6.0, -6.0, 6.0, -6.0, 0.0]: tw.tween_method(put, at, d, 0.04); at = d
 
 ## the drum: a ring that runs down to the wave; gold while calling early still pays
 func _update_ready() -> void:

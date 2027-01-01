@@ -16,6 +16,7 @@ const TRAITS := {"plated": "Plated", "warded": "Warded", "smoke": "Smoke-veiled"
 const MEANS := {"plated": "Arrows bounce off its plates", "warded": "Magic slides off it", "smoke": "Most towers can't see it. You can.", "kite": "Your soldiers can't reach it",
 	"mantlet": "Its front is shielded. Hit it from behind.", "mechanic": "It repairs the others", "regen": "It heals itself"}
 const FREEZE := ["Battle", "Enemies", "Captain", "Towers", "Combat", "Units"]
+const Film := preload("res://scripts/bosses/titan_film.gd")
 var FC: Dictionary = KsData.table("foe_cam")
 var queue: Array = []
 var cur: Variant = null
@@ -27,8 +28,11 @@ var boss_types := {}
 var boss_seen := {}
 var cards: VBoxContainer
 var big: VBoxContainer
+var hint: Label              # a titan's entrance: "Click to skip", small, from SKIP_AT on
+const SKIP_AT := 2.0
 var bars: Array[ColorRect] = []
 var _frozen: Array = []
+var film: Node               # TitanFilm: a real boss comes up over a hill
 var find_node: Node3D       # WeaponFind: the weapon rising out of the ground
 var tip_el: Control         # WeaponFind.tip: how to use it (corner card, ~9 s)
 var tip_t := 0.0
@@ -46,6 +50,7 @@ func _ready() -> void:
 	cards.anchor_left = 1; cards.anchor_right = 1; cards.anchor_top = 0.25; cards.anchor_bottom = 0.25
 	cards.offset_right = -18; cards.grow_horizontal = Control.GROW_DIRECTION_BEGIN; cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cards)
+	film = Film.new(); film.name = "TitanFilm"; add_child(film)
 	_offs.append(Bus.on("foeSpawn", func(e = null, _b = null, _c = null): met(e); want(e)))
 	_offs.append(Bus.on("battleStart", func(_a = null, _b = null, _c = null): reset()))
 
@@ -95,6 +100,7 @@ func _warm(id: String) -> void:
 	UI.preview.get_tex("enemies", id, func(_t): pass)
 
 func _ready_on_field(e) -> bool:
+	if film.can(e): return e.alive and film.scouted(e)   # (it comes over a hill beyond the field)
 	if not e.alive or float(Nb.gv(e, "spawnT", 1.0)) < 1.0: return false
 	var edge := float(KsData.table("play").get("edge", 66))
 	var C := Nb.node("Captain")
@@ -116,6 +122,7 @@ func update(real_dt: float) -> void:
 	if cur != null:
 		cur.t += real_dt
 		if cur.id == "find": _find_step(cur, real_dt)
+		if film.boss != null: film.step(real_dt)
 		if cur.t > cur.dur or not Nb.v("Battle", "active", false) or Nb.v("Battle", "state", "") in ["breach", "defeat"]: finish()
 		return
 	# batch 40: a weapon found, once the wave is held and nothing else is on screen
@@ -142,10 +149,12 @@ func update(real_dt: float) -> void:
 	var cam: Variant = null
 	if top.get("boss"):
 		var kind: String = str(top.e.def.id) + ("|t" if Nb.gv(top.e, "titan", false) else "|h" if int(Nb.gv(top.e, "heartBoss", 0)) > 0 else "")
-		if not boss_types.has(kind) and (_rk(top) == 3 or gap > float(FC.bossGap)): cam = top
+		if film.can(top.e): cam = top   # a titan never just appears
+		elif not boss_types.has(kind) and (_rk(top) == 3 or gap > float(FC.bossGap)): cam = top
 		boss_types[kind] = true
 	elif ready.size() == 1 and gap > float(FC.gap): cam = top
 	for x in ready:
+		if x != cam and film.can(x.e): continue   # (two titans at once: one entrance after the other)
 		queue.erase(x)
 		if x != cam: card(x.e)
 	if cam != null: cam_at = real_t; start(cam.e)
@@ -228,6 +237,7 @@ func start(e) -> void:
 	var boss: bool = Nb.gv(e, "boss", false) or int(Nb.gv(e, "heartBoss", 0)) > 0 or Nb.gv(e, "titan", false)
 	cur = {"id": id, "e": e, "t": 0.0, "dur": 3.6 if boss else 2.7}
 	_hold(true)
+	if film.can(e) and film.scouted(e): cur.dur = film.DUR; film.start(e); _title(e, d, id, boss, film.HILL + film.CLIMB + 1.1); Bus.emit("foeIntro", id); return
 	# the shot is sized to the WHOLE foe (batch 39): its height and width fit the 42 degree view with a margin
 	var sc := float(Nb.gv(e, "scale", 1.0))
 	var rad := maxf(0.5, float(d.get("rad", 1.0)) * sc)
@@ -239,38 +249,51 @@ func start(e) -> void:
 	var y := float(Nb.gv(e, "y", 0.0))
 	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "show_spot", [{"x": e.x, "y": y, "z": e.z, "r": r0, "cy": y + H * 0.55 + 1.2, "ly": y + H * 0.48, "fov": 42.0,
 		"spin": 0.78 * minf(1.0, 14.0 / r0) if boss else 1.15, "center": true, "in_s": 0.6, "secs": cur.dur + 0.4}])
-	# the title: name, size, traits, a line of lore
+	_title(e, d, id, boss)
+	Nb.do("Sfx", "play", ["ramVoice", {"x": e.x, "z": e.z, "size": "XXL" if d.get("size") == "BOSS" else d.get("size", "M"), "fam": d.get("fam", ""), "possessed": true}])
+	Nb.do("Sfx", "play", ["drum", {"possessed": true}])
+	Bus.emit("foeIntro", id)
+
+## the title: name, size, traits, a line of lore. wait > 0 = a titan's entrance: only the name, large, once it has roared
+func _title(e, d: Dictionary, id: String, boss: bool, wait := 0.0) -> void:
 	if big: big.queue_free()
 	var fc := Color(d.col[2]) if d.get("col") is Array and d.col.size() > 2 else Color("#ff6a3a")
 	big = Kit.vbox(2); big.alignment = BoxContainer.ALIGNMENT_CENTER; big.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85; big.anchor_bottom = 0.85
+	big.anchor_left = 0.5; big.anchor_right = 0.5; big.anchor_top = 0.85 if wait <= 0.0 else 0.975; big.anchor_bottom = big.anchor_top
 	big.grow_horizontal = Control.GROW_DIRECTION_BOTH; big.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var k := Kit.label(_kick(e, d).to_upper(), 13, Color("#ff9f80")); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.add_child(k)
-	var nm := Kit.label(str(d.get("name", id)), 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if wait <= 0.0: big.add_child(k)
+	var nm := Kit.label(str(d.get("name", id)), 64 if wait > 0.0 else 48, Color("#fff3da"), Kit.serif); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.add_child(nm)
 	if boss and d.get("title"):
 		var t := Kit.label(str(d.title).to_upper(), 13, Color("#ff9f80")); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(t)
-	var tg := Kit.hbox(8); tg.alignment = BoxContainer.ALIGNMENT_CENTER
-	if d.get("size") and d.size != "BOSS": tg.add_child(_tag(d.size, true))
-	for t in traits(d): tg.add_child(_tag(t))
-	if d.get("split"): tg.add_child(_tag("Breaks apart"))
-	big.add_child(tg)
-	var why := _means(d)
-	if why != "":
-		var wl := Kit.label(why, 22, Kit.GOLD2); wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(wl)
-	if d.get("lore"):
-		var l := Kit.rich("[center]%s[/center]" % d.lore, 17, Color("#fbf0dc")); l.custom_minimum_size.x = 720; big.add_child(l)
-	var sk := Kit.label("Click to skip", 12, Color("#e5d9c0")); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(sk)
+	if wait <= 0.0:
+		var tg := Kit.hbox(8); tg.alignment = BoxContainer.ALIGNMENT_CENTER
+		if d.get("size") and d.size != "BOSS": tg.add_child(_tag(d.size, true))
+		for t in traits(d): tg.add_child(_tag(t))
+		if d.get("split"): tg.add_child(_tag("Breaks apart"))
+		big.add_child(tg)
+		var why := _means(d)
+		if why != "":
+			var wl := Kit.label(why, 22, Kit.GOLD2); wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.add_child(wl)
+		if d.get("lore"):
+			var l := Kit.rich("[center]%s[/center]" % d.lore, 17, Color("#fbf0dc")); l.custom_minimum_size.x = 720; big.add_child(l)
+	var sk := Kit.label("Click to skip", 12, Color("#e5d9c0")); sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if wait <= 0.0: big.add_child(sk)
+	else:
+		if is_instance_valid(hint): hint.queue_free()
+		hint = sk; sk.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(sk); Kit.on_world(sk, false)
+		sk.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); sk.grow_horizontal = Control.GROW_DIRECTION_BEGIN; sk.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		sk.offset_right = -28; sk.offset_bottom = -20; sk.modulate.a = 0.0
+		var ht := sk.create_tween(); ht.tween_interval(SKIP_AT); ht.tween_property(sk, "modulate:a", 0.8, 0.3)
 	add_child(big)
 	for c in big.get_children():
 		if c is Label or c is RichTextLabel: Kit.on_world(c, false)
 	back(big)
 	big.modulate.a = 0.0
-	big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
-	Nb.do("Sfx", "play", ["ramVoice", {"x": e.x, "z": e.z, "size": "XXL" if d.get("size") == "BOSS" else d.get("size", "M"), "fam": d.get("fam", ""), "possessed": true}])
-	Nb.do("Sfx", "play", ["drum", {"possessed": true}])
-	Bus.emit("foeIntro", id)
+	var tw := big.create_tween()
+	if wait > 0.0: tw.tween_interval(wait)
+	tw.tween_property(big, "modulate:a", 1.0, 0.25 if wait > 0.0 else 0.55)
 
 ## one soft dark plate behind the whole title: it stands on the bare picture
 func back(v: Control) -> void:
@@ -285,6 +308,9 @@ func finish() -> void:
 	var was: Dictionary = cur
 	cur = null; gap_t = 1.4
 	if was.id == "find": _find_done(was)
+	film.finish()
+	if is_instance_valid(hint): hint.queue_free()
+	hint = null
 	_hold(false)
 	if Nb.v("Cam", "camera") != null: Nb.do("Cam", "end_show")
 	if big:
@@ -309,13 +335,19 @@ func reset() -> void:
 	if tip_el: tip_el.queue_free(); tip_el = null
 	queue.clear()
 	if cur != null: finish()
+	film.forget()
 	gap_t = 0; boss_seen.clear(); boss_types.clear(); cam_at = -1e9
 	Kit.clear(cards)
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if cur == null or not hold or cur.t <= 0.6: return
-	var skip: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or \
-		(ev is InputEventKey and ev.pressed and ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE])
+	var hit: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or \
+		(ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode in [KEY_SPACE, KEY_ENTER])
+	var skip: bool = hit or (ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE)
+	if hit and film.boss != null:   # he may still be swinging his sword: only a press after a pause counts, and none before "Click to skip" shows
+		var calm: bool = cur.t - float(cur.get("hit", -9.0)) > 0.5
+		cur.hit = cur.t
+		if cur.t < SKIP_AT or (not calm and cur.t < SKIP_AT + 1.5): skip = false; get_viewport().set_input_as_handled()
 	if skip:
 		finish(); get_viewport().set_input_as_handled()
 

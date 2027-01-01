@@ -33,7 +33,7 @@ func host() -> void:
 			if e.boss_state.seal_t > 0.0 and k > 6:
 				for h in 8: root.get_node("Bosses").cap_dmg(e, 1.0, "melee", root.get_node("Captain").src, {}); await wait(0.3)
 		E.kill(e, null); await wait(0.6)
-	await wait(1.0); save_text("host.seen", seen); paused = true; write("foes", E.list.filter(func(e): return e.alive).size()); await wait(1.0); mark("all"); paused = false; await sync("dying", 40)
+	await wait(1.0); save_text("host.seen", seen); paused = true; write("foes", E.list.filter(func(e): return e.alive).size()); await wait(1.0); mark("all"); await sync("counted", 40); paused = false; await sync("dying", 40)   # (held until the friend has counted: a fallen giant pours out its young a moment later)
 	await wait(1.0); ok(true, "")
 
 func join() -> void:
@@ -43,7 +43,7 @@ func join() -> void:
 	await sync("late", 60); var L: Array = E.list.filter(func(e): return e.id == "tekkosen" and e.alive); ok(L.size() == 1, "the late boss is not here")
 	if L.size(): ok(L[0].boss_state.phase == read("phase"), "phase %s, host %s" % [L[0].boss_state.phase, read("phase")]); ok(absi(int(L[0].spd_mul * 1000) - read("spd")) < 3, "speed %s, host %s" % [L[0].spd_mul, read("spd")])
 	mark("late_ok"); await sync("clean"); await wait(1.0); seen.clear(); mark("clean_ok"); await until(func(): return marked("all"), "the bosses", 150); await wait(0.5)
-	var n: int = E.list.filter(func(e): return e.alive).size(); print("   foes: host ", read("foes"), ", friend ", n); ok(absi(n - read("foes")) < 3, "young ones twice or missing"); mark("all")
+	var n: int = E.list.filter(func(e): return e.alive).size(); print("   foes: host ", read("foes"), ", friend ", n); ok(absi(n - read("foes")) < 3, "young ones twice or missing"); mark("counted"); mark("all")
 	var h := FileAccess.get_file_as_string(o.dir + "/host.seen").split("\n"); var kinds := {}
 	for q in h: kinds[q.get_slice(" ", 0) + " " + q.get_slice(" ", 1)] = 1
 	print("   moves: host ", h.size(), ", friend ", seen.size(), "; ", kinds.keys())
