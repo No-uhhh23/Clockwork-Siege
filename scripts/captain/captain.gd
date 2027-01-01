@@ -425,6 +425,7 @@ func despawn() -> void:
 	if art:
 		art.catch_axes(true); art.waves.clear(); art.clear_slashes(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
+		if art.jets: art.jets.queue_free(); art.jets = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
 	if gunfx: gunfx.clear()
 	if shadow: shadow._hide()
@@ -1050,6 +1051,7 @@ func step(dt: float, real_dt: float) -> void:
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t); trail_l.update(sim_t)
 	var cam_p := _cam_pos()
+	art.ham_burn(dt, cam_p)
 	if tip_line: tip_line.update(sim_t, cam_p); tip_line_l.update(sim_t, cam_p)
 	if rocks: rocks.update(dt)
 	if ctl or chase: update_camera(real_dt)
@@ -1282,7 +1284,7 @@ func start_pilot_move(id: String, aim_yaw = null) -> void:
 	if M.get("turn"): fx(&"steam", [x, y + 3.0, z, 3])
 	else: fx(&"ring", [x, y + 0.2, z, 3, [3, 2, 1], 0.35])
 
-func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
+func start_cut(player: bool, aim_yaw = null, fin := false, torn := false) -> void:   # torn: out of the hammer's vault (CapHam)
 	var set_ := move_set()
 	if combo_t <= 0.0 and (act == null or act.kind != "cut"): combo_n = 0
 	# the axes' own chains (CapAxe); batch 47/48: the twin katanas write each cut on the spot
@@ -1314,9 +1316,10 @@ func start_cut(player: bool, aim_yaw = null, fin := false) -> void:
 		M = set_[3] if fin else CapMoves.flurry_next(idx == 0, low)
 		combo_n = 0 if fin else idx + 1
 	else:
-		idx = combo_n % set_.size()
-		M = set_[idx]
+		idx = combo_n % (3 if set_ == CapMoves.MOVES.hammer else set_.size())
+		M = CapHam.next(idx, torn) if set_ == CapMoves.MOVES.hammer else set_[idx]
 		combo_n = idx + 1
+		if player and M.has("heave"): snd("capHeave", { possessed = true, x = x, z = z, gainK = 0.55 * float(M.heave) })
 	if tgt != null: yaw = ang_approach(aim_yaw if aim_yaw != null else yaw, atan2(tgt.x - x, tgt.z - z), 1.4 if player else 3.2)
 	elif aim_yaw != null: yaw = aim_yaw
 	var stp: float = M.step * 0.45
@@ -1567,7 +1570,7 @@ func update_act(dt: float) -> void:
 			if M.get("turn", 0.0) and A.t > M.hitT0 and t_prev < M.hitT1:
 				var a0 := clampf(t_prev, M.hitT0, M.hitT1)
 				var a1 := clampf(A.t, M.hitT0, M.hitT1)
-				if M.id == "axe": yaw += float(M.turn) * (CapMoves.e_io((a1 - M.hitT0) / (M.hitT1 - M.hitT0)) - CapMoves.e_io((a0 - M.hitT0) / (M.hitT1 - M.hitT0)))   # the weight gathers speed
+				if M.has("soft"): yaw += float(M.turn) * (CapMoves.e_io((a1 - M.hitT0) / (M.hitT1 - M.hitT0)) - CapMoves.e_io((a0 - M.hitT0) / (M.hitT1 - M.hitT0)))   # the weight gathers speed
 				else: yaw += float(M.turn) * (a1 - a0) / (M.hitT1 - M.hitT0)
 				if pilot != null:
 					if randf() < 0.5: fx(&"steam", [x, y + 2.5, z, 1])
@@ -1577,6 +1580,9 @@ func update_act(dt: float) -> void:
 				var k0 := CapMoves.e_io(sat(t_prev / M.strikeEnd))
 				var k1 := CapMoves.e_io(sat(A.t / M.strikeEnd))
 				var d: float = (k1 - k0) * A.step
+				if M.id == "hammer" and M.get("turn", 0.0):   # the gyre carries him the way he set out, not the way he faces as he spins
+					if not A.has("way"): A.way = yaw
+					fx = sin(A.way); fz = cos(A.way)
 				x += fx * d; z += fz * d
 			if A.tgt != null and ev(A.tgt, "alive", true) and A.t < M.hitT0:
 				yaw = ang_approach(yaw, atan2(A.tgt.x - x, A.tgt.z - z), dt * 6.0)
@@ -1587,14 +1593,14 @@ func update_act(dt: float) -> void:
 			if A.t > M.hitT0 - 0.005 and t_prev < M.hitT1:
 				sweep(A, maxf(t_prev, M.hitT0 - 0.005), minf(A.t, M.hitT1))
 			if cmd != null and pilot == null and not A.get("autoHit", false) and A.t >= M.hitT0: A.autoHit = true; automaton_strike(A)
-			if A.t > (M.hitT0 - 0.02 if M.id == "axe" else M.a * 0.5) and t_prev < (M.hitT1 + 0.05 if M.id == "axe" else M.strikeEnd + 0.05):
+			if A.t > (M.hitT0 - 0.02 if M.has("soft") else M.a * 0.5) and t_prev < (M.hitT1 + 0.05 if M.has("soft") else M.strikeEnd + 0.05):
 				trail_samples(A, t_prev, A.t)
 			if not A.echoed and A.t >= M.hitT1 + 0.03:
 				A.echoed = true; art.echo(A)   # the katana's white slashes fly out
 			if M.get("hopUp") and not A.get("hopped", false) and A.t >= M.a * 0.6 and not air:
 				A.hopped = true; vy = float(M.hopUp); air = true
 			if M.get("slam") and not A.quaked and A.t >= M.hitT1:
-				A.quaked = true; art.ham_slam(0, 1.5)
+				A.quaked = true; art.ham_slam(0, 2.0)
 			if M.get("quake") and not A.quaked:
 				var qa: int = int(M.quake.at)
 				if A.t >= M.segT[qa] + M.segs[qa].d:
@@ -1693,23 +1699,12 @@ func sample_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 			return out.lerp_from(_base, A.pose, CapMoves.e_io(env))
 	return out.copy_from(_base)
 
-## over the hammer: knees up, both feet drive out, he lands low; the hammer's head stays where it bit and the haft swings over with his hand
+## head over heels across the planted hammer and out of it with both boots (CapHam.vault): its head stays where it bit
 func _kick_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
-	var C := CapMoves.CP
-	var k := sat(t / A.dur)
-	if k < 0.34: out.lerp_from(_start, C.hVault, CapMoves.e_io(k / 0.34))
-	elif k < 0.5: out.lerp_from(C.hVault, C.hKick, CapMoves.ease_k(CapMoves.Ez.IN, (k - 0.34) / 0.16))
-	elif k < 0.66: out.copy_from(C.hKick)
-	else: out.lerp_from(C.hKick, C.hLand, CapMoves.e_io((k - 0.66) / 0.34))
 	var Sc := S()
 	var c := cos(yaw); var s := sin(yaw)
 	var dx: float = A.hx - x; var dz: float = A.hz - z
-	var b := Vector3((dx * c - dz * s) / Sc - out.h.x, (A.hy - y) / Sc - out.h.y, (dx * s + dz * c) / Sc - out.h.z).normalized()
-	var q := CapPose.quat(b, Vector3(0.2, 0.5, 0.8 if b.z > 0.0 else -0.8))
-	out.q = (_start.q.slerp(q, CapMoves.e_io(k / 0.12)) if k < 0.12 else q)
-	if k > 0.74: out.q = out.q.slerp(C.hLand.q, CapMoves.e_io((k - 0.74) / 0.26))
-	out.bdW = 1.0
-	return out
+	return CapHam.vault(_start, t, Vector3((dx * c - dz * s) / Sc, (A.hy - y) / Sc, (dx * s + dz * c) / Sc), float(rig.w.get("tip", 1.0)) - 0.2, Sc, out)
 
 func spd_mul() -> float:
 	return (1.0 + (stage - 1) * 0.012) * float(art.melee_k().get("rate", 1.0)) * art.fury_rate()
@@ -1751,14 +1746,19 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 		var br := 1.0 + 0.8 * kk
 		TL.col = Color(1.22 * br, 1.25 * br, 1.36 * br)
 		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.col = TL.col
-	var axe: bool = A.kind == "cut" and M.id == "axe"
-	if axe: n = maxi(n, 10); art.axe_trail()
+	var axe: bool = A.kind == "cut" and M.has("soft")   # (the axes and the hammer: a broad smear)
+	if axe:
+		n = maxi(n, 10)
+		if M.id == "hammer": art.ham_trail()
+		else: art.axe_trail()
 	var way := _from - Vector3(x, y, z)
 	if sim_t - _tr_t < 0.07: way.y = _tr_y - y
 	_tr_y = y; _tr_t = sim_t
 	if way.length_squared() > 16.0: way = Vector3.ZERO
+	var y1 := yaw; var round_: bool = axe and M.get("turn", 0.0) != 0.0
 	for i in range(1, n + 1):
 		var t := t0 + (t1 - t0) * i / n
+		if round_: yaw = y1 + _turn_back(M, t, t1)
 		var bt := blade_at(A, t); var off := way * (1.0 - float(i) / n); bt[0] += off; bt[1] += off
 		var k := -0.35 if axe else (0.62 if rig.w.get("pole", false) else 0.5)
 		var at := sim_t - (t1 - t) / sp
@@ -1775,9 +1775,16 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 			if rig.weaponL and rig.w.get("twinKat", false):
 				if not A.has("tipPL"): A.tipPL = []
 				A.tipPL.append(blade_at(A, t, true)[1] + off)
+	yaw = y1
+
+## how far short of t1's his turn still is at time t of a blow that spins him: the path of the blade between two frames runs round with him
+func _turn_back(M: Dictionary, t: float, t1: float) -> float:
+	var w: float = M.hitT1 - M.hitT0
+	return float(M.turn) * (CapMoves.e_io(sat((t - M.hitT0) / w)) - CapMoves.e_io(sat((t1 - M.hitT0) / w)))
 
 func sweep(A: Dictionary, t0: float, t1: float) -> void:
 	var M: Dictionary = A.M
+	var y1 := yaw; var round_: bool = M.has("soft") and M.get("turn", 0.0) != 0.0
 	if M.get("multi"):   # a move with several strikes in it may cut the same foe again
 		if not A.has("mult"): A.mult = {}
 		for si in M.multi:
@@ -1791,7 +1798,10 @@ func sweep(A: Dictionary, t0: float, t1: float) -> void:
 	for side in sides:
 		var pt = null
 		for i in n + 1:
-			var bt := blade_at(A, t0 + (t1 - t0) * i / n, side == 1)
+			var t := t0 + (t1 - t0) * i / n
+			if round_: yaw = y1 + _turn_back(M, t, t1)
+			var bt := blade_at(A, t, side == 1)
+			yaw = y1
 			if pt != null: cut_test(A, bt[0], bt[1], pt, side == 1)
 			pt = bt[1]
 
