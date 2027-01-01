@@ -224,7 +224,7 @@ func step(dt: float) -> void:
 	_mat.set_shader_parameter("hot_from", float(spot.D) * 0.6 if t < tr else 0.0)
 	_mat.set_shader_parameter("hot_r", _hot_r if t < tr else 9.0)
 	_mat.set_shader_parameter("lit", (minf(_flash, 0.25) if Save.settings().get("reduceFlash", false) else _flash) * 0.55 + (0.2 if t > tr else 0.0))
-	_mat.set_shader_parameter("edge", 0.35 if t > tr else 0.0)
+	_mat.set_shader_parameter("edge", 0.35 if t > tr and not Perf.key() in ["lite", "low"] else 0.0)   # (15 depth reads a pixel: not on the lowest graphics)
 
 func _once(k: String, at: float) -> bool:
 	if _done.has(k) or t < at: return false
