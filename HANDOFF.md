@@ -1684,6 +1684,8 @@ the hour of the day (`World.day.show`), F colours (Natural, Golden, Old film, In
 saves a PNG to the player's own Pictures folder, in "Clockwork Siege" (else `user://pictures`). Escape: back to the pause menu, view, hour and HUD as they were. `UI.mode` is "photo", `Cam.photo` true
 (nothing dissolves for the captain then). It takes every key itself. Not offered in a match against a friend; in co-op the friend waits as for any menu. Tests: `photo_test.gd`,
 `T=coop_photo_test tools/net/coop_menu.sh DIR`; pictures: `photo_shot.gd -- --map=`. Sound "shutter". Not checked: a real card, the sound by ear, the Pictures folder on Windows.
+- Opened while he looks through his own eyes (sights, scope, automaton, sniper tower, castle): `_stand_back` leaves his hands, the scope and the see-through tower behind and
+  stands his body there with the weapon; close() puts them back. The lens widens to 45 degrees. Check and pictures: `tests/photo_eyes.gd` (`-- --out=DIR --only=scope`).
 
 ### Trees are real (scripts/world/felling.gd, `World.fell`)
 Every tree within 96 m of the castle can come down: cut by his blades (`Captain._cut_tree`, two strokes at level 1, one later), blown over by shells, slams and whirls (`Ground.blast`,
@@ -2685,7 +2687,10 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
   ground (stones, houses, towers, the castle's wall and ring) and he turns to it. `Cam._clear_arc` now looks every 5 degrees round the circle (six angles let houses slip through), counts an eye inside
   a house as worse than something in between, and a close-up cuts instead of gliding through a tower, house or boulder (`_through`). Not out of water or lava either.
   While he is in the castle a find waits (`FoeIntro._in_castle`) and rises when he steps out; if the next wave is called before the scene could play, it is his at once without it.
+  Deep among tall stones (realm 12's basalt fields), where no eye can see it, it waits too until he steps out (`FoeIntro._in_sight`).
   Test: `tests/find_place_test.gd` (finds, the castle, and foes behind houses).
+- **The fallen warden's heart was circled through the castle, towers and boulders** (21 of 48 tries partly hidden): `HeartBoss._closeup` now gives `show_spot` its `secs`, so `_clear_arc` picks a free circle. Test: `tests/heart_view_test.gd`.
+- **A new battle starts clean**: `FX.clear` left out `Frac`, so broken foes of the last battle lay on in the next one for some seconds and its first wave could wait for its giants. Test: `tests/battle_fresh_test.gd`.
 - **The bar at the top slid away under fire**: every blow on the castle started a new shake from where the last one had just put the bar, so a hard siege walked it up to 550 px
   right, under the buttons, gold and wave hidden. `Hud._shake` moves the offsets about the pinned place, one shake at a time (`tests/hud_shake_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).
