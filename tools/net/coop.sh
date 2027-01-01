@@ -1,6 +1,6 @@
 #!/bin/bash
 # [T=another_test] coop.sh <dir> [test options...]: two copies of the game on this machine, one battle. Each gets its own save folder. DRAW=1 draws them (xvfb, Vulkan)
-D=$1; shift; HERE=$(cd "$(dirname "$0")/../.." && pwd); rm -rf "$D"; mkdir -p "$D/h" "$D/g"
+D=$1; shift; HERE=$(cd "$(dirname "$0")/../.." && pwd); [ -e "$D/project.godot" ] || [ -e "$D/.git" ] && { echo "$D is a copy of the game: name an empty folder for the output"; exit 2; }; rm -rf "$D"; mkdir -p "$D/h" "$D/g"
 if [ -n "$DRAW" ]; then R="xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-driver vulkan --audio-driver Dummy --resolution ${SIZE:-1280x720}"; else R="godot --headless"; fi
 for w in h g; do
   [ $w = h ] && C=host || C=join
