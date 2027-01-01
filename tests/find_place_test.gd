@@ -1,0 +1,64 @@
+extends SceneTree
+## "Weapon found": wherever he stands, the weapon rises from free ground (not in a boulder, house, tower or the castle's wall) and the eye sees it.
+##   HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script tests/find_place_test.gd -- [--realms=7,9,12] [--n=40]
+func fr(n := 1) -> void: for i in n: await process_frame
+func _init() -> void:
+	var realms := [5, 7, 9, 12]; var N := 30
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--realms="): realms = Array(a.substr(9).split(",")).map(func(q): return int(q))
+		if a.begins_with("--n="): N = int(a.substr(4))
+	await fr(); root.add_child(load("res://scenes/main.tscn").instantiate()); await fr(20); seed(5)
+	var G := root.get_node("Game"); var C := root.get_node("Captain"); var W := root.get_node("World"); var S := root.get_node("Save"); var H := root.get_node("Hud"); var A := root.get_node("Arms"); var K := root.get_node("Castle"); var P := root.get_node("Possess"); var M := root.get_node("Cam"); var T := root.get_node("Towers")
+	S.data.story = {"seen": 1, "lessons": 1, "done": 1, "n": 9, "intro": 99}; S.settings().hints = false; S.settings().tips = false
+	var bad := 0; var n := 0; var turned := 0
+	for realm in realms:
+		G.dev_enter(realm - 1); await fr(60); G.dev.close()
+		if G.story.on: G.story.finish()
+		G.dev.act("fill"); await fr(10)
+		if P.active: P.exit("foot")
+		var Ro := []
+		for p in W.map.props: if p.kind in ["rock", "basalt", "ember"]: for t in p.pts: if Vector2(t[0], t[2]).length() < 120: Ro.append(t)
+		for i in N:
+			var a := randf() * TAU; var r: float = [K.outer_r() + randf_range(-2.0, 3.5), randf_range(25, 90)][i % 2]; var x := sin(a) * r; var z := cos(a) * r
+			if i % 4 == 1 and Ro.size(): var t: Array = Ro.pick_random(); x = t[0] + sin(a) * 3.0; z = t[2] + cos(a) * 3.0
+			if i % 4 == 3: var tw = T.list.pick_random(); x = tw.x + sin(a) * 4.0; z = tw.z + cos(a) * 4.0
+			C.x = x; C.z = z; C.y = C.ground_y(x, z); await fr(20); C.yaw = a + PI; var was: float = C.yaw
+			S.data.arms.own.erase("horoku"); A.due = {"id": "horoku", "main": false}
+			if not H.intro.start_find(): continue
+			n += 1; turned += int(C.yaw != was); var c: Dictionary = H.intro.cur; var why := ""
+			if W.solids.deep(c.x, c.z, 0.5, c.y) > 0.05: why = "in a stone or a house, %.2f m" % W.solids.deep(c.x, c.z, 0.5, c.y)
+			for t in T.list: if Vector2(t.x - c.x, t.z - c.z).length() < 3.0: why = "in a tower"
+			if Vector2(c.x, c.z).length() < K.wall_r() + 0.6 and Vector2(C.x, C.z).length() > K.wall_r(): why = "in the castle's wall"
+			for k in 120:   # the eye never goes through a house, a boulder or a wall on its way
+				await fr(); var q: Vector3 = M.camera.global_position
+				if k > 2 and why == "" and W.solids.deep(q.x, q.z, 0.05, q.y) > 0.1: why = "the eye inside a stone or a house %d frames in" % k
+			var e: Vector3 = M.camera.global_position; var d := Vector2(e.x - c.x, e.z - c.z); var l := d.length()
+			if W.solids.cam_back(c.x, c.y + 0.9, c.z, d.x / l, d.y / l, l, (e.y - c.y - 0.9) / l) < l - 0.5: why += " hidden from the eye"
+			if why != "": bad += 1; print("BAD realm %d he %.1f %.1f: %s" % [realm, C.x, C.z, why])
+			H.intro.finish(); await fr(40)
+	# a new foe's close-up with a house between him and it: the eye cuts to it, it does not glide through the rooms
+	var seen := 0; var E := root.get_node("Enemies")
+	for realm in realms:
+		G.dev_enter(realm - 1); await fr(60); G.dev.close()
+		if G.story.on: G.story.finish()
+		if P.active: P.exit("foot")
+		var Ho := []
+		for p in W.map.props + W.country: if p.kind in ["house", "hut", "ruinhouse", "ruinwall"]: for t in p.pts: if Vector2(t[0], t[2]).length() < 130 and Vector2(t[0], t[2]).length() > 30: Ho.append(t)
+		Ho.shuffle()
+		for t in Ho.slice(0, 14):
+			var a := float(t[3]) + randf_range(-0.5, 0.5) + (PI if randf() < 0.5 else 0.0); var d := Vector2(sin(a), cos(a))
+			C.x = t[0] + d.x * 5.0; C.z = t[2] + d.y * 5.0; C.y = C.ground_y(C.x, C.z); C.cam_yaw = a + PI; C.yaw = a + PI; await fr(40)
+			E.clear() if E.has_method("clear") else null
+			var f = E.spawn("ankylet", W.paths[0], W.paths[0].L * 0.5, 0.0, {}); await fr(2)
+			if f == null: continue
+			var at := Vector2(t[0] - d.x * 9.0, t[2] - d.y * 9.0)
+			if W.solids.deep(at.x, at.y, 1.0, W.height(at.x, at.y)) > 0.0: f.alive = false; continue   # (foes walk on roads, not in houses)
+			f.x = t[0] - d.x * 9.0; f.z = t[2] - d.y * 9.0; f.y = W.height(f.x, f.z)
+			H.intro.start(f); seen += 1; var inn := 0
+			for k in 60:
+				await fr(); var q: Vector3 = M.camera.global_position
+				if W.solids.deep(q.x, q.z, 0.05, q.y) > 0.1: inn += 1
+			if inn > 1: bad += 1; print("BAD realm %d house at %.0f %.0f: the eye glides through it, %d frames" % [realm, t[0], t[2], inn])
+			H.intro.finish(); f.alive = false; await fr(40)
+	print("%d close-ups past a house" % seen)
+	print("%d finds, he turned for %d, %d bad" % [n, turned, bad]); print("FIND PLACE ", "PASS" if bad == 0 and n > 20 and turned > 5 else "FAIL"); quit(bad)

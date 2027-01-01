@@ -365,6 +365,10 @@ func start_find() -> bool:
 	var base: Variant = C if foot else (C.get("in_tower") if C and C.get("in_tower") else Nb.v("Possess", "active"))
 	var bx: float = float(base.x) if base != null else 0.0; var bz: float = float(base.z) if base != null else 6.0
 	var fy: float = float(C.get("yaw")) if foot and C.get("yaw") != null else atan2(-bx, -bz)
+	if base != null:
+		var way := find_way(Vector2(bx, bz), fy, 2.2 if foot else 4.0, base)
+		if foot and way != fy: C.yaw = way   # (he turns to it)
+		fy = way
 	var x := bx + sin(fy) * (2.2 if foot else 4.0); var z := bz + cos(fy) * (2.2 if foot else 4.0); var y := KsU.ground_y(x, z)
 	var tgt := Vector3(C.x, C.y + 1.3, C.z) if foot else Vector3(bx, (float(base.y) if base != null and base.get("y") != null else KsU.ground_y(bx, bz)) + 4.0, bz)
 	var sc: float = {"fuuma": 3.2, "chakram": 2.3, "spear": 1.35, "bow": 1.6, "sling": 2.2, "hammer": 1.4, "axe": 1.7, "kunai": 2.2}.get(f.id, 1.6)
@@ -393,6 +397,23 @@ func start_find() -> bool:
 	big.modulate.a = 0.0; big.create_tween().tween_property(big, "modulate:a", 1.0, 0.55)
 	Nb.do("Sfx", "play", ["quake", {"x": x, "z": z, "possessed": true}])
 	return true
+
+## the way nearest to fy in which the ground r metres from p is free: a find rises out of the earth, not inside a boulder, a house, a tower or the castle's wall
+func find_way(p: Vector2, fy: float, r: float, from: Object = null) -> float:
+	var S: Object = World.solids; var l := p.length(); var wr: float = Castle.wall_r(); var ring: float = Castle.outer_r()
+	var best := fy; var least := INF; var y0 := KsU.ground_y(p.x, p.y)
+	for i in 24:
+		var a := fy + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 24.0; var d := Vector2(sin(a), cos(a)); var q := p + d * r; var m := p + d * r * 0.5
+		var y := KsU.ground_y(q.x, q.y); var bad := i * 0.01
+		if S != null: bad += 4.0 * minf(1.0, S.deep(q.x, q.y, 0.9, y)) + minf(1.0, S.deep(m.x, m.y, 0.2, y0))
+		for t in Towers.list: if not is_same(t, from) and q.distance_to(Vector2(t.x, t.z)) < 3.9: bad += 3.0
+		var k := q.length()
+		if l > wr: bad += 4.0 * clampf(wr + 1.5 - k, 0.0, 1.0) + 2.0 * clampf(1.0 - absf(k - ring), 0.0, 1.0)   # (the wall, and the outer ring with its spikes)
+		else: bad += 4.0 * clampf(k - wr + 1.2, 0.0, 1.0) + clampf(minf(l, wr * 0.72) - k, 0.0, 1.0)   # (in the courtyard: between keep and wall)
+		if absf(y - y0) > 1.2: bad += 1.0
+		if bad < least: least = bad; best = a
+		if bad < 0.01 * i + 0.02: break
+	return best
 
 ## the find as it stands in the air, centred on its own middle: a weapon line's first form is the model he will hold (weapons/, tpa/ for the
 ## bow and the sling, whose string and cords are laid here), a throwable the one he throws (finds/). Discs and the kunai stand up to be seen.
