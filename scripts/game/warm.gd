@@ -180,6 +180,8 @@ func _draw_storm() -> void:
 	if cam == null or DisplayServer.get_name() == "headless": return
 	var q := QuadMesh.new(); q.size = Vector2(2, 2); var m := ShaderMaterial.new(); m.shader = FoeIntro.Film.DREAD; m.render_priority = -99; m.set_shader_parameter("k", 0.0)
 	var n := MeshInstance3D.new(); n.mesh = q; n.material_override = m; n.extra_cull_margin = 16384.0; cam.add_child(n); _shown.append(n)
+	if World.wx: World.wx.warm()   # rain, snow or ash, before the first front
+	if World.fell: var s := MeshInstance3D.new(); s.mesh = KsFell._stump_mesh(); s.material_override = World.flora_mat; cam.add_child(s); s.scale = Vector3.ONE * 0.004; s.position = Vector3(0, -0.4, -4.0); _shown.append(s)   # a tree by itself: the first one felled
 
 ## the fireworks over a won realm (KsTriumph), before its last wave: a shell with its stars burnt out
 func _draw_fest() -> void:

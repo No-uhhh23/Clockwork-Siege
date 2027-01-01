@@ -1687,6 +1687,15 @@ saves a PNG to the player's own Pictures folder, in "Clockwork Siege" (else `use
 - Opened while he looks through his own eyes (sights, scope, automaton, sniper tower, castle): `_stand_back` leaves his hands, the scope and the see-through tower behind and
   stands his body there with the weapon; close() puts them back. The lens widens to 45 degrees. Check and pictures: `tests/photo_eyes.gd` (`-- --out=DIR --only=scope`).
 
+### Weather (scripts/world/weather.gd, `World.wx`)
+Twice in a realm's 50 waves a front rolls in over 16 s and stays four waves (`KsWeather.of_wave`, the same for everyone, so co-op needs no message): rain with far thunder in spring, autumn, jungle and
+ruins, a blizzard in the winter realms, ashfall in the fire realms. Never in waves 24, 25, 37, 38, 49, 50 (the great bosses keep a clear sky), nor in battles that are not 50 waves long. For eye and ear
+only: no rule of the battle hangs on it. The drops are one MultiMesh round the camera, moved by `ks_rain.gdshader` on the battle's clock (it stands still in a pause); fewer by quality (`SHARE`).
+The sky and light are still all `daylight.gd`: `gloom` 0..1 closes the cloud deck (`ks_sky` uniform `closed`), greys the palette, thickens the air; `spark` is the lightning (none with Reduce flashes).
+Foes get a faint wet edge from the global `ks_storm` (`WET` in daylight.gd, used in ks_mob): without it they sank into the dark land. Sounds: `thunderFar` (4 takes, tools/sfx/sounds_fest.py), the
+rain bed (tools/sfx/rain_bed.py, on the Amb bus). The shader is warmed behind the load (`warm.gd`). Tests: `weather_test.gd`; `weather_sight.gd -- --maps=2` measures how far foes stand out from
+the land, clear against storm; films: `rain_film.gd -- --map= --storm= --flash=1`. Not checked: a real graphics card, the sounds by ear.
+
 ### Trees are real (scripts/world/felling.gd, `World.fell`)
 Every tree within 96 m of the castle can come down: cut by his blades (`Captain._cut_tree`, two strokes at level 1, one later), blown over by shells, slams and whirls (`Ground.blast`,
 `CapArt`), taken by a flying slash (`CapSlash`) or trampled by a titan (`Bosses._footfall`). It falls away from the blow, lands on the slope with dust and leaves, crushes the foes under it

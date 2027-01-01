@@ -28,6 +28,7 @@ uniform vec3 cloud_dark = vec3(0.45, 0.55, 0.7);
 uniform vec3 cloud_glow = vec3(0.0);                  // light from below (fire), strongest near the horizon
 uniform float veil = 0.0;                             // the sun behind haze
 uniform vec3 c_moon = vec3(0.75, 0.82, 1.0);
+uniform float closed = 0.0;                           // bad weather: a low grey deck draws shut over all of it (KsWeather)
 uniform float moon_r = 0.042;                         // its half width, radians
 
 float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -98,6 +99,20 @@ void sky() {
 					c = mix(c, cc, b.a * bank.y);
 				}
 			}
+		}
+		if (closed > 0.003 && y > -0.02) {
+			vec2 dm = d.xz / (yp + 0.36), sv = sn.xz / max(length(sn.xz), 0.01), wind = TIME * vec2(0.0042, 0.0019); float sp = length(fwidth(d)) / (yp + 0.36);
+			float big = textureLod(clouds, dm * 0.055 + wind * 0.2, 4.0).r * 0.6 + textureLod(clouds, dm * 0.13 + wind * 0.4 + 0.3, 3.5).g * 0.4;   // one grey vault, darker and lighter by the mile
+			vec3 deck = mix(cloud_dark * 0.55, cloud_lit * 0.80, smoothstep(0.32, 0.66, big));
+			for (int i = 0; i < 2; i++) {                                         // heavy rolls hang under it in two layers
+				float z = i == 0 ? 0.30 : 0.47; vec4 k = textureLod(cloud_deck, dm * z + weather_at + wind * (i == 0 ? 0.6 : 1.0) + float(i) * 0.43, max(log2(sp * z * 2048.0) + 0.6, 0.0));
+				float lit = clamp(0.10 + k.b * 0.62 + dot(k.rg - 0.5, sv) * 0.7, 0.0, 1.0);
+				deck = mix(deck, mix(cloud_dark * (i == 0 ? 0.62 : 0.50), cloud_lit * 0.86, lit * lit * (0.55 + 0.6 * big)), smoothstep(0.05, 0.75, k.a) * (i == 0 ? 0.75 : 0.85));
+			}
+			deck += cloud_glow * (0.05 + exp(-yp * 4.0) * 0.5) * (0.3 + big);
+			deck = mix(deck, c_hor, 0.9 * exp(-yp * 6.0));                        // rain hangs before the hills
+			float shut = smoothstep(1.0 - closed * 1.6, 1.5 - closed * 1.6, big + 0.15);
+			c = mix(c, deck, shut * smoothstep(-0.02, 0.05, y));
 		}
 		COLOR = max(c, vec3(0.0));
 	}
