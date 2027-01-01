@@ -1821,7 +1821,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   - Same battles: `tools/perf/parity.sh` equal in realms 3, 8 and 4 (1,500 steps). Cloud, old and new at the same time, x3, `--pace=1 --hp=8`: 500 foes median 12.6 -> 11.6, 600 foes 13.9 -> 12.6 ms;
     the longest 5% of frames 22-24 -> 17-21 ms. On a busy machine 500 / 600 foes held x2.95 / x3.00 against x2.83 / x2.87.
   - **The gain is small, and x3 does NOT hold with 500 tough foes on a slow machine.** The critic's (two windows each, old and new): 500 foes x2.29 / x1.99 -> x2.59 / x2.13, a second run
-    x2.18 / x2.11 -> x2.22 / x2.17; 600 foes x1.94 / x1.98 -> x2.18 / x2.08, mean frame 22.7 -> 21 ms. So 2-13%. The Windows DLLs of this round were built but never loaded before the merge.
+    x2.18 / x2.11 -> x2.22 / x2.17; 600 foes x1.94 / x1.98 -> x2.18 / x2.08, mean frame 22.7 -> 21 ms. So 2-13%. The Windows DLLs load under Wine (entry point found); not yet run on real Windows.
   - Left: nothing single is worth 1 ms any more (trace: foes' C++ passes ~1.7, the crowd 0.65, all else under 0.4 a step). More needs the foes' fields in flat arrays, or fewer foes thinking each step.
 - `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. `tests/step_length_test.gd`: the same field at 60, 30, 25 and 20 steps a second (98-112 of 220 killed, 134-149 lives taken, same walls). The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
