@@ -5,7 +5,7 @@ extends RefCounted
 ## (+Y up the blade, +Z the edge), qL / free = the left hand's weapon turn / where it reaches. L < 0.5 = the left hand lets go.
 
 const KEYS := ["hipY", "hipYaw", "hipPitch", "spYaw", "spPitch", "spRoll", "lt", "lk", "rt", "rk", "la", "ra", "L", "headPitch",
-	"gl", "lf", "rf", "bdP", "bdR", "bdUp", "bdW", "hipX", "hipZ", "hipRoll"]
+	"gl", "gr", "lf", "rf", "bdP", "bdR", "bdUp", "bdW", "hipX", "hipZ", "hipRoll"]
 ## the body keys Captain.smooth_body eases (CAP_SMOOTH; the chest and head are on CapBody's spring)
 const SMOOTH := ["hipY", "hipYaw", "hipPitch", "lt", "lk", "rt", "rk", "la", "ra", "lf", "rf"]
 
@@ -28,6 +28,7 @@ var ra := 0.0
 var L := 1.0
 var headPitch := 0.0
 var gl := 0.0
+var gr := 0.0   # the right hand slid this far up the haft (the hammer's vault)
 var lf := 0.0
 var rf := 0.0
 var bdP := 0.0
@@ -74,7 +75,7 @@ static func make(o: Dictionary = {}) -> CapPose:
 func copy_from(s: CapPose) -> CapPose:
 	h = s.h; q = s.q; qL = s.qL; free = s.free
 	hipY = s.hipY; hipYaw = s.hipYaw; hipPitch = s.hipPitch; spYaw = s.spYaw; spPitch = s.spPitch; spRoll = s.spRoll
-	lt = s.lt; lk = s.lk; rt = s.rt; rk = s.rk; la = s.la; ra = s.ra; L = s.L; headPitch = s.headPitch; gl = s.gl
+	lt = s.lt; lk = s.lk; rt = s.rt; rk = s.rk; la = s.la; ra = s.ra; L = s.L; headPitch = s.headPitch; gl = s.gl; gr = s.gr
 	lf = s.lf; rf = s.rf; bdP = s.bdP; bdR = s.bdR; bdUp = s.bdUp; bdW = s.bdW
 	hipX = s.hipX; hipZ = s.hipZ; hipRoll = s.hipRoll
 	return self
@@ -89,7 +90,7 @@ func lerp_from(a: CapPose, b: CapPose, t: float) -> CapPose:
 	spYaw = lerpf(a.spYaw, b.spYaw, t); spPitch = lerpf(a.spPitch, b.spPitch, t); spRoll = lerpf(a.spRoll, b.spRoll, t)
 	lt = lerpf(a.lt, b.lt, t); lk = lerpf(a.lk, b.lk, t); rt = lerpf(a.rt, b.rt, t); rk = lerpf(a.rk, b.rk, t)
 	la = lerpf(a.la, b.la, t); ra = lerpf(a.ra, b.ra, t); L = lerpf(a.L, b.L, t); headPitch = lerpf(a.headPitch, b.headPitch, t)
-	gl = lerpf(a.gl, b.gl, t); lf = lerpf(a.lf, b.lf, t); rf = lerpf(a.rf, b.rf, t)
+	gl = lerpf(a.gl, b.gl, t); gr = lerpf(a.gr, b.gr, t); lf = lerpf(a.lf, b.lf, t); rf = lerpf(a.rf, b.rf, t)
 	bdP = lerpf(a.bdP, b.bdP, t); bdR = lerpf(a.bdR, b.bdR, t); bdUp = lerpf(a.bdUp, b.bdUp, t); bdW = lerpf(a.bdW, b.bdW, t)
 	hipX = lerpf(a.hipX, b.hipX, t); hipZ = lerpf(a.hipZ, b.hipZ, t); hipRoll = lerpf(a.hipRoll, b.hipRoll, t)
 	return self

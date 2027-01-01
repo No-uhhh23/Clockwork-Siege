@@ -37,8 +37,8 @@ func host() -> void:
 		B.state = "between"; M.link.say("prep", [7, {"w": 7}]); write("held%d" % i, int(L.gold)); mark("held%d" % i); await sync("held%d" % i); await wait(0.5); ok(L.gold < 95.0, "paid twice: %s" % L.gold)
 	# the golden ram: he breaks one, one slips away; the same on both screens, the host's purse counts
 	var R: Object = G.gold_ram; R.on = true; B.wave = 9; B.state = "wave"; M.link.say("wave", [9, B.wave_data]); await wait(0.5); R._earned = 500.0; R._due = -1.0
-	root.get_node("Captain").x = 150.0; R.let_out(); ok(R.e != null, "no ram"); L.gold = 0.0; mark("ram"); await sync("ram"); await wait(0.8); ok(R.broken == 1 and R.e == null, "his blow did not break it here"); print("   the ram: host broken %d, slipped %d" % [R.broken, R.slipped])
-	R.let_out(); var r: Object = R.e; mark("ram2"); await sync("ram2"); r.s = r.path.L - 40.0; await until(func(): return R.e == null, "it slips away", 15); ok(R.slipped == 1, "slipped %d" % R.slipped); mark("slip"); await sync("slip")
+	root.get_node("Captain").x = 150.0; R.let_out(); ok(R.e != null, "no ram"); L.gold = 0.0; mark("ram"); await sync("ram", 60); await wait(0.8); ok(R.broken == 1 and R.e == null, "his blow did not break it here"); print("   the ram: host broken %d, slipped %d" % [R.broken, R.slipped])
+	R.let_out(); var r: Object = R.e; mark("ram2"); await sync("ram2"); R._stay = 3.0; await until(func(): return R.e == null, "it slips away", 30); ok(R.slipped == 1, "slipped %d" % R.slipped); mark("slip"); await sync("slip")
 	# the friend's last blow ends the wave: it still counts, the next dare comes a moment later
 	for q in E.list.duplicate(): q.alive = false
 	B.between_t = 1e9; B.wave = 7; B.state = "wave"; M.link.say("wave", [7, B.wave_data]); B.next_wave = {"w": 8}; D()._late = []; dare("plunge", 1, 7); L.gold = 0.0; paid.clear()
@@ -63,8 +63,10 @@ func join() -> void:
 	C.x = e.x; C.z = e.z; C.act = {"kind": "plunge", "t": 0.0}; E.damage(e, 1e6, "true", C.src); await wait(0.3); C.act = null; mark("foe")
 	for i in 2:
 		await sync("held%d" % i); await wait(0.6); var g: int = G.feats.host_paid; print("   untouched %d: told %d" % [i, g]); ok(g == read("held%d" % i), "told %d" % g); ok(L.gold < 95.0, "purse %s" % L.gold); mark("held%d" % i)
-	var R: Object = G.gold_ram; R.on = true; await sync("ram"); await until(func(): return R.e != null, "the ram here", 5); await wait(0.6); E.damage(R.e, 1e6, "true", root.get_node("Captain").src); ok(R.e == null and R.broken == 1, "not broken here"); mark("ram")
-	await sync("ram2"); await until(func(): return R.e != null, "the next one", 5); mark("ram2"); await sync("slip"); await wait(0.5); ok(R.e == null and R.slipped == 1 and R.broken == 1, "here: broken %d, slipped %d" % [R.broken, R.slipped]); print("   the ram: friend broken %d, slipped %d" % [R.broken, R.slipped]); mark("slip")
+	var R: Object = G.gold_ram; R.on = true; await sync("ram"); await until(func(): return R.e != null, "the ram here", 5); await wait(0.6); var gone := 0.0
+	while R.e != null and gone < 40.0: E.damage(R.e, 1e6, "true", root.get_node("Captain").src); gone += 0.3; await wait(0.3)
+	ok(R.broken == 1 and gone > 8.0, "broken here %d after %.0f s" % [R.broken, gone]); mark("ram")
+	await sync("ram2"); await until(func(): return R.e != null, "the next one", 5); mark("ram2"); await wait(1.0); ok(absf(R.v) > 6.0, "it runs here at %.1f" % R.v); await sync("slip", 40); await wait(0.5); ok(R.e == null and R.slipped == 1 and R.broken == 1, "here: broken %d, slipped %d" % [R.broken, R.slipped]); print("   the ram: friend broken %d, slipped %d" % [R.broken, R.slipped]); mark("slip")
 	paid.clear(); await sync("last"); u = read("uid2"); await until(func(): return M.by_id.has(u) and D().id == "plunge", "the last foe"); await wait(0.3); e = M.by_id[u]
 	C.act = {"kind": "plunge", "t": 0.0}; E.damage(e, 1e6, "true", C.src); await wait(0.6); C.act = null; ok(paid.size() == 1, "his last blow rings here: %s" % [paid]); await sync("lastk"); await wait(0.4); ok(D().pay != 1000, "the next dare here: %s" % [D().state()]); mark("last")
 	await sync("end"); mark("end")

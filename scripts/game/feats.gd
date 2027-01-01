@@ -64,7 +64,7 @@ func _mark(i: int, tower: bool) -> void:
 func _last_blow() -> void:
 	var C := Nb.node("Captain")
 	if Nb.node("Game").get_tree().paused or UI.mode != "none" or UI.choice_open or C.mode == "down" or C.iframe_t > 0.0: return
-	Nb.do("Game", "slow_mo", [0.5, 0.3])
+	Nb.do("Game", "slow_mo", [0.5, 0.3, true])
 
 ## did that blow end the wave? (nobody left on the field, nobody still to come)
 func _was_last() -> bool:

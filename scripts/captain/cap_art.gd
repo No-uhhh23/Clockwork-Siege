@@ -9,7 +9,9 @@ extends RefCounted
 
 @warning_ignore("shadowed_global_identifier") const CapMoves := preload("res://scripts/captain/cap_moves.gd")
 
-const KWAVE := { v = 24.0, life = 0.36, gap = 0.035, sub = 6, dmg = 0.5, k0 = 0.3 }
+const KWAVE := { v = 24.0, life = 0.36, gap = 0.035, dmg = 0.5, k0 = 0.3 }
+## the flying cuts' share by the sword's form. Until Jan 1 a quick next click lost them, so only the last of a flurry flew; now every cut's does, each weaker
+const WAVE_FORM := [1.0, 1.0, 1.0, 0.35, 0.3]
 const HAM := { t = [0.3, 0.85, 1.5], r = [3.2, 4.8, 6.6, 8.6], dmg = [0.9, 2.6, 4.6, 7.6], leap = [0, 4, 8, 12], vy = [0, 7.5, 9.5, 11.5],
 	fd = [1.6, 2.4, 3.6, 5], fh = [1.2, 1.8, 2.6, 3.6], walk = 0.55, fis = { n = 11, gap = 1.9, r = 2.3, dmg = 2.2 }, bounce = 10.5 }
 const AXE := { gain = 2.0, kill = 4.0, hold = 2.6, decay = 16.0, rate = 0.35, rageT = 7.0, rageRate = 1.55, rageDmg = 1.25, heal = 0.012, exec = 0.2,
@@ -149,6 +151,8 @@ func katana_k() -> float:
 const SLASHES := [0, 0, 0, 1, 2]
 
 func echo(A: Dictionary) -> void:
+	if A.echoed: return
+	A.echoed = true
 	var k0 := katana_k()
 	if k0 < 0.0: return
 	for key in ["tipP", "tipPL"]:
@@ -158,37 +162,54 @@ func echo(A: Dictionary) -> void:
 			if key == "tipP" and A.get("player", false): C.snd("capWave", { possessed = true, x = C.x, z = C.z, gainK = 0.4 + 0.3 * k0 })
 
 func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
-	var P := P0
-	var st := maxi(1, ceili(P0.size() / 18.0))
-	if st > 1:
-		P = []
-		for i in range(0, P0.size(), st): P.append(P0[i])
-		if (P0.size() - 1) % st: P.append(P0[P0.size() - 1])
-	var pts := _smooth(P, KWAVE.sub)
 	var M: Dictionary = A.get("M", {})
 	var form: int = clampi(C.arms.stage_idx("blade"), 0, 4)
 	var n: int = SLASHES[form] + (1 if M.get("heavy", 0) and form >= 2 else 0) - (twin if M.get("heavy", 0) else 0)
 	if n <= 0: return
-	var br := 0.95 + 0.75 * k
-	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * (0.7 + 0.3 * k)
+	var raw := CapBlade.sweep_of(PackedVector3Array(P0))
+	if raw.size() < 4: return
+	for i in raw.size(): raw[i] = C._over_ground(raw[i]) + Vector3(0, 0.12, 0)
+	var R := CapBlade.even(raw, raw, 3); R = CapBlade.unhook(R[0], R[0], R[2])
+	if float(R[2]) < 1.5: return
+	R = CapBlade.even(R[0], R[0], 5)   # (it grows tenfold as it flies: a corner of a hand's width would be one of a metre)
+	var P: PackedVector3Array = R[0]; var n_ := CapBlade.N
+	var life: float = KWAVE.life + 0.1 * k; var v: float = KWAVE.v * (1 + 0.3 * k)
+	# the way each point flies: one even fan from the cut's one end to its other, so it opens and never folds; the steeper the cut the narrower, down to
+	# straight ahead as one (each point straight out from him, an overhead cut's top flew apart into a hairpin)
+	var lo := INF; var hi := -INF; var turn := 0.0; var last := NAN; var a0 := 0.0
+	for q in P:
+		lo = minf(lo, q.y); hi = maxf(hi, q.y)
+		if Vector2(q.x - C.x, q.z - C.z).length() < 0.6: continue   # over his head: no side to speak of
+		var an: float = atan2(q.x - C.x, q.z - C.z) - C.yaw
+		if is_nan(last): a0 = wrapf(an, -PI, PI); turn = a0
+		else: turn += wrapf(an - last, -PI, PI)
+		last = an
+	var wide := 1.0 - 0.85 * smoothstep(0.12, 0.45, (hi - lo) / maxf(0.1, R[2]))
+	a0 = clampf(a0, -2.0, 2.0) * wide; var a1 := clampf(turn, -2.0, 2.0) * wide
+	var back := PackedVector3Array(); back.resize(n_)
+	for i in n_:
+		var an: float = C.yaw + lerpf(a0, a1, float(i) / (n_ - 1)); back[i] = Vector3(-sin(an), 0, -cos(an))
+	# how the field climbs on each point's way out: it flies over the land, not into the hill
+	var rise := PackedVector4Array(); rise.resize(n_)
+	for i in range(0, n_ + 1, 2):
+		i = mini(i, n_ - 1)
+		var q := P[i]; var d := Vector2(-back[i].x, -back[i].z) * v * life * 0.25
+		var g: float = C.ground_y(q.x, q.z); var y := Vector4.ZERO
+		for j in 4: y[j] = C.ground_y(q.x + d.x * (j + 1), q.z + d.y * (j + 1)) - g
+		rise[i] = y
+	for i in range(1, n_ - 1, 2): rise[i] = (rise[i - 1] + rise[i + 1]) * 0.5
+	for e in 3:
+		var was := rise.duplicate()
+		for i in range(1, n_ - 1): rise[i] = was[i] * 0.5 + (was[i - 1] + was[i + 1]) * 0.25
+	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * WAVE_FORM[form] * (0.7 + 0.3 * k)
 	var hits: Dictionary = A.get("hits", {}).duplicate()
 	for i in n:
-		waves.append({ cx = C.x, cz = C.z, pts = pts, t = -KWAVE.gap * i, life = KWAVE.life + 0.1 * k + 0.04 * i, v = KWAVE.v * (1 + 0.3 * k) * (1 - 0.1 * i),
-			w = (0.034 + 0.05 * k) * (1 + 0.18 * i), col = Color(1.45 * br, 1.52 * br, 1.8 * br), dy = 0.07 * i, cut = i == 0, hits = hits, dmg = dmg, player = A.get("player", true) })
+		waves.append({ cx = C.x, cz = C.z, pts = P, back = back, rise = rise, len = R[2], form = form, blade = null, t = -KWAVE.gap * i, life = life + 0.04 * i, v = v * (1 - 0.1 * i),
+			w = (0.04 + 0.06 * k) * (1.0 - 0.4 * i), pw = 1.0 - 0.35 * i, dy = 0.07 * i, cut = i == 0, hits = hits, dmg = dmg, player = A.get("player", true) })
 
-## Catmull-Rom through the points, sub per span, the ends kept (smoothPts)
-static func _smooth(P: Array, sub: int) -> Array:
-	var n := P.size()
-	if n < 3: return P.duplicate()
-	var o := []
-	for i in n - 1:
-		var p0: Vector3 = P[maxi(i - 1, 0)]; var p1: Vector3 = P[i]; var p2: Vector3 = P[i + 1]; var p3: Vector3 = P[mini(i + 2, n - 1)]
-		for s in sub:
-			var t := float(s) / sub
-			var t2 := t * t; var t3 := t2 * t
-			o.append(0.5 * (2.0 * p1 + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
-	o.append(P[n - 1])
-	return o
+func clear_waves() -> void:
+	if wave_mesh: for w in waves: wave_mesh.close(w.blade)
+	waves.clear()
 
 ## the charged dash's slash (CapSlash): its own step, drawing and cuts
 var slashes := []
@@ -206,32 +227,33 @@ func step_slashes(dt: float) -> void:
 		elif not S.step(dt): S.queue_free(); slashes.remove_at(i)
 
 func update_waves(dt: float) -> void:
-	var draw := []
 	for j in range(waves.size() - 1, -1, -1):
 		var w: Dictionary = waves[j]
 		w.t += dt
 		if w.t >= w.life:
+			if wave_mesh: wave_mesh.close(w.blade)
 			waves.remove_at(j); continue
 		if w.t < 0.0: continue
-		var f: float = w.t / w.life
-		var out := []
+		var f: float = w.t / w.life; var fly: float = w.v * w.t
+		if wave_mesh:
+			if w.blade == null: w.blade = wave_mesh.open(w.pts, w.back, w.rise, w.len, w.form)
+			if w.blade != null: wave_mesh.draw(w.blade, f, fly, w.len, w.w, w.pw)
+		if not w.cut or dt <= 0.0: continue
+		var P: PackedVector3Array = w.pts; var D: PackedVector3Array = w.back; var R: PackedVector4Array = w.rise; var q4 := minf(f, 1.0) * 4.0; var j4 := mini(int(q4), 3); var out := PackedVector3Array(); out.resize(P.size())
 		var r_max := 0.0
-		for p in w.pts:
-			var d := Vector2(p.x - w.cx, p.z - w.cz)
-			var r := d.length()
-			if r < 0.25: d = Vector2(sin(C.yaw), cos(C.yaw)) * 0.25
-			var s: float = (maxf(0.25, r) + w.v * w.t) / maxf(0.25, r)
-			out.append(Vector3(w.cx + d.x * s, p.y + w.dy - f * 0.25, w.cz + d.y * s))
-			r_max = maxf(r_max, maxf(0.25, r) * s)
-		draw.append([out, w.w * (1.0 + 0.6 * f), w.col * pow(1.0 - f, 0.7)])
-		if not w.cut: continue
+		for i in P.size():   # as in the shader
+			var p := P[i]; var x: float = p.x - D[i].x * fly; var z: float = p.z - D[i].z * fly
+			out[i] = Vector3(x, p.y + w.dy + lerpf(R[i][j4 - 1] if j4 else 0.0, R[i][j4], q4 - j4), z)
+			r_max = maxf(r_max, Vector2(x - w.cx, z - w.cz).length())
 		C.for_foes(w.cx, w.cz, r_max + 3.0, func(e):
 			if not _ev(e, "alive", true) or w.hits.has(e): return
 			var rr := _rad(e) * 0.85 + 0.6
-			var top: float = e.y + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0)) * 2.0 + 1.0
-			for q in out:
-				if (q.x - e.x) * (q.x - e.x) + (q.z - e.z) * (q.z - e.z) > rr * rr: continue
-				if q.y < e.y - 1.2 or q.y > top: continue
+			var ey: float = e.y; var top: float = ey + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0)) * 2.0 + 1.0
+			var c := Vector3(e.x, 0, e.z)
+			for i in out.size() - 1:
+				var a := out[i]; var b := out[i + 1] - a; var l := b.x * b.x + b.z * b.z
+				var q := a + b * clampf(((c.x - a.x) * b.x + (c.z - a.z) * b.z) / maxf(l, 1e-6), 0.0, 1.0)
+				if (q.x - c.x) * (q.x - c.x) + (q.z - c.z) * (q.z - c.z) > rr * rr or q.y < ey - 1.2 or q.y > top: continue
 				w.hits[e] = true
 				C.set_blow(C.strike_src(), (q.x - w.cx) * 0.25, (q.z - w.cz) * 0.25, 1.0, { x = (randf() - 0.5) * 0.7, y = 1.0, z = (randf() - 0.5) * 0.7 })
 				C._damage(e, w.dmg, { shred = 1.2 }); C.blow = null
@@ -239,7 +261,6 @@ func update_waves(dt: float) -> void:
 				if w.player and randf() < 0.5: C.snd("hitSlash", { possessed = true, x = e.x, z = e.z })
 				if not _ev(e, "alive", true): C.art_kill(e)
 				return)
-	if wave_mesh: wave_mesh.draw(draw)
 
 # ================================================================= the hammer
 func start_charge() -> void:
@@ -308,6 +329,54 @@ func leap_land() -> void:
 	C.act = { kind = "seq", M = CapMoves.SPECIAL.hamLand, t = 0.0, player = true }
 	ham_slam(A.lv, 1.5)
 
+## dust driven out along the ground from a blow, low and gone soon: it must never hide him (it used to stand round him in a cloud, and nobody saw the kick)
+func _dust_out(x: float, y: float, z: float, n: int, r: float, v: float, k := 1.0) -> void:
+	for i in n:
+		var a := (i + randf() * 0.7) / n * TAU; var q := v * randf_range(0.75, 1.15)
+		C.fxa(&"alpha", [x + cos(a) * r, y + 0.15, z + sin(a) * r, cos(a) * q, 0.5, sin(a) * q, 0.5 + 0.2 * k, 0.35 * k, 1.25 * k, [0.62, 0.56, 0.48], 0.36, null, -0.2, 3.2, 0.0, randf() * 6.0, 0.4])
+
+## the Great Warhammer's engines drive it into the ground: fire bursts out from under the head along the field
+func _slam_fire(x: float, y: float, z: float, r: float, lv: int) -> void:
+	var F: Node = C._n("FX")
+	if F == null or not F.has_method("lick"): return
+	var n := 12 + 4 * lv
+	for i in n:
+		var a := (i + randf() * 0.6) / n * TAU; var v := r * randf_range(1.6, 2.6)
+		F.lick(x + cos(a) * 0.5, y + 0.25, z + sin(a) * 0.5, randf_range(0.55, 0.9), randf_range(0.22, 0.36), 1.3, cos(a) * v, 0.2, sin(a) * v)
+	C.fx(&"sparks", [x, y + 0.3, z, 16 + 6 * lv, 9, [4, 1.8, 0.5], 0.5, 0.09]); C.fx(&"light", [x, y + 1.2, z, 9.0, [3.2, 1.4, 0.45], 0.2])
+
+## the smear behind its head: steel, and for the Great Warhammer the glow of its fire
+func ham_trail() -> void:
+	if C.trail: C.trail.rich = 0.15; C.trail.col = Color(1.5, 0.62, 0.22) * 0.55 if HamJets.fits(C.rig) else Color(0.62, 0.58, 0.52)
+
+var jets: HamJets
+## the Great Warhammer's four exhausts, every frame after his pose: lit as he coils, full through the strike, coughing out after it
+func ham_burn(dt: float, eye: Vector3) -> void:
+	var on: bool = art() == "hammer" and HamJets.fits(C.rig) and C.pilot == null and C.rig.g.visible and C._root != null and is_instance_valid(C._root)
+	if not on:
+		if jets and is_instance_valid(jets) and jets.visible: jets.clear(); jets.visible = false
+		return
+	if jets == null or not is_instance_valid(jets): jets = HamJets.new(); C._root.add_child(jets)
+	jets.visible = true
+	var want := _throttle(C.act)
+	if want > 0.9 and jets.power < 0.5 and dt > 0.0 and not _roar: _roar = true; C.snd("capJet", { possessed = true, x = C.x, z = C.z })
+	elif want < 0.5: _roar = false
+	jets.update(C.rig.weapon.global_transform, want, C.sim_t, dt, eye, C._n("FX"))
+var _roar := false
+
+func _throttle(A) -> float:
+	if A == null: return 0.0
+	match A.kind:
+		"cut":
+			if A.M.get("id", "") != "hammer": return 0.0
+			if A.t >= A.M.hitT0 + (0.045 if A.M.get("turn", 0.0) else -0.035) and A.t < A.M.hitT1: return 1.0   # (the gyre: once the head has rolled over)
+			return 0.25 if A.t < A.M.hitT1 and A.t > A.M.a * 0.3 and not A.M.get("turn", 0.0) or A.M.get("turn", 0.0) and A.t >= A.M.hitT1 and A.t < A.M.strikeEnd else 0.0
+		"hamCharge": return [0.1, 0.25, 0.45, 0.8][A.lv]
+		"hamLeap": return 0.35 if A.t > A.dur * 0.25 and A.t < A.dur * 0.55 else 1.0
+		"hamKick": return 1.0 if A.t > CapHam.TEAR - 0.06 and A.t < A.dur - 0.05 else 0.15
+		"plunge": return 1.0
+	return 0.0
+
 ## the hammer comes down: lv 0 (the combo's third blow) .. 3 (a full charge). Returns how many it struck.
 func ham_slam(lv: int, off: float, o := {}) -> int:
 	var fx := sin(C.yaw); var fz := cos(C.yaw)
@@ -334,7 +403,8 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 		if not _ev(e, "alive", true): C.art_kill(e); return
 		if not fling(e, ux, uz, HAM.fd[lv], HAM.fh[lv] * (0.8 + 0.4 * randf()), { dmg = dm * 0.2, src = s_ }) and not _ev(e, "boss", false) and e is Object: e.stagger_t = maxf(e.stagger_t, 0.5 + 0.25 * lv)
 		if e is Object: e.flinch = 1.0))
-	C.fx(&"ring", [cx, gy + 0.15, cz, R0, [3, 2.3, 1.3], 0.45, 1.6]); C.fx(&"ring", [cx, gy + 0.2, cz, R0 * 0.5, [3.4, 2.8, 1.8], 0.28])
+	var hot := HamJets.fits(C.rig)   # (the shock of its engines: fire-coloured)
+	C.fx(&"ring", [cx, gy + 0.15, cz, R0, [2.8, 1.15, 0.35] if hot else [3, 2.3, 1.3], 0.38 if hot else 0.45, 1.1 if hot else 1.6]); C.fx(&"ring", [cx, gy + 0.2, cz, R0 * 0.5, [3.4, 1.9, 0.8] if hot else [3.4, 2.8, 1.8], 0.28])
 	if lv >= 2: C.fx(&"ring", [cx, gy + 0.25, cz, R0 * 1.25, [2, 1.5, 0.9], 0.6, 1.2])
 	var wet: bool = C.ground_splash(cx, cz, 1.5 + 0.45 * lv)
 	if wet:   # into the river: a great crown of spray
@@ -345,10 +415,7 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 			var sz := cz + sin(a) * R0 * 0.5
 			C.fx_after(0.08, func(): C.ground_splash(sx, sz, 0.8))
 	else:
-		var m := 8 + 5 * lv
-		for i in m:
-			var a := float(i) / m * TAU
-			C.fxa(&"alpha", [cx + cos(a) * R0 * 0.4, gy + 0.3, cz + sin(a) * R0 * 0.4, cos(a) * (4.0 + lv * 1.6), 1.0 + 0.3 * lv, sin(a) * (4.0 + lv * 1.6), 0.9, 0.6, 2.0 + 0.4 * lv, [0.62, 0.56, 0.48], 0.45, null, -0.3, 2.5, 0.0, randf() * 6.0, 0.4])
+		_dust_out(cx, gy, cz, 10 + 5 * lv, R0 * 0.5, 7.0 + lv * 2.0, 1.0 + 0.25 * lv)
 		for i in 6 + 6 * lv:
 			C.fxa(&"chunks", [cx + (randf() - 0.5) * 2.0, gy + 0.2, cz + (randf() - 0.5) * 2.0, (randf() - 0.5) * (6.0 + 2.0 * lv), 5.0 + randf() * (4.0 + 2.0 * lv), (randf() - 0.5) * (6.0 + 2.0 * lv), 0.1 + randf() * 0.15, [0.4, 0.33, 0.25], 1.3, 12])
 		if C.world_built(): C.fxa(&"ink_flat", [cx, gy + 0.06, cz, 0, 0, 0, 2, R0 * 0.45, R0 * 0.75, [0.03, 0.022, 0.02], 0.4, [0.03, 0.022, 0.02], 0, 0, 0, randf() * TAU, 0, 0])
@@ -360,6 +427,7 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 				var a := (i + randf() * 0.6) / m * TAU
 				var r := R0 * (0.5 + 0.16 * randf())
 				C.rocks.add_rock(cx + cos(a) * r, cz + sin(a) * r, 0.55 + 0.16 * lv, 0.02 + randf() * 0.06)
+	if HamJets.fits(C.rig) and not wet: _slam_fire(cx, gy, cz, R0, lv)
 	C.snd("capSlam%d" % clampi(lv, 0, 3), { x = cx, z = cz, possessed = true })
 	if lv >= 1: C.snd("quake", { x = cx, z = cz, possessed = true, gainK = 0.6 })   # the deep end under it
 	C.view_kick(-0.8 - 0.6 * lv, 0.0, 0.0, 1.5 + 1.2 * lv)
@@ -444,26 +512,26 @@ func art_land(A: Dictionary, a: String) -> void:
 	var SP := CapMoves.SPECIAL
 	C.act = { kind = "seq", M = SP.kkLand if C.rig.w.get("twinKat", false) and C.rig.weaponL else (SP.axLand if C.rig.weaponL else SP.plungeLand), t = 0.0, player = true }
 
-## batch 47: the vaulting kick over the planted hammer (after the overhead blow)
+## the somersault over the planted hammer and the kick out of it (after the overhead blow): CapHam has its poses and times
 func start_kick(A0: Dictionary) -> void:
 	C._start.copy_from(C.P)
-	var p: Vector3 = C.rig.to_world(C.rig.weapon.transform * Vector3(0, float(C.rig.w.get("tip", 1.0)) - 0.2, 0))
+	var p := ham_head()
 	var yaw: float = C.cam_yaw if C.ctl else C.yaw
 	var t = C.pick_target(yaw, 0.9, 7.0)
-	if t != null: C.yaw = C.ang_approach(C.yaw, atan2(t.x - C.x, t.z - C.z), 0.8)
-	var dist := clampf(Vector2(t.x - C.x, t.z - C.z).length() - _rad(t) * 0.5 - 0.9, 1.4, 3.6) if t != null else 2.4
-	C.act = { kind = "hamKick", t = 0.0, dur = 0.42, dist = dist, last = 0.0, hx = p.x, hy = maxf(C.ground_y(p.x, p.z) + 0.1, p.y), hz = p.z, hits = {}, kicked = false, player = A0.get("player", true) }
-	C.iframe_t = maxf(C.iframe_t, 0.3); C.combat_t = C.sim_t; C.snd("capJump", { possessed = true })
+	if t != null: C.yaw = C.ang_approach(C.yaw, atan2(t.x - C.x, t.z - C.z), 0.5)
+	var dist := clampf(Vector2(t.x - C.x, t.z - C.z).length() - _rad(t) * 0.5 - 0.9, 2.2, 4.2) if t != null else 3.6
+	C.act = { kind = "hamKick", t = 0.0, dur = CapHam.VAULT, dist = dist, last = 0.0, hx = p.x, hy = maxf(C.ground_y(p.x, p.z) + 0.1, p.y), hz = p.z, hits = {}, kicked = false, player = A0.get("player", true) }
+	C.iframe_t = maxf(C.iframe_t, 0.45); C.combat_t = C.sim_t; C.snd("capJump", { possessed = true })
 
 func kick_step(A: Dictionary, t_prev: float, _dt: float) -> void:
 	var k := clampf(A.t / A.dur, 0.0, 1.0)
-	var e_ := CapMoves.e_io(k)
+	var e_ := CapHam.run(A.t)
 	var d: float = (e_ - A.last) * A.dist
 	A.last = e_
 	var fx := sin(C.yaw); var fz := cos(C.yaw)
 	C.x += fx * d; C.z += fz * d
-	if k > 0.4 and k < 0.72:
-		var dmg := art_dmg(1.9)
+	if A.t >= CapHam.BOOTS[0] and t_prev < CapHam.BOOTS[1]:
+		var dmg := art_dmg(2.4)
 		var s_ = C.strike_src()
 		var cx: float = C.x + fx * 1.5
 		var cz: float = C.z + fz * 1.5
@@ -494,14 +562,18 @@ func kick_step(A: Dictionary, t_prev: float, _dt: float) -> void:
 			C._game(&"hit_stop", [0.05]); _shake(0.3)
 			if C.ctl: C.cam_push(fx, 0.1, fz, 0.16)
 			C._foot_hit()
-	if t_prev / A.dur < 0.7 and k >= 0.7:
-		C.fx(&"smoke", [C.x, C.y + 0.2, C.z, 5, 1, [0.58, 0.52, 0.44], 0.45, 1, 0.8]); C.land_k = maxf(C.land_k, 0.5); C.snd("jump", { soft = true })
+	if t_prev < CapHam.TEAR and A.t >= CapHam.TEAR:   # the hammer comes out of the ground with the earth still on it
+		C.view_kick(0.5, 0.0, 0.0, 1.5); _shake(0.2)
+		if C.world_wet(A.hx, A.hz) <= 0.0:
+			for i in 7: C.fxa(&"chunks", [A.hx, A.hy, A.hz, (randf() - 0.5) * 4.0 + fx * 2.0, 3.5 + randf() * 4.0, (randf() - 0.5) * 4.0 + fz * 2.0, 0.08 + randf() * 0.12, [0.4, 0.33, 0.25], 1.1, 12])
+	if t_prev < A.dur - 0.05 and A.t >= A.dur - 0.05:
+		C.fx(&"smoke", [C.x, C.y + 0.1, C.z, 3, 0.6, [0.58, 0.52, 0.44], 0.35, 0.6, 0.5]); C.land_k = maxf(C.land_k, 0.5); C.snd("jump", { soft = true })
 	if k >= 1.0:   # the hammer rips free and the next sweep is already coming
 		var go: bool = C.buf or (C.ctl and C.inp.atk) or C.nearest_foe(6.0) != null
 		C.act = null; C.combo_t = 0.4
 		if go:
 			C.combo_n = 3
-			C.start_cut(A.player, C.cam_yaw if C.ctl else null)
+			C.start_cut(A.player, C.cam_yaw if C.ctl else null, false, true)
 			if C.act: C.act.fresh = false
 		else:
 			C.combo_n = 1
@@ -525,7 +597,7 @@ func hammer_ring(x: float, z: float, dmg: float, r: float, hit_e) -> void:
 		if not _ev(o, "alive", true): C.art_kill(o))
 	var y: float = C.ground_y(x, z)
 	C.fx(&"ring", [x, y + 0.12, z, r, [2.6, 2.0, 1.3], 0.45, 1.5])
-	if not C.ground_splash(x, z, 1.0 + r * 0.15): C.fx(&"smoke", [x, y + 0.3, z, 8 + roundi(r * 2.0), r * 0.55, [0.58, 0.52, 0.44], 0.55, 1.4, 1.0])
+	if not C.ground_splash(x, z, 1.0 + r * 0.15): _dust_out(x, y, z, 6 + roundi(r), r * 0.35, 3.0 + r)
 	if C.rocks: C.rocks.add_crack(x, z, r * 0.7, 0.0)
 	C.cam_shake_at(0.18 + 0.04 * r, x, z)
 	C.snd("capSlam0", { x = x, z = z, possessed = true, gainK = 0.75 })

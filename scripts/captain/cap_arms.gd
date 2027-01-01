@@ -146,7 +146,7 @@ func plain_hit(C) -> Dictionary:
 		var MK: Dictionary = TWIN_KAT if main == "blade" and stage_idx() >= 4 else C.art.melee_k() if C.art else {}
 		var pair: bool = MK.has("twin")
 		var k: float = CapMoves.FLURRY.dmg
-		if main == "hammer": k = 1.4   # data/moves.json "hammer", hsweep
+		if main == "hammer": k = 1.75   # CapHam "sweep", its weakest
 		elif main == "axe": k = 0.88 if pair else 1.35   # CapAxe "onetwo" / "hew"
 		elif pair: k *= minf(CapDual.TWIN.solo, CapDual.TWIN.both)
 		if pair: k *= minf(1.0, float(MK.twin))   # the left one is the lighter, and now and then lands first
@@ -179,9 +179,9 @@ func swing_slash(C, yaw_: float, ch := 1.0) -> void:
 		if p:   # what it hits with: a Combat shot that never flies itself
 			p.kind = "slash"; p.dtype = "pierce"; p.src = C.src; p.speed = 24.0 + l * 0.5; p.vx = sin(yaw_) * p.speed; p.vz = cos(yaw_) * p.speed; p.alive = true
 		var o := { x = C.x + sin(yaw_), z = C.z + cos(yaw_), dx = sin(yaw_), dz = cos(yaw_), w = L.w * (0.8 + 0.2 * ch), range = L.range, speed = 24.0 + l * 0.5, form = stage_idx("blade"),
-			dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch), full = L.pierce, shot = p, roll = 0.7 if stage_idx("blade") < 4 else 1.7, cuts = p != null }   # batch 39: the dash slash follows the sword's power
+			dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch), full = L.pierce, shot = p, skew = 0.12 if stage_idx("blade") < 4 else 0.3, pair = stage_idx("blade") >= 4, cuts = p != null }   # batch 39: the dash slash follows the sword's power
 		C.art.fly_slash(o)
-		if stage_idx("blade") >= 4: o = o.duplicate(); o.roll = -o.roll; o.w *= 0.9; o.cuts = false; C.art.fly_slash(o)   # the pair: two, crossed
+		if stage_idx("blade") >= 4: o = o.duplicate(); o.skew = -o.skew; o.lift = 0.62; o.cuts = false; C.art.fly_slash(o)   # the pair: two, crossed
 		C.snd("capWave", { x = C.x, z = C.z, possessed = true, big = l >= 10 }))
 
 ## Arms.rangedStats at level lv: the shared growth x the form's own power; levels inside a form quicken the hands a little (3% each,
@@ -295,11 +295,17 @@ func update(C, dt: float, real_dt: float) -> void:
 		C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, dt * (30.0 if aimK > 0.5 else 14.0))
 		if want:
 			C.combat_t = C.sim_t
+	else: face_aim(C, C.tpa.track.off if C.tpa else 0.0, dt)
 	_firing = want and C.inp.atk
 	var n := 0
 	while n < 4 and want and fireT <= 0.0 and (not ST.get("spin", false) or spinV > 0.55):
 		shoot(C); n += 1; tap_t = -9.0
 	if ST.get("rocket", false) and want and twin() and C.gunfx: C.gunfx.trigger()   # batch 47: the nest on his back
+
+## standing in a fight without firing, he turns with the view once it has gone further aside than his arms follow
+static func face_aim(C, off: float, dt: float) -> void:
+	if absf(off) > 0.45 and C.inp.move == Vector2.ZERO and C.act == null and C.ready_k > 0.5 and (C.sim_t - C.combat_t < 4.0 or C.nearest_foe(20.0) != null):
+		C.yaw = Captain.ang_approach(C.yaw, C.cam_yaw, dt * 8.0)
 
 ## batch 37 RELOAD_SFX: [sound, at (first person: the shot clock), at (third person: TPA's reload q), lead s]
 const RELOAD_SFX := {
@@ -510,6 +516,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float, aim := {}) -> void:
 			tracer = ([0.5, 2.4, 3.2] if ST.get("cyber") else [4, 3, 1.6] if ST.get("scope") else [3, 2.2, 1]) if kind == "bullet" else null,
 			trail = "krocket" if ST.get("rocket") else ("fire" if kind == "bomb" else null), fx = { rocketBoom = true } if ST.get("rocket") else {}, st = st }
 		if not RS.splash: shot.splash = float(ST.get("burst", 0.0)) if ST.get("spin") else (float(ST.get("boom", 0.0)) if kind == "arrow" else RANGED_BURST.r)
+		if ST.get("wave"): shot.splash = 0.0   # the .50 strikes all within a metre of its line itself (Combat.fire)
 		if ST.get("boom"): shot.fx = { fireBoom = true }; shot.splash_frac = float(ST.boom_k)
 		elif kind == "stone" or (shot.splash > 0.0 and not ST.get("splash")): shot.fx = { quiet = true }   # a ball, a stone, a spear, a minigun's round: it thins the crowd as before, without a fireball
 		if ST.get("burn") and kind == "arrow": shot.trail = "fire"
@@ -525,29 +532,31 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float, aim := {}) -> void:
 	var fx: float = sin(C.yaw)
 	var fz: float = cos(C.yaw)
 	var mo := 0.12 if tp else 0.6
+	var fy: float = (t.y - m.y) / maxf(1.0, Vector2(t.x - m.x, t.z - m.z).length()) if tp else 0.0   # the flash leaves the way the barrel points
+	if tp and C.tpa and ST.get("shell", false) and not ST.get("rocket", false): fy = tan(C.tpa.lob_pitch(RS, float(ST.get("arc", 1.0))))
 	if kind == "bullet" and not ST.get("wave"):
-		C.fx("muzzle", [m.x + fx * mo, m.y, m.z + fz * mo, fx, 0.0, fz, (0.8 if ST.get("spin") else 2.0 if ST.get("scope") else 1.5) * (1.0 if tp else 0.45)])
+		C.fx("muzzle", [m.x + fx * mo, m.y + fy * mo, m.z + fz * mo, fx, fy, fz, (0.8 if ST.get("spin") else 2.0 if ST.get("scope") else 1.5) * (1.0 if tp else 0.45)])
 		if ST.get("smoke"): C.fx("smoke", [m.x + fx * (mo + 0.2), m.y, m.z + fz * (mo + 0.2), 3, 0.8, [0.6, 0.58, 0.55], 0.4, 1.2, 0.6])
-	if ST.get("wave"): blast50(C, m, fx, fz, mo, tp)
+	if ST.get("wave"): blast50(C, m, fx, fz, mo, tp, fy)
 	if ST.get("rocket"):
 		C.fx("smoke", [m.x - fx * 2.0, m.y, m.z - fz * 2.0, 2, 0.6, [0.55, 0.52, 0.5], 0.35, 0.7, 0.8])
-		C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.7 if tp else 0.7])
+		C.fx("muzzle", [m.x, m.y, m.z, fx, fy, fz, 1.7 if tp else 0.7])
 		if tp: C.fx("muzzle", [m.x - fx * 1.75, m.y, m.z - fz * 1.75, -fx, 0.05, -fz, 1.2])
 	CapSnd.shot(C, "storm" if ST.get("guns") else ST.get("sfx", "shot"), ST.get("spin", false))   # batch 35: the minigun's voice is MiniRoar's
 
 ## batch 50: the Siegebreaker's report: white-cyan flash, the brake's side blasts, a shock ring, dust round him, a hard kick, then steam
-func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool) -> void:
+func blast50(C, m: Vector3, fx: float, fz: float, mo: float, tp: bool, fy := 0.0) -> void:
 	var x := m.x + fx * mo
 	var z := m.z + fz * mo
-	var y := m.y
+	var y := m.y + fy * mo
 	var gy: float = C.ground_y(x, z)
 	if not tp:
 		C.fx("muzzle", [x, y, z, fx, 0.0, fz, 0.7, [1.2, 3.2, 4.4]])
 	else:
-		C.fx("muzzle", [x, y, z, fx, 0.0, fz, 1.5, [1.2, 3.2, 4.4]])
+		C.fx("muzzle", [x, y, z, fx, fy, fz, 1.5, [1.2, 3.2, 4.4]])
 		for s in [-1.0, 1.0]:
 			C.fx("muzzle", [x - fx * 0.1, y, z - fz * 0.1, fz * s * 0.92 + fx * 0.38, 0.04, -fx * s * 0.92 + fz * 0.38, 0.9, [1.0, 2.6, 3.4]])
-		C.fx("beam_ring", [x, y, z, x + fx * 3.0, y, z + fz * 3.0, 0.2, [0.35, 1.7, 2.3], { speed = 16.0, grow = 3.5, w = 0.032 }])
+		C.fx("beam_ring", [x, y, z, x + fx * 3.0, y + fy * 3.0, z + fz * 3.0, 0.2, [0.35, 1.7, 2.3], { speed = 16.0, grow = 3.5, w = 0.032 }])
 	if y - gy < 3.0 and C.fx_spend(3):
 		C.fx("ring", [C.x, C.ground_y(C.x, C.z) + 0.1, C.z, 2.4, [1.0, 0.95, 0.85], 0.32, 1.1])
 		C.fx("smoke", [x, gy + 0.25, z, 5, 1.1, [0.6, 0.56, 0.5], 0.4, 1.0, 0.5])

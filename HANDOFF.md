@@ -185,6 +185,9 @@ reducer tears thin blades). `CastleView._build_spikes` stands 5-6 bays in each e
 stones; section on / off as before (`spike_on`). Damage and its strip are unchanged. `perim_*.scn` hold the wall only (2.8 MB less). Material `shaders/ks_spikes.tres` = the tower
 shader + KS_SPIKES (dissolves before the eye, driven by SeePast; KsWarm draws it once). Cost beside the wall: picture +1 to 2%, shadows +1 to 3%, 6 draws more.
 The near shape has 20+ sided rings and round barbs (critic: no angular iron up close); picture +1.1 to 2.4%, shadows +1.2 to 4.1% triangles against the old spikes.
+The spirit ward (CastleAsc._ward: spires, channel, strands) stood in the spikes on the same circle; since Jan 1 it runs at `Castle.WARD_OUT` = 3.65 m outside the outer wall
+(points of the spikes end at 2.9), its strands follow the circle, and a spire steps aside from a gun of the outer wall (long barrels reach over the low wooden one). Its burn
+reaches at least to the circle that is seen (+0.9, +0.55, +0.2 m at levels 1-3, unchanged from 4 on). `tests/ring_clash_test.gd` samples every mesh near the ring against the bays and the spires.
 Look: `tests/spikes_shot.gd`; test: `tests/spikes_test.gd` (needs a renderer, see its head).
 **Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
 once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 281 pieces, 20 MB since the HD castle); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
@@ -611,7 +614,39 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
+## The blades' lines of light (Jan 1, Noah: "thinner (they are foggy and thick) ... no abrupt endings, only trail off to fine points ... soooo amazing")
+- One line = one `CapBlade` (scripts/captain/cap_blade.gd, shaders/fx/cap_blade.gdshader): 32 points, a white-hot razor edge in a rim of the form's colour (`CapSlash.LOOKS`), four
+  hairlines that leave it and come back. Everything about its shape is done in the shader, so a laid line costs a few uniforms a frame. Both ends always close to a needle
+  (`open` = from, to, and how long each end takes to close, in m along the path as it was laid: never past `len`, or the end is cut off blunt).
+- `CapTipLine` (the swing): one stroke a cut, only the strike itself; where the blade turns back a new stroke starts; stretches under 1.6 m are not drawn, and short ones carry no hairs (they looked like feathers). It hangs whole, then drains into its tip.
+- `CapWaves` (the cuts that fly out): the swing's longest clean sweep (`CapBlade.sweep_of`) flies out over the lie of the land, in one even fan (narrower the steeper the cut), and closes from both ends. `CapBlade.unhook` drops
+  what bends tighter than 0.8 m: a small hook flew out as a great "7". What is drawn is what cuts (`CapArt.update_waves`).
+- **Every** cut of the Storm Cleaver and the Heaven Splitters flies now. Before, a click that came before the strike's end + 0.03 s started the next cut and the slashes were never thrown.
+  `WAVE_FORM` weakens them for it: arms_power (one foe / crowd of 20) lv 30 188 / 872 -> 198 / 950, lv 40 379 / 1619 -> 375 / 1784.
+- The dash's four lines of speed are strokes too (`Captain.speed_lines`), no longer dashes; the cut through each foe he dashed past ends in points.
+- Lines lie at least 0.3 m over the ground and are drawn 0.9 m nearer for the depth test only: grass chopped them into dashes.
+- Film: `tests/blade_film.gd` (`--dash` = the held dash). Test: `tests/blade_lines_test.gd` (`-- 4` = one form). In both, set the sword's level in Save and `Arms.sync()`, or the form falls back.
+
+## The hammer's blows and its rocket engines (Jan 1, Noah: "4 mini rocket engines ... whenever it swings", "make the swing to kick animation cooler")
+
+- `scripts/captain/cap_ham.gd` (CapHam): key poses baked by `CapAxe.make(.., "hammer")`, a chain of three: sweep, gyre (a full turn that ends with the hammer
+  overhead), fall (a leaping slam), then the vault (`hamKick`, `CapHam.vault`): a front somersault over the planted hammer, both boots into the foe, and the
+  hammer torn out behind him straight into `sweepR`. `KV` = the body's keys; BOOTS, TEAR, VAULT = its times. The old hsweep/hback/hfall in moves.json are
+  only the reach and the line's identity now. While the head is planted (`P.bdW`) the rig's keep-out push leaves the hammer alone.
+- `gr` in CapPose = the right hand slid up the haft. A full turn (`turn`) keeps his first way of travel (`A.way`).
+- `scripts/captain/ham_jets.gd` (HamJets) + `shaders/fx/ham_jet.gdshader`: the plumes of the Great Warhammer (`hammer4`, the only one with nozzles). Gas is laid in
+  the world between frames, so the four plumes sweep behind the head. `CapArt._throttle` says how hard they burn in each act (also the charged leap and the
+  plunge); sound `capJet`, synthesised. About 0.5 ms a frame at full burn on a cloud CPU, nothing when out. A co-op friend does not see them yet.
+- The big dust cloud of the slam hid the kick: now `_dust_out`, low and outward. Rings of hammer4 are fire-coloured.
+- Damage a second against the old chain (arms_power --lines=hammer; one / crowd): lv 0 27/163 -> 25/173, lv 20 87/596 -> 84/612, lv 30 134/1107 -> 137/1106,
+  lv 48 324/3328 -> 352/3002. `plain_hit` in cap_arms.gd must equal the sweep's dmg.
+- Checks: `tests/ham_test.gd`; films `tests/ham_film.gd` (test ground), `tests/ham_battle_film.gd` (real battle, vulkan).
+
 ## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
+- **Flat (Jan 1, 2027, Noah: "curved and flat against the ground, not up and curved like a rainbow. It should glide across the ground").** The crescent lies half a metre over
+  the field, bow forward, horns swept back (`SAG` 0.82 of half its width), its sheet deep (up to ~6 m) so it reads from the low play camera; 9 x 4 points of the field's height bend
+  it over hills, and a third part of the mesh lights the grass under it. Heaven Splitters' two cross by `skew` (one horn ahead), not by tilting; `front_of` cuts by whichever is ahead.
+  Never stand it up again. `slash_film.gd -- --hill=up|down|side` films it on slopes.
 - Hold and let go with the Wind Edge or later: `CapArms.swing_slash` throws a `CapSlash` (scripts/captain/cap_slash.gd, shaders/fx/cap_slash.gdshader), no longer
   a Combat shot with the flat white model. It flies, cuts and is drawn in one place, so what is seen is what is hit. Jade, gold, blue, crimson by form; Heaven Splitters throw two, crossed.
 - Tip to tip 8.4 m at level 10, 13.2 m at 40 (was 3.4 and 8.9; foes more than ~1.5 m off its middle were never even looked for). Same damage a foe and same reach;
@@ -1193,6 +1228,24 @@ mark / death when it is born and nothing per frame (Chromebook first).
 - tests/look_shot.gd takes `--nograss` (hides the meadow) for look comparisons. castle_test's stub-vs-real castle check is random
   (rerun before blaming).
 
+## How foes go down (thread "Make enemy deaths look natural", Jan 1, 2027)
+
+Noah: "I dont like the animation where things crunch in half ... They should just fall to the ground (their legs give out underneath them), and do the
+breakapart animation ... no falling over 90* unless you are tall and not wide ... make sure that they cant fall through the ground of the map."
+- V6.2's falls (STY: topple, tuck, curl, splay, slump ...; small foes' "last moments") squashed the lower third of the body, folded snakes double and
+  tipped spiders on their side. All gone; their numbers in data/fx_consts.json (STY, pool, styleOf, styleT, curl, vars, varW, flat, giant) are unused.
+- **Now** `Frac.plan(e, dx, dz)` settles each death once: 1 "sink" (legs slide out from their own hips, the body drops on its belly; small side wheels
+  break off their axles and lie flat), 2 "over" (knees buckle or it kneels, then it tips like a tree, pushed by the blow, exactly as far as the ground
+  under it; never over a bridge's rail or a cliff: `_holds` tries the other ways, else it sinks), 3 flyers lose their lift. Then the old break-apart where it lies. A blast still bursts about a third of its small victims at once; the
+  captain's blades still cut small foes through.
+- Who may fall over is a list, OVER in `scripts/render/frac_fall.gd`: uma, tinder, stalker, kirin, marauder, golem, ushi (the bell), and the bosses
+  kagebo, kagutsu, karasu, mukuro, raijin, mannendokei, tekkosen, wanyudo (on its side). Everyone else sinks. That script measures each kind
+  (hips, belly, edges) from its baked pieces into `data/frac_fall.json`: **run it after frac_bake.gd** or for a new kind.
+- The pose is `frPose` in shaders/fx/ks_frac.gdshader (10 texels a death now): the body is solid; any limb whose end would go into the ground turns up
+  at its own joint. Every corner of a body still whole is kept above World.H (`ks_height`; water and bridge decks as a height from the CPU), and pieces
+  land on the ground where they are, not on a guessed slope.
+- Look: `tests/death_film.gd -- --ids=ne,golem,nio [--spot=steep|bridge|water] [--way=0|1|2]`, a row per kind, a column per moment.
+
 ## Design rules carried over from the three.js version (Noah's, still in force)
 - Japanese castle-siege setting. Enemies are clockwork siege armaments; "rams" are living battering-ram creatures that get bigger,
   brighter and scarier as they toughen. Don't call every enemy a ram.
@@ -1438,12 +1491,7 @@ mark / death when it is born and nothing per frame (Chromebook first).
   Old scripts and new bin/ (or the other way round) don't go together: update a folder's scripts/ and bin/ at once, editor and game closed.
 
 ### Smooth at x1, x2 and x3 (same thread)
-- **The pace** (`Game._pace_look`, header comment there): x3 asked for up to five steps a frame in a big surge, each late frame owing the next one more
-  (median 30-36 ms, worst 84). Now the cost of a step and of the rest of a frame is measured five times a second, and only as many steps a second run as fit
-  in `PACE_MS` (15 ms, down to `PACE_TIGHT` 10.5 while frames keep coming late); the battle's clock slows by the same share and comes back by itself, never
-  below x1 on x2 / x3. Whole steps a frame, or 30 a second (half a step a frame, `_step_a` / `_step_b`). No catch-up beyond what the frame rate needs. The steps
-  are the same steps, so battles don't change. Off under `--headless` (`Game.pace_on`). Real waves (realms 1, 6, 9, 12 to wave 50) keep the full x3; 400 foes + 10 barracks
-  run at about x1.2-1.5 on x3 with p95 14 ms (cloud) instead of 21-70.
+- **The pace** (`Game._pace_look`, header comment there): since Jan 1, 2027 the battle's clock ALWAYS runs at the chosen speed; see "Full speed in big fights" below.
 - **Sound**: `KsAu.settle` waited on the main thread for the sound thread's lock (10-25 ms with sixty sounds): a small thread does it now, see the rare crash above.
 - **Tower blows in C++**: `Enemies.damage` first asks `KsShots.hurt` (= `land`, also the end of a plain shot): any blow of a tower nobody possesses on a common foe
   without shell, ward or mantlet. **Edit `Enemies.damage`, `Tower.credit` and `KsShots.land` together.** `Combat.ray` searches with `KsShots.ray_hits` (copy: `_ray_hits`,
@@ -1637,7 +1685,11 @@ Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at be
 - Aimed, the barrel lies along the view, kicks less, the musket dips to be rammed and the rocket's feeding hand stays on the tube. The crosshair turns red on a foe and shows the reload, as for his own guns (`FootHud._gun`).
 - Fixed on the way: every shot of the storm automaton was a script error (`Combat.chain` got null), so it never hurt anything.
 - **Tests**: `tests/pilot_view.gd` (all 44 ranged automatons, looking down / level / up, firing and reloading: 0% of the middle covered), `tests/pilot_aim_test.gd` (in a real battle each of the 11 kinds aims, has the foe under the
-  crosshair and hurts it). A new ranged automaton needs both.
+  crosshair and hurts it). A new ranged automaton needs both, and the next one.
+- **Holding the trigger** (Jan 1, 2027, Noah: "for the minigun automaton, it is a bit in the way when firing"): `FX.muzzle` at full size 22 times a second, its smoke living 0.6 s, stood before the eye as
+  one white ball: 3% of the target came through (musket 35%). Aimed bullet guns now use **`KsMuzzle.sighted`**: fire that stays at the mouth, smoke thrown to the sides, 9 puffs a second at most. The
+  rotary gun's eye sits higher (`EYE.mini`), so the barrels lie lower. From the hip its flash is 1.0, was 1.6. **Test**: `tests/pilot_fire_view.gd` (a board behind the fire, black then white: how much
+  comes through; `--storm`, `--hip`, `--pitch=`): all 11 kinds 95-100% at the crosshair now.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
@@ -1697,7 +1749,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   foe in GDScript; the same answers now cost a third to a tenth. `minimap.gd _scan` and `music.gd _auto_feed` keep the GDScript for lists with stand-ins; edit both.
   `tests/hud_loops_test.gd` compares them. `KsFoeStep.render` looks a kind's mesh up once a frame, and `ks_rec` knows a foe by its type instead of a dynamic_cast.
 - **Salvo**: rockets whose foe has died share one new search for 0.15 s (`Tower._re_t`).
-- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3.  With another player the old limit stays: two clocks must keep together. Under 30 frames a second the clock slows instead of piling up steps.
+- **Catching up** (`Game._pace_look`): as many steps a frame as the frame rate needs, and one more; see "Full speed in big fights" below.
 - The minimap draws 15 times a second instead of 30 with more than 160 foes.
 - **Battles are the same**: `tools/perf/parity.sh`, 300 steps, every step equal, with blasts, trails and the salvo's shared search switched off in both copies
   (effects and battle share one stream of random numbers; the shared search is the one thing that can change a battle).
@@ -1734,6 +1786,17 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   A new wave or speed or graphics level starts a new line; under 120 frames none is written.
 - The card's time is read every tenth frame, and an idling card reads high. `any_over12` counts a frame if work, render thread or card was over 12.5 ms.
 - Cost: 2 us a frame, 0.3 ms when a line is written. Test: `tests/speed_log_test.gd`. Table: `tools/perf/speed_log.py FILE`.
+
+
+### Full speed in big fights (Jan 1, 2027)
+- Noah: "everything slows down when a lot is going on ... i dont want this to happen". Two causes, both gone:
+  1. The pace slowed the clock when steps and frames didn't fit: x1 fell to exactly half speed, x2 / x3 to x1.2. Now `_pace_long` makes the steps longer
+     instead (30 a game second at x1, what the horde governor does from 260 foes on anyway; drawing between steps hides it). x2 / x3 run at 25 a game second already and
+     run them all, until a frame would take more than `PACE_FLOOR` (30 ms): past that each late frame would owe the next one more steps, down to 14 frames a second. There the steps go to 20 a game second first. So in the very
+     biggest crowds on a slow machine x2 / x3 ease off; x1 never does. Cloud, `surge_frames.gd --pace=1 --hp=8`, 400-600 foes: x3 keeps x3.0 at 12-16 ms a frame; a machine half as fast about x2.1.
+  2. Hit-stops and slow moments (cuts, parries, dodges, slams) ran together in a crowd. With `Game.CROWD` (30) foes or more none of them touches the clock, and in smaller
+     fights slow moments come at least `SLOW_GAP` (4 s) apart. `slow_mo(t, k, true)` = part of a scene (his fall, the breach, the castle's rise, a tower's evolution, the wave's last foe): always.
+- `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. `tests/step_length_test.gd`: the same field at 60, 30, 25 and 20 steps a second (98-112 of 220 killed, 134-149 lives taken, same walls). The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 
@@ -1803,6 +1866,19 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Test**: `tests/aim_test.gd -- --speed=1|2|3 [--part=captain|towers|bodies] [--only=bow3,rensha]` (real mouse, xvfb-run, xdotool): 14 captain weapons in both views, standing and strafing, 26 tower types
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
+
+### Weapons follow the crosshair up and down (thread "Track height when aiming in third person", Dec 31, 2026)
+Noah: "for all weapons, they should have height aiming when in 3rd person. currently, x tracks but y does not." The shots always went to the crosshair; what was drawn did not: the long guns,
+the musket, the mortar and the javelin were held level whatever he looked at, the rest tilted by part of the view's pitch. And the eye hangs above and behind him, so even the whole pitch points over the crosshair.
+- **`scripts/captain/cap_track.gd`** (one in `CapTPA`, one in `CapPA`): the point the crosshair is on (`CapArms.aim_point`, looked up every third frame, its distance glides) in his body's space; `from(p)` = the way
+  from a hand to it, `lay` = a weapon laid along it, `round_` = a point of the pose carried round his shoulders. Every barrel, arrow, javelin, tube and shoulder gun lies on that line; the mortar's lies where its shell leaves (`lob_pitch`).
+  Chest and head lean with it. To the side the arms follow 0.6 rad; the body turns the rest when he fires, or stands still in a fight (`CapArms.face_aim`).
+  When he whirls round, the arms come after the body (`_k` and `yaw` move at a limited rate): else the barrel swept 40 deg in a frame.
+- **Ready**: a gun, bow or javelin now stays up and on the crosshair while he stands, walks or runs; only a sprint lowers it (`Captain.gun_up`). Before, it dropped to a carry pose with the muzzle up 3 s after a shot.
+  The sling and the chistera have nothing to point and still hang until he fights. The old muzzle-loaders still go muzzle-up while they are rammed.
+- Muzzle flash, shock ring and brake blasts leave along the barrel. First person is as it was.
+- A pair's hands must not move with the aim (only tip): `CapQuad.follow` on a friend's screen reads "ready" from where the hand is.
+- **Test**: `tests/aim_track_test.gd` (headless, ~45 s; `--out=` for pictures): 33 weapons, six heights, firing on the move: worst 6.3 deg at 3 m, under 3 far out; before, up to 113.
 
 ## Tower shots: muzzles, marks, stuck arrows (thread "Test and polish every tower's shots", Dec 23, 2026)
 - **`scripts/fx/muzzle_fx.gd` (KsMuzzle)** is the one place for what leaves the muzzle, by shot kind (LOOK: look, size). Give a new shot kind a row there, as in KsHitFx.KIND
@@ -2018,7 +2094,7 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
   realm: `World.LAND`; `ks_land()` (ks_land.gdshaderinc) gives ground, meadow and the foot of every rock the same colour. style 0 turf, 1 snow, 2 burnt.
 - **Meadow**: drawn AFTER the ink outlines (render priority -99, ALPHA = 1): outlined blades looked like wire. Flowers are a second, smaller MultiMesh.
 - **Stones**: `tools/world/scenery.gd` + `kit.gd` (solids, roofs, baked shade) cut boulders, basalt, ember stones; `ks_rock.gdshader` lays moss / leaves / snow / ash on
-  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Sizes follow scripts/world/solids.gd: change both together.
+  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Boulders, basalt and ember stones are as solid as their mesh (scripts/world/rock_shape.gd reads it); the sizes of all else follow scripts/world/solids.gd: change both together.
 - **Pictures**: `tests/visual_tour.gd` (see its header; `--cost` = what a view costs, part by part). In the cloud set compress/mode=0 in the .import files of
   assets/world/flora first, in a COPY of the project: llvmpipe unpacks BC7 in software and is 5x slower with it (cost figures too).
 - Cost (cloud, realm 1 walking view, high): 667k triangles against 446k before, picture time x1.6 in software. Not yet measured on the RTX 3060 Ti.
@@ -2065,6 +2141,25 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
   the Back button itself. A menu that scrolls keeps Back and its tabs in view: pass them as `overlay(..., head)` (codex, armory). In the pause menu Esc still goes straight back to the fight.
   `tests/menu_back_test.gd` (`--real` = real mouse and keys).
 - Upgrade menus (item 100) were done by the menu redesign; looked at again in all nine pictures of `tests/upgrade_shots.gd`.
+
+## Stones are as solid as they are drawn (Jan 1, 2027; Noah's picture: the captain half inside a boulder)
+- Why: every boulder was one plain round of 0.9 of the map's radius, but the drawn ones are long and made of several stones: up to 1 m of stone lay outside it, and there was
+  air on the other sides. Basalt stood as a round of 1.0, drawn 1.2 to 1.75 wide.
+- Now `KsRockShape` (scripts/world/rock_shape.gd) reads each mesh once: how high its stone is over every point, and the convex outline of what stands 12 cm or more over the land where it
+  lies. `KsSolids._stone` adds it to the record (11th to 13th entry); `push`, `top_at`, `cam_back` use it. A rebuilt rock needs no numbers. About 0.1 s of a realm's loading in the cloud.
+- `KsSolids.push` solves a nook between two things (each used to push him a little into the other) and `deep()` says honestly if there is room (push is ~0 where two push against
+  each other): CapMove._open and Loot._past_solids ask it. Closed places: realm 12 has 8 instead of 15, and he vaults out of all.
+- `CapMove.height`: coming in over a boulder's edge below its top he climbs the rest in a few frames (up to 0.7 m in one before).
+- Wedged: an automaton charging between columns closer than it is wide was held 1.5 m inside them for up to 3 s (push was ~0 there). `CapMove` now measures deep() after each step: over 0.25 m for
+  0.2 s and he vaults out (`_free_him(true)`). And no piece of a step is pushed out further than `MOST_OUT` (0.5 m): a dodge from such a place threw the automaton 5 to 8 m in one frame.
+  Random keys among the stones (`rock_attack.gd` in the project files, port/gate): held inside 2 times in 480 runs, before 20 in 320.
+- Not changed: shots, grass, foes and troops still use the plain round `World.rock_solids`.
+- Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
+  automaton; now 0.06 m at most.
+
+## Foes at sharp bends (Jan 1, 2027)
+- A foe beside the middle of its road swung round a sharp bend up to 5 m for a metre of road (a boar in realm 12: 1.8 m in one step); 24 of 205 roads in realms 2, 4, 5, 8, 10, 12 had such a bend.
+  `GamePath._ease` spreads the turn of the direction over about 6 m; the road's middle, its length and both ends stay. Worst now 2.4. Test: `tests/road_bend_test.gd`.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
@@ -2142,13 +2237,19 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
   right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). With two captains the dare stays open 1.5 s after the wave (`LATE`), so a friend's blow that ends it still counts. Neither runs in
   Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
-- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
-  coin a second, and bursts into 24 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
-  (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
+- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. Changed Jan 1, 2027 (Noah: "easy to kill", "it should be
+  fast and have a lot of health and eventually drive away. but it should carry a ton of wealth"); all numbers are constants at its top:
+  - It drives at 12 m/s (before 5; he runs 10, sprints 15), up and down the last 55-80 m before the walls for 46 s, then makes off the way it came: about 58 s on the field. `_drive` moves it along its road, both ways
+    (the foes' own step only knows the way to the castle, so `spd_mul` stands on speed 0 and `step` turns it round).
+  - Life: 12 s of his best line's fire on a foe that stands still (`edge()`: from tests/arms_power.gd, x2 every 11 weapon levels), lost at a set pace like a boss's: 10% in one blow, all of it in 15 s at the quickest
+    (`Enemies.damage`). Towers nobody sits in do a quarter of their harm to it. Before, its life was 14 bare blows: gone within a second or two of the first hit with every weapon.
+  - It carries 2x the gold of the last wave (before 0.4x; 160 at least). At 3/4, 1/2 and 1/4 of its life a spill of 15% flies off it, it reels for 1.1 s and bolts at 16.5 m/s; the rest is the heap, a third of it gems.
+  - Measured with `tests/ram_chase.gd` (a bot that does nothing else, all six lines at weapon level 0, 20, 40): broken after 18-38 s, before 4-9 s. 8 towers alone leave it 95-100% of its life.
+  Nothing waits for it (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
   Its light: `scripts/fx/ram_shine.gd` + `shaders/fx/ram_shine.gdshader` (one MultiMesh, warmed behind the loading picture): a shaft over it that steps back when he is near, glitter hanging 2.8 s over its road
   and thrown by the burst; white heart, burnt-gold rim, looked at on realms 1, 2, 4 and 12 at 38, 16 and 7 m (Vulkan). The heap goes up through `Loot.fountain`: a second in the air before any magnet has it.
   Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says
-  when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
+  when it slips away; a friend's blows count, the host says when it breaks (co-op version 10). Not in Rival Castles. Gold with the old pay over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
 ## Vows that did nothing (Dec 24, 2026)
@@ -2260,7 +2361,7 @@ Pictures: project files port/world2/menus/.
   timed on a real card, where a stencil write is normally close to free. Time it on one, then put it in.
 - **Compatibility renderer**: a MultiMesh with custom data but no `use_colors` gets the custom data multiplied into `COLOR`. This made the meadow black and
   white there. The meadow keeps its blade data in UV2, the birds send white; a new instanced shader that reads `COLOR` must do one or the other.
-- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) inside the same round as before; beds, cracks, lichen are `ks_rock`'s.
+- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) about the same round as before, solid as drawn (see "Stones are as solid as they are drawn"); beds, cracks, lichen are `ks_rock`'s.
 - **Water** (`ks_water`): ponds know their radius (UV2.y) and carry five carp drawn in the shader (spring, autumn, jungle), mirror dark banks low down (`bank_col`),
   no white rim. Lava = two sizes of crust plates with fire in the gaps. Ice = few cracks of very different width.
 - **Ground** (`ks_ground`): earth frays into turf, puddles with soaked margins, shingle only round `ponds[6]`, furrows in the raked court, ash drifts in the fire realms,
@@ -2269,6 +2370,14 @@ Pictures: project files port/world2/menus/.
 - **Plants** (`tools/world/flora.gd`, `leaf_tex.py`): the leaf atlas is now 4 x 3 cells (1024 x 768; a cell is 1/4 x 1/3; `meadow.gd` and both shaders know it). `_flower` = one per realm.
   Plants lower than his knee no longer thin out into dots (`see`).
 - **Sky** (`ks_sky`): the high layer lies on a lower dome (nothing rushes out of one point) and curves; the heaped clouds take their light from a blurred copy; fire realms light their smoke from below.
+- **Clouds redone** (Jan 1, 2027; Noah: "these need work", the high layer was one 1024 px tile magnified ~15 times at 4K, so it blurred into blotches). Both kinds of cloud are now pictures of
+  real blocks of cloud, grown from billows, lit from several sides and looked at once, offline: `cloud_bank.png` (round the horizon, `tools/world/cloud_bank_tex.py`) and `cloud_deck.png` (overhead, seen
+  from below, `cloud_deck_tex.py`), both under a minute each. RG = how much brighter with the sun to the right / high (bank) or right / down in the picture (deck), B = light from any side, A = cloud; the shader adds the realm's
+  sun to that. `cloud_wisps.png` (`cloud_wisps_tex.py`) is ice drawn out by the wind, above both. `clouds.png` is now only noise (edges, weather, moon, stars, chimney smoke).
+  These three are imported **VRAM uncompressed** (mode 3): BC7 showed as 4x4 blocks on the clouds at 4K, and lossless took 200 ms to unpack at a battle's start (now ~14 ms). 50 MB of video memory.
+  Per realm: `World.SKY` (size, how much stays clear, softness, wisps). Distance mixes in the bare sky (`far`), never what lies behind, or the clouds overhead show through those on the horizon.
+  Look at every sky in a minute: `tests/sky_shot.gd -- --maps=0,1,2,3,4,10 --views=up,ahead,over,sun` (`--cost` times it). Cost: fewer texture reads a pixel than before; 1/4 of the old time in the cloud's software renderer (which
+  reads BC7 slowly, so less on a real card). Not timed on the RTX 3060 Ti.
 - **Ruined walls** (`scenery.gd wall`): random bites, crumbling edges, clay core and bamboo lattice above the plaster.
 - **CapShadow**: a faint pool plus a dark spot under each foot that fades as it lifts.
 - **Realm pictures**: `realm_N.webp` 960 wide (cards), `view_N.webp` 1920 wide (loading card, lossy import). Reshoot after land or sky changes: `visual_tour.gd -- --views=castle --size=1920x1080`.
@@ -2594,6 +2703,20 @@ Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch
 - The zoom and, for the first notches, the wheel's picture stand left of the crosshair (`KsScope.draw_tag`).
 - **Test** (real mouse): `tests/scope_test.gd -- --only=long,sniper,fifty,auto,tower,keep,bow [--shots=DIR]`, about a minute; the parts run side by side.
 
+## The Siegebreaker's round (Dec 31, 2026, thread "Stop Siegebreaker bullets from bouncing")
+Noah: "bullets from the siegebreaker bounce. dont let this happen"; "everything within about a meter of the bullet in any direction get effected ... tear apart anything until it hits the ground"; "a mark on the ground
+that is indicative of its power".
+- **Why it bounced**: shots with pierce >= 50 are levelled out by the foe they strike and skim over the ground (`Combat.step` / `KsShots.step`, V6.2 batch 37, meant for the towers' great bolts, which keep it).
+- **Now**: his rifles' rounds (manual, kind bullet, through everything: the .50 and the Clockwork Sniper, also on the keep) carry `Combat.THROUGH` = 49, which never runs down, so neither rule touches them and no C++ changed.
+  They keep their line and end in the ground. Don't give another gun exactly 49 unless it should do that.
+- **Width**: a shot with `wave` flies with radius `wave.core` (1 m): `hand_sweep` strikes every drawn body that near its line, over, under or beside it, for the whole damage. Beyond that, to 2.6 m, the torn air
+  as before; both end where the round meets the ground. Headshots still need the head itself (`head_hit`); marks and sparks sit on the body (`_graze`).
+- **Power**: damage 15 -> 27, no more 1.6 m splash a hit, torn air at most 80 foes (was 40). `arms_power` one foe / crowd of 20: lv 40 199/2504 -> 302/4084, lv 48 258/3442 -> 533/5492 (runs vary 10-15%).
+- **Mark**: `Ground.rail(x, z, v)`: crater, wide cracks that glow cyan for 3-4 s, a furrow along the flight (longer the flatter the shot), grass gone, spout of dust and clods; about 25 s. Water gets a tall splash, lava a burst of sparks. Never thinned out on the lowest graphics (`"sure"`). A friend in co-op does not see it.
+  Mark sizes lie far apart on purpose: `mark()` renews marks of like size on one spot.
+- **Cost**: worst step of a round through 400 packed foes 5.9 ms (was 3.5), 8.1 when all die (was 6.4), cloud; one round in two seconds.
+- **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
+
 ## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")
 Noah: "add a 5th, that will go last. this one will have 2 more miniguns that go over your shoulders. You should feel like you are melting enemies with this."
 Read as four guns in all: the pair in his hands and two on steel arms over his shoulders. Won at bow line level 40; the older forms can still be picked.
@@ -2611,6 +2734,20 @@ Read as four guns in all: the pair in his hands and two on steel arms over his s
 - Co-op version (`KsCoop.PROTO`) was 8 with this, 9 since the friend's automatons (below).
 - Tests: `quad_shot.gd` (pictures), `quad_horde.gd` (cost, kills), `quad_save_test.gd` (saves, unlock, swaps, friend, Weapons screen), captain_test 13c (every gun fires,
   hip and aimed), aim_test bow4 (real mouse, x1/x2/x3: all hits, 98-101% of the rate).
+
+## The Dragon Launchers, sculpted and engraved (Jan 1, 2027, thread "Make the Dragon Launchers look incredible")
+Noah: "i love the way these look currently ... put shiny dragon skin in place of the black (keep it super metalic and high detailed) ... tiny engravings on the metal, just go all out".
+- Same outline, sizes, muzzles and animation as V6.2's; everything else is new: real overlapping scales (blued steel turning crimson and gold at the edges), three dragon heads as the
+  muzzle's jaws, swept spines in gold sockets, a gold frame with a key fret, gold clouds in the red lacquer, a scaled rocket drum, silk-wrapped grip, a turbine in the bell.
+- Built by `tools/models/dragon_launchers.gd` (4 s): writes `weapons/dragon_{body,drum,rocket}.res` and hangs them in `fpv/w_rocket.scn` and `weapons/r_sling_4.scn`. The left gun is the
+  right one mirrored. Never re-export those two scenes from V6.2. Body 128k triangles with lighter stages for afar.
+- Look: `shaders/ks_dragon.gdshader` (its own vertex layout, see its head) + `assets/fx/dragon_engrave.png` (`tools/models/dragon_tex.py`: eight bands that tile along u). Scales mirror a
+  hard bright window of their own (`glint`), gold a workshop (`studio`); cuts finer than a pixel lie flat, or they sparkle. Judge colours in the real game: the test scene is far darker.
+- `Warm._draw_dragon` compiles the shader when the launchers are his or his next form. Pictures, cost, compile count: `tests/dragon_shot.gd`. Cloud cost at 960x540, software drawing: the
+  guns are 8% of the picture (2.5% before); not timed on the RTX 3060 Ti. 
+- **The hornets' nest on his back** is built by the same script (`pack()`, `weapons/dragon_pack.res`, hung in `tpa/rocket.scn`): scaled pods with claws and seven tubes each, a furnace with
+  a turbine in a red and gold shell, silk straps laid clear of his shirt. 60k triangles with lighter stages. His little missiles now leave the tubes' mouths (`CapGunFx._cell`; they used to
+  start inside the shell). Third-person picture with and without weapon and nest: no difference beyond noise (`dragon_shot.gd --only=cost3`, cloud).
 
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's

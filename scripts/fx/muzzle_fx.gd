@@ -91,6 +91,33 @@ static func _powder(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: 
 		var v := d * (3.6 - i * 1.0) * s + u * (randf() - 0.5) * 1.6 + Vector3(0, 0.7, 0)
 		_smoke(F, p + d * (0.35 + 0.2 * i) * s, v, 0.24 * s, (0.7 + 0.2 * i) * s, 0.55 + 0.25 * s, SMOKE, a)
 
+## A gun he looks along while he aims (an automaton's rotary gun, musket, long gun): the mouth is an arm's length from his eye, so the fire must stay AT the mouth and
+## below the crosshair. A small hot fireball that jumps round the barrels, short tongues torn out of it, sparks running down the line; the light on all around is
+## what makes it big. The smoke is thin, thrown to the sides, and never more than PUFFS a second however fast the gun turns: at 22 shots a second the ordinary
+## flash and its smoke (FX.muzzle) stood before his eye as one white ball (Noah's picture of Jan 1, 2027). Test: tests/pilot_fire_view.gd
+const PUFFS := 9.0
+static var _pt := 0.0; static var _pk := 1.0
+static func sighted(p: Vector3, d: Vector3, s := 1.0) -> void:
+	var F := KsU.node("FX")
+	if F == null: return
+	F.pri += 1
+	var u := _side(d); var w := u.cross(d)
+	F.light(p.x, p.y, p.z, 2.6 + 1.6 * s, HOT, 0.08, 0.95)
+	var a := randf() * TAU; var q := p + d * 0.1 + (u * cos(a) + w * (sin(a) - 0.3)) * 0.06 * s
+	F.star.add(q.x, q.y, q.z, 0, 0, 0, 0.06, 0.5 * s, 0.26 * s, HOT, 0.85, HOT, 0, 0, 0, randf() * 1.5)
+	# a ball of fire round the mouth, and two torn tongues wherever they please but up at the crosshair (an even pair to the sides is a cross, see _cannon)
+	_smoke(F, q, d * 3.0 * s + u * (randf() - 0.5) * s, 0.34 * s, (0.56 + 0.16 * randf()) * s, 0.075, [0.9, 0.34, 0.1], 0.85, [4.6, 2.3 + randf() * 0.8, 0.6])
+	for k in 2:
+		var b := -0.45 + randf() * (PI + 0.9); var o := u * cos(b) - w * sin(b); var z := 0.5 + randf() * 0.6
+		_tongue(F, q + o * 0.14 * s, (o * 2.0 + d * 1.5) * s * z, 0.32 * s * z, 0.06, AMBER, EMBER)
+	_spray(F, q, d, 3 + roundi(s), 17.0, 0.3, HOT, 0.14, 0.05 + 0.02 * s)
+	_pk = minf(1.0, _pk + maxf(0.0, F.now - _pt) * PUFFS); _pt = F.now
+	if _pk >= 1.0:
+		_pk -= 1.0
+		var side := 1.0 if randf() < 0.5 else -1.0
+		_smoke(F, q + (u * side * 0.12 - w * 0.08) * s, u * side * (2.0 + randf()) * s - w * 0.5 + d * 2.5, 0.1 * s, 0.5 * s, 0.38 + 0.1 * s, SMOKE, 0.13)
+	F.pri -= 1
+
 ## a great gun: a rolling ball of fire that cools to smoke, jets to both sides
 static func _cannon(F: Node, p: Vector3, d: Vector3, s: float, full: bool, own: bool) -> void:
 	F.light(p.x, p.y, p.z, 4.0 + 2.2 * s, HOT, 0.14, 1.2)

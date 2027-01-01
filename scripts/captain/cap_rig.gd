@@ -279,9 +279,10 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 	if bd and P.bdW > 0.5:   # the weapon stays where it would be if he stood upright (its head in the ground)
 		var up := Transform3D(Basis.from_euler(Vector3(0, yaw, 0)) * Basis.from_scale(Vector3.ONE * scl), pos)
 		weapon.transform = g.transform.affine_inverse() * up * weapon.transform
-	var gR: float = w.get("gR", 0.0)
+	var gR: float = float(w.get("gR", 0.0)) + P.gr
 	var gL: float = w.get("gL", -0.15)
-	if ko_m:
+	var planted := bd and P.bdW > 0.5   # (its head is in the ground: nothing may push it about)
+	if ko_m and not planted:
 		_ko_push(weapon, [gR, P.gl if P.gl != 0.0 else gL] if weaponL == null and P.L >= 0.5 else [gR])
 	var ax := weapon.basis.get_rotation_quaternion() * Vector3.UP
 	var poleR: Vector3 = extras.get("poleR", POLE_R)
@@ -289,7 +290,7 @@ func apply(P: CapPose, pos: Vector3, yaw: float, tilt := 0.0, flip := {}, melee 
 	var free := P.L < 0.5
 	if weaponL == null and not free and arm("L", weapon.transform * Vector3(0, P.gl if P.gl != 0.0 else gL, 0), ax, POLE_L):
 		free = true
-	if ko_m and weaponL == null:   # still through the body: bring the hilt out in front of him and reach again
+	if ko_m and weaponL == null and not planted:   # still through the body: bring the hilt out in front of him and reach again
 		for it in 2:
 			var pe: float = arms.R.pen + (arms.L.pen if not free else 0.0)
 			if pe < 0.025:
