@@ -38,15 +38,21 @@
   const h = crv(1), hx = 0, hy = h[1] - 0.4, hz = h[2] + 0.5;
   // hair: long heavy locks from a widow's peak
   N.mat(M.hair); N.sculpt([{ b: [[hx, hy + 0.55, hz - 0.35], [1.55, 1.35, 0.95]] }], { cell: 0.25 }); for (let i = 0; i < 24; i++) { const a = -2.5 + i / 23 * 5.0, x = Math.sin(a), z = -Math.abs(Math.cos(a)) * 0.6, L = 4.6 + (i * 5 % 7) * 0.45; N.sweep([[hx + x * 1.15, hy + 1.35, hz - 0.5 + z], [hx + x * 1.75, hy - 0.2, hz - 0.75 + z], [hx + x * 1.6, hy - L * 0.55, hz - 1.0 + z], [hx + x * 1.95 + Math.sin(i * 2.1) * 0.25, hy - L, hz - 1.6 + z]], [0.3, 0.36, 0.26, 0.02], { sub: 3, n: 6, wear: 0.1 }); }
-  // the mask: carved brows, sockets, cheeks and a howling mouth
-  N.mat(M.mask); N.sculpt([
-    { b: [[hx, hy + 0.15, hz], [1.32, 1.72, 0.95]] }, { b: [[hx + 0.55, hy + 0.98, hz + 0.72], [0.62, 0.24, 0.32], [0, 0, 0.45]], mir: true, k: 0.16 }, { s: [[hx, hy + 0.75, hz + 0.95], [hx, hy + 0.02, hz + 1.22], 0.15, 0.25], k: 0.16 }, { b: [[hx + 0.8, hy - 0.08, hz + 0.62], [0.38, 0.32, 0.38]], mir: true, k: 0.2 },
-    { b: [[hx, hy - 1.28, hz + 0.5], [0.78, 0.42, 0.5]], k: 0.25 }, { s: [[hx, hy - 1.45, hz + 0.75], [hx, hy - 1.85, hz + 0.85], 0.26, 0.12], k: 0.15 },
-    { b: [[hx + 0.54, hy + 0.5, hz + 1.05], [0.36, 0.2, 0.36], [0, 0, 0.32]], mir: true, cut: true, k: 0.07, m: M.hole }, { b: [[hx, hy - 0.68, hz + 0.95], [0.82, 0.44, 0.75]], cut: true, k: 0.1, m: M.maw }, { b: [[hx + 0.09, hy - 0.05, hz + 1.42], [0.07, 0.06, 0.12]], mir: true, cut: true, k: 0.03, m: M.hole }, { s: [[hx + 0.55, hy + 0.1, hz + 1.12], [hx + 1.05, hy - 0.62, hz + 0.75], 0.045, 0.05], mir: true, cut: true, k: 0.06, m: M.maskD },
-  ], { cell: 0.1, base: true });
-  N.mat(M.fang); for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.2, c = Math.abs(i - 3), z = hz + 1.02 - c * c * 0.03; Q.horn([hx + x, hy - 0.3 - c * 0.02, z], [0, -1, 0.05], c === 2 ? 0.62 : 0.32, c === 2 ? 0.1 : 0.085, 0.12); Q.horn([hx + x * 0.95, hy - 1.08 + c * 0.02, z - 0.06], [0, 1, 0.05], c === 3 ? 0.55 : 0.26, 0.08, 0.12); }
-  for (const s of [-1, 1]) { N.mat(M.eye); N.push().t(hx + s * 0.54, hy + 0.48, hz + 0.86).rz(s * 0.32).s(1.45, 0.72, 0.7).sphere(0.17).pop(); N.mat(M.red); N.sweep([[hx + s * 0.22, hy + 0.82, hz + 1.06], [hx + s * 0.6, hy + 1.12, hz + 1.0], [hx + s * 1.05, hy + 1.35, hz + 0.68]], [0.05, 0.1, 0.03], { sub: 3 });
-    N.mat(M.gold); N.sweep([[hx + s * 0.65, hy + 1.4, hz + 0.3], [hx + s * 1.15, hy + 2.3, hz + 0.05], [hx + s * 1.4, hy + 3.2, hz - 0.5], [hx + s * 1.05, hy + 4.0, hz - 1.3]], t => 0.3 * (1 - t) * (1 + 0.08 * Math.sin(t * 70)) + 0.01, { sub: 6, wear: 1 }); }
-  N.mat(M.red); N.sweep([[hx - 1.1, hy + 1.18, hz + 0.45], [hx, hy + 1.6, hz + 0.72], [hx + 1.1, hy + 1.18, hz + 0.45]], [0.07, 0.13, 0.07], { sub: 5 });
+  // the mask: split and smoked, its mouth torn open to the ears over rows of needles, pinpoint eyes far back in the dark
+  N.push().t(hx, hy, hz - 0.2).s(1.32, 1.38, 1.3).t(-hx, -hy, -hz);
+  const mk = ['#9c9079', 0.55, 0, 0], mkD = ['#4c3a30', 0.7, 0, 0];
+  N.mat(mk); N.sculpt([
+    { b: [[hx, hy + 0.25, hz], [1.26, 1.62, 0.92]] }, { s: [[hx + 0.16, hy + 0.72, hz + 1.08], [hx + 1.02, hy + 1.3, hz + 0.62], 0.25, 0.2], mir: true, k: 0.12 }, { s: [[hx, hy + 0.75, hz + 0.98], [hx, hy + 0.05, hz + 1.25], 0.13, 0.2], k: 0.14 }, { b: [[hx + 0.84, hy + 0.0, hz + 0.62], [0.34, 0.26, 0.4], [0, 0, 0.35]], mir: true, k: 0.14 },
+    { s: [[hx + 1.02, hy - 0.35, hz + 0.1], [hx + 0.5, hy - 1.85, hz + 0.62], 0.24, 0.22], mir: true, k: 0.12, m: mkD }, { b: [[hx, hy - 1.95, hz + 0.72], [0.62, 0.3, 0.42]], k: 0.2, m: mkD }, { s: [[hx, hy - 2.05, hz + 0.85], [hx, hy - 2.5, hz + 1.1], 0.24, 0.05], k: 0.12, m: mkD },
+    { b: [[hx + 0.54, hy + 0.47, hz + 1.1], [0.46, 0.27, 0.62], [0, 0, 0.5]], mir: true, cut: true, k: 0.05, m: M.hole }, { b: [[hx, hy - 1.02, hz + 0.95], [0.8, 0.78, 0.95]], cut: true, k: 0.08, m: M.maw }, { s: [[hx + 0.6, hy - 0.62, hz + 1.05], [hx + 1.35, hy + 0.02, hz + 0.45], 0.16, 0.05], mir: true, cut: true, k: 0.03, m: M.maw },
+    { b: [[hx + 0.1, hy - 0.06, hz + 1.42], [0.08, 0.09, 0.18]], mir: true, cut: true, k: 0.03, m: M.hole }, { s: [[hx - 0.35, hy + 1.9, hz + 0.6], [hx - 0.62, hy + 1.15, hz + 0.95], 0.05, 0.06], cut: true, k: 0.02, m: M.hole }, { s: [[hx - 0.62, hy + 1.15, hz + 0.95], [hx - 0.3, hy + 0.9, hz + 1.1], 0.05, 0.03], cut: true, k: 0.02, m: M.hole },
+  ], { cell: 0.08, base: true });
+  N.mat(M.fang); for (let i = 0; i < 13; i++) { const f = (i - 6) / 6, x = f * 0.72, z = hz + 1.14 - f * f * 0.42, L = 0.5 + ((i * 5) % 4) * 0.13 + (Math.abs(i - 6) === 3 ? 0.35 : 0); Q.horn([hx + x, hy - 0.36 + f * f * 0.16, z], [f * 0.1, -1, 0.06], L, 0.062, 0.14); Q.horn([hx + x * 0.8, hy - 1.78 + f * f * 0.3, z - 0.22], [f * 0.16, 1, 0.1], L * 0.85, 0.056, 0.12); }
+  for (const s of [-1, 1]) { N.mat(M.eye); Q.ball(hx + s * 0.5, hy + 0.45, hz + 0.78, 0.115); N.mat(M.maw); N.sweep([[hx + s * 0.52, hy + 0.27, hz + 1.06], [hx + s * 0.58, hy - 0.05, hz + 1.16], [hx + s * 0.66, hy - 0.42, hz + 1.06]], t => 0.05 * (1 - t) + 0.012, { sub: 2, n: 5, wear: 0 });
+    N.mat(mkD); N.sweep([[hx + s * 0.62, hy + 1.35, hz + 0.3], [hx + s * 1.3, hy + 2.05, hz + 0.25], [hx + s * 1.75, hy + 3.1, hz - 0.25], [hx + s * 1.45, hy + 4.2, hz - 1.15], [hx + s * 0.8, hy + 4.8, hz - 1.9]], t => 0.34 * (1 - t) * (1 + 0.09 * Math.sin(t * 80)) + 0.01, { sub: 6, wear: 1 }); N.sweep([[hx + s * 1.1, hy + 0.7, hz + 0.15], [hx + s * 1.8, hy + 0.95, hz + 0.1], [hx + s * 2.2, hy + 1.5, hz - 0.35]], [0.17, 0.11, 0.01], { sub: 3 }); }
+  N.pop();
+  // ---- what it has gathered: cages on its belly, heads on its roof
+  for (const [x, z, L, r] of [[2.2, 1.0, 2.2, 0.75], [-2.3, 0.6, 3.4, 0.82], [0.4, -2.2, 2.8, 0.7]]) K.gibbet([x, 12.6, z], L, r, { chain: M.chain, iron: M.iron, bone: M.maskD, hole: M.hole, ry: x, eye: r > 0.8 ? M.ember : null });
+  for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU; K.skullet([Math.cos(a) * 3.4, 19.15, Math.sin(a) * 3.4], 0.5, PI / 2 - a, 0.2, i % 2 ? M.maskD : mk, { cell: 0.2, hole: M.hole, eye: i % 2 ? M.ember : null }); }
   return { body: B, parts: { neck: [N, [0, 18.0, 2.0]] } };
 }

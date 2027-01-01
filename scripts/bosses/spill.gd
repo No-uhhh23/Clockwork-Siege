@@ -9,12 +9,13 @@ extends Node
 
 var SPILL: Dictionary
 var _st: Dictionary = {}   # Foe -> {on, n, q, t} (V6.2 e.spOn / spN / spQ / spT)
+var _great: Array[Foe] = []; var _seen_id := 0   # the bosses, heart wardens and titans on the field; the next foe's number at the last look
 
 func _ready() -> void:
 	SPILL = KsData.table("spill")
 
 func clear() -> void:
-	_st.clear()
+	_st.clear(); _great.clear(); _seen_id = 0
 
 func n_of(w: int, mi: int) -> float: return clampf(9.0 + w * 0.32 + mi * 0.9, 10.0, 32.0)   # SPILL.n (a function in V6.2)
 
@@ -110,8 +111,18 @@ func update(dt: float) -> void:
 	var B: Node = FoeMath.sys("Battle"); var E: Node = FoeMath.sys("Enemies")
 	if B == null or B.state != "wave": return
 	var edge: float = World.PLAY.edge - 4.0 if FoeMath.sys("World") else 82.0
-	for e in E.list:
-		if not e.alive or not (e.boss or e.heart_boss or e.titan): continue
+	# the great ones, in the order they came (not every foe of a surge looked at each step)
+	if E.id_seq != _seen_id:   # (the new ones stand at the end of the list)
+		var i: int = E.list.size() - 1
+		while i >= 0 and (E.list[i] as Foe).uid >= _seen_id: i -= 1
+		for j in range(i + 1, E.list.size()):
+			var f: Foe = E.list[j]
+			if f.boss or f.titan or f.heart_boss: _great.append(f)
+		_seen_id = E.id_seq
+	if _great.is_empty(): return
+	_great = _great.filter(func(f: Foe) -> bool: return f.alive and E.list.has(f))
+	for e in _great:
+		if not e.alive: continue
 		var st := _s(e)
 		if not st.on:
 			if sqrt(e.x * e.x + e.z * e.z) < edge: start(e)

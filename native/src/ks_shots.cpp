@@ -483,7 +483,7 @@ double KsShots::land(const FV &e, Object *t, const Variant &src, double amt, con
 		gs(e, S.flash, mind(1.0, gf(e, S.flash) + 0.7));
 		if (dealt > 0.0) {
 			gs(e, S.recoil, mind(1.0, gf(e, S.recoil) + 0.25 + dealt / maxd(1.0, gf(e, S.max_hp)) * 2.0));
-			if (dtype != S.fire && !(now_s - double(((Object *)e.v)->get_meta(S.fx_t, -9.0)) < 0.07)) { fill(); E->call(S._fx, S.impact, Array::make(e, dtype, dealt, opts.get(S.fx_dir, opts.get(S.dir, Variant())), src, opts)); }
+			if (dtype != S.fire && !(now_s - gf(e, S.fx_t) < 0.07)) { fill(); E->call(S._fx, S.impact, Array::make(e, dtype, dealt, opts.get(S.fx_dir, opts.get(S.dir, Variant())), src, opts)); }
 		}
 	}
 	gs(e, S.last_hit_t, age);

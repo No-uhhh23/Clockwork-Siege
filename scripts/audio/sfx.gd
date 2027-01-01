@@ -27,7 +27,7 @@ const POOL := 64
 const MANIFESTS := ["sfx.json", "sfx_world.json", "sfx_weapons.json"]
 const SFX_UI := ["ui", "deny", "select", "confirm"]
 const SFX_BIG := ["boomBig", "cannonBig", "thunder", "towerBreak", "gateHit", "siegeHit", "towerHurt", "rocketLaunch", "plateBreak", "collapse", "godA", "godB", "godC"]
-const SFX_KEEP := ["waveCall", "chargeCall", "giantCall", "warlordCall", "standCall", "heartCall", "dreadCall", "siege50", "defeatSting", "heartSting",
+const SFX_KEEP := ["titanDread", "titanStep", "waveCall", "chargeCall", "giantCall", "warlordCall", "standCall", "heartCall", "dreadCall", "siege50", "defeatSting", "heartSting",
 	"storyToll", "storySlam", "storyBlade", "bossRoar", "bossDie", "horn", "upgrade", "godMode", "ascend", "victory", "defeat", "unlock", "warCall",
 	"quake", "deny", "ui", "enhance", "rocketBoom", "slashBig", "seal", "sealBreak",
 	"levelUp", "castleUp", "enshrine", "relicPick", "gearGet", "waveStart", "waveClear", "vowOpen", "vow", "timeStop", "overdrive", "possessIn",
@@ -54,7 +54,7 @@ const STORM := {"tau": 1.5, "start": 4.0, "dim": 10.0}
 const WAVE_CLOCK_LEAD := 3.2
 ## Bus event -> the sound V6.2 played for it (its Hud/Battle listeners). waveStart also plays the wave call (see _on_wave_start).
 const BUS_SOUNDS := {"waveClear": "waveClear", "prep": "prep", "plotOpen": "unlock", "bossIncoming": "giantCall", "dreadIncoming": "dreadCall",
-	"warlordIncoming": "warlordCall", "titanIncoming": "giantCall", "giantIncoming": "giantCall"}
+	"warlordIncoming": "warlordCall", "giantIncoming": "giantCall"}
 
 var settings := {"sfx": 0.9, "ambience": 0.6, "aud": "full"}   # V6.2 SAVE.settings + Perf.aud (sound tier)
 var n_played := 0                   # every play() call so far (Kit.btn reads it)
@@ -198,7 +198,7 @@ func listener() -> Dictionary:
 	return {"x": e.pos.x, "z": e.pos.z, "ref": e.ref}
 
 func _keep(name: String) -> bool:
-	return name in SFX_KEEP or name in SFX_UI
+	return name in SFX_KEEP or name.begins_with("roar_") or name in SFX_UI
 
 ## V6.2 Sfx.space: level and pan of a sound at o.x / o.z round the listener ({pan 0, g 1, d 0} when it has no place).
 func space(o: Dictionary, name: String = "") -> Dictionary:
@@ -496,7 +496,7 @@ func _start(key: String, g: float, pitch: float, sp: Dictionary, bus: StringName
 	var p: AudioStreamPlayer = _pool[slot]
 	_ends[slot] = _now + (s.length if s is KsTake else s.get_length()) / maxf(0.01, pitch)
 	p.stream = s
-	var call: bool = key in CALLS and sp.g >= 0.3
+	var call: bool = (key in CALLS or key.begins_with("roar_")) and sp.g >= 0.3
 	if call: _bed_t = _now + CALL_SEC
 	p.bus = &"SfxCall" if call else bus if bus != &"" else KsAu.far_bus(sp.pan, sp.d) if sp.get("far", false) else KsAu.sfx_bus(sp.pan, sp.d)
 	p.volume_db = KsAu.db(float(e.g[i]) * g)

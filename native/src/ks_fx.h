@@ -23,7 +23,7 @@ class KsFx : public RefCounted {
 
 	void puff(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, const KsCol &c, double a, const KsCol &c2, double grav, double drag, double turn, double fade_in);
 	void fireball(double x, double y, double z, double r, const KsCol &hot, const KsCol &cold, double n, double life, double big);
-	void sparks(double x, double y, double z, int n, double speed, const KsCol &c, double life, double size);
+	void sparks(double x, double y, double z, int n, double speed, const KsCol &c, double life, double size, double up = 0.4);
 	void smoke(double x, double y, double z, int n, double size, const KsCol &c, double a, double life, double rise);
 	void glow(double x, double y, double z, double size, const KsCol &c, double life, bool lit);
 	void ring(double x, double y, double z, double r, const KsCol &c, double life);
@@ -64,6 +64,9 @@ public:
 	void lights_step(double dt);
 	void lights_clear() { lights.clear(); }
 	PackedFloat32Array lights_top(int cap, const Vector3 &cam) const;
+	void sparks_n(double x, double y, double z, int n, double speed, const Array &col, double life, double size, double up);   // FX.sparks / smoke / dir_sparks
+	void smoke_n(double x, double y, double z, int n, double size, const Array &col, double a, double life, double rise);
+	void dir_sparks(double x, double y, double z, double nx, double ny, double nz, int n, double speed, const Array &col, double life, double size);
 	void muzzle(double x, double y, double z, double dx, double dy, double dz, double size, const Array &col);
 	int mark_slot(const PackedFloat32Array &buf, int n, double x, double z, double size, double t) const;
 

@@ -4,7 +4,7 @@ extends CanvasLayer
 ## the save is copied on the way in, nothing is written while it is open (Save.dev_on), and the copy is put back on the way out.
 ## No waves come on their own (Battle.dev), gold never runs out, the castle and the captain can be made unbreakable.
 ## The panel (the ` key, or the DEV chip at the top left) docks on the right with five tabs: Towers (build any form or vow on the
-## plot nearest you, drive it), Foes (spawn any foe, brute, titan, engine or giant in front of you; freeze; kill), Captain
+## plot nearest you, drive it), Foes (spawn any foe, brute, engine or giant in front of you; freeze; kill), Captain
 ## (every look, level), Castle (any stage, when the Castle port is in), World (switch realm in place, time, rules, waves).
 ## Reached as Game.dev. Buttons call act(k, args) like V6.2's data-x, so tests can drive it.
 
@@ -251,7 +251,7 @@ func build(form: String, vow: Variant = null, pl: Variant = null, quiet := false
 func t_foes(body: VBoxContainer) -> void:
 	var r := _sec(body, "Spawn about 22 m in front of you")
 	for n in [1, 5, 20]: _b(r, "×%d" % n, "n", [n], spawn_n == n)
-	for k in [["normal", "Normal"], ["brute", "Brute"], ["titan", "Titan"]]: _b(r, k[1], "k", [k[0]], spawn_k == k[0])
+	for k in [["normal", "Normal"], ["brute", "Brute"]]: _b(r, k[1], "k", [k[0]], spawn_k == k[0])
 	var r2 := _sec(body, "The field")
 	_b(r2, "Kill every foe", "kill"); _b(r2, "Unfreeze" if freeze else "Freeze foes", "freeze", [], freeze); _b(r2, "Send a real wave", "wave")
 	var f := _sec(body, "Every foe")
@@ -289,7 +289,6 @@ func spawn(id: String) -> bool:
 	for i in n:
 		var o := {}
 		if not boss and spawn_k == "brute": o = {"brute": true, "scale": 2.2}
-		if not boss and spawn_k == "titan": o = {"brute": true, "titan": true, "scale": 3.2}
 		var e: Variant = E.spawn(id, at.p, maxf(0.0, at.s - i * 2.2), 0.0 if boss else randf_range(-2.6, 2.6), o)
 		if e != null: e.wave_idx = Nb.v("Battle", "wave", 0)
 	return true

@@ -103,7 +103,8 @@ func _init() -> void:
 	root.add_child(endn)
 	await process_frame
 	fr.clear(); wall.clear(); rcpu.clear(); parts.clear()
-	G.prof_on = true; G.prof.clear(); _G = G; _k0 = int(B.stats.kills); _s0 = float(G.sim_t); kills.clear(); steps.clear(); real0 = Time.get_ticks_usec(); simw = G.sim_t
+	E.prof_us = PackedInt64Array([0, 0, 0]); G.prof_on = true; G.prof.clear(); _G = G; _k0 = int(B.stats.kills); _s0 = float(G.sim_t); kills.clear(); steps.clear(); real0 = Time.get_ticks_usec(); simw = G.sim_t; steps0 = G.sim_t
+	if FileAccess.file_exists("res://scripts/ks_trace.gd"): load("res://scripts/ks_trace.gd").us.clear(); load("res://scripts/ks_trace.gd").n.clear(); load("res://scripts/ks_trace.gd").me.clear()
 	for f in frames:
 		horde(n); B.gate = B.gate_max; paused = false; CP.hp = CP.hp_max   # (his fall would be filmed at x1)
 		await process_frame
@@ -116,6 +117,11 @@ func _init() -> void:
 			print("FRAMES clock: %.2f game seconds a real second, x%d asked" % [(G.sim_t - simw) / maxf(0.001, (Time.get_ticks_usec() - real0) / 1e6), speed])
 			real0 = Time.get_ticks_usec(); simw = G.sim_t
 			print("FRAMES state wave %d simt %.0f coins %d troops %d lvsum %d enhp %.0f nodes %d objs %d res %d mem %.0f procs %d" % [B.wave, G.sim_t, root.get_node("Loot").coins.size(), root.get_node("Units").list.size(), lv, mh / E.list.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, get_processed_tweens().size()])
+	if FileAccess.file_exists("res://scripts/ks_trace.gd"):   # (a copy made by tools/perf/trace_copy.py)
+		var tr: GDScript = load("res://scripts/ks_trace.gd"); var ks: Array = tr.us.keys(); ks.sort_custom(func(a, b): return tr.me[a] > tr.me[b])
+		var st := maxf(1.0, tr.n.get("game._step_a", 1))
+		for k in ks.slice(0, 70): print("TRACE %6.3f ms a step itself  %6.3f with what it calls  %7.1f calls  %s" % [tr.me[k] / 1000.0 / st, tr.us[k] / 1000.0 / st, tr.n[k] / st, k])
+	print("FRAMES PASSES foes, us a step: %s" % [Array(E.prof_us).map(func(v): return roundi(v / maxf(1.0, (G.sim_t - steps0) / _dt)))])
 	print("FRAMES sim time %.1f s over %d frames" % [G.sim_t - steps0, frames])
 	quit()
 

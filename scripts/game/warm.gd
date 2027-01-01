@@ -167,6 +167,20 @@ func _draw_dragon(ps: PackedScene) -> void:
 	var g: Node3D = ps.instantiate(); cam.add_child(g); g.scale = Vector3.ONE * 0.004; g.position = Vector3(0, -0.4, -4.0)
 	_shown.append(g); _shown_n = DRAW_FRAMES
 
+## a boss that comes this wave
+func _draw_boss(id: String) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or DisplayServer.get_name() == "headless": return
+	var n: Node3D = Bosses.tiny(id)
+	if n: cam.add_child(n); n.scale = Vector3.ONE * 0.004; n.position = Vector3(0, -0.4, -4.0); _shown.append(n); _shown_n = DRAW_FRAMES
+
+## the storm of a titan's entrance (TitanFilm), drawn with no strength
+func _draw_storm() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or DisplayServer.get_name() == "headless": return
+	var q := QuadMesh.new(); q.size = Vector2(2, 2); var m := ShaderMaterial.new(); m.shader = FoeIntro.Film.DREAD; m.render_priority = -99; m.set_shader_parameter("k", 0.0)
+	var n := MeshInstance3D.new(); n.mesh = q; n.material_override = m; n.extra_cull_margin = 16384.0; cam.add_child(n); _shown.append(n)
+
 ## the villagers who fetch him when he falls (CapRescue): their stage is built behind the load and drawn once, so his fall is no long frame
 func _draw_crew() -> void:
 	if DisplayServer.get_name() == "headless" or Captain.rig == null: return
@@ -280,7 +294,7 @@ func wave(wd: Variant) -> void:
 	var big := {}
 	if wd.get("boss") is String: big[wd.boss] = true
 	if wd.get("giants") is Array: for g in wd.giants: if g is Dictionary: big[str(g.get("id", "kagebo"))] = true
-	for id: String in big: model("bosses", id, func(): Enemies._kind(id))
+	for id: String in big: model("bosses", id, func(): _draw_boss(id))
 	for id: String in big: _shot(id)
 	_draw_t = 1.5
 
@@ -311,4 +325,4 @@ func battle(mi: int) -> void:
 	_draw_t = 0.0; _drawn.clear()
 	for n in _shown: if is_instance_valid(n): n.queue_free()
 	_shown.clear()
-	_draw_msaa(); _draw_new(); _draw_tower(); _draw_slash(); _draw_crew()
+	_draw_msaa(); _draw_new(); _draw_tower(); _draw_slash(); _draw_storm(); _draw_crew()

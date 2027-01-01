@@ -17,8 +17,15 @@ for d in ['scripts', 'tests']:
 open(f'{dst}/scripts/ks_trace.gd', 'w').write('''extends Object
 static var us := {}
 static var n := {}
+static var me := {}   # without what it called
+static var at := PackedInt64Array()
+static var ms := PackedInt64Array()
 static func add(k: StringName, t0: int) -> void:
-	us[k] = int(us.get(k, 0)) + Time.get_ticks_usec() - t0; n[k] = int(n.get(k, 0)) + 1
+	var el := Time.get_ticks_usec() - t0; var own := el
+	while at.size() and at[-1] >= t0: own -= ms[-1]; at.resize(at.size() - 1); ms.resize(ms.size() - 1)   # (what it called has just ended)
+	at.append(t0); ms.append(el)
+	if at.size() > 4000: at.clear(); ms.clear()
+	us[k] = int(us.get(k, 0)) + el; n[k] = int(n.get(k, 0)) + 1; me[k] = int(me.get(k, 0)) + own
 ''')
 
 HEAD = re.compile(r'^(static )?func (\w+)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)( -> ([\w.\[\], ]+))?:(.*)$')
@@ -69,5 +76,6 @@ for f in sys.argv[2:]:
     s = '\n'.join(out[1:])
     # after class_name / extends / the class's notes
     k = re.search(r'(?m)^extends .*$', s)
-    s = s[:k.end()] + '\nconst _KsTrace := preload("res://scripts/ks_trace.gd")' + s[k.end():]
+    at = k.end() if k else (re.search(r'(?m)^class_name .*$', s) or re.match('', s)).end()   # (a script may name no base)
+    s = s[:at] + '\nconst _KsTrace := preload("res://scripts/ks_trace.gd")' + s[at:]
     open(f'{dst}/{f}', 'w').write(s)
