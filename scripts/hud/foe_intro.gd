@@ -411,6 +411,7 @@ func find_way(p: Vector2, fy: float, r: float, from: Object = null) -> float:
 		if l > wr: bad += 4.0 * clampf(wr + 1.5 - k, 0.0, 1.0) + 2.0 * clampf(1.0 - absf(k - ring), 0.0, 1.0)   # (the wall, and the outer ring with its spikes)
 		else: bad += 4.0 * clampf(k - wr + 1.2, 0.0, 1.0) + clampf(minf(l, wr * 0.72) - k, 0.0, 1.0)   # (in the courtyard: between keep and wall)
 		if absf(y - y0) > 1.2: bad += 1.0
+		if World.wet_k(q.x, q.y) > 0: bad += 0.8   # (out of a river or lava only if all else is taken)
 		if bad < least: least = bad; best = a
 		if bad < 0.01 * i + 0.02: break
 	return best

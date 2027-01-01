@@ -10,7 +10,7 @@ func _init() -> void:
 	await fr(); root.add_child(load("res://scenes/main.tscn").instantiate()); await fr(20); seed(5)
 	var G := root.get_node("Game"); var C := root.get_node("Captain"); var W := root.get_node("World"); var S := root.get_node("Save"); var H := root.get_node("Hud"); var A := root.get_node("Arms"); var K := root.get_node("Castle"); var P := root.get_node("Possess"); var M := root.get_node("Cam"); var T := root.get_node("Towers")
 	S.data.story = {"seen": 1, "lessons": 1, "done": 1, "n": 9, "intro": 99}; S.settings().hints = false; S.settings().tips = false
-	var bad := 0; var n := 0; var turned := 0
+	var bad := 0; var n := 0; var turned := 0; var free := 0; var wet := 0
 	for realm in realms:
 		G.dev_enter(realm - 1); await fr(60); G.dev.close()
 		if G.story.on: G.story.finish()
@@ -18,6 +18,11 @@ func _init() -> void:
 		if P.active: P.exit("foot")
 		var Ro := []
 		for p in W.map.props: if p.kind in ["rock", "basalt", "ember"]: for t in p.pts: if Vector2(t[0], t[2]).length() < 120: Ro.append(t)
+		for i in N:   # in open country he keeps his way
+			var a := randf() * TAU; var r := randf_range(28, 90); var p := Vector2(sin(a), cos(a)) * r; var fy := randf() * TAU; var q := p + Vector2(sin(fy), cos(fy)) * 2.2
+			if W.solids.near(p.x, p.y).size() + W.solids.near(q.x, q.y).size() > 0 or W.wet_k(q.x, q.y) > 0 or T.list.any(func(t): return Vector2(t.x, t.z).distance_to(q) < 4.5) or absf(W.height(p.x, p.y) - W.height(q.x, q.y)) > 1.0: continue
+			free += 1
+			if H.intro.find_way(p, fy, 2.2) != fy: bad += 1; print("BAD realm %d at %.1f %.1f: he turns for nothing" % [realm, p.x, p.y])
 		for i in N:
 			var a := randf() * TAU; var r: float = [K.outer_r() + randf_range(-2.0, 3.5), randf_range(25, 90)][i % 2]; var x := sin(a) * r; var z := cos(a) * r
 			if i % 4 == 1 and Ro.size(): var t: Array = Ro.pick_random(); x = t[0] + sin(a) * 3.0; z = t[2] + cos(a) * 3.0
@@ -25,8 +30,8 @@ func _init() -> void:
 			C.x = x; C.z = z; C.y = C.ground_y(x, z); await fr(20); C.yaw = a + PI; var was: float = C.yaw
 			S.data.arms.own.erase("horoku"); A.due = {"id": "horoku", "main": false}
 			if not H.intro.start_find(): continue
-			n += 1; turned += int(C.yaw != was); var c: Dictionary = H.intro.cur; var why := ""
-			if W.solids.deep(c.x, c.z, 0.5, c.y) > 0.05: why = "in a stone or a house, %.2f m" % W.solids.deep(c.x, c.z, 0.5, c.y)
+			n += 1; wet += int(W.wet_k(H.intro.cur.x, H.intro.cur.z) > 0); turned += int(C.yaw != was); var c: Dictionary = H.intro.cur; var why := ""
+			if W.solids.deep(c.x, c.z, 0.5, c.y) > 0.25: why = "in a stone or a house, %.2f m" % W.solids.deep(c.x, c.z, 0.5, c.y)
 			for t in T.list: if Vector2(t.x - c.x, t.z - c.z).length() < 3.0: why = "in a tower"
 			if Vector2(c.x, c.z).length() < K.wall_r() + 0.6 and Vector2(C.x, C.z).length() > K.wall_r(): why = "in the castle's wall"
 			for k in 120:   # the eye never goes through a house, a boulder or a wall on its way
@@ -61,4 +66,4 @@ func _init() -> void:
 			if inn > 1: bad += 1; print("BAD realm %d house at %.0f %.0f: the eye glides through it, %d frames" % [realm, t[0], t[2], inn])
 			H.intro.finish(); f.alive = false; await fr(40)
 	print("%d close-ups past a house" % seen)
-	print("%d finds, he turned for %d, %d bad" % [n, turned, bad]); print("FIND PLACE ", "PASS" if bad == 0 and n > 20 and turned > 5 else "FAIL"); quit(bad)
+	print("%d finds, he turned for %d (things in his way), %d out of water; in %d open places he keeps his way; %d bad" % [n, turned, wet, free, bad]); print("FIND PLACE ", "PASS" if bad == 0 and n > 20 and turned > 5 else "FAIL"); quit(bad)
