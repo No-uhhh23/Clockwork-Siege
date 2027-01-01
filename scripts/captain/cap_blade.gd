@@ -13,7 +13,7 @@ const HEART := [Color(1, 1, 1), Color(1, 1, 1), Color(1, 0.98, 0.9), Color(0.95,
 static var _mesh: ArrayMesh
 
 var mat := ShaderMaterial.new()
-var _form := -1
+var _form := -9
 
 static func sheet() -> ArrayMesh:
 	if _mesh: return _mesh
@@ -36,10 +36,10 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = _mesh.custom_aabb
 	mat.set_shader_parameter("power", 0.0)   # (KsWarm: drawn once, unseen)
 
-func look(form: int) -> void:
+func look(form: int) -> void:   # (-1: plain pale light, for the dash's lines of speed)
 	if form == _form: return
-	_form = form; form = clampi(form, 0, 4)
-	mat.set_shader_parameter("heart", HEART[form]); mat.set_shader_parameter("body", CapArms.Slash.LOOKS[form][1])
+	_form = form
+	mat.set_shader_parameter("heart", HEART[clampi(form, 0, 4)]); mat.set_shader_parameter("body", CapArms.Slash.LOOKS[clampi(form, 0, 4)][1] if form >= 0 else Color(0.84, 0.89, 1.0))
 
 func path(pts: PackedVector3Array, ins: PackedVector3Array, length: float) -> void:
 	mat.set_shader_parameter("pts", pts); mat.set_shader_parameter("ins", ins); mat.set_shader_parameter("len", length)

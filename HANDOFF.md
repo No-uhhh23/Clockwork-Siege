@@ -614,6 +614,18 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
+## The blades' lines of light (Jan 1, Noah: "thinner (they are foggy and thick) ... no abrupt endings, only trail off to fine points ... soooo amazing")
+- One line = one `CapBlade` (scripts/captain/cap_blade.gd, shaders/fx/cap_blade.gdshader): 32 points, a white-hot razor edge in a rim of the form's colour (`CapSlash.LOOKS`), four
+  hairlines that leave it and come back. Everything about its shape is done in the shader, so a laid line costs a few uniforms a frame. Both ends always close to a needle
+  (`open` = from, to, and how long each end takes to close, in m along the path as it was laid: never past `len`, or the end is cut off blunt).
+- `CapTipLine` (the swing): one stroke a cut, only the strike itself; where the blade turns back a new stroke starts; stretches under 0.7 m are not drawn. It hangs whole, then drains into its tip.
+- `CapWaves` (the cuts that fly out): the swing's longest clean sweep (`CapBlade.sweep_of`) flies out over the lie of the land and closes from both ends. What is drawn is what cuts (`CapArt.update_waves`).
+- **Every** cut of the Storm Cleaver and the Heaven Splitters flies now. Before, a click that came before the strike's end + 0.03 s started the next cut and the slashes were never thrown.
+  `WAVE_FORM` weakens them for it: arms_power (one foe / crowd of 20) lv 30 188 / 872 -> 191 / 983, lv 40 379 / 1619 -> 378 / 1960.
+- The dash's four lines of speed are strokes too (`Captain.speed_lines`), no longer dashes; the cut through each foe he dashed past ends in points.
+- Lines lie at least 0.3 m over the ground and are drawn 0.9 m nearer for the depth test only: grass chopped them into dashes.
+- Film: `tests/blade_film.gd` (`--dash` = the held dash). Test: `tests/blade_lines_test.gd` (`-- 4` = one form). In both, set the sword's level in Save and `Arms.sync()`, or the form falls back.
+
 ## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
 - **Flat (Jan 1, 2027, Noah: "curved and flat against the ground, not up and curved like a rainbow. It should glide across the ground").** The crescent lies half a metre over
   the field, bow forward, horns swept back (`SAG` 0.82 of half its width), its sheet deep (up to ~6 m) so it reads from the low play camera; 9 x 4 points of the field's height bend

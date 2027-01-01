@@ -388,7 +388,7 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 	tip_line = CapTipLine.new(); parent.add_child(tip_line)
 	tip_line_l = CapTipLine.new(); parent.add_child(tip_line_l)
 	speed_lines = CapTipLine.new(); parent.add_child(speed_lines)
-	speed_lines.life = 0.26; speed_lines.w = 0.02; speed_lines.power = 0.6; speed_lines.peel = 0.0
+	speed_lines.form = -1; speed_lines.life = 0.26; speed_lines.w = 0.02; speed_lines.power = 0.6; speed_lines.peel = 0.0
 	rocks = CapRocks.new(self); parent.add_child(rocks)
 	refresh_stats()
 	hp = hp_max

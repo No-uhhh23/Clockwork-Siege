@@ -16,33 +16,37 @@ func _init() -> void:
 	for n in [C, G]: n.set_process(false); n.set_physics_process(false)
 	A.S(); S.data.arms.got["blade"] = 1; S.data.arms.main = "blade"
 	var most := 0
-	for form in [0, 1, 2, 3, 4]:
+	var only := OS.get_cmdline_user_args()   # (-- 4: one form alone, to run them side by side)
+	for form in ([0, 1, 2, 3, 4] if only.is_empty() else [int(only[0])]):
 		S.data.arms.lv["blade"] = form * 10; A.sync()
 		for hz: float in [144.0, 60.0, 20.0]:
 			for gap: float in [0.09, 0.16, 0.45]:   # s between his clicks
 				C.act = null; C.mode = "idle"; C.ctl = true; C.x = 0.0; C.z = 60.0; C.y = C.ground_y(0, 60); C.yaw = 0.0; C.cam_yaw = 0.0; C.combo_n = 0; C.art.clear_waves(); C.tip_line.clear(); C.tip_line_l.clear()
 				var cuts := []; var flew := 0; var t := 0.0; var click := 0.0; var corner := 1.0; var blunt := 0; var heavy := 0
-				while t < 4.0:
+				while t < 5.0:
 					var I: Dictionary = C.inp; I.move = Vector2.ZERO; click -= 1.0 / hz
 					I.atk_down = click <= 0.0 and t < 3.0; I.atk = I.atk_down; I.atk_held = 0.0
 					if I.atk_down: click = gap
 					var was: Variant = C.act; C.step(1.0 / hz, 1.0 / hz); t += 1.0 / hz
 					if was != null and was.kind == "cut" and not is_same(was, C.act):
-						cuts.append(was); flew += int(was.echoed and was.has("tipP")); heavy += int(was.M.get("heavy", 0))
+						cuts.append(was); heavy += int(was.M.get("heavy", 0))
 					for L in [C.tip_line, C.tip_line_l]:
 						for s in L._on:
 							if not s.blade.visible: continue
 							var o: Vector4 = s.blade.mat.get_shader_parameter("open"); var len_: float = s.blade.mat.get_shader_parameter("len")
 							if o.y > len_ + 1e-3 or o.x < 0.0 or o.z <= 0.0 or o.w <= 0.0: blunt += 1
 							corner = minf(corner, _corner(s.blade.mat.get_shader_parameter("pts")))
+					var fresh := false
 					for w in C.art.waves:
+						if w.cut and not w.has("seen"): w.seen = true; fresh = true
 						corner = minf(corner, _corner(w.pts))
 						if w.blade and w.blade.visible:
 							var o: Vector4 = w.blade.mat.get_shader_parameter("open")
 							if o.y > w.len + 1e-3 or o.x < 0.0 or o.z <= 0.0 or o.w <= 0.0: blunt += 1
+					flew += int(fresh)   # (both blades' slashes leave in the same step)
 					most = maxi(most, C.art.waves.size())
 				var want := cuts.size() if form >= 3 else 0
-				ok(cuts.size() >= 5 and (flew == want or form < 3) and blunt == 0 and corner > 0.5, "form %d, %d steps a second, a click every %.2f s: %d cuts, %d flew, sharpest bend %.2f, blunt ends %d" % [form, int(hz), gap, cuts.size(), flew, corner, blunt])
+				ok(cuts.size() >= 5 and (flew == want or form == 2) and blunt == 0 and corner > 0.5, "form %d, %d steps a second, a click every %.2f s: %d cuts, %d flew, sharpest bend %.2f, blunt ends %d" % [form, int(hz), gap, cuts.size(), flew, corner, blunt])
 	ok(most <= 24, "at most %d flying cuts at once" % most)
 	# far off in mid-swing: hop away, then gone
 	var I: Dictionary = C.inp; I.atk = false; I.atk_down = false
