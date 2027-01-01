@@ -2626,6 +2626,17 @@ Read as four guns in all: the pair in his hands and two on steel arms over his s
 - Tests: `quad_shot.gd` (pictures), `quad_horde.gd` (cost, kills), `quad_save_test.gd` (saves, unlock, swaps, friend, Weapons screen), captain_test 13c (every gun fires,
   hip and aimed), aim_test bow4 (real mouse, x1/x2/x3: all hits, 98-101% of the rate).
 
+## The Dragon Launchers, sculpted and engraved (Jan 1, 2027, thread "Make the Dragon Launchers look incredible")
+Noah: "i love the way these look currently ... put shiny dragon skin in place of the black (keep it super metalic and high detailed) ... tiny engravings on the metal, just go all out".
+- Same outline, sizes, muzzles and animation as V6.2's; everything else is new: real overlapping scales (blued steel turning crimson and gold at the edges), three dragon heads as the
+  muzzle's jaws, swept spines in gold sockets, a gold frame with a key fret, gold clouds in the red lacquer, a scaled rocket drum, silk-wrapped grip, a turbine in the bell.
+- Built by `tools/models/dragon_launchers.gd` (4 s): writes `weapons/dragon_{body,drum,rocket}.res` and hangs them in `fpv/w_rocket.scn` and `weapons/r_sling_4.scn`. The left gun is the
+  right one mirrored. Never re-export those two scenes from V6.2. Body 128k triangles with lighter stages for afar.
+- Look: `shaders/ks_dragon.gdshader` (its own vertex layout, see its head) + `assets/fx/dragon_engrave.png` (`tools/models/dragon_tex.py`: eight bands that tile along u). Scales mirror a
+  hard bright window of their own (`glint`), gold a workshop (`studio`); cuts finer than a pixel lie flat, or they sparkle. Judge colours in the real game: the test scene is far darker.
+- `Warm._draw_dragon` compiles the shader when the launchers are his or his next form. Pictures, cost, compile count: `tests/dragon_shot.gd`. Cloud cost at 960x540, software drawing: the
+  guns are 8% of the picture (2.5% before); not timed on the RTX 3060 Ti. The hornets' nest on his back is still V6.2's.
+
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
   light was missing on 45 of 90 frames; the relic itself moved only in steps, and aiming in first person left it out of the view, above and behind his eyes.
