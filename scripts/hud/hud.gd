@@ -616,7 +616,7 @@ func update(dt: float) -> void:
 	foot.update(dt)
 	poss.update(dt)
 	tcard.update(dt)
-	intro.update(dt)
+	intro.update(dt / maxf(0.01, Engine.time_scale))
 	guide.update(dt)
 	# V6.2 #hud.cine: during a close-up everything but the intro and the banners fades out
 	var cine: bool = intro.cur != null

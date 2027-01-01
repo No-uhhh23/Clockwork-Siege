@@ -168,8 +168,12 @@ func _process(delta: float) -> void:
 	if manual: return
 	# game time (V6.2 FX.update(dt)): it holds with the battle (pause, a foe's close-up, the story), speeds with Engine.time_scale
 	var G := get_node_or_null("/root/Game")
-	if G and str(G.get("state")) == "battle" and G.has_method("_running") and not G._running() and not G.up_hold: delta = 0.0   # (a tower's rebuild: its dust still flies)
+	if G and str(G.get("state")) == "battle" and G.has_method("_running") and not G._running() and not G.up_hold: delta = delta / maxf(0.01, Engine.time_scale) if _filmed() else 0.0   # (a tower's rebuild, a titan's entrance: their dust still flies; the film runs on real time)
 	update(delta)
+
+func _filmed() -> bool:
+	var F: Variant = Bosses.film
+	return F != null and F.boss != null and not get_tree().paused
 
 func clear() -> void:
 	streaks.clear(); later.clear(); _late.clear(); b_rings.clear(); lights.clear(); _smk.clear()
@@ -191,7 +195,7 @@ func update(dt: float) -> void:
 		if not sd.is_equal_approx(_sun_d): _sun_d = sd; alpha.mat.set_shader_parameter("sun_dir", sd)
 	_run_late()
 	budget = minf(900.0, budget + dt * 900.0 * k)   # batch 33
-	if later.size():
+	if later.size() and not _filmed():   # (the captain's late blows wait for the fight)
 		for l in later: l.t -= dt
 		var i := later.size() - 1
 		while i >= 0:
