@@ -29,6 +29,7 @@ func host() -> void:
 	print("   kinds ", F.size(), ", places ", free.size())
 	await until(func(): return M.live, "the friend", 60); await frames(20)
 	for i in F.size():
+		B.gate = B.gate_max; B.hearts = 3   # (a battle lost halfway made every later tower "not count")
 		var p: Variant = free[i % free.size()]
 		if p.tower: p.tower.destroy(); p.tower.form = null; TW.list.erase(p.tower); p.tower = null
 		p.open = true; var t: Object = TW.build(p, P.form_path(F[i])); ok(t.form == F[i], "not built: " + F[i]); var nm := kind_of(t); M._rec_t = 0.0; await wait(0.4)

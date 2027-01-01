@@ -70,6 +70,7 @@ var region: Dictionary = {}       # REGIONS[map.region] (data/regions.json)
 var region_key := ""
 var map_seed := 1
 var root: Node3D                  # everything World draws lives under this node
+var fell: KsFell               # the trees near the fights, which can be cut and blown down
 var built_ok := false
 var day: Daylight                 # the hours going by over this realm (scripts/world/daylight.gd)
 var day_on := true
@@ -177,7 +178,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	_g_of = g_of
 	_build_nav()
 	_dress_shores(); _build_country()   # (these keep off the foes' roads, so the roads come first)
-	solids = KsSolids.new(); solids.build(self)
+	solids = KsSolids.new(); solids.build(self); fell = KsFell.new(self); root.add_child(fell)
 	root.add_child(KsBirds.far_flock(region.get("base", "spring"), index))
 	built.emit(index)
 
@@ -254,7 +255,7 @@ func dispose() -> void:
 	if root and is_instance_valid(root):
 		root.queue_free()
 	root = null
-	built_ok = false; solids = null
+	built_ok = false; solids = null; fell = null
 	_bridge_mi.clear(); _open_b = -1; _open_k = 0.0
 	plots = []; paths = []; gates = []; bridges = []; props = []; gate_routes = []
 	sun = null; env = null

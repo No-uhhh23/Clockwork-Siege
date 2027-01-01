@@ -12,3 +12,17 @@ def _(i):   # a round, soft-edged thunder that rolls off the hills, then the sta
     for k in range(int(ru(26, 40))):
         x = mix((x, 1.0), (env(noise(0.02, 2200, 9000), 0, 0, ru(0.002, 0.006)), ru(0.03, 0.10), ru(0.55, 2.3)))
     return verb(x, "vast", 0.45)
+
+# ------------------------------------------------------------------------------------------------- trees that come down (scripts/world/felling.gd)
+@S("treeCrack", 4, -24, 1.7, top=2, lv=[0.3, 0.1, 5, 0.12, 0.08])
+def _(i):   # the wood gives: one sharp crack, splinters, a groan as it leans
+    x = mix((thump(ru(260, 340), 90, 0.05, 0.012, 0.3), 1.1), (env(noise(0.05, 500, 6500), 0, 0, 0.012), 1.0), (crunch(300, 3800, 0.25), 0.8, 0.02))
+    for k in range(int(ru(7, 12))):
+        x = mix((x, 1.0), (env(noise(0.03, ru(500, 1400), ru(3000, 7000)), 0, 0, ru(0.004, 0.012)), ru(0.15, 0.5), ru(0.04, 0.75)))
+    return verb(mix((x, 1.0), (env(noise(1.1, 90, 520), 0.25, 0.25, 0.3), 0.28, 0.1)), "field", 0.22)
+
+@S("treeFall", 4, -19, 2.2, bass=0.5, top=2, lv=[0.35, 0.1, 5, 0.12, 0.08])
+def _(i):   # a heavy trunk lands: the ground answers, the crown rushes in after it
+    x = mix((thump(ru(100, 125), 42, 0.20, 0.03, 0.9), 1.5), (thump(ru(140, 170), 60, 0.10, 0.02, 0.5), 0.6, 0.11), (crunch(160, 2400, 0.3), 0.7))
+    x = mix((x, 1.0), (env(noise(1.3, 900, 7000), 0.03, 0.10, 0.28), 0.34), (env(noise(0.9, 300, 1600), 0.02, 0.05, 0.2), 0.3))
+    return verb(x, "field", 0.28)

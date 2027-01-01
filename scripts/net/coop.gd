@@ -404,6 +404,7 @@ func _fits(what: String, d: Variant) -> bool:
 		"hits": return d is Array and d.all(func(h): return h is Array and h.size() == 8 and h[0] is int and _num(h[1]) and h[1] >= 0.0 and h[2] is String and _num(h[3]) and _num(h[4]) and (h[5] == null or h[5] is Vector3 and h[5].is_finite()) and h[6] is bool and h[7] is int)
 		"shove": return d is Array and d.size() == 3 and d[0] is String and d[1] is int and _num(d[2])
 		"who": return d is Array and d.all(func(u): return u is int)
+		"tree": return d is Array and d.size() == 5 and d.all(_num)
 		"wreck": return d is int and d >= 0 and d < World.plots.size()
 		"look": return d is String and d.count("|") == 1
 		"ask":
@@ -419,7 +420,7 @@ func _fits(what: String, d: Variant) -> bool:
 	return true
 
 func _on_said(what: String, d: Variant) -> void:
-	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look", "wreck"]): return
+	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look", "wreck", "tree"]): return
 	if not guest and what in FOR_GUEST: return
 	match what:
 		"hello":   # host: a second captain knocks
@@ -472,6 +473,7 @@ func _on_said(what: String, d: Variant) -> void:
 			if e != null:
 				if d[0] == "knock": Combat.knock(e, d[2])
 				else: Combat.stun(e, d[2])
+		"tree": if live and World.fell: World.fell.felled_there(Vector2(d[0], d[1]), Vector2(d[2], d[3]), d[4])   # (a version without it lets it pass)
 		"ask": _do(d[0], d[1])
 		"fell": Battle.lose_heart()
 		"who": for u in d:

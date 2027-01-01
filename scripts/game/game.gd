@@ -364,6 +364,7 @@ func _process(delta: float) -> void:
 		_watchdog(real_dt)
 		_keep_mouse()
 	var W := Nb.node("World")
+	if W and W.get("built_ok") and W.fell: W.fell.step(real_dt if triumph.on else gdt)
 	if W and W.get("built_ok") and W.has_method("update_plots"):
 		var sel: Variant = Nb.v("Hud", "sel")
 		W.update_plots(real_t, KsU.g(sel, &"plot", sel) if sel is Object else sel)
