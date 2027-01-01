@@ -1678,6 +1678,21 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### Automatons worth driving (Jan 1, 2027)
+- **Power**: until now an automaton hit as hard at weapon level 40 as at level 0 (V6.2's fixed numbers): his own sword did about 15 times as much, and the
+  machines with blades gained nothing from their barracks' upgrades (the finest Great Pike did LESS than a plain one: its blade began 5 m away and passed over
+  small foes' heads). Now `Captain.auto_power` = his best weapon line's growth (`CapArms.best_mul`) x (1 + `AUTO_BUILT` ln(the barracks' rate)), never less than
+  that rate alone; `AUTO_K` evens the kinds out. Ranged machines divide by the rate, because they already shoot that much faster.
+  Damage a second / dmg_base, one foe / crowd of 20, a fresh one at weapon level 40 -> vowed and +6: War Spear 187/874 (+6 253/1125), Great Pike 188/1247 ->
+  316/2250, Nodachi 170/1539 -> 365/2673, bow 216/541 (+6 305/834), stars 246/703 -> 362/1153, fire 229/625 -> 320/1040, storm 172/747 -> 265/1090, void 369/526
+  -> 531/873, minigun 302/365 -> 440/367, rockets 164/1116 -> 232/1569, rail 176/939 -> 255/852. (His own at 40: sword 404/1547, hammer 235/2386, bow 165/700.)
+- **Reach**: `Captain._reach_down` dips a machine's blade to the foe it is meant for while it strikes; its shaft bowls over who got past the point (`blade_at`).
+- **Looks** (`CapPA.line / vent / landed`): the edge leaves a CapTipLine (swords gold, spears ice-blue) instead of a pale fan; steam jets from the two valves on
+  its back; where it comes down the earth splits red-hot and stone stands up in a ring, instead of a flat white ring. Heavy swings bowl small foes over and send
+  up to 8 a swing flying out of the field (`IRON_SENT`). `CapRocks`: the stones are worn slabs (they read as steel spikes), cracks have a hot core between dark lips;
+  the hammer uses both too.
+- Tests: `tests/arms_power.gd -- --autos[=nagae,...] --lv=0,40` (fails on a harmless machine or one that gains nothing), film `tests/auto_film.gd`.
+
 ### Aiming as an automaton (same thread, Dec 23)
 Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at because I am in the way. it should be like aiming as the captain." V6.2's first-person automaton aim (batch 39/48) had never been ported.
 - **`CapPA.sight()`** = where the eye sits while he aims, per weapon family (`EYE`: over the barrel, beside the rocket tube, left of the bow; for hands-only weapons before the face). It follows the body, not each kick.

@@ -28,7 +28,7 @@ func _init(cap) -> void:
 	_mm.instance_count = N
 	_mm.visible_instance_count = 0
 	_mmi = MultiMeshInstance3D.new(); _mmi.multimesh = _mm
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.96
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.96
 	_mmi.material_override = m
 	add_child(_mmi)
 	_cr = MeshInstance3D.new(); _cr.mesh = _im
@@ -43,32 +43,36 @@ func _init(cap) -> void:
 	_cr.material_override = cm
 	add_child(_cr)
 
-## four leaning five-sided stones (V6.2: cyl(0.36 - 0.07k, 0.05, h, 5) at a lean, h 1.35 / 0.75)
+## four leaning slabs of broken ground, worn round at the edges (until Jan 1 five-sided pyramids ending in points, and paler than they were painted:
+## they read as steel spikes)
 static func _rock_mesh() -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cols := ["#6e5f4c", "#7d6d58", "#5c4f40", "#86765f"]
+	var cols := ["#8a7860", "#9a886e", "#766650", "#a39178"]
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
+	const SIDES := 9
+	const UP := [0.0, 0.3, 0.62, 0.86, 0.97, 1.0]; const WIDE := [1.0, 0.98, 0.86, 0.62, 0.3, 0.0]
+	var at := 0
 	for k in 4:
 		var a := k * 1.7
-		var r := 0.28 if k else 0.0
-		var h := 0.75 if k else 1.35
-		var b := Basis.from_euler(Vector3(sin(a) * (0.5 if k else 0.1), 0, cos(a) * (0.5 if k else 0.08)))
+		var r := 0.3 if k else 0.0
+		var h := 0.8 if k else 1.3
+		var b := Basis.from_euler(Vector3(sin(a) * (0.55 if k else 0.14), rng.randf() * TAU, cos(a) * (0.55 if k else 0.1)))
 		var o := Vector3(cos(a) * r, h * 0.32, sin(a) * r)
-		var r0 := 0.36 - 0.07 * k
-		var r1 := 0.05
-		var rot := rng.randf() * 3.0
-		var c := Color(cols[k])
-		st.set_color(c)
-		for i in 5:
-			var a0 := rot + i / 5.0 * TAU
-			var a1 := rot + (i + 1) / 5.0 * TAU
-			var p0 := o + b * Vector3(cos(a0) * r0, -h / 2, sin(a0) * r0)
-			var p1 := o + b * Vector3(cos(a1) * r0, -h / 2, sin(a1) * r0)
-			var q0 := o + b * Vector3(cos(a0) * r1, h / 2, sin(a0) * r1)
-			var q1 := o + b * Vector3(cos(a1) * r1, h / 2, sin(a1) * r1)
-			var tip := o + b * Vector3(0, h / 2, 0)
-			for v in [p0, q0, p1, p1, q0, q1, q0, tip, q1]: st.add_vertex(v)
+		var r0 := 0.42 - 0.06 * k
+		var bump := []
+		for i in SIDES: bump.append(0.82 + 0.3 * rng.randf())
+		var skew := Vector2(rng.randf() - 0.5, rng.randf() - 0.5) * 0.34
+		for j in UP.size():
+			for i in SIDES:
+				var th := TAU * i / SIDES; var w: float = r0 * WIDE[j] * lerpf(bump[i], 1.0, 0.25 * j / UP.size())
+				st.set_color(Color(cols[k]).darkened(0.32 * (1.0 - UP[j])).lightened(0.1 * UP[j])); st.set_smooth_group(0)
+				st.add_vertex(o + b * (Vector3(cos(th) * w + skew.x * UP[j] * r0, (UP[j] - 0.5) * h + 0.05 * sin(th * 2.0 + k) * WIDE[j], sin(th) * w * 0.66 + skew.y * UP[j] * r0)))
+		for j in UP.size() - 1:
+			for i in SIDES:
+				var q := at + j * SIDES + i; var q1 := at + j * SIDES + (i + 1) % SIDES
+				for v in [q, q1, q + SIDES, q1, q1 + SIDES, q + SIDES]: st.add_index(v)
+		at += UP.size() * SIDES
 	st.generate_normals()
 	return st.commit()
 
@@ -143,7 +147,11 @@ func update(dt: float) -> void:
 	for c in cracks:
 		var al := 0.82 * clampf((c.life - c.t) / 0.9, 0.0, 1.0) * clampf(c.t / 0.04 + 0.3, 0.0, 1.0)
 		var h: float = c.hot * clampf(1.0 - c.t / 0.8, 0.0, 1.0)
-		var col := Color(0.028 + 3.2 * h, 0.02 + 0.85 * h, 0.014 + 0.2 * h, al)
-		for v in c.q:
-			_im.surface_set_color(col); _im.surface_add_vertex(v)
+		_im.surface_set_color(Color(0.028 + 0.3 * h, 0.02 + 0.03 * h, 0.014, al))
+		for v in c.q: _im.surface_add_vertex(v)
+		if h <= 0.02: continue
+		_im.surface_set_color(Color(0.5 + 3.0 * h, 0.08 + 0.75 * h * h, 0.02 + 0.1 * h * h, al))   # the fire down in it: a thin core between dark lips
+		for i in range(0, c.q.size(), 6):
+			var q0: Vector3 = (c.q[i] + c.q[i + 1]) * 0.5; var q1: Vector3 = (c.q[i + 2] + c.q[i + 4]) * 0.5; var up := Vector3(0, 0.02, 0); var k := 0.3 + 0.25 * h
+			for v in [q0.lerp(c.q[i], k), q0.lerp(c.q[i + 1], k), q1.lerp(c.q[i + 2], k), q0.lerp(c.q[i + 1], k), q1.lerp(c.q[i + 4], k), q1.lerp(c.q[i + 2], k)]: _im.surface_add_vertex(v + up)
 	_im.surface_end()
