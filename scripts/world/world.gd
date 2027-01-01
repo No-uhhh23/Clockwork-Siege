@@ -30,6 +30,7 @@ const GROUND_SHADER := preload("res://shaders/world/ks_ground.gdshader")
 const WATER_SHADER := preload("res://shaders/world/ks_water.gdshader")
 const SKY_SHADER := preload("res://shaders/world/ks_sky.gdshader")
 const KS_MAT := preload("res://shaders/ks_vertex_pbr.tres")
+const Daylight := preload("res://scripts/world/daylight.gd")
 const MEADOW := preload("res://scripts/world/meadow.gd")
 const FLORA_SHADER := preload("res://shaders/world/ks_flora.gdshader")
 const ROCK_SHADER := preload("res://shaders/world/ks_rock.gdshader")
@@ -70,6 +71,8 @@ var region_key := ""
 var map_seed := 1
 var root: Node3D                  # everything World draws lives under this node
 var built_ok := false
+var day: Daylight                 # the hours going by over this realm (scripts/world/daylight.gd)
+var day_on := true
 var castle_h := 0.0
 var water_y := -99.0
 var plots: Array = []             # [{i, x, z, y, lvl, open, post, tower, pad, ring, sigil}]
@@ -170,6 +173,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 		var s: Array = md.spawns[si]
 		gates.append({"x": s[0], "z": s[1], "si": si, "gi": g_of.get(si, 0), "a": atan2(s[1], s[0])})
 	built_ok = true
+	day = Daylight.new(self)
 	_g_of = g_of
 	_build_nav()
 	_dress_shores(); _build_country()   # (these keep off the foes' roads, so the roads come first)
@@ -1186,7 +1190,9 @@ func _prop_meshes(q: Dictionary, flora: bool) -> Array:
 	return out
 
 ## per frame: the meadow tile follows the view; foliage thins between the camera and what it looks at
-func _process(_dt: float) -> void: view_moved()
+func _process(dt: float) -> void:
+	view_moved()
+	if day and built_ok and root and day_on: day.step(dt, get_node_or_null("/root/Battle"))
 
 func view_moved() -> void:   # (Cam calls it too: a tower's menu moves the view while time stands still)
 	if not built_ok or root == null:

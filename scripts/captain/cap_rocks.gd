@@ -48,7 +48,7 @@ func _init(cap) -> void:
 static func _rock_mesh() -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cols := ["#8a7860", "#9a886e", "#766650", "#a39178"]
+	var cols := ["#86684a", "#967654", "#6e543c", "#a0845f"]
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	const SIDES := 9
 	const UP := [0.0, 0.3, 0.62, 0.86, 0.97, 1.0]; const WIDE := [1.0, 0.98, 0.86, 0.62, 0.3, 0.0]
@@ -65,7 +65,7 @@ static func _rock_mesh() -> Mesh:
 		var skew := Vector2(rng.randf() - 0.5, rng.randf() - 0.5) * 0.34
 		for j in UP.size():
 			for i in SIDES:
-				var th := TAU * i / SIDES; var w: float = r0 * WIDE[j] * lerpf(bump[i], 1.0, 0.25 * j / UP.size())
+				var th := TAU * i / SIDES; var w: float = r0 * WIDE[j] * lerpf(bump[i], 1.0, 0.25 * j / UP.size()) * rng.randf_range(0.86, 1.12)
 				st.set_color(Color(cols[k]).darkened(0.32 * (1.0 - UP[j])).lightened(0.1 * UP[j])); st.set_smooth_group(0)
 				st.add_vertex(o + b * (Vector3(cos(th) * w + skew.x * UP[j] * r0, (UP[j] - 0.5) * h + 0.05 * sin(th * 2.0 + k) * WIDE[j], sin(th) * w * 0.66 + skew.y * UP[j] * r0)))
 		for j in UP.size() - 1:
@@ -79,7 +79,8 @@ static func _rock_mesh() -> Mesh:
 func add_rock(x: float, z: float, s: float, delay: float) -> void:
 	if C.world_wet(x, z) > 0.0: C.ground_splash(x, z, 0.5); return
 	if list.size() >= N: list.pop_front()
-	list.append({ x = x, z = z, y = C.ground_y(x, z), s = s * (0.8 + randf() * 0.45), r = randf() * TAU, tx = (randf() - 0.5) * 0.5, tz = (randf() - 0.5) * 0.5, t = -delay, hold = 0.7 + randf() * 0.5 })
+	var tip := 1.0 if randf() < 0.3 else 0.0   # some are thrown over and lie, and they come in all sizes: broken ground, not a ring of posts
+	list.append({ x = x, z = z, y = C.ground_y(x, z) - 0.1 * s * tip, s = s * lerpf(0.5, 1.35, pow(randf(), 1.3)), r = randf() * TAU, tx = (randf() - 0.5) * 0.5 + tip * (1.15 if randf() < 0.5 else -1.15), tz = (randf() - 0.5) * 0.5, t = -delay, hold = 0.7 + randf() * 0.5 })
 
 func add_crack(x: float, z: float, r: float, hot: float) -> void:
 	if not C.world_built() or C.world_wet(x, z) > 0.0: return
