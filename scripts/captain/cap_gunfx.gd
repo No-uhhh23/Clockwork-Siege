@@ -306,13 +306,17 @@ func trigger() -> void:
 			if e != null: _launch(e, dmg, sk, i)])
 	C.snd("salvo", { x = C.x, z = C.z, possessed = true })
 
+## the mouth of cell n of the nest: seven in each pod, a pod in turn (pod_at and _pod in tools/models/dragon_launchers.gd)
+static func _cell(n: int) -> Vector3:
+	var sx := 1.0 if n % 2 else -1.0; var ax := Vector3(sx * 0.25, 0.938, -0.2376).normalized(); var X := (Vector3.RIGHT - ax * ax.x).normalized(); var w := TAU * ((n / 2) % 7) / 6.0
+	return Vector3(sx * 0.115, 0.1875, -0.1015) + ax * 0.25 + (X * cos(w) + X.cross(ax) * sin(w)) * (0.0 if (n / 2) % 7 == 6 else 0.064)
+
 func _launch(e, dmg: float, sk: float, i: int) -> void:
 	var v: Vector3
 	var d: Vector3
 	var back = C.tpa.M.get("back") if C.tpa else null   # (untyped: the nest may be gone with the body it hung on, and a typed variable stops the game on a freed one)
-	if is_instance_valid(back) and back.is_inside_tree():   # out of a cell of the nest (the cells' own spots weren't exported: spread over its top)
-		var cells := [Vector3(-0.08, 0.16, 0.0), Vector3(0.08, 0.16, 0.0), Vector3(-0.08, 0.06, -0.04), Vector3(0.08, 0.06, -0.04)]
-		v = back.global_transform * cells[hornet_c % cells.size()]
+	if is_instance_valid(back) and back.is_inside_tree():   # out of a cell of the nest
+		v = back.global_transform * _cell(hornet_c)
 		hornet_c += 1
 		d = (back.global_basis * Vector3(0, 1, -0.35)).normalized()
 	else:

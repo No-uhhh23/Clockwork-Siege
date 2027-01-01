@@ -2635,7 +2635,10 @@ Noah: "i love the way these look currently ... put shiny dragon skin in place of
 - Look: `shaders/ks_dragon.gdshader` (its own vertex layout, see its head) + `assets/fx/dragon_engrave.png` (`tools/models/dragon_tex.py`: eight bands that tile along u). Scales mirror a
   hard bright window of their own (`glint`), gold a workshop (`studio`); cuts finer than a pixel lie flat, or they sparkle. Judge colours in the real game: the test scene is far darker.
 - `Warm._draw_dragon` compiles the shader when the launchers are his or his next form. Pictures, cost, compile count: `tests/dragon_shot.gd`. Cloud cost at 960x540, software drawing: the
-  guns are 8% of the picture (2.5% before); not timed on the RTX 3060 Ti. The hornets' nest on his back is still V6.2's.
+  guns are 8% of the picture (2.5% before); not timed on the RTX 3060 Ti. 
+- **The hornets' nest on his back** is built by the same script (`pack()`, `weapons/dragon_pack.res`, hung in `tpa/rocket.scn`): scaled pods with claws and seven tubes each, a furnace with
+  a turbine in a red and gold shell, silk straps laid clear of his shirt. 60k triangles with lighter stages. His little missiles now leave the tubes' mouths (`CapGunFx._cell`; they used to
+  start inside the shell). Third-person picture with and without weapon and nest: no difference beyond noise (`dragon_shot.gd --only=cost3`, cloud).
 
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's

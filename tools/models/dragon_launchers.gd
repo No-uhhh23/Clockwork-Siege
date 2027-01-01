@@ -451,9 +451,137 @@ static func rocket() -> Mk:
 	k.lathe(AX, f, [[0.536, 0.0122], [0.552, 0.0062], [0.564, 0.0020], [0.568, 0.0]], BRIGHT, -1, 24)
 	return k
 
+# ------------------------------------------------------------------ the hornets' nest on his back ("back" node: +y up, -z away from him)
+## the shell's outline: half its width at height y
+static func shell_w(y: float) -> float:
+	var u := clampf((y + 0.012) / 0.188, -1.0, 1.0)
+	return maxf(0.002, 0.112 * pow(1.0 - pow(absf(u), 3.0), 0.42) * (1.0 + 0.10 * u - 0.05))
+
+## a pod's axis: where it stands, which way it points; its radius h metres up
+static func pod_at(sx: float) -> Array: return [Vector3(sx * 0.115, 0.1875, -0.1015), Vector3(sx * 0.25, 0.938, -0.2376).normalized()]
+static func pod_r(h: float) -> float: return lerpf(0.076, 0.103, clampf(h / 0.227, -0.2, 1.0))
+
+static func pack() -> Mk:
+	var k := Mk.new(); var rng := RandomNumberGenerator.new(); rng.seed = 12
+	# the shell's side: a wall of scales from the plate on his back to the gold frame
+	var out := []; var H := 40   # once round the outline: down his left (x > 0), up his right
+	for i in H + 1: var y := -0.012 + 0.188 * cos(PI * i / H); out.append(Vector2(shell_w(y), y))
+	for i in range(H, -1, -1): out.append(Vector2(-out[i].x, out[i].y))
+	var C2 := []; var L := 0.0   # [point, outward, length so far], closed
+	out.append(out[0])
+	for i in out.size():
+		if i: L += out[i].distance_to(out[i - 1])
+		var d: Vector2 = (out[mini(i + 1, out.size() - 1)] - out[maxi(i - 1, 0)]).normalized(); C2.append([out[i], Vector2(-d.y, d.x), L])
+	if C2[20][1].x < 0.0: for c in C2: c[1] = -c[1]
+	C2[0][1] = Vector2(0, 1); C2[-1][1] = Vector2(0, 1)
+	var wall := func(s: float, z: float) -> Array:   # z: how far out from his back, tips towards him
+		var q := fposmod(s, L); var i := 1
+		while i < C2.size() - 1 and C2[i][2] < q: i += 1
+		var a: Array = C2[i - 1]; var b: Array = C2[i]; var t: float = (q - a[2]) / maxf(1e-6, b[2] - a[2]); var o: Vector2 = a[0].lerp(b[0], t); var n: Vector2 = a[1].lerp(b[1], t).normalized(); o += n * 0.008 * smoothstep(-0.075, -0.02, z)
+		return [Vector3(o.x, o.y, z), Vector3(n.x, n.y, 0)]
+	var P := []; var T := []
+	for z: float in [-0.100, -0.075, -0.02, -0.006]:
+		P.append(range(81).map(func(j: int) -> Vector3: return wall.call(L * (j % 80) / 80.0, z)[0])); T.append(range(81).map(func(_j: int) -> Vector2: return Vector2.ZERO))
+	k.sheet(P, T, UNDER, -1, {"loop_j": true, "shade": 0.35})
+	var nw := 42
+	for row in 6:
+		for i in nw: k.scale(wall, (i + (0.5 if row % 2 else 0.0)) * L / nw, -0.036 - row * 0.0125, L / nw * 0.55, 0.028, rng, 5, 1.2)
+	# the red plate on it, domed, gold clouds in the lacquer
+	var face := func(y: float, t: float, r := 1.0) -> Vector3: return Vector3(t * shell_w(y) * r, y, -0.100 - 0.022 * (1.0 - pow(absf(t), 2.4)) * smoothstep(-0.2, -0.13, y) * (1.0 - smoothstep(0.09, 0.176, y) * 0.7))
+	P = []; T = []
+	for i in 41:
+		var y := lerpf(-0.199, 0.175, i / 40.0); var A := []; var B := []
+		for j in 21: var t := lerpf(-1.0, 1.0, j / 20.0); A.append(face.call(y, t)); B.append(Vector2(y * 0.57 + 0.38, 0.5 + 0.5 * t * shell_w(y) / 0.112))
+		P.append(A); T.append(B)
+	k.sheet(P, T, RED, CLOUD, {"face": Vector3(0, 0, -1)})
+	# its gold frame, key fret and rope, as on the guns
+	var F := []; var rope := []
+	for c in C2: var n := Vector3(c[1].x, c[1].y, 0); F.append([Vector3(c[0].x, c[0].y, -0.101) - n * 0.003, Vector3(0, 0, -1), n])
+	k.sweep(F, [[-0.010, -0.010, 0.0], [-0.010, 0.008, 0.0], [-0.008, 0.0105, 0.0], [-0.008, 0.0105, 0.0], [0.0075, 0.0105, 1.0], [0.0105, 0.0075, 0.0], [0.0120, 0.0045, 0.05], [0.0120, -0.0085, 0.95], [0.0095, -0.0110, 1.0], [-0.010, -0.010, 0.0]], GOLD, FRET, 0.018, {"loop_i": true})
+	for f in F: rope.append(f[0] + f[1] * 0.0085 - f[2] * 0.0135)
+	k.tube(rope, [0.0028], GOLD, ROPE, 7, {"loop": true, "up": Vector3(0, 0, -1)})
+	# the furnace in its middle: a studded ring, turbine blades, fire behind them
+	var c := Vector3(0, 0.020, -0.116); var f := Vector3(0, 0, -1)
+	k.lathe(c, f, [[0.0, 0.060], [0.006, 0.060], [0.010, 0.057], [0.010, 0.057], [0.0125, 0.055], [0.0125, 0.042], [0.010, 0.040], [0.010, 0.040], [0.000, 0.038]], GOLD, STUD, 64)
+	k.lathe(c, f, [[0.0055, 0.0395], [0.0055, 0.020], [0.007, 0.0]], FIRE, -1, 32, {"glow": 2.2})
+	k.lathe(c, f, [[0.008, 0.0115], [0.015, 0.0110], [0.021, 0.0065], [0.023, 0.0]], GOLD, SMALL, 24)
+	for i in 9:
+		var w := TAU * i / 9.0; var d := Vector3(cos(w), sin(w), 0); var t := Vector3(-sin(w), cos(w), 0); var A := []; var r := []
+		for j in 7: var u := j / 6.0; A.append(c + f * 0.012 + d * lerpf(0.009, 0.0395, u) + t * 0.012 * u * u); r.append([0.0012, lerpf(0.0030, 0.0062, u)])
+		k.tube(A, r, GOLD, -1, 8, {"up": (f + t * 0.8).normalized(), "fixed_up": true})
+	# ribs of gold below it, swept down like a dragon's belly
+	for i in 5:
+		var y := -0.070 - i * 0.0235; var w := 0.60 - i * 0.02; var A := []; var r := []
+		for j in 17: var t := lerpf(-1.0, 1.0, j / 16.0); A.append(face.call(y - 0.014 * (1.0 - t * t), t * w) + f * 0.0012); r.append([0.0050 * pow(1.0 - t * t, 0.5) + 0.0002, 0.0034 * pow(1.0 - t * t, 0.5) + 0.0002])
+		k.tube(A, r, GOLD, VINE, 10, {"up": f, "fixed_up": true, "reps": 0.5})
+	# spines down its ridge, above the furnace
+	for i in 2: _thorn(k, face.call(0.098 + i * 0.030, 0.0) + Vector3(0, 0, 0.003), f, Vector3.UP, 0.030 - i * 0.006, 0.014, 0.0042, i % 2 == 0, 0.25 * i)
+	# the plate against his back
+	P = []; T = []
+	for i in 13: var y := lerpf(-0.199, 0.175, i / 12.0); P.append([-1.0, 0.0, 1.0].map(func(t: float) -> Vector3: return Vector3(t * (shell_w(y) + 0.007), y, -0.008))); T.append([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	k.sheet(P, T, UNDER, -1, {"face": Vector3(0, 0, 1), "shade": 0.4})
+	for sx: float in [1.0, -1.0]:
+		# a gold pipe from the shell to the pod, and the strap over his shoulder
+		var pipe := bez(Vector3(sx * 0.068, -0.128, -0.104), Vector3(sx * 0.150, -0.120, -0.132), Vector3(sx * 0.142, -0.050, -0.128), Vector3(sx * 0.158, 0.010, -0.114), 16)
+		pipe.append_array(bez(pipe.pop_back(), Vector3(sx * 0.170, 0.055, -0.104), Vector3(sx * 0.168, 0.100, -0.104), Vector3(sx * 0.140, 0.135, -0.104), 10))
+		k.tube(pipe, [0.0088], STEEL, ROPE, 12, {"reps": 1.6})
+		for u in [1, 12, 22]:
+			var t: Vector3 = (pipe[u + 1] - pipe[u - 1]).normalized(); k.lathe(pipe[u] - t * 0.006, t, [[0.0, 0.0088], [0.001, 0.0122], [0.006, 0.0134], [0.011, 0.0122], [0.012, 0.0088]], GOLD, STUD, 24)
+		var strap := [[0.099, 0.170, -0.045], [0.103, 0.190, -0.022], [0.108, 0.209, 0.0], [0.1125, 0.227, 0.021], [0.117, 0.237, 0.042], [0.118, 0.239, 0.065], [0.119, 0.236, 0.084], [0.120, 0.231, 0.102], [0.120, 0.223, 0.120], [0.120, 0.211, 0.139], [0.119, 0.196, 0.160], [0.117, 0.174, 0.182], [0.115, 0.147, 0.200], [0.112, 0.118, 0.221], [0.109, 0.084, 0.240]].map(func(a: Array) -> Vector3: var q := Vector3(0, a[1] - 0.115, a[2] - 0.092).normalized() * 0.0095; return Vector3(sx * a[0], a[1], a[2]) + q)   # (clear of his shirt)
+		k.tube(strap, [[0.0140, 0.0060]], SILK, WRAP, 14, {"up": Vector3(0, 0.6, -0.8), "reps": 1.1})
+		_pod(k, sx, rng)
+	return k
+
+## a spine of its own: from `at`, standing along `n`, swept towards `back`
+static func _thorn(k: Mk, at: Vector3, n: Vector3, back: Vector3, h: float, half: float, thick: float, red: bool, u0: float) -> void:
+	var P := []; var T := []; var side := n.cross(back).normalized()
+	for a in 11:
+		var t := a / 10.0; var w := 1.0 - t; var mid := at + n * h * (1.0 - pow(w, 1.35)) + back * h * 0.9 * pow(t, 1.9); var A := []; var B := []
+		for j in 15: var q := TAU * j / 14.0; A.append(mid + side * sin(q) * (thick * pow(w, 0.75) + 0.0001) + back * cos(q) * (half * pow(w, 0.85) + 0.0002)); B.append(Vector2(t * h / 0.18 + u0, 0.5 + 0.46 * cos(q) * pow(w, 0.85)))
+		P.append(A); T.append(B)
+	k.sheet(P, T, RED if red else GOLD, CLOUD if red else VINE, {"loop_j": true})
+	k.tube(range(21).map(func(j: int) -> Vector3: var q := TAU * j / 20.0; return at + n * 0.002 + side * sin(q) * (thick + 0.0016) + back * cos(q) * (half + 0.0016)), [0.0019], GOLD, ROPE, 6, {"loop": true, "up": n})
+
+static func _pod(k: Mk, sx: float, rng: RandomNumberGenerator) -> void:
+	var o: Vector3 = pod_at(sx)[0]; var ax: Vector3 = pod_at(sx)[1]; var X := Vector3(1, 0, 0); X = (X - ax * X.dot(ax)).normalized(); var Z := X.cross(ax)
+	var surf := func(s: float, z: float) -> Array:   # z = how far DOWN the pod, so the scales hang
+		var w := s / 0.09; var d := X * cos(w) + Z * sin(w); return [o - ax * z + d * (pod_r(-z) - 0.003), d]
+	k.lathe(o, ax, [[-0.004, 0.072], [0.227, 0.099]], UNDER, -1, 40, {"shade": 0.35})
+	for row in 11:
+		for i in 22: k.scale(surf, (i + (0.5 if row % 2 else 0.0)) * TAU * 0.09 / 22, -0.226 + row * 0.0205, TAU * 0.09 / 22 * 0.55, 0.0450, rng, 5, 1.5)
+	# its bowl, rings and mouth
+	k.lathe(o, ax, [[-0.066, 0.0], [-0.064, 0.030], [-0.054, 0.050], [-0.034, 0.066], [-0.008, 0.074]], STEEL, VINE, 48)
+	k.lathe(o, ax, [[-0.0735, 0.0], [-0.071, 0.008], [-0.066, 0.011], [-0.060, 0.022]], GOLD, SMALL, 24)
+	k.lathe(o, ax, [[-0.012, 0.072], [-0.011, 0.080], [-0.006, 0.0835], [0.006, 0.0845], [0.011, 0.082], [0.012, 0.074]], GOLD, STUD, 60)
+	k.lathe(o, ax, [[0.212, 0.098], [0.213, 0.1065], [0.218, 0.1105], [0.234, 0.1115], [0.240, 0.1085], [0.241, 0.102], [0.240, 0.0985], [0.234, 0.0975]], GOLD, FRET, 72)
+	k.lathe(o, ax, [[0.233, 0.0985], [0.234, 0.040], [0.235, 0.0]], STEEL, VINE, 48)
+	for q in [[0.0150, 0.0845], [0.2085, 0.1030]]: k.tube(range(61).map(func(j: int) -> Vector3: var w := TAU * j / 60.0; return o + ax * q[0] + (X * cos(w) + Z * sin(w)) * q[1]), [0.0030], GOLD, ROPE, 6, {"loop": true, "up": ax})
+	# seven tubes, a hornet in each
+	for i in 7:
+		var w := TAU * i / 6.0; var m := o + ax * 0.234 + (X * cos(w) + Z * sin(w)) * (0.0 if i == 6 else 0.064)
+		k.lathe(m, ax, [[-0.001, 0.0290], [0.006, 0.0285], [0.012, 0.0275], [0.0145, 0.0260], [0.0145, 0.0225], [0.012, 0.0215]], GOLD, ROPE, 20)
+		k.lathe(m, ax, [[0.013, 0.0217], [0.001, 0.0215], [0.001, 0.0215], [0.001, 0.0]], SOOT, -1, 14, {"shade": 0.15})
+		k.lathe(m, ax, [[0.000, 0.0165], [0.018, 0.0165], [0.030, 0.0140], [0.042, 0.0080], [0.050, 0.0030]], RED, CLOUD, 16)
+		k.lathe(m, ax, [[0.0155, 0.0160], [0.0165, 0.0180], [0.0200, 0.0178], [0.0210, 0.0155]], GOLD, -1, 16)
+		k.lathe(m, ax, [[0.044, 0.0072], [0.053, 0.0025], [0.058, 0.0]], BRIGHT, -1, 12)
+	# flames climb it: six red blades edged with gold
+	for i in 6:
+		var w := TAU * (i + 0.5) / 6.0; var d := X * cos(w) + Z * sin(w)
+		for g in 2:
+			var A := []; var r := []; var L := 0.165 - g * 0.030
+			for j in 15: var u := j / 14.0; var h := 0.006 + L * u; var v := w + sin(u * 3.4) * 0.10 * (1.0 - u * 0.4); var e := X * cos(v) + Z * sin(v); A.append(o + ax * h + e * (pod_r(h) + 0.0040 + g * 0.0036)); r.append([(0.0265 - g * 0.0110) * pow(sin(PI * pow(u * 0.88 + 0.12, 0.62)), 0.8) + 0.0002, 0.0040 * (1.0 - u * 0.8)])
+			k.tube(A, r, GOLD if g == 0 else RED, VINE if g == 0 else CLOUD, 12, {"up": d, "fixed_up": true, "reps": 0.45})
+	# three claws hold its mouth, curving out and up
+	for i in 3:
+		var w := TAU * i / 3.0 + (0.5 if sx > 0.0 else PI - 0.5); var d := X * cos(w) + Z * sin(w); var a := o + ax * 0.190 + d * 0.101
+		var A := bez(a, a + ax * 0.040 + d * 0.030, a + ax * 0.085 + d * 0.046, a + ax * 0.118 + d * 0.020, 20); var r := []
+		for j in 21: var u := j / 20.0; r.append([0.0125 * pow(1.0 - u, 0.75) + 0.0002, 0.0088 * pow(1.0 - u, 0.75) * (1.0 + 0.08 * sin(u * 50.0) * (1.0 - u)) + 0.0002])
+		k.tube(A, r, HORN, -1, 12, {"up": d, "fixed_up": true})
+		k.tube(A.slice(0, 7), [[0.0155, 0.0115], [0.0162, 0.0122], [0.0160, 0.0120], [0.0152, 0.0114], [0.0144, 0.0108], [0.0136, 0.0102], [0.0118, 0.0086]], GOLD, SMALL, 14, {"up": d, "fixed_up": true, "reps": 0.12})
+
 func _init() -> void:
 	var made := {}
-	for q in [["body", body], ["drum", drum], ["rocket", rocket]]:
+	for q in [["body", body], ["drum", drum], ["rocket", rocket], ["pack", pack]]:
 		var p := "res://assets/models/weapons/dragon_%s.res" % q[0]; var m: ArrayMesh = (q[1].call() as Mk).mesh("dragon_" + q[0])
 		print("  saved ", error_string(ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS))); m.take_over_path(p); made[q[0]] = m
 	for path: String in ["res://assets/models/fpv/w_rocket.scn", "res://assets/models/weapons/r_sling_4.scn"]:
@@ -464,4 +592,7 @@ func _init() -> void:
 			if id > 3: mi.transform = Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
 		var ps := PackedScene.new(); ps.pack(top); top.free()
 		print(path, ": ", n, " meshes, ", error_string(ResourceSaver.save(ps, path, ResourceSaver.FLAG_COMPRESS)))
+	var pp := "res://assets/models/tpa/rocket.scn"; var t: Node = (load(pp) as PackedScene).instantiate()   # the hornets' nest
+	(t.find_child("Mesh", true, false) as MeshInstance3D).mesh = made.pack
+	var q := PackedScene.new(); q.pack(t); t.free(); print(pp, ": ", error_string(ResourceSaver.save(q, pp, ResourceSaver.FLAG_COMPRESS)))
 	quit()

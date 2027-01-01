@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pictures of the Dragon Launchers (sling line, form 5) in the real game: in his hands as he sees them, aimed, firing, and his body from outside.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --rendering-driver vulkan --fixed-fps 60 --path . --script tests/dragon_shot.gd -- --out=/tmp/dragon
-##   [--realm=0] [--only=aim,turn,fire,rest,cost,pipe] [--w=1920 --h=1080] [--bare=1: no HUD]
+##   [--realm=0] [--only=aim,turn,fire,rest,cost,cost3,pipe] [--w=1920 --h=1080] [--bare=1: no HUD]
 var C: Node
 var out := "/tmp/dragon"
 var side: Camera3D
@@ -38,9 +38,17 @@ func _init() -> void:
 	C.arms.set_main(C, "sling", 4)
 	await _run(40)
 	var only: PackedStringArray = str(o.only).split(",")
+	if o.has("bare"): for l in root.find_children("*", "CanvasLayer", true, false): l.visible = false
+	if "cost3" in only:   # third person: the picture with his weapon and the nest, and without them
+		var L: Array = C.rig.weapon.find_children("*", "MeshInstance3D", true, false) + C.rig.gun_l.find_children("*", "MeshInstance3D", true, false) + C.tpa.M.back.find_children("*", "MeshInstance3D", true, false)
+		root.disable_3d = false; var s3 := [0.0, 0.0]; await _run(2)
+		for i in 4:
+			for m in L: m.layers = 1 if i % 2 == 0 else 0
+			await _run(2); var t := Time.get_ticks_usec(); await _run(3); s3[i % 2] += (Time.get_ticks_usec() - t) / 6000.0
+		for m in L: m.layers = 1
+		root.disable_3d = true; print("COST3 with them %.1f ms, without %.1f ms" % s3)
 	if "rest" in only:
 		for v in [["front", 0.6], ["back", PI - 0.5], ["side", PI / 2]]: await _snap("rest_" + v[0], v[1])
-	if o.has("bare"): for l in root.find_children("*", "CanvasLayer", true, false): l.visible = false
 	C.inp.aim = true
 	await _run(80)
 	if "aim" in only: await _snap("aim", NAN)
