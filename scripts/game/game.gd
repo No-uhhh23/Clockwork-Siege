@@ -25,6 +25,7 @@ var speed := 1:
 var paused := false          # V6.2 Game.paused (the tree pause is UI's; this one only holds the sim)
 var bot := KsBot.new()
 var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/dev_mode.gd)
+var triumph: KsTriumph         # a realm won: the people, the fireworks (scripts/game/triumph.gd)
 var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
 var story: KsStory               # V6.2 StoryCine: the opening story, once (scripts/game/story.gd)
 var threat: KsThreat             # V6.2 Threat: red edge glow toward off-screen hordes, boss pips, the hunt list (scripts/game/threat.gd)
@@ -67,6 +68,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	dev = KsDevMode.new(); dev.name = "DevMode"; add_child(dev)
 	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
+	triumph = KsTriumph.new(); triumph.name = "Triumph"; add_child(triumph)
 	story = KsStory.new(); story.name = "Story"; add_child(story)
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
 	warm = KsWarm.new(); warm.name = "Warm"; add_child(warm)
@@ -356,7 +358,7 @@ func _process(delta: float) -> void:
 	if up_freeze != null: _update_up_freeze(real_dt)
 	if state == "title": _update_attract(real_dt)
 	var gdt := real_dt * Engine.time_scale * (0.04 if hit_stop_t > 0.0 else (slow_mo_k if slow_mo_t > 0.0 else 1.0)) if _running() else 0.0
-	cine.update(real_dt, gdt)
+	cine.update(real_dt, gdt); triumph.update(real_dt)
 	if not _loading_up(): story.update(real_dt)
 	if state == "battle":
 		_watchdog(real_dt)
@@ -612,8 +614,8 @@ func _on_end(won: bool, info: Variant) -> void:
 		if state != "battle" or B.nth != mine: return   # (he may be in another battle by now)
 		_leave_controls()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		if won: Nb.do("UI", "victory", [d])
-		else: Nb.do("UI", "defeat", [d]))
+		if won and not triumph.begin(func(): Nb.do("UI", "victory", [d]), d.get("stand")): Nb.do("UI", "victory", [d])
+		elif not won: Nb.do("UI", "defeat", [d]))
 
 # ================================================================================================= towers (V6.2 Battle bits)
 ## raise a tower on an open plot (V6.2 Battle.raiseTower). free = attract/sim: no build right spent.
