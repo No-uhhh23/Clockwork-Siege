@@ -187,7 +187,7 @@ shader + KS_SPIKES (dissolves before the eye, driven by SeePast; KsWarm draws it
 The near shape has 20+ sided rings and round barbs (critic: no angular iron up close); picture +1.1 to 2.4%, shadows +1.2 to 4.1% triangles against the old spikes.
 The spirit ward (CastleAsc._ward: spires, channel, strands) stood in the spikes on the same circle; since Jan 1 it runs at `Castle.WARD_OUT` = 3.65 m outside the outer wall
 (points of the spikes end at 2.9), its strands follow the circle, and a spire steps aside from a gun of the outer wall (long barrels reach over the low wooden one). Its burn
-reaches at least to the circle that is seen (+1.25 m at most: levels 1-3 only). `tests/ring_clash_test.gd` samples every mesh near the ring against the bays and the spires.
+reaches at least to the circle that is seen (+0.9, +0.55, +0.2 m at levels 1-3, unchanged from 4 on). `tests/ring_clash_test.gd` samples every mesh near the ring against the bays and the spires.
 Look: `tests/spikes_shot.gd`; test: `tests/spikes_test.gd` (needs a renderer, see its head).
 **Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
 once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 281 pieces, 20 MB since the HD castle); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
