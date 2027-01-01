@@ -41,7 +41,7 @@ func _init() -> void:
 	# an automaton he drives walks them down; on foot he does not
 	for who in ["foot", "auto"]:
 		await go.call(0); if who == "auto": C.set_pilot("minigun", 3); await fr(20)
-		for kd in ["pine", "sakura"]:
+		for kd in ["pine", "sakura", "bamboo"]:
 			T1 = W.fell.trees.filter(func(t): return t.kind == kd and t.up and W.fell.trees.all(func(o): return o == t or o.at.distance_to(t.at) > 2.6))[0]; var w3: Vector2 = stand.call(T1); C.cam_yaw = C.yaw; C.x -= w3.x; C.z -= w3.y; Input.action_press("cap_forward"); var n3 := 0; var held := 0
 			while T1.up and n3 < 240: await process_frame; n3 += 1; held += 1 if T1.get("bent", 0.0) > 0.0 else 0
 			Input.action_release("cap_forward")

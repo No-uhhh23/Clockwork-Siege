@@ -86,7 +86,8 @@ func _hurt(T: Dictionary, k: float, way: Vector2, own: bool, cut_at: float) -> v
 
 ## an automaton walks against a trunk: the wood creaks and bends, and then it goes over, the way he is going. At a run most go at once; standing before it, a pine takes two thirds of a second, a jungle giant over one
 func lean(x: float, z: float, r: float, way: Vector2, speed: float, dt: float) -> void:
-	for T in _near(x, z, r + 0.25):
+	for T in _near(x, z, r + 1.1):   # (a clump of bamboo stops him further out than its blades' T.r)
+		if Vector2(T.at.x - x, T.at.z - z).length() > r + 0.25 + (T.r / 0.45 if T.kind == "bamboo" else T.r): continue
 		var to := Vector2(T.at.x - x, T.at.z - z).normalized()
 		if to.dot(way) < 0.45: continue
 		if _time - float(T.get("bent_t", -9.0)) > 0.3: T.bent = 0.0; _snd("treeCrack", T.at, 0.35)
