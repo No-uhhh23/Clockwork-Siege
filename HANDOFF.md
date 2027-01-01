@@ -1804,6 +1804,18 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
 
+### Weapons follow the crosshair up and down (thread "Track height when aiming in third person", Dec 31, 2026)
+Noah: "for all weapons, they should have height aiming when in 3rd person. currently, x tracks but y does not." The shots always went to the crosshair; what was drawn did not: the long guns,
+the musket, the mortar and the javelin were held level whatever he looked at, the rest tilted by part of the view's pitch. And the eye hangs above and behind him, so even the whole pitch points over the crosshair.
+- **`scripts/captain/cap_track.gd`** (one in `CapTPA`, one in `CapPA`): the point the crosshair is on (`CapArms.aim_point`, looked up every third frame, its distance glides) in his body's space; `from(p)` = the way
+  from a hand to it, `lay` = a weapon laid along it, `round_` = a point of the pose carried round his shoulders. Every barrel, arrow, javelin, tube and shoulder gun lies on that line; the mortar's lies where its shell leaves (`lob_pitch`).
+  Chest and head lean with it. To the side the arms follow 0.6 rad; the body turns the rest when he fires, or stands still in a fight (`CapArms.face_aim`).
+- **Ready**: a gun, bow or javelin now stays up and on the crosshair while he stands, walks or runs; only a sprint lowers it (`Captain.gun_up`). Before, it dropped to a carry pose with the muzzle up 3 s after a shot.
+  The sling and the chistera have nothing to point and still hang until he fights. The old muzzle-loaders still go muzzle-up while they are rammed.
+- Muzzle flash, shock ring and brake blasts leave along the barrel. First person is as it was.
+- A pair's hands must not move with the aim (only tip): `CapQuad.follow` on a friend's screen reads "ready" from where the hand is.
+- **Test**: `tests/aim_track_test.gd` (headless, ~45 s; `--out=` for pictures): 33 weapons, six heights, firing on the move: worst 6.3 deg at 3 m, under 3 far out; before, up to 113.
+
 ## Tower shots: muzzles, marks, stuck arrows (thread "Test and polish every tower's shots", Dec 23, 2026)
 - **`scripts/fx/muzzle_fx.gd` (KsMuzzle)** is the one place for what leaves the muzzle, by shot kind (LOOK: look, size). Give a new shot kind a row there, as in KsHitFx.KIND
   for the landing. `Tower.muzzle_fx(kind)` calls it; call it BEFORE `next_muzzle()`, or the flash sits beside the wrong barrel. Full effect within 75 m and within
