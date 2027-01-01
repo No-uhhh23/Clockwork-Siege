@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pictures of the Dragon Launchers (sling line, form 5) in the real game: in his hands as he sees them, aimed, firing, and his body from outside.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --rendering-driver vulkan --fixed-fps 60 --path . --script tests/dragon_shot.gd -- --out=/tmp/dragon
-##   [--realm=0] [--only=aim,turn,fire,rest,cost,cost3,pipe] [--w=1920 --h=1080] [--bare=1: no HUD]
+##   [--realm=0] [--look=N: his outfit] [--only=aim,turn,fire,rest,nest,cost,cost3,pipe] [--w=1920 --h=1080] [--bare=1: no HUD]
 var C: Node
 var out := "/tmp/dragon"
 var side: Camera3D
@@ -37,6 +37,7 @@ func _init() -> void:
 	C.arms.si.sling = 4; C.arms.lv.sling = 20.0
 	C.arms.set_main(C, "sling", 4)
 	await _run(40)
+	if o.has("look"): C.set_look(int(o.look)); await _run(40)
 	var only: PackedStringArray = str(o.only).split(",")
 	if o.has("bare"): for l in root.find_children("*", "CanvasLayer", true, false): l.visible = false
 	if "cost3" in only:   # third person: the picture with his weapon and the nest, and without them
@@ -49,6 +50,10 @@ func _init() -> void:
 		root.disable_3d = true; print("COST3 with them %.1f ms, without %.1f ms" % s3)
 	if "rest" in only:
 		for v in [["front", 0.6], ["back", PI - 0.5], ["side", PI / 2]]: await _snap("rest_" + v[0], v[1])
+	if "nest" in only:   # a missile out of each of the nest's cells, just after they leave
+		var e := {"x": C.x, "z": C.z + 30.0, "y": 0.0, "alive": true, "scale": 1.0, "def": {"center": 0.6}}
+		for i in 14: C.gunfx._launch(e, 0.0, 1.0, i)
+		await _run(1); await _snap("nest", PI - 0.5); C.gunfx.hornets.clear()
 	C.inp.aim = true
 	await _run(80)
 	if "aim" in only: await _snap("aim", NAN)
