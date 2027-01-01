@@ -615,6 +615,10 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
 ## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
+- **Flat (Jan 1, 2027, Noah: "curved and flat against the ground, not up and curved like a rainbow. It should glide across the ground").** The crescent lies half a metre over
+  the field, bow forward, horns swept back (`SAG` 0.82 of half its width), its sheet deep (up to ~6 m) so it reads from the low play camera; 9 x 4 points of the field's height bend
+  it over hills, and a third part of the mesh lights the grass under it. Heaven Splitters' two cross by `skew` (one horn ahead), not by tilting; `front_of` cuts by whichever is ahead.
+  Never stand it up again. `slash_film.gd -- --hill=up|down|side` films it on slopes.
 - Hold and let go with the Wind Edge or later: `CapArms.swing_slash` throws a `CapSlash` (scripts/captain/cap_slash.gd, shaders/fx/cap_slash.gdshader), no longer
   a Combat shot with the flat white model. It flies, cuts and is drawn in one place, so what is seen is what is hit. Jade, gold, blue, crimson by form; Heaven Splitters throw two, crossed.
 - Tip to tip 8.4 m at level 10, 13.2 m at 40 (was 3.4 and 8.9; foes more than ~1.5 m off its middle were never even looked for). Same damage a foe and same reach;
