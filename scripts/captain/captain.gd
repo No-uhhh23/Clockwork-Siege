@@ -996,6 +996,7 @@ func view_away(k: float) -> void:
 		arms.vm.position = arms.vm.home + Vector3.DOWN * smoothstep(0.0, 0.3, k) * 1.1
 
 ## One frame (dt = game time, real_dt = wall time). Public so headless tests can step him at a fixed rate.
+var staged := Callable()
 func step(dt: float, real_dt: float) -> void:
 	sim_t += dt; real_t += real_dt
 	_see_past(real_dt)   # (before anything returns: up in a tower or in the castle, what had dissolved comes back)
@@ -1016,6 +1017,8 @@ func step(dt: float, real_dt: float) -> void:
 		else: rescue.step(dt, real_dt)
 		_clear_hits()
 		return
+	if staged.is_valid():   # a scene has him (KsTriumph)
+		staged.call(dt); _clear_hits(); return
 	if rescue: rescue.after(dt)
 	art.step_slashes(dt)   # (it flies on though he hops into a tower)
 	if mode == "tower":

@@ -40,7 +40,7 @@ func host() -> void:
 		if e.alive: E.damage(e, 1e9, "true", null)
 		var there := read("sent%d" % i); print("   %-22s host counts %7.0f, friend saw %7d" % [nm, d, there]); ok(d > 0.2 * there and there > 0, nm + " does not count"); ok(not t.guest_in, "still marked")
 	# won together, on to the next, lost together, again
-	B.wave = 49; B.victory(); await wait(2.5); ok(UI.mode == "result", "no result here"); await sync("won"); G.start_battle(2); await until(func(): return M.live, "he follows", 60); mark("next"); await sync("next")
+	B.wave = 49; B.victory(); await wait(2.5); ok(G.triumph.on, "no celebration"); G.triumph.finish(); ok(UI.mode == "result", "no result here"); await sync("won"); G.start_battle(2); await until(func(): return M.live, "he follows", 60); mark("next"); await sync("next")
 	B.gate = 0.0; B.defeat(); await until(func(): return UI.mode == "result", "defeat's result", 25); await sync("lost"); G.start_battle(2); await until(func(): return M.live, "he follows again", 60); mark("again"); await sync("again")
 
 func join() -> void:
@@ -59,9 +59,12 @@ func join() -> void:
 			if A: tap -= 0.016; load("res://tests/net_fighter.gd").drive(root.get_node("Captain"), E, tap); if tap <= 0.0: tap = 0.17
 			if not od and Time.get_ticks_msec() - T0 > 2500 and P.active: od = true; P.overdrive()
 			await process_frame
+		if M.stat.his == s0: print("   nothing dealt: ", [i, root.get_node("Captain").mode, P.is_on(), P.active == t, e.alive, e.x, e.z, t.form, t.hp, paused, UI.mode, B.state, root.get_node("Captain").hp, B.hearts])
 		P.fake_input = null; await wait(0.3); write("sent%d" % i, int(M.stat.his - s0)); mark("did%d" % i); await sync("ok%d" % i)
 		if P.active: P.exit("foot")
 		await until(func(): return M._said_post == -1, "out", 5); await wait(0.4); mark("out%d" % i)
+	var TR: Node = root.get_node("Game").triumph; await until(func(): return TR.on, "the celebration", 25); await wait(0.8); var Cp: Node = root.get_node("Captain")
+	var gap := Vector2(M.mate.x - Cp.x, M.mate.z - Cp.z).length(); ok(gap > 0.9 and gap < 1.6, "they do not stand side by side: %.2f m" % gap)
 	await until(func(): return UI.mode == "result", "result", 25); ok(find_button("Leave your ally") != null and find_button("Campaign") == null, "result's buttons"); ok(S.data.maps.has("x") and M._snap.cxp + 1e6 * M._snap.rank > r0, "no rank XP"); ok(M._snap.maps.size() == 1, "his realms changed"); mark("won")
 	await until(func(): return M.live and B.map_idx == 2, "next realm", 60); await frames(10); ok(UI.mode == "none", "result still open: " + UI.mode); mark("next"); await sync("next")
 	await until(func(): return UI.mode == "result", "defeat's result", 30); mark("lost"); await until(func(): return M.live and B.state != "defeat", "again", 60); await frames(10); ok(UI.mode == "none", "defeat still open"); mark("again"); await sync("again")

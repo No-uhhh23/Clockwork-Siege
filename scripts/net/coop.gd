@@ -89,7 +89,7 @@ func _ready() -> void:
 	_offs.append(Bus.on("autoWrecked", func(t = null, _b = null, _c = null): if live: link.say("wreck", World.plots.find(t.plot))))
 	_offs.append(Bus.on("waveStart", func(w = null, wd = null, _c = null): if live and not guest: _flush(); link.say("wave", [w, wd])))
 	_offs.append(Bus.on("prep", func(w = null, nw = null, _c = null): if live and not guest: _flush(); link.say("prep", [w, nw])))
-	_offs.append(Bus.on("victory", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("victory", i)))
+	_offs.append(Bus.on("victory", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("victory", Dictionary(i if i is Dictionary else {}).merged({"stand": Game.triumph.stand()}))))
 	_offs.append(Bus.on("defeat", func(i = null, _b = null, _c = null): if live and not guest: _flush(); link.say("defeat", i)))
 	_offs.append(Bus.on("gameState", func(w = null, _b = null, _c = null): if w == "battle" and live and not guest: _part(); link.say("hop")))   # on to another battle
 var _offs: Array = []

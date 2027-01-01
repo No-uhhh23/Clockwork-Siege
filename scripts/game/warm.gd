@@ -181,6 +181,13 @@ func _draw_storm() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(2, 2); var m := ShaderMaterial.new(); m.shader = FoeIntro.Film.DREAD; m.render_priority = -99; m.set_shader_parameter("k", 0.0)
 	var n := MeshInstance3D.new(); n.mesh = q; n.material_override = m; n.extra_cull_margin = 16384.0; cam.add_child(n); _shown.append(n)
 
+## the fireworks over a won realm (KsTriumph), before its last wave: a shell with its stars burnt out
+func _draw_fest() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _drawn.has("fest") or DisplayServer.get_name() == "headless": return
+	_drawn["fest"] = true
+	var n := KsHanabi.shell_node(); n.set_instance_shader_parameter("shell", Vector4(4.7, 0.01, 1.0, 0.0)); n.visible = true; cam.add_child(n); n.position = Vector3(0, -0.4, -4.0); _shown.append(n); _shown_n = DRAW_FRAMES
+
 ## the villagers who fetch him when he falls (CapRescue): their stage is built behind the load and drawn once, so his fall is no long frame
 func _draw_crew() -> void:
 	if DisplayServer.get_name() == "headless" or Captain.rig == null: return
@@ -297,6 +304,7 @@ func wave(wd: Variant) -> void:
 	for id: String in big: model("bosses", id, func(): _draw_boss(id))
 	for id: String in big: _shot(id)
 	_draw_t = 1.5
+	if Battle.wave + 1 >= Battle.waves_total() and not Battle.attract: _draw_fest()
 
 ## what a boss throws (scripts/bosses/boss_shots.gd)
 func _shot(id: String) -> void:
