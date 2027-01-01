@@ -2311,6 +2311,14 @@ Pictures: project files port/world2/menus/.
 - **Plants** (`tools/world/flora.gd`, `leaf_tex.py`): the leaf atlas is now 4 x 3 cells (1024 x 768; a cell is 1/4 x 1/3; `meadow.gd` and both shaders know it). `_flower` = one per realm.
   Plants lower than his knee no longer thin out into dots (`see`).
 - **Sky** (`ks_sky`): the high layer lies on a lower dome (nothing rushes out of one point) and curves; the heaped clouds take their light from a blurred copy; fire realms light their smoke from below.
+- **Clouds redone** (Jan 1, 2027; Noah: "these need work", the high layer was one 1024 px tile magnified ~15 times at 4K, so it blurred into blotches). Both kinds of cloud are now pictures of
+  real blocks of cloud, grown from billows, lit from several sides and looked at once, offline: `cloud_bank.png` (round the horizon, `tools/world/cloud_bank_tex.py`) and `cloud_deck.png` (overhead, seen
+  from below, `cloud_deck_tex.py`), both under a minute each. RG = how much brighter with the sun to the right / high (bank) or right / down in the picture (deck), B = light from any side, A = cloud; the shader adds the realm's
+  sun to that. `cloud_wisps.png` (`cloud_wisps_tex.py`) is ice drawn out by the wind, above both. `clouds.png` is now only noise (edges, weather, moon, stars, chimney smoke).
+  These three are imported **VRAM uncompressed** (mode 3): BC7 showed as 4x4 blocks on the clouds at 4K, and lossless took 200 ms to unpack at a battle's start (now ~14 ms). 50 MB of video memory.
+  Per realm: `World.SKY` (size, how much stays clear, softness, wisps). Distance mixes in the bare sky (`far`), never what lies behind, or the clouds overhead show through those on the horizon.
+  Look at every sky in a minute: `tests/sky_shot.gd -- --maps=0,1,2,3,4,10 --views=up,ahead,over,sun` (`--cost` times it). Cost: fewer texture reads a pixel than before; 1/4 of the old time in the cloud's software renderer (which
+  reads BC7 slowly, so less on a real card). Not timed on the RTX 3060 Ti.
 - **Ruined walls** (`scenery.gd wall`): random bites, crumbling edges, clay core and bamboo lattice above the plaster.
 - **CapShadow**: a faint pool plus a dark spot under each foot that fades as it lifts.
 - **Realm pictures**: `realm_N.webp` 960 wide (cards), `view_N.webp` 1920 wide (loading card, lossy import). Reshoot after land or sky changes: `visual_tour.gd -- --views=castle --size=1920x1080`.

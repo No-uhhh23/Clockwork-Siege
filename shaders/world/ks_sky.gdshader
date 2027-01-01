@@ -1,6 +1,8 @@
-// Clockwork Siege: the sky. A three-stop gradient, the sun or the moon, stars, heaped clouds standing round the horizon (cloud_bank.png, which holds the
-// lie of their surface, so the realm's own sun lights them; tools/world/cloud_bank_tex.py) and a high thin layer over them (clouds.png,
-// tools/world/cloud_tex.py). Every realm has its own weather (World.SKY). The cubemap pass is what metal and lacquer reflect and stays V6.2's studio sky.
+// Clockwork Siege: the sky. A three-stop gradient, the sun or the moon, stars, heaped clouds standing round the horizon (cloud_bank.png,
+// tools/world/cloud_bank_tex.py), clouds drifting overhead (cloud_deck.png: seen from below,
+// tools/world/cloud_deck_tex.py) and wisps of ice high above those (cloud_wisps.png, tools/world/cloud_wisps_tex.py). The first two are
+// pictures of real blocks of cloud lit from several sides, so every realm's own sun lights them.
+// clouds.png (tools/world/cloud_tex.py) is the noise that frays edges and says where the weather is. Every realm has its own weather (World.SKY). The cubemap pass is what metal and lacquer reflect and stays V6.2's studio sky.
 shader_type sky;
 uniform vec3 c_top;
 uniform vec3 c_mid = vec3(0.4, 0.6, 0.8);  // a third of the way up; mid_k = how much it shows
@@ -14,10 +16,12 @@ uniform float night = 0.0;   // 0 day .. 1 night: the opening story fades betwee
 uniform float ember = 1.0;   // the burning country's red glow along a night's horizon
 uniform float detail = 2.0;
 uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
-uniform vec4 weather = vec4(0.16, 0.48, 0.14, 0.2);   // size, how much stays clear, softness of the edge, streaks
+uniform sampler2D cloud_deck : repeat_enable, filter_linear_mipmap;
+uniform sampler2D cloud_wisps : repeat_enable, filter_linear_mipmap;
+uniform vec4 weather = vec4(0.6, 0.2, 0.3, 0.5);      // the clouds overhead: size (smaller = bigger clouds), how much stays clear, softness of the edge; how thick the wisps are
 uniform sampler2D cloud_bank : repeat_enable, filter_linear_mipmap;
 uniform vec3 bank = vec3(1.0, 1.0, 0.0);              // how tall the heaped clouds stand, how solid, turned how far round
-uniform float high_k = 0.9;                            // how solid the high layer is
+uniform float high_k = 0.9;                            // how solid the clouds overhead are
 uniform vec2 weather_at = vec2(0.0);                  // where in the picture this realm lies
 uniform vec3 cloud_lit = vec3(1.0, 0.98, 0.95);
 uniform vec3 cloud_dark = vec3(0.45, 0.55, 0.7);
@@ -27,13 +31,6 @@ uniform vec3 c_moon = vec3(0.75, 0.82, 1.0);
 uniform float moon_r = 0.042;                         // its half width, radians
 
 float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-
-// how thick the cloud is at p
-float cloud(vec2 p, float lod) {
-	vec4 a = textureLod(clouds, p, lod), b = textureLod(clouds, p * 0.31 + 0.17, 0.0);
-	float g = textureLod(clouds, p * 2.3 + TIME * 0.0006, lod).g, s = textureLod(clouds, p * vec2(0.9, 0.55) + 0.4, lod).b;
-	return mix(a.r * 0.72 + b.a * 0.30, s * 0.62 + b.a * 0.34, weather.w) - (1.0 - g) * 0.13 * (1.0 - weather.w * 0.6);
-}
 
 void sky() {
 	vec3 d = EYEDIR; float y = d.y, yp = max(y, 0.0); vec3 sn = normalize(sun_dir); float sd = max(dot(d, sn), 0.0);
@@ -70,33 +67,34 @@ void sky() {
 			}
 		}
 		if (y > -0.02) {
-			vec2 cp = d.xz / (y + 0.42) * weather.x * 1.55 + weather_at + vec2(TIME * 0.0011, TIME * 0.0005);   // (a low dome: overhead and horizon at much the same scale, so nothing rushes at him out of one point)
-			vec4 bw = textureLod(clouds, cp * 0.23 + 0.6, 1.0); cp += (vec2(bw.a, bw.r) - 0.5) * 0.34 * weather.w;                  // high wind combs the streaks into curves
-			vec2 sv = sn.xz / max(length(sn.xz), 0.01); float lod = clamp(1.2 - y * 6.0, 0.0, 1.2);
-			float dn = cloud(cp, lod), cov = smoothstep(weather.y, weather.y + weather.z, dn), rise = smoothstep(-0.01, 0.10, y);
-			if (cov * rise > 0.003) {
-				float toward = cloud(cp + sv * 0.022, lod + 1.0), thick = smoothstep(weather.y, weather.y + 0.34, dn);
-				float lit = clamp(0.60 + (dn - toward) * 5.0 - thick * 0.38 + (1.0 - cov) * 0.25, 0.0, 1.0);
-				vec3 cc = mix(cloud_dark, cloud_lit, lit) + c_sun * pow(sd, 8.0) * 0.4 * (1.0 - night * 0.7);
-				cc += cloud_glow * (0.10 + exp(-yp * 1.9)) * (0.35 + 0.9 * (1.0 - lit)) * 0.8;                                              // smoke over the burning land, red from below
-				c = mix(c, mix(c, cc, 1.0 - 0.55 * exp(-yp * 9.0)), cov * rise * high_k);
+			float px = length(fwidth(d)); vec3 far = c, shady = mix(cloud_dark, vec3(dot(cloud_dark, vec3(0.3, 0.6, 0.1))), 0.35);   // how much sky one pixel sees; the bare sky, which distance mixes into every cloud; their shaded side
+			// overhead: a low dome, so straight up and near the horizon are at much the same scale and nothing rushes at him out of one point
+			vec2 dome = d.xz / (y + 0.42), sv = sn.xz / max(length(sn.xz), 0.01); float rise = smoothstep(0.0, 0.16, y), air = 0.60 * exp(-yp * 7.0), spread = px / (y + 0.42);
+			vec2 wp = dome * 0.42 + weather_at.yx + TIME * vec2(0.00022, 0.00006);
+			float wisp = textureLod(cloud_wisps, wp, max(log2(spread * 0.42 * 2048.0), 0.0)).r * weather.w * rise;
+			c = mix(c, mix(cloud_lit, far, air) + c_sun * (pow(sd, 6.0) * 0.35 + pow(sd, 60.0) * 0.5) * (1.0 - night * 0.7) + cloud_glow * 0.25, wisp * 0.85);
+			vec2 cp = dome * weather.x + weather_at + TIME * vec2(0.0011, 0.0005);
+			vec4 k = textureLod(cloud_deck, cp, max(log2(spread * weather.x * 2048.0) - 0.3, 0.0));
+			float where = textureLod(clouds, cp * 0.37 + 0.6, 1.0).a, fray = textureLod(clouds, cp * 3.1 - TIME * 0.0007, 0.0).g;   // where the weather is (no two tiles of it alike); edges that fray and slowly change
+			float clear = weather.y + (0.5 - where) * 0.5, cov = smoothstep(clear, clear + weather.z, k.a - (1.0 - fray) * 0.10) * rise;
+			if (cov > 0.003) {
+				float lit = clamp(0.06 + k.b * 0.80 + dot(k.rg - 0.5, sv) * 0.95, 0.0, 1.0); lit = mix(lit, smoothstep(0.10, 0.90, lit), 0.5);
+				vec3 cc = mix(shady * 0.62 + c_top * 0.14, cloud_lit, lit) + c_sun * (pow(sd, 10.0) * 0.55 * (1.0 - k.a * 0.8) + pow(sd, 5.0) * 0.10) * (1.0 - night * 0.7);   // a bright rim where they are thin before the sun
+				cc += cloud_glow * (0.06 + exp(-yp * 2.6)) * (0.10 + 1.1 * lit * lit) * 0.9;                                             // smoke over the burning land, red from below
+				c = mix(c, mix(cc, far, air), cov * high_k);
 			}
 			// the heaped clouds
 			float el = asin(clamp(y, -1.0, 1.0)) / (0.80 * bank.x);
 			if (el < 1.0 && bank.y > 0.0) {
 				vec2 uv = vec2(atan(d.x, -d.z) / PI + bank.z + TIME * 0.00035, 1.0 - clamp(el, 0.002, 0.998));
-				float bl = clamp(log2(length(fwidth(d)) * 920.0), 0.0, 5.0); vec4 fr = textureLod(clouds, uv * vec2(9.0, 2.6) + TIME * 0.0004, 1.0);
-				uv += (vec2(fr.r, fr.a) - 0.5) * vec2(0.010, 0.022);                                   // vapour: the wind pulls their outlines about
-				vec4 b = textureLod(cloud_bank, uv, bl);
+				float bl = clamp(log2(px * 920.0), 0.0, 5.0); vec4 b = textureLod(cloud_bank, uv, bl);
 				if (b.a > 0.004) {
-					vec4 b2 = textureLod(cloud_bank, uv, bl + 3.2); b.rgb = mix(b.rgb, b2.rgb, 0.52);     // the great masses carry the light, the small billows only trouble it
-					b.a *= smoothstep(0.0, 0.55, b.a - (1.0 - fr.g) * 0.5 * (1.0 - smoothstep(0.5, 0.95, b2.a)) + 0.10);   // edges fray into the sky
-					vec3 f = normalize(vec3(d.x, 0.0, d.z)), rt = vec3(-f.z, 0.0, f.x); vec3 l = vec3(dot(sn, rt), sn.y, -dot(sn, f)), n = vec3(b.rg * 2.0 - 1.0, 0.0); n.z = sqrt(max(0.0, 1.0 - dot(n.xy, n.xy)));
-					float lit = clamp(dot(n, l) * 0.62 + 0.40, 0.0, 1.0) * mix(0.45, 1.12, b.b); lit = mix(lit, smoothstep(0.12, 0.88, lit), 0.6);
-					vec3 cc = mix(cloud_dark, cloud_lit, lit) + mix(c_top, c_hor, 0.4) * (1.0 - lit) * 0.12 * (1.0 - night);
+					vec3 f = normalize(vec3(d.x, 0.0, d.z)), rt = vec3(-f.z, 0.0, f.x), l = vec3(dot(sn, rt), sn.y, -dot(sn, f));   // the sun as this cloud sees it: to the right, high, behind the onlooker
+					float lit = clamp(0.02 + b.b * 0.78 + (b.r - 0.5) * l.x * 1.15 + (b.g - 0.5) * l.y * 0.7 + l.z * 0.10, 0.0, 1.0); lit = mix(lit, smoothstep(0.10, 0.90, lit), 0.7);
+					vec3 cc = mix(shady * 0.66 + c_top * 0.10, cloud_lit, lit);
 					cc += c_sun * (pow(sd, 10.0) * 0.7 * (1.0 - b.a * 0.75) + pow(sd, 5.0) * 0.12) * (1.0 - night * 0.8);        // the rim round the sun
-					cc += cloud_glow * (exp(-yp * 4.5) * clamp(0.55 - n.y * 0.75, 0.0, 1.2) * (0.3 + b.b));
-					cc = mix(cc, c, 0.12 + 0.70 * exp(-max(el, 0.0) * 6.5));                                                 // their feet sink into the haze
+					cc += cloud_glow * (exp(-yp * 4.5) * (0.12 + 1.1 * lit * lit));
+					cc = mix(cc, far, 0.08 + 0.74 * exp(-max(el, 0.0) * 8.0));                                                 // their feet sink into the haze
 					c = mix(c, cc, b.a * bank.y);
 				}
 			}
