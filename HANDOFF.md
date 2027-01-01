@@ -1689,11 +1689,11 @@ saves a PNG to the player's own Pictures folder, in "Clockwork Siege" (else `use
 
 ### Weather (scripts/world/weather.gd, `World.wx`)
 Twice in a realm's 50 waves a front rolls in over 16 s and stays four waves (`KsWeather.of_wave`, the same for everyone, so co-op needs no message): rain with far thunder in spring, autumn, jungle and
-ruins, a blizzard in the winter realms, ashfall in the fire realms. Never in waves 24, 25, 37, 38, 49, 50 (the great bosses keep a clear sky), nor in battles that are not 50 waves long. For eye and ear
+ruins, a blizzard in the winter realms, ashfall in the fire realms. Never in waves 24, 25, 37, 38, 49, 50 (their bosses keep a clear sky), nor in battles that are not 50 waves long. For eye and ear
 only: no rule of the battle hangs on it. The drops are one MultiMesh round the camera, moved by `ks_rain.gdshader` on the battle's clock (it stands still in a pause); fewer by quality (`SHARE`).
 The sky and light are still all `daylight.gd`: `gloom` 0..1 closes the cloud deck (`ks_sky` uniform `closed`), greys the palette, thickens the air; `spark` is the lightning (none with Reduce flashes).
 Foes get a faint wet edge from the global `ks_storm` (`WET` in daylight.gd, used in ks_mob): without it they sank into the dark land. Sounds: `thunderFar` (4 takes, tools/sfx/sounds_fest.py), the
-rush of rain (tools/sfx/rain_bed.py, on the Amb bus): only while a front closes in, then silence, for Noah wants no steady noise under a battle. The shader is warmed behind the load (`warm.gd`). Tests: `weather_test.gd`; `weather_sight.gd -- --maps=2` measures how far foes stand out from
+first drops of rain (tools/sfx/rain_bed.py, on the Amb bus): single drops only, while a front closes in, then silence, for Noah wants no hiss and no steady noise under a battle. The shader is warmed behind the load (`warm.gd`). Tests: `weather_test.gd`; `weather_sight.gd -- --maps=2` measures how far foes stand out from
 the land, clear against storm; films: `rain_film.gd -- --map= --storm= --flash=1`. Not checked: a real graphics card, the sounds by ear.
 
 ### Trees are real (scripts/world/felling.gd, `World.fell`)
@@ -2699,8 +2699,8 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
   While he is in the castle a find waits (`FoeIntro._in_castle`) and rises when he steps out; if the next wave is called before the scene could play, it is his at once without it.
   Deep among tall stones (realm 12's basalt fields), where no eye can see it, it waits too until he steps out (`FoeIntro._in_sight`).
   Test: `tests/find_place_test.gd` (finds, the castle, and foes behind houses).
-- **The fallen warden's heart was circled through the castle, towers and boulders** (21 of 48 tries partly hidden): `HeartBoss._closeup` now gives `show_spot` its `secs`, so `_clear_arc` picks a free circle. Test: `tests/heart_view_test.gd`.
-- **A new battle starts clean**: `FX.clear` left out `Frac`, so broken foes of the last battle lay on in the next one for some seconds and its first wave could wait for its giants. Test: `tests/battle_fresh_test.gd`.
+- **The fallen warden's heart was circled through the castle, towers and boulders** (21 of 48 tries partly hidden): `HeartBoss._closeup` now gives `show_spot` its `secs`, so `_clear_arc` picks a free circle. Test: `tests/heart_view_test.gd`. Its heart is a domed, glossy ruby with its own lamp in the shader (`shaders/ks_heart.gdshader`, unshaded), so it is round against the light in realm 12 too.
+- **A new battle starts clean**: `FX.clear` left out `Frac`, so broken foes of the last battle lay on in the next one for some seconds and its first wave could wait for its giants. The captain too: full pouch, war call and last stand ready (`Captain.spawn`). Test: `tests/battle_fresh_test.gd`.
 - **The bar at the top slid away under fire**: every blow on the castle started a new shake from where the last one had just put the bar, so a hard siege walked it up to 550 px
   right, under the buttons, gold and wave hidden. `Hud._shake` moves the offsets about the pinned place, one shake at a time (`tests/hud_shake_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).

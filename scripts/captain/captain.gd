@@ -391,7 +391,7 @@ func spawn(parent: Node3D = null, at := Vector3(0, 0, 5.2), tier_ := 0, stage_ :
 	speed_lines.form = -1; speed_lines.life = 0.26; speed_lines.w = 0.02; speed_lines.power = 0.6; speed_lines.peel = 0.0
 	rocks = CapRocks.new(self); parent.add_child(rocks)
 	refresh_stats()
-	hp = hp_max
+	hp = hp_max; will_t = 0.0; war_t = 0.0; throws.pouch_fill()   # rested: nothing of the last battle's waits or empty pouch
 	x = at.x; z = at.z; y = ground_y(x, z); yaw = 0.0; vy = 0.0; air = false; mode = "idle"; act = null; combo_n = 0
 	_ps_on = false
 	pose(0.0, 0.0)
