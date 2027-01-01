@@ -1,7 +1,7 @@
 // The warden's ruby heart: its own soft lamp, up on the left of the eye, so it looks round and glossy under any sun, a red one behind it too.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-uniform vec3 deep = vec3(0.022, 0.0, 0.004);
+uniform vec3 deep = vec3(0.060, 0.0, 0.006);
 uniform vec3 ruby = vec3(0.26, 0.0, 0.010);
 uniform vec3 lit = vec3(0.78, 0.016, 0.040);
 varying vec2 o_p;   // (no gleam in the crease)
