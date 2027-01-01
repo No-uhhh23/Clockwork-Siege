@@ -179,9 +179,9 @@ func swing_slash(C, yaw_: float, ch := 1.0) -> void:
 		if p:   # what it hits with: a Combat shot that never flies itself
 			p.kind = "slash"; p.dtype = "pierce"; p.src = C.src; p.speed = 24.0 + l * 0.5; p.vx = sin(yaw_) * p.speed; p.vz = cos(yaw_) * p.speed; p.alive = true
 		var o := { x = C.x + sin(yaw_), z = C.z + cos(yaw_), dx = sin(yaw_), dz = cos(yaw_), w = L.w * (0.8 + 0.2 * ch), range = L.range, speed = 24.0 + l * 0.5, form = stage_idx("blade"),
-			dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch), full = L.pierce, shot = p, roll = 0.7 if stage_idx("blade") < 4 else 1.7, cuts = p != null }   # batch 39: the dash slash follows the sword's power
+			dmg = C.dmg_base * 0.6 * edge_mul() * (1.2 + 1.8 * ch), full = L.pierce, shot = p, skew = 0.12 if stage_idx("blade") < 4 else 0.3, pair = stage_idx("blade") >= 4, cuts = p != null }   # batch 39: the dash slash follows the sword's power
 		C.art.fly_slash(o)
-		if stage_idx("blade") >= 4: o = o.duplicate(); o.roll = -o.roll; o.w *= 0.9; o.cuts = false; C.art.fly_slash(o)   # the pair: two, crossed
+		if stage_idx("blade") >= 4: o = o.duplicate(); o.skew = -o.skew; o.lift = 0.62; o.cuts = false; C.art.fly_slash(o)   # the pair: two, crossed
 		C.snd("capWave", { x = C.x, z = C.z, possessed = true, big = l >= 10 }))
 
 ## Arms.rangedStats at level lv: the shared growth x the form's own power; levels inside a form quicken the hands a little (3% each,
