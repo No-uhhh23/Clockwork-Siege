@@ -206,6 +206,7 @@ func step(dt: float) -> void:
 		_voice(1.0); Cam.shake(1.1); _flash = 1.0
 	if t > t_hit - 0.1 and t < t_hit + 1.5: Cam.shake(0.22)
 	_breathe(dt, t > t_hit - 0.1 and t < t_hit + 1.5)
+	_mat.set_shader_parameter("hot_from", float(spot.D) * 0.6 if t < tr else 0.0)
 	_mat.set_shader_parameter("lit", (minf(_flash, 0.25) if Save.settings().get("reduceFlash", false) else _flash) * 0.9 + (0.16 if t > tr else 0.0))
 
 func _once(k: String, at: float) -> bool:

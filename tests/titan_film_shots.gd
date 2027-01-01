@@ -27,8 +27,9 @@ func _init():
 		var path: Object = B.path_for(int(o.gate) if o.gate != "" else gates[hash(q[0]) % gates.size()])
 		var e = E.spawn(q[0], path, maxf(0.0, path.ext_s - 70.0), 0.0, {"scale": float(q[2])})
 		var I: Object = H.intro; I.queue.clear(); if I.cur != null: I.finish()
-		var t0 := Time.get_ticks_usec()
-		I.start(e); print("%s ridge found in %.1f ms %s" % [q[0], (Time.get_ticks_usec() - t0) / 1000.0, I.film.spot])
+		var nf := 0
+		while not I.film.scouted(e) and nf < 400: I.queue.clear(); await process_frame; nf += 1
+		I.start(e); print("%s ridge found after %d frames %s" % [q[0], nf, I.film.spot])
 		H.set_process(false)
 		for ch in H.root.get_children(): if ch != I and ch is CanvasItem: ch.visible = false
 		for b in I.bars:

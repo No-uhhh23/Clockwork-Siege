@@ -235,7 +235,7 @@ func start(e) -> void:
 	var boss: bool = Nb.gv(e, "boss", false) or int(Nb.gv(e, "heartBoss", 0)) > 0 or Nb.gv(e, "titan", false)
 	cur = {"id": id, "e": e, "t": 0.0, "dur": 3.6 if boss else 2.7}
 	_hold(true)
-	if film.can(e): cur.dur = film.DUR; film.start(e); _title(e, d, id, boss, film.HILL + film.CLIMB + 1.1); Bus.emit("foeIntro", id); return
+	if film.can(e) and film.scouted(e): cur.dur = film.DUR; film.start(e); _title(e, d, id, boss, film.HILL + film.CLIMB + 1.1); Bus.emit("foeIntro", id); return
 	# the shot is sized to the WHOLE foe (batch 39): its height and width fit the 42 degree view with a margin
 	var sc := float(Nb.gv(e, "scale", 1.0))
 	var rad := maxf(0.5, float(d.get("rad", 1.0)) * sc)

@@ -10,6 +10,7 @@ uniform float k = 0.0;                 // 0 = not there, 1 = full dread
 uniform vec3 glow = vec3(1.0, 0.3, 0.1);   // the light behind the ridge (linear)
 uniform vec2 from = vec2(0.5, 0.6);    // where on the screen it comes from
 uniform float lit = 0.0;               // a flash that shows it (lightning, its own fire)
+uniform float hot_from = 0.0;          // m: nothing nearer keeps its light
 uniform vec2 near_far = vec2(30.0, 220.0);
 
 void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
@@ -42,7 +43,7 @@ void fragment() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	float mx = max(c.r, max(c.g, c.b)); hot = smoothstep(0.8, 1.0, mx) * smoothstep(0.35, 0.6, (mx - min(c.r, min(c.g, c.b))) / mx);   // (no light above 1 there)
 #endif
-	hot *= step(d, 110.0);   // (what burns far off is no part of it)
+	hot *= step(d, 110.0) * smoothstep(hot_from * 0.9, hot_from + 0.01, d);   // (what burns far off, or a bright flower before the ridge, is no part of it)
 	land /= 1.0 + 1.6 * y;   // (snow is no lamp)
 	land = mix(land, c, hot);
 	vec3 air = vec3(0.022, 0.024, 0.034) + glow * (0.02 + 0.2 * halo);
