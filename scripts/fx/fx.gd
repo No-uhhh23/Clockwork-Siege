@@ -181,8 +181,8 @@ func clear() -> void:
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst, imm]: o.clear()
 	rib.clear(); wisps.clear(); beams.clear()
 	for o in [chunks, gears, keys, plates]: o.clear()
-	for n in ["Ground", "BlackSun", "Frac"]:
-		var s := _sys(n); if s and s.has_method("clear") and n != "Frac": s.clear()
+	for n in ["Ground", "BlackSun", "Frac"]:   # (Frac too: the last battle's broken giants lay on in the next one, and its first wave waited for them)
+		var s := _sys(n); if s and s.has_method("clear"): s.clear()
 	for t in texts: t.node.visible = false
 	texts.clear()
 
