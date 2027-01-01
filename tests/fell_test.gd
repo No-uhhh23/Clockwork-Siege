@@ -38,6 +38,17 @@ func _init() -> void:
 	T1 = get1.call("pine"); var w1: Vector2 = stand.call(T1)
 	var sh: Object = root.get_node("Combat").new_proj(); sh.kind = "slash"; sh.dtype = "pierce"; sh.src = C.src; sh.speed = 30.0; sh.vx = w1.x * 30.0; sh.vz = w1.y * 30.0; sh.alive = true
 	C.art.fly_slash({x = C.x, z = C.z, dx = w1.x, dz = w1.y, w = 4.0, range = 14.0, speed = 30.0, form = 1, dmg = 1.0, full = 99, shot = sh, skew = 0.1, pair = false, cuts = true}); await fr(60); ok(not T1.up, "a flying slash")
+	# an automaton he drives walks them down; on foot he does not
+	for who in ["foot", "auto"]:
+		await go.call(0); if who == "auto": C.set_pilot("minigun", 3); await fr(20)
+		for kd in ["pine", "sakura"]:
+			T1 = W.fell.trees.filter(func(t): return t.kind == kd and t.up and W.fell.trees.all(func(o): return o == t or o.at.distance_to(t.at) > 2.6))[0]; var w3: Vector2 = stand.call(T1); C.cam_yaw = C.yaw; C.x -= w3.x; C.z -= w3.y; Input.action_press("cap_forward"); var n3 := 0; var held := 0
+			while T1.up and n3 < 240: await process_frame; n3 += 1; held += 1 if T1.get("bent", 0.0) > 0.0 else 0
+			Input.action_release("cap_forward")
+			if who == "auto": ok(not T1.up and held >= 3 and held < 60, "the automaton pushes a %s over in %.2f s (%.1f m high)" % [kd, held / 60.0, T1.h]); var fw: Vector2 = W.fell.falling.back().way; ok(fw.dot(w3) > 0.8, "ahead of itself")
+			else: ok(T1.up, "on foot a %s stands" % kd)
+	T1 = W.fell.trees.filter(func(t): return t.kind == "pine" and t.up)[0]; var w4: Vector2 = stand.call(T1); for i in 6: W.fell.lean(T1.at.x - w4.x, T1.at.z - w4.y, 1.0, w4, 0.0, 1.0 / 60.0); await process_frame
+	await fr(90); ok(T1.up and W.fell.bent.is_empty() and W.fell.shaking.is_empty(), "let go, it springs back"); C.set_pilot("")
 	# the fall itself, and who stands under it: a tree with a road in its reach, and a foe held fast on that road
 	S.capXp = 200000; await go.call(2); var F: KsFell = W.fell; var T := {}; var at := 0.0; var P: GamePath = null; var O := GamePath.Out.new()
 	for z in F.trees:

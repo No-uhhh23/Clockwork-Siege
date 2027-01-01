@@ -17,6 +17,7 @@ const AT_ONCE := 10        # lying on the field at most; the oldest goes sooner
 const LIE := 11.0          # s it lies there
 const SINK := 2.4          # s it takes to go
 const REGROW := 3          # waves later it stands again
+const LEAN := 0.26         # s of an automaton's weight for each blow its wood takes
 const PULL := 15.0         # m/s2: a little heavier than life, so a fall has weight on the screen
 
 var W: Node
@@ -24,6 +25,8 @@ var trees: Array = []      # see _init
 var falling: Array = []    # the ones that are down or on the way: [tree, MeshInstance3D, ...] as Dictionaries
 var shaking: Array = []
 var growing: Array = []
+var bent: Array = []       # the ones an automaton leans on: let go, they spring back
+var _time := 0.0
 var _grid := {}
 var _wave := 0
 var _stump: ArrayMesh
@@ -81,6 +84,17 @@ func _hurt(T: Dictionary, k: float, way: Vector2, own: bool, cut_at: float) -> v
 	if _on_screen(T) and not shaking.any(func(q): return q.T == T) and shaking.size() < 12: shaking.append({"T": T, "t": 0.0, "k": clampf(k / T.full, 0.15, 0.6), "way": way})
 	if randf() < 0.7: _leaves(T, T.at + Vector3(0, T.h * 0.65, 0), 0.9, 5)
 
+## an automaton walks against a trunk: the wood creaks and bends, and then it goes over, the way he is going. At a run most go at once; standing before it, a pine takes two thirds of a second, a jungle giant over one
+func lean(x: float, z: float, r: float, way: Vector2, speed: float, dt: float) -> void:
+	for T in _near(x, z, r + 0.25):
+		var to := Vector2(T.at.x - x, T.at.z - z).normalized()
+		if to.dot(way) < 0.45: continue
+		if _time - float(T.get("bent_t", -9.0)) > 0.3: T.bent = 0.0; _snd("treeCrack", T.at, 0.35)
+		T.bent += dt * (1.0 + 0.45 * speed); T.bent_t = _time
+		if T.bent > LEAN * T.full: _fell(T, (way + to * 0.5).normalized(), true, 0.45); continue
+		_show(T, Transform3D(Basis(Vector3(way.y, 0, -way.x), 0.10 * T.bent / (LEAN * T.full)) * T.b, T.at))
+		if not bent.has(T): bent.append(T)
+
 ## the friend's copy says this one came down there (KsCoop): here too, for the eye
 func felled_there(at: Vector2, way: Vector2, cut_at: float) -> void:
 	for T in _near(at.x, at.y, 0.3): if T.up and Vector2(T.at.x, T.at.z).distance_to(at) < 0.3: _fell(T, way.normalized() if way.length() > 0.1 else Vector2.RIGHT, false, clampf(cut_at, 0.1, 1.2), true); return
@@ -110,6 +124,9 @@ func _fell(T: Dictionary, way: Vector2, own: bool, cut_at: float, far := false) 
 func step(dt: float) -> void:
 	var w: int = int(KsU.f(KsU.node("Battle"), &"wave", 0))
 	if w != _wave: _wave = w; _spring()
+	_time += dt
+	for T in bent: if T.up and _time - T.bent_t > 0.1: _show(T, Transform3D(T.b, T.at)); shaking.append({"T": T, "t": 0.0, "k": 0.5 * T.bent / (LEAN * T.full), "way": Vector2.RIGHT.rotated(_time)})
+	bent = bent.filter(func(T): return T.up and _time - T.bent_t <= 0.1)
 	if dt <= 0.0 or falling.is_empty() and shaking.is_empty() and growing.is_empty(): return
 	for q in falling:
 		var T: Dictionary = q.T; q.t += dt
