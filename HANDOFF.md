@@ -2541,7 +2541,7 @@ cinimatic and horrifying ... bigger, more detailed, scarier, and difficult to de
 - **Size and strength** (`data/giant.json`): full 1.0 (was 0.8), engines x1.15 to 1.3, `tough` by realm (damage they take x0.9 to 0.56; toughness, not life, because blows grow
   with life), shares and `hpK` up. At rage its roar stops towers within 16 m for 2.5 s. A giant below `full` is a shade: no seal. Measured with danger_play (realm 6 wave 43: fought 27 to 52 s instead of 8).
 - Tests: `tests/titan_film_test.gd` (`--part=0..3` side by side), pictures `tests/titan_film_shots.gd`.
-- Co-op version 11 (waves and sizes differ). `coop_bosses_test` says "young ones twice or missing" (friend has about 17 foes more than the host after four bosses die): the same on 95e3f65, still open.
+- Co-op version 11 (waves and sizes differ). `coop_bosses_test` used to say "young ones twice or missing": the test counted after the host went on and a fallen giant had poured out its young; fixed in the test, the game was right.
 
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
 Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
