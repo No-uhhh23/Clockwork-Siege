@@ -4,10 +4,10 @@ extends Node
 ## pieces (FracGen; baked into assets/fx/frac by scripts/render/frac_bake.gd and loaded on a thread during the break before the wave
 ## that brings the kind: Bus "prep" / "waveStart"; a kind with no baked file is cut on a worker thread), drawn as one MultiMesh
 ## per kind with shaders/fx/ks_frac.gdshader, which flies every piece in closed form from the moment of death. The CPU writes one row
-## of numbers per death (add) and nothing per frame. Three ways to die: bursts (with a last moment: staggers, wrenched round, sags,
-## thrown up), cut clean through (the captain's blades: Captain.blow.cut), or a giant (warlords, brutes, titans, XL/XXL kinds) sinks to
-## its knees and goes down its own way (topple, flat, tuck, curl, splay, slump, over backwards, onto its side) and breaks open there.
-## FX.ram_death calls add / fall / fall_fx / lie. Bosses: not yet (the Bosses port can call add() for its own engines later; see HANDOFF).
+## of numbers per death (add) and nothing per frame. Noah, Jan 1: no body is squashed or folded in half. Its legs give out under it and it
+## drops on its belly; only who is tall and narrow (humanoids, the bell, the clock) falls over, as far as the ground; then it breaks
+## open where it lies (plan: what each kind does, from data/frac_fall.json, measured by scripts/render/frac_fall.gd). The captain's blades
+## cut small foes clean through (Captain.blow.cut), a blast may burst them at once. FX.ram_death calls plan / add / fall / fall_fx / lie, Bosses calls boss().
 
 @warning_ignore("shadowed_global_identifier") const KsU := preload("res://scripts/combat/ks.gd")
 @warning_ignore("shadowed_global_identifier") const FracGen := preload("res://scripts/fx/frac_gen.gd")
@@ -16,7 +16,9 @@ const SH := preload("res://shaders/fx/ks_frac.gdshader")
 const STRIDE := 20
 const BAKED := "res://assets/fx/frac/"
 
+const TX := 10                  # texels a row
 var F := {}                     # V6.2 FRAC
+var FALL := {}                  # kind -> how it goes down (data/frac_fall.json)
 var on := false
 var now := 0.0                  # Frac.now (FX's clock)
 var live := 0
@@ -24,7 +26,7 @@ var owed := 0                  # giants still lying in pieces with foes inside (
 var owed_t := 0.0
 var K := {}                     # id -> {hi: M, lo: M}
 var q: Array = []               # [[id, which], ...] kinds to cut, cheapest first
-var D := PackedFloat32Array()   # the rows: 8 texels x RGBA per death
+var D := PackedFloat32Array()   # the rows: TX texels x RGBA per death
 var img: Image
 var tex: ImageTexture
 var free: Array = []
@@ -32,8 +34,7 @@ var dirty := false
 var mat: ShaderMaterial
 var root: Node3D
 var guts: Dictionary = {}
-var last_s := {}
-var last_v := {}
+var last_way := {}              # kind -> the way the last of it fell
 var BK := {}                    # boss id -> {body: R, parts: {name: R}, bb} (FracGen results, cut once a boss is met)
 var big: Array = []             # dead bosses in pieces: {mmi, row, end}
 var _job := -1
@@ -46,6 +47,7 @@ var use_baked := true           # frac_bake.gd turns it off: cut everything afre
 func _ready() -> void:
 	var f := FileAccess.open("res://data/fx_consts.json", FileAccess.READ)
 	if f: F = JSON.parse_string(f.get_as_text()).get("FRAC", {})
+	FALL = JSON.parse_string(FileAccess.get_file_as_string("res://data/frac_fall.json"))
 	init()
 	var bus := get_node_or_null("/root/Bus")
 	if bus and bus.has_method("on"):
@@ -56,8 +58,8 @@ func _ready() -> void:
 func init() -> void:
 	if on or F.is_empty(): return
 	var rows := int(F.rows)
-	D.resize(8 * rows * 4)
-	img = Image.create_from_data(8, rows, false, Image.FORMAT_RGBAF, D.to_byte_array())
+	D.resize(TX * rows * 4)
+	img = Image.create_from_data(TX, rows, false, Image.FORMAT_RGBAF, D.to_byte_array())
 	tex = ImageTexture.create_from_image(img)
 	for i in range(rows - 1, -1, -1): free.append(i)
 	mat = ShaderMaterial.new(); mat.shader = SH; mat.set_shader_parameter("fr_tex", tex)
@@ -204,55 +206,93 @@ func _jobs() -> void:
 func row(v: Array) -> int:
 	if free.is_empty(): return -1
 	var i: int = free.pop_back()
-	for k in 32: D[i * 32 + k] = float(v[k]) if k < v.size() else 0.0
+	for k in TX * 4: D[i * TX * 4 + k] = float(v[k]) if k < v.size() else 0.0
 	dirty = true
 	return i
 
 func room() -> bool:
 	return on and live < int(F.cap.get(_tier(), 110)) and free.size() > 2
 
-## the way this foe goes: null = it bursts, else [knees, down] seconds
+## how this foe goes down, settled once when it dies: {how: 1 it sinks / 2 falls over / 3 a flyer, tf (its belly or knees are down), tl (it
+## lies), tb (it breaks open), all in seconds from its death; air (it was off the ground: seconds to come down), ux, uz (the way it falls
+## over, in its own frame), ang (how far), piv (the edge it falls over), legs (0 they slide out / 1 knees / 2 it kneels), k: its FALL entry}
+func plan(e: Object, dx := 0.0, dz := 0.0) -> Dictionary:
+	if e.has_meta("fr_plan"): return e.get_meta("fr_plan")
+	var fly: bool = _g(e, "kite", false) or e.def.get("kite", false)
+	var p := _plan(str(e.id), float(e.scale), fly, Vector3(e.x, e.y, e.z), _basis(e), dx, dz)
+	e.set_meta("fr_plan", p)
+	return p
+
+## is there ground to lie on all along the way it would fall?
+func _holds(at: Vector3, b: Basis, p: Dictionary, L: float, sc: float) -> bool:
+	var u: Vector3 = b.x.normalized() * p.ux + b.z.normalized() * p.uz; u.y = 0.0; u = u.normalized(); var g := _gy(at.x, at.z)
+	var fall_off := 0.1 if _deck(at.x, at.z) > -9000.0 else 0.55   # how steeply it may drop away (from a deck hardly at all: the water may be close under it)
+	for i in 4:
+		var d: float = p.piv * sc + L * (i + 1) * 0.28
+		if _gy(at.x + u.x * d, at.z + u.z * d) < g - 0.3 - fall_off * d: return false
+	return true
+
+## its legs give out and it drops where it stands
+func _sink(p: Dictionary, sc: float, j: float) -> Dictionary:
+	var k: Dictionary = p.k; var H: float = k.h * sc
+	var D: float = k.drop * sc
+	p.tf = clampf(1.25 * sqrt(D / 7.0), 0.2 + minf(0.25, 0.03 * H), 1.5) * j
+	p.lag = p.tf * 0.22 * (1.0 if randf() < 0.5 else -1.0)
+	p.lurch = p.sd * (0.06 + 0.09 * (1.0 - clampf(k.drop / (0.12 * k.h), 0.0, 1.0))) * minf(1.0, 1.4 * k.h / (k.zf + k.zb))   # (a long one hardly rolls)
+	p.tl = p.tf + absf(p.lag); p.tb = p.air + p.tl + 0.08 + 0.05 * sqrt(H)
+	return p
+
+func _plan(id: String, sc: float, fly: bool, at: Vector3, b: Basis, dx: float, dz: float) -> Dictionary:
+	var k: Dictionary = FALL.get(id, {"how": "sink", "hip": 0.0, "low": 0.0, "drop": 0.0, "k": 1.0, "zf": 1.0, "zb": 1.0, "w": 0.7, "h": 1.5})
+	var sd := 1.0 if randf() < 0.5 else -1.0; var j := 1.0 + (randf() * 2 - 1) * float(F.tJit)
+	var air := sqrt(minf(at.y - _gy(at.x, at.z), 8.0) / 8.5) if not fly and at.y - _gy(at.x, at.z) > 0.25 else 0.0
+	var p := {"k": k, "how": 1, "sd": sd, "ux": sd, "uz": 0.0, "ang": 0.0, "piv": 0.0, "legs": 0, "air": air, "tl": 0.0, "lurch": 0.0, "lag": 0.0}
+	var H: float = k.h * sc
+	if fly:
+		p.how = 3; p.tf = 0.3 * j; p.tb = p.tf; p.tl = p.tf
+		return p
+	if k.how == "sink": return _sink(p, sc, j)
+	# which way: where the blow pushed it if it can go there, else one of its own ways, never the last one's
+	p.how = 2; p.legs = {"stiff": 0, "squat": 0}.get(k.legs, 2)
+	var W: Array = k.ways.duplicate(); var last: int = last_way.get(id, -1)
+	if last >= 0 and W.count(0) < 2: W[last] = 0
+	var f := Vector2(b.z.x, b.z.z).normalized(); var r := Vector2(b.x.x, b.x.z).normalized(); var blow := Vector2(dx, dz)
+	if blow.length() > 0.5:
+		var c := blow.normalized().dot(f)
+		if c > 0.6: W[0] *= 4; W[1] = 0 if W[0] > 0 else W[1]
+		elif c < -0.6: W[1] *= 4; W[0] = 0 if W[1] > 0 else W[0]
+		else: W[2] *= 3
+	var x: float = randf() * (W[0] + W[1] + W[2]); var way := 0 if x < W[0] else 1 if x < W[0] + W[1] else 2
+	last_way[id] = way
+	if way == 2 and blow.length() > 0.5: sd = 1.0 if blow.dot(r) >= 0 else -1.0
+	# not over a bridge's rail or a cliff: another way then, and if there is none it drops where it stands
+	var L := maxf(0.5, 0.75 * H); var ok := false
+	for t in [[way, sd], [way, -sd], [0, sd], [1, sd], [2, sd], [2, -sd]]:
+		if t[0] != way and W[t[0]] == 0 and not (k.ways[t[0]] > 0): continue
+		way = t[0]; sd = t[1]
+		p.ux = sd if way == 2 else 0.0; p.uz = 0.0 if way == 2 else 1.0 if way == 0 else -1.0
+		p.piv = k.w if way == 2 else k.zf if way == 0 else k.zb
+		if _holds(at, b, p, L, sc): ok = true; break
+	if not ok:
+		p.ux = 0.0; p.uz = 0.0; p.piv = 0.0; p.legs = 0; p.how = 1
+		return _sink(p, sc, j)
+	if p.legs == 2 and way != 0: p.legs = 1
+	# it lies along the ground that is there: up a slope it falls less than a quarter turn
+	var u: Vector3 = (b.x.normalized() * p.ux + b.z.normalized() * p.uz); u.y = 0.0; u = u.normalized()
+	var o: Vector3 = at + u * p.piv * sc; var g := _gy(o.x, o.z); var s := -1.5
+	for i in 3: s = maxf(s, (_gy(o.x + u.x * L * (0.4 + 0.3 * i), o.z + u.z * L * (0.4 + 0.3 * i)) - g) / (L * (0.4 + 0.3 * i)))
+	p.ang = clampf(PI / 2 - atan(s) - asin(clampf(b.y.normalized().dot(u), -1.0, 1.0)), 0.6, PI / 2 + 0.35)
+	p.tf = (0.16 + 0.085 * sqrt(H)) * j; p.tl = p.tf + (0.26 + 0.17 * sqrt(H)) * j; p.tb = p.air + p.tl + 0.1 + 0.03 * sqrt(H)
+	return p
+
+## a giant's fall (it goes down with a crash, and what it carries spills out when it breaks open): [its knees or belly are down, it breaks
+## open] seconds after its death; null for the others
 func fall(e: Object) -> Variant:
-	var G: Dictionary = F.giant; var d: Dictionary = e.def; var s := str(d.get("size", "M"))
-	var Fv = null
-	if _g(e, "kite", false) or d.get("kite", false): Fv = null
-	elif e.boss: Fv = G.boss
-	elif _g(e, "titan", false): Fv = G.titan
-	elif _g(e, "heart_boss", false): Fv = G.heart
-	elif _g(e, "warlord", false) or _g(e, "brute", false): Fv = G.war
-	elif s == "XL" or s == "XXL": Fv = G.big
-	if Fv == null: return null
-	var kk: Array = F.styleT.get(str(style(e)), F.styleT["0"]); var j: float = e.get_meta("fr_tk", 1.0)
-	return [float(Fv[0]) * kk[0] * j, float(Fv[1]) * kk[1] * j]
-
-## the way this kind goes down (FRAC.STY), picked once when it dies, never the same as the last of its kind
-func style(e: Object) -> int:
-	if e.has_meta("fr_sty"): return e.get_meta("fr_sty")
-	var key := str(e.id) if e.boss else str(e.def.get("model", e.id))
-	var base := str(F.styleOf.get(key, "flat" if not e.boss and key in F.flat else "topple"))
-	var P: Array = F.pool.get(base, [[base, 1]]); var last = last_s.get(key, -1); var tot := 0.0
-	for p in P: if int(F.STY[p[0]]) != last or P.size() < 2: tot += float(p[1])
-	var r := randf() * tot; var pick := base
-	for p in P:
-		if int(F.STY[p[0]]) == last and P.size() > 1: continue
-		r -= float(p[1])
-		if r <= 0: pick = p[0]; break
-	var s := int(F.STY[pick]); last_s[key] = s
-	e.set_meta("fr_sty", s); e.set_meta("fr_sd", 1 if randf() < 0.5 else -1); e.set_meta("fr_tk", 1 + (randf() * 2 - 1) * float(F.tJit))
-	return s
-
-## a small foe's last moment (FRAC.vars), never the same as the last of its kind
-func variant(e: Object, kind: String) -> Array:
-	var W: Array = F.varW.get(kind, F.varW.norm); var key := str(e.def.get("model", e.id)); var last = last_v.get(key, -1); var tot := 0.0
-	for i in W.size(): if i != last: tot += float(W[i])
-	var r := randf() * tot; var v := 0
-	for i in W.size():
-		if i == last: continue
-		r -= float(W[i])
-		if r <= 0 and W[i] > 0: v = i; break
-	last_v[key] = v
-	var V: Array = F.vars[v]
-	return [v, float(V[1]) + randf() * (float(V[2]) - float(V[1]))]
+	var s := str(e.def.get("size", "M"))
+	if _g(e, "kite", false) or e.def.get("kite", false): return null
+	if not (e.boss or _g(e, "titan", false) or _g(e, "heart_boss", false) or _g(e, "warlord", false) or _g(e, "brute", false) or s == "XL" or s == "XXL"): return null
+	var p := plan(e)
+	return [p.air + p.tf, p.tb]
 
 ## the way it was going when it died, and the blow, as a slide (m/s, world)
 func slide_of(e: Object, dx: float, dz: float) -> Array:
@@ -261,38 +301,23 @@ func slide_of(e: Object, dx: float, dz: float) -> Array:
 	if l > float(F.slide): vx *= float(F.slide) / l; vz *= float(F.slide) / l
 	return [vx, vz]
 
-## where a body of this style comes to lie, in its own frame (b = its model's bounding box), and the numbers its fall needs
-func pose(sty: int, rs: float, b: AABB, sc: float, model: String, boss: bool) -> Dictionary:
-	var S: Dictionary = F.STY; var H := b.end.y; var len := b.size.z; var W := maxf(0.1, maxf(absf(b.position.x), absf(b.end.x)))
-	var o := {"side": 0.0, "piv": 1.0, "H": H, "sty": sty, "W": W, "zN": b.end.z, "zT": b.position.z, "cu": float(F.curl.get(model, 4)) if sty == int(S.curl) else 0.0, "lx": 0.0, "lz": 0.0}
-	if sty == int(S.topple):
-		o.side = 0.0 if (boss or H > len * 1.15) else rs
-		o.piv = maxf(0.1, b.end.x * 0.8) if o.side else maxf(0.1, minf(b.end.z * 0.7, H * 0.3))
-		var d: float = (o.piv + H * 0.34) * sc
-		if o.side: o.lx = d * o.side
-		else: o.lz = d
-	elif sty == int(S.side): o.side = rs; o.piv = maxf(0.1, W * 0.8); o.lx = rs * (o.piv + H * 0.34) * sc
-	elif sty == int(S.toppleB): o.piv = maxf(0.1, minf(-b.position.z * 0.7, H * 0.3)); o.lz = -(o.piv + H * 0.34) * sc
-	elif sty == int(S.tuck): o.side = rs
-	elif sty == int(S.curl): o.side = rs; o.piv = maxf(0.1, W * 0.8); o.lx = rs * (o.piv + 0.45 * H) * 0.8 * sc
-	elif sty == int(S.splay): o.side = rs
-	elif sty == int(S.slump): o.side = rs; o.lz = b.end.z * 0.15 * sc
-	return o
-
-func _bb(e: Object) -> Variant:
-	if e.boss and BK.has(str(e.id)): return BK[str(e.id)].bb
-	var k: Dictionary = K.get(e.id, {})
-	var M = k.get("hi", k.get("lo"))
-	return M.bb if M is Dictionary else null
-
-## where a great foe's body comes to lie: {x, z, side, piv, H, sty, W, zN, zT, cu}
+## where a great foe's body comes to lie (x, z) and its plan
 func lie(e: Object) -> Dictionary:
-	var bb = _bb(e); var sc := float(e.scale); var yaw := float(e.yaw); var sty := style(e)
-	if bb == null: return {"x": e.x, "z": e.z, "side": 0.0, "piv": 1.0, "H": 2.0, "sty": sty, "W": 1.0, "zN": 1.0, "zT": -1.0, "cu": 0.0}
-	var o := pose(sty, float(e.get_meta("fr_sd", 1 if int(e.uid) % 2 else -1)), bb, sc, str(e.id) if e.boss else str(e.def.get("model", e.id)), e.boss)
-	var s := sin(yaw); var c := cos(yaw)
-	o.x = e.x + c * o.lx + s * o.lz; o.z = e.z - s * o.lx + c * o.lz
-	return o
+	return _lie(plan(e), e.x, e.z, _basis(e), float(e.scale))
+func _lie(p: Dictionary, x: float, z: float, b: Basis, sc: float) -> Dictionary:
+	var d: float = (p.piv + p.k.h * 0.38) * sc if p.how == 2 else 0.0
+	var u: Vector3 = b.x.normalized() * p.ux + b.z.normalized() * p.uz
+	return {"x": x + u.x * d, "z": z + u.z * d, "p": p}
+
+## the last texels of a row: how it goes down (ks_frac.gdshader's frPose)
+func _pose_row(p: Dictionary, fix: float) -> Array:
+	var k: Dictionary = p.k; var over: bool = p.how == 2
+	return [0.0 if over and k.legs == "stiff" else k.drop, k.get("tilt", 0.0), k.hip, k.low, p.piv if over else p.lurch, p.ang if over else p.lag, p.legs, fix]
+
+## the ground under (x, z) where it isn't the land itself: water or a bridge's deck (else -9999: the shader reads the land)
+func _deck(x: float, z: float) -> float:
+	var w := get_node_or_null("/root/World"); var g := _gy(x, z)
+	return g if w and w.has_method("height") and g > w.height(x, z) + 0.05 else -9999.0
 
 func hue(e: Object) -> Array:
 	var H: Dictionary = F.hue; var dt := str(_g(e, "die_type", ""))
@@ -323,20 +348,18 @@ func add(e: Object, o := {}) -> bool:
 	var pw := float(o.get("pw", 1.0)) * (0.75 + 0.22 * sqrt(Rw)) * (1.35 if dtp == "blast" else 1.0)
 	var busy: bool = o.get("lean", false) or live > int(F.cap.get(_tier(), 110)) * 0.6
 	var seed := randf() * 10
-	var at = lie(e) if Fv != null else null
-	var side: float = at.side if at else 0.0; var piv: float = at.piv if at else 1.0; var sty: int = at.sty if at else 0
 	var cutv = o.get("cut")
 	var is_cut: bool = cutv != null and Fv == null and drop < 1.5
-	var VH: Array = [0, 0.0] if (Fv != null or is_cut) else variant(e, "crowd" if o.get("lean", false) else "blast" if dtp == "blast" else "heavy" if float(o.get("pw", 1.0)) > 1.3 else "norm")
+	var p := plan(e)
+	var how: int = 0 if is_cut or (Fv == null and dtp == "blast" and randf() < 0.35) else p.how   # 0: blown apart where it stands
+	var tb: float = p.tb if how else 0.08
 	var sl := slide_of(e, float(o.get("dx", 0.0)), float(o.get("dz", 0.0))); var slK := 0.5 if is_cut else 1.0
-	var tw := (randf() * 2 - 1) * float(F.twist) if Fv != null else 0.0; var sgn := 1.0 if randf() < 0.5 else -1.0
-	var life: float = (float(F.crowdLife) if busy else float(F.life)) + (float(Fv[1]) + 0.8 if Fv != null else (VH[1] if VH[1] > 0.1 else 0.0))
-	var W0 := maxf(0.1, maxf(absf(bb.position.x), absf(bb.end.x)))
+	var tw := (randf() * 2 - 1) * float(F.twist) if how == 2 else 0.0
+	var life: float = (float(F.crowdLife) if busy else float(F.life)) + (tb + (0.8 if Fv != null else 0.0) if how else 0.0)
 	var put := func(mode: int, sd: float, f3: Array) -> bool:
-		var rw := row([t, seed, pw, drop, o.get("dx", 0.0), o.get("dz", 0.0), Rw, d.get("center", 0.6), mode, sty if mode == 2 else 0, life, sd,
-			f3[0], f3[1], f3[2], f3[3], Fv[0] if Fv != null else 0.0, Fv[1] if Fv != null else (VH[1] if mode == 0 and VH[1] > 0.1 else 0.0),
-			side if Fv != null else sgn, piv, hu[0], hu[1], hu[2], 0, at.W if at else W0, at.zN if at else bb.end.z, at.zT if at else bb.position.z,
-			at.cu if at else 0.0, sl[0] * slK, sl[1] * slK, VH[0], tw])
+		var rw := row([t, seed, pw, drop, o.get("dx", 0.0), o.get("dz", 0.0), Rw, d.get("center", 0.6), mode, how, life, sd,
+			f3[0], f3[1], f3[2], f3[3], p.tf, tb, p.ux, p.uz, hu[0], hu[1], hu[2], 0, p.k.w, p.k.zf, -p.k.zb, p.k.k, sl[0] * slK, sl[1] * slK, 0, tw]
+			+ _pose_row(p, _deck(e.x, e.z)))
 		if rw < 0: return false
 		var j: int = M.n; M.n += 1; live += 1
 		_write(M, j, e, sc, rw)
@@ -349,13 +372,19 @@ func add(e: Object, o := {}) -> bool:
 		if ny < 0: nx = -nx; ny = -ny; nz = -nz
 		var a := float(d.get("center", 0.6)) * (0.9 + randf() * 0.35); var f3 := [nx, ny, nz, a * ny]
 		return put.call(1, 1.0, f3) and put.call(1, -1.0, f3)
-	return put.call(2 if Fv != null else 0, 0.0, [gx1, gz1, H, 0.0])
+	if how and how < 3 and Fv == null and Rw > 0.9 and not busy:   # a fair weight comes down: a puff of dust under it
+		var FXn := _fx(); var at := _lie(p, e.x, e.z, _basis(e), sc)
+		if FXn: FXn.after(p.air + p.tl, func() -> void: FXn.smoke(at.x, _gy(at.x, at.z) + 0.2, at.z, 3, Rw * 0.7, [0.5, 0.46, 0.4], 0.35, 1.0, 0.6))
+	return put.call(2 if Fv != null else 0, 0.0, [gx1, gz1, H, p.tl])
+
+func _basis(e: Object) -> Basis:
+	var yw := float(e.yaw) + float(_g(e, "tw_y", 0.0)) * 0.5 + float(_g(e, "atk_y", 0.0))
+	var cy := cos(yw); var sy := sin(yw); var cp := cos(float(_g(e, "pitch", 0.0))); var sp := sin(float(_g(e, "pitch", 0.0))); var cr := cos(float(_g(e, "roll", 0.0))); var sr := sin(float(_g(e, "roll", 0.0)))
+	return Basis(Vector3(cy * cr + sy * sp * sr, cp * sr, -sy * cr + cy * sp * sr), Vector3(-cy * sr + sy * sp * cr, cp * cr, sy * sr + cy * sp * cr), Vector3(sy * cp, -sp, cy * cp))
 
 ## the body's pose at death (V6.2 Frac.mat) + its animation state, into instance j
 func _write(M: Dictionary, j: int, e: Object, sc: float, rw: int) -> void:
-	var yw := float(e.yaw) + float(_g(e, "tw_y", 0.0)) * 0.5 + float(_g(e, "atk_y", 0.0))
-	var cy := cos(yw); var sy := sin(yw); var cp := cos(float(_g(e, "pitch", 0.0))); var sp := sin(float(_g(e, "pitch", 0.0))); var cr := cos(float(_g(e, "roll", 0.0))); var sr := sin(float(_g(e, "roll", 0.0)))
-	var b := Basis(Vector3(cy * cr + sy * sp * sr, cp * sr, -sy * cr + cy * sp * sr), Vector3(-cy * sr + sy * sp * cr, cp * cr, sy * sr + cy * sp * cr), Vector3(sy * cp, -sp, cy * cp)) * sc
+	var b := _basis(e) * sc
 	var buf: PackedFloat32Array = M.buf; var o := j * STRIDE
 	M.buf = null   # the only holder now: a write to a shared packed array copies all of it
 	buf[o] = b.x.x; buf[o + 1] = b.y.x; buf[o + 2] = b.z.x; buf[o + 3] = e.x
@@ -367,25 +396,20 @@ func _write(M: Dictionary, j: int, e: Object, sc: float, rw: int) -> void:
 	buf[o + 18] = float(_g(e, "hide", 0)); buf[o + 19] = (float(_g(e, "bend", 0.0)) + float(_g(e, "tw_y", 0.0)) * 1.6) * float(_g(e, "bend_k", 0.15))
 	M.buf = buf
 
-## what a fall looks and sounds like on the ground: at the knees, when it lands, and (open) when it breaks open
-func fall_fx(e: Dictionary, Fv: Array, R0: float, H: float, open: Callable, at: Variant) -> void:
+## what a fall looks and sounds like on the ground: as its belly or its knees come down, when it has fallen over, and (open) when it
+## breaks open. at = lie(): where, and its plan
+func fall_fx(e: Dictionary, Fv: Array, R0: float, open: Callable, at: Dictionary) -> void:
 	var FXn := _fx(); if not FXn: return
-	var x: float = e.x; var z: float = e.z; var y := _gy(x, z); var yaw: float = e.get("yaw", 0.0)
-	var S: Dictionary = F.STY; var st: int = at.sty if at is Dictionary else -1
-	var land: float = Fv[0] * 0.95 if st == int(S.tuck) else Fv[1] * 0.62 if st == int(S.curl) else Fv[0] if st == int(S.splay) else Fv[1] * 0.5 if st == int(S.slump) else -1.0
-	var G := get_node_or_null("/root/Ground")
-	if land > 0 and land < Fv[1] - 0.15:   # a body that comes to rest before it breaks open thuds down then
-		FXn.after(land, func() -> void:
-			var lx: float = at.x; var lz: float = at.z; var ly := _gy(lx, lz)
-			FXn.smoke(lx, ly + 0.3, lz, roundi(6 + R0 * 2), R0 * 1.1, [0.5, 0.46, 0.4], 0.5, 1.4, 0.8); FXn.ring(lx, ly + 0.2, lz, R0 * 2.2, [1.6, 1.4, 1.1], 0.45, 0.8)
-			if G: G.mark("crack", lx, lz, R0 * 1.4, {"life": 12})
-			FXn._shake_at(minf(0.8, 0.14 * R0), lx, lz); KsU.sfx("boomBig" if R0 > 2.4 else "boom", {"x": lx, "z": lz}))
-	FXn.after(Fv[0] * 0.5, func() -> void:
-		FXn.smoke(x, y + 0.3, z, roundi(5 + R0 * 2), R0 * 0.9, [0.5, 0.46, 0.4], 0.5, 1.4, 0.8); FXn.ring(x, y + 0.2, z, R0 * 2, [1.6, 1.4, 1.1], 0.45, 0.8)
-		if G: G.mark("crack", x, z, R0 * 1.6, {"life": 12})
-		FXn._shake_at(minf(0.6, 0.1 * R0), x, z); KsU.sfx("boom", {"x": x, "z": z}))
+	var p: Dictionary = at.p; var G := get_node_or_null("/root/Ground")
+	var thud := func(x: float, z: float, k: float) -> void:
+		var y := _gy(x, z)
+		FXn.smoke(x, y + 0.3, z, roundi(5 + R0 * 2), R0 * k, [0.5, 0.46, 0.4], 0.5, 1.4, 0.8); FXn.ring(x, y + 0.2, z, R0 * 2.1 * k, [1.6, 1.4, 1.1], 0.45, 0.8)
+		if G: G.mark("crack", x, z, R0 * 1.5 * k, {"life": 12})
+		FXn._shake_at(minf(0.8, 0.14 * R0 * k), x, z); KsU.sfx("boomBig" if R0 > 2.4 and k > 0.9 else "boom", {"x": x, "z": z})
+	FXn.after(Fv[0], thud.bind(float(e.x), float(e.z), 0.7 if p.how == 2 else 1.1))
+	if p.how == 2: FXn.after(p.air + p.tl, thud.bind(float(at.x), float(at.z), 1.1))
 	FXn.after(Fv[1], func() -> void:
-		var fx: float = at.x if at is Dictionary else x + sin(yaw) * H * 0.3; var fz: float = at.z if at is Dictionary else z + cos(yaw) * H * 0.3; var gy := _gy(fx, fz)
+		var fx: float = at.x; var fz: float = at.z; var gy := _gy(fx, fz)
 		var n := roundi(4 + R0 * 2.5)
 		for i in n:
 			var a := float(i) / n * TAU + randf() * 0.3; var r := R0 * (0.6 + randf() * 0.5)
@@ -420,11 +444,13 @@ func update(dt: float) -> void:
 	_jobs()
 	if _merges.size(): _merge_step()
 	mat.set_shader_parameter("fr_t", now)
+	var Gr := get_node_or_null("/root/Ground")
+	if Gr: mat.set_shader_parameter("has_h", 1.0 if Gr.get("_has_h") else 0.0)
 	var E := get_node_or_null("/root/Enemies")
 	if E and E.get("menace") != null: mat.set_shader_parameter("menace", float(E.menace))
 	if dirty:
 		dirty = false
-		img = Image.create_from_data(8, int(F.rows), false, Image.FORMAT_RGBAF, D.to_byte_array()); tex.update(img)   # a new Image each time: the render thread may still be reading the last (KsGlyphs)
+		img = Image.create_from_data(TX, int(F.rows), false, Image.FORMAT_RGBAF, D.to_byte_array()); tex.update(img)   # a new Image each time: the render thread may still be reading the last (KsGlyphs)
 	if big.size():
 		var keep := []
 		for g in big:
@@ -509,19 +535,14 @@ func boss(b: Dictionary) -> bool:
 	var G: Dictionary = BK[id]
 	var root: Node3D = b.root; var e: Object = b.e
 	var sc := root.scale.x
-	var S: Dictionary = F.STY
-	var sty: int = int(S[F.styleOf[id]]) if F.styleOf.has(id) else 0
-	var sk: Array = F.styleT.get(str(sty), F.styleT["0"])
-	var Fv := [float(F.giant.boss[0]) * sk[0], float(F.giant.boss[1]) * sk[1]]
+	var p := plan(e); var Fv := [p.air + p.tf, p.tb]
 	var bb: AABB = G.bb; var H := bb.end.y
 	var d: Dictionary = e.def
 	var x: float = b.x; var z: float = b.z; var gy := _gy(x, z); var Rw := float(d.get("rad", 4.0)) * sc; var t := now; var life: float = Fv[1] + 4.2
-	var po := pose(sty, 1.0 if int(b.uid) % 2 else -1.0, bb, sc, id, true)
-	if sty == int(S.topple): po.piv = maxf(0.5, po.piv)
 	var hu: Array = F.hue.iron
-	var rw := row([t, randf() * 10, 1.5 + 0.2 * sqrt(Rw), maxf(0.0, float(b.y) - gy), 0, 0, Rw, H * 0.45, 2, sty, life, 0,
-		clampf(_gy(x + 1, z) - gy, -0.5, 0.5), clampf(_gy(x, z + 1) - gy, -0.5, 0.5), H, 0, Fv[0], Fv[1], po.side, po.piv,
-		hu[0], hu[1], hu[2], 0, po.W, po.zN, po.zT, po.cu, 0, 0, 0, 0])
+	var rw := row([t, randf() * 10, 1.5 + 0.2 * sqrt(Rw), maxf(0.0, float(b.y) - gy), 0, 0, Rw, H * 0.45, 2, p.how, life, 0,
+		clampf(_gy(x + 1, z) - gy, -0.5, 0.5), clampf(_gy(x, z + 1) - gy, -0.5, 0.5), H, p.tl, p.tf, p.tb, p.ux, p.uz,
+		hu[0], hu[1], hu[2], 0, p.k.w, p.k.zf, -p.k.zb, p.k.k, 0, 0, 0, 0] + _pose_row(p, _deck(x, z)))
 	if rw < 0: return false
 	# the body's pieces + its parts' pieces where the parts were when it died (rigid with the body: part -1, no spin). A worker
 	# puts them together (tens of ms of vertex work); the body stands in its last pose for those few frames (_merge_step)
@@ -530,7 +551,7 @@ func boss(b: Dictionary) -> bool:
 	for k in b.parts:
 		if not G.parts.has(k): continue
 		var pn: Node3D = b.parts[k]
-		if pn.is_visible_in_tree(): parts.append([G.parts[k], inv * pn.global_transform])
+		if pn.is_visible_in_tree(): parts.append([G.parts[k], inv * pn.global_transform, _limb(k, b.parts, G.parts, inv)])
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
 	mm.instance_count = 1
 	var xf0 := root.global_transform; var bs := xf0.basis
@@ -545,7 +566,7 @@ func boss(b: Dictionary) -> bool:
 	big.append({"mmi": mmi, "row": rw, "end": t + life + float(F.fade)})
 	# where it comes to lie, and what its fall looks like (V6.2 Bosses.render's Frac.boss branch)
 	var yw := root.rotation.y; var ys := sin(yw); var yc := cos(yw)
-	po.x = x + yc * po.lx + ys * po.lz; po.z = z - ys * po.lx + yc * po.lz
+	var at := _lie(p, x, z, root.global_basis, sc)
 	var Hs := H * sc; var y: float = b.y
 	var col1 = (b.col[1] if b.get("col") is Array and b.col.size() > 1 else "#c08040")
 	var FXn := _fx()
@@ -562,14 +583,28 @@ func boss(b: Dictionary) -> bool:
 			for i in 12: FXn.gears.add(fx, g2 + 1.5, fz, (randf() - 0.5) * 10, 6 + randf() * 7, (randf() - 0.5) * 10, 0.5 + randf() * 0.6, gc, 3, 6)
 			FXn.keys.add(fx, g2 + 2, fz, 0, 14, 0, 2.0, [1, 0.72, 0.28], 4, 6, 0.4)
 			FXn._shake_at(1.2, fx, fz); KsU.sfx("boomBig", {"x": fx, "z": fz, "size": "XL"})
-		fall_fx({"x": x, "z": z, "yaw": yw}, Fv, Rw, Hs, open_fn, po)
+		fall_fx({"x": x, "z": z}, Fv, Rw, open_fn, at)
 		for i in 5:
 			FXn.after(0.2 + i * 0.32, func() -> void:
 				FXn.sparks(x + (randf() - 0.5) * Rw, y + Hs * (0.3 + randf() * 0.4), z + (randf() - 0.5) * Rw, 16, 8, [4, 2.2, 0.8], 0.7, 0.1)
 				FXn.fire(x + (randf() - 0.5) * Rw, y + Hs * 0.4, z + (randf() - 0.5) * Rw, 3, 1.6, 0.8))
 	return true
 
-## a dead boss's mesh from its body's pieces and its parts' ([pieces, where the part was]); runs on a worker thread
+## a boss's part as the limb it is: [the joint it hangs from, its far end seen from there], in the body's own frame. It turns up at
+## that joint when it meets the ground (ks_frac.gdshader). A forearm goes with its arm.
+static func _limb(k: String, parts: Dictionary, cut: Dictionary, inv: Transform3D) -> Array:
+	var up := "arm" + k.trim_prefix("fore") if k.begins_with("fore") else k
+	if not parts.has(up) or not cut.has(up): up = k
+	var o: Vector3 = (inv * (parts[up] as Node3D).global_transform).origin; var far := o
+	for n in [up, "fore" + up.trim_prefix("arm")]:
+		if not parts.has(n) or not cut.has(n) or (n != up and not up.begins_with("arm")): continue
+		var xf: Transform3D = inv * (parts[n] as Node3D).global_transform; var P: PackedVector3Array = cut[n].P
+		for i in range(0, P.size(), 5):
+			var v := xf * P[i]
+			if v.distance_squared_to(o) > far.distance_squared_to(o): far = v
+	return [o, far - o]
+
+## a dead boss's mesh from its body's pieces and its parts' ([pieces, where the part was, its _limb]); runs on a worker thread
 static func _boss_merge(body: Dictionary, parts: Array, bb: AABB) -> Array:
 	var M := {}
 	for key in ["P", "N", "C", "U", "U2", "C0", "C1", "F"]: M[key] = body[key].duplicate()
@@ -586,7 +621,9 @@ static func _boss_merge(body: Dictionary, parts: Array, bb: AABB) -> Array:
 		for i in P.size():
 			N[i] = (xf.basis * N[i]).normalized()
 			var c := xf * Vector3(Fc[i * 4], Fc[i * 4 + 1], Fc[i * 4 + 2]); Fc[i * 4] = c.x; Fc[i * 4 + 1] = c.y; Fc[i * 4 + 2] = c.z
-			U2[i].y = -1.0; C1[i * 4 + 1] = 1.0
+			U2[i].y = -1.0
+			for d in 3: C0[i * 4 + d] = pt[2][0][d]; C1[i * 4 + d] = pt[2][1][d]
+			C0[i * 4 + 3] = 1000.0
 		M.P.append_array(P); M.N.append_array(N); M.C.append_array(Rp.C); M.U.append_array(Rp.U); M.U2.append_array(U2)
 		M.C0.append_array(C0); M.C1.append_array(C1); M.F.append_array(Fc)
 	M.aabb = bb.grow(maxf(bb.size.length(), 4.0) * 2.0)
