@@ -185,6 +185,9 @@ reducer tears thin blades). `CastleView._build_spikes` stands 5-6 bays in each e
 stones; section on / off as before (`spike_on`). Damage and its strip are unchanged. `perim_*.scn` hold the wall only (2.8 MB less). Material `shaders/ks_spikes.tres` = the tower
 shader + KS_SPIKES (dissolves before the eye, driven by SeePast; KsWarm draws it once). Cost beside the wall: picture +1 to 2%, shadows +1 to 3%, 6 draws more.
 The near shape has 20+ sided rings and round barbs (critic: no angular iron up close); picture +1.1 to 2.4%, shadows +1.2 to 4.1% triangles against the old spikes.
+The spirit ward (CastleAsc._ward: spires, channel, strands) stood in the spikes on the same circle; since Jan 1 it runs at `Castle.WARD_OUT` = 3.65 m outside the outer wall
+(points of the spikes end at 2.9), its strands follow the circle, and a spire steps aside from a gun of the outer wall (long barrels reach over the low wooden one). Its burn
+reaches at least to the circle that is seen (+0.9, +0.55, +0.2 m at levels 1-3, unchanged from 4 on). `tests/ring_clash_test.gd` samples every mesh near the ring against the bays and the spires.
 Look: `tests/spikes_shot.gd`; test: `tests/spikes_test.gd` (needs a renderer, see its head).
 **Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
 once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 281 pieces, 20 MB since the HD castle); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
@@ -1637,7 +1640,11 @@ Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at be
 - Aimed, the barrel lies along the view, kicks less, the musket dips to be rammed and the rocket's feeding hand stays on the tube. The crosshair turns red on a foe and shows the reload, as for his own guns (`FootHud._gun`).
 - Fixed on the way: every shot of the storm automaton was a script error (`Combat.chain` got null), so it never hurt anything.
 - **Tests**: `tests/pilot_view.gd` (all 44 ranged automatons, looking down / level / up, firing and reloading: 0% of the middle covered), `tests/pilot_aim_test.gd` (in a real battle each of the 11 kinds aims, has the foe under the
-  crosshair and hurts it). A new ranged automaton needs both.
+  crosshair and hurts it). A new ranged automaton needs both, and the next one.
+- **Holding the trigger** (Jan 1, 2027, Noah: "for the minigun automaton, it is a bit in the way when firing"): `FX.muzzle` at full size 22 times a second, its smoke living 0.6 s, stood before the eye as
+  one white ball: 3% of the target came through (musket 35%). Aimed bullet guns now use **`KsMuzzle.sighted`**: fire that stays at the mouth, smoke thrown to the sides, 9 puffs a second at most. The
+  rotary gun's eye sits higher (`EYE.mini`), so the barrels lie lower. From the hip its flash is 1.0, was 1.6. **Test**: `tests/pilot_fire_view.gd` (a board behind the fire, black then white: how much
+  comes through; `--storm`, `--hip`, `--pitch=`): all 11 kinds 95-100% at the crosshair now.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 
@@ -1803,6 +1810,19 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
 - **Test**: `tests/aim_test.gd -- --speed=1|2|3 [--part=captain|towers|bodies] [--only=bow3,rensha]` (real mouse, xvfb-run, xdotool): 14 captain weapons in both views, standing and strafing, 26 tower types
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
+
+### Weapons follow the crosshair up and down (thread "Track height when aiming in third person", Dec 31, 2026)
+Noah: "for all weapons, they should have height aiming when in 3rd person. currently, x tracks but y does not." The shots always went to the crosshair; what was drawn did not: the long guns,
+the musket, the mortar and the javelin were held level whatever he looked at, the rest tilted by part of the view's pitch. And the eye hangs above and behind him, so even the whole pitch points over the crosshair.
+- **`scripts/captain/cap_track.gd`** (one in `CapTPA`, one in `CapPA`): the point the crosshair is on (`CapArms.aim_point`, looked up every third frame, its distance glides) in his body's space; `from(p)` = the way
+  from a hand to it, `lay` = a weapon laid along it, `round_` = a point of the pose carried round his shoulders. Every barrel, arrow, javelin, tube and shoulder gun lies on that line; the mortar's lies where its shell leaves (`lob_pitch`).
+  Chest and head lean with it. To the side the arms follow 0.6 rad; the body turns the rest when he fires, or stands still in a fight (`CapArms.face_aim`).
+  When he whirls round, the arms come after the body (`_k` and `yaw` move at a limited rate): else the barrel swept 40 deg in a frame.
+- **Ready**: a gun, bow or javelin now stays up and on the crosshair while he stands, walks or runs; only a sprint lowers it (`Captain.gun_up`). Before, it dropped to a carry pose with the muzzle up 3 s after a shot.
+  The sling and the chistera have nothing to point and still hang until he fights. The old muzzle-loaders still go muzzle-up while they are rammed.
+- Muzzle flash, shock ring and brake blasts leave along the barrel. First person is as it was.
+- A pair's hands must not move with the aim (only tip): `CapQuad.follow` on a friend's screen reads "ready" from where the hand is.
+- **Test**: `tests/aim_track_test.gd` (headless, ~45 s; `--out=` for pictures): 33 weapons, six heights, firing on the move: worst 6.3 deg at 3 m, under 3 far out; before, up to 113.
 
 ## Tower shots: muzzles, marks, stuck arrows (thread "Test and polish every tower's shots", Dec 23, 2026)
 - **`scripts/fx/muzzle_fx.gd` (KsMuzzle)** is the one place for what leaves the muzzle, by shot kind (LOOK: look, size). Give a new shot kind a row there, as in KsHitFx.KIND
