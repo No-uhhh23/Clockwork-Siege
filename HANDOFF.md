@@ -1208,7 +1208,7 @@ breakapart animation ... no falling over 90* unless you are tall and not wide ..
   tipped spiders on their side. All gone; their numbers in data/fx_consts.json (STY, pool, styleOf, styleT, curl, vars, varW, flat, giant) are unused.
 - **Now** `Frac.plan(e, dx, dz)` settles each death once: 1 "sink" (legs slide out from their own hips, the body drops on its belly; small side wheels
   break off their axles and lie flat), 2 "over" (knees buckle or it kneels, then it tips like a tree, pushed by the blow, exactly as far as the ground
-  under it), 3 flyers lose their lift. Then the old break-apart where it lies. A blast still bursts about a third of its small victims at once; the
+  under it; never over a bridge's rail or a cliff: `_holds` tries the other ways, else it sinks), 3 flyers lose their lift. Then the old break-apart where it lies. A blast still bursts about a third of its small victims at once; the
   captain's blades still cut small foes through.
 - Who may fall over is a list, OVER in `scripts/render/frac_fall.gd`: uma, tinder, stalker, kirin, marauder, golem, ushi (the bell), and the bosses
   kagebo, kagutsu, karasu, mukuro, raijin, mannendokei, tekkosen, wanyudo (on its side). Everyone else sinks. That script measures each kind

@@ -223,6 +223,25 @@ func plan(e: Object, dx := 0.0, dz := 0.0) -> Dictionary:
 	e.set_meta("fr_plan", p)
 	return p
 
+## is there ground to lie on all along the way it would fall?
+func _holds(at: Vector3, b: Basis, p: Dictionary, L: float, sc: float) -> bool:
+	var u: Vector3 = b.x.normalized() * p.ux + b.z.normalized() * p.uz; u.y = 0.0; u = u.normalized(); var g := _gy(at.x, at.z)
+	var fall_off := 0.1 if _deck(at.x, at.z) > -9000.0 else 0.55   # how steeply it may drop away (from a deck hardly at all: the water may be close under it)
+	for i in 4:
+		var d: float = p.piv * sc + L * (i + 1) * 0.28
+		if _gy(at.x + u.x * d, at.z + u.z * d) < g - 0.3 - fall_off * d: return false
+	return true
+
+## its legs give out and it drops where it stands
+func _sink(p: Dictionary, sc: float, j: float) -> Dictionary:
+	var k: Dictionary = p.k; var H: float = k.h * sc
+	var D: float = k.drop * sc
+	p.tf = clampf(1.25 * sqrt(D / 7.0), 0.2 + minf(0.25, 0.03 * H), 1.5) * j
+	p.lag = p.tf * 0.22 * (1.0 if randf() < 0.5 else -1.0)
+	p.lurch = p.sd * (0.06 + 0.09 * (1.0 - clampf(k.drop / (0.12 * k.h), 0.0, 1.0))) * minf(1.0, 1.4 * k.h / (k.zf + k.zb))   # (a long one hardly rolls)
+	p.tl = p.tf + absf(p.lag); p.tb = p.air + p.tl + 0.08 + 0.05 * sqrt(H)
+	return p
+
 func _plan(id: String, sc: float, fly: bool, at: Vector3, b: Basis, dx: float, dz: float) -> Dictionary:
 	var k: Dictionary = FALL.get(id, {"how": "sink", "hip": 0.0, "low": 0.0, "drop": 0.0, "k": 1.0, "zf": 1.0, "zb": 1.0, "w": 0.7, "h": 1.5})
 	var sd := 1.0 if randf() < 0.5 else -1.0; var j := 1.0 + (randf() * 2 - 1) * float(F.tJit)
@@ -232,13 +251,7 @@ func _plan(id: String, sc: float, fly: bool, at: Vector3, b: Basis, dx: float, d
 	if fly:
 		p.how = 3; p.tf = 0.3 * j; p.tb = p.tf; p.tl = p.tf
 		return p
-	if k.how == "sink":
-		var D: float = k.drop * sc
-		p.tf = clampf(1.25 * sqrt(D / 7.0), 0.2 + minf(0.25, 0.03 * H), 1.5) * j
-		p.lag = p.tf * 0.22 * (1.0 if randf() < 0.5 else -1.0)
-		p.lurch = sd * (0.06 + 0.09 * (1.0 - clampf(k.drop / (0.12 * k.h), 0.0, 1.0))) * minf(1.0, 1.4 * k.h / (k.zf + k.zb))   # (a long one hardly rolls)
-		p.tl = p.tf + absf(p.lag); p.tb = p.air + p.tl + 0.08 + 0.05 * sqrt(H)
-		return p
+	if k.how == "sink": return _sink(p, sc, j)
 	# which way: where the blow pushed it if it can go there, else one of its own ways, never the last one's
 	p.how = 2; p.legs = {"stiff": 0, "squat": 0}.get(k.legs, 2)
 	var W: Array = k.ways.duplicate(); var last: int = last_way.get(id, -1)
@@ -252,12 +265,21 @@ func _plan(id: String, sc: float, fly: bool, at: Vector3, b: Basis, dx: float, d
 	var x: float = randf() * (W[0] + W[1] + W[2]); var way := 0 if x < W[0] else 1 if x < W[0] + W[1] else 2
 	last_way[id] = way
 	if way == 2 and blow.length() > 0.5: sd = 1.0 if blow.dot(r) >= 0 else -1.0
-	p.ux = sd if way == 2 else 0.0; p.uz = 0.0 if way == 2 else 1.0 if way == 0 else -1.0
-	p.piv = k.w if way == 2 else k.zf if way == 0 else k.zb
+	# not over a bridge's rail or a cliff: another way then, and if there is none it drops where it stands
+	var L := maxf(0.5, 0.75 * H); var ok := false
+	for t in [[way, sd], [way, -sd], [0, sd], [1, sd], [2, sd], [2, -sd]]:
+		if t[0] != way and W[t[0]] == 0 and not (k.ways[t[0]] > 0): continue
+		way = t[0]; sd = t[1]
+		p.ux = sd if way == 2 else 0.0; p.uz = 0.0 if way == 2 else 1.0 if way == 0 else -1.0
+		p.piv = k.w if way == 2 else k.zf if way == 0 else k.zb
+		if _holds(at, b, p, L, sc): ok = true; break
+	if not ok:
+		p.ux = 0.0; p.uz = 0.0; p.piv = 0.0; p.legs = 0; p.how = 1
+		return _sink(p, sc, j)
 	if p.legs == 2 and way != 0: p.legs = 1
 	# it lies along the ground that is there: up a slope it falls less than a quarter turn
 	var u: Vector3 = (b.x.normalized() * p.ux + b.z.normalized() * p.uz); u.y = 0.0; u = u.normalized()
-	var o: Vector3 = at + u * p.piv * sc; var L := maxf(0.5, 0.75 * H); var g := _gy(o.x, o.z); var s := -1.5
+	var o: Vector3 = at + u * p.piv * sc; var g := _gy(o.x, o.z); var s := -1.5
 	for i in 3: s = maxf(s, (_gy(o.x + u.x * L * (0.4 + 0.3 * i), o.z + u.z * L * (0.4 + 0.3 * i)) - g) / (L * (0.4 + 0.3 * i)))
 	p.ang = clampf(PI / 2 - atan(s) - asin(clampf(b.y.normalized().dot(u), -1.0, 1.0)), 0.6, PI / 2 + 0.35)
 	p.tf = (0.16 + 0.085 * sqrt(H)) * j; p.tl = p.tf + (0.26 + 0.17 * sqrt(H)) * j; p.tb = p.air + p.tl + 0.1 + 0.03 * sqrt(H)
