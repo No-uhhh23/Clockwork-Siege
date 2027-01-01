@@ -8,7 +8,7 @@ uniform float clock = 0.0;       // s: stands still with the battle
 varying flat vec4 v_c;
 
 void vertex() {
-	vec3 box = kind == 0 ? vec3(30.0, 19.0, 30.0) : vec3(26.0, 15.0, 26.0);
+	vec3 box = kind == 0 ? vec3(30.0, 19.0, 30.0) : (kind == 1 ? vec3(18.0, 10.0, 18.0) : vec3(26.0, 15.0, 26.0));
 	vec3 go = kind == 0 ? vec3(3.4, -21.0, 1.6) : (kind == 1 ? vec3(11.5, -4.0, 4.4) : vec3(1.6, -1.5, 0.8));
 	go *= 0.85 + 0.3 * INSTANCE_CUSTOM.w;
 	vec3 eye = CAMERA_POSITION_WORLD, p = INSTANCE_CUSTOM.xyz * box + mod(go * clock, box);

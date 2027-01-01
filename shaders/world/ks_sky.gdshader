@@ -28,6 +28,7 @@ uniform vec3 cloud_dark = vec3(0.45, 0.55, 0.7);
 uniform vec3 cloud_glow = vec3(0.0);                  // light from below (fire), strongest near the horizon
 uniform float veil = 0.0;                             // the sun behind haze
 uniform vec3 c_moon = vec3(0.75, 0.82, 1.0);
+uniform float murk = 0.0;                             // driving snow: the vault itself goes pale, most of all low down
 uniform float closed = 0.0;                           // bad weather: a low grey deck draws shut over all of it (KsWeather)
 uniform float moon_r = 0.042;                         // its half width, radians
 
@@ -110,7 +111,7 @@ void sky() {
 				deck = mix(deck, mix(cloud_dark * (i == 0 ? 0.62 : 0.50), cloud_lit * 0.86, lit * lit * (0.55 + 0.6 * big)), smoothstep(0.05, 0.75, k.a) * (i == 0 ? 0.75 : 0.85));
 			}
 			deck += cloud_glow * (0.05 + exp(-yp * 4.0) * 0.5) * (0.3 + big);
-			deck = mix(deck, c_hor, 0.9 * exp(-yp * 6.0));                        // rain hangs before the hills
+			deck = mix(deck, c_hor, max(0.9 * exp(-yp * 6.0), murk * (0.45 + 0.55 * exp(-yp * 2.2))));                         // rain hangs before the hills
 			float shut = smoothstep(1.0 - closed * 1.6, 1.5 - closed * 1.6, big + 0.15);
 			c = mix(c, deck, shut * smoothstep(-0.02, 0.05, y));
 		}
