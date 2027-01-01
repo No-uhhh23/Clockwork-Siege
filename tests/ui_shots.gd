@@ -31,7 +31,7 @@ func fake_save(S: Node) -> void:
 
 func shot(name: String) -> void:
 	for i in 12: await process_frame
-	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw; await process_frame   # (that signal comes from the render thread: back to the main one before anything else)
 	root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, name])
 	print("shot ", name)
 
