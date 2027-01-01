@@ -281,7 +281,7 @@
     "name": "Siegebreaker .50",
     "ico": "a_rail50",
     "kind": "bullet",
-    "dmg": 15,
+    "dmg": 27,
     "rate": 0.5,
     "speed": 340,
     "pierce": 999,
@@ -299,10 +299,10 @@
      "core": 1,
      "k": 0.3,
      "fl": 4.5,
-     "max": 40,
-     "hr": 12
+     "max": 80,
+     "hr": 20
     },
-    "desc": "A .50 rail rifle on a harness. RMB = the scope, the wheel zooms. The round tears through every foe in its line, and the air it drags rips apart and throws aside whatever stands near it."
+    "desc": "A .50 rail rifle on a harness. RMB = the scope, the wheel zooms. The round flies dead straight until it meets the ground and tears through everything within a metre of its line. The air it drags throws aside whatever stands a little further off."
    }
   ]
  },

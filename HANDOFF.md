@@ -2606,6 +2606,20 @@ Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch
 - The zoom and, for the first notches, the wheel's picture stand left of the crosshair (`KsScope.draw_tag`).
 - **Test** (real mouse): `tests/scope_test.gd -- --only=long,sniper,fifty,auto,tower,keep,bow [--shots=DIR]`, about a minute; the parts run side by side.
 
+## The Siegebreaker's round (Dec 31, 2026, thread "Stop Siegebreaker bullets from bouncing")
+Noah: "bullets from the siegebreaker bounce. dont let this happen"; "everything within about a meter of the bullet in any direction get effected ... tear apart anything until it hits the ground"; "a mark on the ground
+that is indicative of its power".
+- **Why it bounced**: shots with pierce >= 50 are levelled out by the foe they strike and skim over the ground (`Combat.step` / `KsShots.step`, V6.2 batch 37, meant for the towers' great bolts, which keep it).
+- **Now**: his rifles' rounds (manual, kind bullet, through everything: the .50 and the Clockwork Sniper, also on the keep) carry `Combat.THROUGH` = 49, which never runs down, so neither rule touches them and no C++ changed.
+  They keep their line and end in the ground. Don't give another gun exactly 49 unless it should do that.
+- **Width**: a shot with `wave` flies with radius `wave.core` (1 m): `hand_sweep` strikes every drawn body that near its line, over, under or beside it, for the whole damage. Beyond that, to 2.6 m, the torn air
+  as before; both end where the round meets the ground. Headshots still need the head itself (`head_hit`); marks and sparks sit on the body (`_graze`).
+- **Power**: damage 15 -> 27, no more 1.6 m splash a hit, torn air at most 80 foes (was 40). `arms_power` one foe / crowd of 20: lv 40 199/2504 -> 302/4084, lv 48 258/3442 -> 533/5492 (runs vary 10-15%).
+- **Mark**: `Ground.rail(x, z, v)`: crater, wide cracks that glow cyan for 3-4 s, a furrow along the flight (longer the flatter the shot), grass gone, spout of dust and clods; about 25 s. Water gets a tall splash, lava a burst of sparks. Never thinned out on the lowest graphics (`"sure"`). A friend in co-op does not see it.
+  Mark sizes lie far apart on purpose: `mark()` renews marks of like size on one spot.
+- **Cost**: worst step of a round through 400 packed foes 5.9 ms (was 3.5), 8.1 when all die (was 6.4), cloud; one round in two seconds.
+- **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
+
 ## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")
 Noah: "add a 5th, that will go last. this one will have 2 more miniguns that go over your shoulders. You should feel like you are melting enemies with this."
 Read as four guns in all: the pair in his hands and two on steel arms over his shoulders. Won at bow line level 40; the older forms can still be picked.

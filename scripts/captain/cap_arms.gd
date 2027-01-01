@@ -516,6 +516,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float, aim := {}) -> void:
 			tracer = ([0.5, 2.4, 3.2] if ST.get("cyber") else [4, 3, 1.6] if ST.get("scope") else [3, 2.2, 1]) if kind == "bullet" else null,
 			trail = "krocket" if ST.get("rocket") else ("fire" if kind == "bomb" else null), fx = { rocketBoom = true } if ST.get("rocket") else {}, st = st }
 		if not RS.splash: shot.splash = float(ST.get("burst", 0.0)) if ST.get("spin") else (float(ST.get("boom", 0.0)) if kind == "arrow" else RANGED_BURST.r)
+		if ST.get("wave"): shot.splash = 0.0   # the .50 strikes all within a metre of its line itself (Combat.fire)
 		if ST.get("boom"): shot.fx = { fireBoom = true }; shot.splash_frac = float(ST.boom_k)
 		elif kind == "stone" or (shot.splash > 0.0 and not ST.get("splash")): shot.fx = { quiet = true }   # a ball, a stone, a spear, a minigun's round: it thins the crowd as before, without a fireball
 		if ST.get("burn") and kind == "arrow": shot.trail = "fire"
