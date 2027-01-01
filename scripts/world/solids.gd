@@ -18,6 +18,7 @@ const BOX := {"house": [2.6, 2.1, 3.8], "hut": [1.9, 1.5, 4.0], "ruinhouse": [2.
 	"wreck": [3.4, 1.3, 3.0], "cart": [1.3, 0.8, 1.0], "jizo": [1.1, 0.3, 1.1], "hayrack": [2.6, 0.5, 1.7], "woodpile": [1.5, 0.6, 1.4]}   # (World.country)
 const ROCK_R := 0.9    # (a boulder without a mesh of its own is a plain round: against World.rock_solids' radius and top)
 const ROCK_H := 0.8
+const NOOK := 0.15     # m: the most he is moved along a nook in one push (further he popped through a gap just too narrow for him)
 const ON_ROCK := 0.5   # of its height: with his feet over this he is up on a boulder, else beside it
 
 var trunks := 0
@@ -108,7 +109,7 @@ func _out(o: Array, p: Vector2, rad: float, y: float) -> Vector2:
 
 ## the push that takes a body (radius rad, feet at y) out of everything it stands in. Where there is no room at all it can be nothing: ask deep()
 func push(x: float, z: float, rad: float, y: float) -> Vector2:
-	var p := Vector2(x, z); var N := near(x, z)
+	var p := Vector2(x, z); var N := near(x, z); var left := NOOK
 	for turn in 4:   # (out of one may be into the next: boulders and trees stand close)
 		var was := p; var hits := 0; var n0 := Vector2.ZERO; var c0 := 0.0; var n1 := Vector2.ZERO; var c1 := 0.0
 		for o in N:
@@ -116,7 +117,7 @@ func push(x: float, z: float, rad: float, y: float) -> Vector2:
 			if q == p: continue
 			hits += 1; n0 = n1; c0 = c1; n1 = (q - p).normalized(); c1 = n1.dot(q); p = q
 		if hits > 1 and n0.dot(p) < c0 - 0.002 and absf(n0.cross(n1)) > 0.05:   # a nook between two: to where both let him stand, else each pushed him a little into the other
-			var at := Vector2(c0 * n1.y - c1 * n0.y, c1 * n0.x - c0 * n1.x) / n0.cross(n1); p += (at - p).limit_length(0.3)
+			var at := Vector2(c0 * n1.y - c1 * n0.y, c1 * n0.x - c0 * n1.x) / n0.cross(n1); var v := (at - p).limit_length(left); p += v; left -= v.length()
 		if hits < 2 and turn == 0 or p.distance_squared_to(was) < 1e-6: break
 	return p - Vector2(x, z)
 

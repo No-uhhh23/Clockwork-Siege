@@ -2085,11 +2085,11 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - Now `KsRockShape` (scripts/world/rock_shape.gd) reads each mesh once: how high its stone is over every point, and the convex outline of what stands 12 cm or more over the land where it
   lies. `KsSolids._stone` adds it to the record (11th to 13th entry); `push`, `top_at`, `cam_back` use it. A rebuilt rock needs no numbers. About 0.1 s of a realm's loading in the cloud.
 - `KsSolids.push` solves a nook between two things (each used to push him a little into the other) and `deep()` says honestly if there is room (push is ~0 where two push against
-  each other): CapMove._open and Loot._past_solids ask it. Closed places: realm 12 has 9 instead of 15, and he vaults out of all.
+  each other): CapMove._open and Loot._past_solids ask it. Closed places: realm 12 has 8 instead of 15, and he vaults out of all.
 - `CapMove.height`: coming in over a boulder's edge below its top he climbs the rest in a few frames (up to 0.7 m in one before).
 - Not changed: shots, grass, foes and troops still use the plain round `World.rock_solids`.
 - Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
-  automaton; now 0.05 m at most.
+  automaton; now 0.06 m at most.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
