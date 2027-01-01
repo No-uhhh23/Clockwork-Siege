@@ -2094,6 +2094,9 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - `KsSolids.push` solves a nook between two things (each used to push him a little into the other) and `deep()` says honestly if there is room (push is ~0 where two push against
   each other): CapMove._open and Loot._past_solids ask it. Closed places: realm 12 has 8 instead of 15, and he vaults out of all.
 - `CapMove.height`: coming in over a boulder's edge below its top he climbs the rest in a few frames (up to 0.7 m in one before).
+- Wedged: an automaton charging between columns closer than it is wide was held 1.5 m inside them for up to 3 s (push was ~0 there). `CapMove` now measures deep() after each step: over 0.25 m for
+  0.2 s and he vaults out (`_free_him(true)`). And no piece of a step is pushed out further than `MOST_OUT` (0.5 m): a dodge from such a place threw the automaton 5 to 8 m in one frame.
+  Random keys among the stones (`rock_attack.gd` in the project files, port/gate): held inside 2 times in 480 runs, before 20 in 320.
 - Not changed: shots, grass, foes and troops still use the plain round `World.rock_solids`.
 - Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
   automaton; now 0.06 m at most.

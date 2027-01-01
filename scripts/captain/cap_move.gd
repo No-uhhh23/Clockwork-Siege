@@ -15,6 +15,7 @@ const TOWER_HALF := {"A": 2.15, "B": 2.05, "C": 2.08}   # V6.2 TART.half: half t
 const PAD_R := 2.82
 const STEP_UP := 0.65     # the ledge he walks up without a jump
 const SOFT_EDGE := 14.0   # m before the end of the country over which it slows him
+const MOST_OUT := 0.5     # m: a piece cannot take him further into a thing than this, so no more than this out of it (a dodge wedged among columns threw an automaton 5 to 8 m)
 const STEEP := 0.6        # the steepest bank a long step follows, up or down (rise over run)
 const SHOVE := 11.0       # m/s: how fast something he is deep inside of moves him out
 
@@ -70,11 +71,19 @@ func step(dt: float) -> void:
 	_p = Vector2(C.x, C.z); _p_t = C.sim_t
 	if (C.inp.move == Vector2.ZERO and C.mode != "move") or C.air or _p.distance_to(_anchor) > 0.25: _anchor = _p; _held = minf(_held + dt, 0.0)
 	elif C.act == null: _held += dt
+	_wedge = _wedge + dt if _stone_in() > 0.25 else 0.0
+	if _wedge > WEDGED and (C.act == null or C.act.kind != "iaiDash"): _wedge = -0.5; _free_him(true)   # (a charge between two columns closer than he is wide)
 	if _held > HELD: _held = -1.5; _free_him()   # (and not asked again for a while: he may just be leaning on a house)
 
 # trees, boulders and houses here and there stand in a ring with no way through (31 such pockets in 12 realms), and a dash or a blow can put him inside
 const HELD := 0.6        # s of pushing in vain before he looks whether there is a way out at all
+const WEDGED := 0.2      # s this deep between things that push him into each other
 const POCKET := 110       # cells of 0.3 m: a free place smaller than this (10 m2) with no way out is a pocket
+
+var _wedge := 0.0
+func _stone_in() -> float:
+	var W: Node = C._n("World"); var S = W.get("solids") if W else null
+	return S.deep(C.x, C.z, rad(), C.y) if S != null else 0.0
 
 func _open(p: Vector2, foot: float) -> bool:
 	var W: Node = C._n("World"); var S = W.get("solids") if W else null
@@ -96,14 +105,14 @@ func _pocket(p: Vector2, foot: float) -> Dictionary:
 			if seen.size() > POCKET: return {}
 	return seen
 
-## he is shut in: he vaults out, the way he is pushing if there is a place, else the nearest
-func _free_him() -> void:
+## he is shut in (or wedged fast): he vaults out, the way he is pushing if there is a place, else the nearest
+func _free_him(wedged := false) -> void:
 	var p := Vector2(C.x, C.z); var foot: float = C.y
 	_tw.clear()
 	for t in C.towers():
 		var at := Vector2(float(C.ev(t, "x")), float(C.ev(t, "z")))
 		if C.ev(t, "form", true) and at.distance_to(p) < 24.0: _tw.append(at)
-	if p.length() < 14.0 or _pocket(p, foot).is_empty(): return
+	if p.length() < 14.0 or not wedged and _pocket(p, foot).is_empty(): return
 	var wish: float = C.cam_yaw + atan2(C.inp.move.x, C.inp.move.y) if C.inp.move != Vector2.ZERO else C.yaw
 	for i in 34:
 		var r := 1.2 + i * 0.3
@@ -151,6 +160,7 @@ func _push(v: Vector2, dt: float) -> void:
 	var l := v.length()
 	if l < 1e-5: return
 	if _soft and l > SHOVE * dt: v *= SHOVE * dt / l
+	elif l > MOST_OUT: v *= MOST_OUT / l
 	C.x += v.x; C.z += v.y
 
 ## how often he went beyond the banners in this battle: twice he is told, then he knows
