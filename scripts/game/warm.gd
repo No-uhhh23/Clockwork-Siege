@@ -167,6 +167,13 @@ func _draw_dragon(ps: PackedScene) -> void:
 	var g: Node3D = ps.instantiate(); cam.add_child(g); g.scale = Vector3.ONE * 0.004; g.position = Vector3(0, -0.4, -4.0)
 	_shown.append(g); _shown_n = DRAW_FRAMES
 
+## a boss that comes this wave
+func _draw_boss(id: String) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or DisplayServer.get_name() == "headless": return
+	var n: Node3D = Bosses.tiny(id)
+	if n: cam.add_child(n); n.scale = Vector3.ONE * 0.004; n.position = Vector3(0, -0.4, -4.0); _shown.append(n); _shown_n = DRAW_FRAMES
+
 ## the storm of a titan's entrance (TitanFilm), drawn with no strength
 func _draw_storm() -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -287,7 +294,7 @@ func wave(wd: Variant) -> void:
 	var big := {}
 	if wd.get("boss") is String: big[wd.boss] = true
 	if wd.get("giants") is Array: for g in wd.giants: if g is Dictionary: big[str(g.get("id", "kagebo"))] = true
-	for id: String in big: model("bosses", id, func(): Enemies._kind(id))
+	for id: String in big: model("bosses", id, func(): _draw_boss(id))
 	for id: String in big: _shot(id)
 	_draw_t = 1.5
 

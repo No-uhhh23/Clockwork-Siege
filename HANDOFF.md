@@ -2527,12 +2527,16 @@ Noah: leave a level after beating it, move on to the next map, come back and con
 ## Titans' entrances (Jan 1, 2027, thread "Make titan bosses cinematic and terrifying")
 Noah, Dec 31: "each titan level boss needs a different intro. currently they just appear. They should roar in their own individual way and then climb up over a hill ...
 cinimatic and horrifying ... bigger, more detailed, scarier, and difficult to defeat." Jan 1, on the list of all: "They are good for now. Do the work that I specified for each of them".
-- **The film** (`scripts/bosses/titan_film.gd`, child of FoeIntro, 9.6 s, a click skips it): 2.5 s of an empty ridge with its roar and far steps, 3.6 s of climbing (each has its own
+- **The film** (`scripts/bosses/titan_film.gd`, child of FoeIntro, 9.6 s; "Click to skip" shows from 2 s on: before that a click or Space does nothing, a press within 0.5 s of another neither (he may be swinging his sword); Esc always): 2.5 s of an empty ridge with its roar and far steps, 3.6 s of climbing (each has its own
   heaves, tilt and breath in table `T`), a cut to its face for the roar and its name. The fight holds still; the crowd and other bosses are hidden meanwhile. Every real boss
   gets it each time; two at once come one after the other. It needs Settings' close-ups on (so the Developer's World and co-op play without; there the roar sounds at once).
 - **The ridge** is looked for in slices of 1.5 ms a frame before it starts (`scouted`): near the boss's road, land that hides it, open sky behind, no tree, house or banner in the
   way. At the end the boss walks on from that ridge. Camera: `Cam.film`, called last in `Cam._late`. Storm: `shaders/fx/titan_dread.gdshader` (things that burn keep their light), warmed by KsWarm.
 - **Roars**: `tools/sfx/sounds_foes.py` builds `roar_<id>` for all 15, plus `titanDread` and `titanStep`. Used at the entrance, at each phase, in rage.
+- **Looks** (all 15, `tools/models/mobs/<id>.js`): new faces (maws with fire behind crooked teeth, heavy brows, tusks, glowing wounds) and trophies of old battles (skulls, stuck spears, torn banners,
+  cages, chains) from new helpers in `tools/models/kit.js`: `skullet, stuck, gash, gibbet`. 75k to 125k triangles, with 3 to 9 LODs; the numbers the game reads (`<id>.json`) did not change. In the close-up
+  `side`, `low`, `near` in table `T` place the eye (try others with `titan_film_shots.gd -- --side= --low= --near=`).
+- **No merged boss mesh any more**: `Enemies._kind` of a boss is empty (Bosses draws them); KsWarm draws the boss of the next wave once, tiny (`Bosses.tiny`), which took a 22 to 46 ms frame out of the break before it.
 - **Real titans on waves 13, 28 and 43** (`Waves.titans_of`, `titan_scale`) in place of ordinary foes blown up; never the realm's own boss of a near wave.
 - **Size and strength** (`data/giant.json`): full 1.0 (was 0.8), engines x1.15 to 1.3, `tough` by realm (damage they take x0.9 to 0.56; toughness, not life, because blows grow
   with life), shares and `hpK` up. At rage its roar stops towers within 16 m for 2.5 s. A giant below `full` is a shade: no seal. Measured with danger_play (realm 6 wave 43: fought 27 to 52 s instead of 8).

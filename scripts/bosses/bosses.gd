@@ -144,6 +144,29 @@ func _model(id: String) -> Node3D:
 	if not _meta.has(id): _meta[id] = KsData.model_meta("bosses", id).get("parts", {})
 	return ps.instantiate() as Node3D
 
+## how tall its model is (scale 1)
+func top_of(id: String) -> float:
+	var m := _model(id); var top := 0.0
+	if m == null: return 10.0
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		var x := mi.transform; var p := mi.get_parent()
+		while p is Node3D: x = (p as Node3D).transform * x; p = p.get_parent()
+		top = maxf(top, (x * mi.mesh.get_aabb()).end.y)
+	m.free()
+	return top
+
+## itself, for KsWarm to draw once and tiny: body and parts in the materials _make_inst gives them
+func tiny(id: String) -> Node3D:
+	var m := _model(id)
+	if m == null: return null
+	var g: Variant = Enemies.defs.get(id, {}).get("g")
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		if mi.name != "body": mi.material_override = _part_mat(g is Dictionary and g.get("ownGlow", false)); continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true
+		mm.mesh = mi.mesh; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY)
+		var b := MultiMeshInstance3D.new(); b.multimesh = mm; b.material_override = _part_mat(false); m.add_child(b); mi.visible = false
+	return m
+
 func clear() -> void:
 	for b in inst.values(): b.root.queue_free()
 	inst.clear()
