@@ -124,7 +124,7 @@ func mark(kind: String, x: float, z: float, size: float, o := {}) -> void:
 	if B and B.get("attract") and randf() < 0.5: return
 	if _wet(x, z, 0.1): return   # nothing burns on water
 	var key := _tier()
-	if key == "lite" and randf() < 0.35: return
+	if key == "lite" and not o.get("sure", false) and randf() < 0.35: return
 	if mm == null or cap != int(C.GMARK.cap.get(key, 240)): build()
 	var now := _now()
 	var i := qi
@@ -242,16 +242,19 @@ func shot(p: Variant, x: float, z: float) -> void:
 func rail(x: float, z: float, v: Vector3) -> void:
 	var y := _gy(x, z); var F := _fx(); var d := v.normalized(); var hl := maxf(1e-3, Vector2(d.x, d.z).length()); var ux := d.x / hl; var uz := d.z / hl
 	if _wet(x, z):
-		splash(x, z, 1.6); spray(x, y, z, 1.6, 10)
-		for i in 3: ripple(x, y + 0.05, z, 0.4, 5.0 + i * 1.5, 1.0 + i * 0.25, [0.6, 0.8, 0.95], 0.5, i * 0.12)
+		splash(x, z, 1.6); var wk: int = _world().wet_k(x, z); y = _world().water_at(x, z)   # 2 = lava, 3 = ice (chips, no water to throw up)
+		if wk == 3: return
+		if wk != 2: spray(x, y, z, 1.6, 10)
+		elif F: F.sparks(x, y + 0.2, z, 22, 10, [4, 1.4, 0.3], 0.8, 0.11, 1.0)
+		for i in 3: ripple(x, y + 0.05, z, 0.4, 5.0 + i * 1.5, 1.0 + i * 0.25, [4, 1.1, 0.25] if wk == 2 else [0.6, 0.8, 0.95], 0.5, i * 0.12)
 		return
 	var hot := [0.5, 1.9, 2.9]; var skid := clampf(hl * hl, 0.0, 1.0)   # a steep shot digs, a flat one ploughs
 	var len_ := 3.0 + 5.0 * skid
-	if hl > 0.35: mark("line", x - ux * len_ * 0.36, z - uz * len_ * 0.36, 2.2, {"rot": atan2(uz, ux), "asp": len_ / 2.2, "life": 22, "tint": GTINT.earth, "glow": hot, "hot": 2.6})
+	if hl > 0.35: mark("line", x - ux * len_ * 0.36, z - uz * len_ * 0.36, 2.2, {"rot": atan2(uz, ux), "asp": len_ / 2.2, "sure": true, "life": 22, "tint": GTINT.earth, "glow": hot, "hot": 2.6})
 	# (their sizes lie so far apart that mark() does not take one for an older one of the same spot: it renews those)
-	mark("crater", x, z, 8.6, {"life": 26, "tint": GTINT.char, "glow": hot, "hot": 3.2})
-	mark("crack", x + ux * 0.4, z + uz * 0.4, 11.0, {"life": 24, "tint": GTINT.char})
-	mark("lava", x + ux * 0.2, z + uz * 0.2, 4.5, {"life": 24, "tint": GTINT.char, "glow": hot, "hot": 4.5})
+	mark("crater", x, z, 8.6, {"sure": true, "life": 26, "tint": GTINT.char, "glow": hot, "hot": 3.2})
+	mark("crack", x + ux * 0.4, z + uz * 0.4, 11.0, {"sure": true, "life": 24, "tint": GTINT.char})
+	mark("lava", x + ux * 0.2, z + uz * 0.2, 4.5, {"sure": true, "life": 24, "tint": GTINT.char, "glow": hot, "hot": 4.5})
 	burn(x, z, 3.0, 0.9, 0.0)   # the grass is blown off the crater and singed along the furrow
 	if hl > 0.35: for i in 5: burn(x - ux * len_ * 0.17 * i, z - uz * len_ * 0.17 * i, 1.0, 0.6, 0.0)
 	KsHitFx.sound("hitEarthBig", x, z, true, 1.0)

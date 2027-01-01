@@ -2603,7 +2603,7 @@ that is indicative of its power".
 - **Width**: a shot with `wave` flies with radius `wave.core` (1 m): `hand_sweep` strikes every drawn body that near its line, over, under or beside it, for the whole damage. Beyond that, to 2.6 m, the torn air
   as before; both end where the round meets the ground. Headshots still need the head itself (`head_hit`); marks and sparks sit on the body (`_graze`).
 - **Power**: damage 15 -> 27, no more 1.6 m splash a hit, torn air at most 80 foes (was 40). `arms_power` one foe / crowd of 20: lv 40 199/2504 -> 302/4084, lv 48 258/3442 -> 533/5492 (runs vary 10-15%).
-- **Mark**: `Ground.rail(x, z, v)`: crater, wide cracks that glow cyan for 3-4 s, a furrow along the flight (longer the flatter the shot), grass gone, spout of dust and clods; about 25 s. Water gets a tall splash.
+- **Mark**: `Ground.rail(x, z, v)`: crater, wide cracks that glow cyan for 3-4 s, a furrow along the flight (longer the flatter the shot), grass gone, spout of dust and clods; about 25 s. Water gets a tall splash, lava a burst of sparks. Never thinned out on the lowest graphics (`"sure"`). A friend in co-op does not see it.
   Mark sizes lie far apart on purpose: `mark()` renews marks of like size on one spot.
 - **Cost**: worst step of a round through 400 packed foes 5.9 ms (was 3.5), 8.1 when all die (was 6.4), cloud; one round in two seconds.
 - **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
