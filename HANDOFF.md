@@ -615,6 +615,10 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
 ## The dash slash (Dec 30, Noah: "looks outdated ... a lot higher quality looking and wider")
+- **Flat (Jan 1, 2027, Noah: "curved and flat against the ground, not up and curved like a rainbow. It should glide across the ground").** The crescent lies half a metre over
+  the field, bow forward, horns swept back (`SAG` 0.82 of half its width), its sheet deep (up to ~6 m) so it reads from the low play camera; 9 x 4 points of the field's height bend
+  it over hills, and a third part of the mesh lights the grass under it. Heaven Splitters' two cross by `skew` (one horn ahead), not by tilting; `front_of` cuts by whichever is ahead.
+  Never stand it up again. `slash_film.gd -- --hill=up|down|side` films it on slopes.
 - Hold and let go with the Wind Edge or later: `CapArms.swing_slash` throws a `CapSlash` (scripts/captain/cap_slash.gd, shaders/fx/cap_slash.gdshader), no longer
   a Combat shot with the flat white model. It flies, cuts and is drawn in one place, so what is seen is what is hit. Jade, gold, blue, crimson by form; Heaven Splitters throw two, crossed.
 - Tip to tip 8.4 m at level 10, 13.2 m at 40 (was 3.4 and 8.9; foes more than ~1.5 m off its middle were never even looked for). Same damage a foe and same reach;
@@ -2094,6 +2098,9 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - `KsSolids.push` solves a nook between two things (each used to push him a little into the other) and `deep()` says honestly if there is room (push is ~0 where two push against
   each other): CapMove._open and Loot._past_solids ask it. Closed places: realm 12 has 8 instead of 15, and he vaults out of all.
 - `CapMove.height`: coming in over a boulder's edge below its top he climbs the rest in a few frames (up to 0.7 m in one before).
+- Wedged: an automaton charging between columns closer than it is wide was held 1.5 m inside them for up to 3 s (push was ~0 there). `CapMove` now measures deep() after each step: over 0.25 m for
+  0.2 s and he vaults out (`_free_him(true)`). And no piece of a step is pushed out further than `MOST_OUT` (0.5 m): a dodge from such a place threw the automaton 5 to 8 m in one frame.
+  Random keys among the stones (`rock_attack.gd` in the project files, port/gate): held inside 2 times in 480 runs, before 20 in 320.
 - Not changed: shots, grass, foes and troops still use the plain round `World.rock_solids`.
 - Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
   automaton; now 0.06 m at most.
@@ -2307,6 +2314,14 @@ Pictures: project files port/world2/menus/.
 - **Plants** (`tools/world/flora.gd`, `leaf_tex.py`): the leaf atlas is now 4 x 3 cells (1024 x 768; a cell is 1/4 x 1/3; `meadow.gd` and both shaders know it). `_flower` = one per realm.
   Plants lower than his knee no longer thin out into dots (`see`).
 - **Sky** (`ks_sky`): the high layer lies on a lower dome (nothing rushes out of one point) and curves; the heaped clouds take their light from a blurred copy; fire realms light their smoke from below.
+- **Clouds redone** (Jan 1, 2027; Noah: "these need work", the high layer was one 1024 px tile magnified ~15 times at 4K, so it blurred into blotches). Both kinds of cloud are now pictures of
+  real blocks of cloud, grown from billows, lit from several sides and looked at once, offline: `cloud_bank.png` (round the horizon, `tools/world/cloud_bank_tex.py`) and `cloud_deck.png` (overhead, seen
+  from below, `cloud_deck_tex.py`), both under a minute each. RG = how much brighter with the sun to the right / high (bank) or right / down in the picture (deck), B = light from any side, A = cloud; the shader adds the realm's
+  sun to that. `cloud_wisps.png` (`cloud_wisps_tex.py`) is ice drawn out by the wind, above both. `clouds.png` is now only noise (edges, weather, moon, stars, chimney smoke).
+  These three are imported **VRAM uncompressed** (mode 3): BC7 showed as 4x4 blocks on the clouds at 4K, and lossless took 200 ms to unpack at a battle's start (now ~14 ms). 50 MB of video memory.
+  Per realm: `World.SKY` (size, how much stays clear, softness, wisps). Distance mixes in the bare sky (`far`), never what lies behind, or the clouds overhead show through those on the horizon.
+  Look at every sky in a minute: `tests/sky_shot.gd -- --maps=0,1,2,3,4,10 --views=up,ahead,over,sun` (`--cost` times it). Cost: fewer texture reads a pixel than before; 1/4 of the old time in the cloud's software renderer (which
+  reads BC7 slowly, so less on a real card). Not timed on the RTX 3060 Ti.
 - **Ruined walls** (`scenery.gd wall`): random bites, crumbling edges, clay core and bamboo lattice above the plaster.
 - **CapShadow**: a faint pool plus a dark spot under each foot that fades as it lifts.
 - **Realm pictures**: `realm_N.webp` 960 wide (cards), `view_N.webp` 1920 wide (loading card, lossy import). Reshoot after land or sky changes: `visual_tour.gd -- --views=castle --size=1920x1080`.
@@ -2663,6 +2678,20 @@ Read as four guns in all: the pair in his hands and two on steel arms over his s
 - Co-op version (`KsCoop.PROTO`) was 8 with this, 9 since the friend's automatons (below).
 - Tests: `quad_shot.gd` (pictures), `quad_horde.gd` (cost, kills), `quad_save_test.gd` (saves, unlock, swaps, friend, Weapons screen), captain_test 13c (every gun fires,
   hip and aimed), aim_test bow4 (real mouse, x1/x2/x3: all hits, 98-101% of the rate).
+
+## The Dragon Launchers, sculpted and engraved (Jan 1, 2027, thread "Make the Dragon Launchers look incredible")
+Noah: "i love the way these look currently ... put shiny dragon skin in place of the black (keep it super metalic and high detailed) ... tiny engravings on the metal, just go all out".
+- Same outline, sizes, muzzles and animation as V6.2's; everything else is new: real overlapping scales (blued steel turning crimson and gold at the edges), three dragon heads as the
+  muzzle's jaws, swept spines in gold sockets, a gold frame with a key fret, gold clouds in the red lacquer, a scaled rocket drum, silk-wrapped grip, a turbine in the bell.
+- Built by `tools/models/dragon_launchers.gd` (4 s): writes `weapons/dragon_{body,drum,rocket}.res` and hangs them in `fpv/w_rocket.scn` and `weapons/r_sling_4.scn`. The left gun is the
+  right one mirrored. Never re-export those two scenes from V6.2. Body 128k triangles with lighter stages for afar.
+- Look: `shaders/ks_dragon.gdshader` (its own vertex layout, see its head) + `assets/fx/dragon_engrave.png` (`tools/models/dragon_tex.py`: eight bands that tile along u). Scales mirror a
+  hard bright window of their own (`glint`), gold a workshop (`studio`); cuts finer than a pixel lie flat, or they sparkle. Judge colours in the real game: the test scene is far darker.
+- `Warm._draw_dragon` compiles the shader when the launchers are his or his next form. Pictures, cost, compile count: `tests/dragon_shot.gd`. Cloud cost at 960x540, software drawing: the
+  guns are 8% of the picture (2.5% before); not timed on the RTX 3060 Ti. 
+- **The hornets' nest on his back** is built by the same script (`pack()`, `weapons/dragon_pack.res`, hung in `tpa/rocket.scn`): scaled pods with claws and seven tubes each, a furnace with
+  a turbine in a red and gold shell, silk straps laid clear of his shirt. 60k triangles with lighter stages. His little missiles now leave the tubes' mouths (`CapGunFx._cell`; they used to
+  start inside the shell). Third-person picture with and without weapon and nest: no difference beyond noise (`dragon_shot.gd --only=cost3`, cloud).
 
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's

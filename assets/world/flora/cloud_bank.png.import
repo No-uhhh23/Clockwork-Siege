@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0w7ro4c45rdo"
-path.bptc="res://.godot/imported/cloud_bank.png-9510b2e9b89063df3456ea1ed837149a.bptc.ctex"
+path="res://.godot/imported/cloud_bank.png-9510b2e9b89063df3456ea1ed837149a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/world/flora/cloud_bank.png"
-dest_files=["res://.godot/imported/cloud_bank.png-9510b2e9b89063df3456ea1ed837149a.bptc.ctex"]
+dest_files=["res://.godot/imported/cloud_bank.png-9510b2e9b89063df3456ea1ed837149a.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=3
 compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
