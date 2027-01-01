@@ -120,7 +120,7 @@ func step(dt: float, B: Node) -> void:
 	var far := absf(to - hour)
 	if hour < 0.0 or _fresh > 0.0 or far > 12.5: _fresh -= dt; _pace = 0.0; show(to); return
 	if is_equal_approx(hour, to): _pace = 0.0; return
-	_pace = maxf(_pace, clampf(far / 4.5, PACE, 2.4))
+	_pace = maxf(_pace, clampf(far / 4.5, PACE, 2.4)) if B.state != "victory" else PACE   # (the last light is still there when the people run out to him: KsTriumph)
 	show(move_toward(hour, to, minf(dt, 0.05) * minf(_pace, 0.12 + far * 0.9)))
 
 func again() -> void:

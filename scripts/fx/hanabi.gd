@@ -16,13 +16,17 @@ var _lights: Array = []
 static var _mesh: ArrayMesh
 
 func _ready() -> void:
-	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/fx/hanabi.gdshader")
 	for i in SHELLS:
-		var mi := MeshInstance3D.new(); mi.mesh = star_mesh(); mi.material_override = m; mi.visible = false
-		mi.custom_aabb = AABB(Vector3(-60, -60, -60), Vector3(120, 140, 120)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi); _pool.append({"mi": mi, "on": false})
+		var mi := shell_node(); add_child(mi); _pool.append({"mi": mi, "on": false})
 	for i in 2:
 		var l := OmniLight3D.new(); l.omni_range = 95.0; l.omni_attenuation = 0.7; l.light_energy = 0.0; l.shadow_enabled = false; l.visible = false; add_child(l); _lights.append(l)
+
+static var _mat: ShaderMaterial
+static func shell_node() -> MeshInstance3D:
+	if _mat == null: _mat = ShaderMaterial.new(); _mat.shader = preload("res://shaders/fx/hanabi.gdshader")
+	var mi := MeshInstance3D.new(); mi.mesh = star_mesh(); mi.material_override = _mat; mi.visible = false
+	mi.custom_aabb = AABB(Vector3(-60, -60, -60), Vector3(120, 140, 120)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 static func star_mesh() -> ArrayMesh:
 	if _mesh: return _mesh

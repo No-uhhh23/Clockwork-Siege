@@ -1678,6 +1678,19 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### A won realm is celebrated (Jan 1, 2027)
+After the last boss the screen used to go straight to numbers. Now a dozen seconds belong to him first (`scripts/game/triumph.gd`, `Game.triumph`): against the last light the people of
+the castle and the clockwork lamb run to him with lanterns, night falls (`World.day`), he raises his weapon, and fireworks open over the castle. The results come over it at 12.5 s, or at
+once with any key or click from 0.7 s on; it goes on behind them until he moves on.
+- Only a picture: battle, save and rewards were settled at `Battle.victory()`. It stops by itself as soon as the battle is another, or is no longer won. His soldiers step aside for the
+  picture (`_troops`; time stands still) and stand at their posts again after it. `Captain.staged` is the hook: while it is valid, the captain does nothing but that.
+- `stand()` finds the place: near the last boss's gate, no tower, ruin or water near him, the eye, or the line between (0.4 to 9 ms, once). In co-op the host sends it with "victory", the
+  guest stands 1.15 m beside him; both see the same picture.
+- `scripts/fx/hanabi.gd` + `shaders/fx/hanabi.gdshader`: 12 shells at most, 190 stars each in one mesh, worked out on the graphics card. In Vulkan `PROJECTION_MATRIX[1][1]` is NEGATIVE: abs() it for
+  sizes in pixels. Drawn once before the last wave (`KsWarm._draw_fest`). Sounds hanabiUp / hanabiBoom: `tools/sfx/sounds_fest.py`, all synthesis.
+- Tests: `tests/triumph_test.gd` (--fixed-fps 60), `tests/coop_towers_test.gd`; film `tests/triumph_film.gd -- --map=0 --stage=20 --weapon=axe --only=heisha`, sheet `tests/hanabi_shot.gd`.
+  A test that waits for the results after a victory: `Game.triumph.finish()`. Open: never timed on a real card; nobody has heard the sounds.
+
 ### The day goes by (Jan 1, 2027)
 Every wave of a realm was fought in the same light. Now a battle is a day: morning at wave 1, the realm's own light (data/regions.json, unchanged to the last digit) from
 wave 13 to 29, gold towards 41, and a blood-red dusk at wave 50, the sun standing low behind the very gate the last boss comes through (`Waves.boss_gate`). Waves past the

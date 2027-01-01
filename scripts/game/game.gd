@@ -614,7 +614,7 @@ func _on_end(won: bool, info: Variant) -> void:
 		if state != "battle" or B.nth != mine: return   # (he may be in another battle by now)
 		_leave_controls()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		if won and not triumph.begin(func(): Nb.do("UI", "victory", [d])): Nb.do("UI", "victory", [d])
+		if won and not triumph.begin(func(): Nb.do("UI", "victory", [d]), d.get("stand")): Nb.do("UI", "victory", [d])
 		elif not won: Nb.do("UI", "defeat", [d]))
 
 # ================================================================================================= towers (V6.2 Battle bits)
