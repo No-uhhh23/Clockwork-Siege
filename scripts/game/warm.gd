@@ -328,6 +328,7 @@ func battle(mi: int) -> void:
 	for k in Combat._mm: Combat._mesh_for(k)
 	Nb.do("Loot", "warm")
 	HeartBoss.geo(); HeartBoss.mat()
+	if ids.size() and DisplayServer.get_name() != "headless": UI.preview.get_tex("enemies", str(ids.keys()[0]), func(_t): pass)   # the cards' picture room has a view of its own: its shaders too, not at the first new foe
 	for f in ["heisha", "onmyo", "yagura"]: _form(f)
 	for t in Towers.list: tower(t)
 	castle()

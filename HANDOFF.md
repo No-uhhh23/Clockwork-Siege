@@ -1893,7 +1893,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
 - **Frac pieces are baked**: `assets/fx/frac/` (115 files, 20 MB) by `scripts/render/frac_bake.gd`. Cutting a kind at wave start cost 15-53 ms
   of main thread each (vertex loops + a GPU read-back). **Re-run the bake after re-exporting an enemy / boss model or changing FRAC.pieces /
   loK / gutsAt**; a missing file is cut live as before. A dead boss's pieces are merged on a worker; Frac frees the boss's root a few frames later.
-- **KsWarm** (`scripts/game/warm.gd`, Game.warm): behind the battle's load it builds the realm's foe kinds, shots and pickups and draws one tiny
+- **KsWarm** (`scripts/game/warm.gd`, Game.warm): behind the battle's load it builds the realm's foe kinds, shots and pickups and draws one tiny It also has the cards' picture room (`UI.preview`, a viewport of its own) draw one foe, or the first NEW FOE card compiled two shaders in the fight.
   copy per shader + vertex format (`_draw_new`), so shaders compile there: before, 12 pipelines compiled on the wave-start and
   first-foe frames (the 1.8 s freeze on Noah's RTX 3060 Ti fits this; not yet re-measured there). Then on loader threads: all sounds, a tower's next forms / vows, the next castle
   stage, the next wave's kinds. A new MultiMesh system: add its node to `DRAW_FROM`.
