@@ -12,27 +12,28 @@ const DREAD := preload("res://shaders/fx/titan_dread.gdshader")
 
 ## top = the height of the model (m at scale 1), wide = its half width; face = [height, forward] of what it looks with; glow = the light behind it (linear);
 ## steps = heaves up the far side (when 0..1, how far 0..1); tilt = how it leans back while it climbs; back = how far behind the ridge it starts (x top);
-## blow = the gesture of the last roar (its own attack, Bosses.g_pose); fx = what it breathes out; side, low = where the eye stands in the close-up (x its distance), near = how close, lamp = the light on it there (dark iron much, pale bone little)
+## blow = the gesture of the last roar (its own attack, Bosses.g_pose); fx = what it breathes out; side, low = where the eye stands in the close-up (x its distance), cry = s from the start of its roar to its full force, rear = how far it goes up on its hind feet before the roar, near = how close, lamp = the light on it there (dark iron much, pale bone little)
 const T := {
-	"kagebo": {"lamp": 15.0, "top": 27.4, "wide": 4.5, "face": [22.4, 2.6], "glow": [0.75, 0.10, 0.05], "steps": [[0.0, 0.34, 0.30], [0.42, 0.62, 0.58], [0.74, 1.0, 1.0]], "tilt": 0.0, "blow": {"side": "AB", "wind": 0.9, "slam": 0.22}, "fx": "ash"},
-	"gasha": {"lamp": 4.0, "top": 19.7, "wide": 9.0, "face": [16.4, 8.6], "glow": [0.05, 0.62, 0.42], "steps": [[0.0, 0.3, 0.22], [0.4, 0.66, 0.6], [0.76, 1.0, 1.0]], "tilt": -0.5, "blow": {"style": "scream", "wind": 0.7}, "fx": "souls"},
-	"daidara": {"lamp": 18.0, "top": 24.2, "wide": 9.0, "face": [18.6, 9.5], "glow": [0.85, 0.42, 0.08], "steps": [[0.0, 0.42, 0.42], [0.62, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "neck", "wind": 0.8}, "fx": "ember"},
-	"kikkosha": {"lamp": 26.0, "top": 12.0, "wide": 7.0, "face": [3.6, 7.6], "glow": [0.9, 0.34, 0.07], "steps": [[0.0, 0.2, 0.38], [0.28, 0.46, 0.68], [0.56, 0.78, 1.25], [0.82, 0.92, 1.0]], "tilt": -0.45, "blow": {"style": "buck", "wind": 0.6}, "fx": "steam"},
-	"nio": {"lamp": 6.0, "top": 27.8, "wide": 9.0, "face": [24.0, 4.0], "glow": [0.08, 0.75, 0.8], "steps": [[0.0, 0.5, 0.4], [0.58, 0.76, 0.7], [0.82, 1.0, 1.0]], "tilt": -0.12, "blow": {"style": "stamp", "wind": 0.8}, "fx": "venom"},
-	"raijin": {"lamp": 8.0, "top": 24.0, "wide": 8.5, "face": [18.6, 3.0], "glow": [0.25, 0.42, 1.0], "steps": [[0.0, 0.3, 0.3], [0.4, 0.62, 0.62], [0.72, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "bolt", "wind": 0.9}, "fx": "storm"},
-	"kagutsu": {"lamp": 12.0, "top": 24.3, "wide": 8.0, "face": [19.0, 4.4], "glow": [1.0, 0.36, 0.04], "steps": [[0.0, 0.24, 0.22], [0.34, 0.56, 0.5], [0.66, 0.84, 0.78], [0.9, 1.0, 1.0]], "tilt": -0.06, "blow": {"style": "pour", "wind": 0.8}, "fx": "fire"},
-	"mannendokei": {"lamp": 7.0, "side": 0.14, "low": -0.1, "near": 0.78, "top": 13.6, "wide": 5.0, "face": [5.8, 4.4], "glow": [0.8, 0.5, 0.1], "steps": [[0.0, 0.18, 0.25], [0.28, 0.44, 0.5], [0.54, 0.7, 0.76], [0.8, 0.96, 1.0]], "tilt": -0.1, "blow": {"style": "toll", "wind": 0.7}, "fx": "toll"},
-	"karasu": {"lamp": 22.0, "side": -0.42, "top": 25.5, "wide": 15.0, "face": [20.0, 3.4], "glow": [0.85, 0.07, 0.2], "steps": [[0.0, 0.3, 0.45], [0.36, 0.6, 0.85], [0.66, 0.82, 1.35], [0.84, 1.0, 1.0]], "tilt": -0.1, "blow": {"style": "feathers", "wind": 0.7}, "fx": "feathers"},
-	"ushioni": {"lamp": 6.0, "top": 18.6, "wide": 13.0, "face": [11.0, 11.5], "glow": [0.55, 0.8, 0.07], "steps": [[0.0, 0.16, 0.3], [0.4, 0.52, 0.55], [0.66, 0.9, 1.0]], "tilt": -0.5, "blow": {"style": "venom", "wind": 0.7}, "fx": "venom"},
-	"mukuro": {"lamp": 11.0, "top": 26.3, "wide": 7.0, "face": [20.0, 2.6], "glow": [0.08, 0.3, 0.95], "steps": [[0.0, 0.3, 0.33], [0.36, 0.64, 0.66], [0.7, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "cleave", "wind": 1.0}, "fx": "ghost"},
-	"kunikuzushi": {"lamp": 16.0, "top": 11.7, "wide": 6.5, "face": [5.4, 7.0], "glow": [1.0, 0.4, 0.06], "steps": [[0.0, 0.66, 1.1], [0.72, 0.84, 1.0]], "tilt": -0.55, "blow": {"style": "rev", "wind": 0.6}, "fx": "fire"},
-	"ozaru": {"lamp": 13.0, "top": 23.7, "wide": 9.0, "face": [6.4, 8.4], "glow": [0.85, 0.28, 0.08], "steps": [[0.0, 0.34, 0.42], [0.56, 0.68, 0.74], [0.76, 0.92, 1.0]], "tilt": -0.35, "blow": {"style": "throw", "wind": 0.9}, "fx": "ember"},
-	"wanyudo": {"lamp": 14.0, "top": 22.1, "wide": 5.0, "face": [8.6, 3.4], "glow": [1.0, 0.34, 0.03], "steps": [[0.0, 0.5, 0.42], [0.56, 0.78, 1.45], [0.78, 0.9, 1.0]], "tilt": 0.0, "blow": {"style": "burst", "wind": 0.8}, "fx": "fire", "turn": -1.25},
-	"tekkosen": {"lamp": 22.0, "top": 22.7, "wide": 8.0, "face": [13.0, 6.5], "glow": [0.95, 0.32, 0.05], "steps": [[0.0, 0.2, 0.25], [0.28, 0.46, 0.5], [0.54, 0.72, 0.75], [0.8, 0.98, 1.0]], "tilt": -0.05, "blow": {"style": "gun", "wind": 0.9}, "fx": "fire"},
+	"kagebo": {"cry": 0.40, "lamp": 15.0, "top": 27.4, "wide": 4.5, "face": [22.4, 2.6], "glow": [0.75, 0.10, 0.05], "steps": [[0.0, 0.34, 0.30], [0.42, 0.62, 0.58], [0.74, 1.0, 1.0]], "tilt": 0.0, "blow": {"side": "AB", "wind": 0.9, "slam": 0.22}, "fx": "ash"},
+	"gasha": {"cry": 1.05, "lamp": 4.0, "top": 19.7, "wide": 9.0, "face": [16.4, 8.6], "glow": [0.05, 0.62, 0.42], "steps": [[0.0, 0.3, 0.22], [0.4, 0.66, 0.6], [0.76, 1.0, 1.0]], "tilt": -0.5, "blow": {"style": "scream", "wind": 0.7}, "fx": "souls"},
+	"daidara": {"cry": 1.35, "lamp": 18.0, "top": 24.2, "wide": 9.0, "face": [18.6, 9.5], "glow": [0.85, 0.42, 0.08], "steps": [[0.0, 0.42, 0.42], [0.62, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "neck", "wind": 0.8}, "fx": "ember"},
+	"kikkosha": {"rear": 0.30, "cry": 0.95, "lamp": 26.0, "top": 12.0, "wide": 7.0, "face": [3.6, 7.6], "glow": [0.9, 0.34, 0.07], "steps": [[0.0, 0.2, 0.38], [0.28, 0.46, 0.68], [0.56, 0.78, 1.25], [0.82, 0.92, 1.0]], "tilt": -0.45, "blow": {"style": "buck", "wind": 0.6}, "fx": "steam"},
+	"nio": {"cry": 1.20, "lamp": 6.0, "top": 27.8, "wide": 9.0, "face": [24.0, 4.0], "glow": [0.08, 0.75, 0.8], "steps": [[0.0, 0.5, 0.4], [0.58, 0.76, 0.7], [0.82, 1.0, 1.0]], "tilt": -0.12, "blow": {"style": "stamp", "wind": 0.8}, "fx": "venom"},
+	"raijin": {"cry": 1.50, "lamp": 8.0, "top": 24.0, "wide": 8.5, "face": [18.6, 3.0], "glow": [0.25, 0.42, 1.0], "steps": [[0.0, 0.3, 0.3], [0.4, 0.62, 0.62], [0.72, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "bolt", "wind": 0.9}, "fx": "storm"},
+	"kagutsu": {"cry": 0.90, "lamp": 12.0, "top": 24.3, "wide": 8.0, "face": [19.0, 4.4], "glow": [1.0, 0.36, 0.04], "steps": [[0.0, 0.24, 0.22], [0.34, 0.56, 0.5], [0.66, 0.84, 0.78], [0.9, 1.0, 1.0]], "tilt": -0.06, "blow": {"style": "pour", "wind": 0.8}, "fx": "fire"},
+	"mannendokei": {"rear": 0.14, "cry": 0.20, "lamp": 7.0, "side": 0.14, "low": -0.1, "near": 0.78, "top": 13.6, "wide": 5.0, "face": [5.8, 4.4], "glow": [0.8, 0.5, 0.1], "steps": [[0.0, 0.18, 0.25], [0.28, 0.44, 0.5], [0.54, 0.7, 0.76], [0.8, 0.96, 1.0]], "tilt": -0.1, "blow": {"style": "toll", "wind": 0.7}, "fx": "toll"},
+	"karasu": {"cry": 1.35, "lamp": 22.0, "side": -0.42, "top": 25.5, "wide": 15.0, "face": [20.0, 3.4], "glow": [0.85, 0.07, 0.2], "steps": [[0.0, 0.3, 0.45], [0.36, 0.6, 0.85], [0.66, 0.82, 1.35], [0.84, 1.0, 1.0]], "tilt": -0.1, "blow": {"style": "feathers", "wind": 0.7}, "fx": "feathers"},
+	"ushioni": {"cry": 0.45, "lamp": 6.0, "top": 18.6, "wide": 13.0, "face": [11.0, 11.5], "glow": [0.55, 0.8, 0.07], "steps": [[0.0, 0.16, 0.3], [0.4, 0.52, 0.55], [0.66, 0.9, 1.0]], "tilt": -0.5, "blow": {"style": "venom", "wind": 0.7}, "fx": "venom"},
+	"mukuro": {"cry": 0.85, "lamp": 11.0, "top": 26.3, "wide": 7.0, "face": [20.0, 2.6], "glow": [0.08, 0.3, 0.95], "steps": [[0.0, 0.3, 0.33], [0.36, 0.64, 0.66], [0.7, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "cleave", "wind": 1.0}, "fx": "ghost"},
+	"kunikuzushi": {"rear": 0.26, "cry": 0.80, "lamp": 16.0, "top": 11.7, "wide": 6.5, "face": [5.4, 7.0], "glow": [1.0, 0.4, 0.06], "steps": [[0.0, 0.66, 1.1], [0.72, 0.84, 1.0]], "tilt": -0.55, "blow": {"style": "rev", "wind": 0.6}, "fx": "fire"},
+	"ozaru": {"cry": 1.05, "lamp": 13.0, "top": 23.7, "wide": 9.0, "face": [6.4, 8.4], "glow": [0.85, 0.28, 0.08], "steps": [[0.0, 0.34, 0.42], [0.56, 0.68, 0.74], [0.76, 0.92, 1.0]], "tilt": -0.35, "blow": {"style": "throw", "wind": 0.9}, "fx": "ember"},
+	"wanyudo": {"cry": 0.30, "lamp": 14.0, "top": 22.1, "wide": 5.0, "face": [8.6, 3.4], "glow": [1.0, 0.34, 0.03], "steps": [[0.0, 0.5, 0.42], [0.56, 0.78, 1.45], [0.78, 0.9, 1.0]], "tilt": 0.0, "blow": {"style": "burst", "wind": 0.8}, "fx": "fire", "turn": -1.25},
+	"tekkosen": {"rear": 0.10, "cry": 0.80, "lamp": 22.0, "top": 22.7, "wide": 8.0, "face": [13.0, 6.5], "glow": [0.95, 0.32, 0.05], "steps": [[0.0, 0.2, 0.25], [0.28, 0.46, 0.5], [0.54, 0.72, 0.75], [0.8, 0.98, 1.0]], "tilt": -0.05, "blow": {"style": "gun", "wind": 0.9}, "fx": "fire"},
 }
 const HILL := 2.5       # s of empty ridge
 const CLIMB := 3.6      # s of climbing
 const ROAR := 3.5       # s with its face
+const HIT := 1.15      # s into that, its roar at full force
 const DUR := HILL + CLIMB + ROAR
 
 var boss: Variant = null     # the foe filmed now
@@ -160,6 +161,7 @@ func start(e: Foe) -> void:
 	Cam.film = view
 	Bosses.film = self
 	KsU.sfx("titanDread", {"possessed": true})
+	Music.duck(0.0, DUR - 0.6, 0.14)   # the music holds its breath
 
 ## the lamp shines on the titan alone, not on the grass behind it
 const LAMP_LAYER := 1 << 17
@@ -180,7 +182,7 @@ func finish() -> void:
 	if is_instance_valid(_fade):
 		var f := _fade; f.color.a = 1.0
 		var tw := f.create_tween(); tw.tween_property(f, "color:a", 0.0, 0.45); tw.tween_callback(f.queue_free)
-	Cam.film = Callable(); Bosses.film = null; boss = null; W = null
+	Music.unduck(); Cam.film = Callable(); Bosses.film = null; boss = null; W = null
 	if e.alive:
 		e.dist = _walk0
 		if spot.has("s"): e.s = maxf(e.s, minf(spot.s, float(e.path.ext_s) - 4.0))   # where he was seen to come over
@@ -197,7 +199,7 @@ func step(dt: float) -> void:
 	_mat.set_shader_parameter("k", clampf(t / 0.35, 0.0, 1.0))
 	# 1. it is heard before it is seen
 	if _once("call", 0.55):
-		_voice(0.8); Cam.shake(0.35)
+		_voice(0.55); Cam.shake(0.35)
 	if t > 0.6 and t < HILL: _rumble(dt, 0.5 + 0.5 * sin(t * 5.0))
 	# 2. up the far side
 	var c := clampf((t - HILL) / CLIMB, 0.0, 1.0)
@@ -211,14 +213,16 @@ func step(dt: float) -> void:
 	e.dist += maxf(0.0, _up - _last_up) * H * 0.9
 	if e.id == "wanyudo": _roll += dt * (3.0 if t < HILL + CLIMB * 0.9 else 1.2)
 	# 3. face to face
-	var bl: Dictionary = d.blow; var t_hit: float = tr + 1.15
+	var bl: Dictionary = d.blow; var t_hit: float = tr + HIT
 	if t >= t_hit - bl.wind:
 		if W == null:
 			W = {"t": 0.0, "wind": bl.wind, "strike": 1.5 if bl.get("style", "") in ["scream", "pour", "feathers", "stamp"] else 0.5, "rec": 0.9, "style": bl.get("style", ""), "yaw": e.yaw,
 				"side": bl.get("side", "A"), "slam": bl.get("slam", 0.3), "kind": "x"}
 		W.t += dt
+	if _once("cry", t_hit - float(d.cry)): _voice(1.9)   # (what leads up to it, a rattle or a breath, is heard before the cut)
 	if _once("roar", t_hit - 0.1):
-		_voice(1.0); Cam.shake(1.1); _flash = 1.0
+		Cam.shake(1.1); _flash = 1.0
+		if d.has("rear"): _tread(1.0, H)
 	if t > t_hit - 0.1 and t < t_hit + 1.5: Cam.shake(0.22)
 	_breathe(dt, t > t_hit - 0.1 and t < t_hit + 1.5)
 	_mat.set_shader_parameter("hot_from", float(spot.D) * 0.6 if t < tr else 0.0)
@@ -248,7 +252,7 @@ func _rumble(dt: float, k: float) -> void:
 
 func _tread(k: float, H: float) -> void:
 	Cam.shake(0.45 + 0.4 * k)
-	KsU.sfx("titanStep", {"possessed": true})
+	KsU.sfx("titanStep", {"possessed": true, "gainK": 0.45 + 0.35 * k})
 	var w: float = d.wide * boss.scale
 	KsU.fx(&"with_pri", [func():
 		for i in 7:
@@ -289,8 +293,12 @@ func place(root: Node3D) -> void:
 	root.position = Vector3(g.x, y, g.z)
 	var c := clampf(_up, 0.0, 1.0)
 	root.rotation = Vector3(float(d.tilt) * sin(PI * minf(1.0, c * 1.15)) * (1.0 if c < 0.87 else 1.0 - (c - 0.87) / 0.13), atan2(spot.dir.x, spot.dir.y) + float(d.get("turn", 0.0)) * (1.0 if t > HILL + CLIMB else 0.35), 0.0)
-	if t < HILL: root.visible = false
-	else: root.visible = true
+	var v := t - (HILL + CLIMB + HIT)   # the engines, which have no neck to throw back: up on their hind feet, down with the roar, and shaking with it
+	if d.has("rear") and v > -0.85:
+		var up := smoothstep(-0.85, -0.2, v) * (1.0 - smoothstep(-0.12, 0.06, v))
+		root.rotation.x -= d.rear * up; root.position.y += d.rear * up * d.wide * e.scale * 0.45
+		if v > 0.06 and v < 1.6: root.rotation.x += sin(t * 46.0) * 0.011 * (1.6 - v); root.rotation.z += sin(t * 39.0) * 0.008 * (1.6 - v)
+	root.visible = t >= HILL
 
 func face() -> Vector3:
 	var e: Foe = boss; var f := Vector3(spot.dir.x, 0, spot.dir.y)
