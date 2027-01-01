@@ -334,21 +334,28 @@ func show_spot(o: Dictionary) -> void:
 		var f := _clear_arc(o, a, spin); a = f[0]; spin = f[1]; cy = f[2]
 	show = {"t": {"x": o.x, "y": o.y, "z": o.z}, "k": show.k if show != null else 0.0, "dir": 1, "a": a, "spot": o.has("secs") and not (yard and Vector2(c.x - o.x, c.z - o.z).length() < 12.0),   # (within the courtyard he may glide)
 		"r": o.r, "cy": cy, "ly": o.ly, "fov": o.get("fov", 42.0), "spin": spin, "center": o.get("center", false), "in_s": o.get("in_s", 0.9), "form": true}
-	if show.spot and _through(c, Vector3(o.x + sin(a) * o.r, cy, o.z + cos(a) * o.r)): show.k = 1.0   # (a cut: a glide would go through the castle)
+	if show.spot:
+		for f: float in [0.0, 0.5, 1.0]:   # (it circles while the eye is on its way)
+			var b: float = a + spin * show.in_s * f
+			if _through(c, Vector3(o.x + sin(b) * o.r, cy, o.z + cos(b) * o.r)): show.k = 1.0; break   # (a cut: a glide would go through the castle)
 
 ## the start nearest to a, the turn and the eye's height that keep the view on o free for all of o.secs: [a, spin, cy]
 func _clear_arc(o: Dictionary, a: float, spin: float) -> Array:
-	var best := [a, spin, o.cy]; var least := INF
+	const N := 72   # the circle is looked at every 5 degrees: at a few angles only, the eye went through what stood between them
+	var best := [a, spin, o.cy]; var least := INF; var seen := {}
 	for k: float in [1.0, 0.5, 0.2]:
+		var J := maxi(1, ceili(absf(spin) * k * o.secs * N / TAU))
 		for i in 24:
-			var b := a + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 24.0
-			for sg: float in [1.0, -1.0]:
+			var n0 := (i + 1) / 2 * (1 if i % 2 else -1) * N / 24
+			for sg: int in [1, -1]:
 				var bad := 0.0; var up: float = o.cy
-				for j in 6:
-					var h := _spot_hidden(o, b + spin * sg * k * o.secs * j / 5.0)
-					bad += h.x; up = maxf(up, h.y)
+				for j in J + 1:
+					var n := posmod(n0 + j * sg * (1 if spin >= 0.0 else -1), N)
+					if not seen.has(n): seen[n] = _spot_hidden(o, a + n * TAU / N)
+					var h: Vector2 = seen[n]
+					bad += h.x / J; up = maxf(up, h.y)
 					if bad >= least: break
-				if bad < least: least = bad; best = [b, spin * sg * k, up]
+				if bad < least: least = bad; best = [a + n0 * TAU / N, spin * sg * k, up]
 				if bad <= 0.0: return best
 	return best
 
@@ -370,15 +377,22 @@ func _spot_hidden(o: Dictionary, a: float) -> Vector2:
 		for i in range(1, 6):
 			var q := p + d * r * i / 5.0
 			if World.height(q.x, q.y) > lerpf(o.ly, up, i / 5.0) - 0.3: bad += 1.0; break
-		if World.get("solids") != null and World.solids.cam_back(p.x, o.ly, p.y, d.x, d.y, r, (up - o.ly) / r) < r: bad += 1.0
+		if World.get("solids") != null:
+			var q := p + d * r; var eye: float = maxf(up, World.height(q.x, q.y) + 2.5)   # (_show_step keeps it this high over the land)
+			if World.solids.cam_back(p.x, o.ly, p.y, d.x, d.y, r, (eye - o.ly) / r) < r: bad += 1.0
+			if World.solids.deep(q.x, q.y, 0.3, eye) > 0.0: bad += 3.0   # (something before the foe is bad, to look from inside a house is worse)
 	return Vector2(bad, up)
 
-## does the straight way from a to b lead through the castle?
+## does the straight way from a to b lead through the castle, a tower, a house or a boulder? (a glide would show them from inside)
 func _through(a: Vector3, b: Vector3) -> bool:
 	var p := Vector2(a.x, a.z); var d := Vector2(b.x, b.z) - p; var l := d.length()
 	if l < 0.5: return false
 	var k := clampf(-p.dot(d) / (l * l), 0.0, 1.0)
-	return (p + d * k).length() < Castle.wall_r() + 0.5 and lerpf(a.y, b.y, k) < float(Castle.y) + float(Castle.top)
+	if (p + d * k).length() < Castle.wall_r() + 0.5 and lerpf(a.y, b.y, k) < float(Castle.y) + float(Castle.top): return true
+	for t in Towers.list:
+		var q := Vector2(t.x, t.z); var g := clampf((q - p).dot(d) / (l * l), 0.0, 1.0)
+		if (p + d * g).distance_to(q) < 2.6 and lerpf(a.y, b.y, g) < t.y + 7.0: return true
+	return World.get("solids") != null and World.solids.cam_back(a.x, a.y, a.z, d.x / l, d.y / l, l, (b.y - a.y) / l) < l - 0.01
 
 func end_show() -> void:
 	if show != null: show.dir = -1

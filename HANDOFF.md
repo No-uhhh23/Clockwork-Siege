@@ -1678,6 +1678,19 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### A won realm is celebrated (Jan 1, 2027)
+After the last boss the screen used to go straight to numbers. Now a dozen seconds belong to him first (`scripts/game/triumph.gd`, `Game.triumph`): against the last light the people of
+the castle and the clockwork lamb run to him with lanterns, night falls (`World.day`), he raises his weapon, and fireworks open over the castle. The results come over it at 12.5 s, or at
+once with any key or click from 0.7 s on; it goes on behind them until he moves on.
+- Only a picture: battle, save and rewards were settled at `Battle.victory()`. It stops by itself as soon as the battle is another, or is no longer won. His soldiers step aside for the
+  picture (`_troops`; time stands still) and stand at their posts again after it. `Captain.staged` is the hook: while it is valid, the captain does nothing but that.
+- `stand()` finds the place: near the last boss's gate, no tower, ruin or water near him, the eye, or the line between (0.4 to 9 ms, once). In co-op the host sends it with "victory", the
+  guest stands 1.15 m beside him; both see the same picture.
+- `scripts/fx/hanabi.gd` + `shaders/fx/hanabi.gdshader`: 12 shells at most, 190 stars each in one mesh, worked out on the graphics card. In Vulkan `PROJECTION_MATRIX[1][1]` is NEGATIVE: abs() it for
+  sizes in pixels. Drawn once before the last wave (`KsWarm._draw_fest`). Sounds hanabiUp / hanabiBoom: `tools/sfx/sounds_fest.py`, all synthesis.
+- Tests: `tests/triumph_test.gd` (--fixed-fps 60), `tests/coop_towers_test.gd`; film `tests/triumph_film.gd -- --map=0 --stage=20 --weapon=axe --only=heisha`, sheet `tests/hanabi_shot.gd`.
+  A test that waits for the results after a victory: `Game.triumph.finish()`. Open: never timed on a real card; nobody has heard the sounds.
+
 ### The day goes by (Jan 1, 2027)
 Every wave of a realm was fought in the same light. Now a battle is a day: morning at wave 1, the realm's own light (data/regions.json, unchanged to the last digit) from
 wave 13 to 29, gold towards 41, and a blood-red dusk at wave 50, the sun standing low behind the very gate the last boss comes through (`Waves.boss_gate`). Waves past the
@@ -2579,6 +2592,7 @@ cinimatic and horrifying ... bigger, more detailed, scarier, and difficult to de
 - **Roars**: `tools/sfx/sounds_foes.py` builds `roar_<id>` for all 15, plus `titanDread` and `titanStep`. Used at the entrance, at each phase, in rage.
 - **Looks** (all 15, `tools/models/mobs/<id>.js`): new faces (maws with fire behind crooked teeth, heavy brows, tusks, glowing wounds) and trophies of old battles (skulls, stuck spears, torn banners,
   cages, chains) from new helpers in `tools/models/kit.js`: `skullet, stuck, gash, gibbet`. 75k to 125k triangles, with 3 to 9 LODs; the numbers the game reads (`<id>.json`) did not change. In the close-up
+  a lamp (`lamp` in `T`: dark iron much, pale bone little; on its own light layer, so it shines on the titan alone) and an outline in the storm's colour (`edge` in the shader) show its shape;
   `side`, `low`, `near` in table `T` place the eye (try others with `titan_film_shots.gd -- --side= --low= --near=`).
 - **No merged boss mesh any more**: `Enemies._kind` of a boss is empty (Bosses draws them); KsWarm draws the boss of the next wave once, tiny (`Bosses.tiny`), which took a 22 to 46 ms frame out of the break before it.
 - **Real titans on waves 13, 28 and 43** (`Waves.titans_of`, `titan_scale`) in place of ordinary foes blown up; never the realm's own boss of a near wave.
@@ -2648,6 +2662,11 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - The Forge keeps one speed at x1, x2 and x3 (Dec 30): its spark, sparks and hammer run on real time (`delta / Engine.time_scale`, tweens with
   `set_ignore_time_scale`); the battle's speed is untouched. Any other timed mini-game must do the same. `tests/forge_speed_test.gd`.
 - Trebuchets, mortars and turrets on the castle wall stood between the eye and the captain beside the castle: `Castle._clear_view` leaves only their shadow while they are in the way. New tall pieces on the wall need `set_meta("tall", true)` (`tests/wall_view_test.gd`).
+- **Close-ups looked from inside houses, and a found weapon rose inside boulders**: "weapon found" put the find 2.2 m before him whatever stood there. `FoeIntro.find_way` takes the nearest way with free
+  ground (stones, houses, towers, the castle's wall and ring) and he turns to it. `Cam._clear_arc` now looks every 5 degrees round the circle (six angles let houses slip through), counts an eye inside
+  a house as worse than something in between, and a close-up cuts instead of gliding through a tower, house or boulder (`_through`). Not out of water or lava either.
+  While he is in the castle a find waits (`FoeIntro._in_castle`) and rises when he steps out; calls he the next wave from inside, it is his without the scene.
+  Test: `tests/find_place_test.gd` (finds, the castle, and foes behind houses).
 - **The bar at the top slid away under fire**: every blow on the castle started a new shake from where the last one had just put the bar, so a hard siege walked it up to 550 px
   right, under the buttons, gold and wave hidden. `Hud._shake` moves the offsets about the pinned place, one shake at a time (`tests/hud_shake_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).

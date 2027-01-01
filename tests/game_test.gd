@@ -114,6 +114,7 @@ func _init() -> void:
 	# ---- victory -> results -> title
 	B.victory()
 	await create_timer(2.0).timeout
+	check(G.triumph.on and not G.triumph.shown and UI.mode != "result", "the people run out to him first (scripts/game/triumph.gd)"); G.triumph.finish()
 	check(UI.mode == "result", "the victory screen shows (UI mode %s)" % UI.mode)
 	check(not C.ctl, "control released for the results")
 	G.to_title(true)

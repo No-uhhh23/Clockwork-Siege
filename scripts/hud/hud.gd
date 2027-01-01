@@ -650,6 +650,7 @@ func _shake(c: Control) -> void:
 	var put := func(d: float) -> void: c.offset_left = x + d; c.offset_right = x + d
 	var at := 0.0
 	for d in [6.0, -6.0, 6.0, -6.0, 0.0]: tw.tween_method(put, at, d, 0.04); at = d
+	tw.tween_interval(0.4)   # (and a rest, or a long siege would never let it stand still)
 
 ## the drum: a ring that runs down to the wave; gold while calling early still pays
 func _update_ready() -> void:
