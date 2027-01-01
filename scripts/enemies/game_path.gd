@@ -57,6 +57,17 @@ func _init(pts: PackedVector2Array = PackedVector2Array(), p_idx := 0) -> void:
 		var l := sqrt(dx * dx + dz * dz)
 		if l == 0.0: l = 1.0
 		tx[i] = dx / l; tz[i] = dz / l
+	_ease(); _ease()
+
+const EASE := 6   # samples (1.5 m) to each side
+## The road's middle may turn on a spot, but those who walk beside it swing round its corner: with the bare direction a boar on the outside
+## covered 4 to 5 m for each one of road, 1.8 m in one step (Jan 1, 2027). At both ends the direction stays what it is.
+func _ease() -> void:
+	var ax := PackedFloat32Array([0.0]); var az := PackedFloat32Array([0.0])   # running sums
+	for i in n: ax.append(ax[i] + tx[i]); az.append(az[i] + tz[i])
+	for i in n:
+		var w := mini(EASE, mini(i, n - 1 - i)); var d := Vector2(ax[i + w + 1] - ax[i - w], az[i + w + 1] - az[i - w])
+		if d.length_squared() > 1e-6: d = d.normalized(); tx[i] = d.x; tz[i] = d.y
 
 ## Centripetal Catmull-Rom through P (V6.2 catmullRom), spacing ~`step` m between output points.
 static func catmull_rom(P: PackedVector2Array, step: float) -> PackedVector2Array:

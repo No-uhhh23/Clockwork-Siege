@@ -1,7 +1,7 @@
 extends SceneTree
 ## The held dash slash (the iai draw) in a real battle, through his own camera, a picture every --every frames:
 ##   xvfb-run -a godot --fixed-fps 60 --rendering-driver vulkan --resolution 1280x720 --script tests/slash_film.gd -- --out=/tmp/sl
-## --form=1..4 (the sword's form), --field=0..11, --foes=N, --every=2, --secs=1.3 (from letting go), --from=frames to skip after it, --back=20 (m to the first foes), --hold=0.8 (s held)
+## --form=1..4 (the sword's form), --field=0..11, --foes=N, --every=2, --secs=1.3 (from letting go), --from=frames to skip after it, --back=20 (m to the first foes), --hold=0.8 (s held), --hill=up|down|side
 @warning_ignore("shadowed_global_identifier") const DT := 1.0 / 60.0
 func _init() -> void:
 	await process_frame
@@ -23,6 +23,13 @@ func _init() -> void:
 	for e in E.list: if f == null or e.s > f.s: f = e
 	var tgt := Vector3(f.x, 0, f.z) if f != null else Vector3(0, 0, 60)
 	var dir := (-Vector3(f.tx, 0, f.tz) if f != null and not is_nan(f.tx) else tgt).normalized(); var at := tgt - dir * float(o.back)
+	if o.has("hill"):   # the steepest climb (--hill=up), fall (down) or side slope (side) within 90 m, no foes in the way
+		var best := -1.0; var H := func(a: Vector2) -> float: return C.ground_y(a.x, a.y)
+		for i in 4000:
+			var q := Vector2.from_angle(randf() * TAU) * randf_range(45.0, 95.0); var v := Vector2.from_angle(randf() * TAU); var n := v.orthogonal()
+			var k: float = (H.call(q + v * 18.0) - H.call(q)) * (1.0 if o.hill == "up" else -1.0) if o.hill != "side" else absf(H.call(q + v * 9.0 + n * 7.0) - H.call(q + v * 9.0 - n * 7.0))
+			if k > best and k < 9.0: best = k; at = Vector3(q.x, 0, q.y); dir = Vector3(v.x, 0, v.y)
+		print("hill %s %.1f m at %s" % [o.hill, best, at])
 	var cam := Camera3D.new(); w.add_child(cam); cam.current = true
 	C.player_input = false; C.set_process(false)
 	C.look_from_gear = false; C.spawn(w, at, 3); C.take_control(cam); C.set_look(6)

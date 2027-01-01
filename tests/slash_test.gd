@@ -37,7 +37,7 @@ func _init() -> void:
 				for i in 6: foes[i].x = at[i].x; foes[i].z = at[i].y; foes[i].y = C.ground_y(at[i].x, at[i].y)
 			put.call()
 			for e in foes: hp.append(e.hp)
-			C.art.fly_slash({ x = C.x + d.x, z = C.z + d.y, dx = d.x, dz = d.y, w = w, range = 14.0, speed = 30.0, form = form, dmg = 1.0, full = 99, shot = _shot(C, d), roll = 0.7, cuts = true })
+			C.art.fly_slash({ x = C.x + d.x, z = C.z + d.y, dx = d.x, dz = d.y, w = w, range = 14.0, speed = 30.0, form = form, dmg = 1.0, full = 99, shot = _shot(C, d), skew = 0.12 if form < 4 else 0.3, pair = form == 4, cuts = true })
 			var near: Array = E.in_radius(at[2].x, at[2].y, w * 1.6)
 			var n := 0
 			while C.art.slashes.size() and n < 1000:
