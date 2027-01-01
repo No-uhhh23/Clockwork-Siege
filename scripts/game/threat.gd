@@ -66,6 +66,7 @@ func _on() -> bool:
 	var B := Nb.node("Battle")
 	if B == null or G == null or not B.active or B.attract: return false
 	if G.get("camera") == null or (G.cine and G.cine.on) or (G.story and G.story.on): return false
+	if Hud.intro and Hud.intro.cur != null: return false   # (a close-up or a titan's entrance is on the screen)
 	if str(Nb.v("UI", "mode", "none")) != "none" or Nb.v("UI", "choice_open", false): return false
 	if str(Nb.v("Cam", "mode", "")) == "fly": return false
 	return Save.settings().get("threat", true) != false

@@ -77,7 +77,11 @@ func _late(dt: float) -> void:
 	update_glide(dt)
 	_base = camera.transform; _base_fov = camera.fov
 	update_show(dt)
+	if film.is_valid(): film.call(camera); Captain.view_away(1.0); Keep.view_away(1.0)
 	apply_shake(dt)
+
+## a titan's entrance (TitanFilm): the whole view is its own, from the first frame to the last
+var film := Callable()
 
 ## A tower's menu or cards are up and time stands still: nobody else moves the camera, so the close-up runs on alone, over the view it
 ## left from (else the lerp would start from its own last frame). Any other close-up waits with the world, as before.

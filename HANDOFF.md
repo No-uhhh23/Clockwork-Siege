@@ -1012,7 +1012,7 @@ Autoloads `Bosses` (scripts/bosses/bosses.gd), `Spill` (spill.gd), `HeartBoss` (
 - **Drawing**: each boss = Node3D (position/yaw/pitch/scale/lean) + body as a one-instance MultiMesh on `Enemies._mat` (custom data
   like Enemies: dist, fx bits with the boss flag 1024 and own-glow 2048, hide) + part pivots from the GLB, placed from the sidecar
   (the GLB pivots carry no translation; the parts' vertices are local to the pivot). Joints (kagebo forearms, gasha fore/jaw,
-  ozaru rock) are reparented at spawn. Titans need nothing here: Enemies draws them as scaled foes (TITAN in Waves).
+  ozaru rock) are reparented at spawn. (Ordinary foes blown up to titans are gone since Jan 1, 2027: see "Titans' entrances".)
 - **Telegraphs**: every V6.2 FX.ring goes through `Bosses._ring()`: FX.ring if an FX autoload has it, else BossMarks (flat
   additive rings, ~free). FX calls use V6.2 names/arg order (`sparks, glow, smoke, steam, explosion, beam, muzzle, fire, crackle,
   disc, chunks, light, dir_sparks`); line FX (`bolt, tracer, streak`) go through `_line()` in V6.2 order (col before width)
@@ -1134,7 +1134,7 @@ goes to the title. No placeholder scene is left.
   (one line added to UI.title) -> a sandbox battle on any realm; the save is deep-copied on entry, Save.dev_on blocks writes, the
   copy goes back on exit. Battle.dev (no waves on their own), endless gold, unbreakable castle/captain, 9 build rights. Panel on
   ` (or the DEV chip): Towers (any form / vow on the nearest plot, +10 reinforce, +1 star, remove, clear, fill every plot, drive
-  it), Foes (x1/5/20, normal / brute / titan, every foe and great engine 22 m in front of you, freeze, kill all, send a wave),
+  it), Foes (x1/5/20, normal / brute, every foe and great engine 22 m in front of you, freeze, kill all, send a wave),
   Captain (looks 1-10, can't fall, next arms line), Castle (stage buttons call `Castle.stage()` / `Castle.set_stage(n)` once the
   Castle port has them), World (switch realm in place, pause / 1-3x, rules, wave +/-5). Buttons go through `dev.act(k, args)`.
   `KsCine` (`scripts/game/cine.gd`, `Game.cine`, V6.2 Cine + BreachCine): letterbox bars (HUD hidden), and the castle's fall:
@@ -2523,6 +2523,20 @@ Noah: leave a level after beating it, move on to the next map, come back and con
 - Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
 - Attacked on real files, Dec 31: `port/gate/kept_attack.gd` (random steps over six files from the two-thirds save; after each one nothing else may have changed) and `endless_attack.gd` (a realm won, left, taken up
   again, then up to wave 203, closed and opened every third wave), both with `-- --real-save --sandbox-home --two=JSON` and a HOME of their own.
+
+## Titans' entrances (Jan 1, 2027, thread "Make titan bosses cinematic and terrifying")
+Noah, Dec 31: "each titan level boss needs a different intro. currently they just appear. They should roar in their own individual way and then climb up over a hill ...
+cinimatic and horrifying ... bigger, more detailed, scarier, and difficult to defeat." Jan 1, on the list of all: "They are good for now. Do the work that I specified for each of them".
+- **The film** (`scripts/bosses/titan_film.gd`, child of FoeIntro, 9.6 s, a click skips it): 2.5 s of an empty ridge with its roar and far steps, 3.6 s of climbing (each has its own
+  heaves, tilt and breath in table `T`), a cut to its face for the roar and its name. The fight holds still; the crowd and other bosses are hidden meanwhile. Every real boss
+  gets it each time; two at once come one after the other. It needs Settings' close-ups on (so the Developer's World and co-op play without; there the roar sounds at once).
+- **The ridge** is looked for in slices of 1.5 ms a frame before it starts (`scouted`): near the boss's road, land that hides it, open sky behind, no tree, house or banner in the
+  way. At the end the boss walks on from that ridge. Camera: `Cam.film`, called last in `Cam._late`. Storm: `shaders/fx/titan_dread.gdshader` (things that burn keep their light), warmed by KsWarm.
+- **Roars**: `tools/sfx/sounds_foes.py` builds `roar_<id>` for all 15, plus `titanDread` and `titanStep`. Used at the entrance, at each phase, in rage.
+- **Real titans on waves 13, 28 and 43** (`Waves.titans_of`, `titan_scale`) in place of ordinary foes blown up; never the realm's own boss of a near wave.
+- **Size and strength** (`data/giant.json`): full 1.0 (was 0.8), engines x1.15 to 1.3, `tough` by realm (damage they take x0.9 to 0.56; toughness, not life, because blows grow
+  with life), shares and `hpK` up. At rage its roar stops towers within 16 m for 2.5 s. A giant below `full` is a shade: no seal. Measured with danger_play (realm 6 wave 43: fought 27 to 52 s instead of 8).
+- Tests: `tests/titan_film_test.gd` (`--part=0..3` side by side), pictures `tests/titan_film_shots.gd`.
 
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
 Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just
