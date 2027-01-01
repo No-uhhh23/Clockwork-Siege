@@ -475,7 +475,8 @@ func open_pause() -> void:
 	var gs := gear_strip(1.45); gs.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(gs)
 	var big := func(t: String, ico: String, cb: Callable, variant := "") -> Button:
 		var b := Kit.btn(t, ico, cb, variant, 22); b.custom_minimum_size.y = 60; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return b
-	v.add_child(big.call("Resume", "m_play", close_pause, "BtnRed"))
+	var top := Kit.hbox(12, [big.call("Resume", "m_play", close_pause, "BtnRed")]); v.add_child(top)
+	if KsPhoto.allowed(): var ph: Button = big.call("Photo", "m_photo", func(): Nb.node("Game").photo.open()); ph.size_flags_horizontal = Control.SIZE_SHRINK_END; ph.custom_minimum_size.x = 170; top.add_child(ph)
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); v.add_child(g)
 	g.add_child(big.call("Gear   [U]", "m_armory", func(): mode = "none"; openInventory()))
 	g.add_child(big.call("Weapons   [I]", "a_katana", func(): mode = "none"; openWeapons()))

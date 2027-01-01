@@ -25,6 +25,7 @@ var speed := 1:
 var paused := false          # V6.2 Game.paused (the tree pause is UI's; this one only holds the sim)
 var bot := KsBot.new()
 var dev: KsDevMode               # V6.2 batch 49 Developer Mode (scripts/game/dev_mode.gd)
+var photo: KsPhoto             # the photo mode (scripts/game/photo.gd)
 var triumph: KsTriumph         # a realm won: the people, the fireworks (scripts/game/triumph.gd)
 var cine: KsCine                 # V6.2 batch 35 cinematics: letterbox + the castle's fall (scripts/game/cine.gd)
 var story: KsStory               # V6.2 StoryCine: the opening story, once (scripts/game/story.gd)
@@ -68,6 +69,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	dev = KsDevMode.new(); dev.name = "DevMode"; add_child(dev)
 	cine = KsCine.new(); cine.name = "Cine"; add_child(cine)
+	photo = KsPhoto.new(); photo.name = "Photo"; add_child(photo)
 	triumph = KsTriumph.new(); triumph.name = "Triumph"; add_child(triumph)
 	story = KsStory.new(); story.name = "Story"; add_child(story)
 	threat = KsThreat.new(); threat.name = "Threat"; add_child(threat)
