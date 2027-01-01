@@ -23,6 +23,7 @@ func _init() -> void:
 			var a := randf() * TAU; var r: float = [K.outer_r() + randf_range(0.5, 6.0), randf_range(25, 80)][i % 2]; var x := sin(a) * r; var z := cos(a) * r
 			if i % 4 == 1 and Ro.size(): var t: Array = Ro.pick_random(); x = t[0] + sin(a) * 3.0; z = t[2] + cos(a) * 3.0
 			if i % 4 == 3: var tw = T.list.pick_random(); x = tw.x + sin(a) * 4.0; z = tw.z + cos(a) * 4.0
+			if T.list.any(func(t): return Vector2(t.x - x, t.z - z).length() < 3.4): continue   # (no warden stands in a tower)
 			var b := a + randf_range(-0.6, 0.6); var far := r + 7.0 if i % 3 else maxf(K.outer_r() + 1.0, r - 7.0)   # he stands near it, outside or towards the castle
 			C.x = sin(b) * far; C.z = cos(b) * far; C.y = C.ground_y(C.x, C.z); C.cam_yaw = b; C.yaw = b; await fr(30)
 			var e: Object = E.spawn("ne", B.paths[0], 30.0, 0.0, {}); e.heart_boss = 2; e.x = x; e.z = z; e.y = W.height(x, z); B.hearts = 2 + i % 2
