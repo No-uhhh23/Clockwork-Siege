@@ -82,12 +82,13 @@ func _late(dt: float) -> void:
 
 ## a titan's entrance (TitanFilm): the whole view is its own, from the first frame to the last
 var film := Callable()
+var photo := false                 # the photo mode has the view (KsPhoto)
 
 ## A tower's menu or cards are up and time stands still: nobody else moves the camera, so the close-up runs on alone, over the view it
 ## left from (else the lerp would start from its own last frame). Any other close-up waits with the world, as before.
 var _base := Transform3D(); var _base_fov := 42.0
 func _late_paused(dt: float) -> void:
-	if not _live() or show == null or not show.get("menu", false) or mode == "fly": return
+	if photo or not _live() or show == null or not show.get("menu", false) or mode == "fly": return
 	_shk = Vector3.ZERO
 	camera.transform = _base; camera.fov = _base_fov
 	update_show(minf(dt / maxf(0.01, Engine.time_scale), 0.05))   # (the clock of the menu, not of the game's speed)
