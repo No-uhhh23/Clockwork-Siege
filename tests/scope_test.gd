@@ -150,5 +150,5 @@ func _init() -> void:
 	for n in ["long", "sniper", "fifty", "auto", "tower", "keep", "bow"]:
 		if K.active: K.exit(); await secs(0.5)
 		KsScope._want.clear(); KsScope._now.clear()   # (he keeps the zoom he chose: each part starts with none)
-		if only.is_empty() or n in only: print(n); done = false; await call("t_" + n); ok(done, "%s ran to its end" % n)   # (a script error stops a part without a word)
+		if only.is_empty() or n in only: print(n); done = false; (P.exit("map") if P.active else null); await call("t_" + n); ok(done, "%s ran to its end" % n)   # (a script error stops a part without a word)
 	print("SCOPE PASS" if fails == 0 else "SCOPE FAIL (%d)" % fails); quit(1 if fails else 0)
