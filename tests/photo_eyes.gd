@@ -46,7 +46,7 @@ func _init() -> void:
 		if seat in ["tower", "sniper"]: P.fake_input = {"rmb": true, "lmb": false}
 		Input.action_press("cap_aim"); await fr(90)
 		var sc: Variant = C.gunfx.scope_layer; var body: bool = C.rig.g.visible; var vm: bool = C.arms.vm != null and C.arms.vm.visible; var scp: bool = sc != null and sc.visible; var fade: float = P.fade
-		await shot.call("%d_%s_1eyes" % [n, seat]); U.open_pause(); await fr(5); X.open(); await fr(3)
+		await shot.call("%d_%s_1eyes" % [n, seat]); U.open_pause(); await fr(5); X.open(); await fr(20); await shot.call("%d_%s_2a_open" % [n, seat])
 		if seat in ["bow", "gun", "longgun", "scope"]: ok(vm and not body, seat + ": he looks through his own eyes"); if seat == "scope": ok(scp, "and through the scope")
 		if seat == "tower" or seat == "sniper": ok(fade > 0.5, seat + ": the tower was see-through")
 		ok(X.on and not (C.arms.vm != null and C.arms.vm.visible) and not (sc != null and sc.visible), seat + ": no hands, no scope in the picture"); if C.mode != "tower" and not K.active: ok(C.rig.g.visible, "his body stands there")

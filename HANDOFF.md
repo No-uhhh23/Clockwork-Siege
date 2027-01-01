@@ -1685,7 +1685,16 @@ saves a PNG to the player's own Pictures folder, in "Clockwork Siege" (else `use
 (nothing dissolves for the captain then). It takes every key itself. Not offered in a match against a friend; in co-op the friend waits as for any menu. Tests: `photo_test.gd`,
 `T=coop_photo_test tools/net/coop_menu.sh DIR`; pictures: `photo_shot.gd -- --map=`. Sound "shutter". Not checked: a real card, the sound by ear, the Pictures folder on Windows.
 - Opened while he looks through his own eyes (sights, scope, automaton, sniper tower, castle): `_stand_back` leaves his hands, the scope and the see-through tower behind and
-  stands his body there with the weapon; close() puts them back. The lens widens to 45 degrees. Check and pictures: `tests/photo_eyes.gd` (`-- --out=DIR --only=scope`).
+  stands his body there with the weapon; close() puts them back. The eye starts a few steps behind him, and the lens widens to 45 degrees. Check and pictures: `tests/photo_eyes.gd` (`-- --out=DIR --only=scope`).
+
+### Weather (scripts/world/weather.gd, `World.wx`)
+Twice in a realm's 50 waves a front rolls in over 16 s and stays four waves (`KsWeather.of_wave`, the same for everyone, so co-op needs no message): rain with far thunder in spring, autumn, jungle and
+ruins, a blizzard in the winter realms, ashfall in the fire realms. Never in waves 24, 25, 37, 38, 49, 50 (their bosses keep a clear sky), nor in battles that are not 50 waves long. For eye and ear
+only: no rule of the battle hangs on it. The drops are one MultiMesh round the camera, moved by `ks_rain.gdshader` on the battle's clock (it stands still in a pause); fewer by quality (`SHARE`).
+The sky and light are still all `daylight.gd`: `gloom` 0..1 closes the cloud deck (`ks_sky` uniform `closed`), greys the palette, thickens the air; `spark` is the lightning (none with Reduce flashes).
+Foes get a faint wet edge from the global `ks_storm` (`WET` in daylight.gd, used in ks_mob): without it they sank into the dark land. Sounds: `thunderFar` (4 takes, tools/sfx/sounds_fest.py), the
+first drops of rain (tools/sfx/rain_bed.py, on the Amb bus): single drops only, while a front closes in, then silence, for Noah wants no hiss and no steady noise under a battle. The shader is warmed behind the load (`warm.gd`). Tests: `weather_test.gd`; `weather_sight.gd -- --maps=2` measures how far foes stand out from
+the land, clear against storm; films: `rain_film.gd -- --map= --storm= --flash=1`. Not checked: a real graphics card, the sounds by ear.
 
 ### Trees are real (scripts/world/felling.gd, `World.fell`)
 Every tree within 96 m of the castle can come down: cut by his blades (`Captain._cut_tree`, two strokes at level 1, one later), blown over by shells, slams and whirls (`Ground.blast`,
@@ -1695,6 +1704,7 @@ they have: `WOOD`. `take()` in KsSolids frees his way. Foes walk round no trees,
 (`tests/fell_cost.gd`), so it is his tool, not a balance change. Ten falling trees add about 15 draw calls. Together: message "tree", the other copy shows the same fall, only the copy
 where it was felled hurts foes; versions without the message let it pass, so PROTO stays. Tests: `fell_test.gd`, `T=coop_trees_test tools/net/coop_menu.sh DIR`; film: `fell_film.gd`
 (`--view=own --how=blade|blow|all --map= --kind=`). New sounds treeCrack, treeFall (tools/sfx/sounds_fest.py). Not checked: a real card, the sounds by ear.
+A crown gives way with one soft bounce as it lands (`GIVE`). Its dark core (ks_flora, what 3) is not drawn on a tree that lies, nor where its leaves are cleared away: both left bare black balls.
 
 ### A won realm is celebrated (Jan 1, 2027)
 After the last boss the screen used to go straight to numbers. Now a dozen seconds belong to him first (`scripts/game/triumph.gd`, `Game.triumph`): against the last light the people of

@@ -83,7 +83,7 @@ static func ambient(region: Dictionary) -> void:
 	# the volcano's shade swallowed the captain and the castle whole: a cool sky fill keeps shapes readable against the red
 	var fill: Vector3 = DARK_FILL if region.get("base", "") == "ash" else Vector3.ZERO
 	RenderingServer.global_shader_parameter_set("ks_hemi_sky", KsU.lin(L.hemiSky) * hk + fill)
-	RenderingServer.global_shader_parameter_set("ks_hemi_gnd", KsU.lin(L.hemiGround) * hk + fill * 0.7)
+	RenderingServer.global_shader_parameter_set("ks_hemi_gnd", KsU.lin(L.hemiGround) * hk + fill * 0.7); RenderingServer.global_shader_parameter_set("ks_storm", Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set("ks_amb_on", 1.0)
 
 static func _sh9(d: Vector3) -> PackedFloat32Array:
