@@ -195,7 +195,7 @@ func update(dt: float) -> void:
 		if not sd.is_equal_approx(_sun_d): _sun_d = sd; alpha.mat.set_shader_parameter("sun_dir", sd)
 	_run_late()
 	budget = minf(900.0, budget + dt * 900.0 * k)   # batch 33
-	if later.size():
+	if later.size() and not _filmed():   # (the captain's late blows wait for the fight)
 		for l in later: l.t -= dt
 		var i := later.size() - 1
 		while i >= 0:
