@@ -1,7 +1,7 @@
 // Clockwork Siege: trees and plants (meshes from tools/world/flora.gd, which lists the vertex layout; leaves from tools/world/leaf_tex.py).
 // Leaf cards turn to the camera and are lit by the roundness of the crown they belong to, let a little sun through, and each one flutters on its own.
 // Leaves close to the camera, or between it and what it looks at (flora_eye: the captain, the tower you are in, the map's centre of view), draw in one
-// by one until they are gone, so a crown opens up instead of turning into a grid of dots; stems still thin out by dither. flora_eye.y < -9000 = off.
+// by one until they are gone (a crown's dark core goes before its leaves do), so a crown opens up instead of turning into a grid of dots; stems still thin out by dither. flora_eye.y < -9000 = off.
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 flora_eye = vec3(0.0, -9999.0, 0.0);
@@ -63,7 +63,8 @@ void fragment() {
 		c = mix(c, c * vec3(1.0, 0.72, 0.62) + vec3(0.09, 0.03, 0.0), smoothstep(0.7, 1.0, t.b) * 0.55);
 		c = mix(c, vec3(dot(c, vec3(0.25, 0.6, 0.15))), 0.4 * dusk) * (1.0 - 0.28 * dusk);
 	} else {
-		float cl = see(v_w, CAMERA_POSITION_WORLD, vec2(0.5, 1.5)) * smoothstep(0.5, 1.6, v_y);   // (what stands lower than his knee is never in the way: no pads and reeds full of dots)
+		float cl = see(v_w, CAMERA_POSITION_WORLD, what == 3.0 ? vec2(1.6, 5.0) : vec2(0.5, 1.5)) * smoothstep(0.5, 1.6, v_y);
+		if (what == 3.0) cl = min(1.0, cl * 2.2);   // (what stands lower than his knee is never in the way: no pads and reeds full of dots)
 		if (cl > 0.01) { float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); if (ign < cl * 0.97) discard; }
 		if (what == 0.0) { float g = texture(bark, UV * vec2(0.5, 1.0)).r; c *= mix(0.8, 1.95, g); }
 	}
