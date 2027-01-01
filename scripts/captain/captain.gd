@@ -544,7 +544,16 @@ func dmg_mul() -> float:
 	if cmd == null: return 1.0
 	var tm: float = float(cmd.call("dmg_mul")) if cmd is Object and cmd.has_method("dmg_mul") else 1.0
 	var ds: float = float(ev(cmd, "dmgScale", ev(cmd, "dmg_scale", 1.0)))
-	return CMD_DMG * tm / maxf(0.01, ds)
+	return CMD_DMG * tm / maxf(0.01, ds) * auto_power()
+## a machine is worth climbing into at any point of the game: it grows with his best weapon line as his own weapons do, and its barracks' upgrades
+## add to that (before, V6.2's fixed numbers: by weapon level 40 his sword did fifteen times what the finest automaton did, and a barracks'
+## upgrades did nothing at all for the ones with blades). Never less than the barracks' own rate gives.
+const AUTO_BUILT := 0.8     # what the barracks' rate (1.1 an upgrade) adds: x (1 + 0.8 ln rate)
+func auto_power() -> float:
+	if pilot == null: return 1.0
+	var r: float = pa.rk()
+	return maxf(r, arms.best_mul() * (1.0 + AUTO_BUILT * maxf(0.0, log(r)))) * float(AUTO_K.get(pilot.arms, 1.0))
+const AUTO_K := { spear = 1.5, odachi = 1.3, nodachi = 1.3, rocket = 1.4, bow = 1.3, shuriken = 1.2, minigun = 1.4, rail = 1.25, spirit = 1.5, fire = 1.25, storm = 1.5 }   # tests/arms_power.gd -- --autos
 ## whose blow it is: the barracks' while he leads (V6.2 strikeSrc)
 func strike_src():
 	return cmd if cmd != null and ev(cmd, "form", true) else src
@@ -1283,7 +1292,7 @@ func start_pilot_move(id: String, aim_yaw = null) -> void:
 	buf = false; combat_t = sim_t; combo_n = 0
 	if M.get("turn"): snd("chargeStart", { possessed = true })
 	CapSnd.swing(self, true)
-	if M.get("turn"): fx(&"steam", [x, y + 3.0, z, 3])
+	if M.get("turn"): pa.vent(3)
 	else: fx(&"ring", [x, y + 0.2, z, 3, [3, 2, 1], 0.35])
 
 func start_cut(player: bool, aim_yaw = null, fin := false, torn := false) -> void:   # torn: out of the hammer's vault (CapHam)
@@ -1437,12 +1446,13 @@ func quake(A, Q: Dictionary, off: float) -> void:
 			if sz != "BOSS" and sz != "XL" and sz != "XXL": e.stagger_t = maxf(e.stagger_t, 0.45)
 			e.flinch = 1.0
 		if not ev(e, "alive", true): on_cut(e))
-	if axe_: fx(&"ring", [cx, gy + 0.15, cz, qr * 0.5, [1.1, 0.85, 0.5], 0.24, 0.8])   # small and gone at once: the axe in the ground is the picture
+	if pilot != null and A != null and A.get("player", false): pa.landed(cx, gy, cz, qr)
+	elif axe_: fx(&"ring", [cx, gy + 0.15, cz, qr * 0.5, [1.1, 0.85, 0.5], 0.24, 0.8])   # small and gone at once: the axe in the ground is the picture
 	else:
 		fx(&"ring", [cx, gy + 0.15, cz, qr, [3, 2.4, 1.4], 0.45, 1.6])
 		fx(&"ring", [cx, gy + 0.2, cz, qr * 0.55, [3.4, 3, 2.4], 0.28])
 	var wet := ground_splash(cx, cz, 1.4)
-	if not wet:
+	if not wet and not (pilot != null and A != null and A.get("player", false)):
 		for i in 14:
 			var a := i / 14.0 * TAU
 			fxa(&"alpha", [cx + cos(a) * qr * 0.45, gy + 0.3, cz + sin(a) * qr * 0.45, cos(a) * 5.0, 1.2, sin(a) * 5.0, 0.9, 0.6, 2.2, [0.62, 0.56, 0.48], 0.45, null, -0.3, 2.5, 0.0, randf() * 6.0, 0.4])
@@ -1575,7 +1585,7 @@ func update_act(dt: float) -> void:
 				if M.has("soft"): yaw += float(M.turn) * (CapMoves.e_io((a1 - M.hitT0) / (M.hitT1 - M.hitT0)) - CapMoves.e_io((a0 - M.hitT0) / (M.hitT1 - M.hitT0)))   # the weight gathers speed
 				else: yaw += float(M.turn) * (a1 - a0) / (M.hitT1 - M.hitT0)
 				if pilot != null:
-					if randf() < 0.5: fx(&"steam", [x, y + 2.5, z, 1])
+					if randf() < 0.5: pa.vent(1)
 				else: vyaw = yaw
 				fx = sin(yaw); fz = cos(yaw)
 			if A.t <= M.strikeEnd + 0.02:
@@ -1591,7 +1601,8 @@ func update_act(dt: float) -> void:
 			if not A.sfx and A.t >= M.hitT0 - CapSnd.SWING_LEAD and not (A.fresh and ctl and inp.atk and A.t < M.a * 0.95):   # (held: it may become the draw)
 				A.sfx = true
 				if A.player: CapSnd.swing(self, bool(M.get("heavy", 0)))
-				else: snd("whoosh", { x = x, z = z, heavy = bool(M.get("heavy", 0)) })
+				if A.player and pilot != null and M.get("heavy", 0) and not M.get("turn", 0.0): pa.vent(2)
+				if not A.player: snd("whoosh", { x = x, z = z, heavy = bool(M.get("heavy", 0)) })
 			if A.t > M.hitT0 - 0.005 and t_prev < M.hitT1:
 				sweep(A, maxf(t_prev, M.hitT0 - 0.005), minf(A.t, M.hitT1))
 			if cmd != null and pilot == null and not A.get("autoHit", false) and A.t >= M.hitT0: A.autoHit = true; automaton_strike(A)
@@ -1683,7 +1694,9 @@ func update_act(dt: float) -> void:
 func sample_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 	var C := CapMoves.CP
 	match A.kind:
-		"cut", "seq", "iaiDash", "iaiZan": return CapMoves.sample(A.M, t, _start, _base, out)
+		"cut", "seq", "iaiDash", "iaiZan":
+			CapMoves.sample(A.M, t, _start, _base, out)
+			return _reach_down(A, t, out) if pilot != null else out
 		"iaiCharge": return out.lerp_from(_start, C.y0 if rig.w.get("pole", false) else (C.kkHold if rig.w.get("twinKat", false) and rig.weaponL else C.iaiHold), CapMoves.e_io(sat(t / 0.16)))
 		"plunge":
 			var k_: String = rig.w.get("kind", "")
@@ -1704,6 +1717,23 @@ func sample_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 			return out.lerp_from(_base, A.pose, CapMoves.e_io(env))
 	return out.copy_from(_base)
 
+## a machine three times a man's height swings over the heads of small foes: through the strike its blade dips to the one it is meant for
+func _reach_down(A: Dictionary, t: float, out: CapPose) -> CapPose:
+	var M: Dictionary = A.M
+	if not M.has("hitT0"): return out
+	var w := minf(CapMoves.e_io(sat((t - M.hitT0 + 0.1) / 0.1)), 1.0 - CapMoves.e_io(sat((t - M.hitT1) / 0.2)))
+	if w <= 0.0: return out
+	var d: Vector3 = out.q * Vector3.UP
+	var flat := Vector2(d.x, d.z).length()
+	if flat < 0.2: return out
+	var l := float(rig.w.get("tip", 1.0)) * S()
+	var e = A.get("tgt")
+	var to := 0.7
+	if e != null and ev(e, "alive", true): to = clampf(float(ev(e, "y", y)) - y + float(ev(ev(e, "def"), "center", 0.6)) * float(ev(e, "scale", 1.0)), 0.5, 6.0)
+	var a := clampf(atan2((out.h.y + d.y * float(rig.w.get("tip", 1.0))) * S() - to, flat * l), 0.0, 0.5) * w * sat((flat - 0.2) / 0.5)
+	if a > 0.001: out.q = Quaternion(d.cross(Vector3.DOWN).normalized(), a) * out.q
+	return out
+
 ## head over heels across the planted hammer and out of it with both boots (CapHam.vault): its head stays where it bit
 func _kick_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 	var Sc := S()
@@ -1721,7 +1751,7 @@ func blade_at(A: Dictionary, t: float, left := false) -> Array:
 	var ex := reach_extra() / S() + 0.06
 	var pq := Q.qL if left else Q.q
 	var ph := Q.free if left else Q.h
-	var b := pq * Vector3(0, float(w.get("base", 0.07)), 0) + ph
+	var b := pq * Vector3(0, minf(float(w.get("base", 0.07)), 0.5 if pilot != null else 9.0), 0) + ph   # (a machine's shaft bowls over whoever got past the point)
 	var tp := pq * Vector3(0, float(w.get("tip", 1.0)) + ex, 0) + ph
 	var c := cos(yaw)
 	var s := sin(yaw)
@@ -1750,6 +1780,8 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 		TL.life = 0.32 + 0.2 * kk + (0.06 if heavy else 0.0); TL.w = (0.05 + 0.032 * kk) * (1.2 if heavy else 1.0)
 		TL.form = clampi(arms.stage_idx("blade"), 0, 4); TL.peel = 0.15 + 0.4 * kk
 		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.form = TL.form; tip_line_l.peel = TL.peel
+	elif pilot != null and A.kind == "cut":
+		TL = tip_line; pa.line(TL, heavy)
 	var axe: bool = A.kind == "cut" and M.has("soft")   # (the axes and the hammer: a broad smear)
 	if axe:
 		n = maxi(n, 10)
@@ -1759,7 +1791,7 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 	if sim_t - _tr_t < 0.07: way.y = _tr_y - y
 	_tr_y = y; _tr_t = sim_t
 	if way.length_squared() > 16.0: way = Vector3.ZERO
-	var y1 := yaw; var round_: bool = axe and M.get("turn", 0.0) != 0.0
+	var y1 := yaw; var round_: bool = (axe or pilot != null) and A.kind == "cut" and M.get("turn", 0.0) != 0.0
 	for i in range(1, n + 1):
 		var t := t0 + (t1 - t0) * i / n
 		if round_: yaw = y1 + _turn_back(M, t, t1)
@@ -1772,6 +1804,7 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 			var bl := blade_at(A, t, true); bl[0] += off; bl[1] += off; trail_l.push(bl[0].lerp(bl[1], k), bl[1], at, sk)
 		if TL:
 			# a cut's line is the stroke itself, one clean arc: not the blade being brought round for it
+			if pilot != null and bt[1].y < ground_y(bt[1].x, bt[1].z) - 0.1: continue   # (a machine's blade goes into the earth: its line ends there)
 			if A.kind != "cut" or t >= M.hitT0 - 0.02:
 				TL.push(_over_ground(bt[1]), at, (bt[0] - bt[1]).normalized(), A.M)
 				if rig.weaponL: var b2 := blade_at(A, t, true); tip_line_l.push(_over_ground(b2[1] + off), at, (b2[0] - b2[1]).normalized(), A.M)
@@ -1786,6 +1819,7 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 ## how far short of t1's his turn still is at time t of a blow that spins him: the path of the blade between two frames runs round with him
 func _turn_back(M: Dictionary, t: float, t1: float) -> float:
 	var w: float = M.hitT1 - M.hitT0
+	if not M.has("soft"): return float(M.turn) * (sat((t - M.hitT0) / w) - sat((t1 - M.hitT0) / w))   # (the automaton's whirl)
 	return float(M.turn) * (CapMoves.e_io(sat((t - M.hitT0) / w)) - CapMoves.e_io(sat((t1 - M.hitT0) / w)))
 
 ## where a long blade dips into the field its line skims over the grass: run into the ground it was cut off short
@@ -1793,7 +1827,7 @@ func _over_ground(p: Vector3) -> Vector3: return Vector3(p.x, maxf(p.y, ground_y
 
 func sweep(A: Dictionary, t0: float, t1: float) -> void:
 	var M: Dictionary = A.M
-	var y1 := yaw; var round_: bool = M.has("soft") and M.get("turn", 0.0) != 0.0
+	var y1 := yaw; var round_: bool = (M.has("soft") or pilot != null) and M.get("turn", 0.0) != 0.0
 	if M.get("multi"):   # a move with several strikes in it may cut the same foe again
 		if not A.has("mult"): A.mult = {}
 		for si in M.multi:
@@ -1814,6 +1848,7 @@ func sweep(A: Dictionary, t0: float, t1: float) -> void:
 			if pt != null: cut_test(A, bt[0], bt[1], pt, side == 1)
 			pt = bt[1]
 
+const IRON_SENT := 8         # how many of the small ones one swing of a machine sends flying out of the field
 var _hit_l := false   # this cut is the left weapon's (the twin axe's share, V6.2 _hitL)
 func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3, left := false) -> void:
 	var c := (b + tp) / 2
@@ -1880,13 +1915,15 @@ func _cut_hit0(A: Dictionary, e, h: Dictionary, tp: Vector3, pp: Vector3) -> voi
 	# the hammer sends foes flying (out from him and along the swing); a blow that would break a small one hits it out of the field
 	var flown := false
 	var fl := []
-	if ML == "hammer" or (mine and M.get("fling")):
+	var iron: bool = pilot != null and A.player and M.get("heavy", 0) and foe_sz(e) in ["XS", "S", "M"]   # a machine's swing bowls the small ones over
+	if ML == "hammer" or (mine and M.get("fling")) or iron:
 		var F: Dictionary = M.get("fling", { d = 3.0, h = 1.2 })
 		var o := Vector2(e.x - x, e.z - z)
 		o = o / (o.length() if o.length() > 0.0 else 1.0)
 		var u := (o + Vector2(mx, mz) / hl * (0.75 if M.get("wide") else 0.15)).normalized()
-		if ML == "hammer" and art._hp(e) <= dmg * maxf(1.0, crit) * 0.9 and art.home_run(e, u.x, u.y, dmg): flown = true
-		else: fl = [u.x, u.y, float(F.d), float(F.h), dmg * 0.3]
+		if iron: A.sent = int(A.get("sent", 0)) + 1
+		if (ML == "hammer" or (iron and A.sent <= IRON_SENT)) and art._hp(e) <= dmg * maxf(1.0, crit) * 0.9 and art.home_run(e, u.x, u.y, dmg): flown = true
+		else: fl = [u.x, u.y, float(F.d), float(F.h), dmg * (0.1 if iron else 0.3)]
 	# batch 47: a blade goes clean through (the plane of the swing); axes often; a hammer sends it flying
 	var rx: float = px - x
 	var ry: float = py - (y + 1.25 * S())
