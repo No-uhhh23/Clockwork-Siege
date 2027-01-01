@@ -35,17 +35,17 @@ const FLORA_SHADER := preload("res://shaders/world/ks_flora.gdshader")
 const ROCK_SHADER := preload("res://shaders/world/ks_rock.gdshader")
 const TOWER_MAT := preload("res://shaders/ks_tower.tres")
 ## the land's colours by region base (ks_land.gdshaderinc): hollows, swells, dry drifts, bare rock; how much of V6.2's paint gives way; style (ks_ground)
-## every realm's weather (shaders/world/ks_sky.gdshader): the high layer's size, how much stays clear, softness, streaks; where in the picture; clouds' lit
+## every realm's weather (shaders/world/ks_sky.gdshader): the clouds overhead: size (smaller = bigger), how much stays clear, softness, wisps above; where in the picture; clouds' lit
 ## and shaded side; veil over the sun; a colour a third of the way up and how much of it; cloud shadows on the land; the heaped clouds' height, how
-## solid, turned how far round; how solid the high layer is
+## solid, turned how far round; how solid the clouds overhead are
 const SKY := {
-	"spring": [0.16, 0.54, 0.34, 0.45, Vector2(0.1, 0.3), "#ffffff", "#8fb0de", 0.0, "#5fa2e6", 0.3, 0.30, Vector3(0.80, 1.0, 0.10), 0.22],
-	"autumn": [0.13, 0.52, 0.36, 0.32, Vector2(0.55, 0.1), "#ffeccb", "#cbb09c", 0.0, "#a9c3cc", 0.75, 0.22, Vector3(0.62, 0.95, 0.42), 0.38],
-	"jungle": [0.13, 0.48, 0.30, 0.6, Vector2(0.7, 0.6), "#fffdf0", "#86aab4", 0.15, "#7fb6b8", 0.4, 0.34, Vector3(1.05, 1.0, 0.75), 0.4],
-	"winter": [0.13, 0.50, 0.36, 0.45, Vector2(0.2, 0.8), "#ffffff", "#a9c4e8", 0.0, "#6ea4e0", 0.3, 0.16, Vector3(0.62, 0.9, 0.0), 0.6],
-	"ruins": [0.10, 0.36, 0.40, 0.12, Vector2(0.4, 0.45), "#e6e1d4", "#7c8594", 0.75, "#8b949e", 0.5, 0.26, Vector3(0.72, 0.85, 0.6), 0.75],
-	"ash": [0.13, 0.40, 0.34, 0.45, Vector2(0.85, 0.2), "#6e5450", "#1c1214", 0.0, "#3a1a1a", 0.6, 0.0, Vector3(0.62, 0.95, 0.3), 0.85],
-	"volcano": [0.15, 0.36, 0.34, 0.35, Vector2(0.3, 0.7), "#7a625c", "#1e1615", 0.0, "#43261f", 0.6, 0.0, Vector3(0.75, 0.95, 0.85), 0.85]}
+	"spring": [0.62, 0.30, 0.30, 0.55, Vector2(0.1, 0.3), "#ffffff", "#8fb0de", 0.0, "#5fa2e6", 0.3, 0.30, Vector3(0.80, 1.0, 0.10), 0.95],
+	"autumn": [0.55, 0.32, 0.34, 0.6, Vector2(0.55, 0.1), "#ffeccb", "#cbb09c", 0.0, "#a9c3cc", 0.75, 0.22, Vector3(0.62, 0.95, 0.42), 0.92],
+	"jungle": [0.50, 0.24, 0.30, 0.45, Vector2(0.7, 0.6), "#fffdf0", "#86aab4", 0.15, "#7fb6b8", 0.4, 0.34, Vector3(1.05, 1.0, 0.75), 0.95],
+	"winter": [0.66, 0.36, 0.32, 0.65, Vector2(0.2, 0.8), "#ffffff", "#a9c4e8", 0.0, "#6ea4e0", 0.3, 0.16, Vector3(0.62, 0.9, 0.0), 0.95],
+	"ruins": [0.46, 0.06, 0.34, 0.5, Vector2(0.4, 0.45), "#e6e1d4", "#7c8594", 0.75, "#8b949e", 0.5, 0.26, Vector3(0.72, 0.85, 0.6), 0.95],
+	"ash": [0.48, 0.14, 0.34, 0.4, Vector2(0.85, 0.2), "#6e5450", "#1c1214", 0.0, "#3a1a1a", 0.6, 0.0, Vector3(0.62, 0.95, 0.3), 0.95],
+	"volcano": [0.52, 0.10, 0.34, 0.4, Vector2(0.3, 0.7), "#7a625c", "#1e1615", 0.0, "#43261f", 0.6, 0.0, Vector3(0.75, 0.95, 0.85), 0.95]}
 ## the mountains: foot, heights, cap, where the cap begins (0..1 of the highest), how ragged, air over everything, more air over the feet
 const PEAKS := {
 	"spring": ["#3f6a34", "#6d7a78", "#f6faff", 0.52, 0.05, 0.38, 0.35], "autumn": ["#8a4a24", "#8d6a4c", "#e8c08a", 1.3, 0.05, 0.40, 0.35],
@@ -529,7 +529,8 @@ func _build_env() -> void:
 	skm.set_shader_parameter("night", 1.0 if region.base == "ash" else 0.0)
 	var wx: Array = SKY.get(region_key, SKY.spring)
 	skm.set_shader_parameter("weather", Vector4(wx[0], wx[1], wx[2], wx[3])); skm.set_shader_parameter("weather_at", wx[4]); skm.set_shader_parameter("cloud_lit", KsU.lin(wx[5])); skm.set_shader_parameter("cloud_dark", KsU.lin(wx[6]))
-	skm.set_shader_parameter("veil", wx[7]); skm.set_shader_parameter("c_mid", KsU.lin(wx[8])); skm.set_shader_parameter("mid_k", wx[9]); skm.set_shader_parameter("clouds", load("res://assets/world/flora/clouds.png")); skm.set_shader_parameter("cloud_bank", load("res://assets/world/flora/cloud_bank.png")); skm.set_shader_parameter("bank", wx[11]); skm.set_shader_parameter("high_k", wx[12])
+	skm.set_shader_parameter("veil", wx[7]); skm.set_shader_parameter("c_mid", KsU.lin(wx[8])); skm.set_shader_parameter("mid_k", wx[9]); skm.set_shader_parameter("clouds", load("res://assets/world/flora/clouds.png")); for q in ["cloud_deck", "cloud_wisps"]: skm.set_shader_parameter(q, load("res://assets/world/flora/%s.png" % q))
+	skm.set_shader_parameter("cloud_bank", load("res://assets/world/flora/cloud_bank.png")); skm.set_shader_parameter("bank", wx[11]); skm.set_shader_parameter("high_k", wx[12])
 	if region.base == "ash": skm.set_shader_parameter("cloud_glow", Vector3(0.50, 0.085, 0.012)); skm.set_shader_parameter("c_moon", KsU.lin("#ffb089" if region_key == "ash" else "#ffe0c0")); skm.set_shader_parameter("moon_r", 0.062)
 	var sk := Sky.new()
 	sk.sky_material = skm
