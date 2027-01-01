@@ -3,6 +3,7 @@ extends Node
 ## Game adds it. A frame costs a few additions into two tables of counts; the sums are made and the line written when a wave ends.
 ## Times in ms. work: the main thread's own work a frame (Perf.gauge), which vsync does not hide; gap: from frame to frame, what the player sees (never below the
 ## screen's period with vsync); rend / card: the render thread and the graphics card, read every tenth frame (a card that idles clocks down and reads high).
+## clock: [game seconds a real second over the wave, % of half seconds in which the clock ran under 0.9 of the chosen speed].
 ## Read it with tools/perf/speed_log.py.
 const PATH := "user://speed_log.jsonl"
 const MOST := 200000            # bytes: past this the older half goes
@@ -19,6 +20,7 @@ var _work := PackedInt32Array(); var _gap := PackedInt32Array()
 var _bn := PackedInt32Array(); var _bs := PackedFloat64Array(); var _bo := PackedInt32Array()   # by foes: frames, work in all, frames over GOAL
 var _n := 0; var _ws := 0.0; var _gs := 0.0; var _wm := 0.0; var _gm := 0.0
 var _rs := 0.0; var _cs := 0.0; var _cm := 0.0; var _any := 0; var _foes := 0; var _foe_m := 0
+var _ck := 0.0; var _ckh := 0.0; var _hg := 0.0; var _hk := 0; var _slow := 0; var _sim := 0.0   # game seconds (wave, half second), real ms of the half second, half seconds, slow ones
 var _was := 0                   # when the last recorded frame ended (0: the one before was not recorded)
 var _wave := 0; var _speed := 1; var _level := ""; var _map := 0; var _net := false   # what the stretch is about, from its first frame: by the time it is written, another battle may be on
 var _hn := 0; var _hs := 0.0; var _ht := 0                    # the half second being counted
@@ -57,10 +59,12 @@ func _process(_dt: float) -> void:
 		return
 	var foes := Enemies.list.size()
 	if foes == 0 or not _focus or get_tree().paused or UI.mode != "none": _was = 0; return
-	if _was == 0: _was = now; return   # (the first frame after a menu: its gap is the menu's)
+	var sim: float = Game.sim_t
+	if _was == 0: _was = now; _sim = sim; return   # (the first frame after a menu: its gap is the menu's)
 	var gap := (now - _was) / 1000.0
 	_was = now
-	add(Perf.gauge.work, gap, foes, now)
+	add(Perf.gauge.work, gap, foes, now, sim - _sim)
+	_sim = sim
 
 func _tell(ev: String) -> void:
 	if _told.size() and _told[-1][1] == ev: _told.pop_back()
@@ -79,11 +83,12 @@ func _jolt(work: float, gap: float, foes: int, now: int) -> void:
 		"after": _told.filter(func(q): return real - q[0] < 500000 + int(gap * 1000.0)).map(func(q): return q[1]), "read": KsData.late.slice(-6)})
 	_pipes = p; KsData.late.clear()
 
-func add(work: float, gap: float, foes: int, now: int) -> void:
+func add(work: float, gap: float, foes: int, now: int, game := 0.0) -> void:
 	if Battle.wave != _wave or Game.speed != _speed or Perf.key() != _level or Battle.map_idx != _map or KsNet.shared() != _net:
 		if _n > 0: close()
 		_wave = Battle.wave; _speed = Game.speed; _level = Perf.key(); _map = Battle.map_idx; _net = KsNet.shared(); _ht = now
 	if _n == 0: _since = now; _pipes = _made(); KsData.late.clear()
+	_ck += game; _ckh += game; _hg += gap
 	_n += 1; _ws += work; _gs += gap; _foes += foes
 	_work[mini(int(work / BIN), COLS - 1)] += 1; _gap[mini(int(gap / BIN), COLS - 1)] += 1
 	if work > _wm: _wm = work
@@ -99,6 +104,9 @@ func add(work: float, gap: float, foes: int, now: int) -> void:
 	if work > GOAL: _bo[b] += 1
 	_hn += 1; _hs += work
 	if now - _ht < 500000: return
+	_hk += 1
+	if _ckh < 0.9 * _speed * _hg / 1000.0: _slow += 1
+	_ckh = 0.0; _hg = 0.0
 	if _hs / _hn > _worst_ms:   # the slowest half second so far: what stood and flew then
 		_worst_ms = _hs / _hn
 		_worst = {"work": snappedf(_worst_ms, 0.1), "foes": foes, "shots": Combat.projs.size(), "towers": _towers()}
@@ -131,7 +139,7 @@ func close() -> void:
 		for i in BANDS: if _bn[i] >= 30: by[str(i * 100)] = [_bn[i], snappedf(_bs[i] / _bn[i], 0.1), snappedf(100.0 * _bo[i] / _bn[i], 0.1)]
 		var hz := DisplayServer.screen_get_refresh_rate()   # (0: unknown)
 		var w := get_window() if is_inside_tree() else null
-		line = {"t": Time.get_datetime_string_from_system(), "map": _map, "wave": _wave, "speed": _speed, "net": _net, "frames": _n,
+		line = {"t": Time.get_datetime_string_from_system(), "map": _map, "wave": _wave, "speed": _speed, "net": _net, "frames": _n, "clock": [snappedf(_ck * 1000.0 / maxf(1.0, _gs), 0.01), roundi(100.0 * _slow / maxi(1, _hk))],
 			"foes": [roundi(float(_foes) / _n), _foe_m],
 			"work": {"avg": snappedf(_ws / _n, 0.1), "mid": at(_work, _n, 0.5), "p95": at(_work, _n, 0.95), "max": snappedf(_wm, 0.1), "over12": pc.call(over(_work, GOAL))},
 			"gap": {"avg": snappedf(_gs / _n, 0.1), "mid": at(_gap, _n, 0.5), "p95": at(_gap, _n, 0.95), "max": snappedf(_gm, 0.1), "over17": pc.call(over(_gap, 17.5))},
@@ -142,6 +150,7 @@ func close() -> void:
 		_write(JSON.stringify(line))
 	_n = 0; _ws = 0.0; _gs = 0.0; _wm = 0.0; _gm = 0.0; _rs = 0.0; _cs = 0.0; _cm = 0.0; _any = 0; _foes = 0; _foe_m = 0
 	_work.fill(0); _gap.fill(0); _bn.fill(0); _bs.fill(0.0); _bo.fill(0)
+	_ck = 0.0; _ckh = 0.0; _hg = 0.0; _hk = 0; _slow = 0
 	_hn = 0; _hs = 0.0; _worst = {}; _worst_ms = 0.0; jolts = []
 
 func _write(s: String) -> void:

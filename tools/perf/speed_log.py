@@ -8,11 +8,11 @@ for l in open(sys.argv[1], encoding="utf-8", errors="replace"):
         r = json.loads(l); r["work"], r["by_foes"]; rows.append(r)
     except (ValueError, KeyError, TypeError): broken += bool(l.strip())
 if broken: print(broken, "damaged lines skipped")
-print("when                 map wave x  foes avg/max  work avg/mid/p95/max  >12.5   gap avg/p95   card avg  gfx     slowest half second")
+print("when                 map wave x  foes avg/max  work avg/mid/p95/max  >12.5   gap avg/p95   card avg  gfx     clock (slow half seconds)  slowest half second")
 bands = {}
 for r in rows:
     w, g, s = r["work"], r["gap"], r["worst"]
-    print(f'{r["t"]} {r["map"]:>4} {r["wave"]:>4} {r["speed"]} {r["foes"][0]:>6}/{r["foes"][1]:<5} {w["avg"]:>6}/{w["mid"]}/{w["p95"]}/{w["max"]:<6} {w["over12"]:>5}% {g["avg"]:>6}/{g["p95"]:<6} {r["card"][0]:>7}  {r["gfx"]:<7}',
+    print(f'{r["t"]} {r["map"]:>4} {r["wave"]:>4} {r["speed"]} {r["foes"][0]:>6}/{r["foes"][1]:<5} {w["avg"]:>6}/{w["mid"]}/{w["p95"]}/{w["max"]:<6} {w["over12"]:>5}% {g["avg"]:>6}/{g["p95"]:<6} {r["card"][0]:>7}  {r["gfx"]:<7} {"x%s (%s%%)" % tuple(r["clock"]) if "clock" in r else "-":<11}',
           f'{s.get("work")} ms, {s.get("foes")} foes, {s.get("shots")} shots, {s.get("towers")}')
     for k, (n, avg, over) in r["by_foes"].items():
         b = bands.setdefault((int(k), r["speed"]), [0, 0.0, 0.0]); b[0] += n; b[1] += n * avg; b[2] += n * over

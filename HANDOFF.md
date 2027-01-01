@@ -1445,12 +1445,7 @@ mark / death when it is born and nothing per frame (Chromebook first).
   Old scripts and new bin/ (or the other way round) don't go together: update a folder's scripts/ and bin/ at once, editor and game closed.
 
 ### Smooth at x1, x2 and x3 (same thread)
-- **The pace** (`Game._pace_look`, header comment there): x3 asked for up to five steps a frame in a big surge, each late frame owing the next one more
-  (median 30-36 ms, worst 84). Now the cost of a step and of the rest of a frame is measured five times a second, and only as many steps a second run as fit
-  in `PACE_MS` (15 ms, down to `PACE_TIGHT` 10.5 while frames keep coming late); the battle's clock slows by the same share and comes back by itself, never
-  below x1 on x2 / x3. Whole steps a frame, or 30 a second (half a step a frame, `_step_a` / `_step_b`). No catch-up beyond what the frame rate needs. The steps
-  are the same steps, so battles don't change. Off under `--headless` (`Game.pace_on`). Real waves (realms 1, 6, 9, 12 to wave 50) keep the full x3; 400 foes + 10 barracks
-  run at about x1.2-1.5 on x3 with p95 14 ms (cloud) instead of 21-70.
+- **The pace** (`Game._pace_look`, header comment there): since Jan 1, 2027 the battle's clock ALWAYS runs at the chosen speed; see "Full speed in big fights" below.
 - **Sound**: `KsAu.settle` waited on the main thread for the sound thread's lock (10-25 ms with sixty sounds): a small thread does it now, see the rare crash above.
 - **Tower blows in C++**: `Enemies.damage` first asks `KsShots.hurt` (= `land`, also the end of a plain shot): any blow of a tower nobody possesses on a common foe
   without shell, ward or mantlet. **Edit `Enemies.damage`, `Tower.credit` and `KsShots.land` together.** `Combat.ray` searches with `KsShots.ray_hits` (copy: `_ray_hits`,
@@ -1708,7 +1703,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   foe in GDScript; the same answers now cost a third to a tenth. `minimap.gd _scan` and `music.gd _auto_feed` keep the GDScript for lists with stand-ins; edit both.
   `tests/hud_loops_test.gd` compares them. `KsFoeStep.render` looks a kind's mesh up once a frame, and `ks_rec` knows a foe by its type instead of a dynamic_cast.
 - **Salvo**: rockets whose foe has died share one new search for 0.15 s (`Tower._re_t`).
-- **Catching up** (`Game._pace_look`): one battle step a frame at x1, two at x2 / x3.  With another player the old limit stays: two clocks must keep together. Under 30 frames a second the clock slows instead of piling up steps.
+- **Catching up** (`Game._pace_look`): as many steps a frame as the frame rate needs, and one more; see "Full speed in big fights" below.
 - The minimap draws 15 times a second instead of 30 with more than 160 foes.
 - **Battles are the same**: `tools/perf/parity.sh`, 300 steps, every step equal, with blasts, trails and the salvo's shared search switched off in both copies
   (effects and battle share one stream of random numbers; the shared search is the one thing that can change a battle).
@@ -1745,6 +1740,16 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   A new wave or speed or graphics level starts a new line; under 120 frames none is written.
 - The card's time is read every tenth frame, and an idling card reads high. `any_over12` counts a frame if work, render thread or card was over 12.5 ms.
 - Cost: 2 us a frame, 0.3 ms when a line is written. Test: `tests/speed_log_test.gd`. Table: `tools/perf/speed_log.py FILE`.
+
+
+### Full speed in big fights (Jan 1, 2027)
+- Noah: "everything slows down when a lot is going on ... i dont want this to happen". Two causes, both gone:
+  1. The pace slowed the clock when steps and frames didn't fit: x1 fell to exactly half speed, x2 / x3 to x1.2. Now `_pace_long` makes the steps longer
+     instead (30 a game second at x1, what the horde governor does from 260 foes on anyway; drawing between steps hides it). x2 / x3 run at 25 a game second already and
+     simply run them all. The clock falls behind only when one step costs more time than it stands for. Price: at x3 with 500 foes more frames run over 16.7 ms (cloud: 116 of 600, was 4).
+  2. Hit-stops and slow moments (cuts, parries, dodges, slams) ran together in a crowd. With `Game.CROWD` (30) foes or more none of them touches the clock, and in smaller
+     fights slow moments come at least `SLOW_GAP` (4 s) apart. `slow_mo(t, k, true)` = part of a scene (his fall, the breach, the castle's rise, a tower's evolution, the wave's last foe): always.
+- `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 

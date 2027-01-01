@@ -1080,7 +1080,7 @@ func asc_show(title: String, tip: String, col: String, lv: int) -> void:
 	_fxc(&"sparks", [0.0, y1 + 2, 0.0, 50, 7, gold, 0.9, 0.12, 0.6])
 	KsU.shake(0.8 if big else 0.55)
 	var B := _battle()
-	if B and B.active and not B.attract: KsU.call_sys("Game", &"slow_mo", [0.9 if big else 0.5, 0.35 if big else 0.5])
+	if B and B.active and not B.attract: KsU.call_sys("Game", &"slow_mo", [0.9 if big else 0.5, 0.35 if big else 0.5, true])
 	_sfx("ascend", {"level": lv})
 	if big: _later.append([0.25, func(): _sfx("godMode", {})])
 	_hud(&"banner", [title, "The castle ascends", tip, "asc"])

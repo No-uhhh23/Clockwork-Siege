@@ -83,7 +83,7 @@ func _init() -> void:
 	var FR: Node = root.get_node("Frac"); FR.want(null, KINDS)
 	while FR.q.size() or FR._job >= 0:
 		FR._jobs(); await process_frame
-	horde(n)
+	horde(n); var CP: Node = root.get_node("Captain")
 	PF.hl = hl   # the horde governor's level (it is off under --headless): hl 3 = 30 Hz
 	G.split_on = split != 0
 	Engine.max_fps = fps
@@ -94,7 +94,7 @@ func _init() -> void:
 	for i in 10: paused = false; await process_frame
 	var hz := float(PF.sim_hz(float(speed))) * speed   # steps a real second
 	_dt = speed / hz
-	var steps0: float = G.sim_t
+	var steps0: float = G.sim_t; var real0 := 0; var simw: float = 0.0
 	# a frame's CPU: from its first physics tick (or its process start) to the end of the last _process (a node at the highest
 	# priority), so the --fps cap's sleep is left out
 	physics_frame.connect(func(): if _t0 < 0: _t0 = Time.get_ticks_usec())
@@ -103,9 +103,9 @@ func _init() -> void:
 	root.add_child(endn)
 	await process_frame
 	fr.clear(); wall.clear(); rcpu.clear(); parts.clear()
-	G.prof_on = true; G.prof.clear(); _G = G; _k0 = int(B.stats.kills); _s0 = float(G.sim_t); kills.clear(); steps.clear()
+	G.prof_on = true; G.prof.clear(); _G = G; _k0 = int(B.stats.kills); _s0 = float(G.sim_t); kills.clear(); steps.clear(); real0 = Time.get_ticks_usec(); simw = G.sim_t
 	for f in frames:
-		horde(n); B.gate = B.gate_max; paused = false
+		horde(n); B.gate = B.gate_max; paused = false; CP.hp = CP.hp_max   # (his fall would be filmed at x1)
 		await process_frame
 		if f % win == win - 1:
 			report("%d" % (f + 1), split, hz, fps); fr.clear(); wall.clear(); rcpu.clear(); parts.clear(); kills.clear(); steps.clear()
@@ -113,6 +113,8 @@ func _init() -> void:
 			for t in TW.list: lv += t.level
 			for e in E.list: mh += e.max_hp
 			print("FRAMES speed %.2f of x%d (%d ticks a second)" % [Engine.time_scale, speed, Engine.physics_ticks_per_second])
+			print("FRAMES clock: %.2f game seconds a real second, x%d asked" % [(G.sim_t - simw) / maxf(0.001, (Time.get_ticks_usec() - real0) / 1e6), speed])
+			real0 = Time.get_ticks_usec(); simw = G.sim_t
 			print("FRAMES state wave %d simt %.0f coins %d troops %d lvsum %d enhp %.0f nodes %d objs %d res %d mem %.0f procs %d" % [B.wave, G.sim_t, root.get_node("Loot").coins.size(), root.get_node("Units").list.size(), lv, mh / E.list.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, get_processed_tweens().size()])
 	print("FRAMES sim time %.1f s over %d frames" % [G.sim_t - steps0, frames])
 	quit()

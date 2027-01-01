@@ -112,6 +112,7 @@ func frames(secs: float) -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < secs * 1000.0:
 		if B.gate_max > 0: B.gate = B.gate_max
+		if U.choice_open and horde: U.close_choice()   # (a card to choose holds the battle: the field stood still for the rest of the scene)
 		if paused and U.mode == "none" and not U.choice_open: paused = false
 		if horde and B.state == "wave":
 			for i in mini(40, horde - E.list.size()):

@@ -63,7 +63,7 @@ func start(mode_: String, why_: Variant) -> void:
 		dur = 3.0   # (CapRescue films it: the village comes, too late)
 		var Kh := Nb.node("Cam")
 		if Kh: Kh.mode = "cine"
-		G.slow_mo(2.2, 0.3)
+		G.slow_mo(2.2, 0.3, true)
 		bars(true)
 		return
 	dur = 5.6
@@ -99,7 +99,7 @@ func start(mode_: String, why_: Variant) -> void:
 	if cam == null: return
 	c0 = cam.global_position
 	l0 = cam.global_position - cam.global_transform.basis.z * 20.0
-	G.slow_mo(1.8, 0.35)
+	G.slow_mo(1.8, 0.35, true)
 	Nb.do("Hud", "banner", ["", "The walls are breached", "The castle has fallen", "fall"])
 	bars(true)
 

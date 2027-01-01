@@ -154,31 +154,33 @@ func _take_sim() -> void:
 ## x1 / x2 / x3; the title, and the captain's fall (CapRescue: a scene to be seen), always run at x1
 func _sp() -> int: return 1 if state == "title" or (Captain.rescue != null and Captain.rescue.on) else speed
 
+## steps a game second: what the graphics level and the horde ask for, and no more than the pace allows
+func _hz(sp: int) -> float:
+	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
+	return minf(hz, PACE_HZ) if _pace_long else hz
+
 var _sp_was := 1
 func _apply_speed() -> void:
 	var sp := _sp(); _sp_was = sp
-	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
+	var hz := _hz(sp)
 	_sim_rate = hz
 	var n := clampi(roundi(hz * sp), 20, 240)
-	if _pace_n > 0 and _pace_n < n: n = _pace_n
-	# a step is always the same game time: when the pace holds the ticks back, the clock slows with them
-	Engine.time_scale = float(sp) if n >= roundi(hz * sp) or hz * sp < 20.0 else n / hz
+	Engine.time_scale = float(sp) * n / (hz * sp) if hz * sp >= 20.0 else float(sp)   # (n is hz * sp but for rounding: a step is always the same game time)
 	Engine.physics_ticks_per_second = n
-	# Catch-up after a late frame: enough steps to keep real time down to 20 fps, plus one; past that the battle slows for a
-	# moment instead of piling more steps onto the next frame (8 made one hitch feed the next in big surges). Steps themselves
-	# are unchanged, so battle results are too.
+	# Steps one frame may run to catch up (_pace_look): what this frame rate needs, and one more
 	Engine.max_physics_steps_per_frame = mini(ceili(hz * sp / 20.0) + 1, _pace_cap)
 
 # ================================================================================================= the pace
-## Smooth frames come before exact speed. At x3 a big surge can ask for more steps than the frames can hold: each late frame then
-## owes more steps, which makes the next one later still (five steps a frame, 70 ms frames). So the cost of a step and of the rest of
-## a frame is measured, and only as many steps a second are run as fit in PACE_MS a frame; the battle's clock slows by the same
-## share (x3 becomes, say, x2.5 for the worst of it) and comes back by itself. The steps are the same steps: battles don't change.
+## The battle's clock always runs at the speed he chose (Noah, Jan 1: big fights must not go into slow motion). When steps and frames together no
+## longer fit, the work gives way, not the clock: at x1 the steps become longer (30 a second instead of 60-40, what the horde governor does
+## with 260 foes anyway; foes and shots are drawn between steps, so they move as smoothly). x2 / x3 already run at the longest step.
+## The cost of a step and of the rest of a frame is measured five times a second.
 const PACE_MS := 15.0          # a frame's scripts and steps; the rest of the 16.7 is the renderer's share
 const PACE_EVERY := 0.2        # real seconds between looks
 const PACE_TIGHT := 10.5       # that budget when frames keep coming late although the average fits (kills come in bursts): see _pc_strain
 var pace_on := DisplayServer.get_name() != "headless"   # sims and tests run at the full rate
-var _pace_n := 0               # ticks a second at most (0: no limit)
+const PACE_HZ := 30.0          # steps a game second when they are long
+var _pace_long := false        # long steps now
 var _pace_cap := 64            # steps one frame may run
 var _pace_t := 0.0
 var _pc_sim := 0.0             # ms in steps, ms in frames outside them, steps and frames since the last look
@@ -217,7 +219,7 @@ func _pace_look(real_dt: float) -> void:
 	if _pace_t < PACE_EVERY: return
 	if not pace_on or not _running() or _pc_steps == 0 or _pc_frames == 0:
 		_pace_clear()
-		if _pace_n > 0 and (not pace_on or not _running()): _pace_n = 0; _pace_cap = 64; _pc_c = 0.0; _pc_strain = 0.0; _apply_speed()
+		if (_pace_long or _pace_cap != 64) and (not pace_on or not _running()): _pace_long = false; _pace_cap = 64; _pc_c = 0.0; _pc_strain = 0.0; _apply_speed()
 		return
 	var c := _pc_sim / _pc_steps; var r := maxf(0.0, _pc_rest / _pc_frames)
 	_pc_strain = clampf(_pc_strain + (0.34 if _pc_late > 1 else 0.1 if _pc_late == 1 else -0.01), 0.0, 1.0)
@@ -226,19 +228,16 @@ func _pace_look(real_dt: float) -> void:
 	_pc_c = c if _pc_c <= 0.0 else lerpf(_pc_c, c, 0.5 if c > _pc_c else 0.2)
 	_pc_r = r if _pc_r <= 0.0 else lerpf(_pc_r, r, 0.5 if r > _pc_r else 0.2)
 	var sp := _sp()
-	var full := roundi(_sim_rate * sp)
-	var fit := maxf(0.1, (lerpf(PACE_MS, PACE_TIGHT, _pc_strain) - _pc_r) / maxf(0.05, _pc_c))   # steps a frame can hold
-	# whole steps a frame, or one every other frame: its two halves then fall on two frames (_step_a / _step_b), anything between would
-	# still put a whole step on some of them
-	var n := 60 * floori(fit) if fit >= 1.0 else 30
-	n = maxi(n, roundi(_sim_rate * (1.0 if sp > 1 else 0.5)))   # never slower than x1 on a fast speed
-	if n >= full: n = 0
-	# steps in one frame: what this frame rate needs and what fits. More, to catch up after a hitch, would only make the next hitch
-	# one later still, and three steps in one frame is what a surge's worst frames were made of: so under 60 frames a second the battle's clock
-	# gives way, never the frames (at x1 one step a frame, whatever came before). Not with another player: his clock runs on
-	var cap := maxi(ceili((n if n > 0 else full) * (_pc_dt if KsNet.shared() else minf(_pc_dt, 1.0 / 60.0)) + 0.5), floori(fit))
-	if n == _pace_n and cap == _pace_cap: return
-	_pace_n = n; _pace_cap = cap
+	# steps a frame can hold, against what the clock needs with short steps. Back to short ones only with room to spare (no fluttering)
+	var fit := maxf(0.1, (lerpf(PACE_MS, PACE_TIGHT, _pc_strain) - _pc_r) / maxf(0.05, _pc_c))
+	var need := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)) * sp / 60.0
+	var long := fit < need * (1.3 if _pace_long else 1.0)
+	# steps in one frame: what this frame rate needs to keep real time, one more for a late frame, and as many as fit. A single hitch
+	# beyond that is not caught up (piling its steps onto the next frame would make that one late too); a low frame rate always is
+	var hz := minf(_sim_rate, PACE_HZ) if long else _sim_rate
+	var cap := maxi(ceili(hz * sp * _pc_dt + 1.0), floori(fit))
+	if long == _pace_long and cap == _pace_cap: return
+	_pace_long = long; _pace_cap = cap
 	_apply_speed()
 
 # ================================================================================================= the fixed step
@@ -340,7 +339,7 @@ func _process(delta: float) -> void:
 	# V6.2 reads Perf.simH every frame: the horde governor (batch 51) drops the sim to 45/40/30 Hz while a big horde is on the
 	# field, and a tier change moves it too. Only speed changes used to reach the physics tick, so the governor never acted.
 	var sp := _sp()
-	if sp != _sp_was or not is_equal_approx(float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)), _sim_rate): _apply_speed()
+	if sp != _sp_was or not is_equal_approx(_hz(sp), _sim_rate): _apply_speed()
 	if hit_stop_t > 0.0: hit_stop_t -= real_dt
 	elif slow_mo_t > 0.0: slow_mo_t -= real_dt
 	if up_freeze != null: _update_up_freeze(real_dt)
@@ -370,7 +369,7 @@ func _update_up_freeze(real_dt: float) -> void:
 	up_hold = s != null and is_same(s.t, up_freeze.t) and s.dir > 0 and float(s.get("hold", 0.0)) > 0.0 and up_freeze.T < 3.0 and bool(Nb.v("Battle", "active", false))
 	if up_hold: Nb.do("Towers", "tower_up_update", [real_dt]); return
 	up_freeze = null; slow_mo_t = 0.0
-	slow_mo(TOWER_UP_EASE[0], TOWER_UP_EASE[1])
+	slow_mo(TOWER_UP_EASE[0], TOWER_UP_EASE[1], true)
 
 ## the mouse belongs to whoever drives (on foot, in a tower, on the keep) whenever no menu is up: whatever let go of it, a view that
 ## cannot be turned never lasts longer than a frame. Alt-tabbing away frees it; the first click or the window's focus takes it back.
@@ -402,14 +401,26 @@ func B_live() -> bool:
 	var B := Nb.node("Battle")
 	return B != null and B.active and not B.attract and bool(B.sword_start)
 
+## With this many foes on the field the clock is nobody's toy: cuts, parries, dodges and slams came so thick in a crowd that their held
+## moments ran together into one slow fight. Shake, sparks, sound and the axe sticking in its foe still sell each blow.
+const CROWD := 30
+const SLOW_GAP := 4.0          # seconds of real time between two slow moments of his in a smaller fight
+var _slow_at := -99.0
+func crowded() -> bool: return int(Nb.v("Enemies", "count", 0)) >= CROWD
+
 func hit_stop(t: float) -> void:
 	if KsNet.shared(): return   # one clock for two players
 	if Nb.v("Battle", "attract", false) or bot.on: return
+	if crowded(): return
 	hit_stop_t = maxf(hit_stop_t, minf(0.12, t))
 
-func slow_mo(t: float, k: float) -> void:
+## scene: part of a scene (his fall, the breach, the castle's rise, a tower's evolution), whatever the field holds
+func slow_mo(t: float, k: float, scene := false) -> void:
 	if KsNet.shared(): return
 	if Nb.v("Battle", "attract", false) or bot.on or str(Save.settings().get("reduceFlash", "")) == "motion": return
+	if not scene:
+		if crowded() or (slow_mo_t <= 0.0 and real_t - _slow_at < SLOW_GAP): return
+		_slow_at = real_t
 	if slow_mo_t <= 0.0 or k <= slow_mo_k: slow_mo_k = k; slow_mo_dur = t
 	slow_mo_t = maxf(slow_mo_t, t)
 

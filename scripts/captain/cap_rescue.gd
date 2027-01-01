@@ -112,7 +112,7 @@ func begin(show: bool, lost: bool, left: int) -> void:
 	_side = 1.0 if Vector2(-_dir.y, _dir.x).dot(Vector2(sin(_cyaw), cos(_cyaw))) > 0.0 else -1.0   # Suzu on the far side of him: she hides nothing
 	var G = C._n("Game")
 	if G:
-		if G.has_method("slow_mo"): G.slow_mo(0.9, 0.35)
+		if G.has_method("slow_mo"): G.slow_mo(0.9, 0.35, true)
 		if G.get("cine"): G.cine.bars(true)
 	var M = C._n("Music")
 	if M and M.has_method("fallen"): M.fallen("fallen_last" if last else "fallen%d" % (1 + (fall_n - 1) % 3), 7.4 if not last else 4.0)
