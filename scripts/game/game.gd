@@ -157,7 +157,8 @@ func _sp() -> int: return 1 if state == "title" or (Captain.rescue != null and C
 ## steps a game second: what the graphics level and the horde ask for, and no more than the pace allows
 func _hz(sp: int) -> float:
 	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
-	return minf(hz, PACE_HZ) if _pace_long else hz
+	return minf(hz, _long_hz(sp)) if _pace_long else hz
+func _long_hz(sp: int) -> float: return PACE_HZ if sp == 1 else PACE_HZ_FAST
 
 var _sp_was := 1
 func _apply_speed() -> void:
@@ -173,13 +174,15 @@ func _apply_speed() -> void:
 # ================================================================================================= the pace
 ## The battle's clock always runs at the speed he chose (Noah, Jan 1: big fights must not go into slow motion). When steps and frames together no
 ## longer fit, the work gives way, not the clock: at x1 the steps become longer (30 a second instead of 60-40, what the horde governor does
-## with 260 foes anyway; foes and shots are drawn between steps, so they move as smoothly). x2 / x3 already run at the longest step.
+## with 260 foes anyway; foes and shots are drawn between steps, so they move as smoothly). x2 / x3 run 25 a game second, 20 at the very worst.
 ## The cost of a step and of the rest of a frame is measured five times a second.
 const PACE_MS := 15.0          # a frame's scripts and steps; the rest of the 16.7 is the renderer's share
+const PACE_FLOOR := 30.0         # a frame at x2 / x3 in the worst of a crowd
 const PACE_EVERY := 0.2        # real seconds between looks
 const PACE_TIGHT := 10.5       # that budget when frames keep coming late although the average fits (kills come in bursts): see _pc_strain
 var pace_on := DisplayServer.get_name() != "headless"   # sims and tests run at the full rate
 const PACE_HZ := 30.0          # steps a game second when they are long
+const PACE_HZ_FAST := 20.0     # ... and at x2 / x3 (25 otherwise), only when even the frames of PACE_FLOOR can't hold them all
 var _pace_long := false        # long steps now
 var _pace_cap := 64            # steps one frame may run
 var _pace_t := 0.0
@@ -231,11 +234,16 @@ func _pace_look(real_dt: float) -> void:
 	# steps a frame can hold, against what the clock needs with short steps. Back to short ones only with room to spare (no fluttering)
 	var fit := maxf(0.1, (lerpf(PACE_MS, PACE_TIGHT, _pc_strain) - _pc_r) / maxf(0.05, _pc_c))
 	var need := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0)) * sp / 60.0
-	var long := fit < need * (1.3 if _pace_long else 1.0)
+	var most := maxi(1, floori((PACE_FLOOR - _pc_r) / maxf(0.05, _pc_c)))   # steps in the longest frame allowed at x2 / x3
+	var back := 1.3 if _pace_long else 1.0
+	var long := fit < need * back if sp == 1 else most * 1000.0 / maxf(16.7, _pc_r + most * _pc_c) < need * 60.0 * back
 	# steps in one frame: what this frame rate needs to keep real time, one more for a late frame, and as many as fit. A single hitch
 	# beyond that is not caught up (piling its steps onto the next frame would make that one late too); a low frame rate always is
-	var hz := minf(_sim_rate, PACE_HZ) if long else _sim_rate
+	var hz := minf(_sim_rate, _long_hz(sp)) if long else _sim_rate
 	var cap := maxi(ceili(hz * sp * _pc_dt + 1.0), floori(fit))
+	# at x2 / x3 a frame never runs more steps than fit in PACE_FLOOR: past that every late frame would owe the next one more, down to a slide
+	# show. Only there, in the very biggest crowds, x3 eases off. x1 always gets its steps
+	if sp > 1: cap = mini(cap, most)
 	if long == _pace_long and cap == _pace_cap: return
 	_pace_long = long; _pace_cap = cap
 	_apply_speed()

@@ -16,6 +16,13 @@ class _Burn extends Node:   # work that isn't there: ms a frame, every eighth fr
 		var t0 := Time.get_ticks_usec(); var us := ms * 1000.0 * (2.2 if n % 8 == 0 else 1.0)
 		while Time.get_ticks_usec() - t0 < us: pass
 
+class _Heavy extends KsInterp:   # the same inside the battle's steps: ms a step
+	var ms := 0.0
+	func capture(foes: Array, units: Array, projs: Array) -> void:
+		var t0 := Time.get_ticks_usec()
+		while Time.get_ticks_usec() - t0 < ms * 1000.0: pass
+		super(foes, units, projs)
+
 func _init() -> void:
 	await process_frame
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -49,6 +56,15 @@ func _init() -> void:
 		G.speed = q[0]; burn.ms = q[1]; G._apply_speed()
 		var r: float = await clock.call(3.0, none)
 		ok(r > 0.96 * q[0] and r < 1.04 * q[0], "x%d, %2.0f ms of other work a frame: %.2f game seconds a second (%d steps)" % [q[0], q[1], r, Engine.physics_ticks_per_second])
+	# the steps themselves too heavy for the speed: x1 still holds, x2 / x3 may ease off but the frames must not pile up
+	var heavy := _Heavy.new(); G.interp = heavy; burn.ms = 5.0
+	for q in [[1, 12.0, 0.96], [2, 12.0, 1.6], [3, 12.0, 2.0], [3, 17.0, 1.1]]:
+		G.speed = q[0]; heavy.ms = q[1]; G._apply_speed()
+		var f0 := Engine.get_process_frames(); var u0 := Time.get_ticks_usec()
+		var r: float = await clock.call(3.0, none)
+		var fm := (Time.get_ticks_usec() - u0) / 1000.0 / (Engine.get_process_frames() - f0)
+		ok(r > q[2] and fm < 36.0, "x%d, %2.0f ms more a step: %.2f game seconds a second, %.0f ms a frame" % [q[0], q[1], r, fm])
+	heavy.ms = 0.0
 	G.speed = 1; burn.ms = 0.0; G._apply_speed()
 	ok(E.count >= G.CROWD, "a crowd (%d)" % E.count)
 	var c1: float = await clock.call(3.0, func() -> void: G.hit_stop(0.1); G.slow_mo(0.4, 0.3))

@@ -1792,10 +1792,11 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
 - Noah: "everything slows down when a lot is going on ... i dont want this to happen". Two causes, both gone:
   1. The pace slowed the clock when steps and frames didn't fit: x1 fell to exactly half speed, x2 / x3 to x1.2. Now `_pace_long` makes the steps longer
      instead (30 a game second at x1, what the horde governor does from 260 foes on anyway; drawing between steps hides it). x2 / x3 run at 25 a game second already and
-     simply run them all. The clock falls behind only when one step costs more time than it stands for. Price: at x3 with 500 foes more frames run over 16.7 ms (cloud: 116 of 600, was 4).
+     run them all, until a frame would take more than `PACE_FLOOR` (30 ms): past that each late frame would owe the next one more steps, down to 14 frames a second. There the steps go to 20 a game second first. So in the very
+     biggest crowds on a slow machine x2 / x3 ease off; x1 never does. Cloud, `surge_frames.gd --pace=1 --hp=8`, 400-600 foes: x3 keeps x3.0 at 12-16 ms a frame; a machine half as fast about x2.1.
   2. Hit-stops and slow moments (cuts, parries, dodges, slams) ran together in a crowd. With `Game.CROWD` (30) foes or more none of them touches the clock, and in smaller
      fights slow moments come at least `SLOW_GAP` (4 s) apart. `slow_mo(t, k, true)` = part of a scene (his fall, the breach, the castle's rise, a tower's evolution, the wave's last foe): always.
-- `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
+- `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. `tests/step_length_test.gd`: the same field at 60, 30, 25 and 20 steps a second (98-112 of 220 killed, 134-149 lives taken, same walls). The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
 
