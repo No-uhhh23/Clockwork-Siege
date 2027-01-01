@@ -107,6 +107,10 @@ func _draw_new() -> void:
 	if not _drawn.has("relic"):   # the light round a relic (KsRelicCarry): not a MultiMesh, and first seen when a boss falls
 		_drawn["relic"] = true
 		var h := KsRelicCarry.halo([1.0, 0.8, 0.3]); h.scale = Vector3.ONE * 0.004; cam.add_child(h); h.position = Vector3(0, -0.4, -4.0); _shown.append(h)
+	if not _drawn.has("heart"):   # a warden's heart and its shards: not MultiMeshes either, and first seen in mid-battle
+		_drawn["heart"] = true; var sh: Array = HeartBoss._shards()
+		for q in [[HeartBoss.geo(), HeartBoss.mat()], [sh[0], sh[1]], [sh[0], sh[2]]]:
+			var m := MeshInstance3D.new(); m.mesh = q[0]; m.material_override = q[1]; m.scale = Vector3.ONE * 0.004; cam.add_child(m); m.position = Vector3(0, -0.4, -4.0); _shown.append(m)
 	_shown_n = DRAW_FRAMES + _msaa.size()
 
 ## Auto quality moves the MSAA setting mid-battle, and every surface on screen then needs its shaders compiled again for it (17-30

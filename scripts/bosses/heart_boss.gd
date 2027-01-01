@@ -66,6 +66,14 @@ func mat() -> ShaderMaterial:
 	_mat = ShaderMaterial.new(); _mat.shader = preload("res://shaders/ks_heart.gdshader")
 	return _mat
 
+## what a broken one flies apart into: [mesh, ruby, pale]
+func _shards() -> Array:
+	if _shard.is_empty():
+		var sm := SphereMesh.new(); sm.radius = 0.16; sm.height = 0.32; sm.radial_segments = 4; sm.rings = 2   # an octahedron
+		var dm := StandardMaterial3D.new(); dm.albedo_color = Color("#dff6ff"); dm.emission_enabled = true; dm.emission = Color("#9fdcff"); dm.roughness = 0.05; dm.metallic = 0.2
+		_shard = [sm, mat(), dm]
+	return _shard
+
 func _mesh(m: Mesh, mt: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mt
 	root3d.add_child(mi)
@@ -125,10 +133,7 @@ func resolve(D: Dictionary) -> void:
 		var Bo: Node = FoeMath.sys("Bosses")
 		if Bo: Bo._ring(D.x, y - 1.5, D.z, 6, [3.5, 0.6, 0.8], 0.8)
 	elif B and B.active:
-		if _shard.is_empty():
-			var sm := SphereMesh.new(); sm.radius = 0.16; sm.height = 0.32; sm.radial_segments = 4; sm.rings = 2   # an octahedron
-			var dm := StandardMaterial3D.new(); dm.albedo_color = Color("#dff6ff"); dm.emission_enabled = true; dm.emission = Color("#9fdcff"); dm.roughness = 0.05; dm.metallic = 0.2
-			_shard = [sm, mat(), dm]
+		_shards()
 		for i in 18:
 			var s := _mesh(_shard[0], _shard[2] if i % 3 == 0 else _shard[1]); s.position = Vector3(D.x, y, D.z)
 			var a := randf() * TAU; var sp := 4.0 + randf() * 6.0
