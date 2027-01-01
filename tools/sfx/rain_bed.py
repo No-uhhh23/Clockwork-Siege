@@ -1,18 +1,17 @@
-"""The soft bed of rain under a shower (scripts/world/weather.gd): eight seconds that loop without a seam. python3 rain_bed.py"""
+"""The first drops of a shower (scripts/world/weather.gd): eight seconds of single drops on leaves, wood and water that loop without a seam. No noise under them: Noah
+hears any steady hiss as wind or escaping air. Prints how quiet it is between the drops.  python3 rain_bed.py"""
 import numpy as np, subprocess, os
 SR = 44100; N = SR * 8; rng = np.random.default_rng(11)
-def band(lo, hi, tilt):   # noise made in the spectrum is periodic by itself: no seam
-    f = np.fft.rfftfreq(N, 1 / SR); a = np.where(f > 0, 1 / np.maximum(f, 20) ** tilt, 0) * (1 / (1 + (lo / np.maximum(f, 1)) ** 4)) * (1 / (1 + (f / hi) ** 4))
-    x = np.fft.irfft(a * np.exp(2j * np.pi * rng.random(f.size)), N); return x / np.std(x)
-out = []
-for ch in range(2):
-    x = band(500, 5200, 0.55) * 0.8 + band(140, 900, 0.5) * 0.35
-    d = np.zeros(N)
-    for _ in range(1500):   # single drops on leaves, near and far
-        n = int(SR * rng.uniform(0.004, 0.016)); t = np.arange(n) / SR; f = rng.uniform(900, 3800)
-        p = np.sin(2 * np.pi * f * t) * np.exp(-t * rng.uniform(250, 700)) * rng.uniform(0.3, 1.0) ** 3 * 5
-        d[(rng.integers(N) + np.arange(n)) % N] += p
-    out.append(x + d * 0.5)
-y = np.stack(out, 1); y *= 10 ** (-33 / 20) / np.sqrt(np.mean(y ** 2))
+y = np.zeros((N, 2))
+for _ in range(8 * 20):   # twenty a second, near ones few and far ones many
+    near = rng.uniform(0.15, 1.0) ** 2.5; n = int(SR * 0.05); t = np.arange(n) / SR; f = rng.uniform(380, 1500); k = rng.uniform(130, 320)
+    p = np.sin(2 * np.pi * f * (t + rng.uniform(0.0, 0.25) * t * t * 20)) * np.exp(-t * k) * np.minimum(1.0, t / 0.0012) * near   # a round plop that bends up a little
+    p += 0.35 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * k * 2.2) * np.minimum(1.0, t / 0.0008) * near
+    pan = rng.uniform(0.15, 0.85); i = (rng.integers(N) + np.arange(n)) % N
+    y[i, 0] += p * np.cos(pan * np.pi / 2); y[i, 1] += p * np.sin(pan * np.pi / 2)
+y *= 0.11 / np.abs(y).max()
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/sfx/world/rain_bed.ogg")
-subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "3", dst], input=y.astype(np.float32).tobytes(), check=True)
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", dst], input=y.astype(np.float32).tobytes(), check=True)
+z = np.frombuffer(subprocess.run(["ffmpeg", "-loglevel", "error", "-i", dst, "-f", "f32le", "-ac", "1", "-"], capture_output=True, check=True).stdout, np.float32)
+w = SR // 100; e = 20 * np.log10(np.sqrt(np.mean(z[:len(z) // w * w].reshape(-1, w) ** 2, 1)) + 1e-9)
+print("peak %.1f dB; each 10 ms: loudest tenth over %.0f dB, middle %.0f dB, quietest third under %.0f dB" % (20 * np.log10(np.abs(z).max()), *np.percentile(e, [90, 50, 33])))

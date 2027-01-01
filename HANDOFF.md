@@ -1689,11 +1689,11 @@ saves a PNG to the player's own Pictures folder, in "Clockwork Siege" (else `use
 
 ### Weather (scripts/world/weather.gd, `World.wx`)
 Twice in a realm's 50 waves a front rolls in over 16 s and stays four waves (`KsWeather.of_wave`, the same for everyone, so co-op needs no message): rain with far thunder in spring, autumn, jungle and
-ruins, a blizzard in the winter realms, ashfall in the fire realms. Never in waves 24, 25, 37, 38, 49, 50 (the great bosses keep a clear sky), nor in battles that are not 50 waves long. For eye and ear
+ruins, a blizzard in the winter realms, ashfall in the fire realms. Never in waves 24, 25, 37, 38, 49, 50 (their bosses keep a clear sky), nor in battles that are not 50 waves long. For eye and ear
 only: no rule of the battle hangs on it. The drops are one MultiMesh round the camera, moved by `ks_rain.gdshader` on the battle's clock (it stands still in a pause); fewer by quality (`SHARE`).
 The sky and light are still all `daylight.gd`: `gloom` 0..1 closes the cloud deck (`ks_sky` uniform `closed`), greys the palette, thickens the air; `spark` is the lightning (none with Reduce flashes).
 Foes get a faint wet edge from the global `ks_storm` (`WET` in daylight.gd, used in ks_mob): without it they sank into the dark land. Sounds: `thunderFar` (4 takes, tools/sfx/sounds_fest.py), the
-rush of rain (tools/sfx/rain_bed.py, on the Amb bus): only while a front closes in, then silence, for Noah wants no steady noise under a battle. The shader is warmed behind the load (`warm.gd`). Tests: `weather_test.gd`; `weather_sight.gd -- --maps=2` measures how far foes stand out from
+first drops of rain (tools/sfx/rain_bed.py, on the Amb bus): single drops only, while a front closes in, then silence, for Noah wants no hiss and no steady noise under a battle. The shader is warmed behind the load (`warm.gd`). Tests: `weather_test.gd`; `weather_sight.gd -- --maps=2` measures how far foes stand out from
 the land, clear against storm; films: `rain_film.gd -- --map= --storm= --flash=1`. Not checked: a real graphics card, the sounds by ear.
 
 ### Trees are real (scripts/world/felling.gd, `World.fell`)

@@ -2,7 +2,7 @@ class_name KsWeather
 extends Node3D
 ## The weather turns: twice in a realm's fifty waves a front rolls in for four of them. Spring, autumn, jungle and ruins get rain with far thunder, the winter
 ## realms a blizzard, the fire realms an ashfall under red lightning. The sky closes and the light goes grey with it (KsDaylight.gloom), then it clears again.
-## For the eye and the ear only: nothing of a battle hangs on it. The great bosses' waves (25, 38, 50) always have a clear sky, for their own entrances.
+## For the eye and the ear only: nothing of a battle hangs on it. The waves of the bosses at 25, 38 and 50 always have a clear sky; a titan of an earlier or later wave may come in the rain.
 ## Drops are one MultiMesh in a box that goes along with the camera (shaders/world/ks_rain.gdshader moves them; nothing is set per frame but the strength).
 ## World owns one for each realm it builds (World.wx).
 
@@ -59,7 +59,7 @@ func step(dt: float, B: Node) -> void:
 		return
 	if _mi == null: _make()
 	_mi.visible = k > 0.01; _t = fmod(_t + dt, 3600.0); _mat.set_shader_parameter("clock", _t); _mat.set_shader_parameter("amount", smoothstep(0.1, 0.9, k)); _mi.multimesh.visible_instance_count = int(DROPS * float(SHARE.get(W.meadow_tier, 0.8)) * smoothstep(0.05, 0.85, k))
-	if kind == "rain": _splash(dt); _ear = move_toward(_ear, sin(k * PI) if to > k else 0.0, dt / 5.0); _hush(_ear)   # (heard as the front closes in, then it falls silent: no steady bed of noise under a battle)
+	if kind == "rain": _splash(dt); _ear = move_toward(_ear, sin(k * PI) if to > k else 0.0, dt / 5.0); _hush(_ear)   # (single drops, heard as the front closes in, then silence: no steady noise under a battle)
 	_lightning(dt)
 	var g: float = smoothstep(0.0, 0.75, k) * float(GLOOM[kind]) * (0.8 if W.region_key == "jungle" else 1.0); var D: Variant = W.day
 	if D and (absf(g - _shown) > 0.004 or flash > 0.0 or (g == 0.0 and _shown > 0.0)):
