@@ -2690,6 +2690,7 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
   Deep among tall stones (realm 12's basalt fields), where no eye can see it, it waits too until he steps out (`FoeIntro._in_sight`).
   Test: `tests/find_place_test.gd` (finds, the castle, and foes behind houses).
 - **The fallen warden's heart was circled through the castle, towers and boulders** (21 of 48 tries partly hidden): `HeartBoss._closeup` now gives `show_spot` its `secs`, so `_clear_arc` picks a free circle. Test: `tests/heart_view_test.gd`.
+- **A new battle starts clean**: `FX.clear` left out `Frac`, so broken foes of the last battle lay on in the next one for some seconds and its first wave could wait for its giants. Test: `tests/battle_fresh_test.gd`.
 - **The bar at the top slid away under fire**: every blow on the castle started a new shake from where the last one had just put the bar, so a hard siege walked it up to 550 px
   right, under the buttons, gold and wave hidden. `Hud._shake` moves the offsets about the pinned place, one shake at a time (`tests/hud_shake_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).
