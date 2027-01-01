@@ -2101,6 +2101,10 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
 - Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
   automaton; now 0.06 m at most.
 
+## Foes at sharp bends (Jan 1, 2027)
+- A foe beside the middle of its road swung round a sharp bend up to 5 m for a metre of road (a boar in realm 12: 1.8 m in one step); 24 of 205 roads in realms 2, 4, 5, 8, 10, 12 had such a bend.
+  `GamePath._ease` spreads the turn of the direction over about 6 m; the road's middle, its length and both ends stay. Worst now 2.4. Test: `tests/road_bend_test.gd`.
+
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
 trees, houses and the pads of bridges, dashed into towers and the castle wall, ran on river beds under bridges and 400 m off the map.
