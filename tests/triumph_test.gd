@@ -10,6 +10,8 @@ func fr(n: int) -> void:
 	for i in n: await process_frame
 func key(code := KEY_E) -> void:
 	for d in [true, false]: var e := InputEventKey.new(); e.keycode = code; e.physical_keycode = code; e.pressed = d; Input.parse_input_event(e); await process_frame
+func click() -> void:
+	for d in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = Vector2(300, 300); e.pressed = d; Input.parse_input_event(e); await process_frame
 func battle(mi: int) -> void:
 	UI.start_battle(mi, null); await fr(20)
 	for i in 400:
@@ -58,13 +60,22 @@ func _init() -> void:
 			while T.on and not T.shown and s < 1400: await process_frame; s += 1
 			ok(T.shown and UI.mode == "result" and absf(T.t - T.SHOW) < 0.1 and W.day.hour > 56.9, "%s: the results by themselves at %.1f s, hour %.0f" % [n, T.t, W.day.hour])
 		else:
-			await fr(90); await key(); ok(T.shown and UI.mode == "result" and W.day.hour > 56.9, "%s: any key brings them (%.1f s, hour %.0f)" % [n, T.t, W.day.hour])
+			# he is still fighting as it begins: clicks, W, D, space and a held key; none of it is meant for this
+			while T.t < 6.0: await key([KEY_W, KEY_D, KEY_SPACE, KEY_E][randi() % 4]); await click(); await fr(randi() % 14)
+			ok(T.on and not T.shown, "%s: the last blows of his fight do not skip it (%.1f s)" % [n, T.t]); await fr(45); await key(); ok(T.shown and UI.mode == "result" and W.day.hour > 56.9, "%s: any key brings them (%.1f s, hour %.0f)" % [n, T.t, W.day.hour])
 		await fr(120); ok(T.on and UI.mode == "result", "it goes on behind them")
 		match i % 4:
 			0: UI.clear(); B.continue_free(); G.resume_control(); ok(posts.size() > 0, "%d soldiers made room" % posts.size()); await process_frame; T.stop(); ok(posts.all(func(q): return not is_instance_valid(q[0]) or Vector2(q[0].x - q[1], q[0].z - q[3]).length() < 1.0), "and are back at their posts"); await clean(n + ", endless"); await fr(30); ok(C.ctl and C.alive() and B.state == "between", "he walks on (%s, %s)" % [C.mode, B.state])
 			1: G.to_title(true); await clean(n + ", campaign")
 			2: UI.start_battle(1, null); await fr(30); await clean(n + ", next realm"); ok(W.day.hour < 2.0, "and there it is morning")
 			3: G.to_title(); await clean(n + ", title")
+	# a calm key after the first seconds, and one who keeps pressing because he wants on
+	await battle(0); B.wave = 50; B.victory(); while not T.on: await process_frame
+	while T.t < T.FIRST - 0.3: await process_frame
+	await key(); ok(not T.shown, "never in the first seconds"); await fr(50); await key(); ok(T.shown, "a calm key at %.1f s" % T.t); await fr(5)
+	await battle(0); B.wave = 50; B.victory(); while not T.on: await process_frame
+	while not T.shown and T.t < 11.0: await key(KEY_SPACE); await fr(6)
+	ok(T.t < T.PRESSED + 2.0 and T.shown, "who keeps pressing gets his results at %.1f s" % T.t)
 	# left in the middle of it, and won twice at once
 	await battle(0); B.wave = 50; B.victory(); await fr(150); ok(T.on, "on"); G.to_title(); await clean("left in the middle"); await fr(200); ok(UI.mode != "result", "no results over the title")
 	await battle(0); B.wave = 50; B.victory(); await fr(20); G.to_title(); await fr(200); ok(not T.on, "left before it began: it does not come")

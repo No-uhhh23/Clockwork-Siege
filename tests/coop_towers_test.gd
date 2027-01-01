@@ -58,6 +58,7 @@ func join() -> void:
 			if A: tap -= 0.016; load("res://tests/net_fighter.gd").drive(root.get_node("Captain"), E, tap); if tap <= 0.0: tap = 0.17
 			if not od and Time.get_ticks_msec() - T0 > 2500 and P.active: od = true; P.overdrive()
 			await process_frame
+		if M.stat.his == s0: print("   nothing dealt: ", [i, root.get_node("Captain").mode, P.is_on(), P.active == t, e.alive, e.x, e.z, t.form, t.hp, paused, UI.mode, B.state, root.get_node("Captain").hp, B.hearts])
 		P.fake_input = null; await wait(0.3); write("sent%d" % i, int(M.stat.his - s0)); mark("did%d" % i); await sync("ok%d" % i)
 		if P.active: P.exit("foot")
 		await until(func(): return M._said_post == -1, "out", 5); await wait(0.4); mark("out%d" % i)

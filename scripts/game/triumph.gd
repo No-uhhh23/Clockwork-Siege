@@ -9,6 +9,9 @@ extends Node3D
 
 @warning_ignore("shadowed_global_identifier") const Nb := preload("res://scripts/meta/nb.gd")
 const CUT := 3.7
+const FIRST := 2.5         # s before a key can skip it; QUIET s without one must come before; from PRESSED s on any key will do
+const QUIET := 0.6
+const PRESSED := 7.0
 const SHOW := 12.5
 ## who comes, where each stands by him [to his right, towards the castle] (m), when he starts to run, how he cheers, with a lantern?
 const CROWD := [["suzu", "suzu", 1.25, 0.25, 0.0, 1.25, true], ["farmer", "farmer", -2.1, 0.9, 0.25, 1.0, false], ["mother", "mother", 2.7, 1.2, 0.35, 0.9, true], ["granny", "granny", -3.5, 0.1, 0.55, 0.55, true],
@@ -16,6 +19,7 @@ const CROWD := [["suzu", "suzu", 1.25, 0.25, 0.0, 1.25, true], ["farmer", "farme
 
 var on := false
 var t := 0.0
+var _last := 0.0          # when a key was last touched
 var shown := false                 # the results are up
 var _done_cb: Callable
 var _mine := -1
@@ -47,7 +51,7 @@ func begin(done: Callable, at: Variant = null) -> bool:
 	C = Nb.node("Captain"); var W := Nb.node("World"); var B := Nb.node("Battle"); var G := get_parent()
 	if on: return true
 	if C == null or C.rig == null or W == null or not W.get("built_ok") or G.camera == null: return false
-	on = true; shown = false; t = 0.0; _n = 0; _booms.clear(); _done_cb = done; _mine = B.nth; _rng.seed = 7 + B.nth
+	on = true; shown = false; t = 0.0; _last = 0.0; _n = 0; _booms.clear(); _done_cb = done; _mine = B.nth; _rng.seed = 7 + B.nth
 	if C.mode == "down": C.respawn()
 	if C.pilot != null: C.set_pilot("")
 	if C.mode == "tower": C.leave_tower(false, true)
@@ -158,7 +162,7 @@ func update(dt: float) -> void:
 	if B == null or not B.active or B.state != "victory" or B.nth != _mine or get_parent().state != "battle": stop(); return
 	t += dt
 	if not shown:
-		_hint.modulate.a = sm(1.2, 2.0, t)
+		_hint.modulate.a = sm(FIRST, FIRST + 0.7, t)
 		if t >= SHOW: finish()
 	_glow.light_energy = 2.4 * sm(0.0, 1.6, t) * (0.94 + 0.06 * sin(t * 9.0) * sin(t * 5.3)) * lerpf(1.0, 0.45, sm(CUT, CUT + 0.01, t))
 	_people(); S.update(dt); _shells(dt); _film()
@@ -171,8 +175,12 @@ func finish() -> void:
 	get_parent().cine.bars(false); Nb.do("Hud", "show_hud", [false])
 	_done_cb.call()
 
+## any key goes on to the results: but whoever still fights as the boss falls is pressing keys for that. So nothing counts in the first seconds, and then
+## only a press that comes after a moment of quiet; one who is still pressing after PRESSED seconds does mean it
 func _input(e: InputEvent) -> void:
-	if not on or shown or t < 0.7 or not (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) or not e.is_pressed() or e.is_echo(): return
+	if not on or shown or not (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton): return
+	var calm := t - _last; _last = t
+	if t < FIRST or not e.is_pressed() or e.is_echo() or (calm < QUIET and t < PRESSED): return
 	get_viewport().set_input_as_handled(); finish()
 
 ## he goes on, or somewhere else: nothing of it is left
@@ -270,7 +278,7 @@ func _last_slow() -> float:   # behind the results it goes on, a shell now and t
 func _burst(at: Vector3, _c: Color, r: float) -> void:
 	_slow = 0.0
 	if Nb.v("Game", "camera"): _booms.append([minf(0.45, at.distance_to(get_parent().camera.global_position) / 340.0 * 1.6), at, r])
-	if str(Save.settings().get("reduceFlash", "")) != "": for l in fire._lights: l.light_energy *= 0.3
+	if Save.settings().get("reduceFlash", false): for l in fire._lights: l.light_energy *= 0.3
 
 func _snd(n: String, _at: Vector3, k: float) -> void: Nb.do("Sfx", "play", [n, {"possessed": true, "gainK": k}])
 
