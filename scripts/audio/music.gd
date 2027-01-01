@@ -578,6 +578,7 @@ func duck(at: float, sec: float, depth: float) -> void:
 		_duck.depth = depth
 		_duck.end = t + sec
 	_duck.at = t
+func unduck() -> void: _duck.end = minf(_duck.end, KsAu.now())
 
 # =====================================================================================================================
 # the Music director (V6.2 Music)
