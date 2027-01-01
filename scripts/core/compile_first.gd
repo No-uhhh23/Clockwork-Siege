@@ -100,13 +100,14 @@ var _c93: KsTrialNow
 var _c94: KsTriumph
 var _c95: KsU
 var _c96: KsWarm
-var _c97: Meadow
-var _c98: Nb
-var _c99: RoyalMark
-var _c100: SiegeDirector
-var _c101: Tower
-var _c102: TowerFire
-var _c103: Unit
+var _c97: KsWeather
+var _c98: Meadow
+var _c99: Nb
+var _c100: RoyalMark
+var _c101: SiegeDirector
+var _c102: Tower
+var _c103: TowerFire
+var _c104: Unit
 
 func _all() -> void:
 	var _ksdata := KsData.name

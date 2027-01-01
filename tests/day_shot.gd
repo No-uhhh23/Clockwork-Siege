@@ -1,10 +1,11 @@
 extends SceneTree
 ## The day over a realm (scripts/world/daylight.gd): one picture for each hour and view (Forward+: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/day_shot.gd).
+##   --storm=1  the realm's bad weather at its height (KsWeather); --flash=0.8 lightning
 ##   --foes=120   an army on the road from the last boss's gate, and that boss  (view: fight, his eyes on them)
 ##   --maps=0  --hours=1,20,41,50,57  --views=gate,walk,over,sun  --size=960x540  --out=DIR   ->  DIR/d<map>_<hour>_<view>.png
 
 func _init() -> void:
-	var o := {"maps": "0", "hours": "1,20,41,50,57", "views": "gate,walk", "size": "960x540", "out": "shots/day", "foes": "0"}
+	var o := {"maps": "0", "hours": "1,20,41,50,57", "views": "gate,walk", "size": "960x540", "out": "shots/day", "foes": "0", "storm": "0", "flash": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() == 2: o[kv[0]] = kv[1]
@@ -32,6 +33,7 @@ func _init() -> void:
 		var g: float = W.map.gates[Wv.boss_gate(int(mi), 50)].a; var d := Vector3(cos(g), 0, sin(g))
 		for h in o.hours.split(","):
 			if float(h) > 0.0: W.day.show(float(h))
+			W.wx.force = float(o.storm); W.wx.k = float(o.storm); W.wx._bolt = 99.0; W.wx.flash = float(o.flash); W.wx.step(0.016, null)
 			for v in o.views.split(","):
 				var e := d * 24.0 + Vector3(0, 3, 0); var t := d * 80.0 + Vector3(0, 9, 0)
 				match v:

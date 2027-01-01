@@ -70,6 +70,7 @@ var region: Dictionary = {}       # REGIONS[map.region] (data/regions.json)
 var region_key := ""
 var map_seed := 1
 var root: Node3D                  # everything World draws lives under this node
+var wx: KsWeather              # rain, snow and ash that come and go
 var fell: KsFell               # the trees near the fights, which can be cut and blown down
 var built_ok := false
 var day: Daylight                 # the hours going by over this realm (scripts/world/daylight.gd)
@@ -178,7 +179,7 @@ func build(index: int, n_posts := 0, parent: Node = null) -> void:
 	_g_of = g_of
 	_build_nav()
 	_dress_shores(); _build_country()   # (these keep off the foes' roads, so the roads come first)
-	solids = KsSolids.new(); solids.build(self); fell = KsFell.new(self); root.add_child(fell)
+	solids = KsSolids.new(); solids.build(self); fell = KsFell.new(self); root.add_child(fell); wx = KsWeather.new(self); root.add_child(wx)
 	root.add_child(KsBirds.far_flock(region.get("base", "spring"), index))
 	built.emit(index)
 
@@ -255,7 +256,7 @@ func dispose() -> void:
 	if root and is_instance_valid(root):
 		root.queue_free()
 	root = null
-	built_ok = false; solids = null; fell = null
+	built_ok = false; solids = null; fell = null; wx = null
 	_bridge_mi.clear(); _open_b = -1; _open_k = 0.0
 	plots = []; paths = []; gates = []; bridges = []; props = []; gate_routes = []
 	sun = null; env = null
@@ -1193,6 +1194,7 @@ func _prop_meshes(q: Dictionary, flora: bool) -> Array:
 ## per frame: the meadow tile follows the view; foliage thins between the camera and what it looks at
 func _process(dt: float) -> void:
 	view_moved()
+	if wx and built_ok and root: wx.step(dt, get_node_or_null("/root/Battle"))
 	if day and built_ok and root and day_on: day.step(dt, get_node_or_null("/root/Battle"))
 
 func view_moved() -> void:   # (Cam calls it too: a tower's menu moves the view while time stands still)
