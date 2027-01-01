@@ -1688,7 +1688,10 @@ last go on into a moonlit night (57 to 92) and a new morning (101 = 1). The fire
   120 foes at hours 20 / 50 / 57: realm 7 1943k / 1836k / 2322k, realm 4 2455k / 1959k / 2458k. Not timed on a real card.
 - The LIGHT never comes flatter than sine 0.44 though the sun in the sky sinks lower: flatter, and the field lies in the dark. Under the realm's own height `far_0` casts no shadow: its
   4 m steps showed as black teeth on the hills.
-- Trials (6 waves) and Boss Run (10) are a whole day too, Rival 24 waves (`Battle.day_waves`). Behind the title nothing moves. The opening story holds the light (`held`) and gives it back.
+- Once the last boss is down night falls by itself (hour 57, about 6 s); a lost battle keeps its light. The hour is set at once only in a battle's first second (`Battle.nth`) or
+  over 12.5 hours away (a friend who joins late); everything else glides, under 0.05 h a frame.
+- Trials (6 waves) and Boss Run (10) are a whole day too (a Trial's waves lie ten hours apart: the sun goes faster there, and is in place before the 8 s break ends), Rival 24 waves (`Battle.day_waves`).
+- Leaves keep their own green against a blue sky by day; `dusk` in the flora shader (= the castle's lamps) lets the red or moonlit sky in and pales them. Behind the title nothing moves. The opening story holds the light (`held`) and gives it back.
 - Tests: `tests/day_test.gd`; pictures `tests/day_shot.gd -- --maps=0,3 --hours=1,20,41,50,57 --views=fight --foes=120` (vulkan).
 - The heavy blows' stones: browner, three times as different in size, a third of them thrown over flat (the critic's wish).
 

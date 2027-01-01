@@ -16,8 +16,9 @@ const SUN_LOW := 0.44     # the light never comes in flatter than this (sine of 
 const HOURS := [
 	{"h": 1.0, "top": ["#3f7fd6", 0.4], "hor": ["#ffd6ac", 0.6], "sun": ["#ffd596", 0.7], "light": ["#ffd09a", 0.7], "hs": ["#b4c4ec", 0.5], "hg": ["#7a6444", 0.3], "fog": ["#eccdb2", 0.4], "lit": ["#ffe6cc", 0.7], "dark": ["#9aa6cc", 0.5], "mid": ["#8fc0e4", 0.75], "mid_k": 0.8, "el": 0.26, "side": -1.0, "i": 0.97, "fill": 1.0},
 	{"h": 13.0}, {"h": 29.0},
-	{"h": 41.0, "top": ["#3c6cb4", 0.5], "hor": ["#ffb25e", 0.78], "sun": ["#ffb050", 0.85], "light": ["#ffb668", 0.85], "hs": ["#a8a4cc", 0.45], "hg": ["#6e4c2c", 0.4], "fog": ["#eeb07c", 0.55], "lit": ["#ffd59c", 0.9], "dark": ["#94809c", 0.6], "mid": ["#b9bfae", 0.85], "mid_k": 0.85, "el": 0.28, "side": 0.62, "i": 1.05, "fill": 0.95, "lamps": 0.35},
+	{"h": 41.0, "top": ["#3a5fae", 0.6], "hor": ["#ec8632", 0.88], "sun": ["#ffb050", 0.85], "light": ["#ffb668", 0.85], "hs": ["#a8a4cc", 0.45], "hg": ["#6e4c2c", 0.4], "fog": ["#e08e50", 0.66], "lit": ["#ffd59c", 0.9], "dark": ["#94809c", 0.6], "mid": ["#d8935f", 0.85], "mid_k": 0.85, "el": 0.28, "side": 0.62, "i": 1.05, "fill": 0.95, "lamps": 0.35},
 	{"h": 50.0, "top": ["#15163a", 0.94], "hor": ["#f0561e", 0.94], "sun": ["#ff5a26", 1.0], "light": ["#ff9a68", 0.92], "hs": ["#8c78ac", 0.75], "hg": ["#5c3230", 0.6], "fog": ["#a05446", 0.65], "lit": ["#f46a38", 0.95], "dark": ["#34202e", 0.94], "mid": ["#7c1c1e", 0.94], "mid_k": 0.8, "el": 0.2, "side": 1.0, "i": 1.12, "fill": 1.2, "least": 0.85, "lamps": 1.0},
+	{"h": 53.0, "top": ["#101a40", 0.95], "hor": ["#c2683a", 0.92], "sun": ["#ff7a3c", 1.0], "light": ["#d09a8c", 0.95], "hs": ["#6a76b0", 0.85], "hg": ["#3c3242", 0.7], "fog": ["#584a5c", 0.85], "lit": ["#a8684c", 0.95], "dark": ["#1f2038", 0.95], "mid": ["#2c3050", 0.94], "mid_k": 0.85, "el": 0.10, "side": 1.0, "i": 0.8, "fill": 1.1, "least": 0.9, "lamps": 1.0},
 	{"h": 57.0, "top": ["#0d1d48", 0.95], "hor": ["#34507f", 0.92], "sun": ["#8fb0ff", 1.0], "light": ["#a6bdff", 1.0], "hs": ["#6484c8", 0.9], "hg": ["#2a3450", 0.7], "fog": ["#22355f", 0.9], "lit": ["#7f95c8", 0.95], "dark": ["#1f2c50", 0.95], "mid": ["#22396c", 0.9], "el": 0.52, "side": -0.8, "i": 0.8, "fill": 1.1, "least": 1.0, "night": 1.0, "lamps": 1.0},
 	{"h": 92.0, "as": 57.0},
 	{"h": 101.0, "as": 1.0},
@@ -27,12 +28,15 @@ const FIRE := [
 	{"h": 1.0}, {"h": 20.0},
 	{"h": 41.0, "top": ["#1a0a10", 0.5], "hor": ["#8e2412", 0.6], "sun": ["#ff6a34", 0.6], "light": ["#ff9a6c", 0.45], "hs": ["#5a3438", 0.4], "fog": ["#54190e", 0.5], "lit": ["#a05040", 0.5], "dark": ["#2a1012", 0.5], "mid": ["#5a1a14", 0.6], "moon": ["#ff8a5a", 0.6], "el": 0.0, "side": 0.5, "i": 1.0, "fill": 1.02},
 	{"h": 50.0, "top": ["#180408", 0.85], "hor": ["#a8200e", 0.85], "sun": ["#ff4018", 0.9], "light": ["#ff8660", 0.7], "hs": ["#6c3034", 0.6], "fog": ["#6e180c", 0.7], "lit": ["#c0503a", 0.8], "dark": ["#300c10", 0.8], "mid": ["#4e0f0c", 0.85], "moon": ["#ff4a22", 1.0], "el": 0.40, "side": 1.0, "i": 1.05, "fill": 1.05},
-	{"h": 92.0, "as": 50.0},
+	{"h": 57.0}, {"h": 75.0, "as": 50.0}, {"h": 92.0, "as": 50.0},
 	{"h": 101.0, "as": 1.0},
 ]
 
 var W: Node
 var hour := -1.0          # what is on the screen now
+var _nth := -1             # the battle it belongs to
+var _fresh := 0.0         # s it has just begun: the modes set their waves a moment later
+var _pace := 0.0
 var held := false         # the opening story has the light
 var _keys: Array = []     # HOURS as this realm sees them: linear colours, directions, ambient
 var _sky: ShaderMaterial
@@ -104,16 +108,20 @@ static func _zones() -> Array:
 func of_wave(w: int, total: int) -> float:
 	w = maxi(1, w); total = maxi(2, total)
 	if w <= total: return 1.0 + 49.0 * (w - 1) / (total - 1)
-	return 50.0 + (w - total)
+	return 56.0 + (w - total)   # (night has fallen since the last of them: step)
 
-## every frame: on towards the hour of the wave that is fought, or comes next
+## every frame: on towards the hour of the wave that is fought, or comes next. At once only where a battle begins (or is joined far along); a Trial's waves lie ten
+## hours apart, and the break between them is eight seconds: so much faster goes the sun there
 func step(dt: float, B: Node) -> void:
 	if held or B == null or not B.active or B.attract: return
-	var w: int = B.wave + (1 if B.state == "prep" or B.state == "between" else 0)
-	var to := of_wave(w, B.day_waves())
-	if hour < 0.0 or absf(to - hour) > 6.0: show(to); return   # a battle taken up again, another realm
-	if is_equal_approx(hour, to): return
-	show(move_toward(hour, to, dt * minf(PACE, 0.12 + absf(to - hour) * 0.9)))
+	if B.nth != _nth: _nth = B.nth; _fresh = 1.0
+	if B.state == "defeat": return   # (a lost day stays as it is)
+	var to: float = of_wave(B.wave + (1 if B.state == "prep" or B.state == "between" else 0), B.day_waves()) if B.state != "victory" else 57.0
+	var far := absf(to - hour)
+	if hour < 0.0 or _fresh > 0.0 or far > 12.5: _fresh -= dt; _pace = 0.0; show(to); return
+	if is_equal_approx(hour, to): _pace = 0.0; return
+	_pace = maxf(_pace, clampf(far / 4.5, PACE, 2.4))
+	show(move_toward(hour, to, minf(dt, 0.05) * minf(_pace, 0.12 + far * 0.9)))
 
 func again() -> void:
 	held = false
@@ -140,7 +148,7 @@ func show(h: float) -> void:
 	W.sun.light_color = _srgb(light); W.sun.light_energy = i; W.sun.look_at_from_position(_dir(az, low) * 160.0, Vector3.ZERO)
 	# a low sun throws the shadows of the first hills (a point every 4 m) on their own far slopes in big jagged steps: they shade by their slope alone then
 	if _hills: _hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if low > _keys[0].own_el - 0.02 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	CastleView.lamps = lerpf(a.lamps, b.lamps, k); CastleView.lamp(W.region.base)
+	CastleView.lamps = lerpf(a.lamps, b.lamps, k); W.flora_mat.set_shader_parameter("dusk", CastleView.lamps); CastleView.lamp(W.region.base)
 	for m in W.get_tree().get_nodes_in_group(&"hearth_smoke"): m.material_override.set_shader_parameter(&"day", light.lerp(Vector3.ONE, 0.4) * clampf(i / float(W.region.light.sunI), 0.25, 1.0))
 	for r: ShaderMaterial in _ridges: r.set_shader_parameter("haze", fog.lerp(V.call("hor"), 0.3)); r.set_shader_parameter("sun_dir", dir); r.set_shader_parameter("sun_col", light * i / float(W.region.light.sunI) * (0.45 if W.region.base == "ash" else 1.0))
 	var fill := lerpf(a.fill, b.fill, k); var hk: float = float(W.region.light.hemiI) * fill; var own: Vector3 = KsLook.DARK_FILL if W.region.base == "ash" else Vector3.ZERO
