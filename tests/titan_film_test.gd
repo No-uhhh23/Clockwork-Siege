@@ -72,6 +72,7 @@ func _init() -> void:
 	root.push_input(ev); await fr(3)
 	ok(F.boss == null and not H.intro.hold and E.root3d.visible, "a click skips it")
 	ok(Bo.inst[e1.uid].root.visible, "the titan is there after the skip")
+	ok(Bo.inst[e1.uid].root.find_children("*", "VisualInstance3D", true, false).all(func(v): return v.layers == 1), "and off the film's own light layer")
 	for at in [[0.8, KEY_ESCAPE], [2.05, KEY_SPACE]]:   # while it is still behind the hill
 		E.kill(e1); await fr(90); e1 = mk.call("raijin"); await fr(100); await wait.call()
 		while F.boss != null and F.t < at[0]: await fr(1)

@@ -1678,6 +1678,23 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### The day goes by (Jan 1, 2027)
+Every wave of a realm was fought in the same light. Now a battle is a day: morning at wave 1, the realm's own light (data/regions.json, unchanged to the last digit) from
+wave 13 to 29, gold towards 41, and a blood-red dusk at wave 50, the sun standing low behind the very gate the last boss comes through (`Waves.boss_gate`). Waves past the
+last go on into a moonlit night (57 to 92) and a new morning (101 = 1). The fire realms have no day: their sky reddens and the moon turns to blood.
+- `scripts/world/daylight.gd` (`World.day`, one for each realm built): HOURS / FIRE are the tables, each colour "towards this, this far" from the realm's own, so every realm
+  keeps its palette. It sets the sky shader, sun, fog, ambient (the same sums as `KsLook.ambient`, in closed form), ridges, the castle's lamps (`CastleView.lamp`) and smoke.
+- The sun moves only in the breaks (2 to 3 s), never while he fights, so shadows do not crawl. 0.15 ms a frame while it moves, 0.001 ms otherwise. Shadow triangles measured with
+  120 foes at hours 20 / 50 / 57: realm 7 1943k / 1836k / 2322k, realm 4 2455k / 1959k / 2458k. Not timed on a real card.
+- The LIGHT never comes flatter than sine 0.44 though the sun in the sky sinks lower: flatter, and the field lies in the dark. Under the realm's own height `far_0` casts no shadow: its
+  4 m steps showed as black teeth on the hills.
+- Once the last boss is down night falls by itself (hour 57, about 6 s); a lost battle keeps its light. The hour is set at once only in a battle's first second (`Battle.nth`) or
+  over 12.5 hours away (a friend who joins late); everything else glides, under 0.05 h a frame.
+- Trials (6 waves) and Boss Run (10) are a whole day too (a Trial's waves lie ten hours apart: the sun goes faster there, and is in place before the 8 s break ends), Rival 24 waves (`Battle.day_waves`).
+- Leaves keep their own green against a blue sky by day; `dusk` in the flora shader (= the castle's lamps) lets the red or moonlit sky in and pales them. Behind the title nothing moves. The opening story holds the light (`held`) and gives it back.
+- Tests: `tests/day_test.gd`; pictures `tests/day_shot.gd -- --maps=0,3 --hours=1,20,41,50,57 --views=fight --foes=120` (vulkan).
+- The heavy blows' stones: browner, three times as different in size, a third of them thrown over flat (the critic's wish).
+
 ### Automatons worth driving (Jan 1, 2027)
 - **Power**: until now an automaton hit as hard at weapon level 40 as at level 0 (V6.2's fixed numbers): his own sword did about 15 times as much, and the
   machines with blades gained nothing from their barracks' upgrades (the finest Great Pike did LESS than a plain one: its blade began 5 m away and passed over
@@ -2562,6 +2579,7 @@ cinimatic and horrifying ... bigger, more detailed, scarier, and difficult to de
 - **Roars**: `tools/sfx/sounds_foes.py` builds `roar_<id>` for all 15, plus `titanDread` and `titanStep`. Used at the entrance, at each phase, in rage.
 - **Looks** (all 15, `tools/models/mobs/<id>.js`): new faces (maws with fire behind crooked teeth, heavy brows, tusks, glowing wounds) and trophies of old battles (skulls, stuck spears, torn banners,
   cages, chains) from new helpers in `tools/models/kit.js`: `skullet, stuck, gash, gibbet`. 75k to 125k triangles, with 3 to 9 LODs; the numbers the game reads (`<id>.json`) did not change. In the close-up
+  a lamp (`lamp` in `T`: dark iron much, pale bone little; on its own light layer, so it shines on the titan alone) and an outline in the storm's colour (`edge` in the shader) show its shape;
   `side`, `low`, `near` in table `T` place the eye (try others with `titan_film_shots.gd -- --side= --low= --near=`).
 - **No merged boss mesh any more**: `Enemies._kind` of a boss is empty (Bosses draws them); KsWarm draws the boss of the next wave once, tiny (`Bosses.tiny`), which took a 22 to 46 ms frame out of the break before it.
 - **Real titans on waves 13, 28 and 43** (`Waves.titans_of`, `titan_scale`) in place of ordinary foes blown up; never the realm's own boss of a near wave.

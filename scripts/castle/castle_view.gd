@@ -9,6 +9,7 @@ extends Node3D
 
 const DIR := "res://assets/castle/"
 ## how brightly the castle's windows are lit in each realm (ks_castle_holes `lamp`)
+static var lamps := 0.0   # how far they are lit for the evening (scripts/world/daylight.gd)
 const LAMP := {"ash": 1.0, "winter": 0.55, "ruins": 0.5, "autumn": 0.4, "jungle": 0.3, "spring": 0.25}
 const KIT_FAR := 150.0
 const HOLES_MAT := preload("res://shaders/ks_castle_holes.tres")
@@ -51,6 +52,10 @@ static func out_back(t: float) -> float:
 	var c3 := c1 + 1.0
 	return 1.0 + c3 * pow(t - 1.0, 3) + c1 * pow(t - 1.0, 2)
 
+## the lamps behind its paper windows: a hint by day, all lit when evening comes (World.day)
+static func lamp(land: String) -> void:
+	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]: m.set_shader_parameter(&"lamp", lerpf(LAMP.get(land, 0.25), 1.5, lamps))
+
 func build(s: int, instant: bool) -> void:
 	var c := C()
 	position = Vector3(0, c.castle_h() - 0.05, 0)
@@ -62,7 +67,7 @@ func build(s: int, instant: bool) -> void:
 	var land: String = reg.get("base", "") if reg is Dictionary else ""
 	for m: ShaderMaterial in [HOLES_MAT, PIECE_MAT]:
 		m.set_shader_parameter(&"ash", 1.0 if land == "ash" else 0.0)   # V6.2 castleStage's ash colours
-		m.set_shader_parameter(&"lamp", LAMP.get(land, 0.25))
+	lamp(land)
 	if body:
 		g.add_child(body)
 		# the castle's own material with V6.2's KS_HOLES: a breached wall sector is cut away (Walls.push drives it)
@@ -144,7 +149,7 @@ func _liven(land: String) -> void:
 		m.set_shader_parameter(&"clouds", load("res://assets/world/flora/clouds.png"))
 		var col: Array = SMOKE.get(land, ["#9aa0aa", "#eeeeee"])
 		m.set_shader_parameter(&"smoke", KsU.lin(col[0])); m.set_shader_parameter(&"lit", KsU.lin(col[1]))
-		var mi := MultiMeshInstance3D.new(); mi.name = "smoke"; mi.multimesh = mm; mi.material_override = m
+		var mi := MultiMeshInstance3D.new(); mi.name = "smoke"; mi.add_to_group(&"hearth_smoke"); mi.multimesh = mm; mi.material_override = m
 		mi.position = Vector3(f[0], f[1], f[2]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.custom_aabb = AABB(Vector3(-4, -1, -5), Vector3(14, 14, 10)); KsBirds.join(mi)
 		_life.add_child(mi)

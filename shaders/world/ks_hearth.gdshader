@@ -5,6 +5,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 uniform vec3 smoke = vec3(0.42, 0.42, 0.46);
 uniform vec3 lit = vec3(0.86, 0.84, 0.82);
+uniform vec3 day = vec3(1.0);   // the hour (scripts/world/daylight.gd)
 varying flat vec4 v_k;
 varying flat float v_t;
 
@@ -19,6 +20,6 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0; float d = length(p);
 	float n = texture(clouds, UV * 0.3 + v_k.yz * 5.0).r - 0.5;
-	ALBEDO = mix(smoke, lit, clamp(0.5 - p.y * 0.35 + n, 0.0, 1.0));
+	ALBEDO = mix(smoke, lit, clamp(0.5 - p.y * 0.35 + n, 0.0, 1.0)) * day;
 	ALPHA = smoothstep(0.1, 0.9, (1.0 - d * d) * 0.95 + n * 0.8) * smoothstep(0.0, 0.12, v_t) * smoothstep(1.0, 0.25, v_t) * 0.42 * smoothstep(1.0, 0.75, d);
 }
