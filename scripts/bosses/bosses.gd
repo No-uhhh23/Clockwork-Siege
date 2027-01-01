@@ -21,7 +21,7 @@ const SEAL_NEED := {"kikkosha": 3, "mannendokei": 4, "kunikuzushi": 5, "tekkosen
 	"gasha": 5, "daidara": 5, "nio": 5, "raijin": 5, "kagutsu": 5, "karasu": 5, "ushioni": 5, "mukuro": 5, "ozaru": 5, "wanyudo": 5}
 const GIANT_RED := [3.6, 0.5, 0.25]
 const BOSS_MENACE := {"touch": 0.16, "touchR": 0.85, "push": 12.0, "near": 4.5, "r": 1.1, "pad": 3.4, "wind": 0.8, "cd": [2.4, 3.4], "dmg": 0.4,
-	"foot": 0.14, "footR": 2.3, "rage": 0.5, "rageSpd": 1.3, "rageK": 0.7, "wall": 0.065, "wallRage": 1.25, "outer": 0.2, "spd": 1.2}
+	"foot": 0.14, "footR": 2.3, "rage": 0.5, "rageSpd": 1.3, "rageK": 0.7, "wall": 0.065, "wallRage": 1.25, "outer": 0.2, "spd": 1.2, "hush": 16.0}
 const KAGE_ARM := {"elbow": [0.0, -5.4, 0.3], "mallet": [0.0, -6.15, 0.12], "reach": 11.4}
 const WAN_R := 8.2
 const ENGINE_KIDS := ["ne", "ushi", "tora", "usagi", "tatsu", "hebi", "uma", "hitsuji", "saru", "tori", "inu", "inoshishi"]
@@ -71,6 +71,9 @@ func _C() -> Node: return FoeMath.sys("Captain")
 func _towers() -> Array:
 	var T := FoeMath.sys("Towers")
 	return T.list if T else []
+var film: Variant = null    # TitanFilm: the boss whose entrance is on the screen is placed and posed by it
+var idle_t := 0.0           # (and its swaying goes on though the fight holds still)
+func _films(e: Foe) -> bool: return film != null and film.boss == e
 func _sim_t() -> float:
 	var E := _E()
 	return E.sim_t if E else 0.0
@@ -141,6 +144,29 @@ func _model(id: String) -> Node3D:
 	if not _meta.has(id): _meta[id] = KsData.model_meta("bosses", id).get("parts", {})
 	return ps.instantiate() as Node3D
 
+## how tall its model is (scale 1)
+func top_of(id: String) -> float:
+	var m := _model(id); var top := 0.0
+	if m == null: return 10.0
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		var x := mi.transform; var p := mi.get_parent()
+		while p is Node3D: x = (p as Node3D).transform * x; p = p.get_parent()
+		top = maxf(top, (x * mi.mesh.get_aabb()).end.y)
+	m.free()
+	return top
+
+## itself, for KsWarm to draw once and tiny: body and parts in the materials _make_inst gives them
+func tiny(id: String) -> Node3D:
+	var m := _model(id)
+	if m == null: return null
+	var g: Variant = Enemies.defs.get(id, {}).get("g")
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		if mi.name != "body": mi.material_override = _part_mat(g is Dictionary and g.get("ownGlow", false)); continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true
+		mm.mesh = mi.mesh; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY)
+		var b := MultiMeshInstance3D.new(); b.multimesh = mm; b.material_override = _part_mat(false); m.add_child(b); mi.visible = false
+	return m
+
 func clear() -> void:
 	for b in inst.values(): b.root.queue_free()
 	inst.clear()
@@ -164,7 +190,8 @@ func on_spawn(e: Foe) -> void:
 	elif e.def.has("g"): g_spawn(e, b)
 	else: e.spd_mul *= BOSS_MENACE.spd   # batch 52: the engines come on faster
 	Bus.emit("bossSpawn", e)
-	_sfx("bossHorn", {"x": e.x, "z": e.z})
+	var I: Variant = Hud.intro
+	if I == null or not I.on(): _sfx("roar_" + String(e.id), {"x": e.x, "z": e.z})   # (else its entrance begins with its roar: TitanFilm)
 	_shake(0.6)
 
 ## the turning parts wear the body's own iron (they are plain meshes, without the body's per-instance data): full menace, like the body
@@ -422,7 +449,7 @@ func act(e: Foe, s: Dictionary, what: String, at: Array, n: int) -> void:
 		"phase":
 			s.phase = n
 			Bus.emit("bossPhase", e, n)
-			_sfx("bossRoar", {"x": e.x, "z": e.z})
+			_sfx("roar_" + String(e.id), {"x": e.x, "z": e.z})
 			_fx(&"explosion", [e.x, e.y + 3, e.z, 6, "fire"]); _shake(0.9)
 			if n == 3: e.spd_mul *= 1.8
 			elif n == 2: e.spd_mul *= 1.4
@@ -537,9 +564,11 @@ func menace(e: Foe, s: Dictionary, dt: float) -> void:
 	if not s.rage and e.alive and e.hp < e.max_hp * M.rage:
 		s.rage = true; e.spd_mul *= M.rageSpd
 		e.bar_name = (e.bar_name if e.bar_name != "" else str(e.def.get("title", e.def.get("name", "")))) + " · Enraged"
-		_sfx("bossRoar", {"x": e.x, "z": e.z}); _shake(0.9, e.x, e.z)
+		_sfx("roar_" + String(e.id), {"x": e.x, "z": e.z}); _shake(0.9, e.x, e.z)
 		_ring(e.x, e.y + 0.3, e.z, R0 * 3.0, GIANT_RED, 0.8, 1.6)
 		_fx(&"light", [e.x, e.y + R0, e.z, R0 * 4.0, [6, 1.2, 0.4], 0.6, 1])
+		for t in _towers():   # its roar stops every tower round it
+			if t.form and _hyp(t.x - e.x, t.z - e.z) < M.hush * k + R0: t.jam_t = maxf(t.jam_t, 0.8 if t.possessed else 2.5)
 		Bus.emit("bossRage", e)
 	var C := _cap()
 	var on := C != null and _cap_on_foot(C, true) and not (e.stun_t > 0.0)
@@ -598,7 +627,6 @@ func kage_spawn(e: Foe, b: Dictionary) -> void:
 		for pr in [["armA", "foreA"], ["armB", "foreB"]]:
 			var F: Node3D = P[pr[1]]
 			F.reparent(P[pr[0]], false); F.position = Vector3(KAGE_ARM.elbow[0], KAGE_ARM.elbow[1], KAGE_ARM.elbow[2])
-	_sfx("bossRoar", {"x": e.x, "z": e.z})
 
 ## where a mallet lands: in front of it, on the side of the arm that swings
 func kage_impact(e: Foe, side: String) -> Vector3:
@@ -638,7 +666,7 @@ func _roar(e: Foe, s: Dictionary, dt: float) -> void:
 	if s.roar_cd <= 0.0:
 		s.roar_cd = 14.0 + randf() * 10.0
 		var C := _C()
-		if C and _hyp(C.x - e.x, C.z - e.z) < 70.0: _sfx("bossRoar", {"x": e.x, "z": e.z})
+		if C and _hyp(C.x - e.x, C.z - e.z) < 70.0: _sfx("roar_" + String(e.id), {"x": e.x, "z": e.z})
 
 func kage_update(e: Foe, s: Dictionary, dt: float) -> void:
 	var G := _G(); var k := e.scale
@@ -717,11 +745,11 @@ func kage_slam(e: Foe, s: Dictionary, W: Dictionary) -> void:
 func kage_render(e: Foe, s: Dictionary, b: Dictionary) -> void:
 	var P: Dictionary = b.parts
 	if not P.has("armA"): return
-	var om := PI / 6.6; var ph := (e.dist / e.scale) * om; var T := _sim_t()
+	var om := PI / 6.6; var ph := (e.dist / e.scale) * om; var T := _sim_t() + idle_t
 	var sway := sin(ph) * 0.2; var breathe := sin(T * 0.9 + e.uid) * 0.04
 	var aA := sway + breathe; var aB := -sway + breathe
 	var fA := -0.22 + sin(ph - 0.7) * 0.12; var fB := -0.22 - sin(ph - 0.7) * 0.12; var lean := 0.0
-	var W: Variant = s.sw
+	var W: Variant = film.W if _films(e) else s.sw
 	if W is Dictionary:
 		var tH: float = W.wind + W.slam; var a := 0.0; var f := 0.0
 		if W.t < W.wind:
@@ -765,7 +793,6 @@ func g_spawn(e: Foe, b: Dictionary) -> void:
 			if b.parts.has(c) and b.parts.has(jp[0]):
 				var C: Node3D = b.parts[c]
 				C.reparent(b.parts[jp[0]], false); C.position = Vector3(jp[1][0], jp[1][1], jp[1][2])
-	_sfx("bossRoar", {"x": e.x, "z": e.z})
 
 ## a point of the model (metres, facing +z) in the world
 func g_local(e: Foe, p: Array, k: float, yaw: float = NAN) -> Vector3:
@@ -1225,8 +1252,8 @@ func g_pose(e: Foe, s: Dictionary, P: Dictionary, A: Dictionary) -> float:
 
 func g_render(e: Foe, s: Dictionary, b: Dictionary) -> void:
 	var G: Dictionary = e.def.g
-	var W: Variant = s.sw if s.sw is Dictionary else s.hurl
-	var A := g_curve(W); A.W = W; A.walk = (e.dist / e.scale) * float(G.get("om", PI / 6.0)); A.T = _sim_t()
+	var W: Variant = film.W if _films(e) else s.sw if s.sw is Dictionary else s.hurl
+	var A := g_curve(W); A.W = W; A.walk = (e.dist / e.scale) * float(G.get("om", PI / 6.0)); A.T = _sim_t() + idle_t
 	_look(e, s)
 	var lean := g_pose(e, s, b.parts, A)
 	s.lean_v = KsU.damp(s.lean_v, lean, 12.0, 1.0 / 60.0)
@@ -1236,7 +1263,7 @@ func g_render(e: Foe, s: Dictionary, b: Dictionary) -> void:
 # ------------------------------------------------------------------------------------------------------------------ render
 ## V6.2 Bosses.render: place every boss, pose its parts, hand dead ones to Frac (or topple them here until Frac exists).
 func render() -> void:
-	var T := _sim_t()
+	var T := _sim_t() + idle_t
 	for uid in inst.keys():
 		var b: Dictionary = inst[uid]
 		var e: Foe = b.e
@@ -1248,6 +1275,7 @@ func render() -> void:
 		root.position = Vector3(e.x, e.y, e.z)
 		root.rotation = Vector3(e.pitch * 0.5, e.yaw, 0.0)
 		root.scale = Vector3.ONE * e.scale
+		if _films(e): film.place(root)
 		if e.id == "kagebo": kage_render(e, s, b)
 		elif e.def.has("g"): g_render(e, s, b)
 		var fx := int(round(clampf(e.flash, 0.0, 0.99) * 15.0)) | (16 if e.burn_t > 0.0 else 0) | (32 if e.slow_mul < 1.0 else 0)

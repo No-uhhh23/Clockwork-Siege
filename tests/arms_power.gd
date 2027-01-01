@@ -5,6 +5,8 @@ extends SceneTree
 ## Run: godot --headless --fixed-fps 60 --path . --script tests/arms_power.gd -- [--lines=blade,hammer,axe,bow,sling,spear] [--lv=0,10,20,30,40,48] [--secs=10] [--hold] [--gear=N]
 ## --lv: Weapon Upgrade levels (a form every 10). --hold: the held move (iai dash, leaping slam, whirl, thrown spear).
 ## --gear: sword upgrade level (its look and blade: 0 = the stick). --throws: the throwables instead (damage per throw).
+## --autos[=form,form]: the automatons he drives, each leading its own barracks (a fresh one and a finished one) at his --lv weapon levels;
+##   this one does fail: a harmless machine, one its barracks' upgrades or his weapon levels do nothing for. --near=m: how far before the foe he stands.
 ## Always PASSes; it is a measuring tool. Baselines: HANDOFF "Levelling and weapon power".
 
 const DT := 1.0 / 60.0
@@ -14,7 +16,7 @@ var foes := []
 var pins := []
 var got := 0.0
 var secs := 10.0
-var hold := false
+var hold := false; var near := 2.2   # --near=: how far before the foe he stands with a blade
 
 func _init() -> void:
 	await process_frame
@@ -22,7 +24,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		o[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	secs = float(o.get("secs", 10)); hold = o.has("hold")
+	secs = float(o.get("secs", 10)); hold = o.has("hold"); near = float(o.get("near", near))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main); current_scene = main
 	for i in 3: await process_frame
@@ -37,7 +39,8 @@ func _init() -> void:
 	print("ARMS sword in hand at sword upgrade %s: %s" % [o.get("gear", 15), C.rig.weapon_id])
 	A.S()
 	for k in A.ORDER: S.data.arms.got[k] = 1
-	if o.has("throws"):
+	if o.has("autos"): await autos(o)
+	elif o.has("throws"):
 		for id in A.THROW_ORDER:
 			S.data.arms.own[id] = 1
 			var line := "THROW %-9s" % id
@@ -53,6 +56,40 @@ func _init() -> void:
 				print("ARMS %-6s lv %3d %-22s one %7.1f  crowd %7.1f  (edge %.2f)" % [k, int(lv), A.stage(k).name, one, many, C.arms.edge_mul() if A.melee(k) else 1.0])
 	print("ARMS PASS")
 	quit()
+
+const BARRACKS := ["heisha", "bushi", "nagae", "odachi", "shinobi", "mahou", "enjutsu", "raijutsu", "anjutsu", "kyuba", "kikanju", "hiyatai", "denjiho"]
+var squad = null   # the barracks he leads: its soldiers stay out of the measurement
+func autos(o: Dictionary) -> void:
+	var W := root.get_node("World"); var P := root.get_node("Possess"); var T := root.get_node("Towers")
+	B.state = "wave"; L_gold()
+	var bad := []; var was := {}
+	var ids: Array = BARRACKS if str(o.autos) == "1" else Array(str(o.autos).split(","))
+	for id in ids:
+		for full in [false, true]:
+			var pl = W.plots[0]
+			T.clear(); pl.open = true
+			var D: Node = root.get_node("KsData"); var path := [id]; var d = D.entry("towers", id)
+			while d.get("parent"): path.push_front(d.parent); d = D.entry("towers", d.parent)
+			if path[0] != "heisha": path.push_front("heisha")
+			var vow = D.entry("towers", id).get("vows", [null])[0] if full else null
+			var tw = T.build(pl, path, vow)
+			if full: for i in 6: tw.enhance()
+			P.enter(tw); squad = tw
+			for i in 3: G.step_sim(DT)
+			if C.pilot == null: print("AUTO %s: no automaton" % id); continue
+			for lv in str(o.lv).split(","):
+				for k in A.ORDER: S.data.arms.lv[k] = int(lv)
+				A.sync()
+				var k: String = "auto" if C.arms.is_melee() else "autor"
+				var one := run(k, false, false); var many := run(k, true, false); var key := "%s%d" % [id, int(lv)]
+				if one < 12.0 or many < 25.0: bad.append("%s is harmless" % key)
+				if full and maxf(one / was[key][0], many / was[key][1]) < 1.15: bad.append("%s gains nothing from its barracks" % key)
+				if int(lv) >= 40 and was.has(id + "0") and not full and one < was[id + "0"][0] * 3.5: bad.append("%s does not grow with his weapons" % key)
+				if not full: was[key] = [one, many]
+				print("AUTO %-9s %-10s L%d+%d lv %2d %-16s one %7.1f  crowd %7.1f" % [id, C.pilot.id, tw.level, tw.enh, int(lv), C.pilot.st.name, one, many])
+			P.exit("foot"); squad = null; G.step_sim(DT)
+	print("AUTOS PASS" if bad.is_empty() else "AUTOS FAIL: " + ", ".join(bad))
+func L_gold() -> void: root.get_node("Loot").gold = 1e6
 
 ## n foes standing about p, held there; far = ranged
 func lay(crowd: bool, d: float) -> void:
@@ -74,9 +111,9 @@ func lay(crowd: bool, d: float) -> void:
 	C.y = C.ground_y(C.x, C.z); C.vy = 0.0; C.air = false; C.mvx = 0.0; C.mvz = 0.0; C.act = null; C.combo_n = 0; C.mode = "idle"; C.ctl = true
 
 func run(k: String, crowd: bool, thr: bool) -> float:
-	var rng: bool = not thr and not A.melee(k)
+	var rng: bool = not thr and (not A.melee(k) if k not in ["auto", "autor"] else k == "autor")
 	seed(11)
-	lay(crowd, 14.0 if rng else ((10.0 if k != "fuuma" else 2.6) if thr else 2.2))   # the Fuma Shuriken circles him: foes close in
+	lay(crowd, 14.0 if rng else ((10.0 if k != "fuuma" else 2.6) if thr else near))   # the Fuma Shuriken circles him: foes close in
 	var home := Vector2(C.x, C.z)
 	for w in C.art.waves: w.t = 99.0
 	C.art.waves.clear(); C.art.fury = 0.0; C.art.rage_t = 0.0
@@ -112,6 +149,8 @@ func run(k: String, crowd: bool, thr: bool) -> float:
 			tap -= DT
 			I.atk = false
 			if tap <= 0.0: tap = 0.16; I.atk_down = true; I.atk = true; I.atk_held = 0.0
+		if squad:
+			for u in squad.units: if u != squad.cap_unit: u.dead = true; u.respawn_t = 99.0
 		C.step(DT, DT)
 		G.step_sim(DT)
 		var fx = root.get_node("FX")

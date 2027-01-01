@@ -1012,7 +1012,7 @@ Autoloads `Bosses` (scripts/bosses/bosses.gd), `Spill` (spill.gd), `HeartBoss` (
 - **Drawing**: each boss = Node3D (position/yaw/pitch/scale/lean) + body as a one-instance MultiMesh on `Enemies._mat` (custom data
   like Enemies: dist, fx bits with the boss flag 1024 and own-glow 2048, hide) + part pivots from the GLB, placed from the sidecar
   (the GLB pivots carry no translation; the parts' vertices are local to the pivot). Joints (kagebo forearms, gasha fore/jaw,
-  ozaru rock) are reparented at spawn. Titans need nothing here: Enemies draws them as scaled foes (TITAN in Waves).
+  ozaru rock) are reparented at spawn. (Ordinary foes blown up to titans are gone since Jan 1, 2027: see "Titans' entrances".)
 - **Telegraphs**: every V6.2 FX.ring goes through `Bosses._ring()`: FX.ring if an FX autoload has it, else BossMarks (flat
   additive rings, ~free). FX calls use V6.2 names/arg order (`sparks, glow, smoke, steam, explosion, beam, muzzle, fire, crackle,
   disc, chunks, light, dir_sparks`); line FX (`bolt, tracer, streak`) go through `_line()` in V6.2 order (col before width)
@@ -1134,7 +1134,7 @@ goes to the title. No placeholder scene is left.
   (one line added to UI.title) -> a sandbox battle on any realm; the save is deep-copied on entry, Save.dev_on blocks writes, the
   copy goes back on exit. Battle.dev (no waves on their own), endless gold, unbreakable castle/captain, 9 build rights. Panel on
   ` (or the DEV chip): Towers (any form / vow on the nearest plot, +10 reinforce, +1 star, remove, clear, fill every plot, drive
-  it), Foes (x1/5/20, normal / brute / titan, every foe and great engine 22 m in front of you, freeze, kill all, send a wave),
+  it), Foes (x1/5/20, normal / brute, every foe and great engine 22 m in front of you, freeze, kill all, send a wave),
   Captain (looks 1-10, can't fall, next arms line), Castle (stage buttons call `Castle.stage()` / `Castle.set_stage(n)` once the
   Castle port has them), World (switch realm in place, pause / 1-3x, rules, wave +/-5). Buttons go through `dev.act(k, args)`.
   `KsCine` (`scripts/game/cine.gd`, `Game.cine`, V6.2 Cine + BreachCine): letterbox bars (HUD hidden), and the castle's fall:
@@ -1678,6 +1678,21 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### Automatons worth driving (Jan 1, 2027)
+- **Power**: until now an automaton hit as hard at weapon level 40 as at level 0 (V6.2's fixed numbers): his own sword did about 15 times as much, and the
+  machines with blades gained nothing from their barracks' upgrades (the finest Great Pike did LESS than a plain one: its blade began 5 m away and passed over
+  small foes' heads). Now `Captain.auto_power` = his best weapon line's growth (`CapArms.best_mul`) x (1 + `AUTO_BUILT` ln(the barracks' rate)), never less than
+  that rate alone; `AUTO_K` evens the kinds out. Ranged machines divide by the rate, because they already shoot that much faster.
+  Damage a second / dmg_base, one foe / crowd of 20, a fresh one at weapon level 40 -> vowed and +6: War Spear 187/874 (+6 253/1125), Great Pike 188/1247 ->
+  316/2250, Nodachi 170/1539 -> 365/2673, bow 216/541 (+6 305/834), stars 246/703 -> 362/1153, fire 229/625 -> 320/1040, storm 172/747 -> 265/1090, void 369/526
+  -> 531/873, minigun 302/365 -> 440/367, rockets 164/1116 -> 232/1569, rail 176/939 -> 255/852. (His own at 40: sword 404/1547, hammer 235/2386, bow 165/700.)
+- **Reach**: `Captain._reach_down` dips a machine's blade to the foe it is meant for while it strikes; its shaft bowls over who got past the point (`blade_at`).
+- **Looks** (`CapPA.line / vent / landed`): the edge leaves a CapTipLine (swords gold, spears ice-blue) instead of a pale fan; steam jets from the two valves on
+  its back; where it comes down the earth splits red-hot and stone stands up in a ring, instead of a flat white ring. Heavy swings bowl small foes over and send
+  up to 8 a swing flying out of the field (`IRON_SENT`). `CapRocks`: the stones are worn slabs (they read as steel spikes), cracks have a hot core between dark lips;
+  the hammer uses both too.
+- Tests: `tests/arms_power.gd -- --autos[=nagae,...] --lv=0,40` (fails on a harmless machine or one that gains nothing), film `tests/auto_film.gd`.
+
 ### Aiming as an automaton (same thread, Dec 23)
 Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at because I am in the way. it should be like aiming as the captain." V6.2's first-person automaton aim (batch 39/48) had never been ported.
 - **`CapPA.sight()`** = where the eye sits while he aims, per weapon family (`EYE`: over the barrel, beside the rocket tube, left of the bow; for hands-only weapons before the face). It follows the body, not each kick.
@@ -1796,6 +1811,18 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
      biggest crowds on a slow machine x2 / x3 ease off; x1 never does. Cloud, `surge_frames.gd --pace=1 --hp=8`, 400-600 foes: x3 keeps x3.0 at 12-16 ms a frame; a machine half as fast about x2.1.
   2. Hit-stops and slow moments (cuts, parries, dodges, slams) ran together in a crowd. With `Game.CROWD` (30) foes or more none of them touches the clock, and in smaller
      fights slow moments come at least `SLOW_GAP` (4 s) apart. `slow_mo(t, k, true)` = part of a scene (his fall, the breach, the castle's rise, a tower's evolution, the wave's last foe): always.
+- **Second round, x3 in the biggest crowds** (Jan 1, later). Each step cheaper, and at x3 one step a frame:
+  - x3 takes 75 steps a second at 25 a game second, so one frame in four held two. Where two no longer fit in `Game.PACE_EVEN` (16 ms) the steps go to 20 a game second = 60 a second.
+  - Burning, venom, bleeding and rot (`KsFoeStep.pass1`) go straight to `KsShots.hurt` (`set_dots`, only without co-op); what that leaves alone goes to `Enemies.damage` as before. Their
+    dice (`FX.bleed_mote`, `rot_mote`, `burn_lick`) are thrown in C++ and only a hit calls `bleed_drop` / `rot_drop` / `burn_tongue`. **Edit both sides together.**
+  - `FX.sparks`, `smoke`, `dir_sparks` fill the particles in C++ (`KsFx`), same dice in the same order. `fx_fl`, `fx_t`, `siege_t`, `_siege` are KsFoe fields now (no metas).
+  - `Enemies` pass 3 asks `KsFoeStep.siege_due` who besieges now; the others' clocks run down in C++. `Spill.update` keeps a list of the great ones instead of reading every foe.
+  - A kill costs a quarter less: `Frac.plan` only for a body that is drawn (with `KsU.spread`), `Loot._kill_env` shared by eight steps, gems rolled from a table.
+  - Same battles: `tools/perf/parity.sh` equal in realms 3, 8 and 4 (1,500 steps). Cloud, old and new at the same time, x3, `--pace=1 --hp=8`: 500 foes median 12.6 -> 11.6, 600 foes 13.9 -> 12.6 ms;
+    the longest 5% of frames 22-24 -> 17-21 ms. On a busy machine 500 / 600 foes held x2.95 / x3.00 against x2.83 / x2.87.
+  - **The gain is small, and x3 does NOT hold with 500 tough foes on a slow machine.** The critic's (two windows each, old and new): 500 foes x2.29 / x1.99 -> x2.59 / x2.13, a second run
+    x2.18 / x2.11 -> x2.22 / x2.17; 600 foes x1.94 / x1.98 -> x2.18 / x2.08, mean frame 22.7 -> 21 ms. So 2-13%. The Windows DLLs load under Wine (entry point found); not yet run on real Windows.
+  - Left: nothing single is worth 1 ms any more (trace: foes' C++ passes ~1.7, the crowd 0.65, all else under 0.4 a step). More needs the foes' fields in flat arrays, or fewer foes thinking each step.
 - `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. `tests/step_length_test.gd`: the same field at 60, 30, 25 and 20 steps a second (98-112 of 220 killed, 134-149 lives taken, same walls). The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
@@ -2523,6 +2550,25 @@ Noah: leave a level after beating it, move on to the next map, come back and con
 - Tests: `tests/realm_keep_test.gd` (rules, headless), `tests/realm_keep_shots.gd` (real clicks and pictures, `--scale=1.6`).
 - Attacked on real files, Dec 31: `port/gate/kept_attack.gd` (random steps over six files from the two-thirds save; after each one nothing else may have changed) and `endless_attack.gd` (a realm won, left, taken up
   again, then up to wave 203, closed and opened every third wave), both with `-- --real-save --sandbox-home --two=JSON` and a HOME of their own.
+
+## Titans' entrances (Jan 1, 2027, thread "Make titan bosses cinematic and terrifying")
+Noah, Dec 31: "each titan level boss needs a different intro. currently they just appear. They should roar in their own individual way and then climb up over a hill ...
+cinimatic and horrifying ... bigger, more detailed, scarier, and difficult to defeat." Jan 1, on the list of all: "They are good for now. Do the work that I specified for each of them".
+- **The film** (`scripts/bosses/titan_film.gd`, child of FoeIntro, 9.6 s; "Click to skip" shows from 2 s on: before that a click or Space does nothing, a press within 0.5 s of another neither (he may be swinging his sword); Esc always): 2.5 s of an empty ridge with its roar and far steps, 3.6 s of climbing (each has its own
+  heaves, tilt and breath in table `T`), a cut to its face for the roar and its name. The fight holds still; the crowd and other bosses are hidden meanwhile. Every real boss
+  gets it each time; two at once come one after the other. It needs Settings' close-ups on (so the Developer's World and co-op play without; there the roar sounds at once).
+- **The ridge** is looked for in slices of 1.5 ms a frame before it starts (`scouted`): near the boss's road, land that hides it, open sky behind, no tree, house or banner in the
+  way. At the end the boss walks on from that ridge. Camera: `Cam.film`, called last in `Cam._late`. Storm: `shaders/fx/titan_dread.gdshader` (things that burn keep their light), warmed by KsWarm.
+- **Roars**: `tools/sfx/sounds_foes.py` builds `roar_<id>` for all 15, plus `titanDread` and `titanStep`. Used at the entrance, at each phase, in rage.
+- **Looks** (all 15, `tools/models/mobs/<id>.js`): new faces (maws with fire behind crooked teeth, heavy brows, tusks, glowing wounds) and trophies of old battles (skulls, stuck spears, torn banners,
+  cages, chains) from new helpers in `tools/models/kit.js`: `skullet, stuck, gash, gibbet`. 75k to 125k triangles, with 3 to 9 LODs; the numbers the game reads (`<id>.json`) did not change. In the close-up
+  `side`, `low`, `near` in table `T` place the eye (try others with `titan_film_shots.gd -- --side= --low= --near=`).
+- **No merged boss mesh any more**: `Enemies._kind` of a boss is empty (Bosses draws them); KsWarm draws the boss of the next wave once, tiny (`Bosses.tiny`), which took a 22 to 46 ms frame out of the break before it.
+- **Real titans on waves 13, 28 and 43** (`Waves.titans_of`, `titan_scale`) in place of ordinary foes blown up; never the realm's own boss of a near wave.
+- **Size and strength** (`data/giant.json`): full 1.0 (was 0.8), engines x1.15 to 1.3, `tough` by realm (damage they take x0.9 to 0.56; toughness, not life, because blows grow
+  with life), shares and `hpK` up. At rage its roar stops towers within 16 m for 2.5 s. A giant below `full` is a shade: no seal. Measured with danger_play (realm 6 wave 43: fought 27 to 52 s instead of 8).
+- Tests: `tests/titan_film_test.gd` (`--part=0..3` side by side), pictures `tests/titan_film_shots.gd`.
+- Co-op version 11 (waves and sizes differ). `coop_bosses_test` used to say "young ones twice or missing": the test counted after the host went on and a fallen giant had poured out its young; fixed in the test, the game was right.
 
 ## Bosses' own shots (Dec 30, 2026, thread "Give every boss its own projectile")
 Noah: "all bosses shoot the same projectile. Make sure each bosses projectile is specialized to them and they have some kind of animation of sending it off so it makes sense and they aren't just

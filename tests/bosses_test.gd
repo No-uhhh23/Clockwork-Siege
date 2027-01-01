@@ -42,7 +42,7 @@ func _init() -> void:
 		B.gate = 1e9; B.state = "wave"; B.spawners = []
 		var giant: bool = D.table("boss_defs")[id].has("g") or id == "kagebo"
 		var path: GamePath = B.path_for(0)
-		var e: Foe = E.spawn(id, path, maxf(0.0, path.L - 45.0), 0.0, {"scale": 0.8 if giant else 0.0, "hp_mul": 40.0})
+		var e: Foe = E.spawn(id, path, maxf(0.0, path.L - 45.0), 0.0, {"scale": float(D.table("giant").full) if giant else 0.0, "hp_mul": 40.0})
 		check(e != null and Bo.inst.has(e.uid), id + ": spawned and drawn by Bosses")
 		var n0: int = E.list.size(); var max_n := n0; var marks_seen := 0; var r0: int = Bo.rings_drawn; var t_sim := 0.0; var gate0: float = B.gate
 		var dur0 := 0.0

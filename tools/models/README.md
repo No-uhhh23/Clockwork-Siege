@@ -69,7 +69,7 @@ do not model dents or scratches. Vertex layout: COLOR = sRGB colour, alpha = bak
 arms, drums...). A redesign is `mobs/<boss id>.js`: `(MB, kitFor, HD, X) => { const B = new MB(), K = kitFor(B); ... return { body: B, parts: { name:
 [builder, [pivot x, y, z]] } }; }`. Keep V6.2's part names and pivots exactly: `scripts/bosses/bosses.gd` poses them. `X` holds V6.2's helpers
 (swingD, swingT, gCrv, the boss palettes). Sizes are metres, roughness of shape `--tol=0.012`. In the game: copy to `assets/models/bosses/`, import,
-`models_pack.gd -- --cats=bosses`, `frac_bake.gd -- --ids=<ids>`, then `tests/bosses_test.gd` and `tests/frac_boss_shot.gd`. Budget about 60k triangles.
+`models_pack.gd -- --cats=bosses`, `frac_bake.gd -- --ids=<ids>`, then `tests/bosses_test.gd` and `tests/frac_boss_shot.gd`. Budget about 60k triangles for a kind that comes in numbers, up to 125k for a titan boss (one or two at a time, with LODs).
 
 # Towers and their guns
 

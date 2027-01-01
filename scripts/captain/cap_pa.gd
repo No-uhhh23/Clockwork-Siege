@@ -121,6 +121,34 @@ func sight(rdt: float) -> Vector3:
 	ey.y = maxf(ey.y, C.ground_y(ey.x, ey.z) + 0.6)
 	return ey
 
+# ---------------------------------------------------------------- how a machine's blade looks as it strikes (until Jan 1 a pale fan and a flat white ring)
+## the line its edge leaves: the same fine stroke of light as his own blades', as much heavier as it is bigger. Swords gold, spears ice-blue
+func line(TL: CapTipLine, heavy: bool) -> void:
+	TL.life = 0.44 if heavy else 0.34; TL.w = (0.05 if heavy else 0.038) * C.S(); TL.form = 1 if C.rig.w.get("pole", false) else 2; TL.peel = 0.4 * C.S()
+
+## steam out of the two valves on its back as it puts its weight into a blow: thin, sideways and gone at once, never before its head or the foes
+func vent(n: int) -> void:
+	var k: float = C.S(); var c := cos(C.yaw); var s := sin(C.yaw)
+	for i in n:
+		for sd in [-1.0, 1.0]:
+			var v := 5.0 + randf() * 3.0
+			C.fxa(&"alpha", [C.x - s * 0.34 * k + c * sd * 0.3 * k, C.y + 1.2 * k, C.z - c * 0.34 * k - s * sd * 0.3 * k, c * sd * v - s * 2.0, 1.2 + randf(), -s * sd * v - c * 2.0,
+				0.34 + 0.16 * randf(), 0.16, 0.7 + 0.3 * randf(), [0.92, 0.92, 0.95], 0.3, null, -0.4, 4.5, 0.0, randf() * 6.0, 0.6])
+
+## its weight comes down: the earth splits red-hot, stone stands up out of it in a ring, clods and dust fly
+func landed(cx: float, gy: float, cz: float, r: float) -> void:
+	C.fx("ring", [cx, gy + 0.15, cz, r, [2.4, 1.1, 0.4], 0.32, 0.8])
+	C.fx("dir_sparks", [cx, gy + 0.25, cz, 0.0, 1.0, 0.0, 18, 11, [4.0, 2.2, 0.8], 0.45, 0.1])
+	if C.ground_splash(cx, cz, 1.0): return
+	C.art._dust_out(cx, gy, cz, 12, r * 0.4, 8.0, 1.0)
+	for i in 14: C.fxa(&"chunks", [cx + (randf() - 0.5) * 2.4, gy + 0.2, cz + (randf() - 0.5) * 2.4, (randf() - 0.5) * 10.0, 6.0 + randf() * 6.0, (randf() - 0.5) * 10.0, 0.1 + randf() * 0.18, [0.4, 0.33, 0.25], 1.3, 12])
+	if C.rocks == null or not C.world_built(): return
+	C.rocks.add_crack(cx, cz, r * 0.85, 0.8)
+	var n := 7 + roundi(r)
+	for i in n:
+		var a := (i + randf() * 0.6) / n * TAU; var q := r * (0.5 + 0.2 * randf())
+		C.rocks.add_rock(cx + cos(a) * q, cz + sin(a) * q, 0.6 + 0.35 * randf(), 0.02 + randf() * 0.08)
+
 # ---------------------------------------------------------------- one shot
 func fire(k := 1.0, extra := {}) -> void:
 	var sp: float = float(A.get("spin", 0.0))
@@ -131,7 +159,7 @@ func fire(k := 1.0, extra := {}) -> void:
 	if fam == "cast": castN += 1
 	if fam == "rocket": loaded = false
 	if fam == "throw": starIn = false
-	var dmg: float = C.dmg_base * C.dmg_mul() * float(A.dmg) * k * (CapArms.AIM_BONUS if aimK > 0.5 else 1.0)
+	var dmg: float = C.dmg_base * C.dmg_mul() / rk() * float(A.dmg) * k * (CapArms.AIM_BONUS if aimK > 0.5 else 1.0)
 	var delay := 0.14 if fam == "throw" else (0.07 if fam == "cast" else (0.06 if fam == "chain" else 0.0))
 	var hand := ("R" if castN % 2 else "L") if fam == "cast" else ""
 	_after(delay, func(): _go(dmg, hand, extra))

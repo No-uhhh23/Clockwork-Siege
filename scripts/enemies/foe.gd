@@ -49,7 +49,6 @@ var tk_fx := 0.0
 var regen_dummy := 0.0
 
 # the castle
-var siege_t := 2.0
 var sg := 0                  # Siege director bits (1 reached the walls, 2 came near, 4 came close)
 
 # body / locomotion
@@ -58,7 +57,6 @@ var fl_d := 1.0
 var fl_r := 0.0
 # a boss's own state (Bosses)
 var boss_state: Variant = null
-var _siege := false   # attacks towers / the captain in pass 3 (Enemies._cache_def)
 
 func visible_to(detect: bool) -> bool:
 	return detect or not smoke or reveal_t > 0.0

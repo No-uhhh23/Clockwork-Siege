@@ -48,10 +48,12 @@ func _init() -> void:
 	var cam := root.get_viewport().get_camera_3d()
 	if cam == null: cam = Camera3D.new(); main.add_child(cam); cam.make_current()
 	var last := w0; var R := _row(); var t := 0.0; var ods := 0; var tp := {}; var see := 0.0; var face := 0.0; var was: float = C.hp; var dps := []; var us := []; var bus := root.get_node("Bus")
+	var great := {}   # each titan: [came, last seen alive, nearest to the wall]
 	var said := []; for ev in ["swarm", "swarmBroken"]: bus.on(ev, func(a = null, b = null, _c = null): said.append("%s@%.0f(%s,%s)" % [ev, t, a, b]))
 	while t < float(o.get("ends", "600")) and B.active and B.wave < w0 + int(o.n):
 		var tg: Object = null; var bd := 1e9; var near := 0; var oR: float = B.castle().outer_r()
 		for e in E.list:
+			if e.alive and (e.boss or e.titan): var bk := "%s %.2f" % [e.id, e.scale]; var bb: Array = great.get(bk, [t, t, 999.0, 0.0, 0.0]); great[bk] = [bb[0], t, minf(bb[2], Vector2(e.x, e.z).length() - B.castle().wall_r()), bb[3] if bb[3] > 0.0 or e.hp > e.max_hp * 0.97 else t, e.max_hp / e.dmg_taken_mul]
 			if not e.alive or e.untargetable: continue
 			var dc := Vector2(e.x, e.z).length()
 			if dc < oR + 12.0: near += 1
@@ -113,6 +115,7 @@ func _init() -> void:
 		R.sent = maxi(R.sent, W.siege.sent) if B.state == "wave" else R.sent
 		R.P = W.siege.P if B.state == "wave" else R.P
 	if o.has("ends"): print("ENDS ", "PASS" if B.wave > w0 or B.state != "wave" else "FAIL: %d foes left, %d hunting" % [E.list.size(), G.swarm.hunters.size()])
+	for bk in great: print("DP TITAN %s lived %.0f s, fought %.0f s, came within %.0f m of the wall, life %.0f" % [bk, great[bk][1] - great[bk][0], great[bk][1] - great[bk][3], great[bk][2], great[bk][4]])
 	print("DP END wave %d state %s t %.0f" % [B.wave, B.state, t])
 	quit()
 

@@ -159,3 +159,104 @@ def _(i):   # a lookout's whistle and wooden clappers
     c = lambda: mix((modal([ru(880, 940), 1850, 2900], [0.03, 0.02, 0.01]), 1), (env(noise(0.02, 800, 6000), 0, 0, 0.003), 0.6))
     return verb(mix((w, 0.4), (c(), 0.9, 0.42), (c(), 0.9, 0.56), (c(), 1.0, 0.7)), "vast", 0.3)
 # the horde itself: a loop that follows how many foes are near (Sfx.horde): feet, iron, breath, far growls
+
+# ------------------------------------------------------------------------------- each titan's own roar (TitanFilm: heard before it is seen, then to your face)
+# No wind, no hiss, no ringing bells: throats, dry iron, drums. Every one has its own body (the note of its iron tube), its own rhythm and its own way to end.
+ROAR = dict(tail=0.6, bass=0.45, top=2, pk=1, duck=[2.2, 0.4], center=True, nofall=False)
+def throat(names, p, body, L, am=0, k=0.4, drive=2.6, metal=0.35, atk=0.06, low=0.5):
+    """names = [(recording, pitch factor, start in it, level)]; an octave-down double weighs `low`"""
+    Y = []
+    for nm, q, at, g in names:
+        Y.append((rec(nm, p * q, at=at, dur=L, fo=0.3), g))
+        if low: Y.append((rec(nm, p * q * 0.5, at=at, dur=L * 0.8, fo=0.4), g * low, 0.02))
+    x = sat(mix(*Y), drive)
+    if am: x = growl_am(x, am, k)
+    t = np.arange(len(x)) / SR
+    return tube(x * np.clip(t / atk, 0, 1)[:, None], body, 0.75, metal)
+def bend(x, a, b):
+    """the whole voice slides from pitch a to pitch b"""
+    m = len(x); r = np.linspace(a, b, m); pos = np.cumsum(r); pos = pos[pos < m - 1]; i = pos.astype(int); f = (pos - i)[:, None]
+    return x[i] * (1 - f) + x[i + 1] * f
+def floor_(L, f0=95, f1=48, g=0.35): return (env(sweep(f0, f1, L, 0.6, "saw"), 0.08, L * 0.25, 0.5), g)
+def titan(key, L):
+    def deco(fn): S("roar_" + key, 2, -13.5, L, **ROAR)(lambda i: verb(small_speaker(fn(i), 130, 0.8), "vast", 0.32)); return fn
+    return deco
+@titan("kagebo", 4.4)
+def _(i):   # the starved giant: an empty chest drawing itself up into one long falling moan, old joints under it
+    x = throat([(T + "troll-roars_0", 0.8, [0.0, 3.4][i], 1.0), (RG + "shade8", 0.7, 0, 0.8), (CR + "monster_03", 0.6, 0, 0.6)], 0.62, 49, 3.6, 9, 0.35, atk=0.5)
+    return mix((bend(x, 1.25, 0.72), 1.0), floor_(3.0, 80, 40), (rec(K5 + "creak1", 0.34), 0.5, 0.1), (rec(K5 + "creak3", 0.3), 0.45, 1.5), (ratchet(7, 2.2, 0.5, -0.3), 0.14, 0.4))
+@titan("gasha", 3.8)
+def _(i):   # the bones: teeth chatter faster and faster, then the jaw drops open on a dry shriek
+    teeth = mix(*[(clack(ru(0.62, 0.8)), 0.5 + 0.03 * k, 1.05 * (1 - (1 - k / 17) ** 1.7)) for k in range(17)])
+    x = lp(throat([(CR + "scream_01", 0.62, 0, 1.0), (C2 + "monster_17", 0.6, 0, 0.8), (CR + "roar_02", 0.55, 0, 0.8)], 0.9, 155, 2.5, 31, 0.5), 1300, 3)
+    return mix((lp(teeth, 2600), 0.95), (bend(x, 1.1, 0.8), 1.0, 1.0), (floor_(2.0)[0], 0.3, 1.0), (lp(rec(BF + "rock_breaking_01", 0.7), 1500), 0.35, 1.0))
+@titan("daidara", 4.0)
+def _(i):   # the mask on its long neck: a woman's wail that climbs too far and breaks in the throat
+    a = bend(throat([("peacock-scream/peacockscream", 0.55, 0, 1.0), (C2 + "human_0%d" % (4 + i), 0.6, 0, 0.5), (CR + "hurt_05", 0.5, 0, 0.5)], 0.9, 262, 2.4, 0, 0, 2.2, 0.45, 0.25, 0.7), 0.6, 1.35)
+    b = throat([(CR + "roar_03", 0.7, 0, 1.0), (C2 + "roar_05", 0.6, 0, 0.8)], 0.8, 98, 1.9, 27, 0.55)
+    return mix((a, 0.9), (b, 1.0, 1.35), (floor_(1.8)[0], 0.3, 1.35), (ratchet(20, 1.3, 1.0, 0.4), 0.22, 0.1))
+@titan("kikkosha", 3.2)
+def _(i):   # the shell beast: two short bellows like a battering ram, its plates slamming shut between them
+    def h(p, L): return throat([("t-rex-calls/t-rex_calls", 0.9, 1.0 + 6 * i, 1.0), (T + "troll-roars_0", 0.7, 3.4, 0.9)], p, 66, L, 19, 0.35)
+    return mix((h(0.8, 0.8), 0.9), (h(0.66, 1.8), 1.1, 0.95), (rec(MW + "metal_slam_01", 0.5), 0.9, 0.82), (rec(BF + "metal_hit_03", 0.45), 0.5, 0.84), (thump(120, 44, 0.16), 1.1, 0.82), (floor_(1.8)[0], 0.35, 0.95))
+@titan("nio", 3.8)
+def _(i):   # the serpent: a rattle winding up in its throat, then the strike
+    r = mix(*[(clack(ru(1.0, 1.25)), 0.22 + 0.022 * k, 1.2 * (k / 30) ** 0.72) for k in range(30)])
+    x = throat([(C2 + "monster_14", 0.5, 0, 1.0), (CR + "monster_01", 0.55, 0, 0.9), (CR + "roar_01", 0.5, 0, 0.8)], 0.85, 116, 2.4, 44, 0.6)
+    x = lp(x, 1500, 3); r = lp(r, 3500)
+    return mix((r, 0.9), (bend(x, 0.75, 1.1), 1.1, 1.15), (floor_(2.0, 120, 50)[0], 0.35, 1.15))
+@titan("raijin", 4.2)
+def _(i):   # the drummer: he laughs, each laugh a blow on the great drum, and the last one splits the sky
+    def ha(p, L): return throat([(T + "troll-roars_0", 0.9, [0.0, 6.8][i], 1.0), (CR + "troll_02", 0.8, 0, 0.8)], p, 82, L, 0, 0, 3.0)
+    Y = [(ha(1.02 - 0.05 * k, 0.3), 0.75, 0.36 * k) for k in range(4)] + [(taiko(58, 0.3, 0.7), 1.0, 0.36 * k) for k in range(4)]
+    return mix(*Y, (ha(0.74, 2.2), 1.15, 1.55), (taiko(44, 0.6, 0.6), 1.3, 1.55), (crack(0.9, 0.05), 0.8, 1.55), (arc(0.9, 100, 0.4), 0.3, 1.6), (rec("chunky-explosion/Chunky_Explosion", 0.5, dur=2.2, fo=0.8), 0.5, 1.6))
+@titan("kagutsu", 4.0)
+def _(i):   # the furnace: the door is thrown back, the fire takes a breath, and it roars with the whole kiln
+    x = throat([(T + "troll-roars_0", 0.75, [1.5, 3.4][i], 1.0), (BB + "Growl", 0.8, 0, 0.9), (CR + "monster_07", 0.6, 0, 0.7)], 0.66, 58, 2.9, 15, 0.3, 3.2)
+    return mix((rec(MW + "metal_slam_01", 0.42), 1.0), (thump(110, 40, 0.2), 1.2), (x, 1.1, 0.5), (lp(flame(2.8, 0.3, 1.2, 0.5), 2200), 0.75, 0.45), (floor_(2.6, 70, 42)[0], 0.45, 0.5), (rec(CR + "roar_03", 0.45), 0.4, 0.9))
+@titan("mannendokei", 3.8)
+def _(i):   # the belfry golem: three low grunts, each with the log driven home, no bell: its own tongue held fast
+    def g(p, L): return throat([(CR + "troll_0%d" % (i + 1), 0.7, 0, 1.0), (T + "troll-idle-noises_0", 0.7, 2 + 5 * i, 0.8)], p, 70, L, 12, 0.3)
+    hit = mix((thump(140, 50, 0.14), 1.2), (clang(118, 0.1), 0.4), (rec(WD + "crack0%d" % (i + 1), 0.45), 0.7))
+    return mix((g(0.8, 0.6), 0.9), (hit, 0.9, 0.55), (g(0.72, 0.6), 1.0, 0.8), (hit, 1.0, 1.35), (g(0.6, 1.9), 1.2, 1.6), (floor_(1.8)[0], 0.35, 1.6))
+@titan("karasu", 3.4)
+def _(i):   # the crow king: three caws big as gates, the last torn long, wings beating under them
+    def c(p, L): return throat([("crow-caw/crow_caw", 0.62, 0, 1.0), (CR + "roar_0%d" % (i + 1), 0.8, 0, 0.7), ("peacock-scream/peacockscream", 0.5, 0, 0.3)], p, 175, L, 38, 0.5, 3.0)
+    return mix((c(0.85, 0.5), 0.9), (c(0.8, 0.5), 0.95, 0.62), (bend(c(0.66, 1.9), 1.15, 0.8), 1.15, 1.25), *[(rec("dragon-flap-0/dragonflap", 0.55, dur=0.8), 0.6, 0.35 + 0.7 * k) for k in range(4)], (floor_(1.6)[0], 0.3, 1.25))
+@titan("ushioni", 3.8)
+def _(i):   # the bull-demon: an ox's bellow from a wet throat, pushed up at the end like a charge
+    x = bend(throat([("some-animal-noise/some_animal_noise", 0.6, 0, 0.5), (T + "troll-roars_0", 0.85, 6.8, 1.0), (CR + "monster_07", 0.7, 0, 1.0)], 0.74, 61, 3.2, 24, 0.4, 3.0), 0.72, 1.2)
+    return mix((x, 1.1), (rec("water/slime_09", 0.5), 0.5, 0.05), (rec(C2 + "slime_04", 0.5), 0.45, 1.3), (floor_(2.6, 60, 88)[0], 0.4), (rec(C2 + "stomp_01", 0.6), 0.7, 2.0))
+@titan("mukuro", 4.2)
+def _(i):   # the hollow shogun: a war cry in the old style shouted out of an empty helmet, the whole suit of plates answering
+    a = throat([(C2 + "human_0%d" % (1 + i), 0.7, 0, 1.0), (BB + "Voice", 0.75, 0, 0.9), (CR + "grunt_03", 0.7, 0, 0.5)], 0.85, 124, 0.6, 0, 0, 2.4, 0.6, 0.03, 0.8)
+    b = bend(throat([(BB + "Voice 2", 0.7, 0, 1.0), (C2 + "roar_04", 0.6, 0, 1.0), (T + "troll-roars_0", 0.9, 0, 0.6)], 0.8, 104, 2.6, 17, 0.25, 2.8, 0.6, 0.05, 0.8), 1.05, 0.75)
+    return mix((a, 1.0), (taiko(62, 0.3, 0.8), 0.9), (b, 1.1, 0.75), (taiko(50, 0.5, 0.6), 1.1, 0.75), (iron(12, 1.6, 0.6), 0.25, 0.9), (rec("fantasy-weapons-and-apparel-sfx-library/sword-knife-clash-13", 0.5, dur=0.8), 0.25, 2.5), (floor_(2.0)[0], 0.3, 0.75))
+@titan("kunikuzushi", 3.6)
+def _(i):   # the rat engine: a giant rat's squeal over a boiler running up too fast
+    sq = bend(throat([(CR + "cute_01", 0.4, 0, 0.8), (C2 + "monster_17", 0.6, 0, 1.0), (CR + "scream_01", 0.55, 0, 0.7)], 0.95, 205, 2.0, 36, 0.5), 0.8, 1.3)
+    eng = mix(*[(thump(150 - k, 58, 0.05), 0.55 + 0.015 * k, 2.6 * (1 - (1 - k / 34) ** 1.5)) for k in range(34)])
+    return mix((eng, 0.9), (ratchet(44, 2.6, 0.6, 0.45), 0.3), (sq, 1.0, 0.75), (throat([(BB + "Growl 2", 0.7, 0, 1.0)], 0.7, 72, 2.4, 22, 0.4), 0.9, 0.9), (rec(MW + "metal_slam_01", 0.55), 0.7, 2.75))
+@titan("ozaru", 3.6)
+def _(i):   # the scorpion: plates clicking like a thousand knives, then one grating screech as the tail locks back
+    cl = mix(*[(clack(ru(1.1, 1.7)), ru(0.25, 0.6), ru(0, 1.5)) for k in range(36)])
+    x = throat([(C2 + "alien_09", 0.5, 0, 1.0), (CR + "roar_02", 0.6, 0, 0.9), ("small-dino-raspy-calls/small_dino_raspy_calls", 0.55, 1.0 + 2 * i, 0.8)], 0.8, 138, 2.3, 52, 0.6, 3.0)
+    x = lp(x, 1700, 3); cl = lp(cl, 3800)
+    return mix((cl, 0.55), (x, 1.1, 1.0), (rec(K5 + "creak2", 0.36), 0.6, 0.5), (rec(MW + "metal_close_01", 0.5), 0.8, 1.0), (floor_(1.9)[0], 0.3, 1.0))
+@titan("wanyudo", 3.8)
+def _(i):   # the burning wheel: a man's scream turning round and round, coming nearer with every turn
+    x = throat([(CR + "scream_01", 0.55, 0, 0.8), (BB + "Voice 1", 0.7, 0, 1.0), (T + "troll-roars_0", 0.95, 0, 0.9)], 0.8, 92, 3.2, 0, 0, 2.8)
+    t = np.arange(len(x)) / SR; ph = 2 * np.pi * np.cumsum(1.6 + 2.4 * np.clip(t / 2.4, 0, 1)) / SR
+    x = x * np.stack([0.55 + 0.45 * np.sin(ph), 0.55 + 0.45 * np.sin(ph + 1.2)], 1)
+    return mix((x, 1.15), (lp(flame(3.2, 0.3, 1.0, 0.6), 2400), 0.6), *[(thump(120, 50, 0.08), 0.6, a) for a in (0.1, 0.7, 1.2, 1.62, 2.0, 2.32, 2.62)], (floor_(2.8, 60, 80)[0], 0.35))
+@titan("tekkosen", 4.6)
+def _(i):   # the keep: the whole castle groans as it stands, its horn of steam, then every gun on its walls
+    x = throat([(T + "troll-roars_0", 0.6, [3.4, 0.0][i], 1.0), ("moving-boulder/boulder_drop_0", 0.5, 0, 0.5)], 0.62, 44, 2.8, 8, 0.3, 3.0)
+    guns = mix(*[(rec(BS + "cannon_hit_cannon_1", ru(0.6, 0.75), dur=1.2), 0.8, 2.0 + a) for a in (0.0, 0.17, 0.3, 0.52)], *[(thump(120, 38, 0.2), 1.0, 2.0 + a) for a in (0.0, 0.3, 0.52)])
+    return mix((x, 1.1), (rec(K5 + "creak1", 0.3), 0.6, 0.1), (horn([(55, 0, 2.0), (58.3, 0.05, 1.9)], 2.6, 0.8, 0.1), 0.45, 0.3), (guns, 0.8), (floor_(2.6, 60, 38)[0], 0.45))
+@S("titanDread", 2, -19, 3.4, tail=0.8, bass=0.45, center=True)
+def _(i):   # the land goes dark: a low drum, and something very big breathing behind the hill
+    return verb(mix((taiko(42, 0.7, 0.35), 1.0), (taiko(42, 0.6, 0.3), 0.7, 1.2), (env(sweep(52, 44, 3.0, 1.0, "saw"), 0.6, 1.2, 0.9), 0.3), (rec(T + "troll-idle-noises_0", 0.42, at=4 + 6 * i, dur=2.4, fo=0.8), 0.6, 0.3)), "vast", 0.3)
+@S("titanStep", 4, -15.5, 2.2, tail=0.4, bass=0.55, top=3, center=True)
+def _(i):   # one foot of it
+    return verb(small_speaker(mix((thump(105, 30, 0.34, 0.05, 1.4), 1.5), (rec(C2 + "stomp_01", ru(0.45, 0.55)), 0.9), (crunch(150, 1300, 0.12), 0.6), (rec("moving-boulder/boulder_drop_0", ru(0.55, 0.7)), 0.7), (rubble(14, 1.1, 0.6), 0.25, 0.12)), 120, 0.9), "vast", 0.28)

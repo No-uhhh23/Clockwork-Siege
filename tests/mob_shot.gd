@@ -2,6 +2,7 @@ extends SceneTree
 ## Close pictures of foe models in a realm's real light, with the foes' own material (ks_mob): for modelling and before / after sheets.
 ## Run: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/mob_shot.gd -- --ids=kohitsuji,ne,inu [--from=/dir/of/glb] [--out=shots/mobs]
 ##   [--map=0] [--menace=0.3] [--yaw=35] [--views=3 (turns of the model)] [--walk=0.4] [--lod=0|1|2 (distance mesh)|3 (shadow shape)] [--size=1600x900] [--name=x]
+##   [--face=height,forward,distance]: the last view is its face close up
 ##   --from: GLB files not imported yet (tools/models/build.js output); without it the game's own models (assets/models/enemies).
 ##   Bosses and giants work too (--ids=gasha,nio): body and moving parts at their pivots, always at full menace.
 ## One picture per run: a row per id, a column per view, every model fitted to its cell.
@@ -47,6 +48,9 @@ func _init() -> void:
 		for v in views:
 			var a := deg_to_rad(float(o.yaw) + v * 360.0 / views); var d := R / sin(deg_to_rad(13.0)) * 0.86
 			cam.look_at_from_position(c + Vector3(sin(a) * cos(0.32), sin(0.32), cos(a) * cos(0.32)) * d, c)
+			if o.has("face") and v == views - 1:   # --face=height,forward,distance: the last view looks its face in the eye from below
+				var q: PackedStringArray = o.face.split(","); var at := mi.position + Vector3(0, float(q[0]), float(q[1])); var b := deg_to_rad(float(o.yaw) * 0.7)
+				cam.look_at_from_position(at + Vector3(sin(b) * cos(0.2), -0.12, cos(b) * cos(0.2)) * float(q[2]), at)
 			for k in 3: await process_frame
 			var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8)
 			sheet.blit_rect(im, Rect2i(0, 0, W0, H0), Vector2i(v * W0, r * H0))
