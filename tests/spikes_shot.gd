@@ -1,10 +1,10 @@
 extends SceneTree
 ## The spike ring outside the castle's wall, close. Run (cloud):
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --rendering-driver vulkan --path . --script tests/spikes_shot.gd -- [--out=shots]
-## [--name=new] [--map=N] [--grades=0,1,2,3,4] [--wall=1] (the wall's material) [--stage=20] [--views=stand,close,side,far] [--tier=high] [--size=1280x720]
+## [--name=new] [--map=N] [--grades=0,1,2,3,4] [--wall=1] (the wall's material) [--stage=20] [--views=stand,close,side,far] [--tier=high] [--ward=0..10] (the spirit ward) [--size=1280x720]
 func _init() -> void:
 	await process_frame
-	var o := {"out": "shots", "name": "new", "map": "0", "grades": "0,1,2,3,4", "wall": "1", "stage": "20", "views": "stand", "tier": "high", "size": "1280x720"}
+	var o := {"out": "shots", "name": "new", "map": "0", "grades": "0,1,2,3,4", "wall": "1", "stage": "20", "views": "stand", "tier": "high", "size": "1280x720", "ward": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() == 2: o[kv[0]] = kv[1]
@@ -21,6 +21,7 @@ func _init() -> void:
 	root.disable_3d = true
 	for gs: String in String(o.grades).split(","):
 		C.castle_stage(int(o.stage), {"walls": 8 + int(o.wall), "stakes": 8 + int(gs), "cannon": 3}, "gun")
+		if int(o.ward) > 0: C.P.asc = {"ward": int(o.ward)}; C.sync_asc()
 		var r: float = C.outer_r()
 		for v: String in String(o.views).split(","):
 			var at := func(ang: float, rad: float, up: float) -> Vector3:
@@ -32,6 +33,8 @@ func _init() -> void:
 				"close": cam.look_at_from_position(at.call(0.86, r + 3.4, 1.5), at.call(0.76, r + 0.7, 0.6))
 				"side": cam.look_at_from_position(at.call(0.98, r + 1.9, 1.1), at.call(0.7, r + 0.9, 0.6))
 				"top": cam.look_at_from_position(at.call(0.8, r + 3.0, 5.0), at.call(0.75, r + 0.6, 0.0))
+				"ward": cam.look_at_from_position(at.call(0.75, r + 8.0, 6.0), at.call(0.75, r + 2.6, 0.9))
+				"line": cam.look_at_from_position(at.call(0.95, r + 3.3, 2.2), at.call(0.6, r + 3.2, 1.0))
 				"far": cam.look_at_from_position(at.call(0.95, r + 24.0, 9.0), at.call(0.75, r, 1.0))
 			for k in 3: await process_frame
 			root.disable_3d = false   # (software Vulkan takes seconds a picture: 3D is drawn only for the two frames that are kept)

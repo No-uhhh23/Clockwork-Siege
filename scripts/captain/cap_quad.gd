@@ -53,9 +53,10 @@ func free_nodes() -> void:
 
 func pivot(i: int) -> Vector3: return rig.skel.get_bone_global_pose(rig.bi.spine) * Vector3(PIVOT.x * (-1.0 if i == 0 else 1.0), PIVOT.y, PIVOT.z)
 
-func _lay(i: int, a: float, back := 0.0) -> void:
-	var F := Vector3(0, sin(a), cos(a))
-	guns[i].transform = Transform3D(Basis(CapPose.quat(F, Vector3(0, -F.z, F.y))), pivot(i) - F * back)
+func _lay(i: int, a: float, back := 0.0, side := 0.0) -> void:
+	var t := Basis(Vector3.UP, side)
+	var F := t * Vector3(0, sin(a), cos(a))
+	guns[i].transform = Transform3D(Basis(CapPose.quat(F, t * Vector3(0, -cos(a), sin(a)))), pivot(i) - F * back)
 
 ## nobody works them: they look the way the gun in his hand does, and stand up as he draws it back to his side (CapTPA's mini carry pose)
 func follow() -> void:
@@ -64,18 +65,19 @@ func follow() -> void:
 	a = lerpf(REST, a, smoothstep(0.11, 0.18, rig.weapon.position.z))
 	for i in 2: _lay(i, a)
 
-## rk: how far he is at the ready; ap: his aim's pitch; kick: 0..1 of each gun; spin: the barrels' angle
-func aim(rk: float, ap: float, kick: Array, spin: float, firing: bool, dt: float) -> void:
+## rk: how far he is at the ready; track: what he aims at (cap_track.gd); kick: 0..1 of each gun; spin: the barrels' angle
+func aim(rk: float, track, kick: Array, spin: float, firing: bool, dt: float) -> void:
 	# a weight on a spring: they drop into line, dip a little past it and settle
 	var h := minf(dt, 0.1); var n := maxi(1, ceili(h / 0.017))
-	var to := lerpf(REST, ap, smoothstep(0.0, 1.0, rk))
+	var to := lerpf(REST, asin(track.from((pivot(0) + pivot(1)) * 0.5).y), smoothstep(0.0, 1.0, rk))
 	for k in n:
 		_v += ((to - _a) * 260.0 - _v * 21.0) * h / n
 		_a += _v * h / n
 	for i in 2:
 		var sh := Vector3.ZERO
+		var f: Vector3 = track.from(pivot(i))
 		if firing and dt > 0.0: sh = Vector3(randf() - 0.5, randf() - 0.5, 0) * 0.008
-		_lay(i, _a + float(kick[i]) * 0.03, float(kick[i]) * 0.035)
+		_lay(i, _a + float(kick[i]) * 0.03, float(kick[i]) * 0.035, atan2(f.x, f.z) * rk)
 		guns[i].position += sh
 	for i in bars.size(): if bars[i]: bars[i].rotation.z = spin * (1.0 if i % 2 else -1.0)
 	warm(firing, dt)

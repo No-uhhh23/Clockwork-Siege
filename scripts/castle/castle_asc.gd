@@ -182,23 +182,27 @@ static func _spire(wb: int) -> MeshInstance3D:
 	return n
 
 func _ward(c: Node, wl: int) -> void:
-	var rw: float = c.outer_r() + 2.4
+	var rw: float = c.outer_r() + c.WARD_OUT
 	var N := 6 + 2 * maxi(1, wl)
 	var up := 0.9 + 0.085 * wl
 	var wb := 10 if wl >= 10 else 7 if wl >= 7 else 4 if wl >= 4 else 1
 	var ord := ward_order(N)
 	var cy: float = c.castle_h() - 0.05
 	var tops: Array = []
+	var guns: Array = range(c.GUN_ROWS[0]).map(func(i): return c.asc_slot("gun", i)).filter(func(P): return P.get("outer", false)).map(func(P): return float(P.a))
 	for s in N:
 		var at: int = ord[s]
 		var a := at / float(N) * TAU + 0.2
+		for g: float in guns:   # never under a gun of the outer wall: the long barrels reach out over the spires of a low wall
+			var d := KsU.ang_diff(a, g)
+			if absf(d) * rw < 0.95: a = g + (0.95 if d >= 0.0 else -0.95) / rw; break
 		var x := cos(a) * rw
 		var z := sin(a) * rw
 		var yy := KsU.ground_y(x, z) - cy
 		var n := _spire(wb)
 		if n:
-			n.position = Vector3(x, yy - 0.12, z); n.rotation.y = -a; add_child(n)
-		tops.append([at, Vector3(x, yy + 0.62 + up * 0.75, z)])
+			n.position = Vector3(x, yy - 0.12, z); n.rotation.y = -a; n.name = "WardSpire%d" % at; add_child(n)
+		tops.append([at, Vector3(x, yy + 0.62 + up * 0.75, z), a])
 	tops.sort_custom(func(p, q): return p[0] < q[0])
 	# the channel (a bright line on the ground between two stone kerbs) and the strands of light, as one mesh
 	var st := SurfaceTool.new()
@@ -216,15 +220,19 @@ func _ward(c: Node, wl: int) -> void:
 	for i in tops.size():
 		var A: Vector3 = tops[i][1]
 		var Bp: Vector3 = tops[(i + 1) % tops.size()][1]
-		var K := 7
+		var a0: float = tops[i][2]; var da := fposmod(float(tops[(i + 1) % tops.size()][2]) - a0, TAU)
+		var K := 14
+		var on := func(u: float) -> Vector3:   # along the circle, not straight across: a chord between two of eight spires would cut through the spikes
+			var p := A.lerp(Bp, u); var b := a0 + u * da
+			return Vector3(cos(b) * rw, p.y - sin(u * PI) * 0.35, sin(b) * rw)
 		for q in K:
 			var u0 := q / float(K)
 			var u1 := (q + 1) / float(K)
-			var p0 := A.lerp(Bp, u0) - Vector3(0, sin(u0 * PI) * 0.35, 0)
-			var p1 := A.lerp(Bp, u1) - Vector3(0, sin(u1 * PI) * 0.35, 0)
+			var p0: Vector3 = on.call(u0)
+			var p1: Vector3 = on.call(u1)
 			var w := Vector3(0, 0.025, 0)
 			_quad(st, p0 - w, p1 - w, p1 + w, p0 + w, Color("#4ff0d4"), 1.5)
-	var mi := MeshInstance3D.new()
+	var mi := MeshInstance3D.new(); mi.name = "WardLight"
 	mi.mesh = st.commit()
 	mi.material_override = load("res://shaders/ks_vertex_pbr.tres")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

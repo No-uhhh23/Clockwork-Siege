@@ -67,13 +67,13 @@ func _init() -> void:
 		if k % part[1] != part[0]: continue
 		var p: Variant = at[0]
 		if p.tower: p.tower.destroy(); p.tower.form = null; T.list.erase(p.tower); p.tower = null
-		p.open = true; var t: Object = T.build(p, P.form_path(F[k])); await wave(5); E.clear(); foes(1)[0].s = 1.0; R.e = null; R.let_out(); var e: Foe = R.e; e.path = B.paths[at[1]]; e.s = at[2]; e.spd_mul = 0.001
+		p.open = true; var t: Object = T.build(p, P.form_path(F[k])); await wave(5); E.clear(); foes(1)[0].s = 1.0; R.e = null; R.let_out(); var e: Foe = R.e; R._stay = 1e9; e.path = B.paths[at[1]]; e.s = at[2]; e.spd_mul = 0.001
 		var troop: bool = t.branch == "A"; var aimed := 0
 		for q in 90:
-			await process_frame
+			e.s = at[2]; await process_frame
 			if t.target == e: aimed += 1
-		var alone: float = e.hp / e.max_hp; P.enter(t); await fr(30); var b0: int = R.broken; var n := 0; C.x = e.x + 3.0 if troop else C.x; C.z = e.z if troop else C.z
-		while R.e == e and n < 900:
+		var alone: float = e.hp / e.max_hp; e.s = at[2]; P.enter(t); await fr(30); var b0: int = R.broken; var n := 0; C.x = e.x + 3.0 if troop else C.x; C.z = e.z if troop else C.z
+		while R.e == e and n < 2400:
 			var c: Vector3 = Vector3(e.x, e.y + 0.9, e.z) - root.get_camera_3d().global_position; P.yaw = atan2(c.x, c.z); P.pitch = asin(c.normalized().y); e.s = at[2]
 			P.fake_input = {"lmb": n % 40 < 30}; n += 1; await process_frame
 		P.fake_input = null

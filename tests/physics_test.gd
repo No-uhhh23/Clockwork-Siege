@@ -75,8 +75,10 @@ func t_groves() -> void:   # trees, houses, ruins, basalt
 				var a := k * TAU / 6.0 + 0.2; put(o[0] + sin(a) * (o[9] + 4.0), o[1] + cos(a) * (o[9] + 4.0), a + PI); step(30)   # (out of whatever stands there)
 				for i in 70:
 					var p := at(); C.inp.move = Vector2(0, 1); C.inp.sprint = true; step(); jump = maxf(jump, at().distance_to(p))
+					if not C.move._vault.is_empty(): break   # (shut in by basalt: he vaults over it)
 					var d := at() - Vector2(o[0], o[1])
-					if o[3] == 0.0: worst = maxf(worst, o[2] - d.length())
+					if o.size() > 10: worst = maxf(worst, -W.solids._off(o[10], at())[0])
+					elif o[3] == 0.0: worst = maxf(worst, o[2] - d.length())
 					else: worst = maxf(worst, minf(o[2] - absf(d.x * o[4] - d.y * o[5]), o[3] - absf(d.x * o[5] + d.y * o[4])))
 	ok(n > 0, "trees, ruins and houses are solid things (%d tried of %d)" % [n, W.solids.trunks])
 	ok(worst < 0.05 and jump < 0.45, "he does not run through them (%.2f m in, %.2f m a frame at worst)" % [worst, jump])

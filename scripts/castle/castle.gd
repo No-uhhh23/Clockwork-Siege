@@ -202,6 +202,7 @@ func relic_gap(mi: int) -> int:
 	var m: Dictionary = maps[clampi(mi, 0, maps.size() - 1)]
 	return maxi(4, roundi(float(m.waves) / float(RELIC_POOL[mi] if mi < RELIC_POOL.size() else 5)))
 func wall_r() -> float: return _wr
+const WARD_OUT := 3.65   # the spirit ward's circle, m outside outer_r: clear of the spike ring, whose points end at 2.9 (tests/ring_clash_test.gd)
 func outer_r() -> float: return _wr + 3.0
 func village_out() -> float: return 8.9 * _S
 func village_in() -> float: return 7.0 * _S
@@ -1044,7 +1045,7 @@ func _asc_pop_fx(type: String, n0: int) -> void:
 	var col := [lc.x * 3, lc.y * 3, lc.z * 3]
 	_later.append([0.9, func():
 		var y0 := y
-		if type in ["ward", "gold", "iron"]: _fxc(&"ring", [0.0, y0 + 0.5, 0.0, outer_r() + 2.4, col, 0.8, 2])
+		if type in ["ward", "gold", "iron"]: _fxc(&"ring", [0.0, y0 + 0.5, 0.0, outer_r() + WARD_OUT, col, 0.8, 2])
 		else:
 			for i in range(i0, n1):
 				var S: Dictionary = asc_slot(type, i)
@@ -1508,7 +1509,7 @@ func ambient_fx(dt: float) -> void:
 		if asc_live(f): _fxc(&"fire", [f.x * 0.985, f.wy + 1.2 * k, f.z * 0.985, 1, 0.45 * k, 0.5])
 	var wl := asc("ward")
 	if wl:
-		var rw := outer_r() + 2.4
+		var rw := outer_r() + WARD_OUT
 		if randf() < dt * (6 + wl * 3):
 			var a := randf() * TAU
 			var x := cos(a) * rw
@@ -1630,7 +1631,7 @@ func asc_update(dt: float) -> void:
 		asc_aura_t = 0.25
 		var fl := asc("fire")
 		var rf := outer_r() + 4.0
-		var rw := outer_r() + 2.4 + wl * 0.35
+		var rw := outer_r() + maxf(WARD_OUT, 2.4 + wl * 0.35)   # never less than the circle that is seen
 		var fdps := (3.0 + 0.8 * st) * fl
 		var wdps := (2.0 + 0.7 * st) * wl * 1.8
 		for e: Foe in E.in_radius(0, 0, maxf(rf, rw)):

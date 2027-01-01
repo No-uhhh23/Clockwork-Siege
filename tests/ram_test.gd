@@ -16,6 +16,11 @@ func foes(n: int) -> Array:
 		if e: l.append(e)
 	return l
 func slay(e: Object) -> void: E.damage(e, 1e12, "blade", C.strike_src(), {})
+## the golden ram loses its life at a set pace at most: blow after blow, a second between them. How many it took
+func brk(e: Object) -> int:
+	var n := 0
+	while e.alive and n < 200: e.age += 1.0; n += 1; slay(e); await process_frame
+	return n
 func wave(w: int) -> void:   # a wave that waits
 	B.wave = w - 1; B.state = "between"; B.next_wave = W.make(1, w); B.start_wave(); B.spawners.clear(); E.clear(); W.siege.wd = {}; foes(1); await fr(2)
 func shot(n: String) -> void:
@@ -57,20 +62,24 @@ func _init() -> void:
 			await wave(5); R._earned = 500.0; R._due = -1.0; var b0: float = B.stats.batter; var s0: int = R.slipped; var g0: float = L.gold; var h0: float = B.hearts; var hits := 0.0
 			C.x = 200.0; R.let_out(); var e: Foe = R.e; if e == null: ok(false, "none came out"); continue
 			if e.path != B.paths[i]: e.path = B.paths[i]; e.s = maxf(0.0, B.paths[i].ext_s - R.BACK)
-			var t := 0.0; var off := 0.0; var o := GamePath.Out.new(); var hp0 := e.hp; var tgt := 0
+			var t := 0.0; var off := 0.0; var o := GamePath.Out.new(); var hp0 := e.hp; var tgt := 0; var vmax := 0.0; var turns := 0; var d0: float = R.dir; var wrong := 0.0
 			while R.e == e and t < 90.0:
 				await process_frame; t += sp / 60.0
 				if R.e == null: break
 				if t < 0.2: continue
+				vmax = maxf(vmax, absf(R.v))
+				if R.dir != d0: turns += 1; d0 = R.dir; wrong = 0.0
+				wrong += sp / 60.0
+				if wrong > 1.5 and absf(FoeMath.ang_diff(e.yaw, atan2(e.tx * R.dir, e.tz * R.dir))) > 1.2: ok(false, "it looks where it drives: %.2f rad off at %.0f of %.0f m, v %.1f, dir %.0f, reel %.1f" % [FoeMath.ang_diff(e.yaw, atan2(e.tx * R.dir, e.tz * R.dir)), e.s, e.path.L, R.v, R.dir, R._reel]); wrong = -1e9
 				e.path.at(e.s, e.lane, o); off = maxf(off, Vector2(e.x - o.x, e.z - o.z).length())
 				for q in T.list: if q.target == e: tgt += 1
 			var left: float = Vector2(e.x, e.z).length(); n += 1
-			ok(R.slipped == s0 + 1 and B.stats.batter == b0 and B.hearts == h0, "x%d road %d: gone after %.0f s, %.0f m from the middle, life %d%%, off the road %.1f m, aimed at %d, coins %+.0f" % [sp, i, t, left, 100 * e.hp / hp0, off, tgt, L.gold - g0]); ok(tgt == 0, "no tower turned to it"); ok(off < 6.0, "stayed on the road")
+			ok(R.slipped == s0 + 1 and B.stats.batter == b0 and B.hearts == h0, "x%d road %d: gone after %.0f s, %.0f m from the middle, life %d%%, off the road %.1f m, aimed at %d, coins %+.0f" % [sp, i, t, left, 100 * e.hp / hp0, off, tgt, L.gold - g0]); ok(tgt == 0, "no tower turned to it"); ok(vmax > 11.0 and turns >= 3 and t > 40.0, "up and down: %d turns, %.0f m/s" % [turns, vmax]); ok(off < 6.0, "stayed on the road")
 	G.speed = 1.0
 	# the wave ends while it is out; it runs on into the break and may be broken there
 	await wave(5); R._earned = 500.0; R.let_out(); var r: Foe = R.e; for q in E.list.duplicate(): if q != r: slay(q)
 	await fr(90); ok(B.state == "between" and r.alive and R.e == r, "the wave is over, it runs on: %s" % B.state)
-	ok(R.pay >= 40, "it carries %d" % R.pay); var g1: float = L.gold; var b1: int = R.broken; slay(r); ok(R.broken == b1 + 1 and R.e == null, "it bursts"); C.x = r.x; C.z = r.z; await fr(400); ok(L.gold - g1 >= R.pay * 0.9, "%d coins home: %+.0f of %d" % [R.COINS, L.gold - g1, R.pay])
+	ok(R.pay >= 40, "it carries %d" % R.pay); var g1: float = L.gold; var b1: int = R.broken; slay(r); ok(r.alive and r.hp > 0.85 * r.max_hp, "one blow does not break it, however hard: %d%% left" % (100 * r.hp / r.max_hp)); var nb: int = await brk(r); ok(nb >= 10, "%d such blows, a second apart" % nb); ok(R._spilt == 3, "three spills"); ok(R.broken == b1 + 1 and R.e == null, "it bursts"); C.x = r.x; C.z = r.z; await fr(500); ok(L.gold - g1 >= R.pay * 0.9, "%d coins home: %+.0f of %d" % [R.COINS, L.gold - g1, R.pay])
 	slay(r); ok(R.broken == b1 + 1, "only once")
 	# by itself, 8 s into the wave, and never a second one
 	await wave(5); ok(R._due > 0.0 and R.e == null, "on its way"); await fr(500); ok(R.e != null, "there it is"); R.let_out(); ok(E.list.filter(func(q): return q.id == "golden").size() == 1, "only one")

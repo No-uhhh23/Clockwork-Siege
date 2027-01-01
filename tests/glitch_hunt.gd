@@ -177,5 +177,4 @@ func _watch_loot() -> void:
 			if r > 190.0: flag(l[0] + " off the map", w)
 			if l[0] != "coin" and r < Cs.wall_r() - 1.0: flag(l[0] + " inside the castle", w)
 			if W.solids and (l[0] != "coin" or c.st == 1):   # (a coin in the air may pass one)
-				for o in W.solids.near(c.x, c.z):   # [x, z, half w, half d (0 = round), cos, sin, foot, height, dome, outer r]
-					if o[3] == 0.0 and o[2] > 0.5 and Vector2(c.x - o[0], c.z - o[1]).length() < o[2] - 0.4 and c.y < o[6] + o[7] * 0.5: flag(l[0] + " inside a rock or house", w)
+				if W.solids.deep(c.x, c.z, 0.01, c.y) > 0.4: flag(l[0] + " inside a rock or house", w)
