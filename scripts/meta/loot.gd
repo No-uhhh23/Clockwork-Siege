@@ -279,7 +279,7 @@ func _past_solids(c: Object) -> void:
 	var p := Vector2(x, z)
 	for i in 6:   # (out of one may be into the next: ruins and columns stand close)
 		var q: Vector2 = S.push(p.x, p.y, COIN_ROOM, World.height(p.x, p.y))
-		if q.length_squared() < 0.0004:
+		if q.length_squared() < 0.0004 and S.deep(p.x, p.y, COIN_ROOM, World.height(p.x, p.y)) < 0.05:
 			if i == 0: return
 			break
 		p = p + q if i < 5 else Vector2(c.x, c.z)   # no way out: straight down

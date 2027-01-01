@@ -2018,7 +2018,7 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
   realm: `World.LAND`; `ks_land()` (ks_land.gdshaderinc) gives ground, meadow and the foot of every rock the same colour. style 0 turf, 1 snow, 2 burnt.
 - **Meadow**: drawn AFTER the ink outlines (render priority -99, ALPHA = 1): outlined blades looked like wire. Flowers are a second, smaller MultiMesh.
 - **Stones**: `tools/world/scenery.gd` + `kit.gd` (solids, roofs, baked shade) cut boulders, basalt, ember stones; `ks_rock.gdshader` lays moss / leaves / snow / ash on
-  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Sizes follow scripts/world/solids.gd: change both together.
+  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Boulders, basalt and ember stones are as solid as their mesh (scripts/world/rock_shape.gd reads it); the sizes of all else follow scripts/world/solids.gd: change both together.
 - **Pictures**: `tests/visual_tour.gd` (see its header; `--cost` = what a view costs, part by part). In the cloud set compress/mode=0 in the .import files of
   assets/world/flora first, in a COPY of the project: llvmpipe unpacks BC7 in software and is 5x slower with it (cost figures too).
 - Cost (cloud, realm 1 walking view, high): 667k triangles against 446k before, picture time x1.6 in software. Not yet measured on the RTX 3060 Ti.
@@ -2065,6 +2065,18 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
   the Back button itself. A menu that scrolls keeps Back and its tabs in view: pass them as `overlay(..., head)` (codex, armory). In the pause menu Esc still goes straight back to the fight.
   `tests/menu_back_test.gd` (`--real` = real mouse and keys).
 - Upgrade menus (item 100) were done by the menu redesign; looked at again in all nine pictures of `tests/upgrade_shots.gd`.
+
+## Stones are as solid as they are drawn (Jan 1, 2027; Noah's picture: the captain half inside a boulder)
+- Why: every boulder was one plain round of 0.9 of the map's radius, but the drawn ones are long and made of several stones: up to 1 m of stone lay outside it, and there was
+  air on the other sides. Basalt stood as a round of 1.0, drawn 1.2 to 1.75 wide.
+- Now `KsRockShape` (scripts/world/rock_shape.gd) reads each mesh once: how high its stone is over every point, and the convex outline of what stands 12 cm or more over the land where it
+  lies. `KsSolids._stone` adds it to the record (11th to 13th entry); `push`, `top_at`, `cam_back` use it. A rebuilt rock needs no numbers. About 0.1 s of a realm's loading in the cloud.
+- `KsSolids.push` solves a nook between two things (each used to push him a little into the other) and `deep()` says honestly if there is room (push is ~0 where two push against
+  each other): CapMove._open and Loot._past_solids ask it. Closed places: realm 12 has 9 instead of 15, and he vaults out of all.
+- `CapMove.height`: coming in over a boulder's edge below its top he climbs the rest in a few frames (up to 0.7 m in one before).
+- Not changed: shots, grass, foes and troops still use the plain round `World.rock_solids`.
+- Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
+  automaton; now 0.05 m at most.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
@@ -2260,7 +2272,7 @@ Pictures: project files port/world2/menus/.
   timed on a real card, where a stencil write is normally close to free. Time it on one, then put it in.
 - **Compatibility renderer**: a MultiMesh with custom data but no `use_colors` gets the custom data multiplied into `COLOR`. This made the meadow black and
   white there. The meadow keeps its blade data in UV2, the birds send white; a new instanced shader that reads `COLOR` must do one or the other.
-- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) inside the same round as before; beds, cracks, lichen are `ks_rock`'s.
+- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) about the same round as before, solid as drawn (see "Stones are as solid as they are drawn"); beds, cracks, lichen are `ks_rock`'s.
 - **Water** (`ks_water`): ponds know their radius (UV2.y) and carry five carp drawn in the shader (spring, autumn, jungle), mirror dark banks low down (`bank_col`),
   no white rim. Lava = two sizes of crust plates with fire in the gaps. Ice = few cracks of very different width.
 - **Ground** (`ks_ground`): earth frays into turf, puddles with soaked margins, shingle only round `ponds[6]`, furrows in the raked court, ash drifts in the fire realms,

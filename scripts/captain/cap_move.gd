@@ -78,7 +78,7 @@ const POCKET := 110       # cells of 0.3 m: a free place smaller than this (10 m
 
 func _open(p: Vector2, foot: float) -> bool:
 	var W: Node = C._n("World"); var S = W.get("solids") if W else null
-	if S != null and S.push(p.x, p.y, rad(), foot).length() > 0.02: return false
+	if S != null and S.deep(p.x, p.y, rad(), foot) > 0.02: return false
 	for t in _tw:
 		if p.distance_to(t) < TOWER_R + (0.6 if C.pilot != null else 0.0): return false
 	return true
@@ -313,5 +313,7 @@ func height(dt: float) -> float:
 	C.y += v * dt - 12.0 * dt * dt; C.vy -= 24.0 * dt   # exact under gravity: the same jump at any refresh rate
 	if v > 0.0 and C.y < gy and gy - C.y < STEP_UP: C.y = maxf(C.y, minf(gy, _land()) - 0.1)   # jumping up a bank: along it, not through it
 	if C.y > gy or (v > 0.0 and C.y > gy - STEP_UP): return 0.0   # (rising past a ledge's edge is not landing on it)
-	C.y = gy; C.vy = 0.0
+	var was_y: float = C.y - v * dt + 12.0 * dt * dt
+	C.y = gy if was_y > gy - 0.3 else maxf(move_toward(was_y, gy, 6.0 * dt), minf(gy, _land()) - 0.1)   # (he came in over a boulder's edge below its top: he climbs the rest in the next frames)
+	C.vy = 0.0
 	return maxf(0.01, -v)
