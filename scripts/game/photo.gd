@@ -49,7 +49,8 @@ func open() -> void:
 	var D: Variant = World.day
 	_was = {"x": cam.global_transform, "fov": cam.fov, "near": cam.near, "att": cam.attributes, "hour": D.hour if D else -1.0, "hud": Hud.root.visible, "map": World.map_id if "map_id" in World else ""}
 	Hud.show_hud(false); Cam.photo = true
-	_at = cam.global_position; var e := cam.global_basis.get_euler(); _yaw = e.y; _pitch = e.x; _roll = 0.0; _fov = cam.fov; _gfov = cam.fov; _v = Vector3.ZERO; _look_by = Vector2.ZERO
+	_at = cam.global_position; var e := cam.global_basis.get_euler(); _yaw = e.y; _pitch = e.x; _roll = 0.0; _fov = cam.fov; _gfov = maxf(cam.fov, 45.0); _v = Vector3.ZERO; _look_by = Vector2.ZERO   # (opened through a scope, the lens widens: nobody can fly at eight times)
+	_stand_back(true)
 	hour = clampf(float(_was.hour), 1.0, 75.0); look = 0; blur = 0; _busy = false; _frames = 0
 	if _bar == null: _build()
 	_apply(); _bar.visible = true; _bar.modulate.a = 1.0; _flash.color.a = 0.0; _said.modulate.a = 0.0
@@ -58,12 +59,31 @@ func open() -> void:
 ## back to the pause menu, everything as it was
 func close(menu := true) -> void:
 	if not on: return
-	on = false; visible = false; Cam.photo = false
+	on = false; visible = false; Cam.photo = false; _stand_back(false)
 	if is_instance_valid(cam): cam.global_transform = _was.x; cam.fov = _was.fov; cam.near = _was.near; cam.attributes = _was.att
 	if World.day and _was.hour > 0.0 and absf(World.day.hour - _was.hour) > 0.001: World.day.show(_was.hour)
 	Hud.show_hud(_was.hud); World.view_moved(); cam = null
 	if UI.mode == "photo": UI.mode = "none"
 	if menu and allowed(): UI.open_pause()
+
+## what belongs to his own eyes stays behind while the eye flies: the hands and the gun before the view, the scope, a sight's see-through tower and castle roof; his
+## body stands there instead, its weapon in hand (an automaton gets its head back). All of it comes back on close, as the battle left it
+var _own := {}
+func _stand_back(away: bool) -> void:
+	Captain.view_away(1.0 if away else 0.0); Keep.view_away(1.0 if away else 0.0)
+	var sc: Variant = Captain.gunfx.scope_layer if Captain.gunfx else null
+	if away:
+		_own = {"scope": sc != null and sc.visible, "fade": Possess.active, "roof": CastleView.HOLES_MAT.get_shader_parameter(&"cut_y"), "ghosts": Captain._ghosts.duplicate()}
+		if sc: sc.visible = false
+		if Keep.active: CastleView.HOLES_MAT.set_shader_parameter(&"cut_y", 1000.0)
+		if Possess.active: Possess._set_fade(Possess.active, 0.0)
+		for t: Variant in _own.ghosts: if is_instance_valid(t): t.ghost(0.0)
+		return
+	if sc and _own.get("scope", false): sc.visible = true
+	if Keep.active and _own.get("roof") != null: CastleView.HOLES_MAT.set_shader_parameter(&"cut_y", _own.roof)
+	if Possess.active and Possess.active == _own.get("fade"): Possess._set_fade(Possess.active, 0.0 if Possess.fade < 0.02 else minf(1.0, Possess.fade * 1.25))
+	for t: Variant in _own.get("ghosts", {}): if is_instance_valid(t) and Captain._ghosts.has(t): t.ghost(_own.ghosts[t])
+	_own = {}
 
 # ------------------------------------------------------------------------------------------------- what he does
 func _input(e: InputEvent) -> void:
