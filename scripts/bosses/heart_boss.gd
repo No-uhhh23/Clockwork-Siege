@@ -16,7 +16,7 @@ var list: Array = []     # {e, m, t, g_t}
 var drops: Array = []
 var shards: Array = []
 var _geo: Mesh
-var _mat: StandardMaterial3D
+var _mat: ShaderMaterial
 var _shard: Array = []   # [mesh, ruby mat, diamond mat]
 var _orb: Array = []
 var root3d: Node3D
@@ -30,7 +30,7 @@ func attach(parent: Node) -> void:
 	if root3d.get_parent(): root3d.get_parent().remove_child(root3d)
 	parent.add_child(root3d)
 
-## the heart: V6.2's bezier heart shape, extruded 0.42 m with a bevel-ish rim (flat shaded)
+## the heart: V6.2's bezier heart shape, domed to both sides, smooth and glossy
 func geo() -> Mesh:
 	if _geo: return _geo
 	var pts := PackedVector2Array()
@@ -43,30 +43,27 @@ func geo() -> Mesh:
 			var t := i / 7.0
 			pts.append(S[0].bezier_interpolate(S[1], S[2], S[3], t))
 	pts.reverse()   # counter-clockwise
-	var tri := Geometry2D.triangulate_polygon(pts)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hz := 0.21 + 0.22   # depth/2 + bevel thickness
-	for side in [1.0, -1.0]:
-		for i in range(0, tri.size(), 3):
-			var idx := [tri[i], tri[i + 1], tri[i + 2]] if side > 0 else [tri[i], tri[i + 2], tri[i + 1]]
-			for j in idx: st.add_vertex(Vector3(pts[j].x * 1.18, pts[j].y * 1.18, hz * side * 0.55))
-	var n := pts.size()
-	for i in n:   # the rim: an outer band at mid depth, bevelled to the faces
-		var a := pts[i] * 1.18; var b := pts[(i + 1) % n] * 1.18
-		var ao := a * 1.0 + a.normalized() * 0.18; var bo := b + b.normalized() * 0.18
-		for q in [[Vector3(a.x, a.y, hz * 0.55), Vector3(ao.x, ao.y, 0), Vector3(b.x, b.y, hz * 0.55), Vector3(bo.x, bo.y, 0)],
-				[Vector3(ao.x, ao.y, 0), Vector3(a.x, a.y, -hz * 0.55), Vector3(bo.x, bo.y, 0), Vector3(b.x, b.y, -hz * 0.55)]]:
-			st.add_vertex(q[0]); st.add_vertex(q[2]); st.add_vertex(q[1])
-			st.add_vertex(q[1]); st.add_vertex(q[2]); st.add_vertex(q[3])
+	# full and round like a cut gem: rings from the outline to the middle, domed to both sides
+	const RINGS := 9
+	var c := Vector2(0, 0.02); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := pts.size()
+	for side: float in [1.0, -1.0]:
+		var b0 := 0 if side > 0.0 else (RINGS + 1) * n
+		for k in RINGS + 1:
+			var w := cos(k / float(RINGS) * PI / 2.0)   # 1 at the outline, 0 in the middle
+			for i in n:
+				var q := c + (pts[i] * 1.18 + pts[i].normalized() * 0.12 - c) * w
+				st.set_smooth_group(0); st.add_vertex(Vector3(q.x, q.y, side * 0.46 * sin(k / float(RINGS) * PI / 2.0)))
+		for k in RINGS:
+			for i in n:
+				var a := b0 + k * n + i; var b := b0 + k * n + (i + 1) % n; var d := a + n; var e := b + n
+				for v: int in ([a, d, b, b, d, e] if side > 0.0 else [a, b, d, b, e, d]): st.add_index(v)
 	st.generate_normals()
 	_geo = st.commit()
 	return _geo
 
-func mat() -> StandardMaterial3D:
+func mat() -> ShaderMaterial:
 	if _mat: return _mat
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color("#b0102a"); _mat.emission_enabled = true; _mat.emission = Color("#ff1030"); _mat.emission_energy_multiplier = 0.9
-	_mat.roughness = 0.2; _mat.metallic = 0.15; _mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat = ShaderMaterial.new(); _mat.shader = preload("res://shaders/ks_heart.gdshader")
 	return _mat
 
 func _mesh(m: Mesh, mt: Material) -> MeshInstance3D:

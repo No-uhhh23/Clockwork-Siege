@@ -58,6 +58,7 @@ func play(i: int, max_t: float, resume_at: Array, label: String) -> String:
 		var want := {"wave": int(run.wave), "gate": float(run.gate), "gold": int(run.gold), "towers": run.towers.size()}
 		var sig := rec_sig(run.towers)
 		start(i, run, 7 + i + int(w))
+		if float(run.get("gateMax", 0.0)) > 0.0: want.gate *= B.gate_max / float(run.gateMax)   # (he rose a level since: as whole as it was left)
 		var got := {"wave": B.wave, "gate": B.gate, "gold": int(L.gold), "towers": TW.list.size()}
 		check(got.wave == want.wave, "%s resume wave %d: wave %d" % [label, want.wave, got.wave])
 		check(absf(got.gate - want.gate) < 1.0 or got.gate >= B.gate_max - 0.5, "%s resume wave %d: castle %.0f vs saved %.0f" % [label, want.wave, got.gate, want.gate])

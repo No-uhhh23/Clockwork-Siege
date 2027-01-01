@@ -17,9 +17,11 @@ func _init() -> void:
 		var cam := root.get_viewport().get_camera_3d(); var at: Vector3 = cam.global_position - cam.global_basis.z * 14.0   # before the lens: one nobody sees leaves no pieces
 		e.x = at.x + (i - 6) * 0.5; e.z = at.z; e.y = at.y; F.add(e); e.alive = false
 	var was: int = lying.call(); F.owed = 2; E.list.clear()
+	C.throws.pouch = 0; C.war_t = C.sim_t + 75.0; C.will_t = C.sim_t + 60.0
 	print("lying after the fight: ", was)
 	G.start_battle(1); await fr(2)
 	if lying.call() > 0: bad += 1; print("BAD ", lying.call(), " broken foes lie in the new battle")
 	if F.owed > 0: bad += 1; print("BAD it waits for ", F.owed, " giants of the last one")
+	if C.throws.pouch < C.throws.pouch_max() or C.war_t > C.sim_t or C.will_t > C.sim_t: bad += 1; print("BAD he comes with %d throws, his war call in %.0f s, his last stand in %.0f s" % [C.throws.pouch, C.war_t - C.sim_t, C.will_t - C.sim_t])
 	if was == 0: bad += 1; print("BAD nothing was broken: this tests nothing")
 	print("BATTLE FRESH ", "PASS" if bad == 0 else "FAIL"); quit(bad)
