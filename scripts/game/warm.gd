@@ -155,6 +155,13 @@ func _draw_slash() -> void:
 	if cam == null or DisplayServer.get_name() == "headless": return
 	var S: Node3D = CapArms.Slash.new(); cam.add_child(S); _shown.append(S)
 
+## the Dragon Launchers' own shader, as soon as they are his or the next form of his sling line (ks_dragon.gdshader)
+func _draw_dragon(ps: PackedScene) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or DisplayServer.get_name() == "headless": return
+	var g: Node3D = ps.instantiate(); cam.add_child(g); g.scale = Vector3.ONE * 0.004; g.position = Vector3(0, -0.4, -4.0)
+	_shown.append(g); _shown_n = DRAW_FRAMES
+
 ## the villagers who fetch him when he falls (CapRescue): their stage is built behind the load and drawn once, so his fall is no long frame
 func _draw_crew() -> void:
 	if DisplayServer.get_name() == "headless" or Captain.rig == null: return
@@ -189,6 +196,7 @@ func model(cat: String, id: String, then := Callable()) -> void:
 	want(p, func(ps):
 		KsData.put_model(p, ps)
 		KsData.model_meta(cat, id)
+		if id == "r_sling_4": _draw_dragon(ps)
 		if then.is_valid(): then.call(), true)
 
 ## what this tower can become next: its next forms, or its vows
