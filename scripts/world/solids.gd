@@ -84,6 +84,10 @@ func _add(o: Array) -> void:
 			if not _g.has(k): _g[k] = []
 			_g[k].append(o)
 
+## out of the way: a tree that has been felled (KsFell)
+func take(o: Array) -> void:
+	for k in _g: _g[k].erase(o)
+
 func near(x: float, z: float) -> Array: return _g.get(Vector2i(floori(x / CELL), floori(z / CELL)), [])
 
 ## p outside of o for a body of radius rad with its feet at y (p itself: it does not touch it)

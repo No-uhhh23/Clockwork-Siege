@@ -1678,6 +1678,15 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### Trees are real (scripts/world/felling.gd, `World.fell`)
+Every tree within 96 m of the castle can come down: cut by his blades (`Captain._cut_tree`, two strokes at level 1, one later), blown over by shells, slams and whirls (`Ground.blast`,
+`CapArt`), taken by a flying slash (`CapSlash`) or trampled by a titan (`Bosses._footfall`). It falls away from the blow, lands on the slope with dust and leaves, crushes the foes under it
+(2.2 x his base damage by its height, 1.1 s of stun, bosses not stunned), lies 11 s, sinks, leaves a stump, and grows back 3 waves later. At most ten lie at once. Kinds and how much wood
+they have: `WOOD`. `take()` in KsSolids frees his way. Foes walk round no trees, so nothing of their road changes; towers alone felled 3 to 7 trees in four waves and crushed nobody
+(`tests/fell_cost.gd`), so it is his tool, not a balance change. Ten falling trees add about 15 draw calls. Together: message "tree", the other copy shows the same fall, only the copy
+where it was felled hurts foes; versions without the message let it pass, so PROTO stays. Tests: `fell_test.gd`, `T=coop_trees_test tools/net/coop_menu.sh DIR`; film: `fell_film.gd`
+(`--view=own --how=blade|blow|all --map= --kind=`). New sounds treeCrack, treeFall (tools/sfx/sounds_fest.py). Not checked: a real card, the sounds by ear.
+
 ### A won realm is celebrated (Jan 1, 2027)
 After the last boss the screen used to go straight to numbers. Now a dozen seconds belong to him first (`scripts/game/triumph.gd`, `Game.triumph`): against the last light the people of
 the castle and the clockwork lamb run to him with lanterns, night falls (`World.day`), he raises his weapon, and fireworks open over the castle. The results come over it at 12.5 s, or at

@@ -652,6 +652,8 @@ func _footfall(e: Foe, o: Vector3, k: float, foot_hurt: bool) -> void:
 	_ring(o.x, o.y + 0.2, o.z, 3.2 * k, [0.5, 0.45, 0.4], 0.45)
 	_fx(&"smoke", [o.x, o.y + 0.4, o.z, 3, 1.2 * k, [0.42, 0.38, 0.34], 0.4, 1.1, 0.6])
 	_shake(0.3 * k, o.x, o.z)
+	var Wd := KsU.node("World")
+	if Wd and Wd.fell: Wd.fell.blow(o.x, o.z, 2.6 * k, 9.0)   # no tree stands under a titan's foot
 	_sfx("ramStep", {"x": o.x, "z": o.z, "size": "XXL"})
 	if foot_hurt:   # batch 52: a foot comes down on him
 		var C := _cap()

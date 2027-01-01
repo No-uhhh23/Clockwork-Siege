@@ -95,6 +95,7 @@ func _draw() -> void:
 ## one would be a long frame (10 ms on 400 weak foes); the others follow in the next ones, a blink later
 const AT_ONCE := 10
 var _due := []
+var _wood := {}   # trees it has met
 func _cut(r0: float, w0: float) -> void:
 	var Cb: Node = C._n("Combat")
 	if Cb == null or not Cb.has_method("near"): return
@@ -122,6 +123,8 @@ func _cut(r0: float, w0: float) -> void:
 		var hy: float = C.ground_y(q[0], q[1]) + 1.0
 		if hy < e.y - 0.3 or hy > e.y + float(Cb.hull(e).y1) + 0.5: continue
 		had[e] = true; hits.append([run, e, q[0], hy, q[1]])
+	var Fl: Variant = C._n("World").get("fell") if C._n("World") else null
+	if Fl: var ce := Vector3(ox + dx * run, C.ground_y(ox + dx * run, oz + dz * run) + 0.9, oz + dz * run); var ar := Vector3(dz, 0, -dx) * hw; Fl.cut(ce - ar - Vector3(dx, 0, dz) * sag * 0.5, ce + ar - Vector3(dx, 0, dz) * sag * 0.5, Vector2(dx, dz), 2.5, _wood)
 	hits.sort_custom(func(a, b): return a[0] < b[0])
 	_due.append_array(hits)
 
