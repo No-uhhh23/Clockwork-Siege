@@ -90,6 +90,12 @@ func is_prep() -> bool:
 func waves_total() -> int:
 	return int(map.get("waves", 0))
 
+## how many waves the day is long (World.day): the sun goes down with the last of them, in a short Trial or Boss Run too
+func day_waves() -> int:
+	var R: Variant = KsNet.rival
+	if R and R.on: return KsTrial.WAVES if R is KsTrial else R.ORDER.size() if "ORDER" in R else 24
+	return waves_total()
+
 func _settings() -> Dictionary:
 	var sv := FoeMath.sys("Save")
 	if sv and sv.get("data") is Dictionary and sv.data.get("settings") is Dictionary:

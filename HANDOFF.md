@@ -1678,6 +1678,23 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### The day goes by (Jan 1, 2027)
+Every wave of a realm was fought in the same light. Now a battle is a day: morning at wave 1, the realm's own light (data/regions.json, unchanged to the last digit) from
+wave 13 to 29, gold towards 41, and a blood-red dusk at wave 50, the sun standing low behind the very gate the last boss comes through (`Waves.boss_gate`). Waves past the
+last go on into a moonlit night (57 to 92) and a new morning (101 = 1). The fire realms have no day: their sky reddens and the moon turns to blood.
+- `scripts/world/daylight.gd` (`World.day`, one for each realm built): HOURS / FIRE are the tables, each colour "towards this, this far" from the realm's own, so every realm
+  keeps its palette. It sets the sky shader, sun, fog, ambient (the same sums as `KsLook.ambient`, in closed form), ridges, the castle's lamps (`CastleView.lamp`) and smoke.
+- The sun moves only in the breaks (2 to 3 s), never while he fights, so shadows do not crawl. 0.15 ms a frame while it moves, 0.001 ms otherwise. Shadow triangles measured with
+  120 foes at hours 20 / 50 / 57: realm 7 1943k / 1836k / 2322k, realm 4 2455k / 1959k / 2458k. Not timed on a real card.
+- The LIGHT never comes flatter than sine 0.44 though the sun in the sky sinks lower: flatter, and the field lies in the dark. Under the realm's own height `far_0` casts no shadow: its
+  4 m steps showed as black teeth on the hills.
+- Once the last boss is down night falls by itself (hour 57, about 6 s); a lost battle keeps its light. The hour is set at once only in a battle's first second (`Battle.nth`) or
+  over 12.5 hours away (a friend who joins late); everything else glides, under 0.05 h a frame.
+- Trials (6 waves) and Boss Run (10) are a whole day too (a Trial's waves lie ten hours apart: the sun goes faster there, and is in place before the 8 s break ends), Rival 24 waves (`Battle.day_waves`).
+- Leaves keep their own green against a blue sky by day; `dusk` in the flora shader (= the castle's lamps) lets the red or moonlit sky in and pales them. Behind the title nothing moves. The opening story holds the light (`held`) and gives it back.
+- Tests: `tests/day_test.gd`; pictures `tests/day_shot.gd -- --maps=0,3 --hours=1,20,41,50,57 --views=fight --foes=120` (vulkan).
+- The heavy blows' stones: browner, three times as different in size, a third of them thrown over flat (the critic's wish).
+
 ### Automatons worth driving (Jan 1, 2027)
 - **Power**: until now an automaton hit as hard at weapon level 40 as at level 0 (V6.2's fixed numbers): his own sword did about 15 times as much, and the
   machines with blades gained nothing from their barracks' upgrades (the finest Great Pike did LESS than a plain one: its blade began 5 m away and passed over
@@ -2634,6 +2651,11 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - The Forge keeps one speed at x1, x2 and x3 (Dec 30): its spark, sparks and hammer run on real time (`delta / Engine.time_scale`, tweens with
   `set_ignore_time_scale`); the battle's speed is untouched. Any other timed mini-game must do the same. `tests/forge_speed_test.gd`.
 - Trebuchets, mortars and turrets on the castle wall stood between the eye and the captain beside the castle: `Castle._clear_view` leaves only their shadow while they are in the way. New tall pieces on the wall need `set_meta("tall", true)` (`tests/wall_view_test.gd`).
+- **Close-ups looked from inside houses, and a found weapon rose inside boulders**: "weapon found" put the find 2.2 m before him whatever stood there. `FoeIntro.find_way` takes the nearest way with free
+  ground (stones, houses, towers, the castle's wall and ring) and he turns to it. `Cam._clear_arc` now looks every 5 degrees round the circle (six angles let houses slip through), counts an eye inside
+  a house as worse than something in between, and a close-up cuts instead of gliding through a tower, house or boulder (`_through`). Not out of water or lava either.
+  While he is in the castle a find waits (`FoeIntro._in_castle`) and rises when he steps out; calls he the next wave from inside, it is his without the scene.
+  Test: `tests/find_place_test.gd` (finds, the castle, and foes behind houses).
 - **The bar at the top slid away under fire**: every blow on the castle started a new shake from where the last one had just put the bar, so a hard siege walked it up to 550 px
   right, under the buttons, gold and wave hidden. `Hud._shake` moves the offsets about the pinned place, one shake at a time (`tests/hud_shake_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).
