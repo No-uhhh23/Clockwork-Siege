@@ -47,11 +47,11 @@ func _init() -> void:
 	var d: float = M.rig.quad.guns[0].transform.basis.y.normalized().dot(C.rig.quad.guns[0].transform.basis.y.normalized())
 	ok(M.rig.quad != null and d > 0.95, "a friend sees them, on his aim (%.3f)" % d)
 	C.inp.atk = false
-	for i in 90:
-		C.hp = C.hp_max; await process_frame
+	for i in 90:   # (they stay up while he has the reins in hand, Captain.gun_up; a sprint takes them down)
+		C.hp = C.hp_max; C.inp.move = Vector2(0, 1); C.inp.sprint = true; await process_frame
 		M.take(load("res://scripts/net/mate.gd").pack(C)); M.draw(1.0 / 60.0)
 	d = M.rig.quad.guns[0].transform.basis.y.normalized().dot(C.rig.quad.guns[0].transform.basis.y.normalized())
-	ok(d > 0.95 and C.rig.quad.guns[0].transform.basis.y.y > 0.4, "and standing up as he rests (%.3f)" % d)
+	ok(d > 0.95 and C.rig.quad.guns[0].transform.basis.y.y > 0.4, "and standing up as he sprints (%.3f)" % d)
 	if out != "":
 		DirAccess.make_dir_recursive_absolute(out)
 		M.rig.g.position += Vector3(2.4, 0, 0)

@@ -40,6 +40,9 @@ void KsFx::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("lights_clear"), &KsFx::lights_clear);
 	ClassDB::bind_method(D_METHOD("lights_top", "cap", "cam"), &KsFx::lights_top);
 	ClassDB::bind_method(D_METHOD("muzzle", "x", "y", "z", "dx", "dy", "dz", "size", "col"), &KsFx::muzzle);
+	ClassDB::bind_method(D_METHOD("sparks", "x", "y", "z", "n", "speed", "col", "life", "size", "up"), &KsFx::sparks_n);
+	ClassDB::bind_method(D_METHOD("smoke", "x", "y", "z", "n", "size", "col", "a", "life", "rise"), &KsFx::smoke_n);
+	ClassDB::bind_method(D_METHOD("dir_sparks", "x", "y", "z", "nx", "ny", "nz", "n", "speed", "col", "life", "size"), &KsFx::dir_sparks);
 	ClassDB::bind_method(D_METHOD("mark_slot", "buf", "n", "x", "z", "size", "t"), &KsFx::mark_slot);
 }
 
@@ -211,10 +214,10 @@ void KsFx::fireball(double x, double y, double z, double r, const KsCol &hot, co
 		puff(x + ca * d, y + r * (0.1 + 0.25 * h), z + sa * d, ca * r * 1.1, r * (0.35 + v * 0.6) + 0.4, sa * r * 1.1, life * (0.75 + l * 0.4), r * 0.45 * kk, r * 1.05 * kk, hot, 0.72, cold, -0.5, 2.6, 1.4, 0.03);
 	}
 }
-void KsFx::sparks(double x, double y, double z, int n, double speed, const KsCol &c, double life, double size) {
+void KsFx::sparks(double x, double y, double z, int n, double speed, const KsCol &c, double life, double size, double up) {
 	for (int i = 0; i < n; i++) {
 		const double a = rnd() * TAU_, e = (rnd() - 0.2) * 1.4, sp = speed * (0.4 + rnd() * 0.8), l = rnd(), ce = std::cos(e);
-		put(SPK, x, y, z, std::cos(a) * ce * sp, std::sin(e) * sp + 0.4 * speed, std::sin(a) * ce * sp, life * (0.6 + l * 0.6), size, size * 0.4, c, 1, c, 14, 1.2, 0.06);
+		put(SPK, x, y, z, std::cos(a) * ce * sp, std::sin(e) * sp + up * speed, std::sin(a) * ce * sp, life * (0.6 + l * 0.6), size, size * 0.4, c, 1, c, 14, 1.2, 0.06);
 	}
 }
 void KsFx::smoke(double x, double y, double z, int n, double size, const KsCol &c, double a, double life, double rise) {
@@ -222,6 +225,18 @@ void KsFx::smoke(double x, double y, double z, int n, double size, const KsCol &
 		const double px = rnd(), py = rnd(), pz = rnd(), vx = rnd(), vy = rnd(), vz = rnd(), l = rnd(), g = rnd();
 		puff(x + (px - 0.5) * size * 0.6, y + py * size * 0.3, z + (pz - 0.5) * size * 0.6, (vx - 0.5) * 1.2, rise * (0.5 + vy), (vz - 0.5) * 1.2, life * (0.7 + l * 0.6), size * 0.6, size * (1.4 + g), c, a * 0.72, c, -0.3, 1.2, 1.5, 0.12);
 	}
+}
+void KsFx::sparks_n(double x, double y, double z, int n, double speed, const Array &col, double life, double size, double up) { sparks(x, y, z, n, speed, col3(col), life, size, up); }
+void KsFx::smoke_n(double x, double y, double z, int n, double size, const Array &col, double a, double life, double rise) { smoke(x, y, z, n, size, col3(col), a, life, rise); }
+void KsFx::dir_sparks(double x, double y, double z, double nx, double ny, double nz, int n, double speed, const Array &col, double life, double size) {
+	const KsCol c = col3(col), c2 = { c.r * 0.8, c.g * 0.35, c.b * 0.1 };
+	for (int i = 0; i < n; i++) {
+		const double a = rnd(), b = rnd(), d = rnd(), rx = nx + (a - 0.5), ry = ny + b * 0.7, rz = nz + (d - 0.5);
+		const double l = std::max(1e-6, double(v3(rx, ry, rz).length())), sp = speed * (0.55 + rnd() * 0.8), lf = rnd();
+		put(SPK, x, y, z, rx / l * sp, ry / l * sp, rz / l * sp, life * (0.6 + lf * 0.6), size, size * 0.3, c, 1, c2, 16, 2.4, 0.09);
+	}
+	const double r = rnd();
+	put(STAR, x, y, z, 0, 0, 0, 0.07, size * 3.4, size * 1.2, c, 0.8, c, 0, 0, 0, r * 1.57);
 }
 void KsFx::glow(double x, double y, double z, double size, const KsCol &c, double life, bool lit) {
 	if (lit) lightc(x, y, z, 1.8 + size * 1.25, c, std::max(0.1, std::min(0.6, life)), 1);

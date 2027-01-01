@@ -1811,6 +1811,18 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
      biggest crowds on a slow machine x2 / x3 ease off; x1 never does. Cloud, `surge_frames.gd --pace=1 --hp=8`, 400-600 foes: x3 keeps x3.0 at 12-16 ms a frame; a machine half as fast about x2.1.
   2. Hit-stops and slow moments (cuts, parries, dodges, slams) ran together in a crowd. With `Game.CROWD` (30) foes or more none of them touches the clock, and in smaller
      fights slow moments come at least `SLOW_GAP` (4 s) apart. `slow_mo(t, k, true)` = part of a scene (his fall, the breach, the castle's rise, a tower's evolution, the wave's last foe): always.
+- **Second round, x3 in the biggest crowds** (Jan 1, later). Each step cheaper, and at x3 one step a frame:
+  - x3 takes 75 steps a second at 25 a game second, so one frame in four held two. Where two no longer fit in `Game.PACE_EVEN` (16 ms) the steps go to 20 a game second = 60 a second.
+  - Burning, venom, bleeding and rot (`KsFoeStep.pass1`) go straight to `KsShots.hurt` (`set_dots`, only without co-op); what that leaves alone goes to `Enemies.damage` as before. Their
+    dice (`FX.bleed_mote`, `rot_mote`, `burn_lick`) are thrown in C++ and only a hit calls `bleed_drop` / `rot_drop` / `burn_tongue`. **Edit both sides together.**
+  - `FX.sparks`, `smoke`, `dir_sparks` fill the particles in C++ (`KsFx`), same dice in the same order. `fx_fl`, `fx_t`, `siege_t`, `_siege` are KsFoe fields now (no metas).
+  - `Enemies` pass 3 asks `KsFoeStep.siege_due` who besieges now; the others' clocks run down in C++. `Spill.update` keeps a list of the great ones instead of reading every foe.
+  - A kill costs a quarter less: `Frac.plan` only for a body that is drawn (with `KsU.spread`), `Loot._kill_env` shared by eight steps, gems rolled from a table.
+  - Same battles: `tools/perf/parity.sh` equal in realms 3, 8 and 4 (1,500 steps). Cloud, old and new at the same time, x3, `--pace=1 --hp=8`: 500 foes median 12.6 -> 11.6, 600 foes 13.9 -> 12.6 ms;
+    the longest 5% of frames 22-24 -> 17-21 ms. On a busy machine 500 / 600 foes held x2.95 / x3.00 against x2.83 / x2.87.
+  - **The gain is small, and x3 does NOT hold with 500 tough foes on a slow machine.** The critic's (two windows each, old and new): 500 foes x2.29 / x1.99 -> x2.59 / x2.13, a second run
+    x2.18 / x2.11 -> x2.22 / x2.17; 600 foes x1.94 / x1.98 -> x2.18 / x2.08, mean frame 22.7 -> 21 ms. So 2-13%. The Windows DLLs load under Wine (entry point found); not yet run on real Windows.
+  - Left: nothing single is worth 1 ms any more (trace: foes' C++ passes ~1.7, the crowd 0.65, all else under 0.4 a step). More needs the foes' fields in flat arrays, or fewer foes thinking each step.
 - `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. `tests/step_length_test.gd`: the same field at 60, 30, 25 and 20 steps a second (98-112 of 220 killed, 134-149 lives taken, same walls). The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
@@ -2620,6 +2632,8 @@ A short solo mode on the title screen (`scripts/net/boss_run.gd` = `KsBossRun`, 
 - The Forge keeps one speed at x1, x2 and x3 (Dec 30): its spark, sparks and hammer run on real time (`delta / Engine.time_scale`, tweens with
   `set_ignore_time_scale`); the battle's speed is untouched. Any other timed mini-game must do the same. `tests/forge_speed_test.gd`.
 - Trebuchets, mortars and turrets on the castle wall stood between the eye and the captain beside the castle: `Castle._clear_view` leaves only their shadow while they are in the way. New tall pieces on the wall need `set_meta("tall", true)` (`tests/wall_view_test.gd`).
+- **The bar at the top slid away under fire**: every blow on the castle started a new shake from where the last one had just put the bar, so a hard siege walked it up to 550 px
+  right, under the buttons, gold and wave hidden. `Hud._shake` moves the offsets about the pinned place, one shake at a time (`tests/hud_shake_test.gd`).
 - Two charges of the horde within 10 s of battle are one title (`hud_events.gd`, `tests/charge_title_test.gd`).
 - Burnt ground was a black hole in the lawn, worst from wave 14 on when fire troops come in: `ground_mark.gdshader` (char tint only) and `ks_ground.gdshader` now draw char
   with pale ash, patches of earth and a straw rim taken from the ground's own brightness, so it holds in snow and on the ember slopes too.

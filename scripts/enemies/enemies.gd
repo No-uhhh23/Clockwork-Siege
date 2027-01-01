@@ -273,6 +273,7 @@ func update(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	# ---- pass 1
 	if native_on and native_p1 and _native():   # the same pass in C++ (KsFoeStep.pass1); it calls back here for damage, FX, sounds
+		_nat.set_dots(_hurt if KsNet.co == null else null)
 		var csnap: Dictionary = castle.stop_snap() if castle and castle.has_method("stop_snap") else {}
 		var r: PackedInt32Array = _nat.pass1(list, dt, sim_t, freeze, self, castle, csnap, bosses, cap, _mv)
 		n = r[0]; n_in = r[1]
@@ -315,8 +316,8 @@ func update(dt: float) -> void:
 	_used_n = 0
 	_gnat = native_on and native_grid and _native() != null   # the grid in C++ (KsFoeStep.grid_build / in_radius / find)
 	if _gnat:   # the grid is built natively below: only foes being flung or that siege need the GDScript pass
-		for e in _mv:
-			if e.alive and (e.fl_t > 0.0 or e._siege): _pass3(e, dt, towers, cap)
+		for e: Foe in _nat.siege_due(_mv, dt, towers != null and towers.has_method("siege_tick")):
+			if e.alive: _pass3(e, dt, towers, cap)
 		_nat.grid_build(_mv)
 	else:
 		for e in _mv:

@@ -84,7 +84,7 @@ func _init() -> void:
 			fired = 0
 			for i in 300:
 				KsMuzzle.count = 0; pin()
-				if foe: foe.set_meta("fx_t", -9.0)   # (FX.impact's 0.07 s is real time; the test runs far faster)
+				if foe: foe.fx_t = -9.0   # (FX.impact's 0.07 s is real time; the test runs far faster)
 				E.update(0.0166); pin()
 				if mode == "hand":
 					var cam := root.get_camera_3d(); var q := Vector3(gx, W.ground_y(gx, gz) + (KsU.center(foe) if foe else 0.0), gz)
