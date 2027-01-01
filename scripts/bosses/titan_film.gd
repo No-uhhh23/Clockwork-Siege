@@ -12,7 +12,7 @@ const DREAD := preload("res://shaders/fx/titan_dread.gdshader")
 
 ## top = the height of the model (m at scale 1), wide = its half width; face = [height, forward] of what it looks with; glow = the light behind it (linear);
 ## steps = heaves up the far side (when 0..1, how far 0..1); tilt = how it leans back while it climbs; back = how far behind the ridge it starts (x top);
-## blow = the gesture of the last roar (its own attack, Bosses.g_pose); fx = what it breathes out; side, low = where the eye stands in the close-up (x its distance)
+## blow = the gesture of the last roar (its own attack, Bosses.g_pose); fx = what it breathes out; side, low = where the eye stands in the close-up (x its distance), near = how close
 const T := {
 	"kagebo": {"top": 27.4, "wide": 4.5, "face": [22.4, 2.6], "glow": [0.75, 0.10, 0.05], "steps": [[0.0, 0.34, 0.30], [0.42, 0.62, 0.58], [0.74, 1.0, 1.0]], "tilt": 0.0, "blow": {"side": "AB", "wind": 0.9, "slam": 0.22}, "fx": "ash"},
 	"gasha": {"top": 19.7, "wide": 9.0, "face": [16.4, 8.6], "glow": [0.05, 0.62, 0.42], "steps": [[0.0, 0.3, 0.22], [0.4, 0.66, 0.6], [0.76, 1.0, 1.0]], "tilt": -0.5, "blow": {"style": "scream", "wind": 0.7}, "fx": "souls"},
@@ -21,7 +21,7 @@ const T := {
 	"nio": {"top": 27.8, "wide": 9.0, "face": [24.0, 4.0], "glow": [0.08, 0.75, 0.8], "steps": [[0.0, 0.5, 0.4], [0.58, 0.76, 0.7], [0.82, 1.0, 1.0]], "tilt": -0.12, "blow": {"style": "stamp", "wind": 0.8}, "fx": "venom"},
 	"raijin": {"top": 24.0, "wide": 8.5, "face": [18.6, 3.0], "glow": [0.25, 0.42, 1.0], "steps": [[0.0, 0.3, 0.3], [0.4, 0.62, 0.62], [0.72, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "bolt", "wind": 0.9}, "fx": "storm"},
 	"kagutsu": {"top": 24.3, "wide": 8.0, "face": [19.0, 4.4], "glow": [1.0, 0.36, 0.04], "steps": [[0.0, 0.24, 0.22], [0.34, 0.56, 0.5], [0.66, 0.84, 0.78], [0.9, 1.0, 1.0]], "tilt": -0.06, "blow": {"style": "pour", "wind": 0.8}, "fx": "fire"},
-	"mannendokei": {"side": 0.95, "low": 0.1, "top": 13.6, "wide": 5.0, "face": [5.8, 4.4], "glow": [0.8, 0.5, 0.1], "steps": [[0.0, 0.18, 0.25], [0.28, 0.44, 0.5], [0.54, 0.7, 0.76], [0.8, 0.96, 1.0]], "tilt": -0.1, "blow": {"style": "toll", "wind": 0.7}, "fx": "toll"},
+	"mannendokei": {"side": 0.14, "low": -0.1, "near": 0.78, "top": 13.6, "wide": 5.0, "face": [5.8, 4.4], "glow": [0.8, 0.5, 0.1], "steps": [[0.0, 0.18, 0.25], [0.28, 0.44, 0.5], [0.54, 0.7, 0.76], [0.8, 0.96, 1.0]], "tilt": -0.1, "blow": {"style": "toll", "wind": 0.7}, "fx": "toll"},
 	"karasu": {"side": -0.42, "top": 25.5, "wide": 15.0, "face": [20.0, 3.4], "glow": [0.85, 0.07, 0.2], "steps": [[0.0, 0.3, 0.45], [0.36, 0.6, 0.85], [0.66, 0.82, 1.35], [0.84, 1.0, 1.0]], "tilt": -0.1, "blow": {"style": "feathers", "wind": 0.7}, "fx": "feathers"},
 	"ushioni": {"top": 18.6, "wide": 13.0, "face": [11.0, 11.5], "glow": [0.55, 0.8, 0.07], "steps": [[0.0, 0.16, 0.3], [0.4, 0.52, 0.55], [0.66, 0.9, 1.0]], "tilt": -0.5, "blow": {"style": "venom", "wind": 0.7}, "fx": "venom"},
 	"mukuro": {"top": 26.3, "wide": 7.0, "face": [20.0, 2.6], "glow": [0.08, 0.3, 0.95], "steps": [[0.0, 0.3, 0.33], [0.36, 0.64, 0.66], [0.7, 1.0, 1.0]], "tilt": 0.0, "blow": {"style": "cleave", "wind": 1.0}, "fx": "ghost"},
@@ -303,7 +303,7 @@ func view(cam: Camera3D) -> void:
 	else:
 		var u := (t - tr) / ROAR; var m := face()
 		var off := maxf(H * 0.62, d.wide * e.scale * 1.1)
-		var x := m + f * lerpf(off * 1.12, off * 0.9, 1.0 - pow(1.0 - u, 3.0)) + side * off * float(d.get("side", 0.42))
+		var x := m + f * lerpf(off * 1.12, off * 0.9, 1.0 - pow(1.0 - u, 3.0)) * float(d.get("near", 1.0)) + side * off * float(d.get("side", 0.42))
 		eye = Vector3(x.x, maxf(KsU.ground_y(x.x, x.z) + 1.5, m.y - off * float(d.get("low", 0.62))), x.z)
 		look = m - Vector3(0, H * 0.085, 0); fov = 46.0
 	if Captain.gunfx and Captain.gunfx.scope_layer: Captain.gunfx.scope_layer.visible = false

@@ -51,6 +51,6 @@ void fragment() {
 	vec3 air = vec3(0.022, 0.024, 0.034) + glow * (0.02 + 0.2 * halo);
 	float fog = (1.0 - exp(-max(0.0, d - near_far.x) / near_far.y)) * (1.0 - hot);
 	vec3 o = sky ? storm : mix(land, air, fog);
-	o += c * lit * (sky ? 0.04 : 0.8 * (1.0 - fog) * exp(-max(0.0, d - 45.0) / 40.0));
+	o += mix(vec3(y), c, 0.55) * lit * mix(0.25, 1.0, exp(-max(0.0, g - 0.25) * 5.0)) * (sky ? 0.04 : 0.8 * (1.0 - fog) * exp(-max(0.0, d - 45.0) / 40.0));
 	ALBEDO = mix(c, o, k);
 }

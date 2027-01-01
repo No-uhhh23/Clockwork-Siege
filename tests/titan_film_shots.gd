@@ -29,7 +29,9 @@ func _init():
 		var I: Object = H.intro; I.queue.clear(); if I.cur != null: I.finish()
 		var nf := 0
 		while not I.film.scouted(e) and nf < 400: I.queue.clear(); await process_frame; nf += 1
-		I.start(e); print("%s ridge found after %d frames %s" % [q[0], nf, I.film.spot])
+		I.start(e)
+		for ky in ["side", "low", "near"]: if o.has(ky): I.film.d = I.film.d.duplicate(); I.film.d[ky] = float(o[ky])   # (try another close-up)
+		print("%s ridge found after %d frames %s" % [q[0], nf, I.film.spot])
 		H.set_process(false)
 		for ch in H.root.get_children(): if ch != I and ch is CanvasItem: ch.visible = false
 		for b in I.bars:
