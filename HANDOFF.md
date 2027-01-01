@@ -1681,7 +1681,7 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
 ### A won realm is celebrated (Jan 1, 2027)
 After the last boss the screen used to go straight to numbers. Now a dozen seconds belong to him first (`scripts/game/triumph.gd`, `Game.triumph`): against the last light the people of
 the castle and the clockwork lamb run to him with lanterns, night falls (`World.day`), he raises his weapon, and fireworks open over the castle. The results come over it at 12.5 s, or at
-once with any key or click from 0.7 s on; it goes on behind them until he moves on.
+once with a key or click: never in the first 2.5 s, and until 7 s only after 0.6 s without any key (he is still fighting as the boss falls); it goes on behind them until he moves on.
 - Only a picture: battle, save and rewards were settled at `Battle.victory()`. It stops by itself as soon as the battle is another, or is no longer won. His soldiers step aside for the
   picture (`_troops`; time stands still) and stand at their posts again after it. `Captain.staged` is the hook: while it is valid, the captain does nothing but that.
 - `stand()` finds the place: near the last boss's gate, no tower, ruin or water near him, the eye, or the line between (0.4 to 9 ms, once). In co-op the host sends it with "victory", the
