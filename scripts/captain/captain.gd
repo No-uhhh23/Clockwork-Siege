@@ -1135,6 +1135,7 @@ func update_control(real_dt: float, dt: float) -> void:
 	var m0z := mvz
 	mvx = tv.x + (m0x - tv.x) * ex; mvz = tv.y + (m0z - tv.y) * ex
 	x += tv.x * dt + (m0x - tv.x) * ik; z += tv.y * dt + (m0z - tv.y) * ik
+	if pilot != null and not air and tvl > 1.0 and _n("World").get("fell"): _n("World").fell.lean(x, z, move.rad(), tv / tvl, mvl, dt)   # its weight against a trunk
 	var spd := Vector2(mvx, mvz).length()
 	if spd > 0.4:
 		var st0 := step_t
