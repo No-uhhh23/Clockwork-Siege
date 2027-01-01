@@ -441,7 +441,7 @@ func _init() -> void:
 	C.arms.set_main(C, "bow", 4)
 	var four := []
 	for aim4 in [false, true]:
-		C.inp.aim = aim4
+		C.inp.aim = aim4; C.cam_pitch = 0.1   # (level: the guns follow the view up and down, and they are told apart by height here)
 		for i in 60: _tick()
 		C.inp.atk = true
 		for i in 60: _tick()
