@@ -169,14 +169,31 @@ func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
 	var raw := CapBlade.sweep_of(PackedVector3Array(P0))
 	if raw.size() < 4: return
 	for i in raw.size(): raw[i] = C._over_ground(raw[i]) + Vector3(0, 0.12, 0)
-	var R := CapBlade.even(raw, raw, 3); R = CapBlade.even(R[0], R[0], 5)   # (it grows tenfold as it flies: a corner of a hand's width would be one of a metre)
+	var R := CapBlade.even(raw, raw, 3); R = CapBlade.unhook(R[0], R[0], R[2])
+	if float(R[2]) < 1.5: return
+	R = CapBlade.even(R[0], R[0], 5)   # (it grows tenfold as it flies: a corner of a hand's width would be one of a metre)
 	var P: PackedVector3Array = R[0]; var n_ := CapBlade.N
 	var life: float = KWAVE.life + 0.1 * k; var v: float = KWAVE.v * (1 + 0.3 * k)
+	# the way each point flies: one even fan from the cut's one end to its other, so it opens and never folds; the steeper the cut the narrower, down to
+	# straight ahead as one (each point straight out from him, an overhead cut's top flew apart into a hairpin)
+	var lo := INF; var hi := -INF; var turn := 0.0; var last := NAN; var a0 := 0.0
+	for q in P:
+		lo = minf(lo, q.y); hi = maxf(hi, q.y)
+		if Vector2(q.x - C.x, q.z - C.z).length() < 0.6: continue   # over his head: no side to speak of
+		var an: float = atan2(q.x - C.x, q.z - C.z) - C.yaw
+		if is_nan(last): a0 = wrapf(an, -PI, PI); turn = a0
+		else: turn += wrapf(an - last, -PI, PI)
+		last = an
+	var wide := 1.0 - 0.85 * smoothstep(0.12, 0.45, (hi - lo) / maxf(0.1, R[2]))
+	a0 = clampf(a0, -2.0, 2.0) * wide; var a1 := clampf(turn, -2.0, 2.0) * wide
+	var back := PackedVector3Array(); back.resize(n_)
+	for i in n_:
+		var an: float = C.yaw + lerpf(a0, a1, float(i) / (n_ - 1)); back[i] = Vector3(-sin(an), 0, -cos(an))
 	# how the field climbs on each point's way out: it flies over the land, not into the hill
 	var rise := PackedVector4Array(); rise.resize(n_)
 	for i in range(0, n_ + 1, 2):
 		i = mini(i, n_ - 1)
-		var q := P[i]; var d := Vector2(q.x - C.x, q.z - C.z); d *= v * life * 0.25 / maxf(0.25, d.length())
+		var q := P[i]; var d := Vector2(-back[i].x, -back[i].z) * v * life * 0.25
 		var g: float = C.ground_y(q.x, q.z); var y := Vector4.ZERO
 		for j in 4: y[j] = C.ground_y(q.x + d.x * (j + 1), q.z + d.y * (j + 1)) - g
 		rise[i] = y
@@ -187,7 +204,7 @@ func _echo_wave(A: Dictionary, P0: Array, k: float, twin: int) -> void:
 	var dmg: float = C.dmg_base * float(M.get("dmg", 1.0)) * C.dmg_mul() * (C.arms.edge_mul() if A.get("player", false) and C.pilot == null and C.cmd == null else 1.0) * KWAVE.dmg * WAVE_FORM[form] * (0.7 + 0.3 * k)
 	var hits: Dictionary = A.get("hits", {}).duplicate()
 	for i in n:
-		waves.append({ cx = C.x, cz = C.z, pts = P, rise = rise, len = R[2], form = form, blade = null, t = -KWAVE.gap * i, life = life + 0.04 * i, v = v * (1 - 0.1 * i),
+		waves.append({ cx = C.x, cz = C.z, pts = P, back = back, rise = rise, len = R[2], form = form, blade = null, t = -KWAVE.gap * i, life = life + 0.04 * i, v = v * (1 - 0.1 * i),
 			w = (0.04 + 0.06 * k) * (1.0 - 0.4 * i), pw = 1.0 - 0.35 * i, dy = 0.07 * i, cut = i == 0, hits = hits, dmg = dmg, player = A.get("player", true) })
 
 func clear_waves() -> void:
@@ -219,15 +236,15 @@ func update_waves(dt: float) -> void:
 		if w.t < 0.0: continue
 		var f: float = w.t / w.life; var fly: float = w.v * w.t
 		if wave_mesh:
-			if w.blade == null: w.blade = wave_mesh.open(w.pts, Vector3(w.cx, 0.0, w.cz), w.rise, w.len, w.form)
+			if w.blade == null: w.blade = wave_mesh.open(w.pts, w.back, w.rise, w.len, w.form)
 			if w.blade != null: wave_mesh.draw(w.blade, f, fly, w.len, w.w, w.pw)
 		if not w.cut or dt <= 0.0: continue
-		var P: PackedVector3Array = w.pts; var R: PackedVector4Array = w.rise; var q4 := minf(f, 1.0) * 4.0; var j4 := mini(int(q4), 3); var out := PackedVector3Array(); out.resize(P.size())
+		var P: PackedVector3Array = w.pts; var D: PackedVector3Array = w.back; var R: PackedVector4Array = w.rise; var q4 := minf(f, 1.0) * 4.0; var j4 := mini(int(q4), 3); var out := PackedVector3Array(); out.resize(P.size())
 		var r_max := 0.0
 		for i in P.size():   # as in the shader
-			var p := P[i]; var dx: float = p.x - w.cx; var dz: float = p.z - w.cz; var r := maxf(0.25, sqrt(dx * dx + dz * dz)); var s := fly / r
-			out[i] = Vector3(p.x + dx * s, p.y + w.dy + lerpf(R[i][j4 - 1] if j4 else 0.0, R[i][j4], q4 - j4), p.z + dz * s)
-			r_max = maxf(r_max, r + fly)
+			var p := P[i]; var x: float = p.x - D[i].x * fly; var z: float = p.z - D[i].z * fly
+			out[i] = Vector3(x, p.y + w.dy + lerpf(R[i][j4 - 1] if j4 else 0.0, R[i][j4], q4 - j4), z)
+			r_max = maxf(r_max, Vector2(x - w.cx, z - w.cz).length())
 		C.for_foes(w.cx, w.cz, r_max + 3.0, func(e):
 			if not _ev(e, "alive", true) or w.hits.has(e): return
 			var rr := _rad(e) * 0.85 + 0.6

@@ -7,17 +7,15 @@ const MOST := 24
 var _free: Array[CapBlade] = []
 var _n := 0
 
-## a line for one cut: P its path, from `hub`, `rise` how the field climbs under each point; null when too many are out
-func open(P: PackedVector3Array, hub: Vector3, rise: PackedVector4Array, length: float, form: int) -> CapBlade:
+## a line for one cut: P its path, `back` the way each point flies, turned about, `rise` how the field climbs under each point; null when too many are out
+func open(P: PackedVector3Array, back: PackedVector3Array, rise: PackedVector4Array, length: float, form: int) -> CapBlade:
 	var b: CapBlade = _free.pop_back() if _free.size() else null
 	if b == null:
 		if _n >= MOST: return null
 		b = CapBlade.new(); add_child(b); _n += 1
-	var I := PackedVector3Array(); I.resize(CapBlade.N)
-	for i in CapBlade.N: I[i] = Vector3(hub.x - P[i].x, 0.0, hub.z - P[i].z).normalized()
-	b.visible = false; b.look(form); b.path(P, I, length)
+	b.visible = false; b.look(form); b.path(P, back, length)
 	var m := b.mat
-	m.set_shader_parameter("hub", hub); m.set_shader_parameter("gnd", rise); m.set_shader_parameter("seed", randf() * 50.0); m.set_shader_parameter("lead", 0.0)
+	m.set_shader_parameter("gnd", rise); m.set_shader_parameter("seed", randf() * 50.0); m.set_shader_parameter("lead", 0.0)
 	return b
 
 ## f = its age 0 .. 1, fly = m flown

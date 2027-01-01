@@ -1752,7 +1752,7 @@ func trail_samples(A: Dictionary, t0: float, t1: float) -> void:
 	var TL: CapTipLine = tip_line if kk >= 0.0 else null
 	var heavy: bool = A.kind == "cut" and M.get("heavy", 0)
 	if TL:
-		TL.life = 0.32 + 0.2 * kk + (0.06 if heavy else 0.0); TL.w = (0.03 + 0.045 * kk) * (1.2 if heavy else 1.0)
+		TL.life = 0.32 + 0.2 * kk + (0.06 if heavy else 0.0); TL.w = (0.05 + 0.032 * kk) * (1.2 if heavy else 1.0)
 		TL.form = clampi(arms.stage_idx("blade"), 0, 4); TL.peel = 0.15 + 0.4 * kk
 		tip_line_l.life = TL.life; tip_line_l.w = TL.w; tip_line_l.form = TL.form; tip_line_l.peel = TL.peel
 	var axe: bool = A.kind == "cut" and M.id == "axe"

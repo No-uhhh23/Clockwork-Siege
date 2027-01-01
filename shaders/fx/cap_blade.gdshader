@@ -6,7 +6,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 #include "res://shaders/ks_noise.gdshaderinc"
 const int N = 32;
 uniform vec3 pts[32];                  // the path, evenly spaced
-uniform vec3 ins[32];                  // the way inward at each point (to the hilt, or to him)
+uniform vec3 ins[32];                  // the way inward at each point (to the hilt, or back along its flight)
 uniform vec4 gnd[32];                  // a flying cut: how much the field rises under each point, at each quarter of its way out
 uniform float len = 1.0;               // m from end to end
 uniform vec4 open = vec4(0.0, 1.0, 1.0, 1.0);   // m along: where it starts and ends now, and how long each end takes to close to its point
@@ -14,12 +14,12 @@ uniform float width = 0.04;            // m, half the rim's width at its fullest
 uniform float power = 1.0;
 uniform float peel = 0.2;              // m the last hairline runs beside the edge
 uniform float lead = 0.0;              // 1 = the far end is a blade still cutting: hottest there
-uniform vec3 hub = vec3(0.0);          // a flying cut: the middle it flies out from ...
-uniform float fly = 0.0;               // ... m flown ...
+uniform float fly = 0.0;               // a flying cut: m flown, each point the other way from its `ins` ...
 uniform float far = 0.0;               // ... and the share of its way (0 = not one that flies)
 uniform float seed = 0.0;
 uniform vec3 heart : source_color = vec3(1.0);
 uniform vec3 body : source_color = vec3(1.0, 0.3, 0.16);
+uniform vec3 deep : source_color = vec3(0.4, 0.01, 0.03);   // the rim's outer edge: dark and solid, so the line also stands out on snow
 varying vec3 v_l;                      // side, strength, metres along
 varying flat float v_hair;
 varying float v_fine;                  // 1 = wide enough on the screen to show a white heart in its rim
@@ -28,8 +28,7 @@ vec3 at(int i) {
 	i = clamp(i, 0, N - 1);
 	vec3 p = pts[i];
 	if (far > 0.0) {
-		vec2 d = p.xz - hub.xz; float r = max(0.25, length(d));
-		p.xz += d / r * fly;
+		p.xz -= ins[i].xz * fly;
 		float q = min(far, 1.0) * 4.0; int j = min(int(q), 3);
 		p.y += mix(j == 0 ? 0.0 : gnd[i][j - 1], gnd[i][j], q - float(j));
 	}
@@ -83,8 +82,8 @@ void vertex() {
 
 void fragment() {
 	float d = abs(v_l.x), k = v_l.y;
-	float core = 1.0 - smoothstep(0.10, 0.30, d), rim = 1.0 - smoothstep(0.30, 1.0, d);
+	float core = 1.0 - smoothstep(0.10, 0.30, d), rim = 1.0 - smoothstep(0.62, 1.0, d), edge = smoothstep(0.42, 0.78, d);
 	core *= mix(1.0, 0.45, v_hair) * mix(0.25, 1.0, v_fine);
-	ALBEDO = (mix(body * body * rim * 1.7, heart * 2.2, core)) * k;
-	ALPHA = clamp(core + rim * 0.9, 0.0, 1.0) * min(1.0, k);
+	ALBEDO = mix(mix(body * body * 1.7, deep, edge) * rim, heart * 2.2, core) * k;
+	ALPHA = clamp(core + rim * mix(0.95, 0.75, edge), 0.0, 1.0) * min(1.0, k);
 }

@@ -39,7 +39,9 @@ func _init() -> void:
 					var fresh := false
 					for w in C.art.waves:
 						if w.cut and not w.has("seen"): w.seen = true; fresh = true
-						corner = minf(corner, _corner(w.pts))
+						var out: PackedVector3Array = w.pts.duplicate()   # as it is at the end of its way
+						for i in out.size(): out[i] -= w.back[i] * w.v * w.life
+						corner = minf(corner, minf(_corner(w.pts), _corner(out)))
 						if w.blade and w.blade.visible:
 							var o: Vector4 = w.blade.mat.get_shader_parameter("open")
 							if o.y > w.len + 1e-3 or o.x < 0.0 or o.z <= 0.0 or o.w <= 0.0: blunt += 1

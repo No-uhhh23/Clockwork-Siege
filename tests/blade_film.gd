@@ -1,7 +1,7 @@
 extends SceneTree
 ## The katana's blade lines and the cuts that fly out from them, in a real battle through his own camera:
 ##   xvfb-run -a godot --fixed-fps 60 --rendering-driver vulkan --resolution 1280x720 --script tests/blade_film.gd -- --out=/tmp/bl
-## --q=high|low (how it is drawn), --form=0..4 (the sword's form), --clicks=8, --gap=14 (steps between clicks), --every=3, --from=, --steps=, --dash (hold and let go instead), --field=, --foes=, --pitch=, --rise=
+## --q=medium|high|low (how it is drawn), --form=0..4 (the sword's form), --clicks=8, --gap=14 (steps between clicks), --every=3, --from=, --steps=, --dash (hold and let go instead), --field=, --foes=, --pitch=, --rise=
 @warning_ignore("shadowed_global_identifier") const DT := 1.0 / 60.0
 func _init() -> void:
 	await process_frame
@@ -13,7 +13,7 @@ func _init() -> void:
 	RenderingServer.render_loop_enabled = false
 	var w := Node3D.new(); root.add_child(w)
 	var B: Node = root.get_node("Battle"); var E: Node = root.get_node("Enemies"); var C: Node = root.get_node("Captain"); var G: Node = root.get_node("Game"); var FX: Node = root.get_node("FX")
-	root.get_node("Save").settings().quality = o.get("q", "high"); root.get_node("Perf").apply_settings()   # (Auto would drop to Low in the cloud)
+	root.get_node("Save").settings().quality = o.get("q", "medium"); root.get_node("Perf").apply_settings()   # (Auto would drop to Low in the cloud)
 	B.manual = true; B.start(int(o.field)); E.attach(w)
 	for n in [G, B, E]: n.set_process(false); n.set_physics_process(false)
 	var p: GamePath = B.paths[0]

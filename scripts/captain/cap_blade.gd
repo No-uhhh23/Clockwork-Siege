@@ -39,6 +39,7 @@ func _init() -> void:
 func look(form: int) -> void:   # (-1: plain pale light, for the dash's lines of speed)
 	if form == _form: return
 	_form = form
+	mat.set_shader_parameter("deep", CapArms.Slash.LOOKS[clampi(form, 0, 4)][2] if form >= 0 else Color(0.2, 0.25, 0.4))
 	mat.set_shader_parameter("heart", HEART[clampi(form, 0, 4)]); mat.set_shader_parameter("body", CapArms.Slash.LOOKS[clampi(form, 0, 4)][1] if form >= 0 else Color(0.84, 0.89, 1.0))
 
 func path(pts: PackedVector3Array, ins: PackedVector3Array, length: float) -> void:
@@ -77,3 +78,19 @@ static func sweep_of(P: PackedVector3Array) -> PackedVector3Array:
 			l += k
 		now.append(p)
 	return now if l > bl else best
+
+## of a path made even() (n points, L m long) the longest stretch that bends no tighter than a blade's swing does (TIGHT m of radius), made even again:
+## a hook at its end, however round, would fly out as a great "7"
+const TIGHT := 0.8
+static func unhook(P: PackedVector3Array, other: PackedVector3Array, L: float) -> Array:
+	var n := P.size(); var h := L / (n - 1); var k := clampi(ceili(0.3 / maxf(h, 1e-4)), 1, n / 4)   # (felt over 0.3 m each way)
+	var b0 := 0; var b1 := 0; var from := 0
+	for i in range(k, n - k):
+		var a := P[i] - P[i - k]; var b := P[i + k] - P[i]
+		if a.angle_to(b) > k * h / TIGHT:
+			if i - from > b1 - b0: b0 = from; b1 = i
+			from = i
+	if n - 1 - from > b1 - b0: b0 = from; b1 = n - 1
+	if b0 == 0 and b1 == n - 1: return [P, other, L]
+	if b1 - b0 < 3: return [P, other, 0.0]
+	return even(P.slice(b0, b1 + 1), other.slice(b0, b1 + 1))

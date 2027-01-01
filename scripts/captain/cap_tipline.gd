@@ -7,7 +7,7 @@ extends Node3D
 
 const MOST := 8               # strokes at once
 const RAW := 120              # points to a stroke
-const SHORT := 0.7            # m: what is shorter than this is no cut but the blade turning, and is not drawn
+const SHORT := 1.6            # m: what is shorter than this is no cut but the blade turning, and is not drawn
 
 var pts: Array = []           # the last points laid, { p, at } (tests)
 var life := 0.34
@@ -70,12 +70,15 @@ func update(now: float) -> void:
 		var b: CapBlade = S.blade
 		if S.dirty:
 			S.dirty = false
-			var R := CapBlade.even(S.P, S.I, 2); R = CapBlade.even(R[0], R[1], 4); S.L = R[2]; b.path(R[0], R[1], S.L)
+			var R := CapBlade.even(S.P, S.I, 2); R = CapBlade.unhook(R[0], R[1], R[2])
+			if float(R[2]) > SHORT: R = CapBlade.even(R[0], R[1], 4)
+			S.L = R[2]; b.path(R[0], R[1], S.L)
 		var L: float = S.L
-		if L < SHORT: continue
+		if L < SHORT: b.visible = false; continue
 		b.visible = true
 		var f := clampf(age / S.life, 0.0, 1.0); var gone := L * smoothstep(0.12, 1.0, f); var left := L - gone
 		var m := b.mat
 		m.set_shader_parameter("open", Vector4(gone, L, minf(left * 0.62, 3.2), minf(left * (0.36 + 0.2 * minf(1.0, age / 0.1)), 2.2)))
-		m.set_shader_parameter("width", S.w * minf(1.0, left / 1.4)); m.set_shader_parameter("power", S.power * (1.0 - 0.45 * f))
-		m.set_shader_parameter("peel", S.peel * (0.7 + 0.9 * f) * minf(1.0, left / 2.0)); m.set_shader_parameter("lead", clampf(1.0 - age / 0.12, 0.0, 1.0))
+		m.set_shader_parameter("width", S.w * minf(1.0, left / 2.4)); m.set_shader_parameter("power", S.power * (1.0 - 0.45 * f))
+		m.set_shader_parameter("peel", S.peel * (0.7 + 0.9 * f) * smoothstep(1.6, 4.5, left))   # (no hairs on a short line: it looked like a feather)
+		m.set_shader_parameter("lead", clampf(1.0 - age / 0.12, 0.0, 1.0))
