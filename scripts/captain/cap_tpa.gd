@@ -8,6 +8,7 @@ extends RefCounted
 
 @warning_ignore("shadowed_global_identifier") const CapPose := preload("res://scripts/captain/cap_pose.gd")
 
+const Track := preload("res://scripts/captain/cap_track.gd")
 const KEYS := { bow = ["bow", "musket", "mini1", "mini", "quad"], sling = ["sling", "slingshot", "chistera", "mortar", "rocket"],
 	spear = ["javelin", "arquebus", "longgun", "sniper", "rail50"] }
 const POLE_R := Vector3(-0.75, -0.5, -0.4)
@@ -43,6 +44,7 @@ var head_yaw := 0.0
 var free_ax = null
 var pole_r = null
 var left_held := false
+var track := Track.new()   # the point the crosshair is on, as his body sees it
 var F := Vector3(0, 0, 1)
 var U := Vector3(0, 1, 0)
 var pp = null
@@ -92,7 +94,14 @@ var cy_r := -1e9
 var cy_q := 0.0
 var cy_span := 1.0
 
-func aim_pitch() -> float: return clampf(C.cam_pitch, -0.45, 0.6) * 0.7
+## how steeply a lobbed shell leaves for that point (Combat.fire's arc): the mortar's barrel lies along it
+func lob_pitch(rs: Dictionary, arc: float) -> float:
+	var m: Vector3 = mz_w if C.sim_t - mz_t < 0.2 else Vector3(C.x, C.y + 2.1, C.z)
+	var d := maxf(0.5, Vector2(track.far.x - m.x, track.far.z - m.z).length())
+	var v := Vector3(0, C.ground_y(track.far.x, track.far.z) - m.y, 0)   # (it comes down on the ground there, also when he looks at the sky)
+	var t := maxf(0.35, d / float(rs.speed)) * arc
+	return clampf(atan2(v.y / t + 0.5 * G_SHELL * t, d / t), Track.DOWN, Track.UP)
+const G_SHELL := preload("res://scripts/combat/combat.gd").G_SHELL
 
 ## +Y along up, +Z along back
 static func basis(up: Vector3, back: Vector3) -> Quaternion:
@@ -215,7 +224,7 @@ func _v(o: Dictionary, k: String, d := Vector3.ZERO) -> Vector3:
 func _thr_anim() -> bool: return C.throws != null and C.throws.anim != null
 
 # ---------------------------------------------------------------- per frame, before the pose blend (TPA.update)
-func update(dt: float, _real_dt: float) -> void:
+func update(dt: float, real_dt: float) -> void:
 	var k := wkey()
 	if k != key or root == null or not is_instance_valid(root) or root.get_parent() != C.rig.g: build(k)
 	var T: float = C.sim_t
@@ -224,8 +233,9 @@ func update(dt: float, _real_dt: float) -> void:
 	var A = C.arms
 	tp.copy_from(A.aim_pose()); cy.copy_from(carry_pose())
 	head_yaw = 0.0; free_ax = null; pole_r = null
-	var ap := aim_pitch()
-	F = Vector3(0, sin(ap), cos(ap))
+	track.step(C, A.ranged_stats().range, real_dt)
+	var ap := track.pitch
+	F = Track.ray(ap, track.yaw)
 	var breathe := sin(T * 1.7) * 0.006
 	var sway := sin(T * 1.1) * 0.005
 	var rk: float = C.ready_k
@@ -234,6 +244,7 @@ func update(dt: float, _real_dt: float) -> void:
 		var sh := k == "slingshot"
 		var DL := 0.44 if sh else (0.58 if k == "yumi" else 0.54)
 		var An := Vector3(-0.065, 1.575, 0.035)                      # the anchor at the cheek (full draw)
+		F = track.from(An)
 		var Bg := An + F * DL; Bg.x += 0.012                         # the bow hand's fist
 		U = Vector3(-0.08 if sh else -0.27, 1, 0); U = (U - F * U.dot(F)).normalized()
 		var bh: float = 0.035 if sh else float(M.get("meta", {}).get("bh", 0.14))
@@ -267,7 +278,7 @@ func update(dt: float, _real_dt: float) -> void:
 		draw_k = d if st.attach else 0.0
 		tp.L = 0; tp.free = Bg; tp.free.y += breathe * 0.5; tp.h = hp; tp.h.y += breathe * 0.5
 		tp.q = CapPose.quat(U, F)
-		tp.spYaw = -0.32 if sh else -0.5; tp.hipYaw = -0.08 if sh else -0.12; tp.spPitch = 0.02; tp.spRoll = 0.03; tp.headPitch = -ap * 0.55; tp.gl = 0
+		tp.spYaw = (-0.32 if sh else -0.5) + track.yaw * 0.6; tp.hipYaw = -0.08 if sh else -0.12; tp.spPitch = 0.02 - ap * 0.25; tp.spRoll = 0.03; tp.headPitch = -ap * 0.55; tp.gl = 0
 		head_yaw = 0.15 if sh else 0.24
 		pw = C.damp(pw, 1.0 if st.attach or c.rel >= 0.0 else 0.0, 9.0, dt)
 		cy.L = 0; cy.free = Vector3(0.255, 0.93, 0.07); cy.h = Vector3(-0.27, 0.95, 0.05); cy.q = CapPose.quat(Vector3(0, 1, 0.15), Vector3(0, 0, 1))
@@ -278,7 +289,7 @@ func update(dt: float, _real_dt: float) -> void:
 		var c := cyc(pr, 0.26)
 		var Rc := 0.62
 		var Hc := Vector3(-0.13, 1.88, 0.04)
-		var Hr := Vector3(-0.1, 1.5, 0.5)
+		var Hr := track.round_(Vector3(-0.1, 1.5, 0.5))
 		var Hb := Vector3(-0.28, 1.02, 0.1)
 		var hp := Vector3.ZERO
 		var kin := false
@@ -309,7 +320,7 @@ func update(dt: float, _real_dt: float) -> void:
 			var t2 := th - PI / 2
 			hp.x += cos(t2) * 0.05; hp.z += sin(t2) * 0.05   # the fist leads the stone
 		tp.L = 0; tp.h = hp; tp.q = CapPose.quat(Vector3(0, 1, thrust * 0.8), Vector3(0, -thrust * 0.6, 1))
-		tp.free = Vector3(0.24, 1.3 + breathe, 0.42); tp.spYaw = -0.2 - 0.25 * thrust; tp.spPitch = 0.03 + 0.12 * thrust; tp.headPitch = -ap * 0.5; tp.gl = 0
+		tp.free = track.round_(Vector3(0.24, 1.3 + breathe, 0.42)); tp.spYaw = -0.2 - 0.25 * thrust + track.yaw * 0.5; tp.spPitch = 0.03 + 0.12 * thrust - ap * 0.25; tp.headPitch = -ap * 0.5; tp.gl = 0
 		cy.L = 0; cy.h = Vector3(-0.27, 0.96, 0.06); cy.q = CapPose.quat(Vector3(0, 1, 0.1), Vector3(0, 0, 1))
 		pole_r = POLE_R.lerp(POLE_SLING, rk * (1.0 - thrust))
 		# the pouch: driven round the whirl, a pendulum on its cords otherwise
@@ -349,11 +360,11 @@ func update(dt: float, _real_dt: float) -> void:
 		var h: Vector3 = v3.call(KH[a]).lerp(v3.call(KH[b]), f)
 		var bd: Vector3 = v3.call(KB[a]).lerp(v3.call(KB[b]), f)
 		var ed: Vector3 = v3.call(KE[a]).lerp(v3.call(KE[b]), f)
-		tp.L = 0; tp.h = h; tp.h.y += breathe; tp.q = CapPose.quat(bd, ed)
+		tp.L = 0; tp.h = track.round_(h); tp.h.y += breathe; tp.q = track.turn() * CapPose.quat(bd, ed)
 		var tw := 0.0
 		if c.pend or c.rel >= 0.0: tw = 0.0 if a == 0 else (0.5 * f if a == 1 else 0.5 + 0.5 * f)
 		elif a == 3: tw = 1.0 - f
-		tp.free = Vector3(0.25, 1.28 + breathe, 0.42); tp.spYaw = -0.22 + 0.4 * tw; tp.spPitch = 0.02 + 0.09 * tw; tp.headPitch = -ap * 0.5
+		tp.free = track.round_(Vector3(0.25, 1.28 + breathe, 0.42)); tp.spYaw = -0.22 + 0.4 * tw + track.yaw * 0.5; tp.spPitch = 0.02 + 0.09 * tw - ap * 0.25; tp.headPitch = -ap * 0.5
 		if rk < 0.3: st.ball = true
 	elif k == "spear" or k == "javelin":
 		_spear(T, pr, ap, breathe, dt)
@@ -365,17 +376,19 @@ func update(dt: float, _real_dt: float) -> void:
 		var at := -1.0 if A.side_n == 1 else 1.0
 		for s in [1.0, -1.0]:   # his right hand, his left
 			var mine: float = kick if at == s else 0.0
-			var an := ap + mine * (0.3 if rkt else 0.04)
-			var sa := sin(an)
-			var ca := cos(an)
-			var inw: float = 0.035 * s
-			var q := CapPose.quat(Vector3(0, ca, -sa), Vector3(inw, sa, ca)) if rkt else CapPose.quat(Vector3(inw, sa, ca), Vector3(0, -ca, sa))
 			var p: Vector3 = tp.h if s > 0 else tp.free
-			p.z -= mine * (0.12 if rkt else 0.03); p.y += mine * (0.03 if rkt else 0.006) + breathe + (ap * 0.05 if rkt else 0.0); p.x += sway
+			if rkt: p = p.lerp(track.round_(p), 0.6)   # (the miniguns only tip in his hands at the hip: a friend's copy reads from where they are held whether he is ready, CapQuad.follow)
+			var to := track.from(p)
+			to = to.rotated(Vector3(-to.z, 0, to.x).normalized(), mine * (0.3 if rkt else 0.04))
+			var over := Vector3.UP - to * to.y
+			if over.length_squared() < 1e-4: over = Vector3(0, 0, -1)
+			over = over.normalized()
+			var q := CapPose.quat(over, to) if rkt else CapPose.quat(to, -over)
+			p.z -= mine * (0.12 if rkt else 0.03); p.y += mine * (0.03 if rkt else 0.006) + breathe; p.x += sway
 			if firing: p += Vector3(randf() - 0.5, randf() - 0.5, (randf() - 0.5) * 0.86) * 0.014
 			if s > 0: tp.h = p; tp.q = q
 			else: tp.free = p; tp.qL = q
-		tp.L = 0; cy.L = 0; tp.spYaw -= at * kick * (0.16 if rkt else 0.02); tp.spPitch -= kick * (0.09 if rkt else 0.0); tp.headPitch = -ap * 0.5
+		tp.L = 0; cy.L = 0; tp.spYaw += track.yaw * 0.5 - at * kick * (0.16 if rkt else 0.02); tp.spPitch -= kick * (0.09 if rkt else 0.0) + ap * 0.25; tp.headPitch = -ap * 0.5
 		if firing: tp.spPitch += 0.07; tp.lk += 0.16; tp.rk += 0.16; tp.hipY -= 0.04; tp.la += 0.06; tp.ra += 0.06; belt_ph = fmod(belt_ph + dt * 9.0, 1.0)
 	else:
 		_guns(k, T, pr, want, breathe, sway)
@@ -386,14 +399,15 @@ func _spear(T: float, pr: float, ap: float, breathe: float, dt: float) -> void:
 	var c := cyc(pr, 0.3)
 	var sk := stab_k()
 	var ch: float = pend_ch if c.pend else C.arms.throw_charge   # (the charge is spent when the shot is called: the whip keeps the draw it had)
+	tp.h = tp.h.lerp(track.round_(tp.h), 0.5); tp.q = track.lay(tp.q, track.from(tp.h))
 	var h0: Vector3 = tp.h
 	var q0: Quaternion = tp.q
-	var cock := Vector3(-0.34, 1.66 + 0.03 * ch, -0.4 - 0.12 * ch)
-	var apex := Vector3(-0.27, 1.93, -0.04)
-	var relP := Vector3(-0.12, 1.72, 0.42)
-	var fol := Vector3(0.1, 1.14, 0.45)
+	var cock := track.round_(Vector3(-0.34, 1.66 + 0.03 * ch, -0.4 - 0.12 * ch), 0.6)
+	var apex := track.round_(Vector3(-0.27, 1.93, -0.04), 0.6)
+	var relP := track.round_(Vector3(-0.12, 1.72, 0.42), 0.6)
+	var fol := track.round_(Vector3(0.1, 1.14, 0.45), 0.4)
 	var back := Vector3(-0.2, 1.76, -0.3)
-	var qCock := CapPose.quat(Vector3(0, sin(ap) + 0.14, cos(ap)), Vector3(0, -1, 0))
+	var qCock := track.lay(CapPose.quat(Vector3(0, 0, 1), Vector3(0, -1, 0)), (track.from(cock) + Vector3(0, 0.05, 0)).normalized())
 	var qFol := CapPose.quat(Vector3(0.25, -0.45, 0.86), Vector3(0, -0.88, -0.47))
 	var qBack := CapPose.quat(Vector3(0.15, 1, -0.25), Vector3(0, 0, 1))
 	var bez := func(a: Vector3, b: Vector3, c2: Vector3, u: float) -> Vector3:
@@ -448,7 +462,7 @@ func _spear(T: float, pr: float, ap: float, breathe: float, dt: float) -> void:
 		hy = 0.2 + 0.05 * f; sy0 = 0.12 + 0.3 * f; spP = 0.12 + 0.08 * f; lt = 0.32; lk = 0.3 + 0.06 * f; rt = -0.32 - 0.06 * f; rkk = 0.12 + 0.22 * f
 	tp.hipYaw += hy * fade; tp.spYaw += sy0 * fade; tp.spPitch += spP * fade
 	tp.lt += lt * fade; tp.lk += lk * fade; tp.rt += rt * fade; tp.rk += rkk * fade; tp.hipY -= 0.035 * absf(ph) * fade
-	tp.headPitch = -ap * 0.5
+	tp.headPitch = -ap * 0.5; tp.spPitch -= ap * 0.25; tp.spYaw += track.yaw * 0.5
 	if sk != 0.0:   # the shaft slides through the front hand
 		tp.h += F * (0.5 * sk); tp.gl = (tp.gl if tp.gl != 0.0 else 0.5) - 0.34 * maxf(0.0, sk); tp.spYaw += 0.3 * sk; tp.spPitch += 0.05 * sk; tp.headPitch -= 0.02 * sk
 	tp.h.y += breathe
@@ -459,6 +473,12 @@ func _guns(k: String, T: float, pr: float, want: bool, breathe: float, sway: flo
 	var c := cyc(pr, 0.05 if k == "mini1" else 0.25)
 	var rammed := k == "musket" or k == "arquebus" or k == "longgun"
 	var kick := exp(-c.rel * 3.5) * smoothstep(0.0, 0.12, c.rel) if c.rel >= 0.0 else 0.0
+	# the butt stays at his shoulder, the barrel lies on what the crosshair is on (the mortar's where its shell leaves for it)
+	tp.h = track.round_(tp.h, 0.5 if k == "mini1" else 1.0)
+	var to := track.from(tp.h)
+	if k == "mortar": to = Track.ray(lob_pitch(C.arms.ranged_stats(), float(C.arms.stage().arc)), track.yaw); tp.h.y -= 0.04
+	tp.q = track.lay(tp.q, to); F = to
+	tp.headPitch -= track.pitch * 0.5; tp.spPitch -= track.pitch * 0.25; tp.spYaw += track.yaw * 0.5
 	var ax: Vector3 = tp.q * Vector3.UP
 	var kk: float = KK.get(k, 1.0)
 	tp.h += ax * (-0.075 * kick * kk); tp.h.y += 0.02 * kick * kk
@@ -599,6 +619,7 @@ func post() -> void:
 			var dir := restA - nock
 			if dir.length_squared() < 0.002: dir = F
 			dir = dir.normalized()
+			if live: dir = dir.slerp(F, 0.75)   # a light draw is too short a line to point by: the arrow itself lies on the aim
 			var AL: float = float(meta.get("AL", 0.64))
 			var ar: Node3D = M.arrow
 			ar.visible = st.nocked and live
@@ -698,7 +719,7 @@ func _shoulders(R, tw: Dictionary, S: float) -> void:
 	var k := exp(-ts * 22.0) * smoothstep(0.0, 0.02, ts) if ts >= 0.0 and ts < 0.5 else 0.0
 	var firing: bool = C.ctl and C.inp.atk and A.spinV > 0.55
 	# (left hand and right shoulder fire together, then the other two: CapArms.QUAD)
-	R.quad.aim(C.ready_k, aim_pitch(), [k if A.side_n == 1 else 0.0, k if A.side_n == 0 else 0.0], A.spinA, firing, dt)
+	R.quad.aim(C.ready_k, track, [k if A.side_n == 1 else 0.0, k if A.side_n == 0 else 0.0], A.spinA, firing, dt)
 	if not firing and R.quad.heat > 0.3 and randf() < dt * 16.0:   # let go, the hot barrels steam
 		var v: Vector3 = A.muzzle(C, randf() < 0.5, randf() < 0.5)
 		C.fx("steam", [v.x, v.y, v.z, 0.3 if A.aimK <= 0.5 else 0.12])

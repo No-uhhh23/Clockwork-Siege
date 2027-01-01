@@ -146,6 +146,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 	var dl := maxf(d.length(), 1.0)
 	var fx := d.x / dl
 	var fz := d.z / dl
+	var fy := (tp_.y - m.y) / dl * (1.0 - aimK)   # the flash leaves the way the barrel points
 	var Cb := _cb()
 	var kind: String = A.get("kind", "bullet")
 	var fam: String = A.get("fam", "gun")
@@ -154,7 +155,7 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 		else: _fire_shot({ kind = "bullet", x = m.x, y = m.y, z = m.z, tx = tp_.x, ty = tp_.y, tz = tp_.z, speed = 300.0, pierce = 99, dmg = dmg, dtype = "pierce", src = src, range = float(A.range) + 4.0, manual = true })
 		var col: Array = A.get("col", [1, 2, 3])
 		C.fx("glow", [m.x + fx * 0.5, m.y, m.z + fz * 0.5, 1.4 if E.get("w") else 0.6, col.map(func(v): return v * 0.32), 0.1])
-		C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.0 if E.get("w") else 0.5, [0.6, 1.0, 1.8]])
+		C.fx("muzzle", [m.x, m.y, m.z, fx, fy, fz, 1.0 if E.get("w") else 0.5, [0.6, 1.0, 1.8]])
 		C.fx("sparks", [m.x, m.y, m.z, 12 if E.get("w") else 4, 7.0, [1.2, 2, 3.2], 0.3, 0.05])
 		C.snd("railShot", { x = C.x, z = C.z, possessed = true, gainK = 1.3 if E.get("w") else 1.0 })
 		if E.get("w"): C.snd("boomBig", { x = C.x, z = C.z, possessed = true })
@@ -203,11 +204,11 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 				trail = "krocket" if kind == "krocket" else A.get("trail"), fx = { rocketBoom = true } if kind == "krocket" else null, st = st })
 		if kind == "bullet" and aimK > 0.5: KsMuzzle.sighted(m, (tp_ - m).normalized(), 1.0 if A.get("spin") else 1.7)   # down the sights: nothing may hide the target
 		elif kind == "bullet":
-			C.fx("muzzle", [m.x + fx * 0.25, m.y, m.z + fz * 0.25, fx, 0.0, fz, 1.0 if A.get("spin") else 3.0])
+			C.fx("muzzle", [m.x + fx * 0.25, m.y + fy * 0.25, m.z + fz * 0.25, fx, fy, fz, 1.0 if A.get("spin") else 3.0])
 			if A.get("smoke"): C.fx("smoke", [m.x + fx * 0.8, m.y, m.z + fz * 0.8, 4, 1.1, [0.62, 0.6, 0.56], 0.45, 1.4, 0.7])
 		if kind == "krocket":
 			C.fx("smoke", [m.x - fx * 1.4, m.y - 0.3, m.z - fz * 1.4, 5, 1.1, [0.55, 0.52, 0.5], 0.4, 1.2, 1.0])
-			C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.2]); C.fx("glow", [m.x, m.y, m.z, 1.2, [4, 2, 0.8], 0.12])
+			C.fx("muzzle", [m.x, m.y, m.z, fx, fy, fz, 1.2]); C.fx("glow", [m.x, m.y, m.z, 1.2, [4, 2, 0.8], 0.12])
 		if fam == "cast": C.fx("glow", [m.x, m.y, m.z, 1.1, A.get("glow", [2, 2, 4]), 0.14])
 		CapSnd.shot(C, A.get("sfx", "shot"), A.get("spin", false), true)
 
@@ -373,7 +374,8 @@ static func _pitch(P: CapPose, a: float) -> void: P.q = Quaternion(Vector3(1, 0,
 static func _eio(t: float) -> float: return t * t * (3.0 - 2.0 * t)
 static func _eout(t: float) -> float: return 1.0 - pow(1.0 - t, 3.0)
 
-func pose() -> void:
+var track := preload("res://scripts/captain/cap_track.gd").new()
+func pose(rdt: float) -> void:
 	var fam: String = A.get("fam", "gun")
 	var PP: Dictionary = KsData.table("pa_pose")
 	tp.copy_from(CapPose.from_json(PP.get(fam, PP.gun)))
@@ -381,12 +383,20 @@ func pose() -> void:
 	var T: float = C.sim_t
 	var tr: float = T - relT
 	var pr := per()
-	var ap := clampf(C.cam_pitch, -0.55, 0.65) * lerpf(0.75, 1.0, aimK)   # aimed, the barrel lies along the view
-	if fam != "cast" and fam != "chain" and fam != "throw":   # the weapon follows the view up and down
-		_pitch(tp, ap); tp.h.y += sin(ap) * 0.08
+	# the weapon follows the view up and down: aimed, the barrel lies along it; from behind, on the point the crosshair is on (CapTrack, as his own)
+	track.step(C, float(A.get("range", 60)), rdt)
+	var ap := clampf(C.cam_pitch, -0.55, 0.65)
+	var hands := fam == "cast" or fam == "chain" or fam == "throw"
+	if hands: tp.h.y += ap * 0.15 * aimK; tp.free.y += ap * 0.15 * aimK
 	else:
-		tp.h.y += ap * 0.15; tp.free.y += ap * 0.15
-	tp.spPitch -= ap * 0.25
+		var h := track.round_(tp.h, 0.6)
+		if fam == "bow":   # the arrow runs from the drawing hand over the bow hand: that line is laid on the point
+			var back := track.round_(tp.free, 0.8)
+			h = back + track.from(back) * tp.h.distance_to(tp.free); tp.free = back.lerp(tp.free, aimK)
+		var q_: Quaternion = track.turn() * tp.q if fam == "bow" else track.lay(tp.q, track.from(h))
+		_pitch(tp, ap); tp.h.y += sin(ap) * 0.08
+		tp.h = h.lerp(tp.h, aimK); tp.q = q_.slerp(tp.q, aimK)
+	tp.spPitch -= lerpf(track.pitch, ap, aimK) * 0.25; tp.spYaw += track.yaw * 0.5 * (1.0 - aimK)
 	var sk := sin(PI * (T - spT) / 0.7) if T - spT < 0.7 else 0.0   # the special's flourish
 	var id: String = A.get("id", "")
 	var kick: float = { musket = 1.0, sniper = 1.25, rail = 0.7, minigun = 0.12, rocket = 1.4 }.get(id, 0.0)
@@ -485,6 +495,8 @@ func pose() -> void:
 			if sk > 0.0: tp.h.y += 0.45 * sk; tp.free.y += 0.45 * sk; tp.spPitch -= 0.15 * sk
 	if sk > 0.0 and (fam == "gun" or fam == "rocket" or fam == "mini"):
 		_pitch(tp, (0.45 if id == "rocket" else 0.12) * sk); tp.spPitch -= 0.06 * sk
+	if hands:   # throwing hands go out toward the point
+		tp.h = track.round_(tp.h, 0.8).lerp(tp.h, aimK); tp.free = track.round_(tp.free, 0.8).lerp(tp.free, aimK)
 
 # ---------------------------------------------------------------- after the rig is solved: string, arrow, barrels, loaded rocket, burning hands
 func post() -> void:
@@ -527,7 +539,9 @@ func post() -> void:
 			var nk: Vector3 = mid if bowSt.hand else hand
 			var dir := grip - nk
 			if dir.length_squared() < 1e-6: dir = Vector3(0, 0, 1)
-			X.arrow.transform = Transform3D(Basis(_arc(Vector3(0, 0, -1), dir.normalized())), nk)
+			dir = dir.normalized()
+			if bowSt.hand: dir = dir.slerp(track.from(nk), 0.75 * (1.0 - aimK) * C.ready_k)   # (as his own bow: CapTPA)
+			X.arrow.transform = Transform3D(Basis(_arc(Vector3(0, 0, -1), dir)), nk)
 
 ## The casters' open hands, one the mirror of the other: at rest and ready the palms are turned up under the ball they hold, and the hand that throws
 ## comes up behind it, palm forward (aimed, before his eye, it stays low and flat: tests/pilot_view.gd). (The right hand used to close round V6.2's unseen weapon while the left hung off its forearm, so they never matched.)

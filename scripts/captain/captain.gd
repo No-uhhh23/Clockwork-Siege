@@ -2457,6 +2457,9 @@ func wade_mul() -> float:   # batch 17/47: slower the deeper (Shift still sprint
 	return lerpf(1.0, 0.9 if pilot != null or (inp.sprint and ctl) else 0.74, sat(d / 1.1))
 
 # ================================================================= the body
+## a gun, a bow or a spear stays up and on the crosshair while he stands, walks and runs; only a sprint takes it down (a sling or chistera has
+## nothing to point: it hangs at his side until he fights)
+func gun_up() -> bool: return ctl and not sprinting and mode in ["idle", "move"]
 func pose(real_dt: float, dt: float) -> void:
 	var R := rig
 	if R == null: return
@@ -2467,13 +2470,13 @@ func pose(real_dt: float, dt: float) -> void:
 	_base.lerp_from(carry_pose(), stance_pose(), guard_k * (1.0 - body.run_k))
 	var rng := not arms.is_melee()
 	if rng and pilot != null:   # batch 34: the automaton WORKS its gun, bow, stars or spells (PA)
-		var rdy: bool = pa.aimK > 0.05 or (ctl and inp.atk) or sim_t - pa.relT < 0.6 or nearest_foe(12.0) != null
+		var rdy: bool = pa.aimK > 0.05 or (ctl and inp.atk) or sim_t - pa.relT < 0.6 or nearest_foe(12.0) != null or (gun_up() and pa.A.get("fam", "gun") in ["gun", "mini", "rocket", "bow"])
 		ready_k = damp(ready_k, 1.0 if rdy else 0.0, 12.0 if rdy else 3.0, real_dt)
-		pa.pose()
+		pa.pose(real_dt)
 		_base.lerp_from(pa.cy, pa.tp, ready_k)
 		tpa.hide()
 	elif rng:
-		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or arms.stabT > 0.02 or arms.sp_ready or nearest_foe(12.0) != null
+		var ready: bool = arms.aimK > 0.05 or (ctl and inp.atk) or arms.fireT > 0.05 or arms.stabT > 0.02 or arms.sp_ready or nearest_foe(12.0) != null or (gun_up() and not tpa.wkey() in ["sling", "chistera"])
 		ready_k = damp(ready_k, 1.0 if ready else 0.0, 12.0 if ready else 3.0, real_dt)
 		tpa.update(dt, real_dt)   # batch 32: the weapon is WORKED, not held still (draw, whirl, recoil, reload)
 		_base.lerp_from(tpa.cy, tpa.tp, ready_k)

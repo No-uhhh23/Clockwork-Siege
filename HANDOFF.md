@@ -1808,6 +1808,19 @@ Noah: "Make sure shooting mechanics are pristine." Rule: what the crosshair is o
   near and far, click delay, rate, body points, heads. ~2-3 min a part; run 4 side by side.
 - Open: a C++ copy of `hand_sweep` / `sight` would free ~1 ms in the worst surges. Not tried by hand on the PC.
 
+### Weapons follow the crosshair up and down (thread "Track height when aiming in third person", Dec 31, 2026)
+Noah: "for all weapons, they should have height aiming when in 3rd person. currently, x tracks but y does not." The shots always went to the crosshair; what was drawn did not: the long guns,
+the musket, the mortar and the javelin were held level whatever he looked at, the rest tilted by part of the view's pitch. And the eye hangs above and behind him, so even the whole pitch points over the crosshair.
+- **`scripts/captain/cap_track.gd`** (one in `CapTPA`, one in `CapPA`): the point the crosshair is on (`CapArms.aim_point`, looked up every third frame, its distance glides) in his body's space; `from(p)` = the way
+  from a hand to it, `lay` = a weapon laid along it, `round_` = a point of the pose carried round his shoulders. Every barrel, arrow, javelin, tube and shoulder gun lies on that line; the mortar's lies where its shell leaves (`lob_pitch`).
+  Chest and head lean with it. To the side the arms follow 0.6 rad; the body turns the rest when he fires, or stands still in a fight (`CapArms.face_aim`).
+  When he whirls round, the arms come after the body (`_k` and `yaw` move at a limited rate): else the barrel swept 40 deg in a frame.
+- **Ready**: a gun, bow or javelin now stays up and on the crosshair while he stands, walks or runs; only a sprint lowers it (`Captain.gun_up`). Before, it dropped to a carry pose with the muzzle up 3 s after a shot.
+  The sling and the chistera have nothing to point and still hang until he fights. The old muzzle-loaders still go muzzle-up while they are rammed.
+- Muzzle flash, shock ring and brake blasts leave along the barrel. First person is as it was.
+- A pair's hands must not move with the aim (only tip): `CapQuad.follow` on a friend's screen reads "ready" from where the hand is.
+- **Test**: `tests/aim_track_test.gd` (headless, ~45 s; `--out=` for pictures): 33 weapons, six heights, firing on the move: worst 6.3 deg at 3 m, under 3 far out; before, up to 113.
+
 ## Tower shots: muzzles, marks, stuck arrows (thread "Test and polish every tower's shots", Dec 23, 2026)
 - **`scripts/fx/muzzle_fx.gd` (KsMuzzle)** is the one place for what leaves the muzzle, by shot kind (LOOK: look, size). Give a new shot kind a row there, as in KsHitFx.KIND
   for the landing. `Tower.muzzle_fx(kind)` calls it; call it BEFORE `next_muzzle()`, or the flash sits beside the wrong barrel. Full effect within 75 m and within
@@ -2597,6 +2610,20 @@ Noah: "the sniper rifles need scroll to zoom in and out". Holding RMB, one notch
 - Fixed on the way: an automaton's Long Rifle did not zoom at all while the captain's own weapon was a zooming rifle.
 - The zoom and, for the first notches, the wheel's picture stand left of the crosshair (`KsScope.draw_tag`).
 - **Test** (real mouse): `tests/scope_test.gd -- --only=long,sniper,fifty,auto,tower,keep,bow [--shots=DIR]`, about a minute; the parts run side by side.
+
+## The Siegebreaker's round (Dec 31, 2026, thread "Stop Siegebreaker bullets from bouncing")
+Noah: "bullets from the siegebreaker bounce. dont let this happen"; "everything within about a meter of the bullet in any direction get effected ... tear apart anything until it hits the ground"; "a mark on the ground
+that is indicative of its power".
+- **Why it bounced**: shots with pierce >= 50 are levelled out by the foe they strike and skim over the ground (`Combat.step` / `KsShots.step`, V6.2 batch 37, meant for the towers' great bolts, which keep it).
+- **Now**: his rifles' rounds (manual, kind bullet, through everything: the .50 and the Clockwork Sniper, also on the keep) carry `Combat.THROUGH` = 49, which never runs down, so neither rule touches them and no C++ changed.
+  They keep their line and end in the ground. Don't give another gun exactly 49 unless it should do that.
+- **Width**: a shot with `wave` flies with radius `wave.core` (1 m): `hand_sweep` strikes every drawn body that near its line, over, under or beside it, for the whole damage. Beyond that, to 2.6 m, the torn air
+  as before; both end where the round meets the ground. Headshots still need the head itself (`head_hit`); marks and sparks sit on the body (`_graze`).
+- **Power**: damage 15 -> 27, no more 1.6 m splash a hit, torn air at most 80 foes (was 40). `arms_power` one foe / crowd of 20: lv 40 199/2504 -> 302/4084, lv 48 258/3442 -> 533/5492 (runs vary 10-15%).
+- **Mark**: `Ground.rail(x, z, v)`: crater, wide cracks that glow cyan for 3-4 s, a furrow along the flight (longer the flatter the shot), grass gone, spout of dust and clods; about 25 s. Water gets a tall splash, lava a burst of sparks. Never thinned out on the lowest graphics (`"sure"`). A friend in co-op does not see it.
+  Mark sizes lie far apart on purpose: `mark()` renews marks of like size on one spot.
+- **Cost**: worst step of a round through 400 packed foes 5.9 ms (was 3.5), 8.1 when all die (was 6.4), cloud; one round in two seconds.
+- **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
 
 ## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")
 Noah: "add a 5th, that will go last. this one will have 2 more miniguns that go over your shoulders. You should feel like you are melting enemies with this."
