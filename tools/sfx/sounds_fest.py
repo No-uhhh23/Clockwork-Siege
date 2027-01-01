@@ -13,6 +13,10 @@ def _(i):   # a round, soft-edged thunder that rolls off the hills, then the sta
         x = mix((x, 1.0), (env(noise(0.02, 2200, 9000), 0, 0, ru(0.002, 0.006)), ru(0.03, 0.10), ru(0.55, 2.3)))
     return verb(x, "vast", 0.45)
 
+@S("shutter", 1, -26, 0.4, top=2)
+def _(i):   # the photo mode: a wooden camera's two soft clicks
+    return mix((env(noise(0.02, 900, 6000), 0, 0, 0.005), 0.8), (thump(420, 240, 0.02, 0.006, 0.2), 0.7), (env(noise(0.02, 600, 4200), 0, 0, 0.007), 0.7, 0.085), (thump(330, 200, 0.02, 0.008, 0.2), 0.6, 0.085))
+
 # ------------------------------------------------------------------------------------------------- trees that come down (scripts/world/felling.gd)
 @S("treeCrack", 4, -24, 1.7, top=2, lv=[0.3, 0.1, 5, 0.12, 0.08])
 def _(i):   # the wood gives: one sharp crack, splinters, a groan as it leans

@@ -1678,6 +1678,15 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### Photo mode (scripts/game/photo.gd, `Game.photo`, Jan 1, 2027)
+Pause menu, "Photo" beside Resume. The battle stands still (the tree stays paused) and the eye flies free: WASD, Q / E down and up, Shift fast, mouse looks, wheel zooms, left and right arrow turn
+the hour of the day (`World.day.show`), F colours (Natural, Golden, Old film, Ink: `shaders/fx/photo.gdshader`), B blurs what is not looked at, Z / C tilt (X level), H hides the bar. A click or Enter
+saves a PNG to the player's own Pictures folder, in "Clockwork Siege" (else `user://pictures`). Escape: back to the pause menu, view, hour and HUD as they were. `UI.mode` is "photo", `Cam.photo` true
+(nothing dissolves for the captain then). It takes every key itself. Not offered in a match against a friend; in co-op the friend waits as for any menu. Tests: `photo_test.gd`,
+`T=coop_photo_test tools/net/coop_menu.sh DIR`; pictures: `photo_shot.gd -- --map=`. Sound "shutter". Not checked: a real card, the sound by ear, the Pictures folder on Windows.
+- Opened while he looks through his own eyes (sights, scope, automaton, sniper tower, castle): `_stand_back` leaves his hands, the scope and the see-through tower behind and
+  stands his body there with the weapon; close() puts them back. The lens widens to 45 degrees. Check and pictures: `tests/photo_eyes.gd` (`-- --out=DIR --only=scope`).
+
 ### Trees are real (scripts/world/felling.gd, `World.fell`)
 Every tree within 96 m of the castle can come down: cut by his blades (`Captain._cut_tree`, two strokes at level 1, one later), blown over by shells, slams and whirls (`Ground.blast`,
 `CapArt`), taken by a flying slash (`CapSlash`) or trampled by a titan (`Bosses._footfall`). It falls away from the blow, lands on the slope with dust and leaves, crushes the foes under it
