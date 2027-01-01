@@ -279,7 +279,7 @@ func _past_solids(c: Object) -> void:
 	var p := Vector2(x, z)
 	for i in 6:   # (out of one may be into the next: ruins and columns stand close)
 		var q: Vector2 = S.push(p.x, p.y, COIN_ROOM, World.height(p.x, p.y))
-		if q.length_squared() < 0.0004:
+		if q.length_squared() < 0.0004 and S.deep(p.x, p.y, COIN_ROOM, World.height(p.x, p.y)) < 0.05:
 			if i == 0: return
 			break
 		p = p + q if i < 5 else Vector2(c.x, c.z)   # no way out: straight down
@@ -316,6 +316,12 @@ func fountain(x: float, y: float, z: float, value: float, n: int) -> void:
 	if coins.size() + n > COIN_CAP - 2: drop_coins(x, y, z, value, n); return
 	for i in n:
 		_coin(x, y, z, value / n, 9.0, 5.0, 3.0); coins[-1].t = -0.75
+## the same with gems that share `value` by what their kind is worth
+func fountain_gems(x: float, y: float, z: float, value: float, kinds: Array) -> void:
+	if coins.size() + kinds.size() > COIN_CAP - 2: drop_coins(x, y, z, value, kinds.size()); return
+	var sum := 0.0
+	for k: String in kinds: sum += float(GEM_VALUE[k])
+	for k: String in kinds: _coin(x, y, z, value * float(GEM_VALUE[k]) / sum, 8.0, 5.0, 3.0, k); coins[-1].t = -0.75
 func dropCoins(x: float, y: float, z: float, value: float, n: int) -> void: drop_coins(x, y, z, value, n)
 
 func _gem_v(k: String, gm: float) -> float: return float(GEM_VALUE[k]) * gm * (1.0 + 0.25 * float(Nb.do("Castle", "flagN", ["gem"], 0)))

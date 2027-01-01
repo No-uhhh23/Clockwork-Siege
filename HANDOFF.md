@@ -185,6 +185,9 @@ reducer tears thin blades). `CastleView._build_spikes` stands 5-6 bays in each e
 stones; section on / off as before (`spike_on`). Damage and its strip are unchanged. `perim_*.scn` hold the wall only (2.8 MB less). Material `shaders/ks_spikes.tres` = the tower
 shader + KS_SPIKES (dissolves before the eye, driven by SeePast; KsWarm draws it once). Cost beside the wall: picture +1 to 2%, shadows +1 to 3%, 6 draws more.
 The near shape has 20+ sided rings and round barbs (critic: no angular iron up close); picture +1.1 to 2.4%, shadows +1.2 to 4.1% triangles against the old spikes.
+The spirit ward (CastleAsc._ward: spires, channel, strands) stood in the spikes on the same circle; since Jan 1 it runs at `Castle.WARD_OUT` = 3.65 m outside the outer wall
+(points of the spikes end at 2.9), its strands follow the circle, and a spire steps aside from a gun of the outer wall (long barrels reach over the low wooden one). Its burn
+reaches at least to the circle that is seen (+0.9, +0.55, +0.2 m at levels 1-3, unchanged from 4 on). `tests/ring_clash_test.gd` samples every mesh near the ring against the bays and the spires.
 Look: `tests/spikes_shot.gd`; test: `tests/spikes_test.gd` (needs a renderer, see its head).
 **Shared kit pieces (Dec 21):** V6.2's KitB.proto pieces (the keep, turrets, gatehouses, dobei...) are cut out of each stage kit and stored
 once in `assets/castle/kitp/<id>.res` (+ `<id>_det.res`, 281 pieces, 20 MB since the HD castle); each stage_<s>.json lists `protos` {id: [3x3 rows, t]}
@@ -2035,7 +2038,7 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
   realm: `World.LAND`; `ks_land()` (ks_land.gdshaderinc) gives ground, meadow and the foot of every rock the same colour. style 0 turf, 1 snow, 2 burnt.
 - **Meadow**: drawn AFTER the ink outlines (render priority -99, ALPHA = 1): outlined blades looked like wire. Flowers are a second, smaller MultiMesh.
 - **Stones**: `tools/world/scenery.gd` + `kit.gd` (solids, roofs, baked shade) cut boulders, basalt, ember stones; `ks_rock.gdshader` lays moss / leaves / snow / ash on
-  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Sizes follow scripts/world/solids.gd: change both together.
+  them (`World.COVER`). `World._dress_rocks` puts stones, tall grass and a bush round each. Boulders, basalt and ember stones are as solid as their mesh (scripts/world/rock_shape.gd reads it); the sizes of all else follow scripts/world/solids.gd: change both together.
 - **Pictures**: `tests/visual_tour.gd` (see its header; `--cost` = what a view costs, part by part). In the cloud set compress/mode=0 in the .import files of
   assets/world/flora first, in a COPY of the project: llvmpipe unpacks BC7 in software and is 5x slower with it (cost figures too).
 - Cost (cloud, realm 1 walking view, high): 667k triangles against 446k before, picture time x1.6 in software. Not yet measured on the RTX 3060 Ti.
@@ -2082,6 +2085,18 @@ https://claude.ai/artifact/9ahBz4qYBiyBnY8ocY2Vuh. Everything V6.2 grew or built
   the Back button itself. A menu that scrolls keeps Back and its tabs in view: pass them as `overlay(..., head)` (codex, armory). In the pause menu Esc still goes straight back to the fight.
   `tests/menu_back_test.gd` (`--real` = real mouse and keys).
 - Upgrade menus (item 100) were done by the menu redesign; looked at again in all nine pictures of `tests/upgrade_shots.gd`.
+
+## Stones are as solid as they are drawn (Jan 1, 2027; Noah's picture: the captain half inside a boulder)
+- Why: every boulder was one plain round of 0.9 of the map's radius, but the drawn ones are long and made of several stones: up to 1 m of stone lay outside it, and there was
+  air on the other sides. Basalt stood as a round of 1.0, drawn 1.2 to 1.75 wide.
+- Now `KsRockShape` (scripts/world/rock_shape.gd) reads each mesh once: how high its stone is over every point, and the convex outline of what stands 12 cm or more over the land where it
+  lies. `KsSolids._stone` adds it to the record (11th to 13th entry); `push`, `top_at`, `cam_back` use it. A rebuilt rock needs no numbers. About 0.1 s of a realm's loading in the cloud.
+- `KsSolids.push` solves a nook between two things (each used to push him a little into the other) and `deep()` says honestly if there is room (push is ~0 where two push against
+  each other): CapMove._open and Loot._past_solids ask it. Closed places: realm 12 has 8 instead of 15, and he vaults out of all.
+- `CapMove.height`: coming in over a boulder's edge below its top he climbs the rest in a few frames (up to 0.7 m in one before).
+- Not changed: shots, grass, foes and troops still use the plain round `World.rock_solids`.
+- Test: `tests/rock_shape_test.gd` (all 391 stones, 32 sides, on foot and as wide as an automaton; `--realms=`, `--places` names bad ones). Before: 0.45 m of stone in him (half his width), 1.14 m in an
+  automaton; now 0.06 m at most.
 
 ## Mechanics polish: his body against the world (thread "Bring the mechanics to AAA level", Dec 23)
 Found by comparing V6.2's updateControl with the port and by driving him at everything in all 12 realms (`tests/physics_test.gd`): he ran through rocks,
@@ -2159,13 +2174,19 @@ Noah asked for rounds of improvements that make the first hour more fun, each ch
   Co-op: one dare and one purse. The host picks it, counts what either captain does and pays once; the friend's copy shows it (`dares.show`) and asks for each step (`step_of`: right dare,
   right wave, wave still running). "Castle untouched" is judged and paid by the host too (`feats.host_paid`). With two captains the dare stays open 1.5 s after the wave (`LATE`), so a friend's blow that ends it still counts. Neither runs in
   Rival Castles. Test: `T=coop_dares_test tools/net/coop_menu.sh DIR`.
-- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. It runs at 5 m/s (he runs 10), loses a
-  coin a second, and bursts into 24 coins worth 40% of the last wave's gold (40 at least) when broken; else it is gone 14 m before the outermost wall. Nothing waits for it
-  (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
+- **The golden ram** (round 4; `scripts/game/gold_ram.gd` = `Game.gold_ram`): waves 5, 9, 13 ... let one gilded Mini-Tread out on a random road, 8 s in. Changed Jan 1, 2027 (Noah: "easy to kill", "it should be
+  fast and have a lot of health and eventually drive away. but it should carry a ton of wealth"); all numbers are constants at its top:
+  - It drives at 12 m/s (before 5; he runs 10, sprints 15), up and down the last 55-80 m before the walls for 46 s, then makes off the way it came: about 58 s on the field. `_drive` moves it along its road, both ways
+    (the foes' own step only knows the way to the castle, so `spd_mul` stands on speed 0 and `step` turns it round).
+  - Life: 12 s of his best line's fire on a foe that stands still (`edge()`: from tests/arms_power.gd, x2 every 11 weapon levels), lost at a set pace like a boss's: 10% in one blow, all of it in 15 s at the quickest
+    (`Enemies.damage`). Towers nobody sits in do a quarter of their harm to it. Before, its life was 14 bare blows: gone within a second or two of the first hit with every weapon.
+  - It carries 2x the gold of the last wave (before 0.4x; 160 at least). At 3/4, 1/2 and 1/4 of its life a spill of 15% flies off it, it reels for 1.1 s and bolts at 16.5 m/s; the rest is the heap, a third of it gems.
+  - Measured with `tests/ram_chase.gd` (a bot that does nothing else, all six lines at weapon level 0, 20, 40): broken after 18-38 s, before 4-9 s. 8 towers alone leave it 95-100% of its life.
+  Nothing waits for it (`Enemies.none_left`), it harms nothing, he can't be pinned by it, and towers let it be (`Enemies.find` / `firsts` pass it by): it is his, on foot or from a tower's seat. A coin on the radar.
   Its light: `scripts/fx/ram_shine.gd` + `shaders/fx/ram_shine.gdshader` (one MultiMesh, warmed behind the loading picture): a shaft over it that steps back when he is near, glitter hanging 2.8 s over its road
   and thrown by the burst; white heart, burnt-gold rim, looked at on realms 1, 2, 4 and 12 at 38, 16 and 7 m (Vulkan). The heap goes up through `Loot.fountain`: a second in the air before any magnet has it.
   Its own kind `golden` (`def.as` = whose model) with its own material (`gold` in ks_mob), only in `Enemies.defs`: not in the codex, waves or the intro cards. Co-op: the host lets it out and says
-  when it slips away. Not in Rival Castles. Gold over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
+  when it slips away; a friend's blows count, the host says when it breaks (co-op version 10). Not in Rival Castles. Gold with the old pay over 20 waves of realm 2 with every ram broken: 14542 and 12028, without 15661 and 10728 (`captain_campaign.gd --ram=off|all`): within the noise.
   Tests: `tests/ram_test.gd`, `tests/ram_seats_test.gd` (each kind of tower from its seat, `-- --part=0/3`), `tests/ram_hard_test.gd` (400 foes, a tower's seat, a lost battle; all `--fixed-fps 60`), the end of `T=coop_dares_test`.
 
 ## Vows that did nothing (Dec 24, 2026)
@@ -2277,7 +2298,7 @@ Pictures: project files port/world2/menus/.
   timed on a real card, where a stencil write is normally close to free. Time it on one, then put it in.
 - **Compatibility renderer**: a MultiMesh with custom data but no `use_colors` gets the custom data multiplied into `COLOR`. This made the meadow black and
   white there. The meadow keeps its blade data in UV2, the birds send white; a new instanced shader that reads `COLOR` must do one or the other.
-- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) inside the same round as before; beds, cracks, lichen are `ks_rock`'s.
+- **Boulders** (`tools/world/scenery.gd _rock`): four builds (split, bedded, leaning slab, shelf) about the same round as before, solid as drawn (see "Stones are as solid as they are drawn"); beds, cracks, lichen are `ks_rock`'s.
 - **Water** (`ks_water`): ponds know their radius (UV2.y) and carry five carp drawn in the shader (spring, autumn, jungle), mirror dark banks low down (`bank_col`),
   no white rim. Lava = two sizes of crust plates with fire in the gaps. Ice = few cracks of very different width.
 - **Ground** (`ks_ground`): earth frays into turf, puddles with soaked margins, shingle only round `ponds[6]`, furrows in the raked court, ash drifts in the fire realms,
