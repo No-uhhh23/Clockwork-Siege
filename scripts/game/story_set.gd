@@ -56,6 +56,7 @@ func props(world: Node) -> void:
 	_skin = load("res://shaders/ks_captain.tres")
 
 func setup(world: Node) -> void:
+	if world.get("day"): world.day.held = true   # (the story's own hours)
 	props(world)
 	_ink = Nb.node("FX").look._ink_mat if Nb.node("FX") and Nb.node("FX").get("look") else null
 	for mi: MeshInstance3D in W.root.find_children("ridge_*", "MeshInstance3D", true, false): 
@@ -152,6 +153,7 @@ func restore() -> void:
 	for r in _ridge_mi: if is_instance_valid(r): r.visible = true   # (gone when another battle was started mid-story)
 	_puddles(1.0)
 	KsLook.ambient(W.region)
+	if W.day: W.day.again()
 
 # ---------------------------------------------------------------- lanterns
 ## a paper lantern hung at p. post: on its own bamboo pole. lit = how much of a real light it carries (metres of reach, 0 = none)

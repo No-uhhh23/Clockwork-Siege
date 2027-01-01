@@ -38,6 +38,7 @@ var _scr: ColorRect
 var _env: Environment
 var _sat0 := 1.0
 static var _luts := {}
+static var sh_realm: Array = []   # ks_sh0..8 as the realm last built has them (World.day goes from there)
 
 ## the realm's grade on an Environment (V6.2 R.uni from World.applyGrade, game.js 8348)
 static func env(e: Environment, region: Dictionary) -> void:
@@ -76,7 +77,8 @@ static func ambient(region: Dictionary) -> void:
 			var b := _sh9(d)
 			for k in 9: sh[k] += e * b[k] * dw
 	var A := [1.0, 2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 0.25, 0.25, 0.25, 0.25, 0.25]   # cosine lobe A_l / PI
-	for k in 9: RenderingServer.global_shader_parameter_set("ks_sh%d" % k, sh[k] * A[k])
+	sh_realm = []
+	for k in 9: sh_realm.append(sh[k] * A[k]); RenderingServer.global_shader_parameter_set("ks_sh%d" % k, sh_realm[k])
 	var hk: float = L.hemiI
 	# the volcano's shade swallowed the captain and the castle whole: a cool sky fill keeps shapes readable against the red
 	var fill: Vector3 = DARK_FILL if region.get("base", "") == "ash" else Vector3.ZERO

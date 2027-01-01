@@ -1678,6 +1678,20 @@ shader read it. And the reinforcements' gems orbited across the crosshair.
   shader stops lighting them and they turn into one flat colour.
 - **Test**: `tests/tower_view.gd` (`--zoom=1` while aiming, `--old` = before): every shrine and gun tower and vow, +0 and +24, 32 directions. Before: up to 62% of the middle covered, 100% while aiming. Now 0 in all 160, both ways.
 
+### The day goes by (Jan 1, 2027)
+Every wave of a realm was fought in the same light. Now a battle is a day: morning at wave 1, the realm's own light (data/regions.json, unchanged to the last digit) from
+wave 13 to 29, gold towards 41, and a blood-red dusk at wave 50, the sun standing low behind the very gate the last boss comes through (`Waves.boss_gate`). Waves past the
+last go on into a moonlit night (57 to 92) and a new morning (101 = 1). The fire realms have no day: their sky reddens and the moon turns to blood.
+- `scripts/world/daylight.gd` (`World.day`, one for each realm built): HOURS / FIRE are the tables, each colour "towards this, this far" from the realm's own, so every realm
+  keeps its palette. It sets the sky shader, sun, fog, ambient (the same sums as `KsLook.ambient`, in closed form), ridges, the castle's lamps (`CastleView.lamp`) and smoke.
+- The sun moves only in the breaks (2 to 3 s), never while he fights, so shadows do not crawl. 0.15 ms a frame while it moves, 0.001 ms otherwise. Shadow triangles measured with
+  120 foes at hours 20 / 50 / 57: realm 7 1943k / 1836k / 2322k, realm 4 2455k / 1959k / 2458k. Not timed on a real card.
+- The LIGHT never comes flatter than sine 0.44 though the sun in the sky sinks lower: flatter, and the field lies in the dark. Under the realm's own height `far_0` casts no shadow: its
+  4 m steps showed as black teeth on the hills.
+- Trials (6 waves) and Boss Run (10) are a whole day too, Rival 24 waves (`Battle.day_waves`). Behind the title nothing moves. The opening story holds the light (`held`) and gives it back.
+- Tests: `tests/day_test.gd`; pictures `tests/day_shot.gd -- --maps=0,3 --hours=1,20,41,50,57 --views=fight --foes=120` (vulkan).
+- The heavy blows' stones: browner, three times as different in size, a third of them thrown over flat (the critic's wish).
+
 ### Automatons worth driving (Jan 1, 2027)
 - **Power**: until now an automaton hit as hard at weapon level 40 as at level 0 (V6.2's fixed numbers): his own sword did about 15 times as much, and the
   machines with blades gained nothing from their barracks' upgrades (the finest Great Pike did LESS than a plain one: its blade began 5 m away and passed over
