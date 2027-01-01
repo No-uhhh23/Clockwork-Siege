@@ -273,7 +273,7 @@ func _breathe(dt: float, loud: bool) -> void:
 	match str(d.fx):
 		"fire", "ember":
 			KsU.fx(&"sparks", [any.x, any.y, any.z, 4 if loud else 2, 5.0, [5.0, 2.0, 0.5], 1.4, 0.13, 1.4])
-			if loud and d.fx == "fire": KsU.fx(&"fire", [m.x + f.x * 2, m.y, m.z + f.z * 2, 2, 1.6 * e.scale + 0.6, 0.7])
+			if loud and d.fx == "fire" and not d.has("rear"): KsU.fx(&"fire", [m.x - f.x * 2.5 * e.scale, m.y + clampf(float(d.top) - float(d.face[0]), 2.2, 4.0) * e.scale, m.z - f.z * 2.5 * e.scale, 2, 2.0 * e.scale + 0.6, 0.7])   # behind the crown, never across the eyes
 		"storm":
 			if randf() < (0.35 if loud else 0.05):
 				var a := m + Vector3(randf_range(-r, r) * 2.0, 16, randf_range(-r, r) * 2.0); KsU.fx(&"bolt", [a.x, a.y, a.z, any.x, any.y, any.z, [1.6, 2.4, 5.0], 0.13, 0.2]); _flash = maxf(_flash, 0.7)
