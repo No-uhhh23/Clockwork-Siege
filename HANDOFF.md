@@ -1685,7 +1685,7 @@ saves a PNG to the player's own Pictures folder, in "Clockwork Siege" (else `use
 (nothing dissolves for the captain then). It takes every key itself. Not offered in a match against a friend; in co-op the friend waits as for any menu. Tests: `photo_test.gd`,
 `T=coop_photo_test tools/net/coop_menu.sh DIR`; pictures: `photo_shot.gd -- --map=`. Sound "shutter". Not checked: a real card, the sound by ear, the Pictures folder on Windows.
 - Opened while he looks through his own eyes (sights, scope, automaton, sniper tower, castle): `_stand_back` leaves his hands, the scope and the see-through tower behind and
-  stands his body there with the weapon; close() puts them back. The lens widens to 45 degrees. Check and pictures: `tests/photo_eyes.gd` (`-- --out=DIR --only=scope`).
+  stands his body there with the weapon; close() puts them back. The eye starts a few steps behind him, and the lens widens to 45 degrees. Check and pictures: `tests/photo_eyes.gd` (`-- --out=DIR --only=scope`).
 
 ### Weather (scripts/world/weather.gd, `World.wx`)
 Twice in a realm's 50 waves a front rolls in over 16 s and stays four waves (`KsWeather.of_wave`, the same for everyone, so co-op needs no message): rain with far thunder in spring, autumn, jungle and
@@ -1704,6 +1704,7 @@ they have: `WOOD`. `take()` in KsSolids frees his way. Foes walk round no trees,
 (`tests/fell_cost.gd`), so it is his tool, not a balance change. Ten falling trees add about 15 draw calls. Together: message "tree", the other copy shows the same fall, only the copy
 where it was felled hurts foes; versions without the message let it pass, so PROTO stays. Tests: `fell_test.gd`, `T=coop_trees_test tools/net/coop_menu.sh DIR`; film: `fell_film.gd`
 (`--view=own --how=blade|blow|all --map= --kind=`). New sounds treeCrack, treeFall (tools/sfx/sounds_fest.py). Not checked: a real card, the sounds by ear.
+A crown gives way with one soft bounce as it lands (`GIVE`). Its dark core (ks_flora, what 3) is not drawn on a tree that lies, nor where its leaves are cleared away: both left bare black balls.
 
 ### A won realm is celebrated (Jan 1, 2027)
 After the last boss the screen used to go straight to numbers. Now a dozen seconds belong to him first (`scripts/game/triumph.gd`, `Game.triumph`): against the last light the people of
