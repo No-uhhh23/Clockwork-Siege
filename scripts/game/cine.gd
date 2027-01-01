@@ -43,6 +43,8 @@ func bars(v: bool) -> void:
 		if is_instance_valid(_hid): _hid.visible = true
 		_hid = null
 	_bars_on = v
+	var dev: Variant = get_parent().get("dev")
+	if dev and dev.get("chip"): dev.chip.visible = not v   # (no button on the film)
 	Nb.do("Hud", "show_hud", [not v and bool(Nb.v("Battle", "active", false)) and not bool(Nb.v("Battle", "attract", false))])
 
 func _bars_apply() -> void:

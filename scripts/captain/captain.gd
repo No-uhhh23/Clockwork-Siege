@@ -1851,11 +1851,19 @@ func sweep(A: Dictionary, t0: float, t1: float) -> void:
 			if pt != null: cut_test(A, bt[0], bt[1], pt, side == 1)
 			pt = bt[1]
 
+## trees in the way of his blade (KsFell): two strokes at first, one later on; a hammer and a machine's blade take any
+func _cut_tree(A: Dictionary, b: Vector3, tp: Vector3, from: Vector3) -> void:
+	var F: KsFell = _n("World").get("fell")
+	if F == null: return
+	if not A.has("trees"): A.trees = {}
+	F.cut(b, tp, Vector2(tp.x - from.x, tp.z - from.z), 9.0 if pilot != null else 1.0 + lv() * 0.05, A.trees)
+
 const IRON_SENT := 8         # how many of the small ones one swing of a machine sends flying out of the field
 var _hit_l := false   # this cut is the left weapon's (the twin axe's share, V6.2 _hitL)
 func cut_test(A: Dictionary, b: Vector3, tp: Vector3, pt_prev: Vector3, left := false) -> void:
 	var c := (b + tp) / 2
 	if left and not A.has("hitsL"): A.hitsL = {}
+	if A.get("player", false) or pilot != null: _cut_tree(A, b, tp, pt_prev)
 	var wide: float = arms.sweep_wide() if A.get("player", false) and pilot == null and cmd == null else 0.0
 	var hits: Dictionary = A.hitsL if left else A.hits   # batch 46: each axe cuts a foe once
 	for_foes(c.x, c.z, Vector2(tp.x - b.x, tp.z - b.z).length() / 2 + 3.0, func(e):

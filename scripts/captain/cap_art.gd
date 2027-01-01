@@ -387,6 +387,7 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 	var n := [0]
 	var gy: float = C.ground_y(cx, cz)
 	var s_ = C.strike_src()
+	if C._n("World").get("fell"): C._n("World").fell.blow(cx, cz, R0, 1.6 + lv * 0.9, true)
 	C.with_pri(func(): C.for_foes(cx, cz, R0 + 3.0, func(e):
 		if not _ev(e, "alive", true) or _ev(e, "kite", false) or float(_ev(e, "fl_t", 0.0)) > 0.0: return
 		var ex: float = e.x - cx; var ez: float = e.z - cz
@@ -681,6 +682,7 @@ func whirl_step(A: Dictionary, dt: float) -> void:
 	C.vyaw = C.yaw
 	A.wt -= dt * sp
 	if A.wt <= 0.0:
+		if C._n("World").get("fell"): C._n("World").fell.blow(C.x, C.z, 3.0, 1.2 + C.lv() * 0.05, true)
 		A.wt = PI * 1.1
 		C.snd("capWhirl", { possessed = true, x = C.x, z = C.z })
 		if C.fx_spend(2):

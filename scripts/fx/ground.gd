@@ -428,6 +428,8 @@ func splash(x: float, z: float, k := 1.0, quiet := false) -> bool:
 ## an explosion (Combat.splash): r = its blast, kind fire | blast | magic | frost | void
 ## lv = how whole FX.explosion drew it (blast_lv): one of dozens a second leaves one small mark, and not every one does
 func blast(x: float, y: float, z: float, r: float, kind: String, src: Variant = null, lv := 2) -> void:
+	var w := _world()
+	if w and w.fell and y - _gy(x, z) < 1.6 + r: w.fell.blow(x, z, r * 1.05, minf(4.0, 0.3 + r * 0.32), src != null and KsU.g(src, &"own", false) == true)
 	if lv == 0 and randf() > 0.3: return
 	if absf(y - _gy(x, z)) > 1.6 + r * 0.35: return   # in the air
 	if _wet(x, z): plop(x, _gy(x, z), z, 1 + r * 0.6); return
