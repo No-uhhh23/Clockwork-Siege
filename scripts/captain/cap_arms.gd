@@ -128,6 +128,12 @@ func edge_mul(k: String = melee_line()) -> float:
 	var P := prestige(l)
 	return growth(l) * float(P.dmg) * float(P.rate)
 
+## how far his best line has grown since level 0 (x1): what the automatons he drives go by (Captain.auto_power)
+func best_mul() -> float:
+	var m := 1.0
+	for k in paths(): m = maxf(m, edge_mul(k) / GROW0)
+	return m
+
 ## Dec 22: before the white slashes the short early blades catch a little more than they touch, so he still clears a crowd (without this the
 ## sword's first forms earned a third fewer kills than when they threw slashes)
 const SWEEP_WIDE := [0.75, 0.6, 0.35]
