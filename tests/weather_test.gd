@@ -27,7 +27,7 @@ func _init() -> void:
 		ok((Time.get_ticks_usec() - t1) / 50.0 < 700.0, "the sky drawn new: %.0f us" % ((Time.get_ticks_usec() - t1) / 50.0)); X._bolt = 0.01; if X.kind != "snow": X._bolt = -1.0; X.flash = 0.8; await fr(2); ok(W.sun.light_energy > l0 * 1.1 or X.kind == "snow", "lightning lights the land"); await fr(60); ok(absf(W.sun.light_energy - l0) < 0.001, "and it is over")
 		X._bolt = 999.0; var t0 := Time.get_ticks_usec(); for i in 200: X.step(1.0 / 60.0, B)
 		ok((Time.get_ticks_usec() - t0) / 200.0 < 400.0, "%.0f us a frame" % ((Time.get_ticks_usec() - t0) / 200.0))
-		paused = true; var k0: float = X.k; await fr(20); paused = false; ok(X.k == k0, "it waits in a pause")
+		ok(X._bed == null or not X._bed.playing, "no steady noise once it is here"); paused = true; var k0: float = X.k; await fr(20); paused = false; ok(X.k == k0, "it waits in a pause")
 		B.wave = at - 4; for i in 1300: await process_frame; X._bolt = 999.0
 		ok(X.k == 0.0 and not X._mi.visible and keys.map(func(q): return sky.get_shader_parameter(q)) == was and is_equal_approx(W.sun.light_energy, sun0) and is_equal_approx(W.env.environment.fog_depth_end, fog0), "and the sky is as it was"); D.held = false
 		B.wave = at; await fr(300); B.wave = 50; B.stats.wavesCleared = 50
