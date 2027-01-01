@@ -1637,7 +1637,11 @@ Noah: "when i aim and zoom in as an automaton, i cant see what I am aiming at be
 - Aimed, the barrel lies along the view, kicks less, the musket dips to be rammed and the rocket's feeding hand stays on the tube. The crosshair turns red on a foe and shows the reload, as for his own guns (`FootHud._gun`).
 - Fixed on the way: every shot of the storm automaton was a script error (`Combat.chain` got null), so it never hurt anything.
 - **Tests**: `tests/pilot_view.gd` (all 44 ranged automatons, looking down / level / up, firing and reloading: 0% of the middle covered), `tests/pilot_aim_test.gd` (in a real battle each of the 11 kinds aims, has the foe under the
-  crosshair and hurts it). A new ranged automaton needs both.
+  crosshair and hurts it). A new ranged automaton needs both, and the next one.
+- **Holding the trigger** (Jan 1, 2027, Noah: "for the minigun automaton, it is a bit in the way when firing"): `FX.muzzle` at full size 22 times a second, its smoke living 0.6 s, stood before the eye as
+  one white ball: 3% of the target came through (musket 35%). Aimed bullet guns now use **`KsMuzzle.sighted`**: fire that stays at the mouth, smoke thrown to the sides, 9 puffs a second at most. The
+  rotary gun's eye sits higher (`EYE.mini`), so the barrels lie lower. From the hip its flash is 1.0, was 1.6. **Test**: `tests/pilot_fire_view.gd` (a board behind the fire, black then white: how much
+  comes through; `--storm`, `--hip`, `--pitch=`): all 11 kinds 95-100% at the crosshair now.
 
 ## Surge effects (thread "Speed up effects in big battles", Dec 21)
 

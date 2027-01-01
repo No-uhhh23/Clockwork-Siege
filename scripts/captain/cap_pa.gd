@@ -100,7 +100,7 @@ func _cb() -> Node: return C._n("Combat")
 ## behind a bow, the bow at the right; before its face when the hands do the work. It keeps to the body's own steps, not to every kick of the gun.
 var _so := Vector3.ZERO     # the weapon from his feet, in the view's own turn (x right, z ahead)
 var _so_t := -9.0
-const EYE := { gun = Vector3(-0.04, 0.3, 0.3), mini = Vector3(-0.04, 0.3, 0.3), rocket = Vector3(-0.36, 0.22, 0.08), bow = Vector3(-0.28, 0.4, -0.3) }
+const EYE := { gun = Vector3(-0.04, 0.3, 0.3), mini = Vector3(-0.04, 0.42, 0.24), rocket = Vector3(-0.36, 0.22, 0.08), bow = Vector3(-0.28, 0.4, -0.3) }
 func sight(rdt: float) -> Vector3:
 	var fam: String = A.get("fam", "gun")
 	var k: float = C.S()
@@ -201,9 +201,10 @@ func _go(dmg: float, hand: String, E: Dictionary) -> void:
 				range = float(A.range) + 4.0, spread = float(A.get("spread", 0.0)) * (1.0 - aimK * 0.6), homing = A.get("homing", 0) if fam == "rocket" else 0,
 				target = t.e if fam == "rocket" and A.get("homing", 0) else null, splash = A.get("splash", 0.0), manual = true, tracer = E.get("tracer", [3, 2.2, 1]) if kind == "bullet" else null,
 				trail = "krocket" if kind == "krocket" else A.get("trail"), fx = { rocketBoom = true } if kind == "krocket" else null, st = st })
-		if kind == "bullet":
-			C.fx("muzzle", [m.x + fx * 0.25, m.y, m.z + fz * 0.25, fx, 0.0, fz, 1.6 if A.get("spin") else 3.0])
-			if A.get("smoke"): C.fx("smoke", [m.x + fx * 0.8, m.y, m.z + fz * 0.8, 2 if aimK > 0.5 else 4, 0.5 if aimK > 0.5 else 1.1, [0.62, 0.6, 0.56], 0.45, 1.4, 0.7])
+		if kind == "bullet" and aimK > 0.5: KsMuzzle.sighted(m, (tp_ - m).normalized(), 1.0 if A.get("spin") else 1.7)   # down the sights: nothing may hide the target
+		elif kind == "bullet":
+			C.fx("muzzle", [m.x + fx * 0.25, m.y, m.z + fz * 0.25, fx, 0.0, fz, 1.0 if A.get("spin") else 3.0])
+			if A.get("smoke"): C.fx("smoke", [m.x + fx * 0.8, m.y, m.z + fz * 0.8, 4, 1.1, [0.62, 0.6, 0.56], 0.45, 1.4, 0.7])
 		if kind == "krocket":
 			C.fx("smoke", [m.x - fx * 1.4, m.y - 0.3, m.z - fz * 1.4, 5, 1.1, [0.55, 0.52, 0.5], 0.4, 1.2, 1.0])
 			C.fx("muzzle", [m.x, m.y, m.z, fx, 0.0, fz, 1.2]); C.fx("glow", [m.x, m.y, m.z, 1.2, [4, 2, 0.8], 0.12])
