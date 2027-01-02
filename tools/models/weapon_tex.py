@@ -1,6 +1,7 @@
-"""The weapons' engravings: assets/fx/arms_engrave.png, twenty bands that tile along u (shaders/ks_arms.tres, rows = 20).
+"""The weapons' engravings: assets/fx/arms_engrave.png, twenty-four bands that tile along u (shaders/ks_arms.tres, rows = 24).
 Bands 0-7 are the Dragon Launchers' (dragon_tex.py); then 8 wood grain, 9 folded steel, 10 wicker, 11 hammered iron, 12 hemp leaf, 13 waves,
-14 wound cord, 15 storm (clouds and lightning), 16 circuit, 17 feather, 18 hide with a seam, 19 gears.
+14 wound cord, 15 storm (clouds and lightning), 16 circuit, 17 feather, 18 hide with a seam, 19 gears,
+20 a blade's temper line (ink = how hard: v is the blade's height, spine 0 to edge 1), 21 a dragon, tail to head along u, 22 ray skin, 23 bark.
 usage: python3 tools/models/weapon_tex.py assets/fx"""
 import sys, os
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dragon_tex.py')).read().split('out = np.zeros')[0])
@@ -96,6 +97,60 @@ for i in range(n):
     p.line(s, 5); p.line([(X + math.cos(t) * R * 0.62, Y + math.sin(t) * R * 0.62) for t in np.linspace(0, math.tau, 60)], 4); p.line([(X + math.cos(t) * R * 0.2, Y + math.sin(t) * R * 0.2) for t in np.linspace(0, math.tau, 30)], 5)
     for k in range(5): a = k * math.tau / 5; p.line([(X + math.cos(a) * R * 0.2, Y + math.sin(a) * R * 0.2), (X + math.cos(a) * R * 0.62, Y + math.sin(a) * R * 0.62)], 7)
 g = p.get(); bands.append((-blur(g, 1.6), blur(g, 0.9)))
+
+# 20 temper line: crests like clove buds over a slow swell, mist above it, grains of light along it
+U = x / W * math.tau; sw = 0.035 * np.sin(U * 2 + 1) + 0.022 * np.sin(U * 5 + 2.1); bud = np.zeros_like(x); xs = 0.0; r2 = np.random.default_rng(5); cs = []
+while xs < W - 20: d = r2.uniform(44, 96); cs.append((xs + d / 2, d * 0.62, r2.uniform(0.07, 0.15))); xs += d
+for cx, wd, hh in cs: dd = np.abs(x - cx); dd = np.minimum(dd, W - dd); bud = np.maximum(bud, hh * np.sqrt(np.clip(1 - (dd / wd) ** 2, 0, 1)))
+line = 0.735 + sw - bud; d = v - line; grain = np.clip(noise(1.2, 1.2), 0, 1); st = np.clip(noise(40, 1.4), -1, 1)
+hard = 1 / (1 + np.exp(-d / 0.008)); mist = np.exp(-np.clip(-d, 0, 1) / 0.05) * (0.42 + 0.2 * st) * (1 - hard); core = np.exp(-(np.clip(d, 0, 1) / 0.05) ** 2) * hard
+bands.append((noise(60, 1.1) * 0.05, np.clip(hard * (0.72 + 0.10 * st) + mist + core * 0.26 + grain * np.exp(-(d / 0.05) ** 2) * 0.35, 0, 1)))
+
+# 21 dragon: gold body with its scales cut out of it, mane, claws, a pearl before its jaws, curls of cloud
+p = Pen(); cut = Pen(); m = H / 2; path = lambda q: (70 + q * 1560, m + math.sin(q * 5.2 * math.pi + 0.5) * 62 * (0.55 + 0.45 * math.sin(math.pi * min(q * 1.25, 1))))
+pts = [path(q) for q in np.linspace(0, 1, 420)]; wid = lambda q: 3 + 27 * math.sin(math.pi * min(1, 0.06 + q * 0.62)) ** 0.9 * (1 - 0.25 * max(0, q - 0.8) / 0.2)
+def nrm(i): a, b = pts[max(0, i - 1)], pts[min(419, i + 1)]; l = math.hypot(b[0] - a[0], b[1] - a[1]); return (b[0] - a[0]) / l, (b[1] - a[1]) / l
+for i in range(0, 420, 8):   # fins along the back
+    q = i / 419; tx, ty = nrm(i); w_ = wid(q); X, Y = pts[i]; L = 12 + 12 * math.sin(math.pi * q); p.poly([(X + ty * w_ * 0.8 + tx * 7, Y - tx * w_ * 0.8 + ty * 7), (X + ty * w_ * 0.8 - tx * 7, Y - tx * w_ * 0.8 - ty * 7), (X + ty * (w_ + L) - tx * 15, Y - tx * (w_ + L) - ty * 15)])
+for i, (X, Y) in enumerate(pts): p.dot(X, Y, wid(i / 419))
+for i in range(12, 414, 5):   # scales in rows, belly plates below
+    q = i / 419; tx, ty = nrm(i); w_ = wid(q); X, Y = pts[i]
+    if w_ < 7: continue
+    for k, o in enumerate((-0.72, -0.24, 0.24)):
+        o += 0.12 if (i // 5) % 2 else -0.12; cx, cy = X + ty * w_ * -o * -1, Y - tx * w_ * -o * -1; r = w_ * 0.25; a0 = math.atan2(ty, tx)
+        cut.line([(cx + math.cos(a0 + t) * r, cy + math.sin(a0 + t) * r) for t in np.linspace(-1.35, 1.35, 7)], 2.2, 2.2)
+    cut.line([(X - ty * w_ * 0.60, Y + tx * w_ * 0.60), (X - ty * w_ * 1.0 + tx * 3, Y + tx * w_ * 1.0 + ty * 3)], 2.4)
+for i0, s in ((120, 1), (160, -1), (285, 1), (325, -1)):   # legs: thigh, shin, four claws
+    X, Y = pts[i0]; tx, ty = nrm(i0); w_ = wid(i0 / 419); s2 = 1 if Y < m else -1; kx, ky = X + 34, Y + s2 * (w_ + 16); fx, fy = X + 74 * 1.0, Y + s2 * (w_ + 30); fy = min(max(fy, 22), H - 22)
+    p.line([(X, Y), (kx, ky)], 26, 15); p.line([(kx, ky), (fx, fy)], 14, 10)
+    for a in (-0.9, -0.3, 0.3, 0.9): p.line([(fx, fy), (fx + math.cos(a) * 15, fy + math.sin(a) * 15), (fx + math.cos(a + 0.35 * s2) * 27, fy + math.sin(a + 0.35 * s2) * 27)], 7, 1)
+    p.line([(kx - 6, ky), (kx - 26, ky - s2 * 2), (kx - 44, ky + s2 * 8)], 9, 1)
+X, Y = pts[-1]; hx = X + 26   # the head: brow, snout, open jaws
+p.poly([(X - 20, Y - 27), (hx, Y - 33), (hx + 30, Y - 21), (hx + 74, Y - 23), (hx + 92, Y - 12), (hx + 88, Y - 3), (hx + 58, Y + 2), (hx + 34, Y + 6), (hx + 70, Y + 16), (hx + 66, Y + 26), (hx + 30, Y + 27), (X - 16, Y + 28)])
+for t in (44, 56, 68, 78): p.poly([(hx + t, Y), (hx + t + 8, Y), (hx + t + 4, Y + 11)])
+for t in (42, 54): p.poly([(hx + t, Y + 14), (hx + t + 8, Y + 15), (hx + t + 4, Y + 5)])
+cut.dot(hx + 24, Y - 16, 6); cut.line([(hx + 10, Y - 24), (hx + 36, Y - 14)], 4, 2); cut.dot(hx + 82, Y - 14, 3); cut.line([(hx - 2, Y + 8), (hx + 30, Y + 7)], 3.5); p.dot(hx + 25, Y - 16, 2.5)
+for dy, a in ((-30, -0.5), (-26, -0.25)): p.line(bez((hx - 2, Y + dy), (hx - 30, Y + dy - 22), (hx - 62, Y + dy - 26), (hx - 92, Y + dy - 8 + a * 30)), 11, 1.5)   # horns
+for k in range(9): a = 2.2 + k * 0.24; p.line(bez((X - 8, Y + math.sin(a) * 18), (X - 40, Y + math.sin(a) * 52), (X - 66 - k % 3 * 10, Y + math.sin(a) * 50 + 10), (X - 104 + k % 2 * 18, Y + math.sin(a) * 78)), 9, 1)   # mane
+for s in (-1, 1): p.line(bez((hx + 84, Y - 8), (hx + 124, Y + s * 40 - 10), (hx + 70, Y + s * 76), (hx + 128, Y + s * 92)), 5, 1.2)   # whiskers
+bx = 1930; p.dot(bx, m, 25); cut.line([(bx + math.cos(t) * 17, m + math.sin(t) * 17) for t in np.linspace(0.3, 5.4, 30)], 3); cut.line(spiral(bx, m, 11, 1.2, 0), 3, 1.5)
+for a in np.linspace(0, math.tau, 7)[:-1]: p.line([(bx + math.cos(a) * 31, m + math.sin(a) * 31), (bx + math.cos(a + 0.3) * 44, m + math.sin(a + 0.3) * 44), (bx + math.cos(a + 0.8) * 52, m + math.sin(a + 0.8) * 52)], 8, 1)
+for q, s in ((0.1, 1), (0.235, -1), (0.43, 1), (0.60, -1), (0.79, 1)):   # cloud curls in the hollows
+    X, Y = path(q); Y = m + (72 if Y < m else -72); p.line(spiral(X + 30, Y, 24, 1.3, 3, s), 6, 2); p.line(spiral(X + 70, Y + s * 6, 16, 1.2, 3, s), 5, 2); p.line([(X - 40, Y + 10 * s), (X + 8, Y + 14 * s), (X + 90, Y + 20 * s)], 5, 1)
+border(p, 7, 4, 7, 4); g = p.get(); k = cut.get(); g = np.clip(g - k, 0, 1)
+bands.append((blur(g, 1.3) * 1.1, blur(g, 0.7)))
+
+# 22 ray skin: round beads packed close, a row of great ones here and there
+gx = 74; rows_ = 11; best = np.full((H, W), 9.0)
+for j in range(-1, rows_ + 1):
+    for i in range(gx):
+        cx = (i + (j % 2) * 0.5 + rng.uniform(-0.12, 0.12)) * W / gx; cy = (j + 0.5 + rng.uniform(-0.12, 0.12)) * H / rows_; r = rng.uniform(10.5, 14.5) * (1.28 if j == 5 and i % 3 == 0 else 1)
+        dd = np.abs(x - cx); dd = np.minimum(dd, W - dd); best = np.minimum(best, np.hypot(dd, y - cy) / r)
+h = np.sqrt(np.clip(1 - best ** 2, 0, 1)); bands.append((blur(h * 2.6, 0.9), np.clip(blur((best > 0.9).astype(float), 1.1), 0, 1)))
+
+# 23 bark: long plates with deep cracks between them, pores across
+f = noise(170, 11) * 1.3 + noise(60, 5) * 0.7; cr = np.exp(-(np.abs(f) / 0.10) ** 1.2); f2 = noise(90, 6) + noise(24, 3) * 0.4; cr2 = np.exp(-(np.abs(f2) / 0.05)) * 0.6; c = np.clip(np.maximum(cr, cr2), 0, 1); po = np.clip(noise(3, 11) * 1.7 - 1.2, 0, 1)
+bands.append((-blur(c, 1.6) * 2.4 + noise(30, 3) * 0.5 + noise(5, 2) * 0.25 - po * 0.5, np.clip(c * 0.95 + po * 0.4 + np.clip(-noise(40, 4), 0, 1) * 0.2, 0, 1)))
 
 n = len(bands); out = np.zeros((H * n, W, 4))
 for i, (h, k) in enumerate(bands):

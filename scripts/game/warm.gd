@@ -228,7 +228,7 @@ func model(cat: String, id: String, then := Callable()) -> void:
 	want(p, func(ps):
 		KsData.put_model(p, ps)
 		KsData.model_meta(cat, id)
-		if cat == "weapons" and id.begins_with("r_"): _draw_dragon(ps)
+		if cat == "weapons": _draw_dragon(ps)
 		if then.is_valid(): then.call(), true)
 
 ## what this tower can become next: its next forms, or its vows

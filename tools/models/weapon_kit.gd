@@ -1,7 +1,7 @@
 extends SceneTree
 ## The sculpting kit of his weapons (dragon_launchers.gd, long_guns.gd, ...): `Mk` gathers surfaces into one mesh in the layout of
 ## shaders/ks_dragon.gdshader; a maker extends this file, builds its parts and hangs them in the scenes with `put`.
-## Two looks share that shader: ks_dragon.tres (8 bands of engraving, the launchers) and ks_arms.tres (20 bands, everything else; weapon_tex.py).
+## Two looks share that shader: ks_dragon.tres (8 bands of engraving, the launchers) and ks_arms.tres (24 bands, everything else; weapon_tex.py).
 
 const SKIN := [Color8(120, 120, 128), 0.2, 1.0, 1.0]
 const UNDER := [Color8(30, 20, 26), 0.6, 0.6, 8.0]
@@ -29,12 +29,12 @@ const BLACK := [Color8(20, 17, 22), 0.2, 0.0, 3.0]
 const MOON := [Color8(50, 54, 70), 0.3, 0.95, 13.0]
 const LEATHER := [Color8(92, 52, 30), 0.7, 0.0, 12.0]
 const ROCK := [Color8(112, 112, 112), 0.85, 0.0, 12.0]
-const HEMPC := [Color8(190, 160, 108), 0.85, 0.0, 12.0]
+const HEMPC := [Color8(150, 120, 76), 0.85, 0.0, 12.0]
 const CORD_RED := [Color8(138, 22, 18), 0.7, 0.0, 12.0]
 const PLUME := [Color8(186, 178, 162), 0.8, 0.0, 12.0]
 const NIGHT := [Color8(20, 26, 46), 0.34, 0.8, 14.0]
 enum { FRET, VINE, CLOUD, SMALL, ROPE, STUD, WRAP, SCALE }
-enum { WOOD = 8, DAMASK, WEAVE, HAMMERED, HEMP, WAVES, CORD, STORM, CIRCUIT, FEATHER, HIDE, GEARS }
+enum { WOOD = 8, DAMASK, WEAVE, HAMMERED, HEMP, WAVES, CORD, STORM, CIRCUIT, FEATHER, HIDE, GEARS, HAMON, DRAGON, RAY, BARK }
 
 class Mk:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray()

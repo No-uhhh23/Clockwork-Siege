@@ -8,4 +8,4 @@
 shader = ExtResource("1")
 shader_parameter/engrave_tex = ExtResource("2")
 shader_parameter/grain_tex = ExtResource("3")
-shader_parameter/rows = 20.0
+shader_parameter/rows = 24.0

@@ -1,8 +1,9 @@
 // The Dragon Launchers (sling line, form 5; built by tools/models/dragon_launchers.gd): dragon skin, chased gold, lacquer with gold in it, dark steel.
 //   COLOR = albedo (sRGB), baked shade in alpha   UV = (roughness, metalness)   UV2 = (glow, kind)
 //   CUSTOM0 = (u in repeats, v across the band 0..1, band of dragon_engrave.png (below 0: plain), a number of its own 0..1)
-// The other weapons use it too (ks_arms.tres: arms_engrave.png, 20 bands; kinds 10 oiled wood, 11 metal with dark cuts, 12 dull: stone, hide, feather, cord,
-// 13 dark metal laid with silver, 14 dark with light in the cuts, UV2.x = how bright)
+// The other weapons use it too (ks_arms.tres: arms_engrave.png, 24 bands; kinds 10 oiled wood, 11 metal with dark cuts, 12 dull: stone, hide, feather, cord,
+// 13 dark metal laid with silver, 14 dark with light in the cuts, UV2.x = how bright; 15 a ground blade: COLOR its body, the ink its hardened edge, UV2.x light on the edge;
+// 16 a wheel that turns about x: CUSTOM0 = its hub (y, z), -1, its speed; 17 dark with light of its own COLOR in the cuts)
 // Kinds: 1 dragon skin, 2 gold, 3 lacquer, 4 dark steel laid with gold, 5 silk, 6 light (band -2: an eye with a slit), 7 horn, 8 soot, 9 bright steel
 shader_type spatial;
 render_mode skip_vertex_transform;
@@ -21,6 +22,10 @@ varying vec3 op;
 
 void vertex() {
 	eng = CUSTOM0; kind = UV2.y; op = VERTEX;
+	if (kind > 15.5 && kind < 16.5) {
+		float a = TIME * eng.w, c = cos(a), n = sin(a); mat2 R = mat2(vec2(c, n), vec2(-n, c));
+		VERTEX.yz = eng.xy + R * (VERTEX.yz - eng.xy); NORMAL.yz = R * NORMAL.yz; eng = vec4(0.0, 0.0, -1.0, 0.3);
+	}
 	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
@@ -92,6 +97,11 @@ void fragment() {
 	else if (k == 12) { base *= (1.0 - 0.7 * ink) * (0.72 + 0.56 * gr.b) * (0.8 + 0.4 * hi); rough = clamp(rough + (gr.b - 0.5) * 0.2, 0.3, 1.0); }
 	else if (k == 13) { float sil = laid; base = mix(base * (0.8 + 0.4 * gr.b), vec3(0.62, 0.66, 0.74), sil); met = mix(met, 1.0, sil); rough = mix(rough, 0.24, sil); }
 	else if (k == 14) { float li = laid * smoothstep(0.35, 0.75, g_ink); base = mix(base * (0.8 + 0.4 * gr.b), vec3(0.0), li); glow = cut_light * li * e; e = 0.0; }
+	else if (k == 15) {   // the hard edge is misty white, the body a dark mirror; grains of light lie where they meet
+		float h = g_ink, lip = smoothstep(0.955, 0.99, eng.y); vec3 white = min(base * 2.4 + vec3(0.24, 0.26, 0.29), vec3(0.78));
+		glow = (base * 1.5 + 0.12) * e * (h * 0.5 + lip); base = mix(base * (0.72 + 0.16 * gr.b), white, clamp(h * 0.95 + lip * 0.5, 0.0, 1.0)); rough = mix(rough, 0.34, h * (1.0 - lip)); e = 0.0;
+	}
+	else if (k == 17) { float li = smoothstep(0.12, 0.5, g_ink); glow = base * li * e; base = vec3(0.018, 0.018, 0.026) * (0.8 + 0.4 * gr.b); e = 0.0; }
 	else if (k == 7) { base *= 0.75 + 0.5 * gr.b; base *= 1.0 - ink * 0.5; }
 	base *= mix(vec3(0.5, 0.36, 0.32), vec3(1.0), smoothstep(0.05, 0.8, ao));
 	ALBEDO = base * (1.0 - 0.6 * min(1.0, e));
@@ -103,6 +113,7 @@ void fragment() {
 	KS_AMBIENT
 	if (k != 5 && k != 7 && k != 8 && k != 12) {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		if (k == 15 || (rows > 8.5 && k == 9)) r.y = abs(r.y) * 0.8 + 0.08;   // steel shows its light whichever way it turns
 		RADIANCE = vec4((k == 1 ? glint(r, rough) * 1.45 : studio(r, rough) * 1.15) * dot(IRRADIANCE.rgb, vec3(0.3, 0.55, 0.15)), 0.94);
 	}
 }
