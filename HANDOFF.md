@@ -2859,7 +2859,8 @@ that is indicative of its power".
   The torn air reaches 3.2 m and really throws survivors aside now (it asked `Enemies.fling`, which never existed: `CapArt.fling`). Where it meets ground or rock it bursts (`Combat.rail_burst`: 4 m, half damage, thrown outward).
   The first kill of a shot is felt at any distance (`_ripped`): crash at his ear, a jolt, 0.05 s of stillness (not in co-op, not in a crowd: Game.hit_stop). A pale wake hangs along its path for 1.5 s.
   At most `BLOWS` (8) foes a step take a blow: the torn air's, the burst's and the round's own hits past the eighth wait in `Combat._gusts` (cleared with the
-  battle), as hard as before. Firing into 400 packed foes at x3, worst frames (cloud): 13-15 ms when they live and 16-23 when they die, against 42-44 and 48-70 all at once.
+  battle), as hard as before. Firing into 400 packed foes at x3, worst frames (cloud): 13-15 ms when they live and 20-27 when they die, against 42-44 and 49-107 all at once;
+  the same kills (1321 and 1386 over six equal runs). Counting kills: lower max_hp too, healers give back a share of it.
   Pictures: `tests/rip_shot.gd`. In co-op the other player sees usual deaths.
 - **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
 
