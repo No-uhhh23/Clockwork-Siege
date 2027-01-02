@@ -708,7 +708,7 @@ func rifle_update(dt: float, pt: Vector3, fire_now := false) -> void:
 				"speed": RS.speed * 1.3, "pierce": RS.pierce, "dmg": dmg, "dtype": ST.get("dtype", "blast" if ST.get("splash") else "pierce"), "src": csrc,
 				"range": INF_RANGE, "splash": RS.splash, "manual": true, "shell": bool(ST.get("shell", false)), "arc": ST.get("arc", 1.0),
 				"spread": float(ST.get("spread", 0.0)) * 0.4, "trail": "krocket" if ST.get("rocket") else null, "fx": {"rocketBoom": true} if ST.get("rocket") else {},
-				"tracer": ([0.5, 2.4, 3.2] if ST.get("cyber") else [3.2, 2.6, 1.6]) if ST.kind == "bullet" else null, "st": {}, "wave": ST.get("wave")})
+				"tracer": ([0.5, 2.4, 3.2] if ST.get("cyber") else [3.2, 2.6, 1.6]) if ST.kind == "bullet" else null, "st": {"shred": float(ST.shred)} if ST.get("shred") else {}, "wave": ST.get("wave")})
 		KsU.fx(&"muzzle", [m.x, m.y, m.z, (tx - m.x) / l, 0, (tz - m.z) / l, 2.6 if ST.get("scope") else 1.8])
 		KsU.sfx(str(ST.get("sfx", "rifle")), {"possessed": true})
 		KsU.call_sys("Cam", &"shake", [0.14 if ST.get("scope") else 0.08])
