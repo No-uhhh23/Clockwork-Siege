@@ -139,9 +139,9 @@ func t_castle() -> void:
 			"works": Ca.offer_works()
 			"tree": Ca.offer_tree()
 		if not U.choice_open: print("  (", q, ": nothing to ask)"); continue
-		ok(U.asking == q, q + ": asked"); await real(0.6); await fr(50); castle_in_view(q); await shot(q)
+		ok(U.asking == q, q + ": asked"); await real(1.4); await fr(50); castle_in_view(q); await shot(q)
 		await key(KEY_1); ok(not U.choice_open or U.asking != q, q + ": picked"); await fr(40)
-		while U.choice_open: await real(0.6); castle_in_view(q + " next"); await key(KEY_1); await fr(20)
+		while U.choice_open: await real(1.4); castle_in_view(q + " next"); await key(KEY_1); await fr(20)
 		ok(K.show != null and K.show.dir > 0, q + ": the view stays while it rises"); await fr(30); await shot(q + "_taken")
 		await fr(170); ok(K.show == null and C.ctl, q + ": and then goes back to him")
-	await fr(60); root.get_node("CastleCards").offer(); await real(0.6); await fr(20); B.state = "wave"; U._choice_pick.call(0); ok(K.show == null or K.show.dir < 0, "with foes on the field he has it back at once")
+	await fr(60); root.get_node("CastleCards").offer(); await real(1.4); await fr(20); B.state = "wave"; U._choice_pick.call(0); ok(K.show == null or K.show.dir < 0, "with foes on the field he has it back at once")

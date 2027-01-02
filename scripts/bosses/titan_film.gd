@@ -149,7 +149,7 @@ func start(e: Foe) -> void:
 		if b.e != e and b.root.visible: b.root.visible = false; _hid.append(b.root)
 	var q := QuadMesh.new(); q.size = Vector2(2, 2)
 	_mat = ShaderMaterial.new(); _mat.shader = DREAD; _mat.render_priority = -99   # (after the ink lines, before the effects)
-	_mat.set_shader_parameter("glow", Vector3(d.glow[0], d.glow[1], d.glow[2]))
+	_mat.set_shader_parameter("cloud_deck", load("res://assets/world/flora/cloud_deck.png")); _mat.set_shader_parameter("glow", Vector3(d.glow[0], d.glow[1], d.glow[2]))
 	_quad = MeshInstance3D.new(); _quad.mesh = q; _quad.material_override = _mat; _quad.extra_cull_margin = 16384.0
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	World.root.add_child(_quad)

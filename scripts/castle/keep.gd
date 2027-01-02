@@ -129,7 +129,7 @@ func offer_picks() -> bool:
 		set_pick(tr, k, "a" if i == 0 else "b")
 		KsU.call_sys("Hud", &"toast", ["%s · the keep is ready" % cards[i].name, "good"])
 		UI.tw.castle_done()
-		offer_picks(), UI.tw.castle_first())
+		offer_picks(), UI.tw.castle_first().merged({"pop": true}))
 	return true
 
 func reset() -> void:
