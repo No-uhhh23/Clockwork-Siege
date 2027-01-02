@@ -1193,6 +1193,7 @@ func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L:
 ## how far a ray gets before the ground, then the foes it goes through, nearest first (KsShots.ray_hits is this in C++)
 var native_rays := true
 const LOOKS := 4   # foes along a troop's ray who flash however many rounds fly (while the effects' budget lasts, as ever)
+const MANY := 12   # past so many in one step a round draws its bright core alone, no halo and no mark where it ends
 var _rounds := 0   # such rounds since the last step
 func _ray_hits(ax: float, ay: float, az: float, dx: float, dz: float, L: float, w: float, slope: float) -> Array:
 	var k := 1.0
@@ -1235,9 +1236,9 @@ func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float
 		KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, k * 0.6, cm.call(0.6), 0.34 * lk])
 	else:
 		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.18, c, 0.14, fade, fin, 1.0])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin, 1.0])
+		if _rounds <= MANY: KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin, 1.0])
 		if float(aim.get("rings", 0)) > 0: KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, float(aim.rings), cm.call(0.8), 0.3])
-	if not air:
+	if not air and _rounds <= MANY:
 		KsU.fx(&"light", [ex, ey + 0.4, ez, 4, c, 0.15]); KsU.fx(&"sparks", [ex, ey + 0.2, ez, 5, 4, c, 0.3, 0.06])
 		var soft: bool = not (src is Object and src.get("form") and src.get("st") is Dictionary and src.st.get("kind") == "ray")
 		KsU.gnd(&"ray", [src, ex, ez, dx, dz, c, _gp(src, 1.2), {"soft": soft, "quiet": quiet}])

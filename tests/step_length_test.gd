@@ -1,5 +1,5 @@
 extends SceneTree
-## Does a battle turn out the same when its steps are longer? One field of towers against the same crowd, at 60 to 20 steps a game second:
+## Does a battle turn out the same when its steps are longer? One field of towers against the same crowd, at 60 to 15 steps a game second:
 ##   godot --headless --path . --script tests/step_length_test.gd -- [--seeds=3]
 ## Prints foes killed, life taken and how far the living got; no step length may be further from 25 a second than chance allows (25%).
 const KINDS := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora"]
@@ -13,7 +13,7 @@ func _init() -> void:
 	var G := root.get_node("Game"); var B := root.get_node("Battle"); var E := root.get_node("Enemies"); var TW := root.get_node("Towers"); var T: Dictionary = root.get_node("KsData").table("towers")
 	var S := root.get_node("Save"); S.data.story = {"intro": 2}; S.settings().intros = false; S.settings().tips = false
 	var res := {}
-	for hz in [60.0, 30.0, 25.0, 20.0]:
+	for hz in [60.0, 30.0, 25.0, 20.0, 15.0]:
 		var k := 0.0; var life := 0.0; var way := 0.0; var gate := 0.0
 		for sd in seeds:
 			G.start_battle(3, null); for i in 5: await process_frame
