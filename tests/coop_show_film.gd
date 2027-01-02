@@ -4,6 +4,7 @@ extends SceneTree
 func _init() -> void:
 	var o := {"rec": "", "out": "", "part": "storm", "every": "12", "from": "0", "to": "7", "dist": "13", "size": "1280x720", "side": "1.1", "foes": "24", "turn": "0.3"}
 	for a in OS.get_cmdline_user_args(): var kv := a.trim_prefix("--").split("="); o[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if o.out != "": DirAccess.make_dir_recursive_absolute(o.out)
 	await process_frame
 	var wh: PackedStringArray = o.size.split("x"); root.size = Vector2i(int(wh[0]), int(wh[1])); root.disable_3d = true
 	var S := root.get_node("Save"); S.data.story = {"intro": 99}; S.settings().intros = false; S.settings().tips = false; S.settings().autoWave = false
