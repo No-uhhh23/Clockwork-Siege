@@ -15,18 +15,21 @@ const LEAN := 0.16       # the most its tip may hang back
 const LIFE := 0.13       # s a bit of gas burns in the trails
 const SPEED := 11.0      # m/s it leaves the nozzle with
 const R := 0.1           # m: half a trail's width as it leaves
+const RINGS := 48        # the trails' rings (as in ham_trail.gdshader)
+const SIDES := 12
 const SUB := 10          # steps laid between two frames: in a strike the head goes 2 m in one
 
 static var _hull: ArrayMesh
+static var _tube: ArrayMesh
 var power := 0.0
 var kick := 0.0          # 1 as they catch, gone in a tenth of a second: the jets leap out longer and brighter
 var _mat := ShaderMaterial.new()
 var _glow := ShaderMaterial.new()
-var _im := ImmediateMesh.new()
 var _plume := ShaderMaterial.new()
 var _trails := MeshInstance3D.new()
 var _gas := []           # oldest first: [time, strength, 4 x nozzle, the way out]
 var _was: Variant = null
+var _before := 0.0       # the power a frame ago: the gas swells and dies evenly, so a trail has no cut end
 var _lean := Vector2.ZERO
 var _shed := 0.0
 var _lit := 0.0
@@ -35,14 +38,14 @@ static func fits(rig: CapRig) -> bool: return rig != null and rig.weapon != null
 
 func _init() -> void:
 	top_level = true; visible = false
-	if _hull == null: _hull = _build()
+	if _hull == null: _hull = _build(); _tube = _tubes()
 	_mat.shader = SH; _mat.render_priority = 6; _glow.shader = preload("res://shaders/fx/ham_glow.gdshader"); _glow.render_priority = 5
 	var q := QuadMesh.new(); q.size = Vector2(2, 2)
 	for d in [[q, _glow], [_hull, _mat]]:
 		var m := MeshInstance3D.new(); m.mesh = d[0]; m.material_override = d[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.custom_aabb = AABB(Vector3(-1.5, -0.5, -2.0), Vector3(3, 3, 3)); add_child(m)
 	_plume.shader = preload("res://shaders/fx/ham_trail.gdshader"); _plume.render_priority = 5
-	_trails.mesh = _im; _trails.material_override = _plume; _trails.top_level = true; _trails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trails.mesh = _tube; _trails.visible = false; _trails.material_override = _plume; _trails.top_level = true; _trails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trails.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 3000, 10000)); add_child(_trails)
 
 ## the four hulls in one mesh: CUSTOM-free, UV = the jet's own axis on the hammer, UV2.x = its seed
@@ -57,7 +60,7 @@ static func _build() -> ArrayMesh:
 				P.call(t[0], t[1], RAD / cos(PI / 10.0) * t[2])
 	return S.commit()
 
-func clear() -> void: _gas.clear(); _im.clear_surfaces(); _was = null; power = 0.0; kick = 0.0; _lean = Vector2.ZERO; visible = false
+func clear() -> void: _gas.clear(); _trails.visible = false; _was = null; power = 0.0; _before = 0.0; kick = 0.0; _lean = Vector2.ZERO; visible = false
 
 ## the hammer as it is drawn now (world), how hard the engines should burn (0..1), the game's clock and step, the eye. F = FX (sparks, light) or null
 func update(W: Transform3D, want: float, now: float, dt: float, eye: Vector3, F: Node = null) -> void:
@@ -73,7 +76,7 @@ func update(W: Transform3D, want: float, now: float, dt: float, eye: Vector3, F:
 		if power >= 0.35: _sparks(F, W, dt)
 	while _gas.size() and now - _gas[0][0] > LIFE: _gas.pop_front()
 	visible = power >= 0.01 or _gas.size() > 2
-	if not visible: _im.clear_surfaces(); return
+	if not visible: _trails.visible = false; return
 	_draw(now, eye, W.basis.get_scale().x)
 	global_transform = W
 	var t := fposmod(now, 60.0); var l2 := LEN * (0.3 + 0.7 * power) * (1.0 + 0.35 * kick)
@@ -85,47 +88,50 @@ func update(W: Transform3D, want: float, now: float, dt: float, eye: Vector3, F:
 func _lay(W: Transform3D, now: float, dt: float) -> void:
 	var a: Transform3D = _was if _was != null else W
 	if a.origin.distance_to(W.origin) > 4.0: a = W; _gas.clear()   # put somewhere else
-	if power < 0.01: return
+	var p0 := _before; _before = power
+	if maxf(power, p0) < 0.01: return
 	var qa := a.basis.get_rotation_quaternion(); var qb := W.basis.get_rotation_quaternion(); var sc := W.basis.get_scale()
 	var n := SUB if qa.angle_to(qb) > 0.12 else 3
 	for i in range(1, n + 1):
 		var k := float(i) / n
 		var T := Transform3D(Basis(qa.slerp(qb, k)).scaled_local(sc), a.origin.lerp(W.origin, k))
-		_gas.append([now - dt * (1.0 - k), power, T * NOZZLES[0], T * NOZZLES[1], T * NOZZLES[2], T * NOZZLES[3], -T.basis.z.normalized()])
+		_gas.append([now - dt * (1.0 - k), lerpf(p0, power, k), T * NOZZLES[0], T * NOZZLES[1], T * NOZZLES[2], T * NOZZLES[3], -T.basis.z.normalized()])
 
-func _draw(now: float, eye: Vector3, s: float) -> void:
-	_im.clear_surfaces(); _plume.set_shader_parameter("now", fposmod(now, 60.0))
-	var n := _gas.size()
+func _draw(now: float, _eye: Vector3, s: float) -> void:
+	var n := _gas.size(); _trails.visible = n > 3
 	if n < 4: return
+	var out := PackedVector4Array(); var refs := PackedVector3Array()
 	for j in 4:
-		var P := PackedVector3Array(); P.resize(n)
-		for i in n:
-			var g: Array = _gas[i]; var a: float = now - g[0]
-			P[i] = g[2 + j] + g[6] * (SPEED * a * (1.0 - 0.3 * a / LIFE))
-		for t in 3:   # the head's way is known only once a frame: round off its corners
+		var P := PackedVector3Array(); P.resize(RINGS); var W := PackedFloat32Array(); W.resize(RINGS)
+		for i in RINGS:   # newest first, as many steps whatever the frame rate
+			var f := (1.0 - float(i) / (RINGS - 1)) * (n - 1); var i0 := mini(int(f), n - 2); f -= i0
+			var g: Array = _gas[i0]; var h: Array = _gas[i0 + 1]
+			var ag := now - float(g[0]); var ah := now - float(h[0]); var age := lerpf(ag, ah, f)
+			P[i] = (g[2 + j] + g[6] * (SPEED * ag * (1.0 - 0.3 * ag / LIFE))).lerp(h[2 + j] + h[6] * (SPEED * ah * (1.0 - 0.3 * ah / LIFE)), f)
+			W[i] = floorf(clampf(age / LIFE, 0.0, 1.0) * 1000.0) + 0.99 * clampf(lerpf(g[1], h[1], f), 0.0, 1.0)
+		for t in 5:   # the head's way is known only once a frame: round off its corners
 			var q := P[0]
-			for i in range(1, n - 1):
+			for i in range(1, RINGS - 1):
 				var o := P[i]; P[i] = o * 0.5 + (q + P[i + 1]) * 0.25; q = o
-		var S := PackedVector3Array(); S.resize(n)   # the way across, turned to the eye; it never jumps over to the other side, and turns gently
-		var was := Vector3.ZERO
-		for i in n:
-			var side := (P[maxi(i - 2, 0)] - P[mini(i + 2, n - 1)]).cross(eye - P[i])
-			side = side.normalized() if side.length_squared() > 1e-8 else (was if i else Vector3.UP)
-			S[i] = -side if i and side.dot(was) < 0.0 else side
-			was = S[i]
-			# where the head turned back on itself the trail is pinched, not folded over
-			S[i] *= smoothstep(-0.3, 0.75, (P[i] - P[maxi(i - 2, 0)]).normalized().dot((P[mini(i + 2, n - 1)] - P[i]).normalized())) if i > 1 and i < n - 2 else 1.0
-		for t in 3:
-			var q := S[0]
-			for i in range(1, n - 1):
-				var o := S[i]; S[i] = o * 0.5 + (q + S[i + 1]) * 0.25; q = o
-		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for i in range(n - 1, -1, -1):
-			var g: Array = _gas[i]; var u := clampf((now - g[0]) / LIFE, 0.0, 1.0); var k: float = g[1]
-			var w := R * s * (0.55 + 1.5 * smoothstep(0.0, 0.6, u)) * sqrt(k)
-			for x in [-1.0, 1.0]:
-				_im.surface_set_color(Color(1, 1, 1, k)); _im.surface_set_uv(Vector2(x, u)); _im.surface_set_uv2(Vector2(0.13 + j * 0.21, 0)); _im.surface_add_vertex(P[i] + S[i] * w * x)
-		_im.surface_end()
+		var ref := Vector3.ZERO   # square to the plane the trail bends in
+		for i in range(4, RINGS - 4, 4): ref += (P[i] - P[i - 4]).cross(P[i + 4] - P[i])
+		if ref.length_squared() < 1e-9: ref = (P[RINGS - 1] - P[0]).cross(Vector3(0.3, 1.0, 0.2))
+		refs.append(ref.normalized() if ref.length_squared() > 1e-12 else Vector3.UP)
+		for i in RINGS: out.append(Vector4(P[i].x, P[i].y, P[i].z, W[i]))
+	_plume.set_shader_parameter("path", out); _plume.set_shader_parameter("square", refs)
+	_plume.set_shader_parameter("now", fposmod(now, 60.0)); _plume.set_shader_parameter("size", R * s)
+
+## four tubes, bent by ham_trail.gdshader along the gas: VERTEX = (round about, ring, trail)
+static func _tubes() -> ArrayMesh:
+	var S := SurfaceTool.new(); S.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in 4:
+		for i in RINGS:
+			for a in SIDES + 1: S.add_vertex(Vector3(TAU * a / SIDES, i, j))
+		for i in RINGS - 1:
+			for a in SIDES:
+				var o := (j * RINGS + i) * (SIDES + 1) + a
+				for k: int in [o, o + 1, o + SIDES + 1, o + 1, o + SIDES + 2, o + SIDES + 1]: S.add_index(k)
+	return S.commit()
 
 func _sparks(F: Node, W: Transform3D, dt: float) -> void:
 	if F == null: return
