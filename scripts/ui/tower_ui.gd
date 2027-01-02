@@ -178,9 +178,10 @@ func _path_card(id: String, tag: String) -> Dictionary:
 	var T: Dictionary = KsData.entry("towers", id)
 	return {"name": T.name, "jp": T.get("jp", ""), "tag": tag, "col": br_col(id), "ico": BRANCH_ICO[T.br], "desc": UI._card_desc(T.get("desc", "")), "stats": compare(null, id), "then": then_icos(id), "then_l": "Grows into"}
 
-func upgrade_choice(t: Variant) -> void:
+## pop: it comes up by itself, in the middle of a fight (UI.READ)
+func upgrade_choice(t: Variant, pop := false) -> void:
 	if t == null or not t.can_upgrade(): return
-	if t.level == 3: vows(t); return
+	if t.level == 3: vows(t, pop); return
 	var opts: Array = t.options()
 	var col := br_col(t.form)
 	var cards := []
@@ -188,14 +189,14 @@ func upgrade_choice(t: Variant) -> void:
 		var T: Dictionary = KsData.entry("towers", id)
 		cards.append({"name": T.name, "jp": T.get("jp", ""), "tag": card_says(id, role_of(id)), "col": col, "ico": "s_" + id, "desc": UI._card_desc(T.get("desc", "")),
 			"stats": compare(t, id), "then": then_icos(id), "then_l": "Later vows" if int(T.tier) >= 3 else "Grows into"})
-	var o := _focus(t)
+	var o := _focus(t); o.pop = pop
 	UI.choice("%s can evolve" % KsData.entry("towers", t.form).name, "It earned this by fighting: free. Pick its next form.", cards, func(i):
 		_closed()
 		upgrade(t, opts[i]), o)
 	_watch_cancel(t)
 
-func vows(t: Variant) -> void:
-	var o := _focus(t)
+func vows(t: Variant, pop := false) -> void:
+	var o := _focus(t); o.pop = pop
 	UI.vows(t, func(vid):
 		_closed()
 		upgrade(t, vid), o)
@@ -336,7 +337,7 @@ func _process(dt: float) -> void:
 	for t in Nb.v("Towers", "list", []):
 		if not t.form or not t.can_upgrade(): continue
 		if float(snooze.get(t, -1.0)) > _clock: continue
-		upgrade_choice(t)
+		upgrade_choice(t, true)
 		return
 
 # ------------------------------------------------------------------ the tower panel (V6.2 Hud.renderTowerPanel)
