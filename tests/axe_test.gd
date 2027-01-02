@@ -59,6 +59,7 @@ func _init() -> void:
 		hung = maxi(hung, int(still > 2.0))
 		if not is_finite(C.P.h.length()) or not is_finite(C.x): bad += 1; print("  FAIL not a number at step ", k); break
 	I.atk = false; I.atk_down = false; I.aim_down = false; I.move = Vector2.ZERO; I.sprint = false; I.jump_hit = false; I.dodge_hit = false
+	C.arms.set_main(C, "axe", 4)   # (a fight that ends with the bow up rightly hides what hangs in his hand)
 	for i in 240: C.step(DT, DT)
 	ok(C.act == null and C.art.fly_ax.is_empty() and C.rig.weapon.visible and hung == 0, "a random fight of 9000 steps leaves him free, the axes in his hands")
 	ok(["hew", "rip", "reaper", "fell", "onetwo", "scissor", "doom"].all(func(x): return seen.has(x)), "blows seen: %s" % [seen.keys()])

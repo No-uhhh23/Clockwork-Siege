@@ -320,7 +320,7 @@ static func axe(k: Mk, si: int, top: float) -> void:
 		for s: float in [1.0, -1.0]: k.plate([Vector2(-0.010, -0.085), Vector2(0.010, -0.085), Vector2(0.013, 0.0), Vector2(0.010, 0.085), Vector2(-0.010, 0.085), Vector2(-0.013, 0.0)], Transform3D(Basis(Z * -s, Y, X * s), Vector3(s * 0.0205, top - 0.160, 0)), 0.005, 0.001, INLAID, VINE, {"bh": 0.026, "fold": 3}); for y: float in [-0.100, -0.160, -0.220]: k.screw(Vector3(s * 0.0230, top + y, 0), X * s, 0.0050, GOLD, y * 50.0)
 	if si >= 3: tassel(k, Vector3(0.0, -0.272, 0.022), Color8(150, 26, 20) if k4 else Color8(44, 110, 80), 0.070, GOLD)
 	# the head
-	var NS := 60; var inner := 0.20; var t1 := 0.67; var ts0 := [0.0, 0.07, 0.14, inner]; var ts1 := [inner, 0.28, 0.36, 0.44, 0.52, 0.60, t1]; var ts2 := [t1, 0.715, 0.7599]; var ts3 := [0.7601, 0.79, 0.83, 0.88, 0.94, 0.985, 1.0]
+	var NS := 120; var inner := 0.20; var t1 := 0.67; var ts0 := [0.0, 0.07, 0.14, inner]; var ts1 := [inner, 0.28, 0.36, 0.44, 0.52, 0.60, t1]; var ts2 := [t1, 0.715, 0.7599]; var ts3 := [0.7601, 0.79, 0.83, 0.88, 0.94, 0.985, 1.0]
 	var Lt := 0.0; var Dt := [0.0]; for j in NS: Lt += (P.call(j / float(NS), 1.0) as Vector3).distance_to(P.call((j + 1) / float(NS), 1.0)); Dt.append(Lt)
 	for sg: float in [1.0, -1.0]:
 		var lay := func(ts: Array, m: Array, band: int, uk: Callable, v0: float, v1: float, o: Dictionary) -> void:

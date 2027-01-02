@@ -2896,8 +2896,8 @@ Noah: "See how much detail you put into the rocket launcher there? could you put
 - They now use `ks_arms.tres` (kinds 15 ground blade, 16 wheel turning about x, 17 dark with light in its cuts), so `"hd"` is gone from their .json. **Don't rebuild them with
   `tools/models/captain/swords.js` / melee.js** and don't export them from V6.2: that would bring the old ones back.
 - Steel mirrors the dark ground when seen from above: its normal's height is folded up for the reflection (`k == 15` in ks_dragon), or every blade turns black in his hand.
-- Cost: 17-79k triangles each (before 2-46k) with lighter stages, scene triangles +1-3%, same draw calls, frame time in software no slower. Not timed on a real card.
-- `tests/axe_test.gd` random fight fails by chance, as often on the version before these models.
+- Critic 9/10. Cost: 17-79k triangles each (before 2-46k) with lighter stages, scene triangles +1-3%, same draw calls, frame time in software no slower. Not timed on a real card.
+- `tests/axe_test.gd` used to fail by chance when its random fight ended with the bow in hand; it takes up the axe before the last check now.
 
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
