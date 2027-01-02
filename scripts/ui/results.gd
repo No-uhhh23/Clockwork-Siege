@@ -139,4 +139,7 @@ static func go(pic: String, small: String, name: String, cb: Callable) -> Button
 
 func buttons(bt: Array) -> void:
 	for b: Button in bt: if b.custom_minimum_size.y < 60: b.custom_minimum_size = Vector2(maxf(230, b.custom_minimum_size.x), 64); b.size_flags_vertical = SIZE_SHRINK_CENTER; b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var h := Kit.hbox(16, bt); h.alignment = BoxContainer.ALIGNMENT_CENTER; add(h)
+	var h := Kit.hbox(16, bt); h.alignment = BoxContainer.ALIGNMENT_CENTER
+	var hold := Control.new(); hold.set_anchors_preset(PRESET_FULL_RECT); add_child(hold)   # (the last shots of the fight must not press a button he hasn't seen)
+	hold.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale().tween_callback(hold.queue_free).set_delay(_at + 0.65)
+	add(h)
