@@ -219,12 +219,12 @@ static func rocket(k: Mk, top: float) -> void:
 	commas(k, Vector3(0, top, 0.398), Z, 0.100, GOLD)
 	for i in 8: var a := TAU * (i + 0.5) / 8.0; var c := Vector3(cos(a) * 0.167, top + sin(a) * 0.167, 0.392); k.lathe(c, Z, [[-0.001, 0.0210], [0.005, 0.0190], [0.007, 0.0165]], GOLD, -1, 20); spike(k, c + Z * 0.004, Z, Vector3(-sin(a), cos(a), 0), [[0.0, 0.0150, 0.0150], [0.010, 0.0130, 0.0130], [0.036, 0.0005, 0.0005]])
 	for i in 16: var a := TAU * i / 16.0; var d := Vector3(cos(a), sin(a), 0); k.ball(Vector3(0, top, 0.359) + d * 0.1990 + Z * 0.0315, Vector3.ONE * 0.0050, BRIGHT, -1, {"n": 8})
-	# four engines: copper trumpets with cooling fins, fire deep in them (their mouths: ham_jets.gd)
+	# four engines: copper trumpets with cooling fins, blue fire deep in them (their mouths: ham_jets.gd)
 	for x: float in [-0.078, 0.078]: for y: float in [-0.095, 0.095]:
 		var C := bez(Vector3(x, top + y, -0.195), Vector3(x, top + y, -0.235), Vector3(x * 1.10, top + y * 1.14, -0.285), Vector3(x * 1.16, top + y * 1.2, -0.325), 20); var d: Vector3 = (C[-1] - C[-3]).normalized()
 		k.tube(C, range(21).map(func(i: int) -> float: return 0.026 + 0.021 * pow(i / 20.0, 3.0)), COPPER, SMALL, 24); k.tube([C[-1] + d * 0.001, C[-3], C[-7]], [0.0430, 0.0350, 0.0200], SOOT, -1, 24, {"shade": 0.5}); k.lathe(C[-1], d, [[-0.006, 0.0460], [-0.003, 0.0520], [0.002, 0.0525], [0.004, 0.0480], [0.002, 0.0420]], GOLD, ROPE, 32)
 		for i: int in [3, 6, 9, 12]: k.lathe(C[i], (C[i + 1] - C[i - 1]).normalized(), [[-0.0022, 0.024], [-0.0018, 0.0330 + i * 0.0004], [0.0018, 0.0330 + i * 0.0004], [0.0022, 0.024]], GOLD if i % 2 else BLACKIRON, -1, 28)
-		k.lathe(C[-1], d, [[-0.0085, 0.0385], [-0.0060, 0.0200], [-0.0050, 0.0]], HOT, -1, 24, {"glow": 1.5})
+		k.lathe(C[-1], d, [[-0.0085, 0.0385], [-0.0060, 0.0200], [-0.0050, 0.0]], [Color8(40, 140, 255), 0.4, 0.0, 6.0], -1, 24, {"glow": 1.5})
 	k.lathe(Vector3(0, top, -0.212), -Z, [[0.0, 0.070], [0.006, 0.0720], [0.014, 0.0660], [0.014, 0.0660], [0.030, 0.0560], [0.030, 0.0560], [0.034, 0.0590], [0.040, 0.0560], [0.040, 0.030]], GOLD, CLOUD, 40); spike(k, Vector3(0, top, -0.240), -Z, X, [[0.0, 0.046, 0.046], [0.022, 0.056, 0.056], [0.060, 0.036, 0.036], [0.182, 0.0008, 0.0008]])
 	for q in [[0.070, 0.185, 0.075, 18, 2.0, [Color8(214, 146, 58), 0.24, 1.0, 16.0]], [-0.058, 0.181, 0.056, 14, -2.67, [Color8(168, 172, 184), 0.24, 1.0, 16.0]]]:   # the works on its back turn
 		var b := k.V.size(); k.gear(Vector3(0.030, top + q[1], q[0]), X, q[2], 0.022, q[3], q[5], 6, 0.1); spin_at(k, b, top + q[1], q[0], q[4]); k.lathe(Vector3(-0.015, top + q[1], q[0]), X, [[0.0, 0.0], [0.0, 0.0100], [0.090, 0.0100], [0.090, 0.0]], GOLD, -1, 20)

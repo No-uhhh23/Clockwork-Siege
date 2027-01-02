@@ -28,7 +28,7 @@ const LINE := {
 		["capRifle", "rlPowder", "rlRam", "rlCock", "hitBullet", "capSwSpear", "capHitSpear"], ["capSniper", "rlBolt", "rlBoltIn", "hitBullet"],
 		["cap50", "rlVent", "rlCell", "hitBullet"]] }
 const ARTS := {
-	Ham = ["capHamHold", "capHamLv1", "capHamLv2", "capHamLv3", "capHeave", "capSlam0", "capSlam1", "capSlam2", "capSlam3", "capSpike", "capHomer", "capKick", "capJet"],
+	Ham = ["capHamHold", "capHamLv1", "capHamLv2", "capHamLv3", "capHeave", "capSlam0", "capSlam1", "capSlam2", "capSlam3", "capSpike", "capHomer", "capKick", "capJet", "capJetHold", "capJetGo", "capJetSlam"],
 	Axe = ["capRage", "capWhirl", "capAxeThrow", "capAxeCatch", "capSlam1", "capHeave"], Blade = ["capIaiHold", "capIaiReady", "capIaiGo", "capIaiCut", "capWave", "capSlam1"] }
 const ALWAYS := ["capCrit", "capKillS", "capKillM", "capKillL", "capParry", "capRiposte", "capDodge", "capJump", "capPlunge", "hitSlash"]
 

@@ -166,6 +166,7 @@ func _draw_slash() -> void:
 	var W := cam.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(0, -0.4, -4.0))
 	J.power = 1.0
 	for i in 2: J.update(W, 1.0, i / 60.0, 1.0 / 60.0, cam.global_position)
+	J.top_level = false; J.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(0, -0.4, -4.0))   # (it goes along with the camera, or it is out of sight before it is drawn)
 
 ## the sculpted weapons' shader (ks_dragon.gdshader), as soon as such a weapon is his or the next form of its line
 func _draw_dragon(ps: PackedScene) -> void:

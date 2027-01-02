@@ -651,10 +651,16 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   hammer torn out behind him straight into `sweepR`. `KV` = the body's keys; BOOTS, TEAR, VAULT = its times. The old hsweep/hback/hfall in moves.json are
   only the reach and the line's identity now. While the head is planted (`P.bdW`) the rig's keep-out push leaves the hammer alone.
 - `gr` in CapPose = the right hand slid up the haft. A full turn (`turn`) keeps his first way of travel (`A.way`).
-- `scripts/captain/ham_jets.gd` (HamJets) + `shaders/fx/ham_jet.gdshader`: the plumes of the Great Warhammer (`hammer4`, the only one with nozzles). Gas is laid in
-  the world between frames, so the four plumes sweep behind the head. `CapArt._throttle` says how hard they burn in each act (also the charged leap and the
-  plunge); sound `capJet`, synthesised. About 0.5 ms a frame at full burn on a cloud CPU, nothing when out. A co-op friend does not see them yet.
-- The big dust cloud of the slam hid the kick: now `_dust_out`, low and outward. Rings of hammer4 are fire-coloured.
+- `scripts/captain/ham_jets.gd` (HamJets): the four engines of the Great Warhammer (`hammer4`, the only one with nozzles), blue since Jan 2 (Noah: "blue ... powerful and
+  high def", "keep the trails they look awesome"). Two layers: short hard jets on the hammer itself, a hull each, whose shader follows the eye's ray through the gas
+  (`shaders/fx/ham_jet.gdshader`, glow `ham_glow`); and the long trails, gas laid in the world between frames so four plumes sweep behind the head (`ham_trail.gdshader`:
+  tubes bent on the graphics card, never flat strips, which fold into sharp sheets where a trail turns to the eye; 0.2 ms a frame on a cloud CPU). `CapArt._throttle` says how hard they burn in each act. The rings,
+  the slam's sparks and the nozzles' glow (`tools/models/hafts.gd`) are blue too. A co-op friend does not see the flames yet.
+- Warm draws the engines once behind the load, going along with the camera (left standing in the world they were out of sight before they were drawn): `tests/ham_pipe_test.gd`.
+- Engine sounds, from CC0 rocket recordings (`build_weapons.py`, SOURCES_WEAPONS.md): `capJet` (a swing), `capJetHold` (four engines catch one by one as he winds up),
+  `capJetGo` (the charged leap), `capJetSlam` (over `capSlamN`). Torn and crackling, 4-7 % above 2.5 kHz, so no hiss.
+- A film with the game's own sound: `--write-movie x.avi` with tests/ham_film.gd or ham_battle_film.gd and `--every=1`.
+- The big dust cloud of the slam hid the kick: now `_dust_out`, low and outward. Rings of hammer4 are blue.
 - Damage a second against the old chain (arms_power --lines=hammer; one / crowd): lv 0 27/163 -> 25/173, lv 20 87/596 -> 84/612, lv 30 134/1107 -> 137/1106,
   lv 48 324/3328 -> 352/3002. `plain_hit` in cap_arms.gd must equal the sweep's dmg.
 - Checks: `tests/ham_test.gd`; films `tests/ham_film.gd` (test ground), `tests/ham_battle_film.gd` (real battle, vulkan).
@@ -2284,6 +2290,7 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
   (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
   relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- `glitch_hunt.gd`'s "captain held fast" counts only when no way out works: he first tries seven other directions, half a second each. At realm 9 (9.5, -47.3) an automaton (radius 1.25 m) pushed into the nook between two boulders; six of eight directions and the jump lead out, so it was no glitch.
 - `tests/play_input.gd -- --only=fight --realm=N`: a real fight through real keys and mouse (Enter, W, clicks, V, Space, R, Z), with pictures (`--shots=`). For many runs at
   once in the cloud add `--render-thread safe` (the rare text / picture crash shows often there otherwise).
 - A wrecked automaton is out until the next wave and keeps its wounds between rides (`Tower.auto_dead`, `auto_hp`; the port wrote to misspelt names, so it came back whole

@@ -272,6 +272,7 @@ func start_charge() -> void:
 	C.act = { kind = "hamCharge", t = 0.0, lv = 0, player = true }
 	C.combo_n = 0; C.buf = false
 	C.snd("capHamHold", { possessed = true })
+	if HamJets.fits(C.rig): C.snd("capJetHold", { possessed = true })
 
 func charge_step(A: Dictionary, _dt: float) -> void:
 	var lv := 0
@@ -343,27 +344,26 @@ func _dust_out(x: float, y: float, z: float, n: int, r: float, v: float, k := 1.
 func _slam_fire(x: float, y: float, z: float, r: float, lv: int) -> void:
 	var F: Node = C._n("FX")
 	if F == null or not F.has_method("lick"): return
-	var n := 12 + 4 * lv
+	var n := 14 + 5 * lv
 	for i in n:
 		var a := (i + randf() * 0.6) / n * TAU; var v := r * randf_range(1.6, 2.6)
-		F.lick(x + cos(a) * 0.5, y + 0.25, z + sin(a) * 0.5, randf_range(0.55, 0.9), randf_range(0.22, 0.36), 1.3, cos(a) * v, 0.2, sin(a) * v)
-	C.fx(&"sparks", [x, y + 0.3, z, 16 + 6 * lv, 9, [4, 1.8, 0.5], 0.5, 0.09]); C.fx(&"light", [x, y + 1.2, z, 9.0, [3.2, 1.4, 0.45], 0.2])
+		F.add.add(x + cos(a) * 0.5, y + 0.2, z + sin(a) * 0.5, cos(a) * v, randf_range(0.2, 1.2), sin(a) * v, randf_range(0.14, 0.26), randf_range(0.5, 0.8), 0.12, [0.3, 1.1, 3.4], 0.75, [0.02, 0.12, 1.2], 0.0, 2.5)
+	C.fx(&"sparks", [x, y + 0.3, z, 18 + 6 * lv, 10, [1.3, 2.8, 5.0], 0.45, 0.08]); C.fx(&"light", [x, y + 1.2, z, 10.0, [0.6, 1.7, 3.8], 0.22])
 
-## the smear behind its head: steel, and for the Great Warhammer the glow of its fire
+## the smear behind its head: steel, and for the Great Warhammer the blue glow of its engines
 func ham_trail() -> void:
-	if C.trail: C.trail.rich = 0.15; C.trail.col = Color(1.5, 0.62, 0.22) * 0.55 if HamJets.fits(C.rig) else Color(0.62, 0.58, 0.52)
+	if C.trail: C.trail.rich = 0.15; C.trail.col = Color(0.16, 0.55, 1.7) * 0.5 if HamJets.fits(C.rig) else Color(0.62, 0.58, 0.52)
 
 var jets: HamJets
 ## the Great Warhammer's four exhausts, every frame after his pose: lit as he coils, full through the strike, coughing out after it
 func ham_burn(dt: float, eye: Vector3) -> void:
 	var on: bool = art() == "hammer" and HamJets.fits(C.rig) and C.pilot == null and C.rig.g.visible and C._root != null and is_instance_valid(C._root)
 	if not on:
-		if jets and is_instance_valid(jets) and jets.visible: jets.clear(); jets.visible = false
+		if jets and is_instance_valid(jets): jets.clear()
 		return
 	if jets == null or not is_instance_valid(jets): jets = HamJets.new(); C._root.add_child(jets)
-	jets.visible = true
 	var want := _throttle(C.act)
-	if want > 0.9 and jets.power < 0.5 and dt > 0.0 and not _roar: _roar = true; C.snd("capJet", { possessed = true, x = C.x, z = C.z })
+	if want > 0.9 and jets.power < 0.5 and dt > 0.0 and not _roar: _roar = true; C.snd("capJetGo" if C.act.kind == "hamLeap" else "capJet", { possessed = true, x = C.x, z = C.z })
 	elif want < 0.5: _roar = false
 	jets.update(C.rig.weapon.global_transform, want, C.sim_t, dt, eye, C._n("FX"))
 var _roar := false
@@ -408,9 +408,9 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 		if not _ev(e, "alive", true): C.art_kill(e); return
 		if not fling(e, ux, uz, HAM.fd[lv], HAM.fh[lv] * (0.8 + 0.4 * randf()), { dmg = dm * 0.2, src = s_ }) and not _ev(e, "boss", false) and e is Object: e.stagger_t = maxf(e.stagger_t, 0.5 + 0.25 * lv)
 		if e is Object: e.flinch = 1.0))
-	var hot := HamJets.fits(C.rig)   # (the shock of its engines: fire-coloured)
-	C.fx(&"ring", [cx, gy + 0.15, cz, R0, [2.8, 1.15, 0.35] if hot else [3, 2.3, 1.3], 0.38 if hot else 0.45, 1.1 if hot else 1.6]); C.fx(&"ring", [cx, gy + 0.2, cz, R0 * 0.5, [3.4, 1.9, 0.8] if hot else [3.4, 2.8, 1.8], 0.28])
-	if lv >= 2: C.fx(&"ring", [cx, gy + 0.25, cz, R0 * 1.25, [2, 1.5, 0.9], 0.6, 1.2])
+	var hot := HamJets.fits(C.rig)   # (the shock of its engines: blue)
+	C.fx(&"ring", [cx, gy + 0.15, cz, R0, [0.35, 1.2, 3.2] if hot else [3, 2.3, 1.3], 0.38 if hot else 0.45, 1.1 if hot else 1.6]); C.fx(&"ring", [cx, gy + 0.2, cz, R0 * 0.5, [1.1, 2.4, 3.8] if hot else [3.4, 2.8, 1.8], 0.28])
+	if lv >= 2: C.fx(&"ring", [cx, gy + 0.25, cz, R0 * 1.25, [0.5, 1.1, 2.4] if hot else [2, 1.5, 0.9], 0.6, 1.2])
 	var wet: bool = C.ground_splash(cx, cz, 1.5 + 0.45 * lv)
 	if wet:   # into the river: a great crown of spray
 		var m := 4 + 2 * lv
@@ -432,7 +432,9 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 				var a := (i + randf() * 0.6) / m * TAU
 				var r := R0 * (0.5 + 0.16 * randf())
 				C.rocks.add_rock(cx + cos(a) * r, cz + sin(a) * r, 0.55 + 0.16 * lv, 0.02 + randf() * 0.06)
-	if HamJets.fits(C.rig) and not wet: _slam_fire(cx, gy, cz, R0, lv)
+	if hot:
+		C.snd("capJetSlam", { x = cx, z = cz, possessed = true, gainK = 0.8 + 0.1 * lv })
+		if not wet: _slam_fire(cx, gy, cz, R0, lv)
 	C.snd("capSlam%d" % clampi(lv, 0, 3), { x = cx, z = cz, possessed = true })
 	if lv >= 1: C.snd("quake", { x = cx, z = cz, possessed = true, gainK = 0.6 })   # the deep end under it
 	C.view_kick(-0.8 - 0.6 * lv, 0.0, 0.0, 1.5 + 1.2 * lv)
@@ -601,7 +603,7 @@ func hammer_ring(x: float, z: float, dmg: float, r: float, hit_e) -> void:
 			fling(o, u.x, u.y, 2.2 * k, 0.9, { src = C.strike_src() })
 		if not _ev(o, "alive", true): C.art_kill(o))
 	var y: float = C.ground_y(x, z)
-	C.fx(&"ring", [x, y + 0.12, z, r, [2.6, 2.0, 1.3], 0.45, 1.5])
+	C.fx(&"ring", [x, y + 0.12, z, r, [0.5, 1.3, 3.0] if art() == "hammer" and HamJets.fits(C.rig) else [2.6, 2.0, 1.3], 0.45, 1.5])
 	if not C.ground_splash(x, z, 1.0 + r * 0.15): _dust_out(x, y, z, 6 + roundi(r), r * 0.35, 3.0 + r)
 	if C.rocks: C.rocks.add_crack(x, z, r * 0.7, 0.0)
 	C.cam_shake_at(0.18 + 0.04 * r, x, z)
