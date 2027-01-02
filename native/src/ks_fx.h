@@ -27,6 +27,11 @@ class KsFx : public RefCounted {
 	void smoke(double x, double y, double z, int n, double size, const KsCol &c, double a, double life, double rise);
 	void glow(double x, double y, double z, double size, const KsCol &c, double life, bool lit);
 	void ring(double x, double y, double z, double r, const KsCol &c, double life);
+	struct Pt { double x, y, z; };
+	struct Fade { const double *S = nullptr; double fade = 0, fin = 0; };   // a beam's: where its points lie along it, 0..1
+	std::vector<Pt> jg, jq;   // jag's channel, kept between calls
+	void jag(const Pt &a, const Pt &b, int depth, double rough);   // FX._jag, into jg
+	void strip(int id, const Pt *p, int m, double width, const KsCol &c, double life, int taper, double jitter, double tip, double mouth, double delay, const Fade *bm);
 
 protected:
 	static void _bind_methods();
@@ -57,6 +62,10 @@ public:
 			double grav, double drag, double stretch, double rot, double rot_v, double fade_in, double vr);
 	void seg(int id, double ax, double ay, double az, double bx, double by, double bz, double w0, double w1, const Array &col, double life,
 			double k0, double k1, double jitter, double seed, int j, double flags, double delay);
+	void line(int id, const Array &pts, double width, const Array &col, double life, int taper, double jitter, double tip, double mouth, double delay);   // FxRibbons.add
+	void bolt(double ax, double ay, double az, double bx, double by, double bz, const Array &col, double width, double life, int forks);   // FX.bolt
+	void boltc(double ax, double ay, double az, double bx, double by, double bz, const KsCol &c, double width, double life, int forks);
+	void beam(double ax, double ay, double az, double bx, double by, double bz, double width, const Array &col, double life, double fade, double fin, double tip);   // FX.beam
 	void imm_start() { imm_n = 0; }
 	int imm_count() const { return imm_n; }
 	void imm_add(double x, double y, double z, double size, const Array &col, double a);

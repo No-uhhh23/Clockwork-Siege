@@ -162,15 +162,15 @@ func _sp() -> int: return 1 if state == "title" or (Captain.rescue != null and C
 func _hz(sp: int) -> float:
 	var hz := float(Nb.do("Perf", "sim_hz", [float(sp)], 60.0))
 	return minf(hz, _long_hz(sp)) if _pace_long else hz
-func _long_hz(sp: int) -> float: return PACE_HZ if sp == 1 else PACE_HZ_FAST
+func _long_hz(sp: int) -> float: return PACE_HZ_LAST if sp == 1 and _pace_last else PACE_HZ if sp == 1 and not _pace_slow else PACE_HZ_FAST
 
 var _sp_was := 1
 func _apply_speed() -> void:
 	var sp := _sp(); _sp_was = sp
 	var hz := _hz(sp)
 	_sim_rate = hz
-	var n := clampi(roundi(hz * sp), 20, 240)
-	Engine.time_scale = float(sp) * n / (hz * sp) if hz * sp >= 20.0 else float(sp)   # (n is hz * sp but for rounding: a step is always the same game time)
+	var n := clampi(roundi(hz * sp), 15, 240)
+	Engine.time_scale = float(sp) * n / (hz * sp) if hz * sp >= 15.0 else float(sp)   # (n is hz * sp but for rounding: a step is always the same game time)
 	Engine.physics_ticks_per_second = n
 	# Steps one frame may run to catch up (_pace_look): what this frame rate needs, and one more
 	Engine.max_physics_steps_per_frame = mini(ceili(hz * sp / 20.0) + 1, _pace_cap)
@@ -187,8 +187,18 @@ const PACE_EVERY := 0.2        # real seconds between looks
 const PACE_TIGHT := 10.5       # that budget when frames keep coming late although the average fits (kills come in bursts): see _pc_strain
 var pace_on := DisplayServer.get_name() != "headless"   # sims and tests run at the full rate
 const PACE_HZ := 30.0          # steps a game second when they are long
+## x1 with long steps: the share of real time its steps may take. A frame must run the steps of its own length, so it lasts rest / (1 - share): at 0.5 twice the
+## rest, at 0.9 ten times, past 1 it never ends (Twin Roads, waves 79 to 88: 175 ms a frame). Above PACE_SHARE the steps go to 20 a second; back to 30
+## once those would take PACE_BACK at most
+const PACE_SHARE := 0.45
+const PACE_BACK := 0.3
+## the last way out at x1, only in the heaviest seconds of a late castle: where 20 steps would fill this much of the clock any single hitch starts that slide
+const PACE_LAST := 0.55
+const PACE_HZ_LAST := 15.0
 const PACE_HZ_FAST := 20.0     # ... and at x2 / x3 (25 otherwise): when even the frames of PACE_FLOOR can't hold them all, and at x3 in a crowd (PACE_EVEN)
 var _pace_long := false        # long steps now
+var _pace_slow := false        # the longer ones at x1
+var _pace_last := false        # the longest
 var _pace_cap := 64            # steps one frame may run
 var _pace_t := 0.0
 var _pc_sim := 0.0             # ms in steps, ms in frames outside them, steps and frames since the last look
@@ -198,6 +208,7 @@ var _pc_frames := 0
 var _pc_t0 := -1
 var _pc_us := 0                # usec of steps in this frame, and how many
 var _pc_n := 0
+var frame_steps := 0           # the last frame's (the speed log)
 var _pc_c := 0.0               # smoothed ms a step / ms a frame outside the steps
 var _pc_r := 0.0
 var _pc_late := 0              # frames since the last look that took longer than a 60 Hz frame has
@@ -216,6 +227,7 @@ func _pace_end() -> void:
 		_pc_rest += minf(rest, 2.0 * _pc_r + 1.0) if _pc_r > 0.0 else minf(rest, 8.0)
 		_pc_steps += _pc_n; _pc_frames += 1
 		if sim + rest > 16.0: _pc_late += 1
+	frame_steps = _pc_n
 	_pc_t0 = -1; _pc_us = 0; _pc_n = 0
 
 func _pace_clear() -> void:
@@ -227,7 +239,7 @@ func _pace_look(real_dt: float) -> void:
 	if _pace_t < PACE_EVERY: return
 	if not pace_on or not _running() or _pc_steps == 0 or _pc_frames == 0:
 		_pace_clear()
-		if (_pace_long or _pace_cap != 64) and (not pace_on or not _running()): _pace_long = false; _pace_cap = 64; _pc_c = 0.0; _pc_strain = 0.0; _apply_speed()
+		if (_pace_long or _pace_cap != 64) and (not pace_on or not _running()): _pace_long = false; _pace_slow = false; _pace_last = false; _pace_cap = 64; _pc_c = 0.0; _pc_strain = 0.0; _apply_speed()
 		return
 	var c := _pc_sim / _pc_steps; var r := maxf(0.0, _pc_rest / _pc_frames)
 	_pc_strain = clampf(_pc_strain + (0.34 if _pc_late > 1 else 0.1 if _pc_late == 1 else -0.01), 0.0, 1.0)
@@ -244,6 +256,9 @@ func _pace_look(real_dt: float) -> void:
 	var long := fit < need * back if sp == 1 else most * 1000.0 / maxf(16.7, _pc_r + most * _pc_c) < need * 60.0 * back
 	# x3 takes 75 steps a second: one frame in four holds two. Where those no longer fit the screen's 16.7 ms, 60 a second are one in each
 	if sp > 2 and not long: long = (_pc_r + 2.0 * _pc_c) * back > PACE_EVEN
+	var slow := sp == 1 and long and _pc_c * PACE_HZ / 1000.0 > (PACE_BACK if _pace_slow else PACE_SHARE)
+	var last := slow and _pc_c * PACE_HZ_FAST / 1000.0 > (PACE_LAST * 0.7 if _pace_last else PACE_LAST)
+	var was := [_pace_slow, _pace_last]; _pace_slow = slow; _pace_last = last
 	# steps in one frame: what this frame rate needs to keep real time, one more for a late frame, and as many as fit. A single hitch
 	# beyond that is not caught up (piling its steps onto the next frame would make that one late too); a low frame rate always is
 	var hz := minf(_sim_rate, _long_hz(sp)) if long else _sim_rate
@@ -251,7 +266,7 @@ func _pace_look(real_dt: float) -> void:
 	# at x2 / x3 a frame never runs more steps than fit in PACE_FLOOR: past that every late frame would owe the next one more, down to a slide
 	# show. Only there, in the very biggest crowds, x3 eases off. x1 always gets its steps
 	if sp > 1: cap = mini(cap, most)
-	if long == _pace_long and cap == _pace_cap: return
+	if long == _pace_long and was == [slow, last] and cap == _pace_cap: return
 	_pace_long = long; _pace_cap = cap
 	_apply_speed()
 

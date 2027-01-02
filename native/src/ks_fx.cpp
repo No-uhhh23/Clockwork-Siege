@@ -32,6 +32,9 @@ void KsFx::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("clear", "id"), &KsFx::clear);
 	ClassDB::bind_method(D_METHOD("add", "id", "x", "y", "z", "vx", "vy", "vz", "life", "s0", "s1", "col", "a", "col2", "grav", "drag", "stretch", "rot", "rot_v", "fade_in", "vr"), &KsFx::add);
 	ClassDB::bind_method(D_METHOD("seg", "id", "ax", "ay", "az", "bx", "by", "bz", "w0", "w1", "col", "life", "k0", "k1", "jitter", "seed", "j", "flags", "delay"), &KsFx::seg);
+	ClassDB::bind_method(D_METHOD("line", "id", "pts", "width", "col", "life", "taper", "jitter", "tip", "mouth", "delay"), &KsFx::line);
+	ClassDB::bind_method(D_METHOD("bolt", "ax", "ay", "az", "bx", "by", "bz", "col", "width", "life", "forks"), &KsFx::bolt);
+	ClassDB::bind_method(D_METHOD("beam", "ax", "ay", "az", "bx", "by", "bz", "width", "col", "life", "fade", "fin", "tip"), &KsFx::beam);
 	ClassDB::bind_method(D_METHOD("imm_start"), &KsFx::imm_start);
 	ClassDB::bind_method(D_METHOD("imm_count"), &KsFx::imm_count);
 	ClassDB::bind_method(D_METHOD("imm_add", "x", "y", "z", "size", "col", "a"), &KsFx::imm_add);
@@ -113,6 +116,103 @@ void KsFx::sega(int id, double ax, double ay, double az, double bx, double by, d
 void KsFx::seg(int id, double ax, double ay, double az, double bx, double by, double bz, double w0, double w1, const Array &col, double life,
 		double k0, double k1, double jitter, double seed, int j, double flags, double delay) {
 	sega(id, ax, ay, az, bx, by, bz, w0, w1, col3(col), life, k0, k1, jitter, seed, j, flags, delay);
+}
+
+// FxRibbons.beam_w / beam_b
+static double beam_w(double s, double fade, double fin) {
+	return (fin > 0 && s < fin ? 0.3 + 0.7 * s / fin : 1.0) * (fade > 0 && s > 1.0 - fade ? std::pow(std::max(0.0, (1.0 - s) / fade), 0.6) : 1.0);
+}
+static double beam_b(double s, double fade, double fin) {
+	return (fin > 0 && s < fin ? 0.12 + 0.88 * s / fin : 1.0) * (fade > 0 && s > 1.0 - fade ? std::pow(std::max(0.0, (1.0 - s) / fade), 1.4) : 1.0);
+}
+
+// FxRibbons.add
+void KsFx::strip(int id, const Pt *p, int m, double width, const KsCol &c, double life, int taper, double jitter, double tip, double mouth, double delay, const Fade *bm) {
+	if (m < 2) return;
+	const double seed = double(UtilityFunctions::randi() % 1000);
+	auto len = [&](int j) { return double(v3(p[j + 1].x - p[j].x, p[j + 1].y - p[j].y, p[j + 1].z - p[j].z).length()); };
+	double run = 0, whole = 0, gone = 0;
+	if (tip > 0 && jitter <= 0) {
+		for (int j = 0; j < m - 1; j++) whole += len(j);
+		gone = std::max(0.0, tip - 1.0) * whole;
+	}
+	for (int j = 0; j < m - 1; j++) {
+		const Pt &a = p[j], &b = p[j + 1];
+		double f0 = 1, f1 = 1, k0 = 1, k1 = 1, fl = 0;
+		if (bm) {
+			f0 = beam_w(bm->S[j], bm->fade, bm->fin); f1 = beam_w(bm->S[j + 1], bm->fade, bm->fin);
+			k0 = beam_b(bm->S[j], bm->fade, bm->fin); k1 = beam_b(bm->S[j + 1], bm->fade, bm->fin);
+		} else if (taper == 2) {
+			f0 = 0.08 + 0.92 * std::pow(std::sin((TAU_ * 0.5) * j / (m - 1)), 0.75); f1 = 0.08 + 0.92 * std::pow(std::max(0.0, std::sin((TAU_ * 0.5) * (j + 1) / (m - 1))), 0.75);
+		} else if (taper) { f0 = 1.0 - double(j) / m * 0.6; f1 = 1.0 - double(j + 1) / m * 0.6; }
+		if (jitter > 0) {
+			if (j > 0) fl += 1;
+			if (j + 1 < m - 1) fl += 2;
+			if (mouth > 0 && run < mouth) {
+				const double g0 = run / mouth; run += len(j); const double g1 = std::min(1.0, run / mouth);
+				f0 *= g0; f1 *= g1; k0 *= std::sqrt(g0); k1 *= std::sqrt(g1);
+			}
+		} else if (whole > 0) {
+			sega(id, a.x, a.y, a.z, b.x, b.y, b.z, width * f0, width * f1, c, life, k0, k1, 0, run - gone, j, whole, delay);
+			run += len(j); continue;
+		}
+		sega(id, a.x, a.y, a.z, b.x, b.y, b.z, width * f0, width * f1, c, life, k0, k1, jitter, seed, j, fl, delay);
+	}
+}
+void KsFx::line(int id, const Array &pts, double width, const Array &col, double life, int taper, double jitter, double tip, double mouth, double delay) {
+	const int m = int(pts.size() / 3);
+	std::vector<Pt> q(m);
+	for (int i = 0; i < m; i++) q[i] = { double(pts[i * 3]), double(pts[i * 3 + 1]), double(pts[i * 3 + 2]) };
+	strip(id, q.data(), m, width, col3(col), life, taper, jitter, tip, mouth, delay, nullptr);
+}
+
+// FX._jag
+void KsFx::jag(const Pt &a0, const Pt &b0, int depth, double rough) {
+	jg.clear(); jg.push_back(a0); jg.push_back(b0);
+	for (int q = 0; q < depth; q++) {
+		jq.clear(); jq.push_back(jg[0]);
+		for (size_t i = 0; i + 1 < jg.size(); i++) {
+			const Vector3 a = v3(jg[i].x, jg[i].y, jg[i].z), b = v3(jg[i + 1].x, jg[i + 1].y, jg[i + 1].z);
+			const double amp = double((b - a).length()) * rough * (1.5 + 0.8 * q), t = rnd(), x = rnd(), y = rnd(), z = rnd();
+			const Vector3 m = a.lerp(b, real_t(0.36 + t * 0.28)) + v3(x - 0.5, (y - 0.5) * 0.6, z - 0.5) * real_t(amp);
+			jq.push_back({ double(m.x), double(m.y), double(m.z) }); jq.push_back({ double(b.x), double(b.y), double(b.z) });
+		}
+		jg.swap(jq);
+	}
+}
+
+// FX.bolt: a surge with storm towers draws three thousand a second
+void KsFx::bolt(double ax, double ay, double az, double bx, double by, double bz, const Array &col, double width, double life, int forks) { boltc(ax, ay, az, bx, by, bz, col3(col), width, life, forks); }
+void KsFx::boltc(double ax, double ay, double az, double bx, double by, double bz, const KsCol &c, double width, double life, int forks) {
+	const double d = double(v3(bx - ax, by - ay, bz - az).length()), dd = std::max(d, 1e-6);
+	jag({ ax, ay, az }, { bx, by, bz }, d < 5 ? 3 : (d < 22 || k < 0.7) ? 4 : 5, 0.13);
+	const int n = int(jg.size()) - 1;
+	strip(RIB, jg.data(), n + 1, width * 0.5, { c.r * 1.3, c.g * 1.3, c.b * 1.3 }, life, 0, std::min(0.12, d * 0.008), 0, std::min(3.0, d * 0.25), 0, nullptr);
+	lightc(bx, by, bz, 4 + std::min(6.0, d * 0.2), c, life, 0.9); lightc(ax, ay, az, 2.5, c, life, 0.6);
+	if (forks <= 0) return;
+	const std::vector<Pt> P0 = jg;
+	for (int f = 0; f < forks; f++) {
+		const Pt s = P0[1 + UtilityFunctions::randi() % std::max(1, n * 3 / 4)];
+		const double fl = d * (0.15 + rnd() * 0.25), r0 = rnd(), r1 = rnd(), r2 = rnd();
+		jag(s, { s.x + ((bx - ax) / dd + (r0 - 0.5) * 1.6) * fl * 0.7, s.y + (r1 - 0.6) * fl * 0.8, s.z + ((bz - az) / dd + (r2 - 0.5) * 1.6) * fl * 0.7 }, 3, 0.16);
+		strip(RIB, jg.data(), int(jg.size()), width * 0.3, c, life * 0.85, 1, std::min(0.1, fl * 0.012), 0, 0, 0, nullptr);
+	}
+}
+
+// FX.beam
+void KsFx::beam(double ax, double ay, double az, double bx, double by, double bz, double width, const Array &col, double life, double fade, double fin, double tip) {
+	double S[8]; int m = 0;
+	S[m++] = 0;
+	if (!(fade > 0) && !(fin > 0)) S[m++] = 1;
+	else {
+		if (fin > 0) { S[m++] = fin * 0.5; S[m++] = fin; }
+		if (fade > 0) { const double s0 = std::max(fin, 1.0 - fade); for (int i = 0; i < 5; i++) S[m++] = s0 + (1.0 - s0) * i / 4.0; }
+		else S[m++] = 1;
+	}
+	Pt p[8];
+	for (int i = 0; i < m; i++) p[i] = { ax + (bx - ax) * S[i], ay + (by - ay) * S[i], az + (bz - az) * S[i] };
+	const Fade F = { S, fade, fin };
+	strip(RIB, p, m, width, col3(col), life, 0, 0, tip, 0, 0, fade > 0 || fin > 0 ? &F : nullptr);
 }
 
 // FX.imm_add + FxPool.imm_put

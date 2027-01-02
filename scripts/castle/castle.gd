@@ -1547,27 +1547,36 @@ func asc_update(dt: float) -> void:
 		var mo := 2.9 if long else 1.65
 		var shot := 0
 		var tries := 0
+		# where every gun of it stands and looks, once a step: a shot asks up to 24 times round the whole battery
+		var guns: Array = []; var pose := PackedVector4Array(); var gone := PackedFloat32Array()
+		if bat.acc >= 1.0:
+			for g in asc_guns:
+				if g.row == 2 or not asc_live(g): continue
+				var ca := cos(g.a); var sa := sin(g.a); var gr: float = g.R + mo * k
+				guns.append(g); pose.append(Vector4(ca * gr, sa * gr, ca, sa)); gone.append(minf(2.0, now - float(g.get("last_t", -9.0))))
+		var cone := float(WALL_GUN.cone)
 		while bat.acc >= 1.0 and shot < 8 and tries < 24:
 			tries += 1
 			var t: Foe = bat.tg[randi() % bat.tg.size()]
 			if not t or not t.alive: continue
 			var best: Variant = null
+			var bi := -1
 			var bd := 1e9
-			for g in asc_guns:
-				if g.row == 2 or not asc_live(g): continue
-				var gr: float = g.R + mo * k
-				var gx := cos(g.a) * gr
-				var gz := sin(g.a) * gr
-				var dx := t.x - gx
-				var dz := t.z - gz
-				var al := dx * cos(g.a) + dz * sin(g.a)
+			var tx := t.x
+			var tz := t.z
+			var rad := float(t.def.get("rad", 1)) * t.scale
+			for i in guns.size():
+				var q := pose[i]
+				var dx := tx - q.x
+				var dz := tz - q.y
+				var al := dx * q.z + dz * q.w
 				if al < 2.0: continue
-				var pp := absf(-dx * sin(g.a) + dz * cos(g.a))
-				var rad := float(t.def.get("rad", 1)) * t.scale
-				if atan2(maxf(0.0, pp - rad), al) > float(WALL_GUN.cone): continue
-				var s := pp / al - minf(2.0, now - float(g.get("last_t", -9.0)))
-				if s < bd:
-					bd = s; best = g
+				var pp := absf(dz * q.z - dx * q.w)
+				var s := pp / al - gone[i]
+				if s >= bd or atan2(maxf(0.0, pp - rad), al) > cone: continue
+				bd = s; bi = i
+			if bi >= 0:
+				best = guns[bi]; gone[bi] = 0.0
 			if best == null: continue
 			bat.acc -= 1.0; shot += 1
 			best.last_t = now

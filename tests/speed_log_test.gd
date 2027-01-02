@@ -29,9 +29,11 @@ func _init() -> void:
 	ok(d.jolts.is_empty(), "no long frame, no jolt")
 	for i in 200: now += 16600; L.add(5.0, 16.6, 100, now)
 	root.get_node("Bus").emit("towerUpgraded"); root.get_node("KsData").late.append("units/acap_test"); now += 160000; L.add(120.0, 160.0, 100, now)
-	for i in 9: now += 50000; L.add(5.0, 50.0, 100, now)
+	for i in 9: now += 1500000; L.add(5.0, 50.0 + i, 100, now)   # nine more, each worse than the one before, but none like the first
+	for i in 100: now += 16600; L.add(5.0, 16.6, 100, now)
+	for i in 5: now += 50000; L.add(40.0 + i, 50.0, 100, now)    # a bad quarter of a second: one jolt, its worst frame
 	L.close(); r = rows(P); var J: Array = r[1].jolts; print("JOLT ", J[0])
-	ok(r.size() == 2 and J.size() == L.JOLTS and J[0].work == 120.0 and absf(J[0].at - 3.5) < 0.11 and J[0].after.has("towerUpgraded") and J[0].read == ["units/acap_test"] and J[1].read.is_empty(), "a long frame says what came before it")
+	ok(r.size() == 2 and J.size() == L.JOLTS and J[0].work == 120.0 and absf(J[0].at - 3.5) < 0.11 and J[0].after.has("towerUpgraded") and J[0].read == ["units/acap_test"] and J[1].read.is_empty() and J[1].gap == 55.0 and J[5].work == 44.0 and J[4].gap == 58.0, "the worst long frames stay; each says what came before it")
 	DirAccess.remove_absolute(P); L._write(JSON.stringify(d))
 	for i in 50: L.add(5.0, 16.6, 100, now)
 	L.close(); ok(rows(P).size() == 1, "a short stretch is dropped")

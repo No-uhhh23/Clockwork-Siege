@@ -353,6 +353,7 @@ func _path_out() -> Variant:
 	return _po
 
 func update(dt: float) -> void:
+	_rounds = 0
 	sim_t += dt; _dt = dt
 	_chain_step(); _hop_step(dt)
 	if _gusts.size(): _gust_step()
@@ -1143,6 +1144,7 @@ func end_blast(p: Object) -> void:
 ## one step were 5 ms of a frame. KsU.spread off: all at once.)
 const HOP_T := 0.03
 var _hops: Array[Dictionary] = []
+var native_hops := true
 func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: float, dtype: String, st: Dictionary, fx: Dictionary, no_first_fx := false) -> void:
 	if e0 == null or n < 1: return
 	var from_tower: Variant = src is Object and "muzzle_x" in src
@@ -1151,7 +1153,8 @@ func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: flo
 	var crackle: bool = from_tower and not no_first_fx and src.get("model") != null
 	var big: bool = crackle and (bool(src.get("possessed")) or KsU.f(src, &"over_t") > 0)
 	if crackle: KsU.fx(&"crackle", [px, py, pz, [1.6, 2.6, 4.2], 7 if big else 4, 2.8 if big else 1.8, 0.16 if big else 0.1])
-	var q := {"src": src, "k": 0, "n": n, "d": dmg, "r": r, "fall": falloff, "dtype": dtype, "st": st, "fx": fx, "plain": no_first_fx, "tower": from_tower, "big": big, "hit": {}, "x": px, "y": py, "z": pz, "t": HOP_T}
+	var q := {"src": src, "k": 0, "n": n, "d": dmg, "r": r, "fall": falloff, "dtype": dtype, "st": st, "fx": fx, "plain": no_first_fx, "tower": from_tower, "big": big, "hit": {}, "x": px, "y": py, "z": pz, "t": HOP_T, "gp": _gp(src, 1.0)}
+	q.fast = native_hops and KsU.spread and st.is_empty() and from_tower and not bool(src.get("possessed")) and not big and KsNet.co == null and dtype != "fire" and _shots_nat() != null   # (its leaps are KsShots.leap's)
 	_hop(q, e0)
 	if KsU.spread:
 		if n > 1: _hops.append(q)
@@ -1160,6 +1163,15 @@ func chain(src: Variant, e0: Variant, n: int, dmg: float, r: float, falloff: flo
 
 ## the arc's next foe, from where it stands; none in reach: it ends
 func _hop_on(q: Dictionary) -> bool:
+	if q.fast:
+		var did: int = _shots_nat().leap(q)
+		if did == 0: return false
+		if did == 1:
+			var F := KsU.node("FX")
+			if F and (F.budget >= 0.8 or F.pri):   # (without: neither would be drawn)
+				if F.spend(0.8): KsU.gnd(&"zap", [q.x + (randf() - 0.5), q.z + (randf() - 0.5), 0.9, q.gp])
+				KsHitFx.foe("zap", q.x, q.y, q.z, 0, 0, q.gp, false, false)
+			return true
 	var nx := nearest_n(q.x, q.z, q.r, 1, q.hit, true)
 	if nx.is_empty(): return false
 	_hop(q, nx[0]); return true
@@ -1181,12 +1193,12 @@ func _hop(q: Dictionary, cur: Variant) -> void:
 		var a := [q.x, q.y, q.z, cur.x, cy, cur.z]; var delay: float = 0.06 if k == 0 and big else 0.0 if KsU.spread else k * HOP_T
 		if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
 		else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.11, 0.16 if k == 0 else 0.18, 2 if k == 0 else 1])
-		if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
+		if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, q.gp])   # batch 47
 		if KsNet.co and src is CapSrc: KsNet.co.show(KsShow.HOP, [a[0], a[1], a[2], a[3], a[4], a[5]])
 	else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
 	var x: float = cur.x; var z: float = cur.z
 	damage(cur, q.d, dtype, src, {})
-	KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, _gp(src, 1.0), q.tower and k < 3 and bool(src.get("possessed")), k == 0)
+	KsHitFx.foe("zap", cur.x, cy, cur.z, 0, 0, q.gp, q.tower and k < 3 and bool(src.get("possessed")), k == 0)
 	if st.size(): apply_effects(cur, src, st, q.fx, dtype)
 	if st.get("stunAll"): stun(cur, st.stunAll)
 	q.x = x; q.y = cy; q.z = z; q.d *= q.fall
@@ -1200,20 +1212,36 @@ func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L:
 	var hits: Array = ns.ray_hits(ax, ay, az, dx, dz, L, w, slope, bigs) if ns != null and native_rays else []   # (its copy: _ray_hits)
 	if hits.is_empty(): hits = _ray_hits(ax, ay, az, dx, dz, L, w, slope)
 	L = hits.pop_front()
+	var gp := _gp(src, 1.0); var plain: bool = st is Dictionary and st.size() == 1 and st.has("shred") and not (fx is Dictionary and fx.size())   # (nothing to lay on him)
 	var out: Array = []; var tick := dtype == "fire" and not (st is Dictionary)   # a beam tower's line burns every step: Tower.update_beam lands that one
+	# in C++ (KsShots.blows) when the round only hurts: all the blows, then the looks of the first few, and of the rest while the effects' budget lasts
+	if ns != null and plain and native_rays and dmg > 0 and not tick and dtype != "melee" and KsNet.co == null and src is Tower and not src.possessed:
+		var at := PackedVector3Array(); var F := KsU.node("FX"); var c: Array = colr if colr is Array else [3, 2.6, 1.6]; var zap: bool = colr is Array and colr[2] > colr[0] * 1.2
+		for e in hits: at.append(Vector3(e.x, e.y + KsU.center(e), e.z))
+		ns.blows(hits, dmg, dtype, src, st.shred); _rounds += 1
+		var crowded: bool = _rounds > 2 or F == null or F.budget < 450.0   # (a lone railgun's round flashes on every foe it strikes)
+		for i in at.size():
+			if i >= LOOKS and (F == null or F.budget < 4.0 or crowded and F._born >= F.BIRTHS): break
+			var v := at[i]
+			KsU.fx(&"glow", [v.x, v.y, v.z, 1, c, 0.12])
+			KsHitFx.foe("zap" if zap else "ray", v.x, v.y, v.z, -dx, -dz, gp, false, i == 0)
+		out = hits; hits = []
 	for e in hits:
 		if dmg > 0: damage(e, dmg, dtype, src, {"shred": st.get("shred", 0) if st is Dictionary else 0})
-		if st is Dictionary and st.size(): apply_effects(e, src, st, fx if fx is Dictionary else {}, dtype)
+		if st is Dictionary and st.size() and not plain: apply_effects(e, src, st, fx if fx is Dictionary else {}, dtype)
 		KsU.fx(&"glow", [e.x, e.y + KsU.center(e), e.z, 1, colr if colr is Array else [3, 2.6, 1.6], 0.12])
 		if dmg > 0 and dtype != "melee" and not tick:
 			var vio: bool = colr is Array and colr[2] > colr[0] * 1.2   # a blue or violet ray strikes like lightning
-			KsHitFx.foe("zap" if vio else "ray", e.x, e.y + KsU.center(e), e.z, -dx, -dz, _gp(src, 1.0), out.size() < 3 and src is Object and bool(src.get("possessed")), out.is_empty())
+			KsHitFx.foe("zap" if vio else "ray", e.x, e.y + KsU.center(e), e.z, -dx, -dz, gp, out.size() < 3 and src is Object and bool(src.get("possessed")), out.is_empty())
 		out.append(e)
 	if not aim.get("no_fx", false): _ray_fx(src, ax, ay, az, dx, dz, L, slope, colr if colr is Array else [3.2, 2.8, 1.8], aim, tick or dtype == "melee")
 	return out
 
 ## how far a ray gets before the ground, then the foes it goes through, nearest first (KsShots.ray_hits is this in C++)
 var native_rays := true
+const LOOKS := 4   # foes along a troop's ray who flash however many rounds fly (while the effects' budget lasts, as ever)
+const MANY := 12   # past so many in one step a round draws its bright core alone, no halo and no mark where it ends
+var _rounds := 0   # such rounds since the last step
 func _ray_hits(ax: float, ay: float, az: float, dx: float, dz: float, L: float, w: float, slope: float) -> Array:
 	var k := 1.0
 	while k <= L:
@@ -1255,9 +1283,9 @@ func _ray_fx(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float
 		KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, k * 0.6, cm.call(0.6), 0.34 * lk])
 	else:
 		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.18, c, 0.14, fade, fin, 1.0])
-		KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin, 1.0])
+		if _rounds <= MANY: KsU.fx(&"beam", [ax, ay, az, ex, ey, ez, 0.3, cm.call(0.3), 0.3 if aim.get("rings") else 0.18, fade, fin, 1.0])
 		if float(aim.get("rings", 0)) > 0: KsU.fx(&"ring_train", [ax, ay, az, ex, ey, ez, float(aim.rings), cm.call(0.8), 0.3])
-	if not air:
+	if not air and _rounds <= MANY:
 		KsU.fx(&"light", [ex, ey + 0.4, ez, 4, c, 0.15]); KsU.fx(&"sparks", [ex, ey + 0.2, ez, 5, 4, c, 0.3, 0.06])
 		var soft: bool = not (src is Object and src.get("form") and src.get("st") is Dictionary and src.st.get("kind") == "ray")
 		KsU.gnd(&"ray", [src, ex, ez, dx, dz, c, _gp(src, 1.2), {"soft": soft, "quiet": quiet}])

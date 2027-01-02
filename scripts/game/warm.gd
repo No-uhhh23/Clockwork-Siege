@@ -295,6 +295,17 @@ func captain() -> void:
 	var n: int = Captain.arms.stage_idx(k) + 1
 	if Captain.arms.paths().has(k) and n < Captain.arms.paths()[k].stages.size():
 		model("weapons", ("evo%d" % n if k == "blade" else k + str(n)) if Captain.arms.is_melee(k) else "r_%s_%d" % [k, n])
+	for o: String in Arms.ORDER: if Arms.has(o): _arm(o)   # every line he owns: he may take up any of them in mid-battle (Dragon Launchers: 125 ms)
+	want(KsU.mpath("res://assets/models/fpv/thr_%s.glb" % str(Arms.S().thr)), func(ps): _arms.append(ps))
+
+## a line's weapon as it is now: on his body, in his hands, and its moving parts
+var _arms := []   # those scenes, kept
+func _arm(k: String) -> void:
+	var A: CapArms = Captain.arms
+	model("weapons", A.weapon_id(k))
+	if A.is_melee(k): return
+	var f := CapFPV.key_for(k, A.stage_idx(k))
+	for p in ["fpv/w_" + f, "tpa/" + f]: want(KsU.mpath("res://assets/models/%s.glb" % p), func(ps): _arms.append(ps))
 
 ## the next wave's foes and engines, at the start of the break before it
 func wave(wd: Variant) -> void:

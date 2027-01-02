@@ -470,6 +470,7 @@ func ground_arc(pts: Array, col: Array, life := 0.09, width := 0.016, branch := 
 ## batch 45: fade > 0 = the end narrows to a point and dims away; fin > 0 = the first share swells in from the muzzle
 func beam(ax: float, ay: float, az: float, bx: float, by: float, bz: float, width: float, col: Variant, life := 0.03, fade := 0.0, fin := 0.0, tip := 0.0) -> void:   # tip: the end it is shot from closes to a point (FxRibbons.add)
 	var c := _c3(col)
+	if _nf: _nf.beam(ax, ay, az, bx, by, bz, width, c, life, fade, fin, tip); return
 	if not (fade > 0) and not (fin > 0): rib.add([ax, ay, az, bx, by, bz], width, c, life, false, 0, null, null, tip); return
 	var S: Array = [0.0]
 	if fin > 0: S.append_array([fin * 0.5, fin])
@@ -548,6 +549,7 @@ func _jag(P: Array, depth: int, rough: float) -> Array:
 func bolt(ax: float, ay: float, az: float, bx: float, by: float, bz: float, col: Variant = [1.6, 2.4, 4.0], width: Variant = 0.12, life := 0.16, forks := 2) -> void:
 	if not (col is Array) and width is Array: var t = col; col = width; width = t   # (width, col) as the Combat / Towers ports pass them
 	var c := _c3(col); var wd := float(width)
+	if _nf: _nf.bolt(ax, ay, az, bx, by, bz, c, wd, life, forks); return
 	var d := Vector3(bx - ax, by - ay, bz - az).length()
 	var dd := maxf(d, 1e-6)
 	var pts := _jag([ax, ay, az, bx, by, bz], 3 if d < 5 else 4 if d < 22 or k < 0.7 else 5, 0.13)
