@@ -1015,6 +1015,8 @@ Autoloads `Bosses` (scripts/bosses/bosses.gd), `Spill` (spill.gd), `HeartBoss` (
   like Enemies: dist, fx bits with the boss flag 1024 and own-glow 2048, hide) + part pivots from the GLB, placed from the sidecar
   (the GLB pivots carry no translation; the parts' vertices are local to the pivot). Joints (kagebo forearms, gasha fore/jaw,
   ozaru rock) are reparented at spawn. (Ordinary foes blown up to titans are gone since Jan 1, 2027: see "Titans' entrances".)
+- **Their storm sky** (Jan 2, 2027; Noah: "the sky for bosses looks pixely"): `titan_dread.gdshader` had its own noise with a sin() hash, blended between cells, and his card broke it into hard rectangles (see "shader noise": same
+  fault as the ground once; the cloud never shows it, but working out the next cell's corner with +1e-5 recreates it exactly). The storm is now `cloud_deck.png` in two layers, fixed in the world, lit from beyond the ridge. Never blend a sin hash between cells.
 - **Telegraphs**: every V6.2 FX.ring goes through `Bosses._ring()`: FX.ring if an FX autoload has it, else BossMarks (flat
   additive rings, ~free). FX calls use V6.2 names/arg order (`sparks, glow, smoke, steam, explosion, beam, muzzle, fire, crackle,
   disc, chunks, light, dir_sparks`); line FX (`bolt, tracer, streak`) go through `_line()` in V6.2 order (col before width)
