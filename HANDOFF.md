@@ -2273,6 +2273,7 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
   (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
   relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- `glitch_hunt.gd`'s "captain held fast" counts only when no way out works: he first tries seven other directions, half a second each. At realm 9 (9.5, -47.3) an automaton (radius 1.25 m) pushed into the nook between two boulders; six of eight directions and the jump lead out, so it was no glitch.
 - `tests/play_input.gd -- --only=fight --realm=N`: a real fight through real keys and mouse (Enter, W, clicks, V, Space, R, Z), with pictures (`--shots=`). For many runs at
   once in the cloud add `--render-thread safe` (the rare text / picture crash shows often there otherwise).
 - A wrecked automaton is out until the next wave and keeps its wounds between rides (`Tower.auto_dead`, `auto_hp`; the port wrote to misspelt names, so it came back whole
