@@ -140,7 +140,7 @@
       if (face) {
         const x = Math.abs(p[0] - N[0]), y = p[1] - N[1], z = p[2] - N[2], g = (cx, cy, cz, s) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (s * s));
         [c, r] = H.faceTone(o, c0, x, y, z, q, q2);
-        const scalp = Math.max(ss(0.203, 0.222, y - 0.25 * Math.max(0, x - 0.045) + 0.28 * Math.min(0, z - 0.055)), ss(0.02, 0.0, z) * ss(0.105, 0.125, y) * (1 - ss(0.4, 0.8, g(0.08, 0.135, -0.01, 0.026)))); c = H.mix(c, hairC, 0.9 * scalp); if (scalp > 0.5) r = 0.6;
+        const scalp = Math.max(ss(0.203, 0.222, y - 0.25 * Math.max(0, x - 0.045) + 0.28 * Math.min(0, z - 0.055)), ss(0.02, 0.0, z) * ss(0.105, 0.125, y) * (1 - ss(0.4, 0.8, g(0.08, 0.135, -0.01, 0.026)))); const tm = lerp(0.018, 0.044, ss(0.110, 0.185, y)), side = ss(0.052, 0.058, x) * ss(tm + 0.006, tm - 0.004, z) * ss(0.100, 0.122, y) * (1 - ss(0.4, 0.8, g(0.08, 0.135, -0.01, 0.026))); c = H.mix(c, hairC, 0.9 * Math.max(scalp, side)); if (scalp > 0.5) r = 0.6;
       } else if (o.M > 0.25) { const x = Math.abs(p[0]), y = p[1] - o.y0, d = Math.hypot(x - (0.102 + 0.03 * o.M), y - 0.283); if (p[2] > 0.05 && d < 0.02) c = H.mix(c, H.hex('#7d3f2c'), 0.7 * ss(0.0135, 0.0095, d)); }
       else { const x = Math.abs(p[0]), y = p[1] - o.y0, d = Math.hypot(x - 0.078, y - 0.3); if (p[2] > 0.05 && d < 0.02) c = H.mix(c, H.hex('#8a4a35'), 0.65 * ss(0.011, 0.008, d)); }
       return [c, r, 0, 0, K.skin];
