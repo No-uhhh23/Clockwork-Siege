@@ -73,6 +73,10 @@ func _play(R: RandomNumberGenerator) -> void:
 			else: C.leave_tower(true)
 		return
 	if not C.ctl: C.take_control(); mute = t + 0.5
+	if try_n >= 0:
+		try_t += DT
+		if try_t > 0.5: try_t = 0.0; try_n += 1
+		C.cam_yaw = try_yaw + [1, -1, 2, -2, 3, -3, 4, 0][mini(try_n, 7)] * PI / 4.0; I.move = Vector2(0, 1); return
 	idea -= DT; tap -= DT
 	if idea <= 0.0:
 		idea = R.randf_range(1.5, 5.0); var r := R.randf()
@@ -107,11 +111,12 @@ func _play(R: RandomNumberGenerator) -> void:
 
 # ------------------------------------------------------------------------- the watch
 var act_t := 0.0; var act_was = null; var still_t := 0.0
+var try_n := -1; var try_t := 0.0; var try_at := Vector2.ZERO; var try_yaw := 0.0; var try_why := ""
 func _bad(v: float) -> bool: return is_nan(v) or is_inf(v) or absf(v) > 2000.0
 func _watch_cap(c0: Vector3, m0: String) -> void:
 	var at := Vector3(C.x, C.y, C.z); var where := "%s act %s at (%.1f, %.1f, %.1f)" % [C.mode, C.act.kind if C.act else "-", C.x, C.y, C.z]
 	if _bad(C.x) or _bad(C.y) or _bad(C.z): flag("captain lost", where); C.x = 0.0; C.z = 16.0; C.y = 0.0; return
-	if C.mode != "idle" or m0 != "idle" or t < mute: act_t = 0.0; still_t = 0.0; return
+	if C.mode != "idle" or m0 != "idle" or t < mute: act_t = 0.0; still_t = 0.0; try_n = -1; return
 	var step := Vector2(at.x - c0.x, at.z - c0.z).length()
 	var fast: float = 0.9 if C.act == null else 3.9 if C.act.kind == "iaiDash" else 3.0   # (a full iai covers 7.8 m in 0.11 s)
 	if step > fast: flag("captain jumps", "%.2f m in a step, %s from %s plan %s cmd %s" % [step, where, c0, plan, C.cmd != null])
@@ -122,7 +127,11 @@ func _watch_cap(c0: Vector3, m0: String) -> void:
 	act_was = C.act
 	if act_t > 6.0: flag("captain's move never ends", where); act_t = 0.0
 	still_t = still_t + DT if C.inp.move != Vector2.ZERO and step < 0.01 and C.act == null else 0.0
-	if still_t > 3.0: flag("captain held fast", where + " wants yaw %.2f plan %s ctl %s cmd %s mv (%.2f, %.2f) inp %s near %s solids %s pilot %s tower %s plot %s" % [C.cam_yaw, plan, C.ctl, C.cmd != null, C.mvx, C.mvz, C.inp.move, E.list.filter(func(e): return e.alive and Vector2(e.x - C.x, e.z - C.z).length() < 3.0).map(func(e): return "%s %.1f,%.1f" % [e.id, e.x - C.x, e.z - C.z]), W.solids.near(C.x, C.z).filter(func(o): return Vector2(o[0] - C.x, o[1] - C.z).length() < o[9] + 2.0).map(func(o): return "%.2f,%.2f r %.2f h %.1f" % [o[0] - C.x, o[1] - C.z, o[2], o[7]]), C.pilot != null, T.list.map(func(q): return snappedf(Vector2(q.x - C.x, q.z - C.z).length(), 0.1)).min(), W.plots.map(func(q): return snappedf(Vector2(q.x - C.x, q.z - C.z).length(), 0.1)).min()]); still_t = 0.0; idea = 0.0; plan = "wander"
+	# pushing into the nook between two boulders is no glitch as long as another way leads out: he tries the others first, half a second each
+	if still_t > 3.0 and try_n < 0: try_n = 0; try_t = 0.0; try_at = Vector2(at.x, at.z); try_yaw = C.cam_yaw; try_why = where + " wants yaw %.2f plan %s ctl %s cmd %s mv (%.2f, %.2f) inp %s near %s solids %s pilot %s tower %s plot %s" % [C.cam_yaw, plan, C.ctl, C.cmd != null, C.mvx, C.mvz, C.inp.move, E.list.filter(func(e): return e.alive and Vector2(e.x - C.x, e.z - C.z).length() < 3.0).map(func(e): return "%s %.1f,%.1f" % [e.id, e.x - C.x, e.z - C.z]), W.solids.near(C.x, C.z).filter(func(o): return Vector2(o[0] - C.x, o[1] - C.z).length() < o[9] + 2.0).map(func(o): return "%.2f,%.2f r %.2f h %.1f" % [o[0] - C.x, o[1] - C.z, o[2], o[7]]), C.pilot != null, T.list.map(func(q): return snappedf(Vector2(q.x - C.x, q.z - C.z).length(), 0.1)).min(), W.plots.map(func(q): return snappedf(Vector2(q.x - C.x, q.z - C.z).length(), 0.1)).min()]
+	elif try_n >= 0:
+		if Vector2(at.x, at.z).distance_to(try_at) > 1.2: print("  (t%.0f: he leaned on something; %d other ways tried until he was off: %s)" % [t, try_n, try_why]); try_n = -1
+		elif try_n > 7: flag("captain held fast", try_why); try_n = -1
 	for tw in T.list:
 		if C.cmd != tw and at.y < tw.y + 2.0 and Vector2(tw.x - at.x, tw.z - at.z).length() < 1.4: flag("captain inside a tower", where)
 	if not C.cap_in and Vector2(at.x, at.z).length() < Cs.wall_r() - 0.8 and at.y < 3.0: flag("captain inside the castle", where + " r %.2f wall %.2f was %s mode %s inside %s in_t %.2f holes %s ctl %s cmd %s pilot %s air %s plan %s" % [Vector2(at.x, at.z).length(), Cs.wall_r(), c0, m0, C._inside, C.sim_t - C._in_t, root.get_node("Walls").holes().map(func(g): return snappedf(g.a, 0.01)), C.ctl, C.cmd != null, C.pilot != null, C.air, plan])
