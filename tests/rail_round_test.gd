@@ -68,6 +68,7 @@ func _init() -> void:
 	E._native().grid_build(E.list); E._gnat = true; var p2 := round_("Siegebreaker .50", a, b); var i2 := 0
 	C.track_bigs() if C.has_method("track_bigs") else null
 	while p2.alive and i2 < 200: C.update(1.0 / 60); i2 += 1
+	for i in 12: C.update(1.0 / 60)   # the blows of the burst come over the next steps
 	for k in V: ok(not V[k].alive and V[k].has_meta("fr_rip"), "%s: dead %s, ripped apart %s" % [k, not V[k].alive, V[k].has_meta("fr_rip")])
 	ok(root.get_node("Frac").owed == 0 and F._rips.size() >= 3, "nobody lies waiting to break open; %d bodies' scrap to throw" % F._rips.size())
 	for i in 4: F.update(1.0 / 60)
