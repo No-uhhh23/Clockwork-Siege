@@ -1895,7 +1895,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   - `Tower._step_share`: a tower fires at most once a step, so at 20-25 steps a second a fast one lost up to a third of its shots. Each now hits harder by what it misses. That was so at x2 and x3 before, too: **late towers there now hit as hard as at x1.**
   - `Castle.asc_update` lays out where every gun stands once a step. `KsWarm._arm`: every weapon he owns is read before the battle.
   - Cloud, his own castle, old and new at once, x1, he fires the Dragon Launchers: wave 84 p95 31.5 -> 20.8, p99 68 -> 23, worst 108 -> 25 ms; wave 88 p99 60 -> 20, worst 95 -> 27 ms; the median gains 1 ms. His PC is not timed yet.
-  - Tests: `lines_native_test` (rows alike, under xvfb with `--rendering-driver opengl3`; arcs and dice headless), `step_power_test` (towers' power at 20 / 30 / 60 steps), `arms_ahead_test`. `smooth_play.gd --save=FILE` goes on with the battle kept in a save
+  - Tests: `lines_native_test` (rows alike, under xvfb with `--rendering-driver opengl3`; arcs, piercing rounds and dice headless), `step_power_test` (towers' power at 20 / 30 / 60 steps), `arms_ahead_test`. `smooth_play.gd --save=FILE` goes on with the battle kept in a save
     (personal saves stay out of the repo). The plain towers without vows do NOT show this: rebuild a late field from a save.
 - `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. `tests/step_length_test.gd`: the same field at 60, 30, 25 and 20 steps a second (98-112 of 220 killed, 134-149 lives taken, same walls). The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
