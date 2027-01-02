@@ -47,6 +47,16 @@ func _init() -> void:
 		pp = C.P.h; pq2 = C.P.q
 	ok(chain.slice(0, 7) == ["sweep", "gyre", "fall", "hamKick", "sweepR", "gyre", "fall"], "chain %s" % [chain])
 	ok(mj < 0.6 and mt < 1.7, "no jump all through it: hand <= %.2f, hammer <= %.2f rad a frame" % [mj, mt])
+	# he falls in mid-swing: the engines go out with him
+	for i in 60:
+		if C.art.jets and C.art.jets.power > 0.9: break
+		I.atk_down = i % 10 == 0; I.atk = I.atk_down; C.step(DT, DT)
+	var lit: float = C.art.jets.power if C.art.jets else 0.0
+	I.atk = false; I.atk_down = false; C.knock_out(); C.step(DT, DT)
+	ok(lit > 0.9 and C.mode == "down" and C.art.jets.power == 0.0 and not C.art.jets.visible and not C.art.jets._trails.visible, "he falls in mid-burn (%.1f): the engines go out" % lit)
+	for i in 900:
+		if C.mode != "down": break
+		C.step(DT, DT)
 	# 2. a random fight
 	seed(sd); C.x = 0.0; C.z = 0.0
 	var seen := {}; var hung := 0; var worst := 0; var still := 0.0

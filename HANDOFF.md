@@ -639,6 +639,7 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   (`shaders/fx/ham_jet.gdshader`, glow `ham_glow`); and the long trails, gas laid in the world between frames so four plumes sweep behind the head (`ham_trail.gdshader`:
   tubes bent on the graphics card, never flat strips, which fold into sharp sheets where a trail turns to the eye; 0.2 ms a frame on a cloud CPU). `CapArt._throttle` says how hard they burn in each act. The rings,
   the slam's sparks and the nozzles' glow (`tools/models/hafts.gd`) are blue too. A co-op friend does not see the flames yet.
+- Warm draws the engines once behind the load, going along with the camera (left standing in the world they were out of sight before they were drawn): `tests/ham_pipe_test.gd`.
 - Engine sounds, from CC0 rocket recordings (`build_weapons.py`, SOURCES_WEAPONS.md): `capJet` (a swing), `capJetHold` (four engines catch one by one as he winds up),
   `capJetGo` (the charged leap), `capJetSlam` (over `capSlamN`). Torn and crackling, 4-7 % above 2.5 kHz, so no hiss.
 - A film with the game's own sound: `--write-movie x.avi` with tests/ham_film.gd or ham_battle_film.gd and `--every=1`.

@@ -1012,12 +1012,14 @@ func step(dt: float, real_dt: float) -> void:
 			beat_t = 0.55 + 0.5 * clampf(hp / (hp_max * CAP_HURT.beat), 0.0, 1.0); snd("capBeat", { possessed = true })
 	else: beat_t = 0.0
 	if mode == "down":
+		if art.jets: art.jets.clear()   # (he may fall in mid-swing)
 		down_t -= dt
 		if down_t <= 0.0 and not rescue.last: respawn()   # (the last heart: he stays where he fell)
 		else: rescue.step(dt, real_dt)
 		_clear_hits()
 		return
 	if staged.is_valid():   # a scene has him (KsTriumph)
+		if art.jets: art.jets.clear()
 		staged.call(dt); _clear_hits(); return
 	if rescue: rescue.after(dt)
 	art.step_slashes(dt)   # (it flies on though he hops into a tower)
