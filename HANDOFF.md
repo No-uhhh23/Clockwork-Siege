@@ -614,6 +614,23 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
+## Raijin's Twin Axes: lightning, and the storm he calls with C (Jan 2, 2027, Noah: "way cooler ... an insane special ability. Think Thor's axes")
+
+- The axes' last form (was "Twin War Axes"; still `axe4`, stage 5 of `data/arms_paths.json`, dmg 1.5 -> 1.65). Model: `thunder()` in `tools/models/hafts.gd` (rebuild: `godot --headless --path . --script
+  tools/models/hafts.gd -- axe4`): a crescent held off the cheek by gold claws with lightning standing in the gap, a thunder drum for a poll. Its own material `shaders/ks_arms_storm.tres` = ks_dragon.gdshader with
+  `storm` > 0 (light runs up it); `CapStorm` raises `storm` as the charge grows.
+- `scripts/captain/cap_storm.gd` (CapStorm, `Captain.art.storm`) is all of it. **Ordinary blows**: blue smears (`CapArt.axe_trail`), a chain of lightning from a bite at most every `ZAP.every` s, a stroke from the sky on the
+  leap that buries them, a live arc between the two thrown axes (`CapArt._net`: whoever it sweeps over is struck once a throw).
+- **The charge**: 0..100, by bites and kills, never faster than `GAIN.rate` a second (about 35 s of steady fighting). Blue ring outside the red one at the crosshair (foot_hud), prompt "[C] Call the storm" when full.
+- **The storm** (act `storm`, phases `ph`): call (crossed axes, the great stroke) -> fly (6.4 m up, WASD, axes wheel under him and grind, the sky strikes round the spot he looks at; 3.9 s or a click) -> gather -> dive -> land (the
+  thunderclap rolls out at `CLAP.v` and throws foes back; Blood Rage full). Untouchable throughout (iframe_t). Anything that takes him out of it (tower, fall, another weapon, a scene) ends it in `watch()`.
+- While it lasts the axes are in `art.fly_ax`, so a friend in co-op sees them wheel; the friend does not see the lightning (no message for it, PROTO unchanged).
+- Speed: at most `KILLS` foes fall to it in a frame, the rest in the next ones. All lightning is one draw call: `StormBolts` (scripts/fx/storm_bolts.gd): `strike()` = a stroke that cools by itself, `hold(slot, ..)` = an arc for this
+  frame. The shader bends, forks and flickers it. Clouds: `shaders/fx/storm_cloud.gdshader`; darkness: the titans' `titan_dread.gdshader` at priority -98 (after the grass, -99; not on lite/low graphics). Warmed in `KsWarm._draw_slash`.
+- Comfort: only the two great strokes light the whole land, the quick ones light their own spot; "Reduce flashes" takes the second flicker out and softens the rest.
+- Sounds: `capStorm*` in `tools/sfx/build_weapons.py` (real sparks and thunder, CC0; no hiss, nothing that rings).
+- Tests: `tests/storm_test.gd` (rules, 25 storms cut short), `tests/storm_film.gd` (the real game: pictures, kills, ms a frame). arms_power lv 48 without the storm: one foe / crowd 490 / 2274 -> 532 / 2746.
+
 ## The blades' lines of light (Jan 1, Noah: "thinner (they are foggy and thick) ... no abrupt endings, only trail off to fine points ... soooo amazing")
 - One line = one `CapBlade` (scripts/captain/cap_blade.gd, shaders/fx/cap_blade.gdshader): 32 points, a white-hot razor edge in a rim of the form's colour (`CapSlash.LOOKS`), four
   hairlines that leave it and come back. Everything about its shape is done in the shader, so a laid line costs a few uniforms a frame. Both ends always close to a needle

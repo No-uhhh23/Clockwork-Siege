@@ -12,6 +12,7 @@ uniform float charge = 0.0;
 uniform float heat = 0.0;
 uniform float rows = 8.0;   // bands in engrave_tex
 uniform vec3 cut_light : source_color = vec3(0.25, 0.85, 1.0);
+uniform float storm = 0.0;   // Raijin's Twin Axes (ks_arms_storm.tres): how much lightning runs in their cuts (CapStorm); 0: no such thing
 instance uniform float ks_fpv = 0.0;
 uniform sampler2D engrave_tex : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_black;
 uniform sampler2D grain_tex : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_black;
@@ -103,6 +104,11 @@ void fragment() {
 	}
 	else if (k == 17) { float li = smoothstep(0.12, 0.5, g_ink); glow = base * li * e; base = vec3(0.018, 0.018, 0.026) * (0.8 + 0.4 * gr.b); e = 0.0; }
 	else if (k == 7) { base *= 0.75 + 0.5 * gr.b; base *= 1.0 - ink * 0.5; }
+	if (storm > 0.0) {   // pulses of light run up from the grip to the edge, and it flickers the way a storm does
+		float run = op.y * 1.3 + op.z * 1.8, p1 = 0.5 + 0.5 * sin(run * 7.0 - TIME * 9.0 + 3.0 * gr.b), p2 = 0.5 + 0.5 * sin(run * 17.0 - TIME * 23.0 + 5.0 * gr.a);
+		float q = (0.30 + 1.25 * p1 * p1 * p1 + 0.45 * p2 * p2 * p2 * p2) * storm;
+		glow *= q; if (k == 6) { e *= 0.55 + 0.45 * q; base = mix(base, vec3(0.75, 0.92, 1.0), 0.35 * clamp(q - 0.5, 0.0, 1.0)); }
+	}
 	base *= mix(vec3(0.5, 0.36, 0.32), vec3(1.0), smoothstep(0.05, 0.8, ao));
 	ALBEDO = base * (1.0 - 0.6 * min(1.0, e));
 	AO = ao; AO_LIGHT_AFFECT = 0.45;

@@ -193,7 +193,7 @@ func _ready() -> void:
 ## the input actions (added at run time so project.godot stays conflict-free)
 func _actions() -> void:
 	var keys := { cap_forward = KEY_W, cap_back = KEY_S, cap_left = KEY_A, cap_right = KEY_D, cap_sprint = KEY_SHIFT, cap_jump = KEY_SPACE,
-		cap_dodge = KEY_V, cap_interact = KEY_F, cap_cycle_arms = KEY_Z, cap_throw = KEY_R, cap_war_call = KEY_B }
+		cap_dodge = KEY_V, cap_interact = KEY_F, cap_cycle_arms = KEY_Z, cap_throw = KEY_R, cap_war_call = KEY_B, cap_storm = KEY_C }
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -425,7 +425,7 @@ func despawn() -> void:
 	if throws and throws.held and is_instance_valid(throws.held): throws.held.queue_free()
 	if throws: throws.held = null
 	if art:
-		art.catch_axes(true); art.clear_waves(); art.clear_slashes(); art.fis.clear()
+		art.storm.clear(); art.catch_axes(true); art.clear_waves(); art.clear_slashes(); art.fis.clear()
 		if art.wave_mesh: art.wave_mesh.queue_free(); art.wave_mesh = null
 		if art.jets: art.jets.queue_free(); art.jets = null
 	if arms.vm: arms.vm.queue_free(); arms.vm = null
@@ -931,6 +931,7 @@ func _read_input() -> void:
 	inp.cycle_hit = Input.is_action_just_pressed("cap_cycle_arms")
 	inp.throw_hit = Input.is_action_just_pressed("cap_throw")
 	inp.war_hit = Input.is_action_just_pressed("cap_war_call")
+	inp.storm_hit = Input.is_action_just_pressed("cap_storm")
 	inp.look = Vector2(_mdx, _mdy)
 	_mdx = 0.0; _mdy = 0.0
 
@@ -953,7 +954,7 @@ func esc_village() -> bool: return not ctl and in_castle() and pop_out()
 ## a test or bot drives him: press(name) for one frame, or set inp fields directly
 func press(name: String) -> void: inp[name] = true
 func _clear_hits() -> void:
-	for k in ["jump_hit", "dodge_hit", "atk_down", "aim_down", "interact_hit", "cycle_hit", "throw_hit"]: inp[k] = false
+	for k in ["jump_hit", "dodge_hit", "atk_down", "aim_down", "interact_hit", "cycle_hit", "throw_hit", "storm_hit"]: inp[k] = false
 	inp.look = Vector2.ZERO
 
 # ================================================================= per frame
@@ -1011,6 +1012,7 @@ func step(dt: float, real_dt: float) -> void:
 		if beat_t <= 0.0:
 			beat_t = 0.55 + 0.5 * clampf(hp / (hp_max * CAP_HURT.beat), 0.0, 1.0); snd("capBeat", { possessed = true })
 	else: beat_t = 0.0
+	art.storm.watch(dt)
 	if mode == "down":
 		down_t -= dt
 		if down_t <= 0.0 and not rescue.last: respawn()   # (the last heart: he stays where he fell)
@@ -1066,6 +1068,7 @@ func step(dt: float, real_dt: float) -> void:
 	pose(real_dt, dt)
 	if trail: trail.update(sim_t); trail_l.update(sim_t)
 	art.ham_burn(dt, _cam_pos())
+	art.storm.show(dt)
 	if tip_line: tip_line.update(sim_t); tip_line_l.update(sim_t); speed_lines.update(sim_t)
 	if rocks: rocks.update(dt)
 	if ctl or chase: update_camera(real_dt)
@@ -1086,7 +1089,9 @@ func update_control(real_dt: float, dt: float) -> void:
 	var l := Vector2(mx, mz).length()
 	var fx := sin(cam_yaw)
 	var fz := cos(cam_yaw)
+	if inp.get("storm_hit", false): art.storm.call_it()
 	var A = act
+	if A != null and A.kind == "storm": art.storm.steer(dt, mx, mz, fx, fz); return
 	var busy: bool = A != null and not (A.kind == "pose" or A.kind == "iaiCharge" or (A.kind == "cut" and A.t >= A.M.strikeEnd))
 	var rng := not arms.is_melee()
 	var a_ := art.art()   # 'hammer', 'axe' or ''
@@ -1676,6 +1681,7 @@ func update_act(dt: float) -> void:
 		"hamLeap": art.leap_step(A, t_prev)
 		"hamKick": art.kick_step(A, t_prev, dt)
 		"whirl": art.whirl_step(A, dt)
+		"storm": art.storm.step(A, dt)
 		"plunge":
 			if not rig.w.get("twinKat", false) and (rig.weaponL or rig.w.get("kind", "") == "axe"):   # the axes spin him down
 				yaw += dt * 17.0; vyaw = yaw
@@ -1714,6 +1720,7 @@ func sample_pose(A: Dictionary, t: float, out: CapPose) -> CapPose:
 			if t < A.dur * 0.62: return out.lerp_from(_start, C.hLeap, CapMoves.ease_k(CapMoves.Ez.OUT, sat(t / (A.dur * 0.4))))
 			return out.lerp_from(C.hLeap, C.hk2, CapMoves.ease_k(CapMoves.Ez.IN, sat((t - A.dur * 0.62) / (A.dur * 0.36))))
 		"hamKick": return _kick_pose(A, t, out)
+		"storm": return art.storm.pose(A, out)
 		"whirl": return out.lerp_from(_start, C.sp1 if rig.weaponL else C.sw1, CapMoves.ease_k(CapMoves.Ez.OUT, sat(t / 0.12)))
 		"pose":
 			if A.has("M"): return CapMoves.sample(A.M, t, _start, _base, out)   # the axes thrown, awaited and caught
@@ -2658,7 +2665,7 @@ func cam_eye() -> Vector3:
 	# an automaton is a head taller: the eye rides at its height, over its right shoulder, and closes in as it aims (V6.2 camEye)
 	var pk: float = pa.aimK if pilot != null else 0.0
 	var hk := 1.45 - 0.12 * pk if pilot != null else 1.0
-	var back := 6.0 - 2.0 * pk if pilot != null else 6.6
+	var back := 6.0 - 2.0 * pk if pilot != null else 6.6 + 3.4 * art.storm.cam
 	var sh := 0.26 + 0.34 * pk if pilot != null else 0.14
 	var back0 := back
 	var dx := -sin(cam_yaw) * cp - cos(cam_yaw) * sh
@@ -2699,7 +2706,7 @@ func cam_eye() -> Vector3:
 				k1 += 0.2
 	var Wd := _n("World")
 	if Wd and Wd.get("solids") != null: back = Wd.solids.cam_back(hx, hy, hz, dx, dz, back, 0.35 - sin(pe) * 0.5)   # and out of houses, ruins and boulders
-	var up := 3.0 * hk * (1.0 if walled else minf(1.0, back / back0)) + 0.4   # with his back to the wall the view looks over his head (the wall leans away)
+	var up := 3.0 * hk * (1.0 if walled else minf(1.0, back / back0)) + 0.4 + 1.7 * art.storm.cam   # with his back to the wall the view looks over his head (the wall leans away)
 	if not walled and back < back0: up = maxf(up, lerpf(3.0, 2.25, clampf(back - 0.3, 0.0, 1.0)) * hk)   # right up against a house or a ruin: over his shoulder, not at his hips; closer still, over his head
 	var o := Vector3(hx + dx * back, y + up - sin(pe) * back * 0.8, hz + dz * back)
 	var gy := ground_y(o.x, o.z) + 0.8
@@ -2738,6 +2745,7 @@ func update_camera(real_dt: float) -> void:
 	if camera == null: return
 	var eye := cam_eye()
 	var lt := Vector3(x + sin(cam_yaw) * 5.0, y + (3.4 if pilot != null else 2.2) + sin(cam_pitch) * 5.0, z + cos(cam_yaw) * 5.0)
+	lt.y -= 3.4 * art.storm.cam   # (in the storm's air he looks down on the field)
 	if cam_pitch > 0.45:   # looking up past the old limit tilts the view itself, up to straight overhead
 		var vk := smoothstep(0.45, 1.05, cam_pitch)
 		var vc := cos(cam_pitch)

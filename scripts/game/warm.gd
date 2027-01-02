@@ -160,6 +160,9 @@ func _draw_slash() -> void:
 	var S: Node3D = CapArms.Slash.new(); cam.add_child(S); _shown.append(S)
 	var L := CapBlade.new(); cam.add_child(L); _shown.append(L)   # and the line his blade leaves
 	var J := HamJets.new(); cam.add_child(J); _shown.append(J)   # the Great Warhammer's engines
+	var St := StormBolts.new(); cam.add_child(St); _shown.append(St)   # the storm axes' lightning and their cloud
+	var sp := cam.global_transform * Vector3(0, -0.4, -4.0); St.strike(sp, sp + Vector3.UP * 0.01, 0.0005, 9.0); St.update(0.016)
+	var Sc := CapStorm.cloud_node(); cam.add_child(Sc); _shown.append(Sc); Sc.scale = Vector3.ONE * 0.0001; Sc.global_position = sp; Sc.visible = true
 	var W := cam.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 0.004), Vector3(0, -0.4, -4.0))
 	J.power = 1.0
 	for i in 2: J.update(W, 1.0, i / 60.0, 1.0 / 60.0, cam.global_position)

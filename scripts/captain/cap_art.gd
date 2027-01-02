@@ -31,9 +31,11 @@ var fly_buf := -9.0   # a cut clicked while the axes are out: it falls as they c
 var fis := []
 var riposte_t := 0.0
 var wave_mesh: CapWaves
+var storm: CapStorm   # the last axes: lightning in every blow, and the storm he calls with C
 
 func _init(captain) -> void:
 	C = captain
+	storm = CapStorm.new(self)
 
 ## which art is in his hands: "hammer", "axe" or ""
 func art() -> String:
@@ -65,6 +67,8 @@ func _shake(k: float) -> void:
 	if K and K.has_method("shake"): K.shake(k)
 
 func _ev(o, k: String, d = null): return C.ev(o, k, d)
+## how high its middle stands over its feet
+func _up(e) -> float: return float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0))
 func _rad(e) -> float: return float(_ev(_ev(e, "def"), "rad", 1.0)) * float(_ev(e, "scale", 1.0))
 func _hp(e) -> float: return float(_ev(e, "hp", 1e9)) + float(_ev(e, "plates", 0.0))
 
@@ -611,8 +615,9 @@ func add_fury(v: float) -> void:
 	if fury >= 100.0:
 		rage_t = AXE.rageT; fury = 100.0
 		if C.trail: C.trail.col = Color(2.2, 0.35, 0.2)
-		C.fx(&"glow", [C.x, C.y + 1.8, C.z, 6, [5, 0.6, 0.3], 0.5]); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 5, [4.5, 0.6, 0.3], 0.6, 1.5])
-		C.fx(&"sparks", [C.x, C.y + 1.6, C.z, 26, 9, [5, 1, 0.4], 0.7, 0.1])
+		var hot := [0.9, 2.0, 4.8] if storm.fits() else [5, 0.6, 0.3]
+		C.fx(&"glow", [C.x, C.y + 1.8, C.z, 6, hot, 0.5]); C.fx(&"ring", [C.x, C.y + 0.2, C.z, 5, hot, 0.6, 1.5])
+		C.fx(&"sparks", [C.x, C.y + 1.6, C.z, 26, 9, hot, 0.7, 0.1])
 		C.snd("capRage", { possessed = true }); _shake(0.4); C.view_kick(0.0, 0.0, 0.0, 5.0); C._game(&"slow_mo", [0.25, 0.4])
 		var Sv: Node = C._n("Save")   # told three times; after that the red gauge, the glow and the roar say it (it comes three times a wave)
 		var told: Dictionary = Sv.data.tutorial if Sv and Sv.get("data") is Dictionary and Sv.data.get("tutorial") is Dictionary else {}
@@ -624,6 +629,7 @@ func add_fury(v: float) -> void:
 ## an axe bites: the fury grows, a worn foe is finished on the spot
 func axe_bite(e, _dmg: float) -> void:
 	add_fury(AXE.gain if _ev(e, "alive", true) else AXE.kill)
+	storm.fill(not _ev(e, "alive", true)); storm.zap(e, _dmg)
 	if rage_t > 0.0: C.hp = minf(C.hp_max, C.hp + C.hp_max * AXE.heal * (0.4 if _ev(e, "alive", true) else 1.0))
 	var y: float = e.y + float(_ev(_ev(e, "def"), "center", 0.6)) * float(_ev(e, "scale", 1.0))
 	if C.fx_spend(2): C.fx(&"dir_sparks", [e.x, y, e.z, randf() - 0.5, 0.8, randf() - 0.5, 6, 6, [3.6, 0.5, 0.25], 0.35, 0.07])
@@ -639,9 +645,10 @@ func axe_bite(e, _dmg: float) -> void:
 ## the axes' smear: a broad arc of steel that reddens as the fury fills. Set at each cut (every other weapon keeps the thin one)
 func axe_trail() -> void:
 	var f := 1.0 if rage_t > 0.0 else fury / 100.0
-	var c := Color(1.0, 0.92, 0.8).lerp(Color(2.4, 0.5, 0.2), f * f)
+	var blue := storm.fits()
+	var c := Color(0.7, 1.5, 3.4).lerp(Color(0.9, 1.9, 4.8), f) if blue else Color(1.0, 0.92, 0.8).lerp(Color(2.4, 0.5, 0.2), f * f)
 	for t in [C.trail, C.trail_l]:
-		if t: t.rich = 0.2; t.col = c
+		if t: t.rich = 0.3 if blue else 0.2; t.col = c
 
 ## what an axe throws up where it bites, the way it goes: sparks, and splinters off the wood
 func axe_spray(x: float, y: float, z: float, d: Vector3, heavy: bool) -> void:
@@ -657,6 +664,7 @@ func axe_buried(M: Dictionary) -> void:
 	var y: float = C.ground_y(x, z)
 	if C.rocks and C.world_built(): C.rocks.add_crack(x, z, float(M.quake.r) * 0.85, 0.5 if rage_t > 0.0 else 0.15)
 	C.fx(&"dir_sparks", [x, y + 0.2, z, 0.0, 1.0, 0.0, 16, 9, [4.0, 2.4, 1.0], 0.4, 0.09])
+	storm.struck_ground(x, y, z)
 	C.snd("capSlam1", { x = x, z = z, possessed = true, gainK = 0.8 })
 	_shake(0.55); C.view_kick(-1.5, 0.0, 0.0, 3.0); C.cam_push(0.0, -1.0, 0.0, 0.12)
 
@@ -772,7 +780,7 @@ func fly_step(dt: float) -> void:
 		f.hd = hd if not f.has("hd") else C.ang_approach(f.hd, hd, dt * 16.0)
 		f.g.position = Vector3(x, y, z)
 		f.g.basis = Basis.from_euler(Vector3(f.t * 21.0, f.hd, f.s * 0.28), EULER_ORDER_YZX).scaled(Vector3.ONE * C.rig.scl)
-		C.fxa(&"rib", [[f.px, f.get("py", y), f.pz, x, y, z], 0.08, [1.6, 0.35, 0.2] if rage_t > 0.0 else [0.5, 0.48, 0.44], 0.16, true])
+		if not storm.fits(): C.fxa(&"rib", [[f.px, f.get("py", y), f.pz, x, y, z], 0.08, [1.6, 0.35, 0.2] if rage_t > 0.0 else [0.5, 0.48, 0.44], 0.16, true])
 		var H: Dictionary = f.hitO if q < 1.0 else f.hitI
 		var dmg := art_dmg(W.dmg) * (1.0 if f.s < 0 else float(MK.get("twin", 1.0)))
 		var a := Vector3(f.px, 0, f.pz); var b := Vector3(x, 0, z)
@@ -788,6 +796,7 @@ func fly_step(dt: float) -> void:
 			C.fx(&"sparks", [e.x, y, e.z, 6, 6, [3.6, 2, 1], 0.3, 0.07])
 			axe_bite(e, dmg))
 		f.px = x; f.pz = z; f.py = y
+	if storm.fits() and fly_ax.size() == 2: _net(fly_ax[0], fly_ax[1])
 	var far := 0.0   # s until the last one is home: his open hand goes out for it
 	for f in fly_ax: far = maxf(far, 2.0 * W.t * (0.7 + 0.3 * f.rr / W.r) - f.t)
 	if far > 0.0 and far < 0.2 and C.act == null and not C.air:
@@ -798,6 +807,18 @@ func fly_step(dt: float) -> void:
 			if f.get("done", false):
 				f.g.queue_free(); fly_ax.erase(f)
 		if fly_ax.is_empty(): catch_axes(false)
+
+## the storm axes fly with a live arc between them: whoever it sweeps over is struck once a throw
+func _net(f: Dictionary, g: Dictionary) -> void:
+	var H: Dictionary = f.get_or_add("net", {}); var dmg := art_dmg(AXE.fly.dmg * 0.45); var n := [0]
+	var a := Vector3(f.px, 0, f.pz); var b := Vector3(g.px, 0, g.pz)
+	C.for_foes((a.x + b.x) / 2.0, (a.z + b.z) / 2.0, a.distance_to(b) / 2.0 + 3.0, func(e):
+		if not _ev(e, "alive", true) or H.has(e) or n[0] >= 8: return
+		if C.seg_seg(a, b, Vector3(e.x, 0, e.z), Vector3(e.x, 0, e.z)).d > 0.7 + _rad(e) * 0.6 or (_ev(e, "kite", false) and e.y - f.py > 3.5): return
+		H[e] = true; n[0] += 1
+		C.cap_dmg(e, dmg, "magic", C.strike_src(), { shred = 1.2, fxDir = Vector2(sin(f.yaw), cos(f.yaw)) })
+		if C.fx_spend(1): C.fx(&"crackle", [e.x, e.y + _up(e), e.z, [1.5, 2.6, 4.6], 2, 1.0, 0.12])
+		if not _ev(e, "alive", true): C.art_kill(e))
 
 func catch_axes(quiet: bool) -> void:
 	for f in fly_ax: f.g.queue_free()
@@ -826,7 +847,7 @@ func update(_real_dt: float, dt: float) -> void:
 		fury = 100.0 * clampf(rage_t / AXE.rageT, 0.0, 1.0)
 		if randf() < dt * 40.0:
 			var a := randf() * TAU
-			C.fxa(&"add", [C.x + cos(a) * 0.6, C.y + randf() * 2.0, C.z + sin(a) * 0.6, 0, 1.8 + randf() * 2.0, 0, 0.5, 0.2, 0.03, [3.4, 0.4, 0.2], 0.9])
+			C.fxa(&"add", [C.x + cos(a) * 0.6, C.y + randf() * 2.0, C.z + sin(a) * 0.6, 0, 1.8 + randf() * 2.0, 0, 0.5, 0.2, 0.03, [0.6, 1.6, 3.6] if storm.fits() else [3.4, 0.4, 0.2], 0.9])
 		if rage_t <= 0.0:
 			rage_t = 0.0; fury = 0.0
 			if C.trail: C.trail.col = Color(1.0, 0.97, 0.9)
@@ -836,7 +857,7 @@ func update(_real_dt: float, dt: float) -> void:
 	if art() != "axe":
 		if fly_ax.size(): catch_axes(true)
 		if rage_t > 0.0: rage_t = 0.0; fury = 0.0
-	elif fly_ax.size() and dt > 0.0:
+	elif fly_ax.size() and dt > 0.0 and not storm.on():
 		fly_step(dt)
 	if fis.size(): fis_step(dt)
 	update_waves(dt)

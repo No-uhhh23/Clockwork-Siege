@@ -426,16 +426,16 @@
     "desc": "A hatchet in each hand, in one running flurry that never comes out the same way twice. Hold for the whirl; hurl the pair."
    },
    {
-    "name": "Twin War Axes",
+    "name": "Raijin's Twin Axes",
     "ico": "a_twinwar",
     "m": {
-     "dmg": 1.5,
+     "dmg": 1.65,
      "rate": 0.95,
      "bleed": 0.25,
      "twin": 0.8
     },
     "look": "twinwar",
-    "desc": "Two great war axes that never stop moving. Whirl through a pack, hurl the pair and catch them for a sure critical."
+    "desc": "The thunder god's own pair. Lightning leaps from every blow and runs between them when you hurl them. Fill the storm, press [C]: rise into the sky, rain thunder where you look, then crash down."
    }
   ]
  }

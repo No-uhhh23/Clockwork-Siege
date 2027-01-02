@@ -23,3 +23,4 @@ To rebuild: unpack each pack under `~/src` at the path in brackets, then `python
 | Gun Reload Sounds | SpringySpringo | https://opengameart.org/content/gun-reload-sounds | same |
 | Equipment Clicks III | LFA | https://opengameart.org/content/equipment-clicks-iii | same |
 | Chunky Explosion | Joth | https://opengameart.org/content/chunky-explosion | same |
+| Electricity sound effects | see page | https://opengameart.org/content/electricity-sound-effects-0 | electric (spark.wav, continuousspark.wav: capStorm*) |

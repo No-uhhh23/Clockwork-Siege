@@ -350,8 +350,8 @@ static func knots(K: Array, t: float) -> float:
 
 ## makes a part (kept, so that the scenes share it): assets/models/weapons/<id>.res
 var made := {}
-func save(id: String, k: Mk) -> void:
-	var p := "res://assets/models/weapons/%s.res" % id; var m := k.mesh(id, "res://shaders/ks_arms.tres"); var e := ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS)
+func save(id: String, k: Mk, mat := "res://shaders/ks_arms.tres") -> void:
+	var p := "res://assets/models/weapons/%s.res" % id; var m := k.mesh(id, mat); var e := ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS)
 	if e: push_error("%s: %s" % [id, error_string(e)])
 	m.take_over_path(p); made[id] = m
 

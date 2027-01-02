@@ -299,6 +299,40 @@ def _(r, i):   # end over end, each turn further off
 @R('capAxeCatch', 3, -20, voices=2, win=.1, press=5)
 def _(r, i): return mix((clip(MW + 'wood_hit_0%d.ogg' % (7 + i % 3), .9), 0, 0), (clip(FW + 'sheath-squeeze-0%d.wav' % (1 + i))[:n_(.15)], -9, 0), (dec(clip(FW + 'sword-thermos-hit-01.wav', .75 + .08 * i), .12), -9, .005), (thump(210, 100, .05), -3, 0))
 
+# ============================================================================================ Raijin's Twin Axes: lightning and thunder (no hiss, no rain, nothing that rings)
+EL = 'electric/'; TH = S2 + 'thunder_01.ogg'
+def _snap(r, k=1.0):   # one electric snap: a real spark, its bite rounded off
+    return lp(peq(clip(EL + ('spark.wav' if r.random() < .6 else 'continuousspark.wav'), k * r.uniform(.5, .95)), 1400, 6, .7), 7500)
+def _tear(r, n, t, k=1.0):   # the air torn open: snaps that crowd at the start and thin out
+    return mix(*[(cut(_snap(r, k), r.uniform(.03, .09), .02), -2 - 13 * u + r.uniform(-3, 0), t * u ** 1.6, r.uniform(-.35, .35)) for u in np.sort(r.random(n))])
+def _body(r, p, t, tau):   # the roll: real thunder, brought up where a TV can play it
+    return dec(peq(hp(clip(TH, p), 90), 700, 9, .6)[:n_(t)], tau, .05)
+
+@R('capStormZap', 4, -25, voices=3, win=.07, press=5, size=.5)
+def _(r, i): return mix((_tear(r, 5, .09, .9), 0, 0), (_body(r, 2.2, .2, .06), -5, 0), (thump(260, 120, .03), -9, 0))
+
+@R('capStormBolt', 5, -17.5, voices=4, win=.06, press=7, size=1.3, wet=-13, o=.25)
+def _(r, i):   # a stroke close by: the crack, the tear, a short roll
+    return mix((clip(BG + 'bang_0%d.ogg' % (1 + i), .8 * jit(r)), -2, .004), (_tear(r, 12, .2, .8), 0, 0), (_body(r, 1.25 * jit(r, .1), .7, .2), -1, .01), (thump(190, 70, .1), -3, .003))
+
+@R('capStormHit', 2, -13.5, voices=1, win=.4, press=8, size=1.9, wet=-11, duck=[.5, .7], o=.6)
+def _(r, i):   # the great bolt on the crossed axes
+    return mix((clip(BG + 'cannon_0%d.ogg' % (2 + i), .75), -1, 0), (clip(BG + 'bang_0%d.ogg' % (6 + i), .7), -2, .006), (_tear(r, 26, .5, .7), 0, 0), (_body(r, .95, 1.7, .55), 1, .02), (thump(150, 52, .25, .6), 0, .004))
+
+@R('capStormSlam', 2, -12.5, voices=1, win=.5, press=9, size=2.4, wet=-10, duck=[.9, .6], o=1.0)
+def _(r, i):   # the thunderclap: steel into stone, the crack, and it rolls away over the hills
+    return mix((clip(S1 + 'slam_0%d.ogg' % (2 + i), .7), -1, 0), (clip(BG + 'cannon_0%d.ogg' % (4 + i), .65), 0, .01), (_tear(r, 34, .8, .65), 0, .005), (_body(r, .8, 2.6, .9), 2, .03), (_body(r, 1.1, 1.6, .6), -5, .42), (thump(130, 46, .35, .8), 0, .004))
+
+@R('capStormCall', 1, -19.5, voices=1, win=1, press=6, size=1.0, wet=-15, o=.05)
+def _(r, i):   # half a second until it strikes: snaps that run together faster and faster over a growl that rises
+    L = [(cut(_snap(r, .6 + .5 * u), .05, .02), -13 + 12 * u, .47 * u ** .55, r.uniform(-.4, .4)) for u in np.linspace(.02, 1, 22)]
+    g = peq(hp(clip(TH, 1.3), 90), 500, 6, .7)[:n_(.5)][::-1]
+    return mix(*L, (g, -4, 0), (clip(RP + 'creature_roar_02.ogg', .85), -11, .05))
+
+@R('capStormReady', 1, -20, voices=1, win=1, press=5, size=1.6, wet=-12, o=.5)
+def _(r, i):   # the storm is his: three quick snaps and far thunder answering
+    return mix((_tear(r, 6, .07, 1.0), -2, 0), (_tear(r, 6, .07, .85), 0, .13), (_tear(r, 12, .2, .7), 1, .27), (_body(r, .85, 1.8, .6), 0, .3))
+
 # ============================================================================================ guns (real ones: The Free Firearm Sound Library, near and mid microphones)
 def gun(folder, f, at, rate, t, tau=None, hold=.08):
     x = clip(GN + folder + '/' + f, rate, at - .02, at + t * rate)

@@ -22,6 +22,7 @@ var _hs := false
 var _gauge := 0.0
 var _gcol := Color.TRANSPARENT
 var _gparts := false
+var _storm := -1.0   # the storm axes' charge 0..1 (-1 = other weapons)
 var _k := {}
 
 func _ready() -> void:
@@ -117,6 +118,10 @@ func _draw() -> void:
 		if _gparts:
 			for i in 3: draw_arc(c, r, -PI / 2 + TAU * i / 3 + 0.04, -PI / 2 + TAU * (i + 1) / 3 - 0.04, 16, Color(1, 1, 1, 0.08), 3, true)
 		if _gauge > 0.005: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * _gauge, 48, _gcol, 3, true)
+	if _storm >= 0.0:   # the storm gathers in the axes: a blue ring outside the red one, bright when it is ready
+		var r2 := 31.0 * 46.0 / 80.0 * 1.4 + 6.0; var fl := _storm >= 1.0
+		draw_arc(c, r2, 0, TAU, 48, Color(0, 0, 0, 0.3), 3, true)
+		if _storm > 0.005: draw_arc(c, r2, -PI / 2, -PI / 2 + TAU * _storm, 48, Color(0.72, 0.92, 1.0) if fl else Color(0.36, 0.66, 1.0, 0.9), 3.5 if fl else 2.5, true)
 	Kit.hit_mark(self, c, _hit, _hs, _kill)
 	var C := Nb.node("Captain")
 	if C and C.has_method("scope_of") and C.scope_k() > 0.62 and C.camera:
@@ -139,6 +144,7 @@ func update(dt: float) -> void:
 	var art := ""
 	if art_o is Object and art_o.has_method("art") and not down: art = art_o.art()
 	_gauge = 0.0; _gparts = false
+	_storm = art_o.storm.charge / CapStorm.NEED if art == "axe" and art_o.storm.fits() else -1.0
 	if art == "axe":
 		_gauge = float(art_o.fury) / 100.0
 		_gcol = Color("#ff3a1a") if float(art_o.rage_t) > 0 else Color("#e05a3a")
@@ -176,6 +182,7 @@ func update(dt: float) -> void:
 			"castle":
 				pr = "[key]E[/key] Enter the castle"
 				if C.has_method("r_keep") and C.r_keep(): pr += "     [key]R[/key] Man the keep"
+	if pr == "" and _storm >= 1.0 and not (A is Dictionary and A.get("kind") == "storm"): pr = "[key]C[/key] Call the storm"
 	if _k.get("pr") != pr: _k.pr = pr; prompt.text = Kit.markup(pr, 26)
 	# the weapon in hand
 	var ar: Variant = Nb.gv(C, "arms", null)
