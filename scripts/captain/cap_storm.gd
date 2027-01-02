@@ -295,7 +295,7 @@ func _strike(S: Dictionary, p: Vector3, big: bool) -> void:
 	C.fx(&"light", [p.x, gy + 1.6, p.z, 10.0, [1.5, 2.6, 4.6], 0.26]); C.fx(&"ring", [p.x, gy + 0.15, p.z, SKY.r, [1.3, 2.4, 4.4], 0.28, 1.1])
 	C.fx(&"sparks", [p.x, p.y + 0.3, p.z, 9, 8, [2.0, 3.2, 5.0], 0.4, 0.08])
 	if S.n % 2: _ground_arcs(p.x, gy, p.z, 3, 2.6)
-	KsU.gnd(&"zap", [p.x, p.z, 1.2, 1.0])
+	if not C.ground_splash(p.x, p.z, 0.9): KsU.gnd(&"zap", [p.x, p.z, 1.2, 1.0])   # (a stroke into water throws it up)
 	C.snd("capStormBolt", { possessed = true, x = p.x, z = p.z }); C.cam_shake_at(0.16, p.x, p.z)
 	var dmg: float = A.art_dmg(SKY.dmg); var s_ = C.strike_src()
 	C.for_foes(p.x, p.z, SKY.r + 3.0, func(e):
