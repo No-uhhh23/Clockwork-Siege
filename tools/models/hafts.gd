@@ -258,9 +258,52 @@ static func dragon(k: Mk, P: Callable, sg: float) -> void:
 	var pl: Vector3 = on.call(0.075, 0.50, 0.0040); k.ball(pl, Vector3(0.0070, 0.0095, 0.0095), FIRE, -1, {"n": 18, "glow": 1.2})
 	for i in 7: var a := TAU * i / 7.0; var v := Y * cos(a) + Z * sin(a); var w := n.cross(v); k.tube([pl + v * 0.0095 - n * 0.002, pl + v * 0.0140 + w * 0.0030 - n * 0.002, pl + v * 0.0160 + w * 0.0090 - n * 0.002], [[0.0030, 0.0016], [0.0022, 0.0014], [0.0003, 0.0003]], GOLD, -1, 7, {"up": n, "fixed_up": true})
 
+## the point of the cheek that lies at (y, z), lifted a little; the relief is drawn flat and laid on with this
+static func onto(P: Callable, y: float, z: float, sg: float, lift := 0.0004) -> Vector3:
+	var st := Vector2(0.5, 0.45)
+	for i in 14:
+		var q: Vector3 = P.call(st.x, st.y); var a: Vector3 = (P.call(st.x + 0.01, st.y) - q) * 100.0; var b: Vector3 = (P.call(st.x, st.y + 0.01) - q) * 100.0
+		var d := a.y * b.z - a.z * b.y; if absf(d) < 1e-9: break
+		var ey := y - q.y; var ez := z - q.z; st += Vector2((ey * b.z - ez * b.y) / d, (a.y * ez - a.z * ey) / d) * 0.8; st = st.clamp(Vector2(0.0, 0.1), Vector2(1.0, 0.72))
+	var c: Vector3 = P.call(st.x, st.y); return Vector3((c.x + lift) * sg, y, z)
+## a stem from a that winds up round c (flat points: x = forward, y = up), with leaves along it if asked
+static func curl(k: Mk, P: Callable, sg: float, a: Vector2, c: Vector2, r: float, turn: float, w: float, m: Array, leaves := 0, turns := 1.6) -> void:
+	var L: Array = []; var d := (c - a).normalized(); var side := Vector2(-d.y, d.x) * -turn; var t0 := (side).angle(); var into := c + side * r
+	for i in 16: var u := i / 16.0; L.append(a.lerp(into - d * a.distance_to(into) * 0.45, u).lerp((into - d * a.distance_to(into) * 0.45).lerp(into, u), u))
+	for i in 36: var u := i / 35.0; var w1 := t0 + turn * TAU * turns * u; L.append(c + Vector2(cos(w1), sin(w1)) * r * (1.0 - 0.78 * u))
+	var n := L.size(); k.tube(L.map(func(q: Vector2) -> Vector3: return onto(P, q.y, q.x, sg)), range(n).map(func(i: int) -> Array: var u := i / float(n - 1); return [w * (0.35 + 0.85 * sin(PI * minf(u * 0.8 + 0.12, 1.0))), w * 0.75]), m, -1, 7, {"up": X * sg, "fixed_up": true})
+	var e: Vector2 = L[n - 1]; k.ball(onto(P, e.y, e.x, sg), Vector3(w * 1.0, w * 1.7, w * 1.7), m, -1, {"n": 10})
+	for i in leaves:
+		var q: Vector2 = L[4 + i * 7]; var q2: Vector2 = L[5 + i * 7]; var f := (q2 - q).normalized(); var o := Vector2(-f.y, f.x) * (1.0 if i % 2 else -1.0); var tip := q + f * w * 5.5 + o * w * 7.0; var A := []
+		for j in 7: var u := j / 6.0; var z := q.lerp(tip, u) + f * sin(PI * u) * -w * 1.1; A.append(onto(P, z.y, z.x, sg))
+		k.tube(A, range(7).map(func(j: int) -> Array: return [w * 1.9 * sin(PI * pow(j / 6.0 * 0.93 + 0.05, 0.75)) + 0.0001, w * 0.7]), m, -1, 7, {"up": X * sg, "fixed_up": true})
+## what the smith laid on the first four axes' cheeks: chiselled pine, a vine, clouds with plum blossom, rolling waves
+static func cheek(k: Mk, P: Callable, sg: float, si: int, top: float, m: Array) -> void:
+	var at := func(s: float, t: float) -> Vector2: var q: Vector3 = P.call(s, t); return Vector2(q.z, q.y)
+	var line := func(A: Array, w: float) -> void: k.tube(A.map(func(q: Vector2) -> Vector3: return onto(P, q.y, q.x, sg, 0.0002)), [[w, w * 0.6]], m, -1, 6, {"up": X * sg, "fixed_up": true})
+	match si:
+		0:   # a pine bough, a few strokes of the chisel
+			var A: Vector2 = at.call(0.80, 0.34); var B: Vector2 = at.call(0.16, 0.56); var bow := (B - A).orthogonal() * 0.16; var L := range(13).map(func(i: int) -> Vector2: var u := i / 12.0; return A.lerp(B, u) + bow * sin(PI * u)); line.call(L, 0.0012)
+			for i in range(1, 12):
+				var f: Vector2 = (L[i + 1] - L[i - 1]).normalized()
+				for h: float in [-1.0, 1.0]:
+					for g in 2: var d := f.rotated(h * (0.55 + 0.45 * g)); line.call([L[i], L[i] + d * 0.007, L[i] + d * (0.0135 - 0.0006 * i)], 0.0006)
+		1:   # a vine that fills the beard
+			for q in [[0.50, 0.34, 0.24, 0.50, 0.0155, 1.0, 2], [0.50, 0.36, 0.74, 0.52, 0.0200, -1.0, 3], [0.28, 0.34, 0.08, 0.56, 0.0085, 1.0, 1], [0.62, 0.53, 0.90, 0.58, 0.0125, -1.0, 2], [0.42, 0.52, 0.50, 0.57, 0.0085, 1.0, 0]]:
+				curl(k, P, sg, at.call(q[0], q[1]), at.call(q[2], q[3]), q[4], q[5] * 1.0, 0.0016, m, q[6])
+		2:   # clouds, and plum blossom between them
+			for q in [[0.42, 0.34, 0.20, 0.50, 0.0240, 1.0], [0.24, 0.42, 0.07, 0.56, 0.0150, 1.0], [0.60, 0.36, 0.80, 0.50, 0.0250, -1.0], [0.74, 0.40, 0.93, 0.56, 0.0150, -1.0], [0.34, 0.56, 0.42, 0.56, 0.0120, 1.0], [0.66, 0.58, 0.60, 0.58, 0.0120, -1.0]]:
+				curl(k, P, sg, at.call(q[0], q[1]), at.call(q[2], q[3]), q[4], q[5], 0.0024, m, 0, 1.5)
+			for q in [[0.51, 0.55, 0.0125], [0.32, 0.60, 0.0085], [0.70, 0.61, 0.0085], [0.13, 0.63, 0.0070], [0.88, 0.63, 0.0070]]: var c: Vector2 = at.call(q[0], q[1]); k.blossom(onto(P, c.y, c.x, sg, 0.0006), X * sg, q[2], m, q[0] * 9.0)
+		3:   # waves that roll up the blade, each crest curling over, foam ahead of it
+			for q in [[0.96, 0.44, 0.74, 0.54, 0.0150], [0.76, 0.34, 0.50, 0.54, 0.0165], [0.52, 0.34, 0.28, 0.54, 0.0150], [0.30, 0.34, 0.10, 0.56, 0.0115]]:
+				var a: Vector2 = at.call(q[0], q[1]); var c: Vector2 = at.call(q[2], q[3])
+				for g in 2: curl(k, P, sg, a + Vector2(0.0, 0.0045 * g), c, q[4] * (1.0 - 0.34 * g), 1.0, 0.0017 - 0.0004 * g, m, 0, 1.1 - 0.2 * g)
+				for j in 3: var z: Vector2 = c + Vector2(cos(1.1 + j * 0.55), sin(1.1 + j * 0.55)) * (q[4] + 0.0045); k.ball(onto(P, z.y, z.x, sg, 0.0), Vector3(0.0012, 0.0020 - 0.0004 * j, 0.0020 - 0.0004 * j), BRIGHT, -1, {"n": 8})
+
 static func axe(k: Mk, si: int, top: float) -> void:
 	var R0: float = [0.16, 0.2, 0.28, 0.21, 0.32][si]; var up: float = [0.6, 0.62, 0.95, 0.85, 1.12][si]; var dn: float = [0.62, 1.2, 1.2, 1.0, 1.36][si]; var ky: float = [0.95, 1.15, 1.12, 1.1, 1.14][si]; var eh: float = [0.05, 0.05, 0.06, 0.05, 0.066][si]; var TH: float = [0.03, 0.028, 0.03, 0.024, 0.034][si] * 0.8; var k4 := si == 4
-	var G: Array = [BLACKIRON, BRASS, GOLD, GOLD, GOLD][si]; var body: Array = [BLACKIRON, BLACKIRON, INLAID, BLUED, [Color8(34, 24, 28), 0.3, 0.8, 4.0]][si]; var fb: int = [HAMMERED, VINE, CLOUD, WAVES, -1][si]; var gb: int = [HAMMERED, VINE, CLOUD, WAVES, FRET][si]
+	var G: Array = [BLACKIRON, BRASS, GOLD, GOLD, GOLD][si]; var body: Array = [[Color8(74, 70, 76), 0.45, 0.9, 11.0], BLACKIRON, INLAID, BLUED, [Color8(34, 24, 28), 0.3, 0.8, 4.0]][si]; var fb: int = [-1, -1, -1, WAVES, -1][si]; var gb: int = [HAMMERED, VINE, CLOUD, WAVES, FRET][si]
 	var P := func(s: float, t: float) -> Vector3:
 		var a := lerpf(up, -dn, s); var r := R0 * (1.0 + (0.1 * pow(absf(s - 0.45) * 1.9, 3.0) if k4 else 0.0)); var e := Vector2(0.02 + r * cos(a) + (0.02 if k4 else 0.0), r * ky * sin(a)); var ay := lerpf(eh, -eh, s); var c := Vector2(e.x * 0.55, ay * 0.55 + e.y * 0.16); var w := 1.0 - t
 		var x := 0.0001 if t >= 1.0 else TH * (0.17 + 0.83 * pow(1.0 - t, 1.25)) * (pow((1.0 - t) / 0.24, 0.9) if t > 0.76 else 1.0) * (1.0 - 0.55 * pow(absf(2.0 * s - 1.0), 26.0))
@@ -297,8 +340,7 @@ static func axe(k: Mk, si: int, top: float) -> void:
 		var n := X * sg; var cr: float = [0.0, 0.019, 0.026, 0.021, 0.029][si]; var c: Vector3 = P.call(0.5, inner * 0.62 if not k4 else inner * 0.6)
 		if si: c = Vector3(sg * (c.x + 0.0012), c.y, c.z + cr * 0.55); k.lathe(c - n * 0.003, n, [[0.0, cr * 1.12], [0.0040, cr * 1.10], [0.0052, cr * 1.00], [0.0052, cr * 1.00], [0.0042, cr * 0.94], [0.0042, 0.0]], G, -1, 32); k.gear(c + n * 0.0028, n, cr * 0.86, 0.0034, 12, G, 0); commas(k, c + n * 0.0016, n, cr * 0.50, G) if si < 4 else k.ball(c + n * 0.002, Vector3(0.0070, 0.0125, 0.0125), FIRE, -1, {"n": 18, "glow": 1.3})
 		if k4: dragon(k, P, sg)
-		if si == 0:   # the smith's mark, struck three times
-			for j in 3: var q: Vector3 = P.call(0.38 + j * 0.12, 0.42); k.lathe(Vector3(sg * (q.x - 0.0006), q.y, q.z), n, [[0.0, 0.0072], [0.0014, 0.0068], [0.0016, 0.0052], [0.0006, 0.0044], [0.0006, 0.0]], BLACKIRON, -1, 18)
+		else: cheek(k, P, sg, si, top, G if si else BRIGHT)
 	for s: float in [0.0, 1.0]:   # its top and bottom edges
 		var A := range(25).map(func(i: int) -> Vector3: return P.call(s, i / 24.0)); k.sheet(A.map(func(q: Vector3) -> Array: return [q, Vector3(-q.x, q.y, q.z)]), A.map(func(_q: Vector3) -> Array: return [Vector2.ZERO, Vector2.ZERO]), body, -1, {"face": Y if s == 0.0 else -Y})
 	# the eye that holds the haft

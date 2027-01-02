@@ -23,7 +23,7 @@ V6.2's own builder still gives the skeleton, pivots, proportions and the look ta
 | wear.js | clothes and armour: jackets, trousers, sash, cuirass, laced plates, sleeves, tassets, greaves, sandals |
 | head.js | hair, headband, straw hat, helmets with crests, masks |
 | drape.js | cape and war coat (joints `cape.<row>.<col>`, moved by scripts/captain/cap_cape.gd), banner |
-| swords.js, melee.js, fpv.js | katanas and evolved blades; hammers and axes; first-person arms |
+| swords.js, melee.js, fpv.js | OLD katanas, hammers and axes (replaced Jan 2, 2027 by tools/models/blades.gd and hafts.gd: don't put these back); first-person arms |
 
 Surfaces: `shaders/ks_captain.gdshader` (`HERO.K` kinds: skin, hair, cloth, silk, leather, iron, lacquer, gold, steel, stone; `wheel` = steel that turns about x, hub and speed in CUSTOM0). COLOR.a = baked shade, UV = rough/metal,
 UV2 = glow/kind, CUSTOM0 = rest-pose point (grain stays on him) + ripple in the wind. A model whose .json says `"hd"` gets this material at import.

@@ -194,7 +194,7 @@ static func rail_hip() -> Mk:   # where the arm turns at his hip
 static func mortar() -> Mk:
 	var k := Mk.new(); var O := Vector3.ZERO
 	# the barrel, cast in bronze: a bell at the back, a waist of lotus petals, the dragon's neck and mouth
-	k.lathe(O, F, [[-0.030, 0.0260], [-0.026, 0.0420], [-0.014, 0.0540], [0.002, 0.0585], [0.020, 0.0590], [0.038, 0.0530]], BRONZE, CLOUD, 64); k.lathe(O, F, [[0.038, 0.0530], [0.050, 0.0505], [0.062, 0.0520]], BRONZE, FRET, 64); k.lathe(O, F, [[0.062, 0.0520], [0.066, 0.0530], [0.156, 0.0560]], [Color8(96, 22, 18), 0.25, 0.3, 3.0], CLOUD, 64)
+	k.lathe(O, F, [[-0.030, 0.0260], [-0.028, 0.0372], [-0.0262, 0.0420]], BRASS, ROPE, 64); k.lathe(O, F, [[-0.0262, 0.0420], [-0.014, 0.0540], [-0.002, 0.0582]], [Color8(118, 14, 12), 0.22, 0.0, 3.0], CLOUD, 72); k.lathe(O, F, [[0.002, 0.0585], [0.020, 0.0590], [0.038, 0.0530]], [Color8(118, 14, 12), 0.22, 0.0, 3.0], VINE, 72); k.lathe(O, F, [[0.038, 0.0530], [0.050, 0.0505], [0.062, 0.0520]], BRONZE, FRET, 64); k.lathe(O, F, [[0.062, 0.0520], [0.066, 0.0530], [0.156, 0.0560]], [Color8(96, 22, 18), 0.25, 0.3, 3.0], CLOUD, 64)
 	k.lathe(O, F, [[0.156, 0.0560], [0.180, 0.0575], [0.215, 0.0640], [0.250, 0.0720], [0.270, 0.0765]], BRONZE, WAVES, 64)
 	for q in [[0.000, 0.0590, 0.0045], [0.041, 0.0535, 0.0034], [0.062, 0.0530, 0.0034], [0.160, 0.0575, 0.0042]]: Mini.hoop(k, F * (q[0] as float), F, q[1], q[2], BRASS, ROPE, 60)
 	for i in 12:   # petals, one row over the other

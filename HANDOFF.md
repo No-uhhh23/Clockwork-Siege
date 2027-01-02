@@ -825,7 +825,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   steel, blue steel. He is seen from behind, mostly in shade: judge new armour with the `back` and `game` views and in play. A piece hides and shades
   only itself (`Skin.tag`, `finish({slots})`), so any mixture holds. Co-op PROTO 5 (his joints changed). Test: tests/gear_look_test.gd.
 - Built by `node tools/models/build_captain.js` from `tools/models/captain/*.js` (how-to, file by file: its README.md): 13 armour looks (`assets/models/looks`
-  t0..t12, 89-250k triangles with LODs), katanas w3..w12, evolved blades evo1..4, hammers and axes 0..4 (`weapons`), ten pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`). **Don't export `looks`,
+  t0..t12, 89-250k triangles with LODs), ten pairs of first-person arms (`fpv/arms<N>`, `CapFPV.ARMS`); every weapon has its own sculpt since Jan 2, see "Every blade, hammer and axe". **Don't export `looks`,
   `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
 - `t10`'s tengu mask has a hooked hawk's bill since Dec 31, not the long straight nose.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
@@ -839,7 +839,7 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
 - The cape and war coat are cloth (`scripts/captain/cap_cape.gd`, `CapCape`, 0.12 ms a frame in the cloud): 30 joints that slide over his back, hips, legs and arms.
 - The gear screen's portrait is him in his guard with his weapon (`UI.preview.get_tex("looks", "t5:w7")`). `KsWarm.captain()` reads his next look and next weapon form ahead.
 - Look at him: `tests/captain_look.gd` (looks and views in a realm's light, or `--pieces=`), `captain_shots.gd` (every move), `captain_fpv_shots.gd --tier=9`.
-- Size: looks 51 MB, arms 7 MB, katanas 4 MB, evolved blades + hammers + axes 7.5 MB (9-47k triangles each, with LODs). Still V6.2's: stick, wooden swords, ranged arms. Not measured on the RTX 3060 Ti yet.
+- Size: looks 51 MB, arms 7 MB, all weapons 42 MB. Not measured on the RTX 3060 Ti yet.
 
 ## Audio (thread "Port the game audio", Dec 20)
 
@@ -2880,13 +2880,24 @@ Noah: "See how much detail you put into the rocket launcher there? could you put
 - **Built by** `tools/models/long_guns.gd`, `light_arms.gd`, `miniguns.gd`, `heavy_arms.gd` (each `godot --headless --path . --script ...`, under a minute), all on `weapon_kit.gd` (`Mk`:
   lathe, loft, tube, plate, sheet, sweep, gear, screw, blossom; materials at its top). They write `assets/models/weapons/*.res` and hang them in `fpv/w_*.scn`, `weapons/r_*.scn`,
   `tpa/*.scn`. Never re-export those scenes from V6.2.
-- **Look**: `ks_dragon.gdshader` with `ks_arms.tres` (`assets/fx/arms_engrave.png`, 20 bands, `tools/models/weapon_tex.py`; kinds 10-14 in the shader's head). From afar a fine pattern
+- **Look**: `ks_dragon.gdshader` with `ks_arms.tres` (`assets/fx/arms_engrave.png`, 24 bands, `tools/models/weapon_tex.py`; kinds 10-14 in the shader's head). From afar a fine pattern
   fades into a tint, or it flecks. Minigun barrels heat from a cool root over cherry red to an orange muzzle (`heat`). `Warm` compiles the shader for every ranged form.
 - **Cost**: 5k-145k triangles a weapon (a Dragon Launcher 287k) with lighter stages for afar; scene triangles +1-4% in third person, up to +20% in first person with Four Storms; same draw
   calls; frame time within noise (cloud, software). Not timed on a real card.
 - Fixed on the way: `CapTPA.rod()` scaled in the parent's frame, so bowstrings, sling cords, ramrod and harness rod missed their ends; the mortar was held upside down in third person.
 - Traps: a scene's mesh origin is its pivot; light materials blow out in the game's sun, so keep them darker than looks right alone; judge in the real game with Vulkan only.
 - `aim_track_test` fails on bow@1 as an automaton when all cases run together; it did before this work too and passes alone.
+
+## Every blade, hammer and axe, sculpted and engraved (Jan 2, 2027, same thread)
+- All 17 blades (w0..w12, evo1..4, evo4t), 5 hammers and 5 axes have new models; outline, grip, length and .json metas as before, so hits, poses, trails and the hammer's flames are untouched.
+- Each blade has its own guard, temper line (bands HAMON), flat (damask, blossoms, storm, circuit, dragon), silk over ray skin, charm and tassel: the table `looks()` in
+  `tools/models/blades.gd`. Hammers and axes: `tools/models/hafts.gd` (straw rope and a painted sun, a demon mask, turning gears over a furnace; gold relief on the axes' cheeks: pine bough,
+  vine, clouds and blossom, waves, dragon). `godot --headless --path . --script tools/models/blades.gd [-- w5 evo3]`, same for hafts.gd.
+- They now use `ks_arms.tres` (kinds 15 ground blade, 16 wheel turning about x, 17 dark with light in its cuts), so `"hd"` is gone from their .json. **Don't rebuild them with
+  `tools/models/captain/swords.js` / melee.js** and don't export them from V6.2: that would bring the old ones back.
+- Steel mirrors the dark ground when seen from above: its normal's height is folded up for the reflection (`k == 15` in ks_dragon), or every blade turns black in his hand.
+- Cost: 17-79k triangles each (before 2-46k) with lighter stages, scene triangles +1-3%, same draw calls, frame time in software no slower. Not timed on a real card.
+- `tests/axe_test.gd` random fight fails by chance, as often on the version before these models.
 
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's

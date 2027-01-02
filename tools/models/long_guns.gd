@@ -107,7 +107,14 @@ static func bar(s: Style) -> Mk:
 				u += 0.0135; g += 1
 	# breech: a stepped plug, the tang over the wrist
 	k.lathe(O, -F, [[0.010, 0.0212], [0.012, 0.0225], [0.018, 0.0225], [0.020, 0.0212], [0.020, 0.0212], [0.024, 0.0195], [0.029, 0.0130], [0.030, 0.0]], s.trim, STUD, 48)
-	k.lathe(O, F, [[-0.006, 0.0200], [-0.004, 0.0228], [0.010, 0.0228], [0.012, 0.0200]], s.trim, FRET, 48)
+	k.lathe(O, F, [[-0.008, 0.0205], [-0.007, 0.0226], [0.018, 0.0222], [0.019, 0.0200]], BLACK, VINE, 64)   # a sleeve of black lacquer, a gold vine on it, between two strings of beads
+	for q in [[-0.0075, 0.0226], [0.0180, 0.0221]]:
+		k.lathe(O, F, [[q[0] - 0.0022, q[1] - 0.0010], [q[0] - 0.0016, q[1] + 0.0008], [q[0] + 0.0016, q[1] + 0.0008], [q[0] + 0.0022, q[1] - 0.0010]], s.trim, ROPE, 48)
+		for i in 30: var w := TAU * i / 30.0; k.ball(Vector3(cos(w), sin(w), 0) * (q[1] + 0.0012) + F * (q[0] as float), Vector3.ONE * 0.0013, s.trim, -1, {"n": 8})
+	for i in 10:   # a lotus closes over the plug behind
+		var w := TAU * (i + 0.5) / 10.0; var d := Vector3(cos(w), sin(w), 0); var A := []; var q := []
+		for j in 9: var u := j / 8.0; A.append(d * lerpf(0.0222, 0.0150, pow(u, 2.2)) - F * (0.0085 + 0.0185 * u)); q.append([0.0068 * sin(PI * pow(u * 0.9 + 0.08, 0.7)) + 0.0001, 0.0012])
+		k.tube(A, q, s.trim, -1, 8, {"up": d, "fixed_up": true})
 	k.screw(Vector3(0, 0.0, 0.030), -F, 0.0052, BRIGHT, 0.8)
 	# the muzzle: a lotus that opens, petals in two rows
 	k.lathe(O, F, [[e - 0.058, 0.0150], [e - 0.056, 0.0182], [e - 0.050, 0.0190], [e - 0.046, 0.0182], [e - 0.044, 0.0152]], s.trim, ROPE, 40)
