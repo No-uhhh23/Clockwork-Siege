@@ -353,6 +353,7 @@ func _path_out() -> Variant:
 	return _po
 
 func update(dt: float) -> void:
+	_rounds = 0
 	sim_t += dt; _dt = dt
 	_chain_step(); _hop_step(dt)
 	if _timers.size():
@@ -1170,9 +1171,10 @@ func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L:
 	if ns != null and plain and native_rays and dmg > 0 and not tick and dtype != "melee" and KsNet.co == null and src is Tower and not src.possessed:
 		var at := PackedVector3Array(); var F := KsU.node("FX"); var c: Array = colr if colr is Array else [3, 2.6, 1.6]; var zap: bool = colr is Array and colr[2] > colr[0] * 1.2
 		for e in hits: at.append(Vector3(e.x, e.y + KsU.center(e), e.z))
-		ns.blows(hits, dmg, dtype, src, st.shred)
+		ns.blows(hits, dmg, dtype, src, st.shred); _rounds += 1
+		var crowded: bool = _rounds > 2 or F == null or F.budget < 450.0   # (a lone railgun's round flashes on every foe it strikes)
 		for i in at.size():
-			if i >= LOOKS and (F == null or F.budget < 4.0 or F._born >= F.BIRTHS): break
+			if i >= LOOKS and (F == null or F.budget < 4.0 or crowded and F._born >= F.BIRTHS): break
 			var v := at[i]
 			KsU.fx(&"glow", [v.x, v.y, v.z, 1, c, 0.12])
 			KsHitFx.foe("zap" if zap else "ray", v.x, v.y, v.z, -dx, -dz, gp, false, i == 0)
@@ -1190,7 +1192,8 @@ func ray(src: Variant, ax: float, ay: float, az: float, dx: float, dz: float, L:
 
 ## how far a ray gets before the ground, then the foes it goes through, nearest first (KsShots.ray_hits is this in C++)
 var native_rays := true
-const LOOKS := 4   # foes along a troop's ray whose flash is never left out
+const LOOKS := 4   # foes along a troop's ray who flash however many rounds fly (while the effects' budget lasts, as ever)
+var _rounds := 0   # such rounds since the last step
 func _ray_hits(ax: float, ay: float, az: float, dx: float, dz: float, L: float, w: float, slope: float) -> Array:
 	var k := 1.0
 	while k <= L:
