@@ -543,7 +543,7 @@ func _go_from(C, ST: Dictionary, m: Vector3, dk: float, aim := {}) -> void:
 	if kind == "bullet" and not ST.get("wave"):
 		C.fx("muzzle", [m.x + fx * mo, m.y + fy * mo, m.z + fz * mo, fx, fy, fz, (0.8 if ST.get("spin") else 2.0 if ST.get("scope") else 1.5) * (1.0 if tp else 0.45)])
 		if ST.get("smoke"): C.fx("smoke", [m.x + fx * (mo + 0.2), m.y, m.z + fz * (mo + 0.2), 3, 0.8, [0.6, 0.58, 0.55], 0.4, 1.2, 0.6])
-	if ST.get("wave"): blast50(C, m, fx, fz, mo, tp, fy)
+	if ST.get("wave"): blast50(C, m, fx, fz, mo, tp, fy); C.tell(KsShow.SHOT, [m.x, m.y, m.z, t.x, t.y, t.z])
 	if ST.get("rocket"):
 		C.fx("smoke", [m.x - fx * 2.0, m.y, m.z - fz * 2.0, 2, 0.6, [0.55, 0.52, 0.5], 0.35, 0.7, 0.8])
 		C.fx("muzzle", [m.x, m.y, m.z, fx, fy, fz, 1.7 if tp else 0.7])

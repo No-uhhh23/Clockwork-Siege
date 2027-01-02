@@ -23,6 +23,8 @@ var post: Variant = null       # the tower he is in (or the keep): his name stan
 var help: KsStorySet           # who drags him home when he falls (CapRescue in his own copy; here only the one with his hands on him)
 var _q: Array = []           # [arrival, flags, transform, hips, weapon, weaponL, rotations]
 var _t := 0.0
+var show := KsMateShow.new()   # his lightning, his engines, his great round
+func now() -> float: return _t + LATE
 
 ## the damage source of his blows in the host's battle: reads like the captain's, but his kills are told to his own copy
 class Src extends RefCounted:
@@ -66,6 +68,9 @@ static func pack(C: Node) -> PackedByteArray:
 	if C.alive() and C.mode in ["idle", "move"]: fl |= 2
 	if C.act != null and C.act.kind in ["cut", "seq", "iaiDash", "iaiZan"]: fl |= 4
 	if C.rescue and C.rescue.hauled(): fl |= 8
+	if C.art:
+		if HamJets.fits(R) and C.art.art() == "hammer": fl |= KsShow.burn_i(C.art._throttle(C.act)) << 4
+		if C.act != null and C.act.kind in ["cut", "whirl"] and C.art.storm.fits(): fl |= 128
 	b[0] = fl; b[1] = clampi(roundi(255.0 * C.hp / maxf(1.0, C.hp_max)), 0, 255)
 	var T := R.g.transform
 	_v3(b, 2, T.origin); _qt(b, 14, T.basis.get_rotation_quaternion())
@@ -106,7 +111,7 @@ func take(b: PackedByteArray) -> void:
 
 func set_look(s: String, parent: Node3D) -> void:
 	if s == _look or parent == null: return
-	_look = s
+	_look = s; show.reset()
 	var p := s.split("|")
 	if rig == null: rig = CapRig.new()
 	_q.clear()
@@ -168,11 +173,12 @@ func draw(dt: float) -> void:
 			var W := rig.g.global_transform * rig.weapon.transform
 			trail.push(W * Vector3(0, float(rig.w.get("base", 0.1)), 0), W * Vector3(0, float(rig.w.get("tip", 0.9)), 0), _t)
 		trail.update(_t)
+	show.draw(rig, trail, a[1], _t, 0.0 if Game.get_tree().paused else dt)
 
 func _arm(bone: String, dx: float) -> Vector3: return rig.g.transform * (rig.skel.get_bone_global_pose(rig.bi[bone]) * Vector3(dx, -0.05, 0))
 
 func drop() -> void:
-	alive = false; held.clear(); _q.clear(); _look = ""; post = null
+	alive = false; held.clear(); _q.clear(); _look = ""; post = null; show.reset()
 	if rig and is_instance_valid(rig.root): rig.root.queue_free()
 	if trail and is_instance_valid(trail): trail.queue_free()
 	if tag and is_instance_valid(tag): tag.queue_free()

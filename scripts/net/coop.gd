@@ -64,6 +64,7 @@ var _births: Array = []
 var _deaths: Array = []
 var _early := {}                # guest: uid -> when he broke it before the host said so
 var _asked := {}
+var _his_torn := {}            # host: foe -> the way, for the blows that come next
 var _held: Array = []           # host: foes pinned by the mate
 var _mctx: RefCounted
 var _port := KsNet.PORT
@@ -106,6 +107,9 @@ func _battle_on() -> bool: return Game.state == "battle" and Battle.active and n
 # ============================================================================================ hooks in the game (see KsNet)
 ## Enemies.damage, both sides: what this copy's captain does to a foe goes to the host
 func on_damage(e: Foe, amt: float, dtype: String, src: Variant, opts: Dictionary) -> void:
+	if live and amt > 0.0:   # who is torn apart by it (the Siegebreaker): told with his death, so he bursts on both screens
+		if opts.get("rip") is Vector3: _rips[e.uid & 0xffff] = opts.rip
+		elif _rips.size(): _rips.erase(e.uid & 0xffff)
 	if not in_it or truth or not live or not e.alive: return
 	var from := -1 if src is CapSrc else -9
 	if from == -9 and _post != null and clock < _post_t:
@@ -114,6 +118,7 @@ func on_damage(e: Foe, amt: float, dtype: String, src: Variant, opts: Dictionary
 	if from == -9: return
 	var d: Variant = opts.get("dir")
 	stat.his += amt
+	if opts.get("rip") is Vector3: _torn.append_array([float(e.uid & 0xffff), opts.rip.x, opts.rip.z])
 	_hits.append([e.uid & 0xffff, amt, dtype, float(opts.get("crit", 0.0)), float(opts.get("shred", 0.0)), d if d is Vector3 else null, bool(opts.get("dot", false)), from])
 
 ## Enemies.kill in the mirror: true = not yet, the host hasn't said so. His own kills fall at once (a wrong guess comes back: _on_foes)
@@ -126,6 +131,13 @@ func hold_kill(e: Foe, src: Variant) -> bool:
 
 func on_shove(what: String, e: Variant, v: float) -> void:
 	if in_it and (mine or _post != null) and live and e is Foe: link.say("shove", [what, e.uid & 0xffff, v])
+
+## Captain.tell: something of this copy's captain that the friend's copy draws (KsMateShow). Goes out with the pose
+var _show: Array = []
+var _torn := PackedFloat32Array()   # guest: foe, way x, way z of the blows that tear apart, told just before the blows themselves
+var _rips := {}                     # uid -> the way of the last blow that fell on it, if that one tears apart
+func show(what: int, a: Array) -> void:
+	if live and _show.size() < KsShow.MOST: _show.append([what, PackedFloat32Array(a)])
 
 ## the guest asks, the host does: true = asked, don't do it here
 func ask(what: String, args: Array) -> bool:
@@ -205,7 +217,9 @@ func _process(delta: float) -> void:
 		_pose_t = maxf(0.0, _pose_t + 1.0 / POSE_HZ)
 		var b := KsMate.pack(Captain)
 		if b.size(): link.stream(POSE, b)
+		if _show.size(): link.say("fx", _show); _show = []
 	if guest:
+		if _torn.size(): link.say("rips", _torn); _torn = PackedFloat32Array()
 		if _hits.size(): link.say("hits", _hits); _hits = []
 		return
 	_pin()
@@ -263,7 +277,7 @@ func _his_post(n: int) -> void:
 func _part() -> void:
 	live = false; _his_post(-1); mate.drop()
 	for e in _held: if e.blocker == mate: e.blocker = null
-	_held.clear(); by_id.clear(); _hits.clear()
+	_held.clear(); by_id.clear(); _hits.clear(); _show.clear(); _torn.clear(); _rips.clear(); _his_torn.clear()
 	paused_him = false; _said_pause = false; _was_own = false; _said_post = -1; _post = null
 	if _held_up: _held_up = false; if UI.mode == "none" and not UI.pause_open: get_tree().paused = false
 	if _sign != null and is_instance_valid(_sign): _sign.queue_free()
@@ -343,7 +357,10 @@ func _card(e: Foe) -> Array:
 		BOSS_KEYS.map(func(k): return e.boss_state[k]) if e.boss_state is Dictionary else []]
 
 func _died(e: Foe, src: Variant) -> void:
-	if live: _deaths.append([e.uid & 0xffff, src == mate.src, e.die_type])
+	if not live: return
+	var d := [e.uid & 0xffff, src == mate.src, e.die_type]
+	if _rips.has(d[0]): d.append(_rips[d[0]]); _rips.erase(d[0])
+	_deaths.append(d)
 
 ## births before deaths, both before the stream that no longer names them
 func _flush() -> void:
@@ -403,6 +420,8 @@ func _fits(what: String, d: Variant) -> bool:
 	match what:
 		"hits": return d is Array and d.all(func(h): return h is Array and h.size() == 8 and h[0] is int and _num(h[1]) and h[1] >= 0.0 and h[2] is String and _num(h[3]) and _num(h[4]) and (h[5] == null or h[5] is Vector3 and h[5].is_finite()) and h[6] is bool and h[7] is int)
 		"shove": return d is Array and d.size() == 3 and d[0] is String and d[1] is int and _num(d[2])
+		"fx": return KsShow.fits(d)
+		"rips": return d is PackedFloat32Array and d.size() % 3 == 0 and d.size() <= 1200 and Array(d).all(_num)
 		"who": return d is Array and d.all(func(u): return u is int)
 		"tree": return d is Array and d.size() == 5 and d.all(_num)
 		"wreck": return d is int and d >= 0 and d < World.plots.size()
@@ -420,7 +439,7 @@ func _fits(what: String, d: Variant) -> bool:
 	return true
 
 func _on_said(what: String, d: Variant) -> void:
-	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look", "wreck", "tree"]): return
+	if not _fits(what, d) or (not guest and not live and what in ["hits", "shove", "ask", "fell", "who", "post", "pause", "look", "wreck", "tree", "fx", "rips"]): return
 	if not guest and what in FOR_GUEST: return
 	match what:
 		"hello":   # host: a second captain knocks
@@ -450,6 +469,8 @@ func _on_said(what: String, d: Variant) -> void:
 		"pause": paused_him = bool(d)
 		"post": if d is int: _his_post(d)
 		"look": mate.set_look(str(d), Game.scene)
+		"fx": if live: mate.show.take(d, mate.now())   # (a version without these lets them pass)
+		"rips": for i in d.size() / 3: _his_torn[int(d[i * 3])] = Vector3(d[i * 3 + 1], 0, d[i * 3 + 2])
 		"wreck":   # the automaton he drove is wrecked: here too it is out until the next wave
 			var t: Variant = World.plots[d].tower
 			if t != null and t.branch == "A" and Possess.active != t:
@@ -464,10 +485,12 @@ func _on_said(what: String, d: Variant) -> void:
 				if h[4] > 0.0: o.shred = h[4]
 				if h[5] != null: o.dir = h[5]
 				if h[6]: o.dot = true
+				elif h[7] == -1 and _his_torn.has(h[0]): o.rip = _his_torn[h[0]]
 				var from: Variant = mate.src if h[7] == -1 else Keep.src if h[7] == -2 else World.plots[h[7]].tower if h[7] >= 0 and h[7] < World.plots.size() else null
 				if from == null: continue
 				if e.boss and h[7] == -1: stat.his += Bosses.cap_dmg(e, h[1], h[2], from, o)
 				else: stat.his += Enemies.damage(e, h[1], h[2], from, o)
+			_his_torn.clear()
 		"shove":
 			var e: Variant = _foe(d[1])
 			if e != null:
@@ -527,7 +550,7 @@ func _tell(what: String, d: Variant) -> void:
 				_early.erase(r[0]); by_id.erase(r[0]); net.erase(e)
 				if e == null or not e.alive: continue
 				e.die_type = r[2]
-				Enemies.kill(e, Captain.src if r[1] else null, {"no_split": true})
+				Enemies.kill(e, Captain.src if r[1] else null, {"no_split": true} if r.size() < 4 else {"no_split": true, "rip": r[3]})
 		"wave":
 			Battle.wave = d[0]; Battle.wave_data = d[1]; Battle.next_wave = {}; Battle.state = "wave"; Battle.wave_time = 0.0
 			Battle.prep_started = true; Battle.started_first = true; Battle.od_left = Battle.od_charges(d[0])

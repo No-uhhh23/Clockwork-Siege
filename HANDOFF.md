@@ -624,12 +624,23 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - **The charge**: 0..100, by bites and kills, never faster than `GAIN.rate` a second (about 35 s of steady fighting). Blue ring outside the red one at the crosshair (foot_hud), prompt "[C] Call the storm" when full.
 - **The storm** (act `storm`, phases `ph`): call (crossed axes, the great stroke) -> fly (6.4 m up, WASD, axes wheel under him and grind, the sky strikes round the spot he looks at; 3.9 s or a click) -> gather -> dive -> land (the
   thunderclap rolls out at `CLAP.v` and throws foes back; Blood Rage full). Untouchable throughout (iframe_t). Anything that takes him out of it (tower, fall, another weapon, a scene) ends it in `watch()`.
-- While it lasts the axes are in `art.fly_ax`, so a friend in co-op sees them wheel; the friend does not see the lightning (no message for it, PROTO unchanged).
+- A friend in co-op sees all of it: see "What a friend sees of the last weapons" below. Arcs along the ground are laid one a frame (`_ground`): twelve at once were a 19 ms frame.
 - Speed: at most `KILLS` foes fall to it in a frame, the rest in the next ones. All lightning is one draw call: `StormBolts` (scripts/fx/storm_bolts.gd): `strike()` = a stroke that cools by itself, `hold(slot, ..)` = an arc for this
   frame. The shader bends, forks and flickers it. Clouds: `shaders/fx/storm_cloud.gdshader`; darkness: the titans' `titan_dread.gdshader` at priority -98 (after the grass, -99; not on lite/low graphics). Warmed in `KsWarm._draw_slash`.
 - Comfort: only the two great strokes light the whole land, the quick ones light their own spot; "Reduce flashes" takes the second flicker out and softens the rest.
 - Sounds: `capStorm*` in `tools/sfx/build_weapons.py` (real sparks and thunder, CC0; no hiss, nothing that rings).
 - Tests: `tests/storm_test.gd` (rules, 25 storms cut short), `tests/storm_film.gd` (the real game: pictures, kills, ms a frame). arms_power lv 48 without the storm: one foe / crowd 490 / 2274 -> 532 / 2746.
+
+## What a friend sees of the last weapons (co-op, Jan 2, 2027)
+- The storm (call, strokes, landing, darkness), lightning in the blows, the hammer's jets, trails and slams, the Siegebreaker's round and whom it tears apart. `scripts/net/mate_show.gd` (KsMateShow, `KsMate.show`) draws them
+  with the SAME code as for his own captain: a stand-in `Body` with the mate's rig is given to a `CapArt` / `CapStorm` of its own (`storm.own = false`). So looks are written once: keep what a move LOOKS like (`*_look` functions:
+  bolt, stroke, land, leap, zap, slam) apart from whom it HITS, and call `C.tell(KsShow.X, [numbers])` beside it.
+- Messages: `KsShow` (scripts/net/show.gd): kind + a few numbers, sent with the pose, at most 48 a message, checked on arrival. About 0.4 kB a second in a storm, whatever the crowd. The engines' throttle and "he is striking with the storm
+  axes" ride in spare bits of the pose's flags. An event waits `LATE` like the pose, so stroke and arm come together.
+- Torn apart: the way of the blow goes with the death (`died`, a fourth entry), and from the guest just before his blows (`rips`). The round drawn for a friend has dmg 0 and hurts nobody.
+- **PROTO stays 11**: an older game lets these messages pass (tried against 263b7d0, each as host): they play together, the older one just does not see them, nor does the newer one see what the older does not send.
+- The darkness is whole within 45 m of the storm and gone at 95; two storms at once share one. Not shown: a friend's other guns and bows (never were).
+- Tests: `T=coop_show_test tools/net/coop.sh DIR` (`--crowd=400`, `--lag=120 --loss=5`, `--old`); pictures: `--rec=FILE`, then `tests/coop_show_film.gd` plays that recording into one drawn game.
 
 ## The blades' lines of light (Jan 1, Noah: "thinner (they are foggy and thick) ... no abrupt endings, only trail off to fine points ... soooo amazing")
 - One line = one `CapBlade` (scripts/captain/cap_blade.gd, shaders/fx/cap_blade.gdshader): 32 points, a white-hot razor edge in a rim of the form's colour (`CapSlash.LOOKS`), four

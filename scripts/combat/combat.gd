@@ -501,6 +501,7 @@ func hand_sweep(dt: float) -> void:
 			if m[0] > stop: break
 			if p.wave != null:
 				struck += 1
+				if p.dmg <= 0.0: p.hit[m[1]] = true; continue   # (a friend's round, drawn here: KsMateShow)
 				if struck > BLOWS:   # a packed horde: the rest of this stretch takes the round over the next steps (_gust_step), as hard
 					p.hit[m[1]] = true; _gusts.append([m[1], p.dmg, Vector2(u.x, u.z).normalized(), 1.0, 1.2, p.wave, p.src, true]); continue
 			var q: Vector3 = o + v * m[0]
@@ -1181,6 +1182,7 @@ func _hop(q: Dictionary, cur: Variant) -> void:
 		if delay > 0: KsU.fx(&"after", [delay, func(): KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.16 if k == 0 else 0.11, 0.18, 3 if k == 0 else 1])])
 		else: KsU.fx(&"bolt", a + [[1.6, 2.6, 4.2], 0.15 if k == 0 else 0.11, 0.16 if k == 0 else 0.18, 2 if k == 0 else 1])
 		if k == 0 or KsU.spend(0.8): KsU.gnd(&"zap", [cur.x + (randf() - 0.5), cur.z + (randf() - 0.5), 0.9, _gp(src, 1.0)])   # batch 47
+		if KsNet.co and src is CapSrc: KsNet.co.show(KsShow.HOP, [a[0], a[1], a[2], a[3], a[4], a[5]])
 	else: KsU.gnd(&"struck", ["zap", cur.x, cy, cur.z, 0.0, 0.0, 0.5, false])   # (his men draw their own first stroke)
 	var x: float = cur.x; var z: float = cur.z
 	damage(cur, q.d, dtype, src, {})

@@ -362,11 +362,12 @@ func ham_burn(dt: float, eye: Vector3) -> void:
 		if jets and is_instance_valid(jets): jets.clear()
 		return
 	if jets == null or not is_instance_valid(jets): jets = HamJets.new(); C._root.add_child(jets)
-	var want := _throttle(C.act)
-	if want > 0.9 and jets.power < 0.5 and dt > 0.0 and not _roar: _roar = true; C.snd("capJetGo" if C.act.kind == "hamLeap" else "capJet", { possessed = true, x = C.x, z = C.z })
+	var want := _throttle(C.act) if burn < 0.0 else burn
+	if want > 0.9 and jets.power < 0.5 and dt > 0.0 and not _roar: _roar = true; C.snd("capJetGo" if C.act != null and C.act.kind == "hamLeap" else "capJet", { possessed = true, x = C.x, z = C.z })
 	elif want < 0.5: _roar = false
 	jets.update(C.rig.weapon.global_transform, want, C.sim_t, dt, eye, C._n("FX"))
 var _roar := false
+var burn := -1.0   # >= 0: how hard they burn, told from the friend's copy (KsMateShow)
 
 func _throttle(A) -> float:
 	if A == null: return 0.0
@@ -381,33 +382,8 @@ func _throttle(A) -> float:
 		"plunge": return 1.0
 	return 0.0
 
-## the hammer comes down: lv 0 (the combo's third blow) .. 3 (a full charge). Returns how many it struck.
-func ham_slam(lv: int, off: float, o := {}) -> int:
-	var fx := sin(C.yaw); var fz := cos(C.yaw)
-	var cx: float = C.x + fx * off; var cz: float = C.z + fz * off
-	var MK := melee_k()
-	var R0: float = HAM.r[lv] * (0.8 + 0.09 * float(MK.get("aoe", 2.0))) * float(o.get("rk", 1.0))
-	var dmg := art_dmg(HAM.dmg[lv] * float(o.get("dk", 1.0)))
-	var n := [0]
+func slam_look(cx: float, cz: float, lv: int, R0: float) -> void:
 	var gy: float = C.ground_y(cx, cz)
-	var s_ = C.strike_src()
-	if C._n("World").get("fell"): C._n("World").fell.blow(cx, cz, R0, 1.6 + lv * 0.9, true)
-	C.with_pri(func(): C.for_foes(cx, cz, R0 + 3.0, func(e):
-		if not _ev(e, "alive", true) or _ev(e, "kite", false) or float(_ev(e, "fl_t", 0.0)) > 0.0: return
-		var ex: float = e.x - cx; var ez: float = e.z - cz
-		var d := Vector2(ex, ez).length()
-		if d - _rad(e) * 0.6 > R0: return
-		n[0] += 1
-		var l := d if d > 0.0 else 1.0
-		var dm := dmg * (1.0 - 0.45 * clampf(d / R0, 0.0, 1.0))
-		var ux := ex / l if d > 0.2 else fx
-		var uz := ez / l if d > 0.2 else fz
-		if _hp(e) <= dm and n[0] < 24 and home_run(e, ux, uz, dm): return
-		C.set_blow(s_, ux * 3.5, uz * 3.5, 1.8)
-		C._damage(e, dm, { shred = 1.7, fxDir = Vector2(ux, uz), dtype = "blast" }); C.blow = null
-		if not _ev(e, "alive", true): C.art_kill(e); return
-		if not fling(e, ux, uz, HAM.fd[lv], HAM.fh[lv] * (0.8 + 0.4 * randf()), { dmg = dm * 0.2, src = s_ }) and not _ev(e, "boss", false) and e is Object: e.stagger_t = maxf(e.stagger_t, 0.5 + 0.25 * lv)
-		if e is Object: e.flinch = 1.0))
 	var hot := HamJets.fits(C.rig)   # (the shock of its engines: blue)
 	C.fx(&"ring", [cx, gy + 0.15, cz, R0, [0.35, 1.2, 3.2] if hot else [3, 2.3, 1.3], 0.38 if hot else 0.45, 1.1 if hot else 1.6]); C.fx(&"ring", [cx, gy + 0.2, cz, R0 * 0.5, [1.1, 2.4, 3.8] if hot else [3.4, 2.8, 1.8], 0.28])
 	if lv >= 2: C.fx(&"ring", [cx, gy + 0.25, cz, R0 * 1.25, [0.5, 1.1, 2.4] if hot else [2, 1.5, 0.9], 0.6, 1.2])
@@ -437,6 +413,34 @@ func ham_slam(lv: int, off: float, o := {}) -> int:
 		if not wet: _slam_fire(cx, gy, cz, R0, lv)
 	C.snd("capSlam%d" % clampi(lv, 0, 3), { x = cx, z = cz, possessed = true })
 	if lv >= 1: C.snd("quake", { x = cx, z = cz, possessed = true, gainK = 0.6 })   # the deep end under it
+
+## the hammer comes down: lv 0 (the combo's third blow) .. 3 (a full charge). Returns how many it struck.
+func ham_slam(lv: int, off: float, o := {}) -> int:
+	var fx := sin(C.yaw); var fz := cos(C.yaw)
+	var cx: float = C.x + fx * off; var cz: float = C.z + fz * off
+	var MK := melee_k()
+	var R0: float = HAM.r[lv] * (0.8 + 0.09 * float(MK.get("aoe", 2.0))) * float(o.get("rk", 1.0))
+	var dmg := art_dmg(HAM.dmg[lv] * float(o.get("dk", 1.0)))
+	var n := [0]
+	var s_ = C.strike_src()
+	if C._n("World").get("fell"): C._n("World").fell.blow(cx, cz, R0, 1.6 + lv * 0.9, true)
+	C.with_pri(func(): C.for_foes(cx, cz, R0 + 3.0, func(e):
+		if not _ev(e, "alive", true) or _ev(e, "kite", false) or float(_ev(e, "fl_t", 0.0)) > 0.0: return
+		var ex: float = e.x - cx; var ez: float = e.z - cz
+		var d := Vector2(ex, ez).length()
+		if d - _rad(e) * 0.6 > R0: return
+		n[0] += 1
+		var l := d if d > 0.0 else 1.0
+		var dm := dmg * (1.0 - 0.45 * clampf(d / R0, 0.0, 1.0))
+		var ux := ex / l if d > 0.2 else fx
+		var uz := ez / l if d > 0.2 else fz
+		if _hp(e) <= dm and n[0] < 24 and home_run(e, ux, uz, dm): return
+		C.set_blow(s_, ux * 3.5, uz * 3.5, 1.8)
+		C._damage(e, dm, { shred = 1.7, fxDir = Vector2(ux, uz), dtype = "blast" }); C.blow = null
+		if not _ev(e, "alive", true): C.art_kill(e); return
+		if not fling(e, ux, uz, HAM.fd[lv], HAM.fh[lv] * (0.8 + 0.4 * randf()), { dmg = dm * 0.2, src = s_ }) and not _ev(e, "boss", false) and e is Object: e.stagger_t = maxf(e.stagger_t, 0.5 + 0.25 * lv)
+		if e is Object: e.flinch = 1.0))
+	C.tell(KsShow.SLAM, [cx, cz, float(lv), R0]); slam_look(cx, cz, lv, R0)
 	C.view_kick(-0.8 - 0.6 * lv, 0.0, 0.0, 1.5 + 1.2 * lv)
 	_shake(0.3 + 0.18 * lv)
 	if C.ctl: C.cam_push(fx * 0.3, -1, fz * 0.3, 0.12 + 0.06 * lv)

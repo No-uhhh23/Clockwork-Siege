@@ -52,6 +52,9 @@ var _arm := 0.0        # which hand conducts: -1 left .. 1 right
 var _arm_to := 1.0
 var _spark := 0.0
 var _rag := 0
+var own := true         # false: a friend's storm, drawn on this screen by KsMateShow (nothing in it strikes)
+var veil_k := 1.0      # how much of the darkness this screen gets
+var _said := false     # the friend has been told of a storm
 
 func _init(art) -> void: A = art; C = art.C
 
@@ -70,6 +73,7 @@ func fill(killed: bool) -> void:
 		C.snd("capStormReady", { possessed = true })
 		C.fx(&"ring", [C.x, C.y + 0.2, C.z, 3.4, [1.2, 2.2, 4.0], 0.5, 1.2])
 		for w in heads(): C.fx(&"crackle", [w.x, w.y, w.z, BLUE, 5, 1.3, 0.2])
+		C.tell(KsShow.FULL, [])
 		var Sv: Node = C._n("Save")
 		var told: Dictionary = Sv.data.tutorial if Sv and Sv.get("data") is Dictionary and Sv.data.get("tutorial") is Dictionary else {}
 		if int(told.get("storm", 0)) < 3:
@@ -83,24 +87,31 @@ func zap(e, dmg: float) -> void:
 	var Cb: Node = C._n("Combat")
 	if Cb == null or not Cb.has_method("chain"): return
 	var y: float = e.y + A._up(e)
-	C.fx(&"crackle", [e.x, y, e.z, BLUE, 3, 1.5, 0.14])
+	zap_look(e.x, y, e.z); C.tell(KsShow.ZAP, [e.x, y, e.z])
 	Cb.chain(C.strike_src(), e, ZAP.n + 1, dmg * ZAP.dmg, ZAP.r, 0.85, "magic", {}, {}, true)
-	if C.fx_spend(1): C.snd("capStormZap", { possessed = true, x = e.x, z = e.z })
+
+func zap_look(x: float, y: float, z: float) -> void:
+	C.fx(&"crackle", [x, y, z, BLUE, 3, 1.5, 0.14])
+	if C.fx_spend(1): C.snd("capStormZap", { possessed = true, x = x, z = z })
 
 ## the leap buries them: the sky answers
 func struck_ground(x: float, y: float, z: float) -> void:
 	if not fits(): return
+	C.tell(KsShow.LEAP, [x, y, z]); leap_look(x, y, z)
+
+func leap_look(x: float, y: float, z: float) -> void:
 	_need()
 	bolts.strike(Vector3(x + randf_range(-3, 3), y + 26.0, z + randf_range(-3, 3)), Vector3(x, y, z), 0.5, 0.45, 0.9)
 	C.fx(&"light", [x, y + 1.5, z, 12.0, [1.4, 2.4, 4.4], 0.3]); _ground_arcs(x, y, z, 5, 4.2)
 	C.snd("capStormBolt", { possessed = true, x = x, z = z, gainK = 0.7 })
 
+var _ground := []   # arcs along the ground still to be drawn, one a frame: each is some 2 ms of work, and twelve at once were a long frame
 func _ground_arcs(x: float, y: float, z: float, n: int, r: float) -> void:
 	var a0 := randf() * TAU
 	for i in n:
 		var a := a0 + (i + randf() * 0.6) / n * TAU; var q := r * randf_range(0.7, 1.1)
 		var bx := x + cos(a) * q; var bz := z + sin(a) * q; var mx := x + cos(a + 0.2) * q * 0.5; var mz := z + sin(a + 0.2) * q * 0.5
-		C.fx(&"ground_arc", [[x, y + 0.15, z, mx, C.ground_y(mx, mz) + 0.16, mz, bx, C.ground_y(bx, bz) + 0.14, bz], [1.3, 2.5, 4.8], 0.3, 0.05])
+		_ground.append([[x, y + 0.15, z, mx, C.ground_y(mx, mz) + 0.16, mz, bx, C.ground_y(bx, bz) + 0.14, bz], [1.3, 2.5, 4.8], 0.3, 0.05, 0.35])
 
 # ================================================================= calling it
 ## [C]. True when he starts
@@ -120,6 +131,7 @@ func call_it() -> bool:
 	if C.block: C.block.release_all()
 	charge = 0.0; A.whirl_cd = 0.0; _clap = {}
 	C.snd("capStormCall", { possessed = true })
+	C.tell(KsShow.CALL, []); _said = true
 	Bus.emit("captainStorm", true)
 	return true
 
@@ -145,7 +157,7 @@ func clear() -> void:
 	for i in 2:
 		if _tr[i] and is_instance_valid(_tr[i]): _tr[i].queue_free()
 		_tr[i] = null
-	bolts = null; _cloud = null; _veil = null; _dark = 0.0; cam = 0.0; _clap = {}; charge = 0.0
+	bolts = null; _cloud = null; _veil = null; _dark = 0.0; cam = 0.0; _clap = {}; charge = 0.0; _ground.clear()
 
 # ================================================================= his flight
 ## the keys while it lasts (Captain.update_control): WASD carries him, a click brings him down early
@@ -182,13 +194,13 @@ func step(S: Dictionary, dt: float) -> void:
 		"fly":
 			C.x += S.vx * dt; C.z += S.vz * dt
 			_rise(1.0, dt); _sky(S, dt); _wheel(S, dt)
-			if S.p >= T.fly or S.get("early", false): _phase(S, "gather"); C.snd("capAxeCatch", { possessed = true })
+			if S.p >= T.fly or S.get("early", false): _phase(S, "gather"); C.snd("capAxeCatch", { possessed = true }); C.tell(KsShow.GATHER, [])
 		"gather":
 			C.x += S.vx * dt; C.z += S.vz * dt
 			_rise(1.18, dt); _home(S, clampf(S.p / T.gather, 0.0, 1.0), dt)
 			if S.p >= T.gather:
 				A.catch_axes(true); _phase(S, "dive"); S.x0 = C.x; S.z0 = C.z; C.yaw = atan2(_aim.x - C.x, _aim.z - C.z) if Vector2(_aim.x - C.x, _aim.z - C.z).length() > 1.0 else C.yaw
-				C.snd("capPlunge", { possessed = true })
+				C.snd("capPlunge", { possessed = true }); C.tell(KsShow.DIVE, [])
 		"dive":
 			var k := clampf(S.p / T.dive, 0.0, 1.0); var g: float = C.ground_y(C.x, C.z)
 			C.x = lerpf(S.x0, _aim.x - sin(C.yaw) * 1.2, k); C.z = lerpf(S.z0, _aim.z - cos(C.yaw) * 1.2, k)
@@ -208,28 +220,32 @@ func _rise(k: float, dt: float) -> void:
 func heads() -> Array:
 	var L := []
 	if C.rig == null or C.rig.weapon == null: return L
-	if A.fly_ax.size():
-		for f in A.fly_ax: L.append(f.g.get_child(0).global_transform * Vector3(0, 0.78, 0.1))
-	else:
-		for w in [C.rig.weapon, C.rig.weaponL]:
-			if w and w.is_inside_tree(): L.append(w.global_transform * Vector3(0, 0.78, 0.1))
+	for w in _axes(): if w and w.is_inside_tree(): L.append(w.global_transform * Vector3(0, 0.78, 0.1))
 	return L
+
+## the two axes as drawn, in his hands or out of them
+func _axes() -> Array: return A.fly_ax.map(func(f): return f.g.get_child(0)) if A.fly_ax.size() else [C.rig.weapon, C.rig.weaponL]
+func _out() -> bool: return A.fly_ax.size() > 0 or not own and C.rig.weapon.position.length() > 2.2   # (a friend's fly as his rig's own weapons: KsMate)
+func _hands() -> Array: return [C.rig.to_world(C.P.h), C.rig.to_world(C.P.free)] if own else [C.rig.hand_pos("R"), C.rig.hand_pos("L")]
 
 ## the great bolt falls on the crossed axes
 func _called(S: Dictionary) -> void:
 	S.struck = true
 	var h := heads(); var p: Vector3 = (h[0] + h[1]) * 0.5 if h.size() > 1 else Vector3(C.x, C.y + 4.0, C.z)
+	C.tell(KsShow.BOLT, [p.x, p.y, p.z]); bolt_look(p)
+	var s_ = C.strike_src()
+	C.for_foes(C.x, C.z, 8.0, func(e):
+		if not A._ev(e, "alive", true): return
+		var d := Vector2(e.x - C.x, e.z - C.z); var l := maxf(0.1, d.length())
+		if l < 7.0: A.fling(e, d.x / l, d.y / l, 3.0, 1.4, { src = s_ }))
+
+func bolt_look(p: Vector3) -> void:
 	for i in 3: bolts.strike(p + Vector3(randf_range(-5, 5), 34.0, randf_range(-5, 5)), p, [1.5, 0.7, 0.6][i], 0.75, 1.0 if i == 0 else 0.7)
 	_bang(p.x, p.z, 1.0); _ground_arcs(C.x, C.ground_y(C.x, C.z), C.z, 9, 6.5)
 	C.fx(&"glow", [p.x, p.y, p.z, 3.4, [2.0, 3.2, 5.0], 0.35]); C.fx(&"light", [p.x, p.y, p.z, 20.0, [2.0, 3.4, 5.6], 0.5])
 	C.fx(&"ring", [C.x, C.y + 0.2, C.z, 7.0, [1.6, 2.8, 4.8], 0.5, 1.8]); C.fx(&"sparks", [p.x, p.y, p.z, 26, 10, [2.2, 3.4, 5.0], 0.6, 0.09])
 	C.snd("capStormHit", { possessed = true })
 	C.cam_shake(0.75); C.view_kick(-1.2, 0.0, 0.0, 6.0); C._game(&"hit_stop", [0.07])
-	var s_ = C.strike_src()
-	C.for_foes(C.x, C.z, 8.0, func(e):
-		if not A._ev(e, "alive", true): return
-		var d := Vector2(e.x - C.x, e.z - C.z); var l := maxf(0.1, d.length())
-		if l < 7.0: A.fling(e, d.x / l, d.y / l, 3.0, 1.4, { src = s_ }))
 
 ## the axes leave his hands and begin to wheel (in art.fly_ax: a friend in co-op sees them there)
 func _loose() -> void:
@@ -240,7 +256,7 @@ func _loose() -> void:
 		m.transform = Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0)), Vector3(0, 0, -0.35)); g.add_child(m); g.scale = Vector3.ONE * C.rig.scl * 1.25
 		C._root.add_child(g); g.global_position = w.global_position
 		A.fly_ax.append({ g = g, s = s, t = 0.0, from = w.global_position }); w.visible = false
-	C.snd("capAxeThrow", { possessed = true })
+	C.snd("capAxeThrow", { possessed = true }); C.tell(KsShow.FLY, [])
 
 func _wheel(S: Dictionary, dt: float) -> void:
 	S.wheel += dt * WHEEL.spin * minf(1.0, 0.4 + S.p * 1.5)
@@ -289,14 +305,7 @@ func _sky(S: Dictionary, dt: float) -> void:
 
 func _strike(S: Dictionary, p: Vector3, big: bool) -> void:
 	_arm_to = -_arm_to; S.hot = true
-	bolts.strike(p + Vector3(randf_range(-6, 6), 33.0, randf_range(-6, 6)), p, 0.62 if big or S.n % 3 == 0 else 0.42, 0.5, 1.0)
-	_bang(p.x, p.z, 0.5)
-	var gy: float = C.ground_y(p.x, p.z)
-	C.fx(&"light", [p.x, gy + 1.6, p.z, 10.0, [1.5, 2.6, 4.6], 0.26]); C.fx(&"ring", [p.x, gy + 0.15, p.z, SKY.r, [1.3, 2.4, 4.4], 0.28, 1.1])
-	C.fx(&"sparks", [p.x, p.y + 0.3, p.z, 9, 8, [2.0, 3.2, 5.0], 0.4, 0.08])
-	if S.n % 2: _ground_arcs(p.x, gy, p.z, 3, 2.6)
-	if not C.ground_splash(p.x, p.z, 0.9): KsU.gnd(&"zap", [p.x, p.z, 1.2, 1.0])   # (a stroke into water throws it up)
-	C.snd("capStormBolt", { possessed = true, x = p.x, z = p.z }); C.cam_shake_at(0.16, p.x, p.z)
+	C.tell(KsShow.STROKE, [p.x, p.y, p.z, float(big), float(S.n % 6)]); stroke_look(p, big, S.n)
 	var dmg: float = A.art_dmg(SKY.dmg); var s_ = C.strike_src()
 	C.for_foes(p.x, p.z, SKY.r + 3.0, func(e):
 		if not A._ev(e, "alive", true) or _left <= 0: return
@@ -304,6 +313,16 @@ func _strike(S: Dictionary, p: Vector3, big: bool) -> void:
 		if l - A._rad(e) * 0.6 > SKY.r: return
 		_hurt(e, dmg * (SKY.boss if big else 1.0) * (1.0 - 0.35 * clampf(l / SKY.r, 0.0, 1.0)), d / l, s_)
 		if A._ev(e, "alive", true) and e is Object and not A._ev(e, "boss", false): e.stagger_t = maxf(e.stagger_t, 0.4))
+
+func stroke_look(p: Vector3, big: bool, n: int) -> void:
+	bolts.strike(p + Vector3(randf_range(-6, 6), 33.0, randf_range(-6, 6)), p, 0.62 if big or n % 3 == 0 else 0.42, 0.5, 1.0)
+	_bang(p.x, p.z, 0.5)
+	var gy: float = C.ground_y(p.x, p.z)
+	C.fx(&"light", [p.x, gy + 1.6, p.z, 10.0, [1.5, 2.6, 4.6], 0.26]); C.fx(&"ring", [p.x, gy + 0.15, p.z, SKY.r, [1.3, 2.4, 4.4], 0.28, 1.1])
+	C.fx(&"sparks", [p.x, p.y + 0.3, p.z, 9, 8, [2.0, 3.2, 5.0], 0.4, 0.08])
+	if n % 2: _ground_arcs(p.x, gy, p.z, 3, 2.6)
+	if not C.ground_splash(p.x, p.z, 0.9): KsU.gnd(&"zap", [p.x, p.z, 1.2, 1.0])   # (a stroke into water throws it up)
+	C.snd("capStormBolt", { possessed = true, x = p.x, z = p.z }); C.cam_shake_at(0.16, p.x, p.z)
 
 func _hurt(e, dmg: float, way: Vector2, s_) -> void:
 	C.set_blow(s_, way.x * 2.6, way.y * 2.6, 1.4)
@@ -320,7 +339,15 @@ func _bang(x: float, z: float, k: float) -> void:
 func _land(S: Dictionary) -> void:
 	_phase(S, "land")
 	C.land_k = 1.0
-	var x: float = C.x + sin(C.yaw) * 1.5; var z: float = C.z + cos(C.yaw) * 1.5; var y: float = C.ground_y(x, z)
+	var x: float = C.x + sin(C.yaw) * 1.5; var z: float = C.z + cos(C.yaw) * 1.5
+	C.tell(KsShow.LAND, [x, z]); land_look(x, z)
+	if C._n("World").get("fell"): C._n("World").fell.blow(x, z, CLAP.r * 0.75, 4.5, true)
+	_clap = { x = x, z = z, r = 2.5, hits = {}, dmg = A.art_dmg(CLAP.dmg), n = 0 }
+	A.rage_t = 0.0; A.add_fury(100.0)
+	Bus.emit("captainStorm", false)
+
+func land_look(x: float, z: float) -> void:
+	var y: float = C.ground_y(x, z)
 	for i in 7:
 		var a := i * TAU / 7.0; var r := 0.0 if i == 0 else randf_range(3.5, 9.0); var px := x + cos(a) * r; var pz := z + sin(a) * r
 		bolts.strike(Vector3(px + randf_range(-5, 5), y + 32.0, pz + randf_range(-5, 5)), Vector3(px, C.ground_y(px, pz), pz), 1.5 if i == 0 else 0.5, 0.8 if i == 0 else 0.55, 1.0)
@@ -335,12 +362,8 @@ func _land(S: Dictionary) -> void:
 		C.rocks.add_crack(x, z, 9.0, 0.0)
 		for i in 9: var a := (i + randf() * 0.6) / 9.0 * TAU; C.rocks.add_rock(x + cos(a) * 4.6, z + sin(a) * 4.6, randf_range(0.6, 0.95), randf() * 0.06)
 	KsU.gnd(&"zap", [x, z, 4.2, 3.0])
-	if C._n("World").get("fell"): C._n("World").fell.blow(x, z, CLAP.r * 0.75, 4.5, true)
 	C.snd("capStormSlam", { possessed = true }); C.snd("quake", { x = x, z = z, possessed = true, gainK = 0.6 })
 	C.cam_shake(1.1); C.view_kick(-2.6, 0.0, 0.0, 6.0); C.cam_push(0.0, -1.0, 0.0, 0.25); C._game(&"hit_stop", [0.11]); C._game(&"slow_mo", [0.3, 0.4])
-	_clap = { x = x, z = z, r = 2.5, hits = {}, dmg = A.art_dmg(CLAP.dmg), n = 0 }
-	A.rage_t = 0.0; A.add_fury(100.0)
-	Bus.emit("captainStorm", false)
 
 ## the thunderclap rolls out: whoever its front has passed is struck once, so many a frame
 func _clap_step(dt: float) -> void:
@@ -380,10 +403,12 @@ func watch(dt: float) -> void:
 	var away: bool = C.mode in ["tower", "keep", "down", "leap"] or C.staged.is_valid()
 	if on() and (away or not fits()): C.act = null
 	if C.rig != null and not on() and A.fly_ax.size() and A.fly_ax[0].has("from"): A.catch_axes(true); Bus.emit("captainStorm", false)
+	if _said and not on(): _said = false; C.tell(KsShow.END, [])
 	if away: show(dt)
 
 ## after his pose: the arcs, the trails, the sky
 func show(dt: float) -> void:
+	if dt > 0.0 and _ground.size(): C.fx(&"ground_arc", _ground.pop_front())
 	if _clap.size() and dt > 0.0:
 		if not on(): _left = KILLS
 		_clap_step(dt)
@@ -405,24 +430,22 @@ func _sky_step(S, up: bool, dt: float) -> void:
 	_lit = maxf(0.0, _lit - dt * 3.2)
 	for i in 3: _flash[i].z = maxf(0.0, _flash[i].z - dt * 3.4)
 	var seen := _dark > 0.0
-	_cloud.visible = seen; _veil.visible = seen and C.ctl and not Perf.key() in ["lite", "low"]
+	_cloud.visible = seen; _veil.visible = seen and veil_k > 0.01 and C.ctl and not Perf.key() in ["lite", "low"]
 	if not seen: _lit = 0.0; return
 	var k := smoothstep(0.0, 1.0, _dark)
 	if S != null and S.ph == "call" and S.p < 0.1: _cloud.global_position = Vector3(C.x, C.ground_y(C.x, C.z) + 30.0, C.z)
 	elif S != null: _cloud.global_position = _cloud.global_position.lerp(Vector3(C.x, C.ground_y(C.x, C.z) + 30.0, C.z), 1.0 - exp(-1.2 * dt))
 	_cm.set_shader_parameter("k", k); _cm.set_shader_parameter("now", fposmod(C.sim_t, 600.0)); _cm.set_shader_parameter("heart", 0.55 + 0.25 * sin(C.sim_t * 5.0) * (0.0 if _calm() else 1.0) + _lit)
 	_cm.set_shader_parameter("flash", _flash)
-	_vm.set_shader_parameter("k", 0.72 * k); _vm.set_shader_parameter("lit", _lit)
+	_vm.set_shader_parameter("k", 0.72 * k * veil_k); _vm.set_shader_parameter("lit", _lit)
 
 ## the arcs that live on the axes: a spark now and then, crawling all over them when the storm is full, and between them and his hands in the air
 func _arcs(S, dt: float) -> void:
 	var g := charge / NEED if S == null else 1.0
-	STEEL.set_shader_parameter("storm", 1.0 + 1.3 * g * g)
+	if own or not Captain.art.storm.fits(): STEEL.set_shader_parameter("storm", 1.0 + 1.3 * g * g)   # (one steel for all: his own charge comes first)
 	var fight: bool = C.act != null and C.act.kind in ["cut", "whirl"]
 	if fight: g = maxf(g, 0.5)
-	var L := []
-	if A.fly_ax.size(): for f in A.fly_ax: L.append(f.g.get_child(0))
-	else: L = [C.rig.weapon, C.rig.weaponL]
+	var L := _axes()
 	if L.size() < 2 or not L[0].is_inside_tree(): return
 	var sc: float = C.rig.scl; var ln := 0.05 * sc; var n := 1 + int(g * 2.0) if g < 1.0 else 3
 	for i in 2:
@@ -444,8 +467,8 @@ func _arcs(S, dt: float) -> void:
 			var q: Vector3 = _hist[i][maxi(0, _hist[i].size() - 3 - j * 3)]; var l: float = q.distance_to(h[i])
 			if l > 0.7 and l < 9.0: bolts.hold(15 + i * 2 + j, h[i], q, 0.2 - 0.07 * j, 1.0 - 0.3 * j, 2)
 	if S != null:
-		var hr: Vector3 = C.rig.to_world(C.P.h); var hl: Vector3 = C.rig.to_world(C.P.free); var body := Vector3(C.x, C.y + 2.0, C.z)
-		if A.fly_ax.size():
+		var hs := _hands(); var hr: Vector3 = hs[0]; var hl: Vector3 = hs[1]; var body := Vector3(C.x, C.y + 2.0, C.z)
+		if _out():
 			bolts.hold(6, hr, h[0], 0.2, 1.0, 2); bolts.hold(7, hl, h[1], 0.2, 1.0, 2); bolts.hold(8, h[0], h[1], 0.16, 0.8, 2)
 			bolts.hold(9, hr, body, 0.1, 0.8); bolts.hold(10, hl, body, 0.1, 0.8)
 			for i in 4:   # the wheel's rim: from one axe round to the other
@@ -457,21 +480,23 @@ func _arcs(S, dt: float) -> void:
 		elif S.ph != "land":
 			bolts.hold(6, h[0], h[1], 0.16, 1.0, 2); bolts.hold(7, h[0], body, 0.12, 0.8 if S.get("struck", false) else 0.0, 1); bolts.hold(8, h[1], body, 0.12, 0.8 if S.get("struck", false) else 0.0, 1)
 			if S.ph == "dive": C.fx(&"light", [C.x, C.y + 2.0, C.z, 12.0, [1.2, 2.2, 4.0], 0.1])
-	elif A.fly_ax.size() > 1: bolts.hold(6, h[0], h[1], 0.24, 1.0, 4); bolts.hold(7, h[1], h[0], 0.12, 0.8)   # thrown: a live arc runs between them
+	elif _out() and h.size() > 1: bolts.hold(6, h[0], h[1], 0.24, 1.0, 4); bolts.hold(7, h[1], h[0], 0.12, 0.8)   # thrown: a live arc runs between them
 	elif fight: pass
 	elif g >= 1.0: bolts.hold(6, h[0], h[1], 0.07, 0.7 * smoothstep(0.3, 1.0, sin(C.sim_t * 2.7)))
 
+var _tp := [null, null]
 ## the long blue smear the heads leave as they fly
 func _trails(S) -> void:
-	var fly: bool = A.fly_ax.size() > 0 and fits()
+	var fly: bool = fits() and _out(); var X := _axes() if fly else []
 	for i in 2:
 		var t = _tr[i]
 		if fly and (t == null or not is_instance_valid(t)):
 			if C._root == null: return
 			t = CapTrail.new(); C._root.add_child(t); _tr[i] = t
 		if t == null or not is_instance_valid(t): continue
-		if fly and i < A.fly_ax.size() and not (S != null and S.ph == "gather"):
-			var f: Dictionary = A.fly_ax[i]; var p: Vector3 = f.g.position; var c: Vector3 = f.get("tp", p); f.tp = p
+		if not fly: _tp[i] = null
+		elif i < X.size() and not (S != null and S.ph == "gather"):
+			var p: Vector3 = X[i].global_transform * Vector3(0, 0.35, 0); var c: Vector3 = _tp[i] if _tp[i] != null else p; _tp[i] = p   # (the point it spins about)
 			t.rich = 0.34; t.col = Color(0.8, 1.7, 4.4)
 			var n := 4
 			for j in range(1, n + 1):

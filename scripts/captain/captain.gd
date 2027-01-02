@@ -262,6 +262,9 @@ func fx_after(t: float, fn: Callable) -> void:   # FX.after: on the FX clock, or
 	var F := _n("FX")
 	if F and F.has_method("after"): F.after(t, fn)
 	else: fn.call()
+## co-op: what his friend's copy draws of it (KsMateShow)
+func tell(what: int, a: Array) -> void:
+	if KsNet.co: KsNet.co.show(what, a)
 func fx_spend(n: float) -> bool:
 	var F := _n("FX")
 	return F.spend(n) if F and F.has_method("spend") else true
