@@ -2858,8 +2858,9 @@ that is indicative of its power".
   heart wardens and the golden ram keep their own ends), with iron, gears, plates, the key and oil (`rip_step`: three bodies a frame). Who survives loses iron (`rip_hit`).
   The torn air reaches 3.2 m and really throws survivors aside now (it asked `Enemies.fling`, which never existed: `CapArt.fling`). Where it meets ground or rock it bursts (`Combat.rail_burst`: 4 m, half damage, thrown outward).
   The first kill of a shot is felt at any distance (`_ripped`): crash at his ear, a jolt, 0.05 s of stillness (not in co-op, not in a crowd: Game.hit_stop). A pale wake hangs along its path for 1.5 s.
-  The torn air's and the burst's blows wait in `Combat._gusts` and fall `BLOWS` (8) a step: all in one step they made a hitch in a packed horde.
-  Cost of a shot through 400 packed foes: worst step 13.4 ms against 12.3 when all die, 10 against 8 when none do (cloud, effects included). Pictures: `tests/rip_shot.gd`. In co-op the other player sees usual deaths.
+  At most `BLOWS` (8) foes a step take a blow: the torn air's, the burst's and the round's own hits past the eighth wait in `Combat._gusts` (cleared with the
+  battle), as hard as before. Firing into 400 packed foes at x3, worst frames (cloud): 13-15 ms when they live and 16-23 when they die, against 42-44 and 48-70 all at once.
+  Pictures: `tests/rip_shot.gd`. In co-op the other player sees usual deaths.
 - **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
 
 ## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")
