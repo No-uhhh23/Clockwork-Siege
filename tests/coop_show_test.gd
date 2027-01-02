@@ -33,7 +33,8 @@ func _init() -> void:
 		rec.append([Time.get_ticks_msec() / 1000.0, "look", N.mate._look])
 		N.link.blob.connect(func(k, b): if k == 1: rec.append([Time.get_ticks_msec() / 1000.0, "pose", b]))
 		N.link.said.connect(func(w, d): if w in ["look", "fx"]: rec.append([Time.get_ticks_msec() / 1000.0, w, d]))
-	for who in ["host", "join"]:
+	if o.has("cuts"): await cuts(); print("COOP %s %s" % ["PASS" if fails == 0 else "FAIL", me]); _mark("over"); await _wait("over"); quit(fails); return
+	for who: String in ["host", "join"]:
 		var act: bool = who == me; var Sh = N.mate.get("show"); var R = N.mate
 		C._take(); C.x = 16.0 if act else 30.0; C.z = 26.0 if act else 30.0; C.look_from_gear = false; C.cam_yaw = 0.6
 		# --- the storm
@@ -104,3 +105,36 @@ func _init() -> void:
 	if rec.size(): FileAccess.open(str(o.rec), FileAccess.WRITE).store_var(rec)
 	print("COOP %s %s" % ["PASS" if fails == 0 else "FAIL", me]); _mark("over"); await _wait("over"); quit(fails)
 func KsShow_names() -> Array: return ["CALL", "BOLT", "FLY", "STROKE", "GATHER", "DIVE", "LAND", "END", "FULL", "ZAP", "HOP", "LEAP", "SLAM", "SHOT"]
+
+## --cuts: a storm broken off in the air: nothing of it may stay on the other screen. Then both at once
+func cuts() -> void:
+	var Sh = N.mate.show
+	for who: String in ["host", "join"]:
+		for how: String in ["weapon", "down", "act", "throttle"]:
+			var k := who + how; var act: bool = who == me
+			if C.mode == "down" or C.rescue and C.rescue.get("on"): C.respawn()
+			C._take(); C.mode = "idle"; C.act = null; C.hp = C.hp_max; C.look_from_gear = false; C.x = 16.0 if act else 30.0; C.z = 26.0
+			C.arms.set_main(C, "hammer" if how == "throttle" else "axe", 4); await wait(1.0); await _both(k + "a")
+			if act:
+				if how == "throttle": C.start_cut(true, 0.6); await wait(0.3); C.arms.set_main(C, "blade", 2)
+				else:
+					C.art.storm.charge = 100.0; C.art.storm.call_it(); await wait(1.8); ok(C.act != null, k + ": up in the air")
+					match how:
+						"weapon": C.arms.set_main(C, "blade", 2)
+						"down": C.knock_out()
+						"act": C.act = null
+				_mark(k + "b")
+			else:
+				var up := false
+				while not _has(k + "b"): await process_frame; up = up or Sh.art.storm.on() or how == "throttle"
+				ok(up, k + ": seen"); await wait(2.4)
+				var St = Sh.art.storm
+				ok(not St.on() and St._dark == 0.0 and (St._cloud == null or not St._cloud.visible) and (Sh.art.jets == null or Sh.art.jets.power < 0.01 and not Sh.art.jets.visible), k + ": all of it is gone")
+			await _both(k + "c")
+			if how == "down": await wait(0.5); C.respawn(); await wait(0.3)
+	# both at once
+	C._take(); C.mode = "idle"; C.act = null; C.arms.set_main(C, "axe", 4); C.x = 16.0 if me == "host" else 26.0; C.z = 26.0; await wait(1.0); await _both("twoa")
+	C.art.storm.charge = 100.0; ok(C.art.storm.call_it(), "calls it with him"); await wait(2.0)
+	ok(C.art.storm.on() and Sh.art.storm.on() and Sh.art.storm.veil_k < 0.05, "two storms, one darkness (%.2f)" % Sh.art.storm.veil_k); await wait(6.0)
+	ok(not C.art.storm.on() and not Sh.art.storm.on() and C.art.storm._dark == 0.0 and Sh.art.storm._dark == 0.0 and C.art.fly_ax.is_empty(), "both over"); await _both("twob")
+	N._on_said("fx", [[3, PackedFloat32Array([NAN, 0, 0, 0, 0])], ["x"], 7]); N._on_said("fx", "x"); N._on_said("rips", PackedFloat32Array([1, 2])); N._on_said("fx", [[99, PackedFloat32Array()]]); await wait(0.3); ok(N.live, "nonsense from the wire is let pass")
