@@ -1,11 +1,11 @@
 extends RefCounted
 ## The bow line's last form (Noah, Dec 31: "2 more miniguns that go over your shoulders ... melting enemies"): the two guns on steel arms
-## over his shoulders. CapRig.set_weapon makes one when the model has a "yoke" (tools/models/quad_miniguns.gd), so a friend's captain and
+## over his shoulders. CapRig.set_weapon makes one when the model has a "yoke" (tools/models/miniguns.gd), so a friend's captain and
 ## every picture of him carry them too. The arms ride on his spine; the guns turn in their forks and look where his hands' guns look
 ## (follow, from every CapRig.apply); while he works them himself CapTPA.post aims them (aim): they stand up when he rests and swing down as he
 ## readies, kick, spin and heat up. Index 0 = over his right shoulder, 1 = his left.
 
-const PIVOT := Vector3(0.405, 0.6, -0.03)   # spine space, his left (tools/models/quad_miniguns.gd)
+const PIVOT := Vector3(0.405, 0.6, -0.03)   # spine space, his left (tools/models/miniguns.gd)
 const AXIS := Vector3(0, -0.06, 0.1274)       # gun space: the point of the barrels' axis that lies in the fork
 const REST := 0.7                            # how steeply they stand while he rests, rad
 const HEAT_UP := 2.2                          # s of fire to glow, s to cool
@@ -36,7 +36,7 @@ func _init(r, yoke: Node3D) -> void:
 		guns.append(o); bars.append(_bar(gun))
 	yoke.free()
 	bars.append(_bar(rig.weapon.get_child(0))); bars.append(_bar(rig.gun_l.get_child(0)))
-	hot = (load("res://shaders/ks_vertex_pbr.tres") as ShaderMaterial).duplicate()
+	hot = (load("res://shaders/ks_arms.tres") as ShaderMaterial).duplicate()
 	for b in bars: glow(b)
 
 ## the part of a gun that turns: the node beside its body's mesh

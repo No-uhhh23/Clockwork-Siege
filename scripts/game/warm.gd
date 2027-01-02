@@ -164,7 +164,7 @@ func _draw_slash() -> void:
 	J.power = 1.0
 	for i in 2: J.update(W, 1.0, i / 60.0, 1.0 / 60.0, cam.global_position)
 
-## the Dragon Launchers' own shader, as soon as they are his or the next form of his sling line (ks_dragon.gdshader)
+## the sculpted weapons' shader (ks_dragon.gdshader), as soon as such a weapon is his or the next form of its line
 func _draw_dragon(ps: PackedScene) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or DisplayServer.get_name() == "headless": return
@@ -228,7 +228,7 @@ func model(cat: String, id: String, then := Callable()) -> void:
 	want(p, func(ps):
 		KsData.put_model(p, ps)
 		KsData.model_meta(cat, id)
-		if id == "r_sling_4": _draw_dragon(ps)
+		if cat == "weapons" and id.begins_with("r_"): _draw_dragon(ps)
 		if then.is_valid(): then.call(), true)
 
 ## what this tower can become next: its next forms, or its vows

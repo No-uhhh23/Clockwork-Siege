@@ -79,7 +79,7 @@ static func key_for(k: String, si: int) -> String:
 func build_weapon(k: String) -> void:
 	if W: W.queue_free()
 	W = null; g = null; ex = null; p = {}; meta = {}
-	var path := KsU.mpath("res://assets/models/fpv/w_%s.glb" % CapTPA.SAME.get(k, k))
+	var path := KsU.mpath("res://assets/models/fpv/w_%s.glb" % k)
 	if not ResourceLoader.exists(path): return
 	var s: Node3D = (load(path) as PackedScene).instantiate()
 	W = s

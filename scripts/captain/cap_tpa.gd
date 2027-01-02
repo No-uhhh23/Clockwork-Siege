@@ -65,7 +65,6 @@ var mz_wl := Vector3.ZERO
 var belts := []
 var belt_ph := 0.0
 const BELT_N := 34
-const SAME := { quad = "mini" }   # the four miniguns wear the pair's pack and belts
 const TWIN_S := { mini = 1.08, quad = 1.08, mini1 = 1.12, rocket = 1.04 }
 
 func _init(captain) -> void:
@@ -115,7 +114,7 @@ static func rod(m: Node3D, a: Vector3, b: Vector3) -> void:
 	var d := b - a
 	var l := maxf(d.length(), 1e-4)
 	var q := _arc(Vector3.UP, d / l)
-	m.transform = Transform3D(Basis(q).scaled(Vector3(1, l, 1)), a)
+	m.transform = Transform3D(Basis(q) * Basis.from_scale(Vector3(1, l, 1)), a)
 
 static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 	if a.dot(b) < -0.9999:
@@ -135,7 +134,7 @@ func carry_pose() -> CapPose:
 			mini = mk.call({ h = [-0.36, 0.95, 0.1], b = [0.02, -0.28, 1], e = [0, -1, -0.28], L = 0, free = [0.36, 0.95, 0.1], bL = [-0.02, -0.28, 1], eL = [0, -1, -0.28] }),
 			sling = mk.call({ h = [-0.29, 0.94, 0.06], b = [0.05, -1, 0.12], e = [0, 0, -1], L = 0, free = [0.27, 0.9, 0.02] }),
 			basket = mk.call({ h = [-0.3, 0.96, 0.08], b = [0.05, -0.5, 0.85], e = [0, 0.7, -0.7], L = 0, free = [0.27, 0.9, 0.02] }),
-			mortar = mk.call({ h = [-0.22, 1.0, 0.18], b = [0.15, -0.2, 1], e = [0, 0, -1], gl = 0.25 }),
+			mortar = mk.call({ h = [-0.22, 1.0, 0.18], b = [0.15, -0.2, 1], e = [0, -1, 0], gl = 0.25 }),
 			rocket = mk.call({ h = [-0.35, 1.14, 0.2], b = [0, 1, 0.3], e = [0, -0.3, 1], L = 0, free = [0.35, 1.14, 0.2], bL = [0, 1, 0.3], eL = [0, -0.3, 1] }),
 			spear = mk.call({ h = [-0.28, 0.98, 0.1], b = [0.03, 1, 0.16], e = [0, 0, 1], L = 0, free = [0.27, 0.9, 0.02] }),
 		}
@@ -150,7 +149,7 @@ func build(k: String) -> void:
 	dispose()
 	key = k; rel_t = -99.0; hold = 0.3; draw_k = 0.0
 	var R = C.rig
-	var path := KsU.mpath("res://assets/models/tpa/%s.glb" % SAME.get(k, k))
+	var path := KsU.mpath("res://assets/models/tpa/%s.glb" % k)
 	if R == null or not ResourceLoader.exists(path): return
 	var inst: Node3D = (load(path) as PackedScene).instantiate()
 	var top: Node3D = inst.get_child(0) if inst.get_child_count() == 1 and inst.get_child(0).name.begins_with("tpa_") else inst
@@ -172,7 +171,7 @@ func build(k: String) -> void:
 		att[b] = a
 	inst.free()
 	_index(root)
-	var js := "res://assets/models/tpa/%s.json" % SAME.get(k, k)
+	var js := "res://assets/models/tpa/%s.json" % k
 	if FileAccess.file_exists(js):
 		var meta = JSON.parse_string(FileAccess.get_file_as_string(js))
 		if meta is Dictionary: M.meta = meta
@@ -192,7 +191,7 @@ func build(k: String) -> void:
 		for i in belts.size():
 			var mi: MultiMeshInstance3D = belts[i].duplicate(); mi.multimesh = belts[i].multimesh.duplicate()
 			root.add_child(mi); belts.append(mi)
-	var fj := "res://assets/models/fpv/w_%s.json" % SAME.get(k, k)   # the pairs' muzzles and feeds (gun space, from the FPV export)
+	var fj := "res://assets/models/fpv/w_%s.json" % k   # the pairs' muzzles and feeds (gun space, from the FPV export)
 	if TWIN_S.has(k) and FileAccess.file_exists(fj):
 		var tw = JSON.parse_string(FileAccess.get_file_as_string(fj))
 		if tw is Dictionary: M.twin = tw
