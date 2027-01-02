@@ -1,14 +1,17 @@
 extends SceneTree
 ## (Without zenjubo and tenbatsu: they deal in shares of a foe's life, and would kill the crowd that is measured.)
 ## Does a late castle hit as hard when the steps are longer? The life it takes from a standing crowd in ten game seconds at 60 to 20 steps a second, by tower.
-##   godot --headless --path . --script tests/step_power_test.gd -- [--enh=28] [--secs=6]
+##   godot --headless --path . --script tests/step_power_test.gd -- [--enh=28] [--secs=6] [--seed=5] [--only=choden: twelve of that vow, for a surer number]
+## One tower alone swings by chance (49-142% from seed to seed: whom its rounds pierce): judge a vow by --only= and several seeds.
 const KINDS := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora"]
 const ORDER := [30.0, 20.0, 30.0, 60.0]   # (the first only brings the towers up to speed: some quicken as they kill)
-const SET := ["tamakui", "ippatsu", "tenrai", "ippatsu", "ougon", "raihou", "takemikazuchi", "takemikazuchi", "choden", "raihou", "namari", "raihou"]
+var SET := ["tamakui", "ippatsu", "tenrai", "ippatsu", "ougon", "raihou", "takemikazuchi", "takemikazuchi", "choden", "raihou", "namari", "raihou"]
 func _init() -> void:
 	await process_frame
-	var enh := 28; var secs := 6.0
+	var enh := 28; var secs := 6.0; var sd := 5
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="): SET.fill(a.get_slice("=", 1))
+		if a.begins_with("--seed="): sd = int(a.get_slice("=", 1))
 		if a.begins_with("--enh="): enh = int(a.get_slice("=", 1))
 		if a.begins_with("--secs="): secs = float(a.get_slice("=", 1))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -28,7 +31,7 @@ func _init() -> void:
 	var KS: Script = load("res://scripts/combat/ks.gd"); KS.spread = true
 	var res := {}
 	for hz in ORDER:
-		seed(5); E.clear(); root.get_node("Combat").clear()
+		seed(sd); E.clear(); root.get_node("Combat").clear()
 		for i in 260:
 			var p: GamePath = B.paths[i % B.paths.size()]
 			var e: Foe = E.spawn(KINDS[i % 8], p, p.ext_s + 20.0 + (i % 65), (i % 5) - 2.0, {"grown": true})
