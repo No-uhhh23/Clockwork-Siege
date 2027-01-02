@@ -73,7 +73,7 @@ func _init() -> void:
 		if not is_finite(C.P.h.length()) or not is_finite(C.x): bad += 1; print("  FAIL not a number at step ", k); break
 	I.atk = false; I.atk_down = false; I.aim_down = false; I.aim = false; I.move = Vector2.ZERO; I.sprint = false; I.jump_hit = false; I.dodge_hit = false
 	for i in 240: C.step(DT, DT)
-	ok(C.act == null and C.rig.weapon.visible and hung == 0 and absf(C.y) < 0.05 and (C.art.jets == null or C.art.jets.power < 0.01 and C.art.jets._gas.is_empty()), "a random fight of 9000 steps leaves him free and the engines out")
+	ok(C.act == null and C.rig.weapon.visible and hung == 0 and absf(C.y) < 0.05 and (C.art.jets == null or C.art.jets.power < 0.01 and C.art.jets._gas.is_empty() and not C.art.jets.visible), "a random fight of 9000 steps leaves him free and the engines out")
 	ok(["sweep", "sweepR", "gyre", "fall", "hamKick", "hamCharge", "hamLeap"].all(func(x): return seen.has(x)), "blows seen: %s" % [seen.keys()])
 	C.arms.set_main(C, "blade", 0); C.step(DT, DT)
 	ok(C.art.jets == null or not C.art.jets.visible, "no engines on another weapon")
