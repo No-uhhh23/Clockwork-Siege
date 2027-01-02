@@ -17,9 +17,10 @@ func _initialize() -> void:
 	for id: String in ["hammer0", "hammer1", "hammer2", "hammer3", "hammer4", "axe0", "axe1", "axe2", "axe3", "axe4"]:
 		if only and not id in only: continue
 		var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/weapons/%s.json" % id)).w; var k := Mk.new(); var n := int(id.right(1))
-		if id.begins_with("axe"): axe(k, n, w.axeTop)
+		if id == "axe4": thunder(k, w.axeTop)
+		elif id.begins_with("axe"): axe(k, n, w.axeTop)
 		else: [club, maul, mallet, war, rocket][n].call(k, float(w.base) + 0.2)
-		save(id, k)
+		save(id, k, "res://shaders/ks_arms_storm.tres" if id == "axe4" else "res://shaders/ks_arms.tres")
 		put("weapons/" + id, {id.trim_suffix(str(n)): id})
 		var p := "res://assets/models/weapons/%s.json" % id; var s := FileAccess.get_file_as_string(p).replace(",\"hd\":1", ""); var f := FileAccess.open(p, FileAccess.WRITE); f.store_string(s); f.close()
 	quit()
@@ -218,12 +219,12 @@ static func rocket(k: Mk, top: float) -> void:
 	commas(k, Vector3(0, top, 0.398), Z, 0.100, GOLD)
 	for i in 8: var a := TAU * (i + 0.5) / 8.0; var c := Vector3(cos(a) * 0.167, top + sin(a) * 0.167, 0.392); k.lathe(c, Z, [[-0.001, 0.0210], [0.005, 0.0190], [0.007, 0.0165]], GOLD, -1, 20); spike(k, c + Z * 0.004, Z, Vector3(-sin(a), cos(a), 0), [[0.0, 0.0150, 0.0150], [0.010, 0.0130, 0.0130], [0.036, 0.0005, 0.0005]])
 	for i in 16: var a := TAU * i / 16.0; var d := Vector3(cos(a), sin(a), 0); k.ball(Vector3(0, top, 0.359) + d * 0.1990 + Z * 0.0315, Vector3.ONE * 0.0050, BRIGHT, -1, {"n": 8})
-	# four engines: copper trumpets with cooling fins, fire deep in them (their mouths: ham_jets.gd)
+	# four engines: copper trumpets with cooling fins, blue fire deep in them (their mouths: ham_jets.gd)
 	for x: float in [-0.078, 0.078]: for y: float in [-0.095, 0.095]:
 		var C := bez(Vector3(x, top + y, -0.195), Vector3(x, top + y, -0.235), Vector3(x * 1.10, top + y * 1.14, -0.285), Vector3(x * 1.16, top + y * 1.2, -0.325), 20); var d: Vector3 = (C[-1] - C[-3]).normalized()
 		k.tube(C, range(21).map(func(i: int) -> float: return 0.026 + 0.021 * pow(i / 20.0, 3.0)), COPPER, SMALL, 24); k.tube([C[-1] + d * 0.001, C[-3], C[-7]], [0.0430, 0.0350, 0.0200], SOOT, -1, 24, {"shade": 0.5}); k.lathe(C[-1], d, [[-0.006, 0.0460], [-0.003, 0.0520], [0.002, 0.0525], [0.004, 0.0480], [0.002, 0.0420]], GOLD, ROPE, 32)
 		for i: int in [3, 6, 9, 12]: k.lathe(C[i], (C[i + 1] - C[i - 1]).normalized(), [[-0.0022, 0.024], [-0.0018, 0.0330 + i * 0.0004], [0.0018, 0.0330 + i * 0.0004], [0.0022, 0.024]], GOLD if i % 2 else BLACKIRON, -1, 28)
-		k.lathe(C[-1], d, [[-0.0085, 0.0385], [-0.0060, 0.0200], [-0.0050, 0.0]], HOT, -1, 24, {"glow": 1.5})
+		k.lathe(C[-1], d, [[-0.0085, 0.0385], [-0.0060, 0.0200], [-0.0050, 0.0]], [Color8(40, 140, 255), 0.4, 0.0, 6.0], -1, 24, {"glow": 1.5})
 	k.lathe(Vector3(0, top, -0.212), -Z, [[0.0, 0.070], [0.006, 0.0720], [0.014, 0.0660], [0.014, 0.0660], [0.030, 0.0560], [0.030, 0.0560], [0.034, 0.0590], [0.040, 0.0560], [0.040, 0.030]], GOLD, CLOUD, 40); spike(k, Vector3(0, top, -0.240), -Z, X, [[0.0, 0.046, 0.046], [0.022, 0.056, 0.056], [0.060, 0.036, 0.036], [0.182, 0.0008, 0.0008]])
 	for q in [[0.070, 0.185, 0.075, 18, 2.0, [Color8(214, 146, 58), 0.24, 1.0, 16.0]], [-0.058, 0.181, 0.056, 14, -2.67, [Color8(168, 172, 184), 0.24, 1.0, 16.0]]]:   # the works on its back turn
 		var b := k.V.size(); k.gear(Vector3(0.030, top + q[1], q[0]), X, q[2], 0.022, q[3], q[5], 6, 0.1); spin_at(k, b, top + q[1], q[0], q[4]); k.lathe(Vector3(-0.015, top + q[1], q[0]), X, [[0.0, 0.0], [0.0, 0.0100], [0.090, 0.0100], [0.090, 0.0]], GOLD, -1, 20)
@@ -235,7 +236,7 @@ static func rocket(k: Mk, top: float) -> void:
 
 # ---- axes
 ## a dragon in relief on the cheek of the last axe: it climbs the crescent after a burning pearl. P(s, t) = the cheek, sg = which side
-static func dragon(k: Mk, P: Callable, sg: float) -> void:
+static func dragon(k: Mk, P: Callable, sg: float, GOLD := GOLD, COPPER := COPPER, FIRE := FIRE, glow := 1.3) -> void:
 	var n := X * sg; var on := func(s: float, t: float, h: float) -> Vector3: var q: Vector3 = P.call(s, t); return Vector3(sg * (q.x + h), q.y, q.z)
 	var A := []; var R := []; var N := 64
 	for i in N + 1:
@@ -354,3 +355,86 @@ static func axe(k: Mk, si: int, top: float) -> void:
 	if si == 2 or si == 4:
 		k.lathe(Vector3(0, top + eh * 1.5, 0), Y, [[-0.002, 0.0340], [0.002, 0.0365], [0.007, 0.0345], [0.007, 0.0345], [0.018, 0.0260], [0.030, 0.0200], [0.030, 0.0200], [0.033, 0.0225], [0.037, 0.0200], [0.037, 0.0]], GOLD, CLOUD, 32); var h := 0.17 if k4 else 0.13; spike(k, Vector3(0, top + eh * 1.5 + 0.030, 0), Y, Z, [[0.0, 0.0165, 0.0095], [0.026, 0.0245, 0.0130], [0.052, 0.0190, 0.0100], [h, 0.0006, 0.0004]])
 	elif si == 3: k.lathe(Vector3(0, top + eh * 1.5, 0), Y, [[-0.002, 0.0340], [0.002, 0.0360], [0.007, 0.0340], [0.007, 0.0340], [0.014, 0.0260], [0.020, 0.0120], [0.022, 0.0]], GOLD, WAVES, 32)
+
+# ---- Raijin's Twin Axes (Jan 2, 2027, Noah: "way cooler ... Think Thor's axes")
+## A great crescent of storm steel whose cutting edge hangs free of its cheek, held there by gold claws and standing lightning; the thunder god's drum for a poll;
+## a bolt for a spike; lightning running in the cuts of haft and cheek. The light's strength is ks_arms_storm.tres `surge` (CapStorm raises it as the storm gathers).
+const BOLT := [Color8(120, 196, 255), 0.4, 0.0, 6.0]
+const STORMS := [Color8(70, 158, 255), 0.26, 0.9, 17.0]
+const NIGHTS := [Color8(34, 42, 66), 0.26, 0.95, 13.0]
+const SILVERS := [Color8(176, 188, 208), 0.2, 1.0, 9.0]
+
+static func thunder(k: Mk, top: float) -> void:
+	var R0 := 0.355; var up := 1.24; var dn := 1.44; var ky := 1.15; var eh := 0.066; var TH := 0.030
+	var P := func(s: float, t: float) -> Vector3:
+		var a := lerpf(up, -dn, s); var far := pow(absf(s - 0.47) * 1.95, 3.2); var r := R0 * (1.0 + 0.24 * far); var e := Vector2(0.046 + r * cos(a), r * ky * sin(a)); var ay := lerpf(eh, -eh, s); var c := Vector2(e.x * 0.50, ay * 0.5 + e.y * 0.13); var w := 1.0 - t
+		var x := 0.0001 if t >= 1.0 else TH * (0.20 + 0.80 * pow(1.0 - t, 1.2)) * (pow((1.0 - t) / 0.22, 0.85) if t > 0.78 else 1.0) * (1.0 - 0.5 * pow(absf(2.0 * s - 1.0), 22.0))
+		return Vector3(x, top + w * w * ay + 2.0 * w * t * c.y + t * t * e.y, w * w * 0.02 + 2.0 * w * t * c.x + t * t * e.x)
+	var T2 := func(s: float) -> float: return 0.755 + 0.238 * pow(smoothstep(0.52, 1.0, absf(2.0 * s - 1.0)), 1.3)   # the edge's back runs out to a point at both horns
+	# the haft: black lacquer split by lightning, silver rings, blue silk, a drum for a pommel
+	var hz := func(y: float) -> float: return knots([[-0.245, 0.022], [-0.2, 0.012], [-0.08, 0.0], [0.2, 0.008], [top * 0.66, -0.004], [top + 0.085, 0.0]], y)
+	var H := []; for i in 33: var u := i / 32.0; var y := lerpf(-0.245, top + 0.085, u); var r := 0.030 - u * 0.09 if u < 0.1 else 0.0222 + 0.0015 * sin(u * 9.0); H.append([Vector3(0, y, hz.call(y)), X, Z, r * 0.92, r * 1.10, 2.2])
+	k.loft(H, STORMS, STORM, 30, {"bh": 0.07, "fold": 1.0, "glow": 2.2})
+	k.lathe(Vector3(0, -0.238, 0.021), -Y, [[-0.012, 0.0270], [-0.009, 0.0345], [0.000, 0.0365], [0.003, 0.0335], [0.003, 0.0335], [0.024, 0.0350], [0.024, 0.0350], [0.028, 0.0380], [0.034, 0.0355], [0.037, 0.0290], [0.037, 0.0290], [0.035, 0.0]], GOLD, CLOUD, 40)
+	commas(k, Vector3(0, -0.2735, 0.021), -Y, 0.026, BOLT); bound(k, -0.19, 0.14, 0.0228, 0.0266, silk(Color8(26, 40, 92)), [Color8(74, 96, 132), 0.42, 0.0, 12.0], RAY, 7, hz, 0.0058)
+	for y: float in [0.165, top * 0.6, top - 0.150]: hoop(k, y, 0.0254, 0.020, GOLD, FRET, hz.call(y), 0.92)
+	for g: float in [0.0, PI]:   # a vein of light climbing round the haft between the rings
+		for q in [[0.185, top * 0.6 - 0.02, 1.25], [top * 0.6 + 0.02, top - 0.17, 0.75]]:
+			k.tube(range(30).map(func(i: int) -> Vector3: var u := i / 29.0; var a: float = g + u * TAU * q[2] + (0.34 if i % 4 < 2 else -0.34) * (1.0 if i % 2 else 0.6); var y := lerpf(q[0], q[1], u); return Vector3(cos(a) * 0.0235, y, hz.call(y) + sin(a) * 0.0268)), [0.0021], BOLT, -1, 6, {"glow": 2.0})
+	tassel(k, Vector3(0.0, -0.278, 0.022), Color8(96, 176, 236), 0.085, GOLD)
+	# the head
+	var NS := 120; var inner := 0.20; var t1 := 0.60; var t2 := 0.755; var s0 := 0.0; var ts0 := [0.0, 0.07, 0.14, inner]; var ts1 := [inner, 0.28, 0.36, 0.44, 0.52, t1]; var ts3 := [0.0, 0.14, 0.30, 0.50, 0.74, 0.93, 1.0]
+	var Lt := 0.0; var Dt := [0.0]; for j in NS: Lt += (P.call(j / float(NS), 1.0) as Vector3).distance_to(P.call((j + 1) / float(NS), 1.0)); Dt.append(Lt)
+	for sg: float in [1.0, -1.0]:
+		var lay := func(ts: Array, m: Array, band: int, uk: Callable, v0: float, v1: float, o: Dictionary) -> void:
+			var A := []; var B := []
+			for j in NS + 1: A.append(ts.map(func(t: float) -> Vector3: var q: Vector3 = P.call(j / float(NS), t); q.x *= sg; return q)); B.append(ts.map(func(t: float) -> Vector2: return Vector2(uk.call(j), lerpf(v0, v1, (t - ts[0]) / (ts[-1] - ts[0])))))
+			o.face = X * sg; k.sheet(A, B, m, band, o)
+		lay.call(ts0, NIGHTS, -1, func(_j: int) -> float: return 0.0, 0.0, 1.0, {})
+		var F := []; var B2 := []; var bh := 0.115
+		for j in NS + 1:
+			F.append(ts1.map(func(t: float) -> Vector3: var q: Vector3 = P.call(j / float(NS), t); q.x *= sg; return q))
+			B2.append(ts1.map(func(t: float) -> Vector2: var q: Vector3 = P.call(j / float(NS), t); return Vector2((q.y - top) / (8.0 * bh) + 0.03, (q.z - 0.072) / bh)))
+		k.sheet(F, B2, STORMS, STORM, {"face": X * sg, "glow": 1.5})
+		var E1 := []; var E2 := []
+		for j in NS + 1: var t0: float = T2.call(j / float(NS)); E1.append(ts3.map(func(f: float) -> Vector3: var q: Vector3 = P.call(j / float(NS), lerpf(t0, 1.0, f)); q.x *= sg; return q)); E2.append(ts3.map(func(f: float) -> Vector2: return Vector2(Dt[j] / (26.0 * 0.24 * R0), lerpf(0.40, 1.0, (lerpf(t0, 1.0, f) - t2) / (1.0 - t2)))))
+		k.sheet(E1, E2, [Color8(112, 148, 196), 0.16, 0.95, 15.0], HAMON, {"face": X * sg, "glow": 1.5})
+		for q in [[t1 - 0.010, 0.0042, GOLD], [-1.0, 0.0032, SILVERS], [inner, 0.0022, GOLD]]: k.tube(range(NS - 1).map(func(j: int) -> Vector3: var u := (j + 1) / float(NS); var c: Vector3 = P.call(u, q[0] if q[0] > 0.0 else minf(0.999, (T2.call(u) as float) + 0.010)); c.x = (c.x + 0.0006) * sg; return c), range(NS - 1).map(func(j: int) -> float: return q[1] * (0.35 + 0.65 * sqrt(sin(PI * clampf(j / float(NS - 2), 0.02, 0.98))))), q[2], ROPE if q[1] > 0.0024 else -1, 8)
+		var n := X * sg; var cr := 0.034; var c: Vector3 = P.call(0.5, inner * 0.6); c = Vector3(sg * (c.x + 0.0014), c.y, c.z + cr * 0.55)   # the drum's three commas, alight in a wheel
+		k.lathe(c - n * 0.003, n, [[0.0, cr * 1.14], [0.0050, cr * 1.12], [0.0064, cr * 1.00], [0.0064, cr * 1.00], [0.0046, cr * 0.94], [0.0046, 0.0]], GOLD, -1, 40); k.gear(c + n * 0.0030, n, cr * 0.92, 0.0036, 16, SILVERS, 0); var g0 := k.V.size(); commas(k, c + n * 0.0022, n, cr * 0.64, BOLT); for v in range(g0, k.V.size()): k.U2[v].x = 2.0
+		dragon(k, func(s: float, t: float) -> Vector3: return P.call(s, t * 0.92), sg, GOLD, SILVERS, BOLT, 2.4)
+	# the two rims that face each other across the gap
+	for q in [[t1, 1.0], [t2, -1.0]]:
+		var A := range(NS + 1).map(func(j: int) -> Vector3: return P.call(j / float(NS), q[0] if q[1] > 0.0 else T2.call(j / float(NS)))); k.sheet(A.map(func(p: Vector3) -> Array: return [p, Vector3(-p.x, p.y, p.z)]), A.map(func(_p: Vector3) -> Array: return [Vector2.ZERO, Vector2.ZERO]), NIGHTS, -1, {"face": Z * q[1]})
+	for s: float in [0.0, 1.0]:   # top and bottom ends of both pieces
+		for span in [[s0, t1], [T2.call(s), 1.0]]:
+			var A := range(17).map(func(i: int) -> Vector3: return P.call(s, lerpf(span[0], span[1], i / 16.0))); k.sheet(A.map(func(q: Vector3) -> Array: return [q, Vector3(-q.x, q.y, q.z)]), A.map(func(_q: Vector3) -> Array: return [Vector2.ZERO, Vector2.ZERO]), NIGHTS, -1, {"face": Y if s == 0.0 else -Y})
+	for s: float in [0.075, 0.28, 0.5, 0.72, 0.925]:   # gold claws that hold the edge
+		var a: Vector3 = P.call(s, t1 - 0.05); var b: Vector3 = P.call(s, minf(0.97, (T2.call(s) as float) + 0.055)); a.x = 0.0; b.x = 0.0; var d := (b - a).normalized(); var w := 0.0125 if s > 0.1 and s < 0.9 else 0.0085; var xa: float = (P.call(s, t1) as Vector3).x; var xb: float = (P.call(s, T2.call(s)) as Vector3).x
+		k.loft([[a, d.cross(X), X, w * 0.5, xa + 0.0016, 2.4], [a.lerp(b, 0.25), d.cross(X), X, w * 1.25, xa + 0.0040, 2.6], [a.lerp(b, 0.5), d.cross(X), X, w * 0.62, xa + 0.0016, 2.4], [a.lerp(b, 0.76), d.cross(X), X, w * 1.05, xb + 0.0030, 2.6], [b, d.cross(X), X, w * 0.12, xb * 0.7 + 0.001, 2.2]], GOLD, VINE, 20, {"bh": 0.02})
+	var rng := RandomNumberGenerator.new(); rng.seed = 8
+	for i in 8:   # standing lightning in the gap: a stout bolt and a thin one in each window
+		var q := i / 2; var sa: float = [0.105, 0.305, 0.525, 0.745][q]; var sb: float = [0.255, 0.475, 0.695, 0.895][q]; var n := 8 if i % 2 == 0 else 11; var L := []; var side := 1.0
+		for j in n:
+			side = -side if rng.randf() < 0.78 else side; var u := clampf((j + rng.randf_range(-0.38, 0.38)) / float(n - 1), 0.0, 1.0); var sv := lerpf(sa, sb, u); L.append((P.call(sv, lerpf(t1, T2.call(sv), 0.5 + side * rng.randf_range(0.04, 0.38))) as Vector3) * Vector3(0, 1, 1) + X * rng.randf_range(-0.004, 0.004))
+		k.tube(L, range(n).map(func(j: int) -> float: return (0.0010 + 0.0034 * sin(PI * (j + 0.5) / n)) * (1.0 if i % 2 == 0 else 0.45)), BOLT, -1, 6, {"glow": 2.6})
+	# the eye that holds the haft
+	var b0 := k.V.size(); k.lathe(Vector3.ZERO, Y, [[-eh * 1.5, 0.020], [-eh * 1.46, 0.034], [-eh * 1.2, 0.040], [-eh, 0.0420], [-eh, 0.0420], [eh, 0.0420], [eh, 0.0420], [eh * 1.2, 0.040], [eh * 1.46, 0.034], [eh * 1.5, 0.020]], NIGHTS, CLOUD, 44)
+	for y: float in [-1.22, 1.22]: k.tube(range(41).map(func(i: int) -> Vector3: var a := TAU * i / 40.0; return Vector3(cos(a) * 0.0422, eh * y, sin(a) * 0.0422)), [0.0060], GOLD, ROPE, 9, {"loop": true, "up": Y})
+	k.move(Transform3D(Basis.from_scale(Vector3(0.9, 1, 1.05)), Vector3(0, top, 0)), b0)
+	# the poll: the thunder god's drum, struck end outward, in the grip of four claws
+	var o := Vector3(0, top, 0.0); var r := 0.074
+	k.lathe(o, -Z, [[0.030, 0.030], [0.036, 0.044], [0.046, 0.046], [0.046, 0.046], [0.050, 0.054], [0.058, r * 0.92], [0.064, r * 0.96]], GOLD, CLOUD, 48)
+	k.lathe(o, -Z, [[0.064, r * 0.94], [0.082, r * 1.02], [0.108, r * 1.05], [0.134, r * 1.02], [0.152, r * 0.94]], STORMS, STORM, 64, {"glow": 1.5})
+	for z: float in [0.066, 0.150]:
+		k.lathe(o, -Z, [[z - 0.010, r * 0.95], [z - 0.0095, r * 1.10], [z - 0.006, r * 1.15], [z + 0.006, r * 1.15], [z + 0.0095, r * 1.10], [z + 0.010, r * 0.95]], GOLD, FRET, 64)
+		for i in 14: var a := TAU * (i + 0.5) / 14.0; k.ball(o + Vector3(cos(a) * r * 1.15, sin(a) * r * 1.15, -z), Vector3.ONE * 0.0048, SILVERS, -1, {"n": 8})
+	k.lathe(o, -Z, [[0.160, r * 0.96], [0.157, r * 0.90], [0.157, r * 0.90], [0.160, r * 0.45], [0.161, 0.0]], [Color8(26, 32, 52), 0.3, 0.6, 3.0], -1, 48); var g1 := k.V.size(); commas(k, o - Z * 0.1605, -Z, r * 0.74, BOLT); for v in range(g1, k.V.size()): k.U2[v].x = 2.2
+	for i in 4:
+		var a := PI / 4.0 + i * PI / 2.0; var d := Vector3(cos(a), sin(a), 0)
+		k.tube(bez(o + d * 0.040 - Z * 0.034, o + d * 0.112 - Z * 0.052, o + d * 0.116 - Z * 0.150, o + d * 0.066 - Z * 0.214, 18), range(19).map(func(j: int) -> Array: var u := j / 18.0; return [0.0115 * pow(1.0 - u, 0.6) + 0.0003, 0.0085 * pow(1.0 - u, 0.6) + 0.0003]), SILVERS, DAMASK, 12, {"up": d})
+	# the spike: a bolt of bright steel, and two swept horns beside it
+	var ty := top + eh * 1.5; k.lathe(Vector3(0, ty, 0), Y, [[-0.002, 0.0350], [0.002, 0.0385], [0.008, 0.0365], [0.008, 0.0365], [0.020, 0.0275], [0.034, 0.0215], [0.034, 0.0215], [0.038, 0.0245], [0.043, 0.0210], [0.043, 0.0]], GOLD, CLOUD, 36)
+	var zig := [Vector2(-0.020, 0.030), Vector2(0.018, 0.030), Vector2(0.030, 0.100), Vector2(0.012, 0.094), Vector2(0.030, 0.158), Vector2(0.013, 0.152), Vector2(0.016, 0.262), Vector2(-0.022, 0.138), Vector2(-0.005, 0.143), Vector2(-0.030, 0.076), Vector2(-0.010, 0.082)]
+	k.plate(zig, Transform3D(Basis(-Z, Y, X), Vector3(0, ty, 0)), 0.017, 0.0062, [Color8(150, 186, 232), 0.16, 1.0, 9.0], -1, {"glow": 0.35})
+	for s: float in [1.0, -1.0]: k.tube(bez(Vector3(0, ty + 0.012, s * 0.026), Vector3(0, ty + 0.022, s * 0.070), Vector3(0, ty + 0.070, s * 0.082), Vector3(0, ty + 0.128, s * 0.062), 14), range(15).map(func(j: int) -> Array: var u := j / 14.0; return [0.0088 * pow(1.0 - u, 0.7) + 0.0003, 0.0062 * pow(1.0 - u, 0.7) + 0.0003]), GOLD, ROPE, 10, {"up": X, "fixed_up": true})

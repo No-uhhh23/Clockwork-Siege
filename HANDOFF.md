@@ -614,6 +614,23 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
 - Tests: `tests/axe_test.gd` (every blow, then a random fight), `tests/axe_film.gd` (test ground), `tests/axe_battle_film.gd` (a real battle).
   The stub foes there are dictionaries, so one blow counts several hits on them; real foes take one. Clip: port/captain/axe/axe_before_after.mp4.
 
+## Raijin's Twin Axes: lightning, and the storm he calls with C (Jan 2, 2027, Noah: "way cooler ... an insane special ability. Think Thor's axes")
+
+- The axes' last form (was "Twin War Axes"; still `axe4`, stage 5 of `data/arms_paths.json`, dmg 1.5 -> 1.65). Model: `thunder()` in `tools/models/hafts.gd` (rebuild: `godot --headless --path . --script
+  tools/models/hafts.gd -- axe4`): a crescent held off the cheek by gold claws with lightning standing in the gap, a thunder drum for a poll. Its own material `shaders/ks_arms_storm.tres` = ks_dragon.gdshader with
+  `storm` > 0 (light runs up it); `CapStorm` raises `storm` as the charge grows.
+- `scripts/captain/cap_storm.gd` (CapStorm, `Captain.art.storm`) is all of it. **Ordinary blows**: blue smears (`CapArt.axe_trail`), a chain of lightning from a bite at most every `ZAP.every` s, a stroke from the sky on the
+  leap that buries them, a live arc between the two thrown axes (`CapArt._net`: whoever it sweeps over is struck once a throw).
+- **The charge**: 0..100, by bites and kills, never faster than `GAIN.rate` a second (about 35 s of steady fighting). Blue ring outside the red one at the crosshair (foot_hud), prompt "[C] Call the storm" when full.
+- **The storm** (act `storm`, phases `ph`): call (crossed axes, the great stroke) -> fly (6.4 m up, WASD, axes wheel under him and grind, the sky strikes round the spot he looks at; 3.9 s or a click) -> gather -> dive -> land (the
+  thunderclap rolls out at `CLAP.v` and throws foes back; Blood Rage full). Untouchable throughout (iframe_t). Anything that takes him out of it (tower, fall, another weapon, a scene) ends it in `watch()`.
+- While it lasts the axes are in `art.fly_ax`, so a friend in co-op sees them wheel; the friend does not see the lightning (no message for it, PROTO unchanged).
+- Speed: at most `KILLS` foes fall to it in a frame, the rest in the next ones. All lightning is one draw call: `StormBolts` (scripts/fx/storm_bolts.gd): `strike()` = a stroke that cools by itself, `hold(slot, ..)` = an arc for this
+  frame. The shader bends, forks and flickers it. Clouds: `shaders/fx/storm_cloud.gdshader`; darkness: the titans' `titan_dread.gdshader` at priority -98 (after the grass, -99; not on lite/low graphics). Warmed in `KsWarm._draw_slash`.
+- Comfort: only the two great strokes light the whole land, the quick ones light their own spot; "Reduce flashes" takes the second flicker out and softens the rest.
+- Sounds: `capStorm*` in `tools/sfx/build_weapons.py` (real sparks and thunder, CC0; no hiss, nothing that rings).
+- Tests: `tests/storm_test.gd` (rules, 25 storms cut short), `tests/storm_film.gd` (the real game: pictures, kills, ms a frame). arms_power lv 48 without the storm: one foe / crowd 490 / 2274 -> 532 / 2746.
+
 ## The blades' lines of light (Jan 1, Noah: "thinner (they are foggy and thick) ... no abrupt endings, only trail off to fine points ... soooo amazing")
 - One line = one `CapBlade` (scripts/captain/cap_blade.gd, shaders/fx/cap_blade.gdshader): 32 points, a white-hot razor edge in a rim of the form's colour (`CapSlash.LOOKS`), four
   hairlines that leave it and come back. Everything about its shape is done in the shader, so a laid line costs a few uniforms a frame. Both ends always close to a needle
@@ -634,10 +651,16 @@ V6.2 sections 12, 15, 16, 22 plus batch 44 MOUNT/aim, ported with V6.2's names i
   hammer torn out behind him straight into `sweepR`. `KV` = the body's keys; BOOTS, TEAR, VAULT = its times. The old hsweep/hback/hfall in moves.json are
   only the reach and the line's identity now. While the head is planted (`P.bdW`) the rig's keep-out push leaves the hammer alone.
 - `gr` in CapPose = the right hand slid up the haft. A full turn (`turn`) keeps his first way of travel (`A.way`).
-- `scripts/captain/ham_jets.gd` (HamJets) + `shaders/fx/ham_jet.gdshader`: the plumes of the Great Warhammer (`hammer4`, the only one with nozzles). Gas is laid in
-  the world between frames, so the four plumes sweep behind the head. `CapArt._throttle` says how hard they burn in each act (also the charged leap and the
-  plunge); sound `capJet`, synthesised. About 0.5 ms a frame at full burn on a cloud CPU, nothing when out. A co-op friend does not see them yet.
-- The big dust cloud of the slam hid the kick: now `_dust_out`, low and outward. Rings of hammer4 are fire-coloured.
+- `scripts/captain/ham_jets.gd` (HamJets): the four engines of the Great Warhammer (`hammer4`, the only one with nozzles), blue since Jan 2 (Noah: "blue ... powerful and
+  high def", "keep the trails they look awesome"). Two layers: short hard jets on the hammer itself, a hull each, whose shader follows the eye's ray through the gas
+  (`shaders/fx/ham_jet.gdshader`, glow `ham_glow`); and the long trails, gas laid in the world between frames so four plumes sweep behind the head (`ham_trail.gdshader`:
+  tubes bent on the graphics card, never flat strips, which fold into sharp sheets where a trail turns to the eye; 0.2 ms a frame on a cloud CPU). `CapArt._throttle` says how hard they burn in each act. The rings,
+  the slam's sparks and the nozzles' glow (`tools/models/hafts.gd`) are blue too. A co-op friend does not see the flames yet.
+- Warm draws the engines once behind the load, going along with the camera (left standing in the world they were out of sight before they were drawn): `tests/ham_pipe_test.gd`.
+- Engine sounds, from CC0 rocket recordings (`build_weapons.py`, SOURCES_WEAPONS.md): `capJet` (a swing), `capJetHold` (four engines catch one by one as he winds up),
+  `capJetGo` (the charged leap), `capJetSlam` (over `capSlamN`). Torn and crackling, 4-7 % above 2.5 kHz, so no hiss.
+- A film with the game's own sound: `--write-movie x.avi` with tests/ham_film.gd or ham_battle_film.gd and `--every=1`.
+- The big dust cloud of the slam hid the kick: now `_dust_out`, low and outward. Rings of hammer4 are blue.
 - Damage a second against the old chain (arms_power --lines=hammer; one / crowd): lv 0 27/163 -> 25/173, lv 20 87/596 -> 84/612, lv 30 134/1107 -> 137/1106,
   lv 48 324/3328 -> 352/3002. `plain_hit` in cap_arms.gd must equal the sweep's dmg.
 - Checks: `tests/ham_test.gd`; films `tests/ham_film.gd` (test ground), `tests/ham_battle_film.gd` (real battle, vulkan).
@@ -2279,6 +2302,7 @@ trees, houses and the pads of bridges, dashed into towers and the castle wall, r
   Run it over several realms after any change to movement, troops, foes or loot. It found and we fixed: a script error when a weapon was swapped mid-burst
   (`Arms._pend`), foes popping up to 2 m aside when a dash ended in them (`Crowd.CAP_OUT`), warriors and the captain coming back inside the barracks / the castle,
   relics and gear dropped in a breach lying where nobody can reach them (`Loot._in_field`).
+- `glitch_hunt.gd`'s "captain held fast" counts only when no way out works: he first tries seven other directions, half a second each. At realm 9 (9.5, -47.3) an automaton (radius 1.25 m) pushed into the nook between two boulders; six of eight directions and the jump lead out, so it was no glitch.
 - `tests/play_input.gd -- --only=fight --realm=N`: a real fight through real keys and mouse (Enter, W, clicks, V, Space, R, Z), with pictures (`--shots=`). For many runs at
   once in the cloud add `--render-thread safe` (the rare text / picture crash shows often there otherwise).
 - A wrecked automaton is out until the next wave and keeps its wounds between rides (`Tower.auto_dead`, `auto_hp`; the port wrote to misspelt names, so it came back whole
@@ -2858,6 +2882,16 @@ that is indicative of its power".
 - **Mark**: `Ground.rail(x, z, v)`: crater, wide cracks that glow cyan for 3-4 s, a furrow along the flight (longer the flatter the shot), grass gone, spout of dust and clods; about 25 s. Water gets a tall splash, lava a burst of sparks. Never thinned out on the lowest graphics (`"sure"`). A friend in co-op does not see it.
   Mark sizes lie far apart on purpose: `mark()` renews marks of like size on one spot.
 - **Cost**: worst step of a round through 400 packed foes 5.9 ms (was 3.5), 8.1 when all die (was 6.4), cloud; one round in two seconds.
+- **Ripping (Jan 2)**: Noah: "2-4x more powerful and rip enemies apart ... throw the parts of enemies in all directions, just cause mayhem anywhere it fires". Damage 27 -> 81, plates
+  x2.5 (`shred`). `arms_power` one foe / crowd: lv 40 about 400/4000 -> 800/13300, lv 48 370-530/4900-5500 -> 1220/16400 (crits make one-foe figures jump).
+  Blows of a shot with `wave` carry `opts.rip` (a direction): `FX.ram_death` -> `FX.rip`: no fall, the body's own Frac pieces burst out at 2-3x the usual force, whatever its size (titans, warlords and brutes too; bosses,
+  heart wardens and the golden ram keep their own ends), with iron, gears, plates, the key and oil (`rip_step`: three bodies a frame). Who survives loses iron (`rip_hit`).
+  The torn air reaches 3.2 m and really throws survivors aside now (it asked `Enemies.fling`, which never existed: `CapArt.fling`). Where it meets ground or rock it bursts (`Combat.rail_burst`: 4 m, half damage, thrown outward).
+  The first kill of a shot is felt at any distance (`_ripped`): crash at his ear, a jolt, 0.05 s of stillness (not in co-op, not in a crowd: Game.hit_stop). A pale wake hangs along its path for 1.5 s.
+  At most `BLOWS` (8) foes a step take a blow: the torn air's, the burst's and the round's own hits past the eighth wait in `Combat._gusts` (cleared with the
+  battle), as hard as before. Firing into 400 packed foes at x3, worst frames (cloud): 13-15 ms when they live and 20-27 when they die, against 42-44 and 49-107 all at once;
+  the same kills (1321 and 1386 over six equal runs). Counting kills: lower max_hp too, healers give back a share of it.
+  Pictures: `tests/rip_shot.gd`. In co-op the other player sees usual deaths.
 - **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
 
 ## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")

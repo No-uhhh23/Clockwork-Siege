@@ -259,18 +259,51 @@ def _(r, i):   # he leaps with it
     x = whoosh(r, .6, [(0, 150), (.3, 520), (1, 200)], [(0, 0), (.22, 1), (.6, .4), (1, 0)], .7, .3)
     return mix((x, 0, 0), (clip(S1 + 'slam_03.ogg', .9), -7, 0), (clip(SW + '3.wav', .4, trim=False), 0, .05))
 
-@R('capJet', 3, -21.5, voices=2, win=.2, press=6, size=.9, wet=-15, bal=(.2, .4))
-def _(r, i):   # the four engines of the Great Warhammer catch: a growl of fast small explosions that climbs, then coughs out (all made here; no hiss)
-    t = .5; a = np.arange(n_(t)) / SR
-    L = [(thump(210, 85, .05), -4, 0), (crack(r, .003, (700, 3000)), -12, 0)]
-    for j in range(4):   # one engine each, a little out of step
-        f = (74 + 9 * j) * jit(r, .05) * (1 + .7 * np.minimum(a / .16, 1) - .5 * np.maximum(0, a - .24) / .26)
-        ph = np.cumsum(f * (1 + .05 * np.interp(a, np.arange(0, t + .01, .01), r.standard_normal(len(np.arange(0, t + .01, .01)))))) / SR
-        pop = np.exp(-(ph % 1.0) * 7.0) - .14
-        x = bp(st(sat(pop[:, None], 3.0)), 130, 2400) + .55 * bp(st(pop[:, None]), 500 + 90 * j, 1500 + 120 * j)
-        e = np.interp(a, [0, .025, .2, .3, t], [0, 1, .85, .35, 0])
-        L.append((x / np.abs(x).max() * e[:, None], -3, .006 * j, [-.5, .5, -.25, .25][j]))
-    return mix(*L)
+# ---- the four rocket engines of the Great Warhammer: a hard ignition, then a rocket's roar: torn, crackling, low and mid, never a hiss
+ROCKET = 'oga/rocket-engine/rocket_engine.001.wav'; LAUNCH = 'oga/rocket-launch/launch/launch.wav'; THRUST = 'oga/thruster/space_ship_0.ogg'; BLAST = 'oga/explosions-4/'
+def _shape(x, pts):
+    a = np.linspace(0, 1, len(x)); return x * np.interp(a, [p[0] for p in pts], [p[1] for p in pts])[:, None]
+def _roar(r, t, env, rate=1.0, bend=0.0):
+    """`t` seconds of rocket: the recorded engines driven hard, the tearing crackle of the exhaust on top, and four growls a little out of step"""
+    n = n_(t); a = np.arange(n) / SR; k = rate * jit(r, .05); o = r.uniform(1.0, 2.6)
+    lo = clip(ROCKET, 2.4 * k, o, o + t * 2.9, trim=False)[:n]; lo = sat(hp(lo, 70), 5)
+    th = bp(clip(THRUST, .62 * k, 1.0 + .3 * o, 3.2, trim=False)[:n], 140, 2600); th = sat(th / np.abs(th).max(), 2.5)
+    la = bp(clip(LAUNCH, .7 * k, 3.0, 5.2, trim=False)[:n], 180, 1900); la = sat(la / np.abs(la).max(), 3)
+    # crackle: sudden steep fronts that relax slowly, thick and uneven, as a rocket's sound tears in the air
+    c = np.zeros((n, 2)); m = int(t * 150); at = r.integers(0, n, m)
+    for ch in range(2): np.add.at(c[:, ch], np.minimum(at + r.integers(0, 40, m), n - 1), r.exponential(1.0, m) ** 1.5)
+    q = np.exp(-np.arange(n_(.012)) / (SR * .0022)); c = np.stack([np.convolve(c[:, ch], q)[:n] for ch in range(2)], 1); c = bp(sat(c / np.abs(c).max(), 3), 220, 3800)
+    g = np.zeros((n, 2))
+    for j in range(4):
+        f = (82 + 10 * j) * k * (1 + .35 * np.minimum(a / .12, 1) + bend * a / t); ph = np.cumsum(f * (1 + .06 * np.interp(a, np.linspace(0, t, 90), r.standard_normal(90)))) / SR
+        y = np.exp(-(ph % 1.0) * 6.0) - .16; p = [.3, .7, .42, .58][j]; g += np.stack([y * (1 - p), y * p], 1)
+    g = bp(sat(g / np.abs(g).max(), 3), 110, 2200)
+    def u(x): x = np.pad(x, ((0, max(0, n - len(x))), (0, 0))); return x / (np.sqrt((x ** 2).mean()) + 1e-9) * .2
+    x = u(lo) * .9 + u(th) * .7 + u(la) * .45 + u(c) * .95 + u(g) * .7
+    return fade(_shape(lp(sat(x, 1.6), 5200, 2), env), .002, .05)
+def _light(r, k=1.0):   # one engine catching: a slap of pressure
+    return mix((crack(r, .003, (900, 5000)), -7, 0), (dec(clip(BLAST + 'explosion2.ogg', 1.25 * k * jit(r)), .07), 0, 0), (thump(230 * k, 70 * k, .06, .3), 0, 0))
+
+@R('capJet', 5, -18.5, voices=3, win=.16, press=7, size=.9, wet=-15, bal=(.24, .36))
+def _(r, i):   # a swing: all four catch at once, roar through it and let go
+    x = _roar(r, .52, [(0, .25), (.06, 1), (.42, .85), (.7, .35), (1, 0)], [1.0, 1.08, .94, 1.13, 1.03][i], -.25)
+    return mix((_light(r, 1.0 + .05 * (i % 3)), 0, 0), (dec(clip(BLAST + 'explosions4.ogg', 1.1 * jit(r)), .11), -5, .004), (x, 0, .012))
+
+@R('capJetHold', 1, -24, voices=1, win=.5, press=5, size=.8)
+def _(r, i):   # he winds up: the engines catch one after the other, then wait, grumbling
+    L = [(_light(r, [1.0, 1.1, 1.2, 1.35][j]), [-3, -3, -2, 0][j], .10 + .105 * j, [-.5, .5, -.25, .25][j]) for j in range(4)]
+    return mix(*L, (_roar(r, 1.25, [(0, 0), (.1, .25), (.35, .5), (.8, .55), (1, 0)], .72, .35), -5, .1))
+
+@R('capJetGo', 3, -15.5, voices=1, win=.3, press=7, size=1.3, wet=-13, duck=[.35, .8], bal=(.27, .33))
+def _(r, i):   # the charged leap: he takes off on them
+    x = _roar(r, 1.15, [(0, .3), (.04, 1), (.3, .9), (.6, .45), (1, 0)], [.86, .92, .8][i], -.3)
+    return mix((_light(r, .8), 0, 0), (clip(BG + 'cannon_02.ogg', .9 * jit(r)), -3, 0), (dec(clip(BLAST + 'explosion3.ogg', .9), .3), -3, .005), (x, 1, .015), (thump(170, 48, .18, .6), 0, 0))
+
+@R('capJetSlam', 4, -14.5, voices=2, win=.12, press=7, size=1.4, wet=-12, duck=[.35, .8], o=.35, bal=(.27, .33))
+def _(r, i):   # the head meets the ground with all four still burning: the blast goes out along it
+    b = clip('oga/chunky-explosion/Chunky_Explosion.mp3', 1.15 * jit(r)); x = _roar(r, .6, [(0, 1), (.15, .9), (.45, .4), (1, 0)], [.9, .82, .97, .86][i], -.5)
+    return mix((crack(r, .005, (700, 5000)), -4, 0), (dec(b, .4), 0, 0), (dec(clip(BLAST + 'explosion1_0.ogg', .9 * jit(r)), .35), -3, .004), (clip(BG + 'bang_0%d.ogg' % [3, 9, 3, 9][i], .8 * jit(r)), -2, 0), (x, -3, .02),
+        (thump(190, 46, .17, .6), 1, 0), (clip(pick(r, GROUND), .8 * jit(r)), -8, .1))
 
 @R('capHomer', 3, -13.5, voices=2, win=.1, press=7, size=1.3, wet=-13, duck=[.3, .8], o=.25)
 def _(r, i):   # out of the park: the crack of it, then the machine whistling away
@@ -298,6 +331,40 @@ def _(r, i):   # end over end, each turn further off
     return mix(*L)
 @R('capAxeCatch', 3, -20, voices=2, win=.1, press=5)
 def _(r, i): return mix((clip(MW + 'wood_hit_0%d.ogg' % (7 + i % 3), .9), 0, 0), (clip(FW + 'sheath-squeeze-0%d.wav' % (1 + i))[:n_(.15)], -9, 0), (dec(clip(FW + 'sword-thermos-hit-01.wav', .75 + .08 * i), .12), -9, .005), (thump(210, 100, .05), -3, 0))
+
+# ============================================================================================ Raijin's Twin Axes: lightning and thunder (no hiss, no rain, nothing that rings)
+EL = 'electric/'; TH = S2 + 'thunder_01.ogg'
+def _snap(r, k=1.0):   # one electric snap: a real spark, its bite rounded off
+    return lp(peq(clip(EL + ('spark.wav' if r.random() < .6 else 'continuousspark.wav'), k * r.uniform(.5, .95)), 1400, 6, .7), 7500)
+def _tear(r, n, t, k=1.0):   # the air torn open: snaps that crowd at the start and thin out
+    return mix(*[(cut(_snap(r, k), r.uniform(.03, .09), .02), -2 - 13 * u + r.uniform(-3, 0), t * u ** 1.6, r.uniform(-.35, .35)) for u in np.sort(r.random(n))])
+def _body(r, p, t, tau):   # the roll: real thunder, brought up where a TV can play it
+    return dec(peq(hp(clip(TH, p), 90), 700, 9, .6)[:n_(t)], tau, .05)
+
+@R('capStormZap', 4, -25, voices=3, win=.07, press=5, size=.5)
+def _(r, i): return mix((_tear(r, 5, .09, .9), 0, 0), (_body(r, 2.2, .2, .06), -5, 0), (thump(260, 120, .03), -9, 0))
+
+@R('capStormBolt', 5, -17.5, voices=4, win=.06, press=7, size=1.3, wet=-13, o=.25)
+def _(r, i):   # a stroke close by: the crack, the tear, a short roll
+    return mix((clip(BG + 'bang_0%d.ogg' % (1 + i), .8 * jit(r)), -2, .004), (_tear(r, 12, .2, .8), 0, 0), (_body(r, 1.25 * jit(r, .1), .7, .2), -1, .01), (thump(190, 70, .1), -3, .003))
+
+@R('capStormHit', 2, -13.5, voices=1, win=.4, press=8, size=1.9, wet=-11, duck=[.5, .7], o=.6)
+def _(r, i):   # the great bolt on the crossed axes
+    return mix((clip(BG + 'cannon_0%d.ogg' % (2 + i), .75), -1, 0), (clip(BG + 'bang_0%d.ogg' % (6 + i), .7), -2, .006), (_tear(r, 26, .5, .7), 0, 0), (_body(r, .95, 1.7, .55), 1, .02), (thump(150, 52, .25, .6), 0, .004))
+
+@R('capStormSlam', 2, -12.5, voices=1, win=.5, press=9, size=2.4, wet=-10, duck=[.9, .6], o=1.0)
+def _(r, i):   # the thunderclap: steel into stone, the crack, and it rolls away over the hills
+    return mix((clip(S1 + 'slam_0%d.ogg' % (2 + i), .7), -1, 0), (clip(BG + 'cannon_0%d.ogg' % (4 + i), .65), 0, .01), (_tear(r, 34, .8, .65), 0, .005), (_body(r, .8, 2.6, .9), 2, .03), (_body(r, 1.1, 1.6, .6), -5, .42), (thump(130, 46, .35, .8), 0, .004))
+
+@R('capStormCall', 1, -19.5, voices=1, win=1, press=6, size=1.0, wet=-15, o=.05)
+def _(r, i):   # half a second until it strikes: snaps that run together faster and faster over a growl that rises
+    L = [(cut(_snap(r, .6 + .5 * u), .05, .02), -13 + 12 * u, .47 * u ** .55, r.uniform(-.4, .4)) for u in np.linspace(.02, 1, 22)]
+    g = peq(hp(clip(TH, 1.3), 90), 500, 6, .7)[:n_(.5)][::-1]
+    return mix(*L, (g, -4, 0), (clip(RP + 'creature_roar_02.ogg', .85), -11, .05))
+
+@R('capStormReady', 1, -20, voices=1, win=1, press=5, size=1.6, wet=-12, o=.5)
+def _(r, i):   # the storm is his: three quick snaps and far thunder answering
+    return mix((_tear(r, 6, .07, 1.0), -2, 0), (_tear(r, 6, .07, .85), 0, .13), (_tear(r, 12, .2, .7), 1, .27), (_body(r, .85, 1.8, .6), 0, .3))
 
 # ============================================================================================ guns (real ones: The Free Firearm Sound Library, near and mid microphones)
 def gun(folder, f, at, rate, t, tau=None, hold=.08):

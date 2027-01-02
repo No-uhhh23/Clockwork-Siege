@@ -152,7 +152,7 @@ func step(P: CapPose, dt: float) -> void:
 	var grounded: bool = not C.air and C.flip_k <= 0.0 and P.bdW < 0.5 and absf(P.bdUp) < 0.01
 	var turning: bool = kind == "cut" and bool(A.M.get("turn", 0)) and A.t < A.M.strikeEnd   # the Steam Whirl spins him round on the spot
 	var want_run: bool = grounded and C.move_k > 0.05 and v > RUN_FROM * (0.7 if mode == RUN else 1.0) and kind in ["", "pose", "iaiCharge", "hamCharge"]
-	var m := RUN if want_run else (STAND if grounded and not (kind in ["dodge", "whirl", "hamLeap", "hamKick", "plunge", "iaiDash"]) and not turning else FREE)
+	var m := RUN if want_run else (STAND if grounded and not (kind in ["dodge", "whirl", "hamLeap", "hamKick", "plunge", "iaiDash", "storm"]) and not turning else FREE)
 	var ready: float = C.guard_k * (1.0 - spr)
 	run_k += ((1.0 - ready if m == RUN and kind == "" else 0.0) - run_k) * (1.0 - exp(-11.0 * dt))
 	var hip_to := Vector3.ZERO   # the hips' own swing on top of the pose

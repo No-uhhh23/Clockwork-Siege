@@ -281,8 +281,9 @@
     "name": "Siegebreaker .50",
     "ico": "a_rail50",
     "kind": "bullet",
-    "dmg": 27,
+    "dmg": 81,
     "rate": 0.5,
+    "shred": 2.5,
     "speed": 340,
     "pierce": 999,
     "range": 260,
@@ -295,14 +296,15 @@
     ],
     "sfx": "siege50",
     "wave": {
-     "r": 2.6,
+     "r": 3.2,
      "core": 1,
      "k": 0.3,
-     "fl": 4.5,
+     "fl": 7,
      "max": 80,
-     "hr": 20
+     "br": 4,
+     "bk": 0.5
     },
-    "desc": "A .50 rail rifle on a harness. RMB = the scope, the wheel zooms. The round flies dead straight until it meets the ground and tears through everything within a metre of its line. The air it drags throws aside whatever stands a little further off."
+    "desc": "A .50 rail rifle on a harness. RMB = the scope, the wheel zooms. The round flies dead straight until it meets the ground and rips apart everything within a metre of its line. The air it drags throws aside whatever stands further off, and where it strikes the ground it bursts."
    }
   ]
  },
@@ -426,16 +428,16 @@
     "desc": "A hatchet in each hand, in one running flurry that never comes out the same way twice. Hold for the whirl; hurl the pair."
    },
    {
-    "name": "Twin War Axes",
+    "name": "Raijin's Twin Axes",
     "ico": "a_twinwar",
     "m": {
-     "dmg": 1.5,
+     "dmg": 1.65,
      "rate": 0.95,
      "bleed": 0.25,
      "twin": 0.8
     },
     "look": "twinwar",
-    "desc": "Two great war axes that never stop moving. Whirl through a pack, hurl the pair and catch them for a sure critical."
+    "desc": "The thunder god's own pair. Lightning leaps from every blow and runs between them when you hurl them. Fill the storm, press [C]: rise into the sky, rain thunder where you look, then crash down."
    }
   ]
  }

@@ -124,7 +124,7 @@ func find(x: float, z: float, r: float, mode: String, opts: Dictionary = {}) -> 
 func clear() -> void:
 	bigs.clear(); big_r = 0.0
 	for p in projs: pool.append(p)
-	projs.clear(); zones.clear(); hooks.clear(); _timers.clear(); _chain.clear(); _hops.clear()
+	projs.clear(); zones.clear(); hooks.clear(); _timers.clear(); _chain.clear(); _hops.clear(); _gusts.clear()
 	CombatLines.clear()
 	for k in _mm: if _mm[k].mmi: (_mm[k].mmi as MultiMeshInstance3D).multimesh.visible_instance_count = 0
 
@@ -247,7 +247,7 @@ func fire(o: Dictionary) -> Object:
 	p.radius = o.get("radius", 0.25); p.ttl = 0.0; p.cluster = o.get("cluster"); p.is_child = o.get("is_child", false)
 	p.end_blast = o.get("end_blast"); p.line_zap = o.get("line_zap"); p.on_burst = Callable()
 	p.wave = null; p.wave_hit.clear()
-	if o.get("wave") is Dictionary: p.wave = (o.wave as Dictionary).duplicate(); p.wave.merge({"n": 0, "hr": int(o.wave.get("hr", 0)), "run": 0.0, "ring_d": 1.5}, true)
+	if o.get("wave") is Dictionary: p.wave = (o.wave as Dictionary).duplicate(); p.wave.merge({"n": 0, "kills": 0, "run": 0.0, "ring_d": 1.5}, true)
 	p.top_attack = o.get("top_attack", false); p.dive = 0; p.wob = o.get("wob", 0.0)
 	p.scl = o.get("scl", 1.0); p.hug = o.get("hug", 0.0); p.look = o.get("look", ""); p.pinned = false
 	p.stuck_t = 0.0; p.bounce = 0; p.land = null; p.hs = 1.0; p.T = 0.0
@@ -356,6 +356,7 @@ func update(dt: float) -> void:
 	_rounds = 0
 	sim_t += dt; _dt = dt
 	_chain_step(); _hop_step(dt)
+	if _gusts.size(): _gust_step()
 	if _timers.size():
 		var due: Array = []; var keep: Array = []
 		for tm in _timers:
@@ -496,8 +497,13 @@ func hand_sweep(dt: float) -> void:
 			var d0 := o.y - KsU.ground_y(o.x, o.z); stop = clampf(d0 / maxf(1e-6, d0 - (o.y + v.y - gy)), 0.0, 1.0) if d0 > 0 else 0.0
 		if stop <= 0.0 or _rock_hit(o.x + v.x * stop, o.y + v.y * stop, o.z + v.z * stop): continue
 		if met.size() > 1: met.sort_custom(func(a, b): return a[0] < b[0])
+		var struck := 0
 		for m in met:
 			if m[0] > stop: break
+			if p.wave != null:
+				struck += 1
+				if struck > BLOWS:   # a packed horde: the rest of this stretch takes the round over the next steps (_gust_step), as hard
+					p.hit[m[1]] = true; _gusts.append([m[1], p.dmg, Vector2(u.x, u.z).normalized(), 1.0, 1.2, p.wave, p.src, true]); continue
 			var q: Vector3 = o + v * m[0]
 			if p.shell: detonate(p, q.x, q.y, q.z); p.alive = false; break
 			if pr_ > 0.6: q = _graze(m[1], o, v, q)
@@ -655,7 +661,9 @@ func _rock_step(p: Object, ox: float, oy: float, oz: float) -> bool:
 	if p.shell or p.end_blast or p.splash > 2:
 		if p.shell: detonate(p, p.x, p.y, p.z)
 		elif p.end_blast: end_blast(p)
-	else: KsHitFx.rock(p.kind, ox, oy, oz, true)
+	else:
+		KsHitFx.rock(p.kind, ox, oy, oz, true)
+		if p.wave != null: rail_burst(p, ox, oy, oz); KsU.fx(&"rip_hit", [ox, oy, oz, -Vector3(p.vx, p.vy, p.vz).normalized(), 2.0])
 	p.alive = false
 	return true
 
@@ -782,7 +790,7 @@ func in_ground(p: Object, ox: float, oy: float, oz: float) -> void:
 		if not p.splash: KsU.call_sys("Ground", &"shot", [p, hx, hz])
 		p.alive = false; return
 	if p.splash: splash(p, p.x, p.y, p.z, null)
-	elif p.wave != null: KsU.call_sys("Ground", &"rail", [p.x, p.z, Vector3(p.vx, p.vy, p.vz)])
+	elif p.wave != null: rail_burst(p, p.x, p.y, p.z); KsU.call_sys("Ground", &"rail", [p.x, p.z, Vector3(p.vx, p.vy, p.vz)])
 	else: KsU.call_sys("Ground", &"shot", [p, p.x, p.z])
 	p.alive = false
 
@@ -801,9 +809,9 @@ func head_hit(e: Variant, p: Object) -> bool:
 	var r: Variant = H.w * 1.1 + minf(p.radius, 0.25) * 0.5   # (the .50 is wide, a headshot is not)
 	return (d - u * t).length_squared() <= r * r
 
-## batch 50 (the captain's Siegebreaker .50, o.wave = {r, core, k, fl, max, hr}): the air the round drags tears into every foe
-## within r of its line (once each, at most max a shot): k of the round's damage at the line (x0.4 at the edge), thrown aside fl m;
-## a killing share outside the core throws the foe away like a hammer home run (at most hr a shot)
+## batch 50 (the captain's Siegebreaker .50, o.wave = {r, core, k, fl, max, br, bk}): the air the round drags tears into every foe
+## within r of its line (once each, at most max a shot): k of the round's damage at the line (x0.4 at the edge), thrown aside fl m. Who dies of it is ripped
+## apart (FX.rip). Where the round meets the ground or a rock it bursts: br m wide, bk of its damage (rail_burst)
 func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
 	var W: Dictionary = p.wave; var sx: float = p.x - ox; var sz: float = p.z - oz; var py: float = p.y
 	var g1 := py - KsU.ground_y(p.x, p.z)
@@ -816,8 +824,10 @@ func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
 	if W.ring_d <= 0 and W.run < 200:
 		W.ring_d = 5.5 if W.run < 60 else 16.0; var k := 1.4 / maxf(1.0, p.speed)
 		KsU.fx(&"beam_ring", [p.x, p.y, p.z, p.x + p.vx * k, p.y + p.vy * k, p.z + p.vz * k, 0.24, [0.3, 1.5, 2.0], {"speed": 3.2, "grow": 5, "w": 0.026}])
+	var F := KsU.node("FX")
+	if F and W.run < 160.0: F.wisps.add(Vector3(ox, oy, oz), Vector3(ox + sx, py, oz + sz), 0.16, maxf(1.0, p.speed), 1.5, [0.62, 0.8, 0.88], 0.5, F.now)   # its wake hangs in the air
 	if W.n >= int(W.max): return
-	var E := enemies(); var cap: Variant = KsU.node("Captain"); var art: Variant = cap.get("art") if cap else null
+	var E := enemies()
 	for e in near(ox + sx / 2, oz + sz / 2, L / 2 + R + 3):
 		if W.n >= int(W.max): break
 		if not KsU.alive(e) or KsU.g(e, &"kite", false) or KsU.f(e, &"fl_t") > 0 or KsU.g(e, &"untargetable", false) or p.wave_hit.has(e): continue
@@ -830,14 +840,46 @@ func wave_step(p: Object, ox: float, oy: float, oz: float) -> void:
 		p.wave_hit[e] = true; W.n += 1
 		var f := 1 - 0.6 * d / R; var dmg: float = p.dmg * float(W.k) * f; var sg := 1.0 if lat >= 0 else -1.0
 		var fl := Vector2(-uz * sg * 0.85 + ux * 0.5, ux * sg * 0.85 + uz * 0.5).normalized()
-		if not KsU.g(e, &"boss", false) and d > float(W.core) and W.hr > 0 and KsU.f(e, &"hp") + KsU.f(e, &"plates") <= dmg and art != null and art.has_method(&"home_run") and art.home_run(e, fl.x, fl.y, dmg):
-			W.hr -= 1; continue
-		damage(e, dmg, "blast", p.src, {"dir": Vector3(fl.x, 0, fl.y), "shred": 1.4})
-		if p.src is CapSrc: KsU.node("Captain").shot_hit(e, false)
-		if KsU.alive(e) and not KsU.g(e, &"boss", false):
-			var flung: bool = E != null and E.has_method(&"fling") and E.fling(e, fl.x, fl.y, float(W.fl) * f, 0.7 + 0.7 * f, {"src": p.src})
+		_gusts.append([e, dmg, fl, f, 0.9 + 0.9 * f, W, p.src, true])
+
+## the blows of the torn air and of the burst, BLOWS a step, nearest to the muzzle first: eighty at once made one long frame in a packed horde
+const BLOWS := 8
+var _gusts: Array = []          # [foe, damage, the way it is thrown, strength 0..1, how high, the shot's wave, source, sparks?]
+func _gust_step() -> void:
+	var art: Variant = null; var cap: Variant = KsU.node("Captain"); var n := 0; var i := 0
+	if cap: art = cap.get("art")
+	while i < _gusts.size() and n < BLOWS:
+		var g: Array = _gusts[i]; i += 1
+		var e: Variant = g[0]; var fl: Vector2 = g[2]; var f: float = g[3]; var W: Dictionary = g[5]; var src: Variant = g[6]
+		if not KsU.alive(e) or KsU.g(e, &"untargetable", false): continue   # (the round itself had it)
+		n += 1; var d := Vector3(fl.x, 0, fl.y)
+		damage(e, g[1], "blast", src, {"dir": d, "shred": 1.4, "rip": d})
+		if src is CapSrc: cap.shot_hit(e, false)
+		if not KsU.alive(e): _ripped(W, src, e)
+		elif not KsU.g(e, &"boss", false):
+			var flung: bool = art != null and art.has_method(&"fling") and art.fling(e, fl.x, fl.y, float(W.fl) * f, g[4], {"src": src})
 			if not flung: KsU.s(e, &"stagger_t", maxf(KsU.f(e, &"stagger_t"), 0.2 + 0.35 * f))
-		KsU.fx(&"dir_sparks", [e.x, e.y + KsU.center(e), e.z, fl.x, 0.4, fl.y, 5, 7, [0.8, 2.6, 3.4], 0.28, 0.07])
+		if g[7]: KsU.fx(&"dir_sparks", [e.x, e.y + KsU.center(e), e.z, fl.x, 0.4, fl.y, 5, 7, [0.8, 2.6, 3.4], 0.28, 0.07])
+	_gusts = _gusts.slice(i)
+
+## the .50 killed someone: the first of a shot is FELT however far off it is: a beat of stillness, a jolt, the crash of iron brought to his ear
+func _ripped(W: Dictionary, src: Variant, e: Variant) -> void:
+	W.kills += 1
+	if W.kills > 1 or not (src is CapSrc): return
+	var gk := KsHitFx.reach(e.x, e.z)
+	KsU.sfx("plateBreak", {"possessed": true, "x": e.x, "z": e.z, "size": "XXL", "gainK": gk}); KsU.sfx("boomBig", {"possessed": true, "x": e.x, "z": e.z, "gainK": gk * 0.7})
+	KsU.call_sys("Game", &"hit_stop", [0.05]); KsU.shake(0.3)
+
+## the .50's round strikes the ground (or a rock) and bursts: who stands near is ripped apart or thrown outward. The ones the round itself struck are spared it
+func rail_burst(p: Object, x: float, y: float, z: float) -> void:
+	var W: Dictionary = p.wave; var R := float(W.get("br", 0.0)); var n := 0
+	if R <= 0.0: return
+	for e in near(x, z, R):
+		if n >= 30: break
+		if not KsU.alive(e) or KsU.g(e, &"untargetable", false) or p.hit.has(e) or absf(float(e.y) - y) > R: continue
+		n += 1
+		var v := Vector2(e.x - x, e.z - z); var d := v.length(); v = v / d if d > 0.05 else Vector2(p.vx, p.vz).normalized(); var f := 1.0 - 0.5 * minf(1.0, d / R)
+		_gusts.append([e, p.dmg * float(W.bk) * f, v, f, 1.0 + f, W, p.src, false])
 
 ## spirit, void, blood and shard shots land. (KsShots.strike calls it too, for the shots it deals itself: they are never his own)
 func _hit_look(kind: String, hx: float, hy: float, hz: float, own := false, loud := true, T := 1.0) -> void:
@@ -860,7 +902,10 @@ func hit_enemy(p: Object, e: Variant, hx: float, hy: float, hz: float) -> float:
 	var own: bool = his or p.manual or (p.src is Tower and p.src.possessed)
 	var F := KsU.node("FX")   # (FX.impact lands the shot: it knows the body)
 	if F and "shot_kind" in F: F.shot_kind = p.kind; F.shot_own = own; F.shot_loud = not his
-	var dealt := damage(e, dmg, p.dtype, p.src, {"dir": dir, "crit": crit, "shred": st.get("shred", p.fx.get("shredHit", 0)), "at": Vector3(hx, hy, hz) if KsU.g(e, &"big", false) else null})
+	var dealt := damage(e, dmg, p.dtype, p.src, {"dir": dir, "crit": crit, "shred": st.get("shred", p.fx.get("shredHit", 0)), "at": Vector3(hx, hy, hz) if KsU.g(e, &"big", false) else null, "rip": dir if p.wave != null else null})
+	if p.wave != null:
+		if not KsU.alive(e): _ripped(p.wave, p.src, e)
+		elif F: F.rip_hit(hx, hy, hz, dir, KsU.rad(e))
 	if F and "shot_kind" in F: F.shot_kind = ""; F.shot_own = false; F.shot_loud = true
 	if his: KsU.node("Captain").shot_hit(e, head)
 	if his and p.kind != "bomb" and p.kind != "krocket":   # batch 30: his own shots land with a sound

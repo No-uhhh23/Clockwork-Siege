@@ -176,7 +176,7 @@ func _filmed() -> bool:
 	return F != null and F.boss != null and not get_tree().paused
 
 func clear() -> void:
-	streaks.clear(); later.clear(); _late.clear(); b_rings.clear(); lights.clear(); _smk.clear()
+	streaks.clear(); later.clear(); _late.clear(); _rips.clear(); b_rings.clear(); lights.clear(); _smk.clear()
 	if _nf: _nf.lights_clear()
 	for o in [add, spk, alpha, petal, flat, flat_soft, ink, ink_flat, drop, flame, star, burst, imm]: o.clear()
 	rib.clear(); wisps.clear(); beams.clear()
@@ -204,6 +204,7 @@ func update(dt: float) -> void:
 			i -= 1
 	if streaks.size(): update_streaks(dt)
 	flame_b = minf(260.0, flame_b + dt * 700.0 * k)   # batch 24: flames per second for burning foes (shared)
+	if _rips.size(): rip_step()
 	if b_rings.size(): update_beam_rings(dt)
 	beams.update(dt)
 	_lights_step(dt)
@@ -766,8 +767,57 @@ func death_crowd() -> float:
 	_dc.n = maxf(0.0, _dc.n - (t - _dc.t) * float(D.decay)); _dc.t = t; _dc.n += 1
 	return _dc.n
 
+## the Siegebreaker's kill (Noah, Jan 2: "throw the parts of enemies in all directions"): the body bursts where it stands, no fall, whatever its size. Its own
+## pieces fly out hard to every side (Frac), with gears, plates, the key, oil and a flash. d = the way the blow went. The more at once, the less of the small stuff;
+## it is thrown by rip_step, three bodies a frame, so that thirty dying in one step cost no long frame
+func rip(e: Object, d: Vector3) -> void:
+	e.set_meta("fr_rip", true)
+	var df: Dictionary = e.def; var r: float = float(df.get("rad", 1.0)) * e.scale; var x: float = e.x; var z: float = e.z; var cy: float = e.y + float(df.get("center", 0.6)) * e.scale
+	var Fr := _sys("Frac"); var crowd := death_crowd(); var lean := crowd > 14.0; var q := clampf(0.7 + r * 0.45, 0.8, 2.2)
+	var shown: bool = Fr != null and bool(Fr.get("on")) and Fr.add(e, {"dx": d.x * 4.5, "dz": d.z * 4.5, "pw": 2.1 + randf() * 1.1, "lean": lean, "rip": true})
+	if (shown and crowd > 30.0) or _rips.size() > 40: return   # a horde at once: their own pieces fill the air already
+	_rips.append([x, cy, z, d, r, q, lean, shown, str(df.get("col", ["#555555"])[0]), e.y])
+
+var _rips: Array = []
+func rip_step() -> void:
+	for i in mini(3, _rips.size()): _rip_bits.callv(_rips.pop_front())
+
+func _rip_bits(x: float, cy: float, z: float, d: Vector3, r: float, q: float, lean: bool, shown: bool, col: String, ey: float) -> void:
+	var cols: Array = [_c3(col), [0.24, 0.23, 0.22]]; var brass := [0.72, 0.56, 0.3]
+	var n := (1 if lean else 5) + (0 if shown else 4)
+	for i in n:   # torn iron, every way and up
+		var a := TAU * (i + randf()) / n; var s := 5.0 + randf() * 9.0
+		chunks.add(x, cy, z, cos(a) * s + d.x * 3, 4 + randf() * 9, sin(a) * s + d.z * 3, r * (0.12 + randf() * 0.16), cols[i % 2], 2.2 + randf(), 14)
+	for i in (1 if lean else 4):
+		var a := randf() * TAU; var s := 4.0 + randf() * 8.0
+		gears.add(x, cy, z, cos(a) * s + d.x * 2, 5 + randf() * 8, sin(a) * s + d.z * 2, (0.16 + randf() * 0.2) * q, brass, 2.6, 9)
+	if lean:
+		if randf() < 0.4: sparks(x, cy, z, 4, 9, [4, 2.5, 1.1], 0.4, 0.07)
+		return
+	pri += 1
+	for i in 2: var a := randf() * TAU; plates.add(x, cy, z, cos(a) * (6 + randf() * 6), 6 + randf() * 6, sin(a) * (6 + randf() * 6), 0.3 * q, cols[0], 2.4, 16)
+	keys.add(x, cy + r * 0.4, z, (randf() - 0.5) * 7, 10 + randf() * 4, (randf() - 0.5) * 7, maxf(0.35, r * 0.45), [1.0, 0.72, 0.28], 2.6, 24, 0.45)
+	sparks(x, cy, z, roundi(8 * q), 10, [4, 2.3, 0.9], 0.5, 0.09, 0.7); dir_sparks(x, cy, z, d.x, 0.35, d.z, 7, 13, [0.9, 2.6, 3.4], 0.35, 0.09)
+	for i in 4:   # a burst of black oil
+		var a := randf() * TAU
+		alpha.add(x, cy, z, cos(a) * 3.2 * q + d.x * 2, 1.5 + randf() * 2.5, sin(a) * 3.2 * q + d.z * 2, 0.55 + randf() * 0.35, 0.35 * q, 1.25 * q, [0.05, 0.04, 0.036], 0.6, null, 2.5, 2.2, 0, randf() * 6)
+	light(x, cy, z, 4 + r * 2, [4, 2.4, 1.0], 0.16, 0.8)
+	var g := _sys("Ground")
+	if g: g.mark("blood", x, z, 1.1 + r * 0.9, {"life": 12, "tint": [0.012, 0.01, 0.009]})
+	pri -= 1
+	if r > 1.4: ring(x, ey + 0.15, z, r * 2.2, [2.4, 1.6, 0.8], 0.35); _shake_at(minf(0.9, r * 0.2), x, z)
+
+## the same round on something that stands: iron torn out of it, thrown back and to the sides
+func rip_hit(x: float, y: float, z: float, d: Vector3, r: float) -> void:
+	if not spend(3): return
+	var q := clampf(0.6 + r * 0.35, 0.7, 2.0)
+	for i in 4: chunks.add(x, y, z, -d.x * 3 + (randf() - 0.5) * 11, 3 + randf() * 6, -d.z * 3 + (randf() - 0.5) * 11, (0.1 + randf() * 0.12) * q, [0.24, 0.23, 0.22], 2.0, 14)
+	for i in 2: gears.add(x, y, z, -d.x * 3 + (randf() - 0.5) * 9, 4 + randf() * 5, -d.z * 3 + (randf() - 0.5) * 9, 0.16 * q, [0.72, 0.56, 0.3], 2.2, 9)
+	dir_sparks(x, y, z, -d.x, 0.4, -d.z, 8, 10, [0.9, 2.6, 3.4], 0.35, 0.09); light(x, y, z, 3.5, [0.5, 1.9, 2.9], 0.12, 0.7)
+
 ## batch 47: the body itself comes apart (Frac); here is what flies with it: sparks, oil, a puff of soot, the wind-up key
-func ram_death(e: Object, src: Variant = null, _opts: Variant = null) -> void:
+func ram_death(e: Object, src: Variant = null, opts: Variant = null) -> void:
+	if opts is Dictionary and opts.get("rip") is Vector3 and not e.boss and not e.heart_boss and e.id != "golden": rip(e, opts.rip); return
 	var d: Dictionary = e.def; var sc: float = e.scale; var r: float = float(d.get("rad", 1.0)) * sc; var cy: float = e.y + float(d.get("center", 0.6)) * sc; var big := r > 1.4
 	var Fr := _sys("Frac"); var fr_on: bool = Fr != null and bool(Fr.get("on"))
 	var dx := 0.0; var dz := 0.0

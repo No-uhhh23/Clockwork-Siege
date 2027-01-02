@@ -22,4 +22,9 @@ To rebuild: unpack each pack under `~/src` at the path in brackets, then `python
 | Hammer on Anvil | themightyglider | https://opengameart.org/content/hammer-on-anvil | same |
 | Gun Reload Sounds | SpringySpringo | https://opengameart.org/content/gun-reload-sounds | same |
 | Equipment Clicks III | LFA | https://opengameart.org/content/equipment-clicks-iii | same |
+| Rocket engine | see page | https://opengameart.org/content/rocket-engine | same |
+| Rocket launch | qubodup | https://opengameart.org/content/rocket-launch | same (launch/launch.wav from the .7z) |
+| Thruster | EZduzziteh | https://opengameart.org/content/thruster | same |
+| Explosions | EZduzziteh | https://opengameart.org/content/explosions-4 | same |
 | Chunky Explosion | Joth | https://opengameart.org/content/chunky-explosion | same |
+| Electricity sound effects | see page | https://opengameart.org/content/electricity-sound-effects-0 | electric (spark.wav, continuousspark.wav: capStorm*) |

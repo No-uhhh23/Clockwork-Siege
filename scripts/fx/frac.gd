@@ -290,6 +290,7 @@ func _plan(id: String, sc: float, fly: bool, at: Vector3, b: Basis, dx: float, d
 ## a giant's fall (it goes down with a crash, and what it carries spills out when it breaks open): [its knees or belly are down, it breaks
 ## open] seconds after its death; null for the others
 func fall(e: Object, dx := 0.0, dz := 0.0) -> Variant:
+	if e.has_meta("fr_rip"): return null   # (the .50 took it apart where it stood)
 	if e is Foe and not (e.boss or e.titan or e.heart_boss or e.warlord or e.brute) and not GREAT.has(e.def.get("size", "M")): return null   # (nearly all of them)
 	var s := str(e.def.get("size", "M"))
 	if _g(e, "kite", false) or e.def.get("kite", false): return null
@@ -331,7 +332,7 @@ func hue(e: Object) -> Array:
 	if float(_g(e, "burn_t", 0.0)) > 0 or dt == "fire": return H.fire
 	return H.iron
 
-## a foe dies: true if its body is now in pieces on the field. o = {dx, dz (m/s: the way it was struck), pw, cut: Vector3/{x,y,z}, lean}
+## a foe dies: true if its body is now in pieces on the field. o = {dx, dz (m/s: the way it was struck), pw, cut: Vector3/{x,y,z}, lean, rip: blown to pieces at once, whatever it is}
 func add(e: Object, o := {}) -> bool:
 	if not room() or e.id == "golden": return false   # (it bursts into coins)
 	var KK: Dictionary = K.get(e.id, {})
@@ -354,12 +355,13 @@ func add(e: Object, o := {}) -> bool:
 	var seed := randf() * 10
 	var cutv = o.get("cut")
 	var is_cut: bool = cutv != null and Fv == null and drop < 1.5
-	var p := plan(e, float(o.get("dx", 0.0)), float(o.get("dz", 0.0)))
-	var how: int = 0 if is_cut or (Fv == null and dtp == "blast" and randf() < 0.35) else p.how   # 0: blown apart where it stands
+	var p := _plan(str(e.id), sc, true, Vector3(e.x, e.y, e.z), Basis(), 0.0, 0.0) if o.get("rip", false) else plan(e, float(o.get("dx", 0.0)), float(o.get("dz", 0.0)))   # (blown apart: no fall to work out)
+	var rip: bool = o.get("rip", false); var how: int = 0 if is_cut or rip or (Fv == null and dtp == "blast" and randf() < 0.35) else p.how   # 0: blown apart where it stands
 	var tb: float = p.tb if how else 0.08
 	var sl := slide_of(e, float(o.get("dx", 0.0)), float(o.get("dz", 0.0))); var slK := 0.5 if is_cut else 1.0
 	var tw := (randf() * 2 - 1) * float(F.twist) if how == 2 else 0.0
 	var life: float = (float(F.crowdLife) if busy else float(F.life)) + (tb + (0.8 if Fv != null else 0.0) if how else 0.0)
+	if rip: life = 1.9 if busy else 3.0   # (they fly far: time to land)
 	var put := func(mode: int, sd: float, f3: Array) -> bool:
 		var rw := row([t, seed, pw, drop, o.get("dx", 0.0), o.get("dz", 0.0), Rw, d.get("center", 0.6), mode, how, life, sd,
 			f3[0], f3[1], f3[2], f3[3], p.tf, tb, p.ux, p.uz, hu[0], hu[1], hu[2], 0, p.k.w, p.k.zf, -p.k.zb, p.k.k, sl[0] * slK, sl[1] * slK, 0, tw]
