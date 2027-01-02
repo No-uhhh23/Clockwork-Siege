@@ -25,9 +25,10 @@ var _was := 0                   # when the last recorded frame ended (0: the one
 var _wave := 0; var _speed := 1; var _level := ""; var _map := 0; var _net := false   # what the stretch is about, from its first frame: by the time it is written, another battle may be on
 var _hn := 0; var _hs := 0.0; var _ht := 0                    # the half second being counted
 var _worst := {}; var _worst_ms := 0.0
-# the single long frames of a wave, a few, each with what had just happened: events of the last half second, models read in mid-battle, shader pipelines made
+# the single long frames of a wave, the worst few (one a second at most), each with what had just happened: events of the last half second, models read in mid-battle, shader pipelines made
 const JOLT := 30.0              # ms of work; or half as much again between two frames
 const JOLTS := 6
+const JOLT_GAP := 1.0          # seconds: long frames closer than this are one jolt, its worst frame
 const TELL := ["towerBuilt", "towerUpgraded", "towerUpgrade", "enhance", "star", "godForm", "castleUp", "castleShop", "relicEnshrined", "relicDrop", "gearFound", "gearUpgrade", "armsFound", "armsEvolve",
 	"captainLevel", "captainPromoted", "captainDown", "captainUp", "possessEnter", "possessExit", "overdrive", "squadCommand", "swarm", "hunters", "titanIncoming", "giantIncoming", "warlordSpawn", "bossSpawn",
 	"bossDown", "heartSpawn", "wallBreach", "towerBroken", "perfTier", "waveStart", "treasure", "foeIntro"]
@@ -78,10 +79,22 @@ func _made() -> int:
 	return n
 
 func _jolt(work: float, gap: float, foes: int, now: int) -> void:
-	var p := _made(); var real := Time.get_ticks_usec()
-	jolts.append({"at": snappedf((now - _since) / 1e6, 0.1), "gap": snappedf(gap, 0.1), "work": snappedf(work, 0.1), "foes": foes, "pipes": p - _pipes,   # (made since the last jolt or the wave's start)
-		"after": _told.filter(func(q): return real - q[0] < 500000 + int(gap * 1000.0)).map(func(q): return q[1]), "read": KsData.late.slice(-6)})
-	_pipes = p; KsData.late.clear()
+	var p := _made(); var real := Time.get_ticks_usec(); var at := (now - _since) / 1e6; var size := maxf(work, gap / 1.5)
+	var drop := -1; var least := INF   # the one it replaces: a lesser one of the same second, else the least of all
+	for i in jolts.size():
+		var s := maxf(jolts[i].work, jolts[i].gap / 1.5)
+		if at - jolts[i].at < JOLT_GAP: drop = i; least = s; break
+		if jolts.size() >= JOLTS and s < least: drop = i; least = s
+	var made := p - _pipes; var read: Array = KsData.late.slice(-6)
+	_pipes = p; KsData.late.clear()   # (made and read since the last long frame, kept or not)
+	if drop >= 0:
+		if size <= least:
+			if at - jolts[drop].at < JOLT_GAP: jolts[drop].read.append_array(read); jolts[drop].pipes += made
+			return
+		if at - jolts[drop].at < JOLT_GAP: read = jolts[drop].read + read; made += jolts[drop].pipes
+		jolts.remove_at(drop)
+	jolts.append({"at": snappedf(at, 0.1), "gap": snappedf(gap, 0.1), "work": snappedf(work, 0.1), "foes": foes, "shots": Combat.projs.size(), "steps": Game.frame_steps, "pipes": made,
+		"after": _told.filter(func(q): return real - q[0] < 500000 + int(gap * 1000.0)).map(func(q): return q[1]), "read": read})
 
 func add(work: float, gap: float, foes: int, now: int, game := 0.0) -> void:
 	if Battle.wave != _wave or Game.speed != _speed or Perf.key() != _level or Battle.map_idx != _map or KsNet.shared() != _net:
@@ -94,7 +107,7 @@ func add(work: float, gap: float, foes: int, now: int, game := 0.0) -> void:
 	if work > _wm: _wm = work
 	if gap > _gm: _gm = gap
 	if foes > _foe_m: _foe_m = foes
-	if (work > JOLT or gap > JOLT * 1.5) and jolts.size() < JOLTS: _jolt(work, gap, foes, now)
+	if work > JOLT or gap > JOLT * 1.5: _jolt(work, gap, foes, now)
 	var g: Perf.Gauge = Perf.gauge
 	_rs += g.rend; _cs += g.card
 	if g.card > _cm: _cm = g.card
@@ -115,7 +128,7 @@ func add(work: float, gap: float, foes: int, now: int, game := 0.0) -> void:
 func _towers() -> Dictionary:
 	var out := {}
 	for t in Towers.list:
-		var k := str(t.form)
+		var k := str(t.vow) if t.vow else str(t.form)   # (a vow's name says its form too)
 		if k != "": out[k] = int(out.get(k, 0)) + 1
 	return out
 

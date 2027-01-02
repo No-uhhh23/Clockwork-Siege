@@ -498,6 +498,8 @@ func compute_stats() -> void:
 	var hits_per_shot := minf(float(st.chain), 4) if k == "chain" else 4.0 if k == "pellets" else minf(float(st.multi), 4) if st.get("multi") else float(st.streams) if st.get("streams") else float(st.units.get("n", 1)) if k == "units" else 1.5
 	var rate := float(st.units.get("rate", 1)) if k == "units" else 4.0 if k == "beam" else float(st.orbit.n) / float(st.orbit.cd) if k == "orbit" else float(st.get("rate", 1))
 	res_per_hit = 100.0 / maxf(1, 22 * rate * hits_per_shot)
+	var arm: Variant = st.units.get("ranged") if k == "units" else null
+	_shot_hz = 0.0 if k in ["beam", "orbit", "aura", "hook"] else float(arm.get("rate", rate)) if arm is Dictionary else rate
 
 ## co-op, host's side: the friend is in here. His own copy fires it and sends what it hits, so what this one fires is only for show
 var guest_in := false
@@ -505,7 +507,18 @@ func dmg_mul() -> float:
 	if guest_in: return 0.001
 	var P := KsU.node("Possess")
 	var pm := POSSESS_DMG * (float(P.streak_mul) if P and P.active == self else 1.0) if poss() else 1.0
-	return dmg_scale * (1 + aura_dmg + cap_aura_dmg) * pm * (1.25 if captain_in and not possessed else 1.0) * (1 + thirst) * (1.5 if over_t > 0 else 1.0) * _castle_k(&"tower_dmg")
+	return dmg_scale * (1 + aura_dmg + cap_aura_dmg) * pm * (1.25 if captain_in and not possessed else 1.0) * (1 + thirst) * (1.5 if over_t > 0 else 1.0) * _castle_k(&"tower_dmg") * _step_k
+
+## A gun fires in a step or it doesn't, so its rate goes by whole steps: one of 20 shots a second gives 15 at 30 steps a second and 10 at 20 steps, and one of 40
+## gives 30 and 20. In a great fight (Game._pace_slow, x2, x3) a late castle would lose a third of its power that way, just when it is needed. There each
+## shot counts for what the gun gives at 30 steps (and at 60, nearly): dmg_mul carries it
+var _step_k := 1.0
+var _shot_hz := 0.0   # shots a second before rate_mul (0: fires by the second, not by the shot)
+func _step_share(dt: float) -> void:
+	_step_k = 1.0
+	if dt <= 0.0341 or _shot_hz <= 0.0 or possessed: return
+	var r := _shot_hz * rate_mul()
+	_step_k = 30.0 * dt * ceilf(1.0 / (dt * r) - 1e-6) / ceilf(30.0 / r - 1e-6)
 
 ## every upgrade (each gold reinforcement and each evolution) fires 10% faster
 func rate_mul() -> float:
@@ -594,6 +607,7 @@ func on_kill(e: Variant) -> void:
 func update(dt: float) -> void:
 	if not form or model.is_empty(): return
 	alive_t += dt
+	_step_share(dt)
 	if god_on and not broken: god_update(dt)
 	if flash_t > 0: flash_t = maxf(0, flash_t - dt * 1.5)
 	if flair_t > 0: flair_t -= dt
@@ -1161,7 +1175,7 @@ func sky_strike(sx: float, sz: float, dmg: float, tg: Variant, manual: bool, sma
 		var t: Variant = tg if KsU.alive(tg) else null
 		if t != null:
 			var d := dmg
-			if fx.get("pctMaxHp"): d += KsU.f(t, &"max_hp") * float(fx.pctMaxHp) * (0.35 if KsU.g(t, &"boss", false) else 1.0)
+			if fx.get("pctMaxHp"): d += KsU.f(t, &"max_hp") * float(fx.pctMaxHp) * _step_k * (0.35 if KsU.g(t, &"boss", false) else 1.0)
 			KsU.combat().damage(t, d, "magic", self, {"crit": 1.25 if manual else 0.0})
 		var r := float(st.get("splash", 2)) * (0.8 if small else 1.0)
 		for e in KsU.combat().near(sx, sz, r): if e != t: KsU.combat().damage(e, dmg * float(st.get("splashFrac", 0.3)), "magic", self)

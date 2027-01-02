@@ -62,6 +62,7 @@ func add(pts: Array, width: float, col: Array, life: float, taper: Variant = tru
 	var m := pts.size() / 3
 	if m < 2: return
 	var delay: float = float(ex.get("delay", 0.0)) if ex is Dictionary else 0.0
+	if nat and bm == null: nat.line(id, pts, width, col, life, int(taper), jitter, tip, mouth, delay); return
 	var seed := float(randi() % 1000)
 	var cr: bool = typeof(taper) == TYPE_INT and taper == 2
 	var tp: bool = bool(taper)

@@ -76,6 +76,8 @@ public:
 	void look(Object *world, Object *grid, const Variant &foe_script, Object *fx);
 	void hits(Object *enemies, Object *towers, const Variant &tower_script, double now_s, double xp_mul, double xp_k, double vet_k);
 	Variant hurt(const Variant &foe, double amt, const String &dtype, const Variant &src, const Dictionary &opts);
+	void blows(const Array &foes, double dmg, const String &dtype, const Variant &src, const Variant &shred);
+	int leap(const Dictionary &q);
 	Array manuals() const;
 	void splash_hurt(const Array &near, const Variant &direct, double x, double z, double r, double dmg, const String &dtype, const Variant &src, const Variant &shred, bool gnd);
 	Array ray_hits(double ax, double ay, double az, double dx, double dz, double L, double w, double slope, const Array &bigs);

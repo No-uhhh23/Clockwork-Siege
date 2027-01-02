@@ -3,12 +3,12 @@ extends SceneTree
 ## realms and waves, with towers and barracks as a player would have them, then the menus and the hops (castle, towers) in mid-wave.
 ## Prints one line a scene (median, p95, p99, worst, frames over --limit) and names what filled the longest frames.
 ##   godot --headless --render-thread safe --path . --script tests/smooth_play.gd -- [--realms=1,5,9] [--waves=5,20,35,50] [--speeds=1,2,3] [--secs=6]
-##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops,panels] [--horde=400: the field kept that full] [--barracks=10: that many of the towers] [--towers=odeppo,odeppo,hiyatai: exactly these] [--enh=23] [--line=sling: he fires that weapon] [--drive=2: he drives the tower on that plot, overcharging] [--tower=tensei: a form or vow on the first plot] [--quality=high] [--seed=1]
+##     [--limit=16.7] [--show=4] [--scenes=waves,menus,hops,panels] [--horde=400: the field kept that full] [--barracks=10: that many of the towers] [--towers=odeppo,odeppo,hiyatai: exactly these] [--enh=23] [--line=sling: he fires that weapon] [--save=FILE: the battle kept in that save goes on] [--drive=2: he drives the tower on that plot, overcharging] [--tower=tensei: a form or vow on the first plot] [--quality=high] [--seed=1]
 ## Which functions filled a long frame: run it in a copy made by tools/perf/trace_copy.py.
 ## Headless times are scripts only (no drawing). A scene's first second (the wave being set up by the test) is left out.
 
 var G: Node; var B: Node; var E: Node; var C: Node; var PF: Node; var U: Node; var Cb: Node
-var limit := 16.7; var show := 4; var horde := 0; var barracks := 0; var tower := ""; var towers: Array = []; var enh := -1; var line := ""; var drive := -1; var _tg: Variant = null; var _hi := 0
+var limit := 16.7; var show := 4; var horde := 0; var barracks := 0; var tower := ""; var towers: Array = []; var enh := -1; var line := ""; var kept := ""; var drive := -1; var _tg: Variant = null; var _hi := 0
 const KINDS := ["kohitsuji", "ne", "kamekozo", "inu", "usagi", "hitsuji", "uma", "tora", "komainu", "ohitsuji", "ushi", "inoshishi"]
 var drv: _Drive
 var rec := []          # a frame: [ms, {name: usec}, note]
@@ -106,6 +106,9 @@ func _fire() -> void:
 	C.inp.atk = _tg != null; C.inp.atk_down = C.inp.atk and Engine.get_process_frames() % 40 == 0
 	if _tg == null: return
 	var dx: float = _tg.x - C.x; var dz: float = _tg.z - C.z
+	if C.arms.is_melee():   # (into the thick of them)
+		var d := maxf(0.1, sqrt(dx * dx + dz * dz)); var go := minf(maxf(0.0, d - 2.0), 10.0 * root.get_process_delta_time())
+		C.x += dx / d * go; C.z += dz / d * go
 	C.cam_yaw = atan2(dx, dz); C.cam_pitch = atan2(_tg.y + 0.5 - C.y - 1.8, sqrt(dx * dx + dz * dz))
 
 func frames(secs: float) -> void:
@@ -144,6 +147,7 @@ func _init() -> void:
 			"barracks": barracks = int(kv[1])
 			"enh": enh = int(kv[1])
 			"line": line = kv[1]   # (he fires that weapon, at level 40, at the foe nearest him)
+			"save": kept = kv[1]   # (a save file: the battle kept in it for that realm goes on, with its castle, towers, vows and gear)
 			"drive": drive = int(kv[1])   # (he sits in the tower on that plot, its overcharge going off again and again)
 			"towers": towers = Array(kv[1].split(","))   # (just these, one a plot, as a speed log names them)
 			"tower": tower = kv[1]   # (a form or vow that stands on the first plot)
@@ -153,11 +157,16 @@ func _init() -> void:
 	for i in 5: await process_frame
 	G = root.get_node("Game"); B = root.get_node("Battle"); E = root.get_node("Enemies"); C = root.get_node("Captain"); PF = root.get_node("Perf"); U = root.get_node("UI"); Cb = root.get_node("Combat")
 	var S := root.get_node("Save")
+	if kept:
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(kept))
+		for k in d: S.data[k] = d[k]
 	S.data.story = {"intro": 2, "seen": 1, "lessons": 1, "done": 1, "n": 9}
 	S.settings().intros = false; S.settings().tips = false; S.settings().hints = false; S.settings().quality = q
 	if line:
-		var A: Node = root.get_node("Arms"); A.S(); S.data.arms.got[line] = 1; S.data.arms.main = line; S.data.arms.lv[line] = 40; S.data.capXp = 0.0
-		for l in range(1, 40): S.data.capXp += C.cap_lv_need(l)
+		var A: Node = root.get_node("Arms"); A.S(); S.data.arms.got[line] = 1; S.data.arms.main = line
+		if kept == "":
+			S.data.arms.lv[line] = 40; S.data.capXp = 0.0
+			for l in range(1, 40): S.data.capXp += C.cap_lv_need(l)
 	PF.apply_settings()
 	Engine.max_fps = 60; G.pace_on = true; G.prof_on = true
 	drv = _Drive.new(); drv.t = self; root.add_child(drv)
@@ -165,7 +174,7 @@ func _init() -> void:
 	drv.process_mode = Node.PROCESS_MODE_ALWAYS
 	physics_frame.connect(_mark); process_frame.connect(_mark)
 	for r: int in realms:
-		G.start_battle(r - 1, null)
+		G.start_battle(r - 1, _kept_run(r - 1))
 		for i in 900:
 			await process_frame
 			if i > 60 and G.warm.idle(): break
@@ -184,9 +193,16 @@ func _init() -> void:
 	print("PLAY DONE")
 	quit(0)
 
+func _kept_run(mi: int) -> Variant:
+	if kept == "": return null
+	for run in root.get_node("Save").data.runs.values() + [root.get_node("Save").data.get("run")]:
+		if run is Dictionary and int(run.map) == mi: return run
+	return null
+
 ## the towers a player has by wave w: one a few waves, their form and level growing
 func _setup(W: Node, w: int) -> void:
 	var brs := ["yagura", "heisha", "onmyo"]
+	if kept: await frames(0.5); return
 	if towers.size():
 		for i in mini(W.plots.size(), towers.size()):
 			var pl: Variant = W.plots[i]; pl.open = true

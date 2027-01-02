@@ -30,6 +30,7 @@ struct SN {
 			SNL(recoil), SNL(doom_t), SNL(doom_acc), SNL(last_src), SNL(die_type), SNL(kill), SNL(break_plates), SNL(_fx), SNL(fx_t), SNL(possessed), SNL(over_t), SNL(level), SNL(max_level), SNL(xp),
 			SNL(t_ast), SNL(share_pool), SNL(dmg_total), SNL(res), SNL(res_per_hit), SNL(check_stars), SNL(credit), SNL(apply_effects), SNL(_hit_look), SNL(tuck_t), SNL(tuck_cd), splash_m{ "splash" };
 	String center{ "center" }, rad{ "rad" }, detect{ "detect" }, z0{ "z0" }, z1{ "z1" }, y1{ "y1" }, r{ "r" }, ext{ "ext" }, e{ "e" }, a{ "a" }, l{ "l" }, h{ "h" }, speed_s{ "speed" };
+	String q_x{ "x" }, q_y{ "y" }, q_z{ "z" }, q_k{ "k" }, q_d{ "d" }, q_hit{ "hit" }, q_src{ "src" }, q_fall{ "fall" }, q_dtype{ "dtype" };   // an arc of chain lightning (Combat.chain)
 	// Combat.fire's options, then a barracks weapon's numbers and its tower's effects
 	String o_kind{ "kind" }, o_x{ "x" }, o_y{ "y" }, o_z{ "z" }, src{ "src" }, dmg{ "dmg" }, dtype{ "dtype" }, pierce{ "pierce" }, homing{ "homing" }, target{ "target" }, splash{ "splash" },
 			splash_frac{ "splash_frac" }, fx{ "fx" }, st{ "st" }, life{ "life" }, shell{ "shell" }, ground{ "ground" }, crit{ "crit" }, manual{ "manual" }, weak{ "weak" }, trail{ "trail" },
@@ -74,6 +75,8 @@ void KsShots::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("manuals"), &KsShots::manuals);
 	ClassDB::bind_method(D_METHOD("splash_hurt", "near", "direct", "x", "z", "r", "dmg", "dtype", "src", "shred", "gnd"), &KsShots::splash_hurt);
 	ClassDB::bind_method(D_METHOD("ray_hits", "ax", "ay", "az", "dx", "dz", "length", "width", "slope", "bigs"), &KsShots::ray_hits);
+	ClassDB::bind_method(D_METHOD("blows", "foes", "dmg", "dtype", "src", "shred"), &KsShots::blows);
+	ClassDB::bind_method(D_METHOD("leap", "q"), &KsShots::leap);
 	ClassDB::bind_method(D_METHOD("begin", "combat", "world", "grid", "foe_script", "bigs", "big_r"), &KsShots::begin);
 	ClassDB::bind_method(D_METHOD("track", "list", "foe_script", "combat"), &KsShots::track);
 	ClassDB::bind_method(D_METHOD("step", "p", "dt"), &KsShots::step_one);
@@ -521,6 +524,36 @@ Variant KsShots::hurt(const Variant &foe_v, double amt, const String &dtype, con
 		}
 	}
 	return land(e, t, src, amt, dtype, df(opts, S.crit, 0.0), df(opts, S.shred, 0.0), db(opts, S.dot), db(opts, S.doom), opts, nullptr, 0, 0, 0);
+}
+
+// Combat.ray's blows, one foe after another when they do nothing but hurt (a late railgun's round goes through forty)
+void KsShots::blows(const Array &foes, double dmg, const String &dtype, const Variant &src, const Variant &shred) {
+	for (int i = 0; i < foes.size(); i++) {
+		const Variant v = foes[i];
+		Dictionary o; o[sn->shred] = shred;
+		if (hurt(v, dmg, dtype, src, o).get_type() == Variant::NIL) C->call("damage", v, dmg, dtype, src, o);
+	}
+}
+
+// Combat._hop_on + _hop for a leap after the first of an arc that only hurts (q.fast): the nearest foe it has not struck, the bolt to him, the blow.
+// The mark on the ground and the flash are Combat's, while the effects' budget lasts. 0: nobody in reach, 1: done, -1: nothing done, the GDScript's turn
+int KsShots::leap(const Dictionary &q0) {
+	const SN &S = *sn;
+	if (!grid || !fx || !E) return -1;
+	Dictionary q = q0;   // (the same one: what is set here the GDScript sees)
+	const double x = q[S.q_x], y = q[S.q_y], z = q[S.q_z];
+	Dictionary hit = q[S.q_hit];
+	const Array N = grid->nearest_n(x, z, q[S.r], 1, hit, true);
+	if (N.is_empty()) return 0;
+	const Variant v = N[0], src = q[S.q_src]; const FV e(v);
+	hit[v] = true; q[S.q_k] = int64_t(q[S.q_k]) + 1;
+	const Dictionary df_ = g(e, S.def);
+	const double ex = gf(e, S.x), ez = gf(e, S.z), ey = gf(e, S.y) + double(df_.get(S.center, 0.6)), d = q[S.q_d];   // (KsU.dk: without the foe's scale)
+	fx->boltc(x, y, z, ex, ey, ez, { 1.6, 2.6, 4.2 }, 0.11, 0.18, 1);
+	const String dtype = q[S.q_dtype];
+	if (hurt(v, d, dtype, src, Dictionary()).get_type() == Variant::NIL) C->call("damage", v, d, dtype, src, Dictionary());
+	q[S.q_x] = ex; q[S.q_y] = ey; q[S.q_z] = ez; q[S.q_d] = d * double(q[S.q_fall]);
+	return 1;
 }
 
 Array KsShots::manuals() const {   // the shots he fired himself, in order (Combat.hand_sweep)
