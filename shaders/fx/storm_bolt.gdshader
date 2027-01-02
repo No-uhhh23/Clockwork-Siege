@@ -9,7 +9,9 @@ uniform float calm = 0.0;   // 1 = "Reduce flashes": no second flicker, a softer
 varying vec4 v_a;           // side -1..1, along 0..1, heat, strength
 varying float v_core;
 
-float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+float h1(float n) {   // whole numbers, no sin(): every card has the same bolt, and both sides of a corner agree
+	uint x = uint(int(round(n * 64.0)) + 1048576); x = (x ^ (x >> 15u)) * 2246822519u; x = (x ^ (x >> 13u)) * 3266489917u; x ^= x >> 16u; return float(x & 65535u) / 65535.0;
+}
 float kink(float u, float n, float s) {   // straight runs with sharp corners
 	float i = floor(u * n), f = u * n - i;
 	return mix(h1(i + s * 17.0), h1(i + 1.0 + s * 17.0), f) * 2.0 - 1.0;

@@ -2745,7 +2745,7 @@ func update_camera(real_dt: float) -> void:
 	if camera == null: return
 	var eye := cam_eye()
 	var lt := Vector3(x + sin(cam_yaw) * 5.0, y + (3.4 if pilot != null else 2.2) + sin(cam_pitch) * 5.0, z + cos(cam_yaw) * 5.0)
-	lt.y -= 3.4 * art.storm.cam   # (in the storm's air he looks down on the field)
+	lt.y -= 2.5 * art.storm.cam   # (in the storm's air he looks down on the field)
 	if cam_pitch > 0.45:   # looking up past the old limit tilts the view itself, up to straight overhead
 		var vk := smoothstep(0.45, 1.05, cam_pitch)
 		var vc := cos(cam_pitch)

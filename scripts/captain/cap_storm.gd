@@ -14,6 +14,7 @@ extends RefCounted
 const Bolts := preload("res://scripts/fx/storm_bolts.gd")
 const CLOUD := preload("res://shaders/fx/storm_cloud.gdshader")
 const DREAD := preload("res://shaders/fx/titan_dread.gdshader")
+const DECK := preload("res://assets/world/flora/cloud_deck.png")
 const STEEL := preload("res://shaders/ks_arms_storm.tres")
 
 const NEED := 100.0
@@ -127,14 +128,14 @@ func _need() -> void:
 	if bolts == null or not is_instance_valid(bolts): bolts = Bolts.new(); C._root.add_child(bolts)
 	if _cloud == null or not is_instance_valid(_cloud):
 		_cloud = cloud_node(); _cm = _cloud.material_override; C._root.add_child(_cloud)
-		_veil = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); _veil.mesh = q; _vm = ShaderMaterial.new(); _vm.shader = DREAD; _vm.render_priority = -98   # (after the grass, -99)
+		_veil = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); _veil.mesh = q; _vm = ShaderMaterial.new(); _vm.shader = DREAD; _vm.set_shader_parameter("cloud_deck", DECK); _vm.render_priority = -98   # (after the grass, -99)
 		_veil.material_override = _vm; _veil.extra_cull_margin = 16384.0; _veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _veil.visible = false
 		_vm.set_shader_parameter("glow", Vector3(0.2, 0.5, 1.35)); _vm.set_shader_parameter("near_far", Vector2(70.0, 420.0)); _vm.set_shader_parameter("from", Vector2(0.5, 0.1)); _vm.set_shader_parameter("hot_from", 1e6)   # (no glint keeps its light: every hull's edge sparkled)
 		C._root.add_child(_veil)
 
 static func cloud_node() -> MeshInstance3D:
 	var n := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(340, 340); p.subdivide_width = 23; p.subdivide_depth = 23; n.mesh = p   # (from his height only its far side is in view)
-	var m := ShaderMaterial.new(); m.shader = CLOUD; m.render_priority = -97; n.material_override = m
+	var m := ShaderMaterial.new(); m.shader = CLOUD; m.set_shader_parameter("cloud_deck", DECK); m.render_priority = -97; n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = 400.0; n.top_level = true; n.visible = false
 	return n
 
