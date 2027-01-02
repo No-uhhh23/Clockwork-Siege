@@ -17,7 +17,7 @@ const SILVER := [Color8(176, 184, 200), 0.2, 1.0, 2.0]
 const IVORY := [Color8(206, 190, 156), 0.4, 0.0, 12.0]
 
 const LOOKS := {
-	mini1 = {body = IRON, bb = HAMMERED, plate = COPPER, pb = VINE, trim = BRASS, dome = COPPER, db = HAMMERED, bar = [Color8(74, 72, 82), 0.34, 0.95, 11.0], barb = FRET, cord = LEATHER, fine = BRIGHT, rod = BRASS},
+	mini1 = {body = [Color8(62, 56, 58), 0.5, 0.9, 11.0], bb = HAMMERED, plate = COPPER, pb = VINE, trim = BRASS, dome = COPPER, db = HAMMERED, bar = [Color8(74, 72, 82), 0.34, 0.95, 11.0], barb = FRET, cord = LEATHER, fine = BRIGHT, rod = BRASS},
 	mini = {body = RED, bb = CLOUD, plate = BLACK, pb = CLOUD, trim = GOLD, dome = RED, db = WAVES, bar = [Color8(60, 54, 62), 0.28, 0.95, 4.0], barb = VINE, cord = CORD_RED, fine = BRIGHT, rod = GOLD},
 	quad = {body = MOON, bb = STORM, plate = MOON, pb = CLOUD, trim = SILVER, dome = NIGHT, db = STORM, bar = [Color8(44, 50, 70), 0.26, 0.95, 13.0], barb = STORM, cord = [Color8(28, 40, 84), 0.7, 0.0, 12.0], fine = GOLD, rod = SILVER}}
 
