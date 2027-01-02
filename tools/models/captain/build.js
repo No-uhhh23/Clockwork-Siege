@@ -27,7 +27,7 @@
     const o = H.man(L, pos, bk); o.tier = tier; o.addBone = addBone; o.meta = {};
     if (H.bones && !opt.naked) H.bones(o);
     o.b = pos; const S = new H.Skin(pos, Bn.map(b => b.name)), w = H.weigh(o), u0 = HD.u, t0 = HD.tol; HD.u = 1; HD.tol = 0.0007; HD.enable(true);
-    try { if (opt.naked) { H.addBody(S, o, { torso: 1, legs: 1, feet: 1 }, w); H.addFace(S, o); H.addHands(S, o, null); } else H.dress(S, o, w); } finally { HD.enable(false); HD.u = u0; HD.tol = t0; }
+    try { if (opt.head) { H.addBody(S, o, { arms: false, helm: L.head === 'kabuto' }, w); H.addFace(S, o); S.tag('head'); H.headgear(S, o); S.tag('head'); } else if (opt.naked) { H.addBody(S, o, { torso: 1, legs: 1, feet: 1 }, w); H.addFace(S, o); H.addHands(S, o, null); } else H.dress(S, o, w); } finally { HD.enable(false); HD.u = u0; HD.tol = t0; }
     const geo = S.finish({ err: opt.err, rays: opt.rays, slots: 1 });
     // his bind pose: the arms were modelled with the biceps to the front; the IK turns an arm bone's -Z that way
     const inv = S.order.map(n => { const m = new THREE.Matrix4().makeTranslation(...pos[n]); if (/^arm[RL]\.(up|fore)$/.test(n)) m.multiply(new THREE.Matrix4().makeRotationY(Math.PI)); return m.invert(); });

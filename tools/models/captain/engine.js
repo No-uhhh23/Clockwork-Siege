@@ -86,6 +86,8 @@ window.HERO = (() => {
       for (const f of M.F) { this.F.push([base + f[0], base + f[1], base + f[2]]); this.FL.push(o.hide === false ? 0 : 1); }
       return this;
     }
+    // faces whose corner passes f are never dropped as hidden (nostrils are dark, not holes)
+    keep(f) { this.F.forEach((t, i) => { if (this.FL[i] && f(this.P[t[0]])) this.FL[i] = 0; }); return this; }
     // kit work (an MB) in a bone's own space: rigid on it, or weigh(p) in rest space. kinds come from the materials (see H.use)
     kit(B, bone, o = {}) {
       if (!B.P.length) return this; const at = o.at || this.b[bone], mx = o.mirror ? -1 : 1, g = B.P.length / 3, key = new Map(), ids = [];

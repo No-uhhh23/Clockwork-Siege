@@ -95,7 +95,9 @@ void fragment() {
 
 void light() {
 	int k = int(kind + 0.5); if (k == 14) k = 13;
-	KS_CEL_LIGHT(k != 1)
+	if (k == 8) {   // black hair stays black under a warm sun: a fraction of the shine, and cool
+		vec3 hd, hs; ks_cel(true, NORMAL, VIEW, LIGHT, LIGHT_COLOR * ATTENUATION, ALBEDO, ROUGHNESS, METALLIC, vec3(0.0), hd, hs); DIFFUSE_LIGHT += hd; SPECULAR_LIGHT += hs * vec3(0.24, 0.28, 0.36);
+	} else KS_CEL_LIGHT(k != 1)
 	vec3 c = LIGHT_COLOR * ATTENUATION; float ndl = dot(NORMAL, LIGHT), nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0), vh;
 	if (k == 1) {   // light soaks through skin: a red glow where it turns away, a soft second shine
 		DIFFUSE_LIGHT += c * vec3(0.045, 0.014, 0.006) * smoothstep(-0.45, 0.1, ndl) * (1.0 - smoothstep(0.1, 0.65, ndl));

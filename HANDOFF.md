@@ -829,8 +829,10 @@ Autoload `Captain` (`scripts/captain/captain.gd`), V6.2 section 28 ported. Files
   `captain`, w3..w12, evo, hammer, axe or the arms from V6.2 again**: it would put the old ones back. Skeleton, proportions and poses are still V6.2's.
 - `t10`'s tengu mask has a hooked hawk's bill since Dec 31, not the long straight nose.
 - `assets/models/captain` (the ten stage looks) is gone: with no gear to go by, `CapRig.STAGE_LOOK` picks the nearest armour look.
-- His face is stylised on purpose (Noah, Dec 22: the first one was "a bit too realistic"): big clean planes, bold brush-stroke brows, bigger eyes, a line for a mouth;
-  no pores, stubble, nostrils or full lips. Don't take it back toward realism.
+- **His face follows Noah's picture (Jan 2, 2027)**: a weathered ronin with a lean face, strong jaw, heavy straight brows low over narrow dark eyes, a broad straight nose, moustache
+  and short rough beard, black hair swept up and tied with strands loose over brow and temples. The same man in all 13 looks (`tools/models/captain/face.js`; hair and loose strands in
+  head.js). Still stylised: clean planes and painted tones, no pores. Replaces the young clean face of Dec 30. Masked looks (6+) have the face but no beard tufts. Hair shine is
+  toned down in ks_captain.gdshader so black stays black in the sun. Quick look: `build_captain.js <out> t1 --head --rays=12`, then `captain_look.gd -- --from=<out> --looks=t1 --views=face0,face,faceL,face1,nose`.
 - First-person hands (Noah, Dec 23): every finger bone is its own rounded solid on a ball joint, so fingers never melt together; wraps are closed solids (`wound` in fpv.js), so skin
   never cuts through them. The bow is held low right with its top leaning out, sling and rifle reloads further right (`CapFPV.animate`): nothing near the crosshair. Check: `captain_fpv_shots.gd`.
 - Surfaces: `shaders/ks_captain.gdshader`; ks_post_import gives it to every model in looks / weapons / fpv whose .json says "hd".
