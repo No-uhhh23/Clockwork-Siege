@@ -2847,7 +2847,7 @@ Read as four guns in all: the pair in his hands and two on steel arms over his s
   `quad()` = this form; `twin()` means "two in the hands" and holds for the pair AND the four: never read it as "the last stage" (that broke the pair once).
 - **The shoulder guns** (`scripts/captain/cap_quad.gd`, his body and a friend's copy; `cap_tpa.gd` / `cap_fpv.gd` `_shoulders()`): at rest they stand up over his
   back, a trigger swings them down; kick, spin, glowing barrels, steam after a long burst. In first person they sit in the upper corners, clear of the crosshair.
-  Model `r_bow_4.scn` from `tools/models/quad_miniguns.gd` (r_bow_3's guns and a yoke); its PIVOT must equal the one in cap_quad.gd.
+  Model `r_bow_4.scn` from `tools/models/miniguns.gd` (blued steel, silver clouds, Raijin's drums); its PIVOT must equal the one in cap_quad.gd.
 - **Sound**: `Sfx.mini_drive(..., four)` lays a second, lower loop under the pair's; `CapSnd` "storm" recoil. Not judged by ear yet.
 - **Cost** (`tests/quad_horde.gd`, 500 foes, cloud, x1): median 15.6 ms against 14.3 for the pair, p95 27.0 against 21.2, with four times the foes felled; x3 no dearer.
 - `Warm.captain` now loads the next form of a ranged line ahead too (before, only blades), so growing into it does not stutter.
@@ -2868,6 +2868,23 @@ Noah: "i love the way these look currently ... put shiny dragon skin in place of
 - **The hornets' nest on his back** is built by the same script (`pack()`, `weapons/dragon_pack.res`, hung in `tpa/rocket.scn`): scaled pods with claws and seven tubes each, a furnace with
   a turbine in a red and gold shell, silk straps laid clear of his shirt. 60k triangles with lighter stages. His little missiles now leave the tubes' mouths (`CapGunFx._cell`; they used to
   start inside the shell). Third-person picture with and without weapon and nest: no difference beyond noise (`dragon_shot.gd --only=cost3`, cloud).
+
+## Every ranged weapon, sculpted and engraved (Jan 2, 2027, thread "Detail every weapon like the Dragon Launchers")
+Noah: "See how much detail you put into the rocket launcher there? could you put that much detail and thought into each of the weapons at every stage?"
+- All 14 other forms of the bow, spear and sling lines have new models: in his hands, on his body, in menus and pickups, and what he wears with them (packs, harness, quiver,
+  javelin case, sling pouch, pot bag, belts). Node names, pivots, lengths, grips, muzzles and .json metas are V6.2's, so aim, hits and animation are untouched.
+- Each has an idea of its own: bow bamboo and red lacquer with rattan windings; muskets carved stocks and chased locks; miniguns iron and gears / red lacquer, gold clouds and plum /
+  blued steel, silver clouds and Raijin's drums; javelins; Siegebreaker with light in its cuts; mortar a bronze dragon; sniper clockwork in windows.
+- **Built by** `tools/models/long_guns.gd`, `light_arms.gd`, `miniguns.gd`, `heavy_arms.gd` (each `godot --headless --path . --script ...`, under a minute), all on `weapon_kit.gd` (`Mk`:
+  lathe, loft, tube, plate, sheet, sweep, gear, screw, blossom; materials at its top). They write `assets/models/weapons/*.res` and hang them in `fpv/w_*.scn`, `weapons/r_*.scn`,
+  `tpa/*.scn`. Never re-export those scenes from V6.2.
+- **Look**: `ks_dragon.gdshader` with `ks_arms.tres` (`assets/fx/arms_engrave.png`, 20 bands, `tools/models/weapon_tex.py`; kinds 10-14 in the shader's head). From afar a fine pattern
+  fades into a tint, or it flecks. Minigun barrels heat from a cool root over cherry red to an orange muzzle (`heat`). `Warm` compiles the shader for every ranged form.
+- **Cost**: 5k-145k triangles a weapon (a Dragon Launcher 287k) with lighter stages for afar; scene triangles +1-4% in third person, up to +20% in first person with Four Storms; same draw
+  calls; frame time within noise (cloud, software). Not timed on a real card.
+- Fixed on the way: `CapTPA.rod()` scaled in the parent's frame, so bowstrings, sling cords, ramrod and harness rod missed their ends; the mortar was held upside down in third person.
+- Traps: a scene's mesh origin is its pivot; light materials blow out in the game's sun, so keep them darker than looks right alone; judge in the real game with Vulkan only.
+- `aim_track_test` fails on bow@1 as an automaton when all cases run together; it did before this work too and passes alone.
 
 ## The relic he carries (Dec 30, 2026, thread "Stop carried relics from flashing")
 - **Why it flashed**: `FX.imm_add` glows live for one drawn frame, and Loot added them in the battle's step. At the horde governor's 30 Hz under a 60 Hz picture the relic's
