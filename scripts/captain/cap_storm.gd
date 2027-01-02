@@ -25,7 +25,7 @@ const SKY := { every = 0.115, r = 2.7, dmg = 2.5, reach = 27.0, area = 9.0, boss
 const WHEEL := { r = 4.6, hit = 6.0, tick = 0.2, dmg = 0.6, spin = 7.5 }
 const CLAP := { r = 13.5, dmg = 8.5, v = 42.0, d = 5.0, h = 3.0 }
 const ZAP := { every = 0.24, n = 3, dmg = 0.36, r = 7.0 }   # the lightning in an ordinary blow
-const KILLS := 9       # foes that may fall to it in one frame (the rest in the next ones: a whole horde at once is a long frame)
+const KILLS := 4       # foes that may fall to it in one frame (the rest in the next ones: a whole horde at once is a long frame)
 const BLUE := [1.5, 2.6, 4.6]
 
 var A   # CapArt
@@ -180,7 +180,7 @@ func step(S: Dictionary, dt: float) -> void:
 			if S.p >= T.call: _phase(S, "fly"); _loose()
 		"fly":
 			C.x += S.vx * dt; C.z += S.vz * dt
-			_rise(1.0, dt); _wheel(S, dt); _sky(S, dt)
+			_rise(1.0, dt); _sky(S, dt); _wheel(S, dt)
 			if S.p >= T.fly or S.get("early", false): _phase(S, "gather"); C.snd("capAxeCatch", { possessed = true })
 		"gather":
 			C.x += S.vx * dt; C.z += S.vz * dt
@@ -249,7 +249,7 @@ func _wheel(S: Dictionary, dt: float) -> void:
 		var x: float = C.x + sin(a) * r; var z: float = C.z + cos(a) * r
 		_fly(f, (f.from as Vector3).lerp(Vector3(x, C.ground_y(x, z) + 1.25, z), k), a + PI / 2, dt)
 	S.tick -= dt
-	if S.tick > 0.0 or S.p < 0.3: return
+	if S.tick > 0.0 or S.p < 0.3 or S.get("hot", false): S.hot = false; return   # (not in the frame of a stroke)
 	S.tick = WHEEL.tick
 	var dmg: float = A.art_dmg(WHEEL.dmg); var s_ = C.strike_src(); var n := [0]
 	C.for_foes(C.x, C.z, WHEEL.hit + 3.0, func(e):
@@ -287,7 +287,7 @@ func _sky(S: Dictionary, dt: float) -> void:
 	_strike(S, p, big.has(e))
 
 func _strike(S: Dictionary, p: Vector3, big: bool) -> void:
-	_arm_to = -_arm_to
+	_arm_to = -_arm_to; S.hot = true
 	bolts.strike(p + Vector3(randf_range(-6, 6), 33.0, randf_range(-6, 6)), p, 0.62 if big or S.n % 3 == 0 else 0.42, 0.5, 1.0)
 	_bang(p.x, p.z, 0.5)
 	var gy: float = C.ground_y(p.x, p.z)
