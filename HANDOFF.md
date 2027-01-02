@@ -1032,6 +1032,8 @@ Autoloads `Bosses` (scripts/bosses/bosses.gd), `Spill` (spill.gd), `HeartBoss` (
   like Enemies: dist, fx bits with the boss flag 1024 and own-glow 2048, hide) + part pivots from the GLB, placed from the sidecar
   (the GLB pivots carry no translation; the parts' vertices are local to the pivot). Joints (kagebo forearms, gasha fore/jaw,
   ozaru rock) are reparented at spawn. (Ordinary foes blown up to titans are gone since Jan 1, 2027: see "Titans' entrances".)
+- **Their storm sky** (Jan 2, 2027; Noah: "the sky for bosses looks pixely"): `titan_dread.gdshader` had its own noise with a sin() hash, blended between cells, and his card broke it into hard rectangles (see "shader noise": same
+  fault as the ground once; the cloud never shows it, but working out the next cell's corner with +1e-5 recreates it exactly). The storm is now `cloud_deck.png` in two layers, fixed in the world, lit from beyond the ridge. Never blend a sin hash between cells.
 - **Telegraphs**: every V6.2 FX.ring goes through `Bosses._ring()`: FX.ring if an FX autoload has it, else BossMarks (flat
   additive rings, ~free). FX calls use V6.2 names/arg order (`sparks, glow, smoke, steam, explosion, beam, muzzle, fire, crackle,
   disc, chunks, light, dir_sparks`); line FX (`bolt, tracer, streak`) go through `_line()` in V6.2 order (col before width)
@@ -2545,6 +2547,13 @@ Noah: "make sure the camera pans over to the tower before I decide on the upgrad
   Test: `tests/fire_menu_test.gd -- --part=foot|auto|tower|keep|nest` (nest: shoulder rockets due after his body was swapped in a pause; any SCRIPT ERROR is a fail; real mouse button events, every ranged weapon, automaton and kind of tower; `--only=`, `--out=`).
 - GDScript trap: after `if a: if b: x` on one line, an `elif`/`else` below belongs to the INNER if.
 - Tests: `tests/tower_first_test.gd -- --part=towers|castle|late` (headless, 20 s; pictures with `--out=`, `--ui=1.6`); play_input waits 0.6 s before it picks a card.
+
+## A choice that comes up by itself waits before it can be picked (Noah, Jan 2, 2027: "sometimes i click without seeing what i am clicking")
+- `UI.READ` = 0.65 s, real time at any game speed, from the moment the cards start to show (after the view's way to the tower). Until then the cards are darker and a clear
+  layer (`UI._hold_off`) takes every click; number keys and the focused card wait too. Then they light up. A press begun before never picks. Esc ("decide later") works at once.
+- Pass `"pop": true` in `UI.choice`'s `extra` for anything that comes up in a fight without being asked for: tower cards and vows from `tower_ui._process`, ascension cards, works,
+  keep weapon, keep tiers, Boss Run cards. What he opens himself (U, E, Deal again, Switch build) is not slowed down. `Results.buttons` has the same wait: its buttons could be pressed unseen.
+- Test: `tests/pop_wait_test.gd` (headless, 25 s; `-- --speed=3`; `-- --real` with xdotool). Before: picked 18 ms after the cards showed. Tests that pick a castle card wait 1.4 s.
 
 ## Rival Castles and two players (thread "Try out multiplayer and new modes", Dec 23, 2026)
 Noah chose: Rival Castles first (title-screen button, then a menu to play a friend), then co-op. The button plays the computer (`KsNet.play_rival`).

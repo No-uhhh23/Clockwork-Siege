@@ -1074,15 +1074,26 @@ func text_box(msg: String, val: String, back: Callable, imp := false) -> void:
 
 # ---------------- choice: big picture cards (build, upgrade, vows) ----------------
 ## cards: [{name, jp?, desc, col, ico? | pic: [cat, id], tag?, stats?: [[icon, name, now, after, better]], then?: [[icon, name]], cost?, dis?}]. Time stops while open; keys 1-2-3 pick.
-var _choice_from := 0              # ms: number keys pick from then on
+var _choice_from := 0              # ms: a card can be picked from then on
+const READ := 0.65                 # s: a choice that comes up by itself can be seen this long before anything on it can be clicked
+## nothing on the menu just opened can be clicked or picked for s real seconds, at any game speed. Counted from its first drawn frame, so a
+## slow frame as it opens takes nothing off. A press that began before then never picks, even if it is let go later
+func _hold_off(s: float) -> void:
+	var hold := Control.new(); hold.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(hold)
+	_choice_from = Time.get_ticks_msec() + 60000
+	for i in 2:
+		await get_tree().process_frame
+		if not is_instance_valid(hold) or hold.is_queued_for_deletion(): return
+	_choice_from = Time.get_ticks_msec() + int(s * 1000.0)
+	hold.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale().tween_callback(hold.queue_free).set_delay(s)
+
 var choice_back := Callable()      # set after choice(): where closing it without a pick leads (a choice asked on the title)
 func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Dictionary = {}) -> void:
 	var wait: float = extra.get("wait", 0.0)   # a tower's cards: the view goes to the tower first, and nothing is picked before it is there
 	var v := overlay(mini(1500, 340 * cards.size() + 60), 0, false, [], extra.get("beside", false), wait); mode = "choice"
-	_choice_from = Time.get_ticks_msec() + int(wait * 1000.0)
-	if wait > 0.0:
-		var hold := Control.new(); hold.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(hold)   # (keeps clicks off the unseen cards)
-		hold.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale().tween_callback(hold.queue_free).set_delay(wait)
+	var pop: bool = extra.get("pop", false)   # it came up by itself: he may be in the middle of shooting
+	_choice_from = Time.get_ticks_msec()
+	if pop or wait > 0.0: _hold_off(wait + (READ if pop else 0.0))
 	choice_open = true; asking = ""
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1110,6 +1121,9 @@ func choice(ttl: String, sub: String, cards: Array, on_pick: Callable, extra: Di
 			var my: WeakRef = weakref(v)   # held weakly: a pick before the timer frees v, and a freed capture errors ("Lambda capture at index 0 was freed")
 			get_tree().create_timer(0.42 + i * 0.2, true, false, true).timeout.connect(func(): if my.get_ref() and choice_open: Nb.do("Sfx", "play", [snd, o]))
 	v.add_child(h)
+	if pop:   # darker until they can be picked, then they light up
+		h.modulate = Color(0.62, 0.62, 0.62)
+		h.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale().tween_property(h, "modulate", Color.WHITE, 0.15).set_delay(wait + READ - 0.1)
 	Nb.sfx("vowOpen")
 	var bt := [Kit.btn("Not now  [Esc]", "", func(): close_choice(); Bus.emit("choiceCancel"))]
 	if extra.has("label"):
@@ -1155,7 +1169,7 @@ func _card(c: Dictionary, i: int) -> Button:
 	else: foot.free()
 	if c.has("cost"): v.add_child(Kit.rich("[color=#ffd27a][b]%s[/b] gold[/color]" % Kit.fmt(c.cost), 15))
 	Up.fill(b, v, 320, Vector2(18, 16))
-	b.pressed.connect(func(): _choice_pick.call(i))
+	b.pressed.connect(func(): if Time.get_ticks_msec() >= _choice_from: _choice_pick.call(i))
 	return b
 
 func close_choice() -> void:
