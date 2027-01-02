@@ -34,7 +34,7 @@ func _init() -> void:
 	var from := Vector3(0, 0, 0); var pl = W.plots[0]; from = Vector3(pl.x, W.height(pl.x, pl.z) + 9.0, pl.z)
 	var to := from + Vector3(40, -7.5, 12); var d := (to - from).normalized(); var side := d.cross(Vector3.UP).normalized()
 	if out != "": await _pictures(C, F, from, to, d, side); quit(); return
-	var spy := Spy.new(F, F.rib.mmi.get_parent(), 9000); F.rib = spy
+	var spy := Spy.new(F, F.rib.mmi.get_parent(), 9000); F.rib = spy; F._nf = null; spy.nat = null   # (the spy reads the GDScript lines; lines_native_test proves the C++ ones alike)
 	for mode in [[1, 1], [2, 1], [3, 1], [1, 3], [1, 2]]:   # [frames to a step, steps to a frame]
 		F.clear(); C.clear(); spy.log.clear()
 		C.fire(_round(from, to))
