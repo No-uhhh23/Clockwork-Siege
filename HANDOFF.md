@@ -2837,6 +2837,13 @@ that is indicative of its power".
 - **Mark**: `Ground.rail(x, z, v)`: crater, wide cracks that glow cyan for 3-4 s, a furrow along the flight (longer the flatter the shot), grass gone, spout of dust and clods; about 25 s. Water gets a tall splash, lava a burst of sparks. Never thinned out on the lowest graphics (`"sure"`). A friend in co-op does not see it.
   Mark sizes lie far apart on purpose: `mark()` renews marks of like size on one spot.
 - **Cost**: worst step of a round through 400 packed foes 5.9 ms (was 3.5), 8.1 when all die (was 6.4), cloud; one round in two seconds.
+- **Ripping (Jan 2)**: Noah: "2-4x more powerful and rip enemies apart ... throw the parts of enemies in all directions, just cause mayhem anywhere it fires". Damage 27 -> 81, plates
+  x2.5 (`shred`). `arms_power` one foe / crowd: lv 40 about 400/4000 -> 800/13300, lv 48 370-530/4900-5500 -> 1220/16400 (crits make one-foe figures jump).
+  Blows of a shot with `wave` carry `opts.rip` (a direction): `FX.ram_death` -> `FX.rip`: no fall, the body's own Frac pieces burst out at 2-3x the usual force, whatever its size (titans, warlords and brutes too; bosses,
+  heart wardens and the golden ram keep their own ends), with iron, gears, plates, the key and oil (`rip_step`: three bodies a frame). Who survives loses iron (`rip_hit`).
+  The torn air reaches 3.2 m and really throws survivors aside now (it asked `Enemies.fling`, which never existed: `CapArt.fling`). Where it meets ground or rock it bursts (`Combat.rail_burst`: 4 m, half damage, thrown outward).
+  The first kill of a shot is felt at any distance (`_ripped`): crash at his ear, a jolt, 0.05 s of stillness (not in co-op, not in a crowd: Game.hit_stop). A pale wake hangs along its path for 1.5 s.
+  Cost of a shot through 400 packed foes: worst step 13.4 ms against 12.3 when all die, 10 against 8 when none do (cloud, effects included). Pictures: `tests/rip_shot.gd`. In co-op the other player sees usual deaths.
 - **Test**: `tests/rail_round_test.gd` (headless, both shot steps, x1 and x3 steps, from 2, 9 and 30 m up; the old code fails it), pictures with `--shots=DIR`.
 
 ## Four Storms, the last of the minigun line (Dec 31, 2026, thread "Add a four-minigun final weapon")

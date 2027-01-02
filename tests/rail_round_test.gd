@@ -61,6 +61,17 @@ func _init() -> void:
 					ok(not p.alive and last.distance_to(b) < 1.2 , "%s: ends %.2f m from where it was aimed" % [tag, last.distance_to(b)])
 					ok(got == hits.size() and far_.hp == 1e9, "%s: %d of %d struck, the one 6 m off %s" % [tag, got, hits.size(), "spared" if far_.hp == 1e9 else "STRUCK"])
 					ok(Gr.n >= (4 if gun.begins_with("Siege") else 1), "%s: %d marks" % [tag, Gr.n])
+	# who it kills is ripped apart where he stands, a great foe too; who stands in its burst dies of that; a boss goes his own way
+	E.clear(); C.clear(); F.clear(); var a := o + Vector3(0, 2, 0); a.y = gy + 2.0; var b := o + Vector3(24, 0, 0); b.y = W.height(b.x, b.z)
+	var V := {"small": foe("uma", a.lerp(b, 0.4) - Vector3(0, 0.6, 0)), "great": foe("golem", a.lerp(b, 0.7) - Vector3(0, 0.6, 0)), "beside the burst": foe("uma", b + Vector3(0, 0, 2.9))}
+	for k in V: V[k].hp = 5.0; V[k].plates = 0.0
+	E._native().grid_build(E.list); E._gnat = true; var p2 := round_("Siegebreaker .50", a, b); var i2 := 0
+	C.track_bigs() if C.has_method("track_bigs") else null
+	while p2.alive and i2 < 200: C.update(1.0 / 60); i2 += 1
+	for k in V: ok(not V[k].alive and V[k].has_meta("fr_rip"), "%s: dead %s, ripped apart %s" % [k, not V[k].alive, V[k].has_meta("fr_rip")])
+	ok(root.get_node("Frac").owed == 0 and F._rips.size() >= 3, "nobody lies waiting to break open; %d bodies' scrap to throw" % F._rips.size())
+	for i in 4: F.update(1.0 / 60)
+	ok(F._rips.is_empty(), "the scrap is thrown within four frames")
 	print("RAIL ", "PASS" if bad == 0 else "FAIL %d" % bad); quit(0 if bad == 0 else 1)
 
 func _open() -> Vector3:   # a stretch of open, dry, rockless ground, nearly level
