@@ -184,7 +184,7 @@ func _deal() -> void:
 	L.shuffle()
 	dealt = L.slice(0, 2 if Captain.hp < Captain.hp_max * 0.9 else 3)
 	if dealt.size() < 3: dealt.push_front(0)
-	UI.choice("Take one", "%d of %d engines broken" % [i, ORDER.size()], dealt.map(func(k): return {"name": CARDS[k][1], "desc": CARDS[k][2], "ico": CARDS[k][3], "col": CARDS[k][4]}), take)
+	UI.choice("Take one", "%d of %d engines broken" % [i, ORDER.size()], dealt.map(func(k): return {"name": CARDS[k][1], "desc": CARDS[k][2], "ico": CARDS[k][3], "col": CARDS[k][4]}), take, {"pop": true})
 	UI.choice_back = _grab
 
 func _grab() -> void:   # the mouse back to his view

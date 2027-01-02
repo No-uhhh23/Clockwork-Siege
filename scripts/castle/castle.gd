@@ -868,7 +868,7 @@ func offer_works() -> void:
 		var W: Dictionary = WORKS[id]
 		var n := work(id)
 		cards.append({"name": W.name + (" " + roman(n + 1) if n else ""), "ico": W.ico, "col": W.col, "tag": work_tag(id), "desc": W.desc})
-	_sys("UI").choice("The castle grows", "Stage %d of %d · choose a castle work" % [stage(), STAGE_MAX], cards, func(i): choose_work(opts[i]); _sfx("confirm"); UI.tw.castle_done(), UI.tw.castle_first())
+	_sys("UI").choice("The castle grows", "Stage %d of %d · choose a castle work" % [stage(), STAGE_MAX], cards, func(i): choose_work(opts[i]); _sfx("confirm"); UI.tw.castle_done(), UI.tw.castle_first().merged({"pop": true}))
 	_sys("UI").set("asking", "works")
 
 func offer_tree() -> void:
@@ -880,7 +880,7 @@ func offer_tree() -> void:
 	for id in ids:
 		var T: Dictionary = KEEP_TREES[id]
 		cards.append({"name": T.name, "ico": T.ico, "col": T.col, "tag": T.sync})
-	_sys("UI").choice("The keep awakens", "Choose the castle’s own weapon · man it from the top of the keep", cards, func(i): UI.tw.castle_done(); set_tree(ids[i]), UI.tw.castle_first())
+	_sys("UI").choice("The keep awakens", "Choose the castle’s own weapon · man it from the top of the keep", cards, func(i): UI.tw.castle_done(); set_tree(ids[i]), UI.tw.castle_first().merged({"pop": true}))
 	_sys("UI").set("asking", "tree")
 
 ## a game left with one of the castle's questions open asks it again, once nothing else is on the screen (Battle.restore)

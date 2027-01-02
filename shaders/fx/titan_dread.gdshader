@@ -15,12 +15,9 @@ uniform float hot_r = 9.0;             // screen heights round `from`: nothing f
 uniform float edge = 0.0;              // the light behind it catches its outline and every spike that stands free (the close-up)
 uniform float reach = 90.0;            // m: what stands farther off than the titan gets no such outline
 uniform vec2 near_far = vec2(30.0, 220.0);
+uniform sampler2D cloud_deck : repeat_enable, filter_linear_mipmap;   // the game's own clouds seen from below (ks_sky); never noise hashed with sin() here: Noah's card breaks it into blocks
 
 void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
-
-float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5453); }
-float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 
 float far_at(vec2 uv, mat4 ip) {   // m to what stands there
 	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
@@ -49,11 +46,18 @@ void fragment() {
 	vec2 asp = vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 	float g = length((SCREEN_UV - from) * asp * vec2(0.75, 1.0));
 	float halo = exp(-g * 3.2);
-	// storm: slow rags of cloud over the realm's own sky
-	vec2 q = (SCREEN_UV - 0.5) * asp * vec2(2.2, 4.2) + vec2(TIME * 0.035, 0.0);
-	float rag = vn(q) * 0.55 + vn(q * 2.3 + 3.1) * 0.3 + vn(q * 5.1 + 7.7) * 0.15;
-	vec3 storm = mix(vec3(0.016, 0.018, 0.026), vec3(0.07, 0.075, 0.095), rag) * (0.9 + 0.2 * min(1.0, y));
-	storm += glow * (halo * (0.35 + 0.65 * rag) * 0.34);
+	// storm: the game's own clouds, heavy and low, rolling over the ridge in two layers (they hang in the world: a turning camera looks along them)
+	vec3 ray = normalize((INV_VIEW_MATRIX * vec4(v.xyz / v.w, 0.0)).xyz); float up = max(ray.y, 0.0), rag = 0.0; vec3 storm = vec3(0.0);
+	if (sky) {
+		vec2 dm = ray.xz / (up + 0.34), wind = TIME * vec2(0.010, 0.004); float sp = 1.0 / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) * 0.5 * (up + 0.34)) * 2048.0;
+		vec4 a = textureLod(cloud_deck, dm * 0.21 + wind * 0.5, max(log2(sp * 0.21) + 0.7, 0.0)), b = textureLod(cloud_deck, dm * 0.38 + 0.43 + wind, max(log2(sp * 0.38) + 0.4, 0.0));
+		vec2 fwd = normalize(-INV_VIEW_MATRIX[2].xz + vec2(1e-4));   // the light stands beyond the ridge: every billow is bright on its far side
+		float la = a.b * 0.45 + dot(a.rg - 0.5, fwd) * 0.9, lb = b.b * 0.50 + dot(b.rg - 0.5, fwd) * 1.1;
+		rag = mix(0.34, 0.20 + 0.75 * la, smoothstep(0.05, 0.60, a.a) * 0.9); rag = clamp(mix(rag, 0.13 + 0.95 * lb, smoothstep(0.05, 0.60, b.a) * 0.9), 0.0, 1.0);   // pale edges, dark bellies
+		rag = mix(rag, 0.45, 0.75 * exp(-up * 9.0));                                                  // rain hangs before the lowest of it
+		storm = mix(vec3(0.010, 0.011, 0.017), vec3(0.085, 0.090, 0.115), rag) * (0.9 + 0.2 * min(1.0, y));
+	}
+	storm += glow * (halo * (0.16 + 0.95 * rag) * 0.34);
 	vec3 land = mix(vec3(y), c, 0.34) * vec3(0.33, 0.36, 0.48);
 	float hot = smoothstep(2.1, 3.4, max(c.r, max(c.g, c.b)));
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
