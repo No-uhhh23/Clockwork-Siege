@@ -3,7 +3,7 @@ extends SceneTree
 ## Run: xvfb-run -a godot --rendering-driver vulkan --path . --script tests/captain_look.gd -- --looks=t0,t7 [--from=/dir (build_captain.js output)]
 ##   [--views=front,side,back,face,...] [--pose=guard (a key pose of data/cp.json)] [--weapon=] [--out=shots/cap] [--name=x] [--size=700x900] [--map=0]
 ##   [--t=0.3: seconds of cloth and springs] . One picture: a row per look, a column per view.
-const VIEWS := { front = [0.35, 0.08, 1.02, 2.15], side = [1.5, 0.06, 1.02, 2.15], back = [3.5, 0.12, 1.02, 2.15], left = [-0.8, 0.08, 1.02, 2.15], face = [0.3, 0.0, 1.62, 0.42], face0 = [0.0, 0.0, 1.62, 0.4], face1 = [1.35, 0.0, 1.62, 0.42], chest = [0.25, 0.05, 1.32, 0.8],
+const VIEWS := { front = [0.35, 0.08, 1.02, 2.15], side = [1.5, 0.06, 1.02, 2.15], back = [3.5, 0.12, 1.02, 2.15], left = [-0.8, 0.08, 1.02, 2.15], face = [0.3, 0.0, 1.62, 0.42], face0 = [0.0, 0.0, 1.62, 0.4], face1 = [1.35, 0.0, 1.62, 0.42], faceL = [-0.55, 0.05, 1.62, 0.42], nose = [0.45, 0.0, 1.62, 0.17], faceb = [3.5, 0.15, 1.62, 0.5], chest = [0.25, 0.05, 1.32, 0.8],
 	backc = [3.3, 0.1, 1.32, 0.85], hands = [0.4, 0.15, 1.1, 0.5], feet = [0.6, 0.25, 0.2, 0.75], hips = [0.4, 0.05, 0.85, 0.9], shoulder = [1.0, 0.2, 1.4, 0.65], game = [3.35, 0.24, 1.25, 4.6] }   # turn, up, height looked at, how much of him fits
 
 func _init() -> void:
@@ -39,7 +39,7 @@ func _init() -> void:
 			for k in 3: rig.apply(ps, Vector3(0, 60, 0), 0.0)
 			if rig.has_method("settle"): rig.settle(float(o.t))
 			var sc: float = rig.scl; var c := Vector3(0, 60.0 + vw[2] * sc, 0.0)
-			if String(views[v]).begins_with("face"): c = rig.g.global_transform * rig.skel.get_bone_global_pose(rig.bi["neck"]) * Vector3(0, 0.14, 0.02)
+			if String(views[v]).begins_with("face") or views[v] == "nose": c = rig.g.global_transform * rig.skel.get_bone_global_pose(rig.bi["neck"]) * (Vector3(0, 0.14, 0.02) if views[v] != "nose" else Vector3(0, 0.105, 0.08))
 			if views[v] == "hands": c = rig.g.global_transform * rig.skel.get_bone_global_pose(rig.arms.R.hand).origin
 			var d: float = vw[3] * sc * 0.5 / tan(deg_to_rad(12.0))
 			cam.look_at_from_position(c + Vector3(sin(vw[0]) * cos(vw[1]), sin(vw[1]), cos(vw[0]) * cos(vw[1])) * d, c)
