@@ -1853,7 +1853,7 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   Check: strace the main thread for `openat` after the battle is ready. `KsData.late` lists models read too late.
 - The rest of that evening (realm 5): single frames of 147, 165 and 186 ms in waves 10, 15 and 16, all work inside one frame while towers were evolving; that fits the automatons read
   from disk, not proven. Wave 22 had half a second at 34 ms a frame (204 foes, 72 shots); a cloud rebuild of that field does not show it.
-- Not explained: one gap of 586 ms (wave 18), 87 ms (wave 42), mostly outside the scripts. The speed log now writes `jolts` (frames over 30 ms, up to 6 a wave: what had just happened,
+- Not explained: one gap of 586 ms (wave 18), 87 ms (wave 42), mostly outside the scripts. The speed log now writes `jolts` (frames over 30 ms, the worst 6 of a wave, one a second at most, each with its shots and steps: what had just happened,
   shader pipelines made, models read late), so the next long play can tell.
 
 ### Speed log: how fast real battles run (Dec 31, 2026)
@@ -1887,6 +1887,16 @@ Noah: "the game lags when too many enemies are out currently, and when certain t
   - **The gain is small, and x3 does NOT hold with 500 tough foes on a slow machine.** The critic's (two windows each, old and new): 500 foes x2.29 / x1.99 -> x2.59 / x2.13, a second run
     x2.18 / x2.11 -> x2.22 / x2.17; 600 foes x1.94 / x1.98 -> x2.18 / x2.08, mean frame 22.7 -> 21 ms. So 2-13%. The Windows DLLs load under Wine (entry point found); not yet run on real Windows.
   - Left: nothing single is worth 1 ms any more (trace: foes' C++ passes ~1.7, the crowd 0.65, all else under 0.4 a step). More needs the foes' fields in flat arrays, or fewer foes thinking each step.
+- **Third round, a late castle in Twin Roads** (Jan 2; waves 79-88 fell to 10 fps on Noah's PC). Not the foes and not the new weapon models: twelve towers with 28 enhancements, 29 stars and a vow each fire nearly every step,
+  so one step held ~80 leaps of lightning and ~30 piercing rounds of up to 25 foes each: 20-40 ms. A frame that long owes two or three steps, which makes the next longer still.
+  - `FX.bolt`, `FX.beam`, `FxRibbons.add` fill their rows in C++ (`KsFx.bolt / beam / line`), same dice. An arc's leaps: `KsShots.leap` (Combat._hop_on, _hop are the reference). A piercing round's blows: `KsShots.blows`, in
+    `Combat.ray`, when the round only hurts (any `fx`, chill, poison, melee, an automaton or co-op keeps the old loop); its first `LOOKS` (4) foes always flash, the rest while the effects' budget lasts. **Edit both sides together.**
+  - `Game._pace_slow` at x1: steps go to 20 a second once 30 of them would fill 45% of the clock (`PACE_SHARE`), back at 30% (`PACE_BACK`). `frame_steps` is in the speed log.
+  - `Tower._step_share`: a tower fires at most once a step, so at 20-25 steps a second a fast one lost up to a third of its shots. Each now hits harder by what it misses. That was so at x2 and x3 before, too: **late towers there now hit as hard as at x1.**
+  - `Castle.asc_update` lays out where every gun stands once a step. `KsWarm._arm`: every weapon he owns is read before the battle.
+  - Cloud, his own castle, old and new at once, x1, he fires the Dragon Launchers: wave 84 p95 31.5 -> 20.8, p99 68 -> 23, worst 108 -> 25 ms; wave 88 p99 60 -> 20, worst 95 -> 27 ms; the median gains 1 ms. His PC is not timed yet.
+  - Tests: `lines_native_test` (rows alike, under xvfb with `--rendering-driver opengl3`; arcs and dice headless), `step_power_test` (towers' power at 20 / 30 / 60 steps), `arms_ahead_test`. `smooth_play.gd --save=FILE` goes on with the battle kept in a save
+    (personal saves stay out of the repo). The plain towers without vows do NOT show this: rebuild a late field from a save.
 - `tests/full_speed_test.gd`: burns time in every frame and measures game seconds a real second at each speed. `tests/step_length_test.gd`: the same field at 60, 30, 25 and 20 steps a second (98-112 of 220 killed, 134-149 lives taken, same walls). The speed log has `clock` (speed reached, % of half seconds under 0.9 of it).
 
 ## Wave-start stutters (thread "Remove stutters when waves start", Dec 21)
